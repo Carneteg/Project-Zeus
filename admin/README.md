@@ -1,0 +1,35 @@
+# Project Zeus — Admin frontend
+
+A private single-page admin for the Project Zeus control plane. Static HTML;
+no build step. Talks to Supabase with the **publishable (anon) key only** —
+never the service-role key. All data access is gated by RLS policies pinned
+to the owner's email, so the publishable key alone can read/write nothing
+until you sign in as the owner.
+
+## What it does
+
+- **Worker & nödstopp** — see worker liveness; toggle the kill switch
+  (`agent_workers.enabled`). Turning it off aborts a running task between steps.
+- **Väntar på godkännande** — approve/deny RED actions the agent paused on
+  (`agent_approvals`); the waiting worker picks up the decision within seconds.
+- **Nytt uppdrag** — enqueue a goal (`agent_tasks`).
+- **Uppdrag** — recent tasks with status/result; cancel in-flight ones.
+
+## Auth
+
+Magic-link (email OTP) via Supabase Auth. Only `tobias.carneteg@gmail.com`
+passes the RLS `is_admin()` check; any other signed-in account sees nothing.
+
+## Deploy
+
+Static site — deploy the `admin/` folder to Vercel (or any static host).
+`vercel.json` adds noindex + hardening headers. No environment variables are
+needed: the URL and publishable key are public by design and safe to embed.
+
+## Config
+
+- Supabase URL: `https://zxxxmxrhvhxpvgqebqhb.supabase.co`
+- Publishable key: `sb_publishable_...` (embedded; safe — RLS enforces access)
+
+To allow another admin, add their email to the `is_admin()` function in a new
+migration; do not weaken the RLS policies.

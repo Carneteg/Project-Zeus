@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Project Zeus — Admin</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --border: #e2e5ea; --text: #1a1d21;
+    --muted: #6b7280; --accent: #3b5bdb; --accent-text: #ffffff;
+    --green: #1a7f4b; --amber: #a15c00; --red: #b42318; --chip: #eef1f6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1114; --panel: #171a1f; --border: #2a2f37; --text: #e7e9ec;
+      --muted: #9aa1ab; --accent: #6b8afd; --accent-text: #0f1114;
+      --green: #4ade80; --amber: #fbbf24; --red: #f87171; --chip: #21262e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 20px; border-bottom: 1px solid var(--border);
+    background: var(--panel); position: sticky; top: 0;
+  }
+  header h1 { font-size: 16px; margin: 0; letter-spacing: .3px; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 20px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 18px; margin-bottom: 18px;
+  }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .6px;
+    color: var(--muted); margin: 0 0 14px; }
+  button {
+    font: inherit; cursor: pointer; border: 1px solid var(--border);
+    background: var(--chip); color: var(--text); border-radius: 8px;
+    padding: 8px 14px;
+  }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+  button.danger { color: var(--red); }
+  button:disabled { opacity: .5; cursor: default; }
+  input[type=text], input[type=email] {
+    font: inherit; width: 100%; padding: 10px 12px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .muted { color: var(--muted); }
+  .chip { display: inline-block; padding: 2px 9px; border-radius: 999px;
+    background: var(--chip); font-size: 12px; font-weight: 600; }
+  .st-pending, .st-claimed, .st-running { color: var(--amber); }
+  .st-completed, .st-done_test { color: var(--green); }
+  .st-failed, .st-cancelled { color: var(--red); }
+  .st-waiting_approval { color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border);
+    vertical-align: top; font-size: 14px; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+  .switch { font-weight: 700; }
+  .switch.on { color: var(--green); } .switch.off { color: var(--red); }
+  #login { max-width: 380px; margin: 60px auto; }
+  .hidden { display: none; }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    background: var(--panel); border: 1px solid var(--border); padding: 10px 16px;
+    border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.15); }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚡ Project Zeus — Admin</h1>
+  <div class="row">
+    <span id="who" class="muted"></span>
+    <button id="signout" class="hidden">Logga ut</button>
+  </div>
+</header>
+
+<!-- LOGIN -->
+<div id="login" class="card">
+  <h2>Logga in</h2>
+  <p class="muted">Ange din e-post — du får en inloggningslänk (magic link). Endast kontoägaren har åtkomst.</p>
+  <div class="row" style="margin-top:12px">
+    <input id="email" type="email" placeholder="din@epost.se" autocomplete="email" />
+    <button id="sendlink" class="primary">Skicka länk</button>
+  </div>
+  <p id="loginmsg" class="muted" style="margin-top:12px"></p>
+</div>
+
+<!-- APP -->
+<div id="app" class="wrap hidden">
+
+  <div class="card">
+    <h2>Worker &amp; nödstopp</h2>
+    <div id="workers"><span class="muted">Laddar…</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Väntar på godkännande</h2>
+    <div id="approvals"><span class="muted">Inga.</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Nytt uppdrag</h2>
+    <div class="row">
+      <input id="goal" type="text" placeholder="Vad ska agenten göra?" />
+      <button id="enqueue" class="primary">Köa</button>
+    </div>
+    <p class="muted" style="margin-top:10px">Uppdraget körs av workern på din dator. Högriskåtgärder (skicka, köpa, radera) kräver godkännande här.</p>
+  </div>
+
+  <div class="card">
+    <h2>Uppdrag</h2>
+    <div class="row" style="justify-content:space-between; margin-bottom:10px">
+      <span class="muted" id="tasksmeta"></span>
+      <button id="refresh">Uppdatera</button>
+    </div>
+    <div id="tasks"><span class="muted">Laddar…</span></div>
+  </div>
+
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const SUPABASE_URL = "https://zxxxmxrhvhxpvgqebqhb.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_N0Whk7UaDZUhO21G96k8yg_PADS2-SX";
+
+const sb = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+const $ = (id) => document.getElementById(id);
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
+  setTimeout(() => t.classList.add("hidden"), 3000);
+}
+function esc(s) { return (s ?? "").toString().replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+function stClass(s) { return "st-" + (s || "").replace(/[^a-z_]/gi, ""); }
+
+// ---- Auth ----
+$("sendlink").onclick = async () => {
+  const email = $("email").value.trim();
+  if (!email) return;
+  const { error } = await sb.auth.signInWithOtp({
+    email, options: { emailRedirectTo: window.location.href }
+  });
+  $("loginmsg").textContent = error
+    ? ("Fel: " + error.message)
+    : "Länk skickad. Kolla din inkorg och klicka på den.";
+};
+$("signout").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { $("login").classList.remove("hidden"); return; }
+  $("login").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  $("signout").classList.remove("hidden");
+  $("who").textContent = session.user.email;
+  await refreshAll();
+  setInterval(refreshAll, 5000);
+}
+
+// ---- Data ----
+async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks()]); }
+
+async function loadWorkers() {
+  const { data, error } = await sb.from("agent_workers").select("*").order("name");
+  const el = $("workers");
+  if (error) { el.innerHTML = `<span class="muted">Åtkomst nekad eller fel: ${esc(error.message)}</span>`; return; }
+  if (!data.length) { el.innerHTML = `<span class="muted">Inga workers registrerade än.</span>`; return; }
+  el.innerHTML = data.map(w => {
+    const last = w.last_seen_at ? new Date(w.last_seen_at) : null;
+    const secs = last ? Math.round((Date.now() - last.getTime())/1000) : null;
+    const alive = secs !== null && secs < 30;
+    return `<div class="row" style="justify-content:space-between; padding:6px 0">
+      <div>
+        <b>${esc(w.name)}</b>
+        <span class="muted"> · ${alive ? "🟢 online" : "⚪ offline"}${secs!==null?` (${secs}s sedan)`:""}</span><br>
+        <span class="switch ${w.enabled?"on":"off"}">${w.enabled?"AKTIV":"NÖDSTOPPAD"}</span>
+      </div>
+      <button data-worker="${w.id}" data-enabled="${w.enabled}" class="${w.enabled?"danger":"primary"}">
+        ${w.enabled ? "Nödstopp (stäng av)" : "Aktivera"}
+      </button>
+    </div>`;
+  }).join("");
+  el.querySelectorAll("button[data-worker]").forEach(b => b.onclick = async () => {
+    const enable = b.dataset.enabled !== "true";
+    const { error } = await sb.from("agent_workers").update({ enabled: enable }).eq("id", b.dataset.worker);
+    toast(error ? ("Fel: " + error.message) : (enable ? "Worker aktiverad." : "Nödstopp aktiverat."));
+    loadWorkers();
+  });
+}
+
+async function loadApprovals() {
+  const { data, error } = await sb.from("agent_approvals")
+    .select("*").eq("status", "pending").order("created_at");
+  const el = $("approvals");
+  if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
+  if (!data.length) { el.innerHTML = `<span class="muted">Inga väntande godkännanden.</span>`; return; }
+  el.innerHTML = data.map(a => `
+    <div class="card" style="margin:0 0 10px; background:var(--bg)">
+      <div><b>${esc(a.action)}</b></div>
+      <div class="muted" style="margin:6px 0">${esc(a.description)}</div>
+      <div class="row">
+        <button data-approve="${a.id}" class="primary">Godkänn</button>
+        <button data-reject="${a.id}" class="danger">Avslå</button>
+      </div>
+    </div>`).join("");
+  const decide = async (id, status) => {
+    const { error } = await sb.from("agent_approvals")
+      .update({ status, decided_at: new Date().toISOString() }).eq("id", id);
+    toast(error ? ("Fel: " + error.message) : (status === "approved" ? "Godkänt." : "Avslaget."));
+    loadApprovals();
+  };
+  el.querySelectorAll("button[data-approve]").forEach(b => b.onclick = () => decide(b.dataset.approve, "approved"));
+  el.querySelectorAll("button[data-reject]").forEach(b => b.onclick = () => decide(b.dataset.reject, "rejected"));
+}
+
+$("enqueue").onclick = async () => {
+  const goal = $("goal").value.trim();
+  if (!goal) return;
+  const { error } = await sb.from("agent_tasks").insert({ goal });
+  if (error) { toast("Fel: " + error.message); return; }
+  $("goal").value = ""; toast("Uppdrag köat."); loadTasks();
+};
+$("goal").addEventListener("keydown", e => { if (e.key === "Enter") $("enqueue").click(); });
+$("refresh").onclick = loadTasks;
+
+async function loadTasks() {
+  const { data, error } = await sb.from("agent_tasks")
+    .select("*").order("created_at", { ascending: false }).limit(50);
+  const el = $("tasks");
+  if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
+  $("tasksmeta").textContent = `${data.length} senaste`;
+  if (!data.length) { el.innerHTML = `<span class="muted">Inga uppdrag än.</span>`; return; }
+  el.innerHTML = `<table><thead><tr>
+      <th>Mål</th><th>Status</th><th>Resultat / fel</th><th></th>
+    </tr></thead><tbody>` + data.map(t => {
+    const cancelable = ["pending","claimed","running","waiting_approval"].includes(t.status);
+    return `<tr>
+      <td>${esc(t.goal)}<br><span class="muted" style="font-size:12px">${new Date(t.created_at).toLocaleString()}</span></td>
+      <td><span class="chip ${stClass(t.status)}">${esc(t.status)}</span></td>
+      <td class="muted">${esc(t.result || t.error || "")}</td>
+      <td>${cancelable ? `<button data-cancel="${t.id}" class="danger">Avbryt</button>` : ""}</td>
+    </tr>`;
+  }).join("") + `</tbody></table>`;
+  el.querySelectorAll("button[data-cancel]").forEach(b => b.onclick = async () => {
+    const { error } = await sb.from("agent_tasks")
+      .update({ status: "cancelled", completed_at: new Date().toISOString() }).eq("id", b.dataset.cancel);
+    toast(error ? ("Fel: " + error.message) : "Uppdrag avbrutet."); loadTasks();
+  });
+}
+
+sb.auth.onAuthStateChange(() => boot());
+boot();
+</script>
+</body>
+</html>
