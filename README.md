@@ -53,15 +53,16 @@ Kill switch: `update agent_workers set enabled = false where name = 'tobias-pc-1
 
 ## Running the v1.2 worker (LIVE execution)
 
-v1.2 actually runs tasks, so it needs the **full** agent environment, not just `supabase`:
+**Easiest (no commands):** double-click `setup-once.bat` once, paste your keys
+into `.env`, then double-click `start-worker.bat` whenever you want the agent
+working. See `OPERATIONS.md` for the full walkthrough.
+
+Manual equivalent (v1.2 needs the **full** agent environment):
 
 ```
-pip install -r requirements.txt        (the full Windows agent env)
-pip install -r requirements-worker.txt (adds the supabase client)
-set OPENAI_API_KEY=...
-set SUPABASE_URL=https://zxxxmxrhvhxpvgqebqhb.supabase.co
-set SUPABASE_SERVICE_ROLE_KEY=...
-python worker_v1_2.py
+pip install -r requirements.txt
+pip install -r requirements-worker.txt
+python worker_v1_2.py     (reads keys from .env automatically)
 ```
 
 What changed from v1.1:

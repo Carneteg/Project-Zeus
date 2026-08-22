@@ -29,6 +29,30 @@ import random
 import sys
 import time
 from datetime import datetime, timezone
+from pathlib import Path
+
+
+def load_dotenv():
+    """Load KEY=VALUE lines from a local .env file into the environment.
+
+    No dependency, no PowerShell: put your keys in .env once and every run
+    picks them up. Existing environment variables win over the file.
+    """
+    env_path = Path(__file__).with_name(".env")
+    if not env_path.exists():
+        return
+    for raw in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
+load_dotenv()
 
 from supabase import create_client
 
