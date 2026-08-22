@@ -57,6 +57,9 @@ Kill switch: `update agent_workers set enabled = false where name = 'tobias-pc-1
 into `.env`, then double-click `start-worker.bat` whenever you want the agent
 working. See `OPERATIONS.md` for the full walkthrough.
 
+**Hands-off:** double-click `install-autostart.bat` once and the worker starts
+automatically at every login — you then only use the admin web page.
+
 Manual equivalent (v1.2 needs the **full** agent environment):
 
 ```

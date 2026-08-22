@@ -17,6 +17,21 @@ The only irreducible local step is **starting the worker**, because it drives
 your desktop. Everything else — code, database, hosting, docs — Claude does
 from the cloud. You never edit code or run migrations by hand.
 
+## Fully hands-off setup (no terminal ever again)
+
+1. **Auto-start the worker:** double-click `install-autostart.bat` once. From
+   then on the worker launches automatically (minimized) every time you log in
+   to Windows. You never touch `start-worker.bat` again. (Undo with
+   `uninstall-autostart.bat`.)
+2. **Auto-deploy the admin page:** connect the GitHub repo to Vercel once (see
+   "Vercel auto-deploy" below). After that, every code change Claude pushes
+   updates the site automatically — no manual deploys.
+3. **Everything else happens in the admin web page:** enqueue tasks, approve or
+   deny high-impact actions, and hit the kill switch. No SQL, no PowerShell.
+
+After this one-time setup your daily flow is: open the admin page → type a
+goal → (approve anything risky) → watch it run. That's it.
+
 ## Running the worker with no commands
 
 1. **Once:** double-click `setup-once.bat` (installs dependencies, creates `.env`).
