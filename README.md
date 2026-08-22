@@ -16,7 +16,7 @@ A hybrid Windows computer-control agent: Windows UI Automation first, vision sec
 | `requirements-worker.txt` | Dependencies for the worker only (`supabase`), separate from the frozen v1.0 environment. |
 | `archive/desktop_agent_v19_verified.py` | v0.19 predecessor snapshot. Byte-identical to v1.0 except the version string. Kept for checkpoint history. |
 | `docs/HANDOFF.md` | Full architecture audit, implemented-vs-described gaps, security risks before remote execution, and the v1.1 worker design. |
-| `supabase/migrations/001_control_plane.sql` | v1.1 Supabase control plane: workers (kill switch), tasks, events, approvals, atomic `claim_next_task`, RLS-on/deny-by-default. |
+| `supabase/migrations/` | v1.1 Supabase control plane: workers (kill switch), tasks, events, approvals, atomic `claim_next_task` (001); hardening — pinned `search_path` on the security definer function (002) and `claim_next_task` execute revoked from anon/authenticated, service_role only (003). RLS on all tables, zero policies. Applied to the dedicated `desktop-agent` Supabase project. |
 
 ## Running (Windows only)
 
