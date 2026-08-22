@@ -29,6 +29,7 @@ from pathlib import Path
 import mss
 import mss.tools
 import pyautogui
+import pyperclip
 from openai import OpenAI
 from pywinauto import Desktop
 import browser_controller
@@ -684,11 +685,46 @@ def execute_tool(name, args, approval_handler):
                 "message": "Text exceeds safety limit."
             }
 
-        pyautogui.write(text, interval=0.025)
+        # Type via the clipboard so non-ASCII characters (å ä ö and any
+        # other Unicode) are inserted exactly. pyautogui.write() drops
+        # non-ASCII, which produced "frn" instead of "från" and made the
+        # verifier (correctly) reject completion. (Learned 2026-08-22.)
+        non_ascii = any(ord(c) > 127 for c in text)
+        method = "clipboard"
+        try:
+            previous_clip = ""
+            try:
+                previous_clip = pyperclip.paste()
+            except Exception:
+                previous_clip = ""
+
+            pyperclip.copy(text)
+            time.sleep(0.05)
+            pyautogui.hotkey("ctrl", "v")
+            time.sleep(0.15)
+
+            # Restore the user's previous clipboard content.
+            try:
+                pyperclip.copy(previous_clip)
+            except Exception:
+                pass
+
+        except Exception as clip_error:
+            if non_ascii:
+                # Do not fall back to write() for non-ASCII: it would
+                # silently drop å/ä/ö and look "successful" while being wrong.
+                return {
+                    "success": False,
+                    "message":
+                        "Clipboard paste failed and text contains non-ASCII "
+                        f"characters; refusing to type incorrectly: {clip_error}"
+                }
+            method = "keyboard"
+            pyautogui.write(text, interval=0.025)
 
         return {
             "success": True,
-            "message": f"Typed {len(text)} characters."
+            "message": f"Typed {len(text)} characters via {method}."
         }
 
     if name == "press_key":
