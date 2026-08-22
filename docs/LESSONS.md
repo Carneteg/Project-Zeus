@@ -33,3 +33,7 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 ## New lessons
 
 (Append here, dated. Move into a section above when a pattern is clear.)
+
+- The project is named **Project Zeus** (user decision, 2026-08-22; formerly DesktopAgent). GitHub repo: `Carneteg/Project-Zeus` (private). Frozen v1.0 files keep their internal DesktopAgent naming — never rename verified files in place.
+- Always verify a target repo is empty AND private before pushing — the name `Project-Zeus` briefly pointed at the old public Pulskoll repo during setup. (2026-08-22)
+- v1.1 transport verified end-to-end 2026-08-22: heartbeat, claim→done_test in seconds, kill switch blocks claiming while disabled and resumes cleanly.

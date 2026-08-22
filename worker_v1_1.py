@@ -1,5 +1,5 @@
 """
-DesktopAgent worker v1.1 — Supabase transport test.
+Project Zeus worker v1.1 — Supabase transport test.
 
 This worker does NOT import desktop_agent_v1_verified.py. It only proves
 the remote control plane: kill switch, atomic claiming, status
@@ -216,7 +216,7 @@ def main():
     worker_id = worker["id"]
 
     print()
-    print("DesktopAgent worker v1.1 (transport test)")
+    print("Project Zeus worker v1.1 (transport test)")
     print("Worker:", name)
     print("Worker id:", worker_id)
     print("Kill switch: agent_workers.enabled")

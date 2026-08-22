@@ -1,6 +1,8 @@
-# DesktopAgent
+# Project Zeus
 
 A hybrid Windows computer-control agent: Windows UI Automation first, vision second, mouse/keyboard fallback last, with independent completion verification and a static safety gate.
+
+Formerly known as **DesktopAgent** — the frozen v1.0 release files keep their internal DesktopAgent naming, since verified files are never edited in place.
 
 **This is a private project. Do not publish, fork publicly, or share credentials/screenshots from it.**
 

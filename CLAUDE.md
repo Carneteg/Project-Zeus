@@ -1,4 +1,6 @@
-# DesktopAgent — project instructions
+# Project Zeus — project instructions
+
+Project Zeus is the project's name (formerly DesktopAgent). The frozen v1.0 agent files keep their internal DesktopAgent naming.
 
 This is a PRIVATE project. Never copy any of its content into a public repository (Carneteg/cc-dashboard is public).
 
@@ -15,5 +17,5 @@ Before starting ANY task in this repo, invoke the `improvement-loop` skill (`.cl
 - `safety.py` is the safety module the agent imports; versioned snapshots live in `archive/`.
 - `requirements.txt` is the frozen v1.0 environment — do not clean up its pins. Worker deps: `requirements-worker.txt`.
 - Architecture, gap analysis, and security posture: `docs/HANDOFF.md`.
-- Supabase control plane: project `desktop-agent` (ref `zxxxmxrhvhxpvgqebqhb`, eu-north-1); migrations in `supabase/migrations/`. RLS deny-by-default; service role key only on the Windows PC, only as an env var.
+- Supabase control plane: project ref `zxxxmxrhvhxpvgqebqhb` (eu-north-1; dashboard name may show desktop-agent or Project Zeus); migrations in `supabase/migrations/`. RLS deny-by-default; service role key only on the Windows PC, only as an env var.
 - Runtime artifacts (`screenshots/`, `logs/`, `browser-profile/`) and `.env` are git-ignored and must never be committed.
