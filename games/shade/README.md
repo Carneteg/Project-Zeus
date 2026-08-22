@@ -36,13 +36,25 @@ Silence is the right default for horror. Background music is OFF (see
 (footsteps, breathing, a door) — its own system, not constant music.
 
 ## Current status
-- [ ] Music silenced (script ready — run `scripts/silence_audio.server.lua`)
-- [ ] 4A Shade exists
-- [ ] 4B Shade reacts to darkness
-- [ ] 4C downing + rescue + respawn
-- [ ] Playtest with 2 players — "do you run to save your teammate?"
+Systems 1–4 (map, lantern, day/night, carry, batteries, Shade downing/rescue)
+and music-removal are reported **done** in Studio. See `BUILD_PLAN.md` for the
+full plan. Next up: **5A session end → 5B Ember → 5C DataStore.**
 
-(Update these checkboxes as each is confirmed in Studio.)
+- [x] Music silenced
+- [x] 1–3 map / lantern / day-night
+- [x] 2A–D carry system
+- [x] 3A–D batteries + darkness + give
+- [x] 4A–C Shade hunt / downing / rescue
+- [ ] 5A session end + results screen
+- [ ] 5B Ember currency
+- [ ] 5C DataStore persistence (highest risk — test hard)
+
+## ⚠ Account ownership (resolve before publishing)
+Studio is logged in as **SagaAberg** — that account will own everything
+published and is the only one able to withdraw money via DevEx. This must be
+sorted before publish (system #12), and it ties to the hard line that money
+and ownership stay under Tobias's control. Do not publish under an account
+you don't control.
 
 ## Workflow
 1. Claude writes a paste-ready script here under `scripts/`.
