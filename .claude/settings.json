@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"MANDATORY improvement loop for this repo: BEFORE starting any task, read docs/LESSONS.md and check .claude/skills/ (start with improvement-loop). AFTER finishing any task, append new lessons to docs/LESSONS.md, improve or create skills for recurring task types, and commit them.\"}}'"
+          }
+        ]
+      }
+    ]
+  }
+}

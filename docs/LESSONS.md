@@ -1,0 +1,35 @@
+# Lessons ledger
+
+Accumulated project memory. Read in full before starting any task (see `.claude/skills/improvement-loop/`). Append new lessons at the end of the matching section, dated. Never delete — mark superseded entries instead.
+
+## Working rules (binding)
+
+- Deliver complete files, never manual indentation edits or fragments the user must splice in. (User rule, 2026-08.)
+- Keep checkpoint versions: superseded releases go to `archive/`, never deleted. (2026-08-22)
+- The agent imports `from safety import ...` — the safety module must exist as `safety.py`. Versioned snapshots keep their `_vNN_verified` names only in `archive/`. (2026-08-22)
+- `requirements.txt` is the frozen v1.0 Windows environment. It was exported as UTF-16 (converted to UTF-8 here), includes fastapi/starlette/uvicorn staged for the admin milestone, and pins nonstandard `httpcore2`/`httpx2`. Do not "clean it up". Worker deps live separately in `requirements-worker.txt`. (2026-08-22)
+- Frozen/verified files (`desktop_agent_v1_verified.py`, `browser_controller.py`, `safety.py`) are not edited casually — changes go through a new version, verified, then frozen.
+
+## Security & privacy (binding)
+
+- This project is private. Never put any of its content in `Carneteg/cc-dashboard` or any other public repo — cc-dashboard is PUBLIC. (2026-08-22)
+- Secrets (OpenAI key, Supabase service role key) live only in environment variables on the Windows PC. Never in code, never committed, never in a frontend. If a key is ever committed: rotate immediately — removing the file later does not remove it from git history. (2026-08-22)
+- `screenshots/`, `logs/`, `browser-profile/` are git-ignored and must never be committed or uploaded to Supabase. Screenshots capture whatever is on screen. (2026-08-22)
+- Supabase posture: RLS on with zero policies (deny-by-default); `claim_next_task` execute revoked from public/anon/authenticated, granted to service_role only; `search_path` pinned on the security definer function. Run `get_advisors` (security) after every DDL change — it caught the publicly-callable RPC. (2026-08-22)
+- Transport tests mark tasks `done_test`, never `completed`, so a test can never be mistaken for a real execution. (2026-08-22)
+
+## Environment constraints (learned the hard way)
+
+- The Claude GitHub App cannot create repositories (403). The user creates the repo on github.com (private, empty — no README init); Claude then connects it via add_repo and pushes. (2026-08-22)
+- A new Supabase project in this org costs 10 USD/month — always confirm cost with the user before creating one. Dedicated project chosen deliberately: the service role key on the PC can then only reach agent data. Project: `desktop-agent`, ref `zxxxmxrhvhxpvgqebqhb`, eu-north-1. (2026-08-22)
+- Remote Claude sessions are ephemeral containers: `~/.claude` and any uncommitted file is lost when the container is reclaimed. Anything worth keeping must be committed and pushed. This repo is the only durable memory. (2026-08-22)
+
+## Roadmap decisions (binding until user changes them)
+
+- v1.1 = transport only: `worker_v1_1.py` does not import the agent; kill switch proven before anything else. (2026-08-22)
+- v1.2 = first time remote input touches the machine: wire `run_agent(goal)` to claimed tasks TOGETHER WITH the semantic (target-aware) safety gate and async approvals — never before. The RED approval path being unreachable by tool name is the single most important gap. (2026-08-22)
+- Approvals must become async via `agent_approvals`/`waiting_approval` — a console `input()` would hang an unattended worker. (2026-08-22)
+
+## New lessons
+
+(Append here, dated. Move into a section above when a pattern is clear.)
