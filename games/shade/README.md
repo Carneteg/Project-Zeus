@@ -49,12 +49,12 @@ full plan. Next up: **5A session end → 5B Ember → 5C DataStore.**
 - [ ] 5B Ember currency
 - [ ] 5C DataStore persistence (highest risk — test hard)
 
-## ⚠ Account ownership (resolve before publishing)
-Studio is logged in as **SagaAberg** — that account will own everything
-published and is the only one able to withdraw money via DevEx. This must be
-sorted before publish (system #12), and it ties to the hard line that money
-and ownership stay under Tobias's control. Do not publish under an account
-you don't control.
+## Account ownership (status)
+Studio is logged in as **SagaAberg** — Tobias's daughter's account, which
+Tobias controls. Fine for building and for a game made for her. Caveat for
+much later: DevEx withdrawal requires 13+ and ID verification, so any actual
+payout must run through an account whose ID can be verified. Not needed until
+after analytics/publishing (#12); to be resolved before real monetization.
 
 ## Workflow
 1. Claude writes a paste-ready script here under `scripts/`.
