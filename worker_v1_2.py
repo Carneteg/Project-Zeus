@@ -323,7 +323,38 @@ def run_task(client, worker_id, task, timeout_seconds):
         print("TASK FAILED:", e)
 
 
+def disable_quickedit():
+    """Windows console 'QuickEdit' pauses the program when the user clicks
+    inside the window, which silently freezes the worker (heartbeat stops,
+    tasks stop being claimed) until a key is pressed. Turn it off so an
+    accidental click can't stall the worker. Best-effort, Windows only.
+    """
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.windll.kernel32
+        STD_INPUT_HANDLE = -10
+        ENABLE_QUICK_EDIT_MODE = 0x0040
+        ENABLE_EXTENDED_FLAGS = 0x0080
+        ENABLE_MOUSE_INPUT = 0x0010
+
+        handle = kernel32.GetStdHandle(STD_INPUT_HANDLE)
+        mode = wintypes.DWORD()
+        if kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+            new_mode = (mode.value & ~ENABLE_QUICK_EDIT_MODE
+                        & ~ENABLE_MOUSE_INPUT) | ENABLE_EXTENDED_FLAGS
+            kernel32.SetConsoleMode(handle, new_mode)
+            print("(QuickEdit disabled: clicking the window won't freeze the worker)")
+    except Exception:
+        pass
+
+
 def main():
+    disable_quickedit()
+
     name = os.environ.get("WORKER_NAME", DEFAULT_WORKER_NAME).strip()
     timeout_seconds = int(
         os.environ.get("APPROVAL_TIMEOUT_SECONDS", DEFAULT_APPROVAL_TIMEOUT)
