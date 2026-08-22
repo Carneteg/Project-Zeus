@@ -79,4 +79,4 @@ Kill switch (aborts even a running task): `update agent_workers set enabled = fa
 
 - **v1.1** (done): transport-only worker; kill switch, atomic claiming, status transitions proven with print-only execution.
 - **v1.2** (done): `run_agent(goal)` wired to the queue with the semantic safety gate and async approvals — first milestone where remote input drives the machine.
-- **Admin frontend** (next): private web page to view tasks, enqueue goals, approve/deny `waiting_approval` actions, and toggle the kill switch. Requires RLS policies for authenticated users (anon key only, never the service-role key).
+- **Admin frontend** (done): live at https://project-zeus-admin.vercel.app — private page (email+password auth, RLS-gated) to view tasks, enqueue goals, approve/deny `waiting_approval` actions, and toggle the kill switch. Auto-deploys from `admin/` on every push.

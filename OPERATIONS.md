@@ -46,7 +46,7 @@ No `set` commands, no typing keys into a black window.
 
 ## Using the admin page
 
-URL: `https://project-zeus-admin-tobiascarneteg-5898s-projects.vercel.app`
+URL: `https://project-zeus-admin.vercel.app`
 
 - Sign in with your email + password (create the user in Supabase →
   Authentication → Users → Add user, Auto Confirm on).
@@ -59,12 +59,15 @@ For login to work on the deployed URL: Supabase → Authentication → URL
 Configuration → set **Site URL** and add a **Redirect URL** =
 the Vercel URL above.
 
-## Vercel auto-deploy (optional, removes manual deploys)
+## Vercel auto-deploy (DONE)
 
-Right now Claude deploys the admin page on demand. To make it redeploy
-automatically whenever code changes: in Vercel, create/connect a project to
-the GitHub repo `Carneteg/Project-Zeus`, root directory `admin/`. After that,
-every push updates the site with zero action from anyone.
+The Vercel project `project-zeus-admin` is connected to `Carneteg/Project-Zeus`
+(branch `main`, Root Directory `admin`). Every push now redeploys the admin
+page automatically — no manual deploys.
+
+Note: Root Directory must be set to `admin` *before* the first deploy, or the
+base URL 404s and the page lives under `/admin/`. If that happens, set Root
+Directory to `admin` and Redeploy ("same source, latest Project Settings").
 
 ## Safety recap
 

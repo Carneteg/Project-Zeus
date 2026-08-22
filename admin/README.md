@@ -22,9 +22,11 @@ passes the RLS `is_admin()` check; any other signed-in account sees nothing.
 
 ## Deploy
 
-Static site — deploy the `admin/` folder to Vercel (or any static host).
-`vercel.json` adds noindex + hardening headers. No environment variables are
-needed: the URL and publishable key are public by design and safe to embed.
+Live at **https://project-zeus-admin.vercel.app** — Vercel project
+`project-zeus-admin`, connected to `Carneteg/Project-Zeus` (Root Directory
+`admin`), so every push auto-deploys. `vercel.json` adds noindex + hardening
+headers. No environment variables are needed: the URL and publishable key are
+public by design and safe to embed.
 
 ## Config
 
