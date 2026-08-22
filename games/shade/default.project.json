@@ -1,0 +1,15 @@
+{
+  "name": "shade",
+  "tree": {
+    "$className": "DataModel",
+
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+
+      "Shade": {
+        "$className": "Folder",
+        "$path": "src/ServerScriptService/Shade"
+      }
+    }
+  }
+}
