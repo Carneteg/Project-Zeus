@@ -37,3 +37,7 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 - The project is named **Project Zeus** (user decision, 2026-08-22; formerly DesktopAgent). GitHub repo: `Carneteg/Project-Zeus` (private). Frozen v1.0 files keep their internal DesktopAgent naming — never rename verified files in place.
 - Always verify a target repo is empty AND private before pushing — the name `Project-Zeus` briefly pointed at the old public Pulskoll repo during setup. (2026-08-22)
 - v1.1 transport verified end-to-end 2026-08-22: heartbeat, claim→done_test in seconds, kill switch blocks claiming while disabled and resumes cleanly.
+- v1.2 built 2026-08-22: `safety_v2.py` (semantic gate), `desktop_agent_v1_2.py` (goal-as-data, injected approval_handler + abort_check), `worker_v1_2.py` (live execution, kill switch checked between every step, async approvals via agent_approvals/waiting_approval). Semantic gate unit-tested (10/10 classifications; RED honors approve/deny). This is a NEW file set — the v1.0 frozen files are untouched.
+- The v1.2 worker needs the FULL requirements.txt (it imports the agent → mss/pyautogui/pywinauto/openai), not just requirements-worker.txt. (2026-08-22)
+- agent_tasks/agent_events have no ON DELETE CASCADE — delete events before tasks when cleaning up. (2026-08-22)
+- Admin frontend must use anon key + RLS policies for authenticated users; service-role key never goes in a frontend. RLS is still deny-by-default (zero policies) as of v1.2. (2026-08-22)

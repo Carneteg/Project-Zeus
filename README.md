@@ -51,7 +51,28 @@ python worker_v1_1.py
 
 Kill switch: `update agent_workers set enabled = false where name = 'tobias-pc-1';` — the worker idles within one poll cycle. Set it back to `true` to resume.
 
+## Running the v1.2 worker (LIVE execution)
+
+v1.2 actually runs tasks, so it needs the **full** agent environment, not just `supabase`:
+
+```
+pip install -r requirements.txt        (the full Windows agent env)
+pip install -r requirements-worker.txt (adds the supabase client)
+set OPENAI_API_KEY=...
+set SUPABASE_URL=https://zxxxmxrhvhxpvgqebqhb.supabase.co
+set SUPABASE_SERVICE_ROLE_KEY=...
+python worker_v1_2.py
+```
+
+What changed from v1.1:
+- `desktop_agent_v1_2.py` — the v1.0 agent with three remote-safety changes: the goal and page text are framed as **data** (prompt-injection boundary), the safety gate is `safety_v2.safety_check_v2` (semantic/target/context-aware, not tool-name based), and approvals + the kill switch are injected callbacks (no blocking `input()`).
+- `safety_v2.py` — semantic gate. Credentials (passwords, OTP, card numbers) are **blocked**; sending / buying / deleting / publishing are **RED** (require approval); observations are GREEN. Closes the v1 gap where no tool name ever reached the RED path.
+- `worker_v1_2.py` — real execution. Polls the kill switch **between every step** (a mid-task disable aborts the run), drives RED approvals through `agent_approvals` / `waiting_approval` (async, times out to denied), and logs each step to `agent_events`.
+
+Kill switch (aborts even a running task): `update agent_workers set enabled = false where name = 'tobias-pc-1';`
+
 ## Roadmap
 
-- **v1.1**: `worker_v1_1.py` — Supabase polling worker that does **not** import the agent; proves kill switch, atomic claiming, and status transitions with print-only "execution" (`done_test`, never `completed`).
-- **v1.2**: connect `run_agent(goal)` to claimed tasks, together with the semantic (target-aware) safety gate and async approvals — the moment remote input first touches the machine.
+- **v1.1** (done): transport-only worker; kill switch, atomic claiming, status transitions proven with print-only execution.
+- **v1.2** (done): `run_agent(goal)` wired to the queue with the semantic safety gate and async approvals — first milestone where remote input drives the machine.
+- **Admin frontend** (next): private web page to view tasks, enqueue goals, approve/deny `waiting_approval` actions, and toggle the kill switch. Requires RLS policies for authenticated users (anon key only, never the service-role key).

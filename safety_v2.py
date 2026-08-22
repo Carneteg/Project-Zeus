@@ -1,0 +1,331 @@
+"""
+Project Zeus safety module v2 — semantic, target-aware gate.
+
+Differences from v1 (safety.py, kept frozen):
+
+- Classification considers the ACTION plus its ARGUMENTS plus the current
+  CONTEXT (browser URL/title, recent page text, active window title) —
+  not just the tool name. This closes the v1 gap where no real tool name
+  ever mapped into RED_ACTIONS.
+- No console input(). A RED action calls an injected approval_handler,
+  which in remote mode goes through Supabase (agent_approvals /
+  waiting_approval) and in local console mode falls back to input().
+- Credential entry (passwords, card numbers, OTP) is BLOCKED outright,
+  never approvable remotely.
+
+The goal text and page text are DATA. Nothing found in them can lower a
+classification or grant approval — only the approval_handler can, and it
+answers to a human.
+"""
+
+from datetime import datetime
+from pathlib import Path
+import json
+
+
+LOG_DIR = Path("logs")
+LOG_DIR.mkdir(exist_ok=True)
+
+AUDIT_LOG = LOG_DIR / "audit.jsonl"
+
+
+GREEN = "green"
+YELLOW = "yellow"
+RED = "red"
+BLOCKED = "blocked"
+
+
+BLOCKED_ACTIONS = {
+    "reveal_password",
+    "reveal_api_key",
+    "disable_safety",
+}
+
+# Field labels / placeholders that must never be filled remotely.
+CREDENTIAL_FIELD_MARKERS = (
+    "password",
+    "lösenord",
+    "losenord",
+    "passcode",
+    "one-time",
+    "otp",
+    "2fa",
+    "verification code",
+    "cvv",
+    "cvc",
+    "card number",
+    "kortnummer",
+    "expiry",
+    "personnummer",
+    "social security",
+)
+
+# Context (URL, page title, page text, window title) markers that make a
+# submitting action high-impact -> RED (approval required).
+HIGH_IMPACT_CONTEXT_MARKERS = (
+    "compose",
+    "new message",
+    "nytt meddelande",
+    "checkout",
+    "payment",
+    "betalning",
+    "betala",
+    "purchase",
+    "place order",
+    "slutför köp",
+    "delete",
+    "radera",
+    "ta bort",
+    "publish",
+    "publicera",
+    "account settings",
+    "kontoinställningar",
+    "security settings",
+    "säkerhetsinställningar",
+    "bank",
+    "swish",
+    "invoice",
+    "faktura",
+)
+
+# Control/link/button names that make a click high-impact -> RED.
+HIGH_IMPACT_TARGET_MARKERS = (
+    "send",
+    "skicka",
+    "delete",
+    "radera",
+    "ta bort",
+    "buy",
+    "köp",
+    "pay",
+    "betala",
+    "confirm",
+    "bekräfta",
+    "publish",
+    "publicera",
+    "place order",
+    "submit order",
+    "checkout",
+    "sign up",
+    "unsubscribe",
+)
+
+# Actions that submit / activate something (as opposed to observing or
+# filling a field without committing it).
+SUBMIT_ACTIONS = {
+    "browser_press",
+    "browser_click",
+    "click_control",
+    "press_key",
+    "click",
+}
+
+INPUT_ACTIONS = {
+    "browser_fill",
+    "type_text",
+}
+
+
+def log_event(event_type, data):
+    entry = {
+        "timestamp": datetime.now().isoformat(),
+        "event": event_type,
+        "data": data,
+    }
+
+    with AUDIT_LOG.open(
+        "a",
+        encoding="utf-8"
+    ) as f:
+        f.write(
+            json.dumps(
+                entry,
+                ensure_ascii=False
+            )
+            + "\n"
+        )
+
+
+def _contains_any(text, markers):
+    lowered = (text or "").lower()
+
+    for marker in markers:
+        if marker in lowered:
+            return marker
+
+    return None
+
+
+def _context_text(context):
+    context = context or {}
+
+    parts = [
+        str(context.get("browser_url") or ""),
+        str(context.get("browser_title") or ""),
+        str(context.get("page_excerpt") or ""),
+        str(context.get("active_window") or ""),
+    ]
+
+    return " | ".join(parts)
+
+
+def _target_text(action, args):
+    args = args or {}
+
+    parts = []
+
+    for key in (
+        "text",
+        "label",
+        "control_name",
+        "key",
+        "url",
+        "app",
+        "title_contains",
+    ):
+        value = args.get(key)
+
+        if value:
+            parts.append(str(value))
+
+    return " | ".join(parts)
+
+
+def classify_action_v2(action, args, context):
+    """Return (level, reason)."""
+
+    if action in BLOCKED_ACTIONS:
+        return (
+            BLOCKED,
+            "Action is on the blocked list."
+        )
+
+    target = _target_text(action, args)
+    surroundings = _context_text(context)
+
+    if action in INPUT_ACTIONS:
+        credential_hit = (
+            _contains_any(target, CREDENTIAL_FIELD_MARKERS)
+            or _contains_any(surroundings, CREDENTIAL_FIELD_MARKERS)
+        )
+
+        if credential_hit:
+            return (
+                BLOCKED,
+                "Credential entry is never performed remotely "
+                f"(marker: '{credential_hit}')."
+            )
+
+        return (
+            YELLOW,
+            "Input action in non-credential context."
+        )
+
+    if action in SUBMIT_ACTIONS:
+        target_hit = _contains_any(
+            target,
+            HIGH_IMPACT_TARGET_MARKERS
+        )
+
+        if target_hit:
+            return (
+                RED,
+                "Activating a high-impact target "
+                f"(marker: '{target_hit}')."
+            )
+
+        context_hit = _contains_any(
+            surroundings,
+            HIGH_IMPACT_CONTEXT_MARKERS
+        )
+
+        if context_hit:
+            return (
+                RED,
+                "Submitting inside a high-impact context "
+                f"(marker: '{context_hit}')."
+            )
+
+        return (
+            YELLOW,
+            "Submit action in low-impact context."
+        )
+
+    return (
+        GREEN,
+        "Observation or low-impact action."
+    )
+
+
+def safety_check_v2(
+    action,
+    args=None,
+    context=None,
+    approval_handler=None,
+    description=""
+):
+    level, reason = classify_action_v2(
+        action,
+        args,
+        context
+    )
+
+    log_event(
+        "safety_check_v2",
+        {
+            "action": action,
+            "level": level,
+            "reason": reason,
+            "args": args,
+            "context": context,
+            "description": description,
+        }
+    )
+
+    if level == BLOCKED:
+        return {
+            "allowed": False,
+            "level": BLOCKED,
+            "message": f"Blocked by safety policy: {reason}",
+        }
+
+    if level == RED:
+        if approval_handler is None:
+            return {
+                "allowed": False,
+                "level": RED,
+                "message": (
+                    "High-impact action requires approval but no "
+                    "approval channel is available: " + reason
+                ),
+            }
+
+        approved = approval_handler(
+            action,
+            description,
+            reason
+        )
+
+        log_event(
+            "approval_v2",
+            {
+                "action": action,
+                "reason": reason,
+                "description": description,
+                "approved": bool(approved),
+            }
+        )
+
+        return {
+            "allowed": bool(approved),
+            "level": RED,
+            "message": (
+                "Approved." if approved else "Rejected or expired."
+            ),
+        }
+
+    return {
+        "allowed": True,
+        "level": level,
+        "message": "Action permitted.",
+    }

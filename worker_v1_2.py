@@ -1,0 +1,347 @@
+"""
+Project Zeus worker v1.2 — real execution over the Supabase control plane.
+
+This is the milestone where remote input first drives the machine. It
+imports the v1.2 agent (semantic safety gate, goal-as-data) and:
+
+- claims a pending task atomically (claim_next_task RPC),
+- runs run_agent(goal) with:
+    * abort_check  -> polls the kill switch AND the task's own status so a
+      disabled worker or a cancelled task stops the run between steps,
+    * approval_handler -> creates an agent_approvals row, sets the task to
+      waiting_approval, and polls for a human decision (no blocking input),
+    * on_event -> writes agent_events rows for each step,
+- writes the final status: completed / failed / aborted.
+
+Safety posture (see docs/LESSONS.md):
+- Never runs while the kill switch is off.
+- Credentials are blocked in the safety gate, not approvable here.
+- Screenshots stay local; nothing image-like is written to Supabase.
+
+Config (env vars only):
+  SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OPENAI_API_KEY
+  WORKER_NAME               optional, default tobias-pc-1
+  APPROVAL_TIMEOUT_SECONDS  optional, default 300
+"""
+
+import os
+import random
+import sys
+import time
+from datetime import datetime, timezone
+
+from supabase import create_client
+
+import desktop_agent_v1_2 as agent
+
+
+POLL_MIN_SECONDS = 3.0
+POLL_MAX_SECONDS = 5.0
+DISABLED_IDLE_SECONDS = 10.0
+APPROVAL_POLL_SECONDS = 3.0
+
+DEFAULT_WORKER_NAME = "tobias-pc-1"
+DEFAULT_APPROVAL_TIMEOUT = 300
+
+
+def now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def get_client():
+    url = os.environ.get("SUPABASE_URL", "").strip()
+    key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+
+    if not url or not key:
+        print("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY.")
+        sys.exit(1)
+
+    if not os.environ.get("OPENAI_API_KEY", "").strip():
+        print("Missing OPENAI_API_KEY (the agent needs it to run).")
+        sys.exit(1)
+
+    return create_client(url, key)
+
+
+def log_db_event(client, event_type, data=None, task_id=None, worker_id=None):
+    try:
+        client.table("agent_events").insert({
+            "event_type": event_type,
+            "data": data or {},
+            "task_id": task_id,
+            "worker_id": worker_id,
+        }).execute()
+    except Exception as e:
+        print(f"[warn] failed to log event '{event_type}': {e}")
+
+
+def register_worker(client, name):
+    existing = (
+        client.table("agent_workers")
+        .select("*").eq("name", name).execute()
+    )
+    if existing.data:
+        return existing.data[0]
+
+    created = (
+        client.table("agent_workers")
+        .insert({"name": name}).execute()
+    )
+    return created.data[0]
+
+
+def read_own_row(client, worker_id):
+    result = (
+        client.table("agent_workers")
+        .select("*").eq("id", worker_id).execute()
+    )
+    return result.data[0] if result.data else None
+
+
+def worker_enabled(client, worker_id):
+    row = read_own_row(client, worker_id)
+    return bool(row and row["enabled"])
+
+
+def read_task_status(client, task_id):
+    result = (
+        client.table("agent_tasks")
+        .select("status").eq("id", task_id).execute()
+    )
+    return result.data[0]["status"] if result.data else None
+
+
+def heartbeat(client, worker_id):
+    client.table("agent_workers").update({
+        "last_seen_at": now_iso()
+    }).eq("id", worker_id).execute()
+
+
+def claim_next_task(client, worker_id):
+    result = client.rpc(
+        "claim_next_task", {"p_worker_id": worker_id}
+    ).execute()
+    return result.data[0] if result.data else None
+
+
+def set_task_status(client, task_id, fields):
+    client.table("agent_tasks").update(fields).eq("id", task_id).execute()
+
+
+def make_abort_check(client, worker_id, task_id):
+    """Stop the run if the kill switch goes off or the task is cancelled."""
+    def abort_check():
+        try:
+            if not worker_enabled(client, worker_id):
+                return True
+            status = read_task_status(client, task_id)
+            if status in ("cancelled", None):
+                return True
+        except Exception:
+            # On a transient DB error, don't abort a running task.
+            return False
+        return False
+    return abort_check
+
+
+def make_approval_handler(client, worker_id, task_id, timeout_seconds):
+    """Async approval: create a row, wait for a human, no blocking input()."""
+    def approval_handler(action, description, reason):
+        created = client.table("agent_approvals").insert({
+            "task_id": task_id,
+            "action": action,
+            "description": f"{description} | reason: {reason}",
+        }).execute()
+
+        approval_id = created.data[0]["id"]
+
+        set_task_status(client, task_id, {"status": "waiting_approval"})
+        log_db_event(
+            client, "approval_requested",
+            {"approval_id": approval_id, "action": action, "reason": reason},
+            task_id=task_id, worker_id=worker_id
+        )
+        print(f"  WAITING FOR APPROVAL: {action} ({reason})")
+
+        deadline = time.time() + timeout_seconds
+
+        while time.time() < deadline:
+            # A kill switch or cancel during the wait aborts the approval.
+            if not worker_enabled(client, worker_id):
+                break
+            if read_task_status(client, task_id) == "cancelled":
+                break
+
+            row = (
+                client.table("agent_approvals")
+                .select("status").eq("id", approval_id).execute()
+            )
+            status = row.data[0]["status"] if row.data else "pending"
+
+            if status == "approved":
+                set_task_status(client, task_id, {"status": "running"})
+                log_db_event(
+                    client, "approval_granted",
+                    {"approval_id": approval_id},
+                    task_id=task_id, worker_id=worker_id
+                )
+                print("  APPROVED.")
+                return True
+
+            if status in ("rejected", "expired"):
+                set_task_status(client, task_id, {"status": "running"})
+                log_db_event(
+                    client, "approval_denied",
+                    {"approval_id": approval_id, "status": status},
+                    task_id=task_id, worker_id=worker_id
+                )
+                print(f"  {status.upper()}.")
+                return False
+
+            time.sleep(APPROVAL_POLL_SECONDS)
+
+        # Timed out or interrupted -> mark expired, deny.
+        client.table("agent_approvals").update({
+            "status": "expired", "decided_at": now_iso()
+        }).eq("id", approval_id).execute()
+        log_db_event(
+            client, "approval_expired",
+            {"approval_id": approval_id},
+            task_id=task_id, worker_id=worker_id
+        )
+        print("  APPROVAL TIMED OUT.")
+        return False
+
+    return approval_handler
+
+
+def run_task(client, worker_id, task, timeout_seconds):
+    task_id = task["id"]
+    goal = task["goal"]
+
+    set_task_status(client, task_id, {
+        "status": "running", "started_at": now_iso()
+    })
+    log_db_event(
+        client, "task_started", {"goal": goal},
+        task_id=task_id, worker_id=worker_id
+    )
+
+    print()
+    print("=" * 60)
+    print("RUNNING TASK:", task_id)
+    print("GOAL:", goal)
+    print("=" * 60)
+
+    def on_event(kind, payload):
+        log_db_event(
+            client, f"agent_{kind}", payload,
+            task_id=task_id, worker_id=worker_id
+        )
+
+    try:
+        outcome = agent.run_agent(
+            goal,
+            approval_handler=make_approval_handler(
+                client, worker_id, task_id, timeout_seconds
+            ),
+            abort_check=make_abort_check(client, worker_id, task_id),
+            on_event=on_event,
+        )
+
+        status_map = {
+            "completed": "completed",
+            "aborted": "cancelled",
+        }
+        final_status = status_map.get(outcome["status"], "failed")
+
+        set_task_status(client, task_id, {
+            "status": final_status,
+            "result": outcome.get("summary"),
+            "completed_at": now_iso(),
+        })
+        log_db_event(
+            client, "task_finished",
+            {"status": final_status, "agent_status": outcome["status"]},
+            task_id=task_id, worker_id=worker_id
+        )
+        print("TASK", final_status.upper())
+
+    except Exception as e:
+        set_task_status(client, task_id, {
+            "status": "failed", "error": str(e), "completed_at": now_iso()
+        })
+        log_db_event(
+            client, "task_failed", {"error": str(e)},
+            task_id=task_id, worker_id=worker_id
+        )
+        print("TASK FAILED:", e)
+
+
+def main():
+    name = os.environ.get("WORKER_NAME", DEFAULT_WORKER_NAME).strip()
+    timeout_seconds = int(
+        os.environ.get("APPROVAL_TIMEOUT_SECONDS", DEFAULT_APPROVAL_TIMEOUT)
+    )
+
+    client = get_client()
+    worker = register_worker(client, name)
+    worker_id = worker["id"]
+
+    print()
+    print("Project Zeus worker v1.2 (LIVE execution)")
+    print("Worker:", name)
+    print("Worker id:", worker_id)
+    print("Kill switch: agent_workers.enabled (checked between every step)")
+    print("-" * 50)
+
+    log_db_event(
+        client, "worker_started", {"name": name, "version": "1.2"},
+        worker_id=worker_id
+    )
+
+    was_disabled = False
+
+    try:
+        while True:
+            heartbeat(client, worker_id)
+            row = read_own_row(client, worker_id)
+
+            if row is None:
+                print("Worker row deleted — stopping.")
+                return
+
+            if not row["enabled"]:
+                if not was_disabled:
+                    was_disabled = True
+                    print("Kill switch OFF — idling. No task will run.")
+                    log_db_event(
+                        client, "worker_disabled_idle", {},
+                        worker_id=worker_id
+                    )
+                time.sleep(DISABLED_IDLE_SECONDS)
+                continue
+
+            if was_disabled:
+                was_disabled = False
+                print("Kill switch ON again — resuming.")
+                log_db_event(
+                    client, "worker_enabled_resume", {},
+                    worker_id=worker_id
+                )
+
+            task = claim_next_task(client, worker_id)
+
+            if task is not None:
+                run_task(client, worker_id, task, timeout_seconds)
+                continue
+
+            time.sleep(random.uniform(POLL_MIN_SECONDS, POLL_MAX_SECONDS))
+
+    except KeyboardInterrupt:
+        print("\nStopped by user.")
+        log_db_event(client, "worker_stopped", {}, worker_id=worker_id)
+
+
+if __name__ == "__main__":
+    main()
