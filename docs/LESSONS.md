@@ -38,6 +38,17 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 
 ## New lessons
 
+- SECURITY HOLE found in first live run_shell task (2026-08-22): the agent
+  bypassed the run_shell approval gate by opening a PowerShell window and
+  TYPING the command via type_text + Enter. That means "gated terminal" was
+  an illusion — arbitrary execution with no approval. FIX: safety_v2 now
+  BLOCKS type_text into any terminal/console window (TERMINAL_WINDOW_MARKERS:
+  powershell, cmd, kommandotolk, windows terminal, bash, wsl, the worker's
+  own console, ...); SYSTEM_INSTRUCTIONS force run_shell for all commands.
+  Unit-tested. Lesson: gating a tool isn't enough if another tool (typing)
+  can reach the same capability — close every path to the capability, not
+  just the named one.
+
 - run_shell added 2026-08-22 (user chose "allowlist" tier): safe_v2 classifies shell — allowlist prefix + no metacharacters => GREEN (runs directly); secrets/protection markers => BLOCKED (never, even with approval); everything else => RED (owner approves in admin). Allowlist configurable via SHELL_ALLOWLIST env var. Unit-tested 11/11. The user CLI (admin_cli.py/zeus.bat) was removed — user confirmed the admin page is their only interface. (2026-08-22)
 
 (Append here, dated. Move into a section above when a pattern is clear.)

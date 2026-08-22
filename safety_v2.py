@@ -94,6 +94,29 @@ SENSITIVE_DOCUMENT_MARKERS = (
     "password",
 )
 
+# Terminal / console window titles. Typing shell commands INTO one of these
+# windows would bypass the run_shell gate entirely (arbitrary execution with
+# no approval). So type_text into a terminal window is BLOCKED — the agent
+# must use run_shell, which is gated. (Found in the first live install run,
+# 2026-08-22: the agent typed a command into PowerShell instead of run_shell.)
+TERMINAL_WINDOW_MARKERS = (
+    "powershell",
+    "command prompt",
+    "kommandotolk",
+    "cmd.exe",
+    "windows terminal",
+    "terminal",
+    "conhost",
+    "git bash",
+    "bash",
+    "wsl",
+    "ubuntu",
+    "konsole",
+    "iterm",
+    "xterm",
+    "project zeus worker",  # the worker's own console
+)
+
 # Source-code / project files that must not be edited by the agent.
 PROTECTED_SOURCE_MARKERS = (
     "desktop_agent_",
@@ -322,6 +345,19 @@ def classify_action_v2(action, args, context):
 
     if action in INPUT_ACTIONS:
         active_window = str((context or {}).get("active_window") or "")
+
+        # Never type into a terminal/console window — that bypasses the
+        # run_shell gate. Force the agent to use run_shell instead.
+        terminal_hit = _contains_any(
+            active_window, TERMINAL_WINDOW_MARKERS
+        )
+        if terminal_hit:
+            return (
+                BLOCKED,
+                "Refusing to type into a terminal window "
+                f"(marker: '{terminal_hit}'); run shell commands via the "
+                "gated run_shell tool instead of typing into a console."
+            )
 
         # Never type into a window that IS a secrets file or source file.
         secret_doc_hit = _contains_any(
