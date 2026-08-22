@@ -32,7 +32,12 @@ import pyautogui
 from openai import OpenAI
 from pywinauto import Desktop
 import browser_controller
-from safety_v2 import safety_check_v2, log_event
+from safety_v2 import (
+    safety_check_v2,
+    log_event,
+    SENSITIVE_DOCUMENT_MARKERS,
+    PROTECTED_SOURCE_MARKERS,
+)
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -644,23 +649,33 @@ def execute_tool(name, args, approval_handler):
         except Exception:
             pass
 
-        protected_title_fragments = (
-            "desktop_agent_",
-            "project_zeus",
-            "worker_v1",
-            ".py",
-            "safety",
-            "browser_controller"
-        )
+        # Belt-and-suspenders alongside the safety gate: never type into a
+        # window that is a secrets file or a source/project file. Uses the
+        # same marker lists as safety_v2 so the two never drift apart.
+        active_lower = active_title.lower()
 
-        if any(
-            fragment in active_title.lower()
-            for fragment in protected_title_fragments
-        ):
+        secret_hit = next(
+            (m for m in SENSITIVE_DOCUMENT_MARKERS if m in active_lower),
+            None
+        )
+        if secret_hit:
             return {
                 "success": False,
                 "message":
-                    "Refusing to type into a protected source-code document."
+                    "Refusing to type into a secrets-bearing document "
+                    f"(window marker: '{secret_hit}')."
+            }
+
+        source_hit = next(
+            (m for m in PROTECTED_SOURCE_MARKERS if m in active_lower),
+            None
+        )
+        if source_hit:
+            return {
+                "success": False,
+                "message":
+                    "Refusing to type into a protected source-code document "
+                    f"(window marker: '{source_hit}')."
             }
 
         if len(text) > 2000:
@@ -733,6 +748,13 @@ Rules:
   is available.
 - Do not enter passwords, one-time codes, card numbers, or other
   credentials. These are blocked.
+- Never type into an existing, named document (e.g. a file already open in
+  an editor, especially anything named like .env, "API Key", secret, or a
+  source file). Typing into a text editor is only allowed in a NEW, empty
+  document. If open_app opens an editor that already shows a named file,
+  do not type into it — open or focus a blank/untitled document first, and
+  if none is available, stop and report that a blank document is needed.
+  The safety gate will refuse typing into secrets or source files.
 - High-impact actions (sending, buying, paying, deleting, publishing,
   account or security changes) require approval. Attempt the action; if
   the safety gate blocks it or approval is refused, stop and explain.

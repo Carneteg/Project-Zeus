@@ -58,6 +58,50 @@ CREDENTIAL_FIELD_MARKERS = (
     "expiry",
     "personnummer",
     "social security",
+    "api key",
+    "api-key",
+    "apikey",
+    "secret",
+    "access key",
+    "private key",
+    "token",
+)
+
+# Document / window names that indicate a secrets-bearing file. Typing into
+# a window whose title matches any of these is BLOCKED — the agent must
+# never edit a file that holds keys, credentials, or config secrets.
+# (Learned 2026-08-22: open_app "notepad" opened Notepad++ with .env and
+# "API Key.txt" already in tabs, and the agent typed into them.)
+SENSITIVE_DOCUMENT_MARKERS = (
+    ".env",
+    "api key",
+    "api-key",
+    "api_key",
+    "apikey",
+    "secret",
+    "credential",
+    "private key",
+    "id_rsa",
+    ".pem",
+    ".key",
+    "token",
+    "wallet",
+    "seed phrase",
+    "recovery",
+    "lösenord",
+    "losenord",
+    "password",
+)
+
+# Source-code / project files that must not be edited by the agent.
+PROTECTED_SOURCE_MARKERS = (
+    "desktop_agent_",
+    "project_zeus",
+    "worker_v1",
+    "browser_controller",
+    "safety_v2",
+    "safety.py",
+    ".py",
 )
 
 # Context (URL, page title, page text, window title) markers that make a
@@ -204,6 +248,29 @@ def classify_action_v2(action, args, context):
     surroundings = _context_text(context)
 
     if action in INPUT_ACTIONS:
+        active_window = str((context or {}).get("active_window") or "")
+
+        # Never type into a window that IS a secrets file or source file.
+        secret_doc_hit = _contains_any(
+            active_window, SENSITIVE_DOCUMENT_MARKERS
+        )
+        if secret_doc_hit:
+            return (
+                BLOCKED,
+                "Refusing to type into a secrets-bearing document "
+                f"(window marker: '{secret_doc_hit}')."
+            )
+
+        source_doc_hit = _contains_any(
+            active_window, PROTECTED_SOURCE_MARKERS
+        )
+        if source_doc_hit:
+            return (
+                BLOCKED,
+                "Refusing to type into a protected source-code document "
+                f"(window marker: '{source_doc_hit}')."
+            )
+
         credential_hit = (
             _contains_any(target, CREDENTIAL_FIELD_MARKERS)
             or _contains_any(surroundings, CREDENTIAL_FIELD_MARKERS)
