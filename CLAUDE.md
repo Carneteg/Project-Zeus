@@ -12,6 +12,12 @@ Before starting ANY task in this repo, invoke the `improvement-loop` skill (`.cl
 2. Check `.claude/skills/` for a skill matching the task type and follow it.
 3. After finishing: append new lessons to `docs/LESSONS.md`, improve/create skills for recurring task types, and commit so the memory persists.
 
+## Governing document
+
+`docs/ROADMAP.md` holds the vision, the phased build order, and the security
+charter. Security is the first requirement of every block, never an
+afterthought. Read it before proposing or building new capability.
+
 ## Key facts
 
 - `safety.py` is the safety module the agent imports; versioned snapshots live in `archive/`.
