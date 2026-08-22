@@ -1,0 +1,14 @@
+# Runtime artifacts — never commit
+screenshots/
+logs/
+browser-profile/
+
+# Secrets
+.env
+*.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
