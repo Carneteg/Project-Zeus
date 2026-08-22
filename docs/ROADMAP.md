@@ -17,6 +17,38 @@ goal/remote input is the maximum blast radius for a single mistake or a single
 prompt-injection. The limits are what make unattended operation trustworthy.
 Capability grows; the gates grow with it.
 
+## Owner's vision, strategy & goals (2026-08-22)
+
+- **Purpose:** an enabler — do things the owner couldn't before, or that ate
+  too much time. Intent is to build things to sell, but **safe, genuinely good
+  things that make a positive difference in society come before profit.**
+- **Audience:** the general public (so GDPR/compliance and safety matter more,
+  out of respect for other people — not just the owner).
+- **Daily use:** run daily tasks — reply to messages (DRAFT only, never send),
+  analyze data, act as a coach — and build tools that ease the owner's workday.
+- **First real win:** the book project (Aurefold) feels hard, so the first
+  concrete goal is **building games in Roblox via Roblox Studio on the PC.**
+- **Environments:** the computer is the priority; the browser is already
+  AI-reachable; social-media content help is nice-to-have, not central.
+- **Hard lines (binding):** security, money, and personal messages. Money is
+  never moved. Personal messages may be DRAFTED but never SENT by the agent.
+- **Compliance:** GDPR/compliance respected for others' sake; customer data is
+  not touched at scale — at most one small test batch, for testing only.
+- **Primary success metric:** sales.
+- **Capacity:** ~4 hours/day available; API/running budget is limited, so
+  designs must be token-frugal (prefer Claude writing code/assets directly over
+  expensive per-step vision loops on the desktop).
+
+### Honest notes on the first win (Roblox)
+- Building Roblox games is legitimate and very doable — games are Luau code,
+  which Claude can write directly (cheap, high quality). The desktop agent's
+  role should be minimal (open Studio, place a script, run/test) to save tokens
+  and avoid fragile GUI clicking.
+- **Building ≠ selling.** A working game is achievable soon; *earning sales* is
+  a separate, hard problem (discovery, quality bar, marketing on a crowded
+  platform). We should treat "ship a good small game" and "make it sell" as two
+  goals, and not pretend the first guarantees the second.
+
 ## Security charter (applies to every block)
 
 1. **Least privilege, one service at a time.** Never store all credentials in
