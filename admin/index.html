@@ -82,10 +82,16 @@
 <!-- LOGIN -->
 <div id="login" class="card">
   <h2>Logga in</h2>
-  <p class="muted">Ange din e-post — du får en inloggningslänk (magic link). Endast kontoägaren har åtkomst.</p>
-  <div class="row" style="margin-top:12px">
+  <p class="muted">Endast kontoägaren har åtkomst.</p>
+  <div style="margin-top:12px">
     <input id="email" type="email" placeholder="din@epost.se" autocomplete="email" />
-    <button id="sendlink" class="primary">Skicka länk</button>
+  </div>
+  <div style="margin-top:10px">
+    <input id="password" type="password" placeholder="Lösenord" autocomplete="current-password" />
+  </div>
+  <div class="row" style="margin-top:12px">
+    <button id="signin" class="primary">Logga in</button>
+    <button id="sendlink">Skicka magic link i stället</button>
   </div>
   <p id="loginmsg" class="muted" style="margin-top:12px"></p>
 </div>
@@ -142,9 +148,17 @@ function esc(s) { return (s ?? "").toString().replace(/[&<>]/g, c => ({"&":"&amp
 function stClass(s) { return "st-" + (s || "").replace(/[^a-z_]/gi, ""); }
 
 // ---- Auth ----
+$("signin").onclick = async () => {
+  const email = $("email").value.trim();
+  const password = $("password").value;
+  if (!email || !password) { $("loginmsg").textContent = "Ange e-post och lösenord."; return; }
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) $("loginmsg").textContent = "Fel: " + error.message;
+};
+$("password").addEventListener("keydown", e => { if (e.key === "Enter") $("signin").click(); });
 $("sendlink").onclick = async () => {
   const email = $("email").value.trim();
-  if (!email) return;
+  if (!email) { $("loginmsg").textContent = "Ange din e-post först."; return; }
   const { error } = await sb.auth.signInWithOtp({
     email, options: { emailRedirectTo: window.location.href }
   });
