@@ -36,19 +36,23 @@ def load_dotenv():
     """Load KEY=VALUE lines from a local .env file into the environment.
 
     No dependency, no PowerShell: put your keys in .env once and every run
-    picks them up. Existing environment variables win over the file.
+    picks them up. The .env file is the source of truth on this PC, so it
+    OVERRIDES any stale environment variable of the same name. Reads with
+    utf-8-sig so a BOM added by Notepad can't corrupt the first line.
     """
     env_path = Path(__file__).with_name(".env")
     if not env_path.exists():
         return
-    for raw in env_path.read_text(encoding="utf-8").splitlines():
+    for raw in env_path.read_text(encoding="utf-8-sig").splitlines():
         line = raw.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, _, value = line.partition("=")
-        key = key.strip()
-        value = value.strip().strip('"').strip("'")
-        if key and key not in os.environ:
+        key = key.strip().lstrip("﻿")
+        # strip surrounding whitespace and matching quotes, and any stray
+        # carriage return from a Windows line ending
+        value = value.strip().strip('"').strip("'").strip()
+        if key:
             os.environ[key] = value
 
 
@@ -83,6 +87,23 @@ def get_client():
     if not os.environ.get("OPENAI_API_KEY", "").strip():
         print("Missing OPENAI_API_KEY (the agent needs it to run).")
         sys.exit(1)
+
+    # Safe diagnostic (no secrets): confirms which project the URL points to,
+    # the key type, and its length so a wrong/truncated key is obvious.
+    ref = url.replace("https://", "").split(".")[0]
+    if key.startswith("eyJ"):
+        key_type = "JWT (anon/service_role)"
+    elif key.startswith("sb_secret_"):
+        key_type = "secret"
+    elif key.startswith("sb_publishable_"):
+        key_type = "publishable (WRONG - needs service_role/secret)"
+    else:
+        key_type = "unknown"
+    print(f"Supabase project ref from URL: {ref}")
+    print(f"Service key: type={key_type}, length={len(key)}, "
+          f"starts={key[:6]}, ends={key[-4:]}")
+    if ref != "zxxxmxrhvhxpvgqebqhb":
+        print("WARNING: URL does not point at the desktop-agent project.")
 
     return create_client(url, key)
 
