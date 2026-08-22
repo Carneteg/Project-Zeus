@@ -21,6 +21,7 @@ answers to a human.
 from datetime import datetime
 from pathlib import Path
 import json
+import os
 
 
 LOG_DIR = Path("logs")
@@ -169,6 +170,46 @@ INPUT_ACTIONS = {
     "type_text",
 }
 
+# ---- Shell / terminal access -------------------------------------------
+# run_shell lets the agent use the terminal. Three tiers:
+#   BLOCKED  - references secrets or tries to disable safety (never runs)
+#   GREEN    - matches the user's pre-approved allowlist AND has no shell
+#              chaining/metacharacters (runs directly)
+#   RED      - everything else (requires the owner's approval in the admin)
+#
+# The allowlist is read from the SHELL_ALLOWLIST env var (comma-separated
+# command prefixes) so the owner can widen it without code changes. These
+# are the safe read-only defaults if the env var is unset.
+DEFAULT_SHELL_ALLOWLIST = (
+    "git status", "git log", "git diff", "git branch", "git remote",
+    "ls", "dir", "pwd", "cd", "whoami", "hostname", "date", "echo",
+    "python --version", "pip --version", "pip list",
+    "node --version", "npm --version", "npm ls",
+)
+
+# Chaining / redirection / substitution turns an allowlisted prefix into an
+# arbitrary command ("git status && rm -rf x"), so any of these forces RED.
+SHELL_METACHARACTERS = (
+    "|", "&", ";", ">", "<", "`", "$(", "${", "\n", "\r", "%0a",
+    "&&", "||",
+)
+
+# Commands that read or exfiltrate secrets, or disable protections, are
+# BLOCKED outright - not approvable, matching the credentials/secret-file
+# policy elsewhere. (Marker match against the whole command text.)
+SHELL_BLOCKED_MARKERS = (
+    ".env", "service_role", "id_rsa", ".pem", "api key", "api_key",
+    "apikey", "secret", "credential", "private key", "reveal",
+    "keychain", "id_ed25519", "wallet", "seed phrase",
+)
+
+
+def get_shell_allowlist():
+    raw = os.environ.get("SHELL_ALLOWLIST", "").strip()
+    if not raw:
+        return DEFAULT_SHELL_ALLOWLIST
+    return tuple(item.strip().lower() for item in raw.split(",") if item.strip())
+
 
 def log_event(event_type, data):
     entry = {
@@ -243,6 +284,38 @@ def classify_action_v2(action, args, context):
             BLOCKED,
             "Action is on the blocked list."
         )
+
+    if action == "run_shell":
+        command = str((args or {}).get("command") or "")
+        lowered = command.lower()
+
+        if not command.strip():
+            return (BLOCKED, "Empty shell command.")
+
+        secret_hit = _contains_any(lowered, SHELL_BLOCKED_MARKERS)
+        if secret_hit:
+            return (
+                BLOCKED,
+                "Shell command references secrets or protections "
+                f"(marker: '{secret_hit}') and is never run remotely."
+            )
+
+        meta_hit = next(
+            (m for m in SHELL_METACHARACTERS if m in lowered), None
+        )
+        if meta_hit:
+            return (
+                RED,
+                "Shell command uses chaining/redirection "
+                f"('{meta_hit}') — requires approval."
+            )
+
+        allowlist = get_shell_allowlist()
+        stripped = command.strip()
+        if any(stripped.lower().startswith(prefix) for prefix in allowlist):
+            return (GREEN, "Shell command on the pre-approved allowlist.")
+
+        return (RED, "Shell command not on the allowlist — requires approval.")
 
     target = _target_text(action, args)
     surroundings = _context_text(context)

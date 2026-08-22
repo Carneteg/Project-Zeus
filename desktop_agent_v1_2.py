@@ -491,6 +491,24 @@ TOOLS = [
     },
     {
         "type": "function",
+        "name": "run_shell",
+        "description":
+            "Run a terminal/shell command on this computer and get its "
+            "output. Safe read-only commands on the owner's allowlist run "
+            "directly; anything else requires the owner's approval; commands "
+            "that touch secrets are blocked. Prefer specific, minimal "
+            "commands. Never attempt to read credential or .env files.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "command": {"type": "string"}
+            },
+            "required": ["command"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
         "name": "press_key",
         "description": "Press one allowed keyboard key.",
         "parameters": {
@@ -727,6 +745,33 @@ def execute_tool(name, args, approval_handler):
             "message": f"Typed {len(text)} characters via {method}."
         }
 
+    if name == "run_shell":
+        # Safety already classified this (allowlist=direct, else approved,
+        # secrets blocked) in the execute_tool wrapper above.
+        command = args["command"]
+        try:
+            proc = subprocess.run(
+                command,
+                shell=True,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            return {
+                "success": proc.returncode == 0,
+                "returncode": proc.returncode,
+                "stdout": (proc.stdout or "")[:4000],
+                "stderr": (proc.stderr or "")[:2000],
+                "message": f"Command exited with code {proc.returncode}.",
+            }
+        except subprocess.TimeoutExpired:
+            return {
+                "success": False,
+                "message": "Command timed out after 60 seconds.",
+            }
+        except Exception as e:
+            return {"success": False, "message": f"Command failed: {e}"}
+
     if name == "press_key":
         pyautogui.press(args["key"])
         return {
@@ -791,6 +836,11 @@ Rules:
   do not type into it — open or focus a blank/untitled document first, and
   if none is available, stop and report that a blank document is needed.
   The safety gate will refuse typing into secrets or source files.
+- You may use run_shell for terminal tasks. Safe read-only commands on the
+  owner's allowlist run directly; anything else needs approval; commands
+  that read secrets (.env, keys, credentials) are blocked. Use minimal,
+  specific commands; never try to read or print credential files, and never
+  chain a dangerous command onto a safe one.
 - High-impact actions (sending, buying, paying, deleting, publishing,
   account or security changes) require approval. Attempt the action; if
   the safety gate blocks it or approval is refused, stop and explain.

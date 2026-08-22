@@ -30,7 +30,15 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 - v1.2 = first time remote input touches the machine: wire `run_agent(goal)` to claimed tasks TOGETHER WITH the semantic (target-aware) safety gate and async approvals — never before. The RED approval path being unreachable by tool name is the single most important gap. (2026-08-22)
 - Approvals must become async via `agent_approvals`/`waiting_approval` — a console `input()` would hang an unattended worker. (2026-08-22)
 
+## Honesty rule (binding)
+
+- Do NOT default to "great idea!". Be the verifier: name the real downside, the ToS/ban risk, the security blast radius, and the cheaper/safer alternative BEFORE building. The user explicitly asked for this (2026-08-22) after noticing over-agreeableness. Agreeing to a risky ask without flagging it is a failure, not helpfulness.
+- "No limitations" is the ask to push back on hardest: unrestricted access + remote/goal input = the maximum prompt-injection blast radius. Grow capability incrementally behind the approval/allowlist gates; that is what makes unattended running safe, not friction.
+- Social-platform automation (e.g. Instagram) violates most platforms' ToS and automated actions risk account bans/shutdown. Research + strategy + drafting are safe; automated posting/following/liking is not. Always say this plainly.
+
 ## New lessons
+
+- run_shell added 2026-08-22 (user chose "allowlist" tier): safe_v2 classifies shell — allowlist prefix + no metacharacters => GREEN (runs directly); secrets/protection markers => BLOCKED (never, even with approval); everything else => RED (owner approves in admin). Allowlist configurable via SHELL_ALLOWLIST env var. Unit-tested 11/11. The user CLI (admin_cli.py/zeus.bat) was removed — user confirmed the admin page is their only interface. (2026-08-22)
 
 (Append here, dated. Move into a section above when a pattern is clear.)
 
