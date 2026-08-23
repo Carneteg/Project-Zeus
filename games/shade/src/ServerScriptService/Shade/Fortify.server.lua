@@ -117,12 +117,17 @@ local function createBreachPoint(cfg)
 	end
 
 	prompt.Triggered:Connect(function(player)
-		setHP(part:GetAttribute("HP") + cfg.restore)
+		-- "Barrikader" upgrade: owners board up noticeably stronger.
+		local amount = cfg.restore
+		if player:GetAttribute("UpgBarricade") == true then
+			amount = math.floor(amount * 1.6)
+		end
+		setHP(part:GetAttribute("HP") + amount)
 		print(
 			("[Fortify] %s barrikaderade %s (+%d, nu %d)"):format(
 				player.Name,
 				cfg.label,
-				cfg.restore,
+				amount,
 				part:GetAttribute("HP")
 			)
 		)
