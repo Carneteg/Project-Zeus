@@ -79,7 +79,10 @@ this for full lobbies.)
    `InteriorDoors.server.lua` splits the house into 3 rooms (N/M/S) with 2
    closable doors; the Shade routes through doorways and claws through a closed
    door (~3s) before passing. (Needs a look/tune vs the map.)
-4. **Buildable lights / safe rooms** (light = safety made literal).
+4. **[DONE-proto]** Buildable lights / safe rooms — `BuildableLights.server.lua`
+   puts a tendable light in each room; while lit it casts a safe radius the
+   Shade won't hunt into. Lights burn fuel and go dark; they reset dark each
+   night. (Later: Ember/material cost, placement instead of fixed points.)
 5. **Run structure**: MAX_NIGHTS, per-night escalation, WIN screen, wipe/end.
 6. **Wire upgrade effects** to all of the above.
 7. Materials/scavenging economy; mobile pass; strip dev code; publish.

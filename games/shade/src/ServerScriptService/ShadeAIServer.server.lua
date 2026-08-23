@@ -107,6 +107,29 @@ local function isBreachOpen(): boolean
 	return false
 end
 
+-- Is a position sheltered inside a lit fixture's safe radius? Lit fixtures
+-- (BuildableLights sets "IsSafeLight" + "Lit" + "SafeRadius") are safe rooms the
+-- Shade will not hunt into.
+local function isInSafeLight(pos: Vector3?): boolean
+	if not pos then
+		return false
+	end
+	local house = workspace:FindFirstChild("House")
+	local folder = house and house:FindFirstChild("Lights")
+	if not folder then
+		return false
+	end
+	for _, l in ipairs(folder:GetChildren()) do
+		if l:IsA("BasePart") and l:GetAttribute("IsSafeLight") == true and l:GetAttribute("Lit") == true then
+			local r = (l:GetAttribute("SafeRadius") or 12) :: number
+			if (Vector3.new(pos.X - l.Position.X, 0, pos.Z - l.Position.Z)).Magnitude <= r then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- ======================== Victim selection ========================
 -- All selectors prefer a player NOT already claimed by another Shade this tick,
 -- falling back to a claimed one only if that's the only victim available.
@@ -119,7 +142,7 @@ local function findNearestPlayer(model: Model, avoid: { [Player]: boolean }): Pl
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p:GetAttribute("Downed") ~= true and p:GetAttribute("RespawnGrace") ~= true then
 			local pos = getPlayerPos(p)
-			if pos then
+			if pos and not isInSafeLight(pos) then
 				local d = (pos - shadePos).Magnitude
 				if avoid[p] then
 					if d < fallbackDist then
@@ -145,7 +168,7 @@ local function findPlayerInDarkness(avoid: { [Player]: boolean }): Player?
 			and player:GetAttribute("RespawnGrace") ~= true
 		then
 			local pos = getPlayerPos(player)
-			if pos then
+			if pos and not isInSafeLight(pos) then
 				table.insert(candidates, { player = player, pos = pos })
 			end
 		end
@@ -369,6 +392,7 @@ RunService.Heartbeat:Connect(function(dt)
 					and (isBreachOpen() or tp:GetAttribute("InDarkness") == true)
 					and tp:GetAttribute("Downed") ~= true
 					and tp:GetAttribute("RespawnGrace") ~= true
+					and not isInSafeLight(getPlayerPos(tp))
 				if not stillValid then
 					local pp = getPlayerPos(tp)
 					s.retreatPos = pp and computeRetreatPos(model, pp)
