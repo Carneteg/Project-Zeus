@@ -16,7 +16,7 @@ local RESCUE_RANGE = 6
 local RESCUE_HOLD_TIME = 5
 
 -- Track downed player names
-local downedNames: {[string]: boolean} = {}
+local downedNames: { [string]: boolean } = {}
 
 -- ======================== UI Creation ========================
 local screenGui = Instance.new("ScreenGui")
@@ -102,20 +102,30 @@ end)
 -- Check if local player has light
 local function hasLight(): boolean
 	local char = player.Character
-	if not char then return false end
+	if not char then
+		return false
+	end
 	local lantern = char:FindFirstChild("Lantern")
-	if not lantern or not lantern:IsA("BasePart") then return false end
+	if not lantern or not lantern:IsA("BasePart") then
+		return false
+	end
 	local light = lantern:FindFirstChildOfClass("PointLight")
-	if not light then return false end
+	if not light then
+		return false
+	end
 	return light.Brightness > 0.1
 end
 
 -- Find nearest downed player within range
 local function findNearestDowned(): Player?
 	local char = player.Character
-	if not char then return nil end
+	if not char then
+		return nil
+	end
 	local hrp = char:FindFirstChild("HumanoidRootPart")
-	if not hrp or not hrp:IsA("BasePart") then return nil end
+	if not hrp or not hrp:IsA("BasePart") then
+		return nil
+	end
 
 	local nearest: Player? = nil
 	local nearestDist = RESCUE_RANGE
@@ -145,7 +155,9 @@ local rescueHoldTime = 0
 local rescueCooldown = false
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
-	if gameProcessed then return end
+	if gameProcessed then
+		return
+	end
 	if input.KeyCode == Enum.KeyCode.E then
 		isHoldingE = true
 	end
@@ -158,18 +170,53 @@ UserInputService.InputEnded:Connect(function(input)
 	end
 end)
 
+-- Mobile: a touch "Revive" button drives the same hold, bound only while a
+-- rescue is actually available so it isn't cluttering the screen otherwise.
+local ContextActionService = game:GetService("ContextActionService")
+local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local reviveBound = false
+
+local function reviveAction(_, inputState: Enum.UserInputState)
+	if inputState == Enum.UserInputState.Begin then
+		isHoldingE = true
+	elseif inputState == Enum.UserInputState.End or inputState == Enum.UserInputState.Cancel then
+		isHoldingE = false
+		rescueHoldTime = 0
+	end
+end
+
+local function setReviveButton(active: boolean)
+	if not isMobile or active == reviveBound then
+		return
+	end
+	reviveBound = active
+	if active then
+		ContextActionService:BindAction("NF_Revive", reviveAction, true, Enum.KeyCode.E)
+		ContextActionService:SetTitle("NF_Revive", "Revive")
+	else
+		ContextActionService:UnbindAction("NF_Revive")
+		isHoldingE = false
+	end
+end
+
+if isMobile then
+	rescueLabel.Text = "Hold Revive to rescue"
+end
+
 -- Main loop
 RunService.Heartbeat:Connect(function(dt)
 	-- Don't allow rescue if self is downed
 	if player:GetAttribute("Downed") == true then
 		rescueFrame.Visible = false
 		rescueHoldTime = 0
+		setReviveButton(false)
 		return
 	end
 
 	-- Check if near a downed player and has light
 	local nearestDowned = findNearestDowned()
 	local canRescue = nearestDowned ~= nil and hasLight()
+	setReviveButton(canRescue)
 
 	if canRescue then
 		rescueFrame.Visible = true

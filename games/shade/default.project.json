@@ -56,6 +56,10 @@
 
         "OnboardingClient": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/OnboardingClient.client.lua"
+        },
+
+        "MobileControls": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/MobileControls.client.lua"
         }
       }
     },
