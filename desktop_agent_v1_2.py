@@ -56,6 +56,11 @@ SCREENSHOT_DIR = Path("screenshots")
 SCREENSHOT_DIR.mkdir(exist_ok=True)
 
 MAX_STEPS = 32
+# Stop after this many rejected finish_task attempts. Without this cap a task
+# whose completion the verifier keeps rejecting (e.g. a look-and-report task
+# it can't independently prove) loops until MAX_STEPS, spending an OpenAI
+# vision+verifier call on every step. Failing fast protects the API budget.
+MAX_VERIFY_ATTEMPTS = 3
 
 ALLOWED_APPS = {
     "notepad": "notepad.exe",
@@ -936,7 +941,17 @@ def verify_completion(goal, summary, history, task_state, ui_state):
             "followed by a short, specific description of what is missing. "
             "Window titles may legitimately change after editing an unsaved "
             "Notepad document; a title change alone is not proof of a "
-            "document switch when focus/type/verify continuity holds."
+            "document switch when focus/type/verify continuity holds. "
+            "OBSERVATION-ONLY GOALS: if the goal only asks to look, read, "
+            "inspect, check, describe, report, or answer a question, and does "
+            "NOT ask to create, type, edit, save, send, buy, install, delete, "
+            "move, or otherwise change any state, then the deliverable is the "
+            "answer itself. For such goals, return VERIFIED when the agent's "
+            "summary gives a direct, specific answer to what was asked and is "
+            "consistent with the recorded UI state and tool results; do not "
+            "demand a separate saved artifact or a state change, because none "
+            "was requested. Keep the strict standard above for every goal that "
+            "does change state."
         ),
         input=(
             f"CURRENT UI STATE:\n{current_ui_state}\n\n"
@@ -1065,7 +1080,8 @@ def run_agent(
         "do_not_repeat": [],
         "verification_needed": [],
         "repeated_action_count": 0,
-        "loop_detected": False
+        "loop_detected": False,
+        "verification_attempts": 0
     }
 
     print()
@@ -1148,9 +1164,29 @@ def run_agent(
 
             task_state["status"] = "verification_failed"
             task_state["failed_actions"] += 1
+            task_state["verification_attempts"] += 1
             task_state["verification_feedback"] = verification["feedback"]
             print("COMPLETION REJECTED:", verification["feedback"])
             emit("verification_failed", {"feedback": verification["feedback"]})
+
+            # Budget guard: stop looping once the verifier has rejected
+            # completion MAX_VERIFY_ATTEMPTS times. Return the agent's summary
+            # and the verifier feedback so the operator can judge, instead of
+            # burning every remaining step on the same rejection.
+            if task_state["verification_attempts"] >= MAX_VERIFY_ATTEMPTS:
+                print("VERIFICATION GAVE UP after",
+                      task_state["verification_attempts"], "attempts")
+                emit("verification_exhausted", {
+                    "attempts": task_state["verification_attempts"],
+                    "feedback": verification["feedback"],
+                    "summary": args["summary"],
+                })
+                return {
+                    "status": "verification_failed",
+                    "summary": args["summary"],
+                    "feedback": verification["feedback"],
+                    "task_state": task_state,
+                }
 
             history.append({
                 "step": step,
