@@ -17,8 +17,19 @@ goal/remote input is the maximum blast radius for a single mistake or a single
 prompt-injection. The limits are what make unattended operation trustworthy.
 Capability grows; the gates grow with it.
 
-## Owner's vision, strategy & goals (2026-08-22)
+## Owner's vision, strategy & goals (2026-08-22, sharpened 2026-08-23)
 
+- **North star (owner's words):** a personal "Jarvis" — Zeus is the FACTORY
+  that builds sellable products (the products are what get sold, not Zeus),
+  and a loop that constantly improves its own capability by finding the best
+  skills and instructions out there.
+- **Safe form of self-improvement (binding):** Zeus PROPOSES improvements —
+  scout reports (probability-to-build % / effort S-M-L / business potential),
+  draft skills, draft instructions — and the owner APPROVES what gets adopted.
+  Auto-installing instructions fetched from the internet is a prompt-injection
+  and supply-chain risk, and self-modification of the agent's core stays
+  BLOCKED at the safety gate. The loop is: scout → owner feedback → adopted
+  skill; never fetch-and-run.
 - **Purpose:** an enabler — do things the owner couldn't before, or that ate
   too much time. Intent is to build things to sell, but **safe, genuinely good
   things that make a positive difference in society come before profit.**
