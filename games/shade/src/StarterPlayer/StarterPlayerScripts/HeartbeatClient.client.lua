@@ -37,16 +37,31 @@ if HEARTBEAT_ID ~= "" then
 	heartbeat:Play()
 end
 
+-- Dread comes from the NEAREST active Shade — there may be several (the pool
+-- scales with the night), each tagged with the "IsShade" attribute.
+local function nearestActiveShadeDist(fromPos: Vector3): number?
+	local best: number? = nil
+	for _, inst in ipairs(workspace:GetChildren()) do
+		if inst:GetAttribute("IsShade") == true and inst:GetAttribute("IsActive") == true then
+			local d = (inst:GetPivot().Position - fromPos).Magnitude
+			if not best or d < best then
+				best = d
+			end
+		end
+	end
+	return best
+end
+
 RunService.RenderStepped:Connect(function()
-	local shade = workspace:FindFirstChild("Shade")
 	local char = player.Character
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
 
 	local intensity = 0
-	if shade and hrp and shade:GetAttribute("IsActive") == true then
-		local shadePos = shade:GetPivot().Position
-		local dist = (shadePos - hrp.Position).Magnitude
-		intensity = math.clamp(1 - dist / DANGER_RANGE, 0, 1)
+	if hrp then
+		local dist = nearestActiveShadeDist(hrp.Position)
+		if dist then
+			intensity = math.clamp(1 - dist / DANGER_RANGE, 0, 1)
+		end
 	end
 
 	-- Heartbeat rhythm — quicker as intensity rises (~50→140 bpm).
