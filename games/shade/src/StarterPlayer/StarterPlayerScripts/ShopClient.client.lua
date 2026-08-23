@@ -9,6 +9,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -25,7 +26,7 @@ gui.Parent = playerGui
 
 local openBtn = Instance.new("TextButton")
 openBtn.Size = UDim2.fromOffset(120, 44)
-openBtn.Position = UDim2.new(1, -136, 1, -64)
+openBtn.Position = UDim2.new(0, 16, 1, -76) -- bottom-left, clear of the battery HUD
 openBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 55)
 openBtn.TextColor3 = Color3.fromRGB(255, 210, 90)
 openBtn.Font = Enum.Font.GothamBold
@@ -170,10 +171,22 @@ for id, def in pairs(initial.catalog or {}) do
 	order += 1
 end
 
-openBtn.Activated:Connect(function()
+local function toggle()
 	panel.Visible = not panel.Visible
 	if panel.Visible then
 		refresh()
+	end
+end
+
+openBtn.Activated:Connect(toggle)
+
+-- Also open/close with the B key.
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.B then
+		toggle()
 	end
 end)
 closeBtn.Activated:Connect(function()
