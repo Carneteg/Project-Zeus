@@ -121,38 +121,6 @@ makeRemote("NightfallGetShop").OnServerInvoke = function(player)
 	}
 end
 
--- Dev/test chat commands. Remove this whole block before publishing.
---   /grant 500      -> give yourself Ember (Studio only, so the economy is
---                      testable in one sitting; a fresh profile starts at 0).
---   /buy lantern    -> purchase an upgrade (pockets / barricade too).
--- /grant is hard-gated to Studio (RunService:IsStudio) so it can never run
--- in a live game even if this block is shipped by mistake.
-local RunService = game:GetService("RunService")
-
-local function handleDevCommand(player, message)
-	local amount = message:match("^/grant%s+(%d+)$")
-	if amount then
-		if not RunService:IsStudio() then
-			return -- never grant Ember in a live game
-		end
-		if not DataStore.IsLoaded(player) then
-			print("[Upgrades] /grant ignored: data not loaded yet")
-			return
-		end
-		local profile = DataStore.Get(player)
-		profile.ember += tonumber(amount)
-		DataStore.SaveAll(false)
-		print(("[Upgrades] /grant %s -> %s now has %d Ember (Studio only)"):format(amount, player.Name, profile.ember))
-		return
-	end
-
-	local id = message:match("^/buy%s+(%w+)$")
-	if id then
-		local result = buy(player, id)
-		print(("[Upgrades] /buy %s -> %s"):format(id, result.ok and "OK" or result.reason))
-	end
-end
-
 Players.PlayerAdded:Connect(function(player)
 	-- Once this player's profile is loaded, publish their upgrade attributes.
 	task.spawn(function()
@@ -162,10 +130,6 @@ Players.PlayerAdded:Connect(function(player)
 			t += 0.2
 		end
 		applyUpgradeAttributes(player)
-	end)
-
-	player.Chatted:Connect(function(message)
-		handleDevCommand(player, message)
 	end)
 end)
 

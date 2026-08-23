@@ -87,7 +87,9 @@ this for full lobbies.)
    escalation — longer nights, more Shades, faster Shades, faster breach decay.
 6. **[DONE]** Wire upgrade effects — Barrikader (stronger boards), Bättre lykta
    (brighter/wider light), Deep Pockets (carry 5) all take effect on purchase.
-7. Materials/scavenging economy; mobile pass; strip dev code; publish.
+7. **[IN PROGRESS]** Mobile pass **[DONE]**; strip dev code **[DONE]** (removed
+   /grant + /buy chat commands, SelfTest, hello); **publish** next. Later:
+   materials/scavenging economy.
 
 ## Status
 v0.2 is the north star. The house shell (step 1) exists as a prototype; next up
