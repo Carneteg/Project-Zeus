@@ -72,28 +72,36 @@ if not batteryGiveResponseEvent then
 end
 
 -- ======================== Player inventory ========================
-local playerBatteries: {[Player]: number} = {}
+local playerBatteries: { [Player]: number } = {}
 
 -- Track all battery parts for restoration
-local allBatteryParts: {BasePart} = {}
+local allBatteryParts: { BasePart } = {}
 
 -- Pending battery give requests: { [receiverUserId]: {giver: Player, timestamp: number} }
-local pendingGiveRequests: {[number]: {giver: Player, timestamp: number}} = {}
+local pendingGiveRequests: { [number]: { giver: Player, timestamp: number } } = {}
 local GIVE_RANGE = 10 -- studs
 
 local function getBatteryCount(player: Player): number
 	return playerBatteries[player] or 0
 end
 
+-- "Deep Pockets" upgrade lets a player carry more batteries.
+local POCKETS_BONUS = 2
+local function getMaxBatteries(player: Player): number
+	return MAX_BATTERIES + (player:GetAttribute("UpgPockets") == true and POCKETS_BONUS or 0)
+end
+
 local function hasLantern(player: Player): boolean
 	local char = player.Character
-	if not char then return false end
+	if not char then
+		return false
+	end
 	return char:FindFirstChild("Lantern") ~= nil
 end
 
 local function updatePrompts(player: Player)
 	local count = getBatteryCount(player)
-	local promptsEnabled = count < MAX_BATTERIES
+	local promptsEnabled = count < getMaxBatteries(player)
 
 	if batteryFolder then
 		for _, descendant in batteryFolder:GetDescendants() do
@@ -105,7 +113,7 @@ local function updatePrompts(player: Player)
 end
 
 local function updateInventoryUI(player: Player)
-	inventoryEvent:FireClient(player, getBatteryCount(player))
+	inventoryEvent:FireClient(player, getBatteryCount(player), getMaxBatteries(player))
 end
 
 -- ======================== Clear batteries (from DownedServer) ========================
@@ -126,7 +134,9 @@ end)
 -- ======================== Pickup logic ========================
 local function onBatteryTriggered(player: Player, prompt: ProximityPrompt)
 	local battery = prompt.Parent
-	if not battery or not battery:IsA("BasePart") then return end
+	if not battery or not battery:IsA("BasePart") then
+		return
+	end
 
 	if player:GetAttribute("DarknessLocked") == true then
 		print(string.format("[Battery] %s is darkness-locked — cannot pick up %s", player.Name, battery.Name))
@@ -134,7 +144,7 @@ local function onBatteryTriggered(player: Player, prompt: ProximityPrompt)
 	end
 
 	local count = getBatteryCount(player)
-	if count >= MAX_BATTERIES then
+	if count >= getMaxBatteries(player) then
 		print(string.format("[Battery] %s inventory full — cannot pick up %s", player.Name, battery.Name))
 		return
 	end
@@ -142,19 +152,35 @@ local function onBatteryTriggered(player: Player, prompt: ProximityPrompt)
 	playerBatteries[player] = count + 1
 	battery.Parent = nil
 
-	print(string.format("[Battery] %s picked up %s (now carrying %d/%d)", player.Name, battery.Name, playerBatteries[player], MAX_BATTERIES))
+	print(
+		string.format(
+			"[Battery] %s picked up %s (now carrying %d/%d)",
+			player.Name,
+			battery.Name,
+			playerBatteries[player],
+			MAX_BATTERIES
+		)
+	)
 
 	updatePrompts(player)
 	updateInventoryUI(player)
 end
 
 local function setupBattery(descendant: Instance)
-	if not descendant:IsA("ProximityPrompt") then return end
-	if descendant:GetAttribute("BatterySetupDone") then return end
+	if not descendant:IsA("ProximityPrompt") then
+		return
+	end
+	if descendant:GetAttribute("BatterySetupDone") then
+		return
+	end
 	descendant:SetAttribute("BatterySetupDone", true)
 	local battery = descendant.Parent
-	if not battery or not battery:IsA("BasePart") then return end
-	if not battery.Name:match("^Battery%d+$") then return end
+	if not battery or not battery:IsA("BasePart") then
+		return
+	end
+	if not battery.Name:match("^Battery%d+$") then
+		return
+	end
 
 	descendant.Triggered:Connect(function(player: Player)
 		onBatteryTriggered(player, descendant)
@@ -183,7 +209,14 @@ useBatteryEvent.OnServerEvent:Connect(function(player: Player)
 	-- Request lantern refill
 	refillLanternEvent:Fire(player)
 
-	print(string.format("[Battery] %s used a battery (now carrying %d/%d)", player.Name, playerBatteries[player], MAX_BATTERIES))
+	print(
+		string.format(
+			"[Battery] %s used a battery (now carrying %d/%d)",
+			player.Name,
+			playerBatteries[player],
+			MAX_BATTERIES
+		)
+	)
 
 	updatePrompts(player)
 	updateInventoryUI(player)
@@ -199,14 +232,18 @@ giveBatteryEvent.OnServerEvent:Connect(function(giver: Player, targetPlayer: Pla
 	end
 
 	-- Can't give to yourself
-	if targetPlayer == giver then return end
+	if targetPlayer == giver then
+		return
+	end
 
 	-- Validate target exists
-	if not targetPlayer or not targetPlayer.Parent then return end
+	if not targetPlayer or not targetPlayer.Parent then
+		return
+	end
 
 	-- Check receiver inventory isn't full
 	local receiverCount = getBatteryCount(targetPlayer)
-	if receiverCount >= MAX_BATTERIES then
+	if receiverCount >= getMaxBatteries(targetPlayer) then
 		print(string.format("[BatteryGive] %s inventory full — cannot receive", targetPlayer.Name))
 		return
 	end
@@ -214,12 +251,18 @@ giveBatteryEvent.OnServerEvent:Connect(function(giver: Player, targetPlayer: Pla
 	-- Check distance between giver and target
 	local giverChar = giver.Character
 	local targetChar = targetPlayer.Character
-	if not giverChar or not targetChar then return end
+	if not giverChar or not targetChar then
+		return
+	end
 
 	local giverHrp = giverChar:FindFirstChild("HumanoidRootPart")
 	local targetHrp = targetChar:FindFirstChild("HumanoidRootPart")
-	if not giverHrp or not targetHrp then return end
-	if not giverHrp:IsA("BasePart") or not targetHrp:IsA("BasePart") then return end
+	if not giverHrp or not targetHrp then
+		return
+	end
+	if not giverHrp:IsA("BasePart") or not targetHrp:IsA("BasePart") then
+		return
+	end
 
 	local distance = (giverHrp.Position - targetHrp.Position).Magnitude
 	if distance > GIVE_RANGE then
@@ -241,7 +284,9 @@ end)
 
 batteryGiveResponseEvent.OnServerEvent:Connect(function(receiver: Player, accepted: boolean)
 	local pending = pendingGiveRequests[receiver.UserId]
-	if not pending then return end
+	if not pending then
+		return
+	end
 
 	-- Check timeout (15 seconds)
 	if os.clock() - pending.timestamp > 15 then
@@ -252,7 +297,9 @@ batteryGiveResponseEvent.OnServerEvent:Connect(function(receiver: Player, accept
 	local giver = pending.giver
 	pendingGiveRequests[receiver.UserId] = nil
 
-	if not giver or not giver.Parent then return end
+	if not giver or not giver.Parent then
+		return
+	end
 
 	if accepted then
 		-- Re-validate giver still has batteries
@@ -264,7 +311,7 @@ batteryGiveResponseEvent.OnServerEvent:Connect(function(receiver: Player, accept
 
 		-- Re-validate receiver inventory isn't full
 		local receiverCount = getBatteryCount(receiver)
-		if receiverCount >= MAX_BATTERIES then
+		if receiverCount >= getMaxBatteries(receiver) then
 			print(string.format("[BatteryGive] %s inventory full", receiver.Name))
 			return
 		end
@@ -278,8 +325,15 @@ batteryGiveResponseEvent.OnServerEvent:Connect(function(receiver: Player, accept
 		updateInventoryUI(giver)
 		updateInventoryUI(receiver)
 
-		print(string.format("[BatteryGive] %s gave battery to %s (giver: %d, receiver: %d)",
-			giver.Name, receiver.Name, playerBatteries[giver], playerBatteries[receiver]))
+		print(
+			string.format(
+				"[BatteryGive] %s gave battery to %s (giver: %d, receiver: %d)",
+				giver.Name,
+				receiver.Name,
+				playerBatteries[giver],
+				playerBatteries[receiver]
+			)
+		)
 	else
 		print(string.format("[BatteryGive] %s declined battery from %s", receiver.Name, giver.Name))
 	end

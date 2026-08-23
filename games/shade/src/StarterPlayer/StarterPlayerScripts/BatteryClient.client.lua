@@ -88,9 +88,10 @@ end)
 
 -- ======================== Inventory count update handler ========================
 local inventoryEvent = ReplicatedStorage:WaitForChild("BatteryInventoryUpdate") :: RemoteEvent
-inventoryEvent.OnClientEvent:Connect(function(count: number)
-	countLabel.Text = string.format("Batteries: %d/3", count)
-	if count >= 3 then
+inventoryEvent.OnClientEvent:Connect(function(count: number, max: number?)
+	local cap = max or 3
+	countLabel.Text = string.format("Batteries: %d/%d", count, cap)
+	if count >= cap then
 		countLabel.TextColor3 = Color3.fromRGB(80, 255, 80)
 	elseif count >= 1 then
 		countLabel.TextColor3 = Color3.fromRGB(255, 200, 50)
@@ -102,7 +103,9 @@ end)
 -- ======================== R key to use battery ========================
 local useBatteryEvent = ReplicatedStorage:WaitForChild("UseBatteryRequest") :: RemoteEvent
 UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
-	if gameProcessed then return end
+	if gameProcessed then
+		return
+	end
 	if input.KeyCode == Enum.KeyCode.R then
 		useBatteryEvent:FireServer()
 	end

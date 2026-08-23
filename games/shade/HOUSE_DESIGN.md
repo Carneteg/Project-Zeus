@@ -42,11 +42,11 @@ escape. Get overrun and the run ends.
 - **Ember persists across runs** as meta-currency (already built). Earn per
   night; spend **between nights** on permanent upgrades.
 
-## Upgrades — now with real meaning
-- **Barrikader** → stronger / faster fortifications (windows, doors).
-- **Bättre lykta** → brighter, wider personal light for moving in the dark.
-- **Deep Pockets** → carry more batteries / materials per trip.
-- (Later) buildable lights, reinforced interior doors, faster revive, etc.
+## Upgrades — now with real meaning (all three wired)
+- **Barrikader** → owners board up exterior weak points ~1.6x stronger. [DONE]
+- **Bättre lykta** → owners' lantern is 1.5x brighter & wider. [DONE]
+- **Deep Pockets** → owners carry 5 batteries instead of 3. [DONE]
+- (Later) reinforced interior doors, faster revive, etc.
 
 ## Roles that emerge (not assigned)
 Fortifier (boards exterior breaches) · Light-builder (lit safe rooms) ·
@@ -85,7 +85,8 @@ this for full lobbies.)
    night. (Later: Ember/material cost, placement instead of fixed points.)
 5. **[DONE]** Run structure: MAX_NIGHTS (5), WIN/wipe screens, and per-night
    escalation — longer nights, more Shades, faster Shades, faster breach decay.
-6. **Wire upgrade effects** to all of the above.
+6. **[DONE]** Wire upgrade effects — Barrikader (stronger boards), Bättre lykta
+   (brighter/wider light), Deep Pockets (carry 5) all take effect on purchase.
 7. Materials/scavenging economy; mobile pass; strip dev code; publish.
 
 ## Status

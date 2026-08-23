@@ -17,6 +17,14 @@
 
       "ShadeAIServer": {
         "$path": "src/ServerScriptService/ShadeAIServer.server.lua"
+      },
+
+      "LanternServer": {
+        "$path": "src/ServerScriptService/LanternServer.server.lua"
+      },
+
+      "BatteryPickupServer": {
+        "$path": "src/ServerScriptService/BatteryPickupServer.server.lua"
       }
     },
 

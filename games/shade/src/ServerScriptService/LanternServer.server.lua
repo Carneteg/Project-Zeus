@@ -8,12 +8,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 -- ======================== Configuration ========================
-local MAX_BATTERY = 180       -- seconds from full to empty (3 minutes)
-local MAX_RANGE = 25          -- PointLight max range (studs)
-local MAX_BRIGHTNESS = 4      -- PointLight max brightness
-local FLICKER_THRESHOLD = 20  -- seconds remaining when flickering begins
-local MIN_RANGE = 2           -- floor for range during normal dimming
-local MIN_BRIGHTNESS = 0.15   -- floor for brightness during normal dimming
+local MAX_BATTERY = 45 -- TEMP test value so darkness triggers within a night (real feel ~120-180)
+local LANTERN_UPGRADE_MULT = 1.5 -- "Bättre lykta": brighter & wider light for owners
+local MAX_RANGE = 25 -- PointLight max range (studs)
+local MAX_BRIGHTNESS = 4 -- PointLight max brightness
+local FLICKER_THRESHOLD = 20 -- seconds remaining when flickering begins
+local MIN_RANGE = 2 -- floor for range during normal dimming
+local MIN_BRIGHTNESS = 0.15 -- floor for brightness during normal dimming
 -- ===============================================================
 
 -- Get or create the RemoteEvent for client UI updates
@@ -48,21 +49,27 @@ type LanternData = {
 	deathSoundPlayed: boolean,
 }
 
-local playerLanterns: {[Player]: LanternData} = {}
+local playerLanterns: { [Player]: LanternData } = {}
 
 -- Find the right hand for both R15 and R6 rigs
 local function getRightHand(character: Model): BasePart?
 	local hand = character:FindFirstChild("RightHand")
-	if hand then return hand :: BasePart end
+	if hand then
+		return hand :: BasePart
+	end
 	hand = character:FindFirstChild("Right Arm")
-	if hand then return hand :: BasePart end
+	if hand then
+		return hand :: BasePart
+	end
 	return nil
 end
 
 -- Create a simple lantern Part with a PointLight, welded to the right hand
 local function createLantern(character: Model): (Part?, PointLight?)
 	local rightHand = getRightHand(character)
-	if not rightHand then return nil, nil end
+	if not rightHand then
+		return nil, nil
+	end
 
 	-- Lantern body
 	local lantern = Instance.new("Part")
@@ -98,10 +105,14 @@ end
 -- Set up a fresh lantern with full battery for a player's character
 local function setupPlayerLantern(player: Player, character: Model)
 	task.wait(0.2) -- allow character parts to load
-	if not character or not character.Parent then return end
+	if not character or not character.Parent then
+		return
+	end
 
 	local _, light = createLantern(character)
-	if not light then return end
+	if not light then
+		return
+	end
 
 	playerLanterns[player] = {
 		light = light,
@@ -119,24 +130,32 @@ end
 -- Drop a player's lantern on the ground (called when grabbing beam)
 local function dropLantern(player: Player)
 	local char = player.Character
-	if not char then return end
+	if not char then
+		return
+	end
 
 	local lantern = char:FindFirstChild("Lantern")
-	if not lantern or not lantern:IsA("BasePart") then return end
+	if not lantern or not lantern:IsA("BasePart") then
+		return
+	end
 
 	local hrp = char:FindFirstChild("HumanoidRootPart")
-	if not hrp then return end
+	if not hrp then
+		return
+	end
 
 	-- Find and destroy the weld (parented to right hand)
 	local rightHand = getRightHand(char)
 	if rightHand then
 		local weld = rightHand:FindFirstChild("LanternWeld")
-		if weld then weld:Destroy() end
+		if weld then
+			weld:Destroy()
+		end
 	end
 
 	-- Raycast down to find ground position
 	local rayParams = RaycastParams.new()
-	rayParams.FilterDescendantsInstances = {char}
+	rayParams.FilterDescendantsInstances = { char }
 	rayParams.FilterType = Enum.RaycastFilterType.Exclude
 	local result = workspace:Raycast(hrp.Position, Vector3.new(0, -100, 0), rayParams)
 
@@ -218,17 +237,21 @@ for _, player in Players:GetPlayers() do
 end
 
 -- ======================== Darkness system ========================
-local DARKNESS_MUTE_TIME = 10       -- seconds in darkness before audio mutes
-local DARKNESS_LOCK_TIME = 20       -- seconds in darkness before prompts lock
-local RECOVERY_RANGE = 15           -- studs to a lit lantern for recovery
+local DARKNESS_MUTE_TIME = 10 -- seconds in darkness before audio mutes
+local DARKNESS_LOCK_TIME = 20 -- seconds in darkness before prompts lock
+local RECOVERY_RANGE = 15 -- studs to a lit lantern for recovery
 local PROXIMITY_CHECK_INTERVAL = 0.5 -- seconds between proximity checks
 
 -- Find if player is within range of any lit lantern
 local function isNearLitLantern(player: Player): boolean
 	local char = player.Character
-	if not char then return false end
+	if not char then
+		return false
+	end
 	local hrp = char:FindFirstChild("HumanoidRootPart")
-	if not hrp or not hrp:IsA("BasePart") then return false end
+	if not hrp or not hrp:IsA("BasePart") then
+		return false
+	end
 
 	local playerPos = hrp.Position
 
@@ -237,10 +260,7 @@ local function isNearLitLantern(player: Player): boolean
 			local light = descendant:FindFirstChildOfClass("PointLight")
 			if light and light.Brightness > 0.1 then
 				local lanternPos = descendant.Position
-				local flatDist = math.sqrt(
-					(playerPos.X - lanternPos.X)^2 +
-					(playerPos.Z - lanternPos.Z)^2
-				)
+				local flatDist = math.sqrt((playerPos.X - lanternPos.X) ^ 2 + (playerPos.Z - lanternPos.Z) ^ 2)
 				if flatDist <= RECOVERY_RANGE then
 					return true
 				end
@@ -286,6 +306,8 @@ RunService.Heartbeat:Connect(function()
 		-- Drain battery
 		data.battery = math.max(0, data.battery - dt)
 		local proportion = data.battery / MAX_BATTERY
+		-- "Bättre lykta" upgrade brightens and widens this player's light.
+		local lanternMul = player:GetAttribute("UpgLantern") == true and LANTERN_UPGRADE_MULT or 1
 
 		if data.battery <= 0 then
 			-- Battery dead: complete darkness
@@ -308,11 +330,15 @@ RunService.Heartbeat:Connect(function()
 						deathSound.Parent = hrp
 						deathSound:Play()
 						game:GetService("Debris"):AddItem(deathSound, 5)
-						print(string.format("[Lantern] %s lantern died — death sound played to nearby players", player.Name))
+						print(
+							string.format(
+								"[Lantern] %s lantern died — death sound played to nearby players",
+								player.Name
+							)
+						)
 					end
 				end
 			end
-
 		elseif data.battery <= FLICKER_THRESHOLD then
 			-- Irregular flickering phase
 			data.flickerTimer = data.flickerTimer - dt
@@ -335,15 +361,14 @@ RunService.Heartbeat:Connect(function()
 				data.flickerTimer = 0.05 + math.random() * 0.15
 			end
 
-			local baseBrightness = MAX_BRIGHTNESS * proportion
-			local baseRange = MAX_RANGE * proportion
+			local baseBrightness = MAX_BRIGHTNESS * proportion * lanternMul
+			local baseRange = MAX_RANGE * proportion * lanternMul
 			data.light.Brightness = baseBrightness * data.flickerState
 			data.light.Range = baseRange * data.flickerState
-
 		else
 			-- Normal proportional dimming — darkness creeps in gradually
-			data.light.Brightness = math.max(MIN_BRIGHTNESS, MAX_BRIGHTNESS * proportion)
-			data.light.Range = math.max(MIN_RANGE, MAX_RANGE * proportion)
+			data.light.Brightness = math.max(MIN_BRIGHTNESS, MAX_BRIGHTNESS * proportion) * lanternMul
+			data.light.Range = math.max(MIN_RANGE, MAX_RANGE * proportion) * lanternMul
 		end
 
 		-- Send battery proportion to client for UI (throttled to 10 Hz)
