@@ -23,6 +23,10 @@ until you sign in as the owner.
 - **Schemalagda uppdrag** — daily recurring tasks (`agent_schedules`), enqueued
   server-side by pg_cron at their Stockholm time even when the PC is off;
   create/pause/delete here. Ships with the 07:00 daily Market Scout.
+- **Skills — mastermind** — review the agent's proposed skills
+  (`agent_skills`): read the full instructions, then approve, reject, or
+  retire. Only approved skills are injected into future task prompts; the
+  safety gate is code and cannot be lowered by any skill.
 
 ## Auth
 

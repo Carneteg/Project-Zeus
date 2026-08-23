@@ -284,6 +284,47 @@ def run_task(client, worker_id, task, timeout_seconds):
             task_id=task_id, worker_id=worker_id
         )
 
+    # Owner-approved skills, injected into the agent's prompt as guidance.
+    # Best-effort: a fetch failure never stops the task.
+    skills = []
+    try:
+        rows = (
+            client.table("agent_skills")
+            .select("name, instructions")
+            .eq("status", "approved")
+            .order("created_at")
+            .execute()
+        )
+        skills = rows.data or []
+        if skills:
+            print(f"  Loaded {len(skills)} approved skill(s).")
+    except Exception as e:
+        print(f"[warn] failed to load skills: {e}")
+
+    # Mastermind channel: the agent may PROPOSE a skill; it lands here as
+    # status='proposed' and does nothing until the owner approves in admin.
+    def skill_proposer(name, description, instructions, source):
+        created = client.table("agent_skills").insert({
+            "name": str(name)[:200],
+            "description": str(description)[:2000],
+            "instructions": str(instructions)[:20000],
+            "source": str(source)[:2000],
+            "status": "proposed",
+            "task_id": task_id,
+        }).execute()
+        log_db_event(
+            client, "skill_proposed",
+            {"name": str(name)[:200], "source": str(source)[:500]},
+            task_id=task_id, worker_id=worker_id
+        )
+        return {
+            "success": True,
+            "message": (
+                "Skill proposal recorded for the owner's review. It is NOT "
+                "active; continue the task without assuming it."
+            ),
+        }
+
     try:
         outcome = agent.run_agent(
             goal,
@@ -292,6 +333,8 @@ def run_task(client, worker_id, task, timeout_seconds):
             ),
             abort_check=make_abort_check(client, worker_id, task_id),
             on_event=on_event,
+            skills=skills,
+            skill_proposer=skill_proposer,
         )
 
         status_map = {

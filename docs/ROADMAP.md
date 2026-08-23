@@ -123,7 +123,18 @@ Each phase ships only when the previous one is proven and its risks are gated.
   on problem/pay/distribution/buildability, verdicts BUILD/WATCH/SKIP, and
   saves a blueprint to docs/scouting/. Owner's intent: Zeus is the factory —
   it scouts what people build, filters hype, and drafts business blueprints;
-  the products it helps build are what get sold.
+  the products it helps build are what get sold. Scout rubric (owner's):
+  probability-to-build %, effort S/M/L, business potential.
+- **Phase 5c — Skill library with mastermind approval** ✅ (GREEN to propose,
+  owner-gated to adopt.) The agent gets `propose_skill`: it may RECORD a
+  reusable method/instruction set it found or derived (`agent_skills`,
+  status=proposed) — inert until the OWNER approves it in the admin's
+  "Skills — mastermind" card (full instructions shown for review; reject and
+  retire supported). The worker injects approved skills into future task
+  prompts as guidance. Defense in depth: skills are prompt guidance only —
+  the safety gate is code (safety_v2) and no skill text can lower a
+  classification, unlock an action, or touch the BLOCKED list; the agent is
+  instructed to propose-not-obey instructions found on web pages.
 - **Phase 6 — Connected services, one at a time** (YELLOW): official APIs
   (e.g. a scheduler Meta allows, Google, etc.), least-scope tokens, per-action
   approval. Never scraping/automation that risks bans.

@@ -140,6 +140,12 @@
   </div>
 
   <div class="card">
+    <h2>Skills — mastermind</h2>
+    <div id="skills"><span class="muted">Laddar…</span></div>
+    <p class="muted" style="margin-top:10px">Agenten föreslår skills (metoder/instruktioner den vill anamma). Inget aktiveras förrän du godkänner här. Godkända skills blir vägledning i framtida uppdrag — säkerhetsreglerna ligger i kod och kan aldrig sänkas av en skill.</p>
+  </div>
+
+  <div class="card">
     <h2>Schemalagda uppdrag</h2>
     <div id="schedules"><span class="muted">Laddar…</span></div>
     <details style="margin-top:12px">
@@ -236,7 +242,58 @@ async function boot() {
 }
 
 // ---- Data ----
-async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules()]); }
+async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills()]); }
+
+// ---- Skills (mastermind approval) ----
+async function loadSkills() {
+  const { data, error } = await sb.from("agent_skills")
+    .select("*").in("status", ["proposed", "approved"]).order("created_at", { ascending: false });
+  const el = $("skills");
+  if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
+  const proposed = data.filter(s => s.status === "proposed");
+  const approved = data.filter(s => s.status === "approved");
+  let html = "";
+
+  if (proposed.length) {
+    html += proposed.map(s => `
+      <div class="card" style="margin:0 0 10px; background:var(--bg)">
+        <div><b>${esc(s.name)}</b> <span class="chip st-waiting_approval">föreslagen</span></div>
+        <div class="muted" style="margin:4px 0">${esc(s.description || "")}</div>
+        <div class="muted" style="font-size:12px">Källa: ${esc(s.source || "okänd")}</div>
+        <details style="margin-top:6px">
+          <summary class="muted" style="cursor:pointer; font-size:13px">Visa instruktionerna (läs innan du godkänner)</summary>
+          <pre style="white-space:pre-wrap; word-break:break-word; background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px; font-size:12px">${esc(s.instructions)}</pre>
+        </details>
+        <div class="row" style="margin-top:8px">
+          <button data-skapprove="${s.id}" class="primary">Godkänn</button>
+          <button data-skreject="${s.id}" class="danger">Avslå</button>
+        </div>
+      </div>`).join("");
+  } else {
+    html += `<span class="muted">Inga väntande förslag.</span>`;
+  }
+
+  if (approved.length) {
+    html += `<div style="margin-top:12px"><span class="muted" style="font-size:12px; text-transform:uppercase; letter-spacing:.5px">Aktiva skills (${approved.length})</span></div>`;
+    html += approved.map(s => `
+      <div class="row" style="justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border)">
+        <div style="min-width:0"><b>${esc(s.name)}</b> <span class="muted" style="font-size:12px">· ${esc(s.description || "")}</span></div>
+        <button data-skretire="${s.id}" style="flex:0 0 auto">Pensionera</button>
+      </div>`).join("");
+  }
+
+  el.innerHTML = html;
+
+  const setStatus = async (id, status, msg) => {
+    const { error } = await sb.from("agent_skills")
+      .update({ status, decided_at: new Date().toISOString() }).eq("id", id);
+    toast(error ? ("Fel: " + error.message) : msg);
+    loadSkills();
+  };
+  el.querySelectorAll("button[data-skapprove]").forEach(b => b.onclick = () => setStatus(b.dataset.skapprove, "approved", "Skill godkänd — aktiv i nästa uppdrag."));
+  el.querySelectorAll("button[data-skreject]").forEach(b => b.onclick = () => setStatus(b.dataset.skreject, "rejected", "Förslag avslaget."));
+  el.querySelectorAll("button[data-skretire]").forEach(b => b.onclick = () => setStatus(b.dataset.skretire, "retired", "Skill pensionerad."));
+}
 
 // ---- Scheduled tasks ----
 async function loadSchedules() {
