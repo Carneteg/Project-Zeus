@@ -11,7 +11,20 @@ copy somewhere safe. Cheap insurance in case anything surprises us.
 
 ## The three phases
 
-### Phase A — find out what's on the machine (Zeus does it)
+### Environment (checked 2026-08-22 via Zeus run_shell) ✅
+Already installed on the PC — **no install needed**:
+- Rojo **7.7.0**, rokit 1.2.0, node v24.19.0, npm 11.17.0, winget present
+- (aftman not present — fine, rokit replaces it)
+
+So Phase B (install CLI) is DONE. Remaining: Rojo Studio plugin + connect.
+
+**Open engineering note:** `rojo serve` runs continuously, but the worker's
+run_shell has a 60s timeout and would kill it. Next session: launch serve
+detached (e.g. Windows `start "" rojo serve games/shade/default.project.json`)
+so it persists beyond the run_shell call, OR use `rojo build` for one-shot
+sync. Resolve this before driving serve via Zeus.
+
+### Phase A — find out what's on the machine (Zeus does it)  [DONE]
 Before installing anything blind, Zeus checks what exists. These are
 read-only commands run from the admin (approved once):
 ```
