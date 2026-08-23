@@ -54,8 +54,11 @@ Scout/scavenger (materials/batteries from the dark) · Door-holder (slams
 interior doors during a chase) · Rescuer (revives the downed).
 
 ## Scaling to ~20 players
-More rooms and exits → more to cover; **Shades scale with headcount**; the Shade
-preys on the **most isolated** player (already built) so grouping is safety.
+More rooms and exits → more to cover; the Shade preys on the **most isolated**
+player (built) so grouping is safety. **Shades scale with the night** (built):
+night N runs N Shades — 3 on night 3, 5 on night 5. A pack prefers *different*
+victims so it spreads across the map. (A future headcount factor can multiply
+this for full lobbies.)
 
 ## Open design decisions
 - **MAX_NIGHTS** per run (proposed 5).
@@ -68,8 +71,10 @@ preys on the **most isolated** player (already built) so grouping is safety.
    earn/spend/persist; shop; isolated-hunting; proximity dread.
 1. **[DONE-proto]** The house shell + boardable exterior weak points (2 windows
    + a door) — `Fortify.server.lua`. (Needs a look to tune position vs the map.)
-2. **Breach = Shade enters & hunts inside** — wire a real breach to activate the
-   Shade against players in the house (replaces the flat decay timer).
+2. **[DONE]** Breach = Shade enters & hunts inside — a breach makes the Shade
+   chase the nearest player in the house. Multi-Shade pool scales with the
+   night (3 on night 3, 5 on night 5). All player-facing text is English; the
+   catch/"pause" sound is capped at 3s.
 3. **Interior rooms + closable doors that delay the Shade.**
 4. **Buildable lights / safe rooms** (light = safety made literal).
 5. **Run structure**: MAX_NIGHTS, per-night escalation, WIN screen, wipe/end.
