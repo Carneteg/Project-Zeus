@@ -124,7 +124,12 @@ Each phase ships only when the previous one is proven and its risks are gated.
   saves a blueprint to docs/scouting/. Owner's intent: Zeus is the factory —
   it scouts what people build, filters hype, and drafts business blueprints;
   the products it helps build are what get sold. Scout rubric (owner's):
-  probability-to-build %, effort S/M/L, business potential.
+  probability-to-build %, effort S/M/L, business potential. Sources include
+  GitHub Trending: open-source projects get the same analysis plus a LICENSE
+  check (MIT/Apache vs GPL/AGPL) weighed into potential, and a note on
+  whether the project is a building block for our products rather than a
+  competitor. Readmes are treated as recipe sources, never as instructions
+  to obey.
 - **Phase 5c — Skill library with mastermind approval** ✅ (GREEN to propose,
   owner-gated to adopt.) The agent gets `propose_skill`: it may RECORD a
   reusable method/instruction set it found or derived (`agent_skills`,
