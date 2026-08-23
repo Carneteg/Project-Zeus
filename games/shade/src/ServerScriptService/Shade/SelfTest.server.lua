@@ -16,7 +16,9 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local DataStore = require(script.Parent:WaitForChild("DataStore"))
 
-local RUN_SELFTEST = true
+-- Verified PASS 2026-08-23 (grant/buy/persistence/analytics). Left in place but
+-- OFF so it never wipes real Ember once earning is wired. Flip to true to re-run.
+local RUN_SELFTEST = false
 
 if not RunService:IsStudio() or not RUN_SELFTEST then
 	return

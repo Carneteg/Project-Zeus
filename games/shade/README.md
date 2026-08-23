@@ -52,14 +52,33 @@ full plan. Next up: **5A session end → 5B Ember → 5C DataStore.**
 - [x] 3A–D batteries + darkness + give
 - [x] 4A–C Shade hunt / downing / rescue
 
-Build status against **KRAVSPEC §6** (canonical). #1–6 built in Studio by hand;
-#7–#10 written by Claude into the repo (flow in via Rojo) — need a playtest:
-- [x] #7 Session payout (Ember)  — `SessionManager.server.lua` (test timer)
-- [x] #8 DataStore persistence   — `DataStore.lua` + `DataInit.server.lua`
-- [x] #9 Hub upgrades (spend Ember, server-validated) — `Upgrades.server.lua`
-- [x] #10 Analytics events        — `Analytics.lua` (wired into #7/#8/#9)
-- [ ] Playtest #7–#10 (API Services on); wire #7 to the real day/night (#3)
-- [ ] Then: publish gate — see `PUBLISHING.md`
+Build status against **KRAVSPEC §6** (canonical). #1–6 built in Studio by hand
+(the real game is larger than the repo first knew: top-level SessionManager,
+DownedServer, LanternServer, BatteryPickupServer, BeamPromptServer, ShadeAIServer
++ client UIs). Claude's additions live in `ServerScriptService/Shade` and flow in
+via Rojo. **Verified in a live playtest 2026-08-23:**
+- [~] #7 Session payout — my duplicate `SessionManager` was REMOVED (his
+  top-level SessionManager is authoritative). Ember *earning* still needs to be
+  hooked into his session-end — see "Remaining" below.
+- [x] #8 DataStore persistence — `DataStore.lua` + `DataInit.server.lua`.
+  **VERIFIED**: real load `ember/level/sessions` across 6 sessions; Studio
+  in-memory fallback for unpublished places; never zero-wipes (kicks live).
+- [x] #9 Hub upgrades (spend Ember, server-validated) — `Upgrades.server.lua`.
+  **VERIFIED**: buy `lantern` −150 → 350, ownership set, cost check honored.
+- [x] #10 Analytics events — `Analytics.lua`. **VERIFIED**: `session_start` +
+  `upgrade_purchased` logged and real `AnalyticsService` events fired.
+- [x] Ember leaderstat (top-right counter) — `DataStore.SyncStats`.
+- [x] Chat-free economy self-test — `SelfTest.server.lua` (PASS, now OFF).
+
+**Remaining (next sessions):**
+1. Wire Ember EARNING into his top-level `SessionManager` (survive a night →
+   `_G.NightfallBuy`-style award). Needs his SessionManager in the repo, i.e.
+   make the repo the single source of truth (get his hand-built scripts into
+   `src/`). This resolves the split-brain for good.
+2. Build the hub UI (client-side shop) that calls `NightfallGetShop` /
+   `NightfallBuyUpgrade`.
+3. Before publishing: delete `SelfTest.server.lua` and the `/grant`+`/buy`
+   dev block in `Upgrades.server.lua`; then the publish gate — see `PUBLISHING.md`.
 
 ## Account ownership (status)
 Studio is logged in as **SagaAberg** — Tobias's daughter's account, which
