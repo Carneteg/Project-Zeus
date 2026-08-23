@@ -8,7 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 -- ======================== Configuration ========================
-local MAX_BATTERY = 45 -- TEMP test value so darkness triggers within a night (real feel ~120-180)
+local MAX_BATTERY = 75 -- full-charge seconds; runs low mid-night so the refuel loop bites; tune after playtest
 local LANTERN_UPGRADE_MULT = 1.5 -- "Bättre lykta": brighter & wider light for owners
 local MAX_RANGE = 25 -- PointLight max range (studs)
 local MAX_BRIGHTNESS = 4 -- PointLight max brightness

@@ -9,9 +9,9 @@ you; it has no Studio or Roblox-account access.)
   `update.bat`, then `start-rojo.bat`, and accept any Rojo overwrite prompts.
 - [ ] **Playtest a full run** (night 1 → 5) in Studio. Watch the Output for red
   errors and check the room walls don't clash with the map / spawn.
-- [ ] Decide the real **battery length**: `LanternServer.MAX_BATTERY` is a TEMP
-  test value (45). For real play try 90–150. Night length lives in
-  `SessionManager.SESSION_DURATION` (currently 30s test) — try 90–120.
+- [ ] **Balance** is now set to first-pass real values: night 1 is 90s
+  (`SessionManager.SESSION_DURATION`, +15s per night → night 5 = 150s) and the
+  lantern lasts 75s (`LanternServer.MAX_BATTERY`). Tune both after a playtest.
 
 ## 1. Publish the place
 1. In Studio: **File → Publish to Roblox** (first time) / **Publish to Roblox**
@@ -66,7 +66,7 @@ you; it has no Studio or Roblox-account access.)
   everyone leaving, etc.).
 - [ ] When it feels good, set Access to **Public**.
 
-## Known TEMP values to revisit for balance
-- `LanternServer.MAX_BATTERY = 45` (test) → raise for real play.
-- `SessionManager.SESSION_DURATION = 30` (test) → raise for real nights.
+## Balance values to revisit after playtest
+- `LanternServer.MAX_BATTERY = 75` (full-charge seconds).
+- `SessionManager.SESSION_DURATION = 90` (night 1; +15s/night).
 - Interior room layout (walls at z = ±4) may need fitting to the real map.

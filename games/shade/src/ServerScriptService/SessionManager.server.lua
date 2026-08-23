@@ -10,7 +10,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
 -- ======================== Configuration ========================
-local SESSION_DURATION = 30 -- seconds of night gameplay (TEMPORARY for testing)
+local SESSION_DURATION = 90 -- seconds of night 1 (later nights grow by DURATION_STEP); tune after playtest
 local RESULTS_DURATION = 15 -- seconds to show results screen
 local TOWN_SQUARE_POS = Vector3.new(0, 3, 0)
 local SHADE_START_POS = Vector3.new(0, 0, -20)
