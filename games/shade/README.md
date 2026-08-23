@@ -1,6 +1,12 @@
-# Shade — co-op horror survival (Roblox)
+# Nightfall Hollow — co-op horror survival (Roblox)
 
-A small co-op horror-survival game, built for Tobias's daughter. This folder
+**Canonical spec: `KRAVSPEC.md` (v1.0)** — that document governs the game
+(name: **Nightfall Hollow**; "Shade" is the entity and this folder's short
+name). Its section 6 system list is the authoritative build order and
+supersedes the rougher 5A/5B/5C notes in `BUILD_PLAN.md`.
+
+A co-op horror-survival game with persistent progression, built for Tobias's
+daughter. This folder
 is the **durable home** for the game so it survives across chats: design +
 every Luau script live here. The game itself is built by hand in Roblox
 Studio (no Rojo/sync) — Claude writes paste-ready Luau, Tobias pastes it into
