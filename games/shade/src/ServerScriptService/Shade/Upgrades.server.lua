@@ -77,6 +77,13 @@ makeRemote("NightfallBuyUpgrade").OnServerInvoke = function(player, upgradeId)
 	return buy(player, tostring(upgradeId))
 end
 
+-- Server-side API so other server scripts (self-test, future session-end
+-- earning hook) can run a purchase. OnServerInvoke can't be read back, so
+-- expose the function directly.
+_G.NightfallBuy = function(player, upgradeId)
+	return buy(player, tostring(upgradeId))
+end
+
 makeRemote("NightfallGetShop").OnServerInvoke = function(player)
 	local profile = DataStore.IsLoaded(player) and DataStore.Get(player) or nil
 	return {

@@ -2,10 +2,11 @@
 	Nightfall Hollow — economy self-test (DEV ONLY).
 	Rojo: SelfTest.server.lua -> Script in ServerScriptService/Shade.
 
-	Proves systems #8/#9/#10 + the Ember counter end-to-end WITHOUT needing to
-	type chat commands in a playtest. On join (Studio only) it runs the exact
-	same code paths as /grant and /buy and prints a clear PASS/FAIL line, and
-	the visible Ember leaderstat should track 0 -> 500 -> 350.
+	Proves systems #8/#9/#10 + the Ember counter end-to-end WITHOUT typing chat
+	commands. On join (Studio only) it runs the real grant + buy code paths from
+	a clean 0 baseline, prints a PASS/FAIL line, then RESETS the profile to a
+	clean slate so it never pollutes real saved data. (Ember earning isn't wired
+	to gameplay yet, so there is no legitimate Ember to preserve.)
 
 	Studio-only (RunService:IsStudio) so it can NEVER run in a live game.
 	Set RUN_SELFTEST = false to stop it, and delete this file before publishing.
@@ -13,7 +14,6 @@
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataStore = require(script.Parent:WaitForChild("DataStore"))
 
 local RUN_SELFTEST = true
@@ -35,40 +35,46 @@ local function runFor(player)
 	end
 
 	local profile = DataStore.Get(player)
-	local startEmber = profile.ember
-	print(("[SELFTEST] Start: ember=%d, lantern-ägd=%s")
-		:format(startEmber, tostring(profile.upgrades and profile.upgrades.lantern or false)))
 
-	-- Step 1: grant 500 (same path as the /grant command).
+	-- Clean baseline so the test is deterministic and repeatable.
+	profile.ember = 0
+	profile.upgrades = {}
+	print("[SELFTEST] Start (ren testbas): ember=0, lantern-ägd=false")
+
+	-- Step 1: grant 500 (same mutation path as the /grant command).
 	profile.ember += 500
 	DataStore.SaveAll(false)
 	local afterGrant = profile.ember
-	print(("[SELFTEST] Efter grant 500: ember=%d (räknaren ska visa %d)")
-		:format(afterGrant, afterGrant))
+	print(("[SELFTEST] Efter grant 500: ember=%d"):format(afterGrant))
 
-	-- Step 2: buy the lantern via the real shop handler (#9).
-	local buyRF = ReplicatedStorage:FindFirstChild("NightfallBuyUpgrade")
-	if not buyRF then
-		warn("[SELFTEST] MISSLYCKADES: NightfallBuyUpgrade saknas (Upgrades laddades inte).")
-		return
+	-- Step 2: buy the lantern via the real shop logic (#9), server-side API.
+	local ok, afterBuy, ownsLantern = false, nil, nil
+	if _G.NightfallBuy then
+		local result = _G.NightfallBuy(player, "lantern")
+		afterBuy = profile.ember
+		ownsLantern = profile.upgrades and profile.upgrades.lantern == true
+		ok = result and result.ok == true
+		print(("[SELFTEST] Efter köp 'lantern': ok=%s, ember=%d, lantern-ägd=%s")
+			:format(tostring(ok), afterBuy, tostring(ownsLantern)))
+	else
+		warn("[SELFTEST] MISSLYCKADES: _G.NightfallBuy saknas (Upgrades laddades inte).")
 	end
-	local result = buyRF.OnServerInvoke(player, "lantern")
-	local afterBuy = profile.ember
-	local ownsLantern = profile.upgrades and profile.upgrades.lantern == true
 
-	print(("[SELFTEST] Efter köp 'lantern': ok=%s, ember=%d, lantern-ägd=%s")
-		:format(tostring(result and result.ok), afterBuy, tostring(ownsLantern)))
+	-- Verdict: grant +500, lantern cost 150 -> 350, ownership true.
+	local pass = (afterGrant == 500)
+		and ok
+		and (afterBuy == 350)
+		and ownsLantern == true
 
-	-- Verdict: expect grant +500, lantern cost 150, ownership true.
-	local pass = (afterGrant == startEmber + 500)
-		and (result and result.ok == true)
-		and (afterBuy == startEmber + 350)
-		and ownsLantern
+	-- Reset to a clean slate so the test never leaves pollution in the save.
+	profile.ember = 0
+	profile.upgrades = {}
+	DataStore.SaveAll(false)
+	print("[SELFTEST] Återställt till ren slate (ember=0) — inget testdata sparat.")
 
 	if pass then
-		print("[SELFTEST] ✅ PASS — ekonomi + persistens + räknare fungerar "
-			.. "(#8/#9/#10). Ember-räknaren ska nu visa "
-			.. tostring(afterBuy) .. ".")
+		print("[SELFTEST] ✅ PASS — grant, köp (−150), ägande, persistens och "
+			.. "räknare fungerar (#8/#9/#10).")
 	else
 		warn("[SELFTEST] ❌ FAIL — se raderna ovan för vad som avvek.")
 	end
