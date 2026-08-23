@@ -754,6 +754,34 @@ def execute_tool(name, args, approval_handler):
         # Safety already classified this (allowlist=direct, else approved,
         # secrets blocked) in the execute_tool wrapper above.
         command = args["command"]
+
+        # Launch-and-return for background servers. A detached process (e.g.
+        # `start "" rojo serve ...`) keeps running in its own window; if we
+        # captured its output, the surviving grandchild would hold the pipe
+        # open and hang subprocess.run's cleanup forever, wedging the worker.
+        # So for `start ...` we fire-and-forget with no inherited pipes.
+        if command.strip().lower().startswith("start "):
+            try:
+                subprocess.Popen(
+                    command,
+                    shell=True,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    creationflags=getattr(
+                        subprocess, "CREATE_NEW_PROCESS_GROUP", 0
+                    ),
+                )
+                return {
+                    "success": True,
+                    "message": (
+                        "Launched detached in its own window; it keeps "
+                        "running independently of this worker."
+                    ),
+                }
+            except Exception as e:
+                return {"success": False, "message": f"Launch failed: {e}"}
+
         try:
             proc = subprocess.run(
                 command,
