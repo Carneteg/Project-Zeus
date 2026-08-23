@@ -13,6 +13,10 @@
 
       "SessionManager": {
         "$path": "src/ServerScriptService/SessionManager.server.lua"
+      },
+
+      "ShadeAIServer": {
+        "$path": "src/ServerScriptService/ShadeAIServer.server.lua"
       }
     },
 
@@ -24,6 +28,10 @@
 
         "ShopClient": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/ShopClient.client.lua"
+        },
+
+        "HeartbeatClient": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/HeartbeatClient.client.lua"
         }
       }
     }

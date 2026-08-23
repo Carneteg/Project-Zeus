@@ -52,17 +52,63 @@ resetShade.Event:Connect(function()
 	print("[Shade] Reset — returning to idle state")
 end)
 
--- Find the first player who is in darkness (InDarkness attribute set by LanternServer)
+-- Find a victim in darkness. With several people in the dark, the Shade preys
+-- on the MOST ISOLATED one (furthest from any other player) — so sticking
+-- together is safety and straggling gets you hunted. Solo play is unchanged.
 local function findPlayerInDarkness(): Player?
+	local candidates = {}
 	for _, player in ipairs(Players:GetPlayers()) do
-		if player:GetAttribute("InDarkness") == true and player:GetAttribute("Downed") ~= true and player:GetAttribute("RespawnGrace") ~= true then
+		if
+			player:GetAttribute("InDarkness") == true
+			and player:GetAttribute("Downed") ~= true
+			and player:GetAttribute("RespawnGrace") ~= true
+		then
 			local char = player.Character
-			if char and char:FindFirstChild("HumanoidRootPart") then
-				return player
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			if hrp and hrp:IsA("BasePart") then
+				table.insert(candidates, { player = player, pos = hrp.Position })
 			end
 		end
 	end
-	return nil
+
+	if #candidates == 0 then
+		return nil
+	end
+	if #candidates == 1 then
+		return candidates[1].player
+	end
+
+	-- Positions of everyone, to measure each candidate's isolation.
+	local everyone = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		local char = p.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp and hrp:IsA("BasePart") then
+			table.insert(everyone, { player = p, pos = hrp.Position })
+		end
+	end
+
+	local best: Player? = nil
+	local bestScore = -1
+	for _, c in ipairs(candidates) do
+		local nearest = math.huge
+		for _, other in ipairs(everyone) do
+			if other.player ~= c.player then
+				local d = (other.pos - c.pos).Magnitude
+				if d < nearest then
+					nearest = d
+				end
+			end
+		end
+		if nearest == math.huge then
+			nearest = 0
+		end
+		if nearest > bestScore then
+			bestScore = nearest
+			best = c.player
+		end
+	end
+	return best
 end
 
 -- Get a player's HumanoidRootPart position
