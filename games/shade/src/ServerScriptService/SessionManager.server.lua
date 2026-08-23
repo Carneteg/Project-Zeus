@@ -148,49 +148,157 @@ local function resetSession()
 	print("[Session] Reset complete — new session starting")
 end
 
+-- ======================== Run structure (end loop) ========================
+local MAX_NIGHTS = 5      -- a run is this many escalating nights
+local DURATION_STEP = 15  -- each night is this many seconds longer
+
+-- Full-screen end-of-run message, built into each player's PlayerGui.
+local function showEndScreen(won: boolean, night: number)
+	for _, player in Players:GetPlayers() do
+		local pg = player:FindFirstChildOfClass("PlayerGui")
+		if not pg then
+			continue
+		end
+		local old = pg:FindFirstChild("NightfallRunEnd")
+		if old then
+			old:Destroy()
+		end
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "NightfallRunEnd"
+		gui.ResetOnSpawn = false
+		gui.IgnoreGuiInset = true
+
+		local frame = Instance.new("Frame")
+		frame.Size = UDim2.fromScale(1, 1)
+		frame.BackgroundColor3 = won and Color3.fromRGB(10, 25, 12) or Color3.fromRGB(28, 10, 10)
+		frame.BackgroundTransparency = 0.2
+		frame.BorderSizePixel = 0
+		frame.Parent = gui
+
+		local title = Instance.new("TextLabel")
+		title.Size = UDim2.new(1, 0, 0, 80)
+		title.Position = UDim2.new(0, 0, 0.36, 0)
+		title.BackgroundTransparency = 1
+		title.Font = Enum.Font.GothamBlack
+		title.TextSize = 52
+		title.TextColor3 = won and Color3.fromRGB(120, 240, 130) or Color3.fromRGB(240, 90, 90)
+		title.Text = won and "DU ÖVERLEVDE" or "HUSET FÖLL"
+		title.Parent = frame
+
+		local sub = Instance.new("TextLabel")
+		sub.Size = UDim2.new(1, 0, 0, 40)
+		sub.Position = UDim2.new(0, 0, 0.5, 0)
+		sub.BackgroundTransparency = 1
+		sub.Font = Enum.Font.Gotham
+		sub.TextSize = 24
+		sub.TextColor3 = Color3.fromRGB(235, 235, 235)
+		sub.Text = won and ("Ni klarade alla " .. MAX_NIGHTS .. " nätter") or ("Föll på natt " .. night .. " av " .. MAX_NIGHTS)
+		sub.Parent = frame
+
+		gui.Parent = pg
+		game:GetService("Debris"):AddItem(gui, 8)
+	end
+end
+
+-- True only if there are players and EVERY one of them is currently downed.
+local function allDowned(): boolean
+	local players = Players:GetPlayers()
+	if #players == 0 then
+		return false
+	end
+	for _, p in players do
+		if p:GetAttribute("Downed") ~= true then
+			return false
+		end
+	end
+	return true
+end
+
 -- ======================== Main session loop ========================
 print("[Session] Session manager started — first night beginning")
 
+local nightNumber = 1
+
 while true do
-	-- Night phase
-	task.wait(SESSION_DURATION)
+	workspace:SetAttribute("NightNumber", nightNumber)
+	print(("[Run] Natt %d av %d"):format(nightNumber, MAX_NIGHTS))
 
-	-- Dawn phase (results)
-	print("[Session] Dawn arrived — showing results")
-
-	-- Freeze all players during results
-	for _, player in Players:GetPlayers() do
-		local char = player.Character
-		local humanoid = char and char:FindFirstChildOfClass("Humanoid")
-		if humanoid then
-			humanoid.WalkSpeed = 0
+	-- Night phase — length escalates each night; ends early if the house falls.
+	local duration = SESSION_DURATION + (nightNumber - 1) * DURATION_STEP
+	local elapsed = 0
+	local wiped = false
+	while elapsed < duration do
+		task.wait(1)
+		elapsed += 1
+		if allDowned() then
+			wiped = true
+			break
 		end
 	end
 
-	-- Deactivate Shade
-	local shade = Workspace:FindFirstChild("Shade")
-	if shade then
-		shade:SetAttribute("IsActive", false)
-	end
-	resetShade:Fire()
+	if wiped then
+		-- House overrun — the run is over.
+		print(("[Run] Huset föll på natt %d"):format(nightNumber))
+		local shade = Workspace:FindFirstChild("Shade")
+		if shade then
+			shade:SetAttribute("IsActive", false)
+		end
+		resetShade:Fire()
+		showEndScreen(false, nightNumber)
+		task.wait(8)
+		nightNumber = 1
+		sessionEvent:FireAllClients("newSession")
+		resetSession()
+		print("[Run] Ny körning — försök igen")
+	else
+		-- Dawn phase (results)
+		print("[Session] Dawn arrived — showing results")
 
-	-- Collect and send stats to all clients
-	local stats = collectStats()
+		-- Freeze all players during results
+		for _, player in Players:GetPlayers() do
+			local char = player.Character
+			local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				humanoid.WalkSpeed = 0
+			end
+		end
 
-	-- Nightfall economy: award Ember to survivors at dawn (#7 earning).
-	-- Bridged to Shade/Earning via _G; guarded so it's a no-op if absent.
-	for _, plr in Players:GetPlayers() do
-		if plr:GetAttribute("Downed") ~= true and _G.NightfallAwardEmber then
-			_G.NightfallAwardEmber(plr, 100)
+		-- Deactivate Shade
+		local shade = Workspace:FindFirstChild("Shade")
+		if shade then
+			shade:SetAttribute("IsActive", false)
+		end
+		resetShade:Fire()
+
+		-- Collect and send stats to all clients
+		local stats = collectStats()
+
+		-- Nightfall economy: award Ember to survivors at dawn (#7 earning).
+		-- Bridged to Shade/Earning via _G; guarded so it's a no-op if absent.
+		for _, plr in Players:GetPlayers() do
+			if plr:GetAttribute("Downed") ~= true and _G.NightfallAwardEmber then
+				_G.NightfallAwardEmber(plr, 100)
+			end
+		end
+		sessionEvent:FireAllClients("results", stats)
+
+		-- Wait for results duration
+		task.wait(RESULTS_DURATION)
+
+		if nightNumber >= MAX_NIGHTS then
+			-- Survived the whole run — victory.
+			print(("[Run] Klarade alla %d nätter — seger!"):format(MAX_NIGHTS))
+			showEndScreen(true, nightNumber)
+			task.wait(8)
+			nightNumber = 1
+			sessionEvent:FireAllClients("newSession")
+			resetSession()
+			print("[Run] Ny körning börjar")
+		else
+			nightNumber += 1
+			sessionEvent:FireAllClients("newSession")
+			resetSession()
+			print("[Session] New night beginning")
 		end
 	end
-	sessionEvent:FireAllClients("results", stats)
-
-	-- Wait for results duration
-	task.wait(RESULTS_DURATION)
-
-	-- Start new session
-	sessionEvent:FireAllClients("newSession")
-	resetSession()
-	print("[Session] New night beginning")
 end
