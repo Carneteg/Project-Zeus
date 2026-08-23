@@ -138,6 +138,17 @@ Each phase ships only when the previous one is proven and its risks are gated.
 - **Phase 6 — Connected services, one at a time** (YELLOW): official APIs
   (e.g. a scheduler Meta allows, Google, etc.), least-scope tokens, per-action
   approval. Never scraping/automation that risks bans.
+  **Combo-recipe pipeline (owner's Jarvis intent, 2026-08-23):** the daily
+  scout also hunts COMBO RECIPES — how builders wire services/AIs together
+  into automations ("service A + service B = automates D") — and records the
+  good ones in its report and as proposed skills. The adoption chain is fixed:
+  (1) scout describes the recipe incl. which keys/scopes it would need →
+  (2) owner approves the recipe in the mastermind → (3) the OWNER adds the
+  needed API key to the PC's .env, least scope, one service at a time
+  (Zeus never acquires credentials itself; secrets stay BLOCKED at the gate) →
+  (4) Zeus writes the glue code via write_file and runs it via gated
+  run_shell. So "Zeus can do the combo" always means: recipe approved, key
+  granted by the owner, execution still behind the same gates.
 - **Phase 7 — Compliance & assurance** (the corner we don't want to lose):
   full audit trail export, per-capability policy, secret rotation, review of
   what the agent may do — so the tool meets real requirements, not just works.
