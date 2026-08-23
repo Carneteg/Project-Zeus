@@ -148,6 +148,51 @@ local function computeRetreatPos(playerPos: Vector3): Vector3
 	end
 end
 
+-- Is any house weak point currently breached? (Fortify sets "Breached" on the
+-- House model's window/door parts.) A breach = the Shade is loose inside.
+local function isBreachOpen(): boolean
+	local house = workspace:FindFirstChild("House")
+	if not house then
+		return false
+	end
+	for _, part in ipairs(house:GetChildren()) do
+		if part:GetAttribute("Breached") == true then
+			return true
+		end
+	end
+	return false
+end
+
+-- Nearest living, non-downed player to the Shade (used while a breach is open).
+local function findNearestPlayer(): Player?
+	local shadePos = shade:GetPivot().Position
+	local best: Player? = nil
+	local bestDist = math.huge
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p:GetAttribute("Downed") ~= true and p:GetAttribute("RespawnGrace") ~= true then
+			local char = p.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			if hrp and hrp:IsA("BasePart") then
+				local d = (hrp.Position - shadePos).Magnitude
+				if d < bestDist then
+					bestDist = d
+					best = p
+				end
+			end
+		end
+	end
+	return best
+end
+
+-- Who the Shade goes after: if the house is breached it hunts the nearest
+-- person (it's inside); otherwise it preys on the isolated player in darkness.
+local function findVictim(): Player?
+	if isBreachOpen() then
+		return findNearestPlayer()
+	end
+	return findPlayerInDarkness()
+end
+
 -- ======================== Main loop ========================
 RunService.Heartbeat:Connect(function(dt)
 	local now = os.clock()
@@ -157,8 +202,8 @@ RunService.Heartbeat:Connect(function(dt)
 		lastCheckTime = now
 
 		if isRetreating then
-			-- While retreating, check if a new player entered darkness
-			local newTarget = findPlayerInDarkness()
+			-- While retreating, check for a new victim (breach or darkness)
+			local newTarget = findVictim()
 			if newTarget then
 				isRetreating = false
 				retreatTargetPos = nil
@@ -169,8 +214,8 @@ RunService.Heartbeat:Connect(function(dt)
 
 		elseif targetPlayer then
 			-- Check if target is still in darkness
-			if targetPlayer.Parent and targetPlayer:GetAttribute("InDarkness") == true and targetPlayer:GetAttribute("Downed") ~= true and targetPlayer:GetAttribute("RespawnGrace") ~= true then
-				-- Still in darkness, not downed, not in grace — keep pursuing (nothing to change)
+			if targetPlayer.Parent and (isBreachOpen() or targetPlayer:GetAttribute("InDarkness") == true) and targetPlayer:GetAttribute("Downed") ~= true and targetPlayer:GetAttribute("RespawnGrace") ~= true then
+				-- Still a valid victim (breach open or in darkness) — keep pursuing
 			else
 				-- Target entered light — start retreating
 				local playerPos = getPlayerPos(targetPlayer)
@@ -185,8 +230,8 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 
 		else
-			-- Idle — look for a player in darkness
-			local newTarget = findPlayerInDarkness()
+			-- Idle — look for a victim (breach → nearest; else isolated-in-dark)
+			local newTarget = findVictim()
 			if newTarget then
 				targetPlayer = newTarget
 				shade:SetAttribute("IsActive", true)
