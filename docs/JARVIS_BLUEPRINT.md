@@ -1,4 +1,4 @@
-# JARVIS — Blueprint (v1.0, 2026-08-23)
+# JARVIS — Blueprint (v1.1, 2026-08-23)
 
 Arkitekturplanen för att utveckla Zeus till ägarens Jarvis: en ständigt
 lärande assistent som bygger säljbara produkter och stöttar ägaren — under
@@ -60,6 +60,11 @@ Zeus PC-browser, rapportsynk till admin.
    Egen tabell: `agent_metrics(product, metric, value, observed_at)`.
 3. **Kostnadstelemetri:** tokens/kr per uppdrag → kolumn på agent_tasks,
    synlig i admin. Fabriken får en elmätare.
+4. **Signalminne:** scoutens fynd sparas även STRUKTURERAT — tabell
+   `agent_signals(topic, source, prob_build, effort, potential, verdict,
+   observed_at)` — inte bara som prosa i rapporter. Detta är förutsättningen
+   för allt trend- och sambandsseende: mönster över veckor går bara att
+   räkna på om signalerna är data. (Matar L3-syntesen och L6-triggers.)
 
 **Grind:** allt i L1 är läsande (GREEN). Nya API-nycklar läggs av ägaren,
 en tjänst i taget, minsta scope (Phase 6-regeln).
@@ -87,9 +92,11 @@ klassningar. Ägaren kurerar.
 **Klart när:** Jarvis refererar korrekt till tidigare beslut ("du avslog X
 i september för att...") utan att ägaren påmint honom.
 
-## L3 — OMDÖME
+## L3 — OMDÖME & STRATEGI
 
-*Jarvis bedömer, prioriterar och rannsakar sig själv.*
+*Jarvis bedömer, prioriterar, rannsakar sig själv — och ser SAMBANDEN:
+inte projekt ett och ett, utan helheten mot marknaden, med en föreslagen
+väg framåt (ägarens krav 2026-08-23).*
 
 **Finns:** värderingsrubriken (sannolikhet % / effort / potential,
 BUILD/WATCH/SKIP), mastermind-flödet.
@@ -104,10 +111,24 @@ BUILD/WATCH/SKIP), mastermind-flödet.
 3. **Coach-läge** i briefen: ärliga observationer mot målen ("3 veckor
    features, 0 distribution — beslut eller glidning?"). Ton: rak, aldrig
    smickrande.
+4. **Strategisk syntes — "Vägen framåt" (vecko/månadsvis):** Jarvis läser
+   TVÄRS över allt han vet — signalhistoriken (L1.4: trender över veckor),
+   produkttelemetrin, pipeline-läget, minnet (L2: ägarens beslut, kapacitet
+   4h/dag, mål) — och letar SAMBAND: "tre BUILD-verdicts i samma nisch på
+   två veckor + din Roblox-erfarenhet + låg konkurrens = detta är spåret";
+   "marknaden svänger mot X, ditt projekt Y ligger rätt/fel mot det".
+   Levererar en strategi-not: LÄGET (vad som händer på marknaden och i
+   portföljen), SAMBANDEN (mönstren tvärs signalerna), och VÄGEN FRAMÅT —
+   en huvudrekommendation med alternativ och trade-offs, aldrig bara en
+   lista. Ägaren beslutar; Jarvis argumenterar.
 
 **Grind:** omdöme producerar text och förslag — ren kognition, GREEN.
+Strategin är en rekommendation, aldrig en omdirigering: den ändrar inga
+scheman, uppdrag eller prioriteringar själv.
 **Klart när:** ägaren fattar veckans viktigaste prioritering ur briefen i
-stället för ur magkänslan, och retro-lärdomar syns förbättra utfall.
+stället för ur magkänslan, retro-lärdomar syns förbättra utfall — och
+strategi-noten minst en gång har fått ägaren att BYTA spår med gott utfall
+(det är beviset på att syntesen ser något ägaren inte såg själv).
 
 ## L4 — HÄNDER++ (verkstadschefen)
 
@@ -150,8 +171,9 @@ köa → läs rapport, utan att öppna datorn.
 *Jarvis agerar innan frågan — men exekverar fortfarande ingenting.*
 
 **Bygg (först när L1–L3 är stabila):**
-1. **Mönstertriggers:** återkommande scout-mönster (3+ veckor) → färdig
-   blueprint väntar i tavlan, oombedd.
+1. **Mönstertriggers:** återkommande mönster i signalminnet (L1.4, 3+
+   veckor) → färdig blueprint väntar i tavlan, oombedd. L6 är L3-syntesen
+   som slutat vänta på sin schemalagda dag.
 2. **Avvikelsevakt:** produktmetrik dippar (L1) → analys + åtgärdsförslag
    ligger klart i briefen morgonen efter.
 3. **Beredskapsutkast:** kommande händelser (deadline, säsong) → utkast
@@ -170,7 +192,7 @@ blueprints) men aldrig exekvera; allt initiativ märks tydligt som sådant.
 | Milstolpe | Innehåll | Känsla |
 |---|---|---|
 | **J1 Stabschefen** | L1 klart + brief + retro (L3.1–2) + notiser (L5.1) | "Han öppnar och stänger min dag" |
-| **J2 Minnet** | L2 komplett + coach-läge (L3.3) | "Han känner mig och mina projekt" |
+| **J2 Strategen** | L2 komplett + coach-läge (L3.3) + strategisk syntes (L3.4, kräver några veckors signalhistorik) | "Han ser samband jag missar och pekar ut vägen" |
 | **J3 Verkstadschefen** | L4: tavla + MVP-byggare + första combo | "Jag godkänner — han bygger" |
 | **J4 Rösten** | L5 komplett | "Jag pratar med honom" |
 | **J5 Förutseendet** | L6 | "Han ligger steget före" |

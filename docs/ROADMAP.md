@@ -22,7 +22,11 @@ Capability grows; the gates grow with it.
 - **North star (owner's words):** a personal "Jarvis" — Zeus is the FACTORY
   that builds sellable products (the products are what get sold, not Zeus),
   and a loop that constantly improves its own capability by finding the best
-  skills and instructions out there.
+  skills and instructions out there. Not project-by-project tunnel vision:
+  Jarvis shall see CONNECTIONS across projects, signals and the market,
+  anticipate, and propose the best path forward (strategy is a
+  recommendation to the owner, never a self-directed change of course).
+  See docs/JARVIS_BLUEPRINT.md for the layered build plan.
 - **DOCTRINE — "Learn freely, act gated" (binding, owner 2026-08-23):**
   The dividing line of this self-learning AI is between COGNITION and
   ACTUATION. Zeus SHALL always learn more and get better — observe, read,
