@@ -515,7 +515,11 @@ TOOLS = [
     {
         "type": "function",
         "name": "press_key",
-        "description": "Press one allowed keyboard key.",
+        "description": (
+            "Press one allowed keyboard key or shortcut. Function keys and "
+            "the shift+f5 combo drive apps like Roblox Studio: f5 = Play, "
+            "f7 = Run (server only), shift+f5 = Stop the playtest."
+        ),
         "parameters": {
             "type": "object",
             "properties": {
@@ -523,7 +527,9 @@ TOOLS = [
                     "type": "string",
                     "enum": [
                         "enter", "tab", "escape", "backspace",
-                        "up", "down", "left", "right"
+                        "up", "down", "left", "right", "space", "delete",
+                        "f5", "f6", "f7", "f8", "f9",
+                        "shift+f5"
                     ]
                 }
             },
@@ -806,10 +812,16 @@ def execute_tool(name, args, approval_handler):
             return {"success": False, "message": f"Command failed: {e}"}
 
     if name == "press_key":
-        pyautogui.press(args["key"])
+        key = args["key"]
+        if "+" in key:
+            # A modifier combo like shift+f5 (Roblox: stop the playtest).
+            parts = [p.strip() for p in key.split("+") if p.strip()]
+            pyautogui.hotkey(*parts)
+        else:
+            pyautogui.press(key)
         return {
             "success": True,
-            "message": f"Pressed {args['key']}."
+            "message": f"Pressed {key}."
         }
 
     if name == "click":
