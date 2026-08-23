@@ -42,7 +42,14 @@ local SHADE_START_POS = Vector3.new(0, 0, -20)
 local SPAWN_SPREAD = 8 -- studs between Shades at their start positions
 local DOOR_ATTACK_RANGE = 4 -- studs; how close to a closed door before clawing
 local DOOR_DPS = 20 -- door HP the Shade removes per second (~3s to break)
+local MOVE_SPEED_PER_NIGHT = 0.8 -- extra studs/sec per night (escalation)
 -- ===============================================================
+
+-- The Shades get faster each night: base speed plus a per-night bump.
+local function currentMoveSpeed(): number
+	local night = (workspace:GetAttribute("NightNumber") or 1) :: number
+	return MOVE_SPEED + (night - 1) * MOVE_SPEED_PER_NIGHT
+end
 
 -- A pristine copy taken before the AI moves anything, used to spawn extras.
 local template = primary:Clone() :: Model
@@ -78,7 +85,7 @@ local function moveToward(model: Model, targetPos: Vector3, dt: number)
 	if distance < 0.1 then
 		return
 	end
-	local moveStep = math.min(MOVE_SPEED * dt, distance)
+	local moveStep = math.min(currentMoveSpeed() * dt, distance)
 	local moveDir = direction.Unit
 	local newPos = currentPos + moveDir * moveStep
 	model:PivotTo(CFrame.lookAt(newPos, newPos + moveDir))

@@ -138,7 +138,10 @@ local function createBreachPoint(cfg)
 			task.wait(0.5)
 			local hp = part:GetAttribute("HP")
 			if hp > 0 then
-				setHP(hp - cfg.decay * 0.5)
+				-- Breach pressure ramps each night (+25% per night past the first).
+				local night = workspace:GetAttribute("NightNumber") or 1
+				local factor = 1 + 0.25 * (night - 1)
+				setHP(hp - cfg.decay * 0.5 * factor)
 			end
 		end
 	end)

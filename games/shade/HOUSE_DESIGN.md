@@ -83,7 +83,8 @@ this for full lobbies.)
    puts a tendable light in each room; while lit it casts a safe radius the
    Shade won't hunt into. Lights burn fuel and go dark; they reset dark each
    night. (Later: Ember/material cost, placement instead of fixed points.)
-5. **Run structure**: MAX_NIGHTS, per-night escalation, WIN screen, wipe/end.
+5. **[DONE]** Run structure: MAX_NIGHTS (5), WIN/wipe screens, and per-night
+   escalation — longer nights, more Shades, faster Shades, faster breach decay.
 6. **Wire upgrade effects** to all of the above.
 7. Materials/scavenging economy; mobile pass; strip dev code; publish.
 
