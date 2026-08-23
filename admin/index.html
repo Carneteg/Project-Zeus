@@ -463,6 +463,8 @@ const TEMPLATES = [
     text: "I repot: [BESKRIV ÄNDRINGEN]. Läs relevanta filer först, gör ändringen, och sammanfatta diffen. Committa eller pusha inte utan mitt godkännande." },
   { label: "✉️ Svarsutkast",
     text: "Skriv ett UTKAST till svar på följande meddelande: [KLISTRA IN]. Skicka aldrig — leverera bara utkastet." },
+  { label: "🎯 Värdera fynd",
+    text: "Värdera följande fynd/idé: [BESKRIV VAD DET ÄR — produkt, video, länk + vad som visas]. Researcha vid behov mer om det på nätet. Bedöm mot tre kriterier: (1) Sannolikhet att det går att bygga med våra verktyg, 0–100 procent, med största tekniska risken. (2) Effort för första säljbara version: S = dagar, M = 1–2 veckor, L = mer. (3) Business potential: låg/medel/hög med vem som betalar, prisnivå och distributionsväg. Verdict: BUILD, WATCH eller SKIP. Vid BUILD: skriv blueprint (målgrupp, MVP-scope, intäktsmodell, första kanal). Spara rapporten med write_file till docs/scouting/varderat-<kort namn>.md. Posta eller skicka ingenting." },
 ];
 
 function renderTemplates() {
