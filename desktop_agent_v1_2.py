@@ -514,6 +514,42 @@ TOOLS = [
     },
     {
         "type": "function",
+        "name": "read_file",
+        "description":
+            "Read a UTF-8 text file on this computer and return its contents. "
+            "Use it to inspect code, configs, or docs before changing them. "
+            "Secret files (.env, keys, credentials) are blocked.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string"}
+            },
+            "required": ["path"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
+        "name": "write_file",
+        "description":
+            "Create or overwrite a UTF-8 text file with the given content "
+            "(parent folders are created). Use it for code and document "
+            "changes. Writes require the owner's approval unless the path is "
+            "on the owner's write allowlist; secret files and the agent's own "
+            "core source are blocked. Writes are git-reversible; committing "
+            "and pushing are separately gated via run_shell.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string"},
+                "content": {"type": "string"}
+            },
+            "required": ["path", "content"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
         "name": "press_key",
         "description": (
             "Press one allowed keyboard key or shortcut. Function keys and "
@@ -810,6 +846,49 @@ def execute_tool(name, args, approval_handler):
             }
         except Exception as e:
             return {"success": False, "message": f"Command failed: {e}"}
+
+    if name == "read_file":
+        # Safety already classified this (secrets blocked, else GREEN).
+        path = args["path"]
+        try:
+            content = Path(path).read_text(encoding="utf-8", errors="replace")
+            limit = 20000
+            truncated = len(content) > limit
+            return {
+                "success": True,
+                "path": path,
+                "content": content[:limit],
+                "truncated": truncated,
+                "message": (
+                    f"Read {len(content)} characters from {path}"
+                    + (" (truncated to 20000)" if truncated else "")
+                ),
+            }
+        except FileNotFoundError:
+            return {"success": False, "message": f"File not found: {path}"}
+        except IsADirectoryError:
+            return {"success": False, "message": f"Path is a directory: {path}"}
+        except Exception as e:
+            return {"success": False, "message": f"Read failed: {e}"}
+
+    if name == "write_file":
+        # Safety already classified this (secrets/core blocked; allowlist=direct,
+        # else approved) in the execute_tool wrapper above.
+        path = args["path"]
+        content = args["content"]
+        try:
+            p = Path(path)
+            if p.parent and not p.parent.exists():
+                p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(content, encoding="utf-8")
+            return {
+                "success": True,
+                "path": path,
+                "bytes": len(content.encode("utf-8")),
+                "message": f"Wrote {len(content)} characters to {path}",
+            }
+        except Exception as e:
+            return {"success": False, "message": f"Write failed: {e}"}
 
     if name == "press_key":
         key = args["key"]

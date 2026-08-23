@@ -128,6 +128,18 @@ PROTECTED_SOURCE_MARKERS = (
     ".py",
 )
 
+# The agent's OWN core source. write_file to any of these is BLOCKED so the
+# agent can never modify the code that runs and gates it (self-modification /
+# disabling its own safety). Unlike PROTECTED_SOURCE_MARKERS this omits the
+# blanket ".py" so the agent CAN edit other Python (e.g. game/tooling code).
+AGENT_CORE_MARKERS = (
+    "desktop_agent",
+    "worker_v1",
+    "safety_v2.py",
+    "safety.py",
+    "browser_controller",
+)
+
 # Context (URL, page title, page text, window title) markers that make a
 # submitting action high-impact -> RED (approval required).
 HIGH_IMPACT_CONTEXT_MARKERS = (
@@ -232,6 +244,25 @@ def get_shell_allowlist():
     if not raw:
         return DEFAULT_SHELL_ALLOWLIST
     return tuple(item.strip().lower() for item in raw.split(",") if item.strip())
+
+
+# ---- File read / write -------------------------------------------------
+# read_file: GREEN unless the path references a secret -> BLOCKED.
+# write_file: BLOCKED for secret paths and for the agent's own core source;
+#   GREEN if the path prefix is on the owner's WRITE_ALLOWLIST (so a coding
+#   session in, say, games/ runs without per-write prompts); otherwise RED
+#   (owner approves in the admin). File writes are git-reversible; the
+#   outward/irreversible step (git commit/push) is separately gated by
+#   run_shell. Paths are matched with forward slashes, lower-cased.
+def get_write_allowlist():
+    raw = os.environ.get("WRITE_ALLOWLIST", "").strip()
+    if not raw:
+        return ()
+    return tuple(
+        item.strip().lower().replace("\\", "/")
+        for item in raw.split(",")
+        if item.strip()
+    )
 
 
 def log_event(event_type, data):
@@ -339,6 +370,42 @@ def classify_action_v2(action, args, context):
             return (GREEN, "Shell command on the pre-approved allowlist.")
 
         return (RED, "Shell command not on the allowlist — requires approval.")
+
+    if action in ("read_file", "write_file"):
+        path = str((args or {}).get("path") or "")
+        if not path.strip():
+            return (BLOCKED, "Empty file path.")
+        lowered = path.lower()
+
+        secret_hit = (
+            _contains_any(lowered, SHELL_BLOCKED_MARKERS)
+            or _contains_any(lowered, SENSITIVE_DOCUMENT_MARKERS)
+        )
+        if secret_hit:
+            return (
+                BLOCKED,
+                "File path references secrets "
+                f"(marker: '{secret_hit}') and is never read/written remotely."
+            )
+
+        if action == "read_file":
+            return (GREEN, "Reading a non-secret file.")
+
+        # write_file
+        core_hit = _contains_any(lowered, AGENT_CORE_MARKERS)
+        if core_hit:
+            return (
+                BLOCKED,
+                "Refusing to modify the agent's own core source "
+                f"(marker: '{core_hit}')."
+            )
+
+        norm = lowered.replace("\\", "/")
+        allow = get_write_allowlist()
+        if allow and any(norm.startswith(prefix) for prefix in allow):
+            return (GREEN, "Write path on the owner's write allowlist.")
+
+        return (RED, "Writing a file — requires approval.")
 
     target = _target_text(action, args)
     surroundings = _context_text(context)

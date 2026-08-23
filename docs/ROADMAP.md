@@ -90,6 +90,11 @@ Each phase ships only when the previous one is proven and its risks are gated.
   kill switch; auto-deploys from git.
 - **Phase 4 — Gated terminal (run_shell)** ✅ Allowlist runs directly; else
   approval; secrets blocked.
+- **Phase 4b — Gated file read/write** ✅ `read_file` (GREEN; secret paths
+  BLOCKED) and `write_file` (BLOCKED for secret paths and the agent's own core
+  source; GREEN for `WRITE_ALLOWLIST` prefixes; else RED/approval). Writes are
+  git-reversible; commit/push stay gated by run_shell. Admin "Detaljer" shows
+  each write for oversight. Lets the owner drive code changes through Zeus.
 - **Phase 5 — Research & content assistant** (next, GREEN): analyze the owner's
   accounts/niche, research what works, produce strategy and drafts. No
   automated posting — drafts and plans the owner acts on. Safe, high value.
