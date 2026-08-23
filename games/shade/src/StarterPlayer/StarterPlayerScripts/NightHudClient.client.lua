@@ -17,11 +17,11 @@ local SoundService = game:GetService("SoundService")
 
 local MAX_NIGHTS = 5
 
--- Optional audio cues. Paste a Roblox asset id ("rbxassetid://123...") to enable
--- each one; leave "" for silence.
+-- Audio cues. These reuse sound ids already verified in your place (so they are
+-- guaranteed to play); swap in dedicated ids anytime. Leave "" for silence.
 local CUES = {
-	nightBegin = "",
-	breach = "",
+	nightBegin = "rbxassetid://133426190455626", -- low/ominous — "a new night falls"
+	breach = "rbxassetid://139827752459348", -- sharp sting — "the house is open!"
 }
 
 local player = Players.LocalPlayer
