@@ -9,6 +9,10 @@
       "Shade": {
         "$className": "Folder",
         "$path": "src/ServerScriptService/Shade"
+      },
+
+      "SessionManager": {
+        "$path": "src/ServerScriptService/SessionManager.server.lua"
       }
     }
   }
