@@ -169,6 +169,19 @@ Each phase ships only when the previous one is proven and its risks are gated.
   (4) Zeus writes the glue code via write_file and runs it via gated
   run_shell. So "Zeus can do the combo" always means: recipe approved, key
   granted by the owner, execution still behind the same gates.
+  **Source-access plan (2026-08-23):** dead ends like "domain blocked" must
+  become rare. Three lanes, in preference order:
+  (1) OFFICIAL APIs on the PC, least-scope keys in .env, added one at a time
+      as scouting needs them — first candidates: YouTube Data API (video
+      metadata + captions = the only real way to "watch" video), Reddit API,
+      Product Hunt API, a GitHub token (rate limits). Facebook/Meta content
+      has no usable public API for reels — for those, the owner describes the
+      find or Zeus opens the public page in its PC browser (no login;
+      credential entry stays BLOCKED).
+  (2) Zeus's PC browser — unrestricted network, reads public pages/captions.
+  (3) Claude's cloud session — WebSearch always works; direct fetching is
+      governed by the environment's network policy, which the OWNER can widen
+      in the Claude Code environment settings when desired.
 - **Phase 7 — Compliance & assurance** (the corner we don't want to lose):
   full audit trail export, per-capability policy, secret rotation, review of
   what the agent may do — so the tool meets real requirements, not just works.
