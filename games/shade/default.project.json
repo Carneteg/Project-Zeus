@@ -14,6 +14,18 @@
       "SessionManager": {
         "$path": "src/ServerScriptService/SessionManager.server.lua"
       }
+    },
+
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+
+        "ShopClient": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/ShopClient.client.lua"
+        }
+      }
     }
   }
 }

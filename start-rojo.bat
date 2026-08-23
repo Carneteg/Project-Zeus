@@ -1,12 +1,15 @@
 @echo off
-REM Double-click to start the Rojo sync server for the Nightfall Hollow game.
-REM Leave this window OPEN while you work in Studio, then in Studio open the
-REM Rojo plugin and click Connect. No commands to type.
+REM Double-click to (re)start the Rojo sync server for Nightfall Hollow.
+REM Kills any Rojo server that's already running first, so it never fails
+REM with "address already in use" (port 34872). Leave this window OPEN while
+REM you work in Studio, then: Plugins -> Rojo -> Connect.
 cd /d "%~dp0"
-REM Make sure rojo (installed via rokit) is found even if this shell's PATH
-REM is stale (the "'rojo' is not recognized" error). Prepend rokit's bin.
 set "PATH=%USERPROFILE%\.rokit\bin;%PATH%"
 title Rojo serve - Nightfall Hollow
+
+echo Stopping any existing Rojo server...
+taskkill /F /IM rojo.exe >nul 2>&1
+
 echo Starting Rojo server for games\shade ...
 echo Keep this window open. In Roblox Studio: Plugins -^> Rojo -^> Connect.
 echo Close this window to stop syncing.
