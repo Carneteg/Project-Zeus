@@ -1,0 +1,43 @@
+# Tobias — TODO (ägarens lista)
+
+*Uppdaterad 2026-08-23. Synkas till admin ("Rapporter & utkast") vid ändring.*
+
+## Gör själv (kräver dig)
+
+- [ ] **Nätverksåtkomst för Claude-sessionen** — claude.ai/code → MOLN-IKONEN
+  med miljönamnet i raden ovanför meddelanderutan (inget kugghjul) → redigera
+  → Network access → **Full** (eller Custom + facebook.com, reddit.com,
+  news.ycombinator.com, producthunt.com, indiehackers.com).
+- [ ] **YouTube Data API-nyckel** — console.cloud.google.com → nytt projekt →
+  aktivera "YouTube Data API v3" → Credentials → API key → begränsa nyckeln
+  till YouTube Data API v3 → lägg `YOUTUBE_API_KEY=...` i PC:ns `.env`.
+  → Säg till Claude när klart: då byggs videovärdering in i scouten.
+- [ ] **PC: aktivera nya agentkedjan** — kör `update.bat` + starta om workern.
+  (Utan detta: ingen write_file, inga skill-förslag, ingen rapportsynk.)
+- [ ] **Läs första Market Scout-rapporten** (körs 07:00 dagligen) — ge Claude
+  träff/miss så rubriken kalibreras.
+- [ ] **Granska skill-förslag** i admin ("Skills — mastermind") när de dyker
+  upp — läs HELA instruktionen innan godkännande.
+- [ ] **Roblox: Nightfall Hollow** — speltesta hela bygget (natt 1→5), sedan
+  publicera: File → Publish + Game Settings → Security → API Services ON +
+  HTTP Requests ON. Guide: `games/shade/RELEASE.md`.
+
+## Byggkö (Claude/Zeus bygger — säg "kör" på nästa)
+
+1. **Morgonbrief 07:30** — nattens scout-verdicts, gårdagens resultat, väntande
+   godkännanden, förslag på dagens 4 timmar. (Schemaläggaren finns redan.)
+2. **Veckoretro (söndagar)** — Zeus utvärderar sin egen vecka, skriver lärdomar,
+   föreslår förbättringar som skills via mastermind.
+3. **Kostnad per uppdrag** — tokens/kr per körning synligt i admin.
+4. **Videovärdering i scouten** — kräver YouTube-nyckeln ovan.
+5. **Pipeline-tavla** — idé → blueprint → bygge → skeppat → säljer, med nästa
+   åtgärd per kort.
+6. **Notis vid väntande godkännande** — mejl/push när approval/skill väntat
+   >30 min, så du aldrig är osynlig flaskhals.
+
+## Parkerat (medvetet)
+
+- AI growth system som tjänst — villkorad BUILD; aktiveras efter 2 veckors
+  stabil egen drift av scout-loopen (se docs/scouting/varderat-ai-growth-system.md).
+- Material/scavenging-ekonomi i Nightfall Hollow; fler rum/våningar.
+- Zeus som säljbar produkt — Zeus är fabriken, inte varan (se ROADMAP-doktrin).
