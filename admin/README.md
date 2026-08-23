@@ -14,6 +14,9 @@ until you sign in as the owner.
   (`agent_approvals`); the waiting worker picks up the decision within seconds.
 - **Nytt uppdrag** — enqueue a goal (`agent_tasks`).
 - **Uppdrag** — recent tasks with status/result; cancel in-flight ones.
+- **Detaljer** — per task, a live step-by-step timeline of what the agent did,
+  read from `agent_events` (decisions/actions, approvals, verification, finish).
+  Refreshes every few seconds so a running task can be watched live.
 
 ## Auth
 

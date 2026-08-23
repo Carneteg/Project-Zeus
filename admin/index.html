@@ -68,6 +68,23 @@
     background: var(--panel); border: 1px solid var(--border); padding: 10px 16px;
     border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.15); }
   code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+  button.link { background: none; border: none; color: var(--accent); padding: 4px 6px; }
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.45);
+    display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px;
+    overflow-y: auto; z-index: 50; }
+  .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    width: 100%; max-width: 760px; padding: 20px; }
+  .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .timeline { margin-top: 14px; }
+  .ev { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .ev:last-child { border-bottom: none; }
+  .ev-ico { flex: 0 0 22px; text-align: center; }
+  .ev-body { flex: 1; min-width: 0; }
+  .ev-body .t { font-size: 14px; word-break: break-word; }
+  .ev-body pre { margin: 4px 0 0; padding: 8px 10px; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 8px; font-size: 12px;
+    white-space: pre-wrap; word-break: break-word; overflow-x: auto; }
+  .ev-time { flex: 0 0 auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -127,6 +144,20 @@
     <div id="tasks"><span class="muted">Laddar…</span></div>
   </div>
 
+</div>
+
+<!-- TASK DETAIL -->
+<div id="detail" class="modal-backdrop hidden">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h2 style="margin:0 0 4px">Uppdrag — steg för steg</h2>
+        <div id="detailGoal" class="muted"></div>
+      </div>
+      <button id="detailClose">Stäng</button>
+    </div>
+    <div id="detailTimeline" class="timeline"><span class="muted">Laddar…</span></div>
+  </div>
 </div>
 
 <div id="toast" class="toast hidden"></div>
@@ -260,7 +291,10 @@ async function loadTasks() {
       <td>${esc(t.goal)}<br><span class="muted" style="font-size:12px">${new Date(t.created_at).toLocaleString()}</span></td>
       <td><span class="chip ${stClass(t.status)}">${esc(t.status)}</span></td>
       <td class="muted">${esc(t.result || t.error || "")}</td>
-      <td>${cancelable ? `<button data-cancel="${t.id}" class="danger">Avbryt</button>` : ""}</td>
+      <td class="row" style="gap:4px">
+        <button class="link" data-detail="${t.id}" data-goal="${esc(t.goal)}">Detaljer</button>
+        ${cancelable ? `<button data-cancel="${t.id}" class="danger">Avbryt</button>` : ""}
+      </td>
     </tr>`;
   }).join("") + `</tbody></table>`;
   el.querySelectorAll("button[data-cancel]").forEach(b => b.onclick = async () => {
@@ -268,7 +302,87 @@ async function loadTasks() {
       .update({ status: "cancelled", completed_at: new Date().toISOString() }).eq("id", b.dataset.cancel);
     toast(error ? ("Fel: " + error.message) : "Uppdrag avbrutet."); loadTasks();
   });
+  el.querySelectorAll("button[data-detail]").forEach(b => b.onclick = () => openDetail(b.dataset.detail, b.dataset.goal));
 }
+
+// ---- Task detail: live step-by-step timeline from agent_events ----
+let detailTaskId = null;
+let detailTimer = null;
+
+const EV_ICON = {
+  task_started: "🚀", task_finished: "🏁", task_failed: "❌",
+  approval_requested: "⏸️", approval_granted: "✅", approval_denied: "⛔",
+  approval_expired: "⌛", worker_stopped: "🛑",
+  agent_decision: "▸", agent_completed: "✅", agent_no_action: "…",
+  agent_bad_arguments: "⚠️", agent_aborted: "🛑",
+  agent_verification_failed: "↻", agent_verification_exhausted: "🚧",
+};
+
+function evText(ev) {
+  const d = ev.data || {};
+  switch (ev.event_type) {
+    case "task_started": return { t: "Startade uppdraget", pre: d.goal };
+    case "agent_decision": {
+      const args = d.args && Object.keys(d.args).length ? JSON.stringify(d.args, null, 2) : null;
+      return { t: `Steg ${d.step ?? "?"} · ${d.action ?? "?"}`, pre: args };
+    }
+    case "agent_completed": return { t: "Klar", pre: d.summary };
+    case "agent_no_action": return { t: `Steg ${d.step ?? "?"} · inget verktyg valdes`, pre: d.text };
+    case "agent_bad_arguments": return { t: `Steg ${d.step ?? "?"} · felaktiga argument`, pre: d.error };
+    case "agent_aborted": return { t: `Avbruten (steg ${d.step ?? "?"})`, pre: null };
+    case "agent_verification_failed": return { t: "Verifiering underkänd — försöker igen", pre: d.feedback };
+    case "agent_verification_exhausted": return { t: "Verifiering gav upp", pre: JSON.stringify(d) };
+    case "approval_requested": return { t: `Väntar godkännande: ${d.action ?? ""}`, pre: d.reason };
+    case "approval_granted": return { t: "Godkänt", pre: null };
+    case "approval_denied": return { t: `Nekat (${d.status ?? ""})`, pre: null };
+    case "approval_expired": return { t: "Godkännande gick ut", pre: null };
+    case "task_finished": return { t: `Avslutat: ${d.status ?? ""}`, pre: null };
+    case "task_failed": return { t: "Misslyckades", pre: d.error };
+    case "worker_stopped": return { t: "Worker stoppad", pre: null };
+    default: return { t: ev.event_type, pre: Object.keys(d).length ? JSON.stringify(d) : null };
+  }
+}
+
+async function renderDetail() {
+  if (!detailTaskId) return;
+  const { data, error } = await sb.from("agent_events")
+    .select("*").eq("task_id", detailTaskId).order("created_at").limit(500);
+  const el = $("detailTimeline");
+  if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
+  if (!data.length) { el.innerHTML = `<span class="muted">Inga händelser loggade än — uppdraget kanske inte har startat.</span>`; return; }
+  el.innerHTML = data.map(ev => {
+    const { t, pre } = evText(ev);
+    const ico = EV_ICON[ev.event_type] || "•";
+    const time = new Date(ev.created_at).toLocaleTimeString();
+    return `<div class="ev">
+      <div class="ev-ico">${ico}</div>
+      <div class="ev-body">
+        <div class="t">${esc(t)}</div>
+        ${pre ? `<pre>${esc(pre)}</pre>` : ""}
+      </div>
+      <div class="ev-time">${esc(time)}</div>
+    </div>`;
+  }).join("");
+}
+
+function openDetail(taskId, goal) {
+  detailTaskId = taskId;
+  $("detailGoal").textContent = goal || "";
+  $("detailTimeline").innerHTML = `<span class="muted">Laddar…</span>`;
+  $("detail").classList.remove("hidden");
+  renderDetail();
+  if (detailTimer) clearInterval(detailTimer);
+  detailTimer = setInterval(renderDetail, 3000); // live-follow a running task
+}
+
+function closeDetail() {
+  detailTaskId = null;
+  if (detailTimer) { clearInterval(detailTimer); detailTimer = null; }
+  $("detail").classList.add("hidden");
+}
+
+$("detailClose").onclick = closeDetail;
+$("detail").onclick = (e) => { if (e.target === $("detail")) closeDetail(); };
 
 sb.auth.onAuthStateChange(() => boot());
 boot();
