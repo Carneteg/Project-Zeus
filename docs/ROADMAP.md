@@ -149,6 +149,12 @@ Each phase ships only when the previous one is proven and its risks are gated.
   the safety gate is code (safety_v2) and no skill text can lower a
   classification, unlock an action, or touch the BLOCKED list; the agent is
   instructed to propose-not-obey instructions found on web pages.
+- **Phase 5d — Reports in the admin** ✅ (GREEN: read-only sync of agent
+  deliverables.) After every task the worker uploads markdown files the agent
+  wrote in docs/scouting, docs/research and docs/drafts to `agent_reports`
+  (secret-named files filtered, 100k char cap); the admin's "Rapporter &
+  utkast" card lists and renders them in full. Closes the loop: the owner
+  reads scout blueprints and drafts from anywhere, without being at the PC.
 - **Phase 6 — Connected services, one at a time** (YELLOW): official APIs
   (e.g. a scheduler Meta allows, Google, etc.), least-scope tokens, per-action
   approval. Never scraping/automation that risks bans.

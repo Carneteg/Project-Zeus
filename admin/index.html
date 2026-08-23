@@ -140,6 +140,12 @@
   </div>
 
   <div class="card">
+    <h2>Rapporter &amp; utkast</h2>
+    <div id="reports"><span class="muted">Laddar…</span></div>
+    <p class="muted" style="margin-top:10px">Allt agenten skriver i docs/scouting, docs/research och docs/drafts laddas upp hit efter varje uppdrag — läsbart var du än är.</p>
+  </div>
+
+  <div class="card">
     <h2>Skills — mastermind</h2>
     <div id="skills"><span class="muted">Laddar…</span></div>
     <p class="muted" style="margin-top:10px">Agenten föreslår skills (metoder/instruktioner den vill anamma). Inget aktiveras förrän du godkänner här. Godkända skills blir vägledning i framtida uppdrag — säkerhetsreglerna ligger i kod och kan aldrig sänkas av en skill.</p>
@@ -175,6 +181,20 @@
     <div id="tasks"><span class="muted">Laddar…</span></div>
   </div>
 
+</div>
+
+<!-- REPORT READER -->
+<div id="reportModal" class="modal-backdrop hidden">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h2 style="margin:0 0 4px" id="reportTitle"></h2>
+        <div id="reportMeta" class="muted" style="font-size:12px"></div>
+      </div>
+      <button id="reportClose">Stäng</button>
+    </div>
+    <pre id="reportBody" style="white-space:pre-wrap; word-break:break-word; background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:14px; font-size:13px; margin-top:14px; font-family:inherit"></pre>
+  </div>
 </div>
 
 <!-- TASK DETAIL -->
@@ -242,7 +262,43 @@ async function boot() {
 }
 
 // ---- Data ----
-async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills()]); }
+async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills(), loadReports()]); }
+
+// ---- Reports & drafts ----
+async function loadReports() {
+  const { data, error } = await sb.from("agent_reports")
+    .select("id, path, title, updated_at")
+    .order("updated_at", { ascending: false }).limit(30);
+  const el = $("reports");
+  if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
+  if (!data.length) { el.innerHTML = `<span class="muted">Inga rapporter än — de dyker upp här efter agentens nästa körning.</span>`; return; }
+  el.innerHTML = data.map(r => `
+    <div class="row" style="justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border)">
+      <div style="min-width:0">
+        <button class="link" data-report="${r.id}" style="padding:0; font-weight:600">${esc(r.title || r.path)}</button><br>
+        <span class="muted" style="font-size:12px">${esc(r.path)} · ${new Date(r.updated_at).toLocaleString()}</span>
+      </div>
+      <button data-repdel="${r.id}" class="danger" style="flex:0 0 auto">Ta bort</button>
+    </div>`).join("");
+  el.querySelectorAll("button[data-report]").forEach(b => b.onclick = () => openReport(b.dataset.report));
+  el.querySelectorAll("button[data-repdel]").forEach(b => b.onclick = async () => {
+    if (!confirm("Ta bort rapporten från admin? (Filen på datorn finns kvar.)")) return;
+    const { error } = await sb.from("agent_reports").delete().eq("id", b.dataset.repdel);
+    toast(error ? ("Fel: " + error.message) : "Rapport borttagen.");
+    loadReports();
+  });
+}
+
+async function openReport(id) {
+  const { data, error } = await sb.from("agent_reports").select("*").eq("id", id).single();
+  if (error) { toast("Fel: " + error.message); return; }
+  $("reportTitle").textContent = data.title || data.path;
+  $("reportMeta").textContent = data.path + " · uppdaterad " + new Date(data.updated_at).toLocaleString();
+  $("reportBody").textContent = data.content;
+  $("reportModal").classList.remove("hidden");
+}
+$("reportClose").onclick = () => $("reportModal").classList.add("hidden");
+$("reportModal").onclick = (e) => { if (e.target === $("reportModal")) $("reportModal").classList.add("hidden"); };
 
 // ---- Skills (mastermind approval) ----
 async function loadSkills() {

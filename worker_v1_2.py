@@ -260,9 +260,55 @@ def make_approval_handler(client, worker_id, task_id, timeout_seconds):
     return approval_handler
 
 
+# Markdown deliverables in these folders are uploaded to agent_reports after
+# each task, so the owner can read them in the admin from anywhere.
+# Deliverables ONLY — never screenshots, logs, or secret-named files.
+REPORT_DIRS = ("docs/scouting", "docs/research", "docs/drafts")
+REPORT_MAX_CHARS = 100_000
+REPORT_NAME_BLOCKLIST = (
+    ".env", "secret", "credential", "password", "lösenord", "losenord",
+    "token", "api key", "api_key", "apikey", "private key",
+)
+
+
+def sync_reports(client, since_ts, task_id, worker_id):
+    """Upsert reports/drafts modified during this task to agent_reports."""
+    synced = 0
+    for base in REPORT_DIRS:
+        root = Path(base)
+        if not root.is_dir():
+            continue
+        for p in root.rglob("*.md"):
+            try:
+                if p.stat().st_mtime < since_ts - 2:
+                    continue
+                lowered = str(p).lower()
+                if any(m in lowered for m in REPORT_NAME_BLOCKLIST):
+                    continue
+                content = p.read_text(encoding="utf-8", errors="replace")
+                content = content[:REPORT_MAX_CHARS]
+                client.table("agent_reports").upsert({
+                    "path": str(p).replace("\\", "/"),
+                    "title": p.stem,
+                    "content": content,
+                    "task_id": task_id,
+                    "updated_at": now_iso(),
+                }, on_conflict="path").execute()
+                synced += 1
+            except Exception as e:
+                print(f"[warn] report sync failed for {p}: {e}")
+    if synced:
+        log_db_event(
+            client, "reports_synced", {"count": synced},
+            task_id=task_id, worker_id=worker_id
+        )
+        print(f"  Synced {synced} report(s) to the admin.")
+
+
 def run_task(client, worker_id, task, timeout_seconds):
     task_id = task["id"]
     goal = task["goal"]
+    task_start_ts = time.time()
 
     set_task_status(client, task_id, {
         "status": "running", "started_at": now_iso()
@@ -364,6 +410,14 @@ def run_task(client, worker_id, task, timeout_seconds):
             task_id=task_id, worker_id=worker_id
         )
         print("TASK FAILED:", e)
+
+    finally:
+        # Whatever happened, ship any deliverables written during the task
+        # to the admin. Best-effort; never fails the task.
+        try:
+            sync_reports(client, task_start_ts, task_id, worker_id)
+        except Exception as e:
+            print(f"[warn] report sync pass failed: {e}")
 
 
 def disable_quickedit():
