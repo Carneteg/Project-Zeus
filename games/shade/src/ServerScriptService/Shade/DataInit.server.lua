@@ -11,6 +11,7 @@
 
 local Players = game:GetService("Players")
 local DataStore = require(script.Parent:WaitForChild("DataStore"))
+local Analytics = require(script.Parent:WaitForChild("Analytics"))
 
 local AUTOSAVE_SECONDS = 60
 
@@ -30,6 +31,12 @@ local function onPlayerAdded(player)
 	profile.sessionsPlayed += 1
 	print(("[Data] Laddade %s | ember=%d level=%d sessions=%d")
 		:format(player.Name, profile.ember, profile.level, profile.sessionsPlayed))
+
+	Analytics.Log(player, "session_start", {
+		party_size = #Players:GetPlayers(),
+		is_new = profile.sessionsPlayed == 1,
+		level = profile.level,
+	})
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)

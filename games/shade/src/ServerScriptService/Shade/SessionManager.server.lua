@@ -18,6 +18,7 @@
 
 local Players = game:GetService("Players")
 local DataStore = require(script.Parent:WaitForChild("DataStore"))
+local Analytics = require(script.Parent:WaitForChild("Analytics"))
 
 local SESSION_SECONDS = 120     -- placeholder night length for testing
 local SURVIVE_EMBER = 100
@@ -32,6 +33,12 @@ local function endSession()
 			awarded += 1
 			print(("[Session] %s överlevde natten: +%d Ember (totalt %d)")
 				:format(player.Name, SURVIVE_EMBER, profile.ember))
+			Analytics.Log(player, "session_end", {
+				survived = true,
+				ember_earned = SURVIVE_EMBER,
+				ember_total = profile.ember,
+				level = profile.level,
+			})
 		end
 	end
 	if awarded > 0 then

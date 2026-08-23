@@ -51,9 +51,15 @@ full plan. Next up: **5A session end → 5B Ember → 5C DataStore.**
 - [x] 2A–D carry system
 - [x] 3A–D batteries + darkness + give
 - [x] 4A–C Shade hunt / downing / rescue
-- [ ] 5A session end + results screen
-- [ ] 5B Ember currency
-- [ ] 5C DataStore persistence (highest risk — test hard)
+
+Build status against **KRAVSPEC §6** (canonical). #1–6 built in Studio by hand;
+#7–#10 written by Claude into the repo (flow in via Rojo) — need a playtest:
+- [x] #7 Session payout (Ember)  — `SessionManager.server.lua` (test timer)
+- [x] #8 DataStore persistence   — `DataStore.lua` + `DataInit.server.lua`
+- [x] #9 Hub upgrades (spend Ember, server-validated) — `Upgrades.server.lua`
+- [x] #10 Analytics events        — `Analytics.lua` (wired into #7/#8/#9)
+- [ ] Playtest #7–#10 (API Services on); wire #7 to the real day/night (#3)
+- [ ] Then: publish gate — see `PUBLISHING.md`
 
 ## Account ownership (status)
 Studio is logged in as **SagaAberg** — Tobias's daughter's account, which
