@@ -140,6 +140,27 @@
   </div>
 
   <div class="card">
+    <h2>Schemalagda uppdrag</h2>
+    <div id="schedules"><span class="muted">Laddar…</span></div>
+    <details style="margin-top:12px">
+      <summary class="muted" style="cursor:pointer">Ny schemaläggning</summary>
+      <div style="margin-top:10px">
+        <input id="schName" type="text" placeholder="Namn (t.ex. Market Scout)" />
+      </div>
+      <div class="row" style="margin-top:8px">
+        <input id="schTime" type="text" placeholder="Tid (HH:MM, svensk tid)" style="max-width:180px" value="07:00" />
+      </div>
+      <div style="margin-top:8px">
+        <textarea id="schGoal" rows="3" placeholder="Uppdraget som köas varje dag"></textarea>
+      </div>
+      <div class="row" style="margin-top:8px; justify-content:flex-end">
+        <button id="schCreate" class="primary">Skapa</button>
+      </div>
+    </details>
+    <p class="muted" style="margin-top:10px">Körs dagligen vid angiven tid (köas i molnet även om datorn är av — workern tar uppdraget när den är online). Samma schema staplar aldrig dubbla uppdrag.</p>
+  </div>
+
+  <div class="card">
     <h2>Uppdrag</h2>
     <div class="row" style="justify-content:space-between; margin-bottom:10px">
       <span class="muted" id="tasksmeta"></span>
@@ -215,7 +236,52 @@ async function boot() {
 }
 
 // ---- Data ----
-async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks()]); }
+async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules()]); }
+
+// ---- Scheduled tasks ----
+async function loadSchedules() {
+  const { data, error } = await sb.from("agent_schedules").select("*").order("run_at");
+  const el = $("schedules");
+  if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
+  if (!data.length) { el.innerHTML = `<span class="muted">Inga scheman än.</span>`; return; }
+  el.innerHTML = data.map(s => `
+    <div class="row" style="justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border)">
+      <div style="min-width:0">
+        <b>${esc(s.name)}</b>
+        <span class="muted"> · ${esc(String(s.run_at).slice(0,5))} varje dag</span><br>
+        <span class="switch ${s.enabled?"on":"off"}">${s.enabled?"PÅ":"PAUSAD"}</span>
+        <span class="muted" style="font-size:12px">${s.last_run_on ? " · senast köad " + esc(s.last_run_on) : " · aldrig körd än"}</span>
+      </div>
+      <div class="row" style="gap:6px; flex:0 0 auto">
+        <button data-schtoggle="${s.id}" data-enabled="${s.enabled}">${s.enabled?"Pausa":"Aktivera"}</button>
+        <button data-schdel="${s.id}" class="danger">Ta bort</button>
+      </div>
+    </div>`).join("");
+  el.querySelectorAll("button[data-schtoggle]").forEach(b => b.onclick = async () => {
+    const enable = b.dataset.enabled !== "true";
+    const { error } = await sb.from("agent_schedules").update({ enabled: enable }).eq("id", b.dataset.schtoggle);
+    toast(error ? ("Fel: " + error.message) : (enable ? "Schema aktiverat." : "Schema pausat."));
+    loadSchedules();
+  });
+  el.querySelectorAll("button[data-schdel]").forEach(b => b.onclick = async () => {
+    if (!confirm("Ta bort schemat permanent?")) return;
+    const { error } = await sb.from("agent_schedules").delete().eq("id", b.dataset.schdel);
+    toast(error ? ("Fel: " + error.message) : "Schema borttaget.");
+    loadSchedules();
+  });
+}
+
+$("schCreate").onclick = async () => {
+  const name = $("schName").value.trim();
+  const time = $("schTime").value.trim();
+  const goal = $("schGoal").value.trim();
+  if (!name || !goal) { toast("Namn och uppdrag krävs."); return; }
+  if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(time)) { toast("Tid måste vara HH:MM."); return; }
+  const { error } = await sb.from("agent_schedules").insert({ name, goal, run_at: time });
+  if (error) { toast("Fel: " + error.message); return; }
+  $("schName").value = ""; $("schGoal").value = "";
+  toast("Schema skapat."); loadSchedules();
+};
 
 async function loadWorkers() {
   const { data, error } = await sb.from("agent_workers").select("*").order("name");

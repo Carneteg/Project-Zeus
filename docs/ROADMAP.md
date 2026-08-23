@@ -102,6 +102,17 @@ Each phase ships only when the previous one is proven and its risks are gated.
   reply draft) that bake in the never-send/post/commit hard-lines; the agent
   browses and saves drafts via write_file. Still to do: niche/account analysis
   presets and a drafts area.
+- **Phase 5b — Scheduled tasks + daily Market Scout** ✅ (GREEN: scheduling only
+  enqueues tasks; each task still runs through every existing gate.)
+  `agent_schedules` + a pg_cron dispatcher in Supabase enqueue a schedule's
+  goal once per day at its Stockholm time — server-side, so it works with the
+  PC off; the worker claims the task when online; open tasks never stack.
+  Admin card manages schedules (create/pause/delete). Seeded: a 07:00 daily
+  Market Scout that reads Product Hunt / Show HN / Indie Hackers, scores finds
+  on problem/pay/distribution/buildability, verdicts BUILD/WATCH/SKIP, and
+  saves a blueprint to docs/scouting/. Owner's intent: Zeus is the factory —
+  it scouts what people build, filters hype, and drafts business blueprints;
+  the products it helps build are what get sold.
 - **Phase 6 — Connected services, one at a time** (YELLOW): official APIs
   (e.g. a scheduler Meta allows, Google, etc.), least-scope tokens, per-action
   approval. Never scraping/automation that risks bans.

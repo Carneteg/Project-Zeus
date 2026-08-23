@@ -20,6 +20,9 @@ until you sign in as the owner.
 - **Detaljer** — per task, a live step-by-step timeline of what the agent did,
   read from `agent_events` (decisions/actions, approvals, verification, finish).
   Refreshes every few seconds so a running task can be watched live.
+- **Schemalagda uppdrag** — daily recurring tasks (`agent_schedules`), enqueued
+  server-side by pg_cron at their Stockholm time even when the PC is off;
+  create/pause/delete here. Ships with the 07:00 daily Market Scout.
 
 ## Auth
 
