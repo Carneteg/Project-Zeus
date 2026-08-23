@@ -12,7 +12,10 @@ until you sign in as the owner.
   (`agent_workers.enabled`). Turning it off aborts a running task between steps.
 - **Väntar på godkännande** — approve/deny RED actions the agent paused on
   (`agent_approvals`); the waiting worker picks up the decision within seconds.
-- **Nytt uppdrag** — enqueue a goal (`agent_tasks`).
+- **Nytt uppdrag** — enqueue a goal (`agent_tasks`), from a multi-line box with
+  one-click **templates** (research, content draft, analysis, code change, reply
+  draft). Templates bake in the hard-lines (never send/post/commit without
+  approval). Ctrl/Cmd+Enter queues.
 - **Uppdrag** — recent tasks with status/result; cancel in-flight ones.
 - **Detaljer** — per task, a live step-by-step timeline of what the agent did,
   read from `agent_events` (decisions/actions, approvals, verification, finish).

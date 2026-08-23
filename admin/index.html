@@ -44,10 +44,13 @@
   button.primary { background: var(--accent); color: var(--accent-text); border-color: transparent; }
   button.danger { color: var(--red); }
   button:disabled { opacity: .5; cursor: default; }
-  input[type=text], input[type=email], input[type=password] {
+  input[type=text], input[type=email], input[type=password], textarea {
     font: inherit; width: 100%; padding: 10px 12px; border-radius: 8px;
     border: 1px solid var(--border); background: var(--bg); color: var(--text);
   }
+  textarea { resize: vertical; min-height: 64px; }
+  .tpl-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .tpl { font-size: 13px; padding: 6px 10px; }
   .row { display: flex; gap: 10px; align-items: center; }
   .muted { color: var(--muted); }
   .chip { display: inline-block; padding: 2px 9px; border-radius: 999px;
@@ -128,11 +131,12 @@
 
   <div class="card">
     <h2>Nytt uppdrag</h2>
-    <div class="row">
-      <input id="goal" type="text" placeholder="Vad ska agenten göra?" />
-      <button id="enqueue" class="primary">Köa</button>
+    <div id="templates" class="tpl-row"></div>
+    <textarea id="goal" rows="3" placeholder="Vad ska agenten göra? (välj en mall ovan eller skriv fritt)"></textarea>
+    <div class="row" style="margin-top:10px; justify-content:flex-end">
+      <button id="enqueue" class="primary">Köa (Ctrl+Enter)</button>
     </div>
-    <p class="muted" style="margin-top:10px">Uppdraget körs av workern på din dator. Högriskåtgärder (skicka, köpa, radera) kräver godkännande här.</p>
+    <p class="muted" style="margin-top:10px">Uppdraget körs av workern på din dator. Högriskåtgärder (skicka, köpa, radera, publicera, commit/push, filskrivning) kräver godkännande här.</p>
   </div>
 
   <div class="card">
@@ -266,6 +270,35 @@ async function loadApprovals() {
   el.querySelectorAll("button[data-reject]").forEach(b => b.onclick = () => decide(b.dataset.reject, "rejected"));
 }
 
+// ---- Task templates (quick starts). Each fills the goal box; edit before köa.
+// The safety hard-lines (never send/post/publish/commit without approval) are
+// baked into the wording so a queued task carries them.
+const TEMPLATES = [
+  { label: "🔎 Research",
+    text: "Researcha [ÄMNE]: sammanfatta vad som faktiskt fungerar, lista källor, och ge 3 konkreta rekommendationer. Spara resultatet som ett utkast i docs/research/. Posta eller skicka ingenting." },
+  { label: "✍️ Utkast (innehåll)",
+    text: "Skriv ett UTKAST för [KANAL/SYFTE] om [ÄMNE]. Ton: [TON]. Leverera som text jag kan granska — publicera eller skicka ingenting själv." },
+  { label: "📊 Analys",
+    text: "Analysera [DATA/FIL] och ge de viktigaste insikterna plus rekommenderade nästa steg. Sammanfatta kort och tydligt." },
+  { label: "💻 Kodändring",
+    text: "I repot: [BESKRIV ÄNDRINGEN]. Läs relevanta filer först, gör ändringen, och sammanfatta diffen. Committa eller pusha inte utan mitt godkännande." },
+  { label: "✉️ Svarsutkast",
+    text: "Skriv ett UTKAST till svar på följande meddelande: [KLISTRA IN]. Skicka aldrig — leverera bara utkastet." },
+];
+
+function renderTemplates() {
+  const el = $("templates");
+  el.innerHTML = "";
+  TEMPLATES.forEach(t => {
+    const b = document.createElement("button");
+    b.className = "tpl";
+    b.textContent = t.label;
+    b.onclick = () => { $("goal").value = t.text; $("goal").focus(); };
+    el.appendChild(b);
+  });
+}
+renderTemplates();
+
 $("enqueue").onclick = async () => {
   const goal = $("goal").value.trim();
   if (!goal) return;
@@ -273,7 +306,10 @@ $("enqueue").onclick = async () => {
   if (error) { toast("Fel: " + error.message); return; }
   $("goal").value = ""; toast("Uppdrag köat."); loadTasks();
 };
-$("goal").addEventListener("keydown", e => { if (e.key === "Enter") $("enqueue").click(); });
+// Ctrl/Cmd+Enter submits (plain Enter makes a newline in the textarea).
+$("goal").addEventListener("keydown", e => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("enqueue").click(); }
+});
 $("refresh").onclick = loadTasks;
 
 async function loadTasks() {

@@ -95,9 +95,13 @@ Each phase ships only when the previous one is proven and its risks are gated.
   source; GREEN for `WRITE_ALLOWLIST` prefixes; else RED/approval). Writes are
   git-reversible; commit/push stay gated by run_shell. Admin "Detaljer" shows
   each write for oversight. Lets the owner drive code changes through Zeus.
-- **Phase 5 — Research & content assistant** (next, GREEN): analyze the owner's
-  accounts/niche, research what works, produce strategy and drafts. No
-  automated posting — drafts and plans the owner acts on. Safe, high value.
+- **Phase 5 — Research & content assistant** (started, GREEN): analyze the
+  owner's accounts/niche, research what works, produce strategy and drafts. No
+  automated posting — drafts and plans the owner acts on. Admin now ships
+  one-click task templates (research / content draft / analysis / code change /
+  reply draft) that bake in the never-send/post/commit hard-lines; the agent
+  browses and saves drafts via write_file. Still to do: niche/account analysis
+  presets and a drafts area.
 - **Phase 6 — Connected services, one at a time** (YELLOW): official APIs
   (e.g. a scheduler Meta allows, Google, etc.), least-scope tokens, per-action
   approval. Never scraping/automation that risks bans.
