@@ -42,6 +42,8 @@ local DataStore = {}
 -- In-memory profiles for players currently on this server.
 local profiles = {}       -- [userId] = data table
 local loaded = {}         -- [userId] = true once successfully loaded
+local mock = {}           -- [userId] = true when running on a Studio in-memory
+                          -- fallback (unpublished place / DataStore unavailable)
 
 local function keyFor(userId)
 	return KEY_PREFIX .. tostring(userId)
@@ -130,6 +132,10 @@ local function saveData(userId, releaseLock)
 	if not data then
 		return true
 	end
+	if mock[userId] then
+		-- Studio in-memory profile: nothing to persist (no published place).
+		return true
+	end
 	data.updatedAt = os.time()
 
 	local ok, err = attempt(function()
@@ -171,6 +177,31 @@ function DataStore.Load(player)
 	return false, "locked_timeout"
 end
 
+--[[
+	Studio dev fallback. Roblox DataStores don't work in an UNPUBLISHED place
+	(PlaceId 0), so DataStore.Load fails in a fresh Studio file. Rather than
+	kick the developer (which is correct for a live game), start an in-memory
+	profile so the whole gameplay loop is testable in Studio. Data is NOT
+	persisted here (SaveAll is a no-op for mock profiles) — that's the one
+	thing that still needs the place published. Caller must gate this to
+	RunService:IsStudio(); it never runs in a live server.
+]]
+function DataStore.UseMock(player)
+	local userId = player.UserId
+	local data = deepCopy(DEFAULT_DATA)
+	data.createdAt = os.time()
+	data.updatedAt = os.time()
+	profiles[userId] = data
+	loaded[userId] = true
+	mock[userId] = true
+	return data
+end
+
+-- Public: is this player's profile a Studio in-memory mock (not persisted)?
+function DataStore.IsMock(player)
+	return mock[player.UserId] == true
+end
+
 -- Public: get a player's data table (mutate it directly). nil if not loaded.
 function DataStore.Get(player)
 	return profiles[player.UserId]
@@ -190,6 +221,7 @@ function DataStore.Release(player)
 	saveData(userId, true)
 	profiles[userId] = nil
 	loaded[userId] = nil
+	mock[userId] = nil
 end
 
 -- Public: save everyone (autosave / shutdown), keeping the lock.
