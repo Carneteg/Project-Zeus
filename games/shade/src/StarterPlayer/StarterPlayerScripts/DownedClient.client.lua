@@ -77,7 +77,8 @@ local function playDownedSound()
 	sound.Volume = 1
 	sound.Parent = workspace
 	sound:Play()
-	game:GetService("Debris"):AddItem(sound, 5)
+	-- Catch/"pause" sound plays for at most 3 seconds, then is removed (stops playback).
+	game:GetService("Debris"):AddItem(sound, 3)
 end
 
 -- ======================== Event handling ========================

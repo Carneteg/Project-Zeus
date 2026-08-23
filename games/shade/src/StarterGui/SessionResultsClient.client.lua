@@ -50,7 +50,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, 0, 0, 50)
 title.Position = UDim2.fromOffset(0, 20)
 title.BackgroundTransparency = 1
-title.Text = "Gryning"
+title.Text = "Dawn"
 title.TextColor3 = Color3.fromRGB(255, 220, 130)
 title.TextScaled = true
 title.Font = Enum.Font.GothamBold
@@ -66,7 +66,7 @@ local subtitle = Instance.new("TextLabel")
 subtitle.Size = UDim2.new(1, 0, 0, 25)
 subtitle.Position = UDim2.fromOffset(0, 70)
 subtitle.BackgroundTransparency = 1
-subtitle.Text = "Natten ar over"
+subtitle.Text = "The night is over"
 subtitle.TextColor3 = Color3.fromRGB(180, 180, 190)
 subtitle.TextScaled = true
 subtitle.Font = Enum.Font.Gotham
@@ -149,9 +149,9 @@ local function showResults(stats: any)
 
 	-- Survivors section
 	local survivors = stats.survivors or {}
-	createHeader("Overlevare (" .. #survivors .. ")", Color3.fromRGB(80, 220, 100))
+	createHeader("Survivors (" .. #survivors .. ")", Color3.fromRGB(80, 220, 100))
 	if #survivors == 0 then
-		createLine("  Ingen overlevde...", Color3.fromRGB(180, 180, 180))
+		createLine("  No one survived...", Color3.fromRGB(180, 180, 180))
 	else
 		for _, name in survivors do
 			createLine("  " .. tostring(name), Color3.fromRGB(120, 240, 140))
@@ -160,18 +160,18 @@ local function showResults(stats: any)
 
 	-- Downed stats section
 	local downedStats = stats.downedStats or {}
-	createHeader("Nedslagna", Color3.fromRGB(220, 80, 80))
+	createHeader("Downed", Color3.fromRGB(220, 80, 80))
 	if #downedStats == 0 then
-		createLine("  Ingen blev nedslagen", Color3.fromRGB(180, 180, 180))
+		createLine("  No one was downed", Color3.fromRGB(180, 180, 180))
 	else
 		for _, entry in downedStats do
-			createLine("  " .. tostring(entry.name) .. " — " .. tostring(entry.downs) .. " gang(er)", Color3.fromRGB(240, 120, 120))
+			createLine("  " .. tostring(entry.name) .. " — " .. tostring(entry.downs) .. " time(s)", Color3.fromRGB(240, 120, 120))
 		end
 	end
 
 	-- Batteries used
-	createHeader("Batterier anvanda", Color3.fromRGB(240, 200, 80))
-	createLine("  Totalt: " .. tostring(stats.totalBatteriesUsed or 0), Color3.fromRGB(255, 220, 100))
+	createHeader("Batteries used", Color3.fromRGB(240, 200, 80))
+	createLine("  Total: " .. tostring(stats.totalBatteriesUsed or 0), Color3.fromRGB(255, 220, 100))
 
 	-- Show the GUI
 	screenGui.Enabled = true
@@ -183,7 +183,7 @@ local function showResults(stats: any)
 	end
 	countdownThread = task.spawn(function()
 		for i = duration, 1, -1 do
-			countdown.Text = "Nasta session om " .. tostring(i) .. " sekunder..."
+			countdown.Text = "Next night in " .. tostring(i) .. " seconds..."
 			task.wait(1)
 		end
 	end)

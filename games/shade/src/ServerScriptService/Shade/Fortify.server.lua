@@ -87,7 +87,7 @@ local function createBreachPoint(cfg)
 	lbl.Parent = bg
 
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Barrikadera"
+	prompt.ActionText = "Barricade"
 	prompt.ObjectText = cfg.label
 	prompt.HoldDuration = 1.0
 	prompt.MaxActivationDistance = 12
@@ -99,18 +99,15 @@ local function createBreachPoint(cfg)
 		part:SetAttribute("HP", hp)
 		local frac = hp / cfg.maxHP
 		bar.Size = UDim2.fromScale(frac, 1)
-		bar.BackgroundColor3 = Color3.fromRGB(
-			math.floor(220 * (1 - frac) + 80 * frac),
-			math.floor(60 * (1 - frac) + 200 * frac),
-			70
-		)
+		bar.BackgroundColor3 =
+			Color3.fromRGB(math.floor(220 * (1 - frac) + 80 * frac), math.floor(60 * (1 - frac) + 200 * frac), 70)
 		lbl.Text = ("%s %d"):format(cfg.label, hp)
 
 		if hp <= 0 and part:GetAttribute("Breached") ~= true then
 			part:SetAttribute("Breached", true)
 			part.Transparency = 0.6
 			part.Color = Color3.fromRGB(130, 30, 30)
-			lbl.Text = cfg.label .. " KROSSAT!"
+			lbl.Text = cfg.label .. " BREACHED!"
 			print(("[Fortify] %s krossades — Skuggan kan ta sig in!"):format(cfg.label))
 		elseif hp > 0 and part:GetAttribute("Breached") == true then
 			part:SetAttribute("Breached", false)
@@ -151,7 +148,7 @@ table.insert(
 	resets,
 	createBreachPoint({
 		name = "WindowN",
-		label = "Fönster N",
+		label = "Window N",
 		pos = HOUSE_CENTER + Vector3.new(0, 4, -HALF),
 		size = Vector3.new(5, 5, 1.4),
 		maxHP = 100,
@@ -163,7 +160,7 @@ table.insert(
 	resets,
 	createBreachPoint({
 		name = "WindowE",
-		label = "Fönster Ö",
+		label = "Window E",
 		pos = HOUSE_CENTER + Vector3.new(HALF, 4, 0),
 		size = Vector3.new(1.4, 5, 5),
 		maxHP = 100,
@@ -175,7 +172,7 @@ table.insert(
 	resets,
 	createBreachPoint({
 		name = "DoorS",
-		label = "Dörr",
+		label = "Door",
 		pos = HOUSE_CENTER + Vector3.new(0, 4, HALF),
 		size = Vector3.new(5, 7, 1.4),
 		maxHP = 160,

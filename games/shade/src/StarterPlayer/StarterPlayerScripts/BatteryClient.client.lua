@@ -66,7 +66,7 @@ countLabel.BackgroundTransparency = 1
 countLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
 countLabel.Font = Enum.Font.GothamBold
 countLabel.TextSize = 14
-countLabel.Text = "Batterier: 0/3"
+countLabel.Text = "Batteries: 0/3"
 countLabel.Parent = countContainer
 
 -- ======================== Lantern battery bar update handler ========================
@@ -89,7 +89,7 @@ end)
 -- ======================== Inventory count update handler ========================
 local inventoryEvent = ReplicatedStorage:WaitForChild("BatteryInventoryUpdate") :: RemoteEvent
 inventoryEvent.OnClientEvent:Connect(function(count: number)
-	countLabel.Text = string.format("Batterier: %d/3", count)
+	countLabel.Text = string.format("Batteries: %d/3", count)
 	if count >= 3 then
 		countLabel.TextColor3 = Color3.fromRGB(80, 255, 80)
 	elseif count >= 1 then

@@ -10,8 +10,8 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
 -- ======================== Configuration ========================
-local SESSION_DURATION = 30   -- seconds of night gameplay (TEMPORARY for testing)
-local RESULTS_DURATION = 15   -- seconds to show results screen
+local SESSION_DURATION = 30 -- seconds of night gameplay (TEMPORARY for testing)
+local RESULTS_DURATION = 15 -- seconds to show results screen
 local TOWN_SQUARE_POS = Vector3.new(0, 3, 0)
 local SHADE_START_POS = Vector3.new(0, 0, -20)
 -- ===============================================================
@@ -56,7 +56,7 @@ if not sessionReset then
 end
 
 -- ======================== Stats tracking ========================
-local downCounts: {[Player]: number} = {}
+local downCounts: { [Player]: number } = {}
 local totalBatteriesUsed = 0
 
 statReport.Event:Connect(function(statType: string, player: Player?, amount: number?)
@@ -79,7 +79,7 @@ local function collectStats()
 	-- Players who were downed at least once
 	for player, count in pairs(downCounts) do
 		if player.Parent and count > 0 then
-			table.insert(downedStats, {name = player.Name, downs = count})
+			table.insert(downedStats, { name = player.Name, downs = count })
 		end
 	end
 
@@ -149,8 +149,8 @@ local function resetSession()
 end
 
 -- ======================== Run structure (end loop) ========================
-local MAX_NIGHTS = 5      -- a run is this many escalating nights
-local DURATION_STEP = 15  -- each night is this many seconds longer
+local MAX_NIGHTS = 5 -- a run is this many escalating nights
+local DURATION_STEP = 15 -- each night is this many seconds longer
 
 -- Full-screen end-of-run message, built into each player's PlayerGui.
 local function showEndScreen(won: boolean, night: number)
@@ -182,7 +182,7 @@ local function showEndScreen(won: boolean, night: number)
 		title.Font = Enum.Font.GothamBlack
 		title.TextSize = 52
 		title.TextColor3 = won and Color3.fromRGB(120, 240, 130) or Color3.fromRGB(240, 90, 90)
-		title.Text = won and "DU ÖVERLEVDE" or "HUSET FÖLL"
+		title.Text = won and "YOU SURVIVED" or "THE HOUSE FELL"
 		title.Parent = frame
 
 		local sub = Instance.new("TextLabel")
@@ -192,7 +192,8 @@ local function showEndScreen(won: boolean, night: number)
 		sub.Font = Enum.Font.Gotham
 		sub.TextSize = 24
 		sub.TextColor3 = Color3.fromRGB(235, 235, 235)
-		sub.Text = won and ("Ni klarade alla " .. MAX_NIGHTS .. " nätter") or ("Föll på natt " .. night .. " av " .. MAX_NIGHTS)
+		sub.Text = won and ("You survived all " .. MAX_NIGHTS .. " nights")
+			or ("Fell on night " .. night .. " of " .. MAX_NIGHTS)
 		sub.Parent = frame
 
 		gui.Parent = pg

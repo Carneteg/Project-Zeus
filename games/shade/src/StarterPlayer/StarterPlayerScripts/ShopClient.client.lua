@@ -31,7 +31,7 @@ openBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 55)
 openBtn.TextColor3 = Color3.fromRGB(255, 210, 90)
 openBtn.Font = Enum.Font.GothamBold
 openBtn.TextSize = 18
-openBtn.Text = "Butik"
+openBtn.Text = "Shop"
 openBtn.Parent = gui
 local oc = Instance.new("UICorner")
 oc.CornerRadius = UDim.new(0, 8)
@@ -64,7 +64,7 @@ title.BackgroundTransparency = 1
 title.Font = Enum.Font.GothamBold
 title.TextSize = 22
 title.TextColor3 = Color3.fromRGB(255, 210, 90)
-title.Text = "BUTIK"
+title.Text = "SHOP"
 title.LayoutOrder = 1
 title.Parent = panel
 
@@ -84,7 +84,7 @@ closeBtn.BackgroundColor3 = Color3.fromRGB(60, 40, 40)
 closeBtn.TextColor3 = Color3.fromRGB(240, 240, 240)
 closeBtn.Font = Enum.Font.Gotham
 closeBtn.TextSize = 14
-closeBtn.Text = "Stäng"
+closeBtn.Text = "Close"
 closeBtn.LayoutOrder = 999
 closeBtn.Parent = panel
 local cc = Instance.new("UICorner")
@@ -100,15 +100,14 @@ local function applyState(id, def, owned, ember)
 		return
 	end
 	if owned then
-		row.btn.Text = "Ägd"
+		row.btn.Text = "Owned"
 		row.btn.AutoButtonColor = false
 		row.btn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
 	else
-		row.btn.Text = "Köp (" .. tostring(def.cost) .. ")"
+		row.btn.Text = "Buy (" .. tostring(def.cost) .. ")"
 		row.btn.AutoButtonColor = true
 		local afford = ember >= def.cost
-		row.btn.BackgroundColor3 = afford and Color3.fromRGB(50, 100, 55)
-			or Color3.fromRGB(90, 55, 55)
+		row.btn.BackgroundColor3 = afford and Color3.fromRGB(50, 100, 55) or Color3.fromRGB(90, 55, 55)
 	end
 end
 
@@ -155,7 +154,7 @@ for id, def in pairs(initial.catalog or {}) do
 	btn.TextSize = 14
 	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	btn.BackgroundColor3 = Color3.fromRGB(50, 100, 55)
-	btn.Text = "Köp"
+	btn.Text = "Buy"
 	btn.Parent = row
 	local bc = Instance.new("UICorner")
 	bc.CornerRadius = UDim.new(0, 6)

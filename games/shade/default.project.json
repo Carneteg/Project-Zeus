@@ -32,7 +32,23 @@
 
         "HeartbeatClient": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/HeartbeatClient.client.lua"
+        },
+
+        "DownedClient": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/DownedClient.client.lua"
+        },
+
+        "BatteryClient": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/BatteryClient.client.lua"
         }
+      }
+    },
+
+    "StarterGui": {
+      "$className": "StarterGui",
+
+      "SessionResultsClient": {
+        "$path": "src/StarterGui/SessionResultsClient.client.lua"
       }
     }
   }
