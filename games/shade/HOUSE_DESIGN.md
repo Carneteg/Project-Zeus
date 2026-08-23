@@ -75,7 +75,10 @@ this for full lobbies.)
    chase the nearest player in the house. Multi-Shade pool scales with the
    night (3 on night 3, 5 on night 5). All player-facing text is English; the
    catch/"pause" sound is capped at 3s.
-3. **Interior rooms + closable doors that delay the Shade.**
+3. **[DONE-proto]** Interior rooms + closable doors that delay the Shade —
+   `InteriorDoors.server.lua` splits the house into 3 rooms (N/M/S) with 2
+   closable doors; the Shade routes through doorways and claws through a closed
+   door (~3s) before passing. (Needs a look/tune vs the map.)
 4. **Buildable lights / safe rooms** (light = safety made literal).
 5. **Run structure**: MAX_NIGHTS, per-night escalation, WIN screen, wipe/end.
 6. **Wire upgrade effects** to all of the above.

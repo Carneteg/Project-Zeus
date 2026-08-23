@@ -40,6 +40,8 @@ local ARRIVAL_THRESHOLD = 0.5 -- distance to consider "arrived" at a retreat poi
 local DOWN_DISTANCE = 3 -- distance to trigger downing
 local SHADE_START_POS = Vector3.new(0, 0, -20)
 local SPAWN_SPREAD = 8 -- studs between Shades at their start positions
+local DOOR_ATTACK_RANGE = 4 -- studs; how close to a closed door before clawing
+local DOOR_DPS = 20 -- door HP the Shade removes per second (~3s to break)
 -- ===============================================================
 
 -- A pristine copy taken before the AI moves anything, used to spawn extras.
@@ -200,6 +202,58 @@ local function findVictim(model: Model, avoid: { [Player]: boolean }): Player?
 	return findPlayerInDarkness(avoid)
 end
 
+-- ======================== Interior-door navigation ========================
+-- The house is split into rooms by interior walls, each with a doorway holding
+-- a door (InteriorDoors sets attribute "IsDoor"; the doorway sits on the wall's
+-- Z line). To reach a victim in another room the Shade heads for the doorway;
+-- a CLOSED door there must be clawed through first.
+
+-- The interior door on the first wall strictly between fromZ and toZ (nearest to
+-- fromZ in the direction of travel), or nil if the victim is in the same room.
+local function nextWallDoor(fromZ: number, toZ: number): BasePart?
+	local house = workspace:FindFirstChild("House")
+	local folder = house and house:FindFirstChild("Doors")
+	if not folder then
+		return nil
+	end
+	local best: BasePart?, bestDist = nil, math.huge
+	for _, d in ipairs(folder:GetChildren()) do
+		if d:IsA("BasePart") and d:GetAttribute("IsDoor") == true then
+			local wz = d.Position.Z
+			if (fromZ - wz) * (toZ - wz) < 0 then -- wall lies strictly between
+				local dist = math.abs(wz - fromZ)
+				if dist < bestDist then
+					bestDist, best = dist, d
+				end
+			end
+		end
+	end
+	return best
+end
+
+-- Move a Shade toward its victim, respecting interior doors. If a closed door
+-- is on the way, claw it (reduce HP) until it bursts; otherwise route through
+-- the open doorway, or straight to the victim when they share a room.
+local function pursueThroughDoors(model: Model, shadePos: Vector3, victimPos: Vector3, dt: number)
+	local door = nextWallDoor(shadePos.Z, victimPos.Z)
+	if door then
+		local dpos = door.Position
+		if door:GetAttribute("Closed") == true then
+			local flat = (Vector3.new(dpos.X - shadePos.X, 0, dpos.Z - shadePos.Z)).Magnitude
+			if flat <= DOOR_ATTACK_RANGE then
+				local hp = (door:GetAttribute("HP") or 0) :: number
+				door:SetAttribute("HP", math.max(0, hp - DOOR_DPS * dt)) -- InteriorDoors bursts it at 0
+			else
+				moveToward(model, dpos, dt) -- close in on the door to claw it
+			end
+		else
+			moveToward(model, dpos, dt) -- head through the open doorway
+		end
+	else
+		moveToward(model, victimPos, dt) -- same room — chase directly
+	end
+end
+
 -- ======================== Pool management ========================
 -- Spread the current Shades along a line around the start position.
 local function positionShades()
@@ -357,7 +411,7 @@ RunService.Heartbeat:Connect(function(dt)
 					s.target = nil
 					model:SetAttribute("IsActive", false)
 				else
-					moveToward(model, pos, dt)
+					pursueThroughDoors(model, sp, pos, dt)
 				end
 			end
 		end
