@@ -44,6 +44,10 @@
 
         "NightHudClient": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/NightHudClient.client.lua"
+        },
+
+        "OnboardingClient": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/OnboardingClient.client.lua"
         }
       }
     },
