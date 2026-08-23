@@ -86,6 +86,38 @@ local function serverId()
 	return game.JobId ~= "" and game.JobId or "studio"
 end
 
+-- Mirror a player's Ember into a leaderstat so it shows in the top-right
+-- player list and updates live on every save. This makes the economy visible
+-- (a real feature) and self-verifying in a playtest.
+local function syncStat(userId)
+	local player = Players:GetPlayerByUserId(userId)
+	if not player then
+		return
+	end
+	local data = profiles[userId]
+	if not data then
+		return
+	end
+	local stats = player:FindFirstChild("leaderstats")
+	if not stats then
+		stats = Instance.new("Folder")
+		stats.Name = "leaderstats"
+		stats.Parent = player
+	end
+	local ember = stats:FindFirstChild("Ember")
+	if not ember then
+		ember = Instance.new("IntValue")
+		ember.Name = "Ember"
+		ember.Parent = stats
+	end
+	ember.Value = data.ember or 0
+end
+
+-- Public: create/refresh the visible Ember leaderstat for a player.
+function DataStore.SyncStats(player)
+	syncStat(player.UserId)
+end
+
 --[[
 	Load with an atomic session lock via UpdateAsync:
 	- If no record: create default, stamp our lock.
@@ -132,6 +164,7 @@ local function saveData(userId, releaseLock)
 	if not data then
 		return true
 	end
+	syncStat(userId)   -- keep the visible Ember counter current on every save
 	if mock[userId] then
 		-- Studio in-memory profile: nothing to persist (no published place).
 		return true

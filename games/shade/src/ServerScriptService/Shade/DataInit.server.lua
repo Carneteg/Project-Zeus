@@ -40,6 +40,7 @@ local function onPlayerAdded(player)
 
 	local profile = DataStore.Get(player)
 	profile.sessionsPlayed += 1
+	DataStore.SyncStats(player)   -- show the Ember counter immediately on join
 	print(("[Data] Laddade %s | ember=%d level=%d sessions=%d")
 		:format(player.Name, profile.ember, profile.level, profile.sessionsPlayed))
 
