@@ -40,6 +40,10 @@
 
         "BatteryClient": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/BatteryClient.client.lua"
+        },
+
+        "NightHudClient": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/NightHudClient.client.lua"
         }
       }
     },
