@@ -16,7 +16,7 @@ local SoundService = game:GetService("SoundService")
 local player = Players.LocalPlayer
 
 local DANGER_RANGE = 45 -- studs; dread starts inside this range
-local HEARTBEAT_ID = "" -- optional: paste a looping heartbeat sound asset id
+local HEARTBEAT_ID = "rbxassetid://139481207162657" -- looping heartbeat
 
 -- Local-only colour grade (client instance → affects only this player's view).
 local grade = Instance.new("ColorCorrectionEffect")
