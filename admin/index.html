@@ -514,7 +514,7 @@ async function loadWorkers() {
     return `<div class="row" style="justify-content:space-between; padding:6px 0">
       <div>
         <b>${esc(w.name)}</b>
-        <span class="muted"> · ${alive ? "🟢 online" : "⚪ offline"}${secs!==null?` (${secs}s sedan)`:""}</span><br>
+        <span class="muted"> · ${alive ? "🟢 online" : "⚪ offline"}${secs!==null?` (${secs}s sedan)`:""}${w.version ? ` · kod <code>${esc(w.version)}</code>` : ""}</span><br>
         <span class="switch ${w.enabled?"on":"off"}">${w.enabled?"AKTIV":"NÖDSTOPPAD"}</span>
       </div>
       <button data-worker="${w.id}" data-enabled="${w.enabled}" class="${w.enabled?"danger":"primary"}">

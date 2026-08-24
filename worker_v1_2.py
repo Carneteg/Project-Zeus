@@ -126,13 +126,33 @@ def register_worker(client, name):
         .select("*").eq("name", name).execute()
     )
     if existing.data:
-        return existing.data[0]
+        row = existing.data[0]
+    else:
+        created = (
+            client.table("agent_workers")
+            .insert({"name": name}).execute()
+        )
+        row = created.data[0]
 
-    created = (
-        client.table("agent_workers")
-        .insert({"name": name}).execute()
-    )
-    return created.data[0]
+    # Report which code we run (git hash), so the admin can show when the
+    # PC is on stale code. Best-effort — never blocks startup.
+    try:
+        import subprocess
+        version = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            capture_output=True, text=True, timeout=10,
+        ).stdout.strip() or "unknown"
+    except Exception:
+        version = "unknown"
+    try:
+        client.table("agent_workers").update(
+            {"version": version}
+        ).eq("id", row["id"]).execute()
+        print(f"Worker code version: {version}")
+    except Exception as e:
+        print(f"[warn] failed to report version: {e}")
+
+    return row
 
 
 def read_own_row(client, worker_id):
