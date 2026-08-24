@@ -120,12 +120,17 @@
 <!-- APP -->
 <div id="app" class="wrap hidden">
 
-  <div class="card">
+  <div id="attention" class="card" style="border-color: var(--accent)">
+    <h2>Att göra nu</h2>
+    <div id="attentionBody"><span class="muted">Laddar…</span></div>
+  </div>
+
+  <div class="card" id="card-workers">
     <h2>Worker &amp; nödstopp</h2>
     <div id="workers"><span class="muted">Laddar…</span></div>
   </div>
 
-  <div class="card">
+  <div class="card" id="card-approvals">
     <h2>Väntar på godkännande</h2>
     <div id="approvals"><span class="muted">Inga.</span></div>
   </div>
@@ -140,7 +145,7 @@
     <p class="muted" style="margin-top:10px">Uppdraget körs av workern på din dator. Högriskåtgärder (skicka, köpa, radera, publicera, commit/push, filskrivning) kräver godkännande här.</p>
   </div>
 
-  <div class="card">
+  <div class="card" id="card-signals">
     <h2>Fynd — scout</h2>
     <div id="signals"><span class="muted">Laddar…</span></div>
     <p class="muted" style="margin-top:10px">Varje bedömt fynd med sannolikhet att bygga · effort · potential · verdict. Godkänn BUILD för att markera det som nästa bygge (pipeline kommer), eller avfärda.</p>
@@ -152,7 +157,7 @@
     <p class="muted" style="margin-top:10px">Allt agenten skriver i docs/scouting, docs/research och docs/drafts laddas upp hit efter varje uppdrag — läsbart var du än är.</p>
   </div>
 
-  <div class="card">
+  <div class="card" id="card-skills">
     <h2>Skills — mastermind</h2>
     <div id="skills"><span class="muted">Laddar…</span></div>
     <p class="muted" style="margin-top:10px">Agenten föreslår skills (metoder/instruktioner den vill anamma). Inget aktiveras förrän du godkänner här. Godkända skills blir vägledning i framtida uppdrag — säkerhetsreglerna ligger i kod och kan aldrig sänkas av en skill.</p>
@@ -273,7 +278,54 @@ async function boot() {
 }
 
 // ---- Data ----
-async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills(), loadReports(), loadSignals()]); }
+async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills(), loadReports(), loadSignals(), loadAttention()]); }
+
+// ---- "Att göra nu": what needs the owner, plus system self-diagnosis ----
+async function loadAttention() {
+  const el = $("attentionBody");
+  try {
+    const count = (q) => q.then(r => r.count ?? 0).catch(() => 0);
+    const [approvals, skills, signals, pendingTasks, workersRes] = await Promise.all([
+      count(sb.from("agent_approvals").select("id", { count: "exact", head: true }).eq("status", "pending")),
+      count(sb.from("agent_skills").select("id", { count: "exact", head: true }).eq("status", "proposed")),
+      count(sb.from("agent_signals").select("id", { count: "exact", head: true }).eq("decision", "pending")),
+      count(sb.from("agent_tasks").select("id", { count: "exact", head: true }).in("status", ["pending", "claimed"])),
+      sb.from("agent_workers").select("name, enabled, last_seen_at"),
+    ]);
+
+    const rows = [];
+
+    // System self-diagnosis first: explain WHY things may look empty.
+    const workers = workersRes.data || [];
+    const w = workers[0];
+    if (w) {
+      const secs = w.last_seen_at ? Math.round((Date.now() - new Date(w.last_seen_at).getTime()) / 1000) : null;
+      const online = secs !== null && secs < 30;
+      if (!w.enabled) {
+        rows.push(`<div>🛑 <b>Nödstoppen är PÅ</b> — inget körs förrän du aktiverar workern igen.</div>`);
+      } else if (!online) {
+        const ago = secs === null ? "okänt hur länge" : secs > 7200 ? Math.round(secs / 3600) + " tim" : Math.round(secs / 60) + " min";
+        rows.push(`<div>⚠️ <b>Workern är offline</b> (${esc(String(ago))})${pendingTasks ? ` — <b>${pendingTasks}</b> uppdrag väntar i kön` : ""}. Starta PC:n + workern så körs allt direkt. Tomma kort nedan beror på detta.</div>`);
+      }
+    }
+
+    // What needs a decision from the owner.
+    const needs = [];
+    if (approvals) needs.push(`<a href="#card-approvals" style="color:var(--accent)"><b>${approvals}</b> godkännande${approvals > 1 ? "n" : ""}</a>`);
+    if (skills) needs.push(`<a href="#card-skills" style="color:var(--accent)"><b>${skills}</b> skill-förslag</a>`);
+    if (signals) needs.push(`<a href="#card-signals" style="color:var(--accent)"><b>${signals}</b> obedömda fynd</a>`);
+    if (needs.length) {
+      rows.push(`<div style="margin-top:${rows.length ? "8px" : "0"}">👉 Väntar på dig: ${needs.join(" · ")}</div>`);
+    }
+
+    if (!rows.length) {
+      rows.push(`<div class="muted">✅ Allt lugnt — inget väntar på dig just nu.</div>`);
+    }
+    el.innerHTML = rows.join("");
+  } catch (e) {
+    el.innerHTML = `<span class="muted">${esc(e.message || String(e))}</span>`;
+  }
+}
 
 // ---- Scout signals (Fynd) ----
 function verdictChip(v) {
