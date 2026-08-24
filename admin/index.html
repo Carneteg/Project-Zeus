@@ -179,6 +179,16 @@
       </div>
       <div class="row" style="margin-top:8px">
         <input id="schTime" type="text" placeholder="Tid (HH:MM, svensk tid)" style="max-width:180px" value="07:00" />
+        <select id="schDow" style="font:inherit; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text)">
+          <option value="">Varje dag</option>
+          <option value="1">Måndagar</option>
+          <option value="2">Tisdagar</option>
+          <option value="3">Onsdagar</option>
+          <option value="4">Torsdagar</option>
+          <option value="5">Fredagar</option>
+          <option value="6">Lördagar</option>
+          <option value="0">Söndagar</option>
+        </select>
       </div>
       <div style="margin-top:8px">
         <textarea id="schGoal" rows="3" placeholder="Uppdraget som köas varje dag"></textarea>
@@ -552,11 +562,12 @@ async function loadSchedules() {
   const el = $("schedules");
   if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
   if (!data.length) { el.innerHTML = `<span class="muted">Inga scheman än.</span>`; return; }
+  const DOW = ["söndagar","måndagar","tisdagar","onsdagar","torsdagar","fredagar","lördagar"];
   el.innerHTML = data.map(s => `
     <div class="row" style="justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border)">
       <div style="min-width:0">
         <b>${esc(s.name)}</b>
-        <span class="muted"> · ${esc(String(s.run_at).slice(0,5))} varje dag</span><br>
+        <span class="muted"> · ${esc(String(s.run_at).slice(0,5))} ${s.run_dow == null ? "varje dag" : esc(DOW[s.run_dow] || "?")}</span><br>
         <span class="switch ${s.enabled?"on":"off"}">${s.enabled?"PÅ":"PAUSAD"}</span>
         <span class="muted" style="font-size:12px">${s.last_run_on ? " · senast köad " + esc(s.last_run_on) : " · aldrig körd än"}</span>
       </div>
@@ -585,7 +596,9 @@ $("schCreate").onclick = async () => {
   const goal = $("schGoal").value.trim();
   if (!name || !goal) { toast("Namn och uppdrag krävs."); return; }
   if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(time)) { toast("Tid måste vara HH:MM."); return; }
-  const { error } = await sb.from("agent_schedules").insert({ name, goal, run_at: time });
+  const dowRaw = $("schDow").value;
+  const run_dow = dowRaw === "" ? null : parseInt(dowRaw, 10);
+  const { error } = await sb.from("agent_schedules").insert({ name, goal, run_at: time, run_dow });
   if (error) { toast("Fel: " + error.message); return; }
   $("schName").value = ""; $("schGoal").value = "";
   toast("Schema skapat."); loadSchedules();

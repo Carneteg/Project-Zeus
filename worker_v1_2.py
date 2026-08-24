@@ -28,7 +28,7 @@ import os
 import random
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
@@ -414,6 +414,63 @@ def build_daily_digest(client):
     return "\n".join(lines)
 
 
+WEEKLY_PLACEHOLDER = "{{VECKOLÄGE}}"
+
+
+def build_weekly_digest(client):
+    """Compact Swedish snapshot of the past 7 days, for the Sunday retro."""
+    since = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    lines = ["", "=== VECKOLÄGE (data, senaste 7 dagarna) ==="]
+
+    try:
+        tasks = (
+            client.table("agent_tasks")
+            .select("goal, status, result, error")
+            .gte("created_at", since)
+            .order("created_at", desc=True).limit(40).execute()
+        ).data or []
+        by_status = {}
+        for t in tasks:
+            by_status[t["status"]] = by_status.get(t["status"], 0) + 1
+        lines.append(
+            "Uppdrag: " + (", ".join(f"{k}: {v}" for k, v in sorted(by_status.items())) or "inga")
+        )
+        fails = [t for t in tasks if t["status"] == "failed"][:5]
+        for t in fails:
+            lines.append(f"- MISSLYCKAT: {t['goal'][:70]} | fel: {(t.get('error') or '')[:120]}")
+    except Exception as e:
+        lines.append(f"(uppdrag kunde inte hämtas: {e})")
+
+    try:
+        sigs = (
+            client.table("agent_signals")
+            .select("topic, verdict, decision, feedback, feedback_note")
+            .gte("observed_at", since).limit(40).execute()
+        ).data or []
+        hits = sum(1 for x in sigs if x.get("feedback") == "hit")
+        misses = [x for x in sigs if x.get("feedback") == "miss"]
+        lines.append(
+            f"Fynd: {len(sigs)} st | ägarens feedback: {hits} träff, {len(misses)} miss."
+        )
+        for x in misses[:5]:
+            note = (x.get("feedback_note") or "").strip()
+            lines.append(f"- MISS: {x['topic'][:60]}" + (f" | ägaren: {note[:100]}" if note else ""))
+    except Exception as e:
+        lines.append(f"(fynd kunde inte hämtas: {e})")
+
+    try:
+        sk = (client.table("agent_skills").select("name, status").execute()).data or []
+        by = {}
+        for x in sk:
+            by[x["status"]] = by.get(x["status"], 0) + 1
+        lines.append("Skills: " + (", ".join(f"{k}: {v}" for k, v in sorted(by.items())) or "inga"))
+    except Exception as e:
+        lines.append(f"(skills kunde inte hämtas: {e})")
+
+    lines.append("=== SLUT VECKOLÄGE ===")
+    return "\n".join(lines)
+
+
 def run_task(client, worker_id, task, timeout_seconds):
     task_id = task["id"]
     goal = task["goal"]
@@ -424,6 +481,12 @@ def run_task(client, worker_id, task, timeout_seconds):
             goal = goal.replace(DIGEST_PLACEHOLDER, build_daily_digest(client))
         except Exception as e:
             goal = goal.replace(DIGEST_PLACEHOLDER, f"(dagsläge otillgängligt: {e})")
+
+    if WEEKLY_PLACEHOLDER in goal:
+        try:
+            goal = goal.replace(WEEKLY_PLACEHOLDER, build_weekly_digest(client))
+        except Exception as e:
+            goal = goal.replace(WEEKLY_PLACEHOLDER, f"(veckoläge otillgängligt: {e})")
 
     set_task_status(client, task_id, {
         "status": "running", "started_at": now_iso()
