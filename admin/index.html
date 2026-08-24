@@ -233,7 +233,11 @@ function toast(msg) {
   const t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
   setTimeout(() => t.classList.add("hidden"), 3000);
 }
-function esc(s) { return (s ?? "").toString().replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+// Escapes for BOTH text and attribute context (quotes included) — signal
+// topics/urls/summaries come from the web via the scout and are untrusted.
+function esc(s) { return (s ?? "").toString().replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+// Only ever link to http(s) — blocks javascript:/data: URLs from scouted content.
+function safeUrl(s) { s = (s ?? "").toString().trim(); return /^https?:\/\//i.test(s) ? s : ""; }
 function stClass(s) { return "st-" + (s || "").replace(/[^a-z_]/gi, ""); }
 
 // ---- Auth ----
@@ -294,7 +298,7 @@ async function loadSignals() {
         <div style="min-width:0">
           <b>${esc(s.topic)}</b> ${verdictChip(s.verdict)} ${decidedChip}<br>
           <span class="muted" style="font-size:13px">${scores}</span><br>
-          <span class="muted" style="font-size:12px">${esc(s.source || "")}${s.url ? " · " : ""}${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">länk</a>` : ""} · ${new Date(s.observed_at).toLocaleString()}</span>
+          <span class="muted" style="font-size:12px">${esc(s.source || "")}${safeUrl(s.url) ? ` · <a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">länk</a>` : ""} · ${new Date(s.observed_at).toLocaleString()}</span>
         </div>
       </div>
       ${s.summary ? `<div class="muted" style="margin-top:6px; font-size:13px">${esc(s.summary)}</div>` : ""}
