@@ -414,6 +414,30 @@ def build_daily_digest(client):
     return "\n".join(lines)
 
 
+def usage_fields():
+    """Token usage from the agent's last run, plus cost in SEK when the
+    owner has set prices in .env (PRICE_SEK_PER_MTOK_IN/_OUT). Best-effort."""
+    try:
+        u = getattr(agent, "RUN_USAGE", None) or {}
+        tin = int(u.get("input_tokens") or 0)
+        tout = int(u.get("output_tokens") or 0)
+        if tin == 0 and tout == 0:
+            return {}
+        fields = {"tokens_in": tin, "tokens_out": tout}
+        try:
+            p_in = float(os.environ.get("PRICE_SEK_PER_MTOK_IN", "") or 0)
+            p_out = float(os.environ.get("PRICE_SEK_PER_MTOK_OUT", "") or 0)
+            if p_in > 0 or p_out > 0:
+                fields["cost_sek"] = round(
+                    (tin / 1_000_000) * p_in + (tout / 1_000_000) * p_out, 2
+                )
+        except Exception:
+            pass
+        return fields
+    except Exception:
+        return {}
+
+
 WEEKLY_PLACEHOLDER = "{{VECKOLÄGE}}"
 
 
@@ -593,6 +617,7 @@ def run_task(client, worker_id, task, timeout_seconds):
             "status": final_status,
             "result": outcome.get("summary"),
             "completed_at": now_iso(),
+            **usage_fields(),
         })
         log_db_event(
             client, "task_finished",
@@ -603,7 +628,8 @@ def run_task(client, worker_id, task, timeout_seconds):
 
     except Exception as e:
         set_task_status(client, task_id, {
-            "status": "failed", "error": str(e), "completed_at": now_iso()
+            "status": "failed", "error": str(e), "completed_at": now_iso(),
+            **usage_fields(),
         })
         log_db_event(
             client, "task_failed", {"error": str(e)},

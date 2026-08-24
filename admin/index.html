@@ -712,8 +712,11 @@ async function loadTasks() {
       <th>Mål</th><th>Status</th><th>Resultat / fel</th><th></th>
     </tr></thead><tbody>` + data.map(t => {
     const cancelable = ["pending","claimed","running","waiting_approval"].includes(t.status);
+    const tok = t.tokens_in || t.tokens_out
+      ? ` · ${Math.round((t.tokens_in || 0) / 1000)}k in / ${Math.round((t.tokens_out || 0) / 1000)}k ut${t.cost_sek != null ? ` · ≈${Number(t.cost_sek).toFixed(2)} kr` : ""}`
+      : "";
     return `<tr>
-      <td>${esc(t.goal)}<br><span class="muted" style="font-size:12px">${new Date(t.created_at).toLocaleString()}</span></td>
+      <td>${esc(t.goal)}<br><span class="muted" style="font-size:12px">${new Date(t.created_at).toLocaleString()}${tok}</span></td>
       <td><span class="chip ${stClass(t.status)}">${esc(t.status)}</span></td>
       <td class="muted">${esc(t.result || t.error || "")}</td>
       <td class="row" style="gap:4px">

@@ -28,7 +28,8 @@
    workern är online (onsdag). Prompten för-digereras ur databasen.
 2. ~~Veckoretro~~ **KLAR** — söndagar 17:00; ärlig fyrsektionsretro med
    kalibrering från dina 👍/👎; förbättringar föreslås som skills.
-3. **Kostnad per uppdrag** — tokens/kr per körning synligt i admin.
+3. ~~Kostnad per uppdrag~~ **KLAR** — tokens per körning i uppdragslistan;
+   kronor visas när priser satts i .env (PRICE_SEK_PER_MTOK_IN/_OUT).
 4. **Videovärdering i scouten** — kräver YouTube-nyckeln ovan.
 5. ~~Pipeline-tavla~~ **KLAR (v1)** — Godkänn BUILD skapar kort; stegen
    godkänd → bygge → test → redo → skeppad → säljer flyttas i admin.

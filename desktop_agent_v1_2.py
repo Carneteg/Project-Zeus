@@ -670,6 +670,21 @@ SKILL_PROPOSER = None
 # approve/dismiss in the admin.
 SIGNAL_RECORDER = None
 
+# Token usage for the CURRENT run (reset by run_agent, read by the worker
+# afterwards to store cost per task). Best-effort — never breaks a run.
+RUN_USAGE = {"input_tokens": 0, "output_tokens": 0}
+
+
+def _track_usage(response):
+    try:
+        u = getattr(response, "usage", None)
+        if u is None:
+            return
+        RUN_USAGE["input_tokens"] += int(getattr(u, "input_tokens", 0) or 0)
+        RUN_USAGE["output_tokens"] += int(getattr(u, "output_tokens", 0) or 0)
+    except Exception:
+        pass
+
 
 def execute_tool(name, args, approval_handler):
 
@@ -1119,6 +1134,7 @@ def ask_agent(goal, screenshot, history, ui_state, task_state, skills_text=""):
         ]
     )
 
+    _track_usage(response)
     return response
 
 
@@ -1173,6 +1189,7 @@ def verify_completion(goal, summary, history, task_state, ui_state):
         )
     )
 
+    _track_usage(verification)
     verdict = (verification.output_text or "").strip()
     verified = verdict.upper().startswith("VERIFIED")
 
@@ -1278,6 +1295,8 @@ def run_agent(
     global SKILL_PROPOSER, SIGNAL_RECORDER
     SKILL_PROPOSER = skill_proposer
     SIGNAL_RECORDER = signal_recorder
+    RUN_USAGE["input_tokens"] = 0
+    RUN_USAGE["output_tokens"] = 0
 
     skills_text = ""
     if skills:
