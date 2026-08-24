@@ -514,6 +514,33 @@ TOOLS = [
     },
     {
         "type": "function",
+        "name": "record_signal",
+        "description":
+            "Record one scored market/scout finding as structured data so "
+            "the owner sees probability/effort/potential/verdict with "
+            "approve buttons in the admin, and trends become computable. "
+            "Call once per assessed finding. Inert data; changes nothing.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "topic": {"type": "string"},
+                "source": {"type": "string"},
+                "url": {"type": "string"},
+                "prob_build": {"type": "integer"},
+                "effort": {"type": "string", "enum": ["S", "M", "L"]},
+                "potential": {"type": "string"},
+                "verdict": {"type": "string", "enum": ["BUILD", "WATCH", "SKIP"]},
+                "summary": {"type": "string"}
+            },
+            "required": [
+                "topic", "source", "url", "prob_build",
+                "effort", "potential", "verdict", "summary"
+            ],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
         "name": "propose_skill",
         "description":
             "Propose a reusable skill (a named method / set of instructions "
@@ -637,6 +664,11 @@ TOOLS = [
 # skill PROPOSAL (worker inserts it as status='proposed'). Proposals are
 # inert until the owner approves them in the admin — the mastermind gate.
 SKILL_PROPOSER = None
+
+# Set by run_agent: callable(fields: dict) -> result dict that records one
+# structured scout finding (agent_signals). Inert data — the owner decides
+# approve/dismiss in the admin.
+SIGNAL_RECORDER = None
 
 
 def execute_tool(name, args, approval_handler):
@@ -874,6 +906,18 @@ def execute_tool(name, args, approval_handler):
             }
         except Exception as e:
             return {"success": False, "message": f"Command failed: {e}"}
+
+    if name == "record_signal":
+        # Inert structured data for the owner's Fynd view; changes nothing.
+        if SIGNAL_RECORDER is None:
+            return {
+                "success": False,
+                "message": "No signal channel in this mode.",
+            }
+        try:
+            return SIGNAL_RECORDER(dict(args))
+        except Exception as e:
+            return {"success": False, "message": f"Signal failed: {e}"}
 
     if name == "propose_skill":
         # Inert by design: records a proposal for the owner to review in the
@@ -1209,7 +1253,8 @@ def run_agent(
     abort_check=None,
     on_event=None,
     skills=None,
-    skill_proposer=None
+    skill_proposer=None,
+    signal_recorder=None
 ):
     """Run one task.
 
@@ -1230,8 +1275,9 @@ def run_agent(
     if approval_handler is None:
         approval_handler = _console_approval
 
-    global SKILL_PROPOSER
+    global SKILL_PROPOSER, SIGNAL_RECORDER
     SKILL_PROPOSER = skill_proposer
+    SIGNAL_RECORDER = signal_recorder
 
     skills_text = ""
     if skills:

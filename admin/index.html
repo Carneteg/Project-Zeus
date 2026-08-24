@@ -141,6 +141,12 @@
   </div>
 
   <div class="card">
+    <h2>Fynd — scout</h2>
+    <div id="signals"><span class="muted">Laddar…</span></div>
+    <p class="muted" style="margin-top:10px">Varje bedömt fynd med sannolikhet att bygga · effort · potential · verdict. Godkänn BUILD för att markera det som nästa bygge (pipeline kommer), eller avfärda.</p>
+  </div>
+
+  <div class="card">
     <h2>Rapporter &amp; utkast</h2>
     <div id="reports"><span class="muted">Laddar…</span></div>
     <p class="muted" style="margin-top:10px">Allt agenten skriver i docs/scouting, docs/research och docs/drafts laddas upp hit efter varje uppdrag — läsbart var du än är.</p>
@@ -263,7 +269,50 @@ async function boot() {
 }
 
 // ---- Data ----
-async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills(), loadReports()]); }
+async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills(), loadReports(), loadSignals()]); }
+
+// ---- Scout signals (Fynd) ----
+function verdictChip(v) {
+  const cls = v === "BUILD" ? "st-completed" : v === "SKIP" ? "st-failed" : "st-pending";
+  return `<span class="chip ${cls}">${esc(v || "?")}</span>`;
+}
+
+async function loadSignals() {
+  const { data, error } = await sb.from("agent_signals")
+    .select("*").order("observed_at", { ascending: false }).limit(30);
+  const el = $("signals");
+  if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
+  if (!data.length) { el.innerHTML = `<span class="muted">Inga fynd än — scouten fyller på här vid varje körning.</span>`; return; }
+  el.innerHTML = data.map(s => {
+    const scores = `${s.prob_build != null ? s.prob_build + "% byggbart" : "?"} · effort ${esc(s.effort || "?")} · potential ${esc(s.potential || "?")}`;
+    const decided = s.decision !== "pending";
+    const decidedChip = s.decision === "approved"
+      ? `<span class="chip st-completed">GODKÄND FÖR BYGGE</span>`
+      : s.decision === "dismissed" ? `<span class="chip st-cancelled">avfärdad</span>` : "";
+    return `<div class="card" style="margin:0 0 10px; background:var(--bg)">
+      <div class="row" style="justify-content:space-between; align-items:flex-start">
+        <div style="min-width:0">
+          <b>${esc(s.topic)}</b> ${verdictChip(s.verdict)} ${decidedChip}<br>
+          <span class="muted" style="font-size:13px">${scores}</span><br>
+          <span class="muted" style="font-size:12px">${esc(s.source || "")}${s.url ? " · " : ""}${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">länk</a>` : ""} · ${new Date(s.observed_at).toLocaleString()}</span>
+        </div>
+      </div>
+      ${s.summary ? `<div class="muted" style="margin-top:6px; font-size:13px">${esc(s.summary)}</div>` : ""}
+      ${!decided ? `<div class="row" style="margin-top:8px">
+        <button data-sigapprove="${s.id}" class="primary">Godkänn BUILD</button>
+        <button data-sigdismiss="${s.id}">Avfärda</button>
+      </div>` : ""}
+    </div>`;
+  }).join("");
+  const decide = async (id, decision, msg) => {
+    const { error } = await sb.from("agent_signals")
+      .update({ decision, decided_at: new Date().toISOString() }).eq("id", id);
+    toast(error ? ("Fel: " + error.message) : msg);
+    loadSignals();
+  };
+  el.querySelectorAll("button[data-sigapprove]").forEach(b => b.onclick = () => decide(b.dataset.sigapprove, "approved", "Fynd godkänt för bygge."));
+  el.querySelectorAll("button[data-sigdismiss]").forEach(b => b.onclick = () => decide(b.dataset.sigdismiss, "dismissed", "Fynd avfärdat."));
+}
 
 // ---- Reports & drafts ----
 async function loadReports() {

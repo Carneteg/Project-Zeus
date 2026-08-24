@@ -371,6 +371,27 @@ def run_task(client, worker_id, task, timeout_seconds):
             ),
         }
 
+    # Structured scout findings -> agent_signals (the admin's Fynd view).
+    def signal_recorder(fields):
+        client.table("agent_signals").insert({
+            "topic": str(fields.get("topic") or "")[:300],
+            "source": str(fields.get("source") or "")[:100],
+            "url": str(fields.get("url") or "")[:1000],
+            "prob_build": max(0, min(100, int(fields.get("prob_build") or 0))),
+            "effort": str(fields.get("effort") or "")[:20],
+            "potential": str(fields.get("potential") or "")[:50],
+            "verdict": str(fields.get("verdict") or "")[:20],
+            "summary": str(fields.get("summary") or "")[:2000],
+            "task_id": task_id,
+        }).execute()
+        log_db_event(
+            client, "signal_recorded",
+            {"topic": str(fields.get("topic") or "")[:200],
+             "verdict": str(fields.get("verdict") or "")[:20]},
+            task_id=task_id, worker_id=worker_id
+        )
+        return {"success": True, "message": "Signal recorded for the owner's Fynd view."}
+
     try:
         outcome = agent.run_agent(
             goal,
@@ -381,6 +402,7 @@ def run_task(client, worker_id, task, timeout_seconds):
             on_event=on_event,
             skills=skills,
             skill_proposer=skill_proposer,
+            signal_recorder=signal_recorder,
         )
 
         status_map = {
