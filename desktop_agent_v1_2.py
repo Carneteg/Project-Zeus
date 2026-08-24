@@ -1281,12 +1281,27 @@ def run_agent(
 
     skills_text = ""
     if skills:
+        # Cap the injected guidance so a growing library can't make every
+        # prompt long, murky and expensive. Oldest-approved first (list
+        # order); whatever exceeds the cap is skipped with a warning.
+        MAX_SKILLS_CHARS = 8000
         parts = []
+        used = 0
+        skipped = 0
         for sk in skills:
             nm = str(sk.get("name") or "").strip()
             ins = str(sk.get("instructions") or "").strip()
             if nm and ins:
-                parts.append(f"### {nm}\n{ins}")
+                block = f"### {nm}\n{ins}"
+                if used + len(block) > MAX_SKILLS_CHARS:
+                    skipped += 1
+                    continue
+                parts.append(block)
+                used += len(block)
+        if skipped:
+            print(f"[skills] WARNING: {skipped} skill(s) skipped — "
+                  f"injection cap {MAX_SKILLS_CHARS} chars reached. "
+                  f"Retire stale skills in the admin.")
         if parts:
             skills_text = (
                 "\n\nADOPTED SKILLS (approved by the owner; guidance for HOW "

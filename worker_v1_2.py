@@ -190,7 +190,18 @@ def claim_next_task(client, worker_id):
 
 
 def set_task_status(client, task_id, fields):
-    client.table("agent_tasks").update(fields).eq("id", task_id).execute()
+    # Status writes are the one DB call that must not die on a network
+    # hiccup — a lost update strands a task in the wrong state. Three
+    # attempts with short backoff; the last error propagates.
+    last_err = None
+    for attempt in range(3):
+        try:
+            client.table("agent_tasks").update(fields).eq("id", task_id).execute()
+            return
+        except Exception as e:
+            last_err = e
+            time.sleep(1 + attempt)
+    raise last_err
 
 
 def make_abort_check(client, worker_id, task_id):
@@ -502,6 +513,14 @@ def main():
     client = get_client()
     worker = register_worker(client, name)
     worker_id = worker["id"]
+
+    # Sync ALL report-dir markdown at startup (since_ts=0), so files that
+    # arrived via git pull (TODO, blueprints) reach the admin too — not
+    # only files written during a task.
+    try:
+        sync_reports(client, 0, None, worker_id)
+    except Exception as e:
+        print(f"[warn] startup report sync failed: {e}")
 
     print()
     print("Project Zeus worker v1.2 (LIVE execution)")
