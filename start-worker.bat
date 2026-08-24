@@ -3,6 +3,10 @@ REM Double-click to start the Project Zeus worker. No commands to type.
 REM Keys are read from the .env file next to this script.
 cd /d "%~dp0"
 title Project Zeus worker
+echo Updating to latest code (git pull)...
+git checkout -- . 2>nul
+git pull
+echo.
 echo Starting Project Zeus worker v1.2 (live execution)...
 echo Close this window or press Ctrl+C to stop the worker.
 echo.

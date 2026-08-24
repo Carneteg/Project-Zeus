@@ -145,6 +145,12 @@
     <p class="muted" style="margin-top:10px">Uppdraget körs av workern på din dator. Högriskåtgärder (skicka, köpa, radera, publicera, commit/push, filskrivning) kräver godkännande här.</p>
   </div>
 
+  <div class="card" id="card-pipeline">
+    <h2>Pipeline — idé till försäljning</h2>
+    <div id="pipeline"><span class="muted">Laddar…</span></div>
+    <p class="muted" style="margin-top:10px">Varje godkänt BUILD-fynd blir ett kort här och flyttas framåt: godkänd → bygge → test → redo → skeppad → säljer. Detta är fabrikens genomströmning — måttet som räknas.</p>
+  </div>
+
   <div class="card" id="card-signals">
     <h2>Fynd — scout</h2>
     <div id="signals"><span class="muted">Laddar…</span></div>
@@ -278,7 +284,57 @@ async function boot() {
 }
 
 // ---- Data ----
-async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills(), loadReports(), loadSignals(), loadAttention()]); }
+async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills(), loadReports(), loadSignals(), loadAttention(), loadPipeline()]); }
+
+// ---- Pipeline (idé -> säljer) ----
+const STAGES = ["idé", "blueprint", "godkänd", "bygge", "test", "redo", "skeppad", "säljer"];
+
+async function loadPipeline() {
+  const { data, error } = await sb.from("agent_pipeline")
+    .select("*").order("updated_at", { ascending: false }).limit(30);
+  const el = $("pipeline");
+  if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
+  if (!data.length) { el.innerHTML = `<span class="muted">Tomt än — godkänn ett BUILD-fynd nedan så landar det här.</span>`; return; }
+  el.innerHTML = data.map(p => {
+    const idx = STAGES.indexOf(p.stage);
+    const nextStage = idx >= 0 && idx < STAGES.length - 1 ? STAGES[idx + 1] : null;
+    const trail = STAGES.map((st, i) =>
+      `<span class="chip" style="${i === idx ? "background:var(--accent); color:var(--accent-text);" : i < idx ? "opacity:.55;" : "opacity:.25;"}">${esc(st)}</span>`
+    ).join(" ");
+    return `<div class="card" style="margin:0 0 10px; background:var(--bg)">
+      <div class="row" style="justify-content:space-between; align-items:flex-start; flex-wrap:wrap">
+        <b>${esc(p.name)}</b>
+        <div class="row" style="gap:6px; flex:0 0 auto">
+          ${nextStage ? `<button data-pipeadv="${p.id}" data-next="${esc(nextStage)}" class="primary">→ ${esc(nextStage)}</button>` : ""}
+          <button data-pipedel="${p.id}" class="danger">Ta bort</button>
+        </div>
+      </div>
+      <div style="margin:6px 0; font-size:12px; line-height:2">${trail}</div>
+      <div class="row" style="gap:8px">
+        <input type="text" data-pipenext="${p.id}" value="${esc(p.next_action || "")}" placeholder="Nästa åtgärd…" style="font-size:13px" />
+        <button data-pipesave="${p.id}" style="flex:0 0 auto">Spara</button>
+      </div>
+    </div>`;
+  }).join("");
+  el.querySelectorAll("button[data-pipeadv]").forEach(b => b.onclick = async () => {
+    const { error } = await sb.from("agent_pipeline")
+      .update({ stage: b.dataset.next, updated_at: new Date().toISOString() }).eq("id", b.dataset.pipeadv);
+    toast(error ? ("Fel: " + error.message) : `Flyttad till ${b.dataset.next}.`);
+    loadPipeline();
+  });
+  el.querySelectorAll("button[data-pipesave]").forEach(b => b.onclick = async () => {
+    const input = el.querySelector(`input[data-pipenext="${b.dataset.pipesave}"]`);
+    const { error } = await sb.from("agent_pipeline")
+      .update({ next_action: input.value, updated_at: new Date().toISOString() }).eq("id", b.dataset.pipesave);
+    toast(error ? ("Fel: " + error.message) : "Nästa åtgärd sparad.");
+  });
+  el.querySelectorAll("button[data-pipedel]").forEach(b => b.onclick = async () => {
+    if (!confirm("Ta bort kortet permanent?")) return;
+    const { error } = await sb.from("agent_pipeline").delete().eq("id", b.dataset.pipedel);
+    toast(error ? ("Fel: " + error.message) : "Kort borttaget.");
+    loadPipeline();
+  });
+}
 
 // ---- "Att göra nu": what needs the owner, plus system self-diagnosis ----
 async function loadAttention() {
@@ -369,7 +425,22 @@ async function loadSignals() {
     toast(error ? ("Fel: " + error.message) : msg);
     loadSignals();
   };
-  el.querySelectorAll("button[data-sigapprove]").forEach(b => b.onclick = () => decide(b.dataset.sigapprove, "approved", "Fynd godkänt för bygge."));
+  // Approving a BUILD has a consequence: the find becomes a pipeline card.
+  el.querySelectorAll("button[data-sigapprove]").forEach(b => b.onclick = async () => {
+    const sig = data.find(x => x.id === b.dataset.sigapprove);
+    await decide(b.dataset.sigapprove, "approved", "Fynd godkänt — pipeline-kort skapat.");
+    if (sig) {
+      const { error } = await sb.from("agent_pipeline").insert({
+        name: sig.topic,
+        stage: "godkänd",
+        signal_id: sig.id,
+        report_path: sig.report_path || null,
+        next_action: "Skriv/granska blueprint och köa bygguppdraget",
+      });
+      if (error) toast("Pipeline-fel: " + error.message);
+      loadPipeline();
+    }
+  });
   el.querySelectorAll("button[data-sigdismiss]").forEach(b => b.onclick = () => decide(b.dataset.sigdismiss, "dismissed", "Fynd avfärdat."));
 
   // Owner calibration: 👍 hit / 👎 miss (with optional note) — read by the

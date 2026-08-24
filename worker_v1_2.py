@@ -336,10 +336,94 @@ def sync_reports(client, since_ts, task_id, worker_id):
         print(f"  Synced {synced} report(s) to the admin.")
 
 
+# Scheduled cognition tasks (morning brief, weekly retro) carry this
+# placeholder; the worker replaces it with a pre-digested snapshot of the
+# control plane, so the model reads a cheap summary instead of raw dumps.
+DIGEST_PLACEHOLDER = "{{DAGSLÄGE}}"
+
+
+def build_daily_digest(client):
+    """A compact Swedish snapshot: last 24h tasks, fresh signals, and
+    everything currently waiting on the owner. Best-effort per section."""
+    lines = ["", "=== DAGSLÄGE (data, automatiskt sammanställt) ==="]
+
+    try:
+        tasks = (
+            client.table("agent_tasks")
+            .select("goal, status, result, error, created_at")
+            .gte("created_at", datetime.now(timezone.utc)
+                 .isoformat()[:10] + "T00:00:00Z")
+            .order("created_at", desc=True).limit(10).execute()
+        ).data or []
+        # Also include yesterday: widen to 36h via a second cheap query is
+        # overkill — created_at >= today covers the overnight scout run.
+        lines.append(f"Uppdrag idag: {len(tasks)}")
+        for t in tasks:
+            outcome = (t.get("result") or t.get("error") or "")[:160]
+            lines.append(f"- [{t['status']}] {t['goal'][:90]}"
+                         + (f" -> {outcome}" if outcome else ""))
+    except Exception as e:
+        lines.append(f"(uppdrag kunde inte hämtas: {e})")
+
+    try:
+        sigs = (
+            client.table("agent_signals")
+            .select("topic, verdict, prob_build, effort, potential, decision, feedback")
+            .order("observed_at", desc=True).limit(8).execute()
+        ).data or []
+        lines.append(f"Senaste fynd ({len(sigs)}):")
+        for x in sigs:
+            fb = f" fb:{x['feedback']}" if x.get("feedback") else ""
+            lines.append(
+                f"- {x['topic'][:70]} | {x.get('verdict')} "
+                f"{x.get('prob_build')}% {x.get('effort')} {x.get('potential')} "
+                f"| beslut: {x.get('decision')}{fb}"
+            )
+    except Exception as e:
+        lines.append(f"(fynd kunde inte hämtas: {e})")
+
+    try:
+        def _count(table, col, val):
+            r = (client.table(table).select("id", count="exact")
+                 .eq(col, val).execute())
+            return r.count or 0
+        lines.append(
+            "Väntar på ägaren: "
+            f"{_count('agent_approvals', 'status', 'pending')} godkännanden, "
+            f"{_count('agent_skills', 'status', 'proposed')} skill-förslag, "
+            f"{_count('agent_signals', 'decision', 'pending')} obedömda fynd."
+        )
+    except Exception as e:
+        lines.append(f"(väntande kunde inte hämtas: {e})")
+
+    try:
+        pipe = (
+            client.table("agent_pipeline")
+            .select("name, stage, next_action")
+            .neq("stage", "skeppad").order("updated_at", desc=True)
+            .limit(6).execute()
+        ).data or []
+        if pipe:
+            lines.append("Pipeline:")
+            for p in pipe:
+                lines.append(f"- {p['name'][:60]} [{p['stage']}] nästa: {(p.get('next_action') or '')[:80]}")
+    except Exception:
+        pass  # pipeline is optional
+
+    lines.append("=== SLUT DAGSLÄGE ===")
+    return "\n".join(lines)
+
+
 def run_task(client, worker_id, task, timeout_seconds):
     task_id = task["id"]
     goal = task["goal"]
     task_start_ts = time.time()
+
+    if DIGEST_PLACEHOLDER in goal:
+        try:
+            goal = goal.replace(DIGEST_PLACEHOLDER, build_daily_digest(client))
+        except Exception as e:
+            goal = goal.replace(DIGEST_PLACEHOLDER, f"(dagsläge otillgängligt: {e})")
 
     set_task_status(client, task_id, {
         "status": "running", "started_at": now_iso()

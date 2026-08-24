@@ -24,16 +24,19 @@
 
 ## Byggkö (Claude/Zeus bygger — säg "kör" på nästa)
 
-1. **Morgonbrief 07:30** — nattens scout-verdicts, gårdagens resultat, väntande
-   godkännanden, förslag på dagens 4 timmar. (Schemaläggaren finns redan.)
-2. **Veckoretro (söndagar)** — Zeus utvärderar sin egen vecka, skriver lärdomar,
-   föreslår förbättringar som skills via mastermind.
+1. ~~Morgonbrief 07:30~~ **KLAR** — schemalagd; första briefen körs när
+   workern är online (onsdag). Prompten för-digereras ur databasen.
+2. **Veckoretro (söndagar)** — Zeus utvärderar sin egen vecka (inkl. dina
+   👍/👎 på fynd), skriver lärdomar, föreslår förbättringar som skills.
 3. **Kostnad per uppdrag** — tokens/kr per körning synligt i admin.
 4. **Videovärdering i scouten** — kräver YouTube-nyckeln ovan.
-5. **Pipeline-tavla** — idé → blueprint → bygge → skeppat → säljer, med nästa
-   åtgärd per kort.
+5. ~~Pipeline-tavla~~ **KLAR (v1)** — Godkänn BUILD skapar kort; stegen
+   godkänd → bygge → test → redo → skeppad → säljer flyttas i admin.
 6. **Notis vid väntande godkännande** — mejl/push när approval/skill väntat
    >30 min, så du aldrig är osynlig flaskhals.
+
+*Onsdag: `start-worker.bat` gör numera git pull själv — ETT dubbelklick
+räcker (update.bat behövs inte separat längre).*
 
 ## Parkerat (medvetet)
 
