@@ -24,10 +24,12 @@ Config (env vars only):
   APPROVAL_TIMEOUT_SECONDS  optional, default 300
 """
 
+import json
 import os
 import random
 import sys
 import time
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -238,6 +240,11 @@ def make_approval_handler(client, worker_id, task_id, timeout_seconds):
             task_id=task_id, worker_id=worker_id
         )
         print(f"  WAITING FOR APPROVAL: {action} ({reason})")
+        notify_owner(
+            f"Väntar på ditt godkännande: {action}",
+            f"Zeus har pausat och väntar på dig.\n\nÅtgärd: {action}\n"
+            f"Skäl: {reason}\n\nGodkänn eller avslå i admin.",
+        )
 
         deadline = time.time() + timeout_seconds
 
@@ -412,6 +419,42 @@ def build_daily_digest(client):
 
     lines.append("=== SLUT DAGSLÄGE ===")
     return "\n".join(lines)
+
+
+ADMIN_URL = "https://project-zeus-admin.vercel.app"
+
+
+def notify_owner(subject, body):
+    """Email the owner via Resend. Enabled by RESEND_API_KEY + NOTIFY_EMAIL_TO
+    in the PC .env (secrets stay on the PC per the charter). Silent no-op
+    without a key; a failure never breaks the flow."""
+    api_key = os.environ.get("RESEND_API_KEY", "").strip()
+    to_addr = os.environ.get("NOTIFY_EMAIL_TO", "").strip()
+    if not api_key or not to_addr:
+        return
+    from_addr = os.environ.get(
+        "NOTIFY_EMAIL_FROM", "Zeus <onboarding@resend.dev>"
+    ).strip()
+    try:
+        payload = json.dumps({
+            "from": from_addr,
+            "to": [to_addr],
+            "subject": f"[Zeus] {subject}"[:150],
+            "text": (body or "")[:5000] + f"\n\nAdmin: {ADMIN_URL}",
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.resend.com/emails",
+            data=payload,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        urllib.request.urlopen(req, timeout=15).read()
+        print(f"  [notify] mailed owner: {subject[:60]}")
+    except Exception as e:
+        print(f"[warn] notify failed: {e}")
 
 
 def usage_fields():
@@ -625,6 +668,15 @@ def run_task(client, worker_id, task, timeout_seconds):
             task_id=task_id, worker_id=worker_id
         )
         print("TASK", final_status.upper())
+
+        # Scheduled cognition (brief, scout, retro) is delivered to the
+        # owner's inbox; manual tasks aren't mailed — the owner started
+        # those and is watching.
+        if task.get("schedule_id") and final_status == "completed":
+            notify_owner(
+                f"Klart: {goal[:60]}",
+                outcome.get("summary") or "(inget sammandrag)",
+            )
 
     except Exception as e:
         set_task_status(client, task_id, {

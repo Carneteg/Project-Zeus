@@ -33,8 +33,10 @@
 4. **Videovärdering i scouten** — kräver YouTube-nyckeln ovan.
 5. ~~Pipeline-tavla~~ **KLAR (v1)** — Godkänn BUILD skapar kort; stegen
    godkänd → bygge → test → redo → skeppad → säljer flyttas i admin.
-6. **Notis vid väntande godkännande** — mejl/push när approval/skill väntat
-   >30 min, så du aldrig är osynlig flaskhals.
+6. ~~Notiser~~ **KLAR (rörläggning)** — Zeus mejlar dig direkt när ett
+   godkännande väntar, och levererar brief/scout/retro-resultat till din
+   inkorg. Aktiveras med RESEND_API_KEY + NOTIFY_EMAIL_TO i PC:ns .env
+   (resend.com, gratis).
 
 *Onsdag: `start-worker.bat` gör numera git pull själv — ETT dubbelklick
 räcker (update.bat behövs inte separat längre).*
