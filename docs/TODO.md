@@ -41,6 +41,16 @@
 *Onsdag: `start-worker.bat` gör numera git pull själv — ETT dubbelklick
 räcker (update.bat behövs inte separat längre).*
 
+## Optimering (tokens + fart)
+
+- [x] **Steg 1 (riskfritt):** historik-trim i agent-loopen — äldre stegs
+  långa payloads kapas till 300 tecken (senaste steget alltid fullt;
+  verifieraren behåller full historik). Upp till 86 % mindre historik.
+  Cache-ordningen verifierad optimal och låst med kodkommentar.
+- [ ] **Steg 2:** kör ons–fre, läs kostnadsmätaren → baslinje per scout/brief.
+- [ ] **Steg 3 (efter mätning):** text-läge för research-uppdrag (ingen
+  skärmdump; ~70–80 % på scouten) → bildbantning → modellnivåer sist.
+
 ## Parkerat (medvetet)
 
 - AI growth system som tjänst — villkorad BUILD; aktiveras efter 2 veckors

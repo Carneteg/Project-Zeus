@@ -1093,12 +1093,48 @@ CURRENT TASK STATE.
 # MODEL
 # ============================================================
 
+# Token trim: older history entries repeat huge payloads (read_file content,
+# write_file arguments, shell stdout) up to 8 prompts in a row. The model only
+# needs its LATEST result in full; older entries are context and get their
+# long string fields capped. The verifier keeps FULL history — evidence
+# quality is worth its once-per-task cost.
+_TRIM_LIMIT = 300
+
+
+def _compact_entry(entry):
+    try:
+        e = json.loads(json.dumps(entry, ensure_ascii=False))
+    except Exception:
+        return entry
+    for section in ("execution_result", "arguments"):
+        d = e.get(section)
+        if isinstance(d, dict):
+            for k, v in list(d.items()):
+                if isinstance(v, str) and len(v) > _TRIM_LIMIT:
+                    d[k] = v[:_TRIM_LIMIT] + f"…[trimmed, {len(v)} chars total]"
+    return e
+
+
+def compact_history(history, keep_last_full=1):
+    recent = history[-8:]
+    if len(recent) <= keep_last_full:
+        return recent
+    head = [_compact_entry(x) for x in recent[:-keep_last_full]]
+    return head + recent[-keep_last_full:]
+
+
 def ask_agent(goal, screenshot, history, ui_state, task_state, skills_text=""):
 
     encoded = encode_image(screenshot)
-    recent_history = json.dumps(history[-8:], ensure_ascii=False)
+    recent_history = json.dumps(compact_history(history), ensure_ascii=False)
     ui_json = json.dumps(ui_state, ensure_ascii=False)
     task_state_json = json.dumps(task_state, ensure_ascii=False)
+
+    # NOTE (prompt caching): the request is deliberately ordered
+    # stable-first — instructions+skills (fixed per run), tools (fixed),
+    # then goal (fixed per run), then volatile state, image last. OpenAI's
+    # automatic prompt caching discounts the matching prefix between steps;
+    # do not reorder these sections.
 
     response = client.responses.create(
         model="gpt-5.4",
