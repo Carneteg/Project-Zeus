@@ -354,10 +354,13 @@ async function loadSignals() {
         </div>
       </div>
       ${s.summary ? `<div class="muted" style="margin-top:6px; font-size:13px">${esc(s.summary)}</div>` : ""}
-      ${!decided ? `<div class="row" style="margin-top:8px">
-        <button data-sigapprove="${s.id}" class="primary">Godkänn BUILD</button>
-        <button data-sigdismiss="${s.id}">Avfärda</button>
-      </div>` : ""}
+      <div class="row" style="margin-top:8px; flex-wrap:wrap">
+        ${!decided ? `<button data-sigapprove="${s.id}" class="primary">Godkänn BUILD</button>
+        <button data-sigdismiss="${s.id}">Avfärda</button>` : ""}
+        <button data-sighit="${s.id}" title="Bra fynd — mer sånt här" style="${s.feedback === "hit" ? "background:var(--green); color:#fff;" : ""}">👍</button>
+        <button data-sigmiss="${s.id}" title="Miss — mindre sånt här" style="${s.feedback === "miss" ? "background:var(--red); color:#fff;" : ""}">👎</button>
+        ${s.feedback_note ? `<span class="muted" style="font-size:12px">„${esc(s.feedback_note)}”</span>` : ""}
+      </div>
     </div>`;
   }).join("");
   const decide = async (id, decision, msg) => {
@@ -368,6 +371,21 @@ async function loadSignals() {
   };
   el.querySelectorAll("button[data-sigapprove]").forEach(b => b.onclick = () => decide(b.dataset.sigapprove, "approved", "Fynd godkänt för bygge."));
   el.querySelectorAll("button[data-sigdismiss]").forEach(b => b.onclick = () => decide(b.dataset.sigdismiss, "dismissed", "Fynd avfärdat."));
+
+  // Owner calibration: 👍 hit / 👎 miss (with optional note) — read by the
+  // weekly retro so the scout learns the owner's taste in-product.
+  const setFeedback = async (id, feedback, note) => {
+    const patch = { feedback };
+    if (note !== undefined) patch.feedback_note = note;
+    const { error } = await sb.from("agent_signals").update(patch).eq("id", id);
+    toast(error ? ("Fel: " + error.message) : "Feedback sparad — kalibrerar scouten.");
+    loadSignals();
+  };
+  el.querySelectorAll("button[data-sighit]").forEach(b => b.onclick = () => setFeedback(b.dataset.sighit, "hit"));
+  el.querySelectorAll("button[data-sigmiss]").forEach(b => b.onclick = () => {
+    const note = prompt("Varför miss? (valfritt — hjälper kalibreringen)") || "";
+    setFeedback(b.dataset.sigmiss, "miss", note || null);
+  });
 }
 
 // ---- Reports & drafts ----
