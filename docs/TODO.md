@@ -26,8 +26,8 @@
 
 1. ~~Morgonbrief 07:30~~ **KLAR** — schemalagd; första briefen körs när
    workern är online (onsdag). Prompten för-digereras ur databasen.
-2. **Veckoretro (söndagar)** — Zeus utvärderar sin egen vecka (inkl. dina
-   👍/👎 på fynd), skriver lärdomar, föreslår förbättringar som skills.
+2. ~~Veckoretro~~ **KLAR** — söndagar 17:00; ärlig fyrsektionsretro med
+   kalibrering från dina 👍/👎; förbättringar föreslås som skills.
 3. **Kostnad per uppdrag** — tokens/kr per körning synligt i admin.
 4. **Videovärdering i scouten** — kräver YouTube-nyckeln ovan.
 5. ~~Pipeline-tavla~~ **KLAR (v1)** — Godkänn BUILD skapar kort; stegen
