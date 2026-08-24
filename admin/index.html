@@ -75,6 +75,7 @@
   .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.45);
     display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px;
     overflow-y: auto; z-index: 50; }
+  .modal-backdrop.hidden { display: none; } /* must beat .modal-backdrop's display:flex */
   .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
     width: 100%; max-width: 760px; padding: 20px; }
   .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
