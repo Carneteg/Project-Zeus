@@ -526,11 +526,20 @@ def build_weekly_digest(client):
         lines.append(f"(fynd kunde inte hämtas: {e})")
 
     try:
-        sk = (client.table("agent_skills").select("name, status").execute()).data or []
+        sk = (client.table("agent_skills")
+              .select("name, status, created_at").execute()).data or []
         by = {}
         for x in sk:
             by[x["status"]] = by.get(x["status"], 0) + 1
         lines.append("Skills: " + (", ".join(f"{k}: {v}" for k, v in sorted(by.items())) or "inga"))
+        # Approved skills with age, so the retro's gallring section has
+        # material to judge staleness on (Carsten's freshness-decay idea).
+        for x in sk:
+            if x.get("status") == "approved":
+                lines.append(
+                    f"- SKILL godkänd: {x['name'][:60]} "
+                    f"(sedan {str(x.get('created_at') or '')[:10]})"
+                )
     except Exception as e:
         lines.append(f"(skills kunde inte hämtas: {e})")
 
