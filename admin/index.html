@@ -723,7 +723,7 @@ async function loadSchedules() {
     <div class="row" style="justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border)">
       <div style="min-width:0">
         <b>${esc(s.name)}</b>
-        <span class="muted"> · ${esc(String(s.run_at).slice(0,5))} ${s.run_dow == null ? "varje dag" : esc(DOW[s.run_dow] || "?")}</span><br>
+        <span class="muted"> · ${esc(String(s.run_at).slice(0,5))} ${s.run_dom != null ? "den " + esc(String(s.run_dom)) + ":e varje månad" : s.run_dow == null ? "varje dag" : esc(DOW[s.run_dow] || "?")}</span><br>
         <span class="switch ${s.enabled?"on":"off"}">${s.enabled?"PÅ":"PAUSAD"}</span>
         <span class="muted" style="font-size:12px">${s.last_run_on ? " · senast köad " + esc(s.last_run_on) : " · aldrig körd än"}</span>
       </div>

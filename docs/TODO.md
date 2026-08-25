@@ -63,10 +63,12 @@ three-strike graduation (retro), skill-gallring med ålder. Principen
   i verklig drift. Ge 👍/👎 på fynden.
 - ~~Quick win: 🧠 Beslut-mall~~ **KLAR** — i admin nu.
 
-**Fas 2 — Token-optimering steg 3 (nästa vecka, efter mätning)**
-- Text-läge för research-uppdrag (ingen skärmdump; ~70–80 % på scouten).
-- Bildbantning för GUI-arbete. Modellnivåer (billig modell för rutinsteg)
-  SIST, med före/efter-siffror.
+**Fas 2 — Token-optimering steg 3**
+- ✅ **Text-läge BYGGT** — scout/brief/retro kör nu utan skärmdumpar
+  ([TEXTLÄGE]-markör i schemat; rollback = ta bort markören med en
+  SQL-rad). Väntat: ~70–80 % billigare + snabbare på ren kognition.
+- Kvar (efter mätning): bildbantning för GUI-arbete; modellnivåer SIST
+  med före/efter-siffror.
 
 **Fas 3 — L2 MINNE** ✅ **BYGGT** (aktiveras onsdag; kalibreras i drift)
 - agent_memory + remember-verktyg (mastermind-gatat) + injektion per
@@ -83,9 +85,10 @@ från och med nästa körning)
   djupt, tier 2 = skumma.
 
 **Fas 5 — Knowledge-lint + modellnivåer**
-- Månatlig hälsokoll över minne/skills/signaler: motsägelser, [STALE],
-  föräldralösa poster, luckor → rapport med föreslagna åtgärder.
-- Modellnivåer från Fas 2 utvärderas med mätardata.
+- ✅ **Knowledge-lint BYGGT** — körs den 1:a varje månad 16:00: granskar
+  hela kunskapsbasen (motsägelser, [STALE], föräldralöst, luckor) och
+  levererar en prioriterad åtgärdslista. Schemaläggaren fick månadsstöd.
+- Kvar: modellnivåer, utvärderas med mätardata.
 
 **Avstått, medvetet:** AI-röst/bias-hooks (finlir för textproduktion,
 inte vår flaskhals) · Whisper-transkript · multi-sessions-kö (N=1) ·

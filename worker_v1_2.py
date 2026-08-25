@@ -481,6 +481,11 @@ def usage_fields():
         return {}
 
 
+# Goal marker: tasks tagged [TEXTLÄGE] run WITHOUT screenshots — pure
+# cognition (research, brief, retro, lint) where vision adds cost but no
+# information. Rollback = remove the marker from the schedule's goal.
+TEXT_MODE_MARKER = "[TEXTLÄGE]"
+
 SOURCES_PLACEHOLDER = "{{KÄLLOR}}"
 
 
@@ -572,6 +577,66 @@ def build_weekly_digest(client):
     return "\n".join(lines)
 
 
+LINT_PLACEHOLDER = "{{KUNSKAPSLÄGE}}"
+
+
+def build_lint_digest(client):
+    """The whole knowledge base, compact, for the monthly lint: every
+    approved memory and skill (dated), recent signals, source registry."""
+    lines = ["", "=== KUNSKAPSLÄGE (hela kunskapsbasen, daterad) ==="]
+
+    try:
+        mems = (client.table("agent_memory")
+                .select("kind, content, project, status, created_at")
+                .in_("status", ["approved", "proposed"])
+                .order("created_at").limit(100).execute()).data or []
+        lines.append(f"Minnen ({len(mems)}):")
+        for m in mems:
+            lines.append(
+                f"- [{m['status']}/{m['kind']}"
+                + (f"/{m['project']}" if m.get("project") else "")
+                + f" {str(m['created_at'])[:10]}] {m['content'][:150]}"
+            )
+    except Exception as e:
+        lines.append(f"(minnen kunde inte hämtas: {e})")
+
+    try:
+        sk = (client.table("agent_skills")
+              .select("name, description, status, created_at")
+              .in_("status", ["approved", "proposed"])
+              .order("created_at").limit(50).execute()).data or []
+        lines.append(f"Skills ({len(sk)}):")
+        for x in sk:
+            lines.append(f"- [{x['status']} {str(x['created_at'])[:10]}] "
+                         f"{x['name'][:60]}: {(x.get('description') or '')[:100]}")
+    except Exception as e:
+        lines.append(f"(skills kunde inte hämtas: {e})")
+
+    try:
+        sigs = (client.table("agent_signals")
+                .select("topic, verdict, decision, feedback, observed_at")
+                .order("observed_at", desc=True).limit(40).execute()).data or []
+        lines.append(f"Signaler, senaste ({len(sigs)}):")
+        for x in sigs:
+            lines.append(f"- [{str(x['observed_at'])[:10]}] {x['topic'][:60]} "
+                         f"{x.get('verdict')}/{x.get('decision')}"
+                         + (f"/fb:{x['feedback']}" if x.get("feedback") else ""))
+    except Exception as e:
+        lines.append(f"(signaler kunde inte hämtas: {e})")
+
+    try:
+        src = (client.table("agent_sources")
+               .select("name, tier, active").execute()).data or []
+        lines.append("Källor: " + ", ".join(
+            f"{s['name']}(t{s['tier']}{'' if s['active'] else ',PAUSAD'})"
+            for s in src) if src else "Källor: inga")
+    except Exception as e:
+        lines.append(f"(källor kunde inte hämtas: {e})")
+
+    lines.append("=== SLUT KUNSKAPSLÄGE ===")
+    return "\n".join(lines)
+
+
 def run_task(client, worker_id, task, timeout_seconds):
     task_id = task["id"]
     goal = task["goal"]
@@ -594,6 +659,16 @@ def run_task(client, worker_id, task, timeout_seconds):
             goal = goal.replace(SOURCES_PLACEHOLDER, build_sources_text(client))
         except Exception as e:
             goal = goal.replace(SOURCES_PLACEHOLDER, f"(källregister otillgängligt: {e})")
+
+    if LINT_PLACEHOLDER in goal:
+        try:
+            goal = goal.replace(LINT_PLACEHOLDER, build_lint_digest(client))
+        except Exception as e:
+            goal = goal.replace(LINT_PLACEHOLDER, f"(kunskapsläge otillgängligt: {e})")
+
+    text_mode = TEXT_MODE_MARKER in goal
+    if text_mode:
+        print("  TEXT MODE: no screenshots this run (cheaper, faster).")
 
     set_task_status(client, task_id, {
         "status": "running", "started_at": now_iso()
@@ -727,6 +802,7 @@ def run_task(client, worker_id, task, timeout_seconds):
             signal_recorder=signal_recorder,
             memories=memories,
             memory_proposer=memory_proposer,
+            text_mode=text_mode,
         )
 
         status_map = {
