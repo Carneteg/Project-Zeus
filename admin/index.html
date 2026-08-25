@@ -163,6 +163,51 @@
     <p class="muted" style="margin-top:10px">Allt agenten skriver i docs/scouting, docs/research och docs/drafts laddas upp hit efter varje uppdrag — läsbart var du än är.</p>
   </div>
 
+  <div class="card" id="card-memory">
+    <h2>Minne</h2>
+    <div id="memory"><span class="muted">Laddar…</span></div>
+    <details style="margin-top:12px">
+      <summary class="muted" style="cursor:pointer">Lär Jarvis något (skrivs som godkänt minne direkt)</summary>
+      <div class="row" style="margin-top:10px">
+        <select id="memKind" style="font:inherit; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text)">
+          <option value="preference">Preferens</option>
+          <option value="decision">Beslut</option>
+          <option value="fact">Fakta</option>
+          <option value="lesson">Lärdom</option>
+          <option value="project_state">Projektläge</option>
+        </select>
+        <input id="memProject" type="text" placeholder="Projekt (valfritt, t.ex. nightfall)" style="max-width:220px" />
+      </div>
+      <div style="margin-top:8px">
+        <textarea id="memContent" rows="2" placeholder="Det Jarvis ska minnas…"></textarea>
+      </div>
+      <div class="row" style="margin-top:8px; justify-content:flex-end">
+        <button id="memAdd" class="primary">Spara minne</button>
+      </div>
+    </details>
+    <p class="muted" style="margin-top:10px">Agentens minnesförslag godkänns här; dina egna sparas direkt (du är masterminden). Godkända minnen injiceras daterade i framtida uppdrag — gamla omprövas i retron.</p>
+  </div>
+
+  <div class="card" id="card-sources">
+    <h2>Källor — scout</h2>
+    <div id="sources"><span class="muted">Laddar…</span></div>
+    <details style="margin-top:12px">
+      <summary class="muted" style="cursor:pointer">Ny källa</summary>
+      <div class="row" style="margin-top:10px">
+        <input id="srcName" type="text" placeholder="Namn" style="max-width:200px" />
+        <input id="srcUrl" type="text" placeholder="https://…" />
+        <select id="srcTier" style="font:inherit; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text)">
+          <option value="1">Tier 1 — läs djupt</option>
+          <option value="2">Tier 2 — skumma</option>
+        </select>
+      </div>
+      <div class="row" style="margin-top:8px; justify-content:flex-end">
+        <button id="srcAdd" class="primary">Lägg till</button>
+      </div>
+    </details>
+    <p class="muted" style="margin-top:10px">Scouten läser sina källor härifrån vid varje körning — lägg till eller pausa utan att röra prompten.</p>
+  </div>
+
   <div class="card" id="card-skills">
     <h2>Skills — mastermind</h2>
     <div id="skills"><span class="muted">Laddar…</span></div>
@@ -294,7 +339,118 @@ async function boot() {
 }
 
 // ---- Data ----
-async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills(), loadReports(), loadSignals(), loadAttention(), loadPipeline()]); }
+async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills(), loadReports(), loadSignals(), loadAttention(), loadPipeline(), loadMemory(), loadSources()]); }
+
+// ---- Memory (L2) ----
+const KIND_LABEL = { decision: "beslut", preference: "preferens", fact: "fakta", lesson: "lärdom", project_state: "projektläge" };
+
+async function loadMemory() {
+  const { data, error } = await sb.from("agent_memory")
+    .select("*").in("status", ["proposed", "approved"])
+    .order("created_at", { ascending: false }).limit(40);
+  const el = $("memory");
+  if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
+  const proposed = data.filter(m => m.status === "proposed");
+  const approved = data.filter(m => m.status === "approved");
+  let html = "";
+  if (proposed.length) {
+    html += proposed.map(m => `
+      <div class="card" style="margin:0 0 10px; background:var(--bg)">
+        <span class="chip st-waiting_approval">föreslaget minne</span>
+        <span class="chip">${esc(KIND_LABEL[m.kind] || m.kind)}</span>
+        ${m.project ? `<span class="chip">${esc(m.project)}</span>` : ""}
+        <div style="margin:6px 0">${esc(m.content)}</div>
+        <div class="row">
+          <button data-memapprove="${m.id}" class="primary">Godkänn</button>
+          <button data-memreject="${m.id}" class="danger">Avslå</button>
+        </div>
+      </div>`).join("");
+  } else {
+    html += `<span class="muted">Inga väntande minnesförslag.</span>`;
+  }
+  if (approved.length) {
+    html += `<div style="margin-top:12px"><span class="muted" style="font-size:12px; text-transform:uppercase; letter-spacing:.5px">Jarvis minns (${approved.length})</span></div>`;
+    html += approved.map(m => `
+      <div class="row" style="justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border)">
+        <div style="min-width:0; font-size:14px">
+          <span class="chip">${esc(KIND_LABEL[m.kind] || m.kind)}</span>${m.project ? ` <span class="chip">${esc(m.project)}</span>` : ""}
+          ${esc(m.content)} <span class="muted" style="font-size:12px">· ${String(m.created_at).slice(0, 10)}</span>
+        </div>
+        <button data-memarchive="${m.id}" style="flex:0 0 auto">Glöm</button>
+      </div>`).join("");
+  }
+  el.innerHTML = html;
+  const setStatus = async (id, status, msg) => {
+    const { error } = await sb.from("agent_memory")
+      .update({ status, decided_at: new Date().toISOString() }).eq("id", id);
+    toast(error ? ("Fel: " + error.message) : msg);
+    loadMemory();
+  };
+  el.querySelectorAll("button[data-memapprove]").forEach(b => b.onclick = () => setStatus(b.dataset.memapprove, "approved", "Minne godkänt — aktivt i nästa uppdrag."));
+  el.querySelectorAll("button[data-memreject]").forEach(b => b.onclick = () => setStatus(b.dataset.memreject, "rejected", "Förslag avslaget."));
+  el.querySelectorAll("button[data-memarchive]").forEach(b => b.onclick = () => setStatus(b.dataset.memarchive, "archived", "Minne arkiverat."));
+}
+
+$("memAdd").onclick = async () => {
+  const content = $("memContent").value.trim();
+  if (!content) { toast("Skriv vad Jarvis ska minnas."); return; }
+  const { error } = await sb.from("agent_memory").insert({
+    kind: $("memKind").value,
+    content,
+    project: $("memProject").value.trim() || null,
+    status: "approved",
+    decided_at: new Date().toISOString(),
+  });
+  if (error) { toast("Fel: " + error.message); return; }
+  $("memContent").value = "";
+  toast("Minne sparat — aktivt i nästa uppdrag.");
+  loadMemory();
+};
+
+// ---- Scout sources ----
+async function loadSources() {
+  const { data, error } = await sb.from("agent_sources")
+    .select("*").order("tier").order("name");
+  const el = $("sources");
+  if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
+  if (!data.length) { el.innerHTML = `<span class="muted">Inga källor — lägg till nedan.</span>`; return; }
+  el.innerHTML = data.map(s => `
+    <div class="row" style="justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border)">
+      <div style="min-width:0">
+        <b>${esc(s.name)}</b>
+        <span class="chip">tier ${esc(String(s.tier))}</span>
+        <span class="switch ${s.active ? "on" : "off"}" style="font-size:12px">${s.active ? "AKTIV" : "PAUSAD"}</span><br>
+        <span class="muted" style="font-size:12px">${esc(s.url)}</span>
+      </div>
+      <div class="row" style="gap:6px; flex:0 0 auto">
+        <button data-srctoggle="${s.id}" data-active="${s.active}">${s.active ? "Pausa" : "Aktivera"}</button>
+        <button data-srcdel="${s.id}" class="danger">Ta bort</button>
+      </div>
+    </div>`).join("");
+  el.querySelectorAll("button[data-srctoggle]").forEach(b => b.onclick = async () => {
+    const active = b.dataset.active !== "true";
+    const { error } = await sb.from("agent_sources").update({ active }).eq("id", b.dataset.srctoggle);
+    toast(error ? ("Fel: " + error.message) : (active ? "Källa aktiverad." : "Källa pausad."));
+    loadSources();
+  });
+  el.querySelectorAll("button[data-srcdel]").forEach(b => b.onclick = async () => {
+    if (!confirm("Ta bort källan permanent?")) return;
+    const { error } = await sb.from("agent_sources").delete().eq("id", b.dataset.srcdel);
+    toast(error ? ("Fel: " + error.message) : "Källa borttagen.");
+    loadSources();
+  });
+}
+
+$("srcAdd").onclick = async () => {
+  const name = $("srcName").value.trim();
+  const url = $("srcUrl").value.trim();
+  if (!name || !/^https?:\/\//i.test(url)) { toast("Namn + giltig http(s)-URL krävs."); return; }
+  const { error } = await sb.from("agent_sources").insert({ name, url, tier: parseInt($("srcTier").value, 10) });
+  if (error) { toast("Fel: " + error.message); return; }
+  $("srcName").value = ""; $("srcUrl").value = "";
+  toast("Källa tillagd — med i nästa scout-körning.");
+  loadSources();
+};
 
 // ---- Pipeline (idé -> säljer) ----
 const STAGES = ["idé", "blueprint", "godkänd", "bygge", "test", "redo", "skeppad", "säljer"];
@@ -671,6 +827,8 @@ const TEMPLATES = [
     text: "I repot: [BESKRIV ÄNDRINGEN]. Läs relevanta filer först, gör ändringen, och sammanfatta diffen. Committa eller pusha inte utan mitt godkännande." },
   { label: "✉️ Svarsutkast",
     text: "Skriv ett UTKAST till svar på följande meddelande: [KLISTRA IN]. Skicka aldrig — leverera bara utkastet." },
+  { label: "🧠 Beslut",
+    text: "Hjälp mig fatta ett beslut: [FRÅGAN]. Gör i ordning: (1) klargör vad som faktiskt avgörs och vad som INTE avgörs nu, (2) lista alternativen med för/emot, (3) tvinga fram det starkaste MOTARGUMENTET mot din egen rekommendation, (4) ge en rak rekommendation med en mening varför. Avsluta ALLTID med exakt en status: BESLUTAT (beslutet i en mening), PARKERAT (vad som saknas för att besluta) eller BEHÖVER PERSON (vem och varför). Spara underlaget med write_file till docs/drafts/beslut-<kort namn>.md. Posta eller skicka ingenting." },
   { label: "🎯 Värdera fynd",
     text: "Värdera följande fynd/idé: [BESKRIV VAD DET ÄR — produkt, video, länk + vad som visas]. Researcha vid behov mer om det på nätet. Bedöm mot tre kriterier: (1) Sannolikhet att det går att bygga med våra verktyg, 0–100 procent, med största tekniska risken. (2) Effort för första säljbara version: S = dagar, M = 1–2 veckor, L = mer. (3) Business potential: låg/medel/hög med vem som betalar, prisnivå och distributionsväg. Verdict: BUILD, WATCH eller SKIP. Vid BUILD: skriv blueprint (målgrupp, MVP-scope, intäktsmodell, första kanal). Spara rapporten med write_file till docs/scouting/varderat-<kort namn>.md. Posta eller skicka ingenting." },
 ];

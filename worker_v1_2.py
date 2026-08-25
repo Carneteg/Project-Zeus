@@ -481,6 +481,31 @@ def usage_fields():
         return {}
 
 
+SOURCES_PLACEHOLDER = "{{KÄLLOR}}"
+
+
+def build_sources_text(client):
+    """Active scout sources from the registry (admin-managed), by tier."""
+    rows = (
+        client.table("agent_sources")
+        .select("name, url, tier").eq("active", True)
+        .order("tier").order("name").execute()
+    ).data or []
+    if not rows:
+        return ("(Inga aktiva källor i registret — be ägaren lägga till "
+                "källor i admin.)")
+    t1 = [r for r in rows if r["tier"] == 1]
+    t2 = [r for r in rows if r["tier"] == 2]
+    parts = []
+    if t1:
+        parts.append("Läs DJUPT (tier 1): "
+                     + "; ".join(f"{r['name']} ({r['url']})" for r in t1))
+    if t2:
+        parts.append("SKUMMA (tier 2): "
+                     + "; ".join(f"{r['name']} ({r['url']})" for r in t2))
+    return " ".join(parts)
+
+
 WEEKLY_PLACEHOLDER = "{{VECKOLÄGE}}"
 
 
@@ -564,6 +589,12 @@ def run_task(client, worker_id, task, timeout_seconds):
         except Exception as e:
             goal = goal.replace(WEEKLY_PLACEHOLDER, f"(veckoläge otillgängligt: {e})")
 
+    if SOURCES_PLACEHOLDER in goal:
+        try:
+            goal = goal.replace(SOURCES_PLACEHOLDER, build_sources_text(client))
+        except Exception as e:
+            goal = goal.replace(SOURCES_PLACEHOLDER, f"(källregister otillgängligt: {e})")
+
     set_task_status(client, task_id, {
         "status": "running", "started_at": now_iso()
     })
@@ -600,6 +631,43 @@ def run_task(client, worker_id, task, timeout_seconds):
             print(f"  Loaded {len(skills)} approved skill(s).")
     except Exception as e:
         print(f"[warn] failed to load skills: {e}")
+
+    # Owner-approved memories, injected as dated guidance (L2).
+    memories = []
+    try:
+        mrows = (
+            client.table("agent_memory")
+            .select("kind, content, project, created_at")
+            .eq("status", "approved")
+            .order("created_at", desc=True).limit(40).execute()
+        )
+        memories = mrows.data or []
+        if memories:
+            print(f"  Loaded {len(memories)} approved memory(ies).")
+    except Exception as e:
+        print(f"[warn] failed to load memories: {e}")
+
+    # Memory proposals land as status='proposed' for the owner's review.
+    def memory_proposer(kind, content, project):
+        client.table("agent_memory").insert({
+            "kind": str(kind)[:30],
+            "content": str(content)[:2000],
+            "project": (str(project)[:100] or None),
+            "source_task": task_id,
+            "status": "proposed",
+        }).execute()
+        log_db_event(
+            client, "memory_proposed",
+            {"kind": str(kind)[:30], "content": str(content)[:150]},
+            task_id=task_id, worker_id=worker_id
+        )
+        return {
+            "success": True,
+            "message": (
+                "Memory proposal recorded for the owner's review. NOT "
+                "active yet; continue without assuming it."
+            ),
+        }
 
     # Mastermind channel: the agent may PROPOSE a skill; it lands here as
     # status='proposed' and does nothing until the owner approves in admin.
@@ -657,6 +725,8 @@ def run_task(client, worker_id, task, timeout_seconds):
             skills=skills,
             skill_proposer=skill_proposer,
             signal_recorder=signal_recorder,
+            memories=memories,
+            memory_proposer=memory_proposer,
         )
 
         status_map = {

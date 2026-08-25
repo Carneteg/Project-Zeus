@@ -61,15 +61,14 @@ three-strike graduation (retro), skill-gallring med ålder. Principen
 - Starta workern (ett dubbelklick) → första scout/brief/retro-varven.
 - Läs kostnadsmätaren → baslinje kr per scout/brief. Fixa det som skaver
   i verklig drift. Ge 👍/👎 på fynden.
-- Quick win: 🧠 "Beslut"-mall i admin (à la Carstens /think): tvingar
-  motargument, slutar i beslutat/parkerat/behöver-person.
+- ~~Quick win: 🧠 Beslut-mall~~ **KLAR** — i admin nu.
 
 **Fas 2 — Token-optimering steg 3 (nästa vecka, efter mätning)**
 - Text-läge för research-uppdrag (ingen skärmdump; ~70–80 % på scouten).
 - Bildbantning för GUI-arbete. Modellnivåer (billig modell för rutinsteg)
   SIST, med före/efter-siffror.
 
-**Fas 3 — L2 MINNE (största Carsten-adoptionen = hans Context Hub)**
+**Fas 3 — L2 MINNE** ✅ **BYGGT** (aktiveras onsdag; kalibreras i drift)
 - agent_memory + remember-verktyg (mastermind-gatat) + injektion per
   uppdrag + admin-kort "Minne".
 - NYTT från Carsten: "Lär Jarvis"-ruta i admin (ägaren skriver minnen
@@ -77,7 +76,8 @@ three-strike graduation (retro), skill-gallring med ålder. Principen
   ([STALE]-åldring; retron omprövar gamla minnen).
 - Klart när: Jarvis refererar korrekt till ett tidigare beslut oombedd.
 
-**Fas 4 — Källregister (Carstens YAML-register, vår tappning)**
+**Fas 4 — Källregister** ✅ **BYGGT** (live i admin nu; scouten läser det
+från och med nästa körning)
 - agent_sources-tabell (namn, url, tier 1/2, aktiv) + admin-kort, så
   scout-källor läggs till/pausas utan att röra prompten. Tier 1 = läs
   djupt, tier 2 = skumma.
