@@ -86,6 +86,11 @@ kostnad — utan att ägaren behöver mata honom.
    senaste + viktade), som dagens skills-injektion.
 4. Admin-kort "Minne": läs, godkänn, redigera, glöm. Ägaren ser alltid vad
    Jarvis minns — och kan radera.
+5. *(Adopterat från kollegans PM-OS, 2026-08-24:)* **"Lär Jarvis"-ruta** i
+   admin — ägaren skriver minnen direkt utan förslagssteg (ägaren ÄR
+   masterminden), och **färskhetsdatum** på varje minne: gamla minnen på
+   levande ämnen märks [STALE] och omprövas i retron i stället för att
+   citeras som färska.
 
 **Grind:** minnen är prompt-vägledning, aldrig auktoritet; kan inte sänka
 klassningar. Ägaren kurerar.

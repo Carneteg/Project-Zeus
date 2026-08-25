@@ -51,6 +51,48 @@ räcker (update.bat behövs inte separat längre).*
 - [ ] **Steg 3 (efter mätning):** text-läge för research-uppdrag (ingen
   skärmdump; ~70–80 % på scouten) → bildbantning → modellnivåer sist.
 
+## Roadmap v2 — adoptioner från Carstens PM-OS + nästa varv
+
+*Triage gjord 2026-08-24. Redan infört: brutal review-grind (scout),
+three-strike graduation (retro), skill-gallring med ålder. Principen
+"äg ett ögonblick, inte en uppgift" styr admin-mallarna framåt.*
+
+**Fas 1 — Drift & baslinje (onsdag–fredag)**
+- Starta workern (ett dubbelklick) → första scout/brief/retro-varven.
+- Läs kostnadsmätaren → baslinje kr per scout/brief. Fixa det som skaver
+  i verklig drift. Ge 👍/👎 på fynden.
+- Quick win: 🧠 "Beslut"-mall i admin (à la Carstens /think): tvingar
+  motargument, slutar i beslutat/parkerat/behöver-person.
+
+**Fas 2 — Token-optimering steg 3 (nästa vecka, efter mätning)**
+- Text-läge för research-uppdrag (ingen skärmdump; ~70–80 % på scouten).
+- Bildbantning för GUI-arbete. Modellnivåer (billig modell för rutinsteg)
+  SIST, med före/efter-siffror.
+
+**Fas 3 — L2 MINNE (största Carsten-adoptionen = hans Context Hub)**
+- agent_memory + remember-verktyg (mastermind-gatat) + injektion per
+  uppdrag + admin-kort "Minne".
+- NYTT från Carsten: "Lär Jarvis"-ruta i admin (ägaren skriver minnen
+  direkt — ägaren ÄR masterminden) och färskhetsdatum på varje minne
+  ([STALE]-åldring; retron omprövar gamla minnen).
+- Klart när: Jarvis refererar korrekt till ett tidigare beslut oombedd.
+
+**Fas 4 — Källregister (Carstens YAML-register, vår tappning)**
+- agent_sources-tabell (namn, url, tier 1/2, aktiv) + admin-kort, så
+  scout-källor läggs till/pausas utan att röra prompten. Tier 1 = läs
+  djupt, tier 2 = skumma.
+
+**Fas 5 — Knowledge-lint + modellnivåer**
+- Månatlig hälsokoll över minne/skills/signaler: motsägelser, [STALE],
+  föräldralösa poster, luckor → rapport med föreslagna åtgärder.
+- Modellnivåer från Fas 2 utvärderas med mätardata.
+
+**Avstått, medvetet:** AI-röst/bias-hooks (finlir för textproduktion,
+inte vår flaskhals) · Whisper-transkript · multi-sessions-kö (N=1) ·
+Obsidian (admin-rapporterna täcker det) · jobb-varianten för Customer
+Care (byggs i JOBB-Claude med företagets connectors — aldrig i Zeus,
+per chartern om kunddata).
+
 ## Parkerat (medvetet)
 
 - AI growth system som tjänst — villkorad BUILD; aktiveras efter 2 veckors
