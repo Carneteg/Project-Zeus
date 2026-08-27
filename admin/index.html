@@ -162,7 +162,7 @@
       </ul>
       <p class="muted" style="margin:8px 0 0; font-size:13px">Stegen flyttas bara av dig, aldrig av Zeus. Kortet ska visa var det faktiskt står — inte var du hoppas att det står.</p>
     </details>
-    <p class="muted" style="margin-top:10px">Varje godkänt BUILD-fynd blir ett kort här. Detta är fabrikens genomströmning — måttet som räknas.</p>
+    <p class="muted" style="margin-top:10px">Varje godkänt BUILD-fynd blir ett kort här. <b>Ta fram blueprint</b> köar en byggspec du kan läsa; <b>Köa bygguppdrag</b> dyker upp när specen finns och sätter agenten i arbete under <code>products/</code>. Agenten deployar inget, skapar inga konton och committar inte — du granskar efteråt. Detta är fabrikens genomströmning — måttet som räknas.</p>
   </div>
 
   <div class="card" id="card-signals">
@@ -490,9 +490,70 @@ const STAGE_HELP = {
   "säljer": "En betalande kund. Först här har det tjänat pengar.",
 };
 
+// A card's blueprint lives at a path derived from its name, so the build
+// button can ask one question the owner cares about: does the blueprint
+// actually exist yet, or is it still being written?
+function slugify(name) {
+  return (name || "kort").toLowerCase()
+    .replace(/[åäàá]/g, "a").replace(/[öø]/g, "o").replace(/[éèê]/g, "e")
+    .replace(/[^a-z0-9]+/g, "-").slice(0, 60).replace(/^-+|-+$/g, "")
+    || "kort";
+}
+
+function blueprintPathFor(p) {
+  return p.blueprint_path || `docs/blueprints/${slugify(p.name)}.md`;
+}
+
+// The blueprint task: turn a paragraph of find into a spec someone could
+// build from. Text only — it writes one file and nothing else.
+function blueprintGoal(p, sig) {
+  const path = blueprintPathFor(p);
+  const bits = [];
+  if (sig) {
+    bits.push(`Bedömning från scouten: ${sig.prob_build ?? "?"}% byggbart, effort ${sig.effort || "?"}, potential ${sig.potential || "?"}, verdict ${sig.verdict || "?"}.`);
+    if (sig.edge) bits.push(`Vår edge enligt scouten: ${sig.edge}`);
+    if (sig.summary) bits.push(`Sammanfattning: ${sig.summary}`);
+    if (sig.url) bits.push(`Källa: ${sig.url}`);
+    if (sig.report_path) bits.push(`Läs även rapporten ${sig.report_path} med read_file innan du skriver — den innehåller motargumentet.`);
+  }
+  return `[TEXTLÄGE] Skriv en BYGGSPEC (blueprint) för det godkända fyndet: "${p.name}".
+
+${bits.join("\n")}
+
+Skriv INGEN kod i detta uppdrag. Du skriver en spec som någon ska kunna bygga efter. Den ska besvara, i denna ordning och på svenska:
+1. VAD VI BYGGER FÖRST — den minsta version som gör något faktiskt användbart. Inte hela produkten. En mening som börjar "Version 1 gör exakt detta:".
+2. FILER — exakt vilka filer och mappar som skapas, alla under products/${slugify(p.name)}/. Ange filnamn och vad varje fil ansvarar för.
+3. KLART BETYDER — hur vi konkret vet att det fungerar: vad man kör, vad man ser, vilket testfall som ska passera. Skriv det så att det går att kontrollera utan att lita på någons ord.
+4. VAD V1 INTE GÖR — medvetet bortvalt, så att bygget inte svämmar över.
+5. BEROENDEN — vilka nycklar, konton eller tjänster som skulle krävas, och vilka vi redan har. Räkna med att bygget INTE får deploya, registrera konton, ta betalt eller kosta pengar.
+6. STÖRSTA TEKNISKA RISKEN och hur v1 provar just den tidigt, inte sist.
+7. FÖRSTA SÄLJBARA STEGET efter prototypen — vad som skulle behöva hända för att någon ska betala, och vem den någon är.
+
+Var konkret och kortfattad; hellre en spec som går att bygga än en som låter imponerande. Spara med write_file till ${path} och avsluta med finish_task vars summary är max 5 rader: vad v1 blir, vad klart betyder, och största risken. Posta eller skicka ingenting.`;
+}
+
+// The build task: implement the spec, milestone one, inside the repo.
+function buildGoal(p) {
+  const slug = slugify(p.name);
+  return `Bygg enligt blueprinten i ${blueprintPathFor(p)} för "${p.name}".
+
+Läs blueprinten först med read_file. Implementera MILSTOLPE 1 — den version som blueprinten beskriver under "VAD VI BYGGER FÖRST", inget mer. Skriv koden med write_file under products/${slug}/ och lägg en README.md där som säger vad det är, hur man kör det, och vad som ännu inte finns.
+
+Regler för detta bygge:
+- Bygg bara det blueprinten kallar version 1. Ser du något som borde göras sedan: skriv det i README under "Nästa steg", bygg det inte.
+- Installera ingenting, deploya ingenting, registrera inga konton, ta inte betalt, och gör inga nätverksanrop som kostar pengar.
+- Posta, skicka eller publicera ingenting. Gör ingen git commit och ingen push — ägaren granskar innan något sådant sker.
+- Kan du inte uppfylla ett krav i blueprinten: bygg resten färdigt och skriv tydligt i README vad som inte gick och varför. Låtsas aldrig att något fungerar.
+
+Avsluta med finish_task vars summary är max 6 rader: vilka filer du skapade, hur man kör det, vad som är verifierat att fungera, och vad som återstår.`;
+}
+
 async function loadPipeline() {
-  const { data, error } = await sb.from("agent_pipeline")
-    .select("*").order("updated_at", { ascending: false }).limit(30);
+  const [{ data, error }, reportsRes] = await Promise.all([
+    sb.from("agent_pipeline").select("*").order("updated_at", { ascending: false }).limit(30),
+    sb.from("agent_reports").select("path"),
+  ]);
+  const havePaths = new Set((reportsRes.data || []).map(r => r.path));
   const el = $("pipeline");
   if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
   if (!data.length) { el.innerHTML = `<span class="muted">Tomt än — godkänn ett BUILD-fynd nedan så landar det här.</span>`; return; }
@@ -503,14 +564,34 @@ async function loadPipeline() {
     const trail = STAGES.map((st, i) =>
       `<span class="chip" title="${esc(STAGE_HELP[st] || "")}" style="${i === idx ? "background:var(--accent); color:var(--accent-text);" : i < idx ? "opacity:.55;" : "opacity:.25;"}">${esc(st)}</span>`
     ).join(" ");
+    const bpPath = blueprintPathFor(p);
+    const bpExists = havePaths.has(bpPath);
+    const bpQueued = !!p.blueprint_task_id;
+    const built = !!p.build_task_id;
+    // The two actions that actually move work forward, offered in order and
+    // never both at once: a blueprint must exist and be read before code.
+    let action = "";
+    if (!bpQueued && !bpExists) {
+      action = `<button data-pipeblueprint="${p.id}" class="primary">Ta fram blueprint</button>`;
+    } else if (!bpExists) {
+      action = `<span class="chip st-running">blueprint skrivs…</span>`;
+    } else if (!built) {
+      action = `<button data-pipebuild="${p.id}" class="primary">Köa bygguppdrag</button>`;
+    } else {
+      action = `<span class="chip st-completed">bygge köat</span>`;
+    }
     return `<div class="card" style="margin:0 0 10px; background:var(--bg)">
       <div class="row" style="justify-content:space-between; align-items:flex-start; flex-wrap:wrap">
         <b>${esc(p.name)}</b>
         <div class="row" style="gap:6px; flex:0 0 auto">
           ${prevStage ? `<button data-pipeback="${p.id}" data-prev="${esc(prevStage)}" title="Flytta tillbaka ett steg">← ${esc(prevStage)}</button>` : ""}
-          ${nextStage ? `<button data-pipeadv="${p.id}" data-next="${esc(nextStage)}" class="primary">→ ${esc(nextStage)}</button>` : ""}
+          ${nextStage ? `<button data-pipeadv="${p.id}" data-next="${esc(nextStage)}">→ ${esc(nextStage)}</button>` : ""}
           <button data-pipedel="${p.id}" class="danger">Ta bort</button>
         </div>
+      </div>
+      <div class="row" style="margin:8px 0; gap:8px; flex-wrap:wrap">
+        ${action}
+        ${bpExists ? `<button class="link" data-pipebpread="${esc(bpPath)}" style="padding:0; font-size:13px">Läs blueprinten →</button>` : ""}
       </div>
       <div style="margin:6px 0; font-size:12px; line-height:2">${trail}</div>
       <div class="muted" style="margin:0 0 8px; font-size:13px">${esc(STAGE_HELP[p.stage] || "")}</div>
@@ -526,6 +607,48 @@ async function loadPipeline() {
     toast(error ? ("Fel: " + error.message) : `Flyttad till ${b.dataset.next}.`);
     loadPipeline();
   });
+  el.querySelectorAll("button[data-pipebpread]").forEach(b => b.onclick = () =>
+    openReportByPath(b.dataset.pipebpread));
+
+  el.querySelectorAll("button[data-pipeblueprint]").forEach(b => b.onclick = async () => {
+    const card = data.find(x => x.id === b.dataset.pipeblueprint);
+    if (!card) return;
+    b.disabled = true;
+    let sig = null;
+    if (card.signal_id) {
+      const r = await sb.from("agent_signals").select("*").eq("id", card.signal_id).maybeSingle();
+      sig = r.data || null;
+    }
+    const path = blueprintPathFor(card);
+    const { data: task, error } = await sb.from("agent_tasks")
+      .insert({ goal: blueprintGoal(card, sig), status: "pending" }).select("id").single();
+    if (error) { b.disabled = false; toast("Fel: " + error.message); return; }
+    await sb.from("agent_pipeline").update({
+      blueprint_path: path, blueprint_task_id: task.id, stage: "blueprint",
+      next_action: "Läs blueprinten och köa bygget om den håller",
+      updated_at: new Date().toISOString(),
+    }).eq("id", card.id);
+    toast("Blueprint köad — workern skriver den härnäst.");
+    loadPipeline(); loadTasks();
+  });
+
+  el.querySelectorAll("button[data-pipebuild]").forEach(b => b.onclick = async () => {
+    const card = data.find(x => x.id === b.dataset.pipebuild);
+    if (!card) return;
+    if (!confirm("Köa bygguppdraget?\n\nAgenten skriver kod under products/ enligt blueprinten. Den deployar inget, skapar inga konton och committar inte — du granskar efteråt.\n\nLäs blueprinten först om du inte gjort det.")) return;
+    b.disabled = true;
+    const { data: task, error } = await sb.from("agent_tasks")
+      .insert({ goal: buildGoal(card), status: "pending" }).select("id").single();
+    if (error) { b.disabled = false; toast("Fel: " + error.message); return; }
+    await sb.from("agent_pipeline").update({
+      build_task_id: task.id, stage: "bygge",
+      next_action: "Granska koden under products/ när bygget är klart",
+      updated_at: new Date().toISOString(),
+    }).eq("id", card.id);
+    toast("Bygguppdrag köat — kortet står nu på bygge.");
+    loadPipeline(); loadTasks();
+  });
+
   el.querySelectorAll("button[data-pipeback]").forEach(b => b.onclick = async () => {
     const { error } = await sb.from("agent_pipeline")
       .update({ stage: b.dataset.prev, updated_at: new Date().toISOString() }).eq("id", b.dataset.pipeback);
