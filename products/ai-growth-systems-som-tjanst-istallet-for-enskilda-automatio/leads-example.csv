@@ -1,0 +1,13 @@
+company,contact_name,email,city,niche,employees,marketing_maturity,growth_signal,pain_points,specialty
+Sifferkraft Redovisning,Anna Berg,anna@sifferkraft.se,Stockholm,local accounting firm,9,low,hiring,"follow-up; content; spreadsheet",e-commerce accounting
+KlarKoll Byrå,Erik Lund,erik@klarkoll.se,Göteborg,local accounting firm,14,medium,new service,"uppföljning; crm",SME bookkeeping
+Nordtal Revision,Sara Holm,sara@nordtal.se,Malmö,local accounting firm,7,low,event,"content; follow-up",startup finance
+VäxtPartner Ekonomi,Johan Ek,johan@vaxtpartner.se,Uppsala,local accounting firm,5,medium,expanding,"uppföljning; spreadsheet",growth advisory
+Balanshjälpen,Elin Sjö,elin@balanshjalpen.se,Västerås,local accounting firm,11,low,hiring,"content; crm; follow-up",payroll
+Trygg Siffra,Mikael Roos,mikael@tryggsiffra.se,Örebro,local accounting firm,6,medium,webinar,"uppföljning; content",local SMB accounting
+Bokslut Direkt,Karin Nilsson,karin@bokslutdirekt.se,Linköping,local accounting firm,13,high,new service,"crm; content",annual accounts
+EkonomiNära,Per Sten,per@ekonominara.se,Helsingborg,local accounting firm,4,low,expanding,"follow-up; spreadsheet",family business accounting
+MicroFix Bokföring,Lisa Tran,lisa@microfix.se,Sundsvall,local accounting firm,2,low,hiring,"follow-up; content",solo bookkeeping
+RetailBoost Agency,Oskar Ny,oskar@retailboost.se,Stockholm,marketing agency,12,medium,hiring,"content; crm",retail marketing
+SignalRätt Redovisning,,kontakt@signalratt.se,Jönköping,local accounting firm,8,low,event,"uppföljning; content",contractor accounting
+Fjällbokförarna,Malin Ås,malin@fjallbok.se,Östersund,local accounting firm,10,medium,stale,"crm; spreadsheet",tourism accounting

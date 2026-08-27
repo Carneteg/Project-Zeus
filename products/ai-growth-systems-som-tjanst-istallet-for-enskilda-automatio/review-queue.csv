@@ -1,0 +1,85 @@
+company,contact_name,email,city,niche,employees,marketing_maturity,growth_signal,pain_points,specialty,score,reason_summary,rejection_reason,followup_draft,content_draft,status,never_auto_approve
+Sifferkraft Redovisning,Anna Berg,anna@sifferkraft.se,Stockholm,local accounting firm,9,low,hiring,follow-up; content; spreadsheet,e-commerce accounting,100,Matchar vald nisch: lokal redovisningsbyrå. Har tillräcklig storlek för strukturerad uppföljning. Låg marknadsmognad tyder på stort behov av systemstöd. Färsk signal upptäckt: hiring.,,"Hej Anna Berg,
+
+Jag såg signalen 'hiring' hos Sifferkraft Redovisning och noterade också att ni nämnt follow-up; content; spreadsheet. Vi testar just nu ett enkelt AI-stött arbetssätt för att prioritera leads, skapa uppföljningsutkast och hålla allt i mänsklig granskningskö för lokala redovisningsbyråer som vill få bättre struktur utan att tappa kontrollen.
+
+Om det är relevant kan jag visa ett kort exempel på hur en granskningskö skulle kunna se ut för er.
+
+Allt gott,
+Zeus prototyp","Rubrik: 3 sätt för en lokal byrå inom e-commerce accounting att minska tapp mellan första intresse och bokat möte
+Vinkel: Visa hur manuella steg kring follow-up; content; spreadsheet skapar läckage och hur en enkel granskningskö kan ge bättre struktur.
+CTA: Bjud in till manuell genomgång av prioriterade leads innan något skickas.",Väntar på godkännande,V1 får aldrig auto-godkänna eller skicka något.; Alla leads och utkast kräver mänsklig granskning före användning.
+KlarKoll Byrå,Erik Lund,erik@klarkoll.se,Göteborg,local accounting firm,14,medium,new service,uppföljning; crm,SME bookkeeping,100,Matchar vald nisch: lokal redovisningsbyrå. Har teamstorlek som kan bära ett återkommande arbetssätt. Viss marknadsstruktur finns redan att bygga vidare på. Färsk signal upptäckt: new service.,,"Hej Erik Lund,
+
+Jag såg signalen 'new service' hos KlarKoll Byrå och noterade också att ni nämnt uppföljning; crm. Vi testar just nu ett enkelt AI-stött arbetssätt för att prioritera leads, skapa uppföljningsutkast och hålla allt i mänsklig granskningskö för lokala redovisningsbyråer som vill få bättre struktur utan att tappa kontrollen.
+
+Om det är relevant kan jag visa ett kort exempel på hur en granskningskö skulle kunna se ut för er.
+
+Allt gott,
+Zeus prototyp","Rubrik: 3 sätt för en lokal byrå inom SME bookkeeping att minska tapp mellan första intresse och bokat möte
+Vinkel: Visa hur manuella steg kring uppföljning; crm skapar läckage och hur en enkel granskningskö kan ge bättre struktur.
+CTA: Bjud in till manuell genomgång av prioriterade leads innan något skickas.",Väntar på godkännande,V1 får aldrig auto-godkänna eller skicka något.; Alla leads och utkast kräver mänsklig granskning före användning.
+Nordtal Revision,Sara Holm,sara@nordtal.se,Malmö,local accounting firm,7,low,event,content; follow-up,startup finance,100,Matchar vald nisch: lokal redovisningsbyrå. Har tillräcklig storlek för strukturerad uppföljning. Låg marknadsmognad tyder på stort behov av systemstöd. Färsk signal upptäckt: event.,,"Hej Sara Holm,
+
+Jag såg signalen 'event' hos Nordtal Revision och noterade också att ni nämnt content; follow-up. Vi testar just nu ett enkelt AI-stött arbetssätt för att prioritera leads, skapa uppföljningsutkast och hålla allt i mänsklig granskningskö för lokala redovisningsbyråer som vill få bättre struktur utan att tappa kontrollen.
+
+Om det är relevant kan jag visa ett kort exempel på hur en granskningskö skulle kunna se ut för er.
+
+Allt gott,
+Zeus prototyp","Rubrik: 3 sätt för en lokal byrå inom startup finance att minska tapp mellan första intresse och bokat möte
+Vinkel: Visa hur manuella steg kring content; follow-up skapar läckage och hur en enkel granskningskö kan ge bättre struktur.
+CTA: Bjud in till manuell genomgång av prioriterade leads innan något skickas.",Väntar på godkännande,V1 får aldrig auto-godkänna eller skicka något.; Alla leads och utkast kräver mänsklig granskning före användning.
+VäxtPartner Ekonomi,Johan Ek,johan@vaxtpartner.se,Uppsala,local accounting firm,5,medium,expanding,uppföljning; spreadsheet,growth advisory,88,Matchar vald nisch: lokal redovisningsbyrå. Litet men möjligt team för pilot. Viss marknadsstruktur finns redan att bygga vidare på. Färsk signal upptäckt: expanding.,,"Hej Johan Ek,
+
+Jag såg signalen 'expanding' hos VäxtPartner Ekonomi och noterade också att ni nämnt uppföljning; spreadsheet. Vi testar just nu ett enkelt AI-stött arbetssätt för att prioritera leads, skapa uppföljningsutkast och hålla allt i mänsklig granskningskö för lokala redovisningsbyråer som vill få bättre struktur utan att tappa kontrollen.
+
+Om det är relevant kan jag visa ett kort exempel på hur en granskningskö skulle kunna se ut för er.
+
+Allt gott,
+Zeus prototyp","Rubrik: 3 sätt för en lokal byrå inom growth advisory att minska tapp mellan första intresse och bokat möte
+Vinkel: Visa hur manuella steg kring uppföljning; spreadsheet skapar läckage och hur en enkel granskningskö kan ge bättre struktur.
+CTA: Bjud in till manuell genomgång av prioriterade leads innan något skickas.",Väntar på godkännande,V1 får aldrig auto-godkänna eller skicka något.; Alla leads och utkast kräver mänsklig granskning före användning.
+Balanshjälpen,Elin Sjö,elin@balanshjalpen.se,Västerås,local accounting firm,11,low,hiring,content; crm; follow-up,payroll,100,Matchar vald nisch: lokal redovisningsbyrå. Har tillräcklig storlek för strukturerad uppföljning. Låg marknadsmognad tyder på stort behov av systemstöd. Färsk signal upptäckt: hiring.,,"Hej Elin Sjö,
+
+Jag såg signalen 'hiring' hos Balanshjälpen och noterade också att ni nämnt content; crm; follow-up. Vi testar just nu ett enkelt AI-stött arbetssätt för att prioritera leads, skapa uppföljningsutkast och hålla allt i mänsklig granskningskö för lokala redovisningsbyråer som vill få bättre struktur utan att tappa kontrollen.
+
+Om det är relevant kan jag visa ett kort exempel på hur en granskningskö skulle kunna se ut för er.
+
+Allt gott,
+Zeus prototyp","Rubrik: 3 sätt för en lokal byrå inom payroll att minska tapp mellan första intresse och bokat möte
+Vinkel: Visa hur manuella steg kring content; crm; follow-up skapar läckage och hur en enkel granskningskö kan ge bättre struktur.
+CTA: Bjud in till manuell genomgång av prioriterade leads innan något skickas.",Väntar på godkännande,V1 får aldrig auto-godkänna eller skicka något.; Alla leads och utkast kräver mänsklig granskning före användning.
+Trygg Siffra,Mikael Roos,mikael@tryggsiffra.se,Örebro,local accounting firm,6,medium,webinar,uppföljning; content,local SMB accounting,83,Matchar vald nisch: lokal redovisningsbyrå. Har tillräcklig storlek för strukturerad uppföljning. Viss marknadsstruktur finns redan att bygga vidare på. Viss aktivitet upptäckt: webinar.,,"Hej Mikael Roos,
+
+Jag såg signalen 'webinar' hos Trygg Siffra och noterade också att ni nämnt uppföljning; content. Vi testar just nu ett enkelt AI-stött arbetssätt för att prioritera leads, skapa uppföljningsutkast och hålla allt i mänsklig granskningskö för lokala redovisningsbyråer som vill få bättre struktur utan att tappa kontrollen.
+
+Om det är relevant kan jag visa ett kort exempel på hur en granskningskö skulle kunna se ut för er.
+
+Allt gott,
+Zeus prototyp","Rubrik: 3 sätt för en lokal byrå inom local SMB accounting att minska tapp mellan första intresse och bokat möte
+Vinkel: Visa hur manuella steg kring uppföljning; content skapar läckage och hur en enkel granskningskö kan ge bättre struktur.
+CTA: Bjud in till manuell genomgång av prioriterade leads innan något skickas.",Väntar på godkännande,V1 får aldrig auto-godkänna eller skicka något.; Alla leads och utkast kräver mänsklig granskning före användning.
+Bokslut Direkt,Karin Nilsson,karin@bokslutdirekt.se,Linköping,local accounting firm,13,high,new service,crm; content,annual accounts,94,Matchar vald nisch: lokal redovisningsbyrå. Har teamstorlek som kan bära ett återkommande arbetssätt. Hög marknadsmognad ger lägre förbättringsrum i v1. Färsk signal upptäckt: new service.,,"Hej Karin Nilsson,
+
+Jag såg signalen 'new service' hos Bokslut Direkt och noterade också att ni nämnt crm; content. Vi testar just nu ett enkelt AI-stött arbetssätt för att prioritera leads, skapa uppföljningsutkast och hålla allt i mänsklig granskningskö för lokala redovisningsbyråer som vill få bättre struktur utan att tappa kontrollen.
+
+Om det är relevant kan jag visa ett kort exempel på hur en granskningskö skulle kunna se ut för er.
+
+Allt gott,
+Zeus prototyp","Rubrik: 3 sätt för en lokal byrå inom annual accounts att minska tapp mellan första intresse och bokat möte
+Vinkel: Visa hur manuella steg kring crm; content skapar läckage och hur en enkel granskningskö kan ge bättre struktur.
+CTA: Bjud in till manuell genomgång av prioriterade leads innan något skickas.",Väntar på godkännande,V1 får aldrig auto-godkänna eller skicka något.; Alla leads och utkast kräver mänsklig granskning före användning.
+EkonomiNära,Per Sten,per@ekonominara.se,Helsingborg,local accounting firm,4,low,expanding,follow-up; spreadsheet,family business accounting,93,Matchar vald nisch: lokal redovisningsbyrå. Litet men möjligt team för pilot. Låg marknadsmognad tyder på stort behov av systemstöd. Färsk signal upptäckt: expanding.,,"Hej Per Sten,
+
+Jag såg signalen 'expanding' hos EkonomiNära och noterade också att ni nämnt follow-up; spreadsheet. Vi testar just nu ett enkelt AI-stött arbetssätt för att prioritera leads, skapa uppföljningsutkast och hålla allt i mänsklig granskningskö för lokala redovisningsbyråer som vill få bättre struktur utan att tappa kontrollen.
+
+Om det är relevant kan jag visa ett kort exempel på hur en granskningskö skulle kunna se ut för er.
+
+Allt gott,
+Zeus prototyp","Rubrik: 3 sätt för en lokal byrå inom family business accounting att minska tapp mellan första intresse och bokat möte
+Vinkel: Visa hur manuella steg kring follow-up; spreadsheet skapar läckage och hur en enkel granskningskö kan ge bättre struktur.
+CTA: Bjud in till manuell genomgång av prioriterade leads innan något skickas.",Väntar på godkännande,V1 får aldrig auto-godkänna eller skicka något.; Alla leads och utkast kräver mänsklig granskning före användning.
+MicroFix Bokföring,Lisa Tran,lisa@microfix.se,Sundsvall,local accounting firm,2,low,hiring,follow-up; content,solo bookkeeping,88,Matchar vald nisch: lokal redovisningsbyrå. För litet team för erbjudandet just nu. Låg marknadsmognad tyder på stort behov av systemstöd. Färsk signal upptäckt: hiring.,Leadet är för litet för erbjudandet enligt reglerna.,MANUELLT STOPP: MicroFix Bokföring är avvisat enligt reglerna. Skicka inte detta. Orsak: Leadet är för litet för erbjudandet enligt reglerna.,MANUELLT STOPP: Inget innehållsutkast ska användas för MicroFix Bokföring. Orsak: Leadet är för litet för erbjudandet enligt reglerna.,Avvisad,V1 får aldrig auto-godkänna eller skicka något.; Alla leads och utkast kräver mänsklig granskning före användning.
+RetailBoost Agency,Oskar Ny,oskar@retailboost.se,Stockholm,marketing agency,12,medium,hiring,content; crm,retail marketing,70,Utanför vald nisch. Har teamstorlek som kan bära ett återkommande arbetssätt. Viss marknadsstruktur finns redan att bygga vidare på. Färsk signal upptäckt: hiring.,Leadet ligger utanför vald nisch för lokala redovisningsbyråer.,MANUELLT STOPP: RetailBoost Agency är avvisat enligt reglerna. Skicka inte detta. Orsak: Leadet ligger utanför vald nisch för lokala redovisningsbyråer.,MANUELLT STOPP: Inget innehållsutkast ska användas för RetailBoost Agency. Orsak: Leadet ligger utanför vald nisch för lokala redovisningsbyråer.,Avvisad,V1 får aldrig auto-godkänna eller skicka något.; Alla leads och utkast kräver mänsklig granskning före användning.
+SignalRätt Redovisning,,kontakt@signalratt.se,Jönköping,local accounting firm,8,low,event,uppföljning; content,contractor accounting,100,Matchar vald nisch: lokal redovisningsbyrå. Har tillräcklig storlek för strukturerad uppföljning. Låg marknadsmognad tyder på stort behov av systemstöd. Färsk signal upptäckt: event.,Leadet saknar kontaktperson eller e-post för manuell uppföljning.,MANUELLT STOPP: SignalRätt Redovisning är avvisat enligt reglerna. Skicka inte detta. Orsak: Leadet saknar kontaktperson eller e-post för manuell uppföljning.,MANUELLT STOPP: Inget innehållsutkast ska användas för SignalRätt Redovisning. Orsak: Leadet saknar kontaktperson eller e-post för manuell uppföljning.,Avvisad,V1 får aldrig auto-godkänna eller skicka något.; Alla leads och utkast kräver mänsklig granskning före användning.
+Fjällbokförarna,Malin Ås,malin@fjallbok.se,Östersund,local accounting firm,10,medium,stale,crm; spreadsheet,tourism accounting,64,Matchar vald nisch: lokal redovisningsbyrå. Har tillräcklig storlek för strukturerad uppföljning. Viss marknadsstruktur finns redan att bygga vidare på. Ingen färsk signal upptäckt.,Leadet saknar färsk signal om behov eller aktivitet.,MANUELLT STOPP: Fjällbokförarna är avvisat enligt reglerna. Skicka inte detta. Orsak: Leadet saknar färsk signal om behov eller aktivitet.,MANUELLT STOPP: Inget innehållsutkast ska användas för Fjällbokförarna. Orsak: Leadet saknar färsk signal om behov eller aktivitet.,Avvisad,V1 får aldrig auto-godkänna eller skicka något.; Alla leads och utkast kräver mänsklig granskning före användning.
