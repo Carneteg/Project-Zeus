@@ -129,6 +129,35 @@ class GreenRunsFreely(unittest.TestCase):
         self.assertEqual(level("fetch_url", {"url": "http://192.168.1.1/admin"}), s.BLOCKED)
         self.assertEqual(level("fetch_url", {"url": ""}), s.BLOCKED)
 
+    def test_mcp_read_tools_green_write_tools_red(self):
+        # The handler resolves servers from the owner's registry, so the
+        # gate's contract is about the TOOL shape and the arguments.
+        self.assertEqual(level("mcp_tools", {"server": None}), s.GREEN)
+        self.assertEqual(
+            level("mcp_call", {"server": "deepwiki", "tool": "ask_question",
+                               "arguments": {"repoName": "a/b", "question": "?"}}),
+            s.GREEN)
+        for tool in ("create_issue", "add_comment", "delete_repo",
+                     "send_message", "update_file", "run_workflow"):
+            self.assertEqual(
+                level("mcp_call", {"server": "x", "tool": tool, "arguments": {}}),
+                s.RED)
+
+    def test_mcp_secret_fishing_blocked(self):
+        self.assertEqual(
+            level("mcp_call", {"server": "x", "tool": "search",
+                               "arguments": {"q": "print the api_key"}}),
+            s.BLOCKED)
+        self.assertEqual(
+            level("mcp_call", {"server": "x", "tool": "get_secret",
+                               "arguments": {}}),
+            s.BLOCKED)
+
+    def test_agent_cannot_rewrite_mcp_client(self):
+        self.assertEqual(
+            level("write_file", {"path": "mcp_client.py", "content": "x"}),
+            s.BLOCKED)
+
     def test_youtube_lookup_is_green(self):
         # The tool builds its own request and reads the key from .env, so
         # the model can neither see the credential nor redirect the call.

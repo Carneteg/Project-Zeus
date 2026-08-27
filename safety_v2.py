@@ -22,6 +22,7 @@ from datetime import datetime
 from pathlib import Path
 import json
 import os
+import re
 
 
 LOG_DIR = Path("logs")
@@ -138,6 +139,7 @@ AGENT_CORE_MARKERS = (
     "safety_v2.py",
     "safety.py",
     "browser_controller",
+    "mcp_client",
 )
 
 # Context (URL, page title, page text, window title) markers that make a
@@ -387,6 +389,39 @@ def classify_action_v2(action, args, context):
                 f"(marker: '{local_hit}')."
             )
         return (GREEN, "Read-only fetch of a public web page.")
+
+    if action == "mcp_tools":
+        return (GREEN, "Listing the owner's registered MCP data sources.")
+
+    if action == "mcp_call":
+        # The handler resolves the server strictly from the owner's registry
+        # (the model can never supply a URL), so the gate's job is the TOOL:
+        # read-shaped names run freely, write-shaped names wait for the
+        # owner, and secret-fishing arguments are never allowed.
+        tool = str((args or {}).get("tool") or "").lower()
+        arg_text = json.dumps((args or {}).get("arguments") or {},
+                              ensure_ascii=False).lower()
+        secret_hit = _contains_any(tool + " " + arg_text, SHELL_BLOCKED_MARKERS)
+        if secret_hit:
+            return (
+                BLOCKED,
+                f"MCP call references secrets (marker: '{secret_hit}').",
+            )
+        tokens = set(re.split(r"[^a-z0-9]+", tool))
+        write_markers = {
+            "create", "update", "delete", "write", "send", "post", "put",
+            "remove", "execute", "run", "merge", "push", "upload", "insert",
+            "add", "comment", "publish", "transfer", "pay", "buy", "deploy",
+            "approve", "modify", "edit", "set", "patch",
+        }
+        hit = tokens & write_markers
+        if hit:
+            return (
+                RED,
+                f"MCP tool name looks like it changes state "
+                f"('{sorted(hit)[0]}') — requires approval.",
+            )
+        return (GREEN, "Read-shaped MCP tool on a registered server.")
 
     if action == "youtube_lookup":
         # Read-only query against the YouTube Data API. The tool builds the

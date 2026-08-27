@@ -246,6 +246,25 @@
     <p class="muted" style="margin-top:10px">Scouten läser sina källor härifrån vid varje körning — lägg till eller pausa utan att röra prompten.</p>
   </div>
 
+  <div class="card" id="card-mcp">
+    <h2>MCP-källor — strukturerad data</h2>
+    <div id="mcpServers"><span class="muted">Laddar…</span></div>
+    <details style="margin-top:12px">
+      <summary class="muted" style="cursor:pointer">Ny MCP-server</summary>
+      <div class="row" style="margin-top:10px">
+        <input id="mcpName" type="text" placeholder="namn (litet, ett ord)" style="max-width:200px" />
+        <input id="mcpUrl" type="text" placeholder="https://…/mcp" />
+      </div>
+      <div style="margin-top:8px">
+        <input id="mcpNote" type="text" placeholder="Anteckning: vad den ger, ev. begränsningar" />
+      </div>
+      <div class="row" style="margin-top:8px; justify-content:flex-end">
+        <button id="mcpAdd" class="primary">Lägg till</button>
+      </div>
+    </details>
+    <p class="muted" style="margin-top:10px">Strukturerade datakällor agenten kan fråga via MCP-protokollet — djupare än webbskrapning. Agenten kan bara nå servrar som står här (aldrig egna adresser), läsverktyg körs fritt, allt som skulle ändra något kräver ditt godkännande. Servrar som kräver API-nyckel: nyckeln läggs i PC:ns .env, aldrig här.</p>
+  </div>
+
   <div class="card" id="card-skills">
     <h2>Skills — mastermind</h2>
     <div id="skills"><span class="muted">Laddar…</span></div>
@@ -377,7 +396,7 @@ async function boot() {
 }
 
 // ---- Data ----
-async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills(), loadReports(), loadSignals(), loadAttention(), loadPipeline(), loadMemory(), loadSources(), loadQuestions()]); }
+async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills(), loadReports(), loadSignals(), loadAttention(), loadPipeline(), loadMemory(), loadSources(), loadQuestions(), loadMcpServers()]); }
 
 // ---- Memory (L2) ----
 const KIND_LABEL = { decision: "beslut", preference: "preferens", fact: "fakta", lesson: "lärdom", project_state: "projektläge" };
@@ -488,6 +507,52 @@ $("srcAdd").onclick = async () => {
   $("srcName").value = ""; $("srcUrl").value = "";
   toast("Källa tillagd — med i nästa scout-körning.");
   loadSources();
+};
+
+// ---- MCP servers (structured data sources for the agent) ----
+async function loadMcpServers() {
+  const { data, error } = await sb.from("agent_mcp_servers")
+    .select("*").order("name");
+  const el = $("mcpServers");
+  if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
+  if (!data.length) { el.innerHTML = `<span class="muted">Inga MCP-servrar — lägg till nedan.</span>`; return; }
+  el.innerHTML = data.map(m => `
+    <div class="row" style="justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border)">
+      <div style="min-width:0">
+        <b>${esc(m.name)}</b>
+        <span class="switch ${m.active ? "on" : "off"}" style="font-size:12px">${m.active ? "AKTIV" : "PAUSAD"}</span><br>
+        <span class="muted" style="font-size:12px">${esc(m.url)}</span>
+        ${m.note ? `<br><span class="muted" style="font-size:12px">${esc(m.note)}</span>` : ""}
+      </div>
+      <div class="row" style="gap:6px; flex:0 0 auto">
+        <button data-mcptoggle="${m.id}" data-active="${m.active}">${m.active ? "Pausa" : "Aktivera"}</button>
+        <button data-mcpdel="${m.id}" class="danger">Ta bort</button>
+      </div>
+    </div>`).join("");
+  el.querySelectorAll("button[data-mcptoggle]").forEach(b => b.onclick = async () => {
+    const active = b.dataset.active !== "true";
+    const { error } = await sb.from("agent_mcp_servers").update({ active }).eq("id", b.dataset.mcptoggle);
+    toast(error ? ("Fel: " + error.message) : (active ? "Server aktiverad." : "Server pausad."));
+    loadMcpServers();
+  });
+  el.querySelectorAll("button[data-mcpdel]").forEach(b => b.onclick = async () => {
+    if (!confirm("Ta bort MCP-servern permanent?")) return;
+    const { error } = await sb.from("agent_mcp_servers").delete().eq("id", b.dataset.mcpdel);
+    toast(error ? ("Fel: " + error.message) : "Server borttagen.");
+    loadMcpServers();
+  });
+}
+
+$("mcpAdd").onclick = async () => {
+  const name = $("mcpName").value.trim().toLowerCase();
+  const url = $("mcpUrl").value.trim();
+  if (!/^[a-z0-9-]{2,30}$/.test(name)) { toast("Namn: 2–30 tecken, a–z, siffror, bindestreck."); return; }
+  if (!/^https:\/\//i.test(url)) { toast("URL måste börja med https://"); return; }
+  const { error } = await sb.from("agent_mcp_servers").insert({ name, url, note: $("mcpNote").value.trim() || null });
+  if (error) { toast("Fel: " + error.message); return; }
+  $("mcpName").value = ""; $("mcpUrl").value = ""; $("mcpNote").value = "";
+  toast("MCP-server tillagd — tillgänglig för agenten från nästa uppdrag.");
+  loadMcpServers();
 };
 
 // ---- Pipeline (idé -> säljer) ----

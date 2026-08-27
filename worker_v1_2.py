@@ -919,6 +919,15 @@ def run_task(client, worker_id, task, timeout_seconds):
         )
         return {"success": True, "message": "Signal recorded for the owner's Fynd view."}
 
+    mcp_servers = []
+    try:
+        mcp_servers = (
+            client.table("agent_mcp_servers")
+            .select("name, url").eq("active", True).execute()
+        ).data or []
+    except Exception as e:
+        print(f"[warn] could not load MCP registry: {e}")
+
     try:
         outcome = agent.run_agent(
             goal,
@@ -933,6 +942,7 @@ def run_task(client, worker_id, task, timeout_seconds):
             memories=memories,
             memory_proposer=memory_proposer,
             text_mode=text_mode,
+            mcp_servers=mcp_servers,
         )
 
         status_map = {
