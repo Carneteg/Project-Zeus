@@ -619,6 +619,7 @@ async function loadSignals() {
         </div>
       </div>
       ${s.summary ? `<div class="muted" style="margin-top:6px; font-size:13px">${esc(s.summary)}</div>` : ""}
+      ${s.report_path ? `<div style="margin-top:6px"><button class="link" data-sigreport="${esc(s.report_path)}" style="padding:0; font-size:13px; color:var(--accent)">Läs resonemanget bakom fyndet →</button></div>` : ""}
       <div class="row" style="margin-top:8px; flex-wrap:wrap">
         ${!decided ? `<button data-sigapprove="${s.id}" class="primary">Godkänn BUILD</button>
         <button data-sigdismiss="${s.id}">Avfärda</button>` : ""}
@@ -628,6 +629,8 @@ async function loadSignals() {
       </div>
     </div>`;
   }).join("");
+  el.querySelectorAll("button[data-sigreport]").forEach(b => b.onclick = () =>
+    openReportByPath(b.dataset.sigreport));
   const decide = async (id, decision, msg) => {
     const { error } = await sb.from("agent_signals")
       .update({ decision, decided_at: new Date().toISOString() }).eq("id", id);
@@ -691,6 +694,14 @@ async function loadReports() {
     toast(error ? ("Fel: " + error.message) : "Rapport borttagen.");
     loadReports();
   });
+}
+
+async function openReportByPath(path) {
+  const { data, error } = await sb.from("agent_reports")
+    .select("id").eq("path", path).maybeSingle();
+  if (error) { toast("Fel: " + error.message); return; }
+  if (!data) { toast("Rapporten har inte synkats hit än — den ligger på PC:n."); return; }
+  openReport(data.id);
 }
 
 async function openReport(id) {
