@@ -118,6 +118,17 @@ class GreenRunsFreely(unittest.TestCase):
         finally:
             os.environ.pop("WRITE_ALLOWLIST", None)
 
+    def test_fetch_url_public_pages(self):
+        self.assertEqual(level("fetch_url", {"url": "https://news.ycombinator.com/show"}), s.GREEN)
+        self.assertEqual(level("fetch_url", {"url": "http://example.com/rss"}), s.GREEN)
+
+    def test_fetch_url_blocks_non_http_and_local(self):
+        self.assertEqual(level("fetch_url", {"url": "file:///etc/passwd"}), s.BLOCKED)
+        self.assertEqual(level("fetch_url", {"url": "ftp://x"}), s.BLOCKED)
+        self.assertEqual(level("fetch_url", {"url": "http://localhost:34872/"}), s.BLOCKED)
+        self.assertEqual(level("fetch_url", {"url": "http://192.168.1.1/admin"}), s.BLOCKED)
+        self.assertEqual(level("fetch_url", {"url": ""}), s.BLOCKED)
+
     def test_observation_defaults_green(self):
         for a in ("browser_state", "list_windows", "record_signal",
                   "propose_skill", "remember", "finish_task"):

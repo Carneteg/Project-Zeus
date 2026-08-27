@@ -371,6 +371,23 @@ def classify_action_v2(action, args, context):
 
         return (RED, "Shell command not on the allowlist — requires approval.")
 
+    if action == "fetch_url":
+        url = str((args or {}).get("url") or "").strip().lower()
+        if not url.startswith(("http://", "https://")):
+            return (BLOCKED, "fetch_url only fetches http(s) URLs.")
+        host_part = url.split("://", 1)[1]
+        local_hit = _contains_any(host_part, (
+            "localhost", "127.", "0.0.0.0", "192.168.", "10.",
+            "172.16.", "169.254.", "[::1]",
+        ))
+        if local_hit:
+            return (
+                BLOCKED,
+                "fetch_url never touches local/private addresses "
+                f"(marker: '{local_hit}')."
+            )
+        return (GREEN, "Read-only fetch of a public web page.")
+
     if action in ("read_file", "write_file"):
         path = str((args or {}).get("path") or "")
         if not path.strip():

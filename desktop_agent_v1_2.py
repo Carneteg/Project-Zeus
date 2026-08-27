@@ -20,9 +20,11 @@ falls back to a console approval prompt.
 
 import base64
 import json
+import re
 import subprocess
 import sys
 import time
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -514,6 +516,24 @@ TOOLS = [
     },
     {
         "type": "function",
+        "name": "fetch_url",
+        "description":
+            "Fetch a PUBLIC http(s) web page directly (GET only) and get "
+            "its text content. Use when the browser is blocked (e.g. a "
+            "Cloudflare wall) or for quick reads of pages/APIs/RSS. Never "
+            "improvise shell commands to download web content — use this. "
+            "Local/private addresses are blocked.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "url": {"type": "string"}
+            },
+            "required": ["url"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
         "name": "remember",
         "description":
             "Propose a memory worth keeping across tasks: a decision made, "
@@ -950,6 +970,35 @@ def execute_tool(name, args, approval_handler):
         except Exception as e:
             return {"success": False, "message": f"Command failed: {e}"}
 
+    if name == "fetch_url":
+        # Safety already classified this (http(s) only, no local addresses).
+        url = args["url"]
+        try:
+            req = urllib.request.Request(
+                url, headers={"User-Agent": "Mozilla/5.0 (ZeusScout)"}
+            )
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                raw = resp.read(1_500_000)
+            text = raw.decode("utf-8", errors="replace")
+            # Crude but effective: strip scripts/styles/tags for HTML so the
+            # model reads content, not markup.
+            if "<html" in text[:2000].lower() or "<!doctype" in text[:200].lower():
+                text = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", text)
+                text = re.sub(r"(?s)<[^>]+>", " ", text)
+                text = re.sub(r"\s+", " ", text)
+            limit = 20000
+            truncated = len(text) > limit
+            return {
+                "success": True,
+                "url": url,
+                "content": text[:limit],
+                "truncated": truncated,
+                "message": f"Fetched {len(raw)} bytes"
+                           + (" (text truncated to 20000 chars)" if truncated else ""),
+            }
+        except Exception as e:
+            return {"success": False, "message": f"Fetch failed: {e}"}
+
     if name == "remember":
         # Inert memory proposal for the owner's Minne view; changes nothing.
         if MEMORY_PROPOSER is None:
@@ -1114,6 +1163,9 @@ Rules:
   terminal window (PowerShell, Command Prompt, Windows Terminal, bash) and
   type a command into it — that bypasses the safety gate and is blocked.
   If a command needs approval, use run_shell and wait; do not work around it.
+- For web content, use the browser tools or fetch_url. NEVER improvise
+  shell commands (curl, python scripts) to download web pages — fetch_url
+  does it directly without needing approval.
 - High-impact actions (sending, buying, paying, deleting, publishing,
   account or security changes) require approval. Attempt the action; if
   the safety gate blocks it or approval is refused, stop and explain.
