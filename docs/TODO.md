@@ -4,6 +4,15 @@
 
 ## Gör själv (kräver dig)
 
+- [ ] **Skapa kaj-projektet i Vercel** (2 min, samma konto som kör
+  project-zeus-admin): vercel.com → Add New… → Project → importera
+  `Carneteg/Project-Zeus` → namn `project-zeus-ship` → **Root Directory:
+  Edit → välj `ship`** → Framework: Other, ingen build command → Deploy.
+  Klart när `https://project-zeus-ship.vercel.app` visar "Zeus —
+  skeppningskaj". (Obs: Claude-sessionens Vercel-koppling pekar på ett
+  annat/tomt Vercel-konto — kolla om ett halvfärdigt "project-zeus-ship"
+  dykt upp där du inte känner igen det, och ta i så fall bort det.)
+
 - [ ] **Anthropic-nyckel i .env** — plattformen bytte från OpenAI till Claude
   2026-08-27. Lägg `ANTHROPIC_API_KEY=...` i PC:ns `.env`
   (console.anthropic.com → API keys). `OPENAI_API_KEY` används inte längre

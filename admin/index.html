@@ -157,7 +157,7 @@
         <li><b>bygge</b> — kod skrivs just nu (uppdrag ligger i kön eller körs).</li>
         <li><b>test</b> — byggt och körbart, men provas fortfarande av dig.</li>
         <li><b>redo</b> — testat och klart att släppa. Inget är publicerat än.</li>
-        <li><b>skeppad</b> — publicerat/levererat och tillgängligt för någon annan än dig.</li>
+        <li><b>skeppad</b> — live på kajen: filer under <code>ship/&lt;namn&gt;/</code> och sidan svarar på sin URL. Inte förr. (Se docs/SHIPPING.md.)</li>
         <li><b>säljer</b> — en betalande kund. Först här har det tjänat pengar.</li>
       </ul>
       <p class="muted" style="margin:8px 0 0; font-size:13px">Stegen flyttas bara av dig, aldrig av Zeus. Kortet ska visa var det faktiskt står — inte var du hoppas att det står.</p>
@@ -557,6 +557,10 @@ $("mcpAdd").onclick = async () => {
 
 // ---- Pipeline (idé -> säljer) ----
 const STAGES = ["idé", "blueprint", "godkänd", "bygge", "test", "redo", "skeppad", "säljer"];
+// The shipping dock (ship/ in the repo, its own Vercel project). A card on
+// skeppad/säljer links to its live page here. Adjust if the project gets
+// another name or a custom domain.
+const SHIP_BASE = "https://project-zeus-ship.vercel.app";
 const STAGE_HELP = {
   "idé": "Fynd som ser intressant ut. Inget beslut taget.",
   "blueprint": "Värderat och beskrivet: målgrupp, MVP-scope, intäktsmodell, första kanal.",
@@ -564,7 +568,7 @@ const STAGE_HELP = {
   "bygge": "Kod skrivs just nu (uppdrag i kön eller körs).",
   "test": "Byggt och körbart, men provas fortfarande av dig.",
   "redo": "Testat och klart att släppa. Inget är publicerat än.",
-  "skeppad": "Publicerat/levererat och tillgängligt för någon annan än dig.",
+  "skeppad": "Live på kajen: filer under ship/<namn>/ i repot och sidan svarar på sin URL. Inte förr.",
   "säljer": "En betalande kund. Först här har det tjänat pengar.",
 };
 
@@ -679,6 +683,7 @@ async function loadPipeline() {
       <div class="row" style="margin:8px 0; gap:8px; flex-wrap:wrap">
         ${action}
         ${bpExists ? `<button class="link" data-pipebpread="${esc(bpPath)}" style="padding:0; font-size:13px">Läs blueprinten →</button>` : ""}
+        ${(p.stage === "skeppad" || p.stage === "säljer") ? `<a href="${esc(SHIP_BASE)}/${esc(slugify(p.name))}/" target="_blank" rel="noopener noreferrer" style="font-size:13px; color:var(--accent); font-weight:600">Öppna live →</a>` : ""}
       </div>
       <div style="margin:6px 0; font-size:12px; line-height:2">${trail}</div>
       <div class="muted" style="margin:0 0 8px; font-size:13px">${esc(STAGE_HELP[p.stage] || "")}</div>
