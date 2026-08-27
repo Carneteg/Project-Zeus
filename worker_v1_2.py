@@ -549,6 +549,41 @@ def build_sources_text(client):
     return " ".join(parts)
 
 
+SEEN_PLACEHOLDER = "{{REDAN_BEDÖMT}}"
+
+
+def build_seen_signals_text(client):
+    """What the scout has already assessed recently, so it stops re-finding
+    it. The in-run dedupe guard resets between tasks — without this list the
+    same repos and products come back day after day and the owner cleans up
+    duplicates by hand (as on 2026-08-27)."""
+    since = (datetime.now(timezone.utc) - timedelta(days=14)).isoformat()
+    rows = (
+        client.table("agent_signals")
+        .select("topic, decision, feedback")
+        .gte("observed_at", since)
+        .order("observed_at", desc=True).limit(40).execute()
+    ).data or []
+    if not rows:
+        return "(Inga tidigare bedömningar de senaste 14 dagarna.)"
+    label = {"approved": "GODKÄND", "dismissed": "avfärdad"}
+    lines = []
+    for r in rows:
+        mark = label.get(r.get("decision"), "obeslutad")
+        fb = r.get("feedback")
+        if fb:
+            mark += " · " + ("👍 träff" if fb == "hit" else "👎 miss")
+        lines.append(f"- {r['topic']} [{mark}]")
+    return (
+        "REDAN BEDÖMDA FYND (senaste 14 dagarna) — registrera INTE något av "
+        "dessa igen, inte heller under nytt namn. Hittar du samma sak: hoppa "
+        "över den och leta vidare. Endast en VÄSENTLIG nyhet kring ett "
+        "avfärdat fynd (t.ex. licensbyte, stor lansering) motiverar en ny "
+        "registrering, och då ska nyheten stå först i summary:\n"
+        + "\n".join(lines)
+    )
+
+
 WEEKLY_PLACEHOLDER = "{{VECKOLÄGE}}"
 
 
@@ -697,6 +732,12 @@ def run_task(client, worker_id, task, timeout_seconds):
             goal = goal.replace(SOURCES_PLACEHOLDER, build_sources_text(client))
         except Exception as e:
             goal = goal.replace(SOURCES_PLACEHOLDER, f"(källregister otillgängligt: {e})")
+
+    if SEEN_PLACEHOLDER in goal:
+        try:
+            goal = goal.replace(SEEN_PLACEHOLDER, build_seen_signals_text(client))
+        except Exception as e:
+            goal = goal.replace(SEEN_PLACEHOLDER, f"(tidigare bedömningar otillgängliga: {e})")
 
     if LINT_PLACEHOLDER in goal:
         try:
