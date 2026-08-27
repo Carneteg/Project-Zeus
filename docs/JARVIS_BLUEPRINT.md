@@ -61,8 +61,8 @@ Zeus PC-browser, rapportsynk till admin.
 3. **Kostnadstelemetri:** tokens/kr per uppdrag → kolumn på agent_tasks,
    synlig i admin. Fabriken får en elmätare.
 4. **Signalminne:** scoutens fynd sparas även STRUKTURERAT — tabell
-   `agent_signals(topic, source, prob_build, effort, potential, verdict,
-   observed_at)` — inte bara som prosa i rapporter. Detta är förutsättningen
+   `agent_signals(topic, source, prob_build, effort, potential, edge,
+   verdict, observed_at)` — inte bara som prosa i rapporter. Detta är förutsättningen
    för allt trend- och sambandsseende: mönster över veckor går bara att
    räkna på om signalerna är data. (Matar L3-syntesen och L6-triggers.)
 
@@ -103,8 +103,8 @@ i september för att...") utan att ägaren påmint honom.
 inte projekt ett och ett, utan helheten mot marknaden, med en föreslagen
 väg framåt (ägarens krav 2026-08-23).*
 
-**Finns:** värderingsrubriken (sannolikhet % / effort / potential,
-BUILD/WATCH/SKIP), mastermind-flödet.
+**Finns:** värderingsrubriken (sannolikhet % / effort / potential / vår
+edge, BUILD/WATCH/SKIP), mastermind-flödet.
 
 **Bygg:**
 1. **Morgonbrief 07:30** (schemalagd): nattens verdicts, gårdagens utfall,

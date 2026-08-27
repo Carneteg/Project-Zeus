@@ -137,7 +137,10 @@ Each phase ships only when the previous one is proven and its risks are gated.
   saves a blueprint to docs/scouting/. Owner's intent: Zeus is the factory —
   it scouts what people build, filters hype, and drafts business blueprints;
   the products it helps build are what get sold. Scout rubric (owner's):
-  probability-to-build %, effort S/M/L, business potential. Sources include
+  probability-to-build %, effort S/M/L, business potential, and — added
+  2026-08-27 — OUR EDGE: what we already have that makes us likelier than
+  anyone else to win it. The first three ask whether the find is good; the
+  fourth asks whether it is ours. No edge caps the verdict at WATCH. Sources include
   GitHub Trending: open-source projects get the same analysis plus a LICENSE
   check (MIT/Apache vs GPL/AGPL) weighed into potential, and a note on
   whether the project is a building block for our products rather than a
