@@ -67,8 +67,16 @@ räcker (update.bat behövs inte separat längre).*
   verifieraren behåller full historik). Upp till 86 % mindre historik.
   Cache-ordningen verifierad optimal och låst med kodkommentar.
 - [ ] **Steg 2:** kör ons–fre, läs kostnadsmätaren → baslinje per scout/brief.
-- [ ] **Steg 3 (efter mätning):** text-läge för research-uppdrag (ingen
-  skärmdump; ~70–80 % på scouten) → bildbantning → modellnivåer sist.
+- [x] **Steg 3 (2026-08-27, efter dyra värderingar à 23–26 kr):**
+  (a) Ärlig kronor-mätare — cache-lästa tokens debiteras 0,1x och
+  cache-skrivna 1,25x som hos Anthropic (gamla mätaren tog fullpris för
+  allt och överdrev kostnaden); konsolen visar cache-träff % per uppdrag.
+  (b) Verifieraren får kapade fält (2 000 tecken) i stället för hela
+  40k-sidor — samma bevis, bråkdel av tokens. (c) Värderingsmallarna kör
+  [TEXTLÄGE] (ingen skärmdump, ingen fönsterlista). (d) Modellnivåer:
+  [TEXTLÄGE]-uppdrag kör claude-sonnet-5 (2/5 av priset) som standard —
+  återställ med AGENT_MODEL_RESEARCH=claude-opus-5 i .env. Kvar:
+  bildbantning för GUI-arbete (värderingarna behöver den inte längre).
 
 ## Roadmap v2 — adoptioner från Carstens PM-OS + nästa varv
 

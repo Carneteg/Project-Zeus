@@ -60,12 +60,24 @@ client = anthropic.Anthropic()
 MODEL = os.environ.get("AGENT_MODEL", "").strip() or "claude-opus-5"
 MAX_TOKENS = 16000
 
+# Per-run overrides, set by run_agent(model=..., effort=...). The worker uses
+# this to run pure-text research tasks on a cheaper model tier without
+# touching the default for GUI work. Empty string/None = use MODEL/env.
+RUN_CONFIG = {"model": None, "effort": None}
+
+
+def _run_model():
+    return (RUN_CONFIG.get("model") or "").strip() or MODEL
+
 
 def _output_config():
-    """Effort is the first cost lever; unset means the API default (high)."""
-    effort = os.environ.get("AGENT_EFFORT", "").strip().lower()
-    if effort in ("low", "medium", "high", "xhigh", "max"):
-        return {"effort": effort}
+    """Effort is the first cost lever; unset means the API default (high).
+    A per-run override (RUN_CONFIG) wins over the env default."""
+    for source in (RUN_CONFIG.get("effort") or "",
+                   os.environ.get("AGENT_EFFORT", "")):
+        effort = source.strip().lower()
+        if effort in ("low", "medium", "high", "xhigh", "max"):
+            return {"effort": effort}
     return None
 
 
@@ -845,15 +857,17 @@ MEMORY_PROPOSER = None
 
 # Token usage for the CURRENT run (reset by run_agent, read by the worker
 # afterwards to store cost per task). Best-effort — never breaks a run.
-RUN_USAGE = {"input_tokens": 0, "output_tokens": 0, "cache_read_tokens": 0}
+RUN_USAGE = {"input_tokens": 0, "output_tokens": 0,
+             "cache_read_tokens": 0, "cache_write_tokens": 0}
 
 
 def _track_usage(response):
     """Claude reports input in three buckets: fresh, written-to-cache and
-    read-from-cache. All three are input tokens for billing purposes (at
-    different rates), so they all land in input_tokens; the cache read is
-    tracked separately too, because it is the number that proves prompt
-    caching is actually working."""
+    read-from-cache. All three are input tokens (so they all land in
+    input_tokens for the total), but they bill at different rates — write
+    costs 1.25x the input price, read only 0.1x — so the cache buckets are
+    tracked separately too. The worker uses them for an honest kronor
+    figure, and cache_read_tokens > 0 proves prompt caching is working."""
     try:
         u = getattr(response, "usage", None)
         if u is None:
@@ -863,6 +877,7 @@ def _track_usage(response):
         cache_read = int(getattr(u, "cache_read_input_tokens", 0) or 0)
         RUN_USAGE["input_tokens"] += fresh + cache_write + cache_read
         RUN_USAGE["cache_read_tokens"] += cache_read
+        RUN_USAGE["cache_write_tokens"] += cache_write
         RUN_USAGE["output_tokens"] += int(getattr(u, "output_tokens", 0) or 0)
     except Exception:
         pass
@@ -1762,12 +1777,16 @@ CURRENT TASK STATE.
 # Token trim: older history entries repeat huge payloads (read_file content,
 # write_file arguments, shell stdout) up to 8 prompts in a row. The model only
 # needs its LATEST result in full; older entries are context and get their
-# long string fields capped. The verifier keeps FULL history — evidence
-# quality is worth its once-per-task cost.
+# long string fields capped. The verifier gets a wider cap (_VERIFY_TRIM_LIMIT)
+# instead of full history: a fetched page can be 40k chars, and twelve of
+# those made ONE verifier call cost more than several agent steps. 2000 chars
+# per field still carries the actual evidence (typed text, tool results,
+# error messages) — only bulk page dumps get cut.
 _TRIM_LIMIT = 300
+_VERIFY_TRIM_LIMIT = 2000
 
 
-def _compact_entry(entry):
+def _compact_entry(entry, limit=_TRIM_LIMIT):
     try:
         e = json.loads(json.dumps(entry, ensure_ascii=False))
     except Exception:
@@ -1776,8 +1795,8 @@ def _compact_entry(entry):
         d = e.get(section)
         if isinstance(d, dict):
             for k, v in list(d.items()):
-                if isinstance(v, str) and len(v) > _TRIM_LIMIT:
-                    d[k] = v[:_TRIM_LIMIT] + f"…[trimmed, {len(v)} chars total]"
+                if isinstance(v, str) and len(v) > limit:
+                    d[k] = v[:limit] + f"…[trimmed, {len(v)} chars total]"
     return e
 
 
@@ -1802,10 +1821,12 @@ def ask_agent(goal, screenshot, history, ui_state, task_state, skills_text=""):
         closing = ("Inspect the CURRENT screenshot and the Windows "
                    "UI information. ")
     else:
-        closing = ("TEXT MODE: no screenshot is provided for this task. "
-                   "Rely on the UI Automation window list, tool results "
-                   "(browser_state, read_file, run_shell output) and the "
-                   "action history; do not ask for a screenshot. ")
+        closing = ("TEXT MODE: no screenshot and no window list are "
+                   "provided for this task. Rely on tool results "
+                   "(fetch_url, read_file, run_shell output) and the "
+                   "action history; call list_windows yourself in the "
+                   "rare case you truly need the desktop state, and "
+                   "never ask for a screenshot. ")
 
     # NOTE (prompt caching): Claude renders tools -> system -> messages and
     # caches by exact prefix match, so the cache_control breakpoint on the
@@ -1850,7 +1871,7 @@ def ask_agent(goal, screenshot, history, ui_state, task_state, skills_text=""):
     # lever here. Verify it works via RUN_USAGE["cache_read_tokens"]: zero
     # across a whole run means something upstream is varying per step.
     request = {
-        "model": MODEL,
+        "model": _run_model(),
         "max_tokens": MAX_TOKENS,
         "system": [{
             "type": "text",
@@ -1873,11 +1894,14 @@ def ask_agent(goal, screenshot, history, ui_state, task_state, skills_text=""):
 
 
 def verify_completion(goal, summary, history, task_state, ui_state):
-    recent_history = json.dumps(history[-12:], ensure_ascii=False)
+    recent_history = json.dumps(
+        [_compact_entry(x, _VERIFY_TRIM_LIMIT) for x in history[-12:]],
+        ensure_ascii=False,
+    )
     current_ui_state = json.dumps(ui_state, ensure_ascii=False)
 
     verification = client.messages.create(
-        model=MODEL,
+        model=_run_model(),
         max_tokens=MAX_TOKENS,
         system=(
             "You are a strict independent task-completion verifier. "
@@ -1898,6 +1922,10 @@ def verify_completion(goal, summary, history, task_state, ui_state):
             "exact text, not merely a substring or count. "
             "If a negative requirement exists (do not save, do not close), "
             "reject completion if the action history contradicts it. "
+            "Very long tool-result fields in the action history may end with "
+            "'…[trimmed, N chars total]'. The visible prefix is genuine "
+            "recorded evidence; never return FAILED solely because the rest "
+            "of a long field was trimmed away. "
             "Return VERIFIED only when every explicit requirement has "
             "sufficient and current evidence. Otherwise return FAILED: "
             "followed by a short, specific description of what is missing. "
@@ -2026,7 +2054,9 @@ def run_agent(
     memories=None,
     memory_proposer=None,
     text_mode=False,
-    mcp_servers=None
+    mcp_servers=None,
+    model=None,
+    effort=None
 ):
     """Run one task.
 
@@ -2042,6 +2072,9 @@ def run_agent(
         any skill text.
     skill_proposer(name, description, instructions, source) -> dict
         Records a skill PROPOSAL for the owner to review (mastermind gate).
+    model / effort:
+        Per-run overrides of AGENT_MODEL / AGENT_EFFORT. The worker sets a
+        cheaper tier for [TEXTLÄGE] research runs; None = env/default.
     """
 
     if approval_handler is None:
@@ -2054,6 +2087,12 @@ def run_agent(
     RUN_USAGE["input_tokens"] = 0
     RUN_USAGE["output_tokens"] = 0
     RUN_USAGE["cache_read_tokens"] = 0
+    RUN_USAGE["cache_write_tokens"] = 0
+    # Per-run model/effort override (worker sets a cheaper tier for
+    # [TEXTLÄGE] research). Reset every run so a GUI task after a research
+    # task always falls back to MODEL/AGENT_EFFORT.
+    RUN_CONFIG["model"] = (model or "").strip() or None
+    RUN_CONFIG["effort"] = (effort or "").strip() or None
 
     skills_text = ""
     if skills:
@@ -2186,7 +2225,15 @@ def run_agent(
         print("OBSERVE")
 
         screenshot = None if text_mode else capture_screen()
-        ui_state = list_windows()
+        # Text mode: the window list is desktop noise for pure-cognition
+        # tasks and costs fresh tokens on every step. The agent can still
+        # call the list_windows TOOL if it genuinely needs desktop state.
+        if text_mode:
+            ui_state = {"text_mode": True,
+                        "windows": "(utelämnad i textläge — använd "
+                                   "verktyget list_windows vid behov)"}
+        else:
+            ui_state = list_windows()
 
         response = ask_agent(
             goal, screenshot, history, ui_state, task_state, skills_text

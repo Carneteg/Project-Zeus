@@ -463,22 +463,66 @@ def notify_owner(subject, body):
         print(f"[warn] notify failed: {e}")
 
 
-def usage_fields():
+# Known USD prices per 1M tokens (input, output). Used ONLY to scale the
+# owner's SEK prices between models: PRICE_SEK_PER_MTOK_IN/_OUT are anchored
+# to Claude Opus 5, and a run on e.g. Sonnet bills at 2/5 respektive 10/25
+# of that. Unknown model names bill at the anchor price (factor 1) —
+# overstating is the safe direction for a cost meter.
+MODEL_USD_PER_MTOK = {
+    "claude-opus-5": (5.0, 25.0),
+    "claude-sonnet-5": (2.0, 10.0),
+    "claude-haiku-4-5": (1.0, 5.0),
+}
+_ANCHOR_USD = MODEL_USD_PER_MTOK["claude-opus-5"]
+
+
+def _model_price_factor(model_name):
+    name = (model_name or "").strip().lower()
+    for prefix, (usd_in, usd_out) in MODEL_USD_PER_MTOK.items():
+        if name.startswith(prefix):
+            return usd_in / _ANCHOR_USD[0], usd_out / _ANCHOR_USD[1]
+    return 1.0, 1.0
+
+
+def usage_fields(model_used=None):
     """Token usage from the agent's last run, plus cost in SEK when the
-    owner has set prices in .env (PRICE_SEK_PER_MTOK_IN/_OUT). Best-effort."""
+    owner has set prices in .env (PRICE_SEK_PER_MTOK_IN/_OUT). Best-effort.
+
+    Honest metering, two parts: (1) input tokens bill at THREE rates —
+    fresh input at the listed price, cache WRITES at 1.25x, cache READS at
+    only 0.1x. The old meter billed everything at full price and overstated
+    real cost badly (a well-cached run is mostly 0.1x reads). (2) The SEK
+    prices are anchored to Opus 5; runs on a cheaper model scale down via
+    MODEL_USD_PER_MTOK. tokens_in stays the raw total for comparability."""
     try:
         u = getattr(agent, "RUN_USAGE", None) or {}
         tin = int(u.get("input_tokens") or 0)
         tout = int(u.get("output_tokens") or 0)
+        read = int(u.get("cache_read_tokens") or 0)
+        write = int(u.get("cache_write_tokens") or 0)
         if tin == 0 and tout == 0:
             return {}
         fields = {"tokens_in": tin, "tokens_out": tout}
+        fresh = max(0, tin - read - write)
+        if tin > 0:
+            def sv(n):
+                return f"{n:,}".replace(",", " ")
+            pct = round(100 * read / tin)
+            print(f"  [kostnad] input {sv(tin)} tokens: {pct} % cache-läst "
+                  f"(0,1x pris), {sv(write)} cache-skrivna (1,25x), "
+                  f"{sv(fresh)} färska.")
         try:
             p_in = float(os.environ.get("PRICE_SEK_PER_MTOK_IN", "") or 0)
             p_out = float(os.environ.get("PRICE_SEK_PER_MTOK_OUT", "") or 0)
             if p_in > 0 or p_out > 0:
+                model_name = (model_used
+                              or os.environ.get("AGENT_MODEL", "").strip()
+                              or "claude-opus-5")
+                f_in, f_out = _model_price_factor(model_name)
+                billable_in = fresh + 1.25 * write + 0.10 * read
                 fields["cost_sek"] = round(
-                    (tin / 1_000_000) * p_in + (tout / 1_000_000) * p_out, 2
+                    (billable_in / 1_000_000) * p_in * f_in
+                    + (tout / 1_000_000) * p_out * f_out, 2
                 )
         except Exception:
             pass
@@ -512,9 +556,16 @@ def print_settings_banner():
         print("  Allt annat, och allt med | & ; > < $ eller radbrytning, "
               "kräver godkännande.")
 
+        research_model = (os.environ.get("AGENT_MODEL_RESEARCH", "").strip()
+                          or "claude-sonnet-5")
+        print(f"Research-modell för [TEXTLÄGE]-uppdrag: {research_model}"
+              f"  (AGENT_MODEL_RESEARCH)")
+
         for label, var in (
             ("Modell (AGENT_MODEL)", "AGENT_MODEL"),
             ("Ansträngning (AGENT_EFFORT)", "AGENT_EFFORT"),
+            ("Research-ansträngning (AGENT_EFFORT_RESEARCH)",
+             "AGENT_EFFORT_RESEARCH"),
             ("Mejlnotiser (Resend)", "RESEND_API_KEY"),
             ("Mottagaradress", "NOTIFY_EMAIL_TO"),
             ("YouTube-värdering", "YOUTUBE_API_KEY"),
@@ -803,8 +854,19 @@ def run_task(client, worker_id, task, timeout_seconds):
             goal = goal.replace(LINT_PLACEHOLDER, f"(kunskapsläge otillgängligt: {e})")
 
     text_mode = TEXT_MODE_MARKER in goal
+    run_model = None
+    run_effort = None
     if text_mode:
-        print("  TEXT MODE: no screenshots this run (cheaper, faster).")
+        # Research tier: pure-text cognition runs on a cheaper model by
+        # default (claude-sonnet-5 is $2/$10 per MTok vs Opus $5/$25).
+        # Owner override in .env: AGENT_MODEL_RESEARCH=claude-opus-5 puts
+        # research back on the big model; AGENT_EFFORT_RESEARCH tunes depth.
+        run_model = (os.environ.get("AGENT_MODEL_RESEARCH", "").strip()
+                     or "claude-sonnet-5")
+        run_effort = os.environ.get("AGENT_EFFORT_RESEARCH", "").strip() or None
+        print(f"  TEXT MODE: no screenshots this run (cheaper, faster). "
+              f"Modell: {run_model}"
+              + (f", ansträngning {run_effort}" if run_effort else "") + ".")
 
     set_task_status(client, task_id, {
         "status": "running", "started_at": now_iso()
@@ -950,6 +1012,8 @@ def run_task(client, worker_id, task, timeout_seconds):
             memory_proposer=memory_proposer,
             text_mode=text_mode,
             mcp_servers=mcp_servers,
+            model=run_model,
+            effort=run_effort,
         )
 
         status_map = {
@@ -962,7 +1026,7 @@ def run_task(client, worker_id, task, timeout_seconds):
             "status": final_status,
             "result": outcome.get("summary"),
             "completed_at": now_iso(),
-            **usage_fields(),
+            **usage_fields(run_model),
         })
         log_db_event(
             client, "task_finished",
@@ -983,7 +1047,7 @@ def run_task(client, worker_id, task, timeout_seconds):
     except Exception as e:
         set_task_status(client, task_id, {
             "status": "failed", "error": str(e), "completed_at": now_iso(),
-            **usage_fields(),
+            **usage_fields(run_model),
         })
         log_db_event(
             client, "task_failed", {"error": str(e)},
