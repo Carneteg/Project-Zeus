@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Zeus — skeppningskaj</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --border: #e2e5ea; --text: #1a1d21;
+    --muted: #6b7280; --accent: #3b5bdb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1114; --panel: #171a1f; --border: #2a2f37; --text: #e7e9ec;
+      --muted: #9aa1ab; --accent: #6b8afd;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text); min-height: 100vh;
+    font: 16px/1.6 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+  }
+  main { max-width: 560px; width: 100%; }
+  h1 { font-size: 20px; margin: 0 0 4px; letter-spacing: .3px; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0 0 24px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px; margin-bottom: 14px;
+  }
+  .card a { color: var(--accent); text-decoration: none; font-weight: 600; }
+  .empty { color: var(--muted); font-size: 15px; }
+  footer { color: var(--muted); font-size: 12px; margin-top: 24px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>⚡ Zeus — skeppningskaj</h1>
+  <p class="sub">Produkter byggda av fabriken. Det som ligger här är publikt; allt annat stannar hemma.</p>
+
+  <!-- SKEPPADE PRODUKTER: en .card per produkt med länk till /<slug>/.
+       Läggs till för hand vid varje skeppning — listan ska spegla
+       verkligheten, aldrig ambitionen. -->
+  <div class="card">
+    <span class="empty">Inga skeppade produkter än. Första kajplatsen är ledig.</span>
+  </div>
+
+  <footer>Byggt av Zeus. Ägaren godkänner varje skeppning.</footer>
+</main>
+</body>
+</html>
