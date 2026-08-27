@@ -52,3 +52,20 @@ Programmet ska:
 - Lägga till separata mallar per undertyp i nischen
 - Lägga till lokal CLI-flagga för att välja inputfil explicit
 - Lägga till tester för regler, CSV-format och acceptanskriterier
+
+
+## v2 — AI-läge och pilot
+
+- `python run.py` — som förut: regler och mallar, helt utan nätverk.
+- `python run.py --ai` — poäng, avvisning och status sätts fortfarande av
+  reglerna, men motivering, uppföljningsmejl och innehållsutkast skrivs av
+  AI:n utifrån leadets egna fält och `offer-context.md`. Kräver
+  `OPENAI_API_KEY` i repo-rotens `.env` (läses lokalt, skrivs aldrig ut).
+  Misslyckas ett AI-anrop används mallen för det leadet — kön blir aldrig tom.
+- `offer-context.md` — erbjudande, ton och förbjudna påståenden. Redigera
+  fritt; det är prompten. Byt nisch här + i `rules.py` när piloten byter.
+- `sales/pilot-erbjudande.md` — pris, pilotupplägg och demo-manus.
+
+**Riktiga leads:** lägg dem i `leads.csv` (används automatiskt före
+exempelfilen). `leads.csv` och `review-queue.csv` är git-ignorerade —
+riktig kunddata lämnar aldrig maskinen och hamnar aldrig i repot.

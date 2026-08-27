@@ -584,6 +584,50 @@ def build_seen_signals_text(client):
     )
 
 
+SYNTH_PLACEHOLDER = "{{SIGNALLÄGE}}"
+
+
+def build_signal_landscape_text(client):
+    """The last 30 days of assessed finds plus the pipeline, as one block —
+    the raw material for the weekly synthesis: patterns across finds, not
+    the finds themselves."""
+    since = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+    sig_rows = (
+        client.table("agent_signals")
+        .select("topic, source, prob_build, effort, potential, edge, "
+                "verdict, decision, feedback, feedback_note, observed_at")
+        .gte("observed_at", since)
+        .order("observed_at", desc=True).limit(60).execute()
+    ).data or []
+    pipe_rows = (
+        client.table("agent_pipeline")
+        .select("name, stage, next_action").execute()
+    ).data or []
+
+    lines = ["FYND SENASTE 30 DAGARNA (nyast först):"]
+    for r in sig_rows:
+        fb = ""
+        if r.get("feedback"):
+            fb = " · ägaren: " + ("👍" if r["feedback"] == "hit" else "👎")
+            if r.get("feedback_note"):
+                fb += f' "{str(r["feedback_note"])[:80]}"'
+        lines.append(
+            f"- [{str(r.get('observed_at') or '')[:10]}] {r['topic']} — "
+            f"{r.get('prob_build', '?')}% · {r.get('effort', '?')} · "
+            f"{r.get('potential', '?')} · edge: {r.get('edge') or 'ingen'} · "
+            f"{r.get('verdict', '?')} → {r.get('decision', '?')}{fb}"
+        )
+    if len(sig_rows) == 0:
+        lines.append("(inga)")
+    lines.append("")
+    lines.append("PIPELINE JUST NU:")
+    for r in pipe_rows:
+        lines.append(f"- {r['name']} [{r['stage']}] nästa: {r.get('next_action') or '-'}")
+    if not pipe_rows:
+        lines.append("(tom)")
+    return "\n".join(lines)
+
+
 WEEKLY_PLACEHOLDER = "{{VECKOLÄGE}}"
 
 
@@ -738,6 +782,12 @@ def run_task(client, worker_id, task, timeout_seconds):
             goal = goal.replace(SEEN_PLACEHOLDER, build_seen_signals_text(client))
         except Exception as e:
             goal = goal.replace(SEEN_PLACEHOLDER, f"(tidigare bedömningar otillgängliga: {e})")
+
+    if SYNTH_PLACEHOLDER in goal:
+        try:
+            goal = goal.replace(SYNTH_PLACEHOLDER, build_signal_landscape_text(client))
+        except Exception as e:
+            goal = goal.replace(SYNTH_PLACEHOLDER, f"(signallandskap otillgängligt: {e})")
 
     if LINT_PLACEHOLDER in goal:
         try:

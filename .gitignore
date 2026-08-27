@@ -12,3 +12,7 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+
+# Real customer/lead data and generated queues stay on the machine.
+products/**/leads.csv
+products/**/review-queue.csv

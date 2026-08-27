@@ -1,15 +1,22 @@
-"""Milestone 1 runner for AI growth systems som tjänst.
+"""Runner for AI growth systems som tjänst (v2).
 
 Reads a local leads CSV, scores each lead with deterministic rules,
 generates follow-up and content drafts, and writes a local review queue.
-No network calls, no external dependencies, no sending.
+Nothing is ever sent anywhere; a human reviews everything.
+
+Default mode uses templates only (no network). With --ai, the three text
+fields are written by the LLM instead — grounded in the lead's own data
+and offer-context.md — while score, rejection and status stay rule-based,
+so the acceptance test means the same in both modes. Any AI failure falls
+back to the template for that lead.
 """
 
 from __future__ import annotations
 
 import csv
+import sys
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Tuple
 
 from rules import ALLOWED_STATUSES, build_content_draft, build_followup_draft, evaluate_lead
 
@@ -53,8 +60,15 @@ def read_leads(path: Path) -> List[Dict[str, str]]:
         return [dict(row) for row in reader]
 
 
-def build_review_items(leads: List[Dict[str, str]]) -> List[Dict[str, str]]:
+def build_review_items(
+    leads: List[Dict[str, str]], use_ai: bool = False
+) -> Tuple[List[Dict[str, str]], int]:
+    """Returns (items, ai_written_count)."""
+    ai_module = None
+    if use_ai:
+        import ai as ai_module  # local module; no effect without a key
     items: List[Dict[str, str]] = []
+    ai_written = 0
     for lead in leads:
         evaluation = evaluate_lead(lead)
         item = {key: str(lead.get(key, "")).strip() for key in [
@@ -80,10 +94,15 @@ def build_review_items(leads: List[Dict[str, str]]) -> List[Dict[str, str]]:
                 "never_auto_approve": str(evaluation["never_auto_approve"]),
             }
         )
+        if ai_module is not None:
+            enriched = ai_module.enrich_item(lead, evaluation)
+            if enriched is not None:
+                item.update(enriched)
+                ai_written += 1
         if item["status"] not in ALLOWED_STATUSES:
             raise ValueError(f"Illegal status generated: {item['status']}")
         items.append(item)
-    return items
+    return items, ai_written
 
 
 def write_review_queue(path: Path, items: List[Dict[str, str]]) -> None:
@@ -131,8 +150,11 @@ def validate(items: List[Dict[str, str]], lead_count: int) -> Dict[str, int]:
     }
 
 
-def print_summary(input_file: Path, output_file: Path, stats: Dict[str, int]) -> None:
-    print("AI growth systems som tjänst — Milstolpe 1")
+def print_summary(
+    input_file: Path, output_file: Path, stats: Dict[str, int],
+    use_ai: bool = False, ai_written: int = 0,
+) -> None:
+    print("AI growth systems som tjänst — v2")
     print(f"Inputfil: {input_file.name}")
     print(f"Granskningskö: {output_file.name}")
     print(f"Leads lästa: {stats['lead_count']}")
@@ -141,6 +163,15 @@ def print_summary(input_file: Path, output_file: Path, stats: Dict[str, int]) ->
     print(f"Väntar på godkännande: {stats['waiting']}")
     print(f"Avvisade: {stats['rejected']}")
     print(f"Otillåtna statusar: {stats['bad_status']}")
+    if use_ai:
+        print(f"AI-läge: PÅ — {ai_written} av {stats['queue_count']} "
+              f"ärenden AI-skrivna, {stats['queue_count'] - ai_written} "
+              f"föll tillbaka på mallar.")
+    else:
+        print("AI-läge: av (kör med --ai för AI-skrivna utkast).")
+    if input_file.name == "leads.csv":
+        print("OBS: riktiga leads — committa INTE leads.csv eller "
+              "review-queue.csv (båda är git-ignorerade).")
 
     accepted = (
         stats["queue_count"] == stats["lead_count"]
@@ -152,12 +183,13 @@ def print_summary(input_file: Path, output_file: Path, stats: Dict[str, int]) ->
 
 
 def main() -> None:
+    use_ai = "--ai" in sys.argv[1:]
     input_file = pick_input_file()
     leads = read_leads(input_file)
-    review_items = build_review_items(leads)
+    review_items, ai_written = build_review_items(leads, use_ai=use_ai)
     write_review_queue(OUTPUT_PATH, review_items)
     stats = validate(review_items, len(leads))
-    print_summary(input_file, OUTPUT_PATH, stats)
+    print_summary(input_file, OUTPUT_PATH, stats, use_ai, ai_written)
 
 
 if __name__ == "__main__":
