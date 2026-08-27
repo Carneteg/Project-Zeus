@@ -20,12 +20,15 @@ falls back to a console approval prompt.
 
 import base64
 import json
+import os
 import re
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import mss
@@ -539,6 +542,31 @@ TOOLS = [
     },
     {
         "type": "function",
+        "name": "youtube_lookup",
+        "description":
+            "Look up YouTube videos and their real audience numbers (views, "
+            "likes, comments, age) through the official API. Use this to "
+            "judge whether a claim actually has traction — a build-in-public "
+            "video with 200 views is not a signal, one with 200k is. Pass "
+            "'query' to search a topic, or 'video_url' for one specific "
+            "video or Shorts link the owner sent you. Never fetch a YouTube "
+            "page with fetch_url; the page is JavaScript-rendered and shows "
+            "no reliable numbers. Read-only, no approval needed.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {"type": ["string", "null"]},
+                "video_url": {"type": ["string", "null"]},
+                "max_results": {"type": ["integer", "null"]},
+                "published_within_days": {"type": ["integer", "null"]}
+            },
+            "required": ["query", "video_url", "max_results",
+                         "published_within_days"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
         "name": "remember",
         "description":
             "Propose a memory worth keeping across tasks: a decision made, "
@@ -737,6 +765,167 @@ def _track_usage(response):
         RUN_USAGE["output_tokens"] += int(getattr(u, "output_tokens", 0) or 0)
     except Exception:
         pass
+
+
+_YT_API = "https://www.googleapis.com/youtube/v3/"
+_YT_ID_RE = re.compile(r"[A-Za-z0-9_-]{11}")
+# Ordered: the id's own position in the URL decides, never "the last
+# 11-character token" — a ?list= playlist id would win that race.
+_YT_ID_PATTERNS = (
+    re.compile(r"[?&]v=([A-Za-z0-9_-]{11})"),
+    re.compile(r"youtu\.be/([A-Za-z0-9_-]{11})"),
+    re.compile(r"/shorts/([A-Za-z0-9_-]{11})"),
+    re.compile(r"/embed/([A-Za-z0-9_-]{11})"),
+    re.compile(r"/live/([A-Za-z0-9_-]{11})"),
+)
+
+
+def extract_youtube_id(text):
+    """Pull a video id out of any YouTube URL form, or accept a bare id."""
+    text = (text or "").strip()
+    if not text:
+        return None
+    for pattern in _YT_ID_PATTERNS:
+        hit = pattern.search(text)
+        if hit:
+            return hit.group(1)
+    if "/" not in text and "?" not in text:
+        hit = _YT_ID_RE.fullmatch(text)
+        if hit:
+            return hit.group(0)
+    return None
+
+
+def _yt_get(endpoint, params):
+    """Call the YouTube Data API. The key is read here, on the owner's
+    machine, and added to the query string at the last moment — it is never
+    part of the model's arguments and never appears in a tool result, so it
+    cannot reach the event log or Supabase."""
+    key = os.environ.get("YOUTUBE_API_KEY", "").strip()
+    if not key:
+        raise RuntimeError(
+            "No YOUTUBE_API_KEY in .env on this machine — ask the owner to "
+            "add one, and judge this video from the page text meanwhile."
+        )
+    url = _YT_API + endpoint + "?" + urllib.parse.urlencode(
+        {**params, "key": key}
+    )
+    req = urllib.request.Request(url, headers={"Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        return json.loads(resp.read(2_000_000).decode("utf-8", "replace"))
+
+
+def _yt_rows(ids):
+    """Fetch the numbers that decide whether something has real traction."""
+    if not ids:
+        return []
+    data = _yt_get("videos", {
+        "part": "snippet,statistics",
+        "id": ",".join(ids[:20]),
+    })
+    rows = []
+    for item in data.get("items", []):
+        snip = item.get("snippet") or {}
+        stats = item.get("statistics") or {}
+        desc = (snip.get("description") or "").strip()
+        rows.append({
+            "title": snip.get("title"),
+            "channel": snip.get("channelTitle"),
+            "published": (snip.get("publishedAt") or "")[:10],
+            "views": int(stats.get("viewCount") or 0),
+            "likes": int(stats.get("likeCount") or 0),
+            "comments": int(stats.get("commentCount") or 0),
+            "url": f"https://www.youtube.com/watch?v={item.get('id')}",
+            "description": desc[:600],
+        })
+    return rows
+
+
+def _youtube_lookup(args):
+    """Read-only audience numbers for a search or a single video."""
+    args = args or {}
+    query = (args.get("query") or "").strip()
+    video_url = (args.get("video_url") or "").strip()
+    try:
+        max_results = int(args.get("max_results") or 8)
+    except (TypeError, ValueError):
+        max_results = 8
+    max_results = max(1, min(max_results, 20))
+
+    try:
+        if video_url:
+            video_id = extract_youtube_id(video_url)
+            if not video_id:
+                return {
+                    "success": False,
+                    "message": (
+                        "No YouTube video id in that URL. Note this tool "
+                        "only reads YouTube — a Facebook or TikTok link "
+                        "cannot be looked up here."
+                    ),
+                }
+            rows = _yt_rows([video_id])
+            if not rows:
+                return {
+                    "success": False,
+                    "message": "No such video (removed, private or a bad id).",
+                }
+            return {"success": True, "videos": rows,
+                    "message": f"Read {len(rows)} video."}
+
+        if not query:
+            return {
+                "success": False,
+                "message": "Pass either query or video_url.",
+            }
+
+        params = {
+            "part": "id",
+            "q": query,
+            "type": "video",
+            "order": "relevance",
+            "maxResults": max_results,
+        }
+        try:
+            days = int(args.get("published_within_days") or 0)
+        except (TypeError, ValueError):
+            days = 0
+        if days > 0:
+            after = datetime.utcnow() - timedelta(days=days)
+            params["publishedAfter"] = after.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        search = _yt_get("search", params)
+        ids = [
+            (it.get("id") or {}).get("videoId")
+            for it in search.get("items", [])
+        ]
+        rows = _yt_rows([i for i in ids if i])
+        rows.sort(key=lambda r: r["views"], reverse=True)
+        return {
+            "success": True,
+            "videos": rows,
+            "message": (
+                f"{len(rows)} videos for '{query}', highest view count "
+                "first. Views alone are not proof of a market — check "
+                "whether anyone is paying."
+            ),
+        }
+    except urllib.error.HTTPError as e:
+        body = ""
+        try:
+            body = e.read(2000).decode("utf-8", "replace")
+        except Exception:
+            pass
+        hint = ""
+        if e.code == 403:
+            hint = (" The key is probably restricted to the wrong API or "
+                    "the daily quota is spent — report this, do not retry.")
+        return {
+            "success": False,
+            "message": f"YouTube API said {e.code}.{hint} {body[:300]}",
+        }
+    except Exception as e:
+        return {"success": False, "message": f"YouTube lookup failed: {e}"}
 
 
 def execute_tool(name, args, approval_handler):
@@ -1023,6 +1212,9 @@ def execute_tool(name, args, approval_handler):
             }
         except Exception as e:
             return {"success": False, "message": f"Fetch failed: {e}"}
+
+    if name == "youtube_lookup":
+        return _youtube_lookup(args)
 
     if name == "remember":
         # Inert memory proposal for the owner's Minne view; changes nothing.

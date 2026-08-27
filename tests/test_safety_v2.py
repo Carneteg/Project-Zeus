@@ -129,6 +129,15 @@ class GreenRunsFreely(unittest.TestCase):
         self.assertEqual(level("fetch_url", {"url": "http://192.168.1.1/admin"}), s.BLOCKED)
         self.assertEqual(level("fetch_url", {"url": ""}), s.BLOCKED)
 
+    def test_youtube_lookup_is_green(self):
+        # The tool builds its own request and reads the key from .env, so
+        # the model can neither see the credential nor redirect the call.
+        self.assertEqual(
+            level("youtube_lookup", {"query": "ai growth system"}), s.GREEN)
+        self.assertEqual(
+            level("youtube_lookup",
+                  {"video_url": "https://youtu.be/dQw4w9WgXcQ"}), s.GREEN)
+
     def test_observation_defaults_green(self):
         for a in ("browser_state", "list_windows", "record_signal",
                   "propose_skill", "remember", "finish_task"):

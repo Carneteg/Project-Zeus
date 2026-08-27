@@ -481,6 +481,43 @@ def usage_fields():
         return {}
 
 
+def print_settings_banner():
+    """Show which gates and optional keys are actually in effect on THIS
+    machine. Presence only — a key's value is never printed, logged or sent
+    anywhere. Owner-facing: 'is my .env being read?' should never be a guess."""
+    try:
+        from safety_v2 import get_shell_allowlist, get_write_allowlist
+
+        writes = get_write_allowlist()
+        shells = get_shell_allowlist()
+        custom_shell = bool(os.environ.get("SHELL_ALLOWLIST", "").strip())
+
+        print("-" * 50)
+        if writes:
+            print("write_file utan godkännande:", ", ".join(writes))
+        else:
+            print("write_file utan godkännande: INGEN — varje filskrivning "
+                  "kräver ditt godkännande.")
+            print("  Sätt WRITE_ALLOWLIST=games/,docs/ i .env för att slippa det.")
+        print(
+            f"run_shell utan godkännande: {len(shells)} kommandon "
+            f"({'egen lista i .env' if custom_shell else 'inbyggd standardlista'})."
+        )
+        print("  Allt annat, och allt med | & ; > < $ eller radbrytning, "
+              "kräver godkännande.")
+
+        for label, var in (
+            ("Mejlnotiser (Resend)", "RESEND_API_KEY"),
+            ("Mottagaradress", "NOTIFY_EMAIL_TO"),
+            ("YouTube-värdering", "YOUTUBE_API_KEY"),
+            ("Kostnad i kronor", "PRICE_SEK_PER_MTOK_IN"),
+        ):
+            state = "PÅ" if os.environ.get(var, "").strip() else "av"
+            print(f"{label}: {state}  ({var})")
+    except Exception as e:
+        print(f"[warn] could not read gate settings: {e}")
+
+
 # Goal marker: tasks tagged [TEXTLÄGE] run WITHOUT screenshots — pure
 # cognition (research, brief, retro, lint) where vision adds cost but no
 # information. Rollback = remove the marker from the schedule's goal.
@@ -907,6 +944,7 @@ def main():
     print("Worker:", name)
     print("Worker id:", worker_id)
     print("Kill switch: agent_workers.enabled (checked between every step)")
+    print_settings_banner()
     print("-" * 50)
 
     log_db_event(

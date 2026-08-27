@@ -8,10 +8,11 @@
   med miljönamnet i raden ovanför meddelanderutan (inget kugghjul) → redigera
   → Network access → **Full** (eller Custom + facebook.com, reddit.com,
   news.ycombinator.com, producthunt.com, indiehackers.com).
-- [ ] **YouTube Data API-nyckel** — console.cloud.google.com → nytt projekt →
-  aktivera "YouTube Data API v3" → Credentials → API key → begränsa nyckeln
-  till YouTube Data API v3 → lägg `YOUTUBE_API_KEY=...` i PC:ns `.env`.
-  → Säg till Claude när klart: då byggs videovärdering in i scouten.
+- [x] **YouTube Data API-nyckel** — nyckeln finns. Lägg `YOUTUBE_API_KEY=...`
+  i PC:ns `.env` (begränsa den till YouTube Data API v3 i Google Cloud).
+  Videovärderingen är byggd: verktyget `youtube_lookup` hämtar visningar,
+  ålder och kanal, och scouten kollar traktion innan den sätter potential.
+  Workerns startbanner visar `YouTube-värdering: PÅ` när nyckeln läses.
 - [ ] **PC: aktivera nya agentkedjan** — kör `update.bat` + starta om workern.
   (Utan detta: ingen write_file, inga skill-förslag, ingen rapportsynk.)
 - [ ] **Läs första Market Scout-rapporten** (körs 07:00 dagligen) — ge Claude
@@ -30,7 +31,10 @@
    kalibrering från dina 👍/👎; förbättringar föreslås som skills.
 3. ~~Kostnad per uppdrag~~ **KLAR** — tokens per körning i uppdragslistan;
    kronor visas när priser satts i .env (PRICE_SEK_PER_MTOK_IN/_OUT).
-4. **Videovärdering i scouten** — kräver YouTube-nyckeln ovan.
+4. ~~Videovärdering i scouten~~ **KLAR** — `youtube_lookup` (sök eller
+   enskild video-URL) ger visningar/ålder/kanal. Nyckeln läses ur `.env`
+   på PC:n av verktyget självt och skickas aldrig till modellen, till
+   loggen eller till Supabase.
 5. ~~Pipeline-tavla~~ **KLAR (v1)** — Godkänn BUILD skapar kort; stegen
    godkänd → bygge → test → redo → skeppad → säljer flyttas i admin.
 6. ~~Notiser~~ **KLAR (rörläggning)** — Zeus mejlar dig direkt när ett

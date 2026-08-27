@@ -388,6 +388,13 @@ def classify_action_v2(action, args, context):
             )
         return (GREEN, "Read-only fetch of a public web page.")
 
+    if action == "youtube_lookup":
+        # Read-only query against the YouTube Data API. The tool builds the
+        # request itself from a search string or a video id and reads the
+        # key from the owner's .env — the model never sees, sends or can
+        # redirect the credential, so there is nothing here to approve.
+        return (GREEN, "Read-only YouTube metadata lookup.")
+
     if action in ("read_file", "write_file"):
         path = str((args or {}).get("path") or "")
         if not path.strip():
