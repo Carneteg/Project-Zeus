@@ -148,13 +148,37 @@
   <div class="card" id="card-pipeline">
     <h2>Pipeline — idé till försäljning</h2>
     <div id="pipeline"><span class="muted">Laddar…</span></div>
-    <p class="muted" style="margin-top:10px">Varje godkänt BUILD-fynd blir ett kort här och flyttas framåt: godkänd → bygge → test → redo → skeppad → säljer. Detta är fabrikens genomströmning — måttet som räknas.</p>
+    <details style="margin-top:10px">
+      <summary class="muted" style="cursor:pointer">Vad betyder stegen?</summary>
+      <ul class="muted" style="margin:8px 0 0; padding-left:18px; line-height:1.7; font-size:13px">
+        <li><b>idé</b> — fynd som ser intressant ut. Inget beslut taget.</li>
+        <li><b>blueprint</b> — värderat och beskrivet: målgrupp, MVP-scope, intäktsmodell, första kanal.</li>
+        <li><b>godkänd</b> — du har sagt BUILD. Inget är byggt än; nästa steg är att köa ett bygguppdrag.</li>
+        <li><b>bygge</b> — kod skrivs just nu (uppdrag ligger i kön eller körs).</li>
+        <li><b>test</b> — byggt och körbart, men provas fortfarande av dig.</li>
+        <li><b>redo</b> — testat och klart att släppa. Inget är publicerat än.</li>
+        <li><b>skeppad</b> — publicerat/levererat och tillgängligt för någon annan än dig.</li>
+        <li><b>säljer</b> — en betalande kund. Först här har det tjänat pengar.</li>
+      </ul>
+      <p class="muted" style="margin:8px 0 0; font-size:13px">Stegen flyttas bara av dig, aldrig av Zeus. Kortet ska visa var det faktiskt står — inte var du hoppas att det står.</p>
+    </details>
+    <p class="muted" style="margin-top:10px">Varje godkänt BUILD-fynd blir ett kort här. Detta är fabrikens genomströmning — måttet som räknas.</p>
   </div>
 
   <div class="card" id="card-signals">
     <h2>Fynd — scout</h2>
     <div id="signals"><span class="muted">Laddar…</span></div>
-    <p class="muted" style="margin-top:10px">Varje bedömt fynd med sannolikhet att bygga · effort · potential · verdict. Godkänn BUILD för att markera det som nästa bygge (pipeline kommer), eller avfärda.</p>
+    <p class="muted" style="margin-top:10px">Varje bedömt fynd med sannolikhet att bygga · effort · potential · verdict. Godkänn BUILD för att markera det som nästa bygge (kortet hamnar i pipelinen på steget "godkänd"), eller avfärda.</p>
+    <details style="margin-top:8px">
+      <summary class="muted" style="cursor:pointer">Hur ska siffrorna läsas?</summary>
+      <ul class="muted" style="margin:8px 0 0; padding-left:18px; line-height:1.7; font-size:13px">
+        <li><b>Sannolikhet att bygga (0–100 %)</b> — teknisk risk, inte kvalitet. 100 % = vi vet exakt hur. 75 % = en riktig okänd återstår, som ska namnges i rapporten. Under 50 % = forskningsprojekt.</li>
+        <li><b>Effort</b> — S: dagar · M: 1–2 veckor · L: mer.</li>
+        <li><b>Potential</b> — vem som betalar, prisnivå och distributionsväg. Utan köpare: låg.</li>
+        <li><b>Verdict</b> — <b>BUILD</b>: bygg nu. <b>WATCH</b>: tesen håller men något villkor saknas — bevaka. <b>SKIP</b>: avfärdat.</li>
+      </ul>
+      <p class="muted" style="margin:8px 0 0; font-size:13px">Verdict är scoutens rekommendation, beslutet är alltid ditt. Godkänner du ett WATCH-fynd tar du över villkoret som stod i rapporten.</p>
+    </details>
   </div>
 
   <div class="card">
@@ -454,6 +478,16 @@ $("srcAdd").onclick = async () => {
 
 // ---- Pipeline (idé -> säljer) ----
 const STAGES = ["idé", "blueprint", "godkänd", "bygge", "test", "redo", "skeppad", "säljer"];
+const STAGE_HELP = {
+  "idé": "Fynd som ser intressant ut. Inget beslut taget.",
+  "blueprint": "Värderat och beskrivet: målgrupp, MVP-scope, intäktsmodell, första kanal.",
+  "godkänd": "Du har sagt BUILD. Inget är byggt än — nästa steg är att köa ett bygguppdrag.",
+  "bygge": "Kod skrivs just nu (uppdrag i kön eller körs).",
+  "test": "Byggt och körbart, men provas fortfarande av dig.",
+  "redo": "Testat och klart att släppa. Inget är publicerat än.",
+  "skeppad": "Publicerat/levererat och tillgängligt för någon annan än dig.",
+  "säljer": "En betalande kund. Först här har det tjänat pengar.",
+};
 
 async function loadPipeline() {
   const { data, error } = await sb.from("agent_pipeline")
@@ -464,18 +498,21 @@ async function loadPipeline() {
   el.innerHTML = data.map(p => {
     const idx = STAGES.indexOf(p.stage);
     const nextStage = idx >= 0 && idx < STAGES.length - 1 ? STAGES[idx + 1] : null;
+    const prevStage = idx > 0 ? STAGES[idx - 1] : null;
     const trail = STAGES.map((st, i) =>
-      `<span class="chip" style="${i === idx ? "background:var(--accent); color:var(--accent-text);" : i < idx ? "opacity:.55;" : "opacity:.25;"}">${esc(st)}</span>`
+      `<span class="chip" title="${esc(STAGE_HELP[st] || "")}" style="${i === idx ? "background:var(--accent); color:var(--accent-text);" : i < idx ? "opacity:.55;" : "opacity:.25;"}">${esc(st)}</span>`
     ).join(" ");
     return `<div class="card" style="margin:0 0 10px; background:var(--bg)">
       <div class="row" style="justify-content:space-between; align-items:flex-start; flex-wrap:wrap">
         <b>${esc(p.name)}</b>
         <div class="row" style="gap:6px; flex:0 0 auto">
+          ${prevStage ? `<button data-pipeback="${p.id}" data-prev="${esc(prevStage)}" title="Flytta tillbaka ett steg">← ${esc(prevStage)}</button>` : ""}
           ${nextStage ? `<button data-pipeadv="${p.id}" data-next="${esc(nextStage)}" class="primary">→ ${esc(nextStage)}</button>` : ""}
           <button data-pipedel="${p.id}" class="danger">Ta bort</button>
         </div>
       </div>
       <div style="margin:6px 0; font-size:12px; line-height:2">${trail}</div>
+      <div class="muted" style="margin:0 0 8px; font-size:13px">${esc(STAGE_HELP[p.stage] || "")}</div>
       <div class="row" style="gap:8px">
         <input type="text" data-pipenext="${p.id}" value="${esc(p.next_action || "")}" placeholder="Nästa åtgärd…" style="font-size:13px" />
         <button data-pipesave="${p.id}" style="flex:0 0 auto">Spara</button>
@@ -486,6 +523,12 @@ async function loadPipeline() {
     const { error } = await sb.from("agent_pipeline")
       .update({ stage: b.dataset.next, updated_at: new Date().toISOString() }).eq("id", b.dataset.pipeadv);
     toast(error ? ("Fel: " + error.message) : `Flyttad till ${b.dataset.next}.`);
+    loadPipeline();
+  });
+  el.querySelectorAll("button[data-pipeback]").forEach(b => b.onclick = async () => {
+    const { error } = await sb.from("agent_pipeline")
+      .update({ stage: b.dataset.prev, updated_at: new Date().toISOString() }).eq("id", b.dataset.pipeback);
+    toast(error ? ("Fel: " + error.message) : `Flyttad tillbaka till ${b.dataset.prev}.`);
     loadPipeline();
   });
   el.querySelectorAll("button[data-pipesave]").forEach(b => b.onclick = async () => {

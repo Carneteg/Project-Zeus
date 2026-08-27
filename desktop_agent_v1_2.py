@@ -522,7 +522,12 @@ TOOLS = [
             "its text content. Use when the browser is blocked (e.g. a "
             "Cloudflare wall) or for quick reads of pages/APIs/RSS. Never "
             "improvise shell commands to download web content — use this. "
-            "Local/private addresses are blocked.",
+            "Returns plain text with all markup stripped, capped at 40000 "
+            "chars — navigation boilerplate often fills the first few "
+            "thousand, so read past it before concluding a page is empty. "
+            "Fails with a clear message on JavaScript-rendered pages; "
+            "switch to browser_open + browser_state for those instead of "
+            "re-fetching. Local/private addresses are blocked.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -954,6 +959,10 @@ def execute_tool(name, args, approval_handler):
                 capture_output=True,
                 text=True,
                 timeout=60,
+                # A command that waits for keyboard input (Windows `date`,
+                # `pause`, any prompt) would otherwise block the whole agent
+                # for the full timeout. With no stdin it fails immediately.
+                stdin=subprocess.DEVNULL,
             )
             return {
                 "success": proc.returncode == 0,
@@ -986,7 +995,21 @@ def execute_tool(name, args, approval_handler):
                 text = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", text)
                 text = re.sub(r"(?s)<[^>]+>", " ", text)
                 text = re.sub(r"\s+", " ", text)
-            limit = 20000
+            # A JavaScript-rendered page (Indie Hackers, most SPAs) comes back
+            # as a near-empty shell. Say so, instead of returning blank text
+            # the model will keep re-fetching.
+            if len(text.strip()) < 200:
+                return {
+                    "success": False,
+                    "url": url,
+                    "message": (
+                        "Page returned almost no text — it is almost "
+                        "certainly JavaScript-rendered. Do NOT fetch it "
+                        "again: use browser_open + browser_state for this "
+                        "URL, or choose another source."
+                    ),
+                }
+            limit = 40000
             truncated = len(text) > limit
             return {
                 "success": True,
@@ -994,7 +1017,9 @@ def execute_tool(name, args, approval_handler):
                 "content": text[:limit],
                 "truncated": truncated,
                 "message": f"Fetched {len(raw)} bytes"
-                           + (" (text truncated to 20000 chars)" if truncated else ""),
+                           + (" (text truncated to 40000 chars; navigation "
+                              "boilerplate often fills the first thousands "
+                              "— read past it)" if truncated else ""),
             }
         except Exception as e:
             return {"success": False, "message": f"Fetch failed: {e}"}
@@ -1166,6 +1191,13 @@ Rules:
 - For web content, use the browser tools or fetch_url. NEVER improvise
   shell commands (curl, python scripts) to download web pages — fetch_url
   does it directly without needing approval.
+- This machine runs WINDOWS and run_shell executes through cmd.exe. Unix
+  commands (date, ls, cat, grep, curl, sed) and shell heredocs do NOT work
+  here — several of them hang waiting for keyboard input. Never shell out
+  for today's date: it is given to you as TODAY'S DATE in every prompt.
+  Never shell out to write a file or read a web page either — use
+  write_file and fetch_url, which are purpose-built and need no approval
+  on the owner's allowlist.
 - High-impact actions (sending, buying, paying, deleting, publishing,
   account or security changes) require approval. Attempt the action; if
   the safety gate blocks it or approval is refused, stop and explain.
@@ -1209,7 +1241,7 @@ def _compact_entry(entry):
     return e
 
 
-def compact_history(history, keep_last_full=1):
+def compact_history(history, keep_last_full=2):
     recent = history[-8:]
     if len(recent) <= keep_last_full:
         return recent
@@ -1252,6 +1284,7 @@ def ask_agent(goal, screenshot, history, ui_state, task_state, skills_text=""):
                 f"VISIBLE WINDOWS FROM UI AUTOMATION:\n{ui_json}\n\n"
                 f"RECENT ACTION HISTORY:\n{recent_history}\n\n"
                 f"CURRENT TASK STATE:\n{task_state_json}\n\n"
+                f"TODAY'S DATE: {datetime.now().strftime('%Y-%m-%d')}\n\n"
                 + closing +
                 "If loop_detected is true, do NOT "
                 "repeat the same action; choose a different "
