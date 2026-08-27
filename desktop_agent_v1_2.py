@@ -542,6 +542,26 @@ TOOLS = [
     },
     {
         "type": "function",
+        "name": "note",
+        "description":
+            "Write one finding into your durable working memory. Your action "
+            "history is compacted after two steps — page content you do not "
+            "note is GONE, and pages cannot be read twice. Note immediately "
+            "after every fetch_url or browser_state: one call per item worth "
+            "keeping, with the concrete details (name, URL, numbers, "
+            "licence) rather than an impression. Notes are visible in full "
+            "on every later step, and are what you write your report from.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "text": {"type": "string"}
+            },
+            "required": ["text"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
         "name": "youtube_lookup",
         "description":
             "Look up YouTube videos and their real audience numbers (views, "
@@ -765,6 +785,82 @@ def _track_usage(response):
         RUN_USAGE["output_tokens"] += int(getattr(u, "output_tokens", 0) or 0)
     except Exception:
         pass
+
+
+# Per-run working memory. The agent loop clears both at the start of every
+# task. NOTES survives history compaction; FETCHED_URLS stops the re-read
+# loop that burned two whole scout runs.
+NOTES = []
+FETCHED_URLS = {}
+TASK_STATE_REF = {"state": None}
+
+MAX_NOTES = 40
+MAX_NOTE_CHARS = 600
+
+
+def _record_note(text):
+    """Append one durable finding to the task state the model always sees."""
+    text = (text or "").strip()
+    if not text:
+        return {"success": False, "message": "Empty note."}
+    if len(NOTES) >= MAX_NOTES:
+        return {
+            "success": False,
+            "message": f"Note limit ({MAX_NOTES}) reached — you have enough "
+                       "material; move on to writing the result.",
+        }
+    NOTES.append(text[:MAX_NOTE_CHARS])
+    state = TASK_STATE_REF.get("state")
+    if state is not None:
+        state["notes"] = list(NOTES)
+    return {
+        "success": True,
+        "note_count": len(NOTES),
+        "message": f"Noted ({len(NOTES)} kept). This survives — you will "
+                   "not need to read that page again.",
+    }
+
+
+# Params that genuinely change WHICH items a listing shows. Everything else
+# (sort orders, filters, tracking) only redecorates a page already read.
+_PAGINATION_PARAMS = ("p", "page", "offset", "start", "after", "cursor",
+                      "from", "next")
+
+
+def _normalize_url(url):
+    """Same page, different decoration, is the same read — but page 2 of a
+    listing is genuinely new material and must stay fetchable."""
+    u = (url or "").strip().lower()
+    u = u.split("#", 1)[0]
+    for prefix in ("https://", "http://"):
+        if u.startswith(prefix):
+            u = u[len(prefix):]
+            break
+    if u.startswith("www."):
+        u = u[4:]
+    base, _, query = u.partition("?")
+    base = base.rstrip("/")
+    pages = []
+    for part in query.split("&"):
+        key, _, value = part.partition("=")
+        if key.strip() in _PAGINATION_PARAMS and value.strip():
+            pages.append(f"{key.strip()}={value.strip()}")
+    return base + ("?" + "&".join(sorted(pages)) if pages else "")
+
+
+_MAIN_RE = re.compile(r"(?is)<(main|article)[^>]*>(.*?)</\1>")
+
+
+def _main_region(html):
+    """Return the page's own content region when it declares one. A site's
+    nav, mega-menu and footer can be thousands of words of boilerplate that
+    push the actual list past any sane character cap."""
+    hits = _MAIN_RE.findall(html)
+    if not hits:
+        return html
+    best = max((h[1] for h in hits), key=len)
+    # Only trust it if it is substantial — some sites wrap a spinner in <main>.
+    return best if len(best) > 500 else html
 
 
 _YT_API = "https://www.googleapis.com/youtube/v3/"
@@ -1171,6 +1267,23 @@ def execute_tool(name, args, approval_handler):
     if name == "fetch_url":
         # Safety already classified this (http(s) only, no local addresses).
         url = args["url"]
+        # Refusing the second read is the only thing that reliably stops the
+        # loop: without it the agent re-fetches a page whose content the
+        # history trim has already thrown away, forever.
+        key = _normalize_url(url)
+        if key in FETCHED_URLS:
+            first_step = FETCHED_URLS[key]
+            return {
+                "success": False,
+                "url": url,
+                "message": (
+                    f"Already read at step {first_step} — refusing a second "
+                    "read of the same page. Its content is gone from your "
+                    "history by design. Work from your notes in task state; "
+                    "if you did not note what you needed, you must move on "
+                    "to a DIFFERENT source and note as you read this time."
+                ),
+            }
         try:
             req = urllib.request.Request(
                 url, headers={"User-Agent": "Mozilla/5.0 (ZeusScout)"}
@@ -1182,6 +1295,9 @@ def execute_tool(name, args, approval_handler):
             # model reads content, not markup.
             if "<html" in text[:2000].lower() or "<!doctype" in text[:200].lower():
                 text = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", text)
+                # Prefer the page's own <main>/<article> over its chrome:
+                # GitHub's mega-menu alone is thousands of words of nav.
+                text = _main_region(text)
                 text = re.sub(r"(?s)<[^>]+>", " ", text)
                 text = re.sub(r"\s+", " ", text)
             # A JavaScript-rendered page (Indie Hackers, most SPAs) comes back
@@ -1200,18 +1316,28 @@ def execute_tool(name, args, approval_handler):
                 }
             limit = 40000
             truncated = len(text) > limit
+            FETCHED_URLS[key] = len(FETCHED_URLS) + 1
+            state = TASK_STATE_REF.get("state")
+            if state is not None:
+                state["urls_already_read"] = sorted(FETCHED_URLS)
             return {
                 "success": True,
                 "url": url,
                 "content": text[:limit],
                 "truncated": truncated,
-                "message": f"Fetched {len(raw)} bytes"
-                           + (" (text truncated to 40000 chars; navigation "
-                              "boilerplate often fills the first thousands "
-                              "— read past it)" if truncated else ""),
+                "message": (
+                    f"Fetched {len(raw)} bytes."
+                    + (" Text truncated to 40000 chars." if truncated else "")
+                    + " THIS PAGE CANNOT BE READ AGAIN — record what matters "
+                      "with the note tool NOW, before your next action, or "
+                      "it is lost."
+                ),
             }
         except Exception as e:
             return {"success": False, "message": f"Fetch failed: {e}"}
+
+    if name == "note":
+        return _record_note((args or {}).get("text"))
 
     if name == "youtube_lookup":
         return _youtube_lookup(args)
@@ -1395,6 +1521,13 @@ Rules:
   the safety gate blocks it or approval is refused, stop and explain.
 - Do not repeat a failed action with the same arguments; adapt to the
   failure evidence.
+- READING IS ONE-SHOT. Every page can be fetched ONCE per task, and your
+  action history is compacted after two steps — content you did not write
+  down is unrecoverable. So after each fetch_url or browser_state, your
+  very next actions are note calls capturing the specific items worth
+  keeping. Never re-read a page to "check" something: check your notes.
+  Never approach the step limit still gathering; gather, note, then produce
+  the deliverable from your notes.
 - Use finish_task only when there is sufficient evidence the task is
   complete.
 - If you discover a clearly better, repeatable method worth adopting for
@@ -1761,8 +1894,16 @@ def run_agent(
         "verification_needed": [],
         "repeated_action_count": 0,
         "loop_detected": False,
-        "verification_attempts": 0
+        "verification_attempts": 0,
+        # Durable working memory. History gets compacted after two steps,
+        # so anything read from a page is gone unless it is noted here —
+        # task state is sent in full on every step and never trimmed.
+        "notes": [],
+        "urls_already_read": []
     }
+    NOTES.clear()
+    FETCHED_URLS.clear()
+    TASK_STATE_REF["state"] = task_state
 
     print()
     print("GOAL:", goal)

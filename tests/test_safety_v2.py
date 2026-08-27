@@ -140,7 +140,7 @@ class GreenRunsFreely(unittest.TestCase):
 
     def test_observation_defaults_green(self):
         for a in ("browser_state", "list_windows", "record_signal",
-                  "propose_skill", "remember", "finish_task"):
+                  "propose_skill", "remember", "note", "finish_task"):
             self.assertEqual(level(a), s.GREEN)
 
 
