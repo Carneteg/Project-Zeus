@@ -792,6 +792,7 @@ def _track_usage(response):
 # loop that burned two whole scout runs.
 NOTES = []
 FETCHED_URLS = {}
+SIGNALS_RECORDED = {}
 TASK_STATE_REF = {"state": None}
 
 MAX_NOTES = 40
@@ -846,6 +847,43 @@ def _normalize_url(url):
         if key.strip() in _PAGINATION_PARAMS and value.strip():
             pages.append(f"{key.strip()}={value.strip()}")
     return base + ("?" + "&".join(sorted(pages)) if pages else "")
+
+
+_TOPIC_FILLER = {"a", "an", "the", "as", "for", "of", "to", "and", "or",
+                 "in", "on", "with", "style", "like", "based", "layer",
+                 "local", "using", "via", "own"}
+
+
+def _topic_tokens(topic):
+    words = re.findall(r"[a-z0-9.]+", (topic or "").lower())
+    return {w for w in words if w not in _TOPIC_FILLER}
+
+
+def _same_find(a, b):
+    """Is this the find we already have, wearing a different phrasing?
+
+    Exact token equality is too strict — one swapped word ("marketing" ->
+    "intent") let a real duplicate through in the 2026-08-27 run. But loose
+    matching is worse than none: "Reddit monitor for founders" and "Twitter
+    monitor for founders" are different products. So: at least three shared
+    words, 80% overlap, and a long shared word among them. When in doubt
+    this lets a duplicate through, which the owner can dismiss — rather
+    than silently swallowing a real find. The primary guard is not this
+    function but signals_recorded in task state, which shows the agent
+    what it has already filed.
+    """
+    if not a or not b:
+        return False
+    shared = a & b
+    if len(shared) < 3:
+        return False
+    if len(shared) / min(len(a), len(b)) < 0.8:
+        return False
+    # A long shared word is nearly always the product's own name, which is
+    # what makes two phrasings the same find rather than two similar ones.
+    # (Comparing each side's longest word instead is a coin flip on ties,
+    # and would give different verdicts run to run.)
+    return max(len(w) for w in shared) >= 8
 
 
 _MAIN_RE = re.compile(r"(?is)<(main|article)[^>]*>(.*?)</\1>")
@@ -1363,10 +1401,32 @@ def execute_tool(name, args, approval_handler):
                 "success": False,
                 "message": "No signal channel in this mode.",
             }
+        topic = str((args or {}).get("topic") or "").strip()
+        tokens = _topic_tokens(topic)
+        for seen_topic, seen_tokens in SIGNALS_RECORDED.items():
+            if _same_find(tokens, seen_tokens):
+                return {
+                    "success": False,
+                    "message": (
+                        f"Already recorded this run as \"{seen_topic}\" — "
+                        "recording it again would show the owner the same "
+                        "find twice. Everything you have recorded is listed "
+                        "in task state under signals_recorded; record only "
+                        "what is missing from that list. If this genuinely "
+                        "IS a different find, record it under a topic that "
+                        "names what makes it different."
+                    ),
+                }
         try:
-            return SIGNAL_RECORDER(dict(args))
+            result = SIGNAL_RECORDER(dict(args))
         except Exception as e:
             return {"success": False, "message": f"Signal failed: {e}"}
+        if result.get("success") and topic:
+            SIGNALS_RECORDED[topic] = tokens
+            state = TASK_STATE_REF.get("state")
+            if state is not None:
+                state["signals_recorded"] = list(SIGNALS_RECORDED)
+        return result
 
     if name == "propose_skill":
         # Inert by design: records a proposal for the owner to review in the
@@ -1670,7 +1730,13 @@ def verify_completion(goal, summary, history, task_state, ui_state):
             "submission of the final answer — judge the summary's content "
             "and the tool results behind it, never whether finish_task was "
             "recorded. Likewise, never demand a further step taken after the "
-            "last recorded one; there is none. "
+            "last recorded one; there is none. This holds equally when the "
+            "history shows an EARLIER finish_task that you rejected: the "
+            "summary in front of you IS that resubmission, so never require "
+            "a later successful finish_task, a re-submitted summary, or any "
+            "step after the rejected attempt to be visible. Re-judge the "
+            "current summary on its own merits, and if your earlier "
+            "objection has been addressed, return VERIFIED. "
             "Window titles may legitimately change after editing an unsaved "
             "Notepad document; a title change alone is not proof of a "
             "document switch when focus/type/verify continuity holds. "
@@ -1899,10 +1965,13 @@ def run_agent(
         # so anything read from a page is gone unless it is noted here —
         # task state is sent in full on every step and never trimmed.
         "notes": [],
-        "urls_already_read": []
+        "urls_already_read": [],
+        "signals_recorded": [],
+        "files_written": []
     }
     NOTES.clear()
     FETCHED_URLS.clear()
+    SIGNALS_RECORDED.clear()
     TASK_STATE_REF["state"] = task_state
 
     print()
