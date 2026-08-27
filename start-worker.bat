@@ -7,6 +7,12 @@ echo Updating to latest code (git pull)...
 git checkout -- . 2>nul
 git pull
 echo.
+python -c "import anthropic" >nul 2>&1
+if errorlevel 1 (
+  echo Installing new/updated dependencies...
+  python -m pip install -r requirements-worker.txt
+  echo.
+)
 echo Starting Project Zeus worker v1.2 (live execution)...
 echo Close this window or press Ctrl+C to stop the worker.
 echo.

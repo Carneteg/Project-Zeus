@@ -7,9 +7,9 @@ reads (reason summary, follow-up draft, content draft) grounded in the
 lead's own data and the offer context, instead of filling templates.
 
 Privacy and safety posture:
-- The OpenAI key is read from the repo-root .env on this machine and is
+- The Anthropic key is read from the repo-root .env on this machine and is
   never printed, never written to any file, never part of the queue.
-- Lead data goes to the OpenAI API and nowhere else. Nothing is sent to
+- Lead data goes to the Anthropic API and nowhere else. Nothing is sent to
   any recipient; output lands in the local review queue like before.
 - Any API failure falls back to the rule-based templates for that lead,
   so a network problem can never empty the queue.
@@ -27,8 +27,10 @@ BASE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = BASE_DIR.parents[1]
 OFFER_CONTEXT_PATH = BASE_DIR / "offer-context.md"
 
-API_URL = "https://api.openai.com/v1/chat/completions"
-DEFAULT_MODEL = "gpt-5.4"
+API_URL = "https://api.anthropic.com/v1/messages"
+API_VERSION = "2023-06-01"
+DEFAULT_MODEL = "claude-opus-5"
+MAX_TOKENS = 2000
 TIMEOUT_SECONDS = 60
 MAX_LEADS_PER_RUN = 50  # cost guard; the pilot niche is far smaller anyway
 
@@ -58,7 +60,7 @@ def _load_env_value(name: str) -> str:
 
 
 def ai_available() -> bool:
-    return bool(_load_env_value("OPENAI_API_KEY"))
+    return bool(_load_env_value("ANTHROPIC_API_KEY"))
 
 
 def _offer_context() -> str:
@@ -74,7 +76,8 @@ SYSTEM_PROMPT = (
     "personlig utifrån leadets egna fält; hitta ALDRIG på fakta, siffror "
     "eller namn som inte finns i underlaget; inga superlativ, inga löften "
     "om resultat; följ erbjudandekontextens ton och förbjudna påståenden. "
-    "Svara ENBART med ett JSON-objekt med exakt nycklarna reason_summary "
+    "Svara ENBART med ett JSON-objekt (ingen kodstaket, ingen inledning) "
+    "med exakt nycklarna reason_summary "
     "(1-2 meningar: varför denna prioritering, på leadets egna meriter), "
     "followup_draft (kort personligt uppföljningsmejl, max 120 ord, ingen "
     "signatur) och content_draft (utkast till kort LinkedIn-inlägg eller "
@@ -83,13 +86,15 @@ SYSTEM_PROMPT = (
 
 
 def _call_llm(payload: dict, api_key: str) -> dict:
-    """One API call. Isolated so tests can stub it without a network."""
+    """One Messages API call. Isolated so tests can stub it without a
+    network. The key goes in the x-api-key header and nowhere else."""
     request = urllib.request.Request(
         API_URL,
         data=json.dumps(payload).encode("utf-8"),
         headers={
             "Content-Type": "application/json",
-            "Authorization": f"Bearer {api_key}",
+            "x-api-key": api_key,
+            "anthropic-version": API_VERSION,
         },
         method="POST",
     )
@@ -103,7 +108,7 @@ def enrich_item(lead: Dict[str, str], evaluation: Dict[str, object]) -> Optional
     Never raises: any failure (no key, network, bad JSON, missing keys)
     means the caller keeps the deterministic template output for this lead.
     """
-    api_key = _load_env_value("OPENAI_API_KEY")
+    api_key = _load_env_value("ANTHROPIC_API_KEY")
     if not api_key:
         return None
 
@@ -122,15 +127,20 @@ def enrich_item(lead: Dict[str, str], evaluation: Dict[str, object]) -> Optional
     )
     payload = {
         "model": _load_env_value("PRODUCT_AI_MODEL") or DEFAULT_MODEL,
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": user_prompt},
-        ],
-        "response_format": {"type": "json_object"},
+        "max_tokens": MAX_TOKENS,
+        "system": SYSTEM_PROMPT,
+        "messages": [{"role": "user", "content": user_prompt}],
     }
     try:
         data = _call_llm(payload, api_key)
-        text = data["choices"][0]["message"]["content"]
+        text = "\n".join(
+            block.get("text", "")
+            for block in data.get("content", [])
+            if block.get("type") == "text"
+        ).strip()
+        # Be forgiving about a fenced block even though we asked for none.
+        if text.startswith("```"):
+            text = text.split("\n", 1)[1].rsplit("```", 1)[0]
         parsed = json.loads(text)
         fields = {
             "reason_summary": str(parsed["reason_summary"]).strip(),

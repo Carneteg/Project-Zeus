@@ -1,4 +1,5 @@
-# Dependencies for worker_v1_1.py only.
+# Dependencies for worker_v1_2.py (which imports desktop_agent_v1_2).
 # Kept separate from requirements.txt (the frozen v1.0 agent environment)
 # so the verified agent install is never touched by worker changes.
 supabase>=2.6,<3
+anthropic>=1.0,<2

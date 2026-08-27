@@ -4,6 +4,12 @@
 
 ## Gör själv (kräver dig)
 
+- [ ] **Anthropic-nyckel i .env** — plattformen bytte från OpenAI till Claude
+  2026-08-27. Lägg `ANTHROPIC_API_KEY=...` i PC:ns `.env`
+  (console.anthropic.com → API keys). `OPENAI_API_KEY` används inte längre
+  av agenten. Priser för kronor-mätaren: Claude Opus 5 kostar $5 per 1M
+  in-tokens och $25 per 1M ut-tokens.
+
 - [ ] **Nätverksåtkomst för Claude-sessionen** — claude.ai/code → MOLN-IKONEN
   med miljönamnet i raden ovanför meddelanderutan (inget kugghjul) → redigera
   → Network access → **Full** (eller Custom + facebook.com, reddit.com,

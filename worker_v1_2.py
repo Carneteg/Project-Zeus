@@ -19,7 +19,7 @@ Safety posture (see docs/LESSONS.md):
 - Screenshots stay local; nothing image-like is written to Supabase.
 
 Config (env vars only):
-  SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OPENAI_API_KEY
+  SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY
   WORKER_NAME               optional, default tobias-pc-1
   APPROVAL_TIMEOUT_SECONDS  optional, default 300
 """
@@ -86,8 +86,13 @@ def get_client():
         print("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY.")
         sys.exit(1)
 
-    if not os.environ.get("OPENAI_API_KEY", "").strip():
-        print("Missing OPENAI_API_KEY (the agent needs it to run).")
+    if not os.environ.get("ANTHROPIC_API_KEY", "").strip():
+        print("Missing ANTHROPIC_API_KEY (the agent needs it to run).")
+        if os.environ.get("OPENAI_API_KEY", "").strip():
+            print("  Found OPENAI_API_KEY instead — the platform moved to "
+                  "Claude on 2026-08-27. Put your Anthropic key in .env as "
+                  "ANTHROPIC_API_KEY; the OpenAI key is no longer used by "
+                  "the agent.")
         sys.exit(1)
 
     # Safe diagnostic (no secrets): confirms which project the URL points to,
@@ -508,6 +513,8 @@ def print_settings_banner():
               "kräver godkännande.")
 
         for label, var in (
+            ("Modell (AGENT_MODEL)", "AGENT_MODEL"),
+            ("Ansträngning (AGENT_EFFORT)", "AGENT_EFFORT"),
             ("Mejlnotiser (Resend)", "RESEND_API_KEY"),
             ("Mottagaradress", "NOTIFY_EMAIL_TO"),
             ("YouTube-värdering", "YOUTUBE_API_KEY"),
