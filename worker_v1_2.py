@@ -301,7 +301,8 @@ def make_approval_handler(client, worker_id, task_id, timeout_seconds):
 # Markdown deliverables in these folders are uploaded to agent_reports after
 # each task, so the owner can read them in the admin from anywhere.
 # Deliverables ONLY — never screenshots, logs, or secret-named files.
-REPORT_DIRS = ("docs/scouting", "docs/research", "docs/drafts")
+REPORT_DIRS = ("docs/scouting", "docs/research", "docs/drafts",
+                "docs/blueprints")
 REPORT_MAX_CHARS = 100_000
 REPORT_NAME_BLOCKLIST = (
     ".env", "secret", "credential", "password", "lösenord", "losenord",
