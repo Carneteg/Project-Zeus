@@ -181,7 +181,7 @@
   <div class="card" id="card-signals">
     <h2>Fynd — scout</h2>
     <div id="signals"><span class="muted">Laddar…</span></div>
-    <p class="muted" style="margin-top:10px">Varje bedömt fynd med sannolikhet att bygga · effort · potential · verdict. Godkänn BUILD för att markera det som nästa bygge (kortet hamnar i pipelinen på steget "godkänd"), eller avfärda.</p>
+    <p class="muted" style="margin-top:10px">Varje bedömt fynd med sannolikhet att bygga · effort · potential · verdict. Osäker? <b>Fråga först</b> — svaret kommer i kortet "Fråga om ett projekt". Godkänn BUILD markerar fyndet som nästa bygge (kortet hamnar i pipelinen på "godkänd") — inget byggs förrän du därefter själv köar blueprint och bygge. Avfärda tar bort det ur högen.</p>
     <details style="margin-top:8px">
       <summary class="muted" style="cursor:pointer">Hur ska siffrorna läsas?</summary>
       <ul class="muted" style="margin:8px 0 0; padding-left:18px; line-height:1.7; font-size:13px">
@@ -780,6 +780,53 @@ Svara på svenska, rakt och konkret, i högst 12 rader. Regler för svaret:
 Avsluta med finish_task där summary ÄR hela svaret — det är den text ägaren läser.`;
 }
 
+// A question about a FIND — asked before any approval, from the find card
+// itself. The agent gets the structured assessment and is sent back to the
+// sources, so the answer rests on evidence rather than on the summary.
+function signalQuestionGoal(sig, question) {
+  const facts = [
+    `Fyndet: ${sig.topic}`,
+    `Scoutens bedömning: ${sig.prob_build ?? "?"}% byggbart · effort ${sig.effort || "?"} · potential ${sig.potential || "?"} · verdict ${sig.verdict || "?"}.`,
+    sig.edge ? `Vår edge enligt scouten: ${sig.edge}` : `Ingen edge angiven av scouten.`,
+    sig.summary ? `Scoutens sammanfattning: ${sig.summary}` : "",
+    sig.url ? `Källa: ${sig.url}` : "",
+  ].filter(Boolean).join("\n");
+  const evidence = [
+    sig.report_path ? `Läs scoutrapporten ${sig.report_path} med read_file — där står resonemanget och motargumentet.` : "",
+    sig.url ? `Behöver du mer: läs källan med fetch_url (eller youtube_lookup om det är en video).` : "",
+  ].filter(Boolean).join(" ");
+  return `[TEXTLÄGE] Ägaren står inför beslutet att godkänna eller avfärda ett scout-fynd och har en fråga FÖRE beslutet.
+
+${facts}
+
+FRÅGA: ${question}
+
+${evidence}
+
+Detta är ett SVARSUPPDRAG. Ändra ingenting, skriv inga filer, registrera inga fynd, föreslå inga skills, posta ingenting. Läs och svara.
+
+Svara på svenska, rakt och konkret, i högst 12 rader:
+- Svara på det som frågades, först. Ingen inledning.
+- Skilj på vad som är BELAGT (i rapporten eller källan) och vad du GISSAR — märk gissningar med "antagande:".
+- Vet du inte: säg det, och säg vad som krävs för att veta.
+- Om ärligt svar talar EMOT att godkänna fyndet: säg det rakt ut. Ägaren frågar för att kunna säga nej.
+
+Avsluta med finish_task där summary ÄR hela svaret.`;
+}
+
+async function askAboutSignal(sig) {
+  const question = (prompt(`Vad vill du veta om "${sig.topic}"?\n\nSvaret dyker upp i kortet "Fråga om ett projekt".`) || "").trim();
+  if (!question) return;
+  const { data: task, error } = await sb.from("agent_tasks")
+    .insert({ goal: signalQuestionGoal(sig, question), status: "pending" }).select("id").single();
+  if (error) { toast("Fel: " + error.message); return; }
+  const { error: qErr } = await sb.from("agent_questions")
+    .insert({ question, context_path: sig.report_path || null, context_name: `Fynd: ${sig.topic}`, task_id: task.id });
+  if (qErr) { toast("Fel: " + qErr.message); return; }
+  toast("Frågan köad — svaret dyker upp i Fråga-kortet.");
+  loadQuestions(); loadTasks();
+}
+
 async function loadQuestions() {
   const el = $("questions");
   const [qRes, pRes, rRes] = await Promise.all([
@@ -890,8 +937,9 @@ async function loadSignals() {
       ${edgeLine(s)}
       ${s.report_path ? `<div style="margin-top:6px"><button class="link" data-sigreport="${esc(s.report_path)}" style="padding:0; font-size:13px; color:var(--accent)">Läs resonemanget bakom fyndet →</button></div>` : ""}
       <div class="row" style="margin-top:8px; flex-wrap:wrap">
-        ${!decided ? `<button data-sigapprove="${s.id}" class="primary">Godkänn BUILD</button>
-        <button data-sigdismiss="${s.id}">Avfärda</button>` : ""}
+        ${!decided ? `<button data-sigask="${s.id}">Fråga först…</button>
+        <button data-sigapprove="${s.id}" class="primary">Godkänn BUILD</button>
+        <button data-sigdismiss="${s.id}">Avfärda</button>` : `<button data-sigask="${s.id}" style="font-size:13px">Fråga…</button>`}
         <button data-sighit="${s.id}" title="Bra fynd — mer sånt här" style="${s.feedback === "hit" ? "background:var(--green); color:#fff;" : ""}">👍</button>
         <button data-sigmiss="${s.id}" title="Miss — mindre sånt här" style="${s.feedback === "miss" ? "background:var(--red); color:#fff;" : ""}">👎</button>
         ${s.feedback_note ? `<span class="muted" style="font-size:12px">„${esc(s.feedback_note)}”</span>` : ""}
@@ -900,6 +948,10 @@ async function loadSignals() {
   }).join("");
   el.querySelectorAll("button[data-sigreport]").forEach(b => b.onclick = () =>
     openReportByPath(b.dataset.sigreport));
+  el.querySelectorAll("button[data-sigask]").forEach(b => b.onclick = () => {
+    const sig = data.find(x => x.id === b.dataset.sigask);
+    if (sig) askAboutSignal(sig);
+  });
   const decide = async (id, decision, msg) => {
     const { error } = await sb.from("agent_signals")
       .update({ decision, decided_at: new Date().toISOString() }).eq("id", id);
