@@ -914,11 +914,47 @@ async function askQuestion() {
 }
 
 async function loadSignals() {
-  const { data, error } = await sb.from("agent_signals")
-    .select("*").order("observed_at", { ascending: false }).limit(30);
+  const [{ data, error }, qRes] = await Promise.all([
+    sb.from("agent_signals").select("*").order("observed_at", { ascending: false }).limit(30),
+    sb.from("agent_questions").select("*").order("created_at", { ascending: false }).limit(40),
+  ]);
   const el = $("signals");
   if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
   if (!data.length) { el.innerHTML = `<span class="muted">Inga fynd än — scouten fyller på här vid varje körning.</span>`; return; }
+
+  // Answers belong where the question was asked: pull each find's latest
+  // question (rows are newest-first, so first match wins) and its task's
+  // result, and render the exchange on the find card itself.
+  const findQs = (qRes.data || []).filter(q => (q.context_name || "").startsWith("Fynd: "));
+  const latestByTopic = {};
+  for (const q of findQs) {
+    const topic = q.context_name.slice(6);
+    if (!(topic in latestByTopic)) latestByTopic[topic] = q;
+  }
+  const qTaskIds = Object.values(latestByTopic).map(q => q.task_id).filter(Boolean);
+  let qTasks = [];
+  if (qTaskIds.length) {
+    const t = await sb.from("agent_tasks").select("id, status, result").in("id", qTaskIds);
+    qTasks = t.data || [];
+  }
+  const qTaskById = Object.fromEntries(qTasks.map(t => [t.id, t]));
+  const qaBlock = (topic) => {
+    const q = latestByTopic[topic];
+    if (!q) return "";
+    const t = q.task_id ? qTaskById[q.task_id] : null;
+    let body;
+    if (t && t.result) {
+      body = `<div style="white-space:pre-wrap; font-size:13px; margin-top:4px">${esc(t.result)}</div>`;
+    } else if (t && ["pending", "claimed", "running", "waiting_approval"].includes(t.status)) {
+      body = `<div class="muted" style="font-size:13px; margin-top:4px">Svarar…</div>`;
+    } else {
+      body = `<div class="muted" style="font-size:13px; margin-top:4px">Inget svar — körningen gick inte igenom. Fråga igen.</div>`;
+    }
+    return `<details style="margin-top:8px; border:1px solid var(--border); border-radius:8px; padding:8px 10px" open>
+      <summary style="cursor:pointer; font-size:13px"><b>Du frågade:</b> ${esc(q.question)}</summary>
+      ${body}
+    </details>`;
+  };
   el.innerHTML = data.map(s => {
     const scores = `${s.prob_build != null ? s.prob_build + "% byggbart" : "?"} · effort ${esc(s.effort || "?")} · potential ${esc(s.potential || "?")}`;
     const decided = s.decision !== "pending";
@@ -936,6 +972,7 @@ async function loadSignals() {
       ${s.summary ? `<div class="muted" style="margin-top:6px; font-size:13px">${esc(s.summary)}</div>` : ""}
       ${edgeLine(s)}
       ${s.report_path ? `<div style="margin-top:6px"><button class="link" data-sigreport="${esc(s.report_path)}" style="padding:0; font-size:13px; color:var(--accent)">Läs resonemanget bakom fyndet →</button></div>` : ""}
+      ${qaBlock(s.topic)}
       <div class="row" style="margin-top:8px; flex-wrap:wrap">
         ${!decided ? `<button data-sigask="${s.id}">Fråga först…</button>
         <button data-sigapprove="${s.id}" class="primary">Godkänn BUILD</button>
