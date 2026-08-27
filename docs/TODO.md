@@ -78,6 +78,28 @@ räcker (update.bat behövs inte separat längre).*
   återställ med AGENT_MODEL_RESEARCH=claude-opus-5 i .env. Kvar:
   bildbantning för GUI-arbete (värderingarna behöver den inte längre).
 
+## Kursändring 2026-08-27 — "jag får inget värde av systemet"
+
+*Ägarens dom efter första veckorna. Diagnos: systemet producerade läsläxor
+(rapporter, värderingar, frågor) i stället för utfall. Tre åtgärder byggda
+samma dag:*
+
+1. **⚡ Beslut-kortet i admin** — Beslutsacceleratorn v1, dogfoodad på
+   ägaren själv (kund #1). Varje beslut loggas med klocka; "Pressa med
+   Zeus" ger REKOMMENDATION / STARKASTE MOTARGUMENTET / RISK OM FEL /
+   GÖR INOM 10 MINUTER; stängs som beslutat/parkerat. Kärnmåttet är
+   tid-till-beslut. (Tabell: agent_decisions, migration 023.)
+2. **10-sekundersregeln** — Fynd-korten visar vad + edge + ärligaste
+   invändningen direkt; hela resonemanget bakom ett veck. Avgjorda och
+   SKIP-fynd viks undan. "Att göra nu" visar öppna beslut först.
+3. **Scouten vänd inåt** — 💢-rutan i Fynd är huvudintaget: ägaren
+   kastar in EN rå irritation, Zeus gör värderingsjobbet (facit: hans
+   egna observationer slår webbresearchen). Webbscouten nedskruvad till
+   tis+fre 07:00, max 2 fynd per körning, hellre noll än ljummet.
+
+*Medvetet INTE gjort (föreslogs men valdes bort ur paketet): veckokontrakt
+i retron och intäktsklocka — omprövas när beslutskortet använts en vecka.*
+
 ## Roadmap v2 — adoptioner från Carstens PM-OS + nästa varv
 
 *Triage gjord 2026-08-24. Redan infört: brutal review-grind (scout),

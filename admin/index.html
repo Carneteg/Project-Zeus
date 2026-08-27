@@ -125,6 +125,17 @@
     <div id="attentionBody"><span class="muted">Laddar…</span></div>
   </div>
 
+  <div class="card" id="card-decisions">
+    <h2>⚡ Beslut — under en minut</h2>
+    <textarea id="decText" rows="2" placeholder="Vilket beslut skjuter du på? En mening räcker."></textarea>
+    <div class="row" style="margin-top:10px; justify-content:flex-end; flex-wrap:wrap">
+      <button id="decAddPlain">Bara logga</button>
+      <button id="decAdd" class="primary">Pressa med Zeus</button>
+    </div>
+    <div id="decisions" style="margin-top:14px"><span class="muted">Laddar…</span></div>
+    <p class="muted" style="margin-top:10px">Din egen produkt, testad på dig själv: varje beslut loggas med klocka. <b>Pressa med Zeus</b> ger rekommendation + starkaste motargumentet + risken om du har fel — sedan trycker du <b>Beslutat</b> eller <b>Parkerat</b>. Klockan visar hur länge beslutet fått vänta; målet är minuter, inte dagar.</p>
+  </div>
+
   <div class="card" id="card-workers">
     <h2>Worker &amp; nödstopp</h2>
     <div id="workers"><span class="muted">Laddar…</span></div>
@@ -180,6 +191,14 @@
 
   <div class="card" id="card-signals">
     <h2>Fynd — scout</h2>
+    <div style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-bottom:12px">
+      <b style="font-size:14px">💢 Kasta in en irritation</b>
+      <textarea id="irrText" rows="2" style="margin-top:8px" placeholder="En mening om något som störde dig i veckan — vem, vad, vad det kostade. Zeus gör värderingsjobbet."></textarea>
+      <div class="row" style="margin-top:8px; justify-content:space-between; align-items:center; flex-wrap:wrap">
+        <span class="muted" style="font-size:12px">Facit hittills: dina egna irritationer slår webbscouten. Detta är huvudintaget.</span>
+        <button id="irrSend" class="primary">Värdera</button>
+      </div>
+    </div>
     <div id="signals"><span class="muted">Laddar…</span></div>
     <p class="muted" style="margin-top:10px">Varje bedömt fynd med sannolikhet att bygga · effort · potential · verdict. Osäker? <b>Fråga först</b> — svaret kommer i kortet "Fråga om ett projekt". Godkänn BUILD markerar fyndet som nästa bygge (kortet hamnar i pipelinen på "godkänd") — inget byggs förrän du därefter själv köar blueprint och bygge. Avfärda tar bort det ur högen.</p>
     <details style="margin-top:8px">
@@ -396,7 +415,7 @@ async function boot() {
 }
 
 // ---- Data ----
-async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills(), loadReports(), loadSignals(), loadAttention(), loadPipeline(), loadMemory(), loadSources(), loadQuestions(), loadMcpServers()]); }
+async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills(), loadReports(), loadSignals(), loadAttention(), loadPipeline(), loadMemory(), loadSources(), loadQuestions(), loadMcpServers(), loadDecisions()]); }
 
 // ---- Memory (L2) ----
 const KIND_LABEL = { decision: "beslut", preference: "preferens", fact: "fakta", lesson: "lärdom", project_state: "projektläge" };
@@ -766,11 +785,12 @@ async function loadAttention() {
   const el = $("attentionBody");
   try {
     const count = (q) => q.then(r => r.count ?? 0).catch(() => 0);
-    const [approvals, skills, signals, pendingTasks, workersRes] = await Promise.all([
+    const [approvals, skills, signals, pendingTasks, decisions, workersRes] = await Promise.all([
       count(sb.from("agent_approvals").select("id", { count: "exact", head: true }).eq("status", "pending")),
       count(sb.from("agent_skills").select("id", { count: "exact", head: true }).eq("status", "proposed")),
-      count(sb.from("agent_signals").select("id", { count: "exact", head: true }).eq("decision", "pending")),
+      count(sb.from("agent_signals").select("id", { count: "exact", head: true }).eq("decision", "pending").neq("verdict", "SKIP")),
       count(sb.from("agent_tasks").select("id", { count: "exact", head: true }).in("status", ["pending", "claimed"])),
+      count(sb.from("agent_decisions").select("id", { count: "exact", head: true }).eq("status", "öppet")),
       sb.from("agent_workers").select("name, enabled, last_seen_at"),
     ]);
 
@@ -792,6 +812,7 @@ async function loadAttention() {
 
     // What needs a decision from the owner.
     const needs = [];
+    if (decisions) needs.push(`<a href="#card-decisions" style="color:var(--accent)"><b>${decisions}</b> öppna beslut</a>`);
     if (approvals) needs.push(`<a href="#card-approvals" style="color:var(--accent)"><b>${approvals}</b> godkännande${approvals > 1 ? "n" : ""}</a>`);
     if (skills) needs.push(`<a href="#card-skills" style="color:var(--accent)"><b>${skills}</b> skill-förslag</a>`);
     if (signals) needs.push(`<a href="#card-signals" style="color:var(--accent)"><b>${signals}</b> obedömda fynd</a>`);
@@ -983,6 +1004,165 @@ async function askQuestion() {
   }
 }
 
+// ---------- Beslut (Beslutsaccelerator v1 — dogfoodad på ägaren) ----------
+
+function ageText(fromIso, toIso) {
+  const ms = (toIso ? new Date(toIso) : new Date()) - new Date(fromIso);
+  const min = Math.max(1, Math.round(ms / 60000));
+  if (min < 60) return `${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 48) return `${h} tim`;
+  return `${Math.round(h / 24)} dagar`;
+}
+
+function decisionGoal(question) {
+  return `[TEXTLÄGE] Beslutsacceleratorn: ägaren skjuter på ett beslut och vill avgöra det NU, inte samla mer underlag.
+
+BESLUTET: ${question}
+
+Detta är ett SVARSUPPDRAG. Ändra ingenting, skriv inga filer, registrera inga fynd, föreslå inga skills, posta ingenting. Behöver du fakta: läs docs/ med read_file eller en källa med fetch_url — men högst ett par uppslag. Ett 80-procentigt underlag i dag slår ett perfekt nästa vecka.
+
+Svara på svenska i EXAKT detta format, max 10 rader totalt:
+REKOMMENDATION: <ett rakt ja/nej/val + en mening varför>
+STARKASTE MOTARGUMENTET: <det ärliga skälet att välja tvärtom — inte en formalitet>
+RISK OM FEL: <vad det kostar om rekommendationen är fel, och hur lätt det går att backa>
+GÖR INOM 10 MINUTER: <den minsta konkreta handling som verkställer beslutet>
+
+Ingen inledning, inga andra rubriker. Är beslutet för vagt för att avgöras: säg det i REKOMMENDATION och formulera om till det beslut som FAKTISKT går att fatta.
+
+Avsluta med finish_task där summary ÄR hela svaret.`;
+}
+
+async function addDecision(withZeus) {
+  const box = $("decText");
+  const question = (box.value || "").trim();
+  if (!question) { toast("Skriv beslutet först — en mening räcker."); return; }
+  let taskId = null;
+  if (withZeus) {
+    const { data: task, error } = await sb.from("agent_tasks")
+      .insert({ goal: decisionGoal(question), status: "pending" }).select("id").single();
+    if (error) { toast("Fel: " + error.message); return; }
+    taskId = task.id;
+  }
+  const { error: dErr } = await sb.from("agent_decisions")
+    .insert({ question, task_id: taskId });
+  if (dErr) { toast("Fel: " + dErr.message); return; }
+  box.value = "";
+  toast(withZeus ? "Loggat — Zeus pressar beslutet nu." : "Beslutet loggat. Klockan går.");
+  loadDecisions(); if (withZeus) loadTasks();
+}
+
+async function loadDecisions() {
+  const el = $("decisions");
+  const { data, error } = await sb.from("agent_decisions")
+    .select("*").order("created_at", { ascending: false }).limit(25);
+  if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
+  const rows = data || [];
+  if (!rows.length) { el.innerHTML = `<span class="muted">Inga beslut loggade än. Vad skjuter du på just nu?</span>`; return; }
+
+  const taskIds = rows.map(r => r.task_id).filter(Boolean);
+  let tasks = [];
+  if (taskIds.length) {
+    const t = await sb.from("agent_tasks").select("id, status, result").in("id", taskIds);
+    tasks = t.data || [];
+  }
+  const byId = Object.fromEntries(tasks.map(t => [t.id, t]));
+
+  const zeusBlock = (d) => {
+    if (!d.task_id) return "";
+    const t = byId[d.task_id];
+    if (t && t.result) return `<div style="white-space:pre-wrap; font-size:13px; margin-top:6px; border-left:3px solid var(--accent); padding-left:10px">${esc(t.result)}</div>`;
+    if (t && ["pending", "claimed", "running", "waiting_approval"].includes(t.status))
+      return `<div class="muted" style="font-size:13px; margin-top:6px">Zeus pressar beslutet… (kräver att workern är igång)</div>`;
+    return `<div class="muted" style="font-size:13px; margin-top:6px">Pressningen gick inte igenom — logga om med Pressa-knappen om du vill ha den.</div>`;
+  };
+
+  const open = rows.filter(d => d.status === "öppet");
+  const closed = rows.filter(d => d.status !== "öppet");
+
+  const openHtml = open.map(d => `<div class="card" style="margin:0 0 10px; background:var(--bg)">
+    <div class="row" style="justify-content:space-between; align-items:flex-start; gap:10px">
+      <b style="min-width:0">${esc(d.question)}</b>
+      <span class="chip st-running" style="flex:0 0 auto" title="Så länge har beslutet väntat">⏱ ${ageText(d.created_at)}</span>
+    </div>
+    ${zeusBlock(d)}
+    <div class="row" style="margin-top:8px; flex-wrap:wrap">
+      <button data-decdone="${d.id}" class="primary">Beslutat</button>
+      <button data-decpark="${d.id}">Parkerat</button>
+      <button data-decdel="${d.id}" class="danger" style="font-size:13px">Ta bort</button>
+    </div>
+  </div>`).join("");
+
+  const closedHtml = closed.length ? `<details style="margin-top:6px">
+    <summary class="muted" style="cursor:pointer">Avgjorda (${closed.length})</summary>
+    <div style="margin-top:8px">${closed.map(d => `<div style="border-top:1px solid var(--border); padding:8px 0; font-size:13px">
+      <span class="chip ${d.status === "beslutat" ? "st-completed" : "st-cancelled"}">${esc(d.status)}</span>
+      <b>${esc(d.question)}</b>
+      <span class="muted">· på ${ageText(d.created_at, d.decided_at)}</span>
+      ${d.outcome ? `<div class="muted" style="margin-top:2px">→ ${esc(d.outcome)}</div>` : ""}
+      ${d.status === "parkerat" ? `<button data-decreopen="${d.id}" style="font-size:12px; padding:3px 8px; margin-top:4px">Öppna igen</button>` : ""}
+    </div>`).join("")}</div>
+  </details>` : "";
+
+  el.innerHTML = (openHtml || `<span class="muted">Inga öppna beslut — bra läge.</span>`) + closedHtml;
+
+  el.querySelectorAll("button[data-decdone]").forEach(b => b.onclick = async () => {
+    const outcome = (prompt("Vad beslutade du? En mening.") || "").trim();
+    if (!outcome) return;
+    const { error } = await sb.from("agent_decisions")
+      .update({ status: "beslutat", outcome, decided_at: new Date().toISOString() }).eq("id", b.dataset.decdone);
+    toast(error ? ("Fel: " + error.message) : "Beslutat. Nästa.");
+    loadDecisions();
+  });
+  el.querySelectorAll("button[data-decpark]").forEach(b => b.onclick = async () => {
+    const outcome = (prompt("Vad SAKNAS för att kunna besluta? (Var ärlig — 'mer research' är oftast en flykt.)") || "").trim();
+    if (!outcome) return;
+    const { error } = await sb.from("agent_decisions")
+      .update({ status: "parkerat", outcome, decided_at: new Date().toISOString() }).eq("id", b.dataset.decpark);
+    toast(error ? ("Fel: " + error.message) : "Parkerat — med namngivet villkor.");
+    loadDecisions();
+  });
+  el.querySelectorAll("button[data-decreopen]").forEach(b => b.onclick = async () => {
+    const { error } = await sb.from("agent_decisions")
+      .update({ status: "öppet", outcome: null, decided_at: null }).eq("id", b.dataset.decreopen);
+    toast(error ? ("Fel: " + error.message) : "Öppnat igen — klockan går.");
+    loadDecisions();
+  });
+  el.querySelectorAll("button[data-decdel]").forEach(b => b.onclick = async () => {
+    const { error } = await sb.from("agent_decisions").delete().eq("id", b.dataset.decdel);
+    toast(error ? ("Fel: " + error.message) : "Borttaget.");
+    loadDecisions();
+  });
+}
+
+$("decAdd").onclick = () => addDecision(true);
+$("decAddPlain").onclick = () => addDecision(false);
+$("decText").addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") addDecision(true);
+});
+
+// ---------- Irritationsintag (fynd från ägarens eget liv) ----------
+
+function irritationGoal(text) {
+  return `[TEXTLÄGE] Värdera följande PROBLEM SOM ÄGAREN SETT SJÄLV — den bästa sortens fynd, sedd smärta i stället för trendspaning. Underlaget är EN rå mening, mer finns inte; researcha resten och märk allt du antar med "antagande:".
+
+ÄGARENS OBSERVATION: ${text}
+
+Researcha vad som redan finns på nätet: vilka verktyg löser detta, vad tar de betalt, och varför består problemet trots att verktygen finns? Bedöm mot fyra kriterier: (1) Sannolikhet att bygga 0–100 % med största tekniska risken. (2) Effort för första säljbara version: S/M/L. (3) Business potential: vem betalar, prisnivå, distributionsväg. (4) Vår edge: vad ägaren redan har — nätverk, domänkunskap, egen daglig användning (att han sett problemet själv är en början, inte hela svaret). Väg även in KÖPARE INOM RÄCKHÅLL: kan ägaren namnge en person eller kundtyp han når inom två veckor via befintlig relation? Verdict: BUILD kräver alla fyra PLUS nåbar köpare — annars WATCH eller SKIP. Registrera med record_signal (svensk summary i fyra meningar: vad, varför oss, vad vi säljer och till vem, ärligaste invändningen). Spara med write_file till docs/scouting/varderat-<kort namn>.md. Posta eller skicka ingenting.`;
+}
+
+$("irrSend").onclick = async () => {
+  const box = $("irrText");
+  const text = (box.value || "").trim();
+  if (!text) { toast("Skriv irritationen först — en mening räcker."); return; }
+  const { error } = await sb.from("agent_tasks")
+    .insert({ goal: irritationGoal(text), status: "pending" });
+  if (error) { toast("Fel: " + error.message); return; }
+  box.value = "";
+  toast("Köad — värderingen dyker upp som ett fynd här när den är klar.");
+  loadTasks();
+};
+
 async function loadSignals() {
   const [{ data, error }, qRes] = await Promise.all([
     sb.from("agent_signals").select("*").order("observed_at", { ascending: false }).limit(30),
@@ -1025,23 +1205,36 @@ async function loadSignals() {
       ${body}
     </details>`;
   };
-  el.innerHTML = data.map(s => {
+  // 10-sekundersregeln: kortets överdel ska räcka för ett beslut — vad det
+  // är, varför det är vårt, ärligaste invändningen. Resten bakom ett klick.
+  // Scoutens summary är fyra meningar i fast ordning (vad · varför oss ·
+  // vad vi säljer · invändningen), så första och sista meningen bär formatet.
+  const cardHtml = (s) => {
     const scores = `${s.prob_build != null ? s.prob_build + "% byggbart" : "?"} · effort ${esc(s.effort || "?")} · potential ${esc(s.potential || "?")}`;
     const decided = s.decision !== "pending";
     const decidedChip = s.decision === "approved"
       ? `<span class="chip st-completed">GODKÄND FÖR BYGGE</span>`
       : s.decision === "dismissed" ? `<span class="chip st-cancelled">avfärdad</span>` : "";
+    const sentences = (s.summary || "").match(/[^.!?]+[.!?]+/g)?.map(x => x.trim()) || (s.summary ? [s.summary] : []);
+    const vad = sentences[0] || "";
+    const invandning = sentences.length >= 3 ? sentences[sentences.length - 1] : "";
+    const fullBehind = sentences.length > 1;
     return `<div class="card" style="margin:0 0 10px; background:var(--bg)">
       <div class="row" style="justify-content:space-between; align-items:flex-start">
         <div style="min-width:0">
           <b>${esc(s.topic)}</b> ${verdictChip(s.verdict)} ${decidedChip}<br>
-          <span class="muted" style="font-size:13px">${scores}</span><br>
-          <span class="muted" style="font-size:12px">${esc(s.source || "")}${safeUrl(s.url) ? ` · <a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">länk</a>` : ""} · ${new Date(s.observed_at).toLocaleString()}</span>
+          <span class="muted" style="font-size:13px">${scores}</span>
         </div>
       </div>
-      ${s.summary ? `<div class="muted" style="margin-top:6px; font-size:13px">${esc(s.summary)}</div>` : ""}
+      ${vad ? `<div style="margin-top:6px; font-size:14px">${esc(vad)}</div>` : ""}
       ${edgeLine(s)}
-      ${s.report_path ? `<div style="margin-top:6px"><button class="link" data-sigreport="${esc(s.report_path)}" style="padding:0; font-size:13px; color:var(--accent)">Läs resonemanget bakom fyndet →</button></div>` : ""}
+      ${invandning ? `<div style="margin-top:4px; font-size:13px; color:var(--amber, #b45309)">⚠ ${esc(invandning)}</div>` : ""}
+      ${fullBehind || s.report_path || s.url || s.source ? `<details style="margin-top:6px">
+        <summary class="muted" style="cursor:pointer; font-size:13px">Hela resonemanget</summary>
+        ${s.summary ? `<div class="muted" style="margin-top:6px; font-size:13px">${esc(s.summary)}</div>` : ""}
+        <div class="muted" style="font-size:12px; margin-top:6px">${esc(s.source || "")}${safeUrl(s.url) ? ` · <a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">länk</a>` : ""} · ${new Date(s.observed_at).toLocaleString()}</div>
+        ${s.report_path ? `<div style="margin-top:6px"><button class="link" data-sigreport="${esc(s.report_path)}" style="padding:0; font-size:13px; color:var(--accent)">Läs hela rapporten →</button></div>` : ""}
+      </details>` : ""}
       ${qaBlock(s.topic)}
       <div class="row" style="margin-top:8px; flex-wrap:wrap">
         ${!decided ? `<button data-sigask="${s.id}">Fråga först…</button>
@@ -1052,7 +1245,20 @@ async function loadSignals() {
         ${s.feedback_note ? `<span class="muted" style="font-size:12px">„${esc(s.feedback_note)}”</span>` : ""}
       </div>
     </div>`;
-  }).join("");
+  };
+
+  // Brusreducering: bara öppna, icke-SKIP fynd tar plats. Avgjorda och
+  // SKIP-fynd finns kvar (med alla knappar) bakom ett veck.
+  const isNoise = (s) => s.decision !== "pending" || (s.verdict || "").toUpperCase() === "SKIP";
+  const active = data.filter(s => !isNoise(s));
+  const rest = data.filter(isNoise);
+  el.innerHTML =
+    (active.length ? active.map(cardHtml).join("")
+      : `<span class="muted">Inga öppna fynd som klarar ribban just nu. Kasta in en irritation ovan, eller vänta på nästa scout (tis/fre 07:00).</span>`)
+    + (rest.length ? `<details style="margin-top:10px">
+        <summary class="muted" style="cursor:pointer">Avgjorda &amp; SKIP (${rest.length})</summary>
+        <div style="margin-top:10px">${rest.map(cardHtml).join("")}</div>
+      </details>` : "");
   el.querySelectorAll("button[data-sigreport]").forEach(b => b.onclick = () =>
     openReportByPath(b.dataset.sigreport));
   el.querySelectorAll("button[data-sigask]").forEach(b => b.onclick = () => {
