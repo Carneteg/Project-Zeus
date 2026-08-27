@@ -613,9 +613,13 @@ TOOLS = [
         "name": "record_signal",
         "description":
             "Record one scored market/scout finding as structured data so "
-            "the owner sees probability/effort/potential/verdict with "
+            "the owner sees probability/effort/potential/edge/verdict with "
             "approve buttons in the admin, and trends become computable. "
-            "Call once per assessed finding. Inert data; changes nothing.",
+            "Call once per assessed finding. 'edge' is what WE already have "
+            "— existing assets, domain knowledge, a channel — that makes us "
+            "likelier than anyone else to win this one; write \"ingen\" when "
+            "there is none, and then the verdict cannot be BUILD. Inert "
+            "data; changes nothing.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -625,12 +629,13 @@ TOOLS = [
                 "prob_build": {"type": "integer"},
                 "effort": {"type": "string", "enum": ["S", "M", "L"]},
                 "potential": {"type": "string"},
+                "edge": {"type": "string"},
                 "verdict": {"type": "string", "enum": ["BUILD", "WATCH", "SKIP"]},
                 "summary": {"type": "string"}
             },
             "required": [
                 "topic", "source", "url", "prob_build",
-                "effort", "potential", "verdict", "summary"
+                "effort", "potential", "edge", "verdict", "summary"
             ],
             "additionalProperties": False
         }

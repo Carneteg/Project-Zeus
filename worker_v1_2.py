@@ -814,6 +814,7 @@ def run_task(client, worker_id, task, timeout_seconds):
             "prob_build": max(0, min(100, int(fields.get("prob_build") or 0))),
             "effort": str(fields.get("effort") or "")[:20],
             "potential": str(fields.get("potential") or "")[:50],
+            "edge": str(fields.get("edge") or "")[:400],
             "verdict": str(fields.get("verdict") or "")[:20],
             "summary": str(fields.get("summary") or "")[:2000],
             "task_id": task_id,

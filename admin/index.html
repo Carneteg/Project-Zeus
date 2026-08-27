@@ -175,6 +175,7 @@
         <li><b>Sannolikhet att bygga (0–100 %)</b> — teknisk risk, inte kvalitet. 100 % = vi vet exakt hur. 75 % = en riktig okänd återstår, som ska namnges i rapporten. Under 50 % = forskningsprojekt.</li>
         <li><b>Effort</b> — S: dagar · M: 1–2 veckor · L: mer.</li>
         <li><b>Potential</b> — vem som betalar, prisnivå och distributionsväg. Utan köpare: låg.</li>
+        <li><b>Vår edge</b> — vad VI redan har som gör att vi skulle vinna det här: befintliga tillgångar, domänkunskap, en kanal. Saknas edge kan fyndet inte bli BUILD, hur höga de andra siffrorna än är. Det är skillnaden mellan en trend och ett förslag.</li>
         <li><b>Verdict</b> — <b>BUILD</b>: bygg nu. <b>WATCH</b>: tesen håller men något villkor saknas — bevaka. <b>SKIP</b>: avfärdat.</li>
       </ul>
       <p class="muted" style="margin:8px 0 0; font-size:13px">Verdict är scoutens rekommendation, beslutet är alltid ditt. Godkänner du ett WATCH-fynd tar du över villkoret som stod i rapporten.</p>
@@ -598,6 +599,18 @@ function verdictChip(v) {
   return `<span class="chip ${cls}">${esc(v || "?")}</span>`;
 }
 
+// The owner's fourth criterion. An absent edge is information, not a blank:
+// it is the single most common reason a good-looking find is not ours to win.
+function edgeLine(s) {
+  const raw = (s.edge || "").trim();
+  const none = !raw || /^(ingen|inget|none|n\/a|-)$/i.test(raw);
+  if (none) {
+    return `<div style="margin-top:6px; font-size:13px; color:var(--amber)">
+      <b>Ingen edge angiven</b> — inget säger att just vi skulle vinna det här.</div>`;
+  }
+  return `<div style="margin-top:6px; font-size:13px"><b>Vår edge:</b> ${esc(raw)}</div>`;
+}
+
 async function loadSignals() {
   const { data, error } = await sb.from("agent_signals")
     .select("*").order("observed_at", { ascending: false }).limit(30);
@@ -619,6 +632,7 @@ async function loadSignals() {
         </div>
       </div>
       ${s.summary ? `<div class="muted" style="margin-top:6px; font-size:13px">${esc(s.summary)}</div>` : ""}
+      ${edgeLine(s)}
       ${s.report_path ? `<div style="margin-top:6px"><button class="link" data-sigreport="${esc(s.report_path)}" style="padding:0; font-size:13px; color:var(--accent)">Läs resonemanget bakom fyndet →</button></div>` : ""}
       <div class="row" style="margin-top:8px; flex-wrap:wrap">
         ${!decided ? `<button data-sigapprove="${s.id}" class="primary">Godkänn BUILD</button>
@@ -884,7 +898,7 @@ const TEMPLATES = [
   { label: "🧠 Beslut",
     text: "Hjälp mig fatta ett beslut: [FRÅGAN]. Gör i ordning: (1) klargör vad som faktiskt avgörs och vad som INTE avgörs nu, (2) lista alternativen med för/emot, (3) tvinga fram det starkaste MOTARGUMENTET mot din egen rekommendation, (4) ge en rak rekommendation med en mening varför. Avsluta ALLTID med exakt en status: BESLUTAT (beslutet i en mening), PARKERAT (vad som saknas för att besluta) eller BEHÖVER PERSON (vem och varför). Spara underlaget med write_file till docs/drafts/beslut-<kort namn>.md. Posta eller skicka ingenting." },
   { label: "🎯 Värdera fynd",
-    text: "Värdera följande fynd/idé: [BESKRIV VAD DET ÄR — produkt, video, länk + vad som visas]. Researcha vid behov mer om det på nätet. Är det en video eller ett påstående om att många bygger detta: slå upp de faktiska siffrorna med youtube_lookup (visningar, ålder, kanal) och skriv ut dem — uppmärksamhet är inte samma sak som betalande efterfrågan. Bedöm mot tre kriterier: (1) Sannolikhet att det går att bygga med våra verktyg, 0–100 procent, med största tekniska risken. (2) Effort för första säljbara version: S = dagar, M = 1–2 veckor, L = mer. (3) Business potential: låg/medel/hög med vem som betalar, prisnivå och distributionsväg. Verdict: BUILD, WATCH eller SKIP. Vid BUILD: skriv blueprint (målgrupp, MVP-scope, intäktsmodell, första kanal). Spara rapporten med write_file till docs/scouting/varderat-<kort namn>.md. Posta eller skicka ingenting." },
+    text: "Värdera följande fynd/idé: [BESKRIV VAD DET ÄR — produkt, video, länk + vad som visas]. Researcha vid behov mer om det på nätet. Är det en video eller ett påstående om att många bygger detta: slå upp de faktiska siffrorna med youtube_lookup (visningar, ålder, kanal) och skriv ut dem — uppmärksamhet är inte samma sak som betalande efterfrågan. Bedöm mot tre kriterier: (1) Sannolikhet att det går att bygga med våra verktyg, 0–100 procent, med största tekniska risken. (2) Effort för första säljbara version: S = dagar, M = 1–2 veckor, L = mer. (3) Business potential: låg/medel/hög med vem som betalar, prisnivå och distributionsväg. (4) Vår edge: vad VI redan har som gör att just vi skulle vinna detta — befintliga tillgångar, domänkunskap eller en kanal. Skriv \"ingen\" hellre än att hitta på en. Verdict: BUILD kräver även en verklig edge; utan edge är taket WATCH. Annars SKIP. Vid BUILD: skriv blueprint (målgrupp, MVP-scope, intäktsmodell, första kanal). Spara rapporten med write_file till docs/scouting/varderat-<kort namn>.md. Posta eller skicka ingenting." },
 ];
 
 function renderTemplates() {
