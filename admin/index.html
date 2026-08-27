@@ -165,6 +165,19 @@
     <p class="muted" style="margin-top:10px">Varje godkänt BUILD-fynd blir ett kort här. <b>Ta fram blueprint</b> köar en byggspec du kan läsa; <b>Köa bygguppdrag</b> dyker upp när specen finns och sätter agenten i arbete under <code>products/</code>. Agenten deployar inget, skapar inga konton och committar inte — du granskar efteråt. Detta är fabrikens genomströmning — måttet som räknas.</p>
   </div>
 
+  <div class="card" id="card-questions">
+    <h2>Fråga om ett projekt</h2>
+    <div class="row" style="gap:8px; flex-wrap:wrap; margin-bottom:10px">
+      <select id="qContext" style="font:inherit; padding:9px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text); flex:1 1 240px"></select>
+    </div>
+    <textarea id="qText" rows="2" placeholder="T.ex. Varför just den här nischen? Vad kostar v1 att bygga? Vad är svagaste antagandet?"></textarea>
+    <div class="row" style="margin-top:10px; justify-content:flex-end">
+      <button id="qAsk" class="primary">Fråga (Ctrl+Enter)</button>
+    </div>
+    <div id="questions" style="margin-top:14px"><span class="muted">Laddar…</span></div>
+    <p class="muted" style="margin-top:10px">Frågan körs som ett vanligt uppdrag: agenten läser underlaget du valt och svarar. Den ändrar ingenting och skriver inga filer — den läser och svarar. Svaret dyker upp här när körningen är klar.</p>
+  </div>
+
   <div class="card" id="card-signals">
     <h2>Fynd — scout</h2>
     <div id="signals"><span class="muted">Laddar…</span></div>
@@ -364,7 +377,7 @@ async function boot() {
 }
 
 // ---- Data ----
-async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills(), loadReports(), loadSignals(), loadAttention(), loadPipeline(), loadMemory(), loadSources()]); }
+async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills(), loadReports(), loadSignals(), loadAttention(), loadPipeline(), loadMemory(), loadSources(), loadQuestions()]); }
 
 // ---- Memory (L2) ----
 const KIND_LABEL = { decision: "beslut", preference: "preferens", fact: "fakta", lesson: "lärdom", project_state: "projektläge" };
@@ -520,16 +533,25 @@ function blueprintGoal(p, sig) {
 
 ${bits.join("\n")}
 
-Skriv INGEN kod i detta uppdrag. Du skriver en spec som någon ska kunna bygga efter. Den ska besvara, i denna ordning och på svenska:
-1. VAD VI BYGGER FÖRST — den minsta version som gör något faktiskt användbart. Inte hela produkten. En mening som börjar "Version 1 gör exakt detta:".
-2. FILER — exakt vilka filer och mappar som skapas, alla under products/${slugify(p.name)}/. Ange filnamn och vad varje fil ansvarar för.
-3. KLART BETYDER — hur vi konkret vet att det fungerar: vad man kör, vad man ser, vilket testfall som ska passera. Skriv det så att det går att kontrollera utan att lita på någons ord.
-4. VAD V1 INTE GÖR — medvetet bortvalt, så att bygget inte svämmar över.
-5. BEROENDEN — vilka nycklar, konton eller tjänster som skulle krävas, och vilka vi redan har. Räkna med att bygget INTE får deploya, registrera konton, ta betalt eller kosta pengar.
-6. STÖRSTA TEKNISKA RISKEN och hur v1 provar just den tidigt, inte sist.
-7. FÖRSTA SÄLJBARA STEGET efter prototypen — vad som skulle behöva hända för att någon ska betala, och vem den någon är.
+Skriv INGEN kod i detta uppdrag — men specificera ett bygge som RESULTERAR i kod.
 
-Var konkret och kortfattad; hellre en spec som går att bygga än en som låter imponerande. Spara med write_file till ${path} och avsluta med finish_task vars summary är max 5 rader: vad v1 blir, vad klart betyder, och största risken. Posta eller skicka ingenting.`;
+HÅRDA KRAV PÅ SPECEN, läs dem innan du börjar:
+- Version 1 ska gå att KÖRA. Det ska finnas ett enda kommando man skriver i terminalen (t.ex. \`python products/${slugify(p.name)}/run.py\`) som gör något observerbart.
+- Filistan ska bestå av KOD och DATA. Högst EN .md-fil (README.md). Specificerar du en mapp full av .md-filer som beskriver vad som ska göras har du misslyckats — det är en spec som specificerar fler specar, inte ett bygge.
+- Håll det litet. Sikta på 2–5 filer totalt. Kan v1 vara ett enda skript, låt det vara ett enda skript.
+- Ingen del av v1 får kräva en tjänst vi inte redan har. Behövs data: skapa en liten testfil med påhittad data som ingår i bygget.
+
+Specen ska besvara, i denna ordning och på svenska:
+1. VAD VI BYGGER FÖRST — den minsta version som gör något faktiskt användbart, som en mening: "Version 1 gör exakt detta:". Beskriv vad man SER när man kör det.
+2. KOMMANDOT — exakt vad man skriver för att köra det, och exakt vad som skrivs ut eller skapas när det fungerar.
+3. FILER — 2–5 filer under products/${slugify(p.name)}/, med filändelse och en rad om vad varje fil gör. Ange språk (python om inget talar emot).
+4. KLART BETYDER — ett konkret acceptanstest: kör kommandot, och detta ska stämma. Formulera det så att någon annan kan kontrollera det utan att lita på någons ord.
+5. VAD V1 INTE GÖR — medvetet bortvalt, så bygget inte svämmar över.
+6. BEROENDEN — vad som krävs, och vad vi redan har. Bygget får INTE deploya, registrera konton, installera paket, ta betalt eller kosta pengar. Klarar sig v1 inte på Pythons standardbibliotek: säg det rakt ut och föreslå en enklare v1 som gör det.
+7. STÖRSTA TEKNISKA RISKEN och hur just den provas av v1 — tidigt, inte sist.
+8. FÖRSTA SÄLJBARA STEGET efter prototypen — vad som måste hända för att någon ska betala, och vem den någon är.
+
+Hellre en tråkig spec som går att bygga i dag än en imponerande som beskriver ett halvår. Spara med write_file till ${path} och avsluta med finish_task vars summary är max 5 rader: vad v1 gör, vilket kommando som kör det, och största risken. Posta eller skicka ingenting.`;
 }
 
 // The build task: implement the spec, milestone one, inside the repo.
@@ -732,6 +754,116 @@ function edgeLine(s) {
       <b>Ingen edge angiven</b> — inget säger att just vi skulle vinna det här.</div>`;
   }
   return `<div style="margin-top:6px; font-size:13px"><b>Vår edge:</b> ${esc(raw)}</div>`;
+}
+
+// ---- Questions about a project ----
+// No new agent tool: the answer is the task's own finish_task summary, so a
+// question row just points at the task it spawned.
+function questionGoal(question, contextPath, contextName) {
+  const readLine = contextPath
+    ? `Underlaget finns i repot på ${contextPath} — läs HELA filen med read_file innan du svarar. Svara utifrån vad som faktiskt står där, inte utifrån vad som låter rimligt.`
+    : `Ingen särskild fil är vald. Behöver du underlag: läs docs/ROADMAP.md, docs/TODO.md eller relevanta filer i docs/ med read_file.`;
+  return `[TEXTLÄGE] Ägaren har en fråga om ${contextName ? `"${contextName}"` : "projektet"}.
+
+FRÅGA: ${question}
+
+${readLine}
+
+Detta är ett SVARSUPPDRAG. Ändra ingenting, skriv inga filer, registrera inga fynd, föreslå inga skills, posta ingenting. Läs och svara.
+
+Svara på svenska, rakt och konkret, i högst 12 rader. Regler för svaret:
+- Svara på det som faktiskt frågades, först. Ingen inledning, ingen sammanfattning av frågan.
+- Skilj på vad som STÅR i underlaget och vad du GISSAR. Märk gissningar med "antagande:".
+- Vet du inte, säg det och säg vad som skulle behövas för att veta.
+- Håller du inte med om premissen i frågan, säg det.
+
+Avsluta med finish_task där summary ÄR hela svaret — det är den text ägaren läser.`;
+}
+
+async function loadQuestions() {
+  const el = $("questions");
+  const [qRes, pRes, rRes] = await Promise.all([
+    sb.from("agent_questions").select("*").order("created_at", { ascending: false }).limit(15),
+    sb.from("agent_pipeline").select("id, name, blueprint_path").order("updated_at", { ascending: false }).limit(30),
+    sb.from("agent_reports").select("path, title").order("updated_at", { ascending: false }).limit(30),
+  ]);
+
+  // context choices: the blueprints first, then any report, then "general"
+  const sel = $("qContext");
+  if (sel && !sel.dataset.filled) {
+    const opts = [`<option value="">Allmän fråga om projektet</option>`];
+    for (const p of pRes.data || []) {
+      if (p.blueprint_path) opts.push(`<option value="${esc(p.blueprint_path)}">Blueprint: ${esc(p.name)}</option>`);
+    }
+    for (const r of rRes.data || []) {
+      opts.push(`<option value="${esc(r.path)}">Rapport: ${esc(r.title || r.path)}</option>`);
+    }
+    sel.innerHTML = opts.join("");
+    sel.dataset.filled = "1";
+  }
+
+  if (qRes.error) { el.innerHTML = `<span class="muted">${esc(qRes.error.message)}</span>`; return; }
+  const rows = qRes.data || [];
+  if (!rows.length) { el.innerHTML = `<span class="muted">Inga frågor än.</span>`; return; }
+
+  const taskIds = rows.map(r => r.task_id).filter(Boolean);
+  let tasks = [];
+  if (taskIds.length) {
+    const t = await sb.from("agent_tasks").select("id, status, result").in("id", taskIds);
+    tasks = t.data || [];
+  }
+  const byId = Object.fromEntries(tasks.map(t => [t.id, t]));
+
+  el.innerHTML = rows.map(q => {
+    const t = q.task_id ? byId[q.task_id] : null;
+    let answer;
+    if (t && t.result) {
+      answer = `<div style="margin-top:6px; white-space:pre-wrap; font-size:14px">${esc(t.result)}</div>`;
+    } else if (t && ["pending", "claimed", "running", "waiting_approval"].includes(t.status)) {
+      answer = `<div class="muted" style="margin-top:6px; font-size:13px">Svarar…</div>`;
+    } else {
+      answer = `<div class="muted" style="margin-top:6px; font-size:13px">Inget svar — körningen gick inte igenom. Ställ frågan igen.</div>`;
+    }
+    return `<div class="card" style="margin:0 0 10px; background:var(--bg)">
+      <div class="row" style="justify-content:space-between; align-items:flex-start; gap:10px">
+        <b style="min-width:0">${esc(q.question)}</b>
+        <button data-qdel="${q.id}" class="danger" style="flex:0 0 auto; font-size:13px; padding:4px 10px">Ta bort</button>
+      </div>
+      <div class="muted" style="font-size:12px; margin-top:2px">${esc(q.context_name || "allmän fråga")} · ${new Date(q.created_at).toLocaleString()}</div>
+      ${answer}
+    </div>`;
+  }).join("");
+
+  el.querySelectorAll("button[data-qdel]").forEach(b => b.onclick = async () => {
+    const { error } = await sb.from("agent_questions").delete().eq("id", b.dataset.qdel);
+    toast(error ? ("Fel: " + error.message) : "Frågan borttagen.");
+    loadQuestions();
+  });
+}
+
+async function askQuestion() {
+  const box = $("qText");
+  const question = (box.value || "").trim();
+  if (!question) { toast("Skriv en fråga först."); return; }
+  const sel = $("qContext");
+  const contextPath = sel.value || null;
+  const contextName = contextPath ? sel.options[sel.selectedIndex].text : null;
+  const btn = $("qAsk");
+  btn.disabled = true;
+  try {
+    const { data: task, error } = await sb.from("agent_tasks")
+      .insert({ goal: questionGoal(question, contextPath, contextName), status: "pending" })
+      .select("id").single();
+    if (error) { toast("Fel: " + error.message); return; }
+    const { error: qErr } = await sb.from("agent_questions")
+      .insert({ question, context_path: contextPath, context_name: contextName, task_id: task.id });
+    if (qErr) { toast("Fel: " + qErr.message); return; }
+    box.value = "";
+    toast("Frågan köad — svaret dyker upp här.");
+    loadQuestions(); loadTasks();
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 async function loadSignals() {
@@ -1047,6 +1179,10 @@ $("enqueue").onclick = async () => {
 // Ctrl/Cmd+Enter submits (plain Enter makes a newline in the textarea).
 $("goal").addEventListener("keydown", e => {
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("enqueue").click(); }
+});
+$("qAsk").onclick = askQuestion;
+$("qText").addEventListener("keydown", e => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); askQuestion(); }
 });
 $("refresh").onclick = loadTasks;
 
