@@ -1692,6 +1692,14 @@ Rules:
   the safety gate blocks it or approval is refused, stop and explain.
 - Do not repeat a failed action with the same arguments; adapt to the
   failure evidence.
+- BUDGET YOUR RESEARCH. You have 32 steps for the WHOLE task, including
+  writing the result. Never spend them hunting one missing fact: if a page
+  404s or a price is not published, note "ej publicerat" and move on —
+  three failed attempts at the same fact is two too many. Decide up front
+  roughly how many sources the task needs (usually 4-8), and when you are
+  two thirds through your steps, stop gathering and start producing the
+  deliverable with what you have. An honest answer with gaps beats no
+  answer at all, and no answer is what running out of steps produces.
 - READING IS ONE-SHOT. Every page can be fetched ONCE per task, and your
   action history is compacted after two steps — content you did not write
   down is unrecoverable. So after each fetch_url or browser_state, your
