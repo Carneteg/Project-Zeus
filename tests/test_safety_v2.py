@@ -167,6 +167,12 @@ class GreenRunsFreely(unittest.TestCase):
             level("youtube_lookup",
                   {"video_url": "https://youtu.be/dQw4w9WgXcQ"}), s.GREEN)
 
+    def test_instagram_lookup_is_green(self):
+        # Same pattern as youtube_lookup: fixed official endpoint, token
+        # and account id from the owner's .env, never via the model.
+        self.assertEqual(
+            level("instagram_lookup", {"username": "somebrand"}), s.GREEN)
+
     def test_observation_defaults_green(self):
         for a in ("browser_state", "list_windows", "record_signal",
                   "propose_skill", "remember", "note", "finish_task"):

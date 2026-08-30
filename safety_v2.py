@@ -430,6 +430,13 @@ def classify_action_v2(action, args, context):
         # redirect the credential, so there is nothing here to approve.
         return (GREEN, "Read-only YouTube metadata lookup.")
 
+    if action == "instagram_lookup":
+        # Same shape as youtube_lookup: read-only Business Discovery query
+        # against the official Meta Graph API, aimed at a fixed endpoint the
+        # tool builds itself from a username. Token and account id come from
+        # the owner's .env and never pass through the model.
+        return (GREEN, "Read-only Instagram audience lookup.")
+
     if action in ("read_file", "write_file"):
         path = str((args or {}).get("path") or "")
         if not path.strip():

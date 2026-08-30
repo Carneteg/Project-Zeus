@@ -28,6 +28,30 @@
   Videovärderingen är byggd: verktyget `youtube_lookup` hämtar visningar,
   ålder och kanal, och scouten kollar traktion innan den sätter potential.
   Workerns startbanner visar `YouTube-värdering: PÅ` när nyckeln läses.
+- [ ] **Instagram-nycklar i .env** (aktiverar `instagram_lookup` — traktion
+  för Instagram-konton, byggt 2026-08-27 på ägarens begäran; cookie-baserade
+  Instagram-MCP:er valdes AKTIVT bort — en sessionid är hela kontot):
+  1. Instagram-appen → Inställningar → Kontotyp och verktyg → **Växla till
+     proffskonto** (Creator räcker). Gratis, går att byta tillbaka.
+  2. Koppla kontot till en Facebook-sida (skapa en tom sida om du saknar:
+     Meta Business Suite → Skapa sida). Krävs av API:t.
+  3. developers.facebook.com → My Apps → **Create App** → typ *Business*
+     → namn t.ex. "Zeus lookup". Lägg inte till fler produkter än du behöver.
+  4. Tools → **Graph API Explorer**: välj appen, User Token, lägg till
+     behörigheterna `instagram_basic`, `pages_show_list`,
+     `business_management` → Generate Access Token (logga in med ditt FB).
+  5. I Explorer: kör `GET me/accounts?fields=name,instagram_business_account`
+     → kopiera `instagram_business_account.id` → det är **IG_USER_ID**.
+  6. Förläng token (kortlivad dör på ~1 tim): kör i Explorer
+     `GET oauth/access_token?grant_type=fb_exchange_token&client_id=<APP-ID>&client_secret=<APP-HEMLIGHET>&fb_exchange_token=<TOKEN>`
+     (App-ID/hemlighet under appens Settings → Basic). Svaret är en
+     långlivad token (~60 dagar) → det är **IG_ACCESS_TOKEN**.
+  7. Lägg båda i PC:ns `.env`, starta om workern — bannern ska visa
+     `Instagram-värdering: PÅ`. Får agenten "Permission denied": växla
+     appen till **Live mode** (reglaget överst i app-panelen).
+  8. Var ~60:e dag: upprepa steg 6 med den gamla token och byt i `.env`
+     (workern säger till när den gått ut).
+
 - [ ] **PC: aktivera nya agentkedjan** — kör `update.bat` + starta om workern.
   (Utan detta: ingen write_file, inga skill-förslag, ingen rapportsynk.)
 - [ ] **Läs första Market Scout-rapporten** (körs 07:00 dagligen) — ge Claude

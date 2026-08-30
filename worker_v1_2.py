@@ -569,6 +569,7 @@ def print_settings_banner():
             ("Mejlnotiser (Resend)", "RESEND_API_KEY"),
             ("Mottagaradress", "NOTIFY_EMAIL_TO"),
             ("YouTube-värdering", "YOUTUBE_API_KEY"),
+            ("Instagram-värdering", "IG_ACCESS_TOKEN"),
             ("Kostnad i kronor", "PRICE_SEK_PER_MTOK_IN"),
         ):
             state = "PÅ" if os.environ.get(var, "").strip() else "av"

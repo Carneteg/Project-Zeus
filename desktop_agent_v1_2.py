@@ -666,6 +666,30 @@ TOOLS = [
     },
     {
         "type": "function",
+        "name": "instagram_lookup",
+        "description":
+            "Look up an Instagram BUSINESS/CREATOR account's real audience "
+            "numbers (followers, posts, likes, comments per recent post) "
+            "through the official Graph API. Use this to judge whether an "
+            "Instagram account or trend actually has traction — follower "
+            "count plus real engagement on recent posts, not a screenshot's "
+            "claim. Pass 'username' without the @. Personal (non-business) "
+            "accounts cannot be looked up — say so instead of guessing. "
+            "Never fetch instagram.com with fetch_url; the page is "
+            "JavaScript-rendered and shows nothing. Read-only, no approval "
+            "needed.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "username": {"type": "string"},
+                "media_limit": {"type": ["integer", "null"]}
+            },
+            "required": ["username", "media_limit"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
         "name": "remember",
         "description":
             "Propose a memory worth keeping across tasks: a decision made, "
@@ -1178,6 +1202,135 @@ def _youtube_lookup(args):
         return {"success": False, "message": f"YouTube lookup failed: {e}"}
 
 
+# Instagram Business Discovery via the official Meta Graph API — the
+# youtube_lookup pattern applied to Instagram. The owner's own least-scope
+# token and IG business-account id live in .env on this machine; both are
+# added to the request at the last moment and never appear in the model's
+# arguments or in a tool result, so they cannot reach the event log or
+# Supabase. Session-cookie "Instagram MCPs" are deliberately NOT used here:
+# a sessionid is the whole account, not a key.
+_IG_API = "https://graph.facebook.com/v23.0/"
+
+
+def _instagram_lookup(args):
+    """Read-only audience numbers for a public business/creator account."""
+    args = args or {}
+    username = (args.get("username") or "").strip().lstrip("@").strip("/")
+    if username.startswith("http"):
+        # Tolerate a pasted profile URL: keep the last path segment.
+        username = [p for p in username.split("/") if p][-1]
+    if not username or not re.fullmatch(r"[A-Za-z0-9._]{1,30}", username):
+        return {"success": False,
+                "message": "Pass a plain Instagram username (no URL, no @)."}
+    try:
+        media_limit = int(args.get("media_limit") or 8)
+    except (TypeError, ValueError):
+        media_limit = 8
+    media_limit = max(1, min(media_limit, 25))
+
+    token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
+    ig_user = os.environ.get("IG_USER_ID", "").strip()
+    if not token or not ig_user:
+        return {
+            "success": False,
+            "message": (
+                "No IG_ACCESS_TOKEN/IG_USER_ID in .env on this machine — "
+                "ask the owner to add them (docs/TODO.md has the steps), "
+                "and judge this account from other sources meanwhile."
+            ),
+        }
+
+    fields = (
+        f"business_discovery.username({username})"
+        "{username,name,followers_count,media_count,biography,website,"
+        f"media.limit({media_limit})"
+        "{media_type,like_count,comments_count,timestamp,permalink,caption}}"
+    )
+    url = _IG_API + ig_user + "?" + urllib.parse.urlencode(
+        {"fields": fields, "access_token": token}
+    )
+    try:
+        req = urllib.request.Request(
+            url, headers={"Accept": "application/json"}
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read(2_000_000).decode("utf-8", "replace"))
+        bd = data.get("business_discovery") or {}
+        if not bd:
+            return {"success": False,
+                    "message": f"No data returned for '{username}'."}
+        followers = int(bd.get("followers_count") or 0)
+        posts = []
+        likes_hidden = False
+        for m in (bd.get("media") or {}).get("data", []):
+            if m.get("like_count") is None:
+                likes_hidden = True
+            posts.append({
+                "date": (m.get("timestamp") or "")[:10],
+                "type": m.get("media_type"),
+                "likes": int(m.get("like_count") or 0),
+                "comments": int(m.get("comments_count") or 0),
+                "caption": (m.get("caption") or "").strip()[:200],
+                "url": m.get("permalink"),
+            })
+        interactions = [p["likes"] + p["comments"] for p in posts]
+        avg = round(sum(interactions) / len(interactions)) if interactions else 0
+        rate = round(100 * avg / followers, 2) if followers and interactions else None
+        return {
+            "success": True,
+            "profile": {
+                "username": bd.get("username"),
+                "name": bd.get("name"),
+                "followers": followers,
+                "media_count": int(bd.get("media_count") or 0),
+                "biography": (bd.get("biography") or "").strip()[:300],
+                "website": bd.get("website"),
+            },
+            "recent_posts": posts,
+            "avg_interactions_per_post": avg,
+            "engagement_rate_percent": rate,
+            "message": (
+                f"Read {len(posts)} recent posts for @{username}."
+                + (" Note: like counts are hidden on some posts, so the "
+                   "engagement numbers are a floor, not the truth."
+                   if likes_hidden else "")
+                + " Followers and likes are attention, not demand — check "
+                  "whether anyone is paying before weighing this as market "
+                  "proof."
+            ),
+        }
+    except urllib.error.HTTPError as e:
+        body = ""
+        try:
+            body = e.read(2000).decode("utf-8", "replace")
+        except Exception:
+            pass
+        code = None
+        try:
+            code = ((json.loads(body).get("error") or {}).get("code"))
+        except Exception:
+            pass
+        if code == 190:
+            hint = (" The owner's long-lived token has expired (they last "
+                    "~60 days) — report this so the owner can renew it in "
+                    ".env; do not retry.")
+        elif code in (110, 24) or "cannot be found" in body.lower():
+            hint = (f" '{username}' cannot be looked up — the account is "
+                    "either not a business/creator account or does not "
+                    "exist. Only professional accounts are visible to this "
+                    "API; say so honestly instead of guessing numbers.")
+        elif code == 10 or e.code == 403:
+            hint = (" Permission denied — the app is probably missing "
+                    "instagram_basic/business permissions or is not in "
+                    "Live mode. Report this, do not retry.")
+        else:
+            hint = ""
+        return {"success": False,
+                "message": f"Instagram API said {e.code}.{hint} {body[:300]}"}
+    except Exception as e:
+        return {"success": False, "message": f"Instagram lookup failed: {e}"}
+
+
 def execute_tool(name, args, approval_handler):
 
     safety = safety_check_v2(
@@ -1537,6 +1690,9 @@ def execute_tool(name, args, approval_handler):
 
     if name == "youtube_lookup":
         return _youtube_lookup(args)
+
+    if name == "instagram_lookup":
+        return _instagram_lookup(args)
 
     if name == "remember":
         # Inert memory proposal for the owner's Minne view; changes nothing.
