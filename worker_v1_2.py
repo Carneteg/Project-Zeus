@@ -227,6 +227,41 @@ def make_abort_check(client, worker_id, task_id):
     return abort_check
 
 
+def make_nudge_reader(client, task_id):
+    """Live steering: hand the agent whatever the owner typed in the admin
+    cockpit since the last step, then mark those rows consumed so a
+    correction is delivered exactly once. Best-effort — a steering outage
+    must never break a running task."""
+    def read_nudges():
+        try:
+            rows = (
+                client.table("agent_nudges")
+                .select("id, text").eq("task_id", task_id)
+                .is_("consumed_at", "null")
+                .order("created_at").execute()
+            ).data or []
+        except Exception as e:
+            print(f"[warn] could not read steering: {e}")
+            return []
+        texts = []
+        for row in rows:
+            text = str(row.get("text") or "").strip()
+            if not text:
+                continue
+            texts.append(text[:1000])
+            try:
+                client.table("agent_nudges").update(
+                    {"consumed_at": now_iso()}
+                ).eq("id", row["id"]).execute()
+            except Exception as e:
+                # Leaving it unconsumed would repeat the nudge every step,
+                # so drop it from this batch rather than risk a loop.
+                print(f"[warn] could not mark steering consumed: {e}")
+                texts.pop()
+        return texts
+    return read_nudges
+
+
 def make_approval_handler(client, worker_id, task_id, timeout_seconds):
     """Async approval: create a row, wait for a human, no blocking input()."""
     def approval_handler(action, description, reason):
@@ -1015,6 +1050,7 @@ def run_task(client, worker_id, task, timeout_seconds):
             mcp_servers=mcp_servers,
             model=run_model,
             effort=run_effort,
+            nudge_check=make_nudge_reader(client, task_id),
         )
 
         status_map = {

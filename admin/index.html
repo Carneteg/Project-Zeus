@@ -125,6 +125,18 @@
     <div id="attentionBody"><span class="muted">Laddar…</span></div>
   </div>
 
+  <div class="card hidden" id="card-live" style="border-color: var(--red)">
+    <h2>🔴 Live — Zeus arbetar på din dator</h2>
+    <div id="liveStatus"><span class="muted">Laddar…</span></div>
+    <div id="liveEvents" style="margin-top:10px; max-height:320px; overflow:auto"></div>
+    <textarea id="liveNudge" rows="2" style="margin-top:10px" placeholder="Styr mitt i körningen: 'hoppa över den sidan', 'kolla priset också', 'du är på fel flik'…"></textarea>
+    <div class="row" style="margin-top:8px; justify-content:space-between; flex-wrap:wrap">
+      <button id="liveStop" class="danger">Stoppa körningen</button>
+      <button id="liveSend" class="primary">Skicka styrning</button>
+    </div>
+    <p class="muted" style="margin-top:10px">Zeus läser din styrning vid nästa steg och ändrar plan direkt — du behöver inte avbryta och köa om. Skärmen syns inte här (skärmdumpar lämnar aldrig din PC); titta på datorns egen skärm om du vill se händerna arbeta. Styrningen kan styra <b>vad</b> som görs, aldrig öppna en grind: högriskåtgärder kräver fortfarande ditt godkännande.</p>
+  </div>
+
   <div class="card" id="card-decisions">
     <h2>⚡ Beslut — under en minut</h2>
     <textarea id="decText" rows="2" placeholder="Vilket beslut skjuter du på? En mening räcker."></textarea>
@@ -412,10 +424,13 @@ async function boot() {
   $("who").textContent = session.user.email;
   await refreshAll();
   setInterval(refreshAll, 5000);
+  // The cockpit polls faster than the rest of the page: steering is
+  // only useful if you see the step you are correcting.
+  setInterval(loadLive, 2000);
 }
 
 // ---- Data ----
-async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills(), loadReports(), loadSignals(), loadAttention(), loadPipeline(), loadMemory(), loadSources(), loadQuestions(), loadMcpServers(), loadDecisions()]); }
+async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills(), loadReports(), loadSignals(), loadAttention(), loadPipeline(), loadMemory(), loadSources(), loadQuestions(), loadMcpServers(), loadDecisions(), loadLive()]); }
 
 // ---- Memory (L2) ----
 const KIND_LABEL = { decision: "beslut", preference: "preferens", fact: "fakta", lesson: "lärdom", project_state: "projektläge" };
@@ -1003,6 +1018,82 @@ async function askQuestion() {
     btn.disabled = false;
   }
 }
+
+// ---------- Live-cockpit: se och styr en pågående körning ----------
+// The card only exists while something runs. Only the dynamic parts are
+// re-rendered so a half-typed steering message survives the refresh.
+let liveTaskId = null;
+
+async function loadLive() {
+  const card = $("card-live");
+  const { data, error } = await sb.from("agent_tasks")
+    .select("id, goal, status, created_at")
+    .in("status", ["claimed", "running", "waiting_approval"])
+    .order("created_at", { ascending: false }).limit(1);
+  if (error || !data || !data.length) {
+    card.classList.add("hidden");
+    liveTaskId = null;
+    return;
+  }
+  const task = data[0];
+  liveTaskId = task.id;
+  card.classList.remove("hidden");
+
+  const { data: evs } = await sb.from("agent_events")
+    .select("*").eq("task_id", task.id)
+    .order("created_at", { ascending: false }).limit(14);
+  const events = (evs || []).slice().reverse();
+
+  const lastStep = [...events].reverse()
+    .find(e => (e.data || {}).step != null);
+  const stepNo = lastStep ? (lastStep.data.step) : null;
+  const waiting = task.status === "waiting_approval";
+  $("liveStatus").innerHTML = `
+    <div><b>${esc((task.goal || "").slice(0, 160))}${(task.goal || "").length > 160 ? "…" : ""}</b></div>
+    <div class="muted" style="font-size:13px; margin-top:4px">
+      ${waiting ? `<span class="chip st-waiting_approval">väntar på ditt godkännande</span>` : `<span class="chip st-running">kör</span>`}
+      ${stepNo ? ` · steg ${stepNo}/32` : ""} · startad ${new Date(task.created_at).toLocaleTimeString()}
+    </div>`;
+
+  $("liveEvents").innerHTML = events.map(ev => {
+    const { t, pre } = evText(ev);
+    const ico = EV_ICON[ev.event_type] || "•";
+    return `<div class="ev">
+      <div class="ev-ico">${ico}</div>
+      <div class="ev-body">
+        <div class="t">${esc(t)}</div>
+        ${pre ? `<pre>${esc(pre)}</pre>` : ""}
+      </div>
+      <div class="ev-time">${esc(new Date(ev.created_at).toLocaleTimeString())}</div>
+    </div>`;
+  }).join("") || `<span class="muted">Inga steg loggade än — körningen startar.</span>`;
+}
+
+$("liveSend").onclick = async () => {
+  const box = $("liveNudge");
+  const text = (box.value || "").trim();
+  if (!text) { toast("Skriv din styrning först."); return; }
+  if (!liveTaskId) { toast("Inget kör just nu."); return; }
+  const { error } = await sb.from("agent_nudges")
+    .insert({ task_id: liveTaskId, text });
+  if (error) { toast("Fel: " + error.message); return; }
+  box.value = "";
+  toast("Skickat — Zeus läser det vid nästa steg.");
+  loadLive();
+};
+
+$("liveNudge").addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") $("liveSend").click();
+});
+
+$("liveStop").onclick = async () => {
+  if (!liveTaskId) return;
+  const { error } = await sb.from("agent_tasks")
+    .update({ status: "cancelled", completed_at: new Date().toISOString() })
+    .eq("id", liveTaskId);
+  toast(error ? ("Fel: " + error.message) : "Stoppar — körningen avbryts vid nästa steg.");
+  loadLive(); loadTasks();
+};
 
 // ---------- Beslut (Beslutsaccelerator v1 — dogfoodad på ägaren) ----------
 
@@ -1596,6 +1687,7 @@ const EV_ICON = {
   agent_decision: "▸", agent_completed: "✅", agent_no_action: "…",
   agent_bad_arguments: "⚠️", agent_aborted: "🛑",
   agent_verification_failed: "↻", agent_verification_exhausted: "🚧",
+  agent_result: "↳", owner_nudge: "🎯",
 };
 
 function evText(ev) {
@@ -1606,6 +1698,14 @@ function evText(ev) {
       const args = d.args && Object.keys(d.args).length ? JSON.stringify(d.args, null, 2) : null;
       return { t: `Steg ${d.step ?? "?"} · ${d.action ?? "?"}`, pre: args };
     }
+    case "agent_result": {
+      const r = d.result || {};
+      const ok = r.success === true ? "✔" : r.blocked ? "⛔" : "✖";
+      let body = r.message || r.text || r.error || "";
+      if (!body && Object.keys(r).length) body = JSON.stringify(r, null, 2);
+      return { t: `Steg ${d.step ?? "?"} · resultat ${ok}`, pre: (body || "").slice(0, 1200) };
+    }
+    case "owner_nudge": return { t: "Du styrde", pre: d.text };
     case "agent_completed": return { t: "Klar", pre: d.summary };
     case "agent_no_action": return { t: `Steg ${d.step ?? "?"} · inget verktyg valdes`, pre: d.text };
     case "agent_bad_arguments": return { t: `Steg ${d.step ?? "?"} · felaktiga argument`, pre: d.error };

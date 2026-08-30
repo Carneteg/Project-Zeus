@@ -121,8 +121,23 @@ samma dag:*
    egna observationer slår webbresearchen). Webbscouten nedskruvad till
    tis+fre 07:00, max 2 fynd per körning, hellre noll än ljummet.
 
+4. **🔴 Live-cockpit — Zeus i realtid** (tillagt samma dag, efter ägarens
+   observation att vi glidit från datorassistent-ambitionen). Mätningen gav
+   honom rätt: skrivbordshandlingarna gick från 139 av 232 (60 %) veckan
+   innan till 2 av 320 (0,6 %) senaste veckan — inte för att verktygen tagits
+   bort (alla 25 finns kvar) utan för att allt nytt byggts som schemalagd
+   `[TEXTLÄGE]`-kognition med skärmen avstängd. Cockpiten vänder det:
+   kortet dyker upp av sig självt när något kör, visar steg + verktyg +
+   resultat med 2 sekunders uppdatering, och har en **styrruta** — ägaren
+   skriver en korrigering mitt i körningen (agent_nudges, migration 024)
+   som agenten läser vid nästa steg och bär med sig resten av körningen.
+   Styrning är DATA precis som målet: den kan ändra *vad* som görs, aldrig
+   öppna en grind. Skärmdumpar lämnar fortfarande aldrig PC:n — skärmen
+   tittar man på på datorn, cockpiten visar tanken.
+
 *Medvetet INTE gjort (föreslogs men valdes bort ur paketet): veckokontrakt
-i retron och intäktsklocka — omprövas när beslutskortet använts en vecka.*
+i retron, intäktsklocka, skrivbordsmall i admin och veckovis handkontroll —
+omprövas när cockpiten och beslutskortet använts en vecka.*
 
 ## Roadmap v2 — adoptioner från Carstens PM-OS + nästa varv
 
