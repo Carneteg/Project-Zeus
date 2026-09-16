@@ -945,6 +945,28 @@ def print_settings_banner():
         print(f"Research-modell för [TEXTLÄGE]-uppdrag: {research_model}"
               f"  (AGENT_MODEL_RESEARCH)")
 
+        # Stripe read keys: presence, KIND and length only. The value is
+        # never printed, logged or sent anywhere — but the owner still
+        # needs to see that the right key landed, and that a test key is
+        # not quietly a live one.
+        stripe_vars = sorted(v for v in os.environ if v.startswith("STRIPE_KEY_"))
+        if stripe_vars:
+            for var in stripe_vars:
+                val = os.environ.get(var, "").strip()
+                if val.startswith("rk_test_"):
+                    kind = "sandbox-läsnyckel (rk_test_)"
+                elif val.startswith("rk_live_"):
+                    kind = "LIVE-läsnyckel (rk_live_)"
+                elif val.startswith("sk_"):
+                    kind = "VARNING: hemlig sk_-nyckel — ska aldrig användas här"
+                elif val:
+                    kind = "okänt format — kontrollera att hela nyckeln kopierades"
+                else:
+                    kind = "tom"
+                print(f"Stripe {var}: PÅ, {kind}, {len(val)} tecken")
+        else:
+            print("Stripe-läsnyckel: av  (ingen STRIPE_KEY_*-rad i .env)")
+
         for label, var in (
             ("Modell (AGENT_MODEL)", "AGENT_MODEL"),
             ("Ansträngning (AGENT_EFFORT)", "AGENT_EFFORT"),
