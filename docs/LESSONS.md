@@ -49,6 +49,8 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 - The owner's other Stripe account (`acct_1TxqHMJXN4oqaVby`, Buymeacoffee) is on a denylist enforced by a trigger, with no admin write policy: it cannot be registered, nor slipped in by updating an existing row. Only `acct_1UGN2QJ3BfCmFQCa` (Refraim AB) may be used. (2026-09-16)
 - The restricted key is verified by proving it CANNOT write, not only that it can read — but that write test runs in sandbox only: a successful write in live would create a real product, which the owner has forbidden. Safety checks must not themselves break a rule. (2026-09-16)
 
+- A loader that fails silently costs a debugging round: `load_dotenv` returned quietly when `.env` was missing, so a misnamed `.env.txt` (Notepad's default on Windows) looked identical to a perfect load. It now prints the path it tried and the variable NAMES it loaded — never a value — and `get_client` names exactly which rows are missing. Startup diagnostics must distinguish "not found" from "found but incomplete". (2026-09-16)
+
 ## Honesty rule (binding)
 
 - Do NOT default to "great idea!". Be the verifier: name the real downside, the ToS/ban risk, the security blast radius, and the cheaper/safer alternative BEFORE building. The user explicitly asked for this (2026-08-22) after noticing over-agreeableness. Agreeing to a risky ask without flagging it is a failure, not helpfulness.

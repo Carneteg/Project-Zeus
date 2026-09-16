@@ -34,17 +34,29 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
-def load_dotenv():
+def load_dotenv(env_path=None, announce=True):
     """Load KEY=VALUE lines from a local .env file into the environment.
 
     No dependency, no PowerShell: put your keys in .env once and every run
     picks them up. The .env file is the source of truth on this PC, so it
     OVERRIDES any stale environment variable of the same name. Reads with
     utf-8-sig so a BOM added by Notepad can't corrupt the first line.
+
+    It ANNOUNCES what it found: the path, and the variable NAMES it loaded
+    — never a value. Returning silently when the file is missing made a
+    misnamed file (.env.txt) look exactly like a perfect load, which cost
+    the owner a debugging round on 2026-09-16.
     """
-    env_path = Path(__file__).with_name(".env")
+    if env_path is None:
+        env_path = Path(__file__).with_name(".env")
+    names = []
     if not env_path.exists():
-        return
+        if announce:
+            print(f"[.env] HITTADES INTE: {env_path}")
+            print("       Filen ska ligga i SAMMA mapp som start-worker.bat.")
+            print("       Heter den .env.txt? Slå på Filnamnstillägg i "
+                  "Utforskaren och byt namn till .env")
+        return names
     for raw in env_path.read_text(encoding="utf-8-sig").splitlines():
         line = raw.strip()
         if not line or line.startswith("#") or "=" not in line:
@@ -56,6 +68,15 @@ def load_dotenv():
         value = value.strip().strip('"').strip("'").strip()
         if key:
             os.environ[key] = value
+            names.append(key)
+    if announce:
+        print(f"[.env] Läst: {env_path}")
+        if names:
+            # NAMES only. A value is never printed, here or anywhere else.
+            print(f"[.env] Innehåller {len(names)} rader: {', '.join(names)}")
+        else:
+            print("[.env] Filen finns men innehåller inga KEY=VARDE-rader.")
+    return names
 
 
 load_dotenv()
@@ -83,7 +104,17 @@ def get_client():
     key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
 
     if not url or not key:
-        print("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY.")
+        missing = [n for n, v in (("SUPABASE_URL", url),
+                                  ("SUPABASE_SERVICE_ROLE_KEY", key)) if not v]
+        print("-" * 50)
+        print("STARTAR INTE — dessa rader saknas i .env: " + ", ".join(missing))
+        print("Raden [.env] ovan visar vilken fil som lästes och vilka namn "
+              "den innehåller.")
+        print("SUPABASE_URL hittar du i Supabase: Project Settings → Data API "
+              "→ Project URL.")
+        print("SUPABASE_SERVICE_ROLE_KEY: Project Settings → API Keys → "
+              "service_role. Den är hemlig — klistra aldrig in den i en chatt.")
+        print("-" * 50)
         sys.exit(1)
 
     if not os.environ.get("ANTHROPIC_API_KEY", "").strip():
