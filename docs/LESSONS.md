@@ -31,6 +31,15 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 - v1.2 = first time remote input touches the machine: wire `run_agent(goal)` to claimed tasks TOGETHER WITH the semantic (target-aware) safety gate and async approvals — never before. The RED approval path being unreachable by tool name is the single most important gap. (2026-08-22)
 - Approvals must become async via `agent_approvals`/`waiting_approval` — a console `input()` would hang an unattended worker. (2026-08-22)
 
+## Board OS (binding, 2026-09-16)
+
+- The doctrine is now "lär fritt, agera gatat UTÅT": internal moves (start/pause/kill a project, dispatch work, log a decision) belong to the board; anything that leaves the machine, binds the owner, or spends money is his click. Full charter: `docs/BOARD_OS.md`. (2026-09-16)
+- Caps live in DATABASE TRIGGERS, never in app logic: the worker holds the service_role key and bypasses RLS, so a Python-side cap is a suggestion. 10 active projects, 500 kr per purchase, 2 000 kr per month (API cost included), 12 board dispatches per day. `supabase/migrations/` is in AGENT_CORE_MARKERS so the agent cannot edit the files holding them. (2026-09-16)
+- An unanswered request is never an approval, and the board cannot answer for the owner: the trigger refuses `godkänd`/`avslagen` when the caller is service_role. (2026-09-16)
+- Revenue is VERIFIERAD only with a named real source (payment, payout, bank export) — a check constraint, not a prompt instruction. Assumed revenue is shown separately and never summed in. (2026-09-16)
+- The board never writes its own goals: it picks a type (research/värdering/utkast/bygge/test) and the worker composes the goal with the hard lines baked in. A self-dispatching loop on a poisoned premise is the main new risk; the daily cap bounds it. (2026-09-16)
+- Run `get_advisors` after every DDL change — it caught SECURITY DEFINER trigger functions exposed as REST endpoints to `anon` right after 025/026 (fixed in 027). (2026-09-16)
+
 ## Honesty rule (binding)
 
 - Do NOT default to "great idea!". Be the verifier: name the real downside, the ToS/ban risk, the security blast radius, and the cheaper/safer alternative BEFORE building. The user explicitly asked for this (2026-08-22) after noticing over-agreeableness. Agreeing to a risky ask without flagging it is a failure, not helpfulness.

@@ -54,8 +54,13 @@ Capability grows; the gates grow with it.
   concrete goal is **building games in Roblox via Roblox Studio on the PC.**
 - **Environments:** the computer is the priority; the browser is already
   AI-reachable; social-media content help is nice-to-have, not central.
-- **Hard lines (binding):** security, money, and personal messages. Money is
-  never moved. Personal messages may be DRAFTED but never SENT by the agent.
+- **Hard lines (binding):** security, money, and personal messages.
+  **ÄNDRAD 2026-09-16 (Board OS, se docs/BOARD_OS.md):** the board may
+  PROPOSE spending within 2 000 kr/month and 500 kr per purchase, logged in
+  the budget ledger — but no money actually moves without the owner's click,
+  and card/credential entry stays BLOCKED in safety_v2. API cost counts
+  against the same ceiling. Personal messages may still be DRAFTED but never
+  SENT by the agent; publishing and messages to people remain the owner's.
 - **Compliance:** GDPR/compliance respected for others' sake; customer data is
   not touched at scale — at most one small test batch, for testing only.
 - **Primary success metric:** sales.

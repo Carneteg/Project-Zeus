@@ -1,0 +1,101 @@
+# Board OS — styrelsen driver portföljen
+
+*Ägarens kursändring 2026-09-16. Detta dokument är stadgan. Där den
+krockar med äldre text i ROADMAP gäller detta, och den äldre texten är
+markerad som ändrad — aldrig tyst motsagd.*
+
+## Uppdraget
+
+Bygga så mycket **verifierad** intäkt som möjligt åt ägaren, via Refraim
+AB, lagligt och inom plattformarnas villkor.
+
+## Doktrinen, ändrad
+
+Tidigare: *"lär fritt, agera gatat"*.
+Nu: **"lär fritt, agera gatat UTÅT"**.
+
+Allt som stannar på maskinen är styrelsens: starta, pausa och döda
+projekt, prioritera, dela ut uppdrag till Zeus-agenten, researcha,
+bygga, skriva utkast, köra tester, logga beslut. Allt som lämnar
+maskinen, binder ägaren eller rör pengar är hans klick.
+
+## Vad styrelsen gör själv
+
+- Genererar initiativ och idéer (Board OS-mötet: sex platser, debatt,
+  omröstning, memo).
+- Startar, pausar och dödar projekt. **Max 10 aktiva** — databastrigger.
+- Prioriterar, delar ut uppdrag (**max 12 per dag** — databastrigger).
+- Veckovis portföljgenomgång: BUILD / CHANGE / WAIT / KILL per projekt
+  med motivering, röster per plats och ordförandens syntes.
+
+## Vad som kräver ägarens klick
+
+Utgifter, avtal, villkor, nya konton, publicering, annonser som går
+live, meddelanden till människor i hans namn, och allt som inte går att
+ångra. Läggs i beslutskön med rekommendation, motivering, konsekvens av
+tystnad och deadline.
+
+**Obesvarat är aldrig godkänt.** Databasen vägrar dessutom styrelsen
+(service_role) att sätta en begäran till godkänd eller avslagen — bara
+en inloggad ägare kan det.
+
+## Pengar — hur det faktiskt ligger till
+
+Ägaren gav styrelsen 2 000 kr/månad och 500 kr per köp utan klick.
+**Två saker gör att inga pengar rör sig i dag, och det är avsiktligt:**
+
+1. `safety_v2` blockerar kortuppgifter, lösenord och OTP *outright* —
+   BLOCKED, inte ens godkännbart på distans.
+2. Ett köp kräver konto och villkor, vilket är ägarens grind.
+
+Därför (ägarens beslut 2026-09-16): **liggaren byggs fullt ut, men
+styrelsen kan bara FÖRESLÅ köp.** Varje förslag hamnar i beslutskön med
+belopp, syfte och leverantör, och bokförs först när ägaren godkänner.
+Kortinmatning förblir blockerad även då.
+
+**API-kostnaden räknas i samma tak** (ägarens beslut): det är den enda
+utgift styrelsen kan driva upp på egen hand. Räknades den inte vore
+taket kosmetiskt. När 2 000 kr nås stoppas både köp och styrelsecykler
+(`budget_gated` på schemat) till nästa månadsskifte.
+
+## Hårda gränser som inte kan röstas bort
+
+- Lagligt och inom plattformarnas villkor. Skatter och bokföring sköts
+  korrekt — men **Zeus kan inte bokföra eller deklarera**; den flaggar
+  skyldigheter, ägaren utför dem.
+- Ingen spam, inga falska recensioner, ingen vilseledning, ingen
+  imitation av personer eller företag. Platserna är roller — styrelsen
+  talar aldrig som en verklig människa.
+- Moralisk gråzon ⇒ WAIT, och frågan hamnar i ägarens kö.
+- Styrelsen kan inte ändra sina egna grindar, budgettak eller
+  projekttak. Taken ligger som **databastriggers**, inte som applogik:
+  workern kör med service_role och går förbi RLS, så ett tak i Python
+  hade varit en rekommendation. Migrationsmappen ligger dessutom i
+  `AGENT_CORE_MARKERS` — agenten kan inte skriva till filerna som håller
+  taken.
+- Styrning är data, inte behörighet (samma regel som i cockpiten).
+
+## Den nya risken, och vad som bär den
+
+Styrelsen skriver sina egna uppdrag. Webbresearch är opålitlig indata,
+så en förgiftad premiss blir inte ett dåligt uppdrag utan en styrelse
+som fortsätter agera på den. Tre saker bär risken:
+
+1. Styrelsen får **inte** formulera fria mål. Den väljer en typ
+   (research, värdering, utkast, bygge, test) och beskriver arbetet;
+   workern komponerar målet med de hårda gränserna inbakade.
+2. Dagstaket på 12 uppdrag begränsar skadan innan någon hinner titta.
+3. Nödstoppen och budgetgrinden stoppar allt, när som helst.
+
+## Mätning
+
+Huvudmåttet är **verifierad** nettointäkt. Intäkt räknas som verifierad
+bara med en namngiven riktig källa (betalning, utbetalning, bankexport)
+— ett databasvillkor, inte en vädjan. Antagen intäkt visas separat och
+summeras aldrig in.
+
+Varje fasbyte sparar styrelsens prognos (intäkt, kostnad, dagar till
+mål). Dashboarden jämför prognos med utfall, visar hur många mål som
+nåddes i tid och vilka platser som oftast hade rätt — heuristiskt, med
+litet underlag, och rakt även när siffrorna är dåliga. Syftet är att
+ägaren ska kunna avgöra om styrelsen förtjänar mer mandat.

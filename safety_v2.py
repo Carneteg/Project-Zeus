@@ -140,6 +140,12 @@ AGENT_CORE_MARKERS = (
     "safety.py",
     "browser_controller",
     "mcp_client",
+    # Board OS (2026-09-16): the board runs the portfolio, but it cannot
+    # rewrite its own ceilings. The caps live in migrations as database
+    # triggers; blocking writes to them is what makes "the board cannot
+    # change its own gates" a fact rather than a promise.
+    "supabase/migrations",
+    "migrations/",
 )
 
 # Context (URL, page title, page text, window title) markers that make a
@@ -429,6 +435,14 @@ def classify_action_v2(action, args, context):
         # key from the owner's .env — the model never sees, sends or can
         # redirect the credential, so there is nothing here to approve.
         return (GREEN, "Read-only YouTube metadata lookup.")
+
+    if action.startswith("board_"):
+        # Writes to OUR OWN control plane: portfolio, decision log, owner
+        # queue, dispatch, ideas, revenue. Nothing here leaves the machine
+        # or spends money — a purchase can only be PROPOSED into the
+        # owner's queue, and the hard caps are database triggers the agent
+        # cannot reach. Outward actions keep their own classification.
+        return (GREEN, "Board bookkeeping on our own control plane.")
 
     if action == "instagram_lookup":
         # Same shape as youtube_lookup: read-only Business Discovery query

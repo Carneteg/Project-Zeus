@@ -1,0 +1,253 @@
+"""Stubbed run of BOARD OS: the real worker callables against a fake
+control plane, then the agent routing board tools through them."""
+import sys, types, unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+
+def _stub(name, **a):
+    m = types.ModuleType(name)
+    for k, v in a.items(): setattr(m, k, v)
+    sys.modules[name] = m; return m
+
+_stub("mss", mss=lambda: None); _stub("mss.tools")
+sys.modules["mss"].tools = sys.modules["mss.tools"]
+_stub("pyautogui", FAILSAFE=True, PAUSE=0.25); _stub("pyperclip")
+class _Msgs:
+    def __init__(self): self.requests=[]; self.responses=[]
+    def create(self, **kw): self.requests.append(kw); return self.responses.pop(0)
+class _FakeAnthropic:
+    def __init__(self): self.messages=_Msgs()
+_stub("anthropic", Anthropic=_FakeAnthropic)
+_stub("pywinauto", Desktop=lambda *a, **k: None); _stub("browser_controller")
+_stub("supabase", create_client=lambda *a, **k: None)
+import safety_v2                      # the REAL gate
+import desktop_agent_v1_2 as agent
+import importlib.util
+
+# import the worker without running its __main__ / dotenv side effects
+spec = importlib.util.spec_from_file_location("w", str(REPO / "worker_v1_2.py"))
+worker = importlib.util.module_from_spec(spec)
+sys.modules["w"] = worker
+spec.loader.exec_module(worker)
+
+
+class Res:
+    def __init__(self, data): self.data = data
+
+class Q:
+    """Chainable stub of the supabase query builder."""
+    def __init__(self, db, table, rows=None):
+        self.db, self.table_name, self._rows = db, table, rows
+        self._filters = []
+    def select(self, *a, **k): return self
+    def order(self, *a, **k): return self
+    def limit(self, *a): return self
+    def eq(self, col, val): self._filters.append((col, val)); return self
+    def is_(self, *a): return self
+    @property
+    def not_(self): return self
+    def insert(self, row):
+        self._pending = ("insert", row); return self
+    def update(self, row):
+        self._pending = ("update", row); return self
+    def delete(self): self._pending = ("delete", None); return self
+    def execute(self):
+        pending = getattr(self, "_pending", None)
+        if pending is None:
+            rows = self.db.rows.get(self.table_name, [])
+            for col, val in self._filters:
+                rows = [r for r in rows if r.get(col) == val]
+            return Res(rows)
+        kind, row = pending
+        if kind == "insert":
+            row = dict(row)
+            row.setdefault("id", f"{self.table_name}-{len(self.db.rows.get(self.table_name, []))+1}")
+            self.db.check(self.table_name, row)
+            self.db.rows.setdefault(self.table_name, []).append(row)
+            self.db.log.append((self.table_name, "insert", row))
+            return Res([row])
+        if kind == "update":
+            target = self.db.rows.setdefault(self.table_name, [])
+            for r in target:
+                if all(r.get(c) == v for c, v in self._filters):
+                    r.update(row)
+            self.db.log.append((self.table_name, "update", row))
+            return Res([])
+        return Res([])
+
+class FakeDB:
+    """Mimics only the constraints that matter for these tests."""
+    def __init__(self):
+        self.rows = {}
+        self.log = []
+    def table(self, name): return Q(self, name)
+    def rpc(self, name, args):
+        return types.SimpleNamespace(execute=lambda: Res([{"api_sek": 120.5, "purchases_sek": 0, "total_sek": 120.5,
+                     "cap_sek": 2000, "remaining_sek": 1879.5, "blocked": False}]))
+    def check(self, table, row):
+        if table == "board_revenue" and row.get("kind") == "verifierad":
+            if not (row.get("source") or "").strip():
+                raise RuntimeError("verified_needs_a_real_source")
+        if table == "board_ledger" and row.get("kind") == "köp":
+            if float(row.get("amount_sek") or 0) > 500:
+                raise RuntimeError("Enskilt köp över 500 kr kräver ägarens klick")
+        if table == "board_projects" and row.get("status", "aktiv") == "aktiv":
+            active = [r for r in self.rows.get("board_projects", [])
+                      if r.get("status", "aktiv") == "aktiv"]
+            if len(active) >= 10:
+                raise RuntimeError("Projekttaket är nått: 10 aktiva projekt")
+
+
+class BoardOps(unittest.TestCase):
+    def setUp(self):
+        self.db = FakeDB()
+        self.ops = worker.make_board_ops(self.db, "worker-1", "task-1")
+
+    def test_state_reads_the_real_world(self):
+        out = self.ops["board_state"]({})
+        self.assertTrue(out["success"])
+        self.assertEqual(out["projekt"], [])
+        self.assertEqual(out["aktiva"], 0)
+        self.assertEqual(out["projekttak"], 10)
+        self.assertEqual(out["budget"]["remaining_sek"], 1879.5)
+        self.assertIn("Tomt betyder tomt", out["message"])
+
+    def test_new_project_needs_a_way_to_fail(self):
+        bad = self.ops["board_project"]({"name": "Utan mål", "thesis": "x"})
+        self.assertFalse(bad["success"])
+        for word in ("goal_metric", "goal_deadline", "stop_criteria"):
+            self.assertIn(word, bad["message"])
+
+        ok = self.ops["board_project"]({
+            "name": "Beslutsverktyg", "thesis": "Säljs till ledningsgrupper",
+            "goal_metric": "Första betalande kund", "goal_deadline": "2026-10-16",
+            "stop_criteria": "Noll betalande efter 30 dagar",
+            "phase": "Validering", "forecast_revenue_sek": 5000,
+            "forecast_cost_sek": 300, "forecast_days_to_goal": 30,
+        })
+        self.assertTrue(ok["success"])
+        # the forecast is captured for the accuracy scoring later
+        log = self.db.rows["board_phase_log"][0]
+        self.assertEqual(log["to_phase"], "Validering")
+        self.assertEqual(log["forecast_revenue_sek"], 5000)
+        self.assertEqual(log["forecast_days_to_goal"], 30)
+
+    def test_project_cap_is_the_databases_answer_not_ours(self):
+        for i in range(10):
+            self.ops["board_project"]({
+                "name": f"P{i}", "goal_metric": "m", "goal_deadline": "2026-10-16",
+                "stop_criteria": "s"})
+        out = self.ops["board_project"]({
+            "name": "P11", "goal_metric": "m", "goal_deadline": "2026-10-16",
+            "stop_criteria": "s"})
+        self.assertFalse(out["success"])
+        self.assertIn("Projekttaket", out["message"])
+
+    def test_purchase_becomes_a_proposal_never_a_spend(self):
+        out = self.ops["board_request"]({
+            "title": "Domän beslutsverktyg.se", "consequence":
+            "Domänen kan tas av någon annan; projektet fortsätter utan den.",
+            "recommendation": "Godkänn", "motivation": "Behövs för lansering",
+            "amount_sek": 149, "vendor": "Loopia", "kind": "beslut",
+            "deadline": "2026-09-20", "value_sek": 0})
+        self.assertTrue(out["success"])
+        self.assertIn("INTE godkänt", out["message"])
+        ledger = self.db.rows["board_ledger"][0]
+        self.assertEqual(ledger["status"], "föreslagen")   # never 'godkänd'
+        req = self.db.rows["board_requests"][0]
+        self.assertEqual(req["status"] if "status" in req else "öppen", "öppen")
+        self.assertIn("Domänen kan tas", req["consequence"])
+
+    def test_purchase_over_500_is_refused_by_the_ledger(self):
+        out = self.ops["board_request"]({
+            "title": "Årsabonnemang", "consequence": "Inget händer",
+            "amount_sek": 900})
+        self.assertFalse(out["success"])
+        self.assertIn("500", out["message"])
+        self.assertEqual(self.db.rows.get("board_requests", []), [])
+
+    def test_request_without_consequence_is_refused(self):
+        out = self.ops["board_request"]({"title": "Något", "consequence": ""})
+        self.assertFalse(out["success"])
+
+    def test_dispatch_is_composed_not_freely_written(self):
+        self.ops["board_project"]({
+            "name": "Beslutsverktyg", "goal_metric": "m",
+            "goal_deadline": "2026-10-16", "stop_criteria": "s"})
+        pid = self.db.rows["board_projects"][0]["id"]
+
+        bad = self.ops["board_dispatch"]({
+            "project_id": pid, "goal_type": "skicka mejl till kunder",
+            "instruction": "gör det nu tack"})
+        self.assertFalse(bad["success"])
+        self.assertIn("goal_type", bad["message"])
+
+        ok = self.ops["board_dispatch"]({
+            "project_id": pid, "goal_type": "research",
+            "instruction": "Kartlägg vad Loomio och Cloverpop tar betalt"})
+        self.assertTrue(ok["success"])
+        task = self.db.rows["agent_tasks"][0]
+        self.assertEqual(task["source"], "board")
+        self.assertEqual(task["board_project_id"], pid)
+        self.assertTrue(task["goal"].startswith("[TEXTLÄGE] RESEARCH"))
+        self.assertIn("Kartlägg vad Loomio", task["goal"])
+        self.assertIn("HÅRDA GRÄNSER", task["goal"])
+        self.assertIn("aldrig utför", task["goal"])
+
+    def test_verified_revenue_needs_a_source(self):
+        self.ops["board_project"]({"name": "P", "goal_metric": "m",
+                                   "goal_deadline": "2026-10-16", "stop_criteria": "s"})
+        pid = self.db.rows["board_projects"][0]["id"]
+        bad = self.ops["board_revenue"]({"project_id": pid, "amount_sek": 1000,
+                                         "kind": "verifierad", "source": ""})
+        self.assertFalse(bad["success"])
+        self.assertIn("riktig källa", bad["message"])
+        ok = self.ops["board_revenue"]({"project_id": pid, "amount_sek": 1000,
+                                        "kind": "verifierad",
+                                        "source": "Stripe utbetalning 2026-09-15"})
+        self.assertTrue(ok["success"])
+        loose = self.ops["board_revenue"]({"project_id": pid, "amount_sek": 50000,
+                                           "kind": "antagen", "source": None})
+        self.assertTrue(loose["success"])
+
+
+class AgentRouting(unittest.TestCase):
+    def test_board_tools_exist_only_inside_a_board_cycle(self):
+        agent.BOARD_OPS.clear()
+        out = agent.execute_tool("board_state", {}, lambda *a, **k: True)
+        self.assertFalse(out["success"])
+        self.assertIn("only exist inside a board cycle", out["message"])
+
+    def test_safety_gate_lets_board_bookkeeping_through(self):
+        for tool in ("board_state", "board_project", "board_decision",
+                     "board_request", "board_dispatch", "board_idea",
+                     "board_revenue"):
+            got = safety_v2.safety_check_v2(action=tool, args={}, context={},
+                                            approval_handler=lambda *a, **k: False,
+                                            description="t")
+            self.assertEqual(got["level"], safety_v2.GREEN, tool)
+            self.assertTrue(got["allowed"], tool)
+
+    def test_board_cannot_edit_the_migrations_that_hold_its_caps(self):
+        got = safety_v2.safety_check_v2(
+            action="write_file",
+            args={"path": "supabase/migrations/025_board_os_governance.sql",
+                  "content": "cap = 999999"},
+            context={}, approval_handler=lambda *a, **k: True, description="t")
+        self.assertEqual(got["level"], safety_v2.BLOCKED)
+        self.assertFalse(got["allowed"])
+
+    def test_tools_are_registered_for_the_model(self):
+        names = {t["name"] for t in agent.TOOLS}
+        for tool in ("board_state", "board_project", "board_decision",
+                     "board_request", "board_dispatch", "board_idea",
+                     "board_revenue"):
+            self.assertIn(tool, names)
+        converted = {t["name"]: t for t in agent._anthropic_tools()}
+        self.assertIn("input_schema", converted["board_request"])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

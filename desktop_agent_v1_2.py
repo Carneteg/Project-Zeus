@@ -690,6 +690,184 @@ TOOLS = [
     },
     {
         "type": "function",
+        "name": "board_state",
+        "description":
+            "Read the board's own world: active projects with phase, goal, "
+            "deadline, cost and revenue; the idea funnel; open owner "
+            "requests; and this month's budget. Call this FIRST in any "
+            "board cycle — deciding without it is guessing. Read-only.",
+        "parameters": {
+            "type": "object", "properties": {}, "required": [],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
+        "name": "board_project",
+        "description":
+            "Start, update, pause or kill a project in the portfolio. "
+            "project_id empty = create a new one (at most 10 active exist; "
+            "the database refuses the 11th — pause or kill one first). "
+            "phase: Idé, Validering, Bygge, Lansering, Intäkt, Skala. "
+            "status: aktiv, pausad, dödad. When starting a project you MUST "
+            "set goal_metric (measurable), goal_deadline (YYYY-MM-DD) and "
+            "stop_criteria — a project without a way to fail is not a "
+            "project. When a phase changes, pass the forecast fields: the "
+            "dashboard later scores the board on them.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "project_id": {"type": ["string", "null"]},
+                "name": {"type": ["string", "null"]},
+                "thesis": {"type": ["string", "null"]},
+                "phase": {"type": ["string", "null"]},
+                "status": {"type": ["string", "null"]},
+                "next_action": {"type": ["string", "null"]},
+                "goal_metric": {"type": ["string", "null"]},
+                "goal_deadline": {"type": ["string", "null"]},
+                "stop_criteria": {"type": ["string", "null"]},
+                "keep_alive_reason": {"type": ["string", "null"]},
+                "forecast_revenue_sek": {"type": ["number", "null"]},
+                "forecast_cost_sek": {"type": ["number", "null"]},
+                "forecast_days_to_goal": {"type": ["integer", "null"]}
+            },
+            "required": ["project_id", "name", "thesis", "phase", "status",
+                         "next_action", "goal_metric", "goal_deadline",
+                         "stop_criteria", "keep_alive_reason",
+                         "forecast_revenue_sek", "forecast_cost_sek",
+                         "forecast_days_to_goal"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
+        "name": "board_decision",
+        "description":
+            "Log a board decision so the owner can audit it: the six seats' "
+            "votes, the chairman's synthesis with the uncertainty intact, "
+            "and what CHANGED since last time. decision is BUILD, CHANGE, "
+            "WAIT or KILL. votes is an object like {\"PRODUCT\":\"BUILD\"}. "
+            "Never record a unanimous vote you did not actually reach.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "project_id": {"type": ["string", "null"]},
+                "kind": {"type": ["string", "null"]},
+                "decision": {"type": "string"},
+                "votes": {"type": ["object", "null"],
+                          "additionalProperties": {"type": "string"}},
+                "chairman": {"type": ["string", "null"]},
+                "changed": {"type": ["string", "null"]}
+            },
+            "required": ["project_id", "kind", "decision", "votes",
+                         "chairman", "changed"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
+        "name": "board_request",
+        "description":
+            "Put something in the OWNER'S queue and stop. kind 'beslut' = he "
+            "must choose; kind 'stöd' = the board needs something only he "
+            "has (a login, a contact, a signature, his time). Use this for "
+            "every purchase, contract, account, publication, message to a "
+            "human, and anything that cannot be undone — the board never "
+            "does those itself. amount_sek set = a purchase proposal, "
+            "logged in the budget ledger as proposed (never as spent). "
+            "ALWAYS fill consequence: what happens if he stays silent. "
+            "Silence is never approval.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "project_id": {"type": ["string", "null"]},
+                "kind": {"type": ["string", "null"]},
+                "title": {"type": "string"},
+                "recommendation": {"type": ["string", "null"]},
+                "motivation": {"type": ["string", "null"]},
+                "consequence": {"type": "string"},
+                "value_sek": {"type": ["number", "null"]},
+                "deadline": {"type": ["string", "null"]},
+                "amount_sek": {"type": ["number", "null"]},
+                "vendor": {"type": ["string", "null"]}
+            },
+            "required": ["project_id", "kind", "title", "recommendation",
+                         "motivation", "consequence", "value_sek",
+                         "deadline", "amount_sek", "vendor"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
+        "name": "board_dispatch",
+        "description":
+            "Hand a piece of work to the Zeus agent for a project. You do "
+            "NOT write a free-form goal: pick goal_type (research, "
+            "värdering, utkast, bygge, test) and describe the task; the "
+            "worker composes the actual goal with the safety rules baked "
+            "in. At most 12 dispatches per day exist — the database "
+            "refuses the 13th. Dispatch work that moves a project toward "
+            "its goal, not busywork.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "project_id": {"type": "string"},
+                "goal_type": {"type": "string"},
+                "instruction": {"type": "string"}
+            },
+            "required": ["project_id", "goal_type", "instruction"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
+        "name": "board_idea",
+        "description":
+            "Put a scored idea in the funnel, or update one. The funnel is "
+            "what waits for a free slot — it can never start anything past "
+            "the cap of 10. score 0-100, effort S/M/L, motivation in one "
+            "or two sentences. status: tratten, startad, förkastad.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "idea_id": {"type": ["string", "null"]},
+                "name": {"type": ["string", "null"]},
+                "thesis": {"type": ["string", "null"]},
+                "score": {"type": ["integer", "null"]},
+                "motivation": {"type": ["string", "null"]},
+                "effort": {"type": ["string", "null"]},
+                "status": {"type": ["string", "null"]}
+            },
+            "required": ["idea_id", "name", "thesis", "score", "motivation",
+                         "effort", "status"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
+        "name": "board_revenue",
+        "description":
+            "Record money for a project. kind 'verifierad' requires a real "
+            "source you actually saw — a payment, a payout, a bank export "
+            "line — named in source. Everything else is 'antagen' and is "
+            "shown separately, never counted as real. Never enter a "
+            "verified figure you cannot point at.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "project_id": {"type": "string"},
+                "amount_sek": {"type": "number"},
+                "kind": {"type": "string"},
+                "source": {"type": ["string", "null"]},
+                "occurred_on": {"type": ["string", "null"]}
+            },
+            "required": ["project_id", "amount_sek", "kind", "source",
+                         "occurred_on"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
         "name": "remember",
         "description":
             "Propose a memory worth keeping across tasks: a decision made, "
@@ -878,6 +1056,12 @@ SIGNAL_RECORDER = None
 # records a MEMORY proposal (agent_memory, status='proposed'). Inert until
 # the owner approves — the mastermind gate, applied to memory.
 MEMORY_PROPOSER = None
+
+# Set by run_agent: {name: callable(args) -> dict} for the board's own
+# control-plane writes (portfolio, decisions, owner queue, dispatch, ideas,
+# revenue). Inert when the worker did not inject them — a task run outside
+# a board context simply has no board.
+BOARD_OPS = {}
 
 # Token usage for the CURRENT run (reset by run_agent, read by the worker
 # afterwards to store cost per task). Best-effort — never breaks a run.
@@ -1694,6 +1878,24 @@ def execute_tool(name, args, approval_handler):
     if name == "instagram_lookup":
         return _instagram_lookup(args)
 
+    if name.startswith("board_"):
+        op = BOARD_OPS.get(name)
+        if not op:
+            return {
+                "success": False,
+                "message": (
+                    "The board tools are not available in this task — they "
+                    "only exist inside a board cycle. Report what you would "
+                    "have recorded instead of trying again."
+                ),
+            }
+        try:
+            return op(args or {})
+        except Exception as e:
+            # Cap violations arrive here as database errors. They are
+            # answers, not accidents: report and adapt, never retry blindly.
+            return {"success": False, "message": f"{e}"}
+
     if name == "remember":
         # Inert memory proposal for the owner's Minne view; changes nothing.
         if MEMORY_PROPOSER is None:
@@ -2221,7 +2423,8 @@ def run_agent(
     mcp_servers=None,
     model=None,
     effort=None,
-    nudge_check=None
+    nudge_check=None,
+    board_ops=None
 ):
     """Run one task.
 
@@ -2253,6 +2456,8 @@ def run_agent(
     SKILL_PROPOSER = skill_proposer
     SIGNAL_RECORDER = signal_recorder
     MEMORY_PROPOSER = memory_proposer
+    BOARD_OPS.clear()
+    BOARD_OPS.update(board_ops or {})
     RUN_USAGE["input_tokens"] = 0
     RUN_USAGE["output_tokens"] = 0
     RUN_USAGE["cache_read_tokens"] = 0
