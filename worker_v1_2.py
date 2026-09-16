@@ -151,13 +151,26 @@ def register_worker(client, name):
         ).stdout.strip() or "unknown"
     except Exception:
         version = "unknown"
+    # What THIS code can do. Schedules that need a capability are simply
+    # not dispatched while no worker offers it, so stale code waits
+    # cleanly instead of failing halfway through a run.
+    capabilities = ["board", "nudge", "textmode", "mcp"]
     try:
         client.table("agent_workers").update(
-            {"version": version}
+            {"version": version, "capabilities": capabilities}
         ).eq("id", row["id"]).execute()
         print(f"Worker code version: {version}")
+        print(f"Förmågor: {', '.join(capabilities)}")
     except Exception as e:
-        print(f"[warn] failed to report version: {e}")
+        # An older database without the column must not stop the worker.
+        try:
+            client.table("agent_workers").update(
+                {"version": version}
+            ).eq("id", row["id"]).execute()
+            print(f"Worker code version: {version}")
+            print(f"[warn] could not report capabilities: {e}")
+        except Exception as e2:
+            print(f"[warn] failed to report version: {e2}")
 
     return row
 

@@ -122,6 +122,46 @@ platslogiken är databasfunktioner, inte gränssnitt.
 räkna moms rätt. Nettot märks därför "före momsjustering" i dashboarden i
 stället för att låtsas att skattesidan är hanterad.
 
+## Betalning — Stripe med flera konton
+
+Stripe kräver separata konton för projekt och webbplatser som drivs
+oberoende av varandra, även under samma juridiska person. Intäktsinläsningen
+är därför byggd för **flera konton** från början.
+
+- **Registret lagrar aldrig en nyckel.** `board_stripe_accounts` håller
+  bara *namnet* på miljövariabeln (t.ex. `STRIPE_KEY_REFRAIM_MAIN`);
+  workern läser värdet ur `.env` på PC:n. Ett databasvillkor avvisar
+  dessutom allt som ser ut som en nyckel (`rk_`, `sk_`, `pk_`), så en
+  klistrad nyckel kan inte hamna där av misstag.
+- **Ett oregistrerat konto är oåtkomligt av konstruktion.** Zeus räknar
+  aldrig upp konton; finns ingen registrerad nyckel finns ingen väg in.
+  Ägarens befintliga, orelaterade konto kan alltså varken läsas eller
+  röras.
+- Ett projekt kan peka på ett eget konto. Delar flera produkter konto
+  gäller projekt-id i Stripe-metadata; otaggade betalningar hamnar i
+  "Otilldelat" och flaggas.
+- **Styrelsen skapar aldrig ett Stripe-konto.** Behöver ett projekt eget
+  konto (eget varumärke, egen webbplats) blir det en "stöd"-punkt i
+  ägarens kö — han skapar det.
+- Nettot räknas från balance transactions (efter Stripe-avgifter,
+  Managed Payments-avgift och innehållen moms), aldrig från listpris.
+- **Dispute- och återbetalningsspärr** (ägarens godkända värden, rullande
+  30 dagar, per konto OCH per projekt): dispute varning 0,3 % / spärr
+  0,6 %; återbetalning varning 5 % / spärr 10 %. Vid spärr pausas
+  projektets försäljning och ärendet hamnar i ägarens kö. Kontot delas av
+  alla projekt — ett projekt får aldrig riskera de andra.
+- Allt byggs mot **sandbox** först. Inget räknas som verifierad intäkt
+  förrän ett registrerat konto stämt av.
+
+## Stale kod stoppar inte mitt i ett varv
+
+Workern annonserar sina förmågor när den startar (`agent_workers.capabilities`).
+Ett schema kan kräva en förmåga; saknas den skapas uppdraget helt enkelt
+inte — och `last_run_on` stämplas INTE, så körningen startar av sig själv
+vid nästa tick efter omstarten. Styrelsecykeln, veckomemot och
+handkontrollen kräver `board`. Admin visar vad som väntar. Det är
+skillnaden mellan att avbryta rent och att misslyckas halvvägs.
+
 ## Mätning
 
 Huvudmåttet är **verifierad** nettointäkt. Intäkt räknas som verifierad

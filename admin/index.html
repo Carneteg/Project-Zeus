@@ -892,13 +892,14 @@ async function loadAttention() {
   const el = $("attentionBody");
   try {
     const count = (q) => q.then(r => r.count ?? 0).catch(() => 0);
-    const [approvals, skills, signals, pendingTasks, decisions, workersRes] = await Promise.all([
+    const [approvals, skills, signals, pendingTasks, decisions, workersRes, waitingRes] = await Promise.all([
       count(sb.from("agent_approvals").select("id", { count: "exact", head: true }).eq("status", "pending")),
       count(sb.from("agent_skills").select("id", { count: "exact", head: true }).eq("status", "proposed")),
       count(sb.from("agent_signals").select("id", { count: "exact", head: true }).eq("decision", "pending").neq("verdict", "SKIP")),
       count(sb.from("agent_tasks").select("id", { count: "exact", head: true }).in("status", ["pending", "claimed"])),
       count(sb.from("agent_decisions").select("id", { count: "exact", head: true }).eq("status", "öppet")),
       sb.from("agent_workers").select("name, enabled, last_seen_at"),
+      sb.rpc("schedules_waiting_for_worker"),
     ]);
 
     const rows = [];
@@ -915,6 +916,13 @@ async function loadAttention() {
         const ago = secs === null ? "okänt hur länge" : secs > 7200 ? Math.round(secs / 3600) + " tim" : Math.round(secs / 60) + " min";
         rows.push(`<div>⚠️ <b>Workern är offline</b> (${esc(String(ago))})${pendingTasks ? ` — <b>${pendingTasks}</b> uppdrag väntar i kön` : ""}. Starta PC:n + workern så körs allt direkt. Tomma kort nedan beror på detta.</div>`);
       }
+    }
+
+    // Schedules held back because the worker runs older code. They start
+    // by themselves after a restart — nothing failed, nothing was lost.
+    const waiting = (waitingRes && waitingRes.data) || [];
+    if (waiting.length) {
+      rows.push(`<div style="margin-top:${rows.length ? "8px" : "0"}">⏸️ <b>${waiting.length} schema väntar på omstart av workern</b> — ${esc(waiting.map(w => w.name).join(", "))}. De avbryts rent i stället för att misslyckas halvvägs, och kör av sig själva när workern är igång med ny kod.</div>`);
     }
 
     // What needs a decision from the owner.

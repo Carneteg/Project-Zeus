@@ -42,6 +42,10 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 
 - The revenue ladder (2026-09-16) steers the board: verified net profit per calendar month, a step held for a whole month to count, two consecutive months below to drop one. It unlocks PROPOSALS, never authority. Slots start at 3 and open one per project earning its first verified krona, ceiling 10. Verified end to end with stub data including the downgrade. (2026-09-16)
 
+- Stripe is multi-account by design (2026-09-16): the registry stores the NAME of the env var holding a restricted read key, never a key, and a check constraint rejects anything resembling one. Zeus never enumerates Stripe accounts, so an unregistered account — such as the owner's pre-existing unrelated one — is unreachable rather than merely off-limits. The board never creates an account; that is a "stöd" item for the owner. (2026-09-16)
+- Schedules requiring new worker code declare a capability; the dispatcher skips them WITHOUT stamping last_run_on while no worker advertises it, so they fire by themselves after a restart instead of failing mid-run. (2026-09-16)
+- A worker that has been offline for weeks has a queue waiting for it: 7 stale tasks (a morning brief 18 days old, a superseded retro, two scout runs with August digests) would all have fired on restart and billed against the monthly ceiling for reports about a period that had passed. Check the queue before telling the owner to restart. (2026-09-16)
+
 ## Honesty rule (binding)
 
 - Do NOT default to "great idea!". Be the verifier: name the real downside, the ToS/ban risk, the security blast radius, and the cheaper/safer alternative BEFORE building. The user explicitly asked for this (2026-08-22) after noticing over-agreeableness. Agreeing to a risky ask without flagging it is a failure, not helpfulness.
