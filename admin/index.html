@@ -1294,10 +1294,11 @@ function renderQueue() {
           ${r.value_sek != null ? `<div class="muted" style="font-size:12px">värde ${kr(r.value_sek)}</div>` : ""}
         </div>
       </div>
-      ${r.recommendation ? `<div style="margin-top:6px; font-size:14px"><b>Styrelsen rekommenderar:</b> ${esc(r.recommendation)}</div>` : ""}
-      ${r.motivation ? `<div class="muted" style="margin-top:2px; font-size:13px">${esc(r.motivation)}</div>` : ""}
+      ${r.recommendation ? `<div style="margin-top:6px; font-size:14px"><b>${r.kind === "stöd" ? "Så här gör du:" : "Styrelsen rekommenderar:"}</b>
+        <div style="white-space:pre-wrap; margin-top:4px">${esc(r.recommendation)}</div></div>` : ""}
+      ${r.motivation ? `<div class="muted" style="margin-top:4px; font-size:13px; white-space:pre-wrap">${esc(r.motivation)}</div>` : ""}
       ${led ? `<div class="muted" style="margin-top:4px; font-size:13px">Utgift: ${kr(led.amount_sek)}${led.vendor ? " · " + esc(led.vendor) : ""} — <b>föreslagen, inte betald</b></div>` : ""}
-      <div style="margin-top:6px; font-size:13px">⏳ <b>Om du inte svarar:</b> ${esc(r.consequence || "—")}</div>
+      <div style="margin-top:6px; font-size:13px; white-space:pre-wrap">⏳ <b>Om du inte svarar:</b> ${esc(r.consequence || "—")}</div>
       ${r.status === "frågad" ? `<div class="muted" style="margin-top:4px; font-size:13px">Du har skickat en fråga till styrelsen — svaret kommer i nästa cykel.</div>` : ""}
       <div class="row" style="margin-top:8px; flex-wrap:wrap">
         <button data-reqok="${r.id}" class="primary">Godkänn</button>

@@ -46,6 +46,9 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 - Schedules requiring new worker code declare a capability; the dispatcher skips them WITHOUT stamping last_run_on while no worker advertises it, so they fire by themselves after a restart instead of failing mid-run. (2026-09-16)
 - A worker that has been offline for weeks has a queue waiting for it: 7 stale tasks (a morning brief 18 days old, a superseded retro, two scout runs with August digests) would all have fired on restart and billed against the monthly ceiling for reports about a period that had passed. Check the queue before telling the owner to restart. (2026-09-16)
 
+- The owner's other Stripe account (`acct_1TxqHMJXN4oqaVby`, Buymeacoffee) is on a denylist enforced by a trigger, with no admin write policy: it cannot be registered, nor slipped in by updating an existing row. Only `acct_1UGN2QJ3BfCmFQCa` (Refraim AB) may be used. (2026-09-16)
+- The restricted key is verified by proving it CANNOT write, not only that it can read — but that write test runs in sandbox only: a successful write in live would create a real product, which the owner has forbidden. Safety checks must not themselves break a rule. (2026-09-16)
+
 ## Honesty rule (binding)
 
 - Do NOT default to "great idea!". Be the verifier: name the real downside, the ToS/ban risk, the security blast radius, and the cheaper/safer alternative BEFORE building. The user explicitly asked for this (2026-08-22) after noticing over-agreeableness. Agreeing to a risky ask without flagging it is a failure, not helpfulness.

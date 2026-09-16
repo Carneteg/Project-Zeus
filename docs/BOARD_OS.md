@@ -153,6 +153,36 @@ oberoende av varandra, även under samma juridiska person. Intäktsinläsningen
 - Allt byggs mot **sandbox** först. Inget räknas som verifierad intäkt
   förrän ett registrerat konto stämt av.
 
+### Kontona (2026-09-16)
+
+| Konto | Id | Status |
+|---|---|---|
+| Refraim AB (Refraim) | `acct_1UGN2QJ3BfCmFQCa` | Registrerat, sandbox. Nyckel: `STRIPE_KEY_REFRAIM_MAIN` |
+| Buymeacoffee | `acct_1TxqHMJXN4oqaVby` | **SPÄRRAT** i `board_stripe_denylist` — hör till något annat |
+
+Spärren är en trigger, inte en regel: det spärrade kontot kan varken
+registreras, uppdateras in i registret, eller nås. Listan ändras bara av
+ägaren, i en migration — den har medvetet ingen skrivpolicy i admin.
+
+### Managed Payments
+
+Stripes installationsguide väntar på "första produkt" och val av kassa.
+Den slutförs **först** när styrelsen lagt ett riktigt produktförslag och
+ägaren godkänt det. **Inga platshållarprodukter i live.** Zeus kan för
+övrigt inte skapa produkter alls: nyckel B (catalog-write) skapas inte
+förrän mandatnivå 2 är nådd och ägaren godkänt den.
+
+### Hur nyckeln verifieras
+
+Vid första avstämningen kontrollerar Zeus två saker och rapporterar i
+beslutskön: att **läsning fungerar** (`GET /v1/balance_transactions`
+ska ge 200) och att nyckeln **inte kan skriva** (ett ofarligt
+`POST /v1/products` ska nekas med behörighetsfel). Går skrivförsöket
+igenom är nyckeln för bred — inläsningen pausas och ägaren får ett
+ärende. **Skrivtestet körs bara i sandbox**: ett lyckat skrivförsök i
+live skulle skapa en riktig produkt, och det är precis vad regeln om
+inga platshållarprodukter förbjuder.
+
 ## Stale kod stoppar inte mitt i ett varv
 
 Workern annonserar sina förmågor när den startar (`agent_workers.capabilities`).
