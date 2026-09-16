@@ -87,6 +87,41 @@ som fortsätter agera på den. Tre saker bär risken:
 2. Dagstaket på 12 uppdrag begränsar skadan innan någon hinner titta.
 3. Nödstoppen och budgetgrinden stoppar allt, när som helst.
 
+## Intäktstrappan (ägarens tillägg 2026-09-16)
+
+Portföljens mål, och det som styr styrelsen. Måttet är **verifierad
+nettovinst per kalendermånad** = verifierade intäkter, minus avgifter och
+moms som inte är våra, minus alla kostnader (API + godkända köp).
+Antagna intäkter räknas aldrig.
+
+| Steg | Krav | Låser upp |
+|---|---|---|
+| 1 | Första verifierade kronan (ambition: inom 60 dagar efter att betalkontot finns) | Plats 4 i portföljen |
+| 2 | 5 000 kr/mån | Styrelsen får FÖRESLÅ mandatnivå 2 (publicera i godkända kanaler) |
+| 3 | 25 000 kr/mån | Styrelsen får FÖRESLÅ mandatnivå 3 (återinvestering) |
+| 4 | 100 000 kr/mån | Styrelsen får FÖRESLÅ omprövning av budgettaket |
+| 5+ | Tillväxt per kvartal | Styrelsen föreslår kvartalsmål, ägaren godkänner |
+
+- Ett steg räknas som nått när målet hållit en **hel kalendermånad**.
+- Faller nettot under steget **två månader i rad** går trappan ner ett
+  steg, och det steget låste upp låses igen. Steg 1 är historiskt och kan
+  inte förloras.
+- Trappan låser upp **förslag, inte befogenheter**. Mandatnivåer och
+  budgettak ändras bara av ägaren, i en migration. Stegkraven läggs
+  ovanpå mandattrappans krav — de ersätter dem inte.
+- Tiderna är ambitioner, inte prognoser. Inga fasta tidsmål efter steg 1.
+- Vid varje nytt steg lämnar styrelsen en prognos (när nästa steg nås,
+  vilka projekt bär det, vad det kostar). Den sparas och följs upp i
+  träffsäkerheten — det är så ägaren ser om prognoserna går att lita på.
+
+**Platser:** 3 öppna från start. En ny plats öppnas för varje projekt som
+får sin första verifierade intäkt, upp till taket 10. Både taket och
+platslogiken är databasfunktioner, inte gränssnitt.
+
+**Momsförbehåll:** tills en merchant of record är inkopplad kan Zeus inte
+räkna moms rätt. Nettot märks därför "före momsjustering" i dashboarden i
+stället för att låtsas att skattesidan är hanterad.
+
 ## Mätning
 
 Huvudmåttet är **verifierad** nettointäkt. Intäkt räknas som verifierad

@@ -868,6 +868,30 @@ TOOLS = [
     },
     {
         "type": "function",
+        "name": "board_forecast",
+        "description":
+            "File the board's forecast for reaching the next step of the "
+            "revenue ladder: when (eta_month, YYYY-MM-01), which projects "
+            "carry it, what it is expected to cost, and why. Do this "
+            "whenever a new step is reached or the plan to reach one "
+            "changes. The dashboard scores the board against these later, "
+            "so forecast what you believe, not what sounds good.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "target_step": {"type": "integer"},
+                "eta_month": {"type": ["string", "null"]},
+                "carrying": {"type": ["string", "null"]},
+                "expected_cost_sek": {"type": ["number", "null"]},
+                "motivation": {"type": ["string", "null"]}
+            },
+            "required": ["target_step", "eta_month", "carrying",
+                         "expected_cost_sek", "motivation"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
         "name": "remember",
         "description":
             "Propose a memory worth keeping across tasks: a decision made, "

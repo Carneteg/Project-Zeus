@@ -40,6 +40,8 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 - The board never writes its own goals: it picks a type (research/värdering/utkast/bygge/test) and the worker composes the goal with the hard lines baked in. A self-dispatching loop on a poisoned premise is the main new risk; the daily cap bounds it. (2026-09-16)
 - Run `get_advisors` after every DDL change — it caught SECURITY DEFINER trigger functions exposed as REST endpoints to `anon` right after 025/026 (fixed in 027). (2026-09-16)
 
+- The revenue ladder (2026-09-16) steers the board: verified net profit per calendar month, a step held for a whole month to count, two consecutive months below to drop one. It unlocks PROPOSALS, never authority. Slots start at 3 and open one per project earning its first verified krona, ceiling 10. Verified end to end with stub data including the downgrade. (2026-09-16)
+
 ## Honesty rule (binding)
 
 - Do NOT default to "great idea!". Be the verifier: name the real downside, the ToS/ban risk, the security blast radius, and the cheaper/safer alternative BEFORE building. The user explicitly asked for this (2026-08-22) after noticing over-agreeableness. Agreeing to a risky ask without flagging it is a failure, not helpfulness.

@@ -20,7 +20,7 @@ const sb = { from: () => ({ select: () => ({ order: () => ({ limit: () => ({ dat
 globalThis.localStorage = localStorage;
 
 const api = new Function("$", "esc", "stClass", "toast", "sb",
-  block + "\nreturn { PHASES, trafficLight, projectEconomy, renderSummary, renderQueue, renderProjects, renderFunnel, renderAccuracy, queueRank, kr, setPF: (v) => { PF = v; } };")
+  block + "\nreturn { PHASES, trafficLight, projectEconomy, renderSummary, renderQueue, renderProjects, renderFunnel, renderAccuracy, renderLadder, ladderContribution, queueRank, kr, setPF: (v) => { PF = v; } };")
   ($, esc, stClass, toast, sb);
 
 const iso = (d) => d.toISOString().slice(0, 10);
@@ -66,6 +66,11 @@ const PF = {
     { id: "i1", name: "Idé A", score: 80, effort: "S", motivation: "Kan sälja sig själv", status: "tratten" },
   ],
   budget: { api_sek: 120, purchases_sek: 99, total_sek: 219, cap_sek: 2000, remaining_sek: 1781, blocked: false },
+  slotCap: 4,
+  ladder: { step: 1, step_since: "2026-08-01", net_this_month: 2397.8, verified_this_month: 2500,
+            next_step: 2, next_threshold: 5000, distance_sek: 2602.2,
+            unlocks: "Styrelsen får FÖRESLÅ mandatnivå 2 (publicera i godkända kanaler)", below_since: null },
+  ladderForecast: { target_step: 2, eta_month: "2026-11-01", carrying: "Beslutsverktyg", expected_cost_sek: 800 },
 };
 api.setPF(PF);
 
@@ -79,7 +84,26 @@ const nb = (t) => t.replace(/\u00a0/g, " ");
 const sum = nb(nodes.pfSummary.innerHTML);
 assert.ok(sum.includes("2 500 kr"), "verified shown");
 assert.ok(sum.includes("90 000 kr") && sum.includes("räknas inte"), "assumed shown but excluded");
-assert.ok(sum.includes("3 / 10"), "active projects out of cap");
+assert.ok(sum.includes("3 / 4"), "active projects shown against OPEN slots, not the ceiling");
+assert.ok(sum.includes("6 platser låsta"), "locked slots explained");
+
+// ---- 1b. the revenue ladder ----
+const lad = nb(api.renderLadder());
+assert.ok(lad.includes("steg 1"), "current step");
+assert.ok(lad.includes("2 398 kr") || lad.includes("2 397 kr"), "verified net this month");
+assert.ok(lad.includes("före momsjustering"), "net is labelled honestly until Stripe is wired");
+assert.ok(lad.includes("Kvar till steg 2") && lad.includes("2 602 kr"), "distance to next step");
+assert.ok(lad.includes("mandatnivå 2"), "what the next step unlocks");
+assert.ok(lad.includes("Styrelsens prognos: steg 2") && lad.includes("Beslutsverktyg"), "board forecast shown");
+assert.ok(lad.includes("FÖRSLAG, inte befogenheter"), "ladder unlocks proposals only");
+
+// a shortfall must be visible before it costs a step
+api.setPF({ ...PF, ladder: { ...PF.ladder, step: 2, below_since: "2026-08-01" } });
+assert.ok(nb(api.renderLadder()).includes("en månad till och trappan går ner"), "downgrade warning");
+api.setPF(PF);
+
+// contribution = verified minus what is not ours minus this month's cost
+assert.equal(Math.round(api.ladderContribution("p1")), Math.round(2500 - 0 - (3.2 + 99)));
 assert.ok(sum.includes("219 kr") && sum.includes("2 000 kr"), "budget meter");
 
 // ---- 2. traffic light ----

@@ -345,6 +345,15 @@ def make_board_ops(client, worker_id, task_id):
             budget = budget[0] if budget else {}
         except Exception as e:
             budget = {"error": str(e)}
+        try:
+            ladder = (client.rpc("board_ladder_status", {}).execute()).data
+            ladder = ladder[0] if ladder else {}
+        except Exception as e:
+            ladder = {"error": str(e)}
+        try:
+            slot_cap = (client.rpc("board_slot_cap", {}).execute()).data
+        except Exception:
+            slot_cap = None
         # Cost and revenue per project, so the board reasons on figures
         # rather than on its own memory of them.
         costs, revenue = {}, {}
@@ -366,7 +375,9 @@ def make_board_ops(client, worker_id, task_id):
             "success": True,
             "projekt": projects,
             "aktiva": sum(1 for p in projects if p["status"] == "aktiv"),
+            "oppna_platser": slot_cap,
             "projekttak": 10,
+            "trappan": ladder,
             "idetratt": ideas,
             "vantar_pa_agaren": requests,
             "budget": budget,
@@ -534,6 +545,28 @@ def make_board_ops(client, worker_id, task_id):
             client.table("board_ideas").insert(fields).execute()
         return {"success": True, "message": "Idétratten uppdaterad."}
 
+    def board_forecast(args):
+        try:
+            target = int(args.get("target_step"))
+        except (TypeError, ValueError):
+            return {"success": False, "message": "target_step måste vara ett heltal."}
+        try:
+            state = (client.rpc("board_ladder_status", {}).execute()).data
+            from_step = int((state[0] if state else {}).get("step") or 0)
+        except Exception:
+            from_step = 0
+        client.table("board_ladder_forecast").insert({
+            "from_step": from_step,
+            "target_step": target,
+            "eta_month": args.get("eta_month") or None,
+            "carrying": args.get("carrying"),
+            "expected_cost_sek": args.get("expected_cost_sek"),
+            "motivation": args.get("motivation"),
+        }).execute()
+        return {"success": True,
+                "message": ("Prognosen sparad. Den följs upp mot utfallet i "
+                            "träffsäkerheten — lova inget du inte tror på.")}
+
     def board_revenue(args):
         kind = (args.get("kind") or "").strip().lower()
         if kind not in ("verifierad", "antagen"):
@@ -561,6 +594,7 @@ def make_board_ops(client, worker_id, task_id):
         "board_dispatch": board_dispatch,
         "board_idea": board_idea,
         "board_revenue": board_revenue,
+        "board_forecast": board_forecast,
     }
 
 

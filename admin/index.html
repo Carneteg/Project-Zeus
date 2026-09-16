@@ -1136,10 +1136,10 @@ function trafficLight(p) {
   return { cls: "green", dot: "🟢", text: `${left} dagar kvar till deadline` };
 }
 
-let PF = { projects: [], requests: [], revenue: [], ledger: [], tasks: [], decisions: [], phaseLog: [], ideas: [], budget: null };
+let PF = { projects: [], requests: [], revenue: [], ledger: [], tasks: [], decisions: [], phaseLog: [], ideas: [], budget: null, ladder: null, slotCap: 3, ladderForecast: null };
 
 async function loadPortfolio() {
-  const [projects, requests, revenue, ledger, tasks, decisions, phaseLog, ideas, budget] = await Promise.all([
+  const [projects, requests, revenue, ledger, tasks, decisions, phaseLog, ideas, budget, ladder, slotCap, ladderFc] = await Promise.all([
     sb.from("board_projects").select("*").order("created_at", { ascending: false }),
     sb.from("board_requests").select("*").order("created_at", { ascending: false }).limit(60),
     sb.from("board_revenue").select("*").limit(500),
@@ -1149,6 +1149,9 @@ async function loadPortfolio() {
     sb.from("board_phase_log").select("*").order("created_at", { ascending: false }).limit(200),
     sb.from("board_ideas").select("*").order("score", { ascending: false }).limit(50),
     sb.rpc("board_budget_status"),
+    sb.rpc("board_ladder_status"),
+    sb.rpc("board_slot_cap"),
+    sb.from("board_ladder_forecast").select("*").order("created_at", { ascending: false }).limit(5),
   ]);
   PF = {
     projects: projects.data || [], requests: requests.data || [],
@@ -1156,6 +1159,9 @@ async function loadPortfolio() {
     tasks: tasks.data || [], decisions: decisions.data || [],
     phaseLog: phaseLog.data || [], ideas: ideas.data || [],
     budget: (budget.data && budget.data[0]) || null,
+    ladder: (ladder.data && ladder.data[0]) || null,
+    slotCap: typeof slotCap.data === "number" ? slotCap.data : 3,
+    ladderForecast: (ladderFc.data && ladderFc.data[0]) || null,
   };
   renderSummary(); renderQueue(); renderProjects(); renderFunnel(); renderAccuracy();
 }
@@ -1177,6 +1183,49 @@ function projectEconomy(id) {
   };
 }
 
+// What this project puts into the ladder THIS month: verified revenue
+// minus what is not ours, minus the cost it caused.
+function ladderContribution(id) {
+  const m = MONTH_START();
+  const rev = PF.revenue.filter(r => r.project_id === id && r.kind === "verifierad"
+    && new Date(r.occurred_on || r.created_at) >= m);
+  const gross = rev.reduce((a, r) => a + Number(r.amount_sek || 0), 0);
+  const notOurs = rev.reduce((a, r) => a + Number(r.fees_sek || 0) + Number(r.vat_sek || 0), 0);
+  const e = projectEconomy(id);
+  return gross - notOurs - e.kostnadManad;
+}
+
+function renderLadder() {
+  const l = PF.ladder;
+  if (!l) return "";
+  const step = Number(l.step || 0);
+  const net = Number(l.net_this_month || 0);
+  const dist = l.distance_sek == null ? null : Number(l.distance_sek);
+  const fc = PF.ladderForecast;
+  const warn = l.below_since
+    ? `<div style="color:var(--amber); font-size:13px; margin-top:4px">⚠ Under steget sedan ${esc(l.below_since)} — en månad till och trappan går ner ett steg.</div>`
+    : "";
+  return `<div style="border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:14px">
+    <div class="row" style="justify-content:space-between; align-items:baseline; flex-wrap:wrap">
+      <div><b style="font-size:16px">Intäktstrappan — steg ${step}</b>
+        <span class="muted" style="font-size:12px">${step === 0 ? "(inget steg nått än)" : l.step_since ? "· sedan " + esc(l.step_since) : ""}</span></div>
+      <div class="muted" style="font-size:13px">Verifierad nettovinst denna månad: <b>${kr(net)}</b> <span title="Moms och avgifter dras först när Stripe är inkopplat">(före momsjustering)</span></div>
+    </div>
+    <div style="font-size:13px; margin-top:6px">
+      ${step === 0
+        ? "Nästa steg: <b>första verifierade kronan</b> — klockan startar när betalkontot är inkopplat."
+        : dist === null || l.next_threshold == null
+          ? "Nästa steg: styrelsen föreslår ett kvartalsmål, du godkänner."
+          : `Kvar till steg ${l.next_step}: <b>${kr(dist)}</b> (tröskel ${kr(l.next_threshold)}/mån)`}
+    </div>
+    <div class="muted" style="font-size:13px; margin-top:2px">Låser upp: ${esc(l.unlocks || "—")}</div>
+    ${fc ? `<div class="muted" style="font-size:13px; margin-top:4px">Styrelsens prognos: steg ${fc.target_step}${fc.eta_month ? " till " + esc(fc.eta_month) : ""}${fc.carrying ? " · bärs av " + esc(fc.carrying) : ""}${fc.expected_cost_sek != null ? " · kostnad " + kr(fc.expected_cost_sek) : ""}</div>`
+      : `<div class="muted" style="font-size:13px; margin-top:4px">Ingen prognos lämnad än.</div>`}
+    ${warn}
+    <div class="muted" style="font-size:12px; margin-top:6px">Trappan låser upp FÖRSLAG, inte befogenheter. Mandatnivåer och budget ändras bara av dig.</div>
+  </div>`;
+}
+
 function renderSummary() {
   const el = $("pfSummary");
   const active = PF.projects.filter(p => p.status === "aktiv").length;
@@ -1187,13 +1236,15 @@ function renderSummary() {
   const cap = b ? Number(b.cap_sek || 2000) : 2000;
   const pct = Math.min(100, Math.round(100 * used / cap));
   const net = vT - cT;
-  el.innerHTML = `
+  const slotCap = PF.slotCap || 3;
+  el.innerHTML = renderLadder() + `
     <div class="row" style="gap:18px; flex-wrap:wrap; align-items:flex-start">
       <div><div class="muted" style="font-size:12px">Verifierad intäkt</div><b style="font-size:18px">${kr(vT)}</b>
         <div class="muted" style="font-size:12px">antagen: ${kr(aT)} (räknas inte)</div></div>
       <div><div class="muted" style="font-size:12px">Kostnad</div><b style="font-size:18px">${kr(cT)}</b></div>
       <div><div class="muted" style="font-size:12px">Netto</div><b style="font-size:18px; color:${net >= 0 ? "var(--green)" : "var(--red)"}">${kr(net)}</b></div>
-      <div><div class="muted" style="font-size:12px">Aktiva projekt</div><b style="font-size:18px">${active} / 10</b></div>
+      <div><div class="muted" style="font-size:12px">Aktiva projekt</div><b style="font-size:18px">${active} / ${slotCap}</b>
+        <div class="muted" style="font-size:12px">${slotCap < 10 ? `${10 - slotCap} platser låsta — en öppnas per projekt med första verifierade intäkten` : "alla 10 platser öppna"}</div></div>
     </div>
     <div style="margin-top:12px">
       <div class="muted" style="font-size:12px">Budget denna månad: ${kr(used)} av ${kr(cap)}${b && b.blocked ? " — <b style='color:var(--red)'>TAKET NÅTT, allt stoppat till nästa månad</b>" : ""}</div>
@@ -1337,6 +1388,7 @@ function renderProjects() {
         ${e.antagenTotal ? ` · antagen ${kr(e.antagenTotal)}` : ""} ·
         Netto <b style="color:${net >= 0 ? "var(--green)" : "var(--red)"}">${kr(net)}</b>
       </div>
+      <div class="muted" style="font-size:13px">Bidrag till trappan denna månad: <b>${kr(ladderContribution(p.id))}</b></div>
       ${p.goal_metric ? `<div style="font-size:13px; margin-top:4px"><b>Mål:</b> ${esc(p.goal_metric)}${p.goal_deadline ? ` (${esc(p.goal_deadline)})` : ""}</div>` : ""}
       ${p.stop_criteria ? `<div class="muted" style="font-size:13px"><b>Stoppkriterium:</b> ${esc(p.stop_criteria)}</div>` : ""}
       ${p.keep_alive_reason ? `<div style="font-size:13px; margin-top:4px; color:var(--amber)">⚠ Lever vidare trots missat mål: ${esc(p.keep_alive_reason)}</div>` : ""}
