@@ -135,9 +135,30 @@ samma dag:*
    öppna en grind. Skärmdumpar lämnar fortfarande aldrig PC:n — skärmen
    tittar man på på datorn, cockpiten visar tanken.
 
+5. **🖥️ Gör på datorn** (2026-09-16) — mallen som saknades: ett riktigt
+   skrivbordsuppdrag utan `[TEXTLÄGE]`, så skärm, fönsterlista och händer
+   är på. Den tvingar verifiering mot skärmen efter varje steg och säger åt
+   agenten att beskriva vad den ser i stället för att gissa vidare när den
+   fastnar — då styr du den vidare från cockpiten.
+6. **Handkontroll (måndag 08:00)** (2026-09-16) — schemalagt veckoprov som
+   faktiskt använder händerna: fönsterlista, run_shell, öppna Anteckningar
+   och skriva + verifiera på skärmbilden (stängs utan att spara), webbläsare,
+   read_file. Rapport till `docs/health/handkontroll-<datum>.md` med
+   OK/TRASIGT per prov och en verdict-rad. Syftet är att upptäcka att en
+   hand slutat fungera INNAN du behöver den skarpt.
+7. **🏛️ Styrelsemöte** (2026-09-16) — formulärmall: affärsidé, målkund,
+   problem, produkt, affärsmodell, fas, största beslutet, mål 6–12 mån och
+   valfri data. Tomma fält skickas som `[ej angivet]` och behandlas som
+   öppna frågor — Zeus fyller aldrig i dem. Lägen: hela mötet (analys →
+   debatt → omröstning → memo), djupanalys av en enskild plats, eller bara
+   debatt när analyserna redan finns. Guardrails (inget påhittat, allt
+   taggat, CURRENT DATA NOT VERIFIED) följer med i ALLA lägen, liksom
+   regeln att platserna är roller och aldrig riktiga personer. Långa svar
+   renderas nu i läsvyn i stället för som avhuggen logg.
+
 *Medvetet INTE gjort (föreslogs men valdes bort ur paketet): veckokontrakt
-i retron, intäktsklocka, skrivbordsmall i admin och veckovis handkontroll —
-omprövas när cockpiten och beslutskortet använts en vecka.*
+i retron och intäktsklocka — omprövas när cockpiten och beslutskortet
+använts en vecka.*
 
 ## Roadmap v2 — adoptioner från Carstens PM-OS + nästa varv
 
