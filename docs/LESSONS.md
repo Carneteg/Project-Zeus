@@ -6,9 +6,9 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 
 - Deliver complete files, never manual indentation edits or fragments the user must splice in. (User rule, 2026-08.)
 - Keep checkpoint versions: superseded releases go to `archive/`, never deleted. (2026-08-22)
-- The agent imports `from safety import ...` — the safety module must exist as `safety.py`. Versioned snapshots keep their `_vNN_verified` names only in `archive/`. (2026-08-22)
+- ~~The agent imports `from safety import ...` — the safety module must exist as `safety.py`.~~ **SUPERSEDED 2026-10-10:** only the archived v1.0 agent imports `safety.py`. The live gate is `safety_v2.safety_check_v2`, and the v1.0/v1.1 checkpoints now live in `archive/v1.0-v1.1/`. Versioned snapshots still keep their `_vNN_verified` names there. (2026-08-22, superseded 2026-10-10)
 - `requirements.txt` is the frozen v1.0 Windows environment. It was exported as UTF-16 (converted to UTF-8 here), includes fastapi/starlette/uvicorn staged for the admin milestone, and pins nonstandard `httpcore2`/`httpx2`. Do not "clean it up". Worker deps live separately in `requirements-worker.txt`. (2026-08-22)
-- Frozen/verified files (`desktop_agent_v1_verified.py`, `browser_controller.py`, `safety.py`) are not edited casually — changes go through a new version, verified, then frozen.
+- Frozen/verified files are not edited casually — changes go through a new version, verified, then frozen. Since 2026-10-10 the frozen v1.0/v1.1 set (`desktop_agent_v1_verified.py`, `safety.py`, `worker_v1_1.py`, the v1.0 audit) sits in `archive/v1.0-v1.1/`; `browser_controller.py` is still live at the root.
 
 ## Security & privacy (binding)
 
@@ -27,7 +27,7 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 
 ## Roadmap decisions (binding until user changes them)
 
-- v1.1 = transport only: `worker_v1_1.py` does not import the agent; kill switch proven before anything else. (2026-08-22)
+- v1.1 = transport only: `worker_v1_1.py` (now `archive/v1.0-v1.1/`) does not import the agent; kill switch proven before anything else. (2026-08-22)
 - v1.2 = first time remote input touches the machine: wire `run_agent(goal)` to claimed tasks TOGETHER WITH the semantic (target-aware) safety gate and async approvals — never before. The RED approval path being unreachable by tool name is the single most important gap. (2026-08-22)
 - Approvals must become async via `agent_approvals`/`waiting_approval` — a console `input()` would hang an unattended worker. (2026-08-22)
 

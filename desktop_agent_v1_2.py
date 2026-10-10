@@ -1,7 +1,7 @@
 """
 Project Zeus agent v1.2 — remote-capable hybrid Windows control.
 
-Built from the frozen v1.0 agent (desktop_agent_v1_verified.py), with the
+Built from the frozen v1.0 agent (archive/v1.0-v1.1/), with the
 changes required before remote input touches the machine:
 
 1. The goal is framed as DATA, not as trusted instructions. Page text and
