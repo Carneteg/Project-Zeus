@@ -20,7 +20,7 @@ const sb = { from: () => ({ select: () => ({ order: () => ({ limit: () => ({ dat
 globalThis.localStorage = localStorage;
 
 const api = new Function("$", "esc", "stClass", "toast", "sb",
-  block + "\nreturn { PHASES, trafficLight, projectEconomy, renderSummary, renderQueue, renderProjects, renderFunnel, renderAccuracy, renderLadder, ladderContribution, queueRank, kr, setPF: (v) => { PF = v; } };")
+  block + "\nreturn { trafficLight, projectEconomy, renderSummary, renderQueue, renderProjects, renderFunnel, renderAccuracy, renderLadder, ladderContribution, queueRank, kr, setPF: (v) => { PF = v; } };")
   ($, esc, stClass, toast, sb);
 
 const iso = (d) => d.toISOString().slice(0, 10);

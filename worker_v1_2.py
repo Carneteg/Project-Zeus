@@ -185,7 +185,7 @@ def register_worker(client, name):
     # What THIS code can do. Schedules that need a capability are simply
     # not dispatched while no worker offers it, so stale code waits
     # cleanly instead of failing halfway through a run.
-    capabilities = ["board", "nudge", "textmode", "mcp"]
+    capabilities = ["board", "nudge"]
     try:
         client.table("agent_workers").update(
             {"version": version, "capabilities": capabilities}
@@ -660,11 +660,6 @@ def make_approval_handler(client, worker_id, task_id, timeout_seconds):
             task_id=task_id, worker_id=worker_id
         )
         print(f"  WAITING FOR APPROVAL: {action} ({reason})")
-        notify_owner(
-            f"Väntar på ditt godkännande: {action}",
-            f"Zeus har pausat och väntar på dig.\n\nÅtgärd: {action}\n"
-            f"Skäl: {reason}\n\nGodkänn eller avslå i admin.",
-        )
 
         deadline = time.time() + timeout_seconds
 
@@ -767,122 +762,6 @@ def sync_reports(client, since_ts, task_id, worker_id):
 # Scheduled cognition tasks (morning brief, weekly retro) carry this
 # placeholder; the worker replaces it with a pre-digested snapshot of the
 # control plane, so the model reads a cheap summary instead of raw dumps.
-DIGEST_PLACEHOLDER = "{{DAGSLÄGE}}"
-
-
-def build_daily_digest(client):
-    """A compact Swedish snapshot: last 24h tasks, fresh signals, and
-    everything currently waiting on the owner. Best-effort per section."""
-    lines = ["", "=== DAGSLÄGE (data, automatiskt sammanställt) ==="]
-
-    try:
-        tasks = (
-            client.table("agent_tasks")
-            .select("goal, status, result, error, created_at")
-            .gte("created_at", datetime.now(timezone.utc)
-                 .isoformat()[:10] + "T00:00:00Z")
-            .order("created_at", desc=True).limit(10).execute()
-        ).data or []
-        # Also include yesterday: widen to 36h via a second cheap query is
-        # overkill — created_at >= today covers the overnight scout run.
-        lines.append(f"Uppdrag idag: {len(tasks)}")
-        for t in tasks:
-            outcome = (t.get("result") or t.get("error") or "")[:160]
-            lines.append(f"- [{t['status']}] {t['goal'][:90]}"
-                         + (f" -> {outcome}" if outcome else ""))
-    except Exception as e:
-        lines.append(f"(uppdrag kunde inte hämtas: {e})")
-
-    try:
-        sigs = (
-            client.table("agent_signals")
-            .select("topic, verdict, prob_build, effort, potential, decision, feedback")
-            .order("observed_at", desc=True).limit(8).execute()
-        ).data or []
-        lines.append(f"Senaste fynd ({len(sigs)}):")
-        for x in sigs:
-            fb = f" fb:{x['feedback']}" if x.get("feedback") else ""
-            lines.append(
-                f"- {x['topic'][:70]} | {x.get('verdict')} "
-                f"{x.get('prob_build')}% {x.get('effort')} {x.get('potential')} "
-                f"| beslut: {x.get('decision')}{fb}"
-            )
-    except Exception as e:
-        lines.append(f"(fynd kunde inte hämtas: {e})")
-
-    try:
-        def _count(table, col, val):
-            r = (client.table(table).select("id", count="exact")
-                 .eq(col, val).execute())
-            return r.count or 0
-        lines.append(
-            "Väntar på ägaren: "
-            f"{_count('agent_approvals', 'status', 'pending')} godkännanden, "
-            f"{_count('agent_skills', 'status', 'proposed')} skill-förslag, "
-            f"{_count('agent_signals', 'decision', 'pending')} obedömda fynd."
-        )
-    except Exception as e:
-        lines.append(f"(väntande kunde inte hämtas: {e})")
-
-    try:
-        pipe = (
-            client.table("agent_pipeline")
-            .select("name, stage, next_action")
-            .neq("stage", "skeppad").order("updated_at", desc=True)
-            .limit(6).execute()
-        ).data or []
-        if pipe:
-            lines.append("Pipeline:")
-            for p in pipe:
-                lines.append(f"- {p['name'][:60]} [{p['stage']}] nästa: {(p.get('next_action') or '')[:80]}")
-    except Exception:
-        pass  # pipeline is optional
-
-    lines.append("=== SLUT DAGSLÄGE ===")
-    return "\n".join(lines)
-
-
-ADMIN_URL = "https://project-zeus-admin.vercel.app"
-
-
-def notify_owner(subject, body):
-    """Email the owner via Resend. Enabled by RESEND_API_KEY + NOTIFY_EMAIL_TO
-    in the PC .env (secrets stay on the PC per the charter). Silent no-op
-    without a key; a failure never breaks the flow."""
-    api_key = os.environ.get("RESEND_API_KEY", "").strip()
-    to_addr = os.environ.get("NOTIFY_EMAIL_TO", "").strip()
-    if not api_key or not to_addr:
-        return
-    from_addr = os.environ.get(
-        "NOTIFY_EMAIL_FROM", "Zeus <onboarding@resend.dev>"
-    ).strip()
-    try:
-        payload = json.dumps({
-            "from": from_addr,
-            "to": [to_addr],
-            "subject": f"[Zeus] {subject}"[:150],
-            "text": (body or "")[:5000] + f"\n\nAdmin: {ADMIN_URL}",
-        }).encode("utf-8")
-        req = urllib.request.Request(
-            "https://api.resend.com/emails",
-            data=payload,
-            headers={
-                "Authorization": f"Bearer {api_key}",
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
-        urllib.request.urlopen(req, timeout=15).read()
-        print(f"  [notify] mailed owner: {subject[:60]}")
-    except Exception as e:
-        print(f"[warn] notify failed: {e}")
-
-
-# Known USD prices per 1M tokens (input, output). Used ONLY to scale the
-# owner's SEK prices between models: PRICE_SEK_PER_MTOK_IN/_OUT are anchored
-# to Claude Opus 5, and a run on e.g. Sonnet bills at 2/5 respektive 10/25
-# of that. Unknown model names bill at the anchor price (factor 1) —
-# overstating is the safe direction for a cost meter.
 MODEL_USD_PER_MTOK = {
     "claude-opus-5": (5.0, 25.0),
     "claude-sonnet-5": (2.0, 10.0),
@@ -971,11 +850,6 @@ def print_settings_banner():
         print("  Allt annat, och allt med | & ; > < $ eller radbrytning, "
               "kräver godkännande.")
 
-        research_model = (os.environ.get("AGENT_MODEL_RESEARCH", "").strip()
-                          or "claude-sonnet-5")
-        print(f"Research-modell för [TEXTLÄGE]-uppdrag: {research_model}"
-              f"  (AGENT_MODEL_RESEARCH)")
-
         # Stripe read keys: presence, KIND and length only. The value is
         # never printed, logged or sent anywhere — but the owner still
         # needs to see that the right key landed, and that a test key is
@@ -998,15 +872,14 @@ def print_settings_banner():
         else:
             print("Stripe-läsnyckel: av  (ingen STRIPE_KEY_*-rad i .env)")
 
+        print(f"Modell: {os.environ.get('AGENT_MODEL_RESEARCH', '').strip() or 'claude-sonnet-5'}"
+              f"  (AGENT_MODEL_RESEARCH)")
+
         for label, var in (
-            ("Modell (AGENT_MODEL)", "AGENT_MODEL"),
+            ("Modell för GUI-fria specialfall (AGENT_MODEL)", "AGENT_MODEL"),
             ("Ansträngning (AGENT_EFFORT)", "AGENT_EFFORT"),
             ("Research-ansträngning (AGENT_EFFORT_RESEARCH)",
              "AGENT_EFFORT_RESEARCH"),
-            ("Mejlnotiser (Resend)", "RESEND_API_KEY"),
-            ("Mottagaradress", "NOTIFY_EMAIL_TO"),
-            ("YouTube-värdering", "YOUTUBE_API_KEY"),
-            ("Instagram-värdering", "IG_ACCESS_TOKEN"),
             ("Kostnad i kronor", "PRICE_SEK_PER_MTOK_IN"),
         ):
             state = "PÅ" if os.environ.get(var, "").strip() else "av"
@@ -1018,236 +891,15 @@ def print_settings_banner():
 # Goal marker: tasks tagged [TEXTLÄGE] run WITHOUT screenshots — pure
 # cognition (research, brief, retro, lint) where vision adds cost but no
 # information. Rollback = remove the marker from the schedule's goal.
-TEXT_MODE_MARKER = "[TEXTLÄGE]"
-
-SOURCES_PLACEHOLDER = "{{KÄLLOR}}"
-
-
-def build_sources_text(client):
-    """Active scout sources from the registry (admin-managed), by tier."""
-    rows = (
-        client.table("agent_sources")
-        .select("name, url, tier").eq("active", True)
-        .order("tier").order("name").execute()
-    ).data or []
-    if not rows:
-        return ("(Inga aktiva källor i registret — be ägaren lägga till "
-                "källor i admin.)")
-    t1 = [r for r in rows if r["tier"] == 1]
-    t2 = [r for r in rows if r["tier"] == 2]
-    parts = []
-    if t1:
-        parts.append("Läs DJUPT (tier 1): "
-                     + "; ".join(f"{r['name']} ({r['url']})" for r in t1))
-    if t2:
-        parts.append("SKUMMA (tier 2): "
-                     + "; ".join(f"{r['name']} ({r['url']})" for r in t2))
-    return " ".join(parts)
-
-
-SEEN_PLACEHOLDER = "{{REDAN_BEDÖMT}}"
-
-
-def build_seen_signals_text(client):
-    """What the scout has already assessed recently, so it stops re-finding
-    it. The in-run dedupe guard resets between tasks — without this list the
-    same repos and products come back day after day and the owner cleans up
-    duplicates by hand (as on 2026-08-27)."""
-    since = (datetime.now(timezone.utc) - timedelta(days=14)).isoformat()
-    rows = (
-        client.table("agent_signals")
-        .select("topic, decision, feedback")
-        .gte("observed_at", since)
-        .order("observed_at", desc=True).limit(40).execute()
-    ).data or []
-    if not rows:
-        return "(Inga tidigare bedömningar de senaste 14 dagarna.)"
-    label = {"approved": "GODKÄND", "dismissed": "avfärdad"}
-    lines = []
-    for r in rows:
-        mark = label.get(r.get("decision"), "obeslutad")
-        fb = r.get("feedback")
-        if fb:
-            mark += " · " + ("👍 träff" if fb == "hit" else "👎 miss")
-        lines.append(f"- {r['topic']} [{mark}]")
-    return (
-        "REDAN BEDÖMDA FYND (senaste 14 dagarna) — registrera INTE något av "
-        "dessa igen, inte heller under nytt namn. Hittar du samma sak: hoppa "
-        "över den och leta vidare. Endast en VÄSENTLIG nyhet kring ett "
-        "avfärdat fynd (t.ex. licensbyte, stor lansering) motiverar en ny "
-        "registrering, och då ska nyheten stå först i summary:\n"
-        + "\n".join(lines)
-    )
-
-
-SYNTH_PLACEHOLDER = "{{SIGNALLÄGE}}"
-
-
-def build_signal_landscape_text(client):
-    """The last 30 days of assessed finds plus the pipeline, as one block —
-    the raw material for the weekly synthesis: patterns across finds, not
-    the finds themselves."""
-    since = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
-    sig_rows = (
-        client.table("agent_signals")
-        .select("topic, source, prob_build, effort, potential, edge, "
-                "verdict, decision, feedback, feedback_note, observed_at")
-        .gte("observed_at", since)
-        .order("observed_at", desc=True).limit(60).execute()
-    ).data or []
-    pipe_rows = (
-        client.table("agent_pipeline")
-        .select("name, stage, next_action").execute()
-    ).data or []
-
-    lines = ["FYND SENASTE 30 DAGARNA (nyast först):"]
-    for r in sig_rows:
-        fb = ""
-        if r.get("feedback"):
-            fb = " · ägaren: " + ("👍" if r["feedback"] == "hit" else "👎")
-            if r.get("feedback_note"):
-                fb += f' "{str(r["feedback_note"])[:80]}"'
-        lines.append(
-            f"- [{str(r.get('observed_at') or '')[:10]}] {r['topic']} — "
-            f"{r.get('prob_build', '?')}% · {r.get('effort', '?')} · "
-            f"{r.get('potential', '?')} · edge: {r.get('edge') or 'ingen'} · "
-            f"{r.get('verdict', '?')} → {r.get('decision', '?')}{fb}"
-        )
-    if len(sig_rows) == 0:
-        lines.append("(inga)")
-    lines.append("")
-    lines.append("PIPELINE JUST NU:")
-    for r in pipe_rows:
-        lines.append(f"- {r['name']} [{r['stage']}] nästa: {r.get('next_action') or '-'}")
-    if not pipe_rows:
-        lines.append("(tom)")
-    return "\n".join(lines)
-
-
-WEEKLY_PLACEHOLDER = "{{VECKOLÄGE}}"
-
-
-def build_weekly_digest(client):
-    """Compact Swedish snapshot of the past 7 days, for the Sunday retro."""
-    since = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
-    lines = ["", "=== VECKOLÄGE (data, senaste 7 dagarna) ==="]
-
-    try:
-        tasks = (
-            client.table("agent_tasks")
-            .select("goal, status, result, error")
-            .gte("created_at", since)
-            .order("created_at", desc=True).limit(40).execute()
-        ).data or []
-        by_status = {}
-        for t in tasks:
-            by_status[t["status"]] = by_status.get(t["status"], 0) + 1
-        lines.append(
-            "Uppdrag: " + (", ".join(f"{k}: {v}" for k, v in sorted(by_status.items())) or "inga")
-        )
-        fails = [t for t in tasks if t["status"] == "failed"][:5]
-        for t in fails:
-            lines.append(f"- MISSLYCKAT: {t['goal'][:70]} | fel: {(t.get('error') or '')[:120]}")
-    except Exception as e:
-        lines.append(f"(uppdrag kunde inte hämtas: {e})")
-
-    try:
-        sigs = (
-            client.table("agent_signals")
-            .select("topic, verdict, decision, feedback, feedback_note")
-            .gte("observed_at", since).limit(40).execute()
-        ).data or []
-        hits = sum(1 for x in sigs if x.get("feedback") == "hit")
-        misses = [x for x in sigs if x.get("feedback") == "miss"]
-        lines.append(
-            f"Fynd: {len(sigs)} st | ägarens feedback: {hits} träff, {len(misses)} miss."
-        )
-        for x in misses[:5]:
-            note = (x.get("feedback_note") or "").strip()
-            lines.append(f"- MISS: {x['topic'][:60]}" + (f" | ägaren: {note[:100]}" if note else ""))
-    except Exception as e:
-        lines.append(f"(fynd kunde inte hämtas: {e})")
-
-    try:
-        sk = (client.table("agent_skills")
-              .select("name, status, created_at").execute()).data or []
-        by = {}
-        for x in sk:
-            by[x["status"]] = by.get(x["status"], 0) + 1
-        lines.append("Skills: " + (", ".join(f"{k}: {v}" for k, v in sorted(by.items())) or "inga"))
-        # Approved skills with age, so the retro's gallring section has
-        # material to judge staleness on (Carsten's freshness-decay idea).
-        for x in sk:
-            if x.get("status") == "approved":
-                lines.append(
-                    f"- SKILL godkänd: {x['name'][:60]} "
-                    f"(sedan {str(x.get('created_at') or '')[:10]})"
-                )
-    except Exception as e:
-        lines.append(f"(skills kunde inte hämtas: {e})")
-
-    lines.append("=== SLUT VECKOLÄGE ===")
-    return "\n".join(lines)
-
-
-LINT_PLACEHOLDER = "{{KUNSKAPSLÄGE}}"
-
-
-def build_lint_digest(client):
-    """The whole knowledge base, compact, for the monthly lint: every
-    approved memory and skill (dated), recent signals, source registry."""
-    lines = ["", "=== KUNSKAPSLÄGE (hela kunskapsbasen, daterad) ==="]
-
-    try:
-        mems = (client.table("agent_memory")
-                .select("kind, content, project, status, created_at")
-                .in_("status", ["approved", "proposed"])
-                .order("created_at").limit(100).execute()).data or []
-        lines.append(f"Minnen ({len(mems)}):")
-        for m in mems:
-            lines.append(
-                f"- [{m['status']}/{m['kind']}"
-                + (f"/{m['project']}" if m.get("project") else "")
-                + f" {str(m['created_at'])[:10]}] {m['content'][:150]}"
-            )
-    except Exception as e:
-        lines.append(f"(minnen kunde inte hämtas: {e})")
-
-    try:
-        sk = (client.table("agent_skills")
-              .select("name, description, status, created_at")
-              .in_("status", ["approved", "proposed"])
-              .order("created_at").limit(50).execute()).data or []
-        lines.append(f"Skills ({len(sk)}):")
-        for x in sk:
-            lines.append(f"- [{x['status']} {str(x['created_at'])[:10]}] "
-                         f"{x['name'][:60]}: {(x.get('description') or '')[:100]}")
-    except Exception as e:
-        lines.append(f"(skills kunde inte hämtas: {e})")
-
-    try:
-        sigs = (client.table("agent_signals")
-                .select("topic, verdict, decision, feedback, observed_at")
-                .order("observed_at", desc=True).limit(40).execute()).data or []
-        lines.append(f"Signaler, senaste ({len(sigs)}):")
-        for x in sigs:
-            lines.append(f"- [{str(x['observed_at'])[:10]}] {x['topic'][:60]} "
-                         f"{x.get('verdict')}/{x.get('decision')}"
-                         + (f"/fb:{x['feedback']}" if x.get("feedback") else ""))
-    except Exception as e:
-        lines.append(f"(signaler kunde inte hämtas: {e})")
-
-    try:
-        src = (client.table("agent_sources")
-               .select("name, tier, active").execute()).data or []
-        lines.append("Källor: " + ", ".join(
-            f"{s['name']}(t{s['tier']}{'' if s['active'] else ',PAUSAD'})"
-            for s in src) if src else "Källor: inga")
-    except Exception as e:
-        lines.append(f"(källor kunde inte hämtas: {e})")
-
-    lines.append("=== SLUT KUNSKAPSLÄGE ===")
-    return "\n".join(lines)
+# Every scheduled prompt that needed pre-digested data ({{DAGSLÄGE}},
+# {{VECKOLÄGE}}, {{KÄLLOR}}, {{REDAN_BEDÖMT}}, {{SIGNALLÄGE}},
+# {{KUNSKAPSLÄGE}}) belonged to the morning brief, the retro, the synthesis,
+# the scout or the knowledge lint — all removed in the 2026-10-10
+# purification. If a stale schedule somewhere still carries one, the task is
+# failed here for free rather than sent to the model with a literal
+# "{{DAGSLÄGE}}" in it, which would burn money on nonsense.
+STALE_PLACEHOLDERS = ("{{DAGSLÄGE}}", "{{VECKOLÄGE}}", "{{KÄLLOR}}",
+                      "{{REDAN_BEDÖMT}}", "{{SIGNALLÄGE}}", "{{KUNSKAPSLÄGE}}")
 
 
 def run_task(client, worker_id, task, timeout_seconds):
@@ -1255,56 +907,18 @@ def run_task(client, worker_id, task, timeout_seconds):
     goal = task["goal"]
     task_start_ts = time.time()
 
-    if DIGEST_PLACEHOLDER in goal:
-        try:
-            goal = goal.replace(DIGEST_PLACEHOLDER, build_daily_digest(client))
-        except Exception as e:
-            goal = goal.replace(DIGEST_PLACEHOLDER, f"(dagsläge otillgängligt: {e})")
-
-    if WEEKLY_PLACEHOLDER in goal:
-        try:
-            goal = goal.replace(WEEKLY_PLACEHOLDER, build_weekly_digest(client))
-        except Exception as e:
-            goal = goal.replace(WEEKLY_PLACEHOLDER, f"(veckoläge otillgängligt: {e})")
-
-    if SOURCES_PLACEHOLDER in goal:
-        try:
-            goal = goal.replace(SOURCES_PLACEHOLDER, build_sources_text(client))
-        except Exception as e:
-            goal = goal.replace(SOURCES_PLACEHOLDER, f"(källregister otillgängligt: {e})")
-
-    if SEEN_PLACEHOLDER in goal:
-        try:
-            goal = goal.replace(SEEN_PLACEHOLDER, build_seen_signals_text(client))
-        except Exception as e:
-            goal = goal.replace(SEEN_PLACEHOLDER, f"(tidigare bedömningar otillgängliga: {e})")
-
-    if SYNTH_PLACEHOLDER in goal:
-        try:
-            goal = goal.replace(SYNTH_PLACEHOLDER, build_signal_landscape_text(client))
-        except Exception as e:
-            goal = goal.replace(SYNTH_PLACEHOLDER, f"(signallandskap otillgängligt: {e})")
-
-    if LINT_PLACEHOLDER in goal:
-        try:
-            goal = goal.replace(LINT_PLACEHOLDER, build_lint_digest(client))
-        except Exception as e:
-            goal = goal.replace(LINT_PLACEHOLDER, f"(kunskapsläge otillgängligt: {e})")
-
-    text_mode = TEXT_MODE_MARKER in goal
-    run_model = None
-    run_effort = None
-    if text_mode:
-        # Research tier: pure-text cognition runs on a cheaper model by
-        # default (claude-sonnet-5 is $2/$10 per MTok vs Opus $5/$25).
-        # Owner override in .env: AGENT_MODEL_RESEARCH=claude-opus-5 puts
-        # research back on the big model; AGENT_EFFORT_RESEARCH tunes depth.
-        run_model = (os.environ.get("AGENT_MODEL_RESEARCH", "").strip()
-                     or "claude-sonnet-5")
-        run_effort = os.environ.get("AGENT_EFFORT_RESEARCH", "").strip() or None
-        print(f"  TEXT MODE: no screenshots this run (cheaper, faster). "
-              f"Modell: {run_model}"
-              + (f", ansträngning {run_effort}" if run_effort else "") + ".")
+    stale = [p for p in STALE_PLACEHOLDERS if p in goal]
+    if stale:
+        reason = ("Uppdraget kommer från ett avvecklat schema: det innehåller "
+                  + ", ".join(stale) + " som inte längre fylls i. Ta bort "
+                  "schemat i admin. Inget kördes, inget kostade.")
+        print("  HOPPAR ÖVER:", reason)
+        set_task_status(client, task_id, {
+            "status": "failed", "error": reason, "completed_at": now_iso(),
+        })
+        log_db_event(client, "task_skipped_stale", {"placeholders": stale},
+                     task_id=task_id, worker_id=worker_id)
+        return
 
     set_task_status(client, task_id, {
         "status": "running", "started_at": now_iso()
@@ -1326,115 +940,6 @@ def run_task(client, worker_id, task, timeout_seconds):
             task_id=task_id, worker_id=worker_id
         )
 
-    # Owner-approved skills, injected into the agent's prompt as guidance.
-    # Best-effort: a fetch failure never stops the task.
-    skills = []
-    try:
-        rows = (
-            client.table("agent_skills")
-            .select("name, instructions")
-            .eq("status", "approved")
-            .order("created_at")
-            .execute()
-        )
-        skills = rows.data or []
-        if skills:
-            print(f"  Loaded {len(skills)} approved skill(s).")
-    except Exception as e:
-        print(f"[warn] failed to load skills: {e}")
-
-    # Owner-approved memories, injected as dated guidance (L2).
-    memories = []
-    try:
-        mrows = (
-            client.table("agent_memory")
-            .select("kind, content, project, created_at")
-            .eq("status", "approved")
-            .order("created_at", desc=True).limit(40).execute()
-        )
-        memories = mrows.data or []
-        if memories:
-            print(f"  Loaded {len(memories)} approved memory(ies).")
-    except Exception as e:
-        print(f"[warn] failed to load memories: {e}")
-
-    # Memory proposals land as status='proposed' for the owner's review.
-    def memory_proposer(kind, content, project):
-        client.table("agent_memory").insert({
-            "kind": str(kind)[:30],
-            "content": str(content)[:2000],
-            "project": (str(project)[:100] or None),
-            "source_task": task_id,
-            "status": "proposed",
-        }).execute()
-        log_db_event(
-            client, "memory_proposed",
-            {"kind": str(kind)[:30], "content": str(content)[:150]},
-            task_id=task_id, worker_id=worker_id
-        )
-        return {
-            "success": True,
-            "message": (
-                "Memory proposal recorded for the owner's review. NOT "
-                "active yet; continue without assuming it."
-            ),
-        }
-
-    # Mastermind channel: the agent may PROPOSE a skill; it lands here as
-    # status='proposed' and does nothing until the owner approves in admin.
-    def skill_proposer(name, description, instructions, source):
-        created = client.table("agent_skills").insert({
-            "name": str(name)[:200],
-            "description": str(description)[:2000],
-            "instructions": str(instructions)[:20000],
-            "source": str(source)[:2000],
-            "status": "proposed",
-            "task_id": task_id,
-        }).execute()
-        log_db_event(
-            client, "skill_proposed",
-            {"name": str(name)[:200], "source": str(source)[:500]},
-            task_id=task_id, worker_id=worker_id
-        )
-        return {
-            "success": True,
-            "message": (
-                "Skill proposal recorded for the owner's review. It is NOT "
-                "active; continue the task without assuming it."
-            ),
-        }
-
-    # Structured scout findings -> agent_signals (the admin's Fynd view).
-    def signal_recorder(fields):
-        client.table("agent_signals").insert({
-            "topic": str(fields.get("topic") or "")[:300],
-            "source": str(fields.get("source") or "")[:100],
-            "url": str(fields.get("url") or "")[:1000],
-            "prob_build": max(0, min(100, int(fields.get("prob_build") or 0))),
-            "effort": str(fields.get("effort") or "")[:20],
-            "potential": str(fields.get("potential") or "")[:50],
-            "edge": str(fields.get("edge") or "")[:400],
-            "verdict": str(fields.get("verdict") or "")[:20],
-            "summary": str(fields.get("summary") or "")[:2000],
-            "task_id": task_id,
-        }).execute()
-        log_db_event(
-            client, "signal_recorded",
-            {"topic": str(fields.get("topic") or "")[:200],
-             "verdict": str(fields.get("verdict") or "")[:20]},
-            task_id=task_id, worker_id=worker_id
-        )
-        return {"success": True, "message": "Signal recorded for the owner's Fynd view."}
-
-    mcp_servers = []
-    try:
-        mcp_servers = (
-            client.table("agent_mcp_servers")
-            .select("name, url").eq("active", True).execute()
-        ).data or []
-    except Exception as e:
-        print(f"[warn] could not load MCP registry: {e}")
-
     try:
         outcome = agent.run_agent(
             goal,
@@ -1443,13 +948,6 @@ def run_task(client, worker_id, task, timeout_seconds):
             ),
             abort_check=make_abort_check(client, worker_id, task_id),
             on_event=on_event,
-            skills=skills,
-            skill_proposer=skill_proposer,
-            signal_recorder=signal_recorder,
-            memories=memories,
-            memory_proposer=memory_proposer,
-            text_mode=text_mode,
-            mcp_servers=mcp_servers,
             model=run_model,
             effort=run_effort,
             nudge_check=make_nudge_reader(client, task_id),
@@ -1475,15 +973,6 @@ def run_task(client, worker_id, task, timeout_seconds):
             task_id=task_id, worker_id=worker_id
         )
         print("TASK", final_status.upper())
-
-        # Scheduled cognition (brief, scout, retro) is delivered to the
-        # owner's inbox; manual tasks aren't mailed — the owner started
-        # those and is watching.
-        if task.get("schedule_id") and final_status == "completed":
-            notify_owner(
-                f"Klart: {goal[:60]}",
-                outcome.get("summary") or "(inget sammandrag)",
-            )
 
     except Exception as e:
         set_task_status(client, task_id, {

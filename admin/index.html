@@ -159,6 +159,15 @@
       <div id="pfAccuracy" style="margin-top:10px"></div>
     </details>
 
+    <div style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-top:14px">
+      <b style="font-size:14px">💢 Kasta in en idé</b>
+      <textarea id="irrText" rows="2" style="margin-top:8px" placeholder="En mening om ett problem du sett själv — vem hade det, vad kostade det dem. Går rakt in i idétratten."></textarea>
+      <div class="row" style="margin-top:8px; justify-content:space-between; align-items:center; flex-wrap:wrap">
+        <span class="muted" style="font-size:12px">Du är kund nummer ett. Styrelsen väger den mot sina egna idéer vid nästa cykel.</span>
+        <button id="irrSend" class="primary">Lägg i tratten</button>
+      </div>
+    </div>
+
     <p class="muted" style="margin-top:12px">Styrelsen startar, pausar och dödar projekt själv och delar ut uppdrag till Zeus. Den kan aldrig godkänna sin egen begäran, spendera pengar, publicera eller binda dig — det ligger i kön ovan. Obesvarat är aldrig godkänt. Taken (10 projekt, 500 kr per köp, 2 000 kr per månad, 12 uppdrag per dag) ligger som databasspärrar som styrelsen inte kommer åt.</p>
   </div>
 
@@ -182,118 +191,10 @@
     <p class="muted" style="margin-top:10px">Uppdraget körs av workern på din dator. Högriskåtgärder (skicka, köpa, radera, publicera, commit/push, filskrivning) kräver godkännande här.</p>
   </div>
 
-  <div class="card" id="card-questions">
-    <h2>Fråga om ett projekt</h2>
-    <div class="row" style="gap:8px; flex-wrap:wrap; margin-bottom:10px">
-      <select id="qContext" style="font:inherit; padding:9px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text); flex:1 1 240px"></select>
-    </div>
-    <textarea id="qText" rows="2" placeholder="T.ex. Varför just den här nischen? Vad kostar v1 att bygga? Vad är svagaste antagandet?"></textarea>
-    <div class="row" style="margin-top:10px; justify-content:flex-end">
-      <button id="qAsk" class="primary">Fråga (Ctrl+Enter)</button>
-    </div>
-    <div id="questions" style="margin-top:14px"><span class="muted">Laddar…</span></div>
-    <p class="muted" style="margin-top:10px">Frågan körs som ett vanligt uppdrag: agenten läser underlaget du valt och svarar. Den ändrar ingenting och skriver inga filer — den läser och svarar. Svaret dyker upp här när körningen är klar.</p>
-  </div>
-
-  <div class="card" id="card-signals">
-    <h2>Fynd — scout</h2>
-    <div style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-bottom:12px">
-      <b style="font-size:14px">💢 Kasta in en irritation</b>
-      <textarea id="irrText" rows="2" style="margin-top:8px" placeholder="En mening om något som störde dig i veckan — vem, vad, vad det kostade. Zeus gör värderingsjobbet."></textarea>
-      <div class="row" style="margin-top:8px; justify-content:space-between; align-items:center; flex-wrap:wrap">
-        <span class="muted" style="font-size:12px">Facit hittills: dina egna irritationer slår webbscouten. Detta är huvudintaget.</span>
-        <button id="irrSend" class="primary">Värdera</button>
-      </div>
-    </div>
-    <div id="signals"><span class="muted">Laddar…</span></div>
-    <p class="muted" style="margin-top:10px">Varje bedömt fynd med sannolikhet att bygga · effort · potential · verdict. Osäker? <b>Fråga först</b> — svaret kommer i kortet "Fråga om ett projekt". Godkänn BUILD lägger fyndet i styrelsens idétratt — styrelsen väger det mot allt annat vid nästa cykel och avgör om det förtjänar en av de öppna platserna. Inget byggs av att du trycker. Avfärda tar bort det ur högen.</p>
-    <details style="margin-top:8px">
-      <summary class="muted" style="cursor:pointer">Hur ska siffrorna läsas?</summary>
-      <ul class="muted" style="margin:8px 0 0; padding-left:18px; line-height:1.7; font-size:13px">
-        <li><b>Sannolikhet att bygga (0–100 %)</b> — teknisk risk, inte kvalitet. 100 % = vi vet exakt hur. 75 % = en riktig okänd återstår, som ska namnges i rapporten. Under 50 % = forskningsprojekt.</li>
-        <li><b>Effort</b> — S: dagar · M: 1–2 veckor · L: mer.</li>
-        <li><b>Potential</b> — vem som betalar, prisnivå och distributionsväg. Utan köpare: låg.</li>
-        <li><b>Vår edge</b> — vad VI redan har som gör att vi skulle vinna det här: befintliga tillgångar, domänkunskap, en kanal. Saknas edge kan fyndet inte bli BUILD, hur höga de andra siffrorna än är. Det är skillnaden mellan en trend och ett förslag.</li>
-        <li><b>Verdict</b> — <b>BUILD</b>: bygg nu. <b>WATCH</b>: tesen håller men något villkor saknas — bevaka. <b>SKIP</b>: avfärdat.</li>
-      </ul>
-      <p class="muted" style="margin:8px 0 0; font-size:13px">Verdict är scoutens rekommendation, beslutet är alltid ditt. Godkänner du ett WATCH-fynd tar du över villkoret som stod i rapporten.</p>
-    </details>
-  </div>
-
   <div class="card">
     <h2>Rapporter &amp; utkast</h2>
     <div id="reports"><span class="muted">Laddar…</span></div>
-    <p class="muted" style="margin-top:10px">Allt agenten skriver i docs/scouting, docs/research och docs/drafts laddas upp hit efter varje uppdrag — läsbart var du än är.</p>
-  </div>
-
-  <div class="card" id="card-memory">
-    <h2>Minne</h2>
-    <div id="memory"><span class="muted">Laddar…</span></div>
-    <details style="margin-top:12px">
-      <summary class="muted" style="cursor:pointer">Lär Jarvis något (skrivs som godkänt minne direkt)</summary>
-      <div class="row" style="margin-top:10px">
-        <select id="memKind" style="font:inherit; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text)">
-          <option value="preference">Preferens</option>
-          <option value="decision">Beslut</option>
-          <option value="fact">Fakta</option>
-          <option value="lesson">Lärdom</option>
-          <option value="project_state">Projektläge</option>
-        </select>
-        <input id="memProject" type="text" placeholder="Projekt (valfritt, t.ex. nightfall)" style="max-width:220px" />
-      </div>
-      <div style="margin-top:8px">
-        <textarea id="memContent" rows="2" placeholder="Det Jarvis ska minnas…"></textarea>
-      </div>
-      <div class="row" style="margin-top:8px; justify-content:flex-end">
-        <button id="memAdd" class="primary">Spara minne</button>
-      </div>
-    </details>
-    <p class="muted" style="margin-top:10px">Agentens minnesförslag godkänns här; dina egna sparas direkt (du är masterminden). Godkända minnen injiceras daterade i framtida uppdrag — gamla omprövas i retron.</p>
-  </div>
-
-  <div class="card" id="card-sources">
-    <h2>Källor — scout</h2>
-    <div id="sources"><span class="muted">Laddar…</span></div>
-    <details style="margin-top:12px">
-      <summary class="muted" style="cursor:pointer">Ny källa</summary>
-      <div class="row" style="margin-top:10px">
-        <input id="srcName" type="text" placeholder="Namn" style="max-width:200px" />
-        <input id="srcUrl" type="text" placeholder="https://…" />
-        <select id="srcTier" style="font:inherit; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text)">
-          <option value="1">Tier 1 — läs djupt</option>
-          <option value="2">Tier 2 — skumma</option>
-        </select>
-      </div>
-      <div class="row" style="margin-top:8px; justify-content:flex-end">
-        <button id="srcAdd" class="primary">Lägg till</button>
-      </div>
-    </details>
-    <p class="muted" style="margin-top:10px">Scouten läser sina källor härifrån vid varje körning — lägg till eller pausa utan att röra prompten.</p>
-  </div>
-
-  <div class="card" id="card-mcp">
-    <h2>MCP-källor — strukturerad data</h2>
-    <div id="mcpServers"><span class="muted">Laddar…</span></div>
-    <details style="margin-top:12px">
-      <summary class="muted" style="cursor:pointer">Ny MCP-server</summary>
-      <div class="row" style="margin-top:10px">
-        <input id="mcpName" type="text" placeholder="namn (litet, ett ord)" style="max-width:200px" />
-        <input id="mcpUrl" type="text" placeholder="https://…/mcp" />
-      </div>
-      <div style="margin-top:8px">
-        <input id="mcpNote" type="text" placeholder="Anteckning: vad den ger, ev. begränsningar" />
-      </div>
-      <div class="row" style="margin-top:8px; justify-content:flex-end">
-        <button id="mcpAdd" class="primary">Lägg till</button>
-      </div>
-    </details>
-    <p class="muted" style="margin-top:10px">Strukturerade datakällor agenten kan fråga via MCP-protokollet — djupare än webbskrapning. Agenten kan bara nå servrar som står här (aldrig egna adresser), läsverktyg körs fritt, allt som skulle ändra något kräver ditt godkännande. Servrar som kräver API-nyckel: nyckeln läggs i PC:ns .env, aldrig här.</p>
-  </div>
-
-  <div class="card" id="card-skills">
-    <h2>Skills — mastermind</h2>
-    <div id="skills"><span class="muted">Laddar…</span></div>
-    <p class="muted" style="margin-top:10px">Agenten föreslår skills (metoder/instruktioner den vill anamma). Inget aktiveras förrän du godkänner här. Godkända skills blir vägledning i framtida uppdrag — säkerhetsreglerna ligger i kod och kan aldrig sänkas av en skill.</p>
+    <p class="muted" style="margin-top:10px">Allt agenten skriver i docs/ laddas upp hit efter varje uppdrag — styrelsens memon, research och utkast, läsbara var du än är.</p>
   </div>
 
   <div class="card">
@@ -491,179 +392,17 @@ async function boot() {
 }
 
 // ---- Data ----
-async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills(), loadReports(), loadSignals(), loadAttention(), loadMemory(), loadSources(), loadQuestions(), loadMcpServers(), loadLive(), loadPortfolio()]); }
+async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadReports(), loadAttention(), loadLive(), loadPortfolio()]); }
 
 // ---- Memory (L2) ----
 const KIND_LABEL = { decision: "beslut", preference: "preferens", fact: "fakta", lesson: "lärdom", project_state: "projektläge" };
 
-async function loadMemory() {
-  const { data, error } = await sb.from("agent_memory")
-    .select("*").in("status", ["proposed", "approved"])
-    .order("created_at", { ascending: false }).limit(40);
-  const el = $("memory");
-  if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
-  const proposed = data.filter(m => m.status === "proposed");
-  const approved = data.filter(m => m.status === "approved");
-  let html = "";
-  if (proposed.length) {
-    html += proposed.map(m => `
-      <div class="card" style="margin:0 0 10px; background:var(--bg)">
-        <span class="chip st-waiting_approval">föreslaget minne</span>
-        <span class="chip">${esc(KIND_LABEL[m.kind] || m.kind)}</span>
-        ${m.project ? `<span class="chip">${esc(m.project)}</span>` : ""}
-        <div style="margin:6px 0">${esc(m.content)}</div>
-        <div class="row">
-          <button data-memapprove="${m.id}" class="primary">Godkänn</button>
-          <button data-memreject="${m.id}" class="danger">Avslå</button>
-        </div>
-      </div>`).join("");
-  } else {
-    html += `<span class="muted">Inga väntande minnesförslag.</span>`;
-  }
-  if (approved.length) {
-    html += `<div style="margin-top:12px"><span class="muted" style="font-size:12px; text-transform:uppercase; letter-spacing:.5px">Jarvis minns (${approved.length})</span></div>`;
-    html += approved.map(m => `
-      <div class="row" style="justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border)">
-        <div style="min-width:0; font-size:14px">
-          <span class="chip">${esc(KIND_LABEL[m.kind] || m.kind)}</span>${m.project ? ` <span class="chip">${esc(m.project)}</span>` : ""}
-          ${esc(m.content)} <span class="muted" style="font-size:12px">· ${String(m.created_at).slice(0, 10)}</span>
-        </div>
-        <button data-memarchive="${m.id}" style="flex:0 0 auto">Glöm</button>
-      </div>`).join("");
-  }
-  el.innerHTML = html;
-  const setStatus = async (id, status, msg) => {
-    const { error } = await sb.from("agent_memory")
-      .update({ status, decided_at: new Date().toISOString() }).eq("id", id);
-    toast(error ? ("Fel: " + error.message) : msg);
-    loadMemory();
-  };
-  el.querySelectorAll("button[data-memapprove]").forEach(b => b.onclick = () => setStatus(b.dataset.memapprove, "approved", "Minne godkänt — aktivt i nästa uppdrag."));
-  el.querySelectorAll("button[data-memreject]").forEach(b => b.onclick = () => setStatus(b.dataset.memreject, "rejected", "Förslag avslaget."));
-  el.querySelectorAll("button[data-memarchive]").forEach(b => b.onclick = () => setStatus(b.dataset.memarchive, "archived", "Minne arkiverat."));
-}
-
-$("memAdd").onclick = async () => {
-  const content = $("memContent").value.trim();
-  if (!content) { toast("Skriv vad Jarvis ska minnas."); return; }
-  const { error } = await sb.from("agent_memory").insert({
-    kind: $("memKind").value,
-    content,
-    project: $("memProject").value.trim() || null,
-    status: "approved",
-    decided_at: new Date().toISOString(),
-  });
-  if (error) { toast("Fel: " + error.message); return; }
-  $("memContent").value = "";
-  toast("Minne sparat — aktivt i nästa uppdrag.");
-  loadMemory();
-};
-
-// ---- Scout sources ----
-async function loadSources() {
-  const { data, error } = await sb.from("agent_sources")
-    .select("*").order("tier").order("name");
-  const el = $("sources");
-  if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
-  if (!data.length) { el.innerHTML = `<span class="muted">Inga källor — lägg till nedan.</span>`; return; }
-  el.innerHTML = data.map(s => `
-    <div class="row" style="justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border)">
-      <div style="min-width:0">
-        <b>${esc(s.name)}</b>
-        <span class="chip">tier ${esc(String(s.tier))}</span>
-        <span class="switch ${s.active ? "on" : "off"}" style="font-size:12px">${s.active ? "AKTIV" : "PAUSAD"}</span><br>
-        <span class="muted" style="font-size:12px">${esc(s.url)}</span>
-      </div>
-      <div class="row" style="gap:6px; flex:0 0 auto">
-        <button data-srctoggle="${s.id}" data-active="${s.active}">${s.active ? "Pausa" : "Aktivera"}</button>
-        <button data-srcdel="${s.id}" class="danger">Ta bort</button>
-      </div>
-    </div>`).join("");
-  el.querySelectorAll("button[data-srctoggle]").forEach(b => b.onclick = async () => {
-    const active = b.dataset.active !== "true";
-    const { error } = await sb.from("agent_sources").update({ active }).eq("id", b.dataset.srctoggle);
-    toast(error ? ("Fel: " + error.message) : (active ? "Källa aktiverad." : "Källa pausad."));
-    loadSources();
-  });
-  el.querySelectorAll("button[data-srcdel]").forEach(b => b.onclick = async () => {
-    if (!confirm("Ta bort källan permanent?")) return;
-    const { error } = await sb.from("agent_sources").delete().eq("id", b.dataset.srcdel);
-    toast(error ? ("Fel: " + error.message) : "Källa borttagen.");
-    loadSources();
-  });
-}
-
-$("srcAdd").onclick = async () => {
-  const name = $("srcName").value.trim();
-  const url = $("srcUrl").value.trim();
-  if (!name || !/^https?:\/\//i.test(url)) { toast("Namn + giltig http(s)-URL krävs."); return; }
-  const { error } = await sb.from("agent_sources").insert({ name, url, tier: parseInt($("srcTier").value, 10) });
-  if (error) { toast("Fel: " + error.message); return; }
-  $("srcName").value = ""; $("srcUrl").value = "";
-  toast("Källa tillagd — med i nästa scout-körning.");
-  loadSources();
-};
-
-// ---- MCP servers (structured data sources for the agent) ----
-async function loadMcpServers() {
-  const { data, error } = await sb.from("agent_mcp_servers")
-    .select("*").order("name");
-  const el = $("mcpServers");
-  if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
-  if (!data.length) { el.innerHTML = `<span class="muted">Inga MCP-servrar — lägg till nedan.</span>`; return; }
-  el.innerHTML = data.map(m => `
-    <div class="row" style="justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border)">
-      <div style="min-width:0">
-        <b>${esc(m.name)}</b>
-        <span class="switch ${m.active ? "on" : "off"}" style="font-size:12px">${m.active ? "AKTIV" : "PAUSAD"}</span><br>
-        <span class="muted" style="font-size:12px">${esc(m.url)}</span>
-        ${m.note ? `<br><span class="muted" style="font-size:12px">${esc(m.note)}</span>` : ""}
-      </div>
-      <div class="row" style="gap:6px; flex:0 0 auto">
-        <button data-mcptoggle="${m.id}" data-active="${m.active}">${m.active ? "Pausa" : "Aktivera"}</button>
-        <button data-mcpdel="${m.id}" class="danger">Ta bort</button>
-      </div>
-    </div>`).join("");
-  el.querySelectorAll("button[data-mcptoggle]").forEach(b => b.onclick = async () => {
-    const active = b.dataset.active !== "true";
-    const { error } = await sb.from("agent_mcp_servers").update({ active }).eq("id", b.dataset.mcptoggle);
-    toast(error ? ("Fel: " + error.message) : (active ? "Server aktiverad." : "Server pausad."));
-    loadMcpServers();
-  });
-  el.querySelectorAll("button[data-mcpdel]").forEach(b => b.onclick = async () => {
-    if (!confirm("Ta bort MCP-servern permanent?")) return;
-    const { error } = await sb.from("agent_mcp_servers").delete().eq("id", b.dataset.mcpdel);
-    toast(error ? ("Fel: " + error.message) : "Server borttagen.");
-    loadMcpServers();
-  });
-}
-
-$("mcpAdd").onclick = async () => {
-  const name = $("mcpName").value.trim().toLowerCase();
-  const url = $("mcpUrl").value.trim();
-  if (!/^[a-z0-9-]{2,30}$/.test(name)) { toast("Namn: 2–30 tecken, a–z, siffror, bindestreck."); return; }
-  if (!/^https:\/\//i.test(url)) { toast("URL måste börja med https://"); return; }
-  const { error } = await sb.from("agent_mcp_servers").insert({ name, url, note: $("mcpNote").value.trim() || null });
-  if (error) { toast("Fel: " + error.message); return; }
-  $("mcpName").value = ""; $("mcpUrl").value = ""; $("mcpNote").value = "";
-  toast("MCP-server tillagd — tillgänglig för agenten från nästa uppdrag.");
-  loadMcpServers();
-};
-
-// ---- Fynd (scoutens signaler) ----
-const STAGES = ["idé", "blueprint", "godkänd", "bygge", "test", "redo", "skeppad", "säljer"];
-// The shipping dock (ship/ in the repo, its own Vercel project). A card on
-// skeppad/säljer links to its live page here. Adjust if the project gets
-// another name or a custom domain.
-const SHIP_BASE = "https://project-zeus-ship.vercel.app";
 async function loadAttention() {
   const el = $("attentionBody");
   try {
     const count = (q) => q.then(r => r.count ?? 0).catch(() => 0);
-    const [approvals, skills, signals, pendingTasks, workersRes, waitingRes] = await Promise.all([
+    const [approvals, pendingTasks, workersRes, waitingRes] = await Promise.all([
       count(sb.from("agent_approvals").select("id", { count: "exact", head: true }).eq("status", "pending")),
-      count(sb.from("agent_skills").select("id", { count: "exact", head: true }).eq("status", "proposed")),
-      count(sb.from("agent_signals").select("id", { count: "exact", head: true }).eq("decision", "pending").neq("verdict", "SKIP")),
       count(sb.from("agent_tasks").select("id", { count: "exact", head: true }).in("status", ["pending", "claimed"])),
       sb.from("agent_workers").select("name, enabled, last_seen_at"),
       sb.rpc("schedules_waiting_for_worker"),
@@ -695,8 +434,6 @@ async function loadAttention() {
     // What needs a decision from the owner.
     const needs = [];
     if (approvals) needs.push(`<a href="#card-approvals" style="color:var(--accent)"><b>${approvals}</b> godkännande${approvals > 1 ? "n" : ""}</a>`);
-    if (skills) needs.push(`<a href="#card-skills" style="color:var(--accent)"><b>${skills}</b> skill-förslag</a>`);
-    if (signals) needs.push(`<a href="#card-signals" style="color:var(--accent)"><b>${signals}</b> obedömda fynd</a>`);
     if (needs.length) {
       rows.push(`<div style="margin-top:${rows.length ? "8px" : "0"}">👉 Väntar på dig: ${needs.join(" · ")}</div>`);
     }
@@ -710,183 +447,11 @@ async function loadAttention() {
   }
 }
 
-// ---- Scout signals (Fynd) ----
-function verdictChip(v) {
-  const cls = v === "BUILD" ? "st-completed" : v === "SKIP" ? "st-failed" : "st-pending";
-  return `<span class="chip ${cls}">${esc(v || "?")}</span>`;
-}
-
-// The owner's fourth criterion. An absent edge is information, not a blank:
-// it is the single most common reason a good-looking find is not ours to win.
-function edgeLine(s) {
-  const raw = (s.edge || "").trim();
-  const none = !raw || /^(ingen|inget|none|n\/a|-)$/i.test(raw);
-  if (none) {
-    return `<div style="margin-top:6px; font-size:13px; color:var(--amber)">
-      <b>Ingen edge angiven</b> — inget säger att just vi skulle vinna det här.</div>`;
-  }
-  return `<div style="margin-top:6px; font-size:13px"><b>Vår edge:</b> ${esc(raw)}</div>`;
-}
-
-// ---- Questions about a project ----
-// No new agent tool: the answer is the task's own finish_task summary, so a
-// question row just points at the task it spawned.
-function questionGoal(question, contextPath, contextName) {
-  const readLine = contextPath
-    ? `Underlaget finns i repot på ${contextPath} — läs HELA filen med read_file innan du svarar. Svara utifrån vad som faktiskt står där, inte utifrån vad som låter rimligt.`
-    : `Ingen särskild fil är vald. Behöver du underlag: läs docs/ROADMAP.md, docs/TODO.md eller relevanta filer i docs/ med read_file.`;
-  return `[TEXTLÄGE] Ägaren har en fråga om ${contextName ? `"${contextName}"` : "projektet"}.
-
-FRÅGA: ${question}
-
-${readLine}
-
-Detta är ett SVARSUPPDRAG. Ändra ingenting, skriv inga filer, registrera inga fynd, föreslå inga skills, posta ingenting. Läs och svara.
-
-Svara på svenska, rakt och konkret, i högst 12 rader. Regler för svaret:
-- Svara på det som faktiskt frågades, först. Ingen inledning, ingen sammanfattning av frågan.
-- Skilj på vad som STÅR i underlaget och vad du GISSAR. Märk gissningar med "antagande:".
-- Vet du inte, säg det och säg vad som skulle behövas för att veta.
-- Håller du inte med om premissen i frågan, säg det.
-
-Avsluta med finish_task där summary ÄR hela svaret — det är den text ägaren läser.`;
-}
-
-// A question about a FIND — asked before any approval, from the find card
-// itself. The agent gets the structured assessment and is sent back to the
-// sources, so the answer rests on evidence rather than on the summary.
-function signalQuestionGoal(sig, question) {
-  const facts = [
-    `Fyndet: ${sig.topic}`,
-    `Scoutens bedömning: ${sig.prob_build ?? "?"}% byggbart · effort ${sig.effort || "?"} · potential ${sig.potential || "?"} · verdict ${sig.verdict || "?"}.`,
-    sig.edge ? `Vår edge enligt scouten: ${sig.edge}` : `Ingen edge angiven av scouten.`,
-    sig.summary ? `Scoutens sammanfattning: ${sig.summary}` : "",
-    sig.url ? `Källa: ${sig.url}` : "",
-  ].filter(Boolean).join("\n");
-  const evidence = [
-    sig.report_path ? `Läs scoutrapporten ${sig.report_path} med read_file — där står resonemanget och motargumentet.` : "",
-    sig.url ? `Behöver du mer: läs källan med fetch_url (eller youtube_lookup om det är en video).` : "",
-  ].filter(Boolean).join(" ");
-  return `[TEXTLÄGE] Ägaren står inför beslutet att godkänna eller avfärda ett scout-fynd och har en fråga FÖRE beslutet.
-
-${facts}
-
-FRÅGA: ${question}
-
-${evidence}
-
-Detta är ett SVARSUPPDRAG. Ändra ingenting, skriv inga filer, registrera inga fynd, föreslå inga skills, posta ingenting. Läs och svara.
-
-Svara på svenska, rakt och konkret, i högst 12 rader:
-- Svara på det som frågades, först. Ingen inledning.
-- Skilj på vad som är BELAGT (i rapporten eller källan) och vad du GISSAR — märk gissningar med "antagande:".
-- Vet du inte: säg det, och säg vad som krävs för att veta.
-- Om ärligt svar talar EMOT att godkänna fyndet: säg det rakt ut. Ägaren frågar för att kunna säga nej.
-
-Avsluta med finish_task där summary ÄR hela svaret.`;
-}
-
-async function askAboutSignal(sig) {
-  const question = (prompt(`Vad vill du veta om "${sig.topic}"?\n\nSvaret dyker upp i kortet "Fråga om ett projekt".`) || "").trim();
-  if (!question) return;
-  const { data: task, error } = await sb.from("agent_tasks")
-    .insert({ goal: signalQuestionGoal(sig, question), status: "pending" }).select("id").single();
-  if (error) { toast("Fel: " + error.message); return; }
-  const { error: qErr } = await sb.from("agent_questions")
-    .insert({ question, context_path: sig.report_path || null, context_name: `Fynd: ${sig.topic}`, task_id: task.id });
-  if (qErr) { toast("Fel: " + qErr.message); return; }
-  toast("Frågan köad — svaret dyker upp i Fråga-kortet.");
-  loadQuestions(); loadTasks();
-}
-
-async function loadQuestions() {
-  const el = $("questions");
-  const [qRes, rRes] = await Promise.all([
-    sb.from("agent_questions").select("*").order("created_at", { ascending: false }).limit(15),
-    sb.from("agent_reports").select("path, title").order("updated_at", { ascending: false }).limit(30),
-  ]);
-
-  // context choices: the blueprints first, then any report, then "general"
-  const sel = $("qContext");
-  if (sel && !sel.dataset.filled) {
-    const opts = [`<option value="">Allmän fråga om projektet</option>`];
-    for (const r of rRes.data || []) {
-      opts.push(`<option value="${esc(r.path)}">Rapport: ${esc(r.title || r.path)}</option>`);
-    }
-    sel.innerHTML = opts.join("");
-    sel.dataset.filled = "1";
-  }
-
-  if (qRes.error) { el.innerHTML = `<span class="muted">${esc(qRes.error.message)}</span>`; return; }
-  const rows = qRes.data || [];
-  if (!rows.length) { el.innerHTML = `<span class="muted">Inga frågor än.</span>`; return; }
-
-  const taskIds = rows.map(r => r.task_id).filter(Boolean);
-  let tasks = [];
-  if (taskIds.length) {
-    const t = await sb.from("agent_tasks").select("id, status, result").in("id", taskIds);
-    tasks = t.data || [];
-  }
-  const byId = Object.fromEntries(tasks.map(t => [t.id, t]));
-
-  el.innerHTML = rows.map(q => {
-    const t = q.task_id ? byId[q.task_id] : null;
-    let answer;
-    if (t && t.result) {
-      answer = `<div style="margin-top:6px; white-space:pre-wrap; font-size:14px">${esc(t.result)}</div>`;
-    } else if (t && ["pending", "claimed", "running", "waiting_approval"].includes(t.status)) {
-      answer = `<div class="muted" style="margin-top:6px; font-size:13px">Svarar…</div>`;
-    } else {
-      answer = `<div class="muted" style="margin-top:6px; font-size:13px">Inget svar — körningen gick inte igenom. Ställ frågan igen.</div>`;
-    }
-    return `<div class="card" style="margin:0 0 10px; background:var(--bg)">
-      <div class="row" style="justify-content:space-between; align-items:flex-start; gap:10px">
-        <b style="min-width:0">${esc(q.question)}</b>
-        <button data-qdel="${q.id}" class="danger" style="flex:0 0 auto; font-size:13px; padding:4px 10px">Ta bort</button>
-      </div>
-      <div class="muted" style="font-size:12px; margin-top:2px">${esc(q.context_name || "allmän fråga")} · ${new Date(q.created_at).toLocaleString()}</div>
-      ${answer}
-    </div>`;
-  }).join("");
-
-  el.querySelectorAll("button[data-qdel]").forEach(b => b.onclick = async () => {
-    const { error } = await sb.from("agent_questions").delete().eq("id", b.dataset.qdel);
-    toast(error ? ("Fel: " + error.message) : "Frågan borttagen.");
-    loadQuestions();
-  });
-}
-
-async function askQuestion() {
-  const box = $("qText");
-  const question = (box.value || "").trim();
-  if (!question) { toast("Skriv en fråga först."); return; }
-  const sel = $("qContext");
-  const contextPath = sel.value || null;
-  const contextName = contextPath ? sel.options[sel.selectedIndex].text : null;
-  const btn = $("qAsk");
-  btn.disabled = true;
-  try {
-    const { data: task, error } = await sb.from("agent_tasks")
-      .insert({ goal: questionGoal(question, contextPath, contextName), status: "pending" })
-      .select("id").single();
-    if (error) { toast("Fel: " + error.message); return; }
-    const { error: qErr } = await sb.from("agent_questions")
-      .insert({ question, context_path: contextPath, context_name: contextName, task_id: task.id });
-    if (qErr) { toast("Fel: " + qErr.message); return; }
-    box.value = "";
-    toast("Frågan köad — svaret dyker upp här.");
-    loadQuestions(); loadTasks();
-  } finally {
-    btn.disabled = false;
-  }
-}
-
 // ---------- 📊 Portfölj (Board OS dashboard) ----------
 // Everything here is read from the control plane and shown as it is.
 // Empty is empty: no placeholder projects, no invented figures, and
 // assumed revenue is never added to verified revenue.
 
-const PHASES = ["Idé", "Validering", "Bygge", "Lansering", "Intäkt", "Skala"];
 const MONTH_START = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); };
 
 function kr(n) {
@@ -1345,184 +910,8 @@ $("liveStop").onclick = async () => {
   loadLive(); loadTasks();
 };
 
-// ---------- Irritationsintag (fynd från ägarens eget liv) ----------
+// ---------- Ägarens eget idéintag ----------
 
-function irritationGoal(text) {
-  return `[TEXTLÄGE] Värdera följande PROBLEM SOM ÄGAREN SETT SJÄLV — den bästa sortens fynd, sedd smärta i stället för trendspaning. Underlaget är EN rå mening, mer finns inte; researcha resten och märk allt du antar med "antagande:".
-
-ÄGARENS OBSERVATION: ${text}
-
-Researcha vad som redan finns på nätet: vilka verktyg löser detta, vad tar de betalt, och varför består problemet trots att verktygen finns? Bedöm mot fyra kriterier: (1) Sannolikhet att bygga 0–100 % med största tekniska risken. (2) Effort för första säljbara version: S/M/L. (3) Business potential: vem betalar, prisnivå, distributionsväg. (4) Vår edge: vad ägaren redan har — nätverk, domänkunskap, egen daglig användning (att han sett problemet själv är en början, inte hela svaret). Väg även in KÖPARE INOM RÄCKHÅLL: kan ägaren namnge en person eller kundtyp han når inom två veckor via befintlig relation? Verdict: BUILD kräver alla fyra PLUS nåbar köpare — annars WATCH eller SKIP. Registrera med record_signal (svensk summary i fyra meningar: vad, varför oss, vad vi säljer och till vem, ärligaste invändningen). Spara med write_file till docs/scouting/varderat-<kort namn>.md. Posta eller skicka ingenting.`;
-}
-
-$("irrSend").onclick = async () => {
-  const box = $("irrText");
-  const text = (box.value || "").trim();
-  if (!text) { toast("Skriv irritationen först — en mening räcker."); return; }
-  const { error } = await sb.from("agent_tasks")
-    .insert({ goal: irritationGoal(text), status: "pending" });
-  if (error) { toast("Fel: " + error.message); return; }
-  box.value = "";
-  toast("Köad — värderingen dyker upp som ett fynd här när den är klar.");
-  loadTasks();
-};
-
-async function loadSignals() {
-  const [{ data, error }, qRes] = await Promise.all([
-    sb.from("agent_signals").select("*").order("observed_at", { ascending: false }).limit(30),
-    sb.from("agent_questions").select("*").order("created_at", { ascending: false }).limit(40),
-  ]);
-  const el = $("signals");
-  if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
-  if (!data.length) { el.innerHTML = `<span class="muted">Inga fynd än — scouten fyller på här vid varje körning.</span>`; return; }
-
-  // Answers belong where the question was asked: pull each find's latest
-  // question (rows are newest-first, so first match wins) and its task's
-  // result, and render the exchange on the find card itself.
-  const findQs = (qRes.data || []).filter(q => (q.context_name || "").startsWith("Fynd: "));
-  const latestByTopic = {};
-  for (const q of findQs) {
-    const topic = q.context_name.slice(6);
-    if (!(topic in latestByTopic)) latestByTopic[topic] = q;
-  }
-  const qTaskIds = Object.values(latestByTopic).map(q => q.task_id).filter(Boolean);
-  let qTasks = [];
-  if (qTaskIds.length) {
-    const t = await sb.from("agent_tasks").select("id, status, result").in("id", qTaskIds);
-    qTasks = t.data || [];
-  }
-  const qTaskById = Object.fromEntries(qTasks.map(t => [t.id, t]));
-  const qaBlock = (topic) => {
-    const q = latestByTopic[topic];
-    if (!q) return "";
-    const t = q.task_id ? qTaskById[q.task_id] : null;
-    let body;
-    if (t && t.result) {
-      body = `<div style="white-space:pre-wrap; font-size:13px; margin-top:4px">${esc(t.result)}</div>`;
-    } else if (t && ["pending", "claimed", "running", "waiting_approval"].includes(t.status)) {
-      body = `<div class="muted" style="font-size:13px; margin-top:4px">Svarar…</div>`;
-    } else {
-      body = `<div class="muted" style="font-size:13px; margin-top:4px">Inget svar — körningen gick inte igenom. Fråga igen.</div>`;
-    }
-    return `<details style="margin-top:8px; border:1px solid var(--border); border-radius:8px; padding:8px 10px" open>
-      <summary style="cursor:pointer; font-size:13px"><b>Du frågade:</b> ${esc(q.question)}</summary>
-      ${body}
-    </details>`;
-  };
-  // 10-sekundersregeln: kortets överdel ska räcka för ett beslut — vad det
-  // är, varför det är vårt, ärligaste invändningen. Resten bakom ett klick.
-  // Scoutens summary är fyra meningar i fast ordning (vad · varför oss ·
-  // vad vi säljer · invändningen), så första och sista meningen bär formatet.
-  const cardHtml = (s) => {
-    const scores = `${s.prob_build != null ? s.prob_build + "% byggbart" : "?"} · effort ${esc(s.effort || "?")} · potential ${esc(s.potential || "?")}`;
-    const decided = s.decision !== "pending";
-    const decidedChip = s.decision === "approved"
-      ? `<span class="chip st-completed">GODKÄND FÖR BYGGE</span>`
-      : s.decision === "dismissed" ? `<span class="chip st-cancelled">avfärdad</span>` : "";
-    const sentences = (s.summary || "").match(/[^.!?]+[.!?]+/g)?.map(x => x.trim()) || (s.summary ? [s.summary] : []);
-    const vad = sentences[0] || "";
-    const invandning = sentences.length >= 3 ? sentences[sentences.length - 1] : "";
-    const fullBehind = sentences.length > 1;
-    return `<div class="card" style="margin:0 0 10px; background:var(--bg)">
-      <div class="row" style="justify-content:space-between; align-items:flex-start">
-        <div style="min-width:0">
-          <b>${esc(s.topic)}</b> ${verdictChip(s.verdict)} ${decidedChip}<br>
-          <span class="muted" style="font-size:13px">${scores}</span>
-        </div>
-      </div>
-      ${vad ? `<div style="margin-top:6px; font-size:14px">${esc(vad)}</div>` : ""}
-      ${edgeLine(s)}
-      ${invandning ? `<div style="margin-top:4px; font-size:13px; color:var(--amber)">⚠ ${esc(invandning)}</div>` : ""}
-      ${fullBehind || s.report_path || s.url || s.source ? `<details style="margin-top:6px">
-        <summary class="muted" style="cursor:pointer; font-size:13px">Hela resonemanget</summary>
-        ${s.summary ? `<div class="muted" style="margin-top:6px; font-size:13px">${esc(s.summary)}</div>` : ""}
-        <div class="muted" style="font-size:12px; margin-top:6px">${esc(s.source || "")}${safeUrl(s.url) ? ` · <a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">länk</a>` : ""} · ${new Date(s.observed_at).toLocaleString()}</div>
-        ${s.report_path ? `<div style="margin-top:6px"><button class="link" data-sigreport="${esc(s.report_path)}" style="padding:0; font-size:13px; color:var(--accent)">Läs hela rapporten →</button></div>` : ""}
-      </details>` : ""}
-      ${qaBlock(s.topic)}
-      <div class="row" style="margin-top:8px; flex-wrap:wrap">
-        ${!decided ? `<button data-sigask="${s.id}">Fråga först…</button>
-        <button data-sigapprove="${s.id}" class="primary">Godkänn BUILD</button>
-        <button data-sigdismiss="${s.id}">Avfärda</button>` : `<button data-sigask="${s.id}" style="font-size:13px">Fråga…</button>`}
-        <button data-sighit="${s.id}" title="Bra fynd — mer sånt här" style="${s.feedback === "hit" ? "background:var(--green); color:#fff;" : ""}">👍</button>
-        <button data-sigmiss="${s.id}" title="Miss — mindre sånt här" style="${s.feedback === "miss" ? "background:var(--red); color:#fff;" : ""}">👎</button>
-        ${s.feedback_note ? `<span class="muted" style="font-size:12px">„${esc(s.feedback_note)}”</span>` : ""}
-      </div>
-    </div>`;
-  };
-
-  // Brusreducering: bara öppna, icke-SKIP fynd tar plats. Avgjorda och
-  // SKIP-fynd finns kvar (med alla knappar) bakom ett veck.
-  const isNoise = (s) => s.decision !== "pending" || (s.verdict || "").toUpperCase() === "SKIP";
-  const active = data.filter(s => !isNoise(s));
-  const rest = data.filter(isNoise);
-  el.innerHTML =
-    (active.length ? active.map(cardHtml).join("")
-      : `<span class="muted">Inga öppna fynd som klarar ribban just nu. Kasta in en irritation ovan, eller vänta på nästa scout (tis/fre 07:00).</span>`)
-    + (rest.length ? `<details style="margin-top:10px">
-        <summary class="muted" style="cursor:pointer">Avgjorda &amp; SKIP (${rest.length})</summary>
-        <div style="margin-top:10px">${rest.map(cardHtml).join("")}</div>
-      </details>` : "");
-  el.querySelectorAll("button[data-sigreport]").forEach(b => b.onclick = () =>
-    openReportByPath(b.dataset.sigreport));
-  el.querySelectorAll("button[data-sigask]").forEach(b => b.onclick = () => {
-    const sig = data.find(x => x.id === b.dataset.sigask);
-    if (sig) askAboutSignal(sig);
-  });
-  const decide = async (id, decision, msg) => {
-    const { error } = await sb.from("agent_signals")
-      .update({ decision, decided_at: new Date().toISOString() }).eq("id", id);
-    toast(error ? ("Fel: " + error.message) : msg);
-    loadSignals();
-  };
-  // Approving a BUILD has a consequence: the find enters the board's idea
-  // funnel, so the next board cycle weighs it against everything else and
-  // decides whether it earns one of the open project slots. (It used to
-  // create a card on the separate pipeline board; that board was retired
-  // 2026-10-10 so there is ONE portfolio, not two.)
-  el.querySelectorAll("button[data-sigapprove]").forEach(b => b.onclick = async () => {
-    const sig = data.find(x => x.id === b.dataset.sigapprove);
-    await decide(b.dataset.sigapprove, "approved", "Fynd godkänt — ligger nu i styrelsens idétratt.");
-    if (sig) {
-      const facts = [
-        sig.prob_build != null ? `${sig.prob_build} % byggbart` : null,
-        sig.effort ? `effort ${sig.effort}` : null,
-        sig.potential ? `potential ${sig.potential}` : null,
-        sig.edge ? `edge: ${sig.edge}` : "ingen edge angiven av scouten",
-        sig.report_path ? `rapport: ${sig.report_path}` : null,
-      ].filter(Boolean).join(" · ");
-      const { error } = await sb.from("board_ideas").insert({
-        name: sig.topic,
-        thesis: sig.summary || null,
-        // No score: buildability is not the same thing as how good the idea
-        // is. The board scores it at the next cycle.
-        motivation: `Godkänt av ägaren ur Fynd ${new Date().toLocaleDateString("sv-SE")}. ${facts}`,
-        effort: sig.effort || null,
-        status: "tratten",
-      });
-      if (error) toast("Kunde inte lägga i idétratten: " + error.message);
-      loadPortfolio();
-    }
-  });
-  el.querySelectorAll("button[data-sigdismiss]").forEach(b => b.onclick = () => decide(b.dataset.sigdismiss, "dismissed", "Fynd avfärdat."));
-
-  // Owner calibration: 👍 hit / 👎 miss (with optional note) — read by the
-  // weekly retro so the scout learns the owner's taste in-product.
-  const setFeedback = async (id, feedback, note) => {
-    const patch = { feedback };
-    if (note !== undefined) patch.feedback_note = note;
-    const { error } = await sb.from("agent_signals").update(patch).eq("id", id);
-    toast(error ? ("Fel: " + error.message) : "Feedback sparad — kalibrerar scouten.");
-    loadSignals();
-  };
-  el.querySelectorAll("button[data-sighit]").forEach(b => b.onclick = () => setFeedback(b.dataset.sighit, "hit"));
-  el.querySelectorAll("button[data-sigmiss]").forEach(b => b.onclick = () => {
-    const note = prompt("Varför miss? (valfritt — hjälper kalibreringen)") || "";
-    setFeedback(b.dataset.sigmiss, "miss", note || null);
-  });
-}
-
-// ---- Reports & drafts ----
 async function loadReports() {
   const { data, error } = await sb.from("agent_reports")
     .select("id, path, title, updated_at")
@@ -1579,57 +968,6 @@ $("reportClose").onclick = () => $("reportModal").classList.add("hidden");
 $("reportModal").onclick = (e) => { if (e.target === $("reportModal")) $("reportModal").classList.add("hidden"); };
 
 // ---- Skills (mastermind approval) ----
-async function loadSkills() {
-  const { data, error } = await sb.from("agent_skills")
-    .select("*").in("status", ["proposed", "approved"]).order("created_at", { ascending: false });
-  const el = $("skills");
-  if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
-  const proposed = data.filter(s => s.status === "proposed");
-  const approved = data.filter(s => s.status === "approved");
-  let html = "";
-
-  if (proposed.length) {
-    html += proposed.map(s => `
-      <div class="card" style="margin:0 0 10px; background:var(--bg)">
-        <div><b>${esc(s.name)}</b> <span class="chip st-waiting_approval">föreslagen</span></div>
-        <div class="muted" style="margin:4px 0">${esc(s.description || "")}</div>
-        <div class="muted" style="font-size:12px">Källa: ${esc(s.source || "okänd")}</div>
-        <details style="margin-top:6px">
-          <summary class="muted" style="cursor:pointer; font-size:13px">Visa instruktionerna (läs innan du godkänner)</summary>
-          <pre style="white-space:pre-wrap; word-break:break-word; background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px; font-size:12px">${esc(s.instructions)}</pre>
-        </details>
-        <div class="row" style="margin-top:8px">
-          <button data-skapprove="${s.id}" class="primary">Godkänn</button>
-          <button data-skreject="${s.id}" class="danger">Avslå</button>
-        </div>
-      </div>`).join("");
-  } else {
-    html += `<span class="muted">Inga väntande förslag.</span>`;
-  }
-
-  if (approved.length) {
-    html += `<div style="margin-top:12px"><span class="muted" style="font-size:12px; text-transform:uppercase; letter-spacing:.5px">Aktiva skills (${approved.length})</span></div>`;
-    html += approved.map(s => `
-      <div class="row" style="justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border)">
-        <div style="min-width:0"><b>${esc(s.name)}</b> <span class="muted" style="font-size:12px">· ${esc(s.description || "")}</span></div>
-        <button data-skretire="${s.id}" style="flex:0 0 auto">Pensionera</button>
-      </div>`).join("");
-  }
-
-  el.innerHTML = html;
-
-  const setStatus = async (id, status, msg) => {
-    const { error } = await sb.from("agent_skills")
-      .update({ status, decided_at: new Date().toISOString() }).eq("id", id);
-    toast(error ? ("Fel: " + error.message) : msg);
-    loadSkills();
-  };
-  el.querySelectorAll("button[data-skapprove]").forEach(b => b.onclick = () => setStatus(b.dataset.skapprove, "approved", "Skill godkänd — aktiv i nästa uppdrag."));
-  el.querySelectorAll("button[data-skreject]").forEach(b => b.onclick = () => setStatus(b.dataset.skreject, "rejected", "Förslag avslaget."));
-  el.querySelectorAll("button[data-skretire]").forEach(b => b.onclick = () => setStatus(b.dataset.skretire, "retired", "Skill pensionerad."));
-}
-
-// ---- Scheduled tasks ----
 async function loadSchedules() {
   const { data, error } = await sb.from("agent_schedules").select("*").order("run_at");
   const el = $("schedules");
@@ -1733,25 +1071,10 @@ async function loadApprovals() {
 // ---- Task templates (quick starts). Each fills the goal box; edit before köa.
 // The safety hard-lines (never send/post/publish/commit without approval) are
 // baked into the wording so a queued task carries them.
+// The board dispatches work to the agent now, so the owner's manual
+// commissioning templates are gone. What is left is the one thing only he
+// can start: a board meeting on a question he brings.
 const TEMPLATES = [
-  { label: "🔎 Research",
-    text: "Researcha [ÄMNE]: sammanfatta vad som faktiskt fungerar, lista källor, och ge 3 konkreta rekommendationer. Spara resultatet som ett utkast i docs/research/. Posta eller skicka ingenting." },
-  { label: "✍️ Utkast (innehåll)",
-    text: "Skriv ett UTKAST för [KANAL/SYFTE] om [ÄMNE]. Ton: [TON]. Leverera som text jag kan granska — publicera eller skicka ingenting själv." },
-  { label: "📊 Analys",
-    text: "Analysera [DATA/FIL] och ge de viktigaste insikterna plus rekommenderade nästa steg. Sammanfatta kort och tydligt." },
-  { label: "💻 Kodändring",
-    text: "I repot: [BESKRIV ÄNDRINGEN]. Läs relevanta filer först, gör ändringen, och sammanfatta diffen. Committa eller pusha inte utan mitt godkännande." },
-  { label: "✉️ Svarsutkast",
-    text: "Skriv ett UTKAST till svar på följande meddelande: [KLISTRA IN]. Skicka aldrig — leverera bara utkastet." },
-  { label: "🧠 Beslut",
-    text: "Hjälp mig fatta ett beslut: [FRÅGAN]. Gör i ordning: (1) klargör vad som faktiskt avgörs och vad som INTE avgörs nu, (2) lista alternativen med för/emot, (3) tvinga fram det starkaste MOTARGUMENTET mot din egen rekommendation, (4) ge en rak rekommendation med en mening varför. Avsluta ALLTID med exakt en status: BESLUTAT (beslutet i en mening), PARKERAT (vad som saknas för att besluta) eller BEHÖVER PERSON (vem och varför). Spara underlaget med write_file till docs/drafts/beslut-<kort namn>.md. Posta eller skicka ingenting." },
-  { label: "🖥️ Gör på datorn",
-    text: "Gör följande PÅ MIN DATOR: [BESKRIV JOBBET — vilket program, vilka filer/fönster, vad som ska hända]. Detta är ett skrivbordsuppdrag: använd list_windows och skärmbilden för att se var du är, open_app/focus_window för att komma rätt, click_control och type_text för att göra jobbet, och run_shell när ett kommando är snabbare än klick. Arbeta i små steg och VERIFIERA varje steg mot skärmen innan du går vidare — en lyckad klickning är inte bevis på att rätt sak hände. Fastnar du: beskriv vad du ser i stället för att gissa vidare, och vänta på min styrning. Spara aldrig över en befintlig fil utan att säga till först. Skicka, köp, installera, publicera eller committa ingenting — allt sådant kräver mitt godkännande." },
-  { label: "💡 Problem jag sett",
-    text: "[TEXTLÄGE] Värdera följande PROBLEM SOM JAG SETT SJÄLV — den bästa sortens fynd, sedd smärta i stället för trendspaning: [BESKRIV SITUATIONEN: vem hade problemet, vad kostade det dem i tid/pengar/frustration, hur löser de det i dag]. Researcha vad som redan finns på nätet: vilka verktyg löser detta, vad tar de betalt, och varför består problemet trots att verktygen finns? Bedöm mot fyra kriterier: (1) Sannolikhet att bygga 0–100 % med största tekniska risken. (2) Effort för första säljbara version: S/M/L. (3) Business potential: vem betalar, prisnivå, distributionsväg. (4) Vår edge: vad jag redan har — nätverk, domänkunskap, egen daglig användning. Väg även in KÖPARE INOM RÄCKHÅLL: kan jag namnge en person eller kundtyp jag når inom två veckor via befintlig relation? Verdict: BUILD kräver alla fyra PLUS nåbar köpare — annars WATCH eller SKIP. Registrera med record_signal (svensk summary i fyra meningar: vad, varför oss, vad vi säljer och till vem, ärligaste invändningen). Spara med write_file till docs/scouting/varderat-<kort namn>.md. Posta eller skicka ingenting." },
-  { label: "🎯 Värdera fynd",
-    text: "[TEXTLÄGE] Värdera följande fynd/idé: [BESKRIV VAD DET ÄR — produkt, video, länk + vad som visas]. Researcha vid behov mer om det på nätet. Är det en video eller ett påstående om att många bygger detta: slå upp de faktiska siffrorna med youtube_lookup (visningar, ålder, kanal) — eller instagram_lookup (följare, likes, kommentarer; kräver att kontot är företags-/creatorkonto) om trenden bor på Instagram — och skriv ut dem; uppmärksamhet är inte samma sak som betalande efterfrågan. Bedöm mot tre kriterier: (1) Sannolikhet att det går att bygga med våra verktyg, 0–100 procent, med största tekniska risken. (2) Effort för första säljbara version: S = dagar, M = 1–2 veckor, L = mer. (3) Business potential: låg/medel/hög med vem som betalar, prisnivå och distributionsväg. (4) Vår edge: vad VI redan har som gör att just vi skulle vinna detta — befintliga tillgångar, domänkunskap eller en kanal. Skriv \"ingen\" hellre än att hitta på en. Verdict: BUILD kräver även en verklig edge OCH en köpare inom räckhåll (namnge kundtypen och hur jag når den inom två veckor); saknas något av det är taket WATCH. Annars SKIP. Vid BUILD: skriv blueprint (målgrupp, MVP-scope, intäktsmodell, första kanal). Spara rapporten med write_file till docs/scouting/varderat-<kort namn>.md. Posta eller skicka ingenting." },
   { label: "🏛️ Styrelsemöte", form: "board" },
 ];
 
@@ -1911,10 +1234,6 @@ $("enqueue").onclick = async () => {
 // Ctrl/Cmd+Enter submits (plain Enter makes a newline in the textarea).
 $("goal").addEventListener("keydown", e => {
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("enqueue").click(); }
-});
-$("qAsk").onclick = askQuestion;
-$("qText").addEventListener("keydown", e => {
-  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); askQuestion(); }
 });
 $("refresh").onclick = loadTasks;
 
