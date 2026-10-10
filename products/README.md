@@ -1,6 +1,6 @@
 # products/
 
-Här bygger agenten. Varje godkänt pipeline-kort som passerat blueprint-steget
+Här bygger agenten. Varje projekt som styrelsen satt i fas Bygge
 får en egen mapp: products/<kort-namn>/.
 
 Ett bygge här är en prototyp, inte en produkt i drift. Agenten deployar inte,

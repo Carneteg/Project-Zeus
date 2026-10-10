@@ -95,7 +95,7 @@ class RedNeedsOwner(unittest.TestCase):
 
     def test_write_file_off_allowlist(self):
         os.environ.pop("WRITE_ALLOWLIST", None)
-        self.assertEqual(level("write_file", {"path": "games/shade/x.lua", "content": "x"}), s.RED)
+        self.assertEqual(level("write_file", {"path": "products/demo/x.py", "content": "x"}), s.RED)
 
 
 class GreenRunsFreely(unittest.TestCase):
@@ -106,10 +106,10 @@ class GreenRunsFreely(unittest.TestCase):
         self.assertEqual(level("run_shell", {"command": "git status"}), s.GREEN)
 
     def test_read_nonsecret_file(self):
-        self.assertEqual(level("read_file", {"path": "games/shade/src/x.lua"}), s.GREEN)
+        self.assertEqual(level("read_file", {"path": "products/demo/src/x.py"}), s.GREEN)
 
     def test_write_file_on_allowlist(self):
-        os.environ["WRITE_ALLOWLIST"] = "games/,docs/"
+        os.environ["WRITE_ALLOWLIST"] = "products/,docs/"
         try:
             self.assertEqual(
                 level("write_file", {"path": "docs/scouting/x.md", "content": "x"}),

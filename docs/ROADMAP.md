@@ -50,8 +50,12 @@ Capability grows; the gates grow with it.
   out of respect for other people — not just the owner).
 - **Daily use:** run daily tasks — reply to messages (DRAFT only, never send),
   analyze data, act as a coach — and build tools that ease the owner's workday.
-- **First real win:** the book project (Aurefold) feels hard, so the first
-  concrete goal is **building games in Roblox via Roblox Studio on the PC.**
+- ~~**First real win:** building games in Roblox via Roblox Studio on the PC.~~
+  **SUPERSEDED 2026-10-10:** the project turned to revenue under Board OS, and
+  `games/shade` (Nightfall Hollow) was removed from the repo at the owner's
+  request after lying still since August. It remains in git history. The first
+  real win is now **step 1 of the revenue ladder: the first verified krona**
+  (see `docs/BOARD_OS.md`).
 - **Environments:** the computer is the priority; the browser is already
   AI-reachable; social-media content help is nice-to-have, not central.
 - **Hard lines (binding):** security, money, and personal messages.
@@ -68,7 +72,13 @@ Capability grows; the gates grow with it.
   designs must be token-frugal (prefer Claude writing code/assets directly over
   expensive per-step vision loops on the desktop).
 
-### Honest notes on the first win (Roblox)
+### Honest notes on the first win (Roblox) — SUPERSEDED 2026-10-10
+
+*Kept as reasoning, not as a plan: Nightfall Hollow was removed from the repo
+on the owner's request (it had lain still since August) and the first win is
+now the first verified krona. The "building ≠ selling" point below outlived
+the project and still governs every product the board starts.*
+
 - Building Roblox games is legitimate and very doable — games are Luau code,
   which Claude can write directly (cheap, high quality). The desktop agent's
   role should be minimal (open Studio, place a script, run/test) to save tokens

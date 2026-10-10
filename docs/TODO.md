@@ -49,7 +49,5 @@ måndagens styrelsecykel efter omstarten.
 
 - **AI growth systems som tjänst** — villkorad BUILD, ligger i `products/`.
   Aktiveras om styrelsen plockar upp den.
-- **Nightfall Hollow (Roblox)** — `games/shade/`. Ligger stilla sedan
-  augusti; projektet har svängt till intäktsfokus.
 - **Resend-mejlnotiser** — avfärdat av dig 2026-08-27.
 - **Nyckel B till Stripe** (katalogskrivning) — skapas först vid mandatnivå 2.

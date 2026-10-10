@@ -1,6 +1,6 @@
 # Blueprints
 
-One file per approved find, written by the agent from the pipeline card's
+One file per approved find, written by the agent from the board's
 **"Ta fram blueprint"** button, and read back by the **"Köa bygguppdrag"**
 button that builds against it.
 

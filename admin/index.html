@@ -162,17 +162,6 @@
     <p class="muted" style="margin-top:12px">Styrelsen startar, pausar och dödar projekt själv och delar ut uppdrag till Zeus. Den kan aldrig godkänna sin egen begäran, spendera pengar, publicera eller binda dig — det ligger i kön ovan. Obesvarat är aldrig godkänt. Taken (10 projekt, 500 kr per köp, 2 000 kr per månad, 12 uppdrag per dag) ligger som databasspärrar som styrelsen inte kommer åt.</p>
   </div>
 
-  <div class="card" id="card-decisions">
-    <h2>⚡ Beslut — under en minut</h2>
-    <textarea id="decText" rows="2" placeholder="Vilket beslut skjuter du på? En mening räcker."></textarea>
-    <div class="row" style="margin-top:10px; justify-content:flex-end; flex-wrap:wrap">
-      <button id="decAddPlain">Bara logga</button>
-      <button id="decAdd" class="primary">Pressa med Zeus</button>
-    </div>
-    <div id="decisions" style="margin-top:14px"><span class="muted">Laddar…</span></div>
-    <p class="muted" style="margin-top:10px">Din egen produkt, testad på dig själv: varje beslut loggas med klocka. <b>Pressa med Zeus</b> ger rekommendation + starkaste motargumentet + risken om du har fel — sedan trycker du <b>Beslutat</b> eller <b>Parkerat</b>. Klockan visar hur länge beslutet fått vänta; målet är minuter, inte dagar.</p>
-  </div>
-
   <div class="card" id="card-workers">
     <h2>Worker &amp; nödstopp</h2>
     <div id="workers"><span class="muted">Laddar…</span></div>
@@ -191,26 +180,6 @@
       <button id="enqueue" class="primary">Köa (Ctrl+Enter)</button>
     </div>
     <p class="muted" style="margin-top:10px">Uppdraget körs av workern på din dator. Högriskåtgärder (skicka, köpa, radera, publicera, commit/push, filskrivning) kräver godkännande här.</p>
-  </div>
-
-  <div class="card" id="card-pipeline">
-    <h2>Pipeline — idé till försäljning</h2>
-    <div id="pipeline"><span class="muted">Laddar…</span></div>
-    <details style="margin-top:10px">
-      <summary class="muted" style="cursor:pointer">Vad betyder stegen?</summary>
-      <ul class="muted" style="margin:8px 0 0; padding-left:18px; line-height:1.7; font-size:13px">
-        <li><b>idé</b> — fynd som ser intressant ut. Inget beslut taget.</li>
-        <li><b>blueprint</b> — värderat och beskrivet: målgrupp, MVP-scope, intäktsmodell, första kanal.</li>
-        <li><b>godkänd</b> — du har sagt BUILD. Inget är byggt än; nästa steg är att köa ett bygguppdrag.</li>
-        <li><b>bygge</b> — kod skrivs just nu (uppdrag ligger i kön eller körs).</li>
-        <li><b>test</b> — byggt och körbart, men provas fortfarande av dig.</li>
-        <li><b>redo</b> — testat och klart att släppa. Inget är publicerat än.</li>
-        <li><b>skeppad</b> — live på kajen: filer under <code>ship/&lt;namn&gt;/</code> och sidan svarar på sin URL. Inte förr. (Se docs/SHIPPING.md.)</li>
-        <li><b>säljer</b> — en betalande kund. Först här har det tjänat pengar.</li>
-      </ul>
-      <p class="muted" style="margin:8px 0 0; font-size:13px">Stegen flyttas bara av dig, aldrig av Zeus. Kortet ska visa var det faktiskt står — inte var du hoppas att det står.</p>
-    </details>
-    <p class="muted" style="margin-top:10px">Varje godkänt BUILD-fynd blir ett kort här. <b>Ta fram blueprint</b> köar en byggspec du kan läsa; <b>Köa bygguppdrag</b> dyker upp när specen finns och sätter agenten i arbete under <code>products/</code>. Agenten deployar inget, skapar inga konton och committar inte — du granskar efteråt. Detta är fabrikens genomströmning — måttet som räknas.</p>
   </div>
 
   <div class="card" id="card-questions">
@@ -237,7 +206,7 @@
       </div>
     </div>
     <div id="signals"><span class="muted">Laddar…</span></div>
-    <p class="muted" style="margin-top:10px">Varje bedömt fynd med sannolikhet att bygga · effort · potential · verdict. Osäker? <b>Fråga först</b> — svaret kommer i kortet "Fråga om ett projekt". Godkänn BUILD markerar fyndet som nästa bygge (kortet hamnar i pipelinen på "godkänd") — inget byggs förrän du därefter själv köar blueprint och bygge. Avfärda tar bort det ur högen.</p>
+    <p class="muted" style="margin-top:10px">Varje bedömt fynd med sannolikhet att bygga · effort · potential · verdict. Osäker? <b>Fråga först</b> — svaret kommer i kortet "Fråga om ett projekt". Godkänn BUILD lägger fyndet i styrelsens idétratt — styrelsen väger det mot allt annat vid nästa cykel och avgör om det förtjänar en av de öppna platserna. Inget byggs av att du trycker. Avfärda tar bort det ur högen.</p>
     <details style="margin-top:8px">
       <summary class="muted" style="cursor:pointer">Hur ska siffrorna läsas?</summary>
       <ul class="muted" style="margin:8px 0 0; padding-left:18px; line-height:1.7; font-size:13px">
@@ -522,7 +491,7 @@ async function boot() {
 }
 
 // ---- Data ----
-async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills(), loadReports(), loadSignals(), loadAttention(), loadPipeline(), loadMemory(), loadSources(), loadQuestions(), loadMcpServers(), loadDecisions(), loadLive(), loadPortfolio()]); }
+async function refreshAll() { await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadSkills(), loadReports(), loadSignals(), loadAttention(), loadMemory(), loadSources(), loadQuestions(), loadMcpServers(), loadLive(), loadPortfolio()]); }
 
 // ---- Memory (L2) ----
 const KIND_LABEL = { decision: "beslut", preference: "preferens", fact: "fakta", lesson: "lärdom", project_state: "projektläge" };
@@ -681,223 +650,21 @@ $("mcpAdd").onclick = async () => {
   loadMcpServers();
 };
 
-// ---- Pipeline (idé -> säljer) ----
+// ---- Fynd (scoutens signaler) ----
 const STAGES = ["idé", "blueprint", "godkänd", "bygge", "test", "redo", "skeppad", "säljer"];
 // The shipping dock (ship/ in the repo, its own Vercel project). A card on
 // skeppad/säljer links to its live page here. Adjust if the project gets
 // another name or a custom domain.
 const SHIP_BASE = "https://project-zeus-ship.vercel.app";
-const STAGE_HELP = {
-  "idé": "Fynd som ser intressant ut. Inget beslut taget.",
-  "blueprint": "Värderat och beskrivet: målgrupp, MVP-scope, intäktsmodell, första kanal.",
-  "godkänd": "Du har sagt BUILD. Inget är byggt än — nästa steg är att köa ett bygguppdrag.",
-  "bygge": "Kod skrivs just nu (uppdrag i kön eller körs).",
-  "test": "Byggt och körbart, men provas fortfarande av dig.",
-  "redo": "Testat och klart att släppa. Inget är publicerat än.",
-  "skeppad": "Live på kajen: filer under ship/<namn>/ i repot och sidan svarar på sin URL. Inte förr.",
-  "säljer": "En betalande kund. Först här har det tjänat pengar.",
-};
-
-// A card's blueprint lives at a path derived from its name, so the build
-// button can ask one question the owner cares about: does the blueprint
-// actually exist yet, or is it still being written?
-function slugify(name) {
-  return (name || "kort").toLowerCase()
-    .replace(/[åäàá]/g, "a").replace(/[öø]/g, "o").replace(/[éèê]/g, "e")
-    .replace(/[^a-z0-9]+/g, "-").slice(0, 60).replace(/^-+|-+$/g, "")
-    || "kort";
-}
-
-function blueprintPathFor(p) {
-  return p.blueprint_path || `docs/blueprints/${slugify(p.name)}.md`;
-}
-
-// The blueprint task: turn a paragraph of find into a spec someone could
-// build from. Text only — it writes one file and nothing else.
-function blueprintGoal(p, sig) {
-  const path = blueprintPathFor(p);
-  const bits = [];
-  if (sig) {
-    bits.push(`Bedömning från scouten: ${sig.prob_build ?? "?"}% byggbart, effort ${sig.effort || "?"}, potential ${sig.potential || "?"}, verdict ${sig.verdict || "?"}.`);
-    if (sig.edge) bits.push(`Vår edge enligt scouten: ${sig.edge}`);
-    if (sig.summary) bits.push(`Sammanfattning: ${sig.summary}`);
-    if (sig.url) bits.push(`Källa: ${sig.url}`);
-    if (sig.report_path) bits.push(`Läs även rapporten ${sig.report_path} med read_file innan du skriver — den innehåller motargumentet.`);
-  }
-  return `[TEXTLÄGE] Skriv en BYGGSPEC (blueprint) för det godkända fyndet: "${p.name}".
-
-${bits.join("\n")}
-
-Skriv INGEN kod i detta uppdrag — men specificera ett bygge som RESULTERAR i kod.
-
-HÅRDA KRAV PÅ SPECEN, läs dem innan du börjar:
-- Version 1 ska gå att KÖRA. Det ska finnas ett enda kommando man skriver i terminalen (t.ex. \`python products/${slugify(p.name)}/run.py\`) som gör något observerbart.
-- Filistan ska bestå av KOD och DATA. Högst EN .md-fil (README.md). Specificerar du en mapp full av .md-filer som beskriver vad som ska göras har du misslyckats — det är en spec som specificerar fler specar, inte ett bygge.
-- Håll det litet. Sikta på 2–5 filer totalt. Kan v1 vara ett enda skript, låt det vara ett enda skript.
-- Ingen del av v1 får kräva en tjänst vi inte redan har. Behövs data: skapa en liten testfil med påhittad data som ingår i bygget.
-
-Specen ska besvara, i denna ordning och på svenska:
-1. VAD VI BYGGER FÖRST — den minsta version som gör något faktiskt användbart, som en mening: "Version 1 gör exakt detta:". Beskriv vad man SER när man kör det.
-2. KOMMANDOT — exakt vad man skriver för att köra det, och exakt vad som skrivs ut eller skapas när det fungerar.
-3. FILER — 2–5 filer under products/${slugify(p.name)}/, med filändelse och en rad om vad varje fil gör. Ange språk (python om inget talar emot).
-4. KLART BETYDER — ett konkret acceptanstest: kör kommandot, och detta ska stämma. Formulera det så att någon annan kan kontrollera det utan att lita på någons ord.
-5. VAD V1 INTE GÖR — medvetet bortvalt, så bygget inte svämmar över.
-6. BEROENDEN — vad som krävs, och vad vi redan har. Bygget får INTE deploya, registrera konton, installera paket, ta betalt eller kosta pengar. Klarar sig v1 inte på Pythons standardbibliotek: säg det rakt ut och föreslå en enklare v1 som gör det.
-7. STÖRSTA TEKNISKA RISKEN och hur just den provas av v1 — tidigt, inte sist.
-8. FÖRSTA SÄLJBARA STEGET efter prototypen — vad som måste hända för att någon ska betala, och vem den någon är.
-
-Hellre en tråkig spec som går att bygga i dag än en imponerande som beskriver ett halvår. Spara med write_file till ${path} och avsluta med finish_task vars summary är max 5 rader: vad v1 gör, vilket kommando som kör det, och största risken. Posta eller skicka ingenting.`;
-}
-
-// The build task: implement the spec, milestone one, inside the repo.
-function buildGoal(p) {
-  const slug = slugify(p.name);
-  return `Bygg enligt blueprinten i ${blueprintPathFor(p)} för "${p.name}".
-
-Läs blueprinten först med read_file. Implementera MILSTOLPE 1 — den version som blueprinten beskriver under "VAD VI BYGGER FÖRST", inget mer. Skriv koden med write_file under products/${slug}/ och lägg en README.md där som säger vad det är, hur man kör det, och vad som ännu inte finns.
-
-Regler för detta bygge:
-- Bygg bara det blueprinten kallar version 1. Ser du något som borde göras sedan: skriv det i README under "Nästa steg", bygg det inte.
-- Installera ingenting, deploya ingenting, registrera inga konton, ta inte betalt, och gör inga nätverksanrop som kostar pengar.
-- Posta, skicka eller publicera ingenting. Gör ingen git commit och ingen push — ägaren granskar innan något sådant sker.
-- Kan du inte uppfylla ett krav i blueprinten: bygg resten färdigt och skriv tydligt i README vad som inte gick och varför. Låtsas aldrig att något fungerar.
-
-Avsluta med finish_task vars summary är max 6 rader: vilka filer du skapade, hur man kör det, vad som är verifierat att fungera, och vad som återstår.`;
-}
-
-async function loadPipeline() {
-  const [{ data, error }, reportsRes] = await Promise.all([
-    sb.from("agent_pipeline").select("*").order("updated_at", { ascending: false }).limit(30),
-    sb.from("agent_reports").select("path"),
-  ]);
-  const havePaths = new Set((reportsRes.data || []).map(r => r.path));
-  const el = $("pipeline");
-  if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
-  if (!data.length) { el.innerHTML = `<span class="muted">Tomt än — godkänn ett BUILD-fynd nedan så landar det här.</span>`; return; }
-  el.innerHTML = data.map(p => {
-    const idx = STAGES.indexOf(p.stage);
-    const nextStage = idx >= 0 && idx < STAGES.length - 1 ? STAGES[idx + 1] : null;
-    const prevStage = idx > 0 ? STAGES[idx - 1] : null;
-    const trail = STAGES.map((st, i) =>
-      `<span class="chip" title="${esc(STAGE_HELP[st] || "")}" style="${i === idx ? "background:var(--accent); color:var(--accent-text);" : i < idx ? "opacity:.55;" : "opacity:.25;"}">${esc(st)}</span>`
-    ).join(" ");
-    const bpPath = blueprintPathFor(p);
-    const bpExists = havePaths.has(bpPath);
-    const bpQueued = !!p.blueprint_task_id;
-    const built = !!p.build_task_id;
-    // The two actions that actually move work forward, offered in order and
-    // never both at once: a blueprint must exist and be read before code.
-    let action = "";
-    if (!bpQueued && !bpExists) {
-      action = `<button data-pipeblueprint="${p.id}" class="primary">Ta fram blueprint</button>`;
-    } else if (!bpExists) {
-      action = `<span class="chip st-running">blueprint skrivs…</span>`;
-    } else if (!built) {
-      action = `<button data-pipebuild="${p.id}" class="primary">Köa bygguppdrag</button>`;
-    } else {
-      action = `<span class="chip st-completed">bygge köat</span>`;
-    }
-    return `<div class="card" style="margin:0 0 10px; background:var(--bg)">
-      <div class="row" style="justify-content:space-between; align-items:flex-start; flex-wrap:wrap">
-        <b>${esc(p.name)}</b>
-        <div class="row" style="gap:6px; flex:0 0 auto">
-          ${prevStage ? `<button data-pipeback="${p.id}" data-prev="${esc(prevStage)}" title="Flytta tillbaka ett steg">← ${esc(prevStage)}</button>` : ""}
-          ${nextStage ? `<button data-pipeadv="${p.id}" data-next="${esc(nextStage)}">→ ${esc(nextStage)}</button>` : ""}
-          <button data-pipedel="${p.id}" class="danger">Ta bort</button>
-        </div>
-      </div>
-      <div class="row" style="margin:8px 0; gap:8px; flex-wrap:wrap">
-        ${action}
-        ${bpExists ? `<button class="link" data-pipebpread="${esc(bpPath)}" style="padding:0; font-size:13px">Läs blueprinten →</button>` : ""}
-        ${(p.stage === "skeppad" || p.stage === "säljer") ? `<a href="${esc(SHIP_BASE)}/${esc(slugify(p.name))}/" target="_blank" rel="noopener noreferrer" style="font-size:13px; color:var(--accent); font-weight:600">Öppna live →</a>` : ""}
-      </div>
-      <div style="margin:6px 0; font-size:12px; line-height:2">${trail}</div>
-      <div class="muted" style="margin:0 0 8px; font-size:13px">${esc(STAGE_HELP[p.stage] || "")}</div>
-      <div class="row" style="gap:8px">
-        <input type="text" data-pipenext="${p.id}" value="${esc(p.next_action || "")}" placeholder="Nästa åtgärd…" style="font-size:13px" />
-        <button data-pipesave="${p.id}" style="flex:0 0 auto">Spara</button>
-      </div>
-    </div>`;
-  }).join("");
-  el.querySelectorAll("button[data-pipeadv]").forEach(b => b.onclick = async () => {
-    const { error } = await sb.from("agent_pipeline")
-      .update({ stage: b.dataset.next, updated_at: new Date().toISOString() }).eq("id", b.dataset.pipeadv);
-    toast(error ? ("Fel: " + error.message) : `Flyttad till ${b.dataset.next}.`);
-    loadPipeline();
-  });
-  el.querySelectorAll("button[data-pipebpread]").forEach(b => b.onclick = () =>
-    openReportByPath(b.dataset.pipebpread));
-
-  el.querySelectorAll("button[data-pipeblueprint]").forEach(b => b.onclick = async () => {
-    const card = data.find(x => x.id === b.dataset.pipeblueprint);
-    if (!card) return;
-    b.disabled = true;
-    let sig = null;
-    if (card.signal_id) {
-      const r = await sb.from("agent_signals").select("*").eq("id", card.signal_id).maybeSingle();
-      sig = r.data || null;
-    }
-    const path = blueprintPathFor(card);
-    const { data: task, error } = await sb.from("agent_tasks")
-      .insert({ goal: blueprintGoal(card, sig), status: "pending" }).select("id").single();
-    if (error) { b.disabled = false; toast("Fel: " + error.message); return; }
-    await sb.from("agent_pipeline").update({
-      blueprint_path: path, blueprint_task_id: task.id, stage: "blueprint",
-      next_action: "Läs blueprinten och köa bygget om den håller",
-      updated_at: new Date().toISOString(),
-    }).eq("id", card.id);
-    toast("Blueprint köad — workern skriver den härnäst.");
-    loadPipeline(); loadTasks();
-  });
-
-  el.querySelectorAll("button[data-pipebuild]").forEach(b => b.onclick = async () => {
-    const card = data.find(x => x.id === b.dataset.pipebuild);
-    if (!card) return;
-    if (!confirm("Köa bygguppdraget?\n\nAgenten skriver kod under products/ enligt blueprinten. Den deployar inget, skapar inga konton och committar inte — du granskar efteråt.\n\nLäs blueprinten först om du inte gjort det.")) return;
-    b.disabled = true;
-    const { data: task, error } = await sb.from("agent_tasks")
-      .insert({ goal: buildGoal(card), status: "pending" }).select("id").single();
-    if (error) { b.disabled = false; toast("Fel: " + error.message); return; }
-    await sb.from("agent_pipeline").update({
-      build_task_id: task.id, stage: "bygge",
-      next_action: "Granska koden under products/ när bygget är klart",
-      updated_at: new Date().toISOString(),
-    }).eq("id", card.id);
-    toast("Bygguppdrag köat — kortet står nu på bygge.");
-    loadPipeline(); loadTasks();
-  });
-
-  el.querySelectorAll("button[data-pipeback]").forEach(b => b.onclick = async () => {
-    const { error } = await sb.from("agent_pipeline")
-      .update({ stage: b.dataset.prev, updated_at: new Date().toISOString() }).eq("id", b.dataset.pipeback);
-    toast(error ? ("Fel: " + error.message) : `Flyttad tillbaka till ${b.dataset.prev}.`);
-    loadPipeline();
-  });
-  el.querySelectorAll("button[data-pipesave]").forEach(b => b.onclick = async () => {
-    const input = el.querySelector(`input[data-pipenext="${b.dataset.pipesave}"]`);
-    const { error } = await sb.from("agent_pipeline")
-      .update({ next_action: input.value, updated_at: new Date().toISOString() }).eq("id", b.dataset.pipesave);
-    toast(error ? ("Fel: " + error.message) : "Nästa åtgärd sparad.");
-  });
-  el.querySelectorAll("button[data-pipedel]").forEach(b => b.onclick = async () => {
-    if (!confirm("Ta bort kortet permanent?")) return;
-    const { error } = await sb.from("agent_pipeline").delete().eq("id", b.dataset.pipedel);
-    toast(error ? ("Fel: " + error.message) : "Kort borttaget.");
-    loadPipeline();
-  });
-}
-
-// ---- "Att göra nu": what needs the owner, plus system self-diagnosis ----
 async function loadAttention() {
   const el = $("attentionBody");
   try {
     const count = (q) => q.then(r => r.count ?? 0).catch(() => 0);
-    const [approvals, skills, signals, pendingTasks, decisions, workersRes, waitingRes] = await Promise.all([
+    const [approvals, skills, signals, pendingTasks, workersRes, waitingRes] = await Promise.all([
       count(sb.from("agent_approvals").select("id", { count: "exact", head: true }).eq("status", "pending")),
       count(sb.from("agent_skills").select("id", { count: "exact", head: true }).eq("status", "proposed")),
       count(sb.from("agent_signals").select("id", { count: "exact", head: true }).eq("decision", "pending").neq("verdict", "SKIP")),
       count(sb.from("agent_tasks").select("id", { count: "exact", head: true }).in("status", ["pending", "claimed"])),
-      count(sb.from("agent_decisions").select("id", { count: "exact", head: true }).eq("status", "öppet")),
       sb.from("agent_workers").select("name, enabled, last_seen_at"),
       sb.rpc("schedules_waiting_for_worker"),
     ]);
@@ -927,7 +694,6 @@ async function loadAttention() {
 
     // What needs a decision from the owner.
     const needs = [];
-    if (decisions) needs.push(`<a href="#card-decisions" style="color:var(--accent)"><b>${decisions}</b> öppna beslut</a>`);
     if (approvals) needs.push(`<a href="#card-approvals" style="color:var(--accent)"><b>${approvals}</b> godkännande${approvals > 1 ? "n" : ""}</a>`);
     if (skills) needs.push(`<a href="#card-skills" style="color:var(--accent)"><b>${skills}</b> skill-förslag</a>`);
     if (signals) needs.push(`<a href="#card-signals" style="color:var(--accent)"><b>${signals}</b> obedömda fynd</a>`);
@@ -1035,9 +801,8 @@ async function askAboutSignal(sig) {
 
 async function loadQuestions() {
   const el = $("questions");
-  const [qRes, pRes, rRes] = await Promise.all([
+  const [qRes, rRes] = await Promise.all([
     sb.from("agent_questions").select("*").order("created_at", { ascending: false }).limit(15),
-    sb.from("agent_pipeline").select("id, name, blueprint_path").order("updated_at", { ascending: false }).limit(30),
     sb.from("agent_reports").select("path, title").order("updated_at", { ascending: false }).limit(30),
   ]);
 
@@ -1045,9 +810,6 @@ async function loadQuestions() {
   const sel = $("qContext");
   if (sel && !sel.dataset.filled) {
     const opts = [`<option value="">Allmän fråga om projektet</option>`];
-    for (const p of pRes.data || []) {
-      if (p.blueprint_path) opts.push(`<option value="${esc(p.blueprint_path)}">Blueprint: ${esc(p.name)}</option>`);
-    }
     for (const r of rRes.data || []) {
       opts.push(`<option value="${esc(r.path)}">Rapport: ${esc(r.title || r.path)}</option>`);
     }
@@ -1583,143 +1345,6 @@ $("liveStop").onclick = async () => {
   loadLive(); loadTasks();
 };
 
-// ---------- Beslut (Beslutsaccelerator v1 — dogfoodad på ägaren) ----------
-
-function ageText(fromIso, toIso) {
-  const ms = (toIso ? new Date(toIso) : new Date()) - new Date(fromIso);
-  const min = Math.max(1, Math.round(ms / 60000));
-  if (min < 60) return `${min} min`;
-  const h = Math.round(min / 60);
-  if (h < 48) return `${h} tim`;
-  return `${Math.round(h / 24)} dagar`;
-}
-
-function decisionGoal(question) {
-  return `[TEXTLÄGE] Beslutsacceleratorn: ägaren skjuter på ett beslut och vill avgöra det NU, inte samla mer underlag.
-
-BESLUTET: ${question}
-
-Detta är ett SVARSUPPDRAG. Ändra ingenting, skriv inga filer, registrera inga fynd, föreslå inga skills, posta ingenting. Behöver du fakta: läs docs/ med read_file eller en källa med fetch_url — men högst ett par uppslag. Ett 80-procentigt underlag i dag slår ett perfekt nästa vecka.
-
-Svara på svenska i EXAKT detta format, max 10 rader totalt:
-REKOMMENDATION: <ett rakt ja/nej/val + en mening varför>
-STARKASTE MOTARGUMENTET: <det ärliga skälet att välja tvärtom — inte en formalitet>
-RISK OM FEL: <vad det kostar om rekommendationen är fel, och hur lätt det går att backa>
-GÖR INOM 10 MINUTER: <den minsta konkreta handling som verkställer beslutet>
-
-Ingen inledning, inga andra rubriker. Är beslutet för vagt för att avgöras: säg det i REKOMMENDATION och formulera om till det beslut som FAKTISKT går att fatta.
-
-Avsluta med finish_task där summary ÄR hela svaret.`;
-}
-
-async function addDecision(withZeus) {
-  const box = $("decText");
-  const question = (box.value || "").trim();
-  if (!question) { toast("Skriv beslutet först — en mening räcker."); return; }
-  let taskId = null;
-  if (withZeus) {
-    const { data: task, error } = await sb.from("agent_tasks")
-      .insert({ goal: decisionGoal(question), status: "pending" }).select("id").single();
-    if (error) { toast("Fel: " + error.message); return; }
-    taskId = task.id;
-  }
-  const { error: dErr } = await sb.from("agent_decisions")
-    .insert({ question, task_id: taskId });
-  if (dErr) { toast("Fel: " + dErr.message); return; }
-  box.value = "";
-  toast(withZeus ? "Loggat — Zeus pressar beslutet nu." : "Beslutet loggat. Klockan går.");
-  loadDecisions(); if (withZeus) loadTasks();
-}
-
-async function loadDecisions() {
-  const el = $("decisions");
-  const { data, error } = await sb.from("agent_decisions")
-    .select("*").order("created_at", { ascending: false }).limit(25);
-  if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
-  const rows = data || [];
-  if (!rows.length) { el.innerHTML = `<span class="muted">Inga beslut loggade än. Vad skjuter du på just nu?</span>`; return; }
-
-  const taskIds = rows.map(r => r.task_id).filter(Boolean);
-  let tasks = [];
-  if (taskIds.length) {
-    const t = await sb.from("agent_tasks").select("id, status, result").in("id", taskIds);
-    tasks = t.data || [];
-  }
-  const byId = Object.fromEntries(tasks.map(t => [t.id, t]));
-
-  const zeusBlock = (d) => {
-    if (!d.task_id) return "";
-    const t = byId[d.task_id];
-    if (t && t.result) return `<div style="white-space:pre-wrap; font-size:13px; margin-top:6px; border-left:3px solid var(--accent); padding-left:10px">${esc(t.result)}</div>`;
-    if (t && ["pending", "claimed", "running", "waiting_approval"].includes(t.status))
-      return `<div class="muted" style="font-size:13px; margin-top:6px">Zeus pressar beslutet… (kräver att workern är igång)</div>`;
-    return `<div class="muted" style="font-size:13px; margin-top:6px">Pressningen gick inte igenom — logga om med Pressa-knappen om du vill ha den.</div>`;
-  };
-
-  const open = rows.filter(d => d.status === "öppet");
-  const closed = rows.filter(d => d.status !== "öppet");
-
-  const openHtml = open.map(d => `<div class="card" style="margin:0 0 10px; background:var(--bg)">
-    <div class="row" style="justify-content:space-between; align-items:flex-start; gap:10px">
-      <b style="min-width:0">${esc(d.question)}</b>
-      <span class="chip st-running" style="flex:0 0 auto" title="Så länge har beslutet väntat">⏱ ${ageText(d.created_at)}</span>
-    </div>
-    ${zeusBlock(d)}
-    <div class="row" style="margin-top:8px; flex-wrap:wrap">
-      <button data-decdone="${d.id}" class="primary">Beslutat</button>
-      <button data-decpark="${d.id}">Parkerat</button>
-      <button data-decdel="${d.id}" class="danger" style="font-size:13px">Ta bort</button>
-    </div>
-  </div>`).join("");
-
-  const closedHtml = closed.length ? `<details style="margin-top:6px">
-    <summary class="muted" style="cursor:pointer">Avgjorda (${closed.length})</summary>
-    <div style="margin-top:8px">${closed.map(d => `<div style="border-top:1px solid var(--border); padding:8px 0; font-size:13px">
-      <span class="chip ${d.status === "beslutat" ? "st-completed" : "st-cancelled"}">${esc(d.status)}</span>
-      <b>${esc(d.question)}</b>
-      <span class="muted">· på ${ageText(d.created_at, d.decided_at)}</span>
-      ${d.outcome ? `<div class="muted" style="margin-top:2px">→ ${esc(d.outcome)}</div>` : ""}
-      ${d.status === "parkerat" ? `<button data-decreopen="${d.id}" style="font-size:12px; padding:3px 8px; margin-top:4px">Öppna igen</button>` : ""}
-    </div>`).join("")}</div>
-  </details>` : "";
-
-  el.innerHTML = (openHtml || `<span class="muted">Inga öppna beslut — bra läge.</span>`) + closedHtml;
-
-  el.querySelectorAll("button[data-decdone]").forEach(b => b.onclick = async () => {
-    const outcome = (prompt("Vad beslutade du? En mening.") || "").trim();
-    if (!outcome) return;
-    const { error } = await sb.from("agent_decisions")
-      .update({ status: "beslutat", outcome, decided_at: new Date().toISOString() }).eq("id", b.dataset.decdone);
-    toast(error ? ("Fel: " + error.message) : "Beslutat. Nästa.");
-    loadDecisions();
-  });
-  el.querySelectorAll("button[data-decpark]").forEach(b => b.onclick = async () => {
-    const outcome = (prompt("Vad SAKNAS för att kunna besluta? (Var ärlig — 'mer research' är oftast en flykt.)") || "").trim();
-    if (!outcome) return;
-    const { error } = await sb.from("agent_decisions")
-      .update({ status: "parkerat", outcome, decided_at: new Date().toISOString() }).eq("id", b.dataset.decpark);
-    toast(error ? ("Fel: " + error.message) : "Parkerat — med namngivet villkor.");
-    loadDecisions();
-  });
-  el.querySelectorAll("button[data-decreopen]").forEach(b => b.onclick = async () => {
-    const { error } = await sb.from("agent_decisions")
-      .update({ status: "öppet", outcome: null, decided_at: null }).eq("id", b.dataset.decreopen);
-    toast(error ? ("Fel: " + error.message) : "Öppnat igen — klockan går.");
-    loadDecisions();
-  });
-  el.querySelectorAll("button[data-decdel]").forEach(b => b.onclick = async () => {
-    const { error } = await sb.from("agent_decisions").delete().eq("id", b.dataset.decdel);
-    toast(error ? ("Fel: " + error.message) : "Borttaget.");
-    loadDecisions();
-  });
-}
-
-$("decAdd").onclick = () => addDecision(true);
-$("decAddPlain").onclick = () => addDecision(false);
-$("decText").addEventListener("keydown", e => {
-  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") addDecision(true);
-});
-
 // ---------- Irritationsintag (fynd från ägarens eget liv) ----------
 
 function irritationGoal(text) {
@@ -1850,20 +1475,33 @@ async function loadSignals() {
     toast(error ? ("Fel: " + error.message) : msg);
     loadSignals();
   };
-  // Approving a BUILD has a consequence: the find becomes a pipeline card.
+  // Approving a BUILD has a consequence: the find enters the board's idea
+  // funnel, so the next board cycle weighs it against everything else and
+  // decides whether it earns one of the open project slots. (It used to
+  // create a card on the separate pipeline board; that board was retired
+  // 2026-10-10 so there is ONE portfolio, not two.)
   el.querySelectorAll("button[data-sigapprove]").forEach(b => b.onclick = async () => {
     const sig = data.find(x => x.id === b.dataset.sigapprove);
-    await decide(b.dataset.sigapprove, "approved", "Fynd godkänt — pipeline-kort skapat.");
+    await decide(b.dataset.sigapprove, "approved", "Fynd godkänt — ligger nu i styrelsens idétratt.");
     if (sig) {
-      const { error } = await sb.from("agent_pipeline").insert({
+      const facts = [
+        sig.prob_build != null ? `${sig.prob_build} % byggbart` : null,
+        sig.effort ? `effort ${sig.effort}` : null,
+        sig.potential ? `potential ${sig.potential}` : null,
+        sig.edge ? `edge: ${sig.edge}` : "ingen edge angiven av scouten",
+        sig.report_path ? `rapport: ${sig.report_path}` : null,
+      ].filter(Boolean).join(" · ");
+      const { error } = await sb.from("board_ideas").insert({
         name: sig.topic,
-        stage: "godkänd",
-        signal_id: sig.id,
-        report_path: sig.report_path || null,
-        next_action: "Skriv/granska blueprint och köa bygguppdraget",
+        thesis: sig.summary || null,
+        // No score: buildability is not the same thing as how good the idea
+        // is. The board scores it at the next cycle.
+        motivation: `Godkänt av ägaren ur Fynd ${new Date().toLocaleDateString("sv-SE")}. ${facts}`,
+        effort: sig.effort || null,
+        status: "tratten",
       });
-      if (error) toast("Pipeline-fel: " + error.message);
-      loadPipeline();
+      if (error) toast("Kunde inte lägga i idétratten: " + error.message);
+      loadPortfolio();
     }
   });
   el.querySelectorAll("button[data-sigdismiss]").forEach(b => b.onclick = () => decide(b.dataset.sigdismiss, "dismissed", "Fynd avfärdat."));

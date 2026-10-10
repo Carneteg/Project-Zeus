@@ -55,7 +55,7 @@ Zeus PC-browser, rapportsynk till admin.
 **Bygg härnäst:**
 1. **YouTube Data API** i scouten (metadata + transkript = "titta på" video).
    Kräver ägarens nyckel i .env. → mönster för Reddit/PH/GitHub-token sen.
-2. **Produkttelemetri:** när Nightfall Hollow är publicerat — daglig läsning
+2. **Produkttelemetri:** när en produkt säljer — daglig läsning
    av Roblox-statistik (spelare, sessionstid, retention) till en rapport.
    Egen tabell: `agent_metrics(product, metric, value, observed_at)`.
 3. **Kostnadstelemetri:** tokens/kr per uppdrag → kolumn på agent_tasks,
@@ -140,7 +140,7 @@ strategi-noten minst en gång har fått ägaren att BYTA spår med gott utfall
 *Från verktygslåda till verkstad: Jarvis driver hela byggen.*
 
 **Bygg:**
-1. **Pipeline-tavla** i admin: `agent_pipeline(id, name, stage, blueprint_ref,
+1. ~~**Pipeline-tavla** i admin~~ — **AVVECKLAD 2026-10-10**, ersatt av styrelsens portfölj med faser och trafikljus. Ursprunglig skiss: `agent_pipeline(id, name, stage, blueprint_ref,
    next_action, updated_at)` — stage: idé → blueprint → godkänd → bygge →
    test → redo → skeppad → säljer. BUILD-verdicts kan lyftas in med ett klick.
 2. **MVP-byggare:** godkänd blueprint → långlöpande bygguppdrag: Zeus kodar

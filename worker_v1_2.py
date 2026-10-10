@@ -963,7 +963,7 @@ def print_settings_banner():
         else:
             print("write_file utan godkännande: INGEN — varje filskrivning "
                   "kräver ditt godkännande.")
-            print("  Sätt WRITE_ALLOWLIST=games/,docs/ i .env för att slippa det.")
+            print("  Sätt WRITE_ALLOWLIST=docs/,products/ i .env för att slippa det.")
         print(
             f"run_shell utan godkännande: {len(shells)} kommandon "
             f"({'egen lista i .env' if custom_shell else 'inbyggd standardlista'})."

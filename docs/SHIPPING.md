@@ -28,7 +28,11 @@ till main — exakt samma mekanism som admin-panelen använder.
    aktivt lyfter det för en produkt som ska hittas — dogfooding-läge som
    standard.
 
-## Pipelinens steg, uppdaterade betydelser
+## Faserna, uppdaterade betydelser
+
+*Faserna hör sedan 2026-10-10 till styrelsens portfölj (`board_projects`:
+Idé → Validering → Bygge → Lansering → Intäkt → Skala). Den separata
+pipeline-tavlan är avvecklad.*
 
 - **redo** = testat lokalt, klart att läggas på kajen.
 - **skeppad** = filer finns under `ship/<slug>/` och sidan svarar på sin
