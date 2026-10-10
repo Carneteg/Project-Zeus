@@ -2,7 +2,7 @@
 
 Project Zeus is the project's name (formerly DesktopAgent). The frozen v1.0 files in `archive/v1.0-v1.1/` keep their internal DesktopAgent naming.
 
-This is a PRIVATE project. Never copy any of its content into a public repository (Carneteg/cc-dashboard is public).
+This is a PRIVATE project. Never copy any of its content into a public repository, and never into another project's repository.
 
 ## Mandatory improvement loop
 

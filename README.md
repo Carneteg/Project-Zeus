@@ -5,8 +5,7 @@ styrelse (Board OS) som sköter portföljen själv, med ägarens klick kvar på
 allt som lämnar maskinen, binder honom eller rör pengar.
 
 **Privat projekt. Publicera inget härifrån, forka inte publikt, dela aldrig
-nycklar eller skärmdumpar.** (`Carneteg/cc-dashboard` är publikt — inget
-innehåll härifrån får hamna där.)
+nycklar.** Inget innehåll härifrån får hamna i ett publikt repo.
 
 ## De tre lagren
 

@@ -95,40 +95,6 @@ SENSITIVE_DOCUMENT_MARKERS = (
     "password",
 )
 
-# Terminal / console window titles. Typing shell commands INTO one of these
-# windows would bypass the run_shell gate entirely (arbitrary execution with
-# no approval). So type_text into a terminal window is BLOCKED — the agent
-# must use run_shell, which is gated. (Found in the first live install run,
-# 2026-08-22: the agent typed a command into PowerShell instead of run_shell.)
-TERMINAL_WINDOW_MARKERS = (
-    "powershell",
-    "command prompt",
-    "kommandotolk",
-    "cmd.exe",
-    "windows terminal",
-    "terminal",
-    "conhost",
-    "git bash",
-    "bash",
-    "wsl",
-    "ubuntu",
-    "konsole",
-    "iterm",
-    "xterm",
-    "project zeus worker",  # the worker's own console
-)
-
-# Source-code / project files that must not be edited by the agent.
-PROTECTED_SOURCE_MARKERS = (
-    "desktop_agent_",
-    "project_zeus",
-    "worker_v1",
-    "browser_controller",
-    "safety_v2",
-    "safety.py",
-    ".py",
-)
-
 # The agent's OWN core source. write_file to any of these is BLOCKED so the
 # agent can never modify the code that runs and gates it (self-modification /
 # disabling its own safety). Unlike PROTECTED_SOURCE_MARKERS this omits the
@@ -200,17 +166,15 @@ HIGH_IMPACT_TARGET_MARKERS = (
 
 # Actions that submit / activate something (as opposed to observing or
 # filling a field without committing it).
+
+
 SUBMIT_ACTIONS = {
     "browser_press",
     "browser_click",
-    "click_control",
-    "press_key",
-    "click",
 }
 
 INPUT_ACTIONS = {
     "browser_fill",
-    "type_text",
 }
 
 # ---- Shell / terminal access -------------------------------------------
@@ -310,7 +274,6 @@ def _context_text(context):
         str(context.get("browser_url") or ""),
         str(context.get("browser_title") or ""),
         str(context.get("page_excerpt") or ""),
-        str(context.get("active_window") or ""),
     ]
 
     return " | ".join(parts)
@@ -396,46 +359,6 @@ def classify_action_v2(action, args, context):
             )
         return (GREEN, "Read-only fetch of a public web page.")
 
-    if action == "mcp_tools":
-        return (GREEN, "Listing the owner's registered MCP data sources.")
-
-    if action == "mcp_call":
-        # The handler resolves the server strictly from the owner's registry
-        # (the model can never supply a URL), so the gate's job is the TOOL:
-        # read-shaped names run freely, write-shaped names wait for the
-        # owner, and secret-fishing arguments are never allowed.
-        tool = str((args or {}).get("tool") or "").lower()
-        arg_text = json.dumps((args or {}).get("arguments") or {},
-                              ensure_ascii=False).lower()
-        secret_hit = _contains_any(tool + " " + arg_text, SHELL_BLOCKED_MARKERS)
-        if secret_hit:
-            return (
-                BLOCKED,
-                f"MCP call references secrets (marker: '{secret_hit}').",
-            )
-        tokens = set(re.split(r"[^a-z0-9]+", tool))
-        write_markers = {
-            "create", "update", "delete", "write", "send", "post", "put",
-            "remove", "execute", "run", "merge", "push", "upload", "insert",
-            "add", "comment", "publish", "transfer", "pay", "buy", "deploy",
-            "approve", "modify", "edit", "set", "patch",
-        }
-        hit = tokens & write_markers
-        if hit:
-            return (
-                RED,
-                f"MCP tool name looks like it changes state "
-                f"('{sorted(hit)[0]}') — requires approval.",
-            )
-        return (GREEN, "Read-shaped MCP tool on a registered server.")
-
-    if action == "youtube_lookup":
-        # Read-only query against the YouTube Data API. The tool builds the
-        # request itself from a search string or a video id and reads the
-        # key from the owner's .env — the model never sees, sends or can
-        # redirect the credential, so there is nothing here to approve.
-        return (GREEN, "Read-only YouTube metadata lookup.")
-
     if action.startswith("board_"):
         # Writes to OUR OWN control plane: portfolio, decision log, owner
         # queue, dispatch, ideas, revenue. Nothing here leaves the machine
@@ -443,13 +366,6 @@ def classify_action_v2(action, args, context):
         # owner's queue, and the hard caps are database triggers the agent
         # cannot reach. Outward actions keep their own classification.
         return (GREEN, "Board bookkeeping on our own control plane.")
-
-    if action == "instagram_lookup":
-        # Same shape as youtube_lookup: read-only Business Discovery query
-        # against the official Meta Graph API, aimed at a fixed endpoint the
-        # tool builds itself from a username. Token and account id come from
-        # the owner's .env and never pass through the model.
-        return (GREEN, "Read-only Instagram audience lookup.")
 
     if action in ("read_file", "write_file"):
         path = str((args or {}).get("path") or "")
@@ -491,42 +407,9 @@ def classify_action_v2(action, args, context):
     surroundings = _context_text(context)
 
     if action in INPUT_ACTIONS:
-        active_window = str((context or {}).get("active_window") or "")
-
-        # Never type into a terminal/console window — that bypasses the
-        # run_shell gate. Force the agent to use run_shell instead.
-        terminal_hit = _contains_any(
-            active_window, TERMINAL_WINDOW_MARKERS
-        )
-        if terminal_hit:
-            return (
-                BLOCKED,
-                "Refusing to type into a terminal window "
-                f"(marker: '{terminal_hit}'); run shell commands via the "
-                "gated run_shell tool instead of typing into a console."
-            )
-
-        # Never type into a window that IS a secrets file or source file.
-        secret_doc_hit = _contains_any(
-            active_window, SENSITIVE_DOCUMENT_MARKERS
-        )
-        if secret_doc_hit:
-            return (
-                BLOCKED,
-                "Refusing to type into a secrets-bearing document "
-                f"(window marker: '{secret_doc_hit}')."
-            )
-
-        source_doc_hit = _contains_any(
-            active_window, PROTECTED_SOURCE_MARKERS
-        )
-        if source_doc_hit:
-            return (
-                BLOCKED,
-                "Refusing to type into a protected source-code document "
-                f"(window marker: '{source_doc_hit}')."
-            )
-
+        # Only browser_fill remains. There is no desktop and no typing into
+        # windows, so the old terminal/secrets-document checks have nothing
+        # left to guard — the credential check is the one that still matters.
         credential_hit = (
             _contains_any(target, CREDENTIAL_FIELD_MARKERS)
             or _contains_any(surroundings, CREDENTIAL_FIELD_MARKERS)

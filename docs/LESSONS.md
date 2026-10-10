@@ -12,7 +12,7 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 
 ## Security & privacy (binding)
 
-- This project is private. Never put any of its content in `Carneteg/cc-dashboard` or any other public repo — cc-dashboard is PUBLIC. (2026-08-22)
+- This project is private. Never put any of its content in a public repo, and never in another project of the owner's — Zeus work stays in `Carneteg/project-zeus` and its own Supabase project (`zxxxmxrhvhxpvgqebqhb`). Nothing else is in scope, whatever else happens to be attached to a session. (2026-08-22, generalised 2026-10-10 at the owner's request)
 - Secrets (OpenAI key, Supabase service role key) live only in environment variables on the Windows PC. Never in code, never committed, never in a frontend. If a key is ever committed: rotate immediately — removing the file later does not remove it from git history. (2026-08-22)
 - `screenshots/`, `logs/`, `browser-profile/` are git-ignored and must never be committed or uploaded to Supabase. Screenshots capture whatever is on screen. (2026-08-22)
 - Supabase posture: RLS on with zero policies (deny-by-default); `claim_next_task` execute revoked from public/anon/authenticated, granted to service_role only; `search_path` pinned on the security definer function. Run `get_advisors` (security) after every DDL change — it caught the publicly-callable RPC. (2026-08-22)

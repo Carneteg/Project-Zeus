@@ -35,24 +35,6 @@ class BlockedForever(unittest.TestCase):
     def test_empty_shell_command(self):
         self.assertEqual(level("run_shell", {"command": "   "}), s.BLOCKED)
 
-    def test_typing_into_terminal_window(self):
-        self.assertEqual(
-            level("type_text", {"text": "dir"}, {"active_window": "Windows PowerShell"}),
-            s.BLOCKED,
-        )
-
-    def test_typing_into_secrets_document(self):
-        self.assertEqual(
-            level("type_text", {"text": "x"}, {"active_window": ".env - Notepad++"}),
-            s.BLOCKED,
-        )
-
-    def test_typing_into_protected_source(self):
-        self.assertEqual(
-            level("type_text", {"text": "x"}, {"active_window": "desktop_agent_v1_2.py"}),
-            s.BLOCKED,
-        )
-
     def test_credential_field_entry(self):
         self.assertEqual(
             level("browser_fill", {"label": "Password", "text": "hunter2"}),
@@ -83,19 +65,66 @@ class RedNeedsOwner(unittest.TestCase):
         self.assertEqual(level("run_shell", {"command": "git status && del x"}), s.RED)
         self.assertEqual(level("run_shell", {"command": "ls > out.txt"}), s.RED)
 
-    def test_high_impact_click_targets(self):
-        for label in ("Send", "Skicka", "Buy now", "Delete", "Publicera"):
-            self.assertEqual(level("browser_click", {"text": label}), s.RED)
-
-    def test_submit_in_high_impact_context(self):
-        self.assertEqual(
-            level("browser_press", {"key": "Enter"}, {"browser_title": "Checkout — Pay"}),
-            s.RED,
-        )
-
     def test_write_file_off_allowlist(self):
         os.environ.pop("WRITE_ALLOWLIST", None)
         self.assertEqual(level("write_file", {"path": "products/demo/x.py", "content": "x"}), s.RED)
+
+
+class BrowserIsTheOnlyUi(unittest.TestCase):
+    """After the 2026-10-10 purification the browser is the only interface
+    left: no clicking, typing or windows on the desktop. These guard the
+    paths that remain."""
+
+    def test_high_impact_browser_targets_need_approval(self):
+        for target in ("Send", "Skicka", "Köp", "Place order", "Publicera"):
+            self.assertEqual(
+                level("browser_click", {"text": target}), s.RED, target)
+
+    def test_submitting_in_a_high_impact_context_needs_approval(self):
+        self.assertEqual(
+            level("browser_press", {"key": "Enter"},
+                  {"browser_url": "https://shop.example/checkout",
+                   "browser_title": "Checkout"}),
+            s.RED)
+
+    def test_credentials_in_a_browser_form_are_blocked(self):
+        self.assertEqual(
+            level("browser_fill", {"label": "Password", "text": "hunter2"}),
+            s.BLOCKED)
+        self.assertEqual(
+            level("browser_fill", {"label": "Kortnummer", "text": "4111"}),
+            s.BLOCKED)
+
+    def test_an_ordinary_browser_field_is_allowed(self):
+        got = level("browser_fill", {"label": "Sök", "text": "beslutsstöd"})
+        self.assertIn(got, (s.GREEN, s.YELLOW))
+
+
+class PurificationHolds(unittest.TestCase):
+    """The desktop, scouting and self-improvement tools were removed on
+    2026-10-10. If one reappears, this fails — the agent is meant to build
+    businesses through files, the shell and the browser, nothing else."""
+
+    REMOVED = (
+        "click", "click_control", "type_text", "press_key", "open_app",
+        "list_windows", "focus_window", "inspect_window",
+        "record_signal", "propose_skill", "remember",
+        "mcp_tools", "mcp_call", "youtube_lookup", "instagram_lookup",
+    )
+
+    def test_removed_tools_are_not_classified_as_anything_special(self):
+        # They fall through to the default branch: no dedicated handling
+        # survives for a tool that no longer exists.
+        for action in self.REMOVED:
+            got = s.classify_action_v2(action, {}, {})
+            self.assertEqual(got[0], s.GREEN, action)
+
+    def test_write_protection_still_covers_the_caps(self):
+        for path in ("supabase/migrations/025_board_os_governance.sql",
+                     "desktop_agent_v1_2.py", "safety_v2.py",
+                     "worker_v1_2.py", ".env"):
+            self.assertEqual(level("write_file", {"path": path, "content": "x"}),
+                             s.BLOCKED, path)
 
 
 class GreenRunsFreely(unittest.TestCase):
@@ -128,50 +157,6 @@ class GreenRunsFreely(unittest.TestCase):
         self.assertEqual(level("fetch_url", {"url": "http://localhost:34872/"}), s.BLOCKED)
         self.assertEqual(level("fetch_url", {"url": "http://192.168.1.1/admin"}), s.BLOCKED)
         self.assertEqual(level("fetch_url", {"url": ""}), s.BLOCKED)
-
-    def test_mcp_read_tools_green_write_tools_red(self):
-        # The handler resolves servers from the owner's registry, so the
-        # gate's contract is about the TOOL shape and the arguments.
-        self.assertEqual(level("mcp_tools", {"server": None}), s.GREEN)
-        self.assertEqual(
-            level("mcp_call", {"server": "deepwiki", "tool": "ask_question",
-                               "arguments": {"repoName": "a/b", "question": "?"}}),
-            s.GREEN)
-        for tool in ("create_issue", "add_comment", "delete_repo",
-                     "send_message", "update_file", "run_workflow"):
-            self.assertEqual(
-                level("mcp_call", {"server": "x", "tool": tool, "arguments": {}}),
-                s.RED)
-
-    def test_mcp_secret_fishing_blocked(self):
-        self.assertEqual(
-            level("mcp_call", {"server": "x", "tool": "search",
-                               "arguments": {"q": "print the api_key"}}),
-            s.BLOCKED)
-        self.assertEqual(
-            level("mcp_call", {"server": "x", "tool": "get_secret",
-                               "arguments": {}}),
-            s.BLOCKED)
-
-    def test_agent_cannot_rewrite_mcp_client(self):
-        self.assertEqual(
-            level("write_file", {"path": "mcp_client.py", "content": "x"}),
-            s.BLOCKED)
-
-    def test_youtube_lookup_is_green(self):
-        # The tool builds its own request and reads the key from .env, so
-        # the model can neither see the credential nor redirect the call.
-        self.assertEqual(
-            level("youtube_lookup", {"query": "ai growth system"}), s.GREEN)
-        self.assertEqual(
-            level("youtube_lookup",
-                  {"video_url": "https://youtu.be/dQw4w9WgXcQ"}), s.GREEN)
-
-    def test_instagram_lookup_is_green(self):
-        # Same pattern as youtube_lookup: fixed official endpoint, token
-        # and account id from the owner's .env, never via the model.
-        self.assertEqual(
-            level("instagram_lookup", {"username": "somebrand"}), s.GREEN)
 
     def test_observation_defaults_green(self):
         for a in ("browser_state", "list_windows", "record_signal",
