@@ -282,3 +282,28 @@ class StaleScheduleGuard(unittest.TestCase):
         hits = ([p for p in worker.STALE_PLACEHOLDERS if p in goal]
                 + [t for t in worker.REMOVED_TOOLS if t in goal])
         self.assertEqual(hits, [])
+
+
+class NoLiveSurfaceNamesARemovedTool(unittest.TestCase):
+    """Found 2026-10-10: the one remaining admin template (🏛️ Styrelsemöte)
+    told the agent to use youtube_lookup and instagram_lookup, which the
+    purification had just removed — and the worker's stale-guard rejects any
+    goal naming a removed tool. So the template would have been refused in
+    every one of its seven modes, and nobody would have seen it until the
+    first board meeting. Anything that BUILDS a goal must pass the guard."""
+
+    def _tokens(self):
+        return list(worker.STALE_PLACEHOLDERS) + list(worker.REMOVED_TOOLS)
+
+    def test_admin_page_builds_no_goal_that_the_guard_would_refuse(self):
+        html = (REPO / "admin" / "index.html").read_text(encoding="utf-8")
+        for token in self._tokens():
+            self.assertNotIn(token, html, f"admin/index.html names {token}")
+
+    def test_board_dispatch_templates_pass_the_guard(self):
+        for name, template in worker.BOARD_GOAL_TEMPLATES.items():
+            goal = template.format(name="Demo", slug="demo",
+                                   instruction="Kartlägg konkurrenterna")
+            goal += worker.BOARD_HARD_LINES
+            for token in self._tokens():
+                self.assertNotIn(token, goal, f"{name} names {token}")

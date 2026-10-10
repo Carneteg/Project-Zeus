@@ -888,9 +888,6 @@ def print_settings_banner():
         print(f"[warn] could not read gate settings: {e}")
 
 
-# Goal marker: tasks tagged [TEXTLÄGE] run WITHOUT screenshots — pure
-# cognition (research, brief, retro, lint) where vision adds cost but no
-# information. Rollback = remove the marker from the schedule's goal.
 # The 2026-10-10 purification removed the morning brief, the retro, the
 # synthesis, the scout, the knowledge lint and every desktop tool. Any
 # schedule still carrying their pre-digest placeholders, or asking for a
