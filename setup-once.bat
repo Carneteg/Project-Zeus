@@ -2,7 +2,6 @@
 REM Run this ONCE (double-click) to install everything the worker needs.
 cd /d "%~dp0"
 echo Installing Project Zeus worker dependencies...
-python -m pip install -r requirements.txt
 python -m pip install -r requirements-worker.txt
 echo.
 if not exist ".env" (

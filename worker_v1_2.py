@@ -99,6 +99,20 @@ def now_iso():
     return datetime.now(timezone.utc).isoformat()
 
 
+# The ONE Supabase project this code may talk to. The account holds several
+# projects and the service_role key is all-powerful, so a wrong URL in .env
+# must stop the worker, not merely print a warning. Changing project means
+# editing this constant, and worker_v1_* is in AGENT_CORE_MARKERS, so the
+# agent itself can never do it.
+ZEUS_SUPABASE_REF = "zxxxmxrhvhxpvgqebqhb"
+
+
+def check_project_ref(url):
+    """True only when `url` is exactly the Zeus project's API URL."""
+    ref = (url or "").replace("https://", "").split(".")[0]
+    return ref == ZEUS_SUPABASE_REF
+
+
 def get_client():
     url = os.environ.get("SUPABASE_URL", "").strip()
     key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
@@ -140,8 +154,14 @@ def get_client():
     print(f"Supabase project ref from URL: {ref}")
     print(f"Service key: type={key_type}, length={len(key)}, "
           f"starts={key[:6]}, ends={key[-4:]}")
-    if ref != "zxxxmxrhvhxpvgqebqhb":
-        print("WARNING: URL does not point at the desktop-agent project.")
+    if not check_project_ref(url):
+        print("-" * 50)
+        print("STARTAR INTE — SUPABASE_URL i .env pekar på ett annat "
+              "Supabase-projekt än Zeus.")
+        print("Det här programmet får bara köra mot Project Zeus. Rätta "
+              "SUPABASE_URL i .env (se .env.example) och starta igen.")
+        print("-" * 50)
+        sys.exit(1)
 
     return create_client(url, key)
 
@@ -896,7 +916,7 @@ def print_settings_banner():
 # be carried out, both of which cost money to discover.
 #
 # This guard exists because schedules live in the database and the owner's
-# cleanup migration (033) could not be applied while the Supabase write
+# cleanup (migration 032) could not delete the rows while the Supabase write
 # path was timing out. It is cheap and correct either way: once the stale
 # schedules are gone it simply never fires.
 STALE_PLACEHOLDERS = ("{{DAGSLÄGE}}", "{{VECKOLÄGE}}", "{{KÄLLOR}}",
@@ -918,8 +938,8 @@ def run_task(client, worker_id, task, timeout_seconds):
     if stale:
         reason = ("Uppdraget kommer från ett avvecklat schema eller en gammal "
                   "mall: det bygger på " + ", ".join(stale) + " som inte "
-                  "finns längre. Ta bort schemat i admin (eller kör "
-                  "migration 033). Inget kördes, inget kostade.")
+                  "finns längre. Schemat ska vara avstängt eller borta. "
+                  "Inget kördes, inget kostade.")
         print("  HOPPAR ÖVER:", reason)
         set_task_status(client, task_id, {
             "status": "failed", "error": reason, "completed_at": now_iso(),

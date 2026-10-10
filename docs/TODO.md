@@ -31,9 +31,15 @@ kan verifieras. Allt annat nedan är efterföljande.
 - [ ] **Nätverksåtkomst för Claude-sessionen** — claude.ai/code → molnikonen
   → Network access → Full. Utan den kan jag inte läsa vissa källor direkt;
   agenten på din PC kan.
-- [ ] **Kör migration 033** i Supabase SQL editor (`supabase/migrations/`).
-  Den tar bort de avvecklade schemana och tabellerna. Workern klarar sig
-  utan den — den vägrar stale uppdrag gratis — men databasen blir ren.
+- [ ] **Begränsa Supabase-kopplingen till Project Zeus** (claude.ai →
+  kopplingar). Ditt Supabase-konto har flera andra projekt som inte har med
+  Zeus att göra, och en koppling når alla. Workern vägrar redan fel projekt
+  och ett test bevakar repot, men kopplingen är den enda öppna vägen till ett
+  misstag. Kontrollera att alternativet att välja ett enda projekt finns.
+- [ ] **Slutför databasstädningen** (valfritt, i Supabase SQL editor). De
+  döda tabellerna är redan flyttade till ett dolt arkivschema och de gamla
+  schemana är avstängda, så inget stör. Raderna kan tas bort för gott med
+  två rader SQL — se `supabase/migrations/032_purification.sql`.
 
 ## Byggt men aldrig kört skarpt
 

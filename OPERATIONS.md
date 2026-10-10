@@ -1,80 +1,76 @@
 # Project Zeus — Operations & systems
 
-This documents every system Project Zeus uses, who changes what, and how to
-run it with as little terminal work as possible. Written so you (the owner)
-almost never touch PowerShell.
+Så fungerar driften och vem som gör vad. Skriven så att du (ägaren) nästan
+aldrig behöver röra PowerShell.
 
-## Who does what
+## Vem gör vad
 
-| System | What lives there | Who changes it |
+| System | Vad som bor där | Vem ändrar |
 |---|---|---|
-| **GitHub** (`Carneteg/Project-Zeus`, private) | All code, docs, migrations, admin frontend, lessons ledger | Claude, directly. You don't push code by hand. |
-| **Supabase** (project `zxxxmxrhvhxpvgqebqhb`, eu-north-1) | Database (tasks/workers/events/approvals), RLS, auth, the kill switch state | Claude applies migrations directly. You only sign in to view or add your login. |
-| **Vercel** (project `project-zeus-admin`) | The hosted admin web page | Claude deploys. (Optional: connect the GitHub repo once for auto-deploy — see below.) |
-| **Your Windows PC** | The **worker** that actually controls the computer | You: double-click `start-worker.bat`. This is the ONE thing that must run on your machine — the product controls *this* PC, so a process has to run *on* it. |
+| **GitHub** (`Carneteg/Project-Zeus`, privat) | All kod, dokument, migrationer, adminsidan, lärdomsliggaren | Claude, direkt. Du pushar inte kod för hand |
+| **Supabase** (projekt **Project Zeus**, ref `zxxxmxrhvhxpvgqebqhb`, Stockholm) | Databasen: uppdrag, händelser, godkännanden, schemaläggning, styrelsens portfölj, budgetliggare, intäktstrappa, Stripe-register, nödstoppet | Claude lägger migrationer. Du loggar bara in |
+| **Vercel** (`project-zeus-admin`, `project-zeus-ship`) | Adminsidan, och kajen där färdiga produkter blir publika | Auto-deploy vid varje push |
+| **Din Windows-PC** | **Workern**: kör agenten som arbetar med filer, terminal, webbläsare och webben | Du: dubbelklicka `start-worker.bat` |
 
-The only irreducible local step is **starting the worker**, because it drives
-your desktop. Everything else — code, database, hosting, docs — Claude does
-from the cloud. You never edit code or run migrations by hand.
+**Zeus rör bara ett Supabase-projekt.** Ditt Supabase-konto har flera andra
+projekt som inte har med Zeus att göra. Workern vägrar starta om
+`SUPABASE_URL` pekar på något annat än Project Zeus (`worker_v1_2.py`,
+konstanten `ZEUS_SUPABASE_REF`), och ett test kontrollerar att inget annat
+projekt-id förekommer i repot.
 
-## Fully hands-off setup (no terminal ever again)
+Det enda som måste ske lokalt är att **starta workern**: något måste köra på
+din dator för att nå filer, terminal och webbläsare. Allt annat — kod,
+databas, hosting — sköter Claude från molnet.
 
-1. **Auto-start the worker:** double-click `install-autostart.bat` once. From
-   then on the worker launches automatically (minimized) every time you log in
-   to Windows. You never touch `start-worker.bat` again. (Undo with
-   `uninstall-autostart.bat`.)
-2. **Auto-deploy the admin page:** connect the GitHub repo to Vercel once (see
-   "Vercel auto-deploy" below). After that, every code change Claude pushes
-   updates the site automatically — no manual deploys.
-3. **Everything else happens in the admin web page:** enqueue tasks, approve or
-   deny high-impact actions, and hit the kill switch. No SQL, no PowerShell.
+## Köra workern, utan kommandon
 
-After this one-time setup your daily flow is: open the admin page → type a
-goal → (approve anything risky) → watch it run. That's it.
+1. **En gång:** dubbelklicka `setup-once.bat` (installerar beroenden, skapar `.env`).
+2. **En gång:** öppna `.env` i Anteckningar, fyll i raderna och spara:
+   - `SUPABASE_URL` (redan ifylld — ändra den inte)
+   - `SUPABASE_SERVICE_ROLE_KEY` — Supabase → Project Settings → API Keys.
+     Den är hemlig: klistra aldrig in den i en chatt eller på GitHub
+   - `ANTHROPIC_API_KEY` — console.anthropic.com → API keys
+   - `STRIPE_KEY_REFRAIM_MAIN` — läsnyckeln för Refraim (se `docs/BOARD_OS.md`)
+3. **Varje gång du vill att agenten ska arbeta:** dubbelklicka `start-worker.bat`.
 
-## Running the worker with no commands
+**Hands-off:** dubbelklicka `install-autostart.bat` en gång, så startar
+workern av sig själv vid varje inloggning (ångra med `uninstall-autostart.bat`).
 
-1. **Once:** double-click `setup-once.bat` (installs dependencies, creates `.env`).
-2. **Once:** open `.env` in Notepad, paste your three keys, save:
-   - `SUPABASE_URL` (already filled in)
-   - `SUPABASE_SERVICE_ROLE_KEY` — Supabase dashboard → Project Settings → API Keys
-   - `OPENAI_API_KEY` — platform.openai.com → API keys
-3. **Every time you want the agent working:** double-click `start-worker.bat`.
+När workern startar skriver den vilken `.env` den läste och vilka variabel*namn*
+filen innehöll (aldrig värden), sin kodversion och raden `Förmågor: …`. Saknas
+den raden kör du gammal kod — kör `update.bat` och starta om.
 
-`.env` is git-ignored, so your keys stay on your PC and are never committed.
-No `set` commands, no typing keys into a black window.
+`.env` är git-ignorerad: nycklarna stannar på din PC och committas aldrig.
 
-## Using the admin page
+## Adminsidan
 
 URL: `https://project-zeus-admin.vercel.app`
 
-- Sign in with your email + password (create the user in Supabase →
-  Authentication → Users → Add user, Auto Confirm on).
-- Enqueue goals, approve/deny high-impact actions, and hit the kill switch —
-  all without SQL.
+- Logga in med e-post och lösenord (skapa användaren i Supabase →
+  Authentication → Users → Add user, Auto Confirm på).
+- **Portfölj:** styrelsens projekt, intäktstrappan, budgetmätaren, idétratten
+  och din beslutskö — det som väntar på ditt klick.
+- **Live:** när något körs ser du stegen och kan styra mitt i körningen.
+- **Godkännanden, scheman, uppdrag, rapporter** och nödstoppet.
 
-## Supabase auth setup (one time)
+## Supabase-inloggning (en gång)
 
-For login to work on the deployed URL: Supabase → Authentication → URL
-Configuration → set **Site URL** and add a **Redirect URL** =
-the Vercel URL above.
+Authentication → URL Configuration → sätt **Site URL** och lägg till en
+**Redirect URL** = adminsidans Vercel-adress.
 
-## Vercel auto-deploy (DONE)
+## Vercel
 
-The Vercel project `project-zeus-admin` is connected to `Carneteg/Project-Zeus`
-(branch `main`, Root Directory `admin`). Every push now redeploys the admin
-page automatically — no manual deploys.
+`project-zeus-admin` är kopplat till `Carneteg/Project-Zeus` (gren `main`,
+Root Directory `admin`). Varje push deployar om sidan. Root Directory måste
+vara `admin` *före* första deploy, annars 404:ar bas-URL:en.
 
-Note: Root Directory must be set to `admin` *before* the first deploy, or the
-base URL 404s and the page lives under `/admin/`. If that happens, set Root
-Directory to `admin` and Redeploy ("same source, latest Project Settings").
+## Säkerhet i korthet
 
-## Safety recap
-
-- Service-role key: only in your PC's `.env`. Never in the frontend, never committed.
-- Publishable key: safe in the frontend; RLS enforces that only your signed-in
-  account can read/write.
-- Kill switch (`agent_workers.enabled`): the admin page and SQL can both flip
-  it; the worker checks it between every step and aborts a running task.
-- Credentials (passwords, OTP, card numbers) are blocked by the safety gate —
-  never entered, never approvable remotely.
+- Service role-nyckeln finns bara i din PC:s `.env`. Aldrig i frontend, aldrig committad.
+- Publishable-nyckeln är säker i frontend; RLS gör att bara ditt konto kan läsa/skriva.
+- Nödstoppet (`agent_workers.enabled`) kan slås av i adminsidan eller med SQL;
+  workern kontrollerar det mellan varje steg och avbryter ett pågående uppdrag.
+- Lösenord, engångskoder och kortnummer blockeras av säkerhetsgrinden —
+  de matas aldrig in och går inte att godkänna på distans.
+- Taken (10 projekt, 500 kr per köp, 2 000 kr per månad, 12 uppdrag per dag)
+  ligger som databasspärrar som styrelsen inte kommer åt.

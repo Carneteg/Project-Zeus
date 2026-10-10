@@ -1,5 +1,10 @@
-# Dependencies for worker_v1_2.py (which imports desktop_agent_v1_2).
-# Kept separate from requirements.txt (the frozen v1.0 agent environment)
-# so the verified agent install is never touched by worker changes.
+# Everything Project Zeus needs on the PC — the complete list.
+#
+# Since the 2026-10-10 purification the agent works through files, the shell,
+# a browser and the web, so the desktop-automation packages (pyautogui,
+# pywinauto, mss, pyperclip) and the OpenAI client from the old v1.0
+# environment are gone. That environment is archived at
+# archive/v1.0-v1.1/requirements.txt, pins and all, for reference.
 supabase>=2.6,<3
 anthropic>=1.0,<2
+playwright>=1.40,<2

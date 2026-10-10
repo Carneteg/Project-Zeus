@@ -7,7 +7,7 @@ echo Updating to latest code (git pull)...
 git checkout -- . 2>nul
 git pull
 echo.
-python -c "import anthropic" >nul 2>&1
+python -c "import anthropic, supabase, playwright" >nul 2>&1
 if errorlevel 1 (
   echo Installing new/updated dependencies...
   python -m pip install -r requirements-worker.txt
