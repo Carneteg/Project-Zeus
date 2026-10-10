@@ -51,6 +51,13 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 
 - A loader that fails silently costs a debugging round: `load_dotenv` returned quietly when `.env` was missing, so a misnamed `.env.txt` (Notepad's default on Windows) looked identical to a perfect load. It now prints the path it tried and the variable NAMES it loaded — never a value — and `get_client` names exactly which rows are missing. Startup diagnostics must distinguish "not found" from "found but incomplete". (2026-09-16)
 
+## Renodlingen (binding, 2026-10-10)
+
+- The project is exactly this: **agents create a business, follow the budget, maximise profit.** Anything that does not serve it was removed on the owner's instruction — desktop control and screenshots, the scout and its source registry, memory, the skills channel, the MCP client, YouTube/Instagram lookups, email notifications, nine admin templates and six admin cards. Agent 34 -> 19 tools, 2801 -> 1488 lines; worker 1614 -> 1103; admin 2058 -> 1431. Before adding anything back, say which of the three it serves. (2026-10-10)
+- The desktop hands were removed AFTER flagging that the owner had insisted on them three weeks earlier; he confirmed. Never silently reverse a standing instruction because a newer one implies it — name the conflict and let him decide. (2026-10-10)
+- A deleted feature can still fire: schedules live in the database. `worker_v1_2.py` therefore fails any task carrying a retired placeholder or naming a removed tool, for free, before the model is called. Removing code is only half of removing a feature. (2026-10-10)
+- Cutting code by text anchors broke three things my own grep did not see: a handler for a deleted element (`$("qAsk").onclick`) that would have thrown at page load and killed the whole admin, a card whose `<div>` had no `id` (Rapporter) swallowed by a neighbouring cut, and `MONTH_START` which the economy maths needed. Lesson: after structural deletion, verify that every `$("id")` resolves and run the render tests — a parse check is not enough. (2026-10-10)
+
 ## Honesty rule (binding)
 
 - Do NOT default to "great idea!". Be the verifier: name the real downside, the ToS/ban risk, the security blast radius, and the cheaper/safer alternative BEFORE building. The user explicitly asked for this (2026-08-22) after noticing over-agreeableness. Agreeing to a risky ask without flagging it is a failure, not helpfulness.

@@ -891,15 +891,24 @@ def print_settings_banner():
 # Goal marker: tasks tagged [TEXTLÄGE] run WITHOUT screenshots — pure
 # cognition (research, brief, retro, lint) where vision adds cost but no
 # information. Rollback = remove the marker from the schedule's goal.
-# Every scheduled prompt that needed pre-digested data ({{DAGSLÄGE}},
-# {{VECKOLÄGE}}, {{KÄLLOR}}, {{REDAN_BEDÖMT}}, {{SIGNALLÄGE}},
-# {{KUNSKAPSLÄGE}}) belonged to the morning brief, the retro, the synthesis,
-# the scout or the knowledge lint — all removed in the 2026-10-10
-# purification. If a stale schedule somewhere still carries one, the task is
-# failed here for free rather than sent to the model with a literal
-# "{{DAGSLÄGE}}" in it, which would burn money on nonsense.
+# The 2026-10-10 purification removed the morning brief, the retro, the
+# synthesis, the scout, the knowledge lint and every desktop tool. Any
+# schedule still carrying their pre-digest placeholders, or asking for a
+# tool that no longer exists, is stale: fail it here for FREE instead of
+# sending the model a prompt full of "{{DAGSLÄGE}}" or a goal that cannot
+# be carried out, both of which cost money to discover.
+#
+# This guard exists because schedules live in the database and the owner's
+# cleanup migration (033) could not be applied while the Supabase write
+# path was timing out. It is cheap and correct either way: once the stale
+# schedules are gone it simply never fires.
 STALE_PLACEHOLDERS = ("{{DAGSLÄGE}}", "{{VECKOLÄGE}}", "{{KÄLLOR}}",
                       "{{REDAN_BEDÖMT}}", "{{SIGNALLÄGE}}", "{{KUNSKAPSLÄGE}}")
+
+REMOVED_TOOLS = ("list_windows", "open_app", "type_text", "click_control",
+                 "press_key", "focus_window", "inspect_window",
+                 "record_signal", "propose_skill", "mcp_call", "mcp_tools",
+                 "youtube_lookup", "instagram_lookup")
 
 
 def run_task(client, worker_id, task, timeout_seconds):
@@ -908,10 +917,12 @@ def run_task(client, worker_id, task, timeout_seconds):
     task_start_ts = time.time()
 
     stale = [p for p in STALE_PLACEHOLDERS if p in goal]
+    stale += [t for t in REMOVED_TOOLS if t in goal]
     if stale:
-        reason = ("Uppdraget kommer från ett avvecklat schema: det innehåller "
-                  + ", ".join(stale) + " som inte längre fylls i. Ta bort "
-                  "schemat i admin. Inget kördes, inget kostade.")
+        reason = ("Uppdraget kommer från ett avvecklat schema eller en gammal "
+                  "mall: det bygger på " + ", ".join(stale) + " som inte "
+                  "finns längre. Ta bort schemat i admin (eller kör "
+                  "migration 033). Inget kördes, inget kostade.")
         print("  HOPPAR ÖVER:", reason)
         set_task_status(client, task_id, {
             "status": "failed", "error": reason, "completed_at": now_iso(),

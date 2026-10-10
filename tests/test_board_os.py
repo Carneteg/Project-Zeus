@@ -251,3 +251,34 @@ class AgentRouting(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class StaleScheduleGuard(unittest.TestCase):
+    """Schedules live in the database, so a removed feature can still try to
+    run until the cleanup migration lands. The guard must catch that for
+    free — before any model call."""
+
+    def test_placeholders_and_removed_tools_are_both_caught(self):
+        for goal in ("[TEXTLÄGE] Morgonbrief. {{DAGSLÄGE}}",
+                     "Veckoretro {{VECKOLÄGE}}",
+                     "Scout {{KÄLLOR}} {{REDAN_BEDÖMT}}",
+                     "Kunskapskoll {{KUNSKAPSLÄGE}}",
+                     "Syntes {{SIGNALLÄGE}}"):
+            hits = ([p for p in worker.STALE_PLACEHOLDERS if p in goal]
+                    + [t for t in worker.REMOVED_TOOLS if t in goal])
+            self.assertTrue(hits, goal)
+
+        # The hand check carried no placeholder — it asked for the desktop.
+        hand_check = ("Veckans HANDKONTROLL. PROV 1 — FÖNSTER: kör "
+                      "list_windows. PROV 3: öppna Anteckningar med open_app.")
+        hits = [t for t in worker.REMOVED_TOOLS if t in hand_check]
+        self.assertIn("list_windows", hits)
+        self.assertIn("open_app", hits)
+
+    def test_a_live_board_goal_is_not_caught(self):
+        goal = ("[TEXTLÄGE] [STYRELSE] Veckans styrelsecykel. BÖRJA med "
+                "board_state. Dela ut arbete med board_dispatch. Lägg det "
+                "som kräver hans klick med board_request.")
+        hits = ([p for p in worker.STALE_PLACEHOLDERS if p in goal]
+                + [t for t in worker.REMOVED_TOOLS if t in goal])
+        self.assertEqual(hits, [])

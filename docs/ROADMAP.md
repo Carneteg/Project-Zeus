@@ -26,7 +26,8 @@ Capability grows; the gates grow with it.
   Jarvis shall see CONNECTIONS across projects, signals and the market,
   anticipate, and propose the best path forward (strategy is a
   recommendation to the owner, never a self-directed change of course).
-  See docs/JARVIS_BLUEPRINT.md for the layered build plan.
+  The layered Jarvis build plan was removed in the 2026-10-10 purification;
+  the governing document is now docs/BOARD_OS.md.
 - **DOCTRINE — "Learn freely, act gated" (binding, owner 2026-08-23):**
   The dividing line of this self-learning AI is between COGNITION and
   ACTUATION. Zeus SHALL always learn more and get better — observe, read,

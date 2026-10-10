@@ -24,26 +24,24 @@ kan verifieras. Allt annat nedan är efterföljande.
 - [ ] **Managed Payments-guiden** — gör ingenting än. Slutförs först när
   styrelsen lagt ett riktigt produktförslag och du godkänt det. Inga
   platshållarprodukter i live.
-- [ ] **Karantän för skill-jakten** — sonderingen av din PC (Windows Sandbox
-  eller Docker) kördes aldrig eftersom workern var nere. Den köas om vid
-  nästa styrelsecykel. Steg 5 i skill-jakten är pausat tills dess.
+*Skill-jakten är struken i renodlingen — den byggde kapacitet, inte affär.*
 
 ## Valfritt, när du vill
 
 - [ ] **Nätverksåtkomst för Claude-sessionen** — claude.ai/code → molnikonen
   → Network access → Full. Utan den kan jag inte läsa vissa källor direkt;
   agenten på din PC kan.
-- [ ] **Instagram-nycklar** (`IG_ACCESS_TOKEN`, `IG_USER_ID`) om du vill att
-  scouten ska kunna kolla traktion på Instagram-konton. Verktyget är byggt;
-  stegen står i `docs/BOARD_OS.md`-grannskapet och i `.env.example`.
+- [ ] **Kör migration 033** i Supabase SQL editor (`supabase/migrations/`).
+  Den tar bort de avvecklade schemana och tabellerna. Workern klarar sig
+  utan den — den vägrar stale uppdrag gratis — men databasen blir ren.
 
 ## Byggt men aldrig kört skarpt
 
 Styrelsen (portfölj, beslutslogg, budgetliggare, uppdragsutdelning),
-intäktstrappan, live-cockpiten, skrivbordsmallen, handkontrollen,
-styrelsemötesmallen, Stripe-registret. Allt är verifierat mot testdata och
-databasspärrar — inget mot verkligheten. Första skarpa körningen blir
-måndagens styrelsecykel efter omstarten.
+intäktstrappan, live-cockpiten, styrelsemötesmallen, Stripe-registret.
+Allt är verifierat mot testdata och databasspärrar — inget mot
+verkligheten. Första skarpa körningen blir måndagens styrelsecykel efter
+omstarten.
 
 ## Parkerat (medvetet)
 
