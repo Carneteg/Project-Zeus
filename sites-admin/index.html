@@ -109,10 +109,11 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
 @media(max-width:1100px){.sidebar{width:185px;padding:28px 16px}header{margin-left:185px}.wrap{margin-left:185px;padding:25px;grid-template-columns:1fr}#card-command,#card-workers{grid-column:1;grid-row:auto}.hero h2{font-size:32px}.hero{align-items:start;flex-direction:column}.status-grid{grid-template-columns:1fr}}
 @media(max-width:700px){.sidebar{position:static;width:auto;padding:16px 20px;border-right:0}.brand{font-size:24px}.brand-sub,.side-foot{display:none}.sidebar nav{display:flex;overflow:auto;margin-top:12px;gap:4px}.sidebar a{white-space:nowrap;padding:5px 9px;font-size:12px}header{margin:0;padding:12px 20px;position:static}header h1{display:none}.wrap{margin:0;padding:22px 16px;gap:16px}.hero h2{font-size:30px}.card{padding:20px}body:has(#app.hidden) #login{margin:25px 16px}#login{max-width:none}.sync{white-space:normal}.status-grid{grid-template-columns:1fr}}
 
+.key-workspace{display:flex;align-items:center;gap:10px;padding:8px}.key-workspace input{width:auto}select{width:100%;font:inherit;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:9px}#card-keys h3{font-size:14px;margin-top:22px}
 </style>
 </head>
 <body>
-<aside class="sidebar"><div class="brand">ZEUS<span style="color:#e8eeea;font-size:18px"> /</span></div><div class="brand-sub">PERSONAL OPERATING SYSTEM</div><nav aria-label="Huvudmeny"><a href="#app" class="active">◈ &nbsp; Översikt</a><a href="#card-command">↗ &nbsp; Ge ett uppdrag</a><a href="#card-portfolio">▦ &nbsp; Portfölj</a><a href="#card-approvals">◇ &nbsp; Beslutskö</a><a href="#card-reports">≡ &nbsp; Rapporter</a><a href="#card-schedules">◷ &nbsp; Scheman</a><a href="#card-updates">⚙ &nbsp; Drift & uppdateringar</a></nav><div class="side-foot"><b>Din riktning. Zeus arbete.</b><br>Privat arbetsyta · Sites<br><span style="color:var(--accent)">●</span> Ägarstyrda godkännanden</div></aside>
+<aside class="sidebar"><div class="brand">ZEUS<span style="color:#e8eeea;font-size:18px"> /</span></div><div class="brand-sub">PERSONAL OPERATING SYSTEM</div><nav aria-label="Huvudmeny"><a href="#app" class="active">◈ &nbsp; Översikt</a><a href="#card-command">↗ &nbsp; Ge ett uppdrag</a><a href="#card-portfolio">▦ &nbsp; Portfölj</a><a href="#card-approvals">◇ &nbsp; Beslutskö</a><a href="#card-reports">≡ &nbsp; Rapporter</a><a href="#card-schedules">◷ &nbsp; Scheman</a><a href="#card-keys">⌁ &nbsp; Nycklar och kopplingar</a><a href="#card-updates">⚙ &nbsp; Drift & uppdateringar</a></nav><div class="side-foot"><b>Din riktning. Zeus arbete.</b><br>Privat arbetsyta · Sites<br><span style="color:var(--accent)">●</span> Ägarstyrda godkännanden</div></aside>
 <header>
   <h1>Kommandobryggan / Project Zeus</h1>
   <div class="row">
@@ -256,6 +257,19 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
     <div id="tasks"><span class="muted">Laddar…</span></div>
   </div>
 
+<section class="card" id="card-keys"><h2>Nycklar och kopplingar</h2>
+<p class="muted">Klistra in, välj arbetsyta och spara. Sparade nycklar kan inte läsas tillbaka här.</p>
+<p id="keyBackend" role="status" aria-live="polite">Kontrollerar Vault-kopplingen…</p>
+<div class="status-grid"><div><label for="keyProvider">Leverantör eller koppling</label><select id="keyProvider" disabled>
+<option value="anthropic">Anthropic</option><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option><option value="moonshot">Moonshot / Kimi</option><option value="typesafe">TypeSafe / Jev</option><option value="composio">Composio</option><option value="stripe">Stripe</option><option value="github">GitHub-token</option><option value="supabase">Supabase</option><option value="other">Annan hemlighet</option></select></div>
+<div><label for="keyLabel">Namn på kopplingen</label><input id="keyLabel" type="text" maxlength="80" placeholder="Till exempel research" autocomplete="off" disabled></div></div>
+<fieldset style="border:1px solid var(--border);border-radius:8px;margin:16px 0"><legend>Gäller för arbetsytor</legend><div id="keyWorkspaces">Arbetsytor hämtas från Zeus.</div></fieldset>
+<label for="keyValue">Nyckel eller hemlighet</label><input id="keyValue" type="password" autocomplete="off" spellcheck="false" placeholder="Klistra in en ny eller ersättande nyckel" maxlength="8192" disabled>
+<div class="row" style="margin-top:12px"><button id="keySave" class="primary" disabled>Spara krypterat</button><button id="keyRefresh">Uppdatera status</button></div>
+<p id="keyMessage" role="status" aria-live="polite" class="muted"></p>
+<p class="muted">Nyckeltester räknas mot arbetsytans budget. Vid 0 kr sparas nyckeln, men betalda tester väntar. Förbetalda krediter utan automatisk påfyllning rekommenderas.</p>
+<h3>Sparade kopplingar</h3><div id="keyList"></div><details><summary>Ändringslogg</summary><div id="keyAudit"></div></details>
+</section>
 <section class="card" id="card-updates"><h2>Drift & automatiska uppdateringar</h2><div class="status-grid"><div><b>Live-data</b>Översikten hämtas var femte sekund. Pågående arbete följs varannan sekund. Pausas när fliken är dold.</div><div><b>Molnagent</b><span id="cloudState">Kontrollerar molnstatus…</span></div><div><b>Worker-kod</b><span id="updateState">Kontrollerar worker-förmågor…</span></div><div><b>Webbplatsen</b>Nya publicerade versioner upptäcks automatiskt. Du får en knapp för att ladda om utan att tappa ett oskickat uppdrag.<br><button id="reloadSite" class="hidden" style="margin-top:10px">Ny version — ladda om</button></div></div><p class="muted">Datorn måste vara på för att Zeus ska arbeta. Befintliga scheman ligger i Supabase och köar uppdrag även när sidan är stängd. Ändringar av själva webbplatsen görs via Sites i ChatGPT.</p><details><summary>Första aktiveringen av koduppdateringar</summary><p>Vänta tills pågående uppdrag är klart. Stäng det gamla worker-fönstret och dubbelklicka start-worker.bat en gång. Därefter hämtar den nya workern uppdateringar från Zeus main-gren mellan uppdrag. Lokala kodändringar och ändrade beroenden stoppar uppdateringen i stället för att skrivas över. Ditt nödstopp pausar också uppdateringen.</p></details></section>
 </main>
 
@@ -376,6 +390,96 @@ function esc(s) { return (s ?? "").toString().replace(/[&<>"']/g, c => ({"&":"&a
 function safeUrl(s) { s = (s ?? "").toString().trim(); return /^https?:\/\//i.test(s) ? s : ""; }
 function stClass(s) { return "st-" + (s || "").replace(/[^a-z_]/gi, ""); }
 
+// ---------- Keys: write-only Vault adapter ----------
+const KEY_PROVIDERS = {anthropic:"Anthropic",openai:"OpenAI",gemini:"Google Gemini",moonshot:"Moonshot / Kimi",typesafe:"TypeSafe / Jev",composio:"Composio",stripe:"Stripe",github:"GitHub",supabase:"Supabase",other:"Annan hemlighet"};
+const KEY_STATUSES = {working:"Fungerar",invalid:"Fel nyckel",exhausted:"Saldo slut",untested:"Inte testad",pending_budget:"Väntar på budget",unavailable:"Kontrollen kunde inte slutföras",manual:"Sparad — manuell verifiering"};
+let keyReady = false, keyBusy = false, keyLoading = false, keyLoadedAt = 0, keyGeneration = 0;
+const KEY_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function keyMessage(text) { $("keyMessage").textContent = text; }
+function keyLocked(locked) {
+  keyReady = !locked;
+  ["keyProvider","keyLabel","keyValue","keySave"].forEach(id => { $(id).disabled = locked || keyBusy; });
+  $("keyWorkspaces").querySelectorAll("input").forEach(input => { input.disabled = locked || keyBusy; });
+}
+function clearKeyForm() { $("keyValue").value = ""; }
+function resetKeys() {
+  ++keyGeneration; keyLoadedAt = 0; clearKeyForm(); keyLocked(true);
+  $("keyList").innerHTML = ""; $("keyAudit").innerHTML = ""; $("keyWorkspaces").innerHTML = "";
+}
+function cleanKeyState(data) {
+  if (!data || data.contract_version !== 1 || data.write_only !== true || !Array.isArray(data.workspaces) || !Array.isArray(data.keys) || !Array.isArray(data.audit)) throw new Error("contract");
+  // Never render API responses wholesale. Fail closed if a backend accidentally
+  // returns decrypted material; the backend contract tests must prevent receipt.
+  const forbidden = /^(secret|secret_value|decrypted_secret|api_key|access_token|vault_id|vault_secret_id)$/i;
+  function rejectSecrets(value) {
+    if (value && typeof value === "object") for (const [key,item] of Object.entries(value)) {
+      if (forbidden.test(key)) throw new Error("unsafe_response");
+      rejectSecrets(item);
+    }
+  }
+  rejectSecrets(data);
+  const workspaces = data.workspaces.map(w => {
+    if (!KEY_UUID.test(w.id) || typeof w.name !== "string") throw new Error("workspace");
+    return {id:w.id,name:w.name,mandate:String(w.mandate || ""),budget:Number(w.monthly_budget_sek || 0)};
+  });
+  const workspaceIds = new Set(workspaces.map(w => w.id));
+  const keys = data.keys.map(k => {
+    if (!KEY_UUID.test(k.id) || !workspaceIds.has(k.workspace_id) || !(k.provider in KEY_PROVIDERS) || typeof k.last4 !== "string" || [...k.last4].length !== 4) throw new Error("key_metadata");
+    return {id:k.id,workspace_id:k.workspace_id,provider:k.provider,label:String(k.label || ""),last4:k.last4,status:KEY_STATUSES[k.status] || "Okänd status",checked_at:k.checked_at,rotate_due:k.rotate_due===true};
+  });
+  const audit = data.audit.map(a => ({who:String(a.actor_label || "Ägaren"),when:a.created_at,what:String(a.action_label || "Nyckeländring"),workspace:String(a.workspace_name || "")}));
+  return {workspaces,keys,audit};
+}
+function renderKeyState(state) {
+  const selected = new Set([...$("keyWorkspaces").querySelectorAll("input:checked")].map(x => x.value));
+  $("keyWorkspaces").innerHTML = state.workspaces.map(w => `<label class="key-workspace"><input type="checkbox" name="keyWorkspace" value="${esc(w.id)}" ${selected.has(w.id)?"checked":""}> <span><b>${esc(w.name)}</b><br><small>${esc(w.mandate)} · ${Number.isFinite(w.budget)?esc(w.budget):"?"} kr/mån</small></span></label>`).join("");
+  const names = new Map(state.workspaces.map(w => [w.id,w.name]));
+  $("keyList").innerHTML = state.keys.length ? `<table><thead><tr><th>Koppling</th><th>Arbetsyta</th><th>Nyckel</th><th>Status</th></tr></thead><tbody>`+state.keys.map(k=>`<tr><td>${esc(KEY_PROVIDERS[k.provider])}<br><small>${esc(k.label)}</small></td><td>${esc(names.get(k.workspace_id))}</td><td><code>••••${esc(k.last4)}</code></td><td>${esc(k.status)}${k.rotate_due?"<br><b>Byt nyckel — 90 dagar har gått</b>":""}<br><small>${k.checked_at?"Kontrollerad "+esc(new Date(k.checked_at).toLocaleString("sv-SE")):"Ingen kontroll registrerad"}</small></td></tr>`).join("")+"</tbody></table>" : '<p class="muted">Inga nycklar sparade.</p>';
+  $("keyAudit").innerHTML = state.audit.length ? '<table><thead><tr><th>Vem</th><th>När</th><th>Händelse</th><th>Arbetsyta</th></tr></thead><tbody>'+state.audit.map(a=>`<tr><td>${esc(a.who)}</td><td>${a.when?esc(new Date(a.when).toLocaleString("sv-SE")):"—"}</td><td>${esc(a.what)}</td><td>${esc(a.workspace)}</td></tr>`).join("")+"</tbody></table>" : '<p class="muted">Inga nyckeländringar registrerade.</p>';
+  keyLocked(state.workspaces.length === 0);
+}
+async function loadKeys(force = false) {
+  if (keyLoading || (!force && Date.now()-keyLoadedAt < 30000)) return;
+  keyLoading = true; const generation = keyGeneration;
+  try {
+    const {data,error} = await sb.rpc("zeus_key_ui_state");
+    if (generation !== keyGeneration) return;
+    if (error) throw new Error("backend");
+    const state = cleanKeyState(data); renderKeyState(state);
+    $("keyBackend").textContent = state.workspaces.length ? "Vault-koppling tillgänglig · endast skrivning och metadata" : "Vault är ansluten. Skapa en arbetsyta före första nyckeln.";
+  } catch {
+    if (generation !== keyGeneration) return;
+    clearKeyForm(); keyLocked(true);
+    $("keyBackend").textContent = "Nyckellagring är inte verifierad ännu. Inmatning och sparande är avstängda tills Vault-kopplingen är klar.";
+    $("keyList").innerHTML = '<p class="muted">Nyckelstatus kan inte hämtas.</p>';
+    $("keyAudit").innerHTML = "";
+  } finally { keyLoading = false; keyLoadedAt = Date.now(); }
+}
+$("keyRefresh").onclick = () => loadKeys(true);
+$("keySave").onclick = async () => {
+  if (!keyReady || keyBusy) return;
+  const workspaceIds = [...$("keyWorkspaces").querySelectorAll("input:checked")].map(x=>x.value);
+  const provider = $("keyProvider").value, label = $("keyLabel").value.trim();
+  let secretValue = $("keyValue").value.trim();
+  if (!(provider in KEY_PROVIDERS) || !workspaceIds.length || !workspaceIds.every(id=>KEY_UUID.test(id)) || !secretValue) { keyMessage("Välj leverantör och minst en arbetsyta, och klistra in nyckeln."); return; }
+  keyBusy = true; keyLocked(false); const generation = keyGeneration;
+  clearKeyForm(); keyMessage("Sparar krypterat…");
+  try {
+    const {data,error} = await sb.rpc("zeus_save_workspace_secret",{p_provider:provider,p_label:label,p_workspace_ids:workspaceIds,p_secret_value:secretValue,p_request_id:crypto.randomUUID()});
+    secretValue = "";
+    if (generation !== keyGeneration) return;
+    if (error || !data || data.saved !== true) throw new Error("save_unconfirmed");
+    keyMessage("Sparad. Servern kontrollerar nyckeln när arbetsytans budget tillåter det. Status visas nedan.");
+    await loadKeys(true);
+  } catch {
+    if (generation === keyGeneration) keyMessage("Kunde inte bekräfta sparandet. Uppdatera listan och kontrollera resultatet innan du försöker igen.");
+  } finally {
+    secretValue = ""; keyBusy = false;
+    if (generation === keyGeneration) keyLocked(!keyReady);
+  }
+};
+// ---------- End write-only Vault adapter ----------
+
 // ---- Auth ----
 async function authRequest(buttonId, request, successMessage) {
   const button = $(buttonId);
@@ -423,10 +527,11 @@ async function boot() {
   $("app").classList.add("hidden");
   $("signout").classList.toggle("hidden", !session);
   $("who").textContent = session?.user.email || "";
-  if (!session) { closeDetail(); return; }
+  if (!session) { closeDetail(); resetKeys(); return; }
   const access = await sb.rpc("is_admin");
   if (generation !== bootGeneration) return;
   if (access.error || access.data !== true) {
+    closeDetail(); resetKeys();
     $("login").classList.remove("hidden");
     $("loginmsg").textContent = "Kontot saknar administratörsåtkomst till Zeus.";
     return;
@@ -449,7 +554,7 @@ async function refreshAll() {
   try {
     const health = await sb.from("agent_workers").select("id").limit(1);
     if (health.error) throw health.error;
-    await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadReports(), loadAttention(), loadLive(), loadPortfolio()]);
+    await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadReports(), loadAttention(), loadLive(), loadPortfolio(), loadKeys()]);
     $("syncStatus").textContent = "Senast hämtat " + new Date().toLocaleTimeString("sv-SE");
   } catch {
     $("syncStatus").textContent = "Anslutningsfel — visade data kan vara gamla";
@@ -1455,7 +1560,7 @@ $("detail").onclick = (e) => { if (e.target === $("detail")) closeDetail(); };
 
 sb.auth.onAuthStateChange(() => setTimeout(boot, 0));
 boot();
-const SITE_BUILD = "2026-10-11-zeus-auth-2";
+const SITE_BUILD = "2026-10-11-zeus-keys-3";
 setInterval(async () => {
   if (document.hidden) return;
   try {
