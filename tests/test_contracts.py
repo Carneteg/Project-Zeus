@@ -175,3 +175,17 @@ class Vaxeln(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Rattigheter(unittest.TestCase):
+    """Varje SECURITY DEFINER-funktion i migrationerna måste ta bort
+    Postgres standardrätt för PUBLIC (fel upptäckt 2026-10-11 i 034)."""
+
+    def test_security_definer_functions_revoke_public(self):
+        text = "\n".join(p.read_text(encoding="utf-8") for p in sorted(MIGRATIONS.glob("03[3-9]_*.sql")))
+        definers = set(re.findall(
+            r"create\s+or\s+replace\s+function\s+(zeus_[a-z_]+|claim_next_task\w*)\s*\([^)]*\)\s*returns[^$]*?security\s+definer",
+            text, re.S | re.I))
+        revoked = set(re.findall(r"revoke\s+execute\s+on\s+function\s+(\w+)\s*\([^)]*\)\s+from\s+public", text, re.I))
+        missing = sorted(definers - revoked)
+        self.assertEqual(missing, [], f"SECURITY DEFINER utan revoke från public: {missing}")

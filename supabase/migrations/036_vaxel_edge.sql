@@ -47,16 +47,18 @@ end $$;
 revoke execute on function zeus_edge_read_secret(text, text) from public, anon, authenticated;
 grant execute on function zeus_edge_read_secret(text, text) to service_role;
 
--- Växeln ligger inte längre i Sites: inga webbläsarroller får anropa de
--- tokenstyrda växelfunktionerna.
-revoke execute on function zeus_vaxel_read_secret(text, text, text) from anon, authenticated;
-revoke execute on function zeus_vaxel_secrets_to_check(text) from anon, authenticated;
-revoke execute on function zeus_vaxel_read_secret_for_check(text, uuid) from anon, authenticated;
-revoke execute on function zeus_vaxel_report_check(text, uuid, text, text) from anon, authenticated;
-revoke execute on function zeus_vaxel_verify_executor(text, text) from anon, authenticated;
-revoke execute on function zeus_vaxel_reserve(text, text, uuid, text, text, text, int, boolean, numeric, text) from anon, authenticated;
-revoke execute on function zeus_vaxel_finish(text, uuid, text, bigint, bigint, numeric, int, text) from anon, authenticated;
-revoke execute on function zeus_vaxel_feedback(text, uuid, boolean) from anon, authenticated;
+-- Växeln ligger inte längre i Sites: ingen roll utom service_role får anropa
+-- de tokenstyrda växelfunktionerna. 034 tog aldrig bort Postgres standardrätt
+-- för PUBLIC på dem (upptäckt vid torrkörning 2026-10-11). Ingen exponering
+-- uppstod: funktionerna kräver en servertoken och ingen har skapats.
+revoke execute on function zeus_vaxel_read_secret(text, text, text) from public, anon, authenticated;
+revoke execute on function zeus_vaxel_secrets_to_check(text) from public, anon, authenticated;
+revoke execute on function zeus_vaxel_read_secret_for_check(text, uuid) from public, anon, authenticated;
+revoke execute on function zeus_vaxel_report_check(text, uuid, text, text) from public, anon, authenticated;
+revoke execute on function zeus_vaxel_verify_executor(text, text) from public, anon, authenticated;
+revoke execute on function zeus_vaxel_reserve(text, text, uuid, text, text, text, int, boolean, numeric, text) from public, anon, authenticated;
+revoke execute on function zeus_vaxel_finish(text, uuid, text, bigint, bigint, numeric, int, text) from public, anon, authenticated;
+revoke execute on function zeus_vaxel_feedback(text, uuid, boolean) from public, anon, authenticated;
 
 -- Fast routning för den tunna versionen.
 update zeus_routing set model = 'claude-sonnet-5-5', updated_at = now()
