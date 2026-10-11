@@ -81,3 +81,40 @@ båda sidorna.
   Supabase Auth Site URL till Kommandobryggan och lås `project-zeus-admin`.
 - Öppet i Supabase-kopplingen: den hänger på `UPDATE` av befintliga rader.
   Projektets `next_action` i portföljen visar därför fortfarande research.
+
+### 2026-10-11 kväll, Claude
+
+**Gjort:**
+- Ägarens beslut för Elprisjämförelse är inskrivna i projektets regler
+  (`products/elprisjamforelse/README.md`), i LESSONS.md och i styrelsens
+  beslutslogg: publiceringsmandat bara för elprissajten och bara för den
+  dagliga uppdateringen, ingen domän, ingen affiliate, och Refraim AB används
+  inte i projektet. `test_regler.py` stoppar bolagsnamnet i källkod och
+  byggda sidor. Det enda stället namnet fanns, User-Agent i `spot.py`, är
+  ändrat.
+- Steg 4, daglig publicering: `.github/workflows/elpris-publicera.yml` körs
+  00:15 och 13:45 svensk vintertid. Det kör produkttesterna, `run.py` och
+  `build_site.py --utan-ai`, och committar bara `published/` (vägrar allt
+  annat). Fallerar något publiceras inget. Arbetsflödet är provkört från
+  GitHub.
+- `run.py` räknar "i dag" i svensk tid (molnbyggare går på UTC).
+- Första versionen av sajten ligger i `products/elprisjamforelse/published/`.
+
+**Återstår:**
+- Ägaren, en gång: skapa Vercel-projektet. Claudes Vercel-koppling får inte
+  skapa projekt (403). Vercel → Add New → Project → importera
+  `Carneteg/Project-Zeus` → namn `elpris-idag` → Root Directory
+  `products/elprisjamforelse/published` → Framework Preset "Other", inget
+  byggkommando → Deploy. Sätt också "Skip deployments when there are no
+  changes to the root directory" till på. Därefter publiceras varje daglig
+  commit av sig själv.
+- Kontrollera att produktionsadressen är publik (Deployment Protection får
+  bara gälla förhandsversioner).
+- AI-texten i den automatiska publiceringen: kräver en API-nyckel i
+  GitHub-hemligheterna och att kostnaden bokförs i budgetliggaren. Inget
+  beslut taget.
+- Intäktsmodell: ingen just nu. Portföljmålet "första provisionskronan"
+  gäller inte förrän ägaren beslutar en ny.
+- Observera: den lokala workerns automatiska kodhämtning startar om workern
+  när den dagliga publiceringscommitten kommer (två gånger per dygn). Det är
+  ofarligt men syns i händelseloggen.

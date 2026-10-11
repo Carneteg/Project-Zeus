@@ -72,6 +72,15 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 - Ingen service_role i en webbsida. Taken och grindarna ligger kvar som databastriggers, aldrig som sidlogik.
 - Kontroll 2026-10-11: ingen kod förutsätter Vercel-adminen. Workern och agenten länkar inte till någon adminadress (mejlnotiserna togs bort i renodlingen), inloggningslänken använder sidans egen adress (`window.location.href`) och Kommandobryggan använder lösenordsinloggning. Det som pekade på Vercel var dokumentation (OPERATIONS.md) och Supabase Auth-inställningen Site URL/Redirect URL, som ska flyttas till Kommandobryggan när Vercel-adminen låses. Luckan som fanns: admintesterna körde bara mot `admin/index.html`; nu körs de mot båda sidorna.
 
+## Elprisjämförelse (binding, 2026-10-11)
+
+- Ägarbeslut 2026-10-11: publiceringsmandat bara för elprissajten. Den dagliga uppdateringen publiceras utan att fråga ägaren; ändringar i kod, mallar, granskningsregler och projektregler kräver hans klick. Den automatiska publiceringen (`.github/workflows/elpris-publicera.yml`) får bara skriva `products/elprisjamforelse/published/` och vägrar committa något annat.
+- Refraim AB används inte i det här projektet, varken för konton, avtal eller på sajten. `products/elprisjamforelse/tests/test_regler.py` stoppar namnet i källkod och byggda sidor; bara regeltexten i produktens README får nämna det.
+- Ingen domän och ingen affiliate tills nytt beslut. Sajten går på Vercels gratisadress. Målet "första provisionskronan" i portföljen gäller inte förrän en ny intäktsmodell är beslutad (beslutsloggen 2026-10-11).
+- Molnbyggare går på UTC: datumet för "i dag" måste räknas i Europe/Stockholm (`run.stockholm_today`), annars visar nattbygget gårdagen.
+- Vercel-kopplingen i Claude-sessionen ser teamet men varken listar, läser eller skapar projekt (list = 0, get = 404, create = 403). Vercel-projekt skapas därför av ägaren i Vercels gränssnitt.
+- AI-texten är avstängd i den automatiska publiceringen tills nyckeln ligger i GitHub-hemligheterna och kostnaden räknas in i budgetliggaren. API-kostnad utanför liggaren skulle kringgå 2 000 kr-taket.
+
 ## Honesty rule (binding)
 
 - Do NOT default to "great idea!". Be the verifier: name the real downside, the ToS/ban risk, the security blast radius, and the cheaper/safer alternative BEFORE building. The user explicitly asked for this (2026-08-22) after noticing over-agreeableness. Agreeing to a risky ask without flagging it is a failure, not helpfulness.
