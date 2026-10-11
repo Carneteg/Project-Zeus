@@ -3,6 +3,15 @@
 *Beslutat av ägaren 2026-10-11. Läs hela filen i början av varje pass.
 Skriv din passanteckning längst ned innan du avslutar.*
 
+
+## Gällande ordning: spec v4, avsnitt 0 (Tobias 2026-10-11)
+
+Avsnitt 0 gäller före avsnitt 1–17 och äldre roller/passanteckningar i denna fil. Claude Code bygger och äger växeln som Supabase Edge Function i zxxxmxrhvhxpvgqebqhb, Vault och contracts/. ChatGPT äger enbart Sites-gränssnittet: nyckelsidan, vyn Växeln och projektvyn. Sites skriver nyckeln via RPC och läser aldrig värdet; ingen service_role i Sites.
+
+Första versionen gäller bara arbetsytan zeus (inklusive elpris). Andra arbetsytor införs först efter 14 dagars fungerande drift. Jev, svarscache, inlärd routning, röststyrning, projektmallar, automatiskt godkännande och AI-jobb-till-kod är pausade. Fast routning ändras av Tobias; 10 provuppgifter med facit per använd klass körs vid prompt-/routningsändring.
+
+Claude äger SQL-migrationer och JSON-scheman i contracts/; Sites anpassas först när dessa finns. Kontraktsändringar kräver samtidiga teständringar och GitHub Actions testar båda sidor vid varje push. Databasmigrationer testas på Supabase-branch före drift. Exekveraren behöver förnyat lås, idempotenta sidoeffekter och felkö efter tre försök. Läsning av externt innehåll separeras från publicerings-/betalningsverktyg. Extern påverkan kräver beslutskö eller ägargodkänd regel. Hemligheter får aldrig hamna i promptar.
+
 ## Roller
 
 | Vem | Ansvar | Rör inte |
@@ -145,3 +154,13 @@ ChatGPT äger Kommandobryggan, nyckelsidan, växeln och Jev-integrationen. Claud
 **V3:** avsnitt 15–17 gäller framför lägre nummer. Inget n8n. Claude äger kod-först-regeln, cache, token-budget och stoppkontroller i databas/exekverare. ChatGPT äger vyer, guidens mallar och röstinmatning. Steg 1–7 färdigställs före 8–13; inga senare steg påstås färdiga.
 
 **Återstår:** Claude levererar Vault-/RPC-kontraktet, owner-RLS, workspace-isolering, audit, serverprov med budgettriggers, daglig kontroll och rotation. ChatGPT verifierar riktig sparning/status innan steg 1 kan markeras klart och går sedan vidare i byggordningen. Moln-PR #1 är Claudes granskningsunderlag; molnet är inte live och PC är fortsatt ensam exekverare. Vercel-adminen är inte låst. Ingen ändring av Claudes migrations- eller worker-kod i detta pass.
+
+### 2026-10-11, ChatGPT — stopp och överlämning enligt spec v4
+
+**Gjort:** läste SAMARBETE.md först och kontrollerade main. contracts/ saknas fortfarande (GitHub 404). docs/specs/MULTIPROJEKT.md finns nu med v3; Claude äger införandet av avsnitt 0. V4-ordningen är dokumenterad ovan och gäller nu.
+
+**Inventering av växeln i Sites:** ingen växel har implementerats. Det finns inga leverantörsanrop, routning, kaskad, Jev, cache, prisinlärning, promptar eller serverfunktioner för växeln att flytta. Ingen hemlighet har lästs eller sparats och inget betalt modelltest har körts av mig. Återanvändbart är nyckelsidans klientadapter, metadata-rendering och klienttester i sites-admin/index.html och sites-admin/test-keys.cjs. Adapterförslaget i sites-admin/KEYS_CONTRACT.md är nu uttryckligen ersatt av framtida contracts/; RPC-namn och fält är inga beslutade kontrakt. Nyckelformuläret är i dag avstängt eftersom backend saknas. Molnadaptern i draft PR #1 är separat exekverarunderlag till Claude, inte en växel och inte driftsatt.
+
+**Stoppat:** all vidare växel-/Jev-utveckling i Sites och utvidgning till andra arbetsytor. Inga migrationer eller Edge Functions ändrade. Lokal worker fortsätter ensam, Vercel-adminen är inte låst.
+
+**Återstår:** Claude lägger SQL-/JSON-kontrakt och båda sidors kontraktstester i contracts/ samt bygger Vault, triggers och Edge Function på branch först. Därefter anpassar ChatGPT nyckelsidans RPC, bygger vyn Växeln och projektvyn endast för zeus/elpris och versionshanterar dem i sites-admin/. UI behöver kontrakt för metadata/sparande, fast routning och ägarändringar, anropslogg (workspace, klass, modell, tokens, kostnad, resultat, promptversion, trace_id), projektdata och felkö. 14-dagarsperioden har inte startat; start och godkänd drift måste styrkas av riktig körning, inte mocktester.
