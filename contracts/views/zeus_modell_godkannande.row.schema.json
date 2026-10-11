@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_modell_godkannande.row.v2.json",
+  "title": "Tabell zeus_modell_godkannande: modeller som klarar provuppgifterna (0.4, 0.9)",
+  "description": "Bara läsning. Fylls av provkörningen. Tom = inga provuppgifter än; då gäller routningens ordning.",
+  "type": "object",
+  "required": [
+    "klass",
+    "provider",
+    "model",
+    "godkand",
+    "klarade",
+    "totalt",
+    "kontrollerad_at"
+  ],
+  "properties": {
+    "klass": {
+      "type": "string"
+    },
+    "provider": {
+      "enum": [
+        "anthropic",
+        "openai",
+        "gemini_aistudio",
+        "gemini_vertex_eu",
+        "moonshot",
+        "deepinfra",
+        "jev"
+      ]
+    },
+    "model": {
+      "type": "string"
+    },
+    "godkand": {
+      "type": "boolean"
+    },
+    "klarade": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "totalt": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "promptversion": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "kontrollerad_at": {
+      "type": "string"
+    }
+  }
+}

@@ -1,5 +1,5 @@
 {
-  "contract_version": 1,
+  "contract_version": 2,
   "fel": "budget_sparr",
   "meddelande": "budget_spärr: arbetsytan zeus har ingen budget (0 kr). Ägaren sätter budget i Kommandobryggan.",
   "trace_id": "task-4fad967d.steg-3",

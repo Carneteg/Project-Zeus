@@ -1,18 +1,44 @@
 {
-  "contract_version": 1,
+  "contract_version": 2,
   "workspace": "zeus",
   "task_id": "4fad967d-224a-4412-ab52-3026730f14f1",
   "klass": "research",
   "kritisk": false,
+  "underkannanden": 0,
   "trace_id": "task-4fad967d.steg-3",
   "prompt_version": "agent-v1.2",
   "idempotency_key": "4fad967d-224a-4412-ab52-3026730f14f1:steg:3",
   "exekverare": "tobias-pc-1",
   "request": {
-    "system": [{ "type": "text", "text": "Du är Zeus agent.", "cache_control": { "type": "ephemeral" } }],
-    "messages": [{ "role": "user", "content": "Sammanfatta läget." }],
-    "tools": [{ "name": "note", "description": "Spara en anteckning", "input_schema": { "type": "object", "properties": {} } }],
-    "tool_choice": { "type": "auto", "disable_parallel_tool_use": true },
+    "system": [
+      {
+        "type": "text",
+        "text": "Du är Zeus agent.",
+        "cache_control": {
+          "type": "ephemeral"
+        }
+      }
+    ],
+    "messages": [
+      {
+        "role": "user",
+        "content": "Sammanfatta läget."
+      }
+    ],
+    "tools": [
+      {
+        "name": "note",
+        "description": "Spara en anteckning",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    ],
+    "tool_choice": {
+      "type": "auto",
+      "disable_parallel_tool_use": true
+    },
     "max_tokens": 16000
   }
 }

@@ -5,17 +5,16 @@
 --   zeus_edge_read_secret(); ingen annan roll kan anropa den.
 -- * Sites läser aldrig nycklar (0.1): de tokenstyrda läsfunktionerna från
 --   034, som var tänkta för en växel i Sites, stängs för webbläsarens roller.
--- * Routningen för den tunna versionen (bara arbetsytan zeus): agentens
---   steg (research, koda, granska) börjar på Sonnet, kortare klasser på
---   Haiku. Tabellen är fast; Tobias ändrar den i Kommandobryggan.
+-- * Routningen sätts i 038 enligt spec 0.8.
 
 alter table zeus_vaxel_log add column prompt_version text;
 alter table zeus_vaxel_log add column trace_id text;
 alter table zeus_vaxel_log add column idempotency_key text;
 -- Unik bara för anrop som pågår eller lyckats: ett anrop som leverantören
--- inte klarade (status fel) får göras om med samma nyckel.
+-- inte klarade (status fel) får göras om med samma nyckel, och överhoppade
+-- modeller (status hoppad, 038) räknas inte.
 create unique index zeus_vaxel_log_idempotency on zeus_vaxel_log (idempotency_key)
-  where idempotency_key is not null and status <> 'fel';
+  where idempotency_key is not null and status in ('reserverad', 'klar');
 create index zeus_vaxel_log_trace on zeus_vaxel_log (trace_id) where trace_id is not null;
 
 -- Läs nyckeln för en arbetsyta. Bara service_role (Edge Functionen och
@@ -60,13 +59,7 @@ revoke execute on function zeus_vaxel_reserve(text, text, uuid, text, text, text
 revoke execute on function zeus_vaxel_finish(text, uuid, text, bigint, bigint, numeric, int, text) from public, anon, authenticated;
 revoke execute on function zeus_vaxel_feedback(text, uuid, boolean) from public, anon, authenticated;
 
--- Fast routning för den tunna versionen.
-update zeus_routing set model = 'claude-sonnet-5-5', updated_at = now()
-  where klass in ('research', 'koda-liten', 'koda-stor', 'granska', 'skriva') and ordning = 1;
-update zeus_routing set model = 'claude-opus-5-5', updated_at = now()
-  where klass in ('research', 'koda-liten', 'koda-stor', 'granska', 'skriva') and ordning = 2;
-update zeus_routing set model = 'claude-sonnet-5', updated_at = now()
-  where klass in ('research', 'koda-liten', 'koda-stor', 'granska', 'skriva') and ordning = 3;
+-- Routningen för den tunna versionen sätts i 038 (spec 0.8).
 
 create or replace function zeus_contract_version()
 returns jsonb language sql stable set search_path = public as $$

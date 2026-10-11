@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_bygguppdrag_skapa.response.v2.json",
+  "title": "RPC zeus_bygguppdrag_skapa(): svar",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "status",
+    "github_nummer",
+    "github_url"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "ny",
+        "skapad",
+        "fel"
+      ]
+    },
+    "github_nummer": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "github_url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

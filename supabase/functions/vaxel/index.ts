@@ -1,28 +1,30 @@
-// Växeln (spec v4 avsnitt 0.1–0.2): Supabase Edge Function bredvid Vault.
+// Växeln (spec v4 avsnitt 0.1–0.2, 0.8–0.10): Supabase Edge Function bredvid Vault.
 //
 // Flöde per anrop:
 //   1. anroparen måste vara exekveraren (service_role-JWT; gatewayn
 //      kontrollerar signaturen, här kontrolleras rollen)
 //   2. anropet valideras mot contracts/vaxel/request.schema.json och får
 //      inte innehålla en nyckel
-//   3. arbetsytan måste vara tillåten (tunn version: bara zeus)
-//   4. modell väljs ur zeus_routing (eller arbetsytans lås)
-//   5. kostnaden RESERVERAS i zeus_vaxel_log; databasens triggers stoppar
-//      budget 0, över budget, isolering, lås, saknat pris, dubblett
-//   6. nyckeln läses internt ur Vault (zeus_edge_read_secret)
-//   7. leverantören anropas; svarar den inte provas nästa modell i ordningen
+//   3. inställningarna läses ur databasen (0.10): nödstopp, arbetsytans
+//      växel och tillåtna leverantörer, klassens token-tak, trösklar
+//   4. modellerna tas ur zeus_routing (eller arbetsytans lås som inte gått
+//      ut), billigast först; topp vid kritisk uppgift eller efter
+//      underkännanden (0.8, 0.9)
+//   5. en modell som inte är tillåten, saknar kod, pris eller nyckel hoppas
+//      över och loggas (status hoppad, 0 kr)
+//   6. kostnaden RESERVERAS i zeus_vaxel_log; databasens triggers stoppar
+//      budget 0, över budget, isolering, lås, otillåten leverantör, dubblett
+//   7. leverantören anropas; svarar den inte prövas nästa modell
 //   8. loggraden avslutas med verkliga tokens och kostnad
-import { LEVERANTORER } from "./contract.ts";
 import {
-  actualCostSek, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, mapDbError,
-  type Price, responseBody, type Route, routeOrder, shouldFallBack, type Usage, validateRequest,
-  type VaxelRequest, workspaceAllowed,
+  actualCostSek, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, type Lock, mapDbError,
+  planRoutes, type Price, responseBody, type Route, settingInt, shouldFallBack, skipReason, type Skipped,
+  type Usage, useTopp, validateRequest, type VaxelRequest,
 } from "./core.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
-const PROVIDER_TIMEOUT_MS = 120_000;
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -48,7 +50,7 @@ async function db(path: string, init: RequestInit = {}): Promise<unknown> {
   return text ? JSON.parse(text) : null;
 }
 
-async function reserve(row: Record<string, unknown>): Promise<string> {
+async function insertLog(row: Record<string, unknown>): Promise<string> {
   const rows = await db("zeus_vaxel_log", {
     method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(row),
   }) as { id: string }[];
@@ -75,63 +77,97 @@ Deno.serve(async (req: Request) => {
   if (containsSecret(r.request)) {
     return json(400, errorBody("ogiltigt_anrop", "anropet innehåller något som liknar en nyckel; hemligheter får aldrig skickas i en prompt", trace));
   }
-  if (!workspaceAllowed(r.workspace)) {
-    return json(403, errorBody("workspace_ej_tillaten", `arbetsytan ${r.workspace} är inte påslagen i växeln än`, trace));
-  }
 
   let anropId: string | null = null;
+  const hoppade: Skipped[] = [];
   try {
-    const ws = await db(`zeus_workspaces?slug=eq.${r.workspace}&select=id,status`) as { id: string; status: string }[];
+    // 3. Inställningarna gäller ur databasen; koden har bara standardvärden.
+    const rows = await db("zeus_installningar?select=nyckel,varde") as { nyckel: string; varde: unknown }[];
+    const settings = Object.fromEntries(rows.map((x) => [x.nyckel, x.varde]));
+    if (settings["nodstopp"] === true) {
+      return json(503, errorBody("nodstopp", "nödstoppet är på i Kommandobryggan", trace));
+    }
+    const ws = await db(`zeus_workspaces?slug=eq.${encodeURIComponent(r.workspace)}&select=id,status,vaxel_pa,tillatna_leverantorer`) as
+      { id: string; status: string; vaxel_pa: boolean; tillatna_leverantorer: string[] }[];
     if (!ws.length) return json(403, errorBody("workspace_ej_tillaten", "okänd arbetsyta", trace));
+    if (!ws[0].vaxel_pa) {
+      return json(403, errorBody("workspace_ej_tillaten", `växeln är inte påslagen för arbetsytan ${r.workspace} (Kommandobryggan)`, trace));
+    }
+    if (ws[0].status !== "aktiv") {
+      return json(403, errorBody("workspace_ej_tillaten", `arbetsytan ${r.workspace} är ${ws[0].status}`, trace));
+    }
     const wsId = ws[0].id;
-    const routes = await db(`zeus_routing?klass=eq.${encodeURIComponent(r.klass)}&select=ordning,provider,model&order=ordning`) as Route[];
-    const locks = await db(`zeus_model_locks?workspace_id=eq.${wsId}&select=klass,provider,model`) as
-      { klass: string | null; provider: string; model: string }[];
+    const klass = await db(`zeus_klasser?klass=eq.${encodeURIComponent(r.klass)}&select=max_tokens_tak,aktiv`) as
+      { max_tokens_tak: number; aktiv: boolean }[];
+    if (!klass.length || !klass[0].aktiv) return json(400, errorBody("ogiltigt_anrop", `klassen ${r.klass} är avstängd`, trace));
+    if (r.request.max_tokens > klass[0].max_tokens_tak) {
+      return json(400, errorBody("ogiltigt_anrop", `max_tokens ${r.request.max_tokens} är över klassens tak ${klass[0].max_tokens_tak}`, trace));
+    }
+
+    // 4. Modellerna i ordning.
+    const topp = useTopp(r, settingInt(settings, "kaskad.underkannanden_fore_topp", 2));
+    const routes = await db(`zeus_routing?klass=eq.${encodeURIComponent(topp ? "topp" : r.klass)}&select=ordning,provider,model,verktyg&order=ordning`) as Route[];
+    const now = encodeURIComponent(new Date().toISOString());
+    const locks = await db(`zeus_model_locks?workspace_id=eq.${wsId}&giltig_till=gt.${now}&select=klass,provider,model`) as
+      (Lock & { klass: string | null })[];
     const lock = locks.find((l) => l.klass === r.klass) ?? locks.find((l) => l.klass === null) ?? null;
-    const order = routeOrder(routes, lock).filter((x) => LEVERANTORER.includes(x.provider));
+    const order = planRoutes(routes, lock, r.underkannanden ?? 0, topp);
     if (!order.length) return json(500, errorBody("internt_fel", `ingen modell i routningen för klassen ${r.klass}`, trace));
-    const prices = await db(`zeus_model_prices?aktiv=is.true&select=provider,model,sek_per_mtok_in,sek_per_mtok_out`) as Price[];
+    const prices = await db("zeus_model_prices_idag?select=*") as Price[];
+    const active = (await db("zeus_providers?aktiv=is.true&select=id") as { id: string }[]).map((p) => p.id);
+    const maxForsok = settingInt(settings, "vaxel.max_forsok", 3);
+    const timeoutMs = settingInt(settings, "vaxel.timeout_s", 120) * 1000;
+
+    const base = { workspace_id: wsId, task_id: r.task_id ?? null, klass: r.klass, kritisk: r.kritisk ?? false, topp,
+                   exekverare: r.exekverare, prompt_version: r.prompt_version, trace_id: r.trace_id };
+    const skip = async (route: Route, steg: number, orsak: string) => {
+      hoppade.push({ provider: route.provider, model: route.model, orsak });
+      await insertLog({ ...base, provider: route.provider, model: route.model, steg, status: "hoppad", kostnad_sek: 0, fel: orsak });
+    };
 
     let lastError = "leverantören svarade inte";
-    for (let i = 0; i < order.length; i++) {
+    let forsok = 0;
+    for (let i = 0; i < order.length && forsok < maxForsok; i++) {
       const route = order[i];
+      const steg = Math.min(i + 1, 10);
       const price = prices.find((p) => p.provider === route.provider && p.model === route.model);
-      if (!price) return json(500, errorBody("internt_fel", `${route.model} saknar pris`, trace));
+      const reason = skipReason(route, ws[0].tillatna_leverantorer, active, price);
+      if (reason) { await skip(route, steg, reason); continue; }
 
-      // 5. Reservera. Triggern avgör; ett nej blir kontraktets felkod.
+      // Nyckeln läses internt; den lämnar aldrig funktionen. Saknas den
+      // hoppas modellen över (0.8).
+      let key: string;
       try {
-        anropId = await reserve({
-          workspace_id: wsId, task_id: r.task_id ?? null, klass: r.klass, provider: route.provider,
-          model: route.model, steg: i + 1, kritisk: r.kritisk ?? false,
-          kostnad_sek: estimateCostSek(r.request, r.request.max_tokens, price),
-          exekverare: r.exekverare, prompt_version: r.prompt_version, trace_id: r.trace_id,
+        key = await db("rpc/zeus_edge_read_secret", {
+          method: "POST", body: JSON.stringify({ p_workspace: r.workspace, p_kind: route.provider }),
+        }) as string;
+      } catch {
+        await skip(route, steg, `arbetsytan saknar nyckel för ${route.provider}`);
+        continue;
+      }
+
+      // 6. Reservera. Triggern avgör; ett nej blir kontraktets felkod.
+      try {
+        anropId = await insertLog({
+          ...base, provider: route.provider, model: route.model, steg,
+          kostnad_sek: estimateCostSek(r.request, r.request.max_tokens, price!),
           // Samma nyckel i varje försök: ett misslyckat försök (status fel)
           // räknas inte, så nästa modell kan ta över anropet.
           idempotency_key: r.idempotency_key ?? null,
         });
       } catch (e) {
         const fel = mapDbError(String((e as Error).message));
-        return json(errorStatus(fel), errorBody(fel, String((e as Error).message), trace));
-      }
-
-      // 6. Nyckeln läses internt; den lämnar aldrig funktionen.
-      let key: string;
-      try {
-        key = await db("rpc/zeus_edge_read_secret", {
-          method: "POST", body: JSON.stringify({ p_workspace: r.workspace, p_kind: route.provider }),
-        }) as string;
-      } catch (e) {
-        await finish(anropId, { status: "fel", kostnad_sek: 0, fel: "ingen nyckel" });
-        return json(409, errorBody("ingen_nyckel", `arbetsytan ${r.workspace} har ingen nyckel för ${route.provider}. Lägg in den på nyckelsidan.`, trace, anropId));
+        return json(errorStatus(fel), errorBody(fel, String((e as Error).message), trace, null, hoppade));
       }
 
       // 7. Leverantören.
+      forsok++;
       const started = Date.now();
       let status: number | null = null;
       try {
         const res = await fetch(ANTHROPIC_URL, {
           method: "POST",
-          signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+          signal: AbortSignal.timeout(timeoutMs),
           headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
           body: JSON.stringify({ model: route.model, ...r.request }),
         });
@@ -140,31 +176,34 @@ Deno.serve(async (req: Request) => {
         if (!res.ok) {
           lastError = `${route.model}: HTTP ${res.status} ${data?.error?.type ?? ""}`.trim();
           await finish(anropId, { status: "fel", kostnad_sek: 0, latency_ms: Date.now() - started, fel: lastError });
-          if (shouldFallBack(status) && i + 1 < order.length) continue;
-          return json(502, errorBody("leverantor_fel", lastError, trace, anropId));
+          if (shouldFallBack(status)) continue;
+          return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
         }
         // 8. Avsluta loggraden med verklig kostnad.
         const usage = (data.usage ?? { input_tokens: 0, output_tokens: 0 }) as Usage;
-        const cost = actualCostSek(usage, price);
+        const cost = actualCostSek(usage, price!);
         await finish(anropId, {
           status: "klar", kostnad_sek: cost, latency_ms: Date.now() - started,
           tokens_in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
           tokens_out: usage.output_tokens ?? 0,
         });
         return json(200, responseBody({
-          anrop_id: anropId, req: r, provider: route.provider, model: route.model, steg: i + 1,
-          content: data.content ?? [], stop_reason: data.stop_reason ?? null, usage, kostnad_sek: cost,
+          anrop_id: anropId, req: r, provider: route.provider, model: route.model, steg, topp,
+          content: data.content ?? [], stop_reason: data.stop_reason ?? null, usage, kostnad_sek: cost, hoppade,
         }));
       } catch (e) {
         lastError = `${route.model}: ${(e as Error).name}`;
         await finish(anropId, { status: "fel", kostnad_sek: 0, latency_ms: Date.now() - started, fel: lastError });
-        if (shouldFallBack(status) && i + 1 < order.length) continue;
-        return json(502, errorBody("leverantor_fel", lastError, trace, anropId));
+        if (shouldFallBack(status)) continue;
+        return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
       }
     }
-    return json(502, errorBody("leverantor_fel", lastError, trace, anropId));
+    if (forsok === 0) {
+      return json(409, errorBody("ingen_modell", `ingen modell i klassen ${r.klass} är tillgänglig för arbetsytan ${r.workspace}`, trace, null, hoppade));
+    }
+    return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
   } catch (e) {
     const fel = e instanceof DbError ? mapDbError(e.message) : "internt_fel";
-    return json(errorStatus(fel), errorBody(fel, String((e as Error).message), trace, anropId));
+    return json(errorStatus(fel), errorBody(fel, String((e as Error).message), trace, anropId, hoppade));
   }
 });

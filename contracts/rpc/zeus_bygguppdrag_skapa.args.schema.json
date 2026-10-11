@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_bygguppdrag_skapa.args.v2.json",
+  "title": "RPC zeus_bygguppdrag_skapa(): Bygg/ändra Zeus",
+  "description": "Ägarens inloggning krävs. Lägger uppdraget i zeus_bygguppdrag (status ny); servern skapar GitHub-ärendet i Carneteg/project-zeus med etiketten p_byggare och fyller github_nummer och github_url. Samma p_request_id ger samma uppdrag (dubbelklick).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_byggare",
+    "p_titel",
+    "p_beskrivning",
+    "p_request_id"
+  ],
+  "properties": {
+    "p_byggare": {
+      "enum": [
+        "claude-code",
+        "chatgpt"
+      ]
+    },
+    "p_titel": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 200
+    },
+    "p_beskrivning": {
+      "type": "string",
+      "maxLength": 20000
+    },
+    "p_request_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+  }
+}

@@ -35,19 +35,39 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # Ändrar du ett kontrakt måste du ändra raden här i samma commit. Det är
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
-    "VERSION": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
-    "rpc/zeus_contract_version.response.schema.json": "5c844c7ea8ca59b4d0fefcd25a024f5f8a543ef423fe8d77e193c1daa8b375bc",
-    "rpc/zeus_key_ui_state.response.schema.json": "a3729d6fb7f87fa5cae767d676315c411afaa0355b691eae2880c78fd2b720b8",
-    "rpc/zeus_save_workspace_secret.args.schema.json": "a60d3146acfecbb5adc6abbb19e41cbfbd8f1e7ded43bc08ac461288f960f0b6",
+    "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
+    "installningar.json": "b689867fff9d5406b3c6999c82029ca83f2157fda02d9f608e06e84cc52092f8",
+    "providers.json": "70afc5f85fc3c4228a678607e75d03ee6f7a1cc8baccef22f77d5c85beb834c3",
+    "rpc/zeus_bygguppdrag_skapa.args.schema.json": "18df24f75d1d5355b5f85b402f8b3ac3069a8b3dc430a389de7b18feb7686715",
+    "rpc/zeus_bygguppdrag_skapa.response.schema.json": "305ca256ec95af5a1f2abc0d42e99bbce963a74cf28b306b643bb3ad027d06e3",
+    "rpc/zeus_contract_version.response.schema.json": "6c92a25a3fbf97a263455885b73dc8428602af29a60b29b81081d4e5a365255e",
+    "rpc/zeus_installning_angra.args.schema.json": "d7531e73db4742ffb03f7a8116d9684105ea3696f220dd8748f27b3683350bde",
+    "rpc/zeus_installning_angra.response.schema.json": "d01e75ebdffcaf0747da5c825e26a1dfcc87716df449d7481aba0871b2a86870",
+    "rpc/zeus_key_ui_state.response.schema.json": "2893c3570262ec0ccd99d9b197fec4fb39d52fe1b23d7099f182fce60249a9f2",
+    "rpc/zeus_routing_satt_forst.args.schema.json": "37aeba4f4ef93bd078ea811057b20c13d9f947c8d7280bac8d1e7c95b9b3083c",
+    "rpc/zeus_routing_satt_forst.response.schema.json": "d28c2d4d9b6104f32b9d8cfaffbe832c4464884fae8d3bdb055319c11ee2cccd",
+    "rpc/zeus_save_workspace_secret.args.schema.json": "d3bbf3c1d87baa30020bd851b93cfd1ce9f2d71f73656ea4f86ac38339237048",
     "rpc/zeus_save_workspace_secret.response.schema.json": "7dd71eae087a6202520bba3d511477b5337821c6a9027286470a8d43ca7a2755",
-    "sites-access.json": "556418cd5e1f46485d674205fbf6bebede76d5d61113ae3a049ce2ec3449bcde",
-    "vaxel/error.schema.json": "6b4276a32efc9604736fd3ad90e265465a0da14d917c2eac962aee70fe50dd5c",
-    "vaxel/request.schema.json": "ead17c4a13e883529fee18a814221cd5b90e4b35ef8cd97c9abeb26ca0527680",
-    "vaxel/response.schema.json": "da1f8de3084693409be88945b378dbefdaff6b80b629c172d6fdcda403966b39",
-    "views/zeus_routing.row.schema.json": "06c59830cb5e781726b7970aa1a1d3dd0bc055cc59632401134fcdedab54c4cc",
-    "views/zeus_vaxel_log.row.schema.json": "fa7e9897cc3b9423c15c279d969fdb91f02210e0d7423150c26900bee13b680c",
+    "sites-access.json": "f8cf732af26b51444fe1230ad98ac66162def9347cf1901abbd94169161275e8",
+    "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
+    "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
+    "vaxel/response.schema.json": "676f7558449f09ed01c7f7baa8f2e42fbbaadaf0eff17c03986790c790d0af7e",
+    "views/zeus_bygguppdrag.row.schema.json": "0f8ca9d9efc299e65a17f127922a65381c0cf947057cdffc91f2869d6d5842e3",
+    "views/zeus_installning_logg.row.schema.json": "267094daba9fb83d855268697596d24e82df30cc0f9cb9deaf0cce3f29b71086",
+    "views/zeus_installningar.row.schema.json": "24ad05def1b50877a1dd0109138a4eac2f16edbcb91d8d7e8198962c5cbc89ac",
+    "views/zeus_klasser.row.schema.json": "7c1ac9d815002edc43f164e7269d9c7b4ae1a51f375e320366a9ffa280aa5126",
+    "views/zeus_model_locks.row.schema.json": "55de1bdec753412daf5129b07857094db1a0dc3fd11cfcc821dece3bbd1eef4c",
+    "views/zeus_model_price_schedule.row.schema.json": "5e39568f4e71224bea6bca7bc31eccbb9ae341f5b6070878db56ba1a7b3b95d2",
+    "views/zeus_model_prices.row.schema.json": "60b3cf15d2319ef036ab833c9e69628e6b2cdb7b3fa84b00b442602532d3f1b0",
+    "views/zeus_model_prices_idag.row.schema.json": "b2205ac2894a9744e53b966049c81c570fae027b50ec50db05a975cd61fddfd4",
+    "views/zeus_modell_godkannande.row.schema.json": "1b5d9b9d659e8737667d4f7edda6f1c5a0820234324842181329f7f861a43b18",
+    "views/zeus_providers.row.schema.json": "cbcf91f159d6cc14bd6b23168f270635d5a6d8f326159d44bb11323789e7d01a",
+    "views/zeus_routing.row.schema.json": "97caca0cf63c2f9b8a259ea387290f1891d9c3c1b89d6bb71776ea8634f9aa0d",
+    "views/zeus_vaxel_log.row.schema.json": "bcbb5415b05ca8be3944fa1e9f7d48ae3b02861f8c8ff336fa300b8016545d7b",
+    "views/zeus_vaxel_rekommendation.row.schema.json": "d763563ef7ee891a565c5b5441a89956df771963f8c4cb5dd5ef43c3d8bb5169",
     "views/zeus_vaxel_statistik.row.schema.json": "92b59daa93ee239a4aabb5a3a130213e0b3aa5fdab88913db0c7be4463a742b2",
     "views/zeus_workspace_oversikt.row.schema.json": "f5515b6c97d70ef41becb9467ac2a606d1daa077b69b72ade0fbcfa40c774401",
+    "views/zeus_workspaces.row.schema.json": "0a35f80141dfd5dfdbc0cec08dec7c90fb6fcffeaa6d4a6deb655211641c6d07",
 }
 
 
@@ -177,6 +197,161 @@ class Vaxeln(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def migration_text():
+    return "\n".join(p.read_text(encoding="utf-8") for p in sorted(MIGRATIONS.glob("[0-9][0-9][0-9]_*.sql")))
+
+
+def table_columns(text, table):
+    """Kolumner i en tabell enligt migrationerna (create table + add column - drop column)."""
+    cols = []
+    m = re.search(rf"create\s+table\s+(?:public\.)?{table}\s*\(", text, re.I)
+    if m:
+        depth, i, start = 1, m.end(), m.end()
+        while depth:
+            depth += {"(": 1, ")": -1}.get(text[i], 0)
+            i += 1
+        body, parts, depth, cur = text[start:i - 1], [], 0, ""
+        for ch in body:
+            depth += {"(": 1, ")": -1}.get(ch, 0)
+            if ch == "," and depth == 0:
+                parts.append(cur); cur = ""
+            else:
+                cur += ch
+        parts.append(cur)
+        for part in parts:
+            part = re.sub(r"--[^\n]*", "", part).strip()
+            word = part.split()[0].lower() if part else ""
+            if word and word not in ("primary", "unique", "foreign", "check", "constraint", "exclude"):
+                cols.append(word)
+    cols += re.findall(rf"alter\s+table\s+(?:public\.)?{table}\s+add\s+column\s+(?:if\s+not\s+exists\s+)?(\w+)", text, re.I)
+    for d in re.findall(rf"alter\s+table\s+(?:public\.)?{table}\s+drop\s+column\s+(?:if\s+exists\s+)?(\w+)", text, re.I):
+        cols = [c for c in cols if c != d]
+    return cols
+
+
+class Leverantorer(unittest.TestCase):
+    """Spec 0.8: samma leverantörs-id:n överallt."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.prov = load("providers.json")
+        cls.ids = [p["id"] for p in cls.prov["leverantorer"]]
+        cls.sql = (MIGRATIONS / "038_leverantorer_installningar.sql").read_text(encoding="utf-8")
+
+    def test_ids_are_the_owners(self):
+        self.assertEqual(self.ids, ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot", "deepinfra", "jev"])
+
+    def test_database_has_the_same_ids(self):
+        check = re.search(r"create table zeus_providers \(\s*id text primary key check \(id in \(([^)]*)\)", self.sql)
+        self.assertEqual(re.findall(r"'([a-z_]+)'", check.group(1)), self.ids)
+        seeded = re.findall(r"^\s*\('([a-z_]+)', '[^']+', '(?:anthropic_messages|openai_chat|gemini|vertex_gemini|jev)'", self.sql, re.M)
+        self.assertEqual(seeded, self.ids)
+        kinds = re.search(r"add constraint zeus_secrets_kind_check\s+check \(kind in \(([^)]*)\)", self.sql)
+        self.assertEqual(re.findall(r"'([a-z_]+)'", kinds.group(1)),
+                         self.ids + [k if k != "other" else "annan" for k in self.prov["ovriga_nyckeltyper"]])
+
+    def test_contracts_use_the_same_ids(self):
+        self.assertEqual(load("rpc/zeus_save_workspace_secret.args.schema.json")["properties"]["p_provider"]["enum"],
+                         self.ids + self.prov["ovriga_nyckeltyper"])
+        self.assertEqual(load("views/zeus_routing.row.schema.json")["properties"]["provider"]["enum"], self.ids)
+        self.assertEqual(load("vaxel/response.schema.json")["properties"]["provider"]["enum"], self.ids)
+        ui = load("rpc/zeus_key_ui_state.response.schema.json")["properties"]
+        self.assertEqual(ui["providers"]["items"]["properties"]["id"]["enum"], self.ids)
+        self.assertEqual(ui["keys"]["items"]["properties"]["provider"]["enum"], self.ids + self.prov["ovriga_nyckeltyper"])
+
+    def test_edge_function_calls_only_what_the_contract_says(self):
+        src = (VAXEL / "contract.ts").read_text(encoding="utf-8")
+        m = re.search(r"export const IMPLEMENTERADE[^=]*=\s*\[([^\]]*)\]", src)
+        self.assertIsNotNone(m, "contract.ts saknar IMPLEMENTERADE")
+        self.assertEqual(re.findall(r'"([a-z_]+)"', m.group(1)),
+                         [p["id"] for p in self.prov["leverantorer"] if p["kan_anropas_av_vaxeln"]])
+
+    def test_default_allow_lists_match_the_migration(self):
+        for slug, expected in self.prov["standard_tillatna"].items():
+            found = None
+            for m in re.finditer(r"^\s+tillatna_leverantorer = array\[([^\]]*)\]\s*where slug (?:= '([a-z]+)'|in \(([^)]*)\))", self.sql, re.M):
+                slugs = [m.group(2)] if m.group(2) else re.findall(r"'([a-z]+)'", m.group(3))
+                if slug in slugs:
+                    found = re.findall(r"'([a-z_]+)'", m.group(1))
+            self.assertEqual(found, expected, slug)
+        self.assertNotIn("moonshot", self.prov["standard_tillatna"]["mingle"], "0.8: inte Moonshot i mingle")
+
+
+class Installningar(unittest.TestCase):
+    """Spec 0.10: varje styrande inställning ligger i databasen och har ett
+    fält i Kommandobryggan; ingen ligger bara i kod eller env."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.reg = load("installningar.json")
+        cls.sql = migration_text()
+        cls.html = SITES.read_text(encoding="utf-8")
+
+    def test_every_setting_has_a_unique_field_and_a_database_source(self):
+        ids = [i["id"] for i in self.reg["installningar"]]
+        self.assertEqual(len(ids), len(set(ids)), "dubbla id:n")
+        for i in self.reg["installningar"]:
+            self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
+            self.assertTrue(i["kommandobryggan"]["vy"])
+            self.assertIn(i["status"], ("i_drift", "migration 038"))
+            self.assertIn(i["sites"], ("byggd", "att_bygga"))
+            k = i["kalla"]
+            self.assertTrue("tabell" in k or "rpc" in k, i["id"])
+            self.assertNotIn("env", k, f"{i['id']}: en styrande inställning får inte ligga i env (0.10)")
+
+    def test_every_column_of_the_steering_tables_is_covered(self):
+        for table in self.reg["styrande_tabeller"]:
+            cols = table_columns(self.sql, table)
+            self.assertTrue(cols, f"{table} hittades inte i migrationerna")
+            covered = {c for i in self.reg["installningar"] if i["kalla"].get("tabell") == table
+                       for c in i["kalla"].get("kolumner", [])}
+            exempt = set(self.reg["ej_styrande_kolumner"][table])
+            self.assertEqual(sorted(set(cols) - covered - exempt), [], f"{table}: kolumn utan fält i Kommandobryggan")
+            self.assertEqual(sorted(covered - set(cols)), [], f"{table}: registret nämner kolumner som inte finns")
+
+    def test_every_setting_key_in_the_database_is_registered(self):
+        m = re.search(r"insert into zeus_installningar \([^)]*\) values(.*?);\n", self.sql, re.S)
+        keys = re.findall(r"^\s*\('([a-z0-9_.]+)'", m.group(1), re.M)
+        registered = [i["kalla"]["nyckel"] for i in self.reg["installningar"] if "nyckel" in i["kalla"]]
+        self.assertEqual(sorted(keys), sorted(registered))
+
+    def test_every_steering_table_has_owner_guard_and_change_log(self):
+        for table in self.reg["styrande_tabeller"]:
+            self.assertRegex(self.sql, rf"after insert or update or delete on {table}\s+for each row execute function zeus_installning_logga",
+                             f"{table} saknar ändringslogg")
+            self.assertRegex(self.sql, rf"before insert or update or delete on {table}\s+for each row execute function zeus_\w+_guard",
+                             f"{table} saknar spärr")
+            undo = re.search(r"tillatna text\[\] := array\[([^\]]*)\]", self.sql, re.S)
+            self.assertIn(f"'{table}'", undo.group(1), f"{table} kan inte ångras")
+
+    def test_sites_fields_are_registered_and_built_fields_exist(self):
+        used = set(re.findall(r'data-setting="([a-z0-9_.]+)"', self.html))
+        ids = {i["id"] for i in self.reg["installningar"]}
+        self.assertEqual(sorted(used - ids), [], "Kommandobryggan har fält som inte finns i registret")
+        built = {i["id"] for i in self.reg["installningar"] if i["sites"] == "byggd"}
+        self.assertEqual(sorted(built - used), [], "registret säger byggd men fältet saknas i Kommandobryggan")
+        self.assertEqual(sorted(used - built), [], "fältet finns i Kommandobryggan: sätt sites=byggd i registret")
+
+    def test_edge_function_has_no_steering_values_in_code_or_env(self):
+        allowed = set(self.reg["infrastruktur_env"]["supabase/functions/vaxel"])
+        for f in VAXEL.glob("*.ts"):
+            if f.name.endswith("_test.ts"):
+                continue
+            src = f.read_text(encoding="utf-8")
+            self.assertEqual(sorted(set(re.findall(r'Deno\.env\.get\("([A-Z_]+)"\)', src)) - allowed), [], f.name)
+            self.assertNotIn("TILLATNA_ARBETSYTOR", src, "arbetsytor som får använda växeln ligger i zeus_workspaces.vaxel_pa")
+
+    def test_worker_env_is_infrastructure_or_a_known_deviation_with_a_plan(self):
+        src = (REPO / "worker_v1_2.py").read_text(encoding="utf-8")
+        names = set(re.findall(r'os\.(?:environ\.get|getenv)\("([A-Z_]+)"', src))
+        allowed = set(self.reg["infrastruktur_env"]["worker_v1_2.py"])
+        known = {a["env"] for a in self.reg["kanda_avvikelser"] if a["var"] == "worker_v1_2.py"}
+        self.assertEqual(sorted(names - allowed - known), [], "ny styrande env-variabel: lägg den i databasen (0.10)")
+        self.assertEqual(sorted(known - names), [], "avvikelsen är åtgärdad: ta bort den ur registret")
+        for a in self.reg["kanda_avvikelser"]:
+            self.assertTrue(a["plan"])
 
 
 class Rattigheter(unittest.TestCase):

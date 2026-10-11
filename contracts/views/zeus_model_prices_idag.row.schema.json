@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_model_prices_idag.row.v2.json",
+  "title": "Vy zeus_model_prices_idag: priset som gäller i dag",
+  "description": "giltig_fran = datumet för prisändringen som gäller, null = grundpriset. Bara läsning.",
+  "type": "object",
+  "required": [
+    "provider",
+    "model",
+    "tier",
+    "aktiv"
+  ],
+  "properties": {
+    "provider": {
+      "type": "string"
+    },
+    "model": {
+      "type": "string"
+    },
+    "tier": {
+      "type": "string"
+    },
+    "aktiv": {
+      "type": "boolean"
+    },
+    "sek_per_mtok_in": {
+      "type": [
+        "number",
+        "string",
+        "null"
+      ]
+    },
+    "sek_per_mtok_out": {
+      "type": [
+        "number",
+        "string",
+        "null"
+      ]
+    },
+    "sek_per_mtok_cache_las": {
+      "type": [
+        "number",
+        "string",
+        "null"
+      ]
+    },
+    "sek_per_mtok_cache_skriv": {
+      "type": [
+        "number",
+        "string",
+        "null"
+      ]
+    },
+    "lang_kontext_troskel": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "lang_kontext_faktor": {
+      "type": [
+        "number",
+        "string",
+        "null"
+      ]
+    },
+    "giltig_fran": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

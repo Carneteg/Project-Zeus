@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_model_price_schedule.row.v2.json",
+  "title": "Tabell zeus_model_price_schedule: prisändringar med datum (0.8)",
+  "description": "Ägaren lägger till och ändrar.",
+  "type": "object",
+  "required": [
+    "provider",
+    "model",
+    "giltig_fran",
+    "sek_per_mtok_in",
+    "sek_per_mtok_out"
+  ],
+  "properties": {
+    "provider": {
+      "enum": [
+        "anthropic",
+        "openai",
+        "gemini_aistudio",
+        "gemini_vertex_eu",
+        "moonshot",
+        "deepinfra",
+        "jev"
+      ]
+    },
+    "model": {
+      "type": "string"
+    },
+    "giltig_fran": {
+      "type": "string"
+    },
+    "sek_per_mtok_in": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "sek_per_mtok_out": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "sek_per_mtok_cache_las": {
+      "type": [
+        "number",
+        "string",
+        "null"
+      ]
+    },
+    "kalla": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

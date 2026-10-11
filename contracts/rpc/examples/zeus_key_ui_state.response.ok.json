@@ -1,9 +1,55 @@
 {
-  "contract_version": 1,
+  "contract_version": 2,
   "write_only": true,
-  "workspaces": [{ "id": "7a3c1f6e-0000-4000-8000-000000000001", "name": "zeus", "mandate": "autonom", "monthly_budget_sek": 0 }],
-  "keys": [{ "id": "7a3c1f6e-0000-4000-8000-000000000002", "workspace_id": "7a3c1f6e-0000-4000-8000-000000000001",
-             "provider": "anthropic", "label": "Produktion", "last4": "1234", "status": "pending_budget",
-             "checked_at": null, "rotate_due": false }],
-  "audit": [{ "actor_label": "Tobias", "created_at": "2026-10-11T18:00:00+00:00", "action_label": "Nyckel sparad", "workspace_name": "zeus" }]
+  "providers": [
+    {
+      "id": "anthropic",
+      "name": "Anthropic (Claude)",
+      "region": "us",
+      "key_format": "api_nyckel",
+      "personal_data_ok": true,
+      "active": true
+    },
+    {
+      "id": "gemini_vertex_eu",
+      "name": "Google Gemini (Vertex AI, EU)",
+      "region": "eu",
+      "key_format": "servicekonto_json",
+      "personal_data_ok": true,
+      "active": true
+    }
+  ],
+  "workspaces": [
+    {
+      "id": "7a3c1f6e-0000-4000-8000-000000000001",
+      "name": "zeus",
+      "mandate": "autonom",
+      "monthly_budget_sek": 0,
+      "allowed_providers": [
+        "anthropic",
+        "gemini_vertex_eu"
+      ],
+      "vaxel_on": true
+    }
+  ],
+  "keys": [
+    {
+      "id": "7a3c1f6e-0000-4000-8000-000000000002",
+      "workspace_id": "7a3c1f6e-0000-4000-8000-000000000001",
+      "provider": "anthropic",
+      "label": "Produktion",
+      "last4": "1234",
+      "status": "pending_budget",
+      "checked_at": null,
+      "rotate_due": false
+    }
+  ],
+  "audit": [
+    {
+      "actor_label": "Tobias",
+      "created_at": "2026-10-11T18:00:00+00:00",
+      "action_label": "Nyckel sparad",
+      "workspace_name": "zeus"
+    }
+  ]
 }

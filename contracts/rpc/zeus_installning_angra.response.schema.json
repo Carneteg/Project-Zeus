@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_installning_angra.response.v2.json",
+  "title": "RPC zeus_installning_angra(): svar",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "angrad",
+    "andringar"
+  ],
+  "properties": {
+    "angrad": {
+      "const": true
+    },
+    "andringar": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

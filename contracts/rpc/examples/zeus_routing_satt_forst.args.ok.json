@@ -1,0 +1,5 @@
+{
+  "p_klass": "klassa",
+  "p_provider": "anthropic",
+  "p_model": "claude-haiku-5-5"
+}

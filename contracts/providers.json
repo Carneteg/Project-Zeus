@@ -1,0 +1,117 @@
+{
+  "description": "Leverantörer i växeln (spec 0.8). Samma id:n i zeus_providers (migration 038), i nyckelsidans kontrakt och i routningen. kan_anropas_av_vaxeln = det finns kod för leverantören i Edge Functionen; övriga hoppas över och loggas.",
+  "leverantorer": [
+    {
+      "id": "anthropic",
+      "namn": "Anthropic (Claude)",
+      "api": "anthropic_messages",
+      "region": "us",
+      "nyckelformat": "api_nyckel",
+      "personuppgifter_ok": true,
+      "kan_anropas_av_vaxeln": true
+    },
+    {
+      "id": "openai",
+      "namn": "OpenAI (GPT)",
+      "api": "openai_chat",
+      "region": "us",
+      "nyckelformat": "api_nyckel",
+      "personuppgifter_ok": true,
+      "kan_anropas_av_vaxeln": false
+    },
+    {
+      "id": "gemini_aistudio",
+      "namn": "Google Gemini (AI Studio)",
+      "api": "gemini",
+      "region": "global",
+      "nyckelformat": "api_nyckel",
+      "personuppgifter_ok": false,
+      "kan_anropas_av_vaxeln": false
+    },
+    {
+      "id": "gemini_vertex_eu",
+      "namn": "Google Gemini (Vertex AI, EU)",
+      "api": "vertex_gemini",
+      "region": "eu",
+      "nyckelformat": "servicekonto_json",
+      "personuppgifter_ok": true,
+      "kan_anropas_av_vaxeln": false
+    },
+    {
+      "id": "moonshot",
+      "namn": "Moonshot (Kimi K3)",
+      "api": "openai_chat",
+      "region": "cn",
+      "nyckelformat": "api_nyckel",
+      "personuppgifter_ok": false,
+      "kan_anropas_av_vaxeln": false
+    },
+    {
+      "id": "deepinfra",
+      "namn": "DeepInfra (Kimi K3)",
+      "api": "openai_chat",
+      "region": "us",
+      "nyckelformat": "api_nyckel",
+      "personuppgifter_ok": false,
+      "kan_anropas_av_vaxeln": false
+    },
+    {
+      "id": "jev",
+      "namn": "Jev (TypeSafe AI)",
+      "api": "jev",
+      "region": "okand",
+      "nyckelformat": "api_nyckel",
+      "personuppgifter_ok": false,
+      "kan_anropas_av_vaxeln": false
+    }
+  ],
+  "ovriga_nyckeltyper": [
+    "composio",
+    "stripe",
+    "github",
+    "supabase",
+    "other"
+  ],
+  "servicekonto_json": {
+    "galler": "gemini_vertex_eu",
+    "kravda_falt": [
+      "type",
+      "project_id",
+      "client_email",
+      "private_key",
+      "private_key_id"
+    ],
+    "type": "service_account",
+    "last4": "de fyra sista tecknen i private_key_id",
+    "region": "inställningen leverantor.gemini_vertex_eu.region (zeus_installningar), inte en del av nyckeln"
+  },
+  "standard_tillatna": {
+    "zeus": [
+      "anthropic",
+      "openai",
+      "gemini_aistudio",
+      "gemini_vertex_eu",
+      "moonshot",
+      "deepinfra"
+    ],
+    "refraim": [
+      "anthropic",
+      "openai",
+      "gemini_aistudio",
+      "gemini_vertex_eu",
+      "deepinfra"
+    ],
+    "mingle": [
+      "anthropic",
+      "openai",
+      "gemini_vertex_eu"
+    ],
+    "aurefold": [
+      "anthropic",
+      "openai",
+      "gemini_aistudio",
+      "gemini_vertex_eu",
+      "deepinfra"
+    ]
+  }
+}

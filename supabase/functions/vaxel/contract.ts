@@ -1,8 +1,12 @@
-// Växelns kontrakt v1 (contracts/vaxel/). Kontraktstestet i
+// Växelns kontrakt v2 (contracts/vaxel/). Kontraktstestet i
 // tests/test_contracts.py kontrollerar att versionen här är samma som
 // contracts/VERSION och att schemas/ är byte för byte lika med contracts/.
+//
+// Här ligger bara kontraktet och vad koden kan. Allt som styr driften
+// (vilka arbetsytor som får använda växeln, tillåtna leverantörer, routning,
+// trösklar, nödstopp) ligger i databasen och ändras i Kommandobryggan (0.10).
 
-export const CONTRACT_VERSION = 1;
+export const CONTRACT_VERSION = 2;
 
 export const KLASSER = [
   "klassa", "sammanfatta", "skriva", "koda-liten",
@@ -18,14 +22,15 @@ export const FEL_HTTP = {
   ingen_nyckel: 409,
   modell_last: 409,
   redan_kort: 409,
+  ingen_modell: 409,
   budget_sparr: 402,
+  nodstopp: 503,
   leverantor_fel: 502,
   internt_fel: 500,
 } as const;
 export type Fel = keyof typeof FEL_HTTP;
 
-// Den tunna versionen (spec v4 avsnitt 0.2): bara arbetsytan zeus.
-export const TILLATNA_ARBETSYTOR = ["zeus"];
-
-// Leverantörer som växeln kan anropa i den här versionen.
-export const LEVERANTORER = ["anthropic"];
+// Leverantörer som den här koden kan anropa (contracts/providers.json,
+// kan_anropas_av_vaxeln). Det är en egenskap hos koden, inte en inställning:
+// övriga leverantörer i routningen hoppas över och loggas (0.8).
+export const IMPLEMENTERADE = ["anthropic"];

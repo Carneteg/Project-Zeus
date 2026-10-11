@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_providers.row.v2.json",
+  "title": "Tabell zeus_providers: leverantörer (0.8)",
+  "description": "Ägaren ändrar aktiv, personuppgifter_ok, namn och anteckning. Nya leverantörer kommer bara via en migration.",
+  "type": "object",
+  "required": [
+    "id",
+    "namn",
+    "region",
+    "nyckelformat",
+    "personuppgifter_ok",
+    "aktiv"
+  ],
+  "properties": {
+    "id": {
+      "enum": [
+        "anthropic",
+        "openai",
+        "gemini_aistudio",
+        "gemini_vertex_eu",
+        "moonshot",
+        "deepinfra",
+        "jev"
+      ]
+    },
+    "namn": {
+      "type": "string"
+    },
+    "api": {
+      "type": "string"
+    },
+    "region": {
+      "enum": [
+        "us",
+        "eu",
+        "global",
+        "cn",
+        "okand"
+      ]
+    },
+    "nyckelformat": {
+      "enum": [
+        "api_nyckel",
+        "servicekonto_json"
+      ]
+    },
+    "personuppgifter_ok": {
+      "type": "boolean"
+    },
+    "aktiv": {
+      "type": "boolean"
+    },
+    "anteckning": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "updated_at": {
+      "type": "string"
+    }
+  }
+}

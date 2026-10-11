@@ -49,6 +49,47 @@ Den tunna versionen räknas som klar när den har fungerat i 14 dagar. Först d�
 - Misslyckade uppdrag försöker igen med längre väntetid. Efter 3 försök hamnar de i en felkö som syns i Kommandobryggan.
 - Ändringar i databasen testas först på en Supabase-branch. Ingen migration går direkt till drift.
 
+### 0.8 Leverantörer och utgångsläge för routningen (Tobias, 2026-10-11)
+**Leverantörer i växeln**
+- **Anthropic** (Claude): direkt via API.
+- **OpenAI** (GPT): direkt via API.
+- **Google Gemini**: via AI Studio-nyckel. För arbetsytor med personuppgifter används **Vertex AI med EU-region**. Funktioner som ska användas: sökning på Google för klassen `research`, batch-läge och kontextcache.
+- **Kimi K3**: via Moonshots API, som har samma format som OpenAI. Om licensen tillåter det kan K3 även köras via en EU-leverantör, till exempel DeepInfra. Kontrollera licensen innan. Regeln i 0.6 gäller: inga personuppgifter och inget opublicerat material till Moonshot (Kina) om inte Tobias uttryckligen tillåtit det för arbetsytan. Via en EU-leverantör kan arbetsytan tillåta mer.
+- **Jules** (Googles kodagent) kan användas som abonnemangsagent för `koda-stor`, men bara om villkoren tillåter att den körs automatiskt (0.6).
+- Varje arbetsyta har en lista över tillåtna leverantörer (0.5). Standard för `mingle`: Anthropic, OpenAI och Gemini via Vertex EU. Inte Moonshot.
+
+**Fast routningstabell (start, Tobias kan ändra den i vyn Växeln)**
+
+| Klass | Förstahandsval | Reserv |
+|---|---|---|
+| klassa, sammanfatta | Gemini Flash-Lite | Claude Haiku 5.5, GPT-6 Luna |
+| research | Gemini Flash med Google-sökning | Claude Sonnet 5.5 |
+| skriva | Claude Sonnet 5.5 | GPT-6.1 Sol |
+| koda-liten | Claude Sonnet 5.5 | Kimi K3, GPT-6.1 Sol |
+| koda-stor / flerstegsuppdrag | Abonnemangsagent (Claude Code, Codex, Jules) | Kimi K3 via API |
+| bild/media, långa dokument | Gemini 3.x Flash/Pro | Claude Sonnet 5.5 |
+| topp (efter två underkännanden eller vid kritisk uppgift) | Claude Opus 5.5 | GPT-6 Astra |
+
+**Prisnoteringar** (USD per miljon tokens, kontrollerat oktober 2026): Gemini 3.8 Flash kostar 0,75 in och 3,75 ut och **fördubblas den 1 januari 2027**. Prisändringen ska ligga med datum i priskatalogen. Kimi K3 kostar cirka 3 in och 15 ut hos Moonshot och cirka 2,85 in och 14,25 ut hos DeepInfra, och text som återanvänds ur cache kostar där 0,29. Claude Haiku 5.5 kostar 0,10 in och 0,50 ut för underlag upp till 100 000 tokens och fem gånger så mycket över det.
+- Om en leverantör saknar nyckel eller inte är tillåten i arbetsytan hoppar växeln över den och tar nästa i raden. Det loggas.
+
+### 0.9 Bindande valregel för modeller (Tobias, 2026-10-11)
+**Regeln:** för varje uppgift väljer växeln **den godkända modell som ger lägst kostnad per godkänt resultat** bland de modeller som är tillåtna i arbetsytan. Kostar två modeller lika mycket väljs den snabbaste.
+- *Godkänd* betyder att modellen klarar uppgiftsklassens provuppgifter (0.4). Om provuppgifter för klassen saknas gäller ordningen i routningstabellen (0.8).
+- *Kostnad per godkänt resultat* = (tokenkostnad + kostnad för granskning och nya försök) ÷ antal godkända resultat. Ett lågt pris per token räcker alltså inte om modellen ofta måste köras om.
+- Inom en klass sorteras modellerna efter pris. En dyrare modell används bara efter ett underkännande (kaskad) eller om uppgiften är märkt kritisk.
+- Ett undantag från regeln kräver ett beslut av Tobias i Kommandobryggan: att låsa en modell för en arbetsyta eller klass. Varje låsning loggas med orsak och upphör efter 30 dagar om den inte förnyas.
+- **I den tunna versionen** (0.2) räknar Zeus ut kostnaden per godkänt resultat från loggen, men byter inte modell själv. Om en billigare godkänd modell finns för en klass visar vyn Växeln en rekommendation, och Tobias byter med ett klick.
+- Regeln får aldrig gå före mandat, isolering, listan över tillåtna leverantörer eller budgetspärren.
+
+### 0.10 Allt styrs från Kommandobryggan (Tobias, 2026-10-11)
+- **Varje inställning som styr driften kan ses och ändras i Kommandobryggan.** Det gäller arbetsytor och mandat, budgetar, nycklar och tillåtna leverantörer, routningstabell och modellåsningar, kaskadens trösklar, scheman, regler för automatiskt godkännande, nödstopp och paus per arbetsyta, uppgiftsklasser och token-tak, samt beslutskön.
+- **Ingen styrande inställning får finnas bara i kod, i env-variabler eller i en chatt.** Konstanter i koden räknas bara som standardvärden. Det värde som gäller ligger i databasen och visas i Kommandobryggan.
+- **Agenter får inte ändra inställningar själva.** De kan bara lägga ett förslag i beslutskön.
+- Varje ändring loggas med vem, när, gammalt värde och nytt värde och kan ångras med ett klick.
+- **Bygguppdrag**: vyn *Ge uppdrag* får en typ till, *Bygg/ändra Zeus*. Den skapar ett GitHub-ärende i `Carneteg/project-zeus` med etiketten `claude-code` eller `chatgpt`. Byggarna tar uppdrag därifrån och rapporterar status tillbaka, så att Tobias inte behöver gå in i chattarna för att ge dem jobb.
+- Kontraktstesterna (0.3) kontrollerar att varje styrande inställning har ett fält i Kommandobryggan.
+
 ## 1. Mål
 Kommandobryggan blir Tobias enda plats för att styra varje projekt. Den ska:
 - koppla in Claude, ChatGPT/OpenAI, Kimi (Moonshot) och Google Gemini via API,

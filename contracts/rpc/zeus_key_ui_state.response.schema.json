@@ -1,25 +1,127 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://zeus.contracts/rpc/zeus_key_ui_state.response.v1.json",
+  "$id": "https://zeus.contracts/rpc/zeus_key_ui_state.response.v2.json",
   "title": "RPC zeus_key_ui_state(): nyckelsidans metadata",
-  "description": "Ägarens inloggning krävs. Innehåller aldrig ett nyckelvärde, Vault-id eller tokenhash.",
+  "description": "Ägarens inloggning krävs. Innehåller aldrig ett nyckelvärde, Vault-id eller tokenhash. providers och allowed_providers styr vilka val nyckelsidan visar; servern kontrollerar samma sak när nyckeln sparas.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["contract_version", "write_only", "workspaces", "keys", "audit"],
+  "required": [
+    "contract_version",
+    "write_only",
+    "providers",
+    "workspaces",
+    "keys",
+    "audit"
+  ],
   "properties": {
-    "contract_version": { "const": 1 },
-    "write_only": { "const": true },
+    "contract_version": {
+      "const": 2
+    },
+    "write_only": {
+      "const": true
+    },
+    "providers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "region",
+          "key_format",
+          "personal_data_ok",
+          "active"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "anthropic",
+              "openai",
+              "gemini_aistudio",
+              "gemini_vertex_eu",
+              "moonshot",
+              "deepinfra",
+              "jev"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "region": {
+            "enum": [
+              "us",
+              "eu",
+              "global",
+              "cn",
+              "okand"
+            ]
+          },
+          "key_format": {
+            "enum": [
+              "api_nyckel",
+              "servicekonto_json"
+            ]
+          },
+          "personal_data_ok": {
+            "type": "boolean"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
     "workspaces": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "name", "mandate", "monthly_budget_sek"],
+        "required": [
+          "id",
+          "name",
+          "mandate",
+          "monthly_budget_sek",
+          "allowed_providers",
+          "vaxel_on"
+        ],
         "properties": {
-          "id": { "type": "string" },
-          "name": { "type": "string" },
-          "mandate": { "enum": ["autonom", "forslag", "drift", "godkannande"] },
-          "monthly_budget_sek": { "type": "number", "minimum": 0 }
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "mandate": {
+            "enum": [
+              "autonom",
+              "forslag",
+              "drift",
+              "godkannande"
+            ]
+          },
+          "monthly_budget_sek": {
+            "type": "number",
+            "minimum": 0
+          },
+          "allowed_providers": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "anthropic",
+                "openai",
+                "gemini_aistudio",
+                "gemini_vertex_eu",
+                "moonshot",
+                "deepinfra",
+                "jev"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "vaxel_on": {
+            "type": "boolean"
+          }
         }
       }
     },
@@ -28,16 +130,66 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "workspace_id", "provider", "label", "last4", "status", "checked_at", "rotate_due"],
+        "required": [
+          "id",
+          "workspace_id",
+          "provider",
+          "label",
+          "last4",
+          "status",
+          "checked_at",
+          "rotate_due"
+        ],
         "properties": {
-          "id": { "type": "string" },
-          "workspace_id": { "type": "string" },
-          "provider": { "enum": ["anthropic", "openai", "gemini", "moonshot", "typesafe", "composio", "stripe", "github", "supabase", "other"] },
-          "label": { "type": "string" },
-          "last4": { "type": "string", "minLength": 4, "maxLength": 4 },
-          "status": { "enum": ["working", "invalid", "exhausted", "checking", "pending_budget", "unknown"] },
-          "checked_at": { "type": ["string", "null"] },
-          "rotate_due": { "type": "boolean" }
+          "id": {
+            "type": "string"
+          },
+          "workspace_id": {
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "anthropic",
+              "openai",
+              "gemini_aistudio",
+              "gemini_vertex_eu",
+              "moonshot",
+              "deepinfra",
+              "jev",
+              "composio",
+              "stripe",
+              "github",
+              "supabase",
+              "other"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "last4": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 4
+          },
+          "status": {
+            "enum": [
+              "working",
+              "invalid",
+              "exhausted",
+              "checking",
+              "pending_budget",
+              "unknown"
+            ]
+          },
+          "checked_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rotate_due": {
+            "type": "boolean"
+          }
         }
       }
     },
@@ -46,12 +198,28 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["actor_label", "created_at", "action_label", "workspace_name"],
+        "required": [
+          "actor_label",
+          "created_at",
+          "action_label",
+          "workspace_name"
+        ],
         "properties": {
-          "actor_label": { "type": "string" },
-          "created_at": { "type": "string" },
-          "action_label": { "type": "string" },
-          "workspace_name": { "type": ["string", "null"] }
+          "actor_label": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "action_label": {
+            "type": "string"
+          },
+          "workspace_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
         }
       }
     }

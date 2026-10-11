@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_installning_angra.args.v2.json",
+  "title": "RPC zeus_installning_angra(): ångra en ändring",
+  "description": "Ägarens inloggning krävs. p_logg_id = id i zeus_installning_logg. Allt som ändrades i samma transaktion ångras tillsammans, genom samma spärrar som en vanlig ändring. Fel om ett fält ändrats igen sedan dess eller om ändringen redan är ångrad. Nycklar ångras inte (inaktivera i stället).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_logg_id"
+  ],
+  "properties": {
+    "p_logg_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+  }
+}

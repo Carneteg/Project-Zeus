@@ -1,0 +1,640 @@
+{
+  "description": "Register över styrande inställningar (spec 0.10). Varje inställning ligger som data i databasen och har ett fält i Kommandobryggan (data-setting=\"<falt>\" i sites-admin/index.html). tests/test_contracts.py kontrollerar: varje kolumn i de styrande tabellerna och varje nyckel i zeus_installningar finns här; varje källa finns i migrationerna; ett fält med sites=byggd finns i Kommandobryggan; inga styrande värden ligger bara i kod eller env (utom kanda_avvikelser med plan). status: i_drift = finns i databasen i drift, migration 038 = finns när 038 körts. sites: att_bygga = ChatGPT har inte kopplat fältet än.",
+  "styrande_tabeller": [
+    "zeus_workspaces",
+    "zeus_providers",
+    "zeus_routing",
+    "zeus_model_locks",
+    "zeus_model_prices",
+    "zeus_model_price_schedule",
+    "zeus_klasser",
+    "zeus_installningar",
+    "agent_schedules"
+  ],
+  "installningar": [
+    {
+      "id": "arbetsyta.beskrivning",
+      "omrade": "arbetsytor och mandat",
+      "kalla": {
+        "tabell": "zeus_workspaces",
+        "kolumner": [
+          "name",
+          "purpose",
+          "phase",
+          "repo_url",
+          "database_ref",
+          "site_url"
+        ]
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "arbetsyta.beskrivning"
+      },
+      "angra": true,
+      "status": "i_drift",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "arbetsyta.regler",
+      "omrade": "arbetsytor och mandat",
+      "kalla": {
+        "tabell": "zeus_workspaces",
+        "kolumner": [
+          "rules"
+        ]
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "arbetsyta.regler"
+      },
+      "angra": true,
+      "status": "i_drift",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "arbetsyta.mandat",
+      "omrade": "arbetsytor och mandat",
+      "kalla": {
+        "tabell": "zeus_workspaces",
+        "kolumner": [
+          "mandate"
+        ]
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "arbetsyta.mandat"
+      },
+      "angra": true,
+      "status": "i_drift",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "arbetsyta.status",
+      "omrade": "nödstopp och paus per arbetsyta",
+      "kalla": {
+        "tabell": "zeus_workspaces",
+        "kolumner": [
+          "status"
+        ]
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "arbetsyta.status"
+      },
+      "angra": true,
+      "status": "i_drift",
+      "sites": "att_bygga",
+      "anmarkning": "pausad = arbetsytan pausad; växeln och claim vägrar."
+    },
+    {
+      "id": "arbetsyta.test",
+      "omrade": "arbetsytor och mandat",
+      "kalla": {
+        "tabell": "zeus_workspaces",
+        "kolumner": [
+          "is_test"
+        ]
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "arbetsyta.test"
+      },
+      "angra": true,
+      "status": "i_drift",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "arbetsyta.budget",
+      "omrade": "budgetar",
+      "kalla": {
+        "tabell": "zeus_workspaces",
+        "kolumner": [
+          "monthly_budget_sek"
+        ]
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "arbetsyta.budget"
+      },
+      "angra": true,
+      "status": "i_drift",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "arbetsyta.leverantorer",
+      "omrade": "nycklar och tillåtna leverantörer",
+      "kalla": {
+        "tabell": "zeus_workspaces",
+        "kolumner": [
+          "tillatna_leverantorer"
+        ]
+      },
+      "kommandobryggan": {
+        "vy": "Nycklar",
+        "falt": "arbetsyta.leverantorer"
+      },
+      "angra": true,
+      "status": "migration 038",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "arbetsyta.vaxel",
+      "omrade": "nycklar och tillåtna leverantörer",
+      "kalla": {
+        "tabell": "zeus_workspaces",
+        "kolumner": [
+          "vaxel_pa"
+        ]
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "arbetsyta.vaxel"
+      },
+      "angra": true,
+      "status": "migration 038",
+      "sites": "att_bygga",
+      "anmarkning": "Ersätter konstanten TILLATNA_ARBETSYTOR i växeln. Den tunna versionen: bara zeus."
+    },
+    {
+      "id": "nycklar",
+      "omrade": "nycklar och tillåtna leverantörer",
+      "kalla": {
+        "rpc": "zeus_save_workspace_secret",
+        "tabell": "zeus_secrets"
+      },
+      "kommandobryggan": {
+        "vy": "Nycklar",
+        "falt": "nycklar"
+      },
+      "angra": false,
+      "status": "i_drift",
+      "sites": "att_bygga",
+      "anmarkning": "Skrivbar men aldrig läsbar. Ångras inte: det gamla värdet sparas aldrig. Inaktivera i stället. Loggas i nyckelsidans audit."
+    },
+    {
+      "id": "leverantor.aktiv",
+      "omrade": "nycklar och tillåtna leverantörer",
+      "kalla": {
+        "tabell": "zeus_providers",
+        "kolumner": [
+          "aktiv"
+        ]
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "leverantor.aktiv"
+      },
+      "angra": true,
+      "status": "migration 038",
+      "sites": "att_bygga",
+      "anmarkning": "Stänger leverantören i alla arbetsytor."
+    },
+    {
+      "id": "leverantor.personuppgifter",
+      "omrade": "nycklar och tillåtna leverantörer",
+      "kalla": {
+        "tabell": "zeus_providers",
+        "kolumner": [
+          "personuppgifter_ok"
+        ]
+      },
+      "kommandobryggan": {
+        "vy": "Nycklar",
+        "falt": "leverantor.personuppgifter"
+      },
+      "angra": true,
+      "status": "migration 038",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "leverantor.beskrivning",
+      "omrade": "nycklar och tillåtna leverantörer",
+      "kalla": {
+        "tabell": "zeus_providers",
+        "kolumner": [
+          "namn",
+          "anteckning"
+        ]
+      },
+      "kommandobryggan": {
+        "vy": "Nycklar",
+        "falt": "leverantor.beskrivning"
+      },
+      "angra": true,
+      "status": "migration 038",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "routning",
+      "omrade": "routningstabell och modellåsningar",
+      "kalla": {
+        "tabell": "zeus_routing",
+        "kolumner": [
+          "klass",
+          "ordning",
+          "provider",
+          "model",
+          "verktyg"
+        ]
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "routning"
+      },
+      "angra": true,
+      "status": "i_drift",
+      "sites": "att_bygga",
+      "anmarkning": "verktyg finns när 038 körts. Rekommendationens knapp: zeus_routing_satt_forst."
+    },
+    {
+      "id": "modellas",
+      "omrade": "routningstabell och modellåsningar",
+      "kalla": {
+        "tabell": "zeus_model_locks",
+        "kolumner": [
+          "workspace_id",
+          "klass",
+          "provider",
+          "model",
+          "orsak",
+          "giltig_till"
+        ]
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "modellas"
+      },
+      "angra": true,
+      "status": "i_drift",
+      "sites": "att_bygga",
+      "anmarkning": "orsak och giltig_till finns när 038 körts."
+    },
+    {
+      "id": "priser",
+      "omrade": "routningstabell och modellåsningar",
+      "kalla": {
+        "tabell": "zeus_model_prices",
+        "kolumner": [
+          "tier",
+          "sek_per_mtok_in",
+          "sek_per_mtok_out",
+          "sek_per_mtok_cache_las",
+          "sek_per_mtok_cache_skriv",
+          "lang_kontext_troskel",
+          "lang_kontext_faktor",
+          "aktiv",
+          "kalla",
+          "kontrollerad_den"
+        ]
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "priser"
+      },
+      "angra": true,
+      "status": "i_drift",
+      "sites": "att_bygga",
+      "anmarkning": "Cache- och långa-underlag-kolumnerna finns när 038 körts."
+    },
+    {
+      "id": "prisandringar",
+      "omrade": "routningstabell och modellåsningar",
+      "kalla": {
+        "tabell": "zeus_model_price_schedule",
+        "kolumner": [
+          "giltig_fran",
+          "sek_per_mtok_in",
+          "sek_per_mtok_out",
+          "sek_per_mtok_cache_las",
+          "kalla"
+        ]
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "prisandringar"
+      },
+      "angra": true,
+      "status": "migration 038",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "klasser",
+      "omrade": "uppgiftsklasser och token-tak",
+      "kalla": {
+        "tabell": "zeus_klasser",
+        "kolumner": [
+          "beskrivning",
+          "max_tokens_tak",
+          "aktiv"
+        ]
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "klasser"
+      },
+      "angra": true,
+      "status": "migration 038",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "nodstopp",
+      "omrade": "nödstopp och paus per arbetsyta",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "nodstopp"
+      },
+      "kommandobryggan": {
+        "vy": "Översikt",
+        "falt": "nodstopp"
+      },
+      "angra": true,
+      "status": "migration 038",
+      "sites": "att_bygga",
+      "anmarkning": "Växeln vägrar allt. Exekveraren läser samma värde i steg 5."
+    },
+    {
+      "id": "kaskad.underkannanden_fore_topp",
+      "omrade": "kaskadens trösklar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "kaskad.underkannanden_fore_topp"
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "kaskad.underkannanden_fore_topp"
+      },
+      "angra": true,
+      "status": "migration 038",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "vaxel.max_forsok",
+      "omrade": "kaskadens trösklar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "vaxel.max_forsok"
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "vaxel.max_forsok"
+      },
+      "angra": true,
+      "status": "migration 038",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "vaxel.timeout_s",
+      "omrade": "kaskadens trösklar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "vaxel.timeout_s"
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "vaxel.timeout_s"
+      },
+      "angra": true,
+      "status": "migration 038",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "modellas.max_dagar",
+      "omrade": "routningstabell och modellåsningar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "modellas.max_dagar"
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "modellas.max_dagar"
+      },
+      "angra": true,
+      "status": "migration 038",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "rekommendation.min_godkanda",
+      "omrade": "kaskadens trösklar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "rekommendation.min_godkanda"
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "rekommendation.min_godkanda"
+      },
+      "angra": true,
+      "status": "migration 038",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "rekommendation.dagar",
+      "omrade": "kaskadens trösklar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "rekommendation.dagar"
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "rekommendation.dagar"
+      },
+      "angra": true,
+      "status": "migration 038",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "leverantor.gemini_vertex_eu.region",
+      "omrade": "nycklar och tillåtna leverantörer",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "leverantor.gemini_vertex_eu.region"
+      },
+      "kommandobryggan": {
+        "vy": "Nycklar",
+        "falt": "leverantor.gemini_vertex_eu.region"
+      },
+      "angra": true,
+      "status": "migration 038",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "nyckel.rotera_efter_dagar",
+      "omrade": "nycklar och tillåtna leverantörer",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "nyckel.rotera_efter_dagar"
+      },
+      "kommandobryggan": {
+        "vy": "Nycklar",
+        "falt": "nyckel.rotera_efter_dagar"
+      },
+      "angra": true,
+      "status": "migration 038",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "scheman",
+      "omrade": "scheman",
+      "kalla": {
+        "tabell": "agent_schedules",
+        "kolumner": [
+          "name",
+          "goal",
+          "run_at",
+          "run_dow",
+          "run_dom",
+          "enabled",
+          "budget_gated",
+          "requires_capability",
+          "workspace_id"
+        ]
+      },
+      "kommandobryggan": {
+        "vy": "Schema",
+        "falt": "scheman"
+      },
+      "angra": true,
+      "status": "i_drift",
+      "sites": "att_bygga",
+      "anmarkning": "Spärr och ändringslogg när 038 körts."
+    },
+    {
+      "id": "beslutskon",
+      "omrade": "beslutskön",
+      "kalla": {
+        "tabell": "board_decisions"
+      },
+      "kommandobryggan": {
+        "vy": "Beslut",
+        "falt": "beslutskon"
+      },
+      "angra": false,
+      "status": "i_drift",
+      "sites": "att_bygga",
+      "anmarkning": "Beslut fattas här; agenter lägger förslag. Ett beslut ångras med ett nytt beslut."
+    }
+  ],
+  "ej_styrande_kolumner": {
+    "zeus_workspaces": [
+      "id",
+      "slug",
+      "created_at",
+      "updated_at"
+    ],
+    "zeus_providers": [
+      "id",
+      "api",
+      "region",
+      "nyckelformat",
+      "updated_at"
+    ],
+    "zeus_routing": [
+      "id",
+      "updated_at"
+    ],
+    "zeus_model_locks": [
+      "id",
+      "created_at"
+    ],
+    "zeus_model_prices": [
+      "provider",
+      "model",
+      "updated_at"
+    ],
+    "zeus_model_price_schedule": [
+      "provider",
+      "model"
+    ],
+    "zeus_klasser": [
+      "klass",
+      "updated_at"
+    ],
+    "zeus_installningar": [
+      "nyckel",
+      "varde",
+      "standard",
+      "typ",
+      "min",
+      "max",
+      "monster",
+      "enhet",
+      "beskrivning",
+      "updated_at"
+    ],
+    "agent_schedules": [
+      "id",
+      "last_run_on",
+      "last_run_at",
+      "created_at"
+    ]
+  },
+  "pausat": [
+    {
+      "id": "regler.automatiskt_godkannande",
+      "omrade": "regler för automatiskt godkännande",
+      "orsak": "Pausat enligt spec 0.2 tills den tunna versionen fungerat i 14 dagar."
+    }
+  ],
+  "att_kartlagga": [
+    {
+      "vad": "Board OS tak, intäktstrappa och budgetgrindar (migration 025–028)",
+      "plan": "Kartläggs mot 0.10 i nästa pass; ligger redan som data och triggers i databasen."
+    }
+  ],
+  "kanda_avvikelser": [
+    {
+      "var": "worker_v1_2.py",
+      "env": "AGENT_MODEL",
+      "plan": "Steg 5: exekveraren anropar växeln; modellen väljs ur zeus_routing."
+    },
+    {
+      "var": "worker_v1_2.py",
+      "env": "AGENT_MODEL_RESEARCH",
+      "plan": "Steg 5: som AGENT_MODEL."
+    },
+    {
+      "var": "worker_v1_2.py",
+      "env": "AGENT_EFFORT_RESEARCH",
+      "plan": "Steg 5: blir en kolumn i zeus_klasser eller en inställning."
+    },
+    {
+      "var": "worker_v1_2.py",
+      "env": "PRICE_SEK_PER_MTOK_IN",
+      "plan": "Steg 5: kostnaden räknas av växeln ur zeus_model_prices."
+    },
+    {
+      "var": "worker_v1_2.py",
+      "env": "PRICE_SEK_PER_MTOK_OUT",
+      "plan": "Steg 5: som PRICE_SEK_PER_MTOK_IN."
+    },
+    {
+      "var": "worker_v1_2.py",
+      "env": "SHELL_ALLOWLIST",
+      "plan": "Steg 5: blir arbetsytans verktygslista (0.5)."
+    },
+    {
+      "var": "worker_v1_2.py",
+      "env": "APPROVAL_TIMEOUT_SECONDS",
+      "plan": "Steg 5: blir en inställning."
+    },
+    {
+      "var": "worker_v1_2.py",
+      "env": "ZEUS_AUTO_UPDATE",
+      "plan": "Steg 5: blir en inställning för exekveraren."
+    }
+  ],
+  "infrastruktur_env": {
+    "worker_v1_2.py": [
+      "SUPABASE_URL",
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "ANTHROPIC_API_KEY",
+      "OPENAI_API_KEY",
+      "WORKER_NAME",
+      "ZEUS_LOOP"
+    ],
+    "supabase/functions/vaxel": [
+      "SUPABASE_URL",
+      "SUPABASE_SERVICE_ROLE_KEY"
+    ]
+  }
+}

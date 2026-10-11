@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_routing_satt_forst.args.v2.json",
+  "title": "RPC zeus_routing_satt_forst(): flytta en modell först i en klass",
+  "description": "Ägarens inloggning krävs. Knappen för en rekommendation i vyn Växeln (0.9). Övriga modeller behåller sin inbördes ordning. Ångras med zeus_installning_angra.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_klass",
+    "p_provider",
+    "p_model"
+  ],
+  "properties": {
+    "p_klass": {
+      "enum": [
+        "klassa",
+        "sammanfatta",
+        "skriva",
+        "koda-liten",
+        "koda-stor",
+        "granska",
+        "research",
+        "bild/media",
+        "topp"
+      ]
+    },
+    "p_provider": {
+      "enum": [
+        "anthropic",
+        "openai",
+        "gemini_aistudio",
+        "gemini_vertex_eu",
+        "moonshot",
+        "deepinfra",
+        "jev"
+      ]
+    },
+    "p_model": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

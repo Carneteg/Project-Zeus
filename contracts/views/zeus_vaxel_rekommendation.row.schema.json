@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_vaxel_rekommendation.row.v2.json",
+  "title": "Vy zeus_vaxel_rekommendation: billigare godkänd modell per klass (0.9)",
+  "description": "En rad per klass där en billigare godkänd modell finns. Tom tills provuppgifterna (0.4) har godkänt modeller och loggen har minst rekommendation.min_godkanda godkända resultat. Visa aldrig kostnad 0 för underlag utan godkända resultat (nuvarande kan vara null). Knappen anropar zeus_routing_satt_forst.",
+  "type": "object",
+  "required": [
+    "klass",
+    "nuvarande_provider",
+    "nuvarande_model",
+    "rekommenderad_provider",
+    "rekommenderad_model",
+    "rekommenderad_kostnad_per_godkant_sek",
+    "underlag_godkanda"
+  ],
+  "properties": {
+    "klass": {
+      "type": "string"
+    },
+    "nuvarande_provider": {
+      "type": "string"
+    },
+    "nuvarande_model": {
+      "type": "string"
+    },
+    "nuvarande_kostnad_per_godkant_sek": {
+      "type": [
+        "number",
+        "string",
+        "null"
+      ]
+    },
+    "rekommenderad_provider": {
+      "type": "string"
+    },
+    "rekommenderad_model": {
+      "type": "string"
+    },
+    "rekommenderad_kostnad_per_godkant_sek": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "underlag_godkanda": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

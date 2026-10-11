@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_installningar.row.v2.json",
+  "title": "Tabell zeus_installningar: styrande inställningar (0.10)",
+  "description": "Ägaren ändrar bara varde (JSON: tal, sant/falskt eller text). Databasen kontrollerar typ, min, max och mönster. Vilka nycklar som finns står i contracts/installningar.json.",
+  "type": "object",
+  "required": [
+    "nyckel",
+    "varde",
+    "standard",
+    "typ",
+    "beskrivning"
+  ],
+  "properties": {
+    "nyckel": {
+      "type": "string"
+    },
+    "varde": {},
+    "standard": {},
+    "typ": {
+      "enum": [
+        "heltal",
+        "bool",
+        "text"
+      ]
+    },
+    "min": {
+      "type": [
+        "number",
+        "string",
+        "null"
+      ]
+    },
+    "max": {
+      "type": [
+        "number",
+        "string",
+        "null"
+      ]
+    },
+    "monster": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "enhet": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "beskrivning": {
+      "type": "string"
+    },
+    "updated_at": {
+      "type": "string"
+    }
+  }
+}

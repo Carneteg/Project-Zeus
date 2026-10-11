@@ -1,8 +1,16 @@
 {
-  "contract_version": 1,
+  "contract_version": 2,
   "klass": "research",
   "trace_id": "task-x.steg-1",
   "prompt_version": "agent-v1.2",
   "exekverare": "tobias-pc-1",
-  "request": { "messages": [{ "role": "user", "content": "Hej" }], "max_tokens": 100 }
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hej"
+      }
+    ],
+    "max_tokens": 100
+  }
 }

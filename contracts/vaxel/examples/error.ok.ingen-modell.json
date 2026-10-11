@@ -1,0 +1,19 @@
+{
+  "contract_version": 2,
+  "fel": "ingen_modell",
+  "meddelande": "ingen modell i klassen koda-liten är tillgänglig för arbetsytan mingle",
+  "trace_id": "task-4fad967d.steg-4",
+  "anrop_id": null,
+  "hoppade": [
+    {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "orsak": "arbetsytan saknar nyckel för anthropic"
+    },
+    {
+      "provider": "deepinfra",
+      "model": "moonshotai/Kimi-K3",
+      "orsak": "leverantören är inte tillåten i arbetsytan"
+    }
+  ]
+}

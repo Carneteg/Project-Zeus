@@ -15,6 +15,11 @@ kontrollsumma per fil och stoppar annars.
 | `rpc/zeus_save_workspace_secret.*` | Spara en nyckel: argument och svar. Skriver bara till Vault. |
 | `rpc/zeus_contract_version.response.schema.json` | Vilka kontraktsversioner databasen har. |
 | `views/*.row.schema.json` | Rader i vyerna som projektvyn och vyn Växeln läser. |
+| `rpc/zeus_installning_angra.*` | Ångra en ändring av en styrande inställning (0.10). |
+| `rpc/zeus_routing_satt_forst.*` | Flytta en modell först i en klass: rekommendationens knapp (0.9). |
+| `rpc/zeus_bygguppdrag_skapa.*` | Bygg/ändra Zeus: blir ett GitHub-ärende på serversidan (0.10). |
+| `providers.json` | Leverantörerna i växeln (0.8): id, region, nyckelformat, standardlistor per arbetsyta. |
+| `installningar.json` | Registret över styrande inställningar (0.10): källa i databasen och fält i Kommandobryggan. |
 | `sites-access.json` | Exakt vilka RPC:er och tabeller Sites får använda, och vad som är förbjudet. |
 
 Exempel ligger i `*/examples/`: `*.ok.*.json` ska godkännas och
@@ -27,7 +32,17 @@ Exempel ligger i `*/examples/`: `*.ok.*.json` ska godkännas och
    läser bara kontrakterade tabeller och bär ingen serverhemlig nyckel.
    ChatGPT:s egna klienttester (`sites-admin/test-keys.cjs`) körs också.
 3. **Databasen**: varje RPC i kontraktet finns i `supabase/migrations` med samma parametrar.
-4. **Växeln**: Deno-testerna i `supabase/functions/vaxel/` validerar växelns egen
+4. **Leverantörer (0.8)**: samma id:n i `providers.json`, migration 038, nyckelsidan,
+   routningen och växelns kod.
+5. **Inställningar (0.10)**: varje kolumn i de styrande tabellerna och varje nyckel i
+   `zeus_installningar` finns i registret med ett fält i Kommandobryggan; varje
+   styrande tabell har spärr, ändringslogg och ångra; ett fält märkt `byggd` finns i
+   `sites-admin/index.html` som `data-setting="<id>"`; växeln och workern har inga
+   styrande värden i env utöver kända avvikelser med plan.
+6. **Rättigheter**: funktioner som läser hemligheter, växelns funktioner och
+   guard-funktioner är stängda för anon och authenticated i drift
+   (`supabase/migrations/STATUS.json` säger vilka migrationer som är körda).
+7. **Växeln**: Deno-testerna i `supabase/functions/vaxel/` validerar växelns egen
    kontroll, svar och fel med Ajv mot samma scheman; `schemas/` där är byte för
    byte lika med `contracts/vaxel/`.
 

@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_model_locks.row.v2.json",
+  "title": "Tabell zeus_model_locks: modellås (0.9)",
+  "description": "Undantag från valregeln, bara av ägaren. klass null = alla klasser. orsak krävs. Låset upphör vid giltig_till, högst modellas.max_dagar fram; förnya genom att sätta giltig_till igen.",
+  "type": "object",
+  "required": [
+    "id",
+    "workspace_id",
+    "provider",
+    "model",
+    "orsak",
+    "giltig_till"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "workspace_id": {
+      "type": "string"
+    },
+    "klass": {
+      "enum": [
+        "klassa",
+        "sammanfatta",
+        "skriva",
+        "koda-liten",
+        "koda-stor",
+        "granska",
+        "research",
+        "bild/media",
+        null
+      ]
+    },
+    "provider": {
+      "enum": [
+        "anthropic",
+        "openai",
+        "gemini_aistudio",
+        "gemini_vertex_eu",
+        "moonshot",
+        "deepinfra",
+        "jev"
+      ]
+    },
+    "model": {
+      "type": "string"
+    },
+    "orsak": {
+      "type": "string",
+      "minLength": 3
+    },
+    "giltig_till": {
+      "type": "string"
+    },
+    "created_at": {
+      "type": "string"
+    }
+  }
+}

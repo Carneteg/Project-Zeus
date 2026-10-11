@@ -1,0 +1,19 @@
+{
+  "contract_version": 2,
+  "write_only": true,
+  "providers": [],
+  "workspaces": [],
+  "keys": [
+    {
+      "id": "x",
+      "workspace_id": "y",
+      "provider": "gemini",
+      "label": "Gammal",
+      "last4": "1234",
+      "status": "working",
+      "checked_at": null,
+      "rotate_due": false
+    }
+  ],
+  "audit": []
+}

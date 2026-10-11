@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_workspaces.row.v2.json",
+  "title": "Tabell zeus_workspaces: arbetsytans inställningar",
+  "description": "Ägaren läser och uppdaterar med vanlig update (RLS). Databasen stoppar alla andra (0.10). Varje ändring loggas i zeus_installning_logg.",
+  "type": "object",
+  "required": [
+    "id",
+    "slug",
+    "name",
+    "mandate",
+    "status",
+    "monthly_budget_sek",
+    "tillatna_leverantorer",
+    "vaxel_pa"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "purpose": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "phase": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "rules": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "mandate": {
+      "enum": [
+        "autonom",
+        "forslag",
+        "drift",
+        "godkannande"
+      ]
+    },
+    "status": {
+      "enum": [
+        "aktiv",
+        "pausad",
+        "arkiverad"
+      ]
+    },
+    "monthly_budget_sek": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "tillatna_leverantorer": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "anthropic",
+          "openai",
+          "gemini_aistudio",
+          "gemini_vertex_eu",
+          "moonshot",
+          "deepinfra",
+          "jev"
+        ]
+      }
+    },
+    "vaxel_pa": {
+      "type": "boolean"
+    },
+    "is_test": {
+      "type": "boolean"
+    },
+    "repo_url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "database_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "site_url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "updated_at": {
+      "type": "string"
+    }
+  }
+}

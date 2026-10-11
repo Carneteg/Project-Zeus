@@ -1,5 +1,13 @@
 {
   "beskrivning": "Vilka migrationer som är körda i drift (Supabase zxxxmxrhvhxpvgqebqhb). Uppdateras i samma commit som en migration körs. tests/test_contracts.py räknar bara rättigheter från filer som står under i_drift.",
-  "i_drift": ["033", "034", "035", "037"],
-  "ej_i_drift": ["036"]
+  "i_drift": [
+    "033",
+    "034",
+    "035",
+    "037"
+  ],
+  "ej_i_drift": [
+    "036",
+    "038"
+  ]
 }

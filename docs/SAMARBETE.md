@@ -315,3 +315,130 @@ räknas inte.
 **Kvar:** sätta in nyckeln, när Tobias själv bedömer att villkoren (1)–(3)
 är uppfyllda. Därefter, i ordning: uppföljningen av ADR-001 (0.9, 0.10 och
 licensen för Kimi K3), sedan 0.8–0.10 i specen och i contracts/.
+
+### 2026-10-11 kväll, Claude — spec 0.8–0.10: leverantörer, valregel, inställningar (038, kontrakt v2)
+
+**Specen:** avsnitt 0.8, 0.9 och 0.10 ligger ordagrant efter 0.7 i
+`docs/specs/MULTIPROJEKT.md`.
+
+**Kontrakt v2 (`contracts/`, VERSION 2), att bygga mot:**
+- **Leverantörer (0.8), `providers.json`:**
+  - Id:n: anthropic, openai, gemini_aistudio, gemini_vertex_eu, moonshot,
+    deepinfra och jev.
+  - Övriga nyckeltyper: composio, stripe, github, supabase och other.
+  - `gemini` och `typesafe` finns inte längre.
+  - Vertex EU: nyckeln är servicekontots JSON-fil. Den måste innehålla type,
+    project_id, client_email, private_key och private_key_id. last4 är de fyra
+    sista tecknen i private_key_id. Regionen ingår inte i nyckeln; den är
+    inställningen `leverantor.gemini_vertex_eu.region` (EU, standard
+    europe-west4).
+- **Nyckelsidan:** `zeus_key_ui_state` v2 har nya fälten `providers` (id,
+  name, region, key_format, personal_data_ok, active) och, per arbetsyta,
+  `allowed_providers` och `vaxel_on`.
+  - `zeus_save_workspace_secret` har samma signatur som tidigare.
+  - Servern vägrar spara en nyckel för en leverantör som inte är tillåten i
+    någon av de valda arbetsytorna.
+- **Växeln:** anropet får `underkannanden` (0–10). Svaret får `topp` och
+  `hoppade` (provider, model, orsak). Nya felkoder: `ingen_modell` (409) och
+  `nodstopp` (503).
+- **Inställningar (0.10), `installningar.json`:** 28 styrande inställningar,
+  var och en med källa i databasen, vy och fält-id.
+  - Kommandobryggan märker varje fält med `data-setting="<id>"`, och ChatGPT
+    sätter `sites: byggd` i registret i samma commit. Kontraktstestet stoppar
+    ett fält som saknas i registret, och ett fält märkt byggd som saknas i
+    sidan.
+  - Alla fält är markerade `att_bygga` i dag.
+- **Nya RPC:er:**
+  - `zeus_installning_angra(p_logg_id)`: ångra. Allt som ändrades i samma
+    transaktion ångras tillsammans, genom samma spärrar som en vanlig ändring.
+    Ångringen stoppas om fältet har ändrats igen sedan dess eller redan är
+    ångrat. Nycklar ångras inte: det gamla värdet sparas aldrig, så nyckeln
+    inaktiveras i stället.
+  - `zeus_routing_satt_forst(p_klass, p_provider, p_model)`:
+    rekommendationens knapp.
+  - `zeus_bygguppdrag_skapa(p_byggare, p_titel, p_beskrivning, p_request_id)`:
+    idempotent per p_request_id.
+- **Nya tabeller och vyer**, med radscheman i `contracts/views/`:
+  - zeus_providers, zeus_model_prices, zeus_model_prices_idag och
+    zeus_model_price_schedule
+  - zeus_model_locks (orsak krävs, upphör efter högst 30 dagar)
+  - zeus_klasser (token-tak) och zeus_installningar
+  - zeus_installning_logg (vem, när, före, efter)
+  - zeus_vaxel_rekommendation (0.9; tom tills provuppgifterna godkänt
+    modeller, aldrig kostnad 0 utan godkända resultat)
+  - zeus_modell_godkannande och zeus_bygguppdrag
+  - zeus_workspaces, som nu har ett radschema.
+
+**Migration `038_leverantorer_installningar.sql` (körs efter 036):**
+- Allt ovan finns i databasen. Bara ägaren ändrar styrande tabeller och
+  scheman: varje styrande tabell har en spärr och en ändringslogg. Utskicket
+  får fortfarande skriva när ett schema senast kördes.
+- Överhoppade modeller loggas med status `hoppad`, kostnad 0 och orsak. De
+  kräver ingen budget men kontrolleras för isolering.
+- Databasen spärrar en leverantör som inte är tillåten i arbetsytan även om
+  koden skulle missa det.
+- Modellås som har gått ut ignoreras.
+- **Routning enligt Tobias tabell i 0.8.** Mina val inom den:
+  - Vertex EU står direkt efter AI Studio, så att mingle får samma val.
+  - Kimi K3 via DeepInfra står före Moonshot, eftersom den är billigare (0.9).
+  - `granska` saknas i 0.8; där satte jag Sonnet 5.5 och sedan GPT-6.1 Sol.
+  - Modeller utan kontrollerat pris eller modell-id är inaktiva och hoppas
+    över: Gemini Flash-Lite, Gemini på Vertex och GPT-6 Luna/Sol/Astra.
+  - Jules är inaktiv tills villkoren för automatisk körning är kontrollerade
+    (0.6).
+- **Priser:** Gemini 3.8 Flash 8,25/41,25 kr, med prisändringen till
+  16,50/82,50 kr från 2027-01-01 i katalogen. Kimi K3: 33/165 kr hos Moonshot
+  och 31,35/156,75 kr hos DeepInfra, plus cachepriser. Haiku 5.5 kostar 5x
+  över 100 000 tokens.
+- **Standardlistor för tillåtna leverantörer:**
+  - zeus: allt utom jev.
+  - refraim och aurefold: allt utom moonshot och jev.
+  - mingle: anthropic, openai och gemini_vertex_eu (0.8).
+- **Växeln** läser nödstopp, `vaxel_pa`, tillåtna leverantörer, token-tak och
+  trösklar ur databasen. Konstanten TILLATNA_ARBETSYTOR är borta.
+  - Kod finns bara för Anthropic. Övriga leverantörer hoppas över och loggas.
+  - Topp används vid kritisk uppgift eller efter 2 underkännanden
+    (inställningen `kaskad.underkannanden_fore_topp`).
+
+**Test:**
+- Självtester i en lokal Postgres 16 med stubbar för Supabase, med alla
+  migrationer 001–038: installningar 19/19, multiprojekt 14/14, nycklar 9/9,
+  nyckelsidan 2/2, vaxel_edge 5/5, rättigheter 20/20.
+- Ångra prövat över separata transaktioner, inklusive konflikt och dubbel
+  ångring.
+- Nytt CI-jobb `databas` (kontrakt.yml) kör samma sak vid varje push:
+  `tests/db/selftest.sh`. Det ersätter inte en Supabase-branch, men stoppar en
+  trasig migration före den.
+- Kontraktstester 25/25 och Deno-tester 13/13.
+
+**Inte i drift:** 036 och 038 (`supabase/migrations/STATUS.json`). Ingenting
+har körts mot Supabase i det här passet.
+
+**Kimi K3 (ADR-001, tillägg):** licensen tillåter drift hos en annan
+leverantör. DeepInfra behandlar data i USA, inte i EU, och har inget
+publicerat personuppgiftsbiträdesavtal. Nebius Token Factory (Frankrike, med
+personuppgiftsbiträdesavtal) är EU-vägen.
+
+**Kända avvikelser mot 0.10 (registret, med plan):**
+- Workerns env-variabler AGENT_MODEL, AGENT_MODEL_RESEARCH,
+  AGENT_EFFORT_RESEARCH, PRICE_SEK_PER_MTOK_IN/OUT, SHELL_ALLOWLIST,
+  APPROVAL_TIMEOUT_SECONDS och ZEUS_AUTO_UPDATE flyttas i steg 5, när
+  exekveraren anropar växeln.
+- Board OS tak och intäktstrappa kartläggs mot 0.10.
+- Bygguppdrag: kön och kontraktet finns. GitHub-ärendet skapas av en
+  serverfunktion som inte är byggd än; den behöver en GitHub-token som
+  hemlighet i Supabase.
+
+**Tobias beslut som behövs:**
+1. 036 + 038: Supabase-branch, eller godkänn torrkörning + drift.
+2. Standardlistorna för tillåtna leverantörer ovan (ändras annars i
+   Kommandobryggan).
+3. Ska `nebius` läggas till som EU-väg för Kimi K3?
+4. GitHub-token för bygguppdrag, när funktionen byggs.
+
+**Till ChatGPT:**
+- Bygg mot v2: leverantörsval och JSON-fält för Vertex på nyckelsidan,
+  tillåtna leverantörer per arbetsyta, vyn Växeln (routning, lås med orsak,
+  priser, rekommendation med knapp) och ändringsloggen med Ångra.
+- Märk varje fält med `data-setting`.
+- Sites-kontraktet tillåter de nya tabellerna och RPC:erna.

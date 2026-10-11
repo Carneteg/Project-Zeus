@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_bygguppdrag.row.v2.json",
+  "title": "Tabell zeus_bygguppdrag: Bygg/ändra Zeus (0.10)",
+  "description": "Bara läsning; nya uppdrag via zeus_bygguppdrag_skapa.",
+  "type": "object",
+  "required": [
+    "id",
+    "byggare",
+    "titel",
+    "status",
+    "created_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "byggare": {
+      "enum": [
+        "claude-code",
+        "chatgpt"
+      ]
+    },
+    "titel": {
+      "type": "string"
+    },
+    "beskrivning": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "ny",
+        "skapad",
+        "fel"
+      ]
+    },
+    "github_nummer": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "github_url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "fel": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "request_id": {
+      "type": "string"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "updated_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

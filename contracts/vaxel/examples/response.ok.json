@@ -1,14 +1,37 @@
 {
-  "contract_version": 1,
+  "contract_version": 2,
   "anrop_id": "0b2c3d4e-5f60-4718-8a9b-0c1d2e3f4a5b",
   "trace_id": "task-4fad967d.steg-3",
   "workspace": "zeus",
   "klass": "research",
   "provider": "anthropic",
-  "model": "claude-sonnet-5",
-  "steg": 1,
-  "content": [{ "type": "text", "text": "Läget är stabilt." }],
+  "model": "claude-sonnet-5-5",
+  "steg": 3,
+  "topp": false,
+  "content": [
+    {
+      "type": "text",
+      "text": "Läget är stabilt."
+    }
+  ],
   "stop_reason": "end_turn",
-  "usage": { "input_tokens": 1200, "output_tokens": 80, "cache_read_input_tokens": 900, "cache_creation_input_tokens": 0 },
-  "kostnad_sek": 0.0371
+  "usage": {
+    "input_tokens": 1200,
+    "output_tokens": 80,
+    "cache_read_input_tokens": 900,
+    "cache_creation_input_tokens": 0
+  },
+  "kostnad_sek": 0.0371,
+  "hoppade": [
+    {
+      "provider": "gemini_aistudio",
+      "model": "gemini-3.8-flash",
+      "orsak": "växeln saknar kod för leverantören än"
+    },
+    {
+      "provider": "gemini_vertex_eu",
+      "model": "gemini-3.8-flash",
+      "orsak": "modellen saknar aktivt pris"
+    }
+  ]
 }

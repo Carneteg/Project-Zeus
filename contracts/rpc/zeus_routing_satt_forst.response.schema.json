@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_routing_satt_forst.response.v2.json",
+  "title": "RPC zeus_routing_satt_forst(): svar",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "klass",
+    "forst"
+  ],
+  "properties": {
+    "klass": {
+      "type": "string"
+    },
+    "forst": {
+      "type": "string"
+    }
+  }
+}

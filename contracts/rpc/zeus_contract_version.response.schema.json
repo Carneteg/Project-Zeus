@@ -1,13 +1,29 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://zeus.contracts/rpc/zeus_contract_version.response.v1.json",
+  "$id": "https://zeus.contracts/rpc/zeus_contract_version.response.v2.json",
   "title": "RPC zeus_contract_version(): vilka kontraktsversioner databasen har",
+  "description": "installningar finns när migration 038 körts.",
   "type": "object",
-  "required": ["nycklar", "arbetsytor", "vaxel"],
+  "required": [
+    "nycklar",
+    "arbetsytor",
+    "vaxel"
+  ],
   "properties": {
-    "nycklar": { "type": "integer" },
-    "arbetsytor": { "type": "integer" },
-    "vaxel": { "type": "integer" },
-    "datum": { "type": "string" }
+    "nycklar": {
+      "type": "integer"
+    },
+    "arbetsytor": {
+      "type": "integer"
+    },
+    "vaxel": {
+      "type": "integer"
+    },
+    "installningar": {
+      "type": "integer"
+    },
+    "datum": {
+      "type": "string"
+    }
   }
 }
