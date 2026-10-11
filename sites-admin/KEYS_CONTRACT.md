@@ -1,3 +1,9 @@
+# Ersatt av contracts/ enligt spec v4
+
+Detta äldre förslag är endast överlämningsunderlag, inte ett gällande kontrakt. Claude Code äger SQL-migrationer och JSON-scheman i contracts/. ChatGPT anpassar Sites mot dem när de finns. Första versionen gäller enbart zeus/elpris. Inga RPC-namn, flerarbetsytetilldelningar eller leverantörslistor nedan ska implementeras som krav utan Claudes kanoniska kontrakt.
+
+---
+
 # Nyckelsidan: föreslaget serverkontrakt v1
 
 ChatGPT äger klienten. Claude Code äger Vault, migrationer, ägarkontroll och serverns tester. Kontraktet nedan är ännu inte verifierat mot en implementerad backend. Nyckelsidan är avstängd tills backend annonserar kontraktet. Ingen service_role eller Vault-läsrätt får finnas i klienten.
