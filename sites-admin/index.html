@@ -378,6 +378,19 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_N0Whk7UaDZUhO21G96k8yg_PADS2-SX
 
 const sb = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
+// Spec MULTIPROJEKT: varje uppdrag och schema hör till en arbetsyta, och
+// databasen stoppar dem som saknar en. Den här sidan skapar Zeus egna
+// uppdrag. Hittas arbetsytan inte skickas null, och databasens tydliga fel
+// visas som vanligt.
+let ZEUS_WORKSPACE_ID = null;
+async function zeusWorkspaceId() {
+  if (ZEUS_WORKSPACE_ID) return ZEUS_WORKSPACE_ID;
+  const { data } = await sb.from("zeus_workspaces").select("id").eq("slug", "zeus").maybeSingle();
+  ZEUS_WORKSPACE_ID = data ? data.id : null;
+  return ZEUS_WORKSPACE_ID;
+}
+
+
 const $ = (id) => document.getElementById(id);
 function toast(msg) {
   const t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
@@ -1179,7 +1192,7 @@ $("schCreate").onclick = async () => {
   if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(time)) { toast("Tid måste vara HH:MM."); return; }
   const dowRaw = $("schDow").value;
   const run_dow = dowRaw === "" ? null : parseInt(dowRaw, 10);
-  const { error } = await sb.from("agent_schedules").insert({ name, goal, run_at: time, run_dow });
+  const { error } = await sb.from("agent_schedules").insert({ name, goal, run_at: time, run_dow, workspace_id: await zeusWorkspaceId() });
   if (error) { toast("Fel: " + error.message); return; }
   $("schName").value = ""; $("schGoal").value = "";
   toast("Schema skapat."); loadSchedules();
@@ -1379,7 +1392,7 @@ $("boardSend").onclick = async () => {
   const btn = $("boardSend");
   btn.disabled = true;
   try {
-    const { error } = await sb.from("agent_tasks").insert({ goal: buildBoardGoal(mode, v) });
+    const { error } = await sb.from("agent_tasks").insert({ goal: buildBoardGoal(mode, v), workspace_id: await zeusWorkspaceId() });
     if (error) { toast("Fel: " + error.message); return; }
     $("boardModal").classList.add("hidden");
     toast("Styrelsen är kallad — memot dyker upp i uppdraget och i Rapporter.");
@@ -1412,7 +1425,7 @@ $("enqueue").onclick = async () => {
   if (btn.disabled) return;
   btn.disabled = true;
   try {
-    const { error } = await sb.from("agent_tasks").insert({ goal });
+    const { error } = await sb.from("agent_tasks").insert({ goal, workspace_id: await zeusWorkspaceId() });
     if (error) throw error;
     if ($("goal").value.trim() === goal) $("goal").value = "";
     toast("Uppdrag köat. Följ arbetet i Live och Uppdrag."); loadTasks();

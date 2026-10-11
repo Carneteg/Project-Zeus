@@ -1,0 +1,136 @@
+# Zeus som administration för alla projekt: spec v3
+
+Beslutad av Tobias 2026-10-11. Bygget följer den nya ordningen: ChatGPT bygger Kommandobryggan och växeln i Sites, Claude Code bygger databasen och workern i `Carneteg/project-zeus`. Överlämning sker i `docs/SAMARBETE.md`.
+
+## 1. Mål
+Kommandobryggan blir Tobias enda plats för att styra varje projekt. Den ska:
+- koppla in Claude, ChatGPT/OpenAI, Kimi (Moonshot) och Google Gemini via API,
+- för varje uppgift välja den modell eller agent som ger bäst värde för pengarna och tokens,
+- hålla projekten helt isär,
+- kunna sätta upp nya projekt.
+
+## 2. Projekten från start
+
+| slug | Mandat | Regler som följer med projektet |
+|---|---|---|
+| `zeus` (inkl. elpris) | **autonom**: Board OS som i dag | Intäktstrappan och taken som databastriggers. Refraim AB används inte i elprisprojektet. |
+| `refraim` | **förslag**: Zeus föreslår, Tobias godkänner allt som går ut | Inget om Workz eller Simployer och inte Dag Thomas namn publikt. Mätningen är oberoende (väg A). |
+| `mingle` | **drift**: får köra redan godkänd publicering och schemalagda flöden. Allt nytt kräver godkännande. | Ideellt och gratis, så inget intäktsmål. Varumärket är det på minglemingle.se. Målgruppen är 30–65 år. |
+| `aurefold` | **godkännande**: ingenting publiceras, inget manus ändras och inget läggs in i kanon utan Tobias godkännande | Claude sköter kanon, Codex infrastrukturen och Kimi orkestreringen. Ett ärende är stängt först när det är loggat i Supabase. |
+
+Den befintliga tabellen `board_projects` beskriver Board OS projekt. Projekten ovan ligger i en ny tabell, `zeus_workspaces`, så att Board OS intäktslogik bara gäller där mandatet är `autonom`.
+
+## 3. Isolering (bärande regel)
+- **Zeus sparar bara metadata**: namn, mandat, länkar till repo och databas, budget, kostnader, beslut och status. Projektens innehåll (manus, kod, kunddata, inlägg) ligger kvar i projektets egen repo och Supabase.
+- Varje uppgift har en `workspace_id`. Agenten får bara kontext, verktyg och hemligheter från den arbetsytan, och växeln vägrar anrop som saknar `workspace_id`.
+- Hemligheter som Supabase-nycklar och Composio-kopplingar hör till en arbetsyta och lämnas aldrig ut till en annan.
+- Inga rapporter eller minnen går mellan arbetsytor. Översiktsvyn visar bara siffror och status.
+- Claude-projektet The board är fortfarande utanför Zeus.
+
+## 4. Växeln (i Sites, serverfunktion)
+- **Leverantörer**: Anthropic, OpenAI, Google Gemini och Moonshot/Kimi. Tobias lägger själv in API-nycklarna som hemligheter i Sites. De syns aldrig i webbläsaren.
+- **Budget**: varje arbetsyta har en månadsbudget i kronor. **Den är 0 från start, och allt blockeras tills Tobias satt en budget** i Kommandobryggan. Växeln stoppar ett anrop innan det körs om det skulle gå över budgeten. Inga tak sätts hos leverantörerna (Tobias beslut). Därför måste budgetkontrollen vara testad och sluta i spärrat läge om något går fel.
+- **Uppgiftsklasser**: `klassa` (sortering), `sammanfatta`, `skriva`, `koda-liten`, `koda-stor`, `granska`, `research`, `bild/media`.
+- **Kaskad**: växeln börjar med den billigaste modellen som kan klara uppgiftsklassen. Kodkontroller och en billig domarmodell granskar resultatet. Underkänns det går växeln ett steg upp.
+  - Billig: Claude Haiku 5.5, GPT-6 Luna, Gemini Flash-Lite/Flash
+  - Mellan: Claude Sonnet 5.5, GPT-6.1 Sol, Gemini 3.8 Flash, Kimi
+  - Topp: Claude Opus 5.5, GPT-6 Astra. Används bara efter två underkännanden eller om uppgiften är märkt kritisk.
+- **Agenter som ingår i abonnemangen** (Claude Code, Codex, Jules och Kimi) kostar inget extra per jobb. `koda-stor` skickas dit i första hand, och växeln håller koll på hur mycket kvot som finns kvar.
+- **Lärande**: varje anrop loggas med arbetsyta, klass, modell, tokens, kostnad i kronor, om svaret godkändes och tidsåtgång. En gång i veckan räknas kostnaden per godkänt resultat ut för varje kombination av klass och modell, och den ordning modellerna prövas i justeras. Ändringen visas i Kommandobryggan.
+- **Priser**: modellpriserna ligger i en tabell som går att redigera, och de kontrolleras en gång i månaden.
+- Den här versionen streamar inte. Långa körningar görs av exekveraren, som anropar växeln en gång per steg.
+
+## 5. Exekvering
+Det finns fortfarande bara en exekverare: först den lokala workern, sedan molnagenten när den är testad. Exekveraren tar uppdrag från kön, läser vilken arbetsyta uppdraget hör till och anropar växeln. Grindarna och taken ligger som databastriggers.
+
+## 6. Kommandobryggan: nya vyer
+1. **Projekt**: ett kort per arbetsyta med syfte, fas, mandat, månadens kostnad mot budget, intäkt (där det finns), väntande beslut och nästa steg.
+2. **Projektsida**: arbetsytans uppdrag, beslutskö, kostnader per modell och länkar till repo, databas och sajt. Här ställer Tobias in budget och mandat.
+3. **Växeln**: kostnad per leverantör och modell, kostnad per godkänt resultat och routningsordningen per klass. Tobias kan låsa en modell för en arbetsyta.
+4. **Nytt projekt** (guide): namn, syfte, mandat och budget (0 som förval). Valfritt: ny GitHub-repo från mall med `CLAUDE.md`, `AGENTS.md` och isoleringsregler, nytt Supabase-projekt eller länk till ett befintligt. Det som skapar konton eller kostar pengar hamnar i beslutskön. Tobias skapar själv konton och API-nycklar.
+
+## 7. Måste Tobias göra själv
+- Skapa API-konton och nycklar hos Anthropic, OpenAI, Google AI Studio och Moonshot och lägga in dem som hemligheter i Sites.
+- Sätta budget per projekt.
+- Godkänna allt som kräver godkännande enligt mandatet.
+
+## 8. Klart när
+- Alla fyra arbetsytorna syns i Kommandobryggan med mandat, och budgeten är 0.
+- Ett testanrop i varje arbetsyta går genom växeln, loggas och debiteras rätt arbetsyta.
+- Ett anrop över budgeten stoppas. Ett anrop utan `workspace_id` stoppas.
+- Kaskaden går upp ett steg när granskningen underkänner svaret, och det syns i loggen.
+- Ett test bekräftar att en uppgift i `mingle` inte kan läsa hemligheter eller kontext från `aurefold`.
+- Guiden kan skapa ett testprojekt, och det kan tas bort igen.
+
+## 9. Nyckelsida (klistra in, spara, klart)
+- Kommandobryggan får vyn **Nycklar och kopplingar**. Tobias klistrar in en nyckel, väljer leverantör och vilka arbetsytor den gäller, och trycker Spara. Han ska aldrig behöva gå in i Sites inställningar.
+- Nyckeln sparas krypterad i Supabase Vault. **Sidan kan skriva en nyckel men aldrig läsa den**: bara de sista fyra tecknen visas. Det är bara växelns serverfunktion som kan läsa nyckeln.
+- När en nyckel sparas provar Zeus den direkt med ett billigt anrop och visar *Fungerar*, *Fel nyckel* eller *Saldo slut*. Därefter kontrolleras alla nycklar varje dag, och Zeus påminner om att byta en nyckel som har fungerat i 90 dagar.
+- Sidan hanterar leverantörerna Anthropic, OpenAI, Google Gemini, Moonshot/Kimi och TypeSafe/Jev och kan också spara andra hemligheter, som Composio, Stripe, GitHub-token och Supabase för varje projekt. Alla hemligheter hör till en arbetsyta (avsnitt 3).
+- Varje ändring av en nyckel loggas med vem, när och vad som hände, men aldrig med själva värdet.
+
+## 10. Smartare modellval
+- **Priskatalog**: modellpriserna hämtas automatiskt en gång per dygn från en öppen prislista, till exempel OpenRouters publika modellista, och från leverantörerna. Nya modeller läggs till som *kandidater*. Tabellen från avsnitt 4 finns kvar som reserv om hämtningen misslyckas.
+- **Prov per uppgiftsklass**: varje klass har 10–20 provuppgifter med facit. Nya kandidater och modeller som bytts ut gör provet automatiskt, och en kandidat kommer in i kaskaden först när den har klarat provet.
+- **Valet bygger på kostnad per godkänt resultat**, inte på pris per token. Växeln väljer oftast den modell som har bäst siffra men låter cirka 10 % av uppgifterna gå till en annan modell. På så sätt upptäcks förbättringar. Kritiska uppgifter testas aldrig på det sättet.
+- **Besparingar som alltid är på**: prompt caching för systemtext och projektkontext som återkommer, batch-läge (cirka 50 % billigare) för uppgifter som inte brådskar, och bara den kontext uppgiften behöver. Hur mycket varje del sparar visas i vyn Växeln.
+- **Abonnemangsagenterna** (Claude Code, Codex och Jules) tar `koda-stor` i första hand. Växeln går över till API när kvoten är slut, och kvoten visas i Kommandobryggan.
+- **Om en leverantör inte svarar** eller returnerar fel byter växeln automatiskt till nästa modell på samma nivå.
+
+## 11. Jev som beslutslager (TypeSafe AI)
+- Jev skriver aldrig text eller kod. Den används bara för beslut som har fasta svarsalternativ:
+  1. **Klassning**: vilken uppgiftsklass, hur svår uppgiften är och om den är kritisk. Svaret avgör var i kaskaden växeln börjar.
+  2. **Domare**: sannolikheten att resultatet uppfyller kraven och håller sig till fakta. Under tröskelvärdet går växeln ett steg upp.
+  3. **Grindar**: kräver detta Tobias godkännande enligt mandatet? Bryter texten mot projektets regler? Är kostnaden onormal?
+- **Provperiod**: under 14 dagar körs Jev parallellt med den billigaste språkmodellen på varje typ av beslut och på provuppgifterna. Jev tar över en beslutstyp först när den har minst lika hög träffsäkerhet och lägre kostnad. Om Jev inte svarar eller ger osäkra svar tar den billiga språkmodellen över beslutet.
+- Ett grindbeslut kan aldrig godkänna något som databastriggarna stoppar. Jev ger underlag, och reglerna i databasen bestämmer.
+- Jevs siffror kommer från tillverkaren och modellen är i förhandsversion. Zeus egen mätning avgör.
+
+## 12. Automatik som växer
+- **Automatiskt godkännande**: Tobias kan sätta regler per arbetsyta, till exempel "klass `skriva` under 50 kr i `mingle`". Reglerna kan bara göra det mindre strängt än mandatet tillåter, och i `aurefold` kan publicering aldrig godkännas automatiskt.
+- **Mandatet kan växa**: efter 20 godkända beslut i rad av samma typ, utan att något senare behövt rättas, föreslår Zeus en regel för automatiskt godkännande. Tobias säger ja eller nej en gång.
+- **Notiser**: en sammanfattning per dag klockan 07:45. Bara det som brådskar eller har deadline inom 24 timmar skickas direkt.
+- **Zeus lagar sig själv**: när en nyckel slutar fungera, när en leverantör ligger nere eller när ett projekt ökar sin kostnad mer än tre gånger på en dag pausas just den arbetsytan och ett ärende hamnar i kön.
+- **Veckorapport**: kostnad per projekt, modeller som bytts ut, vad besparingarna gav och vad som kan automatiseras härnäst.
+
+## 13. Skydd och ägarskap
+- Rekommendation till Tobias: använd förbetalda krediter hos leverantörerna och stäng av automatisk påfyllning. Då kan kostnaden aldrig bli högre än det som är påfyllt.
+- Varje del har en ägare. **ChatGPT** äger Kommandobryggan, nyckelsidan, växeln och Jev-integrationen. **Claude Code** äger databasen (Vault, tabeller, triggers, priskatalogen och provuppgifterna) och exekveraren. Ingen ändrar den andras del utan att skriva det i `docs/SAMARBETE.md`.
+- Ingenting publiceras utan att testerna har körts.
+- När molnagenten är verifierad flyttas exekveringen helt till molnet.
+
+## 14. Byggordning
+1. Nyckelsidan och Vault.
+2. Workspace-isolering och budgetspärr (avsnitt 3–4).
+3. Växeln med kaskad och fast pristabell.
+4. Loggning och vyn Växeln.
+5. Priskatalog och provuppgifter.
+6. Provperioden för Jev.
+7. Automatiskt godkännande, sammanfattning per dag och veckorapport.
+
+## 15. Kod först, AI sist (grundregel för alla arbetsytor)
+- **Det som går att avgöra med regler görs med kod**: räkna, hämta, jämföra, formatera, schemalägga och publicera efter mall. AI används bara där det behövs omdöme eller ny text.
+- **AI-jobb blir kod**: när samma uppgiftstyp i en arbetsyta har körts minst 10 gånger med stabilt resultat (Jev eller domaren godkände minst 90 %) skapar Zeus ett uppdrag till Claude Code: *ersätt detta med ett skript eller en mall*. Ersättningen körs parallellt med AI-versionen i 7 dagar och tar över när resultaten stämmer överens. Vyn Växeln visar hur mycket varje sådan ersättning sparar per månad.
+- **Inget n8n.** Schemaläggning görs med Supabase `pg_cron`, utlösare med databaswebhooks och Edge Functions, integrationer med Composio (per arbetsyta) och flöden i flera steg av exekveraren.
+
+## 16. Mindre tokens per uppgift
+- **Händelser i stället för kontroller**: agenterna kollar inte om något har ändrats. Databasen eller en webhook startar uppdraget när något har hänt, och har inget hänt körs ingen AI. Schemalagda AI-jobb kontrollerar först med kod om det finns något nytt.
+- **Svarscache per arbetsyta**: ett svar återanvänds om frågan är densamma eller nästan densamma (likhet över ett tröskelvärde) och svaret är högst 30 dagar gammalt. Cachen gäller bara klassning, kontroller, sammanfattningar och sortering, aldrig publicerad text. Den delas aldrig mellan arbetsytor.
+- **Kort projektbrief**: varje arbetsyta har en sammanfattning på högst cirka 800 ord som uppdateras en gång i veckan och godkänns av Tobias när den ändras. Agenterna läser briefen i stället för historiken. Mer hämtas bara på begäran och bara det som behövs.
+- **Svar i fast form**: varje uppgiftsklass har ett JSON-schema för svaret. Fri text används bara när uppgiften är att skriva text.
+- **Token-budget per uppgift**: varje klass har ett tak för hur mycket text som skickas in och tillbaka. Går en uppgift över taket stoppas den och klassas som `för-stor`. Uppgiften delas då upp i stället för att skickas till en dyrare modell.
+- I vyn Växeln mäts tokens per godkänt resultat per arbetsyta och klass, och utvecklingen följs vecka för vecka.
+
+## 17. Fler utvecklingssteg
+- **Projektmallar** i guiden för nya projekt: *webbsajt*, *app i marknadsplats*, *sociala medier*, *bok/förlag* och *tom*. Varje mall har färdig brief, mandat, uppgiftsklasser, scheman och tröskelvärden för stopp. Budgeten är 0 som tidigare.
+- **Kostnad per resultat**: per arbetsyta visas vad ett resultat kostar, till exempel ett inlägg, en sida, en buggfix eller ett kapitel som granskats, och hur det har förändrats över tid.
+- **Stoppkriterier som kontrolleras automatiskt**: varje arbetsyta kan ha kriterier, till exempel "ingen trafik efter 60 dagar". Zeus kontrollerar dem varje vecka med kod och lägger ett förslag om att pausa eller avveckla i beslutskön. Zeus avvecklar aldrig något själv.
+- **Röststyrning**: Tobias säger ett uppdrag, till exempel med Wispr Flow, och Jev avgör vilken arbetsyta och klass det gäller. Uppdraget läggs i kön, och vid osäkerhet frågar Zeus vilken arbetsyta det gäller.
+- **Byggordning v3** (efter punkt 7 i avsnitt 14):
+  8. Händelser i stället för kontroller och JSON-scheman per klass.
+  9. Projektbrief och token-budget.
+  10. Svarscache.
+  11. AI-jobb blir kod.
+  12. Mallar, kostnad per resultat och stoppkriterier.
+  13. Röststyrning.
+- **Ägarskap**: Claude Code äger avsnitt 15, liksom cachen, token-budgeten och kontrollerna av stoppkriterier i databasen och exekveraren. ChatGPT äger vyerna, mallarna i guiden och röstinmatningen.
