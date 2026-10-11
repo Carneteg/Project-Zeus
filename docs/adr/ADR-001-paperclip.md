@@ -133,6 +133,50 @@ Om integration: Paperclip har ett REST-API med Bearer-nycklar. Inkommande webhoo
 - Som LÅNA IDÉER, men utan de tre förtydligandena. Exekveraren och godkännandena designas från grunden.
 - Ingen skillnad i kostnad. Risken för misstag i låslogiken blir något större, eftersom vi inte utgår från ett mönster som redan prövats i stor skala.
 
+## Tillägg 2026-10-11 kväll: spec 0.8–0.10 och licensen för Kimi K3
+
+Tobias lade till avsnitt 0.8 (leverantörer och routning), 0.9 (bindande valregel för modeller) och 0.10 (allt styrs från Kommandobryggan) och bad att utvärderingen också tar med dem. Rekommendationen ändras inte: **LÅNA IDÉER**.
+
+### Paperclip mot 0.9 och 0.10
+
+| Krav | Paperclip | Kommentar |
+|---|---|---|
+| 0.9 Lägst kostnad per godkänt resultat bland tillåtna modeller | **Nej** | Inga uppgiftsklasser och inga provuppgifter. Kostnaden loggas per körning, inte per anrop, och anges inte per godkänt resultat. Routningen gäller bara rotation mellan konton (round robin eller kvot). |
+| 0.9 Rekommendation i vyn och byte med ett klick | Nej | |
+| 0.9 Modellås med orsak som upphör efter 30 dagar | Nej för modeller | Mönstret finns för godkännanden: trust rules har utgångsdatum eller maxantal. Det går att låna till modellåsen. |
+| 0.9 Regeln går aldrig före mandat, isolering, leverantörslista eller budget | Delvis | Budgeten är inte en spärr per anrop, och 0 betyder obegränsat (se b). |
+| 0.10 Varje styrande inställning syns och kan ändras i UI | **Delvis** | Företag, agenter, budgetar och verktygspolicyer kan ändras i UI. Men inställningarna för hela installationen ligger bara i env-variabler: driftläge, registrering, telemetri, strikt läge för hemligheter, adresslista för utgående trafik och tidsgränser. Det är just det 0.10 förbjuder. |
+| 0.10 Ändringslogg med vem, när, gammalt och nytt värde, ångra med ett klick | **Delvis, bra mönster** | `agent_config_revisions` sparar `before_config`, `after_config` och `changed_keys`, och `POST /agents/:id/config-revisions/:revisionId/rollback` återställer. Det gäller bara agentkonfiguration. `activity_log` har aktör och detaljer, men ingen generell ångra-funktion. |
+| 0.10 Agenter ändrar inte inställningar själva, bara förslag i beslutskön | Delvis | Det finns godkännandetypen `hire_agent` och styrelsekön. Men CVE-2026-41208 ("agent can rewrite its own config") visar att regeln satt i applikationskoden och inte höll. Hos oss är det en databastrigger som avgör. |
+| 0.10 Bygguppdrag blir GitHub-ärenden med etikett | Ej verifierat | Det finns plugins och chattadaptrar för GitHub, men inget motsvarande flöde hittades i dokumentationen. |
+
+**En sjätte idé att låna, för 0.10:** varje ändring av en styrande inställning sparas som en revision med `fore`, `efter` och `andrade_falt`. Att ångra innebär att den gamla revisionens `fore` skrivs tillbaka, som en ny ändring som också loggas och prövas av samma triggers. Ångra kan därför aldrig gå förbi spärrarna.
+
+### Licensen för Kimi K3 via en EU-leverantör (0.8)
+
+Kontrollerat 2026-10-11 mot licenstexten på Hugging Face (`moonshotai/Kimi-K3`, filen LICENSE) och mot leverantörernas egna sidor.
+
+- **Licensen:** "Kimi K3 License". Den är MIT-liknande och tillåter användning, drift, finjustering och kommersiell användning, även när en tredje part står för driften.
+  - Kravet på avtal med Moonshot vid modell som tjänst och omsättning över 20 miljoner USD gäller värden (till exempel DeepInfra), inte oss.
+  - Kravet på att visa "Kimi K3" i gränssnittet gäller vid mer än 100 miljoner användare i månaden eller mer än 20 miljoner USD i månadsomsättning. Det gäller inte oss.
+  - För oss återstår bara att följa tillämplig lag, inklusive GDPR.
+  - **Licensen tillåter alltså att K3 körs via en annan leverantör.**
+- **DeepInfra är inte en EU-leverantör.** Bolaget är DeepInfra, Inc. i Palo Alto. Integritetspolicyn säger att data behandlas "specifically in the United States", och det finns ingen EU-region. Inget standardiserat personuppgiftsbiträdesavtal eller standardavtalsklausuler (SCC) är publicerat. Avtalsvillkoren följer kalifornisk lag.
+  - Positivt: DeepInfra säger att de inte sparar och inte loggar innehållet i anropen och inte tränar på det.
+  - Priset stämmer med 0.8: 2,85 / 14,25 USD, cachad text 0,285 USD.
+  - Slutsats: DeepInfra fungerar för det som Moonshot redan får ta emot (publikt material), men inte för personuppgifter utan ett påskrivet avtal och SCC. Om ett sådant avtal går att få är inte verifierat.
+- **EU-alternativ:** Nebius Token Factory (Nebius B.V., Amsterdam) var partner från första dagen.
+  - Katalogen anger K3 i eu-west2 (Frankrike). Pris 3 / 15 USD, cirka 5 % dyrare.
+  - Nebius erbjuder personuppgiftsbiträdesavtal till alla kunder och tränar inte på kundernas data.
+  - Två förbehåll: lagring av anrop är på som standard och måste stängas av (Zero Data Retention), och regionen garanteras bara på en dedikerad endpoint.
+- **Moonshot (eget API):** MOONSHOT AI PTE. LTD. Enligt integritetspolicyn lagras data i Singapore, och användarens innehåll används för att träna modellerna, utan möjlighet att avstå. Regeln i 0.6 (inga personuppgifter och inget opublicerat material) är alltså motiverad.
+
+**Förslag till Tobias, att besluta:**
+1. Behåll leverantörs-id:t `deepinfra`, men märk det som region `us` och ej tillåtet för personuppgifter.
+2. Lägg till `nebius` (region `eu`) som EU-vägen för Kimi K3, om Tobias vill kunna tillåta mer för en arbetsyta.
+
+Kontrakten tar bara in de id:n som Tobias har beslutat. `nebius` läggs till först efter hans klick.
+
 ## Källor
 
 - Källkod i den klonade sandlådan (sökvägar ovan).
@@ -140,3 +184,4 @@ Om integration: Paperclip har ett REST-API med Bearer-nycklar. Inkommande webhoo
 - The Hacker News, 2026-08-05: https://thehackernews.com/2026/08/paperclip-ai-flaws-let-attackers-run.html
 - Prissidor: Railway, Render, DigitalOcean och Supabase (hämtade 2026-10-11).
 - Stjärnhistorik: star-history.com och ossinsight.io. npm-nedladdningar: api.npmjs.org.
+- Kimi K3: https://huggingface.co/moonshotai/Kimi-K3/raw/main/LICENSE, https://deepinfra.com/moonshotai/Kimi-K3, https://deepinfra.com/privacy, https://docs.deepinfra.com/account/data-privacy, https://tokenfactory.nebius.com/model-catalog.md, https://docs.tokenfactory.nebius.com/legal/legal-quick-guide, https://platform.kimi.ai/docs/pricing/chat, https://platform.kimi.ai/docs/agreement/userprivacy (hämtade 2026-10-11).
