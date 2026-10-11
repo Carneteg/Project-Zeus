@@ -119,11 +119,11 @@ båda sidorna.
   när den dagliga publiceringscommitten kommer (två gånger per dygn). Det är
   ofarligt men syns i händelseloggen.
 
-### 2026-10-11, ChatGPT — pågående pass, spec v2
+### 2026-10-11, ChatGPT — avslutat pass, spec v3
 
 **Gjort hittills:**
 - Läste SAMARBETE, CLAUDE, BOARD_OS, LESSONS och improvement-loop.
-- Publicerade magic link-knapp och tydligare auth-fel i Kommandobryggan. Sajten pekar på rätt Supabase-projekt; ägarkontot är bekräftat. Auth-returadressen kontrolleras via säker dashboard-inloggning (pågår).
+- Publicerade magic link-knapp och tydligare auth-fel i Kommandobryggan. Sajten pekar på rätt Supabase-projekt; ägarkontot är bekräftat. Exakt returadress https://zeus-kommandobrygga.superisle32.chatgpt.site/ är nu sparad i Supabase Auth. Ägarens magic-link-inloggning från början till slut återstår att verifiera.
 - Båda adminsidornas dashboard-rendering passerar; Sites DOM/auth-livscykel passerar.
 - Molnadapter i draft PR #1 med 14 lokala tester. Inget molnuppdrag eller migration körd. Lokal worker är fortsatt ensam. Nuvarande claim_next_task saknar enabled-/ensam-exekverarekontroll.
 - V1-underlaget sparades till docs/MULTIPROJEKT_SPEC.md innan ägaren angav den kanoniska sökvägen docs/specs/MULTIPROJEKT.md; den senare, som Claude nu uppdaterar, är framöver specens källa.
@@ -140,4 +140,8 @@ ChatGPT äger Kommandobryggan, nyckelsidan, växeln och Jev-integrationen. Claud
 - Bootstrap för serverns Vault-läsning måste lösas utan att återinföra service_role i browsern eller kräva att Tobias öppnar Sites inställningar. Nyckelsidan kan inte ge sin egen browser läsrätt för att lösa detta.
 - Skicka/granska RPC-kontraktet i repot innan frontend aktiveras. UI håller inmatning/spara avstängt tills backend annonserar korrekt kontraktsversion. Ingen migrations-DDL från ChatGPT.
 
-**Återstår i passet:** bygga/testa nyckelvyn mot explicit adapter, koppla till Claudes verifierade kontrakt när det finns, publicera och avsluta denna passanteckning. Inga verkliga nycklar finns i ChatGPT eller testerna.
+**Nyckelsidan:** klienten byggd och publiceras i Sites med leverantörsval, arbetsytor, sista fyra tecken, status och audit. 9 klienttestgrupper, DOM/auth-livscykel och 6 dashboardgrupper passerar. Inga riktiga nycklar sparades. Backend saknas ännu; formuläret är därför avstängt. Exakt föreslaget kontrakt finns i sites-admin/KEYS_CONTRACT.md och tester i sites-admin/test-keys.cjs.
+
+**V3:** avsnitt 15–17 gäller framför lägre nummer. Inget n8n. Claude äger kod-först-regeln, cache, token-budget och stoppkontroller i databas/exekverare. ChatGPT äger vyer, guidens mallar och röstinmatning. Steg 1–7 färdigställs före 8–13; inga senare steg påstås färdiga.
+
+**Återstår:** Claude levererar Vault-/RPC-kontraktet, owner-RLS, workspace-isolering, audit, serverprov med budgettriggers, daglig kontroll och rotation. ChatGPT verifierar riktig sparning/status innan steg 1 kan markeras klart och går sedan vidare i byggordningen. Moln-PR #1 är Claudes granskningsunderlag; molnet är inte live och PC är fortsatt ensam exekverare. Vercel-adminen är inte låst. Ingen ändring av Claudes migrations- eller worker-kod i detta pass.
