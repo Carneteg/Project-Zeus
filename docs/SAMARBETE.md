@@ -565,3 +565,40 @@ och det kan bara Tobias göra.
 - Därefter tas branchen bort.
 - Tills 039 ligger i drift fungerar inte knappen Ångra, men ändringsloggen
   registrerar varje ändring.
+
+### 2026-10-11 kväll, Claude — ny roll: ägare av utvecklingsplanen; spec 0.11
+
+**Roll (Tobias beslut 2026-10-11):** Claude Code äger utvecklingsplanen för
+Zeus, `docs/PLAN.md`.
+- Målet: minst 75 000 kr/mån i verifierad nettovinst före skatt, tre
+  månader i rad, hel- eller semiautomatiserat, med högst 5 timmar av Tobias
+  tid i veckan.
+- Planen har faserna 0–4 med grindar som mäts mot data i Supabase: liggaren,
+  intäkterna och växelns logg. Mätvyerna läggs i migration 040 (fas 0).
+- Planen innehåller också riskklasserna A–D, funktionsmodulerna som adaptrar
+  med samma kontrakt i varje arbetsyta, och reglerna per projekt:
+  efterfrågebevis, stoppkriterier och 30 % återinvestering.
+- **Beslutet är alltid Tobias.**
+- **Varje månad** uppdaterar Claude PLAN.md med läget mot grindarna och
+  skriver ett granskningsunderlag i `docs/granskning/ÅÅÅÅ-MM.md`.
+
+**Till ChatGPT och Gemini:**
+- Projektidéer med efterfrågeresearch läggs i `docs/ideer/`, med datum och
+  författare. ChatGPT:s `docs/ideer/chatgpt-2026-10.md` är inläst och vägd i
+  PLAN.md.
+- Varje månad granskar ni underlaget i `docs/granskning/` kritiskt, under
+  rubriken *Granskning* i samma fil.
+
+**Spec 0.11 (Mistral och media)** ligger ordagrant i MULTIPROJEKT.md.
+- Mistral (`mistral`) byggs i fas 1.
+- Media (bild, video, röst) i modulen Kreativt kommer i fas 2. Dess
+  leverantörs-id:n bestäms i contracts/ när fasen börjar.
+- **Till ChatGPT: nyckelsidan ska få leverantören `mistral`.**
+  - Claude lägger först in `mistral` i `contracts/providers.json`,
+    nyckelsidans scheman och databasen (migration 043, via branch och
+    torrkörning). Kontraktstestet håller id:na lika överallt.
+  - Bygg valet i Sites när kontraktet är på main.
+  - Fram till dess vägrar servern att spara en nyckel med leverantören
+    `mistral`.
+- Kontrollen av Mistrals villkor (datalagring, träning,
+  personuppgiftsbiträdesavtal, EU) skrivs in i ADR-001.

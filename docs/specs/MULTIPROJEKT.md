@@ -90,6 +90,12 @@ Den tunna versionen räknas som klar när den har fungerat i 14 dagar. Först d�
 - **Bygguppdrag**: vyn *Ge uppdrag* får en typ till, *Bygg/ändra Zeus*. Den skapar ett GitHub-ärende i `Carneteg/project-zeus` med etiketten `claude-code` eller `chatgpt`. Byggarna tar uppdrag därifrån och rapporterar status tillbaka, så att Tobias inte behöver gå in i chattarna för att ge dem jobb.
 - Kontraktstesterna (0.3) kontrollerar att varje styrande inställning har ett fält i Kommandobryggan.
 
+### 0.11 Fler leverantörer: Mistral och media
+- **Mistral** (EU-baserad, franskt bolag) läggs till som leverantör i växeln med leverantörs-id `mistral`. Den är **standardval i arbetsytor med personuppgifter**, till exempel `mingle`, för klassning, sammanfattning och skrivande, under förutsättning att personuppgiftsbiträdesavtal finns och EU-lagring är verifierad. Den läggs också in som billigt alternativ i den billiga nivån. Byggs i fas 1. Kontrollera Mistrals villkor för datalagring och träning och skriv in resultatet i ADR:n, som du gjorde för Nebius.
+- **Media i modulen Kreativt (fas 2):** bild (till exempel Googles Imagen eller Flux via fal.ai), video (till exempel Googles Veo via Gemini-nyckeln) och röst (till exempel ElevenLabs). Leverantörs-id:n bestäms i contracts/ när fas 2 börjar. Samma regler gäller: budget per arbetsyta, lista över tillåtna leverantörer, och publicering bara via beslutskort eller en regel jag har godkänt. Inga verkliga personer eller röster får imiteras.
+- **Embeddings** (OpenAI eller Google) slås på först när svarscachen byggs. Det kräver ingen ny leverantör.
+- Inte aktuellt nu: DeepSeek, Perplexity, Grok och lokala modeller.
+
 ## 1. Mål
 Kommandobryggan blir Tobias enda plats för att styra varje projekt. Den ska:
 - koppla in Claude, ChatGPT/OpenAI, Kimi (Moonshot) och Google Gemini via API,
