@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/vaxel/response.v1.json",
+  "title": "Växeln: svar vid lyckat anrop (HTTP 200)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "anrop_id", "trace_id", "workspace", "klass", "provider", "model", "steg",
+               "content", "stop_reason", "usage", "kostnad_sek"],
+  "properties": {
+    "contract_version": { "const": 1 },
+    "anrop_id": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "trace_id": { "type": "string" },
+    "workspace": { "type": "string" },
+    "klass": { "type": "string" },
+    "provider": { "enum": ["anthropic", "openai", "google", "moonshot", "typesafe"] },
+    "model": { "type": "string" },
+    "steg": { "type": "integer", "minimum": 1 },
+    "content": {
+      "type": "array",
+      "items": { "type": "object", "required": ["type"] }
+    },
+    "stop_reason": { "type": ["string", "null"] },
+    "usage": {
+      "type": "object",
+      "required": ["input_tokens", "output_tokens"],
+      "properties": {
+        "input_tokens": { "type": "integer", "minimum": 0 },
+        "output_tokens": { "type": "integer", "minimum": 0 },
+        "cache_read_input_tokens": { "type": "integer", "minimum": 0 },
+        "cache_creation_input_tokens": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "kostnad_sek": { "type": "number", "minimum": 0 }
+  }
+}

@@ -1,0 +1,54 @@
+# Kontraktstester mot båda sidor av gränssnittet (spec v4 avsnitt 0.3).
+# Körs vid varje push och pull request. Ägare: Claude Code.
+name: Kontrakt
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Kontrakt, Sites, databas och worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: jsonschema
+        run: python3 -m pip install --quiet "jsonschema==4.23.0"
+      - name: Kontraktstester
+        run: python3 -m unittest tests.test_contracts -v
+      - name: Alla Python-tester
+        run: python3 -m unittest discover -s tests
+
+  sites:
+    name: Kommandobryggans klienttester
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Nyckelsidans klienttester (ChatGPT)
+        run: node sites-admin/test-keys.cjs
+      - name: Portföljvyn i båda adminsidorna
+        run: |
+          node tests/test_dashboard.mjs sites-admin/index.html
+          node tests/test_dashboard.mjs admin/index.html
+
+  vaxel:
+    name: Växeln (Edge Function)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: "2.5.6"
+      - name: Typkontroll
+        run: deno check supabase/functions/vaxel/index.ts
+      - name: Deno-tester mot kontraktet
+        run: deno test --allow-read supabase/functions/vaxel/

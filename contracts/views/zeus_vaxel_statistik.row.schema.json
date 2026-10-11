@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_vaxel_statistik.row.v1.json",
+  "title": "Vy zeus_vaxel_statistik: kostnad per klass och modell, senaste 28 dygnen (vyn Växeln)",
+  "type": "object",
+  "required": ["workspace_id", "klass", "provider", "model", "anrop", "godkanda", "underkanda", "kostnad_sek"],
+  "properties": {
+    "workspace_id": { "type": "string" }, "klass": { "type": "string" }, "provider": { "type": "string" }, "model": { "type": "string" },
+    "anrop": { "type": "integer" }, "godkanda": { "type": "integer" }, "underkanda": { "type": "integer" },
+    "kostnad_sek": { "type": ["number", "string"] },
+    "kostnad_per_godkant_sek": { "type": ["number", "string", "null"] },
+    "snitt_ms": { "type": ["number", "string", "null"] }
+  }
+}

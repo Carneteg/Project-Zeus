@@ -1,0 +1,8 @@
+{
+  "contract_version": 1,
+  "write_only": true,
+  "workspaces": [],
+  "keys": [{ "id": "x", "workspace_id": "y", "provider": "anthropic", "label": "Produktion", "last4": "1234",
+             "status": "working", "checked_at": null, "rotate_due": false, "secret_value": "sk-läcka" }],
+  "audit": []
+}

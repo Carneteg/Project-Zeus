@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_contract_version.response.v1.json",
+  "title": "RPC zeus_contract_version(): vilka kontraktsversioner databasen har",
+  "type": "object",
+  "required": ["nycklar", "arbetsytor", "vaxel"],
+  "properties": {
+    "nycklar": { "type": "integer" },
+    "arbetsytor": { "type": "integer" },
+    "vaxel": { "type": "integer" },
+    "datum": { "type": "string" }
+  }
+}

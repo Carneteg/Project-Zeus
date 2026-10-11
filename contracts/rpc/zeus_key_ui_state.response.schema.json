@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_key_ui_state.response.v1.json",
+  "title": "RPC zeus_key_ui_state(): nyckelsidans metadata",
+  "description": "Ägarens inloggning krävs. Innehåller aldrig ett nyckelvärde, Vault-id eller tokenhash.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "write_only", "workspaces", "keys", "audit"],
+  "properties": {
+    "contract_version": { "const": 1 },
+    "write_only": { "const": true },
+    "workspaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "mandate", "monthly_budget_sek"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "mandate": { "enum": ["autonom", "forslag", "drift", "godkannande"] },
+          "monthly_budget_sek": { "type": "number", "minimum": 0 }
+        }
+      }
+    },
+    "keys": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "workspace_id", "provider", "label", "last4", "status", "checked_at", "rotate_due"],
+        "properties": {
+          "id": { "type": "string" },
+          "workspace_id": { "type": "string" },
+          "provider": { "enum": ["anthropic", "openai", "gemini", "moonshot", "typesafe", "composio", "stripe", "github", "supabase", "other"] },
+          "label": { "type": "string" },
+          "last4": { "type": "string", "minLength": 4, "maxLength": 4 },
+          "status": { "enum": ["working", "invalid", "exhausted", "checking", "pending_budget", "unknown"] },
+          "checked_at": { "type": ["string", "null"] },
+          "rotate_due": { "type": "boolean" }
+        }
+      }
+    },
+    "audit": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["actor_label", "created_at", "action_label", "workspace_name"],
+        "properties": {
+          "actor_label": { "type": "string" },
+          "created_at": { "type": "string" },
+          "action_label": { "type": "string" },
+          "workspace_name": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

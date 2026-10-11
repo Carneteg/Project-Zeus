@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/vaxel/error.v1.json",
+  "title": "Växeln: svar vid fel (HTTP 4xx/5xx)",
+  "description": "HTTP-status per fel: ogiltigt_anrop 400, obehorig 401, workspace_ej_tillaten 403, isolering 403, ingen_nyckel 409, modell_last 409, redan_kort 409, budget_sparr 402, leverantor_fel 502, internt_fel 500.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "fel", "meddelande"],
+  "properties": {
+    "contract_version": { "const": 1 },
+    "fel": { "enum": ["ogiltigt_anrop", "obehorig", "workspace_ej_tillaten", "isolering", "ingen_nyckel",
+                      "modell_last", "redan_kort", "budget_sparr", "leverantor_fel", "internt_fel"] },
+    "meddelande": { "type": "string", "maxLength": 500 },
+    "trace_id": { "type": ["string", "null"] },
+    "anrop_id": { "type": ["string", "null"] }
+  }
+}

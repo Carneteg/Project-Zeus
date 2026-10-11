@@ -1,0 +1,9 @@
+{
+  "contract_version": 1,
+  "workspace": "zeus",
+  "klass": "research",
+  "trace_id": "task-x.steg-1",
+  "prompt_version": "agent-v1.2",
+  "exekverare": "tobias-pc-1",
+  "request": { "model": "claude-opus-5-5", "messages": [{ "role": "user", "content": "Hej" }], "max_tokens": 100 }
+}

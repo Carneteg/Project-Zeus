@@ -1,0 +1,22 @@
+{
+  "description": "Det Kommandobryggan (sites-admin/) får anropa och läsa. Kontraktstestet stoppar allt annat. Ändras bara tillsammans med kontraktstesterna.",
+  "rpc": {
+    "is_admin": null,
+    "board_budget_status": null,
+    "board_ladder_status": null,
+    "board_slot_cap": null,
+    "schedules_waiting_for_worker": null,
+    "zeus_contract_version": null,
+    "zeus_key_ui_state": null,
+    "zeus_save_workspace_secret": "rpc/zeus_save_workspace_secret.args.schema.json"
+  },
+  "tables": [
+    "agent_approvals", "agent_events", "agent_nudges", "agent_reports", "agent_schedules", "agent_tasks", "agent_workers",
+    "board_decisions", "board_ideas", "board_ladder_forecast", "board_ledger", "board_phase_log", "board_projects",
+    "board_requests", "board_revenue",
+    "zeus_workspaces", "zeus_workspace_oversikt", "zeus_vaxel_statistik", "zeus_vaxel_log", "zeus_model_prices",
+    "zeus_routing", "zeus_model_locks"
+  ],
+  "forbidden": ["zeus_secrets", "zeus_tokens", "zeus_secret_audit", "zeus_secret_requests", "vault", "decrypted_secrets",
+                "service_role", "zeus_vaxel_read_secret", "zeus_edge_read_secret"]
+}

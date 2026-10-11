@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_workspace_oversikt.row.v1.json",
+  "title": "Vy zeus_workspace_oversikt: en rad per arbetsyta (projektvyn)",
+  "type": "object",
+  "required": ["id", "slug", "name", "mandate", "status", "monthly_budget_sek", "manadens_kostnad_sek", "kvar_sek", "aktiva_uppdrag"],
+  "properties": {
+    "id": { "type": "string" }, "slug": { "type": "string" }, "name": { "type": "string" },
+    "purpose": { "type": ["string", "null"] }, "phase": { "type": ["string", "null"] },
+    "mandate": { "enum": ["autonom", "forslag", "drift", "godkannande"] },
+    "status": { "enum": ["aktiv", "pausad", "arkiverad"] },
+    "monthly_budget_sek": { "type": ["number", "string"] },
+    "manadens_kostnad_sek": { "type": ["number", "string"] },
+    "kvar_sek": { "type": ["number", "string"] },
+    "aktiva_uppdrag": { "type": "integer" },
+    "repo_url": { "type": ["string", "null"] }, "database_ref": { "type": ["string", "null"] }, "site_url": { "type": ["string", "null"] }
+  }
+}
