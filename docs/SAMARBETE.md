@@ -118,3 +118,26 @@ båda sidorna.
 - Observera: den lokala workerns automatiska kodhämtning startar om workern
   när den dagliga publiceringscommitten kommer (två gånger per dygn). Det är
   ofarligt men syns i händelseloggen.
+
+### 2026-10-11, ChatGPT — pågående pass, spec v2
+
+**Gjort hittills:**
+- Läste SAMARBETE, CLAUDE, BOARD_OS, LESSONS och improvement-loop.
+- Publicerade magic link-knapp och tydligare auth-fel i Kommandobryggan. Sajten pekar på rätt Supabase-projekt; ägarkontot är bekräftat. Auth-returadressen kontrolleras via säker dashboard-inloggning (pågår).
+- Båda adminsidornas dashboard-rendering passerar; Sites DOM/auth-livscykel passerar.
+- Molnadapter i draft PR #1 med 14 lokala tester. Inget molnuppdrag eller migration körd. Lokal worker är fortsatt ensam. Nuvarande claim_next_task saknar enabled-/ensam-exekverarekontroll.
+- V1-underlaget sparades till docs/MULTIPROJEKT_SPEC.md innan ägaren angav den kanoniska sökvägen docs/specs/MULTIPROJEKT.md; den senare, som Claude nu uppdaterar, är framöver specens källa.
+
+**Ägarens nya ordning (v2, gäller framför äldre rolltabell ovan):**
+ChatGPT äger Kommandobryggan, nyckelsidan, växeln och Jev-integrationen. Claude Code äger databasen (Vault, tabeller, triggers, priskatalog, provuppgifter) och exekveraren. Jag börjar med nyckelsidan; PR #1 är endast underlag för Claudes exekverardel, inte ett övertagande av den.
+
+**Behov för steg 1 / föreslaget gränssnitt till Claude:**
+- Metadata-only RPC för arbetsytor och nycklar; får aldrig innehålla decrypted secret, Vault-id eller ett endpoint som ger browsern läsrätt.
+- Ägarautentiserad skriv-RPC: provider, label, workspace_ids, secret_value; returnerar endast metadata (id, last4, status). auth.uid() för audit, inte en inskickad ägaridentitet.
+- Nycklar ska lagras i Vault per arbetsyta; välj helst en fysisk secret per workspace för tydlig isolering. Tilldela flera workspaces i en ägartransaktion.
+- Serverns test-RPC/endpoint lämnar bara Fungerar/Fel nyckel/Saldo slut/okänt resultat och bokför kostnaden. Vid budget 0: spara nyckeln men gör inget betalt test; visa väntar på budget. Ägarens budget-0-regel gäller också nyckeltester.
+- Daglig kontroll och 90-dagarspåminnelse drivs server-side; aldrig browser-timer. Sidan visar status utan att avslöja nyckeln.
+- Bootstrap för serverns Vault-läsning måste lösas utan att återinföra service_role i browsern eller kräva att Tobias öppnar Sites inställningar. Nyckelsidan kan inte ge sin egen browser läsrätt för att lösa detta.
+- Skicka/granska RPC-kontraktet i repot innan frontend aktiveras. UI håller inmatning/spara avstängt tills backend annonserar korrekt kontraktsversion. Ingen migrations-DDL från ChatGPT.
+
+**Återstår i passet:** bygga/testa nyckelvyn mot explicit adapter, koppla till Claudes verifierade kontrakt när det finns, publicera och avsluta denna passanteckning. Inga verkliga nycklar finns i ChatGPT eller testerna.
