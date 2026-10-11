@@ -10,7 +10,7 @@ ingenting alls: styrelsecykeln kör inte, inga uppdrag plockas, ingen intäkt
 kan verifieras. Allt annat nedan är efterföljande.
 
 - [ ] **Starta om workern** — dubbelklicka `start-worker.bat`. Klart när
-  raden `Förmågor: board, nudge, textmode, mcp` syns i fönstret. Står det
+  raden `Förmågor: board, nudge` syns i fönstret. Står det
   `[.env] HITTADES INTE` eller att SUPABASE-rader saknas: workern säger nu
   exakt vad som fattas och var värdena finns.
 - [ ] **Hårduppdatera admin** (Ctrl+Shift+R) så portföljvyn och trappan syns.
