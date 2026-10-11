@@ -8,6 +8,7 @@ These tests make a mix-up fail loudly instead of silently:
 * every Supabase project reference ANYWHERE in the repo is the Zeus one —
   the test never names another project, so it imports no outside context.
 """
+import pathlib
 import re
 import subprocess
 import sys
@@ -85,6 +86,8 @@ class RepoMentionsOnlyTheZeusProject(unittest.TestCase):
             path = REPO / rel
             if not path.is_file() or path.suffix in (".pptx", ".png", ".jpg"):
                 continue
+            if path == pathlib.Path(__file__).resolve():
+                continue  # this file holds deliberately foreign refs as fixtures
             try:
                 text = path.read_text(encoding="utf-8")
             except UnicodeDecodeError:
