@@ -37,37 +37,37 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 CHECKSUMS = {
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
     "installningar.json": "b689867fff9d5406b3c6999c82029ca83f2157fda02d9f608e06e84cc52092f8",
-    "providers.json": "70afc5f85fc3c4228a678607e75d03ee6f7a1cc8baccef22f77d5c85beb834c3",
+    "providers.json": "1b06fe640f7c58d8f154d9e76c5a673ec9b079aa480c5145f54c996ef0a966d4",
     "rpc/zeus_bygguppdrag_skapa.args.schema.json": "18df24f75d1d5355b5f85b402f8b3ac3069a8b3dc430a389de7b18feb7686715",
     "rpc/zeus_bygguppdrag_skapa.response.schema.json": "305ca256ec95af5a1f2abc0d42e99bbce963a74cf28b306b643bb3ad027d06e3",
     "rpc/zeus_contract_version.response.schema.json": "6c92a25a3fbf97a263455885b73dc8428602af29a60b29b81081d4e5a365255e",
     "rpc/zeus_installning_angra.args.schema.json": "d7531e73db4742ffb03f7a8116d9684105ea3696f220dd8748f27b3683350bde",
     "rpc/zeus_installning_angra.response.schema.json": "d01e75ebdffcaf0747da5c825e26a1dfcc87716df449d7481aba0871b2a86870",
-    "rpc/zeus_key_ui_state.response.schema.json": "2893c3570262ec0ccd99d9b197fec4fb39d52fe1b23d7099f182fce60249a9f2",
-    "rpc/zeus_routing_satt_forst.args.schema.json": "37aeba4f4ef93bd078ea811057b20c13d9f947c8d7280bac8d1e7c95b9b3083c",
+    "rpc/zeus_key_ui_state.response.schema.json": "fab20a4f6a284c6669afd0e06f20ff60507a89e9113a13e4f360c04a2b036183",
+    "rpc/zeus_routing_satt_forst.args.schema.json": "2152f97cad826d4863c7ab7ebc0d9ae6b3727f47d40bbe754644b2cdd725c109",
     "rpc/zeus_routing_satt_forst.response.schema.json": "d28c2d4d9b6104f32b9d8cfaffbe832c4464884fae8d3bdb055319c11ee2cccd",
-    "rpc/zeus_save_workspace_secret.args.schema.json": "d3bbf3c1d87baa30020bd851b93cfd1ce9f2d71f73656ea4f86ac38339237048",
+    "rpc/zeus_save_workspace_secret.args.schema.json": "9d4fbc546e2b439c5ded2a4b2144ac789ae367b5dbecf412cd99b61c377010a4",
     "rpc/zeus_save_workspace_secret.response.schema.json": "7dd71eae087a6202520bba3d511477b5337821c6a9027286470a8d43ca7a2755",
     "sites-access.json": "f8cf732af26b51444fe1230ad98ac66162def9347cf1901abbd94169161275e8",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
-    "vaxel/response.schema.json": "676f7558449f09ed01c7f7baa8f2e42fbbaadaf0eff17c03986790c790d0af7e",
+    "vaxel/response.schema.json": "36dadb1704e63b53a0f821ec5d658f67fa5b256799c0e1e95ade25f3d33a5a6e",
     "views/zeus_bygguppdrag.row.schema.json": "0f8ca9d9efc299e65a17f127922a65381c0cf947057cdffc91f2869d6d5842e3",
     "views/zeus_installning_logg.row.schema.json": "267094daba9fb83d855268697596d24e82df30cc0f9cb9deaf0cce3f29b71086",
     "views/zeus_installningar.row.schema.json": "24ad05def1b50877a1dd0109138a4eac2f16edbcb91d8d7e8198962c5cbc89ac",
     "views/zeus_klasser.row.schema.json": "7c1ac9d815002edc43f164e7269d9c7b4ae1a51f375e320366a9ffa280aa5126",
-    "views/zeus_model_locks.row.schema.json": "55de1bdec753412daf5129b07857094db1a0dc3fd11cfcc821dece3bbd1eef4c",
-    "views/zeus_model_price_schedule.row.schema.json": "5e39568f4e71224bea6bca7bc31eccbb9ae341f5b6070878db56ba1a7b3b95d2",
-    "views/zeus_model_prices.row.schema.json": "60b3cf15d2319ef036ab833c9e69628e6b2cdb7b3fa84b00b442602532d3f1b0",
+    "views/zeus_model_locks.row.schema.json": "16b685f9ea68ea00234daf41df43c8b3865e591bc8db68590651d838dcd803a5",
+    "views/zeus_model_price_schedule.row.schema.json": "752840e742df5cc0da2064061a89640af869df9c14e8e8f86193eb4d6621cb9e",
+    "views/zeus_model_prices.row.schema.json": "c491fe4730d8ecbc37ffc9e46f53e468cfdb37b97e6a0cf92f26cefc075320a4",
     "views/zeus_model_prices_idag.row.schema.json": "b2205ac2894a9744e53b966049c81c570fae027b50ec50db05a975cd61fddfd4",
-    "views/zeus_modell_godkannande.row.schema.json": "1b5d9b9d659e8737667d4f7edda6f1c5a0820234324842181329f7f861a43b18",
-    "views/zeus_providers.row.schema.json": "cbcf91f159d6cc14bd6b23168f270635d5a6d8f326159d44bb11323789e7d01a",
-    "views/zeus_routing.row.schema.json": "97caca0cf63c2f9b8a259ea387290f1891d9c3c1b89d6bb71776ea8634f9aa0d",
+    "views/zeus_modell_godkannande.row.schema.json": "b39c9a09ddd4ff523f70db4e712d5e9085a89b8d542fc6faaa2c9f2c8914c7c4",
+    "views/zeus_providers.row.schema.json": "6047aef2d2dcc55cc4797fa9214573931a1f3b06e537418ff7bacf4953443b31",
+    "views/zeus_routing.row.schema.json": "db672db22ed12e0c0e92935704410eda86403cb4419f90a913ad5f4a47be9a93",
     "views/zeus_vaxel_log.row.schema.json": "bcbb5415b05ca8be3944fa1e9f7d48ae3b02861f8c8ff336fa300b8016545d7b",
     "views/zeus_vaxel_rekommendation.row.schema.json": "d763563ef7ee891a565c5b5441a89956df771963f8c4cb5dd5ef43c3d8bb5169",
     "views/zeus_vaxel_statistik.row.schema.json": "92b59daa93ee239a4aabb5a3a130213e0b3aa5fdab88913db0c7be4463a742b2",
     "views/zeus_workspace_oversikt.row.schema.json": "f5515b6c97d70ef41becb9467ac2a606d1daa077b69b72ade0fbcfa40c774401",
-    "views/zeus_workspaces.row.schema.json": "0a35f80141dfd5dfdbc0cec08dec7c90fb6fcffeaa6d4a6deb655211641c6d07",
+    "views/zeus_workspaces.row.schema.json": "4b8fedaecc770d6f066639f1b00b434624994804a1368a73139236867b052a34",
 }
 
 
@@ -241,7 +241,9 @@ class Leverantorer(unittest.TestCase):
         cls.sql = (MIGRATIONS / "038_leverantorer_installningar.sql").read_text(encoding="utf-8")
 
     def test_ids_are_the_owners(self):
-        self.assertEqual(self.ids, ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot", "deepinfra", "jev"])
+        # Tobias 0.8 plus nebius (beslut 2026-10-11: EU-väg för Kimi K3).
+        self.assertEqual(self.ids, ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot", "deepinfra",
+                                    "nebius", "jev"])
 
     def test_database_has_the_same_ids(self):
         check = re.search(r"create table zeus_providers \(\s*id text primary key check \(id in \(([^)]*)\)", self.sql)

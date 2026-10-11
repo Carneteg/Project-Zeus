@@ -261,7 +261,7 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
 <p class="muted">Klistra in, välj arbetsyta och spara. Sparade nycklar kan inte läsas tillbaka här.</p>
 <p id="keyBackend" role="status" aria-live="polite">Kontrollerar Vault-kopplingen…</p>
 <div class="status-grid"><div><label for="keyProvider">Leverantör eller koppling</label><select id="keyProvider" disabled>
-<option value="anthropic">Anthropic</option><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option><option value="moonshot">Moonshot / Kimi</option><option value="typesafe">TypeSafe / Jev</option><option value="composio">Composio</option><option value="stripe">Stripe</option><option value="github">GitHub-token</option><option value="supabase">Supabase</option><option value="other">Annan hemlighet</option></select></div>
+<option value="anthropic">Anthropic</option><option value="openai">OpenAI</option><option value="gemini_aistudio">Google Gemini (AI Studio)</option><option value="gemini_vertex_eu">Google Gemini (Vertex AI, EU) – servicekontots JSON</option><option value="moonshot">Moonshot / Kimi K3</option><option value="deepinfra">DeepInfra / Kimi K3</option><option value="nebius">Nebius / Kimi K3 (EU)</option><option value="jev">Jev (TypeSafe AI)</option><option value="composio">Composio</option><option value="stripe">Stripe</option><option value="github">GitHub-token</option><option value="supabase">Supabase</option><option value="other">Annan hemlighet</option></select></div>
 <div><label for="keyLabel">Namn på kopplingen</label><input id="keyLabel" type="text" maxlength="80" placeholder="Till exempel research" autocomplete="off" disabled></div></div>
 <fieldset style="border:1px solid var(--border);border-radius:8px;margin:16px 0"><legend>Gäller för arbetsytor</legend><div id="keyWorkspaces">Arbetsytor hämtas från Zeus.</div></fieldset>
 <label for="keyValue">Nyckel eller hemlighet</label><input id="keyValue" type="password" autocomplete="off" spellcheck="false" placeholder="Klistra in en ny eller ersättande nyckel" maxlength="8192" disabled>
@@ -404,7 +404,7 @@ function safeUrl(s) { s = (s ?? "").toString().trim(); return /^https?:\/\//i.te
 function stClass(s) { return "st-" + (s || "").replace(/[^a-z_]/gi, ""); }
 
 // ---------- Keys: write-only Vault adapter ----------
-const KEY_PROVIDERS = {anthropic:"Anthropic",openai:"OpenAI",gemini:"Google Gemini",moonshot:"Moonshot / Kimi",typesafe:"TypeSafe / Jev",composio:"Composio",stripe:"Stripe",github:"GitHub",supabase:"Supabase",other:"Annan hemlighet"};
+const KEY_PROVIDERS = {anthropic:"Anthropic",openai:"OpenAI",gemini_aistudio:"Google Gemini (AI Studio)",gemini_vertex_eu:"Google Gemini (Vertex AI, EU)",moonshot:"Moonshot / Kimi K3",deepinfra:"DeepInfra / Kimi K3",nebius:"Nebius / Kimi K3 (EU)",jev:"Jev (TypeSafe AI)",composio:"Composio",stripe:"Stripe",github:"GitHub",supabase:"Supabase",other:"Annan hemlighet"};
 const KEY_STATUSES = {working:"Fungerar",invalid:"Fel nyckel",exhausted:"Saldo slut",untested:"Inte testad",pending_budget:"Väntar på budget",unavailable:"Kontrollen kunde inte slutföras",manual:"Sparad — manuell verifiering"};
 let keyReady = false, keyBusy = false, keyLoading = false, keyLoadedAt = 0, keyGeneration = 0;
 const KEY_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -420,7 +420,7 @@ function resetKeys() {
   $("keyList").innerHTML = ""; $("keyAudit").innerHTML = ""; $("keyWorkspaces").innerHTML = "";
 }
 function cleanKeyState(data) {
-  if (!data || data.contract_version !== 1 || data.write_only !== true || !Array.isArray(data.workspaces) || !Array.isArray(data.keys) || !Array.isArray(data.audit)) throw new Error("contract");
+  if (!data || ![1,2].includes(data.contract_version) || data.write_only !== true || !Array.isArray(data.workspaces) || !Array.isArray(data.keys) || !Array.isArray(data.audit)) throw new Error("contract");
   // Never render API responses wholesale. Fail closed if a backend accidentally
   // returns decrypted material; the backend contract tests must prevent receipt.
   const forbidden = /^(secret|secret_value|decrypted_secret|api_key|access_token|vault_id|vault_secret_id)$/i;

@@ -15,6 +15,10 @@ function setup(handler=async()=>({data:state,error:null})){
  let a=setup(); await a.run('loadKeys(true)');
  assert.equal(a.nodes.keySave.disabled,false);assert(a.nodes.keyList.innerHTML.includes('••••1234'));assert(a.nodes.keyList.innerHTML.includes('Väntar på budget'));assert(!a.nodes.keyList.innerHTML.includes('<script>'));assert(a.calls.every(c=>c[0]==='zeus_key_ui_state'));
  console.log('PASS: metadata only, last4, escaping, zero-budget status');
+ a=setup(async()=>({data:{...state,contract_version:2,providers:[{id:'nebius',name:'Nebius',region:'eu',key_format:'api_nyckel',personal_data_ok:false,active:true}],workspaces:state.workspaces.map(w=>({...w,allowed_providers:['openai','nebius'],vaxel_on:true})),keys:[{...state.keys[0],provider:'nebius'}]}}));await a.run('loadKeys(true)');assert.equal(a.nodes.keySave.disabled,false);assert(a.nodes.keyList.innerHTML.includes('Nebius'));
+ console.log('PASS: contract v2 (038) accepted with the new provider ids');
+ a=setup(async()=>({data:{...state,contract_version:3}}));await a.run('loadKeys(true)');assert(a.nodes.keySave.disabled);
+ console.log('PASS: unknown contract version refused');
  a=setup(async()=>({error:{message:'private provider failure'}}));a.nodes.keyValue.value='TEST-secret-value';await a.run('loadKeys(true)');assert(a.nodes.keySave.disabled);assert.equal(a.nodes.keyValue.value,'');assert(!a.nodes.keyBackend.textContent.includes('private'));
  console.log('PASS: missing backend disables form and clears value');
  a=setup(async()=>({data:{...state,write_only:false}}));await a.run('loadKeys(true)');assert(a.nodes.keySave.disabled);

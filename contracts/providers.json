@@ -56,6 +56,15 @@
       "kan_anropas_av_vaxeln": false
     },
     {
+      "id": "nebius",
+      "namn": "Nebius Token Factory (Kimi K3, EU)",
+      "api": "openai_chat",
+      "region": "eu",
+      "nyckelformat": "api_nyckel",
+      "personuppgifter_ok": false,
+      "kan_anropas_av_vaxeln": false
+    },
+    {
       "id": "jev",
       "namn": "Jev (TypeSafe AI)",
       "api": "jev",
@@ -92,14 +101,17 @@
       "gemini_aistudio",
       "gemini_vertex_eu",
       "moonshot",
-      "deepinfra"
+      "deepinfra",
+      "nebius"
     ],
     "refraim": [
       "anthropic",
       "openai",
       "gemini_aistudio",
       "gemini_vertex_eu",
-      "deepinfra"
+      "moonshot",
+      "deepinfra",
+      "nebius"
     ],
     "mingle": [
       "anthropic",
@@ -111,7 +123,9 @@
       "openai",
       "gemini_aistudio",
       "gemini_vertex_eu",
-      "deepinfra"
+      "moonshot",
+      "deepinfra",
+      "nebius"
     ]
   }
 }

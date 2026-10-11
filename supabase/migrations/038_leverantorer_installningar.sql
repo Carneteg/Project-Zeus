@@ -23,7 +23,7 @@
 
 create table zeus_providers (
   id text primary key check (id in ('anthropic', 'openai', 'gemini_aistudio', 'gemini_vertex_eu',
-                                    'moonshot', 'deepinfra', 'jev')),
+                                    'moonshot', 'deepinfra', 'nebius', 'jev')),
   namn text not null,
   api text not null check (api in ('anthropic_messages', 'openai_chat', 'gemini', 'vertex_gemini', 'jev')),
   region text not null check (region in ('us', 'eu', 'global', 'cn', 'okand')),
@@ -50,6 +50,8 @@ insert into zeus_providers (id, namn, api, region, nyckelformat, personuppgifter
    'OpenAI-format. 0.6: inga personuppgifter och inget opublicerat material utan Tobias uttryckliga tillstånd. Integritetspolicyn anger lagring i Singapore och träning på innehållet (kontrollerat 2026-10-11).'),
   ('deepinfra', 'DeepInfra (Kimi K3)', 'openai_chat', 'us', 'api_nyckel', false,
    'OpenAI-format. Licensen för Kimi K3 tillåter drift här. Behandlar data i USA, inte EU; inget publicerat personuppgiftsbiträdesavtal (ADR-001, kontrollerat 2026-10-11).'),
+  ('nebius', 'Nebius Token Factory (Kimi K3, EU)', 'openai_chat', 'eu', 'api_nyckel', false,
+   'OpenAI-format. EU-vägen för Kimi K3 (Tobias beslut 2026-10-11). Personuppgifter först när Zero Data Retention och en EU-region är bekräftade för kontot (ADR-001).'),
   ('jev', 'Jev (TypeSafe AI)', 'jev', 'okand', 'api_nyckel', false,
    'Beslutslagret är pausat enligt 0.2. Nyckeln kan sparas men växeln anropar inte Jev.');
 
@@ -58,13 +60,16 @@ insert into zeus_providers (id, namn, api, region, nyckelformat, personuppgifter
 alter table zeus_workspaces add column tillatna_leverantorer text[] not null default '{}';
 alter table zeus_workspaces add column vaxel_pa boolean not null default false;
 
--- Utgångsläge. Tobias ändrar i Kommandobryggan. mingle enligt 0.8. Moonshot
--- bara där materialet är publikt (zeus/elpris), 0.6. Jev ingenstans (pausad).
+-- Utgångsläge enligt Tobias beslut 2026-10-11: Moonshot i zeus, refraim och
+-- aurefold men inte i mingle (0.8); Nebius som EU-väg för Kimi K3 bredvid
+-- DeepInfra. Regeln i 0.6 (inga personuppgifter och inget opublicerat
+-- material till Moonshot utan uttryckligt tillstånd) gäller per arbetsyta och
+-- per uppdrag. Jev ingenstans (pausad). Tobias ändrar i Kommandobryggan.
 update zeus_workspaces set vaxel_pa = true,
-  tillatna_leverantorer = array['anthropic', 'openai', 'gemini_aistudio', 'gemini_vertex_eu', 'moonshot', 'deepinfra']
+  tillatna_leverantorer = array['anthropic', 'openai', 'gemini_aistudio', 'gemini_vertex_eu', 'moonshot', 'deepinfra', 'nebius']
   where slug = 'zeus';
 update zeus_workspaces set
-  tillatna_leverantorer = array['anthropic', 'openai', 'gemini_aistudio', 'gemini_vertex_eu', 'deepinfra']
+  tillatna_leverantorer = array['anthropic', 'openai', 'gemini_aistudio', 'gemini_vertex_eu', 'moonshot', 'deepinfra', 'nebius']
   where slug in ('refraim', 'aurefold');
 update zeus_workspaces set
   tillatna_leverantorer = array['anthropic', 'openai', 'gemini_vertex_eu']
@@ -154,6 +159,8 @@ insert into zeus_model_prices (provider, model, tier, sek_per_mtok_in, sek_per_m
    'Moonshot 3/15 USD, cache 0,30 USD × 11 kr/USD (platform.kimi.ai, 2026-10-11)', '2026-10-11'),
   ('deepinfra', 'moonshotai/Kimi-K3', 'mellan', 31.35, 156.75, 3.14, true,
    'DeepInfra 2,85/14,25 USD, cache 0,285 USD × 11 kr/USD (deepinfra.com, 2026-10-11)', '2026-10-11'),
+  ('nebius', 'moonshotai/Kimi-K3', 'mellan', 33.00, 165.00, null, true,
+   'Nebius 3/15 USD × 11 kr/USD (tokenfactory.nebius.com, 2026-10-11); cachepris ej publicerat', '2026-10-11'),
   ('anthropic', 'claude-code', 'abonnemang', null, null, null, true, 'Abonnemangsagent; körs av exekveraren', null),
   ('openai', 'codex', 'abonnemang', null, null, null, true, 'Abonnemangsagent; körs av exekveraren', null),
   ('gemini_aistudio', 'jules', 'abonnemang', null, null, null, false,
@@ -305,7 +312,8 @@ alter table zeus_routing add column verktyg text[] not null default '{}'
 -- Tobias fasta routningstabell (0.8). Inom en klass sorteras modellerna efter
 -- pris (0.9): billigast först. Gemini via Vertex EU står direkt efter AI
 -- Studio, så att arbetsytor som bara tillåter Vertex (mingle) får samma val.
--- Kimi K3 via DeepInfra står före Moonshot eftersom den är billigare.
+-- Kimi K3: DeepInfra (billigast) före Nebius (EU) före Moonshot; Nebius och
+-- Moonshot kostar lika, och då går EU-vägen först.
 -- granska finns inte i Tobias tabell: Sonnet 5.5 och GPT-6.1 Sol är Claudes
 -- utgångsläge. topp används vid kritisk uppgift eller efter
 -- kaskad.underkannanden_fore_topp underkännanden.
@@ -326,13 +334,15 @@ insert into zeus_routing (klass, ordning, provider, model, verktyg) values
   ('skriva', 2, 'openai', 'gpt-6.1-sol', '{}'),
   ('koda-liten', 1, 'anthropic', 'claude-sonnet-5-5', '{}'),
   ('koda-liten', 2, 'deepinfra', 'moonshotai/Kimi-K3', '{}'),
-  ('koda-liten', 3, 'moonshot', 'kimi-k3', '{}'),
-  ('koda-liten', 4, 'openai', 'gpt-6.1-sol', '{}'),
+  ('koda-liten', 3, 'nebius', 'moonshotai/Kimi-K3', '{}'),
+  ('koda-liten', 4, 'moonshot', 'kimi-k3', '{}'),
+  ('koda-liten', 5, 'openai', 'gpt-6.1-sol', '{}'),
   ('koda-stor', 1, 'anthropic', 'claude-code', '{}'),
   ('koda-stor', 2, 'openai', 'codex', '{}'),
   ('koda-stor', 3, 'gemini_aistudio', 'jules', '{}'),
   ('koda-stor', 4, 'deepinfra', 'moonshotai/Kimi-K3', '{}'),
-  ('koda-stor', 5, 'moonshot', 'kimi-k3', '{}'),
+  ('koda-stor', 5, 'nebius', 'moonshotai/Kimi-K3', '{}'),
+  ('koda-stor', 6, 'moonshot', 'kimi-k3', '{}'),
   ('bild/media', 1, 'gemini_aistudio', 'gemini-3.8-flash', '{}'),
   ('bild/media', 2, 'gemini_vertex_eu', 'gemini-3.8-flash', '{}'),
   ('bild/media', 3, 'anthropic', 'claude-sonnet-5-5', '{}'),
@@ -735,7 +745,7 @@ select set_config('zeus.secret_fn', '1', true);
 update zeus_secrets set kind = 'gemini_aistudio' where kind = 'google';
 update zeus_secrets set kind = 'jev' where kind = 'typesafe';
 alter table zeus_secrets add constraint zeus_secrets_kind_check
-  check (kind in ('anthropic', 'openai', 'gemini_aistudio', 'gemini_vertex_eu', 'moonshot', 'deepinfra', 'jev',
+  check (kind in ('anthropic', 'openai', 'gemini_aistudio', 'gemini_vertex_eu', 'moonshot', 'deepinfra', 'nebius', 'jev',
                   'composio', 'stripe', 'github', 'supabase', 'annan'));
 
 -- Nyckelsidans kontrakt v2. Samma signatur som v1; leverantörs-id:n enligt 0.8.

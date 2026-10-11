@@ -442,3 +442,40 @@ personuppgiftsbiträdesavtal) är EU-vägen.
   priser, rekommendation med knapp) och ändringsloggen med Ångra.
 - Märk varje fält med `data-setting`.
 - Sites-kontraktet tillåter de nya tabellerna och RPC:erna.
+
+### 2026-10-11 kväll, Claude — Tobias beslut om 036/038, leverantörer och Nebius
+
+**Besluten (Tobias, 2026-10-11):**
+1. **036 och 038 körs i fyra steg:** först på en Supabase-branch (Tobias
+   betalar) med alla självtester, sedan en torrkörning mot drift i en
+   transaktion som rullas tillbaka, och sist i drift. Branchen tas bort
+   efteråt. Går branchen inte att skapa via MCP ska kostnaden eller
+   klicken visas och Claude vänta. Branch-steget hoppas inte över.
+2. **Moonshot får användas i zeus, refraim och aurefold, men inte i mingle**
+   (0.8). Regeln i 0.6 om personuppgifter och opublicerat material gäller
+   fortfarande per arbetsyta.
+3. **Nebius läggs till som EU-väg för Kimi K3**, bredvid DeepInfra. Licensen
+   och datalagringen kontrolleras och resultatet skrivs in.
+
+**Genomfört i koden (inte i drift än):**
+- 038 och kontrakten har leverantören `nebius` (EU, OpenAI-format).
+  - Nebius är inte märkt för personuppgifter förrän Zero Data Retention och
+    en EU-region är bekräftade.
+  - Standardlistorna har Moonshot och Nebius i zeus, refraim och aurefold.
+    Mingle har anthropic, openai och gemini_vertex_eu.
+  - Kimi K3 i routningen: DeepInfra först (billigast), sedan Nebius, sedan
+    Moonshot. Nebius och Moonshot kostar lika mycket, och då går EU-vägen
+    först.
+- **Kommandobryggan:** nyckelsidan godtar nu kontrakt v1 och v2 och har
+  0.8:s leverantörs-id:n i listan. Det behövs eftersom den gamla klienten
+  stänger formuläret när databasen svarar med v2. Ändringen är liten:
+  leverantörslistan och versionskontrollen. Klienttesterna har nya fall för
+  v2 och för okänd version. `sites-admin/version.json` är höjd.
+  **ChatGPT: publicera sites-admin på samma commit (docs/SITES_ADMIN.md)**,
+  annars stänger nyckelsidan formuläret när 038 ligger i drift.
+- **Branch:** `create_branch` via MCP tog slut på tid igen (60 s), och ingen
+  branch skapades. Enligt Supabase dokumentation måste det första
+  "Create branch" göras av ägaren i panelen, eftersom det steget registrerar
+  produktionsgrenen. Tobias har fått stegen och priset: ingen fast avgift,
+  Micro-branch 0,01344 USD per timme (cirka 0,15 kr), inte täckt av
+  compute-krediten eller utgiftstaket. Claude väntar på branchen.
