@@ -196,12 +196,66 @@ Kontrollerat 2026-10-11 mot Nebius katalog, villkor, personuppgiftsbiträdesavta
   - Personuppgifter: bara med Zero Data Retention, en dedikerad EU-endpoint (debiteras per GPU-timme; Kimi K3 kräver 8×B300 per replika, pris ej kontrollerat) och en konsekvensbedömning för supportåtkomst från länder utanför EES. Därför är `personuppgifter_ok` falskt för nebius i 038, och nebius är inte tillåten i mingle.
 - **Att göra för Tobias när Nebius-nyckeln skapas:** slå på Zero Data Retention för organisationen i Nebius innan nyckeln läggs in på nyckelsidan.
 
+### Mistral som leverantör (spec 0.11, kontrollerat 2026-10-11)
+
+Kontrollerat mot Mistrals dokumentation, integritetspolicy (gäller från 2026-09-03), kommersiella villkor (från 2026-09-25) och personuppgiftsbiträdesavtal (från 2026-07-27).
+
+- **Var datan behandlas:**
+  - Den globala endpointen `https://api.mistral.ai` lovar ingen plats.
+  - **EU-endpointen `https://api.eu.mistral.ai`** kör i datacenter i EU och EFTA och kostar 1,1 gånger listpriset. Den stöder inte Agents, Batch eller Files.
+  - Konto-, fakturerings- och annan metadata kan behandlas utanför regionen.
+- **Lagring:** anrop och svar sparas i 30 dagar för att upptäcka missbruk. För det ändamålet är Mistral personuppgiftsansvarig, inte biträde.
+  - **Zero Data Retention** begärs hos supporten med ett "legitimate reason" och godkänns efter Mistrals bedömning.
+  - Det kräver betald plan och gäller bara tillståndslösa endpoints (chat completions, embeddings, moderation).
+  - När det är godkänt syns det under Admin › Privacy.
+- **Träning:**
+  - Villkoren (§4.2) säger att kunddata inte används för träning, utom där inställningar, feedback eller Labs/Preview-modeller tillåter det.
+  - För betala per användning finns en möjlighet att avstå (admin.mistral.ai › Privacy › "Anonymous improvement data"), men standardläget anges inte. **Räkna med att träning är på tills reglaget är avslaget.**
+  - Labs- och Preview-modeller (till exempel `mistral-large-4`) får användas för träning oavsett inställningar.
+  - Tumme upp/ner får alltid användas för träning.
+- **Personuppgiftsbiträdesavtal:** ingår i villkoren och kräver ingen separat underskrift. Standardavtalsklausuler (SCC) ingår, och man har 10 dagar på sig att invända mot ett nytt underbiträde.
+  - Listan över underbiträden (trust.mistral.ai/subprocessors) gick inte att läsa maskinellt. **Ej verifierad.**
+  - Mistral uppger att de uppfyller SOC 2 Type II och ISO 27001/27701; rapporterna lämnas på begäran.
+- **Format:** OpenAI-kompatibelt `POST {base}/chat/completions` med Bearer-nyckel.
+- **Priser** (USD per miljon tokens, in / cachad in / ut, EU-endpointen ×1,1):
+
+  | Modell | Pris | Användning |
+  |---|---|---|
+  | `ministral-3b-2512` | 0,10 / 0,01 / 0,10 | |
+  | `ministral-8b-2512` | 0,15 / 0,015 / 0,15 | billigt alternativ |
+  | `ministral-14b-2512` | 0,20 / 0,02 / 0,20 | |
+  | `mistral-small-2603` | 0,15 / 0,015 / 0,60 | standardval för klassning, sammanfattning och skrivande |
+  | `mistral-large-2512` | 0,50 / 0,05 / 1,50 | |
+  | `mistral-medium-3-5` | 1,50 / 0,15 / 7,50 | |
+
+  Daterade id:n används i stället för `-latest`, eftersom aliasen flyttas till nya modeller.
+
+**Slutsats för 0.11:** Mistral passar som standardval i arbetsytor med personuppgifter (mingle) **bara med alla dessa villkor uppfyllda:**
+1. betald plan,
+2. EU-endpointen `https://api.eu.mistral.ai/v1`,
+3. träningsreglaget avslaget,
+4. Zero Data Retention beviljat och synligt under Admin › Privacy,
+5. bara chat completions (inte Agents, Batch eller Files),
+6. inga Preview- eller Labs-modeller,
+7. listan över underbiträden kontrollerad i Trust Center och inskriven i registret över behandlingar.
+
+Tills Zero Data Retention är beviljat ska 30-dagarslagringen stå i registret över behandlingar.
+
+**I fas 1 (migration 043):**
+- `mistral` läggs in med region `eu`, men med `personuppgifter_ok = false` tills Tobias bekräftar punkt 3 och 4.
+- Priserna läggs in för EU-endpointen (×1,1 × 11 kr/USD).
+- Växeln får inställningen `leverantor.mistral.bas_url`, med standardvärdet EU-endpointen.
+- Preview-modeller får aldrig ligga i routningen för en arbetsyta med personuppgifter.
+
+**Tobias att göra när kontot skapas:** betald plan, slå av "Anonymous improvement data" och begär Zero Data Retention.
+
 ## Källor
 
 - Källkod i den klonade sandlådan (sökvägar ovan).
 - Säkerhetsrådgivningar: https://github.com/paperclipai/paperclip/security/advisories
 - The Hacker News, 2026-08-05: https://thehackernews.com/2026/08/paperclip-ai-flaws-let-attackers-run.html
 - Prissidor: Railway, Render, DigitalOcean och Supabase (hämtade 2026-10-11).
+- Mistral: https://docs.mistral.ai/inference/regional-inference.md, https://legal.mistral.ai/terms/privacy-policy, https://legal.mistral.ai/terms/commercial-terms-of-service, https://legal.mistral.ai/terms/data-processing-addendum, https://docs.mistral.ai/admin/monitor-comply/zero-data-retention.md, https://docs.mistral.ai/inference/pricing (hämtade 2026-10-11).
 - Nebius: https://tokenfactory.nebius.com/api/public/models_info, https://docs.nebius.com/legal/token-factory, https://docs.nebius.com/legal/dpa, https://docs.tokenfactory.nebius.com/legal/legal-quick-guide.md, https://docs.nebius.com/legal/sub-processors_tofa (hämtade 2026-10-11).
 - Stjärnhistorik: star-history.com och ossinsight.io. npm-nedladdningar: api.npmjs.org.
 - Kimi K3: https://huggingface.co/moonshotai/Kimi-K3/raw/main/LICENSE, https://deepinfra.com/moonshotai/Kimi-K3, https://deepinfra.com/privacy, https://docs.deepinfra.com/account/data-privacy, https://tokenfactory.nebius.com/model-catalog.md, https://docs.tokenfactory.nebius.com/legal/legal-quick-guide, https://platform.kimi.ai/docs/pricing/chat, https://platform.kimi.ai/docs/agreement/userprivacy (hämtade 2026-10-11).
