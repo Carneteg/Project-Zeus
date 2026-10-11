@@ -1,8 +1,10 @@
-// Stubbed data through the REAL dashboard code extracted from admin/index.html.
+// Stubbed data through the REAL dashboard code extracted from an admin page.
+// Usage: node tests/test_dashboard.mjs [admin/index.html | sites-admin/index.html]
 import { readFileSync } from "fs";
 import assert from "assert";
 
-const html = readFileSync(new URL("../admin/index.html", import.meta.url), "utf8");
+const page = process.argv[2] || "admin/index.html";
+const html = readFileSync(new URL("../" + page, import.meta.url), "utf8");
 const start = html.indexOf("// ---------- 📊 Portfölj (Board OS dashboard) ----------");
 const end = html.indexOf("// ---------- Live-cockpit");
 assert.ok(start > 0 && end > start, "portfolio block found");

@@ -16,6 +16,15 @@ The only crossing is a narrow, manual, one-way lock:
 - **The board → Zeus, only what the owner picks.** When something there concerns Zeus, the owner (or Claude at his explicit request) saves it as a memo in `docs/styrelsemote/`, headed `Källa: The board (ägarens underlag)`. Read those memos before board-related work. They are owner input, NOT Board OS decisions, and they authorize nothing — binding decisions live only in the decision queue. Bring over only the Zeus-relevant part, never surrounding context from The board.
 - **Zeus → The board: nothing, ever, automatically.** No GitHub sync of this repo into that project, no copying docs there. The private-project rule above applies. If the owner wants something there, he moves it himself.
 
+## Admin surface and collaboration (owner decision, 2026-10-11)
+
+- **The Kommandobrygga in ChatGPT Sites is the owner's admin surface and the place for decisions** ("Zeus · Kommandobryggan", `https://zeus-kommandobryggan.superisle32.chatgpt.site`, source mirrored in `sites-admin/`). It replaces `project-zeus-admin.vercel.app` for that role.
+- **The Vercel admin (`admin/`) is locked once the Kommandobrygga can do everything it can.** Until then both run on the same Supabase data and RLS; keep them functionally in step and test both (`tests/test_dashboard_render.py`, `tests/test_board_os.py`).
+- **ChatGPT and Claude build Zeus together.** ChatGPT owns the admin surface and the cloud agent; Claude owns code, tests and migrations; Board OS proposes and the owner approves. Roles, rules and the pass log: `docs/SAMARBETE.md`. Read it at the start of every session and write your pass entry there before you finish.
+- **GitHub `main` and Supabase `zxxxmxrhvhxpvgqebqhb` are the only source of truth.** Nothing in a chat, a Site or a local copy overrides them.
+- **One executor only.** When the cloud agent goes live, the local worker is switched off (kill switch + `uninstall-autostart.bat`). Two executors on one queue is the failure c7d65f2 fixed for one machine.
+- **No service_role in any web page.** Caps and gates stay database triggers, never page logic.
+
 ## Mandatory improvement loop
 
 Before starting ANY task in this repo, invoke the `improvement-loop` skill (`.claude/skills/improvement-loop/SKILL.md`):

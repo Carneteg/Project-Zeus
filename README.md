@@ -13,7 +13,7 @@ nycklar.** Inget innehåll härifrån får hamna i ett publikt repo.
 |---|---|---|
 | **Händerna** | Agenten: filer, terminal, webbläsare, webben — bakom en semantisk säkerhetsgrind. Ingen skärm, inget skrivbord | `desktop_agent_v1_2.py`, `safety_v2.py`, `browser_controller.py` |
 | **Styrningen** | Board OS: sex platser analyserar, debatterar, röstar och driver max 10 projekt; taken ligger som databastriggers | `supabase/migrations/025–031`, `worker_v1_2.py` (board-ops) |
-| **Mätningen** | Intäktstrappan mot verifierad nettovinst, budgetliggare, träffsäkerhet mot styrelsens prognoser | `supabase/migrations/028`, `admin/index.html` |
+| **Mätningen** | Intäktstrappan mot verifierad nettovinst, budgetliggare, träffsäkerhet mot styrelsens prognoser | `supabase/migrations/028`, `sites-admin/index.html` |
 
 ## Layout
 
@@ -23,7 +23,10 @@ nycklar.** Inget innehåll härifrån får hamna i ett publikt repo.
 | `safety_v2.py` | Semantisk säkerhetsgrind: GREEN / RED (kräver godkännande) / BLOCKED (aldrig, inte ens med godkännande) |
 | `worker_v1_2.py` | Hämtar uppdrag ur Supabase, kör agenten, relayar godkännanden, rapporterar kostnad och förmågor |
 | `browser_controller.py` | Persistent Chromium (Playwright), text-/etikettbaserad interaktion |
-| `admin/index.html` | Kommandobryggan: portfölj, beslutskö, cockpit, rapporter, scheman, godkännanden |
+| `sites-admin/index.html` | Kommandobryggan i ChatGPT Sites, ägarens adminyta: portfölj, beslutskö, cockpit, rapporter, scheman, godkännanden |
+| `admin/index.html` | Den gamla Vercel-adminen, samma funktioner. Låses när Kommandobryggan klarar allt |
+| `products/elprisjamforelse/` | Projekt 1: elprisdata, kalkylator, granskad AI-text och sajtbygge (publicerar inget) |
+| `docs/SAMARBETE.md` | Vem gör vad (ägaren, ChatGPT, Claude, Board OS), reglerna och passloggen |
 | `ship/` | Enda publika ytan (eget Vercel-projekt). `products/` serveras aldrig |
 | `supabase/migrations/` | Hela kontrollplanet som SQL — taken och spärrarna bor här, inte i Python |
 | `tests/` | `python -m unittest discover tests` |

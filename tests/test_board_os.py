@@ -360,9 +360,10 @@ class NoLiveSurfaceNamesARemovedTool(unittest.TestCase):
         return list(worker.STALE_PLACEHOLDERS) + list(worker.REMOVED_TOOLS)
 
     def test_admin_page_builds_no_goal_that_the_guard_would_refuse(self):
-        html = (REPO / "admin" / "index.html").read_text(encoding="utf-8")
-        for token in self._tokens():
-            self.assertNotIn(token, html, f"admin/index.html names {token}")
+        for page in ("sites-admin/index.html", "admin/index.html"):
+            html = (REPO / page).read_text(encoding="utf-8")
+            for token in self._tokens():
+                self.assertNotIn(token, html, f"{page} names {token}")
 
     def test_board_dispatch_templates_pass_the_guard(self):
         for name, template in worker.BOARD_GOAL_TEMPLATES.items():
