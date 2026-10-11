@@ -33,8 +33,10 @@ databas, hosting — sköter Claude från molnet.
    - `STRIPE_KEY_REFRAIM_MAIN` — läsnyckeln för Refraim (se `docs/BOARD_OS.md`)
 3. **Varje gång du vill att agenten ska arbeta:** dubbelklicka `start-worker.bat`.
 
-**Hands-off:** dubbelklicka `install-autostart.bat` en gång, så startar
-workern av sig själv vid varje inloggning (ångra med `uninstall-autostart.bat`).
+**Hands-off:** dubbelklicka `install-autostart.bat` en gång. Då startar workern
+av sig själv vid varje inloggning, hämtar ny kod själv och startar om sig själv
+om den stannar (ångra med `uninstall-autostart.bat`). Datorn måste vara på och
+inloggad.
 
 När workern startar skriver den vilken `.env` den läste och vilka variabel*namn*
 filen innehöll (aldrig värden), sin kodversion och raden `Förmågor: …`. Saknas

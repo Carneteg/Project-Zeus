@@ -1,0 +1,16 @@
+@echo off
+REM Used by the auto-start. Pulls the latest code, runs the worker, and if
+REM the worker ever stops (crash, reboot of the network, new code) it waits a
+REM minute and starts again. Close the window to stop it for good.
+cd /d "%~dp0"
+title Project Zeus worker (auto)
+:loop
+git checkout -- . 2>nul
+git pull
+python -c "import anthropic, supabase, playwright" >nul 2>&1
+if errorlevel 1 python -m pip install -r requirements-worker.txt
+python worker_v1_2.py
+echo.
+echo Worker stopped. Restarting in 60 seconds (close this window to stop).
+timeout /t 60 /nobreak >nul
+goto loop
