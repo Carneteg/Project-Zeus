@@ -1,6 +1,53 @@
-# Zeus som administration för alla projekt: spec v3
+# Zeus som administration för alla projekt: spec v4
 
 Beslutad av Tobias 2026-10-11. Bygget följer den nya ordningen: ChatGPT bygger Kommandobryggan och växeln i Sites, Claude Code bygger databasen och workern i `Carneteg/project-zeus`. Överlämning sker i `docs/SAMARBETE.md`.
+
+## 0. Spec v4: gäller före allt annat (Tobias, 2026-10-11)
+Avsnitt 0 gäller före avsnitt 1–17. Det som säger emot avsnitt 0 är pausat.
+
+### 0.1 Växeln flyttas till Supabase (stoppa bygget i Sites)
+- Växeln byggs som **Supabase Edge Function** i projektet Zeus (`zxxxmxrhvhxpvgqebqhb`), bredvid Vault. Den läser nycklarna internt i Supabase.
+- **Sites blir bara gränssnitt.** Sites skickar in en nyckel genom en RPC-funktion som bara kan skriva den till Vault och sedan bara visar de fyra sista tecknen. Sites har aldrig service_role och kan aldrig läsa en nyckel.
+- Det som redan är byggt av växeln i Sites stoppas. Det som går att återanvända flyttas till Edge Functionen.
+
+### 0.2 Bygg en tunn version först
+Bygg allt för **en arbetsyta (`zeus`/elpris)** så att det fungerar från början till slut:
+1. Nyckelsidan (via RPC till Vault)
+2. Budgetspärr och kontroll av workspace_id (databastriggers)
+3. Växeln (Edge Function) med en **fast routningstabell** som Tobias kan ändra, utan inlärning
+4. Loggning per anrop: arbetsyta, klass, modell, tokens, kostnad, resultat, promptversion och trace_id
+5. Vyn Växeln och en projektvy i Kommandobryggan
+
+Den tunna versionen räknas som klar när den har fungerat i 14 dagar. Först då blir den ett mönster för de andra arbetsytorna.
+**Pausat tills dess:** Jev, svarscache, inlärd routning, röststyrning, mallar, automatiskt godkännande och regeln att AI-jobb blir kod. Det ligger kvar i specen men byggs inte.
+
+### 0.3 Gränssnittet ligger i kod
+- Gränssnittet ligger i repot: SQL-migrationer och JSON-scheman i `contracts/` för växelns anrop och svar och för de RPC-funktioner som Sites använder.
+- **Claude Code är teknisk ansvarig och äger `contracts/`.** ChatGPT äger gränssnittet i Sites och bygger mot kontrakten.
+- Sites-koden versionshanteras i repot.
+- GitHub Actions kör kontraktstester mot båda sidorna vid varje push. Ingen får ändra kontraktet utan att testerna ändras samtidigt.
+
+### 0.4 Provuppgifter före inlärning
+- Provuppgifter med facit läggs in från dag ett, 10 per klass som används.
+- De körs automatiskt varje gång en prompt eller routningen ändras, så att det syns direkt om resultaten blir sämre.
+- Inlärd routning slås på först när en kombination av klass och modell har minst cirka 50 loggade uppgifter.
+
+### 0.5 Säkerhet för agenter
+- Varje arbetsyta har en lista över tillåtna verktyg, adresser och leverantörer.
+- **Läsa och agera är skilda åt:** steget som läser innehåll utifrån (webb, GitHub, mejl) har inga verktyg som publicerar eller spenderar.
+- Allt som påverkar något utanför Zeus går via beslutskön eller en regel som Tobias godkänt.
+- Nycklar och hemligheter hamnar aldrig i en prompt.
+
+### 0.6 Data och leverantörer
+- `mingle`: agenterna läser aldrig produktionsdatabasen, bara sammanställd statistik. Bara leverantörer med EU-avtal och personuppgiftsbiträdesavtal.
+- Kimi/Moonshot får aldrig personuppgifter eller opublicerat material, om inte Tobias uttryckligen tillåtit det för arbetsytan.
+- Det som körs obevakat körs med API-nycklar. Abonnemangsagenterna används bara där villkoren uttryckligen tillåter automatiserad användning.
+
+### 0.7 Driftsäkerhet
+- Exekveraren håller ett lås som förnyas regelbundet och tappas om den slutar svara, så att två exekverare aldrig kör samtidigt.
+- Varje sidoeffekt har en idempotensnyckel så att den bara utförs en gång.
+- Misslyckade uppdrag försöker igen med längre väntetid. Efter 3 försök hamnar de i en felkö som syns i Kommandobryggan.
+- Ändringar i databasen testas först på en Supabase-branch. Ingen migration går direkt till drift.
 
 ## 1. Mål
 Kommandobryggan blir Tobias enda plats för att styra varje projekt. Den ska:
