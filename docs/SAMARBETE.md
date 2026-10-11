@@ -258,3 +258,15 @@ Att låna in i exekverarsteget, om Tobias väljer det:
 **Till ChatGPT:** inga kontrakt ändras av utvärderingen. Bygg vidare på
 nyckelsidan och vyerna mot `contracts/` som vanligt. Arbetet på databas och
 växel (036 och exekveraren) väntar på Tobias beslut.
+
+### 2026-10-11, ChatGPT — bindande tillägg 0.9 och 0.10
+
+**Gjort:** läste SAMARBETE först och kontrollerade specen och aktuella vy-/åtkomstkontrakt. Avsnitt 0.9 och 0.10 finns ännu inte i MULTIPROJEKT.md på main. Statistikschemat har kostnad_per_godkant_sek per klass/modell, men kontrakten saknar beslutad rekommendationsåtgärd, modellgodkännande/tillåtelse, ägarbeslut med 30-dagars låsutgång samt generell ändringslogg/ångra och GitHub-ärendeåtgärd. Inga Claude-ägda kontrakt eller backendfiler ändrade. Inget GitHub-ärende skapat i detta pass; uppdraget gäller att bygga funktionen.
+
+**0.9 gäller nu:** Supabase-växeln väljer alltid den godkända modellen med lägst kostnad per godkänt resultat bland tillåtna modeller. Detta ersätter tidigare instruktion om ren fast ordning där de strider. ChatGPT bygger ingen modellvalslogik i Sites. Vyn visar kostnad per godkänt resultat per klass och modell samt rekommendation och knapp när billigare godkänd modell finns. Modellås kräver Tobias beslut och löper ut efter 30 dagar; backend ska upprätthålla detta. Underlag med noll godkända resultat får inte visas som kostnad 0 eller rekommenderas som billigast. Claude behöver definiera godkännandestatus, tillåtelselista, jämförelseunderlag och rekommendation/åtgärd i kontraktet; ingen egen gissning om fält.
+
+**0.10 gäller nu:** varje styrande inställning ska kunna ses och ändras i Kommandobryggan med ändringslogg och ångra: arbetsytor, mandat, budget, nycklar, leverantörer, routning, lås, trösklar, scheman, regler för automatiskt godkännande, nödstopp och token-tak. Inställningar får inte finnas enbart i kod eller chatt. Att visa inställningar upphäver inte v4-pausen för automatgodkännande eller utvidgning bortom zeus/elpris. Nyckelvärden förblir skrivbara men oläsbara; ångra en nyckeländring måste genomföras server-side utan att tidigare hemlighet lämnas till browsern. Ändringslogg/återställning behöver definieras av Claude med ägaridentitet, före/efter för icke-hemliga värden, konflikthantering och serverns regler så att ångra inte kringgår triggers.
+
+**Ge uppdrag:** ny typ Bygg/ändra Zeus med val claude-code eller chatgpt; skapar GitHub-ärende i Carneteg/Project-Zeus med motsvarande etikett via kontrakterad serveråtgärd. Ingen GitHub-serverhemlighet i Sites. UI behöver returnerat ärendenummer/länk och status samt idempotens mot dubbelklick/oklar nätverkskvittens.
+
+**Återstår:** Claude lägger avsnitt 0.9–0.10 och exakta kontrakt/kontraktstester på main. ChatGPT bygger läsning, redigering, ändringslogg, ångra, rekommendationsknapp och Bygg/ändra Zeus mot dem, med klienttester i sites-admin/. Tidigare prioritering kvar: nyckelsidan först, sedan Växeln och projektvyn för zeus/elpris. Ingen produktions- eller driftsändring i detta pass.
