@@ -206,6 +206,8 @@ def register_worker(client, name):
     # not dispatched while no worker offers it, so stale code waits
     # cleanly instead of failing halfway through a run.
     capabilities = ["board", "nudge"]
+    if os.environ.get("ZEUS_AUTO_UPDATE", "1") == "1":
+        capabilities.append("auto_update")
     try:
         client.table("agent_workers").update(
             {"version": version, "capabilities": capabilities}
@@ -1089,6 +1091,73 @@ def disable_quickedit():
         pass
 
 
+# Owner-requested deployment updates: trusted repository only, between tasks.
+# Never accept a URL, branch, command or code supplied by a task/agent.
+_last_update_check = 0.0
+
+
+def check_code_update(client, worker_id):
+    global _last_update_check
+    if os.environ.get("ZEUS_AUTO_UPDATE", "1") != "1":
+        return
+    now = time.monotonic()
+    if now - _last_update_check < 300:
+        return
+    _last_update_check = now
+    import ast
+    import subprocess
+    root = Path(__file__).resolve().parent
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="Never")
+
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=root, env=env,
+                              capture_output=True, text=True, check=True,
+                              timeout=20).stdout.strip()
+
+    def report(kind, data):
+        log_db_event(client, kind, data, worker_id=worker_id)
+
+    try:
+        remote = git("remote", "get-url", "origin").lower().rstrip("/")
+        allowed = {"https://github.com/carneteg/project-zeus.git",
+                   "https://github.com/carneteg/project-zeus",
+                   "git@github.com:carneteg/project-zeus.git"}
+        if remote not in allowed or git("branch", "--show-current") != "main":
+            report("code_update_blocked", {"reason": "wrong_repository_or_branch"})
+            return
+        if git("status", "--porcelain", "--untracked-files=no"):
+            report("code_update_blocked", {"reason": "local_changes"})
+            return
+        git("fetch", "--no-tags", "origin", "main")
+        before, target = git("rev-parse", "HEAD"), git("rev-parse", "FETCH_HEAD")
+        if before == target:
+            return
+        # Reject divergence and remote rewrites, never reset or discard work.
+        git("merge-base", "--is-ancestor", before, target)
+        changed = git("diff", "--name-only", before, target).splitlines()
+        dependencies = {"requirements-worker.txt", "pyproject.toml", "uv.lock"}
+        if dependencies.intersection(changed):
+            report("code_update_blocked", {"reason": "dependencies_changed",
+                                          "target": target[:12]})
+            return
+        for name in changed:
+            if name.endswith(".py"):
+                # Deleted Python files are intentionally not auto-deployed.
+                ast.parse(git("show", target + ":" + name), filename=name)
+        # Nödstopp may have changed while fetch was in flight.
+        row = read_own_row(client, worker_id)
+        if not row or not row.get("enabled"):
+            return
+        git("merge", "--ff-only", target)
+        report("code_update_applied", {"from": before[:12], "to": target[:12]})
+    except Exception:
+        # Do not log raw Git output: remotes or credential helpers can leak keys.
+        report("code_update_blocked", {"reason": "validation_or_git_failed"})
+        return
+    # Replace the idle process; no task or approval is interrupted.
+    os.execv(sys.executable, [sys.executable, str(root / "worker_v1_2.py")])
+
+
 def main():
     disable_quickedit()
 
@@ -1157,6 +1226,7 @@ def main():
                     worker_id=worker_id
                 )
 
+            check_code_update(client, worker_id)
             task = claim_next_task(client, worker_id)
 
             if task is not None:
@@ -1187,3 +1257,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

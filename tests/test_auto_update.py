@@ -1,0 +1,43 @@
+import ast, os, unittest, tempfile
+from pathlib import Path
+from unittest.mock import patch
+import subprocess
+
+SOURCE = Path(__file__).with_name('worker_v1_2.py')
+if not SOURCE.exists():
+    SOURCE = Path(__file__).resolve().parents[1] / 'worker_v1_2.py'
+module = ast.parse(SOURCE.read_text())
+fn = next(n for n in module.body if isinstance(n,ast.FunctionDef) and n.name == 'check_code_update')
+
+class UpdateTests(unittest.TestCase):
+    def run_update(self, *, remote='https://github.com/Carneteg/Project-Zeus.git', dirty='', changed='worker_v1_2.py', enabled=True, branch='main', same=False, invalid=False, failed=False, opted_out=False):
+        events, calls = [], []
+        scope={'os':os,'sys':__import__('sys'),'time':__import__('time'),'Path':Path,'__file__':str(SOURCE),'_last_update_check':-1000,
+            'read_own_row':lambda *a:{'enabled':enabled},'log_db_event':lambda c,k,d,**kw:events.append((k,d))}
+        exec(compile(ast.Module(body=[fn],type_ignores=[]),'updater','exec'),scope)
+        def run(args,**kw):
+            calls.append(args[1:]); cmd=args[1]
+            if failed and cmd=='fetch': raise subprocess.TimeoutExpired('git',20)
+            out={'remote':remote,'branch':branch,'status':dirty,'diff':changed,'show':'def broken(' if invalid else 'x = 1'}.get(cmd,'')
+            if cmd=='rev-parse': out='a'*40 if args[2]=='HEAD' or same else 'b'*40
+            return subprocess.CompletedProcess(args,0,out,'')
+        with patch.dict(os.environ,{'ZEUS_AUTO_UPDATE':'0' if opted_out else '1'}),patch('subprocess.run',side_effect=run),patch('os.execv') as restart:
+            scope['check_code_update'](None,'worker')
+            return events,calls,restart.call_count
+    def test_clean_update_restarts(self):
+        e,c,r=self.run_update();self.assertEqual(r,1);self.assertIn(['merge','--ff-only','b'*40],c);self.assertEqual(e[-1][0],'code_update_applied')
+    def test_wrong_remote(self):
+        e,c,r=self.run_update(remote='https://github.com/other/repo');self.assertEqual(r,0);self.assertFalse(any(x[0]=='fetch' for x in c))
+    def test_dirty_preserved(self):
+        e,c,r=self.run_update(dirty=' M worker_v1_2.py');self.assertEqual(r,0);self.assertFalse(any(x[0]=='merge' for x in c))
+    def test_dependencies_blocked(self):
+        e,c,r=self.run_update(changed='requirements-worker.txt');self.assertEqual(r,0);self.assertEqual(e[-1][1]['reason'],'dependencies_changed')
+    def test_stop_during_fetch(self):
+        e,c,r=self.run_update(enabled=False);self.assertEqual(r,0);self.assertFalse(any(x[0]=='merge' for x in c))
+    def test_no_change(self): self.assertEqual(self.run_update(same=True)[2],0)
+    def test_syntax_error_blocks(self): self.assertEqual(self.run_update(invalid=True)[2],0)
+    def test_network_failure(self): self.assertEqual(self.run_update(failed=True)[2],0)
+    def test_branch_is_pinned(self): self.assertEqual(self.run_update(branch='feature')[2],0)
+    def test_opt_out(self): self.assertEqual(self.run_update(opted_out=True)[1],[])
+
+if __name__=='__main__':unittest.main()
