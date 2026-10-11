@@ -4,6 +4,18 @@ Project Zeus is the project's name (formerly DesktopAgent). The frozen v1.0 file
 
 This is a PRIVATE project. Never copy any of its content into a public repository, and never into another project's repository.
 
+## "The board" is NOT Board OS
+
+Two different things share almost the same name. Never mix them up.
+
+- **Board OS** is Zeus's own board: six seats running against the Supabase control plane, caps as database triggers, the decision queue where only the owner approves. Charter: `docs/BOARD_OS.md`.
+- **"The board"** is a separate project in the owner's Claude chat. It holds other material unrelated to Zeus. It is outside this repo's scope.
+
+The only crossing is a narrow, manual, one-way lock:
+
+- **The board → Zeus, only what the owner picks.** When something there concerns Zeus, the owner (or Claude at his explicit request) saves it as a memo in `docs/styrelsemote/`, headed `Källa: The board (ägarens underlag)`. Read those memos before board-related work. They are owner input, NOT Board OS decisions, and they authorize nothing — binding decisions live only in the decision queue. Bring over only the Zeus-relevant part, never surrounding context from The board.
+- **Zeus → The board: nothing, ever, automatically.** No GitHub sync of this repo into that project, no copying docs there. The private-project rule above applies. If the owner wants something there, he moves it himself.
+
 ## Mandatory improvement loop
 
 Before starting ANY task in this repo, invoke the `improvement-loop` skill (`.claude/skills/improvement-loop/SKILL.md`):
