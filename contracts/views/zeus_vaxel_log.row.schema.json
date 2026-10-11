@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_vaxel_log.row.v1.json",
+  "title": "Tabell zeus_vaxel_log: ett anrop genom växeln (anropsloggen)",
+  "description": "Ägarens inloggning kan bara läsa. prompt_version, trace_id och idempotency_key finns när migration 036 körts.",
+  "type": "object",
+  "required": ["id", "workspace_id", "klass", "provider", "model", "steg", "status", "kostnad_sek", "created_at"],
+  "properties": {
+    "id": { "type": "string" },
+    "workspace_id": { "type": "string" },
+    "task_id": { "type": ["string", "null"] },
+    "klass": { "type": "string" },
+    "provider": { "type": "string" },
+    "model": { "type": "string" },
+    "tier": { "type": ["string", "null"] },
+    "steg": { "type": "integer" },
+    "kritisk": { "type": "boolean" },
+    "status": { "enum": ["reserverad", "klar", "fel"] },
+    "tokens_in": { "type": ["integer", "null"] },
+    "tokens_out": { "type": ["integer", "null"] },
+    "kostnad_sek": { "type": ["number", "string"] },
+    "godkand": { "type": ["boolean", "null"] },
+    "latency_ms": { "type": ["integer", "null"] },
+    "fel": { "type": ["string", "null"] },
+    "exekverare": { "type": ["string", "null"] },
+    "prompt_version": { "type": ["string", "null"] },
+    "trace_id": { "type": ["string", "null"] },
+    "idempotency_key": { "type": ["string", "null"] },
+    "created_at": { "type": "string" },
+    "updated_at": { "type": ["string", "null"] }
+  }
+}

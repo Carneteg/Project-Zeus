@@ -44,6 +44,8 @@ CHECKSUMS = {
     "vaxel/error.schema.json": "6b4276a32efc9604736fd3ad90e265465a0da14d917c2eac962aee70fe50dd5c",
     "vaxel/request.schema.json": "ead17c4a13e883529fee18a814221cd5b90e4b35ef8cd97c9abeb26ca0527680",
     "vaxel/response.schema.json": "da1f8de3084693409be88945b378dbefdaff6b80b629c172d6fdcda403966b39",
+    "views/zeus_routing.row.schema.json": "06c59830cb5e781726b7970aa1a1d3dd0bc055cc59632401134fcdedab54c4cc",
+    "views/zeus_vaxel_log.row.schema.json": "fa7e9897cc3b9423c15c279d969fdb91f02210e0d7423150c26900bee13b680c",
     "views/zeus_vaxel_statistik.row.schema.json": "92b59daa93ee239a4aabb5a3a130213e0b3aa5fdab88913db0c7be4463a742b2",
     "views/zeus_workspace_oversikt.row.schema.json": "f5515b6c97d70ef41becb9467ac2a606d1daa077b69b72ade0fbcfa40c774401",
 }

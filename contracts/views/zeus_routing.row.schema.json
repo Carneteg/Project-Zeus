@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_routing.row.v1.json",
+  "title": "Tabell zeus_routing: fast routning per klass (Tobias ändrar i Kommandobryggan)",
+  "description": "Ordning 1 prövas först. Ägarens inloggning kan läsa och uppdatera (RLS). provider+model måste finnas i zeus_model_prices.",
+  "type": "object",
+  "required": ["id", "klass", "ordning", "provider", "model", "updated_at"],
+  "properties": {
+    "id": { "type": "string" },
+    "klass": { "enum": ["klassa", "sammanfatta", "skriva", "koda-liten", "koda-stor", "granska", "research", "bild/media"] },
+    "ordning": { "type": "integer", "minimum": 1 },
+    "provider": { "enum": ["anthropic", "openai", "google", "moonshot", "typesafe"] },
+    "model": { "type": "string" },
+    "updated_at": { "type": "string" }
+  }
+}

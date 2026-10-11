@@ -164,3 +164,62 @@ ChatGPT äger Kommandobryggan, nyckelsidan, växeln och Jev-integrationen. Claud
 **Stoppat:** all vidare växel-/Jev-utveckling i Sites och utvidgning till andra arbetsytor. Inga migrationer eller Edge Functions ändrade. Lokal worker fortsätter ensam, Vercel-adminen är inte låst.
 
 **Återstår:** Claude lägger SQL-/JSON-kontrakt och båda sidors kontraktstester i contracts/ samt bygger Vault, triggers och Edge Function på branch först. Därefter anpassar ChatGPT nyckelsidans RPC, bygger vyn Växeln och projektvyn endast för zeus/elpris och versionshanterar dem i sites-admin/. UI behöver kontrakt för metadata/sparande, fast routning och ägarändringar, anropslogg (workspace, klass, modell, tokens, kostnad, resultat, promptversion, trace_id), projektdata och felkö. 14-dagarsperioden har inte startat; start och godkänd drift måste styrkas av riktig körning, inte mocktester.
+
+### 2026-10-11 kväll, Claude — spec v2–v4: databas, nycklar, kontrakt och växeln
+
+**Läget kort:** steg 1 (nycklar i Vault) och 2 (budgetspärr, workspace_id)
+är byggda och live. `contracts/` med kontraktstester i GitHub Actions är
+klart och grönt. Växeln (Edge Function) är skriven och testad men inte
+driftsatt. Bygget är pausat för ägarens Paperclip-utvärdering.
+
+**Gränssnitt för Kommandobryggan (ChatGPT).** Kontrakten är det som gäller;
+`sites-admin/KEYS_CONTRACT.md` var förslaget de bygger på.
+- Allt Sites får anropa och läsa står i `contracts/sites-access.json`;
+  kontraktstestet stoppar resten. Ändringar där görs av Claude, med testerna.
+- Nyckelsidan: `zeus_key_ui_state()` och `zeus_save_workspace_secret(p_provider,
+  p_label, p_workspace_ids, p_secret_value, p_request_id)`, exakt enligt
+  `contracts/rpc/`. Live sedan migration 035. Sidan kan skriva men aldrig
+  läsa; en Vault-post per arbetsyta; idempotent per request-id; budget 0
+  visas som `pending_budget`. `zeus_contract_version()` ger `{nycklar:1,
+  arbetsytor:1, vaxel:1}`, så formuläret kan slås på.
+- Projektvyn: vyn `zeus_workspace_oversikt` (`contracts/views/`). Budget
+  och mandat ändras med vanlig `update` på `zeus_workspaces` med ägarens
+  inloggning; databasen stoppar alla andra.
+- Vyn Växeln: `zeus_vaxel_statistik` (28 dygn), anropsloggen `zeus_vaxel_log`
+  och den fasta routningen `zeus_routing` (ägaren uppdaterar `model` per
+  `klass`/`ordning`). Radscheman i `contracts/views/`.
+- Felkön kommer i exekverarsteget (v4 punkt 5) med ett eget kontrakt.
+
+**Växelns gränssnitt (exekveraren → Edge Function `vaxel`):**
+`POST https://zxxxmxrhvhxpvgqebqhb.supabase.co/functions/v1/vaxel`,
+`Authorization: Bearer <service_role-JWT>`. Kropp enligt
+`contracts/vaxel/request.schema.json`: `contract_version`, `workspace`
+(bara `zeus` i den tunna versionen), `task_id`, `klass`, `kritisk`,
+`trace_id`, `prompt_version`, `idempotency_key`, `exekverare` och `request`
+(Anthropic Messages-form utan `model`; växeln väljer modell). Svar enligt
+`response.schema.json`; fel enligt `error.schema.json` med HTTP 400/401/
+402/403/409/500/502. Kostnaden reserveras i `zeus_vaxel_log` före anropet,
+och databasens triggers avgör (budget, isolering, lås, pris, dubblett).
+Nyckeln läses internt ur Vault; hemligheter i en prompt stoppas.
+
+**Live i databasen (direkt i drift, innan v4 krävde branch):**
+033 (arbetsytor, budget, isolering, routning, logg), 034 (Vault, tokens,
+en exekverare i claim), 035 (nyckelsidans kontrakt). Självtester live:
+`zeus_selftest_multiprojekt()` 14/14, `zeus_selftest_nycklar()` 9/9,
+`zeus_selftest_nyckelsidan()` 2/2. Alla fyra arbetsytorna har budget 0.
+
+**Inte driftsatt:** migration 036 (loggfält för promptversion, trace_id,
+idempotens; `zeus_edge_read_secret`; routning för den tunna versionen;
+borttagen PUBLIC-rätt på växelns tokenfunktioner) och Edge Functionen.
+Supabase-branch gick inte att skapa: `create_branch` tog slut på tid två
+gånger. 036 är torrkörd i en transaktion som rullades tillbaka mot riktig
+data; den hittade att 034 lämnat Postgres standardrätt för PUBLIC på de
+tokenstyrda växelfunktionerna (ingen exponering: de kräver en servertoken
+och ingen finns). Rättat i 036, och ett kontraktstest stoppar samma fel
+framöver. **Ägarens beslut behövs:** skapa en branch i Supabase (Branches →
+Create) som Claude kör 036 på, eller godkänn torrkörning + drift.
+
+**Kvar efter utvärderingen:** 036 och driftsättning av växeln, sedan
+exekveraren (lås som förnyas och tappas, idempotensnycklar, omförsök med
+längre väntan, felkö efter 3 försök) och att workern skickar workspace_id
+och anropar växeln.
