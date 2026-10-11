@@ -132,10 +132,10 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
     <label for="password">Lösenord</label><input id="password" type="password" placeholder="Lösenord" autocomplete="current-password" />
   </div>
   <div class="row" style="margin-top:12px">
-    <button id="signin" class="primary">Logga in</button>
-    <button id="sendlink" class="hidden">Skicka inloggningslänk</button>
+    <button id="signin">Logga in med lösenord</button>
+    <button id="sendlink" class="primary">Skicka inloggningslänk</button>
   </div>
-  <p id="loginmsg" class="muted" style="margin-top:12px"></p>
+  <p id="loginmsg" class="muted" role="status" aria-live="polite" style="margin-top:12px"></p>
 </div>
 
 <!-- APP -->
@@ -377,23 +377,39 @@ function safeUrl(s) { s = (s ?? "").toString().trim(); return /^https?:\/\//i.te
 function stClass(s) { return "st-" + (s || "").replace(/[^a-z_]/gi, ""); }
 
 // ---- Auth ----
+async function authRequest(buttonId, request, successMessage) {
+  const button = $(buttonId);
+  if (button.disabled) return;
+  $("signin").disabled = true;
+  $("sendlink").disabled = true;
+  $("loginmsg").textContent = "Ansluter…";
+  try {
+    const { error } = await request();
+    if (error) {
+      $("loginmsg").textContent = error.code === "invalid_credentials" || error.message === "Invalid login credentials"
+        ? "E-post eller lösenord stämmer inte. Använd ditt Zeus-konto eller välj Skicka inloggningslänk."
+        : "Inloggningen misslyckades: " + error.message;
+    } else $("loginmsg").textContent = successMessage;
+  } catch {
+    $("loginmsg").textContent = "Kunde inte nå inloggningen. Kontrollera anslutningen och försök igen.";
+  } finally {
+    $("signin").disabled = false;
+    $("sendlink").disabled = false;
+  }
+}
 $("signin").onclick = async () => {
   const email = $("email").value.trim();
   const password = $("password").value;
   if (!email || !password) { $("loginmsg").textContent = "Ange e-post och lösenord."; return; }
-  const { error } = await sb.auth.signInWithPassword({ email, password });
-  if (error) $("loginmsg").textContent = "Fel: " + error.message;
+  await authRequest("signin", () => sb.auth.signInWithPassword({ email, password }), "Inloggad — kontrollerar ägaråtkomst…");
 };
 $("password").addEventListener("keydown", e => { if (e.key === "Enter") $("signin").click(); });
 $("sendlink").onclick = async () => {
   const email = $("email").value.trim();
   if (!email) { $("loginmsg").textContent = "Ange din e-post först."; return; }
-  const { error } = await sb.auth.signInWithOtp({
-    email, options: { emailRedirectTo: window.location.href }
-  });
-  $("loginmsg").textContent = error
-    ? ("Fel: " + error.message)
-    : "Länk skickad. Kolla din inkorg och klicka på den.";
+  await authRequest("sendlink", () => sb.auth.signInWithOtp({
+    email, options: { shouldCreateUser: false, emailRedirectTo: new URL("/", window.location.href).href }
+  }), "Om adressen hör till ditt Zeus-konto skickas en länk. Öppna den senaste länken i inkorgen.");
 };
 $("signout").onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
@@ -1435,7 +1451,7 @@ $("detail").onclick = (e) => { if (e.target === $("detail")) closeDetail(); };
 
 sb.auth.onAuthStateChange(() => setTimeout(boot, 0));
 boot();
-const SITE_BUILD = "2026-10-11-zeus-1";
+const SITE_BUILD = "2026-10-11-zeus-auth-2";
 setInterval(async () => {
   if (document.hidden) return;
   try {
@@ -1451,4 +1467,5 @@ window.addEventListener("offline", () => $("syncStatus").textContent = "Offline 
 </script>
 </body>
 </html>
+
 
