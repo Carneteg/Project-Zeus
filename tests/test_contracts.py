@@ -36,7 +36,7 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
-    "installningar.json": "b689867fff9d5406b3c6999c82029ca83f2157fda02d9f608e06e84cc52092f8",
+    "installningar.json": "cf525e5f07022f5cc04339bd40b91bc2b55ab1cc6e160a14a668d3eaefbae5ae",
     "providers.json": "1b06fe640f7c58d8f154d9e76c5a673ec9b079aa480c5145f54c996ef0a966d4",
     "rpc/zeus_bygguppdrag_skapa.args.schema.json": "18df24f75d1d5355b5f85b402f8b3ac3069a8b3dc430a389de7b18feb7686715",
     "rpc/zeus_bygguppdrag_skapa.response.schema.json": "305ca256ec95af5a1f2abc0d42e99bbce963a74cf28b306b643bb3ad027d06e3",

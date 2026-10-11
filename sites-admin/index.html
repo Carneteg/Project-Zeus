@@ -110,10 +110,12 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
 @media(max-width:700px){.sidebar{position:static;width:auto;padding:16px 20px;border-right:0}.brand{font-size:24px}.brand-sub,.side-foot{display:none}.sidebar nav{display:flex;overflow:auto;margin-top:12px;gap:4px}.sidebar a{white-space:nowrap;padding:5px 9px;font-size:12px}header{margin:0;padding:12px 20px;position:static}header h1{display:none}.wrap{margin:0;padding:22px 16px;gap:16px}.hero h2{font-size:30px}.card{padding:20px}body:has(#app.hidden) #login{margin:25px 16px}#login{max-width:none}.sync{white-space:normal}.status-grid{grid-template-columns:1fr}}
 
 .key-workspace{display:flex;align-items:center;gap:10px;padding:8px}.key-workspace input{width:auto}select{width:100%;font:inherit;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:9px}#card-keys h3{font-size:14px;margin-top:22px}
+
+.setting-group{margin:12px 0;border-top:1px solid var(--border);padding-top:12px}.setting-group summary{cursor:pointer}.setting-body{padding:12px 0}.setting-form{display:grid;gap:12px;margin:14px 0;padding:16px;border:1px solid var(--border);border-radius:10px}.setting-form label{display:grid;gap:6px}.setting-form button{justify-self:start}.table-scroll{overflow-x:auto}#card-router,#card-project-v2,#card-changelog{min-width:0}select,textarea{max-width:100%}.setting-form small{color:var(--muted)}
 </style>
 </head>
 <body>
-<aside class="sidebar"><div class="brand">ZEUS<span style="color:#e8eeea;font-size:18px"> /</span></div><div class="brand-sub">PERSONAL OPERATING SYSTEM</div><nav aria-label="Huvudmeny"><a href="#app" class="active">◈ &nbsp; Översikt</a><a href="#card-command">↗ &nbsp; Ge ett uppdrag</a><a href="#card-portfolio">▦ &nbsp; Portfölj</a><a href="#card-approvals">◇ &nbsp; Beslutskö</a><a href="#card-reports">≡ &nbsp; Rapporter</a><a href="#card-schedules">◷ &nbsp; Scheman</a><a href="#card-keys">⌁ &nbsp; Nycklar och kopplingar</a><a href="#card-updates">⚙ &nbsp; Drift & uppdateringar</a></nav><div class="side-foot"><b>Din riktning. Zeus arbete.</b><br>Privat arbetsyta · Sites<br><span style="color:var(--accent)">●</span> Ägarstyrda godkännanden</div></aside>
+<aside class="sidebar"><div class="brand">ZEUS<span style="color:#e8eeea;font-size:18px"> /</span></div><div class="brand-sub">PERSONAL OPERATING SYSTEM</div><nav aria-label="Huvudmeny"><a href="#app" class="active">◈ &nbsp; Översikt</a><a href="#card-command">↗ &nbsp; Ge ett uppdrag</a><a href="#card-portfolio">▦ &nbsp; Portfölj</a><a href="#card-approvals">◇ &nbsp; Beslutskö</a><a href="#card-reports">≡ &nbsp; Rapporter</a><a href="#card-schedules">◷ &nbsp; Scheman</a><a href="#card-keys">⌁ &nbsp; Nycklar och kopplingar</a><a href="#card-project-v2">▣ &nbsp; Projekt · elpris</a><a href="#card-router">⇄ &nbsp; Växeln</a><a href="#card-changelog">↶ &nbsp; Ändringslogg</a><a href="#card-updates">⚙ &nbsp; Drift & uppdateringar</a></nav><div class="side-foot"><b>Din riktning. Zeus arbete.</b><br>Privat arbetsyta · Sites<br><span style="color:var(--accent)">●</span> Ägarstyrda godkännanden</div></aside>
 <header>
   <h1>Kommandobryggan / Project Zeus</h1>
   <div class="row">
@@ -196,14 +198,14 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
     <div id="workers"><span class="muted">Laddar…</span></div>
   </div>
 
-  <div class="card" id="card-approvals">
+  <div class="card" id="card-approvals" data-setting="beslutskon">
     <h2>Väntar på godkännande</h2>
     <div id="approvals"><span class="muted">Inga.</span></div>
   </div>
 
   <div class="card" id="card-command">
     <h2>Vad ska Zeus göra?</h2>
-    <div id="templates" class="tpl-row"></div>
+    <details id="buildZeusForm"><summary>Bygg/ändra Zeus</summary><p class="muted">Välj ansvarig. Uppdraget köas på servern; GitHub-länken visas när serverfunktionen har skapat ärendet.</p><label for="buildOwner">Ansvarig</label><select id="buildOwner"><option value="claude-code">Claude Code</option><option value="chatgpt">ChatGPT</option></select><label for="buildTitle">Titel</label><input id="buildTitle" maxlength="160"><label for="buildDescription">Beskrivning</label><textarea id="buildDescription" rows="4" maxlength="12000"></textarea><button id="buildSend" disabled>Skapa bygguppdrag</button><p id="buildMessage" role="status" aria-live="polite"></p><div id="buildList"></div></details><div id="templates" class="tpl-row"></div>
     <textarea id="goal" rows="3" placeholder="Vad ska agenten göra? (välj en mall ovan eller skriv fritt)"></textarea>
     <div class="row" style="margin-top:10px; justify-content:flex-end">
       <button id="enqueue" class="primary">Skicka till Zeus ↗</button>
@@ -219,7 +221,7 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
 
   <div class="card" id="card-schedules">
     <h2>Schemalagda uppdrag</h2>
-    <div id="schedules"><span class="muted">Laddar…</span></div>
+    <details class="setting-group" data-setting="scheman"><summary>Scheman — zeus/elpris</summary><div id="setting-scheman" class="setting-body">Väntar på kontrakt v2.</div></details><div id="schedules"><span class="muted">Laddar…</span></div>
     <details style="margin-top:12px">
       <summary class="muted" style="cursor:pointer">Ny schemaläggning</summary>
       <div style="margin-top:10px">
@@ -257,20 +259,22 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
     <div id="tasks"><span class="muted">Laddar…</span></div>
   </div>
 
-<section class="card" id="card-keys"><h2>Nycklar och kopplingar</h2>
+<section class="card" id="card-keys" data-setting="nycklar"><h2>Nycklar och kopplingar</h2>
 <p class="muted">Klistra in, välj arbetsyta och spara. Sparade nycklar kan inte läsas tillbaka här.</p>
 <p id="keyBackend" role="status" aria-live="polite">Kontrollerar Vault-kopplingen…</p>
-<div class="status-grid"><div><label for="keyProvider">Leverantör eller koppling</label><select id="keyProvider" disabled>
-<option value="anthropic">Anthropic</option><option value="openai">OpenAI</option><option value="gemini_aistudio">Google Gemini (AI Studio)</option><option value="gemini_vertex_eu">Google Gemini (Vertex AI, EU) – servicekontots JSON</option><option value="moonshot">Moonshot / Kimi K3</option><option value="deepinfra">DeepInfra / Kimi K3</option><option value="nebius">Nebius / Kimi K3 (EU)</option><option value="jev">Jev (TypeSafe AI)</option><option value="composio">Composio</option><option value="stripe">Stripe</option><option value="github">GitHub-token</option><option value="supabase">Supabase</option><option value="other">Annan hemlighet</option></select></div>
+<div class="status-grid"><div><label for="keyProvider">Leverantör eller koppling</label><select id="keyProvider" disabled><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI (GPT)</option><option value="gemini_aistudio">Google Gemini (AI Studio)</option><option value="gemini_vertex_eu">Google Gemini (Vertex AI, EU)</option><option value="moonshot">Moonshot (Kimi K3)</option><option value="deepinfra">DeepInfra (Kimi K3)</option><option value="nebius">Nebius Token Factory (Kimi K3, EU)</option><option value="jev">Jev (TypeSafe AI)</option><option value="composio">Composio</option><option value="stripe">Stripe</option><option value="github">GitHub-token</option><option value="supabase">Supabase</option><option value="other">Annan hemlighet</option></select></div>
 <div><label for="keyLabel">Namn på kopplingen</label><input id="keyLabel" type="text" maxlength="80" placeholder="Till exempel research" autocomplete="off" disabled></div></div>
 <fieldset style="border:1px solid var(--border);border-radius:8px;margin:16px 0"><legend>Gäller för arbetsytor</legend><div id="keyWorkspaces">Arbetsytor hämtas från Zeus.</div></fieldset>
-<label for="keyValue">Nyckel eller hemlighet</label><input id="keyValue" type="password" autocomplete="off" spellcheck="false" placeholder="Klistra in en ny eller ersättande nyckel" maxlength="8192" disabled>
+<label for="keyValue">Nyckel eller hemlighet</label><input id="keyValue" type="password" autocomplete="off" spellcheck="false" placeholder="Klistra in en ny eller ersättande nyckel" maxlength="8000" disabled>
+<label for="keyJson" id="keyJsonLabel" class="hidden">Vertex EU: servicekonto i JSON</label><textarea id="keyJson" class="hidden" rows="5" maxlength="8000" autocomplete="off" spellcheck="false" style="-webkit-text-security:disc" disabled></textarea><p id="keyFormat" class="muted"></p>
 <div class="row" style="margin-top:12px"><button id="keySave" class="primary" disabled>Spara krypterat</button><button id="keyRefresh">Uppdatera status</button></div>
 <p id="keyMessage" role="status" aria-live="polite" class="muted"></p>
 <p class="muted">Nyckeltester räknas mot arbetsytans budget. Vid 0 kr sparas nyckeln, men betalda tester väntar. Förbetalda krediter utan automatisk påfyllning rekommenderas.</p>
-<h3>Sparade kopplingar</h3><div id="keyList"></div><details><summary>Ändringslogg</summary><div id="keyAudit"></div></details>
+<details class="setting-group" data-setting="arbetsyta.leverantorer"><summary>Tillåtna leverantörer</summary><div id="setting-arbetsyta.leverantorer" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="leverantor.personuppgifter"><summary>Personuppgifter per leverantör</summary><div id="setting-leverantor.personuppgifter" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="leverantor.beskrivning"><summary>Leverantörernas namn och anteckningar</summary><div id="setting-leverantor.beskrivning" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="leverantor.gemini_vertex_eu.region"><summary>leverantor.gemini_vertex_eu.region</summary><div id="setting-leverantor.gemini_vertex_eu.region" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="nyckel.rotera_efter_dagar"><summary>nyckel.rotera_efter_dagar</summary><div id="setting-nyckel.rotera_efter_dagar" class="setting-body">Väntar på kontrakt v2.</div></details><h3>Sparade kopplingar</h3><div id="keyList"></div><details><summary>Ändringslogg</summary><div id="keyAudit"></div></details>
 </section>
-<section class="card" id="card-updates"><h2>Drift & automatiska uppdateringar</h2><div class="status-grid"><div><b>Live-data</b>Översikten hämtas var femte sekund. Pågående arbete följs varannan sekund. Pausas när fliken är dold.</div><div><b>Molnagent</b><span id="cloudState">Kontrollerar molnstatus…</span></div><div><b>Worker-kod</b><span id="updateState">Kontrollerar worker-förmågor…</span></div><div><b>Webbplatsen</b>Nya publicerade versioner upptäcks automatiskt. Du får en knapp för att ladda om utan att tappa ett oskickat uppdrag.<br><button id="reloadSite" class="hidden" style="margin-top:10px">Ny version — ladda om</button></div></div><p class="muted">Datorn måste vara på för att Zeus ska arbeta. Befintliga scheman ligger i Supabase och köar uppdrag även när sidan är stängd. Ändringar av själva webbplatsen görs via Sites i ChatGPT.</p><details><summary>Första aktiveringen av koduppdateringar</summary><p>Vänta tills pågående uppdrag är klart. Stäng det gamla worker-fönstret och dubbelklicka start-worker.bat en gång. Därefter hämtar den nya workern uppdateringar från Zeus main-gren mellan uppdrag. Lokala kodändringar och ändrade beroenden stoppar uppdateringen i stället för att skrivas över. Ditt nödstopp pausar också uppdateringen.</p></details></section>
+<section class="card" id="card-project-v2"><div class="row"><h2>Projekt · zeus / elpris</h2><button id="thinRefresh">Uppdatera vyerna</button></div><p id="thinBackend" role="status" aria-live="polite">Kontrollerar kontraktet…</p><p class="muted">Första versionen omfattar bara zeus/elpris. Sparande och Ångra aktiveras när kontrakt v2 finns i drift. De 14 driftdagarna börjar först vid verifierad körning.</p><div id="thinProjectSummary"></div><details class="setting-group" data-setting="arbetsyta.beskrivning"><summary>Beskrivning och kopplingar</summary><div id="setting-arbetsyta.beskrivning" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="arbetsyta.regler"><summary>Projektregler</summary><div id="setting-arbetsyta.regler" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="arbetsyta.mandat"><summary>Mandat</summary><div id="setting-arbetsyta.mandat" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="arbetsyta.status"><summary>Status / paus</summary><div id="setting-arbetsyta.status" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="arbetsyta.test"><summary>Testarbetsyta</summary><div id="setting-arbetsyta.test" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="arbetsyta.budget"><summary>Månadsbudget (kr)</summary><div id="setting-arbetsyta.budget" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="nodstopp"><summary>Globalt nödstopp</summary><div id="setting-nodstopp" class="setting-body">Väntar på kontrakt v2.</div></details><p id="thinMessage" role="status" aria-live="polite"></p></section>
+<section class="card" id="card-router"><h2>Växeln</h2><p class="muted">Modellval och leverantörsanrop sker i Supabase. Här styr du inställningar och följer resultat för zeus/elpris. Leverantörs-, pris- och routningsändringar gäller globalt i Zeus.</p><h3>Kostnad per godkänt resultat · senaste 28 dygn</h3><div id="thinStats"></div><h3>Billigare godkänd modell</h3><div id="thinRecommendations"></div><h3>Anropslogg · senaste 100</h3><div id="thinCalls"></div><details class="setting-group" data-setting="arbetsyta.vaxel"><summary>Växeln på / av</summary><div id="setting-arbetsyta.vaxel" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="leverantor.aktiv"><summary>Leverantörer på / av</summary><div id="setting-leverantor.aktiv" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="routning"><summary>Routning per klass</summary><div id="setting-routning" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="modellas"><summary>Modellås — ditt beslut</summary><div id="setting-modellas" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="priser"><summary>Grundpriser (kr per miljon tokens)</summary><div id="setting-priser" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="prisandringar"><summary>Planerade prisändringar</summary><div id="setting-prisandringar" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="klasser"><summary>Uppgiftsklasser och token-tak</summary><div id="setting-klasser" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="kaskad.underkannanden_fore_topp"><summary>kaskad.underkannanden_fore_topp</summary><div id="setting-kaskad.underkannanden_fore_topp" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="vaxel.max_forsok"><summary>vaxel.max_forsok</summary><div id="setting-vaxel.max_forsok" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="vaxel.timeout_s"><summary>vaxel.timeout_s</summary><div id="setting-vaxel.timeout_s" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="modellas.max_dagar"><summary>modellas.max_dagar</summary><div id="setting-modellas.max_dagar" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="rekommendation.min_godkanda"><summary>rekommendation.min_godkanda</summary><div id="setting-rekommendation.min_godkanda" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="rekommendation.dagar"><summary>rekommendation.dagar</summary><div id="setting-rekommendation.dagar" class="setting-body">Väntar på kontrakt v2.</div></details><details><summary>Modellernas godkännanden och priser i dag</summary><div id="thinApproved"></div><div id="thinPricesToday"></div></details><p class="muted">Jev, inlärd routning, cache och automatiskt godkännande är pausade.</p></section>
+<section class="card" id="card-changelog"><h2>Ändringslogg och Ångra</h2><p class="muted">Vem, när och före/efter. Ångra återställer hela transaktionen; databasen stoppar konflikter och dubbel ångring. Nyckelvärden återställs aldrig och behöver ersättas med en ny nyckel.</p><div id="thinAudit"></div></section><section class="card" id="card-updates"><h2>Drift & automatiska uppdateringar</h2><div class="status-grid"><div><b>Live-data</b>Översikten hämtas var femte sekund. Pågående arbete följs varannan sekund. Pausas när fliken är dold.</div><div><b>Molnagent</b><span id="cloudState">Kontrollerar molnstatus…</span></div><div><b>Worker-kod</b><span id="updateState">Kontrollerar worker-förmågor…</span></div><div><b>Webbplatsen</b>Nya publicerade versioner upptäcks automatiskt. Du får en knapp för att ladda om utan att tappa ett oskickat uppdrag.<br><button id="reloadSite" class="hidden" style="margin-top:10px">Ny version — ladda om</button></div></div><p class="muted">Datorn måste vara på för att Zeus ska arbeta. Befintliga scheman ligger i Supabase och köar uppdrag även när sidan är stängd. Ändringar av själva webbplatsen görs via Sites i ChatGPT.</p><details><summary>Första aktiveringen av koduppdateringar</summary><p>Vänta tills pågående uppdrag är klart. Stäng det gamla worker-fönstret och dubbelklicka start-worker.bat en gång. Därefter hämtar den nya workern uppdateringar från Zeus main-gren mellan uppdrag. Lokala kodändringar och ändrade beroenden stoppar uppdateringen i stället för att skrivas över. Ditt nödstopp pausar också uppdateringen.</p></details></section>
 </main>
 
 <!-- PROJECT DETAIL -->
@@ -404,94 +408,343 @@ function safeUrl(s) { s = (s ?? "").toString().trim(); return /^https?:\/\//i.te
 function stClass(s) { return "st-" + (s || "").replace(/[^a-z_]/gi, ""); }
 
 // ---------- Keys: write-only Vault adapter ----------
-const KEY_PROVIDERS = {anthropic:"Anthropic",openai:"OpenAI",gemini_aistudio:"Google Gemini (AI Studio)",gemini_vertex_eu:"Google Gemini (Vertex AI, EU)",moonshot:"Moonshot / Kimi K3",deepinfra:"DeepInfra / Kimi K3",nebius:"Nebius / Kimi K3 (EU)",jev:"Jev (TypeSafe AI)",composio:"Composio",stripe:"Stripe",github:"GitHub",supabase:"Supabase",other:"Annan hemlighet"};
-const KEY_STATUSES = {working:"Fungerar",invalid:"Fel nyckel",exhausted:"Saldo slut",untested:"Inte testad",pending_budget:"Väntar på budget",unavailable:"Kontrollen kunde inte slutföras",manual:"Sparad — manuell verifiering"};
-let keyReady = false, keyBusy = false, keyLoading = false, keyLoadedAt = 0, keyGeneration = 0;
+const RPC_SCHEMAS = {"zeus_routing_satt_forst.args.schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_routing_satt_forst.args.v2.json","title":"RPC zeus_routing_satt_forst(): flytta en modell först i en klass","description":"Ägarens inloggning krävs. Knappen för en rekommendation i vyn Växeln (0.9). Övriga modeller behåller sin inbördes ordning. Ångras med zeus_installning_angra.","type":"object","additionalProperties":false,"required":["p_klass","p_provider","p_model"],"properties":{"p_klass":{"enum":["klassa","sammanfatta","skriva","koda-liten","koda-stor","granska","research","bild/media","topp"]},"p_provider":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","jev"]},"p_model":{"type":"string","minLength":1}}},"zeus_bygguppdrag_skapa.response.schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_bygguppdrag_skapa.response.v2.json","title":"RPC zeus_bygguppdrag_skapa(): svar","type":"object","additionalProperties":false,"required":["id","status","github_nummer","github_url"],"properties":{"id":{"type":"string"},"status":{"enum":["ny","skapad","fel"]},"github_nummer":{"type":["integer","null"]},"github_url":{"type":["string","null"]}}},"zeus_bygguppdrag_skapa.args.schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_bygguppdrag_skapa.args.v2.json","title":"RPC zeus_bygguppdrag_skapa(): Bygg/ändra Zeus","description":"Ägarens inloggning krävs. Lägger uppdraget i zeus_bygguppdrag (status ny); servern skapar GitHub-ärendet i Carneteg/project-zeus med etiketten p_byggare och fyller github_nummer och github_url. Samma p_request_id ger samma uppdrag (dubbelklick).","type":"object","additionalProperties":false,"required":["p_byggare","p_titel","p_beskrivning","p_request_id"],"properties":{"p_byggare":{"enum":["claude-code","chatgpt"]},"p_titel":{"type":"string","minLength":3,"maxLength":200},"p_beskrivning":{"type":"string","maxLength":20000},"p_request_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}},"zeus_routing_satt_forst.response.schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_routing_satt_forst.response.v2.json","title":"RPC zeus_routing_satt_forst(): svar","type":"object","additionalProperties":false,"required":["klass","forst"],"properties":{"klass":{"type":"string"},"forst":{"type":"string"}}},"zeus_save_workspace_secret.response.schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_save_workspace_secret.response.v1.json","title":"RPC zeus_save_workspace_secret(): svar","type":"object","additionalProperties":false,"required":["saved"],"properties":{"saved":{"const":true}}},"zeus_save_workspace_secret.args.schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_save_workspace_secret.args.v2.json","title":"RPC zeus_save_workspace_secret(): argument","description":"Ägarens inloggning krävs. Skriver bara till Vault; idempotent per p_request_id. För en leverantör i providers.json måste den vara tillåten i varje vald arbetsyta (servern stoppar annars). gemini_vertex_eu: p_secret_value är servicekontots JSON-fil (providers.json, servicekonto_json).","type":"object","additionalProperties":false,"required":["p_provider","p_label","p_workspace_ids","p_secret_value","p_request_id"],"properties":{"p_provider":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","jev","composio","stripe","github","supabase","other"]},"p_label":{"type":"string","minLength":1,"maxLength":80},"p_workspace_ids":{"type":"array","minItems":1,"items":{"type":"string"}},"p_secret_value":{"type":"string","minLength":8,"maxLength":8000},"p_request_id":{"type":"string"}}},"zeus_installning_angra.args.schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_installning_angra.args.v2.json","title":"RPC zeus_installning_angra(): ångra en ändring","description":"Ägarens inloggning krävs. p_logg_id = id i zeus_installning_logg. Allt som ändrades i samma transaktion ångras tillsammans, genom samma spärrar som en vanlig ändring. Fel om ett fält ändrats igen sedan dess eller om ändringen redan är ångrad. Nycklar ångras inte (inaktivera i stället).","type":"object","additionalProperties":false,"required":["p_logg_id"],"properties":{"p_logg_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}},"zeus_key_ui_state.response.schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_key_ui_state.response.v2.json","title":"RPC zeus_key_ui_state(): nyckelsidans metadata","description":"Ägarens inloggning krävs. Innehåller aldrig ett nyckelvärde, Vault-id eller tokenhash. providers och allowed_providers styr vilka val nyckelsidan visar; servern kontrollerar samma sak när nyckeln sparas.","type":"object","additionalProperties":false,"required":["contract_version","write_only","providers","workspaces","keys","audit"],"properties":{"contract_version":{"const":2},"write_only":{"const":true},"providers":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","name","region","key_format","personal_data_ok","active"],"properties":{"id":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","jev"]},"name":{"type":"string"},"region":{"enum":["us","eu","global","cn","okand"]},"key_format":{"enum":["api_nyckel","servicekonto_json"]},"personal_data_ok":{"type":"boolean"},"active":{"type":"boolean"}}}},"workspaces":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","name","mandate","monthly_budget_sek","allowed_providers","vaxel_on"],"properties":{"id":{"type":"string"},"name":{"type":"string"},"mandate":{"enum":["autonom","forslag","drift","godkannande"]},"monthly_budget_sek":{"type":"number","minimum":0},"allowed_providers":{"type":"array","items":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","jev"]},"uniqueItems":true},"vaxel_on":{"type":"boolean"}}}},"keys":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","workspace_id","provider","label","last4","status","checked_at","rotate_due"],"properties":{"id":{"type":"string"},"workspace_id":{"type":"string"},"provider":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","jev","composio","stripe","github","supabase","other"]},"label":{"type":"string"},"last4":{"type":"string","minLength":4,"maxLength":4},"status":{"enum":["working","invalid","exhausted","checking","pending_budget","unknown"]},"checked_at":{"type":["string","null"]},"rotate_due":{"type":"boolean"}}}},"audit":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["actor_label","created_at","action_label","workspace_name"],"properties":{"actor_label":{"type":"string"},"created_at":{"type":"string"},"action_label":{"type":"string"},"workspace_name":{"type":["string","null"]}}}}}},"zeus_installning_angra.response.schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_installning_angra.response.v2.json","title":"RPC zeus_installning_angra(): svar","type":"object","additionalProperties":false,"required":["angrad","andringar"],"properties":{"angrad":{"const":true},"andringar":{"type":"integer","minimum":1}}},"zeus_contract_version.response.schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_contract_version.response.v2.json","title":"RPC zeus_contract_version(): vilka kontraktsversioner databasen har","description":"installningar finns när migration 038 körts.","type":"object","required":["nycklar","arbetsytor","vaxel"],"properties":{"nycklar":{"type":"integer"},"arbetsytor":{"type":"integer"},"vaxel":{"type":"integer"},"installningar":{"type":"integer"},"datum":{"type":"string"}}}};
+const KEY_PROVIDERS = {"anthropic":"Anthropic (Claude)","openai":"OpenAI (GPT)","gemini_aistudio":"Google Gemini (AI Studio)","gemini_vertex_eu":"Google Gemini (Vertex AI, EU)","moonshot":"Moonshot (Kimi K3)","deepinfra":"DeepInfra (Kimi K3)","nebius":"Nebius Token Factory (Kimi K3, EU)","jev":"Jev (TypeSafe AI)","composio":"Composio","stripe":"Stripe","github":"GitHub-token","supabase":"Supabase","other":"Annan hemlighet"};
+const KEY_STATUSES = {working:"Fungerar",invalid:"Fel nyckel",exhausted:"Saldo slut",checking:"Kontrolleras",pending_budget:"Väntar på budget",unknown:"Okänd status"};
+const KEY_MODEL_PROVIDERS=RPC_SCHEMAS['zeus_key_ui_state.response.schema'].properties.providers.items.properties.id.enum;
 const KEY_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function keyMessage(text) { $("keyMessage").textContent = text; }
-function keyLocked(locked) {
-  keyReady = !locked;
-  ["keyProvider","keyLabel","keyValue","keySave"].forEach(id => { $(id).disabled = locked || keyBusy; });
-  $("keyWorkspaces").querySelectorAll("input").forEach(input => { input.disabled = locked || keyBusy; });
-}
-function clearKeyForm() { $("keyValue").value = ""; }
-function resetKeys() {
-  ++keyGeneration; keyLoadedAt = 0; clearKeyForm(); keyLocked(true);
-  $("keyList").innerHTML = ""; $("keyAudit").innerHTML = ""; $("keyWorkspaces").innerHTML = "";
-}
-function cleanKeyState(data) {
-  if (!data || ![1,2].includes(data.contract_version) || data.write_only !== true || !Array.isArray(data.workspaces) || !Array.isArray(data.keys) || !Array.isArray(data.audit)) throw new Error("contract");
-  // Never render API responses wholesale. Fail closed if a backend accidentally
-  // returns decrypted material; the backend contract tests must prevent receipt.
-  const forbidden = /^(secret|secret_value|decrypted_secret|api_key|access_token|vault_id|vault_secret_id)$/i;
-  function rejectSecrets(value) {
-    if (value && typeof value === "object") for (const [key,item] of Object.entries(value)) {
-      if (forbidden.test(key)) throw new Error("unsafe_response");
-      rejectSecrets(item);
-    }
+let keyReady=false,keyBusy=false,keyLoading=false,keyLoadedAt=0,keyGeneration=0,keyState=null;
+// Schemas are copied from contracts/ and checked byte-semantically by client tests.
+function schemaCheck(s,v) {
+  if (s.const!==undefined && v!==s.const) return false;
+  if (s.enum && !s.enum.includes(v)) return false;
+  if(s.type) {
+    const t=Array.isArray(s.type)?s.type:[s.type];
+    if(!t.some(x=>x==='null'?v===null:x==='array'?Array.isArray(v):x==='object'?v!==null&&typeof v==='object'&&!Array.isArray(v):x==='integer'?Number.isInteger(v):x==='number'?typeof v==='number'&&Number.isFinite(v):typeof v===x))return false;
   }
-  rejectSecrets(data);
-  const workspaces = data.workspaces.map(w => {
-    if (!KEY_UUID.test(w.id) || typeof w.name !== "string") throw new Error("workspace");
-    return {id:w.id,name:w.name,mandate:String(w.mandate || ""),budget:Number(w.monthly_budget_sek || 0)};
-  });
-  const workspaceIds = new Set(workspaces.map(w => w.id));
-  const keys = data.keys.map(k => {
-    if (!KEY_UUID.test(k.id) || !workspaceIds.has(k.workspace_id) || !(k.provider in KEY_PROVIDERS) || typeof k.last4 !== "string" || [...k.last4].length !== 4) throw new Error("key_metadata");
-    return {id:k.id,workspace_id:k.workspace_id,provider:k.provider,label:String(k.label || ""),last4:k.last4,status:KEY_STATUSES[k.status] || "Okänd status",checked_at:k.checked_at,rotate_due:k.rotate_due===true};
-  });
-  const audit = data.audit.map(a => ({who:String(a.actor_label || "Ägaren"),when:a.created_at,what:String(a.action_label || "Nyckeländring"),workspace:String(a.workspace_name || "")}));
-  return {workspaces,keys,audit};
-}
-function renderKeyState(state) {
-  const selected = new Set([...$("keyWorkspaces").querySelectorAll("input:checked")].map(x => x.value));
-  $("keyWorkspaces").innerHTML = state.workspaces.map(w => `<label class="key-workspace"><input type="checkbox" name="keyWorkspace" value="${esc(w.id)}" ${selected.has(w.id)?"checked":""}> <span><b>${esc(w.name)}</b><br><small>${esc(w.mandate)} · ${Number.isFinite(w.budget)?esc(w.budget):"?"} kr/mån</small></span></label>`).join("");
-  const names = new Map(state.workspaces.map(w => [w.id,w.name]));
-  $("keyList").innerHTML = state.keys.length ? `<table><thead><tr><th>Koppling</th><th>Arbetsyta</th><th>Nyckel</th><th>Status</th></tr></thead><tbody>`+state.keys.map(k=>`<tr><td>${esc(KEY_PROVIDERS[k.provider])}<br><small>${esc(k.label)}</small></td><td>${esc(names.get(k.workspace_id))}</td><td><code>••••${esc(k.last4)}</code></td><td>${esc(k.status)}${k.rotate_due?"<br><b>Byt nyckel — 90 dagar har gått</b>":""}<br><small>${k.checked_at?"Kontrollerad "+esc(new Date(k.checked_at).toLocaleString("sv-SE")):"Ingen kontroll registrerad"}</small></td></tr>`).join("")+"</tbody></table>" : '<p class="muted">Inga nycklar sparade.</p>';
-  $("keyAudit").innerHTML = state.audit.length ? '<table><thead><tr><th>Vem</th><th>När</th><th>Händelse</th><th>Arbetsyta</th></tr></thead><tbody>'+state.audit.map(a=>`<tr><td>${esc(a.who)}</td><td>${a.when?esc(new Date(a.when).toLocaleString("sv-SE")):"—"}</td><td>${esc(a.what)}</td><td>${esc(a.workspace)}</td></tr>`).join("")+"</tbody></table>" : '<p class="muted">Inga nyckeländringar registrerade.</p>';
-  keyLocked(state.workspaces.length === 0);
-}
-async function loadKeys(force = false) {
-  if (keyLoading || (!force && Date.now()-keyLoadedAt < 30000)) return;
-  keyLoading = true; const generation = keyGeneration;
-  try {
-    const {data,error} = await sb.rpc("zeus_key_ui_state");
-    if (generation !== keyGeneration) return;
-    if (error) throw new Error("backend");
-    const state = cleanKeyState(data); renderKeyState(state);
-    $("keyBackend").textContent = state.workspaces.length ? "Vault-koppling tillgänglig · endast skrivning och metadata" : "Vault är ansluten. Skapa en arbetsyta före första nyckeln.";
-  } catch {
-    if (generation !== keyGeneration) return;
-    clearKeyForm(); keyLocked(true);
-    $("keyBackend").textContent = "Nyckellagring är inte verifierad ännu. Inmatning och sparande är avstängda tills Vault-kopplingen är klar.";
-    $("keyList").innerHTML = '<p class="muted">Nyckelstatus kan inte hämtas.</p>';
-    $("keyAudit").innerHTML = "";
-  } finally { keyLoading = false; keyLoadedAt = Date.now(); }
-}
-$("keyRefresh").onclick = () => loadKeys(true);
-$("keySave").onclick = async () => {
-  if (!keyReady || keyBusy) return;
-  const workspaceIds = [...$("keyWorkspaces").querySelectorAll("input:checked")].map(x=>x.value);
-  const provider = $("keyProvider").value, label = $("keyLabel").value.trim();
-  let secretValue = $("keyValue").value.trim();
-  if (!(provider in KEY_PROVIDERS) || !workspaceIds.length || !workspaceIds.every(id=>KEY_UUID.test(id)) || !secretValue) { keyMessage("Välj leverantör och minst en arbetsyta, och klistra in nyckeln."); return; }
-  keyBusy = true; keyLocked(false); const generation = keyGeneration;
-  clearKeyForm(); keyMessage("Sparar krypterat…");
-  try {
-    const {data,error} = await sb.rpc("zeus_save_workspace_secret",{p_provider:provider,p_label:label,p_workspace_ids:workspaceIds,p_secret_value:secretValue,p_request_id:crypto.randomUUID()});
-    secretValue = "";
-    if (generation !== keyGeneration) return;
-    if (error || !data || data.saved !== true) throw new Error("save_unconfirmed");
-    keyMessage("Sparad. Servern kontrollerar nyckeln när arbetsytans budget tillåter det. Status visas nedan.");
-    await loadKeys(true);
-  } catch {
-    if (generation === keyGeneration) keyMessage("Kunde inte bekräfta sparandet. Uppdatera listan och kontrollera resultatet innan du försöker igen.");
-  } finally {
-    secretValue = ""; keyBusy = false;
-    if (generation === keyGeneration) keyLocked(!keyReady);
+  if(typeof v==='string' && ((s.minLength!==undefined&&[...v].length<s.minLength)||(s.maxLength!==undefined&&[...v].length>s.maxLength)||(s.pattern&&!new RegExp(s.pattern).test(v))))return false;
+  if(typeof v==='number' && ((s.minimum!==undefined&&v<s.minimum)||(s.maximum!==undefined&&v>s.maximum)))return false;
+  if(Array.isArray(v) && ((s.minItems!==undefined&&v.length<s.minItems)||(s.maxItems!==undefined&&v.length>s.maxItems)||(s.uniqueItems&&new Set(v.map(x=>JSON.stringify(x))).size!==v.length)||v.some(x=>s.items&&!schemaCheck(s.items,x))))return false;
+  if(v!==null&&typeof v==='object'&&!Array.isArray(v)) {
+    if((s.required||[]).some(k=>!Object.hasOwn(v,k)))return false;
+    if(Object.entries(v).some(([k,x])=>s.properties?.[k]?!schemaCheck(s.properties[k],x):s.additionalProperties===false))return false;
   }
+  return true;
+}
+function keyMessage(text){$("keyMessage").textContent=text;}
+function clearKeyForm(){$("keyValue").value="";$("keyJson").value="";}
+function keyLocked(locked){
+  keyReady=!locked;
+  ["keyProvider","keyLabel","keyValue","keyJson","keySave"].forEach(id=>{$(id).disabled=locked||keyBusy;});
+  $("keyWorkspaces").querySelectorAll("input").forEach(input=>{input.disabled=locked||keyBusy||input.dataset?.allowed==='false';});
+}
+function resetKeys(){++keyGeneration;keyLoadedAt=0;keyState=null;clearKeyForm();keyLocked(true);["keyList","keyAudit","keyWorkspaces"].forEach(id=>{$(id).innerHTML="";});}
+function cleanKeyState(data,wid){
+  if(!schemaCheck(RPC_SCHEMAS['zeus_key_ui_state.response.schema'],data))throw new Error('contract');
+  // Additional properties are refused by the schema before any rendering.
+  if(data.workspaces.some(w=>!KEY_UUID.test(w.id))||data.keys.some(k=>!KEY_UUID.test(k.id)||!data.workspaces.some(w=>w.id===k.workspace_id)))throw new Error('metadata');
+  const workspaces=data.workspaces.filter(w=>w.id===wid);
+  const names=new Set(workspaces.map(w=>w.name));
+  return {providers:data.providers,workspaces,keys:data.keys.filter(k=>k.workspace_id===wid),audit:data.audit.filter(a=>names.has(a.workspace_name))};
+}
+function keyProviderChanged(){
+  clearKeyForm();
+  const vertex=$("keyProvider").value==='gemini_vertex_eu';
+  $("keyValue").classList.toggle('hidden',vertex);$("keyJson").classList.toggle('hidden',!vertex);$("keyJsonLabel").classList.toggle('hidden',!vertex);
+  $("keyFormat").textContent=vertex?'Servicekonto: type=service_account, project_id, client_email, private_key och private_key_id. Endast de sista fyra tecknen i private_key_id visas efter sparande. EU-regionen ändras nedan.':'API-nyckel eller annan hemlighet. Värdet töms när du sparar.';
+  renderKeyWorkspaces();
+}
+function renderKeyWorkspaces(){
+  if(!keyState)return;
+  const provider=$("keyProvider").value;
+  const p=keyState.providers.find(p=>p.id===provider);
+  const selected=new Set([...$("keyWorkspaces").querySelectorAll('input:checked')].map(x=>x.value));
+  $("keyWorkspaces").innerHTML=keyState.workspaces.map(w=>{
+    const allowed=!KEY_MODEL_PROVIDERS.includes(provider)||!!p&&p.active&&w.allowed_providers.includes(provider);
+    return `<label class="key-workspace"><input type="checkbox" value="${esc(w.id)}" data-allowed="${allowed}" ${allowed&&(selected.has(w.id)||keyState.workspaces.length===1)?'checked':''} ${!allowed||keyBusy||!keyReady?'disabled':''}><span><b>${esc(w.name)}</b> · ${esc(w.monthly_budget_sek)} kr/mån${allowed?'':' — leverantören är inte tillåten eller är avstängd'}</span></label>`;
+  }).join('');
+}
+function renderKeyState(state){
+  keyState=state;
+  const previous=$("keyProvider").value;
+  $("keyProvider").innerHTML=Object.entries(KEY_PROVIDERS).map(([id,label])=>{
+    const p=state.providers.find(p=>p.id===id);
+    const disabled=KEY_MODEL_PROVIDERS.includes(id)&&(!p||!p.active||!state.workspaces.some(w=>w.allowed_providers.includes(id)));
+    return `<option value="${id}" ${disabled?'disabled':''}>${esc(p?.name||label)}${disabled?' — inte tillåten':''}</option>`;
+  }).join('');
+  const allowed=id=>{const p=state.providers.find(p=>p.id===id);return !KEY_MODEL_PROVIDERS.includes(id)||!!p&&p.active&&state.workspaces.some(w=>w.allowed_providers.includes(id));};
+  $("keyProvider").value=allowed(previous)?previous:Object.keys(KEY_PROVIDERS).find(allowed)||'other';
+  if($("keyProvider").value!==previous)keyProviderChanged();
+  keyLocked(!state.workspaces.length);renderKeyWorkspaces();
+  const names=new Map(state.workspaces.map(w=>[w.id,w.name]));
+  $("keyList").innerHTML=state.keys.length?'<div class="table-scroll"><table><thead><tr><th>Koppling</th><th>Arbetsyta</th><th>Sista fyra</th><th>Status</th></tr></thead><tbody>'+state.keys.map(k=>`<tr><td>${esc(KEY_PROVIDERS[k.provider])}<br>${esc(k.label)}</td><td>${esc(names.get(k.workspace_id))}</td><td><code>••••${esc(k.last4)}</code></td><td>${esc(KEY_STATUSES[k.status])}${k.rotate_due?'<br>Byt nyckel — serverns rotationsgräns har passerats':''}<br><small>${k.checked_at?esc(new Date(k.checked_at).toLocaleString('sv-SE')):'Ingen kontroll registrerad'}</small></td></tr>`).join('')+'</tbody></table></div>':'<p class="muted">Inga nycklar sparade i zeus/elpris.</p>';
+  $("keyAudit").innerHTML=state.audit.length?'<table><thead><tr><th>Vem</th><th>När</th><th>Händelse</th></tr></thead><tbody>'+state.audit.map(a=>`<tr><td>${esc(a.actor_label)}</td><td>${esc(a.created_at)}</td><td>${esc(a.action_label)}</td></tr>`).join('')+'</tbody></table>':'Inga nyckeländringar registrerade.';
+}
+async function loadKeys(force=false){
+  if(keyLoading||!force&&Date.now()-keyLoadedAt<30000)return;
+  keyLoading=true;const generation=keyGeneration;
+  try{
+    const [version,result,wid]=await Promise.all([sb.rpc("zeus_contract_version"),sb.rpc("zeus_key_ui_state"),zeusWorkspaceId()]);
+    if(generation!==keyGeneration)return;
+    if(version.error||result.error||version.data?.nycklar!==2||!wid)throw new Error('backend');
+    renderKeyState(cleanKeyState(result.data,wid));
+    $("keyBackend").textContent='Kontrakt v2 · skrivning till Vault och endast metadata tillbaka · zeus/elpris';
+  }catch{
+    if(generation!==keyGeneration)return;
+    keyState=null;clearKeyForm();keyLocked(true);
+    $("keyBackend").textContent='Väntar på kontrakt v2 i drift (migration 036/038). Sparandet är avstängt. Uppdatera status efter den godkända driftsättningen.';
+    $("keyList").innerHTML='Nyckelstatus för v2 kan inte hämtas.';$("keyAudit").innerHTML='';
+  }finally{keyLoading=false;keyLoadedAt=Date.now();}
+}
+$("keyProvider").onchange=keyProviderChanged;
+$("keyRefresh").onclick=()=>loadKeys(true);
+$("keySave").onclick=async()=>{
+  if(!keyReady||keyBusy||!keyState)return;
+  const workspaceIds=[...$("keyWorkspaces").querySelectorAll('input:checked')].map(x=>x.value);
+  const provider=$("keyProvider").value,label=$("keyLabel").value.trim();
+  let secretValue=(provider==='gemini_vertex_eu'?$("keyJson"):$("keyValue")).value.trim();
+  const args={p_provider:provider,p_label:label,p_workspace_ids:workspaceIds,p_secret_value:secretValue,p_request_id:crypto.randomUUID()};
+  const p=keyState.providers.find(p=>p.id===provider);
+  if(!schemaCheck(RPC_SCHEMAS['zeus_save_workspace_secret.args.schema'],args)||workspaceIds.some(id=>!keyState.workspaces.some(w=>w.id===id&&(!KEY_MODEL_PROVIDERS.includes(provider)||!!p&&p.active&&w.allowed_providers.includes(provider))))){keyMessage('Välj en tillåten leverantör, namn och arbetsyta. Nyckeln ska vara 8–8000 tecken.');return;}
+  if(provider==='gemini_vertex_eu'){
+    try{const j=JSON.parse(secretValue);if(j.type!=='service_account'||['project_id','client_email','private_key','private_key_id'].some(k=>typeof j[k]!=='string'||!j[k]))throw new Error();}
+    catch{keyMessage('Servicekontots JSON måste ha type=service_account, project_id, client_email, private_key och private_key_id.');return;}
+  }
+  keyBusy=true;keyLocked(false);const generation=keyGeneration;clearKeyForm();keyMessage('Sparar krypterat…');
+  try{
+    const pending=sb.rpc("zeus_save_workspace_secret",{p_provider:args.p_provider,p_label:args.p_label,p_workspace_ids:args.p_workspace_ids,p_secret_value:args.p_secret_value,p_request_id:args.p_request_id});
+    secretValue='';args.p_secret_value='';
+    const {data,error}=await pending;
+    if(generation!==keyGeneration)return;
+    if(error||!schemaCheck(RPC_SCHEMAS['zeus_save_workspace_secret.response.schema'],data))throw new Error();
+    keyMessage('Sparad. Serverns kontrollstatus visas nedan. Vid budget 0 väntar betalda tester.');await loadKeys(true);
+  }catch{if(generation===keyGeneration)keyMessage('Kunde inte bekräfta sparandet. Uppdatera listan och kontrollera resultatet innan du försöker igen.');}
+  finally{secretValue='';args.p_secret_value='';keyBusy=false;if(generation===keyGeneration)keyLocked(!keyReady);}
 };
 // ---------- End write-only Vault adapter ----------
+
+
+// ---------- Thin v4 contract UI ----------
+const VIEW_SCHEMAS={"zeus_installning_logg":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_installning_logg.row.v2.json","title":"Tabell zeus_installning_logg: ändringsloggen (0.10)","description":"Bara läsning. Vem (aktor: Tobias, sql eller en roll), när, gammalt (fore) och nytt (efter) värde. angrar = loggraden som den här raden ångrade. Knappen Ångra anropar zeus_installning_angra(id). Nycklar loggas i nyckelsidans audit, inte här.","type":"object","required":["id","tabell","nyckel","handling","aktor","transaktion","created_at"],"properties":{"id":{"type":"string"},"nr":{"type":"integer"},"tabell":{"type":"string"},"pk_kolumner":{"type":"string"},"nyckel":{"type":"object"},"handling":{"enum":["insert","update","delete"]},"fore":{"type":["object","null"]},"efter":{"type":["object","null"]},"andrade_falt":{"type":["array","null"],"items":{"type":"string"}},"aktor":{"type":"string"},"transaktion":{"type":["integer","string"]},"angrar":{"type":["string","null"]},"created_at":{"type":"string"}}},"zeus_model_prices_idag":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_model_prices_idag.row.v2.json","title":"Vy zeus_model_prices_idag: priset som gäller i dag","description":"giltig_fran = datumet för prisändringen som gäller, null = grundpriset. Bara läsning.","type":"object","required":["provider","model","tier","aktiv"],"properties":{"provider":{"type":"string"},"model":{"type":"string"},"tier":{"type":"string"},"aktiv":{"type":"boolean"},"sek_per_mtok_in":{"type":["number","string","null"]},"sek_per_mtok_out":{"type":["number","string","null"]},"sek_per_mtok_cache_las":{"type":["number","string","null"]},"sek_per_mtok_cache_skriv":{"type":["number","string","null"]},"lang_kontext_troskel":{"type":["integer","null"]},"lang_kontext_faktor":{"type":["number","string","null"]},"giltig_fran":{"type":["string","null"]}}},"zeus_model_price_schedule":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_model_price_schedule.row.v2.json","title":"Tabell zeus_model_price_schedule: prisändringar med datum (0.8)","description":"Ägaren lägger till och ändrar.","type":"object","required":["provider","model","giltig_fran","sek_per_mtok_in","sek_per_mtok_out"],"properties":{"provider":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","jev"]},"model":{"type":"string"},"giltig_fran":{"type":"string"},"sek_per_mtok_in":{"type":["number","string"]},"sek_per_mtok_out":{"type":["number","string"]},"sek_per_mtok_cache_las":{"type":["number","string","null"]},"kalla":{"type":["string","null"]}}},"zeus_klasser":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_klasser.row.v2.json","title":"Tabell zeus_klasser: uppgiftsklasser och token-tak (0.10)","description":"Växeln vägrar anrop över klassens tak och anrop i en avstängd klass.","type":"object","required":["klass","beskrivning","max_tokens_tak","aktiv"],"properties":{"klass":{"enum":["klassa","sammanfatta","skriva","koda-liten","koda-stor","granska","research","bild/media"]},"beskrivning":{"type":"string"},"max_tokens_tak":{"type":"integer","minimum":1,"maximum":64000},"aktiv":{"type":"boolean"},"updated_at":{"type":"string"}}},"zeus_model_locks":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_model_locks.row.v2.json","title":"Tabell zeus_model_locks: modellås (0.9)","description":"Undantag från valregeln, bara av ägaren. klass null = alla klasser. orsak krävs. Låset upphör vid giltig_till, högst modellas.max_dagar fram; förnya genom att sätta giltig_till igen.","type":"object","required":["id","workspace_id","provider","model","orsak","giltig_till"],"properties":{"id":{"type":"string"},"workspace_id":{"type":"string"},"klass":{"enum":["klassa","sammanfatta","skriva","koda-liten","koda-stor","granska","research","bild/media",null]},"provider":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","jev"]},"model":{"type":"string"},"orsak":{"type":"string","minLength":3},"giltig_till":{"type":"string"},"created_at":{"type":"string"}}},"zeus_vaxel_log":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_vaxel_log.row.v2.json","title":"Tabell zeus_vaxel_log: ett anrop genom växeln (anropsloggen)","description":"Ägarens inloggning kan bara läsa. status hoppad = modellen hoppades över (fel = orsaken, kostnad 0).","type":"object","required":["id","workspace_id","klass","provider","model","steg","status","kostnad_sek","created_at"],"properties":{"id":{"type":"string"},"workspace_id":{"type":"string"},"task_id":{"type":["string","null"]},"klass":{"type":"string"},"provider":{"type":"string"},"model":{"type":"string"},"tier":{"type":["string","null"]},"steg":{"type":"integer"},"kritisk":{"type":"boolean"},"topp":{"type":"boolean"},"status":{"enum":["reserverad","klar","fel","hoppad"]},"tokens_in":{"type":["integer","null"]},"tokens_out":{"type":["integer","null"]},"kostnad_sek":{"type":["number","string"]},"godkand":{"type":["boolean","null"]},"latency_ms":{"type":["integer","null"]},"fel":{"type":["string","null"]},"exekverare":{"type":["string","null"]},"prompt_version":{"type":["string","null"]},"trace_id":{"type":["string","null"]},"idempotency_key":{"type":["string","null"]},"created_at":{"type":"string"},"updated_at":{"type":["string","null"]}}},"zeus_model_prices":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_model_prices.row.v2.json","title":"Tabell zeus_model_prices: priskatalogen (grundpris)","description":"Kronor per miljon tokens. En aktiv modell som debiteras per token har in- och utpris. Saknas cachepris räknas cachade tokens till fullt inpris. Prisändringar med datum ligger i zeus_model_price_schedule; priset som gäller i dag finns i zeus_model_prices_idag.","type":"object","required":["provider","model","tier","aktiv"],"properties":{"provider":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","jev"]},"model":{"type":"string"},"tier":{"enum":["billig","mellan","topp","abonnemang"]},"sek_per_mtok_in":{"type":["number","string","null"]},"sek_per_mtok_out":{"type":["number","string","null"]},"sek_per_mtok_cache_las":{"type":["number","string","null"]},"sek_per_mtok_cache_skriv":{"type":["number","string","null"]},"lang_kontext_troskel":{"type":["integer","null"]},"lang_kontext_faktor":{"type":["number","string","null"]},"aktiv":{"type":"boolean"},"kalla":{"type":["string","null"]},"kontrollerad_den":{"type":["string","null"]},"updated_at":{"type":"string"}}},"zeus_modell_godkannande":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_modell_godkannande.row.v2.json","title":"Tabell zeus_modell_godkannande: modeller som klarar provuppgifterna (0.4, 0.9)","description":"Bara läsning. Fylls av provkörningen. Tom = inga provuppgifter än; då gäller routningens ordning.","type":"object","required":["klass","provider","model","godkand","klarade","totalt","kontrollerad_at"],"properties":{"klass":{"type":"string"},"provider":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","jev"]},"model":{"type":"string"},"godkand":{"type":"boolean"},"klarade":{"type":"integer","minimum":0},"totalt":{"type":"integer","minimum":1},"promptversion":{"type":["string","null"]},"kontrollerad_at":{"type":"string"}}},"zeus_installningar":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_installningar.row.v2.json","title":"Tabell zeus_installningar: styrande inställningar (0.10)","description":"Ägaren ändrar bara varde (JSON: tal, sant/falskt eller text). Databasen kontrollerar typ, min, max och mönster. Vilka nycklar som finns står i contracts/installningar.json.","type":"object","required":["nyckel","varde","standard","typ","beskrivning"],"properties":{"nyckel":{"type":"string"},"varde":{},"standard":{},"typ":{"enum":["heltal","bool","text"]},"min":{"type":["number","string","null"]},"max":{"type":["number","string","null"]},"monster":{"type":["string","null"]},"enhet":{"type":["string","null"]},"beskrivning":{"type":"string"},"updated_at":{"type":"string"}}},"zeus_workspace_oversikt":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_workspace_oversikt.row.v1.json","title":"Vy zeus_workspace_oversikt: en rad per arbetsyta (projektvyn)","type":"object","required":["id","slug","name","mandate","status","monthly_budget_sek","manadens_kostnad_sek","kvar_sek","aktiva_uppdrag"],"properties":{"id":{"type":"string"},"slug":{"type":"string"},"name":{"type":"string"},"purpose":{"type":["string","null"]},"phase":{"type":["string","null"]},"mandate":{"enum":["autonom","forslag","drift","godkannande"]},"status":{"enum":["aktiv","pausad","arkiverad"]},"monthly_budget_sek":{"type":["number","string"]},"manadens_kostnad_sek":{"type":["number","string"]},"kvar_sek":{"type":["number","string"]},"aktiva_uppdrag":{"type":"integer"},"repo_url":{"type":["string","null"]},"database_ref":{"type":["string","null"]},"site_url":{"type":["string","null"]}}},"zeus_vaxel_rekommendation":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_vaxel_rekommendation.row.v2.json","title":"Vy zeus_vaxel_rekommendation: billigare godkänd modell per klass (0.9)","description":"En rad per klass där en billigare godkänd modell finns. Tom tills provuppgifterna (0.4) har godkänt modeller och loggen har minst rekommendation.min_godkanda godkända resultat. Visa aldrig kostnad 0 för underlag utan godkända resultat (nuvarande kan vara null). Knappen anropar zeus_routing_satt_forst.","type":"object","required":["klass","nuvarande_provider","nuvarande_model","rekommenderad_provider","rekommenderad_model","rekommenderad_kostnad_per_godkant_sek","underlag_godkanda"],"properties":{"klass":{"type":"string"},"nuvarande_provider":{"type":"string"},"nuvarande_model":{"type":"string"},"nuvarande_kostnad_per_godkant_sek":{"type":["number","string","null"]},"rekommenderad_provider":{"type":"string"},"rekommenderad_model":{"type":"string"},"rekommenderad_kostnad_per_godkant_sek":{"type":["number","string"]},"underlag_godkanda":{"type":"integer","minimum":1}}},"zeus_workspaces":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_workspaces.row.v2.json","title":"Tabell zeus_workspaces: arbetsytans inställningar","description":"Ägaren läser och uppdaterar med vanlig update (RLS). Databasen stoppar alla andra (0.10). Varje ändring loggas i zeus_installning_logg.","type":"object","required":["id","slug","name","mandate","status","monthly_budget_sek","tillatna_leverantorer","vaxel_pa"],"properties":{"id":{"type":"string"},"slug":{"type":"string"},"name":{"type":"string"},"purpose":{"type":["string","null"]},"phase":{"type":["string","null"]},"rules":{"type":["string","null"]},"mandate":{"enum":["autonom","forslag","drift","godkannande"]},"status":{"enum":["aktiv","pausad","arkiverad"]},"monthly_budget_sek":{"type":["number","string"]},"tillatna_leverantorer":{"type":"array","items":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","jev"]}},"vaxel_pa":{"type":"boolean"},"is_test":{"type":"boolean"},"repo_url":{"type":["string","null"]},"database_ref":{"type":["string","null"]},"site_url":{"type":["string","null"]},"created_at":{"type":"string"},"updated_at":{"type":"string"}}},"zeus_bygguppdrag":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_bygguppdrag.row.v2.json","title":"Tabell zeus_bygguppdrag: Bygg/ändra Zeus (0.10)","description":"Bara läsning; nya uppdrag via zeus_bygguppdrag_skapa.","type":"object","required":["id","byggare","titel","status","created_at"],"properties":{"id":{"type":"string"},"byggare":{"enum":["claude-code","chatgpt"]},"titel":{"type":"string"},"beskrivning":{"type":"string"},"status":{"enum":["ny","skapad","fel"]},"github_nummer":{"type":["integer","null"]},"github_url":{"type":["string","null"]},"fel":{"type":["string","null"]},"request_id":{"type":"string"},"created_at":{"type":"string"},"updated_at":{"type":["string","null"]}}},"zeus_providers":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_providers.row.v2.json","title":"Tabell zeus_providers: leverantörer (0.8)","description":"Ägaren ändrar aktiv, personuppgifter_ok, namn och anteckning. Nya leverantörer kommer bara via en migration.","type":"object","required":["id","namn","region","nyckelformat","personuppgifter_ok","aktiv"],"properties":{"id":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","jev"]},"namn":{"type":"string"},"api":{"type":"string"},"region":{"enum":["us","eu","global","cn","okand"]},"nyckelformat":{"enum":["api_nyckel","servicekonto_json"]},"personuppgifter_ok":{"type":"boolean"},"aktiv":{"type":"boolean"},"anteckning":{"type":["string","null"]},"updated_at":{"type":"string"}}},"zeus_routing":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_routing.row.v2.json","title":"Tabell zeus_routing: fast routning per klass (Tobias ändrar i vyn Växeln)","description":"Ordning 1 prövas först, billigast först (0.9). klass topp = toppmodellerna (kritisk uppgift eller efter kaskad.underkannanden_fore_topp underkännanden). provider+model måste finnas i zeus_model_prices. Unik per (klass, ordning): byt plats med zeus_routing_satt_forst.","type":"object","required":["id","klass","ordning","provider","model","verktyg","updated_at"],"properties":{"id":{"type":"string"},"klass":{"enum":["klassa","sammanfatta","skriva","koda-liten","koda-stor","granska","research","bild/media","topp"]},"ordning":{"type":"integer","minimum":1},"provider":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","jev"]},"model":{"type":"string"},"verktyg":{"type":"array","items":{"enum":["google_sok"]}},"updated_at":{"type":"string"}}},"zeus_vaxel_statistik":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_vaxel_statistik.row.v1.json","title":"Vy zeus_vaxel_statistik: kostnad per klass och modell, senaste 28 dygnen (vyn Växeln)","type":"object","required":["workspace_id","klass","provider","model","anrop","godkanda","underkanda","kostnad_sek"],"properties":{"workspace_id":{"type":"string"},"klass":{"type":"string"},"provider":{"type":"string"},"model":{"type":"string"},"anrop":{"type":"integer"},"godkanda":{"type":"integer"},"underkanda":{"type":"integer"},"kostnad_sek":{"type":["number","string"]},"kostnad_per_godkant_sek":{"type":["number","string","null"]},"snitt_ms":{"type":["number","string","null"]}}}};
+const SETTING_REGISTRY=[{"id":"arbetsyta.beskrivning","omrade":"arbetsytor och mandat","kalla":{"tabell":"zeus_workspaces","kolumner":["name","purpose","phase","repo_url","database_ref","site_url"]},"kommandobryggan":{"vy":"Projekt","falt":"arbetsyta.beskrivning"},"angra":true,"status":"i_drift","sites":"byggd"},{"id":"arbetsyta.regler","omrade":"arbetsytor och mandat","kalla":{"tabell":"zeus_workspaces","kolumner":["rules"]},"kommandobryggan":{"vy":"Projekt","falt":"arbetsyta.regler"},"angra":true,"status":"i_drift","sites":"byggd"},{"id":"arbetsyta.mandat","omrade":"arbetsytor och mandat","kalla":{"tabell":"zeus_workspaces","kolumner":["mandate"]},"kommandobryggan":{"vy":"Projekt","falt":"arbetsyta.mandat"},"angra":true,"status":"i_drift","sites":"byggd"},{"id":"arbetsyta.status","omrade":"nödstopp och paus per arbetsyta","kalla":{"tabell":"zeus_workspaces","kolumner":["status"]},"kommandobryggan":{"vy":"Projekt","falt":"arbetsyta.status"},"angra":true,"status":"i_drift","sites":"byggd","anmarkning":"pausad = arbetsytan pausad; växeln och claim vägrar."},{"id":"arbetsyta.test","omrade":"arbetsytor och mandat","kalla":{"tabell":"zeus_workspaces","kolumner":["is_test"]},"kommandobryggan":{"vy":"Projekt","falt":"arbetsyta.test"},"angra":true,"status":"i_drift","sites":"byggd"},{"id":"arbetsyta.budget","omrade":"budgetar","kalla":{"tabell":"zeus_workspaces","kolumner":["monthly_budget_sek"]},"kommandobryggan":{"vy":"Projekt","falt":"arbetsyta.budget"},"angra":true,"status":"i_drift","sites":"byggd"},{"id":"arbetsyta.leverantorer","omrade":"nycklar och tillåtna leverantörer","kalla":{"tabell":"zeus_workspaces","kolumner":["tillatna_leverantorer"]},"kommandobryggan":{"vy":"Nycklar","falt":"arbetsyta.leverantorer"},"angra":true,"status":"migration 038","sites":"byggd"},{"id":"arbetsyta.vaxel","omrade":"nycklar och tillåtna leverantörer","kalla":{"tabell":"zeus_workspaces","kolumner":["vaxel_pa"]},"kommandobryggan":{"vy":"Växeln","falt":"arbetsyta.vaxel"},"angra":true,"status":"migration 038","sites":"byggd","anmarkning":"Ersätter konstanten TILLATNA_ARBETSYTOR i växeln. Den tunna versionen: bara zeus."},{"id":"nycklar","omrade":"nycklar och tillåtna leverantörer","kalla":{"rpc":"zeus_save_workspace_secret","tabell":"zeus_secrets"},"kommandobryggan":{"vy":"Nycklar","falt":"nycklar"},"angra":false,"status":"i_drift","sites":"byggd","anmarkning":"Skrivbar men aldrig läsbar. Ångras inte: det gamla värdet sparas aldrig. Inaktivera i stället. Loggas i nyckelsidans audit."},{"id":"leverantor.aktiv","omrade":"nycklar och tillåtna leverantörer","kalla":{"tabell":"zeus_providers","kolumner":["aktiv"]},"kommandobryggan":{"vy":"Växeln","falt":"leverantor.aktiv"},"angra":true,"status":"migration 038","sites":"byggd","anmarkning":"Stänger leverantören i alla arbetsytor."},{"id":"leverantor.personuppgifter","omrade":"nycklar och tillåtna leverantörer","kalla":{"tabell":"zeus_providers","kolumner":["personuppgifter_ok"]},"kommandobryggan":{"vy":"Nycklar","falt":"leverantor.personuppgifter"},"angra":true,"status":"migration 038","sites":"byggd"},{"id":"leverantor.beskrivning","omrade":"nycklar och tillåtna leverantörer","kalla":{"tabell":"zeus_providers","kolumner":["namn","anteckning"]},"kommandobryggan":{"vy":"Nycklar","falt":"leverantor.beskrivning"},"angra":true,"status":"migration 038","sites":"byggd"},{"id":"routning","omrade":"routningstabell och modellåsningar","kalla":{"tabell":"zeus_routing","kolumner":["klass","ordning","provider","model","verktyg"]},"kommandobryggan":{"vy":"Växeln","falt":"routning"},"angra":true,"status":"i_drift","sites":"byggd","anmarkning":"verktyg finns när 038 körts. Rekommendationens knapp: zeus_routing_satt_forst."},{"id":"modellas","omrade":"routningstabell och modellåsningar","kalla":{"tabell":"zeus_model_locks","kolumner":["workspace_id","klass","provider","model","orsak","giltig_till"]},"kommandobryggan":{"vy":"Växeln","falt":"modellas"},"angra":true,"status":"i_drift","sites":"byggd","anmarkning":"orsak och giltig_till finns när 038 körts."},{"id":"priser","omrade":"routningstabell och modellåsningar","kalla":{"tabell":"zeus_model_prices","kolumner":["tier","sek_per_mtok_in","sek_per_mtok_out","sek_per_mtok_cache_las","sek_per_mtok_cache_skriv","lang_kontext_troskel","lang_kontext_faktor","aktiv","kalla","kontrollerad_den"]},"kommandobryggan":{"vy":"Växeln","falt":"priser"},"angra":true,"status":"i_drift","sites":"byggd","anmarkning":"Cache- och långa-underlag-kolumnerna finns när 038 körts."},{"id":"prisandringar","omrade":"routningstabell och modellåsningar","kalla":{"tabell":"zeus_model_price_schedule","kolumner":["giltig_fran","sek_per_mtok_in","sek_per_mtok_out","sek_per_mtok_cache_las","kalla"]},"kommandobryggan":{"vy":"Växeln","falt":"prisandringar"},"angra":true,"status":"migration 038","sites":"byggd"},{"id":"klasser","omrade":"uppgiftsklasser och token-tak","kalla":{"tabell":"zeus_klasser","kolumner":["beskrivning","max_tokens_tak","aktiv"]},"kommandobryggan":{"vy":"Växeln","falt":"klasser"},"angra":true,"status":"migration 038","sites":"byggd"},{"id":"nodstopp","omrade":"nödstopp och paus per arbetsyta","kalla":{"tabell":"zeus_installningar","nyckel":"nodstopp"},"kommandobryggan":{"vy":"Översikt","falt":"nodstopp"},"angra":true,"status":"migration 038","sites":"byggd","anmarkning":"Växeln vägrar allt. Exekveraren läser samma värde i steg 5."},{"id":"kaskad.underkannanden_fore_topp","omrade":"kaskadens trösklar","kalla":{"tabell":"zeus_installningar","nyckel":"kaskad.underkannanden_fore_topp"},"kommandobryggan":{"vy":"Växeln","falt":"kaskad.underkannanden_fore_topp"},"angra":true,"status":"migration 038","sites":"byggd"},{"id":"vaxel.max_forsok","omrade":"kaskadens trösklar","kalla":{"tabell":"zeus_installningar","nyckel":"vaxel.max_forsok"},"kommandobryggan":{"vy":"Växeln","falt":"vaxel.max_forsok"},"angra":true,"status":"migration 038","sites":"byggd"},{"id":"vaxel.timeout_s","omrade":"kaskadens trösklar","kalla":{"tabell":"zeus_installningar","nyckel":"vaxel.timeout_s"},"kommandobryggan":{"vy":"Växeln","falt":"vaxel.timeout_s"},"angra":true,"status":"migration 038","sites":"byggd"},{"id":"modellas.max_dagar","omrade":"routningstabell och modellåsningar","kalla":{"tabell":"zeus_installningar","nyckel":"modellas.max_dagar"},"kommandobryggan":{"vy":"Växeln","falt":"modellas.max_dagar"},"angra":true,"status":"migration 038","sites":"byggd"},{"id":"rekommendation.min_godkanda","omrade":"kaskadens trösklar","kalla":{"tabell":"zeus_installningar","nyckel":"rekommendation.min_godkanda"},"kommandobryggan":{"vy":"Växeln","falt":"rekommendation.min_godkanda"},"angra":true,"status":"migration 038","sites":"byggd"},{"id":"rekommendation.dagar","omrade":"kaskadens trösklar","kalla":{"tabell":"zeus_installningar","nyckel":"rekommendation.dagar"},"kommandobryggan":{"vy":"Växeln","falt":"rekommendation.dagar"},"angra":true,"status":"migration 038","sites":"byggd"},{"id":"leverantor.gemini_vertex_eu.region","omrade":"nycklar och tillåtna leverantörer","kalla":{"tabell":"zeus_installningar","nyckel":"leverantor.gemini_vertex_eu.region"},"kommandobryggan":{"vy":"Nycklar","falt":"leverantor.gemini_vertex_eu.region"},"angra":true,"status":"migration 038","sites":"byggd"},{"id":"nyckel.rotera_efter_dagar","omrade":"nycklar och tillåtna leverantörer","kalla":{"tabell":"zeus_installningar","nyckel":"nyckel.rotera_efter_dagar"},"kommandobryggan":{"vy":"Nycklar","falt":"nyckel.rotera_efter_dagar"},"angra":true,"status":"migration 038","sites":"byggd"},{"id":"scheman","omrade":"scheman","kalla":{"tabell":"agent_schedules","kolumner":["name","goal","run_at","run_dow","run_dom","enabled","budget_gated","requires_capability","workspace_id"]},"kommandobryggan":{"vy":"Schema","falt":"scheman"},"angra":true,"status":"i_drift","sites":"byggd","anmarkning":"Spärr och ändringslogg när 038 körts."},{"id":"beslutskon","omrade":"beslutskön","kalla":{"tabell":"board_decisions"},"kommandobryggan":{"vy":"Beslut","falt":"beslutskon"},"angra":false,"status":"i_drift","sites":"byggd","anmarkning":"Beslut fattas här; agenter lägger förslag. Ett beslut ångras med ett nytt beslut."}];
+const PROVIDER_CONTRACT={"description":"Leverantörer i växeln (spec 0.8). Samma id:n i zeus_providers (migration 038), i nyckelsidans kontrakt och i routningen. kan_anropas_av_vaxeln = det finns kod för leverantören i Edge Functionen; övriga hoppas över och loggas.","leverantorer":[{"id":"anthropic","namn":"Anthropic (Claude)","api":"anthropic_messages","region":"us","nyckelformat":"api_nyckel","personuppgifter_ok":true,"kan_anropas_av_vaxeln":true},{"id":"openai","namn":"OpenAI (GPT)","api":"openai_chat","region":"us","nyckelformat":"api_nyckel","personuppgifter_ok":true,"kan_anropas_av_vaxeln":false},{"id":"gemini_aistudio","namn":"Google Gemini (AI Studio)","api":"gemini","region":"global","nyckelformat":"api_nyckel","personuppgifter_ok":false,"kan_anropas_av_vaxeln":false},{"id":"gemini_vertex_eu","namn":"Google Gemini (Vertex AI, EU)","api":"vertex_gemini","region":"eu","nyckelformat":"servicekonto_json","personuppgifter_ok":true,"kan_anropas_av_vaxeln":false},{"id":"moonshot","namn":"Moonshot (Kimi K3)","api":"openai_chat","region":"cn","nyckelformat":"api_nyckel","personuppgifter_ok":false,"kan_anropas_av_vaxeln":false},{"id":"deepinfra","namn":"DeepInfra (Kimi K3)","api":"openai_chat","region":"us","nyckelformat":"api_nyckel","personuppgifter_ok":false,"kan_anropas_av_vaxeln":false},{"id":"nebius","namn":"Nebius Token Factory (Kimi K3, EU)","api":"openai_chat","region":"eu","nyckelformat":"api_nyckel","personuppgifter_ok":false,"kan_anropas_av_vaxeln":false},{"id":"jev","namn":"Jev (TypeSafe AI)","api":"jev","region":"okand","nyckelformat":"api_nyckel","personuppgifter_ok":false,"kan_anropas_av_vaxeln":false}],"ovriga_nyckeltyper":["composio","stripe","github","supabase","other"],"servicekonto_json":{"galler":"gemini_vertex_eu","kravda_falt":["type","project_id","client_email","private_key","private_key_id"],"type":"service_account","last4":"de fyra sista tecknen i private_key_id","region":"inställningen leverantor.gemini_vertex_eu.region (zeus_installningar), inte en del av nyckeln"},"standard_tillatna":{"zeus":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius"],"refraim":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius"],"mingle":["anthropic","openai","gemini_vertex_eu"],"aurefold":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius"]}};
+const THIN_TABLES={
+  zeus_workspaces:()=>sb.from("zeus_workspaces"),zeus_workspace_oversikt:()=>sb.from("zeus_workspace_oversikt"),
+  zeus_providers:()=>sb.from("zeus_providers"),zeus_routing:()=>sb.from("zeus_routing"),
+  zeus_model_locks:()=>sb.from("zeus_model_locks"),zeus_model_prices:()=>sb.from("zeus_model_prices"),
+  zeus_model_price_schedule:()=>sb.from("zeus_model_price_schedule"),zeus_klasser:()=>sb.from("zeus_klasser"),
+  zeus_installningar:()=>sb.from("zeus_installningar"),zeus_installning_logg:()=>sb.from("zeus_installning_logg"),
+  zeus_vaxel_statistik:()=>sb.from("zeus_vaxel_statistik"),zeus_vaxel_log:()=>sb.from("zeus_vaxel_log"),
+  zeus_vaxel_rekommendation:()=>sb.from("zeus_vaxel_rekommendation"),zeus_model_prices_idag:()=>sb.from("zeus_model_prices_idag"),
+  zeus_modell_godkannande:()=>sb.from("zeus_modell_godkannande"),agent_schedules:()=>sb.from("agent_schedules"),
+  zeus_bygguppdrag:()=>sb.from("zeus_bygguppdrag")
+};
+const THIN_PK={zeus_workspaces:['id'],zeus_providers:['id'],zeus_routing:['id'],zeus_model_locks:['id'],zeus_model_prices:['provider','model'],zeus_model_price_schedule:['provider','model','giltig_fran'],zeus_klasser:['klass'],zeus_installningar:['nyckel'],agent_schedules:['id']};
+const FIELD_LABELS={name:'Namn',purpose:'Syfte',phase:'Fas',repo_url:'GitHub-adress',database_ref:'Databasreferens',site_url:'Webbadress',rules:'Regler',mandate:'Mandat',status:'Status',is_test:'Testarbetsyta',monthly_budget_sek:'Månadsbudget (kr)',tillatna_leverantorer:'Tillåtna leverantörer',vaxel_pa:'Växeln aktiverad',aktiv:'Aktiv',personuppgifter_ok:'Personuppgifter tillåtna',namn:'Namn',anteckning:'Anteckning',klass:'Uppgiftsklass',ordning:'Ordning',provider:'Leverantör',model:'Modell-id',verktyg:'Tillåtna verktyg',orsak:'Orsak till lås',giltig_till:'Gäller till (datum och tid)',tier:'Nivå',sek_per_mtok_in:'Inmatning: kr / miljon tokens',sek_per_mtok_out:'Svar: kr / miljon tokens',sek_per_mtok_cache_las:'Cacheläsning: kr / miljon tokens',sek_per_mtok_cache_skriv:'Cacheskrivning: kr / miljon tokens',lang_kontext_troskel:'Tröskel för långt underlag',lang_kontext_faktor:'Prisfaktor för långt underlag',kalla:'Priskälla',kontrollerad_den:'Pris kontrollerat datum',giltig_fran:'Gäller från (datum och tid)',beskrivning:'Beskrivning',max_tokens_tak:'Token-tak',varde:'Värde',goal:'Uppdrag',run_at:'Tid (Europe/Stockholm)',run_dow:'Veckodag (0–6, tomt = varje dag)',run_dom:'Dag i månaden (1–31, tomt = varje dag)',enabled:'Aktivt',budget_gated:'Budgetvillkor',requires_capability:'Krävd worker-förmåga',workspace_id:'Arbetsyta'};
+const SCHEDULE_FIELDS={name:{type:'string'},goal:{type:'string'},run_at:{type:'string'},run_dow:{type:['integer','null']},run_dom:{type:['integer','null']},enabled:{type:'boolean'},budget_gated:{type:'boolean'},requires_capability:{type:['string','null']},workspace_id:{type:'string'}};
+let thinReady=false,thinLoading=false,thinGeneration=0,thinLoaded=false,thinDirty=false,thinData={},thinWorkspace=null,buildPending=null;
+const thinActions=new Map();let thinActionId=0;
+function thinMessage(s){$("thinMessage").textContent=s;}
+function thinAction(fn,label,disabled=false){const id=String(++thinActionId);thinActions.set(id,fn);return `<button type="button" data-thin-action="${id}" ${disabled?'disabled':''}>${esc(label)}</button>`;}
+function resetThin(){++thinGeneration;thinReady=false;thinLoaded=false;thinDirty=false;thinWorkspace=null;thinData={};thinActions.clear();buildPending=null;ZEUS_WORKSPACE_ID=null;$("buildSend").disabled=true;["thinProjectSummary","thinStats","thinCalls","thinRecommendations","thinAudit","thinApproved","thinPricesToday","buildList"].forEach(id=>{$(id).innerHTML='';});document.querySelectorAll('.setting-body').forEach(n=>{n.innerHTML='Väntar på inloggning.';});}
+function thinTable(headers,rows){return rows.length?'<div class="table-scroll"><table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="muted">Inga registrerade data.</p>';}
+function thinMoney(v){return v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('sv-SE',{minimumFractionDigits:2,maximumFractionDigits:4})+' kr';}
+function rowScope(table,row){return table==='zeus_workspaces'||table==='zeus_workspace_oversikt'?row.id===thinWorkspace?.id:['zeus_model_locks','agent_schedules','zeus_vaxel_statistik','zeus_vaxel_log'].includes(table)?row.workspace_id===thinWorkspace?.id:true;}
+async function thinRead(table){
+  let q=THIN_TABLES[table]().select('*');
+  if(['zeus_workspaces','zeus_workspace_oversikt'].includes(table))q=q.eq('slug','zeus');
+  if(['zeus_model_locks','agent_schedules','zeus_vaxel_statistik','zeus_vaxel_log'].includes(table))q=q.eq('workspace_id',thinWorkspace.id);
+  if(['zeus_installning_logg','zeus_vaxel_log','zeus_bygguppdrag'].includes(table))q=q.order('created_at',{ascending:false}).limit(100);
+  const {data,error}=await q;
+  if(error||!Array.isArray(data))return {rows:[],error:true};
+  if(VIEW_SCHEMAS[table]&&data.some(row=>!schemaCheck(VIEW_SCHEMAS[table],row)))return {rows:[],error:true};
+  return {rows:data.filter(r=>rowScope(table,r)),error:false};
+}
+async function loadThin(force=false){
+  if(thinLoading||thinLoaded&&!force)return;
+  if(force&&thinDirty&&!confirm('Uppdatera och kasta osparade inställningar?'))return;
+  thinLoading=true;const generation=thinGeneration;
+  try{
+    const version=await sb.rpc("zeus_contract_version");
+    if(generation!==thinGeneration)return;
+    const v=version.data;
+    thinReady=!version.error&&schemaCheck(RPC_SCHEMAS['zeus_contract_version.response.schema'],v)&&['nycklar','arbetsytor','vaxel','installningar'].every(k=>v[k]===2);
+    const ws=await sb.from("zeus_workspaces").select('*').eq('slug','zeus').maybeSingle();
+    if(generation!==thinGeneration)return;
+    if(ws.error||!ws.data||!KEY_UUID.test(ws.data.id))throw new Error('workspace');
+    thinWorkspace=ws.data;
+    const tables=Object.keys(THIN_TABLES).filter(t=>t!=='zeus_workspaces');
+    const result=await Promise.all(tables.map(async t=>[t,await thinRead(t)]));
+    if(generation!==thinGeneration)return;
+    thinData=Object.fromEntries(result);thinData.zeus_workspaces={rows:[thinWorkspace],error:thinReady&&!schemaCheck(VIEW_SCHEMAS.zeus_workspaces,thinWorkspace)};
+    thinLoaded=true;thinDirty=false;thinActions.clear();
+    $("thinBackend").textContent=thinReady?'Kontrakt v2 tillgängligt. Ändringar görs med din ägarinloggning och loggas av databasen.':'Väntar på godkänd driftsättning av migration 036/038. Tillgängliga data visas; redigering, bygguppdrag och Ångra är avstängda.';
+    $("buildSend").disabled=!thinReady;
+    renderThin();
+  }catch{
+    if(generation!==thinGeneration)return;
+    thinReady=false;$("buildSend").disabled=true;$("thinBackend").textContent='Data kunde inte verifieras. Uppdatera vyerna. Inget sparande är aktiverat.';
+  }finally{thinLoading=false;}
+}
+function fieldSchema(table,column,row){
+  if(table==='zeus_installningar'&&column==='varde')return {type:row.typ==='bool'?'boolean':row.typ==='heltal'?'integer':'string',minimum:row.min==null?undefined:Number(row.min),maximum:row.max==null?undefined:Number(row.max),pattern:row.monster||undefined};
+  return VIEW_SCHEMAS[table]?.properties[column]||SCHEDULE_FIELDS[column]||{type:'string'};
+}
+function fieldHtml(table,col,row){
+  const schema=fieldSchema(table,col,row),value=row[col],types=Array.isArray(schema.type)?schema.type:[schema.type];
+  const nullable=types.includes('null'),label=FIELD_LABELS[col]||col,attr=`name="${esc(col)}" data-column="${esc(col)}" ${!thinReady?'disabled':''}`;
+  let input;
+  if(col==='workspace_id')input=`<input ${attr} value="${esc(thinWorkspace.id)}" readonly>`;
+  else if(schema.enum)input=`<select ${attr}>${schema.enum.map(x=>`<option value="${esc(x??'')}" ${x===value?'selected':''}>${esc(x??'Alla klasser')}</option>`).join('')}</select>`;
+  else if(types.includes('boolean'))input=`<select ${attr}><option value="true" ${value===true?'selected':''}>Ja</option><option value="false" ${value===false?'selected':''}>Nej</option></select>`;
+  else if(types.includes('array')&&schema.items?.enum)input=`<select ${attr} multiple size="${Math.min(schema.items.enum.length,7)}">${schema.items.enum.map(x=>`<option value="${esc(x)}" ${(value||[]).includes(x)?'selected':''}>${esc(KEY_PROVIDERS[x]||x)}</option>`).join('')}</select><small>Välj en eller flera.</small>`;
+  else if(types.includes('integer')||types.includes('number'))input=`<input ${attr} type="number" step="${types.includes('integer')?'1':'any'}" value="${esc(value??'')}" ${schema.minimum!==undefined?`min="${schema.minimum}"`:''} ${schema.maximum!==undefined?`max="${schema.maximum}"`:''}>`;
+  else input=`<textarea ${attr} rows="${['rules','purpose','goal','beskrivning'].includes(col)?3:1}">${esc(value??'')}</textarea>`;
+  return `<label>${esc(label)}${input}${nullable?'<small>Tomt = inget värde.</small>':''}</label>`;
+}
+function fieldValue(table,col,row,node){
+  const schema=fieldSchema(table,col,row),types=Array.isArray(schema.type)?schema.type:[schema.type],s=node.value.trim();
+  let value;
+  if(schema.enum)value=s===''&&schema.enum.includes(null)?null:s;
+  else if(types.includes('array'))value=[...node.selectedOptions].map(x=>x.value);
+  else if(types.includes('boolean'))value=s==='true';
+  else if(s===''&&types.includes('null'))value=null;
+  else if(types.includes('integer')||types.includes('number')){if(s==='')throw new Error('Fyll i '+(FIELD_LABELS[col]||col));value=Number(s);}
+  else value=node.value;
+  if(!schemaCheck(schema,value))throw new Error('Kontrollera '+(FIELD_LABELS[col]||col));
+  return value;
+}
+function pkFilter(q,table,row){for(const k of THIN_PK[table]||[])q=q.eq(k,row[k]);return q;}
+function settingForm(item,row,create=false){
+  const table=item.kalla.tabell;
+  const columns=item.kalla.nyckel?['varde']:item.kalla.kolumner;
+  const fields=create?[...new Set([...(THIN_PK[table]||[]).filter(k=>k!=='id'),...columns])]:columns;
+  const title=table==='zeus_workspaces'?'zeus/elpris':row.klass||row.nyckel||[row.provider,row.model].filter(Boolean).join(' / ')||row.namn||row.name||row.id||'Ny rad';
+  return `<form class="setting-form" data-thin-form="${esc(item.id)}" data-row-id="${esc(create?'new':row.id||JSON.stringify((THIN_PK[table]||[]).map(k=>row[k])))}"><b>${esc(create?'Lägg till':title)}</b>${fields.map(col=>fieldHtml(table,col,row)).join('')}<button type="submit" ${!thinReady?'disabled':''}>${item.id==='modellas'?'Besluta och spara lås':'Spara ändring'}</button>${!create&&table==='zeus_model_locks'?thinAction(()=>removeLock(row),'Ta bort modellåset',!thinReady):''}<span role="status" class="setting-result"></span></form>`;
+}
+function renderSettings(){
+  for(const item of SETTING_REGISTRY){
+    if(['nycklar','beslutskon'].includes(item.id))continue;
+    const el=document.getElementById('setting-'+item.id);if(!el)continue;
+    const table=item.kalla.tabell,result=thinData[table];
+    if(!result||result.error){el.innerHTML='<p class="muted">Väntar på kontrakt v2 / databaskoppling. Kan inte redigeras.</p>';continue;}
+    const rows=result.rows.filter(r=>!item.kalla.nyckel||r.nyckel===item.kalla.nyckel);
+    el.innerHTML=rows.map(r=>settingForm(item,r)).join('')||'<p class="muted">Ingen inställning registrerad.</p>';
+    if(['zeus_model_locks','zeus_routing','zeus_model_price_schedule','agent_schedules'].includes(table)){
+      const fresh={workspace_id:thinWorkspace.id};
+      el.innerHTML+=`<details><summary>Lägg till</summary>${settingForm(item,fresh,true)}</details>`;
+    }
+    el.querySelectorAll('form').forEach(form=>{
+      const id=form.dataset.rowId;const row=id==='new'?{workspace_id:thinWorkspace.id}:rows.find(r=>(r.id||JSON.stringify((THIN_PK[table]||[]).map(k=>r[k])))===id);
+      form.oninput=()=>{thinDirty=true;};form.onsubmit=e=>{e.preventDefault();saveSetting(form,item,row,id==='new');};
+    });
+  }
+}
+async function saveSetting(form,item,row,create){
+  if(!thinReady||form.dataset.busy)return;
+  const table=item.kalla.tabell,button=form.querySelector('button[type="submit"]'),message=form.querySelector('.setting-result');
+  const generation=thinGeneration;
+  try{
+    if(!rowScope(table,row))throw new Error('Endast zeus/elpris är öppet för ändring.');
+    const patch={};for(const node of form.querySelectorAll('[data-column]'))patch[node.dataset.column]=fieldValue(table,node.dataset.column,row,node);
+    if(table==='zeus_model_locks'){
+      const until=new Date(patch.giltig_till).getTime(),now=Date.now();
+      if(!Number.isFinite(until)||until<=now||until>now+30*86400000)throw new Error('Välj en sluttid inom 30 dagar, enligt Tobias beslut.');
+      if(!patch.orsak?.trim())throw new Error('Ange orsaken till ditt modellås.');
+    }
+    if(table==='zeus_installningar'&&row.nyckel==='modellas.max_dagar'&&patch.varde>30)throw new Error('Spec 0.9 tillåter högst 30 dagar.');
+    if(table==='agent_schedules')patch.workspace_id=thinWorkspace.id;
+    if(create&&['zeus_model_locks','zeus_routing','agent_schedules'].includes(table))patch.id=crypto.randomUUID();
+    form.dataset.busy='true';button.disabled=true;message.textContent='Sparar…';
+    let q=create?THIN_TABLES[table]().insert(patch):pkFilter(THIN_TABLES[table]().update(patch),table,row);
+    if(!create){
+      if(row.updated_at)q=q.eq('updated_at',row.updated_at);
+      else for(const col of Object.keys(patch))if(row[col]===null)q=q.is(col,null);else if(typeof row[col]!=='object'&&row[col]!==undefined)q=q.eq(col,row[col]);
+    }
+    const result=await q.select('*');
+    if(generation!==thinGeneration)return;
+    if(result.error){message.textContent='Databasen avvisade ändringen. Ingen bekräftelse. Uppdatera och kontrollera loggen.';return;}
+    if(!result.data?.length){message.textContent='Raden har ändrats eller åtkomst saknas. Uppdatera före nytt försök.';return;}
+    thinDirty=false;message.textContent='Sparad och loggad. Ångra finns i ändringsloggen.';
+    Object.assign(row,result.data[0]);await refreshThinAudit(generation);await loadKeys(true);
+  }catch(e){if(generation===thinGeneration)message.textContent=e.message||'Kunde inte bekräfta ändringen.';}
+  finally{if(generation===thinGeneration){delete form.dataset.busy;button.disabled=!thinReady;}}
+}
+function renderThin(){
+  const ws=thinData.zeus_workspace_oversikt;
+  $("thinProjectSummary").innerHTML=ws?.error?'Projektets kostnadsdata kan inte hämtas.':thinTable(['Arbetsyta','Syfte','Fas','Budget','Kostnad denna månad','Kvar','Aktiva uppdrag'],(ws?.rows||[]).map(r=>[esc(r.name),esc(r.purpose),esc(r.phase),thinMoney(r.monthly_budget_sek),thinMoney(r.manadens_kostnad_sek),thinMoney(r.kvar_sek),esc(r.aktiva_uppdrag)]));
+  const stats=thinData.zeus_vaxel_statistik;
+  $("thinStats").innerHTML=stats.error?'Statistik kunde inte hämtas.':thinTable(['Klass','Leverantör / modell','Anrop','Godkända','Underkända','Kostnad','Kr / godkänt resultat'],stats.rows.map(r=>[esc(r.klass),esc(r.provider+' / '+r.model),esc(r.anrop),esc(r.godkanda),esc(r.underkanda),thinMoney(r.kostnad_sek),r.godkanda>0?thinMoney(r.kostnad_per_godkant_sek):'Saknar godkända resultat']));
+  const calls=thinData.zeus_vaxel_log;
+  $("thinCalls").innerHTML=calls.error?'Anropslogg v2 väntar på migration / anslutning.':thinTable(['Tid','Klass / modell','Tokens in / ut','Kostnad','Resultat','Promptversion','Trace-id'],calls.rows.map(r=>[esc(r.created_at),esc(r.klass+' / '+r.provider+' / '+r.model),esc((r.tokens_in??'—')+' / '+(r.tokens_out??'—')),thinMoney(r.kostnad_sek),esc(r.status)+' · '+esc(r.godkand===null?'ej bedömd':r.godkand?'godkänd':'underkänd')+(r.fel?'<br>'+esc(r.fel):''),esc(r.prompt_version||'—'),esc(r.trace_id||'—')]));
+  const rec=thinData.zeus_vaxel_rekommendation;
+  $("thinRecommendations").innerHTML=rec.error?'Rekommendationer väntar på kontrakt v2.':rec.rows.length?thinTable(['Klass','Nuvarande','Rekommenderad','Kr / godkänt','Underlag','Ditt val'],rec.rows.map(r=>[esc(r.klass),esc(r.nuvarande_model)+'<br>'+thinMoney(r.nuvarande_kostnad_per_godkant_sek),esc(r.rekommenderad_provider+' / '+r.rekommenderad_model),thinMoney(r.rekommenderad_kostnad_per_godkant_sek),esc(r.underlag_godkanda)+' godkända',thinAction(()=>applyRecommendation(r),'Använd billigare godkänd modell',!thinReady||!thinWorkspace.tillatna_leverantorer?.includes(r.rekommenderad_provider)||r.underlag_godkanda<1)])):'Inga billigare godkända modeller med tillräckligt underlag. Ingen modell utses till gratis för att den saknar godkända resultat.';
+  $("thinApproved").innerHTML=thinData.zeus_modell_godkannande.error?'Godkännanden kunde inte hämtas.':thinTable(['Klass','Modell','Godkänd'],thinData.zeus_modell_godkannande.rows.map(r=>[esc(r.klass),esc(r.provider+' / '+r.model),esc(r.godkand?'Ja':'Nej')]));
+  $("thinPricesToday").innerHTML=thinData.zeus_model_prices_idag.error?'Dagens priser kunde inte hämtas.':thinTable(['Modell','In / ut per miljon tokens'],thinData.zeus_model_prices_idag.rows.map(r=>[esc(r.provider+' / '+r.model),thinMoney(r.sek_per_mtok_in)+' / '+thinMoney(r.sek_per_mtok_out)]));
+  renderSettings();renderThinAudit();renderBuildList();
+}
+async function applyRecommendation(r){
+  if(!thinReady||!thinWorkspace.tillatna_leverantorer?.includes(r.rekommenderad_provider))return;
+  const generation=thinGeneration;
+  const {data,error}=await sb.rpc("zeus_routing_satt_forst",{p_klass:r.klass,p_provider:r.rekommenderad_provider,p_model:r.rekommenderad_model});
+  if(generation!==thinGeneration)return;
+  if(error||!schemaCheck(RPC_SCHEMAS['zeus_routing_satt_forst.response.schema'],data)){thinMessage('Bytet kunde inte bekräftas. Uppdatera och kontrollera ändringsloggen före nytt försök.');return;}
+  thinMessage('Routningen ändrad av dig. Databasen loggar ändringen; provuppgifterna ska köras på servern.');await loadThin(true);
+}
+async function removeLock(row){
+  if(!thinReady||!rowScope('zeus_model_locks',row)||!confirm('Ta bort modellåset? Ändringen loggas och kan ångras.'))return;
+  const generation=thinGeneration;
+  const {data,error}=await sb.from("zeus_model_locks").delete().eq('id',row.id).eq('workspace_id',thinWorkspace.id).eq('giltig_till',row.giltig_till).select('id');
+  if(generation!==thinGeneration)return;
+  thinMessage(error||!data?.length?'Låset kunde inte tas bort eller har ändrats. Uppdatera och kontrollera loggen.':'Modellåset borttaget av dig och loggat.');
+  await loadThin(true);
+}
+function auditInScope(r){const val=r.efter||r.fore||{};return r.tabell==='zeus_workspaces'?val.id===thinWorkspace.id:['zeus_model_locks','agent_schedules'].includes(r.tabell)?val.workspace_id===thinWorkspace.id:true;}
+function renderThinAudit(){
+  const data=thinData.zeus_installning_logg;
+  if(!data||data.error){$("thinAudit").innerHTML='Ändringslogg och Ångra väntar på migration 038 / anslutning.';return;}
+  const undone=new Set(data.rows.filter(r=>r.angrar).map(r=>r.angrar));
+  $("thinAudit").innerHTML=thinTable(['Vem / när','Inställning','Före → efter','Transaktion','Åtgärd'],data.rows.filter(auditInScope).map(r=>[esc(r.aktor)+'<br>'+esc(r.created_at),esc(r.tabell)+'<br>'+esc((r.andrade_falt||[]).join(', ')),`<details><summary>Visa ändring</summary><pre>${esc(JSON.stringify(r.fore,null,2))}</pre><pre>${esc(JSON.stringify(r.efter,null,2))}</pre></details>`,esc(r.transaktion),undone.has(r.id)?'Ångrad':thinAction(()=>undoSetting(r),'Ångra hela ändringen',!thinReady)]));
+}
+async function refreshThinAudit(generation=thinGeneration){const data=await thinRead('zeus_installning_logg');if(generation!==thinGeneration)return;thinData.zeus_installning_logg=data;renderThinAudit();}
+async function undoSetting(row){
+  if(!thinReady||!confirm('Ångra alla ändringar i transaktion '+row.transaktion+'? Databasen kontrollerar om något har ändrats sedan dess.'))return;
+  const generation=thinGeneration;
+  const {data,error}=await sb.rpc("zeus_installning_angra",{p_logg_id:row.id});
+  if(generation!==thinGeneration)return;
+  if(error||!schemaCheck(RPC_SCHEMAS['zeus_installning_angra.response.schema'],data)){thinMessage('Ångra avvisades eller kunde inte bekräftas. Ändringen kan redan vara ångrad eller ha ändrats igen. Uppdatera loggen.');await refreshThinAudit(generation);return;}
+  thinMessage('Ångrat: '+data.andringar+' ändringar i samma transaktion.');await loadThin(true);
+}
+function renderBuildList(){
+  const data=thinData.zeus_bygguppdrag;
+  $("buildList").innerHTML=data?.error?'Bygguppdrag väntar på migration 038.':thinTable(['Titel','Ansvarig','Status','GitHub'],(data?.rows||[]).map(r=>[esc(r.titel),esc(r.byggare),esc(r.status==='ny'?'Köat — väntar på serverfunktionen':r.status),safeGithub(r.github_url)?`<a href="${esc(r.github_url)}" target="_blank" rel="noopener">#${esc(r.github_nummer)}</a>`:'Inget ärende skapat än']));
+}
+function safeGithub(url){try{const u=new URL(url);return u.protocol==='https:'&&u.hostname==='github.com'&&/^\/Carneteg\/Project-Zeus\/issues\/\d+$/i.test(u.pathname);}catch{return false;}}
+$("thinRefresh").onclick=async()=>{await loadThin(true);await loadKeys(true);};
+$("buildSend").onclick=async()=>{
+  if(!thinReady||$("buildSend").disabled)return;
+  const p={p_byggare:$("buildOwner").value,p_titel:$("buildTitle").value.trim(),p_beskrivning:$("buildDescription").value.trim()};
+  const fingerprint=JSON.stringify(p);if(!buildPending||buildPending.fingerprint!==fingerprint)buildPending={fingerprint,id:crypto.randomUUID()};
+  const args={...p,p_request_id:buildPending.id};
+  if(!schemaCheck(RPC_SCHEMAS['zeus_bygguppdrag_skapa.args.schema'],args)){$("buildMessage").textContent='Fyll i titel och beskrivning enligt kontraktet.';return;}
+  $("buildSend").disabled=true;const generation=thinGeneration;
+  try{
+    const {data,error}=await sb.rpc("zeus_bygguppdrag_skapa",{p_byggare:args.p_byggare,p_titel:args.p_titel,p_beskrivning:args.p_beskrivning,p_request_id:args.p_request_id});
+    if(generation!==thinGeneration)return;
+    if(error||!schemaCheck(RPC_SCHEMAS['zeus_bygguppdrag_skapa.response.schema'],data))throw new Error();
+    $("buildMessage").textContent=data.status==='skapad'?'GitHub-ärendet är skapat.':data.status==='ny'?'Bygguppdraget är köat. Serverfunktionen för GitHub återstår; inget ärende har skapats än.':'Servern rapporterar fel. Kontrollera listan före nytt försök.';
+    thinData.zeus_bygguppdrag=await thinRead('zeus_bygguppdrag');if(generation===thinGeneration)renderBuildList();
+  }catch{if(generation===thinGeneration)$("buildMessage").textContent='Kunde inte bekräfta resultatet. Samma uppdrag använder samma request-id vid nytt försök; kontrollera listan först.';}
+  finally{if(generation===thinGeneration)$("buildSend").disabled=!thinReady;}
+};
+document.addEventListener('click',async e=>{
+  const button=e.target.closest('[data-thin-action]');if(!button||button.disabled)return;
+  const fn=thinActions.get(button.dataset.thinAction);if(!fn)return;
+  button.disabled=true;
+  try{await fn();}catch{thinMessage('Åtgärden kunde inte bekräftas. Uppdatera och kontrollera loggen.');}
+  finally{if(button.isConnected)button.disabled=!thinReady;}
+});
+// ---------- End thin v4 contract UI ----------
 
 // ---- Auth ----
 async function authRequest(buttonId, request, successMessage) {
@@ -540,11 +793,11 @@ async function boot() {
   $("app").classList.add("hidden");
   $("signout").classList.toggle("hidden", !session);
   $("who").textContent = session?.user.email || "";
-  if (!session) { closeDetail(); resetKeys(); return; }
+  if (!session) { closeDetail(); resetKeys(); resetThin(); return; }
   const access = await sb.rpc("is_admin");
   if (generation !== bootGeneration) return;
   if (access.error || access.data !== true) {
-    closeDetail(); resetKeys();
+    closeDetail(); resetKeys(); resetThin();
     $("login").classList.remove("hidden");
     $("loginmsg").textContent = "Kontot saknar administratörsåtkomst till Zeus.";
     return;
@@ -567,7 +820,7 @@ async function refreshAll() {
   try {
     const health = await sb.from("agent_workers").select("id").limit(1);
     if (health.error) throw health.error;
-    await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadReports(), loadAttention(), loadLive(), loadPortfolio(), loadKeys()]);
+    await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadReports(), loadAttention(), loadLive(), loadPortfolio(), loadKeys(), loadThin()]);
     $("syncStatus").textContent = "Senast hämtat " + new Date().toLocaleTimeString("sv-SE");
   } catch {
     $("syncStatus").textContent = "Anslutningsfel — visade data kan vara gamla";

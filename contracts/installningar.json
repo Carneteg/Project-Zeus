@@ -32,7 +32,7 @@
       },
       "angra": true,
       "status": "i_drift",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "arbetsyta.regler",
@@ -49,7 +49,7 @@
       },
       "angra": true,
       "status": "i_drift",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "arbetsyta.mandat",
@@ -66,7 +66,7 @@
       },
       "angra": true,
       "status": "i_drift",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "arbetsyta.status",
@@ -83,7 +83,7 @@
       },
       "angra": true,
       "status": "i_drift",
-      "sites": "att_bygga",
+      "sites": "byggd",
       "anmarkning": "pausad = arbetsytan pausad; växeln och claim vägrar."
     },
     {
@@ -101,7 +101,7 @@
       },
       "angra": true,
       "status": "i_drift",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "arbetsyta.budget",
@@ -118,7 +118,7 @@
       },
       "angra": true,
       "status": "i_drift",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "arbetsyta.leverantorer",
@@ -135,7 +135,7 @@
       },
       "angra": true,
       "status": "migration 038",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "arbetsyta.vaxel",
@@ -152,7 +152,7 @@
       },
       "angra": true,
       "status": "migration 038",
-      "sites": "att_bygga",
+      "sites": "byggd",
       "anmarkning": "Ersätter konstanten TILLATNA_ARBETSYTOR i växeln. Den tunna versionen: bara zeus."
     },
     {
@@ -168,7 +168,7 @@
       },
       "angra": false,
       "status": "i_drift",
-      "sites": "att_bygga",
+      "sites": "byggd",
       "anmarkning": "Skrivbar men aldrig läsbar. Ångras inte: det gamla värdet sparas aldrig. Inaktivera i stället. Loggas i nyckelsidans audit."
     },
     {
@@ -186,7 +186,7 @@
       },
       "angra": true,
       "status": "migration 038",
-      "sites": "att_bygga",
+      "sites": "byggd",
       "anmarkning": "Stänger leverantören i alla arbetsytor."
     },
     {
@@ -204,7 +204,7 @@
       },
       "angra": true,
       "status": "migration 038",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "leverantor.beskrivning",
@@ -222,7 +222,7 @@
       },
       "angra": true,
       "status": "migration 038",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "routning",
@@ -243,7 +243,7 @@
       },
       "angra": true,
       "status": "i_drift",
-      "sites": "att_bygga",
+      "sites": "byggd",
       "anmarkning": "verktyg finns när 038 körts. Rekommendationens knapp: zeus_routing_satt_forst."
     },
     {
@@ -266,7 +266,7 @@
       },
       "angra": true,
       "status": "i_drift",
-      "sites": "att_bygga",
+      "sites": "byggd",
       "anmarkning": "orsak och giltig_till finns när 038 körts."
     },
     {
@@ -293,7 +293,7 @@
       },
       "angra": true,
       "status": "i_drift",
-      "sites": "att_bygga",
+      "sites": "byggd",
       "anmarkning": "Cache- och långa-underlag-kolumnerna finns när 038 körts."
     },
     {
@@ -315,7 +315,7 @@
       },
       "angra": true,
       "status": "migration 038",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "klasser",
@@ -334,7 +334,7 @@
       },
       "angra": true,
       "status": "migration 038",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "nodstopp",
@@ -349,7 +349,7 @@
       },
       "angra": true,
       "status": "migration 038",
-      "sites": "att_bygga",
+      "sites": "byggd",
       "anmarkning": "Växeln vägrar allt. Exekveraren läser samma värde i steg 5."
     },
     {
@@ -365,7 +365,7 @@
       },
       "angra": true,
       "status": "migration 038",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "vaxel.max_forsok",
@@ -380,7 +380,7 @@
       },
       "angra": true,
       "status": "migration 038",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "vaxel.timeout_s",
@@ -395,7 +395,7 @@
       },
       "angra": true,
       "status": "migration 038",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "modellas.max_dagar",
@@ -410,7 +410,7 @@
       },
       "angra": true,
       "status": "migration 038",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "rekommendation.min_godkanda",
@@ -425,7 +425,7 @@
       },
       "angra": true,
       "status": "migration 038",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "rekommendation.dagar",
@@ -440,7 +440,7 @@
       },
       "angra": true,
       "status": "migration 038",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "leverantor.gemini_vertex_eu.region",
@@ -455,7 +455,7 @@
       },
       "angra": true,
       "status": "migration 038",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "nyckel.rotera_efter_dagar",
@@ -470,7 +470,7 @@
       },
       "angra": true,
       "status": "migration 038",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "scheman",
@@ -495,7 +495,7 @@
       },
       "angra": true,
       "status": "i_drift",
-      "sites": "att_bygga",
+      "sites": "byggd",
       "anmarkning": "Spärr och ändringslogg när 038 körts."
     },
     {
@@ -510,7 +510,7 @@
       },
       "angra": false,
       "status": "i_drift",
-      "sites": "att_bygga",
+      "sites": "byggd",
       "anmarkning": "Beslut fattas här; agenter lägger förslag. Ett beslut ångras med ett nytt beslut."
     }
   ],
