@@ -17,10 +17,10 @@ kan verifieras. Allt annat nedan är efterföljande.
 
 ## Väntar på dig (ligger också i beslutskön i admin)
 
-- [ ] **Stripe-läsnyckel A** `zeus-revenue-read` för Refraim
-  (`acct_1UGN2QJ3BfCmFQCa`), sandbox först. Elva Read-behörigheter, allt
-  annat None. Läggs i `.env` som `STRIPE_KEY_REFRAIM_MAIN`. Steg-för-steg
-  finns i kön.
+- [ ] **Stripe-läsnyckel A** — *inte nu.* Behövs först när styrelsen har en
+  produkt du godkänt och som ska ta betalt. Då: `zeus-revenue-read` för
+  Refraim (`acct_1UGN2QJ3BfCmFQCa`), sandbox först, elva Read-behörigheter,
+  i `.env` som `STRIPE_KEY_REFRAIM_MAIN`. Steg-för-steg finns i kön.
 - [ ] **Managed Payments-guiden** — gör ingenting än. Slutförs först när
   styrelsen lagt ett riktigt produktförslag och du godkänt det. Inga
   platshållarprodukter i live.
