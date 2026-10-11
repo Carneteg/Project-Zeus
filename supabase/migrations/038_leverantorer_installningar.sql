@@ -51,7 +51,7 @@ insert into zeus_providers (id, namn, api, region, nyckelformat, personuppgifter
   ('deepinfra', 'DeepInfra (Kimi K3)', 'openai_chat', 'us', 'api_nyckel', false,
    'OpenAI-format. Licensen för Kimi K3 tillåter drift här. Behandlar data i USA, inte EU; inget publicerat personuppgiftsbiträdesavtal (ADR-001, kontrollerat 2026-10-11).'),
   ('nebius', 'Nebius Token Factory (Kimi K3, EU)', 'openai_chat', 'eu', 'api_nyckel', false,
-   'OpenAI-format. EU-vägen för Kimi K3 (Tobias beslut 2026-10-11). Personuppgifter först när Zero Data Retention och en EU-region är bekräftade för kontot (ADR-001).'),
+   'OpenAI-format, https://api.tokenfactory.nebius.com/v1/. EU-vägen för Kimi K3 (Tobias beslut 2026-10-11). Slå på Zero Data Retention för organisationen innan opublicerat material skickas: annars sparas anropen (Finland) och får användas för att träna en hjälpmodell. Delad endpoint garanterar inte region; personuppgifter kräver dessutom en dedikerad EU-endpoint (ADR-001).'),
   ('jev', 'Jev (TypeSafe AI)', 'jev', 'okand', 'api_nyckel', false,
    'Beslutslagret är pausat enligt 0.2. Nyckeln kan sparas men växeln anropar inte Jev.');
 

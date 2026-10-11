@@ -177,11 +177,31 @@ Kontrollerat 2026-10-11 mot licenstexten på Hugging Face (`moonshotai/Kimi-K3`,
 
 Kontrakten tar bara in de id:n som Tobias har beslutat. `nebius` läggs till först efter hans klick.
 
+### Nebius som EU-väg för Kimi K3 (Tobias beslut 2026-10-11)
+
+Kontrollerat 2026-10-11 mot Nebius katalog, villkor, personuppgiftsbiträdesavtal och juridiska snabbguide.
+
+- **Modell och pris:** `moonshotai/Kimi-K3` på `https://api.tokenfactory.nebius.com/v1/` (OpenAI-format). 3 USD in och 15 USD ut per miljon tokens, inget cachepris, 1 miljon tokens kontext. Region eu-west2 (Frankrike). Inlagt i 038 som 33/165 kr.
+- **Licens:** katalogen anger "Kimi K3 License" och Moonshots policy för godtagbar användning. Nebius villkor (§2.7) gör modellens licens bindande för kunden. För oss gäller bara villkoret att följa lag, eftersom vi vidarebefordrar anrop och ligger långt under trösklarna. **Licensen är OK.** Nebius säger att de var partner från första dagen; ett skriftligt avtal med Moonshot är inte verifierat, men behövs inte för oss.
+- **Datalagring med standardinställningar:**
+  - Anrop och svar sparas för att snabba upp inferensen (speculative decoding) och lagras i Finland. Lagringstiden anges inte.
+  - Villkoren (§5.1) tillåter att innehållet används för att träna små hjälpmodeller för speculative decoding. Snabbguiden säger "not used to train", men villkoren går före.
+  - På delade endpoints är regionen "Global" och kan ändras utan förvarning.
+  - Underbiträden finns även i USA, och supporten har åtkomst från USA, Israel och Serbien.
+- **Zero Data Retention:** slås på för hela organisationen på kontosidan. Då sparas inte anrop och svar, och träningen av hjälpmodellen upphör. Metadata och observability-data sparas ändå.
+- **Personuppgiftsbiträdesavtal:** ingår i villkoren och kräver ingen separat underskrift. Standardavtalsklausuler (SCC) ingår och Nebius är certifierat under DPF. Motpart är Nebius B.V., med holländsk lag. Nebius anger ISO 27001, ISO 27701 och SOC 2 Type II.
+- **Slutsats för arbetsytorna:**
+  - Publikt material (zeus/elpris): OK på delad endpoint.
+  - Opublicerat material (refraim, aurefold): **bara med Zero Data Retention påslaget** för organisationen. Regionen garanteras inte på delad endpoint; i dag är den Frankrike.
+  - Personuppgifter: bara med Zero Data Retention, en dedikerad EU-endpoint (debiteras per GPU-timme; Kimi K3 kräver 8×B300 per replika, pris ej kontrollerat) och en konsekvensbedömning för supportåtkomst från länder utanför EES. Därför är `personuppgifter_ok` falskt för nebius i 038, och nebius är inte tillåten i mingle.
+- **Att göra för Tobias när Nebius-nyckeln skapas:** slå på Zero Data Retention för organisationen i Nebius innan nyckeln läggs in på nyckelsidan.
+
 ## Källor
 
 - Källkod i den klonade sandlådan (sökvägar ovan).
 - Säkerhetsrådgivningar: https://github.com/paperclipai/paperclip/security/advisories
 - The Hacker News, 2026-08-05: https://thehackernews.com/2026/08/paperclip-ai-flaws-let-attackers-run.html
 - Prissidor: Railway, Render, DigitalOcean och Supabase (hämtade 2026-10-11).
+- Nebius: https://tokenfactory.nebius.com/api/public/models_info, https://docs.nebius.com/legal/token-factory, https://docs.nebius.com/legal/dpa, https://docs.tokenfactory.nebius.com/legal/legal-quick-guide.md, https://docs.nebius.com/legal/sub-processors_tofa (hämtade 2026-10-11).
 - Stjärnhistorik: star-history.com och ossinsight.io. npm-nedladdningar: api.npmjs.org.
 - Kimi K3: https://huggingface.co/moonshotai/Kimi-K3/raw/main/LICENSE, https://deepinfra.com/moonshotai/Kimi-K3, https://deepinfra.com/privacy, https://docs.deepinfra.com/account/data-privacy, https://tokenfactory.nebius.com/model-catalog.md, https://docs.tokenfactory.nebius.com/legal/legal-quick-guide, https://platform.kimi.ai/docs/pricing/chat, https://platform.kimi.ai/docs/agreement/userprivacy (hämtade 2026-10-11).
