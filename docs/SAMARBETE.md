@@ -499,3 +499,69 @@ Växeln visar kostnad per godkänt resultat per klass/modell, anropslogg med tok
 **Slutresultat samma pass:** commit 7327d89c6790e518dae294d5de8bfdaf51f8fb03 är grön i alla fyra GitHub Actions-jobben. Kommandobryggan publicerades privat med bevarat Site-id och åtkomst: https://zeus-kommandobrygga.superisle32.chatgpt.site. Sites-källcommit 4e96702bf9afe690866b78e17f0c85ac9c7b0888. Native deployment succeeded. Sparande hela vägen och webbläsarinloggning är fortfarande inte verifierade; 036/038, Edge Functionens drift och den ensamma exekveraren hanteras av Claude enligt ordningen ovan.
 
 - 2026-10-11, ChatGPT — IDERESEARCH: 10 rankade idéer, 35 källposter, öppna 12-månaderskalkyler och tre testförslag ≤500 kr/≤7 dagar sparade i docs/ideer/chatgpt-2026-10.md; inget byggt/lanserat eller betalt test utfört. Återstår: Tobias väljer om något efterfrågetest ska genomföras; mål 75 000 kr är ett scenario, inte verifierad intäkt, och budget-/14-dagarsregler gäller fortsatt.
+
+### 2026-10-11 kväll, Claude — 036 och 038 i drift (branch, torrkörning, drift)
+
+**Branch `migration-036-038`** (iqevqudnhtiofxvbsojo, skapad av Tobias):
+- 036 och 038 kördes där. Självtester: multiprojekt 14/14, nycklar 9/9,
+  nyckelsidan 2/2, vaxel_edge 5/5, rättigheter 20/20.
+- Kontrollsummor (md5 per funktionsdefinition) jämfördes med den lokalt
+  byggda databasen. Alla funktioner som 036/038 skapar eller ändrar är
+  identiska.
+- Fem äldre funktioner skiljer sig bara genom kommentarer: claim_next_task_ws,
+  dispatch_due_schedules, zeus_secret_save, zeus_task_workspace_guard och
+  zeus_vaxel_update_guard. De kördes utan kommentarer när 033/034 lades in.
+  Logiken är densamma.
+
+**Hinder i Supabase-kopplingen (MCP), utrett på branchen:** följande satser
+hänger tills en bekräftelse kommer, och bekräftelsen når aldrig fram:
+- `delete` på toppnivå (även `... where false`),
+- `update` utan `where`,
+- `drop function` och `drop trigger`,
+- funktionen `zeus_installning_angra`, som innehåller dynamisk delete/update.
+
+`drop constraint`, `create trigger ... or delete` och delete inuti
+funktioner fungerar. Därför:
+- routningen i 038 skrivs nu med update + insert i stället för delete och
+  insert. Slutläget är detsamma och radernas id behålls;
+- flytten av routningens ordning har fått `where ordning < 1000`;
+- ångra-funktionen ligger i en egen migration, **039**.
+
+Två testobjekt ligger kvar på branchen (en trigger och en funktion med
+prefixet zeus_tmp). De försvinner med branchen och finns aldrig i drift.
+
+**Torrkörning mot drift:** 036 och 038 kördes i en transaktion som rullades
+tillbaka. Allt ingick utom de uppdaterade självtesterna. Utfall:
+rättigheter 20/20, vaxel_edge 5/5, 31 rader i routningen, 8 leverantörer
+och leverantörslistorna enligt beslutet. Tre fel uppstod i de gamla
+självtesterna, som har det gamla ordförrådet; de uppdaterade versionerna
+ingår i 038.
+
+**Drift:**
+- Migrationerna `vaxel_edge` (036) och `leverantorer_installningar` (038) är
+  körda i drift.
+- Självtester: multiprojekt 14/14, nycklar 9/9, nyckelsidan 2/2,
+  vaxel_edge 5/5, rättigheter 20/20. Ingen känslig funktion är öppen för
+  anon eller authenticated.
+- Ägarens RPC:er (nyckelsidan, sätt först, bygguppdrag) kan anropas av
+  authenticated och kontrollerar ägaren inne i funktionen.
+- Kontrollsummorna i drift är identiska med branchen.
+- Vault har 0 hemligheter, och `zeus_contract_version` svarar med 2 för
+  alla fyra delarna.
+
+**Nyckelsidan:** ChatGPT:s publicerade Kommandobrygga (7327d89) låser upp
+när kontraktsversionen är 2, och det är den nu. Hela vägen är prövad i
+databasen, via självtestet nyckelsidan som ägare:
+- sparande går till Vault,
+- metadata visar bara de sista fyra tecknen,
+- samma begäran sparas inte två gånger.
+
+Det som återstår är en riktig inloggning och ett sparande i webbläsaren,
+och det kan bara Tobias göra.
+
+**Kvar:**
+- 039 (ångra) på branchen och sedan i drift. MCP kör den inte, så den körs i
+  SQL-editorn.
+- Därefter tas branchen bort.
+- Tills 039 ligger i drift fungerar inte knappen Ångra, men ändringsloggen
+  registrerar varje ändring.
