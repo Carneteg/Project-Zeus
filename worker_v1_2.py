@@ -896,7 +896,7 @@ def print_settings_banner():
               f"  (AGENT_MODEL_RESEARCH)")
 
         for label, var in (
-            ("Modell för GUI-fria specialfall (AGENT_MODEL)", "AGENT_MODEL"),
+            ("Reservmodell (AGENT_MODEL)", "AGENT_MODEL"),
             ("Ansträngning (AGENT_EFFORT)", "AGENT_EFFORT"),
             ("Research-ansträngning (AGENT_EFFORT_RESEARCH)",
              "AGENT_EFFORT_RESEARCH"),
