@@ -4,6 +4,8 @@ Skribenten får nycklarna, aldrig talen. Varje fakta-post bär sitt värde,
 den färdiga visningstexten, enhet, källa, datum och metod. Granskaren i
 steg 3 jämför varje siffra på en färdig sida mot "display" här.
 """
+from datetime import date
+
 import calc
 
 SPOT_SOURCE = "Elpriset just nu (elprisetjustnu.se), spotpris exkl. moms"
@@ -23,6 +25,33 @@ def pct(value):
         return "–"
     sign = "+" if value > 0 else ("−" if value < 0 else "±")
     return f"{sign}{abs(value):.0f} %"
+
+
+WEEKDAYS = ("måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag", "söndag")
+MONTHS = ("januari", "februari", "mars", "april", "maj", "juni", "juli",
+          "augusti", "september", "oktober", "november", "december")
+# Under denna skillnad (procent) kallas två snitt "ungefär lika".
+SAME_THRESHOLD_PCT = 3.0
+
+
+def date_text(iso):
+    d = date.fromisoformat(iso)
+    return f"{WEEKDAYS[d.weekday()]} {d.day} {MONTHS[d.month - 1]} {d.year}"
+
+
+def period_text(first, last):
+    a, b = date.fromisoformat(first), date.fromisoformat(last)
+    if a == b:
+        return f"{b.day} {MONTHS[b.month - 1]} {b.year}"
+    left = f"{a.day} {MONTHS[a.month - 1]}" + ("" if a.year == b.year else f" {a.year}")
+    return f"{left}–{b.day} {MONTHS[b.month - 1]} {b.year}"
+
+
+def direction(change):
+    """Ord, inte tal, så att skribenten kan beskriva riktningen utan att räkna."""
+    if change is None or abs(change) < SAME_THRESHOLD_PCT:
+        return "ungefär lika"
+    return "högre" if change > 0 else "lägre"
 
 
 def hour_span(dt):
@@ -50,6 +79,7 @@ def add_day(facts, zone, role, bundle):
     d = bundle["date"]
     src = f"{SPOT_SOURCE} ({bundle['source_url']})"
     facts.add(f"{p}.datum", d, d, "datum", src, d)
+    facts.add(f"{p}.datum_text", date_text(d), date_text(d), "datum", src, d)
     facts.add(f"{p}.snitt", s["mean"], ore(s["mean"]), "öre/kWh", src, d, SPOT_METHOD)
     facts.add(f"{p}.lagst", s["min"], ore(s["min"]), "öre/kWh", src, d, "lägsta kvarts-/timpris")
     facts.add(f"{p}.hogst", s["max"], ore(s["max"]), "öre/kWh", src, d, "högsta kvarts-/timpris")
@@ -61,6 +91,11 @@ def add_day(facts, zone, role, bundle):
               hour_span(s["dearest_hour"]), "klocktimme", src, d, "högsta timsnitt")
     facts.add(f"{p}.dyraste_timme_pris", s["dearest_hour_price"],
               ore(s["dearest_hour_price"]), "öre/kWh", src, d, "timsnitt, tidsviktat")
+    for i, h in enumerate(calc.hourly(bundle["intervals"])):
+        facts.add(f"{p}.timme.{i:02d}.tid", h["start"].isoformat(), hour_span(h["start"]),
+                  "klocktimme", src, d)
+        facts.add(f"{p}.timme.{i:02d}.pris", h["sek_per_kwh"], ore(h["sek_per_kwh"]),
+                  "öre/kWh", src, d, "timsnitt, tidsviktat")
     return s
 
 
@@ -75,6 +110,9 @@ def build(generated_at, zones, offers, offer_rejections):
             ch = calc.change_pct(tomorrow["mean"], today["mean"])
             facts.add(f"spot.{zone}.imorgon_mot_idag", ch, pct(ch), "procent",
                       SPOT_SOURCE, z["imorgon"]["date"], "skillnad mellan dygnssnitten")
+            facts.add(f"spot.{zone}.imorgon_mot_idag.riktning", direction(ch), direction(ch),
+                      "ord", SPOT_SOURCE, z["imorgon"]["date"],
+                      f"högre/lägre vid minst {SAME_THRESHOLD_PCT:g} % skillnad")
         hist = z["historik"]
         first, last = hist[0]["date"], hist[-1]["date"]
         mean30 = calc.period_mean([b["intervals"] for b in hist])
@@ -84,6 +122,13 @@ def build(generated_at, zones, offers, offer_rejections):
         ch = calc.change_pct(today["mean"], mean30)
         facts.add(f"spot.{zone}.idag_mot_{len(hist)}d", ch, pct(ch), "procent",
                   SPOT_SOURCE, span, "dagens snitt mot periodens snitt")
+        facts.add(f"spot.{zone}.idag_mot_{len(hist)}d.riktning", direction(ch), direction(ch),
+                  "ord", SPOT_SOURCE, span,
+                  f"högre/lägre vid minst {SAME_THRESHOLD_PCT:g} % skillnad")
+        facts.add(f"spot.{zone}.historik_dygn", len(hist), str(len(hist)), "dygn",
+                  SPOT_SOURCE, span, "antal dygn i perioden")
+        facts.add(f"spot.{zone}.historik_period", span, period_text(first, last), "period",
+                  SPOT_SOURCE, span)
 
         for pkey, profile in calc.PROFILES.items():
             rows = calc.rank_offers(offers, zone, profile["kwh_per_year"], mean30)
