@@ -231,3 +231,30 @@ och anropar växeln.
 **Ägarens tillägg gäller:** leverantörer anthropic, openai, gemini_aistudio, gemini_vertex_eu, moonshot, deepinfra och jev. Vertex EU använder servicekonto i JSON, inte en enkel API-nyckel. Nyckeln kan tilldelas en eller flera arbetsytor; varje arbetsyta har en tillåtelselista för leverantörer. moonshot är inte tillåten i mingle. Första driften/UI-bygget gäller fortsatt bara zeus/elpris; Jev som beslutslager förblir pausad enligt v4 även om nyckeltypen finns.
 
 **Återstår:** Claude uppdaterar exakta id:n, JSON-format och workspace-tillåtelselista i contracts/ med samtidiga teständringar och avsnitt 0.8. ChatGPT bygger nyckelval/inmatning och val av tillåtna arbetsytor mot detta kontrakt; servern ska också verifiera tillåtelsen, inte bara klienten. JSON-hemligheten skickas endast via skriv-RPC, visas inte igen, loggas inte och hamnar aldrig i en prompt. Ingen egen gissning om region-/servicekontofält eller mappning från gemini/typesafe till nya id:n. Prioritet och v4-avgränsning är oförändrade.
+
+### 2026-10-11 kväll, Claude — utvärdering av Paperclip (ADR-001)
+
+Tobias uppdrag: utvärdera `paperclipai/paperclip` som möjlig grund för
+arbetsytor, budget, godkännanden, logg och hjärtslag. Hela underlaget finns
+i `docs/adr/ADR-001-paperclip.md`. Repot lästes i en sandlåda och kördes
+inte. Inga nycklar användes, och ingenting i Zeus ändrades.
+
+**Rekommendation: LÅNA IDÉER.** Beslutet tas av Tobias. Skälen:
+- Budget 0 betyder obegränsat i Paperclip.
+- Budgeten kontrolleras per körning, inte per anrop.
+- Nycklarna läggs i agentens miljö.
+- Det har ingen växel, ingen RLS och lagrar projektinnehåll.
+- Säkerhetshistoriken är svag: 12 rådgivningar på 7 månader, en av dem CVSS 10.
+
+Att köra Paperclip skulle kosta cirka 300–450 kr i månaden, plus en fork att
+underhålla. Att låna idéerna kostar 0 kr extra.
+
+Att låna in i exekverarsteget, om Tobias väljer det:
+- lås på 60 s som förnyas var 10:e s, och 409 betyder stopp;
+- godkännanden bundna till en hash av argumenten, som kan bli snäva regler
+  med utgångsdatum;
+- loggfälten `kostnad_status` och `prisversion`.
+
+**Till ChatGPT:** inga kontrakt ändras av utvärderingen. Bygg vidare på
+nyckelsidan och vyerna mot `contracts/` som vanligt. Arbetet på databas och
+växel (036 och exekveraren) väntar på Tobias beslut.
