@@ -180,14 +180,90 @@ if __name__ == "__main__":
 
 
 class Rattigheter(unittest.TestCase):
-    """Varje SECURITY DEFINER-funktion i migrationerna måste ta bort
-    Postgres standardrätt för PUBLIC (fel upptäckt 2026-10-11 i 034)."""
+    """Rättigheter på databasfunktioner (fel upptäckt 2026-10-11: 034 gav
+    växelns tokenfunktioner till anon och authenticated och tog aldrig bort
+    PUBLIC, och rättelsen i 036 var aldrig körd).
 
-    def test_security_definer_functions_revoke_public(self):
-        text = "\n".join(p.read_text(encoding="utf-8") for p in sorted(MIGRATIONS.glob("03[3-9]_*.sql")))
-        definers = set(re.findall(
-            r"create\s+or\s+replace\s+function\s+(zeus_[a-z_]+|claim_next_task\w*)\s*\([^)]*\)\s*returns[^$]*?security\s+definer",
-            text, re.S | re.I))
-        revoked = set(re.findall(r"revoke\s+execute\s+on\s+function\s+(\w+)\s*\([^)]*\)\s+from\s+public", text, re.I))
-        missing = sorted(definers - revoked)
-        self.assertEqual(missing, [], f"SECURITY DEFINER utan revoke från public: {missing}")
+    Testet räknar fram rättigheterna i drift genom att gå igenom
+    migrationerna i ordning: en ny funktion får PUBLIC samt Supabase
+    standardrätt (anon, authenticated, service_role), och grant/revoke
+    ändrar sedan. Bara migrationer som är körda räknas
+    (supabase/migrations/STATUS.json; alla före 033 är körda). En ej körd
+    migration prövas ovanpå driften, som om den kördes härnäst."""
+
+    BROWSER = {"public", "anon", "authenticated"}
+    STMT = re.compile(
+        r"create\s+or\s+replace\s+function\s+(?:public\.)?(?P<create>\w+)\s*\((?P<head>.*?)\$\$(?P<body>.*?)\$\$"
+        r"|(?P<op>grant|revoke)\s+(?:execute|all)(?:\s+privileges)?\s+on\s+function\s+(?:public\.)?(?P<fn>\w+)\s*\([^)]*\)\s+(?:to|from)\s+(?P<roles>[^;]+);",
+        re.S | re.I)
+
+    @classmethod
+    def setUpClass(cls):
+        status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
+        cls.i_drift = set(status["i_drift"])
+        cls.ej_i_drift = set(status["ej_i_drift"])
+        cls.files = {p.name[:3]: p.read_text(encoding="utf-8") for p in sorted(MIGRATIONS.glob("[0-9][0-9][0-9]_*.sql"))}
+
+    @classmethod
+    def _apply(cls, text, acl, info):
+        for m in cls.STMT.finditer(text):
+            if m.group("create"):
+                name = m.group("create")
+                acl.setdefault(name, {"public", "anon", "authenticated", "service_role"})
+                info[name] = {
+                    "definer": bool(re.search(r"security\s+definer", m.group("head"), re.I)),
+                    "vault": "decrypted_secret" in m.group("body"),
+                }
+            else:
+                name = m.group("fn")
+                roles = {r.strip().lower() for r in m.group("roles").split(",")}
+                cur = acl.setdefault(name, set())
+                if m.group("op").lower() == "grant":
+                    cur |= roles
+                else:
+                    cur -= roles
+
+    def _live(self):
+        acl, info = {}, {}
+        for num, text in self.files.items():
+            if num < "033" or num in self.i_drift:
+                self._apply(text, acl, info)
+        return acl, info
+
+    def _scenarios(self):
+        """Driften som den är, och driften plus varje ej körd migration."""
+        yield "drift", self._live()
+        for num in sorted(self.ej_i_drift):
+            acl, info = self._live()
+            self._apply(self.files[num], acl, info)
+            yield f"drift+{num}", (acl, info)
+
+    @staticmethod
+    def _sensitive(name, meta):
+        return meta["vault"] or name.startswith(("zeus_vaxel_", "zeus_edge_")) or name.endswith("_guard")
+
+    def test_every_migration_from_033_has_a_status(self):
+        unknown = sorted(n for n in self.files if n >= "033" and n not in self.i_drift | self.ej_i_drift)
+        self.assertEqual(unknown, [], "migration saknas i supabase/migrations/STATUS.json")
+
+    def test_secret_vaxel_and_guard_functions_closed_for_browser_roles(self):
+        """Ingen funktion som läser hemligheter, ingen zeus_vaxel_*/zeus_edge_*
+        och ingen guard-funktion får kunna köras av anon eller authenticated."""
+        for label, (acl, info) in self._scenarios():
+            open_ = sorted(f"{n}: {sorted(acl[n] & self.BROWSER)}" for n, meta in info.items()
+                           if self._sensitive(n, meta) and acl[n] & self.BROWSER)
+            self.assertEqual(open_, [], f"{label}: känslig funktion öppen för webbläsarens roller")
+
+    def test_the_known_sensitive_functions_are_covered(self):
+        """Skydd mot att testet tyst slutar hitta funktionerna."""
+        acl, info = self._live()
+        for name in ("zeus_vaxel_read_secret", "zeus_vaxel_read_secret_for_check", "zeus_vaxel_reserve",
+                     "zeus_workspaces_guard", "zeus_secret_tables_guard"):
+            self.assertIn(name, info)
+            self.assertTrue(self._sensitive(name, info[name]), name)
+        self.assertTrue(info["zeus_vaxel_read_secret"]["vault"])
+
+    def test_security_definer_functions_not_open_to_public(self):
+        for label, (acl, info) in self._scenarios():
+            open_ = sorted(n for n, meta in info.items() if meta["definer"] and "public" in acl[n])
+            self.assertEqual(open_, [], f"{label}: SECURITY DEFINER-funktion öppen för PUBLIC")

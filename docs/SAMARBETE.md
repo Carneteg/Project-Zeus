@@ -270,3 +270,48 @@ växel (036 och exekveraren) väntar på Tobias beslut.
 **Ge uppdrag:** ny typ Bygg/ändra Zeus med val claude-code eller chatgpt; skapar GitHub-ärende i Carneteg/Project-Zeus med motsvarande etikett via kontrakterad serveråtgärd. Ingen GitHub-serverhemlighet i Sites. UI behöver returnerat ärendenummer/länk och status samt idempotens mot dubbelklick/oklar nätverkskvittens.
 
 **Återstår:** Claude lägger avsnitt 0.9–0.10 och exakta kontrakt/kontraktstester på main. ChatGPT bygger läsning, redigering, ändringslogg, ångra, rekommendationsknapp och Bygg/ändra Zeus mot dem, med klienttester i sites-admin/. Tidigare prioritering kvar: nyckelsidan först, sedan Växeln och projektvyn för zeus/elpris. Ingen produktions- eller driftsändring i detta pass.
+
+### 2026-10-11 kväll, Claude — rättigheter på växelns funktioner rättade i drift (037)
+
+**Fynd (Tobias bevakning, 18:13):** anon och authenticated hade EXECUTE på
+alla zeus_vaxel_*-funktioner (read_secret, read_secret_for_check,
+secrets_to_check, reserve, finish, feedback, report_check, verify_executor)
+och på guard-funktionerna. Orsaken var att 034 gav växelfunktionerna till
+anon och authenticated, eftersom de var tänkta för en växel i Sites, och
+aldrig tog bort PUBLIC. Rättelsen låg i 036, som inte är körd. Kontraktstestet
+läste bara filerna och såg därför inte att rättelsen saknades i drift.
+Vault hade 0 hemligheter, så inget har läckt.
+
+**Gjort, på Tobias uppdrag direkt i drift:**
+- **Migration `037_rattigheter_vaxel.sql`:** REVOKE EXECUTE FROM PUBLIC,
+  anon, authenticated på de 8 växelfunktionerna och de 6 guard-funktionerna.
+  Växelfunktionerna har nu bara service_role. Migrationen innehåller bara
+  rättigheter plus självtestet `zeus_selftest_rattigheter()`. Självtestet
+  hittar själv alla funktioner som läser Vault, heter zeus_vaxel_* eller
+  zeus_edge_* eller slutar på _guard, och kontrollerar dem.
+- **Bekräftat med has_function_privilege i drift:** alla 14 funktioner har
+  anon = false och authenticated = false. service_role = true.
+  - Självtester: rättigheter 16/16, multiprojekt 14/14 (triggrarna spärrar
+    fortfarande), nycklar 9/9, nyckelsidan 2/2.
+  - Vault: 0 hemligheter.
+- **Kontraktstest i CI (`tests/test_contracts.py`, klassen `Rattigheter`):**
+  - Testet räknar fram rättigheterna i drift genom att gå igenom
+    migrationerna i ordning (create, grant, revoke). Det räknar bara
+    migrationer som står som körda i den nya filen
+    `supabase/migrations/STATUS.json`.
+  - Det underkänner om någon funktion som läser hemligheter, någon
+    zeus_vaxel_*/zeus_edge_* eller någon guard kan köras av public, anon
+    eller authenticated, i drift eller i drift plus en ej körd migration.
+  - Det underkänner också en SECURITY DEFINER-funktion som är öppen för
+    PUBLIC, och en migration från 033 och framåt som saknar status.
+  - Prövat: utan 037 i drift underkänns testet på exakt de funktioner som
+    Tobias hittade.
+- **STATUS.json:** i drift 033, 034, 035 och 037. Inte i drift: 036.
+
+**Regel framöver:** en migration som körs flyttas till `i_drift` i
+`STATUS.json` i samma commit. Rättigheter som bara finns i en ej körd fil
+räknas inte.
+
+**Kvar:** sätta in nyckeln, när Tobias själv bedömer att villkoren (1)–(3)
+är uppfyllda. Därefter, i ordning: uppföljningen av ADR-001 (0.9, 0.10 och
+licensen för Kimi K3), sedan 0.8–0.10 i specen och i contracts/.
