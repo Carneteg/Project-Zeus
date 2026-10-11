@@ -317,8 +317,8 @@ alter table zeus_routing add column verktyg text[] not null default '{}'
 -- granska finns inte i Tobias tabell: Sonnet 5.5 och GPT-6.1 Sol är Claudes
 -- utgångsläge. topp används vid kritisk uppgift eller efter
 -- kaskad.underkannanden_fore_topp underkännanden.
--- Utan delete: Supabase-kopplingen kör inte en delete utan en bekräftelse som
--- inte når fram. Befintliga rader skrivs över med den nya routningen och
+-- Utan delete och utan update utan where: Supabase-kopplingen kör inte sådana
+-- satser utan en bekräftelse som inte når fram. Befintliga rader skrivs över med den nya routningen och
 -- resten läggs till; radernas id behålls. Slutläget är detsamma som att
 -- tömma tabellen och fylla den på nytt.
 do $chk$ begin
@@ -326,7 +326,7 @@ do $chk$ begin
     raise exception 'zeus_spärr: routningen har fler rader än den nya tabellen; rensa för hand först';
   end if;
 end $chk$;
-update zeus_routing set ordning = ordning + 1000;
+update zeus_routing set ordning = ordning + 1000 where ordning < 1000;
 with ny (rn, klass, ordning, provider, model, verktyg) as (values
   (1, 'klassa', 1, 'gemini_aistudio', 'gemini-3.8-flash-lite', '{}'),
   (2, 'klassa', 2, 'gemini_vertex_eu', 'gemini-3.8-flash-lite', '{}'),
