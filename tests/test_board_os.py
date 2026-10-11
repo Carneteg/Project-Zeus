@@ -284,6 +284,36 @@ class StaleScheduleGuard(unittest.TestCase):
         self.assertEqual(hits, [])
 
 
+class InterruptedTaskRecovery(unittest.TestCase):
+    def setUp(self):
+        self.db = FakeDB()
+        self.db.rows["agent_tasks"] = [
+            {"id": "t1", "status": "running", "claimed_by": "w1", "error": None},
+            {"id": "t2", "status": "completed", "claimed_by": "w1", "error": None},
+            {"id": "t3", "status": "running", "claimed_by": "w2", "error": None},
+        ]
+        self._log = worker.log_db_event
+        worker.log_db_event = lambda *a, **k: None
+    def tearDown(self):
+        worker.log_db_event = self._log
+    def rows(self):
+        return {r["id"]: r for r in self.db.rows["agent_tasks"]}
+
+    def test_first_interruption_requeues_only_own_unfinished_task(self):
+        worker.recover_interrupted_tasks(self.db, "w1")
+        r = self.rows()
+        self.assertEqual(r["t1"]["status"], "pending")
+        self.assertIsNone(r["t1"]["claimed_by"])
+        self.assertEqual(r["t2"]["status"], "completed")
+        self.assertEqual(r["t3"]["status"], "running")
+
+    def test_second_interruption_fails_instead_of_looping(self):
+        worker.recover_interrupted_tasks(self.db, "w1")
+        self.db.rows["agent_tasks"][0].update(status="running", claimed_by="w1")
+        worker.recover_interrupted_tasks(self.db, "w1")
+        self.assertEqual(self.rows()["t1"]["status"], "failed")
+
+
 class NoLiveSurfaceNamesARemovedTool(unittest.TestCase):
     """Found 2026-10-10: the one remaining admin template (🏛️ Styrelsemöte)
     told the agent to use youtube_lookup and instagram_lookup, which the

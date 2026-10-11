@@ -260,6 +260,38 @@ def claim_next_task(client, worker_id):
     return result.data[0] if result.data else None
 
 
+INTERRUPTED_MARK = "[avbrutet av omstart]"
+
+
+def recover_interrupted_tasks(client, worker_id):
+    """A task this worker had claimed or was running when the process died
+    (window closed, PC restarted, crash) would otherwise sit as 'running'
+    forever, since nothing claims a running task. At startup, put it back
+    in the queue once; if it was already interrupted before, fail it so a
+    task that kills the worker cannot loop."""
+    rows = (client.table("agent_tasks").select("id, status, error")
+            .eq("claimed_by", worker_id).execute()).data or []
+    for row in rows:
+        if row.get("status") not in ("claimed", "running"):
+            continue
+        if INTERRUPTED_MARK in (row.get("error") or ""):
+            fields = {"status": "failed", "completed_at": now_iso(),
+                      "error": (INTERRUPTED_MARK + " Workern stannade mitt i "
+                                "uppdraget två gånger. Det körs inte en "
+                                "tredje gång automatiskt.")}
+            event = "task_failed_after_interrupt"
+        else:
+            fields = {"status": "pending", "claimed_by": None,
+                      "claimed_at": None, "started_at": None,
+                      "error": (INTERRUPTED_MARK + " Workern stannade mitt i "
+                                "uppdraget; det har lagts tillbaka i kön en gång.")}
+            event = "task_requeued_after_interrupt"
+        set_task_status(client, row["id"], fields)
+        log_db_event(client, event, {}, task_id=row["id"], worker_id=worker_id)
+        print(f"  Avbrutet uppdrag {row['id']}: "
+              + ("körs om." if fields["status"] == "pending" else "markerat som misslyckat."))
+
+
 def set_task_status(client, task_id, fields):
     # Status writes are the one DB call that must not die on a network
     # hiccup — a lost update strands a task in the wrong state. Three
@@ -1062,6 +1094,11 @@ def main():
     client = get_client()
     worker = register_worker(client, name)
     worker_id = worker["id"]
+
+    try:
+        recover_interrupted_tasks(client, worker_id)
+    except Exception as e:
+        print(f"[warn] could not recover interrupted tasks: {e}")
 
     # Sync ALL report-dir markdown at startup (since_ts=0), so files that
     # arrived via git pull (TODO, blueprints) reach the admin too — not
