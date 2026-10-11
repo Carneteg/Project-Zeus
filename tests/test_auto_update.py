@@ -38,6 +38,10 @@ class UpdateTests(unittest.TestCase):
     def test_syntax_error_blocks(self): self.assertEqual(self.run_update(invalid=True)[2],0)
     def test_network_failure(self): self.assertEqual(self.run_update(failed=True)[2],0)
     def test_branch_is_pinned(self): self.assertEqual(self.run_update(branch='feature')[2],0)
+    def test_under_restart_loop_exits_instead_of_exec(self):
+        with patch.dict(os.environ,{'ZEUS_LOOP':'1'}):
+            with self.assertRaises(SystemExit) as cm: self.run_update()
+        self.assertEqual(cm.exception.code,3)
     def test_opt_out(self): self.assertEqual(self.run_update(opted_out=True)[1],[])
 
 if __name__=='__main__':unittest.main()

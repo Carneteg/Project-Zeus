@@ -1155,6 +1155,12 @@ def check_code_update(client, worker_id):
         report("code_update_blocked", {"reason": "validation_or_git_failed"})
         return
     # Replace the idle process; no task or approval is interrupted.
+    if os.environ.get("ZEUS_LOOP") == "1":
+        # Started by a .bat that restarts the worker. On Windows os.execv
+        # starts a NEW process and ends this one, so the .bat would see an
+        # exit and start a second worker beside it. Exit with code 3 instead;
+        # the .bat restarts at once on the new code.
+        sys.exit(3)
     os.execv(sys.executable, [sys.executable, str(root / "worker_v1_2.py")])
 
 

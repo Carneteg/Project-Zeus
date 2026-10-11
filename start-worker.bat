@@ -13,10 +13,14 @@ if errorlevel 1 (
   python -m pip install -r requirements-worker.txt
   echo.
 )
+set ZEUS_LOOP=1
 echo Starting Project Zeus worker v1.2 (live execution)...
 echo Close this window or press Ctrl+C to stop the worker.
 echo.
+:run
 python worker_v1_2.py
+REM Exit code 3 = the worker pulled new code itself; start it again at once.
+if %errorlevel%==3 goto run
 echo.
 echo Worker stopped.
 pause
