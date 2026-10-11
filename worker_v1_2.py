@@ -980,6 +980,12 @@ def run_task(client, worker_id, task, timeout_seconds):
                      task_id=task_id, worker_id=worker_id)
         return
 
+    # Every run is text-only since the purification. One model for all of
+    # them, overridable in .env — the same values the startup banner shows.
+    run_model = (os.environ.get("AGENT_MODEL_RESEARCH", "").strip()
+                 or "claude-sonnet-5")
+    run_effort = os.environ.get("AGENT_EFFORT_RESEARCH", "").strip() or None
+
     set_task_status(client, task_id, {
         "status": "running", "started_at": now_iso()
     })
@@ -1154,7 +1160,22 @@ def main():
             task = claim_next_task(client, worker_id)
 
             if task is not None:
-                run_task(client, worker_id, task, timeout_seconds)
+                # A bug in the task path must fail that task, never the
+                # worker: a crash here left a task 'running' forever and
+                # restarted the worker in a loop (2026-10-11).
+                try:
+                    run_task(client, worker_id, task, timeout_seconds)
+                except Exception as e:
+                    print("TASK CRASHED THE RUN LOOP:", e)
+                    try:
+                        set_task_status(client, task["id"], {
+                            "status": "failed", "completed_at": now_iso(),
+                            "error": f"Internt fel i workern: {e}",
+                        })
+                        log_db_event(client, "task_failed", {"error": str(e)},
+                                     task_id=task["id"], worker_id=worker_id)
+                    except Exception as e2:
+                        print(f"[warn] could not mark the task failed: {e2}")
                 continue
 
             time.sleep(random.uniform(POLL_MIN_SECONDS, POLL_MAX_SECONDS))

@@ -70,6 +70,7 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 - Social-platform automation (e.g. Instagram) violates most platforms' ToS and automated actions risk account bans/shutdown. Research + strategy + drafting are safe; automated posting/following/liking is not. Always say this plainly.
 
 ## New lessons
+- Renodlingen (1c2ab23) tog bort blocket som satte run_model/run_effort i run_task men lämnade användningarna kvar. NameError i except-grenen dödade workern vid varje uppdrag; inget test körde run_task. Nu: modellen sätts för alla körningar, huvudloopen fångar fel per uppdrag, RunTaskEndToEnd-testet kör run_task med stubbad agent, och recover_interrupted_tasks lägger tillbaka ett avbrutet uppdrag en gång. Kör pyflakes på worker/agent/safety efter varje större borttagning. (2026-10-11)
 
 - SECURITY HOLE found in first live run_shell task (2026-08-22): the agent
   bypassed the run_shell approval gate by opening a PowerShell window and

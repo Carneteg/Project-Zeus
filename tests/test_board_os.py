@@ -314,6 +314,40 @@ class InterruptedTaskRecovery(unittest.TestCase):
         self.assertEqual(self.rows()["t1"]["status"], "failed")
 
 
+class RunTaskEndToEnd(unittest.TestCase):
+    """Drives the real run_task with a stubbed agent, so a NameError or
+    any other bug in the task path shows up here and not on the owner's PC."""
+    def setUp(self):
+        self.db = FakeDB()
+        self.db.rows["agent_tasks"] = [{"id": "t1", "status": "claimed"}]
+        self._run, self._sync, self._log = (agent.run_agent,
+                                            worker.sync_reports, worker.log_db_event)
+        worker.sync_reports = lambda *a, **k: None
+        worker.log_db_event = lambda *a, **k: None
+    def tearDown(self):
+        agent.run_agent, worker.sync_reports, worker.log_db_event = (
+            self._run, self._sync, self._log)
+    def run_with(self, fake):
+        self.seen = {}
+        def run_agent(goal, **kw):
+            self.seen.update(kw); return fake()
+        agent.run_agent = run_agent
+        worker.run_task(self.db, "w1", {"id": "t1", "goal": "[TEXTLÄGE] RESEARCH x"}, 5)
+        return self.db.rows["agent_tasks"][0]
+
+    def test_completed_run_is_stored_with_a_model(self):
+        row = self.run_with(lambda: {"status": "completed", "summary": "klart"})
+        self.assertEqual(row["status"], "completed")
+        self.assertEqual(row["result"], "klart")
+        self.assertTrue(self.seen["model"])
+
+    def test_agent_crash_fails_the_task_not_the_worker(self):
+        def boom(): raise RuntimeError("api nere")
+        row = self.run_with(boom)
+        self.assertEqual(row["status"], "failed")
+        self.assertIn("api nere", row["error"])
+
+
 class NoLiveSurfaceNamesARemovedTool(unittest.TestCase):
     """Found 2026-10-10: the one remaining admin template (🏛️ Styrelsemöte)
     told the agent to use youtube_lookup and instagram_lookup, which the
