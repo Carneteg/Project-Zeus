@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/nyckelkontroll/request.v2.json",
+  "title": "Edge Function nyckelkontroll: anrop",
+  "description": "POST {SUPABASE_URL}/functions/v1/nyckelkontroll. Utan inloggning (bara publik nyckel): kontrollerar okontrollerade nycklar som inte prövats de senaste 10 minuterna. Med ägarens inloggning: secret_id kan anges för att kontrollera en bestämd nyckel igen. Kommandobryggan anropar den direkt efter att en nyckel sparats (spec 9).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version"],
+  "properties": {
+    "contract_version": { "const": 2 },
+    "secret_id": { "type": ["string", "null"], "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
+  }
+}

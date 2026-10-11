@@ -1,0 +1,82 @@
+// Nyckelkontroll (spec 9, 0.1): prövar sparade nycklar mot leverantörens
+// kostnadsfria modellista och skriver status. Nyckeln läses internt med
+// service_role och lämnar aldrig funktionen; svaret innehåller aldrig nyckeln.
+//
+// Vem får anropa:
+//   ägaren (inloggad, is_admin) eller service_role: en bestämd nyckel
+//     (secret_id) eller alla aktiva, och får se utfallet per nyckel
+//   övriga (t.ex. Kommandobryggan direkt efter sparande, eller ett schema):
+//     bara okontrollerade nycklar som inte prövats de senaste 10 minuterna,
+//     och svaret är bara ett antal
+import { callerRole, CONTRACT_VERSION, ingenKontroll, kontrollFor, utfall, type Utfall, validateRequest } from "./kontroll.ts";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+const TIMEOUT_MS = 15_000;
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+async function rpc(name: string, args: Record<string, unknown>, auth?: string): Promise<unknown> {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: {
+      apikey: auth ? ANON_KEY : SERVICE_KEY,
+      Authorization: auth ?? `Bearer ${SERVICE_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(args),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(text.slice(0, 300));
+  return text ? JSON.parse(text) : null;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") return json(405, { contract_version: CONTRACT_VERSION, fel: "bara POST" });
+  let body: unknown = {};
+  try { body = await req.json(); } catch { /* tom kropp = standard */ }
+  if (body && typeof body === "object" && !("contract_version" in (body as object))) {
+    (body as Record<string, unknown>).contract_version = CONTRACT_VERSION;
+  }
+  const problems = validateRequest(body);
+  if (problems.length) return json(400, { contract_version: CONTRACT_VERSION, fel: problems.join("; ") });
+  const secretId = (body as { secret_id?: string }).secret_id ?? null;
+
+  const auth = req.headers.get("Authorization");
+  let full = callerRole(auth) === "service_role";
+  if (!full && auth) {
+    try { full = (await rpc("is_admin", {}, auth)) === true; } catch { full = false; }
+  }
+  if (!full && secretId) return json(403, { contract_version: CONTRACT_VERSION, fel: "bara ägaren väljer nyckel" });
+
+  try {
+    const att = await rpc("zeus_edge_secrets_to_check", { p_secret_id: secretId, p_bara_nya: !full }) as
+      { id: string; workspace_slug: string; kind: string }[];
+    const resultat: { secret_id: string; provider: string; status: Utfall["status"] }[] = [];
+    for (const s of att) {
+      let u: Utfall;
+      const key = await rpc("zeus_edge_read_secret_for_check", { p_secret_id: s.id }) as string;
+      const k = kontrollFor(s.kind, key);
+      if (!k) {
+        u = ingenKontroll(s.kind);
+      } else {
+        let status: number | null = null;
+        try {
+          const res = await fetch(k.url, { headers: k.headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+          status = res.status;
+          await res.body?.cancel();
+        } catch { status = null; }
+        u = utfall(s.kind, status);
+      }
+      await rpc("zeus_edge_report_check", { p_secret_id: s.id, p_status: u.status, p_detalj: u.detalj });
+      resultat.push({ secret_id: s.id, provider: s.kind, status: u.status });
+    }
+    return json(200, full
+      ? { contract_version: CONTRACT_VERSION, kontrollerade: resultat.length, resultat }
+      : { contract_version: CONTRACT_VERSION, kontrollerade: resultat.length });
+  } catch (e) {
+    return json(500, { contract_version: CONTRACT_VERSION, fel: `nyckelkontrollen misslyckades: ${String((e as Error).message).slice(0, 200)}` });
+  }
+});

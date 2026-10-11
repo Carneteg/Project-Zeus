@@ -1,0 +1,50 @@
+// Deno-tester för nyckelkontrollen: deno test --allow-read supabase/functions/nyckelkontroll/
+import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
+import { Ajv2020 } from "npm:ajv@8.17.1/dist/2020.js";
+import { callerRole, CONTRACT_VERSION, ingenKontroll, kontrollFor, utfall, validateRequest } from "./kontroll.ts";
+
+const contracts = new URL("../../../contracts/nyckelkontroll/", import.meta.url);
+const read = async (rel: string) => JSON.parse(await Deno.readTextFile(new URL(rel, contracts)));
+const ajv = new Ajv2020({ allErrors: true, strict: false });
+
+Deno.test("varje leverantör med automatisk kontroll prövas mot modellistan, nyckeln bara i en header", () => {
+  for (const kind of ["anthropic", "openai", "deepinfra", "nebius", "moonshot", "gemini_aistudio"]) {
+    const k = kontrollFor(kind, "NYCKEL-123");
+    assert(k, kind);
+    assert(k!.url.startsWith("https://"), kind);
+    assert(!k!.url.includes("NYCKEL-123"), `${kind}: nyckeln får inte stå i adressen`);
+    assert(Object.values(k!.headers).some((v) => v.includes("NYCKEL-123")), kind);
+  }
+  assertEquals(kontrollFor("gemini_vertex_eu", "x"), null);
+  assertEquals(kontrollFor("stripe", "x"), null);
+});
+
+Deno.test("svar blir rätt status", () => {
+  assertEquals(utfall("anthropic", 200).status, "fungerar");
+  assertEquals(utfall("anthropic", 401).status, "fel_nyckel");
+  assertEquals(utfall("openai", 403).status, "fel_nyckel");
+  assertEquals(utfall("openai", 402).status, "saldo_slut");
+  assertEquals(utfall("openai", 500).status, "okant");
+  assertEquals(utfall("openai", null).status, "okant");
+  assertEquals(ingenKontroll("stripe").status, "okant");
+});
+
+Deno.test("anrop och svar följer kontraktet", async () => {
+  const req = ajv.compile(await read("request.schema.json"));
+  const res = ajv.compile(await read("response.schema.json"));
+  for (const body of [{ contract_version: CONTRACT_VERSION }, { contract_version: CONTRACT_VERSION, secret_id: "0b2c3d4e-5f60-4718-8a9b-0c1d2e3f4a5b" }]) {
+    assertEquals(validateRequest(body), []);
+    assert(req(body), JSON.stringify(req.errors));
+  }
+  assert(validateRequest({ contract_version: CONTRACT_VERSION, secret_id: "x" }).length > 0);
+  assert(!req({ contract_version: CONTRACT_VERSION, secret_id: "x" }));
+  assert(res({ contract_version: 2, kontrollerade: 0 }), JSON.stringify(res.errors));
+  assert(res({ contract_version: 2, kontrollerade: 1, resultat: [{ secret_id: "0b2c3d4e-5f60-4718-8a9b-0c1d2e3f4a5b", provider: "anthropic", status: "fungerar" }] }));
+  assert(!res({ contract_version: 2, kontrollerade: 1, resultat: [{ secret_id: "a", provider: "anthropic", status: "fungerar", nyckel: "sk-x" }] }));
+});
+
+Deno.test("rollen läses ur JWT", () => {
+  const enc = (o: unknown) => btoa(JSON.stringify(o)).replace(/=+$/, "");
+  assertEquals(callerRole(`Bearer ${enc({ alg: "HS256" })}.${enc({ role: "service_role" })}.sig`), "service_role");
+  assertEquals(callerRole(null), null);
+});

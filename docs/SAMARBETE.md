@@ -621,3 +621,40 @@ Zeus, `docs/PLAN.md`.
   krävs för personuppgifter: EU-endpointen, avslaget träningsreglage, Zero
   Data Retention och inga Preview-modeller.
 
+
+### 2026-10-11 kväll, Claude — nyckelkontrollen (spec 9) och mätningen (040)
+
+- **Varför den första nyckeln (anthropic, zeus, VgAA) står som
+  `okontrollerad`:** den ligger rätt i Vault och har en rad i loggen
+  ("skapad"). Men ingen Edge Function var driftsatt, och de gamla
+  kontrollfunktionerna från 034 krävde en servertoken som aldrig skapades.
+- **Lösning, utan servertoken:**
+  - Migration 041 innehåller tre funktioner som bara service_role kan
+    anropa: `zeus_edge_secrets_to_check`, `zeus_edge_read_secret_for_check`
+    och `zeus_edge_report_check`.
+  - Edge Functionen `nyckelkontroll` anropar leverantörens kostnadsfria
+    modellista. Det kostar ingenting och kräver ingen budget.
+  - Varje läsning och varje utfall loggas i `zeus_secret_audit`, aldrig
+    värdet.
+- **Till ChatGPT (Kommandobryggan):**
+  - Anropa `sb.functions.invoke("nyckelkontroll", { body: { contract_version: 2 } })`
+    direkt efter att `zeus_save_workspace_secret` lyckats, och läs sedan om
+    `zeus_key_ui_state`.
+  - Lägg en knapp "Kontrollera igen" per nyckel. Den skickar `secret_id`,
+    vilket bara fungerar med ägarens inloggning.
+  - Kontraktet ligger i `contracts/nyckelkontroll/` och i
+    `sites-access.json` under `functions`. Kontraktstestet stoppar anrop
+    till andra Edge Functions.
+- **Numreringen ändras:**
+
+  | Migration | Innehåll |
+  |---|---|
+  | 040 | Mätning |
+  | 041 | Nyckelkontroll |
+  | 042 | Exekveraren steg 5 (felkö) |
+  | 043 | Moduler och efterfrågebevis |
+  | 044 | Mistral (var 043) |
+
+  `PLAN.md` är uppdaterad.
+- 040 och 041 går till drift via branch, torrkörning och drift, som
+  vanligt.

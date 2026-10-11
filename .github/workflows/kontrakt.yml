@@ -74,3 +74,7 @@ jobs:
         run: deno check supabase/functions/vaxel/index.ts
       - name: Deno-tester mot kontraktet
         run: deno test --allow-read supabase/functions/vaxel/
+      - name: Typkontroll nyckelkontroll
+        run: deno check supabase/functions/nyckelkontroll/index.ts
+      - name: Deno-tester nyckelkontroll
+        run: deno test --allow-read supabase/functions/nyckelkontroll/

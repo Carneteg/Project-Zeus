@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/nyckelkontroll/response.v2.json",
+  "title": "Edge Function nyckelkontroll: svar (HTTP 200)",
+  "description": "resultat finns bara för ägaren och service_role. Nyckeln skickas aldrig. Statusen syns också i zeus_key_ui_state (working, invalid, exhausted, unknown).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "kontrollerade"],
+  "properties": {
+    "contract_version": { "const": 2 },
+    "kontrollerade": { "type": "integer", "minimum": 0 },
+    "resultat": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["secret_id", "provider", "status"],
+        "properties": {
+          "secret_id": { "type": "string" },
+          "provider": { "type": "string" },
+          "status": { "enum": ["fungerar", "fel_nyckel", "saldo_slut", "okant"] }
+        }
+      }
+    }
+  }
+}

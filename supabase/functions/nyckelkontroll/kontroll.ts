@@ -1,0 +1,68 @@
+// Nyckelkontrollens rena logik (spec 9): vilken kostnadsfri adress varje
+// leverantör prövas mot och hur svaret blir en status. Inget nätverk här.
+
+export const CONTRACT_VERSION = 2;
+
+export type Kontroll = { url: string; headers: Record<string, string> };
+
+/** Leverantörens modellista: kostar inga tokens och kräver en giltig nyckel. */
+export function kontrollFor(kind: string, key: string): Kontroll | null {
+  const bearer = { Authorization: `Bearer ${key}` };
+  switch (kind) {
+    case "anthropic":
+      return { url: "https://api.anthropic.com/v1/models", headers: { "x-api-key": key, "anthropic-version": "2023-06-01" } };
+    case "openai":
+      return { url: "https://api.openai.com/v1/models", headers: bearer };
+    case "deepinfra":
+      return { url: "https://api.deepinfra.com/v1/openai/models", headers: bearer };
+    case "nebius":
+      return { url: "https://api.tokenfactory.nebius.com/v1/models", headers: bearer };
+    case "moonshot":
+      return { url: "https://api.moonshot.ai/v1/models", headers: bearer };
+    case "gemini_aistudio":
+      return { url: "https://generativelanguage.googleapis.com/v1beta/models", headers: { "x-goog-api-key": key } };
+    default:
+      return null; // gemini_vertex_eu (servicekonto), jev och övriga: ingen automatisk kontroll än
+  }
+}
+
+export type Utfall = { status: "fungerar" | "fel_nyckel" | "saldo_slut" | "okant"; detalj: string };
+
+/** HTTP-svar (null = inget svar) till nyckelns status. */
+export function utfall(kind: string, httpStatus: number | null): Utfall {
+  if (httpStatus === null) return { status: "okant", detalj: `${kind}: inget svar från leverantören` };
+  if (httpStatus >= 200 && httpStatus < 300) return { status: "fungerar", detalj: `${kind}: modellistan svarade ${httpStatus}` };
+  if (httpStatus === 401 || httpStatus === 403) return { status: "fel_nyckel", detalj: `${kind}: nyckeln avvisades (${httpStatus})` };
+  if (httpStatus === 402) return { status: "saldo_slut", detalj: `${kind}: saldot är slut (402)` };
+  return { status: "okant", detalj: `${kind}: oväntat svar ${httpStatus}, prövas igen senare` };
+}
+
+export function ingenKontroll(kind: string): Utfall {
+  return { status: "okant", detalj: `${kind}: ingen automatisk kontroll för den här leverantören än` };
+}
+
+/** Rollen i anroparens JWT (gatewayn har kontrollerat signaturen). */
+export function callerRole(authHeader: string | null): string | null {
+  const token = (authHeader ?? "").replace(/^Bearer\s+/i, "");
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const json = atob(parts[1].replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(parts[1].length / 4) * 4, "="));
+    return JSON.parse(json).role ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Kontrollera anropet mot contracts/nyckelkontroll/request.schema.json. */
+export function validateRequest(body: unknown): string[] {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return ["anropet ska vara ett JSON-objekt"];
+  const b = body as Record<string, unknown>;
+  const e: string[] = [];
+  for (const k of Object.keys(b)) if (!["contract_version", "secret_id"].includes(k)) e.push(`okänt fält: ${k}`);
+  if (b.contract_version !== CONTRACT_VERSION) e.push("fel contract_version");
+  if (b.secret_id != null && !(typeof b.secret_id === "string" && UUID.test(b.secret_id))) e.push("ogiltigt secret_id");
+  return e;
+}

@@ -26,6 +26,7 @@ CONTRACTS = REPO / "contracts"
 SITES = REPO / "sites-admin" / "index.html"
 MIGRATIONS = REPO / "supabase" / "migrations"
 VAXEL = REPO / "supabase" / "functions" / "vaxel"
+NYCKELKONTROLL = REPO / "supabase" / "functions" / "nyckelkontroll"
 
 try:
     import jsonschema
@@ -36,7 +37,9 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
-    "installningar.json": "cf525e5f07022f5cc04339bd40b91bc2b55ab1cc6e160a14a668d3eaefbae5ae",
+    "installningar.json": "dc52f8f4a454598c8aa1cb772a344e56c247ecf5c3d94ab0c7bd6e8a0f4dc8c6",
+    "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
+    "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
     "providers.json": "1b06fe640f7c58d8f154d9e76c5a673ec9b079aa480c5145f54c996ef0a966d4",
     "rpc/zeus_bygguppdrag_skapa.args.schema.json": "18df24f75d1d5355b5f85b402f8b3ac3069a8b3dc430a389de7b18feb7686715",
     "rpc/zeus_bygguppdrag_skapa.response.schema.json": "305ca256ec95af5a1f2abc0d42e99bbce963a74cf28b306b643bb3ad027d06e3",
@@ -48,7 +51,7 @@ CHECKSUMS = {
     "rpc/zeus_routing_satt_forst.response.schema.json": "d28c2d4d9b6104f32b9d8cfaffbe832c4464884fae8d3bdb055319c11ee2cccd",
     "rpc/zeus_save_workspace_secret.args.schema.json": "9d4fbc546e2b439c5ded2a4b2144ac789ae367b5dbecf412cd99b61c377010a4",
     "rpc/zeus_save_workspace_secret.response.schema.json": "7dd71eae087a6202520bba3d511477b5337821c6a9027286470a8d43ca7a2755",
-    "sites-access.json": "f8cf732af26b51444fe1230ad98ac66162def9347cf1901abbd94169161275e8",
+    "sites-access.json": "14a0c8499b65ec057e6dca4d107c98af4fd094097e15e5edb74158aa04c0b3fe",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
     "vaxel/response.schema.json": "36dadb1704e63b53a0f821ec5d658f67fa5b256799c0e1e95ade25f3d33a5a6e",
@@ -113,7 +116,8 @@ class Kontrakten(unittest.TestCase):
     def test_version_file_is_the_integer_in_every_schema(self):
         version = int((CONTRACTS / "VERSION").read_text().strip())
         for rel in ("vaxel/request.schema.json", "vaxel/response.schema.json", "vaxel/error.schema.json",
-                    "rpc/zeus_key_ui_state.response.schema.json"):
+                    "rpc/zeus_key_ui_state.response.schema.json",
+                    "nyckelkontroll/request.schema.json", "nyckelkontroll/response.schema.json"):
             self.assertEqual(load(rel)["properties"]["contract_version"]["const"], version, rel)
 
 
@@ -136,6 +140,11 @@ class SitesSidan(unittest.TestCase):
                 sent = set(re.findall(r'(p_[a-z_]+)\s*:', args or ""))
                 self.assertTrue(sent <= allowed, f"{name}: okända argument {sent - allowed}")
                 self.assertEqual(sent, set(load(schema_rel)["required"]), f"{name}: argument saknas")
+
+    def test_only_contracted_edge_functions(self):
+        for name in set(re.findall(r'functions\.invoke\(\s*"([a-z0-9_-]+)"', self.html)) | \
+                set(re.findall(r'/functions/v1/([a-z0-9_-]+)', self.html)):
+            self.assertIn(name, self.access.get("functions", {}), f"Sites anropar Edge Function {name}, som inte finns i kontraktet")
 
     def test_only_contracted_tables(self):
         for table in set(re.findall(r'from\(\s*"([a-z0-9_]+)"\s*\)', self.html)):
@@ -193,6 +202,27 @@ class Vaxeln(unittest.TestCase):
             copy = VAXEL / "schemas" / Path(rel).name
             self.assertTrue(copy.exists(), f"{copy} saknas")
             self.assertEqual(sha(copy), sha(CONTRACTS / rel), f"Edge Functionens kopia av {rel} skiljer sig")
+
+
+class Nyckelkontrollen(unittest.TestCase):
+    def test_contract_files_exist_and_env_is_infrastructure_only(self):
+        reg = load("installningar.json")
+        allowed = set(reg["infrastruktur_env"]["supabase/functions/nyckelkontroll"])
+        for f in NYCKELKONTROLL.glob("*.ts"):
+            if f.name.endswith("_test.ts"):
+                continue
+            src = f.read_text(encoding="utf-8")
+            self.assertEqual(sorted(set(re.findall(r'Deno\.env\.get\("([A-Z_]+)"\)', src)) - allowed), [], f.name)
+        self.assertEqual(load("sites-access.json")["functions"]["nyckelkontroll"], "nyckelkontroll/request.schema.json")
+
+    def test_status_values_match_the_database(self):
+        sql = (MIGRATIONS / "041_nyckelkontroll.sql").read_text(encoding="utf-8")
+        statuses = load("nyckelkontroll/response.schema.json")["properties"]["resultat"]["items"]["properties"]["status"]["enum"]
+        for s in statuses:
+            self.assertIn(f"'{s}'", sql)
+        src = (NYCKELKONTROLL / "kontroll.ts").read_text(encoding="utf-8")
+        for s in statuses:
+            self.assertIn(f'"{s}"', src)
 
 
 if __name__ == "__main__":
