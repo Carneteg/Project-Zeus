@@ -1,8 +1,8 @@
-# Elprisjämförelse — steg 2 och 3: data, kalkylator och sajt
+# Elprisjämförelse — data, kalkylator, sajt och daglig publicering
 
 Zeus första projekt. Sajten visar dagsfärska elpriser för SE1–SE4 och ärligt
-rangordnade elavtal; intäkten är affiliateprovision. Det här steget hämtar,
-kontrollerar och räknar. **Det publicerar ingenting.**
+rangordnade elavtal. Allt dagligt arbete sköts av kod och agenter; se
+reglerna nedan för vad som publiceras automatiskt.
 
 ## Köra
 
@@ -68,13 +68,47 @@ git-ignorerade.
      "manadsavgift_kr": 39, "moms_inkluderad": true,
      "source_url": "https://…", "checked_at": "2026-10-11", "affiliate": false}
 
-## Öppet efter researchen (2026-10-11)
+## Projektets regler (ägarbeslut 2026-10-11, bindande)
 
-- Vilka elbolag som har affiliateprogram ligger bakom inloggning hos
-  nätverken (Adtraction, Awin, Addrevenue). Att registrera Refraim AB som
-  publicist är ett ägarbeslut.
-- Elbolagens påslag och avgifter: ingen öppen källa verifierad ännu.
-  Elpriskollen (Ei) är närmaste kandidat. `offers.json` förblir tom tills
-  en källa är verifierad.
+1. **Inget bolag.** Refraim AB används inte i det här projektet, varken för
+   konton, avtal eller på sajten. Ett test (`tests/test_regler.py`) stoppar
+   bolagsnamnet i källkoden och på varje byggd sida.
+2. **Publiceringsmandat bara för elprissajten.** Den dagliga uppdateringen
+   (nya priser, ny granskad text) publiceras utan att fråga ägaren. Mandatet
+   gäller inget annat projekt och ingen annan kanal.
+3. **Kod och regler kräver ägarens klick.** Den automatiska publiceringen får
+   bara skriva mappen `published/`. Ändringar i kod, mallar, granskningsregler
+   och i den här filen går via en commit som ägaren har bett om.
+4. **Ingen domän, ingen affiliate.** Sajten går live på Vercels gratisadress,
+   utan annonslänkar. Varken domänköp eller affiliateavtal görs utan nytt
+   beslut, och affiliate får i så fall inte gå via Refraim AB.
+5. **Fel publiceras aldrig.** Fallerar ett test, en datakontroll eller
+   sidkontrollen skrivs ingenting, och förra versionen ligger kvar.
+
+## Så publiceras sajten (steg 4)
+
+`.github/workflows/elpris-publicera.yml` körs av GitHub två gånger om dygnet,
+00:15 och 13:45 svensk vintertid (en timme senare sommartid): efter
+dygnsskiftet, och efter att morgondagens priser kommit. Det kan också startas
+för hand under Actions.
+
+1. Alla produkttester körs.
+2. `run.py` hämtar och kontrollerar priserna och skriver `out/facts.json`.
+3. `build_site.py --utan-ai` bygger sajten och kontrollerar varje sida.
+4. Den färdiga sajten kopieras till `published/` och committas på `main`.
+   Bara den mappen.
+5. Vercel-projektet `elpris-idag` (Root Directory `products/elprisjamforelse/published`)
+   publicerar mappen som den är, utan eget bygge.
+
+AI-texten är avstängd i den automatiska publiceringen tills två saker finns:
+en API-nyckel i GitHub-hemligheterna och att kostnaden räknas in i Zeus
+budgetliggare. Fram till dess skriver koden texten, och den klarar samma
+granskning.
+
+## Öppet
+
+- Elbolagens påslag och avgifter: ingen öppen källa är verifierad ännu.
+  Elpriskollen (Ei) är närmaste kandidat. `offers.json` förblir tom tills en
+  källa är verifierad, och avtalsjämförelsen visas inte.
 - Konsumentverkets vägledning om märkning av affiliatelänkar kunde inte
-  läsas (404). Ska läsas före lansering.
+  läsas (404). Den behövs först om affiliate någon gång blir aktuellt.

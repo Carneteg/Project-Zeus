@@ -23,7 +23,7 @@ MIN_SEK_PER_KWH = -2.0
 MAX_SEK_PER_KWH = 30.0
 ALLOWED_MINUTES = (15, 60)
 # Källan blockerar Pythons standard-User-Agent (HTTP 403). Säg vilka vi är.
-USER_AGENT = "elprisjamforelse/0.1 (Refraim AB; spotpris med kallhanvisning)"
+USER_AGENT = "elpris-i-dag/0.1 (spotpris med kallhanvisning)"
 
 
 class DataError(Exception):

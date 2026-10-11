@@ -1,0 +1,58 @@
+# Elprisjämförelse: daglig publicering (ägarens mandat 2026-10-11).
+# Mandatet gäller bara elprissajten och bara den dagliga uppdateringen.
+# Jobbet får skriva EN mapp: products/elprisjamforelse/published/.
+# Kod och regler ändras bara via commits som ägaren bett om.
+name: Elpris – daglig publicering
+
+on:
+  schedule:
+    - cron: "15 23 * * *"   # 00:15 svensk vintertid (01:15 sommartid): nytt dygn
+    - cron: "45 12 * * *"   # 13:45 vintertid (14:45 sommartid): morgondagens priser finns
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: elpris-publicera
+  cancel-in-progress: false
+
+jobs:
+  publicera:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: products/elprisjamforelse
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tester (fallerar de publiceras inget)
+        run: python3 -m unittest discover -s tests
+
+      - name: Hämta och räkna (stoppar vid datafel)
+        run: python3 run.py
+
+      - name: Bygg och kontrollera sidorna (utan AI-text)
+        run: python3 build_site.py --utan-ai
+
+      - name: Publicera bara published/
+        run: |
+          rm -rf published
+          cp -r out/site published
+          git add published
+          if git diff --cached --quiet; then
+            echo "Inget nytt att publicera."
+            exit 0
+          fi
+          other=$(git diff --cached --name-only | grep -v '^products/elprisjamforelse/published/' || true)
+          if [ -n "$other" ]; then
+            echo "Vägrar: jobbet får bara ändra published/:"; echo "$other"; exit 1
+          fi
+          git -c user.name="zeus-elpris" -c user.email="zeus-elpris@users.noreply.github.com" \
+            commit -m "Elpris: daglig uppdatering $(TZ=Europe/Stockholm date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep $((i * 5))
+          done
+          exit 1

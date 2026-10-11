@@ -23,6 +23,16 @@ import facts  # noqa: E402
 import spot   # noqa: E402
 
 CACHE = HERE / "data" / "spot"
+
+
+def stockholm_today():
+    """Dagens datum i Sverige. Byggmaskiner i molnet går på UTC, och strax
+    efter midnatt svensk tid är det fortfarande gårdagen där."""
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("Europe/Stockholm")).date()
+    except Exception:  # Windows utan tzdata: datorns egen klocka är svensk
+        return date.today()
 OFFERS = HERE / "offers.json"
 OUT = HERE / "out" / "facts.json"
 
@@ -41,7 +51,7 @@ def get_day(day, zone, fixtures=None, cache=True):
     if cache and cached.exists():
         return spot.from_json(json.loads(cached.read_text(encoding="utf-8")))
     bundle = spot.fetch(day, zone)
-    if cache and day < date.today():
+    if cache and day < stockholm_today():
         cached.parent.mkdir(parents=True, exist_ok=True)
         cached.write_text(json.dumps(spot.to_json(bundle), ensure_ascii=False), encoding="utf-8")
     return bundle
@@ -72,7 +82,7 @@ def write_atomic(path, data):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--zones", default=",".join(spot.ZONES))
-    ap.add_argument("--date", default=date.today().isoformat())
+    ap.add_argument("--date", default=stockholm_today().isoformat())
     ap.add_argument("--days", type=int, default=30, help="historik i dygn (0 = bara i dag)")
     ap.add_argument("--fixtures", help="läs testfiler i stället för källan")
     ap.add_argument("--out", default=str(OUT))
