@@ -16,7 +16,7 @@ Planen uppdateras en gång i månaden, med läget mot grindarna och ett granskni
 
 | Område | Läge 2026-10-11 |
 |---|---|
-| Databas | 033–038 i drift. 039 (ångra) körs i SQL-editorn. |
+| Databas | 033–038 i drift. **Öppen punkt: 039 (ångra) är inte körd.** Tobias beslut 2026-10-11: körs senare. |
 | Växeln | Edge Function skriven och testad, inte driftsatt. Alla budgetar är 0 kr. |
 | Kommandobryggan | Nyckelsidan, vyn Växeln och projektvyn är byggda mot kontrakt v2 och publicerade privat. Att spara en nyckel hela vägen återstår för Tobias. |
 | Exekveraren | Workern på PC:n. Steg 5 återstår: förnyat lås, idempotens, omförsök och felkö. |
@@ -69,7 +69,11 @@ Migrationsnumren är preliminära och följer byggordningen. Varje migration gå
 
 ### Fas 0: Stabilisera (okt–nov 2026)
 
-1. 039 (ångra) i drift. Ta bort branchen.
+1. **Öppen punkt: 039 (ångra).**
+   - Supabase-kopplingen kör den inte, så Tobias kör den i SQL-editorn, först på en branch och sedan i drift.
+   - Uppskjuten enligt Tobias beslut 2026-10-11; branchen `migration-036-038` är borttagen.
+   - Tills 039 ligger i drift fungerar inte knappen Ångra, men ändringsloggen registrerar varje ändring.
+   - Grinden för fas 0 kräver inte 039; självtestet `zeus_selftest_installningar` blir helt grönt först efter den.
 2. **Växeln driftsätts** (Edge Function `vaxel`) för zeus/elpris. Budgeten sätts av Tobias.
 3. **Exekveraren, steg 5 (spec 0.7), migration 041:**
    - ett lås som förnyas och tappas om exekveraren slutar svara,
@@ -218,4 +222,4 @@ Första vardagen i varje månad:
 
 | Månad | Fas | Nettovinst | Verifierat | Tobias tid/vecka | Grind uppfylld | Anmärkning |
 |---|---|---|---|---|---|---|
-| 2026-10 | 0 | 0 kr | 0 kr | ej mätt (040) | nej | 036–038 i drift, 039 väntar, växeln inte driftsatt |
+| 2026-10 | 0 | 0 kr | 0 kr | ej mätt (040) | nej | 036–038 i drift; öppen punkt 039 (uppskjuten); växeln inte driftsatt |

@@ -602,3 +602,22 @@ Zeus, `docs/PLAN.md`.
     `mistral`.
 - Kontrollen av Mistrals villkor (datalagring, träning,
   personuppgiftsbiträdesavtal, EU) skrivs in i ADR-001.
+
+### 2026-10-11 kväll, Claude — branchen borttagen; öppen punkt 039
+
+- **Branchen `migration-036-038` är borttagen** på Tobias uppdrag. Bara
+  `main` finns kvar.
+- **Öppen punkt: 039 (`zeus_installning_angra`, knappen Ångra) är inte körd.**
+  - Uppskjuten enligt Tobias beslut 2026-10-11.
+  - Supabase-kopplingen kör den inte, så den körs senare av Tobias i
+    SQL-editorn, först på en ny branch och sedan i drift.
+  - Därefter kör Claude `select * from zeus_selftest_installningar()`, som
+    ska ge 19/19.
+- Till dess ska Kommandobryggan visa knappen Ångra som avstängd, eller dölja
+  den. Ändringsloggen (`zeus_installning_logg`) registrerar redan varje
+  ändring.
+- `supabase/migrations/STATUS.json`: 039 står under `ej_i_drift`.
+- **Mistral-kontrollen är klar** och skriven i ADR-001. Den visar vad som
+  krävs för personuppgifter: EU-endpointen, avslaget träningsreglage, Zero
+  Data Retention och inga Preview-modeller.
+
