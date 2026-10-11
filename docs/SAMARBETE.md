@@ -497,3 +497,5 @@ Växeln visar kostnad per godkänt resultat per klass/modell, anropslogg med tok
 
 
 **Slutresultat samma pass:** commit 7327d89c6790e518dae294d5de8bfdaf51f8fb03 är grön i alla fyra GitHub Actions-jobben. Kommandobryggan publicerades privat med bevarat Site-id och åtkomst: https://zeus-kommandobrygga.superisle32.chatgpt.site. Sites-källcommit 4e96702bf9afe690866b78e17f0c85ac9c7b0888. Native deployment succeeded. Sparande hela vägen och webbläsarinloggning är fortfarande inte verifierade; 036/038, Edge Functionens drift och den ensamma exekveraren hanteras av Claude enligt ordningen ovan.
+
+- 2026-10-11, ChatGPT — IDERESEARCH: 10 rankade idéer, 35 källposter, öppna 12-månaderskalkyler och tre testförslag ≤500 kr/≤7 dagar sparade i docs/ideer/chatgpt-2026-10.md; inget byggt/lanserat eller betalt test utfört. Återstår: Tobias väljer om något efterfrågetest ska genomföras; mål 75 000 kr är ett scenario, inte verifierad intäkt, och budget-/14-dagarsregler gäller fortsatt.
