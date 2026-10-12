@@ -921,7 +921,7 @@
         "falt": "rad.max_skills"
       },
       "angra": true,
-      "status": "migration 049",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {
@@ -936,7 +936,7 @@
         "falt": "rad.per_dygn"
       },
       "angra": true,
-      "status": "migration 049",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {
@@ -953,7 +953,7 @@
         "falt": "schema.rad"
       },
       "angra": true,
-      "status": "migration 049",
+      "status": "i_drift",
       "sites": "att_bygga",
       "anmarkning": "Vilka av rådets skills som sitter i rådet inför schemat (null = inget råd). Rådet körs bara när ägaren klickar (zeus_rad_infor_schema); styrelsen får det senaste utlåtandet om det är högst ett dygn gammalt. Tobias 2026-10-12: styrelsecykeln (måndag) har zeus-digital-product-storefront och refraim-trust-transparency."
     }

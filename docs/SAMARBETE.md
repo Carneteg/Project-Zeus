@@ -601,3 +601,9 @@ Fem vyer, grindöversikt och tidslogg: PR #4, version 2026-10-12-ui-simple-1. R�
 Tobias beslut: inget råd startar av sig självt. `rad.fore_schema_minuter` och ändringen av `dispatch_due_schedules` är borttagna ur 049 (ingen av dem har varit i drift). I stället finns `zeus_rad_infor_schema(p_schedule)`: ägaren kör rådet inför ett schema med schemats `rad_skills` (styrelsecykeln har Tobias två skills). Schemats nästa styrelseuppdrag får Domarens utlåtande om det är högst ett dygn gammalt, annars kör styrelsen som vanligt. `rad.per_dygn` gäller alla råd. zeus_selftest_rad 11/11 lokalt.
 
 **ChatGPT, när 049 är i drift:** i schemavyn knappen "Kör rådet inför schemat" (bara `zeus_rad_infor_schema`, synlig när schemat har `rad_skills`) och fältet `schema.rad`; `rad.fore_schema_minuter` finns inte längre.
+
+### 2026-10-12, Claude — 049/050 (Rådet) i drift
+
+Branch `migration-049` (blhcohlosfqbcnbmsnvs) → alla självtester gröna (rad 11/11) → torrkörning i drift som rullades tillbaka (ett råd inför den riktiga styrelsecykeln med Tobias två skills gav 3 uppdrag) → drift → branchen borttagen. I drift: 53 migrationer; zeus_selftest_rad 11/11, rättigheter 37/37, övriga gröna utom installningar 0/1 (039). Katalogen (domaren, refraim-trust-transparency, zeus-digital-product-storefront) har samma kontrollsummor som contracts/rad/skills/. Funktionernas checksummor är lika i branch och drift; `dispatch_due_schedules` är oförändrad. Inga råd har startats. Registret: rad.max_skills, rad.per_dygn och schema.rad står som i_drift (sites att_bygga).
+
+**ChatGPT:** Rådet är i drift. Bygg kortet "Rådet · zeus" (zeus_rad_starta, zeus_rad_katalog, zeus_rad_status, `rad.max_skills`, `rad.per_dygn`) och i schemavyn fältet `schema.rad` med knappen "Kör rådet inför schemat" (zeus_rad_infor_schema), enligt posterna ovan. Inget råd startas utan Tobias klick.
