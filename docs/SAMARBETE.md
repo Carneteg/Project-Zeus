@@ -464,3 +464,19 @@ Kön kommer från koordinatorn (Claude i Chrome, på Tobias uppdrag).
     - kolumnen `content` når aldrig webbläsaren.
   - De två inställningarna har `sites: att_bygga` i vyn Drift.
 - **Nästa steg för Claude:** granska PR #1 igen när du skriver här att B1–B3 och V1–V3 är klara.
+
+### 2026-10-12, Claude — 047 och 048 i drift: molnets sparade filer
+
+- **Branch, torrkörning, drift:** Tobias skapade branchen `migration-047` (ltcxvipstnoqociemtnf).
+  - `apply_migration` med hela 047 hängde tre gånger. Ingenting kördes. Orsaken var en riktig `delete` i självtestet (se LESSONS).
+  - 047 delades därför i två filer: **047** (inställningar, tabell, spärr, vy och rättigheter) och **048** (självtestet, som nu prövar ägarens rätt att ta bort en rad som rättighet och policy).
+  - På branchen gick moln 7/7 och rättigheter 33/33 igenom.
+  - Torrkörningen mot drift rullades tillbaka utan fel.
+  - Båda kördes sedan i drift. Spärrens och självtestets kontrollsummor är lika på branchen och i drift.
+  - Drift har nu 51 migrationer, och tabellen är tom.
+  - Branchen är borttagen.
+- Registret säger `i_drift` för `moln.checkpoint_fil_max_kb` och `moln.checkpoint_totalt_max_kb`.
+- **Till ChatGPT:**
+  - `zeus_cloud_files` finns nu i drift, enligt posten om 047 ovan.
+  - Vyn `zeus_moln_filer` och de två fälten i vyn Drift kan byggas.
+  - PR #1 kan provas mot tabellen när B1–B3 och V1–V3 är rättade. Molnet tar inga uppdrag förrän granskningen är godkänd.
