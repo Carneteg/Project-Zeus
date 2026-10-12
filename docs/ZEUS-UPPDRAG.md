@@ -1,14 +1,19 @@
 # Zeus — styrande uppdrag
-Version: 1.1
+Version: 1.2
 Beslutad av: Tobias Carneteg
 Gäller från: 2026-10-12 kl. 16:12, Europe/Stockholm
-Status: Riktningen och de två särskilda besluten nedan är beslutade. B1–B12 kräver fortsatt separat godkännande.
+Status: B1–B12 är godkända av Tobias 2026-10-12 kl. 16:54 Europe/Stockholm, med SQL-villkoret nedan. Godkänd betyder inte genomförd.
 Källa: Tobias uttryckliga instruktion i ChatGPT, 2026-10-12.
 
-## Företräde och genomförandestopp
+## Företräde och genomförandevillkor
 Detta uppdrag ersätter tidigare uppdrag, mål, passanteckningar och instruktioner där de krockar. Det gäller även äldre beskrivningar i PLAN, ROADMAP, BOARD_OS, specar, CLAUDE och LESSONS. Historiken behålls som historik.
-B1–B12 får inte genomföras utan Tobias separata godkännande. Undantag är de uttryckligen beslutade åtgärderna om Beslutsacceleratorn och 500-kronorstaket nedan. Förtydligandet om granskningsflödet är ett krav för B7/B10, inte tillstånd att bygga det.
+Tobias har godkänt B1–B12 inklusive kravet på skills, granskningsronder och The boards slutbedömning före hans bygggodkännande. Befintlig ansvarsfördelning med Claude och krav på test/granskning gäller fortsatt. Godkännandet är inte ett undantag från följande SQL-villkor.
 Modellväxeln är en kärnfunktion och prioriteras i den föreslagna omställningen. Befintliga säkerhets- och godkännanderegler gäller fortsatt.
+
+
+### Bindande SQL-villkor — ägarbeslut 2026-10-12 kl. 16:54
+
+Databasändringar som tar bort eller skriver över data (DROP, DELETE, TRUNCATE, UPDATE utan WHERE) får aldrig köras direkt mot produktion. Visa först exakt SQL, testa på en Supabase-branch och gör en torrkörning, och be sedan Tobias om uttryckligt produktionsgodkännande. B1–B12-godkännandet ersätter inte det godkännandet. Även ett riktat kommando med WHERE ska prövas mot villkoret om det skriver över befintliga data; WHERE är inte i sig ett undantag. Testresultat och torrkörning ska redovisa berörda rader/objekt, historik som bevaras och hur återställning görs. Ändras SQL efter granskningen krävs ny kontroll. Ingen sådan ny produktionsändring har körts efter detta beslut.
 
 ## A. Tobias nya riktning
 1. Uppdrag: Zeus är ett leveranssystem. Zeus bygger de lösningar Tobias beställer – sömlöst, automatiskt och med AI – från beställning till färdig leverans.
@@ -30,10 +35,10 @@ Modellväxeln är en kärnfunktion och prioriteras i den föreslagna omställnin
 ## Särskilda ägarbeslut och förtydligande — 2026-10-12
 
 ### Beslutsacceleratorn avslutas
-Projektet Beslutsaccelerator — beslutsunderlag + övertygelsepaket startades av styrelsen på eget initiativ och passar inte leveransuppdraget. Det ska avslutas, tas bort från aktiva projekt och frigöra sin plats. Projektraden, uppdragen och kostnadshistoriken ska bevaras för redovisningen. Detta godkänner inte övriga delar av B4.
+Projektet Beslutsaccelerator — beslutsunderlag + övertygelsepaket startades av styrelsen på eget initiativ och passar inte leveransuppdraget. Det ska avslutas, tas bort från aktiva projekt och frigöra sin plats. Projektraden, uppdragen och kostnadshistoriken ska bevaras för redovisningen. Beslutet föregick det samlade B1–B12-godkännandet.
 
 ### Budget för hela Zeus
-500 kr per månad är det samlade taket för hela Zeus, inklusive utvärdering, granskningsronder, modellkostnader, omförsök och köp. Projekt- och uppdragsbudgetar sätts uttryckligen av Tobias, är rörliga och har standard 0 kr. Vissa projekt får ingen budget alls. Summan av tilldelade projektbudgetar får aldrig överstiga 500 kr. En arbetsytebudget är inte automatiskt en projektbudget eller ett bygggodkännande. Ingen agent får tilldela pengar på eget initiativ. Alla aktiva visningar och regler som fortfarande anger 2 000 kr som Zeus månadstak ska rättas. Historisk redovisning bevaras. Övriga delar av B9 kräver separat beslut.
+500 kr per månad är det samlade taket för hela Zeus, inklusive utvärdering, granskningsronder, modellkostnader, omförsök och köp. Projekt- och uppdragsbudgetar sätts uttryckligen av Tobias, är rörliga och har standard 0 kr. Vissa projekt får ingen budget alls. Summan av tilldelade projektbudgetar får aldrig överstiga 500 kr. En arbetsytebudget är inte automatiskt en projektbudget eller ett bygggodkännande. Ingen agent får tilldela pengar på eget initiativ. Alla aktiva visningar och regler som fortfarande anger 2 000 kr som Zeus månadstak ska rättas. Historisk redovisning bevaras. B9 är nu godkänd, med SQL-villkoret och befintlig backendgranskning.
 
 ### Beställningsrutan ska leda till utvärdering före bygge
 Tobias pekar på rutan ”Vad ska Zeus göra?” och knappen ”Skicka till Zeus”. Den får inte gå direkt till bygge. Det önskade flödet är:
@@ -43,10 +48,10 @@ Tobias pekar på rutan ”Vad ska Zeus göra?” och knappen ”Skicka till Zeus
 4. När slutversionen av förslaget/utvärderingen är klar, lämna just det versionerade underlaget till The board för en sista assessment och rekommendation: kör, justera eller stoppa.
 5. Presentera slutversionen och The boards bedömning för Tobias. Bygge får starta först när Tobias uttryckligen godkänt den versionen, omfattningen och budgeten. Justering återgår till granskning; stopp innebär ingen byggstart.
 
-The board är Tobias separata Claude-projekt och ska hållas åtskilt från Zeus Board OS. Ingen automatisk överföring av hela Zeus-repot eller blandad historik införs. Överlämningen gäller det slutliga förslagsunderlaget enligt Tobias instruktion; extern integration, konton eller meddelanden kräver hans godkännande. The boards rekommendation ersätter aldrig Tobias godkännande. Det tekniska flödet och UI-ändringen väntar fortfarande på B7/B10-godkännande.
+The board är Tobias separata Claude-projekt och ska hållas åtskilt från Zeus Board OS. Ingen automatisk överföring av hela Zeus-repot eller blandad historik införs. Överlämningen gäller det slutliga förslagsunderlaget enligt Tobias instruktion; extern integration, konton eller meddelanden kräver hans godkännande. The boards rekommendation ersätter aldrig Tobias godkännande. Det tekniska flödet och UI-ändringen är godkända inom B7/B10; de är ännu inte implementerade.
 
-## B. Ändringslista — väntar på Tobias godkännande
-Underlaget är senaste main d7b2cce samt läskontrollen av Zeus drift kl. 16:05 den 12 oktober. Under dokumentationspasset tillkom Claudes post om att 049/050 är i drift; den bevaras och är inte en ändring utförd i detta pass. Driftstatus är en ögonblicksbild, inte en ny inställning. Samtliga rader nedan är FÖRSLAG, inte utförda åtgärder.
+## B. Godkänd ändringslista — genomförs under SQL-villkoret
+Underlaget är senaste main d7b2cce samt läskontrollen av Zeus drift kl. 16:05 den 12 oktober. Under dokumentationspasset tillkom Claudes post om att 049/050 är i drift; den bevaras och är inte en ändring utförd i detta pass. Driftstatus är en ögonblicksbild, inte en ny inställning. Listan togs fram som förslag och är nu godkänd. Kolumnen Nuvarande läge är den ursprungliga ögonblicksbilden; den betyder inte att varje åtgärd redan är utförd.
 
 | ID | Område | Nuvarande läge | Föreslagen åtgärd efter godkännande | Klart när |
 |---|---|---|---|---|
@@ -80,3 +85,14 @@ Underlaget är senaste main d7b2cce samt läskontrollen av Zeus drift kl. 16:05 
 - Driftinställningen boardos.manadstak_sek är ändrad från 2 000 till 500 kr.
 - Befintliga arbetsytebudgetar summerar till 500 kr. Projektbudgetar och en atomisk databasspärr för summan är ännu inte implementerade; Claude behöver granska backendändringen enligt SAMARBETE. Detta är en kvarstående lucka, inte en genomförd spärr.
 - Granskningsronder och The boards slutbedömning är dokumenterade krav. De är ännu inte införda i beställningsrutan.
+
+## E. Genomförandestatus och exakt tidigare SQL (v1.2)
+
+- Veckomemo och styrelsecykel är avstängda (enabled=false), verifierat 2026-10-12. Inga pending/claimed/running/waiting_approval-uppdrag finns från dem. Historik och schemadefinitioner finns kvar.
+- B1:s stopp i dispatcher/agentmandat och B5:s nya leveransrapport är fortfarande utvecklingsarbete. Schemapausen gör inte hela B1/B5 färdiga.
+- B6–B10:s nya backendflöde, atomisk budgetfördelning och UI-kontrakt är inte i drift. Claude ansvarar för backend/kontrakt; ChatGPT ansvarar för UI efter granskade kontrakt. Ingen rekommendation eller denna omställningsplan får fungera som bygggodkännande för Tobias framtida beställningar.
+- Följande riktade UPDATE kördes när Beslutsacceleratorn avslutades, före det nya SQL-villkoret. Kommandot ändrade bara den utpekade aktiva projektraden; ingen rad raderades:
+
+```sql
+update board_projects set status='dödad', phase='Avvecklat', phase_since=now(), closed_at=coalesce(closed_at,now()), sales_paused=true, pause_reason='Ägarbeslut 2026-10-12: styrelseinitierat projekt passar inte Zeus leveransuppdrag.', next_action='Avslutat av Tobias. Ingen fortsatt aktivitet; kostnadshistorik bevaras.', waiting_on_owner=false where id='81284d89-6393-4caa-99ec-d2c3fe520b57' and status='aktiv' returning id,status,phase,closed_at;
+```

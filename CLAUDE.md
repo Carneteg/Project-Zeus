@@ -35,7 +35,7 @@ Before starting ANY task in this repo, invoke the `improvement-loop` skill (`.cl
 
 ## Governing document
 
-`docs/ROADMAP.md` holds the vision, the phased build order, and the security
+`docs/ZEUS-UPPDRAG.md` v1.2 is the governing owner mandate. B1–B12 are approved as of 2026-10-12, subject to the owner's production SQL condition: show exact SQL, test on a Supabase branch, dry run, then obtain explicit owner approval before any database change that removes or overwrites data (including DROP, DELETE, TRUNCATE and UPDATE without WHERE). This condition overrides any older deployment shortcut. The mandate also overrides conflicting autonomous portfolio goals. `docs/ROADMAP.md` holds the phased build order and the security
 charter. Security is the first requirement of every block, never an
 afterthought. Read it before proposing or building new capability.
 

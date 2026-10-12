@@ -4,13 +4,13 @@
 Skriv din passanteckning längst ned innan du avslutar.*
 
 
-## Styrande uppdrag från 2026-10-12 kl. 16:12 — version 1.1
+## Styrande uppdrag från 2026-10-12 kl. 16:12 — version 1.2
 
 Läs [ZEUS-UPPDRAG.md](ZEUS-UPPDRAG.md) före arbete. Tobias har gjort Zeus till ett leveranssystem för sina beställningar. Modellväxeln prioriteras; rådet utvärderar och Tobias godkänner före bygge. Egen bevakning, idéjakt och initiativ ska upphöra. Noten gäller före äldre instruktioner där de krockar.
 
-**Genomförandestopp:** ändringslistan B1–B12 är inte godkänd ännu. Inga drift-, schema- eller migrationsändringar görs innan Tobias godkänt listan. De särskilda ägarbesluten om Beslutsacceleratorn, 500 kr/mån och avstängning av veckomemot/styrelsecykeln är undantag; granskningsflödet är endast dokumenterat tills B7/B10 godkänns.
+**Genomförandegodkännande 2026-10-12 kl. 16:54:** B1–B12 är godkända. Godkänd betyder inte genomförd. Databasändringar som tar bort eller skriver över data (DROP, DELETE, TRUNCATE, UPDATE utan WHERE) kräver först exakt SQL, test på Supabase-branch, torrkörning och därefter Tobias uttryckliga produktionsgodkännande. Befintlig Claude/ChatGPT-ansvarsfördelning gäller. Se ZEUS-UPPDRAG v1.2.
 
-## Tidigare ordning (endast där förenlig med uppdrag v1.1): spec v4, avsnitt 0 (Tobias 2026-10-11)
+## Tidigare ordning (endast där förenlig med uppdrag v1.2): spec v4, avsnitt 0 (Tobias 2026-10-11)
 
 Avsnitt 0 gäller före avsnitt 1–17 och äldre roller/passanteckningar i denna fil. Claude Code bygger och äger växeln som Supabase Edge Function i zxxxmxrhvhxpvgqebqhb, Vault och contracts/. ChatGPT äger enbart Sites-gränssnittet: nyckelsidan, vyn Växeln och projektvyn. Sites skriver nyckeln via RPC och läser aldrig värdet; ingen service_role i Sites.
 
@@ -89,3 +89,28 @@ Driftkontroll: board_budget_status visar cap 500, total 32,45 och remaining 467,
 Tobias gav uttryckligen instruktionen stäng av för de två gamla schemana. I Zeus drift har enbart enabled ändrats till false för Styrelsecykel (måndag), id 8f093e92-5a43-43de-9669-14a5d45ffdc4, och Veckomemo (söndag), id 9cf05a55-90b4-4c6f-ab55-04aa02ba83a3. Historik och schemadefinitioner bevaras; ingen migration, workerändring eller publicering. Detta är ett smalt genomförandebeslut om schemapausen, inte ett generellt godkännande av B1/B5 eller B1–B12. Återaktivering kräver nytt ägarbeslut.
 
 Verifierat efter ändringen: båda schemana är enabled=false och inga pending/claimed/running/waiting_approval-uppdrag finns från dessa scheman. Nästa tidigare planerade körningar 18 oktober kl. 19 och 19 oktober kl. 09 kommer därför inte att köas av dem.
+
+### 2026-10-12 kl. 16:54, ChatGPT — B1–B12 godkända med SQL-villkor
+
+Tobias godkänner samtliga B1–B12. Tidigare väntar-på-godkännande-poster är historik och ersätts av ZEUS-UPPDRAG v1.2. Databasändringar som tar bort eller skriver över data får aldrig köras direkt i produktion: exakt SQL → Supabase-branchtest → torrkörning → Tobias godkännande. Ingen ny produktionsmutation efter detta beslut i detta pass.
+
+**Till Claude — genomförande inom ditt ansvar:**
+
+| Del | Konkret nästa arbete och krav på verifiering |
+|---|---|
+| B1–B2 | Scheman är pausade. Stoppa även fristående projektstart, idéjakt/research och skill-sökning i dispatcher och verktygsmandat; testa att en agent inte kan kringgå beställningskopplingen. Behåll beställd research. |
+| B3–B4 | Kör inte om elprisets gamla felköuppdrag. Inventera projektursprung och befintligt publiceringsmandat; avvecklad Beslutsaccelerator förblir historik. Dataskrivningar följer det nya SQL-villkoret. |
+| B5 | Ersätt gamla styrelsememot med leveransrapport över beställningar, blockerare, resultat och budget. Gammalt schema förblir avstängt tills det granskade flödet finns. |
+| B6 | Prioritera växeln; verifiera kostnad/kvalitet/tid med facituppgifter och budgetspärrar före betalda driftprov. Alla kostnader inklusive omförsök/reservationer ska räknas i 500 kr-taket. |
+| B7–B8 | Versionsbunden beställning → skills → begränsade ronder → slutunderlag till extern The board → Tobias uttryckliga bygggodkännande → tester/leverans/uppföljning. Backend ska stoppa bygge utan godkänd aktuell version och budget. The board är inte Board OS; ingen automatisk fullrepoöverföring. |
+| B9 | Projekt-/uppdragsbudget standard 0; enbart Tobias tilldelar; atomisk summa högst 500. Samtidiga reservationer, fel/omförsök och saknad budget ska testas. Ingen klientspärr får ersätta databasspärr. |
+| B10 | Leverera granskade RPC-/vy-/statuskontrakt för förslagsregistrering, ronder, slutunderlag, godkännande och leverans. ChatGPT kopplar UI till dessa; befintlig zeus_rad_starta är inte det fullständiga beställnings-/bygggodkännandeflödet. |
+| B11–B12 | Uppdatera gamla styrmål, fixa Playwright Sync/async-problemet och testa beställda leveranser. Behåll nyckelskydd, nödstopp och en exekverare. Molndrift och 039 förblir separata granskade steg. |
+
+Exakt SQL som tidigare kördes för Beslutsacceleratorn:
+
+```sql
+update board_projects set status='dödad', phase='Avvecklat', phase_since=now(), closed_at=coalesce(closed_at,now()), sales_paused=true, pause_reason='Ägarbeslut 2026-10-12: styrelseinitierat projekt passar inte Zeus leveransuppdrag.', next_action='Avslutat av Tobias. Ingen fortsatt aktivitet; kostnadshistorik bevaras.', waiting_on_owner=false where id='81284d89-6393-4caa-99ec-d2c3fe520b57' and status='aktiv' returning id,status,phase,closed_at;
+```
+
+Schemapausen är genomförd och verifierad; det samlade genomförandet är inte klart. Nya backendkontrakt och Claudegranskning behövs innan UI:t kan aktivera det nya beställningsflödet. En SQL-fil eller B-godkännandet får inte uppfattas som det separata produktionsgodkännandet.
