@@ -151,3 +151,5 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 
 
 - 2026-10-12, ChatGPT: Vid rebase av nyckelkontrollen, bevara main:s nya leverantörslogik och återlägg bara transportändringen. Synka inbäddade scheman exakt från contracts; testa Mistral både tillåten och förbjuden i arbetsytan och bas_url mot serverns värdmönster. Grön CI ska gälla PR:ns sista commit; review-only innebär ingen merge, publicering eller återstart av synkningen.
+
+- 2026-10-12, ChatGPT: Molnadaptern ska stoppas före registrering tills ny granskning är godkänd. Förnya låset med 042, gör förlorat lås beständigt under uppdraget, stoppa hjärtslagstråden före release i finally och hantera checkpointfel separat från uppdragets terminalstatus. Låt en kort, projektisolerad brief ersätta blandad historik; begränsa checkpointstorlek per uppdrag och hoppa över konflikter per fil med ägarhändelse.

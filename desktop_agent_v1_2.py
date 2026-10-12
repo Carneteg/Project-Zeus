@@ -1225,7 +1225,8 @@ def run_agent(
     model=None,
     effort=None,
     nudge_check=None,
-    board_ops=None
+    board_ops=None,
+    tool_policy=None
 ):
     """Run one task.
 
@@ -1416,7 +1417,8 @@ def run_agent(
             continue
 
         print("ACT")
-        result = execute_tool(call.name, args, approval_handler)
+        denied = tool_policy(call.name, args) if tool_policy else None
+        result = denied if denied is not None else execute_tool(call.name, args, approval_handler)
         error_info = classify_error(result)
 
         task_state["last_error_type"] = error_info["error_type"]
