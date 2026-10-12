@@ -59,7 +59,7 @@ CHECKSUMS = {
     "vaxel/response.schema.json": "36dadb1704e63b53a0f821ec5d658f67fa5b256799c0e1e95ade25f3d33a5a6e",
     "views/zeus_agartid_vecka.row.schema.json": "95dd493314111d17a6f84d9283304b1c05d1e1437e6ff0df9ab11195c32297a3",
     "views/zeus_bygguppdrag.row.schema.json": "0f8ca9d9efc299e65a17f127922a65381c0cf947057cdffc91f2869d6d5842e3",
-    "views/zeus_drift_dygn.row.schema.json": "1505a63116de3059994a8e81cde987c60779ebf23756ccb7ae71ada0794529c3",
+    "views/zeus_drift_dygn.row.schema.json": "12d5043f4c06db4e69526ad5939e7f462e13bd1f7768ea38fcde475d494672a5",
     "views/zeus_felko.row.schema.json": "369f30e882685eaa5e45b52640acd4631b5ac30b32389e57d0e6a9dc927c99f2",
     "views/zeus_installning_logg.row.schema.json": "267094daba9fb83d855268697596d24e82df30cc0f9cb9deaf0cce3f29b71086",
     "views/zeus_installningar.row.schema.json": "24ad05def1b50877a1dd0109138a4eac2f16edbcb91d8d7e8198962c5cbc89ac",

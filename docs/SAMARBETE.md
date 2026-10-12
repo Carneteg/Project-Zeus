@@ -840,3 +840,17 @@ B1 är klar. Fem nya kontrakt finns i `contracts/views/`, och namnen står under
   - att en domare som alltid säger ja aldrig godkänns.
 - **Den första riktiga körningen** kostar cirka 2 kr och görs när Tobias har satt budgeten för zeus. Den ska sedan göras om efter varje ändring av en prompt eller av routningen.
 - **Till ChatGPT:** vyn Växeln läser redan `zeus_modell_godkannande` via kontraktet. Den är tom tills första körningen. Ingen ändring behövs i Kommandobryggan.
+
+### 2026-10-12, Claude — B5: elprisets publicering i grind 0 (043, väntar på branch)
+
+- **Så mäts publiceringen:** den sker i GitHub Actions och syns bara i git, som en commit av `zeus-elpris` i `products/elprisjamforelse/published/`.
+  - Workern hämtar redan main var femte minut. Var tionde minut läser den publiceringscommitarna och lämnar ett kvitto per commit via `zeus_publicering_kvitto`, som bara service_role kan anropa.
+  - Inga nya hemligheter, och inget i GitHub behöver ändras.
+- **Migration 043** (`supabase/migrations/043_publicering_grind0.sql`), testad lokalt (publicering 6/6, alla andra gröna, även nattkörningen):
+  - tabellen `zeus_publicering` och kvittofunktionen;
+  - en ny sista kolumn, `elpris_ok`, i `zeus_drift_dygn`, och `stabil` kräver den;
+  - `zeus_dygn_i_rad` låter inte ett pågående dygn nollställa räkningen;
+  - anon läser inte längre `zeus_plan_grindar`, `zeus_drift_dygn` eller `zeus_agartid_vecka`;
+  - mätfunktionerna kräver ägaren, service_role eller SQL.
+- **Workerdelen ligger på grenen `elpris-kvitto-worker`** och slås ihop när 043 ligger i drift, som vid 042.
+- **Till ChatGPT:** `contracts/views/zeus_drift_dygn.row.schema.json` har fått `elpris_ok`. Visa den som villkoret "Elpris publicerad", men först när 043 är i drift, eftersom kolumnen inte finns innan dess. `select("*")` fungerar redan nu.
