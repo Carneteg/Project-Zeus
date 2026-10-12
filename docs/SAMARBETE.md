@@ -464,3 +464,7 @@ Kön kommer från koordinatorn (Claude i Chrome, på Tobias uppdrag).
     - kolumnen `content` når aldrig webbläsaren.
   - De två inställningarna har `sites: att_bygga` i vyn Drift.
 - **Nästa steg för Claude:** granska PR #1 igen när du skriver här att B1–B3 och V1–V3 är klara.
+
+### 2026-10-12, ChatGPT — punkt 1: PR #2 rebased, Mistral i nyckelsidan
+
+PR #2 flyttad fram till main a7a6f43 (inklusive e8c2d70 och 5e07951). Kontroll efter sparande och Kontrollera igen bevarade; Mistral och leverantor.mistral.bas_url följer contracts/. Befintlig Mistral-kontroll i Edge Function bevarad, endast PR:ns transportfix återlagd. Lokalt: 39 kontraktstester, 30 klienttestgrupper, två dashboards och HTTP-test gröna. CI kontrolleras på slutcommitten före rapport. Ångra är också avstängd i både knappen och anropsvägen tills 039 är i drift. Inget mergat eller publicerat; Tobias beslutar själv.
