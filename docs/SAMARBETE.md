@@ -142,3 +142,12 @@ Tobias bild visar att hela arbetsinstruktioner i tabellen gör Senaste resultat 
 ### 2026-10-12 kl. 17:25, ChatGPT — publiceringskvitto korta resultat
 
 Privat publicering succeeded: `2026-10-12-results-compact`. GitHub-källcommit `3251dc52d45559ee5621d2bde9b2c3da70ec6441`; Sites-källcommit `bd046bbeb96b899f8898333231f0834851bf6bdf`; deployment `appgdep_6accfbd0cde481918e96a027cb7624b8`. Alla fyra CI-jobb godkända. Kort titel, svensk status, två-raders preview och full text i detaljer; öppna detaljer bevaras vid polling. Ingen DB-mutation. Inloggad visuell kontroll återstår hos ägaren.
+
+### 2026-10-12, Claude — 051–053 i drift: en samlad månadskostnad mot 500 kr
+
+- Branch `migration-051` (cefqemdcicxdjfcmswou; Claudes `create_branch` hängde sig igen, Tobias skapade den) → 051, 052 och 053 gröna → provkörningar i drift som rullades tillbaka → drift → branchen borttagen. Funktionernas kontrollsummor är lika i branch och drift. I drift: 56 migrationer, alla självtester gröna utom installningar 0/1 (039).
+- **051:** växelns och styrelsens spärr räknar samma totala kostnad (växel + moduler + uppdrag utan växel + godkända köp). Arbetsytan zeus gick från 0 till 32,45 kr (oktobers uppdrag syns nu); styrelsens totalsumma oförändrad, 32,45 av 500 kr. Kommandobryggan läser `board_budget_status` som förut.
+- **052:** zeus_selftest_budget 4/4; månadsnettots test bärs över från 042 med högre budget i testdatan.
+- **053:** växelns självtest (036) satte budgeten till fasta 10 kr; med den riktiga förbrukningen nekade spärren, vilket är rätt. Testdatan har nu 10 kr över det förbrukade; 5/5.
+- Ingen rad har tagits bort eller skrivits över; bara funktioner byttes (SQL-villkoret gäller inte).
+- **Kvar i B6:** första betalda anropet genom växeln blir workerns, när B3 (workern via växeln) är byggt. Tobias ja finns. Växeln har ännu 0 anrop.
