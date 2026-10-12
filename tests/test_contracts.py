@@ -37,7 +37,7 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
-    "installningar.json": "1f63406c4997898711e9568b5afbe37bf14e8214afdaaee630622d4fa8ff154f",
+    "installningar.json": "a8e2215589cd0b83e7aa93c7203a96c6a0446fe4997fc271395d26ba57e37c4a",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
     "moduler/betalning.json": "b2f7cd141d958922884c6d8a3a3a2841e16b0d5197790caeb0a37c56a81e1752",
@@ -59,7 +59,7 @@ CHECKSUMS = {
     "rpc/zeus_routing_satt_forst.response.schema.json": "d28c2d4d9b6104f32b9d8cfaffbe832c4464884fae8d3bdb055319c11ee2cccd",
     "rpc/zeus_save_workspace_secret.args.schema.json": "94741b1c824d6801f67ec7b836e00b0769040014c52e3a3373c5fbf28eb46178",
     "rpc/zeus_save_workspace_secret.response.schema.json": "7dd71eae087a6202520bba3d511477b5337821c6a9027286470a8d43ca7a2755",
-    "sites-access.json": "1e955908e4639728be403deb10eb5c886ede3744efaae3b9411a3ee55ee27140",
+    "sites-access.json": "8d89275f87f73d431b4a7921d47f578bade90c2fdcfac9c99b71e3598da1264f",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
     "vaxel/response.schema.json": "36abb4db149f0a01c7a5c8bbaffdd1fadc76434d0d447d407341f26f9c630684",
@@ -78,6 +78,7 @@ CHECKSUMS = {
     "views/zeus_modell_godkannande.row.schema.json": "5ab7b33f7a57c925d03673ebc2b73f6d58c5a1bd41c4b535aadf864ed55134b4",
     "views/zeus_modul_anrop.row.schema.json": "090cc844aad3f8af638acb4afcf7648efcb0342e8727db3e3a8d072f7236ee81",
     "views/zeus_moduler.row.schema.json": "a4c7cbd058c67462971efdd3b4a55e09d2bf35b4dbcf320784dc286c2f171084",
+    "views/zeus_moln_filer.row.schema.json": "a76858a943bfa1d6e1606fa57c4ee8c9c1b85232daed87aaf42bbe9182da8c6c",
     "views/zeus_plan_grindar.row.schema.json": "2d8fc2d143fadbc2cf0c392e42bbd052343857af252f6da251db1f37d1287d24",
     "views/zeus_projekt_status.row.schema.json": "da62f6e1eb8839fa46b117b1f811b7d3bfc67111d3e63c16cf896a39c1670d35",
     "views/zeus_providers.row.schema.json": "dd7b946b18d9a1f7edbc9e529911d0bad020630977ab874f9675014e5da35341",
@@ -381,7 +382,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])
@@ -597,3 +598,20 @@ class Moduler(unittest.TestCase):
         contract = sorted((m["modul"], o["id"], o["riskklass"], str(o["sidoeffekt"]).lower(), o["kraver"])
                           for m in self.moduler for o in m["operationer"])
         self.assertEqual(db, contract)
+
+
+class Instruktionsfilerna(unittest.TestCase):
+    """Filerna som molnexekveraren läser (granskningen B3, 2026-10-12): korta
+    nog och bara om Zeus (isoleringen i spec 3)."""
+
+    FILER = ("docs/SAMARBETE.md", "CLAUDE.md", "docs/LESSONS.md", "docs/BOARD_OS.md", "docs/ROADMAP.md", "docs/TODO.md")
+
+    def test_samarbete_is_well_below_the_cloud_limit(self):
+        size = len((REPO / "docs" / "SAMARBETE.md").read_text(encoding="utf-8"))
+        self.assertLess(size, 60000, "SAMARBETE.md är för lång: flytta hela dagar till docs/samarbete/arkiv/")
+
+    def test_no_notes_from_other_projects(self):
+        for rel in self.FILER:
+            text = (REPO / rel).read_text(encoding="utf-8")
+            hits = re.findall(r"(?i)\b(roblox|nightfall|rojo|luau)\b", text)
+            self.assertEqual(hits, [], f"{rel} nämner ett annat projekt; flytta det till archive/andra-projekt/")

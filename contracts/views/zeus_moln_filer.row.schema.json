@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_moln_filer.row.v1.json",
+  "title": "Vy zeus_moln_filer: molnexekverarens sparade filer, bara metadata (047)",
+  "description": "Bara läsning, bara ägaren. Innehållet visas aldrig (kolumnen content är inte läsbar för webbläsaren). Ägaren kan ta bort en rad i zeus_cloud_files (delete på path) för att lösa en konflikt; då återställs filen från GitHub vid nästa körning. konflikt_at/konflikt sätts av molnexekveraren när GitHub och den sparade filen har ändrats var för sig.",
+  "type": "object",
+  "required": [
+    "path",
+    "byte",
+    "content_sha",
+    "source_commit",
+    "updated_at"
+  ],
+  "properties": {
+    "path": {
+      "type": "string"
+    },
+    "byte": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "content_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "base_sha": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "source_commit": {
+      "type": "string"
+    },
+    "updated_at": {
+      "type": "string"
+    },
+    "konflikt_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "konflikt": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

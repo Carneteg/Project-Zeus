@@ -59,7 +59,8 @@
     "zeus_workspace_moduler",
     "zeus_modul_anrop",
     "zeus_efterfragebevis",
-    "zeus_projekt_status"
+    "zeus_projekt_status",
+    "zeus_moln_filer"
   ],
   "forbidden": [
     "zeus_secrets",

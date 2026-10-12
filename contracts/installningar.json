@@ -878,6 +878,36 @@
       "angra": true,
       "status": "i_drift",
       "sites": "att_bygga"
+    },
+    {
+      "id": "moln.checkpoint_fil_max_kb",
+      "omrade": "molnexekveraren",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "moln.checkpoint_fil_max_kb"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "moln.checkpoint_fil_max_kb"
+      },
+      "angra": true,
+      "status": "migration 047",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "moln.checkpoint_totalt_max_kb",
+      "omrade": "molnexekveraren",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "moln.checkpoint_totalt_max_kb"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "moln.checkpoint_totalt_max_kb"
+      },
+      "angra": true,
+      "status": "migration 047",
+      "sites": "att_bygga"
     }
   ],
   "ej_styrande_kolumner": {
