@@ -908,6 +908,36 @@
       "angra": true,
       "status": "i_drift",
       "sites": "att_bygga"
+    },
+    {
+      "id": "rad.max_skills",
+      "omrade": "rådet",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "rad.max_skills"
+      },
+      "kommandobryggan": {
+        "vy": "Rådet",
+        "falt": "rad.max_skills"
+      },
+      "angra": true,
+      "status": "migration 049",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "rad.per_dygn",
+      "omrade": "rådet",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "rad.per_dygn"
+      },
+      "kommandobryggan": {
+        "vy": "Rådet",
+        "falt": "rad.per_dygn"
+      },
+      "angra": true,
+      "status": "migration 049",
+      "sites": "att_bygga"
     }
   ],
   "ej_styrande_kolumner": {

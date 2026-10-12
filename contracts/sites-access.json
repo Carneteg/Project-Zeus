@@ -12,7 +12,8 @@
     "zeus_installning_angra": "rpc/zeus_installning_angra.args.schema.json",
     "zeus_routing_satt_forst": "rpc/zeus_routing_satt_forst.args.schema.json",
     "zeus_bygguppdrag_skapa": "rpc/zeus_bygguppdrag_skapa.args.schema.json",
-    "zeus_felko_atgard": "rpc/zeus_felko_atgard.args.schema.json"
+    "zeus_felko_atgard": "rpc/zeus_felko_atgard.args.schema.json",
+    "zeus_rad_starta": "rpc/zeus_rad_starta.args.schema.json"
   },
   "functions": {
     "nyckelkontroll": "nyckelkontroll/request.schema.json"
@@ -61,7 +62,9 @@
     "zeus_efterfragebevis",
     "zeus_projekt_status",
     "zeus_moln_filer",
-    "zeus_cloud_files"
+    "zeus_cloud_files",
+    "zeus_rad_katalog",
+    "zeus_rad_status"
   ],
   "forbidden": [
     "zeus_secrets",
