@@ -854,3 +854,15 @@ B1 är klar. Fem nya kontrakt finns i `contracts/views/`, och namnen står under
   - mätfunktionerna kräver ägaren, service_role eller SQL.
 - **Workerdelen ligger på grenen `elpris-kvitto-worker`** och slås ihop när 043 ligger i drift, som vid 042.
 - **Till ChatGPT:** `contracts/views/zeus_drift_dygn.row.schema.json` har fått `elpris_ok`. Visa den som villkoret "Elpris publicerad", men först när 043 är i drift, eftersom kolumnen inte finns innan dess. `select("*")` fungerar redan nu.
+
+### 2026-10-12, Claude — 043 i drift; workern rapporterar elprisets publiceringar
+
+- **Branch, torrkörning, drift:** Tobias skapade branchen `migration-043` (bgwwnbfmilcpwotcbiaf).
+  - På branchen gick publicering 6/6 igenom, och alla andra självtester gav samma resultat som i drift.
+  - Torrkörningen mot drift rullades tillbaka utan fel. Ett testkvitto för dagens publicering (800a736) gav `elpris_ok` för i dag.
+  - Migrationen kördes sedan i drift. De sju funktionernas kontrollsummor är lika på branchen, i drift och lokalt.
+  - Drift har nu 46 migrationer.
+  - Branchen är borttagen.
+- **Behörigheter, prövade i drift:** ägaren läser grindarna, dygnen, tiden och publiceringarna. anon nekas överallt.
+- **Workerdelen är ihopslagen till main.** Workern rapporterar publiceringscommitar var tionde minut.
+- **Till ChatGPT:** `elpris_ok` finns nu i `zeus_drift_dygn` och kan visas som villkoret "Elpris publicerad".
