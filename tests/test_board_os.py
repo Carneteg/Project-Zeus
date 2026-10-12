@@ -390,6 +390,47 @@ class LockLost(unittest.TestCase):
         self.assertEqual(db.rows["agent_tasks"][0]["status"], "running")
 
 
+class PublicationReceipts(unittest.TestCase):
+    """B5: elprisets publiceringar rapporteras ur git till databasen."""
+    def setUp(self):
+        worker._last_publication_check = -10000.0
+        self.calls = []
+        outer = self
+        class DB:
+            def rpc(self, name, args):
+                outer.calls.append((name, args))
+                return types.SimpleNamespace(execute=lambda: Res(True))
+        self.db = DB()
+
+    def run_with(self, stdout=None, fail=False):
+        import subprocess
+        from unittest.mock import patch
+        def fake(args, **kw):
+            self.assertEqual(kw.get("encoding"), "utf-8")
+            self.assertIn("--author=zeus-elpris", args)
+            self.assertEqual(args[-1], "products/elprisjamforelse/published")
+            if fail:
+                raise subprocess.CalledProcessError(128, args)
+            return subprocess.CompletedProcess(args, 0, stdout, "")
+        with patch("subprocess.run", side_effect=fake):
+            worker.report_publications(self.db, "w1")
+
+    def test_each_commit_becomes_one_receipt(self):
+        a, b = "a" * 40, "b" * 40
+        self.run_with(f"{a} 2026-10-12T04:25:38+02:00\n{b} 2026-10-11T13:51:02+02:00\n")
+        self.assertEqual([c[1]["p_commit"] for c in self.calls], [a, b])
+        self.assertTrue(all(c[0] == "zeus_publicering_kvitto" and c[1]["p_produkt"] == "elpris" for c in self.calls))
+
+    def test_checked_at_most_every_ten_minutes(self):
+        self.run_with("")
+        self.run_with(f"{'c' * 40} 2026-10-12T04:25:38+02:00\n")
+        self.assertEqual(self.calls, [])
+
+    def test_git_failure_is_quiet(self):
+        self.run_with(fail=True)
+        self.assertEqual(self.calls, [])
+
+
 class RunTaskEndToEnd(unittest.TestCase):
     """Drives the real run_task with a stubbed agent, so a NameError or
     any other bug in the task path shows up here and not on the owner's PC."""

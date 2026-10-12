@@ -1273,6 +1273,48 @@ def check_code_update(client, worker_id):
     os.execv(sys.executable, [sys.executable, str(root / "worker_v1_2.py")])
 
 
+# Elprisets publicering som villkor i grind 0 (migration 043). Publiceringen
+# sker i GitHub Actions och syns bara i git: en commit av zeus-elpris som
+# ändrar published/. Workern hämtar redan main, så den läser commitarna och
+# lämnar ett kvitto per commit. Samma commit två gånger gör ingenting.
+PUBLISHED_PATH = "products/elprisjamforelse/published"
+PUBLISH_AUTHOR = "zeus-elpris"
+_last_publication_check = 0.0
+
+
+def report_publications(client, worker_id):
+    global _last_publication_check
+    now = time.monotonic()
+    if now - _last_publication_check < 600:
+        return
+    _last_publication_check = now
+    import subprocess
+    root = Path(__file__).resolve().parent
+    out = None
+    for ref in ("origin/main", "HEAD"):
+        try:
+            out = subprocess.run(
+                ["git", "log", "--since=3 days ago", f"--author={PUBLISH_AUTHOR}",
+                 "--format=%H %cI", ref, "--", PUBLISHED_PATH],
+                cwd=root, capture_output=True, text=True, encoding="utf-8",
+                check=True, timeout=20).stdout
+            break
+        except Exception:
+            continue
+    if out is None:
+        return
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) != 2:
+            continue
+        try:
+            client.rpc("zeus_publicering_kvitto", {
+                "p_produkt": "elpris", "p_commit": parts[0], "p_publicerad_at": parts[1],
+            }).execute()
+        except Exception:
+            return  # t.ex. en databas utan 043; nästa försök om tio minuter
+
+
 def main():
     disable_quickedit()
 
@@ -1344,6 +1386,7 @@ def main():
                 )
 
             check_code_update(client, worker_id)
+            report_publications(client, worker_id)
             try:
                 task = claim_next_task(client, worker_id)
             except Exception as e:
