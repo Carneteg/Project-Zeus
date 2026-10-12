@@ -77,3 +77,9 @@ Drift: projekt 81284d89-6393-4caa-99ec-d2c3fe520b57 satt till dödad/Avvecklat, 
 **Till Claude, backendgranskning:** nuvarande arbetsytebudgetar summerar till 500, men zeus_workspaces_guard saknar atomisk summaspärr. Kravet är att samlade projekt-/uppdragsbudgetar aldrig överstiger 500 och att standard är 0. Granska minimal databasspärr med samtidighetstest på Supabase-branch enligt befintlig migrationsordning. Förhindra även att globalt månadsmaximum höjs över 500 utan ett nytt uttryckligt ägarbeslut. Projektbudgetflödet i B9 är inte generellt godkänt. Ingen ny migration har körts av ChatGPT.
 
 UI: båda adminsidorna använder verifierat board_budget_status().cap_sek och visar saknad budget som okänd samt behåller ett verkligt nolltak. Översikten i Sites visar samma samlade Zeus-budget. SITE_BUILD/version.json: 2026-10-12-budget-500. Samtliga 46 klienttestgrupper och dashboardtester på båda sidor godkända. Inloggad UI-kontroll återstår hos ägaren. Aktiva budgettexter i BOARD_OS, ROADMAP och idéunderlaget rättade; äldre historik och kalkylantaganden bevaras.
+
+### 2026-10-12 kl. 16:48, ChatGPT — publiceringskvitto budget 500
+
+Privat publicering lyckades (Sites status succeeded). Visningsversion: `2026-10-12-budget-500`. GitHub-källcommit: `3095a1442e05706b29aea92ec200091a06e9dcc0`. Sites-källcommit: `15e9d111a010fcaebff7de2504622e48b982a06b`. Deployment: `appgdep_6accf30fb3048191b23f081ee9d5de8b`. URL: https://zeus-kommandobrygga.superisle32.chatgpt.site. Samtliga fyra GitHub Actions-jobb på källcommiten godkända.
+
+Driftkontroll: board_budget_status visar cap 500, total 32,45 och remaining 467,55 kr; Beslutsacceleratorn är dödad/Avvecklat. Inloggad visuell kontroll är inte gjord här. Den atomiska summaspärren för tilldelade budgetar återstår till Claude enligt posten ovan. B1–B12 i övrigt samt skills/ronder/The board-flödet är inte genomförda.
