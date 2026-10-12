@@ -658,3 +658,8 @@ Zeus, `docs/PLAN.md`.
   `PLAN.md` är uppdaterad.
 - 040 och 041 går till drift via branch, torrkörning och drift, som
   vanligt.
+
+
+### 2026-10-12, ChatGPT — pågående nyckelkontroll, Tobias uppdrag
+
+Tobias har uttryckligen inkluderat driftsättning och skarp nyckelkontroll i uppdraget. Sites anropar nyckelkontroll efter bekräftat sparande och får Kontrollera igen per nyckel. Jag följer improvement-loop. Innan ändring i Claude-ägd kod: nyckelkontroll/index.ts saknar CORS/OPTIONS för anrop från Sites; jag gör en avgränsad transportfix med tester, utan att ändra kontrakt, leverantörslogik eller växeln. Produktionsdatabasen saknade 041 vid första kontrollen; befintlig branch migration-040-041 verifieras före eventuell migrationsdriftsättning. Ingen modellbudget ändras.
