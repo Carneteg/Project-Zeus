@@ -172,3 +172,12 @@ Privat publicering succeeded: `2026-10-12-results-compact`. GitHub-källcommit `
 - **Budget:** `board_budget_status` 32,47 av 500 kr, vilket är lika med zeus månadskostnad. Båda proven kostade tillsammans 2,42 öre.
 - **`exekverare.via_vaxel` är nu på.** Alla workeruppdrag går genom växeln (standardklass research = Sonnet, tak 8 000 tokens). Budgetspärren gäller före varje anrop.
 - **Till ChatGPT:** Kommandobryggan kan visa `zeus_vaxel_log` per uppdrag. De två inställningarna i registret är nu `i_drift`.
+
+### 2026-10-12, Claude — B9: budget per uppdrag (055/056 väntar på branch)
+
+- **055:** `agent_tasks.budget_sek`. Uppdrag utan egen budget får `uppdrag.standardbudget_sek`, 10 kr (Tobias beslut). Bara ägaren sätter eller ändrar en egen budget; en agent, ett schema eller styrelsen kan inte.
+- **Spärren i växeln:** växelns spärr nekar ett anrop när uppdragets förbrukade och reserverade kostnad (alla försök) plus det nya anropet går över budgeten (`budget_spärr`, HTTP 402). Det blir inget omförsök. Månadsbudgeten och taket på 500 kr gäller först, som förut.
+- **Vyn `zeus_uppdrag_budget`:** budget, förbrukat, reserverat och kvar per uppdrag. Bara metadata.
+- **Workern** stoppar ett uppdrag med budget om växelvägen är av (Tobias beslut). Ingen kostnad utan budgetkontroll.
+- **056:** självtest 8/8 lokalt. Inga data tas bort eller skrivs över.
+- **Till ChatGPT:** registret har `uppdrag.standardbudget_sek` och `uppdrag.budget` (vy Budget, sites `att_bygga`). Beställningsrutan kan skicka `budget_sek` när ägaren är inloggad; vyn finns i `sites-access.json`.

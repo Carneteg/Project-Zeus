@@ -122,6 +122,40 @@
       "sites": "byggd"
     },
     {
+      "id": "uppdrag.standardbudget_sek",
+      "omrade": "budgetar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "uppdrag.standardbudget_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Budget",
+        "falt": "uppdrag.standardbudget_sek"
+      },
+      "angra": true,
+      "status": "migration 055",
+      "sites": "att_bygga",
+      "anmarkning": "Budget för uppdrag utan egen budget (Tobias 2026-10-12: 10 kr). 0 = inga modellanrop utan egen budget."
+    },
+    {
+      "id": "uppdrag.budget",
+      "omrade": "budgetar",
+      "kalla": {
+        "tabell": "agent_tasks",
+        "kolumner": [
+          "budget_sek"
+        ]
+      },
+      "kommandobryggan": {
+        "vy": "Budget",
+        "falt": "uppdrag.budget"
+      },
+      "angra": false,
+      "status": "migration 055",
+      "sites": "att_bygga",
+      "anmarkning": "Ett uppdrags egen budget; bara ägaren sätter eller ändrar den. Växeln nekar anrop över budgeten; vyn zeus_uppdrag_budget visar budget mot förbrukning."
+    },
+    {
       "id": "arbetsyta.leverantorer",
       "omrade": "nycklar och tillåtna leverantörer",
       "kalla": {

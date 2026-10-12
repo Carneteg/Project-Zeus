@@ -65,7 +65,8 @@
     "zeus_moln_filer",
     "zeus_cloud_files",
     "zeus_rad_katalog",
-    "zeus_rad_status"
+    "zeus_rad_status",
+    "zeus_uppdrag_budget"
   ],
   "forbidden": [
     "zeus_secrets",

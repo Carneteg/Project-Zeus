@@ -37,7 +37,7 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
-    "installningar.json": "732959f9dd5b752fbbe12f9a6868f5376710dc05dcf5e0462966c44bd1fe2d5d",
+    "installningar.json": "feffcb07104f494ed72a3669345c78d410303b602d94f08152b9a3c430a4e0fe",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
     "moduler/betalning.json": "b2f7cd141d958922884c6d8a3a3a2841e16b0d5197790caeb0a37c56a81e1752",
@@ -67,7 +67,7 @@ CHECKSUMS = {
     "rpc/zeus_routing_satt_forst.response.schema.json": "d28c2d4d9b6104f32b9d8cfaffbe832c4464884fae8d3bdb055319c11ee2cccd",
     "rpc/zeus_save_workspace_secret.args.schema.json": "94741b1c824d6801f67ec7b836e00b0769040014c52e3a3373c5fbf28eb46178",
     "rpc/zeus_save_workspace_secret.response.schema.json": "7dd71eae087a6202520bba3d511477b5337821c6a9027286470a8d43ca7a2755",
-    "sites-access.json": "9142a014483310de77ea87a28210151b13813f52dd8eb0f0fb156170f154ad7c",
+    "sites-access.json": "51dae05f2be6125ce44f4d24907c9829d1201bd2f0e629b33e4eeb4578345fae",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
     "vaxel/response.schema.json": "36abb4db149f0a01c7a5c8bbaffdd1fadc76434d0d447d407341f26f9c630684",
@@ -95,12 +95,13 @@ CHECKSUMS = {
     "views/zeus_routing.row.schema.json": "e0b2dc4eb5af00356d154e2846e754a859f00a4fc6ddce9b4e91f9fa19ccb8a0",
     "views/zeus_selftest_logg.row.schema.json": "2c718dc798270d5adce48c36c2de56ec6bd249048416a10dd94169541d645e2f",
     "views/zeus_tidslogg.row.schema.json": "88cb649ae1fe5dd5e71f64a939d193c44914c56e179013f8c83f9ac7e889ecae",
+    "views/zeus_uppdrag_budget.row.schema.json": "7bf1c300b159ce9619af3ba95210ab4fd440d5c15f3dd639ec543d652476f57a",
     "views/zeus_vaxel_log.row.schema.json": "bcbb5415b05ca8be3944fa1e9f7d48ae3b02861f8c8ff336fa300b8016545d7b",
     "views/zeus_vaxel_rekommendation.row.schema.json": "d763563ef7ee891a565c5b5441a89956df771963f8c4cb5dd5ef43c3d8bb5169",
     "views/zeus_vaxel_statistik.row.schema.json": "92b59daa93ee239a4aabb5a3a130213e0b3aa5fdab88913db0c7be4463a742b2",
     "views/zeus_workspace_moduler.row.schema.json": "92ad62967da3371021d102dcbfed268e459f8d0cb20047d760c89c5ac6e0a992",
     "views/zeus_workspace_oversikt.row.schema.json": "f5515b6c97d70ef41becb9467ac2a606d1daa077b69b72ade0fbcfa40c774401",
-    "views/zeus_workspaces.row.schema.json": "9ef58d1f43cdc142639721b6048b34cf9f6f6ae1c26d604e2aa789a0a7d2f261",
+    "views/zeus_workspaces.row.schema.json": "9ef58d1f43cdc142639721b6048b34cf9f6f6ae1c26d604e2aa789a0a7d2f261"
 }
 
 
@@ -392,7 +393,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])

@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_uppdrag_budget.row.v1.json",
+  "title": "Vy zeus_uppdrag_budget: budget mot förbrukning per uppdrag (055)",
+  "description": "Bara läsning, bara ägaren. Bara metadata: inget mål eller resultat. budget_sek är uppdragets budget (standard uppdrag.standardbudget_sek; bara ägaren sätter en egen). forbrukat_sek är växelns faktiska kostnad (klar och fel), reserverat_sek är anrop som pågår, kvar_sek = budget − förbrukat − reserverat. Alla försök (forsok) räknas in. Växeln nekar ett anrop som skulle gå över budgeten (budget_spärr).",
+  "type": "object",
+  "required": [
+    "task_id",
+    "status",
+    "budget_sek",
+    "forbrukat_sek",
+    "reserverat_sek",
+    "kvar_sek",
+    "anrop",
+    "forsok",
+    "created_at"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "arbetsyta": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "source": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "status": {
+      "enum": [
+        "pending",
+        "claimed",
+        "running",
+        "waiting_approval",
+        "completed",
+        "failed",
+        "cancelled",
+        "done_test"
+      ]
+    },
+    "budget_sek": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "forbrukat_sek": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "reserverat_sek": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "kvar_sek": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "anrop": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "forsok": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "completed_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

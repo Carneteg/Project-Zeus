@@ -214,6 +214,43 @@ class RunTask(unittest.TestCase):
         self.assertIn("växeln", row["error"])
 
 
+class Budget(RunTask):
+    """B9 (migration 055): every order has a budget that the switchboard
+    enforces before each call. Without the switchboard nothing runs, and a
+    budget refusal fails the order with the reason."""
+
+    def test_budget_and_switchboard_off_fails_without_a_model_call(self):
+        self.db.rows["zeus_installningar"] = [{"nyckel": "exekverare.via_vaxel", "varde": False}]
+        agent.run_agent = lambda *a, **k: self.fail("modellen anropades utan växeln")
+        worker.run_task(self.db, "w1", {"id": TASK, "goal": "x", "workspace_id": WS, "budget_sek": 10}, 5)
+        row = self.db.rows["agent_tasks"][0]
+        self.assertEqual(row["status"], "failed")
+        self.assertIn("B9", row["error"])
+        self.assertIn("via_vaxel", row["error"])
+
+    def test_a_budget_refusal_fails_the_order_with_the_reason(self):
+        self.db.rows["zeus_installningar"] = [{"nyckel": "exekverare.via_vaxel", "varde": True}]
+        saved = worker.urllib.request.urlopen
+
+        def refuse(req, timeout=None):
+            raise urllib.error.HTTPError(req.full_url, 402, "x", {}, io.BytesIO(json.dumps({
+                "fel": "budget_sparr",
+                "meddelande": "budget_spärr: uppdraget har förbrukat 9.9 av 10 kr"}).encode("utf-8")))
+        abort = worker.make_abort_check
+        worker.urllib.request.urlopen = refuse
+        worker.make_abort_check = lambda *a: (lambda: False)
+        agent.run_agent = self.saved[0]
+        try:
+            worker.run_task(self.db, "w1", {"id": TASK, "goal": "[TEXTLÄGE] x", "workspace_id": WS,
+                                            "budget_sek": 10}, 5)
+        finally:
+            worker.urllib.request.urlopen, worker.make_abort_check = saved, abort
+        row = self.db.rows["agent_tasks"][0]
+        self.assertEqual(row["status"], "failed")
+        self.assertIn("budget_sparr", row["error"])
+        self.assertIn("förbrukat", row["error"])
+
+
 class AgentLoop(unittest.TestCase):
     """Found in the first paid run (2026-10-12): a tool call's input came back
     as an object, the agent read it as {} and failed on 'summary'. This drives

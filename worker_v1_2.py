@@ -1442,6 +1442,17 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         log_db_event(client, "task_failed", {"error": str(e)[:500]},
                      task_id=task_id, worker_id=worker_id)
         return
+    if vaxel is None and task.get("budget_sek") is not None:
+        # B9: an order's budget is enforced by the switchboard before each
+        # call; with the switchboard off it cannot be, so nothing runs.
+        reason = ("B9: budget per uppdrag kräver växeln "
+                  "(exekverare.via_vaxel är av). Inget modellanrop gjordes.")
+        set_task_status(client, task_id, {
+            "status": "failed", "error": reason, "completed_at": now_iso(),
+        }, owner=worker_id)
+        log_db_event(client, "task_failed", {"error": reason},
+                     task_id=task_id, worker_id=worker_id)
+        return
     if vaxel is not None:
         extra["model_client"] = vaxel
 
