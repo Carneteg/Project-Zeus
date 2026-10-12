@@ -1,9 +1,9 @@
 # Zeus — styrande uppdrag
-Version: 1.2
+Version: 1.3
 Beslutad av: Tobias Carneteg
 Gäller från: 2026-10-12 kl. 16:12, Europe/Stockholm
 Status: B1–B12 är godkända av Tobias 2026-10-12 kl. 16:54 Europe/Stockholm, med SQL-villkoret nedan. Godkänd betyder inte genomförd.
-Källa: Tobias uttryckliga instruktion i ChatGPT, 2026-10-12.
+Källa: Tobias uttryckliga instruktion i ChatGPT, 2026-10-12. v1.3: Tobias förtydligande i Claude-chatten samma dag (avsnitt F).
 
 ## Företräde och genomförandevillkor
 Detta uppdrag ersätter tidigare uppdrag, mål, passanteckningar och instruktioner där de krockar. Det gäller även äldre beskrivningar i PLAN, ROADMAP, BOARD_OS, specar, CLAUDE och LESSONS. Historiken behålls som historik.
@@ -19,13 +19,13 @@ Databasändringar som tar bort eller skriver över data (DROP, DELETE, TRUNCATE,
 1. Uppdrag: Zeus är ett leveranssystem. Zeus bygger de lösningar Tobias beställer – sömlöst, automatiskt och med AI – från beställning till färdig leverans.
 2. Modellval: Tobias kopplar in olika AI-modeller via API-nycklar. För varje uppgift väljer Zeus det mest prisvärda alternativet som ändå löser uppgiften effektivt. Kostnad, kvalitet och tid vägs ihop. Modellväxeln blir därmed en kärnfunktion och ska prioriteras.
 3. Förslagsgranskning: Innan något byggs utvärderar Zeus Tobias förslag med sina skills (rådet): genomförbarhet, kostnad, intäktspotential och risker, med en rekommendation – kör, justera eller stoppa. Inget byggs innan Tobias har godkänt utvärderingen.
-4. Ingen omvärldsbevakning: Zeus ska inte längre själv bevaka omvärlden, leta idéer eller starta egna initiativ. Styrelsecykelns idé- och researchgenerering samt självständig sökning efter nya skills pausas. Fokus är att leverera till Tobias.
+4. Idéer som förslag, inga egna starter (ändrad i v1.3, avsnitt F): Zeus får föreslå idéer och utreda dem själv, inom Zeus budget. Zeus får aldrig själv starta ett projekt eller ett bygge, och självständig sökning efter nya skills är fortfarande pausad. Allt som ska byggas går via rådets utvärdering och Tobias godkännande. Fokus är att leverera till Tobias.
 5. Mål och budget: Systemet ska sömlöst generera intäkter till Tobias. Vissa uppdrag får en egen budget som Tobias sätter; Zeus håller sig inom den och redovisar förbrukning mot resultat. Befintliga godkännanderegler gäller fortsatt: pengar utöver budget, avtal, konton, publicering och externa meddelanden går via Tobias.
 
 ### Tillämpning för Claude och ChatGPT
 - Rådet lämnar en rekommendation; det är aldrig ett bygggodkännande. En rekommendation kör får inte starta byggaren.
 - Ett godkännande ska höra till den konkreta, versionerade utvärderingen och dess omfattning/budget. Ändrad omfattning eller budget kräver ny prövning.
-- Research som behövs för en beställd utvärdering eller leverans ska vara knuten till den beställningen och dess mandat/budget. Det är ingen rätt till fristående idéjakt.
+- Research som behövs för en beställd utvärdering eller leverans ska vara knuten till den beställningen och dess mandat/budget. Egen idéutredning (v1.3) är tillåten inom Zeus 500 kr-tak och ger ingen rätt att starta projekt, bygga, tilldela budget eller agera externt.
 - Intäktspotential är ett antagande tills den är belagd. Målet att skapa intäkter är inte ett löfte om en viss vinst; faktisk intäkt och faktisk kostnad ska redovisas separat.
 - En budget är inte en generell fullmakt för avtal, konton, publicering eller externa meddelanden. Befintliga ägargrindar ska behållas.
 - Inga nya skills ska sökas upp självständigt. Använd ägarens valda, granskade skills.
@@ -56,9 +56,9 @@ Underlaget är senaste main d7b2cce samt läskontrollen av Zeus drift kl. 16:05 
 | ID | Område | Nuvarande läge | Föreslagen åtgärd efter godkännande | Klart när |
 |---|---|---|---|---|
 | B1 | Styrelsecykel och självstart | Måndag 09:00 är aktivt schema. Board OS kan skapa projekt och dela ut egen research. | Pausa den gamla styrelsecykeln och stoppa självstart/egen uppdragsgenerering även i dispatcher och verktygsmandat. Behåll historiken. | Inga projekt eller uppdrag startar utan koppling till Tobias beställning och tillämpligt godkännande. |
-| B2 | Bevakning och egna skills | Gamla Market Scout-, morgonbrief-, retro-, marknadssyntes- och knowledge-lint-scheman finns men var avstängda vid kontrollen. | Behåll dem avstängda; ta bort deras aktiva vägar till idéjakt eller självständig skill-sökning. Research får bara ske inom beställt arbete. | Inget schema eller agentverktyg återaktiverar egen bevakning eller skill-jakt. |
-| B3 | Elprisuppdraget i felkön | Affiliate-/prisresearch misslyckades med Playwright Sync/async-felet. En rad i felkön. | Låt uppdraget ligga utan nytt försök. Tobias avgör om det ska avfärdas eller bli en ny beställning som granskas av rådet. | Inget gammalt autonomt researchuppdrag körs om av misstag. |
-| B4 | Befintliga projekt och publiceringsflöden | Elprisjämförelse och Beslutsaccelerator är aktiva i validering. Elpris har ett tidigare begränsat publiceringsmandat. | Inventera ursprung och mandat. Parkera egna initiativ tills Tobias beställer dem. Bevara material; radera inte. Stäm av elprisets automatiska publicering mot uttryckligen godkänt mandat. | Varje fortsatt projekt/flöde har spårbar beställning och tydligt mandat; inga gamla mandat utvidgas. |
+| B2 | Bevakning och egna skills | Gamla Market Scout-, morgonbrief-, retro-, marknadssyntes- och knowledge-lint-scheman finns men var avstängda vid kontrollen. | Behåll dem avstängda; ta bort självständig skill-sökning. v1.3: idéförslag och egen utredning av idéer är tillåtna inom Zeus budget, men leder aldrig själva till projekt- eller byggstart. | Inget schema eller agentverktyg återaktiverar egen bevakning eller skill-jakt. |
+| B3 | Elprisuppdraget i felkön | Affiliate-/prisresearch misslyckades med Playwright Sync/async-felet. En rad i felkön. | Kör inte om uppdraget. v1.3, Tobias beslut: det blir ett idéförslag som rådet kan utvärdera när Tobias startar det. | Inget gammalt autonomt researchuppdrag körs om av misstag. |
+| B4 | Befintliga projekt och publiceringsflöden | Elprisjämförelse och Beslutsaccelerator är aktiva i validering. Elpris har ett tidigare begränsat publiceringsmandat. | Inventera ursprung och mandat. Parkera egna initiativ tills Tobias beställer dem. Bevara material; radera inte. Stäm av elprisets automatiska publicering mot uttryckligen godkänt mandat. v1.3, Tobias beslut: den dagliga elprispubliceringen behålls som tidigare godkänd och utvidgas inte. | Varje fortsatt projekt/flöde har spårbar beställning och tydligt mandat; inga gamla mandat utvidgas. |
 | B5 | Veckomemo | Söndag 19:00 är aktivt, med gammalt portfölj-/styrelsefokus. | Skriv om till leveransrapport: beställningar, leveranser, blockerare, budgetutfall och resultat. Pausa det gamla memot tills den nya omfattningen är godkänd. | Rapporten följer leveranssystemet och skapar inga nya initiativ. |
 | B6 | Modellväxeln — kärnfunktion, högsta byggprioritet | Zeus-budgeten var 500 kr/mån. Växeln var inte driftsatt och hade 0 loggade anrop; workern använder sin äldre modellväg. | Slutför och driftsätt växeln efter godkänd plan. Alla betalda modellsteg går via samma budgetkontroll och loggning. Välj modell utifrån kvalitet, faktisk kostnad och tid, med provuppgifter och tydliga fallbackregler. | Ett godkänt testuppdrag går genom växeln; uppmätta tokens/kostnad/tid och kvalitet loggas; budgetöverskridande och saknad budget stoppas. |
 | B7 | Rådet och bygggodkännande | Rådets kontrakt, skills och workerstöd finns. Enligt senaste SAMARBETE är 049/050 nu i drift; inga råd har startats. Kommandobryggans rådsvy och den nya bygggodkännandespärren återstår. Manuell start är beslutad. | Anpassa rådet till granskning av beställningar. Redovisa genomförbarhet, kostnad, intäktspotential och risker. Inför ägarens uttryckliga godkännande av utvärderingen före bygge, med spärr i backend. Mappa befintligt VÄNTA till komplettering utan byggstart. | Kör, justera eller stoppa visas; inget bygge kan starta enbart på rådets rekommendation. |
@@ -96,3 +96,19 @@ Underlaget är senaste main d7b2cce samt läskontrollen av Zeus drift kl. 16:05 
 ```sql
 update board_projects set status='dödad', phase='Avvecklat', phase_since=now(), closed_at=coalesce(closed_at,now()), sales_paused=true, pause_reason='Ägarbeslut 2026-10-12: styrelseinitierat projekt passar inte Zeus leveransuppdrag.', next_action='Avslutat av Tobias. Ingen fortsatt aktivitet; kostnadshistorik bevaras.', waiting_on_owner=false where id='81284d89-6393-4caa-99ec-d2c3fe520b57' and status='aktiv' returning id,status,phase,closed_at;
 ```
+
+## F. Tobias förtydligande i Claude-chatten — 2026-10-12, efter v1.2
+
+Tobias svar på Claudes frågor om B1–B12. Där de krockar med tidigare text i detta dokument gäller dessa.
+
+1. **Idéer (A4, B1–B2):** Zeus ska kunna föreslå idéer och utreda dem själv (Tobias val: "Föreslå och utreda själv"). Det ersätter förbudet mot egen idéjakt och research i v1.0–v1.2.
+   - Fortfarande gäller: Zeus startar aldrig själv ett projekt eller ett bygge; allt som byggs kräver rådets utvärdering och Tobias uttryckliga godkännande av den versionen och budgeten.
+   - Utredningen räknas mot Zeus samlade tak på 500 kr i månaden; ingen agent tilldelar projektbudget.
+   - Självständig sökning efter nya skills är fortfarande pausad.
+   - Schemapausen för veckomemo och styrelsecykel (avsnitt E) står kvar tills Tobias bestämmer annat.
+2. **Elprisuppdraget i felkön (B3):** körs inte om; det blir ett idéförslag som rådet kan utvärdera när Tobias startar det.
+3. **Elprisets dagliga publicering (B4):** behålls som tidigare godkänd och utvidgas inte.
+4. **Modellväxeln (B6):** 500 kr i månaden gäller som tak, i linje med avsnittet om Zeus samlade budget. En Anthropic-nyckel för zeus finns redan i Vault.
+5. **Tidskänsliga scheman:** Tobias bad ChatGPT hantera dem; enligt avsnitt E är veckomemo och styrelsecykel avstängda.
+
+För B1 betyder det tekniskt: spärren i dispatcher och verktygsmandat stoppar egen projektstart och byggstart, men inte idéförslag (idétratten) och idéutredning inom budget.

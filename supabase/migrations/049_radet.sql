@@ -1,7 +1,7 @@
 -- 049: Rådet – ägarens skills som experter och en domare som ger utlåtandet
 -- (Tobias beslut 2026-10-12: egna skills från claude.ai, ett uppdrag per skill
 -- och sist ett domaruppdrag, bara arbetsytan zeus till att börja med, och ett
--- råd före varje styrelsecykel så att styrelsen har utlåtandet).
+-- råd inför styrelsecykeln när Tobias klickar, så att styrelsen har utlåtandet).
 --
 --   zeus_rad_skills    katalogen; samma som contracts/rad/skills/*.json (testet
 --                      jämför text och kontrollsumma) och ändras bara i en
@@ -9,7 +9,7 @@
 --                      (digital produktbutik och Refraims synliga regler).
 --   zeus_rad           ett råd: fråga, valda skills och mappen för leveranserna
 --   agent_tasks        rad_id, rad_roll och rad_skill; sätts bara av
---                      zeus_rad_starta och ändras aldrig
+--                      zeus_rad_skapa (via ägarens RPC:er) och ändras aldrig
 --   claim_next_task_ws samma som 042 med ett villkor till: Domaren tas inte
 --                      förrän alla experter i samma råd är klara
 --   zeus_rad_starta    ägarens väg att starta ett råd (inställningarna

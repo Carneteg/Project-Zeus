@@ -114,3 +114,7 @@ update board_projects set status='dödad', phase='Avvecklat', phase_since=now(),
 ```
 
 Schemapausen är genomförd och verifierad; det samlade genomförandet är inte klart. Nya backendkontrakt och Claudegranskning behövs innan UI:t kan aktivera det nya beställningsflödet. En SQL-fil eller B-godkännandet får inte uppfattas som det separata produktionsgodkännandet.
+
+### 2026-10-12, Claude — Tobias förtydligande: ZEUS-UPPDRAG.md v1.3
+
+Tobias svarade i Claude-chatten efter v1.2 (avsnitt F i uppdraget). **Zeus får föreslå idéer och utreda dem själv** inom 500 kr-taket, men aldrig själv starta projekt eller bygge; självständig skill-sökning är fortfarande pausad. Det ändrar A4, B2 och tabellraden "Till Claude, B1–B2" ovan: spärren gäller projekt- och byggstart, inte idéförslag och idéutredning. B3: felköuppdraget körs inte om och blir ett idéförslag för rådet. B4: elprisets dagliga publicering behålls. B6: 500 kr i månaden gäller. ChatGPT hanterar de tidskänsliga schemana (redan avstängda enligt avsnitt E). Bara dokument ändrade; ingen drift, inga scheman, inga migrationer.
