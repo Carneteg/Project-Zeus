@@ -561,7 +561,7 @@
         "falt": "exekverare.via_vaxel"
       },
       "angra": true,
-      "status": "migration 054",
+      "status": "i_drift",
       "sites": "att_bygga",
       "anmarkning": "På: workerns modellanrop går genom växeln (budgetspärr, routning, loggning i zeus_vaxel_log). Inget faller tillbaka till ett direktanrop."
     },
@@ -577,7 +577,7 @@
         "falt": "exekverare.standardklass"
       },
       "angra": true,
-      "status": "migration 054",
+      "status": "i_drift",
       "sites": "att_bygga",
       "anmarkning": "Växelns klass för uppdrag utan [KLASS:x] i målet."
     },

@@ -681,10 +681,13 @@ KLASS_MARKER = "[KLASS:"
 
 def _ns(value):
     """The switchboard's JSON as attribute objects, the shape the agent
-    reads from the Anthropic SDK (response.content[i].type, .usage...)."""
+    reads from the Anthropic SDK (response.content[i].type, .usage...).
+    A tool call's input stays a dict, as in the SDK: the agent reads
+    call.input["summary"] and ignores an input that is not a dict."""
     import types
     if isinstance(value, dict):
-        return types.SimpleNamespace(**{k: _ns(v) for k, v in value.items()})
+        return types.SimpleNamespace(**{k: (v if k == "input" and isinstance(v, dict) else _ns(v))
+                                        for k, v in value.items()})
     if isinstance(value, list):
         return [_ns(v) for v in value]
     return value

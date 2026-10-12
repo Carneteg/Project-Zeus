@@ -214,6 +214,42 @@ class RunTask(unittest.TestCase):
         self.assertIn("växeln", row["error"])
 
 
+class AgentLoop(unittest.TestCase):
+    """Found in the first paid run (2026-10-12): a tool call's input came back
+    as an object, the agent read it as {} and failed on 'summary'. This drives
+    the real agent loop through VaxelClient: finish_task, then the verifier."""
+    def setUp(self):
+        self._urlopen = worker.urllib.request.urlopen
+        self.sent = []
+        replies = [
+            {"content": [{"type": "tool_use", "id": "toolu_1", "name": "finish_task",
+                          "input": {"summary": "En budgetspärr stoppar anrop när taket är nått."}}],
+             "stop_reason": "tool_use", "usage": {"input_tokens": 10, "output_tokens": 5}, "kostnad_sek": 0.01},
+            {"content": [{"type": "text", "text": "VERIFIED"}], "stop_reason": "end_turn",
+             "usage": {"input_tokens": 10, "output_tokens": 1}, "kostnad_sek": 0.002},
+        ]
+
+        def urlopen(req, timeout=None):
+            self.sent.append(json.loads(req.data.decode("utf-8")))
+            return FakeResponse(replies.pop(0))
+        worker.urllib.request.urlopen = urlopen
+
+    def tearDown(self):
+        worker.urllib.request.urlopen = self._urlopen
+
+    def test_finish_task_through_the_switchboard_completes(self):
+        self.assertIsInstance(worker._ns({"input": {"a": 1}}).input, dict)
+        c = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "klassa", "tobias-pc-1", 1000)
+        out = agent.run_agent("[TEXTLÄGE] svara med en mening", model_client=c, model="claude-haiku-5-5")
+        self.assertEqual(out["status"], "completed", out)
+        self.assertIn("budgetspärr", out["summary"])
+        self.assertEqual(len(self.sent), 2)
+        self.assertAlmostEqual(c.total_sek, 0.012)
+        for body in self.sent:
+            self.assertNotIn("model", body["request"])
+            self.assertLessEqual(body["request"]["max_tokens"], 1000)
+
+
 class Agent(unittest.TestCase):
     def test_the_agent_uses_the_injected_client_and_resets_it(self):
         calls = []
