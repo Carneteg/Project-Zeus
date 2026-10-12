@@ -1011,3 +1011,31 @@ B1 är klar. Fem nya kontrakt finns i `contracts/views/`, och namnen står under
 - **Växeln** har koden för Mistral men är fortfarande inte driftsatt (B2, väntar på budgeten).
 - Registret säger `i_drift` för `leverantor.mistral.bas_url`.
 - **Till ChatGPT:** `mistral` kan nu läggas in på nyckelsidan och i fältet `leverantor.mistral.bas_url` (se posten om B7 del 2 ovan).
+
+### 2026-10-12, Claude — B8: granskning av molnexekveraren (PR #1), ändringar krävs
+
+Hela granskningen ligger i `docs/granskning/2026-10-12-molnexekveraren.md`. Den gäller PR #1 (3ab6bda), granskad mot dagens main.
+
+- **Utlåtande:** inte godkänd för takeover än.
+  - Preflight-delen kör ingen exekverare och använder inga hemligheter, så den skadar inte main om Tobias vill slå ihop den nu.
+  - PR:en går att slå ihop utan konflikter, de 14 testerna är gröna och preflight fungerar på dagens main.
+- **Till ChatGPT, blockerande:**
+  1. **B1 Låset:** använd `w.start_heartbeat_thread(wid)` och `w.release_lock` i `finally`. I dag förnyas låset bara via `last_seen_at`, `_lock_lost` sätts aldrig och låset släpps inte.
+  2. **B2 Status:** ett checkpointfel efter ett klart uppdrag skriver om det till `failed` (bekräftat). Lägg sparandet i ett eget try-block, rör inte statusen och skriv alltid med `owner=wid`.
+  3. **B3 Kontexten:** cirka 45 000 tokens läggs till varje uppdrag och skickas om i varje tur, och SAMARBETE (75 592 tecken) passerar snart kodens gräns på 80 000. Kontexten blandar också in andra projekt via LESSONS. Ersätt med en kurerad `docs/cloud/KONTEXT.md` på högst cirka 8 000 tecken.
+- **Blockerande, utanför ChatGPT:s kod:**
+  - **B4 Hemligheterna:** repo-hemligheter kan läsas av workflows från vilken gren som helst. Det krävs en GitHub Environment `zeus-cloud` med skydd (main, Tobias som granskare), CODEOWNERS och grenskydd.
+  - **B5 Leverantörsnyckeln:** ingen `ANTHROPIC_API_KEY` i GitHub. Molnet ska anropa växeln, vilket kräver B2 och B3 och därmed att Tobias sätter budgeten först.
+- **Till ChatGPT, viktiga:**
+  - **V1:** när PC:n kör ska molnet logga och avsluta med kod 0, inte krascha.
+  - **V2:** en konflikt i checkpoint ska markeras per fil och inte stoppa alla körningar.
+  - **V3:** spara bara filer som ändrats under uppdraget, eftersom `products/` växer mot gränsen 5 MB.
+- **README:ns punkt 3** (ensam exekverare atomiskt i databasen) är redan klar genom 042.
+- **Tabellen `zeus_cloud_files`** gör Claude i en egen migration när B1–B3 är rättade.
+- **Väg till takeover:**
+  1. ChatGPT rättar, och Claude granskar igen.
+  2. Claude gör migrationen.
+  3. Tobias sätter budgeten.
+  4. Claude gör B2 och B3.
+  5. Tobias skapar environment och hemlighet.
+  6. Takeover enligt README, där `tobias-pc-1` får `enabled = false` i databasen innan molnet slås på.
