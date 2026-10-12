@@ -473,6 +473,66 @@
       "sites": "byggd"
     },
     {
+      "id": "exekverare.omforsok",
+      "omrade": "exekveraren",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "exekverare.omforsok"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "exekverare.omforsok"
+      },
+      "angra": true,
+      "status": "migration 042",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "exekverare.omforsok_forsta_s",
+      "omrade": "exekveraren",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "exekverare.omforsok_forsta_s"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "exekverare.omforsok_forsta_s"
+      },
+      "angra": true,
+      "status": "migration 042",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "exekverare.las_s",
+      "omrade": "exekveraren",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "exekverare.las_s"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "exekverare.las_s"
+      },
+      "angra": true,
+      "status": "migration 042",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "exekverare.tillfalliga_fel",
+      "omrade": "exekveraren",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "exekverare.tillfalliga_fel"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "exekverare.tillfalliga_fel"
+      },
+      "angra": true,
+      "status": "migration 042",
+      "sites": "att_bygga"
+    },
+    {
       "id": "scheman",
       "omrade": "scheman",
       "kalla": {

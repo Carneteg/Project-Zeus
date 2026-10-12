@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_felko_atgard.args.v2.json",
+  "title": "RPC zeus_felko_atgard(): ägarens knappar i felkön (0.7)",
+  "description": "Ägarens inloggning krävs. kor_igen lägger uppdraget i kön igen med räknaren nollställd; kostnaden för tidigare försök finns kvar i cost_sek. avfarda avbryter uppdraget (status cancelled). Fungerar bara på uppdrag som syns i zeus_felko.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_task_id",
+    "p_atgard"
+  ],
+  "properties": {
+    "p_task_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_atgard": {
+      "enum": [
+        "kor_igen",
+        "avfarda"
+      ]
+    }
+  }
+}

@@ -37,13 +37,15 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
-    "installningar.json": "dc52f8f4a454598c8aa1cb772a344e56c247ecf5c3d94ab0c7bd6e8a0f4dc8c6",
+    "installningar.json": "aacfa4fd6046558c5c6317eb3a3b83c351fade7c2386950610ddec0694dea5f4",
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
     "providers.json": "1b06fe640f7c58d8f154d9e76c5a673ec9b079aa480c5145f54c996ef0a966d4",
     "rpc/zeus_bygguppdrag_skapa.args.schema.json": "18df24f75d1d5355b5f85b402f8b3ac3069a8b3dc430a389de7b18feb7686715",
     "rpc/zeus_bygguppdrag_skapa.response.schema.json": "305ca256ec95af5a1f2abc0d42e99bbce963a74cf28b306b643bb3ad027d06e3",
     "rpc/zeus_contract_version.response.schema.json": "6c92a25a3fbf97a263455885b73dc8428602af29a60b29b81081d4e5a365255e",
+    "rpc/zeus_felko_atgard.args.schema.json": "c4e3ece130e92bab321d0e8b4d7698acc866e83f5ed200afba4ff5c16f9457f5",
+    "rpc/zeus_felko_atgard.response.schema.json": "1a300192ce68319737a2ff3588e0f0134c130b7005572d45343e868557079f45",
     "rpc/zeus_installning_angra.args.schema.json": "d7531e73db4742ffb03f7a8116d9684105ea3696f220dd8748f27b3683350bde",
     "rpc/zeus_installning_angra.response.schema.json": "d01e75ebdffcaf0747da5c825e26a1dfcc87716df449d7481aba0871b2a86870",
     "rpc/zeus_key_ui_state.response.schema.json": "fab20a4f6a284c6669afd0e06f20ff60507a89e9113a13e4f360c04a2b036183",
@@ -51,11 +53,12 @@ CHECKSUMS = {
     "rpc/zeus_routing_satt_forst.response.schema.json": "d28c2d4d9b6104f32b9d8cfaffbe832c4464884fae8d3bdb055319c11ee2cccd",
     "rpc/zeus_save_workspace_secret.args.schema.json": "9d4fbc546e2b439c5ded2a4b2144ac789ae367b5dbecf412cd99b61c377010a4",
     "rpc/zeus_save_workspace_secret.response.schema.json": "7dd71eae087a6202520bba3d511477b5337821c6a9027286470a8d43ca7a2755",
-    "sites-access.json": "14a0c8499b65ec057e6dca4d107c98af4fd094097e15e5edb74158aa04c0b3fe",
+    "sites-access.json": "1d5f1c7b8abcd72df0da00e4991f3aff7a2d0bfc423a92cab5ae069299f7c721",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
     "vaxel/response.schema.json": "36dadb1704e63b53a0f821ec5d658f67fa5b256799c0e1e95ade25f3d33a5a6e",
     "views/zeus_bygguppdrag.row.schema.json": "0f8ca9d9efc299e65a17f127922a65381c0cf947057cdffc91f2869d6d5842e3",
+    "views/zeus_felko.row.schema.json": "369f30e882685eaa5e45b52640acd4631b5ac30b32389e57d0e6a9dc927c99f2",
     "views/zeus_installning_logg.row.schema.json": "267094daba9fb83d855268697596d24e82df30cc0f9cb9deaf0cce3f29b71086",
     "views/zeus_installningar.row.schema.json": "24ad05def1b50877a1dd0109138a4eac2f16edbcb91d8d7e8198962c5cbc89ac",
     "views/zeus_klasser.row.schema.json": "7c1ac9d815002edc43f164e7269d9c7b4ae1a51f375e320366a9ffa280aa5126",
@@ -334,7 +337,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])
@@ -351,8 +354,8 @@ class Installningar(unittest.TestCase):
             self.assertEqual(sorted(covered - set(cols)), [], f"{table}: registret nämner kolumner som inte finns")
 
     def test_every_setting_key_in_the_database_is_registered(self):
-        m = re.search(r"insert into zeus_installningar \([^)]*\) values(.*?);\n", self.sql, re.S)
-        keys = re.findall(r"^\s*\('([a-z0-9_.]+)'", m.group(1), re.M)
+        keys = [k for m in re.finditer(r"insert into zeus_installningar \([^)]*\) values(.*?);\n", self.sql, re.S)
+                for k in re.findall(r"^\s*\('([a-z0-9_.]+)'", m.group(1), re.M)]
         registered = [i["kalla"]["nyckel"] for i in self.reg["installningar"] if "nyckel" in i["kalla"]]
         self.assertEqual(sorted(keys), sorted(registered))
 

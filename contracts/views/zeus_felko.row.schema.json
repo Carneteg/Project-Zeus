@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_felko.row.v2.json",
+  "title": "Vy zeus_felko: uppdrag som gett upp (0.7)",
+  "description": "Bara läsning, bara ägaren (RLS på agent_tasks). Ett uppdrag hamnar här när ett fel inte är tillfälligt, när en körning blev klar utan att lyckas, eller när ett tillfälligt fel kvarstod efter alla omförsök (exekverare.omforsok). Åtgärder via zeus_felko_atgard.",
+  "type": "object",
+  "required": [
+    "id",
+    "forsok",
+    "felko_orsak",
+    "created_at",
+    "felko_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "arbetsyta": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "kalla": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "schedule_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "mal": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Uppdragets mål, högst 200 tecken."
+    },
+    "forsok": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "felko_orsak": {
+      "type": "string"
+    },
+    "senaste_fel": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Senaste felmeddelandet, högst 300 tecken."
+    },
+    "cost_sek": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Kostnad för alla försök tillsammans."
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "felko_at": {
+      "type": "string"
+    }
+  }
+}
