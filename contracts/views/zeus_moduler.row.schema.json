@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_moduler.row.v1.json",
+  "title": "Tabell zeus_moduler: modulkatalogen (045)",
+  "description": "Bara läsning, bara ägaren. Samma moduler som contracts/moduler/*.json; ändras bara i en migration. avstangd_fran_start = slås bara på av ägaren (Affiliate).",
+  "type": "object",
+  "required": [
+    "modul",
+    "namn",
+    "fas",
+    "adaptrar",
+    "avstangd_fran_start",
+    "ej_tillatet"
+  ],
+  "properties": {
+    "modul": {
+      "type": "string"
+    },
+    "namn": {
+      "type": "string"
+    },
+    "fas": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "adaptrar": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "avstangd_fran_start": {
+      "type": "boolean"
+    },
+    "ej_tillatet": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Klass D: visas som spärrat, kan aldrig slås på."
+    }
+  }
+}

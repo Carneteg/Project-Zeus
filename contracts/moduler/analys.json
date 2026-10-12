@@ -1,0 +1,181 @@
+{
+  "modul": "analys",
+  "namn": "Analys",
+  "fas": 1,
+  "avstangd_fran_start": false,
+  "beskrivning": "Läser besök och trafikkällor för ett projekts sajt. Bara läsning.",
+  "adaptrar": [
+    {
+      "id": "plausible",
+      "namn": "Plausible",
+      "nyckeltyp": "annan",
+      "region": "eu"
+    },
+    {
+      "id": "ga4",
+      "namn": "Google Analytics 4",
+      "nyckeltyp": "annan",
+      "region": "global"
+    },
+    {
+      "id": "vercel_analytics",
+      "namn": "Vercel Analytics",
+      "nyckeltyp": null,
+      "region": "global"
+    },
+    {
+      "id": "search_console",
+      "namn": "Google Search Console",
+      "nyckeltyp": "annan",
+      "region": "global"
+    }
+  ],
+  "operationer": [
+    {
+      "id": "las_besok",
+      "riskklass": "A",
+      "sidoeffekt": false,
+      "idempotensnyckel": null,
+      "kraver": "inget",
+      "beskrivning": "Besök och sidvisningar per dag för en period.",
+      "indata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sajt",
+          "period"
+        ],
+        "properties": {
+          "sajt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "period": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "fran",
+              "till"
+            ],
+            "properties": {
+              "fran": {
+                "type": "string",
+                "format": "date"
+              },
+              "till": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          }
+        }
+      },
+      "utdata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "dagar"
+        ],
+        "properties": {
+          "dagar": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "dag",
+                "besok",
+                "sidvisningar"
+              ],
+              "properties": {
+                "dag": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "besok": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "sidvisningar": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "las_kallor",
+      "riskklass": "A",
+      "sidoeffekt": false,
+      "idempotensnyckel": null,
+      "kraver": "inget",
+      "beskrivning": "Trafikkällor (referens, sök, kampanj) för en period.",
+      "indata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sajt",
+          "period"
+        ],
+        "properties": {
+          "sajt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "period": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "fran",
+              "till"
+            ],
+            "properties": {
+              "fran": {
+                "type": "string",
+                "format": "date"
+              },
+              "till": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          }
+        }
+      },
+      "utdata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kallor"
+        ],
+        "properties": {
+          "kallor": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kalla",
+                "besok"
+              ],
+              "properties": {
+                "kalla": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "besok": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "ej_tillatet": []
+}

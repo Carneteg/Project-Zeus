@@ -1,0 +1,238 @@
+{
+  "modul": "betalning",
+  "namn": "Betalning",
+  "fas": 1,
+  "avstangd_fran_start": false,
+  "beskrivning": "Läser betalningar och skapar betallänkar och produkter i projektets Stripe-konto. Pengar flyttas aldrig av en agent.",
+  "adaptrar": [
+    {
+      "id": "stripe",
+      "namn": "Stripe",
+      "nyckeltyp": "stripe",
+      "region": "global"
+    }
+  ],
+  "operationer": [
+    {
+      "id": "las_betalningar",
+      "riskklass": "A",
+      "sidoeffekt": false,
+      "idempotensnyckel": null,
+      "kraver": "inget",
+      "beskrivning": "Genomförda betalningar för en period. Underlag för verifierad intäkt.",
+      "indata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "period"
+        ],
+        "properties": {
+          "period": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "fran",
+              "till"
+            ],
+            "properties": {
+              "fran": {
+                "type": "string",
+                "format": "date"
+              },
+              "till": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          }
+        }
+      },
+      "utdata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "betalningar"
+        ],
+        "properties": {
+          "betalningar": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "belopp_sek",
+                "betald_at",
+                "produkt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "belopp_sek": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Belopp i kronor."
+                },
+                "betald_at": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "produkt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "skapa_produkt",
+      "riskklass": "C",
+      "sidoeffekt": true,
+      "idempotensnyckel": "sha256(arbetsyta, projekt, namn, pris_sek)",
+      "kraver": "beslutskort",
+      "beskrivning": "Skapar en produkt med pris i Stripe.",
+      "indata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "namn",
+          "pris_sek",
+          "beskrivning"
+        ],
+        "properties": {
+          "namn": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pris_sek": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Belopp i kronor."
+          },
+          "beskrivning": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "utdata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "produkt_id"
+        ],
+        "properties": {
+          "produkt_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "skapa_betallank",
+      "riskklass": "C",
+      "sidoeffekt": true,
+      "idempotensnyckel": "sha256(arbetsyta, produkt_id, beslut_id)",
+      "kraver": "beslutskort",
+      "beskrivning": "Skapar en betallänk för en befintlig produkt.",
+      "indata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "produkt_id"
+        ],
+        "properties": {
+          "produkt_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "utdata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lank",
+          "lank_id"
+        ],
+        "properties": {
+          "lank": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lank_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "aterbetala",
+      "riskklass": "C",
+      "sidoeffekt": true,
+      "idempotensnyckel": "sha256(arbetsyta, betalning_id, belopp_sek)",
+      "kraver": "beslutskort",
+      "beskrivning": "Återbetalar en betalning helt eller delvis till kunden.",
+      "indata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "betalning_id",
+          "belopp_sek",
+          "orsak"
+        ],
+        "properties": {
+          "betalning_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "belopp_sek": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Belopp i kronor."
+          },
+          "orsak": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "utdata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "aterbetalning_id",
+          "status"
+        ],
+        "properties": {
+          "aterbetalning_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  ],
+  "ej_tillatet": [
+    {
+      "id": "utbetalning",
+      "riskklass": "D",
+      "orsak": "Utbetalning från Stripe till bankkonto flyttar pengar. Bara Tobias, utanför Zeus."
+    }
+  ]
+}

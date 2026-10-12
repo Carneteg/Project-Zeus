@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_workspace_moduler.row.v1.json",
+  "title": "Tabell zeus_workspace_moduler: moduler av/på per arbetsyta (045, styrande 0.10)",
+  "description": "Ägaren läser och ändrar pa och adapter (fältet arbetsyta.moduler). Adaptern måste finnas i zeus_moduler.adaptrar. Ändringen loggas i zeus_installning_logg och kan ångras. Saknas en rad är modulen av. Agenter kan inte ändra.",
+  "type": "object",
+  "required": [
+    "workspace_id",
+    "modul",
+    "adapter",
+    "pa",
+    "updated_at"
+  ],
+  "properties": {
+    "workspace_id": {
+      "type": "string"
+    },
+    "modul": {
+      "type": "string"
+    },
+    "adapter": {
+      "type": "string"
+    },
+    "pa": {
+      "type": "boolean"
+    },
+    "updated_at": {
+      "type": "string"
+    }
+  }
+}

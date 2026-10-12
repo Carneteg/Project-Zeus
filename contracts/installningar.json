@@ -1,5 +1,5 @@
 {
-  "description": "Register över styrande inställningar (spec 0.10). Varje inställning ligger som data i databasen och har ett fält i Kommandobryggan (data-setting=\"<falt>\" i sites-admin/index.html). tests/test_contracts.py kontrollerar: varje kolumn i de styrande tabellerna och varje nyckel i zeus_installningar finns här; varje källa finns i migrationerna; ett fält med sites=byggd finns i Kommandobryggan; inga styrande värden ligger bara i kod eller env (utom kanda_avvikelser med plan). status: i_drift = finns i databasen i drift, migration 038 = finns när 038 körts. sites: att_bygga = ChatGPT har inte kopplat fältet än.",
+  "description": "Register över styrande inställningar (spec 0.10). Varje inställning ligger som data i databasen och har ett fält i Kommandobryggan (data-setting=\"<falt>\" i sites-admin/index.html). tests/test_contracts.py kontrollerar: varje kolumn i de styrande tabellerna och varje nyckel i zeus_installningar finns här; varje källa finns i migrationerna; ett fält med sites=byggd finns i Kommandobryggan; inga styrande värden ligger bara i kod eller env (utom kanda_avvikelser med plan). status: i_drift = finns i databasen i drift, migration NNN = finns när NNN körts. sites: att_bygga = ChatGPT har inte kopplat fältet än.",
   "styrande_tabeller": [
     "zeus_workspaces",
     "zeus_providers",
@@ -9,7 +9,8 @@
     "zeus_model_price_schedule",
     "zeus_klasser",
     "zeus_installningar",
-    "agent_schedules"
+    "agent_schedules",
+    "zeus_workspace_moduler"
   ],
   "installningar": [
     {
@@ -707,6 +708,160 @@
       "angra": true,
       "status": "i_drift",
       "sites": "att_bygga"
+    },
+    {
+      "id": "arbetsyta.moduler",
+      "omrade": "funktionsmoduler per arbetsyta",
+      "kalla": {
+        "tabell": "zeus_workspace_moduler",
+        "kolumner": [
+          "adapter",
+          "pa"
+        ]
+      },
+      "kommandobryggan": {
+        "vy": "Moduler",
+        "falt": "arbetsyta.moduler"
+      },
+      "angra": true,
+      "status": "migration 045",
+      "sites": "att_bygga",
+      "anmarkning": "Av/på och adapter per arbetsyta och modul. Affiliate slås bara på av ägaren (beslut 2026-10-12). Klass D finns inte som operation."
+    },
+    {
+      "id": "projekt.bevis_betalningar",
+      "omrade": "efterfrågebevis och stoppkriterier",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projekt.bevis_betalningar"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "projekt.bevis_betalningar"
+      },
+      "angra": true,
+      "status": "migration 045",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "projekt.bevis_registreringar",
+      "omrade": "efterfrågebevis och stoppkriterier",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projekt.bevis_registreringar"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "projekt.bevis_registreringar"
+      },
+      "angra": true,
+      "status": "migration 045",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "projekt.bevis_svar",
+      "omrade": "efterfrågebevis och stoppkriterier",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projekt.bevis_svar"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "projekt.bevis_svar"
+      },
+      "angra": true,
+      "status": "migration 045",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "projekt.bevis_grans_sek",
+      "omrade": "efterfrågebevis och stoppkriterier",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projekt.bevis_grans_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "projekt.bevis_grans_sek"
+      },
+      "angra": true,
+      "status": "migration 045",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "projekt.bevis_grans_dagar",
+      "omrade": "efterfrågebevis och stoppkriterier",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projekt.bevis_grans_dagar"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "projekt.bevis_grans_dagar"
+      },
+      "angra": true,
+      "status": "migration 045",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "projekt.stopp_efterfragan_dagar",
+      "omrade": "efterfrågebevis och stoppkriterier",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projekt.stopp_efterfragan_dagar"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "projekt.stopp_efterfragan_dagar"
+      },
+      "angra": true,
+      "status": "migration 045",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "projekt.stopp_intakt_manader",
+      "omrade": "efterfrågebevis och stoppkriterier",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projekt.stopp_intakt_manader"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "projekt.stopp_intakt_manader"
+      },
+      "angra": true,
+      "status": "migration 045",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "projekt.stopp_lag_intakt_manader",
+      "omrade": "efterfrågebevis och stoppkriterier",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projekt.stopp_lag_intakt_manader"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "projekt.stopp_lag_intakt_manader"
+      },
+      "angra": true,
+      "status": "migration 045",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "projekt.stopp_lag_intakt_sek",
+      "omrade": "efterfrågebevis och stoppkriterier",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projekt.stopp_lag_intakt_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "projekt.stopp_lag_intakt_sek"
+      },
+      "angra": true,
+      "status": "migration 045",
+      "sites": "att_bygga"
     }
   ],
   "ej_styrande_kolumner": {
@@ -761,6 +916,11 @@
       "last_run_on",
       "last_run_at",
       "created_at"
+    ],
+    "zeus_workspace_moduler": [
+      "workspace_id",
+      "modul",
+      "updated_at"
     ]
   },
   "pausat": [

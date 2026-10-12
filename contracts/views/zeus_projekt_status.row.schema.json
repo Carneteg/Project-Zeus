@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_projekt_status.row.v1.json",
+  "title": "Vy zeus_projekt_status: efterfrågebevis och stoppkriterier per projekt (045)",
+  "description": "Bara läsning, bara ägaren. Gränserna ligger i zeus_installningar (projekt.*). stoppkriterier blir förslag i beslutskön (board_requests) varje natt, en gång per projekt och kriterium; inget stoppas automatiskt.",
+  "type": "object",
+  "required": [
+    "project_id",
+    "namn",
+    "status",
+    "fas",
+    "startad",
+    "dagar_sedan_start",
+    "betalningar",
+    "registreringar",
+    "svar",
+    "bevis_uppfyllt",
+    "bevis_forfallet",
+    "kop_sek",
+    "intakt_verifierad_sek",
+    "intakt_forra_manaden_sek",
+    "stoppkriterier"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string"
+    },
+    "namn": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "aktiv",
+        "pausad",
+        "dödad"
+      ]
+    },
+    "fas": {
+      "type": "string"
+    },
+    "arbetsyta": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "startad": {
+      "type": "string"
+    },
+    "dagar_sedan_start": {
+      "type": "integer"
+    },
+    "betalningar": {
+      "type": "integer"
+    },
+    "registreringar": {
+      "type": "integer"
+    },
+    "svar": {
+      "type": "integer"
+    },
+    "bevis_uppfyllt": {
+      "type": "boolean"
+    },
+    "bevis_forfallet": {
+      "type": "boolean",
+      "description": "Inget bevis efter projekt.bevis_grans_dagar dagar."
+    },
+    "kop_sek": {
+      "type": "number"
+    },
+    "kop_utan_bevis_max_sek": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "null när beviset är uppfyllt."
+    },
+    "intakt_verifierad_sek": {
+      "type": "number"
+    },
+    "intakt_forra_manaden_sek": {
+      "type": "number"
+    },
+    "stoppkriterier": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "ingen_efterfragan",
+          "ingen_intakt",
+          "lag_intakt"
+        ]
+      }
+    }
+  }
+}

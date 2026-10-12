@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_efterfragebevis.row.v1.json",
+  "title": "Tabell zeus_efterfragebevis: efterfrågebevis per projekt (045)",
+  "description": "Ägaren läser, lägger till, ändrar och tar bort. Agenter lägger bara till. kalla är tvingande (minst 5 tecken): en länk, ett Stripe-id eller var svaren finns. aktor och created_at sätts av databasen.",
+  "type": "object",
+  "required": [
+    "id",
+    "project_id",
+    "typ",
+    "antal",
+    "kalla",
+    "aktor",
+    "created_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "typ": {
+      "type": "string",
+      "enum": [
+        "betalningar",
+        "registreringar",
+        "svar"
+      ]
+    },
+    "antal": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "kalla": {
+      "type": "string",
+      "minLength": 5
+    },
+    "beskrivning": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "aktor": {
+      "type": "string"
+    },
+    "created_at": {
+      "type": "string"
+    }
+  }
+}

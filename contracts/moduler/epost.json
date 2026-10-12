@@ -1,0 +1,147 @@
+{
+  "modul": "epost",
+  "namn": "E-post",
+  "fas": 1,
+  "avstangd_fran_start": false,
+  "beskrivning": "Skriver och skickar e-post från projektets domän. Personliga meddelanden skrivs som utkast och skickas aldrig av en agent.",
+  "adaptrar": [
+    {
+      "id": "resend",
+      "namn": "Resend",
+      "nyckeltyp": "annan",
+      "region": "global"
+    }
+  ],
+  "operationer": [
+    {
+      "id": "utkast",
+      "riskklass": "B",
+      "sidoeffekt": false,
+      "idempotensnyckel": null,
+      "kraver": "inget",
+      "beskrivning": "Sparar ett utkast. Skickas inte.",
+      "indata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "till",
+          "amne",
+          "text"
+        ],
+        "properties": {
+          "till": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amne": {
+            "type": "string",
+            "minLength": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "utdata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "utkast_id"
+        ],
+        "properties": {
+          "utkast_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "skicka_till_kund",
+      "riskklass": "C",
+      "sidoeffekt": true,
+      "idempotensnyckel": "sha256(arbetsyta, utkast_id, till)",
+      "kraver": "beslutskort",
+      "beskrivning": "Skickar ett meddelande till en kund som själv har kontaktat projektet.",
+      "indata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "utkast_id",
+          "till"
+        ],
+        "properties": {
+          "utkast_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "till": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "utdata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "meddelande_id"
+        ],
+        "properties": {
+          "meddelande_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "skicka_nyhetsbrev",
+      "riskklass": "C",
+      "sidoeffekt": true,
+      "idempotensnyckel": "sha256(arbetsyta, utkast_id, lista)",
+      "kraver": "beslutskort",
+      "beskrivning": "Skickar ett nyhetsbrev till prenumeranter som själva har anmält sig.",
+      "indata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "utkast_id",
+          "lista"
+        ],
+        "properties": {
+          "utkast_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lista": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "utdata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "utskick_id",
+          "mottagare"
+        ],
+        "properties": {
+          "utskick_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mottagare": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  ],
+  "ej_tillatet": []
+}

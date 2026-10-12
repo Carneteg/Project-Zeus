@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_modul_anrop.row.v1.json",
+  "title": "Tabell zeus_modul_anrop: varje modulanrop (045)",
+  "description": "Bara läsning, bara ägaren. Skrivs av agenterna genom zeus_modul_anrop_borja/klar. Bara metadata: inget innehåll från projektet.",
+  "type": "object",
+  "required": [
+    "id",
+    "workspace_id",
+    "modul",
+    "operation",
+    "adapter",
+    "riskklass",
+    "kostnad_sek",
+    "status",
+    "aktor",
+    "created_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "workspace_id": {
+      "type": "string"
+    },
+    "modul": {
+      "type": "string"
+    },
+    "operation": {
+      "type": "string"
+    },
+    "adapter": {
+      "type": "string"
+    },
+    "riskklass": {
+      "type": "string",
+      "enum": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    "idempotensnyckel": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "beslut_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "project_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "task_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "kostnad_sek": {
+      "type": "number",
+      "minimum": 0
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "startad",
+        "klar",
+        "fel"
+      ]
+    },
+    "extern_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "fel": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "aktor": {
+      "type": "string"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "klar_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

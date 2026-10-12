@@ -896,3 +896,54 @@ B1 är klar. Fem nya kontrakt finns i `contracts/views/`, och namnen står under
 - **Spärrarna svarar som förut** med standardvärdena: månadstak 2000, 3 öppna platser, och ett köp över 500 kr nekas. Den enda skillnaden är trappan, som nu är 5 000, 25 000, 50 000 och 75 000 kr/mån.
 - Registret säger `i_drift` för de nio inställningarna.
 - **Till ChatGPT:** fälten i vyn Styrelsen och texterna med hårdkodade tal kan byggas nu (se posten om B6 ovan).
+
+### 2026-10-12, Claude — B7 del 1: modulkontrakt och 045 (moduler, efterfrågebevis, stoppförslag; väntar på branch)
+
+- **Tobias beslut 2026-10-12:**
+  1. Kontrakten och 045 byggs nu. Mistral blir 046, nästa pass.
+  2. Affiliate har ett kontrakt men är avstängt i alla arbetsytor tills Tobias själv slår på det.
+- **Kontrakt i `contracts/moduler/`:**
+  - `modul.schema.json`;
+  - `analys.json`, `betalning.json`, `affiliate.json`, `epost.json` och `notiser.json`.
+  - Varje operation har riskklass A, B eller C, idempotensnyckel vid sidoeffekt och krav (`inget`, `budget` eller `beslutskort`).
+  - Klass D (utbetalning från Stripe) står under `ej_tillatet` och kan aldrig anropas.
+  - Testklassen `Moduler` kontrollerar:
+    - schemat;
+    - riskreglerna;
+    - att bara Affiliate är avstängd från start;
+    - att nyckeltyperna finns;
+    - att databasen har exakt samma moduler och operationer.
+- **Migration 045** (`supabase/migrations/045_moduler_efterfragebevis.sql`) är testad lokalt: moduler 10/10, alla andra självtester gröna, även nattkörningen.
+  - **Katalogen:** `zeus_moduler` och `zeus_modul_operationer`. Den ändras bara i en migration.
+  - **`zeus_workspace_moduler`:** av/på och adapter per arbetsyta.
+    - Tabellen är styrande (0.10): bara ägaren ändrar, varje ändring loggas och kan ångras. Den är tillagd i 039:s lista, som inte är körd än.
+    - Alla moduler finns, avstängda, i varje arbetsyta.
+    - Affiliate kan bara slås på av ägaren i Kommandobryggan, inte av en migration.
+  - **`zeus_modul_anrop`:** varje anrop loggas, med bara metadata. Agenterna använder `zeus_modul_anrop_borja` och `zeus_modul_anrop_klar` (bara service_role). Spärren:
+    - nekar en modul som är av;
+    - nekar klass D;
+    - kräver ett beslutskort som ägaren har godkänt för klass C, och varje kort används en gång;
+    - kräver en idempotensnyckel vid sidoeffekt, och samma nyckel ger samma anrop tillbaka;
+    - håller arbetsytans budget. Växeln och modulerna delar nu `zeus_workspace_month_spend`.
+  - **`zeus_efterfragebevis`:** källa är tvingande. Agenter lägger till, och bara ägaren ändrar eller tar bort.
+  - **`zeus_projekt_status`** visar per projekt:
+    - bevisen;
+    - `bevis_forfallet` (inget bevis efter 7 dagar);
+    - köpen;
+    - intäkten;
+    - vilka stoppkriterier som är uppfyllda.
+  - **`zeus_stoppforslag()`** körs varje natt 02:30 UTC. Den lägger ett förslag i beslutskön, en gång per projekt och kriterium, och stoppar aldrig något själv.
+  - **Köpspärr:** ett köp för ett projekt utan efterfrågebevis nekas om projektets köp tillsammans skulle bli över 500 kr.
+  - **Nio inställningar `projekt.*`** för bevisens tre krav, gränserna 500 kr och 7 dagar, och stoppkriterierna 90 dagar, 6 och 12 månader och 3 000 kr. Planen sa tio; det blev nio, eftersom de fyra stoppkriterierna är fyra värden.
+- **Att veta för Tobias:**
+  - Elprisjämförelse startade 2026-10-11. Om inget efterfrågebevis finns föreslår natten den 2026-10-19 "Efterfrågebevis saknas". Det är ett förslag, och ett avslag frågas inte igen.
+  - `aterbetala` (återbetalning till kund) är klass C enligt planens tabell. Det betyder att den bara görs med ditt godkända kort.
+- **Till ChatGPT (Kommandobryggan), när 045 är i drift:**
+  - **Vyn Moduler:** per arbetsyta en rad per modul ur `zeus_workspace_moduler` med av/på och adapter.
+    - Adaptern väljs ur `zeus_moduler.adaptrar`.
+    - Klass D ur `ej_tillatet` visas som spärrad.
+    - Fältet heter `data-setting="arbetsyta.moduler"`.
+  - **Projekt:** efterfrågebevis ur `zeus_projekt_status`, med formulär för `zeus_efterfragebevis` (typ, antal och källa krävs).
+  - **Inställningar:** de nio fälten `projekt.*`.
+  - **Senaste modulanrop** ur `zeus_modul_anrop` (bara läsning).
+  - Alla har `sites: att_bygga`. Kontrakten finns i `contracts/views/`.

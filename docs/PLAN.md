@@ -48,7 +48,7 @@ Tre spår. Varje rad har en ägare och ett klart-kriterium. ChatGPT meddelas via
 | B4 | **Byggd 2026-10-12.** Provuppgifter (0.4): 10 per klass i elprisflödet (skriva, granska) med facit, `products/elprisjamforelse/prov.py`. Första körningen (cirka 2 kr) görs när Tobias har satt budgeten (A2), sedan efter varje ändring av en prompt eller av routningen | Valregeln (0.9) har underlag: rader i `zeus_modell_godkannande` |
 | B5 | **Klar 2026-10-12 (043 i drift).** Migration 043: elprisets publicering (`zeus_publicering`, kvitton från workern ur git) blir villkoret `elpris_ok` i `zeus_drift_dygn`; ett ofärdigt dygn nollställer inte räkningen; anon läser inte vyerna; mätfunktionerna kräver ägaren. Workerdelen är ihopslagen till main | Grind 0 mäter allt som planen säger |
 | B6 | **Klar 2026-10-12 (044 i drift).** Migration 044: Board OS tak och intäktstrappan ligger i `zeus_installningar` (`boardos.*`, `trappa.*`) och ändras bara av Tobias i Kommandobryggan, loggat. Trappan följer planen: 5 000, 25 000, 50 000 och 75 000 kr/mån | Registret är komplett (`att_kartlagga` är tomt) |
-| B7 | Fas 1: modulkontrakt (Analys, Betalning, Affiliate, E-post, Notiser) och efterfrågebevis (045), Mistral (046) | Kontrakt med tester; varje migration via branch, torrkörning och drift |
+| B7 | **Del 1 byggd 2026-10-12, väntar på branch.** Fas 1: modulkontrakt (Analys, Betalning, Affiliate, E-post, Notiser) i `contracts/moduler/` och migration 045: moduler av/på per arbetsyta, loggade modulanrop med spärrar för klass C och D, efterfrågebevis, stoppförslag varje natt och köpspärr utan bevis. Affiliate är avstängt tills Tobias slår på det. Del 2: Mistral (046), nästa pass | Kontrakt med tester; varje migration via branch, torrkörning och drift |
 | B8 | Granska molnexekveraren (C6) | Granskningen skriven i SAMARBETE |
 
 ### Spår C: ChatGPT (Kommandobryggan och molnagenten)
@@ -89,7 +89,7 @@ Varje grind är en SQL-fråga mot data i Supabase. Det som saknas i dag läggs i
 | Kostnader per månad | `board_month_net()`: `agent_tasks.cost_sek` och godkända köp i `board_ledger` | Räknar inte växelns kostnad (`zeus_vaxel_log.kostnad_sek`) | Vyn `zeus_manad_netto` (per arbetsyta och totalt), som tar med växelns kostnad |
 | Stabil drift per dygn | `zeus_vaxel_log`, `agent_tasks`, `agent_workers` | Inga sparade resultat från självtesterna, ingen felkö | `zeus_selftest_logg` (självtesterna körs varje natt) och felkön i 042. Vyn `zeus_drift_dygn` |
 | Tobias tid | Saknas | Ingen tidslogg | `zeus_tidslogg` (en knapp i Kommandobryggan, minuter per vecka). Vyn `zeus_agartid_vecka` |
-| Efterfrågebevis och stopp per projekt | `board_projects`, `board_ledger` | Inget fält för bevis eller stoppdatum | `zeus_efterfragebevis` (043) |
+| Efterfrågebevis och stopp per projekt | `board_projects`, `board_ledger` | Inget fält för bevis eller stoppdatum | `zeus_efterfragebevis`, `zeus_projekt_status` och `zeus_stoppforslag` (045) |
 
 Grindarna samlas i vyn **`zeus_plan_grindar`** (040). Den visar fas, grind, mätt värde, krav och om grinden är uppfylld. Kommandobryggan visar den på översikten. Definitionerna:
 
@@ -152,7 +152,7 @@ Migrationsnumren är preliminära och följer byggordningen. Varje migration gå
 - **Molnexekverare** (ChatGPT:s molnagent, granskad av Claude). Den ersätter PC:n som enda exekverare när den är testad (spec 5).
 - **Moduler som adaptrar** (se nedan): Analys, Betalning, Affiliate, E-post och Notiser. Ett kontrakt per modul i `contracts/moduler/`, migration 043.
 - **Mistral (0.11):** leverantörs-id `mistral`, standardval för klassning, sammanfattning och skrivande i arbetsytor med personuppgifter (mingle), och billigt alternativ i den billiga nivån. Det gäller under förutsättning att personuppgiftsbiträdesavtal finns och att EU-lagring är verifierad (ADR-001). Migration 044 och kod i växeln.
-- **Efterfrågebevis och stoppkriterier** som data (043).
+- **Efterfrågebevis och stoppkriterier** som data (045).
 - Första idétestet ur `docs/ideer/`, efter Tobias beslut, med efterfrågebevis innan mer än 500 kr eller en vecka läggs.
 
 **Grinden:** den första raden i `board_revenue` med `kind = 'verifierad'` och en källa. Det är samma som trappsteg 1 i Board OS.
@@ -232,7 +232,7 @@ Nycklar ligger i Vault per arbetsyta (034). Kontrakten läggs i `contracts/modul
 
 ## Regler per projekt
 
-- **Efterfrågebevis** före mer än 500 kr eller en vecka arbete. Beviset sparas i `zeus_efterfragebevis` (043) med källa. Minst ett av följande:
+- **Efterfrågebevis** före mer än 500 kr eller en vecka arbete. Beviset sparas i `zeus_efterfragebevis` (045) med källa. Minst ett av följande:
   - minst 3 betalningar eller förbeställningar,
   - minst 20 registreringar från riktad trafik,
   - minst 5 dokumenterade svar från målgruppen som bekräftar betalningsviljan vid angivet pris.

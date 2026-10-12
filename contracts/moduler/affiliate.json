@@ -1,0 +1,194 @@
+{
+  "modul": "affiliate",
+  "namn": "Affiliate",
+  "fas": 1,
+  "avstangd_fran_start": true,
+  "beskrivning": "Läser provision och ansöker till program i affiliatenätverk. Avstängd i alla arbetsytor tills Tobias slår på den (beslut 2026-10-12).",
+  "adaptrar": [
+    {
+      "id": "adtraction",
+      "namn": "Adtraction",
+      "nyckeltyp": "annan",
+      "region": "eu"
+    },
+    {
+      "id": "awin",
+      "namn": "Awin",
+      "nyckeltyp": "annan",
+      "region": "eu"
+    }
+  ],
+  "operationer": [
+    {
+      "id": "las_provision",
+      "riskklass": "A",
+      "sidoeffekt": false,
+      "idempotensnyckel": null,
+      "kraver": "inget",
+      "beskrivning": "Provision per program för en period, med status (preliminär, godkänd, utbetald).",
+      "indata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "period"
+        ],
+        "properties": {
+          "period": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "fran",
+              "till"
+            ],
+            "properties": {
+              "fran": {
+                "type": "string",
+                "format": "date"
+              },
+              "till": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          }
+        }
+      },
+      "utdata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rader"
+        ],
+        "properties": {
+          "rader": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "program",
+                "belopp_sek",
+                "status"
+              ],
+              "properties": {
+                "program": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "belopp_sek": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Belopp i kronor."
+                },
+                "status": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ansok_program",
+      "riskklass": "C",
+      "sidoeffekt": true,
+      "idempotensnyckel": "sha256(arbetsyta, adapter, program)",
+      "kraver": "beslutskort",
+      "beskrivning": "Ansöker till ett affiliateprogram i projektets namn.",
+      "indata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "program",
+          "sajt",
+          "motivering"
+        ],
+        "properties": {
+          "program": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sajt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "motivering": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "utdata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ansokan_id",
+          "status"
+        ],
+        "properties": {
+          "ansokan_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "publicera_lank",
+      "riskklass": "C",
+      "sidoeffekt": true,
+      "idempotensnyckel": "sha256(arbetsyta, program, sida)",
+      "kraver": "beslutskort",
+      "beskrivning": "Publicerar en affiliatelänk på projektets sajt.",
+      "indata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "program",
+          "sida",
+          "lank"
+        ],
+        "properties": {
+          "program": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sida": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lank": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "utdata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "publicerad",
+          "commit"
+        ],
+        "properties": {
+          "publicerad": {
+            "type": "boolean"
+          },
+          "commit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "ej_tillatet": []
+}

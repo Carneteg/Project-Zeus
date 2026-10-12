@@ -54,7 +54,12 @@
     "zeus_drift_dygn",
     "zeus_selftest_logg",
     "zeus_tidslogg",
-    "zeus_agartid_vecka"
+    "zeus_agartid_vecka",
+    "zeus_moduler",
+    "zeus_workspace_moduler",
+    "zeus_modul_anrop",
+    "zeus_efterfragebevis",
+    "zeus_projekt_status"
   ],
   "forbidden": [
     "zeus_secrets",

@@ -23,7 +23,7 @@ declare
   n int := 0;
   tillatna text[] := array['zeus_workspaces', 'zeus_routing', 'zeus_model_locks', 'zeus_model_prices',
                            'zeus_model_price_schedule', 'zeus_providers', 'zeus_klasser', 'zeus_installningar',
-                           'agent_schedules'];
+                           'agent_schedules', 'zeus_workspace_moduler'];
 begin
   perform zeus_require_owner();
   select * into start from zeus_installning_logg where id = p_logg_id;

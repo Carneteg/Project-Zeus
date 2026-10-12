@@ -1,0 +1,69 @@
+{
+  "modul": "notiser",
+  "namn": "Notiser",
+  "fas": 1,
+  "avstangd_fran_start": false,
+  "beskrivning": "Meddelar Tobias. Går bara till Tobias, aldrig till någon annan.",
+  "adaptrar": [
+    {
+      "id": "kommandobryggan",
+      "namn": "Kommandobryggan",
+      "nyckeltyp": null,
+      "region": "intern"
+    },
+    {
+      "id": "epost_tobias",
+      "namn": "E-post till Tobias",
+      "nyckeltyp": "annan",
+      "region": "global"
+    }
+  ],
+  "operationer": [
+    {
+      "id": "till_tobias",
+      "riskklass": "B",
+      "sidoeffekt": true,
+      "idempotensnyckel": "sha256(arbetsyta, rubrik, text, dag)",
+      "kraver": "inget",
+      "beskrivning": "En notis till Tobias i Kommandobryggan eller per e-post.",
+      "indata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rubrik",
+          "text"
+        ],
+        "properties": {
+          "rubrik": {
+            "type": "string",
+            "minLength": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lank": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "utdata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "notis_id"
+        ],
+        "properties": {
+          "notis_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  ],
+  "ej_tillatet": []
+}

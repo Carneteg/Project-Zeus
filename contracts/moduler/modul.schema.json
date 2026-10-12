@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/moduler/modul.v1.json",
+  "title": "Modulkontrakt (docs/PLAN.md, Funktionsmoduler som adaptrar)",
+  "description": "En modul har samma kontrakt i alla arbetsytor. Adaptern (leverantören) väljs per arbetsyta i zeus_workspace_moduler och modulen är avstängd tills ägaren slår på den. Varje anrop loggas i zeus_modul_anrop och går mot arbetsytans budget. En operation med sidoeffekt har en idempotensnyckel. Klass C kräver ett godkänt beslutskort (board_requests). Klass D finns aldrig som operation: den listas under ej_tillatet och nekas av databasen. Migration 045 lägger in samma moduler och operationer; tests/test_contracts.py jämför.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["modul", "namn", "fas", "beskrivning", "avstangd_fran_start", "adaptrar", "operationer", "ej_tillatet"],
+  "properties": {
+    "modul": {"type": "string", "pattern": "^[a-z][a-z_]*$"},
+    "namn": {"type": "string", "minLength": 1},
+    "fas": {"type": "integer", "minimum": 1, "maximum": 5},
+    "beskrivning": {"type": "string", "minLength": 1},
+    "avstangd_fran_start": {
+      "type": "boolean",
+      "description": "true: modulen kan bara slås på av ägaren i Kommandobryggan, inte av en migration eller SQL. Gäller Affiliate (Tobias beslut 2026-10-12)."
+    },
+    "adaptrar": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "namn", "nyckeltyp", "region"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+          "namn": {"type": "string", "minLength": 1},
+          "nyckeltyp": {
+            "type": ["string", "null"],
+            "description": "Typ i zeus_secrets.kind (Vault per arbetsyta). null = ingen nyckel. annan = en egen typ läggs till när adaptern byggs."
+          },
+          "region": {"type": "string", "enum": ["eu", "us", "global", "intern"]}
+        }
+      }
+    },
+    "operationer": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "riskklass", "sidoeffekt", "idempotensnyckel", "kraver", "beskrivning", "indata", "utdata"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z_]*$"},
+          "riskklass": {"type": "string", "enum": ["A", "B", "C"]},
+          "sidoeffekt": {"type": "boolean", "description": "Ändrar något utanför Zeus (skickar, skapar, publicerar)."},
+          "idempotensnyckel": {
+            "type": ["string", "null"],
+            "description": "Hur nyckeln bildas. Krävs när sidoeffekt är true; samma nyckel två gånger ger samma anrop."
+          },
+          "kraver": {"type": "string", "enum": ["inget", "budget", "beslutskort"]},
+          "beskrivning": {"type": "string", "minLength": 1},
+          "indata": {"type": "object", "description": "JSON Schema för operationens indata."},
+          "utdata": {"type": "object", "description": "JSON Schema för operationens utdata."}
+        }
+      }
+    },
+    "ej_tillatet": {
+      "type": "array",
+      "description": "Klass D: får aldrig utföras av en agent, bara av Tobias själv utanför Zeus.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "riskklass", "orsak"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z_]*$"},
+          "riskklass": {"const": "D"},
+          "orsak": {"type": "string", "minLength": 1}
+        }
+      }
+    }
+  }
+}
