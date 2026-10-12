@@ -1,0 +1,239 @@
+"""B3: the worker's model calls through växeln (migration 054). The switchboard
+picks the model, so the client never sends one; max_tokens is clamped to the
+class cap; a refusal fails the run instead of falling back to a direct call;
+the task's cost is what the switchboard logged; and off means exactly as before."""
+import io
+import json
+import os
+import sys
+import unittest
+import urllib.error
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_board_os as base  # stubs mss/pyautogui/anthropic/supabase and loads the worker
+
+worker, agent, FakeDB = base.worker, base.agent, base.FakeDB
+REPO = Path(__file__).resolve().parents[1]
+WS = "11111111-1111-1111-1111-111111111111"
+TASK = "22222222-2222-2222-2222-222222222222"
+
+
+class FakeResponse:
+    def __init__(self, body):
+        self.body = json.dumps(body).encode("utf-8")
+    def read(self):
+        return self.body
+    def __enter__(self):
+        return self
+    def __exit__(self, *a):
+        return False
+
+
+def svar(kostnad=0.0042):
+    return {"contract_version": 2, "provider": "anthropic", "model": "claude-haiku-5-5",
+            "content": [{"type": "text", "text": "hej"}], "stop_reason": "end_turn",
+            "usage": {"input_tokens": 120, "output_tokens": 8}, "kostnad_sek": kostnad, "hoppade": []}
+
+
+class Client(unittest.TestCase):
+    def setUp(self):
+        self.sent = []
+        self._urlopen = worker.urllib.request.urlopen
+
+        def urlopen(req, timeout=None):
+            self.sent.append((req, json.loads(req.data.decode("utf-8")), timeout))
+            return FakeResponse(svar())
+        worker.urllib.request.urlopen = urlopen
+        self.c = worker.VaxelClient("https://x.supabase.co/", "hemlig", "zeus", TASK, "klassa", "tobias-pc-1", 1000)
+
+    def tearDown(self):
+        worker.urllib.request.urlopen = self._urlopen
+
+    def test_the_request_follows_the_contract_without_a_model(self):
+        out = self.c.messages.create(model="claude-sonnet-5", max_tokens=16000, system="s",
+                                     messages=[{"role": "user", "content": "x"}],
+                                     tool_choice={"type": "auto"}, tools=[])
+        req, body, timeout = self.sent[0]
+        self.assertEqual(req.full_url, "https://x.supabase.co/functions/v1/vaxel")
+        self.assertEqual(req.get_method(), "POST")
+        self.assertEqual(timeout, worker.VAXEL_TIMEOUT_S)
+        self.assertEqual(set(body), {"contract_version", "workspace", "task_id", "klass", "trace_id",
+                                     "prompt_version", "exekverare", "request"})
+        self.assertEqual((body["contract_version"], body["workspace"], body["task_id"], body["klass"]),
+                         (2, "zeus", TASK, "klassa"))
+        self.assertNotIn("model", body["request"])
+        self.assertEqual(body["request"]["max_tokens"], 1000, "klampas till klassens tak")
+        self.assertEqual(body["trace_id"], f"{TASK}:1")
+        self.assertEqual(out.content[0].type, "text")
+        self.assertEqual(out.content[0].text, "hej")
+        self.assertEqual(out.usage.input_tokens, 120)
+        self.assertEqual(out.stop_reason, "end_turn")
+
+    def test_the_request_only_uses_fields_the_switchboard_accepts(self):
+        core = (REPO / "supabase" / "functions" / "vaxel" / "core.ts").read_text(encoding="utf-8")
+        top = core.split("const TOP = [", 1)[1].split("];", 1)[0]
+        req = core.split("const REQ = [", 1)[1].split("];", 1)[0]
+        body = self.c.body({"model": "m", "max_tokens": 10, "system": [], "messages": [],
+                            "tools": [], "tool_choice": {}, "output_config": {}})
+        for k in body:
+            self.assertIn(f'"{k}"', top, k)
+        for k in body["request"]:
+            self.assertIn(f'"{k}"', req, k)
+
+    def test_cost_is_summed_from_the_switchboard_and_trace_ids_are_unique(self):
+        for _ in range(3):
+            self.c.messages.create(max_tokens=10, messages=[{"role": "user", "content": "x"}])
+        self.assertAlmostEqual(self.c.total_sek, 0.0126)
+        self.assertEqual(len({b["trace_id"] for _, b, _ in self.sent}), 3)
+        fields = worker.vaxel_usage({"cost_sek": 99.0, "model_used": "x"}, self.c)
+        self.assertEqual(fields["cost_sek"], 0.0126)
+        self.assertEqual(fields["model_used"], "x")
+        self.assertEqual(worker.vaxel_usage({"cost_sek": 99.0}, None), {"cost_sek": 99.0})
+
+    def test_a_refusal_raises_with_its_reason_and_never_the_key(self):
+        def refuse(req, timeout=None):
+            raise urllib.error.HTTPError(req.full_url, 402, "x", {}, io.BytesIO(
+                json.dumps({"fel": "budget_sparr", "meddelande": "månadstaket är nått"}).encode("utf-8")))
+        worker.urllib.request.urlopen = refuse
+        with self.assertRaises(RuntimeError) as e:
+            self.c.messages.create(max_tokens=10, messages=[{"role": "user", "content": "x"}])
+        self.assertIn("402", str(e.exception))
+        self.assertIn("budget_sparr", str(e.exception))
+        self.assertNotIn("hemlig", str(e.exception))
+        self.assertEqual(self.c.total_sek, 0)
+
+
+class Klass(unittest.TestCase):
+    def test_marker_then_setting_then_research(self):
+        self.assertEqual(worker.task_klass("[KLASS:klassa] x", "skriva"), "klassa")
+        self.assertEqual(worker.task_klass("[KLASS:topp] x", "skriva"), "skriva", "topp väljs aldrig av målet")
+        self.assertEqual(worker.task_klass("[KLASS:koda-stor] x", "skriva"), "skriva")
+        self.assertEqual(worker.task_klass("x", "granska"), "granska")
+        self.assertEqual(worker.task_klass("x", "påhittad"), "research")
+
+
+class Factory(unittest.TestCase):
+    def setUp(self):
+        self.db = FakeDB()
+        self.db.rows["zeus_installningar"] = [{"nyckel": "exekverare.via_vaxel", "varde": True},
+                                              {"nyckel": "exekverare.standardklass", "varde": "sammanfatta"}]
+        self.db.rows["zeus_workspaces"] = [{"id": WS, "slug": "zeus"}]
+        self.db.rows["zeus_klasser"] = [{"klass": "sammanfatta", "max_tokens_tak": 4000},
+                                        {"klass": "klassa", "max_tokens_tak": 1000}]
+        self._env = {k: os.environ.get(k) for k in ("SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "WORKER_NAME")}
+        os.environ.update({"SUPABASE_URL": "https://x.supabase.co", "SUPABASE_SERVICE_ROLE_KEY": "k",
+                           "WORKER_NAME": "Tobias PC 1"})
+
+    def tearDown(self):
+        for k, v in self._env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def test_off_means_no_client(self):
+        self.db.rows["zeus_installningar"][0]["varde"] = False
+        self.assertIsNone(worker.make_vaxel_client(self.db, {"id": TASK, "workspace_id": WS, "goal": "x"}))
+        self.db.rows["zeus_installningar"] = []
+        self.assertIsNone(worker.make_vaxel_client(self.db, {"id": TASK, "workspace_id": WS, "goal": "x"}))
+
+    def test_on_builds_the_client_from_settings(self):
+        c = worker.make_vaxel_client(self.db, {"id": TASK, "workspace_id": WS, "goal": "x"})
+        self.assertEqual((c.workspace, c.klass, c.max_tokens_tak, c.exekverare),
+                         ("zeus", "sammanfatta", 4000, "tobias-pc-1"))
+        c = worker.make_vaxel_client(self.db, {"id": TASK, "workspace_id": WS, "goal": "[KLASS:klassa] x"})
+        self.assertEqual((c.klass, c.max_tokens_tak), ("klassa", 1000))
+
+    def test_on_without_key_or_workspace_raises(self):
+        os.environ["SUPABASE_SERVICE_ROLE_KEY"] = ""
+        with self.assertRaises(RuntimeError):
+            worker.make_vaxel_client(self.db, {"id": TASK, "workspace_id": WS, "goal": "x"})
+        os.environ["SUPABASE_SERVICE_ROLE_KEY"] = "k"
+        with self.assertRaises(RuntimeError):
+            worker.make_vaxel_client(self.db, {"id": TASK, "workspace_id": "okänd", "goal": "x"})
+
+
+class RunTask(unittest.TestCase):
+    def setUp(self):
+        self.db = FakeDB()
+        self.db.rows["agent_tasks"] = [{"id": TASK, "status": "claimed", "claimed_by": "w1"}]
+        self.db.rows["zeus_workspaces"] = [{"id": WS, "slug": "zeus"}]
+        self.db.rows["zeus_klasser"] = [{"klass": "research", "max_tokens_tak": 8000}]
+        self.saved = agent.run_agent, worker.sync_reports, worker.log_db_event
+        worker.sync_reports = lambda *a, **k: None
+        worker.log_db_event = lambda *a, **k: None
+        self._env = {k: os.environ.get(k) for k in ("SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY")}
+        os.environ.update({"SUPABASE_URL": "https://x.supabase.co", "SUPABASE_SERVICE_ROLE_KEY": "k"})
+
+    def tearDown(self):
+        agent.run_agent, worker.sync_reports, worker.log_db_event = self.saved
+        for k, v in self._env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def run_goal(self, goal, on):
+        self.db.rows["zeus_installningar"] = [{"nyckel": "exekverare.via_vaxel", "varde": on}]
+        seen = {}
+
+        def run_agent(g, **kw):
+            seen.update(kw)
+            mc = kw.get("model_client")
+            if mc is not None:
+                mc.total_sek, mc.calls = 0.0123, 2
+            return {"status": "completed", "summary": "klart"}
+        agent.run_agent = run_agent
+        worker.run_task(self.db, "w1", {"id": TASK, "goal": goal, "workspace_id": WS}, 5)
+        return seen, self.db.rows["agent_tasks"][0]
+
+    def test_on_passes_the_client_and_stores_the_switchboard_cost(self):
+        seen, row = self.run_goal("[TEXTLÄGE] RESEARCH x", True)
+        self.assertIsInstance(seen["model_client"], worker.VaxelClient)
+        self.assertEqual(row["status"], "completed")
+        self.assertEqual(row["cost_sek"], 0.0123)
+
+    def test_on_keeps_the_board_tools_for_a_board_run(self):
+        seen, _ = self.run_goal("[TEXTLÄGE] [STYRELSE] x", True)
+        self.assertIsNotNone(seen["board_ops"])
+        self.assertIsInstance(seen["model_client"], worker.VaxelClient)
+
+    def test_off_runs_as_before(self):
+        seen, row = self.run_goal("[TEXTLÄGE] RESEARCH x", False)
+        self.assertNotIn("model_client", seen)
+        self.assertEqual(row["status"], "completed")
+
+    def test_on_but_unusable_fails_without_a_model_call(self):
+        os.environ["SUPABASE_SERVICE_ROLE_KEY"] = ""
+        self.db.rows["zeus_installningar"] = [{"nyckel": "exekverare.via_vaxel", "varde": True}]
+        agent.run_agent = lambda *a, **k: self.fail("modellen anropades direkt")
+        worker.run_task(self.db, "w1", {"id": TASK, "goal": "x", "workspace_id": WS}, 5)
+        row = self.db.rows["agent_tasks"][0]
+        self.assertEqual(row["status"], "failed")
+        self.assertIn("växeln", row["error"])
+
+
+class Agent(unittest.TestCase):
+    def test_the_agent_uses_the_injected_client_and_resets_it(self):
+        calls = []
+
+        class Fake:
+            def __init__(self):
+                self.messages = self
+            def create(self, **kw):
+                calls.append(kw)
+                raise RuntimeError("stopp")
+        saved = dict(agent.RUN_CONFIG)
+        try:
+            agent.RUN_CONFIG["client"] = Fake()
+            self.assertIs(agent._model_client(), agent.RUN_CONFIG["client"])
+            agent.RUN_CONFIG["client"] = None
+            self.assertIs(agent._model_client(), agent.client)
+        finally:
+            agent.RUN_CONFIG.clear()
+            agent.RUN_CONFIG.update(saved)
+
+
+if __name__ == "__main__":
+    unittest.main()

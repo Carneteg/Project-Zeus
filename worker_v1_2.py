@@ -31,6 +31,7 @@ import random
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -667,6 +668,110 @@ def prepare_rad_task(client, task, root=None, snapshot=None):
             make_rad_tool_policy(root, rad["mapp"]))
 
 
+# Växeln (B3, ZEUS-UPPDRAG B6): the agent's model calls go through the
+# switchboard Edge Function instead of straight to Anthropic, when the owner's
+# setting exekverare.via_vaxel is on. The switchboard picks the model for the
+# class from zeus_routing, reserves the cost against the 500 kr cap before the
+# call and logs tokens, cost and latency. Nothing falls back to a direct call:
+# a refusal (budget, emergency stop, no model) fails the run with its reason.
+VAXEL_KLASSER = ("klassa", "sammanfatta", "skriva", "koda-liten", "research", "granska")
+VAXEL_TIMEOUT_S = 420
+KLASS_MARKER = "[KLASS:"
+
+
+def _ns(value):
+    """The switchboard's JSON as attribute objects, the shape the agent
+    reads from the Anthropic SDK (response.content[i].type, .usage...)."""
+    import types
+    if isinstance(value, dict):
+        return types.SimpleNamespace(**{k: _ns(v) for k, v in value.items()})
+    if isinstance(value, list):
+        return [_ns(v) for v in value]
+    return value
+
+
+class VaxelClient:
+    """Drop-in for anthropic.Anthropic().messages.create via växeln."""
+
+    def __init__(self, url, key, workspace, task_id, klass, exekverare, max_tokens_tak):
+        self.url = url.rstrip("/") + "/functions/v1/vaxel"
+        self._key = key
+        self.workspace, self.task_id, self.klass = workspace, task_id, klass
+        self.exekverare = exekverare
+        self.max_tokens_tak = max_tokens_tak
+        self.total_sek = 0.0
+        self.calls = 0
+        self.messages = self
+
+    def body(self, request):
+        req = {k: v for k, v in request.items() if k != "model"}
+        if self.max_tokens_tak:
+            req["max_tokens"] = min(int(req.get("max_tokens") or self.max_tokens_tak), self.max_tokens_tak)
+        self.calls += 1
+        return {
+            "contract_version": 2, "workspace": self.workspace, "task_id": self.task_id,
+            "klass": self.klass, "trace_id": f"{self.task_id or 'utan-uppdrag'}:{self.calls}",
+            "prompt_version": "desktop_agent_v1_2", "exekverare": self.exekverare,
+            "request": req,
+        }
+
+    def create(self, **request):
+        data = json.dumps(self.body(request)).encode("utf-8")
+        req = urllib.request.Request(self.url, data=data, method="POST", headers={
+            "Authorization": f"Bearer {self._key}", "apikey": self._key,
+            "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=VAXEL_TIMEOUT_S) as res:
+                svar = json.loads(res.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            try:
+                fel = json.loads(e.read().decode("utf-8"))
+            except Exception:
+                fel = {}
+            raise RuntimeError(f"växeln HTTP {e.code} {fel.get('fel', '')}: "
+                               f"{str(fel.get('meddelande', ''))[:300]}") from None
+        self.total_sek = round(self.total_sek + float(svar.get("kostnad_sek") or 0), 4)
+        return _ns({"content": svar.get("content") or [], "stop_reason": svar.get("stop_reason"),
+                    "usage": svar.get("usage") or {}, "model": svar.get("model")})
+
+
+def task_klass(goal, standard):
+    """A task can name its class with [KLASS:<klass>] in the goal; otherwise
+    the owner's setting exekverare.standardklass."""
+    if KLASS_MARKER in goal:
+        k = goal.split(KLASS_MARKER, 1)[1].split("]", 1)[0].strip()
+        if k in VAXEL_KLASSER:
+            return k
+    return standard if standard in VAXEL_KLASSER else "research"
+
+
+def make_vaxel_client(client, task, exekverare=None):
+    """VaxelClient for this task, or None when exekverare.via_vaxel is off.
+    Raises when it is on but cannot be used, so a run never bypasses the
+    budget by falling back to a direct call."""
+    rows = (client.table("zeus_installningar").select("nyckel,varde").execute()).data or []
+    settings = {r["nyckel"]: r["varde"] for r in rows}
+    if settings.get("exekverare.via_vaxel") is not True:
+        return None
+    url = os.environ.get("SUPABASE_URL", "").strip()
+    key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+    if not url or not key:
+        raise RuntimeError("växeln: SUPABASE_URL eller SUPABASE_SERVICE_ROLE_KEY saknas")
+    ws_rows = (client.table("zeus_workspaces").select("slug")
+               .eq("id", task.get("workspace_id")).execute()).data or []
+    if not ws_rows:
+        raise RuntimeError("växeln: uppdragets arbetsyta hittades inte")
+    klass = task_klass(task.get("goal") or "", str(settings.get("exekverare.standardklass") or "research"))
+    tak = (client.table("zeus_klasser").select("max_tokens_tak")
+           .eq("klass", klass).execute()).data or []
+    name = (exekverare or os.environ.get("WORKER_NAME", DEFAULT_WORKER_NAME)).strip().lower()
+    name = "".join(c if c.isascii() and c.isalnum() or c == "-" else "-" for c in name)[:40].strip("-")
+    if len(name) < 2:
+        name = "exekverare"
+    return VaxelClient(url, key, ws_rows[0]["slug"], task.get("id"), klass, name,
+                       int(tak[0]["max_tokens_tak"]) if tak and tak[0].get("max_tokens_tak") else None)
+
+
 def make_board_ops(client, worker_id, task_id):
     """The board's own hands on the control plane. Every cap that matters
     (project slots, kr per purchase, kr per month, dispatches per day -
@@ -1135,6 +1240,15 @@ def _model_price_factor(model_name):
     return 1.0, 1.0
 
 
+def vaxel_usage(fields, vaxel):
+    """Through växeln the cost is what the switchboard logged (zeus_vaxel_log),
+    not the .env price estimate."""
+    if vaxel is not None and vaxel.calls:
+        fields = dict(fields)
+        fields["cost_sek"] = round(vaxel.total_sek, 4)
+    return fields
+
+
 def usage_fields(model_used=None):
     """Token usage from the agent's last run, plus cost in SEK when the
     owner has set prices in .env (PRICE_SEK_PER_MTOK_IN/_OUT). Best-effort.
@@ -1314,6 +1428,20 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                  or "claude-sonnet-5")
     run_effort = os.environ.get("AGENT_EFFORT_RESEARCH", "").strip() or None
 
+    # Model calls through växeln when the owner has switched it on.
+    vaxel = None
+    try:
+        vaxel = make_vaxel_client(client, task)
+    except Exception as e:
+        set_task_status(client, task_id, {
+            "status": "failed", "error": str(e)[:500], "completed_at": now_iso(),
+        }, owner=worker_id)
+        log_db_event(client, "task_failed", {"error": str(e)[:500]},
+                     task_id=task_id, worker_id=worker_id)
+        return
+    if vaxel is not None:
+        extra["model_client"] = vaxel
+
     set_task_status(client, task_id, {
         "status": "running", "started_at": now_iso()
     }, owner=worker_id)
@@ -1346,7 +1474,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             effort=run_effort,
             nudge_check=make_nudge_reader(client, task_id),
             board_ops=(make_board_ops(client, worker_id, task_id)
-                       if BOARD_MODE_MARKER in goal and not extra else None),
+                       if BOARD_MODE_MARKER in goal and "tool_policy" not in extra else None),
             **extra,
         )
 
@@ -1360,7 +1488,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             "status": final_status,
             "result": outcome.get("summary"),
             "completed_at": now_iso(),
-            **usage_fields(run_model),
+            **vaxel_usage(usage_fields(run_model), vaxel),
         }, owner=worker_id)
         log_db_event(
             client, "task_finished",
@@ -1372,7 +1500,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
     except Exception as e:
         set_task_status(client, task_id, {
             "status": "failed", "error": str(e), "completed_at": now_iso(),
-            **usage_fields(run_model),
+            **vaxel_usage(usage_fields(run_model), vaxel),
         }, owner=worker_id)
         log_db_event(
             client, "task_failed", {"error": str(e)},

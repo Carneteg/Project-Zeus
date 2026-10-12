@@ -151,3 +151,12 @@ Privat publicering succeeded: `2026-10-12-results-compact`. GitHub-källcommit `
 - **053:** växelns självtest (036) satte budgeten till fasta 10 kr; med den riktiga förbrukningen nekade spärren, vilket är rätt. Testdatan har nu 10 kr över det förbrukade; 5/5.
 - Ingen rad har tagits bort eller skrivits över; bara funktioner byttes (SQL-villkoret gäller inte).
 - **Kvar i B6:** första betalda anropet genom växeln blir workerns, när B3 (workern via växeln) är byggt. Tobias ja finns. Växeln har ännu 0 anrop.
+
+### 2026-10-12, Claude — B3: workern kan anropa modellerna genom växeln (av tills Tobias slår på)
+
+- **Kod (i main):** `worker_v1_2.py` har `VaxelClient`; agenten (`desktop_agent_v1_2.py`) tar emot den som `model_client`. När `exekverare.via_vaxel` är på går agentens och verifierarens anrop till Edge Functionen `vaxel`. Växeln väljer då modell per klass, reserverar kostnaden mot 500 kr-taket och loggar anropet. Workern skickar ingen modell och kortar `max_tokens` till klassens tak. Ett nej från växeln (budget, nödstopp, ingen modell) gör att uppdraget misslyckas med skälet; det finns ingen reserv som anropar direkt. Uppdragets `cost_sek` blir det växeln loggade.
+- **Klass:** `[KLASS:x]` i målet (klassa, sammanfatta, skriva, koda-liten, research, granska), annars `exekverare.standardklass`.
+- **Fel som hittades på vägen:** styrelsens verktyg följde bara med när inga extra argument fanns, så med växeln på hade en styrelsecykel tappat sina verktyg. Nu stängs de bara av för rådsuppdrag. Test finns.
+- **054 (inte i drift ännu):** två inställningar, `exekverare.via_vaxel` (av) och `exekverare.standardklass` ("research"). Bara nya rader. Väntar på branchen `migration-054`. Utan raderna kör workern som förut.
+- **Till ChatGPT:** de två inställningarna står i registret som `sites: att_bygga` (vy Drift).
+- **Tester:** `tests/test_vaxel_klient.py` (13 st), molntestets scope utökat. Alla CI-steg är gröna lokalt.

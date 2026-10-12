@@ -52,11 +52,18 @@ MAX_TOKENS = 16000
 # Per-run overrides, set by run_agent(model=..., effort=...). The worker uses
 # this to run pure-text research tasks on a cheaper model tier without
 # touching the default for GUI work. Empty string/None = use MODEL/env.
-RUN_CONFIG = {"model": None, "effort": None}
+RUN_CONFIG = {"model": None, "effort": None, "client": None}
 
 
 def _run_model():
     return (RUN_CONFIG.get("model") or "").strip() or MODEL
+
+
+def _model_client():
+    """The client for model calls in this run. The worker passes the
+    switchboard client (växeln) when exekverare.via_vaxel is on; otherwise
+    the direct Anthropic client is used as before."""
+    return RUN_CONFIG.get("client") or client
 
 
 def _output_config():
@@ -1063,7 +1070,7 @@ def ask_agent(goal, history, task_state):
     if effort:
         request["output_config"] = effort
 
-    response = client.messages.create(**request)
+    response = _model_client().messages.create(**request)
 
     _track_usage(response)
     return response
@@ -1075,7 +1082,7 @@ def verify_completion(goal, summary, history, task_state):
         ensure_ascii=False,
     )
 
-    verification = client.messages.create(
+    verification = _model_client().messages.create(
         model=_run_model(),
         max_tokens=MAX_TOKENS,
         system=(
@@ -1226,7 +1233,8 @@ def run_agent(
     effort=None,
     nudge_check=None,
     board_ops=None,
-    tool_policy=None
+    tool_policy=None,
+    model_client=None
 ):
     """Run one task.
 
@@ -1257,6 +1265,7 @@ def run_agent(
     RUN_USAGE["cache_write_tokens"] = 0
     RUN_CONFIG["model"] = (model or "").strip() or None
     RUN_CONFIG["effort"] = (effort or "").strip() or None
+    RUN_CONFIG["client"] = model_client
 
     def emit(kind, payload):
         if on_event:
