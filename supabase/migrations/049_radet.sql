@@ -14,9 +14,10 @@
 --                      förrän alla experter i samma råd är klara
 --   zeus_rad_starta    ägarens väg att starta ett råd (inställningarna
 --                      rad.max_skills och rad.per_dygn)
---   agent_schedules.rad_skills, dispatch_due_schedules
---                      ett råd före ett schema (Tobias 2026-10-12: före
---                      styrelsecykeln), rad.fore_schema_minuter före dess tid
+--   agent_schedules.rad_skills, zeus_rad_infor_schema
+--                      ett råd inför ett schema (styrelsecykeln), bara när
+--                      ägaren klickar (Tobias 2026-10-12); styrelsen får
+--                      utlåtandet i sitt uppdrag
 --   zeus_rad_status, zeus_rad_katalog  vyer för Kommandobryggan, utan skilltext
 --
 -- Ett råd är riskklass A/B: experterna och Domaren läser, söker och skriver
@@ -29,9 +30,7 @@ insert into zeus_installningar (nyckel, varde, standard, typ, min, max, monster,
   ('rad.max_skills', '5', '5', 'heltal', 1, 8, null, 'skills',
    'Högst så många experter (skills) i ett råd. Domaren tillkommer alltid.'),
   ('rad.per_dygn', '3', '3', 'heltal', 0, 20, null, 'råd per dygn',
-   'Högst så många råd som ägaren startar per dygn och arbetsyta (svensk tid). 0 stänger av knappen. Råden före ett schema räknas inte hit.'),
-  ('rad.fore_schema_minuter', '60', '60', 'heltal', 15, 720, null, 'minuter',
-   'Så långt före ett schema med rådets skills (agent_schedules.rad_skills) startar rådet, så att styrelsen har utlåtandet när den börjar.');
+   'Högst så många råd per dygn och arbetsyta (svensk tid), också råd inför ett schema. 0 stänger av knapparna.');
 
 -- ================================================================ katalogen
 
@@ -181,13 +180,13 @@ create index zeus_rad_tid on zeus_rad (workspace_id, created_at desc);
 create index zeus_rad_schema on zeus_rad (schedule_id, created_at desc) where schedule_id is not null;
 
 comment on table zeus_rad is
-  'Ett råd (049): frågan, valda skills och mappen där experterna och Domaren lägger sina leveranser. Skapas av ägaren (zeus_rad_starta) eller före ett schema med rad_skills (dispatch_due_schedules); schedule_id är då schemat.';
+  'Ett råd (049): frågan, valda skills och mappen där experterna och Domaren lägger sina leveranser. Skapas bara av ägaren: zeus_rad_starta, eller zeus_rad_infor_schema med schemats rad_skills (schedule_id är då schemat).';
 
 create or replace function zeus_rad_guard()
 returns trigger language plpgsql set search_path = public as $$
 begin
   if zeus_request_role() <> '' and coalesce(current_setting('zeus.rad_fn', true), '') <> '1' then
-    raise exception 'zeus_spärr: ett råd skapas bara av zeus_rad_starta eller ett schema och ändras aldrig';
+    raise exception 'zeus_spärr: ett råd skapas bara av ägarens knappar och ändras aldrig';
   end if;
   return coalesce(new, old);
 end $$;
@@ -219,7 +218,7 @@ begin
   end if;
   if new.rad_id is not null and zeus_request_role() <> ''
      and coalesce(current_setting('zeus.rad_fn', true), '') <> '1' then
-    raise exception 'zeus_spärr: rådets uppdrag skapas bara av zeus_rad_starta eller ett schema';
+    raise exception 'zeus_spärr: rådets uppdrag skapas bara av ägarens knappar';
   end if;
   if new.rad_id is null and new.goal ~ '\[RÅD' then
     raise exception 'zeus_spärr: märkningen [RÅD används bara av rådets uppdrag';
@@ -290,7 +289,7 @@ end $$;
 
 -- Den gemensamma delen: kontrollerar skills och Domaren och skapar rådet med
 -- ett uppdrag per expert och ett för Domaren. Ingen kan anropa den direkt;
--- bara zeus_rad_starta (ägaren) och dispatch_due_schedules (schemat).
+-- bara ägarens zeus_rad_starta och zeus_rad_infor_schema.
 create or replace function zeus_rad_skapa(p_ws uuid, p_fraga text, p_skills text[], p_schedule uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
@@ -360,7 +359,7 @@ begin
     raise exception 'zeus_spärr: högst % skills i ett råd (rad.max_skills)', max_skills;
   end if;
   if (select count(*) from zeus_rad
-      where workspace_id = ws.id and schedule_id is null
+      where workspace_id = ws.id
         and created_at at time zone 'Europe/Stockholm'
             >= date_trunc('day', now() at time zone 'Europe/Stockholm')) >= per_dygn then
     raise exception 'zeus_spärr: dagens tak för råd (%) är nått (rad.per_dygn)', per_dygn;
@@ -400,90 +399,39 @@ end $$;
 create trigger zeus_schema_rad_guard before insert or update of rad_skills, workspace_id on agent_schedules
   for each row execute function zeus_schema_rad_guard();
 
--- Samma som 033 med ett tillägg: ett schema med rad_skills får ett råd
--- rad.fore_schema_minuter före sin tid, en gång per dag, med samma villkor
--- som schemat självt (dag, budget, förmåga). Rådets uppdrag skapas före
--- schemats, så exekveraren tar dem först; Domaren väntar på experterna.
--- Ett råd som inte kan skapas loggas och stoppar aldrig schemat.
-create or replace function dispatch_due_schedules()
-returns void language plpgsql security definer set search_path = public as $$
+-- Tobias beslut 2026-10-12: rådet före ett schema körs bara när ägaren klickar.
+-- Inget startar av sig självt; dispatch_due_schedules är oförändrad. Styrelsen
+-- får det senaste utlåtandet för schemat om det är högst ett dygn gammalt.
+create or replace function zeus_rad_infor_schema(p_schedule uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
 declare
-  s record; today date; now_t time; today_dow int; today_dom int;
-  over_budget boolean; have_cap boolean;
-  fore interval := make_interval(mins => (zeus_installning('rad.fore_schema_minuter') #>> '{}')::int);
+  sch agent_schedules;
+  per_dygn int := (zeus_installning('rad.per_dygn') #>> '{}')::int;
 begin
-  today := (now() at time zone 'Europe/Stockholm')::date;
-  now_t := (now() at time zone 'Europe/Stockholm')::time;
-  today_dow := extract(dow from today)::int;
-  today_dom := extract(day from today)::int;
-  select blocked into over_budget from public.board_budget_status();
+  if not public.is_admin() then
+    raise exception 'zeus_spärr: bara ägaren startar ett råd';
+  end if;
+  select * into sch from agent_schedules where id = p_schedule;
+  if not found then
+    raise exception 'zeus_spärr: schemat finns inte';
+  end if;
+  if sch.rad_skills is null then
+    raise exception 'zeus_spärr: schemat har inga skills för rådet (fältet schema.rad)';
+  end if;
+  if (select count(*) from zeus_rad
+      where workspace_id = sch.workspace_id
+        and created_at at time zone 'Europe/Stockholm'
+            >= date_trunc('day', now() at time zone 'Europe/Stockholm')) >= per_dygn then
+    raise exception 'zeus_spärr: dagens tak för råd (%) är nått (rad.per_dygn)', per_dygn;
+  end if;
+  return zeus_rad_skapa(sch.workspace_id,
+    'Inför "' || sch.name || '": vad är portföljens viktigaste nästa åtgärd, och vad ska styrelsen väga in, sett från din roll? '
+    || 'Portföljens läge följer nedan. Projektens egna regler går före din rolls (till exempel används Refraim AB inte i elprisprojektet).',
+    sch.rad_skills, sch.id);
+end $$;
 
-  -- Råden först. Ett schema tidigt på dagen får sitt råd från midnatt.
-  for s in
-    select * from agent_schedules
-    where enabled and rad_skills is not null
-      and now_t < run_at
-      and (run_at - fore > run_at or now_t >= run_at - fore)
-      and (last_run_on is null or last_run_on < today)
-      and (run_dow is null or run_dow = today_dow)
-      and (run_dom is null or run_dom = today_dom)
-      and (not budget_gated or not over_budget)
-  loop
-    if s.requires_capability is not null and not exists (
-      select 1 from agent_workers w where w.enabled and s.requires_capability = any(w.capabilities)) then
-      continue;
-    end if;
-    if exists (select 1 from zeus_rad r where r.schedule_id = s.id
-               and (r.created_at at time zone 'Europe/Stockholm')::date = today) then
-      continue;
-    end if;
-    begin
-      perform zeus_rad_skapa(s.workspace_id,
-        'Inför "' || s.name || '": vad är portföljens viktigaste nästa åtgärd, och vad ska styrelsen väga in, sett från din roll? '
-        || 'Portföljens läge följer nedan. Projektens egna regler går före din rolls (till exempel används Refraim AB inte i elprisprojektet).',
-        s.rad_skills, s.id);
-    exception when others then
-      insert into agent_events (event_type, data)
-      values ('rad_fore_schema_misslyckades', jsonb_build_object('schema', s.id, 'fel', left(sqlerrm, 300)));
-    end;
-  end loop;
-
-  for s in
-    select * from agent_schedules
-    where enabled and run_at <= now_t
-      and (last_run_on is null or last_run_on < today)
-      and (run_dow is null or run_dow = today_dow)
-      and (run_dom is null or run_dom = today_dom)
-      and (not budget_gated or not over_budget)
-  loop
-    -- Stale worker code: wait rather than start something that would die
-    -- mid-run. No last_run_on stamp, so it fires on the next tick after
-    -- the restart.
-    if s.requires_capability is not null then
-      select exists (
-        select 1 from agent_workers w
-        where w.enabled and s.requires_capability = any(w.capabilities)
-      ) into have_cap;
-      if not have_cap then
-        continue;
-      end if;
-    end if;
-
-    if not exists (
-      select 1 from agent_tasks t
-      where t.schedule_id = s.id
-        and t.status in ('pending','claimed','running','waiting_approval')
-    ) then
-      insert into agent_tasks (goal, schedule_id, workspace_id)
-      values (s.goal, s.id, s.workspace_id);
-    end if;
-
-    update agent_schedules set last_run_on = today, last_run_at = now() where id = s.id;
-  end loop;
-end; $$;
-
--- Tobias beslut 2026-10-12: hans två skills sitter i rådet före måndagens
--- styrelsecykel. Ändras sedan i Kommandobryggan (fältet schema.rad).
+-- Tobias beslut 2026-10-12: hans två skills sitter i rådet inför måndagens
+-- styrelsecykel när han startar det. Ändras i Kommandobryggan (fältet schema.rad).
 update agent_schedules set rad_skills = array['zeus-digital-product-storefront', 'refraim-trust-transparency']
 where id = '8f093e92-5a43-43de-9669-14a5d45ffdc4';
 
@@ -533,6 +481,7 @@ revoke execute on function zeus_uppdrag_rad_guard() from public, anon, authentic
 revoke execute on function zeus_rad_domaren_vantar(uuid) from public, anon, authenticated;
 revoke execute on function zeus_schema_rad_guard() from public, anon, authenticated;
 revoke execute on function zeus_rad_skapa(uuid, text, text[], uuid) from public, anon, authenticated, service_role;
-revoke execute on function dispatch_due_schedules() from public, anon, authenticated;
+revoke execute on function zeus_rad_infor_schema(uuid) from public, anon;
+grant execute on function zeus_rad_infor_schema(uuid) to authenticated;
 revoke execute on function zeus_rad_starta(text, text[]) from public, anon;
 grant execute on function zeus_rad_starta(text, text[]) to authenticated;

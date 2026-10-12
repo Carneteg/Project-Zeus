@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/views/zeus_rad_status.row.v1.json",
   "title": "Vy zeus_rad_status: råden och hur långt de kommit (049)",
-  "description": "Bara läsning, bara ägaren. status: vantar (ingen expert har börjat), experterna (minst en expert har börjat), domaren (Domaren arbetar), klar (Domaren är klar, misslyckad eller avbruten). utlatande är Domarens sammanfattning (högst 4000 tecken) när Domaren är klar; hela utlåtandet ligger i utlatande_fil och synkas till agent_reports. Ett misslyckat uppdrag syns också i felkön. Ett råd med schedule_id startades automatiskt rad.fore_schema_minuter före schemat, och styrelsen får Domarens utlåtande i sitt uppdrag.",
+  "description": "Bara läsning, bara ägaren. status: vantar (ingen expert har börjat), experterna (minst en expert har börjat), domaren (Domaren arbetar), klar (Domaren är klar, misslyckad eller avbruten). utlatande är Domarens sammanfattning (högst 4000 tecken) när Domaren är klar; hela utlåtandet ligger i utlatande_fil och synkas till agent_reports. Ett misslyckat uppdrag syns också i felkön. Ett råd med schedule_id startade ägaren inför schemat (zeus_rad_infor_schema); schemats nästa styrelseuppdrag får Domarens utlåtande om det är högst ett dygn gammalt.",
   "type": "object",
   "required": [
     "id",
@@ -113,7 +113,7 @@
         "string",
         "null"
       ],
-      "description": "Schemat som rådet hölls före (till exempel styrelsecykeln); null när ägaren startade det."
+      "description": "Schemat som ägaren körde rådet inför (till exempel styrelsecykeln); null när rådet startades fritt."
     }
   }
 }

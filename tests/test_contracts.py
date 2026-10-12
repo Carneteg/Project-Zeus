@@ -37,7 +37,7 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
-    "installningar.json": "468c364b3c9b9d77ebe2a456331fdbf18d130a8462a08f795d3629454c84fc04",
+    "installningar.json": "1b9e572c481264a093ea4b69f8244ffca2a053818f30f22636f3b649cbc4eafd",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
     "moduler/betalning.json": "b2f7cd141d958922884c6d8a3a3a2841e16b0d5197790caeb0a37c56a81e1752",
@@ -59,13 +59,15 @@ CHECKSUMS = {
     "rpc/zeus_installning_angra.args.schema.json": "d7531e73db4742ffb03f7a8116d9684105ea3696f220dd8748f27b3683350bde",
     "rpc/zeus_installning_angra.response.schema.json": "d01e75ebdffcaf0747da5c825e26a1dfcc87716df449d7481aba0871b2a86870",
     "rpc/zeus_key_ui_state.response.schema.json": "683b062200608a887e0035c79068069b37cae8830d75956d6a96fc5c65a17700",
+    "rpc/zeus_rad_infor_schema.args.schema.json": "acaebce8645122f45d3627a8942c317fec6385f671a9382fd526c5dc4eabec29",
+    "rpc/zeus_rad_infor_schema.response.schema.json": "b5e4758db1dae0bc5333c1cca9220c482f1d190280302512686f46905bb06163",
     "rpc/zeus_rad_starta.args.schema.json": "8b6f7867fa570885dc06f022e29305088df93b2b7eb0d0942764af4193bfb70e",
     "rpc/zeus_rad_starta.response.schema.json": "06d7ff0d46853cf88137d43540e7749ddd0eb9226173fe3727ad9af55a19593f",
     "rpc/zeus_routing_satt_forst.args.schema.json": "e93185796f6fd548d619241ff938f142c5a90019680ecc032d6e27df2f45e9d7",
     "rpc/zeus_routing_satt_forst.response.schema.json": "d28c2d4d9b6104f32b9d8cfaffbe832c4464884fae8d3bdb055319c11ee2cccd",
     "rpc/zeus_save_workspace_secret.args.schema.json": "94741b1c824d6801f67ec7b836e00b0769040014c52e3a3373c5fbf28eb46178",
     "rpc/zeus_save_workspace_secret.response.schema.json": "7dd71eae087a6202520bba3d511477b5337821c6a9027286470a8d43ca7a2755",
-    "sites-access.json": "05e12faea9f6eccd4cdb762c5ee1a45967ca5b6e35d37271d667a54015372039",
+    "sites-access.json": "9142a014483310de77ea87a28210151b13813f52dd8eb0f0fb156170f154ad7c",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
     "vaxel/response.schema.json": "36abb4db149f0a01c7a5c8bbaffdd1fadc76434d0d447d407341f26f9c630684",
@@ -89,7 +91,7 @@ CHECKSUMS = {
     "views/zeus_projekt_status.row.schema.json": "da62f6e1eb8839fa46b117b1f811b7d3bfc67111d3e63c16cf896a39c1670d35",
     "views/zeus_providers.row.schema.json": "dd7b946b18d9a1f7edbc9e529911d0bad020630977ab874f9675014e5da35341",
     "views/zeus_rad_katalog.row.schema.json": "11fe476a380d1cad320bc3243dce74feb287bd6251cf76a9293c76d5803a125a",
-    "views/zeus_rad_status.row.schema.json": "8e12aba3bc709c1cd3f5042c460ca1582879f1eb56366141ea414c91f8c4e5ab",
+    "views/zeus_rad_status.row.schema.json": "577b8010520d3fb0c0c89fa0b36aa92250850ab7b2d4248bd1eda4754c786e76",
     "views/zeus_routing.row.schema.json": "e0b2dc4eb5af00356d154e2846e754a859f00a4fc6ddce9b4e91f9fa19ccb8a0",
     "views/zeus_selftest_logg.row.schema.json": "2c718dc798270d5adce48c36c2de56ec6bd249048416a10dd94169541d645e2f",
     "views/zeus_tidslogg.row.schema.json": "88cb649ae1fe5dd5e71f64a939d193c44914c56e179013f8c83f9ac7e889ecae",
@@ -657,6 +659,13 @@ class Radet(unittest.TestCase):
         self.assertNotIn("zeus_rad", access["tables"])
         self.assertIn("zeus_rad_katalog", access["tables"])
         self.assertIn("zeus_rad_status", access["tables"])
+        self.assertIn("zeus_rad_infor_schema", access["rpc"])
+
+    def test_nothing_starts_a_council_on_its_own(self):
+        """Tobias 2026-10-12: rådet körs bara när han klickar."""
+        rad = (MIGRATIONS / "049_radet.sql").read_text(encoding="utf-8")
+        self.assertIsNone(re.search(r"create\s+or\s+replace\s+function\s+(?:public\.)?dispatch_due_schedules", rad, re.I))
+        self.assertNotIn("cron.schedule", rad)
         grant = re.search(r"grant select \(([^)]*)\) on zeus_rad_skills to authenticated", self.sql)
         self.assertIsNotNone(grant)
         self.assertNotIn("text", [c.strip() for c in grant.group(1).split(",")])

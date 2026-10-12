@@ -940,21 +940,6 @@
       "sites": "att_bygga"
     },
     {
-      "id": "rad.fore_schema_minuter",
-      "omrade": "rådet",
-      "kalla": {
-        "tabell": "zeus_installningar",
-        "nyckel": "rad.fore_schema_minuter"
-      },
-      "kommandobryggan": {
-        "vy": "Rådet",
-        "falt": "rad.fore_schema_minuter"
-      },
-      "angra": true,
-      "status": "migration 049",
-      "sites": "att_bygga"
-    },
-    {
       "id": "schema.rad",
       "omrade": "scheman",
       "kalla": {
@@ -970,7 +955,7 @@
       "angra": true,
       "status": "migration 049",
       "sites": "att_bygga",
-      "anmarkning": "Vilka av rådets skills som sitter i ett råd före schemat (null = inget råd). Tobias 2026-10-12: styrelsecykeln (måndag) har zeus-digital-product-storefront och refraim-trust-transparency."
+      "anmarkning": "Vilka av rådets skills som sitter i rådet inför schemat (null = inget råd). Rådet körs bara när ägaren klickar (zeus_rad_infor_schema); styrelsen får det senaste utlåtandet om det är högst ett dygn gammalt. Tobias 2026-10-12: styrelsecykeln (måndag) har zeus-digital-product-storefront och refraim-trust-transparency."
     }
   ],
   "ej_styrande_kolumner": {

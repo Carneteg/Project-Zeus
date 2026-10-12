@@ -609,8 +609,9 @@ def rad_lage(snapshot):
 
 def rad_utlatande_for_schema(client, schedule_id, now=None):
     """Text appended to a scheduled board goal: the judge's verdict from
-    the council held before it today, or a plain note that the council is
-    not done. Empty when the schedule had no council in the last day."""
+    the council the owner ran for this schedule, or a plain note that it is
+    not done. Empty when there was no council in the last 24 hours (the
+    owner starts it by hand; nothing runs on its own)."""
     rows = (client.table("zeus_rad").select("id,mapp,created_at")
             .eq("schedule_id", schedule_id).order("created_at", desc=True)
             .limit(1).execute()).data or []
@@ -618,7 +619,7 @@ def rad_utlatande_for_schema(client, schedule_id, now=None):
         return ""
     rad = rows[0]
     created = datetime.fromisoformat(str(rad["created_at"]).replace("Z", "+00:00"))
-    if (now or datetime.now(timezone.utc)) - created > timedelta(hours=20):
+    if (now or datetime.now(timezone.utc)) - created > timedelta(hours=24):
         return ""
     judge = (client.table("agent_tasks").select("status,result")
              .eq("rad_id", rad["id"]).eq("rad_roll", "domare").execute()).data or []

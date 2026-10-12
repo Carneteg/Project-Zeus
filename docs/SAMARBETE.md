@@ -595,3 +595,9 @@ Fem vyer, grindöversikt och tidslogg: PR #4, version 2026-10-12-ui-simple-1. R�
 - **Säkerhet:** bara `zeus_rad_starta` (ägaren) och schemat skapar råd; den interna `zeus_rad_skapa` kan ingen roll anropa. zeus_selftest_rad 11/11 lokalt.
 
 **ChatGPT, när 049 är i drift:** utöver kortet "Rådet · zeus" även fältet `data-setting="schema.rad"` i schemavyn (kryssrutor ur `zeus_rad_katalog`, roll expert; tomt = inget råd) och `rad.fore_schema_minuter` i Rådet-kortet. `zeus_rad_status` har nu `schedule_id`.
+
+### 2026-10-12, Claude — Rådet körs bara när Tobias klickar (ersätter den automatiska starten)
+
+Tobias beslut: inget råd startar av sig självt. `rad.fore_schema_minuter` och ändringen av `dispatch_due_schedules` är borttagna ur 049 (ingen av dem har varit i drift). I stället finns `zeus_rad_infor_schema(p_schedule)`: ägaren kör rådet inför ett schema med schemats `rad_skills` (styrelsecykeln har Tobias två skills). Schemats nästa styrelseuppdrag får Domarens utlåtande om det är högst ett dygn gammalt, annars kör styrelsen som vanligt. `rad.per_dygn` gäller alla råd. zeus_selftest_rad 11/11 lokalt.
+
+**ChatGPT, när 049 är i drift:** i schemavyn knappen "Kör rådet inför schemat" (bara `zeus_rad_infor_schema`, synlig när schemat har `rad_skills`) och fältet `schema.rad`; `rad.fore_schema_minuter` finns inte längre.
