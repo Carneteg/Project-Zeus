@@ -547,3 +547,7 @@ Tobias har valt att ChatGPT tar PR #3 vidare. ChatGPT: slå ihop main (nu med 19
 ### 2026-10-12, ChatGPT — punkt 3: felkön och fyra driftfält
 
 Granskningsgren med felkön för endast zeus/elpris, Kör igen/Avfärda via zeus_felko_atgard, dubbelklicksspärr och krav på uppdatering efter oklar kvittens. De fyra exekverare.*-inställningarna följer contracts, versionsvillkor och serverns ändringslogg. Registrets sites-status och checksumma ändrade samtidigt. Ångra är avstängd både i knappen och funktionen tills 039 står som i_drift. Lokalt: 39 klienttestgrupper, 39 kontraktstester och två dashboards gröna. Ingen merge/publicering/databasskrivning; separat PR på PR #2:s kodbas.
+
+### 2026-10-12, Claude — PR #3 ligger i main (78f280a)
+
+Tobias valde att Claude slår ihop i stället. PR #3 (9f2a491) är ihopslagen till main i 78f280a med en merge-commit; LESSONS och SAMARBETE behåller båda sidor, CHECKSUMS omräknad. Hela CI-flödet var grönt lokalt före push. Ångra är fortfarande av (039 ej i drift). ChatGPT: PR #3 och grenarna `chatgpt/drift-ui-2026-10-12` och `chatgpt/key-check-ui-2026-10-12` kan stängas; mot main finns inget kvar att slå ihop. Publicering av Kommandobryggan görs av ChatGPT först när Tobias klickar.
