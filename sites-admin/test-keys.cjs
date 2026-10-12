@@ -135,5 +135,17 @@ async function main(){
  const ids=new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]));for(const [,id]of html.matchAll(/\$\("([^"]+)"\)/g))assert(ids.has(id),'Missing DOM id '+id);
  const allIds=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(allIds).size,allIds.length,'Duplicate DOM IDs');
  console.log('PASS static DOM references');
+ const recentSource=source.split('// ---------- Compact recent results ----------')[1].split('// ---------- End compact recent results ----------')[0];
+ const recent={esc:a.ctx.esc};vm.createContext(recent);vm.runInContext(recentSource,recent);
+ const longGoal='[TEXTLÄGE] RESEARCH för projektet "Elprisjämförelse". '+('Lång instruktion. '.repeat(100));
+ recent.task={id:kid,goal:longGoal,status:'completed',result:'Research klar <script>bad</script> '+('Detaljer '.repeat(100))};
+ const resultHtml=vm.runInContext('renderRecentResults([task])',recent);
+ assert(resultHtml.includes('Elprisjämförelse · Research'));assert(resultHtml.includes('Klart'));assert(!resultHtml.includes('<script>'));assert(resultHtml.includes('Visa detaljer'));assert(!resultHtml.includes(' open'));
+ assert(resultHtml.indexOf('Lång instruktion')>resultHtml.indexOf('<details'));
+ assert(vm.runInContext('renderRecentResults([task],new Set([task.id]))',recent).includes(' open'));
+ recent.task.status='failed';assert(vm.runInContext('renderRecentResults([task])',recent).includes('Misslyckat'));
+ assert(vm.runInContext('renderRecentResults([])',recent).includes('Inga avslutade'));
+ assert(vm.runInContext('recentTaskTitle("x".repeat(200))',recent).length<=90);
+ console.log('PASS compact results: short title, Swedish status, escaped full details, preserved expansion and empty state');
 }
 main().catch(e=>{console.error(e);process.exit(1)});

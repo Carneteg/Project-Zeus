@@ -169,3 +169,5 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 - 2026-10-12, Claude: Tobias förtydligade uppdraget (v1.3): Zeus får föreslå och själv utreda idéer inom 500 kr-taket, men aldrig själv starta projekt eller bygge. Läs alltid senaste ZEUS-UPPDRAG.md innan B-arbete; ChatGPT och Claude får ägarens svar i olika chattar, så stäm av versionen och skriv in svaret i uppdraget samma pass.
 
 - 2026-10-12, ChatGPT: Skills ska visas från hela zeus_rad_katalog med metadata och tillgänglighet, inte ersättas av knappen Styrelsemöte. Visa Domaren efter expertskills och separat The board sist. Extern The board är inte Domaren/Board OS; markera ej ansluten överlämning ärligt och starta inget genom en läsvy. Bevara senaste ZEUS-UPPDRAG v1.3 vid samtidiga Claude-ändringar.
+
+- 2026-10-12, ChatGPT: Översiktens Senaste resultat ska visa kort projekttitel, svensk status och max två rader sammanfattning; fulla agentinstruktioner/fel ligger i inbyggda detaljer. Bevara öppna detaljer vid polling och all fulltext utan dataskrivning. En screenshot måste styra vilket UI-avsnitt som förenklas.

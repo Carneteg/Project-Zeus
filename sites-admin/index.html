@@ -121,6 +121,19 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
 .emergency-link{color:var(--red);border:1px solid #f6978c40;border-radius:8px;padding:6px 12px;text-decoration:none}.overview-links{margin-top:22px;gap:16px}.overview-links a{color:var(--accent)}.decision-queues{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:20px}.decision-queues .card{padding:0;border:0;background:transparent}.card h3{font-size:14px}.advanced{margin-top:18px;border-top:1px solid var(--border);padding-top:14px}.advanced>summary{color:var(--muted);cursor:pointer}.card details summary{cursor:pointer}.card details[open]>summary{margin-bottom:12px}.sidebar nav a[aria-current=page]{background:#d5ef8a12;color:var(--accent)}
 #overviewGates table,#overviewStability table{min-width:650px}.view-help{color:var(--muted);font-size:12px}.time-form{display:grid;grid-template-columns:120px 1fr auto;gap:10px;margin:14px 0}.time-form label{display:grid;gap:5px}#siteVersion{display:block;font-family:ui-monospace,monospace;font-size:12px;margin-bottom:6px}
 @media(max-width:900px){.app-view,.decision-queues,.overview-metrics{grid-template-columns:1fr}.time-form{grid-template-columns:1fr}.hero h2{font-size:28px}}
+  .recent-results{display:grid;gap:12px}
+  .recent-result{padding:12px 0;border-bottom:1px solid var(--border);min-width:0}
+  .recent-result:last-child{border-bottom:0;padding-bottom:0}
+  .recent-result-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+  .recent-result-head b{min-width:0;overflow-wrap:anywhere}
+  .recent-result-head .chip{flex:none;white-space:nowrap}
+  .recent-result-head .chip.ok{color:var(--green)}
+  .recent-result-head .chip.bad{color:var(--red)}
+  .recent-result-preview{margin:6px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  .recent-result summary{font-size:13px;color:var(--muted);cursor:pointer}
+  .recent-result-detail{padding-top:8px;overflow-wrap:anywhere}
+  .recent-result-detail h4{margin:8px 0 4px}
+  .recent-result-detail p{white-space:pre-wrap;margin:0}
 </style>
 </head>
 <body>
@@ -1832,6 +1845,27 @@ $("goal").addEventListener("keydown", e => {
 });
 $("refresh").onclick = loadTasks;
 
+// ---------- Compact recent results ----------
+function recentTaskTitle(goal){
+  const text=String(goal||'').trim();
+  const project=text.match(/(?:projektet|projekt)\s+["“]([^"”]+)["”]/i);
+  const type=/\bRESEARCH\b/i.test(text)?'Research':null;
+  const title=project?project[1]+(type?' · '+type:''):text.replace(/^\[[^\]]+\]\s*/,'').split(/\n/)[0]||'Uppdrag';
+  const chars=Array.from(title);
+  return chars.length>90?chars.slice(0,89).join('')+'…':title;
+}
+function renderRecentResults(tasks,expanded=new Set()){
+  if(!tasks.length)return 'Inga avslutade uppdrag bland de senaste 50. <a href="#card-tasks">Visa uppdragen</a>';
+  const labels={completed:'Klart',failed:'Misslyckat',aborted:'Avbrutet',cancelled:'Avbrutet'};
+  return '<div class="recent-results">'+tasks.map(t=>{
+    const result=String(t.result||t.error||'Inget resultat registrerat');
+    const preview=t.status==='failed'?'Körningen misslyckades. Visa detaljer för felmeddelandet.':result;
+    const status=labels[t.status]||'Okänd status';
+    return '<article class="recent-result"><div class="recent-result-head"><b>'+esc(recentTaskTitle(t.goal))+'</b><span class="chip '+(t.status==='completed'?'ok':t.status==='failed'?'bad':'')+'">'+esc(status)+'</span></div><p class="recent-result-preview">'+esc(preview)+'</p><details data-task-id="'+esc(t.id)+'"'+(expanded.has(String(t.id))?' open':'')+'><summary>Visa detaljer</summary><div class="recent-result-detail"><h4>Uppdrag</h4><p>'+esc(t.goal)+'</p><h4>Resultat / fel</h4><p>'+esc(result)+'</p></div></details></article>';
+  }).join('')+'</div>';
+}
+// ---------- End compact recent results ----------
+
 async function loadTasks() {
   const generation=bootGeneration;
   const { data, error } = await sb.from("agent_tasks")
@@ -1839,7 +1873,9 @@ async function loadTasks() {
   if(generation!==bootGeneration)return;
   const el = $("tasks");
   const completed=(data||[]).filter(t=>["completed","failed","aborted","cancelled"].includes(t.status)).slice(0,3);
-  $("overviewResults").innerHTML=error?"Resultat kunde inte hämtas.":completed.length?thinTable(["Uppdrag","Status","Resultat"],completed.map(t=>[esc(t.goal),esc(t.status),esc((t.result||t.error||"Inget resultat registrerat").slice(0,250))])):`Inga avslutade uppdrag bland de senaste 50. <a href="#card-tasks">Visa uppdragen</a>`;
+  const resultsEl=$("overviewResults");
+  const expanded=new Set([...resultsEl.querySelectorAll('details[open]')].map(d=>d.dataset.taskId));
+  resultsEl.innerHTML=error?"Resultat kunde inte hämtas.":renderRecentResults(completed,expanded);
   if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
   $("tasksmeta").textContent = `${data.length} senaste`;
   if (!data.length) { el.innerHTML = `<span class="muted">Inga uppdrag än.</span>`; return; }
@@ -1992,7 +2028,7 @@ document.addEventListener('click',e=>{const a=e.target.closest?.('a[href^="#"]')
 showView(location.hash);
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-12-skills-board";
+const SITE_BUILD = "2026-10-12-results-compact";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;

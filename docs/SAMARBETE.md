@@ -134,3 +134,7 @@ Läskontroll i drift: två expertskills (Digital produktbutik och Refraim: fört
 ### 2026-10-12 kl. 17:12, ChatGPT — publiceringskvitto skills och The board
 
 Privat Sites-publicering succeeded: version `2026-10-12-skills-board`, GitHub-källcommit `1d404533f000a27709cf2efeef6c35daa1ba7507`, Sites-källcommit `7dd1b45ed037cc8ca76608a851f00a10835544d4`, deployment `appgdep_6accf8ba2ff88191a555ed5903c455df`. Alla fyra CI-jobb godkända. Skillslistan och slutsteget visas; ronder, The board-överlämning och det nya bygggodkännandeflödet är ännu inte anslutna. Inga DB-skrivningar, migrationskörningar eller externa meddelanden. Inloggad visuell kontroll återstår hos ägaren.
+
+### 2026-10-12, ChatGPT — Senaste resultat förenklat
+
+Tobias bild visar att hela arbetsinstruktioner i tabellen gör Senaste resultat lång och rörig. Ersatt med kompakta poster: kort titel (projektnamn om det finns), svensk status, två rader resultat och Visa detaljer för hela uppdrag/resultat. Misslyckade körningar visar en kort förklaring; ursprungligt fel finns i detaljerna. Öppna detaljer bevaras vid femsekundersuppdateringen. Ingen data ändras. Version 2026-10-12-results-compact. Klienttester inklusive titel, escaping, fulltext, öppet/tomt tillstånd och dashboardrendering godkända.
