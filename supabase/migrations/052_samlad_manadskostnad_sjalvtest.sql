@@ -85,10 +85,10 @@ end $$;
 
 revoke execute on function zeus_selftest_budget() from public, anon, authenticated;
 
--- Månadsnettots självtest (040) satte budgeten till 100 kr. Med den samlade
+-- Månadsnettots självtest (040, senast ändrat i 042) satte budgeten till 100 kr. Med den samlade
 -- kostnaden (051) räknas testets köp och uppdrag in, och växelns reservation
 -- nekas då, vilket är rätt. Testet mäter nettot, inte budgeten; bara
--- budgeten i testdatan höjs. Allt annat är oförändrat från 040.
+-- budgeten i testdatan höjs. Allt annat är oförändrat från senaste versionen (042).
 create or replace function zeus_selftest_matning()
 returns table (test text, ok boolean, detalj text)
 language plpgsql security definer set search_path = public as $$
@@ -167,9 +167,9 @@ begin
   end;
   test := 'ägaren loggar sin tid och den syns per vecka'; ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
-  test := 'inget dygn räknas som stabilt förrän felkön (042) finns';
-  ok := not exists (select 1 from zeus_drift_dygn where stabil) and (select uppfylld from zeus_plan_grindar where fas = 0) = false;
-  detalj := case when ok then 'ok' else 'ett dygn räknades som stabilt' end; return next;
+  test := 'grind 0 är uppfylld exakt när 14 stabila dygn ligger i rad';
+  ok := (select uppfylld from zeus_plan_grindar where fas = 0) = (zeus_dygn_i_rad() >= 14);
+  detalj := case when ok then 'ok (' || zeus_dygn_i_rad() || ' dygn i rad)' else 'grinden och dygnen stämmer inte' end; return next;
 
   test := 'mätfunktionerna är stängda för anon, självtestkörningen bara för service_role';
   ok := not has_function_privilege('anon', 'zeus_manad_netto(date)', 'execute')
