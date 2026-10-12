@@ -1,0 +1,284 @@
+import ast
+import importlib.util
+import os
+from pathlib import Path
+import tempfile
+import threading
+import time
+import types
+import unittest
+from unittest.mock import patch, Mock
+
+REPO = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location('cloud_runtime', REPO / 'cloud_runtime.py')
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+
+
+class Query:
+    def __init__(self, db, table):
+        self.db, self.table, self.action, self.filters = db, table, 'select', []
+        self.payload, self.count, self.after = None, None, None
+
+    def select(self, *a): return self
+    def order(self, *a): return self
+    def limit(self, n): self.count = n; return self
+    def eq(self, k, v): self.filters.append((k, v)); return self
+    def in_(self, k, v): return self
+    def gt(self, k, v): self.after = v; return self
+    def update(self, x): self.action = 'update'; self.payload = x; return self
+    def upsert(self, x, **kw): self.action = 'upsert'; self.payload = x; return self
+
+    def execute(self):
+        self.db.calls.append((self.table, self.action, self.payload, self.filters))
+        if self.action == 'upsert' and self.db.fail_save:
+            raise RuntimeError('SYNTHETIC-SECRET-DO-NOT-ECHO')
+        if self.action == 'select':
+            data = self.db.rows.get(self.table, [])
+            if self.after is not None: data = [r for r in data if r['path'] > self.after]
+            if self.count is not None: data = data[:self.count]
+            return types.SimpleNamespace(data=data)
+        return types.SimpleNamespace(data=[])
+
+
+class DB:
+    def __init__(self):
+        self.calls, self.fail_save = [], False
+        self.rows = {'agent_workers': [], 'zeus_workspaces': [{'id': 'zeus-id'}], 'zeus_cloud_files': [], 'zeus_installningar': [{'nyckel':'moln.checkpoint_fil_max_kb','varde':200},{'nyckel':'moln.checkpoint_totalt_max_kb','varde':5000}]}
+
+    def table(self, name): return Query(self, name)
+
+
+class FakeWorker:
+    def __init__(self, root, db):
+        self.root, self.db = root, db
+        self._lock_lost = threading.Event()
+        self.events, self.statuses, self.releases, self.seen_goals = [], [], [], []
+        self.task = {'id': 'task-id', 'goal': 'Write elpris note', 'workspace_id': 'zeus-id'}
+        self.claim_error, self.run_error, self.lose_lock = None, None, False
+        self.registered = False
+        self.agent = types.SimpleNamespace(run_agent=self.agent_run)
+        self.thread = Mock()
+        self.thread.is_alive.return_value = False
+
+    def now_iso(self): return '2026-10-12T10:00:00+00:00'
+    def register_worker(self, c, name): self.registered = True; return {'id': 'cloud-id'}
+    def worker_enabled(self, *a): return True
+    def claim_next_task(self, *a):
+        if self.claim_error: raise self.claim_error
+        return self.task
+    def start_heartbeat_thread(self, wid, stop_event=None):
+        self.stop = stop_event
+        if self.lose_lock: self._lock_lost.set()
+        return self.thread
+    def release_lock(self, c, wid):
+        assert self.stop.is_set() if hasattr(self, 'stop') else True
+        self.releases.append(wid)
+    def log_db_event(self, c, kind, data=None, **kw): self.events.append((kind, data, kw))
+    def agent_run(self, goal, **kw):
+        self.seen_goals.append(goal)
+        if kw['abort_check'](): return {'status': 'aborted'}
+        p = self.root / 'docs/cloud/task-result.md'; p.parent.mkdir(parents=True, exist_ok=True); p.write_text('result')
+        return {'status': 'completed'}
+    def run_task(self, c, wid, task, timeout, runner=None):
+        self.statuses.append(('running', wid))
+        if self.run_error: raise self.run_error
+        result = runner(task['goal'], abort_check=lambda: False)
+        self.statuses.append((result['status'], wid))
+
+
+class RuntimeTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        p = self.root / m.CONTEXT_FILE; p.parent.mkdir(parents=True); p.write_text('Zeus only: no publication or spending.')
+        self.git = patch.object(m.subprocess, 'run', return_value=types.SimpleNamespace(stdout='a' * 40)); self.git.start(); self.addCleanup(self.git.stop)
+
+    def row(self, text, base=None, path='products/elprisjamforelse/result.md'):
+        return dict(path=path, content=text, content_sha=m.digest(text.encode()), base_sha=base)
+
+    def worker(self):
+        db = DB(); return FakeWorker(self.root, db), db
+
+    def test_allowed_outputs(self):
+        for p in ('products/elprisjamforelse/run.py', 'docs/research/elpris/findings.md', 'docs/cloud/task.md'): self.assertTrue(m.permitted(p))
+
+    def test_denied_paths(self):
+        for p in ('/etc/passwd', 'products/../worker_v1_2.py', 'products/elprisjamforelse/.env', 'products/elprisjamforelse/api-secret.md', 'worker_v1_2.py', 'supabase/migrations/new.sql', 'products/a\\b.py', 'products/other/doc.md', m.CONTEXT_FILE):
+            with self.subTest(p=p): self.assertFalse(m.permitted(p))
+
+    def test_symlink_denied(self):
+        (self.root / 'products').symlink_to('/tmp', target_is_directory=True)
+        with self.assertRaises(ValueError): m.safe_path(self.root, 'products/elprisjamforelse/test.md')
+
+    def test_restore_new_output(self):
+        m.restore(self.root, [self.row('hello')], file_limit=200_000); self.assertEqual((self.root / 'products/elprisjamforelse/result.md').read_text(), 'hello')
+
+    def test_restore_matching_base(self):
+        p = self.root / 'products/elprisjamforelse/result.md'; p.parent.mkdir(parents=True); p.write_text('old')
+        m.restore(self.root, [self.row('new', m.digest(b'old'))], file_limit=200_000); self.assertEqual(p.read_text(), 'new')
+
+    def test_conflict_skips_one_file_and_restores_others(self):
+        p = self.root / 'products/elprisjamforelse/result.md'; p.parent.mkdir(parents=True); p.write_text('new main')
+        events = []
+        excluded = m.restore(self.root, [self.row('first', path='docs/cloud/first.md'), self.row('stale', m.digest(b'old'))], events.append, file_limit=200_000)
+        self.assertEqual(p.read_text(), 'new main'); self.assertEqual((self.root / 'docs/cloud/first.md').read_text(), 'first')
+        self.assertEqual(excluded, {self.row('')['path']}); self.assertEqual(len(events), 1)
+
+    def test_corruption_is_detected_before_writing(self):
+        row = self.row('hello'); row['content_sha'] = 'bad'
+        with self.assertRaises(ValueError): m.restore(self.root, [self.row('first', path='docs/cloud/first.md'), row], file_limit=200_000)
+        self.assertFalse((self.root / 'docs/cloud/first.md').exists())
+
+    def test_env_secret_not_checkpointed(self):
+        with patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'private-value-123456789'}): self.assertTrue(m.contains_secret('value private-value-123456789'))
+
+    def test_private_key_denied(self): self.assertTrue(m.contains_secret('-----BEGIN PRIVATE KEY-----'))
+
+    def test_unchanged_large_tree_does_not_consume_checkpoint_budget(self):
+        p = self.root / 'products/elprisjamforelse/large.html'; p.parent.mkdir(parents=True); p.write_bytes(b'x' * (5_000_000 + 1))
+        before = m.snapshot(self.root)
+        q = self.root / 'docs/cloud/new.md'; q.write_text('small')
+        self.assertEqual(m.read_checkpoint(self.root, before, limits=(200_000,5_000_000)), {'docs/cloud/new.md': 'small'})
+
+    def test_changed_large_file_fails_per_task(self):
+        p = self.root / 'docs/cloud/big.md'; p.write_bytes(b'x' * (200_000 + 1))
+        with self.assertRaises(ValueError): m.read_checkpoint(self.root, {}, limits=(200_000,5_000_000))
+
+    def test_changed_files_only(self):
+        p = self.root / 'docs/cloud/a.md'; p.write_text('old'); before = m.snapshot(self.root)
+        p.write_text('new'); self.assertEqual(m.read_checkpoint(self.root, before, limits=(200_000,5_000_000)), {'docs/cloud/a.md': 'new'})
+
+    def test_saved_history_has_no_global_5mb_limit(self):
+        rows = [self.row('x' * 200_000, path=f'docs/cloud/{i:02}.md') for i in range(26)]
+        m.restore(self.root, rows, file_limit=200_000); self.assertTrue((self.root / 'docs/cloud/25.md').exists())
+
+    def test_curated_context_ignores_large_collaboration_and_other_projects(self):
+        (self.root / 'docs/SAMARBETE.md').write_text('HISTORY' * 20000)
+        (self.root / 'docs/LESSONS.md').write_text('OTHER-PROJECT-PRIVATE')
+        sha, context = m.repo_context(self.root)
+        self.assertLess(len(context), 8100); self.assertNotIn('HISTORY', context); self.assertNotIn('OTHER-PROJECT', context)
+
+    def test_context_limit(self):
+        (self.root / m.CONTEXT_FILE).write_text('x' * (m.MAX_CONTEXT + 1))
+        with self.assertRaises(ValueError): m.repo_context(self.root)
+
+    def test_read_policy_excludes_cross_project_docs_and_history(self):
+        for path in ('products/other/file.md', 'docs/LESSONS.md', 'docs/SAMARBETE.md', '../outside.md'):
+            self.assertFalse(m.tool_policy(self.root, 'read_file', {'path': path})['success'])
+        self.assertIsNone(m.tool_policy(self.root, 'read_file', {'path': m.CONTEXT_FILE}))
+        self.assertIsNone(m.tool_policy(self.root, 'read_file', {'path': 'contracts/providers.json'}))
+        self.assertFalse(m.tool_policy(self.root, 'write_file', {'path': m.CONTEXT_FILE})['success'])
+        self.assertFalse(m.tool_policy(self.root, 'run_shell', {'cmd': 'cat docs/LESSONS.md'})['success'])
+
+    def test_main_cannot_register_or_claim_before_review(self):
+        with patch.dict(os.environ, {'ZEUS_CLOUD_APPROVED': '1', 'EXECUTION_APPROVED': 'true'}), patch.object(m, 'validate_config') as config:
+            self.assertEqual(m.main(), 0); config.assert_not_called()
+
+    def test_checkpoint_failure_preserves_completed_status_and_releases_lock(self):
+        w, db = self.worker(); db.fail_save = True
+        self.assertEqual(m.run_once(w, db, self.root), 0)
+        self.assertEqual(w.statuses, [('running', 'cloud-id'), ('completed', 'cloud-id')]); self.assertEqual(w.releases, ['cloud-id'])
+        event = next(x for x in w.events if x[0] == 'cloud_checkpoint_failed')
+        self.assertTrue(event[1]['task_status_unchanged']); self.assertNotIn('SYNTHETIC-SECRET', str(event))
+
+    def test_lost_lock_aborts_task_and_prevents_checkpoint(self):
+        w, db = self.worker(); w.lose_lock = True
+        m.run_once(w, db, self.root)
+        self.assertEqual(w.statuses[-1][0], 'aborted'); self.assertEqual(w.releases, ['cloud-id'])
+        self.assertFalse(any(c[1] == 'upsert' for c in db.calls))
+
+    def test_successful_claim_clears_old_lock_alarm(self):
+        w, db = self.worker(); w._lock_lost.set(); m.run_once(w, db, self.root)
+        self.assertEqual(w.statuses[-1][0], 'completed')
+
+    def test_claim_collision_exits_zero_and_releases_lock(self):
+        w, db = self.worker(); w.claim_error = RuntimeError('zeus_sp\u00e4rr: en annan exekverare h\u00e5ller l\u00e5set')
+        self.assertEqual(m.run_once(w, db, self.root), 0); self.assertEqual(w.statuses, []); self.assertEqual(w.releases, ['cloud-id'])
+        self.assertIn('cloud_blocked_other_executor', [x[0] for x in w.events])
+
+    def test_active_pc_prevents_cloud_registration(self):
+        w, db = self.worker(); db.rows['agent_workers'] = [{'name': 'tobias-pc-1', 'last_seen_at': m.datetime.now(m.timezone.utc).isoformat()}]
+        self.assertEqual(m.run_once(w, db, self.root), 0); self.assertFalse(w.registered); self.assertEqual(w.statuses, [])
+
+    def test_idle_and_disabled_paths_release_lock(self):
+        for disabled in (False, True):
+            w, db = self.worker(); w.task = None
+            if disabled: w.worker_enabled = lambda *a: False
+            self.assertEqual(m.run_once(w, db, self.root), 0); self.assertEqual(w.releases, ['cloud-id'])
+
+    def test_adapter_exception_releases_without_status_rewrite(self):
+        w, db = self.worker(); w.run_error = RuntimeError('failure')
+        with self.assertRaises(RuntimeError): m.run_once(w, db, self.root)
+        self.assertEqual(w.releases, ['cloud-id']); self.assertEqual(w.statuses, [('running', 'cloud-id')])
+
+    def test_restore_error_and_foreign_workspace_release_lock(self):
+        for foreign in (False, True):
+            w, db = self.worker()
+            if foreign: w.task['workspace_id'] = 'other'
+            else: db.rows['zeus_cloud_files'] = [self.row('secret', path='products/other/result.md')]
+            with self.assertRaises(ValueError): m.run_once(w, db, self.root)
+            self.assertEqual(w.releases, ['cloud-id']); self.assertEqual(w.statuses, [])
+
+    def test_conflict_logged_and_not_overwritten_in_new_checkpoint(self):
+        w, db = self.worker(); p = self.root / 'products/elprisjamforelse/result.md'; p.parent.mkdir(parents=True); p.write_text('main wins')
+        db.rows['zeus_cloud_files'] = [self.row('checkpoint', m.digest(b'old'))]
+        m.run_once(w, db, self.root)
+        self.assertIn('cloud_checkpoint_conflict', [x[0] for x in w.events]); self.assertEqual(p.read_text(), 'main wins'); self.assertTrue(any(c[0]=='zeus_cloud_files' and c[1]=='update' and c[2].get('konflikt_at') for c in db.calls))
+        rows = next(c[2] for c in db.calls if c[1] == 'upsert'); self.assertEqual([r['path'] for r in rows], ['docs/cloud/task-result.md'])
+
+    def test_no_global_agent_monkeypatch(self):
+        w, db = self.worker(); original = w.agent.run_agent; m.run_once(w, db, self.root)
+        self.assertEqual(w.agent.run_agent, original); self.assertLess(len(w.seen_goals[0]), 8200)
+
+    def test_stop_before_release_and_stale_worker_cleanup(self):
+        w, db = self.worker(); m.run_once(w, db, self.root)
+        w.thread.join.assert_called_once(); self.assertTrue(w.stop.is_set())
+        self.assertTrue(any(c[2] == {'last_seen_at': '1970-01-01T00:00:00+00:00'} for c in db.calls))
+
+    def test_checkpoint_pagination(self):
+        db = DB(); db.rows['zeus_cloud_files'] = [{'path': f'docs/cloud/{i:04}.md'} for i in range(205)]
+        self.assertEqual(len(m.saved_checkpoints(db)), 205)
+
+
+    def test_checkpoint_limits_follow_database_settings(self):
+        db=DB();db.rows['zeus_installningar'][0]['varde']=1;db.rows['zeus_installningar'][1]['varde']=2
+        self.assertEqual(m.checkpoint_limits(db),(1000,2000))
+        p=self.root/'docs/cloud/limit.md';p.write_text('x'*1001)
+        with self.assertRaises(ValueError):m.read_checkpoint(self.root,{},limits=m.checkpoint_limits(db))
+
+    def test_missing_checkpoint_settings_block_before_claim(self):
+        w,db=self.worker();db.rows['zeus_installningar']=[]
+        with self.assertRaises(ValueError):m.run_once(w,db,self.root)
+        self.assertEqual(w.statuses,[]);self.assertEqual(w.releases,['cloud-id']);self.assertFalse(any(c[0]=='zeus_cloud_files' for c in db.calls))
+
+    def test_marked_conflict_waits_for_owner_even_if_base_matches(self):
+        p=self.root/'products/elprisjamforelse/result.md';p.parent.mkdir(parents=True);p.write_text('base')
+        row=self.row('saved',m.digest(b'base'));row['konflikt_at']='2026-10-12'
+        excluded=m.restore(self.root,[row],file_limit=200_000)
+        self.assertEqual(excluded,{row['path']});self.assertEqual(p.read_text(),'base')
+
+    def test_heartbeat_uses_042_and_stops_on_lock_loss(self):
+        source = ast.parse((REPO / 'worker_v1_2.py').read_text())
+        functions = [x for x in source.body if isinstance(x, ast.FunctionDef) and x.name in ('heartbeat_lock', 'start_heartbeat_thread', 'release_lock', 'make_abort_check')]
+        calls, lost = [], threading.Event()
+        class RpcClient:
+            def rpc(self, name, args):
+                calls.append(name); return types.SimpleNamespace(execute=lambda: types.SimpleNamespace(data=False))
+        scope = {'threading': threading, 'os': os, 'time': time, '_lock_lost': lost, 'HEARTBEAT_SECONDS': .01, 'create_client': lambda *a: RpcClient(), 'worker_enabled': lambda *a: True, 'read_task_status': lambda *a: 'running'}
+        exec(compile(ast.Module(body=functions, type_ignores=[]), '<worker>', 'exec'), scope)
+        stop = threading.Event(); thread = scope['start_heartbeat_thread']('wid', stop_event=stop); thread.join(timeout=1)
+        self.assertFalse(thread.is_alive()); self.assertTrue(lost.is_set()); self.assertTrue(scope['make_abort_check'](None, 'wid', 'tid')())
+        scope['release_lock'](RpcClient(), 'wid'); self.assertEqual(calls, ['zeus_exekverare_hjartslag', 'zeus_exekverare_las_slapp'])
+
+    def test_real_worker_status_is_fenced_for_injected_runner(self):
+        source = ast.parse((REPO / 'worker_v1_2.py').read_text())
+        fn = next(x for x in source.body if isinstance(x, ast.FunctionDef) and x.name == 'run_task')
+        statuses = []
+        scope = {'time': time, 'os': os, 'STALE_PLACEHOLDERS': [], 'REMOVED_TOOLS': [], 'BOARD_MODE_MARKER': '[BOARD]', 'set_task_status': lambda c, tid, f, owner=None: statuses.append((f['status'], owner)), 'now_iso': lambda: 'now', 'log_db_event': lambda *a, **kw: None, 'usage_fields': lambda *a: {}, 'make_approval_handler': lambda *a: None, 'make_abort_check': lambda *a: lambda: False, 'make_nudge_reader': lambda *a: None, 'make_board_ops': lambda *a: None, 'sync_reports': lambda *a: None, 'agent': types.SimpleNamespace(run_agent=lambda *a, **kw: self.fail('Global runner used'))}
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), '<worker>', 'exec'), scope)
+        scope['run_task'](None, 'wid', {'id': 'tid', 'goal': 'work'}, 180, runner=lambda *a, **kw: {'status': 'completed', 'summary': 'done'})
+        self.assertEqual(statuses, [('running', 'wid'), ('completed', 'wid')])
+
+
+if __name__ == '__main__': unittest.main()

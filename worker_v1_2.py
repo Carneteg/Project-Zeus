@@ -280,26 +280,35 @@ def heartbeat_lock(client, worker_id):
     return result.data is True
 
 
-def start_heartbeat_thread(worker_id):
+def start_heartbeat_thread(worker_id, stop_event=None):
     """Egen klient i en egen tråd, så att hjärtslagen går även när
     huvudtråden kör ett långt uppdrag. Ett missat slag täcks av lånet."""
     client = create_client(os.environ.get("SUPABASE_URL", "").strip(),
                            os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip())
 
+    stop = stop_event if stop_event is not None else threading.Event()
+
     def beat():
-        while True:
+        while not stop.is_set():
             try:
                 if heartbeat_lock(client, worker_id):
-                    _lock_lost.clear()
+                    if stop_event is None:
+                        _lock_lost.clear()
                 elif not _lock_lost.is_set():
                     _lock_lost.set()
                     print("[varning] Exekverarens lås hålls av någon annan "
                           "eller nödstoppet är på; pågående uppdrag avbryts.")
+                if stop_event is not None and _lock_lost.is_set():
+                    return
             except Exception:
-                pass
-            time.sleep(HEARTBEAT_SECONDS)
+                if stop_event is not None:
+                    _lock_lost.set()
+                    return
+            stop.wait(HEARTBEAT_SECONDS)
 
-    threading.Thread(target=beat, name="zeus-hjartslag", daemon=True).start()
+    thread = threading.Thread(target=beat, name="zeus-hjartslag", daemon=True)
+    thread.start()
+    return thread
 
 
 def release_lock(client, worker_id):
@@ -1070,7 +1079,7 @@ REMOVED_TOOLS = ("list_windows", "open_app", "type_text", "click_control",
                  "youtube_lookup", "instagram_lookup")
 
 
-def run_task(client, worker_id, task, timeout_seconds):
+def run_task(client, worker_id, task, timeout_seconds, runner=None):
     task_id = task["id"]
     goal = task["goal"]
     task_start_ts = time.time()
@@ -1085,7 +1094,7 @@ def run_task(client, worker_id, task, timeout_seconds):
         print("  HOPPAR ÖVER:", reason)
         set_task_status(client, task_id, {
             "status": "failed", "error": reason, "completed_at": now_iso(),
-        })
+        }, owner=worker_id)
         log_db_event(client, "task_skipped_stale", {"placeholders": stale},
                      task_id=task_id, worker_id=worker_id)
         return
@@ -1117,7 +1126,7 @@ def run_task(client, worker_id, task, timeout_seconds):
         )
 
     try:
-        outcome = agent.run_agent(
+        outcome = (runner or agent.run_agent)(
             goal,
             approval_handler=make_approval_handler(
                 client, worker_id, task_id, timeout_seconds
