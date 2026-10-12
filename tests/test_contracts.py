@@ -37,7 +37,7 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
-    "installningar.json": "94fb59f74f9828874987a186cc7dfdfde3f2047e85c0301401dd18664e64de35",
+    "installningar.json": "468c364b3c9b9d77ebe2a456331fdbf18d130a8462a08f795d3629454c84fc04",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
     "moduler/betalning.json": "b2f7cd141d958922884c6d8a3a3a2841e16b0d5197790caeb0a37c56a81e1752",
@@ -47,8 +47,10 @@ CHECKSUMS = {
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
     "providers.json": "bf9943acee03565a1e846a8da10a0a270961b99361d90202484a89f89f36afec",
-    "rad/skill.schema.json": "7c061228a0e51b5d14e1ed464d2b54cb58677c3c098438b7f5e1bfa244e067f3",
+    "rad/skill.schema.json": "c295a6e8a8b2e0fa478407811b607c364ec3f12c300032b37266f8f017bb6343",
     "rad/skills/domaren.json": "0b80beb617beecd2206a7bd88e26091439d2d95b393164c042b22247fd607bdc",
+    "rad/skills/refraim-trust-transparency.json": "0a5c56887aed29abde445caf7669af54a3987a9272dec3b1327b42ece0c44d2a",
+    "rad/skills/zeus-digital-product-storefront.json": "9fedab029016e290b2b54e65618596e41bc20191c3aaca32423e20b2821776f9",
     "rpc/zeus_bygguppdrag_skapa.args.schema.json": "18df24f75d1d5355b5f85b402f8b3ac3069a8b3dc430a389de7b18feb7686715",
     "rpc/zeus_bygguppdrag_skapa.response.schema.json": "305ca256ec95af5a1f2abc0d42e99bbce963a74cf28b306b643bb3ad027d06e3",
     "rpc/zeus_contract_version.response.schema.json": "6c92a25a3fbf97a263455885b73dc8428602af29a60b29b81081d4e5a365255e",
@@ -87,7 +89,7 @@ CHECKSUMS = {
     "views/zeus_projekt_status.row.schema.json": "da62f6e1eb8839fa46b117b1f811b7d3bfc67111d3e63c16cf896a39c1670d35",
     "views/zeus_providers.row.schema.json": "dd7b946b18d9a1f7edbc9e529911d0bad020630977ab874f9675014e5da35341",
     "views/zeus_rad_katalog.row.schema.json": "11fe476a380d1cad320bc3243dce74feb287bd6251cf76a9293c76d5803a125a",
-    "views/zeus_rad_status.row.schema.json": "81dc78dced41631369ba737bbe8374b3be9f44ba85df1af7fcbdfb95baa0cc7f",
+    "views/zeus_rad_status.row.schema.json": "8e12aba3bc709c1cd3f5042c460ca1582879f1eb56366141ea414c91f8c4e5ab",
     "views/zeus_routing.row.schema.json": "e0b2dc4eb5af00356d154e2846e754a859f00a4fc6ddce9b4e91f9fa19ccb8a0",
     "views/zeus_selftest_logg.row.schema.json": "2c718dc798270d5adce48c36c2de56ec6bd249048416a10dd94169541d645e2f",
     "views/zeus_tidslogg.row.schema.json": "88cb649ae1fe5dd5e71f64a939d193c44914c56e179013f8c83f9ac7e889ecae",
@@ -642,10 +644,10 @@ class Radet(unittest.TestCase):
         self.assertEqual(db, {}, "en skill finns i migrationerna men inte i contracts/rad/skills/")
 
     def test_texts_stay_inside_the_rules(self):
-        """Inga hemligheter, ingen Refraim, inga andra projekt."""
+        """Inga hemligheter och inga andra projekt än Tobias egna (isoleringen i spec 3)."""
         for s in self.skills:
             text = s["text"]
-            self.assertIsNone(re.search(r"(?i)refraim|roblox|nightfall", text), s["id"])
+            self.assertIsNone(re.search(r"(?i)roblox|nightfall", text), s["id"])
             self.assertIsNone(re.search(r"sk-ant-|sb_secret_|-----BEGIN [A-Z ]*PRIVATE KEY|eyJhbGciOi", text), s["id"])
 
     def test_console_cannot_read_the_text_or_start_without_the_rpc(self):

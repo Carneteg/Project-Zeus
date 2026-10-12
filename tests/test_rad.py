@@ -127,5 +127,71 @@ class Council(unittest.TestCase):
         self.assertIn("docs/rad", worker.REPORT_DIRS)
 
 
+class CouncilBeforeTheBoard(unittest.TestCase):
+    """Tobias 2026-10-12: the skills sit in a council before the board cycle,
+    and the board gets the judge's verdict in its goal."""
+    NOW = base.worker.datetime(2026, 10, 19, 7, 0, tzinfo=base.worker.timezone.utc)
+
+    def setUp(self):
+        self.db = FakeDB()
+        self.db.rows["zeus_rad"] = [{"id": "r1", "fraga": "Inför styrelsecykeln: nästa åtgärd?", "mapp": MAPP,
+                                     "schedule_id": "s1", "created_at": "2026-10-19T06:00:05+00:00"}]
+        self.db.rows["zeus_rad_skills"] = [skill("butik", "Digital produktbutik", "expert", "Bygg butiker.")]
+        self.db.rows["agent_tasks"] = [
+            {"id": "d1", "rad_id": "r1", "rad_roll": "domare", "status": "completed",
+             "result": "ÄNDRA (medel): testa instegserbjudandet först."},
+            {"id": "b1", "status": "claimed", "claimed_by": "w1", "schedule_id": "s1"},
+        ]
+
+    def test_expert_before_a_schedule_sees_the_portfolio(self):
+        state = {"success": True, "projekt": [{"name": "Elprisjämförelse", "status": "aktiv"}], "aktiva": 1}
+        goal, _ = worker.prepare_rad_task(self.db, {"rad_id": "r1", "rad_roll": "expert", "rad_skill": "butik"},
+                                          Path(tempfile.gettempdir()), snapshot=lambda: state)
+        self.assertIn("PORTFÖLJENS LÄGE", goal)
+        self.assertIn("Elprisjämförelse", goal)
+
+    def test_a_broken_snapshot_does_not_stop_the_expert(self):
+        def boom(): raise RuntimeError("nere")
+        goal, _ = worker.prepare_rad_task(self.db, {"rad_id": "r1", "rad_roll": "expert", "rad_skill": "butik"},
+                                          Path(tempfile.gettempdir()), snapshot=boom)
+        self.assertIn("kunde inte hämtas", goal)
+
+    def test_board_gets_the_verdict(self):
+        text = worker.rad_utlatande_for_schema(self.db, "s1", now=self.NOW)
+        self.assertIn("RÅDETS UTLÅTANDE INFÖR CYKELN", text)
+        self.assertIn("ÄNDRA (medel): testa instegserbjudandet först.", text)
+        self.assertIn("Rådet beslutar ingenting", text)
+
+    def test_board_is_told_when_the_council_is_not_done(self):
+        self.db.rows["agent_tasks"][0].update(status="pending", result=None)
+        text = worker.rad_utlatande_for_schema(self.db, "s1", now=self.NOW)
+        self.assertIn("inte klart (Domaren: pending)", text)
+
+    def test_old_or_missing_council_adds_nothing(self):
+        later = self.NOW + base.worker.timedelta(days=7)
+        self.assertEqual(worker.rad_utlatande_for_schema(self.db, "s1", now=later), "")
+        self.assertEqual(worker.rad_utlatande_for_schema(self.db, "annat", now=self.NOW), "")
+
+    def test_scheduled_board_run_carries_the_verdict_and_keeps_its_tools(self):
+        seen = {}
+        saved = agent.run_agent, worker.sync_reports, worker.log_db_event, worker.rad_utlatande_for_schema
+        worker.sync_reports = lambda *a, **k: None
+        worker.log_db_event = lambda *a, **k: None
+        worker.rad_utlatande_for_schema = lambda c, sid: "\n\nRÅDETS UTLÅTANDE INFÖR CYKELN: KÖR"
+
+        def run_agent(goal, **kw):
+            seen["goal"], seen["kw"] = goal, kw
+            return {"status": "completed", "summary": "klart"}
+        agent.run_agent = run_agent
+        try:
+            worker.run_task(self.db, "w1", {"id": "b1", "goal": "[TEXTLÄGE] [STYRELSE] Veckans styrelsecykel.",
+                                            "schedule_id": "s1"}, 5)
+        finally:
+            agent.run_agent, worker.sync_reports, worker.log_db_event, worker.rad_utlatande_for_schema = saved
+        self.assertTrue(seen["goal"].endswith("RÅDETS UTLÅTANDE INFÖR CYKELN: KÖR"))
+        self.assertIsNotNone(seen["kw"]["board_ops"])
+        self.assertNotIn("tool_policy", seen["kw"])
+
+
 if __name__ == "__main__":
     unittest.main()

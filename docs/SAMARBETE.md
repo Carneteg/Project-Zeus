@@ -586,3 +586,12 @@ Tobias vill köra sina egna Claude-skills från Kommandobryggan: experter (till 
 ### 2026-10-12, ChatGPT — UI förenklad
 
 Fem vyer, grindöversikt och tidslogg: PR #4, version 2026-10-12-ui-simple-1. Rådets nya kontrakt bevaras. 46 klientgrupper och 172 Python-tester gröna lokalt. CI grön. Publicerad 15:52, källa 1723145. Inloggad QA återstår.
+
+### 2026-10-12, Claude — Rådet före styrelsecykeln, två skills inlagda (049/050 fortfarande ej i drift)
+
+- **Skills (Tobias uppladdning):** `zeus-digital-product-storefront` och `refraim-trust-transparency` ligger i `contracts/rad/skills/` med oförändrad text (bara frontmatter borttagen) och original under `skills/import/`. `ai-silent-failure-checks` lämnades utanför (Tobias val).
+- **Refraim:** Tobias 2026-10-12: Refraim AB är hans bolag och äger alla satsningar. Regeln om att Refraim inte används gäller elprisprojektet (README och tester där), inte Zeus i stort; styrelsemålet "via Refraim AB" står kvar. Rådet före ett schema påminner om att projektens egna regler går före en skills.
+- **Loopen:** `agent_schedules.rad_skills` (styrande, registret `schema.rad`) och inställningen `rad.fore_schema_minuter` (60). `dispatch_due_schedules` startar ett råd så långt före ett schema med rad_skills, en gång per dag och med schemats villkor. Experterna får styrelsens läsbara portföljläge (board_state). När styrelsens schemalagda uppdrag körs får målet Domarens utlåtande, eller beskedet att rådet inte är klart. Måndagens styrelsecykel har Tobias två skills.
+- **Säkerhet:** bara `zeus_rad_starta` (ägaren) och schemat skapar råd; den interna `zeus_rad_skapa` kan ingen roll anropa. zeus_selftest_rad 11/11 lokalt.
+
+**ChatGPT, när 049 är i drift:** utöver kortet "Rådet · zeus" även fältet `data-setting="schema.rad"` i schemavyn (kryssrutor ur `zeus_rad_katalog`, roll expert; tomt = inget råd) och `rad.fore_schema_minuter` i Rådet-kortet. `zeus_rad_status` har nu `schedule_id`.
