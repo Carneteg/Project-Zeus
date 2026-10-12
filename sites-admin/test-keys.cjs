@@ -102,6 +102,16 @@ async function main(){
  // Overview is driven by current verified rows, not missing-data zeroes.
  a=setup({tableRows:{zeus_plan_grindar:[{fas:0,grind:'<img onerror=bad>',matt:0,krav:14,enhet:'dygn',uppfylld:false}],zeus_drift_dygn:[{dag:'2026-10-12',sjalvtester_ok:false,exekverare_ok:true,vaxel_ok:false,felko_ok:true,stabil:false}]}});await a.run('loadThin()');assert(a.node('overviewBudget').textContent.includes('saknas'));assert(a.node('overviewTime').textContent.includes('Ingen tid loggad'));assert(a.node('overviewGates').innerHTML.includes('Återstår'));assert(!a.node('overviewGates').innerHTML.includes('<img'));assert(a.node('overviewStability').innerHTML.includes('Budget (saknar värde)'));assert(a.node('overviewStability').innerHTML.includes('Självtester'));
  console.log('PASS overview distinguishes missing data, escapes text and explains failed conditions');
+ // Skills catalog is read-only, complete, escaped and distinct from The board.
+ const skill={id:'expert-one',namn:'<img onerror=bad>',roll:'expert',beskrivning:'Analysis <script>bad</script>',aktiv:true,tillatna_arbetsytor:['zeus']};
+ const judge={...skill,id:'domaren',namn:'Domaren',roll:'domare',beskrivning:'Council summary'};
+ a=setup({tableRows:{zeus_rad_katalog:[judge,skill,{...skill,id:'paused-skill',namn:'Pausad skill',aktiv:false},{...skill,id:'other-skill',namn:'Annan arbetsyta',tillatna_arbetsytor:['other']}]}});await a.run('loadThin()');
+ const catalogHtml=a.node('reviewSkills').innerHTML;assert(!catalogHtml.includes('<img'));assert(!catalogHtml.includes('<script>'));assert(catalogHtml.includes('Pausad skill'));assert(catalogHtml.includes('Annan arbetsyta'));assert(catalogHtml.indexOf('Expertskill')<catalogHtml.indexOf('Domaren'));assert(a.tables.find(t=>t.table==='zeus_rad_katalog').operation==='select');
+ assert(html.indexOf('id="reviewSkills"')<html.indexOf('id="reviewBoard"'));assert(html.includes('The board · slutbedömning'));assert(html.includes('Överlämningen är ännu inte ansluten'));
+ a.run('resetThin()');assert.equal(a.node('reviewSkills').innerHTML,'');
+ a=setup({tableRows:{zeus_rad_katalog:[{...skill,roll:'unknown'}]}});await a.run('loadThin()');assert(a.node('reviewSkills').textContent.includes('kunde inte'));
+ a=setup();await a.run('loadThin()');assert(a.node('reviewSkills').innerHTML.includes('Inga skills'));
+ console.log('PASS complete skill catalog, escaping, availability, failed/empty reads, logout and separate final board step');
  // Time logging is a real owner insert with guarded acknowledgement.
  a=setup();await a.run('loadThin()');a.node('timeMinutes').value='15';a.node('timeNote').value='Beslut';await a.run('saveTime()');assert.deepEqual(a.tables.find(t=>t.table==='zeus_tidslogg'&&t.operation==='insert').patch,{minuter:15,vad:'Beslut'});assert.equal(a.node('timeNote').value,'');assert(a.node('timeMessage').textContent.includes('loggad'));
  for(const value of ['','0','1441','1.5']){a=setup();await a.run('loadThin()');a.node('timeMinutes').value=value;await a.run('saveTime()');assert(!a.tables.some(t=>t.operation==='insert'));}
