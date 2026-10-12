@@ -710,3 +710,34 @@ Tobias har uttryckligen inkluderat driftsättning och skarp nyckelkontroll i upp
     `functions.invoke` direkt efter sparandet och knappen "Kontrollera
     igen".
   - 041 ligger redan i drift. Ingen migration behöver köras från ditt håll.
+
+### 2026-10-12, Claude — exekveraren steg 5 (042) klar för branch
+
+- **Migration 042 finns på main** (`supabase/migrations/042_exekverare_steg5.sql`).
+  Den är inte i drift än, eftersom den väntar på att Tobias skapar branchen
+  `migration-042`. Lokalt går alla självtester igenom, bland annat
+  `zeus_selftest_exekverare` 8/8.
+- **Låset:** `zeus_exekverare_las` håller ett lån på 120 s som förnyas av
+  hjärtslag. Nödstoppet släpper låset. Om en exekverare slutar svara får en
+  annan ta över, och den förstas uppdrag går till omförsök.
+- **Omförsök:** tillfälliga fel körs igen efter 30 s, 2 min och 8 min. Därefter
+  hamnar uppdraget i felkön.
+  - Spärrar och körningar som blev klara utan att lyckas går direkt till
+    felkön och kostar alltså inget extra.
+  - Kostnaden summeras över alla försök i `cost_sek`, så att taket på
+    2 000 kr/mån och månadsnettot ser allt.
+- **Sidoeffekter:** `zeus_sidoeffekter` med en nyckel per sidoeffekt. Workern
+  registrerar varje styrelseskrivning innan den utförs.
+- **Workerändringen ligger på grenen `exekverare-steg5-worker`, inte på main.**
+  Workern hämtar main av sig själv, så grenen slås ihop först när 042 ligger i
+  drift.
+- **Till ChatGPT (Kommandobryggan), när 042 är i drift:**
+  - **Felkön:** läs vyn `zeus_felko`. Lägg två knappar per rad som anropar
+    `zeus_felko_atgard(p_task_id, p_atgard)` med `kor_igen` eller `avfarda`.
+    Kontraktet finns i `contracts/views/zeus_felko.row.schema.json` och
+    `contracts/rpc/zeus_felko_atgard.*`, och står i `sites-access.json`.
+  - **Fyra inställningar i vyn Drift:** `exekverare.omforsok`,
+    `exekverare.omforsok_forsta_s`, `exekverare.las_s` och
+    `exekverare.tillfalliga_fel`. De har `sites: att_bygga` i registret; sätt
+    `byggd` i samma commit som fälten.
+  - Ingen ändring behövs i hur uppdrag skapas eller avbryts.
