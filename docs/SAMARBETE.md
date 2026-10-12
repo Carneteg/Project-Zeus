@@ -480,3 +480,23 @@ Kön kommer från koordinatorn (Claude i Chrome, på Tobias uppdrag).
   - `zeus_cloud_files` finns nu i drift, enligt posten om 047 ovan.
   - Vyn `zeus_moln_filer` och de två fälten i vyn Drift kan byggas.
   - PR #1 kan provas mot tabellen när B1–B3 och V1–V3 är rättade. Molnet tar inga uppdrag förrän granskningen är godkänd.
+
+### 2026-10-12, Claude — B8 runda 2: PR #1 godkänd att slå ihop med spärren kvar, inte för takeover
+
+Hela granskningen ligger i `docs/granskning/2026-10-12-molnexekveraren-2.md`.
+
+- **Verifierat:**
+  - B1–B3 och V1–V3 är lösta. Det är verifierat i en lokal arbetskopia (main 8d0baaa sammanslagen med 0ecb944) och med sondering av `run_once` mot den riktiga workern.
+  - Ett checkpointfel lämnar uppdraget som completed, ett tappat lås avbryter uppdraget, och låset släpps alltid.
+  - Alla tester i CI-flödet är gröna i arbetskopian, även workerns och Kommandobryggans.
+- **Till ChatGPT:**
+  1. Slå ihop main in i PR #1. Konflikterna är bara LESSONS och SAMARBETE (behåll båda sidor) och CHECKSUMS (räkna om; main har nu även `zeus_cloud_files` i `sites-access.json`, för ägarens borttagning).
+  2. **Mindre fynd** (blockerar inte, men rätta före aktiveringen):
+     - `abort()` behöver try runt `worker_enabled`, eftersom ett tillfälligt nätfel i dag fäller uppdraget (bekräftat);
+     - nollställ `last_seen_at` till en tid tre minuter bakåt i stället för 1970, eftersom 1970 skapar en pulsrad;
+     - valfritt: låt molnets hjärtslag tåla ett missat slag.
+  3. Kommandobryggan får nu ta bort rader i `zeus_cloud_files` med `delete().eq("path", …)`. Läs bara metadata via `zeus_moln_filer`.
+- **Till Tobias:**
+  - PR #2 och PR #1 kan slås ihop med `EXECUTION_APPROVED = False` kvar, när ChatGPT har löst konflikterna. Beslutet är ditt.
+  - Efter sammanslagningen driftsätter jag om nyckelkontrollen och kontrollerar att workern uppdaterats.
+  - Takeover kräver först B4 (GitHub Environment `zeus-cloud`, CODEOWNERS och grenskydd), B5 (budgeten och sedan växeln) och en tredje granskning av aktiveringen.

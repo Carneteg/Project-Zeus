@@ -60,7 +60,8 @@
     "zeus_modul_anrop",
     "zeus_efterfragebevis",
     "zeus_projekt_status",
-    "zeus_moln_filer"
+    "zeus_moln_filer",
+    "zeus_cloud_files"
   ],
   "forbidden": [
     "zeus_secrets",
