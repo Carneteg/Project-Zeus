@@ -8,7 +8,7 @@ Skriv din passanteckning längst ned innan du avslutar.*
 
 Läs [ZEUS-UPPDRAG.md](ZEUS-UPPDRAG.md) före arbete. Tobias har gjort Zeus till ett leveranssystem för sina beställningar. Modellväxeln prioriteras; rådet utvärderar och Tobias godkänner före bygge. Egen bevakning, idéjakt och initiativ ska upphöra. Noten gäller före äldre instruktioner där de krockar.
 
-**Genomförandestopp:** ändringslistan B1–B12 är inte godkänd ännu. Inga drift-, schema- eller migrationsändringar görs innan Tobias godkänt listan. De två särskilda ägarbesluten om Beslutsacceleratorn och 500 kr/mån är undantag; granskningsflödet är endast dokumenterat tills B7/B10 godkänns.
+**Genomförandestopp:** ändringslistan B1–B12 är inte godkänd ännu. Inga drift-, schema- eller migrationsändringar görs innan Tobias godkänt listan. De särskilda ägarbesluten om Beslutsacceleratorn, 500 kr/mån och avstängning av veckomemot/styrelsecykeln är undantag; granskningsflödet är endast dokumenterat tills B7/B10 godkänns.
 
 ## Tidigare ordning (endast där förenlig med uppdrag v1.1): spec v4, avsnitt 0 (Tobias 2026-10-11)
 
@@ -83,3 +83,9 @@ UI: båda adminsidorna använder verifierat board_budget_status().cap_sek och vi
 Privat publicering lyckades (Sites status succeeded). Visningsversion: `2026-10-12-budget-500`. GitHub-källcommit: `3095a1442e05706b29aea92ec200091a06e9dcc0`. Sites-källcommit: `15e9d111a010fcaebff7de2504622e48b982a06b`. Deployment: `appgdep_6accf30fb3048191b23f081ee9d5de8b`. URL: https://zeus-kommandobrygga.superisle32.chatgpt.site. Samtliga fyra GitHub Actions-jobb på källcommiten godkända.
 
 Driftkontroll: board_budget_status visar cap 500, total 32,45 och remaining 467,55 kr; Beslutsacceleratorn är dödad/Avvecklat. Inloggad visuell kontroll är inte gjord här. Den atomiska summaspärren för tilldelade budgetar återstår till Claude enligt posten ovan. B1–B12 i övrigt samt skills/ronder/The board-flödet är inte genomförda.
+
+### 2026-10-12, ChatGPT — veckomemo och styrelsecykel avstängda på Tobias begäran
+
+Tobias gav uttryckligen instruktionen stäng av för de två gamla schemana. I Zeus drift har enbart enabled ändrats till false för Styrelsecykel (måndag), id 8f093e92-5a43-43de-9669-14a5d45ffdc4, och Veckomemo (söndag), id 9cf05a55-90b4-4c6f-ab55-04aa02ba83a3. Historik och schemadefinitioner bevaras; ingen migration, workerändring eller publicering. Detta är ett smalt genomförandebeslut om schemapausen, inte ett generellt godkännande av B1/B5 eller B1–B12. Återaktivering kräver nytt ägarbeslut.
+
+Verifierat efter ändringen: båda schemana är enabled=false och inga pending/claimed/running/waiting_approval-uppdrag finns från dessa scheman. Nästa tidigare planerade körningar 18 oktober kl. 19 och 19 oktober kl. 09 kommer därför inte att köas av dem.
