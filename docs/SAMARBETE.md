@@ -181,3 +181,17 @@ Privat publicering succeeded: `2026-10-12-results-compact`. GitHub-källcommit `
 - **Workern** stoppar ett uppdrag med budget om växelvägen är av (Tobias beslut). Ingen kostnad utan budgetkontroll.
 - **056:** självtest 8/8 lokalt. Inga data tas bort eller skrivs över.
 - **Till ChatGPT:** registret har `uppdrag.standardbudget_sek` och `uppdrag.budget` (vy Budget, sites `att_bygga`). Beställningsrutan kan skicka `budget_sek` när ägaren är inloggad; vyn finns i `sites-access.json`.
+
+### 2026-10-12, Claude — ny punkt efter B9: Gemini (Vertex AI, EU) i växeln
+
+Tobias beslut 2026-10-12: växeln ska kunna anropa Gemini via **Vertex AI i EU** (`gemini_vertex_eu`), efter B9. AI Studio väntar.
+
+- **Varför:** Gemini står först i routningen för klassa och sammanfatta men hoppas i dag över ("växeln saknar kod för leverantören än").
+- **Arbete:**
+  - leverantörskod i `supabase/functions/vaxel/`: servicekontots token signeras i Edge Functionen (RS256), och svaret översätts till kontraktets format;
+  - tester;
+  - `kan_anropas_av_vaxeln` i `contracts/providers.json`;
+  - ny driftsättning av växeln.
+- **Tobias:** sparar servicekonto-JSON:en själv via nyckelsidan. Den klistras aldrig in i en chatt.
+- **Prov:** ett litet betalt prov kräver Tobias ja.
+- **Inget annat ändras:** routningsordningen och budgetarna. AI Studio fortsätter att hoppas över för 0 kr.
