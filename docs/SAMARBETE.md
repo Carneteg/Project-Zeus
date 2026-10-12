@@ -585,4 +585,4 @@ Tobias vill köra sina egna Claude-skills från Kommandobryggan: experter (till 
 
 ### 2026-10-12, ChatGPT — UI förenklad
 
-Fem vyer, grindöversikt och tidslogg: PR #4, version 2026-10-12-ui-simple-1. Rådets nya kontrakt bevaras. 46 klientgrupper och 172 Python-tester gröna lokalt. CI kontrolleras före publicering. Inloggad QA återstår.
+Fem vyer, grindöversikt och tidslogg: PR #4, version 2026-10-12-ui-simple-1. Rådets nya kontrakt bevaras. 46 klientgrupper och 172 Python-tester gröna lokalt. CI grön. Publicerad 15:52, källa 1723145. Inloggad QA återstår.
