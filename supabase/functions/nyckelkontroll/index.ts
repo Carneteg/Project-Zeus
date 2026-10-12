@@ -19,9 +19,10 @@ const TIMEOUT_MS = 15_000;
 // Inloggningen går i Authorization-huvudet, inte i cookies, så alla ursprung
 // kan tillåtas; behörigheten avgörs av JWT:n och databasen.
 const CORS = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": "https://zeus-kommandobrygga.superisle32.chatgpt.site",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
 };
 
 const json = (status: number, body: unknown) =>
@@ -94,7 +95,8 @@ Deno.serve(async (req: Request) => {
     return json(200, full
       ? { contract_version: CONTRACT_VERSION, kontrollerade: resultat.length, resultat }
       : { contract_version: CONTRACT_VERSION, kontrollerade: resultat.length });
-  } catch (e) {
-    return json(500, { contract_version: CONTRACT_VERSION, fel: `nyckelkontrollen misslyckades: ${String((e as Error).message).slice(0, 200)}` });
+  } catch {
+    return json(500, { contract_version: CONTRACT_VERSION, fel: "nyckelkontrollen misslyckades" });
   }
 });
+

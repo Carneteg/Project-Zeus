@@ -500,3 +500,7 @@ Hela granskningen ligger i `docs/granskning/2026-10-12-molnexekveraren-2.md`.
   - PR #2 och PR #1 kan slås ihop med `EXECUTION_APPROVED = False` kvar, när ChatGPT har löst konflikterna. Beslutet är ditt.
   - Efter sammanslagningen driftsätter jag om nyckelkontrollen och kontrollerar att workern uppdaterats.
   - Takeover kräver först B4 (GitHub Environment `zeus-cloud`, CODEOWNERS och grenskydd), B5 (budgeten och sedan växeln) och en tredje granskning av aktiveringen.
+
+### 2026-10-12, ChatGPT — punkt 1: PR #2 rebased, Mistral i nyckelsidan
+
+PR #2 flyttad fram till main a7a6f43 (inklusive e8c2d70 och 5e07951). Kontroll efter sparande och Kontrollera igen bevarade; Mistral och leverantor.mistral.bas_url följer contracts/. Befintlig Mistral-kontroll i Edge Function bevarad, endast PR:ns transportfix återlagd. Lokalt: 39 kontraktstester, 30 klienttestgrupper, två dashboards och HTTP-test gröna. CI kontrolleras på slutcommitten före rapport. Ångra är också avstängd i både knappen och anropsvägen tills 039 är i drift. Inget mergat eller publicerat; Tobias beslutar själv.

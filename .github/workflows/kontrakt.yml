@@ -34,6 +34,8 @@ jobs:
           node-version: "22"
       - name: Nyckelsidans klienttester (ChatGPT)
         run: node sites-admin/test-keys.cjs
+      - name: Nyckelkontrollens HTTP-test utan nätverk
+        run: node --experimental-strip-types supabase/functions/nyckelkontroll/http-test.mjs
       - name: Portföljvyn i båda adminsidorna
         run: |
           node tests/test_dashboard.mjs sites-admin/index.html
@@ -78,3 +80,4 @@ jobs:
         run: deno check supabase/functions/nyckelkontroll/index.ts
       - name: Deno-tester nyckelkontroll
         run: deno test --allow-read supabase/functions/nyckelkontroll/
+
