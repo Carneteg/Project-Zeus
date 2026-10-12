@@ -41,7 +41,7 @@ en inloggad ägare kan det.
 
 ## Pengar — hur det faktiskt ligger till
 
-Ägaren gav styrelsen 2 000 kr/månad och 500 kr per köp utan klick.
+Zeus samlade månadstak är 500 kr enligt ägarbeslut 2026-10-12 (ZEUS-UPPDRAG v1.1). Projekt-/uppdragsbudget sätts av Tobias och har standard 0 kr; summan får högst vara 500 kr. Det äldre styrelsemandatet ersätts där det krockar med uppdragsnoten.
 **Två saker gör att inga pengar rör sig i dag, och det är avsiktligt:**
 
 1. `safety_v2` blockerar kortuppgifter, lösenord och OTP *outright* —
@@ -55,7 +55,7 @@ Kortinmatning förblir blockerad även då.
 
 **API-kostnaden räknas i samma tak** (ägarens beslut): det är den enda
 utgift styrelsen kan driva upp på egen hand. Räknades den inte vore
-taket kosmetiskt. När månadstaket (2 000 kr från start) nås stoppas både köp och styrelsecykler
+taket kosmetiskt. När månadstaket (500 kr för hela Zeus) nås stoppas både köp och styrelsecykler
 (`budget_gated` på schemat) till nästa månadsskifte.
 
 ## Hårda gränser som inte kan röstas bort

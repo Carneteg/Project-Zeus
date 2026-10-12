@@ -15,7 +15,7 @@ Testa först **Customer Care Kit**, därefter **nischad upphandlingsbevakning** 
 | Finns verifierad konkurrentvinst? | Nej. Publicerade priser, kundreferenser och köparomdömen är efterfrågesignaler, inte reviderad omsättning eller nettovinst. |
 | Ryms löpande drift i fem timmar/vecka? | Möjligen i stabil drift, med standardprodukter, självhjälp och strikt stopp för kundanpassning. Tidsbudgeten är en uppskattning, inte uppmätt. |
 | Ryms startkostnaden under 2 000 kr per projekt? | Ja i föreslagen minsta version, som kontant utlägg; eget arbete, befintlig dator och företags-/bokföringsinfrastruktur räknas inte som gratis samhällsekonomiskt. |
-| Går åtta projekt att starta under Zeus nuvarande 2 000 kr/månad? | Inte samtidigt. Starta stegvis. Kalkylen för mogen portfölj har högre driftkostnad och kräver senare ägarbeslut om budget. |
+| Går åtta projekt att starta under Zeus tak på 500 kr/månad? | Inte samtidigt. Starta stegvis. Kalkylen för mogen portfölj har högre driftkostnad och kräver senare ägarbeslut om budget. |
 | Är detta ett beslut att utöka Zeus arbetsytor? | Nej. V4:s zeus/elpris-avgränsning och 14-dagarskrav gäller fortsatt för implementation. Detta är endast tillåten research. |
 
 ## Metod, källvärdering och kalkyl
@@ -300,7 +300,7 @@ Om två veckor i rad överstiger 300 minuter, pausa ny kundanskaffning för det 
 
 ### Budgetkonflikten måste vara synlig
 
-Rank 1–8 har tillsammans uppskattad C **5 150 kr/mån** i mittenscenariot, före de gemensamma 2 000 kr och rörliga avgifterna. Det är högre än Zeus nuvarande tak på 2 000 kr/månad. Rapporten ändrar inte taket.
+Rank 1–8 har tillsammans uppskattad C **5 150 kr/mån** i mittenscenariot, före de gemensamma 2 000 kr och rörliga avgifterna. Det är högre än Zeus nuvarande tak på 500 kr/månad. Rapporten ändrar inte taket.
 
 Starta och testa sekventiellt. Inga betalade tester eller nya driftkostnader körs innan Tobias beslutat. Efter verifierade intäkter kan en större budget föreslås med konkreta siffror. Att leverantörer drar avgifter från utbetalningen gör inte avgifterna kostnadsfria.
 

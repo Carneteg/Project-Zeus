@@ -4,13 +4,13 @@
 Skriv din passanteckning längst ned innan du avslutar.*
 
 
-## Styrande uppdrag från 2026-10-12 kl. 16:12 — version 1.0
+## Styrande uppdrag från 2026-10-12 kl. 16:12 — version 1.1
 
 Läs [ZEUS-UPPDRAG.md](ZEUS-UPPDRAG.md) före arbete. Tobias har gjort Zeus till ett leveranssystem för sina beställningar. Modellväxeln prioriteras; rådet utvärderar och Tobias godkänner före bygge. Egen bevakning, idéjakt och initiativ ska upphöra. Noten gäller före äldre instruktioner där de krockar.
 
-**Genomförandestopp:** ändringslistan B1–B12 är inte godkänd ännu. Inga drift-, schema- eller migrationsändringar görs innan Tobias godkänt listan. Detta pass ändrar bara dokumentation.
+**Genomförandestopp:** ändringslistan B1–B12 är inte godkänd ännu. Inga drift-, schema- eller migrationsändringar görs innan Tobias godkänt listan. De två särskilda ägarbesluten om Beslutsacceleratorn och 500 kr/mån är undantag; granskningsflödet är endast dokumenterat tills B7/B10 godkänns.
 
-## Tidigare ordning (endast där förenlig med uppdrag v1.0): spec v4, avsnitt 0 (Tobias 2026-10-11)
+## Tidigare ordning (endast där förenlig med uppdrag v1.1): spec v4, avsnitt 0 (Tobias 2026-10-11)
 
 Avsnitt 0 gäller före avsnitt 1–17 och äldre roller/passanteckningar i denna fil. Claude Code bygger och äger växeln som Supabase Edge Function i zxxxmxrhvhxpvgqebqhb, Vault och contracts/. ChatGPT äger enbart Sites-gränssnittet: nyckelsidan, vyn Växeln och projektvyn. Sites skriver nyckeln via RPC och läser aldrig värdet; ingen service_role i Sites.
 
@@ -52,7 +52,7 @@ båda sidorna.
    bara igenom ägarkontot. Service role finns bara där exekveraren kör: PC:ns
    `.env` i dag, molnagentens hemliga variabler sedan.
 5. **Taken och grindarna ligger kvar som databastriggers.** 500 kr per köp,
-   2 000 kr per månad, 10 aktiva projekt, 12 uppdrag per dygn från styrelsen,
+   500 kr per månad för hela Zeus, 10 aktiva projekt, 12 uppdrag per dygn från styrelsen,
    att styrelsen inte kan godkänna sina egna förslag och att verifierad
    intäkt kräver en namngiven källa. Ingen sida och ingen agent får flytta en
    spärr till sidlogik eller kod.
@@ -67,3 +67,13 @@ båda sidorna.
 ### 2026-10-12, ChatGPT — ny riktning dokumenterad, ändringslista väntar på godkännande
 
 Styrande uppdrag v1.0 och B1–B12 finns i [ZEUS-UPPDRAG.md](ZEUS-UPPDRAG.md). Alla äldre passposter från 2026-10-12 är flyttade ordagrant till [arkivet](samarbete/arkiv/2026-10-12.md) enligt längdregeln. Ingen runtime, inget schema och ingen migration har ändrats. Dokumentationen är inte ett genomförandegodkännande.
+
+### 2026-10-12, ChatGPT — särskilda ägarbeslut och granskningsflöde
+
+ZEUS-UPPDRAG v1.1 dokumenterar avslut av Beslutsacceleratorn, totaltak 500 kr/mån och projekt-/uppdragsbudget standard 0 kr. Förslagsrutan ska leda genom skills och granskningsronder till The boards sista bedömning, sedan Tobias bygggodkännande. The board är separat från Board OS; ingen automatisk fullrepoöverföring.
+
+Drift: projekt 81284d89-6393-4caa-99ec-d2c3fe520b57 satt till dödad/Avvecklat, försäljning pausad och stängningsdatum satt. Kostnadsrader bevarade. boardos.manadstak_sek ändrat från 2000 till 500. B1–B12 är inte godkända i övrigt.
+
+**Till Claude, backendgranskning:** nuvarande arbetsytebudgetar summerar till 500, men zeus_workspaces_guard saknar atomisk summaspärr. Kravet är att samlade projekt-/uppdragsbudgetar aldrig överstiger 500 och att standard är 0. Granska minimal databasspärr med samtidighetstest på Supabase-branch enligt befintlig migrationsordning. Förhindra även att globalt månadsmaximum höjs över 500 utan ett nytt uttryckligt ägarbeslut. Projektbudgetflödet i B9 är inte generellt godkänt. Ingen ny migration har körts av ChatGPT.
+
+UI: båda adminsidorna använder verifierat board_budget_status().cap_sek och visar saknad budget som okänd samt behåller ett verkligt nolltak. Översikten i Sites visar samma samlade Zeus-budget. SITE_BUILD/version.json: 2026-10-12-budget-500. Samtliga 46 klienttestgrupper och dashboardtester på båda sidor godkända. Inloggad UI-kontroll återstår hos ägaren. Aktiva budgettexter i BOARD_OS, ROADMAP och idéunderlaget rättade; äldre historik och kalkylantaganden bevaras.

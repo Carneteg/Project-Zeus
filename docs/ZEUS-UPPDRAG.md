@@ -1,13 +1,13 @@
 # Zeus — styrande uppdrag
-Version: 1.0
+Version: 1.1
 Beslutad av: Tobias Carneteg
 Gäller från: 2026-10-12 kl. 16:12, Europe/Stockholm
-Status: Riktningen är beslutad. Ändringslistan i avsnitt B är INTE godkänd för genomförande.
+Status: Riktningen och de två särskilda besluten nedan är beslutade. B1–B12 kräver fortsatt separat godkännande.
 Källa: Tobias uttryckliga instruktion i ChatGPT, 2026-10-12.
 
 ## Företräde och genomförandestopp
 Detta uppdrag ersätter tidigare uppdrag, mål, passanteckningar och instruktioner där de krockar. Det gäller även äldre beskrivningar i PLAN, ROADMAP, BOARD_OS, specar, CLAUDE och LESSONS. Historiken behålls som historik.
-Tobias har i detta pass endast beställt dokumentation och en ändringslista. Ingen ändring i drift, scheman eller migrationer får göras innan Tobias har godkänt listan. En commit av noten är inte ett godkännande att genomföra B.
+B1–B12 får inte genomföras utan Tobias separata godkännande. Undantag är de uttryckligen beslutade åtgärderna om Beslutsacceleratorn och 500-kronorstaket nedan. Förtydligandet om granskningsflödet är ett krav för B7/B10, inte tillstånd att bygga det.
 Modellväxeln är en kärnfunktion och prioriteras i den föreslagna omställningen. Befintliga säkerhets- och godkännanderegler gäller fortsatt.
 
 ## A. Tobias nya riktning
@@ -25,6 +25,25 @@ Modellväxeln är en kärnfunktion och prioriteras i den föreslagna omställnin
 - En budget är inte en generell fullmakt för avtal, konton, publicering eller externa meddelanden. Befintliga ägargrindar ska behållas.
 - Inga nya skills ska sökas upp självständigt. Använd ägarens valda, granskade skills.
 - Projektspecifika regler och isolering gäller fortsatt där de inte krockar med detta uppdrag.
+
+
+## Särskilda ägarbeslut och förtydligande — 2026-10-12
+
+### Beslutsacceleratorn avslutas
+Projektet Beslutsaccelerator — beslutsunderlag + övertygelsepaket startades av styrelsen på eget initiativ och passar inte leveransuppdraget. Det ska avslutas, tas bort från aktiva projekt och frigöra sin plats. Projektraden, uppdragen och kostnadshistoriken ska bevaras för redovisningen. Detta godkänner inte övriga delar av B4.
+
+### Budget för hela Zeus
+500 kr per månad är det samlade taket för hela Zeus, inklusive utvärdering, granskningsronder, modellkostnader, omförsök och köp. Projekt- och uppdragsbudgetar sätts uttryckligen av Tobias, är rörliga och har standard 0 kr. Vissa projekt får ingen budget alls. Summan av tilldelade projektbudgetar får aldrig överstiga 500 kr. En arbetsytebudget är inte automatiskt en projektbudget eller ett bygggodkännande. Ingen agent får tilldela pengar på eget initiativ. Alla aktiva visningar och regler som fortfarande anger 2 000 kr som Zeus månadstak ska rättas. Historisk redovisning bevaras. Övriga delar av B9 kräver separat beslut.
+
+### Beställningsrutan ska leda till utvärdering före bygge
+Tobias pekar på rutan ”Vad ska Zeus göra?” och knappen ”Skicka till Zeus”. Den får inte gå direkt till bygge. Det önskade flödet är:
+1. Registrera förslaget som underlag för utvärdering, utan byggstart.
+2. Låt relevanta, granskade skills utvärdera genomförbarhet, kostnad, intäktspotential och risker.
+3. Genomför granskningsronder med dokumenterad kritik, revidering och kvarstående frågor. Ronderna ska ha en budget och ett stoppvillkor; inget oändligt AI-arbete.
+4. När slutversionen av förslaget/utvärderingen är klar, lämna just det versionerade underlaget till The board för en sista assessment och rekommendation: kör, justera eller stoppa.
+5. Presentera slutversionen och The boards bedömning för Tobias. Bygge får starta först när Tobias uttryckligen godkänt den versionen, omfattningen och budgeten. Justering återgår till granskning; stopp innebär ingen byggstart.
+
+The board är Tobias separata Claude-projekt och ska hållas åtskilt från Zeus Board OS. Ingen automatisk överföring av hela Zeus-repot eller blandad historik införs. Överlämningen gäller det slutliga förslagsunderlaget enligt Tobias instruktion; extern integration, konton eller meddelanden kräver hans godkännande. The boards rekommendation ersätter aldrig Tobias godkännande. Det tekniska flödet och UI-ändringen väntar fortfarande på B7/B10-godkännande.
 
 ## B. Ändringslista — väntar på Tobias godkännande
 Underlaget är senaste main d7b2cce samt läskontrollen av Zeus drift kl. 16:05 den 12 oktober. Under dokumentationspasset tillkom Claudes post om att 049/050 är i drift; den bevaras och är inte en ändring utförd i detta pass. Driftstatus är en ögonblicksbild, inte en ny inställning. Samtliga rader nedan är FÖRSLAG, inte utförda åtgärder.
@@ -50,8 +69,14 @@ Underlaget är senaste main d7b2cce samt läskontrollen av Zeus drift kl. 16:05 
 3. Koppla ihop den verifierbara leveransprocessen, UI:t och styrdokumenten (B8, B10, B11).
 4. Genomför nödvändiga tillförlitlighetsfixar utan att tappa befintliga driftspärrar (B12).
 
-## C. Genomfört i detta dokumentationspass
+## C. Genomfört i det ursprungliga dokumentationspasset (v1.0)
 - Den nya riktningen har skrivits som denna uppdragsnot och länkats överst i SAMARBETE.
 - Ändringslistan har tagits fram för Tobias godkännande.
 - Bara dokumentation har ändrats. Inga scheman, driftinställningar, budgetar, API-nycklar, uppdrag, migrationer eller publiceringar har ändrats eller körts.
 - Scheman som fortfarande är aktiva är INTE tekniskt pausade av denna not. De föreslagna pausningarna kräver Tobias godkännande enligt B.
+
+## D. Status efter de särskilda besluten (v1.1)
+- Beslutsacceleratorn är markerad dödad/Avvecklat i drift, med stängningsdatum och stoppad försäljning. Ingen projektrad eller kostnad har raderats.
+- Driftinställningen boardos.manadstak_sek är ändrad från 2 000 till 500 kr.
+- Befintliga arbetsytebudgetar summerar till 500 kr. Projektbudgetar och en atomisk databasspärr för summan är ännu inte implementerade; Claude behöver granska backendändringen enligt SAMARBETE. Detta är en kvarstående lucka, inte en genomförd spärr.
+- Granskningsronder och The boards slutbedömning är dokumenterade krav. De är ännu inte införda i beställningsrutan.

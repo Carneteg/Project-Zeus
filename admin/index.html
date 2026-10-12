@@ -583,8 +583,8 @@ function renderSummary() {
   PF.projects.forEach(p => { const e = projectEconomy(p.id); vT += e.verifieradTotal; aT += e.antagenTotal; cT += e.kostnadTotal; });
   const b = PF.budget;
   const used = b ? Number(b.total_sek || 0) : 0;
-  const cap = b ? Number(b.cap_sek || 2000) : 2000;
-  const pct = Math.min(100, Math.round(100 * used / cap));
+  const cap = b && b.cap_sek != null && Number.isFinite(Number(b.cap_sek)) ? Number(b.cap_sek) : null;
+  const pct = cap === null ? 0 : cap > 0 ? Math.min(100, Math.round(100 * used / cap)) : 100;
   const net = vT - cT;
   const slotCap = PF.slotCap || 3;
   const slotMax = PF.slotMax || 10;
@@ -598,7 +598,7 @@ function renderSummary() {
         <div class="muted" style="font-size:12px">${slotCap < slotMax ? `${slotMax - slotCap} platser låsta — en öppnas per projekt med första verifierade intäkten` : `alla ${slotMax} platser öppna`}</div></div>
     </div>
     <div style="margin-top:12px">
-      <div class="muted" style="font-size:12px">Budget denna månad: ${kr(used)} av ${kr(cap)}${b && b.blocked ? " — <b style='color:var(--red)'>TAKET NÅTT, allt stoppat till nästa månad</b>" : ""}</div>
+      <div class="muted" style="font-size:12px">Budget hela Zeus denna månad: ${cap === null ? "Budgetdata saknas" : `${kr(used)} av ${kr(cap)}`}${b && b.blocked ? " — <b style='color:var(--red)'>TAKET NÅTT, allt stoppat till nästa månad</b>" : ""}</div>
       <div style="height:8px; background:var(--bg); border:1px solid var(--border); border-radius:99px; margin-top:4px; overflow:hidden">
         <div style="height:100%; width:${pct}%; background:${pct >= 100 ? "var(--red)" : pct >= 75 ? "var(--amber)" : "var(--accent)"}"></div>
       </div>

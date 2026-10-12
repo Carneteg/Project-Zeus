@@ -35,7 +35,7 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 ## Board OS (binding, 2026-09-16)
 
 - The doctrine is now "lär fritt, agera gatat UTÅT": internal moves (start/pause/kill a project, dispatch work, log a decision) belong to the board; anything that leaves the machine, binds the owner, or spends money is his click. Full charter: `docs/BOARD_OS.md`. (2026-09-16)
-- Caps live in DATABASE TRIGGERS, never in app logic: the worker holds the service_role key and bypasses RLS, so a Python-side cap is a suggestion. 10 active projects, 500 kr per purchase, 2 000 kr per month (API cost included), 12 board dispatches per day. `supabase/migrations/` is in AGENT_CORE_MARKERS so the agent cannot edit the files holding them. (2026-09-16)
+- Caps live in DATABASE TRIGGERS, never in app logic: the worker holds the service_role key and bypasses RLS, so a Python-side cap is a suggestion. 10 active projects, 500 kr per purchase, 500 kr per month for all Zeus (owner decision 2026-10-12; formerly 2 000), 12 board dispatches per day. `supabase/migrations/` is in AGENT_CORE_MARKERS so the agent cannot edit the files holding them. (2026-09-16)
 - An unanswered request is never an approval, and the board cannot answer for the owner: the trigger refuses `godkänd`/`avslagen` when the caller is service_role. (2026-09-16)
 - Revenue is VERIFIERAD only with a named real source (payment, payout, bank export) — a check constraint, not a prompt instruction. Assumed revenue is shown separately and never summed in. (2026-09-16)
 - The board never writes its own goals: it picks a type (research/värdering/utkast/bygge/test) and the worker composes the goal with the hard lines baked in. A self-dispatching loop on a poisoned premise is the main new risk; the daily cap bounds it. (2026-09-16)
@@ -79,7 +79,7 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 - Ingen domän och ingen affiliate tills nytt beslut. Sajten går på Vercels gratisadress. Målet "första provisionskronan" i portföljen gäller inte förrän en ny intäktsmodell är beslutad (beslutsloggen 2026-10-11).
 - Molnbyggare går på UTC: datumet för "i dag" måste räknas i Europe/Stockholm (`run.stockholm_today`), annars visar nattbygget gårdagen.
 - Vercel-kopplingen i Claude-sessionen ser teamet men varken listar, läser eller skapar projekt (list = 0, get = 404, create = 403). Vercel-projekt skapas därför av ägaren i Vercels gränssnitt.
-- AI-texten är avstängd i den automatiska publiceringen tills nyckeln ligger i GitHub-hemligheterna och kostnaden räknas in i budgetliggaren. API-kostnad utanför liggaren skulle kringgå 2 000 kr-taket.
+- AI-texten är avstängd i den automatiska publiceringen tills nyckeln ligger i GitHub-hemligheterna och kostnaden räknas in i budgetliggaren. API-kostnad utanför liggaren skulle kringgå det samlade 500 kr-taket.
 
 ## Honesty rule (binding)
 
@@ -161,3 +161,5 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 - 2026-10-12, ChatGPT: Vid UI-förenkling, bevara DOM-ID:n och data-setting-fält bakom Avancerat så befintliga ägarspärrar fortsätter gälla. Testa hela JavaScript-modulens syntax samt navigationens gamla ankarlänkar. Visa saknade driftvärden som okända; en tidslogg med osäker kvittens får inte skickas om automatiskt. SITE_BUILD och version.json måste alltid följa samma release.
 
 - 2026-10-12, Tobias/ChatGPT: docs/ZEUS-UPPDRAG.md v1.0 ersätter äldre, motstridiga uppdrag: Zeus levererar ägarens beställningar, väljer prisvärda modeller och kräver godkänd rådsutvärdering före bygge. Egen idéjakt, bevakning och självstart ska upphöra. Ändringslistan B1–B12 väntar på Tobias godkännande; ingen ändring i drift, scheman eller migrationer görs före det. En dokumentationscommit är inte tillstånd att genomföra listan.
+
+- 2026-10-12, Tobias/ChatGPT: ZEUS-UPPDRAG v1.1 godkänner särskilt avslut av Beslutsacceleratorn med historik kvar och 500 kr/mån för hela Zeus. Projektbudget standard 0, summa högst 500. B1–B12 väntar separat. Förslagsrutan ska utvärdera med skills och ronder, sedan The boards slutbedömning och Tobias bygggodkännande; extern The board är inte Board OS. En klientkontroll ersätter aldrig atomisk summaspärr i databasen.

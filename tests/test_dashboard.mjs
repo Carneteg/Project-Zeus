@@ -67,7 +67,7 @@ const PF = {
   phaseLog: [], ideas: [
     { id: "i1", name: "Idé A", score: 80, effort: "S", motivation: "Kan sälja sig själv", status: "tratten" },
   ],
-  budget: { api_sek: 120, purchases_sek: 99, total_sek: 219, cap_sek: 2000, remaining_sek: 1781, blocked: false },
+  budget: { api_sek: 120, purchases_sek: 99, total_sek: 219, cap_sek: 500, remaining_sek: 281, blocked: false },
   slotCap: 4,
   ladder: { step: 1, step_since: "2026-08-01", net_this_month: 2397.8, verified_this_month: 2500,
             next_step: 2, next_threshold: 5000, distance_sek: 2602.2,
@@ -89,6 +89,12 @@ assert.ok(sum.includes("90 000 kr") && sum.includes("räknas inte"), "assumed sh
 assert.ok(sum.includes("3 / 4"), "active projects shown against OPEN slots, not the ceiling");
 assert.ok(sum.includes("6 platser låsta"), "locked slots explained");
 
+// Global cap, zero and missing budget must keep their actual meanings.
+assert.ok(sum.includes("219 kr av 500 kr"), "global cap shown");
+const oldBudget=PF.budget;PF.budget=null;api.renderSummary();assert.ok(nodes.pfSummary.innerHTML.includes("Budgetdata saknas"));
+PF.budget={...oldBudget,cap_sek:0};api.renderSummary();assert.ok(nb(nodes.pfSummary.innerHTML).includes("219 kr av 0 kr"));
+PF.budget=oldBudget;api.renderSummary();
+
 // ---- 1b. the revenue ladder ----
 const lad = nb(api.renderLadder());
 assert.ok(lad.includes("steg 1"), "current step");
@@ -106,7 +112,7 @@ api.setPF(PF);
 
 // contribution = verified minus what is not ours minus this month's cost
 assert.equal(Math.round(api.ladderContribution("p1")), Math.round(2500 - 0 - (3.2 + 99)));
-assert.ok(sum.includes("219 kr") && sum.includes("2 000 kr"), "budget meter");
+assert.ok(sum.includes("219 kr") && sum.includes("500 kr"), "budget meter");
 
 // ---- 2. traffic light ----
 assert.equal(api.trafficLight(projects[0]).dot, "🟢");
