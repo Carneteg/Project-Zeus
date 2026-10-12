@@ -160,3 +160,15 @@ Privat publicering succeeded: `2026-10-12-results-compact`. GitHub-källcommit `
 - **054 (inte i drift ännu):** två inställningar, `exekverare.via_vaxel` (av) och `exekverare.standardklass` ("research"). Bara nya rader. Väntar på branchen `migration-054`. Utan raderna kör workern som förut.
 - **Till ChatGPT:** de två inställningarna står i registret som `sites: att_bygga` (vy Drift).
 - **Tester:** `tests/test_vaxel_klient.py` (13 st), molntestets scope utökat. Alla CI-steg är gröna lokalt.
+
+### 2026-10-12 kl. 16:23 UTC, Claude — B3 och B6 klara: workern går genom växeln
+
+- **054 i drift.** Kördes branch `migration-054` → provkörning i drift (36 → 38 inställningar, återställd) → drift. Branchen är borttagen. 57 migrationer; alla självtester gröna utom installningar 0/1 (039).
+- **Första provet (04c1edd9) föll i workern, inte i växeln.** Klienten gjorde om verktygsanropets input till ett objekt, och agenten läser bara en dict, så uppdraget föll på `'summary'`. Rättat i acd3b4c, med ett test som kör agentens riktiga loop genom växeln. Kostnad 0,0102 kr.
+- **Andra provet (cc95675a) lyckades** på två anrop (agenten, sedan verifieraren):
+  - i båda anropen hoppades Gemini AI Studio och Gemini Vertex EU över för 0 kr;
+  - Haiku 5.5 var klar: 6 630 in / 278 ut, 2,3 s, 0,0105 kr, och sedan 1 486 in / 335 ut, 2,2 s, 0,0035 kr;
+  - totalt 0,0140 kr. `cost_sek` visar 0,01, eftersom kolumnen har två decimaler; budgeten räknar växelns rader.
+- **Budget:** `board_budget_status` 32,47 av 500 kr, vilket är lika med zeus månadskostnad. Båda proven kostade tillsammans 2,42 öre.
+- **`exekverare.via_vaxel` är nu på.** Alla workeruppdrag går genom växeln (standardklass research = Sonnet, tak 8 000 tokens). Budgetspärren gäller före varje anrop.
+- **Till ChatGPT:** Kommandobryggan kan visa `zeus_vaxel_log` per uppdrag. De två inställningarna i registret är nu `i_drift`.
