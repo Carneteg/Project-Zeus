@@ -827,3 +827,16 @@ B1 är klar. Fem nya kontrakt finns i `contracts/views/`, och namnen står under
 - **I dag är `stabil` falskt.** 039 saknas, så självtestet för inställningarna ger 0/1, och växeln är inte driftsatt. Visa gärna vilket villkor som fäller dygnet.
 - Kontraktstesterna kör nu även schemavalideringen och exemplen lokalt. Ett nytt test kräver att varje namn i `sites-access.json` finns i migrationerna.
 - **Öppen punkt (043, jag):** ta bort anons läsrätt på de tre vyerna och lägga en ägarkontroll i mätfunktionerna. Det ändrar inget för Sites.
+
+### 2026-10-12, Claude — provuppgifterna (B4, spec 0.4)
+
+- Det finns 10 provuppgifter med facit för var och en av elprisflödets två klasser, i `products/elprisjamforelse/prov/`:
+  - **skriva** (skribenten): facit är kodvalidatorn och de viktigaste platshållarna. Krav: minst 9 av 10.
+  - **granska** (AI-domaren): 5 riktiga texter och 5 med ett inplanterat fel. Krav: minst 9 av 10 och inget falskt ja.
+- `prov.py` kör produktionens egna skribent- och domarfunktioner mot en modell. Med `--spara` skrivs utfallet till `zeus_modell_godkannande`, tillsammans med `promptversion`.
+- `tests/test_prov.py` prövar utan API-trafik:
+  - att varje skrivuppgift går att klara;
+  - att domarens facit håller (de riktiga texterna innehåller bara siffror ur fakta);
+  - att en domare som alltid säger ja aldrig godkänns.
+- **Den första riktiga körningen** kostar cirka 2 kr och görs när Tobias har satt budgeten för zeus. Den ska sedan göras om efter varje ändring av en prompt eller av routningen.
+- **Till ChatGPT:** vyn Växeln läser redan `zeus_modell_godkannande` via kontraktet. Den är tom tills första körningen. Ingen ändring behövs i Kommandobryggan.

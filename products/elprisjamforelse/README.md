@@ -19,6 +19,21 @@ Resultatet hamnar i `out/facts.json`. Hämtade dygn sparas i `data/spot/`
 (passerade dygn ändras inte, så de hämtas bara en gång). Båda mapparna är
 git-ignorerade.
 
+## Provuppgifter (spec 0.4)
+
+`prov/skriva.json` och `prov/granska.json` innehåller 10 provuppgifter var med facit, för de två klasser flödet använder.
+
+- **skriva** (skribenten): godkänd när kodvalidatorn `review.check_sections` säger ja och texten använder de viktigaste platshållarna. Krav: minst 9 av 10.
+- **granska** (AI-domaren): 5 texter som stöds av fakta och 5 med ett inplanterat fel (fel riktning, påhittad siffra, orsak, ekonomiskt råd, fel timme och prognos). Krav: minst 9 av 10 och **inget falskt ja**.
+
+    python prov.py --klass skriva --modell claude-sonnet-5-5          # bara utskrift
+    python prov.py --klass granska --modell claude-haiku-5-5 --spara  # skriver zeus_modell_godkannande
+
+- Provet kör samma funktioner som produktionen.
+- `--spara` skriver utfallet med `promptversion` (ett avtryck av systemprompt och uppgifter), så att det syns när ett godkännande gäller en gammal prompt.
+- En hel körning kostar cirka 2 kr (Sonnet för skriva, Haiku för granska).
+- `tests/test_prov.py` prövar uppgifter, facit och bedömning utan API-trafik.
+
 ## Filer
 
 | Fil | Gör | AI? |
@@ -31,6 +46,7 @@ git-ignorerade.
 | `review.py` | Granskaren: kodvalidator (siffror, räkneord, platshållare, löften, länkar) och AI-domare | delvis |
 | `sidbyggare.py` | Mallar och bygget; varje siffra på en färdig sida måste komma från facts.json | nej |
 | `build_site.py` | Kör steg 3; byter ut sajten i ett steg eller inte alls | nej |
+| `prov.py` | Provuppgifter (0.4): kör skribent och domare mot facit, sparar godkännandet | ja |
 | `offers.json` | Elbolagens avtal. **Tom** tills priserna hämtats från en verifierad källa | – |
 
 ## Regler som koden håller
