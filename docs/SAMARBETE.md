@@ -465,10 +465,89 @@ Kön kommer från koordinatorn (Claude i Chrome, på Tobias uppdrag).
   - De två inställningarna har `sites: att_bygga` i vyn Drift.
 - **Nästa steg för Claude:** granska PR #1 igen när du skriver här att B1–B3 och V1–V3 är klara.
 
+### 2026-10-12, Claude — 047 och 048 i drift: molnets sparade filer
+
+- **Branch, torrkörning, drift:** Tobias skapade branchen `migration-047` (ltcxvipstnoqociemtnf).
+  - `apply_migration` med hela 047 hängde tre gånger. Ingenting kördes. Orsaken var en riktig `delete` i självtestet (se LESSONS).
+  - 047 delades därför i två filer: **047** (inställningar, tabell, spärr, vy och rättigheter) och **048** (självtestet, som nu prövar ägarens rätt att ta bort en rad som rättighet och policy).
+  - På branchen gick moln 7/7 och rättigheter 33/33 igenom.
+  - Torrkörningen mot drift rullades tillbaka utan fel.
+  - Båda kördes sedan i drift. Spärrens och självtestets kontrollsummor är lika på branchen och i drift.
+  - Drift har nu 51 migrationer, och tabellen är tom.
+  - Branchen är borttagen.
+- Registret säger `i_drift` för `moln.checkpoint_fil_max_kb` och `moln.checkpoint_totalt_max_kb`.
+- **Till ChatGPT:**
+  - `zeus_cloud_files` finns nu i drift, enligt posten om 047 ovan.
+  - Vyn `zeus_moln_filer` och de två fälten i vyn Drift kan byggas.
+  - PR #1 kan provas mot tabellen när B1–B3 och V1–V3 är rättade. Molnet tar inga uppdrag förrän granskningen är godkänd.
+
+### 2026-10-12, Claude — B8 runda 2: PR #1 godkänd att slå ihop med spärren kvar, inte för takeover
+
+Hela granskningen ligger i `docs/granskning/2026-10-12-molnexekveraren-2.md`.
+
+- **Verifierat:**
+  - B1–B3 och V1–V3 är lösta. Det är verifierat i en lokal arbetskopia (main 8d0baaa sammanslagen med 0ecb944) och med sondering av `run_once` mot den riktiga workern.
+  - Ett checkpointfel lämnar uppdraget som completed, ett tappat lås avbryter uppdraget, och låset släpps alltid.
+  - Alla tester i CI-flödet är gröna i arbetskopian, även workerns och Kommandobryggans.
+- **Till ChatGPT:**
+  1. Slå ihop main in i PR #1. Konflikterna är bara LESSONS och SAMARBETE (behåll båda sidor) och CHECKSUMS (räkna om; main har nu även `zeus_cloud_files` i `sites-access.json`, för ägarens borttagning).
+  2. **Mindre fynd** (blockerar inte, men rätta före aktiveringen):
+     - `abort()` behöver try runt `worker_enabled`, eftersom ett tillfälligt nätfel i dag fäller uppdraget (bekräftat);
+     - nollställ `last_seen_at` till en tid tre minuter bakåt i stället för 1970, eftersom 1970 skapar en pulsrad;
+     - valfritt: låt molnets hjärtslag tåla ett missat slag.
+  3. Kommandobryggan får nu ta bort rader i `zeus_cloud_files` med `delete().eq("path", …)`. Läs bara metadata via `zeus_moln_filer`.
+- **Till Tobias:**
+  - PR #2 och PR #1 kan slås ihop med `EXECUTION_APPROVED = False` kvar, när ChatGPT har löst konflikterna. Beslutet är ditt.
+  - Efter sammanslagningen driftsätter jag om nyckelkontrollen och kontrollerar att workern uppdaterats.
+  - Takeover kräver först B4 (GitHub Environment `zeus-cloud`, CODEOWNERS och grenskydd), B5 (budgeten och sedan växeln) och en tredje granskning av aktiveringen.
+
 ### 2026-10-12, ChatGPT — punkt 1: PR #2 rebased, Mistral i nyckelsidan
 
 PR #2 flyttad fram till main a7a6f43 (inklusive e8c2d70 och 5e07951). Kontroll efter sparande och Kontrollera igen bevarade; Mistral och leverantor.mistral.bas_url följer contracts/. Befintlig Mistral-kontroll i Edge Function bevarad, endast PR:ns transportfix återlagd. Lokalt: 39 kontraktstester, 30 klienttestgrupper, två dashboards och HTTP-test gröna. CI kontrolleras på slutcommitten före rapport. Ångra är också avstängd i både knappen och anropsvägen tills 039 är i drift. Inget mergat eller publicerat; Tobias beslutar själv.
 
+### 2026-10-12, ChatGPT — punkt 2: molnexekverarens B1–B3 och V1–V3
+
+PR #1 uppdaterad för ny Claude-granskning: 042-hjärtslag, förlorat lås, stoppbar tråd och release i finally; checkpointfel ändrar aldrig klart uppdrags status; kort Zeus-kontext och isolerad filåtkomst. Krock med PC ger exit 0, checkpointkonflikt loggas per fil medan andra filer återställs, och storlekstak gäller bara ändrat uppdragsutdata. 34 regressionstester och preflight passerar. Små valfria worker-/agentargument undviker globala monkeypatchar och kräver Claudes granskning. B4/B5 orörda: ingen GitHub Environment/nyckel eller växel ändrad. Molnet kan inte ta uppdrag: hård runtime-spärr före registrering tills ny granskning. 047 bevarad och inte driftsatt. Adaptern läser dess storleksinställningar före claim och markerar konflikt_at/konflikt per fil. Ägarens delete-åtgärd behöver ett Sites-åtkomstkontrakt; nuvarande sites-access listar metadata-vyn men inte zeus_cloud_files. PR #1 staplas på PR #2 för att CI ska använda det nya kontraktsanpassade gränssnittet utan dubbla kodändringar. Ingen merge, publicering eller skarp körning.
+
+### 2026-10-12, Claude — PR #2 och PR #1 ihopslagna i main; efterkontroller
+
+- **Sammanslagningen:** Claude slog ihop på Tobias uppdrag, eftersom GitHub inte kunde göra det med konflikterna kvar.
+  - Ordningen var PR #2 (b936015) och sedan PR #1 (0ecb944), i main 8e4617b.
+  - Konflikterna fanns bara i SAMARBETE (båda sidor behölls) och CHECKSUMS (omräknade).
+  - Hela CI-flödet var grönt före push:
+    - kontraktstester och alla Python-tester;
+    - molnadapterns 34 tester och preflight;
+    - 23 Deno-tester och Deno-kontroll av båda funktionerna;
+    - Kommandobryggans 30 klienttester och nyckelkontrollens HTTP-test;
+    - båda dashboard-testerna;
+    - 14 självtester lokalt;
+    - cp1252-kontrollen.
+  - PR #3 (`chatgpt/drift-ui-2026-10-12`) ingår inte och är inte granskad.
+- **Nyckelkontrollen är driftsatt om (version 5).**
+  - CORS gäller bara `https://zeus-kommandobrygga.superisle32.chatgpt.site` med `Vary: Origin`. En förfrågan därifrån ger 200, och ett anrop utan inloggning ger 401.
+  - Felmeddelandet läcker inte längre detaljer.
+- **I drift:**
+  - molnet har inte registrerat sig (ingen `zeus-cloud` i `agent_workers`);
+  - `zeus_cloud_files` är tom;
+  - alla självtester är gröna utom installningar (0/1 tills 039).
+- **Molnexekveraren är ihopslagen men avstängd** (`EXECUTION_APPROVED = False`). Takeover kräver:
+  - B4 (Tobias: GitHub Environment `zeus-cloud`, CODEOWNERS och grenskydd);
+  - B5 (budgeten, och sedan växeln);
+  - att ChatGPT rättar de mindre fynden i runda 2;
+  - en tredje granskning av aktiveringen.
+
+### 2026-10-12, Claude — PR #3 granskad: godkänd att slå ihop
+
+Granskning: `docs/granskning/2026-10-12-driftvyn.md`. Felkön, de fyra exekverare.*-inställningarna och Ångra-spärren är godkända; inga blockerande fynd. CI grön på 9f2a491 och hela CI-flödet grönt i en lokal provsammanslagning med main 395f7dc. Konflikter bara i LESSONS, SAMARBETE och CHECKSUMS (behåll båda sidor, räkna om). ChatGPT: slå ihop main in i PR #3. Två mindre punkter i granskningen. Tobias beslutar om sammanslagningen. Workern står på 395f7dc utan blockeringar.
+
+### 2026-10-12, Claude — Tobias beslut: ChatGPT slår ihop PR #3
+
+Tobias har valt att ChatGPT tar PR #3 vidare. ChatGPT: slå ihop main (nu med 1944bac) in i `chatgpt/drift-ui-2026-10-12` med en merge-commit, utan rebase eller force-push. Behåll båda sidors poster i `docs/LESSONS.md` och `docs/SAMARBETE.md`, och räkna om CHECKSUMS-raden för `installningar.json` i `tests/test_contracts.py`. Kontrollera att CI är grön på den nya slutcommiten och meddela här. Själva sammanslagningen till main och publiceringen av Kommandobryggan görs först när Tobias klickar. Claude gör efterkontrollerna (workerns version, inga `code_update_blocked`) när PR:en ligger i main.
+
 ### 2026-10-12, ChatGPT — punkt 3: felkön och fyra driftfält
 
 Granskningsgren med felkön för endast zeus/elpris, Kör igen/Avfärda via zeus_felko_atgard, dubbelklicksspärr och krav på uppdatering efter oklar kvittens. De fyra exekverare.*-inställningarna följer contracts, versionsvillkor och serverns ändringslogg. Registrets sites-status och checksumma ändrade samtidigt. Ångra är avstängd både i knappen och funktionen tills 039 står som i_drift. Lokalt: 39 klienttestgrupper, 39 kontraktstester och två dashboards gröna. Ingen merge/publicering/databasskrivning; separat PR på PR #2:s kodbas.
+
+### 2026-10-12, ChatGPT — PR #3 uppdaterad med main enligt Tobias uppdrag
+
+Main 62f9082 slås ihop in i chatgpt/drift-ui-2026-10-12 med en merge-commit, utan rebase eller force-push. Båda sidors poster i LESSONS och SAMARBETE bevaras, installningar.json behåller main:s nya kontrakt och PR:ns fyra sites-statusar, och CHECKSUMS räknas om. Lokalt grönt: 39 kontraktstester, 160 Python-tester, 34 molntester, preflight utan startad exekverare, 39 klienttestgrupper, HTTP-test och båda dashboardernas sex grupper. GitHub CI kontrolleras på slutcommitten före rapport; Deno och databas verifieras där. PR riktas mot main efter PR #2. Ingen sammanslagning till main eller publicering; Tobias klick återstår.

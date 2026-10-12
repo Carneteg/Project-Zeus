@@ -1,0 +1,65 @@
+# Molnexekveraren: nytt granskningspaket, inte aktiverad
+
+Den lokala workern är fortsatt ensam exekverare. `EXECUTION_APPROVED = False`
+stoppar `main()` före konfiguration, registrering, köhämtning och modellanrop.
+Ingen miljövariabel eller CLI-flagga kan slå på den. Claude måste först göra en
+ny granskning och Tobias måste besluta takeover.
+
+## Rättat mot granskningen 2026-10-12
+
+| Punkt | Ändring |
+|---|---|
+| B1 | Använder workerns `start_heartbeat_thread` och 042-hjärtslaget. Ett tappat lås avbryter uppdraget. Tråden stoppas innan `release_lock` i `finally`, även vid tom kö, avstängd worker och undantag. |
+| B2 | Checkpoint har eget felblock. `cloud_checkpoint_failed` syns i Kommandobryggans händelser; ett klart uppdrag skrivs aldrig om. Workerns statusskrivningar är bundna till `owner=wid`, även för gamla uppdragsmallar. |
+| B3 | Bara `docs/cloud/KONTEXT.md` (max 8 000 tecken) läggs till målet. SAMARBETE och LESSONS läses inte av runtime. Filläsning/skrift begränsas till zeus/elpris och delad kod/kontrakt; inga andra projektdokument. Shell är avstängt. |
+| V1 | Aktiv PC kontrolleras före molnregistrering. En senare krock i databasens atomiska claim loggas som `cloud_blocked_other_executor` och ger exit 0. Molnets gamla heartbeat gör inte att PC:n spärras i två minuter efter avslut. |
+| V2 | Konflikten markeras på raden med `konflikt_at`/`konflikt` enligt 047 och loggas som `cloud_checkpoint_conflict` med hash och `requires_owner`. GitHubs fil behålls och andra filer återställs. Konfliktens gamla checkpoint skrivs inte över. |
+| V3 | Endast filer ändrade under uppdraget sparas. Gränserna moln.checkpoint_fil_max_kb, moln.checkpoint_totalt_max_kb och 1 000 filer gäller uppdragets nya checkpoint. Oförändrat innehåll hashas som ström; hela produkten har inget sådant tak. Sparade checkpoints hämtas med sidindelning. |
+
+Worker/agent har två valfria argument för att undvika globala monkeypatchar:
+`run_task(..., runner=...)` och `run_agent(..., tool_policy=...)`. PC:ns vanliga
+anrop är oförändrade. `start_heartbeat_thread(..., stop_event=...)` returnerar
+tråden; vid osäkert hjärtslag i molnet markeras låset förlorat och tråden slutar.
+Om en hjärtslagstråd inte går att stoppa avaktiveras just molnworkern innan låset
+släpps. Ägaren måste då bedöma återaktivering.
+
+34 tester täcker bland annat status efter checkpointfel, tappat lås, 042-RPC,
+stopp före släpp, krock med PC:n, konflikt per fil, sidindelning, mer än 80 000
+tecken i SAMARBETE, projektisolering och ett oförändrat träd större än 5 MB.
+Preflight kräver inga nycklar och gör inga databasskrivningar. Workflowens
+timeout är 30 minuter, större än adaptorns framtida 20-minutersfönster.
+
+## Återstår hos Claude och Tobias
+
+- **Ny Claude-granskning:** detta paket ger inget takeover-godkännande.
+- **Checkpointmigration (Claude):** `zeus_cloud_files` behöver `path` som
+  primärnyckel, `content`, `content_sha`, nullable `base_sha`, `source_commit`
+  och `updated_at`, med sökvägs-/storleksspärr, bara zeus och RLS utan
+  webbläsarpolicyer. Branch, torrkörning, drift och advisors enligt repots regler.
+  Migration 047 har nu konfliktkolumner och metadata-vyn zeus_moln_filer; den
+  väntar på branch/drift. Sites-access listar bara metadata-vyn, inte delete
+  på zeus_cloud_files. Ägarens borttagningsåtgärd i UI behöver det kontraktet.
+  Ingen sådan RPC eller åtkomst hittas på.
+- **B4 (Tobias):** GitHub Environment, skydd, CODEOWNERS och nycklar hanteras
+  av Tobias. Inga secrets skapade, kopierade eller efterfrågade av detta paket.
+- **B5 (Claude):** växeln och workeranslutningen till den återstår. Den gamla
+  `validate_config` är därför inte en installationsanvisning; runtime-spärren
+  ligger före den. Ingen Anthropic- eller annan leverantörsnyckel ska läggas i
+  GitHub. Miljön får sin service_role först genom Tobias skyddade setup.
+
+## Takeover först efter granskning och ägarbeslut
+
+1. Claude godkänner ny granskning, checkpointmigration och växelanslutning.
+2. Tobias godkänner budget och skyddad GitHub-miljö. Ingen repo-hemlighet används.
+3. Preflight körs utan att registrera en worker eller ta uppdrag.
+4. `tobias-pc-1` får `enabled = false` i databasen **innan** molnet slås på.
+   Tobias stänger PC-workern och kör `uninstall-autostart.bat`.
+5. Ett isolerat testuppdrag och nödstopp verifieras. Transporttest heter
+   `done_test`, aldrig `completed`.
+6. Först efter ett godkänt riktigt uppdrag beslutas ett schema. Runnerkostnaden
+   ska vara godkänd och bokföras; inget schema eller köp ingår i granskningspaketet.
+
+Runtime läser båda storleksgränserna ur zeus_installningar innan claim.
+Saknas 047 eller giltiga gränser tas inget uppdrag. Databasens totala
+lagringsspärr kringgås aldrig; fullt checkpointlager blir en separat
+cloud_checkpoint_failed-händelse, inte ett misslyckat arbetsresultat.

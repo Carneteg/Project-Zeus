@@ -1,0 +1,358 @@
+"""Review-only cloud adapter. Execution is disabled pending a new Claude review."""
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import subprocess
+import threading
+import time
+from datetime import datetime, timezone
+
+ROOT = Path(__file__).resolve().parent
+WORKER_NAME = 'zeus-cloud'
+# No CLI flag or environment variable can enable this review build.
+EXECUTION_APPROVED = False
+PREFIXES = ('products/elprisjamforelse/', 'docs/cloud/', 'docs/research/elpris/')
+SUFFIXES = {'.md', '.txt', '.json', '.csv', '.html', '.css', '.js', '.mjs', '.ts', '.tsx', '.py', '.svg', '.yaml', '.yml', '.toml', '.sql'}
+DENIED = ('.env', 'secret', 'credential', 'password', 'token', 'private_key', 'id_rsa', 'node_modules', '__pycache__', '.git')
+CONTEXT_FILE = 'docs/cloud/KONTEXT.md'
+MAX_CONTEXT = 8_000
+MAX_FILES = 1000
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def permitted(path):
+    p = PurePosixPath(path)
+    return (not p.is_absolute() and '..' not in p.parts and '\\' not in path
+            and path.startswith(PREFIXES) and p.suffix.lower() in SUFFIXES
+            and not any(part.startswith('.') for part in p.parts)
+            and not any(x in path.lower() for x in DENIED)
+            and path != CONTEXT_FILE)
+
+
+def safe_path(root, name):
+    if not permitted(name):
+        raise ValueError('Checkpoint path is not allowed')
+    root = root.resolve()
+    p = root / name
+    if any(x.is_symlink() for x in [p, *p.parents] if x != root):
+        raise ValueError('Symlinks are not checkpointed')
+    if not p.resolve().is_relative_to(root):
+        raise ValueError('Path leaves workspace')
+    return p
+
+
+def contains_secret(text):
+    if re.search(r'(?:sk-ant-|sb_secret_|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY)', text):
+        return True
+    return any(v in text for k, v in os.environ.items()
+               if any(x in k for x in ('KEY', 'TOKEN', 'SECRET', 'PASSWORD')) and len(v) > 12)
+
+
+def file_hash(path):
+    h = hashlib.sha256()
+    with path.open('rb') as stream:
+        for data in iter(lambda: stream.read(65536), b''):
+            h.update(data)
+    return h.hexdigest()
+
+
+def output_paths(root):
+    for prefix in PREFIXES:
+        base = root / prefix
+        if not base.exists():
+            continue
+        if base.is_symlink():
+            raise ValueError('Symlink output directory')
+        for p in base.rglob('*'):
+            name = p.relative_to(root).as_posix()
+            if permitted(name) and p.is_file():
+                yield name, safe_path(root, name)
+
+
+def snapshot(root):
+    """Stream hashes only. Unchanged large files never consume checkpoint limits."""
+    return {name: file_hash(path) for name, path in output_paths(root)}
+
+
+def read_checkpoint(root, baseline=None, excluded=(), limits=None):
+    """Limits apply to the changed output of one task, not the repository."""
+    files, total = {}, 0
+    if limits is None:
+        raise ValueError('Checkpoint limits must come from Zeus settings')
+    file_max, total_max = limits
+    baseline = baseline or {}
+    for name, p in output_paths(root):
+        if name in excluded or file_hash(p) == baseline.get(name):
+            continue
+        if p.stat().st_size > file_max:
+            raise ValueError('Changed file too large for checkpoint')
+        data = p.read_bytes()
+        text = data.decode('utf-8')
+        if contains_secret(text):
+            raise ValueError('Sensitive content blocked from checkpoint')
+        total += len(data)
+        if total > total_max or len(files) >= MAX_FILES:
+            raise ValueError('Task checkpoint exceeds its size or file limit')
+        files[name] = text
+    return files
+
+
+def restore(root, rows, conflict=None, file_limit=None):
+    """Validate all rows first. Conflicting files are skipped; other files restore."""
+    plan, conflicts = [], []
+    if file_limit is None:
+        raise ValueError('Checkpoint file limit must come from Zeus settings')
+    for row in rows:
+        p = safe_path(root, row['path'])
+        text = row['content']
+        data = text.encode('utf-8')
+        if len(data) > file_limit or contains_secret(text):
+            raise ValueError('Unsafe saved checkpoint')
+        content_hash = digest(data)
+        if content_hash != row['content_sha']:
+            raise ValueError('Corrupt checkpoint')
+        current = file_hash(p) if p.exists() else None
+        if row.get('konflikt_at') or current not in (row['base_sha'], content_hash):
+            conflicts.append(row)
+        else:
+            plan.append((p, text))
+    for row in conflicts:
+        if conflict:
+            conflict(row)
+    for p, text in plan:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding='utf-8')
+    return {row['path'] for row in conflicts}
+
+
+def repo_context(root):
+    sha = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=root, capture_output=True,
+                         text=True, check=True, timeout=10).stdout.strip()
+    p = root / CONTEXT_FILE
+    if p.is_symlink() or not p.is_file() or any(x.is_symlink() for x in p.parents if x != root):
+        raise ValueError('Curated Zeus context is missing or unsafe')
+    data = p.read_text(encoding='utf-8')
+    if len(data) > MAX_CONTEXT or contains_secret(data):
+        raise ValueError('Curated context size/security check failed')
+    # SAMARBETE/LESSONS/history are deliberately not loaded into task prompts.
+    return sha, f'Zeus workspace only; GitHub Carneteg/Project-Zeus @ {sha}. Linux cloud.\n{data}'
+
+
+def tool_policy(root, name, args):
+    if name == 'run_shell':
+        return {'success': False, 'message': 'Shell is unavailable in the cloud review adapter.'}
+    if name not in ('read_file', 'write_file'):
+        return None
+    value = args.get('path', '')
+    try:
+        path = Path(value)
+        path = path if path.is_absolute() else root / path
+        if any(x.is_symlink() for x in [path, *path.parents] if x != root):
+            raise ValueError('symlink')
+        relative = path.resolve().relative_to(root.resolve()).as_posix()
+        shared_reads = {CONTEXT_FILE, 'worker_v1_2.py', 'desktop_agent_v1_2.py', 'safety_v2.py', 'browser_controller.py'}
+        if not permitted(relative) and not (name == 'read_file' and
+                (relative in shared_reads or relative.startswith('contracts/'))):
+            raise ValueError('scope')
+    except (ValueError, TypeError):
+        return {'success': False, 'message': 'File is outside this Zeus task workspace.'}
+    return None
+
+
+def validate_config():
+    # B5 is Claude's pending provider-to-switchboard migration, unchanged here.
+    required = ('SUPABASE_SERVICE_ROLE_KEY', 'ANTHROPIC_API_KEY', 'AGENT_MODEL_RESEARCH')
+    missing = [k for k in required if not os.environ.get(k, '').strip()]
+    if missing:
+        raise ValueError('Missing cloud settings: ' + ', '.join(missing))
+    if os.environ.get('GITHUB_REPOSITORY') != 'Carneteg/Project-Zeus' or os.environ.get('GITHUB_REF') != 'refs/heads/main':
+        raise ValueError('Cloud runner requires Zeus main branch')
+    if os.environ.get('SUPABASE_URL') != 'https://zxxxmxrhvhxpvgqebqhb.supabase.co':
+        raise ValueError('Wrong Supabase project')
+
+
+def preflight(root):
+    """No credentials, registration, claims, database writes or model calls."""
+    sha, context = repo_context(root)
+    for name in ('worker_v1_2.py', 'desktop_agent_v1_2.py', 'safety_v2.py', 'browser_controller.py'):
+        compile((root / name).read_text(encoding='utf-8'), name, 'exec')
+    print(json.dumps({'mode': 'preflight', 'commit': sha, 'context_chars': len(context),
+                      'executor_started': False, 'execution_approved': EXECUTION_APPROVED}))
+
+
+def other_executor_active(c):
+    rows = c.table('agent_workers').select('name,last_seen_at').eq('enabled', True).execute().data or []
+    for row in rows:
+        if row.get('name') == WORKER_NAME or not row.get('last_seen_at'):
+            continue
+        seen = datetime.fromisoformat(row['last_seen_at'].replace('Z', '+00:00'))
+        if (datetime.now(timezone.utc) - seen).total_seconds() < 120:
+            return True
+    return False
+
+
+def claim_blocked(exc):
+    text = str(exc).lower()
+    return 'en annan exekverare' in text or 'another executor' in text
+
+
+def saved_checkpoints(c):
+    rows, last = [], None
+    while True:
+        q = c.table('zeus_cloud_files').select('*').order('path').limit(100)
+        if last is not None:
+            q = q.gt('path', last)
+        page = q.execute().data or []
+        if not page:
+            return rows
+        if last is not None and page[-1]['path'] <= last:
+            raise ValueError('Invalid checkpoint pagination')
+        rows.extend(page)
+        last = page[-1]['path']
+        if len(page) < 100:
+            return rows
+
+
+def checkpoint_limits(c):
+    keys = ['moln.checkpoint_fil_max_kb', 'moln.checkpoint_totalt_max_kb']
+    rows = c.table('zeus_installningar').select('nyckel,varde').in_('nyckel', keys).execute().data or []
+    values = {r['nyckel']: r['varde'] for r in rows}
+    if any(not isinstance(values.get(k), int) or isinstance(values[k], bool) or values[k] < 1 for k in keys):
+        raise ValueError('Missing or invalid checkpoint settings (047)')
+    return values[keys[0]] * 1000, values[keys[1]] * 1000
+
+
+def run_once(w, c, root):
+    """Internal testable adapter; main() refuses to enter until review approval."""
+    if other_executor_active(c):
+        w.log_db_event(c, 'cloud_blocked_other_executor', {})
+        return 0
+    sha, context = repo_context(root)
+    row = w.register_worker(c, WORKER_NAME)
+    wid = row['id']
+    task, thread = None, None
+    stop = threading.Event()
+    try:
+        if not w.worker_enabled(c, wid):
+            return 0
+        c.table('agent_workers').update({'capabilities': ['board', 'nudge', 'cloud', 'github_context']}).eq('id', wid).execute()
+        limits = checkpoint_limits(c)
+        try:
+            task = w.claim_next_task(c, wid)
+        except Exception as exc:
+            if not claim_blocked(exc):
+                raise
+            w.log_db_event(c, 'cloud_blocked_other_executor', {'reason': 'database_lock'}, worker_id=wid)
+            return 0
+        if not task:
+            w.log_db_event(c, 'cloud_idle', {'commit': sha}, worker_id=wid)
+            return 0
+        # The claim is the only point where an earlier lost-lock alarm is cleared.
+        w._lock_lost.clear()
+        thread = w.start_heartbeat_thread(wid, stop_event=stop)
+        workspace = c.table('zeus_workspaces').select('id').eq('slug', 'zeus').execute().data or []
+        if not workspace or task.get('workspace_id') != workspace[0]['id']:
+            raise ValueError('Claimed task is outside Zeus')
+        saved = saved_checkpoints(c)
+        github_base = snapshot(root)
+
+        def conflict(row):
+            w.log_db_event(c, 'cloud_checkpoint_conflict', {
+                'path': row['path'], 'base_sha': row['base_sha'], 'content_sha': row['content_sha'],
+                'source_commit': row.get('source_commit'), 'requires_owner': True,
+            }, task_id=task['id'], worker_id=wid)
+            if row.get('content_sha'):
+                try:
+                    c.table('zeus_cloud_files').update({
+                        'konflikt_at': row.get('konflikt_at') or w.now_iso(),
+                        'konflikt': 'GitHub/checkpoint conflict; owner reconciliation required',
+                    }).eq('path', row['path']).eq('content_sha', row['content_sha']).execute()
+                except Exception:
+                    w.log_db_event(c, 'cloud_checkpoint_conflict_marker_failed',
+                                   {'path': row['path'], 'requires_owner': True}, task_id=task['id'], worker_id=wid)
+
+        excluded = restore(root, saved, conflict, file_limit=limits[0])
+        before_task = snapshot(root)
+        deadline = time.monotonic() + 1200
+
+        def with_context(goal, **kwargs):
+            original_abort = kwargs.get('abort_check')
+
+            def abort():
+                return (time.monotonic() >= deadline or w._lock_lost.is_set()
+                        or not w.worker_enabled(c, wid) or bool(original_abort and original_abort()))
+
+            kwargs['abort_check'] = abort
+            kwargs['tool_policy'] = lambda name, args: tool_policy(root, name, args)
+            return w.agent.run_agent(goal + '\n\n=== ZEUS CONTEXT ===\n' + context, **kwargs)
+
+        try:
+            w.run_task(c, wid, task, 180, runner=with_context)
+        except Exception:
+            # The worker owns all task status writes; do not overwrite a terminal result.
+            w.log_db_event(c, 'cloud_task_adapter_failed', {'requires_owner': True}, task_id=task['id'], worker_id=wid)
+            raise
+        try:
+            if w._lock_lost.is_set():
+                raise ValueError('Lock lost before checkpoint')
+            final = read_checkpoint(root, before_task, excluded, limits=limits)
+            deleted = set(before_task) - set(snapshot(root))
+            for path in deleted:
+                conflict({'path': path, 'base_sha': before_task[path], 'content_sha': None, 'source_commit': sha})
+            previous = {r['path']: r for r in saved}
+            rows = [{'path': name, 'content': text, 'content_sha': digest(text.encode('utf-8')),
+                     'base_sha': previous[name]['base_sha'] if name in previous else github_base.get(name),
+                     'source_commit': sha, 'updated_at': w.now_iso()}
+                    for name, text in final.items()]
+            if rows:
+                c.table('zeus_cloud_files').upsert(rows, on_conflict='path').execute()
+            w.log_db_event(c, 'cloud_checkpoint_saved', {'files': len(rows), 'commit': sha}, task_id=task['id'], worker_id=wid)
+        except Exception as exc:
+            w.log_db_event(c, 'cloud_checkpoint_failed', {'error_type': type(exc).__name__,
+                           'requires_owner': True, 'task_status_unchanged': True}, task_id=task['id'], worker_id=wid)
+        return 0
+    finally:
+        stop.set()
+        try:
+            if thread:
+                thread.join(timeout=15)
+                if thread.is_alive():
+                    # An in-flight renewal must not reacquire a lock after cleanup.
+                    c.table('agent_workers').update({'enabled': False}).eq('id', wid).execute()
+        finally:
+            w.release_lock(c, wid)
+            # Avoid blocking the PC for two minutes with a stale cloud heartbeat.
+            try:
+                c.table('agent_workers').update({'last_seen_at': '1970-01-01T00:00:00+00:00'}).eq('id', wid).execute()
+            finally:
+                w.log_db_event(c, 'cloud_run_finished', {'commit': sha}, task_id=task['id'] if task else None, worker_id=wid)
+
+
+def main():
+    if not EXECUTION_APPROVED:
+        print('Cloud execution disabled: a new Claude review is required; no tasks claimed.')
+        return 0
+    validate_config()
+    if (ROOT / '.env').exists():
+        raise ValueError('Cloud runtime must not load a local .env')
+    os.chdir(ROOT)
+    os.environ['ZEUS_AUTO_UPDATE'] = '0'
+    os.environ['WORKER_NAME'] = WORKER_NAME
+    import worker_v1_2 as w
+    return run_once(w, w.get_client(), ROOT)
+
+
+if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--preflight', action='store_true')
+    args = parser.parse_args()
+    if args.preflight:
+        preflight(ROOT)
+    else:
+        raise SystemExit(main())

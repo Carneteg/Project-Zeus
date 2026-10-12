@@ -22,6 +22,10 @@ jobs:
         run: python3 -m unittest tests.test_contracts -v
       - name: Alla Python-tester
         run: python3 -m unittest discover -s tests
+      - name: Molnadapterns regressionstester och preflight utan hemligheter
+        run: |
+          python3 -m unittest discover -s cloud -v
+          python3 cloud_runtime.py --preflight
 
   sites:
     name: Kommandobryggans klienttester
