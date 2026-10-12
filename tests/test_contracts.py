@@ -37,7 +37,7 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
-    "installningar.json": "8cab74fb70241d983deb6c04ac39c6f09c14874a92888260a439e2376b632534",
+    "installningar.json": "c6f657100e0ef72a2f1a770f7589c3100a33698520b73ccedc8d8687f587b977",
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
     "providers.json": "1b06fe640f7c58d8f154d9e76c5a673ec9b079aa480c5145f54c996ef0a966d4",

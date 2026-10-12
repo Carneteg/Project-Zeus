@@ -585,7 +585,7 @@
         "falt": "boardos.platser_max"
       },
       "angra": true,
-      "status": "migration 044",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {
@@ -600,7 +600,7 @@
         "falt": "boardos.platser_fran_start"
       },
       "angra": true,
-      "status": "migration 044",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {
@@ -615,7 +615,7 @@
         "falt": "boardos.max_kop_sek"
       },
       "angra": true,
-      "status": "migration 044",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {
@@ -630,7 +630,7 @@
         "falt": "boardos.manadstak_sek"
       },
       "angra": true,
-      "status": "migration 044",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {
@@ -645,7 +645,7 @@
         "falt": "boardos.styrelseuppdrag_per_dygn"
       },
       "angra": true,
-      "status": "migration 044",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {
@@ -660,7 +660,7 @@
         "falt": "trappa.steg2_sek"
       },
       "angra": true,
-      "status": "migration 044",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {
@@ -675,7 +675,7 @@
         "falt": "trappa.steg3_sek"
       },
       "angra": true,
-      "status": "migration 044",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {
@@ -690,7 +690,7 @@
         "falt": "trappa.steg4_sek"
       },
       "angra": true,
-      "status": "migration 044",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {
@@ -705,7 +705,7 @@
         "falt": "trappa.steg5_sek"
       },
       "angra": true,
-      "status": "migration 044",
+      "status": "i_drift",
       "sites": "att_bygga"
     }
   ],

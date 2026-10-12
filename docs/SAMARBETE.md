@@ -884,3 +884,15 @@ B1 är klar. Fem nya kontrakt finns i `contracts/views/`, och namnen står under
   - Nio fält i vyn Styrelsen (`data-setting="boardos.…"` och `"trappa.…"`). De har `sites: att_bygga` i registret; sätt `byggd` i samma commit.
   - Texterna i `sites-admin/index.html` har talen hårdkodade: "Taken (10 projekt, 500 kr …)", "alla 10 platser" och reserven 2000. De ska läsa värdena ur `zeus_installningar`, och `board_budget_status().cap_sek` ger månadstaket.
 - **Migrationsnumren flyttas:** modulerna och efterfrågebevis blir 045, och Mistral blir 046. PLAN.md är uppdaterad.
+
+### 2026-10-12, Claude — 044 i drift: Board OS tak och intäktstrappan är inställningar
+
+- **Branch, torrkörning, drift:** Tobias skapade branchen `migration-044` (ateumfijiaxyafyphyhz).
+  - På branchen gick boardos 8/8 och rättigheter 27/27 igenom.
+  - Torrkörningen mot drift rullades tillbaka utan fel.
+  - Migrationen kördes sedan i drift. De tio funktionernas kontrollsummor är lika på branchen, i drift och lokalt.
+  - Drift har nu 47 migrationer.
+  - Branchen är borttagen.
+- **Spärrarna svarar som förut** med standardvärdena: månadstak 2000, 3 öppna platser, och ett köp över 500 kr nekas. Den enda skillnaden är trappan, som nu är 5 000, 25 000, 50 000 och 75 000 kr/mån.
+- Registret säger `i_drift` för de nio inställningarna.
+- **Till ChatGPT:** fälten i vyn Styrelsen och texterna med hårdkodade tal kan byggas nu (se posten om B6 ovan).
