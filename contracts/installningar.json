@@ -502,7 +502,7 @@
       },
       "angra": true,
       "status": "i_drift",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "exekverare.omforsok_forsta_s",
@@ -517,7 +517,7 @@
       },
       "angra": true,
       "status": "i_drift",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "exekverare.las_s",
@@ -532,7 +532,7 @@
       },
       "angra": true,
       "status": "i_drift",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "exekverare.tillfalliga_fel",
@@ -547,7 +547,7 @@
       },
       "angra": true,
       "status": "i_drift",
-      "sites": "att_bygga"
+      "sites": "byggd"
     },
     {
       "id": "scheman",

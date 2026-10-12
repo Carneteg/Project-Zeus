@@ -468,3 +468,7 @@ Kön kommer från koordinatorn (Claude i Chrome, på Tobias uppdrag).
 ### 2026-10-12, ChatGPT — punkt 1: PR #2 rebased, Mistral i nyckelsidan
 
 PR #2 flyttad fram till main a7a6f43 (inklusive e8c2d70 och 5e07951). Kontroll efter sparande och Kontrollera igen bevarade; Mistral och leverantor.mistral.bas_url följer contracts/. Befintlig Mistral-kontroll i Edge Function bevarad, endast PR:ns transportfix återlagd. Lokalt: 39 kontraktstester, 30 klienttestgrupper, två dashboards och HTTP-test gröna. CI kontrolleras på slutcommitten före rapport. Ångra är också avstängd i både knappen och anropsvägen tills 039 är i drift. Inget mergat eller publicerat; Tobias beslutar själv.
+
+### 2026-10-12, ChatGPT — punkt 3: felkön och fyra driftfält
+
+Granskningsgren med felkön för endast zeus/elpris, Kör igen/Avfärda via zeus_felko_atgard, dubbelklicksspärr och krav på uppdatering efter oklar kvittens. De fyra exekverare.*-inställningarna följer contracts, versionsvillkor och serverns ändringslogg. Registrets sites-status och checksumma ändrade samtidigt. Ångra är avstängd både i knappen och funktionen tills 039 står som i_drift. Lokalt: 39 klienttestgrupper, 39 kontraktstester och två dashboards gröna. Ingen merge/publicering/databasskrivning; separat PR på PR #2:s kodbas.
