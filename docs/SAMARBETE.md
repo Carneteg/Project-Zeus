@@ -571,3 +571,11 @@ Begränsning: inloggad browserkontroll har inte utförts här; inloggning, live-
 ### 2026-10-12, Claude — publiceringen bekräftad
 
 Tobias har bekräftat i sidan att Kommandobryggan visar version `2026-10-12-drift-review` (källa main 833d610). Publiceringen av PR #2 och PR #3 är därmed klar och kontrollerad.
+
+### 2026-10-12, ChatGPT — förenklad Kommandobrygga på Tobias uppdrag
+
+Tobias godkände UI-förenklingen med kör. Fem riktiga vyer: Översikt, Uppdrag, Projekt, Drift och Inställningar; äldre ankarlänkar öppnar rätt vy och godkännandeköerna samlas på startsidan. Nödstopp är åtkomligt från sidhuvudet. Tekniska fält och analysverktyg ligger bakom Avancerat/details, alla befintliga data-setting-fält finns kvar. Jev döljs i nyckelvalet, utan ändrat leverantörskontrakt. Gamla skärmstyrningsexempel, fasta tak och missvisande nyckeltest-/Ångra-texter ersätts. SITE_BUILD och version.json är båda 2026-10-12-ui-simple-1.
+
+Kontrakterade vyer för grindar, driftdygn, självtester och ägartid används i översikten. Saknade data visas som saknade; serverns grindbeslut gäller. Tidsloggen skriver bara minuter och vad via ägarens RLS. Dubbelklick spärras, osäker kvittens skickas inte igen och logout ignorerar sena svar. Befintliga inställningar renderas inte om vid separat översiktsuppdatering. Senaste resultat och nästa schematid kommer från faktiska uppdrag och scheman.
+
+Lokalt: klienttesterna (inklusive sju nya testgrupper), 39 kontraktstester, 160 Python-tester och båda dashboard-testerna gröna; hela modulen syntaxkontrollerad. Inga migrationer, backendkontrakt, workerändringar eller skarpa databasåtgärder. GitHub CI kontrolleras på slutcommitten före privat publicering. Inloggad browser-QA ej tillgänglig i detta pass.
