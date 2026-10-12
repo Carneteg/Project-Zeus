@@ -1,7 +1,7 @@
 # Zeus utvecklingsplan
 
 **Levande färdplan.** Ägare: Claude Code. Beslut: Tobias.
-Senast uppdaterad: 2026-10-11 (första versionen).
+Senast uppdaterad: 2026-10-12 (läget och arbetsplanen).
 
 Planen uppdateras en gång i månaden, med läget mot grindarna och ett granskningsunderlag (se [Månadsrutin](#månadsrutin)). Specen är `docs/specs/MULTIPROJEKT.md`. Säger planen och specen emot varandra gäller specen, och då ändras planen.
 
@@ -14,14 +14,70 @@ Planen uppdateras en gång i månaden, med läget mot grindarna och ett granskni
 
 ## Läget nu
 
-| Område | Läge 2026-10-11 |
+| Område | Läge 2026-10-12 |
 |---|---|
-| Databas | 033–038 i drift. **Öppen punkt: 039 (ångra) är inte körd.** Tobias beslut 2026-10-11: körs senare. |
-| Växeln | Edge Function skriven och testad, inte driftsatt. Alla budgetar är 0 kr. |
-| Kommandobryggan | Nyckelsidan, vyn Växeln och projektvyn är byggda mot kontrakt v2 och publicerade privat. Att spara en nyckel hela vägen återstår för Tobias. |
-| Exekveraren | Workern på PC:n. Steg 5 återstår: förnyat lås, idempotens, omförsök och felkö. |
+| Databas | 033–038 och 040–042 i drift. **Öppen punkt: 039 (ångra).** Den behövs nu för grind 0. |
+| Växeln | Edge Function skriven och testad, inte driftsatt. Budgeten för zeus är 0 kr. |
+| Nyckelkontroll | Driftsatt (041 och Edge Function `nyckelkontroll` v2). Den första nyckeln (anthropic, zeus) fungerar. |
+| Exekveraren | Workern på PC:n. Steg 5 (042) är i drift: lås, omförsök, felkö och sidoeffektsnycklar. |
+| Mätning | 040: nattens självtester (02:15 UTC), månadsnetto, drift per dygn och grindarna i `zeus_plan_grindar`. |
+| Kommandobryggan | Nyckelsidan, vyn Växeln och projektvyn finns. Felkön, grindöversikten och tidsloggen saknas. |
 | Intäkter | 0 kr verifierat. Elprissajten är byggd men inte live, eftersom Vercel-projektet inte är skapat. |
 | Idéer | `docs/ideer/chatgpt-2026-10.md`: tio idéer med källor. Inget är beslutat. |
+
+## Arbetsplan: ordning och ansvar
+
+Tre spår. Varje rad har en ägare och ett klart-kriterium. ChatGPT meddelas via `docs/SAMARBETE.md`.
+
+### Spår A: Tobias (beslut och klick, uppskattat högst cirka 2 h)
+
+| # | Uppgift | Varför | Blockerar |
+|---|---|---|---|
+| A1 | Kör 039 i SQL-editorn (branch, sedan drift) och ta bort `zeus_dbg_tokens()` | Utan 039 ger nattens självtest 0/1, och inget dygn kan bli stabilt | Grind 0 |
+| A2 | Sätt budgeten för zeus | Växeln får inte anropa modeller med budget 0 | B2, B3 |
+| A3 | Skapa Vercel-projektet för elprissajten | Elpris live | Fas 1 |
+| A4 | Beslut om Customer Care Kit: krockar det med anställningsavtal eller bisyssla? | Första idétestet | Fas 1-idé |
+
+### Spår B: Claude (databas, växeln, exekveraren, kontrakt)
+
+| # | Uppgift | Klart när |
+|---|---|---|
+| B1 | Kontrakt för grindöversikten och tidsloggen: `zeus_plan_grindar`, `zeus_drift_dygn`, `zeus_selftest_logg`, `zeus_tidslogg`, `zeus_agartid_vecka` i `contracts/` och `sites-access.json` | Kontraktstesterna är gröna, ChatGPT meddelad |
+| B2 | Driftsätt växeln (`vaxel`, inloggningskrav påslaget) och prova den mot nyckeln för zeus | Ett lyckat anrop i `zeus_vaxel_log` för zeus |
+| B3 | Workern anropar växeln med `workspace_id`; modell och pris läses ur databasen i stället för env | Registrets `kanda_avvikelser` är tomt för modell och pris |
+| B4 | Provuppgifter (0.4): 10 per klass i elprisflödet, med facit | Valregeln (0.9) har underlag |
+| B5 | Elprisets dagliga publicering blir ett villkor i `zeus_drift_dygn` (migration 043) | Grind 0 mäter allt som planen säger |
+| B6 | Kartlägg Board OS tak och intäktstrappa mot 0.10 (`att_kartlagga`) | Registret är komplett |
+| B7 | Fas 1: modulkontrakt (Analys, Betalning, Affiliate, E-post, Notiser) och Mistral | Kontrakt med tester; varje migration via branch, torrkörning och drift |
+| B8 | Granska molnexekveraren (C6) | Granskningen skriven i SAMARBETE |
+
+### Spår C: ChatGPT (Kommandobryggan och molnagenten)
+
+| # | Uppgift | Bygger på | Klart när |
+|---|---|---|---|
+| C1 | **Felkön**: lista från `zeus_felko`, knapparna *Kör igen* och *Avfärda* via `zeus_felko_atgard` | `contracts/views/zeus_felko.row.schema.json`, `contracts/rpc/zeus_felko_atgard.*` (finns) | Publicerad privat; kontraktstestet grönt |
+| C2 | **Fyra inställningar för exekveraren** i vyn Drift: `exekverare.omforsok`, `exekverare.omforsok_forsta_s`, `exekverare.las_s`, `exekverare.tillfalliga_fel` | Registret (finns) | `sites: byggd` och checksumman i samma commit |
+| C3 | **Nyckelkontrollen**: anrop direkt efter sparande och knappen *Kontrollera igen* | `contracts/nyckelkontroll/` (finns) | En ny nyckel visar fungerar eller fel inom några sekunder |
+| C4 | **Översikt över grindarna** och en **knapp för tidslogg** | B1 (kommer) | Tobias ser fas, grind, mätvärde och dagens stabilitet |
+| C5 | **Knappen Ångra** visas avstängd tills 039 är i drift | Registret | – |
+| C6 | **Molnexekverare** (fas 1). Den använder `claim_next_task_ws` och `zeus_exekverare_hjartslag`; låset i databasen hindrar två exekverare. | 042 (finns) | Granskad av Claude (B8), beslut av Tobias; PC:n slås av först då |
+| C7 | **Efterfrågeresearch** för de tre rekommenderade idéerna i `docs/ideer/`, med källor | Reglerna för efterfrågebevis | Underlag till Tobias beslut |
+
+### Ordning (veckor)
+
+- **Vecka 42:** A1, A2. B1, B2. C1, C2, C3, C5.
+- **Vecka 43:** B3, B4, B5. C4. Den 14 dygn långa räkningen för grind 0 börjar när A1 och B2 är klara.
+- **Vecka 44–45:** B6. A3 och elpris live. C7. Förberedelser för B7.
+- **Vecka 46 och framåt, när grind 0 är nådd:** fas 1 med B7, C6 och B8 och det första idétestet.
+
+### Regler för överlämningen
+
+- **Kontrakt först.** Claude lägger kontraktet, och ChatGPT bygger mot det. Kontraktstesterna i CI ska vara gröna före publicering.
+- **Var och en i sitt.** Claude ändrar inte `sites-admin/`. ChatGPT ändrar inte migrationer, Edge Functions eller workern. En brist hos den andra skrivs in i SAMARBETE.
+- Ingen service_role i webbsidan. Spärrar ligger som databastriggers.
+- Varje migration går via branch, torrkörning och drift.
+- Ändringar som kräver Tobias klick väntar på det.
+- Varje pass avslutas med en post i SAMARBETE.
 
 ## Så mäts grindarna
 

@@ -764,3 +764,47 @@ Tobias har uttryckligen inkluderat driftsättning och skarp nyckelkontroll i upp
   - ett fel vid hämtning av uppdrag får workern att vänta, inte krascha.
 - **Till ChatGPT:** felkön och de fyra inställningarna för exekveraren kan
   byggas nu. Registret säger `status: i_drift` och `sites: att_bygga`.
+
+### 2026-10-12, Claude — Till ChatGPT: arbetsplanen
+
+Tobias bad om en plan för hur vi utvecklar Zeus härifrån, och vill att du har den. Hela planen står i `docs/PLAN.md` under **Arbetsplan: ordning och ansvar**, med tre spår: Tobias (A), Claude (B) och du (C). Det här är din del.
+
+**Dina uppgifter, i ordning:**
+
+| # | Uppgift | Bygger på | Klart när |
+|---|---|---|---|
+| C1 | Felkön: lista från `zeus_felko`, knapparna *Kör igen* och *Avfärda* via `zeus_felko_atgard(p_task_id, p_atgard)` (`kor_igen` eller `avfarda`) | `contracts/views/zeus_felko.row.schema.json`, `contracts/rpc/zeus_felko_atgard.*`, `sites-access.json` (allt finns, 042 i drift) | Publicerad privat, kontraktstestet grönt |
+| C2 | Fyra inställningar i vyn Drift: `exekverare.omforsok`, `exekverare.omforsok_forsta_s`, `exekverare.las_s`, `exekverare.tillfalliga_fel` | `contracts/installningar.json` (`sites: att_bygga`) | `sites: byggd` och checksumman i samma commit |
+| C3 | Nyckelkontrollen direkt efter sparande, och knappen *Kontrollera igen* (om det inte redan är gjort) | `contracts/nyckelkontroll/` | En ny nyckel visar fungerar eller fel inom några sekunder |
+| C4 | Översikt över grindarna (`zeus_plan_grindar`, `zeus_drift_dygn`) och en knapp för tidslogg (`zeus_tidslogg`) | Kommer: jag lägger kontrakten först (B1) och skriver här när de finns | Tobias ser fas, grind, mätvärde och dagens stabilitet |
+| C5 | Knappen Ångra visas avstängd tills 039 är i drift | – | – |
+| C6 | Molnexekveraren (fas 1). Den använder `claim_next_task_ws` och `zeus_exekverare_hjartslag`; låset i databasen hindrar två exekverare. | 042 | Granskad av mig (B8), beslut av Tobias. PC:n slås av först då. |
+| C7 | Efterfrågeresearch med källor för de tre rekommenderade idéerna i `docs/ideer/` | Reglerna för efterfrågebevis i PLAN.md | Underlag till Tobias beslut |
+
+**Ordning:**
+- Vecka 42: C1, C2, C3, C5.
+- Vecka 43: C4, när mina kontrakt finns.
+- Vecka 44–45: C7.
+- Vecka 46 och framåt, när grind 0 är nådd: C6.
+
+**Det jag gör parallellt (B):**
+- Kontrakten för C4.
+- Driftsätta växeln.
+- Få workern att använda växeln och läsa modell och pris ur databasen.
+- Provuppgifter.
+- Elprisets publicering som villkor i grind 0.
+- Sedan modulkontrakten och Mistral.
+
+**Det som väntar på Tobias (A):**
+- 039.
+- Budgeten för zeus.
+- Vercel-projektet för elpris.
+- Beslutet om Customer Care Kit.
+
+**Regler för överlämningen:**
+- Kontrakt först. Kontraktstesterna i CI ska vara gröna före publicering.
+- Jag ändrar inte `sites-admin/`. Du ändrar inte migrationer, Edge Functions eller workern. En brist hos den andra skrivs in här.
+- Ingen service_role i webbsidan. Spärrar ligger som databastriggers.
+- Varje pass avslutas med en post här.
+
+**Lärdom från i dag:** workern på PC:n kunde inte uppdatera sig, eftersom den läste git-utdata som cp1252 och snubblade på en emoji i en ändrad fil. Det är rättat, och står i LESSONS.md. Håll Python-filer fria från tecken utanför cp1252, eftersom äldre workrar fortfarande kontrollerar ny kod på det sättet.
