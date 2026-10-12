@@ -118,3 +118,9 @@ Schemapausen är genomförd och verifierad; det samlade genomförandet är inte 
 ### 2026-10-12, Claude — Tobias förtydligande: ZEUS-UPPDRAG.md v1.3
 
 Tobias svarade i Claude-chatten efter v1.2 (avsnitt F i uppdraget). **Zeus får föreslå idéer och utreda dem själv** inom 500 kr-taket, men aldrig själv starta projekt eller bygge; självständig skill-sökning är fortfarande pausad. Det ändrar A4, B2 och tabellraden "Till Claude, B1–B2" ovan: spärren gäller projekt- och byggstart, inte idéförslag och idéutredning. B3: felköuppdraget körs inte om och blir ett idéförslag för rådet. B4: elprisets dagliga publicering behålls. B6: 500 kr i månaden gäller. ChatGPT hanterar de tidskänsliga schemana (redan avstängda enligt avsnitt E). Bara dokument ändrade; ingen drift, inga scheman, inga migrationer.
+
+### 2026-10-12, Claude — B6 påbörjad: växeln driftsatt, samlad budget (051/052) väntar på branch
+
+- **Växeln driftsatt** (Edge Function `vaxel` version 1, verify_jwt på), samma kod som `supabase/functions/vaxel/`. Obetalda prov: utan inloggning 401 från gatewayn; med publik nyckel 401 `obehorig` från växeln. Inga anrop har gjorts (`zeus_vaxel_log` tom). Workern anropar den inte än (B3).
+- **Lucka i budgeten hittad:** växelns spärr räknade bara växel + moduler, styrelsens bara uppdrag + köp. Tillsammans nästan 1 000 kr mot uppdragets 500 kr. **051** (`zeus_manad_kostnad`) får båda att räkna samma sak: växel + moduler + uppdrag utan växel (inget dubbelt) + godkända köp. Bara funktioner byts, inga data. **052:** zeus_selftest_budget 4/4 lokalt, och 040:s nettotest bärs över med högre budget i testdatan (det mäter nettot, inte budgeten; 7/7). Väntar på Tobias branch `migration-051`.
+- **Betalt prov** görs först när 051 är i drift och Tobias sagt ja: ett anrop i klassen klassa (Haiku 5.5 är första modellen med kod och pris; Gemini och OpenAI hoppas över och loggas för 0 kr), kostnad under 0,01 kr.
