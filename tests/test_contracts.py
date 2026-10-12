@@ -215,6 +215,13 @@ class Nyckelkontrollen(unittest.TestCase):
             self.assertEqual(sorted(set(re.findall(r'Deno\.env\.get\("([A-Z_]+)"\)', src)) - allowed), [], f.name)
         self.assertEqual(load("sites-access.json")["functions"]["nyckelkontroll"], "nyckelkontroll/request.schema.json")
 
+    def test_browser_can_call_it(self):
+        """Kommandobryggan anropar från webbläsaren: förfrågan (OPTIONS) och CORS på varje svar."""
+        src = (NYCKELKONTROLL / "index.ts").read_text(encoding="utf-8")
+        self.assertIn('req.method === "OPTIONS"', src)
+        self.assertIn("...CORS", src)
+        self.assertIn("authorization, x-client-info, apikey, content-type", src)
+
     def test_status_values_match_the_database(self):
         sql = (MIGRATIONS / "041_nyckelkontroll.sql").read_text(encoding="utf-8")
         statuses = load("nyckelkontroll/response.schema.json")["properties"]["resultat"]["items"]["properties"]["status"]["enum"]

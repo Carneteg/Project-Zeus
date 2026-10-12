@@ -15,8 +15,17 @@ const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const TIMEOUT_MS = 15_000;
 
+// Kommandobryggan anropar från webbläsaren (supabase-js functions.invoke).
+// Inloggningen går i Authorization-huvudet, inte i cookies, så alla ursprung
+// kan tillåtas; behörigheten avgörs av JWT:n och databasen.
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
 const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 async function rpc(name: string, args: Record<string, unknown>, auth?: string): Promise<unknown> {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
@@ -34,6 +43,7 @@ async function rpc(name: string, args: Record<string, unknown>, auth?: string): 
 }
 
 Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json(405, { contract_version: CONTRACT_VERSION, fel: "bara POST" });
   let body: unknown = {};
   try { body = await req.json(); } catch { /* tom kropp = standard */ }
