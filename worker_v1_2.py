@@ -474,7 +474,8 @@ def _slugify(name):
 
 def make_board_ops(client, worker_id, task_id):
     """The board's own hands on the control plane. Every cap that matters
-    (10 projects, 500 kr, 2000 kr/month, 12 dispatches/day, no self-
+    (project slots, kr per purchase, kr per month, dispatches per day -
+    values in zeus_installningar, boardos.*, owner-only since 044 - no self-
     approval) lives in database triggers, so these functions do not need
     to police them — they surface the refusal to the model instead."""
 

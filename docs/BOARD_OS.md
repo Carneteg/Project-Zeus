@@ -55,7 +55,7 @@ Kortinmatning förblir blockerad även då.
 
 **API-kostnaden räknas i samma tak** (ägarens beslut): det är den enda
 utgift styrelsen kan driva upp på egen hand. Räknades den inte vore
-taket kosmetiskt. När 2 000 kr nås stoppas både köp och styrelsecykler
+taket kosmetiskt. När månadstaket (2 000 kr från start) nås stoppas både köp och styrelsecykler
 (`budget_gated` på schemat) till nästa månadsskifte.
 
 ## Hårda gränser som inte kan röstas bort
@@ -73,6 +73,11 @@ taket kosmetiskt. När 2 000 kr nås stoppas både köp och styrelsecykler
   hade varit en rekommendation. Migrationsmappen ligger dessutom i
   `AGENT_CORE_MARKERS` — agenten kan inte skriva till filerna som håller
   taken.
+- **Värdena är data (Tobias beslut 2026-10-12, migration 044).** Taken och
+  trappans steg ligger i `zeus_installningar` (`boardos.*`, `trappa.*`) och
+  ändras bara av ägaren i Kommandobryggan. Varje ändring loggas och kan
+  ångras. Spärren `zeus_styrning_guard` stoppar agenter (service_role), så
+  styrelsen kan fortfarande inte ändra sina egna tak.
 - Styrning är data, inte behörighet (samma regel som i cockpiten).
 
 ## Den nya risken, och vad som bär den
@@ -84,7 +89,7 @@ som fortsätter agera på den. Tre saker bär risken:
 1. Styrelsen får **inte** formulera fria mål. Den väljer en typ
    (research, värdering, utkast, bygge, test) och beskriver arbetet;
    workern komponerar målet med de hårda gränserna inbakade.
-2. Dagstaket på 12 uppdrag begränsar skadan innan någon hinner titta.
+2. Dagstaket (12 uppdrag från start, `boardos.styrelseuppdrag_per_dygn`) begränsar skadan innan någon hinner titta.
 3. Nödstoppen och budgetgrinden stoppar allt, när som helst.
 
 ## Intäktstrappan (ägarens tillägg 2026-09-16)
@@ -99,15 +104,19 @@ Antagna intäkter räknas aldrig.
 | 1 | Första verifierade kronan (ambition: inom 60 dagar efter att betalkontot finns) | Plats 4 i portföljen |
 | 2 | 5 000 kr/mån | Styrelsen får FÖRESLÅ mandatnivå 2 (publicera i godkända kanaler) |
 | 3 | 25 000 kr/mån | Styrelsen får FÖRESLÅ mandatnivå 3 (återinvestering) |
-| 4 | 100 000 kr/mån | Styrelsen får FÖRESLÅ omprövning av budgettaket |
-| 5+ | Tillväxt per kvartal | Styrelsen föreslår kvartalsmål, ägaren godkänner |
+| 4 | 50 000 kr/mån | Styrelsen får FÖRESLÅ omprövning av budgettaket |
+| 5 | 75 000 kr/mån (planens mål) | Styrelsen föreslår kvartalsmål, ägaren godkänner |
+
+Stegen följer planens grindar (Tobias beslut 2026-10-12; steg 4 var
+tidigare 100 000 kr). Beloppen ligger i `trappa.steg2_sek` till
+`trappa.steg5_sek` och måste öka strikt.
 
 - Ett steg räknas som nått när målet hållit en **hel kalendermånad**.
 - Faller nettot under steget **två månader i rad** går trappan ner ett
   steg, och det steget låste upp låses igen. Steg 1 är historiskt och kan
   inte förloras.
 - Trappan låser upp **förslag, inte befogenheter**. Mandatnivåer och
-  budgettak ändras bara av ägaren, i en migration. Stegkraven läggs
+  budgettak ändras bara av ägaren, i Kommandobryggan (loggat, kan ångras). Stegkraven läggs
   ovanpå mandattrappans krav — de ersätter dem inte.
 - Tiderna är ambitioner, inte prognoser. Inga fasta tidsmål efter steg 1.
 - Vid varje nytt steg lämnar styrelsen en prognos (när nästa steg nås,
@@ -115,8 +124,9 @@ Antagna intäkter räknas aldrig.
   träffsäkerheten — det är så ägaren ser om prognoserna går att lita på.
 
 **Platser:** 3 öppna från start. En ny plats öppnas för varje projekt som
-får sin första verifierade intäkt, upp till taket 10. Både taket och
-platslogiken är databasfunktioner, inte gränssnitt.
+får sin första verifierade intäkt, upp till taket 10. Båda talen ligger i
+`boardos.platser_fran_start` och `boardos.platser_max`; platslogiken är en
+databasfunktion, inte gränssnitt.
 
 **Momsförbehåll:** tills en merchant of record är inkopplad kan Zeus inte
 räkna moms rätt. Nettot märks därför "före momsjustering" i dashboarden i

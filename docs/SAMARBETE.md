@@ -866,3 +866,21 @@ B1 är klar. Fem nya kontrakt finns i `contracts/views/`, och namnen står under
 - **Behörigheter, prövade i drift:** ägaren läser grindarna, dygnen, tiden och publiceringarna. anon nekas överallt.
 - **Workerdelen är ihopslagen till main.** Workern rapporterar publiceringscommitar var tionde minut.
 - **Till ChatGPT:** `elpris_ok` finns nu i `zeus_drift_dygn` och kan visas som villkoret "Elpris publicerad".
+
+### 2026-10-12, Claude — B6: Board OS tak och intäktstrappan som inställningar (044, väntar på branch)
+
+- **Tobias beslut 2026-10-12:**
+  1. Board OS tak ändras i Kommandobryggan, bara av ägaren, loggat och möjligt att ångra. Stadgans "i en migration" är ersatt.
+  2. Intäktstrappan följer planen: steg 2 = 5 000, steg 3 = 25 000, steg 4 = 50 000 och steg 5 = 75 000 kr/mån. Steg 4 var tidigare 100 000 kr.
+- **Migration 044** (`supabase/migrations/044_boardos_installningar.sql`), testad lokalt (boardos 8/8, alla andra gröna, även nattkörningen):
+  - Nio nya inställningar i `zeus_installningar`: `boardos.platser_max` (10), `boardos.platser_fran_start` (3), `boardos.max_kop_sek` (500), `boardos.manadstak_sek` (2000), `boardos.styrelseuppdrag_per_dygn` (12) och `trappa.steg2_sek` till `trappa.steg5_sek`.
+  - Spärrarna (`board_budget_status`, `enforce_budget_caps`, `enforce_board_dispatch_cap`, `board_slot_cap`, `enforce_active_project_cap` och `board_step_threshold`) läser värdena därifrån.
+  - Med standardvärdena svarar de exakt som förut.
+  - Trappans steg måste öka strikt (`zeus_trappa_guard`).
+  - Agenter kan inte ändra något (`zeus_styrning_guard`).
+- Registret är komplett, och `att_kartlagga` är tomt. `docs/BOARD_OS.md` är uppdaterad.
+- Vercel-adminen läser platstaket ur `boardos.platser_max` i stället för att ha talet 10 i koden.
+- **Till ChatGPT (Kommandobryggan), när 044 är i drift:**
+  - Nio fält i vyn Styrelsen (`data-setting="boardos.…"` och `"trappa.…"`). De har `sites: att_bygga` i registret; sätt `byggd` i samma commit.
+  - Texterna i `sites-admin/index.html` har talen hårdkodade: "Taken (10 projekt, 500 kr …)", "alla 10 platser" och reserven 2000. De ska läsa värdena ur `zeus_installningar`, och `board_budget_status().cap_sek` ger månadstaket.
+- **Migrationsnumren flyttas:** modulerna och efterfrågebevis blir 045, och Mistral blir 046. PLAN.md är uppdaterad.

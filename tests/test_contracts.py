@@ -37,7 +37,7 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
-    "installningar.json": "ca679bc3ea848792f0c130e111a65364b5050ac1c6bc9917322fac024ef69e53",
+    "installningar.json": "8cab74fb70241d983deb6c04ac39c6f09c14874a92888260a439e2376b632534",
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
     "providers.json": "1b06fe640f7c58d8f154d9e76c5a673ec9b079aa480c5145f54c996ef0a966d4",
@@ -351,7 +351,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])

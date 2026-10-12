@@ -572,6 +572,141 @@
       "status": "i_drift",
       "sites": "byggd",
       "anmarkning": "Beslut fattas här; agenter lägger förslag. Ett beslut ångras med ett nytt beslut."
+    },
+    {
+      "id": "boardos.platser_max",
+      "omrade": "Board OS och intäktstrappan",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "boardos.platser_max"
+      },
+      "kommandobryggan": {
+        "vy": "Styrelsen",
+        "falt": "boardos.platser_max"
+      },
+      "angra": true,
+      "status": "migration 044",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "boardos.platser_fran_start",
+      "omrade": "Board OS och intäktstrappan",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "boardos.platser_fran_start"
+      },
+      "kommandobryggan": {
+        "vy": "Styrelsen",
+        "falt": "boardos.platser_fran_start"
+      },
+      "angra": true,
+      "status": "migration 044",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "boardos.max_kop_sek",
+      "omrade": "Board OS och intäktstrappan",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "boardos.max_kop_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Styrelsen",
+        "falt": "boardos.max_kop_sek"
+      },
+      "angra": true,
+      "status": "migration 044",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "boardos.manadstak_sek",
+      "omrade": "Board OS och intäktstrappan",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "boardos.manadstak_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Styrelsen",
+        "falt": "boardos.manadstak_sek"
+      },
+      "angra": true,
+      "status": "migration 044",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "boardos.styrelseuppdrag_per_dygn",
+      "omrade": "Board OS och intäktstrappan",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "boardos.styrelseuppdrag_per_dygn"
+      },
+      "kommandobryggan": {
+        "vy": "Styrelsen",
+        "falt": "boardos.styrelseuppdrag_per_dygn"
+      },
+      "angra": true,
+      "status": "migration 044",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "trappa.steg2_sek",
+      "omrade": "Board OS och intäktstrappan",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "trappa.steg2_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Styrelsen",
+        "falt": "trappa.steg2_sek"
+      },
+      "angra": true,
+      "status": "migration 044",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "trappa.steg3_sek",
+      "omrade": "Board OS och intäktstrappan",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "trappa.steg3_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Styrelsen",
+        "falt": "trappa.steg3_sek"
+      },
+      "angra": true,
+      "status": "migration 044",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "trappa.steg4_sek",
+      "omrade": "Board OS och intäktstrappan",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "trappa.steg4_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Styrelsen",
+        "falt": "trappa.steg4_sek"
+      },
+      "angra": true,
+      "status": "migration 044",
+      "sites": "att_bygga"
+    },
+    {
+      "id": "trappa.steg5_sek",
+      "omrade": "Board OS och intäktstrappan",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "trappa.steg5_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Styrelsen",
+        "falt": "trappa.steg5_sek"
+      },
+      "angra": true,
+      "status": "migration 044",
+      "sites": "att_bygga"
     }
   ],
   "ej_styrande_kolumner": {
@@ -635,12 +770,7 @@
       "orsak": "Pausat enligt spec 0.2 tills den tunna versionen fungerat i 14 dagar."
     }
   ],
-  "att_kartlagga": [
-    {
-      "vad": "Board OS tak, intäktstrappa och budgetgrindar (migration 025–028)",
-      "plan": "Kartläggs mot 0.10 i nästa pass; ligger redan som data och triggers i databasen."
-    }
-  ],
+  "att_kartlagga": [],
   "kanda_avvikelser": [
     {
       "var": "worker_v1_2.py",

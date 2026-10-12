@@ -168,7 +168,7 @@
       </div>
     </div>
 
-    <p class="muted" style="margin-top:12px">Styrelsen startar, pausar och dödar projekt själv och delar ut uppdrag till Zeus. Den kan aldrig godkänna sin egen begäran, spendera pengar, publicera eller binda dig — det ligger i kön ovan. Obesvarat är aldrig godkänt. Taken (10 projekt, 500 kr per köp, 2 000 kr per månad, 12 uppdrag per dag) ligger som databasspärrar som styrelsen inte kommer åt.</p>
+    <p class="muted" style="margin-top:12px">Styrelsen startar, pausar och dödar projekt själv och delar ut uppdrag till Zeus. Den kan aldrig godkänna sin egen begäran, spendera pengar, publicera eller binda dig — det ligger i kön ovan. Obesvarat är aldrig godkänt. Taken (platser, belopp per köp, månadstak och uppdrag per dag) ligger som databasspärrar som styrelsen inte kommer åt; bara du ändrar dem, i Kommandobryggan.</p>
   </div>
 
   <div class="card" id="card-workers">
@@ -484,10 +484,10 @@ function trafficLight(p) {
   return { cls: "green", dot: "🟢", text: `${left} dagar kvar till deadline` };
 }
 
-let PF = { projects: [], requests: [], revenue: [], ledger: [], tasks: [], decisions: [], phaseLog: [], ideas: [], budget: null, ladder: null, slotCap: 3, ladderForecast: null };
+let PF = { projects: [], requests: [], revenue: [], ledger: [], tasks: [], decisions: [], phaseLog: [], ideas: [], budget: null, ladder: null, slotCap: 3, slotMax: 10, ladderForecast: null };
 
 async function loadPortfolio() {
-  const [projects, requests, revenue, ledger, tasks, decisions, phaseLog, ideas, budget, ladder, slotCap, ladderFc] = await Promise.all([
+  const [projects, requests, revenue, ledger, tasks, decisions, phaseLog, ideas, budget, ladder, slotCap, ladderFc, slotMax] = await Promise.all([
     sb.from("board_projects").select("*").order("created_at", { ascending: false }),
     sb.from("board_requests").select("*").order("created_at", { ascending: false }).limit(60),
     sb.from("board_revenue").select("*").limit(500),
@@ -500,6 +500,7 @@ async function loadPortfolio() {
     sb.rpc("board_ladder_status"),
     sb.rpc("board_slot_cap"),
     sb.from("board_ladder_forecast").select("*").order("created_at", { ascending: false }).limit(5),
+    sb.from("zeus_installningar").select("varde").eq("nyckel", "boardos.platser_max"),
   ]);
   PF = {
     projects: projects.data || [], requests: requests.data || [],
@@ -509,6 +510,7 @@ async function loadPortfolio() {
     budget: (budget.data && budget.data[0]) || null,
     ladder: (ladder.data && ladder.data[0]) || null,
     slotCap: typeof slotCap.data === "number" ? slotCap.data : 3,
+    slotMax: Number(slotMax.data && slotMax.data[0] && slotMax.data[0].varde) || 10,
     ladderForecast: (ladderFc.data && ladderFc.data[0]) || null,
   };
   renderSummary(); renderQueue(); renderProjects(); renderFunnel(); renderAccuracy();
@@ -585,6 +587,7 @@ function renderSummary() {
   const pct = Math.min(100, Math.round(100 * used / cap));
   const net = vT - cT;
   const slotCap = PF.slotCap || 3;
+  const slotMax = PF.slotMax || 10;
   el.innerHTML = renderLadder() + `
     <div class="row" style="gap:18px; flex-wrap:wrap; align-items:flex-start">
       <div><div class="muted" style="font-size:12px">Verifierad intäkt</div><b style="font-size:18px">${kr(vT)}</b>
@@ -592,7 +595,7 @@ function renderSummary() {
       <div><div class="muted" style="font-size:12px">Kostnad</div><b style="font-size:18px">${kr(cT)}</b></div>
       <div><div class="muted" style="font-size:12px">Netto</div><b style="font-size:18px; color:${net >= 0 ? "var(--green)" : "var(--red)"}">${kr(net)}</b></div>
       <div><div class="muted" style="font-size:12px">Aktiva projekt</div><b style="font-size:18px">${active} / ${slotCap}</b>
-        <div class="muted" style="font-size:12px">${slotCap < 10 ? `${10 - slotCap} platser låsta — en öppnas per projekt med första verifierade intäkten` : "alla 10 platser öppna"}</div></div>
+        <div class="muted" style="font-size:12px">${slotCap < slotMax ? `${slotMax - slotCap} platser låsta — en öppnas per projekt med första verifierade intäkten` : `alla ${slotMax} platser öppna`}</div></div>
     </div>
     <div style="margin-top:12px">
       <div class="muted" style="font-size:12px">Budget denna månad: ${kr(used)} av ${kr(cap)}${b && b.blocked ? " — <b style='color:var(--red)'>TAKET NÅTT, allt stoppat till nästa månad</b>" : ""}</div>
@@ -752,10 +755,11 @@ function renderFunnel() {
   const el = $("pfFunnel");
   const ideas = PF.ideas.filter(i => i.status === "tratten");
   const active = PF.projects.filter(p => p.status === "aktiv").length;
+  const slotMax = PF.slotMax || 10;
   if (!ideas.length) { el.innerHTML = `<span class="muted">Tratten är tom.</span>`; return; }
-  el.innerHTML = `<div class="muted" style="font-size:13px; margin-bottom:8px">${active >= 10
-    ? "Alla 10 platser är upptagna — inget i tratten kan starta förrän ett projekt pausas eller dödas."
-    : `${10 - active} ledig(a) plats(er). Tratten startar inget själv förbi taket.`}</div>`
+  el.innerHTML = `<div class="muted" style="font-size:13px; margin-bottom:8px">${active >= slotMax
+    ? `Alla ${slotMax} platser är upptagna — inget i tratten kan starta förrän ett projekt pausas eller dödas.`
+    : `${slotMax - active} ledig(a) plats(er). Tratten startar inget själv förbi taket.`}</div>`
     + ideas.map(i => `<div style="border-top:1px solid var(--border); padding:8px 0; font-size:13px">
       <b>${esc(i.name)}</b> ${i.score != null ? `<span class="chip st-pending">${i.score}</span>` : ""}
       ${i.effort ? `<span class="muted">· effort ${esc(i.effort)}</span>` : ""}
