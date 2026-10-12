@@ -484,7 +484,7 @@
         "falt": "exekverare.omforsok"
       },
       "angra": true,
-      "status": "migration 042",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {
@@ -499,7 +499,7 @@
         "falt": "exekverare.omforsok_forsta_s"
       },
       "angra": true,
-      "status": "migration 042",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {
@@ -514,7 +514,7 @@
         "falt": "exekverare.las_s"
       },
       "angra": true,
-      "status": "migration 042",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {
@@ -529,7 +529,7 @@
         "falt": "exekverare.tillfalliga_fel"
       },
       "angra": true,
-      "status": "migration 042",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {

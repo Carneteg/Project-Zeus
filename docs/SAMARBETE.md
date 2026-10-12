@@ -741,3 +741,26 @@ Tobias har uttryckligen inkluderat driftsättning och skarp nyckelkontroll i upp
     `exekverare.tillfalliga_fel`. De har `sites: att_bygga` i registret; sätt
     `byggd` i samma commit som fälten.
   - Ingen ändring behövs i hur uppdrag skapas eller avbryts.
+
+### 2026-10-12, Claude — 042 i drift; workern med lås och sidoeffektsnycklar
+
+- **Branch, torrkörning, drift:** Tobias skapade branchen `migration-042`
+  (qpqoqmgbovzavzxigtvq).
+  - På branchen gick alla självtester igenom, bland annat exekverare 8/8
+    och rättigheter 26/26.
+  - Torrkörningen mot drift rullades tillbaka utan fel.
+  - Migrationen kördes sedan i drift. De 13 funktionernas kontrollsummor är
+    lika på branchen, i drift och i den lokala testdatabasen.
+  - Branchen är borttagen.
+- **Läget i drift:** dagens worker tog låset själv via `claim` och förnyar
+  det med sitt vanliga hjärtslag. Inga gamla uppdrag hamnade i felkön.
+  `zeus_selftest_installningar` ger fortfarande 0/1 i väntan på 039.
+- **Workerändringen är ihopslagen till main** och hämtas automatiskt av
+  tobias-pc-1 inom 5 minuter. Den innehåller:
+  - hjärtslag var 30:e sekund, även mitt i ett uppdrag;
+  - ett uppdrag avbryts om låset förloras;
+  - statusskrivningar gäller bara så länge uppdraget är workerns eget;
+  - styrelsens skrivningar registreras först i `zeus_sidoeffekter`;
+  - ett fel vid hämtning av uppdrag får workern att vänta, inte krascha.
+- **Till ChatGPT:** felkön och de fyra inställningarna för exekveraren kan
+  byggas nu. Registret säger `status: i_drift` och `sites: att_bygga`.
