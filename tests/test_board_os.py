@@ -84,8 +84,24 @@ class FakeDB:
         self.log = []
     def table(self, name): return Q(self, name)
     def rpc(self, name, args):
+        if name.startswith("zeus_sidoeffekt_"):
+            return types.SimpleNamespace(execute=lambda: Res(self.side_effect(name, args)))
         return types.SimpleNamespace(execute=lambda: Res([{"api_sek": 120.5, "purchases_sek": 0, "total_sek": 120.5,
                      "cap_sek": 2000, "remaining_sek": 1879.5, "blocked": False}]))
+    def side_effect(self, name, args):
+        """Mimics zeus_sidoeffekt_borja/klar/slapp (migration 042)."""
+        store = self.rows.setdefault("zeus_sidoeffekter", {})
+        key = args["p_nyckel"]
+        if name == "zeus_sidoeffekt_borja":
+            if key not in store:
+                store[key] = {"status": "påbörjad", "resultat": None}
+                return {"forsta": True}
+            return {"forsta": False, **store[key]}
+        if name == "zeus_sidoeffekt_klar":
+            store[key] = {"status": "klar", "resultat": args.get("p_resultat")}
+        if name == "zeus_sidoeffekt_slapp" and store.get(key, {}).get("status") == "påbörjad":
+            del store[key]
+        return None
     def check(self, table, row):
         if table == "board_revenue" and row.get("kind") == "verifierad":
             if not (row.get("source") or "").strip():
@@ -314,12 +330,72 @@ class InterruptedTaskRecovery(unittest.TestCase):
         self.assertEqual(self.rows()["t1"]["status"], "failed")
 
 
+class SideEffectsOnce(unittest.TestCase):
+    """Spec 0.7: a retried task must not repeat its side effects."""
+    def setUp(self):
+        self.db = FakeDB()
+        self.db.rows["board_projects"] = [{"id": "p1", "name": "Elpris", "status": "aktiv"}]
+    def ops(self, task="t1"):
+        return worker.make_board_ops(self.db, "w1", task)
+    def dispatches(self):
+        return [r for r in self.db.rows.get("agent_tasks", []) if r.get("source") == "board"]
+
+    def test_same_dispatch_in_a_retry_is_not_queued_twice(self):
+        args = {"project_id": "p1", "goal_type": "research",
+                "instruction": "Jämför tre elprisappar och deras intäktsmodeller"}
+        first = self.ops()["board_dispatch"](args)
+        again = self.ops()["board_dispatch"](args)   # same task id: a retry
+        self.assertTrue(first["success"])
+        self.assertTrue(again["success"])
+        self.assertTrue(again.get("redan_utfort"))
+        self.assertEqual(len(self.dispatches()), 1)
+
+    def test_another_task_may_do_the_same_thing(self):
+        args = {"project_id": "p1", "goal_type": "research",
+                "instruction": "Jämför tre elprisappar och deras intäktsmodeller"}
+        self.ops("t1")["board_dispatch"](args)
+        self.ops("t2")["board_dispatch"](args)
+        self.assertEqual(len(self.dispatches()), 2)
+
+    def test_a_refusal_releases_the_key(self):
+        bad = {"project_id": "p1", "kind": "verifierad", "amount_sek": 10, "source": ""}
+        self.assertFalse(self.ops()["board_revenue"](bad)["success"])
+        self.assertEqual(self.db.rows.get("zeus_sidoeffekter"), {})
+
+    def test_an_unclear_earlier_attempt_is_not_repeated(self):
+        args = {"decision": "WAIT", "votes": {}, "chairman": "x"}
+        key = worker.side_effect_key("t1", "board_decision", args)
+        self.db.rows["zeus_sidoeffekter"] = {key: {"status": "påbörjad", "resultat": None}}
+        out = self.ops()["board_decision"](args)
+        self.assertFalse(out["success"])
+        self.assertIn("oklart", out["message"])
+        self.assertEqual(self.db.rows.get("board_decisions", []), [])
+
+
+class LockLost(unittest.TestCase):
+    def tearDown(self):
+        worker._lock_lost.clear()
+    def test_a_lost_lock_stops_the_run_between_steps(self):
+        db = FakeDB()
+        db.rows["agent_workers"] = [{"id": "w1", "enabled": True}]
+        db.rows["agent_tasks"] = [{"id": "t1", "status": "running"}]
+        check = worker.make_abort_check(db, "w1", "t1")
+        self.assertFalse(check())
+        worker._lock_lost.set()
+        self.assertTrue(check())
+    def test_a_taken_over_task_is_not_overwritten(self):
+        db = FakeDB()
+        db.rows["agent_tasks"] = [{"id": "t1", "status": "running", "claimed_by": "w2"}]
+        worker.set_task_status(db, "t1", {"status": "cancelled"}, owner="w1")
+        self.assertEqual(db.rows["agent_tasks"][0]["status"], "running")
+
+
 class RunTaskEndToEnd(unittest.TestCase):
     """Drives the real run_task with a stubbed agent, so a NameError or
     any other bug in the task path shows up here and not on the owner's PC."""
     def setUp(self):
         self.db = FakeDB()
-        self.db.rows["agent_tasks"] = [{"id": "t1", "status": "claimed"}]
+        self.db.rows["agent_tasks"] = [{"id": "t1", "status": "claimed", "claimed_by": "w1"}]
         self._run, self._sync, self._log = (agent.run_agent,
                                             worker.sync_reports, worker.log_db_event)
         worker.sync_reports = lambda *a, **k: None

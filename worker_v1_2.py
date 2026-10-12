@@ -26,8 +26,10 @@ Config (env vars only):
 
 import json
 import os
+import hashlib
 import random
 import sys
+import threading
 import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -89,6 +91,7 @@ import desktop_agent_v1_2 as agent
 POLL_MIN_SECONDS = 3.0
 POLL_MAX_SECONDS = 5.0
 DISABLED_IDLE_SECONDS = 10.0
+HEARTBEAT_SECONDS = 30.0
 APPROVAL_POLL_SECONDS = 3.0
 
 DEFAULT_WORKER_NAME = "tobias-pc-1"
@@ -262,6 +265,50 @@ def claim_next_task(client, worker_id):
     return result.data[0] if result.data else None
 
 
+# Exekverarens lås (spec 0.7, migration 042). Låset ligger i databasen och
+# förnyas av hjärtslag var 30:e sekund, även mitt i ett uppdrag. Svarar
+# databasen att en annan exekverare har låset avbryts det pågående uppdraget
+# mellan två steg, så att två exekverare aldrig kör samma kö.
+_lock_lost = threading.Event()
+
+
+def heartbeat_lock(client, worker_id):
+    """Hjärtslag som också tar eller förnyar låset. Falskt = inget lås."""
+    result = client.rpc(
+        "zeus_exekverare_hjartslag", {"p_worker_id": worker_id}
+    ).execute()
+    return result.data is True
+
+
+def start_heartbeat_thread(worker_id):
+    """Egen klient i en egen tråd, så att hjärtslagen går även när
+    huvudtråden kör ett långt uppdrag. Ett missat slag täcks av lånet."""
+    client = create_client(os.environ.get("SUPABASE_URL", "").strip(),
+                           os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip())
+
+    def beat():
+        while True:
+            try:
+                if heartbeat_lock(client, worker_id):
+                    _lock_lost.clear()
+                elif not _lock_lost.is_set():
+                    _lock_lost.set()
+                    print("[varning] Exekverarens lås hålls av någon annan "
+                          "eller nödstoppet är på; pågående uppdrag avbryts.")
+            except Exception:
+                pass
+            time.sleep(HEARTBEAT_SECONDS)
+
+    threading.Thread(target=beat, name="zeus-hjartslag", daemon=True).start()
+
+
+def release_lock(client, worker_id):
+    try:
+        client.rpc("zeus_exekverare_las_slapp", {"p_worker_id": worker_id}).execute()
+    except Exception:
+        pass
+
+
 INTERRUPTED_MARK = "[avbrutet av omstart]"
 
 
@@ -294,14 +341,19 @@ def recover_interrupted_tasks(client, worker_id):
               + ("körs om." if fields["status"] == "pending" else "markerat som misslyckat."))
 
 
-def set_task_status(client, task_id, fields):
+def set_task_status(client, task_id, fields, owner=None):
     # Status writes are the one DB call that must not die on a network
     # hiccup — a lost update strands a task in the wrong state. Three
     # attempts with short backoff; the last error propagates.
+    # owner: write only while this worker still holds the task. If the lock
+    # was lost and another executor took the task over, nothing is written.
     last_err = None
     for attempt in range(3):
         try:
-            client.table("agent_tasks").update(fields).eq("id", task_id).execute()
+            q = client.table("agent_tasks").update(fields).eq("id", task_id)
+            if owner is not None:
+                q = q.eq("claimed_by", owner)
+            q.execute()
             return
         except Exception as e:
             last_err = e
@@ -313,6 +365,8 @@ def make_abort_check(client, worker_id, task_id):
     """Stop the run if the kill switch goes off or the task is cancelled."""
     def abort_check():
         try:
+            if _lock_lost.is_set():
+                return True
             if not worker_enabled(client, worker_id):
                 return True
             status = read_task_status(client, task_id)
@@ -684,8 +738,7 @@ def make_board_ops(client, worker_id, task_id):
                                 "bankexport.")}
         return {"success": True, "message": "Intäkten bokförd i dashboarden."}
 
-    return {
-        "board_state": board_state,
+    ops = {
         "board_project": board_project,
         "board_decision": board_decision,
         "board_request": board_request,
@@ -694,6 +747,60 @@ def make_board_ops(client, worker_id, task_id):
         "board_revenue": board_revenue,
         "board_forecast": board_forecast,
     }
+    return {"board_state": board_state,
+            **{name: idempotent(client, task_id, name, fn) for name, fn in ops.items()}}
+
+
+def side_effect_key(task_id, name, args):
+    """Samma uppdrag, samma verktyg, samma argument = samma sidoeffekt."""
+    raw = json.dumps([task_id, name, args], sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def idempotent(client, task_id, name, fn):
+    """Spec 0.7: varje sidoeffekt har en idempotensnyckel och utförs bara en
+    gång, även när uppdraget körs igen efter ett fel. Nyckeln registreras i
+    databasen (zeus_sidoeffekter) innan sidoeffekten utförs."""
+    def run(args):
+        key = side_effect_key(task_id, name, args)
+        try:
+            state = client.rpc("zeus_sidoeffekt_borja", {
+                "p_nyckel": key, "p_task_id": task_id, "p_typ": name,
+            }).execute().data or {}
+        except Exception as e:
+            return {"success": False,
+                    "message": f"Kunde inte registrera steget, inget utfördes: {e}"}
+        if not state.get("forsta"):
+            if state.get("status") == "klar":
+                earlier = (state.get("resultat") or {}).get("message", "")
+                return {"success": True, "redan_utfort": True,
+                        "message": ("Redan utfört i ett tidigare försök av det här "
+                                    "uppdraget, görs inte igen. " + earlier).strip()}
+            return {"success": False,
+                    "message": ("Steget påbörjades i ett tidigare försök och det är "
+                                "oklart om det blev klart. Det görs inte om "
+                                "automatiskt; kontrollera läget med board_state.")}
+        try:
+            out = fn(args)
+        except Exception:
+            _release_side_effect(client, key)
+            raise
+        if out.get("success"):
+            try:
+                client.rpc("zeus_sidoeffekt_klar", {"p_nyckel": key, "p_resultat": out}).execute()
+            except Exception as e:
+                print(f"[warn] sidoeffekten utfördes men kunde inte markeras klar: {e}")
+        else:
+            _release_side_effect(client, key)  # nekad: inget hände, får göras om
+        return out
+    return run
+
+
+def _release_side_effect(client, key):
+    try:
+        client.rpc("zeus_sidoeffekt_slapp", {"p_nyckel": key}).execute()
+    except Exception as e:
+        print(f"[warn] kunde inte släppa sidoeffektens nyckel: {e}")
 
 
 def make_approval_handler(client, worker_id, task_id, timeout_seconds):
@@ -990,7 +1097,7 @@ def run_task(client, worker_id, task, timeout_seconds):
 
     set_task_status(client, task_id, {
         "status": "running", "started_at": now_iso()
-    })
+    }, owner=worker_id)
     log_db_event(
         client, "task_started", {"goal": goal},
         task_id=task_id, worker_id=worker_id
@@ -1034,7 +1141,7 @@ def run_task(client, worker_id, task, timeout_seconds):
             "result": outcome.get("summary"),
             "completed_at": now_iso(),
             **usage_fields(run_model),
-        })
+        }, owner=worker_id)
         log_db_event(
             client, "task_finished",
             {"status": final_status, "agent_status": outcome["status"]},
@@ -1046,7 +1153,7 @@ def run_task(client, worker_id, task, timeout_seconds):
         set_task_status(client, task_id, {
             "status": "failed", "error": str(e), "completed_at": now_iso(),
             **usage_fields(run_model),
-        })
+        }, owner=worker_id)
         log_db_event(
             client, "task_failed", {"error": str(e)},
             task_id=task_id, worker_id=worker_id
@@ -1181,6 +1288,8 @@ def main():
     except Exception as e:
         print(f"[warn] could not recover interrupted tasks: {e}")
 
+    start_heartbeat_thread(worker_id)
+
     # Sync ALL report-dir markdown at startup (since_ts=0), so files that
     # arrived via git pull (TODO, blueprints) reach the admin too — not
     # only files written during a task.
@@ -1233,9 +1342,19 @@ def main():
                 )
 
             check_code_update(client, worker_id)
-            task = claim_next_task(client, worker_id)
+            try:
+                task = claim_next_task(client, worker_id)
+            except Exception as e:
+                # En annan exekverare håller låset, eller nätet hickar: vänta
+                # och försök igen i stället för att krascha och startas om.
+                print(f"[warn] kunde inte hämta uppdrag: {e}")
+                log_db_event(client, "claim_failed", {"fel": str(e)[:300]},
+                             worker_id=worker_id)
+                time.sleep(HEARTBEAT_SECONDS)
+                continue
 
             if task is not None:
+                _lock_lost.clear()  # claim tar låset; ett gammalt larm gäller inte
                 # A bug in the task path must fail that task, never the
                 # worker: a crash here left a task 'running' forever and
                 # restarted the worker in a loop (2026-10-11).
@@ -1247,7 +1366,7 @@ def main():
                         set_task_status(client, task["id"], {
                             "status": "failed", "completed_at": now_iso(),
                             "error": f"Internt fel i workern: {e}",
-                        })
+                        }, owner=worker_id)
                         log_db_event(client, "task_failed", {"error": str(e)},
                                      task_id=task["id"], worker_id=worker_id)
                     except Exception as e2:
@@ -1258,6 +1377,7 @@ def main():
 
     except KeyboardInterrupt:
         print("\nStopped by user.")
+        release_lock(client, worker_id)
         log_db_event(client, "worker_stopped", {}, worker_id=worker_id)
 
 
