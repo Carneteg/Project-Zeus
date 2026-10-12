@@ -240,3 +240,132 @@ export function callerRole(authHeader: string | null): string | null {
     return null;
   }
 }
+
+// ================================================================ OpenAI-formatet (Mistral)
+
+// Kontraktets anrop och svar har Anthropics format (contracts/vaxel/). En
+// leverantör med api openai_chat får anropet översatt hit och svaret
+// tillbaka, så att exekveraren alltid ser samma format. Det som inte går att
+// översätta (bilder, serververktyg, output_config) gör att modellen hoppas
+// över med en orsak; det blir inte bättre av att skickas ändå.
+
+/** Standardadressen för leverantörer i OpenAI-format. Mistral följer
+ *  inställningen leverantor.mistral.bas_url (EU-endpointen, ADR-001). */
+export const OPENAI_BAS: Record<string, string> = { mistral: "https://api.eu.mistral.ai/v1" };
+
+type Block = Record<string, unknown>;
+const blocks = (c: unknown): Block[] =>
+  typeof c === "string" ? [{ type: "text", text: c }] : Array.isArray(c) ? c as Block[] : [];
+
+/** Mistral kräver verktygsanrops-id på 9 tecken (a-z, A-Z, 0-9). Andra id:n
+ *  (t.ex. toolu_… från Claude) byts mot ett fast avtryck av id:t. */
+export function verktygsId(id: string): string {
+  if (/^[A-Za-z0-9]{9}$/.test(id)) return id;
+  let h = 2166136261;
+  for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  let h2 = h ^ 0x9e3779b9;
+  for (const ch of id) h2 = Math.imul(h2 ^ ch.charCodeAt(0), 2246822519) >>> 0;
+  return (h.toString(36) + h2.toString(36) + "000000000").slice(0, 9);
+}
+
+const textOf = (c: unknown): string | null => {
+  const parts: string[] = [];
+  for (const b of blocks(c)) {
+    if (b.type !== "text") return null;
+    parts.push(String(b.text ?? ""));
+  }
+  return parts.join("\n");
+};
+
+/** Kontraktets request till en kropp för POST {bas}/chat/completions, eller
+ *  en orsak att hoppa över modellen. */
+export function toOpenAIChat(request: Record<string, unknown>, model: string):
+  { body: Record<string, unknown> } | { orsak: string } {
+  if ("output_config" in request) return { orsak: "output_config stöds inte i OpenAI-formatet" };
+  const messages: Record<string, unknown>[] = [];
+  if (request.system !== undefined) {
+    const s = textOf(request.system);
+    if (s === null) return { orsak: "systemprompten innehåller annat än text" };
+    if (s) messages.push({ role: "system", content: s });
+  }
+  for (const m of request.messages as { role: string; content: unknown }[]) {
+    const texts: string[] = [];
+    const calls: Record<string, unknown>[] = [];
+    const results: Record<string, unknown>[] = [];
+    for (const b of blocks(m.content)) {
+      if (b.type === "text") texts.push(String(b.text ?? ""));
+      else if (b.type === "tool_use" && m.role === "assistant") {
+        calls.push({ id: verktygsId(String(b.id)), type: "function",
+                     function: { name: b.name, arguments: JSON.stringify(b.input ?? {}) } });
+      } else if (b.type === "tool_result" && m.role === "user") {
+        const out = textOf(b.content ?? "");
+        if (out === null) return { orsak: "ett verktygssvar innehåller annat än text" };
+        results.push({ role: "tool", tool_call_id: verktygsId(String(b.tool_use_id)), content: out });
+      } else {
+        return { orsak: `innehållet ${String(b.type)} stöds inte i OpenAI-formatet` };
+      }
+    }
+    messages.push(...results);
+    if (texts.length || calls.length) {
+      messages.push({ role: m.role, content: texts.join("\n"), ...(calls.length ? { tool_calls: calls } : {}) });
+    }
+  }
+  const body: Record<string, unknown> = { model, messages, max_tokens: request.max_tokens };
+  if (Array.isArray(request.tools) && request.tools.length) {
+    const tools: Record<string, unknown>[] = [];
+    for (const t of request.tools as Block[]) {
+      if (t.type !== undefined && t.type !== "custom") return { orsak: `serververktyget ${String(t.type)} stöds inte i OpenAI-formatet` };
+      tools.push({ type: "function", function: { name: t.name, description: t.description ?? "", parameters: t.input_schema ?? { type: "object" } } });
+    }
+    body.tools = tools;
+  }
+  const tc = request.tool_choice as Block | undefined;
+  if (tc) {
+    if (tc.type === "auto") body.tool_choice = "auto";
+    else if (tc.type === "any") body.tool_choice = "required";
+    else if (tc.type === "none") body.tool_choice = "none";
+    else if (tc.type === "tool") body.tool_choice = { type: "function", function: { name: tc.name } };
+    else return { orsak: `tool_choice ${String(tc.type)} stöds inte i OpenAI-formatet` };
+  }
+  return { body };
+}
+
+const STOP: Record<string, string> = { stop: "end_turn", length: "max_tokens", model_length: "max_tokens", tool_calls: "tool_use" };
+
+/** Leverantörens svar till kontraktets content, stop_reason och usage.
+ *  Cachade tokens räknas som cacheläsning (priskatalogens cachepris). */
+export function fromOpenAIChat(data: Record<string, unknown>): { content: Block[]; stop_reason: string | null; usage: Usage } {
+  const choice = ((data.choices ?? []) as Record<string, unknown>[])[0] ?? {};
+  const msg = (choice.message ?? {}) as Record<string, unknown>;
+  const content: Block[] = [];
+  const text = typeof msg.content === "string" ? msg.content
+    : Array.isArray(msg.content) ? (msg.content as Block[]).filter((b) => b.type === "text").map((b) => String(b.text ?? "")).join("") : "";
+  if (text) content.push({ type: "text", text });
+  for (const c of (msg.tool_calls ?? []) as Record<string, unknown>[]) {
+    const f = (c.function ?? {}) as Record<string, unknown>;
+    let input: unknown = {};
+    try { input = typeof f.arguments === "string" ? JSON.parse(f.arguments || "{}") : f.arguments ?? {}; } catch { input = { _ra: f.arguments }; }
+    content.push({ type: "tool_use", id: String(c.id ?? ""), name: String(f.name ?? ""), input });
+  }
+  const u = (data.usage ?? {}) as Record<string, unknown>;
+  const cached = Number(((u.prompt_tokens_details ?? {}) as Record<string, unknown>).cached_tokens ?? 0) || 0;
+  const prompt = Number(u.prompt_tokens ?? 0) || 0;
+  const fr = choice.finish_reason as string | undefined;
+  return {
+    content,
+    stop_reason: fr ? (STOP[fr] ?? fr) : null,
+    usage: {
+      input_tokens: Math.max(prompt - cached, 0), output_tokens: Number(u.completion_tokens ?? 0) || 0,
+      ...(cached ? { cache_read_input_tokens: cached } : {}),
+    },
+  };
+}
+
+/** Adressen till leverantörens chat completions, ur inställningen
+ *  leverantor.<id>.bas_url eller standardadressen. Bara https. */
+export function openAIUrl(provider: string, settings: Record<string, unknown>): string | null {
+  const v = settings[`leverantor.${provider}.bas_url`];
+  const bas = typeof v === "string" && v ? v : OPENAI_BAS[provider];
+  if (!bas || !bas.startsWith("https://")) return null;
+  return `${bas.replace(/\/+$/, "")}/chat/completions`;
+}

@@ -1,5 +1,5 @@
 {
-  "description": "Leverantörer i växeln (spec 0.8). Samma id:n i zeus_providers (migration 038), i nyckelsidans kontrakt och i routningen. kan_anropas_av_vaxeln = det finns kod för leverantören i Edge Functionen; övriga hoppas över och loggas.",
+  "description": "Leverantörer i växeln (spec 0.8). Samma id:n i zeus_providers (migration 038, mistral i 046), i nyckelsidans kontrakt och i routningen. kan_anropas_av_vaxeln = det finns kod för leverantören i Edge Functionen; övriga hoppas över och loggas.",
   "leverantorer": [
     {
       "id": "anthropic",
@@ -63,6 +63,15 @@
       "nyckelformat": "api_nyckel",
       "personuppgifter_ok": false,
       "kan_anropas_av_vaxeln": false
+    },
+    {
+      "id": "mistral",
+      "namn": "Mistral (EU)",
+      "api": "openai_chat",
+      "region": "eu",
+      "nyckelformat": "api_nyckel",
+      "personuppgifter_ok": false,
+      "kan_anropas_av_vaxeln": true
     },
     {
       "id": "jev",

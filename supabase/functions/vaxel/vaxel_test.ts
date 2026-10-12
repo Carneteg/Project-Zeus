@@ -5,8 +5,9 @@
 import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
 import { Ajv2020 } from "npm:ajv@8.17.1/dist/2020.js";
 import {
-  actualCostSek, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, mapDbError, planRoutes,
-  responseBody, settingInt, shouldFallBack, skipReason, useTopp, validateRequest, type VaxelRequest,
+  actualCostSek, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, mapDbError,
+  openAIUrl, planRoutes, responseBody, settingInt, shouldFallBack, skipReason, toOpenAIChat, useTopp,
+  validateRequest, verktygsId, type VaxelRequest,
 } from "./core.ts";
 
 const here = new URL(".", import.meta.url);
@@ -167,4 +168,75 @@ Deno.test("bara service_role får anropa", () => {
   assertEquals(callerRole(jwt("anon")), "anon");
   assertEquals(callerRole(null), null);
   assertEquals(callerRole("Bearer inte-en-jwt"), null);
+});
+
+// ================================================================ Mistral (OpenAI-formatet)
+
+Deno.test("Mistral: text, system och verktyg översätts till OpenAI-formatet", () => {
+  const t = toOpenAIChat({
+    system: [{ type: "text", text: "Du är en domare.", cache_control: { type: "ephemeral" } }],
+    messages: [
+      { role: "user", content: "Hej" },
+      { role: "assistant", content: [{ type: "text", text: "Jag kollar." },
+        { type: "tool_use", id: "toolu_01ABCdef", name: "pris", input: { zon: "SE3" } }] },
+      { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_01ABCdef", content: "88 öre" }] },
+    ],
+    tools: [{ name: "pris", description: "Elpris", input_schema: { type: "object", properties: { zon: { type: "string" } } } }],
+    tool_choice: { type: "any" },
+    max_tokens: 500,
+  }, "mistral-small-2603");
+  assert("body" in t);
+  const b = (t as { body: Record<string, any> }).body;
+  assertEquals(b.model, "mistral-small-2603");
+  assertEquals(b.max_tokens, 500);
+  assertEquals(b.messages[0], { role: "system", content: "Du är en domare." });
+  assertEquals(b.messages[1], { role: "user", content: "Hej" });
+  const id = b.messages[2].tool_calls[0].id;
+  assert(/^[A-Za-z0-9]{9}$/.test(id), "Mistral kräver id på 9 tecken");
+  assertEquals(b.messages[2].tool_calls[0].function, { name: "pris", arguments: '{"zon":"SE3"}' });
+  assertEquals(b.messages[3], { role: "tool", tool_call_id: id, content: "88 öre" });
+  assertEquals(b.tools[0].function.name, "pris");
+  assertEquals(b.tool_choice, "required");
+});
+
+Deno.test("Mistral: det som inte går att översätta hoppar över modellen med en orsak", () => {
+  const base = { messages: [{ role: "user", content: "x" }], max_tokens: 10 };
+  const bild = toOpenAIChat({ ...base, messages: [{ role: "user", content: [{ type: "image", source: {} }] }] }, "m");
+  assert("orsak" in bild && bild.orsak.includes("image"));
+  assert("orsak" in toOpenAIChat({ ...base, output_config: { effort: "low" } }, "m"));
+  assert("orsak" in toOpenAIChat({ ...base, tools: [{ type: "web_search_20250305", name: "web_search" }] }, "m"));
+});
+
+Deno.test("Mistral: svaret blir kontraktets format och klarar svarsschemat", () => {
+  const s = fromOpenAIChat({
+    choices: [{ finish_reason: "tool_calls", message: { role: "assistant", content: "Visst.",
+      tool_calls: [{ id: "abcDEF123", type: "function", function: { name: "pris", arguments: '{"zon":"SE4"}' } }] } }],
+    usage: { prompt_tokens: 1200, completion_tokens: 80, prompt_tokens_details: { cached_tokens: 1000 } },
+  });
+  assertEquals(s.stop_reason, "tool_use");
+  assertEquals(s.content, [{ type: "text", text: "Visst." }, { type: "tool_use", id: "abcDEF123", name: "pris", input: { zon: "SE4" } }]);
+  assertEquals(s.usage, { input_tokens: 200, output_tokens: 80, cache_read_input_tokens: 1000 });
+  assertEquals(fromOpenAIChat({ choices: [{ finish_reason: "length", message: { content: "a" } }] }).stop_reason, "max_tokens");
+  const price = { provider: "mistral", model: "mistral-small-2603", sek_per_mtok_in: 1.82, sek_per_mtok_out: 7.26, sek_per_mtok_cache_las: 0.18 };
+  assertEquals(actualCostSek(s.usage, price), Math.round((200 * 1.82 + 1000 * 0.18 + 80 * 7.26) / 1e6 * 10000) / 10000);
+  const req = { contract_version: 2, workspace: "zeus", klass: "klassa", trace_id: "trace-mistral-1", prompt_version: "p1",
+                exekverare: "tobias-pc-1", request: { messages: [{ role: "user", content: "x" }], max_tokens: 10 } } as VaxelRequest;
+  const body = responseBody({ anrop_id: "00000000-0000-4000-8000-000000000001", req, provider: "mistral", model: "mistral-small-2603",
+    steg: 4, topp: false, content: s.content, stop_reason: s.stop_reason, usage: s.usage, kostnad_sek: 0.0009, hoppade: [] });
+  assert(responseSchema(body), JSON.stringify(responseSchema.errors));
+});
+
+Deno.test("Mistral: EU-endpointen som standard, inställningen gäller, bara https", () => {
+  assertEquals(openAIUrl("mistral", {}), "https://api.eu.mistral.ai/v1/chat/completions");
+  assertEquals(openAIUrl("mistral", { "leverantor.mistral.bas_url": "https://api.mistral.ai/v1/" }), "https://api.mistral.ai/v1/chat/completions");
+  assertEquals(openAIUrl("mistral", { "leverantor.mistral.bas_url": "http://evil.example" }), null);
+  assertEquals(openAIUrl("okand", {}), null);
+});
+
+Deno.test("Mistral: verktygs-id blir 9 tecken och samma varje gång", () => {
+  assertEquals(verktygsId("abcDEF123"), "abcDEF123");
+  const a = verktygsId("toolu_01XYZ"), b = verktygsId("toolu_01XYZ");
+  assertEquals(a, b);
+  assert(/^[A-Za-z0-9]{9}$/.test(a));
+  assert(verktygsId("toolu_01XYZ") !== verktygsId("toolu_01XYW"));
 });

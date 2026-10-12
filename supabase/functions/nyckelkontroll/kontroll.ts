@@ -5,8 +5,13 @@ export const CONTRACT_VERSION = 2;
 
 export type Kontroll = { url: string; headers: Record<string, string> };
 
-/** Leverantörens modellista: kostar inga tokens och kräver en giltig nyckel. */
-export function kontrollFor(kind: string, key: string): Kontroll | null {
+/** Mistrals standardadress: EU-endpointen (ADR-001). Inställningen
+ *  leverantor.mistral.bas_url gäller när den finns. */
+export const MISTRAL_BAS = "https://api.eu.mistral.ai/v1";
+
+/** Leverantörens modellista: kostar inga tokens och kräver en giltig nyckel.
+ *  basUrl kommer ur zeus_installningar (leverantor.<id>.bas_url), bara https. */
+export function kontrollFor(kind: string, key: string, basUrl?: string | null): Kontroll | null {
   const bearer = { Authorization: `Bearer ${key}` };
   switch (kind) {
     case "anthropic":
@@ -17,6 +22,10 @@ export function kontrollFor(kind: string, key: string): Kontroll | null {
       return { url: "https://api.deepinfra.com/v1/openai/models", headers: bearer };
     case "nebius":
       return { url: "https://api.tokenfactory.nebius.com/v1/models", headers: bearer };
+    case "mistral": {
+      const bas = basUrl && basUrl.startsWith("https://") ? basUrl : MISTRAL_BAS;
+      return { url: `${bas.replace(/\/+$/, "")}/models`, headers: bearer };
+    }
     case "moonshot":
       return { url: "https://api.moonshot.ai/v1/models", headers: bearer };
     case "gemini_aistudio":

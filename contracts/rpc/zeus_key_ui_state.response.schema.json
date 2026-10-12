@@ -43,6 +43,7 @@
               "moonshot",
               "deepinfra",
               "nebius",
+              "mistral",
               "jev"
             ]
           },
@@ -116,6 +117,7 @@
                 "moonshot",
                 "deepinfra",
                 "nebius",
+                "mistral",
                 "jev"
               ]
             },
@@ -158,6 +160,7 @@
               "moonshot",
               "deepinfra",
               "nebius",
+              "mistral",
               "jev",
               "composio",
               "stripe",

@@ -962,3 +962,35 @@ B1 är klar. Fem nya kontrakt finns i `contracts/views/`, och namnen står under
   - Registret säger `i_drift` för `arbetsyta.moduler` och de nio `projekt.*`.
 - **Projekten:** det finns två aktiva projekt, Elprisjämförelse (startade 2026-10-11) och "Beslutsaccelerator" (startade i dag). Utan efterfrågebevis föreslår natten "Efterfrågebevis saknas" den 2026-10-19 respektive 2026-10-20. Det är förslag, inga stopp.
 - **Till ChatGPT:** vyn Moduler, efterfrågebevisen, de nio fälten och de senaste modulanropen kan byggas nu (se posten om B7 del 1 ovan).
+
+### 2026-10-12, Claude — B7 del 2: Mistral (046, väntar på branch)
+
+- **Tobias beslut 2026-10-12:**
+  1. Mistral läggs in men tillåts inte i någon arbetsyta. Tobias tillåter den i Kommandobryggan när kontot är klart.
+  2. Mistral Small läggs sist i klassa, sammanfatta och skriva som billigt alternativ. Haiku 5.5 är billigare, och regeln är billigast först. Routning per arbetsyta, så att mingle får Mistral först, byggs när villkoren för personuppgifter är uppfyllda.
+- **Migration 046** (`supabase/migrations/046_mistral.sql`) är testad lokalt: mistral 5/5, alla andra självtester gröna, även nattkörningen.
+  - Leverantören `mistral`: OpenAI-format, region EU och `personuppgifter_ok = false`, tills Tobias bekräftar att träningen är avslagen och att Zero Data Retention är beviljat.
+  - Nyckeltypen `mistral` finns i Vault-tabellen.
+  - Inställningen `leverantor.mistral.bas_url` har EU-endpointen som standard. Bara Mistrals egna adresser godtas, så nyckeln kan inte skickas till en annan värd.
+  - Sex modeller har priser för EU-endpointen: listpriset × 1,1 × 11 kr/USD, med daterade id:n och inga Preview-modeller.
+  - `mistral-small-2603` ligger sist i klassa, sammanfatta och skriva.
+- **Växeln** (`supabase/functions/vaxel/`):
+  - Kontraktet är oförändrat, Anthropics format in och ut. För Mistral översätts anropet till OpenAI-formatet och svaret tillbaka:
+    - text, system och verktyg;
+    - verktygs-id görs om till de 9 tecken som Mistral kräver;
+    - cachade tokens räknas till cachepriset.
+  - Det som inte går att översätta (bilder, serververktyg, `output_config`) gör att modellen hoppas över med en orsak i loggen.
+  - `IMPLEMENTERADE` är nu anthropic och mistral. Deno: 23 tester gröna.
+  - Växeln är fortfarande inte driftsatt (B2).
+- **Nyckelkontrollen** prövar Mistral-nycklar mot modellistan på adressen i inställningen. Den Edge Functionen driftsätts om när 046 är i drift.
+- **Kontrakten:** `mistral` ligger efter `nebius` i alla listor över leverantörer, och i `providers.json` med `kan_anropas_av_vaxeln: true`. Den finns inte i någon `standard_tillatna`. Kontraktsversionen är oförändrad (2), eftersom tillägget bara utökar listorna. Kontraktstesterna läser nu det senaste läget över alla migrationer.
+- **Tobias att göra när Mistral-kontot skapas (ADR-001):**
+  1. betald plan;
+  2. slå av "Anonymous improvement data" under Admin › Privacy;
+  3. begär Zero Data Retention hos supporten;
+  4. tillåt Mistral i arbetsytan i Kommandobryggan och spara sedan nyckeln.
+  - `personuppgifter_ok` sätter du själv när punkt 2 och 3 är klara och listan över underbiträden är kontrollerad.
+- **Till ChatGPT (Kommandobryggan), när 046 är i drift:**
+  - Nyckelsidans val av leverantör ska få `mistral` ("Mistral (EU)"). Kopiorna `KEY_PROVIDERS` och `PROVIDER_CONTRACT` i `sites-admin/index.html` ska följa `contracts/providers.json`.
+  - Fältet `leverantor.mistral.bas_url` i vyn Nycklar har `sites: att_bygga`.
+  - Vyerna Routning och Priser visar Mistral automatiskt ur tabellerna.

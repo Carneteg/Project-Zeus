@@ -37,7 +37,7 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
-    "installningar.json": "2112eb15e1b7410f0200757d3cc1b152eaf69e4e46047b3b103e1a643ee4294d",
+    "installningar.json": "59a23184cc6b591f9df84ffca5699016e7e9e1778aa2d05cfc3841fd5af0b5a2",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
     "moduler/betalning.json": "b2f7cd141d958922884c6d8a3a3a2841e16b0d5197790caeb0a37c56a81e1752",
@@ -46,7 +46,7 @@ CHECKSUMS = {
     "moduler/notiser.json": "83b5d6dee486ee724655c3ead971651ba3c206398893ec0a3eb9b9784ddd040e",
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
-    "providers.json": "1b06fe640f7c58d8f154d9e76c5a673ec9b079aa480c5145f54c996ef0a966d4",
+    "providers.json": "bf9943acee03565a1e846a8da10a0a270961b99361d90202484a89f89f36afec",
     "rpc/zeus_bygguppdrag_skapa.args.schema.json": "18df24f75d1d5355b5f85b402f8b3ac3069a8b3dc430a389de7b18feb7686715",
     "rpc/zeus_bygguppdrag_skapa.response.schema.json": "305ca256ec95af5a1f2abc0d42e99bbce963a74cf28b306b643bb3ad027d06e3",
     "rpc/zeus_contract_version.response.schema.json": "6c92a25a3fbf97a263455885b73dc8428602af29a60b29b81081d4e5a365255e",
@@ -54,15 +54,15 @@ CHECKSUMS = {
     "rpc/zeus_felko_atgard.response.schema.json": "1a300192ce68319737a2ff3588e0f0134c130b7005572d45343e868557079f45",
     "rpc/zeus_installning_angra.args.schema.json": "d7531e73db4742ffb03f7a8116d9684105ea3696f220dd8748f27b3683350bde",
     "rpc/zeus_installning_angra.response.schema.json": "d01e75ebdffcaf0747da5c825e26a1dfcc87716df449d7481aba0871b2a86870",
-    "rpc/zeus_key_ui_state.response.schema.json": "fab20a4f6a284c6669afd0e06f20ff60507a89e9113a13e4f360c04a2b036183",
-    "rpc/zeus_routing_satt_forst.args.schema.json": "2152f97cad826d4863c7ab7ebc0d9ae6b3727f47d40bbe754644b2cdd725c109",
+    "rpc/zeus_key_ui_state.response.schema.json": "683b062200608a887e0035c79068069b37cae8830d75956d6a96fc5c65a17700",
+    "rpc/zeus_routing_satt_forst.args.schema.json": "e93185796f6fd548d619241ff938f142c5a90019680ecc032d6e27df2f45e9d7",
     "rpc/zeus_routing_satt_forst.response.schema.json": "d28c2d4d9b6104f32b9d8cfaffbe832c4464884fae8d3bdb055319c11ee2cccd",
-    "rpc/zeus_save_workspace_secret.args.schema.json": "9d4fbc546e2b439c5ded2a4b2144ac789ae367b5dbecf412cd99b61c377010a4",
+    "rpc/zeus_save_workspace_secret.args.schema.json": "94741b1c824d6801f67ec7b836e00b0769040014c52e3a3373c5fbf28eb46178",
     "rpc/zeus_save_workspace_secret.response.schema.json": "7dd71eae087a6202520bba3d511477b5337821c6a9027286470a8d43ca7a2755",
     "sites-access.json": "1e955908e4639728be403deb10eb5c886ede3744efaae3b9411a3ee55ee27140",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
-    "vaxel/response.schema.json": "36dadb1704e63b53a0f821ec5d658f67fa5b256799c0e1e95ade25f3d33a5a6e",
+    "vaxel/response.schema.json": "36abb4db149f0a01c7a5c8bbaffdd1fadc76434d0d447d407341f26f9c630684",
     "views/zeus_agartid_vecka.row.schema.json": "95dd493314111d17a6f84d9283304b1c05d1e1437e6ff0df9ab11195c32297a3",
     "views/zeus_bygguppdrag.row.schema.json": "0f8ca9d9efc299e65a17f127922a65381c0cf947057cdffc91f2869d6d5842e3",
     "views/zeus_drift_dygn.row.schema.json": "12d5043f4c06db4e69526ad5939e7f462e13bd1f7768ea38fcde475d494672a5",
@@ -71,17 +71,17 @@ CHECKSUMS = {
     "views/zeus_installning_logg.row.schema.json": "267094daba9fb83d855268697596d24e82df30cc0f9cb9deaf0cce3f29b71086",
     "views/zeus_installningar.row.schema.json": "24ad05def1b50877a1dd0109138a4eac2f16edbcb91d8d7e8198962c5cbc89ac",
     "views/zeus_klasser.row.schema.json": "7c1ac9d815002edc43f164e7269d9c7b4ae1a51f375e320366a9ffa280aa5126",
-    "views/zeus_model_locks.row.schema.json": "16b685f9ea68ea00234daf41df43c8b3865e591bc8db68590651d838dcd803a5",
-    "views/zeus_model_price_schedule.row.schema.json": "752840e742df5cc0da2064061a89640af869df9c14e8e8f86193eb4d6621cb9e",
-    "views/zeus_model_prices.row.schema.json": "c491fe4730d8ecbc37ffc9e46f53e468cfdb37b97e6a0cf92f26cefc075320a4",
+    "views/zeus_model_locks.row.schema.json": "213937966d54f0860801c80c6168c1bdff5e2fb288e15ac9fa4f681900ce36f5",
+    "views/zeus_model_price_schedule.row.schema.json": "ecdfd4093181528e78e98d5bbb07ce7e40294c26f210e199be149f2651ea86dd",
+    "views/zeus_model_prices.row.schema.json": "952cbdf4ffdb11a3faf58656a44f98f48fbaa39f2d2e38136f3499cf6cf16b89",
     "views/zeus_model_prices_idag.row.schema.json": "b2205ac2894a9744e53b966049c81c570fae027b50ec50db05a975cd61fddfd4",
-    "views/zeus_modell_godkannande.row.schema.json": "b39c9a09ddd4ff523f70db4e712d5e9085a89b8d542fc6faaa2c9f2c8914c7c4",
+    "views/zeus_modell_godkannande.row.schema.json": "5ab7b33f7a57c925d03673ebc2b73f6d58c5a1bd41c4b535aadf864ed55134b4",
     "views/zeus_modul_anrop.row.schema.json": "090cc844aad3f8af638acb4afcf7648efcb0342e8727db3e3a8d072f7236ee81",
     "views/zeus_moduler.row.schema.json": "a4c7cbd058c67462971efdd3b4a55e09d2bf35b4dbcf320784dc286c2f171084",
     "views/zeus_plan_grindar.row.schema.json": "2d8fc2d143fadbc2cf0c392e42bbd052343857af252f6da251db1f37d1287d24",
     "views/zeus_projekt_status.row.schema.json": "da62f6e1eb8839fa46b117b1f811b7d3bfc67111d3e63c16cf896a39c1670d35",
-    "views/zeus_providers.row.schema.json": "6047aef2d2dcc55cc4797fa9214573931a1f3b06e537418ff7bacf4953443b31",
-    "views/zeus_routing.row.schema.json": "db672db22ed12e0c0e92935704410eda86403cb4419f90a913ad5f4a47be9a93",
+    "views/zeus_providers.row.schema.json": "dd7b946b18d9a1f7edbc9e529911d0bad020630977ab874f9675014e5da35341",
+    "views/zeus_routing.row.schema.json": "e0b2dc4eb5af00356d154e2846e754a859f00a4fc6ddce9b4e91f9fa19ccb8a0",
     "views/zeus_selftest_logg.row.schema.json": "2c718dc798270d5adce48c36c2de56ec6bd249048416a10dd94169541d645e2f",
     "views/zeus_tidslogg.row.schema.json": "88cb649ae1fe5dd5e71f64a939d193c44914c56e179013f8c83f9ac7e889ecae",
     "views/zeus_vaxel_log.row.schema.json": "bcbb5415b05ca8be3944fa1e9f7d48ae3b02861f8c8ff336fa300b8016545d7b",
@@ -89,7 +89,7 @@ CHECKSUMS = {
     "views/zeus_vaxel_statistik.row.schema.json": "92b59daa93ee239a4aabb5a3a130213e0b3aa5fdab88913db0c7be4463a742b2",
     "views/zeus_workspace_moduler.row.schema.json": "92ad62967da3371021d102dcbfed268e459f8d0cb20047d760c89c5ac6e0a992",
     "views/zeus_workspace_oversikt.row.schema.json": "f5515b6c97d70ef41becb9467ac2a606d1daa077b69b72ade0fbcfa40c774401",
-    "views/zeus_workspaces.row.schema.json": "4b8fedaecc770d6f066639f1b00b434624994804a1368a73139236867b052a34",
+    "views/zeus_workspaces.row.schema.json": "9ef58d1f43cdc142639721b6048b34cf9f6f6ae1c26d604e2aa789a0a7d2f261",
 }
 
 
@@ -304,19 +304,23 @@ class Leverantorer(unittest.TestCase):
         cls.prov = load("providers.json")
         cls.ids = [p["id"] for p in cls.prov["leverantorer"]]
         cls.sql = (MIGRATIONS / "038_leverantorer_installningar.sql").read_text(encoding="utf-8")
+        cls.all_sql = migration_text()
 
     def test_ids_are_the_owners(self):
-        # Tobias 0.8 plus nebius (beslut 2026-10-11: EU-väg för Kimi K3).
+        # Tobias 0.8 plus nebius (beslut 2026-10-11: EU-väg för Kimi K3) och
+        # mistral (0.11, migration 046).
         self.assertEqual(self.ids, ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot", "deepinfra",
-                                    "nebius", "jev"])
+                                    "nebius", "mistral", "jev"])
 
     def test_database_has_the_same_ids(self):
-        check = re.search(r"create table zeus_providers \(\s*id text primary key check \(id in \(([^)]*)\)", self.sql)
-        self.assertEqual(re.findall(r"'([a-z_]+)'", check.group(1)), self.ids)
-        seeded = re.findall(r"^\s*\('([a-z_]+)', '[^']+', '(?:anthropic_messages|openai_chat|gemini|vertex_gemini|jev)'", self.sql, re.M)
-        self.assertEqual(seeded, self.ids)
-        kinds = re.search(r"add constraint zeus_secrets_kind_check\s+check \(kind in \(([^)]*)\)", self.sql)
-        self.assertEqual(re.findall(r"'([a-z_]+)'", kinds.group(1)),
+        """Det senaste läget över alla migrationer (038 och tillägg som 046)."""
+        checks = re.findall(r"(?:create table zeus_providers \(\s*id text primary key check|"
+                            r"add constraint zeus_providers_id_check\s+check) \(id in \(([^)]*)\)", self.all_sql)
+        self.assertEqual(re.findall(r"'([a-z_]+)'", checks[-1]), self.ids)
+        seeded = re.findall(r"^\s*\('([a-z_]+)', '[^']+', '(?:anthropic_messages|openai_chat|gemini|vertex_gemini|jev)'", self.all_sql, re.M)
+        self.assertEqual(sorted(seeded), sorted(self.ids))
+        kinds = re.findall(r"add constraint zeus_secrets_kind_check\s+check \(kind in \(([^)]*)\)", self.all_sql)[-1]
+        self.assertEqual(re.findall(r"'([a-z_]+)'", kinds),
                          self.ids + [k if k != "other" else "annan" for k in self.prov["ovriga_nyckeltyper"]])
 
     def test_contracts_use_the_same_ids(self):
@@ -344,6 +348,21 @@ class Leverantorer(unittest.TestCase):
                     found = re.findall(r"'([a-z_]+)'", m.group(1))
             self.assertEqual(found, expected, slug)
         self.assertNotIn("moonshot", self.prov["standard_tillatna"]["mingle"], "0.8: inte Moonshot i mingle")
+        # Tobias beslut 2026-10-12: Mistral tillåts ingenstans förrän han slår på den.
+        for slug, ids in self.prov["standard_tillatna"].items():
+            self.assertNotIn("mistral", ids, slug)
+        self.assertNotRegex(self.all_sql, r"tillatna_leverantorer\s*=\s*(?:array\[[^\]]*'mistral'|array_append\([^)]*'mistral'|"
+                                          r"[^;]*\|\|[^;]*'mistral')", "mistral tillåts i en migration")
+
+    def test_mistral_follows_adr_001(self):
+        """EU, ej personuppgifter förrän Tobias bekräftar, och växelns adress bara till Mistral."""
+        m = next(p for p in self.prov["leverantorer"] if p["id"] == "mistral")
+        self.assertEqual((m["api"], m["region"], m["personuppgifter_ok"]), ("openai_chat", "eu", False))
+        sql = (MIGRATIONS / "046_mistral.sql").read_text(encoding="utf-8")
+        self.assertIn("'mistral', 'Mistral (EU)', 'openai_chat', 'eu', 'api_nyckel', false", sql)
+        self.assertIn('"https://api.eu.mistral.ai/v1"', sql)
+        self.assertNotRegex(sql, r"'mistral', '[^']*latest", "inga -latest-alias")
+        self.assertNotIn("mistral-large-4", sql, "Preview-modeller används inte (ADR-001)")
 
 
 class Installningar(unittest.TestCase):
@@ -362,7 +381,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])

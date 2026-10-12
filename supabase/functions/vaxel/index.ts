@@ -14,13 +14,15 @@
 //      över och loggas (status hoppad, 0 kr)
 //   6. kostnaden RESERVERAS i zeus_vaxel_log; databasens triggers stoppar
 //      budget 0, över budget, isolering, lås, otillåten leverantör, dubblett
-//   7. leverantören anropas; svarar den inte prövas nästa modell
+//   7. leverantören anropas (Anthropics format, eller OpenAI-format för
+//      Mistral, översatt fram och tillbaka); svarar den inte prövas nästa modell
 //   8. loggraden avslutas med verkliga tokens och kostnad
 import {
-  actualCostSek, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, type Lock, mapDbError,
-  planRoutes, type Price, responseBody, type Route, settingInt, shouldFallBack, skipReason, type Skipped,
-  type Usage, useTopp, validateRequest, type VaxelRequest,
+  actualCostSek, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock,
+  mapDbError, openAIUrl, planRoutes, type Price, responseBody, type Route, settingInt, shouldFallBack, skipReason,
+  type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
 } from "./core.ts";
+import { OPENAI_FORMAT } from "./contract.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -134,6 +136,20 @@ Deno.serve(async (req: Request) => {
       const reason = skipReason(route, ws[0].tillatna_leverantorer, active, price);
       if (reason) { await skip(route, steg, reason); continue; }
 
+      // Leverantörer i OpenAI-format: översätt innan nyckeln läses, så att
+      // ett anrop som inte går att översätta hoppar över modellen.
+      const openai = OPENAI_FORMAT.includes(route.provider);
+      let url = ANTHROPIC_URL;
+      let payload: Record<string, unknown> = { model: route.model, ...r.request };
+      if (openai) {
+        const t = toOpenAIChat(r.request, route.model);
+        const u = openAIUrl(route.provider, settings);
+        if ("orsak" in t) { await skip(route, steg, t.orsak); continue; }
+        if (!u) { await skip(route, steg, `leverantor.${route.provider}.bas_url är inte en https-adress`); continue; }
+        url = u;
+        payload = t.body;
+      }
+
       // Nyckeln läses internt; den lämnar aldrig funktionen. Saknas den
       // hoppas modellen över (0.8).
       let key: string;
@@ -165,22 +181,27 @@ Deno.serve(async (req: Request) => {
       const started = Date.now();
       let status: number | null = null;
       try {
-        const res = await fetch(ANTHROPIC_URL, {
+        const res = await fetch(url, {
           method: "POST",
           signal: AbortSignal.timeout(timeoutMs),
-          headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-          body: JSON.stringify({ model: route.model, ...r.request }),
+          headers: openai
+            ? { Authorization: `Bearer ${key}`, "content-type": "application/json" }
+            : { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+          body: JSON.stringify(payload),
         });
         status = res.status;
         const data = await res.json();
         if (!res.ok) {
-          lastError = `${route.model}: HTTP ${res.status} ${data?.error?.type ?? ""}`.trim();
+          lastError = `${route.model}: HTTP ${res.status} ${data?.error?.type ?? data?.type ?? ""}`.trim();
           await finish(anropId, { status: "fel", kostnad_sek: 0, latency_ms: Date.now() - started, fel: lastError });
           if (shouldFallBack(status)) continue;
           return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
         }
         // 8. Avsluta loggraden med verklig kostnad.
-        const usage = (data.usage ?? { input_tokens: 0, output_tokens: 0 }) as Usage;
+        const svar = openai ? fromOpenAIChat(data)
+          : { content: data.content ?? [], stop_reason: data.stop_reason ?? null,
+              usage: (data.usage ?? { input_tokens: 0, output_tokens: 0 }) as Usage };
+        const usage = svar.usage;
         const cost = actualCostSek(usage, price!);
         await finish(anropId, {
           status: "klar", kostnad_sek: cost, latency_ms: Date.now() - started,
@@ -189,7 +210,7 @@ Deno.serve(async (req: Request) => {
         });
         return json(200, responseBody({
           anrop_id: anropId, req: r, provider: route.provider, model: route.model, steg, topp,
-          content: data.content ?? [], stop_reason: data.stop_reason ?? null, usage, kostnad_sek: cost, hoppade,
+          content: svar.content, stop_reason: svar.stop_reason, usage, kostnad_sek: cost, hoppade,
         }));
       } catch (e) {
         lastError = `${route.model}: ${(e as Error).name}`;

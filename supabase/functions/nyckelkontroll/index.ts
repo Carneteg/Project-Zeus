@@ -62,13 +62,21 @@ Deno.serve(async (req: Request) => {
   if (!full && secretId) return json(403, { contract_version: CONTRACT_VERSION, fel: "bara ägaren väljer nyckel" });
 
   try {
+    // Mistrals adress är en inställning (0.10); utan den gäller EU-endpointen.
+    let mistralBas: string | null = null;
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/zeus_installningar?nyckel=eq.leverantor.mistral.bas_url&select=varde`,
+        { headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` } });
+      const rows = res.ok ? await res.json() as { varde: unknown }[] : [];
+      mistralBas = typeof rows[0]?.varde === "string" ? rows[0].varde as string : null;
+    } catch { mistralBas = null; }
     const att = await rpc("zeus_edge_secrets_to_check", { p_secret_id: secretId, p_bara_nya: !full }) as
       { id: string; workspace_slug: string; kind: string }[];
     const resultat: { secret_id: string; provider: string; status: Utfall["status"] }[] = [];
     for (const s of att) {
       let u: Utfall;
       const key = await rpc("zeus_edge_read_secret_for_check", { p_secret_id: s.id }) as string;
-      const k = kontrollFor(s.kind, key);
+      const k = kontrollFor(s.kind, key, s.kind === "mistral" ? mistralBas : null);
       if (!k) {
         u = ingenKontroll(s.kind);
       } else {

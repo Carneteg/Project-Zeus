@@ -8,7 +8,7 @@ const read = async (rel: string) => JSON.parse(await Deno.readTextFile(new URL(r
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 
 Deno.test("varje leverantör med automatisk kontroll prövas mot modellistan, nyckeln bara i en header", () => {
-  for (const kind of ["anthropic", "openai", "deepinfra", "nebius", "moonshot", "gemini_aistudio"]) {
+  for (const kind of ["anthropic", "openai", "deepinfra", "nebius", "mistral", "moonshot", "gemini_aistudio"]) {
     const k = kontrollFor(kind, "NYCKEL-123");
     assert(k, kind);
     assert(k!.url.startsWith("https://"), kind);
@@ -47,4 +47,10 @@ Deno.test("rollen läses ur JWT", () => {
   const enc = (o: unknown) => btoa(JSON.stringify(o)).replace(/=+$/, "");
   assertEquals(callerRole(`Bearer ${enc({ alg: "HS256" })}.${enc({ role: "service_role" })}.sig`), "service_role");
   assertEquals(callerRole(null), null);
+});
+
+Deno.test("Mistral prövas mot EU-endpointen om inte inställningen säger annat, bara https", () => {
+  assertEquals(kontrollFor("mistral", "k")!.url, "https://api.eu.mistral.ai/v1/models");
+  assertEquals(kontrollFor("mistral", "k", "https://api.mistral.ai/v1/")!.url, "https://api.mistral.ai/v1/models");
+  assertEquals(kontrollFor("mistral", "k", "http://evil.example")!.url, "https://api.eu.mistral.ai/v1/models");
 });

@@ -459,6 +459,22 @@
       "sites": "byggd"
     },
     {
+      "id": "leverantor.mistral.bas_url",
+      "omrade": "nycklar och tillåtna leverantörer",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "leverantor.mistral.bas_url"
+      },
+      "kommandobryggan": {
+        "vy": "Nycklar",
+        "falt": "leverantor.mistral.bas_url"
+      },
+      "angra": true,
+      "status": "migration 046",
+      "sites": "att_bygga",
+      "anmarkning": "EU-endpointen som standard (ADR-001). Bara Mistrals egna adresser godtas."
+    },
+    {
       "id": "nyckel.rotera_efter_dagar",
       "omrade": "nycklar och tillåtna leverantörer",
       "kalla": {

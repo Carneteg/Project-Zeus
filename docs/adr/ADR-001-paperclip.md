@@ -241,7 +241,7 @@ Kontrollerat mot Mistrals dokumentation, integritetspolicy (gäller från 2026-0
 
 Tills Zero Data Retention är beviljat ska 30-dagarslagringen stå i registret över behandlingar.
 
-**I fas 1 (migration 043):**
+**I fas 1 (byggt i migration 046, 2026-10-12; numret flyttades från 043):**
 - `mistral` läggs in med region `eu`, men med `personuppgifter_ok = false` tills Tobias bekräftar punkt 3 och 4.
 - Priserna läggs in för EU-endpointen (×1,1 × 11 kr/USD).
 - Växeln får inställningen `leverantor.mistral.bas_url`, med standardvärdet EU-endpointen.
