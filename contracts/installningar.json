@@ -470,7 +470,7 @@
         "falt": "leverantor.mistral.bas_url"
       },
       "angra": true,
-      "status": "migration 046",
+      "status": "i_drift",
       "sites": "att_bygga",
       "anmarkning": "EU-endpointen som standard (ADR-001). Bara Mistrals egna adresser godtas."
     },

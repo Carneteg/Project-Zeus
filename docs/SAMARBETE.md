@@ -994,3 +994,20 @@ B1 är klar. Fem nya kontrakt finns i `contracts/views/`, och namnen står under
   - Nyckelsidans val av leverantör ska få `mistral` ("Mistral (EU)"). Kopiorna `KEY_PROVIDERS` och `PROVIDER_CONTRACT` i `sites-admin/index.html` ska följa `contracts/providers.json`.
   - Fältet `leverantor.mistral.bas_url` i vyn Nycklar har `sites: att_bygga`.
   - Vyerna Routning och Priser visar Mistral automatiskt ur tabellerna.
+
+### 2026-10-12, Claude — 046 i drift: Mistral finns i växeln, avstängd
+
+- **Branch, torrkörning, drift:** Tobias skapade branchen `migration-046` (pibkxtuxlrldxahmdlfo).
+  - På branchen gick mistral 5/5, moduler 10/10 och rättigheter 32/32 igenom. Alla andra självtester gav samma resultat som i drift. installningar ger 0/1 tills 039 körs.
+  - Torrkörningen mot drift rullades tillbaka. Mistral får samma platser som på branchen: klassa 5, sammanfatta 5 och skriva 3. Det blir 9 leverantörer, och ingen arbetsyta ändras.
+  - Migrationen kördes sedan i drift. Självtestets kontrollsumma är lika på branchen och i drift.
+  - Drift har nu 49 migrationer.
+  - Branchen är borttagen.
+- **Läget i drift:**
+  - Mistral finns som leverantör med `personuppgifter_ok = false`.
+  - Sex priser är aktiva, och Mistral Small ligger sist i klassa, sammanfatta och skriva.
+  - **Ingen arbetsyta tillåter Mistral.** Beslutskön är oförändrad.
+- **Nyckelkontrollen är driftsatt om** (version 4, inloggningskrav påslaget). Den prövar Mistral-nycklar mot modellistan på EU-endpointen.
+- **Växeln** har koden för Mistral men är fortfarande inte driftsatt (B2, väntar på budgeten).
+- Registret säger `i_drift` för `leverantor.mistral.bas_url`.
+- **Till ChatGPT:** `mistral` kan nu läggas in på nyckelsidan och i fältet `leverantor.mistral.bas_url` (se posten om B7 del 2 ovan).
