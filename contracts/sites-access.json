@@ -49,7 +49,12 @@
     "zeus_vaxel_rekommendation",
     "zeus_bygguppdrag",
     "zeus_modell_godkannande",
-    "zeus_felko"
+    "zeus_felko",
+    "zeus_plan_grindar",
+    "zeus_drift_dygn",
+    "zeus_selftest_logg",
+    "zeus_tidslogg",
+    "zeus_agartid_vecka"
   ],
   "forbidden": [
     "zeus_secrets",

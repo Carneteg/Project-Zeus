@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_drift_dygn.row.v2.json",
+  "title": "Vy zeus_drift_dygn: stabil drift per dygn (fas 0, 040 och 042)",
+  "description": "Bara läsning, bara ägaren. Ett dygn i svensk tid de senaste 60 dagarna. stabil är sant när alla villkor är sanna: nattens självtester gröna, exekveraren sedd varje timme, minst ett lyckat växelanrop för zeus med under 5 % fel, budgeten hållen och inget uppdrag i felkön. Grind 0 kräver 14 stabila dygn i rad. I oktober 2026 är stabil falskt eftersom 039 saknas (självtestet för inställningar) och växeln inte är driftsatt. Sites visar de senaste 14 dygnen: order dag desc, limit 14.",
+  "type": "object",
+  "required": [
+    "dag",
+    "sjalvtester_ok",
+    "exekverare_ok",
+    "vaxel_ok",
+    "felko_ok",
+    "stabil"
+  ],
+  "properties": {
+    "dag": {
+      "type": "string",
+      "format": "date"
+    },
+    "sjalvtester_ok": {
+      "type": "boolean"
+    },
+    "exekverare_ok": {
+      "type": "boolean"
+    },
+    "vaxel_ok": {
+      "type": "boolean"
+    },
+    "budget_ok": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "felko_ok": {
+      "type": "boolean"
+    },
+    "stabil": {
+      "type": "boolean"
+    }
+  }
+}

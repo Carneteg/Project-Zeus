@@ -53,11 +53,13 @@ CHECKSUMS = {
     "rpc/zeus_routing_satt_forst.response.schema.json": "d28c2d4d9b6104f32b9d8cfaffbe832c4464884fae8d3bdb055319c11ee2cccd",
     "rpc/zeus_save_workspace_secret.args.schema.json": "9d4fbc546e2b439c5ded2a4b2144ac789ae367b5dbecf412cd99b61c377010a4",
     "rpc/zeus_save_workspace_secret.response.schema.json": "7dd71eae087a6202520bba3d511477b5337821c6a9027286470a8d43ca7a2755",
-    "sites-access.json": "1d5f1c7b8abcd72df0da00e4991f3aff7a2d0bfc423a92cab5ae069299f7c721",
+    "sites-access.json": "8b9e88266f3df972657d1702385ed908c42d93a21c9c1a6b548a240b5eacf2c8",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
     "vaxel/response.schema.json": "36dadb1704e63b53a0f821ec5d658f67fa5b256799c0e1e95ade25f3d33a5a6e",
+    "views/zeus_agartid_vecka.row.schema.json": "95dd493314111d17a6f84d9283304b1c05d1e1437e6ff0df9ab11195c32297a3",
     "views/zeus_bygguppdrag.row.schema.json": "0f8ca9d9efc299e65a17f127922a65381c0cf947057cdffc91f2869d6d5842e3",
+    "views/zeus_drift_dygn.row.schema.json": "1505a63116de3059994a8e81cde987c60779ebf23756ccb7ae71ada0794529c3",
     "views/zeus_felko.row.schema.json": "369f30e882685eaa5e45b52640acd4631b5ac30b32389e57d0e6a9dc927c99f2",
     "views/zeus_installning_logg.row.schema.json": "267094daba9fb83d855268697596d24e82df30cc0f9cb9deaf0cce3f29b71086",
     "views/zeus_installningar.row.schema.json": "24ad05def1b50877a1dd0109138a4eac2f16edbcb91d8d7e8198962c5cbc89ac",
@@ -67,8 +69,11 @@ CHECKSUMS = {
     "views/zeus_model_prices.row.schema.json": "c491fe4730d8ecbc37ffc9e46f53e468cfdb37b97e6a0cf92f26cefc075320a4",
     "views/zeus_model_prices_idag.row.schema.json": "b2205ac2894a9744e53b966049c81c570fae027b50ec50db05a975cd61fddfd4",
     "views/zeus_modell_godkannande.row.schema.json": "b39c9a09ddd4ff523f70db4e712d5e9085a89b8d542fc6faaa2c9f2c8914c7c4",
+    "views/zeus_plan_grindar.row.schema.json": "2d8fc2d143fadbc2cf0c392e42bbd052343857af252f6da251db1f37d1287d24",
     "views/zeus_providers.row.schema.json": "6047aef2d2dcc55cc4797fa9214573931a1f3b06e537418ff7bacf4953443b31",
     "views/zeus_routing.row.schema.json": "db672db22ed12e0c0e92935704410eda86403cb4419f90a913ad5f4a47be9a93",
+    "views/zeus_selftest_logg.row.schema.json": "2c718dc798270d5adce48c36c2de56ec6bd249048416a10dd94169541d645e2f",
+    "views/zeus_tidslogg.row.schema.json": "88cb649ae1fe5dd5e71f64a939d193c44914c56e179013f8c83f9ac7e889ecae",
     "views/zeus_vaxel_log.row.schema.json": "bcbb5415b05ca8be3944fa1e9f7d48ae3b02861f8c8ff336fa300b8016545d7b",
     "views/zeus_vaxel_rekommendation.row.schema.json": "d763563ef7ee891a565c5b5441a89956df771963f8c4cb5dd5ef43c3d8bb5169",
     "views/zeus_vaxel_statistik.row.schema.json": "92b59daa93ee239a4aabb5a3a130213e0b3aa5fdab88913db0c7be4463a742b2",
@@ -194,6 +199,15 @@ class Databasen(unittest.TestCase):
                 self.assertEqual(params, set(load(schema_rel)["properties"]), f"{name}: parametrar skiljer sig")
             else:
                 self.assertEqual(params, set(), f"{name}: kontraktet säger inga parametrar")
+
+
+class Tabellerna(unittest.TestCase):
+    def test_contracted_tables_exist(self):
+        """Varje tabell eller vy som Sites får läsa finns i migrationerna."""
+        sql = "\n".join(p.read_text(encoding="utf-8") for p in sorted(MIGRATIONS.glob("*.sql")))
+        missing = [t for t in load("sites-access.json")["tables"]
+                   if not re.search(rf"create\s+(?:or\s+replace\s+)?(?:table|view)\s+(?:public\.)?{t}\b", sql, re.I)]
+        self.assertEqual(missing, [], "sites-access.json pekar på något som inte finns i supabase/migrations")
 
 
 class Vaxeln(unittest.TestCase):

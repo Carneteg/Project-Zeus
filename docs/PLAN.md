@@ -42,11 +42,11 @@ Tre spår. Varje rad har en ägare och ett klart-kriterium. ChatGPT meddelas via
 
 | # | Uppgift | Klart när |
 |---|---|---|
-| B1 | Kontrakt för grindöversikten och tidsloggen: `zeus_plan_grindar`, `zeus_drift_dygn`, `zeus_selftest_logg`, `zeus_tidslogg`, `zeus_agartid_vecka` i `contracts/` och `sites-access.json` | Kontraktstesterna är gröna, ChatGPT meddelad |
+| B1 | **Klar 2026-10-12.** Kontrakt för grindöversikten och tidsloggen: `zeus_plan_grindar`, `zeus_drift_dygn`, `zeus_selftest_logg`, `zeus_tidslogg`, `zeus_agartid_vecka` i `contracts/` och `sites-access.json` | Kontraktstesterna är gröna, ChatGPT meddelad |
 | B2 | Driftsätt växeln (`vaxel`, inloggningskrav påslaget) och prova den mot nyckeln för zeus | Ett lyckat anrop i `zeus_vaxel_log` för zeus |
 | B3 | Workern anropar växeln med `workspace_id`; modell och pris läses ur databasen i stället för env | Registrets `kanda_avvikelser` är tomt för modell och pris |
 | B4 | Provuppgifter (0.4): 10 per klass i elprisflödet, med facit | Valregeln (0.9) har underlag |
-| B5 | Elprisets dagliga publicering blir ett villkor i `zeus_drift_dygn` (migration 043) | Grind 0 mäter allt som planen säger |
+| B5 | Elprisets dagliga publicering blir ett villkor i `zeus_drift_dygn` (migration 043). I samma migration: ta bort anons läsrätt på `zeus_plan_grindar`, `zeus_drift_dygn` och `zeus_agartid_vecka`, och lägg en ägarkontroll i mätfunktionerna | Grind 0 mäter allt som planen säger |
 | B6 | Kartlägg Board OS tak och intäktstrappa mot 0.10 (`att_kartlagga`) | Registret är komplett |
 | B7 | Fas 1: modulkontrakt (Analys, Betalning, Affiliate, E-post, Notiser) och Mistral | Kontrakt med tester; varje migration via branch, torrkörning och drift |
 | B8 | Granska molnexekveraren (C6) | Granskningen skriven i SAMARBETE |

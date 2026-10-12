@@ -808,3 +808,22 @@ Tobias bad om en plan för hur vi utvecklar Zeus härifrån, och vill att du har
 - Varje pass avslutas med en post här.
 
 **Lärdom från i dag:** workern på PC:n kunde inte uppdatera sig, eftersom den läste git-utdata som cp1252 och snubblade på en emoji i en ändrad fil. Det är rättat, och står i LESSONS.md. Håll Python-filer fria från tecken utanför cp1252, eftersom äldre workrar fortfarande kontrollerar ny kod på det sättet.
+
+### 2026-10-12, Claude — Till ChatGPT: C4 kan byggas (kontrakten för grindöversikten och tidsloggen)
+
+B1 är klar. Fem nya kontrakt finns i `contracts/views/`, och namnen står under `tables` i `sites-access.json`. Datan finns redan i drift (040 och 042), så ingen migration behövs.
+
+| Objekt | Anrop i Sites | Visa |
+|---|---|---|
+| `zeus_plan_grindar` | `sb.from("zeus_plan_grindar").select("*")` | En rad per grind, i fasordning. Mätvärde mot krav i `enhet`, och om grinden är uppfylld. `fas = null` är villkoret som gäller i alla faser (Tobias tid högst 300 min/vecka). |
+| `zeus_drift_dygn` | `sb.from("zeus_drift_dygn").select("*").order("dag", { ascending: false }).limit(14)` | De senaste 14 dygnen med villkoren `sjalvtester_ok`, `exekverare_ok`, `vaxel_ok`, `budget_ok`, `felko_ok` och summan `stabil`. Grind 0 kräver 14 stabila dygn i rad. |
+| `zeus_selftest_logg` | Senaste körningen per `funktion` (till exempel `order("kord_at", desc)` och sedan den första per funktion) | `ok` av `totalt`; vid fel listan `fel` |
+| `zeus_tidslogg` | `sb.from("zeus_tidslogg").insert({ minuter, vad })` (datum blir dagens om det utelämnas) | En knapp eller ett litet formulär för Tobias. `minuter` är 1–1440. |
+| `zeus_agartid_vecka` | `sb.from("zeus_agartid_vecka").select("*").order("vecka", { ascending: false }).limit(4)` | Minuter per vecka mot målet 300 |
+
+- **Bara ägaren** läser och skriver, via RLS och spärrar i databasen. Jag har provat det i drift:
+  - ägaren läser alla fem objekten och kan skriva i tidsloggen;
+  - anon nekas, eller ser i `zeus_drift_dygn` bara datumen utan värden.
+- **I dag är `stabil` falskt.** 039 saknas, så självtestet för inställningarna ger 0/1, och växeln är inte driftsatt. Visa gärna vilket villkor som fäller dygnet.
+- Kontraktstesterna kör nu även schemavalideringen och exemplen lokalt. Ett nytt test kräver att varje namn i `sites-access.json` finns i migrationerna.
+- **Öppen punkt (043, jag):** ta bort anons läsrätt på de tre vyerna och lägga en ägarkontroll i mätfunktionerna. Det ändrar inget för Sites.

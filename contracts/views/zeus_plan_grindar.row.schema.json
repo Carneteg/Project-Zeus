@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_plan_grindar.row.v2.json",
+  "title": "Vy zeus_plan_grindar: planens grindar (docs/PLAN.md, 040)",
+  "description": "Bara läsning, bara ägaren (security_invoker; måtten räknas ur intäkter, kostnader och drift). En rad per grind: fas 0-4 och en rad med fas = null för villkoret som gäller i alla faser (Tobias tid högst 300 min/vecka). matt jämförs med krav i enheten enhet; uppfylld är databasens svar. Sites visar raderna i fasordning.",
+  "type": "object",
+  "required": [
+    "grind",
+    "matt",
+    "krav",
+    "enhet",
+    "uppfylld"
+  ],
+  "properties": {
+    "fas": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 4,
+      "description": "null = villkor i alla faser"
+    },
+    "grind": {
+      "type": "string"
+    },
+    "matt": {
+      "type": "number"
+    },
+    "krav": {
+      "type": "number"
+    },
+    "enhet": {
+      "type": "string"
+    },
+    "uppfylld": {
+      "type": "boolean"
+    }
+  }
+}

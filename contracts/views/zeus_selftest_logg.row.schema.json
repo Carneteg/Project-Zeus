@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_selftest_logg.row.v2.json",
+  "title": "Tabell zeus_selftest_logg: nattens självtester (040)",
+  "description": "Bara läsning, bara ägaren (RLS). pg_cron kör zeus_kor_sjalvtester() 02:15 UTC; en rad per självtestfunktion och körning. ok av totalt; fel listar de test som inte gick igenom (objekt med test och detalj, eller text när självtestet själv kraschade). Sites visar den senaste körningen per funktion.",
+  "type": "object",
+  "required": [
+    "id",
+    "kord_at",
+    "funktion",
+    "ok",
+    "totalt",
+    "fel"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "kord_at": {
+      "type": "string"
+    },
+    "funktion": {
+      "type": "string"
+    },
+    "ok": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "totalt": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "fel": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "string"
+        ]
+      }
+    }
+  }
+}
