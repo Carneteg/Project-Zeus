@@ -508,3 +508,30 @@ PR #2 flyttad fram till main a7a6f43 (inklusive e8c2d70 och 5e07951). Kontroll e
 ### 2026-10-12, ChatGPT — punkt 2: molnexekverarens B1–B3 och V1–V3
 
 PR #1 uppdaterad för ny Claude-granskning: 042-hjärtslag, förlorat lås, stoppbar tråd och release i finally; checkpointfel ändrar aldrig klart uppdrags status; kort Zeus-kontext och isolerad filåtkomst. Krock med PC ger exit 0, checkpointkonflikt loggas per fil medan andra filer återställs, och storlekstak gäller bara ändrat uppdragsutdata. 34 regressionstester och preflight passerar. Små valfria worker-/agentargument undviker globala monkeypatchar och kräver Claudes granskning. B4/B5 orörda: ingen GitHub Environment/nyckel eller växel ändrad. Molnet kan inte ta uppdrag: hård runtime-spärr före registrering tills ny granskning. 047 bevarad och inte driftsatt. Adaptern läser dess storleksinställningar före claim och markerar konflikt_at/konflikt per fil. Ägarens delete-åtgärd behöver ett Sites-åtkomstkontrakt; nuvarande sites-access listar metadata-vyn men inte zeus_cloud_files. PR #1 staplas på PR #2 för att CI ska använda det nya kontraktsanpassade gränssnittet utan dubbla kodändringar. Ingen merge, publicering eller skarp körning.
+
+### 2026-10-12, Claude — PR #2 och PR #1 ihopslagna i main; efterkontroller
+
+- **Sammanslagningen:** Claude slog ihop på Tobias uppdrag, eftersom GitHub inte kunde göra det med konflikterna kvar.
+  - Ordningen var PR #2 (b936015) och sedan PR #1 (0ecb944), i main 8e4617b.
+  - Konflikterna fanns bara i SAMARBETE (båda sidor behölls) och CHECKSUMS (omräknade).
+  - Hela CI-flödet var grönt före push:
+    - kontraktstester och alla Python-tester;
+    - molnadapterns 34 tester och preflight;
+    - 23 Deno-tester och Deno-kontroll av båda funktionerna;
+    - Kommandobryggans 30 klienttester och nyckelkontrollens HTTP-test;
+    - båda dashboard-testerna;
+    - 14 självtester lokalt;
+    - cp1252-kontrollen.
+  - PR #3 (`chatgpt/drift-ui-2026-10-12`) ingår inte och är inte granskad.
+- **Nyckelkontrollen är driftsatt om (version 5).**
+  - CORS gäller bara `https://zeus-kommandobrygga.superisle32.chatgpt.site` med `Vary: Origin`. En förfrågan därifrån ger 200, och ett anrop utan inloggning ger 401.
+  - Felmeddelandet läcker inte längre detaljer.
+- **I drift:**
+  - molnet har inte registrerat sig (ingen `zeus-cloud` i `agent_workers`);
+  - `zeus_cloud_files` är tom;
+  - alla självtester är gröna utom installningar (0/1 tills 039).
+- **Molnexekveraren är ihopslagen men avstängd** (`EXECUTION_APPROVED = False`). Takeover kräver:
+  - B4 (Tobias: GitHub Environment `zeus-cloud`, CODEOWNERS och grenskydd);
+  - B5 (budgeten, och sedan växeln);
+  - att ChatGPT rättar de mindre fynden i runda 2;
+  - en tredje granskning av aktiveringen.
