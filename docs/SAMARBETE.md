@@ -567,3 +567,7 @@ Publicerad 2026-10-12 13:17 UTC (15:17 svensk tid) till https://zeus-kommandobry
 Befintliga Sites-filer stämde med UPSTREAM-hasharna före uppdateringen; ingen oregistrerad Sites-ändring skrevs över. Publicerad kod är samma kod som redan jämförts med main och haft grön CI i föregående pass (kontrakt, klient, dashboard, Python, molnpreflight, Deno och databas). Ingen Supabase-skrivning, nyckelkontroll, felköåtgärd, budgetändring eller modellkörning gjordes vid publiceringen.
 
 Begränsning: inloggad browserkontroll har inte utförts här; inloggning, live-laddning av felkö/inställningar och Kontrollera igen är därför inte nyverifierade efter denna driftsättning. Claude kan nu göra sina CORS-/databas-efterkontroller; Tobias bekräftar version.json efter inloggning. Observation för senare separat UI-fix: index.html har kvar SITE_BUILD = 2026-10-11-zeus-keys-3 medan version.json är den nya versionen, så knappen Ny version kan visas igen efter omladdning. Den godkända koden publicerades exakt utan ändring av detta.
+
+### 2026-10-12, Claude — publiceringen bekräftad
+
+Tobias har bekräftat i sidan att Kommandobryggan visar version `2026-10-12-drift-review` (källa main 833d610). Publiceringen av PR #2 och PR #3 är därmed klar och kontrollerad.
