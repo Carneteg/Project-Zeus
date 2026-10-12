@@ -48,7 +48,7 @@ Tre spår. Varje rad har en ägare och ett klart-kriterium. ChatGPT meddelas via
 | B4 | **Byggd 2026-10-12.** Provuppgifter (0.4): 10 per klass i elprisflödet (skriva, granska) med facit, `products/elprisjamforelse/prov.py`. Första körningen (cirka 2 kr) görs när Tobias har satt budgeten (A2), sedan efter varje ändring av en prompt eller av routningen | Valregeln (0.9) har underlag: rader i `zeus_modell_godkannande` |
 | B5 | **Klar 2026-10-12 (043 i drift).** Migration 043: elprisets publicering (`zeus_publicering`, kvitton från workern ur git) blir villkoret `elpris_ok` i `zeus_drift_dygn`; ett ofärdigt dygn nollställer inte räkningen; anon läser inte vyerna; mätfunktionerna kräver ägaren. Workerdelen är ihopslagen till main | Grind 0 mäter allt som planen säger |
 | B6 | **Klar 2026-10-12 (044 i drift).** Migration 044: Board OS tak och intäktstrappan ligger i `zeus_installningar` (`boardos.*`, `trappa.*`) och ändras bara av Tobias i Kommandobryggan, loggat. Trappan följer planen: 5 000, 25 000, 50 000 och 75 000 kr/mån | Registret är komplett (`att_kartlagga` är tomt) |
-| B7 | **Del 1 byggd 2026-10-12, väntar på branch.** Fas 1: modulkontrakt (Analys, Betalning, Affiliate, E-post, Notiser) i `contracts/moduler/` och migration 045: moduler av/på per arbetsyta, loggade modulanrop med spärrar för klass C och D, efterfrågebevis, stoppförslag varje natt och köpspärr utan bevis. Affiliate är avstängt tills Tobias slår på det. Del 2: Mistral (046), nästa pass | Kontrakt med tester; varje migration via branch, torrkörning och drift |
+| B7 | **Del 1 klar 2026-10-12 (045 i drift).** Fas 1: modulkontrakt (Analys, Betalning, Affiliate, E-post, Notiser) i `contracts/moduler/` och migration 045: moduler av/på per arbetsyta, loggade modulanrop med spärrar för klass C och D, efterfrågebevis, stoppförslag varje natt och köpspärr utan bevis. Affiliate är avstängt tills Tobias slår på det. Del 2: Mistral (046), nästa pass | Kontrakt med tester; varje migration via branch, torrkörning och drift |
 | B8 | Granska molnexekveraren (C6) | Granskningen skriven i SAMARBETE |
 
 ### Spår C: ChatGPT (Kommandobryggan och molnagenten)
@@ -279,4 +279,4 @@ Första vardagen i varje månad:
 
 | Månad | Fas | Nettovinst | Verifierat | Tobias tid/vecka | Grind uppfylld | Anmärkning |
 |---|---|---|---|---|---|---|
-| 2026-10 | 0 | 0 kr | 0 kr | 0 (040 i drift 10-12) | nej | 036–038, 040–042 i drift; nyckelkontrollen fungerar; exekveraren har lås, omförsök och felkö; öppen punkt 039; växeln inte driftsatt |
+| 2026-10 | 0 | 0 kr | 0 kr | 0 (040 i drift 10-12) | nej | 036–038, 040–045 i drift; nyckelkontrollen fungerar; exekveraren har lås, omförsök och felkö; öppen punkt 039; växeln inte driftsatt |

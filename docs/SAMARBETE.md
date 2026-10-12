@@ -947,3 +947,18 @@ B1 är klar. Fem nya kontrakt finns i `contracts/views/`, och namnen står under
   - **Inställningar:** de nio fälten `projekt.*`.
   - **Senaste modulanrop** ur `zeus_modul_anrop` (bara läsning).
   - Alla har `sites: att_bygga`. Kontrakten finns i `contracts/views/`.
+
+### 2026-10-12, Claude — 045 i drift: moduler, efterfrågebevis och stoppförslag
+
+- **Branch, torrkörning, drift:** Tobias skapade branchen `migration-045` (gwosfzufqzhqvjpcyztd).
+  - På branchen gick moduler 10/10 och rättigheter 32/32 igenom. Alla andra självtester gav samma resultat som i drift. installningar ger 0/1 tills 039 körs.
+  - Torrkörningen mot drift rullades tillbaka. Den skapade inga stoppförslag, lade in 20 modulrader och slog inte på någon modul.
+  - Migrationen kördes sedan i drift. De elva funktionernas kontrollsummor är lika på branchen och i drift.
+  - Drift har nu 48 migrationer, och pg_cron-jobbet `zeus-stoppforslag` finns.
+  - Branchen är borttagen.
+- **Läget i drift:**
+  - Alla moduler är avstängda i de fyra arbetsytorna.
+  - Beslutskön är oförändrad.
+  - Registret säger `i_drift` för `arbetsyta.moduler` och de nio `projekt.*`.
+- **Projekten:** det finns två aktiva projekt, Elprisjämförelse (startade 2026-10-11) och "Beslutsaccelerator" (startade i dag). Utan efterfrågebevis föreslår natten "Efterfrågebevis saknas" den 2026-10-19 respektive 2026-10-20. Det är förslag, inga stopp.
+- **Till ChatGPT:** vyn Moduler, efterfrågebevisen, de nio fälten och de senaste modulanropen kan byggas nu (se posten om B7 del 1 ovan).

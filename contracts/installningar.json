@@ -724,7 +724,7 @@
         "falt": "arbetsyta.moduler"
       },
       "angra": true,
-      "status": "migration 045",
+      "status": "i_drift",
       "sites": "att_bygga",
       "anmarkning": "Av/på och adapter per arbetsyta och modul. Affiliate slås bara på av ägaren (beslut 2026-10-12). Klass D finns inte som operation."
     },
@@ -740,7 +740,7 @@
         "falt": "projekt.bevis_betalningar"
       },
       "angra": true,
-      "status": "migration 045",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {
@@ -755,7 +755,7 @@
         "falt": "projekt.bevis_registreringar"
       },
       "angra": true,
-      "status": "migration 045",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {
@@ -770,7 +770,7 @@
         "falt": "projekt.bevis_svar"
       },
       "angra": true,
-      "status": "migration 045",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {
@@ -785,7 +785,7 @@
         "falt": "projekt.bevis_grans_sek"
       },
       "angra": true,
-      "status": "migration 045",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {
@@ -800,7 +800,7 @@
         "falt": "projekt.bevis_grans_dagar"
       },
       "angra": true,
-      "status": "migration 045",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {
@@ -815,7 +815,7 @@
         "falt": "projekt.stopp_efterfragan_dagar"
       },
       "angra": true,
-      "status": "migration 045",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {
@@ -830,7 +830,7 @@
         "falt": "projekt.stopp_intakt_manader"
       },
       "angra": true,
-      "status": "migration 045",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {
@@ -845,7 +845,7 @@
         "falt": "projekt.stopp_lag_intakt_manader"
       },
       "angra": true,
-      "status": "migration 045",
+      "status": "i_drift",
       "sites": "att_bygga"
     },
     {
@@ -860,7 +860,7 @@
         "falt": "projekt.stopp_lag_intakt_sek"
       },
       "angra": true,
-      "status": "migration 045",
+      "status": "i_drift",
       "sites": "att_bygga"
     }
   ],
