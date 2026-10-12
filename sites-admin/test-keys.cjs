@@ -7,7 +7,7 @@ const fixture=JSON.parse(fs.readFileSync(root+'rpc/examples/zeus_key_ui_state.re
 const wid=fixture.workspaces[0].id,kid=fixture.keys[0].id;
 const version={nycklar:2,arbetsytor:2,vaxel:2,installningar:2};
 const clone=x=>JSON.parse(JSON.stringify(x));
-function setup({state=clone(fixture),versions=version,rpc,invoke,tableRows={}}={}){
+function setup({state=clone(fixture),versions=version,rpc,invoke,insertResult,tableRows={}}={}){
  const inputs=[{value:wid,disabled:false,dataset:{allowed:'true'}}];
  const nodes=new Map(),calls=[],tables=[],functionCalls=[];
  function node(id){if(!nodes.has(id))nodes.set(id,{id,value:'',disabled:false,innerHTML:'',textContent:'',dataset:{},classList:{toggle(){},add(){},remove(){}},querySelectorAll(sel){return id==='keyWorkspaces'?inputs:[];}});return nodes.get(id);}
@@ -17,7 +17,7 @@ function setup({state=clone(fixture),versions=version,rpc,invoke,tableRows={}}={
  esc:s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),crypto:{randomUUID:()=>kid},zeusWorkspaceId:async()=>wid,Date,URL,
  sb:{functions:{invoke:async(name,args)=>{functionCalls.push([name,clone(args)]);return invoke?invoke(name,args):{data:{contract_version:2,kontrollerade:1,resultat:[{secret_id:kid,provider:'anthropic',status:'fungerar'}]},error:null};}},rpc:async(name,args)=>{calls.push([name,clone(args||{})]);if(rpc){const result=await rpc(name,args);if(result!==undefined)return result;}return {data:name==='zeus_contract_version'?versions:name==='zeus_key_ui_state'?state:{saved:true},error:null};},from:table=>{
    const record={table,filters:[],operation:'select'};tables.push(record);
-   const q={select(){return q},eq(k,v){record.filters.push([k,v]);return q},is(k,v){record.filters.push([k,v]);return q},order(){return q},limit(){return q},update(p){record.operation='update';record.patch=clone(p);return q},insert(p){record.operation='insert';record.patch=clone(p);return q},maybeSingle:async()=>({data:ws,error:null}),then(resolve,reject){const data=tableRows[table]||[];return Promise.resolve({data,error:null}).then(resolve,reject);}};
+   const q={select(){return q},eq(k,v){record.filters.push([k,v]);return q},is(k,v){record.filters.push([k,v]);return q},order(){return q},limit(){return q},update(p){record.operation='update';record.patch=clone(p);return q},insert(p){record.operation='insert';record.patch=clone(p);return q},single:async()=>insertResult?insertResult(record):({data:{id:kid,datum:"2026-10-12",created_at:"2026-10-12T12:00:00Z",...record.patch},error:null}),maybeSingle:async()=>({data:ws,error:null}),then(resolve,reject){const data=tableRows[table]||[];return Promise.resolve({data,error:null}).then(resolve,reject);}};
    return q;
  }}};
  vm.createContext(ctx);vm.runInContext(keyScript+'\n'+thinScript,ctx);
@@ -98,6 +98,30 @@ async function main(){
  a=setup();a.run('thinReady=true');a.ctx.workspace=a.ws;a.run('thinWorkspace=workspace');a.ctx.row={workspace_id:wid};a.ctx.item={id:'modellas',kalla:{tabell:'zeus_model_locks',kolumner:['workspace_id','klass','provider','model','orsak','giltig_till']}};
  const future=new Date(Date.now()+31*86400000).toISOString();a.ctx.form={dataset:{},querySelector:s=>s.includes('button')?{disabled:false}:{textContent:''},querySelectorAll:()=>Object.entries({workspace_id:wid,klass:'skriva',provider:'anthropic',model:'test',orsak:'Test owner decision',giltig_till:future}).map(([column,value])=>({dataset:{column},value}))};await a.run('saveSetting(form,item,row,true)');assert(!a.tables.some(t=>t.operation==='insert'));console.log('PASS binding 30-day limit cannot be exceeded by this UI');
  a=setup({versions:{nycklar:1,arbetsytor:1,vaxel:1}});a.ctx.form={dataset:{}};a.ctx.item={};a.ctx.row={};await a.run('saveSetting(form,item,row,false)');assert(!a.tables.some(t=>t.operation==='update'));console.log('PASS no settings writes before migration readiness');
+
+ // Overview is driven by current verified rows, not missing-data zeroes.
+ a=setup({tableRows:{zeus_plan_grindar:[{fas:0,grind:'<img onerror=bad>',matt:0,krav:14,enhet:'dygn',uppfylld:false}],zeus_drift_dygn:[{dag:'2026-10-12',sjalvtester_ok:false,exekverare_ok:true,vaxel_ok:false,felko_ok:true,stabil:false}]}});await a.run('loadThin()');assert(a.node('overviewBudget').textContent.includes('saknas'));assert(a.node('overviewTime').textContent.includes('Ingen tid loggad'));assert(a.node('overviewGates').innerHTML.includes('Återstår'));assert(!a.node('overviewGates').innerHTML.includes('<img'));assert(a.node('overviewStability').innerHTML.includes('Budget (saknar värde)'));assert(a.node('overviewStability').innerHTML.includes('Självtester'));
+ console.log('PASS overview distinguishes missing data, escapes text and explains failed conditions');
+ // Time logging is a real owner insert with guarded acknowledgement.
+ a=setup();await a.run('loadThin()');a.node('timeMinutes').value='15';a.node('timeNote').value='Beslut';await a.run('saveTime()');assert.deepEqual(a.tables.find(t=>t.table==='zeus_tidslogg'&&t.operation==='insert').patch,{minuter:15,vad:'Beslut'});assert.equal(a.node('timeNote').value,'');assert(a.node('timeMessage').textContent.includes('loggad'));
+ for(const value of ['','0','1441','1.5']){a=setup();await a.run('loadThin()');a.node('timeMinutes').value=value;await a.run('saveTime()');assert(!a.tables.some(t=>t.operation==='insert'));}
+ console.log('PASS time logging uses exact fields and rejects invalid minutes');
+ let completeTime;const pendingTime=new Promise(r=>completeTime=r);a=setup({insertResult:()=>pendingTime});await a.run('loadThin()');a.node('timeMinutes').value='10';const firstTime=a.run('saveTime()');await a.run('saveTime()');assert.equal(a.tables.filter(t=>t.operation==='insert').length,1);a.run('resetThin()');completeTime({data:{id:kid,datum:'2026-10-12',created_at:'2026-10-12',minuter:10,vad:null}});await firstTime;assert.equal(a.node('timeMessage').textContent,'');assert(a.node('timeSave').disabled);
+ console.log('PASS time double clicks send once and logout ignores a late acknowledgement');
+ a=setup({insertResult:()=>({error:{message:'SECRET'}})});await a.run('loadThin()');a.node('timeMinutes').value='10';await a.run('saveTime()');await a.run('saveTime()');assert.equal(a.tables.filter(t=>t.operation==='insert').length,1);assert(a.node('timeSave').disabled);assert(!a.node('timeMessage').textContent.includes('SECRET'));await a.node('timeVerify').onclick();assert.equal(a.tables.filter(t=>t.operation==='insert').length,1);assert(!a.node('timeSave').disabled);
+ console.log('PASS uncertain time save never retries; explicit log review unlocks a new entry');
+ a=setup();await a.run('loadKeys(true)');assert(!a.node('keyProvider').innerHTML.includes('value="jev"'));
+ const source=html.split('<script type="module">')[1].split('</script>')[0];new vm.Script(source.replace(/^import .*;$/gm,''));assert(source.includes('const SITE_BUILD = "'+JSON.parse(fs.readFileSync(__dirname+'/version.json')).version+'"'));
+ console.log('PASS paused provider hidden, whole module parses and build version matches release');
+ const navSource=source.split('// ---------- Focused navigation ----------')[1].split('// ---------- End focused navigation ----------')[0];
+ const panels=Object.keys({overview:1,tasks:1,projects:1,operations:1,settings:1}).map(view=>({dataset:{view},hidden:false}));
+ const links=panels.map(p=>({dataset:{viewLink:p.dataset.view},classList:{toggle(){}},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}}));
+ const navNodes={viewTitle:{textContent:'',focus(){}},viewDescription:{textContent:''},'card-workers':{dataset:{},closest:()=>panels[3]},'app':{hidden:true}};
+ const nav={document:{getElementById:id=>navNodes[id]||null,querySelectorAll:s=>s==='[data-view]'?panels:links,addEventListener(){}},window:{addEventListener(){}},location:{hash:'#overview'},$:id=>navNodes[id]};vm.createContext(nav);vm.runInContext(navSource,nav);vm.runInContext('showView("#tasks")',nav);assert.deepEqual(panels.filter(p=>!p.hidden).map(p=>p.dataset.view),['tasks']);assert.equal(links[1]['aria-current'],'page');vm.runInContext('showView("#card-workers")',nav);assert(!panels[3].hidden);vm.runInContext('showView("#unknown")',nav);assert(!panels[0].hidden);assert(navNodes.app.hidden);
+ console.log('PASS navigation selects one view, supports old links and never bypasses login');
+ a=setup();a.ctx.rows=[{name:'<img>Active',enabled:true,run_at:'23:59',run_dom:null,run_dow:null},{name:'Paused',enabled:false,run_at:'00:01'}];a.run('renderNextSchedule(rows,null)');assert(!a.node('overviewNext').innerHTML.includes('<img>'));assert(a.node('overviewNext').innerHTML.includes('Active'));assert(!a.node('overviewNext').innerHTML.includes('Paused'));a.run('renderNextSchedule([],null)');assert(a.node('overviewNext').textContent==='');assert(a.node('overviewNext').innerHTML.includes('Inga kommande'));a.run('renderNextSchedule([],true)');assert(a.node('overviewNext').textContent.includes('kunde inte'));
+ console.log('PASS next schedule excludes paused rows, escapes names and distinguishes fetch failure');
+
  const ids=new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]));for(const [,id]of html.matchAll(/\$\("([^"]+)"\)/g))assert(ids.has(id),'Missing DOM id '+id);
  const allIds=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(allIds).size,allIds.length,'Duplicate DOM IDs');
  console.log('PASS static DOM references');

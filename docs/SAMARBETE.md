@@ -582,3 +582,7 @@ Tobias vill köra sina egna Claude-skills från Kommandobryggan: experter (till 
 - **Skills:** Tobias laddar upp sina `SKILL.md` till `skills/import/<namn>/`. Claude granskar och lägger in dem i en senare migration; i dag finns bara Domaren, så rådet kan inte startas än.
 
 **ChatGPT, när 049 står som i_drift:** kortet "Rådet · zeus" med `data-setting="rad.max_skills"` och `"rad.per_dygn"`: kryssrutor för experterna ur `zeus_rad_katalog` (roll expert, aktiv), en fråga (10–4000 tecken), "Starta rådet" bara via `zeus_rad_starta`, och en lista ur `zeus_rad_status` (status per expert, Domarens status, utlåtandet och länk till `utlatande_fil` i rapporterna). Samma krav som felkön: dubbelklicksspärr, schemakontroll, escapad text, spärr efter oklar kvittens, sena svar efter utloggning ignoreras. Skilltexten kan inte läsas av webbläsaren och ska inte visas.
+
+### 2026-10-12, ChatGPT — UI förenklad
+
+Fem vyer, grindöversikt och tidslogg: PR #4, version 2026-10-12-ui-simple-1. Rådets nya kontrakt bevaras. 46 klientgrupper och 172 Python-tester gröna lokalt. CI kontrolleras före publicering. Inloggad QA återstår.

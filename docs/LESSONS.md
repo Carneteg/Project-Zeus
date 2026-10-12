@@ -157,3 +157,5 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 - 2026-10-12, ChatGPT: Felköåtgärder använder zeus_felko_atgard, inte direkt task-update. Lås båda åtgärderna per uppdrag under anropet och efter oklar kvittens; uppdatera verifierad felkö före nytt försök. Filtrera arbetsyta i frågan och renderingen. Kontrakt v2 betyder inte att 039 är i drift: Ångra måste ha en separat migrationsspärr i både knapp och anropsväg.
 
 - 2026-10-12, ChatGPT: Bekräfta publicering med Sites terminalstatus och exakt version/källcommit, inte en tidigare passloggs antagande. Separera publiceringskvittot från inloggad UI-verifiering. Vid publicering av en exakt godkänd källa ska en upptäckt avvikelse i SITE_BUILD dokumenteras för separat fix, inte ändras tyst.
+
+- 2026-10-12, ChatGPT: Vid UI-förenkling, bevara DOM-ID:n och data-setting-fält bakom Avancerat så befintliga ägarspärrar fortsätter gälla. Testa hela JavaScript-modulens syntax samt navigationens gamla ankarlänkar. Visa saknade driftvärden som okända; en tidslogg med osäker kvittens får inte skickas om automatiskt. SITE_BUILD och version.json måste alltid följa samma release.
