@@ -37,7 +37,7 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
-    "installningar.json": "0701f868ecdc9f6579d44da34bda9aa8df0596078835ed64726571db5bab5796",
+    "installningar.json": "94fb59f74f9828874987a186cc7dfdfde3f2047e85c0301401dd18664e64de35",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
     "moduler/betalning.json": "b2f7cd141d958922884c6d8a3a3a2841e16b0d5197790caeb0a37c56a81e1752",
@@ -47,6 +47,8 @@ CHECKSUMS = {
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
     "providers.json": "bf9943acee03565a1e846a8da10a0a270961b99361d90202484a89f89f36afec",
+    "rad/skill.schema.json": "7c061228a0e51b5d14e1ed464d2b54cb58677c3c098438b7f5e1bfa244e067f3",
+    "rad/skills/domaren.json": "0b80beb617beecd2206a7bd88e26091439d2d95b393164c042b22247fd607bdc",
     "rpc/zeus_bygguppdrag_skapa.args.schema.json": "18df24f75d1d5355b5f85b402f8b3ac3069a8b3dc430a389de7b18feb7686715",
     "rpc/zeus_bygguppdrag_skapa.response.schema.json": "305ca256ec95af5a1f2abc0d42e99bbce963a74cf28b306b643bb3ad027d06e3",
     "rpc/zeus_contract_version.response.schema.json": "6c92a25a3fbf97a263455885b73dc8428602af29a60b29b81081d4e5a365255e",
@@ -55,11 +57,13 @@ CHECKSUMS = {
     "rpc/zeus_installning_angra.args.schema.json": "d7531e73db4742ffb03f7a8116d9684105ea3696f220dd8748f27b3683350bde",
     "rpc/zeus_installning_angra.response.schema.json": "d01e75ebdffcaf0747da5c825e26a1dfcc87716df449d7481aba0871b2a86870",
     "rpc/zeus_key_ui_state.response.schema.json": "683b062200608a887e0035c79068069b37cae8830d75956d6a96fc5c65a17700",
+    "rpc/zeus_rad_starta.args.schema.json": "8b6f7867fa570885dc06f022e29305088df93b2b7eb0d0942764af4193bfb70e",
+    "rpc/zeus_rad_starta.response.schema.json": "06d7ff0d46853cf88137d43540e7749ddd0eb9226173fe3727ad9af55a19593f",
     "rpc/zeus_routing_satt_forst.args.schema.json": "e93185796f6fd548d619241ff938f142c5a90019680ecc032d6e27df2f45e9d7",
     "rpc/zeus_routing_satt_forst.response.schema.json": "d28c2d4d9b6104f32b9d8cfaffbe832c4464884fae8d3bdb055319c11ee2cccd",
     "rpc/zeus_save_workspace_secret.args.schema.json": "94741b1c824d6801f67ec7b836e00b0769040014c52e3a3373c5fbf28eb46178",
     "rpc/zeus_save_workspace_secret.response.schema.json": "7dd71eae087a6202520bba3d511477b5337821c6a9027286470a8d43ca7a2755",
-    "sites-access.json": "a41325c8479d41d1e714aeee53b83cd795c18a0b5c591abb58ef4fc7c6ae581f",
+    "sites-access.json": "05e12faea9f6eccd4cdb762c5ee1a45967ca5b6e35d37271d667a54015372039",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
     "vaxel/response.schema.json": "36abb4db149f0a01c7a5c8bbaffdd1fadc76434d0d447d407341f26f9c630684",
@@ -82,6 +86,8 @@ CHECKSUMS = {
     "views/zeus_plan_grindar.row.schema.json": "2d8fc2d143fadbc2cf0c392e42bbd052343857af252f6da251db1f37d1287d24",
     "views/zeus_projekt_status.row.schema.json": "da62f6e1eb8839fa46b117b1f811b7d3bfc67111d3e63c16cf896a39c1670d35",
     "views/zeus_providers.row.schema.json": "dd7b946b18d9a1f7edbc9e529911d0bad020630977ab874f9675014e5da35341",
+    "views/zeus_rad_katalog.row.schema.json": "11fe476a380d1cad320bc3243dce74feb287bd6251cf76a9293c76d5803a125a",
+    "views/zeus_rad_status.row.schema.json": "81dc78dced41631369ba737bbe8374b3be9f44ba85df1af7fcbdfb95baa0cc7f",
     "views/zeus_routing.row.schema.json": "e0b2dc4eb5af00356d154e2846e754a859f00a4fc6ddce9b4e91f9fa19ccb8a0",
     "views/zeus_selftest_logg.row.schema.json": "2c718dc798270d5adce48c36c2de56ec6bd249048416a10dd94169541d645e2f",
     "views/zeus_tidslogg.row.schema.json": "88cb649ae1fe5dd5e71f64a939d193c44914c56e179013f8c83f9ac7e889ecae",
@@ -382,7 +388,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])
@@ -598,6 +604,60 @@ class Moduler(unittest.TestCase):
         contract = sorted((m["modul"], o["id"], o["riskklass"], str(o["sidoeffekt"]).lower(), o["kraver"])
                           for m in self.moduler for o in m["operationer"])
         self.assertEqual(db, contract)
+
+
+class Radet(unittest.TestCase):
+    """Rådet (049): ägarens skills som experter och Domaren som ger utlåtandet.
+    Katalogen i databasen har exakt samma text som contracts/rad/skills/."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.files = sorted((CONTRACTS / "rad" / "skills").glob("*.json"))
+        cls.skills = [json.loads(p.read_text(encoding="utf-8")) for p in cls.files]
+        cls.sql = "\n".join(p.read_text(encoding="utf-8") for p in sorted(MIGRATIONS.glob("[0-9][0-9][0-9]_*.sql")))
+
+    @unittest.skipIf(jsonschema is None, "jsonschema saknas (installeras i Actions)")
+    def test_every_skill_follows_the_schema(self):
+        schema = load("rad/skill.schema.json")
+        for s in self.skills:
+            errors = list(jsonschema.Draft202012Validator(schema).iter_errors(s))
+            self.assertEqual(errors, [], f"{s['id']}: {errors[:1]}")
+
+    def test_file_name_checksum_and_one_judge(self):
+        for p, s in zip(self.files, self.skills):
+            self.assertEqual(p.stem, s["id"])
+            self.assertEqual(s["sha"], hashlib.sha256(s["text"].encode("utf-8")).hexdigest(), s["id"])
+            self.assertLessEqual(len(s["text"]), 20000, s["id"])
+        self.assertEqual([s["id"] for s in self.skills if s["roll"] == "domare"], ["domaren"])
+
+    def test_database_has_the_same_text(self):
+        tags = re.findall(r"\$skill_(\w+)\$(.*?)\$skill_\1\$", self.sql, re.S)
+        db = {}
+        for tag, text in tags:
+            db[tag] = text
+        for s in self.skills:
+            tag = s["id"].replace("-", "_")
+            self.assertIn(tag, db, f"{s['id']} saknas i migrationerna")
+            self.assertEqual(db.pop(tag), s["text"], f"{s['id']}: texten i migrationen skiljer sig")
+        self.assertEqual(db, {}, "en skill finns i migrationerna men inte i contracts/rad/skills/")
+
+    def test_texts_stay_inside_the_rules(self):
+        """Inga hemligheter, ingen Refraim, inga andra projekt."""
+        for s in self.skills:
+            text = s["text"]
+            self.assertIsNone(re.search(r"(?i)refraim|roblox|nightfall", text), s["id"])
+            self.assertIsNone(re.search(r"sk-ant-|sb_secret_|-----BEGIN [A-Z ]*PRIVATE KEY|eyJhbGciOi", text), s["id"])
+
+    def test_console_cannot_read_the_text_or_start_without_the_rpc(self):
+        access = load("sites-access.json")
+        self.assertIn("zeus_rad_starta", access["rpc"])
+        self.assertNotIn("zeus_rad_skills", access["tables"])
+        self.assertNotIn("zeus_rad", access["tables"])
+        self.assertIn("zeus_rad_katalog", access["tables"])
+        self.assertIn("zeus_rad_status", access["tables"])
+        grant = re.search(r"grant select \(([^)]*)\) on zeus_rad_skills to authenticated", self.sql)
+        self.assertIsNotNone(grant)
+        self.assertNotIn("text", [c.strip() for c in grant.group(1).split(",")])
 
 
 class Instruktionsfilerna(unittest.TestCase):

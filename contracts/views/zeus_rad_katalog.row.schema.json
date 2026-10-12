@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_rad_katalog.row.v1.json",
+  "title": "Vy zeus_rad_katalog: rådets skills, bara metadata (049)",
+  "description": "Bara läsning, bara ägaren. Skilltexten visas aldrig (kolumnen text är inte läsbar för webbläsaren). Experterna (roll expert, aktiv, arbetsytan i tillatna_arbetsytor) kan väljas i zeus_rad_starta; Domaren körs alltid sist och väljs inte.",
+  "type": "object",
+  "required": [
+    "id",
+    "namn",
+    "roll",
+    "beskrivning",
+    "aktiv",
+    "tillatna_arbetsytor"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,40}$"
+    },
+    "namn": {
+      "type": "string"
+    },
+    "roll": {
+      "enum": [
+        "expert",
+        "domare"
+      ]
+    },
+    "beskrivning": {
+      "type": "string"
+    },
+    "aktiv": {
+      "type": "boolean"
+    },
+    "tillatna_arbetsytor": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

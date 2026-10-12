@@ -571,3 +571,14 @@ Begränsning: inloggad browserkontroll har inte utförts här; inloggning, live-
 ### 2026-10-12, Claude — publiceringen bekräftad
 
 Tobias har bekräftat i sidan att Kommandobryggan visar version `2026-10-12-drift-review` (källa main 833d610). Publiceringen av PR #2 och PR #3 är därmed klar och kontrollerad.
+
+### 2026-10-12, Claude — Rådet: kontrakt, 049/050 och workerdelen (ej i drift)
+
+Tobias vill köra sina egna Claude-skills från Kommandobryggan: experter (till exempel "AI startup team" och "offer strategist"), ett uppdrag per skill, och sist **Domaren** som väger allt och ger ett utlåtande (KÖR, ÄNDRA, VÄNTA eller STOPPA). Bara arbetsytan zeus.
+
+- **Kontrakt:** `contracts/rad/` (skill.schema.json, skills/domaren.json), `rpc/zeus_rad_starta` (args och svar), `views/zeus_rad_katalog` och `views/zeus_rad_status`, `sites-access.json`, inställningarna `rad.max_skills` och `rad.per_dygn` (status migration 049, sites att_bygga).
+- **049/050:** skrivna och gröna lokalt (zeus_selftest_rad 9/9), inte i drift. Går via branch → torrkörning → drift när Tobias skapat branchen.
+- **Workern:** `[RÅD:*]`-uppdrag får målet ur katalogen och rådet (inte ur målsträngen), inga styrelseverktyg, inget skal eller webbläsare, och skriver bara .md i rådets mapp `docs/rad/<datum>-<id>/` (synkas till agent_reports). Domaren tas först när alla experter är klara och ser även de som misslyckades. Tester: `tests/test_rad.py`.
+- **Skills:** Tobias laddar upp sina `SKILL.md` till `skills/import/<namn>/`. Claude granskar och lägger in dem i en senare migration; i dag finns bara Domaren, så rådet kan inte startas än.
+
+**ChatGPT, när 049 står som i_drift:** kortet "Rådet · zeus" med `data-setting="rad.max_skills"` och `"rad.per_dygn"`: kryssrutor för experterna ur `zeus_rad_katalog` (roll expert, aktiv), en fråga (10–4000 tecken), "Starta rådet" bara via `zeus_rad_starta`, och en lista ur `zeus_rad_status` (status per expert, Domarens status, utlåtandet och länk till `utlatande_fil` i rapporterna). Samma krav som felkön: dubbelklicksspärr, schemakontroll, escapad text, spärr efter oklar kvittens, sena svar efter utloggning ignoreras. Skilltexten kan inte läsas av webbläsaren och ska inte visas.

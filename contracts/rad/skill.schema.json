@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rad/skill.v1.json",
+  "title": "En skill i Rådet (049)",
+  "description": "Rådet kör ägarens egna skills som experter, ett uppdrag per skill, och sist Domaren som bedömer allt experterna kommit fram till och ger ett utlåtande. Texten kommer från ägarens original (skills/import/, nedladdat från claude.ai) och granskas av Claude innan den läggs in: inga hemligheter, ingen Refraim, ingen imitation av riktiga personer och inga instruktioner om att skicka, betala eller publicera. Bara texten används, aldrig skript. Katalogen zeus_rad_skills har samma innehåll och ändras bara i en migration; tests/test_contracts.py jämför text och kontrollsumma.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "namn", "roll", "beskrivning", "text", "sha", "kalla", "tillatna_arbetsytor"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,40}$"},
+    "namn": {"type": "string", "minLength": 1, "maxLength": 80},
+    "roll": {"enum": ["expert", "domare"], "description": "Exakt en aktiv domare finns."},
+    "beskrivning": {"type": "string", "minLength": 1, "maxLength": 500},
+    "text": {"type": "string", "minLength": 1, "maxLength": 20000},
+    "sha": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "sha256 över text (UTF-8)."},
+    "kalla": {"type": "string", "minLength": 1, "maxLength": 300, "description": "Varifrån texten kommer, till exempel skills/import/<namn>/SKILL.md och originalets sha256."},
+    "tillatna_arbetsytor": {"type": "array", "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"}, "minItems": 1, "uniqueItems": true}
+  }
+}

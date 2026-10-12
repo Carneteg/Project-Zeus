@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_rad_status.row.v1.json",
+  "title": "Vy zeus_rad_status: råden och hur långt de kommit (049)",
+  "description": "Bara läsning, bara ägaren. status: vantar (ingen expert har börjat), experterna (minst en expert har börjat), domaren (Domaren arbetar), klar (Domaren är klar, misslyckad eller avbruten). utlatande är Domarens sammanfattning (högst 4000 tecken) när Domaren är klar; hela utlåtandet ligger i utlatande_fil och synkas till agent_reports. Ett misslyckat uppdrag syns också i felkön.",
+  "type": "object",
+  "required": [
+    "id",
+    "arbetsyta",
+    "fraga",
+    "skills",
+    "mapp",
+    "created_at",
+    "experter",
+    "status"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "arbetsyta": {
+      "type": "string"
+    },
+    "fraga": {
+      "type": "string"
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "mapp": {
+      "type": "string"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "experter": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "skill",
+          "uppdrag",
+          "status"
+        ],
+        "properties": {
+          "skill": {
+            "type": "string"
+          },
+          "uppdrag": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "claimed",
+              "running",
+              "waiting_approval",
+              "completed",
+              "failed",
+              "cancelled",
+              "done_test"
+            ]
+          }
+        }
+      }
+    },
+    "domare_uppdrag": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "domare_status": {
+      "enum": [
+        "pending",
+        "claimed",
+        "running",
+        "waiting_approval",
+        "completed",
+        "failed",
+        "cancelled",
+        "done_test",
+        null
+      ]
+    },
+    "utlatande": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "utlatande_fil": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "status": {
+      "enum": [
+        "vantar",
+        "experterna",
+        "domaren",
+        "klar"
+      ]
+    }
+  }
+}

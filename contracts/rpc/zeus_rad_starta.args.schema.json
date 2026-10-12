@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_rad_starta.args.v1.json",
+  "title": "RPC zeus_rad_starta(): ägaren startar ett råd (049)",
+  "description": "Bara ägaren. Skapar ett råd i arbetsytan zeus med ett uppdrag per vald skill (experterna) och ett uppdrag för Domaren, som tas först när alla experter är klara. Databasen nekar med zeus_spärr: fel längd på frågan, uppdragsmärkningar i frågan, okända, inaktiva eller otillåtna skills, Domaren som expert, dubbletter, fler än rad.max_skills eller fler råd än rad.per_dygn i dag. Skills väljs ur vyn zeus_rad_katalog (roll expert, aktiv).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_fraga",
+    "p_skills"
+  ],
+  "properties": {
+    "p_fraga": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 4000,
+      "not": {
+        "pattern": "\\[(RÅD|STYRELSE|TEXTLÄGE)"
+      }
+    },
+    "p_skills": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{1,40}$"
+      }
+    }
+  }
+}
