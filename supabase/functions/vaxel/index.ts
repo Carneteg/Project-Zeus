@@ -15,7 +15,8 @@
 //   6. kostnaden RESERVERAS i zeus_vaxel_log; databasens triggers stoppar
 //      budget 0, över budget, isolering, lås, otillåten leverantör, dubblett
 //   7. leverantören anropas (Anthropics format, eller OpenAI-format för
-//      Mistral, översatt fram och tillbaka); svarar den inte prövas nästa modell
+//      Mistral och Gemini via Vertex AI i EU, översatt fram och tillbaka);
+//      svarar den inte prövas nästa modell
 //   8. loggraden avslutas med verkliga tokens och kostnad
 import {
   actualCostSek, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock,
@@ -23,6 +24,7 @@ import {
   type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
 } from "./core.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
+import { parseServiceAccount, VERTEX, vertexModel, vertexRegion, vertexToken, vertexUrl } from "./vertex.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -138,15 +140,22 @@ Deno.serve(async (req: Request) => {
 
       // Leverantörer i OpenAI-format: översätt innan nyckeln läses, så att
       // ett anrop som inte går att översätta hoppar över modellen.
-      const openai = OPENAI_FORMAT.includes(route.provider);
+      // Gemini via Vertex AI går i samma format, men bara till en EU-region.
+      const vertex = VERTEX.includes(route.provider);
+      const openai = OPENAI_FORMAT.includes(route.provider) || vertex;
       let url = ANTHROPIC_URL;
       let payload: Record<string, unknown> = { model: route.model, ...r.request };
+      const region = vertex ? vertexRegion(settings) : null;
       if (openai) {
-        const t = toOpenAIChat(r.request, route.model);
-        const u = openAIUrl(route.provider, settings);
+        const t = toOpenAIChat(r.request, vertex ? vertexModel(route.model) : route.model);
         if ("orsak" in t) { await skip(route, steg, t.orsak); continue; }
-        if (!u) { await skip(route, steg, `leverantor.${route.provider}.bas_url är inte en https-adress`); continue; }
-        url = u;
+        if (vertex) {
+          if (!region) { await skip(route, steg, "leverantor.gemini_vertex_eu.region är inte en EU-region"); continue; }
+        } else {
+          const u = openAIUrl(route.provider, settings);
+          if (!u) { await skip(route, steg, `leverantor.${route.provider}.bas_url är inte en https-adress`); continue; }
+          url = u;
+        }
         payload = t.body;
       }
 
@@ -160,6 +169,20 @@ Deno.serve(async (req: Request) => {
       } catch {
         await skip(route, steg, `arbetsytan saknar nyckel för ${route.provider}`);
         continue;
+      }
+
+      // Vertex: servicekontot byts mot en åtkomsttoken innan något reserveras,
+      // så att en nekad inloggning hoppar över modellen för 0 kr.
+      if (vertex) {
+        const sa = parseServiceAccount(key);
+        if ("orsak" in sa) { await skip(route, steg, sa.orsak); continue; }
+        try {
+          key = await vertexToken(sa);
+        } catch (e) {
+          await skip(route, steg, String((e as Error).message).slice(0, 200));
+          continue;
+        }
+        url = vertexUrl(region!, sa.project_id);
       }
 
       // 6. Reservera. Triggern avgör; ett nej blir kontraktets felkod.

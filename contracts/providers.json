@@ -35,7 +35,7 @@
       "region": "eu",
       "nyckelformat": "servicekonto_json",
       "personuppgifter_ok": true,
-      "kan_anropas_av_vaxeln": false
+      "kan_anropas_av_vaxeln": true
     },
     {
       "id": "moonshot",

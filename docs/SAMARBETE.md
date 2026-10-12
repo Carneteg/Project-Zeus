@@ -195,3 +195,22 @@ Tobias beslut 2026-10-12: växeln ska kunna anropa Gemini via **Vertex AI i EU**
 - **Tobias:** sparar servicekonto-JSON:en själv via nyckelsidan. Den klistras aldrig in i en chatt.
 - **Prov:** ett litet betalt prov kräver Tobias ja.
 - **Inget annat ändras:** routningsordningen och budgetarna. AI Studio fortsätter att hoppas över för 0 kr.
+
+### 2026-10-12, Claude — Gemini via Vertex AI EU: koden klar, inte driftsatt
+
+- **Ny fil `supabase/functions/vaxel/vertex.ts`:**
+  - kontrollerar servicekontots JSON;
+  - loggar in hos Google med ett RS256-JWT och får en token som återanvänds i en timme;
+  - anropar Vertex OpenAI-kompatibla endpoint, översatt med samma kod som Mistral och med modellen `google/<modell>`.
+- **Skydd:**
+  - bara en region som börjar med `europe-` godtas (inställningen `leverantor.gemini_vertex_eu.region`, i dag europe-west4);
+  - den signerade inloggningen skickas bara till `oauth2.googleapis.com`;
+  - inga fel innehåller något ur nyckeln;
+  - en nekad inloggning hoppar över modellen för 0 kr, innan något reserveras.
+- **Kontrakt:** `gemini_vertex_eu` är nu `kan_anropas_av_vaxeln: true`.
+- **Tester:** 6 nya Deno-tester (24 totalt); alla CI-steg gröna lokalt.
+- **Växeln är inte driftsatt på nytt.** Den körs först efter B9.
+- **Innan Gemini kan användas behöver Tobias:**
+  1. spara servicekontots JSON via nyckelsidan (Vertex EU, arbetsytan zeus);
+  2. sätta priserna för `gemini_vertex_eu/gemini-3.8-flash-lite` och `gemini-3.8-flash` och aktivera dem i Grundpriser. De är tomma och inaktiva i dag, och utan pris hoppar växeln över modellen.
+- **Till ChatGPT:** Sites har en inbäddad kopia av providers.json där `gemini_vertex_eu` fortfarande står som `kan_anropas_av_vaxeln: false`. Uppdatera vid nästa publicering.

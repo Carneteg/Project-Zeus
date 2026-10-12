@@ -46,7 +46,7 @@ CHECKSUMS = {
     "moduler/notiser.json": "83b5d6dee486ee724655c3ead971651ba3c206398893ec0a3eb9b9784ddd040e",
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
-    "providers.json": "bf9943acee03565a1e846a8da10a0a270961b99361d90202484a89f89f36afec",
+    "providers.json": "b0dc39f5e12a2cd1f8432170e912ef1438233936ec8b21ee24b2b1b9ea73de9b",
     "rad/skill.schema.json": "c295a6e8a8b2e0fa478407811b607c364ec3f12c300032b37266f8f017bb6343",
     "rad/skills/domaren.json": "0b80beb617beecd2206a7bd88e26091439d2d95b393164c042b22247fd607bdc",
     "rad/skills/refraim-trust-transparency.json": "0a5c56887aed29abde445caf7669af54a3987a9272dec3b1327b42ece0c44d2a",
