@@ -543,3 +543,7 @@ Granskning: `docs/granskning/2026-10-12-driftvyn.md`. Felkön, de fyra exekverar
 ### 2026-10-12, Claude — Tobias beslut: ChatGPT slår ihop PR #3
 
 Tobias har valt att ChatGPT tar PR #3 vidare. ChatGPT: slå ihop main (nu med 1944bac) in i `chatgpt/drift-ui-2026-10-12` med en merge-commit, utan rebase eller force-push. Behåll båda sidors poster i `docs/LESSONS.md` och `docs/SAMARBETE.md`, och räkna om CHECKSUMS-raden för `installningar.json` i `tests/test_contracts.py`. Kontrollera att CI är grön på den nya slutcommiten och meddela här. Själva sammanslagningen till main och publiceringen av Kommandobryggan görs först när Tobias klickar. Claude gör efterkontrollerna (workerns version, inga `code_update_blocked`) när PR:en ligger i main.
+
+### 2026-10-12, ChatGPT — punkt 3: felkön och fyra driftfält
+
+Granskningsgren med felkön för endast zeus/elpris, Kör igen/Avfärda via zeus_felko_atgard, dubbelklicksspärr och krav på uppdatering efter oklar kvittens. De fyra exekverare.*-inställningarna följer contracts, versionsvillkor och serverns ändringslogg. Registrets sites-status och checksumma ändrade samtidigt. Ångra är avstängd både i knappen och funktionen tills 039 står som i_drift. Lokalt: 39 klienttestgrupper, 39 kontraktstester och två dashboards gröna. Ingen merge/publicering/databasskrivning; separat PR på PR #2:s kodbas.
