@@ -61,7 +61,7 @@ export function validateRequest(body: unknown): string[] {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return ["anropet ska vara ett JSON-objekt"];
   const b = body as Record<string, unknown>;
   const e: string[] = [];
-  for (const k of Object.keys(b)) if (!["contract_version", "secret_id"].includes(k)) e.push(`okänt fält: ${k}`);
+  for (const k of Object.keys(b)) if (!(["contract_version", "secret_id"].includes(k))) e.push(`okänt fält: ${k}`);
   if (b.contract_version !== CONTRACT_VERSION) e.push("fel contract_version");
   if (b.secret_id != null && !(typeof b.secret_id === "string" && UUID.test(b.secret_id))) e.push("ogiltigt secret_id");
   return e;

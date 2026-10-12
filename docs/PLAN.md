@@ -73,7 +73,7 @@ Migrationsnumren är preliminära och följer byggordningen. Varje migration gå
    - Supabase-kopplingen kör den inte, så Tobias kör den i SQL-editorn, först på en branch och sedan i drift.
    - Uppskjuten enligt Tobias beslut 2026-10-11; branchen `migration-036-038` är borttagen.
    - Tills 039 ligger i drift fungerar inte knappen Ångra, men ändringsloggen registrerar varje ändring.
-   - Grinden för fas 0 kräver inte 039; självtestet `zeus_selftest_installningar` blir helt grönt först efter den.
+   - **039 behövs nu för grinden i fas 0.** Nattens självtester (040, i drift sedan 2026-10-12) kräver att alla självtester går igenom. `zeus_selftest_installningar` ger 0/1 tills 039 är körd, så inget dygn kan räknas som stabilt dessförinnan.
 2. **Växeln driftsätts** (Edge Function `vaxel`) för zeus/elpris. Budgeten sätts av Tobias.
 3. **Exekveraren, steg 5 (spec 0.7), migration 042:**
    - ett lås som förnyas och tappas om exekveraren slutar svara,
@@ -223,4 +223,4 @@ Första vardagen i varje månad:
 
 | Månad | Fas | Nettovinst | Verifierat | Tobias tid/vecka | Grind uppfylld | Anmärkning |
 |---|---|---|---|---|---|---|
-| 2026-10 | 0 | 0 kr | 0 kr | ej mätt (040) | nej | 036–038 i drift; öppen punkt 039 (uppskjuten); växeln inte driftsatt |
+| 2026-10 | 0 | 0 kr | 0 kr | 0 (040 i drift 10-12) | nej | 036–038, 040, 041 i drift; nyckelkontrollen driftsatt, första nyckeln fungerar; öppen punkt 039; växeln inte driftsatt |

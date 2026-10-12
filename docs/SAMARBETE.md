@@ -658,3 +658,39 @@ Zeus, `docs/PLAN.md`.
   `PLAN.md` är uppdaterad.
 - 040 och 041 går till drift via branch, torrkörning och drift, som
   vanligt.
+
+### 2026-10-12, Claude — 040 och 041 i drift; nyckelkontrollen fungerar
+
+- **Branch, torrkörning, drift:** Tobias skapade branchen
+  `migration-040-041`.
+  - På branchen gick självtesterna igenom: matning 7/7, nyckelkontroll
+    3/3, multiprojekt 14/14, nycklar 9/9, nyckelsidan 2/2, rättigheter
+    24/24 och vaxel_edge 5/5.
+  - Torrkörningen mot drift rullades tillbaka utan fel.
+  - Därefter kördes migrationerna i drift.
+  - Funktionernas kontrollsummor är lika på branchen och i drift.
+  - Branchen är borttagen.
+- **Edge Functionen `nyckelkontroll` är driftsatt** (version 1,
+  inloggningskravet påslaget). Ingen servertoken och inga extra hemligheter
+  behövs.
+- **Första nyckeln (anthropic, zeus, VgAA) fungerar.**
+  - Kontrollerad 2026-10-12 04:06 UTC. Anthropics modellista svarade 200.
+  - Loggen visar tre rader: "skapad", "läst för kontroll" och
+    "kontroll: fungerar". Ingen av dem innehåller värdet.
+- **Behörigheterna är prövade i drift:**
+  - Ett anrop med den publika nyckeln kontrollerar nya nycklar och svarar
+    bara med ett antal.
+  - Ett upprepat anrop inom 10 minuter kontrollerar inget (0 nycklar).
+  - Om den publika nyckeln väljer en bestämd nyckel blir svaret 403.
+  - Utan inloggning blir svaret 401.
+- **Nattens självtester körs 02:15 UTC** (pg_cron `zeus-sjalvtester`) och
+  sparas i `zeus_selftest_logg`.
+- **039 behövs nu för grinden i fas 0.** `zeus_selftest_installningar` ger
+  0/1 varje natt tills 039 är körd. Därför räknas inget dygn som stabilt
+  dessförinnan.
+- **Öppen punkt:** `zeus_dbg_tokens()` finns i drift men inte i någon
+  migration. Det är en rest från felsökningen av 034. Den är stängd för anon
+  och authenticated och gör ingen skada. Förslag: ta bort den i samma
+  körning som 039, i SQL-editorn. Det kräver Tobias klick.
+- **Växeln (`vaxel`) är fortfarande inte driftsatt.** Riktiga modellanrop
+  kräver att Tobias sätter budgeten för zeus.

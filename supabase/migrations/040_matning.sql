@@ -11,7 +11,7 @@
 --   zeus_drift_dygn           stabil drift per dygn (fas 0:s grind)
 --   zeus_plan_grindar         alla faser: mått, krav, uppfylld
 --
--- Körs efter 038. Felkön kommer i 041; tills dess är felko_ok null och
+-- Körs efter 038. Felkön kommer i 042; tills dess är felko_ok null och
 -- inget dygn räknas som stabilt (fas 0 kräver exekveraren steg 5).
 
 -- ================================================================ intäkter per arbetsyta
@@ -220,7 +220,7 @@ select d.dag,
          and coalesce(vax.klara, 0) >= 1
          and coalesce(vax.fel, 0)::numeric / greatest(coalesce(vax.klara, 0) + coalesce(vax.fel, 0), 1) < 0.05
          and coalesce(budget.ok, false)
-         and false as stabil   -- felkön (041) saknas: inget dygn räknas som stabilt än
+         and false as stabil   -- felkön (042) saknas: inget dygn räknas som stabilt än
 from dagar d
 left join st on st.dag = d.dag
 left join puls on puls.dag = d.dag
@@ -379,7 +379,7 @@ begin
   end;
   test := 'ägaren loggar sin tid och den syns per vecka'; ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
-  test := 'inget dygn räknas som stabilt förrän felkön (041) finns';
+  test := 'inget dygn räknas som stabilt förrän felkön (042) finns';
   ok := not exists (select 1 from zeus_drift_dygn where stabil) and (select uppfylld from zeus_plan_grindar where fas = 0) = false;
   detalj := case when ok then 'ok' else 'ett dygn räknades som stabilt' end; return next;
 
