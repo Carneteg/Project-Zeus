@@ -138,3 +138,7 @@ Privat Sites-publicering succeeded: version `2026-10-12-skills-board`, GitHub-k�
 ### 2026-10-12, ChatGPT — Senaste resultat förenklat
 
 Tobias bild visar att hela arbetsinstruktioner i tabellen gör Senaste resultat lång och rörig. Ersatt med kompakta poster: kort titel (projektnamn om det finns), svensk status, två rader resultat och Visa detaljer för hela uppdrag/resultat. Misslyckade körningar visar en kort förklaring; ursprungligt fel finns i detaljerna. Öppna detaljer bevaras vid femsekundersuppdateringen. Ingen data ändras. Version 2026-10-12-results-compact. Klienttester inklusive titel, escaping, fulltext, öppet/tomt tillstånd och dashboardrendering godkända.
+
+### 2026-10-12 kl. 17:25, ChatGPT — publiceringskvitto korta resultat
+
+Privat publicering succeeded: `2026-10-12-results-compact`. GitHub-källcommit `3251dc52d45559ee5621d2bde9b2c3da70ec6441`; Sites-källcommit `bd046bbeb96b899f8898333231f0834851bf6bdf`; deployment `appgdep_6accfbd0cde481918e96a027cb7624b8`. Alla fyra CI-jobb godkända. Kort titel, svensk status, två-raders preview och full text i detaljer; öppna detaljer bevaras vid polling. Ingen DB-mutation. Inloggad visuell kontroll återstår hos ägaren.
