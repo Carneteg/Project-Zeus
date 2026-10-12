@@ -425,7 +425,7 @@ class RunTaskEndToEnd(unittest.TestCase):
 
 
 class NoLiveSurfaceNamesARemovedTool(unittest.TestCase):
-    """Found 2026-10-10: the one remaining admin template (🏛️ Styrelsemöte)
+    """Found 2026-10-10: the one remaining admin template (Styrelsemöte)
     told the agent to use youtube_lookup and instagram_lookup, which the
     purification had just removed — and the worker's stale-guard rejects any
     goal naming a removed tool. So the template would have been refused in

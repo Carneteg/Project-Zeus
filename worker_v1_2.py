@@ -1217,9 +1217,11 @@ def check_code_update(client, worker_id):
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="Never")
 
     def git(*args):
+        # UTF-8 explicitly: Windows would otherwise decode with cp1252 and fail
+        # on any file containing an emoji (blocked the update 2026-10-12).
         return subprocess.run(["git", *args], cwd=root, env=env,
-                              capture_output=True, text=True, check=True,
-                              timeout=20).stdout.strip()
+                              capture_output=True, text=True, encoding="utf-8",
+                              check=True, timeout=20).stdout.strip()
 
     def report(kind, data):
         log_db_event(client, kind, data, worker_id=worker_id)

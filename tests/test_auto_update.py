@@ -17,8 +17,9 @@ class UpdateTests(unittest.TestCase):
         exec(compile(ast.Module(body=[fn],type_ignores=[]),'updater','exec'),scope)
         def run(args,**kw):
             calls.append(args[1:]); cmd=args[1]
+            self.assertEqual(kw.get('encoding'),'utf-8','git output must be decoded as UTF-8, not the Windows code page')
             if failed and cmd=='fetch': raise subprocess.TimeoutExpired('git',20)
-            out={'remote':remote,'branch':branch,'status':dirty,'diff':changed,'show':'def broken(' if invalid else 'x = 1'}.get(cmd,'')
+            out={'remote':remote,'branch':branch,'status':dirty,'diff':changed,'show':'def broken(' if invalid else 'x = "\U0001F3DB"'}.get(cmd,'')
             if cmd=='rev-parse': out='a'*40 if args[2]=='HEAD' or same else 'b'*40
             return subprocess.CompletedProcess(args,0,out,'')
         with patch.dict(os.environ,{'ZEUS_AUTO_UPDATE':'0' if opted_out else '1'}),patch('subprocess.run',side_effect=run),patch('os.execv') as restart:
@@ -43,5 +44,20 @@ class UpdateTests(unittest.TestCase):
             with self.assertRaises(SystemExit) as cm: self.run_update()
         self.assertEqual(cm.exception.code,3)
     def test_opt_out(self): self.assertEqual(self.run_update(opted_out=True)[1],[])
+    def test_emoji_in_a_changed_file_does_not_block(self):
+        e,c,r=self.run_update(changed='tests/x.py');self.assertEqual(r,1)
+
+class RepoFilesDecode(unittest.TestCase):
+    """2026-10-12: a worker that decoded git output with cp1252 blocked its
+    own update on an emoji. Older workers still in the field validate new code
+    that way, so tracked Python files stay decodable as cp1252."""
+    def test_tracked_python_files_decode_as_cp1252(self):
+        root = SOURCE.parent
+        out = subprocess.run(['git','ls-files','*.py'],cwd=root,capture_output=True,text=True).stdout.split()
+        bad = []
+        for f in out:
+            try: (root/f).read_bytes().decode('cp1252')
+            except UnicodeDecodeError: bad.append(f)
+        self.assertEqual(bad, [])
 
 if __name__=='__main__':unittest.main()
