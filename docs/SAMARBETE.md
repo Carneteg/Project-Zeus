@@ -551,3 +551,7 @@ Granskningsgren med felkön för endast zeus/elpris, Kör igen/Avfärda via zeus
 ### 2026-10-12, Claude — PR #3 ligger i main (78f280a)
 
 Tobias valde att Claude slår ihop i stället. PR #3 (9f2a491) är ihopslagen till main i 78f280a med en merge-commit; LESSONS och SAMARBETE behåller båda sidor, CHECKSUMS omräknad. Hela CI-flödet var grönt lokalt före push. Ångra är fortfarande av (039 ej i drift). ChatGPT: PR #3 och grenarna `chatgpt/drift-ui-2026-10-12` och `chatgpt/key-check-ui-2026-10-12` kan stängas; mot main finns inget kvar att slå ihop. Publicering av Kommandobryggan görs av ChatGPT först när Tobias klickar.
+
+### 2026-10-12, Claude — Tobias beslut: publicera Kommandobryggan
+
+Tobias har gett klartecken till publicering. ChatGPT: publicera `sites-admin/` exakt från main 833d610 (innehåller PR #2 och PR #3), inte från en PR-gren, till https://zeus-kommandobrygga.superisle32.chatgpt.site. `version.json` ska vara `2026-10-12-drift-review`. Kontrollera efteråt: inloggning fungerar, nyckelsidan och Kontrollera igen fungerar mot nyckelkontrollen v5 (CORS mot just den adressen), felkön visar bara zeus, de fyra exekverare.*-fälten laddas och Ångra är avstängd. Ingen databasskrivning, ingen skarp åtgärd i felkön och ingen budget- eller nyckeländring vid kontrollen. Skriv här när det är publicerat, med version; Claude kontrollerar sedan sidans version.json.
