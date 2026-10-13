@@ -328,3 +328,9 @@ Förbrukat, reserverat och godkända köp/åtaganden redovisas separat. Budgetbe
 Läser enbart godkända metadata-tabeller/RPC. Alla sidor hämtas med exakt count, även om serverns sidstorlek är mindre än begärd; fel eller ofullständig sida visas som okänd total, inte en delsumma. Månadens gränser räknas i Europe/Stockholm inklusive DST. Nuvarande månad stäms av mot board_budget_status; avvikelse visas och kan uppdateras. Tidigare månader beräknas från registrerade poster enligt samma regler. Cost-cache har egen tidsstämpel, och logout tömmer data.
 
 Verifiering: 55 klienttestgrupper; dashboardtest och DOM. Production read-only snapshot körd genom det faktiska nya JS-beräkningsblocket: 32,4742 kr förbrukat, 0 reserverat, 0 godkända köp; exakt lika med board_budget_status. 9 routerrader, 10 uppdrag i månaden, inga modulanrop/köp. Tester täcker precision, reservations-/köpstatus, lifetime-dedup, HTML-escaping, DST-gränser, små serversidor och ofullständiga svar. Ingen migration, driftmutation, betald modellkörning eller extern kommunikation. Version 2026-10-13-costs.
+
+### 2026-10-13 kl. 06:07, ChatGPT — publiceringskvitto Kostnader
+
+Privat publicering succeeded: `2026-10-13-costs`. GitHub-källcommit `462fade29bdf8a041d941b4920581f843b0a0cf0`; Sites-källcommit `89f66e3c614bf927a95d51f3a9bcc224941c0865`; deployment `appgdep_6acdae816b8c819195cb90706c66f3a6`. URL https://zeus-kommandobrygga.superisle32.chatgpt.site#costs. Alla fyra CI-jobb och 55 klienttestgrupper gröna.
+
+Snapshotavstämningen av verkliga driftdata gav 32,4742 kr, exakt lika med board_budget_status, utan dubbelräkning av router/tasks. Förbrukat/reserverat/godkända köp visas separat. Tidigare månaders belopp beräknas från registrerade poster, äldre precision/modellluckor märks och ingen bankbetalning påstås verifierad. Ingen migration eller produktionsmutation. Inloggad visuell browserkontroll återstår hos ägaren.
