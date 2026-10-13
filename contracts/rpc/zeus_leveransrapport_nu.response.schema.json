@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_leveransrapport_nu.response.v1.json",
+  "title": "RPC zeus_leveransrapport_nu(): ägaren skriver veckans leveransrapport (063, B5)",
+  "description": "Bara ägaren, inga argument. Databasen skriver rapporten för måndag till i dag som Markdown i agent_reports (path docs/rapporter/leverans-ÅÅÅÅ-Vvv.md) och den syns i rapportlistan. Samma vecka skrivs bara om. Inga modellanrop, 0 kr. Schemat zeus-leveransrapport skriver den varje söndag 17:00 UTC. Fel kommer som zeus_spärr.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "path",
+    "fran",
+    "till"
+  ],
+  "properties": {
+    "path": {
+      "type": "string",
+      "pattern": "^docs/rapporter/leverans-[0-9]{4}-V[0-9]{2}\\.md$"
+    },
+    "fran": {
+      "type": "string"
+    },
+    "till": {
+      "type": "string"
+    }
+  }
+}

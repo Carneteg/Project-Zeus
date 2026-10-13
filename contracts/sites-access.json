@@ -21,7 +21,8 @@
     "zeus_bestallning_skapa": "rpc/zeus_bestallning_skapa.args.schema.json",
     "zeus_bestallning_andra": "rpc/zeus_bestallning_andra.args.schema.json",
     "zeus_bestallning_stoppa": "rpc/zeus_bestallning_stoppa.args.schema.json",
-    "zeus_eskalering_svara": "rpc/zeus_eskalering_svara.args.schema.json"
+    "zeus_eskalering_svara": "rpc/zeus_eskalering_svara.args.schema.json",
+    "zeus_leveransrapport_nu": null
   },
   "functions": {
     "nyckelkontroll": "nyckelkontroll/request.schema.json"

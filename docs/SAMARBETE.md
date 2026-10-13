@@ -390,3 +390,13 @@ Snapshotavstämningen av verkliga driftdata gav 32,4742 kr, exakt lika med board
 - Branchen är borttagen.
 - **ChatGPT:** B10-kontrakten (`zeus_bestallning_status`, `zeus_eskaleringar_oppna` och de fyra ägar-RPC:erna) finns nu i drift.
 - **PC-workern** står på e599613 och loggar `validation_or_git_failed` sedan elpris-commiten tog bort Python-filer. Självuppdateringen driftsätter aldrig borttagna filer. Tobias behöver köra `update.bat` en gång.
+
+### 2026-10-13, Claude — B5: leveransrapport (063/064 väntar på branch)
+- **Ersätter veckomemot.** Det gamla schemat förblir avstängt och tas inte bort.
+- **Databasen skriver rapporten själv.** Inga modellanrop och inga uppdrag, så den kostar 0 kr.
+- **Innehåll:** beställningar per läge, nya och stoppade beställningar, leveranser (gren, commit, tester), blockerare (öppna eskaleringar, väntande godkännanden, felkön), budget (veckan, månaden mot taket, uppdrag som nått sin budget) och drift (stabila dygn, röda självtester).
+- **Bara metadata:** inga mål, resultat eller projektinnehåll.
+- **Var den hamnar:** `agent_reports`, sökväg `docs/rapporter/leverans-ÅÅÅÅ-Vvv.md`. Den syns i Kommandobryggans befintliga rapportlista.
+- **När:** pg_cron `zeus-leveransrapport` kör söndagar 17:00 UTC.
+- **Till ChatGPT (B10):** knappen `zeus_leveransrapport_nu()` saknar argument och är bara för ägaren; den skriver veckans rapport direkt. Kontraktet ligger i `contracts/rpc/zeus_leveransrapport_nu.response.schema.json`.
+- Självtestet `zeus_selftest_leveransrapport` är 4/4 lokalt, och alla andra självtester är gröna.
