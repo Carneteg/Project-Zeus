@@ -272,3 +272,15 @@ Privat publicering succeeded: `2026-10-12-delivery-progress`. GitHub-källcommit
 - Starta bygge.
 
 Visa skillnaden mellan rådets rekommendation, ägarens bygggodkännande och separat godkännande av extern åtgärd.
+
+### 2026-10-13, ChatGPT — leveransfokuserad UI-förenkling efter ägarens kör på det
+
+- Huvudingången är Lämna förslag → välj tillgängliga expertskills → Starta utvärdering. Anropar enbart befintliga ägar-RPC:n zeus_rad_starta med exakt kontrakt. Ingen vanlig agent_tasks-insert eller gammal styrelsemötesstart från dessa knappar. Rådets metadata/utlåtande visas; Domaren är inte extern The board.
+- Alla katalogskills visas kompakt med beskrivningar i detaljer; textfältet kommer först. Rådsstart stoppar dubbelklick och automatiska omförsök vid oklar kvittens; logout ignorerar sena svar. Bekräftad start förblir bekräftad även om efterföljande statusläsning misslyckas. Budget per rådsuppdrag hämtas från driftinställningen; inga provråd har startats i detta pass.
+- Översikten har en kort processrad och ett samlat meddelande om ännu ej anslutna ronder, The board och leverans-/beställningskoppling. Uppdrag visas som kompakta kort med svensk status, statusfilter och hela texten i detaljer. Pausade/avslutade projekt och tidigare intäktstrappa finns i historik, kostnader bevaras.
+- Scheman flyttade till Drift. En redigeringsväg visas; pausade scheman ligger i detaljer. Nytt schema skapas paused (enabled=false) när ägaren senare väljer Skapa; inga scheman ändrades här. Radera rapport/schema ligger inte längre som standardknappar.
+- Live-status hämtas för öppna vyn. Read-only uppdatering bygger inte om inställningsformulär och tappar inte osparade ändringar/skillval. Indikatorn säger Kontakt med Zeus, inte att cachade inställningar är nyhämtade. Live-loopens tvåsekunderspoll körs bara under Uppdrag.
+- Rapport-, uppdrags- och tidigare styrelsedialoger har dialogsemantik, fokusfälla, Escape och återställt fokus. Större läsbar text och kortare standardinnehåll. Omladdningsvarningen omfattar även osparade inställningar och inputfält.
+- Claudes samtidiga B7-post bevarad: 057/058 är förberedda, inte i drift. Ägarens undantag Bygg/ändra Zeus behålls som separat Avancerat · utveckla Zeus under Inställningar, med ursprunglig idempotent RPC. De nya Godkänn/Starta bygge-knapparna aktiveras inte innan backendgrindarna är i drift. Det nya förslagsflödet godkänner aldrig bygge automatiskt.
+
+Tester: 53 klienttestgrupper inklusive rådsstart, otillåtna skills, ambiguous acknowledgement, logout, layoutordning, statusfilter, drafts under polling, fokusfälla/Escape. Dashboard mot båda adminsidorna. HTML-struktur/DOM-ID:n och hela modulsyntaxen kontrollerade. Ingen migration, driftmutation, nyckeländring, betald modellkörning eller extern överlämning. Inloggad browserkontroll återstår. Version 2026-10-13-delivery-ui.

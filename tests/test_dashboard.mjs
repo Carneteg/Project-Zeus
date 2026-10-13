@@ -12,7 +12,7 @@ const block = html.slice(start, end);
 
 const nodes = {};
 const $ = (id) => (nodes[id] = nodes[id] || { innerHTML: "", textContent: "",
-  classList: { add() {}, remove() {} }, querySelectorAll: () => [],
+  classList: { add() {}, remove() {} }, querySelectorAll: () => [], querySelector: () => null,
   set onclick(f) {} });
 const esc = (s) => (s ?? "").toString().replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const stClass = (s) => "st-" + (s || "").replace(/[^a-z_]/gi, "");
@@ -132,7 +132,7 @@ assert.ok(q.includes("FÖRSENAD"), "overdue marked");
 assert.ok(q.includes("STÖD — behöver något från dig") && q.includes("BESLUT — du måste välja"), "support vs decision distinguished");
 assert.ok(q.includes("Om du inte svarar"), "consequence always shown");
 assert.ok(q.includes("föreslagen, inte betald"), "purchase is a proposal");
-assert.ok(q.includes("Godkänn") && q.includes("Avslå") && q.includes("Fråga styrelsen"), "three buttons");
+assert.ok(q.includes("Godkänn") && q.includes("Avslå") && (q.includes("Fråga styrelsen") || q.includes("Be om förtydligande")), "three buttons");
 
 // ---- 4. project cards ----
 api.renderProjects();
@@ -141,7 +141,7 @@ assert.ok(cards.includes("Validering</b> i 5 dagar"), "days in phase");
 assert.ok(cards.includes("VERIFIERAD"), "revenue labelled");
 assert.ok(cards.includes("Lever vidare trots missat mål: Två piloter"), "keep-alive justification on the card");
 assert.ok(cards.includes("väntar på dig"), "waiting flag");
-assert.ok(cards.includes("Ingen tes angiven"), "empty is empty, not invented");
+assert.ok((cards.includes("Ingen tes angiven") || cards.includes("Projektbeskrivning saknas")), "empty is empty, not invented");
 
 // ---- 5. funnel respects the cap ----
 api.renderFunnel();

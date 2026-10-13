@@ -135,6 +135,23 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
   .recent-result-detail h4{margin:8px 0 4px}
   .recent-result-detail p{white-space:pre-wrap;margin:0}
 .delivery-progress{display:grid;gap:0}.delivery-stage{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--border)}.delivery-stage:last-child{border-bottom:0}.delivery-stage p{margin:4px 0 0;color:var(--muted);font-size:13px}.delivery-stage a{flex:none;font-size:13px}@media(max-width:600px){.delivery-stage{display:block}.delivery-stage a{display:inline-block;margin-top:6px}}
+
+/* Delivery-focused UI: one readable column and compact disclosure. */
+.wrap{max-width:1280px}.app-view{display:flex;flex-direction:column}
+.card h2{font-size:17px;letter-spacing:0;text-transform:none;color:var(--text)}
+.card p{font-size:14px;line-height:1.6}.card label{font-size:14px}
+.card h3{font-size:15px}#card-command textarea{min-height:110px}
+#taskFilter{width:auto;min-width:180px}.task-cards{display:grid;gap:12px}
+.task-card{border:1px solid var(--border);border-radius:10px;padding:14px;min-width:0}
+.task-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.task-actions .muted{margin-right:auto}
+.full-text{white-space:pre-wrap;overflow-wrap:anywhere}.skill-row{padding:10px 0;border-bottom:1px solid var(--border)}
+.skill-choice{display:flex;align-items:center;gap:14px;justify-content:space-between;flex-wrap:wrap}
+.skill-choice label{display:flex;align-items:center;gap:10px;color:var(--text)}.skill-choice input{width:auto}
+.skill-row details{font-size:13px;margin-top:4px}.skill-row summary{color:var(--muted)}
+.process-steps{display:flex;flex-wrap:wrap;gap:8px}.process-steps span{border:1px solid var(--border);border-radius:20px;padding:5px 10px;font-size:13px}
+.legacy-history{margin:14px 0;color:var(--muted)}.legacy-history>summary{font-size:13px}
+#proposalMessage{color:var(--accent)}#reviewBoard{padding:12px!important}
+@media(max-width:700px){.card{padding:18px}.task-actions button{min-height:42px}.skill-choice{display:block}.skill-choice .muted{display:block;margin:5px 0 0 26px}}
 </style>
 </head>
 <body>
@@ -165,20 +182,22 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
 </div>
 
 <!-- APP -->
-<main id="app" class="wrap hidden"><section class="hero"><div><div class="eyebrow">Zeus / Kommandobryggan</div><h2 id="viewTitle" tabindex="-1">Översikt</h2><p id="viewDescription">Beslut, drift och nästa steg.</p></div><div class="sync" id="syncStatus" role="status">Ansluter till Zeus…</div></section><section id="view-overview" class="app-view" data-view="overview"><section class="card"><div class="row" style="justify-content:space-between"><h2>Zeus just nu</h2><button id="overviewRefresh">Uppdatera översikten</button></div><div class="overview-metrics"><div><b>Drift</b><span id="overviewRun">Hämtar status…</span></div><div><b>Budget denna månad</b><span id="overviewBudget">Hämtar budget…</span></div><div><b>Din tid</b><span id="overviewTime">Hämtar tidslogg…</span></div></div><div class="row overview-links"><a href="#card-command">Nytt uppdrag</a><a href="#card-workers">Körstatus och nödstopp</a><a href="#card-keys">Nycklar och kopplingar</a></div></section><section class="card" id="attention">
+<main id="app" class="wrap hidden"><section class="hero"><div><div class="eyebrow">Zeus / Kommandobryggan</div><h2 id="viewTitle" tabindex="-1">Översikt</h2><p id="viewDescription">Beslut, drift och nästa steg.</p></div><div class="sync" id="syncStatus" role="status">Ansluter till Zeus…</div></section><section id="view-overview" class="app-view" data-view="overview"><section class="card"><div class="row" style="justify-content:space-between"><h2>Zeus just nu</h2><button id="overviewRefresh">Uppdatera översikten</button></div><div class="overview-metrics"><div><b>Drift</b><span id="overviewRun">Hämtar status…</span></div><div><b>Budget denna månad</b><span id="overviewBudget">Hämtar budget…</span></div><div><b>Din tid</b><span id="overviewTime">Hämtar tidslogg…</span></div></div><div class="row overview-links"><a href="#card-command">Lämna förslag</a><a href="#card-workers">Körstatus och nödstopp</a><a href="#card-keys">Nycklar och kopplingar</a></div></section><section class="card" id="attention">
     <h2>Behöver ditt beslut</h2>
     <div id="attentionBody"><span class="muted">Laddar…</span></div>
   <div class="decision-queues"><div><h3>Projektbeslut</h3><div id="pfQueue"><span class="muted">Laddar…</span></div></div><div class="card" id="card-approvals" data-setting="beslutskon">
     <h3>Godkännanden för uppdrag</h3>
     <div id="approvals"><span class="muted">Inga.</span></div>
-  </div></div></section><section class="card"><h2>Beställning till leverans</h2><div id="overviewGates">Hämtar leveransstatus…</div><p class="muted">Intäkter följs separat under Projekt. Saknad status visas som okänd.</p></section><section class="card"><h2>Senaste resultat</h2><div id="overviewResults">Hämtar avslutade uppdrag…</div></section><section class="card"><h2>Nästa körning</h2><div id="overviewNext">Hämtar aktiva scheman…</div></section><section class="card" id="timeLog"><h2>Din tid i Zeus</h2><p class="muted">Logga minuter för att följa målet högst fem timmar i veckan.</p><form id="timeLogForm" class="time-form"><label>Minuter<input id="timeMinutes" type="number" min="1" max="1440" step="1" required></label><label>Vad gjorde du?<input id="timeNote" type="text" maxlength="500" placeholder="Till exempel beslut eller uppföljning"></label><button id="timeSave" type="submit">Logga tid</button></form><p id="timeMessage" role="status" aria-live="polite"></p><details><summary>Senaste tidsloggen</summary><button id="timeVerify" type="button">Uppdatera tidsloggen</button><div id="timeEntries"></div></details></section></section><section id="view-tasks" class="app-view" data-view="tasks" hidden><div class="card" id="card-command">
-    <h2>Nytt uppdrag</h2>
-    <details id="buildZeusForm"><summary>Bygg/ändra Zeus</summary><p class="muted">Välj ansvarig. Uppdraget köas på servern; GitHub-länken visas när serverfunktionen har skapat ärendet.</p><label for="buildOwner">Ansvarig</label><select id="buildOwner"><option value="claude-code">Claude Code</option><option value="chatgpt">ChatGPT</option></select><label for="buildTitle">Titel</label><input id="buildTitle" maxlength="160"><label for="buildDescription">Beskrivning</label><textarea id="buildDescription" rows="4" maxlength="12000"></textarea><button id="buildSend" disabled>Skapa bygguppdrag</button><p id="buildMessage" role="status" aria-live="polite"></p><div id="buildList"></div></details><section aria-labelledby="reviewSkillsTitle" style="margin-top:18px"><div class="row"><h3 id="reviewSkillsTitle">Skills och granskning</h3><button id="reviewSkillsRefresh" type="button">Uppdatera skills</button></div><p class="muted">Förslaget utvärderas med relevanta skills och förbättras genom granskningsronder. Här visas alla skills i Zeus rådskatalog.</p><div id="reviewSkills">Väntar på inloggning.</div><div class="setting-group" id="reviewBoard" style="margin-top:12px;padding:14px"><h3>The board · slutbedömning</h3><p>Slutversionen efter granskningsronderna lämnas till The board för rekommendationen kör, justera eller stoppa. Därefter godkänner du versionen och budgeten före bygge.</p><p class="muted">Överlämningen är ännu inte ansluten. The board är ditt separata Claude-projekt. Domarens utlåtande är ett steg i rådet; det ersätter inte denna slutbedömning.</p></div></section><details class="advanced"><summary>Avancerat · äldre analysverktyg</summary><p class="muted">Det gamla styrelseverktyget ersätts av granskningsflödet ovan.</p><div id="templates" class="tpl-row"></div></details>
-    <textarea id="goal" rows="3" placeholder="Vad ska agenten göra? (välj en mall ovan eller skriv fritt)"></textarea>
+  </div></div></section><section class="card"><h2>Beställning till leverans</h2><div id="overviewGates">Hämtar leveransstatus…</div><p class="muted">Intäkter följs separat under Projekt. Saknad status visas som okänd.</p></section><section class="card"><h2>Senaste resultat</h2><div id="overviewResults">Hämtar avslutade uppdrag…</div></section><details class="card"><summary>Nästa schemalagda körning</summary><div id="overviewNext">Hämtar aktiva scheman…</div></details><details class="card" id="timeLog"><summary>Logga din tid</summary><h2>Din tid</h2><p class="muted">Logga minuter för att följa målet högst fem timmar i veckan.</p><form id="timeLogForm" class="time-form"><label>Minuter<input id="timeMinutes" type="number" min="1" max="1440" step="1" required></label><label>Vad gjorde du?<input id="timeNote" type="text" maxlength="500" placeholder="Till exempel beslut eller uppföljning"></label><button id="timeSave" type="submit">Logga tid</button></form><p id="timeMessage" role="status" aria-live="polite"></p><details><summary>Senaste tidsloggen</summary><button id="timeVerify" type="button">Uppdatera tidsloggen</button><div id="timeEntries"></div></details></details></section><section id="view-tasks" class="app-view" data-view="tasks" hidden><div class="card" id="card-command">
+    <h2>Lämna förslag</h2>
+    <label for="goal">Vad vill du få utvärderat?</label>
+    <textarea id="goal" rows="3" maxlength="4000" placeholder="Beskriv problemet, vem lösningen är till för och vilket resultat du vill ha."></textarea><section aria-labelledby="reviewSkillsTitle" style="margin-top:18px"><div class="row"><h3 id="reviewSkillsTitle">Välj skills</h3><button id="reviewSkillsRefresh" type="button">Uppdatera skills</button></div><p class="muted">Välj relevanta expertskills. Domaren sammanfattar sist.</p><p id="proposalBudget" class="muted"></p><div id="reviewSkills">Väntar på inloggning.</div><div class="setting-group" id="reviewBoard" style="margin-top:12px;padding:14px"><h3>The board · slutbedömning</h3><p>Slutbedömning efter granskningsronderna, sedan ditt godkännande av version och budget.</p><details><summary>Vad återstår?</summary><p class="muted">Automatiska ronder, överlämningen till ditt separata Claude-projekt The board och versionsbundet bygggodkännande är ännu inte anslutna. Domaren ersätter inte The board.</p></details></div></section>
     <div class="row" style="margin-top:10px; justify-content:flex-end">
-      <button id="enqueue" class="primary">Skicka till Zeus ↗</button>
+      <button id="enqueue" class="primary">Starta utvärdering</button>
     </div>
-    <p class="muted" style="margin-top:10px">Ctrl + Enter för att skicka. Uppdraget läggs i Zeus kö och körs när exekveraren är tillgänglig. Bygg/ändra Zeus används för utvecklingsuppdrag.</p>
+    <button id="proposalReset" type="button" hidden>Jag har kontrollerat råden — nytt förslag</button><p id="proposalMessage" role="status" aria-live="polite"></p><div id="proposalCouncils"></div>
+    <details class="legacy-history"><summary>Historik · tidigare styrelseverktyg</summary><div id="templates" class="tpl-row"></div><p class="muted">Ersatt av rådets utvärdering.</p></details>
+    <p class="muted" style="margin-top:10px">Ctrl + Enter startar rådets utvärdering med valda skills. Kostnader räknas mot Zeus budget. Ett utlåtande startar aldrig ett bygge.</p>
   </div><div class="card hidden" id="card-live" style="border-color: var(--red)">
     <h2>Pågående uppdrag</h2>
     <div id="liveStatus"><span class="muted">Laddar…</span></div>
@@ -192,15 +211,48 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
   </div><div class="card" id="card-tasks">
     <h2>Uppdrag</h2>
     <div class="row" style="justify-content:space-between; margin-bottom:10px">
-      <span class="muted" id="tasksmeta"></span>
+      <span class="muted" id="tasksmeta"></span><label for="taskFilter">Visa</label><select id="taskFilter"><option value="all">Alla uppdrag</option><option value="active">Pågående</option><option value="waiting_approval">Väntar beslut</option><option value="completed">Klara</option><option value="failed">Misslyckade</option></select>
       <button id="refresh">Uppdatera</button>
     </div>
     <div id="tasks"><span class="muted">Laddar…</span></div>
-  </div><div class="card" id="card-schedules">
+  </div></section><section id="view-projects" class="app-view" data-view="projects" hidden><section class="card" id="card-project-v2"><div class="row"><h2>Zeus / elpris</h2><button id="thinRefresh">Uppdatera vyerna</button></div><p id="thinBackend" role="status" aria-live="polite">Kontrollerar kontraktet…</p><p class="muted">Här följer du resultat och budget för zeus/elpris. Övriga arbetsytor öppnas efter verifierad stabil drift.</p><div id="thinProjectSummary"></div><details class="setting-group" data-setting="arbetsyta.mandat"><summary>Mandat</summary><div id="setting-arbetsyta.mandat" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="arbetsyta.status"><summary>Status / paus</summary><div id="setting-arbetsyta.status" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="arbetsyta.budget"><summary>Arbetsytans budget (kr)</summary><div id="setting-arbetsyta.budget" class="setting-body">Väntar på kontrakt v2.</div></details><p id="thinMessage" role="status" aria-live="polite"></p><details class="advanced"><summary>Avancerade projektinställningar</summary><details class="setting-group" data-setting="arbetsyta.beskrivning"><summary>Beskrivning och kopplingar</summary><div id="setting-arbetsyta.beskrivning" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="arbetsyta.regler"><summary>Projektregler</summary><div id="setting-arbetsyta.regler" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="arbetsyta.test"><summary>Testarbetsyta</summary><div id="setting-arbetsyta.test" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="nodstopp"><summary>Globalt nödstopp</summary><div id="setting-nodstopp" class="setting-body">Väntar på kontrakt v2.</div></details></details></section><div class="card" id="card-portfolio" style="border-color: var(--accent)">
+    <h2>Projekt och ekonomi</h2>
+    <div id="pfSummary"></div>
+
+    
+
+    <h3 style="margin:18px 0 8px; font-size:15px">Projekt</h3>
+    <div id="pfProjects"><span class="muted">Laddar…</span></div>
+
+    <details style="margin-top:14px" id="pfFunnelWrap">
+      <summary class="muted" style="cursor:pointer">Idétratt — vad som står på tur</summary>
+      <div id="pfFunnel" style="margin-top:10px"></div>
+    </details>
+
+    <details class="legacy-history" style="margin-top:8px">
+      <summary class="muted" style="cursor:pointer">Historik · styrelsens träffsäkerhet</summary>
+      <div id="pfAccuracy" style="margin-top:10px"></div>
+    </details>
+
+    <details><summary>Lämna en idé</summary><div style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-top:14px">
+      <b style="font-size:14px">💢 Kasta in en idé</b>
+      <textarea id="irrText" rows="2" style="margin-top:8px" placeholder="En mening om ett problem du sett själv — vem hade det, vad kostade det dem. Går rakt in i idétratten."></textarea>
+      <div class="row" style="margin-top:8px; justify-content:space-between; align-items:center; flex-wrap:wrap">
+        <span class="muted" style="font-size:12px">Idén sparas som ett förslag. Den startar inte ett projekt.</span>
+        <button id="irrSend" class="primary">Lägg i tratten</button>
+      </div>
+    </div></details>
+
+    <p class="muted" style="margin-top:12px">Zeus kan föreslå och utreda idéer inom budget. Projekt och byggen startas efter din godkända utvärdering. Budget och externa åtgärder följer dina godkännanderegler.</p>
+  </div><div class="card" id="card-reports">
+    <h2>Rapporter &amp; utkast</h2>
+    <div id="reports"><span class="muted">Laddar…</span></div>
+    <p class="muted" style="margin-top:10px">Allt agenten skriver i docs/ laddas upp hit efter varje uppdrag — styrelsens memon, research och utkast, läsbara var du än är.</p>
+  </div></section><section id="view-operations" class="app-view" data-view="operations" hidden><div class="card" id="card-schedules">
     <h2>Scheman</h2>
-    <details class="setting-group" data-setting="scheman"><summary>Scheman — zeus/elpris</summary><div id="setting-scheman" class="setting-body">Väntar på kontrakt v2.</div></details><div id="schedules"><span class="muted">Laddar…</span></div>
+    <div data-setting="scheman"><div id="setting-scheman" hidden></div></div><div id="schedules"><span class="muted">Laddar…</span></div>
     <details style="margin-top:12px">
-      <summary class="muted" style="cursor:pointer">Ny schemaläggning</summary>
+      <summary class="muted" style="cursor:pointer">Nytt schema · börjar pausat</summary>
       <div style="margin-top:10px">
         <input id="schName" type="text" placeholder="Namn (t.ex. Veckans portföljöversikt)" />
       </div>
@@ -224,44 +276,11 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
         <button id="schCreate" class="primary">Skapa</button>
       </div>
     </details>
-    <p class="muted" style="margin-top:10px">Körs dagligen vid angiven tid (köas i molnet även om datorn är av — workern tar uppdraget när den är online). Samma schema staplar aldrig dubbla uppdrag.</p>
-  </div></section><section id="view-projects" class="app-view" data-view="projects" hidden><section class="card" id="card-project-v2"><div class="row"><h2>Zeus / elpris</h2><button id="thinRefresh">Uppdatera vyerna</button></div><p id="thinBackend" role="status" aria-live="polite">Kontrollerar kontraktet…</p><p class="muted">Här följer du resultat och budget för zeus/elpris. Övriga arbetsytor öppnas efter verifierad stabil drift.</p><div id="thinProjectSummary"></div><details class="setting-group" data-setting="arbetsyta.mandat"><summary>Mandat</summary><div id="setting-arbetsyta.mandat" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="arbetsyta.status"><summary>Status / paus</summary><div id="setting-arbetsyta.status" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="arbetsyta.budget"><summary>Månadsbudget (kr)</summary><div id="setting-arbetsyta.budget" class="setting-body">Väntar på kontrakt v2.</div></details><p id="thinMessage" role="status" aria-live="polite"></p><details class="advanced"><summary>Avancerade projektinställningar</summary><details class="setting-group" data-setting="arbetsyta.beskrivning"><summary>Beskrivning och kopplingar</summary><div id="setting-arbetsyta.beskrivning" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="arbetsyta.regler"><summary>Projektregler</summary><div id="setting-arbetsyta.regler" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="arbetsyta.test"><summary>Testarbetsyta</summary><div id="setting-arbetsyta.test" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="nodstopp"><summary>Globalt nödstopp</summary><div id="setting-nodstopp" class="setting-body">Väntar på kontrakt v2.</div></details></details></section><div class="card" id="card-portfolio" style="border-color: var(--accent)">
-    <h2>Affärsprojekt och resultat</h2>
-    <div id="pfSummary"></div>
-
-    
-
-    <h3 style="margin:18px 0 8px; font-size:15px">Projekt</h3>
-    <div id="pfProjects"><span class="muted">Laddar…</span></div>
-
-    <details style="margin-top:14px" id="pfFunnelWrap">
-      <summary class="muted" style="cursor:pointer">Idétratt — vad som står på tur</summary>
-      <div id="pfFunnel" style="margin-top:10px"></div>
-    </details>
-
-    <details style="margin-top:8px">
-      <summary class="muted" style="cursor:pointer">Styrelsens träffsäkerhet</summary>
-      <div id="pfAccuracy" style="margin-top:10px"></div>
-    </details>
-
-    <details><summary>Lämna en idé</summary><div style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-top:14px">
-      <b style="font-size:14px">💢 Kasta in en idé</b>
-      <textarea id="irrText" rows="2" style="margin-top:8px" placeholder="En mening om ett problem du sett själv — vem hade det, vad kostade det dem. Går rakt in i idétratten."></textarea>
-      <div class="row" style="margin-top:8px; justify-content:space-between; align-items:center; flex-wrap:wrap">
-        <span class="muted" style="font-size:12px">Du är kund nummer ett. Styrelsen väger den mot sina egna idéer vid nästa cykel.</span>
-        <button id="irrSend" class="primary">Lägg i tratten</button>
-      </div>
-    </div></details>
-
-    <p class="muted" style="margin-top:12px">Styrelsen startar, pausar och dödar projekt själv och delar ut uppdrag till Zeus. Den kan aldrig godkänna sin egen begäran, spendera pengar, publicera eller binda dig — det ligger i kön ovan. Obesvarat är aldrig godkänt. Aktuella tak visas från Zeus. Budget och godkännanden kontrolleras även av databasen.</p>
-  </div><div class="card" id="card-reports">
-    <h2>Rapporter &amp; utkast</h2>
-    <div id="reports"><span class="muted">Laddar…</span></div>
-    <p class="muted" style="margin-top:10px">Allt agenten skriver i docs/ laddas upp hit efter varje uppdrag — styrelsens memon, research och utkast, läsbara var du än är.</p>
-  </div></section><section id="view-operations" class="app-view" data-view="operations" hidden><div class="card" id="card-workers">
+    <p class="muted" style="margin-top:10px">Aktiva scheman köar arbete vid vald tid. Pausade scheman körs inte. Nya scheman skapas pausade och kräver ditt aktiveringsbeslut.</p>
+  </div><div class="card" id="card-workers">
     <h2>Körstatus och nödstopp</h2>
     <div id="workers"><span class="muted">Laddar…</span></div>
-  </div><section class="card" id="card-drift"><div class="row"><h2>Felkön · zeus/elpris</h2><button id="driftRefresh">Uppdatera drift</button></div><p class="muted">Spärrar och omförsök styrs av databasen. Kör igen köar uppdraget; exekveraren följer samma mandat och budget.</p><h3>Felkön</h3><p id="driftMessage" role="status" aria-live="polite"></p><div id="driftFelko">Väntar på inloggning.</div><details class="advanced"><summary>Avancerat · exekverarens inställningar</summary><details class="setting-group" data-setting="exekverare.omforsok"><summary>Antal omförsök</summary><div id="setting-exekverare.omforsok" class="setting-body">Väntar på verifierade data.</div></details><details class="setting-group" data-setting="exekverare.omforsok_forsta_s"><summary>Väntetid före första omförsök</summary><div id="setting-exekverare.omforsok_forsta_s" class="setting-body">Väntar på verifierade data.</div></details><details class="setting-group" data-setting="exekverare.las_s"><summary>Låstid</summary><div id="setting-exekverare.las_s" class="setting-body">Väntar på verifierade data.</div></details><details class="setting-group" data-setting="exekverare.tillfalliga_fel"><summary>Tillfälliga fel</summary><div id="setting-exekverare.tillfalliga_fel" class="setting-body">Väntar på verifierade data.</div></details></details></section><section class="card"><h2>Stabil drift</h2><div id="overviewStability">Hämtar de senaste 14 dygnen…</div><details><summary>Självtester och felorsaker</summary><div id="overviewSelftests"></div></details></section><section class="card" id="card-updates"><h2>Version och uppdateringar</h2><div class="status-grid"><div><b>Live-data</b>Översikten hämtas var femte sekund. Pågående arbete följs varannan sekund. Pausas när fliken är dold.</div><div><b>Molnagent</b><span id="cloudState">Kontrollerar molnstatus…</span></div><div><b>Worker-kod</b><span id="updateState">Kontrollerar worker-förmågor…</span></div><div><b>Webbplatsen</b><span id="siteVersion"></span>Nya publicerade versioner upptäcks automatiskt. Du får en knapp för att ladda om utan att tappa ett oskickat uppdrag.<br><button id="reloadSite" class="hidden" style="margin-top:10px">Ny version — ladda om</button></div></div><p class="muted">Datorn måste vara på för att Zeus ska arbeta. Befintliga scheman ligger i Supabase och köar uppdrag även när sidan är stängd. Ändringar av själva webbplatsen görs via Sites i ChatGPT.</p><details><summary>Hjälp · starta och uppdatera den lokala exekveraren</summary><p>Vänta tills pågående uppdrag är klart. Stäng det gamla worker-fönstret och dubbelklicka start-worker.bat en gång. Därefter hämtar den nya workern uppdateringar från Zeus main-gren mellan uppdrag. Lokala kodändringar och ändrade beroenden stoppar uppdateringen i stället för att skrivas över. Ditt nödstopp pausar också uppdateringen.</p></details></section></section><section id="view-settings" class="app-view" data-view="settings" hidden><section class="card" id="card-keys" data-setting="nycklar"><h2>Nycklar och kopplingar</h2>
+  </div><section class="card" id="card-drift"><div class="row"><h2>Felkön · zeus/elpris</h2><button id="driftRefresh">Uppdatera drift</button></div><p class="muted">Spärrar och omförsök styrs av databasen. Kör igen köar uppdraget; exekveraren följer samma mandat och budget.</p><h3>Felkön</h3><p id="driftMessage" role="status" aria-live="polite"></p><div id="driftFelko">Väntar på inloggning.</div><details class="advanced"><summary>Avancerat · exekverarens inställningar</summary><details class="setting-group" data-setting="exekverare.omforsok"><summary>Antal omförsök</summary><div id="setting-exekverare.omforsok" class="setting-body">Väntar på verifierade data.</div></details><details class="setting-group" data-setting="exekverare.omforsok_forsta_s"><summary>Väntetid före första omförsök</summary><div id="setting-exekverare.omforsok_forsta_s" class="setting-body">Väntar på verifierade data.</div></details><details class="setting-group" data-setting="exekverare.las_s"><summary>Låstid</summary><div id="setting-exekverare.las_s" class="setting-body">Väntar på verifierade data.</div></details><details class="setting-group" data-setting="exekverare.tillfalliga_fel"><summary>Tillfälliga fel</summary><div id="setting-exekverare.tillfalliga_fel" class="setting-body">Väntar på verifierade data.</div></details></details></section><section class="card"><h2>Stabil drift</h2><div id="overviewStability">Hämtar de senaste 14 dygnen…</div><details><summary>Självtester och felorsaker</summary><div id="overviewSelftests"></div></details></section><section class="card" id="card-updates"><h2>Version och uppdateringar</h2><div class="status-grid"><div><b>Live-data</b>Live-status i den öppna vyn hämtas var femte sekund. Pågående arbete följs varannan sekund under Uppdrag. Inställningar bevaras tills du uppdaterar dem.</div><div><b>Molnagent</b><span id="cloudState">Kontrollerar molnstatus…</span></div><div><b>Worker-kod</b><span id="updateState">Kontrollerar worker-förmågor…</span></div><div><b>Webbplatsen</b><span id="siteVersion"></span>En ny publicerad version ger en omladdningsknapp. Du får en varning om osparade ändringar.<br><button id="reloadSite" class="hidden" style="margin-top:10px">Ny version — ladda om</button></div></div><p class="muted">Datorn måste vara på för att Zeus ska arbeta. Befintliga scheman ligger i Supabase och köar uppdrag även när sidan är stängd. Ändringar av själva webbplatsen görs via Sites i ChatGPT.</p><details><summary>Hjälp · starta och uppdatera den lokala exekveraren</summary><p>Vänta tills pågående uppdrag är klart. Stäng det gamla worker-fönstret och dubbelklicka start-worker.bat en gång. Därefter hämtar den nya workern uppdateringar från Zeus main-gren mellan uppdrag. Lokala kodändringar och ändrade beroenden stoppar uppdateringen i stället för att skrivas över. Ditt nödstopp pausar också uppdateringen.</p></details></section></section><section id="view-settings" class="app-view" data-view="settings" hidden><section class="card"><details id="buildZeusForm" class="advanced legacy-history"><summary>Avancerat · utveckla Zeus</summary><p class="muted">För utveckling av själva Zeus, enligt ditt särskilda undantag. Förslag till andra lösningar går genom rådet.</p><label for="buildOwner">Ansvarig</label><select id="buildOwner"><option value="claude-code">Claude Code</option><option value="chatgpt">ChatGPT</option></select><label for="buildTitle">Titel</label><input id="buildTitle" maxlength="160"><label for="buildDescription">Beskrivning</label><textarea id="buildDescription" rows="4" maxlength="12000"></textarea><button id="buildSend" disabled>Skapa Zeus-utvecklingsuppdrag</button><p id="buildMessage" role="status" aria-live="polite"></p><div id="buildList"></div></details></section><section class="card" id="card-keys" data-setting="nycklar"><h2>Nycklar och kopplingar</h2>
 <p class="muted">Klistra in, välj arbetsyta och spara. Sparade nycklar kan inte läsas tillbaka här.</p>
 <p id="keyBackend" role="status" aria-live="polite">Kontrollerar Vault-kopplingen…</p>
 <div class="status-grid"><div><label for="keyProvider">Leverantör eller koppling</label><select id="keyProvider" disabled><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI (GPT)</option><option value="gemini_aistudio">Google Gemini (AI Studio)</option><option value="gemini_vertex_eu">Google Gemini (Vertex AI, EU)</option><option value="moonshot">Moonshot (Kimi K3)</option><option value="deepinfra">DeepInfra (Kimi K3)</option><option value="nebius">Nebius Token Factory (Kimi K3, EU)</option><option value="composio">Composio</option><option value="stripe">Stripe</option><option value="github">GitHub-token</option><option value="supabase">Supabase</option><option value="other">Annan hemlighet</option></select></div>
@@ -290,7 +309,7 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
 </div>
 
 <!-- BOARD MEETING FORM -->
-<div id="boardModal" class="modal-backdrop hidden">
+<div id="boardModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Tidigare styrelsemöte" tabindex="-1">
   <div class="modal">
     <div class="modal-head">
       <div>
@@ -325,7 +344,7 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
     </div>
 
     <div class="row" style="margin-top:12px; justify-content:flex-end">
-      <button id="boardSend" class="primary">Kalla till möte</button>
+      <button id="boardSend" disabled>Tidigare mötesstart är avstängd</button>
     </div>
 
     <details style="margin-top:14px">
@@ -343,7 +362,7 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
 </div>
 
 <!-- REPORT READER -->
-<div id="reportModal" class="modal-backdrop hidden">
+<div id="reportModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reportTitle" tabindex="-1">
   <div class="modal">
     <div class="modal-head">
       <div>
@@ -357,11 +376,11 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
 </div>
 
 <!-- TASK DETAIL -->
-<div id="detail" class="modal-backdrop hidden">
+<div id="detail" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="detailTitle" tabindex="-1">
   <div class="modal">
     <div class="modal-head">
       <div>
-        <h2 style="margin:0 0 4px">Uppdrag — steg för steg</h2>
+        <h2 style="margin:0 0 4px" id="detailTitle">Uppdrag — steg för steg</h2>
         <div id="detailGoal" class="muted"></div>
       </div>
       <button id="detailClose">Stäng</button>
@@ -553,6 +572,9 @@ const SETTING_REGISTRY=[{"id":"arbetsyta.beskrivning","omrade":"arbetsytor och m
 const PROVIDER_CONTRACT={"description":"Leverantörer i växeln (spec 0.8). Samma id:n i zeus_providers (migration 038, mistral i 046), i nyckelsidans kontrakt och i routningen. kan_anropas_av_vaxeln = det finns kod för leverantören i Edge Functionen; övriga hoppas över och loggas.","leverantorer":[{"id":"anthropic","namn":"Anthropic (Claude)","api":"anthropic_messages","region":"us","nyckelformat":"api_nyckel","personuppgifter_ok":true,"kan_anropas_av_vaxeln":true},{"id":"openai","namn":"OpenAI (GPT)","api":"openai_chat","region":"us","nyckelformat":"api_nyckel","personuppgifter_ok":true,"kan_anropas_av_vaxeln":false},{"id":"gemini_aistudio","namn":"Google Gemini (AI Studio)","api":"gemini","region":"global","nyckelformat":"api_nyckel","personuppgifter_ok":false,"kan_anropas_av_vaxeln":false},{"id":"gemini_vertex_eu","namn":"Google Gemini (Vertex AI, EU)","api":"vertex_gemini","region":"eu","nyckelformat":"servicekonto_json","personuppgifter_ok":true,"kan_anropas_av_vaxeln":true},{"id":"moonshot","namn":"Moonshot (Kimi K3)","api":"openai_chat","region":"cn","nyckelformat":"api_nyckel","personuppgifter_ok":false,"kan_anropas_av_vaxeln":false},{"id":"deepinfra","namn":"DeepInfra (Kimi K3)","api":"openai_chat","region":"us","nyckelformat":"api_nyckel","personuppgifter_ok":false,"kan_anropas_av_vaxeln":false},{"id":"nebius","namn":"Nebius Token Factory (Kimi K3, EU)","api":"openai_chat","region":"eu","nyckelformat":"api_nyckel","personuppgifter_ok":false,"kan_anropas_av_vaxeln":false},{"id":"mistral","namn":"Mistral (EU)","api":"openai_chat","region":"eu","nyckelformat":"api_nyckel","personuppgifter_ok":false,"kan_anropas_av_vaxeln":true},{"id":"jev","namn":"Jev (TypeSafe AI)","api":"jev","region":"okand","nyckelformat":"api_nyckel","personuppgifter_ok":false,"kan_anropas_av_vaxeln":false}],"ovriga_nyckeltyper":["composio","stripe","github","supabase","other"],"servicekonto_json":{"galler":"gemini_vertex_eu","kravda_falt":["type","project_id","client_email","private_key","private_key_id"],"type":"service_account","last4":"de fyra sista tecknen i private_key_id","region":"inställningen leverantor.gemini_vertex_eu.region (zeus_installningar), inte en del av nyckeln"},"standard_tillatna":{"zeus":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius"],"refraim":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius"],"mingle":["anthropic","openai","gemini_vertex_eu"],"aurefold":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius"]}};
 VIEW_SCHEMAS.zeus_rad_status={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_rad_status.row.v1.json","title":"Vy zeus_rad_status: råden och hur långt de kommit (049)","description":"Bara läsning, bara ägaren. status: vantar (ingen expert har börjat), experterna (minst en expert har börjat), domaren (Domaren arbetar), klar (Domaren är klar, misslyckad eller avbruten). utlatande är Domarens sammanfattning (högst 4000 tecken) när Domaren är klar; hela utlåtandet ligger i utlatande_fil och synkas till agent_reports. Ett misslyckat uppdrag syns också i felkön. Ett råd med schedule_id startade ägaren inför schemat (zeus_rad_infor_schema); schemats nästa styrelseuppdrag får Domarens utlåtande om det är högst ett dygn gammalt.","type":"object","required":["id","arbetsyta","fraga","skills","mapp","created_at","experter","status"],"properties":{"id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"arbetsyta":{"type":"string"},"fraga":{"type":"string"},"skills":{"type":"array","items":{"type":"string"}},"mapp":{"type":"string"},"created_at":{"type":"string"},"experter":{"type":"array","items":{"type":"object","required":["skill","uppdrag","status"],"properties":{"skill":{"type":"string"},"uppdrag":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"enum":["pending","claimed","running","waiting_approval","completed","failed","cancelled","done_test"]}}}},"domare_uppdrag":{"type":["string","null"]},"domare_status":{"enum":["pending","claimed","running","waiting_approval","completed","failed","cancelled","done_test",null]},"utlatande":{"type":["string","null"]},"utlatande_fil":{"type":["string","null"]},"status":{"enum":["vantar","experterna","domaren","klar"]},"schedule_id":{"type":["string","null"],"description":"Schemat som ägaren körde rådet inför (till exempel styrelsecykeln); null när rådet startades fritt."}}};
 VIEW_SCHEMAS.zeus_rad_katalog={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_rad_katalog.row.v1.json","title":"Vy zeus_rad_katalog: rådets skills, bara metadata (049)","description":"Bara läsning, bara ägaren. Skilltexten visas aldrig (kolumnen text är inte läsbar för webbläsaren). Experterna (roll expert, aktiv, arbetsytan i tillatna_arbetsytor) kan väljas i zeus_rad_starta; Domaren körs alltid sist och väljs inte.","type":"object","required":["id","namn","roll","beskrivning","aktiv","tillatna_arbetsytor"],"properties":{"id":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{1,40}$"},"namn":{"type":"string"},"roll":{"enum":["expert","domare"]},"beskrivning":{"type":"string"},"aktiv":{"type":"boolean"},"tillatna_arbetsytor":{"type":"array","items":{"type":"string"}}}};
+RPC_SCHEMAS['zeus_rad_starta.args.schema']={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_rad_starta.args.v1.json","title":"RPC zeus_rad_starta(): ägaren startar ett råd (049)","description":"Bara ägaren. Skapar ett råd i arbetsytan zeus med ett uppdrag per vald skill (experterna) och ett uppdrag för Domaren, som tas först när alla experter är klara. Databasen nekar med zeus_spärr: fel längd på frågan, uppdragsmärkningar i frågan, okända, inaktiva eller otillåtna skills, Domaren som expert, dubbletter, fler än rad.max_skills eller fler råd än rad.per_dygn i dag. Skills väljs ur vyn zeus_rad_katalog (roll expert, aktiv).","type":"object","additionalProperties":false,"required":["p_fraga","p_skills"],"properties":{"p_fraga":{"type":"string","minLength":10,"maxLength":4000,"not":{"pattern":"\\[(RÅD|STYRELSE|TEXTLÄGE)"}},"p_skills":{"type":"array","minItems":1,"maxItems":8,"uniqueItems":true,"items":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{1,40}$"}}}};
+RPC_SCHEMAS['zeus_rad_starta.response.schema']={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_rad_starta.response.v1.json","title":"RPC zeus_rad_starta(): svar","description":"Rådets id, mappen där leveranserna hamnar och antalet experter. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["rad_id","mapp","experter"],"properties":{"rad_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"mapp":{"type":"string","pattern":"^docs/rad/[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{8}$"},"experter":{"type":"integer","minimum":1,"maximum":8}}};
+RPC_SCHEMAS['zeus_contract_version.response.schema']={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_contract_version.response.v2.json","title":"RPC zeus_contract_version(): vilka kontraktsversioner databasen har","description":"installningar finns när migration 038 körts.","type":"object","required":["nycklar","arbetsytor","vaxel"],"properties":{"nycklar":{"type":"integer"},"arbetsytor":{"type":"integer"},"vaxel":{"type":"integer"},"installningar":{"type":"integer"},"datum":{"type":"string"}}};
 const THIN_TABLES={
   zeus_rad_status:()=>sb.from('zeus_rad_status'),
   zeus_rad_katalog:()=>sb.from('zeus_rad_katalog'),
@@ -577,7 +599,7 @@ const driftBusy=new Set(),driftUncertain=new Set();
 const thinActions=new Map();let thinActionId=0;
 function thinMessage(s){$("thinMessage").textContent=s;}
 function thinAction(fn,label,disabled=false){const id=String(++thinActionId);thinActions.set(id,fn);return `<button type="button" data-thin-action="${id}" ${disabled?'disabled':''}>${esc(label)}</button>`;}
-function resetThin(){++thinGeneration;timeBusy=false;timeUncertain=false;$('timeMinutes').value='';$('timeNote').value='';$('timeMessage').textContent='';$('timeEntries').innerHTML='';$('timeSave').disabled=true;driftBusy.clear();driftUncertain.clear();$('driftFelko').innerHTML='';$('driftMessage').textContent='';thinReady=false;thinLoaded=false;thinDirty=false;thinWorkspace=null;thinData={};thinActions.clear();buildPending=null;ZEUS_WORKSPACE_ID=null;$("buildSend").disabled=true;["thinProjectSummary","thinStats","thinCalls","thinRecommendations","thinAudit","thinApproved","thinPricesToday","buildList","overviewGates","overviewTime","overviewBudget","overviewStability","overviewSelftests","reviewSkills"].forEach(id=>{$(id).innerHTML='';});document.querySelectorAll('.setting-body').forEach(n=>{n.innerHTML='Väntar på inloggning.';});}
+function resetThin(){++thinGeneration;reviewSelection.clear();proposalBusy=false;proposalUncertain=false;$('proposalMessage').textContent='';$('proposalReset').hidden=true;$('enqueue').disabled=false;timeBusy=false;timeUncertain=false;$('timeMinutes').value='';$('timeNote').value='';$('timeMessage').textContent='';$('timeEntries').innerHTML='';$('timeSave').disabled=true;driftBusy.clear();driftUncertain.clear();$('driftFelko').innerHTML='';$('driftMessage').textContent='';thinReady=false;thinLoaded=false;thinDirty=false;thinWorkspace=null;thinData={};thinActions.clear();buildPending=null;ZEUS_WORKSPACE_ID=null;$("buildSend").disabled=true;["thinProjectSummary","thinStats","thinCalls","thinRecommendations","thinAudit","thinApproved","thinPricesToday","buildList","overviewGates","overviewTime","overviewBudget","overviewStability","overviewSelftests","reviewSkills","proposalCouncils"].forEach(id=>{$(id).innerHTML='';});document.querySelectorAll('.setting-body').forEach(n=>{n.innerHTML='Väntar på inloggning.';});}
 function thinTable(headers,rows){return rows.length?'<div class="table-scroll"><table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="muted">Inga registrerade data.</p>';}
 function thinMoney(v){return v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('sv-SE',{minimumFractionDigits:2,maximumFractionDigits:4})+' kr';}
 function rowScope(table,row){if(['zeus_felko','zeus_rad_status'].includes(table))return row.arbetsyta==='zeus';return table==='zeus_workspaces'||table==='zeus_workspace_oversikt'?row.id===thinWorkspace?.id:['zeus_model_locks','agent_schedules','zeus_vaxel_statistik','zeus_vaxel_log'].includes(table)?row.workspace_id===thinWorkspace?.id:true;}
@@ -708,22 +730,68 @@ async function saveSetting(form,item,row,create){
   }catch(e){if(generation===thinGeneration)message.textContent=e.message||'Kunde inte bekräfta ändringen.';}
   finally{if(generation===thinGeneration){delete form.dataset.busy;button.disabled=!thinReady;}}
 }
+// Proposal review uses the existing owner-only council contract; never the task insert.
+const reviewSelection=new Set();
+let proposalBusy=false,proposalUncertain=false;
+function renderProposalCouncils(){
+ const councils=thinData.zeus_rad_status;
+ if(!councils||councils.error){$('proposalCouncils').textContent='Rådens status kunde inte hämtas.';return;}
+ const rows=councils.rows.filter(r=>r.arbetsyta==='zeus').slice().sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).slice(0,5);
+ $('proposalCouncils').innerHTML=rows.length?'<h3>Senaste utvärderingar</h3>'+rows.map(r=>'<article class="task-card"><b>'+esc(recentTaskTitle(r.fraga))+'</b><p class="muted">'+esc(r.status==='klar'?(r.domare_status==='completed'?'Utlåtande klart':'Avslutat — kontrollera resultatet'):r.status==='domaren'?'Domaren granskar':r.status==='experterna'?'Expertskills arbetar':'I kö')+'</p>'+(r.utlatande?'<details><summary>Rådets utlåtande</summary><p class="full-text">'+esc(r.utlatande)+'</p></details>':'')+(r.utlatande_fil?'<button data-council-report="'+esc(r.id)+'">Öppna hela utlåtandet</button>':'')+'</article>').join(''):'<p class="muted">Inga utvärderingar startade ännu.</p>';
+ $('proposalCouncils').querySelectorAll('[data-council-report]').forEach(b=>{b.onclick=()=>{const row=rows.find(r=>r.id===b.dataset.councilReport);if(row?.utlatande_fil)openReportByPath(row.utlatande_fil);};});
+}
+async function startProposal(){
+ if(proposalBusy||proposalUncertain)return;
+ const goal=$('goal').value.trim(),catalog=thinData.zeus_rad_katalog;
+ if(!thinReady||!catalog||catalog.error){$('proposalMessage').textContent='Väntar på verifierad skillkatalog. Ingen utvärdering startas.';return;}
+ const selected=[...reviewSelection];
+ const allowed=new Set(catalog.rows.filter(s=>s.roll==='expert'&&s.aktiv&&s.tillatna_arbetsytor.includes('zeus')).map(s=>s.id));
+ const args={p_fraga:goal,p_skills:selected};
+ if(selected.some(id=>!allowed.has(id))||!schemaCheck(RPC_SCHEMAS['zeus_rad_starta.args.schema'],args)){$('proposalMessage').textContent='Beskriv förslaget med 10–4 000 tecken och välj 1–8 tillgängliga expertskills.';return;}
+ const generation=thinGeneration;proposalBusy=true;$('enqueue').disabled=true;$('proposalMessage').textContent='Startar rådets utvärdering…';
+ try{
+   const {data,error}=await sb.rpc('zeus_rad_starta',args);
+   if(generation!==thinGeneration)return;
+   if(error||!schemaCheck(RPC_SCHEMAS['zeus_rad_starta.response.schema'],data))throw new Error();
+   if($('goal').value.trim()===goal)$('goal').value='';
+   reviewSelection.clear();
+   $('proposalMessage').textContent='Utvärderingen är startad med '+data.experter+' expertskills. Inget bygge har startats.';
+   thinData.zeus_rad_status=await thinRead('zeus_rad_status').catch(()=>({rows:[],error:true}));
+   if(generation!==thinGeneration)return;
+   renderProposalCouncils();renderReviewSkills();renderDeliveryProgress();
+ }catch{
+   if(generation!==thinGeneration)return;
+   proposalUncertain=true;$('proposalMessage').textContent='Starten kunde inte bekräftas. Kontrollera Senaste utvärderingar innan du startar något mer. Inget nytt försök skickas automatiskt.';
+   $('proposalReset').hidden=false;
+ }finally{if(generation===thinGeneration){proposalBusy=false;$('enqueue').disabled=proposalUncertain;}}
+}
+$('reviewSkills').onchange=e=>{
+ const input=e.target.closest?.('input[data-review-skill]');if(!input||input.disabled)return;
+ if(input.checked)reviewSelection.add(input.dataset.reviewSkill);else reviewSelection.delete(input.dataset.reviewSkill);
+};
+$('proposalReset').onclick=()=>{
+ if(proposalBusy||!confirm('Har du kontrollerat rådens lista? Ett nytt försök kan skapa ytterligare en utvärdering om den första startades.'))return;
+ proposalUncertain=false;$('enqueue').disabled=false;$('proposalReset').hidden=true;$('proposalMessage').textContent='Kontroll genomförd av dig. Du kan lämna ett nytt förslag.';
+};
+
 function renderReviewSkills(){
-  const catalog=thinData.zeus_rad_katalog;
-  const el=$('reviewSkills');
-  if(!catalog||catalog.error){el.textContent='Skills kunde inte hämtas. Uppdatera för att försöka igen.';return;}
-  const rows=catalog.rows.slice().sort((a,b)=>(a.roll==='domare')-(b.roll==='domare')||a.namn.localeCompare(b.namn,'sv'));
-  el.innerHTML=rows.length?rows.map(s=>{
-    const available=s.aktiv&&s.tillatna_arbetsytor.includes('zeus');
-    const role=s.roll==='domare'?'Sammanfattar rådets granskning':'Expertskill';
-    const status=!s.aktiv?'Pausad':available?'Tillgänglig för Zeus':'Inte tillgänglig för Zeus';
-    return '<article class="setting-group" style="padding:12px;margin-top:8px"><b>'+esc(s.namn)+'</b><p class="muted">'+esc(role)+' · '+esc(status)+'</p><p>'+esc(s.beskrivning)+'</p></article>';
-  }).join(''):'<p class="muted">Inga skills är registrerade i Zeus rådskatalog ännu.</p>';
+ const catalog=thinData.zeus_rad_katalog,el=$('reviewSkills');
+ if(!catalog||catalog.error){el.textContent='Skills kunde inte hämtas. Uppdatera för att försöka igen.';return;}
+ const rows=catalog.rows.slice().sort((a,b)=>(a.roll==='domare')-(b.roll==='domare')||a.namn.localeCompare(b.namn,'sv'));
+ const allowed=new Set(rows.filter(s=>s.roll==='expert'&&s.aktiv&&s.tillatna_arbetsytor.includes('zeus')).map(s=>s.id));
+ for(const id of reviewSelection)if(!allowed.has(id))reviewSelection.delete(id);
+ el.innerHTML=rows.length?rows.map(s=>{
+ const available=allowed.has(s.id),judge=s.roll==='domare';
+ const status=!s.aktiv?'Pausad':!s.tillatna_arbetsytor.includes('zeus')?'Inte tillgänglig för Zeus':judge?'Sammanfattar rådets granskning':'Expertskill · tillgänglig';
+ return '<div class="skill-row"><div class="skill-choice">'+(judge?'<b>'+esc(s.namn)+'</b>':'<label><input type="checkbox" data-review-skill="'+esc(s.id)+'"'+(reviewSelection.has(s.id)?' checked':'')+(!available?' disabled':'')+'>'+esc(s.namn)+'</label>')+'<span class="muted">'+esc(status)+'</span></div><details><summary>Om denna skill</summary><p>'+esc(s.beskrivning)+'</p></details></div>';
+ }).join(''):'<p class="muted">Inga skills är registrerade i Zeus rådskatalog ännu.</p>';
 }
 $('reviewSkillsRefresh').onclick=()=>loadThin(true);
 
-function renderThin(){
-  renderReviewSkills();
+function renderThin(readOnly=false){
+  if(!readOnly)renderReviewSkills();renderProposalCouncils();
+  const standardBudget=thinData.zeus_installningar?.rows.find(r=>r.nyckel==='uppdrag.standardbudget_sek');
+  $('proposalBudget').textContent=standardBudget? 'Budget per rådsuppdrag: '+thinMoney(standardBudget.varde)+'. Expertskills och Domaren delar Zeus månadstak.':'Standardbudget kunde inte hämtas. Zeus kontrollerar budgeten innan modellanrop.';
   const ws=thinData.zeus_workspace_oversikt;
   $("thinProjectSummary").innerHTML=ws?.error?'Projektets kostnadsdata kan inte hämtas.':thinTable(['Arbetsyta','Syfte','Fas','Budget','Kostnad denna månad','Kvar','Aktiva uppdrag'],(ws?.rows||[]).map(r=>[esc(r.name),esc(r.purpose),esc(r.phase),thinMoney(r.monthly_budget_sek),thinMoney(r.manadens_kostnad_sek),thinMoney(r.kvar_sek),esc(r.aktiva_uppdrag)]));
   const stats=thinData.zeus_vaxel_statistik;
@@ -734,7 +802,7 @@ function renderThin(){
   $("thinRecommendations").innerHTML=rec.error?'Rekommendationer väntar på kontrakt v2.':rec.rows.length?thinTable(['Klass','Nuvarande','Rekommenderad','Kr / godkänt','Underlag','Ditt val'],rec.rows.map(r=>[esc(r.klass),esc(r.nuvarande_model)+'<br>'+thinMoney(r.nuvarande_kostnad_per_godkant_sek),esc(r.rekommenderad_provider+' / '+r.rekommenderad_model),thinMoney(r.rekommenderad_kostnad_per_godkant_sek),esc(r.underlag_godkanda)+' godkända',thinAction(()=>applyRecommendation(r),'Använd billigare godkänd modell',!thinReady||!thinWorkspace.tillatna_leverantorer?.includes(r.rekommenderad_provider)||r.underlag_godkanda<1)])):'Inga billigare godkända modeller med tillräckligt underlag. Ingen modell utses till gratis för att den saknar godkända resultat.';
   $("thinApproved").innerHTML=thinData.zeus_modell_godkannande.error?'Godkännanden kunde inte hämtas.':thinTable(['Klass','Modell','Godkänd'],thinData.zeus_modell_godkannande.rows.map(r=>[esc(r.klass),esc(r.provider+' / '+r.model),esc(r.godkand?'Ja':'Nej')]));
   $("thinPricesToday").innerHTML=thinData.zeus_model_prices_idag.error?'Dagens priser kunde inte hämtas.':thinTable(['Modell','In / ut per miljon tokens'],thinData.zeus_model_prices_idag.rows.map(r=>[esc(r.provider+' / '+r.model),thinMoney(r.sek_per_mtok_in)+' / '+thinMoney(r.sek_per_mtok_out)]));
-  renderSettings();renderThinAudit();renderBuildList();renderFelko();renderOverview();
+  if(!readOnly){renderSettings();renderThinAudit();}renderBuildList();renderFelko();renderOverview();
 }
 async function applyRecommendation(r){
   if(!thinReady||!thinWorkspace.tillatna_leverantorer?.includes(r.rekommenderad_provider))return;
@@ -857,14 +925,8 @@ function renderDeliveryProgress(){
   }
   const budget=typeof PF==='undefined'?null:PF.budget;
   const budgetText=budget&&budget.cap_sek!=null?thinMoney(budget.total_sek)+' av '+thinMoney(budget.cap_sek)+' denna månad · hela Zeus':'Budgetdata saknas.';
-  const stages=[
-    ['Beställningar','Samlad beställningsstatus är ännu inte ansluten.','#tasks','Visa uppdrag'],
-    ['Utvärdering',review,'#tasks','Skills och granskning'],
-    ['Godkännande','The board och ditt versionsbundna bygggodkännande är ännu inte anslutna.','#tasks','Visa granskningsflödet'],
-    ['Leverans','Leveranskvittens är ännu inte ansluten. Avslutade uppdrag visas under Senaste resultat.','#overviewResults','Visa resultat'],
-    ['Budget',budgetText,'#projects','Visa ekonomi']
-  ];
-  $('overviewGates').innerHTML='<div class="delivery-progress">'+stages.map(([title,status,href,link])=>'<div class="delivery-stage"><div><b>'+esc(title)+'</b><p>'+esc(status)+'</p></div><a href="'+href+'">'+esc(link)+'</a></div>').join('')+'</div>';
+  $('overviewGates').innerHTML='<div class="process-steps" aria-label="Leveransflödet"><span>Förslag</span><span>Utvärdering</span><span>The board</span><span>Ditt godkännande</span><span>Leverans</span></div><p>'+esc(review)+'</p><p class="muted">Samlad beställningsstatus och leveranskvittens är ännu inte anslutna. The board och ditt versionsbundna bygggodkännande återstår innan något bygge får starta.</p><p>'+esc(budgetText)+'</p><a href="#card-command">Lämna förslag eller följ utvärderingen</a>';
+
 }
 
 function renderOverview(){
@@ -908,11 +970,7 @@ $('timeVerify').onclick=async()=>{
 };
 
 
-$('overviewRefresh').onclick=async()=>{
- const generation=thinGeneration;if(!thinWorkspace)return;const tables=['zeus_plan_grindar','zeus_drift_dygn','zeus_agartid_vecka','zeus_selftest_logg','zeus_tidslogg','zeus_workspace_oversikt'];
- const results=await Promise.all(tables.map(async t=>[t,await thinRead(t)]));
- if(generation!==thinGeneration)return;for(const [table,value]of results)thinData[table]=value;renderOverview();
-};
+$('overviewRefresh').onclick=()=>refreshAll();
 
 // ---------- End overview ----------
 // ---------- End thin v4 contract UI ----------
@@ -964,7 +1022,7 @@ async function boot() {
   $("app").classList.add("hidden");
   $("signout").classList.toggle("hidden", !session);
   $("who").textContent = session?.user.email || "";
-  if (!session) { closeDetail(); resetKeys(); resetThin(); return; }
+  if (!session) { closeDetail();closeDialog("reportModal");closeDialog("boardModal"); resetKeys(); resetThin(); return; }
   const access = await sb.rpc("is_admin");
   if (generation !== bootGeneration) return;
   if (access.error || access.data !== true) {
@@ -979,26 +1037,51 @@ async function boot() {
   if (generation !== bootGeneration) return;
   refreshTimer = setInterval(() => { if (!document.hidden) refreshAll(); }, 5000);
   liveTimer = setInterval(async () => {
-    if (document.hidden || liveRefreshing) return;
+    if (document.hidden || liveRefreshing || resolveView(location.hash).view!=='tasks') return;
     liveRefreshing = true;
     try { await loadLive(); } catch { $("syncStatus").textContent = "Liveanslutningen bröts — försöker igen"; }
     finally { liveRefreshing = false; }
   }, 2000);
 }
-async function refreshAll() {
-  if (refreshing) return;
-  refreshing = true;
-  try {
-    const health = await sb.from("agent_workers").select("id").limit(1);
-    if (health.error) throw health.error;
-    await Promise.all([loadWorkers(), loadApprovals(), loadTasks(), loadSchedules(), loadReports(), loadAttention(), loadLive(), loadPortfolio(), loadKeys(), loadThin()]);
-    $("syncStatus").textContent = "Senast hämtat " + new Date().toLocaleTimeString("sv-SE");
-  } catch {
-    $("syncStatus").textContent = "Anslutningsfel — visade data kan vara gamla";
-  } finally { refreshing = false; }
+async function refreshReadStatus(view){
+ if(!thinWorkspace)return false;
+ const tables={
+ overview:['zeus_rad_status','zeus_agartid_vecka','zeus_tidslogg'],
+ tasks:['zeus_rad_status'],
+ projects:['zeus_workspace_oversikt'],
+ operations:['zeus_felko','zeus_drift_dygn','zeus_selftest_logg'],
+ settings:['zeus_vaxel_statistik','zeus_vaxel_log','zeus_vaxel_rekommendation','zeus_modell_godkannande','zeus_model_prices_idag']
+ }[view]||[];
+ const generation=thinGeneration;
+ const result=await Promise.all(tables.map(async table=>[table,await thinRead(table)]));
+ if(generation!==thinGeneration)return false;
+ for(const [table,resultRow]of result)thinData[table]=resultRow;
+ renderThin(true);
+ return result.every(([,r])=>!r.error);
 }
-
-
+async function refreshAll(){
+ if(refreshing||document.hidden)return;
+ refreshing=true;const generation=bootGeneration,view=resolveView(location.hash).view;
+ try{
+   const health=await sb.from('agent_workers').select('id').limit(1);
+   if(generation!==bootGeneration)return;
+   if(health.error)throw health.error;
+   if(!thinLoaded)await Promise.all([loadThin(),loadKeys()]);
+   if(generation!==bootGeneration)return;
+   const loaders={
+    overview:[loadWorkers,loadApprovals,loadTasks,loadSchedules,loadAttention,loadPortfolio],
+    tasks:[loadTasks,loadLive],
+    projects:[loadPortfolio,loadReports],
+    operations:[loadWorkers,loadSchedules],
+    settings:[loadKeys]
+   }[view]||[];
+   const [,statusOk]=await Promise.all([Promise.all(loaders.map(fn=>fn())),refreshReadStatus(view)]);
+   if(generation!==bootGeneration||resolveView(location.hash).view!==view)return;
+   $('syncStatus').textContent=(statusOk?'Kontakt med Zeus ':'Viss status kunde inte hämtas · kontakt ')+new Date().toLocaleTimeString('sv-SE',{timeZone:'Europe/Stockholm'});
+ }catch{
+   if(generation===bootGeneration)$('syncStatus').textContent='Anslutningsfel — data kan vara gamla';
+ }finally{refreshing=false;}
+}
 
 async function loadAttention() {
   const el = $("attentionBody");
@@ -1180,7 +1263,7 @@ function renderSummary() {
   const pct = cap === null ? 0 : cap > 0 ? Math.min(100, Math.round(100 * used / cap)) : 100;
   const net = vT - cT;
   const slotCap = PF.slotCap || 3;
-  el.innerHTML = renderLadder() + `
+  el.innerHTML = `<details class="legacy-history"><summary>Historik · tidigare intäktstrappa</summary>${renderLadder()}</details>` + `
     <div class="row" style="gap:18px; flex-wrap:wrap; align-items:flex-start">
       <div><div class="muted" style="font-size:12px">Verifierad intäkt</div><b style="font-size:18px">${kr(vT)}</b>
         <div class="muted" style="font-size:12px">antagen: ${kr(aT)} (räknas inte)</div></div>
@@ -1238,7 +1321,7 @@ function renderQueue() {
       <div class="row" style="margin-top:8px; flex-wrap:wrap">
         <button data-reqok="${r.id}" class="primary">Godkänn</button>
         <button data-reqno="${r.id}">Avslå</button>
-        <button data-reqask="${r.id}">Fråga styrelsen</button>
+        <button data-reqask="${r.id}">Be om förtydligande</button>
       </div>
     </div>`;
   }).join("");
@@ -1303,12 +1386,13 @@ function latestDecision(pid) {
 function renderProjects() {
   const el = $("pfProjects");
   if (!PF.projects.length) {
-    el.innerHTML = `<span class="muted">Inga projekt än. Styrelsecykeln (måndag 09:00) startar de första när den körts — eller kalla till ett styrelsemöte med 🏛️-mallen.</span>`;
+    el.innerHTML = `<span class="muted">Inga projekt ännu. Lämna ett förslag för utvärdering; projektstart kräver ditt godkännande.</span>`;
     return;
   }
   const order = { aktiv: 0, pausad: 1, dödad: 2 };
   const sorted = [...PF.projects].sort((a, b) => (order[a.status] - order[b.status]) || a.name.localeCompare(b.name, "sv"));
-  el.innerHTML = sorted.map(p => {
+  const historyOpen=el.querySelector('details[data-project-history]')?.open;
+  const projectCard=p => {
     const e = projectEconomy(p.id);
     const light = trafficLight(p);
     const dec = latestDecision(p.id);
@@ -1319,7 +1403,7 @@ function renderProjects() {
         <div style="min-width:0">
           <b>${esc(p.name)}</b>
           ${p.waiting_on_owner ? `<span class="chip st-waiting_approval">väntar på dig</span>` : ""}
-          <div class="muted" style="font-size:13px; margin-top:2px">${esc(p.thesis || "Ingen tes angiven — styrelsen ska skriva en.")}</div>
+          <div class="muted recent-result-preview" style="font-size:13px; margin-top:2px">${esc(p.thesis || "Projektbeskrivning saknas.")}</div>
         </div>
         <button data-proj="${p.id}" style="flex:0 0 auto; font-size:13px">Öppna</button>
       </div>
@@ -1332,14 +1416,18 @@ function renderProjects() {
         ${e.antagenTotal ? ` · antagen ${kr(e.antagenTotal)}` : ""} ·
         Netto <b style="color:${net >= 0 ? "var(--green)" : "var(--red)"}">${kr(net)}</b>
       </div>
-      <div class="muted" style="font-size:13px">Bidrag till trappan denna månad: <b>${kr(ladderContribution(p.id))}</b></div>
+      <details><summary>Mål och tidigare beslut</summary><div class="muted" style="font-size:13px">Historiskt bidrag till trappan denna månad: <b>${kr(ladderContribution(p.id))}</b></div>
       ${p.goal_metric ? `<div style="font-size:13px; margin-top:4px"><b>Mål:</b> ${esc(p.goal_metric)}${p.goal_deadline ? ` (${esc(p.goal_deadline)})` : ""}</div>` : ""}
       ${p.stop_criteria ? `<div class="muted" style="font-size:13px"><b>Stoppkriterium:</b> ${esc(p.stop_criteria)}</div>` : ""}
       ${p.keep_alive_reason ? `<div style="font-size:13px; margin-top:4px; color:var(--amber)">⚠ Lever vidare trots missat mål: ${esc(p.keep_alive_reason)}</div>` : ""}
       ${dec ? `<div class="muted" style="font-size:13px; margin-top:4px"><b>Senaste styrelsebeslut:</b> ${esc(dec.decision)}${dec.chairman ? " — " + esc(dec.chairman.slice(0, 160)) : ""}</div>` : ""}
       ${p.next_action ? `<div style="font-size:13px; margin-top:4px"><b>Nästa steg:</b> ${esc(p.next_action)}</div>` : ""}
+      </details>
     </div>`;
-  }).join("");
+  };
+  const activeProjects=sorted.filter(p=>p.status==='aktiv'),history=sorted.filter(p=>p.status!=='aktiv');
+  el.innerHTML=activeProjects.map(projectCard).join('')||'<p class="muted">Inga aktiva projekt.</p>';
+  if(history.length)el.innerHTML+='<details data-project-history'+(historyOpen?' open':'')+'><summary>Pausade och avslutade projekt ('+history.length+')</summary>'+history.map(projectCard).join('')+'</details>';
   el.querySelectorAll("button[data-proj]").forEach(b => b.onclick = () => openProject(b.dataset.proj));
 }
 
@@ -1533,7 +1621,7 @@ async function loadReports() {
         <button class="link" data-report="${r.id}" style="padding:0; font-weight:600">${esc(r.title || r.path)}</button><br>
         <span class="muted" style="font-size:12px">${esc(r.path)} · ${new Date(r.updated_at).toLocaleString()}</span>
       </div>
-      <button data-repdel="${r.id}" class="danger" style="flex:0 0 auto">Ta bort</button>
+      
     </div>`).join("");
   el.querySelectorAll("button[data-report]").forEach(b => b.onclick = () => openReport(b.dataset.report));
   el.querySelectorAll("button[data-repdel]").forEach(b => b.onclick = async () => {
@@ -1558,8 +1646,34 @@ async function openReport(id) {
   $("reportTitle").textContent = data.title || data.path;
   $("reportMeta").textContent = data.path + " · uppdaterad " + new Date(data.updated_at).toLocaleString();
   $("reportBody").textContent = data.content;
-  $("reportModal").classList.remove("hidden");
+  openDialog("reportModal");
 }
+// ---------- Accessible dialogs ----------
+const dialogReturnFocus=new Map();
+function openDialog(id){
+ const el=$(id);dialogReturnFocus.set(id,document.activeElement);
+ el.classList.remove('hidden');
+ const first=el.querySelector('button:not([disabled]),a[href],input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex="0"]');
+ (first||el).focus();
+}
+function closeDialog(id){
+ const el=$(id);el.classList.add('hidden');
+ const previous=dialogReturnFocus.get(id);dialogReturnFocus.delete(id);
+ if(previous?.isConnected&&previous.getClientRects().length)previous.focus();
+}
+document.addEventListener('keydown',e=>{
+ const dialogs=[...document.querySelectorAll('.modal-backdrop:not(.hidden)')],el=dialogs.at(-1);
+ if(!el)return;
+ if(e.key==='Escape'){e.preventDefault();if(el.id==='detail')closeDetail();else closeDialog(el.id);return;}
+ if(e.key!=='Tab')return;
+ const focusable=[...el.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex="0"]')].filter(n=>n.getClientRects().length);
+ const first=focusable[0],last=focusable.at(-1);
+ if(!first){e.preventDefault();el.focus();return;}
+ if(e.shiftKey&&(document.activeElement===first||!el.contains(document.activeElement))){e.preventDefault();last.focus();}
+ else if(!e.shiftKey&&(document.activeElement===last||!el.contains(document.activeElement))){e.preventDefault();first.focus();}
+});
+// ---------- End accessible dialogs ----------
+
 // Full text of long timeline entries, keyed by event id (kept out of the
 // DOM so nothing has to survive HTML escaping).
 const LONG_TEXTS = new Map();
@@ -1569,11 +1683,11 @@ function openText(title, meta, body) {
   $("reportTitle").textContent = title;
   $("reportMeta").textContent = meta || "";
   $("reportBody").textContent = body;
-  $("reportModal").classList.remove("hidden");
+  openDialog("reportModal");
 }
 
-$("reportClose").onclick = () => $("reportModal").classList.add("hidden");
-$("reportModal").onclick = (e) => { if (e.target === $("reportModal")) $("reportModal").classList.add("hidden"); };
+$("reportClose").onclick = () => closeDialog("reportModal");
+$("reportModal").onclick = (e) => { if (e.target === $("reportModal")) closeDialog("reportModal"); };
 
 // ---- Skills (mastermind approval) ----
 async function loadSchedules() {
@@ -1585,7 +1699,8 @@ async function loadSchedules() {
   if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
   if (!data.length) { el.innerHTML = `<span class="muted">Inga scheman än.</span>`; return; }
   const DOW = ["söndagar","måndagar","tisdagar","onsdagar","torsdagar","fredagar","lördagar"];
-  el.innerHTML = data.map(s => `
+  const scheduleRows=data.slice().sort((a,b)=>Number(b.enabled)-Number(a.enabled));
+  const renderSchedule=s => `
     <div class="row" style="justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border)">
       <div style="min-width:0">
         <b>${esc(s.name)}</b>
@@ -1595,9 +1710,13 @@ async function loadSchedules() {
       </div>
       <div class="row" style="gap:6px; flex:0 0 auto">
         <button data-schtoggle="${s.id}" data-enabled="${s.enabled}">${s.enabled?"Pausa":"Aktivera"}</button>
-        <button data-schdel="${s.id}" class="danger">Ta bort</button>
+        
       </div>
-    </div>`).join("");
+    </div>`;
+  const pausedOpen=el.querySelector('details[data-paused]')?.open;
+  el.innerHTML=scheduleRows.filter(s=>s.enabled).map(renderSchedule).join('')||'<p class="muted">Inga aktiva scheman.</p>';
+  const paused=scheduleRows.filter(s=>!s.enabled);
+  if(paused.length)el.innerHTML+='<details data-paused'+(pausedOpen?' open':'')+'><summary>Pausade scheman ('+paused.length+')</summary>'+paused.map(renderSchedule).join('')+'</details>';
   el.querySelectorAll("button[data-schtoggle]").forEach(b => b.onclick = async () => {
     const enable = b.dataset.enabled !== "true";
     const { error } = await sb.from("agent_schedules").update({ enabled: enable }).eq("id", b.dataset.schtoggle);
@@ -1620,10 +1739,10 @@ $("schCreate").onclick = async () => {
   if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(time)) { toast("Tid måste vara HH:MM."); return; }
   const dowRaw = $("schDow").value;
   const run_dow = dowRaw === "" ? null : parseInt(dowRaw, 10);
-  const { error } = await sb.from("agent_schedules").insert({ name, goal, run_at: time, run_dow, workspace_id: await zeusWorkspaceId() });
+  const { error } = await sb.from("agent_schedules").insert({ name, goal, enabled: false, run_at: time, run_dow, workspace_id: await zeusWorkspaceId() });
   if (error) { toast("Fel: " + error.message); return; }
   $("schName").value = ""; $("schGoal").value = "";
-  toast("Schema skapat."); loadSchedules();
+  toast("Schema skapat och pausat. Aktivera först efter att du granskat uppdraget."); loadSchedules();
 };
 
 async function loadWorkers() {
@@ -1700,9 +1819,7 @@ async function loadApprovals() {
 // The board dispatches work to the agent now, so the owner's manual
 // commissioning templates are gone. What is left is the one thing only he
 // can start: a board meeting on a question he brings.
-const TEMPLATES = [
-  { label: "🏛️ Styrelsemöte", form: "board" },
-];
+const TEMPLATES = [];
 
 // ---------- 🏛️ Styrelsemöte ----------
 // The prompt text below is the owner's, used verbatim; only the field
@@ -1808,31 +1925,13 @@ function buildBoardGoal(mode, v) {
 }
 
 function openBoard() {
-  $("boardModal").classList.remove("hidden");
+  openDialog("boardModal");
   $("bAffarside").focus();
 }
-$("boardClose").onclick = () => $("boardModal").classList.add("hidden");
-$("boardModal").onclick = (e) => { if (e.target === $("boardModal")) $("boardModal").classList.add("hidden"); };
+$("boardClose").onclick = () => closeDialog("boardModal");
+$("boardModal").onclick = (e) => { if (e.target === $("boardModal")) closeDialog("boardModal"); };
 
-$("boardSend").onclick = async () => {
-  const mode = $("bMode").value;
-  const v = boardValues();
-  if (v.affarside === BOARD_BLANK) { toast("Affärsidén måste fyllas i — resten får vara öppna frågor."); return; }
-  if (mode === "debatt" && v.data === BOARD_BLANK) {
-    toast("Bara debatt kräver de sex analyserna — klistra in dem i Data-fältet."); return;
-  }
-  const btn = $("boardSend");
-  btn.disabled = true;
-  try {
-    const { error } = await sb.from("agent_tasks").insert({ goal: buildBoardGoal(mode, v), workspace_id: await zeusWorkspaceId() });
-    if (error) { toast("Fel: " + error.message); return; }
-    $("boardModal").classList.add("hidden");
-    toast("Styrelsen är kallad — memot dyker upp i uppdraget och i Rapporter.");
-    loadTasks();
-  } finally {
-    btn.disabled = false;
-  }
-};
+$("boardSend").onclick=()=>toast('Det äldre mötet är ersatt. Lämna ett förslag och välj skills för rådets utvärdering.');
 
 function renderTemplates() {
   const el = $("templates");
@@ -1850,25 +1949,13 @@ function renderTemplates() {
 }
 renderTemplates();
 
-$("enqueue").onclick = async () => {
-  const goal = $("goal").value.trim();
-  if (!goal) return;
-  const btn = $("enqueue");
-  if (btn.disabled) return;
-  btn.disabled = true;
-  try {
-    const { error } = await sb.from("agent_tasks").insert({ goal, workspace_id: await zeusWorkspaceId() });
-    if (error) throw error;
-    if ($("goal").value.trim() === goal) $("goal").value = "";
-    toast("Uppdrag köat. Följ arbetet i Live och Uppdrag."); loadTasks();
-  } catch (e) { toast("Kunde inte bekräfta uppdraget. Kontrollera kön innan du försöker igen. " + e.message); }
-  finally { btn.disabled = false; }
-};
+$("enqueue").onclick=startProposal;
 // Ctrl/Cmd+Enter submits (plain Enter makes a newline in the textarea).
 $("goal").addEventListener("keydown", e => {
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("enqueue").click(); }
 });
 $("refresh").onclick = loadTasks;
+$("taskFilter").onchange=loadTasks;
 
 // ---------- Compact recent results ----------
 function recentTaskTitle(goal){
@@ -1889,6 +1976,16 @@ function renderRecentResults(tasks,expanded=new Set()){
     return '<article class="recent-result"><div class="recent-result-head"><b>'+esc(recentTaskTitle(t.goal))+'</b><span class="chip '+(t.status==='completed'?'ok':t.status==='failed'?'bad':'')+'">'+esc(status)+'</span></div><p class="recent-result-preview">'+esc(preview)+'</p><details data-task-id="'+esc(t.id)+'"'+(expanded.has(String(t.id))?' open':'')+'><summary>Visa detaljer</summary><div class="recent-result-detail"><h4>Uppdrag</h4><p>'+esc(t.goal)+'</p><h4>Resultat / fel</h4><p>'+esc(result)+'</p></div></details></article>';
   }).join('')+'</div>';
 }
+function taskStatusLabel(status){return ({pending:'I kö',claimed:'Startar',running:'Pågår',waiting_approval:'Väntar ditt beslut',completed:'Klart',failed:'Misslyckat',aborted:'Avbrutet',cancelled:'Avbrutet',done_test:'Test slutfört'})[status]||'Okänd status';}
+function renderTaskCards(tasks,expanded=new Set()){
+  if(!tasks.length)return '<p class="muted">Inga uppdrag med detta filter.</p>';
+  return '<div class="task-cards">'+tasks.map(t=>{
+    const cancelable=['pending','claimed','running','waiting_approval'].includes(t.status);
+    const preview=String(t.result||t.error|| (cancelable?'Arbete återstår.':'Inget resultat registrerat.'));
+    const cost=t.cost_sek==null?'Kostnad saknas':Number(t.cost_sek).toFixed(2)+' kr';
+    return '<article class="task-card"><div class="recent-result-head"><b>'+esc(recentTaskTitle(t.goal))+'</b><span class="chip">'+esc(taskStatusLabel(t.status))+'</span></div><p class="recent-result-preview">'+esc(preview)+'</p><div class="task-actions"><span class="muted">'+esc(cost)+'</span><button data-detail="'+esc(t.id)+'" data-goal="'+esc(t.goal)+'">Följ arbetet</button>'+(cancelable?'<button data-cancel="'+esc(t.id)+'" class="danger">Avbryt</button>':'')+'</div><details data-task-id="'+esc(t.id)+'"'+(expanded.has(String(t.id))?' open':'')+'><summary>Hela uppdraget och resultatet</summary><p class="full-text">'+esc(t.goal)+'</p><p class="full-text">'+esc(t.result||t.error||'')+'</p></details></article>';
+  }).join('')+'</div>';
+}
 // ---------- End compact recent results ----------
 
 async function loadTasks() {
@@ -1904,23 +2001,10 @@ async function loadTasks() {
   if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
   $("tasksmeta").textContent = `${data.length} senaste`;
   if (!data.length) { el.innerHTML = `<span class="muted">Inga uppdrag än.</span>`; return; }
-  el.innerHTML = `<table><thead><tr>
-      <th>Mål</th><th>Status</th><th>Resultat / fel</th><th></th>
-    </tr></thead><tbody>` + data.map(t => {
-    const cancelable = ["pending","claimed","running","waiting_approval"].includes(t.status);
-    const tok = t.tokens_in || t.tokens_out
-      ? ` · ${Math.round((t.tokens_in || 0) / 1000)}k in / ${Math.round((t.tokens_out || 0) / 1000)}k ut${t.cost_sek != null ? ` · ≈${Number(t.cost_sek).toFixed(2)} kr` : ""}`
-      : "";
-    return `<tr>
-      <td>${esc(t.goal)}<br><span class="muted" style="font-size:12px">${new Date(t.created_at).toLocaleString()}${tok}</span></td>
-      <td><span class="chip ${stClass(t.status)}">${esc(t.status)}</span></td>
-      <td class="muted">${esc(t.result || t.error || "")}</td>
-      <td class="row" style="gap:4px">
-        <button class="link" data-detail="${t.id}" data-goal="${esc(t.goal)}">Detaljer</button>
-        ${cancelable ? `<button data-cancel="${t.id}" class="danger">Avbryt</button>` : ""}
-      </td>
-    </tr>`;
-  }).join("") + `</tbody></table>`;
+  const filter=$("taskFilter").value||'all';
+  const filtered=data.filter(t=>filter==='all'||filter==='active'&&['pending','claimed','running'].includes(t.status)||t.status===filter);
+  const expandedTasks=new Set([...el.querySelectorAll('details[open]')].map(d=>d.dataset.taskId));
+  el.innerHTML=renderTaskCards(filtered,expandedTasks);
   el.querySelectorAll("button[data-cancel]").forEach(b => b.onclick = async () => {
     const { error } = await sb.from("agent_tasks")
       .update({ status: "cancelled", completed_at: new Date().toISOString() }).eq("id", b.dataset.cancel);
@@ -2015,7 +2099,7 @@ function openDetail(taskId, goal) {
   detailTaskId = taskId;
   $("detailGoal").textContent = goal || "";
   $("detailTimeline").innerHTML = `<span class="muted">Laddar…</span>`;
-  $("detail").classList.remove("hidden");
+  openDialog("detail");
   renderDetail();
   if (detailTimer) clearInterval(detailTimer);
   detailTimer = setInterval(renderDetail, 3000); // live-follow a running task
@@ -2024,7 +2108,7 @@ function openDetail(taskId, goal) {
 function closeDetail() {
   detailTaskId = null;
   if (detailTimer) { clearInterval(detailTimer); detailTimer = null; }
-  $("detail").classList.add("hidden");
+  closeDialog("detail");
 }
 
 $("detailClose").onclick = closeDetail;
@@ -2034,7 +2118,7 @@ sb.auth.onAuthStateChange(() => setTimeout(boot, 0));
 boot();
 // ---------- Focused navigation ----------
 const VIEW_LABELS={overview:'Översikt',tasks:'Uppdrag',projects:'Projekt',operations:'Drift',settings:'Inställningar'};
-const VIEW_DESCRIPTIONS={overview:'Beslut, drift och nästa steg.',tasks:'Skapa, följ och schemalägg uppdrag.',projects:'Projekt, budget och resultat.',operations:'Körstatus, nödstopp och fel som behöver hanteras.',settings:'Kopplingar och avancerade inställningar.'};
+const VIEW_DESCRIPTIONS={overview:'Beslut, drift och nästa steg.',tasks:'Lämna förslag, granska och följ arbetet.',projects:'Projekt, budget och resultat.',operations:'Körstatus, scheman, nödstopp och fel.',settings:'Kopplingar och avancerade inställningar.'};
 function resolveView(hash){
   const id=String(hash||'').replace(/^#/,'');
   if(Object.hasOwn(VIEW_LABELS,id))return {view:id,target:null};
@@ -2046,6 +2130,7 @@ function showView(hash,focus=false){
   document.querySelectorAll('[data-view]').forEach(el=>{el.hidden=el.dataset.view!==view;});
   document.querySelectorAll('[data-view-link]').forEach(el=>{const active=el.dataset.viewLink===view;el.classList.toggle('active',active);if(active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
   $('viewTitle').textContent=VIEW_LABELS[view];$('viewDescription').textContent=VIEW_DESCRIPTIONS[view];
+  if(focus&&!$('app').classList.contains('hidden')){if(refreshing)setTimeout(()=>refreshAll(),250);else refreshAll();}
   if(focus){if(target){for(let n=target.parentElement;n;n=n.parentElement)if(n.tagName==='DETAILS')n.open=true;target.scrollIntoView?.({block:'start'});}else $('viewTitle').focus?.();}
 }
 window.addEventListener('hashchange',()=>showView(location.hash,true));
@@ -2053,7 +2138,7 @@ document.addEventListener('click',e=>{const a=e.target.closest?.('a[href^="#"]')
 showView(location.hash);
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-12-delivery-progress";
+const SITE_BUILD = "2026-10-13-delivery-ui";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -2063,7 +2148,7 @@ setInterval(async () => {
   } catch { /* Data connection has its own visible status. */ }
 }, 60000);
 $("reloadSite").onclick = () => {
-  const dirty = [...document.querySelectorAll("textarea")].some(t => t.value.trim());
+  const dirty = thinDirty || [...document.querySelectorAll("#goal,#buildTitle,#buildDescription,#schName,#schGoal,#liveNudge,#keyValue,#keyJson,#keyLabel,#timeNote,#irrText")].some(t => t.value.trim());
   if (!dirty || confirm("Du har oskickad text. Ladda om och ta bort den?")) location.reload();
 };
 window.addEventListener("offline", () => $("syncStatus").textContent = "Offline — data kan vara gamla");

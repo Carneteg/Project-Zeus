@@ -20,7 +20,7 @@ function setup({state=clone(fixture),versions=version,rpc,invoke,insertResult,ta
    const q={select(){return q},eq(k,v){record.filters.push([k,v]);return q},is(k,v){record.filters.push([k,v]);return q},order(){return q},limit(){return q},update(p){record.operation='update';record.patch=clone(p);return q},insert(p){record.operation='insert';record.patch=clone(p);return q},single:async()=>insertResult?insertResult(record):({data:{id:kid,datum:"2026-10-12",created_at:"2026-10-12T12:00:00Z",...record.patch},error:null}),maybeSingle:async()=>({data:ws,error:null}),then(resolve,reject){const data=tableRows[table]||[];return Promise.resolve({data,error:null}).then(resolve,reject);}};
    return q;
  }}};
- vm.createContext(ctx);vm.runInContext(keyScript+'\n'+thinScript,ctx);
+ vm.createContext(ctx);vm.runInContext(keyScript+'\n'+thinScript+'\n'+html.slice(html.indexOf('// ---------- Compact recent results ----------'),html.indexOf('// ---------- End compact recent results ----------')),ctx);
  return {ctx,calls,tables,functionCalls,nodes,inputs,node,run:s=>vm.runInContext(s,ctx),ws};
 }
 async function main(){
@@ -50,7 +50,7 @@ async function main(){
  a=setup({tableRows:{zeus_vaxel_statistik:[{workspace_id:wid,klass:'skriva',provider:'anthropic',model:'test',anrop:4,godkanda:0,underkanda:4,kostnad_sek:12,kostnad_per_godkant_sek:null}]}});await a.run('loadThin()');assert(a.run('thinReady'));assert(a.node('thinStats').innerHTML.includes('Saknar godkända resultat'));for(const t of a.tables.filter(x=>['agent_schedules','zeus_vaxel_log','zeus_vaxel_statistik','zeus_model_locks'].includes(x.table)))assert(t.filters.some(([k,v])=>k==='workspace_id'&&v===wid));console.log('PASS scoped reads, real readiness and no false zero cost');
  a=setup({rpc:async(name,args)=>name==='zeus_routing_satt_forst'?{data:{klass:args.p_klass,forst:args.p_model}}:undefined});a.run('thinReady=true');a.ctx.workspace=a.ws;a.run('thinWorkspace=workspace');a.ctx.rec={klass:'skriva',rekommenderad_provider:'anthropic',rekommenderad_model:'cheap'};await a.run('applyRecommendation(rec)');assert.deepEqual(a.calls.find(c=>c[0]==='zeus_routing_satt_forst')[1],{p_klass:'skriva',p_provider:'anthropic',p_model:'cheap'});console.log('PASS recommendation uses contract RPC');
  a=setup({rpc:async(name)=>name==='zeus_installning_angra'?{error:{message:'already undone'}}:undefined});a.run('thinReady=true');a.ctx.workspace=a.ws;a.run('thinWorkspace=workspace');a.ctx.log={id:kid,transaktion:3};await a.run('undoSetting(log)');assert(!a.calls.some(c=>c[0]==='zeus_installning_angra'));assert.equal(a.run('UNDO_MIGRATION_READY'),false);console.log('PASS undo remains disabled until migration 039');
- a=setup({rpc:async(name)=>name==='zeus_bygguppdrag_skapa'?{error:{message:'network'}}:undefined});a.run('thinReady=true');a.node('buildOwner').value='claude-code';a.node('buildTitle').value='Fix Zeus';a.node('buildDescription').value='Test';await a.node('buildSend').onclick();await a.node('buildSend').onclick();assert.equal(a.calls[0][1].p_request_id,a.calls[1][1].p_request_id);assert(!a.node('buildMessage').textContent.includes('skapat'));console.log('PASS build retry reuses request-id and never claims a GitHub issue');
+ a=setup({rpc:async(name)=>name==='zeus_bygguppdrag_skapa'?{error:{message:'network'}}:undefined});a.run('thinReady=true');a.node('buildOwner').value='claude-code';a.node('buildTitle').value='Fix Zeus';a.node('buildDescription').value='Test';await a.node('buildSend').onclick();await a.node('buildSend').onclick();assert.equal(a.calls[0][1].p_request_id,a.calls[1][1].p_request_id);assert(!a.node('buildMessage').textContent.includes('skapat'));console.log('PASS owner-exempt Zeus development preserves idempotent request-id and honest GitHub status');
  a=setup();assert(!a.run('safeGithub("javascript:alert(1)")'));assert(a.run('safeGithub("https://github.com/Carneteg/Project-Zeus/issues/1")'));assert(!a.run('safeGithub("https://github.com/other/repo/issues/1")'));console.log('PASS links stay in Zeus repository');
  // Mistral uses live metadata and never widens the workspace allowlist.
  const mstate=clone(fixture);mstate.providers.push({id:'mistral',name:'Mistral (EU)',region:'eu',key_format:'api_nyckel',personal_data_ok:false,active:true});
@@ -100,7 +100,7 @@ async function main(){
  a=setup({versions:{nycklar:1,arbetsytor:1,vaxel:1}});a.ctx.form={dataset:{}};a.ctx.item={};a.ctx.row={};await a.run('saveSetting(form,item,row,false)');assert(!a.tables.some(t=>t.operation==='update'));console.log('PASS no settings writes before migration readiness');
 
  // Overview is driven by current verified rows, not missing-data zeroes.
- a=setup({tableRows:{zeus_plan_grindar:[{fas:0,grind:'<img onerror=bad>',matt:0,krav:14,enhet:'dygn',uppfylld:false}],zeus_drift_dygn:[{dag:'2026-10-12',sjalvtester_ok:false,exekverare_ok:true,vaxel_ok:false,felko_ok:true,stabil:false}]}});await a.run('loadThin()');assert(a.node('overviewBudget').textContent.includes('saknas'));assert(a.node('overviewTime').textContent.includes('Ingen tid loggad'));assert(a.node('overviewGates').innerHTML.includes('Beställningar'));assert(a.node('overviewGates').innerHTML.includes('ännu inte ansluten'));assert(!a.node('overviewGates').innerHTML.includes('Uppfyllt'));assert(!a.node('overviewGates').innerHTML.includes('<img'));assert(a.node('overviewStability').innerHTML.includes('Budget (saknar värde)'));assert(a.node('overviewStability').innerHTML.includes('Självtester'));
+ a=setup({tableRows:{zeus_plan_grindar:[{fas:0,grind:'<img onerror=bad>',matt:0,krav:14,enhet:'dygn',uppfylld:false}],zeus_drift_dygn:[{dag:'2026-10-12',sjalvtester_ok:false,exekverare_ok:true,vaxel_ok:false,felko_ok:true,stabil:false}]}});await a.run('loadThin()');assert(a.node('overviewBudget').textContent.includes('saknas'));assert(a.node('overviewTime').textContent.includes('Ingen tid loggad'));assert(a.node('overviewGates').innerHTML.includes('Förslag'));assert(a.node('overviewGates').innerHTML.includes('ännu inte anslut'));assert(!a.node('overviewGates').innerHTML.includes('Uppfyllt'));assert(!a.node('overviewGates').innerHTML.includes('<img'));assert(a.node('overviewStability').innerHTML.includes('Budget (saknar värde)'));assert(a.node('overviewStability').innerHTML.includes('Självtester'));
  console.log('PASS overview distinguishes missing data, escapes text and explains failed conditions');
  const council={id:kid,arbetsyta:'zeus',fraga:'Granska mitt förslag',skills:['expert-one'],mapp:'docs/test',created_at:'2026-10-12',experter:[],status:'experterna'};
  a=setup({tableRows:{zeus_rad_status:[council,{...council,id:wid,arbetsyta:'other',status:'klar'}]}});await a.run('loadThin()');assert(a.node('overviewGates').innerHTML.includes('1 pågående råd · 0 avslutade'));assert(a.tables.find(t=>t.table==='zeus_rad_status').filters.some(([k,v])=>k==='arbetsyta'&&v==='zeus'));assert(!a.tables.some(t=>t.table==='zeus_plan_grindar'));
@@ -113,7 +113,7 @@ async function main(){
  const judge={...skill,id:'domaren',namn:'Domaren',roll:'domare',beskrivning:'Council summary'};
  a=setup({tableRows:{zeus_rad_katalog:[judge,skill,{...skill,id:'paused-skill',namn:'Pausad skill',aktiv:false},{...skill,id:'other-skill',namn:'Annan arbetsyta',tillatna_arbetsytor:['other']}]}});await a.run('loadThin()');
  const catalogHtml=a.node('reviewSkills').innerHTML;assert(!catalogHtml.includes('<img'));assert(!catalogHtml.includes('<script>'));assert(catalogHtml.includes('Pausad skill'));assert(catalogHtml.includes('Annan arbetsyta'));assert(catalogHtml.indexOf('Expertskill')<catalogHtml.indexOf('Domaren'));assert(a.tables.find(t=>t.table==='zeus_rad_katalog').operation==='select');
- assert(html.indexOf('id="reviewSkills"')<html.indexOf('id="reviewBoard"'));assert(html.includes('The board · slutbedömning'));assert(html.includes('Överlämningen är ännu inte ansluten'));
+ assert(html.indexOf('id="reviewSkills"')<html.indexOf('id="reviewBoard"'));assert(html.includes('The board · slutbedömning'));assert(html.includes('Automatiska ronder, överlämningen'));
  a.run('resetThin()');assert.equal(a.node('reviewSkills').innerHTML,'');
  a=setup({tableRows:{zeus_rad_katalog:[{...skill,roll:'unknown'}]}});await a.run('loadThin()');assert(a.node('reviewSkills').textContent.includes('kunde inte'));
  a=setup();await a.run('loadThin()');assert(a.node('reviewSkills').innerHTML.includes('Inga skills'));
@@ -127,6 +127,16 @@ async function main(){
  a=setup({insertResult:()=>({error:{message:'SECRET'}})});await a.run('loadThin()');a.node('timeMinutes').value='10';await a.run('saveTime()');await a.run('saveTime()');assert.equal(a.tables.filter(t=>t.operation==='insert').length,1);assert(a.node('timeSave').disabled);assert(!a.node('timeMessage').textContent.includes('SECRET'));await a.node('timeVerify').onclick();assert.equal(a.tables.filter(t=>t.operation==='insert').length,1);assert(!a.node('timeSave').disabled);
  console.log('PASS uncertain time save never retries; explicit log review unlocks a new entry');
  a=setup();await a.run('loadKeys(true)');assert(!a.node('keyProvider').innerHTML.includes('value="jev"'));
+
+ // Owner proposals create only council reviews through the exact existing RPC.
+ const proposalSkill={id:'expert-one',namn:'Expert',roll:'expert',beskrivning:'Review',aktiv:true,tillatna_arbetsytor:['zeus']};
+ const proposalResponse={rad_id:kid,mapp:'docs/rad/2026-10-13-12345678',experter:1};
+ a=setup({tableRows:{zeus_rad_katalog:[proposalSkill]},rpc:async name=>name==='zeus_rad_starta'?{data:proposalResponse,error:null}:undefined});await a.run('loadThin()');a.node('goal').value='Utvärdera mitt nya förslag';a.run('reviewSelection.add("expert-one")');await a.run('startProposal()');assert.deepEqual(a.calls.find(c=>c[0]==='zeus_rad_starta')[1],{p_fraga:'Utvärdera mitt nya förslag',p_skills:['expert-one']});assert(!a.tables.some(t=>t.table==='agent_tasks'&&t.operation==='insert'));assert.equal(a.node('goal').value,'');assert(a.node('proposalMessage').textContent.includes('Inget bygge'));
+ for(const selected of [[],['domaren'],['foreign']]){a=setup({tableRows:{zeus_rad_katalog:[proposalSkill]}});await a.run('loadThin()');a.node('goal').value='Utvärdera mitt förslag';a.ctx.selected=selected;a.run('selected.forEach(id=>reviewSelection.add(id))');await a.run('startProposal()');assert(!a.calls.some(c=>c[0]==='zeus_rad_starta'));}
+ let finishProposal;const proposalPending=new Promise(r=>finishProposal=r);a=setup({tableRows:{zeus_rad_katalog:[proposalSkill]},rpc:async name=>name==='zeus_rad_starta'?proposalPending:undefined});await a.run('loadThin()');a.node('goal').value='Utvärdera mitt förslag';a.run('reviewSelection.add("expert-one")');const p1=a.run('startProposal()');await a.run('startProposal()');assert.equal(a.calls.filter(c=>c[0]==='zeus_rad_starta').length,1);a.run('resetThin()');finishProposal({data:proposalResponse,error:null});await p1;assert.equal(a.node('proposalMessage').textContent,'');
+ a=setup({tableRows:{zeus_rad_katalog:[proposalSkill]},rpc:async name=>name==='zeus_rad_starta'?{error:{message:'PRIVATE'}}:undefined});await a.run('loadThin()');a.node('goal').value='Utvärdera mitt förslag';a.run('reviewSelection.add("expert-one")');await a.run('startProposal()');await a.run('startProposal()');assert.equal(a.calls.filter(c=>c[0]==='zeus_rad_starta').length,1);assert(a.node('enqueue').disabled);assert(!a.node('proposalMessage').textContent.includes('PRIVATE'));assert.equal(a.node('proposalReset').hidden,false);
+ console.log('PASS exact council-only proposal start, skill validation, no direct execution, no duplicate retry and logout protection');
+
  const source=html.split('<script type="module">')[1].split('</script>')[0];new vm.Script(source.replace(/^import .*;$/gm,''));assert(source.includes('const SITE_BUILD = "'+JSON.parse(fs.readFileSync(__dirname+'/version.json')).version+'"'));
  console.log('PASS paused provider hidden, whole module parses and build version matches release');
  const navSource=source.split('// ---------- Focused navigation ----------')[1].split('// ---------- End focused navigation ----------')[0];
@@ -138,8 +148,8 @@ async function main(){
  a=setup();a.ctx.rows=[{name:'<img>Active',enabled:true,run_at:'23:59',run_dom:null,run_dow:null},{name:'Paused',enabled:false,run_at:'00:01'}];a.run('renderNextSchedule(rows,null)');assert(!a.node('overviewNext').innerHTML.includes('<img>'));assert(a.node('overviewNext').innerHTML.includes('Active'));assert(!a.node('overviewNext').innerHTML.includes('Paused'));a.run('renderNextSchedule([],null)');assert(a.node('overviewNext').textContent==='');assert(a.node('overviewNext').innerHTML.includes('Inga kommande'));a.run('renderNextSchedule([],true)');assert(a.node('overviewNext').textContent.includes('kunde inte'));
  console.log('PASS next schedule excludes paused rows, escapes names and distinguishes fetch failure');
 
- const ids=new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]));for(const [,id]of html.matchAll(/\$\("([^"]+)"\)/g))assert(ids.has(id),'Missing DOM id '+id);
- const allIds=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(allIds).size,allIds.length,'Duplicate DOM IDs');
+ const ids=new Set([...html.matchAll(/(?:^|\s)id="([^"]+)"/g)].map(m=>m[1]));for(const [,id]of html.matchAll(/\$\("([^"]+)"\)/g))assert(ids.has(id),'Missing DOM id '+id);
+ const allIds=[...html.matchAll(/(?:^|\s)id="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(allIds).size,allIds.length,'Duplicate DOM IDs');
  console.log('PASS static DOM references');
  const recentSource=source.split('// ---------- Compact recent results ----------')[1].split('// ---------- End compact recent results ----------')[0];
  const recent={esc:a.ctx.esc};vm.createContext(recent);vm.runInContext(recentSource,recent);
@@ -153,5 +163,25 @@ async function main(){
  assert(vm.runInContext('renderRecentResults([])',recent).includes('Inga avslutade'));
  assert(vm.runInContext('recentTaskTitle("x".repeat(200))',recent).length<=90);
  console.log('PASS compact results: short title, Swedish status, escaped full details, preserved expansion and empty state');
+ recent.task.status='pending';const taskCard=vm.runInContext('renderTaskCards([task])',recent);assert(taskCard.includes('I kö'));assert(taskCard.includes('Följ arbetet'));const visibleTaskCard=taskCard.replace(/data-goal="[^"]*"/g,'');assert(visibleTaskCard.indexOf('Lång instruktion')>visibleTaskCard.indexOf('<details'));assert(!taskCard.includes('<script>'));assert(vm.runInContext('renderTaskCards([])',recent).includes('Inga uppdrag'));
+ assert(html.indexOf('id="goal"')<html.indexOf('id="reviewSkills"'));assert(html.indexOf('id="card-schedules"')>html.indexOf('id="view-operations"'));assert(!source.includes('insert({ goal, workspace_id:'));
+ console.log('PASS compact task cards, proposal-first layout and schedules under operations');
+
+ // Status polling must not rebuild editable settings or discard selection/drafts.
+ a=setup({tableRows:{zeus_rad_katalog:[proposalSkill]}});await a.run('loadThin()');
+ const statusSource=source.slice(source.indexOf('async function refreshReadStatus'),source.indexOf('async function loadAttention'));
+ vm.runInContext(statusSource,a.ctx);a.node('goal').value='Osparat förslag';a.run('thinDirty=true;reviewSelection.add("expert-one");renderSettings=()=>{throw new Error("discarded draft")}');
+ await a.run('refreshReadStatus("tasks")');assert.equal(a.node('goal').value,'Osparat förslag');assert(a.run('thinDirty'));assert(a.run('reviewSelection.has("expert-one")'));
+ console.log('PASS read-only visible-view polling preserves settings drafts and selected skills');
+ // Dialog semantics, focus trapping, Escape and restoration use the production helper.
+ const dialogSource=source.split('// ---------- Accessible dialogs ----------')[1].split('// ---------- End accessible dialogs ----------')[0];
+ const dialogDoc={activeElement:null,addEventListener(type,fn){if(type==='keydown')this.keydown=fn;},querySelectorAll(){return dialog.hidden?[]:[dialog];}};
+ const makeFocus=()=>({isConnected:true,getClientRects:()=>[1],focus(){dialogDoc.activeElement=this;}});
+ const opener=makeFocus(),firstButton=makeFocus(),lastButton=makeFocus();
+ const dialog={id:'reportModal',hidden:true,classList:{remove(){dialog.hidden=false;},add(){dialog.hidden=true;}},querySelector:()=>firstButton,querySelectorAll:()=>[firstButton,lastButton],contains:n=>[firstButton,lastButton].includes(n),focus(){dialogDoc.activeElement=this;}};
+ const dc={document:dialogDoc,$:()=>dialog,closeDetail(){throw new Error('wrong dialog')}};
+ dialogDoc.activeElement=opener;vm.createContext(dc);vm.runInContext(dialogSource,dc);vm.runInContext('openDialog("reportModal")',dc);assert.equal(dialogDoc.activeElement,firstButton);dialogDoc.activeElement=lastButton;dialogDoc.keydown({key:'Tab',shiftKey:false,preventDefault(){}});assert.equal(dialogDoc.activeElement,firstButton);dialogDoc.keydown({key:'Tab',shiftKey:true,preventDefault(){}});assert.equal(dialogDoc.activeElement,lastButton);dialogDoc.keydown({key:'Escape',preventDefault(){}});assert(dialog.hidden);assert.equal(dialogDoc.activeElement,opener);assert(html.includes('aria-labelledby="reportTitle"'));assert(html.includes('aria-labelledby="detailTitle"'));
+ console.log('PASS dialog focus trap, reverse Tab, Escape, semantic labels and focus restoration');
+
 }
 main().catch(e=>{console.error(e);process.exit(1)});
