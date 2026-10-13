@@ -551,6 +551,46 @@ def build_rad_goal(rad, skill, experts=None, names=None, lage=None):
     return head + tail + BOARD_HARD_LINES
 
 
+# B7 (migration 057, Tobias 2026-10-12): a build is anything that writes
+# outside docs/ or runs a shell command. Without the owner's build approval
+# (agent_tasks.bygg_godkannande_id, set only by zeus_bygg_starta) a run gets
+# text tools: read, search, and write under docs/. The normal safety gate
+# still applies to what is allowed.
+TEXT_WRITE_PREFIX = "docs/"
+B7_NEJ = ("B7: utan ägarens bygggodkännande får uppdraget bara läsa, söka och "
+          "skriva text under docs/. Ett bygge startas från ett godkänt "
+          "rådsutlåtande i Kommandobryggan.")
+
+
+def make_text_policy(root):
+    root = Path(root).resolve()
+
+    def policy(name, args):
+        if name == "run_shell":
+            return {"success": False, "message": B7_NEJ}
+        if name != "write_file":
+            return None
+        try:
+            raw = Path(str(args.get("path", "")))
+            p = raw if raw.is_absolute() else root / raw
+            if any(x.is_symlink() for x in [p, *p.parents] if x != root):
+                raise ValueError("symlink")
+            rel = p.resolve().relative_to(root).as_posix()
+        except (ValueError, TypeError, OSError):
+            return {"success": False, "message": B7_NEJ}
+        if not rel.startswith(TEXT_WRITE_PREFIX):
+            return {"success": False, "message": B7_NEJ}
+        return None
+
+    return policy
+
+
+def bygg_godkannande_status(client, godkannande_id):
+    rows = (client.table("zeus_bygggodkannanden").select("status")
+            .eq("id", godkannande_id).execute()).data or []
+    return rows[0]["status"] if rows else None
+
+
 def make_rad_tool_policy(root, mapp):
     """Text only, and writes only into the council's folder. The write is
     done here (Markdown, size-capped), so the owner is not asked to approve
@@ -856,7 +896,10 @@ def make_board_ops(client, worker_id, task_id):
             if not before:
                 return {"success": False, "message": "Okänt projekt-id."}
             if fields:
-                client.table("board_projects").update(fields).eq("id", pid).execute()
+                try:
+                    client.table("board_projects").update(fields).eq("id", pid).execute()
+                except Exception as e:
+                    return {"success": False, "message": f"Ändringen nekades: {e}"}
         else:
             if not fields.get("name"):
                 return {"success": False, "message": "Ett nytt projekt behöver ett namn."}
@@ -1425,6 +1468,26 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         except Exception as e:
             print(f"[warn] could not read the council before the board: {e}")
 
+    # B7: a build runs only on a valid owner approval; every other run that
+    # is not a council (which has its own, stricter policy) is text-only.
+    if not task.get("rad_id"):
+        if task.get("bygg_godkannande_id"):
+            try:
+                status = bygg_godkannande_status(client, task["bygg_godkannande_id"])
+            except Exception as e:
+                status = f"oläsbart ({e})"
+            if status != "giltig":
+                reason = (f"B7: bygget saknar ett giltigt godkännande ({status}). "
+                          "Inget modellanrop gjordes.")
+                set_task_status(client, task_id, {
+                    "status": "failed", "error": reason[:500], "completed_at": now_iso(),
+                }, owner=worker_id)
+                log_db_event(client, "task_failed", {"error": reason[:500]},
+                             task_id=task_id, worker_id=worker_id)
+                return
+        else:
+            extra["tool_policy"] = make_text_policy(Path(__file__).resolve().parent)
+
     # Every run is text-only since the purification. One model for all of
     # them, overridable in .env — the same values the startup banner shows.
     run_model = (os.environ.get("AGENT_MODEL_RESEARCH", "").strip()
@@ -1488,7 +1551,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             effort=run_effort,
             nudge_check=make_nudge_reader(client, task_id),
             board_ops=(make_board_ops(client, worker_id, task_id)
-                       if BOARD_MODE_MARKER in goal and "tool_policy" not in extra else None),
+                       if BOARD_MODE_MARKER in goal and not task.get("rad_id") else None),
             **extra,
         )
 

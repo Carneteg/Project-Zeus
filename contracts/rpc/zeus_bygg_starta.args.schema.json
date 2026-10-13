@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_bygg_starta.args.v1.json",
+  "title": "RPC zeus_bygg_starta(): ägaren startar ett godkänt bygge (057, B7)",
+  "description": "Bara ägaren, och bara med ett giltigt bygggodkännande. Skapar ett uppdrag märkt [BYGGE] med godkännandets omfattning och en egen budget; summan av byggets uppdrag får inte gå över godkännandets budget. Det är den enda vägen till ett uppdrag som får skriva utanför docs/ eller köra skalkommandon. Fel kommer som zeus_spärr.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_godkannande_id",
+    "p_mal",
+    "p_budget_sek"
+  ],
+  "properties": {
+    "p_godkannande_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_mal": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 4000,
+      "not": {
+        "pattern": "\\[(RÅD|STYRELSE|BYGGE|TEXTLÄGE)"
+      }
+    },
+    "p_budget_sek": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 500
+    }
+  }
+}

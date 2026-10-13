@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_bygg_godkann.response.v1.json",
+  "title": "RPC zeus_bygg_godkann(): svar",
+  "description": "Godkännandets id. Fel kommer som zeus_spärr.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "status",
+    "utlatande_kod"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "status": {
+      "const": "giltig"
+    },
+    "utlatande_kod": {
+      "enum": [
+        "KÖR",
+        "ÄNDRA",
+        "VÄNTA",
+        "STOPPA",
+        "OKLAR"
+      ]
+    }
+  }
+}

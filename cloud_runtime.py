@@ -288,7 +288,11 @@ def run_once(w, c, root):
                         or not w.worker_enabled(c, wid) or bool(original_abort and original_abort()))
 
             kwargs['abort_check'] = abort
-            kwargs['tool_policy'] = lambda name, args: tool_policy(root, name, args)
+            # The worker's own policy (B7 text-only, or the council's) still
+            # applies after the cloud adapter's.
+            worker_policy = kwargs.get('tool_policy')
+            kwargs['tool_policy'] = lambda name, args: (tool_policy(root, name, args)
+                                                        or (worker_policy(name, args) if worker_policy else None))
             return w.agent.run_agent(goal + '\n\n=== ZEUS CONTEXT ===\n' + context, **kwargs)
 
         try:

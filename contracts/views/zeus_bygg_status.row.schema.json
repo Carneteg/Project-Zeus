@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_bygg_status.row.v1.json",
+  "title": "Vy zeus_bygg_status: rådets frysta utlåtanden och ägarens bygggodkännanden (057, B7)",
+  "description": "Bara läsning, bara ägaren. En rad per fryst version av Domarens utlåtande. utlatande_kod är tolkad ur början av Domarens sammanfattning (OKLAR om den inte gick att tolka; läs då utlatande). sha skickas med zeus_bygg_godkann så att godkännandet hör till just den versionen. Rådet är en rekommendation, aldrig ett bygggodkännande: utan godkannande_status = giltig kan inget bygge startas. Visa skillnaden mellan rekommendation (utlatande_kod), bygggodkännande och separat godkännande av extern åtgärd.",
+  "type": "object",
+  "required": [
+    "bedomning_id",
+    "rad_id",
+    "version",
+    "fraga",
+    "utlatande_kod",
+    "utlatande",
+    "sha",
+    "created_at",
+    "uppdrag",
+    "forbrukat_sek"
+  ],
+  "properties": {
+    "bedomning_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "rad_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "fraga": {
+      "type": "string"
+    },
+    "utlatande_kod": {
+      "enum": [
+        "KÖR",
+        "ÄNDRA",
+        "VÄNTA",
+        "STOPPA",
+        "OKLAR"
+      ]
+    },
+    "sakerhet": {
+      "enum": [
+        "låg",
+        "medel",
+        "hög",
+        null
+      ]
+    },
+    "utlatande": {
+      "type": "string"
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "godkannande_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "godkannande_status": {
+      "enum": [
+        "giltig",
+        "aterkallad",
+        null
+      ]
+    },
+    "omfattning": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "budget_sek": {
+      "type": [
+        "number",
+        "string",
+        "null"
+      ]
+    },
+    "motivering": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "godkand_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "aterkallad_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "uppdrag": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "forbrukat_sek": {
+      "type": [
+        "number",
+        "string"
+      ]
+    }
+  }
+}

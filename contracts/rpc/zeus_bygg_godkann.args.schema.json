@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_bygg_godkann.args.v1.json",
+  "title": "RPC zeus_bygg_godkann(): ägaren godkänner ett bygge (057, B7)",
+  "description": "Bara ägaren. Godkänner en bestämd, fryst version av Domarens utlåtande (zeus_bygg_status.bedomning_id och sha) med omfattning och budget. Rådet är bara en rekommendation: alla utlåtanden kan godkännas, men allt utom KÖR kräver p_motivering (Tobias 2026-10-12). Databasen nekar med zeus_spärr: inte ägaren, fel sha (inte versionen du läste), omfattning utanför 10–4000 tecken, budget utanför 0–500 kr, motivering saknas, redan ett giltigt godkännande för versionen, eller giltiga godkännanden tillsammans över Zeus månadstak.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_bedomning_id",
+    "p_sha",
+    "p_omfattning",
+    "p_budget_sek"
+  ],
+  "properties": {
+    "p_bedomning_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "p_omfattning": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 4000
+    },
+    "p_budget_sek": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 500
+    },
+    "p_motivering": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 2000
+    }
+  }
+}

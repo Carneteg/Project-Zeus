@@ -14,7 +14,10 @@
     "zeus_bygguppdrag_skapa": "rpc/zeus_bygguppdrag_skapa.args.schema.json",
     "zeus_felko_atgard": "rpc/zeus_felko_atgard.args.schema.json",
     "zeus_rad_starta": "rpc/zeus_rad_starta.args.schema.json",
-    "zeus_rad_infor_schema": "rpc/zeus_rad_infor_schema.args.schema.json"
+    "zeus_rad_infor_schema": "rpc/zeus_rad_infor_schema.args.schema.json",
+    "zeus_bygg_godkann": "rpc/zeus_bygg_godkann.args.schema.json",
+    "zeus_bygg_aterkalla": "rpc/zeus_bygg_aterkalla.args.schema.json",
+    "zeus_bygg_starta": "rpc/zeus_bygg_starta.args.schema.json"
   },
   "functions": {
     "nyckelkontroll": "nyckelkontroll/request.schema.json"
@@ -66,7 +69,8 @@
     "zeus_cloud_files",
     "zeus_rad_katalog",
     "zeus_rad_status",
-    "zeus_uppdrag_budget"
+    "zeus_uppdrag_budget",
+    "zeus_bygg_status"
   ],
   "forbidden": [
     "zeus_secrets",

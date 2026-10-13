@@ -190,7 +190,11 @@ class CouncilBeforeTheBoard(unittest.TestCase):
             agent.run_agent, worker.sync_reports, worker.log_db_event, worker.rad_utlatande_for_schema = saved
         self.assertTrue(seen["goal"].endswith("RÅDETS UTLÅTANDE INFÖR CYKELN: KÖR"))
         self.assertIsNotNone(seen["kw"]["board_ops"])
-        self.assertNotIn("tool_policy", seen["kw"])
+        # B7 (057): the board is text-only like every run without a build
+        # approval; it keeps its board tools but not the council's policy.
+        policy = seen["kw"]["tool_policy"]
+        self.assertIsNone(policy("board_dispatch", {}))
+        self.assertIsNotNone(policy("run_shell", {"command": "ls"}))
 
 
 if __name__ == "__main__":

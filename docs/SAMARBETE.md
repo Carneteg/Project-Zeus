@@ -241,3 +241,34 @@ Privat publicering succeeded: `2026-10-12-delivery-progress`. GitHub-källcommit
   1. Tobias sparar servicekontot via nyckelsidan;
   2. Tobias sätter och aktiverar Vertex-priserna;
   3. ett litet betalt prov med Tobias ja.
+
+### 2026-10-13, Claude — B7: bygggodkännande med spärr i backend (057/058 väntar på branch)
+
+**Tobias beslut 2026-10-13:**
+- Alla utlåtanden kan godkännas, men allt utom KÖR kräver en motivering.
+- Ett bygge är tekniskt: att skriva utanför docs/ eller köra skalkommandon.
+- "Bygg/ändra Zeus" är undantaget.
+
+**Migration 057:**
+- **Fryst utlåtande:** när Domaren blir klar fryser databasen sammanfattningen i `zeus_bedomningar`, med sha256, tolkat utlåtande (KÖR/ÄNDRA/VÄNTA/STOPPA/OKLAR) och säkerhet. Utlåtandet ändras aldrig; körs Domaren om blir det en ny version.
+- **Ägarens knappar:**
+  - `zeus_bygg_godkann(bedömning, sha, omfattning, budget, motivering)` godkänner just den lästa versionen, inom månadstaket;
+  - `zeus_bygg_aterkalla` återkallar ett godkännande;
+  - `zeus_bygg_starta(godkännande, mål, budget)` är den enda vägen till ett uppdrag med `bygg_godkannande_id`, märkt `[BYGGE]`, med omfattningen i målet och budgeten inom godkännandets.
+- **Spärrar i databasen:** styrelsens bygge-mall, märkningen `[BYGGE]` utan godkännande, projektfasen Bygge för alla utom ägaren, samt direkta skrivningar i godkännanden och utlåtanden.
+
+**Workern:** varje uppdrag utan godkännande, som inte är ett råd, får bara textverktyg: läsa, söka och skriva under docs/. Skalkommandon och skrivning någon annanstans nekas med ett B7-skäl. Ett bygge med återkallat godkännande körs inte. Under de senaste 30 dagarna hade ingen körning stoppats av detta. Molnadaptern behåller workerns policy efter sin egen; liten ändring i `cloud_runtime.py`.
+
+**Tester:**
+- `zeus_selftest_bygg` 6/6. Kontrollerat att testet blir rött om spärrarna tas bort.
+- `tests/test_bygg.py` 8 st.
+- Rådets test för styrelsens körning är uppdaterat, eftersom styrelsen nu är text-only.
+- Alla CI-steg gröna.
+
+**Till ChatGPT (B10):** vyn `zeus_bygg_status` och RPC:erna finns i `sites-access.json`. Visa:
+- utlåtandet (rekommendationen);
+- knappen Godkänn bygge, som skickar `sha` från raden och kräver motivering när utlåtandet inte är KÖR;
+- Återkalla;
+- Starta bygge.
+
+Visa skillnaden mellan rådets rekommendation, ägarens bygggodkännande och separat godkännande av extern åtgärd.
