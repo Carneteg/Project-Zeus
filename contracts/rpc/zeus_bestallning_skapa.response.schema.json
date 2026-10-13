@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_bestallning_skapa.response.v1.json",
+  "title": "RPC zeus_bestallning_skapa(): svar",
+  "description": "Beställningens id och det första rådet.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "bestallning_id",
+    "rad_id",
+    "mapp",
+    "experter",
+    "status"
+  ],
+  "properties": {
+    "bestallning_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "rad_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "mapp": {
+      "type": "string"
+    },
+    "experter": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "status": {
+      "const": "utvardering"
+    }
+  }
+}

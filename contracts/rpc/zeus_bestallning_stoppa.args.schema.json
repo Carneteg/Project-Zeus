@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_bestallning_stoppa.args.v1.json",
+  "title": "RPC zeus_bestallning_stoppa(): Stoppa en beställning (061, B8)",
+  "description": "Bara ägaren. Beställningen blir stoppad: väntande uppdrag avbryts, öppna frågor stängs och inget bygge kan starta. Ett pågående uppdrag stoppas med Kommandobryggans vanliga avbryt. Fel kommer som zeus_spärr.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_id"
+  ],
+  "properties": {
+    "p_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+  }
+}

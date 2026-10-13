@@ -17,7 +17,11 @@
     "zeus_rad_infor_schema": "rpc/zeus_rad_infor_schema.args.schema.json",
     "zeus_bygg_godkann": "rpc/zeus_bygg_godkann.args.schema.json",
     "zeus_bygg_aterkalla": "rpc/zeus_bygg_aterkalla.args.schema.json",
-    "zeus_bygg_starta": "rpc/zeus_bygg_starta.args.schema.json"
+    "zeus_bygg_starta": "rpc/zeus_bygg_starta.args.schema.json",
+    "zeus_bestallning_skapa": "rpc/zeus_bestallning_skapa.args.schema.json",
+    "zeus_bestallning_andra": "rpc/zeus_bestallning_andra.args.schema.json",
+    "zeus_bestallning_stoppa": "rpc/zeus_bestallning_stoppa.args.schema.json",
+    "zeus_eskalering_svara": "rpc/zeus_eskalering_svara.args.schema.json"
   },
   "functions": {
     "nyckelkontroll": "nyckelkontroll/request.schema.json"
@@ -70,7 +74,9 @@
     "zeus_rad_katalog",
     "zeus_rad_status",
     "zeus_uppdrag_budget",
-    "zeus_bygg_status"
+    "zeus_bygg_status",
+    "zeus_bestallning_status",
+    "zeus_eskaleringar_oppna"
   ],
   "forbidden": [
     "zeus_secrets",
@@ -81,6 +87,8 @@
     "decrypted_secrets",
     "service_role",
     "zeus_vaxel_read_secret",
-    "zeus_edge_read_secret"
+    "zeus_edge_read_secret",
+    "zeus_leverans_kvittera",
+    "zeus_eskalera"
   ]
 }

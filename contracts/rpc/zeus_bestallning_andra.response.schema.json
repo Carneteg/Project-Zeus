@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_bestallning_andra.response.v1.json",
+  "title": "RPC zeus_bestallning_andra(): svar",
+  "description": "Ny rond (utvardering, rad_id) eller eskalering (eskalerad, eskalering_id).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "bestallning_id",
+    "status",
+    "rond"
+  ],
+  "properties": {
+    "bestallning_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "status": {
+      "enum": [
+        "utvardering",
+        "eskalerad"
+      ]
+    },
+    "rond": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "rad_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "eskalering_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+  }
+}

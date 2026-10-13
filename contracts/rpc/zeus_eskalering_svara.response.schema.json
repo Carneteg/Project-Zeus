@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_eskalering_svara.response.v1.json",
+  "title": "RPC zeus_eskalering_svara(): svar",
+  "description": "Svaret och beställningens nya läge.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eskalering_id",
+    "svar",
+    "status"
+  ],
+  "properties": {
+    "eskalering_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "svar": {
+      "enum": [
+        "fortsatt",
+        "stoppa"
+      ]
+    },
+    "status": {
+      "enum": [
+        "utvardering",
+        "vantar_godkannande",
+        "godkand",
+        "bygge",
+        "levererad",
+        "eskalerad",
+        "stoppad"
+      ]
+    }
+  }
+}

@@ -87,6 +87,7 @@ load_dotenv()
 from supabase import create_client
 
 import desktop_agent_v1_2 as agent
+import leverans
 
 
 POLL_MIN_SECONDS = 3.0
@@ -593,6 +594,46 @@ def bygg_godkannande_status(client, godkannande_id):
     rows = (client.table("zeus_bygggodkannanden").select("status")
             .eq("id", godkannande_id).execute()).data or []
     return rows[0]["status"] if rows else None
+
+
+def eskalera(client, task_id, kod, fraga):
+    """B8: turn a stop into a question for the owner when the task belongs
+    to an order. Best-effort; the task's own status is set by the caller."""
+    try:
+        return (client.rpc("zeus_eskalera", {"p_task_id": task_id, "p_kod": kod,
+                                             "p_fraga": fraga[:500]}).execute()).data
+    except Exception as e:
+        print(f"[warn] could not escalate {kod}: {e}")
+        return None
+
+
+def leverera_bygge(client, task_id, lev):
+    """B8: after the agent is done, the worker tests, commits, pushes the
+    task's own branch and records the receipt. Returns a line for the result."""
+    tester = lev.run_tests()
+    commit = lev.commit()
+    if commit is None:
+        return "B8: bygget ändrade inga filer; inget kvitto."
+    sha, files = commit
+    key = f"b8-push:{task_id}:{sha}"
+    state = (client.rpc("zeus_sidoeffekt_borja", {
+        "p_nyckel": key, "p_task_id": task_id, "p_typ": "b8_push"}).execute()).data or {}
+    if state.get("forsta", True):
+        try:
+            lev.push()
+        except Exception:
+            client.rpc("zeus_sidoeffekt_slapp", {"p_nyckel": key}).execute()
+            # Raw git output can carry credentials; never pass it on.
+            raise RuntimeError(f"B8: grenen {lev.branch} kunde inte pushas") from None
+        client.rpc("zeus_sidoeffekt_klar", {"p_nyckel": key,
+                                            "p_resultat": {"branch": lev.branch, "sha": sha}}).execute()
+    kvitto = (client.rpc("zeus_leverans_kvittera", {
+        "p_task_id": task_id, "p_branch": lev.branch, "p_commit_sha": sha,
+        "p_filer": files[:500], "p_tester": tester}).execute()).data or {}
+    utfall = ("tester gröna" if tester["ok"]
+              else f"tester röda ({tester.get('misslyckade', 0)} fel); beställningen är eskalerad")
+    return (f"B8: levererat på {lev.branch} ({sha[:12]}), {len(files)} filer, "
+            f"{tester.get('antal', 0)} tester, {utfall}. Kvitto {kvitto.get('kvitto_id', '?')}.")
 
 
 def make_rad_tool_policy(root, mapp):
@@ -1458,6 +1499,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
     task_id = task["id"]
     goal = task["goal"]
     task_start_ts = time.time()
+    lev = None
 
     stale = [p for p in STALE_PLACEHOLDERS if p in goal]
     stale += [t for t in REMOVED_TOOLS if t in goal]
@@ -1508,12 +1550,29 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             if status != "giltig":
                 reason = (f"B7: bygget saknar ett giltigt godkännande ({status}). "
                           "Inget modellanrop gjordes.")
+                if status == "aterkallad":
+                    eskalera(client, task_id, "godkannande_aterkallat",
+                             "Bygget stoppades: godkännandet är återkallat. Godkänn igen och starta ett nytt bygge, eller stoppa?")
                 set_task_status(client, task_id, {
                     "status": "failed", "error": reason[:500], "completed_at": now_iso(),
                 }, owner=worker_id)
                 log_db_event(client, "task_failed", {"error": reason[:500]},
                              task_id=task_id, worker_id=worker_id)
                 return
+            # B8: the build works in its own worktree on zeus/b-<task8>.
+            lev = leverans.Leverans(Path(__file__).resolve().parent, task_id)
+            try:
+                lev.prepare()
+            except Exception:
+                reason = "B8: byggets arbetskopia kunde inte skapas. Inget modellanrop gjordes."
+                lev.cleanup()
+                set_task_status(client, task_id, {
+                    "status": "failed", "error": reason, "completed_at": now_iso(),
+                }, owner=worker_id)
+                log_db_event(client, "task_failed", {"error": reason},
+                             task_id=task_id, worker_id=worker_id)
+                return
+            extra["tool_policy"] = lev.build_policy()
         else:
             extra["tool_policy"] = make_text_policy(Path(__file__).resolve().parent)
 
@@ -1528,6 +1587,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
     try:
         vaxel = make_vaxel_client(client, task)
     except Exception as e:
+        if lev:
+            lev.cleanup()
         set_task_status(client, task_id, {
             "status": "failed", "error": str(e)[:500], "completed_at": now_iso(),
         }, owner=worker_id)
@@ -1539,6 +1600,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         # call; with the switchboard off it cannot be, so nothing runs.
         reason = ("B9: budget per uppdrag kräver växeln "
                   "(exekverare.via_vaxel är av). Inget modellanrop gjordes.")
+        if lev:
+            lev.cleanup()
         set_task_status(client, task_id, {
             "status": "failed", "error": reason, "completed_at": now_iso(),
         }, owner=worker_id)
@@ -1568,31 +1631,36 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             task_id=task_id, worker_id=worker_id
         )
 
+    import contextlib  # local: cloud/test_runtime.py runs run_task in its own scope
     try:
-        outcome = (runner or agent.run_agent)(
-            goal,
-            approval_handler=make_approval_handler(
-                client, worker_id, task_id, timeout_seconds
-            ),
-            abort_check=make_abort_check(client, worker_id, task_id),
-            on_event=on_event,
-            model=run_model,
-            effort=run_effort,
-            nudge_check=make_nudge_reader(client, task_id),
-            board_ops=(make_board_ops(client, worker_id, task_id)
-                       if BOARD_MODE_MARKER in goal and not task.get("rad_id") else None),
-            **extra,
-        )
+        with (lev.inside() if lev else contextlib.nullcontext()):
+            outcome = (runner or agent.run_agent)(
+                goal,
+                approval_handler=make_approval_handler(
+                    client, worker_id, task_id, timeout_seconds
+                ),
+                abort_check=make_abort_check(client, worker_id, task_id),
+                on_event=on_event,
+                model=run_model,
+                effort=run_effort,
+                nudge_check=make_nudge_reader(client, task_id),
+                board_ops=(make_board_ops(client, worker_id, task_id)
+                           if BOARD_MODE_MARKER in goal and not task.get("rad_id") else None),
+                **extra,
+            )
 
         status_map = {
             "completed": "completed",
             "aborted": "cancelled",
         }
         final_status = status_map.get(outcome["status"], "failed")
+        summary = outcome.get("summary")
+        if lev and final_status == "completed":
+            summary = ((summary or "").rstrip() + "\n\n" + leverera_bygge(client, task_id, lev)).strip()
 
         set_task_status(client, task_id, {
             "status": final_status,
-            "result": outcome.get("summary"),
+            "result": summary,
             "completed_at": now_iso(),
             **vaxel_usage(usage_fields(run_model), vaxel),
         }, owner=worker_id)
@@ -1604,6 +1672,10 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         print("TASK", final_status.upper())
 
     except Exception as e:
+        if "budget_spärr" in str(e):
+            # B8: an order's budget ran out: ask the owner instead of only failing.
+            eskalera(client, task_id, "budget_slut",
+                     "Uppdragets budget tog slut. Fortsätt med ny budget, eller stoppa?")
         set_task_status(client, task_id, {
             "status": "failed", "error": str(e), "completed_at": now_iso(),
             **vaxel_usage(usage_fields(run_model), vaxel),
@@ -1615,6 +1687,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         print("TASK FAILED:", e)
 
     finally:
+        if lev:
+            lev.cleanup()
         # Whatever happened, ship any deliverables written during the task
         # to the admin. Best-effort; never fails the task.
         try:

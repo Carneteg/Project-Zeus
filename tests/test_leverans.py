@@ -1,0 +1,213 @@
+"""B8 (migration 061): an approved build is delivered on its own branch
+zeus/b-<task8> from a separate worktree; the worker runs the tests, commits,
+pushes that branch only and records a receipt. Red tests and an exhausted
+budget become a question for the owner instead of a silent failure."""
+import os
+import subprocess
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_board_os as base  # stubs mss/pyautogui/anthropic/supabase and loads the worker
+
+worker, agent, FakeDB, Res = base.worker, base.agent, base.FakeDB, base.Res
+import leverans
+
+TASK = "8e8e8e8e-3333-4333-8333-333333333333"
+OK_TEST = "import unittest\n\nclass T(unittest.TestCase):\n    def test_ok(self):\n        self.assertTrue(True)\n"
+BAD_TEST = "import unittest\n\nclass U(unittest.TestCase):\n    def test_bad(self):\n        self.assertTrue(False)\n"
+
+
+def git(cwd, *args):
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+class GitRepo(unittest.TestCase):
+    """A bare origin and the worker's checkout of main, in a temp dir."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        t = Path(self.tmp.name)
+        self.origin = t / "origin.git"
+        git(t, "init", "-q", "--bare", "-b", "main", str(self.origin))
+        self.repo = t / "project-zeus"
+        git(t, "clone", "-q", str(self.origin), str(self.repo))
+        git(self.repo, "checkout", "-q", "-B", "main")
+        (self.repo / "tests").mkdir()
+        (self.repo / "tests" / "test_ok.py").write_text(OK_TEST, encoding="utf-8")
+        git(self.repo, "add", "-A")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "start")
+        git(self.repo, "push", "-q", "origin", "main")
+        self.main_sha = git(self.repo, "rev-parse", "HEAD")
+        self.cwd = os.getcwd()
+
+    def tearDown(self):
+        os.chdir(self.cwd)
+        self.tmp.cleanup()
+
+
+class Delivery(GitRepo):
+    def test_the_build_gets_its_own_worktree_and_branch_outside_the_checkout(self):
+        lev = leverans.Leverans(self.repo, TASK)
+        d = lev.prepare()
+        self.assertEqual(lev.branch, "zeus/b-8e8e8e8e")
+        self.assertEqual(d, self.repo.parent / "zeus-bygg" / "8e8e8e8e")
+        self.assertEqual(git(d, "branch", "--show-current"), "zeus/b-8e8e8e8e")
+        self.assertEqual(git(self.repo, "branch", "--show-current"), "main")
+        with lev.inside():
+            Path("ny.txt").write_text("x", encoding="utf-8")
+        self.assertTrue((d / "ny.txt").exists())
+        self.assertFalse((self.repo / "ny.txt").exists())
+        self.assertEqual(git(self.repo, "status", "--porcelain", "--untracked-files=no"), "")
+
+    def test_green_tests_commit_and_push_only_the_task_branch(self):
+        lev = leverans.Leverans(self.repo, TASK)
+        lev.prepare()
+        (lev.dir / "products").mkdir()
+        (lev.dir / "products" / "app.py").write_text("print('hej')\n", encoding="utf-8")
+        tester = lev.run_tests()
+        self.assertEqual((tester["ok"], tester["antal"], tester["misslyckade"]), (True, 1, 0))
+        sha, files = lev.commit()
+        self.assertEqual(files, ["products/app.py"])
+        lev.push()
+        self.assertEqual(git(self.origin, "rev-parse", "refs/heads/zeus/b-8e8e8e8e"), sha)
+        self.assertEqual(git(self.origin, "rev-parse", "refs/heads/main"), self.main_sha)
+        lev.cleanup()
+        self.assertFalse(lev.dir.exists())
+        self.assertEqual(git(self.repo, "rev-parse", "zeus/b-8e8e8e8e"), sha)
+
+    def test_red_tests_are_reported_and_nothing_changed_gives_no_commit(self):
+        lev = leverans.Leverans(self.repo, TASK)
+        lev.prepare()
+        self.assertIsNone(lev.commit())
+        (lev.dir / "tests" / "test_bad.py").write_text(BAD_TEST, encoding="utf-8")
+        tester = lev.run_tests()
+        self.assertEqual((tester["ok"], tester["antal"], tester["misslyckade"]), (False, 2, 1))
+
+    def test_a_retry_starts_over_from_main(self):
+        first = leverans.Leverans(self.repo, TASK)
+        first.prepare()
+        (first.dir / "a.txt").write_text("1", encoding="utf-8")
+        again = leverans.Leverans(self.repo, TASK)
+        again.prepare()
+        self.assertFalse((again.dir / "a.txt").exists())
+
+    def test_the_push_never_names_main(self):
+        lev = leverans.Leverans(self.repo, TASK)
+        lev.prepare()
+        lev.branch = "main"
+        with self.assertRaises(RuntimeError):
+            lev.push()
+
+    def test_writes_stay_inside_the_worktree_and_out_of_git(self):
+        lev = leverans.Leverans(self.repo, TASK)
+        lev.prepare()
+        policy = lev.build_policy()
+        self.assertIsNone(policy("write_file", {"path": "products/app.py", "content": "x"}))
+        self.assertIsNone(policy("run_shell", {"command": "ls"}))  # left to the owner's approval gate
+        for path in ("../project-zeus/worker_v1_2.py", str(self.repo / "worker_v1_2.py"),
+                     ".git/config", "/etc/passwd"):
+            self.assertFalse(policy("write_file", {"path": path, "content": "x"})["success"], path)
+
+
+class ParseUnittest(unittest.TestCase):
+    def test_summary_lines(self):
+        self.assertEqual(leverans.parse_unittest("...\nRan 12 tests in 0.1s\n\nOK\n"), (12, 0))
+        self.assertEqual(leverans.parse_unittest("Ran 5 tests in 1s\n\nFAILED (failures=2, errors=1)"), (5, 3))
+        self.assertEqual(leverans.parse_unittest("crash"), (0, 0))
+
+
+class RecordingDB(FakeDB):
+    def __init__(self):
+        super().__init__()
+        self.calls = []
+
+    def rpc(self, name, args):
+        self.calls.append((name, args))
+        if name.startswith("zeus_sidoeffekt_"):
+            return super().rpc(name, args)
+        if name == "zeus_leverans_kvittera":
+            return types.SimpleNamespace(execute=lambda: Res({"kvitto_id": "k1", "levererad": args["p_tester"]["ok"]}))
+        return types.SimpleNamespace(execute=lambda: Res({"eskalerad": True}))
+
+
+class FakeLev:
+    branch = "zeus/b-8e8e8e8e"
+
+    def __init__(self, tester, commit=("a" * 40, ["products/app.py"]), push_fails=False):
+        self.tester, self._commit, self.push_fails = tester, commit, push_fails
+        self.pushed = 0
+
+    def run_tests(self):
+        return self.tester
+
+    def commit(self):
+        return self._commit
+
+    def push(self):
+        if self.push_fails:
+            raise RuntimeError("fatal: https://user:hemlig@github.com ...")
+        self.pushed += 1
+
+
+class WorkerDelivery(unittest.TestCase):
+    def test_green_receipt(self):
+        db, lev = RecordingDB(), FakeLev({"ok": True, "kommando": "x", "antal": 3, "misslyckade": 0})
+        line = worker.leverera_bygge(db, TASK, lev)
+        kv = [a for n, a in db.calls if n == "zeus_leverans_kvittera"][0]
+        self.assertEqual((kv["p_branch"], kv["p_commit_sha"], kv["p_filer"]), (lev.branch, "a" * 40, ["products/app.py"]))
+        self.assertIn("tester gröna", line)
+        self.assertEqual(lev.pushed, 1)
+
+    def test_the_push_is_done_once_per_commit(self):
+        db, lev = RecordingDB(), FakeLev({"ok": True, "kommando": "x", "antal": 1, "misslyckade": 0})
+        worker.leverera_bygge(db, TASK, lev)
+        worker.leverera_bygge(db, TASK, lev)
+        self.assertEqual(lev.pushed, 1)
+
+    def test_red_tests_still_get_a_receipt(self):
+        db, lev = RecordingDB(), FakeLev({"ok": False, "kommando": "x", "antal": 3, "misslyckade": 1})
+        line = worker.leverera_bygge(db, TASK, lev)
+        self.assertIn("eskalerad", line)
+        self.assertTrue(any(n == "zeus_leverans_kvittera" for n, _ in db.calls))
+
+    def test_a_failed_push_gives_no_receipt_and_leaks_no_git_output(self):
+        db, lev = RecordingDB(), FakeLev({"ok": True, "kommando": "x", "antal": 1, "misslyckade": 0}, push_fails=True)
+        with self.assertRaises(RuntimeError) as cm:
+            worker.leverera_bygge(db, TASK, lev)
+        self.assertNotIn("hemlig", str(cm.exception))
+        self.assertFalse(any(n == "zeus_leverans_kvittera" for n, _ in db.calls))
+        self.assertEqual(db.rows["zeus_sidoeffekter"], {})
+
+    def test_no_change_no_receipt(self):
+        db, lev = RecordingDB(), FakeLev({"ok": True, "kommando": "x", "antal": 1, "misslyckade": 0}, commit=None)
+        self.assertIn("inga filer", worker.leverera_bygge(db, TASK, lev))
+        self.assertEqual(db.calls, [])
+
+
+class BudgetEscalation(unittest.TestCase):
+    def setUp(self):
+        self.saved = agent.run_agent, worker.sync_reports, worker.log_db_event
+        worker.sync_reports = lambda *a, **k: None
+        worker.log_db_event = lambda *a, **k: None
+
+    def tearDown(self):
+        agent.run_agent, worker.sync_reports, worker.log_db_event = self.saved
+
+    def test_a_budget_stop_is_escalated_and_the_task_fails(self):
+        db = RecordingDB()
+        db.rows["agent_tasks"] = [{"id": TASK, "status": "claimed", "claimed_by": "w1"}]
+
+        def run_agent(goal, **kw):
+            raise RuntimeError("växeln HTTP 402 budget_spärr: uppdraget har förbrukat sin budget")
+        agent.run_agent = run_agent
+        worker.run_task(db, "w1", {"id": TASK, "goal": "[TEXTLÄGE] RESEARCH x"}, 5)
+        self.assertEqual(db.rows["agent_tasks"][0]["status"], "failed")
+        esk = [a for n, a in db.calls if n == "zeus_eskalera"]
+        self.assertEqual(esk[0]["p_kod"], "budget_slut")
+
+
+if __name__ == "__main__":
+    unittest.main()

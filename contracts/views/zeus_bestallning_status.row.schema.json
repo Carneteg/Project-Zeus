@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_bestallning_status.row.v1.json",
+  "title": "Vy zeus_bestallning_status: en beställning från utvärdering till leverans (061, B8)",
+  "description": "Bara läsning, bara ägaren, bara metadata. En rad per beställning. status är beställningens läge: utvardering (rådet arbetar), vantar_godkannande (rådets utlåtande är klart; Godkänn med zeus_bygg_godkann och sha, Ändra med zeus_bestallning_andra, Stoppa med zeus_bestallning_stoppa), godkand (starta bygget med zeus_bygg_starta), bygge, levererad (kvitto med commit och gröna tester på grenen branch; sammanslagning till main är ägarens klick i GitHub), eskalerad (öppna frågor i zeus_eskaleringar_oppna) och stoppad. ronder/ronder_max är granskningsronderna. forbrukat_sek är växelns kostnad för beställningens råd och byggen. Visa skillnaden mellan rådets rekommendation (utlatande_kod), bygggodkännandet och leveransen.",
+  "type": "object",
+  "required": [
+    "bestallning_id",
+    "titel",
+    "status",
+    "ronder_max",
+    "ronder",
+    "bygguppdrag",
+    "forbrukat_sek",
+    "oppna_eskaleringar",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "bestallning_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "titel": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "utvardering",
+        "vantar_godkannande",
+        "godkand",
+        "bygge",
+        "levererad",
+        "eskalerad",
+        "stoppad"
+      ]
+    },
+    "ronder_max": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "ronder": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "bedomning_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "utlatande_version": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "utlatande_kod": {
+      "enum": [
+        "KÖR",
+        "ÄNDRA",
+        "VÄNTA",
+        "STOPPA",
+        "OKLAR",
+        null
+      ]
+    },
+    "sakerhet": {
+      "enum": [
+        "låg",
+        "medel",
+        "hög",
+        null
+      ]
+    },
+    "sha": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "godkannande_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "godkannande_status": {
+      "enum": [
+        "giltig",
+        "aterkallad",
+        null
+      ]
+    },
+    "budget_sek": {
+      "type": [
+        "number",
+        "string",
+        "null"
+      ]
+    },
+    "bygguppdrag": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "forbrukat_sek": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "branch": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "commit_sha": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "tester_ok": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "kvitto_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "oppna_eskaleringar": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "updated_at": {
+      "type": "string"
+    }
+  }
+}

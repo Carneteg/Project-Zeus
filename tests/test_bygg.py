@@ -77,12 +77,36 @@ class RunTask(unittest.TestCase):
         self.assertIsNotNone(seen["board_ops"])
         self.assertFalse(seen["tool_policy"]("run_shell", {"command": "ls"})["success"])
 
-    def test_an_approved_build_gets_the_build_tools(self):
+    def test_an_approved_build_gets_the_build_tools_in_its_own_worktree(self):
+        """B8: the build works in a worktree on zeus/b-<task8>; delivery and
+        cleanup are the worker's (tests/test_leverans.py covers git)."""
         self.db.rows["zeus_bygggodkannanden"] = [{"id": "g1", "status": "giltig"}]
-        seen, row = self.run_task({"goal": "[BYGGE] bygg", "bygg_godkannande_id": "g1"})
+        made = []
+
+        class FakeLev:
+            def __init__(self, root, task_id):
+                self.branch, self.steps = "zeus/b-33333333", []
+                made.append(self)
+            def prepare(self): self.steps.append("prepare")
+            def build_policy(self): return lambda name, args: "bygg"
+            def inside(self):
+                import contextlib
+                self.steps.append("inside")
+                return contextlib.nullcontext()
+            def cleanup(self): self.steps.append("cleanup")
+
+        saved = worker.leverans.Leverans, worker.leverera_bygge
+        worker.leverans.Leverans = FakeLev
+        worker.leverera_bygge = lambda client, task_id, lev: "B8: levererat"
+        try:
+            seen, row = self.run_task({"goal": "[BYGGE] bygg", "bygg_godkannande_id": "g1"})
+        finally:
+            worker.leverans.Leverans, worker.leverera_bygge = saved
         self.assertEqual(row["status"], "completed")
-        self.assertNotIn("tool_policy", seen)
+        self.assertEqual(seen["tool_policy"]("write_file", {}), "bygg")
         self.assertIsNone(seen["board_ops"])
+        self.assertEqual(made[0].steps, ["prepare", "inside", "cleanup"])
+        self.assertIn("B8: levererat", row["result"])
 
     def test_a_revoked_or_missing_approval_fails_without_a_model_call(self):
         for rows in ([{"id": "g1", "status": "aterkallad"}], []):

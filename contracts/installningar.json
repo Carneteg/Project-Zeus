@@ -1006,6 +1006,22 @@
       "sites": "att_bygga"
     },
     {
+      "id": "bestallning.max_ronder",
+      "omrade": "rådet",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bestallning.max_ronder"
+      },
+      "kommandobryggan": {
+        "vy": "Rådet",
+        "falt": "bestallning.max_ronder"
+      },
+      "angra": true,
+      "status": "migration 061",
+      "sites": "att_bygga",
+      "anmarkning": "Högst så många granskningsronder per beställning (B8, standard 3). Sedan eskaleras beställningen till ägaren."
+    },
+    {
       "id": "schema.rad",
       "omrade": "scheman",
       "kalla": {

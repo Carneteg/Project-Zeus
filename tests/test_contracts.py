@@ -37,7 +37,7 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
-    "installningar.json": "fd18a3655069fc964782357e474b23c4dbad87652f591abd73c0383952f11319",
+    "installningar.json": "b64872d269ff873e0458cd31f723f7a459b6a429afc6474512510831fdb169f7",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
     "moduler/betalning.json": "b2f7cd141d958922884c6d8a3a3a2841e16b0d5197790caeb0a37c56a81e1752",
@@ -51,6 +51,12 @@ CHECKSUMS = {
     "rad/skills/domaren.json": "0b80beb617beecd2206a7bd88e26091439d2d95b393164c042b22247fd607bdc",
     "rad/skills/refraim-trust-transparency.json": "0a5c56887aed29abde445caf7669af54a3987a9272dec3b1327b42ece0c44d2a",
     "rad/skills/zeus-digital-product-storefront.json": "9fedab029016e290b2b54e65618596e41bc20191c3aaca32423e20b2821776f9",
+    "rpc/zeus_bestallning_andra.args.schema.json": "ddf2324498d313aaedc008519d5e4dbd224782214afacf97ae952c234e420092",
+    "rpc/zeus_bestallning_andra.response.schema.json": "e3b9efdc3660d3b50cd0a90ab6df934f40ff813eb75efbfefe9c7d5f49df029a",
+    "rpc/zeus_bestallning_skapa.args.schema.json": "1eb65ef0b0e745476744f1f34dc2e1124e22764b491727dd88b9d1aa1ef60315",
+    "rpc/zeus_bestallning_skapa.response.schema.json": "2063d74c08c4c1b6dcc6064e00a6c5f458af604f902a42c673913dd3e5c47a9b",
+    "rpc/zeus_bestallning_stoppa.args.schema.json": "5cd39b140793e4dc2502d3683d176700444b23b31687c7e1254f7481ebcd2858",
+    "rpc/zeus_bestallning_stoppa.response.schema.json": "3537713680f2343941af3d3a2d5625a32bda432f883133309ea6419489d2848a",
     "rpc/zeus_bygg_aterkalla.args.schema.json": "fd92e21e4f436fb95f917b2ee054040ebff5ad55bbb62dab863373f1f5276e96",
     "rpc/zeus_bygg_aterkalla.response.schema.json": "a51f830f9506c5b69268416661863004847db43b0a5a816af8352d50902d6d16",
     "rpc/zeus_bygg_godkann.args.schema.json": "eb23ef3e788cd49fea46c047d654a6c4665a8482b5f65f017fd974ef849496e4",
@@ -60,6 +66,8 @@ CHECKSUMS = {
     "rpc/zeus_bygguppdrag_skapa.args.schema.json": "18df24f75d1d5355b5f85b402f8b3ac3069a8b3dc430a389de7b18feb7686715",
     "rpc/zeus_bygguppdrag_skapa.response.schema.json": "305ca256ec95af5a1f2abc0d42e99bbce963a74cf28b306b643bb3ad027d06e3",
     "rpc/zeus_contract_version.response.schema.json": "6c92a25a3fbf97a263455885b73dc8428602af29a60b29b81081d4e5a365255e",
+    "rpc/zeus_eskalering_svara.args.schema.json": "b0ba699a27aaed6b7a610d7db3739fd66473e94e00c4bc6d72727d5b0f515053",
+    "rpc/zeus_eskalering_svara.response.schema.json": "c63c81cf7b9f008c333ff6ad5a234d8f819d67ad3a3bd732270a116f955facff",
     "rpc/zeus_felko_atgard.args.schema.json": "c4e3ece130e92bab321d0e8b4d7698acc866e83f5ed200afba4ff5c16f9457f5",
     "rpc/zeus_felko_atgard.response.schema.json": "1a300192ce68319737a2ff3588e0f0134c130b7005572d45343e868557079f45",
     "rpc/zeus_installning_angra.args.schema.json": "d7531e73db4742ffb03f7a8116d9684105ea3696f220dd8748f27b3683350bde",
@@ -73,15 +81,17 @@ CHECKSUMS = {
     "rpc/zeus_routing_satt_forst.response.schema.json": "d28c2d4d9b6104f32b9d8cfaffbe832c4464884fae8d3bdb055319c11ee2cccd",
     "rpc/zeus_save_workspace_secret.args.schema.json": "94741b1c824d6801f67ec7b836e00b0769040014c52e3a3373c5fbf28eb46178",
     "rpc/zeus_save_workspace_secret.response.schema.json": "7dd71eae087a6202520bba3d511477b5337821c6a9027286470a8d43ca7a2755",
-    "sites-access.json": "15ccdf001f5c251025ece1693a1091127a49fb5878a5e3c75801bd6275be3cae",
+    "sites-access.json": "1f00a93720555033b77c33064cfd6048287673e69a0cb76dc6d9380cb1f5486a",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
     "vaxel/response.schema.json": "36abb4db149f0a01c7a5c8bbaffdd1fadc76434d0d447d407341f26f9c630684",
     "views/zeus_agartid_vecka.row.schema.json": "95dd493314111d17a6f84d9283304b1c05d1e1437e6ff0df9ab11195c32297a3",
+    "views/zeus_bestallning_status.row.schema.json": "47d1ca5041373c49728392981d1db5d45758d718f4b8de050ef90e68a385c658",
     "views/zeus_bygg_status.row.schema.json": "e080e0319dcf17fa2a26a322bea31a8bcf78b58a2e9bc4721bd1807d9327370c",
     "views/zeus_bygguppdrag.row.schema.json": "0f8ca9d9efc299e65a17f127922a65381c0cf947057cdffc91f2869d6d5842e3",
     "views/zeus_drift_dygn.row.schema.json": "12d5043f4c06db4e69526ad5939e7f462e13bd1f7768ea38fcde475d494672a5",
     "views/zeus_efterfragebevis.row.schema.json": "2258bc3dd2e9b108bc5cbe91584130a907a207250b37b898e99ddea646926ebd",
+    "views/zeus_eskaleringar_oppna.row.schema.json": "c1e1790691799cd495d02b22d35847a7bd37df24dafc7842d480e5a38bb9cb45",
     "views/zeus_felko.row.schema.json": "369f30e882685eaa5e45b52640acd4631b5ac30b32389e57d0e6a9dc927c99f2",
     "views/zeus_installning_logg.row.schema.json": "267094daba9fb83d855268697596d24e82df30cc0f9cb9deaf0cce3f29b71086",
     "views/zeus_installningar.row.schema.json": "24ad05def1b50877a1dd0109138a4eac2f16edbcb91d8d7e8198962c5cbc89ac",
@@ -400,7 +410,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])

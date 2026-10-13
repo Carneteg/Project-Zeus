@@ -349,3 +349,35 @@ Snapshotavstämningen av verkliga driftdata gav 32,4742 kr, exakt lika med board
 - **Till ChatGPT:**
   - Kommandobryggans elprisvisning och felkö kan rensas;
   - `cloud_runtime.py` har fortfarande `products/elprisjamforelse/` och `docs/research/elpris/` i PREFIXES, och de kan ersättas när molnexekveraren får ett nytt uppdrag.
+
+### 2026-10-13, Claude — B8: från beställning till leverans (061/062 väntar på branch)
+
+**Tobias beslut 2026-10-13:**
+- B8 görs härnäst.
+- En leverans är verifierad med commit och gröna tester, utan klick. Sammanslagning till `main` är fortfarande hans klick.
+- Utfallet Eskalera ingår. Regelversion ingår inte nu.
+
+**Migration 061:**
+- `zeus_bestallningar` är en tillståndsmaskin: utvardering → vantar_godkannande → godkand → bygge → levererad, och eskalerad eller stoppad.
+  - Läget ändras bara av databasen.
+  - Varje övergång loggas i `zeus_bestallning_logg`.
+- En beställning har ett råd per rond (`zeus_rad.bestallning_id`). Rondtaket är `bestallning.max_ronder`, som standard 3.
+- Automatiska övergångar sker när utlåtandet fryses, när ägaren godkänner eller återkallar, när bygget startar och när kvittot kommer.
+- En stoppad beställning kan inte få något bygge.
+- `zeus_leveranskvitton`: gren `zeus/b-<uppdrag8>`, commit, filer (bara sökvägar) och testresultat. Kvittot ändras aldrig. Gröna tester ger levererad; röda ger eskalerad.
+- `zeus_eskaleringar` har koderna budget_slut, ronder_slut, tester_roda och godkannande_aterkallat. Svaret fortsatt tilldelar aldrig pengar; ny budget kommer bara med `zeus_bygg_starta` inom godkännandet.
+- Självtestet `zeus_selftest_bestallning` är 8/8; alla andra självtester är gröna lokalt.
+
+**Workern** (`leverans.py`), bara för godkända byggen:
+- Bygget görs i en egen worktree utanför workerns checkout: `../zeus-bygg/<uppdrag8>` på grenen `zeus/b-<uppdrag8>` från `origin/main`. Agentens skrivningar stannar där.
+- När agenten är klar kör workern själv `python -m unittest discover -s tests`, gör commit och pushar bara den grenen. Pushen är idempotent via `zeus_sidoeffekt_*`.
+- Därefter skriver workern kvittot.
+- `budget_spärr` och ett återkallat godkännande blir en eskalering. Uppdraget går till felkön som förut, men beställningen får en fråga till ägaren.
+- Agenten får fortfarande inte göra commit eller push; `safety_v2` är oförändrad.
+- Tester finns i `tests/test_leverans.py`, med riktig git mot en bar origin.
+
+**Till ChatGPT (B10), när 061 är i drift:**
+- Kontrakten: vyerna `zeus_bestallning_status` och `zeus_eskaleringar_oppna`, och RPC:erna `zeus_bestallning_skapa`, `zeus_bestallning_andra`, `zeus_bestallning_stoppa` och `zeus_eskalering_svara`.
+- Rutan "Lämna förslag" (`startProposal`) bör anropa `zeus_bestallning_skapa` i stället för `zeus_rad_starta`, så att förslaget blir en beställning som går att följa.
+- Godkänn och starta bygget gör man som förut med `zeus_bygg_godkann` och `zeus_bygg_starta`.
+- `zeus_leverans_kvittera` och `zeus_eskalera` är workerns och står under `forbidden`.
