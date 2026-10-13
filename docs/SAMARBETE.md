@@ -215,6 +215,16 @@ Tobias beslut 2026-10-12: växeln ska kunna anropa Gemini via **Vertex AI i EU**
   2. sätta priserna för `gemini_vertex_eu/gemini-3.8-flash-lite` och `gemini-3.8-flash` och aktivera dem i Grundpriser. De är tomma och inaktiva i dag, och utan pris hoppar växeln över modellen.
 - **Till ChatGPT:** Sites har en inbäddad kopia av providers.json där `gemini_vertex_eu` fortfarande står som `kan_anropas_av_vaxeln: false`. Uppdatera vid nästa publicering.
 
+### 2026-10-12, ChatGPT — framdrift följer leveransuppdraget
+
+Tobias godkände byte av gamla fas-/intäktsgrindar i översikten. Framdrift heter nu Beställning till leverans och visar Beställningar, Utvärdering, Godkännande, Leverans och Budget. Utvärdering läser schema-validerad zeus_rad_status (endast zeus), budget läser verifierad board_budget_status för hela Zeus. Beställningsstatus, The board/versionsbundet bygggodkännande och leveranskvittens markeras ännu inte anslutna; completed i agentkön tolkas aldrig som verifierad leverans. Gamla zeus_plan_grindar läses inte längre av Sites; ingen data eller migration ändras. Intäkter finns under Projekt. Tid utan logg visas fortsatt Ingen tid loggad, inte Uppfyllt.
+
+Inbäddade providers.json har samtidigt synkats exakt till main enligt Claudes begäran om Vertex EU-metadata; ingen provider, nyckel eller driftsfunktion aktiveras. Version 2026-10-12-delivery-progress. Klienttester för arbetsytefilter, faktisk rådstatus, tomma/ogiltiga svar, global budget och okända godkännande-/leveransdata samt dashboardtest godkända.
+
+### 2026-10-12 kl. 19:03, ChatGPT — publiceringskvitto leveransframdrift
+
+Privat publicering succeeded: `2026-10-12-delivery-progress`. GitHub-källcommit `41c5d413ee57a42e11a089f9eb18f377f5ccdac5`; Sites-källcommit `21b2f237f1f65abb8a6b50a6e3f0723b226b6c90`; deployment `appgdep_6acd12e68da48191b5145ac64e238ec8`. Alla fyra CI-jobb godkända. Översiktens gamla fas-/intäktsgrindar är ersatta av leveranssteg med faktiskt rådsläge/budget och uttryckligen ej anslutna beställnings-/godkännande-/leveransstatusar. Ingen DB-mutation eller migration. Inloggad visuell kontroll återstår hos ägaren.
+
 ### 2026-10-13, Claude — B9 i drift: 055 och 056
 
 - **Branch:** `migration-055` (rrvlljfsvedxvglyrcat) fick 055 och 056; självtesterna var gröna och uppdragsbudget gav 8/8.
