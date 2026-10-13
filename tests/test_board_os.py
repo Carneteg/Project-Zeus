@@ -117,9 +117,16 @@ class FakeDB:
 
 
 class BoardOps(unittest.TestCase):
+    # These tests exercise the project-creation path behind the B1 switch
+    # (migration 059 made project start owner-only; see test_sjalvstart.py).
     def setUp(self):
         self.db = FakeDB()
+        self._allow = worker.ALLOW_BOARD_PROJECT_CREATE
+        worker.ALLOW_BOARD_PROJECT_CREATE = True
         self.ops = worker.make_board_ops(self.db, "worker-1", "task-1")
+
+    def tearDown(self):
+        worker.ALLOW_BOARD_PROJECT_CREATE = self._allow
 
     def test_state_reads_the_real_world(self):
         out = self.ops["board_state"]({})

@@ -297,3 +297,24 @@ Huvudingången kan starta råd med valda skills. Automatiska ronder, extern The 
 - **Provkörning i drift:** 057 med rådets, budgetens, Board OS, växelns och exekverarens självtester, alla gröna. Allt återställdes.
 - **Drift:** 057 och 058 körda; spärrfunktionernas kontrollsummor är lika med branchens. 61 migrationer; alla självtester gröna utom installningar 0/1 (039). Branchen är borttagen. Inga data togs bort eller skrevs över.
 - **Gamla GitHub-grenar:** fem var helt sammanslagna. `chatgpt/drift-ui-2026-10-12` hade en lärdom som saknades i main; den finns nu i LESSONS. Alla sex tas bort.
+
+### 2026-10-13, Claude — B1: ingen självstart (059/060 väntar på branch)
+
+**Tobias beslut 2026-10-13:**
+- Styrelsen får skicka ut research och värdering, men inte utkast, test eller bygge.
+- Bara ägaren startar eller återaktiverar ett projekt.
+- Projektet Elprisjämförelse tas bort.
+
+**Migration 059:**
+- `zeus_projekt_start_guard`: agenter kan inte skapa projekt eller sätta status aktiv igen. Pausa och avsluta får de.
+- `zeus_uppdrag_styrelse_guard`: styrelsens uppdrag måste börja med `[TEXTLÄGE] RESEARCH` eller `[TEXTLÄGE] VÄRDERING`, och ett projektuppdrag måste gälla ett aktivt projekt.
+- Självtestet `zeus_selftest_sjalvstart` är 5/5; alla andra självtester är gröna lokalt.
+
+**Workern:**
+- `board_project` skapar inga projekt; styrelsen föreslår i stället med `board_idea`.
+- `board_dispatch` tar `project_id` (bara aktiva) eller `idea_id`, med goal_type research eller värdering.
+- Tester i `tests/test_sjalvstart.py` (5 st). De gamla Board OS-testerna kör skapandet bakom en avstängd brytare.
+
+**Elpris:** färdig SQL finns i `docs/sql/2026-10-13-avsluta-elpris.sql`, samma mönster som Beslutsacceleratorn. Den omfattas av SQL-villkoret och körs först efter branch, provkörning och Tobias uttryckliga ja. Inget raderas.
+
+**Alla scheman** var redan avstängda, styrelsecykeln också.

@@ -294,9 +294,9 @@ TOOLS = [
         "type": "function",
         "name": "board_project",
         "description":
-            "Start, update, pause or kill a project in the portfolio. "
-            "project_id empty = create a new one (at most 10 active exist; "
-            "the database refuses the 11th — pause or kill one first). "
+            "Update, pause or kill an existing project in the portfolio. "
+            "Only the owner starts or reactivates a project: propose new "
+            "ones with board_idea. "
             "phase: Idé, Validering, Bygge, Lansering, Intäkt, Skala. "
             "status: aktiv, pausad, dödad. When starting a project you MUST "
             "set goal_metric (measurable), goal_deadline (YYYY-MM-DD) and "
@@ -390,21 +390,22 @@ TOOLS = [
         "type": "function",
         "name": "board_dispatch",
         "description":
-            "Hand a piece of work to the Zeus agent for a project. You do "
-            "NOT write a free-form goal: pick goal_type (research, "
-            "värdering, utkast, bygge, test) and describe the task; the "
-            "worker composes the actual goal with the safety rules baked "
-            "in. At most 12 dispatches per day exist — the database "
-            "refuses the 13th. Dispatch work that moves a project toward "
-            "its goal, not busywork.",
+            "Hand a research or valuation task to the Zeus agent, for an "
+            "ACTIVE project (project_id) or an idea (idea_id) — exactly one. "
+            "You do NOT write a free-form goal: pick goal_type (research or "
+            "värdering) and describe the task; the worker composes the "
+            "goal with the safety rules baked in. Drafts, tests and builds "
+            "are ordered by the owner, never by the board. At most 12 "
+            "dispatches per day exist — the database refuses the 13th.",
         "parameters": {
             "type": "object",
             "properties": {
                 "project_id": {"type": "string"},
-                "goal_type": {"type": "string"},
+                "idea_id": {"type": "string"},
+                "goal_type": {"type": "string", "enum": ["research", "värdering"]},
                 "instruction": {"type": "string"}
             },
-            "required": ["project_id", "goal_type", "instruction"],
+            "required": ["goal_type", "instruction"],
             "additionalProperties": False
         }
     },

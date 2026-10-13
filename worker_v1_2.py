@@ -432,6 +432,10 @@ BOARD_MODE_MARKER = "[STYRELSE]"
 # describes the work; the worker composes the goal with the hard lines
 # baked in. A self-dispatching loop is the main new risk, so the shape of
 # what it can dispatch is fixed here, in code it cannot edit.
+# B1 (migration 059): the board dispatches research and valuation only.
+BOARD_DISPATCH_TYPES = ("research", "värdering")
+ALLOW_BOARD_PROJECT_CREATE = False
+
 BOARD_GOAL_TEMPLATES = {
     "research": (
         "[TEXTLÄGE] RESEARCH för projektet \"{name}\". {instruction}\n\n"
@@ -901,6 +905,11 @@ def make_board_ops(client, worker_id, task_id):
                 except Exception as e:
                     return {"success": False, "message": f"Ändringen nekades: {e}"}
         else:
+            # B1 (migration 059): only the owner starts a project.
+            if not ALLOW_BOARD_PROJECT_CREATE:
+                return {"success": False,
+                        "message": ("Bara ägaren startar ett projekt (B1). Föreslå "
+                                    "idén med board_idea; ägaren beslutar.")}
             if not fields.get("name"):
                 return {"success": False, "message": "Ett nytt projekt behöver ett namn."}
             missing = [k for k in ("goal_metric", "goal_deadline", "stop_criteria")
@@ -1004,30 +1013,50 @@ def make_board_ops(client, worker_id, task_id):
                             "blir det aldrig av sig självt — fortsätt utan det.")}
 
     def board_dispatch(args):
+        # B1 (migration 059, Tobias 2026-10-13): research and valuation
+        # only, for an active project or an idea. The database refuses the
+        # rest on its own.
         pid = (args.get("project_id") or "").strip()
+        iid = (args.get("idea_id") or "").strip()
         goal_type = (args.get("goal_type") or "").strip().lower()
         instruction = (args.get("instruction") or "").strip()
-        project = _project_row(pid) if pid else None
-        if not project:
-            return {"success": False, "message": "Okänt projekt-id."}
-        template = BOARD_GOAL_TEMPLATES.get(goal_type)
-        if not template:
+        if goal_type not in BOARD_DISPATCH_TYPES:
             return {"success": False,
-                    "message": ("goal_type måste vara en av: "
-                                + ", ".join(BOARD_GOAL_TEMPLATES))}
+                    "message": ("goal_type måste vara "
+                                + " eller ".join(BOARD_DISPATCH_TYPES)
+                                + " (B1). Utkast, test och bygge beställer ägaren.")}
+        if bool(pid) == bool(iid):
+            return {"success": False,
+                    "message": "Ange antingen project_id eller idea_id."}
+        if pid:
+            target = _project_row(pid)
+            if not target:
+                return {"success": False, "message": "Okänt projekt-id."}
+            if target.get("status", "aktiv") != "aktiv":
+                return {"success": False,
+                        "message": "Projektet är inte aktivt; bara ägaren återaktiverar det."}
+        else:
+            rows = (client.table("board_ideas").select("*").eq("id", iid).execute()).data or []
+            target = rows[0] if rows else None
+            if not target:
+                return {"success": False, "message": "Okänt idé-id."}
         if len(instruction) < 15:
             return {"success": False,
                     "message": "Skriv en konkret instruktion (minst 15 tecken)."}
-        goal = template.format(name=project["name"], slug=_slugify(project["name"]),
-                               instruction=instruction) + BOARD_HARD_LINES
+        goal = BOARD_GOAL_TEMPLATES[goal_type].format(
+            name=target["name"], slug=_slugify(target["name"]), instruction=instruction)
+        if iid:
+            goal = goal.replace("för projektet", "för idén", 1)
+        goal += BOARD_HARD_LINES
+        row = {"goal": goal, "source": "board"}
+        if pid:
+            row["board_project_id"] = pid
         try:
-            client.table("agent_tasks").insert({
-                "goal": goal, "source": "board", "board_project_id": pid,
-            }).execute()
+            client.table("agent_tasks").insert(row).execute()
         except Exception as e:
             return {"success": False, "message": f"Uppdraget nekades: {e}"}
         return {"success": True,
-                "message": f"Uppdrag av typen {goal_type} köat för {project['name']}."}
+                "message": f"Uppdrag av typen {goal_type} köat för {target['name']}."}
 
     def board_idea(args):
         iid = (args.get("idea_id") or "").strip() or None
