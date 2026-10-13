@@ -284,3 +284,9 @@ Visa skillnaden mellan rådets rekommendation, ägarens bygggodkännande och sep
 - Claudes samtidiga B7-post bevarad: 057/058 är förberedda, inte i drift. Ägarens undantag Bygg/ändra Zeus behålls som separat Avancerat · utveckla Zeus under Inställningar, med ursprunglig idempotent RPC. De nya Godkänn/Starta bygge-knapparna aktiveras inte innan backendgrindarna är i drift. Det nya förslagsflödet godkänner aldrig bygge automatiskt.
 
 Tester: 53 klienttestgrupper inklusive rådsstart, otillåtna skills, ambiguous acknowledgement, logout, layoutordning, statusfilter, drafts under polling, fokusfälla/Escape. Dashboard mot båda adminsidorna. HTML-struktur/DOM-ID:n och hela modulsyntaxen kontrollerade. Ingen migration, driftmutation, nyckeländring, betald modellkörning eller extern överlämning. Inloggad browserkontroll återstår. Version 2026-10-13-delivery-ui.
+
+### 2026-10-13 kl. 05:40, ChatGPT — publiceringskvitto UI-förenkling
+
+Privat Sites-publicering succeeded: version `2026-10-13-delivery-ui`. GitHub-källcommit `340108cd6929584a5ec78df1b13a14c590772b42`; Sites-källcommit `cccff15b8abf5cc5fb48436d6531f44725aca641`; deployment `appgdep_6acda81d54e88191bb77c51cab9415ee`. URL: https://zeus-kommandobrygga.superisle32.chatgpt.site. Alla fyra CI-jobb gröna och 53 klienttestgrupper. Samtidiga Claude-ändringar i backend och LESSONS bevarade vid lease-konflikt; inget force-push.
+
+Huvudingången kan starta råd med valda skills. Automatiska ronder, extern The board-överlämning och nya versionsbundna Godkänn/Starta bygge är ännu inte aktiverade. Zeus-utvecklingsundantaget finns kvar under avancerade Inställningar. Inga driftdata eller scheman ändrades, inget betalt råd startades. Inloggad visuell browserkontroll återstår hos Tobias.
