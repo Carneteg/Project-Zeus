@@ -1017,7 +1017,7 @@
         "falt": "bestallning.max_ronder"
       },
       "angra": true,
-      "status": "migration 061",
+      "status": "i_drift",
       "sites": "att_bygga",
       "anmarkning": "Högst så många granskningsronder per beställning (B8, standard 3). Sedan eskaleras beställningen till ägaren."
     },

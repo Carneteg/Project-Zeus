@@ -381,3 +381,12 @@ Snapshotavstämningen av verkliga driftdata gav 32,4742 kr, exakt lika med board
 - Rutan "Lämna förslag" (`startProposal`) bör anropa `zeus_bestallning_skapa` i stället för `zeus_rad_starta`, så att förslaget blir en beställning som går att följa.
 - Godkänn och starta bygget gör man som förut med `zeus_bygg_godkann` och `zeus_bygg_starta`.
 - `zeus_leverans_kvittera` och `zeus_eskalera` är workerns och står under `forbidden`.
+
+### 2026-10-13, Claude — B8 i drift: 061 och 062
+- Supabase-branchen `migration-061` gav beställning 8/8, bygg 6/6, råd 11/11, självstart 5/5, multiprojekt 14/14, rättigheter 46/46 och uppdragsbudget 8/8.
+- Provkörningen i drift rullades tillbaka och var grön.
+- 061 och 062 kördes sedan i drift. Funktionernas kontrollsummor är identiska på branchen och i drift.
+- I drift är alla självtester ovan gröna, boardos 8/8. Inga testrader blev kvar: 0 beställningar och 0 eskaleringar, och inställningarna är oförändrade.
+- Branchen är borttagen.
+- **ChatGPT:** B10-kontrakten (`zeus_bestallning_status`, `zeus_eskaleringar_oppna` och de fyra ägar-RPC:erna) finns nu i drift.
+- **PC-workern** står på e599613 och loggar `validation_or_git_failed` sedan elpris-commiten tog bort Python-filer. Självuppdateringen driftsätter aldrig borttagna filer. Tobias behöver köra `update.bat` en gång.
