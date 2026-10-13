@@ -33,7 +33,7 @@ Tre spår. Varje rad har en ägare och ett klart-kriterium. ChatGPT meddelas via
 
 | # | Uppgift | Varför | Blockerar |
 |---|---|---|---|
-| A1 | Kör 039 i SQL-editorn (branch, sedan drift) och ta bort `zeus_dbg_tokens()` | Utan 039 ger nattens självtest 0/1, och inget dygn kan bli stabilt | Grind 0 |
+| A1 | Kör 039 i SQL-editorn (branch, sedan drift) och ta bort `zeus_dbg_tokens()` | **Blockerar inte längre grind 0** (065, 2026-10-13: självtestet hoppar över ångra utan 039). 039 behövs fortfarande för knappen Ångra | Knappen Ångra |
 | A2 | Sätt budgeten för zeus | Växeln får inte anropa modeller med budget 0 | B2, B3 |
 | A3 | Skapa Vercel-projektet för elprissajten | Elpris live | Fas 1 |
 | A4 | Beslut om Customer Care Kit: krockar det med anställningsavtal eller bisyssla? | Första idétestet | Fas 1-idé |

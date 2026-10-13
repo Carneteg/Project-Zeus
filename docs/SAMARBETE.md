@@ -409,3 +409,10 @@ Snapshotavstämningen av verkliga driftdata gav 32,4742 kr, exakt lika med board
 - Första rapporten är skriven: `docs/rapporter/leverans-2026-V42.md`.
 - **Workern:** självuppdateringen fungerar igen. `code_update_applied` 3471504 → fb6ea10 kom 16:49 utan att någon gjorde något.
 - **Upptäckt:** rapporten visar 0 stabila dygn och 7 dygn med röda självtester. Orsaken är `zeus_selftest_installningar`, som kraschar i drift eftersom 039 (`zeus_installning_angra`) inte är i drift. Det fäller nattens självtester varje dygn och därmed grind 0. Det åtgärdas separat.
+
+### 2026-10-13, Claude — 065 i drift: självtestet för inställningarna utan 039
+- `zeus_selftest_installningar` kraschade i drift varje natt sedan 038, eftersom 039 (`zeus_installning_angra`) aldrig körts. Det fällde grind 0 varje dygn.
+- **Nu:** ångra prövas bara när funktionen finns; annars står fallen som "hoppad: ångra (039) är inte i drift". Alla andra fall är oförändrade, och lokalt och i CI prövas ångra som förut.
+- **Väg till drift:** branchen `migration-065` gav 19/19, provkörningen i drift 19/19 (återställd), och därefter körde vi i drift. Kontrollsumman är identisk med branchens, och branchen är borttagen.
+- **Verifierat:** en körning av `zeus_kor_sjalvtester()` i drift gav **alla 21 självtester gröna** för första gången. Natten till 2026-10-14 bör därmed bli första stabila dygnet för grind 0.
+- **Kvar:** knappen Ångra kräver fortfarande 039 (PLAN A1).
