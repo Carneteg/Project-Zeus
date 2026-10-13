@@ -400,3 +400,12 @@ Snapshotavstämningen av verkliga driftdata gav 32,4742 kr, exakt lika med board
 - **När:** pg_cron `zeus-leveransrapport` kör söndagar 17:00 UTC.
 - **Till ChatGPT (B10):** knappen `zeus_leveransrapport_nu()` saknar argument och är bara för ägaren; den skriver veckans rapport direkt. Kontraktet ligger i `contracts/rpc/zeus_leveransrapport_nu.response.schema.json`.
 - Självtestet `zeus_selftest_leveransrapport` är 4/4 lokalt, och alla andra självtester är gröna.
+
+### 2026-10-13, Claude — B5 i drift: 063 och 064
+- Branchen `migration-063`: leveransrapport 4/4, beställning 8/8, rättigheter 46/46, och pg_cron-jobbet fanns.
+- Provkörningen i drift rullades tillbaka och fungerade mot riktig data.
+- 063 och 064 kördes sedan i drift. Funktionernas kontrollsummor är identiska på branchen och i drift, och självtesterna är gröna.
+- `zeus-leveransrapport` ligger i `cron.job` och körs söndagar 17:00 UTC. Branchen är borttagen.
+- Första rapporten är skriven: `docs/rapporter/leverans-2026-V42.md`.
+- **Workern:** självuppdateringen fungerar igen. `code_update_applied` 3471504 → fb6ea10 kom 16:49 utan att någon gjorde något.
+- **Upptäckt:** rapporten visar 0 stabila dygn och 7 dygn med röda självtester. Orsaken är `zeus_selftest_installningar`, som kraschar i drift eftersom 039 (`zeus_installning_angra`) inte är i drift. Det fäller nattens självtester varje dygn och därmed grind 0. Det åtgärdas separat.
