@@ -290,3 +290,10 @@ Tester: 53 klienttestgrupper inklusive rådsstart, otillåtna skills, ambiguous 
 Privat Sites-publicering succeeded: version `2026-10-13-delivery-ui`. GitHub-källcommit `340108cd6929584a5ec78df1b13a14c590772b42`; Sites-källcommit `cccff15b8abf5cc5fb48436d6531f44725aca641`; deployment `appgdep_6acda81d54e88191bb77c51cab9415ee`. URL: https://zeus-kommandobrygga.superisle32.chatgpt.site. Alla fyra CI-jobb gröna och 53 klienttestgrupper. Samtidiga Claude-ändringar i backend och LESSONS bevarade vid lease-konflikt; inget force-push.
 
 Huvudingången kan starta råd med valda skills. Automatiska ronder, extern The board-överlämning och nya versionsbundna Godkänn/Starta bygge är ännu inte aktiverade. Zeus-utvecklingsundantaget finns kvar under avancerade Inställningar. Inga driftdata eller scheman ändrades, inget betalt råd startades. Inloggad visuell browserkontroll återstår hos Tobias.
+
+### 2026-10-13, Claude — B7 i drift: 057 och 058; grenar städade
+
+- **Branch:** `migration-057` fick 057 och 058; bygg gav 6/6 och rattigheter 42/42.
+- **Provkörning i drift:** 057 med rådets, budgetens, Board OS, växelns och exekverarens självtester, alla gröna. Allt återställdes.
+- **Drift:** 057 och 058 körda; spärrfunktionernas kontrollsummor är lika med branchens. 61 migrationer; alla självtester gröna utom installningar 0/1 (039). Branchen är borttagen. Inga data togs bort eller skrevs över.
+- **Gamla GitHub-grenar:** fem var helt sammanslagna. `chatgpt/drift-ui-2026-10-12` hade en lärdom som saknades i main; den finns nu i LESSONS. Alla sex tas bort.
