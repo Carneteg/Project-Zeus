@@ -231,3 +231,13 @@ Privat publicering succeeded: `2026-10-12-delivery-progress`. GitHub-källcommit
 - **Provkörning i drift:** 055 tillsammans med växelns självtest (5/5); provuppdraget cc95675a fick budget 10 och förbrukat 0,014. Allt återställdes.
 - **Drift:** 055 och 056 körda; kontrollsummorna för `zeus_vaxel_reserve_guard` och `zeus_uppdrag_budget_guard` är lika med branchens. 59 migrationer; alla självtester gröna utom installningar 0/1 (039). Branchen är borttagen.
 - Inga data togs bort eller skrevs över. Äldre uppdrag har ingen budget i kolumnen och räknas mot standardbudgeten (10 kr). Nya uppdrag får 10 kr när de skapas.
+
+### 2026-10-13, Claude — växeln v2 driftsatt (Gemini via Vertex EU i koden)
+
+- **Edge Functionen `vaxel` version 2** är driftsatt med `vertex.ts`. Filerna i drift är desamma som i repot; verify_jwt är kvar.
+- **Obetalda prov:** utan inloggning ger gatewayn 401; med den publika anon-nyckeln svarar koden själv 401 `obehorig`.
+- **Ingen ändring för dagens anrop:** Vertex-raderna hoppas över som "modellen saknar aktivt pris" tills Tobias sätter priserna, och därefter som "saknar nyckel" tills servicekontot är sparat. Anthropic-vägen är oförändrad.
+- **Kvar för Gemini:**
+  1. Tobias sparar servicekontot via nyckelsidan;
+  2. Tobias sätter och aktiverar Vertex-priserna;
+  3. ett litet betalt prov med Tobias ja.
