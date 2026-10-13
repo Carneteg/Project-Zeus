@@ -214,3 +214,10 @@ Tobias beslut 2026-10-12: växeln ska kunna anropa Gemini via **Vertex AI i EU**
   1. spara servicekontots JSON via nyckelsidan (Vertex EU, arbetsytan zeus);
   2. sätta priserna för `gemini_vertex_eu/gemini-3.8-flash-lite` och `gemini-3.8-flash` och aktivera dem i Grundpriser. De är tomma och inaktiva i dag, och utan pris hoppar växeln över modellen.
 - **Till ChatGPT:** Sites har en inbäddad kopia av providers.json där `gemini_vertex_eu` fortfarande står som `kan_anropas_av_vaxeln: false`. Uppdatera vid nästa publicering.
+
+### 2026-10-13, Claude — B9 i drift: 055 och 056
+
+- **Branch:** `migration-055` (rrvlljfsvedxvglyrcat) fick 055 och 056; självtesterna var gröna och uppdragsbudget gav 8/8.
+- **Provkörning i drift:** 055 tillsammans med växelns självtest (5/5); provuppdraget cc95675a fick budget 10 och förbrukat 0,014. Allt återställdes.
+- **Drift:** 055 och 056 körda; kontrollsummorna för `zeus_vaxel_reserve_guard` och `zeus_uppdrag_budget_guard` är lika med branchens. 59 migrationer; alla självtester gröna utom installningar 0/1 (039). Branchen är borttagen.
+- Inga data togs bort eller skrevs över. Äldre uppdrag har ingen budget i kolumnen och räknas mot standardbudgeten (10 kr). Nya uppdrag får 10 kr när de skapas.

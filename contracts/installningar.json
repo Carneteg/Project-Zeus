@@ -133,7 +133,7 @@
         "falt": "uppdrag.standardbudget_sek"
       },
       "angra": true,
-      "status": "migration 055",
+      "status": "i_drift",
       "sites": "att_bygga",
       "anmarkning": "Budget för uppdrag utan egen budget (Tobias 2026-10-12: 10 kr). 0 = inga modellanrop utan egen budget."
     },
@@ -151,7 +151,7 @@
         "falt": "uppdrag.budget"
       },
       "angra": false,
-      "status": "migration 055",
+      "status": "i_drift",
       "sites": "att_bygga",
       "anmarkning": "Ett uppdrags egen budget; bara ägaren sätter eller ändrar den. Växeln nekar anrop över budgeten; vyn zeus_uppdrag_budget visar budget mot förbrukning."
     },
