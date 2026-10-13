@@ -140,10 +140,10 @@ async function main(){
  const source=html.split('<script type="module">')[1].split('</script>')[0];new vm.Script(source.replace(/^import .*;$/gm,''));assert(source.includes('const SITE_BUILD = "'+JSON.parse(fs.readFileSync(__dirname+'/version.json')).version+'"'));
  console.log('PASS paused provider hidden, whole module parses and build version matches release');
  const navSource=source.split('// ---------- Focused navigation ----------')[1].split('// ---------- End focused navigation ----------')[0];
- const panels=Object.keys({overview:1,tasks:1,projects:1,operations:1,settings:1}).map(view=>({dataset:{view},hidden:false}));
+ const panels=Object.keys({overview:1,tasks:1,projects:1,costs:1,operations:1,settings:1}).map(view=>({dataset:{view},hidden:false}));
  const links=panels.map(p=>({dataset:{viewLink:p.dataset.view},classList:{toggle(){}},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}}));
- const navNodes={viewTitle:{textContent:'',focus(){}},viewDescription:{textContent:''},'card-workers':{dataset:{},closest:()=>panels[3]},'app':{hidden:true}};
- const nav={document:{getElementById:id=>navNodes[id]||null,querySelectorAll:s=>s==='[data-view]'?panels:links,addEventListener(){}},window:{addEventListener(){}},location:{hash:'#overview'},$:id=>navNodes[id]};vm.createContext(nav);vm.runInContext(navSource,nav);vm.runInContext('showView("#tasks")',nav);assert.deepEqual(panels.filter(p=>!p.hidden).map(p=>p.dataset.view),['tasks']);assert.equal(links[1]['aria-current'],'page');vm.runInContext('showView("#card-workers")',nav);assert(!panels[3].hidden);vm.runInContext('showView("#unknown")',nav);assert(!panels[0].hidden);assert(navNodes.app.hidden);
+ const navNodes={viewTitle:{textContent:'',focus(){}},viewDescription:{textContent:''},'card-workers':{dataset:{},closest:()=>panels.find(p=>p.dataset.view==='operations')},'app':{hidden:true}};
+ const nav={document:{getElementById:id=>navNodes[id]||null,querySelectorAll:s=>s==='[data-view]'?panels:links,addEventListener(){}},window:{addEventListener(){}},location:{hash:'#overview'},$:id=>navNodes[id]};vm.createContext(nav);vm.runInContext(navSource,nav);vm.runInContext('showView("#tasks")',nav);assert.deepEqual(panels.filter(p=>!p.hidden).map(p=>p.dataset.view),['tasks']);assert.equal(links[1]['aria-current'],'page');vm.runInContext('showView("#card-workers")',nav);assert(!panels.find(p=>p.dataset.view==='operations').hidden);vm.runInContext('showView("#unknown")',nav);assert(!panels[0].hidden);assert(navNodes.app.hidden);
  console.log('PASS navigation selects one view, supports old links and never bypasses login');
  a=setup();a.ctx.rows=[{name:'<img>Active',enabled:true,run_at:'23:59',run_dom:null,run_dow:null},{name:'Paused',enabled:false,run_at:'00:01'}];a.run('renderNextSchedule(rows,null)');assert(!a.node('overviewNext').innerHTML.includes('<img>'));assert(a.node('overviewNext').innerHTML.includes('Active'));assert(!a.node('overviewNext').innerHTML.includes('Paused'));a.run('renderNextSchedule([],null)');assert(a.node('overviewNext').textContent==='');assert(a.node('overviewNext').innerHTML.includes('Inga kommande'));a.run('renderNextSchedule([],true)');assert(a.node('overviewNext').textContent.includes('kunde inte'));
  console.log('PASS next schedule excludes paused rows, escapes names and distinguishes fetch failure');
@@ -182,6 +182,35 @@ async function main(){
  const dc={document:dialogDoc,$:()=>dialog,closeDetail(){throw new Error('wrong dialog')}};
  dialogDoc.activeElement=opener;vm.createContext(dc);vm.runInContext(dialogSource,dc);vm.runInContext('openDialog("reportModal")',dc);assert.equal(dialogDoc.activeElement,firstButton);dialogDoc.activeElement=lastButton;dialogDoc.keydown({key:'Tab',shiftKey:false,preventDefault(){}});assert.equal(dialogDoc.activeElement,firstButton);dialogDoc.keydown({key:'Tab',shiftKey:true,preventDefault(){}});assert.equal(dialogDoc.activeElement,lastButton);dialogDoc.keydown({key:'Escape',preventDefault(){}});assert(dialog.hidden);assert.equal(dialogDoc.activeElement,opener);assert(html.includes('aria-labelledby="reportTitle"'));assert(html.includes('aria-labelledby="detailTitle"'));
  console.log('PASS dialog focus trap, reverse Tab, Escape, semantic labels and focus restoration');
+
+ // Actual accounting code: decimal precision, period boundaries and canonical deduplication.
+ const costSource=source.split('// ---------- Exact cost ledger ----------')[1].split('// ---------- End exact cost ledger ----------')[0];
+ a=setup();vm.runInContext(costSource,a.ctx);a.node('costKind').value='all';a.node('costMode').value='tasks';
+ const bounds=a.run('costMonthBounds("2026-10")');assert.equal(bounds.start,'2026-09-30T22:00:00.000Z');assert.equal(bounds.end,'2026-10-31T23:00:00.000Z');
+ assert.equal(a.run('String(costUnits("32.4742"))'),'324742');assert.equal(a.run('costMoney(costUnits("0.0035"))'),'0,0035 kr');
+ assert.throws(()=>a.run('costUnits("0.00001")'));assert.throws(()=>a.run('costUnits("not-money")'));
+ const routedTask={id:kid,goal:'[TEXTLÄGE] RESEARCH för projektet "Test". Full text',status:'completed',cost_sek:0.01,board_project_id:wid,workspace_id:wid,created_at:'2026-10-12T16:23:12+00:00'};
+ const log={id:'l1',task_id:kid,workspace_id:wid,klass:'research',provider:'anthropic',model:'haiku',steg:1,status:'klar',kostnad_sek:'0.0105',created_at:'2026-10-12T16:23:16+00:00'};
+ a.ctx.inputsCost={logs:[log,{...log,id:'l2',kostnad_sek:'0.0035'},{...log,id:'l3',status:'hoppad',kostnad_sek:0},{...log,id:'reserve',status:'reserverad',kostnad_sek:'0.0500'}],tasks:[routedTask,{...routedTask,id:'old',cost_sek:'32.45',goal:'<script>older</script>'}],modules:[{id:'m',task_id:kid,workspace_id:wid,modul:'API',operation:'Lookup',adapter:'Adapter',kostnad_sek:0.02,status:'startad',created_at:log.created_at}],purchases:[{id:'buy',task_id:null,project_id:wid,kind:'köp',amount_sek:'2.00',purpose:'<img> Purchase',vendor:'Vendor',status:'godkänd',created_at:log.created_at}],projects:[{id:wid,name:'Project'}],workspaces:[{id:wid,name:'Zeus'}]};
+ a.ctx.bounds=bounds;
+ const ledger=a.run('buildCostLedger(inputsCost,bounds)');assert.equal(String(ledger.totals.spent),'324640');assert.equal(String(ledger.totals.reserved),'700');assert.equal(String(ledger.totals.committed),'20000');assert.equal(ledger.rows.filter(r=>r.kind==='legacy').length,1);
+ a.ctx.ledger=ledger;a.run('costData={...ledger,month:"2026-10",budget:{total_sek:"34.5340",cap_sek:500}};renderCosts()');
+ assert(a.node('costSummary').innerHTML.includes('stämmer'));assert(!a.node('costRows').innerHTML.includes('<script>'));assert(!a.node('costRows').innerHTML.includes('<img>'));
+ a.run('costData.budget.total_sek="35.00";renderCosts()');assert(a.node('costSummary').innerHTML.includes('skiljer sig'));
+ a.node('costMode').value='entries';a.node('costZero').checked=true;a.run('renderCosts()');assert(a.node('costRows').innerHTML.includes('0,0000 kr'));assert(a.node('costRows').innerHTML.includes('0,0035 kr'));
+ // Any lifetime router row excludes task aggregates, including rows in another month.
+ a.ctx.inputsCost.logs=[{...log,created_at:'2026-11-01T01:00:00+00:00'}];a.ctx.inputsCost.modules=[];a.ctx.inputsCost.purchases=[];
+ assert.equal(a.run('buildCostLedger(inputsCost,bounds).rows.filter(r=>r.taskId===inputsCost.tasks[0].id).length'),0);
+ a.ctx.edge={created_at:'2026-10-31T23:00:00+00:00'};assert.equal(a.run('costInMonth(edge,bounds)'),false);
+ a.ctx.edge={created_at:'2026-09-30T22:00:00+00:00'};assert.equal(a.run('costInMonth(edge,bounds)'),true);
+ console.log('PASS exact costs, Stockholm DST boundaries, reserved/purchase separation, legacy dedup and escaped details');
+ // Range paging follows actual server page size, not assumed 500, and rejects partial reads.
+ const many=Array.from({length:650},(_,i)=>({id:i}));a.ctx.makeQuery=()=>({range:async(from,to)=>({data:many.slice(from,Math.min(to+1,from+100)),count:many.length,error:null})});assert.equal((await a.run('readCostPages(makeQuery,costGeneration)')).length,650);
+ a.ctx.makeQuery=()=>({range:async()=>({data:[],count:10,error:null})});await assert.rejects(a.run('readCostPages(makeQuery,costGeneration)'));
+ a.ctx.makeQuery=()=>({range:async()=>({data:[],count:0,error:{message:'denied'}})});await assert.rejects(a.run('readCostPages(makeQuery,costGeneration)'));
+ a.run('resetCosts()');assert.equal(a.node('costSummary').innerHTML,'');assert.equal(a.run('costData'),null);
+ console.log('PASS complete paginated cost reads, fail closed on missing/failed pages and cost data cleared on logout');
+
 
 }
 main().catch(e=>{console.error(e);process.exit(1)});

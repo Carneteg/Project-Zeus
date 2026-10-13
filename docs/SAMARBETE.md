@@ -318,3 +318,13 @@ Huvudingången kan starta råd med valda skills. Automatiska ronder, extern The 
 **Elpris:** färdig SQL finns i `docs/sql/2026-10-13-avsluta-elpris.sql`, samma mönster som Beslutsacceleratorn. Den omfattas av SQL-villkoret och körs först efter branch, provkörning och Tobias uttryckliga ja. Inget raderas.
 
 **Alla scheman** var redan avstängda, styrelsecykeln också.
+
+### 2026-10-13, ChatGPT — ny flik Kostnader på Tobias begäran
+
+Sjätte huvudfliken Kostnader visar månad, typfilter, per uppdrag och alla kostnadsposter. Detaljer: datum/tid (Stockholm), hela uppdraget, projekt även avslutade, arbetsyta, modell/leverantör, tokens, exakt sparat belopp och status. Fyra decimaler visas utan flyttalsavrundning (BigInt i 1/10 000 kr). Äldre kostnader är redan sparade med två decimaler och modell saknas då; inga modellnamn gissas.
+
+Förbrukat, reserverat och godkända köp/åtaganden redovisas separat. Budgetbelastningen följer exakt zeus_manad_kostnad: växel + moduler + äldre task.cost_sek endast när INGEN växelrad finns för task_id (oavsett månad/status) + godkända/bokförda köp med created_at i månaden. Routerloggen räknas inte dubbelt via taskens avrundade kostnad. Misslyckade betalda steg ingår; hoppade modeller för 0 kr kan visas med checkbox. Bankbetalningar påstås inte verifierade.
+
+Läser enbart godkända metadata-tabeller/RPC. Alla sidor hämtas med exakt count, även om serverns sidstorlek är mindre än begärd; fel eller ofullständig sida visas som okänd total, inte en delsumma. Månadens gränser räknas i Europe/Stockholm inklusive DST. Nuvarande månad stäms av mot board_budget_status; avvikelse visas och kan uppdateras. Tidigare månader beräknas från registrerade poster enligt samma regler. Cost-cache har egen tidsstämpel, och logout tömmer data.
+
+Verifiering: 55 klienttestgrupper; dashboardtest och DOM. Production read-only snapshot körd genom det faktiska nya JS-beräkningsblocket: 32,4742 kr förbrukat, 0 reserverat, 0 godkända köp; exakt lika med board_budget_status. 9 routerrader, 10 uppdrag i månaden, inga modulanrop/köp. Tester täcker precision, reservations-/köpstatus, lifetime-dedup, HTML-escaping, DST-gränser, små serversidor och ofullständiga svar. Ingen migration, driftmutation, betald modellkörning eller extern kommunikation. Version 2026-10-13-costs.
