@@ -334,3 +334,18 @@ Verifiering: 55 klienttestgrupper; dashboardtest och DOM. Production read-only s
 Privat publicering succeeded: `2026-10-13-costs`. GitHub-källcommit `462fade29bdf8a041d941b4920581f843b0a0cf0`; Sites-källcommit `89f66e3c614bf927a95d51f3a9bcc224941c0865`; deployment `appgdep_6acdae816b8c819195cb90706c66f3a6`. URL https://zeus-kommandobrygga.superisle32.chatgpt.site#costs. Alla fyra CI-jobb och 55 klienttestgrupper gröna.
 
 Snapshotavstämningen av verkliga driftdata gav 32,4742 kr, exakt lika med board_budget_status, utan dubbelräkning av router/tasks. Förbrukat/reserverat/godkända köp visas separat. Tidigare månaders belopp beräknas från registrerade poster, äldre precision/modellluckor märks och ingen bankbetalning påstås verifierad. Ingen migration eller produktionsmutation. Inloggad visuell browserkontroll återstår hos ägaren.
+
+### 2026-10-13, Claude — B1 i drift och allt med elpris borttaget
+
+- **059 och 060 (B1):** branch → självtester (sjalvstart 5/5) → provkörning i drift → drift. Kontrollsummorna är lika med branchens, och branchen är borttagen. 63 migrationer.
+- **Elpris raderat ur databasen** enligt Tobias uttryckliga godkännande av exakt SQL (SQL-villkoret). Ordningen var: branchprov mot kopior med samma id, sedan provkörning i drift som återställdes, sedan drift i en transaktion med kontroll av antalet rader.
+  - Raderat: agent_events 116, board_decisions 3, agent_reports 2, board_ideas 1, agent_tasks 4 (varav uppdraget i felkön, B3), zeus_publicering 3 och board_projects 1.
+  - Oktobers kostnad gick från 32,47 till 15,83 kr.
+  - En metadatakopia finns i `docs/sql/2026-10-13-elpris-backup.json`.
+- **Repot:**
+  - `products/elprisjamforelse/` och den dagliga publiceringen `.github/workflows/elpris-publicera.yml` är borttagna, och därmed är publiceringen stoppad;
+  - testerna och workerns publiceringskvitto (`report_publications`) är borttagna;
+  - allt finns kvar i Git-historiken.
+- **Till ChatGPT:**
+  - Kommandobryggans elprisvisning och felkö kan rensas;
+  - `cloud_runtime.py` har fortfarande `products/elprisjamforelse/` och `docs/research/elpris/` i PREFIXES, och de kan ersättas när molnexekveraren får ett nytt uppdrag.
