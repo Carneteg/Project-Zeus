@@ -428,3 +428,16 @@ Snapshotavstämningen av verkliga driftdata gav 32,4742 kr, exakt lika med board
   - `tests/test_browser.py` (5 tester) med en stubb som beter sig som Playwright. Den gamla koden ger exakt det gamla felet i asyncio-testet.
   - Prov med riktig Playwright 1.56 och Chromium utan fönster i molnmiljön: inifrån `asyncio.run` öppnades en sida, texten lästes och webbläsaren stängdes.
 - **Inget betalt webbuppdrag är kört.** Det kräver Tobias ja.
+
+
+### 2026-10-14, ChatGPT — B10: beställning till leverans i Kommandobryggan
+
+- Läste senaste `main` efter Claudes B12-ändring. B8 (061/062) och B5 (063/064) är markerade i drift; 039 är fortfarande inte i drift.
+- Kommandobryggan använder nu `zeus_bestallning_skapa` när Tobias skickar ett förslag. Titel, fråga och valda expertskills valideras mot de kanoniska kontrakten.
+- Lade till statusvyer för beställningar, frysta rådsversioner och öppna eskaleringar. UI:t visar rondläge, rådets rekommendation, bygggodkännande, budget, gren/commit/tester och nästa steg.
+- Ägarens befintliga B7/B8-grindar är kopplade: ny rond, stoppa, eskaleringssvar, versionsbundet bygggodkännande, återkalla och starta bygge. Oklara skrivsvar låser knappen och kräver statuskontroll före nytt försök.
+- The board visas som separat manuell slutbedömning före Tobias versions- och budgetgodkännande; ingen automatisk överlämning eller externt meddelande läggs till.
+- B5:s kostnadsfria `zeus_leveransrapport_nu()` kan nu köras manuellt från rapportvyn.
+- Elprisnamnet togs bort från den aktiva projekt- och felkösvyn. Kostnadsfliken och äldre historik är oförändrade.
+- UI-källcommit: `3e4b0e4d259ac7c600a24bc7dcbe1fea4f11b951`; visningsversion: `2026-10-14-b10-delivery`.
+- Lokal kontroll: JavaScript syntaxkontroll och `tests/test_dashboard.mjs` (6 grupper) gröna. Ingen databasmutation, migration eller betalt uppdrag kördes.
