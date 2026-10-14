@@ -336,6 +336,18 @@ class InterruptedTaskRecovery(unittest.TestCase):
         worker.recover_interrupted_tasks(self.db, "w1")
         self.assertEqual(self.rows()["t1"]["status"], "failed")
 
+    def test_a_task_that_died_waiting_for_approval_is_recovered(self):
+        self.db.rows["agent_tasks"][0]["status"] = "waiting_approval"
+        self.db.rows["agent_approvals"] = [
+            {"id": "a1", "task_id": "t1", "status": "pending"},
+            {"id": "a2", "task_id": "t1", "status": "approved"},
+            {"id": "a3", "task_id": "t3", "status": "pending"},
+        ]
+        worker.recover_interrupted_tasks(self.db, "w1")
+        self.assertEqual(self.rows()["t1"]["status"], "pending")
+        appr = {a["id"]: a["status"] for a in self.db.rows["agent_approvals"]}
+        self.assertEqual(appr, {"a1": "expired", "a2": "approved", "a3": "pending"})
+
 
 class SideEffectsOnce(unittest.TestCase):
     """Spec 0.7: a retried task must not repeat its side effects."""

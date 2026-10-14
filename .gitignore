@@ -16,3 +16,6 @@ venv/
 # Real customer/lead data and generated queues stay on the machine.
 products/**/leads.csv
 products/**/review-queue.csv
+
+# The single-worker lock (worker_v1_2.take_instance_lock)
+worker.lock

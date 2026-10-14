@@ -88,6 +88,7 @@ from supabase import create_client
 
 import desktop_agent_v1_2 as agent
 import leverans
+from safety_v2 import get_write_allowlist
 
 
 POLL_MIN_SECONDS = 3.0
@@ -322,18 +323,30 @@ def release_lock(client, worker_id):
 
 INTERRUPTED_MARK = "[avbrutet av omstart]"
 
+# The worker runs the whole suite after every build and writes the receipt
+# (leverera_bygge). An agent that runs it itself only asks the owner for
+# run_shell approvals that time out (generalrepetitionen 2026-10-14).
+BYGG_TESTRAD = ("\n\nKör inte hela testsviten själv; workern kör den efter dig "
+                "och skriver kvittot. Kör högst ditt eget nya test.")
+
 
 def recover_interrupted_tasks(client, worker_id):
     """A task this worker had claimed or was running when the process died
     (window closed, PC restarted, crash) would otherwise sit as 'running'
     forever, since nothing claims a running task. At startup, put it back
     in the queue once; if it was already interrupted before, fail it so a
-    task that kills the worker cannot loop."""
+    task that kills the worker cannot loop. A task that died waiting for
+    the owner's approval counts too (generalrepetitionen 2026-10-14): its
+    pending approval can no longer reach anyone, so it expires."""
     rows = (client.table("agent_tasks").select("id, status, error")
             .eq("claimed_by", worker_id).execute()).data or []
     for row in rows:
-        if row.get("status") not in ("claimed", "running"):
+        if row.get("status") not in ("claimed", "running", "waiting_approval"):
             continue
+        if row.get("status") == "waiting_approval":
+            (client.table("agent_approvals")
+             .update({"status": "expired", "decided_at": now_iso()})
+             .eq("task_id", row["id"]).eq("status", "pending").execute())
         if INTERRUPTED_MARK in (row.get("error") or ""):
             fields = {"status": "failed", "completed_at": now_iso(),
                       "error": (INTERRUPTED_MARK + " Workern stannade mitt i "
@@ -350,6 +363,36 @@ def recover_interrupted_tasks(client, worker_id):
         log_db_event(client, event, {}, task_id=row["id"], worker_id=worker_id)
         print(f"  Avbrutet uppdrag {row['id']}: "
               + ("körs om." if fields["status"] == "pending" else "markerat som misslyckat."))
+
+
+# One worker per PC. Two processes with the same name share one worker id,
+# so the database lock (042) cannot tell them apart: on 2026-10-14 a worker
+# started before .env was saved kept running beside the new one and took the
+# build with the old WRITE_ALLOWLIST. The OS releases this lock when the
+# process ends, however it ends.
+INSTANCE_LOCK = Path(__file__).with_name("worker.lock")
+
+
+def take_instance_lock(path=INSTANCE_LOCK, wait_s=10):
+    """The open lock file, or None when another worker holds it. Waits a
+    little, so a worker that restarts itself never races its old process."""
+    f = open(path, "a+")
+    deadline = time.monotonic() + wait_s
+    while True:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return f
+        except OSError:
+            if time.monotonic() >= deadline:
+                f.close()
+                return None
+            time.sleep(1)
 
 
 def set_task_status(client, task_id, fields, owner=None):
@@ -1568,6 +1611,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                              task_id=task_id, worker_id=worker_id)
                 return
             extra["tool_policy"] = lev.build_policy()
+            goal = goal + BYGG_TESTRAD
         else:
             extra["tool_policy"] = make_text_policy(Path(__file__).resolve().parent)
 
@@ -1801,8 +1845,19 @@ def check_code_update(client, worker_id):
     os.execv(sys.executable, [sys.executable, str(root / "worker_v1_2.py")])
 
 
+_instance_lock = None
+
+
 def main():
+    global _instance_lock
     disable_quickedit()
+
+    _instance_lock = take_instance_lock()
+    if _instance_lock is None:
+        print("En worker kör redan på den här datorn (worker.lock är låst).")
+        print("Stäng det andra Project Zeus worker-fönstret, även ett minimerat")
+        print("'(auto)', om du vill starta om. Den här startar inte.")
+        return
 
     name = os.environ.get("WORKER_NAME", DEFAULT_WORKER_NAME).strip()
     timeout_seconds = int(
@@ -1837,7 +1892,9 @@ def main():
     print("-" * 50)
 
     log_db_event(
-        client, "worker_started", {"name": name, "version": "1.2"},
+        client, "worker_started",
+        {"name": name, "version": "1.2", "pid": os.getpid(),
+         "write_allowlist": list(get_write_allowlist())},
         worker_id=worker_id
     )
 
