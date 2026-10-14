@@ -102,12 +102,12 @@ assert.ok(lad.includes("2 398 kr") || lad.includes("2 397 kr"), "verified net th
 assert.ok(lad.includes("före momsjustering"), "net is labelled honestly until Stripe is wired");
 assert.ok(lad.includes("Kvar till steg 2") && lad.includes("2 602 kr"), "distance to next step");
 assert.ok(lad.includes("mandatnivå 2"), "what the next step unlocks");
-assert.ok(lad.includes("Styrelsens prognos: steg 2") && lad.includes("Beslutsverktyg"), "board forecast shown");
-assert.ok(lad.includes("FÖRSLAG, inte befogenheter"), "ladder unlocks proposals only");
+assert.ok(lad.includes("Äldre prognos: steg 2") && lad.includes("Beslutsverktyg"), "board forecast shown");
+assert.ok(lad.includes("Historiken styr inget i Zeus"), "ladder unlocks proposals only");
 
 // a shortfall must be visible before it costs a step
 api.setPF({ ...PF, ladder: { ...PF.ladder, step: 2, below_since: "2026-08-01" } });
-assert.ok(nb(api.renderLadder()).includes("en månad till och trappan går ner"), "downgrade warning");
+assert.ok(nb(api.renderLadder()).includes("Historiskt mått under steget"), "downgrade warning");
 api.setPF(PF);
 
 // contribution = verified minus what is not ours minus this month's cost
@@ -117,7 +117,7 @@ assert.ok(sum.includes("219 kr") && sum.includes("500 kr"), "budget meter");
 // ---- 2. traffic light ----
 assert.equal(api.trafficLight(projects[0]).dot, "🟢");
 assert.equal(api.trafficLight(projects[1]).dot, "🔴");
-assert.ok(api.trafficLight(projects[1]).text.includes("döda eller motivera"));
+assert.ok(api.trafficLight(projects[1]).text.includes("stoppa eller motivera"));
 assert.equal(api.trafficLight(projects[2]).dot, "⚪");
 assert.ok(api.trafficLight(projects[2]).text.includes("Inget mål satt"));
 const soon = { ...projects[0], goal_deadline: iso(new Date(+today + 3 * day)) };
