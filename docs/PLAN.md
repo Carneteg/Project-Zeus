@@ -1,9 +1,26 @@
 # Zeus utvecklingsplan
 
+> **Underordnat `docs/ZEUS-UPPDRAG.md` (2026-10-14, B11).** Zeus är ett leveranssystem: uppdrag som Tobias beställt, idéer får föreslås och utredas inom budget, men inga egna projekt- eller byggstarter. Ett bygge kräver rådets utlåtande och Tobias uttryckliga godkännande. Hela Zeus har ett tak på 500 kr/mån. Där texten nedan säger annat är den historik och gäller inte.
+
 **Levande färdplan.** Ägare: Claude Code. Beslut: Tobias.
 Senast uppdaterad: 2026-10-12 (läget och arbetsplanen).
 
 Planen uppdateras en gång i månaden, med läget mot grindarna och ett granskningsunderlag (se [Månadsrutin](#månadsrutin)). Specen är `docs/specs/MULTIPROJEKT.md`. Säger planen och specen emot varandra gäller specen, och då ändras planen.
+
+## Leveransmått (B11, 2026-10-14)
+
+Det här mäter Zeus i dag. Allt läses ur databasen; leveransrapporten (063) skriver dem varje söndag.
+
+| Mått | Källa |
+|---|---|
+| Levererade beställningar per vecka, och andelen med gröna tester på första bygget | `zeus_leveranskvitton`, `zeus_bestallning_status` |
+| Mediantid från beställning till leverans | `zeus_bestallning_logg` (utvardering → levererad) |
+| Öppna eskaleringar och hur länge de varit öppna | `zeus_eskaleringar_oppna` |
+| Kostnad per leverans mot godkänd budget | `zeus_bestallning_status` (forbrukat_sek mot budget_sek) |
+| Kostnad för hela Zeus mot taket 500 kr/mån | `zeus_manad_kostnad` |
+| Stabila dygn (grind 0) | `zeus_drift_dygn` |
+
+Målet om 75 000 kr/mån och intäktstrappan nedan står kvar som långsiktiga mått. **De utlöser aldrig egna projekt- eller byggstarter**: varje start är en beställning som Tobias godkänner (ZEUS-UPPDRAG B1, B7, B8).
 
 ## Målet
 

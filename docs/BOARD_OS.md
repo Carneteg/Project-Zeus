@@ -1,5 +1,7 @@
 # Board OS — styrelsen driver portföljen
 
+> **Underordnat `docs/ZEUS-UPPDRAG.md` (2026-10-14, B11).** Zeus är ett leveranssystem: uppdrag som Tobias beställt, idéer får föreslås och utredas inom budget, men inga egna projekt- eller byggstarter. Ett bygge kräver rådets utlåtande och Tobias uttryckliga godkännande. Hela Zeus har ett tak på 500 kr/mån. Där texten nedan säger annat är den historik och gäller inte.
+
 *Ägarens kursändring 2026-09-16. Detta dokument är stadgan. Där den
 krockar med äldre text i ROADMAP gäller detta, och den äldre texten är
 markerad som ändrad — aldrig tyst motsagd.*
@@ -23,7 +25,7 @@ maskinen, binder ägaren eller rör pengar är hans klick.
 
 - Genererar initiativ och idéer (Board OS-mötet: sex platser, debatt,
   omröstning, memo).
-- Startar, pausar och dödar projekt. **Max 10 aktiva** — databastrigger.
+- Pausar och avslutar projekt. **Bara ägaren startar eller återaktiverar ett projekt** (059, B1); styrelsen föreslår med `board_idea`. Max 10 aktiva — databastrigger.
 - Prioriterar, delar ut uppdrag (**max 12 per dag** — databastrigger).
 - Veckovis portföljgenomgång: BUILD / CHANGE / WAIT / KILL per projekt
   med motivering, röster per plats och ordförandens syntes.

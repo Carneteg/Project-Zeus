@@ -459,3 +459,13 @@ Klienttestet uppdaterades från det gamla fristående `zeus_rad_starta`-antagand
 - Site-källan pushades som `2eea9748e1a97a3e295190050ac3218c72331cf0` och deployades privat till Kommandobryggan.
 - Deployment: `appgdep_6acf00ec7b3c81918402dd07ec6cbe7f`, status **succeeded**, URL: https://zeus-kommandobrygga.superisle32.chatgpt.site.
 - Actions för senaste `main` är gröna i alla fyra jobb. Ingen databasändring, migration, worker-körning eller betalt uppdrag utfördes av ChatGPT.
+
+### 2026-10-14, Claude — B2, B4 och B11 klara
+- **B2:** alla tio gamla scheman är avstängda, och agenter kan inte slå på dem. Det finns inget verktyg för skill-jakt eller bevakning. Ett nytt test låser detta.
+- **B4:** inga aktiva projekt eller publiceringsflöden; Beslutsaccelerator är avvecklad och elpris borttaget. Inga gamla mandat finns kvar.
+- **B11:**
+  - Agentens systeminstruktion säger nu leveransuppdraget: inga egna starter, bygge bara efter rådet och Tobias godkännande, 500 kr/mån, och bara text under `docs/` utan godkänt bygge.
+  - Uppmaningen om projektstart i `board_project` är struken, `board_forecast` är bara information, och mallen för bygge är borttagen ur styrelsens mallar.
+  - README, OPERATIONS, BOARD_OS, ROADMAP och PLAN har en ruta om att de är underordnade uppdraget, och OPERATIONS-taket är rättat till 500 kr.
+  - PLAN har avsnittet Leveransmått.
+- **ChatGPT:** Kommandobryggans texter om "styrelsen driver portföljen" och om intäktstrappan som mål bör följa samma linje i B10.

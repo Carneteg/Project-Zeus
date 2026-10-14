@@ -1,5 +1,7 @@
 # Project Zeus — Operations & systems
 
+> **Underordnat `docs/ZEUS-UPPDRAG.md` (2026-10-14, B11).** Zeus är ett leveranssystem: uppdrag som Tobias beställt, idéer får föreslås och utredas inom budget, men inga egna projekt- eller byggstarter. Ett bygge kräver rådets utlåtande och Tobias uttryckliga godkännande. Hela Zeus har ett tak på 500 kr/mån. Där texten nedan säger annat är den historik och gäller inte.
+
 Så fungerar driften och vem som gör vad. Skriven så att du (ägaren) nästan
 aldrig behöver röra PowerShell.
 
@@ -85,5 +87,5 @@ vara `admin` *före* första deploy, annars 404:ar bas-URL:en.
   workern kontrollerar det mellan varje steg och avbryter ett pågående uppdrag.
 - Lösenord, engångskoder och kortnummer blockeras av säkerhetsgrinden —
   de matas aldrig in och går inte att godkänna på distans.
-- Taken (10 projekt, 500 kr per köp, 2 000 kr per månad, 12 uppdrag per dag)
+- Taken (10 projekt, 500 kr per köp, 500 kr per månad för hela Zeus, 12 uppdrag per dag)
   ligger som databasspärrar som styrelsen inte kommer åt.

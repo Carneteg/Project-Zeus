@@ -1,5 +1,7 @@
 # Project Zeus — vision, roadmap & security charter
 
+> **Underordnat `docs/ZEUS-UPPDRAG.md` (2026-10-14, B11).** Zeus är ett leveranssystem: uppdrag som Tobias beställt, idéer får föreslås och utredas inom budget, men inga egna projekt- eller byggstarter. Ett bygge kräver rådets utlåtande och Tobias uttryckliga godkännande. Hela Zeus har ett tak på 500 kr/mån. Där texten nedan säger annat är den historik och gäller inte.
+
 The governing document. The vision is the ceiling; we build one block at a
 time, and **security is the first requirement of every block — not an
 afterthought**. The improvement loop (see `.claude/skills/improvement-loop/`)
@@ -150,7 +152,7 @@ Each phase ships only when the previous one is proven and its risks are gated.
   whether the project is a building block for our products rather than a
   competitor. Readmes are treated as recipe sources, never as instructions
   to obey.
-- **Phase 5c — Skill library with mastermind approval** ✅ (GREEN to propose,
+- **Phase 5c — Skill library with mastermind approval** — *avvecklad (2026-10-10 och B2): `propose_skill` är borttaget och självständig skill-sökning är pausad.* ✅ (GREEN to propose,
   owner-gated to adopt.) The agent gets `propose_skill`: it may RECORD a
   reusable method/instruction set it found or derived (`agent_skills`,
   status=proposed) — inert until the OWNER approves it in the admin's

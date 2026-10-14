@@ -98,6 +98,9 @@ update board_projects set status='dödad', phase='Avvecklat', phase_since=now(),
 ```
 
 ## G. Genomfört 2026-10-13/14 (Claude)
+- B2: verifierat 2026-10-14. Alla tio gamla scheman är avstängda, och bara ägaren kan ändra ett schema (038; självtestet går varje natt). Inget agentverktyg söker skills eller bevakar marknaden; `propose_skill` och `record_signal` fälls gratis. Ett test låser detta (`tests/test_uppdrag_b2_b11.py`).
+- B4: verifierat 2026-10-14. Det enda projektet som finns kvar är Beslutsaccelerator (dödad/Avvecklat). Elpris och dess publicering är borttagna, och det finns inga aktiva uppdrag eller publiceringsflöden. Inga gamla mandat finns kvar att utvidga.
+- B11: agentens egen instruktion säger nu leveransuppdraget i stället för "a board that builds businesses". Verktygstexterna uppmanar inte längre till projektstart, och styrelsens mall för bygge är borttagen. README, OPERATIONS, BOARD_OS, ROADMAP och PLAN har en ruta om att de är underordnade uppdraget. Taket i OPERATIONS är rättat till 500 kr. PLAN har nu leveransmått, och intäktstrappan får inte utlösa starter.
 - B12: Playwright-felet rättat. Webbläsarverktygen körs i en egen tråd utan asyncio-loop, och ett webbläsarfel blir ett svar till agenten i stället för ett fällt uppdrag. Detaljer i SAMARBETE.
 
 ## F. Tobias förtydligande i Claude-chatten — 2026-10-12, efter v1.2

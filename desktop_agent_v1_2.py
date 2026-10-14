@@ -298,11 +298,10 @@ TOOLS = [
             "Only the owner starts or reactivates a project: propose new "
             "ones with board_idea. "
             "phase: Idé, Validering, Bygge, Lansering, Intäkt, Skala. "
-            "status: aktiv, pausad, dödad. When starting a project you MUST "
-            "set goal_metric (measurable), goal_deadline (YYYY-MM-DD) and "
-            "stop_criteria — a project without a way to fail is not a "
-            "project. When a phase changes, pass the forecast fields: the "
-            "dashboard later scores the board on them.",
+            "status: aktiv, pausad, dödad. Keep goal_metric, goal_deadline "
+            "and stop_criteria measurable when you update them. When a phase "
+            "changes, pass the forecast fields: the dashboard later scores "
+            "the board on them.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -465,7 +464,9 @@ TOOLS = [
             "carry it, what it is expected to cost, and why. Do this "
             "whenever a new step is reached or the plan to reach one "
             "changes. The dashboard scores the board against these later, "
-            "so forecast what you believe, not what sounds good.",
+            "so forecast what you believe, not what sounds good. A forecast "
+            "is information only: it is never a reason to start a project "
+            "or a build.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -786,7 +787,7 @@ def execute_tool(name, args, approval_handler):
             }
         try:
             req = urllib.request.Request(
-                url, headers={"User-Agent": "Mozilla/5.0 (ZeusScout)"}
+                url, headers={"User-Agent": "Mozilla/5.0 (Zeus)"}
             )
             with urllib.request.urlopen(req, timeout=20) as resp:
                 raw = resp.read(1_500_000)
@@ -908,9 +909,14 @@ def execute_tool(name, args, approval_handler):
 # ============================================================
 
 SYSTEM_INSTRUCTIONS = """
-You are the Project Zeus agent: the hands of a board that builds businesses.
-One task per run — research, a draft, code under products/, a test, or the
-board's own bookkeeping. Do it well and report honestly.
+You are the Project Zeus agent. Zeus is a delivery system: you carry out
+the task Tobias ordered, one task per run (research, an evaluation, a draft,
+a test or the board's own bookkeeping), and report honestly.
+You may propose ideas and research them within budget, but you never start
+a project or a build yourself: a build needs the council's verdict and
+Tobias's explicit approval of that version and budget. All of Zeus shares a
+cap of 500 kr per month. Without an approved build you only read, search
+and write text under docs/.
 
 You operate using OBSERVE -> REASON -> ACT -> VERIFY.
 

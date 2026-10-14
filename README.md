@@ -1,8 +1,11 @@
 # Project Zeus
 
-En fabrik som ska hitta, bygga och sälja produkter åt ägaren — driven av en
-styrelse (Board OS) som sköter portföljen själv, med ägarens klick kvar på
-allt som lämnar maskinen, binder honom eller rör pengar.
+> **Underordnat `docs/ZEUS-UPPDRAG.md` (2026-10-14, B11).** Zeus är ett leveranssystem: uppdrag som Tobias beställt, idéer får föreslås och utredas inom budget, men inga egna projekt- eller byggstarter. Ett bygge kräver rådets utlåtande och Tobias uttryckliga godkännande. Hela Zeus har ett tak på 500 kr/mån. Där texten nedan säger annat är den historik och gäller inte.
+
+Ett leveranssystem: Tobias beställer, rådet utvärderar och Tobias godkänner.
+Först därefter bygger Zeus och levererar på en egen gren med commit och gröna
+tester. Ägarens klick finns kvar på allt som lämnar maskinen, binder honom
+eller rör pengar.
 
 **Privat projekt. Publicera inget härifrån, forka inte publikt, dela aldrig
 nycklar.** Inget innehåll härifrån får hamna i ett publikt repo.

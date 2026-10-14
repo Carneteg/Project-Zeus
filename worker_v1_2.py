@@ -458,13 +458,8 @@ BOARD_GOAL_TEMPLATES = {
         "Leverera texten som utkast — publicera, posta eller skicka "
         "ingenting. Spara till docs/drafts/{slug}-<dagens datum>.md."
     ),
-    "bygge": (
-        "[TEXTLÄGE] BYGGE för projektet \"{name}\". {instruction}\n\n"
-        "Bygg under products/{slug}/. Bara milstolpe 1: något som GÅR ATT "
-        "KÖRA, standardbibliotek, 2–5 filer, högst EN .md. Kör koden och "
-        "visa att acceptanskriterierna uppfylls. Deploya inte, installera "
-        "inget, skapa inga konton, committa inte."
-    ),
+    # No "bygge" template (B11): a build is started only by the owner with
+    # zeus_bygg_starta from an approved council verdict (057, B7/B8).
     "test": (
         "[TEXTLÄGE] TEST för projektet \"{name}\". {instruction}\n\n"
         "Kör testet, rapportera utfallet rakt — även när det misslyckas. "
