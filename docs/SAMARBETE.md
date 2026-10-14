@@ -451,3 +451,11 @@ Klienttestet hittade ett fel i namngivningen av de tre nya inbäddade vyerna. Ny
 ### 2026-10-14, ChatGPT — B10-klienttest och CI gröna
 
 Klienttestet uppdaterades från det gamla fristående `zeus_rad_starta`-antagandet till `zeus_bestallning_skapa`, inklusive titel, exakt svar, dubbelklick och oklart svar. GitHub Actions för källcommit `bb0cffebf8b1d62c1763fe85fd3f2c94fb2c0a89` är gröna: klient, kontrakt/Sites/databas/worker, växel och migrationer/självtester. Ingen databasmutation eller betalt uppdrag kördes av ChatGPT.
+
+
+### 2026-10-14, ChatGPT — B10 privat Site publicerad
+
+- Senaste GitHub-UI:t från `main`: källcommit `d479cccc036ca718d271eb30ecea82a2fee2dc73`; visningsversion `2026-10-14-b10-delivery`.
+- Site-källan pushades som `2eea9748e1a97a3e295190050ac3218c72331cf0` och deployades privat till Kommandobryggan.
+- Deployment: `appgdep_6acf00ec7b3c81918402dd07ec6cbe7f`, status **succeeded**, URL: https://zeus-kommandobrygga.superisle32.chatgpt.site.
+- Actions för senaste `main` är gröna i alla fyra jobb. Ingen databasändring, migration, worker-körning eller betalt uppdrag utfördes av ChatGPT.
