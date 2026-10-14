@@ -1689,6 +1689,11 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
     finally:
         if lev:
             lev.cleanup()
+        # B12: every task starts with a fresh browser. Best-effort.
+        try:
+            agent.browser_controller.stop_browser()
+        except Exception:
+            pass
         # Whatever happened, ship any deliverables written during the task
         # to the admin. Best-effort; never fails the task.
         try:

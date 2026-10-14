@@ -97,6 +97,9 @@ Underlaget är senaste main d7b2cce samt läskontrollen av Zeus drift kl. 16:05 
 update board_projects set status='dödad', phase='Avvecklat', phase_since=now(), closed_at=coalesce(closed_at,now()), sales_paused=true, pause_reason='Ägarbeslut 2026-10-12: styrelseinitierat projekt passar inte Zeus leveransuppdrag.', next_action='Avslutat av Tobias. Ingen fortsatt aktivitet; kostnadshistorik bevaras.', waiting_on_owner=false where id='81284d89-6393-4caa-99ec-d2c3fe520b57' and status='aktiv' returning id,status,phase,closed_at;
 ```
 
+## G. Genomfört 2026-10-13/14 (Claude)
+- B12: Playwright-felet rättat. Webbläsarverktygen körs i en egen tråd utan asyncio-loop, och ett webbläsarfel blir ett svar till agenten i stället för ett fällt uppdrag. Detaljer i SAMARBETE.
+
 ## F. Tobias förtydligande i Claude-chatten — 2026-10-12, efter v1.2
 
 Tobias svar på Claudes frågor om B1–B12. Där de krockar med tidigare text i detta dokument gäller dessa.

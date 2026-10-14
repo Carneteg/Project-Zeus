@@ -1,3 +1,15 @@
+"""The agent's web browser (Playwright, sync API).
+
+B12: Playwright's sync API refuses to start in a thread with a running
+asyncio loop ("Sync API inside the asyncio loop"), and its objects may only
+be used from the thread that created them. Every Playwright call therefore
+runs in one dedicated thread that never has an event loop, whichever thread
+the agent calls from. Every failure, including a browser that cannot start,
+comes back as {"success": False, ...} so it never fails the whole task; the
+browser is reset and the next call starts a fresh one.
+"""
+import concurrent.futures
+import os
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -18,7 +30,7 @@ def _safe_result(success, **kwargs):
     }
 
 
-def start_browser():
+def _start_browser():
     global _playwright, _context, _page
 
     if _context is not None:
@@ -33,7 +45,7 @@ def start_browser():
 
         _context = _playwright.chromium.launch_persistent_context(
             user_data_dir=str(PROFILE_DIR),
-            headless=False,
+            headless=os.environ.get("ZEUS_BROWSER_HEADLESS", "") == "1",
             viewport={
                 "width": 1400,
                 "height": 900
@@ -57,7 +69,7 @@ def start_browser():
         )
 
 
-def stop_browser():
+def _stop_browser():
     global _playwright, _context, _page
 
     try:
@@ -82,7 +94,7 @@ def get_page():
     global _page
 
     if _context is None:
-        result = start_browser()
+        result = _start_browser()
 
         if not result["success"]:
             raise RuntimeError(
@@ -99,7 +111,7 @@ def get_page():
     return _page
 
 
-def browser_open(url):
+def _browser_open(url):
     page = get_page()
 
     if not url.startswith(
@@ -128,7 +140,7 @@ def browser_open(url):
         )
 
 
-def browser_state():
+def _browser_state():
     page = get_page()
 
     try:
@@ -153,7 +165,7 @@ def browser_state():
         )
 
 
-def browser_links():
+def _browser_links():
     page = get_page()
 
     results = []
@@ -206,7 +218,7 @@ def browser_links():
         )
 
 
-def browser_click(text):
+def _browser_click(text):
     page = get_page()
 
     try:
@@ -249,7 +261,7 @@ def browser_click(text):
         )
 
 
-def browser_fill(label, text):
+def _browser_fill(label, text):
     page = get_page()
 
     candidates = [
@@ -299,7 +311,7 @@ def browser_fill(label, text):
     )
 
 
-def browser_press(key):
+def _browser_press(key):
     page = get_page()
 
     allowed = {
@@ -335,7 +347,7 @@ def browser_press(key):
         )
 
 
-def browser_back():
+def _browser_back():
     page = get_page()
 
     try:
@@ -355,3 +367,74 @@ def browser_back():
             False,
             error=str(e)
         )
+
+
+# ============================================================ the browser thread
+
+CALL_TIMEOUT_S = 60
+_executor = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="zeus-browser")
+_ASYNC_HINT = ("Webbläsaren kunde inte startas här (Playwright Sync API/asyncio). "
+               "Använd fetch_url för att läsa sidan som text.")
+
+
+def _reset():
+    try:
+        _stop_browser()
+    except Exception:
+        pass
+
+
+def _guarded(fn, *args):
+    try:
+        return fn(*args)
+    except Exception as e:
+        _reset()
+        msg = str(e)
+        if "asyncio" in msg or "Sync API" in msg:
+            msg = _ASYNC_HINT
+        return _safe_result(False, error=msg[:500])
+
+
+def _run(fn, *args):
+    future = _executor.submit(_guarded, fn, *args)
+    try:
+        return future.result(timeout=CALL_TIMEOUT_S)
+    except concurrent.futures.TimeoutError:
+        _executor.submit(_reset)
+        return _safe_result(False, error=f"Webbläsaren svarade inte inom {CALL_TIMEOUT_S} s; den startas om.")
+
+
+def start_browser():
+    return _run(_start_browser)
+
+
+def stop_browser():
+    return _run(_stop_browser)
+
+
+def browser_open(url):
+    return _run(_browser_open, url)
+
+
+def browser_state():
+    return _run(_browser_state)
+
+
+def browser_links():
+    return _run(_browser_links)
+
+
+def browser_click(text):
+    return _run(_browser_click, text)
+
+
+def browser_fill(label, text):
+    return _run(_browser_fill, label, text)
+
+
+def browser_press(key):
+    return _run(_browser_press, key)
+
+
+def browser_back():
+    return _run(_browser_back)

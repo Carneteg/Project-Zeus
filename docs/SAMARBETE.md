@@ -416,3 +416,15 @@ Snapshotavstämningen av verkliga driftdata gav 32,4742 kr, exakt lika med board
 - **Väg till drift:** branchen `migration-065` gav 19/19, provkörningen i drift 19/19 (återställd), och därefter körde vi i drift. Kontrollsumman är identisk med branchens, och branchen är borttagen.
 - **Verifierat:** en körning av `zeus_kor_sjalvtester()` i drift gav **alla 21 självtester gröna** för första gången. Natten till 2026-10-14 bör därmed bli första stabila dygnet för grind 0.
 - **Kvar:** knappen Ångra kräver fortfarande 039 (PLAN A1).
+
+### 2026-10-14, Claude — B12: Playwright-felet rättat
+- **Orsak:** `browser_controller.py` startade Playwrights sync-API i den tråd som råkade anropa det. Fanns en körande asyncio-loop i den tråden kom felet "Sync API inside the asyncio loop". Det fällde hela uppdraget, eftersom startfel i `get_page()` inte fångades.
+- **Rättning:**
+  - All Playwright-kod körs nu i en egen tråd (`zeus-browser`) som aldrig har en loop. De publika funktionerna har samma namn och signaturer.
+  - Varje fel, också startfel och tidsgräns (60 s), blir `{"success": False, "error": ...}`. Webbläsaren nollställs då, och det gamla felet ger rådet "använd fetch_url".
+  - Workern stänger webbläsaren efter varje uppdrag.
+  - `ZEUS_BROWSER_HEADLESS=1` ger körning utan fönster; standard är som förut.
+- **Prov:**
+  - `tests/test_browser.py` (5 tester) med en stubb som beter sig som Playwright. Den gamla koden ger exakt det gamla felet i asyncio-testet.
+  - Prov med riktig Playwright 1.56 och Chromium utan fönster i molnmiljön: inifrån `asyncio.run` öppnades en sida, texten lästes och webbläsaren stängdes.
+- **Inget betalt webbuppdrag är kört.** Det kräver Tobias ja.
