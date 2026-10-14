@@ -441,3 +441,8 @@ Snapshotavstämningen av verkliga driftdata gav 32,4742 kr, exakt lika med board
 - Elprisnamnet togs bort från den aktiva projekt- och felkösvyn. Kostnadsfliken och äldre historik är oförändrade.
 - UI-källcommit: `3e4b0e4d259ac7c600a24bc7dcbe1fea4f11b951`; visningsversion: `2026-10-14-b10-delivery`.
 - Lokal kontroll: JavaScript syntaxkontroll och `tests/test_dashboard.mjs` (6 grupper) gröna. Ingen databasmutation, migration eller betalt uppdrag kördes.
+
+
+### 2026-10-14, ChatGPT — B10-kontraktstest korrigerat
+
+Klienttestet hittade ett fel i namngivningen av de tre nya inbäddade vyerna. Ny version använder exakt nycklarna för `zeus_bestallning_status`, `zeus_eskaleringar_oppna` och `zeus_bygg_status`, så kontraktsfilernas sökvägar matchar. Slutlig UI-källcommit: `0bf86575dc5785e6de97b03edfaa8b671ad50341`.
