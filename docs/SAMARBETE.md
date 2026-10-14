@@ -469,3 +469,13 @@ Klienttestet uppdaterades från det gamla fristående `zeus_rad_starta`-antagand
   - README, OPERATIONS, BOARD_OS, ROADMAP och PLAN har en ruta om att de är underordnade uppdraget, och OPERATIONS-taket är rättat till 500 kr.
   - PLAN har avsnittet Leveransmått.
 - **ChatGPT:** Kommandobryggans texter om "styrelsen driver portföljen" och om intäktstrappan som mål bör följa samma linje i B10.
+
+
+### 2026-10-14, ChatGPT — B10 UI städad efter leveransuppdraget
+
+- Tog bort aktivt språk som antydde att styrelsen driver portföljen. Förslag, projektstatus och rapporter beskriver nu Tobias beställning, Zeus utvärdering och leverans.
+- Äldre intäktstrappa/portföljmått är uttryckligen historik och styr inte Zeus. The board är fortsatt separat manuell slutbedömning.
+- GitHub UI-källcommit: `b35f38e1a2043d6df202f716a5070229bc7143db`; version: `2026-10-14-b10-delivery-ui`.
+- Lokal JavaScript-syntaxkontroll är grön. Senaste Actions-körningen är grön i alla fyra jobb.
+- Site-källcommit: `040c661e9020fb371d991cbb3f821a01cacc7b16`; privat deployment succeeded: `appgdep_6acf0490f6408191943278a2edac3d22`.
+- Ingen databasändring, migration, worker-körning eller betalt uppdrag utfördes av ChatGPT.
