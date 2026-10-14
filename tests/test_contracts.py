@@ -82,7 +82,7 @@ CHECKSUMS = {
     "rpc/zeus_routing_satt_forst.response.schema.json": "d28c2d4d9b6104f32b9d8cfaffbe832c4464884fae8d3bdb055319c11ee2cccd",
     "rpc/zeus_save_workspace_secret.args.schema.json": "94741b1c824d6801f67ec7b836e00b0769040014c52e3a3373c5fbf28eb46178",
     "rpc/zeus_save_workspace_secret.response.schema.json": "7dd71eae087a6202520bba3d511477b5337821c6a9027286470a8d43ca7a2755",
-    "sites-access.json": "dbfea33d1ddddf0e9a76267add09583b5a26c6b4d94b7dfd1a9df11fc99caf30",
+    "sites-access.json": "effddf414c769029cbae0cca7966ace173be93b8c632a372e1ddd83df26eeda8",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
     "vaxel/response.schema.json": "36abb4db149f0a01c7a5c8bbaffdd1fadc76434d0d447d407341f26f9c630684",
