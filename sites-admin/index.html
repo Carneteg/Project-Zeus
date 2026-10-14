@@ -227,29 +227,29 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
     <div id="pfProjects"><span class="muted">Laddar…</span></div>
 
     <details style="margin-top:14px" id="pfFunnelWrap">
-      <summary class="muted" style="cursor:pointer">Idétratt — vad som står på tur</summary>
+      <summary class="muted" style="cursor:pointer">Förslag — vad du har lämnat</summary>
       <div id="pfFunnel" style="margin-top:10px"></div>
     </details>
 
     <details class="legacy-history" style="margin-top:8px">
-      <summary class="muted" style="cursor:pointer">Historik · styrelsens träffsäkerhet</summary>
+      <summary class="muted" style="cursor:pointer">Historik · tidigare bedömningar</summary>
       <div id="pfAccuracy" style="margin-top:10px"></div>
     </details>
 
     <details><summary>Lämna en idé</summary><div style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-top:14px">
       <b style="font-size:14px">💢 Kasta in en idé</b>
-      <textarea id="irrText" rows="2" style="margin-top:8px" placeholder="En mening om ett problem du sett själv — vem hade det, vad kostade det dem. Går rakt in i idétratten."></textarea>
+      <textarea id="irrText" rows="2" style="margin-top:8px" placeholder="En mening om ett problem du sett själv — vem hade det, vad kostade det dem. Går in som förslag för din granskning."></textarea>
       <div class="row" style="margin-top:8px; justify-content:space-between; align-items:center; flex-wrap:wrap">
         <span class="muted" style="font-size:12px">Idén sparas som ett förslag. Den startar inte ett projekt.</span>
-        <button id="irrSend" class="primary">Lägg i tratten</button>
+        <button id="irrSend" class="primary">Spara som förslag</button>
       </div>
     </div></details>
 
-    <p class="muted" style="margin-top:12px">Zeus kan föreslå och utreda idéer inom budget. Projekt och byggen startas efter din godkända utvärdering. Budget och externa åtgärder följer dina godkännanderegler.</p>
+    <p class="muted" style="margin-top:12px">Zeus kan utvärdera dina förslag inom budget. Projekt och byggen startas efter din godkända utvärdering. Budget och externa åtgärder följer dina godkännanderegler.</p>
   </div><div class="card" id="card-reports">
     <div class="row" style="justify-content:space-between"><h2>Rapporter &amp; utkast</h2><button id="reportNow" type="button">Skriv leveransrapport nu</button></div>
     <div id="reports"><span class="muted">Laddar…</span></div>
-    <p class="muted" style="margin-top:10px">Allt agenten skriver i docs/ laddas upp hit efter varje uppdrag — styrelsens memon, research och utkast, läsbara var du än är.</p>
+    <p class="muted" style="margin-top:10px">Allt agenten skriver i docs/ laddas upp hit efter varje leveransuppdrag — leveransrapporter, analyser och utkast, läsbara var du än är.</p>
   </div></section><section id="view-costs" class="app-view" data-view="costs" hidden><section class="card"><div class="row" style="justify-content:space-between"><h2>Kostnader</h2><button id="costRefresh">Uppdatera kostnader</button></div><div class="cost-controls"><label for="costMonth">Månad<input id="costMonth" type="month"></label><label for="costMode">Visa<select id="costMode"><option value="tasks">Per uppdrag</option><option value="entries">Alla kostnadsposter</option></select></label><label for="costKind">Typ<select id="costKind"><option value="all">Alla typer</option><option value="ai">AI-anrop</option><option value="legacy">Äldre uppdragskostnad</option><option value="module">Moduler</option><option value="purchase">Köp</option></select></label><label class="cost-zero"><input id="costZero" type="checkbox">Visa även 0-kronorsposter</label></div><p id="costStatus" role="status" aria-live="polite">Välj fliken för att hämta kostnader.</p><div id="costSummary"></div><div id="costBreakdown"></div><h3>Vad kostnaderna gäller</h3><div id="costRows"></div><p class="muted">Beloppen visar det som registrerats i Zeus. Äldre uppdragskostnader är sparade med två decimaler; nya modellanrop med fyra. Reserverat är inte förbrukat. Godkända köp är åtaganden tills de bokförs. Bankbetalningar kontrolleras inte här.</p></section></section><section id="view-operations" class="app-view" data-view="operations" hidden><div class="card" id="card-schedules">
     <h2>Scheman</h2>
     <div data-setting="scheman"><div id="setting-scheman" hidden></div></div><div id="schedules"><span class="muted">Laddar…</span></div>
@@ -1370,9 +1370,9 @@ function daysBetween(a, b) { return Math.floor((b - a) / 86400000); }
 // board's call. We never pretend to grade a free-text goal.
 function trafficLight(p) {
   if (p.status !== "aktiv") return { cls: "muted", dot: "⚪", text: p.phase };
-  if (!p.goal_deadline) return { cls: "muted", dot: "⚪", text: "Inget mål satt — styrelsen ska sätta ett" };
+  if (!p.goal_deadline) return { cls: "muted", dot: "⚪", text: "Inget mål satt — du kan sätta ett" };
   const left = daysBetween(new Date(), new Date(p.goal_deadline + "T23:59:59"));
-  if (left < 0) return { cls: "red", dot: "🔴", text: `Deadline passerad för ${-left} dagar sedan — styrelsen måste döda eller motivera` };
+  if (left < 0) return { cls: "red", dot: "🔴", text: `Deadline passerad för ${-left} dagar sedan — du behöver stoppa eller motivera` };
   if (left <= 7) return { cls: "amber", dot: "🟡", text: `${left} dagar kvar till deadline` };
   return { cls: "green", dot: "🟢", text: `${left} dagar kvar till deadline` };
 }
@@ -1446,11 +1446,11 @@ function renderLadder() {
   const dist = l.distance_sek == null ? null : Number(l.distance_sek);
   const fc = PF.ladderForecast;
   const warn = l.below_since
-    ? `<div style="color:var(--amber); font-size:13px; margin-top:4px">⚠ Under steget sedan ${esc(l.below_since)} — en månad till och trappan går ner ett steg.</div>`
+    ? `<div style="color:var(--amber); font-size:13px; margin-top:4px">⚠ Historiskt mått under steget sedan ${esc(l.below_since)} — en månad till och nivån ändras.</div>`
     : "";
   return `<div style="border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:14px">
     <div class="row" style="justify-content:space-between; align-items:baseline; flex-wrap:wrap">
-      <div><b style="font-size:16px">Intäktstrappan — steg ${step}</b>
+      <div><b style="font-size:16px">Äldre portföljmått — steg ${step}</b>
         <span class="muted" style="font-size:12px">${step === 0 ? "(inget steg nått än)" : l.step_since ? "· sedan " + esc(l.step_since) : ""}</span></div>
       <div class="muted" style="font-size:13px">Verifierad nettovinst denna månad: <b>${kr(net)}</b> <span title="Moms och avgifter dras först när Stripe är inkopplat">(före momsjustering)</span></div>
     </div>
@@ -1458,14 +1458,14 @@ function renderLadder() {
       ${step === 0
         ? "Nästa steg: <b>första verifierade kronan</b> — klockan startar när betalkontot är inkopplat."
         : dist === null || l.next_threshold == null
-          ? "Nästa steg: styrelsen föreslår ett kvartalsmål, du godkänner."
+          ? "Historiskt mål: tidigare portföljmål; visas endast som historik."
           : `Kvar till steg ${l.next_step}: <b>${kr(dist)}</b> (tröskel ${kr(l.next_threshold)}/mån)`}
     </div>
     <div class="muted" style="font-size:13px; margin-top:2px">Låser upp: ${esc(l.unlocks || "—")}</div>
-    ${fc ? `<div class="muted" style="font-size:13px; margin-top:4px">Styrelsens prognos: steg ${fc.target_step}${fc.eta_month ? " till " + esc(fc.eta_month) : ""}${fc.carrying ? " · bärs av " + esc(fc.carrying) : ""}${fc.expected_cost_sek != null ? " · kostnad " + kr(fc.expected_cost_sek) : ""}</div>`
+    ${fc ? `<div class="muted" style="font-size:13px; margin-top:4px">Äldre prognos: steg ${fc.target_step}${fc.eta_month ? " till " + esc(fc.eta_month) : ""}${fc.carrying ? " · bärs av " + esc(fc.carrying) : ""}${fc.expected_cost_sek != null ? " · kostnad " + kr(fc.expected_cost_sek) : ""}</div>`
       : `<div class="muted" style="font-size:13px; margin-top:4px">Ingen prognos lämnad än.</div>`}
     ${warn}
-    <div class="muted" style="font-size:12px; margin-top:6px">Trappan låser upp FÖRSLAG, inte befogenheter. Mandatnivåer och budget ändras bara av dig.</div>
+    <div class="muted" style="font-size:12px; margin-top:6px">Historiken styr inget i Zeus. Mandat och budget ändras bara av dig.</div>
   </div>`;
 }
 
@@ -1482,7 +1482,7 @@ function renderSummary() {
   const pct = cap === null ? 0 : cap > 0 ? Math.min(100, Math.round(100 * used / cap)) : 100;
   const net = vT - cT;
   const slotCap = PF.slotCap || 3;
-  el.innerHTML = `<details class="legacy-history"><summary>Historik · tidigare intäktstrappa</summary>${renderLadder()}</details>` + `
+  el.innerHTML = `<details class="legacy-history"><summary>Historik · äldre portföljmått</summary>${renderLadder()}</details>` + `
     <div class="row" style="gap:18px; flex-wrap:wrap; align-items:flex-start">
       <div><div class="muted" style="font-size:12px">Verifierad intäkt</div><b style="font-size:18px">${kr(vT)}</b>
         <div class="muted" style="font-size:12px">antagen: ${kr(aT)} (räknas inte)</div></div>
