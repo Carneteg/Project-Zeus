@@ -987,11 +987,12 @@ async function deliveryAction(button){
 }
 function renderDeliveryProgress(){
  const d=deliveryData(),orders=d.orders&&!d.orders.error?d.orders.rows:[],escs=d.escalations&&!d.escalations.error?d.escalations.rows:[],builds=d.builds&&!d.builds.error?d.builds.rows:[];
- const council=thinData.zeus_rad_status,activeCouncils=council&&!council.error?council.rows.filter(r=>r.status!=='klar').length:0;
+ const council=thinData.zeus_rad_status,councilRows=council&&!council.error?council.rows:[],activeCouncils=councilRows.filter(r=>r.status!=='klar').length,endedCouncils=councilRows.filter(r=>r.status==='klar').length;
  const budget=typeof PF==='undefined'?null:PF.budget,budgetText=budget&&budget.cap_sek!=null?thinMoney(budget.total_sek)+' av '+thinMoney(budget.cap_sek)+' denna månad · hela Zeus':'Budgetdata saknas.';
- const summary=orders.length?orders.length+' beställning'+(orders.length===1?'':'ar')+' · '+orders.filter(r=>r.status==='levererad').length+' levererade · '+activeCouncils+' råd pågår': 'Inga beställningar ännu.';
- const process='<div class="process-steps" aria-label="Leveransflödet"><span>Beställning</span><span>Skills och ronder</span><span>The board</span><span>Ditt versionsgodkännande</span><span>Bygge och leverans</span></div>';
- $('overviewGates').innerHTML=process+'<p>'+esc(summary)+'</p><p class="muted">The board är separat och manuell. Zeus startar inget bygge utan ditt versionsbundna godkännande och budget.</p><p>'+esc(budgetText)+'</p><a href="#card-delivery">Följ beställningar och leveranser</a>';
+ const councilSummary=!council||council.error?'Rådets status kunde inte hämtas.':councilRows.length?activeCouncils+' pågående råd · '+endedCouncils+' avslutade':'Inga råd startade ännu.';
+ const summary=orders.length?orders.length+' beställning'+(orders.length===1?'':'ar')+' · '+orders.filter(r=>r.status==='levererad').length+' levererade · '+councilSummary:councilSummary+' · Inga beställningar ännu.';
+ const process='<div class="process-steps" aria-label="Leveransflödet"><span>Förslag</span><span>Skills och ronder</span><span>The board</span><span>Ditt versionsgodkännande</span><span>Bygge och leverans</span></div>';
+ $('overviewGates').innerHTML=process+'<p>'+esc(summary)+'</p><p class="muted">The board är separat och manuell. Det äldre fristående rådsflödet är ännu inte anslutet till The board; status och leverans följs här. Zeus startar inget bygge utan ditt versionsbundna godkännande och budget.</p><p>'+esc(budgetText)+'</p><a href="#card-delivery">Följ beställningar och leveranser</a>';
  const host=$('deliveryStatus');if(!host)return;
  let html=orders.map(deliveryCard).join('');if(escs.length)html+='<h3>Öppna eskaleringar</h3>'+escs.map(deliveryEscalationCard).join('');if(builds.length)html+='<h3>Frysta rådsversioner</h3>'+builds.slice(0,10).map(deliveryBuildCard).join('');
  host.innerHTML=html||'<p class="muted">Inga beställningar eller öppna eskaleringar. Lämna ett förslag ovan.</p>';bindDeliveryActions();
