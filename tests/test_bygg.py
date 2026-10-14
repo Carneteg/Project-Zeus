@@ -39,7 +39,12 @@ class TextPolicy(unittest.TestCase):
 
     def test_a_symlink_out_of_docs_is_refused(self):
         (self.root / "products").mkdir()
-        (self.root / "docs" / "smyg").symlink_to(self.root / "products")
+        try:
+            (self.root / "docs" / "smyg").symlink_to(self.root / "products")
+        except OSError:
+            # Windows without developer mode may not create symlinks at all,
+            # and then there is no symlink to escape through.
+            self.skipTest("symlänkar kan inte skapas här")
         self.assertFalse(self.policy("write_file", {"path": "docs/smyg/a.py", "content": "x"})["success"])
 
 

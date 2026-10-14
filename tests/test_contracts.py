@@ -124,7 +124,8 @@ CHECKSUMS = {
 
 
 def sha(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    # Line endings normalised: git on Windows checks the files out with CRLF.
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def load(rel):

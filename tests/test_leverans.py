@@ -29,7 +29,8 @@ class GitRepo(unittest.TestCase):
     """A bare origin and the worker's checkout of main, in a temp dir."""
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        t = Path(self.tmp.name)
+        # resolve(): Windows hands out short 8.3 temp paths (TOBIAS~1).
+        t = Path(self.tmp.name).resolve()
         self.origin = t / "origin.git"
         git(t, "init", "-q", "--bare", "-b", "main", str(self.origin))
         self.repo = t / "project-zeus"
