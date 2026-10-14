@@ -446,3 +446,8 @@ Snapshotavstämningen av verkliga driftdata gav 32,4742 kr, exakt lika med board
 ### 2026-10-14, ChatGPT — B10-kontraktstest korrigerat
 
 Klienttestet hittade ett fel i namngivningen av de tre nya inbäddade vyerna. Ny version använder exakt nycklarna för `zeus_bestallning_status`, `zeus_eskaleringar_oppna` och `zeus_bygg_status`, så kontraktsfilernas sökvägar matchar. Slutlig UI-källcommit: `0bf86575dc5785e6de97b03edfaa8b671ad50341`.
+
+
+### 2026-10-14, ChatGPT — B10-klienttest och CI gröna
+
+Klienttestet uppdaterades från det gamla fristående `zeus_rad_starta`-antagandet till `zeus_bestallning_skapa`, inklusive titel, exakt svar, dubbelklick och oklart svar. GitHub Actions för källcommit `bb0cffebf8b1d62c1763fe85fd3f2c94fb2c0a89` är gröna: klient, kontrakt/Sites/databas/worker, växel och migrationer/självtester. Ingen databasmutation eller betalt uppdrag kördes av ChatGPT.
