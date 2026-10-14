@@ -25,7 +25,9 @@ import os
 import re
 
 
-LOG_DIR = Path("logs")
+# Anchored to this file, not the working directory: a build (B8) runs the
+# agent inside its own worktree, where there is no logs/ directory.
+LOG_DIR = Path(__file__).resolve().parent / "logs"
 LOG_DIR.mkdir(exist_ok=True)
 
 AUDIT_LOG = LOG_DIR / "audit.jsonl"

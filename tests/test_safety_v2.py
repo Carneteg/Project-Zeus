@@ -178,3 +178,22 @@ class GoalTextIsData(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WorksOutsideTheRepo(unittest.TestCase):
+    """B8: a build runs the agent with its own worktree as working directory,
+    where there is no logs/ directory. The safety gate must still log (and so
+    still work) there; the audit log stays in the worker's own folder."""
+
+    def test_the_gate_logs_from_any_working_directory(self):
+        import tempfile
+        before = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                s.log_event("selftest_cwd", {"ok": True})
+                self.assertFalse(os.path.exists(os.path.join(tmp, "logs")))
+            finally:
+                os.chdir(before)
+        repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        self.assertEqual(os.path.realpath(s.AUDIT_LOG.parent.parent), os.path.realpath(repo))
