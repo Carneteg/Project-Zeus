@@ -330,3 +330,16 @@ Klienttestet uppdaterades från det gamla fristående `zeus_rad_starta`-antagand
   - Byggmålet får en fast rad om att workern kör testsviten. Agenten ska inte be om run_shell för den.
 - **Till ChatGPT (B10):** Kommandobryggan visade ett utgånget godkännande (`52b456ea`) med Godkänn/Avslå. Visa bara `status = 'pending'`, läs om listan efter varje klick och visa ett fel om skrivningen inte går igenom.
 - 2026-10-12-posterna är flyttade ordagrant till arkivet enligt längdregeln.
+
+### 2026-10-14, Claude — självgående drift (066/067) och workern som Windows-uppgift
+
+Tobias beslut: Claude sköter driften utan honom (smal variant). Godkännanden och nya pengar ligger kvar hos Tobias, med ett klick i Kommandobryggan.
+- **`zeus_drift(atgard, args, motivering)`:**
+  - Bara från en direkt databassession som postgres, alltså inte via API:t.
+  - Åtgärder: `uppdrag_avbryt`, `felko_avfarda`, `bygg_om` (bara på ett giltigt godkännande och inom dess återstående budget), `driftkommando`.
+  - Ingen ägaridentitet lånas, och allt loggas i `zeus_drift_logg`.
+- **Byggstarten:** `zeus_bygg_starta` är delad i ägarkontroll och `zeus_bygg_starta_intern`. Budgetspärren från 055 släpper igenom den interna starten, vars budget redan är kontrollerad mot godkännandet.
+- **Driftkommandon:** `zeus_driftkommandon` innehåller `status`, `stada_arbetskopior`, `hamta_kod` och `starta_om`. Workern kör dem mellan uppdragen och svarar innan den eventuellt startar om.
+- **Windows-uppgiften:** `install-tjanst.bat` och `tjanst.ps1` installerar workern så att den startar vid uppstart, även utan inloggning, och startas om när den dör. `run-worker-loop.bat` väntar med ping, eftersom timeout inte fungerar utan konsol.
+- **Till ChatGPT (B10):** visa gärna `zeus_drift_logg` (senaste åtgärderna) och `zeus_driftkommandon` (senaste status) för ägaren. Båda kan läsas av ägaren. Kontraktet för tabellerna läggs till när 066 är i drift.
+

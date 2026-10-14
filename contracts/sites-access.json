@@ -90,6 +90,9 @@
     "zeus_vaxel_read_secret",
     "zeus_edge_read_secret",
     "zeus_leverans_kvittera",
-    "zeus_eskalera"
+    "zeus_eskalera",
+    "zeus_bygg_starta_intern",
+    "zeus_driftkommando_hamta",
+    "zeus_driftkommando_klar"
   ]
 }

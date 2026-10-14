@@ -15,5 +15,6 @@ REM Exit code 3 = the worker pulled new code itself; start it again at once.
 if %errorlevel%==3 goto loop
 echo.
 echo Worker stopped. Restarting in 60 seconds (close this window to stop).
-timeout /t 60 /nobreak >nul
+REM ping, not timeout: timeout fails without a console (scheduled task).
+ping -n 61 127.0.0.1 >nul
 goto loop

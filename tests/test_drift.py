@@ -1,0 +1,186 @@
+"""Migration 066: Claude queues drift commands from a fixed list and the
+worker runs them between tasks: status, tidy the build worktrees, fetch
+code now, restart. Every command is answered before anything that may end
+the process, an unknown one is refused, and the status never carries a
+secret."""
+import os
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_board_os as base  # stubs the desktop modules and loads the worker
+
+worker, FakeDB, Res = base.worker, base.FakeDB, base.Res
+
+
+class DriftDB(FakeDB):
+    def __init__(self, kommandon):
+        super().__init__()
+        self.queue = [{"id": f"k{i}", "kommando": k} for i, k in enumerate(kommandon)]
+        self.answers = []
+
+    def rpc(self, name, args):
+        if name == "zeus_driftkommando_hamta":
+            rows = [self.queue.pop(0)] if self.queue else []
+            return types.SimpleNamespace(execute=lambda: Res(rows))
+        if name == "zeus_driftkommando_klar":
+            self.answers.append(args)
+            return types.SimpleNamespace(execute=lambda: Res(None))
+        return super().rpc(name, args)
+
+
+class Commands(unittest.TestCase):
+    def setUp(self):
+        self.saved = (worker.drift_status, worker.drift_stada, worker.restart_worker,
+                      worker.check_code_update, worker.log_db_event)
+        worker.log_db_event = lambda *a, **k: None
+
+    def tearDown(self):
+        (worker.drift_status, worker.drift_stada, worker.restart_worker,
+         worker.check_code_update, worker.log_db_event) = self.saved
+
+    def test_status_and_tidy_are_answered(self):
+        worker.drift_status = lambda c, w: {"version": "abc"}
+        worker.drift_stada = lambda c, w: {"borttagna": ["f94955fc"], "kvar": []}
+        db = DriftDB(["status", "stada_arbetskopior"])
+        worker.handle_drift_commands(db, "w1")
+        self.assertEqual([(a["p_id"], a["p_ok"]) for a in db.answers], [("k0", True), ("k1", True)])
+        self.assertEqual(db.answers[1]["p_resultat"]["borttagna"], ["f94955fc"])
+
+    def test_an_unknown_command_is_refused(self):
+        db = DriftDB(["kor_skal"])
+        worker.handle_drift_commands(db, "w1")
+        self.assertEqual((db.answers[0]["p_ok"], db.answers[0]["p_resultat"]["fel"]), (False, "okänt kommando"))
+
+    def test_restart_is_answered_before_the_process_ends(self):
+        order = []
+        db = DriftDB(["starta_om", "status"])
+
+        def restart(client, worker_id, orsak):
+            order.append(("restart", len(db.answers)))
+            raise SystemExit(3)
+        worker.restart_worker = restart
+        with self.assertRaises(SystemExit) as cm:
+            worker.handle_drift_commands(db, "w1")
+        self.assertEqual(cm.exception.code, 3)
+        self.assertEqual(order, [("restart", 1)])
+        self.assertEqual(len(db.queue), 1)  # the next command waits for the new process
+
+    def test_fetch_code_checks_at_once(self):
+        calls = []
+        worker.check_code_update = lambda c, w: calls.append(worker._last_update_check)
+        worker._last_update_check = 12345.0
+        db = DriftDB(["hamta_kod"])
+        worker.handle_drift_commands(db, "w1")
+        self.assertEqual(calls, [0.0])
+        self.assertTrue(db.answers[0]["p_ok"])
+
+    def test_a_failing_command_is_an_answer_without_secrets(self):
+        def boom(c, w):
+            raise RuntimeError("fatal: https://user:hemlig@github.com/x")
+        worker.drift_stada = boom
+        db = DriftDB(["stada_arbetskopior"])
+        worker.handle_drift_commands(db, "w1")
+        self.assertFalse(db.answers[0]["p_ok"])
+        self.assertNotIn("hemlig", db.answers[0]["p_resultat"]["fel"])
+
+    def test_no_database_support_yet_is_quiet(self):
+        class Old(FakeDB):
+            def rpc(self, name, args):
+                raise RuntimeError("function zeus_driftkommando_hamta does not exist")
+        worker.handle_drift_commands(Old(), "w1")  # no exception
+
+
+class StatusAndTidy(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        t = Path(self.tmp.name).resolve()
+        self.bygg = t / "zeus-bygg"
+        (self.bygg / "aaaaaaaa").mkdir(parents=True)
+        (self.bygg / "bbbbbbbb").mkdir()
+        self.saved = worker._byggmapp, worker.KONSOL_LOGG, worker._git_ut
+        worker._byggmapp = lambda: self.bygg
+        worker._git_ut = lambda *a: ""
+        worker.KONSOL_LOGG = t / "worker-konsol.log"
+        worker.KONSOL_LOGG.write_text(
+            "rad 1\nfatal: https://tobias:ghp_hemligt123@github.com/x\nnyckel sk-ant-abcdefghijklmnop\n",
+            encoding="utf-8")
+
+    def tearDown(self):
+        worker._byggmapp, worker.KONSOL_LOGG, worker._git_ut = self.saved
+        self.tmp.cleanup()
+
+    def test_status_lists_worktrees_and_redacts_the_console(self):
+        st = worker.drift_status(FakeDB(), "w1")
+        self.assertEqual(st["arbetskopior"], ["aaaaaaaa", "bbbbbbbb"])
+        self.assertEqual(st["pid"], os.getpid())
+        konsol = "\n".join(st["konsol"])
+        self.assertIn("rad 1", konsol)
+        self.assertNotIn("ghp_hemligt123", konsol)
+        self.assertNotIn("abcdefghijklmnop", konsol)
+
+    def test_tidy_keeps_the_active_build_only(self):
+        db = FakeDB()
+        db.rows["agent_tasks"] = [
+            {"id": "aaaaaaaa-1111", "status": "running", "claimed_by": "w1"},
+            {"id": "bbbbbbbb-2222", "status": "cancelled", "claimed_by": "w1"},
+        ]
+        saved = worker.leverans.Leverans
+        worker.leverans.Leverans = lambda root, name: types.SimpleNamespace(cleanup=lambda: None)
+        try:
+            out = worker.drift_stada(db, "w1")
+        finally:
+            worker.leverans.Leverans = saved
+        self.assertEqual(out, {"borttagna": ["bbbbbbbb"], "kvar": ["aaaaaaaa"]})
+        self.assertTrue((self.bygg / "aaaaaaaa").exists())
+        self.assertFalse((self.bygg / "bbbbbbbb").exists())
+
+
+class OnlyTheFixedList(unittest.TestCase):
+    def test_the_worker_and_the_database_share_one_list(self):
+        sql = (Path(worker.__file__).with_name("supabase") / "migrations" / "066_drift.sql").read_text(encoding="utf-8")
+        for k in worker.DRIFT_KOMMANDON:
+            self.assertIn(f"'{k}'", sql)
+        self.assertEqual(len(worker.DRIFT_KOMMANDON), 4)
+
+
+class WindowsTask(unittest.TestCase):
+    """install-tjanst.bat: the worker starts at boot (before login) and is
+    restarted when it dies; never two; no password in any file."""
+    ROOT = Path(worker.__file__).resolve().parent
+
+    def text(self, name):
+        return (self.ROOT / name).read_text(encoding="utf-8-sig")
+
+    def test_the_task_starts_at_boot_and_restarts(self):
+        ps = self.text("tjanst.ps1")
+        for needle in ("-AtStartup", "-AtLogOn", "-RepetitionInterval (New-TimeSpan -Minutes 5)",
+                       "-MultipleInstances IgnoreNew", "-RestartCount 999",
+                       "-ExecutionTimeLimit ([TimeSpan]::Zero)", "run-worker-loop.bat",
+                       "logs\\worker-konsol.log", "Get-Credential", "-Verb RunAs"):
+            self.assertIn(needle, ps)
+
+    def test_no_password_is_written_anywhere(self):
+        ps = self.text("tjanst.ps1")
+        self.assertNotRegex(ps, r"(Set-Content|Out-File|Add-Content|>>?)[^\n]*Password")
+        self.assertNotIn("ConvertFrom-SecureString", ps)
+        self.assertIn("$cred = $null", ps)
+
+    def test_the_bat_files_call_the_script(self):
+        self.assertIn("tjanst.ps1", self.text("install-tjanst.bat"))
+        self.assertIn("-Avinstallera", self.text("uninstall-tjanst.bat"))
+
+    def test_the_loop_waits_without_a_console(self):
+        loop = self.text("run-worker-loop.bat")
+        self.assertIn("ping -n 61 127.0.0.1", loop)
+        self.assertNotIn("timeout /t", loop)
+
+    def test_powershell_reads_swedish_correctly(self):
+        self.assertTrue((self.ROOT / "tjanst.ps1").read_bytes().startswith(b"\xef\xbb\xbf"))
+
+
+if __name__ == "__main__":
+    unittest.main()

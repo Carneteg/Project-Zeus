@@ -28,6 +28,7 @@ import json
 import os
 import hashlib
 import random
+import re
 import sys
 import threading
 import time
@@ -1845,6 +1846,142 @@ def check_code_update(client, worker_id):
     os.execv(sys.executable, [sys.executable, str(root / "worker_v1_2.py")])
 
 
+# Drift (migration 066): Claude queues a command from a fixed list and the
+# worker runs it between tasks. Never a shell command, a URL or code from
+# the database: only these four.
+DRIFT_KOMMANDON = ("starta_om", "hamta_kod", "stada_arbetskopior", "status")
+KONSOL_LOGG = Path(__file__).with_name("logs") / "worker-konsol.log"
+AKTIVA_STATUSAR = ("claimed", "running", "waiting_approval")
+_started_at = time.monotonic()
+_HEMLIGT = (
+    (re.compile(r"(https?://)[^/\s@]+@"), r"\1***@"),
+    (re.compile(r"\b(sk|pk|rk)[-_][A-Za-z0-9_-]{8,}"), "***"),
+    (re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_.-]+"), "***"),
+)
+
+
+def _redigera(rad):
+    for monster, ersatt in _HEMLIGT:
+        rad = monster.sub(ersatt, rad)
+    return rad
+
+
+def _git_ut(*args):
+    import subprocess
+    try:
+        return subprocess.run(
+            ["git", *args], cwd=str(Path(__file__).resolve().parent),
+            capture_output=True, text=True, encoding="utf-8", timeout=30,
+            env=dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="Never"),
+        ).stdout.strip()
+    except Exception:
+        return ""
+
+
+def _byggmapp():
+    return Path(__file__).resolve().parent.parent / "zeus-bygg"
+
+
+def drift_status(client, worker_id):
+    """What Claude needs to see without Tobias at the PC. Names and counts
+    only: never a key value, and console lines are redacted."""
+    bygg = _byggmapp()
+    konsol = []
+    try:
+        if KONSOL_LOGG.exists():
+            text = KONSOL_LOGG.read_text(encoding="utf-8", errors="replace")
+            konsol = [_redigera(r)[:300] for r in text.splitlines()[-60:]]
+    except Exception:
+        pass
+    andrade = _git_ut("status", "--porcelain", "--untracked-files=no")
+    return {
+        "version": _git_ut("rev-parse", "--short", "HEAD"),
+        "pid": os.getpid(),
+        "python": sys.version.split()[0],
+        "plattform": sys.platform,
+        "drifttid_s": int(time.monotonic() - _started_at),
+        "write_allowlist": list(get_write_allowlist()),
+        "andrade_filer": len(andrade.splitlines()) if andrade else 0,
+        "arbetskopior": sorted(d.name for d in bygg.iterdir() if d.is_dir()) if bygg.is_dir() else [],
+        "konsol": konsol,
+    }
+
+
+def drift_stada(client, worker_id):
+    """Remove build worktrees that belong to no active task of this worker."""
+    import shutil
+    rows = (client.table("agent_tasks").select("id, status")
+            .eq("claimed_by", worker_id).execute()).data or []
+    aktiva = [str(r["id"]) for r in rows if r.get("status") in AKTIVA_STATUSAR]
+    root = Path(__file__).resolve().parent
+    bygg = _byggmapp()
+    borttagna, kvar = [], []
+    if bygg.is_dir():
+        for d in sorted(bygg.iterdir()):
+            if not d.is_dir():
+                continue
+            if any(t.startswith(d.name) for t in aktiva):
+                kvar.append(d.name)
+                continue
+            leverans.Leverans(root, d.name).cleanup()
+            if d.exists() and d.resolve().parent == bygg.resolve():
+                shutil.rmtree(d, ignore_errors=True)
+            borttagna.append(d.name)
+    _git_ut("worktree", "prune")
+    return {"borttagna": borttagna, "kvar": kvar}
+
+
+def restart_worker(client, worker_id, orsak):
+    """Restart through the .bat loop (exit code 3), like a code update."""
+    release_lock(client, worker_id)
+    log_db_event(client, "worker_stopped", {"orsak": orsak}, worker_id=worker_id)
+    if os.environ.get("ZEUS_LOOP") == "1":
+        sys.exit(3)
+    os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve().parent / "worker_v1_2.py")])
+
+
+def handle_drift_commands(client, worker_id):
+    """Run queued drift commands. Each one is answered before anything that
+    may end this process, so a restart is never run twice."""
+    global _last_update_check
+    for _ in range(5):
+        try:
+            rows = client.rpc("zeus_driftkommando_hamta", {"p_worker_id": worker_id}).execute().data or []
+        except Exception:
+            return  # 066 not deployed yet, or the network hiccups
+        if not rows:
+            return
+        cmd = rows[0]
+        kommando = cmd.get("kommando")
+
+        def svara(ok, resultat):
+            try:
+                client.rpc("zeus_driftkommando_klar", {
+                    "p_id": cmd["id"], "p_ok": ok, "p_resultat": resultat}).execute()
+            except Exception as e:
+                print(f"[warn] driftkommandots svar kom inte fram: {e}")
+
+        print(f"Driftkommando: {kommando}")
+        try:
+            if kommando == "status":
+                svara(True, drift_status(client, worker_id))
+            elif kommando == "stada_arbetskopior":
+                svara(True, drift_stada(client, worker_id))
+            elif kommando == "hamta_kod":
+                svara(True, {"version_fore": _git_ut("rev-parse", "--short", "HEAD")})
+                _last_update_check = 0.0
+                check_code_update(client, worker_id)
+            elif kommando == "starta_om":
+                svara(True, {"pid": os.getpid()})
+                restart_worker(client, worker_id, "driftkommando")
+            else:
+                svara(False, {"fel": "okänt kommando"})
+        except SystemExit:
+            raise
+        except Exception as e:
+            svara(False, {"fel": _redigera(str(e))[:500]})
+
+
 _instance_lock = None
 
 
@@ -1928,6 +2065,7 @@ def main():
                     worker_id=worker_id
                 )
 
+            handle_drift_commands(client, worker_id)
             check_code_update(client, worker_id)
             try:
                 task = claim_next_task(client, worker_id)

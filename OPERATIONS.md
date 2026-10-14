@@ -36,10 +36,22 @@ databas, hosting — sköter Claude från molnet.
    - `STRIPE_KEY_REFRAIM_MAIN` — läsnyckeln för Refraim (se `docs/BOARD_OS.md`)
 3. **Varje gång du vill att agenten ska arbeta:** dubbelklicka `start-worker.bat`.
 
-**Hands-off:** dubbelklicka `install-autostart.bat` en gång. Då startar workern
-av sig själv vid varje inloggning, hämtar ny kod själv och startar om sig själv
-om den stannar (ångra med `uninstall-autostart.bat`). Datorn måste vara på och
-inloggad.
+**Hands-off (rekommenderas):** dubbelklicka `install-tjanst.bat` en gång.
+- Windows frågar om administratörsbehörighet och ditt Windows-lösenord, i sin egen dialog. Lösenordet lagras bara av Aktivitetsschemaläggaren.
+- Därefter körs workern som uppgiften "Project Zeus worker". Den startar när datorn startar, även innan någon loggat in.
+- Den startas om när den dör: loopen efter 60 s, uppgiften efter 1 minut, och en vakt var 5:e minut. Det blir aldrig två (IgnoreNew + `worker.lock`).
+- Konsolutskriften hamnar i `logs/worker-konsol.log`.
+- Ångra med `uninstall-tjanst.bat`.
+- Den ersätter `install-autostart.bat`, som bara gällde vid inloggning. Datorn måste vara på och vaken.
+
+**Självgående drift (migration 066):** Claude sköter driften utan att du behöver agera.
+- Claude anropar `zeus_drift(...)` direkt i databasen och kan:
+  - avbryta uppdrag;
+  - avfärda uppdrag i felkön;
+  - köra om ett bygge du redan har godkänt, inom godkännandets återstående budget;
+  - skicka driftkommandon till workern: `status`, `stada_arbetskopior`, `hamta_kod`, `starta_om`.
+- Allt loggas i `zeus_drift_logg`.
+- Godkännanden och nya pengar är fortfarande ditt klick i Kommandobryggan. Claude kan inte godkänna, ändra budget eller svara på ett godkännande.
 
 När workern startar skriver den vilken `.env` den läste och vilka variabel*namn*
 filen innehöll (aldrig värden), sin kodversion och raden `Förmågor: …`. Saknas
