@@ -762,7 +762,7 @@ async function startProposal(){
    if(error||!schemaCheck(RPC_SCHEMAS['zeus_bestallning_skapa.response.schema'],data))throw new Error();
    if($('goal').value.trim()===goal)$('goal').value='';if($('proposalTitle').value.trim()===title)$('proposalTitle').value='';
    reviewSelection.clear();
-   $('proposalMessage').textContent='Beställningen är skapad. Rådets utvärdering pågår; inget bygge har startats.';
+   $('proposalMessage').textContent='Inget bygge har startats. Beställningen är skapad och rådets utvärdering pågår.';
    await refreshDelivery(generation);
    if(generation!==thinGeneration)return;
    renderReviewSkills();renderProposalCouncils();renderDeliveryProgress();
