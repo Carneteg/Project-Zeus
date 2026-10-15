@@ -1244,6 +1244,14 @@ $("sendlink").onclick = async () => {
 $("signout").onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
 let refreshTimer = null, liveTimer = null, refreshing = false, liveRefreshing = false, bootGeneration = 0;
+// Only a real sign-in, sign-out or account change restarts the page. A token
+// refresh, or the same user signing in again when the tab regains focus, must
+// not hide the app, close forms or show the login (2026-10-15).
+let accessRetries = 0, bootedUserId = null;
+function authEventNeedsBoot(event, session) {
+  if (event === "SIGNED_OUT" || event === "USER_UPDATED") return true;
+  return event === "SIGNED_IN" && (session?.user?.id || null) !== bootedUserId;
+}
 async function boot() {
   const generation = ++bootGeneration;
   clearInterval(refreshTimer); clearInterval(liveTimer);
@@ -1256,12 +1264,22 @@ async function boot() {
   if (!session) { closeDetail();closeDialog("reportModal");closeDialog("boardModal"); resetKeys(); resetThin(); return; }
   const access = await sb.rpc("is_admin");
   if (generation !== bootGeneration) return;
-  if (access.error || access.data !== true) {
+  if (access.error) {
+    // A network hiccup is not a logout (2026-10-15): keep the session and retry.
+    $("login").classList.add("hidden");
+    $("syncStatus").textContent = "Kunde inte kontrollera åtkomst – försöker igen";
+    if (accessRetries++ < 6) setTimeout(() => { if (generation === bootGeneration) boot(); }, 5000);
+    return;
+  }
+  accessRetries = 0;
+  if (access.data !== true) {
+    bootedUserId = null;
     closeDetail(); resetKeys(); resetThin();
     $("login").classList.remove("hidden");
     $("loginmsg").textContent = "Kontot saknar administratörsåtkomst till Zeus.";
     return;
   }
+  bootedUserId = session.user.id;
   $("app").classList.remove("hidden");
   $("password").value = "";
   await refreshAll();
@@ -2355,7 +2373,7 @@ function closeDetail() {
 $("detailClose").onclick = closeDetail;
 $("detail").onclick = (e) => { if (e.target === $("detail")) closeDetail(); };
 
-sb.auth.onAuthStateChange(() => setTimeout(boot, 0));
+sb.auth.onAuthStateChange((event, session) => { if (authEventNeedsBoot(event, session)) setTimeout(boot, 0); });
 boot();
 // ---------- Focused navigation ----------
 const VIEW_LABELS={overview:'Översikt',tasks:'Uppdrag',projects:'Projekt',costs:'Kostnader',operations:'Drift',settings:'Inställningar'};
@@ -2379,7 +2397,7 @@ document.addEventListener('click',e=>{const a=e.target.closest?.('a[href^="#"]')
 showView(location.hash);
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-15-delivery-form";
+const SITE_BUILD = "2026-10-15-session";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;

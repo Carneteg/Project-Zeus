@@ -118,6 +118,17 @@ async function main(){
  a.node('deliveryStatus').dataset.editing=String(Date.now()-700000);a.run("thinData.zeus_bestallning_status={rows:[order],error:null};renderDeliveryProgress()");assert(!a.node('deliveryStatus').innerHTML.includes('Ändrad'));
  assert(html.includes('kan inte återupptas'));
  console.log('PASS the delivery form survives the 5-second refresh while the owner edits, and stopping says it is permanent');
+ // 2026-10-15: token refreshes restarted the page and a failed is_admin showed the login.
+ const authSrc=html.slice(html.indexOf('let accessRetries = 0, bootedUserId = null;'),html.indexOf('async function boot() {'));
+ const authCtx={};vm.createContext(authCtx);vm.runInContext(authSrc+';this.needs=authEventNeedsBoot;this.setUser=u=>{bootedUserId=u;};',authCtx);
+ assert.equal(authCtx.needs('TOKEN_REFRESHED',{user:{id:'u1'}}),false);assert.equal(authCtx.needs('INITIAL_SESSION',{user:{id:'u1'}}),false);
+ assert.equal(authCtx.needs('SIGNED_IN',{user:{id:'u1'}}),true);authCtx.setUser('u1');assert.equal(authCtx.needs('SIGNED_IN',{user:{id:'u1'}}),false);
+ assert.equal(authCtx.needs('SIGNED_OUT',null),true);assert(html.includes('if (authEventNeedsBoot(event, session)) setTimeout(boot, 0);'));
+ const bootSrc=html.slice(html.indexOf('async function boot() {'),html.indexOf('refreshTimer = setInterval'));
+ const errBranch=bootSrc.slice(bootSrc.indexOf('if (access.error) {'),bootSrc.indexOf('accessRetries = 0;'));
+ assert(errBranch.includes('$("login").classList.add("hidden")'));assert(!errBranch.includes('classList.remove("hidden")'));assert(errBranch.includes('setTimeout('));
+ assert(bootSrc.includes('if (access.data !== true) {'));
+ console.log('PASS token refresh and same-user sign-in do not restart the page, and a failed access check retries instead of showing the login');
  // Skills catalog is read-only, complete, escaped and distinct from The board.
  const skill={id:'expert-one',namn:'<img onerror=bad>',roll:'expert',beskrivning:'Analysis <script>bad</script>',aktiv:true,tillatna_arbetsytor:['zeus']};
  const judge={...skill,id:'domaren',namn:'Domaren',roll:'domare',beskrivning:'Council summary'};

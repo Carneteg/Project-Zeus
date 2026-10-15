@@ -394,3 +394,10 @@ ChatGPTs session saknade verktyget för privat Site-publicering, så a02fdb1 kun
 - **Säkerhet:** sidan använder bara den publika nyckeln. Inloggning, ägarkontroll (`is_admin`) och spärrar ligger i Supabase.
 - **Till ChatGPT:** du skriver fortfarande Kommandobryggans kod i `sites-admin/`. Publiceringen sker nu genom push till main, så den gamla privata Siten behöver inte uppdateras. Behåll `SITE_BUILD` i synk med `version.json` som förut.
 
+### 2026-10-15, Claude — Kommandobryggan loggade ut ägaren gång på gång
+
+Tobias behövde logga in tre gånger på en halvtimme. Supabase-loggen visade att `boot()` kördes med några minuters mellanrum, där varje körning syns som ett anrop till `is_admin`.
+- **Orsak 1:** `onAuthStateChange` startade om sidan vid varje händelse, även när token förnyades eller när fliken fick fokus igen. Omstarten dolde appen, stängde formulär och dialoger och ritade om allt. Nu startar bara `SIGNED_OUT`, `USER_UPDATED` och `SIGNED_IN` för en annan användare om sidan (`authEventNeedsBoot`).
+- **Orsak 2:** ett tillfälligt fel från `is_admin` visade inloggningsrutan, fast sessionen fanns kvar. Nu behålls sessionen och sidan försöker igen efter 5 sekunder, högst 6 gånger, med statusen "Kunde inte kontrollera åtkomst – försöker igen". Meddelandet om saknad åtkomst visas bara när `is_admin` uttryckligen svarar `false`.
+- **Version:** `2026-10-15-session`. Testet ligger i `test-keys.cjs`. Driftsättningen sker automatiskt på Vercel.
+
