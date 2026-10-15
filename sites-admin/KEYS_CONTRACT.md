@@ -1,6 +1,6 @@
 # Ersatt av contracts/ enligt spec v4
 
-Detta äldre förslag är endast överlämningsunderlag, inte ett gällande kontrakt. Claude Code äger SQL-migrationer och JSON-scheman i contracts/. ChatGPT anpassar Sites mot dem när de finns. Första versionen gäller enbart zeus/elpris. Inga RPC-namn, flerarbetsytetilldelningar eller leverantörslistor nedan ska implementeras som krav utan Claudes kanoniska kontrakt.
+Detta äldre förslag är endast överlämningsunderlag, inte ett gällande kontrakt. Claude Code äger SQL-migrationer och JSON-scheman i contracts/. ChatGPT anpassar Sites mot dem när de finns. Första versionen gäller enbart zeus. Inga RPC-namn, flerarbetsytetilldelningar eller leverantörslistor nedan ska implementeras som krav utan Claudes kanoniska kontrakt.
 
 ---
 

@@ -12,7 +12,7 @@ function setup({state=clone(fixture),versions=version,rpc,invoke,insertResult,ta
  const nodes=new Map(),calls=[],tables=[],functionCalls=[];
  function node(id){if(!nodes.has(id))nodes.set(id,{id,value:'',disabled:false,innerHTML:'',textContent:'',dataset:{},classList:{toggle(){},add(){},remove(){}},querySelectorAll(sel){return id==='keyWorkspaces'?inputs:[];}});return nodes.get(id);}
  node('keyProvider').value='anthropic';node('keyLabel').value='test';
- const ws={id:wid,slug:'zeus',name:'Zeus',purpose:'Elpris',phase:'test',mandate:'forslag',status:'aktiv',monthly_budget_sek:0,tillatna_leverantorer:['anthropic','gemini_vertex_eu'],vaxel_pa:true};
+ const ws={id:wid,slug:'zeus',name:'Zeus',purpose:'Board OS',phase:'test',mandate:'forslag',status:'aktiv',monthly_budget_sek:0,tillatna_leverantorer:['anthropic','gemini_vertex_eu'],vaxel_pa:true};
  const ctx={$:node,document:{getElementById:node,querySelectorAll:()=>[],addEventListener(){}},confirm:()=>true,ZEUS_WORKSPACE_ID:null,
  esc:s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),crypto:{randomUUID:()=>kid},zeusWorkspaceId:async()=>wid,Date,URL,
  sb:{functions:{invoke:async(name,args)=>{functionCalls.push([name,clone(args)]);return invoke?invoke(name,args):{data:{contract_version:2,kontrollerade:1,resultat:[{secret_id:kid,provider:'anthropic',status:'fungerar'}]},error:null};}},rpc:async(name,args)=>{calls.push([name,clone(args||{})]);if(rpc){const result=await rpc(name,args);if(result!==undefined)return result;}return {data:name==='zeus_contract_version'?versions:name==='zeus_key_ui_state'?state:{saved:true},error:null};},from:table=>{
@@ -174,10 +174,10 @@ async function main(){
  console.log('PASS static DOM references');
  const recentSource=source.split('// ---------- Compact recent results ----------')[1].split('// ---------- End compact recent results ----------')[0];
  const recent={esc:a.ctx.esc};vm.createContext(recent);vm.runInContext(recentSource,recent);
- const longGoal='[TEXTLÄGE] RESEARCH för projektet "Elprisjämförelse". '+('Lång instruktion. '.repeat(100));
+ const longGoal='[TEXTLÄGE] RESEARCH för projektet "Bolånejämförelse". '+('Lång instruktion. '.repeat(100));
  recent.task={id:kid,goal:longGoal,status:'completed',result:'Research klar <script>bad</script> '+('Detaljer '.repeat(100))};
  const resultHtml=vm.runInContext('renderRecentResults([task])',recent);
- assert(resultHtml.includes('Elprisjämförelse · Research'));assert(resultHtml.includes('Klart'));assert(!resultHtml.includes('<script>'));assert(resultHtml.includes('Visa detaljer'));assert(!resultHtml.includes(' open'));
+ assert(resultHtml.includes('Bolånejämförelse · Research'));assert(resultHtml.includes('Klart'));assert(!resultHtml.includes('<script>'));assert(resultHtml.includes('Visa detaljer'));assert(!resultHtml.includes(' open'));
  assert(resultHtml.indexOf('Lång instruktion')>resultHtml.indexOf('<details'));
  assert(vm.runInContext('renderRecentResults([task],new Set([task.id]))',recent).includes(' open'));
  recent.task.status='failed';assert(vm.runInContext('renderRecentResults([task])',recent).includes('Misslyckat'));

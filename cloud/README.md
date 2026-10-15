@@ -11,7 +11,7 @@ ny granskning och Tobias måste besluta takeover.
 |---|---|
 | B1 | Använder workerns `start_heartbeat_thread` och 042-hjärtslaget. Ett tappat lås avbryter uppdraget. Tråden stoppas innan `release_lock` i `finally`, även vid tom kö, avstängd worker och undantag. |
 | B2 | Checkpoint har eget felblock. `cloud_checkpoint_failed` syns i Kommandobryggans händelser; ett klart uppdrag skrivs aldrig om. Workerns statusskrivningar är bundna till `owner=wid`, även för gamla uppdragsmallar. |
-| B3 | Bara `docs/cloud/KONTEXT.md` (max 8 000 tecken) läggs till målet. SAMARBETE och LESSONS läses inte av runtime. Filläsning/skrift begränsas till zeus/elpris och delad kod/kontrakt; inga andra projektdokument. Shell är avstängt. |
+| B3 | Bara `docs/cloud/KONTEXT.md` (max 8 000 tecken) läggs till målet. SAMARBETE och LESSONS läses inte av runtime. Filskrift begränsas till `docs/cloud/`, läsning till den och delad kod/kontrakt; inga andra projektdokument. Shell är avstängt. |
 | V1 | Aktiv PC kontrolleras före molnregistrering. En senare krock i databasens atomiska claim loggas som `cloud_blocked_other_executor` och ger exit 0. Molnets gamla heartbeat gör inte att PC:n spärras i två minuter efter avslut. |
 | V2 | Konflikten markeras på raden med `konflikt_at`/`konflikt` enligt 047 och loggas som `cloud_checkpoint_conflict` med hash och `requires_owner`. GitHubs fil behålls och andra filer återställs. Konfliktens gamla checkpoint skrivs inte över. |
 | V3 | Endast filer ändrade under uppdraget sparas. Gränserna moln.checkpoint_fil_max_kb, moln.checkpoint_totalt_max_kb och 1 000 filer gäller uppdragets nya checkpoint. Oförändrat innehåll hashas som ström; hela produkten har inget sådant tak. Sparade checkpoints hämtas med sidindelning. |

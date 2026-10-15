@@ -28,7 +28,6 @@ nycklar.** Inget innehåll härifrån får hamna i ett publikt repo.
 | `browser_controller.py` | Persistent Chromium (Playwright), text-/etikettbaserad interaktion |
 | `sites-admin/index.html` | Kommandobryggan i ChatGPT Sites, ägarens adminyta: portfölj, beslutskö, cockpit, rapporter, scheman, godkännanden |
 | `admin/index.html` | Den gamla Vercel-adminen, samma funktioner. Låses när Kommandobryggan klarar allt |
-| `products/elprisjamforelse/` | Projekt 1: elprisdata, kalkylator, granskad AI-text och sajtbygge (publicerar inget) |
 | `docs/SAMARBETE.md` | Vem gör vad (ägaren, ChatGPT, Claude, Board OS), reglerna och passloggen |
 | `ship/` | Enda publika ytan (eget Vercel-projekt). `products/` serveras aldrig |
 | `supabase/migrations/` | Hela kontrollplanet som SQL — taken och spärrarna bor här, inte i Python |

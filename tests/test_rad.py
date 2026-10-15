@@ -25,7 +25,7 @@ def skill(id_, namn, roll, text):
 class Council(unittest.TestCase):
     def setUp(self):
         self.db = FakeDB()
-        self.db.rows["zeus_rad"] = [{"id": "r1", "fraga": "Ska vi bygga elprisappen?", "mapp": MAPP,
+        self.db.rows["zeus_rad"] = [{"id": "r1", "fraga": "Ska vi bygga bolåneappen?", "mapp": MAPP,
                                      "skills": ["startup", "erbjudande"]}]
         self.db.rows["zeus_rad_skills"] = [
             skill("startup", "AI startup team", "expert", "Du är ett startup-team."),
@@ -50,7 +50,7 @@ class Council(unittest.TestCase):
         task = {"id": "e1", "rad_id": "r1", "rad_roll": "expert", "rad_skill": "startup"}
         goal, _ = worker.prepare_rad_task(self.db, task, self.root)
         self.assertIn("Du är ett startup-team.", goal)
-        self.assertIn("Ska vi bygga elprisappen?", goal)
+        self.assertIn("Ska vi bygga bolåneappen?", goal)
         self.assertIn(f"{MAPP}/startup.md", goal)
         self.assertNotIn("EXPERTERNAS SLUTSATSER", goal)
         self.assertIn("ALLTID ägarens beslut", goal)
@@ -144,11 +144,11 @@ class CouncilBeforeTheBoard(unittest.TestCase):
         ]
 
     def test_expert_before_a_schedule_sees_the_portfolio(self):
-        state = {"success": True, "projekt": [{"name": "Elprisjämförelse", "status": "aktiv"}], "aktiva": 1}
+        state = {"success": True, "projekt": [{"name": "Bolånejämförelse", "status": "aktiv"}], "aktiva": 1}
         goal, _ = worker.prepare_rad_task(self.db, {"rad_id": "r1", "rad_roll": "expert", "rad_skill": "butik"},
                                           Path(tempfile.gettempdir()), snapshot=lambda: state)
         self.assertIn("PORTFÖLJENS LÄGE", goal)
-        self.assertIn("Elprisjämförelse", goal)
+        self.assertIn("Bolånejämförelse", goal)
 
     def test_a_broken_snapshot_does_not_stop_the_expert(self):
         def boom(): raise RuntimeError("nere")

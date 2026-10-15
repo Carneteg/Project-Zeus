@@ -83,7 +83,7 @@ Deno.test("databasens spärrar blir rätt felkoder", () => {
 Deno.test("nycklar i en prompt stoppas", () => {
   assert(containsSecret({ messages: [{ role: "user", content: "min nyckel sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123" }] }));
   assert(containsSecret({ system: "rk_live_abcdefghij1234567890" }));
-  assert(!containsSecret({ messages: [{ role: "user", content: "Sammanfatta elpriset i SE3." }] }));
+  assert(!containsSecret({ messages: [{ role: "user", content: "Sammanfatta dagens räntor." }] }));
 });
 
 Deno.test("en modell hoppas över i rätt ordning: tillåten, påslagen, abonnemang, kod, pris (0.8)", () => {
@@ -181,7 +181,7 @@ Deno.test("Mistral: text, system och verktyg översätts till OpenAI-formatet", 
         { type: "tool_use", id: "toolu_01ABCdef", name: "pris", input: { zon: "SE3" } }] },
       { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_01ABCdef", content: "88 öre" }] },
     ],
-    tools: [{ name: "pris", description: "Elpris", input_schema: { type: "object", properties: { zon: { type: "string" } } } }],
+    tools: [{ name: "pris", description: "Ränta", input_schema: { type: "object", properties: { zon: { type: "string" } } } }],
     tool_choice: { type: "any" },
     max_tokens: 500,
   }, "mistral-small-2603");

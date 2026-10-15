@@ -15,7 +15,7 @@ class NoSelfStart(unittest.TestCase):
     def setUp(self):
         self.db = FakeDB()
         self.db.rows["board_projects"] = [
-            {"id": "p1", "name": "Elprisjämförelse", "status": "aktiv"},
+            {"id": "p1", "name": "Bolånejämförelse", "status": "aktiv"},
             {"id": "p2", "name": "Avslutat", "status": "dödad"},
         ]
         self.db.rows["board_ideas"] = [{"id": "i1", "name": "Mallpaket för föreningar"}]

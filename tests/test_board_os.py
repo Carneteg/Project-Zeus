@@ -353,7 +353,7 @@ class SideEffectsOnce(unittest.TestCase):
     """Spec 0.7: a retried task must not repeat its side effects."""
     def setUp(self):
         self.db = FakeDB()
-        self.db.rows["board_projects"] = [{"id": "p1", "name": "Elpris", "status": "aktiv"}]
+        self.db.rows["board_projects"] = [{"id": "p1", "name": "Bolån", "status": "aktiv"}]
     def ops(self, task="t1"):
         return worker.make_board_ops(self.db, "w1", task)
     def dispatches(self):
@@ -361,7 +361,7 @@ class SideEffectsOnce(unittest.TestCase):
 
     def test_same_dispatch_in_a_retry_is_not_queued_twice(self):
         args = {"project_id": "p1", "goal_type": "research",
-                "instruction": "Jämför tre elprisappar och deras intäktsmodeller"}
+                "instruction": "Jämför tre bolåneappar och deras intäktsmodeller"}
         first = self.ops()["board_dispatch"](args)
         again = self.ops()["board_dispatch"](args)   # same task id: a retry
         self.assertTrue(first["success"])
@@ -371,7 +371,7 @@ class SideEffectsOnce(unittest.TestCase):
 
     def test_another_task_may_do_the_same_thing(self):
         args = {"project_id": "p1", "goal_type": "research",
-                "instruction": "Jämför tre elprisappar och deras intäktsmodeller"}
+                "instruction": "Jämför tre bolåneappar och deras intäktsmodeller"}
         self.ops("t1")["board_dispatch"](args)
         self.ops("t2")["board_dispatch"](args)
         self.assertEqual(len(self.dispatches()), 2)

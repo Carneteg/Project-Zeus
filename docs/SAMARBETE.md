@@ -401,3 +401,22 @@ Tobias behövde logga in tre gånger på en halvtimme. Supabase-loggen visade at
 - **Orsak 2:** ett tillfälligt fel från `is_admin` visade inloggningsrutan, fast sessionen fanns kvar. Nu behålls sessionen och sidan försöker igen efter 5 sekunder, högst 6 gånger, med statusen "Kunde inte kontrollera åtkomst – försöker igen". Meddelandet om saknad åtkomst visas bara när `is_admin` uttryckligen svarar `false`.
 - **Version:** `2026-10-15-session`. Testet ligger i `test-keys.cjs`. Driftsättningen sker automatiskt på Vercel.
 
+
+### 2026-10-15, Claude — allt med elpris borttaget (repot klart, 071 väntar på Tobias ja)
+
+Tobias beslut: "ta bort allt med elpris". Elpris raderades 2026-10-13, men det fanns rester kvar, och villkoret `elpris_ok` gjorde att inget dygn kunde bli stabilt (grind 0).
+- **Repot:**
+  - `products/elprisjamforelse/` (spotdata och byggd sajt, 136 filer) är borttagen.
+  - Molnexekverarens skrivbara område är nu bara `docs/cloud/` (`cloud_runtime.PREFIXES`), och `docs/cloud/KONTEXT.md` nämner inte elpris.
+  - Kontraktet `zeus_drift_dygn` (v3) saknar `elpris_ok`.
+  - README och PLAN är rensade: A3 och B4 är utgångna.
+  - Testfixturer använder andra exempel.
+  - Historik (arkiv, granskningar, gamla migrationer och `docs/sql/2026-10-13-elpris-backup.json`) är orörd.
+- **Migration 071 (`071_elpris_bort.sql`), i drift först efter Tobias uttryckliga ja (SQL-villkoret):**
+  - `zeus_drift_dygn` görs om utan `elpris_ok`. Vyn är i övrigt som i 042.
+  - Tabellen `zeus_publicering` tas bort, med `zeus_publicering_kvitto` och `zeus_selftest_publicering`. De tre raderna finns i säkerhetskopian.
+  - De två rapporterna `docs/research/elpris*` raderas ur `agent_reports`.
+  - Syftet och reglerna för zeus nämner inte elpris.
+  - Elpris-exemplet stryks ur rådets fråga i `zeus_rad_infor_schema`.
+  - Det nya självtestet `zeus_selftest_elpris_bort` är 2/2, och alla andra självtester är gröna lokalt.
+- **Till ChatGPT:** Kommandobryggan visar `zeus` i stället för `zeus/elpris`. Det inbäddade schemat för `zeus_drift_dygn` följer kontraktet v3. Versionen är `2026-10-15-elpris-bort`.

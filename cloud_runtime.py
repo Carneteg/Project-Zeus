@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent
 WORKER_NAME = 'zeus-cloud'
 # No CLI flag or environment variable can enable this review build.
 EXECUTION_APPROVED = False
-PREFIXES = ('products/elprisjamforelse/', 'docs/cloud/', 'docs/research/elpris/')
+PREFIXES = ('docs/cloud/',)
 SUFFIXES = {'.md', '.txt', '.json', '.csv', '.html', '.css', '.js', '.mjs', '.ts', '.tsx', '.py', '.svg', '.yaml', '.yml', '.toml', '.sql'}
 DENIED = ('.env', 'secret', 'credential', 'password', 'token', 'private_key', 'id_rsa', 'node_modules', '__pycache__', '.git')
 CONTEXT_FILE = 'docs/cloud/KONTEXT.md'

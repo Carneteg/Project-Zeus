@@ -25,7 +25,7 @@ class TextPolicy(unittest.TestCase):
 
     def test_text_under_docs_is_left_to_the_normal_gate(self):
         self.assertIsNone(self.policy("write_file", {"path": "docs/rapport.md", "content": "x"}))
-        self.assertIsNone(self.policy("write_file", {"path": "docs/elpris/2026-10-13.md", "content": "x"}))
+        self.assertIsNone(self.policy("write_file", {"path": "docs/bolan/2026-10-13.md", "content": "x"}))
         for name in ("read_file", "fetch_url", "note", "finish_task", "board_state", "board_dispatch"):
             self.assertIsNone(self.policy(name, {"path": "worker_v1_2.py"}), name)
 

@@ -54,7 +54,7 @@ class FakeWorker:
         self.root, self.db = root, db
         self._lock_lost = threading.Event()
         self.events, self.statuses, self.releases, self.seen_goals = [], [], [], []
-        self.task = {'id': 'task-id', 'goal': 'Write elpris note', 'workspace_id': 'zeus-id'}
+        self.task = {'id': 'task-id', 'goal': 'Write a note', 'workspace_id': 'zeus-id'}
         self.claim_error, self.run_error, self.lose_lock = None, None, False
         self.registered = False
         self.agent = types.SimpleNamespace(run_agent=self.agent_run)
@@ -94,32 +94,32 @@ class RuntimeTests(unittest.TestCase):
         p = self.root / m.CONTEXT_FILE; p.parent.mkdir(parents=True); p.write_text('Zeus only: no publication or spending.')
         self.git = patch.object(m.subprocess, 'run', return_value=types.SimpleNamespace(stdout='a' * 40)); self.git.start(); self.addCleanup(self.git.stop)
 
-    def row(self, text, base=None, path='products/elprisjamforelse/result.md'):
+    def row(self, text, base=None, path='docs/cloud/out/result.md'):
         return dict(path=path, content=text, content_sha=m.digest(text.encode()), base_sha=base)
 
     def worker(self):
         db = DB(); return FakeWorker(self.root, db), db
 
     def test_allowed_outputs(self):
-        for p in ('products/elprisjamforelse/run.py', 'docs/research/elpris/findings.md', 'docs/cloud/task.md'): self.assertTrue(m.permitted(p))
+        for p in ('docs/cloud/out/run.py', 'docs/cloud/notes/findings.md', 'docs/cloud/task.md'): self.assertTrue(m.permitted(p))
 
     def test_denied_paths(self):
-        for p in ('/etc/passwd', 'products/../worker_v1_2.py', 'products/elprisjamforelse/.env', 'products/elprisjamforelse/api-secret.md', 'worker_v1_2.py', 'supabase/migrations/new.sql', 'products/a\\b.py', 'products/other/doc.md', m.CONTEXT_FILE):
+        for p in ('/etc/passwd', 'products/../worker_v1_2.py', 'products/x/run.py', 'docs/research/notes.md', 'docs/cloud/out/.env', 'docs/cloud/out/api-secret.md', 'worker_v1_2.py', 'supabase/migrations/new.sql', 'products/a\\b.py', 'products/other/doc.md', m.CONTEXT_FILE):
             with self.subTest(p=p): self.assertFalse(m.permitted(p))
 
     def test_symlink_denied(self):
-        (self.root / 'products').symlink_to('/tmp', target_is_directory=True)
-        with self.assertRaises(ValueError): m.safe_path(self.root, 'products/elprisjamforelse/test.md')
+        (self.root / 'docs/cloud').mkdir(parents=True, exist_ok=True); (self.root / 'docs/cloud/out').symlink_to('/tmp', target_is_directory=True)
+        with self.assertRaises(ValueError): m.safe_path(self.root, 'docs/cloud/out/test.md')
 
     def test_restore_new_output(self):
-        m.restore(self.root, [self.row('hello')], file_limit=200_000); self.assertEqual((self.root / 'products/elprisjamforelse/result.md').read_text(), 'hello')
+        m.restore(self.root, [self.row('hello')], file_limit=200_000); self.assertEqual((self.root / 'docs/cloud/out/result.md').read_text(), 'hello')
 
     def test_restore_matching_base(self):
-        p = self.root / 'products/elprisjamforelse/result.md'; p.parent.mkdir(parents=True); p.write_text('old')
+        p = self.root / 'docs/cloud/out/result.md'; p.parent.mkdir(parents=True); p.write_text('old')
         m.restore(self.root, [self.row('new', m.digest(b'old'))], file_limit=200_000); self.assertEqual(p.read_text(), 'new')
 
     def test_conflict_skips_one_file_and_restores_others(self):
-        p = self.root / 'products/elprisjamforelse/result.md'; p.parent.mkdir(parents=True); p.write_text('new main')
+        p = self.root / 'docs/cloud/out/result.md'; p.parent.mkdir(parents=True); p.write_text('new main')
         events = []
         excluded = m.restore(self.root, [self.row('first', path='docs/cloud/first.md'), self.row('stale', m.digest(b'old'))], events.append, file_limit=200_000)
         self.assertEqual(p.read_text(), 'new main'); self.assertEqual((self.root / 'docs/cloud/first.md').read_text(), 'first')
@@ -136,7 +136,7 @@ class RuntimeTests(unittest.TestCase):
     def test_private_key_denied(self): self.assertTrue(m.contains_secret('-----BEGIN PRIVATE KEY-----'))
 
     def test_unchanged_large_tree_does_not_consume_checkpoint_budget(self):
-        p = self.root / 'products/elprisjamforelse/large.html'; p.parent.mkdir(parents=True); p.write_bytes(b'x' * (5_000_000 + 1))
+        p = self.root / 'docs/cloud/out/large.html'; p.parent.mkdir(parents=True); p.write_bytes(b'x' * (5_000_000 + 1))
         before = m.snapshot(self.root)
         q = self.root / 'docs/cloud/new.md'; q.write_text('small')
         self.assertEqual(m.read_checkpoint(self.root, before, limits=(200_000,5_000_000)), {'docs/cloud/new.md': 'small'})
@@ -221,7 +221,7 @@ class RuntimeTests(unittest.TestCase):
             self.assertEqual(w.releases, ['cloud-id']); self.assertEqual(w.statuses, [])
 
     def test_conflict_logged_and_not_overwritten_in_new_checkpoint(self):
-        w, db = self.worker(); p = self.root / 'products/elprisjamforelse/result.md'; p.parent.mkdir(parents=True); p.write_text('main wins')
+        w, db = self.worker(); p = self.root / 'docs/cloud/out/result.md'; p.parent.mkdir(parents=True); p.write_text('main wins')
         db.rows['zeus_cloud_files'] = [self.row('checkpoint', m.digest(b'old'))]
         m.run_once(w, db, self.root)
         self.assertIn('cloud_checkpoint_conflict', [x[0] for x in w.events]); self.assertEqual(p.read_text(), 'main wins'); self.assertTrue(any(c[0]=='zeus_cloud_files' and c[1]=='update' and c[2].get('konflikt_at') for c in db.calls))
@@ -253,7 +253,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(w.statuses,[]);self.assertEqual(w.releases,['cloud-id']);self.assertFalse(any(c[0]=='zeus_cloud_files' for c in db.calls))
 
     def test_marked_conflict_waits_for_owner_even_if_base_matches(self):
-        p=self.root/'products/elprisjamforelse/result.md';p.parent.mkdir(parents=True);p.write_text('base')
+        p=self.root/'docs/cloud/out/result.md';p.parent.mkdir(parents=True);p.write_text('base')
         row=self.row('saved',m.digest(b'base'));row['konflikt_at']='2026-10-12'
         excluded=m.restore(self.root,[row],file_limit=200_000)
         self.assertEqual(excluded,{row['path']});self.assertEqual(p.read_text(),'base')

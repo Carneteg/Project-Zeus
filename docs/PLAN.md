@@ -39,7 +39,7 @@ Målet om 75 000 kr/mån och intäktstrappan nedan står kvar som långsiktiga m
 | Exekveraren | Workern på PC:n. Steg 5 (042) är i drift: lås, omförsök, felkö och sidoeffektsnycklar. |
 | Mätning | 040: nattens självtester (02:15 UTC), månadsnetto, drift per dygn och grindarna i `zeus_plan_grindar`. |
 | Kommandobryggan | Nyckelsidan, vyn Växeln och projektvyn finns. Felkön, grindöversikten och tidsloggen saknas. |
-| Intäkter | 0 kr verifierat. Elprissajten är byggd men inte live, eftersom Vercel-projektet inte är skapat. |
+| Intäkter | 0 kr verifierat. Inget projekt är live. |
 | Idéer | `docs/ideer/chatgpt-2026-10.md`: tio idéer med källor. Inget är beslutat. |
 
 ## Arbetsplan: ordning och ansvar
@@ -52,7 +52,7 @@ Tre spår. Varje rad har en ägare och ett klart-kriterium. ChatGPT meddelas via
 |---|---|---|---|
 | A1 | Kör 039 i SQL-editorn (branch, sedan drift) och ta bort `zeus_dbg_tokens()` | **Blockerar inte längre grind 0** (065, 2026-10-13: självtestet hoppar över ångra utan 039). 039 behövs fortfarande för knappen Ångra | Knappen Ångra |
 | A2 | Sätt budgeten för zeus | Växeln får inte anropa modeller med budget 0 | B2, B3 |
-| A3 | Skapa Vercel-projektet för elprissajten | Elpris live | Fas 1 |
+| A3 | **Utgått 2026-10-15.** Elpris är borttaget (071) | – | – |
 | A4 | Beslut om Customer Care Kit: krockar det med anställningsavtal eller bisyssla? | Första idétestet | Fas 1-idé |
 
 ### Spår B: Claude (databas, växeln, exekveraren, kontrakt)
@@ -62,8 +62,8 @@ Tre spår. Varje rad har en ägare och ett klart-kriterium. ChatGPT meddelas via
 | B1 | **Klar 2026-10-12.** Kontrakt för grindöversikten och tidsloggen: `zeus_plan_grindar`, `zeus_drift_dygn`, `zeus_selftest_logg`, `zeus_tidslogg`, `zeus_agartid_vecka` i `contracts/` och `sites-access.json` | Kontraktstesterna är gröna, ChatGPT meddelad |
 | B2 | Driftsätt växeln (`vaxel`, inloggningskrav påslaget) och prova den mot nyckeln för zeus | Ett lyckat anrop i `zeus_vaxel_log` för zeus |
 | B3 | Workern anropar växeln med `workspace_id`; modell och pris läses ur databasen i stället för env | Registrets `kanda_avvikelser` är tomt för modell och pris |
-| B4 | **Byggd 2026-10-12.** Provuppgifter (0.4): 10 per klass i elprisflödet (skriva, granska) med facit, `products/elprisjamforelse/prov.py`. Första körningen (cirka 2 kr) görs när Tobias har satt budgeten (A2), sedan efter varje ändring av en prompt eller av routningen | Valregeln (0.9) har underlag: rader i `zeus_modell_godkannande` |
-| B5 | **Klar 2026-10-12 (043 i drift).** Migration 043: elprisets publicering (`zeus_publicering`, kvitton från workern ur git) blir villkoret `elpris_ok` i `zeus_drift_dygn`; ett ofärdigt dygn nollställer inte räkningen; anon läser inte vyerna; mätfunktionerna kräver ägaren. Workerdelen är ihopslagen till main | Grind 0 mäter allt som planen säger |
+| B4 | **Utgått 2026-10-15.** Provuppgifterna (0.4) hörde till elprisflödet, som är borttaget. Nya provuppgifter byggs för nästa beställda flöde | Valregeln (0.9) har underlag: rader i `zeus_modell_godkannande` |
+| B5 | **Klar 2026-10-12 (043), publiceringsvillkoret borttaget 2026-10-15 (071).** Ett ofärdigt dygn nollställer inte räkningen; anon läser inte vyerna; mätfunktionerna kräver ägaren | Grind 0 mäter allt som planen säger |
 | B6 | **Klar 2026-10-12 (044 i drift).** Migration 044: Board OS tak och intäktstrappan ligger i `zeus_installningar` (`boardos.*`, `trappa.*`) och ändras bara av Tobias i Kommandobryggan, loggat. Trappan följer planen: 5 000, 25 000, 50 000 och 75 000 kr/mån | Registret är komplett (`att_kartlagga` är tomt) |
 | B7 | **Del 1 klar 2026-10-12 (045 i drift).** Fas 1: modulkontrakt (Analys, Betalning, Affiliate, E-post, Notiser) i `contracts/moduler/` och migration 045: moduler av/på per arbetsyta, loggade modulanrop med spärrar för klass C och D, efterfrågebevis, stoppförslag varje natt och köpspärr utan bevis. Affiliate är avstängt tills Tobias slår på det. **Del 2 klar 2026-10-12 (046 i drift):** Mistral (046) som leverantör i växeln (OpenAI-format på EU-endpointen, översatt fram och tillbaka), priser, sist i klassa, sammanfatta och skriva, nyckelkontroll. Tillåts ingenstans förrän Tobias slår på den | Kontrakt med tester; varje migration via branch, torrkörning och drift |
 | B8 | **Ihopslagen 2026-10-12 (PR #1 och #2 i main 8e4617b), körningen avstängd** (`EXECUTION_APPROVED = False`). Granskningar: `docs/granskning/2026-10-12-molnexekveraren.md` och `-2.md`. Kvar till takeover: B4 (Tobias: GitHub Environment, CODEOWNERS), B5 (växeln, kräver budget), de mindre fynden och en tredje granskning av aktiveringen | Granskningen skriven i SAMARBETE |
@@ -84,7 +84,7 @@ Tre spår. Varje rad har en ägare och ett klart-kriterium. ChatGPT meddelas via
 
 - **Vecka 42:** A1, A2. B1, B2. C1, C2, C3, C5.
 - **Vecka 43:** B3, B4, B5. C4. Den 14 dygn långa räkningen för grind 0 börjar när A1 och B2 är klara.
-- **Vecka 44–45:** B6. A3 och elpris live. C7. Förberedelser för B7.
+- **Vecka 44–45:** B6. C7. Förberedelser för B7.
 - **Vecka 46 och framåt, när grind 0 är nådd:** fas 1 med B7, C6 och B8 och det första idétestet.
 
 ### Regler för överlämningen
@@ -120,7 +120,6 @@ Grindarna samlas i vyn **`zeus_plan_grindar`** (040). Den visar fas, grind, mät
 --   växeln: minst ett lyckat anrop för zeus, under 5 % fel (status fel / klar+fel)
 --   budget: månadens kostnad <= budget för varje arbetsyta (spärren håller, kontrolleras ändå)
 --   felkön: inga poster äldre än 24 h utan beslut
---   elpris: dagens publicering lyckades (rad i agent_events från publiceringsflödet)
 -- Grind fas 1: sum(board_revenue.amount_sek) where kind = 'verifierad' > 0
 -- Grind fas 2: zeus_manad_netto >= 5 000 kr i tre hela kalendermånader i rad
 -- Grind fas 3: zeus_manad_netto >= 25 000 kr i en hel kalendermånad
@@ -133,7 +132,7 @@ Grindarna samlas i vyn **`zeus_plan_grindar`** (040). Den visar fas, grind, mät
 | Fas | Period | Innehåll | Spec | Migrationer | Grind (mätbar) |
 |---|---|---|---|---|---|
 | **0 Stabilisera** | okt–nov 2026 | Se nedan | 0.1–0.10, 5, 8, 9 | 036–042 | 14 dygn i rad med `zeus_drift_dygn.stabil` |
-| **1 Första intäkten** | nov 2026–jan 2027 | Elpris live, analys, affiliate, molnexekverare, Mistral, modulerna Analys, Betalning, Affiliate, E-post och Notiser | 0.11, 9, 15, 16 | 043–045 | Första verifierade kronan |
+| **1 Första intäkten** | nov 2026–jan 2027 | Första beställda projektet live, analys, affiliate, molnexekverare, Mistral, modulerna Analys, Betalning, Affiliate, E-post och Notiser | 0.11, 9, 15, 16 | 043–045 | Första verifierade kronan |
 | **2 Säljmotor** | feb–apr 2027 | Butik, annonser och publicering bakom beslutskort, tre projekt parallellt, media i Kreativt | 0.11, 2, 13 | 045–047 | ≥ 5 000 kr/mån tre månader i rad |
 | **3 Semiautonomi** | maj–sep 2027 | Regler för automatiskt godkännande, autonomitrappa, inlärd routning, Jev, fem projektplatser | 0.4, 0.9, 10, 11, 12 | 048– | ≥ 25 000 kr/mån |
 | **4 Skala upp** | okt 2027–2028 | 5–8 bärande projekt, tio platser | 17 | – | ≥ 50 000, sedan ≥ 75 000 kr/mån tre månader i rad |
@@ -147,7 +146,7 @@ Migrationsnumren är preliminära och följer byggordningen. Varje migration gå
    - Uppskjuten enligt Tobias beslut 2026-10-11; branchen `migration-036-038` är borttagen.
    - Tills 039 ligger i drift fungerar inte knappen Ångra, men ändringsloggen registrerar varje ändring.
    - **039 behövs nu för grinden i fas 0.** Nattens självtester (040, i drift sedan 2026-10-12) kräver att alla självtester går igenom. `zeus_selftest_installningar` ger 0/1 tills 039 är körd, så inget dygn kan räknas som stabilt dessförinnan.
-2. **Växeln driftsätts** (Edge Function `vaxel`) för zeus/elpris. Budgeten sätts av Tobias.
+2. **Växeln driftsätts** (Edge Function `vaxel`) för zeus. Budgeten sätts av Tobias.
 3. **Exekveraren, steg 5 (spec 0.7), migration 042 (i drift 2026-10-12):**
    - ett lås som förnyas och tappas om exekveraren slutar svara,
    - idempotensnyckel per sidoeffekt,
@@ -156,14 +155,13 @@ Migrationsnumren är preliminära och följer byggordningen. Varje migration gå
    - Workern anropar växeln med `workspace_id`. Workerns env-variabler för modell och pris flyttas till databasen (0.10, `contracts/installningar.json`, kända avvikelser).
 4. **Mätning, migration 040:** `zeus_manad_netto`, `zeus_drift_dygn`, `zeus_selftest_logg`, `zeus_tidslogg` och `zeus_plan_grindar`. Självtesterna körs varje natt.
 5. **Nyckelkontroll, migration 041 och Edge Function `nyckelkontroll` (spec 9):** en sparad nyckel provas direkt mot leverantörens kostnadsfria modellista. Bara service_role läser nyckeln; status och logg i `zeus_secrets` och `zeus_secret_audit`.
-6. **Provuppgifter (0.4):** 10 per klass som används i elprisflödet, med facit, så att valregeln (0.9) får underlag.
+6. **Provuppgifter (0.4):** 10 per klass som används i det första beställda flödet, med facit, så att valregeln (0.9) får underlag.
 7. Board OS tak och intäktstrappa kartläggs mot 0.10 (registret, `att_kartlagga`).
 
 **Grinden:** 14 dygn i rad där alla villkor i `zeus_drift_dygn` är uppfyllda. Då är den tunna versionen klar (0.2), och mönstret får användas för andra arbetsytor.
 
 ### Fas 1: Första intäkten (nov 2026–jan 2027)
 
-- **Elpris live:** Tobias skapar Vercel-projektet. Daglig publicering finns redan.
 - **Analys:** besökare och källor per sida.
 - **Affiliate**, när Tobias beslutar det; affiliate är avstängt i dag enligt hans beslut.
 - **Molnexekverare** (ChatGPT:s molnagent, granskad av Claude). Den ersätter PC:n som enda exekverare när den är testad (spec 5).
@@ -259,7 +257,7 @@ Nycklar ligger i Vault per arbetsyta (034). Kontrakten läggs i `contracts/modul
   - under 3 000 kr/mån efter 12 månader.
   - Datumen räknas från projektets start i `board_projects.created_at`.
 - **30 % av vinsten återinvesteras.** Det visas som en rad i månadsuppföljningen. En flytt av pengar är klass D och görs av Tobias.
-- Projekt utanför zeus/elpris startar först när fas 0:s grind är nådd (0.2).
+- Projekt utanför zeus startar först när fas 0:s grind är nådd (0.2).
 
 ## Idéer
 
