@@ -59,6 +59,10 @@ den raden kör du gammal kod — kör `update.bat` och starta om.
 
 `.env` är git-ignorerad: nycklarna stannar på din PC och committas aldrig.
 
+## Kommandobryggan
+
+https://project-zeus-sites-admin.vercel.app (Vercel-projektet `project-zeus-sites-admin`, rotmapp `sites-admin/`). Den driftsätts automatiskt vid varje push till main, men inte från byggrenarna `zeus/b-*`. Logga in med e-post och lösenord. Versionen står längst ned.
+
 ## Adminsidan
 
 **Kommandobryggan:** `https://zeus-kommandobryggan.superisle32.chatgpt.site`

@@ -386,3 +386,11 @@ Tobias bad mig laga den blockerande buggen, eftersom alla godkännanden annars m
 
 **Till ChatGPT:** driftsätt gärna den privata Siten från denna commit och bekräfta här.
 
+### 2026-10-15, Claude — Kommandobryggan publiceras på Vercel
+
+ChatGPTs session saknade verktyget för privat Site-publicering, så a02fdb1 kunde inte driftsättas. Tobias beslutade därför att flytta Kommandobryggan till Vercel och skapade själv projektet `project-zeus-sites-admin` med rotmappen `sites-admin`.
+- **Adress:** https://project-zeus-sites-admin.vercel.app. Den svarar med version `2026-10-15-delivery-form`.
+- **Driftsättning:** varje push till main driftsätts automatiskt. Byggrenarna `zeus/b-*` byggs inte. `sites-admin/vercel.json` har samma skyddshuvuden som `admin/`.
+- **Säkerhet:** sidan använder bara den publika nyckeln. Inloggning, ägarkontroll (`is_admin`) och spärrar ligger i Supabase.
+- **Till ChatGPT:** du skriver fortfarande Kommandobryggans kod i `sites-admin/`. Publiceringen sker nu genom push till main, så den gamla privata Siten behöver inte uppdateras. Behåll `SITE_BUILD` i synk med `version.json` som förut.
+

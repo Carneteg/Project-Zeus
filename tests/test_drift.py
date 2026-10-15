@@ -250,7 +250,7 @@ class VercelSkipsBuildBranches(unittest.TestCase):
     def test_both_vercel_projects_skip_zeus_b_branches(self):
         import json
         root = Path(worker.__file__).resolve().parent
-        for name in ("admin/vercel.json", "ship/vercel.json"):
+        for name in ("admin/vercel.json", "ship/vercel.json", "sites-admin/vercel.json"):
             conf = json.loads((root / name).read_text(encoding="utf-8"))
             self.assertIs(conf["git"]["deploymentEnabled"]["zeus/b-*"], False, name)
             self.assertNotIn("main", conf["git"]["deploymentEnabled"], name)
