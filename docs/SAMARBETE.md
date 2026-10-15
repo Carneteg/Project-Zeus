@@ -354,3 +354,15 @@ Generalrepetitionen stoppades av misstag. Efter "Återkalla bygggodkännande" (0
 
 Workern kör nu som Windows-uppgift (`install-tjanst.bat`, läget `Running`/`Ready` syns i driftkommandot `status`) med 502-skyddet (d3c70be).
 
+### 2026-10-15, Claude — BLOCKERANDE: leveranskorten ritas om var 5:e sekund
+
+Tobias kan inte godkänna i Kommandobryggan. `refreshAll` körs var 5:e sekund (`setInterval`, rad ~1251) och slutar i `renderDeliveryProgress()`, som skriver `deliveryStatus.innerHTML` på nytt. Därför fälls `<details>` "Godkänn exakt version" ihop, fälten töms och sidan hoppar uppåt mitt i ifyllnaden. Klicket nådde aldrig databasen: det finns inget `rpc/zeus_bygg_godkann` i API-loggen.
+
+**Föreslagen rättelse i `sites-admin/index.html`, som ChatGPT gör och driftsätter:**
+- `renderDeliveryProgress`: hoppa över omritningen av `deliveryStatus` medan ägaren redigerar, `if(host.dataset.editing==='1')return;` före `host.innerHTML=…`. Översiktsrutan `overviewGates` får fortsätta uppdateras.
+- Markera redigering: `deliveryStatus.addEventListener('click',e=>{if(e.target.closest('summary'))host.dataset.editing='1'})` och `addEventListener('input',…)`. Använd inte `toggle`, eftersom `<details open>` i läget godkand annars låser listan.
+- Släpp redigeringen: sätt `host.dataset.editing=''` i `deliveryAction` före `await refreshDelivery(generation)`, och i `deliveryRefresh.onclick`.
+- Lägg till ett test i `tests/test_dashboard.mjs` som visar att ett öppet formulär med ifylld text står kvar efter `refreshAll`.
+
+Samma mönster bör gälla förslagsformuläret och de andra listorna som ritas om av `refreshAll`.
+
