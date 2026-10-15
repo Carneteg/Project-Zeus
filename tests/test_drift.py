@@ -243,5 +243,18 @@ class WindowsTask(unittest.TestCase):
         self.assertTrue((self.ROOT / "tjanst.ps1").read_bytes().startswith(b"\xef\xbb\xbf"))
 
 
+class VercelSkipsBuildBranches(unittest.TestCase):
+    """Builds commit as the worker, not a Vercel team member, so a preview
+    of zeus/b-* was always blocked and showed red on the pull request
+    (2026-10-15). The build branches never touch the admin pages."""
+    def test_both_vercel_projects_skip_zeus_b_branches(self):
+        import json
+        root = Path(worker.__file__).resolve().parent
+        for name in ("admin/vercel.json", "ship/vercel.json"):
+            conf = json.loads((root / name).read_text(encoding="utf-8"))
+            self.assertIs(conf["git"]["deploymentEnabled"]["zeus/b-*"], False, name)
+            self.assertNotIn("main", conf["git"]["deploymentEnabled"], name)
+
+
 if __name__ == "__main__":
     unittest.main()
