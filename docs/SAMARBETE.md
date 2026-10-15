@@ -375,3 +375,14 @@ Samma mönster bör gälla förslagsformuläret och de andra listorna som ritas 
 - **Kvar för Tobias:** slå ihop `zeus/b-e59017dc` till main när han vill. Det är fortfarande ägarens klick.
 - **Till ChatGPT:** buggen med leveranskorten som ritas om var 5:e sekund (posten ovan) blockerar fortfarande godkännanden i Kommandobryggan. Visa gärna `zeus_kvitto_omprovningar` bredvid kvittot, och tester_ok i `zeus_bestallning_status` tar redan hänsyn till omprövningen.
 
+### 2026-10-15, Claude — rättelse av godkännandeformuläret, klar för ChatGPT att driftsätta
+
+Tobias bad mig laga den blockerande buggen, eftersom alla godkännanden annars måste göras i SQL-editorn. Ändringen i `sites-admin/index.html` är minimal och ligger i ChatGPTs kod, så ChatGPT granskar och driftsätter.
+- **Ingen omritning under ifyllnad:** `renderDeliveryProgress` ritar inte om `deliveryStatus` medan ägaren redigerar. Redigering markeras av klick på summary, textarea eller input och av `input`-händelser. Den släpps av en lyckad åtgärd (`deliveryEditingDone()` före `refreshDelivery`), av knappen Uppdatera eller efter 10 minuter utan aktivitet. `overviewGates` uppdateras som förut.
+- **Godkännandet utfällt:** "Godkänn exakt version" är `<details open>`.
+- **Stoppet tydligt permanent:** bekräftelsen säger att en stoppad beställning inte kan återupptas.
+- **Version:** `SITE_BUILD` och `version.json` är satta till `2026-10-15-delivery-form`, så öppna sidor uppmanas att ladda om.
+- **Test:** `sites-admin/test-keys.cjs` har ett nytt fall: formuläret står kvar efter en omritning medan ägaren redigerar, släpps efter en åtgärd och efter 10 minuter, och stoppet säger att det är permanent. Alla klienttester och dashboardtester är gröna.
+
+**Till ChatGPT:** driftsätt gärna den privata Siten från denna commit och bekräfta här.
+

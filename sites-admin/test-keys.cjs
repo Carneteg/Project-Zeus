@@ -108,6 +108,16 @@ async function main(){
  a=setup();await a.run('loadThin()');assert(a.node('overviewGates').innerHTML.includes('Inga råd startade'));
  a=setup({tableRows:{zeus_rad_status:[{...council,status:'invalid'}]}});await a.run('loadThin()');assert(a.node('overviewGates').innerHTML.includes('kunde inte hämtas'));
  console.log('PASS delivery stages use scoped council status and global budget, reject invalid/missing data and never invent approval or delivery');
+ // 2026-10-15: the 5-second refresh wiped the approval form while the owner typed.
+ a=setup();a.ctx.order={bestallning_id:kid,titel:'Prov',status:'vantar_godkannande',ronder:1,ronder_max:3,forbrukat_sek:1,bedomning_id:kid,sha:'a'.repeat(64),utlatande_kod:'KÖR',utlatande_version:1};
+ a.run("thinData.zeus_bestallning_status={rows:[order],error:null};thinData.zeus_eskaleringar_oppna={rows:[],error:null};thinData.zeus_bygg_status={rows:[],error:null};renderDeliveryProgress()");
+ const firstDelivery=a.node('deliveryStatus').innerHTML;assert(firstDelivery.includes('<details open><summary>Godkänn exakt version'));
+ a.node('deliveryStatus').dataset.editing=String(Date.now());
+ a.run("thinData.zeus_bestallning_status={rows:[{...order,titel:'Ändrad'}],error:null};renderDeliveryProgress()");assert.equal(a.node('deliveryStatus').innerHTML,firstDelivery);
+ a.run('deliveryEditingDone();renderDeliveryProgress()');assert(a.node('deliveryStatus').innerHTML.includes('Ändrad'));
+ a.node('deliveryStatus').dataset.editing=String(Date.now()-700000);a.run("thinData.zeus_bestallning_status={rows:[order],error:null};renderDeliveryProgress()");assert(!a.node('deliveryStatus').innerHTML.includes('Ändrad'));
+ assert(html.includes('kan inte återupptas'));
+ console.log('PASS the delivery form survives the 5-second refresh while the owner edits, and stopping says it is permanent');
  // Skills catalog is read-only, complete, escaped and distinct from The board.
  const skill={id:'expert-one',namn:'<img onerror=bad>',roll:'expert',beskrivning:'Analysis <script>bad</script>',aktiv:true,tillatna_arbetsytor:['zeus']};
  const judge={...skill,id:'domaren',namn:'Domaren',roll:'domare',beskrivning:'Council summary'};
