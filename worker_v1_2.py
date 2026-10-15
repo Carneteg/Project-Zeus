@@ -1776,6 +1776,8 @@ def disable_quickedit():
 # Owner-requested deployment updates: trusted repository only, between tasks.
 # Never accept a URL, branch, command or code supplied by a task/agent.
 _last_update_check = 0.0
+# The commit this process started on; set in main().
+RUNNING_HEAD = None
 
 
 def check_code_update(client, worker_id):
@@ -1815,6 +1817,12 @@ def check_code_update(client, worker_id):
         git("fetch", "--no-tags", "origin", "main")
         before, target = git("rev-parse", "HEAD"), git("rev-parse", "FETCH_HEAD")
         if before == target:
+            if not RUNNING_HEAD or before == RUNNING_HEAD:
+                return
+            # The files were updated under this process (the .bat loop's
+            # git pull, 2026-10-15), so it still runs the old code: restart.
+            report("code_update_applied", {"from": RUNNING_HEAD[:12], "to": before[:12], "via": "disk"})
+            _restart_for_update(root)
             return
         # Reject divergence and remote rewrites, never reset or discard work.
         git("merge-base", "--is-ancestor", before, target)
@@ -1838,6 +1846,10 @@ def check_code_update(client, worker_id):
         # Do not log raw Git output: remotes or credential helpers can leak keys.
         report("code_update_blocked", {"reason": "validation_or_git_failed"})
         return
+    _restart_for_update(root)
+
+
+def _restart_for_update(root):
     # Replace the idle process; no task or approval is interrupted.
     if os.environ.get("ZEUS_LOOP") == "1":
         # Started by a .bat that restarts the worker. On Windows os.execv
@@ -2046,6 +2058,8 @@ def main():
     client = get_client()
     worker = register_worker(client, name)
     worker_id = worker["id"]
+    global RUNNING_HEAD
+    RUNNING_HEAD = _git_ut("rev-parse", "HEAD") or None
 
     try:
         recover_interrupted_tasks(client, worker_id)

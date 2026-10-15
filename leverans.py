@@ -137,7 +137,10 @@ class Leverans:
         shown = "python " + " ".join(TEST_COMMAND)
         try:
             # No bytecode: the test run must not leave files that end up in the commit.
-            res = self._run(command, cwd=str(self.dir), env=dict(self.env, PYTHONDONTWRITEBYTECODE="1"),
+            # ZEUS_LOOP comes from the worker's .bat loop; the suite must not
+            # inherit it (it changed check_code_update's path, 2026-10-15).
+            env = {k: v for k, v in self.env.items() if k != "ZEUS_LOOP"}
+            res = self._run(command, cwd=str(self.dir), env=dict(env, PYTHONDONTWRITEBYTECODE="1"),
                             capture_output=True,
                             text=True, encoding="utf-8", errors="replace", timeout=TEST_TIMEOUT_S)
         except subprocess.TimeoutExpired:
