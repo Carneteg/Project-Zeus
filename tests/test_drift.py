@@ -121,6 +121,9 @@ class StatusAndTidy(unittest.TestCase):
         self.assertIn("rad 1", konsol)
         self.assertNotIn("ghp_hemligt123", konsol)
         self.assertNotIn("abcdefghijklmnop", konsol)
+        self.assertIn("tjanst", st)
+        self.assertTrue(st["konsollogg_finns"])
+
 
     def test_tidy_keeps_the_active_build_only(self):
         db = FakeDB()
@@ -137,6 +140,17 @@ class StatusAndTidy(unittest.TestCase):
         self.assertEqual(out, {"borttagna": ["bbbbbbbb"], "kvar": ["aaaaaaaa"]})
         self.assertTrue((self.bygg / "aaaaaaaa").exists())
         self.assertFalse((self.bygg / "bbbbbbbb").exists())
+
+
+class SurvivesNetworkHiccups(unittest.TestCase):
+    def test_a_502_in_the_main_loop_waits_and_retries(self):
+        src = Path(worker.__file__).read_text(encoding="utf-8")
+        loop = src[src.index("        while True:\n            try:\n                heartbeat(client, worker_id)"):]
+        head = loop[:900]
+        self.assertIn("row = read_own_row(client, worker_id)", head)
+        self.assertIn("except Exception", head)
+        self.assertIn("time.sleep(NETWORK_RETRY_SECONDS)", head)
+        self.assertIn("continue", head)
 
 
 class OnlyTheFixedList(unittest.TestCase):

@@ -95,6 +95,7 @@ from safety_v2 import get_write_allowlist
 POLL_MIN_SECONDS = 3.0
 POLL_MAX_SECONDS = 5.0
 DISABLED_IDLE_SECONDS = 10.0
+NETWORK_RETRY_SECONDS = 30.0
 HEARTBEAT_SECONDS = 30.0
 APPROVAL_POLL_SECONDS = 3.0
 
@@ -1882,6 +1883,25 @@ def _byggmapp():
     return Path(__file__).resolve().parent.parent / "zeus-bygg"
 
 
+def _tjanst_status():
+    """State of the Windows task from install-tjanst.bat, read-only."""
+    if os.name != "nt":
+        return None
+    import subprocess
+    try:
+        out = subprocess.run(
+            ["schtasks", "/query", "/tn", "Project Zeus worker", "/fo", "csv", "/nh"],
+            capture_output=True, text=True, timeout=15,
+        )
+    except Exception as e:
+        return f"okänt ({type(e).__name__})"
+    if out.returncode != 0:
+        return "saknas"
+    rad = (out.stdout.strip().splitlines() or [""])[-1]
+    falt = [f.strip('"') for f in rad.split('","')]
+    return falt[-1] if falt and falt[-1] else rad[:200]
+
+
 def drift_status(client, worker_id):
     """What Claude needs to see without Tobias at the PC. Names and counts
     only: never a key value, and console lines are redacted."""
@@ -1895,6 +1915,8 @@ def drift_status(client, worker_id):
         pass
     andrade = _git_ut("status", "--porcelain", "--untracked-files=no")
     return {
+        "tjanst": _tjanst_status(),
+        "konsollogg_finns": KONSOL_LOGG.exists(),
         "version": _git_ut("rev-parse", "--short", "HEAD"),
         "pid": os.getpid(),
         "python": sys.version.split()[0],
@@ -2039,8 +2061,16 @@ def main():
 
     try:
         while True:
-            heartbeat(client, worker_id)
-            row = read_own_row(client, worker_id)
+            try:
+                heartbeat(client, worker_id)
+                row = read_own_row(client, worker_id)
+            except Exception as e:
+                # Supabase or the network hiccups (a Cloudflare 502 on
+                # 2026-10-15 ended the process here). Wait and try again
+                # instead of dying; the heartbeat thread keeps the lock.
+                print(f"[warn] databasen svarade inte ({type(e).__name__}); försöker igen om {NETWORK_RETRY_SECONDS:.0f} s")
+                time.sleep(NETWORK_RETRY_SECONDS)
+                continue
 
             if row is None:
                 print("Worker row deleted — stopping.")
