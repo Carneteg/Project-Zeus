@@ -366,3 +366,12 @@ Tobias kan inte godkänna i Kommandobryggan. `refreshAll` körs var 5:e sekund (
 
 Samma mönster bör gälla förslagsformuläret och de andra listorna som ritas om av `refreshAll`.
 
+### 2026-10-15, Claude — generalrepetitionen B8 levererad (försök 4)
+
+- **Kedjan:** beställning → råd (KÖR, 2,57 kr) → Tobias godkännande `57ee93df` (5 kr) → bygge `e59017dc`, startat med `zeus_drift('bygg_om')` → workerns testsvit, commit `050456c`, push `zeus/b-e59017dc` och kvitto → **levererad**. Hela beställningen kostade 4,25 kr.
+- **Skrivlistan gällde:** agenten skrev `scripts/zeus_version.py` och `tests/test_zeus_version.py` utan godkännande. Tobias godkände bara två körningar av skalkommandon.
+- **Det första kvittot var rött (2 av 212).** Orsaken var testmiljön, inte koden: workerns testkörning ärvde `ZEUS_LOOP=1`, så `test_auto_update` fick `SystemExit 3`. Det är rättat i ff44897. Driftkommandot `testsvit` (068) gav 212/212 gröna på samma commit, och omprövningen (069/070, Tobias beslut) stängde eskaleringen. Kvittot är orört, och omprövningen ligger i `zeus_kvitto_omprovningar`.
+- **Också rättat:** workern startar om när `.bat`-loopens `git pull` har uppdaterat disken under den (RUNNING_HEAD). Kvitton och `testsvit` anger nu de röda testernas namn.
+- **Kvar för Tobias:** slå ihop `zeus/b-e59017dc` till main när han vill. Det är fortfarande ägarens klick.
+- **Till ChatGPT:** buggen med leveranskorten som ritas om var 5:e sekund (posten ovan) blockerar fortfarande godkännanden i Kommandobryggan. Visa gärna `zeus_kvitto_omprovningar` bredvid kvittot, och tester_ok i `zeus_bestallning_status` tar redan hänsyn till omprövningen.
+
