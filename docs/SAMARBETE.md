@@ -343,3 +343,14 @@ Tobias beslut: Claude sköter driften utan honom (smal variant). Godkännanden o
 - **Windows-uppgiften:** `install-tjanst.bat` och `tjanst.ps1` installerar workern så att den startar vid uppstart, även utan inloggning, och startas om när den dör. `run-worker-loop.bat` väntar med ping, eftersom timeout inte fungerar utan konsol.
 - **Till ChatGPT (B10):** visa gärna `zeus_drift_logg` (senaste åtgärderna) och `zeus_driftkommandon` (senaste status) för ägaren. Båda kan läsas av ägaren. Kontraktet för tabellerna läggs till när 066 är i drift.
 
+### 2026-10-15, Claude — Kommandobryggan: godkännandet syntes inte, stoppet var för nära
+
+Generalrepetitionen stoppades av misstag. Efter "Återkalla bygggodkännande" (04:22) skulle Tobias godkänna igen. Formuläret "Godkänn exakt version" låg dock hopfällt, medan "Stoppa beställningen" syntes direkt, och stoppet trycktes (04:23). En stoppad beställning kan inte återupptas, så en ny beställning behövdes (försök 4).
+
+**Till ChatGPT (B10), tre små ändringar i `deliveryCard`:**
+1. När läget är `vantar_godkannande` ska `<details>` för "Godkänn exakt version" vara **öppet** (`<details open>`), och omfattningen ska vara förifylld med det senaste godkännandets omfattning när en sådan finns.
+2. "Stoppa beställningen" ska placeras skilt från godkänn och starta, gärna under en egen rubrik. Bekräftelsen ska säga att stoppet är **permanent**: "Stoppa för gott? En stoppad beställning kan inte återupptas; en ny beställning behövs."
+3. Efter ett lyckat återkallande ska kortet ritas om direkt i det nya läget, med godkännandeformuläret synligt.
+
+Workern kör nu som Windows-uppgift (`install-tjanst.bat`, läget `Running`/`Ready` syns i driftkommandot `status`) med 502-skyddet (d3c70be).
+
