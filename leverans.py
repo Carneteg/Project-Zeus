@@ -30,6 +30,25 @@ def branch_for(task_id):
     return BRANCH_PREFIX + str(task_id)[:8]
 
 
+_FAILED_TEST = re.compile(r"^(?:FAIL|ERROR): (\S+)(?: \(([^)]+)\))?", re.M)
+_CREDENTIAL_URL = re.compile(r"(https?://)[^/\s@]+@")
+
+
+def parse_failures(output, limit=20):
+    """The ids of failed tests, e.g. 'test_x.Klass.test_y', at most limit."""
+    names = []
+    for short, full in _FAILED_TEST.findall(output):
+        name = full or short
+        if name not in names:
+            names.append(name)
+    return names[:limit]
+
+
+def tail(output, lines=40):
+    """The last lines of a test run, without credentials in URLs."""
+    return [_CREDENTIAL_URL.sub(r"\1***@", r)[:300] for r in output.splitlines()[-lines:]]
+
+
 def parse_unittest(output):
     """(tests run, failed + errors) from unittest's summary lines."""
     ran = re.search(r"^Ran (\d+) tests?", output, re.M)
@@ -62,6 +81,19 @@ class Leverans:
             self.git("worktree", "remove", "--force", str(self.dir), cwd=self.repo)
         self.dir.parent.mkdir(parents=True, exist_ok=True)
         self.git("worktree", "add", "-B", self.branch, str(self.dir), self.base, cwd=self.repo)
+        return self.dir
+
+    def prepare_ref(self, ref):
+        """A detached worktree of origin/<ref> (main or a zeus/b-* branch),
+        for running the suite on code that is already pushed."""
+        if ref != "main" and not re.fullmatch(r"zeus/b-[0-9a-f]{8}", ref or ""):
+            raise RuntimeError("B8: okänd gren")
+        self.git("fetch", "--no-tags", "origin", ref, cwd=self.repo)
+        self.base = self.git("rev-parse", "FETCH_HEAD", cwd=self.repo)
+        if self.dir.exists():
+            self.git("worktree", "remove", "--force", str(self.dir), cwd=self.repo)
+        self.dir.parent.mkdir(parents=True, exist_ok=True)
+        self.git("worktree", "add", "--detach", str(self.dir), self.base, cwd=self.repo)
         return self.dir
 
     @contextlib.contextmanager
@@ -111,9 +143,15 @@ class Leverans:
         except subprocess.TimeoutExpired:
             return {"ok": False, "kommando": shown, "antal": 0, "misslyckade": 0,
                     "fel": f"tidsgränsen {TEST_TIMEOUT_S} s"}
-        ran, failed = parse_unittest((res.stdout or "") + "\n" + (res.stderr or ""))
-        return {"ok": res.returncode == 0 and ran > 0, "kommando": shown,
-                "antal": ran, "misslyckade": failed}
+        output = (res.stdout or "") + "\n" + (res.stderr or "")
+        ran, failed = parse_unittest(output)
+        ok = res.returncode == 0 and ran > 0
+        result = {"ok": ok, "kommando": shown, "antal": ran, "misslyckade": failed}
+        if not ok:
+            # Which tests, so a red receipt can be acted on without the PC.
+            result["fel_tester"] = parse_failures(output)
+            result["utdrag"] = tail(output)
+        return result
 
     def commit(self):
         """Commit everything in the worktree. (sha, files) or None if nothing changed."""

@@ -4,6 +4,7 @@ code now, restart. Every command is answered before anything that may end
 the process, an unknown one is refused, and the status never carries a
 secret."""
 import os
+import re
 import sys
 import tempfile
 import types
@@ -153,12 +154,58 @@ class SurvivesNetworkHiccups(unittest.TestCase):
         self.assertIn("continue", head)
 
 
+class TestSuiteOnABranch(unittest.TestCase):
+    def setUp(self):
+        self.saved = worker.leverans.Leverans, worker.log_db_event
+        worker.log_db_event = lambda *a, **k: None
+        self.made = []
+        test = self
+
+        class Lev:
+            base = "c" * 40
+
+            def __init__(self, root, name):
+                self.name, self.cleaned, self.ref = name, False, None
+                test.made.append(self)
+
+            def prepare_ref(self, ref):
+                self.ref = ref
+
+            def run_tests(self):
+                return {"ok": False, "antal": 3, "misslyckade": 1, "fel_tester": ["test_a.K.test_b"]}
+
+            def cleanup(self):
+                self.cleaned = True
+        worker.leverans.Leverans = Lev
+
+    def tearDown(self):
+        worker.leverans.Leverans, worker.log_db_event = self.saved
+
+    def test_the_failing_tests_are_reported_and_the_worktree_removed(self):
+        db = DriftDB([])
+        db.queue = [{"id": "k1", "kommando": "testsvit", "argument": "zeus/b-e59017dc"}]
+        worker.handle_drift_commands(db, "w1")
+        svar = db.answers[0]
+        self.assertTrue(svar["p_ok"])
+        self.assertEqual(svar["p_resultat"]["fel_tester"], ["test_a.K.test_b"])
+        self.assertEqual(svar["p_resultat"]["gren"], "zeus/b-e59017dc")
+        self.assertEqual((self.made[0].ref, self.made[0].cleaned), ("zeus/b-e59017dc", True))
+
+    def test_only_main_or_a_build_branch(self):
+        for bad in (None, "", "main; del *", "feature/x", "zeus/b-xyz"):
+            db = DriftDB([])
+            db.queue = [{"id": "k1", "kommando": "testsvit", "argument": bad}]
+            worker.handle_drift_commands(db, "w1")
+            self.assertFalse(db.answers[0]["p_ok"], bad)
+        self.assertEqual(self.made, [])
+
+
 class OnlyTheFixedList(unittest.TestCase):
     def test_the_worker_and_the_database_share_one_list(self):
-        sql = (Path(worker.__file__).with_name("supabase") / "migrations" / "066_drift.sql").read_text(encoding="utf-8")
-        for k in worker.DRIFT_KOMMANDON:
-            self.assertIn(f"'{k}'", sql)
-        self.assertEqual(len(worker.DRIFT_KOMMANDON), 4)
+        sql = (Path(worker.__file__).with_name("supabase") / "migrations" / "068_drift_testsvit.sql").read_text(encoding="utf-8")
+        m = re.search(r"kommando in \(([^)]*)\)", sql)
+        self.assertEqual(sorted(re.findall(r"'([a-z_]+)'", m.group(1))), sorted(worker.DRIFT_KOMMANDON))
+        self.assertEqual(len(worker.DRIFT_KOMMANDON), 5)
 
 
 class WindowsTask(unittest.TestCase):

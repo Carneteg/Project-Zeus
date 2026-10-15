@@ -86,6 +86,19 @@ class Delivery(GitRepo):
         (lev.dir / "tests" / "test_bad.py").write_text(BAD_TEST, encoding="utf-8")
         tester = lev.run_tests()
         self.assertEqual((tester["ok"], tester["antal"], tester["misslyckade"]), (False, 2, 1))
+        self.assertEqual(tester["fel_tester"], ["test_bad.U.test_bad"])
+        self.assertTrue(tester["utdrag"])
+
+    def test_a_pushed_branch_can_be_tested_in_a_detached_worktree(self):
+        lev = leverans.Leverans(self.repo, "testsvit1")
+        lev.prepare_ref("main")
+        self.assertEqual(lev.base, self.main_sha)
+        self.assertTrue((lev.dir / "tests" / "test_ok.py").exists())
+        self.assertTrue(lev.run_tests()["ok"])
+        lev.cleanup()
+        self.assertFalse(lev.dir.exists())
+        with self.assertRaises(RuntimeError):
+            lev.prepare_ref("feature/x")
 
     def test_a_retry_starts_over_from_main(self):
         first = leverans.Leverans(self.repo, TASK)
@@ -114,6 +127,13 @@ class Delivery(GitRepo):
 
 
 class ParseUnittest(unittest.TestCase):
+    def test_failed_test_names(self):
+        out = ("FAIL: test_x (test_a.K.test_x)\n----\nERROR: test_y (test_b.L.test_y)\n"
+               "FAIL: test_x (test_a.K.test_x)\nRan 9 tests in 1s\n\nFAILED (failures=2, errors=1)")
+        self.assertEqual(leverans.parse_failures(out), ["test_a.K.test_x", "test_b.L.test_y"])
+        self.assertEqual(leverans.tail("a\nfatal: https://user:hemlig@github.com/x", 1),
+                         ["fatal: https://***@github.com/x"])
+
     def test_summary_lines(self):
         self.assertEqual(leverans.parse_unittest("...\nRan 12 tests in 0.1s\n\nOK\n"), (12, 0))
         self.assertEqual(leverans.parse_unittest("Ran 5 tests in 1s\n\nFAILED (failures=2, errors=1)"), (5, 3))

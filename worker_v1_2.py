@@ -671,7 +671,8 @@ def leverera_bygge(client, task_id, lev):
         "p_task_id": task_id, "p_branch": lev.branch, "p_commit_sha": sha,
         "p_filer": files[:500], "p_tester": tester}).execute()).data or {}
     utfall = ("tester gröna" if tester["ok"]
-              else f"tester röda ({tester.get('misslyckade', 0)} fel); beställningen är eskalerad")
+              else f"tester röda ({tester.get('misslyckade', 0)} fel: "
+                   f"{', '.join(tester.get('fel_tester') or []) or 'namn saknas'}); beställningen är eskalerad")
     return (f"B8: levererat på {lev.branch} ({sha[:12]}), {len(files)} filer, "
             f"{tester.get('antal', 0)} tester, {utfall}. Kvitto {kvitto.get('kvitto_id', '?')}.")
 
@@ -1850,7 +1851,7 @@ def check_code_update(client, worker_id):
 # Drift (migration 066): Claude queues a command from a fixed list and the
 # worker runs it between tasks. Never a shell command, a URL or code from
 # the database: only these four.
-DRIFT_KOMMANDON = ("starta_om", "hamta_kod", "stada_arbetskopior", "status")
+DRIFT_KOMMANDON = ("starta_om", "hamta_kod", "stada_arbetskopior", "status", "testsvit")
 KONSOL_LOGG = Path(__file__).with_name("logs") / "worker-konsol.log"
 AKTIVA_STATUSAR = ("claimed", "running", "waiting_approval")
 _started_at = time.monotonic()
@@ -1953,6 +1954,23 @@ def drift_stada(client, worker_id):
     return {"borttagna": borttagna, "kvar": kvar}
 
 
+def drift_testsvit(client, worker_id, gren):
+    """Run the whole suite on an already pushed branch (main or zeus/b-*)
+    in a throwaway worktree, and report which tests fail. Read-only: the
+    worktree is removed afterwards and nothing is committed or pushed."""
+    if not re.fullmatch(r"main|zeus/b-[0-9a-f]{8}", gren or ""):
+        raise ValueError("testsvit kräver grenen main eller zeus/b-<8 hex>")
+    lev = leverans.Leverans(Path(__file__).resolve().parent,
+                            "testsvit" + hashlib.sha1(gren.encode()).hexdigest()[:8])
+    try:
+        lev.prepare_ref(gren)
+        resultat = lev.run_tests()
+        resultat["gren"], resultat["commit"] = gren, lev.base
+        return resultat
+    finally:
+        lev.cleanup()
+
+
 def restart_worker(client, worker_id, orsak):
     """Restart through the .bat loop (exit code 3), like a code update."""
     release_lock(client, worker_id)
@@ -1989,6 +2007,8 @@ def handle_drift_commands(client, worker_id):
                 svara(True, drift_status(client, worker_id))
             elif kommando == "stada_arbetskopior":
                 svara(True, drift_stada(client, worker_id))
+            elif kommando == "testsvit":
+                svara(True, drift_testsvit(client, worker_id, cmd.get("argument")))
             elif kommando == "hamta_kod":
                 svara(True, {"version_fore": _git_ut("rev-parse", "--short", "HEAD")})
                 _last_update_check = 0.0
