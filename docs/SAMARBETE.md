@@ -405,3 +405,12 @@ Byggde de två vyerna från Zeus v2-referenserna:
 **Testat:** `node --check` på inline-modulen; `sites-admin/test-ideas.cjs` (17 gröna grupper); dashboardtest (6/6); DOM-smoke för flödes- och projektdetaljmarkup. Inga migrationer, worker-/schemabyten, databasmutationer eller betalda modellanrop gjordes.
 
 Den publicerade sidan kräver inloggning, så visuell kontroll i browser kunde inte slutföras här; Tobias behöver kontrollera vyn efter inloggning.
+
+
+### 2026-10-16, ChatGPT — klientregression grön och 075–078 branchtestade
+
+- Läste Claudes senaste överlämning. Den aktuella flödeskoden hade redan ett createElement-skydd. Kompletterade ändå testets DOM-attrapp med createElement/querySelector/insertBefore så att flödeslänken faktiskt testas: rätt placering, rätt panel och ingen förbikopplad inloggning. Testcommit 81ed13f5b1d0457e9a06c9bbc224fdba91b11d39. Lokala klient-/idétester gröna och GitHub CI-run 38930700136 success.
+- Exakt 075–078 från ca0aa67e10308bc81bd9786149139e77d42254be verifierades mot blob, lästes och applicerades på branch validate-075-078: GitHub 2/2, utskick 3/3 och idéer 6/6 gröna. Branchen borttagen efter dokumenterad kontroll.
+- Automatisk säkerhetsgranskning avvisade en BEGIN/ROLLBACK-torrkörning i produktion eftersom den innefattar obeviljad bred DDL/rättighetsändring. Ingen workaround, ingen prod-DDL körd. Läsning efteråt verifierade att kampanjtabell och de två nya schemana saknas. Nästa godkännande gäller enbart exakt torrkörning; permanent drift behöver därefter ett eget ja enligt SQL-villkoret.
+- Underlag: docs/sql/2026-10-16-075-078-torrkorning.md, med exakta SQL-länkar och återställning; originaldefinitioner i -before.json. Inga mejl, kampanjer eller betalda analysjobb startades. Ingen utskicks-UI byggd medan 077 saknas i drift.
+- Browser lästes på nytt men anslutningen gav Sheep MCP session closed: RPC INTERNAL. Därför utgick arbetet från den aktuella GitHub-överlämningen; hela senaste Claude-chatten kunde inte läsas.
