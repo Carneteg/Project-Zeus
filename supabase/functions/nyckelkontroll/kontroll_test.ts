@@ -1,7 +1,7 @@
 // Deno-tester för nyckelkontrollen: deno test --allow-read supabase/functions/nyckelkontroll/
 import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
 import { Ajv2020 } from "npm:ajv@8.17.1/dist/2020.js";
-import { callerRole, CONTRACT_VERSION, ingenKontroll, kontrollFor, utfall, validateRequest } from "./kontroll.ts";
+import { callerRole, CONTRACT_VERSION, ingenKontroll, kontrollFor, utfall, validateRequest, vertexUtfall } from "./kontroll.ts";
 
 const contracts = new URL("../../../contracts/nyckelkontroll/", import.meta.url);
 const read = async (rel: string) => JSON.parse(await Deno.readTextFile(new URL(rel, contracts)));
@@ -53,4 +53,17 @@ Deno.test("Mistral prövas mot EU-endpointen om inte inställningen säger annat
   assertEquals(kontrollFor("mistral", "k")!.url, "https://api.eu.mistral.ai/v1/models");
   assertEquals(kontrollFor("mistral", "k", "https://api.mistral.ai/v1/")!.url, "https://api.mistral.ai/v1/models");
   assertEquals(kontrollFor("mistral", "k", "http://evil.example")!.url, "https://api.eu.mistral.ai/v1/models");
+});
+
+Deno.test("Vertex: servicekontot, inloggningen och countTokens blir en status utan något ur nyckeln", () => {
+  assertEquals(vertexUtfall({ orsak: "Vertex-nyckeln är inte servicekontots JSON" }).status, "fel_nyckel");
+  assertEquals(vertexUtfall({ inloggning: "inloggningen hos Google nekades (HTTP 400 invalid_grant)" }).status, "fel_nyckel");
+  assertEquals(vertexUtfall({ region: null }).status, "okant");
+  assertEquals(vertexUtfall({ region: "eu", httpStatus: 200 }).status, "fungerar");
+  assert(vertexUtfall({ region: "eu", httpStatus: 200 }).detalj.includes("gemini-3.8-flash i eu"));
+  assertEquals(vertexUtfall({ region: "eu", httpStatus: 403 }).status, "fel_nyckel");
+  assertEquals(vertexUtfall({ region: "europe-west4", httpStatus: 404 }).status, "okant");
+  assert(vertexUtfall({ region: "europe-west4", httpStatus: 404 }).detalj.includes("finns inte"));
+  assertEquals(vertexUtfall({ region: "eu", httpStatus: 500 }).status, "okant");
+  assertEquals(vertexUtfall({ region: "eu", httpStatus: null }).status, "okant");
 });

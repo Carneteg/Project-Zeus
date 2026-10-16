@@ -31,8 +31,32 @@ export function kontrollFor(kind: string, key: string, basUrl?: string | null): 
     case "gemini_aistudio":
       return { url: "https://generativelanguage.googleapis.com/v1beta/models", headers: { "x-goog-api-key": key } };
     default:
-      return null; // gemini_vertex_eu (servicekonto), jev och övriga: ingen automatisk kontroll än
+      return null; // gemini_vertex_eu har en egen väg (vertexUtfall); jev och övriga: ingen automatisk kontroll än
   }
+}
+
+/** Modellen som Vertex-kontrollen räknar tokens för (countTokens kostar inget). */
+export const VERTEX_KONTROLLMODELL = "gemini-3.8-flash";
+
+/** Vertex-kontrollens steg till status: servicekontot läses, inloggningen hos
+ *  Google görs och countTokens anropas i regionen. Detaljen innehåller aldrig
+ *  något ur nyckeln. */
+export function vertexUtfall(
+  steg: { orsak: string } | { inloggning: string } | { region: null } | { region: string; httpStatus: number | null },
+): Utfall {
+  const k = "gemini_vertex_eu";
+  if ("orsak" in steg) return { status: "fel_nyckel", detalj: `${k}: ${steg.orsak}` };
+  if ("inloggning" in steg) return { status: "fel_nyckel", detalj: `${k}: ${steg.inloggning}` };
+  if (steg.region === null) return { status: "okant", detalj: `${k}: leverantor.gemini_vertex_eu.region är inte en EU-region` };
+  const { region, httpStatus } = steg as { region: string; httpStatus: number | null };
+  const vad = `countTokens för ${VERTEX_KONTROLLMODELL} i ${region}`;
+  if (httpStatus === null) return { status: "okant", detalj: `${k}: inget svar på ${vad}` };
+  if (httpStatus >= 200 && httpStatus < 300) return { status: "fungerar", detalj: `${k}: ${vad} svarade ${httpStatus}` };
+  if (httpStatus === 401 || httpStatus === 403) {
+    return { status: "fel_nyckel", detalj: `${k}: Google nekade ${vad} (${httpStatus}); servicekontot saknar rollen eller API:t är avstängt` };
+  }
+  if (httpStatus === 404) return { status: "okant", detalj: `${k}: modellen finns inte i ${region} (404)` };
+  return { status: "okant", detalj: `${k}: oväntat svar ${httpStatus} på ${vad}, prövas igen senare` };
 }
 
 export type Utfall = { status: "fungerar" | "fel_nyckel" | "saldo_slut" | "okant"; detalj: string };

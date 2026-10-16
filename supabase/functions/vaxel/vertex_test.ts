@@ -6,8 +6,8 @@ import { toOpenAIChat } from "./core.ts";
 import { IMPLEMENTERADE } from "./contract.ts";
 import {
   clearTokenCache, GOOGLE_TOKEN_URL, parseServiceAccount, type ServiceAccount, signedAssertion, VERTEX,
-  vertexModel, vertexRegion, vertexToken, vertexUrl,
-} from "./vertex.ts";
+  vertexCountTokensUrl, vertexModel, vertexRegion, vertexToken, vertexUrl,
+} from "../_shared/vertex.ts";
 
 const pair = await crypto.subtle.generateKey(
   { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
@@ -60,6 +60,16 @@ Deno.test("bara en EU-region godtas, och adressen byggs i den", () => {
   assertEquals(vertexRegion({}), null);
   assertEquals(vertexUrl("europe-west4", "zeus-test-123"),
     "https://europe-west4-aiplatform.googleapis.com/v1/projects/zeus-test-123/locations/europe-west4/endpoints/openapi/chat/completions");
+});
+
+Deno.test("multiregionen eu godtas och går till Googles EU-värd, us och global nekas", () => {
+  assertEquals(vertexRegion({ "leverantor.gemini_vertex_eu.region": "eu" }), "eu");
+  assertEquals(vertexRegion({ "leverantor.gemini_vertex_eu.region": "us" }), null);
+  assertEquals(vertexRegion({ "leverantor.gemini_vertex_eu.region": "global" }), null);
+  assertEquals(vertexUrl("eu", "zeus-test-123"),
+    "https://aiplatform.eu.rep.googleapis.com/v1/projects/zeus-test-123/locations/eu/endpoints/openapi/chat/completions");
+  assertEquals(vertexCountTokensUrl("eu", "zeus-test-123", "google/gemini-3.8-flash"),
+    "https://aiplatform.eu.rep.googleapis.com/v1/projects/zeus-test-123/locations/eu/publishers/google/models/gemini-3.8-flash:countTokens");
 });
 
 Deno.test("inloggningen är ett RS256-JWT för Googles tokenadress som går att verifiera", async () => {

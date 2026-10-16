@@ -278,7 +278,10 @@ class Nyckelkontrollen(unittest.TestCase):
         """Kommandobryggan anropar från webbläsaren: förfrågan (OPTIONS) och CORS på varje svar."""
         src = (NYCKELKONTROLL / "index.ts").read_text(encoding="utf-8")
         self.assertIn('req.method === "OPTIONS"', src)
-        self.assertIn("...CORS", src)
+        self.assertIn("...cors(origin)", src)
+        # Kommandobryggan på Vercel (2026-10-15) och den gamla adressen; inget jokertecken.
+        self.assertIn('"https://project-zeus-sites-admin.vercel.app"', src)
+        self.assertNotIn('"Access-Control-Allow-Origin": "*"', src)
         self.assertIn("authorization, x-client-info, apikey, content-type", src)
 
     def test_status_values_match_the_database(self):

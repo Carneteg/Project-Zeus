@@ -36,6 +36,6 @@ export type Fel = keyof typeof FEL_HTTP;
 export const IMPLEMENTERADE = ["anthropic", "gemini_vertex_eu", "mistral"];
 
 // Leverantörer som anropas i OpenAI-format (översätts i core.ts). Gemini via
-// Vertex AI (vertex.ts) använder samma format med egen inloggning och adress.
+// Vertex AI (_shared/vertex.ts) använder samma format med egen inloggning och adress.
 // Övriga implementerade använder Anthropics Messages API.
 export const OPENAI_FORMAT = ["mistral"];

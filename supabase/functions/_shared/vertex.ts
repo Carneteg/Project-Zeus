@@ -4,7 +4,10 @@
 // med ett signerat JWT (RS256) och får en åtkomsttoken som gäller en timme.
 // Anropet går till Vertex OpenAI-kompatibla endpoint i den EU-region som
 // inställningen leverantor.gemini_vertex_eu.region anger, och översätts med
-// samma kod som Mistral (core.ts).
+// samma kod som Mistral (core.ts). "eu" är Googles multiregion i EU
+// (aiplatform.eu.rep.googleapis.com): gemini-3.8-flash och
+// gemini-3.5-flash-lite finns bara där, inte i en enskild region (072).
+// Nyckelkontrollen använder samma inloggning, därför ligger filen i _shared.
 //
 // Nyckeln lämnar aldrig funktionen: inget fel här innehåller något ur den,
 // och den signerade inloggningen skickas bara till Googles tokenadress.
@@ -39,15 +42,27 @@ export function parseServiceAccount(text: string): ServiceAccount | { orsak: str
   return { client_email: email, private_key: key, project_id: project };
 }
 
-/** EU-regionen ur inställningen, eller null om den inte är en EU-region. */
+/** EU-regionen ur inställningen ("eu" eller europe-…), annars null. */
 export function vertexRegion(settings: Record<string, unknown>): string | null {
   const v = settings["leverantor.gemini_vertex_eu.region"];
-  return typeof v === "string" && /^europe-[a-z]+[0-9]+$/.test(v) ? v : null;
+  return typeof v === "string" && /^(eu|europe-[a-z]+[0-9]+)$/.test(v) ? v : null;
+}
+
+/** Värd och projektväg i regionen; multiregionen eu har en egen värd. */
+export function vertexBase(region: string, project: string): string {
+  const host = region === "eu" ? "aiplatform.eu.rep.googleapis.com" : `${region}-aiplatform.googleapis.com`;
+  return `https://${host}/v1/projects/${project}/locations/${region}`;
 }
 
 /** Vertex OpenAI-kompatibla chat completions i regionen. */
 export function vertexUrl(region: string, project: string): string {
-  return `https://${region}-aiplatform.googleapis.com/v1/projects/${project}/locations/${region}/endpoints/openapi/chat/completions`;
+  return `${vertexBase(region, project)}/endpoints/openapi/chat/completions`;
+}
+
+/** countTokens för en modell: kostnadsfritt, men kräver samma inloggning och
+ *  rättighet som ett vanligt anrop. Används av nyckelkontrollen. */
+export function vertexCountTokensUrl(region: string, project: string, model: string): string {
+  return `${vertexBase(region, project)}/publishers/google/models/${model.replace(/^google\//, "")}:countTokens`;
 }
 
 /** Vertex vill ha förlagets namn framför modellen. */
