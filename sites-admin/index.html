@@ -2536,7 +2536,7 @@ sb.auth.onAuthStateChange((event, session) => { if (authEventNeedsBoot(event, se
 boot();
 // ---------- Focused navigation ----------
 // Keep the flow view discoverable without changing the existing menu markup.
-const flowNav=document.createElement('a');flowNav.href='#flow';flowNav.dataset.viewLink='flow';flowNav.textContent='Så funkar Zeus';document.querySelector('.sidebar nav')?.insertBefore(flowNav,document.querySelector('[data-view-link="ideas"]'));
+if(typeof document.createElement==='function'){const flowNav=document.createElement('a');flowNav.href='#flow';flowNav.dataset.viewLink='flow';flowNav.textContent='Så funkar Zeus';document.querySelector('.sidebar nav')?.insertBefore(flowNav,document.querySelector('[data-view-link="ideas"]'));}
 const VIEW_LABELS={ideas:'Idéer att godkänna',flow:'Så funkar Zeus',overview:'Översikt',tasks:'Uppdrag',projects:'Projekt',costs:'Kostnader',operations:'Drift',settings:'Inställningar'};
 const VIEW_DESCRIPTIONS={ideas:'Läs bedömningarna och besluta om version, budget och mandat.',flow:'Översikten över hur Zeus går från idé till försäljning.',overview:'Beslut, drift och nästa steg.',tasks:'Lämna förslag, granska och följ arbetet.',projects:'Projekt, budget och resultat.',costs:'Exakta registrerade belopp, uppdrag och modellanrop.',operations:'Körstatus, scheman, nödstopp och fel.',settings:'Kopplingar och avancerade inställningar.'};
 function resolveView(hash){
