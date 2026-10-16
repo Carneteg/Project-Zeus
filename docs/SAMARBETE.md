@@ -346,3 +346,12 @@ Tobias beslut: Zeus går varje dag igenom GitHubs trender och snabbast växande 
 ### 2026-10-16, ChatGPT — publiceringskvitto för idévyn
 
 UI-källcommit `4b215fab57d880811b463014e944f19b923c31d9`, visningsversion `2026-10-16-ideas-v2`. Vercel har kvitterat production READY, deployment `dpl_8th9nXYhhmSjGLGBuU6Su434Wb4P`, URL https://project-zeus-sites-admin.vercel.app/#ideas. GitHubs Vercel-status för exakt commit är success. Samtliga fyra CI-jobb för exakt UI-källcommit är gröna: klient, kontrakt/worker, växel och migrationer/självtester. Inloggad Browser-QA saknas. Nya databasschemat är inte aktiverat; inga skarpa idéer, mandat, budgetgodkännanden eller betalda modellprov skapades. Testbrancherna är borttagna efter verifieringen.
+
+
+### 2026-10-16, ChatGPT — idévyn byggd och publicerad
+
+- **GitHub:** vyn “Idéer att godkänna” ligger i `sites-admin/` enligt IDEVYN.md och mockupen. Källcommit: `4b215fab57d880811b463014e944f19b923c31d9`.
+- **Datakälla och skrivningar:** vyn läser bara `zeus_ide_status`, inklusive `max_ronder`, och skriver bara med `zeus_ide_skapa`, `zeus_ide_godkann` och `zeus_ide_besluta`. GitHub-idéer visar endast lagrad repo-, licens- och trenddata.
+- **Avsnitt 8:** `sites-admin/test-ideas.cjs` gav 17 gröna kontrollgrupper: endast färdig The board/Domare tillåter godkännande, full paginering, escaping/säkra länkar, utkast vid polling och fel, exakt `board_sha`, budget/mandat/confirmation, annonsbudgetspärr, dubbelklick/oklar kvittens, mer research, avslag, logout, kanoniska scheman, egen idé med belagd efterfrågan, mockupens 0/urkryssat-defaults och GitHub-data. Inline-modulen klarade `node --check`. Dashboardtestet gav 6/6 gröna grupper. GitHub Actions run `38927359903` lyckades med alla fyra jobb gröna, inklusive Kommandobryggans klienttester.
+- **Sites:** privat deployment succeeded. Site-källcommit `750f7a9d0ec947be956d98ad9ff827974b0766c7`, version `2026-10-16-ideas-v2`, deployment `appgdep_6ad2493490848191980367d650499f42`, URL: https://zeus-kommandobrygga.superisle32.chatgpt.site.
+- Ingen migration, worker-/agentändring, databasmutation eller betalt modellanrop gjordes. Inloggad visuell browserkontroll återstår hos Tobias.
