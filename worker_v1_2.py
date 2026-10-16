@@ -483,6 +483,38 @@ IDEA_CARD_FIELDS = ("problem", "malgrupp", "efterfragan", "konkurrenter",
                     "intaktsmodell", "kostnad", "risker", "stoppvillkor")
 
 
+# Migration 077: the daily outreach task is tagged [UTSKICK] and gets two
+# tools. It only proposes a target group and three e-mails per campaign;
+# Tobias reviews the first round, and nothing is sent from the task (part B).
+UTSKICK_MARKER = "[UTSKICK]"
+
+
+def make_utskick_ops(client, task_id):
+    """{"utskick_lage", "utskick_forslag"} for an outreach task. The database
+    checks the task, the campaign and every mail again."""
+    def utskick_lage(args):
+        try:
+            rows = client.rpc("zeus_utskick_lage", {"p_task": task_id}).execute().data
+        except Exception as e:
+            return {"success": False, "message": f"Kampanjerna gick inte att läsa: {e}"}
+        return {"success": True, "kampanjer": rows or [],
+                "message": ("Inga kampanjer väntar på ett förslag." if not rows else
+                            f"{len(rows)} kampanj(er) väntar på ett förslag.")}
+
+    def utskick_forslag(args):
+        try:
+            client.rpc("zeus_utskick_forslag", {
+                "p_kampanj": args.get("kampanj_id"), "p_malgrupp": args.get("malgrupp"),
+                "p_utkast": args.get("utkast"), "p_task": task_id,
+            }).execute()
+        except Exception as e:
+            return {"success": False, "message": f"Förslaget nekades: {e}"}
+        return {"success": True,
+                "message": "Förslaget väntar på Tobias granskning. Inget skickas förrän han godkänt det."}
+    return {"utskick_lage": utskick_lage,
+            "utskick_forslag": idempotent(client, task_id, "utskick_forslag", utskick_forslag)}
+
+
 def make_idea_ops(client, task_id):
     """{"idea_submit": fn} for a scouting task. The card is checked again by
     zeus_ide_skapa; a refusal is an answer for the agent, not a crash."""
@@ -1738,6 +1770,9 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                            if BOARD_MODE_MARKER in goal and not task.get("rad_id")
                            else make_idea_ops(client, task_id)
                            if IDEA_SCOUT_MARKER in goal and task.get("schedule_id")
+                           and not task.get("rad_id")
+                           else make_utskick_ops(client, task_id)
+                           if UTSKICK_MARKER in goal and task.get("schedule_id")
                            and not task.get("rad_id") else None),
                 **extra,
             )

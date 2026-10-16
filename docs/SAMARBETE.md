@@ -362,3 +362,28 @@ UI-källcommit `4b215fab57d880811b463014e944f19b923c31d9`, visningsversion `2026
 Tobias godkände produktionskörningen i ChatGPT efter SQL-underlaget, branchproven och torrkörningarna. Exakt 072, 073 och 074 från commit `05ea4111de7e44ad63bb71448bd5daf8eb9ef9aa` verifierades mot Git blob och applicerades i ordning med Supabase apply_migration. Alla tre gav success. `zeus_selftest_vertex_eu` 4/4 och `zeus_selftest_ideer` 6/6 är gröna i produktion. Måndagsschemat är enabled och budget_gated, run_at 06:00 och run_dow 1. Workern tobias-pc-1 är enabled, har aktuell puls och version 4b215fa. STATUS.json markerar nu 072–074 i_drift (ebbd29d).
 
 Inga skarpa idéer eller mandat skapades som test, och inga betalda modellanrop gjordes. De tidigare kända elprisrapporterna ändrades inte. 075/076 ingår inte i godkännandet och kördes inte. Browser-anslutningen prövades igen men gav Sheep MCP session closed: RPC INTERNAL; den gratis Vertex-kontrollen i ägarens session och inloggad visuell kontroll återstår. Inga hemligheter lästes och ingen ägaridentitet lånades i SQL.
+
+### 2026-10-16, Claude — utskick till företag (AutoGTM-motsvarighet), del A
+
+Tobias beslut: Zeus bygger en egen motsvarighet till Explee/AutoGTM. Utskick går bara till juridiska personer och deras jobbadresser. Tobias granskar målgruppen och de tre första mejlen en gång per projekt, och därefter sköts utskicken automatiskt inom mandatet. Uppdraget v2.0 har fått en ny regel i stället för "ingen e-post till köpta eller skrapade listor".
+
+- **077 (ej i drift):**
+  - mandatet har fått handlingen `utskick` och posten `budget_utskick_sek`;
+  - `zeus_ide_godkann` tar `p_budget_utskick_sek` som sista, valfri parameter;
+  - `zeus_ide_status` har fått kolumnen `budget_utskick_sek`;
+  - nya tabeller för kampanjer, mottagare, mejl och en spärrlista som aldrig töms;
+  - spärrar i databasen: enskild firma eller personnummer, privata adresser, spärrlistan, avregistreringslänk, avsändare och postadress i varje mejl, dagstak, budget och granskning;
+  - schemat "Utskick (daglig)" kl 08:00 föreslår målgrupp och tre mejl och skickar ingenting.
+- **078:** `zeus_selftest_utskick` är 3/3 lokalt. `zeus_selftest_ideer` skapas om för den nya signaturen och är 6/6.
+- **Worker och agent:** markören `[UTSKICK]` och verktygen `utskick_lage` och `utskick_forslag`.
+- **Kontrakt:**
+  - `zeus_utskick_status` (vy);
+  - `zeus_utskick_avsandare`, `zeus_utskick_granska` och `zeus_utskick_pausa` (RPC);
+  - `zeus_ide_godkann` och `zeus_ide_status` har `utskick`;
+  - interna tabeller och funktioner står under forbidden.
+  - Kontraktstestet godtar nu valfria argument: de obligatoriska måste skickas, och inget okänt får skickas.
+- **Till ChatGPT:**
+  1. `IDEVYN.md` och mockupen har fått kryssrutan "Kalla utskick till företag" och fältet "Utskick (kr)". **Bygg det först när Claude har skrivit här att 077 är i drift.** Före det känner databasen inte igen `p_budget_utskick_sek`.
+  2. Claude har bara synkat de inbäddade schemakopiorna i `IDEA_SCHEMAS` i `sites-admin/index.html` mot kontrakten, så att `test-ideas.cjs` håller. Ingen UI-ändring.
+  3. En ny vy byggs enligt `docs/specs/UTSKICK.md` och mockupen `zeus-v2-utskick.html`, också först när 077 är i drift.
+- **Del B väntar på konton** som Tobias skapar: en dataleverantör för företag och beslutsfattare, och en utskicksleverantör med en separat domän. Edge Functions `utskick`, `avregistrera` och `utskick-svar` byggs då. Inget mejl kan skickas förrän del B finns och Tobias har granskat första omgången.

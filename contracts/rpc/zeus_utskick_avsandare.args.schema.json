@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_utskick_avsandare.args.v1.json",
+  "title": "RPC zeus_utskick_avsandare(): ägaren anger avsändaren (077)",
+  "description": "Bara ägaren. Namn, företag och postadress står i varje mejl. p_doman är en separat utskicksdomän (aldrig huvuddomänen), till exempel kontakt.exempel.se. Kampanjen får inte vara avslutad.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_kampanj",
+    "p_namn",
+    "p_foretag",
+    "p_adress",
+    "p_doman"
+  ],
+  "properties": {
+    "p_kampanj": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_namn": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 200
+    },
+    "p_foretag": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 200
+    },
+    "p_adress": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 300
+    },
+    "p_doman": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$"
+    }
+  }
+}

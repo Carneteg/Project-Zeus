@@ -233,9 +233,17 @@
           "publicera",
           "organiskt",
           "annonser",
-          "salja"
+          "salja",
+          "utskick"
         ]
       }
+    },
+    "budget_utskick_sek": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "077: utskicksbudgeten i mandatet."
     }
   }
 }

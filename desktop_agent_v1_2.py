@@ -489,6 +489,56 @@ TOOLS = [
     },
     {
         "type": "function",
+        "name": "utskick_lage",
+        "description":
+            "Daily outreach task only (migration 077): list the campaigns that "
+            "wait for a proposal, with the project's idea card, The board's "
+            "verdict and Tobias's review comment if he asked for changes.",
+        "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": False}
+    },
+    {
+        "type": "function",
+        "name": "utskick_forslag",
+        "description":
+            "Daily outreach task only: propose the target group and exactly "
+            "three e-mails (first mail and two follow-ups) for one campaign. "
+            "Only legal persons in Sweden, never sole traders or private "
+            "addresses. Every mail is short, honest about who writes and why, "
+            "contains {{namn}}, {{foretag}}, the sender's company and postal "
+            "address and {{avregistrera}}. Never invent customers or figures. "
+            "Tobias reviews the first round; nothing is sent from here.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "kampanj_id": {"type": "string"},
+                "malgrupp": {
+                    "type": "object",
+                    "properties": {
+                        "beskrivning": {"type": "string"},
+                        "bransch": {"type": "string"},
+                        "storlek": {"type": "string"},
+                        "roll": {"type": "string"},
+                        "land": {"type": "string", "enum": ["SE"]}
+                    },
+                    "required": ["beskrivning", "bransch", "storlek", "roll", "land"],
+                    "additionalProperties": False
+                },
+                "utkast": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {"amne": {"type": "string"}, "text": {"type": "string"}},
+                        "required": ["amne", "text"],
+                        "additionalProperties": False
+                    }
+                }
+            },
+            "required": ["kampanj_id", "malgrupp", "utkast"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
         "name": "board_revenue",
         "description":
             "Record money for a project. kind 'verifierad' requires a real "
@@ -895,7 +945,7 @@ def execute_tool(name, args, approval_handler):
     if name == "note":
         return _record_note((args or {}).get("text"))
 
-    if name.startswith("board_") or name == "idea_submit":
+    if name.startswith("board_") or name in ("idea_submit", "utskick_lage", "utskick_forslag"):
         op = BOARD_OPS.get(name)
         if not op:
             return {

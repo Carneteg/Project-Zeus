@@ -13,18 +13,26 @@ Zeus hämtar och tar emot idéer som Tobias godkänner. När en idé är godkän
 ### Flödet
 1. **Idéer:** Zeus bevakar själv varje vecka (schemat Idébevakning, måndag) och lägger 3–5 idékort. Tobias kan också lägga en idé själv. Dessutom går Zeus varje dag igenom GitHubs mest populära och snabbast växande projekt och lägger upp till 3 med hög affärspotential (schemat GitHub-bevakning, 075). Licensen står i kortet och vägs av skills och The board. Ett idékort har problem, målgrupp, belagd efterfrågan med källor, konkurrenter, intäktsmodell, kostnad, risker och stoppvillkor.
 2. **Analys, alltid:** varje idé analyseras av rådets skills (alla aktiva skills), sedan Domaren och sist The board. Det gäller alla idéer, även Tobias egna. The board körs som ett eget steg i Zeus med The boards instruktioner (skill the-board). Rekommendationerna är aldrig ett godkännande.
-3. **Tobias beslutar:** godkänn, avslå eller mer research. Ett godkännande gäller The boards senaste utlåtande och anger budget per post (bygge, verktyg, annonser) och mandat. Mer pengar eller nya handlingar kräver ett nytt godkännande.
+3. **Tobias beslutar:** godkänn, avslå eller mer research. Ett godkännande gäller The boards senaste utlåtande och anger budget per post (bygge, verktyg, annonser, utskick) och mandat. Mer pengar eller nya handlingar kräver ett nytt godkännande.
 4. **Efter godkännandet** får Zeus utan att fråga igen, inom mandatet och budgeten:
    - bygga produkten och publicera sajt och produkt;
    - marknadsföra organiskt (sidor för sökmotorer, inlägg och nyhetsbrev till folk som själva har anmält sig);
    - köpa annonser inom annonsbudgeten;
-   - sälja och ta betalt, och svara kunder.
+   - sälja och ta betalt, och svara kunder;
+   - kalla utskick till företag inom utskicksbudgeten (efter Tobias granskning av första omgången).
 5. **Uppföljning:** varje projekt får en veckorapport mot budget och stoppvillkor. Zeus föreslår att stoppa ett projekt som inte når sitt mål. Tobias bekräftar.
 
 ### Gränser som ligger kvar
 - Bara Tobias godkänner idéer och sätter eller höjer en budget, med ett klick i Kommandobryggan. Ingen agent tilldelar pengar.
 - Konton, avtal och domäner skapar Tobias själv, en gång per tjänst. Zeus får nycklarna via nyckelsidan.
-- Zeus utger sig aldrig för att vara en annan person eller ett annat företag, skriver inga påhittade omdömen och skickar ingen e-post till köpta eller skrapade listor (GDPR, marknadsföringslagen).
+- Zeus utger sig aldrig för att vara en annan person eller ett annat företag och skriver inga påhittade omdömen.
+- **Kalla utskick (Tobias beslut 2026-10-16, migration 077):** Zeus får skicka uppsökande mejl när projektets mandat innehåller `utskick` och har en utskicksbudget. Reglerna ligger som spärrar i databasen:
+  - bara juridiska personer och deras jobbadresser, aldrig privatpersoner eller enskilda firmor;
+  - varje mejl har avsändarens namn, företag och postadress, och en avregistrering som gäller direkt;
+  - en gemensam spärrlista som aldrig töms, ett dagstak per kampanj (start 10, högst 50) och budgeten i mandatet;
+  - Tobias granskar målgruppen och de tre första mejlen en gång per projekt; därefter sköts utskicken automatiskt inom mandatet;
+  - utskick går från en separat utskicksdomän, aldrig från Tobias huvuddomän, och via en leverantör vars villkor tillåter B2B-utskick;
+  - laglig grund är berättigat intresse (B2B); mottagare som inte svarar avidentifieras efter 6 månader, och den rensningen godkänns av Tobias enligt SQL-villkoret.
 - Intäkter tillhör Tobias. Zeus flyttar aldrig pengar från kontot. Utbetalningar och återbetalningar över en gräns går via Tobias.
 - Ändringar i Zeus egen kod och regler kräver Tobias klick. Produktens egen kod publicerar Zeus inom mandatet.
 - Zeus egen drift (bevakning, analyser, modeller) har taket 500 kr per månad. Projektbudgetarna sätts utöver det av Tobias, per idé.
@@ -41,7 +49,8 @@ Zeus hämtar och tar emot idéer som Tobias godkänner. När en idé är godkän
   - 2: bygge och publicering (Vercel/Shopify och domän);
   - 3: försäljning (Stripe och supportadress);
   - 4: organisk marknadsföring (konton i sociala medier och e-posttjänst);
-  - 5: annonser (annonskonto med kontotak).
+  - 5: annonser (annonskonto med kontotak);
+  - 6: kalla utskick (migration 077/078 och granskningen nu; dataleverantör och utskicksleverantör när Tobias har skapat kontona). Spec: `docs/specs/UTSKICK.md`.
 
 ---
 

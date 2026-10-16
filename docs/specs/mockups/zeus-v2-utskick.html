@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<!-- Mockup för Zeus v2 utskick (Claude 2026-10-16). Bindande specifikation: docs/specs/UTSKICK.md. Platshållare i [hakparenteser] är inte data. -->
+<meta charset="utf-8">
+<title>Utskick</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.m{background:#FFFFFF;border:1px solid #DCE2EA;border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.5;white-space:pre-wrap}
+.h{font-size:12px;font-weight:600;color:#5B6B82;text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px}
+</style>
+<meta name="robots" content="noindex">
+</head>
+<body>
+<div style="width: 1440px; min-height: 1000px; box-sizing: border-box; background: #F4F6F9; color: #0F1B2D; font-family: 'IBM Plex Sans', system-ui, sans-serif; display: flex">
+  <nav aria-label="Kommandobryggan" style="width: 232px; box-sizing: border-box; padding: 28px 18px; background: #0F1B2D; color: #C9D3E3; display: flex; flex-direction: column; gap: 6px">
+    <div style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 700; color: #FFFFFF; padding: 0 10px 20px">Zeus</div>
+    <a href="#" style="color: #C9D3E3; text-decoration: none; padding: 12px 10px; border-radius: 8px; font-size: 15px">Översikt</a>
+    <a href="#" style="color: #C9D3E3; text-decoration: none; padding: 12px 10px; border-radius: 8px; font-size: 15px">Idéer att godkänna</a>
+    <a href="#" style="color: #C9D3E3; text-decoration: none; padding: 12px 10px; border-radius: 8px; font-size: 15px">Projekt</a>
+    <a href="#" aria-current="page" style="color: #FFFFFF; text-decoration: none; padding: 12px 10px; border-radius: 8px; font-size: 15px; background: #22324D; font-weight: 600; display: flex; justify-content: space-between">Utskick <span style="background: #C2581B; color: #FFFFFF; border-radius: 999px; padding: 0 8px; font-size: 13px">1</span></a>
+    <a href="#" style="color: #C9D3E3; text-decoration: none; padding: 12px 10px; border-radius: 8px; font-size: 15px">Budget</a>
+    <a href="#" style="color: #C9D3E3; text-decoration: none; padding: 12px 10px; border-radius: 8px; font-size: 15px">Nycklar</a>
+  </nav>
+
+  <main style="flex: 1; min-width: 0; box-sizing: border-box; padding: 32px 40px; display: flex; gap: 28px">
+    <section aria-label="Kampanjer" style="width: 360px; display: flex; flex-direction: column; gap: 14px">
+      <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px">Utskick</h1>
+      <article style="background: #FFFFFF; border: 2px solid #2F5BEA; border-radius: 14px; padding: 16px">
+        <div style="font-weight: 600; font-size: 16px">[Projekt A]</div>
+        <div style="color: #C2581B; font-weight: 600; font-size: 14px; margin-top: 4px">Väntar på din granskning</div>
+        <div style="color: #5B6B82; font-size: 13px; margin-top: 6px">0 skickade · 0 svar · 0 avregistrerade</div>
+      </article>
+      <article style="background: #FFFFFF; border: 1px solid #DCE2EA; border-radius: 14px; padding: 16px">
+        <div style="font-weight: 600; font-size: 16px">[Projekt B]</div>
+        <div style="color: #1E7A46; font-weight: 600; font-size: 14px; margin-top: 4px">Aktiv</div>
+        <div style="color: #5B6B82; font-size: 13px; margin-top: 6px">[X] skickade · [X] svar · [X] avregistrerade</div>
+      </article>
+    </section>
+
+    <section aria-label="Vald kampanj" style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+      <div style="background: #FFFFFF; border: 1px solid #DCE2EA; border-radius: 16px; padding: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px">
+        <div><p class="h">Målgrupp</p><div style="font-size: 15px">[Beskrivning: bransch, storlek, roll]</div><div style="font-size: 13px; color: #5B6B82; margin-top: 4px">Land: SE</div></div>
+        <div><p class="h">Avsändare</p><div style="font-size: 15px">[Namn], [Företag]<br>[Postadress]<br>[kontakt.exempel.se]</div></div>
+        <div style="grid-column: 1 / -1; display: flex; gap: 28px; font-size: 14px; color: #33435C">
+          <span>Budget [X] kr, förbrukat [X] kr</span><span>Dagstak [X] mejl</span><span>[X] mottagare</span>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+        <div><p class="h">Första mejlet</p><div class="m"><strong>[Ämne]</strong>
+[Text med {{namn}} och {{foretag}}]
+
+[Avsändare, företag, postadress]
+{{avregistrera}}</div></div>
+        <div><p class="h">Uppföljning efter 3 dagar</p><div class="m"><strong>[Ämne]</strong>
+[Text]
+
+[Avsändare, företag, postadress]
+{{avregistrera}}</div></div>
+        <div><p class="h">Uppföljning efter 7 dagar</p><div class="m"><strong>[Ämne]</strong>
+[Text]
+
+[Avsändare, företag, postadress]
+{{avregistrera}}</div></div>
+      </div>
+
+      <form style="background: #FFF4EC; border: 2px solid #C2581B; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+        <strong style="font-family: 'Space Grotesk', sans-serif; font-size: 20px">Granska första omgången</strong>
+        <span style="font-size: 14px; color: #5A3A26">Efter godkännandet skickar Zeus automatiskt inom budget och dagstak. Du kan pausa när som helst.</span>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap">
+          <button type="button" style="min-height: 48px; padding: 0 24px; border-radius: 10px; border: 0; background: #A3460F; color: #FFFFFF; font: 600 16px 'IBM Plex Sans', sans-serif">Godkänn utskick</button>
+          <button type="button" style="min-height: 48px; padding: 0 20px; border-radius: 10px; border: 1px solid #A3460F; background: #FFFFFF; color: #7A330B; font: 600 15px 'IBM Plex Sans', sans-serif">Be om ändringar</button>
+        </div>
+      </form>
+
+      <div style="font-size: 13px; color: #5B6B82">När kampanjen är aktiv ersätts granskningen av en kvittens och knappen "Pausa utskick". En pausad kampanj visar "Återuppta".</div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

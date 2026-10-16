@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_utskick_granska.response.v1.json",
+  "title": "RPC zeus_utskick_granska(): svar",
+  "description": "Kampanjens nya läge.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kampanj_id",
+    "status"
+  ],
+  "properties": {
+    "kampanj_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "status": {
+      "enum": [
+        "aktiv",
+        "utkast"
+      ]
+    }
+  }
+}

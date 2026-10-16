@@ -1,6 +1,8 @@
 # Idéer att godkänna — bindande bygginstruktion för Kommandobryggan
 
-Ägare av vyn: ChatGPT (`sites-admin/`). Ägare av data och regler: Claude (migration 073/074, `contracts/`).
+Ägare av vyn: ChatGPT (`sites-admin/`). Ägare av data och regler: Claude (migration 073/074, 077 för utskick, `contracts/`).
+
+**Tillägg 2026-10-16 (077):** femte kryssrutan "Kalla utskick till företag" och fältet "Utskick (kr)". Gäller först när 077 är körd i drift; tills dess skickas inte `p_budget_utskick_sek` (databasen känner inte parametern). Granskningen av utskick har en egen vy: [`UTSKICK.md`](UTSKICK.md).
 Beslutad av Tobias 2026-10-16 (ZEUS-UPPDRAG v2.0). Gäller tills Tobias säger annat.
 
 **Mockup (måste följas):** [`docs/specs/mockups/zeus-v2-ideer-att-godkanna.html`](mockups/zeus-v2-ideer-att-godkanna.html). Öppna filen i en webbläsare.
@@ -71,12 +73,12 @@ Den valda idén har en blå ram. Avslagna och godkända idéer ligger kvar i lis
 
 ## 5. Ditt beslut
 Blocket visas bara när `status = 'vantar_godkannande'`.
-- **I andra lägen:** vid `godkand` visas en kvittens med budget per post (`budget_bygge_sek`, `budget_verktyg_sek`, `budget_annonser_sek`) och `mandat`, och en länk till projektet. Vid `analys` visas "Analysen pågår".
+- **I andra lägen:** vid `godkand` visas en kvittens med budget per post (`budget_bygge_sek`, `budget_verktyg_sek`, `budget_annonser_sek`, `budget_utskick_sek`) och `mandat`, och en länk till projektet. Vid `analys` visas "Analysen pågår".
 - **Rubrik:** "Ditt beslut" och "Gäller The boards version {board_version}".
 
 **Fält:**
-- Tre talfält: Bygge (kr), Verktyg (kr), Annonser (kr). De börjar på **0**, och The boards förslag förifylls inte. Minsta värde är 0, och tomt räknas som fel.
-- Fyra kryssrutor under "Zeus får". Alla börjar **urkryssade**.
+- Fyra talfält: Bygge (kr), Verktyg (kr), Annonser (kr), Utskick (kr). De börjar på **0**, och The boards förslag förifylls inte. Minsta värde är 0, och tomt räknas som fel.
+- Fem kryssrutor under "Zeus får". Alla börjar **urkryssade**.
 
   | Kryssruta | Värde |
   |---|---|
@@ -84,8 +86,9 @@ Blocket visas bara när `status = 'vantar_godkannande'`.
   | Marknadsföra organiskt | `organiskt` |
   | Köpa annonser | `annonser` |
   | Sälja och ta betalt | `salja` |
+  | Kalla utskick till företag | `utskick` |
 
-- "Köpa annonser" kräver att annonsbudgeten är större än 0. Visa felet vid fältet innan anropet.
+- "Köpa annonser" kräver att annonsbudgeten är större än 0, och "Kalla utskick till företag" kräver att utskicksbudgeten är större än 0. Visa felet vid fältet innan anropet.
 - Fältet Kommentar (valfritt, högst 2000 tecken).
 
 **Knappar:**
@@ -93,7 +96,7 @@ Blocket visas bara när `status = 'vantar_godkannande'`.
   ```
   zeus_ide_godkann(p_ide = ide_id, p_board_sha = board_sha (från samma rad som visas),
                    p_budget_bygge_sek, p_budget_verktyg_sek, p_budget_annonser_sek,
-                   p_mandat = [valda värden], p_kommentar)
+                   p_mandat = [valda värden], p_kommentar, p_budget_utskick_sek)
   ```
 - **Mer research:** öppnar ett textfält, "Vad ska utredas?" (minst 10 tecken). Sedan anropas `zeus_ide_besluta(p_ide, 'mer_research', p_kommentar)`. Knappen är inaktiv när `ronder` har nått `max_ronder`.
 - **Avslå:** en bekräftelse, sedan `zeus_ide_besluta(p_ide, 'avslagen', null)`.
@@ -119,7 +122,7 @@ Spara anropar `zeus_ide_skapa(p_titel, p_kort, p_bevakning_task = null)`. Efter�
 - [ ] Vyn läser bara `zeus_ide_status` och skriver bara med de tre RPC:erna. `sites-access.json` följs, och `test-keys.cjs` har fall för alla tre.
 - [ ] Godkänn finns bara i läget `vantar_godkannande`, skickar `board_sha` från raden som visas och har en bekräftelse.
 - [ ] Budgetarna börjar på 0, kryssrutorna börjar urkryssade och inget förifylls från The board.
-- [ ] Annonser utan annonsbudget stoppas innan anropet.
+- [ ] Annonser utan annonsbudget och utskick utan utskicksbudget stoppas innan anropet.
 - [ ] Ingen röst, siffra eller text visas som inte finns i vyn.
 - [ ] Formuläret ritas inte om under ifyllnad. Vid fel ligger det som fyllts i kvar.
 - [ ] Layouten följer mockupen och staplas på mobil.

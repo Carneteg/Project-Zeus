@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_utskick_status.row.v1.json",
+  "title": "Vy zeus_utskick_status: utskick per projekt (077)",
+  "description": "Bara ägaren (security_invoker och RLS). En rad per kampanj (ett projekt med utskick i mandatet). Visar målgrupp, de tre utkasten, avsändare, dagstak, budget och räknare. Inga mottagaradresser visas här. Knapparna är zeus_utskick_avsandare, zeus_utskick_granska (bara när status är vantar_granskning) och zeus_utskick_pausa.",
+  "type": "object",
+  "required": [
+    "kampanj_id",
+    "project_id",
+    "projekt",
+    "status",
+    "dagstak",
+    "forbrukat_sek",
+    "mottagare",
+    "skickade",
+    "svar",
+    "avregistrerade",
+    "created_at"
+  ],
+  "properties": {
+    "kampanj_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "projekt": {
+      "type": "string"
+    },
+    "projekt_status": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "status": {
+      "enum": [
+        "utkast",
+        "vantar_granskning",
+        "aktiv",
+        "pausad",
+        "avslutad"
+      ]
+    },
+    "malgrupp": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "beskrivning (bransch, storlek, roll) och land (SE)."
+    },
+    "utkast": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "Tre mejl i ordning: första mejlet, uppföljning efter 3 dagar och efter 7 dagar. Platshållarna {{namn}}, {{foretag}} och {{avregistrera}} visas som de står.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "amne": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "avsandare": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "namn": {
+          "type": "string"
+        },
+        "foretag": {
+          "type": "string"
+        },
+        "adress": {
+          "type": "string"
+        },
+        "doman": {
+          "type": "string"
+        }
+      }
+    },
+    "dagstak": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50
+    },
+    "granskad_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "granskning_kommentar": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "budget_utskick_sek": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "forbrukat_sek": {
+      "type": "number",
+      "minimum": 0
+    },
+    "mottagare": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "skickade": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "svar": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "avregistrerade": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

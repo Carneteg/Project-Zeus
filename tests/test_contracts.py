@@ -73,8 +73,8 @@ CHECKSUMS = {
     "rpc/zeus_felko_atgard.response.schema.json": "1a300192ce68319737a2ff3588e0f0134c130b7005572d45343e868557079f45",
     "rpc/zeus_ide_besluta.args.schema.json": "41ed06d952d317d08a765d144cb464f651d84d33aca44c006df3980d93b3e228",
     "rpc/zeus_ide_besluta.response.schema.json": "e126f001a50aa932c6ef9d294c5d8f2065b65f931b8ae45f1d535b8d55511de7",
-    "rpc/zeus_ide_godkann.args.schema.json": "f2956ba0ca664c763a7ad9d1f3ddd991300853ae7d0cfd9bcc039f1dff741922",
-    "rpc/zeus_ide_godkann.response.schema.json": "51da4e28637d383231bd9f1410ddc9e56e5fa40fafd3d6d69328426f27ab36ed",
+    "rpc/zeus_ide_godkann.args.schema.json": "98ac23fe4daf6453a4ec637141094a8c7f4e2fb4557325fce531728b7380f239",
+    "rpc/zeus_ide_godkann.response.schema.json": "b9dd6e08cd3df5f45f85334fe49ddc25999412b1812ffcef53de271dfc25aeb6",
     "rpc/zeus_ide_skapa.args.schema.json": "f2331bdc0f44c0cc0289aab2619d325af1ec929432447ae432e6503d262738e0",
     "rpc/zeus_ide_skapa.response.schema.json": "a7a1d10e88441dc0bacc8908d4963f671d21ed98e0d64942928c1cbee3d5f85e",
     "rpc/zeus_installning_angra.args.schema.json": "d7531e73db4742ffb03f7a8116d9684105ea3696f220dd8748f27b3683350bde",
@@ -89,7 +89,13 @@ CHECKSUMS = {
     "rpc/zeus_routing_satt_forst.response.schema.json": "d28c2d4d9b6104f32b9d8cfaffbe832c4464884fae8d3bdb055319c11ee2cccd",
     "rpc/zeus_save_workspace_secret.args.schema.json": "94741b1c824d6801f67ec7b836e00b0769040014c52e3a3373c5fbf28eb46178",
     "rpc/zeus_save_workspace_secret.response.schema.json": "7dd71eae087a6202520bba3d511477b5337821c6a9027286470a8d43ca7a2755",
-    "sites-access.json": "9963c7f23edb4bf2a91720a2f22a981ec712c510f805382e5cf573e01cfd4b04",
+    "rpc/zeus_utskick_avsandare.args.schema.json": "392237d57d40355c2b3a507794f9cc72aecaf9f09a5eec102061e283829f9384",
+    "rpc/zeus_utskick_avsandare.response.schema.json": "0f7af5c5e642601cc79f4941da598e57e4a1d29b8aaa550031046ac43e67cbbc",
+    "rpc/zeus_utskick_granska.args.schema.json": "8cc2b9bf666aaf1b18a23a26e08f0c62514000de2770218e578d1e6a018f0ade",
+    "rpc/zeus_utskick_granska.response.schema.json": "4c4860524c91254df28a5bcf1945ce2d3d88343fe6092edbbdb2605be073393d",
+    "rpc/zeus_utskick_pausa.args.schema.json": "674783255d6efa9eb6dfdce7a9728446d32aa56e8e4cc8cf0cac9506050d0231",
+    "rpc/zeus_utskick_pausa.response.schema.json": "ed56f41761435f3eb5f3913532de90aff76b964b57155158fa9db6695013e8ed",
+    "sites-access.json": "410130eb455b98aaa4b1c7a3a2def243064bac6974679ccaa3a64dcdd5637531",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
     "vaxel/response.schema.json": "36abb4db149f0a01c7a5c8bbaffdd1fadc76434d0d447d407341f26f9c630684",
@@ -101,7 +107,7 @@ CHECKSUMS = {
     "views/zeus_efterfragebevis.row.schema.json": "2258bc3dd2e9b108bc5cbe91584130a907a207250b37b898e99ddea646926ebd",
     "views/zeus_eskaleringar_oppna.row.schema.json": "c1e1790691799cd495d02b22d35847a7bd37df24dafc7842d480e5a38bb9cb45",
     "views/zeus_felko.row.schema.json": "369f30e882685eaa5e45b52640acd4631b5ac30b32389e57d0e6a9dc927c99f2",
-    "views/zeus_ide_status.row.schema.json": "b4f11baa6d1bf4fcca61dadacf7764c7dd3dc55215d793c56c637b67d20f20ed",
+    "views/zeus_ide_status.row.schema.json": "e007fc2669eb9a665f6644a3e917edfc0ee1a3504304e30c6bf91417f72b89a8",
     "views/zeus_installning_logg.row.schema.json": "267094daba9fb83d855268697596d24e82df30cc0f9cb9deaf0cce3f29b71086",
     "views/zeus_installningar.row.schema.json": "24ad05def1b50877a1dd0109138a4eac2f16edbcb91d8d7e8198962c5cbc89ac",
     "views/zeus_klasser.row.schema.json": "7c1ac9d815002edc43f164e7269d9c7b4ae1a51f375e320366a9ffa280aa5126",
@@ -122,6 +128,7 @@ CHECKSUMS = {
     "views/zeus_selftest_logg.row.schema.json": "2c718dc798270d5adce48c36c2de56ec6bd249048416a10dd94169541d645e2f",
     "views/zeus_tidslogg.row.schema.json": "88cb649ae1fe5dd5e71f64a939d193c44914c56e179013f8c83f9ac7e889ecae",
     "views/zeus_uppdrag_budget.row.schema.json": "7bf1c300b159ce9619af3ba95210ab4fd440d5c15f3dd639ec543d652476f57a",
+    "views/zeus_utskick_status.row.schema.json": "2e18b9d83a96424365ee46f90f054a889d7d19f379cf3177b4234a10773f387d",
     "views/zeus_vaxel_log.row.schema.json": "bcbb5415b05ca8be3944fa1e9f7d48ae3b02861f8c8ff336fa300b8016545d7b",
     "views/zeus_vaxel_rekommendation.row.schema.json": "d763563ef7ee891a565c5b5441a89956df771963f8c4cb5dd5ef43c3d8bb5169",
     "views/zeus_vaxel_statistik.row.schema.json": "92b59daa93ee239a4aabb5a3a130213e0b3aa5fdab88913db0c7be4463a742b2",
@@ -197,7 +204,7 @@ class SitesSidan(unittest.TestCase):
                 allowed = set(load(schema_rel)["properties"])
                 sent = set(re.findall(r'(p_[a-z_]+)\s*:', args or ""))
                 self.assertTrue(sent <= allowed, f"{name}: okända argument {sent - allowed}")
-                self.assertEqual(sent, set(load(schema_rel)["required"]), f"{name}: argument saknas")
+                self.assertTrue(set(load(schema_rel)["required"]) <= sent, f"{name}: argument saknas")
 
     def test_only_contracted_edge_functions(self):
         for name in set(re.findall(r'functions\.invoke\(\s*"([a-z0-9_-]+)"', self.html)) | \
