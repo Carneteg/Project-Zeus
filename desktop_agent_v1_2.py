@@ -466,10 +466,24 @@ TOOLS = [
                 "intaktsmodell": {"type": "string"},
                 "kostnad": {"type": "string"},
                 "risker": {"type": "string"},
-                "stoppvillkor": {"type": "string"}
+                "stoppvillkor": {"type": "string"},
+                "github": {
+                    "type": ["object", "null"],
+                    "description": "Only in the daily GitHub scouting: the repo "
+                                   "(https://github.com/owner/repo), its licence as "
+                                   "stated in the repo (or 'ingen licens') and why it "
+                                   "trends, with figures you actually saw. null otherwise.",
+                    "properties": {
+                        "repo": {"type": "string"},
+                        "licens": {"type": "string"},
+                        "trend": {"type": "string"}
+                    },
+                    "required": ["repo", "licens", "trend"],
+                    "additionalProperties": False
+                }
             },
             "required": ["titel", "problem", "malgrupp", "efterfragan", "konkurrenter",
-                         "intaktsmodell", "kostnad", "risker", "stoppvillkor"],
+                         "intaktsmodell", "kostnad", "risker", "stoppvillkor", "github"],
             "additionalProperties": False
         }
     },

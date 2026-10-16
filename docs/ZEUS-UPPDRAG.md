@@ -11,7 +11,7 @@ Källa: Tobias förtydligande i Claude-chatten 2026-10-16.
 Zeus hämtar och tar emot idéer som Tobias godkänner. När en idé är godkänd sköter Zeus allt: produktbygge, marknadsföring och försäljning.
 
 ### Flödet
-1. **Idéer:** Zeus bevakar själv varje vecka (schemat Idébevakning, måndag) och lägger 3–5 idékort. Tobias kan också lägga en idé själv. Ett idékort har problem, målgrupp, belagd efterfrågan med källor, konkurrenter, intäktsmodell, kostnad, risker och stoppvillkor.
+1. **Idéer:** Zeus bevakar själv varje vecka (schemat Idébevakning, måndag) och lägger 3–5 idékort. Tobias kan också lägga en idé själv. Dessutom går Zeus varje dag igenom GitHubs mest populära och snabbast växande projekt och lägger upp till 3 med hög affärspotential (schemat GitHub-bevakning, 075). Licensen står i kortet och vägs av skills och The board. Ett idékort har problem, målgrupp, belagd efterfrågan med källor, konkurrenter, intäktsmodell, kostnad, risker och stoppvillkor.
 2. **Analys, alltid:** varje idé analyseras av rådets skills (alla aktiva skills), sedan Domaren och sist The board. Det gäller alla idéer, även Tobias egna. The board körs som ett eget steg i Zeus med The boards instruktioner (skill the-board). Rekommendationerna är aldrig ett godkännande.
 3. **Tobias beslutar:** godkänn, avslå eller mer research. Ett godkännande gäller The boards senaste utlåtande och anger budget per post (bygge, verktyg, annonser) och mandat. Mer pengar eller nya handlingar kräver ett nytt godkännande.
 4. **Efter godkännandet** får Zeus utan att fråga igen, inom mandatet och budgeten:

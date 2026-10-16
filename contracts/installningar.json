@@ -1022,6 +1022,22 @@
       "anmarkning": "Högst så många granskningsronder per beställning (B8, standard 3). Sedan eskaleras beställningen till ägaren."
     },
     {
+      "id": "ide.github_per_dag",
+      "omrade": "rådet",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "ide.github_per_dag"
+      },
+      "kommandobryggan": {
+        "vy": "Rådet",
+        "falt": "ide.github_per_dag"
+      },
+      "angra": true,
+      "status": "migration 075",
+      "sites": "att_bygga",
+      "anmarkning": "Högst så många idéer från den dagliga GitHub-bevakningen per dygn (standard 3). Varje idé analyseras av rådet och The board."
+    },
+    {
       "id": "ide.max_ronder",
       "omrade": "rådet",
       "kalla": {

@@ -31,7 +31,7 @@ Beslutad av Tobias 2026-10-16 (ZEUS-UPPDRAG v2.0). Gäller tills Tobias säger a
 ## 3. Idélistan, ett kort per rad
 | Visas | Källa | Regel |
 |---|---|---|
-| Ursprung | `kalla` | `bevakning` blir "Bevakning", `tobias` blir "Din idé" |
+| Ursprung | `kalla` | `bevakning` blir "Bevakning", `github` blir "GitHub", `tobias` blir "Din idé" |
 | Titel | `titel` | som den är |
 | Läge | `status` | `analys`: "Analyseras". `vantar_godkannande`: "Väntar på dig" (orange). `godkand`: "Godkänd". `avslagen`: "Avslagen" (grå) |
 | Etiketter | `domare_kod`, `board_kod` | "Domaren: {kod}" och "The board: {kod}", bara när koden inte är null. Färger: KÖR grön, ÄNDRA amber, VÄNTA grå, STOPPA röd |
@@ -40,7 +40,7 @@ Den valda idén har en blå ram. Avslagna och godkända idéer ligger kvar i lis
 
 ## 4. Vald idé
 **Idékortet** (`kort`, `ronder`):
-- Rubriken är `titel`. Till höger står "Rond {ronder} av högst {ide.max_ronder}". Värdet `ide.max_ronder` hämtas ur `zeus_installningar`.
+- Rubriken är `titel`. Till höger står "Rond {ronder} av högst {max_ronder}". Båda fälten finns i `zeus_ide_status`; vyn läser inte `zeus_installningar`.
 - Fälten visas i den här ordningen och med de här rubrikerna:
 
   | Rubrik | Fält |
@@ -54,6 +54,7 @@ Den valda idén har en blå ram. Avslagna och godkända idéer ligger kvar i lis
   | Risker | `kort.risker` |
   | Stoppvillkor | `kort.stoppvillkor` |
 
+- När `kalla` är `github` visas överst en rad med repot (länk till `kort.github.repo`), licensen (`kort.github.licens`) och trenden (`kort.github.trend`).
 - Varje post i `efterfragan` visas som "belagg — länk(kalla)". Länken pekar på `url` med `rel="noopener noreferrer"` och `target="_blank"`.
 - All text escapas. Ingen HTML från data renderas.
 
@@ -94,7 +95,7 @@ Blocket visas bara när `status = 'vantar_godkannande'`.
                    p_budget_bygge_sek, p_budget_verktyg_sek, p_budget_annonser_sek,
                    p_mandat = [valda värden], p_kommentar)
   ```
-- **Mer research:** öppnar ett textfält, "Vad ska utredas?" (minst 10 tecken). Sedan anropas `zeus_ide_besluta(p_ide, 'mer_research', p_kommentar)`. Knappen är inaktiv när `ronder` har nått `ide.max_ronder`.
+- **Mer research:** öppnar ett textfält, "Vad ska utredas?" (minst 10 tecken). Sedan anropas `zeus_ide_besluta(p_ide, 'mer_research', p_kommentar)`. Knappen är inaktiv när `ronder` har nått `max_ronder`.
 - **Avslå:** en bekräftelse, sedan `zeus_ide_besluta(p_ide, 'avslagen', null)`.
 
 **Efter varje anrop:**

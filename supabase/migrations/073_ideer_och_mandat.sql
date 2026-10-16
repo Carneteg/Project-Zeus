@@ -512,6 +512,7 @@ $$;
 create view zeus_ide_status with (security_invoker = true) as
 select i.id as ide_id, i.titel, i.kalla, i.status, i.kort, i.project_id, i.created_at, i.updated_at,
        (select count(*) from zeus_rad r where r.ide_id = i.id) as ronder,
+       (select (x.varde #>> '{}')::int from zeus_installningar x where x.nyckel = 'ide.max_ronder') as max_ronder,
        d.utlatande_kod as domare_kod, d.utlatande as domare_utlatande,
        b.version as board_version, b.utlatande_kod as board_kod, b.sakerhet as board_sakerhet,
        b.utlatande as board_utlatande, b.sha as board_sha,

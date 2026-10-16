@@ -489,6 +489,9 @@ def make_idea_ops(client, task_id):
     def idea_submit(args):
         titel = (args.get("titel") or "").strip()
         kort = {k: args.get(k) for k in IDEA_CARD_FIELDS}
+        if isinstance(args.get("github"), dict):
+            # Daily GitHub scouting (migration 075): repo, licence and trend.
+            kort["github"] = {k: args["github"].get(k) for k in ("repo", "licens", "trend")}
         try:
             res = client.rpc("zeus_ide_skapa", {
                 "p_titel": titel, "p_kort": kort, "p_bevakning_task": task_id,

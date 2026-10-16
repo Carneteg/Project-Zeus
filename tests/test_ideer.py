@@ -102,6 +102,26 @@ class IdeaScouting(unittest.TestCase):
         self.assertNotIn("extra", args["p_kort"])
         self.assertEqual(set(args["p_kort"]), set(worker.IDEA_CARD_FIELDS))
 
+    def test_the_github_part_is_passed_only_when_given(self):
+        calls = []
+
+        class DB(FakeDB):
+            def rpc(self, name, args):
+                calls.append(args)
+                return types.SimpleNamespace(execute=lambda: Res({"ide_id": "i9"}))
+        ops = worker.make_idea_ops(DB(), "t1")
+        ops["idea_submit"]({"titel": "x", "github": {"repo": "https://github.com/a/b", "licens": "MIT",
+                                                      "trend": "Trending idag", "extra": "nej"}})
+        ops["idea_submit"]({"titel": "y", "github": None})
+        self.assertEqual(calls[0]["p_kort"]["github"],
+                         {"repo": "https://github.com/a/b", "licens": "MIT", "trend": "Trending idag"})
+        self.assertNotIn("github", calls[1]["p_kort"])
+
+    def test_the_daily_github_schedule_uses_the_same_marker(self):
+        sql = (REPO / "supabase" / "migrations" / "075_github_bevakning.sql").read_text(encoding="utf-8")
+        self.assertIn("'[TEXTLÄGE] [IDÉBEVAKNING] [GITHUB] ", sql)
+        self.assertIn("https://github.com/trending", sql)
+
     def test_a_refusal_is_an_answer(self):
         class DB(FakeDB):
             def rpc(self, name, args):
