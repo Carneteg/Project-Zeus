@@ -1,0 +1,114 @@
+{
+  "prices": [
+    {
+      "tier": "mellan",
+      "aktiv": false,
+      "kalla": "Pris på Vertex EU ej kontrollerat",
+      "model": "gemini-3.8-flash",
+      "provider": "gemini_vertex_eu",
+      "updated_at": "2026-10-11T17:49:49.903323+00:00",
+      "sek_per_mtok_in": null,
+      "kontrollerad_den": null,
+      "sek_per_mtok_out": null,
+      "lang_kontext_faktor": null,
+      "lang_kontext_troskel": null,
+      "sek_per_mtok_cache_las": null,
+      "sek_per_mtok_cache_skriv": null
+    },
+    {
+      "tier": "billig",
+      "aktiv": false,
+      "kalla": "Modell-id och pris ej kontrollerade",
+      "model": "gemini-3.8-flash-lite",
+      "provider": "gemini_vertex_eu",
+      "updated_at": "2026-10-11T17:49:49.903323+00:00",
+      "sek_per_mtok_in": null,
+      "kontrollerad_den": null,
+      "sek_per_mtok_out": null,
+      "lang_kontext_faktor": null,
+      "lang_kontext_troskel": null,
+      "sek_per_mtok_cache_las": null,
+      "sek_per_mtok_cache_skriv": null
+    }
+  ],
+  "project": "zxxxmxrhvhxpvgqebqhb",
+  "routing": [
+    {
+      "id": "fe6d1e4a-c11c-4ac6-8103-28b39d50c864",
+      "klass": "bild/media",
+      "model": "gemini-3.8-flash",
+      "ordning": 2,
+      "verktyg": [],
+      "provider": "gemini_vertex_eu",
+      "updated_at": "2026-10-11T17:49:49.903323+00:00"
+    },
+    {
+      "id": "3cedb47e-36ed-46af-90c9-4e4d2d29c0d8",
+      "klass": "klassa",
+      "model": "gemini-3.8-flash-lite",
+      "ordning": 2,
+      "verktyg": [],
+      "provider": "gemini_vertex_eu",
+      "updated_at": "2026-10-11T17:49:49.903323+00:00"
+    },
+    {
+      "id": "5c6e1a95-2c73-4a8f-be4f-3152e86376e0",
+      "klass": "sammanfatta",
+      "model": "gemini-3.8-flash-lite",
+      "ordning": 2,
+      "verktyg": [],
+      "provider": "gemini_vertex_eu",
+      "updated_at": "2026-10-11T17:49:49.903323+00:00"
+    },
+    {
+      "id": "8e676cac-dad5-4221-a4e3-d7714a7a8d1e",
+      "klass": "research",
+      "model": "gemini-3.8-flash",
+      "ordning": 2,
+      "verktyg": [
+        "google_sok"
+      ],
+      "provider": "gemini_vertex_eu",
+      "updated_at": "2026-10-11T17:49:49.903323+00:00"
+    }
+  ],
+  "settings": [
+    {
+      "max": null,
+      "min": null,
+      "typ": "text",
+      "enhet": null,
+      "varde": "europe-west4",
+      "nyckel": "leverantor.gemini_vertex_eu.region",
+      "monster": "^(eu|europe-[a-z]+[0-9]+)$",
+      "standard": "europe-west4",
+      "updated_at": "2026-10-11T17:49:49.903323+00:00",
+      "beskrivning": "Region för Gemini via Vertex AI. Måste vara i EU (0.8)."
+    }
+  ],
+  "functions": [
+    {
+      "signature": "claim_next_task_ws(uuid,text[])",
+      "definition": "CREATE OR REPLACE FUNCTION public.claim_next_task_ws(p_worker_id uuid, p_workspaces text[])\n RETURNS SETOF agent_tasks\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\ndeclare\n  v_task agent_tasks;\nbegin\n  if p_workspaces is null or cardinality(p_workspaces) = 0 then\n    raise exception 'zeus_spärr: exekveraren måste ange sina arbetsytor';\n  end if;\n  if not exists (select 1 from agent_workers where id = p_worker_id and enabled) then\n    return;\n  end if;\n  if exists (select 1 from agent_workers\n             where id <> p_worker_id and enabled\n               and last_seen_at > now() - interval '2 minutes') then\n    raise exception 'zeus_spärr: en annan exekverare är igång; det får bara finnas en';\n  end if;\n  if not zeus_exekverare_las_ta(p_worker_id) then\n    raise exception 'zeus_spärr: en annan exekverare håller låset';\n  end if;\n\n  select t.* into v_task\n  from agent_tasks t\n  join zeus_workspaces w on w.id = t.workspace_id\n  where t.status = 'pending'\n    and (t.nasta_forsok_at is null or t.nasta_forsok_at <= now())\n    and w.slug = any(p_workspaces)\n    and w.status = 'aktiv'\n    and not (t.rad_roll is not distinct from 'domare' and zeus_rad_domaren_vantar(t.rad_id))\n  order by t.created_at\n  limit 1\n  for update of t skip locked;\n\n  if not found then\n    return;\n  end if;\n\n  update agent_tasks\n  set status = 'claimed', claimed_by = p_worker_id, claimed_at = now()\n  where id = v_task.id;\n\n  return query select * from agent_tasks where id = v_task.id;\nend $function$\n"
+    },
+    {
+      "signature": "zeus_rad_guard()",
+      "definition": "CREATE OR REPLACE FUNCTION public.zeus_rad_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'public'\nAS $function$\nbegin\n  if tg_op = 'UPDATE' and old.bestallning_id is not null\n     and new.bestallning_id is distinct from old.bestallning_id then\n    raise exception 'zeus_spärr: ett råds beställning ändras aldrig';\n  end if;\n  if zeus_request_role() <> '' and coalesce(current_setting('zeus.rad_fn', true), '') <> '1' then\n    raise exception 'zeus_spärr: ett råd skapas bara av ägarens knappar och ändras aldrig';\n  end if;\n  return coalesce(new, old);\nend $function$\n"
+    }
+  ],
+  "captured_at": "2026-10-16T15:39:51.727397+00:00",
+  "constraints": [
+    {
+      "name": "agent_tasks_rad_roll_check",
+      "table": "agent_tasks",
+      "definition": "CHECK ((rad_roll = ANY (ARRAY['expert'::text, 'domare'::text])))"
+    },
+    {
+      "name": "zeus_rad_skills_roll_check",
+      "table": "zeus_rad_skills",
+      "definition": "CHECK ((roll = ANY (ARRAY['expert'::text, 'domare'::text])))"
+    }
+  ],
+  "price_schedule": null,
+  "new_objects_absent": true
+}

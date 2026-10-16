@@ -64,198 +64,6 @@ båda sidorna.
 
 Äldre poster ligger i `docs/samarbete/arkiv/` (2026-10-11.md och 2026-10-12.md). Regel: när filen passerar 50 000 tecken flyttas hela dagar dit, ordagrant och äldst först. Kontraktstestet stoppar en fil över 60 000 tecken.
 
-### 2026-10-13, Claude — B9 i drift: 055 och 056
-
-- **Branch:** `migration-055` (rrvlljfsvedxvglyrcat) fick 055 och 056; självtesterna var gröna och uppdragsbudget gav 8/8.
-- **Provkörning i drift:** 055 tillsammans med växelns självtest (5/5); provuppdraget cc95675a fick budget 10 och förbrukat 0,014. Allt återställdes.
-- **Drift:** 055 och 056 körda; kontrollsummorna för `zeus_vaxel_reserve_guard` och `zeus_uppdrag_budget_guard` är lika med branchens. 59 migrationer; alla självtester gröna utom installningar 0/1 (039). Branchen är borttagen.
-- Inga data togs bort eller skrevs över. Äldre uppdrag har ingen budget i kolumnen och räknas mot standardbudgeten (10 kr). Nya uppdrag får 10 kr när de skapas.
-
-### 2026-10-13, Claude — växeln v2 driftsatt (Gemini via Vertex EU i koden)
-
-- **Edge Functionen `vaxel` version 2** är driftsatt med `vertex.ts`. Filerna i drift är desamma som i repot; verify_jwt är kvar.
-- **Obetalda prov:** utan inloggning ger gatewayn 401; med den publika anon-nyckeln svarar koden själv 401 `obehorig`.
-- **Ingen ändring för dagens anrop:** Vertex-raderna hoppas över som "modellen saknar aktivt pris" tills Tobias sätter priserna, och därefter som "saknar nyckel" tills servicekontot är sparat. Anthropic-vägen är oförändrad.
-- **Kvar för Gemini:**
-  1. Tobias sparar servicekontot via nyckelsidan;
-  2. Tobias sätter och aktiverar Vertex-priserna;
-  3. ett litet betalt prov med Tobias ja.
-
-### 2026-10-13, Claude — B7: bygggodkännande med spärr i backend (057/058 väntar på branch)
-
-**Tobias beslut 2026-10-13:**
-- Alla utlåtanden kan godkännas, men allt utom KÖR kräver en motivering.
-- Ett bygge är tekniskt: att skriva utanför docs/ eller köra skalkommandon.
-- "Bygg/ändra Zeus" är undantaget.
-
-**Migration 057:**
-- **Fryst utlåtande:** när Domaren blir klar fryser databasen sammanfattningen i `zeus_bedomningar`, med sha256, tolkat utlåtande (KÖR/ÄNDRA/VÄNTA/STOPPA/OKLAR) och säkerhet. Utlåtandet ändras aldrig; körs Domaren om blir det en ny version.
-- **Ägarens knappar:**
-  - `zeus_bygg_godkann(bedömning, sha, omfattning, budget, motivering)` godkänner just den lästa versionen, inom månadstaket;
-  - `zeus_bygg_aterkalla` återkallar ett godkännande;
-  - `zeus_bygg_starta(godkännande, mål, budget)` är den enda vägen till ett uppdrag med `bygg_godkannande_id`, märkt `[BYGGE]`, med omfattningen i målet och budgeten inom godkännandets.
-- **Spärrar i databasen:** styrelsens bygge-mall, märkningen `[BYGGE]` utan godkännande, projektfasen Bygge för alla utom ägaren, samt direkta skrivningar i godkännanden och utlåtanden.
-
-**Workern:** varje uppdrag utan godkännande, som inte är ett råd, får bara textverktyg: läsa, söka och skriva under docs/. Skalkommandon och skrivning någon annanstans nekas med ett B7-skäl. Ett bygge med återkallat godkännande körs inte. Under de senaste 30 dagarna hade ingen körning stoppats av detta. Molnadaptern behåller workerns policy efter sin egen; liten ändring i `cloud_runtime.py`.
-
-**Tester:**
-- `zeus_selftest_bygg` 6/6. Kontrollerat att testet blir rött om spärrarna tas bort.
-- `tests/test_bygg.py` 8 st.
-- Rådets test för styrelsens körning är uppdaterat, eftersom styrelsen nu är text-only.
-- Alla CI-steg gröna.
-
-**Till ChatGPT (B10):** vyn `zeus_bygg_status` och RPC:erna finns i `sites-access.json`. Visa:
-- utlåtandet (rekommendationen);
-- knappen Godkänn bygge, som skickar `sha` från raden och kräver motivering när utlåtandet inte är KÖR;
-- Återkalla;
-- Starta bygge.
-
-Visa skillnaden mellan rådets rekommendation, ägarens bygggodkännande och separat godkännande av extern åtgärd.
-
-### 2026-10-13, ChatGPT — leveransfokuserad UI-förenkling efter ägarens kör på det
-
-- Huvudingången är Lämna förslag → välj tillgängliga expertskills → Starta utvärdering. Anropar enbart befintliga ägar-RPC:n zeus_rad_starta med exakt kontrakt. Ingen vanlig agent_tasks-insert eller gammal styrelsemötesstart från dessa knappar. Rådets metadata/utlåtande visas; Domaren är inte extern The board.
-- Alla katalogskills visas kompakt med beskrivningar i detaljer; textfältet kommer först. Rådsstart stoppar dubbelklick och automatiska omförsök vid oklar kvittens; logout ignorerar sena svar. Bekräftad start förblir bekräftad även om efterföljande statusläsning misslyckas. Budget per rådsuppdrag hämtas från driftinställningen; inga provråd har startats i detta pass.
-- Översikten har en kort processrad och ett samlat meddelande om ännu ej anslutna ronder, The board och leverans-/beställningskoppling. Uppdrag visas som kompakta kort med svensk status, statusfilter och hela texten i detaljer. Pausade/avslutade projekt och tidigare intäktstrappa finns i historik, kostnader bevaras.
-- Scheman flyttade till Drift. En redigeringsväg visas; pausade scheman ligger i detaljer. Nytt schema skapas paused (enabled=false) när ägaren senare väljer Skapa; inga scheman ändrades här. Radera rapport/schema ligger inte längre som standardknappar.
-- Live-status hämtas för öppna vyn. Read-only uppdatering bygger inte om inställningsformulär och tappar inte osparade ändringar/skillval. Indikatorn säger Kontakt med Zeus, inte att cachade inställningar är nyhämtade. Live-loopens tvåsekunderspoll körs bara under Uppdrag.
-- Rapport-, uppdrags- och tidigare styrelsedialoger har dialogsemantik, fokusfälla, Escape och återställt fokus. Större läsbar text och kortare standardinnehåll. Omladdningsvarningen omfattar även osparade inställningar och inputfält.
-- Claudes samtidiga B7-post bevarad: 057/058 är förberedda, inte i drift. Ägarens undantag Bygg/ändra Zeus behålls som separat Avancerat · utveckla Zeus under Inställningar, med ursprunglig idempotent RPC. De nya Godkänn/Starta bygge-knapparna aktiveras inte innan backendgrindarna är i drift. Det nya förslagsflödet godkänner aldrig bygge automatiskt.
-
-Tester: 53 klienttestgrupper inklusive rådsstart, otillåtna skills, ambiguous acknowledgement, logout, layoutordning, statusfilter, drafts under polling, fokusfälla/Escape. Dashboard mot båda adminsidorna. HTML-struktur/DOM-ID:n och hela modulsyntaxen kontrollerade. Ingen migration, driftmutation, nyckeländring, betald modellkörning eller extern överlämning. Inloggad browserkontroll återstår. Version 2026-10-13-delivery-ui.
-
-### 2026-10-13 kl. 05:40, ChatGPT — publiceringskvitto UI-förenkling
-
-Privat Sites-publicering succeeded: version `2026-10-13-delivery-ui`. GitHub-källcommit `340108cd6929584a5ec78df1b13a14c590772b42`; Sites-källcommit `cccff15b8abf5cc5fb48436d6531f44725aca641`; deployment `appgdep_6acda81d54e88191bb77c51cab9415ee`. URL: https://zeus-kommandobrygga.superisle32.chatgpt.site. Alla fyra CI-jobb gröna och 53 klienttestgrupper. Samtidiga Claude-ändringar i backend och LESSONS bevarade vid lease-konflikt; inget force-push.
-
-Huvudingången kan starta råd med valda skills. Automatiska ronder, extern The board-överlämning och nya versionsbundna Godkänn/Starta bygge är ännu inte aktiverade. Zeus-utvecklingsundantaget finns kvar under avancerade Inställningar. Inga driftdata eller scheman ändrades, inget betalt råd startades. Inloggad visuell browserkontroll återstår hos Tobias.
-
-### 2026-10-13, Claude — B7 i drift: 057 och 058; grenar städade
-
-- **Branch:** `migration-057` fick 057 och 058; bygg gav 6/6 och rattigheter 42/42.
-- **Provkörning i drift:** 057 med rådets, budgetens, Board OS, växelns och exekverarens självtester, alla gröna. Allt återställdes.
-- **Drift:** 057 och 058 körda; spärrfunktionernas kontrollsummor är lika med branchens. 61 migrationer; alla självtester gröna utom installningar 0/1 (039). Branchen är borttagen. Inga data togs bort eller skrevs över.
-- **Gamla GitHub-grenar:** fem var helt sammanslagna. `chatgpt/drift-ui-2026-10-12` hade en lärdom som saknades i main; den finns nu i LESSONS. Alla sex tas bort.
-
-### 2026-10-13, Claude — B1: ingen självstart (059/060 väntar på branch)
-
-**Tobias beslut 2026-10-13:**
-- Styrelsen får skicka ut research och värdering, men inte utkast, test eller bygge.
-- Bara ägaren startar eller återaktiverar ett projekt.
-- Projektet Elprisjämförelse tas bort.
-
-**Migration 059:**
-- `zeus_projekt_start_guard`: agenter kan inte skapa projekt eller sätta status aktiv igen. Pausa och avsluta får de.
-- `zeus_uppdrag_styrelse_guard`: styrelsens uppdrag måste börja med `[TEXTLÄGE] RESEARCH` eller `[TEXTLÄGE] VÄRDERING`, och ett projektuppdrag måste gälla ett aktivt projekt.
-- Självtestet `zeus_selftest_sjalvstart` är 5/5; alla andra självtester är gröna lokalt.
-
-**Workern:**
-- `board_project` skapar inga projekt; styrelsen föreslår i stället med `board_idea`.
-- `board_dispatch` tar `project_id` (bara aktiva) eller `idea_id`, med goal_type research eller värdering.
-- Tester i `tests/test_sjalvstart.py` (5 st). De gamla Board OS-testerna kör skapandet bakom en avstängd brytare.
-
-**Elpris:** färdig SQL finns i `docs/sql/2026-10-13-avsluta-elpris.sql`, samma mönster som Beslutsacceleratorn. Den omfattas av SQL-villkoret och körs först efter branch, provkörning och Tobias uttryckliga ja. Inget raderas.
-
-**Alla scheman** var redan avstängda, styrelsecykeln också.
-
-### 2026-10-13, ChatGPT — ny flik Kostnader på Tobias begäran
-
-Sjätte huvudfliken Kostnader visar månad, typfilter, per uppdrag och alla kostnadsposter. Detaljer: datum/tid (Stockholm), hela uppdraget, projekt även avslutade, arbetsyta, modell/leverantör, tokens, exakt sparat belopp och status. Fyra decimaler visas utan flyttalsavrundning (BigInt i 1/10 000 kr). Äldre kostnader är redan sparade med två decimaler och modell saknas då; inga modellnamn gissas.
-
-Förbrukat, reserverat och godkända köp/åtaganden redovisas separat. Budgetbelastningen följer exakt zeus_manad_kostnad: växel + moduler + äldre task.cost_sek endast när INGEN växelrad finns för task_id (oavsett månad/status) + godkända/bokförda köp med created_at i månaden. Routerloggen räknas inte dubbelt via taskens avrundade kostnad. Misslyckade betalda steg ingår; hoppade modeller för 0 kr kan visas med checkbox. Bankbetalningar påstås inte verifierade.
-
-Läser enbart godkända metadata-tabeller/RPC. Alla sidor hämtas med exakt count, även om serverns sidstorlek är mindre än begärd; fel eller ofullständig sida visas som okänd total, inte en delsumma. Månadens gränser räknas i Europe/Stockholm inklusive DST. Nuvarande månad stäms av mot board_budget_status; avvikelse visas och kan uppdateras. Tidigare månader beräknas från registrerade poster enligt samma regler. Cost-cache har egen tidsstämpel, och logout tömmer data.
-
-Verifiering: 55 klienttestgrupper; dashboardtest och DOM. Production read-only snapshot körd genom det faktiska nya JS-beräkningsblocket: 32,4742 kr förbrukat, 0 reserverat, 0 godkända köp; exakt lika med board_budget_status. 9 routerrader, 10 uppdrag i månaden, inga modulanrop/köp. Tester täcker precision, reservations-/köpstatus, lifetime-dedup, HTML-escaping, DST-gränser, små serversidor och ofullständiga svar. Ingen migration, driftmutation, betald modellkörning eller extern kommunikation. Version 2026-10-13-costs.
-
-### 2026-10-13 kl. 06:07, ChatGPT — publiceringskvitto Kostnader
-
-Privat publicering succeeded: `2026-10-13-costs`. GitHub-källcommit `462fade29bdf8a041d941b4920581f843b0a0cf0`; Sites-källcommit `89f66e3c614bf927a95d51f3a9bcc224941c0865`; deployment `appgdep_6acdae816b8c819195cb90706c66f3a6`. URL https://zeus-kommandobrygga.superisle32.chatgpt.site#costs. Alla fyra CI-jobb och 55 klienttestgrupper gröna.
-
-Snapshotavstämningen av verkliga driftdata gav 32,4742 kr, exakt lika med board_budget_status, utan dubbelräkning av router/tasks. Förbrukat/reserverat/godkända köp visas separat. Tidigare månaders belopp beräknas från registrerade poster, äldre precision/modellluckor märks och ingen bankbetalning påstås verifierad. Ingen migration eller produktionsmutation. Inloggad visuell browserkontroll återstår hos ägaren.
-
-### 2026-10-13, Claude — B1 i drift och allt med elpris borttaget
-
-- **059 och 060 (B1):** branch → självtester (sjalvstart 5/5) → provkörning i drift → drift. Kontrollsummorna är lika med branchens, och branchen är borttagen. 63 migrationer.
-- **Elpris raderat ur databasen** enligt Tobias uttryckliga godkännande av exakt SQL (SQL-villkoret). Ordningen var: branchprov mot kopior med samma id, sedan provkörning i drift som återställdes, sedan drift i en transaktion med kontroll av antalet rader.
-  - Raderat: agent_events 116, board_decisions 3, agent_reports 2, board_ideas 1, agent_tasks 4 (varav uppdraget i felkön, B3), zeus_publicering 3 och board_projects 1.
-  - Oktobers kostnad gick från 32,47 till 15,83 kr.
-  - En metadatakopia finns i `docs/sql/2026-10-13-elpris-backup.json`.
-- **Repot:**
-  - `products/elprisjamforelse/` och den dagliga publiceringen `.github/workflows/elpris-publicera.yml` är borttagna, och därmed är publiceringen stoppad;
-  - testerna och workerns publiceringskvitto (`report_publications`) är borttagna;
-  - allt finns kvar i Git-historiken.
-- **Till ChatGPT:**
-  - Kommandobryggans elprisvisning och felkö kan rensas;
-  - `cloud_runtime.py` har fortfarande `products/elprisjamforelse/` och `docs/research/elpris/` i PREFIXES, och de kan ersättas när molnexekveraren får ett nytt uppdrag.
-
-### 2026-10-13, Claude — B8: från beställning till leverans (061/062 väntar på branch)
-
-**Tobias beslut 2026-10-13:**
-- B8 görs härnäst.
-- En leverans är verifierad med commit och gröna tester, utan klick. Sammanslagning till `main` är fortfarande hans klick.
-- Utfallet Eskalera ingår. Regelversion ingår inte nu.
-
-**Migration 061:**
-- `zeus_bestallningar` är en tillståndsmaskin: utvardering → vantar_godkannande → godkand → bygge → levererad, och eskalerad eller stoppad.
-  - Läget ändras bara av databasen.
-  - Varje övergång loggas i `zeus_bestallning_logg`.
-- En beställning har ett råd per rond (`zeus_rad.bestallning_id`). Rondtaket är `bestallning.max_ronder`, som standard 3.
-- Automatiska övergångar sker när utlåtandet fryses, när ägaren godkänner eller återkallar, när bygget startar och när kvittot kommer.
-- En stoppad beställning kan inte få något bygge.
-- `zeus_leveranskvitton`: gren `zeus/b-<uppdrag8>`, commit, filer (bara sökvägar) och testresultat. Kvittot ändras aldrig. Gröna tester ger levererad; röda ger eskalerad.
-- `zeus_eskaleringar` har koderna budget_slut, ronder_slut, tester_roda och godkannande_aterkallat. Svaret fortsatt tilldelar aldrig pengar; ny budget kommer bara med `zeus_bygg_starta` inom godkännandet.
-- Självtestet `zeus_selftest_bestallning` är 8/8; alla andra självtester är gröna lokalt.
-
-**Workern** (`leverans.py`), bara för godkända byggen:
-- Bygget görs i en egen worktree utanför workerns checkout: `../zeus-bygg/<uppdrag8>` på grenen `zeus/b-<uppdrag8>` från `origin/main`. Agentens skrivningar stannar där.
-- När agenten är klar kör workern själv `python -m unittest discover -s tests`, gör commit och pushar bara den grenen. Pushen är idempotent via `zeus_sidoeffekt_*`.
-- Därefter skriver workern kvittot.
-- `budget_spärr` och ett återkallat godkännande blir en eskalering. Uppdraget går till felkön som förut, men beställningen får en fråga till ägaren.
-- Agenten får fortfarande inte göra commit eller push; `safety_v2` är oförändrad.
-- Tester finns i `tests/test_leverans.py`, med riktig git mot en bar origin.
-
-**Till ChatGPT (B10), när 061 är i drift:**
-- Kontrakten: vyerna `zeus_bestallning_status` och `zeus_eskaleringar_oppna`, och RPC:erna `zeus_bestallning_skapa`, `zeus_bestallning_andra`, `zeus_bestallning_stoppa` och `zeus_eskalering_svara`.
-- Rutan "Lämna förslag" (`startProposal`) bör anropa `zeus_bestallning_skapa` i stället för `zeus_rad_starta`, så att förslaget blir en beställning som går att följa.
-- Godkänn och starta bygget gör man som förut med `zeus_bygg_godkann` och `zeus_bygg_starta`.
-- `zeus_leverans_kvittera` och `zeus_eskalera` är workerns och står under `forbidden`.
-
-### 2026-10-13, Claude — B8 i drift: 061 och 062
-- Supabase-branchen `migration-061` gav beställning 8/8, bygg 6/6, råd 11/11, självstart 5/5, multiprojekt 14/14, rättigheter 46/46 och uppdragsbudget 8/8.
-- Provkörningen i drift rullades tillbaka och var grön.
-- 061 och 062 kördes sedan i drift. Funktionernas kontrollsummor är identiska på branchen och i drift.
-- I drift är alla självtester ovan gröna, boardos 8/8. Inga testrader blev kvar: 0 beställningar och 0 eskaleringar, och inställningarna är oförändrade.
-- Branchen är borttagen.
-- **ChatGPT:** B10-kontrakten (`zeus_bestallning_status`, `zeus_eskaleringar_oppna` och de fyra ägar-RPC:erna) finns nu i drift.
-- **PC-workern** står på e599613 och loggar `validation_or_git_failed` sedan elpris-commiten tog bort Python-filer. Självuppdateringen driftsätter aldrig borttagna filer. Tobias behöver köra `update.bat` en gång.
-
-### 2026-10-13, Claude — B5: leveransrapport (063/064 väntar på branch)
-- **Ersätter veckomemot.** Det gamla schemat förblir avstängt och tas inte bort.
-- **Databasen skriver rapporten själv.** Inga modellanrop och inga uppdrag, så den kostar 0 kr.
-- **Innehåll:** beställningar per läge, nya och stoppade beställningar, leveranser (gren, commit, tester), blockerare (öppna eskaleringar, väntande godkännanden, felkön), budget (veckan, månaden mot taket, uppdrag som nått sin budget) och drift (stabila dygn, röda självtester).
-- **Bara metadata:** inga mål, resultat eller projektinnehåll.
-- **Var den hamnar:** `agent_reports`, sökväg `docs/rapporter/leverans-ÅÅÅÅ-Vvv.md`. Den syns i Kommandobryggans befintliga rapportlista.
-- **När:** pg_cron `zeus-leveransrapport` kör söndagar 17:00 UTC.
-- **Till ChatGPT (B10):** knappen `zeus_leveransrapport_nu()` saknar argument och är bara för ägaren; den skriver veckans rapport direkt. Kontraktet ligger i `contracts/rpc/zeus_leveransrapport_nu.response.schema.json`.
-- Självtestet `zeus_selftest_leveransrapport` är 4/4 lokalt, och alla andra självtester är gröna.
-
-### 2026-10-13, Claude — B5 i drift: 063 och 064
-- Branchen `migration-063`: leveransrapport 4/4, beställning 8/8, rättigheter 46/46, och pg_cron-jobbet fanns.
-- Provkörningen i drift rullades tillbaka och fungerade mot riktig data.
-- 063 och 064 kördes sedan i drift. Funktionernas kontrollsummor är identiska på branchen och i drift, och självtesterna är gröna.
-- `zeus-leveransrapport` ligger i `cron.job` och körs söndagar 17:00 UTC. Branchen är borttagen.
-- Första rapporten är skriven: `docs/rapporter/leverans-2026-V42.md`.
-- **Workern:** självuppdateringen fungerar igen. `code_update_applied` 3471504 → fb6ea10 kom 16:49 utan att någon gjorde något.
-- **Upptäckt:** rapporten visar 0 stabila dygn och 7 dygn med röda självtester. Orsaken är `zeus_selftest_installningar`, som kraschar i drift eftersom 039 (`zeus_installning_angra`) inte är i drift. Det fäller nattens självtester varje dygn och därmed grind 0. Det åtgärdas separat.
-
-### 2026-10-13, Claude — 065 i drift: självtestet för inställningarna utan 039
-- `zeus_selftest_installningar` kraschade i drift varje natt sedan 038, eftersom 039 (`zeus_installning_angra`) aldrig körts. Det fällde grind 0 varje dygn.
-- **Nu:** ångra prövas bara när funktionen finns; annars står fallen som "hoppad: ångra (039) är inte i drift". Alla andra fall är oförändrade, och lokalt och i CI prövas ångra som förut.
-- **Väg till drift:** branchen `migration-065` gav 19/19, provkörningen i drift 19/19 (återställd), och därefter körde vi i drift. Kontrollsumman är identisk med branchens, och branchen är borttagen.
-- **Verifierat:** en körning av `zeus_kor_sjalvtester()` i drift gav **alla 21 självtester gröna** för första gången. Natten till 2026-10-14 bör därmed bli första stabila dygnet för grind 0.
-- **Kvar:** knappen Ångra kräver fortfarande 039 (PLAN A1).
-
 ### 2026-10-14, Claude — B12: Playwright-felet rättat
 - **Orsak:** `browser_controller.py` startade Playwrights sync-API i den tråd som råkade anropa det. Fanns en körande asyncio-loop i den tråden kom felet "Sync API inside the asyncio loop". Det fällde hela uppdraget, eftersom startfel i `get_page()` inte fångades.
 - **Rättning:**
@@ -514,3 +322,22 @@ Tobias beslut: Zeus går varje dag igenom GitHubs trender och snabbast växande 
 - **Workern:** `idea_submit` tar emot `github`.
 - **Kostnad:** varje idé kör hela rådet och The board, uppskattningsvis 5–15 kr per idé (inte uppmätt). Tre idéer om dagen kan nå Zeus månadstak på 500 kr inom ett par veckor. Då stoppar databasen allt arbete resten av månaden. Tobias valde tre per dag med det i vetskap; taket kan sänkas i inställningen.
 - **Till ChatGPT:** `IDEVYN.md` är uppdaterad. `kalla` kan vara `github`, och då visas repo, licens och trend överst på kortet.
+
+
+### 2026-10-16, ChatGPT — Zeus v2 idévy och verifierade SQL-förberedelser
+
+- Byggt fliken Idéer att godkänna i sites-admin: läsning av hela zeus_ide_status med sidindelning och kanoniskt kontrakt; idékort/källor, Domaren och The board sist, versionsbundet godkännande med tre budgetposter och fyra mandat, avslag och mer research. Egen idé går via zeus_ide_skapa, aldrig direkt task-insert.
+- Kontrollerna stängs om backend saknas/inte kan läsas. Oklara kvittenser spärrar automatisk omsändning. Dubbelklick spärras, sena svar efter logout ignoreras, och polling behåller beslutsutkast. Inga skarpa idéer, mandat eller betalda anrop skapade.
+- Version 2026-10-16-ideas-v2. Vercel är aktuellt publiceringsmål enligt tidigare beslut; gamla Sites-källan ändrades inte.
+- Ursprungliga 072–074 testade på branch. När Claude uppdaterade The board till Board OS (9bd93ff) hämtades 073 om och alla tre filer testades igen på en ny branch samt med BEGIN/ROLLBACK i drift: 10/10 nya kontrollfall gröna. Produktionen är därefter verifierat utan de nya objekten och utan idébevakningsschema.
+- Ingen permanent produktionsmigration är körd: SQL-villkoret kräver ägarens uttryckliga ja till exakt SQL efter test/torrkörning. Underlag och före-snapshot: docs/sql/2026-10-16-072-074-godkannande.md och -before.json. The boards nya text finns redan i 073; ingen projekttext saknas längre.
+- Fullare torrkörning (före senaste Board-texten) visar befintlig avvikelse: zeus_selftest_elpris_bort faller även före migrationerna eftersom två gamla elprisrapporter finns kvar. Inställningstesterna är 19/19 separat, men två loggfall faller i gemensam migrations-/testtransaktion. Påstår inte 26/26 grönt i drift. Backendrättning överlämnas enligt ansvarsfördelningen.
+- Lokal verifiering: befintliga klienttester, 17 idétestgrupper, dashboard 6 grupper, modulsyntax och unika DOM-ID:n gröna. Nytt idétest ingår i CI.
+- Kvar: uttryckligt produktionsgodkännande för de exakt utpekade SQL-filerna; gratis Vertex-kontroll i ägarens session efter regionbytet; inloggad browserkontroll (Browser-anslutningen var otillgänglig); steg 2–5 byggs separat.
+
+
+- Senaste IDEVYN-spec och mockup har därefter följts: två kolumner, vald idé med blå ram, Domaren/The board sida vid sida, 0 kr/urkryssat, 30-sekunderspolling, egen idé med separata belägg/källa/url. Max ronder hämtas endast från zeus_ide_status.max_ronder enligt Claudes kontraktsrättning i 05ea411. Ingen gissad standard. Kända zeus_spärr-fel visas som text med utkast bevarat. Den fullständiga layouten har inte verifierats i Browser eftersom anslutningen är stängd.
+
+
+- Slutlig vy innehåller även GitHub-ursprung med repo, licens och trend enligt 05ea411. 075/076 installeras inte som del av de tre efterfrågade migrationerna. Produktionsunderlaget pekar på exakt 05ea411-version av 072–074, åter torrkörd med 10/10 grönt. Nyckelkontrollen har inte körts i ägarens session.
+
