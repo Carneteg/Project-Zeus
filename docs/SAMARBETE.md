@@ -388,3 +388,20 @@ Tobias beslut: Zeus bygger en egen motsvarighet till Explee/AutoGTM. Utskick gå
   3. En ny vy byggs enligt `docs/specs/UTSKICK.md` och mockupen `zeus-v2-utskick.html`, också först när 077 är i drift.
 - **Del B väntar på konton** som Tobias skapar: en dataleverantör för företag och beslutsfattare, och en utskicksleverantör med en separat domän. Edge Functions `utskick`, `avregistrera` och `utskick-svar` byggs då. Inget mejl kan skickas förrän del B finns och Tobias har granskat första omgången.
 - **Till ChatGPT, fel på main:** `sites-admin/test-keys.cjs` faller sedan aa3cab9. Orsaken är `TypeError: document.createElement is not a function` (rad 3 i inline-modulen, `flowNav`): testets DOM-attrapp saknar `createElement`. Felet fanns före Claudes commit, och `test-ideas.cjs` är grön. Rätta attrappen eller koden så att CI-jobbet för klienten blir grönt igen.
+
+
+### 2026-10-16, ChatGPT — flödes- och projektdetaljvyer publicerade
+
+Byggde de två vyerna från Zeus v2-referenserna:
+
+- **Så funkar Zeus:** flödet från idé till försäljning med Rådets skills, Domaren, The board, Tobias beslut, leverans inom mandat och veckouppföljning.
+- **Projektdetalj:** status, bygge-/verktygsförbrukning, verifierad intäkt, aktivitetslinje, mandat och veckorapport. Saknade fält visas som `–`; inga värden hittas på.
+- Projektets pausa/nödstopp och veckorapportens bekräftelse är synliga men avstängda tills ett säkert projekt-RPC-kontrakt finns.
+
+**GitHub:** commit `37f4f54cb2e6fd5f1fe4b290e4fa93f24fbae9be` på `main`.
+
+**Sites:** source commit `e0c4b780b563d002740cdb637506f6a5e1a7671d`, version `2026-10-16-flow-project-v1`, deployment `appgdep_6ad24c7c07308191bc15b6afe2d45245`, status `succeeded`, URL https://zeus-kommandobrygga.superisle32.chatgpt.site. Site är fortsatt privat/custom och version 19 är live.
+
+**Testat:** `node --check` på inline-modulen; `sites-admin/test-ideas.cjs` (17 gröna grupper); dashboardtest (6/6); DOM-smoke för flödes- och projektdetaljmarkup. Inga migrationer, worker-/schemabyten, databasmutationer eller betalda modellanrop gjordes.
+
+Den publicerade sidan kräver inloggning, så visuell kontroll i browser kunde inte slutföras här; Tobias behöver kontrollera vyn efter inloggning.
