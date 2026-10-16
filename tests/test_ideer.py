@@ -54,7 +54,7 @@ class TheBoard(unittest.TestCase):
         self.assertIn("DOMARENS UTLÅTANDE", goal)
         self.assertIn("ÄNDRA (medel): pröva priset först.", goal)
         self.assertIn(f"{MAPP}/the-board.md", goal)
-        self.assertIn("börjar med KÖR, ÄNDRA eller STOPPA", goal)
+        self.assertIn("börjar med KÖR, ÄNDRA, VÄNTA eller STOPPA (BUILD/CHANGE/WAIT/KILL)", goal)
         self.assertIn("ALLTID ägarens beslut", goal)
 
     def test_a_missing_judge_is_said_not_hidden(self):

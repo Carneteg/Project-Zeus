@@ -629,7 +629,7 @@ def build_rad_goal(rad, skill, experts=None, names=None, lage=None, domare=None)
                          f"{d.get('status') or 'inget uppdrag'}). Säg det i bedömningen.")
             tail += (f"\n\nLEVERANS: skriv bedömningen med write_file till "
                      f"{mapp}/the-board.md och avsluta med finish_task där summary "
-                     f"börjar med KÖR, ÄNDRA eller STOPPA följt av säkerhet, föreslagen "
+                     f"börjar med KÖR, ÄNDRA, VÄNTA eller STOPPA (BUILD/CHANGE/WAIT/KILL) följt av säkerhet, föreslagen "
                      f"budget per post (bygge, verktyg, annonser) och stoppvillkor.")
         else:
             tail += (f"\n\nLEVERANS: skriv utlåtandet med write_file till "

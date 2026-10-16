@@ -50,7 +50,7 @@ CHECKSUMS = {
     "rad/skill.schema.json": "cd6ca2e349049970518f938f8182f55a240f6fa04e24ad5c96a18df370d8fa61",
     "rad/skills/domaren.json": "0b80beb617beecd2206a7bd88e26091439d2d95b393164c042b22247fd607bdc",
     "rad/skills/refraim-trust-transparency.json": "0a5c56887aed29abde445caf7669af54a3987a9272dec3b1327b42ece0c44d2a",
-    "rad/skills/the-board.json": "552ef7958c7eb5f193ef05ed8fe1ad1bfa56e4706c438aed3451f9eb6443753f",
+    "rad/skills/the-board.json": "433094c563aa1d15bfbbec58e5c7d224a6d75eb3c1fd5c9c654db83e56e168ac",
     "rad/skills/zeus-digital-product-storefront.json": "9fedab029016e290b2b54e65618596e41bc20191c3aaca32423e20b2821776f9",
     "rpc/zeus_bestallning_andra.args.schema.json": "ddf2324498d313aaedc008519d5e4dbd224782214afacf97ae952c234e420092",
     "rpc/zeus_bestallning_andra.response.schema.json": "e3b9efdc3660d3b50cd0a90ab6df934f40ff813eb75efbfefe9c7d5f49df029a",

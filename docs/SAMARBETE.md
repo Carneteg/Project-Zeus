@@ -473,3 +473,9 @@ Tobias har förtydligat målet. Zeus hämtar och tar emot idéer som Tobias godk
   - Knapparna är `zeus_ide_godkann` (budget för bygge, verktyg och annonser, kryssrutor för publicera, organiskt, annonser och salja, och board_sha) och `zeus_ide_besluta` (avslå eller mer research med fråga).
   - Lägg till en ruta där Tobias kan lägga en egen idé (`zeus_ide_skapa`).
   - Godkänn ska bara gå att trycka på i läget `vantar_godkannande`, och ska visa både Domarens och The boards utlåtande.
+- **The boards skill (samma dag):** `the-board` kör nu Tobias Board OS:
+  - sex roller (PRODUCT, CUSTOMER, MONETIZATION, STRATEGY, CAPITAL, RISK);
+  - tre rundor, Chairman och ett memo med 16 rubriker;
+  - skyddsreglerna och märkningen.
+
+  Mötet gäller idékortet, experterna och Domaren, och memot föreslår budget per post och stoppvillkor. BUILD/CHANGE/WAIT/KILL översätts till KÖR/ÄNDRA/VÄNTA/STOPPA. Refraims stående kontext ingår inte, eftersom projekten hålls isär. Texten finns i 073, som ännu inte är i drift.
