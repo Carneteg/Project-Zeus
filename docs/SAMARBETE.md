@@ -414,3 +414,8 @@ Den publicerade sidan kräver inloggning, så visuell kontroll i browser kunde i
 - Automatisk säkerhetsgranskning avvisade en BEGIN/ROLLBACK-torrkörning i produktion eftersom den innefattar obeviljad bred DDL/rättighetsändring. Ingen workaround, ingen prod-DDL körd. Läsning efteråt verifierade att kampanjtabell och de två nya schemana saknas. Nästa godkännande gäller enbart exakt torrkörning; permanent drift behöver därefter ett eget ja enligt SQL-villkoret.
 - Underlag: docs/sql/2026-10-16-075-078-torrkorning.md, med exakta SQL-länkar och återställning; export av originaldefinitioner till GitHub avvisades av säkerhetsgranskningen och genomfördes inte; ingen -before.json finns för 075–078. Inga mejl, kampanjer eller betalda analysjobb startades. Ingen utskicks-UI byggd medan 077 saknas i drift.
 - Browser lästes på nytt men anslutningen gav Sheep MCP session closed: RPC INTERNAL. Därför utgick arbetet från den aktuella GitHub-överlämningen; hela senaste Claude-chatten kunde inte läsas.
+
+
+### 2026-10-16, ChatGPT — godkänd torrkörning 075–078: 11/11 och ROLLBACK
+
+Tobias godkände uttryckligen endast torrkörningen i ChatGPT. Exakt de fyra SQL-filerna från ca0aa67e10308bc81bd9786149139e77d42254be verifierades på nytt mot Git blob. Körning i produktion: BEGIN, oförändrade 075/076/077/078 i ordning, självtester, ROLLBACK. GitHub-bevakning 2/2, utskick 3/3 och idéer 6/6 gröna. Ingen COMMIT och ingen permanent aktivering. Efterkontroll verifierade att nya kampanj-/spärrtabeller, de nya självtesterna och de två nya schemana saknas, samt att ursprunglig godkännandesignatur finns kvar. Nästa steg är ett separat uttryckligt produktionsgodkännande av samma SQL enligt ägarens SQL-villkor. Ingen metadataexport eller mejlsändning gjordes.
