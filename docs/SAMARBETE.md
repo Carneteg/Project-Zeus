@@ -355,3 +355,10 @@ UI-källcommit `4b215fab57d880811b463014e944f19b923c31d9`, visningsversion `2026
 - **Avsnitt 8:** `sites-admin/test-ideas.cjs` gav 17 gröna kontrollgrupper: endast färdig The board/Domare tillåter godkännande, full paginering, escaping/säkra länkar, utkast vid polling och fel, exakt `board_sha`, budget/mandat/confirmation, annonsbudgetspärr, dubbelklick/oklar kvittens, mer research, avslag, logout, kanoniska scheman, egen idé med belagd efterfrågan, mockupens 0/urkryssat-defaults och GitHub-data. Inline-modulen klarade `node --check`. Dashboardtestet gav 6/6 gröna grupper. GitHub Actions run `38927359903` lyckades med alla fyra jobb gröna, inklusive Kommandobryggans klienttester.
 - **Sites:** privat deployment succeeded. Site-källcommit `750f7a9d0ec947be956d98ad9ff827974b0766c7`, version `2026-10-16-ideas-v2`, deployment `appgdep_6ad2493490848191980367d650499f42`, URL: https://zeus-kommandobrygga.superisle32.chatgpt.site.
 - Ingen migration, worker-/agentändring, databasmutation eller betalt modellanrop gjordes. Inloggad visuell browserkontroll återstår hos Tobias.
+
+
+### 2026-10-16, ChatGPT — 072–074 i produktion efter Tobias uttryckliga ja
+
+Tobias godkände produktionskörningen i ChatGPT efter SQL-underlaget, branchproven och torrkörningarna. Exakt 072, 073 och 074 från commit `05ea4111de7e44ad63bb71448bd5daf8eb9ef9aa` verifierades mot Git blob och applicerades i ordning med Supabase apply_migration. Alla tre gav success. `zeus_selftest_vertex_eu` 4/4 och `zeus_selftest_ideer` 6/6 är gröna i produktion. Måndagsschemat är enabled och budget_gated, run_at 06:00 och run_dow 1. Workern tobias-pc-1 är enabled, har aktuell puls och version 4b215fa. STATUS.json markerar nu 072–074 i_drift (ebbd29d).
+
+Inga skarpa idéer eller mandat skapades som test, och inga betalda modellanrop gjordes. De tidigare kända elprisrapporterna ändrades inte. 075/076 ingår inte i godkännandet och kördes inte. Browser-anslutningen prövades igen men gav Sheep MCP session closed: RPC INTERNAL; den gratis Vertex-kontrollen i ägarens session och inloggad visuell kontroll återstår. Inga hemligheter lästes och ingen ägaridentitet lånades i SQL.
