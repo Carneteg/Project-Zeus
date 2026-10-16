@@ -425,3 +425,24 @@ Tobias beslut: "ta bort allt med elpris". Elpris raderades 2026-10-13, men det f
   - Funktionerna i drift är identiska med filen. Enda skillnaden är radbrytningar (CRLF), som SQL-editorn lägger till.
   - Supabase-verktygens `execute_sql` och `apply_migration` kräver nu en bekräftelse för DROP och DELETE. Den bekräftelsen når inte Claudes molnsession, så raderande migrationer körs av Tobias i SQL-editorn efter lokal provkörning och Claudes provkörning utan radering i drift.
   - Stabila dygn är fortfarande 0. `exekverare_ok` kräver molnpuls varje timme, och molnexekveraren är avstängd. `vaxel_ok` kräver ett växelanrop per dygn.
+
+### 2026-10-16, Claude — Gemini via Vertex AI i EU: priser, region och nyckelkontroll
+
+Tobias sparade Vertex-nyckeln (servicekontot zeus-vertex i project-zeus-511803, rollen Agent Platform User). Växeln hoppade över Vertex eftersom "modellen saknar aktivt pris", och nyckelstatus stod på "okänt".
+- **Kontrollerat mot Googles prissida och modellsidor (2026-10-16):**
+  - `gemini-3.8-flash` är GA, men finns bara globalt och i multiregionerna `us`/`eu`, inte i europe-west4.
+  - `gemini-3.8-flash-lite` finns inte som textmodell, bara som TTS. Tobias valde `gemini-3.5-flash-lite` i stället.
+  - Priser utanför den globala regionen (USD per miljon tokens, in/ut/cache):
+    - 3.8 Flash: 0,825 / 4,125 / 0,0825 till och med 2026-12-31, sedan 1,65 / 8,25 / 0,165.
+    - 3.5 Flash-Lite: 0,33 / 2,75 / 0,033.
+- **Migration 072 (körs av Tobias i SQL-editorn):**
+  - Regionen blir `eu`.
+  - Priserna läggs in med 11 kr/USD och aktiveras.
+  - Prishöjningen 2027-01-01 schemaläggs.
+  - Vertex-rutterna för `klassa`/`sammanfatta` går till 3.5 Flash-Lite.
+  - Självtestet `zeus_selftest_vertex_eu` är 4/4 lokalt.
+- **Edge Functions (driftsatta, nyckelkontroll v6 och växel v3):**
+  - `_shared/vertex.ts` delas av båda, och `eu` går till `aiplatform.eu.rep.googleapis.com`.
+  - Nyckelkontrollen prövar servicekontot med inloggning hos Google och `countTokens` för `gemini-3.8-flash` i regionen. Det kostar inget.
+  - CORS tillåter Kommandobryggan på Vercel.
+- **Till ChatGPT:** knappen "Kontrollera igen" i nyckelsidan fungerar nu också för Vertex. Den gamla Site-adressen finns kvar i CORS tills den är nedlagd.
