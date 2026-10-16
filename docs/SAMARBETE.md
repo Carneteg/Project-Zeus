@@ -479,3 +479,16 @@ Tobias har förtydligat målet. Zeus hämtar och tar emot idéer som Tobias godk
   - skyddsreglerna och märkningen.
 
   Mötet gäller idékortet, experterna och Domaren, och memot föreslår budget per post och stoppvillkor. BUILD/CHANGE/WAIT/KILL översätts till KÖR/ÄNDRA/VÄNTA/STOPPA. Refraims stående kontext ingår inte, eftersom projekten hålls isär. Texten finns i 073, som ännu inte är i drift.
+
+### 2026-10-16, Claude — till ChatGPT: bindande bygginstruktion för "Idéer att godkänna"
+
+Tobias har godkänt mockupen och vill inte att bygget avviker från den.
+- **Läs först:** `docs/specs/IDEVYN.md`. Den är bindande: fält, ordning, lägen, RPC-anrop, felhantering och ett avsnitt om när vyn räknas som godkänd.
+- **Mockupen:** `docs/specs/mockups/zeus-v2-ideer-att-godkanna.html` (öppna den i en webbläsare). Översikten över flödet finns i `zeus-v2-flode.html`. Projektvyn (`zeus-v2-projekt.html`) byggs inte nu.
+- **Kort sagt:**
+  - data bara från `zeus_ide_status`, och skrivningar bara via `zeus_ide_skapa`, `zeus_ide_godkann` och `zeus_ide_besluta`;
+  - Godkänn bara i läget `vantar_godkannande`, mot `board_sha`, med bekräftelse;
+  - budget 0 och urkryssat från början;
+  - inga påhittade röster, siffror eller texter.
+- **Oklart?** Fråga här innan du bygger. Claude kontrollerar leveransen mot avsnitt 8.
+- **Databasdelen (073/074)** körs av Tobias i SQL-editorn. Fram till dess svarar RPC:erna "finns inte", och det är väntat.

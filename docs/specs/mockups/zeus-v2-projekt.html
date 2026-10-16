@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<!-- Mockup för Zeus v2 (Claude 2026-10-16). Bindande specifikation: docs/specs/IDEVYN.md. Platshållare i [hakparenteser] är inte data. -->
+<meta charset="utf-8">
+<title>Projektet kör</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BEA}a:hover{color:#1F3FA8}
+</style>
+<meta name="robots" content="noindex">
+</head>
+<body>
+<div style="width: 1440px; height: 1000px; box-sizing: border-box; background: #F4F6F9; color: #0F1B2D; font-family: 'IBM Plex Sans', system-ui, sans-serif; display: flex">
+  <nav aria-label="Kommandobryggan" style="width: 232px; box-sizing: border-box; padding: 28px 18px; background: #0F1B2D; color: #C9D3E3; display: flex; flex-direction: column; gap: 6px">
+    <div style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 700; color: #FFFFFF; padding: 0 10px 20px">Zeus</div>
+    <a href="#" style="color: #C9D3E3; text-decoration: none; padding: 12px 10px; border-radius: 8px; font-size: 15px">Översikt</a>
+    <a href="#" style="color: #C9D3E3; text-decoration: none; padding: 12px 10px; border-radius: 8px; font-size: 15px">Idéer att godkänna</a>
+    <a href="#" aria-current="page" style="color: #FFFFFF; text-decoration: none; padding: 12px 10px; border-radius: 8px; font-size: 15px; background: #22324D; font-weight: 600">Projekt</a>
+    <a href="#" style="color: #C9D3E3; text-decoration: none; padding: 12px 10px; border-radius: 8px; font-size: 15px">Budget</a>
+    <a href="#" style="color: #C9D3E3; text-decoration: none; padding: 12px 10px; border-radius: 8px; font-size: 15px">Nycklar</a>
+    <a href="#" style="color: #C9D3E3; text-decoration: none; padding: 12px 10px; border-radius: 8px; font-size: 15px">Drift</a>
+  </nav>
+
+  <main style="flex: 1; min-width: 0; box-sizing: border-box; padding: 32px 40px; display: flex; flex-direction: column; gap: 22px">
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 24px">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; gap: 10px; align-items: center">
+          <span style="font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #E3F3EA; color: #145C36">Aktivt</span>
+          <span style="font-size: 13px; color: #56657A">Godkänt av Tobias · mot The boards version 1</span>
+        </div>
+        <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 34px">[Exempel] Offertmallar för småföretag</h1>
+      </div>
+      <div style="display: flex; gap: 10px">
+        <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #C9D3E3; background: #FFFFFF; color: #0F1B2D; font: 600 14px 'IBM Plex Sans', sans-serif">Pausa</button>
+        <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 0; background: #8E2316; color: #FFFFFF; font: 600 14px 'IBM Plex Sans', sans-serif">Nödstopp</button>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+      <div style="background: #FFFFFF; border: 1px solid #D5DCE6; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+        <span style="font-size: 13px; font-weight: 600; color: #56657A">Bygge</span>
+        <strong style="font-family: 'Space Grotesk', sans-serif; font-size: 24px">[X] av [X] kr</strong>
+        <div style="height: 8px; border-radius: 4px; background: #E3E8EF"><div style="width: 60%; height: 8px; border-radius: 4px; background: #2F5BEA"></div></div>
+      </div>
+      <div style="background: #FFFFFF; border: 1px solid #D5DCE6; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+        <span style="font-size: 13px; font-weight: 600; color: #56657A">Verktyg</span>
+        <strong style="font-family: 'Space Grotesk', sans-serif; font-size: 24px">[X] av [X] kr</strong>
+        <div style="height: 8px; border-radius: 4px; background: #E3E8EF"><div style="width: 20%; height: 8px; border-radius: 4px; background: #2F5BEA"></div></div>
+      </div>
+      <div style="background: #FFFFFF; border: 1px solid #D5DCE6; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+        <span style="font-size: 13px; font-weight: 600; color: #56657A">Annonser</span>
+        <strong style="font-family: 'Space Grotesk', sans-serif; font-size: 24px">Ej i mandatet</strong>
+        <span style="font-size: 13px; color: #56657A">Kräver ett nytt godkännande</span>
+      </div>
+      <div style="background: #FFFFFF; border: 1px solid #D5DCE6; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+        <span style="font-size: 13px; font-weight: 600; color: #56657A">Verifierad intäkt</span>
+        <strong style="font-family: 'Space Grotesk', sans-serif; font-size: 24px">[X] kr</strong>
+        <span style="font-size: 13px; color: #56657A">Från Stripe · tillhör Tobias</span>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; flex: 1; min-height: 0">
+      <div style="grid-column: span 2; background: #FFFFFF; border: 1px solid #D5DCE6; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+        <h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 20px">Vad Zeus har gjort</h2>
+        <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0">
+          <li style="display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px solid #E3E8EF"><span style="width: 92px; flex-shrink: 0; font-size: 13px; color: #56657A">[dag 1]</span><span style="font-size: 15px"><strong>Bygge</strong> · produkten byggd och testad, alla tester gröna</span></li>
+          <li style="display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px solid #E3E8EF"><span style="width: 92px; flex-shrink: 0; font-size: 13px; color: #56657A">[dag 2]</span><span style="font-size: 15px"><strong>Publicera</strong> · sajten publicerad på [din domän]</span></li>
+          <li style="display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px solid #E3E8EF"><span style="width: 92px; flex-shrink: 0; font-size: 13px; color: #56657A">[dag 2]</span><span style="font-size: 15px"><strong>Sälja</strong> · betallänk i Stripe kopplad, intäkter bokförs som verifierade</span></li>
+          <li style="display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px solid #E3E8EF"><span style="width: 92px; flex-shrink: 0; font-size: 13px; color: #56657A">[dag 3]</span><span style="font-size: 15px"><strong>Organiskt</strong> · tre sidor för sökmotorer och ett inlägg publicerade</span></li>
+          <li style="display: flex; gap: 14px; padding: 12px 0"><span style="width: 92px; flex-shrink: 0; font-size: 13px; color: #56657A">[dag 4]</span><span style="font-size: 15px"><strong>Kundfråga</strong> · besvarad automatiskt; en svår fråga skickad till Tobias</span></li>
+        </ol>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 18px">
+        <div style="background: #FFFFFF; border: 1px solid #D5DCE6; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 18px">Mandat</h2>
+          <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 15px">
+            <li style="display: flex; justify-content: space-between"><span>Publicera</span><strong style="color: #145C36">Ja</strong></li>
+            <li style="display: flex; justify-content: space-between"><span>Marknadsföra organiskt</span><strong style="color: #145C36">Ja</strong></li>
+            <li style="display: flex; justify-content: space-between"><span>Köpa annonser</span><strong style="color: #8E2316">Nej</strong></li>
+            <li style="display: flex; justify-content: space-between"><span>Sälja och ta betalt</span><strong style="color: #145C36">Ja</strong></li>
+          </ul>
+        </div>
+        <div style="background: #FFF4EC; border: 2px solid #C2581B; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 10px; flex: 1">
+          <h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 18px">Veckorapport</h2>
+          <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #5A3A26">Stoppvillkor: [ingen försäljning efter X kr eller Y veckor]</p>
+          <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #5A3A26">Läge: [på väg mot målet / Zeus föreslår stopp]</p>
+          <button type="button" style="margin-top: auto; min-height: 44px; border-radius: 10px; border: 1px solid #A3460F; background: #FFFFFF; color: #7A330B; font: 600 14px 'IBM Plex Sans', sans-serif">Bekräfta Zeus förslag</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>
