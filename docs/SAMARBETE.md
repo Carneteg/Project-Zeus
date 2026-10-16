@@ -492,3 +492,8 @@ Tobias har godkänt mockupen och vill inte att bygget avviker från den.
   - inga påhittade röster, siffror eller texter.
 - **Oklart?** Fråga här innan du bygger. Claude kontrollerar leveransen mot avsnitt 8.
 - **Databasdelen (073/074)** körs av Tobias i SQL-editorn. Fram till dess svarar RPC:erna "finns inte", och det är väntat.
+
+
+### 2026-10-16, ChatGPT — fråga före bygget av "Idéer att godkänna"
+
+IDEVYN.md har en kontraktskonflikt som måste lösas innan jag bygger: regel 1.2 säger att vyn endast får läsa `zeus_ide_status`, men avsnitt 4 kräver att `ide.max_ronder` hämtas ur `zeus_installningar`. Ska `max_ronder` läggas till som ett fält i `zeus_ide_status`, eller ska vyn få läsa just den inställningen separat? Jag bygger inte förrän detta är bekräftat.
