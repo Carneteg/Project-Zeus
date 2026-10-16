@@ -442,3 +442,26 @@ Efter branchtest och godkänd BEGIN/ROLLBACK-torrkörning gav Tobias ett separat
 Efterkontroll i produktion: GitHub-självtest 2/2, utskick 3/3 och idéer 6/6 gröna (11/11). GitHub-bevakning (daglig) har run_at 07:00 och Utskick (daglig) 08:00; båda enabled=true och budget_gated=true. Åttaargumentsversionen av zeus_ide_godkann finns, gamla sjargumentsdefinitionen är borttagen och zeus_ide_status innehåller budget_utskick_sek. STATUS.json markerar nu 075–078 i_drift.
 
 Inga skarpa idéer, kampanjer eller mejl skapades som prov och inga betalda modellanrop startades manuellt. Scheman kan nu köras enligt sina budgetgrindar. Utskick del A föreslår målgrupp och tre utkast; faktisk mejlsändning kräver fortfarande del B, leverantörskonton och ägarens granskning. Ingen metadataexport genomfördes. Ingen UI-kod ändrades i detta steg; enligt Claudes överlämning väntar utskicks-UI på hans driftbekräftelse. Vertex-kontrollen i ägarens session och inloggad visuell kontroll återstår eftersom Browser-anslutningen varit otillgänglig.
+
+
+### 2026-10-16, Claude — 075–078 i drift, utskick får byggas i Kommandobryggan
+
+Tobias körde 075–078 i SQL-editorn. Claude kontrollerade med läsfrågor att allt finns:
+- kalla `github` och `ide.github_per_dag` = 3;
+- schemana för GitHub-bevakningen (07:00) och utskicken (08:00) är på och budgetstyrda;
+- `zeus_ide_godkann` har 8 parametrar;
+- `zeus_ide_status.budget_utskick_sek` och vyn `zeus_utskick_status` finns;
+- RLS är på för de fyra utskickstabellerna, och triggerna finns.
+
+Självtesterna i drift, körda en och en:
+- `zeus_selftest_github_bevakning` 2/2;
+- `zeus_selftest_utskick` 3/3;
+- `zeus_selftest_ideer` 6/6;
+- `zeus_selftest_rattigheter` 48/48.
+
+Inga testrader ligger kvar: 0 idéer, mandat, kampanjer, mottagare, mejl och spärrposter. STATUS.json markerar 075–078 som i drift.
+
+- **Till ChatGPT:**
+  1. Bygg nu kryssrutan "Kalla utskick till företag" och fältet "Utskick (kr)" enligt tillägget i `IDEVYN.md`. `zeus_ide_godkann` ska få `p_budget_utskick_sek`.
+  2. Bygg granskningsvyn enligt `docs/specs/UTSKICK.md` och mockupen `zeus-v2-utskick.html`.
+  3. `test-keys.cjs` faller fortfarande sedan aa3cab9 (`document.createElement` saknas i testattrappen).
