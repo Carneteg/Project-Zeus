@@ -156,6 +156,16 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
 .delivery-form{display:grid;gap:10px;margin-top:10px}.delivery-form label{display:grid;gap:5px}.delivery-form button{justify-self:start}.delivery-card{display:grid;gap:7px}
  .idea-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}.idea-card{margin-bottom:18px}.idea-card details{margin-top:16px}.idea-card small{overflow-wrap:anywhere}.idea-card fieldset label{display:block;margin:9px 0}.idea-card input[type=checkbox]{width:auto}.idea-card h3{font-size:18px}
 #view-ideas{background:#f4f6f9;color:#0f1b2d;padding:24px;border-radius:16px}#view-ideas h2,#view-ideas h3{color:inherit}#view-ideas button{background:#fff;color:#1f3fa8;border:1px solid #d5dce6;min-height:44px}#view-ideas input,#view-ideas textarea{background:#fff;color:#0f1b2d;border:1px solid #d5dce6}#view-ideas .muted{color:#56657a}.idea-columns{display:grid;grid-template-columns:minmax(230px,360px) minmax(0,1fr);gap:28px}.idea-panel{background:#fff;border:1px solid #d5dce6;border-radius:16px;padding:24px;margin-bottom:18px}.idea-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;font-size:14px;line-height:1.5}.idea-facts h3{font-size:12px;text-transform:uppercase;margin-bottom:6px;color:#56657a!important}.idea-verdicts{display:grid;grid-template-columns:1fr 1fr;gap:18px}.idea-board{background:#0f1b2d;color:#f4f6f9}.idea-board summary{color:#9db4ff}.idea-decision{background:#fff4ec;border:2px solid #c2581b}.idea-decision fieldset{border:0;display:flex;gap:16px;flex-wrap:wrap;padding:0}.idea-decision fieldset label{display:flex;align-items:center;gap:8px}.idea-decision input[type=checkbox]{width:20px;height:20px}.idea-decision button[data-idea-action=approve]{background:#a3460f!important;color:white!important}.idea-budgets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.idea-list-card{display:flex;flex-direction:column;gap:10px;width:100%;text-align:left;border-radius:14px;padding:16px;margin:14px 0}.idea-list-card.selected{border:2px solid #2f5bea!important}.idea-list-top{display:flex;justify-content:space-between;gap:10px;width:100%;font-size:12px;color:#56657a}.idea-list-card strong{font-size:17px;color:#0f1b2d}.idea-code{display:inline-block;border-radius:999px;padding:4px 8px;font-size:12px}.code-go{background:#e3f3ea;color:#145c36}.code-change{background:#fff1dc;color:#7a4300}.code-wait{background:#e3e8ef;color:#56657a}.code-stop{background:#ffe3df;color:#962b20}.state-vantar_godkannande{color:#a3460f}.state-avslagen{color:#77818e}.idea-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}#ideaCount{border-radius:999px;background:#c2581b;color:white;padding:0 7px}@media(max-width:1100px){.idea-columns{grid-template-columns:280px minmax(0,1fr)}.idea-facts{grid-template-columns:1fr 1fr}.idea-verdicts{grid-template-columns:1fr}}@media(max-width:800px){.idea-columns{grid-template-columns:1fr}.idea-budgets,.idea-facts{grid-template-columns:1fr}#view-ideas{padding:16px}.idea-panel{padding:18px}}
+/* Zeus v2 flow + project detail views. Missing values render as an em dash. */
+#view-flow{background:#f4f6f9;color:#14213d;padding:28px;border-radius:16px;margin:34px 38px 34px 268px;max-width:1280px}
+#view-flow h2,#view-flow h3,#view-flow p{color:inherit}
+.flow-intro{max-width:760px;margin-bottom:24px}.flow-intro .eyebrow{color:#2452c5}.flow-intro h2{font-size:34px;line-height:1.15;margin:8px 0 12px}.flow-intro p{font-size:16px;color:#55657c}
+.flow-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.flow-card{background:#fff;border:1px solid #d7dee9;border-radius:14px;padding:20px;position:relative;min-height:150px}.flow-card.wide{grid-column:1/-1}.flow-number{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#e6edff;color:#2452c5;font-weight:700;font-size:13px;margin-bottom:12px}.flow-card h3{font-size:18px;margin:0 0 7px}.flow-card p{margin:0;color:#55657c;font-size:14px;line-height:1.55}.flow-card .flow-owner{display:inline-block;margin-top:14px;color:#c2581b;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}.flow-card.blue{background:#2452c5;border-color:#2452c5;color:#fff}.flow-card.blue h3,.flow-card.blue p,.flow-card.blue .flow-owner{color:#fff}.flow-card.orange{border-color:#efc9b1;background:#fff8f3}.flow-card.orange .flow-number{background:#ffe3d2;color:#b24c10}
+.flow-foot{margin-top:18px;padding:14px 16px;background:#eaf0ff;border-radius:10px;color:#24427e;font-size:13px}
+.project-detail-page{background:#f4f6f9;color:#14213d;border-radius:16px;padding:24px}.project-detail-page h2,.project-detail-page h3,.project-detail-page p{color:inherit}.project-detail-top{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap;margin-bottom:24px}.project-detail-title{display:flex;gap:10px;align-items:flex-start}.project-detail-title h2{font-size:30px;line-height:1.15;margin:5px 0 8px}.project-detail-title p{margin:0;color:#5b6b82;font-size:14px}.project-detail-actions{display:flex;gap:8px;flex-wrap:wrap}.project-detail-actions button{background:#fff;color:#14213d;border-color:#d7dee9}.project-detail-actions .danger{background:#fff1ef;color:#a62e24;border-color:#f0b7b0}.project-status{display:inline-flex;align-items:center;gap:6px;border-radius:999px;background:#e2f3e8;color:#22633e;padding:5px 10px;font-size:12px;font-weight:700}.project-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:22px}.project-metric{background:#fff;border:1px solid #d7dee9;border-radius:13px;padding:17px}.project-metric h3{font-size:12px;color:#687990!important;text-transform:uppercase;letter-spacing:.06em;margin:0 0 13px}.project-metric strong{display:block;font-size:22px;line-height:1.2}.project-metric p{color:#687990;font-size:12px;margin:7px 0 0}.metric-bar{height:7px;background:#e8edf4;border-radius:99px;overflow:hidden;margin-top:13px}.metric-bar span{display:block;height:100%;background:#2452c5;border-radius:inherit}.metric-bar.green span{background:#43a86b}.metric-bar.amber span{background:#d78c35}.project-detail-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(280px,.8fr);gap:18px}.project-panel{background:#fff;border:1px solid #d7dee9;border-radius:13px;padding:20px}.project-panel h3{font-size:17px;margin:0 0 15px}.project-timeline{display:grid;gap:0}.project-event{display:grid;grid-template-columns:22px 1fr;gap:11px;padding:12px 0;border-bottom:1px solid #e8edf4}.project-event:last-child{border-bottom:0}.project-event-dot{width:10px;height:10px;background:#2452c5;border-radius:50%;margin-top:6px}.project-event strong{display:block;font-size:14px}.project-event p{margin:3px 0 0;color:#687990;font-size:13px;line-height:1.45}.project-event time{display:block;color:#9aa6b7;font-size:11px;margin-top:5px}.mandate-list{display:grid;gap:10px}.mandate-row{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #e8edf4;padding:9px 0;font-size:14px}.mandate-row:last-child{border-bottom:0}.mandate-state{font-size:12px;font-weight:700;color:#687990}.mandate-state.yes{color:#22633e}.mandate-state.no{color:#a62e24}.weekly-report{margin-top:18px;background:#fff8f3;border:1px solid #efc9b1;border-radius:13px;padding:18px}.weekly-report h3{color:#8e3e0e!important}.weekly-report p{font-size:13px;color:#725949;line-height:1.5}.weekly-report button{background:#c2581b;color:#fff;border-color:#c2581b;width:100%;margin-top:7px}.project-empty{padding:24px;border:1px dashed #cbd5e3;border-radius:12px;background:#fff;color:#687990}
+#projectDetailPage{margin:34px 38px 34px 268px;max-width:1280px}
+@media(max-width:1050px){.project-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.project-detail-grid{grid-template-columns:1fr}}
+@media(max-width:700px){#view-flow,.project-detail-page{padding:18px;margin:18px 16px;max-width:none}.flow-grid{grid-template-columns:1fr}.flow-card.wide{grid-column:auto}.flow-intro h2,.project-detail-title h2{font-size:26px}.project-metrics{grid-template-columns:1fr}.project-detail-top{display:block}.project-detail-actions{margin-top:14px}}
 </style>
 </head>
 <body>
@@ -297,6 +307,23 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
 <p class="muted">Nyckeln kontrolleras mot leverantörens kostnadsfria modellista efter sparande. Betalda modellanrop kräver projektbudget.</p>
 <h3>Sparade kopplingar</h3><div id="keyList"></div><details><summary>Ändringslogg</summary><div id="keyAudit"></div></details>
 <details class="advanced"><summary>Avancerat · leverantörer och säkerhet</summary><details class="setting-group" data-setting="arbetsyta.leverantorer"><summary>Tillåtna leverantörer</summary><div id="setting-arbetsyta.leverantorer" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="leverantor.personuppgifter"><summary>Personuppgifter per leverantör</summary><div id="setting-leverantor.personuppgifter" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="leverantor.beskrivning"><summary>Leverantörernas namn och anteckningar</summary><div id="setting-leverantor.beskrivning" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="leverantor.gemini_vertex_eu.region"><summary>EU-region för Gemini</summary><div id="setting-leverantor.gemini_vertex_eu.region" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="nyckel.rotera_efter_dagar"><summary>Nyckelrotation (dagar)</summary><div id="setting-nyckel.rotera_efter_dagar" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="leverantor.mistral.bas_url"><summary>Mistral · API-adress</summary><p class="muted">EU-adressen är förvald. Nycklar skickas bara till Mistrals godkända adresser. Tillåt leverantören i zeus innan du sparar en nyckel.</p><div id="setting-leverantor.mistral.bas_url" class="setting-body">Väntar på kontrakt v2.</div></details></details></section><section class="card" id="card-router"><h2>Modellval och kostnader</h2><p class="muted">Zeus använder din valda routning. Här finns modellinställningar och registrerade anrop.</p><details><summary>Resultat och kostnadsstatistik</summary><div id="thinStats"></div><div id="thinApproved"></div><div id="thinPricesToday"></div></details><details><summary>Modellrekommendationer</summary><div id="thinRecommendations"></div></details><details><summary>Anropslogg</summary><div id="thinCalls"></div></details><details class="advanced"><summary>Avancerat · modeller, priser och routning</summary><details class="setting-group" data-setting="arbetsyta.vaxel"><summary>Växeln på / av</summary><div id="setting-arbetsyta.vaxel" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="leverantor.aktiv"><summary>Leverantörer på / av</summary><div id="setting-leverantor.aktiv" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="routning"><summary>Routning per klass</summary><div id="setting-routning" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="modellas"><summary>Modellås — ditt beslut</summary><div id="setting-modellas" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="priser"><summary>Grundpriser (kr per miljon tokens)</summary><div id="setting-priser" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="prisandringar"><summary>Planerade prisändringar</summary><div id="setting-prisandringar" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="klasser"><summary>Uppgiftsklasser och token-tak</summary><div id="setting-klasser" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="kaskad.underkannanden_fore_topp"><summary>Underkännanden före toppmodell</summary><div id="setting-kaskad.underkannanden_fore_topp" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="vaxel.max_forsok"><summary>Maximalt antal modellförsök</summary><div id="setting-vaxel.max_forsok" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="vaxel.timeout_s"><summary>Svarstid för modeller (sekunder)</summary><div id="setting-vaxel.timeout_s" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="modellas.max_dagar"><summary>Giltighet för modellås (dagar)</summary><div id="setting-modellas.max_dagar" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="rekommendation.min_godkanda"><summary>Minsta underlag för rekommendation</summary><div id="setting-rekommendation.min_godkanda" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="rekommendation.dagar"><summary>Mätperiod för rekommendationer (dagar)</summary><div id="setting-rekommendation.dagar" class="setting-body">Väntar på kontrakt v2.</div></details></details></section><section class="card" id="card-changelog"><h2>Ändringslogg</h2><p class="muted">Historik över dina ändringar. Ångra är tills vidare avstängd. Nyckelvärden kan aldrig läsas tillbaka.</p><div id="thinAudit"></div></section></section></main>
+
+<!-- Zeus v2 explanatory flow. This view is static by design; it does not invent runtime data. -->
+<section id="view-flow" class="app-view" data-view="flow" hidden>
+  <div class="flow-intro"><div class="eyebrow">Project Zeus · uppdrag v2.0</div><h2>Från idé till försäljning</h2><p>Zeus tar din beställning från första granskning till färdig leverans. Du bestämmer riktning, budget och när något får gå vidare.</p></div>
+  <div class="flow-grid">
+    <article class="flow-card"><span class="flow-number">1</span><h3>Bevakning</h3><p>Efterfrågan, signaler och inkommande förslag samlas in när du ber om det.</p><span class="flow-owner">Zeus</span></article>
+    <article class="flow-card"><span class="flow-number">2</span><h3>Rådets skills</h3><p>Valda expertskills granskar genomförbarhet, kostnad, intäktspotential och risk.</p><span class="flow-owner">Rådet</span></article>
+    <article class="flow-card"><span class="flow-number">3</span><h3>Domaren</h3><p>Ronderna väger rådets svar mot uppdraget och gör rekommendationen kör, justera eller stoppa.</p><span class="flow-owner">Zeus</span></article>
+    <article class="flow-card"><span class="flow-number">4</span><h3>The board</h3><p>Slutversionen lämnas till The board för en sista bedömning innan ett bygge får godkännas.</p><span class="flow-owner">Slutbedömning</span></article>
+    <article class="flow-card orange"><span class="flow-number">5</span><h3>Tobias beslutar</h3><p>Du godkänner exakt version, budget och mandat. Utan ditt beslut bygger eller publicerar Zeus inte.</p><span class="flow-owner">Beslut krävs</span></article>
+    <article class="flow-card blue wide"><span class="flow-number">6</span><h3>Zeus kör — inom mandatet</h3><p>Zeus väljer prisvärd modell, bygger och följer upp inom den budget och de gränser du har godkänt.</p><span class="flow-owner">Leverans</span></article>
+    <article class="flow-card wide"><span class="flow-number">7</span><h3>Varje vecka</h3><p>Du får resultat, kostnader, intäkter och stoppkriterier samlade i Kommandobryggan. Nästa steg kräver ditt beslut när mandatet tar slut.</p><span class="flow-owner">Uppföljning</span></article>
+  </div><div class="flow-foot">Extern publicering, köp, konton och andra högriskåtgärder går alltid via dig.</div>
+</section>
+
+<!-- Full project detail page; shown when a project is opened from the portfolio. -->
+<section id="projectDetailPage" class="project-detail-page" hidden aria-label="Projektdetalj"><div id="projectDetailBody"></div></section>
 
 <!-- PROJECT DETAIL -->
 <div id="projModal" class="modal-backdrop hidden">
@@ -1854,36 +1881,60 @@ function renderAccuracy() {
     <div class="muted" style="font-size:12px; margin-top:8px">Underlaget är litet och heuristiskt — läs det som en riktning, inte ett betyg. Syftet är att du ska kunna avgöra om styrelsen förtjänar mer mandat.</div>`;
 }
 
-async function openProject(id) {
+function projectValue(p, keys) {
+  for (const key of keys) if (p && p[key] !== null && p[key] !== undefined && p[key] !== "") return p[key];
+  return null;
+}
+function projectDate(value) {
+  if (!value) return "–";
+  const d = new Date(value); return Number.isNaN(d.getTime()) ? "–" : d.toLocaleDateString("sv-SE");
+}
+function projectDetailStatus(p) {
+  if (p.status === "pausad") return ["Pausat", "paused"];
+  if (p.status === "dödad") return ["Avslutat", "dead"];
+  return ["Aktivt", "active"];
+}
+function renderProjectDetail(id) {
   const p = PF.projects.find(x => x.id === id);
   if (!p) return;
-  const e = projectEconomy(id);
-  $("projTitle").textContent = p.name;
-  $("projMeta").textContent = `${p.phase} · ${p.status} · netto ${kr(e.verifieradTotal - e.kostnadTotal)}`;
+  const e = projectEconomy(id), [statusLabel] = projectDetailStatus(p);
   const tasks = PF.tasks.filter(t => t.board_project_id === id);
   const decs = PF.decisions.filter(d => d.project_id === id);
-  const spend = PF.ledger.filter(l => l.project_id === id);
-  $("projBody").innerHTML = `
-    <h3 style="font-size:14px; margin:0 0 6px">Vad Zeus gjort</h3>
-    ${tasks.length ? tasks.map(t => `<div style="border-top:1px solid var(--border); padding:6px 0; font-size:13px">
-      <span class="chip ${stClass(t.status)}">${esc(t.status)}</span>
-      ${esc((t.goal || "").slice(0, 120))}…
-      <span class="muted">· ${new Date(t.created_at).toLocaleDateString()}${t.cost_sek ? " · " + kr(t.cost_sek) : ""}</span>
-    </div>`).join("") : `<span class="muted">Inga uppdrag än.</span>`}
-
-    <h3 style="font-size:14px; margin:14px 0 6px">Beslutslogg</h3>
-    ${decs.length ? decs.map(d => `<div style="border-top:1px solid var(--border); padding:6px 0; font-size:13px">
-      <b>${esc(d.decision)}</b> <span class="muted">· ${new Date(d.created_at).toLocaleDateString()}</span>
-      ${d.votes && Object.keys(d.votes).length ? `<div class="muted">${Object.entries(d.votes).map(([k, v]) => esc(k) + ": " + esc(v)).join(" · ")}</div>` : ""}
-      ${d.chairman ? `<div style="margin-top:2px">${esc(d.chairman)}</div>` : ""}
-      ${d.changed ? `<div class="muted" style="margin-top:2px">Ändrat sedan sist: ${esc(d.changed)}</div>` : ""}
-    </div>`).join("") : `<span class="muted">Inga beslut loggade än.</span>`}
-
-    <h3 style="font-size:14px; margin:14px 0 6px">Utgifter</h3>
-    ${spend.length ? spend.map(l => `<div style="border-top:1px solid var(--border); padding:6px 0; font-size:13px">
-      ${kr(l.amount_sek)} · ${esc(l.purpose)} <span class="chip ${l.status === "godkänd" || l.status === "bokförd" ? "st-completed" : l.status === "nekad" ? "st-cancelled" : "st-pending"}">${esc(l.status)}</span>
-    </div>`).join("") : `<span class="muted">Inga utgifter.</span>`}`;
-  $("projModal").classList.remove("hidden");
+  const spend = PF.ledger.filter(l => l.project_id === id && ["godkänd", "bokförd"].includes(l.status));
+  const buildBudget = projectValue(p, ["budget_sek", "bygge_budget_sek", "mandat_budget_sek"]);
+  const toolSpend = spend.reduce((sum, row) => sum + Number(row.amount_sek || 0), 0);
+  const toolBudget = projectValue(p, ["verktyg_budget_sek", "tools_budget_sek"]);
+  const buildPct = buildBudget ? Math.min(100, Math.round((e.kostnadTotal / Number(buildBudget)) * 100)) : 0;
+  const toolPct = toolBudget ? Math.min(100, Math.round((toolSpend / Number(toolBudget)) * 100)) : 0;
+  const timeline = [
+    ...tasks.map(t => ({ date: t.created_at, title: t.status === "completed" ? "Uppdrag slutfört" : "Uppdrag registrerat", text: t.goal || "Uppdrag utan beskrivning" })),
+    ...decs.map(d => ({ date: d.created_at, title: "Beslut från The board", text: d.decision || "Beslut utan text" })),
+    ...spend.map(s => ({ date: s.created_at, title: "Kostnad registrerad", text: `${kr(s.amount_sek)} · ${s.purpose || "Syfte saknas"}` })),
+  ].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+  const stop = p.stop_criteria || "Stoppkriterium saknas i projektdata.";
+  $("projectDetailBody").innerHTML = `
+    <div class="project-detail-top"><div class="project-detail-title"><div><span class="project-status">● ${esc(statusLabel)}</span><h2>${esc(p.name || "Projekt")}</h2><p>Godkänt av Tobias · mot The boards version ${esc(projectValue(p, ["board_version", "version"]) || "–")}</p></div></div><div class="project-detail-actions"><button type="button" data-project-back>← Alla projekt</button><button type="button" disabled>Pausa</button><button type="button" class="danger" disabled>Nödstopp</button></div></div>
+    <div class="project-metrics">
+      <article class="project-metric"><h3>Bygge</h3><strong>${buildBudget ? `${kr(e.kostnadTotal)} av ${kr(buildBudget)}` : `${kr(e.kostnadTotal)} av –`}</strong><div class="metric-bar"><span style="width:${buildPct}%"></span></div><p>${buildBudget ? `${buildPct}% av godkänd byggebudget` : "Ingen byggebudget registrerad"}</p></article>
+      <article class="project-metric"><h3>Verktyg</h3><strong>${toolBudget ? `${kr(toolSpend)} av ${kr(toolBudget)}` : `${kr(toolSpend)} av –`}</strong><div class="metric-bar green"><span style="width:${toolPct}%"></span></div><p>${toolBudget ? `${toolPct}% av verktygsbudgeten` : "Ingen verktygsbudget registrerad"}</p></article>
+      <article class="project-metric"><h3>Annonser</h3><strong>Ej i mandatet</strong><p>Kräver ett nytt godkännande</p></article>
+      <article class="project-metric"><h3>Verifierad intäkt</h3><strong>${kr(e.verifieradTotal)}</strong><p>Från registrerade intäkter · tillhör Tobias</p></article>
+    </div>
+    <div class="project-detail-grid"><section class="project-panel"><h3>Vad Zeus har gjort</h3><div class="project-timeline">${timeline.length ? timeline.map(item => `<div class="project-event"><span class="project-event-dot"></span><div><strong>${esc(item.title)}</strong><p>${esc(item.text)}</p><time>${projectDate(item.date)}</time></div></div>`).join("") : `<div class="project-empty">Inga aktiviteter registrerade ännu.</div>`}</div></section>
+      <aside><section class="project-panel"><h3>Mandat</h3><div class="mandate-list"><div class="mandate-row"><span>Publicera</span><span class="mandate-state no">Kräver godkännande</span></div><div class="mandate-row"><span>Organiskt</span><span class="mandate-state yes">Tillåtet inom projektet</span></div><div class="mandate-row"><span>Annonser</span><span class="mandate-state no">Ej i mandatet</span></div><div class="mandate-row"><span>Sälja</span><span class="mandate-state no">Kräver godkännande</span></div></div></section><section class="weekly-report"><h3>Veckorapport</h3><p><b>Stoppkriterium:</b> ${esc(stop)}</p><p><b>Status:</b> ${esc(p.phase || statusLabel)} · verifierad intäkt ${kr(e.verifieradTotal)}</p><button type="button" disabled>Bekräfta Zeus förslag</button><p class="muted" style="font-size:11px;margin-bottom:0">Bekräftelseflödet kopplas när projektets RPC-kontrakt finns.</p></section></aside>
+    </div>`;
+  $("projectDetailPage").hidden = false;
+  ["card-project-v2", "card-portfolio", "card-reports"].forEach(id => $(id)?.classList.add("hidden"));
+  $("projectDetailBody").querySelector("[data-project-back]").onclick = closeProjectDetail;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+function closeProjectDetail() {
+  $("projectDetailPage").hidden = true;
+  ["card-project-v2", "card-portfolio", "card-reports"].forEach(id => $(id)?.classList.remove("hidden"));
+}
+async function openProject(id) {
+  if (!PF.projects.some(x => x.id === id)) return;
+  renderProjectDetail(id);
 }
 $("projClose").onclick = () => $("projModal").classList.add("hidden");
 $("projModal").onclick = (e) => { if (e.target === $("projModal")) $("projModal").classList.add("hidden"); };
@@ -2484,8 +2535,10 @@ $("detail").onclick = (e) => { if (e.target === $("detail")) closeDetail(); };
 sb.auth.onAuthStateChange((event, session) => { if (authEventNeedsBoot(event, session)) setTimeout(boot, 0); });
 boot();
 // ---------- Focused navigation ----------
-const VIEW_LABELS={ideas:'Idéer att godkänna',overview:'Översikt',tasks:'Uppdrag',projects:'Projekt',costs:'Kostnader',operations:'Drift',settings:'Inställningar'};
-const VIEW_DESCRIPTIONS={ideas:'Läs bedömningarna och besluta om version, budget och mandat.',overview:'Beslut, drift och nästa steg.',tasks:'Lämna förslag, granska och följ arbetet.',projects:'Projekt, budget och resultat.',costs:'Exakta registrerade belopp, uppdrag och modellanrop.',operations:'Körstatus, scheman, nödstopp och fel.',settings:'Kopplingar och avancerade inställningar.'};
+// Keep the flow view discoverable without changing the existing menu markup.
+const flowNav=document.createElement('a');flowNav.href='#flow';flowNav.dataset.viewLink='flow';flowNav.textContent='Så funkar Zeus';document.querySelector('.sidebar nav')?.insertBefore(flowNav,document.querySelector('[data-view-link="ideas"]'));
+const VIEW_LABELS={ideas:'Idéer att godkänna',flow:'Så funkar Zeus',overview:'Översikt',tasks:'Uppdrag',projects:'Projekt',costs:'Kostnader',operations:'Drift',settings:'Inställningar'};
+const VIEW_DESCRIPTIONS={ideas:'Läs bedömningarna och besluta om version, budget och mandat.',flow:'Översikten över hur Zeus går från idé till försäljning.',overview:'Beslut, drift och nästa steg.',tasks:'Lämna förslag, granska och följ arbetet.',projects:'Projekt, budget och resultat.',costs:'Exakta registrerade belopp, uppdrag och modellanrop.',operations:'Körstatus, scheman, nödstopp och fel.',settings:'Kopplingar och avancerade inställningar.'};
 function resolveView(hash){
   const id=String(hash||'').replace(/^#/,'');
   if(Object.hasOwn(VIEW_LABELS,id))return {view:id,target:null};
@@ -2495,6 +2548,7 @@ function resolveView(hash){
 function showView(hash,focus=false){
   const {view,target}=resolveView(hash);
   document.querySelectorAll('[data-view]').forEach(el=>{el.hidden=el.dataset.view!==view;});
+  if(view!=='projects' && typeof closeProjectDetail==='function') closeProjectDetail();
   document.querySelectorAll('[data-view-link]').forEach(el=>{const active=el.dataset.viewLink===view;el.classList.toggle('active',active);if(active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
   $('viewTitle').textContent=VIEW_LABELS[view];$('viewDescription').textContent=VIEW_DESCRIPTIONS[view];
   if(focus&&!$('app').classList.contains('hidden')){if(refreshing)setTimeout(()=>refreshAll(),250);else refreshAll();}
@@ -2505,7 +2559,7 @@ document.addEventListener('click',e=>{const a=e.target.closest?.('a[href^="#"]')
 showView(location.hash);
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-16-ideas-v2";
+const SITE_BUILD = "2026-10-16-flow-project-v1";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
