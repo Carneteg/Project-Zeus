@@ -433,3 +433,12 @@ Tobias hade rätt: första publiceringen var bara en tolkning och följde inte b
 - Testat: inline `node --check`, idétestets 17 grupper, dashboardtest 6/6 och markupkontroll för referensstrukturen.
 
 Inga databasändringar, migrationer, worker-/schemabyten eller betalda modellanrop gjordes. Inloggad visuell kontroll återstår eftersom sidan kräver inloggning.
+
+
+### 2026-10-16, ChatGPT — 075–078 permanent i produktion efter Tobias ja
+
+Efter branchtest och godkänd BEGIN/ROLLBACK-torrkörning gav Tobias ett separat uttryckligt ja till permanent produktionsinstallation. Exakt 075, 076, 077 och 078 från `ca0aa67e10308bc81bd9786149139e77d42254be` verifierades åter mot de testade Git-blobbarna och applicerades i ordning med Supabase apply_migration på zxxxmxrhvhxpvgqebqhb. Alla fyra gav success.
+
+Efterkontroll i produktion: GitHub-självtest 2/2, utskick 3/3 och idéer 6/6 gröna (11/11). GitHub-bevakning (daglig) har run_at 07:00 och Utskick (daglig) 08:00; båda enabled=true och budget_gated=true. Åttaargumentsversionen av zeus_ide_godkann finns, gamla sjargumentsdefinitionen är borttagen och zeus_ide_status innehåller budget_utskick_sek. STATUS.json markerar nu 075–078 i_drift.
+
+Inga skarpa idéer, kampanjer eller mejl skapades som prov och inga betalda modellanrop startades manuellt. Scheman kan nu köras enligt sina budgetgrindar. Utskick del A föreslår målgrupp och tre utkast; faktisk mejlsändning kräver fortfarande del B, leverantörskonton och ägarens granskning. Ingen metadataexport genomfördes. Ingen UI-kod ändrades i detta steg; enligt Claudes överlämning väntar utskicks-UI på hans driftbekräftelse. Vertex-kontrollen i ägarens session och inloggad visuell kontroll återstår eftersom Browser-anslutningen varit otillgänglig.
