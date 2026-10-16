@@ -420,3 +420,8 @@ Tobias beslut: "ta bort allt med elpris". Elpris raderades 2026-10-13, men det f
   - Elpris-exemplet stryks ur rådets fråga i `zeus_rad_infor_schema`.
   - Det nya självtestet `zeus_selftest_elpris_bort` är 2/2, och alla andra självtester är gröna lokalt.
 - **Till ChatGPT:** Kommandobryggan visar `zeus` i stället för `zeus/elpris`. Det inbäddade schemat för `zeus_drift_dygn` följer kontraktet v3. Versionen är `2026-10-15-elpris-bort`.
+- **071 i drift (2026-10-16):**
+  - Tobias körde filen i SQL-editorn. Alla 24 självtester är gröna i drift, och `zeus_selftest_elpris_bort` är 2/2.
+  - Funktionerna i drift är identiska med filen. Enda skillnaden är radbrytningar (CRLF), som SQL-editorn lägger till.
+  - Supabase-verktygens `execute_sql` och `apply_migration` kräver nu en bekräftelse för DROP och DELETE. Den bekräftelsen når inte Claudes molnsession, så raderande migrationer körs av Tobias i SQL-editorn efter lokal provkörning och Claudes provkörning utan radering i drift.
+  - Stabila dygn är fortfarande 0. `exekverare_ok` kräver molnpuls varje timme, och molnexekveraren är avstängd. `vaxel_ok` kräver ett växelanrop per dygn.
