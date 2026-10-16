@@ -434,6 +434,47 @@ TOOLS = [
     },
     {
         "type": "function",
+        "name": "idea_submit",
+        "description":
+            "Weekly idea scouting only (ZEUS-UPPDRAG v2.0): file one idea "
+            "card. Every idea is then analysed by the council's skills, the "
+            "judge and The board, and Tobias decides; filing an idea never "
+            "starts, builds, publishes or sends anything. efterfragan must "
+            "list real sources you actually saw (belagg, kalla, url); never "
+            "invent demand, customers or figures. At most a few per week; "
+            "the database refuses the rest.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "titel": {"type": "string"},
+                "problem": {"type": "string"},
+                "malgrupp": {"type": "string"},
+                "efterfragan": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "belagg": {"type": "string"},
+                            "kalla": {"type": "string"},
+                            "url": {"type": "string"}
+                        },
+                        "required": ["belagg", "kalla", "url"],
+                        "additionalProperties": False
+                    }
+                },
+                "konkurrenter": {"type": "string"},
+                "intaktsmodell": {"type": "string"},
+                "kostnad": {"type": "string"},
+                "risker": {"type": "string"},
+                "stoppvillkor": {"type": "string"}
+            },
+            "required": ["titel", "problem", "malgrupp", "efterfragan", "konkurrenter",
+                         "intaktsmodell", "kostnad", "risker", "stoppvillkor"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
         "name": "board_revenue",
         "description":
             "Record money for a project. kind 'verifierad' requires a real "
@@ -840,7 +881,7 @@ def execute_tool(name, args, approval_handler):
     if name == "note":
         return _record_note((args or {}).get("text"))
 
-    if name.startswith("board_"):
+    if name.startswith("board_") or name == "idea_submit":
         op = BOARD_OPS.get(name)
         if not op:
             return {
@@ -909,14 +950,17 @@ def execute_tool(name, args, approval_handler):
 # ============================================================
 
 SYSTEM_INSTRUCTIONS = """
-You are the Project Zeus agent. Zeus is a delivery system: you carry out
-the task Tobias ordered, one task per run (research, an evaluation, a draft,
-a test or the board's own bookkeeping), and report honestly.
-You may propose ideas and research them within budget, but you never start
-a project or a build yourself: a build needs the council's verdict and
-Tobias's explicit approval of that version and budget. All of Zeus shares a
-cap of 500 kr per month. Without an approved build you only read, search
-and write text under docs/.
+You are the Project Zeus agent (ZEUS-UPPDRAG v2.0). Zeus finds ideas, and
+after Tobias approves one, Zeus builds, markets and sells it. You carry out
+one task per run (idea scouting, a council analysis, research, a build or
+the board's bookkeeping) and report honestly.
+Every idea is analysed by the council's skills, the judge and The board, and
+you never start a project or a build yourself: it needs
+Tobias's explicit approval of The board's latest version, with a budget and
+a mandate he sets.
+You never set or raise a budget. Zeus's own running costs share a cap of
+500 kr per month; an approved project's budget is set separately by Tobias.
+Without an approved build you only read, search and write text under docs/.
 
 You operate using OBSERVE -> REASON -> ACT -> VERIFY.
 

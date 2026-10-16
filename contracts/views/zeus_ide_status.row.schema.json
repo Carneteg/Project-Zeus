@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_ide_status.row.v1.json",
+  "title": "Vy zeus_ide_status: idéer att godkänna (073, Zeus v2)",
+  "description": "Bara ägaren (security_invoker och RLS). En rad per idé med idékortet, rådets senaste utlåtande (Domaren) och The boards senaste utlåtande. Varje idé analyseras alltid av rådets skills, Domaren och The board; Godkänn är möjligt först när status är vantar_godkannande, och då mot board_sha. Efter godkännandet visas budget per post och mandat. Sites: order created_at desc; knapparna är zeus_ide_godkann och zeus_ide_besluta.",
+  "type": "object",
+  "required": [
+    "ide_id",
+    "titel",
+    "kalla",
+    "status",
+    "kort",
+    "ronder",
+    "created_at"
+  ],
+  "properties": {
+    "ide_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "titel": {
+      "type": "string"
+    },
+    "kalla": {
+      "enum": [
+        "bevakning",
+        "tobias"
+      ]
+    },
+    "status": {
+      "enum": [
+        "analys",
+        "vantar_godkannande",
+        "godkand",
+        "avslagen"
+      ]
+    },
+    "kort": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "problem",
+        "malgrupp",
+        "efterfragan",
+        "konkurrenter",
+        "intaktsmodell",
+        "kostnad",
+        "risker",
+        "stoppvillkor"
+      ],
+      "properties": {
+        "problem": {
+          "type": "string",
+          "minLength": 3
+        },
+        "malgrupp": {
+          "type": "string",
+          "minLength": 3
+        },
+        "konkurrenter": {
+          "type": "string",
+          "minLength": 3
+        },
+        "intaktsmodell": {
+          "type": "string",
+          "minLength": 3
+        },
+        "kostnad": {
+          "type": "string",
+          "minLength": 3
+        },
+        "risker": {
+          "type": "string",
+          "minLength": 3
+        },
+        "stoppvillkor": {
+          "type": "string",
+          "minLength": 3
+        },
+        "efterfragan": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "belagg",
+              "kalla",
+              "url"
+            ],
+            "properties": {
+              "belagg": {
+                "type": "string",
+                "minLength": 3
+              },
+              "kalla": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string",
+                "pattern": "^https?://"
+              }
+            }
+          }
+        }
+      }
+    },
+    "project_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ronder": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "domare_kod": {
+      "enum": [
+        "KÖR",
+        "ÄNDRA",
+        "VÄNTA",
+        "STOPPA",
+        "OKLAR",
+        null
+      ]
+    },
+    "domare_utlatande": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "board_version": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "board_kod": {
+      "enum": [
+        "KÖR",
+        "ÄNDRA",
+        "VÄNTA",
+        "STOPPA",
+        "OKLAR",
+        null
+      ]
+    },
+    "board_sakerhet": {
+      "enum": [
+        "låg",
+        "medel",
+        "hög",
+        null
+      ]
+    },
+    "board_utlatande": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "board_sha": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "budget_bygge_sek": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "budget_verktyg_sek": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "budget_annonser_sek": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "mandat": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "enum": [
+          "publicera",
+          "organiskt",
+          "annonser",
+          "salja"
+        ]
+      }
+    }
+  }
+}

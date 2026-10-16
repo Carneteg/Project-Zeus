@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_ide_besluta.response.v1.json",
+  "title": "RPC zeus_ide_besluta(): svar",
+  "description": "Idéns nya läge; vid mer_research också den nya rondens råd.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ide_id",
+    "status"
+  ],
+  "properties": {
+    "ide_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "status": {
+      "enum": [
+        "avslagen",
+        "analys"
+      ]
+    },
+    "rad_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "rond": {
+      "type": "integer",
+      "minimum": 2
+    }
+  }
+}

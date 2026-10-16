@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_ide_skapa.response.v1.json",
+  "title": "RPC zeus_ide_skapa(): svar",
+  "description": "Idén och rådet som analyserar den.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ide_id",
+    "rad_id",
+    "status"
+  ],
+  "properties": {
+    "ide_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "rad_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "status": {
+      "const": "analys"
+    }
+  }
+}

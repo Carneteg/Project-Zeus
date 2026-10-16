@@ -28,9 +28,10 @@
     "roll": {
       "enum": [
         "expert",
-        "domare"
+        "domare",
+        "board"
       ],
-      "description": "Exakt en aktiv domare finns."
+      "description": "Exakt en aktiv domare och högst en aktiv board finns. The board bedömer varje idé efter Domaren (073)."
     },
     "beskrivning": {
       "type": "string",

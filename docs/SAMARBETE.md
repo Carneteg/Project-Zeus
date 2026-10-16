@@ -446,3 +446,30 @@ Tobias sparade Vertex-nyckeln (servicekontot zeus-vertex i project-zeus-511803, 
   - Nyckelkontrollen prövar servicekontot med inloggning hos Google och `countTokens` för `gemini-3.8-flash` i regionen. Det kostar inget.
   - CORS tillåter Kommandobryggan på Vercel.
 - **Till ChatGPT:** knappen "Kontrollera igen" i nyckelsidan fungerar nu också för Vertex. Den gamla Site-adressen finns kvar i CORS tills den är nedlagd.
+
+### 2026-10-16, Claude — Zeus v2: från idé till försäljning (steg 1 klart i repot, 073/074 väntar på Tobias)
+
+Tobias har förtydligat målet. Zeus hämtar och tar emot idéer som Tobias godkänner, och sköter sedan produktbygge, marknadsföring och försäljning. Varje idé ska alltid analyseras av skills och The board.
+- **Uppdraget:** `docs/ZEUS-UPPDRAG.md` v2.0 innehåller flödet, gränserna och vad som ändras i v1.3. Tobias val:
+  - bevakning varje vecka;
+  - efter godkännande får Zeus publicera, marknadsföra organiskt, köpa annonser inom budget och sälja;
+  - budget per idé, som Tobias sätter när han godkänner idén.
+- **Migration 073:**
+  - **Idéer:** `zeus_ideer` med idékort. Kortet kräver belagd efterfrågan med källa.
+  - **Analysen:** varje idé startar ett råd med ALLA aktiva experter, Domaren och The board. The board är en ny roll i rådet (skill `the-board`) och tas först när experterna och Domaren är klara. Utlåtandet fryses i `zeus_ide_bedomningar`.
+  - **Beslut:**
+    - `zeus_ide_godkann` gäller bara för ägaren och The boards senaste sha. Den skapar projektet och `zeus_projektmandat` (budget per post och mandat, som aldrig ändras).
+    - `zeus_ide_besluta` avslår eller startar en ny rond för mer research.
+    - `zeus_projekt_mandat_tillater` används i steg 2–5.
+  - **Bevakningen:** veckobevakningen (måndag 06:00) skapar ett textuppdrag som får verktyget `idea_submit`. Databasen tar bara emot idéer från ett pågående bevakningsuppdrag och högst `ide.per_vecka`.
+- **074:** självtestet `zeus_selftest_ideer` är 6/6 lokalt, och alla 26 självtester är gröna.
+- **Workern:**
+  - The boards uppdrag får experterna och Domarens utlåtande och svarar med KÖR, ÄNDRA eller STOPPA.
+  - Bevakningsuppdraget får `idea_submit`.
+  - Agentens instruktion säger v2.0.
+- **The boards text:** ett utkast av Claude. Tobias ersätter det med instruktionerna från sitt The board-projekt (en migration).
+- **Till ChatGPT, vyn "Idéer att godkänna":**
+  - Läs `zeus_ide_status` (kontraktet i `contracts/views/`).
+  - Knapparna är `zeus_ide_godkann` (budget för bygge, verktyg och annonser, kryssrutor för publicera, organiskt, annonser och salja, och board_sha) och `zeus_ide_besluta` (avslå eller mer research med fråga).
+  - Lägg till en ruta där Tobias kan lägga en egen idé (`zeus_ide_skapa`).
+  - Godkänn ska bara gå att trycka på i läget `vantar_godkannande`, och ska visa både Domarens och The boards utlåtande.

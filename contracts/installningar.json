@@ -1022,6 +1022,38 @@
       "anmarkning": "Högst så många granskningsronder per beställning (B8, standard 3). Sedan eskaleras beställningen till ägaren."
     },
     {
+      "id": "ide.max_ronder",
+      "omrade": "rådet",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "ide.max_ronder"
+      },
+      "kommandobryggan": {
+        "vy": "Rådet",
+        "falt": "ide.max_ronder"
+      },
+      "angra": true,
+      "status": "migration 073",
+      "sites": "att_bygga",
+      "anmarkning": "Högst så många analysronder per idé (standard 3); \"mer research\" startar en ny rond med rådets skills, Domaren och The board."
+    },
+    {
+      "id": "ide.per_vecka",
+      "omrade": "rådet",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "ide.per_vecka"
+      },
+      "kommandobryggan": {
+        "vy": "Rådet",
+        "falt": "ide.per_vecka"
+      },
+      "angra": true,
+      "status": "migration 073",
+      "sites": "att_bygga",
+      "anmarkning": "Högst så många idéer från veckobevakningen per vecka (standard 5). Varje idé analyseras av rådet och The board innan Tobias beslutar."
+    },
+    {
       "id": "schema.rad",
       "omrade": "scheman",
       "kalla": {

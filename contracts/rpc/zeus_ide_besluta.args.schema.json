@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_ide_besluta.args.v1.json",
+  "title": "RPC zeus_ide_besluta(): avslå eller mer research (073)",
+  "description": "Bara ägaren. avslagen stänger idén. mer_research startar en ny rond (alla skills, Domaren och The board) med ägarens fråga i p_kommentar (minst 10 tecken), bara när The board har bedömt den pågående ronden och under taket ide.max_ronder.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_ide",
+    "p_beslut"
+  ],
+  "properties": {
+    "p_ide": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_beslut": {
+      "enum": [
+        "avslagen",
+        "mer_research"
+      ]
+    },
+    "p_kommentar": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 1000
+    }
+  }
+}
