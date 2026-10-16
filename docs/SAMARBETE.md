@@ -419,3 +419,17 @@ Den publicerade sidan kräver inloggning, så visuell kontroll i browser kunde i
 ### 2026-10-16, ChatGPT — godkänd torrkörning 075–078: 11/11 och ROLLBACK
 
 Tobias godkände uttryckligen endast torrkörningen i ChatGPT. Exakt de fyra SQL-filerna från ca0aa67e10308bc81bd9786149139e77d42254be verifierades på nytt mot Git blob. Körning i produktion: BEGIN, oförändrade 075/076/077/078 i ordning, självtester, ROLLBACK. GitHub-bevakning 2/2, utskick 3/3 och idéer 6/6 gröna. Ingen COMMIT och ingen permanent aktivering. Efterkontroll verifierade att nya kampanj-/spärrtabeller, de nya självtesterna och de två nya schemana saknas, samt att ursprunglig godkännandesignatur finns kvar. Nästa steg är ett separat uttryckligt produktionsgodkännande av samma SQL enligt ägarens SQL-villkor. Ingen metadataexport eller mejlsändning gjordes.
+
+
+### 2026-10-16, ChatGPT — rättad mot referensbilderna
+
+Tobias hade rätt: första publiceringen var bara en tolkning och följde inte bilderna tillräckligt nära. Flödesvyn och projektdetaljen är därför omgjorda mot de bindande mockuperna: samma grid, proportioner, färger, typografi, kortstruktur och separata Zeus-/Tobias-markeringar. Projektdetaljen har nu egen mockup-lik sidomeny och layout.
+
+- GitHub UI-commit: `bb82b0065932e80baf7ac01849008153afeae9c9`
+- Version: `2026-10-16-reference-match-v2`
+- Site source commit: `1ca747f9249fb0a0ec79525dc9e3b652240a365c`
+- Deployment: `appgdep_6ad24fc01ed88191a6f192a76a2ff755` — `succeeded`
+- URL: https://zeus-kommandobrygga.superisle32.chatgpt.site
+- Testat: inline `node --check`, idétestets 17 grupper, dashboardtest 6/6 och markupkontroll för referensstrukturen.
+
+Inga databasändringar, migrationer, worker-/schemabyten eller betalda modellanrop gjordes. Inloggad visuell kontroll återstår eftersom sidan kräver inloggning.
