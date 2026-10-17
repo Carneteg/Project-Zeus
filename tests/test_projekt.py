@@ -1,0 +1,160 @@
+"""Steg 2 (migration 081) in the worker: a project task builds in its own
+folder of zeus-produkter, is checked, committed and pushed to main, and the
+tools go through the database and the Edge Functions."""
+import io
+import json
+import subprocess
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_board_os as base  # stubs the desktop modules and loads the worker
+
+worker, agent, FakeDB, Res = base.worker, base.agent, base.FakeDB, base.Res
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+import projekt  # noqa: E402
+
+
+def git(*args, cwd):
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+class Repo(unittest.TestCase):
+    """A bare origin with main, and a clone as ZEUS_PRODUKTER_REPO."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.origin = root / "origin.git"
+        git("init", "-q", "--bare", "-b", "main", str(self.origin), cwd=root)
+        seed = root / "seed"
+        git("clone", "-q", str(self.origin), str(seed), cwd=root)
+        (seed / "annat").mkdir()
+        (seed / "annat" / "index.html").write_text("<p>annat</p>", encoding="utf-8")
+        git("add", "-A", cwd=seed)
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "start", cwd=seed)
+        git("push", "-q", "origin", "HEAD:main", cwd=seed)
+        self.clone = root / "zeus-produkter"
+        git("clone", "-q", str(self.origin), str(self.clone), cwd=root)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def lev(self):
+        lev = projekt.ProjektLeverans(self.clone, "12345678-aaaa-bbbb-cccc-000000000000", "frisor")
+        lev.prepare()
+        return lev
+
+    def test_writes_only_inside_the_project_folder(self):
+        lev = self.lev()
+        policy = lev.build_policy()
+        self.assertIsNone(policy("write_file", {"path": "frisor/index.html"}))
+        self.assertIsNone(policy("write_file", {"path": str(lev.mapp / "css" / "s.css")}))
+        for bad in ("annat/index.html", "index.html", "frisor/../annat/x.html", ".git/config"):
+            self.assertFalse(policy("write_file", {"path": bad})["success"], bad)
+        self.assertIsNone(policy("read_file", {"path": "annat/index.html"}))
+        lev.cleanup()
+
+    def test_check_requires_index_and_refuses_secrets(self):
+        lev = self.lev()
+        self.assertFalse(lev.kontroll()["ok"])
+        (lev.mapp / "index.html").write_text("<h1>Bokning</h1>", encoding="utf-8")
+        self.assertTrue(lev.kontroll()["ok"])
+        (lev.mapp / "app.js").write_text("const k = 'sk_live_abc';", encoding="utf-8")
+        res = lev.kontroll()
+        self.assertFalse(res["ok"])
+        self.assertIn("liknar en nyckel", res["fel"][0])
+        lev.cleanup()
+
+    def test_commit_and_push_only_the_folder_to_main(self):
+        lev = self.lev()
+        (lev.mapp / "index.html").write_text("<h1>Bokning</h1>", encoding="utf-8")
+        sha, files = lev.commit()
+        self.assertEqual(files, ["frisor/index.html"])
+        # Another project pushes meanwhile; the rebase keeps both.
+        other = Path(self.tmp.name) / "other"
+        git("clone", "-q", str(self.origin), str(other), cwd=self.tmp.name)
+        (other / "annat" / "ny.html").write_text("<p>ny</p>", encoding="utf-8")
+        git("add", "-A", cwd=other)
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "annat", cwd=other)
+        git("push", "-q", "origin", "HEAD:main", cwd=other)
+        pushed = lev.push()
+        tree = git("ls-tree", "-r", "--name-only", "main", cwd=self.origin)
+        self.assertIn("frisor/index.html", tree)
+        self.assertIn("annat/ny.html", tree)
+        self.assertEqual(git("rev-parse", "main", cwd=self.origin), pushed)
+        lev.cleanup()
+
+    def test_nothing_changed_is_no_commit(self):
+        lev = self.lev()
+        self.assertIsNone(lev.commit())
+        lev.cleanup()
+
+    def test_invalid_slug_is_refused(self):
+        with self.assertRaises(ValueError):
+            projekt.ProjektLeverans(self.clone, "t1", "../x")
+
+
+class Ops(unittest.TestCase):
+    def setUp(self):
+        self.saved = worker.idempotent
+        worker.idempotent = lambda client, task_id, name, fn: fn
+
+    def tearDown(self):
+        worker.idempotent = self.saved
+
+    def test_tools_go_to_the_database_with_the_task(self):
+        calls = []
+
+        class DB(FakeDB):
+            def rpc(self, name, args):
+                calls.append((name, args))
+                return types.SimpleNamespace(execute=lambda: Res({"slug": "frisor"} if name == "zeus_projekt_lage" else {"kvar_sek": 40}))
+        ops = worker.make_projekt_ops(DB(), "t1")
+        self.assertEqual(ops["projekt_lage"]({})["projekt"]["slug"], "frisor")
+        self.assertTrue(ops["projekt_klar"]({"sammanfattning": "En färdig bokningssida."})["success"])
+        self.assertEqual(ops["projekt_annons"]({"plattform": "google", "belopp_sek": 60, "beskrivning": "x" * 12})["kvar_sek"], 40)
+        self.assertEqual([c[0] for c in calls], ["zeus_projekt_lage", "zeus_projekt_klar", "zeus_projekt_annons_boka"])
+        self.assertTrue(all(c[1]["p_task"] == "t1" for c in calls))
+
+    def test_payment_link_is_the_edge_function_with_the_service_key(self):
+        sent = {}
+
+        def urlopen(req, timeout=None):
+            sent.update(url=req.full_url, auth=req.headers.get("Authorization"), body=json.loads(req.data))
+            return io.BytesIO(json.dumps({"betallank": "https://buy.stripe.com/x"}).encode())
+        ops = worker.make_projekt_ops(FakeDB(), "t1")
+        with mock.patch.dict("os.environ", {"SUPABASE_URL": "https://abc.supabase.co", "SUPABASE_SERVICE_ROLE_KEY": "KEY"}), \
+                mock.patch.object(worker.urllib.request, "urlopen", urlopen):
+            out = ops["projekt_saljlank"]({"namn": "Start", "pris_sek": 490, "beskrivning": "Bokningssida"})
+        self.assertEqual(out["betallank"], "https://buy.stripe.com/x")
+        self.assertEqual(sent["url"], "https://abc.supabase.co/functions/v1/stripe")
+        self.assertEqual(sent["auth"], "Bearer KEY")
+        self.assertEqual(sent["body"]["task_id"], "t1")
+
+    def test_the_agent_has_the_tools_and_the_worker_claims_project_tasks(self):
+        names = [t["name"] for t in agent.TOOLS]
+        self.assertEqual({n for n in names if n.startswith("projekt_")}, set(worker.make_projekt_ops(FakeDB(), "t1")))
+        self.assertEqual(worker.CLAIM_WORKSPACES, ["zeus", "projekt"])
+        src = Path(worker.__file__).read_text(encoding="utf-8")
+        self.assertIn('"claim_next_task_ws"', src)
+        self.assertIn('if task.get("projekt_id") and not task.get("rad_id") else None', src)
+
+    def test_a_project_task_without_the_repo_fails_before_any_model_call(self):
+        statuses = []
+        task = {"id": "t1", "goal": "[TEXTLÄGE] [PROJEKT] Bygg vidare", "projekt_id": "p1"}
+        with mock.patch.dict("os.environ", {"ZEUS_PRODUKTER_REPO": ""}), \
+                mock.patch.object(worker, "set_task_status", lambda c, tid, f, owner=None: statuses.append(f)), \
+                mock.patch.object(worker, "log_db_event", lambda *a, **k: None):
+            worker.run_task(FakeDB(), "w1", task, 10, runner=lambda *a, **k: self.fail("modellen anropades"))
+        self.assertEqual(statuses[0]["status"], "failed")
+        self.assertIn("ZEUS_PRODUKTER_REPO", statuses[0]["error"])
+
+
+if __name__ == "__main__":
+    unittest.main()

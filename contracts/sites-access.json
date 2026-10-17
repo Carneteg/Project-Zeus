@@ -29,7 +29,8 @@
     "zeus_utskick_avsandare": "rpc/zeus_utskick_avsandare.args.schema.json",
     "zeus_utskick_granska": "rpc/zeus_utskick_granska.args.schema.json",
     "zeus_utskick_pausa": "rpc/zeus_utskick_pausa.args.schema.json",
-    "zeus_utskick_svar_hanterad": "rpc/zeus_utskick_svar_hanterad.args.schema.json"
+    "zeus_utskick_svar_hanterad": "rpc/zeus_utskick_svar_hanterad.args.schema.json",
+    "zeus_projekt_pausa": "rpc/zeus_projekt_pausa.args.schema.json"
   },
   "functions": {
     "nyckelkontroll": "nyckelkontroll/request.schema.json"
@@ -89,7 +90,8 @@
     "zeus_driftkommandon",
     "zeus_ide_status",
     "zeus_utskick_status",
-    "zeus_utskick_svar_oppna"
+    "zeus_utskick_svar_oppna",
+    "zeus_projekt_drift"
   ],
   "forbidden": [
     "zeus_secrets",
@@ -128,6 +130,18 @@
     "zeus_utskick_skickad",
     "zeus_utskick_handelse",
     "zeus_utskick_avregistrera",
-    "zeus_utskick_mottagare_webb"
+    "zeus_utskick_mottagare_webb",
+    "zeus_projektbyggen",
+    "zeus_projekt_uppdrag",
+    "zeus_projekt_dispatch",
+    "zeus_projekt_kvitto",
+    "zeus_projekt_publicerad",
+    "zeus_projekt_erbjudanden",
+    "zeus_projekt_annonser",
+    "zeus_stripe_lage",
+    "zeus_stripe_handelse",
+    "zeus_stripe_webhook_registrera",
+    "zeus_projekt_annons_boka",
+    "zeus_projekt_erbjudande_spara"
   ]
 }

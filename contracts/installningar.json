@@ -1134,6 +1134,102 @@
       "status": "migration 079",
       "sites": "att_bygga",
       "anmarkning": "Adressen till SCB:s API för företagsregistret. Tom tills Tobias har åtkomst; bara scb.se godtas."
+    },
+    {
+      "id": "projekt.uppdrag_budget_sek",
+      "omrade": "projekt",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projekt.uppdrag_budget_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "projekt.uppdrag_budget_sek"
+      },
+      "angra": true,
+      "status": "migration 081",
+      "sites": "att_bygga",
+      "anmarkning": "Budget för ett enskilt bygg- eller marknadsuppdrag i ett projekt (standard 25 kr). Projektets tak är byggbudgeten."
+    },
+    {
+      "id": "projekt.uppdrag_per_dygn",
+      "omrade": "projekt",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projekt.uppdrag_per_dygn"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "projekt.uppdrag_per_dygn"
+      },
+      "angra": true,
+      "status": "migration 081",
+      "sites": "att_bygga",
+      "anmarkning": "Högst så många bygguppdrag per projekt och dygn (standard 1). 0 stoppar nya projektuppdrag."
+    },
+    {
+      "id": "projekt.marknad_per_vecka",
+      "omrade": "projekt",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projekt.marknad_per_vecka"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "projekt.marknad_per_vecka"
+      },
+      "angra": true,
+      "status": "migration 081",
+      "sites": "att_bygga",
+      "anmarkning": "Högst så många marknadsuppdrag per projekt och vecka när mandatet har organiskt (standard 1)."
+    },
+    {
+      "id": "projekt.repo",
+      "omrade": "projekt",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projekt.repo"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "projekt.repo"
+      },
+      "angra": true,
+      "status": "migration 081",
+      "sites": "att_bygga",
+      "anmarkning": "GitHub-repot där projekten byggs, en mapp per projekt (standard Carneteg/zeus-produkter)."
+    },
+    {
+      "id": "projekt.vercel_team",
+      "omrade": "projekt",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projekt.vercel_team"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "projekt.vercel_team"
+      },
+      "angra": true,
+      "status": "migration 081",
+      "sites": "att_bygga",
+      "anmarkning": "Vercel-teamets id (team_...) som projekten skapas i. Tomt = personliga kontot."
+    },
+    {
+      "id": "projekt.doman",
+      "omrade": "projekt",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projekt.doman"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "projekt.doman"
+      },
+      "angra": true,
+      "status": "migration 081",
+      "sites": "att_bygga",
+      "anmarkning": "Domänen som projekten får underdomäner på. Tom tills Tobias har köpt den."
     }
   ],
   "ej_styrande_kolumner": {
@@ -1254,7 +1350,8 @@
       "WORKER_NAME",
       "ZEUS_LOOP",
       "ZEUS_SCB_CERT",
-      "ZEUS_SCB_KEY"
+      "ZEUS_SCB_KEY",
+      "ZEUS_PRODUKTER_REPO"
     ],
     "supabase/functions/vaxel": [
       "SUPABASE_URL",
@@ -1274,6 +1371,18 @@
       "SUPABASE_SERVICE_ROLE_KEY"
     ],
     "supabase/functions/avregistrera": [
+      "SUPABASE_URL",
+      "SUPABASE_SERVICE_ROLE_KEY"
+    ],
+    "supabase/functions/publicera": [
+      "SUPABASE_URL",
+      "SUPABASE_SERVICE_ROLE_KEY"
+    ],
+    "supabase/functions/stripe": [
+      "SUPABASE_URL",
+      "SUPABASE_SERVICE_ROLE_KEY"
+    ],
+    "supabase/functions/stripe-webhook": [
       "SUPABASE_URL",
       "SUPABASE_SERVICE_ROLE_KEY"
     ]

@@ -618,6 +618,61 @@ TOOLS = [
     },
     {
         "type": "function",
+        "name": "projekt_lage",
+        "description":
+            "Project task only (migration 081): the project's folder (slug), "
+            "idea card, The board's verdict, mandate, budgets, published URL "
+            "and earlier tasks. Read it first.",
+        "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": False}
+    },
+    {
+        "type": "function",
+        "name": "projekt_klar",
+        "description":
+            "Build task only: mark the product as finished and sellable when "
+            "the site in the project's folder is complete. Describe what is "
+            "built. After this Zeus moves on to marketing.",
+        "parameters": {
+            "type": "object",
+            "properties": {"sammanfattning": {"type": "string"}},
+            "required": ["sammanfattning"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
+        "name": "projekt_saljlank",
+        "description":
+            "Project task with the mandate salja (migration 083): create a "
+            "product, a price in SEK and a Stripe payment link. Link to it "
+            "from the site. Money is never moved by Zeus.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "namn": {"type": "string"}, "pris_sek": {"type": "number"}, "beskrivning": {"type": "string"}
+            },
+            "required": ["namn", "pris_sek", "beskrivning"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
+        "name": "projekt_annons",
+        "description":
+            "Project task with the mandate annonser: book an ad against the "
+            "project's ad budget. The database refuses anything over budget.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "plattform": {"type": "string", "enum": ["google", "meta", "linkedin", "tiktok", "annan"]},
+                "belopp_sek": {"type": "number"}, "beskrivning": {"type": "string"}
+            },
+            "required": ["plattform", "belopp_sek", "beskrivning"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
         "name": "board_revenue",
         "description":
             "Record money for a project. kind 'verifierad' requires a real "
@@ -1024,7 +1079,7 @@ def execute_tool(name, args, approval_handler):
     if name == "note":
         return _record_note((args or {}).get("text"))
 
-    if name.startswith("board_") or name == "idea_submit" or name.startswith("utskick_"):
+    if name.startswith("board_") or name == "idea_submit" or name.startswith(("utskick_", "projekt_")):
         op = BOARD_OPS.get(name)
         if not op:
             return {

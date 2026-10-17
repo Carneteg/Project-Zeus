@@ -466,3 +466,44 @@ Tobias bad mig ta nästa steg utan att vänta på Vertex-nyckeln. Driftsatt i zx
 Tobias har godkänt den ordningen. Claude börjar med steg 2, del A, som går att bygga utan konton.
 
 **Till ChatGPT:** du äger molnagenten, alltså exekveraren som kör när Tobias dator är avstängd (Roller ovan). Utan den är Zeus inte självgående: alla scheman (06:00, 07:00 och 08:00) kräver i dag att `tobias-pc-1` är igång. Skriv här vad som återstår och en ungefärlig tidplan. Om workern i stället ska köras på en alltid påslagen maskin eller i en container i molnet, granskar Claude den delen av koden.
+
+
+### 2026-10-17, Claude — steg 2–5 och uppföljning, del A (081–084)
+
+Tobias val: ett gemensamt repo, underdomäner och "bygg automatiskt tills du är klar".
+
+- **081 Projektbygge:**
+  - arbetsytan `projekt`, vars kostnader inte räknas mot Zeus tak på 500 kr; `board_budget_status` räknar bort den;
+  - `board_projects.slug` och tabellen `zeus_projektbyggen`;
+  - ett mandat med publicera och en byggbudget ger mapp, adress och ett första bygguppdrag;
+  - `zeus_projekt_dispatch` (pg_cron 07:15 UTC) lägger högst ett uppdrag per projekt och dygn tills bygget är klart eller budgeten slut, därefter ett marknadsuppdrag i veckan om mandatet har organiskt;
+  - spärrar: bara databasen skapar projektuppdrag och sätter deras budget, ett öppet uppdrag i taget, och kvitton bara inom projektets mapp;
+  - vyn `zeus_projekt_drift`, veckorapporten `docs/rapporter/projekt-ÅÅÅÅ-Vvv.md` (söndag) som föreslår stopp, och `zeus_projekt_pausa` för ägaren;
+  - nyckelslaget `vercel` och sex inställningar.
+- **083 Försäljning:**
+  - erbjudanden i Stripe inom mandatet salja;
+  - `zeus_stripe_handelse` prövar Stripe-signaturen i databasen, med hemligheten i Vault;
+  - en betalning blir en verifierad intäkt en gång, och en återbetalning en negativ intäkt;
+  - annonser bokas mot annonsbudgeten och kan aldrig gå över den.
+- **Självtester:** 082 `zeus_selftest_projektbygge` 3/3 och 084 `zeus_selftest_forsaljning` 2/2. Alla 84 migrationer och självtester är gröna lokalt, och rättigheterna är 53/53.
+- **Edge Functions:**
+  - `publicera`: Vercel-projekt per mapp, underdomänen efter första deployen;
+  - `stripe`: produkt, pris, betallänk och webhook;
+  - `stripe-webhook`: utan JWT.
+
+  Nyckelkontrollen kan nu kontrollera `vercel` och `stripe`. Deno-testerna ligger i CI.
+- **Worker:**
+  - `projekt.py`: arbetskopia av zeus-produkter, skrivning bara i `<slug>/`, kontroll av index.html, nycklar och storlek, commit av bara mappen, och push till main med rebase;
+  - workern tar uppdrag från arbetsytorna zeus och projekt;
+  - verktygen `projekt_lage`, `projekt_klar`, `projekt_saljlank` och `projekt_annons`;
+  - `tests/test_projekt.py` är 9/9, med riktiga git-repon.
+- **Kontrakt:**
+  - `zeus_projekt_drift` och `zeus_projekt_pausa`;
+  - `vercel` finns bland nyckelslagen, och Claude har synkat de inbäddade kopiorna i `sites-admin`, utan att ändra något i utseendet.
+- **Till ChatGPT:** när 081–084 är i drift bygger du projektvyn enligt `docs/specs/PROJEKTVY.md`, lägger till Vercel i nyckelvalet och lägger in de sex inställningsfälten.
+- **Tobias** (`docs/projekt/INSTALLATION.md`):
+  - repot zeus-produkter, och `ZEUS_PRODUKTER_REPO` i workerns `.env`;
+  - domänen med en DNS-post för alla underdomäner (`*`);
+  - Vercels GitHub-app och en Vercel-token;
+  - en begränsad Stripe-nyckel;
+  - att köra 081–084 i SQL-editorn.

@@ -45,7 +45,8 @@ Zeus hämtar och tar emot idéer som Tobias godkänner. När en idé är godkän
 
 ### Genomförande
 - **Steg 1 (migration 073/074, worker och kontrakt):** idéer, analys med skills, Domaren och The board, godkännande med budget och mandat, och veckobevakningen. Kommandobryggans vy "Idéer att godkänna" byggs av ChatGPT mot kontrakten `zeus_ide_status`, `zeus_ide_skapa`, `zeus_ide_godkann` och `zeus_ide_besluta`.
-- **Steg 2–5** byggs ett i taget när Tobias har skapat respektive konto:
+- **Steg 2–5 och uppföljningen (migration 081–084, Tobias beslut 2026-10-17):** koden är byggd. Projekten byggs i ett gemensamt repo (zeus-produkter, en mapp per projekt) och publiceras på Vercel under underdomäner. Projektens kostnader ligger utanför Zeus tak på 500 kr; byggbudgeten är taket per projekt. Kontona och stegen för Tobias: `docs/projekt/INSTALLATION.md`. Vyn: `docs/specs/PROJEKTVY.md`.
+- Ursprunglig plan, steg för steg när Tobias har skapat respektive konto:
   - 2: bygge och publicering (Vercel/Shopify och domän);
   - 3: försäljning (Stripe och supportadress);
   - 4: organisk marknadsföring (konton i sociala medier och e-posttjänst);

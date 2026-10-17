@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_projekt_pausa.args.v1.json",
+  "title": "RPC zeus_projekt_pausa(): ägaren pausar eller återstartar ett projekt (081)",
+  "description": "Bara ägaren. p_pausa true pausar ett aktivt projekt: väntande uppdrag avbryts och inget nytt bygge, ingen marknadsföring, inga utskick eller annonser startar. false återstartar ett pausat projekt. Fel kommer som zeus_spärr.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_projekt",
+    "p_pausa"
+  ],
+  "properties": {
+    "p_projekt": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_pausa": {
+      "type": "boolean"
+    }
+  }
+}

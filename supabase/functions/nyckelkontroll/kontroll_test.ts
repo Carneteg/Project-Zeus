@@ -8,7 +8,7 @@ const read = async (rel: string) => JSON.parse(await Deno.readTextFile(new URL(r
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 
 Deno.test("varje leverantör med automatisk kontroll prövas mot modellistan, nyckeln bara i en header", () => {
-  for (const kind of ["anthropic", "openai", "deepinfra", "nebius", "mistral", "moonshot", "gemini_aistudio", "instantly"]) {
+  for (const kind of ["anthropic", "openai", "deepinfra", "nebius", "mistral", "moonshot", "gemini_aistudio", "instantly", "vercel", "stripe"]) {
     const k = kontrollFor(kind, "NYCKEL-123");
     assert(k, kind);
     assert(k!.url.startsWith("https://"), kind);
@@ -16,7 +16,7 @@ Deno.test("varje leverantör med automatisk kontroll prövas mot modellistan, ny
     assert(Object.values(k!.headers).some((v) => v.includes("NYCKEL-123")), kind);
   }
   assertEquals(kontrollFor("gemini_vertex_eu", "x"), null);
-  assertEquals(kontrollFor("stripe", "x"), null);
+  assertEquals(kontrollFor("jev", "x"), null);
 });
 
 Deno.test("svar blir rätt status", () => {

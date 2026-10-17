@@ -89,6 +89,7 @@ from supabase import create_client
 
 import desktop_agent_v1_2 as agent
 import leverans
+import projekt
 import scb
 from safety_v2 import get_write_allowlist
 
@@ -264,9 +265,13 @@ def heartbeat(client, worker_id):
     }).eq("id", worker_id).execute()
 
 
+# Arbetsytorna exekveraren tar uppdrag från: Zeus egen och projektens (081).
+CLAIM_WORKSPACES = ["zeus", "projekt"]
+
+
 def claim_next_task(client, worker_id):
     result = client.rpc(
-        "claim_next_task", {"p_worker_id": worker_id}
+        "claim_next_task_ws", {"p_worker_id": worker_id, "p_workspaces": CLAIM_WORKSPACES}
     ).execute()
     return result.data[0] if result.data else None
 
@@ -331,6 +336,13 @@ INTERRUPTED_MARK = "[avbrutet av omstart]"
 # run_shell approvals that time out (generalrepetitionen 2026-10-14).
 BYGG_TESTRAD = ("\n\nKör inte hela testsviten själv; workern kör den efter dig "
                 "och skriver kvittot. Kör högst ditt eget nya test.")
+
+# Steg 2 (081): projektets uppdrag skriver en statisk sajt i sin mapp; workern
+# kontrollerar, committar, publicerar och pushar efteråt.
+PROJEKT_RAD = ("\n\nSkriv bara i projektets mapp (se projekt_lage) med write_file: en statisk sajt "
+               "med index.html, egen CSS och bilder som SVG. Inga nycklar, inga externa skript utom "
+               "betallänken från projekt_saljlank. Hitta inte på kunder, omdömen eller siffror. "
+               "Workern kontrollerar, publicerar och pushar när du är klar.")
 
 
 def recover_interrupted_tasks(client, worker_id):
@@ -826,6 +838,110 @@ def leverera_bygge(client, task_id, lev):
                    f"{', '.join(tester.get('fel_tester') or []) or 'namn saknas'}); beställningen är eskalerad")
     return (f"B8: levererat på {lev.branch} ({sha[:12]}), {len(files)} filer, "
             f"{tester.get('antal', 0)} tester, {utfall}. Kvitto {kvitto.get('kvitto_id', '?')}.")
+
+
+def publicera_projekt(task_id):
+    """Edge Function publicera: Vercel-projektet och underdomänen finns."""
+    url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+    req = urllib.request.Request(url + "/functions/v1/publicera", data=json.dumps({"task_id": task_id}).encode("utf-8"),
+                                 method="POST", headers={"Authorization": f"Bearer {key}", "apikey": key,
+                                                         "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as res:
+            return json.loads(res.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        try:
+            fel = json.loads(e.read().decode("utf-8")).get("fel", "")
+        except Exception:
+            fel = ""
+        return {"fel": f"publicera svarade {e.code}: {str(fel)[:200]}"}
+    except Exception as e:
+        return {"fel": f"publicera gick inte att nå: {e}"}
+
+
+def leverera_projekt(client, task_id, lev):
+    """Steg 2: kontroll, commit av projektets mapp, Vercel och push till main
+    (publicering inom mandatet), sedan kvitto i databasen."""
+    kontroll = lev.kontroll()
+    if not kontroll["ok"]:
+        return "Projekt: publicerades inte. " + "; ".join(kontroll["fel"])
+    commit = lev.commit()
+    if commit is None:
+        return "Projekt: inga ändringar i mappen; inget publicerades."
+    _sha, files = commit
+    pub = publicera_projekt(task_id)
+    key = f"projekt-push:{task_id}"
+    state = (client.rpc("zeus_sidoeffekt_borja", {
+        "p_nyckel": key, "p_task_id": task_id, "p_typ": "projekt_push"}).execute()).data or {}
+    if state.get("forsta", True):
+        try:
+            sha = lev.push()
+        except Exception:
+            client.rpc("zeus_sidoeffekt_slapp", {"p_nyckel": key}).execute()
+            # Raw git output can carry credentials; never pass it on.
+            raise RuntimeError(f"Projekt {lev.slug}: kunde inte pushas till zeus-produkter") from None
+        client.rpc("zeus_sidoeffekt_klar", {"p_nyckel": key, "p_resultat": {"sha": sha}}).execute()
+    else:
+        sha = (state.get("resultat") or {}).get("sha") or _sha
+    client.rpc("zeus_projekt_kvitto", {"p_task": task_id, "p_commit": sha, "p_filer": files[:500]}).execute()
+    var = pub.get("url") or pub.get("fel") or "okänd adress"
+    return f"Projekt {lev.slug}: {len(files)} filer pushade ({sha[:12]}). Publicering: {var}."
+
+
+def make_projekt_ops(client, task_id):
+    """Verktyg för ett projektuppdrag (081/083). Databasen och Edge
+    Functions prövar mandat och budget igen."""
+    def projekt_lage(args):
+        try:
+            return {"success": True, "projekt": client.rpc("zeus_projekt_lage", {"p_task": task_id}).execute().data,
+                    "message": "Projektets läge."}
+        except Exception as e:
+            return {"success": False, "message": f"Läget gick inte att läsa: {e}"}
+
+    def projekt_klar(args):
+        try:
+            client.rpc("zeus_projekt_klar", {"p_task": task_id, "p_sammanfattning": args.get("sammanfattning")}).execute()
+        except Exception as e:
+            return {"success": False, "message": f"Nekades: {e}"}
+        return {"success": True, "message": "Bygget är markerat klart. Marknadsföringen tar vid."}
+
+    def projekt_saljlank(args):
+        url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+        key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+        body = {"task_id": task_id, "namn": args.get("namn"), "pris_sek": args.get("pris_sek"),
+                "beskrivning": args.get("beskrivning")}
+        req = urllib.request.Request(url + "/functions/v1/stripe", data=json.dumps(body).encode("utf-8"), method="POST",
+                                     headers={"Authorization": f"Bearer {key}", "apikey": key,
+                                              "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as res:
+                svar = json.loads(res.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            try:
+                fel = json.loads(e.read().decode("utf-8")).get("fel", "")
+            except Exception:
+                fel = ""
+            return {"success": False, "message": f"Stripe svarade {e.code}: {str(fel)[:300]}"}
+        except Exception as e:
+            return {"success": False, "message": f"Stripe gick inte att nå: {e}"}
+        return {"success": True, "betallank": svar.get("betallank"),
+                "message": "Betallänken finns. Länka till den från sajten."}
+
+    def projekt_annons(args):
+        try:
+            data = client.rpc("zeus_projekt_annons_boka", {
+                "p_task": task_id, "p_plattform": args.get("plattform"), "p_belopp_sek": args.get("belopp_sek"),
+                "p_beskrivning": args.get("beskrivning")}).execute().data
+        except Exception as e:
+            return {"success": False, "message": f"Annonsen nekades: {e}"}
+        return {"success": True, **(data or {}),
+                "message": "Annonsen är bokad mot annonsbudgeten. Köpet hos plattformen kommer när kontot finns."}
+
+    return {"projekt_lage": projekt_lage,
+            "projekt_klar": idempotent(client, task_id, "projekt_klar", projekt_klar),
+            "projekt_saljlank": idempotent(client, task_id, "projekt_saljlank", projekt_saljlank),
+            "projekt_annons": idempotent(client, task_id, "projekt_annons", projekt_annons)}
 
 
 def make_rad_tool_policy(root, mapp):
@@ -1770,6 +1886,32 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                 return
             extra["tool_policy"] = lev.build_policy()
             goal = goal + BYGG_TESTRAD
+        elif task.get("projekt_id"):
+            # Steg 2 (081): projektet byggs i sin mapp i zeus-produkter.
+            repo = os.environ.get("ZEUS_PRODUKTER_REPO", "").strip()
+            reason = None
+            if not repo:
+                reason = "Projekt: ZEUS_PRODUKTER_REPO saknas i workerns .env (docs/projekt/INSTALLATION.md). Inget modellanrop gjordes."
+            else:
+                try:
+                    slug = (client.table("board_projects").select("slug").eq("id", task["projekt_id"])
+                            .execute().data or [{}])[0].get("slug")
+                    lev = projekt.ProjektLeverans(repo, task_id, slug)
+                    lev.prepare()
+                except Exception:
+                    if lev:
+                        lev.cleanup()
+                    lev = None
+                    reason = "Projekt: arbetskopian av zeus-produkter kunde inte skapas. Inget modellanrop gjordes."
+            if reason:
+                set_task_status(client, task_id, {
+                    "status": "failed", "error": reason, "completed_at": now_iso(),
+                }, owner=worker_id)
+                log_db_event(client, "task_failed", {"error": reason},
+                             task_id=task_id, worker_id=worker_id)
+                return
+            extra["tool_policy"] = lev.build_policy()
+            goal = goal + PROJEKT_RAD
         else:
             extra["tool_policy"] = make_text_policy(Path(__file__).resolve().parent)
 
@@ -1848,7 +1990,9 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                            and not task.get("rad_id")
                            else make_utskick_ops(client, task_id)
                            if UTSKICK_MARKER in goal and task.get("schedule_id")
-                           and not task.get("rad_id") else None),
+                           and not task.get("rad_id")
+                           else make_projekt_ops(client, task_id)
+                           if task.get("projekt_id") and not task.get("rad_id") else None),
                 **extra,
             )
 
@@ -1859,7 +2003,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         final_status = status_map.get(outcome["status"], "failed")
         summary = outcome.get("summary")
         if lev and final_status == "completed":
-            summary = ((summary or "").rstrip() + "\n\n" + leverera_bygge(client, task_id, lev)).strip()
+            leverera = leverera_projekt if isinstance(lev, projekt.ProjektLeverans) else leverera_bygge
+            summary = ((summary or "").rstrip() + "\n\n" + leverera(client, task_id, lev)).strip()
 
         set_task_status(client, task_id, {
             "status": final_status,

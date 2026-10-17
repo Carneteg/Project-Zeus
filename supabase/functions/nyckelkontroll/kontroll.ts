@@ -33,6 +33,12 @@ export function kontrollFor(kind: string, key: string, basUrl?: string | null): 
     case "instantly":
       // Utskick (079): kontolistan kostar inget och kräver en giltig nyckel.
       return { url: "https://api.instantly.ai/api/v2/accounts?limit=1", headers: bearer };
+    case "vercel":
+      // Projektbygget (081): den inloggade användaren, kostar inget.
+      return { url: "https://api.vercel.com/v2/user", headers: bearer };
+    case "stripe":
+      // Försäljningen (083): produktlistan, som den begränsade nyckeln får läsa.
+      return { url: "https://api.stripe.com/v1/products?limit=1", headers: bearer };
     default:
       return null; // gemini_vertex_eu har en egen väg (vertexUtfall); jev och övriga: ingen automatisk kontroll än
   }
