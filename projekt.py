@@ -159,10 +159,20 @@ class ProjektLeverans(leverans.Leverans):
             return None
         if any(not f.startswith(self.slug + "/") for f in staged):
             raise RuntimeError("projektet försökte ändra filer utanför sin mapp")
-        self.git("-c", f"user.name={AUTHOR_NAME}", "-c", f"user.email={AUTHOR_EMAIL}",
-                 "commit", "-q", "-m", f"Projekt {self.slug}: uppdrag {self.task_id[:8]}")
-        sha = self.git("rev-parse", "HEAD")
+        sha = self._commit(f"Projekt {self.slug}: uppdrag {self.task_id[:8]}")
         return sha, staged
+
+    def atersta(self, sha, base, main):
+        ok = super().atersta(sha, base, main)
+        if ok:
+            self.mapp.mkdir(parents=True, exist_ok=True)
+        return ok
+
+    def huvud(self):
+        """(sha, filer) i projektets mapp sedan base, eller None."""
+        sha = self.git("rev-parse", "HEAD")
+        filer = [f for f in self.git("diff", "--name-only", self.base, sha, "--", self.slug).splitlines() if f]
+        return (sha, filer) if sha != self.base and filer else None
 
     def push(self):
         """Till main i zeus-produkter (det publicerar). Andra projekt kan ha

@@ -77,7 +77,7 @@ class TheBoard(unittest.TestCase):
 class IdeaScouting(unittest.TestCase):
     def setUp(self):
         self.saved = worker.idempotent
-        worker.idempotent = lambda client, task_id, name, fn: fn
+        worker.idempotent = lambda client, task_id, name, fn, **kw: fn
 
     def tearDown(self):
         worker.idempotent = self.saved

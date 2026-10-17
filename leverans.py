@@ -105,11 +105,20 @@ class Leverans:
         self.main = None
         self.env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="Never")
 
-    def git(self, *args, cwd=None):
+    def git(self, *args, cwd=None, env=None):
         # UTF-8 explicitly: Windows would otherwise decode with cp1252.
-        return self._run(["git", *args], cwd=str(cwd or self.dir), env=self.env,
+        return self._run(["git", *args], cwd=str(cwd or self.dir), env=env or self.env,
                          capture_output=True, text=True, encoding="utf-8",
                          check=True, timeout=GIT_TIMEOUT_S).stdout.strip()
+
+    def _commit(self, message):
+        """A commit dated like its parent: the same content on the same parent
+        gives the same sha, so a resumed run (101) delivers the same commit."""
+        datum = self.git("log", "-1", "--format=%cI", "HEAD")
+        self.git("-c", f"user.name={AUTHOR_NAME}", "-c", f"user.email={AUTHOR_EMAIL}",
+                 "commit", "-q", "-m", message,
+                 env=dict(self.env, GIT_AUTHOR_DATE=datum, GIT_COMMITTER_DATE=datum))
+        return self.git("rev-parse", "HEAD")
 
     def prepare(self, fran=None):
         """A fresh worktree on zeus/b-<task8> from the latest origin/main, or
@@ -126,6 +135,30 @@ class Leverans:
         self.dir.parent.mkdir(parents=True, exist_ok=True)
         self.git("worktree", "add", "-B", self.branch, str(self.dir), self.base, cwd=self.repo)
         return self.dir
+
+    def atersta(self, sha, base, main):
+        """101: the worktree at a verified commit from an earlier run of the same
+        task, or False if that commit is gone or does not build on base."""
+        if not all(isinstance(x, str) and re.fullmatch(r"[0-9a-f]{40}", x) for x in (sha, base, main)):
+            return False
+        try:
+            self.git("cat-file", "-e", sha + "^{commit}", cwd=self.repo)
+            self.git("merge-base", "--is-ancestor", base, sha, cwd=self.repo)
+            if self.dir.exists():
+                self.git("worktree", "remove", "--force", str(self.dir), cwd=self.repo)
+            self.dir.parent.mkdir(parents=True, exist_ok=True)
+            self.git("worktree", "add", "-B", self.branch, str(self.dir), sha, cwd=self.repo)
+        except Exception:
+            return False
+        self.base, self.main = base, main
+        return True
+
+    def huvud(self):
+        """(sha, files) for everything committed since base, or None."""
+        sha = self.git("rev-parse", "HEAD")
+        if sha == self.base:
+            return None
+        return sha, [f for f in self.git("diff", "--name-only", self.base, sha).splitlines() if f]
 
     def prepare_ref(self, ref):
         """A detached worktree of origin/<ref> (main or a zeus/b-* branch),
@@ -206,9 +239,7 @@ class Leverans:
         self.git("add", "-A")
         if not self.git("status", "--porcelain"):
             return None
-        self.git("-c", f"user.name={AUTHOR_NAME}", "-c", f"user.email={AUTHOR_EMAIL}",
-                 "commit", "-q", "-m", f"B8: bygge {self.task_id[:8]}")
-        sha = self.git("rev-parse", "HEAD")
+        sha = self._commit(f"B8: bygge {self.task_id[:8]}")
         files = [f for f in self.git("diff", "--name-only", self.base, sha).splitlines() if f]
         return sha, files
 

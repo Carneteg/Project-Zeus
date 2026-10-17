@@ -95,6 +95,7 @@ import leverans
 import projekt
 import rokprov
 import scb
+import stegkontroll
 from safety_v2 import get_write_allowlist
 
 
@@ -840,22 +841,51 @@ def eskalera(client, task_id, kod, fraga):
         return None
 
 
-def leverera_bygge(client, task_id, lev, granskare=None):
-    """B8: after the agent is done, the worker tests, commits, pushes the
+def make_stegkontroll(client, worker_id, task_id):
+    """101: verified steps for this task, bound to the worker's git commit."""
+    return stegkontroll.Stegkontroll(client, task_id, stegkontroll.kodversion(Path(__file__).resolve().parent),
+                                     make_abort_check(client, worker_id, task_id))
+
+
+def spara_agentsteg(steg, lev, agent_in, summary):
+    """The agent's work is committed locally and saved as a verified step, so
+    a restart delivers it instead of paying for the run again."""
+    try:
+        commit = lev.commit()
+    except Exception as e:
+        print(f"[warn] agentens arbete kunde inte committas som ett steg: {e}")
+        return
+    if commit is not None:
+        steg.spara("agent", agent_in, {"sha": commit[0], "base": lev.base, "main": lev.main,
+                                       "summary": (summary or "")[:20000]})
+
+
+def leverera_bygge(client, task_id, lev, granskare=None, steg=None):
+    """B8: after the agent is done, the worker commits, tests, pushes the
     task's own branch, has green tests reviewed (085) and records the
     receipt. The database decides: delivered, a rework or an escalation.
+    101: green tests of the same commit are a verified step; the push, the
+    review and the receipt are each done once per commit.
     Returns a line for the result."""
-    tester = lev.run_tests()
     commit = lev.commit()
+    if commit is None and hasattr(lev, "huvud"):
+        commit = lev.huvud()  # the agent's work is already committed (101)
     if commit is None:
         return "B8: bygget ändrade inga filer; inget kvitto."
     sha, files = commit
+    tester = steg.hamta("tester", {"sha": sha}) if steg else None
+    if tester is None:
+        tester = lev.run_tests()
+        if steg and tester.get("ok"):
+            steg.spara("tester", {"sha": sha}, tester)
     # ADR-002: a skipped test is never a delivered one.
     nya = lev.nya_hoppningar(sha) if hasattr(lev, "nya_hoppningar") else []
     if nya:
         tester = {**tester, "ok": False, "nya_hoppningar": nya,
                   "fel": f"bygget lade till {len(nya)} rader som hoppar över tester eller väntar sig fel",
                   "fel_tester": (tester.get("fel_tester") or []) + nya[:10]}
+    if steg:
+        steg.kontrollera_avbrott()
     key = f"b8-push:{task_id}:{sha}"
     state = (client.rpc("zeus_sidoeffekt_borja", {
         "p_nyckel": key, "p_task_id": task_id, "p_typ": "b8_push"}).execute()).data or {}
@@ -901,6 +931,14 @@ def make_granskare(client, task, vaxel, typ):
     charged to the same task, with no tools at all. The database reads the
     reviewer's provider from växeln's log and saves the verdict."""
     def granskare(lev, sha, filer, tester, mapp=None):
+        # 101: a review of the same commit is never bought twice.
+        try:
+            redan = (client.rpc("zeus_granskning_for", {"p_task": task["id"], "p_commit": sha}).execute()).data
+        except Exception as e:
+            print(f"[warn] en tidigare granskning kunde inte läsas: {e}")
+            redan = None
+        if isinstance(redan, dict) and redan.get("granskning_id"):
+            return redan
         modell = copy.copy(vaxel)
         modell.messages = modell
         modell.klass = "granska"
@@ -940,13 +978,13 @@ def publicera_projekt(task_id):
         return {"fel": f"publicera gick inte att nå: {e}"}
 
 
-def leverera_projekt(client, task_id, lev, granskare=None):
+def leverera_projekt(client, task_id, lev, granskare=None, steg=None):
     """Leveransen, och för ett komponentuppdrag (097) kandidatens utfall:
     integrerad med commit när allt gick igenom, annars blockerad med orsak."""
     if not getattr(lev, "komponent", False):
-        return _leverera_projekt(client, task_id, lev, granskare)
+        return _leverera_projekt(client, task_id, lev, granskare, steg)
     try:
-        rad = _leverera_projekt(client, task_id, lev, granskare)
+        rad = _leverera_projekt(client, task_id, lev, granskare, steg)
     except Exception as e:
         _komponent_utfall(client, task_id, False, f"leveransen avbröts: {str(e)[:300]}", None)
         raise
@@ -963,7 +1001,7 @@ def _komponent_utfall(client, task_id, ok, rad, commit):
         print(f"[warn] komponentens utfall kunde inte sparas: {e}")
 
 
-def _leverera_projekt(client, task_id, lev, granskare=None):
+def _leverera_projekt(client, task_id, lev, granskare=None, steg=None):
     """Steg 2: kontroll, röktest, commit av projektets mapp, oberoende granskning (085),
     Vercel och push till main (publicering inom mandatet), sedan kvitto."""
     kontroll = lev.kontroll()
@@ -977,6 +1015,8 @@ def _leverera_projekt(client, task_id, lev, granskare=None):
     if not rok["ok"]:
         return "Projekt: publicerades inte. Röktestet: " + "; ".join(rok["fel"][:10])
     commit = lev.commit()
+    if hasattr(lev, "huvud"):
+        commit = lev.huvud() or commit  # agentens arbete och besöksräknaren (101)
     if commit is None:
         return "Projekt: inga ändringar i mappen; inget publicerades."
     _sha, files = commit
@@ -993,6 +1033,10 @@ def _leverera_projekt(client, task_id, lev, granskare=None):
             if gr.get("projekt_pausat"):
                 rad += f" Projektet är pausat efter {gr.get('underkanda_i_rad')} underkända granskningar i rad."
             return rad
+    if steg:
+        steg.kontrollera_avbrott()
+    # Anropas även vid en omstart: databasen prövar mandatet och granskningen
+    # igen, och ett Vercel-projekt som redan finns skapas inte på nytt.
     pub = publicera_projekt(task_id)
     if "svarade 403" in str(pub.get("fel", "")):
         # En spärr i databasen (mandat eller granskning): ingenting pushas.
@@ -1124,7 +1168,7 @@ def make_projekt_ops(client, task_id, lev=None):
             "projekt_komponent_hamta": idempotent(client, task_id, "projekt_komponent_hamta", projekt_komponent_hamta),
             "projekt_komponent_blockera": idempotent(client, task_id, "projekt_komponent_blockera", projekt_komponent_blockera),
             "projekt_klar": idempotent(client, task_id, "projekt_klar", projekt_klar),
-            "projekt_saljlank": idempotent(client, task_id, "projekt_saljlank", projekt_saljlank),
+            "projekt_saljlank": idempotent(client, task_id, "projekt_saljlank", projekt_saljlank, per_uppdrag=True),
             "projekt_annons": idempotent(client, task_id, "projekt_annons", projekt_annons)}
 
 
@@ -1670,12 +1714,14 @@ def side_effect_key(task_id, name, args):
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def idempotent(client, task_id, name, fn):
+def idempotent(client, task_id, name, fn, per_uppdrag=False):
     """Spec 0.7: varje sidoeffekt har en idempotensnyckel och utförs bara en
     gång, även när uppdraget körs igen efter ett fel. Nyckeln registreras i
-    databasen (zeus_sidoeffekter) innan sidoeffekten utförs."""
+    databasen (zeus_sidoeffekter) innan sidoeffekten utförs. per_uppdrag:
+    en gång per uppdrag oavsett argument (101: en betallänk per uppdrag, även
+    när agenten körs om efter ett avbrott och väljer ett annat namn eller pris)."""
     def run(args):
-        key = side_effect_key(task_id, name, args)
+        key = side_effect_key(task_id, name, {} if per_uppdrag else args)
         try:
             state = client.rpc("zeus_sidoeffekt_borja", {
                 "p_nyckel": key, "p_task_id": task_id, "p_typ": name,
@@ -1685,8 +1731,10 @@ def idempotent(client, task_id, name, fn):
                     "message": f"Kunde inte registrera steget, inget utfördes: {e}"}
         if not state.get("forsta"):
             if state.get("status") == "klar":
-                earlier = (state.get("resultat") or {}).get("message", "")
-                return {"success": True, "redan_utfort": True,
+                tidigare = state.get("resultat") if isinstance(state.get("resultat"), dict) else {}
+                earlier = tidigare.get("message", "")
+                return {**{k: v for k, v in tidigare.items() if k not in ("success", "message")},
+                        "success": True, "redan_utfort": True,
                         "message": ("Redan utfört i ett tidigare försök av det här "
                                     "uppdraget, görs inte igen. " + earlier).strip()}
             return {"success": False,
@@ -2226,9 +2274,20 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         )
 
     import contextlib  # local: cloud/test_runtime.py runs run_task in its own scope
+    # 101: a build or project task resumes from its last verified step.
+    steg = make_stegkontroll(client, worker_id, task_id) if lev else None
+    agent_in = {"goal": goal, "ratt_av": task.get("ratt_av"), "projekt_typ": task.get("projekt_typ")}
+    resumed = None
     try:
+        if steg:
+            cp = steg.hamta("agent", agent_in)
+            if cp and lev.atersta(cp.get("sha"), cp.get("base"), cp.get("main")):
+                resumed = cp
+                log_db_event(client, "task_resumed_from_step", {"steg": "agent", "commit": cp["sha"]},
+                             task_id=task_id, worker_id=worker_id)
+                print(f"  Återupptas från ett verifierat steg: agentens arbete ({cp['sha'][:12]}).")
         with (lev.inside() if lev else contextlib.nullcontext()):
-            outcome = (runner or agent.run_agent)(
+            outcome = {"status": "completed", "summary": resumed.get("summary")} if resumed else (runner or agent.run_agent)(
                 goal,
                 approval_handler=make_approval_handler(
                     client, worker_id, task_id, timeout_seconds,
@@ -2258,13 +2317,15 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         }
         final_status = status_map.get(outcome["status"], "failed")
         summary = outcome.get("summary")
+        if steg and not resumed and final_status == "completed":
+            spara_agentsteg(steg, lev, agent_in, summary)
         if lev and final_status == "completed":
             ar_projekt = isinstance(lev, projekt.ProjektLeverans)
             leverera = leverera_projekt if ar_projekt else leverera_bygge
             granskare = (make_granskare(client, task, vaxel, "projekt" if ar_projekt else "bygge")
                          if vaxel is not None else None)
             summary = ((summary or "").rstrip() + "\n\n"
-                       + leverera(client, task_id, lev, granskare=granskare)).strip()
+                       + leverera(client, task_id, lev, granskare=granskare, steg=steg)).strip()
 
         set_task_status(client, task_id, {
             "status": final_status,
