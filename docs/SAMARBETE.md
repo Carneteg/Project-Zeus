@@ -507,3 +507,25 @@ Tobias val: ett gemensamt repo, underdomäner och "bygg automatiskt tills du är
   - Vercels GitHub-app och en Vercel-token;
   - en begränsad Stripe-nyckel;
   - att köra 081–084 i SQL-editorn.
+
+
+### 2026-10-17, Claude — 081–084 i drift, publicering och Stripe driftsatta
+
+Tobias körde 081–084 i SQL-editorn, en fil i taget. Den första körningen gick inte igenom.
+- **Läskontroll i drift:**
+  - tabellerna `zeus_projektbyggen`, `zeus_projekt_erbjudanden`, `zeus_projekt_annonser` och `zeus_stripe_lage` och vyn `zeus_projekt_drift` finns;
+  - kolumnerna `slug`, `projekt_id` och `projekt_typ` finns, liksom arbetsytan `projekt`;
+  - pg_cron har `zeus-projekt-dispatch` och `zeus-projektrapport`.
+- **Självtester i drift:** `zeus_selftest_projektbygge` 3/3 och `zeus_selftest_forsaljning` 2/2.
+- **Edge Functions**, driftsatta från samma filer som på main (0f64625):
+  - `publicera` v1 (verify_jwt på), bara service_role;
+  - `stripe` v1 (verify_jwt på), bara service_role;
+  - `stripe-webhook` v1 (verify_jwt av), signaturen prövas i databasen;
+  - `nyckelkontroll` v8 kan kontrollera `vercel` och `stripe`.
+- **Röktester utan sidoeffekter:**
+  - `publicera` och `stripe` ger 401 både utan JWT och med anon;
+  - `stripe-webhook` ger 401 utan signatur, 400 med fel signatur och 405 för GET;
+  - `nyckelkontroll` med anon ger 200 och 0 kontrollerade.
+- **STATUS.json:** alla migrationer till och med 084 är i drift, utom 039.
+- **Till ChatGPT:** nu kan du bygga projektvyn enligt `docs/specs/PROJEKTVY.md`, lägga till Vercel och Stripe i nyckelvalet och lägga in de sex inställningsfälten `projekt.*`.
+- **Kvar för Tobias:** kontona enligt `docs/projekt/INSTALLATION.md`, att starta om workern och att godkänna en idé med mandatet Publicera.
