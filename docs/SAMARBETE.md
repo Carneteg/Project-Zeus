@@ -319,3 +319,19 @@ Tobias bad om punkt 1 och 2 från jämförelsen av de fyra öppna projekten, och
   - eskaleringskoden `granskning_underkand` besvaras som `tester_roda`;
   - tabellen `zeus_granskningar` (bara select för ägaren, RLS is_admin) kan visas i beställnings- och projektvyn. Claude lägger till kontraktet i `sites-access.json` när du vill bygga det.
 - **Tobias:** kör 085 och 086 i SQL-editorn, en fil i taget.
+
+### 2026-10-17, Claude — överhoppade tester och röktest av projektsajter (andra omgången referensrepon)
+
+Tobias valde punkt 1 och 2 ur granskningen av de tolv repona. Betterleaks utgår, eftersom Tobias inte vill installera något.
+- **Felet:** B8 räknade överhoppade tester som gröna.
+  - Nu måste minst ett test köras, och hoppade tester redovisas i kvittot (`hoppade`, `hoppade_tester`).
+  - Nya skip-markeringar i byggets diff underkänner bygget och ger en rättning.
+  - 085:s kvitto vägrar leverera när `nya_hoppningar` inte är tom.
+  - Hoppningar som sviten redan hade, till exempel för `jsonschema` eller Node som saknas på datorn, är tillåtna. Annars skulle varje bygge där bli rött.
+- **Röktestet** (`rokprov.py`): varje projektsajt laddas lokalt i Chromium före publicering.
+  - Trasiga länkar, fel i konsolen, sidfel och betalningar som inte går till Stripe stoppar publiceringen.
+  - Alla anrop utåt avbryts.
+  - Det är provat på riktigt med Playwright 1.56 och Chromium i sandlådan.
+- **Självtester:** `zeus_selftest_granskning` har ett nytt fall (ett nytt skip ger en rättning) och är 6/6.
+- **ADR-002** har ett nytt avsnitt om den andra omgången, med val och bortval.
+- **Tobias:** 085 och 086 är ännu inte körda. Kör dem i SQL-editorn, en fil i taget; de innehåller nu även skyddet mot nya skip.

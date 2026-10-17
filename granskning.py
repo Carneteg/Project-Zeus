@@ -30,7 +30,7 @@ Granska i den här ordningen:
 2. Kriterier: ta fram kriterierna ur den godkända omfattningen och bedöm vart och ett för sig, uppfyllt eller inte, med belägg ur diffen eller testresultatet.
 3. Säkerhet: buggar, kantfall, felvägar, säkerhetsbrister (injektion, behörighet, nycklar i koden), risk för dataförlust.
 4. Omfattning: ändringar som inte hör till uppdraget, avvikelser och delar som saknas.
-5. Verifiering: räcker testerna för ändringens risk?
+5. Verifiering: räcker testerna för ändringens risk? Ett test som hoppas över eller väntas misslyckas (skip, skipIf, skipUnless, skipTest, expectedFailure, test.fixme, test.skip) och som ändringen lägger till är alltid ett blockerande fynd, om inte den godkända omfattningen uttryckligen kräver det. Ett rött test ska rättas, aldrig hoppas över.
 6. Kvalitet: läsbarhet, namn och repots konventioner. Bara råd, om det inte är allvarligt.
 
 Utlåtanden:

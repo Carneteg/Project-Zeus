@@ -92,6 +92,7 @@ import desktop_agent_v1_2 as agent
 import granskning
 import leverans
 import projekt
+import rokprov
 import scb
 from safety_v2 import get_write_allowlist
 
@@ -344,6 +345,8 @@ BYGG_TESTRAD = ("\n\nKör inte hela testsviten själv; workern kör den efter di
 PROJEKT_RAD = ("\n\nSkriv bara i projektets mapp (se projekt_lage) med write_file: en statisk sajt "
                "med index.html, egen CSS och bilder som SVG. Inga nycklar, inga externa skript utom "
                "betallänken från projekt_saljlank. Hitta inte på kunder, omdömen eller siffror. "
+               "Workern röktestar sajten i en webbläsare innan den publiceras: inga trasiga länkar, "
+               "inga fel i konsolen, inga externa skript och köpknappen går till Stripe. "
                "Workern kontrollerar, publicerar och pushar när du är klar.")
 
 
@@ -822,6 +825,12 @@ def leverera_bygge(client, task_id, lev, granskare=None):
     if commit is None:
         return "B8: bygget ändrade inga filer; inget kvitto."
     sha, files = commit
+    # ADR-002: a skipped test is never a delivered one.
+    nya = lev.nya_hoppningar(sha) if hasattr(lev, "nya_hoppningar") else []
+    if nya:
+        tester = {**tester, "ok": False, "nya_hoppningar": nya,
+                  "fel": f"bygget lade till {len(nya)} rader som hoppar över tester eller väntar sig fel",
+                  "fel_tester": (tester.get("fel_tester") or []) + nya[:10]}
     key = f"b8-push:{task_id}:{sha}"
     state = (client.rpc("zeus_sidoeffekt_borja", {
         "p_nyckel": key, "p_task_id": task_id, "p_typ": "b8_push"}).execute()).data or {}
@@ -907,11 +916,15 @@ def publicera_projekt(task_id):
 
 
 def leverera_projekt(client, task_id, lev, granskare=None):
-    """Steg 2: kontroll, commit av projektets mapp, oberoende granskning (085),
+    """Steg 2: kontroll, röktest, commit av projektets mapp, oberoende granskning (085),
     Vercel och push till main (publicering inom mandatet), sedan kvitto."""
     kontroll = lev.kontroll()
     if not kontroll["ok"]:
         return "Projekt: publicerades inte. " + "; ".join(kontroll["fel"])
+    # ADR-002: sajten laddas lokalt i en webbläsare innan något publiceras.
+    rok = rokprov.kontrollera(lev.mapp)
+    if not rok["ok"]:
+        return "Projekt: publicerades inte. Röktestet: " + "; ".join(rok["fel"][:10])
     commit = lev.commit()
     if commit is None:
         return "Projekt: inga ändringar i mappen; inget publicerades."

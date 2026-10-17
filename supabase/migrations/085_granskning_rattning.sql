@@ -12,7 +12,8 @@
 --                            att den skiljer sig från byggarens. Ändras aldrig.
 --   agent_tasks.ratt_av      en rättning bygger vidare på ett tidigare byggs
 --                            gren, inom samma godkännande och budget.
---   zeus_leverans_kvittera   levererad kräver gröna tester och en godkänd
+--   zeus_leverans_kvittera   levererad kräver gröna tester (inga nya skip:
+--                            p_tester.nya_hoppningar) och en godkänd
 --                            granskning. Annars en rättning (högst
 --                            bygge.max_rattningar per godkännande), och när
 --                            de är slut eller granskaren avslår: eskalering.
@@ -265,7 +266,10 @@ declare
   v_ratt uuid;
   v_gr zeus_granskningar;
   v_krav boolean := coalesce((zeus_installning('granskning.bygge') #>> '{}')::boolean, true);
-  v_gron boolean := coalesce((p_tester ->> 'ok')::boolean, false);
+  -- Ett test som bygget satt att hoppas över är aldrig grönt (ADR-002).
+  v_gron boolean := coalesce((p_tester ->> 'ok')::boolean, false)
+                    and coalesce(jsonb_array_length(case when jsonb_typeof(p_tester -> 'nya_hoppningar') = 'array'
+                                                         then p_tester -> 'nya_hoppningar' end), 0) = 0;
   v_lev boolean;
   v_vad text;
   v_kod text;
@@ -310,7 +314,11 @@ begin
   else
     if not v_gron then
       v_kod := 'tester_roda';
-      v_vad := 'Testerna är röda (' || coalesce(p_tester ->> 'misslyckade', '?') || ' fel). Felande tester: '
+      v_vad := case when jsonb_typeof(p_tester -> 'nya_hoppningar') = 'array' and jsonb_array_length(p_tester -> 'nya_hoppningar') > 0
+                    then E'Bygget lade till rader som hoppar över tester eller väntar sig fel. Ta bort dem och rätta felet i stället:\n'
+                         || (select string_agg('- ' || x, E'\n') from jsonb_array_elements_text(p_tester -> 'nya_hoppningar') x) || E'\n'
+                    else '' end
+               || 'Testerna är röda (' || coalesce(p_tester ->> 'misslyckade', '?') || ' fel). Felande tester: '
                || coalesce((select string_agg(x, ', ') from jsonb_array_elements_text(coalesce(p_tester -> 'fel_tester', '[]')) x), 'namn saknas')
                || E'\nUtdrag:\n' || coalesce((select string_agg(x, E'\n') from jsonb_array_elements_text(coalesce(p_tester -> 'utdrag', '[]')) x), '');
       v_fraga := 'Testerna är röda på ' || p_branch || ' (' || left(p_commit_sha, 12) || ') och rättningarna är slut. Fortsätt med ett nytt bygge, eller stoppa?';

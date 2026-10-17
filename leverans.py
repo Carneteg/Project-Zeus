@@ -27,7 +27,8 @@ import sokvagar
 BRANCH_PREFIX = "zeus/b-"
 GIT_TIMEOUT_S = 180
 TEST_TIMEOUT_S = 900
-TEST_COMMAND = ("-m", "unittest", "discover", "-s", "tests")
+# -v: the names of skipped tests are only printed in verbose mode.
+TEST_COMMAND = ("-m", "unittest", "discover", "-v", "-s", "tests")
 AUTHOR_NAME = "Zeus worker"
 AUTHOR_EMAIL = "zeus-worker@noreply.invalid"
 MAX_DIFF_CHARS = 60_000
@@ -55,6 +56,34 @@ def parse_failures(output, limit=20):
 def tail(output, lines=40):
     """The last lines of a test run, without credentials in URLs."""
     return [_CREDENTIAL_URL.sub(r"\1***@", r)[:300] for r in output.splitlines()[-lines:]]
+
+
+_SKIPPED_TEST = re.compile(r"^(\w+) \(([^)]+)\)(?:\n[^\n]*?)? \.\.\. skipped", re.M)
+
+
+_SKIP_MARK = re.compile(
+    r"(@(unittest\.)?skip(If|Unless)?\b|\.skipTest\(|\bSkipTest\b|@(unittest\.)?expectedFailure\b"
+    r"|pytest\.mark\.(skip|skipif|xfail)\b|\bpytest\.(skip|xfail)\(|\btest\.(fixme|skip)\("
+    r"|\b(it|test|describe)\.(skip|only)\(|\bx(it|describe)\()")
+
+
+def parse_hoppade(output):
+    """(skipped, expected failures, unexpected successes) from unittest's
+    summary line. A skipped test is never a delivered one (ADR-002)."""
+    def n(label):
+        m = re.search(label + r"=(\d+)", output)
+        return int(m.group(1)) if m else 0
+    return n("skipped"), n("expected failures"), n("unexpected successes")
+
+
+def parse_skipped(output, limit=20):
+    """The ids of skipped tests from verbose output, at most limit."""
+    names = []
+    for short, full in _SKIPPED_TEST.findall(output):
+        name = full or short
+        if name not in names:
+            names.append(name)
+    return names[:limit]
 
 
 def parse_unittest(output):
@@ -154,9 +183,19 @@ class Leverans:
                     "fel": f"tidsgränsen {TEST_TIMEOUT_S} s"}
         output = (res.stdout or "") + "\n" + (res.stderr or "")
         ran, failed = parse_unittest(output)
-        ok = res.returncode == 0 and ran > 0
-        result = {"ok": ok, "kommando": shown, "antal": ran, "misslyckade": failed}
+        hoppade, forvantade, ovantade = parse_hoppade(output)
+        failed += ovantade
+        # At least one test must really run. Skips that the suite already had
+        # (a missing optional tool on the PC) are reported; new ones are
+        # refused by nya_hoppningar() on the build's diff (ADR-002).
+        ok = res.returncode == 0 and ran - hoppade > 0 and ovantade == 0
+        result = {"ok": ok, "kommando": shown, "antal": ran, "misslyckade": failed,
+                  "hoppade": hoppade, "forvantade_fel": forvantade}
+        if hoppade:
+            result["hoppade_tester"] = parse_skipped(output)
         if not ok:
+            if ran and ran - hoppade <= 0:
+                result["fel"] = "alla tester hoppades över; inget test kördes"
             # Which tests, so a red receipt can be acted on without the PC.
             result["fel_tester"] = parse_failures(output)
             result["utdrag"] = tail(output)
@@ -182,6 +221,24 @@ class Leverans:
             args += ["--", mapp]
         text = self.git(*args)
         return (text[:limit], len(text) > limit)
+
+    def nya_hoppningar(self, sha, limit=20):
+        """Lines the build added that skip a test or mark it as an expected
+        failure ("fil:rad: text"). A build may never turn a red test into a
+        skipped one (Playwright's healer does exactly that with test.fixme)."""
+        start = self.git("merge-base", self.main or self.base, sha)
+        hits, fil, rad = [], None, 0
+        for line in self.git("diff", "--no-color", "--no-ext-diff", "-U0", start, sha).splitlines():
+            if line.startswith("+++ "):
+                fil = line[6:] if line.startswith("+++ b/") else None
+            elif line.startswith("@@"):
+                m = re.search(r"\+(\d+)", line)
+                rad = int(m.group(1)) if m else 0
+            elif line.startswith("+") and fil:
+                if _SKIP_MARK.search(line[1:]):
+                    hits.append(f"{fil}:{rad}: {line[1:].strip()[:120]}")
+                rad += 1
+        return hits[:limit]
 
     def push(self):
         """Only this task's own branch; the refspec never names main."""

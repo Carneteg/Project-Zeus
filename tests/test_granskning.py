@@ -166,6 +166,7 @@ class RecordingDB(FakeDB):
 class FakeLev:
     branch = "zeus/b-8e8e8e8e"
     slug = "frisor"
+    mapp = Path("frisor")
 
     def __init__(self, tester=None, kontroll=True):
         self.tester, self.ok = tester, kontroll
@@ -242,6 +243,13 @@ class Byggvagen(unittest.TestCase):
         self.assertEqual((vaxel.klass, vaxel.calls, vaxel.total_sek), ("research", 5, 1.75))
         name, args = [c for c in db.calls if c[0] == "zeus_granskning_spara"][0]
         self.assertEqual((args["p_task"], args["p_commit"], args["p_utlatande"]), (TASK, "a" * 40, "godkann"))
+
+    def setUp(self):
+        self._rok = worker.rokprov.kontrollera
+        worker.rokprov.kontrollera = lambda mapp: {"ok": True, "fel": []}
+
+    def tearDown(self):
+        worker.rokprov.kontrollera = self._rok
 
     def test_a_project_is_not_published_without_an_approved_review(self):
         db, lev = RecordingDB(), FakeLev()

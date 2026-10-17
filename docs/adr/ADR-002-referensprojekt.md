@@ -86,3 +86,35 @@ Sammanslagning till main är fortfarande Tobias klick.
   - registret i minnet som stänger "första aktiva sandlåda";
   - pushar till main på tomma repon.
 - Egna pull requests. Zeus pushar bara grenar, och det skulle kräva ett nytt mandat.
+
+## Andra omgången (2026-10-17): tolv repon till
+
+Hämtade med `git clone --depth 1` (filer över 1 MB utelämnade). Inget installerades eller kördes.
+
+| Repo | Commit | Licens | Utfall |
+|---|---|---|---|
+| microsoft/playwright | `b335271` | Apache-2.0 | **Byggt:** röktest av projektsajter med den Python-Playwright som redan finns (`rokprov.py`). Lärdomen från healern blev en regel: ett test som hoppas över är aldrig en leverans. |
+| microsoft/markitdown | `4cc9fa1` | MIT | Förslag: ett beroende i minimal form (pdf, docx, xlsx; inga konverterare som använder nätet). Kräver eget storlekstak och nej till zip. |
+| betterleaks/betterleaks | `c613797` | MIT | **Bortvalt av Tobias:** ingen installation. `projekt.SECRET` gäller som förut. |
+| louislam/uptime-kuma | `b092505` | MIT | Förslag: en egen hälsokontroll (Edge Function och pg_cron), med logiken för statuskoder, nyckelord och lägena uppe, väntande och nere. |
+| dagger/container-use | `2e43e62` | Apache-2.0 | Verktygslistan som checklista för sandlådegränssnittet. Inget mer. |
+| e2b-dev/E2B | `62a17df` | Apache-2.0 | API:ets form för ett Python-protokoll för sandlådan. Tjänsten väljs bort. |
+| nextjs/saas-starter | `6e33e58` | MIT | Inte som mall, eftersom nycklarna skulle ligga i varje produkt. Prissida, prenumerationer och kundportal blir förslag för Zeus egna Stripe-funktioner. |
+| promptfoo/promptfoo | `7901170` | MIT | Förslag: utvärdering i CI som spelar upp sparade svar, med ny inspelning via Växeln. Växelns nyckel läggs aldrig i GitHub. |
+| langchain-ai/deepagents | `0c99fd0` | MIT | Förslag: en todo-lista och ett `delegate`-verktyg som mönster. Inte biblioteket. |
+| unclecode/crawl4ai | `94b6788` | Apache-2.0 med krav på namngivning | **Bortvalt:** tillägget kräver namngivning vid all offentlig användning, och repot innehåller en kopia av html2text, vars original är GPL. |
+| triggerdotdev/trigger.dev | `252624c` | Apache-2.0, `packages/*` MIT | Förslag: begreppen waitpoint, nyckel-TTL och samtidighetsnyckel, byggda i Supabase. Inte plattformen. |
+| langfuse/langfuse | `e3a2bee` | MIT, ee-katalogerna undantagna | Förslag: tabeller för spans, scores och promptversioner i Supabase. Ingen egen drift. |
+
+**Byggt i den här omgången:**
+- **Överhoppade tester** (`leverans.py`):
+  - minst ett test måste köras;
+  - hoppade tester redovisas i kvittot;
+  - **nya** skip-markeringar i byggets diff (`@unittest.skip`, `skipTest`, `expectedFailure`, `test.fixme`, `it.skip` och liknande) underkänner bygget och ger en rättning.
+- **Miljöberoende hoppningar** som redan finns i sviten är tillåtna. Det gäller till exempel `jsonschema` eller Node som saknas på datorn; utan det undantaget skulle varje bygge på datorn bli rött.
+- **Databasen:** kvittot i 085 kräver att `p_tester.nya_hoppningar` är tom, och granskaren behandlar nya skip som blockerande fynd.
+- **Röktestet** (`rokprov.py`):
+  - En statisk kontroll av länkar, mappgränsen, titeln och att betalningar bara går till Stripe.
+  - En kontroll i Chromium på 127.0.0.1: fel i konsolen, sidfel och lokala filer som saknas räknas, och alla anrop utåt avbryts.
+  - Utan webbläsare blir svaret nej.
+  - Röktestet körs i `leverera_projekt` före commit, granskning och push.
