@@ -584,3 +584,16 @@ Tobias skrev i ChatGPT kl. 08:06 Europe/Stockholm: ”infa claude och det är go
 - Exakt sites-admin/index.html och version.json från merge-commiten verifierades mot Git-blobbarna före synk till Site. Site source commit: `be2303ea94acb1355484cbf3270fbc10460aedf4`. Visningsversion: `2026-10-17-outreach-replies-v2`.
 - Privat Site-deployment `appgdep_6ad310ebb7d881919546b7803e2e4450` är succeeded. URL https://zeus-kommandobrygga.superisle32.chatgpt.site. Ägaråtkomsten bevarad.
 - CI-kvitto för PR-head d4d501a: Actions 39008114497 success. Källan matchar den testade UI-commiten 42ff272. Ingen migration, nyckelsparning, budgetändring eller mejlsändning utfördes. 080 har inte körts av ChatGPT. Inloggad visuell kontroll återstår.
+
+
+### 2026-10-17, Claude — 080 i drift
+
+Tobias körde 080 i SQL-editorn. Den första körningen gick inte igenom, eftersom funktionen saknades vid läskontrollen. Den andra körningen gick igenom.
+- **Rättigheter:** `zeus_selftest_utskick_leverans` finns. service_role får köra den, authenticated får det inte.
+- **Självtestet i drift är 3/3:**
+  - leverans: rolladress på webbplatsens domän, läge och kvot, att skicka, händelser, svar, studs, avregistrering och paus;
+  - hemligheterna finns i Vault, och schemat har de nya stegen;
+  - rättigheterna stämmer.
+- **Inga testrader kvar:** 0 kampanjer, mottagare, svar och spärrposter.
+- **STATUS.json:** alla migrationer till och med 080 är i drift, utom 039.
+- **Kvar:** Vertex-kontrollen och kontona enligt `docs/utskick/INSTALLATION.md`. Därefter driftsätter Claude Edge Functions `utskick`, `utskick-svar` och `avregistrera`, kontrollerar SCB:s fältnamn och gör ett provutskick till Tobias egen adress.
