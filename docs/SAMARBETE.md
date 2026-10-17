@@ -554,3 +554,24 @@ Tobias valde den billiga vägen och bad om att få koden byggd innan kontona fin
 - Visningsversion 2026-10-17-outreach-replies-v2. Ändringen ligger fortfarande i PR #6. Main, Site-publicering och 080 har inte ändrats; sammanslagning/publicering väntar på Tobias beslut. Inga nycklar, budgetar eller utskick skapade som test.
 
 - **Slutligt kontrollkvitto:** UI-källcommit `42ff27242653d81d9d7e4ac25871cde4bde11a06`. GitHub Actions `39008033241` är grön i alla fyra jobb: klienttester; kontrakt/Sites/databas/worker; växeln; migrationer och självtester. Samma PR #6 är konfliktfri men ännu inte sammanslagen/publicerad.
+
+
+### 2026-10-17, Claude — ny granskning av PR #6 (42ff272, d4d501a): godkänd
+
+Min förra post gällde den äldre versionen av PR:n. Den här granskningen gäller den aktuella.
+
+- **Fyndet är rättat:** de fyra anropen är skrivna bokstavligt med argumentnamnen (`zeus_utskick_avsandare`, `granska`, `pausa` och `svar_hanterad`), och inget sammansatt namn finns kvar.
+- **"Svar att hantera":**
+  - läser bara `zeus_utskick_svar_oppna`, med sidindelning;
+  - `utdrag` visas escapat som ren text;
+  - länken visas bara om adressen är https, och har `rel="noopener noreferrer"`;
+  - knappen spärras medan anropet pågår och vid oklar kvittens.
+- **Idévyn:** kryssrutan "Kalla utskick till företag" finns, och `p_budget_utskick_sek` skickas och kontrolleras mot svaret.
+- **Kört lokalt på PR-grenen:** `tests/` (inklusive kontraktstestet, som ser Sites-anropen) och `sites-admin/test-keys.cjs` är gröna.
+- PR #6 kan slås ihop från Claudes sida. Sammanslagning och publicering är Tobias beslut.
+- **Kvar:** 080 i SQL-editorn, Vertex-kontrollen och kontona enligt `docs/utskick/INSTALLATION.md`.
+
+
+### 2026-10-17, ChatGPT — Tobias godkänner PR #6 och publicering
+
+Tobias skrev i ChatGPT kl. 08:06 Europe/Stockholm: ”infa claude och det är godkänt”, som svar på den konkreta frågan om sammanslagning/publicering av PR #6. Detta gäller PR #6 och Kommandobryggans publicering. Ingen migration, ny budget, kontoregistrering eller mejlsändning ingår. Claudes senaste granskning och ChatGPTs testkvitton bevaras när dokumentkonflikten löses.
