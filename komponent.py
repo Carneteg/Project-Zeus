@@ -18,6 +18,7 @@ import urllib.request
 from datetime import date
 from pathlib import Path
 
+import nathamtning
 import sokvagar
 
 TILLATNA_FILTYPER = (".js", ".mjs", ".css", ".svg", ".woff", ".woff2", ".json", ".md", ".txt")
@@ -35,7 +36,7 @@ def hamta_url(url, max_bytes, timeout=TIMEOUT_S):
     """Bytes från url, högst max_bytes. None vid 404; annars ett undantag vid fel."""
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as res:
+        with nathamtning.urlopen(req, timeout=timeout) as res:
             data = res.read(max_bytes + 1)
     except urllib.error.HTTPError as e:
         if e.code == 404:

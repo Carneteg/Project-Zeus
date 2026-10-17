@@ -20,9 +20,13 @@ answers to a human.
 
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlsplit
+import hashlib
+import ipaddress
 import json
 import os
 import re
+import socket
 
 
 # Anchored to this file, not the working directory: a build (B8) runs the
@@ -186,15 +190,32 @@ INPUT_ACTIONS = {
 #              chaining/metacharacters (runs directly)
 #   RED      - everything else (requires the owner's approval in the admin)
 #
-# The allowlist is read from the SHELL_ALLOWLIST env var (comma-separated
-# command prefixes) so the owner can widen it without code changes. These
-# are the safe read-only defaults if the env var is unset.
-DEFAULT_SHELL_ALLOWLIST = (
-    "git status", "git log", "git diff", "git branch", "git remote",
-    "ls", "dir", "pwd", "cd", "whoami", "hostname", "date", "echo",
-    "python --version", "pip --version", "pip list",
-    "node --version", "npm --version", "npm ls",
+# Exact commands, not prefixes (2026-10-17, ChatGPT's review: "git branch -D x",
+# "git remote remove origin" and "lsanything" were GREEN by prefix). Each entry
+# is (command words, allowed flags, how many other arguments). Only reads are
+# here; anything that changes something needs the owner.
+#
+# SHELL_ALLOWLIST in .env (comma-separated) adds exact commands; an entry that
+# ends with " *" also allows any further arguments ("pytest *"). Variables,
+# quotes, chaining and redirection are never GREEN, whatever the list says.
+_GIT_LOG_FLAGS = frozenset({"--oneline", "--stat", "--graph", "--decorate", "--all", "--name-only",
+                            "--name-status", "--no-color", "--reverse", "-p", "--patch", "--shortstat"})
+SHELL_GREEN = (
+    (("git", "status"), frozenset({"--short", "-s", "--porcelain", "-b", "--branch"}), 0),
+    (("git", "log"), _GIT_LOG_FLAGS, 3),
+    (("git", "diff"), frozenset({"--stat", "--name-only", "--name-status", "--cached", "--staged",
+                                 "--no-color", "--shortstat"}), 3),
+    (("git", "branch"), frozenset({"-a", "--all", "-r", "-v", "-vv", "--list", "--show-current"}), 0),
+    (("git", "remote"), frozenset({"-v", "--verbose"}), 0),
+    (("ls",), frozenset({"-l", "-a", "-la", "-al", "-1", "-lh", "-lah", "-R"}), 3),
+    (("dir",), frozenset({"/w", "/b", "/s", "/a"}), 3),
+    (("pwd",), frozenset(), 0), (("whoami",), frozenset(), 0), (("hostname",), frozenset(), 0),
+    (("date",), frozenset(), 0), (("cd",), frozenset(), 1), (("echo",), frozenset(), 20),
+    (("python", "--version"), frozenset(), 0), (("pip", "--version"), frozenset(), 0), (("pip", "list"), frozenset(), 0),
+    (("node", "--version"), frozenset(), 0), (("npm", "--version"), frozenset(), 0), (("npm", "ls"), frozenset(), 0),
 )
+DEFAULT_SHELL_ALLOWLIST = tuple(" ".join(ord_) for ord_, _, _ in SHELL_GREEN)
+_ANTAL_FLAGGA = re.compile(r"^(-\d{1,4}|--max-count=\d{1,4})$")
 
 # Chaining / redirection / substitution turns an allowlisted prefix into an
 # arbitrary command ("git status && rm -rf x"), so any of these forces RED.
@@ -214,10 +235,47 @@ SHELL_BLOCKED_MARKERS = (
 
 
 def get_shell_allowlist():
+    """The commands that run without approval: the built-in reads plus the
+    owner's exact additions from SHELL_ALLOWLIST."""
     raw = os.environ.get("SHELL_ALLOWLIST", "").strip()
-    if not raw:
-        return DEFAULT_SHELL_ALLOWLIST
-    return tuple(item.strip().lower() for item in raw.split(",") if item.strip())
+    egna = tuple(" ".join(item.lower().split()) for item in raw.split(",") if item.strip())
+    return DEFAULT_SHELL_ALLOWLIST + tuple(e for e in egna if e not in DEFAULT_SHELL_ALLOWLIST)
+
+
+def _shell_gron(command):
+    """True if the command is exactly an allowed read (see SHELL_GREEN) or one
+    of the owner's exact additions. The caller has already refused chaining."""
+    if any(c in command for c in ("$", "%", "'", '"', "~")):
+        return False
+    ord_ = command.lower().split()
+    if not ord_:
+        return False
+    raw = os.environ.get("SHELL_ALLOWLIST", "").strip()
+    for item in (i for i in raw.split(",") if i.strip()):
+        e = item.lower().split()
+        if e[-1:] == ["*"] and len(e) > 1 and ord_[:len(e) - 1] == e[:-1]:
+            return True
+        if ord_ == e:
+            return True
+    for namn, flaggor, max_arg in SHELL_GREEN:
+        if tuple(ord_[:len(namn)]) != namn:
+            continue
+        rest, argument, i = ord_[len(namn):], 0, 0
+        while i < len(rest):
+            t = rest[i]
+            if namn[:1] == ("dir",) and t.startswith("/"):
+                if t not in flaggor:
+                    return False
+            elif t.startswith("-"):
+                if namn == ("git", "log") and t == "-n" and i + 1 < len(rest) and rest[i + 1].isdigit():
+                    i += 1
+                elif not (t in flaggor or (namn == ("git", "log") and _ANTAL_FLAGGA.match(t))):
+                    return False
+            else:
+                argument += 1
+            i += 1
+        return argument <= max_arg
+    return False
 
 
 # ---- File read / write -------------------------------------------------
@@ -237,6 +295,110 @@ def get_write_allowlist():
         for item in raw.split(",")
         if item.strip()
     )
+
+
+# ---- Addresses ---------------------------------------------------------
+# fetch_url reaches public addresses only. The classification checks the URL;
+# nathamtning.py checks the address actually connected to (after DNS and on
+# every redirect), so a public name that resolves to a private address is
+# refused too (DNS rebinding).
+_LOKALA_NAMN = (".localhost", ".local", ".internal", ".lan", ".home.arpa", ".intranet", ".corp")
+
+
+def ip_tillaten(adress):
+    """True only for a global unicast address (IPv4 or IPv6)."""
+    try:
+        ip = ipaddress.ip_address(str(adress).split("%", 1)[0])
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address) and (ip.ipv4_mapped or ip.sixtofour or ip.teredo):
+        inre = ip.ipv4_mapped or ip.sixtofour or (ip.teredo[1] if ip.teredo else None)
+        if inre is None or not ip_tillaten(str(inre)):
+            return False
+    return ip.is_global and not ip.is_multicast and not ip.is_reserved
+
+
+def _ip_ur_varden(varden):
+    """An IP literal in any form a resolver accepts (127.1, 0x7f.1, 2130706433), or None."""
+    try:
+        return ipaddress.ip_address(varden)
+    except ValueError:
+        pass
+    if re.fullmatch(r"[0-9a-fx.]+", varden):
+        try:
+            return ipaddress.ip_address(socket.inet_aton(varden))
+        except OSError:
+            return None
+    return None
+
+
+def url_blockerad(url):
+    """Why fetch_url refuses the URL, or None for a public http(s) address."""
+    url = str(url or "").strip()
+    try:
+        delar = urlsplit(url)
+        varden = (delar.hostname or "").rstrip(".").lower()
+        delar.port  # noqa: B018 - raises on an invalid port
+    except ValueError:
+        return "ogiltig adress"
+    if delar.scheme.lower() not in ("http", "https"):
+        return "bara http(s)-adresser hämtas"
+    if not varden:
+        return "adressen saknar värd"
+    if varden == "localhost" or varden.endswith(_LOKALA_NAMN) or "." not in varden and ":" not in varden \
+            and _ip_ur_varden(varden) is None:
+        return f"{varden} är ett lokalt namn"
+    ip = _ip_ur_varden(varden)
+    if ip is not None and not ip_tillaten(str(ip)):
+        return f"{varden} är en lokal eller privat adress"
+    return None
+
+
+# ---- Masking -------------------------------------------------------------
+# Nothing secret or personal goes to audit.jsonl, the database's events or an
+# approval's description. File contents and form values are reduced to their
+# length and a hash; key-like strings are replaced wherever they appear.
+_HEMLIGA_MONSTER = (
+    re.compile(r"sk-ant-[A-Za-z0-9_-]{10,}"), re.compile(r"\bsk-[A-Za-z0-9_-]{20,}"),
+    re.compile(r"sb_secret_[A-Za-z0-9_-]{10,}"), re.compile(r"\b[rsp]k_(live|test)_[A-Za-z0-9]{8,}"),
+    re.compile(r"\bwhsec_[A-Za-z0-9]{10,}"), re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}"),
+    re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}"), re.compile(r"\bAIza[0-9A-Za-z_-]{20,}"),
+    re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}"), re.compile(r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}"),
+    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)"),
+    re.compile(r"(?i)\bbearer\s+\S+"),
+    re.compile(r"(?i)\b(password|passwd|pwd|lösenord|token|secret|api[_-]?key|apikey|authorization)\s*[=:]\s*\S+"),
+    re.compile(r"\b\d{6}[-+]?\d{4}\b"),  # personnummer
+    re.compile(r"\b(?:\d[ -]?){13,19}\b"),  # kortnummer
+)
+_INNEHALLSFALT = frozenset({"content", "text", "value", "body", "page_excerpt", "stdout", "stderr", "html"})
+
+
+def maskera_text(text):
+    text = str(text)
+    for m in _HEMLIGA_MONSTER:
+        text = m.sub("***", text)
+    return text
+
+
+def maskera(data, _djup=0):
+    """A copy of data that is safe to log: contents and form values become
+    their length and sha256, secrets become ***, long strings are cut."""
+    if _djup > 6:
+        return "…"
+    if isinstance(data, dict):
+        ut = {}
+        for k, v in list(data.items())[:50]:
+            if str(k).lower() in _INNEHALLSFALT and isinstance(v, str):
+                ut[k] = f"<{len(v)} tecken, sha256:{hashlib.sha256(v.encode('utf-8')).hexdigest()[:12]}>"
+            else:
+                ut[k] = maskera(v, _djup + 1)
+        return ut
+    if isinstance(data, (list, tuple)):
+        return [maskera(v, _djup + 1) for v in list(data)[:50]]
+    if isinstance(data, str):
+        t = maskera_text(data)
+        return t if len(t) <= 500 else t[:500] + f"… ({len(t)} tecken)"
+    return data
 
 
 def log_event(event_type, data):
@@ -337,28 +499,15 @@ def classify_action_v2(action, args, context):
                 f"('{meta_hit}') — requires approval."
             )
 
-        allowlist = get_shell_allowlist()
-        stripped = command.strip()
-        if any(stripped.lower().startswith(prefix) for prefix in allowlist):
+        if _shell_gron(command.strip()):
             return (GREEN, "Shell command on the pre-approved allowlist.")
 
         return (RED, "Shell command not on the allowlist — requires approval.")
 
     if action == "fetch_url":
-        url = str((args or {}).get("url") or "").strip().lower()
-        if not url.startswith(("http://", "https://")):
-            return (BLOCKED, "fetch_url only fetches http(s) URLs.")
-        host_part = url.split("://", 1)[1]
-        local_hit = _contains_any(host_part, (
-            "localhost", "127.", "0.0.0.0", "192.168.", "10.",
-            "172.16.", "169.254.", "[::1]",
-        ))
-        if local_hit:
-            return (
-                BLOCKED,
-                "fetch_url never touches local/private addresses "
-                f"(marker: '{local_hit}')."
-            )
+        orsak = url_blockerad(str((args or {}).get("url") or ""))
+        if orsak:
+            return (BLOCKED, f"fetch_url: {orsak}")
         return (GREEN, "Read-only fetch of a public web page.")
 
     if action.startswith("board_"):
@@ -484,9 +633,9 @@ def safety_check_v2(
             "action": action,
             "level": level,
             "reason": reason,
-            "args": args,
-            "context": context,
-            "description": description,
+            "args": maskera(args),
+            "context": maskera({k: (context or {}).get(k) for k in ("browser_url", "browser_title")}),
+            "description": maskera_text(description)[:500],
         }
     )
 
@@ -519,7 +668,7 @@ def safety_check_v2(
             {
                 "action": action,
                 "reason": reason,
-                "description": description,
+                "description": maskera_text(description)[:500],
                 "approved": bool(approved),
             }
         )

@@ -36,7 +36,8 @@ from pathlib import Path
 
 import anthropic
 import browser_controller
-from safety_v2 import safety_check_v2, log_event
+import nathamtning
+from safety_v2 import safety_check_v2, log_event, maskera
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -980,7 +981,8 @@ def execute_tool(name, args, approval_handler):
         args=args,
         context=current_context(),
         approval_handler=handler,
-        description=f"Tool: {name} | Args: {args}"
+        # Masked: file contents and form values as length and hash, secrets as ***.
+        description=f"Tool: {name} | Args: {json.dumps(maskera(args), ensure_ascii=False)}"
     )
 
     if not safety["allowed"]:
@@ -1026,6 +1028,7 @@ def execute_tool(name, args, approval_handler):
                     stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
+                    env=skal_miljo(),
                     creationflags=getattr(
                         subprocess, "CREATE_NEW_PROCESS_GROUP", 0
                     ),
@@ -1066,7 +1069,8 @@ def execute_tool(name, args, approval_handler):
             req = urllib.request.Request(
                 url, headers={"User-Agent": "Mozilla/5.0 (Zeus)"}
             )
-            with urllib.request.urlopen(req, timeout=20) as resp:
+            # Only public addresses, checked after DNS and on every redirect.
+            with nathamtning.urlopen(req, timeout=20) as resp:
                 raw = resp.read(1_500_000)
             text = raw.decode("utf-8", errors="replace")
             # Crude but effective: strip scripts/styles/tags for HTML so the
@@ -1539,6 +1543,24 @@ def _kill_tree(proc):
         pass
 
 
+# The shell gets only what commands need to run, never the worker's keys
+# (SUPABASE_*, STRIPE_*, ANTHROPIC_* and the rest of .env).
+SKAL_MILJO = ("PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "TEMP", "TMP", "TMPDIR",
+              "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA",
+              "PROGRAMFILES", "PROGRAMFILES(X86)", "COMMONPROGRAMFILES", "NUMBER_OF_PROCESSORS",
+              "PROCESSOR_ARCHITECTURE", "OS", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "USER", "USERNAME", "LOGNAME",
+              "SHELL", "PYTHONIOENCODING", "PYTHONUTF8")
+
+
+def skal_miljo(miljo=None):
+    miljo = os.environ if miljo is None else miljo
+    tillatna = {k.upper() for k in SKAL_MILJO}
+    ut = {k: v for k, v in miljo.items() if k.upper() in tillatna}
+    ut["PYTHONDONTWRITEBYTECODE"] = "1"
+    ut["GIT_TERMINAL_PROMPT"] = "0"
+    return ut
+
+
 def run_shell_killable(command, timeout=SHELL_TIMEOUT_S):
     """run_shell that the kill switch can stop: the whole process tree is
     killed when ABORT is set or the timeout passes."""
@@ -1555,6 +1577,7 @@ def run_shell_killable(command, timeout=SHELL_TIMEOUT_S):
             # `pause`, any prompt) would otherwise block the whole agent
             # for the full timeout. With no stdin it fails immediately.
             stdin=subprocess.DEVNULL,
+            env=skal_miljo(),
             **kwargs,
         )
     except Exception as e:
@@ -1753,7 +1776,7 @@ def _run_agent(
         args = call.input if isinstance(call.input, dict) else {}
 
         print("DECISION:", call.name, "ARGS:", args)
-        emit("decision", {"step": step, "action": call.name, "args": args})
+        emit("decision", {"step": step, "action": call.name, "args": maskera(args)})
 
         if call.name == "finish_task":
             verification = verify_completion(
@@ -1855,7 +1878,7 @@ def _run_agent(
             task_state["successful_actions"] += 1
 
         print("RESULT:", json.dumps(result, ensure_ascii=False)[:2000])
-        emit("result", {"step": step, "action": call.name, "result": result})
+        emit("result", {"step": step, "action": call.name, "result": maskera(result)})
 
         history.append({
             "step": step,

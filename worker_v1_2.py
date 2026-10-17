@@ -1853,6 +1853,14 @@ def _installning(client, nyckel, standard):
         return standard
 
 
+def saknad_funktion(fel, namn):
+    """True only when PostgREST says the function does not exist (PGRST202,
+    or Postgres 42883), i.e. the migration is not applied."""
+    text = str(fel)
+    return namn in text and ("PGRST202" in text or "42883" in text or "Could not find the function" in text
+                             or bool(re.search(r"function (public\.)?" + re.escape(namn) + r"\b[^\n]*does not exist", text)))
+
+
 def make_approval_handler(client, worker_id, task_id, timeout_seconds, rot=None):
     """Async approval. 093: the owner's mandate rules are asked first; a rule
     that allows the action answers without a question. 095: a question is
@@ -1884,6 +1892,11 @@ def make_approval_handler(client, worker_id, task_id, timeout_seconds, rot=None)
                 "p_task": task_id, "p_action": action, "p_beskrivning": f"{description} | reason: {reason}",
                 "p_hash": atgard_hash(action, args)}).execute()).data
         except Exception as e:
+            # Only a database without 095 uses the old flow. Any other error
+            # (timeout, permission, a block) stops the task with the reason
+            # instead of quietly changing how approvals work.
+            if not saknad_funktion(e, "zeus_godkannande_begar"):
+                raise RuntimeError(f"Godkännandet kunde inte begäras; uppdraget stoppas: {str(e)[:300]}") from None
             print(f"[warn] beständiga godkännanden saknas ({e}); det gamla flödet används")
             return _approval_legacy(client, worker_id, task_id, timeout_seconds, action, description, reason)
         approval_id, status = g["id"], g["status"]
