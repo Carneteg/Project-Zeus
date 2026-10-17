@@ -1230,6 +1230,86 @@
       "status": "migration 081",
       "sites": "att_bygga",
       "anmarkning": "Domänen som projekten får underdomäner på. Tom tills Tobias har köpt den."
+    },
+    {
+      "id": "granskning.bygge",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "granskning.bygge"
+      },
+      "kommandobryggan": {
+        "vy": "Bygge",
+        "falt": "granskning.bygge"
+      },
+      "angra": true,
+      "status": "migration 085",
+      "sites": "att_bygga",
+      "anmarkning": "Ett bygge blir levererat först när en oberoende granskning har godkänt det."
+    },
+    {
+      "id": "granskning.projekt",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "granskning.projekt"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "granskning.projekt"
+      },
+      "angra": true,
+      "status": "migration 085",
+      "sites": "att_bygga",
+      "anmarkning": "Ett projektbygge publiceras först efter en godkänd oberoende granskning."
+    },
+    {
+      "id": "granskning.annan_leverantor",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "granskning.annan_leverantor"
+      },
+      "kommandobryggan": {
+        "vy": "Bygge",
+        "falt": "granskning.annan_leverantor"
+      },
+      "angra": true,
+      "status": "migration 085",
+      "sites": "att_bygga",
+      "anmarkning": "Granskaren ska vara en annan leverantör än byggaren."
+    },
+    {
+      "id": "bygge.max_rattningar",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.max_rattningar"
+      },
+      "kommandobryggan": {
+        "vy": "Bygge",
+        "falt": "bygge.max_rattningar"
+      },
+      "angra": true,
+      "status": "migration 085",
+      "sites": "att_bygga",
+      "anmarkning": "Högst så många automatiska rättningar per bygggodkännande innan eskalering."
+    },
+    {
+      "id": "projekt.max_underkanda",
+      "omrade": "projekt",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projekt.max_underkanda"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "projekt.max_underkanda"
+      },
+      "angra": true,
+      "status": "migration 085",
+      "sites": "att_bygga",
+      "anmarkning": "Så många underkända granskningar i rad pausar projektet."
     }
   ],
   "ej_styrande_kolumner": {

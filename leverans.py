@@ -9,7 +9,11 @@ delivered; red tests escalate it to the owner. Merging to main is still the
 owner's click.
 
 The agent never gets git commit or push: safety_v2 keeps denying them. Its
-writes are confined to the worktree by build_policy.
+reads and writes are confined to the worktree by build_policy (sokvagar).
+
+085 (ADR-002): a rework task (agent_tasks.ratt_av) starts from the earlier
+build's branch instead of main, and diff() gives the reviewer the whole
+change against main.
 """
 import contextlib
 import os
@@ -18,12 +22,16 @@ import subprocess
 import sys
 from pathlib import Path
 
+import sokvagar
+
 BRANCH_PREFIX = "zeus/b-"
 GIT_TIMEOUT_S = 180
 TEST_TIMEOUT_S = 900
 TEST_COMMAND = ("-m", "unittest", "discover", "-s", "tests")
 AUTHOR_NAME = "Zeus worker"
 AUTHOR_EMAIL = "zeus-worker@noreply.invalid"
+MAX_DIFF_CHARS = 60_000
+_BRANCH = re.compile(r"zeus/b-[0-9a-f]{8}")
 
 
 def branch_for(task_id):
@@ -65,6 +73,7 @@ class Leverans:
         self._run = run
         self._python = python
         self.base = None
+        self.main = None
         self.env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="Never")
 
     def git(self, *args, cwd=None):
@@ -73,10 +82,16 @@ class Leverans:
                          capture_output=True, text=True, encoding="utf-8",
                          check=True, timeout=GIT_TIMEOUT_S).stdout.strip()
 
-    def prepare(self):
-        """A fresh worktree on zeus/b-<task8> from the latest origin/main."""
+    def prepare(self, fran=None):
+        """A fresh worktree on zeus/b-<task8> from the latest origin/main, or
+        for a rework from the earlier build's branch fran (zeus/b-*)."""
+        if fran is not None and not _BRANCH.fullmatch(fran or ""):
+            raise RuntimeError("B8: okänd gren att rätta från")
         self.git("fetch", "--no-tags", "origin", "main", cwd=self.repo)
-        self.base = self.git("rev-parse", "FETCH_HEAD", cwd=self.repo)
+        self.main = self.base = self.git("rev-parse", "FETCH_HEAD", cwd=self.repo)
+        if fran:
+            self.git("fetch", "--no-tags", "origin", fran, cwd=self.repo)
+            self.base = self.git("rev-parse", "FETCH_HEAD", cwd=self.repo)
         if self.dir.exists():
             self.git("worktree", "remove", "--force", str(self.dir), cwd=self.repo)
         self.dir.parent.mkdir(parents=True, exist_ok=True)
@@ -86,7 +101,7 @@ class Leverans:
     def prepare_ref(self, ref):
         """A detached worktree of origin/<ref> (main or a zeus/b-* branch),
         for running the suite on code that is already pushed."""
-        if ref != "main" and not re.fullmatch(r"zeus/b-[0-9a-f]{8}", ref or ""):
+        if ref != "main" and not _BRANCH.fullmatch(ref or ""):
             raise RuntimeError("B8: okänd gren")
         self.git("fetch", "--no-tags", "origin", ref, cwd=self.repo)
         self.base = self.git("rev-parse", "FETCH_HEAD", cwd=self.repo)
@@ -107,27 +122,18 @@ class Leverans:
             os.chdir(before)
 
     def build_policy(self):
-        """write_file only inside the worktree and never into .git. Other
-        tools are left to the normal safety gate (run_shell needs the owner)."""
+        """read_file and write_file only inside the worktree, never into .git,
+        through a symlink or into a secret file. Other tools are left to the
+        normal safety gate (run_shell needs the owner)."""
         root = self.dir.resolve()
 
-        def deny():
-            return {"success": False,
-                    "message": f"B8: ett bygge skriver bara i sin arbetskopia ({self.branch})."}
-
         def policy(name, args):
-            if name != "write_file":
+            if name not in ("write_file", "read_file"):
                 return None
-            try:
-                raw = Path(str(args.get("path", "")))
-                p = raw if raw.is_absolute() else root / raw
-                if any(x.is_symlink() for x in [p, *p.parents] if x != root):
-                    return deny()
-                rel = p.resolve().relative_to(root).as_posix()
-            except (ValueError, TypeError, OSError):
-                return deny()
-            if rel == ".git" or rel.startswith(".git/"):
-                return deny()
+            if sokvagar.inom(root, args.get("path")) is None:
+                return {"success": False,
+                        "message": f"B8: ett bygge läser och skriver bara i sin arbetskopia ({self.branch}), "
+                                   "aldrig i .git eller hemliga filer."}
             return None
 
         return policy
@@ -166,6 +172,16 @@ class Leverans:
         sha = self.git("rev-parse", "HEAD")
         files = [f for f in self.git("diff", "--name-only", self.base, sha).splitlines() if f]
         return sha, files
+
+    def diff(self, sha, mapp=None, limit=MAX_DIFF_CHARS):
+        """The change from where it left main to sha, for the reviewer: (text,
+        cut). Optionally only one folder."""
+        start = self.git("merge-base", self.main or self.base, sha)
+        args = ["diff", "--no-color", "--no-ext-diff", start, sha]
+        if mapp:
+            args += ["--", mapp]
+        text = self.git(*args)
+        return (text[:limit], len(text) > limit)
 
     def push(self):
         """Only this task's own branch; the refspec never names main."""

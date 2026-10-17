@@ -1,0 +1,88 @@
+# ADR-002: Fyra öppna agentprojekt som referens för Zeus
+
+- **Status:** Beslutad i den del som är byggd (punkt 1 och 2: granskning, rättning, avbrott mitt i ett steg och sökvägsskydd). Resten är förslag. Tobias beslutar.
+- **Datum:** 2026-10-17
+- **Utfört av:** Claude Code (teknisk ansvarig), på uppdrag av Tobias via ChatGPT
+- **Underlag:** fyra repon, klonade med `git clone --depth 1` till en sandlåda utanför Zeus. De installerades och kördes inte.
+
+| Repo | Commit | Senaste ändring | Licens |
+|---|---|---|---|
+| [vercel-labs/open-agents](https://github.com/vercel-labs/open-agents) | `cf865e9` | 2026-06-04 | MIT, © 2026 Vercel, Inc. |
+| [vercel-labs/eve-software-factory-template](https://github.com/vercel-labs/eve-software-factory-template) (Foreman) | `6bc5feb` | 2026-09-29 | MIT, © 2026 Vercel, Inc. |
+| [OpenHands/software-agent-sdk](https://github.com/OpenHands/software-agent-sdk) | `5966c78` | 2026-10-17 | MIT, © 2026 OpenHands contributors |
+| [vercel-labs/coding-agent-template](https://github.com/vercel-labs/coding-agent-template) | `e753e1b` | 2026-02-12 | Apache-2.0, © 2025 Vercel, Inc. Ingen NOTICE-fil |
+
+ChatGPT:s ZIP-uppladdningar misslyckades, så Claude hämtade repona själv. Versionerna ovan är de som granskades.
+
+## Beslut: låna mönster, behåll Zeus körning
+
+Inget av projekten ersätter Zeus exekverare. Det beror på följande:
+
+- **Vercel-projekten** (Open Agents, Foreman, coding-agent-template) kräver Vercel Sandbox, Workflow och AI Gateway, som alla kostar pengar.
+  - Körningarna startas av webbanrop eller webhooks och läggs i Vercels egen kö. Zeus kö är `claim_next_task_ws`.
+  - Modellanropen går förbi Växeln och därmed förbi budgetspärrarna i databasen.
+  - Ingen har något som motsvarar mandaten eller nödstoppet `agent_workers.enabled`.
+  - Flera körningar kan pågå samtidigt, men Zeus kräver en ensam exekverare.
+- **OpenHands SDK** är Python men passar ändå inte:
+  - Den kräver Python 3.12 eller senare och drar in 418 paket (Zeus har tre i dag).
+  - Den har egna systemprompter och telemetri som måste stängas av.
+  - Den skickar modellanrop via LiteLLM. För att använda Växeln skulle vi behöva skriva över en privat metod (`LLM._transport_call`), och sådant går lätt sönder vid nya versioner.
+  - Agent Server tillför inget som Zeus behöver.
+
+Det som är värt att ta är mönster och texter, omskrivna i Python. Allt körs genom Zeus kö, budgetspärrarna, mandaten och Växeln.
+
+## Byggt nu (migration 085/086, kod och tester)
+
+| # | Källa | Vad det blev i Zeus | Ersätter eller kompletterar |
+|---|---|---|---|
+| 1 | Foreman `agent/subagents/reviewer/instructions.md` och `REVIEWER_OUTPUT_SCHEMA` | `granskning.py`: granskarens instruktioner på svenska. Utlåtandet är `godkann`, `andra` eller `avsla`, med kriterier, blockerande fynd och förslag. Granskaren har inga verktyg och får bara diffen som data. | Nytt. Tidigare stoppade bara röda tester ett bygge. |
+| 2 | Foremans oberoende granskare (annan leverantör) | `zeus_granskning_spara` läser granskarens och byggarens leverantörer ur `zeus_vaxel_log`, inte ur anropet. Med `granskning.annan_leverantor` på godkänns bara en granskare som är en annan leverantör. | Nytt. |
+| 3 | Foremans CI-rättning (`CI_FIX_TASK`, högst två försök) | `zeus_bygg_rattning`: röda tester eller en granskning som begär ändringar ger en ny byggrad (`agent_tasks.ratt_av`) på samma godkännande och inom dess budget. Den fortsätter från förra byggets gren. Högst `bygge.max_rattningar` (2). Räknaren ligger i databasen, inte i kommentarer. | `zeus_leverans_kvittera` (061) eskalerade direkt vid röda tester. Nu eskaleras det när rättningarna är slut, när granskaren avslår eller när ingen granskning gick att göra. |
+| 4 | Samma granskning för projekt | Ett projekt publiceras bara efter en godkänd granskning. `zeus_projekt_publicera_lage` vägrar, och workern pushar inte. Fynden visas för nästa uppdrag i `zeus_projekt_lage`. Efter `projekt.max_underkanda` (2) underkända i rad pausas projektet. | 081 publicerade direkt till main inom byggbudgeten. |
+| 5 | Open Agents `startStopMonitor` | `desktop_agent_v1_2.py`: en tråd läser `abort_check` var tredje sekund. Den dödar ett pågående skalkommando (hela processträdet) och hindrar nästa verktygsanrop i samma steg. | Nödstoppet verkade tidigare bara mellan stegen. |
+| 6 | Open Agents `packages/agent/tools/path-security.ts` | `sokvagar.py`: läsning och skrivning i byggen och projekt bara i arbetskopian. Aldrig `.git`, symlänkar, `.env*`, privata nycklar eller filer med inloggningsuppgifter. | `build_policy` i `leverans.py` och `projekt.py` begränsade bara skrivning. Nu begränsas även läsning. |
+
+**Hur det hänger ihop för ett bygge (B8):**
+1. Agenten bygger.
+2. Workern kör testerna, committar och pushar `zeus/b-<uppdrag>`.
+3. Vid gröna tester gör Växeln ett granskningsanrop (klass `granska`), och utlåtandet sparas.
+4. Kvittot avgör utfallet: levererad, rättning eller eskalering.
+5. Ägaren kan svara *fortsätt* på `granskning_underkand`, precis som på röda tester.
+
+Sammanslagning till main är fortfarande Tobias klick.
+
+**Kostnad:** ett granskningsanrop per grönt bygge eller projektuppdrag (högst 4 000 utdatatoken) och högst två extra byggen per godkännande. Allt går via Växeln och räknas mot uppdragets och godkännandets budget. Inga nya tjänster eller konton behövs.
+
+**Avstängt i äldre självtester:** 062, 064, 067 och 070 prövar kvittot som förut. Deras hjälpfunktion `zeus_b8_test_lagg` stänger av granskning och rättning inne i den transaktion som rullas tillbaka. Det nya prövas i `zeus_selftest_granskning` (086).
+
+## Licenskrav
+
+- Portade delar har en källrad överst i filen: `granskning.py`, `sokvagar.py` och avsnittet om avbrott i `desktop_agent_v1_2.py`.
+- MIT-texterna finns i `LICENSES/foreman-MIT.txt` och `LICENSES/open-agents-MIT.txt`, med upphovsrätten kvar. `tests/test_granskning.py` kontrollerar att de finns.
+- Ingen kod är tagen från coding-agent-template (Apache-2.0) eller OpenHands. Om något tas senare gäller:
+  - Apache-2.0: en kopia av licensen i `LICENSES/` och en tydlig notis om ändring i varje ändrad fil.
+  - MIT: samma som ovan.
+
+## Förslag som inte är byggda
+
+| Källa | Förslag | Behov |
+|---|---|---|
+| Open Agents `packages/sandbox/interface.ts` | Ett gränssnitt mellan agentens verktyg och platsen där de körs, så att `cloud_runtime.py` får något att köra på | Grunden för molnagenten. Vem som bygger det bestäms i SAMARBETE. |
+| Open Agents `apps/web/app/workflows/chat.ts:594–800` | Varje modellsteg sparas (`task_steps`) innan nästa startar, så att en körning kan återupptas | Kräver idempotenta sidoeffekter. `zeus_sidoeffekt_borja`/`klar` finns redan. |
+| Open Agents `apps/web/lib/github/app.ts`, `packages/sandbox/git.ts:410` | Kortlivade GitHub App-token per repo i stället för en långlivad token på datorn | En GitHub App som Tobias skapar. Gratis. |
+| Foreman `ANALYST_OUTPUT_SCHEMA`, `CLASSIFIER_OUTPUT_SCHEMA` | Uttryckliga acceptanskriterier i varje bygguppdrag | Granskaren tar i dag fram kriterierna ur den godkända omfattningen. |
+| Foreman `evals/safety/*.eval.ts` | Fler säkerhetsscenarier i `tests/` | – |
+| OpenHands `conversation/stuck_detector.py`, `context/condenser/` | Bättre upptäckt av loopar och komprimering av historiken | Logiken skrivs om. Inga beroenden förs in. |
+| coding-agent-template `lib/sandbox/agents/claude.ts` | Claude Code eller Codex som körmotor | Bara som referens. Mallen kör med `--dangerously-skip-permissions` och `git add .`, vilket kringgår `build_policy`. |
+
+**Det vi inte tar:**
+- Vercels körmiljö.
+- eve-ramverket.
+- OpenHands SDK-loop och Agent Server.
+- Från coding-agent-template:
+  - grennamn som en modell hittar på (Zeus har `zeus/b-<uppdrag>`);
+  - token inbakad i clone-adressen;
+  - nycklar i `process.env`;
+  - registret i minnet som stänger "första aktiva sandlåda";
+  - pushar till main på tomma repon.
+- Egna pull requests. Zeus pushar bara grenar, och det skulle kräva ett nytt mandat.

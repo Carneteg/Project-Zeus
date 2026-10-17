@@ -102,7 +102,7 @@ class RunTask(unittest.TestCase):
 
         saved = worker.leverans.Leverans, worker.leverera_bygge
         worker.leverans.Leverans = FakeLev
-        worker.leverera_bygge = lambda client, task_id, lev: "B8: levererat"
+        worker.leverera_bygge = lambda client, task_id, lev, **kw: "B8: levererat"
         try:
             seen, row = self.run_task({"goal": "[BYGGE] bygg", "bygg_godkannande_id": "g1"})
         finally:

@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 
 import leverans
+import sokvagar
 
 BRANCH_PREFIX = "zeus/p-"
 AUTHOR_NAME = leverans.AUTHOR_NAME
@@ -43,26 +44,25 @@ class ProjektLeverans(leverans.Leverans):
         return self.dir
 
     def build_policy(self):
-        """write_file bara i <slug>/ i arbetskopian, aldrig .git eller symlänkar."""
-        root = self.mapp.resolve()
+        """read_file i arbetskopian, write_file bara i <slug>/; aldrig .git,
+        symlänkar eller hemliga filer (sokvagar)."""
+        mapp = self.mapp.resolve()
 
         def deny():
             return {"success": False,
-                    "message": f"Projektet skriver bara i sin egen mapp {self.slug}/."}
+                    "message": f"Projektet skriver bara i sin egen mapp {self.slug}/ och läser bara i arbetskopian."}
 
         def policy(name, args):
-            if name != "write_file":
+            if name not in ("write_file", "read_file"):
                 return None
-            try:
-                raw = Path(str(args.get("path", "")))
-                p = raw if raw.is_absolute() else self.dir / raw
-                if any(x.is_symlink() for x in [p, *p.parents] if x != self.dir):
+            p = sokvagar.inom(self.dir, args.get("path"))
+            if p is None:
+                return deny()
+            if name == "write_file":
+                try:
+                    p.relative_to(mapp)
+                except ValueError:
                     return deny()
-                p.resolve().relative_to(root)
-            except (ValueError, TypeError, OSError):
-                return deny()
-            if ".git" in p.parts:
-                return deny()
             return None
 
         return policy

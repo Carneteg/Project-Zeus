@@ -24,6 +24,7 @@ Config (env vars only):
   APPROVAL_TIMEOUT_SECONDS  optional, default 300
 """
 
+import copy
 import json
 import os
 import hashlib
@@ -88,6 +89,7 @@ load_dotenv()
 from supabase import create_client
 
 import desktop_agent_v1_2 as agent
+import granskning
 import leverans
 import projekt
 import scb
@@ -810,9 +812,11 @@ def eskalera(client, task_id, kod, fraga):
         return None
 
 
-def leverera_bygge(client, task_id, lev):
+def leverera_bygge(client, task_id, lev, granskare=None):
     """B8: after the agent is done, the worker tests, commits, pushes the
-    task's own branch and records the receipt. Returns a line for the result."""
+    task's own branch, has green tests reviewed (085) and records the
+    receipt. The database decides: delivered, a rework or an escalation.
+    Returns a line for the result."""
     tester = lev.run_tests()
     commit = lev.commit()
     if commit is None:
@@ -830,14 +834,56 @@ def leverera_bygge(client, task_id, lev):
             raise RuntimeError(f"B8: grenen {lev.branch} kunde inte pushas") from None
         client.rpc("zeus_sidoeffekt_klar", {"p_nyckel": key,
                                             "p_resultat": {"branch": lev.branch, "sha": sha}}).execute()
+    gr, gr_fel = None, None
+    if tester["ok"] and granskare:
+        try:
+            gr = granskare(lev, sha, files, tester)
+        except Exception as e:
+            gr_fel = str(e)[:200]
+            print(f"[warn] granskningen kunde inte göras: {gr_fel}")
     kvitto = (client.rpc("zeus_leverans_kvittera", {
         "p_task_id": task_id, "p_branch": lev.branch, "p_commit_sha": sha,
         "p_filer": files[:500], "p_tester": tester}).execute()).data or {}
-    utfall = ("tester gröna" if tester["ok"]
-              else f"tester röda ({tester.get('misslyckade', 0)} fel: "
-                   f"{', '.join(tester.get('fel_tester') or []) or 'namn saknas'}); beställningen är eskalerad")
+    if tester["ok"]:
+        utfall = "tester gröna"
+    else:
+        utfall = (f"tester röda ({tester.get('misslyckade', 0)} fel: "
+                  f"{', '.join(tester.get('fel_tester') or []) or 'namn saknas'})")
+    if gr:
+        utfall += (f", granskning {gr.get('utlatande')} av {gr.get('granskare', '?')}"
+                   + ("" if gr.get("oberoende", True) else " (samma leverantör som byggaren)"))
+    elif gr_fel:
+        utfall += f", granskningen kunde inte göras ({gr_fel})"
+    if kvitto.get("rattning_task_id"):
+        utfall += f"; rättning {str(kvitto['rattning_task_id'])[:8]} är köad"
+    elif not kvitto.get("levererad"):
+        utfall += "; beställningen är eskalerad"
     return (f"B8: levererat på {lev.branch} ({sha[:12]}), {len(files)} filer, "
             f"{tester.get('antal', 0)} tester, {utfall}. Kvitto {kvitto.get('kvitto_id', '?')}.")
+
+
+def make_granskare(client, task, vaxel, typ):
+    """085: the reviewer is one call through växeln with the class granska,
+    charged to the same task, with no tools at all. The database reads the
+    reviewer's provider from växeln's log and saves the verdict."""
+    def granskare(lev, sha, filer, tester, mapp=None):
+        modell = copy.copy(vaxel)
+        modell.messages = modell
+        modell.klass = "granska"
+        modell.max_tokens_tak = granskning.MAX_TOKENS
+        modell.total_sek = 0.0
+        diff, avkortad = lev.diff(sha, mapp)
+        try:
+            utl = granskning.granska(modell, task.get("goal"), tester, filer, diff, avkortad, typ)
+        finally:
+            # Same trace sequence and the cost on the task's own line.
+            vaxel.calls = modell.calls
+            vaxel.total_sek = round(vaxel.total_sek + modell.total_sek, 4)
+        return (client.rpc("zeus_granskning_spara", {
+            "p_task": task["id"], "p_commit": sha, "p_utlatande": utl["utlatande"],
+            "p_kriterier": utl["kriterier"], "p_blockerande": utl["blockerande"],
+            "p_forslag": utl["forslag"], "p_sammanfattning": utl["sammanfattning"]}).execute()).data or {}
+    return granskare
 
 
 def publicera_projekt(task_id):
@@ -860,9 +906,9 @@ def publicera_projekt(task_id):
         return {"fel": f"publicera gick inte att nå: {e}"}
 
 
-def leverera_projekt(client, task_id, lev):
-    """Steg 2: kontroll, commit av projektets mapp, Vercel och push till main
-    (publicering inom mandatet), sedan kvitto i databasen."""
+def leverera_projekt(client, task_id, lev, granskare=None):
+    """Steg 2: kontroll, commit av projektets mapp, oberoende granskning (085),
+    Vercel och push till main (publicering inom mandatet), sedan kvitto."""
     kontroll = lev.kontroll()
     if not kontroll["ok"]:
         return "Projekt: publicerades inte. " + "; ".join(kontroll["fel"])
@@ -870,7 +916,23 @@ def leverera_projekt(client, task_id, lev):
     if commit is None:
         return "Projekt: inga ändringar i mappen; inget publicerades."
     _sha, files = commit
+    if granskare:
+        try:
+            gr = granskare(lev, _sha, files, None, mapp=lev.slug)
+        except Exception as e:
+            return f"Projekt: publicerades inte; granskningen kunde inte göras ({str(e)[:200]})."
+        if not gr.get("godkand"):
+            fynd = "; ".join(str(f) for f in (gr.get("blockerande") or [])[:5])
+            rad = (f"Projekt: publicerades inte. Granskningen ({gr.get('utlatande')}"
+                   + ("" if gr.get("oberoende", True) else ", samma leverantör som byggaren") + ")")
+            rad += f": {fynd}." if fynd else "."
+            if gr.get("projekt_pausat"):
+                rad += f" Projektet är pausat efter {gr.get('underkanda_i_rad')} underkända granskningar i rad."
+            return rad
     pub = publicera_projekt(task_id)
+    if "svarade 403" in str(pub.get("fel", "")):
+        # En spärr i databasen (mandat eller granskning): ingenting pushas.
+        return f"Projekt: publicerades inte. {pub['fel']}"
     key = f"projekt-push:{task_id}"
     state = (client.rpc("zeus_sidoeffekt_borja", {
         "p_nyckel": key, "p_task_id": task_id, "p_typ": "projekt_push"}).execute()).data or {}
@@ -1874,7 +1936,12 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             # B8: the build works in its own worktree on zeus/b-<task8>.
             lev = leverans.Leverans(Path(__file__).resolve().parent, task_id)
             try:
-                lev.prepare()
+                if task.get("ratt_av"):
+                    # 085: a rework continues on the earlier build's branch.
+                    lage = (client.rpc("zeus_bygg_rattning_lage", {"p_task": task_id}).execute()).data or {}
+                    lev.prepare(fran=lage.get("fran_gren"))
+                else:
+                    lev.prepare()
             except Exception:
                 reason = "B8: byggets arbetskopia kunde inte skapas. Inget modellanrop gjordes."
                 lev.cleanup()
@@ -2003,8 +2070,12 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         final_status = status_map.get(outcome["status"], "failed")
         summary = outcome.get("summary")
         if lev and final_status == "completed":
-            leverera = leverera_projekt if isinstance(lev, projekt.ProjektLeverans) else leverera_bygge
-            summary = ((summary or "").rstrip() + "\n\n" + leverera(client, task_id, lev)).strip()
+            ar_projekt = isinstance(lev, projekt.ProjektLeverans)
+            leverera = leverera_projekt if ar_projekt else leverera_bygge
+            granskare = (make_granskare(client, task, vaxel, "projekt" if ar_projekt else "bygge")
+                         if vaxel is not None else None)
+            summary = ((summary or "").rstrip() + "\n\n"
+                       + leverera(client, task_id, lev, granskare=granskare)).strip()
 
         set_task_status(client, task_id, {
             "status": final_status,

@@ -11,7 +11,9 @@ changes required before remote input touches the machine:
 3. Approvals go through an injected approval_handler (async Supabase in
    remote mode); there is no blocking console input() in the agent.
 4. An injected abort_check is polled every step so a remote kill switch
-   stops the run between steps.
+   stops the run between steps, and by a watcher thread every few seconds
+   so it also stops a running shell command and the next tool call within
+   a step (ADR-002; the pattern is Open Agents' startStopMonitor).
 
 run_agent(goal, approval_handler=None, abort_check=None, on_event=None)
 returns a result dict the worker can persist. When run standalone it
@@ -21,8 +23,10 @@ falls back to a console approval prompt.
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -977,32 +981,7 @@ def execute_tool(name, args, approval_handler):
             except Exception as e:
                 return {"success": False, "message": f"Launch failed: {e}"}
 
-        try:
-            proc = subprocess.run(
-                command,
-                shell=True,
-                capture_output=True,
-                text=True,
-                timeout=60,
-                # A command that waits for keyboard input (Windows `date`,
-                # `pause`, any prompt) would otherwise block the whole agent
-                # for the full timeout. With no stdin it fails immediately.
-                stdin=subprocess.DEVNULL,
-            )
-            return {
-                "success": proc.returncode == 0,
-                "returncode": proc.returncode,
-                "stdout": (proc.stdout or "")[:4000],
-                "stderr": (proc.stderr or "")[:2000],
-                "message": f"Command exited with code {proc.returncode}.",
-            }
-        except subprocess.TimeoutExpired:
-            return {
-                "success": False,
-                "message": "Command timed out after 60 seconds.",
-            }
-        except Exception as e:
-            return {"success": False, "message": f"Command failed: {e}"}
+        return run_shell_killable(command)
 
     if name == "fetch_url":
         # Safety already classified this (http(s) only, no local addresses).
@@ -1473,7 +1452,105 @@ def _console_approval(action, description, reason):
     return answer == "y"
 
 
-def run_agent(
+# ADR-002: the kill switch reaches into a step. A watcher thread polls the
+# worker's abort_check and sets ABORT; a running shell command is killed and
+# the next tool call is not made. Pattern from Open Agents (vercel-labs/
+# open-agents, startStopMonitor in apps/web/app/workflows/chat.ts, MIT,
+# Copyright (c) 2026 Vercel, Inc.; see LICENSES/open-agents-MIT.txt).
+ABORT = threading.Event()
+ABORT_POLL_S = 3.0
+SHELL_TIMEOUT_S = 60
+
+
+def _kill_tree(proc):
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                           capture_output=True, timeout=15)
+        else:
+            os.killpg(proc.pid, signal.SIGKILL)
+    except Exception:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+    try:
+        proc.communicate(timeout=5)
+    except Exception:
+        pass
+
+
+def run_shell_killable(command, timeout=SHELL_TIMEOUT_S):
+    """run_shell that the kill switch can stop: the whole process tree is
+    killed when ABORT is set or the timeout passes."""
+    kwargs = {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)} if os.name == "nt" \
+        else {"start_new_session": True}
+    try:
+        proc = subprocess.Popen(
+            command,
+            shell=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            # A command that waits for keyboard input (Windows `date`,
+            # `pause`, any prompt) would otherwise block the whole agent
+            # for the full timeout. With no stdin it fails immediately.
+            stdin=subprocess.DEVNULL,
+            **kwargs,
+        )
+    except Exception as e:
+        return {"success": False, "message": f"Command failed: {e}"}
+    started = time.time()
+    while True:
+        try:
+            out, err = proc.communicate(timeout=0.5)
+            break
+        except subprocess.TimeoutExpired:
+            if ABORT.is_set():
+                _kill_tree(proc)
+                return {"success": False, "aborted": True,
+                        "message": "Command stopped by the kill switch / cancel."}
+            if time.time() - started > timeout:
+                _kill_tree(proc)
+                return {"success": False,
+                        "message": f"Command timed out after {timeout} seconds."}
+        except Exception as e:
+            _kill_tree(proc)
+            return {"success": False, "message": f"Command failed: {e}"}
+    return {
+        "success": proc.returncode == 0,
+        "returncode": proc.returncode,
+        "stdout": (out or "")[:4000],
+        "stderr": (err or "")[:2000],
+        "message": f"Command exited with code {proc.returncode}.",
+    }
+
+
+def run_agent(goal, approval_handler=None, abort_check=None, **kwargs):
+    """Run one task (see _run_agent). With an abort_check, a watcher thread
+    polls it every ABORT_POLL_S seconds during the run."""
+    ABORT.clear()
+    stop = threading.Event()
+
+    def watch():
+        while not stop.wait(ABORT_POLL_S):
+            try:
+                if abort_check():
+                    ABORT.set()
+                    return
+            except Exception:
+                pass
+
+    if abort_check:
+        threading.Thread(target=watch, name="zeus-avbrott", daemon=True).start()
+    try:
+        return _run_agent(goal, approval_handler=approval_handler, abort_check=abort_check, **kwargs)
+    finally:
+        stop.set()
+        ABORT.clear()
+
+
+def _run_agent(
     goal,
     approval_handler=None,
     abort_check=None,
@@ -1563,7 +1640,7 @@ def run_agent(
     print()
 
     for step in range(1, MAX_STEPS + 1):
-        if abort_check and abort_check():
+        if ABORT.is_set() or (abort_check and abort_check()):
             task_state["status"] = "aborted"
             emit("aborted", {"step": step})
             print("ABORTED by kill switch / cancel.")
@@ -1673,6 +1750,16 @@ def run_agent(
                 }
             })
             continue
+
+        if ABORT.is_set():
+            task_state["status"] = "aborted"
+            emit("aborted", {"step": step, "before": call.name})
+            print("ABORTED by kill switch / cancel before", call.name)
+            return {
+                "status": "aborted",
+                "summary": "Run aborted before completion.",
+                "task_state": task_state,
+            }
 
         print("ACT")
         denied = tool_policy(call.name, args) if tool_policy else None
