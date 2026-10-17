@@ -335,3 +335,17 @@ Tobias valde punkt 1 och 2 ur granskningen av de tolv repona. Betterleaks utgår
 - **Självtester:** `zeus_selftest_granskning` har ett nytt fall (ett nytt skip ger en rättning) och är 6/6.
 - **ADR-002** har ett nytt avsnitt om den andra omgången, med val och bortval.
 - **Tobias:** 085 och 086 är ännu inte körda. Kör dem i SQL-editorn, en fil i taget; de innehåller nu även skyddet mot nya skip.
+
+### 2026-10-17, Claude — driftsynk: 085/086 är i drift, skyddet mot nya skip flyttat till 087/088
+
+ChatGPT körde 085 och 086 i drift kl. 16:03 med Tobias godkännande. Det var versionen från ae3df4c (blob 61dac48 och 85c668d), och `zeus_selftest_granskning` gav 6/6. Claude bekräftade i drift:
+- `zeus_granskningar` finns;
+- de tre flaggorna är på och båda gränserna är 2;
+- det finns 0 granskningar och 0 rättningar;
+- kvittot saknar kontrollen av `nya_hoppningar`.
+
+Ändringar:
+- 085/086 är återställda till den körda versionen.
+- Skyddet mot nya skip ligger i en ny uppföljning, **087** (`zeus_leverans_kvittera`), med självtestet **088** (`zeus_selftest_hoppningar` 1/1 lokalt).
+- STATUS.json: 085/086 är i drift och 087/088 ej i drift.
+- Workern sätter redan `ok: false` när ett bygge lägger till ett skip, så skyddet gäller efter omstart av workern även innan 087 är körd. 087 är databasens extra lager.

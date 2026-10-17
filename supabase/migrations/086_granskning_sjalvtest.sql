@@ -106,24 +106,7 @@ begin
     raise exception 'zeus_selftest_rollback';
   exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
   end;
-  -- 1b. Gröna tester med ett nytt skip är inte gröna: en rättning, inte en leverans.
-  if msg is null then
-    begin
-      tid := zeus_gr_test_bygge(20);
-      perform zeus_gr_test_anrop(tid, 'granska', 2);
-      perform set_config('request.jwt.claims', agent_claims, true);
-      perform zeus_granskning_spara(tid, repeat('a', 40), 'godkann', krit, '[]', '[]', 'Rätt och testat.');
-      svar := zeus_leverans_kvittera(tid, 'zeus/b-' || left(tid::text, 8), repeat('a', 40), array['tests/test_app.py'],
-                '{"ok": true, "kommando": "unittest", "antal": 3, "misslyckade": 0, "hoppade": 1, "nya_hoppningar": ["tests/test_app.py:4: @unittest.skip(\"trasig\")"]}');
-      if (svar ->> 'levererad')::boolean or svar ->> 'rattning_task_id' is null
-         or (select goal from agent_tasks where id = (svar ->> 'rattning_task_id')::uuid) not like '%hoppar över tester%' then
-        msg := 'ett nytt skip gav ' || svar::text;
-      end if;
-      raise exception 'zeus_selftest_rollback';
-    exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
-    end;
-  end if;
-  test := 'bygge: gröna tester och en oberoende godkänd granskning ger levererad; ett nytt skip gör det inte';
+  test := 'bygge: gröna tester och en oberoende godkänd granskning ger levererad';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
   -- 2. Granskaren begär ändringar → rättning 1; röda tester → rättning 2; röda igen → eskalering.
