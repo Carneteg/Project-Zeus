@@ -95,6 +95,25 @@ class Repo(unittest.TestCase):
         self.assertIsNone(lev.commit())
         lev.cleanup()
 
+    def test_the_visit_counter_goes_into_every_page_once(self):
+        lev = self.lev()
+        (lev.mapp / "index.html").write_text("<html><body><h1>Bokning</h1></body></html>", encoding="utf-8")
+        (lev.mapp / "om").mkdir()
+        (lev.mapp / "om" / "index.html").write_text("<html><body>Om</body></html>", encoding="utf-8")
+        self.assertEqual(lev.lagg_in_besoksraknare("http://inte-https"), 0)
+        self.assertEqual(lev.lagg_in_besoksraknare("https://abc.supabase.co/"), 2)
+        self.assertEqual(lev.lagg_in_besoksraknare("https://abc.supabase.co/"), 0)
+        om = (lev.mapp / "om" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<script src="../zeus-besok.js" data-projekt="frisor" '
+                      'data-url="https://abc.supabase.co/functions/v1/besok" defer></script>\n</body>', om)
+        js = (lev.mapp / projekt.BESOK_FIL).read_text(encoding="utf-8")
+        self.assertIn('navigator.doNotTrack === "1"', js)
+        self.assertNotIn("document.cookie", js)
+        self.assertNotIn("localStorage", js)
+        self.assertIsNone(projekt.SECRET.search(js))
+        self.assertTrue(lev.kontroll()["ok"])
+        lev.cleanup()
+
     def test_invalid_slug_is_refused(self):
         with self.assertRaises(ValueError):
             projekt.ProjektLeverans(self.clone, "t1", "../x")

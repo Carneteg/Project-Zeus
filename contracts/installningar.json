@@ -1310,6 +1310,22 @@
       "status": "migration 085",
       "sites": "att_bygga",
       "anmarkning": "Så många underkända granskningar i rad pausar projektet."
+    },
+    {
+      "id": "stripe.livelage",
+      "omrade": "forsaljning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "stripe.livelage"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "stripe.livelage"
+      },
+      "angra": true,
+      "status": "migration 089",
+      "sites": "att_bygga",
+      "anmarkning": "På: bara skarpa Stripe-betalningar blir verifierade intäkter. Av: testläge med testnyckel."
     }
   ],
   "ej_styrande_kolumner": {

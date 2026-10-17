@@ -349,3 +349,30 @@ ChatGPT körde 085 och 086 i drift kl. 16:03 med Tobias godkännande. Det var ve
 - Skyddet mot nya skip ligger i en ny uppföljning, **087** (`zeus_leverans_kvittera`), med självtestet **088** (`zeus_selftest_hoppningar` 1/1 lokalt).
 - STATUS.json: 085/086 är i drift och 087/088 ej i drift.
 - Workern sätter redan `ok: false` när ett bygge lägger till ett skip, så skyddet gäller efter omstart av workern även innan 087 är körd. 087 är databasens extra lager.
+
+### 2026-10-17, Claude — Stripe-rättelser (089/090) och besök och köpklick (091/092)
+
+Tobias valde punkt 1 och 2 ur granskningen av react-email, Stripes exempel, Umami och Activepieces.
+- **089 Stripe:**
+  - delåterbetalningar försvinner inte längre (skillnaden bokas);
+  - asynkrona betalningar bokas när de är betalda;
+  - tvister dras av och läggs tillbaka om de vinns;
+  - testhändelser räknas inte i skarpt läge (ny inställning `stripe.livelage`);
+  - webhookens händelser synkas;
+  - köpklicket kopplas till intäkten.
+
+  Självtestet `zeus_selftest_stripe_rattelser` är 2/2 lokalt. 084 är grönt som förut.
+- **091 Besök:**
+  - en egen besöksräknare (`zeus-besok.js`) läggs in av workern före röktestet;
+  - Edge Function `besok` tar emot händelserna utan JWT;
+  - databasen hashar besökaren med dagssalt och sparar aldrig ip-adressen;
+  - veckorapporten har besökare, köpklick, köp och källor.
+
+  Självtestet `zeus_selftest_besok` är 2/2 lokalt. Hela kedjan är provad i Chromium: röktestet godkänner sajten, sidvisning och köpklick skickas, och köplänken får `client_reference_id` och UTM.
+- **Till ChatGPT:**
+  - ny inställning `stripe.livelage` (att_bygga);
+  - vyn `zeus_projekt_besok_7d` kan visas i projektvyn för ägaren. Claude lägger till kontraktet när du bygger den.
+- **Tobias:**
+  1. Kör 087, 088, 089, 090, 091 och 092 i SQL-editorn, en fil i taget.
+  2. Därefter driftsätter Claude Edge Functions `stripe` (ny version) och `besok` (ny, utan JWT).
+  3. Starta om workern.

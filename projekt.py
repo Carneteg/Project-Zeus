@@ -23,6 +23,50 @@ MAX_FILE_BYTES = 2_000_000
 SECRET = re.compile(r"(sk_live_|sk_test_|rk_live_|whsec_|sb_secret_|eyJhbGciOi|-----BEGIN [A-Z ]*PRIVATE KEY|AKIA[0-9A-Z]{16})")
 SLUG = re.compile(r"^[a-z0-9]([a-z0-9-]{1,28}[a-z0-9])$")
 
+# 091: besöksräknaren. Inga cookies, ingen lagring i webbläsaren; Do Not Track
+# respekteras. Sidvisning vid laddning, köpklick på länkar till Stripe; klicket
+# får ett slumpat klick-id som följer med till Stripe som client_reference_id.
+# Mönstret kommer från Umami (MIT); ingen kod kopierad.
+BESOK_FIL = "zeus-besok.js"
+BESOK_JS = r"""/* Zeus besöksräknare (091): inga cookies, ingen lagring, Do Not Track respekteras. */
+(function () {
+  var s = document.currentScript;
+  if (!s || navigator.doNotTrack === "1") return;
+  var p = s.getAttribute("data-projekt"), u = s.getAttribute("data-url");
+  if (!p || !u) return;
+  var q = new URLSearchParams(location.search), utm = {};
+  ["source", "medium", "campaign", "content", "term"].forEach(function (k) {
+    var v = q.get("utm_" + k); if (v) utm[k] = v.slice(0, 100);
+  });
+  function skicka(typ, klick) {
+    var d = JSON.stringify({ projekt: p, typ: typ, url: location.href.split("#")[0].slice(0, 500),
+                             referrer: document.referrer.slice(0, 500), utm: utm, klick_id: klick || null });
+    try {
+      if (!(navigator.sendBeacon && navigator.sendBeacon(u, new Blob([d], { type: "text/plain" })))) {
+        fetch(u, { method: "POST", body: d, keepalive: true, credentials: "omit", headers: { "content-type": "text/plain" } });
+      }
+    } catch (e) {}
+  }
+  function id() {
+    var a = new Uint8Array(12); crypto.getRandomValues(a);
+    return Array.prototype.map.call(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+  }
+  skicka("sidvisning");
+  document.addEventListener("click", function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href^="https://buy.stripe.com/"]') : null;
+    if (!a) return;
+    var k = id();
+    try {
+      var l = new URL(a.href);
+      l.searchParams.set("client_reference_id", k);
+      Object.keys(utm).forEach(function (x) { l.searchParams.set("utm_" + x, utm[x]); });
+      a.href = l.toString();
+    } catch (_) {}
+    skicka("kopklick", k);
+  }, true);
+})();
+"""
+
 
 class ProjektLeverans(leverans.Leverans):
     def __init__(self, repo_root, task_id, slug, **kw):
@@ -85,6 +129,27 @@ class ProjektLeverans(leverans.Leverans):
             except OSError:
                 fel.append(f"{rel} gick inte att läsa")
         return {"ok": not fel, "fel": fel[:20]}
+
+    def lagg_in_besoksraknare(self, supabase_url):
+        """Skriver zeus-besok.js i projektets mapp och lägger in den i varje
+        html-sida som saknar den. Ger antalet sidor som ändrades."""
+        url = str(supabase_url or "").rstrip("/")
+        if not url.startswith("https://"):
+            return 0
+        (self.mapp / BESOK_FIL).write_text(BESOK_JS, encoding="utf-8")
+        andrade = 0
+        for sida in sorted(self.mapp.rglob("*.html"))[:200]:
+            text = sida.read_text(encoding="utf-8", errors="replace")
+            if BESOK_FIL in text:
+                continue
+            upp = "../" * (len(sida.relative_to(self.mapp).parts) - 1)
+            tagg = (f'<script src="{upp}{BESOK_FIL}" data-projekt="{self.slug}" '
+                    f'data-url="{url}/functions/v1/besok" defer></script>')
+            i = text.lower().rfind("</body>")
+            text = text[:i] + tagg + "\n" + text[i:] if i >= 0 else text + "\n" + tagg + "\n"
+            sida.write_text(text, encoding="utf-8")
+            andrade += 1
+        return andrade
 
     def commit(self):
         """Bara projektets mapp. (sha, filer) eller None om inget ändrats."""

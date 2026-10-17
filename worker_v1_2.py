@@ -347,6 +347,7 @@ PROJEKT_RAD = ("\n\nSkriv bara i projektets mapp (se projekt_lage) med write_fil
                "betallänken från projekt_saljlank. Hitta inte på kunder, omdömen eller siffror. "
                "Workern röktestar sajten i en webbläsare innan den publiceras: inga trasiga länkar, "
                "inga fel i konsolen, inga externa skript och köpknappen går till Stripe. "
+               "Workern lägger in besöksräknaren zeus-besok.js i varje sida; ta inte bort den. "
                "Workern kontrollerar, publicerar och pushar när du är klar.")
 
 
@@ -921,6 +922,9 @@ def leverera_projekt(client, task_id, lev, granskare=None):
     kontroll = lev.kontroll()
     if not kontroll["ok"]:
         return "Projekt: publicerades inte. " + "; ".join(kontroll["fel"])
+    # 091: besöksräknaren i varje sida (före röktestet, som då prövar den också).
+    if hasattr(lev, "lagg_in_besoksraknare"):
+        lev.lagg_in_besoksraknare(os.environ.get("SUPABASE_URL", "").strip())
     # ADR-002: sajten laddas lokalt i en webbläsare innan något publiceras.
     rok = rokprov.kontrollera(lev.mapp)
     if not rok["ok"]:

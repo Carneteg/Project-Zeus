@@ -1,7 +1,7 @@
 // Deno-tester för publicering och försäljning (081/083): deno test --allow-read supabase/functions/publicera/
 import { assert, assertEquals, assertThrows } from "jsr:@std/assert@1.0.13";
 import { adress, domanBody, projektBody, projektnamn, vercelUrl } from "../_shared/vercel.ts";
-import { form, lankForm, prisForm, prisOk, produktForm, webhookForm } from "../_shared/stripe.ts";
+import { form, HANDELSER_TEXT, handelserForm, lankForm, prisForm, prisOk, produktForm, webhookForm } from "../_shared/stripe.ts";
 
 Deno.test("Vercel: ett projekt per mapp, team i adressen, bygger bara när mappen ändrats", () => {
   const b = projektBody("frisor", "Carneteg/zeus-produkter");
@@ -30,6 +30,13 @@ Deno.test("Stripe: SEK i öre, 5–50 000 kr, betallänk och webhook med rätt h
   assert(lankForm("price_1", "p1").includes(encodeURIComponent("line_items[0][price]") + "=price_1"));
   const w = decodeURIComponent(webhookForm("https://x/functions/v1/stripe-webhook"));
   assert(w.includes("enabled_events[]=checkout.session.completed") && w.includes("enabled_events[]=charge.refunded"));
+  for (const h of ["checkout.session.async_payment_succeeded", "checkout.session.async_payment_failed",
+                   "charge.dispute.created", "charge.dispute.closed"]) {
+    assert(w.includes(`enabled_events[]=${h}`), h);
+    assert(decodeURIComponent(handelserForm()).includes(`enabled_events[]=${h}`), h);
+  }
+  // Samma format som zeus_stripe_webhook_handelser (089) godtar.
+  assert(/^[a-z_.]+(,[a-z_.]+)*$/.test(HANDELSER_TEXT));
   assertEquals(form([["a b", "c&d"]]), "a%20b=c%26d");
   assert(decodeURIComponent(produktForm("Namn", "Text", "p1")).includes("metadata[projekt_id]=p1"));
 });

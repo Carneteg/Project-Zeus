@@ -118,3 +118,27 @@ Hämtade med `git clone --depth 1` (filer över 1 MB utelämnade). Inget install
   - En kontroll i Chromium på 127.0.0.1: fel i konsolen, sidfel och lokala filer som saknas räknas, och alla anrop utåt avbryts.
   - Utan webbläsare blir svaret nej.
   - Röktestet körs i `leverera_projekt` före commit, granskning och push.
+
+## Tredje omgången (2026-10-17): fyra repon till
+
+| Repo | Commit | Licens | Utfall |
+|---|---|---|---|
+| resend/react-email | `e0561e1` (canary) | MIT | Förslag: kundmejl exporteras till HTML och text när mallarna byggs, utan React vid körning. `@react-email/components` är föråldrat sedan 6.0. |
+| stripe-samples/checkout-single-subscription | `19f81b6` | MIT | Användes som checklista. **Byggt:** 089 (se nedan). Exemplets reservläge utan signaturkontroll och dess binärfil väljs bort. |
+| umami-software/umami | `ec0ff50` (master) | MIT | **Byggt som mönster:** 091 med ett eget skript och en egen Edge Function. Ingen Umami-tjänst och ingen ny databas. |
+| activepieces/activepieces | `860ce5b8` | MIT, utom `packages/ee/` och `server/api/src/app/ee` | Bara som referens för hur API-anropen ser ut. Ingen motor och ingen kö. |
+
+**Byggt i den här omgången:**
+- **089 Stripe-rättelser:**
+  - delåterbetalningar bokas som skillnaden mot det redan bokade, så att ingen försvinner;
+  - asynkrona betalningar (`checkout.session.async_payment_succeeded`/`_failed`);
+  - tvister (`charge.dispute.created` drar av beloppet, `closed` med status won lägger tillbaka det);
+  - testläge (`stripe.livelage`);
+  - webhookens händelselista sparas, och Edge Function `stripe` uppdaterar endpointen när listan ändras;
+  - köpklicket (`client_reference_id`) kopplas till intäkten i `zeus_stripe_kopklick`.
+- **091 Besök:**
+  - `zeus-besok.js` läggs i varje sida av workern;
+  - Edge Function `besok` tar emot händelserna utan JWT;
+  - `zeus_besok_registrera` hashar besökaren med ett dagssalt som ligger i Vault och sparar aldrig ip-adressen;
+  - bara projektets egna adresser räknas, med ett tak per besökare och per dag;
+  - vyn `zeus_projekt_besok_7d` och veckorapporten visar besökare, köpklick, köp och köp som kom från ett klick.
