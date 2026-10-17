@@ -222,7 +222,7 @@ class SitesSidan(unittest.TestCase):
         code = "\n".join(re.findall(r"<script[^>]*>(.*?)</script>", self.html, re.S))
         for name in re.findall(r'(?:rpc|from)\(\s*"([a-z0-9_.]+)"', code):
             for bad in self.access["forbidden"]:
-                self.assertNotIn(bad, name, f"Sites rör {name}")
+                self.assertNotEqual(bad, name, f"Sites rör {name}")
         self.assertNotIn("sb_secret_", code)
         m = re.search(r'SUPABASE_PUBLISHABLE_KEY\s*=\s*"([^"]+)"', code)
         self.assertIsNotNone(m, "publishable-nyckeln hittades inte")
@@ -233,6 +233,20 @@ class SitesSidan(unittest.TestCase):
             self.assertEqual(role, "anon", "Sites bär en nyckel som inte är anon")
         else:
             self.assertTrue(key.startswith("sb_publishable_"), "okänd nyckeltyp i Sites")
+
+    def test_internal_reply_table_still_rejected_but_contracted_view_allowed(self):
+        self.assertIn("zeus_utskick_svar_oppna", self.access["tables"])
+        self.assertIn("zeus_utskick_svar", self.access["forbidden"])
+        self.assertNotIn("zeus_utskick_svar", self.access["tables"])
+        original = self.html
+        try:
+            self.html += '<script>sb.from("zeus_utskick_svar").select("*")</script>'
+            with self.assertRaises(AssertionError):
+                self.test_never_touches_keys_or_server_secrets()
+            with self.assertRaises(AssertionError):
+                self.test_only_contracted_tables()
+        finally:
+            self.html = original
 
 
 class Databasen(unittest.TestCase):

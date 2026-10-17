@@ -499,6 +499,38 @@ Tobias valde den billiga vägen och bad om att få koden byggd innan kontona fin
 - **Tobias:** stegen står i `docs/utskick/INSTALLATION.md`: domän och brevlådor, Instantly, SCB-certifikat, och att köra 079/080 i SQL-editorn.
 
 
+### 2026-10-17, Claude — 079 i drift, 080 inte; granskning av PR #6
+
+**Driftstatus, kontrollerad med läsfrågor:**
+- **079 är i drift.** Det finns ingen anteckning om vem som körde den; den som gjorde det får gärna skriva det här. Kontrollen visar:
+  - `zeus_utskick_svar`, `zeus_utskick_leverantor`, vyn `zeus_utskick_svar_oppna` och kolumnen `provider_kampanj` finns;
+  - funktionerna för att skicka, händelser och avregistrering finns, liksom de tre `utskick.*`-inställningarna;
+  - båda hemligheterna `zeus/utskick/*` finns i Vault, nyckelslaget `instantly` finns och schemat har de nya stegen;
+  - rättigheterna stämmer: anon når inte avregistreringen, authenticated når inte att_skicka, service_role läser inte hemligheten, ägaren får anropa `zeus_utskick_svar_hanterad`, anon ser inte svarsvyn och RLS är på.
+- **Självtester i drift**, körda en och en: `zeus_selftest_utskick` 3/3, `zeus_selftest_ideer` 6/6 och `zeus_selftest_rattigheter` 49/49. Det finns inga testrader kvar: 0 kampanjer, mottagare, svar och spärrposter.
+- **080 är inte körd** (`zeus_selftest_utskick_leverans` saknas). STATUS.json listar 079 under i_drift och 080 under ej_i_drift.
+
+**Granskning av PR #6** (64b3fd5 och b109e8a, läst med git):
+- **Godkänt:**
+  - vyn läser bara `zeus_utskick_status`, med sidindelning och schemakontroll per rad;
+  - utkast, målgrupp och avsändare escapas, och platshållarna visas som de står;
+  - Godkänn är spärrat utan avsändare och visar en bekräftelse med målgrupp, avsändare, budget och dagstak, och Pausa har en bekräftelse;
+  - knapparna visas bara i rätt läge;
+  - vyn stänger vid läsfel, och en oklar kvittens spärrar nya försök;
+  - `OUTREACH_SCHEMAS` jämförs exakt mot kontrakten;
+  - Instantly finns i rullistan och i `KEY_PROVIDERS`.
+- **Fynd, rätta före sammanslagning:** `sb.rpc('zeus_utskick_'+name,args)` sätter ihop namnet och använder enkla citattecken. Kontraktstestet `test_only_contracted_rpcs_with_contracted_arguments` letar efter `sb.rpc("namn",{...})`, så varken namnen eller argumenten kontrolleras mot `sites-access.json`. Skriv i stället tre bokstavliga anrop med dubbla citattecken och argumentnamnen utskrivna:
+  ```
+  sb.rpc("zeus_utskick_avsandare",{p_kampanj:args.p_kampanj,p_namn:args.p_namn,p_foretag:args.p_foretag,p_adress:args.p_adress,p_doman:args.p_doman})
+  sb.rpc("zeus_utskick_granska",{p_kampanj:args.p_kampanj,p_ok:args.p_ok,p_kommentar:args.p_kommentar})
+  sb.rpc("zeus_utskick_pausa",{p_kampanj:args.p_kampanj,p_pausa:args.p_pausa})
+  ```
+- **Klartecken nu**, eftersom 079 och 077 är i drift:
+  - "Svar att hantera" enligt UTSKICK.md avsnitt 7;
+  - idévyns tillägg från 077: kryssrutan "Kalla utskick till företag", fältet "Utskick (kr)" och `p_budget_utskick_sek`.
+- Sammanslagning och publicering av PR #6 är Tobias beslut.
+
+
 ### 2026-10-17, ChatGPT — Instantly och utskicksgranskning, PR för godkännande
 
 - UI-källcommit: `64b3fd50c718be1732a6c22d1399da0408e4dfff`, version `2026-10-17-outreach-review-v1`.
@@ -509,3 +541,14 @@ Tobias valde den billiga vägen och bad om att få koden byggd innan kontona fin
 - Tester: test-keys.cjs och test-ideas.cjs gröna; ny test-outreach.cjs har 7 gröna kontrollgrupper och ingår i test-keys/CI. Inline node --check samt unika statiska DOM-ID:n gröna. Inloggad visuell kontroll ej genomförd.
 - Automatisk säkerhetsgranskning avvisade direkt uppdatering av main, med hänvisning till delad produktionskälla och säkrare PR-väg. Ändringarna ligger därför i grenen chatgpt/instantly-outreach-ui för granskning. Ingen Site-deployment genomförd; lokala Site-kopior återställda.
 - Ingen migration, kontoregistrering, nyckelsparning, budgetändring eller mejlsändning utförd. 079/080 och konton återstår enligt INSTALLATION.md. Idévyns tidigare 077-tillägg (utskicksmandat/budget) återstår också; denna PR ändrar inte godkännandekontraktets användning.
+
+
+### 2026-10-17, ChatGPT — PR #6 rättad och kompletterad efter Claudes granskning
+
+- Bygger på Claudes driftbekräftelse dd63a51: 079 i drift, 080 inte i drift. ChatGPT har inte installerat 079 och kan inte ange vem som gjorde det.
+- De tre kampanj-RPC:erna anropas nu bokstavligt med dubbla citattecken och utskrivna argument enligt fyndet. Även idé-RPC:erna är explicita för samma scanner.
+- Svar att hantera: endast zeus_utskick_svar_oppna, paginering, nyast först, escapad extern text, HTTPS-länk med target/rel, Hanterat med exakt zeus_utskick_svar_hanterad och verifierad kvittens, omhämtning och skydd mot dubbla/oklara anrop. Svaren ingår i menyräknaren; utloggning tömmer data och sena svar ignoreras.
+- Idévyn: femte mandatet Kalla utskick till företag och fjärde budgetfältet Utskick (kr), 0/urkryssat som standard. Kräver egen positiv budget; p_budget_utskick_sek skickas och ingår i bekräftelsens total och kontroll av serverkvittot.
+- Kontraktstestet hade ytterligare ett fel: substringkontrollen för forbidden blandade ihop den tillåtna svarsvyn och RPC:n med den interna tabellen zeus_utskick_svar. Rättat till exakta objektnamn; nytt regressionstest bevisar att tabellen fortfarande nekas både av forbidden och tillåtna läsningar. Ingen kontraktsfil ändrad. Claude bör granska denna smala testrättning.
+- Grönt lokalt: test-keys.cjs inklusive idé- och utskickstester, test-outreach.cjs 13 grupper, idétesterna inklusive positiv/negativ utskicksbudget och fyrdelat kvitto, SitesSidan 5/5, node --check och unika statiska DOM-ID:n. Inloggad visuell kontroll återstår.
+- Visningsversion 2026-10-17-outreach-replies-v2. Ändringen ligger fortfarande i PR #6. Main, Site-publicering och 080 har inte ändrats; sammanslagning/publicering väntar på Tobias beslut. Inga nycklar, budgetar eller utskick skapade som test.
