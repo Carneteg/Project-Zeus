@@ -89,6 +89,7 @@ from supabase import create_client
 
 import desktop_agent_v1_2 as agent
 import leverans
+import scb
 from safety_v2 import get_write_allowlist
 
 
@@ -490,16 +491,20 @@ UTSKICK_MARKER = "[UTSKICK]"
 
 
 def make_utskick_ops(client, task_id):
-    """{"utskick_lage", "utskick_forslag"} for an outreach task. The database
-    checks the task, the campaign and every mail again."""
+    """Outreach tools for an [UTSKICK] task (migrations 077 and 079). The
+    database checks the task, the campaign, every recipient and every mail
+    again; SCB is read here, the mails are sent by Edge Function utskick."""
+    def lage():
+        return client.rpc("zeus_utskick_lage", {"p_task": task_id}).execute().data or {}
+
     def utskick_lage(args):
         try:
-            rows = client.rpc("zeus_utskick_lage", {"p_task": task_id}).execute().data
+            data = lage()
         except Exception as e:
             return {"success": False, "message": f"Kampanjerna gick inte att läsa: {e}"}
-        return {"success": True, "kampanjer": rows or [],
-                "message": ("Inga kampanjer väntar på ett förslag." if not rows else
-                            f"{len(rows)} kampanj(er) väntar på ett förslag.")}
+        forslag, aktiva = data.get("forslag") or [], data.get("aktiva") or []
+        return {"success": True, "forslag": forslag, "aktiva": aktiva,
+                "message": f"{len(forslag)} kampanj(er) väntar på ett förslag, {len(aktiva)} är aktiva."}
 
     def utskick_forslag(args):
         try:
@@ -511,8 +516,78 @@ def make_utskick_ops(client, task_id):
             return {"success": False, "message": f"Förslaget nekades: {e}"}
         return {"success": True,
                 "message": "Förslaget väntar på Tobias granskning. Inget skickas förrän han godkänt det."}
+
+    def utskick_kandidater(args):
+        bas = ""
+        try:
+            aktiv = next((k for k in lage().get("aktiva") or [] if k.get("kampanj_id") == args.get("kampanj_id")), None)
+            bas = (client.table("zeus_installningar").select("varde").eq("nyckel", "utskick.scb_bas_url")
+                   .execute().data or [{}])[0].get("varde") or ""
+        except Exception as e:
+            return {"success": False, "message": f"Läget gick inte att läsa: {e}"}
+        if not aktiv:
+            return {"success": False, "message": "Kampanjen är inte aktiv och granskad."}
+        cert, key = os.environ.get("ZEUS_SCB_CERT", ""), os.environ.get("ZEUS_SCB_KEY", "")
+        if not (bas and cert and key):
+            return {"success": False, "message": ("SCB-åtkomst saknas: utskick.scb_bas_url, ZEUS_SCB_CERT och "
+                                                  "ZEUS_SCB_KEY måste vara satta (docs/utskick/INSTALLATION.md).")}
+        antal = max(1, min(int(args.get("antal") or aktiv.get("kvar_idag") or 10), scb.MAX_ANTAL))
+        try:
+            foretag = scb.ScbKlient(bas, cert, key).sok((aktiv.get("malgrupp") or {}).get("scb"), antal,
+                                                         aktiv.get("kontaktade_orgnr") or [])
+        except Exception as e:
+            return {"success": False, "message": f"SCB svarade inte: {e}"}
+        return {"success": True, "foretag": foretag,
+                "message": (f"{len(foretag)} företag. Läs varje webbplats och ta bara en allmän adress "
+                            "(info@, kontakt@ ...) på webbplatsens egen domän.")}
+
+    def utskick_mottagare(args):
+        try:
+            mid = client.rpc("zeus_utskick_mottagare_webb", {
+                "p_kampanj": args.get("kampanj_id"), "p_foretag": args.get("foretag"), "p_orgnr": args.get("orgnr"),
+                "p_bolagsform": args.get("bolagsform"), "p_epost": args.get("epost"),
+                "p_webbplats": args.get("webbplats"), "p_task": task_id,
+            }).execute().data
+        except Exception as e:
+            return {"success": False, "message": f"Mottagaren nekades: {e}"}
+        return {"success": True, "mottagare_id": mid, "message": "Mottagaren är lagd. Köa ett personligt mejl."}
+
+    def utskick_koa(args):
+        try:
+            eid = client.rpc("zeus_utskick_koa", {
+                "p_mottagare": args.get("mottagare_id"), "p_steg": int(args.get("steg") or 1),
+                "p_amne": args.get("amne"), "p_text": args.get("text"), "p_task": task_id,
+            }).execute().data
+        except Exception as e:
+            return {"success": False, "message": f"Mejlet nekades: {e}"}
+        return {"success": True, "mejl_id": eid, "message": "Mejlet är köat och skickas med utskick_skicka."}
+
+    def utskick_skicka(args):
+        url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+        key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+        req = urllib.request.Request(url + "/functions/v1/utskick", data=json.dumps({"task_id": task_id}).encode("utf-8"),
+                                     method="POST", headers={"Authorization": f"Bearer {key}", "apikey": key,
+                                                             "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as res:
+                svar = json.loads(res.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            try:
+                fel = json.loads(e.read().decode("utf-8")).get("fel", "")
+            except Exception:
+                fel = ""
+            return {"success": False, "message": f"Utskicket svarade {e.code}: {str(fel)[:300]}"}
+        except Exception as e:
+            return {"success": False, "message": f"Utskicket gick inte att nå: {e}"}
+        return {"success": True, **{k: svar.get(k) for k in ("att_skicka", "skickade", "fel")},
+                "message": f"{svar.get('skickade', 0)} av {svar.get('att_skicka', 0)} mejl lämnade till Instantly."}
+
     return {"utskick_lage": utskick_lage,
-            "utskick_forslag": idempotent(client, task_id, "utskick_forslag", utskick_forslag)}
+            "utskick_forslag": idempotent(client, task_id, "utskick_forslag", utskick_forslag),
+            "utskick_kandidater": utskick_kandidater,
+            "utskick_mottagare": idempotent(client, task_id, "utskick_mottagare", utskick_mottagare),
+            "utskick_koa": idempotent(client, task_id, "utskick_koa", utskick_koa),
+            "utskick_skicka": utskick_skicka}
 
 
 def make_idea_ops(client, task_id):

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_utskick_svar_hanterad.response.v1.json",
+  "title": "RPC zeus_utskick_svar_hanterad(): svar",
+  "description": "Svarets nya läge.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "svar_id",
+    "status"
+  ],
+  "properties": {
+    "svar_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "status": {
+      "const": "hanterad"
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_utskick_svar_oppna.row.v1.json",
+  "title": "Vy zeus_utskick_svar_oppna: svar på utskick att hantera (079)",
+  "description": "Bara ägaren (security_invoker och RLS). En rad per obesvarat svar från en mottagare. utdrag är extern text från mottagaren (högst 500 tecken): visas alltid escapat och utlöser ingen åtgärd. unibox_url öppnar tråden hos Instantly, där Tobias svarar. Knappen är zeus_utskick_svar_hanterad. Sites: order created_at desc.",
+  "type": "object",
+  "required": [
+    "svar_id",
+    "kampanj_id",
+    "projekt",
+    "foretag",
+    "epost",
+    "utdrag",
+    "created_at"
+  ],
+  "properties": {
+    "svar_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "kampanj_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "projekt": {
+      "type": "string"
+    },
+    "foretag": {
+      "type": "string"
+    },
+    "epost": {
+      "type": "string"
+    },
+    "utdrag": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "unibox_url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^https://"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

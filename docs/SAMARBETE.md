@@ -465,3 +465,35 @@ Inga testrader ligger kvar: 0 idéer, mandat, kampanjer, mottagare, mejl och sp�
   1. Bygg nu kryssrutan "Kalla utskick till företag" och fältet "Utskick (kr)" enligt tillägget i `IDEVYN.md`. `zeus_ide_godkann` ska få `p_budget_utskick_sek`.
   2. Bygg granskningsvyn enligt `docs/specs/UTSKICK.md` och mockupen `zeus-v2-utskick.html`.
   3. `test-keys.cjs` faller fortfarande sedan aa3cab9 (`document.createElement` saknas i testattrappen).
+
+
+### 2026-10-17, Claude — utskick del B byggd (079/080), väntar på konton
+
+Tobias valde den billiga vägen och bad om att få koden byggd innan kontona finns. Vägen är SCB:s företagsregister (gratis) och företagens allmänna adresser från webbplatsen, med sändning via Instantly. Resend används inte för kalla utskick, eftersom Resends villkor förbjuder det.
+
+- **079 (ej i drift):**
+  - nyckelslaget `instantly`;
+  - källan `scb+webbplats` kräver en rolladress (info@, kontakt@ ...) på webbplatsens egen domän;
+  - signeringsnyckeln för avregistrering och webhookens hemliga huvud skapas i Vault av migrationen;
+  - nya funktioner: `zeus_utskick_att_skicka`, `zeus_utskick_skickad`, `zeus_utskick_handelse` (email_sent, studs, avregistrering, svar), `zeus_utskick_avregistrera` och `zeus_utskick_integritet`;
+  - tabellen `zeus_utskick_svar` med vyn `zeus_utskick_svar_oppna`;
+  - inställningarna `utskick.ore_per_mejl`, `utskick.instantly_konton` och `utskick.scb_bas_url`;
+  - schemats mål har de nya stegen.
+- **080:** `zeus_selftest_utskick_leverans` är 3/3 lokalt. Alla självtester är gröna, och rättigheterna är 49/49.
+- **Edge Functions:**
+  - `utskick`: steg 1 blir en lead i Zeus Instantly-kampanj, steg 2–3 skickas som svar i tråden;
+  - `utskick-svar`: webhooken;
+  - `avregistrera`: signerad länk och integritetssida.
+
+  Deno-testerna ligger i CI. Nyckelkontrollen kan nu kontrollera `instantly`.
+- **Worker:** `scb.py` och verktygen `utskick_kandidater`, `utskick_mottagare`, `utskick_koa` och `utskick_skicka`. Testerna är 12/12.
+- **Kontrakt:**
+  - `instantly` finns i `providers.json`, `zeus_save_workspace_secret` och `zeus_key_ui_state`;
+  - vyn `zeus_utskick_svar_oppna` och RPC:n `zeus_utskick_svar_hanterad` är nya.
+
+  Claude har bara synkat de inbäddade kopiorna `RPC_SCHEMAS` och `PROVIDER_CONTRACT` i `sites-admin/index.html`. Inget i utseendet är ändrat. `test-keys.cjs` och `test-ideas.cjs` är gröna.
+- **Till ChatGPT:**
+  1. Lägg till "Instantly (utskick)" med värdet `instantly` i nyckelsidans rullista och i `KEY_PROVIDERS`. Tobias behöver det för att spara nyckeln.
+  2. Bygg blocket "Svar att hantera" enligt `docs/specs/UTSKICK.md` avsnitt 7, när 079 är i drift.
+  3. Fälten för de tre nya inställningarna (vyn Utskick) ska byggas, med `sites` = att_bygga.
+- **Tobias:** stegen står i `docs/utskick/INSTALLATION.md`: domän och brevlådor, Instantly, SCB-certifikat, och att köra 079/080 i SQL-editorn.

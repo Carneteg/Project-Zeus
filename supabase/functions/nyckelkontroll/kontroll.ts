@@ -30,6 +30,9 @@ export function kontrollFor(kind: string, key: string, basUrl?: string | null): 
       return { url: "https://api.moonshot.ai/v1/models", headers: bearer };
     case "gemini_aistudio":
       return { url: "https://generativelanguage.googleapis.com/v1beta/models", headers: { "x-goog-api-key": key } };
+    case "instantly":
+      // Utskick (079): kontolistan kostar inget och kräver en giltig nyckel.
+      return { url: "https://api.instantly.ai/api/v2/accounts?limit=1", headers: bearer };
     default:
       return null; // gemini_vertex_eu har en egen väg (vertexUtfall); jev och övriga: ingen automatisk kontroll än
   }

@@ -1086,6 +1086,54 @@
       "status": "i_drift",
       "sites": "att_bygga",
       "anmarkning": "Vilka av rådets skills som sitter i rådet inför schemat (null = inget råd). Rådet körs bara när ägaren klickar (zeus_rad_infor_schema); styrelsen får det senaste utlåtandet om det är högst ett dygn gammalt. Tobias 2026-10-12: styrelsecykeln (måndag) har zeus-digital-product-storefront och refraim-trust-transparency."
+    },
+    {
+      "id": "utskick.ore_per_mejl",
+      "omrade": "utskick",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "utskick.ore_per_mejl"
+      },
+      "kommandobryggan": {
+        "vy": "Utskick",
+        "falt": "utskick.ore_per_mejl"
+      },
+      "angra": true,
+      "status": "migration 079",
+      "sites": "att_bygga",
+      "anmarkning": "Vad ett skickat mejl räknas som mot projektets utskicksbudget, i öre (standard 50). Täcker Instantly, domän och brevlådor."
+    },
+    {
+      "id": "utskick.instantly_konton",
+      "omrade": "utskick",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "utskick.instantly_konton"
+      },
+      "kommandobryggan": {
+        "vy": "Utskick",
+        "falt": "utskick.instantly_konton"
+      },
+      "angra": true,
+      "status": "migration 079",
+      "sites": "att_bygga",
+      "anmarkning": "Avsändarkonton i Instantly (kommaseparerade) på utskicksdomänen, aldrig huvuddomänen."
+    },
+    {
+      "id": "utskick.scb_bas_url",
+      "omrade": "utskick",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "utskick.scb_bas_url"
+      },
+      "kommandobryggan": {
+        "vy": "Utskick",
+        "falt": "utskick.scb_bas_url"
+      },
+      "angra": true,
+      "status": "migration 079",
+      "sites": "att_bygga",
+      "anmarkning": "Adressen till SCB:s API för företagsregistret. Tom tills Tobias har åtkomst; bara scb.se godtas."
     }
   ],
   "ej_styrande_kolumner": {
@@ -1204,7 +1252,9 @@
       "ANTHROPIC_API_KEY",
       "OPENAI_API_KEY",
       "WORKER_NAME",
-      "ZEUS_LOOP"
+      "ZEUS_LOOP",
+      "ZEUS_SCB_CERT",
+      "ZEUS_SCB_KEY"
     ],
     "supabase/functions/vaxel": [
       "SUPABASE_URL",
@@ -1214,6 +1264,18 @@
       "SUPABASE_URL",
       "SUPABASE_SERVICE_ROLE_KEY",
       "SUPABASE_ANON_KEY"
+    ],
+    "supabase/functions/utskick": [
+      "SUPABASE_URL",
+      "SUPABASE_SERVICE_ROLE_KEY"
+    ],
+    "supabase/functions/utskick-svar": [
+      "SUPABASE_URL",
+      "SUPABASE_SERVICE_ROLE_KEY"
+    ],
+    "supabase/functions/avregistrera": [
+      "SUPABASE_URL",
+      "SUPABASE_SERVICE_ROLE_KEY"
     ]
   }
 }

@@ -84,4 +84,8 @@ jobs:
         run: deno check supabase/functions/nyckelkontroll/index.ts
       - name: Deno-tester nyckelkontroll
         run: deno test --allow-read supabase/functions/nyckelkontroll/
+      - name: Typkontroll utskick (079)
+        run: deno check supabase/functions/utskick/index.ts supabase/functions/utskick-svar/index.ts supabase/functions/avregistrera/index.ts
+      - name: Deno-tester utskick (079)
+        run: deno test --allow-read supabase/functions/utskick/ supabase/functions/utskick-svar/ supabase/functions/avregistrera/
 

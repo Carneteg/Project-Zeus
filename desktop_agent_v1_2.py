@@ -491,9 +491,12 @@ TOOLS = [
         "type": "function",
         "name": "utskick_lage",
         "description":
-            "Daily outreach task only (migration 077): list the campaigns that "
-            "wait for a proposal, with the project's idea card, The board's "
-            "verdict and Tobias's review comment if he asked for changes.",
+            "Daily outreach task only (migrations 077 and 079): forslag lists "
+            "the campaigns that wait for a proposal (idea card, The board's "
+            "verdict, Tobias's review comment); aktiva lists the reviewed "
+            "campaigns with today's remaining quota (kvar_idag), remaining "
+            "budget, the three approved drafts, the SCB filter, new recipients "
+            "without a mail (nya) and recipients due for a follow-up.",
         "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": False}
     },
     {
@@ -504,9 +507,12 @@ TOOLS = [
             "three e-mails (first mail and two follow-ups) for one campaign. "
             "Only legal persons in Sweden, never sole traders or private "
             "addresses. Every mail is short, honest about who writes and why, "
-            "contains {{namn}}, {{foretag}}, the sender's company and postal "
-            "address and {{avregistrera}}. Never invent customers or figures. "
-            "Tobias reviews the first round; nothing is sent from here.",
+            "contains {{foretag}}, the sender's company and postal address and "
+            "{{avregistrera}} (recipients are general company addresses, so "
+            "address the company or a role, not a person). Give scb when you "
+            "can: SNI codes, SCB size classes and legal-form codes (49, 31, "
+            "51). Never invent customers or figures. Tobias reviews the first "
+            "round; nothing is sent from here.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -518,9 +524,19 @@ TOOLS = [
                         "bransch": {"type": "string"},
                         "storlek": {"type": "string"},
                         "roll": {"type": "string"},
-                        "land": {"type": "string", "enum": ["SE"]}
+                        "land": {"type": "string", "enum": ["SE"]},
+                        "scb": {
+                            "type": ["object", "null"],
+                            "properties": {
+                                "sni": {"type": "array", "items": {"type": "string"}},
+                                "storlek": {"type": "array", "items": {"type": "string"}},
+                                "juridisk_form": {"type": "array", "items": {"type": "string", "enum": ["49", "31", "51"]}}
+                            },
+                            "required": ["sni", "storlek", "juridisk_form"],
+                            "additionalProperties": False
+                        }
                     },
-                    "required": ["beskrivning", "bransch", "storlek", "roll", "land"],
+                    "required": ["beskrivning", "bransch", "storlek", "roll", "land", "scb"],
                     "additionalProperties": False
                 },
                 "utkast": {
@@ -536,6 +552,69 @@ TOOLS = [
             "required": ["kampanj_id", "malgrupp", "utkast"],
             "additionalProperties": False
         }
+    },
+    {
+        "type": "function",
+        "name": "utskick_kandidater",
+        "description":
+            "Daily outreach task only (migration 079): fetch companies for an "
+            "active campaign from SCB's company register using the campaign's "
+            "SCB filter. Only legal persons; companies already in the campaign "
+            "are left out. Then read each company's own website with fetch_url "
+            "to find a general address.",
+        "parameters": {
+            "type": "object",
+            "properties": {"kampanj_id": {"type": "string"}, "antal": {"type": "integer"}},
+            "required": ["kampanj_id", "antal"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
+        "name": "utskick_mottagare",
+        "description":
+            "Daily outreach task only: add one company from utskick_kandidater "
+            "with a GENERAL address (info@, kontakt@, hej@, order@ ...) that "
+            "you saw on the company's own website, on the website's own "
+            "domain. Never a personal address (firstname@, firstname.lastname@), "
+            "never a guessed address. The database refuses anything else.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "kampanj_id": {"type": "string"}, "orgnr": {"type": "string"}, "foretag": {"type": "string"},
+                "bolagsform": {"type": "string"}, "epost": {"type": "string"}, "webbplats": {"type": "string"}
+            },
+            "required": ["kampanj_id", "orgnr", "foretag", "bolagsform", "epost", "webbplats"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
+        "name": "utskick_koa",
+        "description":
+            "Daily outreach task only: queue one personal mail for a recipient. "
+            "steg 1 is the first mail, 2 and 3 follow-ups (only for recipients "
+            "listed under uppfoljning). Build on the approved draft for the "
+            "step, mention something true about the company from its website, "
+            "keep the sender's company and postal address and {{avregistrera}}. "
+            "The database checks quota, budget, opt-outs and timing.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "mottagare_id": {"type": "string"}, "steg": {"type": "integer", "enum": [1, 2, 3]},
+                "amne": {"type": "string"}, "text": {"type": "string"}
+            },
+            "required": ["mottagare_id", "steg", "amne", "text"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
+        "name": "utskick_skicka",
+        "description":
+            "Daily outreach task only: hand the queued mails to Instantly via "
+            "Edge Function utskick. Call once at the end of the task.",
+        "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": False}
     },
     {
         "type": "function",
@@ -945,7 +1024,7 @@ def execute_tool(name, args, approval_handler):
     if name == "note":
         return _record_note((args or {}).get("text"))
 
-    if name.startswith("board_") or name in ("idea_submit", "utskick_lage", "utskick_forslag"):
+    if name.startswith("board_") or name == "idea_submit" or name.startswith("utskick_"):
         op = BOARD_OPS.get(name)
         if not op:
             return {

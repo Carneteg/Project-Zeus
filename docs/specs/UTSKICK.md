@@ -78,3 +78,15 @@ Uppdateringen sker var 30:e sekund. Formulären ritas inte om under ifyllnad.
 - [ ] Pausa och Återuppta visas bara i rätt läge.
 - [ ] Layouten följer mockupen och staplas på mobil.
 - [ ] `SITE_BUILD` och `version.json` är uppdaterade. Posten i SAMARBETE anger commit och vad som testats.
+
+## 7. Tillägg 079: svar att hantera
+**Byggs först när 079 är i drift.**
+- Under kampanjerna finns ett block, "Svar att hantera", med data från vyn `zeus_utskick_svar_oppna` (kontrakt `contracts/views/zeus_utskick_svar_oppna.row.schema.json`). Raderna sorteras på `created_at` med nyast först.
+- Varje rad visar:
+  - `projekt` och `foretag`;
+  - `epost`;
+  - `utdrag`, som ren escapad text: det är mottagarens egen text och renderas aldrig som HTML;
+  - länken "Öppna tråden" till `unibox_url`, med `rel="noopener noreferrer"` och `target="_blank"`, bara om värdet börjar med https;
+  - knappen "Hanterat", som anropar `zeus_utskick_svar_hanterad(p_svar = svar_id)` och sedan läser om vyn.
+- Menyposten "Utskick" får också räkna antalet rader i `zeus_utskick_svar_oppna`.
+- Zeus svarar aldrig automatiskt. Tobias svarar själv i Instantly.

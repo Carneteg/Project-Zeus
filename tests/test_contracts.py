@@ -37,7 +37,7 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
-    "installningar.json": "c8e10433a2780c9c832d2473b28c9593f6e4e8fd701cdd313604fb85749a684f",
+    "installningar.json": "92a899f423c694e9cad293b498bcdccc6c0746f2036e71499aa038a1db476a24",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
     "moduler/betalning.json": "b2f7cd141d958922884c6d8a3a3a2841e16b0d5197790caeb0a37c56a81e1752",
@@ -46,7 +46,7 @@ CHECKSUMS = {
     "moduler/notiser.json": "83b5d6dee486ee724655c3ead971651ba3c206398893ec0a3eb9b9784ddd040e",
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
-    "providers.json": "b0dc39f5e12a2cd1f8432170e912ef1438233936ec8b21ee24b2b1b9ea73de9b",
+    "providers.json": "8ceab79fb9f96820dfebf3737aa4891accc6678ff6eaf47c40316a1504cc6517",
     "rad/skill.schema.json": "cd6ca2e349049970518f938f8182f55a240f6fa04e24ad5c96a18df370d8fa61",
     "rad/skills/domaren.json": "0b80beb617beecd2206a7bd88e26091439d2d95b393164c042b22247fd607bdc",
     "rad/skills/refraim-trust-transparency.json": "0a5c56887aed29abde445caf7669af54a3987a9272dec3b1327b42ece0c44d2a",
@@ -79,7 +79,7 @@ CHECKSUMS = {
     "rpc/zeus_ide_skapa.response.schema.json": "a7a1d10e88441dc0bacc8908d4963f671d21ed98e0d64942928c1cbee3d5f85e",
     "rpc/zeus_installning_angra.args.schema.json": "d7531e73db4742ffb03f7a8116d9684105ea3696f220dd8748f27b3683350bde",
     "rpc/zeus_installning_angra.response.schema.json": "d01e75ebdffcaf0747da5c825e26a1dfcc87716df449d7481aba0871b2a86870",
-    "rpc/zeus_key_ui_state.response.schema.json": "683b062200608a887e0035c79068069b37cae8830d75956d6a96fc5c65a17700",
+    "rpc/zeus_key_ui_state.response.schema.json": "8eb15dedbcc287dfa5d7d5f6cbacd2552c21bad7294de9be86b6865316e17cc4",
     "rpc/zeus_leveransrapport_nu.response.schema.json": "7ca3df85355205a46b3e8cb6b7867b6dab86014661b7beaaabb0a063761b9de9",
     "rpc/zeus_rad_infor_schema.args.schema.json": "acaebce8645122f45d3627a8942c317fec6385f671a9382fd526c5dc4eabec29",
     "rpc/zeus_rad_infor_schema.response.schema.json": "b5e4758db1dae0bc5333c1cca9220c482f1d190280302512686f46905bb06163",
@@ -87,7 +87,7 @@ CHECKSUMS = {
     "rpc/zeus_rad_starta.response.schema.json": "06d7ff0d46853cf88137d43540e7749ddd0eb9226173fe3727ad9af55a19593f",
     "rpc/zeus_routing_satt_forst.args.schema.json": "e93185796f6fd548d619241ff938f142c5a90019680ecc032d6e27df2f45e9d7",
     "rpc/zeus_routing_satt_forst.response.schema.json": "d28c2d4d9b6104f32b9d8cfaffbe832c4464884fae8d3bdb055319c11ee2cccd",
-    "rpc/zeus_save_workspace_secret.args.schema.json": "94741b1c824d6801f67ec7b836e00b0769040014c52e3a3373c5fbf28eb46178",
+    "rpc/zeus_save_workspace_secret.args.schema.json": "35da82a2f1e5d1fcf698c1b16bacc7d41615a4acc5526a387f163e293446f38a",
     "rpc/zeus_save_workspace_secret.response.schema.json": "7dd71eae087a6202520bba3d511477b5337821c6a9027286470a8d43ca7a2755",
     "rpc/zeus_utskick_avsandare.args.schema.json": "392237d57d40355c2b3a507794f9cc72aecaf9f09a5eec102061e283829f9384",
     "rpc/zeus_utskick_avsandare.response.schema.json": "0f7af5c5e642601cc79f4941da598e57e4a1d29b8aaa550031046ac43e67cbbc",
@@ -95,7 +95,9 @@ CHECKSUMS = {
     "rpc/zeus_utskick_granska.response.schema.json": "4c4860524c91254df28a5bcf1945ce2d3d88343fe6092edbbdb2605be073393d",
     "rpc/zeus_utskick_pausa.args.schema.json": "674783255d6efa9eb6dfdce7a9728446d32aa56e8e4cc8cf0cac9506050d0231",
     "rpc/zeus_utskick_pausa.response.schema.json": "ed56f41761435f3eb5f3913532de90aff76b964b57155158fa9db6695013e8ed",
-    "sites-access.json": "410130eb455b98aaa4b1c7a3a2def243064bac6974679ccaa3a64dcdd5637531",
+    "rpc/zeus_utskick_svar_hanterad.args.schema.json": "99d5768be799938cd6ef3c45800b03ce196eeff6785076f48ec1d23969929df5",
+    "rpc/zeus_utskick_svar_hanterad.response.schema.json": "158f164034a6724ea3b3e119a7b105e74327703839b437c260dae4c5f7a2b6a5",
+    "sites-access.json": "5230bf6db0125f7c1887be66a2134fd5ae82b60c0cdf74260de005fa0d13c1e1",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
     "vaxel/response.schema.json": "36abb4db149f0a01c7a5c8bbaffdd1fadc76434d0d447d407341f26f9c630684",
@@ -129,6 +131,7 @@ CHECKSUMS = {
     "views/zeus_tidslogg.row.schema.json": "88cb649ae1fe5dd5e71f64a939d193c44914c56e179013f8c83f9ac7e889ecae",
     "views/zeus_uppdrag_budget.row.schema.json": "7bf1c300b159ce9619af3ba95210ab4fd440d5c15f3dd639ec543d652476f57a",
     "views/zeus_utskick_status.row.schema.json": "2e18b9d83a96424365ee46f90f054a889d7d19f379cf3177b4234a10773f387d",
+    "views/zeus_utskick_svar_oppna.row.schema.json": "45d8578186a928da696355aca8ba37a1412ea48a5df0b79a45964ae5e4faeea0",
     "views/zeus_vaxel_log.row.schema.json": "bcbb5415b05ca8be3944fa1e9f7d48ae3b02861f8c8ff336fa300b8016545d7b",
     "views/zeus_vaxel_rekommendation.row.schema.json": "d763563ef7ee891a565c5b5441a89956df771963f8c4cb5dd5ef43c3d8bb5169",
     "views/zeus_vaxel_statistik.row.schema.json": "92b59daa93ee239a4aabb5a3a130213e0b3aa5fdab88913db0c7be4463a742b2",
@@ -299,6 +302,17 @@ class Nyckelkontrollen(unittest.TestCase):
         self.assertNotIn('"Access-Control-Allow-Origin": "*"', src)
         self.assertIn("authorization, x-client-info, apikey, content-type", src)
 
+    def test_outreach_functions_read_only_infrastructure_env(self):
+        """Utskick (079): bara infrastrukturens miljövariabler; nycklarna läses ur Vault."""
+        reg = load("installningar.json")
+        for fn in ("utskick", "utskick-svar", "avregistrera"):
+            allowed = set(reg["infrastruktur_env"][f"supabase/functions/{fn}"])
+            for f in (REPO / "supabase" / "functions" / fn).glob("*.ts"):
+                if f.name.endswith("_test.ts"):
+                    continue
+                src = f.read_text(encoding="utf-8")
+                self.assertEqual(sorted(set(re.findall(r'Deno\.env\.get\("([A-Z_]+)"\)', src)) - allowed), [], f.name)
+
     def test_status_values_match_the_database(self):
         sql = (MIGRATIONS / "041_nyckelkontroll.sql").read_text(encoding="utf-8")
         statuses = load("nyckelkontroll/response.schema.json")["properties"]["resultat"]["items"]["properties"]["status"]["enum"]
@@ -430,7 +444,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])
