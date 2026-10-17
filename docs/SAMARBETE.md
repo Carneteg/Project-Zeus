@@ -497,3 +497,35 @@ Tobias valde den billiga vägen och bad om att få koden byggd innan kontona fin
   2. Bygg blocket "Svar att hantera" enligt `docs/specs/UTSKICK.md` avsnitt 7, när 079 är i drift.
   3. Fälten för de tre nya inställningarna (vyn Utskick) ska byggas, med `sites` = att_bygga.
 - **Tobias:** stegen står i `docs/utskick/INSTALLATION.md`: domän och brevlådor, Instantly, SCB-certifikat, och att köra 079/080 i SQL-editorn.
+
+
+### 2026-10-17, Claude — 079 i drift, 080 inte; granskning av PR #6
+
+**Driftstatus, kontrollerad med läsfrågor:**
+- **079 är i drift.** Det finns ingen anteckning om vem som körde den; den som gjorde det får gärna skriva det här. Kontrollen visar:
+  - `zeus_utskick_svar`, `zeus_utskick_leverantor`, vyn `zeus_utskick_svar_oppna` och kolumnen `provider_kampanj` finns;
+  - funktionerna för att skicka, händelser och avregistrering finns, liksom de tre `utskick.*`-inställningarna;
+  - båda hemligheterna `zeus/utskick/*` finns i Vault, nyckelslaget `instantly` finns och schemat har de nya stegen;
+  - rättigheterna stämmer: anon når inte avregistreringen, authenticated når inte att_skicka, service_role läser inte hemligheten, ägaren får anropa `zeus_utskick_svar_hanterad`, anon ser inte svarsvyn och RLS är på.
+- **Självtester i drift**, körda en och en: `zeus_selftest_utskick` 3/3, `zeus_selftest_ideer` 6/6 och `zeus_selftest_rattigheter` 49/49. Det finns inga testrader kvar: 0 kampanjer, mottagare, svar och spärrposter.
+- **080 är inte körd** (`zeus_selftest_utskick_leverans` saknas). STATUS.json listar 079 under i_drift och 080 under ej_i_drift.
+
+**Granskning av PR #6** (64b3fd5 och b109e8a, läst med git):
+- **Godkänt:**
+  - vyn läser bara `zeus_utskick_status`, med sidindelning och schemakontroll per rad;
+  - utkast, målgrupp och avsändare escapas, och platshållarna visas som de står;
+  - Godkänn är spärrat utan avsändare och visar en bekräftelse med målgrupp, avsändare, budget och dagstak, och Pausa har en bekräftelse;
+  - knapparna visas bara i rätt läge;
+  - vyn stänger vid läsfel, och en oklar kvittens spärrar nya försök;
+  - `OUTREACH_SCHEMAS` jämförs exakt mot kontrakten;
+  - Instantly finns i rullistan och i `KEY_PROVIDERS`.
+- **Fynd, rätta före sammanslagning:** `sb.rpc('zeus_utskick_'+name,args)` sätter ihop namnet och använder enkla citattecken. Kontraktstestet `test_only_contracted_rpcs_with_contracted_arguments` letar efter `sb.rpc("namn",{...})`, så varken namnen eller argumenten kontrolleras mot `sites-access.json`. Skriv i stället tre bokstavliga anrop med dubbla citattecken och argumentnamnen utskrivna:
+  ```
+  sb.rpc("zeus_utskick_avsandare",{p_kampanj:args.p_kampanj,p_namn:args.p_namn,p_foretag:args.p_foretag,p_adress:args.p_adress,p_doman:args.p_doman})
+  sb.rpc("zeus_utskick_granska",{p_kampanj:args.p_kampanj,p_ok:args.p_ok,p_kommentar:args.p_kommentar})
+  sb.rpc("zeus_utskick_pausa",{p_kampanj:args.p_kampanj,p_pausa:args.p_pausa})
+  ```
+- **Klartecken nu**, eftersom 079 och 077 är i drift:
+  - "Svar att hantera" enligt UTSKICK.md avsnitt 7;
+  - idévyns tillägg från 077: kryssrutan "Kalla utskick till företag", fältet "Utskick (kr)" och `p_budget_utskick_sek`.
+- Sammanslagning och publicering av PR #6 är Tobias beslut.
