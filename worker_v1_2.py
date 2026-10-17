@@ -348,6 +348,8 @@ PROJEKT_RAD = ("\n\nSkriv bara i projektets mapp (se projekt_lage) med write_fil
                "Workern röktestar sajten i en webbläsare innan den publiceras: inga trasiga länkar, "
                "inga fel i konsolen, inga externa skript och köpknappen går till Stripe. "
                "Workern lägger in besöksräknaren zeus-besok.js i varje sida; ta inte bort den. "
+               "Sajten ska klara WCAG 2.1 AA, som röktestet prövar med axe-core: lang på html, "
+               "alt-text på bilder, tydlig kontrast, en h1 och länkar och knappar med text. "
                "Workern kontrollerar, publicerar och pushar när du är klar.")
 
 
@@ -965,7 +967,9 @@ def leverera_projekt(client, task_id, lev, granskare=None):
         sha = (state.get("resultat") or {}).get("sha") or _sha
     client.rpc("zeus_projekt_kvitto", {"p_task": task_id, "p_commit": sha, "p_filer": files[:500]}).execute()
     var = pub.get("url") or pub.get("fel") or "okänd adress"
-    return f"Projekt {lev.slug}: {len(files)} filer pushade ({sha[:12]}). Publicering: {var}."
+    varn = rok.get("varningar") or []
+    tillagg = (f" Röktestet varnar ({len(varn)}): " + "; ".join(varn[:5]) + ".") if varn else ""
+    return f"Projekt {lev.slug}: {len(files)} filer pushade ({sha[:12]}). Publicering: {var}.{tillagg}"
 
 
 def make_projekt_ops(client, task_id):

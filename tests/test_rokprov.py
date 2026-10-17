@@ -16,10 +16,10 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 import rokprov  # noqa: E402
 
-SIDA = ('<!doctype html><html><head><title>Bokning</title><link rel="stylesheet" href="s.css">'
+SIDA = ('<!doctype html><html lang="sv"><head><title>Bokning</title><link rel="stylesheet" href="s.css">'
         '<link rel="stylesheet" href="https://fonts.example/x.css"></head><body>'
         '<a href="#top">Upp</a><a href="om/">Om</a><a href="mailto:a@b.se">Mejl</a>'
-        '<a href="https://buy.stripe.com/test_1">Köp</a><img src="bild%20ett.svg"></body></html>')
+        '<main><h1>Bokning</h1><a href="https://buy.stripe.com/test_1">Köp</a><img src="bild%20ett.svg" alt="Bild"></main></body></html>')
 
 
 class Statiskt(unittest.TestCase):
@@ -30,8 +30,9 @@ class Statiskt(unittest.TestCase):
         (self.mapp / "index.html").write_text(SIDA, encoding="utf-8")
         (self.mapp / "s.css").write_text("body{}", encoding="utf-8")
         (self.mapp / "bild ett.svg").write_text("<svg/>", encoding="utf-8")
-        (self.mapp / "om" / "index.html").write_text('<html><head><title>Om</title></head>'
-                                                     '<body><a href="../index.html">Hem</a></body></html>', encoding="utf-8")
+        (self.mapp / "om" / "index.html").write_text('<html lang="sv"><head><title>Om</title></head>'
+                                                     '<body><main><h1>Om</h1><a href="../index.html">Hem</a></main></body></html>',
+                                                     encoding="utf-8")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -71,12 +72,58 @@ class Webblasaren(Statiskt):
         res = rokprov.kontrollera(self.mapp)
         if res["fel"] and "Chromium gick inte att starta" in res["fel"][0]:
             self.skipTest("Chromium saknas i den här testmiljön")
-        self.assertEqual(res, {"ok": True, "fel": []}, "anropet till fonts.example avbryts och räknas inte")
-        (self.mapp / "om" / "index.html").write_text('<html><head><title>Om</title></head>'
+        self.assertEqual((res["ok"], res["fel"]), (True, []), "anropet till fonts.example avbryts och räknas inte")
+        (self.mapp / "om" / "index.html").write_text('<html lang="sv"><head><title>Om</title></head>'
                                                      '<body><script>throw new Error("boom")</script></body></html>', encoding="utf-8")
         res = rokprov.kontrollera(self.mapp)
         self.assertFalse(res["ok"])
         self.assertIn("om/index.html: sidfel: boom", res["fel"])
+        # axe-core: en bild utan alt-text stoppar (critical); en sida utan h1 är en varning.
+        (self.mapp / "om" / "index.html").write_text('<html lang="sv"><head><title>Om</title></head>'
+                                                     '<body><main><img src="../bild%20ett.svg"></main></body></html>', encoding="utf-8")
+        res = rokprov.kontrollera(self.mapp)
+        self.assertFalse(res["ok"])
+        self.assertTrue(any("(critical) image-alt" in f for f in res["fel"]), res)
+        self.assertTrue(any("page-has-heading-one" in v for v in res["varningar"]), res)
+
+
+class Axe(unittest.TestCase):
+    def test_the_vendored_axe_is_unchanged_and_licensed(self):
+        js, sv, fel = rokprov.axe_filer()
+        self.assertIsNone(fel)
+        self.assertTrue(js.startswith("/*! axe v4.14.0"))
+        self.assertIn("Mozilla Public", js[:600])
+        self.assertEqual(sv["lang"], "sv")
+        for f in ("LICENSE", "LICENSE-3RD-PARTY.txt", "KALLA.md"):
+            self.assertTrue((rokprov.AXE_DIR / f).is_file(), f)
+        self.assertIn("Mozilla Public License", (rokprov.AXE_DIR / "LICENSE").read_text(encoding="utf-8"))
+
+    def test_a_changed_or_missing_axe_never_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            kopia = Path(tmp)
+            (kopia / "axe.min.js").write_text("/*! axe v4.14.0 */ ändrad", encoding="utf-8")
+            (kopia / "sv.json").write_text('{"lang": "sv"}', encoding="utf-8")
+            saved = rokprov.AXE_DIR
+            rokprov.AXE_DIR = kopia
+            try:
+                self.assertIn("är ändrad", rokprov.axe_filer()[2])
+                (kopia / "axe.min.js").unlink()
+                self.assertIn("saknas", rokprov.axe_filer()[2])
+                self.assertIn("saknas", rokprov.i_webblasare(kopia, playwright_factory=lambda: self.fail("startades"))[0])
+            finally:
+                rokprov.AXE_DIR = saved
+
+    def test_critical_and_serious_stop_the_rest_warn(self):
+        res = {"violations": [
+            {"id": "image-alt", "impact": "critical", "help": "Bilder måste ha alternativ text", "nodes": [{"target": ["img"]}]},
+            {"id": "color-contrast", "impact": "serious", "help": "Kontrast", "nodes": []},
+            {"id": "region", "impact": "moderate", "help": "Landmärken", "nodes": [{"target": ["div"]}]}]}
+        fel, varn = rokprov.axe_utfall("index.html", res, best_practice=False)
+        self.assertEqual(len(fel), 2)
+        self.assertIn("index.html: tillgänglighet (critical) image-alt: Bilder måste ha alternativ text [img]", fel)
+        self.assertEqual(len(varn), 1)
+        fel, varn = rokprov.axe_utfall("index.html", res, best_practice=True)
+        self.assertEqual((len(fel), len(varn)), (0, 3), "best-practice stoppar aldrig")
 
 
 class FakeProjektLev:
@@ -108,6 +155,7 @@ class Projektet(unittest.TestCase):
 
     def test_the_project_agent_is_told_about_the_smoke_test(self):
         self.assertIn("röktestar sajten", worker.PROJEKT_RAD)
+        self.assertIn("WCAG 2.1 AA", worker.PROJEKT_RAD)
 
 
 if __name__ == "__main__":

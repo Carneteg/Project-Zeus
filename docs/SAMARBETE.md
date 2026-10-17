@@ -376,3 +376,12 @@ Tobias valde punkt 1 och 2 ur granskningen av react-email, Stripes exempel, Umam
   1. Kör 087, 088, 089, 090, 091 och 092 i SQL-editorn, en fil i taget.
   2. Därefter driftsätter Claude Edge Functions `stripe` (ny version) och `besok` (ny, utan JWT).
   3. Starta om workern.
+
+### 2026-10-17, Claude — axe-core i röktestet (fjärde omgången referensrepon)
+
+- Varje projektsajt prövas nu med axe-core 4.14.0 (MPL-2.0, oförändrad i `vendor/axe/` med licens och källhänvisning, kontrollsumman verifierad) mot WCAG 2.0/2.1 A och AA, med svensk text.
+- **Critical och serious stoppar publiceringen**, till exempel bilder utan alt-text, `html` utan `lang`, för låg kontrast och länkar utan text. Övrigt blir varningar i uppdragets resultat.
+- Provat i Chromium: en tillgänglig sajt godkänns, och en bristfällig stoppas med fyra fel och tre varningar på svenska.
+- Projektagentens instruktion säger nu att sajten ska klara WCAG 2.1 AA.
+- **ADR-002** har ett avsnitt om de nio repona, med val och bortval. Dittofeed (kundflöden) väntar på Tobias beslut om opt-in eller soft opt-in för marknadsföring till köpare.
+- Ingen migration, och driften påverkas först när workern startas om.

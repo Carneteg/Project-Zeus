@@ -142,3 +142,25 @@ Hämtade med `git clone --depth 1` (filer över 1 MB utelämnade). Inget install
   - `zeus_besok_registrera` hashar besökaren med ett dagssalt som ligger i Vault och sparar aldrig ip-adressen;
   - bara projektets egna adresser räknas, med ett tak per besökare och per dag;
   - vyn `zeus_projekt_besok_7d` och veckorapporten visar besökare, köpklick, köp och köp som kom från ett klick.
+
+## Fjärde omgången (2026-10-17): nio repon till
+
+| Repo | Commit | Licens | Utfall |
+|---|---|---|---|
+| dequelabs/axe-core | `f01bf5c` | MPL-2.0 | **Byggt:** körs i röktestet (se nedan). |
+| GoogleChrome/lighthouse-ci | `a3d0ff8` | Apache-2.0 | Inte på datorn, eftersom det kräver Node. Förslag: egna enkla budgetar i röktestet och eventuellt en GitHub Action som bara rapporterar. |
+| dittofeed/dittofeed | `9127793` | MIT | Kräver Temporal, ClickHouse och Kafka, så inte som plattform. Förslag: stegmodell, prenumerationsgrupper och List-Unsubscribe. Juridiskt beslut om opt-in krävs först. |
+| surveyjs/survey-library | `03558a1` | MIT (bara Form Library) | Förslag: formulär och självtest som säljväg, med färdiga UMD-filer. Integritetsflagga. |
+| diegomura/react-pdf | `e7b14db` | MIT | Senare. Förrendering eller en HTML-rapport är enklare. |
+| vercel/satori | `f725edd` | MPL-2.0 | Senare. Playwright kan redan göra PNG av mallar. |
+| lovell/sharp | `adae0a0` | Apache-2.0; paketen för Windows och wasm är också LGPL-3.0 | Kräver Node med inbyggda moduler och fungerar inte i Supabase Edge. Bara för WebP eller komprimering i CI. |
+| withastro/astro | `c75e897` | MIT | Skjuts upp. Mönster: sitemap och huvudtaggar. |
+| fuma-nama/fumadocs | `5f4ce84` | MIT | Skjuts upp. |
+
+**Byggt:** `vendor/axe/` innehåller den oförändrade `axe.min.js` 4.14.0 och den svenska översättningen från npm-paketet. MPL-2.0 gäller per fil, och licensen, tredjepartslicenserna och källhänvisningen (`KALLA.md`) ligger bredvid filen. SRI-summan kontrolleras mot axe-cores egen `sri-history.json`.
+
+`rokprov.py` kör axe på varje sida:
+- reglerna för WCAG 2.0/2.1 A och AA;
+- brister av graden critical eller serious stoppar publiceringen;
+- moderate, minor och best-practice blir varningar i resultatet;
+- en saknad eller ändrad fil stoppar alltid.
