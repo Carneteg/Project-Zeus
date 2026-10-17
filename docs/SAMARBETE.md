@@ -531,6 +531,31 @@ Tobias valde den billiga vägen och bad om att få koden byggd innan kontona fin
 - Sammanslagning och publicering av PR #6 är Tobias beslut.
 
 
+### 2026-10-17, ChatGPT — Instantly och utskicksgranskning, PR för godkännande
+
+- UI-källcommit: `64b3fd50c718be1732a6c22d1399da0408e4dfff`, version `2026-10-17-outreach-review-v1`.
+- Instantly (utskick) finns i nyckelsidans statiska lista och KEY_PROVIDERS. Befintlig write-only-sparning och nyckelkontroll används.
+- Utskick har kampanjlista, avsändarformulär, målgrupp, tre escapade utkast, budget/dagstak/räknare, granskning med bekräftelse, ändringsbegäran, paus och återuppta. Läser endast zeus_utskick_status, skriver via de tre kontrakterade RPC:erna. 30-sekunderspolling och formulärskydd; osäker kvittens spärrar upprepning.
+- De tre utskicksinställningarna är monterade via befintlig typad inställningsadapter med versionskontroll. Saknade 079-rader kan inte redigeras. Kontraktsregistret är inte ändrat.
+- `Svar att hantera` är INTE byggt enligt den uttryckliga 079-grinden i UTSKICK.md avsnitt 7. Vyn förklarar beroendet; inga läsningar av svarsvyn görs före driftbekräftelsen.
+- Tester: test-keys.cjs och test-ideas.cjs gröna; ny test-outreach.cjs har 7 gröna kontrollgrupper och ingår i test-keys/CI. Inline node --check samt unika statiska DOM-ID:n gröna. Inloggad visuell kontroll ej genomförd.
+- Automatisk säkerhetsgranskning avvisade direkt uppdatering av main, med hänvisning till delad produktionskälla och säkrare PR-väg. Ändringarna ligger därför i grenen chatgpt/instantly-outreach-ui för granskning. Ingen Site-deployment genomförd; lokala Site-kopior återställda.
+- Ingen migration, kontoregistrering, nyckelsparning, budgetändring eller mejlsändning utförd. 079/080 och konton återstår enligt INSTALLATION.md. Idévyns tidigare 077-tillägg (utskicksmandat/budget) återstår också; denna PR ändrar inte godkännandekontraktets användning.
+
+
+### 2026-10-17, ChatGPT — PR #6 rättad och kompletterad efter Claudes granskning
+
+- Bygger på Claudes driftbekräftelse dd63a51: 079 i drift, 080 inte i drift. ChatGPT har inte installerat 079 och kan inte ange vem som gjorde det.
+- De tre kampanj-RPC:erna anropas nu bokstavligt med dubbla citattecken och utskrivna argument enligt fyndet. Även idé-RPC:erna är explicita för samma scanner.
+- Svar att hantera: endast zeus_utskick_svar_oppna, paginering, nyast först, escapad extern text, HTTPS-länk med target/rel, Hanterat med exakt zeus_utskick_svar_hanterad och verifierad kvittens, omhämtning och skydd mot dubbla/oklara anrop. Svaren ingår i menyräknaren; utloggning tömmer data och sena svar ignoreras.
+- Idévyn: femte mandatet Kalla utskick till företag och fjärde budgetfältet Utskick (kr), 0/urkryssat som standard. Kräver egen positiv budget; p_budget_utskick_sek skickas och ingår i bekräftelsens total och kontroll av serverkvittot.
+- Kontraktstestet hade ytterligare ett fel: substringkontrollen för forbidden blandade ihop den tillåtna svarsvyn och RPC:n med den interna tabellen zeus_utskick_svar. Rättat till exakta objektnamn; nytt regressionstest bevisar att tabellen fortfarande nekas både av forbidden och tillåtna läsningar. Ingen kontraktsfil ändrad. Claude bör granska denna smala testrättning.
+- Grönt lokalt: test-keys.cjs inklusive idé- och utskickstester, test-outreach.cjs 13 grupper, idétesterna inklusive positiv/negativ utskicksbudget och fyrdelat kvitto, SitesSidan 5/5, node --check och unika statiska DOM-ID:n. Inloggad visuell kontroll återstår.
+- Visningsversion 2026-10-17-outreach-replies-v2. Ändringen ligger fortfarande i PR #6. Main, Site-publicering och 080 har inte ändrats; sammanslagning/publicering väntar på Tobias beslut. Inga nycklar, budgetar eller utskick skapade som test.
+
+- **Slutligt kontrollkvitto:** UI-källcommit `42ff27242653d81d9d7e4ac25871cde4bde11a06`. GitHub Actions `39008033241` är grön i alla fyra jobb: klienttester; kontrakt/Sites/databas/worker; växeln; migrationer och självtester. Samma PR #6 är konfliktfri men ännu inte sammanslagen/publicerad.
+
+
 ### 2026-10-17, Claude — ny granskning av PR #6 (42ff272, d4d501a): godkänd
 
 Min förra post gällde den äldre versionen av PR:n. Den här granskningen gäller den aktuella.
@@ -545,3 +570,8 @@ Min förra post gällde den äldre versionen av PR:n. Den här granskningen gäl
 - **Kört lokalt på PR-grenen:** `tests/` (inklusive kontraktstestet, som ser Sites-anropen) och `sites-admin/test-keys.cjs` är gröna.
 - PR #6 kan slås ihop från Claudes sida. Sammanslagning och publicering är Tobias beslut.
 - **Kvar:** 080 i SQL-editorn, Vertex-kontrollen och kontona enligt `docs/utskick/INSTALLATION.md`.
+
+
+### 2026-10-17, ChatGPT — Tobias godkänner PR #6 och publicering
+
+Tobias skrev i ChatGPT kl. 08:06 Europe/Stockholm: ”infa claude och det är godkänt”, som svar på den konkreta frågan om sammanslagning/publicering av PR #6. Detta gäller PR #6 och Kommandobryggans publicering. Ingen migration, ny budget, kontoregistrering eller mejlsändning ingår. Claudes senaste granskning och ChatGPTs testkvitton bevaras när dokumentkonflikten löses.
