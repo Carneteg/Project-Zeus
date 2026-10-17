@@ -101,7 +101,7 @@ class Base(unittest.TestCase):
         self.agentkorningar = 0
         self.saved = (agent.run_agent, worker.sync_reports, worker.log_db_event, worker.leverans.Leverans,
                       worker.stegkontroll.kodversion, worker.publicera_projekt, worker.rokprov.kontrollera,
-                      worker.urllib.request.urlopen, dict(os.environ))
+                      worker.urllib.request.urlopen, worker.visuell.granska, dict(os.environ))
         worker.sync_reports = lambda *a, **k: None
         worker.log_db_event = lambda *a, **k: None
         worker.stegkontroll.kodversion = lambda rot=None: KOD
@@ -111,7 +111,7 @@ class Base(unittest.TestCase):
     def tearDown(self):
         (agent.run_agent, worker.sync_reports, worker.log_db_event, worker.leverans.Leverans,
          worker.stegkontroll.kodversion, worker.publicera_projekt, worker.rokprov.kontrollera,
-         worker.urllib.request.urlopen, env) = self.saved
+         worker.urllib.request.urlopen, worker.visuell.granska, env) = self.saved
         os.environ.clear()
         os.environ.update(env)
         os.chdir(self.cwd)
@@ -263,6 +263,12 @@ class Projekt(Base):
             return {"vercel_projekt": self.vercel["projekt"], "url": "https://frisor.example.se"}
         worker.publicera_projekt = publicera
         worker.rokprov.kontrollera = lambda mapp: {"ok": True, "fel": [], "varningar": []}
+        self.visuella = []
+
+        def granska(mapp, ut):
+            self.visuella.append(str(ut))
+            return {"ok": True, "fel": [], "varningar": [], "vyer": ["desktop", "mobil"], "skarmbilder": []}
+        worker.visuell.granska = granska
 
         def urlopen(req, timeout=None):
             body = json.loads(req.data.decode("utf-8"))
@@ -290,6 +296,7 @@ class Projekt(Base):
         self.assertEqual(self.agentkorningar, 1)
         self.assertEqual(len(self.stripe), 1)
         self.assertEqual(self.vercel["skapade"], 1)
+        self.assertEqual(len(self.visuella), 1)  # samma commit: det verifierade steget används
         self.assertEqual(git(self.origin, "rev-parse", "refs/heads/main"), main)
         # start, agentens arbete och besöksräknaren; inget mer efter omstarten.
         self.assertEqual(git(self.origin, "rev-list", "--count", "main"), "3")

@@ -51,9 +51,17 @@ Svara med ett enda JSON-objekt och inget annat:
 def underlag(mal, tester, filer, diff, avkortad, typ="bygge"):
     """Användarmeddelandet till granskaren: allt som data."""
     tester = tester or {}
-    test_rad = ("inte körda (projektbygge: statisk sajt)" if typ == "projekt" else
-                f"{'gröna' if tester.get('ok') else 'röda'}, {tester.get('antal', 0)} tester, "
-                f"{tester.get('misslyckade', 0)} fel ({tester.get('kommando', '?')})")
+    vis = tester.get("visuell") if isinstance(tester.get("visuell"), dict) else None
+    if typ == "projekt" and vis:
+        # 101: röktestet och den visuella granskningen (desktop och mobil) är gröna, annars granskas inget.
+        varn = [str(v)[:200] for v in (vis.get("varningar") or [])[:10]]
+        test_rad = (f"röktest och visuell granskning gröna ({', '.join(vis.get('vyer') or [])})"
+                    + (f"; varningar: {'; '.join(varn)}" if varn else "; inga varningar"))
+    elif typ == "projekt":
+        test_rad = "inte körda (projektbygge: statisk sajt)"
+    else:
+        test_rad = (f"{'gröna' if tester.get('ok') else 'röda'}, {tester.get('antal', 0)} tester, "
+                    f"{tester.get('misslyckade', 0)} fel ({tester.get('kommando', '?')})")
     return ("=== DATA ===\n"
             f"Typ: {typ}\n\n"
             f"Uppdraget och den godkända omfattningen:\n{str(mal or '')[:8000]}\n\n"

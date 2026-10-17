@@ -96,6 +96,7 @@ import projekt
 import rokprov
 import scb
 import stegkontroll
+import visuell
 from safety_v2 import get_write_allowlist
 
 
@@ -352,6 +353,10 @@ PROJEKT_RAD = ("\n\nSkriv bara i projektets mapp (se projekt_lage) med write_fil
                "Workern lägger in besöksräknaren zeus-besok.js i varje sida; ta inte bort den. "
                "Sajten ska klara WCAG 2.1 AA, som röktestet prövar med axe-core: lang på html, "
                "alt-text på bilder, tydlig kontrast, en h1 och länkar och knappar med text. "
+               "Därefter granskas sajten visuellt på desktop och mobil: <meta name=\"viewport\" "
+               "content=\"width=device-width, initial-scale=1\">, ingen sida bredare än skärmen, köpknappen "
+               "synlig i båda vyerna, innehållet läsbart utan JavaScript, inga mallrester och inga "
+               "inloggningar. Lägg till en 404.html som länkar till startsidan. "
                "Workern kontrollerar, publicerar och pushar när du är klar.")
 
 
@@ -1021,9 +1026,14 @@ def _leverera_projekt(client, task_id, lev, granskare=None, steg=None):
     if commit is None:
         return "Projekt: inga ändringar i mappen; inget publicerades."
     _sha, files = commit
+    # Visuell granskning av samma commit, desktop och mobil (101: ett verifierat steg).
+    vis = visuell_steg(steg, lev, _sha)
+    if not vis.get("ok"):
+        return "Projekt: publicerades inte. Visuella granskningen: " + "; ".join((vis.get("fel") or ["okänt fel"])[:10])
     if granskare:
         try:
-            gr = granskare(lev, _sha, files, None, mapp=lev.slug)
+            gr = granskare(lev, _sha, files, {"visuell": {k: vis.get(k) for k in ("ok", "vyer", "varningar", "tillstand")}},
+                           mapp=lev.slug)
         except Exception as e:
             return f"Projekt: publicerades inte; granskningen kunde inte göras ({str(e)[:200]})."
         if not gr.get("godkand"):
@@ -1059,7 +1069,27 @@ def _leverera_projekt(client, task_id, lev, granskare=None, steg=None):
     var = pub.get("url") or pub.get("fel") or "okänd adress"
     varn = rok.get("varningar") or []
     tillagg = (f" Röktestet varnar ({len(varn)}): " + "; ".join(varn[:5]) + ".") if varn else ""
+    vvarn = vis.get("varningar") or []
+    tillagg += (f" Visuella granskningen varnar ({len(vvarn)}): " + "; ".join(vvarn[:5]) + ".") if vvarn else ""
     return f"Projekt {lev.slug}: {len(files)} filer pushade ({sha[:12]}). Publicering: {var}.{tillagg}"
+
+
+GRANSKNINGAR = Path(__file__).resolve().parent.parent / "zeus-granskningar"
+
+
+def visuell_steg(steg, lev, sha):
+    """Den visuella granskningen av commiten, eller det sparade resultatet för
+    samma commit och kodversion. Skärmbilderna hamnar utanför arbetskopian i
+    zeus-granskningar/<slug>/<commit12>/; resultatet sparas även när det är rött,
+    så att ägaren ser det i zeus_visuell_status."""
+    tidigare = steg.hamta("visuell", {"sha": sha}) if steg else None
+    if tidigare is not None:
+        return tidigare
+    res = visuell.granska(lev.mapp, GRANSKNINGAR / lev.slug / sha[:12])
+    res = {**res, "commit": sha, "mapp": f"zeus-granskningar/{lev.slug}/{sha[:12]}"}
+    if steg:
+        steg.spara("visuell", {"sha": sha}, res)
+    return res
 
 
 def make_projekt_ops(client, task_id, lev=None):
