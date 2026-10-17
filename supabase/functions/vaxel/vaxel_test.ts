@@ -5,8 +5,8 @@
 import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
 import { Ajv2020 } from "npm:ajv@8.17.1/dist/2020.js";
 import {
-  actualCostSek, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, mapDbError,
-  openAIUrl, planRoutes, responseBody, settingInt, shouldFallBack, skipReason, toOpenAIChat, useTopp,
+  actualCostSek, budgetSkip, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, mapDbError,
+  openAIUrl, planEscalation, planRoutes, responseBody, settingInt, shouldFallBack, skipReason, toOpenAIChat, useTopp,
   validateRequest, verktygsId, type VaxelRequest,
 } from "./core.ts";
 
@@ -150,6 +150,46 @@ Deno.test("routning: billigast först, ett steg ned per underkännande, ett lås
   assertEquals(planRoutes(routes, null, 2, true).map((r) => r.model), ["a", "b", "c"]);
   assertEquals(planRoutes(routes, { provider: "anthropic", model: "låst" }, 1, false).map((r) => r.model), ["låst"]);
   assertEquals(planRoutes([], null, 0, false), []);
+});
+
+Deno.test("101: upptrappning efter underkännanden, med klassens modeller som reserv", () => {
+  const egna = [
+    { ordning: 1, provider: "mistral", model: "liten" },
+    { ordning: 2, provider: "anthropic", model: "mellan" },
+    { ordning: 3, provider: "anthropic", model: "stor" },
+  ];
+  const toppar = [{ ordning: 1, provider: "anthropic", model: "stor" }, { ordning: 2, provider: "openai", model: "topp" }];
+  // Under tröskeln: bara klassens egna modeller, ett steg ned per underkännande.
+  assertEquals(planEscalation(toppar, egna, null, 1, false).map((r) => r.model), ["mellan", "stor"]);
+  // Över tröskeln: toppmodellerna först, sedan klassens egna utan dubbletter.
+  const plan = planEscalation(toppar, egna, null, 2, true);
+  assertEquals(plan.map((r) => r.model), ["stor", "topp"]);
+  assertEquals(plan.map((r) => r.topp), [true, true]);
+  assertEquals(planEscalation(toppar, egna, null, 0, true).map((r) => [r.model, r.topp === true]),
+    [["stor", true], ["topp", true], ["liten", false], ["mellan", false]]);
+  // Ingen toppmodell i routningen: klassens egna, som förut.
+  assertEquals(planEscalation([], egna, null, 2, true).map((r) => r.model), ["stor"]);
+  // Ett lås gäller ensamt även vid upptrappning.
+  assertEquals(planEscalation(toppar, egna, { provider: "mistral", model: "låst" }, 3, true).map((r) => r.model), ["låst"]);
+});
+
+Deno.test("101: en otillgänglig toppmodell hoppas över och klassens modell tar anropet", () => {
+  const egna = [{ ordning: 1, provider: "mistral", model: "liten" }];
+  const toppar = [{ ordning: 1, provider: "openai", model: "topp" }];
+  const plan = planEscalation(toppar, egna, null, 0, true);
+  // openai är inte tillåten i arbetsytan: hoppas över; mistral anropas.
+  const forst = plan.find((r) => skipReason(r, ["mistral"], ["mistral", "openai"],
+    { provider: r.provider, model: r.model, sek_per_mtok_in: 1, sek_per_mtok_out: 1 }) === null);
+  assertEquals(forst?.model, "liten");
+  assertEquals(skipReason(plan[0], ["mistral"], ["mistral", "openai"], undefined), "leverantören är inte tillåten i arbetsytan");
+});
+
+Deno.test("101: budgeten stoppar en toppmodell men inte reserven; klassens egna modeller får spärren", () => {
+  assertEquals(budgetSkip("budget_sparr", { ordning: 1, provider: "anthropic", model: "stor", topp: true }),
+    "budgeten räcker inte för toppmodellen");
+  assertEquals(budgetSkip("budget_sparr", { ordning: 1, provider: "mistral", model: "liten" }), null);
+  assertEquals(budgetSkip("isolering", { ordning: 1, provider: "anthropic", model: "stor", topp: true }), null);
+  assertEquals(mapDbError("budget_spärr: uppdragets budget räcker inte"), "budget_sparr");
 });
 
 Deno.test("nästa modell prövas bara när leverantören inte svarar", () => {

@@ -129,7 +129,7 @@ export function actualCostSek(u: Usage, p: Price): number {
   return Math.round(cost * 10000) / 10000;
 }
 
-export type Route = { ordning: number; provider: string; model: string; verktyg?: string[] };
+export type Route = { ordning: number; provider: string; model: string; verktyg?: string[]; topp?: boolean };
 export type Lock = { provider: string; model: string };
 
 /** Gäller toppmodellerna? Vid kritisk uppgift eller efter tröskeln för
@@ -146,6 +146,25 @@ export function planRoutes(routes: Route[], lock: Lock | null, underkannanden: n
   const sorted = [...routes].sort((a, b) => a.ordning - b.ordning);
   if (topp || sorted.length === 0) return sorted;
   return sorted.slice(Math.min(Math.max(underkannanden, 0), sorted.length - 1));
+}
+
+/** 101: upptrappningen. Toppmodellerna först; går ingen av dem att använda
+ *  (inte tillåten, saknar nyckel eller pris, svarar inte, eller budgeten räcker
+ *  inte) fortsätter anropet med klassens egna modeller, ett steg längre ned per
+ *  underkännande, som utan upptrappning. Ett lås gäller ensamt som förut. */
+export function planEscalation(topRoutes: Route[], classRoutes: Route[], lock: Lock | null,
+                               underkannanden: number, topp: boolean): Route[] {
+  if (lock || !topp) return planRoutes(classRoutes, lock, underkannanden, false);
+  const toppar = planRoutes(topRoutes, null, underkannanden, true).map((r) => ({ ...r, topp: true }));
+  const egna = planRoutes(classRoutes, null, underkannanden, false)
+    .filter((r) => !toppar.some((t) => t.provider === r.provider && t.model === r.model));
+  return [...toppar, ...egna];
+}
+
+/** 101: en reservation som budgeten stoppar för en toppmodell prövar nästa,
+ *  billigare modell; för klassens egna modeller är budgetspärren svaret. */
+export function budgetSkip(fel: Fel, route: Route): string | null {
+  return fel === "budget_sparr" && route.topp ? "budgeten räcker inte för toppmodellen" : null;
 }
 
 /** Varför en modell hoppas över (0.8), eller null om den kan anropas.

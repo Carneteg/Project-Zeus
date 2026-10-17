@@ -19,8 +19,8 @@
 //      svarar den inte prövas nästa modell
 //   8. loggraden avslutas med verkliga tokens och kostnad
 import {
-  actualCostSek, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock,
-  mapDbError, openAIUrl, planRoutes, type Price, responseBody, type Route, settingInt, shouldFallBack, skipReason,
+  actualCostSek, budgetSkip, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock,
+  mapDbError, openAIUrl, planEscalation, type Price, responseBody, type Route, settingInt, shouldFallBack, skipReason,
   type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
 } from "./core.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
@@ -110,12 +110,15 @@ Deno.serve(async (req: Request) => {
 
     // 4. Modellerna i ordning.
     const topp = useTopp(r, settingInt(settings, "kaskad.underkannanden_fore_topp", 2));
-    const routes = await db(`zeus_routing?klass=eq.${encodeURIComponent(topp ? "topp" : r.klass)}&select=ordning,provider,model,verktyg&order=ordning`) as Route[];
+    const routing = (klass: string) =>
+      db(`zeus_routing?klass=eq.${encodeURIComponent(klass)}&select=ordning,provider,model,verktyg&order=ordning`) as Promise<Route[]>;
+    const routes = await routing(r.klass);
+    const toppRoutes = topp ? await routing("topp") : [];
     const now = encodeURIComponent(new Date().toISOString());
     const locks = await db(`zeus_model_locks?workspace_id=eq.${wsId}&giltig_till=gt.${now}&select=klass,provider,model`) as
       (Lock & { klass: string | null })[];
     const lock = locks.find((l) => l.klass === r.klass) ?? locks.find((l) => l.klass === null) ?? null;
-    const order = planRoutes(routes, lock, r.underkannanden ?? 0, topp);
+    const order = planEscalation(toppRoutes, routes, lock, r.underkannanden ?? 0, topp);
     if (!order.length) return json(500, errorBody("internt_fel", `ingen modell i routningen för klassen ${r.klass}`, trace));
     const prices = await db("zeus_model_prices_idag?select=*") as Price[];
     const active = (await db("zeus_providers?aktiv=is.true&select=id") as { id: string }[]).map((p) => p.id);
@@ -196,6 +199,8 @@ Deno.serve(async (req: Request) => {
         });
       } catch (e) {
         const fel = mapDbError(String((e as Error).message));
+        const orsak = budgetSkip(fel, route);
+        if (orsak) { await skip(route, steg, orsak); continue; }
         return json(errorStatus(fel), errorBody(fel, String((e as Error).message), trace, null, hoppade));
       }
 
@@ -232,7 +237,7 @@ Deno.serve(async (req: Request) => {
           tokens_out: usage.output_tokens ?? 0,
         });
         return json(200, responseBody({
-          anrop_id: anropId, req: r, provider: route.provider, model: route.model, steg, topp,
+          anrop_id: anropId, req: r, provider: route.provider, model: route.model, steg, topp: route.topp === true,
           content: svar.content, stop_reason: svar.stop_reason, usage, kostnad_sek: cost, hoppade,
         }));
       } catch (e) {

@@ -943,6 +943,7 @@ def make_granskare(client, task, vaxel, typ):
         modell.messages = modell
         modell.klass = "granska"
         modell.max_tokens_tak = granskning.MAX_TOKENS
+        modell.underkannanden = 0  # granskaren trappas aldrig upp till byggarens leverantör
         modell.total_sek = 0.0
         diff, avkortad = lev.diff(sha, mapp)
         try:
@@ -1329,6 +1330,7 @@ class VaxelClient:
         self.max_tokens_tak = max_tokens_tak
         self.total_sek = 0.0
         self.calls = 0
+        self.underkannanden = 0
         self.messages = self
 
     def body(self, request):
@@ -1341,6 +1343,8 @@ class VaxelClient:
             "klass": self.klass, "trace_id": f"{self.task_id or 'utan-uppdrag'}:{self.calls}",
             "prompt_version": "desktop_agent_v1_2", "exekverare": self.exekverare,
             "request": req,
+            # 101: växeln trappar upp efter kaskad.underkannanden_fore_topp.
+            **({"underkannanden": min(int(self.underkannanden), 10)} if self.underkannanden else {}),
         }
 
     def create(self, **request):
@@ -1396,8 +1400,25 @@ def make_vaxel_client(client, task, exekverare=None):
     name = "".join(c if c.isascii() and c.isalnum() or c == "-" else "-" for c in name)[:40].strip("-")
     if len(name) < 2:
         name = "exekverare"
-    return VaxelClient(url, key, ws_rows[0]["slug"], task.get("id"), klass, name,
-                       int(tak[0]["max_tokens_tak"]) if tak and tak[0].get("max_tokens_tak") else None)
+    vaxel = VaxelClient(url, key, ws_rows[0]["slug"], task.get("id"), klass, name,
+                        int(tak[0]["max_tokens_tak"]) if tak and tak[0].get("max_tokens_tak") else None)
+    vaxel.underkannanden = uppdrag_underkannanden(client, task)
+    return vaxel
+
+
+def uppdrag_underkannanden(client, task):
+    """101: how many attempts before this one failed (the rework chain of a
+    build, failed reviews in a row for a project). Växeln starts further down
+    its list per failure and goes to the top models after the owner's
+    threshold, within the task's reserved budget. 0 when unknown."""
+    if not task.get("id") or not (task.get("ratt_av") or task.get("projekt_id")):
+        return 0
+    try:
+        n = (client.rpc("zeus_uppdrag_underkannanden", {"p_task": task["id"]}).execute()).data
+        return max(0, min(int(n), 10)) if isinstance(n, int) else 0
+    except Exception as e:
+        print(f"[warn] underkända försök kunde inte läsas; växeln börjar från början: {e}")
+        return 0
 
 
 def make_board_ops(client, worker_id, task_id):
@@ -2252,6 +2273,10 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         return
     if vaxel is not None:
         extra["model_client"] = vaxel
+        if vaxel.underkannanden:
+            log_db_event(client, "task_escalated", {"underkannanden": vaxel.underkannanden},
+                         task_id=task_id, worker_id=worker_id)
+            print(f"  {vaxel.underkannanden} underkända försök före detta: växeln trappar upp inom budgeten.")
 
     set_task_status(client, task_id, {
         "status": "running", "started_at": now_iso()
