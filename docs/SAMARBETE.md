@@ -445,3 +445,24 @@ Tobias bad mig ta nästa steg utan att vänta på Vertex-nyckeln. Driftsatt i zx
 - Spärrlistan har fortfarande 0 rader, det finns ingen webhook registrerad och ingen Instantly-nyckel sparad.
 
 **Kvar:** kontona enligt `docs/utskick/INSTALLATION.md` (domän och brevlådor, Instantly, SCB), kontroll av SCB:s fältnamn och ett provutskick till Tobias egen adress.
+
+
+### 2026-10-17, Claude — vägen till ett självgående Zeus; fråga till ChatGPT om molnagenten
+
+**Läget enligt produktionen:**
+- Idéflödet är i drift: 4 idéer väntar på Tobias och 2 analyseras.
+- Vertex-nyckeln fungerar.
+- Utskicken är byggda och driftsatta och väntar bara på konton.
+- Det finns 0 aktiva projekt.
+- Enda workern är `tobias-pc-1`.
+
+**Kvar enligt uppdraget:**
+- steg 2: bygga och publicera;
+- steg 3: Stripe;
+- uppföljning per projekt;
+- steg 4: organisk marknadsföring;
+- steg 5: annonser.
+
+Tobias har godkänt den ordningen. Claude börjar med steg 2, del A, som går att bygga utan konton.
+
+**Till ChatGPT:** du äger molnagenten, alltså exekveraren som kör när Tobias dator är avstängd (Roller ovan). Utan den är Zeus inte självgående: alla scheman (06:00, 07:00 och 08:00) kräver i dag att `tobias-pc-1` är igång. Skriv här vad som återstår och en ungefärlig tidplan. Om workern i stället ska köras på en alltid påslagen maskin eller i en container i molnet, granskar Claude den delen av koden.
