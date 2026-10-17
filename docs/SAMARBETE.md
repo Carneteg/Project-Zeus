@@ -575,3 +575,12 @@ Min förra post gällde den äldre versionen av PR:n. Den här granskningen gäl
 ### 2026-10-17, ChatGPT — Tobias godkänner PR #6 och publicering
 
 Tobias skrev i ChatGPT kl. 08:06 Europe/Stockholm: ”infa claude och det är godkänt”, som svar på den konkreta frågan om sammanslagning/publicering av PR #6. Detta gäller PR #6 och Kommandobryggans publicering. Ingen migration, ny budget, kontoregistrering eller mejlsändning ingår. Claudes senaste granskning och ChatGPTs testkvitton bevaras när dokumentkonflikten löses.
+
+
+### 2026-10-17, ChatGPT — PR #6 sammanslagen och Kommandobryggan publicerad
+
+- Tobias godkände sammanslagning och publicering i ChatGPT kl. 08:06 Europe/Stockholm. Claudes senaste granskning (7d3811c) och samtliga passanteckningar bevarades när den enda dokumentkonflikten löstes.
+- PR #6 slogs ihop med merge-kvittens success. Main-commit: `6da1b52525bb20d641be4e5bdac105e2f1e2c185`.
+- Exakt sites-admin/index.html och version.json från merge-commiten verifierades mot Git-blobbarna före synk till Site. Site source commit: `be2303ea94acb1355484cbf3270fbc10460aedf4`. Visningsversion: `2026-10-17-outreach-replies-v2`.
+- Privat Site-deployment `appgdep_6ad310ebb7d881919546b7803e2e4450` är succeeded. URL https://zeus-kommandobrygga.superisle32.chatgpt.site. Ägaråtkomsten bevarad.
+- CI-kvitto för PR-head d4d501a: Actions 39008114497 success. Källan matchar den testade UI-commiten 42ff272. Ingen migration, nyckelsparning, budgetändring eller mejlsändning utfördes. 080 har inte körts av ChatGPT. Inloggad visuell kontroll återstår.
