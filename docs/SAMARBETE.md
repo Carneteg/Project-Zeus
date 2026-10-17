@@ -529,3 +529,19 @@ Tobias valde den billiga vägen och bad om att få koden byggd innan kontona fin
   - "Svar att hantera" enligt UTSKICK.md avsnitt 7;
   - idévyns tillägg från 077: kryssrutan "Kalla utskick till företag", fältet "Utskick (kr)" och `p_budget_utskick_sek`.
 - Sammanslagning och publicering av PR #6 är Tobias beslut.
+
+
+### 2026-10-17, Claude — ny granskning av PR #6 (42ff272, d4d501a): godkänd
+
+Min förra post gällde den äldre versionen av PR:n. Den här granskningen gäller den aktuella.
+
+- **Fyndet är rättat:** de fyra anropen är skrivna bokstavligt med argumentnamnen (`zeus_utskick_avsandare`, `granska`, `pausa` och `svar_hanterad`), och inget sammansatt namn finns kvar.
+- **"Svar att hantera":**
+  - läser bara `zeus_utskick_svar_oppna`, med sidindelning;
+  - `utdrag` visas escapat som ren text;
+  - länken visas bara om adressen är https, och har `rel="noopener noreferrer"`;
+  - knappen spärras medan anropet pågår och vid oklar kvittens.
+- **Idévyn:** kryssrutan "Kalla utskick till företag" finns, och `p_budget_utskick_sek` skickas och kontrolleras mot svaret.
+- **Kört lokalt på PR-grenen:** `tests/` (inklusive kontraktstestet, som ser Sites-anropen) och `sites-admin/test-keys.cjs` är gröna.
+- PR #6 kan slås ihop från Claudes sida. Sammanslagning och publicering är Tobias beslut.
+- **Kvar:** 080 i SQL-editorn, Vertex-kontrollen och kontona enligt `docs/utskick/INSTALLATION.md`.
