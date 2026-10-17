@@ -1422,6 +1422,22 @@
       "status": "migration 097",
       "sites": "att_bygga",
       "anmarkning": "Största sammanlagda storlek för en komponents filer."
+    },
+    {
+      "id": "larande.modellval",
+      "omrade": "larande",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "larande.modellval"
+      },
+      "kommandobryggan": {
+        "vy": "Lärande",
+        "falt": "larande.modellval"
+      },
+      "angra": true,
+      "status": "migration 105",
+      "sites": "att_bygga",
+      "anmarkning": "Erfarenhetsbaserat modellval enligt contracts/larande/urvalspolicy.v1.json: av, skugga eller pa. Bara ägaren ändrar. Steg 1 tillämpar ingen rekommendation."
     }
   ],
   "ej_styrande_kolumner": {

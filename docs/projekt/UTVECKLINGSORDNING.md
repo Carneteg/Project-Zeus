@@ -98,7 +98,7 @@ Beställningarna ger inga nya konton, ingen högre budget och inga generella man
    - sammanförande genom samma grindar.
 
    Statistiken jämför solo med specialistupplägg.
-9. **Erfarenhetsminne och utvärderat lärande.** Lärdomar med problem eller
+9. **Erfarenhetsminne och utvärderat lärande (steg 1 byggt, 105/106, se LARANDE.md).** Lärdomar med problem eller
    framgång, sammanhang, åtgärd, utfall, belägg, tillämpningsområde och
    giltighet. Hypoteser hålls skilda från verifierade lärdomar. Relevanta och
    verifierade lärdomar hämtas till planeringen som data, aldrig som

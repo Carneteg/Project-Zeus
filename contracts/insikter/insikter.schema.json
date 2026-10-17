@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.local/contracts/insikter/insikter.schema.json",
+  "title": "zeus_insikter(dagar) – insiktssystemets svar till Kommandobryggan (migration 105)",
+  "description": "Vad som fungerar, vad som kostar utan nytta, varför uppdrag blockerats, vilka modell- och metodval som fungerar per uppgiftsklass och vilka nästa åtgärder som har belägg. Varje post anger om den är fakta, korrelation eller hypotes, var den kommer ifrån, urvalet och osäkerheten. Bara metadata; inga mål, resultat eller projektinnehåll. Läses av ägaren och exekveraren. ChatGPT äger gränssnittet.",
+  "type": "object",
+  "required": ["version", "period", "urval", "poster"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "period": {
+      "type": "object",
+      "required": ["fran", "till", "dagar"],
+      "additionalProperties": false,
+      "properties": {
+        "fran": { "type": "string" },
+        "till": { "type": "string" },
+        "dagar": { "type": "integer", "minimum": 1, "maximum": 365 }
+      }
+    },
+    "urval": {
+      "type": "object",
+      "required": ["rotuppdrag", "observationer"],
+      "additionalProperties": false,
+      "properties": {
+        "rotuppdrag": { "type": "integer", "minimum": 0 },
+        "observationer": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "poster": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": ["typ", "omrade", "rubrik", "varde", "kalla", "urval", "osakerhet"],
+        "additionalProperties": false,
+        "properties": {
+          "typ": { "enum": ["fakta", "korrelation", "hypotes"] },
+          "omrade": { "enum": ["fungerar", "kostar_utan_nytta", "blockerare", "modellval", "lardom", "nasta_atgard", "effekt"] },
+          "rubrik": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "varde": {},
+          "kalla": {
+            "type": "object",
+            "required": ["tabell"],
+            "additionalProperties": false,
+            "properties": {
+              "tabell": { "type": "string" },
+              "ids": { "type": "array", "maxItems": 50 },
+              "fran": { "type": ["string", "null"] },
+              "till": { "type": ["string", "null"] }
+            }
+          },
+          "urval": { "type": "integer", "minimum": 0 },
+          "osakerhet": { "type": "string", "maxLength": 300 }
+        }
+      }
+    }
+  }
+}

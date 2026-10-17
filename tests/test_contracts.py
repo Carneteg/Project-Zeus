@@ -37,7 +37,9 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
-    "installningar.json": "253bda76e05a07f4f786cf4b0e2bc67bf64106f2c2c3b5103ea587f1a1c4c7a1",
+    "installningar.json": "0e29d0d6826ae1c55906bf9f89689ee4d8a095fe2187720970a04be5e77ecd90",
+    "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
+    "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
     "moduler/betalning.json": "b2f7cd141d958922884c6d8a3a3a2841e16b0d5197790caeb0a37c56a81e1752",
@@ -190,6 +192,31 @@ class Kontrakten(unittest.TestCase):
                     "rpc/zeus_key_ui_state.response.schema.json",
                     "nyckelkontroll/request.schema.json", "nyckelkontroll/response.schema.json"):
             self.assertEqual(load(rel)["properties"]["contract_version"]["const"], version, rel)
+
+
+class Urvalspolicyn(unittest.TestCase):
+    """105: policyn i contracts/ och talen i databasen är samma, och den ger
+    inga nya pengar, inga avstängda grindar och inget läge utan ägaren."""
+
+    def test_policy_matches_the_database(self):
+        pol = load("larande/urvalspolicy.v1.json")
+        sql = (MIGRATIONS / "105_larande.sql").read_text(encoding="utf-8")
+        db = re.search(r"jsonb_build_object\('version', (\d+), 'min_observationer', (\d+), 'max_dataalder_dagar', (\d+),\s*"
+                       r"'max_andel_avvikande', ([0-9.]+), 'extra_budget_sek', (\d+)\)", sql)
+        self.assertIsNotNone(db, "zeus_urvalspolicy saknas i 105")
+        self.assertEqual(int(db.group(1)), pol["version"])
+        self.assertEqual(int(db.group(2)), pol["kvalitetskrav"]["min_observationer_per_kombination"])
+        self.assertEqual(int(db.group(3)), pol["kvalitetskrav"]["max_dataalder_dagar"])
+        self.assertEqual(float(db.group(4)), pol["experimentgranser"]["max_andel_avvikande_uppdrag_per_vecka"])
+        self.assertEqual(int(db.group(5)), pol["experimentgranser"]["extra_budget_sek"])
+
+    def test_policy_never_adds_money_or_skips_gates(self):
+        pol = load("larande/urvalspolicy.v1.json")
+        self.assertEqual(pol["experimentgranser"]["extra_budget_sek"], 0)
+        self.assertEqual(pol["lage_standard"], "av")
+        self.assertIn("granska", " ".join(pol["experimentgranser"]["aldrig"]))
+        self.assertTrue(any("granskning" in k for k in pol["kvalitetskrav"]["harda_krav"]))
+        self.assertIn("'larande.modellval', '\"av\"', '\"av\"'", (MIGRATIONS / "105_larande.sql").read_text(encoding="utf-8"))
 
 
 class SitesSidan(unittest.TestCase):
@@ -461,7 +488,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])

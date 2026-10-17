@@ -98,6 +98,7 @@ import scb
 import stegkontroll
 import visuell
 import efterkontroll
+import beslut
 import safety_v2
 from safety_v2 import get_write_allowlist
 
@@ -1140,6 +1141,17 @@ def registrera_utfall(client, task_id, steg, utfall, kategori=None, orsak=None, 
             "p_modell": modell, "p_varaktighet_s": varaktighet_s}).execute()
     except Exception as e:
         print(f"[warn] utfallet {steg} kunde inte registreras: {e}")
+
+
+def larande_aterkoppling(client):
+    """105: återkoppling efter ett avslutat uppdrag. Samma begränsade
+    sammanställning som nattens schema (inga modellanrop, högst 5 nya förslag
+    per dygn); best-effort och tyst utan 105."""
+    try:
+        client.rpc("zeus_larande_sammanstall", {}).execute()
+    except Exception as e:
+        if not saknad_funktion(e, "zeus_larande_sammanstall"):
+            print(f"[warn] lärandets sammanställning gick inte: {e}")
 
 
 def utfall_for_fel(fel):
@@ -2446,6 +2458,13 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
     steg = make_stegkontroll(client, worker_id, task_id) if lev else None
     agent_in = {"goal": goal, "ratt_av": task.get("ratt_av"), "projekt_typ": task.get("projekt_typ")}
     resumed = None
+    # 105: beslutsunderlaget före arbetet, och verifierade lärdomar som data i målet.
+    # Utanför agent_in, så att en omstart inte tappar sitt verifierade steg.
+    run_goal = goal
+    if lev or task.get("rad_id"):
+        beslut_svar = beslut.registrera(client, task, vaxel.underkannanden if vaxel is not None else 0)
+        if lev:
+            run_goal = goal + beslut.lardomar_block(beslut_svar)
     try:
         if steg:
             cp = steg.hamta("agent", agent_in)
@@ -2456,7 +2475,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                 print(f"  Återupptas från ett verifierat steg: agentens arbete ({cp['sha'][:12]}).")
         with (lev.inside() if lev else contextlib.nullcontext()):
             outcome = {"status": "completed", "summary": resumed.get("summary")} if resumed else (runner or agent.run_agent)(
-                goal,
+                run_goal,
                 approval_handler=make_approval_handler(
                     client, worker_id, task_id, timeout_seconds,
                     getattr(lev, "dir", None) if lev else None
@@ -2507,6 +2526,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             registrera_utfall(client, task_id, "uppdrag", utf[0], utf[1], None if utf[0] == "lyckad" else summary,
                               {"agent": outcome["status"], "ateruppt": bool(resumed)}, nyckel=f"{task_id}:uppdrag:{final_status}",
                               varaktighet_s=int(time.time() - task_start_ts))
+            larande_aterkoppling(client)
         log_db_event(
             client, "task_finished",
             {"status": final_status, "agent_status": outcome["status"]},
@@ -2540,6 +2560,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             utf, kat = utfall_for_fel(e)
             registrera_utfall(client, task_id, "uppdrag", utf, kat, str(e), {"fel": type(e).__name__},
                               nyckel=f"{task_id}:uppdrag:failed", varaktighet_s=int(time.time() - task_start_ts))
+            larande_aterkoppling(client)
         log_db_event(
             client, "task_failed", {"error": str(e)},
             task_id=task_id, worker_id=worker_id
