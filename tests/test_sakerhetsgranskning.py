@@ -236,6 +236,8 @@ class Loggning(unittest.TestCase):
         self.assertIn('"args": maskera(args)', src)
         self.assertIn('"result": maskera(result)', src)
         self.assertNotIn(HEMLIS, json.dumps(s.maskera({"result": {"stdout": HEMLIS, "message": HEMLIS}})))
+        for pnr in ("19900101-1234", "900101-1234", "199001011234", "4111 1111 1111 1111"):
+            self.assertNotIn(pnr, s.maskera_text(f"orsak: {pnr} slut"), pnr)
 
 
 class Godkannandet(unittest.TestCase):

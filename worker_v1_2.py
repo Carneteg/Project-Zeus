@@ -97,6 +97,8 @@ import rokprov
 import scb
 import stegkontroll
 import visuell
+import efterkontroll
+import safety_v2
 from safety_v2 import get_write_allowlist
 
 
@@ -883,6 +885,10 @@ def leverera_bygge(client, task_id, lev, granskare=None, steg=None):
         tester = lev.run_tests()
         if steg and tester.get("ok"):
             steg.spara("tester", {"sha": sha}, tester)
+        registrera_utfall(client, task_id, "tester", "lyckad" if tester.get("ok") else "misslyckad", "tester_roda",
+                          tester.get("fel") or ", ".join((tester.get("fel_tester") or [])[:5]),
+                          {"commit": sha, "antal": tester.get("antal"), "misslyckade": tester.get("misslyckade")},
+                          nyckel=f"{task_id}:tester:{sha}")
     # ADR-002: a skipped test is never a delivered one.
     nya = lev.nya_hoppningar(sha) if hasattr(lev, "nya_hoppningar") else []
     if nya:
@@ -913,6 +919,15 @@ def leverera_bygge(client, task_id, lev, granskare=None, steg=None):
     kvitto = (client.rpc("zeus_leverans_kvittera", {
         "p_task_id": task_id, "p_branch": lev.branch, "p_commit_sha": sha,
         "p_filer": files[:500], "p_tester": tester}).execute()).data or {}
+    if kvitto.get("levererad"):
+        registrera_utfall(client, task_id, "leverans", "lyckad", belagg={"commit": sha, "kvitto": kvitto.get("kvitto_id")},
+                          nyckel=f"{task_id}:leverans:{sha}")
+    else:
+        kat = ("nya_hoppningar" if tester.get("nya_hoppningar") else "tester_roda" if not tester["ok"]
+               else "granskning_underkand")
+        registrera_utfall(client, task_id, "leverans", "misslyckad", kat, tester.get("fel") or (gr or {}).get("utlatande") or gr_fel,
+                          {"commit": sha, "kvitto": kvitto.get("kvitto_id"), "rattning": kvitto.get("rattning_task_id")},
+                          nyckel=f"{task_id}:leverans:{sha}")
     if tester["ok"]:
         utfall = "tester gröna"
     else:
@@ -1012,13 +1027,21 @@ def _leverera_projekt(client, task_id, lev, granskare=None, steg=None):
     Vercel och push till main (publicering inom mandatet), sedan kvitto."""
     kontroll = lev.kontroll()
     if not kontroll["ok"]:
+        registrera_utfall(client, task_id, "rokprov", "misslyckad", "rokprov", "; ".join(kontroll["fel"][:3]))
         return "Projekt: publicerades inte. " + "; ".join(kontroll["fel"])
+    # 103: versionsfilen som efterkontrollen känner igen den nya deployen på.
+    if hasattr(lev, "mapp"):
+        try:
+            (Path(lev.mapp) / efterkontroll.VERSIONSFIL).write_text(efterkontroll.versionsinnehall(task_id), encoding="utf-8")
+        except OSError as e:
+            print(f"[warn] versionsfilen kunde inte skrivas: {e}")
     # 091: besöksräknaren i varje sida (före röktestet, som då prövar den också).
     if hasattr(lev, "lagg_in_besoksraknare"):
         lev.lagg_in_besoksraknare(os.environ.get("SUPABASE_URL", "").strip())
     # ADR-002: sajten laddas lokalt i en webbläsare innan något publiceras.
     rok = rokprov.kontrollera(lev.mapp)
     if not rok["ok"]:
+        registrera_utfall(client, task_id, "rokprov", "misslyckad", "rokprov", "; ".join(rok["fel"][:3]))
         return "Projekt: publicerades inte. Röktestet: " + "; ".join(rok["fel"][:10])
     commit = lev.commit()
     if hasattr(lev, "huvud"):
@@ -1029,13 +1052,20 @@ def _leverera_projekt(client, task_id, lev, granskare=None, steg=None):
     # Visuell granskning av samma commit, desktop och mobil (101: ett verifierat steg).
     vis = visuell_steg(steg, lev, _sha)
     if not vis.get("ok"):
+        registrera_utfall(client, task_id, "visuell", "misslyckad", "visuell", "; ".join((vis.get("fel") or [])[:3]),
+                          {"commit": _sha}, nyckel=f"{task_id}:visuell:{_sha}")
         return "Projekt: publicerades inte. Visuella granskningen: " + "; ".join((vis.get("fel") or ["okänt fel"])[:10])
     if granskare:
         try:
             gr = granskare(lev, _sha, files, {"visuell": {k: vis.get(k) for k in ("ok", "vyer", "varningar", "tillstand")}},
                            mapp=lev.slug)
         except Exception as e:
+            registrera_utfall(client, task_id, "granskning", "misslyckad", "annat", str(e)[:200], {"commit": _sha},
+                              nyckel=f"{task_id}:granskning:{_sha}")
             return f"Projekt: publicerades inte; granskningen kunde inte göras ({str(e)[:200]})."
+        registrera_utfall(client, task_id, "granskning", "lyckad" if gr.get("godkand") else "misslyckad",
+                          "granskning_underkand", "; ".join(str(f) for f in (gr.get("blockerande") or [])[:3]),
+                          {"commit": _sha, "utlatande": gr.get("utlatande")}, nyckel=f"{task_id}:granskning:{_sha}")
         if not gr.get("godkand"):
             fynd = "; ".join(str(f) for f in (gr.get("blockerande") or [])[:5])
             rad = (f"Projekt: publicerades inte. Granskningen ({gr.get('utlatande')}"
@@ -1051,6 +1081,8 @@ def _leverera_projekt(client, task_id, lev, granskare=None, steg=None):
     pub = publicera_projekt(task_id)
     if "svarade 403" in str(pub.get("fel", "")):
         # En spärr i databasen (mandat eller granskning): ingenting pushas.
+        registrera_utfall(client, task_id, "publicering", "blockerad", "mandat", pub["fel"], {"commit": _sha},
+                          nyckel=f"{task_id}:publicering:{_sha}")
         return f"Projekt: publicerades inte. {pub['fel']}"
     key = f"projekt-push:{task_id}"
     state = (client.rpc("zeus_sidoeffekt_borja", {
@@ -1066,15 +1098,83 @@ def _leverera_projekt(client, task_id, lev, granskare=None, steg=None):
     else:
         sha = (state.get("resultat") or {}).get("sha") or _sha
     client.rpc("zeus_projekt_kvitto", {"p_task": task_id, "p_commit": sha, "p_filer": files[:500]}).execute()
+    registrera_utfall(client, task_id, "publicering", "lyckad" if pub.get("url") else "misslyckad", "publicering",
+                      pub.get("fel"), {"commit": sha, "url": pub.get("url")}, nyckel=f"{task_id}:publicering:{sha}")
+    # 103: push och startad deploy är inget kvitto; den verkliga sajten kontrolleras.
+    efter = efterkontroll_steg(client, task_id, lev, pub.get("url"), sha) if pub.get("url") else None
     var = pub.get("url") or pub.get("fel") or "okänd adress"
     varn = rok.get("varningar") or []
     tillagg = (f" Röktestet varnar ({len(varn)}): " + "; ".join(varn[:5]) + ".") if varn else ""
     vvarn = vis.get("varningar") or []
     tillagg += (f" Visuella granskningen varnar ({len(vvarn)}): " + "; ".join(vvarn[:5]) + ".") if vvarn else ""
+    if efter is None:
+        tillagg += " Efterkontroll: ingen publicerad adress att kontrollera."
+    elif efter["ok"]:
+        tillagg += f" Efterkontroll: den nya versionen svarar på {efter['url']} (verifierad leverans)."
+    else:
+        tillagg += " Efterkontroll MISSLYCKADES: " + "; ".join(efter["fel"][:5]) + "."
     return f"Projekt {lev.slug}: {len(files)} filer pushade ({sha[:12]}). Publicering: {var}.{tillagg}"
 
 
 GRANSKNINGAR = Path(__file__).resolve().parent.parent / "zeus-granskningar"
+_KODVERSION = []
+
+
+def kodversion():
+    if not _KODVERSION:
+        _KODVERSION.append(stegkontroll.kodversion(Path(__file__).resolve().parent))
+    return _KODVERSION[0]
+
+
+def registrera_utfall(client, task_id, steg, utfall, kategori=None, orsak=None, belagg=None, nyckel=None,
+                      modell=None, varaktighet_s=None):
+    """103: ett utfall för statistiken och lärandet. Nyckeln gör det idempotent
+    (en omstart räknar inte två gånger). Best-effort: statistiken stoppar aldrig
+    ett uppdrag. Orsaken maskeras här och i databasen."""
+    try:
+        client.rpc("zeus_utfall_registrera", {
+            "p_nyckel": (nyckel or f"{task_id}:{steg}")[:200], "p_task": task_id, "p_steg": steg, "p_utfall": utfall,
+            "p_kategori": None if utfall == "lyckad" else (kategori or "annat"),
+            "p_orsak": safety_v2.maskera_text(orsak)[:500] if orsak else None,
+            "p_belagg": safety_v2.maskera(belagg or {}), "p_kodversion": kodversion(),
+            "p_modell": modell, "p_varaktighet_s": varaktighet_s}).execute()
+    except Exception as e:
+        print(f"[warn] utfallet {steg} kunde inte registreras: {e}")
+
+
+def utfall_for_fel(fel):
+    """(utfall, kategori) för ett uppdrag som stannade. En spärr, ett nödstopp
+    eller en budget som tog slut är blockerad, aldrig ett fel att lära sig gå runt."""
+    t = str(fel)
+    if "budget_spärr" in t or "budget_sparr" in t:
+        return "blockerad", "budget"
+    if "nödstopp" in t or "stoppades mellan två steg" in t:
+        return "avbruten", "avbrott"
+    if "Godkännandet" in t:
+        return "blockerad", "godkannande"
+    if "zeus_spärr" in t or "mandat" in t:
+        return "blockerad", "mandat"
+    if "ingen_modell" in t or "växeln HTTP 5" in t or "leverantor_fel" in t:
+        return "misslyckad", "modell"
+    if "timed out" in t or "tidsgräns" in t or "Timeout" in t:
+        return "misslyckad", "tidsgrans"
+    if "URLError" in t or "Connection" in t or "nätverk" in t:
+        return "misslyckad", "natverk"
+    return "misslyckad", "annat"
+
+
+def efterkontroll_steg(client, task_id, lev, url, sha):
+    kop = False
+    try:
+        kop = any(efterkontroll._KOP.search(p.read_text(encoding="utf-8", errors="ignore"))
+                  for p in Path(lev.mapp).rglob("*.html"))
+    except Exception:
+        pass
+    res = efterkontroll.kontrollera(url, task_id, kopknapp=kop)
+    registrera_utfall(client, task_id, "efterkontroll", "lyckad" if res["ok"] else "misslyckad", "efterkontroll",
+                      "; ".join(res["fel"][:3]), {"commit": sha, "url": res["url"], "forsok": res["forsok"]},
+                      nyckel=f"{task_id}:efterkontroll:{sha}")
+    return res
 
 
 def visuell_steg(steg, lev, sha):
@@ -2401,6 +2501,12 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             "completed_at": now_iso(),
             **vaxel_usage(usage_fields(run_model), vaxel),
         }, owner=worker_id)
+        if lev or task.get("rad_id"):
+            # 103: hela uppdragets utfall (byggen, projekt och rådets uppdrag).
+            utf = {"completed": ("lyckad", None), "cancelled": ("avbruten", "avbrott")}.get(final_status, ("misslyckad", "annat"))
+            registrera_utfall(client, task_id, "uppdrag", utf[0], utf[1], None if utf[0] == "lyckad" else summary,
+                              {"agent": outcome["status"], "ateruppt": bool(resumed)}, nyckel=f"{task_id}:uppdrag:{final_status}",
+                              varaktighet_s=int(time.time() - task_start_ts))
         log_db_event(
             client, "task_finished",
             {"status": final_status, "agent_status": outcome["status"]},
@@ -2430,6 +2536,10 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             "status": "failed", "error": str(e), "completed_at": now_iso(),
             **vaxel_usage(usage_fields(run_model), vaxel),
         }, owner=worker_id)
+        if lev or task.get("rad_id"):
+            utf, kat = utfall_for_fel(e)
+            registrera_utfall(client, task_id, "uppdrag", utf, kat, str(e), {"fel": type(e).__name__},
+                              nyckel=f"{task_id}:uppdrag:failed", varaktighet_s=int(time.time() - task_start_ts))
         log_db_event(
             client, "task_failed", {"error": str(e)},
             task_id=task_id, worker_id=worker_id

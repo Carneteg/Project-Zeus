@@ -245,12 +245,14 @@ class Byggvagen(unittest.TestCase):
         self.assertEqual((args["p_task"], args["p_commit"], args["p_utlatande"]), (TASK, "a" * 40, "godkann"))
 
     def setUp(self):
-        self._rok, self._vis = worker.rokprov.kontrollera, worker.visuell.granska
+        self._rok, self._vis, self._efter = worker.rokprov.kontrollera, worker.visuell.granska, worker.efterkontroll.kontrollera
+        worker.efterkontroll.kontrollera = lambda url, task_id, **kw: {"ok": True, "fel": [], "version": True,
+                                                                       "forsok": 1, "url": url}
         worker.rokprov.kontrollera = lambda mapp: {"ok": True, "fel": []}
         worker.visuell.granska = lambda mapp, ut: {"ok": True, "fel": [], "varningar": [], "vyer": ["desktop", "mobil"]}
 
     def tearDown(self):
-        worker.rokprov.kontrollera, worker.visuell.granska = self._rok, self._vis
+        worker.rokprov.kontrollera, worker.visuell.granska, worker.efterkontroll.kontrollera = self._rok, self._vis, self._efter
 
     def test_a_project_is_not_published_without_an_approved_review(self):
         db, lev = RecordingDB(), FakeLev()

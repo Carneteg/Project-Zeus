@@ -101,7 +101,8 @@ class Base(unittest.TestCase):
         self.agentkorningar = 0
         self.saved = (agent.run_agent, worker.sync_reports, worker.log_db_event, worker.leverans.Leverans,
                       worker.stegkontroll.kodversion, worker.publicera_projekt, worker.rokprov.kontrollera,
-                      worker.urllib.request.urlopen, worker.visuell.granska, dict(os.environ))
+                      worker.urllib.request.urlopen, worker.visuell.granska, worker.efterkontroll.kontrollera,
+                      dict(os.environ))
         worker.sync_reports = lambda *a, **k: None
         worker.log_db_event = lambda *a, **k: None
         worker.stegkontroll.kodversion = lambda rot=None: KOD
@@ -111,7 +112,7 @@ class Base(unittest.TestCase):
     def tearDown(self):
         (agent.run_agent, worker.sync_reports, worker.log_db_event, worker.leverans.Leverans,
          worker.stegkontroll.kodversion, worker.publicera_projekt, worker.rokprov.kontrollera,
-         worker.urllib.request.urlopen, worker.visuell.granska, env) = self.saved
+         worker.urllib.request.urlopen, worker.visuell.granska, worker.efterkontroll.kontrollera, env) = self.saved
         os.environ.clear()
         os.environ.update(env)
         os.chdir(self.cwd)
@@ -269,6 +270,12 @@ class Projekt(Base):
             self.visuella.append(str(ut))
             return {"ok": True, "fel": [], "varningar": [], "vyer": ["desktop", "mobil"], "skarmbilder": []}
         worker.visuell.granska = granska
+        self.efterkontroller = []
+
+        def efter(url, task_id, **kw):
+            self.efterkontroller.append(url)
+            return {"ok": True, "fel": [], "version": True, "forsok": 1, "url": url}
+        worker.efterkontroll.kontrollera = efter
 
         def urlopen(req, timeout=None):
             body = json.loads(req.data.decode("utf-8"))
