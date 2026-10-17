@@ -37,7 +37,7 @@ from pathlib import Path
 import anthropic
 import browser_controller
 import nathamtning
-from safety_v2 import safety_check_v2, log_event, maskera
+from safety_v2 import safety_check_v2, log_event, maskera, minimal_miljo
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -1544,21 +1544,9 @@ def _kill_tree(proc):
 
 
 # The shell gets only what commands need to run, never the worker's keys
-# (SUPABASE_*, STRIPE_*, ANTHROPIC_* and the rest of .env).
-SKAL_MILJO = ("PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "TEMP", "TMP", "TMPDIR",
-              "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA",
-              "PROGRAMFILES", "PROGRAMFILES(X86)", "COMMONPROGRAMFILES", "NUMBER_OF_PROCESSORS",
-              "PROCESSOR_ARCHITECTURE", "OS", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "USER", "USERNAME", "LOGNAME",
-              "SHELL", "PYTHONIOENCODING", "PYTHONUTF8")
-
-
+# (safety_v2.minimal_miljo).
 def skal_miljo(miljo=None):
-    miljo = os.environ if miljo is None else miljo
-    tillatna = {k.upper() for k in SKAL_MILJO}
-    ut = {k: v for k, v in miljo.items() if k.upper() in tillatna}
-    ut["PYTHONDONTWRITEBYTECODE"] = "1"
-    ut["GIT_TERMINAL_PROMPT"] = "0"
-    return ut
+    return minimal_miljo(miljo)
 
 
 def run_shell_killable(command, timeout=SHELL_TIMEOUT_S):

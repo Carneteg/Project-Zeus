@@ -297,6 +297,26 @@ def get_write_allowlist():
     )
 
 
+# ---- Environment ---------------------------------------------------------
+# Commands and generated code (the agent's shell, a build's own tests) get
+# only what programs need to run, never the worker's keys (SUPABASE_*,
+# STRIPE_*, ANTHROPIC_* and the rest of .env). ChatGPT's review, finding 2.
+MINIMAL_MILJO = ("PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "TEMP", "TMP", "TMPDIR",
+                 "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA",
+                 "PROGRAMFILES", "PROGRAMFILES(X86)", "COMMONPROGRAMFILES", "NUMBER_OF_PROCESSORS",
+                 "PROCESSOR_ARCHITECTURE", "OS", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "USER", "USERNAME", "LOGNAME",
+                 "SHELL", "PYTHONIOENCODING", "PYTHONUTF8")
+
+
+def minimal_miljo(miljo=None):
+    miljo = os.environ if miljo is None else miljo
+    tillatna = {k.upper() for k in MINIMAL_MILJO}
+    ut = {k: v for k, v in miljo.items() if k.upper() in tillatna}
+    ut["PYTHONDONTWRITEBYTECODE"] = "1"
+    ut["GIT_TERMINAL_PROMPT"] = "0"
+    return ut
+
+
 # ---- Addresses ---------------------------------------------------------
 # fetch_url reaches public addresses only. The classification checks the URL;
 # nathamtning.py checks the address actually connected to (after DNS and on

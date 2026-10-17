@@ -110,6 +110,21 @@ class _Server(http.server.BaseHTTPRequestHandler):
         pass
 
 
+class ByggetsTester(unittest.TestCase):
+    def test_a_builds_own_suite_does_not_see_the_workers_keys(self):
+        import leverans
+        seen = {}
+
+        def run(cmd, **kw):
+            seen.update(kw["env"])
+            return types.SimpleNamespace(returncode=0, stdout="Ran 1 test\n\nOK\n", stderr="")
+        lev = leverans.Leverans(REPO, "8e8e8e8e-0000-4000-8000-000000000000", run=run)
+        lev.env = {"PATH": "/bin", "SUPABASE_SERVICE_ROLE_KEY": HEMLIS, "STRIPE_KEY_LIVE": HEMLIS}
+        self.assertTrue(lev.run_tests()["ok"])
+        self.assertNotIn(HEMLIS, json.dumps(seen))
+        self.assertEqual(seen.get("PYTHONDONTWRITEBYTECODE"), "1")
+
+
 class Hamtning(unittest.TestCase):
     def test_private_ranges_and_odd_forms_are_blocked(self):
         for u in ("http://172.17.0.1/", "http://[fd00::1]/", "http://[::1]/", "http://[::ffff:10.0.0.1]/",

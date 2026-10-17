@@ -23,6 +23,7 @@ import sys
 from pathlib import Path
 
 import sokvagar
+from safety_v2 import minimal_miljo
 
 BRANCH_PREFIX = "zeus/b-"
 GIT_TIMEOUT_S = 180
@@ -207,8 +208,9 @@ class Leverans:
             # No bytecode: the test run must not leave files that end up in the commit.
             # ZEUS_LOOP comes from the worker's .bat loop; the suite must not
             # inherit it (it changed check_code_update's path, 2026-10-15).
-            env = {k: v for k, v in self.env.items() if k != "ZEUS_LOOP"}
-            res = self._run(command, cwd=str(self.dir), env=dict(env, PYTHONDONTWRITEBYTECODE="1"),
+            # The suite is the build's own (generated) code: it never sees the worker's keys.
+            env = minimal_miljo(self.env)
+            res = self._run(command, cwd=str(self.dir), env=env,
                             capture_output=True,
                             text=True, encoding="utf-8", errors="replace", timeout=TEST_TIMEOUT_S)
         except subprocess.TimeoutExpired:
