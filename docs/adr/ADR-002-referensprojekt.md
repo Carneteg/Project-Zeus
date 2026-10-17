@@ -185,3 +185,12 @@ Hämtade med `git clone --depth 1` (filer över 1 MB utelämnade). Inget install
 - `claim_next_task_ws` tar uppdraget igen när frågan är besvarad eller har gått ut.
 - Vid en omstart parkeras uppdraget i stället för att avbrytas.
 - När uppdraget körs om får samma åtgärd sitt beslut direkt. Uppdraget börjar fortfarande om från början; att fortsätta från sparade steg är punkt 3 i gap-analysen och är inte byggt.
+
+## Sjätte omgången (2026-10-17): komponentbevakning
+
+| Repo | Commit | Licens | Utfall |
+|---|---|---|---|
+| octokit/octokit.js | `bc34dea` | MIT | Används inte: Python-workern når GitHubs REST-API direkt, utan en ny TypeScript-tjänst. |
+| ossf/scorecard | `0fa61d1` | Apache-2.0 | Används via det publika API:t `api.scorecard.dev` som underlag för en kandidat, aldrig som säkerhetsbevis. |
+
+**Byggt:** komponentbevakning för aktiva projekt (097/098, `komponent.py`). Beskrivningen finns i `docs/projekt/KOMPONENTER.md`.

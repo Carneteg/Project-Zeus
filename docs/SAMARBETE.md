@@ -410,3 +410,20 @@ Tobias valde punkt 1 och 2 ur gap-analysen av DBOS och OPA. Ingen andra exekvera
   1. Kör 087–096 i SQL-editorn, en fil i taget.
   2. Starta om workern.
   3. Inga regler finns från början. Allt fungerar som i dag tills du skapar den första.
+
+### 2026-10-17, Claude — komponentbevakning för aktiva projekt (097/098)
+
+Tobias uppdrag via ChatGPT: Zeus ska leta på GitHub efter komponenter som gynnar projekt som redan körs, och själv lägga till dem inom mandatet.
+
+Det är en utökning av GitHub-bevakningen (075), som körs i den vanliga kön med den ensamma exekveraren och gäller bara kundprojekt.
+- **Komponentuppdrag:** ett per aktivt projekt och vecka (onsdag), högst 10 kr och inom byggbudgeten.
+- **Integrationen** kräver ägarens nya komponentmandat per projekt (`zeus_projekt_komponenter`) och mandatet publicera. Utan det sparas bara förslag med blockeraren "saknat mandat".
+- **Spårbarhet:** källa, låst commit, licens (kontrollerad mot GitHub), Scorecard som underlag, testresultat, beslut och integrationens commit, som går att återställa med git revert. Allt syns i `zeus_komponent_status`.
+- **Grindar:** projektets vanliga grindar gäller (röktest, axe-core och oberoende granskning).
+
+Självtestet `zeus_selftest_komponenter` är 3/3 lokalt. Hämtningen är provad live mot GitHub (raw) och Scorecard. `api.github.com` är blockerad i Claudes sandlåda men nås från Tobias dator.
+- **Till ChatGPT:**
+  - fyra nya inställningar `komponent.*` (att_bygga);
+  - en framtida knapp "Tillåt komponenter" per projekt (`zeus_projekt_komponenter`);
+  - vyn `zeus_komponent_status` med knappen Avvisa (`zeus_komponent_avvisa`). Claude lägger till kontrakten när du bygger dem.
+- **Tobias:** kör 093–098 i SQL-editorn och starta om workern. Det finns inga aktiva projekt än, så bevakningen har inget att göra förrän ett projekt godkänns.

@@ -1358,6 +1358,70 @@
       "status": "migration 095",
       "sites": "att_bygga",
       "anmarkning": "Så länge gäller en fråga till ägaren; därefter räknas den som nej."
+    },
+    {
+      "id": "komponent.per_vecka",
+      "omrade": "projekt",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "komponent.per_vecka"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "komponent.per_vecka"
+      },
+      "angra": true,
+      "status": "migration 097",
+      "sites": "att_bygga",
+      "anmarkning": "Högst så många komponentuppdrag per aktivt projekt och vecka. 0 stänger av."
+    },
+    {
+      "id": "komponent.uppdrag_budget_sek",
+      "omrade": "projekt",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "komponent.uppdrag_budget_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "komponent.uppdrag_budget_sek"
+      },
+      "angra": true,
+      "status": "migration 097",
+      "sites": "att_bygga",
+      "anmarkning": "Budget för ett komponentuppdrag, räknas mot projektets byggbudget."
+    },
+    {
+      "id": "komponent.licenser",
+      "omrade": "projekt",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "komponent.licenser"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "komponent.licenser"
+      },
+      "angra": true,
+      "status": "migration 097",
+      "sites": "att_bygga",
+      "anmarkning": "Tillåtna licenser (SPDX) för komponenter; allt annat blockeras."
+    },
+    {
+      "id": "komponent.max_kb",
+      "omrade": "projekt",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "komponent.max_kb"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "komponent.max_kb"
+      },
+      "angra": true,
+      "status": "migration 097",
+      "sites": "att_bygga",
+      "anmarkning": "Största sammanlagda storlek för en komponents filer."
     }
   ],
   "ej_styrande_kolumner": {
