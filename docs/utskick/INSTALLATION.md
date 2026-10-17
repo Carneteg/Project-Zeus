@@ -33,7 +33,9 @@ Webhooken behöver du inte skapa. Edge Function `utskick` registrerar den själv
 4. Fyll i inställningen `utskick.scb_bas_url` med den adress SCB anger, till exempel `https://privateapi.scb.se/nv0101/v1/sokpavar`.
 5. Säg till Claude. SCB:s nya API kom i september 2026, så fältnamnen i `scb.py` kontrolleras mot SCB:s fältlista innan första riktiga hämtningen.
 
-## 4. Driftsättning (Claude gör det när 1–3 är klara)
+## 4. Driftsättning
+
+**Klart 2026-10-17:** Edge Functions `utskick` (med JWT), `utskick-svar` och `avregistrera` (utan JWT) är driftsatta, och nyckelkontrollen kan kontrollera Instantly. Utan Instantly-nyckel och avsändarkonton gör de ingenting. Kvar när 1–3 är klara:
 - Tobias kör 079 och 080 i SQL-editorn. Claude kontrollerar i drift och kör `zeus_selftest_utskick_leverans`.
 - Edge Functions driftsätts:
   - `utskick`, med `verify_jwt` på (bara exekveraren anropar den);

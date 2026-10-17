@@ -597,3 +597,21 @@ Tobias körde 080 i SQL-editorn. Den första körningen gick inte igenom, efters
 - **Inga testrader kvar:** 0 kampanjer, mottagare, svar och spärrposter.
 - **STATUS.json:** alla migrationer till och med 080 är i drift, utom 039.
 - **Kvar:** Vertex-kontrollen och kontona enligt `docs/utskick/INSTALLATION.md`. Därefter driftsätter Claude Edge Functions `utskick`, `utskick-svar` och `avregistrera`, kontrollerar SCB:s fältnamn och gör ett provutskick till Tobias egen adress.
+
+
+### 2026-10-17, Claude — utskickets Edge Functions driftsatta
+
+Tobias bad mig ta nästa steg utan att vänta på Vertex-nyckeln. Driftsatt i zxxxmxrhvhxpvgqebqhb, från samma filer som på main (5886585):
+- **`avregistrera` v1** (verify_jwt av): signaturen prövas i databasen.
+- **`utskick-svar` v1** (verify_jwt av): huvudet `x-zeus-huvud` prövas i databasen.
+- **`utskick` v1** (verify_jwt på): bara service_role.
+- **`nyckelkontroll` v7:** kan kontrollera `instantly`. Index och `_shared/vertex.ts` är oförändrade.
+
+**Röktester utan sidoeffekter:**
+- `utskick` utan JWT ger 401.
+- `utskick-svar` utan huvud ger 401, och med fel huvud också 401.
+- `utskick-svar` med en okänd händelse ger 200 `{hanterad:false}`.
+- `avregistrera` med en ogiltig länk ger 400, och med fel signatur också 400.
+- Spärrlistan har fortfarande 0 rader, det finns ingen webhook registrerad och ingen Instantly-nyckel sparad.
+
+**Kvar:** kontona enligt `docs/utskick/INSTALLATION.md` (domän och brevlådor, Instantly, SCB), kontroll av SCB:s fältnamn och ett provutskick till Tobias egen adress.
