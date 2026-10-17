@@ -1,11 +1,22 @@
 # Project Zeus
 
-> **Underordnat `docs/ZEUS-UPPDRAG.md` (2026-10-14, B11).** Zeus är ett leveranssystem: uppdrag som Tobias beställt, idéer får föreslås och utredas inom budget, men inga egna projekt- eller byggstarter. Ett bygge kräver rådets utlåtande och Tobias uttryckliga godkännande. Hela Zeus har ett tak på 500 kr/mån. Där texten nedan säger annat är den historik och gäller inte.
+> **Styrande uppdrag: [Zeus v2.0](docs/ZEUS-UPPDRAG.md), gäller från 2026-10-16.** Vid motstridiga äldre beskrivningar gäller uppdragets senaste version.
 
-Ett leveranssystem: Tobias beställer, rådet utvärderar och Tobias godkänner.
-Först därefter bygger Zeus och levererar på en egen gren med commit och gröna
-tester. Ägarens klick finns kvar på allt som lämnar maskinen, binder honom
-eller rör pengar.
+Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning efter Tobias godkännande. Systemet får själv hitta och utreda idéer, men startar inget projekt eller bygge före analys och ägarbeslut.
+
+## Från idé till försäljning
+
+1. **Idéer:** veckovis idébevakning, daglig GitHub-bevakning och Tobias egna förslag. Underlaget ska beskriva problem, målgrupp, belagd efterfrågan, konkurrens, intäktsmodell, kostnad, risker och stoppvillkor.
+2. **Analys:** alla aktiva rådsskills, sedan Domaren och sist The board. En rekommendation är aldrig ett godkännande.
+3. **Ägarbeslut:** Tobias godkänner det aktuella underlaget, budget per post och mandat, avslår eller begär mer research.
+4. **Genomförande:** inom godkänd budget och mandat bygger och publicerar Zeus produkten, marknadsför, säljer, tar betalt och svarar kunder. Kalla B2B-utskick kräver även granskning av första omgången enligt uppdraget.
+5. **Uppföljning:** varje projekt rapporterar mot budget och stoppvillkor. Zeus föreslår stopp; Tobias bekräftar.
+
+**Modellväxeln är en kärnfunktion:** modellval ska väga kvalitet, faktisk kostnad och tid per uppgift. Betalda modellsteg ska gå genom samma budgetkontroll och loggning.
+
+**Budget:** Zeus egen drift har taket **500 kr per månad**. Projektens budgetar för bygge, verktyg, annonser och utskick sätts separat av Tobias och ligger utöver driftstaket. Ingen agent får tilldela eller höja budget.
+
+**Mandat:** efter godkännandet arbetar Zeus utan upprepade frågor inom omfattning, budget och mandat. Nya konton, avtal och domäner skapar Tobias. Ändringar i Zeus egen kod och regler kräver hans klick; produktkod får publiceras inom projektets mandat. Nödstopp, databasspärrar, projektisolering, Vault och SQL-villkoret i uppdraget gäller fortsatt.
 
 **Privat projekt. Publicera inget härifrån, forka inte publikt, dela aldrig
 nycklar.** Inget innehåll härifrån får hamna i ett publikt repo.
@@ -15,21 +26,21 @@ nycklar.** Inget innehåll härifrån får hamna i ett publikt repo.
 | Lager | Vad | Var |
 |---|---|---|
 | **Händerna** | Agenten: filer, terminal, webbläsare, webben — bakom en semantisk säkerhetsgrind. Ingen skärm, inget skrivbord | `desktop_agent_v1_2.py`, `safety_v2.py`, `browser_controller.py` |
-| **Styrningen** | Board OS: sex platser analyserar, debatterar, röstar och driver max 10 projekt; taken ligger som databastriggers | `supabase/migrations/025–031`, `worker_v1_2.py` (board-ops) |
-| **Mätningen** | Intäktstrappan mot verifierad nettovinst, budgetliggare, träffsäkerhet mot styrelsens prognoser | `supabase/migrations/028`, `sites-admin/index.html` |
+| **Styrningen** | Idéanalys, ägarens budget och mandat, projekt- och leveransgrindar; spärrarna ligger i databasen | `supabase/migrations/`, `worker_v1_2.py`, `docs/ZEUS-UPPDRAG.md` |
+| **Mätningen** | Faktiska kostnader, verifierade intäkter, leveranser och veckorapporter mot budget och stoppvillkor | `supabase/migrations/`, `sites-admin/index.html` |
 
 ## Layout
 
 | Path | Syfte |
 |---|---|
-| `desktop_agent_v1_2.py` | Agentloopen (OBSERVE→REASON→ACT→VERIFY), de 19 verktygen, oberoende verifiering, live-styrning |
+| `desktop_agent_v1_2.py` | Agentloopen (OBSERVE→REASON→ACT→VERIFY), verktyg, verifiering och live-styrning |
 | `safety_v2.py` | Semantisk säkerhetsgrind: GREEN / RED (kräver godkännande) / BLOCKED (aldrig, inte ens med godkännande) |
 | `worker_v1_2.py` | Hämtar uppdrag ur Supabase, kör agenten, relayar godkännanden, rapporterar kostnad och förmågor |
 | `browser_controller.py` | Persistent Chromium (Playwright), text-/etikettbaserad interaktion |
 | `sites-admin/index.html` | Kommandobryggan i ChatGPT Sites, ägarens adminyta: portfölj, beslutskö, cockpit, rapporter, scheman, godkännanden |
 | `admin/index.html` | Den gamla Vercel-adminen, samma funktioner. Låses när Kommandobryggan klarar allt |
 | `docs/SAMARBETE.md` | Vem gör vad (ägaren, ChatGPT, Claude, Board OS), reglerna och passloggen |
-| `ship/` | Enda publika ytan (eget Vercel-projekt). `products/` serveras aldrig |
+| `ship/` | Tidigare publiceringsyta. Produktpublicering enligt v2.0 beskrivs i `docs/projekt/INSTALLATION.md`; Zeus-repot förblir privat |
 | `supabase/migrations/` | Hela kontrollplanet som SQL — taken och spärrarna bor här, inte i Python |
 | `tests/` | `python -m unittest discover tests` |
 | `archive/v1.0-v1.1/` | Frysta kontrollpunkter (v0.19, v1.0-agenten, `safety.py`, v1.1-workern, v1.1-handoffen). Historik — körs inte |
@@ -55,7 +66,9 @@ Full genomgång: `OPERATIONS.md`.
 - `docs/ROADMAP.md` — vision och säkerhetscharter
 - `docs/TODO.md` — vad som faktiskt väntar, på ägaren och på bygget
 
-## Renodlingen 2026-10-10
+## Historik: renodlingen 2026-10-10
+
+Följande beskriver läget den dagen och ger inga nya mandat. Senare beslut i uppdrag v2.0 har företräde.
 
 Allt som inte tjänade idén *agenterna skapar affär, följer budget,
 maximerar vinst* är borta: skrivbordsstyrningen och skärmdumparna,
@@ -68,9 +81,12 @@ Kvar: styrelsen som driver portföljen, budgetliggaren med sina tak,
 intäktstrappan, Stripe-inläsningen, och de händer som behövs för att
 bygga och sälja — filer, terminal, webbläsare, webben.
 
-## Status
+## Status och nästa steg
 
-Maskineriet är byggt och testat mot testdata och databasspärrar. **Det har
-ännu inte körts skarpt:** workern har inte varit igång sedan 2026-08-28,
-portföljen är tom, och ingen krona är verifierad. Nästa steg står i
-`docs/TODO.md`.
+Skilj alltid mellan kod på `main`, genomförda migrationer, aktiv worker och verifierad leverans. Den här README:n är inte en realtidskontroll av driften och garanterar inte intäkter.
+
+- Styrande mål och mandat: `docs/ZEUS-UPPDRAG.md`.
+- Installation av projektbygge, publicering och försäljning: `docs/projekt/INSTALLATION.md`.
+- Projektvyns kontrakt: `docs/specs/PROJEKTVY.md`.
+- Genomförandestatus: `docs/STATUS.md` och `docs/SAMARBETE.md`; kontrollera driften separat.
+- GitHub-referenser ska bedömas efter bidrag till godkänd leverans och försäljning, kostnad, driftbörda, licens och överlapp med befintlig kod. Nedladdad kod är inte en verifierad integration.
