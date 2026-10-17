@@ -307,9 +307,23 @@ class StaleScheduleGuard(unittest.TestCase):
         self.assertEqual(hits, [])
 
 
+class ParkDB(FakeDB):
+    """FakeDB with 095's zeus_godkannande_parkera: only with a pending question that has a deadline."""
+    def rpc(self, name, args):
+        if name == "zeus_godkannande_parkera":
+            if not any(a["task_id"] == args["p_task"] and a["status"] == "pending" and a.get("deadline")
+                       for a in self.rows.get("agent_approvals", [])):
+                raise RuntimeError("zeus_spärr: uppdraget har ingen väntande fråga till ägaren")
+            for r in self.rows["agent_tasks"]:
+                if r["id"] == args["p_task"]:
+                    r.update(status="waiting_approval", claimed_by=None)
+            return types.SimpleNamespace(execute=lambda: Res({"status": "waiting_approval"}))
+        return super().rpc(name, args)
+
+
 class InterruptedTaskRecovery(unittest.TestCase):
     def setUp(self):
-        self.db = FakeDB()
+        self.db = ParkDB()
         self.db.rows["agent_tasks"] = [
             {"id": "t1", "status": "running", "claimed_by": "w1", "error": None},
             {"id": "t2", "status": "completed", "claimed_by": "w1", "error": None},
@@ -347,6 +361,16 @@ class InterruptedTaskRecovery(unittest.TestCase):
         self.assertEqual(self.rows()["t1"]["status"], "pending")
         appr = {a["id"]: a["status"] for a in self.db.rows["agent_approvals"]}
         self.assertEqual(appr, {"a1": "expired", "a2": "approved", "a3": "pending"})
+
+    def test_a_question_with_a_deadline_survives_the_restart(self):
+        """095: the task is parked, not interrupted; the question still reaches the owner."""
+        self.db.rows["agent_tasks"][0]["status"] = "waiting_approval"
+        self.db.rows["agent_approvals"] = [{"id": "a1", "task_id": "t1", "status": "pending",
+                                            "deadline": "2099-01-01T00:00:00Z"}]
+        worker.recover_interrupted_tasks(self.db, "w1")
+        t1 = self.rows()["t1"]
+        self.assertEqual((t1["status"], t1["claimed_by"], t1["error"]), ("waiting_approval", None, None))
+        self.assertEqual(self.db.rows["agent_approvals"][0]["status"], "pending")
 
 
 class SideEffectsOnce(unittest.TestCase):

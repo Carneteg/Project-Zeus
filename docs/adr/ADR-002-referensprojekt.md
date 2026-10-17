@@ -164,3 +164,24 @@ Hämtade med `git clone --depth 1` (filer över 1 MB utelämnade). Inget install
 - brister av graden critical eller serious stoppar publiceringen;
 - moderate, minor och best-practice blir varningar i resultatet;
 - en saknad eller ändrad fil stoppar alltid.
+
+## Femte omgången (2026-10-17): DBOS och OPA
+
+| Repo | Commit | Licens | Utfall |
+|---|---|---|---|
+| dbos-inc/dbos-transact-ts | `8643d38` | MIT | Inte som beroende: det kräver Node, ett eget schema och en direkt anslutning förbi poolern, och det spelar upp arbetsflödet på nytt, vilket förutsätter deterministisk kod. **Byggt som mönster:** 095. |
+| open-policy-agent/opa | `7bcf861` | Apache-2.0 | Inte som motor: beslutet skulle fattas utanför budgettransaktionen. **Byggt som mönster i SQL:** 093 (avvisar allt som ingen regel tillåter, skäl, versionerade regler och en beslutslogg med maskering). |
+
+**093 Mandatregler:**
+- Ägaren skapar regler för `run_shell` (kommandoprefix) och `write_file` (sökvägsprefix i arbetskopian), med tak per dygn.
+- En regel gäller antingen ett aktivt projekt med mandat eller Zeus egna byggen med giltigt godkännande.
+- Workern frågar `zeus_regel_besluta` innan den ber ägaren om lov. Säger reglerna nej, gäller samma flöde som förut.
+- Kedjade kommandon, omdirigering, variabler och sökvägar utanför arbetskopian godkänns aldrig av en regel.
+- Varje beslut loggas i `zeus_beslutslogg`.
+
+**095 Beständiga godkännanden:**
+- En fråga till ägaren binds till uppdraget och åtgärden (en hash av åtgärd och argument) och gäller i `godkannande.giltig_timmar`.
+- Efter `godkannande.vanta_s` parkeras uppdraget utan exekverare, och workern tar nästa uppdrag.
+- `claim_next_task_ws` tar uppdraget igen när frågan är besvarad eller har gått ut.
+- Vid en omstart parkeras uppdraget i stället för att avbrytas.
+- När uppdraget körs om får samma åtgärd sitt beslut direkt. Uppdraget börjar fortfarande om från början; att fortsätta från sparade steg är punkt 3 i gap-analysen och är inte byggt.

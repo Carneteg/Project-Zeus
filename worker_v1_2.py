@@ -367,6 +367,14 @@ def recover_interrupted_tasks(client, worker_id):
         if row.get("status") not in ("claimed", "running", "waiting_approval"):
             continue
         if row.get("status") == "waiting_approval":
+            # 095: a question with a deadline survives the restart; park the task.
+            try:
+                client.rpc("zeus_godkannande_parkera", {"p_task": row["id"]}).execute()
+                log_db_event(client, "task_parked_after_restart", {}, task_id=row["id"], worker_id=worker_id)
+                print(f"  Uppdrag {row['id']} väntar på ägaren: parkerat, inte avbrutet.")
+                continue
+            except Exception:
+                pass  # no pending question with a deadline: the old handling below
             (client.table("agent_approvals")
              .update({"status": "expired", "decided_at": now_iso()})
              .eq("task_id", row["id"]).eq("status", "pending").execute())
@@ -1615,75 +1623,140 @@ def _release_side_effect(client, key):
         print(f"[warn] kunde inte släppa sidoeffektens nyckel: {e}")
 
 
-def make_approval_handler(client, worker_id, task_id, timeout_seconds):
-    """Async approval: create a row, wait for a human, no blocking input()."""
-    def approval_handler(action, description, reason):
-        created = client.table("agent_approvals").insert({
-            "task_id": task_id,
-            "action": action,
-            "description": f"{description} | reason: {reason}",
-        }).execute()
+class GodkannandeParkerat(Exception):
+    """095: the owner has not answered within godkannande.vanta_s seconds.
+    run_task parks the task (no executor) and takes the next one; the task
+    is claimed again when the question is answered or has expired."""
 
-        approval_id = created.data[0]["id"]
 
-        set_task_status(client, task_id, {"status": "waiting_approval"})
-        log_db_event(
-            client, "approval_requested",
-            {"approval_id": approval_id, "action": action, "reason": reason},
-            task_id=task_id, worker_id=worker_id
-        )
+def atgard_hash(action, args):
+    """The same action with the same arguments is the same question (095)."""
+    return hashlib.sha256(json.dumps({"atgard": action, "args": args}, sort_keys=True,
+                                     ensure_ascii=False, default=str).encode("utf-8")).hexdigest()
+
+
+def regel_input(action, args, rot=None):
+    """What zeus_regel_besluta (093) judges: the command, or the path relative
+    to the task's working copy. None for actions no rule can cover."""
+    if action == "run_shell":
+        return {"command": str((args or {}).get("command", ""))}
+    if action == "write_file":
+        path = str((args or {}).get("path", ""))
+        if rot:
+            try:
+                p = Path(path)
+                if p.is_absolute():
+                    path = p.resolve().relative_to(Path(rot).resolve()).as_posix()
+            except (ValueError, OSError):
+                pass  # outside the working copy: the rule says no
+        return {"path": path.replace("\\", "/")}
+    return None
+
+
+def _installning(client, nyckel, standard):
+    try:
+        rows = (client.table("zeus_installningar").select("varde").eq("nyckel", nyckel).execute()).data or []
+        return rows[0]["varde"] if rows else standard
+    except Exception:
+        return standard
+
+
+def make_approval_handler(client, worker_id, task_id, timeout_seconds, rot=None):
+    """Async approval. 093: the owner's mandate rules are asked first; a rule
+    that allows the action answers without a question. 095: a question is
+    bound to the task and the action, survives a restart, and after
+    godkannande.vanta_s seconds the task is parked instead of holding the
+    executor. Without 093/095 in the database, the old flow is used."""
+    try:
+        vanta_s = int(_installning(client, "godkannande.vanta_s", timeout_seconds))
+    except (TypeError, ValueError):
+        vanta_s = int(timeout_seconds)
+
+    def approval_handler(action, description, reason, args=None):
+        inp = regel_input(action, args, rot) if args is not None else None
+        if inp is not None:
+            try:
+                res = (client.rpc("zeus_regel_besluta", {"p_task": task_id, "p_handling": action,
+                                                         "p_input": inp}).execute()).data or {}
+            except Exception as e:
+                res = {}
+                print(f"[warn] mandatreglerna gick inte att fråga: {e}")
+            if res.get("tillat"):
+                log_db_event(client, "approval_by_rule", {"action": action, "regel_id": res.get("regel_id"),
+                                                          "skal": res.get("skal")},
+                             task_id=task_id, worker_id=worker_id)
+                print(f"  TILLÅTET AV MANDATREGEL: {action}")
+                return True
+        try:
+            g = (client.rpc("zeus_godkannande_begar", {
+                "p_task": task_id, "p_action": action, "p_beskrivning": f"{description} | reason: {reason}",
+                "p_hash": atgard_hash(action, args)}).execute()).data
+        except Exception as e:
+            print(f"[warn] beständiga godkännanden saknas ({e}); det gamla flödet används")
+            return _approval_legacy(client, worker_id, task_id, timeout_seconds, action, description, reason)
+        approval_id, status = g["id"], g["status"]
+        if status in ("approved", "rejected"):
+            set_task_status(client, task_id, {"status": "running"})
+            log_db_event(client, "approval_reused", {"approval_id": approval_id, "status": status},
+                         task_id=task_id, worker_id=worker_id)
+            print(f"  ÄGARENS BESLUT FINNS REDAN: {status.upper()}.")
+            return status == "approved"
+        if g.get("ny"):
+            log_db_event(client, "approval_requested", {"approval_id": approval_id, "action": action, "reason": reason},
+                         task_id=task_id, worker_id=worker_id)
         print(f"  WAITING FOR APPROVAL: {action} ({reason})")
-
-        deadline = time.time() + timeout_seconds
-
+        deadline = time.time() + vanta_s
         while time.time() < deadline:
             # A kill switch or cancel during the wait aborts the approval.
-            if not worker_enabled(client, worker_id):
-                break
-            if read_task_status(client, task_id) == "cancelled":
-                break
-
-            row = (
-                client.table("agent_approvals")
-                .select("status").eq("id", approval_id).execute()
-            )
-            status = row.data[0]["status"] if row.data else "pending"
-
-            if status == "approved":
-                set_task_status(client, task_id, {"status": "running"})
-                log_db_event(
-                    client, "approval_granted",
-                    {"approval_id": approval_id},
-                    task_id=task_id, worker_id=worker_id
-                )
-                print("  APPROVED.")
-                return True
-
-            if status in ("rejected", "expired"):
-                set_task_status(client, task_id, {"status": "running"})
-                log_db_event(
-                    client, "approval_denied",
-                    {"approval_id": approval_id, "status": status},
-                    task_id=task_id, worker_id=worker_id
-                )
-                print(f"  {status.upper()}.")
+            if not worker_enabled(client, worker_id) or read_task_status(client, task_id) == "cancelled":
+                client.table("agent_approvals").update({"status": "expired", "decided_at": now_iso()}) \
+                    .eq("id", approval_id).eq("status", "pending").execute()
+                print("  APPROVAL INTERRUPTED.")
                 return False
-
+            row = client.table("agent_approvals").select("status").eq("id", approval_id).execute()
+            status = row.data[0]["status"] if row.data else "pending"
+            if status in ("approved", "rejected", "expired"):
+                set_task_status(client, task_id, {"status": "running"})
+                log_db_event(client, "approval_granted" if status == "approved" else "approval_denied",
+                             {"approval_id": approval_id, "status": status}, task_id=task_id, worker_id=worker_id)
+                print(f"  {status.upper()}.")
+                return status == "approved"
             time.sleep(APPROVAL_POLL_SECONDS)
+        raise GodkannandeParkerat(approval_id)
 
-        # Timed out or interrupted -> mark expired, deny.
-        client.table("agent_approvals").update({
-            "status": "expired", "decided_at": now_iso()
-        }).eq("id", approval_id).execute()
-        log_db_event(
-            client, "approval_expired",
-            {"approval_id": approval_id},
-            task_id=task_id, worker_id=worker_id
-        )
-        print("  APPROVAL TIMED OUT.")
-        return False
-
+    approval_handler.tar_args = True
     return approval_handler
+
+
+def _approval_legacy(client, worker_id, task_id, timeout_seconds, action, description, reason):
+    """The flow before 095: create a row, wait up to timeout_seconds, deny on timeout."""
+    created = client.table("agent_approvals").insert({
+        "task_id": task_id,
+        "action": action,
+        "description": f"{description} | reason: {reason}",
+    }).execute()
+    approval_id = created.data[0]["id"]
+    set_task_status(client, task_id, {"status": "waiting_approval"})
+    log_db_event(client, "approval_requested", {"approval_id": approval_id, "action": action, "reason": reason},
+                 task_id=task_id, worker_id=worker_id)
+    print(f"  WAITING FOR APPROVAL: {action} ({reason})")
+    deadline = time.time() + timeout_seconds
+    while time.time() < deadline:
+        if not worker_enabled(client, worker_id) or read_task_status(client, task_id) == "cancelled":
+            break
+        row = client.table("agent_approvals").select("status").eq("id", approval_id).execute()
+        status = row.data[0]["status"] if row.data else "pending"
+        if status in ("approved", "rejected", "expired"):
+            set_task_status(client, task_id, {"status": "running"})
+            log_db_event(client, "approval_granted" if status == "approved" else "approval_denied",
+                         {"approval_id": approval_id, "status": status}, task_id=task_id, worker_id=worker_id)
+            print(f"  {status.upper()}.")
+            return status == "approved"
+        time.sleep(APPROVAL_POLL_SECONDS)
+    client.table("agent_approvals").update({"status": "expired", "decided_at": now_iso()}).eq("id", approval_id).execute()
+    log_db_event(client, "approval_expired", {"approval_id": approval_id}, task_id=task_id, worker_id=worker_id)
+    print("  APPROVAL TIMED OUT.")
+    return False
 
 
 # Markdown deliverables in these folders are uploaded to agent_reports after
@@ -2064,7 +2137,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             outcome = (runner or agent.run_agent)(
                 goal,
                 approval_handler=make_approval_handler(
-                    client, worker_id, task_id, timeout_seconds
+                    client, worker_id, task_id, timeout_seconds,
+                    getattr(lev, "dir", None) if lev else None
                 ),
                 abort_check=make_abort_check(client, worker_id, task_id),
                 on_event=on_event,
@@ -2110,6 +2184,19 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             task_id=task_id, worker_id=worker_id
         )
         print("TASK", final_status.upper())
+
+    except GodkannandeParkerat as p:
+        # 095: the owner has not answered yet. The task waits without an
+        # executor and is claimed again when the question is answered.
+        try:
+            set_task_status(client, task_id, vaxel_usage({}, vaxel), owner=worker_id) if vaxel is not None else None
+            client.rpc("zeus_godkannande_parkera", {"p_task": task_id}).execute()
+            log_db_event(client, "task_parked_for_approval", {"approval_id": str(p)},
+                         task_id=task_id, worker_id=worker_id)
+            print("TASK PARKED: väntar på ägarens svar; nästa uppdrag tas.")
+        except Exception as e:
+            set_task_status(client, task_id, {"status": "failed", "completed_at": now_iso(),
+                                              "error": f"Godkännandet kunde inte parkeras: {e}"[:500]}, owner=worker_id)
 
     except Exception as e:
         if "budget_spärr" in str(e):

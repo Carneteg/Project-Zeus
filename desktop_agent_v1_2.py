@@ -916,11 +916,18 @@ _IG_API = "https://graph.facebook.com/v23.0/"
 
 def execute_tool(name, args, approval_handler):
 
+    # 093/095: the worker's handler also gets the arguments, so the owner's
+    # mandate rules can judge the command or path and a question is bound to it.
+    handler = approval_handler
+    if approval_handler is not None and getattr(approval_handler, "tar_args", False):
+        def handler(action, description, reason):
+            return approval_handler(action, description, reason, args)
+
     safety = safety_check_v2(
         action=name,
         args=args,
         context=current_context(),
-        approval_handler=approval_handler,
+        approval_handler=handler,
         description=f"Tool: {name} | Args: {args}"
     )
 

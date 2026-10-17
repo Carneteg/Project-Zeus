@@ -385,3 +385,28 @@ Tobias valde punkt 1 och 2 ur granskningen av react-email, Stripes exempel, Umam
 - Projektagentens instruktion säger nu att sajten ska klara WCAG 2.1 AA.
 - **ADR-002** har ett avsnitt om de nio repona, med val och bortval. Dittofeed (kundflöden) väntar på Tobias beslut om opt-in eller soft opt-in för marknadsföring till köpare.
 - Ingen migration, och driften påverkas först när workern startas om.
+
+### 2026-10-17, Claude — mandatregler (093/094) och beständiga godkännanden (095/096)
+
+Tobias valde punkt 1 och 2 ur gap-analysen av DBOS och OPA. Ingen andra exekverare och ingen ny kö. Budgeten reserveras som förut i växeln.
+- **093 Mandatregler:**
+  - ägaren skapar regler (`zeus_mandatregel_spara`/`_stang`, bara is_admin) för kommandon och sökvägar inom ett projekt eller Zeus egna byggen, med tak per dygn;
+  - workern frågar reglerna före varje RED-åtgärd, och vid nej går frågan till ägaren som förut;
+  - allt loggas i `zeus_beslutslogg`.
+
+  Självtestet `zeus_selftest_mandatregler` är 4/4 lokalt.
+- **095 Godkännanden:**
+  - en fråga gäller i 24 timmar och binds till uppdrag och åtgärd;
+  - efter 120 sekunder parkeras uppdraget, och workern tar nästa;
+  - svaret används när uppdraget körs igen, och en omstart avbryter inte längre en väntande fråga;
+  - utan 095 i databasen används det gamla flödet.
+
+  Självtestet `zeus_selftest_godkannanden` är 3/3 lokalt.
+- **Till ChatGPT:**
+  - två nya inställningar, `godkannande.vanta_s` och `godkannande.giltig_timmar` (att_bygga);
+  - en framtida vy "Mandatregler" (skapa, ny version, stäng) och "Beslutslogg". Claude lägger till rpc-kontrakten när du bygger dem;
+  - godkännandelistan fungerar som förut, och `agent_approvals` har nu `deadline`.
+- **Tobias:**
+  1. Kör 087–096 i SQL-editorn, en fil i taget.
+  2. Starta om workern.
+  3. Inga regler finns från början. Allt fungerar som i dag tills du skapar den första.

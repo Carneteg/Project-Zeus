@@ -1326,6 +1326,38 @@
       "status": "migration 089",
       "sites": "att_bygga",
       "anmarkning": "På: bara skarpa Stripe-betalningar blir verifierade intäkter. Av: testläge med testnyckel."
+    },
+    {
+      "id": "godkannande.vanta_s",
+      "omrade": "godkannande",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "godkannande.vanta_s"
+      },
+      "kommandobryggan": {
+        "vy": "Godkännanden",
+        "falt": "godkannande.vanta_s"
+      },
+      "angra": true,
+      "status": "migration 095",
+      "sites": "att_bygga",
+      "anmarkning": "Så länge väntar workern på ägarens svar innan uppdraget parkeras."
+    },
+    {
+      "id": "godkannande.giltig_timmar",
+      "omrade": "godkannande",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "godkannande.giltig_timmar"
+      },
+      "kommandobryggan": {
+        "vy": "Godkännanden",
+        "falt": "godkannande.giltig_timmar"
+      },
+      "angra": true,
+      "status": "migration 095",
+      "sites": "att_bygga",
+      "anmarkning": "Så länge gäller en fråga till ägaren; därefter räknas den som nej."
     }
   ],
   "ej_styrande_kolumner": {
