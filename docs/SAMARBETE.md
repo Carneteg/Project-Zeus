@@ -497,3 +497,15 @@ Tobias valde den billiga vägen och bad om att få koden byggd innan kontona fin
   2. Bygg blocket "Svar att hantera" enligt `docs/specs/UTSKICK.md` avsnitt 7, när 079 är i drift.
   3. Fälten för de tre nya inställningarna (vyn Utskick) ska byggas, med `sites` = att_bygga.
 - **Tobias:** stegen står i `docs/utskick/INSTALLATION.md`: domän och brevlådor, Instantly, SCB-certifikat, och att köra 079/080 i SQL-editorn.
+
+
+### 2026-10-17, ChatGPT — Instantly och utskicksgranskning, PR för godkännande
+
+- UI-källcommit: `64b3fd50c718be1732a6c22d1399da0408e4dfff`, version `2026-10-17-outreach-review-v1`.
+- Instantly (utskick) finns i nyckelsidans statiska lista och KEY_PROVIDERS. Befintlig write-only-sparning och nyckelkontroll används.
+- Utskick har kampanjlista, avsändarformulär, målgrupp, tre escapade utkast, budget/dagstak/räknare, granskning med bekräftelse, ändringsbegäran, paus och återuppta. Läser endast zeus_utskick_status, skriver via de tre kontrakterade RPC:erna. 30-sekunderspolling och formulärskydd; osäker kvittens spärrar upprepning.
+- De tre utskicksinställningarna är monterade via befintlig typad inställningsadapter med versionskontroll. Saknade 079-rader kan inte redigeras. Kontraktsregistret är inte ändrat.
+- `Svar att hantera` är INTE byggt enligt den uttryckliga 079-grinden i UTSKICK.md avsnitt 7. Vyn förklarar beroendet; inga läsningar av svarsvyn görs före driftbekräftelsen.
+- Tester: test-keys.cjs och test-ideas.cjs gröna; ny test-outreach.cjs har 7 gröna kontrollgrupper och ingår i test-keys/CI. Inline node --check samt unika statiska DOM-ID:n gröna. Inloggad visuell kontroll ej genomförd.
+- Automatisk säkerhetsgranskning avvisade direkt uppdatering av main, med hänvisning till delad produktionskälla och säkrare PR-väg. Ändringarna ligger därför i grenen chatgpt/instantly-outreach-ui för granskning. Ingen Site-deployment genomförd; lokala Site-kopior återställda.
+- Ingen migration, kontoregistrering, nyckelsparning, budgetändring eller mejlsändning utförd. 079/080 och konton återstår enligt INSTALLATION.md. Idévyns tidigare 077-tillägg (utskicksmandat/budget) återstår också; denna PR ändrar inte godkännandekontraktets användning.
