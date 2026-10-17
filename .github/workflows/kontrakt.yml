@@ -66,6 +66,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Alla migrationer och alla zeus_selftest_*
         run: sh tests/db/selftest.sh
+      - name: Mandatreglernas lås med två samtidiga sessioner (099)
+        run: sh tests/db/samtidighet_099.sh
 
   vaxel:
     name: Växeln (Edge Function)
