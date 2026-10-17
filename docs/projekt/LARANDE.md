@@ -129,11 +129,11 @@ id:n och tidsfönster), urvalet och osäkerheten. ChatGPT äger gränssnittet.
 
 Tre steg, alla Tobias beslut:
 
-1. Kör 105 och 106 i drift. Självtestet `zeus_selftest_larande` ska ge 7/7.
-   Därefter registrerar workern beslutsunderlag och hämtar lärdomar direkt, och
-   sammanställningen startar.
-2. Valfritt: sätt `larande.modellval = skugga`, så att rekommendationerna sparas
-   och kan jämföras utan att något styrs.
+1. **Utfört 2026-10-17:** 105 och 106 körs i drift, och självtestet
+   `zeus_selftest_larande` gav 7/7. Workern registrerar beslutsunderlag och
+   hämtar lärdomar, och sammanställningen körs.
+2. **Utfört 2026-10-17:** `larande.modellval = skugga`. Rekommendationerna
+   sparas och kan jämföras utan att något styrs.
 3. Senare, efter ett eget beslut: koppla växeln till rekommendationen inom
    policy v1 (`pa`). Det är en ny Edge Function-ändring med egna tester.
 

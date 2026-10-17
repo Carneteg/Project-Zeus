@@ -174,6 +174,28 @@ class ProjektLeverans(leverans.Leverans):
         filer = [f for f in self.git("diff", "--name-only", self.base, sha, "--", self.slug).splitlines() if f]
         return (sha, filer) if sha != self.base and filer else None
 
+    def aterstall_till(self, mal):
+        """107: projektets mapp får exakt innehållet från den verifierade
+        commiten mal, som en ny commit ovanpå HEAD; historiken skrivs aldrig om
+        och andra mappar rörs inte. (sha, filer) eller None om inget skiljer."""
+        if not re.fullmatch(r"[0-9a-f]{7,40}", str(mal or "")):
+            raise RuntimeError("återställningen kräver en commit")
+        try:
+            self.git("cat-file", "-e", mal + "^{commit}")
+        except Exception:
+            self.git("fetch", "--no-tags", "origin", "main")
+            self.git("cat-file", "-e", mal + "^{commit}")
+        self.git("rm", "-r", "-q", "--ignore-unmatch", "--", self.slug)
+        self.git("checkout", mal, "--", self.slug)
+        staged = [f for f in self.git("diff", "--cached", "--name-only").splitlines() if f]
+        if any(not f.startswith(self.slug + "/") for f in staged):
+            raise RuntimeError("återställningen försökte ändra filer utanför projektets mapp")
+        if not staged:
+            return None
+        sha = self._commit(f"Återställning {self.slug}: till {mal[:12]} efter misslyckad efterkontroll "
+                           f"i uppdrag {self.task_id[:8]}")
+        return sha, staged
+
     def push(self):
         """Till main i zeus-produkter (det publicerar). Andra projekt kan ha
         pushat under tiden; deras mappar rörs inte, så en rebase räcker."""

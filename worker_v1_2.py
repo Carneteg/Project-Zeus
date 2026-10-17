@@ -1103,6 +1103,7 @@ def _leverera_projekt(client, task_id, lev, granskare=None, steg=None):
                       pub.get("fel"), {"commit": sha, "url": pub.get("url")}, nyckel=f"{task_id}:publicering:{sha}")
     # 103: push och startad deploy är inget kvitto; den verkliga sajten kontrolleras.
     efter = efterkontroll_steg(client, task_id, lev, pub.get("url"), sha) if pub.get("url") else None
+    ater = aterstall_steg(client, task_id, lev, sha, efter, steg) if efter is not None and not efter["ok"] else None
     var = pub.get("url") or pub.get("fel") or "okänd adress"
     varn = rok.get("varningar") or []
     tillagg = (f" Röktestet varnar ({len(varn)}): " + "; ".join(varn[:5]) + ".") if varn else ""
@@ -1114,6 +1115,8 @@ def _leverera_projekt(client, task_id, lev, granskare=None, steg=None):
         tillagg += f" Efterkontroll: den nya versionen svarar på {efter['url']} (verifierad leverans)."
     else:
         tillagg += " Efterkontroll MISSLYCKADES: " + "; ".join(efter["fel"][:5]) + "."
+        if ater:
+            tillagg += " " + ater
     return f"Projekt {lev.slug}: {len(files)} filer pushade ({sha[:12]}). Publicering: {var}.{tillagg}"
 
 
@@ -1187,6 +1190,74 @@ def efterkontroll_steg(client, task_id, lev, url, sha):
                       "; ".join(res["fel"][:3]), {"commit": sha, "url": res["url"], "forsok": res["forsok"]},
                       nyckel=f"{task_id}:efterkontroll:{sha}")
     return res
+
+
+def aterstall_steg(client, task_id, lev, sha, efter, steg=None):
+    """107: efter en misslyckad efterkontroll får projektets mapp innehållet
+    från den senaste release som klarade sin efterkontroll, som en ny commit
+    (aldrig omskriven historik) inom publiceringsmandatet. Databasen väljer
+    målet och prövar mandatet; ett försök per uppdrag, och sidoeffektsliggaren
+    hindrar en andra push efter en omstart. Incidentbeläggen sparas maskerade.
+    Rör aldrig databaser. Ger en rad till uppdragets resultat, eller None."""
+    if not hasattr(lev, "aterstall_till"):
+        return None
+    incident = {"felande_commit": sha, "url": efter.get("url"), "fel": [str(f)[:300] for f in efter.get("fel", [])[:5]],
+                "forsok": efter.get("forsok"), "skarmbilder": f"zeus-granskningar/{lev.slug}/{sha[:12]}"}
+    try:
+        rad = client.rpc("zeus_aterstallning_borja", {"p_task": task_id, "p_felande_commit": sha,
+                                                      "p_incident": safety_v2.maskera(incident)}).execute().data
+    except Exception as e:
+        if saknad_funktion(e, "zeus_aterstallning_borja"):
+            return None
+        orsak = str(e)[:300]
+        registrera_utfall(client, task_id, "aterstallning", "blockerad", "mandat", orsak, {"commit": sha},
+                          nyckel=f"{task_id}:aterstallning:{sha}")
+        return f"Återställningen gjordes inte: {orsak}."
+    if not isinstance(rad, dict) or "status" not in rad:
+        return None
+    if rad["status"] == "ingen_release":
+        registrera_utfall(client, task_id, "aterstallning", "blockerad", "annat",
+                          "ingen tidigare release har klarat sin efterkontroll", {"commit": sha},
+                          nyckel=f"{task_id}:aterstallning:{sha}")
+        return "Ingen återställning: ingen tidigare release har klarat sin efterkontroll; ägaren avgör."
+    mal, mal_task = rad.get("mal_commit"), rad.get("mal_task_id")
+    if rad["status"] != "pagar":
+        return f"Återställningen är redan avslutad ({rad['status']}, till {str(mal)[:12]})."
+    if steg:
+        steg.kontrollera_avbrott()
+    key = f"projekt-aterstallning:{task_id}"
+    state = (client.rpc("zeus_sidoeffekt_borja", {
+        "p_nyckel": key, "p_task_id": task_id, "p_typ": "projekt_aterstallning"}).execute()).data or {}
+    ny = None
+    if state.get("forsta", True):
+        try:
+            commit = lev.aterstall_till(mal)
+            ny = lev.push() if commit else None
+        except Exception:
+            client.rpc("zeus_sidoeffekt_slapp", {"p_nyckel": key}).execute()
+            # Raw git output can carry credentials; never pass it on.
+            client.rpc("zeus_aterstallning_klar", {"p_task": task_id, "p_commit": None, "p_ok": False,
+                                                   "p_efterkontroll": None}).execute()
+            registrera_utfall(client, task_id, "aterstallning", "misslyckad", "publicering",
+                              "återställningen kunde inte pushas", {"commit": sha, "mal": mal},
+                              nyckel=f"{task_id}:aterstallning:{mal}")
+            return f"Återställningen till {mal[:12]} kunde inte pushas; ägaren avgör."
+        client.rpc("zeus_sidoeffekt_klar", {"p_nyckel": key, "p_resultat": {"sha": ny}}).execute()
+    else:
+        ny = (state.get("resultat") or {}).get("sha")
+    # Den verifierade releasens versionsfil bär sitt eget uppdrags id.
+    res = efterkontroll.kontrollera(efter.get("url"), mal_task)
+    ok = bool(res["ok"] and ny)
+    client.rpc("zeus_aterstallning_klar", {"p_task": task_id, "p_commit": ny, "p_ok": ok,
+                                           "p_efterkontroll": safety_v2.maskera(res)}).execute()
+    registrera_utfall(client, task_id, "aterstallning", "lyckad" if ok else "misslyckad", "efterkontroll",
+                      "; ".join(res["fel"][:3]) or ("ingen ny commit" if not ny else None),
+                      {"commit": ny, "mal": mal, "felande": sha, "url": res["url"]},
+                      nyckel=f"{task_id}:aterstallning:{mal}")
+    if ok:
+        return f"Återställd till {mal[:12]} ({ny[:12]}), och den versionen klarade efterkontrollen."
+    return (f"Återställningen till {mal[:12]} klarade inte efterkontrollen: "
+            + ("; ".join(res["fel"][:3]) or "ingen ny commit") + ". Ägaren avgör.")
 
 
 def visuell_steg(steg, lev, sha):
@@ -2640,7 +2711,9 @@ def check_code_update(client, worker_id):
                               check=True, timeout=20).stdout.strip()
 
     def report(kind, data):
-        log_db_event(client, kind, data, worker_id=worker_id)
+        log_db_event(client, kind, {k: v for k, v in data.items() if k != "target_full"}, worker_id=worker_id)
+        if kind == "code_update_blocked":
+            drift_rapport(client, worker_id, onskad=data.get("target_full"), fel=data.get("reason"))
 
     try:
         remote = git("remote", "get-url", "origin").lower().rstrip("/")
@@ -2656,6 +2729,7 @@ def check_code_update(client, worker_id):
         git("fetch", "--no-tags", "origin", "main")
         before, target = git("rev-parse", "HEAD"), git("rev-parse", "FETCH_HEAD")
         if before == target:
+            drift_rapport(client, worker_id, onskad=target, faktisk=RUNNING_HEAD or before)
             if not RUNNING_HEAD or before == RUNNING_HEAD:
                 return
             # The files were updated under this process (the .bat loop's
@@ -2669,7 +2743,7 @@ def check_code_update(client, worker_id):
         dependencies = {"requirements-worker.txt", "pyproject.toml", "uv.lock"}
         if dependencies.intersection(changed):
             report("code_update_blocked", {"reason": "dependencies_changed",
-                                          "target": target[:12]})
+                                          "target": target[:12], "target_full": target})
             return
         for name in changed:
             if name.endswith(".py"):
@@ -2686,6 +2760,35 @@ def check_code_update(client, worker_id):
         report("code_update_blocked", {"reason": "validation_or_git_failed"})
         return
     _restart_for_update(root)
+
+
+def status_migrationer(root=None):
+    """107: STATUS.json:s migrationer i drift som nnn_namn (filnamnets stam),
+    ur workerns egen utcheckning. None om filen inte går att läsa."""
+    mappen = Path(root or Path(__file__).resolve().parent) / "supabase" / "migrations"
+    try:
+        nummer = json.loads((mappen / "STATUS.json").read_text(encoding="utf-8"))["i_drift"]
+    except Exception:
+        return None
+    stammar = []
+    for n in nummer:
+        filer = sorted(mappen.glob(f"{n}_*.sql")) if re.fullmatch(r"[0-9]{3}", str(n)) else []
+        if filer:
+            stammar.append(filer[0].stem)
+    return stammar[:500]
+
+
+def drift_rapport(client, worker_id, onskad=None, faktisk=None, fel=None):
+    """107: önskad commit (origin/main), faktisk commit (den här processens)
+    och STATUS.json till driftstatusen. Felet är en fast orsak, aldrig rå
+    git-utdata. Best-effort och tyst utan 107."""
+    try:
+        client.rpc("zeus_drift_rapportera", {
+            "p_worker_id": worker_id, "p_onskad": onskad, "p_faktisk": faktisk or RUNNING_HEAD,
+            "p_migrationer": status_migrationer(), "p_fel": fel}).execute()
+    except Exception as e:
+        if not saknad_funktion(e, "zeus_drift_rapportera"):
+            print(f"[warn] driftrapporten gick inte: {str(e)[:200]}")
 
 
 def _restart_for_update(root):
@@ -2929,6 +3032,8 @@ def main():
          "write_allowlist": list(get_write_allowlist())},
         worker_id=worker_id
     )
+    # 107: driftstatusen får den faktiska commiten och STATUS.json direkt.
+    drift_rapport(client, worker_id)
 
     was_disabled = False
 

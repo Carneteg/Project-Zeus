@@ -37,7 +37,8 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
-    "installningar.json": "0e29d0d6826ae1c55906bf9f89689ee4d8a095fe2187720970a04be5e77ecd90",
+    "installningar.json": "ee22f08267daac4d29c0ae1cb16257ffa58a725e9ea1d985a47b5f3f513f8c1d",
+    "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
@@ -217,6 +218,36 @@ class Urvalspolicyn(unittest.TestCase):
         self.assertIn("granska", " ".join(pol["experimentgranser"]["aldrig"]))
         self.assertTrue(any("granskning" in k for k in pol["kvalitetskrav"]["harda_krav"]))
         self.assertIn("'larande.modellval', '\"av\"', '\"av\"'", (MIGRATIONS / "105_larande.sql").read_text(encoding="utf-8"))
+
+
+class Driftstatusen(unittest.TestCase):
+    """107: kontraktet och databasen har samma gränser, delar och lägen, och
+    återställningen rör bara produktkod."""
+
+    def setUp(self):
+        self.schema = load("drift/driftstatus.schema.json")
+        self.sql = (MIGRATIONS / "107_aterstallning_driftstatus.sql").read_text(encoding="utf-8")
+
+    def test_the_limits_match_the_database(self):
+        m = re.search(r"create or replace function zeus_drift_granser\(\).*?jsonb_build_object\((.*?)\)\s*\$\$;", self.sql, re.S)
+        self.assertIsNotNone(m, "zeus_drift_granser saknas i 107")
+        db = {k: int(v) for k, v in re.findall(r"'([a-z_]+)', (\d+)", m.group(1))}
+        kontrakt = {k: v["const"] for k, v in self.schema["properties"]["granser"]["properties"].items()}
+        self.assertEqual(db, kontrakt)
+
+    def test_parts_and_states_match_the_database(self):
+        delar = self.schema["properties"]["delar"]["items"]["properties"]
+        self.assertEqual(delar["lage"]["enum"], ["konfigurerad", "ok", "inaktuell", "fel", "saknas"])
+        self.assertIn("array['konfigurerad', 'ok', 'inaktuell', 'fel', 'saknas']", self.sql)
+        for d in delar["del"]["enum"]:
+            self.assertIn(f"zeus_drift_del('{d}'", self.sql)
+
+    def test_restore_is_product_code_only_and_owner_controlled(self):
+        self.assertIn("('projekt.aterstallning', '\"pa\"', '\"pa\"'", self.sql)
+        kod = "\n".join(r for r in self.sql.splitlines() if not r.lstrip().startswith("--"))
+        for ord_ in ("drop ", "truncate", "delete from"):
+            self.assertNotIn(ord_, kod.lower())
+        self.assertIn("revoke execute on function zeus_driftstatus() from public, anon, service_role;", self.sql)
 
 
 class SitesSidan(unittest.TestCase):
@@ -488,7 +519,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])

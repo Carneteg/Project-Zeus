@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.local/contracts/drift/driftstatus.schema.json",
+  "title": "zeus_driftstatus() – samlad driftstatus till Kommandobryggan (migration 107)",
+  "description": "Status per del med fem lägen: konfigurerad (uppsatt men aldrig kontrollerad), ok (senast kontrollerad OK), inaktuell (senaste kontrollen är för gammal eller workern kör inte önskad commit), fel (senaste kontrollen misslyckades) och saknas (inget att visa). Delarna är worker (puls och version), commit (önskad origin/main mot faktisk), migrationer (STATUS.json mot supabase_migrations), verifierad_korning (senaste leverans eller efterkontroll), deployment (per projekt: efterkontroll och återställning) och sjalvtester (nattens självtester). Bara metadata. Bara ägaren läser. ChatGPT äger gränssnittet.",
+  "type": "object",
+  "required": ["version", "genererad_at", "granser", "sammanfattning", "delar"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "genererad_at": { "type": "string" },
+    "granser": {
+      "description": "När en kontroll räknas som inaktuell. Samma tal som zeus_drift_granser() i 107; testet jämför dem.",
+      "type": "object",
+      "required": ["version", "puls_s", "rapport_min", "commit_olika_min", "migrationer_h", "korning_d", "deployment_d", "sjalvtester_h"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "const": 1 },
+        "puls_s": { "const": 120 },
+        "rapport_min": { "const": 15 },
+        "commit_olika_min": { "const": 15 },
+        "migrationer_h": { "const": 24 },
+        "korning_d": { "const": 7 },
+        "deployment_d": { "const": 7 },
+        "sjalvtester_h": { "const": 36 }
+      }
+    },
+    "sammanfattning": {
+      "type": "object",
+      "required": ["konfigurerad", "ok", "inaktuell", "fel", "saknas"],
+      "additionalProperties": false,
+      "properties": {
+        "konfigurerad": { "type": "integer", "minimum": 0 },
+        "ok": { "type": "integer", "minimum": 0 },
+        "inaktuell": { "type": "integer", "minimum": 0 },
+        "fel": { "type": "integer", "minimum": 0 },
+        "saknas": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "delar": {
+      "type": "array",
+      "minItems": 6,
+      "items": {
+        "type": "object",
+        "required": ["del", "lage", "varde", "kontrollerad_at", "kalla", "detalj"],
+        "additionalProperties": false,
+        "properties": {
+          "del": { "enum": ["worker", "commit", "migrationer", "verifierad_korning", "deployment", "sjalvtester"] },
+          "lage": { "enum": ["konfigurerad", "ok", "inaktuell", "fel", "saknas"] },
+          "varde": { "type": "object", "description": "Delens värden, till exempel namn, version, puls, onskad, faktisk, saknas, slug, url, commit och aterstallning." },
+          "kontrollerad_at": { "type": ["string", "null"] },
+          "kalla": { "type": "string", "maxLength": 200 },
+          "detalj": { "type": "string", "maxLength": 500 }
+        }
+      }
+    }
+  }
+}

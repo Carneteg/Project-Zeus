@@ -59,19 +59,26 @@ Beställningarna ger inga nya konton, ingen högre budget och inga generella man
    att sidan svarar och att köpknappen leder till Stripe. Inga köp och inga
    utskick görs. Leveransen räknas som verifierad först efter en lyckad
    efterkontroll.
-4. **Återställning av produktkod.** Om efterkontrollen misslyckas återställs
-   projektets mapp till den senaste release som klarade sin efterkontroll.
-   Återställningen är en ny commit (git revert), aldrig en omskrivning av
-   historiken, och görs inom projektets push-mandat. Incidentbeläggen sparas.
-   Databaser omfattas inte: de kräver en egen plan och det befintliga
-   SQL-villkoret.
-5. **Driftstatus.** En vy visar status per del med fem lägen: konfigurerad,
-   senast kontrollerad OK, inaktuell, fel och saknas. Delarna är:
+4. **Återställning av produktkod (byggd, 107/108, se ATERSTALLNING_OCH_DRIFTSTATUS.md).**
+   Om efterkontrollen misslyckas återställs projektets mapp till den senaste
+   release som klarade sin efterkontroll. Återställningen är en ny commit som
+   ger mappen exakt den verifierade releasens innehåll. Historiken skrivs
+   aldrig om, och andra projekts mappar rörs inte. `git revert` av
+   uppdragets commits används inte, eftersom det blir skört efter rebase och
+   besöksräknarens commit. Återställningen görs inom projektets
+   publiceringsmandat, och incidentbeläggen sparas. Databaser omfattas inte:
+   de kräver en egen plan och det befintliga SQL-villkoret.
+5. **Driftstatus (byggd, 107/108).** `zeus_driftstatus()` visar status per
+   del med fem lägen: konfigurerad, senast kontrollerad OK, inaktuell, fel och
+   saknas. Delarna är:
    - önskad och faktisk commit;
    - workerns version och puls;
    - migrationsläge mot STATUS.json;
    - senaste verifierade körning;
-   - senaste deployment.
+   - senaste deployment per projekt;
+   - nattens självtester.
+
+   Kontraktet ligger i `contracts/drift/driftstatus.schema.json`.
 6. **Pilot.** Ett litet projekt inom befintligt mandat och budget kör hela
    kedjan:
    1. research;

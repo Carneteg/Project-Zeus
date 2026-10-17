@@ -1438,6 +1438,22 @@
       "status": "migration 105",
       "sites": "att_bygga",
       "anmarkning": "Erfarenhetsbaserat modellval enligt contracts/larande/urvalspolicy.v1.json: av, skugga eller pa. Bara ägaren ändrar. Steg 1 tillämpar ingen rekommendation."
+    },
+    {
+      "id": "projekt.aterstallning",
+      "omrade": "återställning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projekt.aterstallning"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "projekt.aterstallning"
+      },
+      "angra": true,
+      "status": "migration 107",
+      "sites": "att_bygga",
+      "anmarkning": "pa eller av. När efterkontrollen misslyckas återställs projektets mapp till senaste verifierade release som en ny commit, inom publiceringsmandatet. Bara produktkod, aldrig databaser. Bara ägaren ändrar."
     }
   ],
   "ej_styrande_kolumner": {

@@ -14,7 +14,9 @@ class UpdateTests(unittest.TestCase):
     def run_update(self, *, remote='https://github.com/Carneteg/Project-Zeus.git', dirty='', changed='worker_v1_2.py', enabled=True, branch='main', same=False, invalid=False, failed=False, opted_out=False, running=None, loop=False):
         events, calls = [], []
         scope={'os':os,'sys':__import__('sys'),'time':__import__('time'),'Path':Path,'__file__':str(SOURCE),'_last_update_check':-1000,
-            'read_own_row':lambda *a:{'enabled':enabled},'log_db_event':lambda c,k,d,**kw:events.append((k,d)),'RUNNING_HEAD':running}
+            'read_own_row':lambda *a:{'enabled':enabled},'log_db_event':lambda c,k,d,**kw:events.append((k,d)),'RUNNING_HEAD':running,
+            'drift_rapport':lambda c,w,**kw:self.rapporter.append(kw)}
+        self.rapporter=[]
         exec(compile(ast.Module(body=[fn,restart_fn],type_ignores=[]),'updater','exec'),scope)
         def run(args,**kw):
             calls.append(args[1:]); cmd=args[1]
@@ -54,6 +56,16 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(e[-1],('code_update_applied',{'from':'c'*12,'to':'a'*12,'via':'disk'}))
     def test_same_code_on_disk_and_in_the_process_does_nothing(self):
         e,c,r=self.run_update(same=True,running='a'*40);self.assertEqual((r,e),(0,[]))
+    def test_the_drift_report_gets_desired_and_actual_commit(self):
+        # 107: utan ändring rapporteras önskad (origin/main) och faktisk commit.
+        self.run_update(same=True,running='a'*40)
+        self.assertEqual(self.rapporter,[{'onskad':'a'*40,'faktisk':'a'*40}])
+    def test_a_blocked_update_reports_a_fixed_reason_never_git_output(self):
+        e,c,r=self.run_update(changed='requirements-worker.txt')
+        self.assertEqual(self.rapporter,[{'onskad':'b'*40,'fel':'dependencies_changed'}])
+        self.assertNotIn('target_full',e[-1][1])
+        self.run_update(failed=True)
+        self.assertEqual(self.rapporter,[{'onskad':None,'fel':'validation_or_git_failed'}])
     def test_zeus_loop_exits_with_code_3(self):
         with patch.dict(os.environ,{'ZEUS_LOOP':'1'}):
             scope={'os':os,'sys':__import__('sys')}
