@@ -6,7 +6,7 @@ Skriv din passanteckning längst ned innan du avslutar.*
 
 ## Kommandobryggan från 2026-10-18 (Tobias)
 
-Kommandobryggan körs fristående på Vercel från main: `https://project-zeus-sites-admin.vercel.app`. **Claude äger `sites-admin/`**, alltså gränssnittet och dess tester. ChatGPT äger molnadaptern (`cloud_runtime.py`, `cloud/`, molnflödena), granskar och ger råd. Ändringar i den andras område går som PR (OVERLAMNING.md, regel 3). Sites-kopian är bara reserv tills Tobias har bekräftat Vercel-adressen; inget mer publiceras dit.
+Kommandobryggan körs fristående på Vercel från main: `https://project-zeus-sites-admin.vercel.app`. **Claude äger `sites-admin/`**, alltså gränssnittet och dess tester. ChatGPT äger molnadaptern (`cloud_runtime.py`, `cloud/`, molnflödena), granskar och ger råd. Ändringar i den andras område går som PR (OVERLAMNING.md, regel 3). Tobias bekräftade Vercel-adressen 2026-10-18; Sites-kopian är avvecklad och inget mer publiceras dit.
 
 ## Överlämningar från 2026-10-18 (Tobias)
 
@@ -16,6 +16,10 @@ Kommandobryggan körs fristående på Vercel från main: `https://project-zeus-s
 3. Ändringar i den andras område går via PR och granskas av den som äger området.
 4. Driftstatus kontrolleras före "klart".
 5. main är skyddad sedan 2026-10-18. Allt går via PR med fyra gröna kontroller, och granskningen skrivs i OVERLAMNING.md.
+
+## Research (underlag, inget mandat)
+
+- [TikTok, paket 1 (2026-10-18)](research/2026-10-18-tiktok.md): ChatGPT:s fynd från Tobias gillade videor, jämförda med Zeus. Fynden är Paperclip, Superpowers, Glasser, en innehållsstudio, LinkedIn och Jarvis. Inget är installerat eller köpt; förslagen väntar på Tobias beslut.
 
 ## Styrande uppdrag från 2026-10-12 kl. 16:12 — version 1.2
 
