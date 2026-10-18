@@ -1,0 +1,29 @@
+{
+  "description": "Privat bucket för idéunderlag (110). Kommandobryggan laddar upp med ägarens inloggning och anropar sedan zeus_ide_underlag_skicka. Ingen publik länk, ingen ändring, ingen borttagning via API:t. Workern läser filen med sin egen nyckel; Claude och ChatGPT läser aldrig innehållet.",
+  "bucket": "zeus-ideunderlag",
+  "public": false,
+  "sokvag": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[A-Za-z0-9][A-Za-z0-9._-]{0,199}\\.(txt|md|pdf|docx)$",
+  "max_bytes": 10485760,
+  "typer": {
+    "txt": "text/plain",
+    "md": "text/markdown",
+    "pdf": "application/pdf",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  },
+  "uppladdning": {
+    "upsert": false,
+    "contentType": "sätt alltid uttryckligen efter filändelsen enligt typer, utan charset"
+  },
+  "inklistrad_text": "Inklistrad text laddas upp som en .txt-fil (text/plain) på samma sätt.",
+  "ratt": {
+    "agaren": [
+      "insert",
+      "select"
+    ],
+    "exekveraren": [
+      "select"
+    ],
+    "andra": []
+  },
+  "status": "migration 110"
+}

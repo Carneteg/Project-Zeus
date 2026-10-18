@@ -37,9 +37,9 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
-    "installningar.json": "00b5cbae2d2eb4f92c2b7976793610a54ae4deeb189f5684a1ac498759e6f8a5",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
+    "installningar.json": "178c299662300d88f275a769f8e9e1535734b4cd0397b01ba0fff06dbd2d75fa",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -80,6 +80,8 @@ CHECKSUMS = {
     "rpc/zeus_ide_godkann.response.schema.json": "b9dd6e08cd3df5f45f85334fe49ddc25999412b1812ffcef53de271dfc25aeb6",
     "rpc/zeus_ide_skapa.args.schema.json": "f2331bdc0f44c0cc0289aab2619d325af1ec929432447ae432e6503d262738e0",
     "rpc/zeus_ide_skapa.response.schema.json": "a7a1d10e88441dc0bacc8908d4963f671d21ed98e0d64942928c1cbee3d5f85e",
+    "rpc/zeus_ide_underlag_skicka.args.schema.json": "af5e15801788799c5f26fcf87a65887ad20eed6d0b470d3307200d97a90fa41e",
+    "rpc/zeus_ide_underlag_skicka.response.schema.json": "9e3c98ea5dec876bbad25fcc28192ead251d85918d90f3e41ca7e682e5d9e18d",
     "rpc/zeus_installning_angra.args.schema.json": "d7531e73db4742ffb03f7a8116d9684105ea3696f220dd8748f27b3683350bde",
     "rpc/zeus_installning_angra.response.schema.json": "d01e75ebdffcaf0747da5c825e26a1dfcc87716df449d7481aba0871b2a86870",
     "rpc/zeus_key_ui_state.response.schema.json": "91517cf43911e58600b22efa0e6356190306321c03ed744a4cd7efdbbdddb8d2",
@@ -102,7 +104,8 @@ CHECKSUMS = {
     "rpc/zeus_utskick_pausa.response.schema.json": "ed56f41761435f3eb5f3913532de90aff76b964b57155158fa9db6695013e8ed",
     "rpc/zeus_utskick_svar_hanterad.args.schema.json": "99d5768be799938cd6ef3c45800b03ce196eeff6785076f48ec1d23969929df5",
     "rpc/zeus_utskick_svar_hanterad.response.schema.json": "158f164034a6724ea3b3e119a7b105e74327703839b437c260dae4c5f7a2b6a5",
-    "sites-access.json": "0bb8579eb983381026b56125f547593950eb1979c406e84dc70189b72068529e",
+    "sites-access.json": "5270589f4a73141441c1bd8b6c7c95d5abe1bbd35571bc07222e4a5b3d05d0f4",
+    "storage/zeus-ideunderlag.json": "7e6dc0757a11b1e7ce913f44198185b9200389b5802e3e148fa9492083d6a37d",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
     "vaxel/response.schema.json": "36abb4db149f0a01c7a5c8bbaffdd1fadc76434d0d447d407341f26f9c630684",
@@ -115,6 +118,7 @@ CHECKSUMS = {
     "views/zeus_eskaleringar_oppna.row.schema.json": "c1e1790691799cd495d02b22d35847a7bd37df24dafc7842d480e5a38bb9cb45",
     "views/zeus_felko.row.schema.json": "369f30e882685eaa5e45b52640acd4631b5ac30b32389e57d0e6a9dc927c99f2",
     "views/zeus_ide_status.row.schema.json": "e007fc2669eb9a665f6644a3e917edfc0ee1a3504304e30c6bf91417f72b89a8",
+    "views/zeus_ide_underlag_status.row.schema.json": "9114f58fcfe82ec86daea89223888c4cb35aa14e60c0851e462869e0a5600730",
     "views/zeus_installning_logg.row.schema.json": "267094daba9fb83d855268697596d24e82df30cc0f9cb9deaf0cce3f29b71086",
     "views/zeus_installningar.row.schema.json": "24ad05def1b50877a1dd0109138a4eac2f16edbcb91d8d7e8198962c5cbc89ac",
     "views/zeus_klasser.row.schema.json": "7c1ac9d815002edc43f164e7269d9c7b4ae1a51f375e320366a9ffa280aa5126",
@@ -285,6 +289,10 @@ class SitesSidan(unittest.TestCase):
                 set(re.findall(r'/functions/v1/([a-z0-9_-]+)', self.html)):
             self.assertIn(name, self.access.get("functions", {}), f"Sites anropar Edge Function {name}, som inte finns i kontraktet")
 
+    def test_only_contracted_storage_buckets(self):
+        for bucket in set(re.findall(r"storage\s*\.from\(\s*[\"']([a-z0-9_-]+)[\"']", self.html)):
+            self.assertIn(bucket, self.access.get("storage", {}), f"Sites använder bucketen {bucket}, som inte finns i kontraktet")
+
     def test_only_contracted_tables(self):
         for table in set(re.findall(r'from\(\s*"([a-z0-9_]+)"\s*\)', self.html)):
             self.assertIn(table, self.access["tables"], f"Sites läser {table}, som inte finns i kontraktet")
@@ -344,6 +352,47 @@ class Databasen(unittest.TestCase):
                 self.assertEqual(params, set(load(schema_rel)["properties"]), f"{name}: parametrar skiljer sig")
             else:
                 self.assertEqual(params, set(), f"{name}: kontraktet säger inga parametrar")
+
+
+class Ideunderlaget(unittest.TestCase):
+    """110: bucketen, sökvägen, typerna och storleken är samma i kontraktet,
+    i RPC:ns schema och i migrationen."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.sql = (MIGRATIONS / "110_ide_fran_fil.sql").read_text(encoding="utf-8")
+        cls.storage = load("storage/zeus-ideunderlag.json")
+        cls.args = load("rpc/zeus_ide_underlag_skicka.args.schema.json")
+
+    def test_bucket_limit_and_types_match_the_migration(self):
+        self.assertEqual(load("sites-access.json")["storage"], {"zeus-ideunderlag": "storage/zeus-ideunderlag.json"})
+        self.assertFalse(self.storage["public"])
+        m = re.search(r"values \('zeus-ideunderlag', 'zeus-ideunderlag', false, (\d+),\s*array\[(.*?)\]\)", self.sql, re.S)
+        self.assertIsNotNone(m, "bucketen saknas i 110")
+        self.assertEqual(int(m.group(1)), self.storage["max_bytes"])
+        self.assertEqual(sorted(re.findall(r"'([^']+)'", m.group(2))), sorted(self.storage["typer"].values()))
+        self.assertIn(f"v_storlek > {self.storage['max_bytes']}", self.sql)
+
+    def test_the_path_pattern_is_the_same_everywhere(self):
+        self.assertEqual(self.args["properties"]["p_sokvag"]["pattern"], self.storage["sokvag"])
+        db = re.findall(r"\[0-9a-f\]\{12\}/([^$']+)\$", self.sql)
+        self.assertTrue(db)
+        for p in db:
+            self.assertTrue(self.storage["sokvag"].startswith("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/" + p), p)
+        self.assertEqual(sorted(re.findall(r"\((txt\|md\|pdf\|docx)\)", self.storage["sokvag"])), ["txt|md|pdf|docx"])
+
+    def test_only_the_owner_uploads_and_nothing_is_changed_or_removed(self):
+        policies = re.findall(r"create policy (zeus_ideunderlag_\w+) on storage\.objects for (\w+) to (\w+)", self.sql)
+        self.assertEqual(sorted((cmd, roll) for _, cmd, roll in policies), [("insert", "authenticated"), ("select", "authenticated")])
+        self.assertEqual(len(re.findall(r"bucket_id = 'zeus-ideunderlag' and public\.is_admin\(\)", self.sql)), 2)
+        destruktiva = re.findall(r"(?im)^\s*(drop|truncate|delete\s+from|alter\s+table\s+\w+\s+drop)\b", self.sql)
+        self.assertEqual(destruktiva, [], "110 får inte ta bort något")
+        self.assertEqual(self.storage["ratt"]["agaren"], ["insert", "select"])
+
+    def test_the_task_goal_never_carries_the_file_or_the_note(self):
+        goal = re.search(r"insert into agent_tasks \(goal, workspace_id, source\)\s*values \((.*?)v_ws, 'ide_underlag'\)", self.sql, re.S)
+        self.assertIsNotNone(goal)
+        self.assertNotRegex(goal.group(1), r"p_anteckning|v_filnamn|p_sokvag|storage")
 
 
 class Tabellerna(unittest.TestCase):
@@ -529,7 +578,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])

@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_ide_underlag_status.row.v1.json",
+  "title": "Vy zeus_ide_underlag_status: uppladdade idéunderlag (110)",
+  "description": "Bara ägaren (security_invoker och RLS). En rad per underlag, bara metadata; filens innehåll och anteckningen visas aldrig här. lage: analyseras (agenten arbetar eller väntar på exekveraren), ide_skapad (idén finns i zeus_ide_status via ide_id), ofullstandigt (saknas listar fälten agenten inte fann belägg för; ladda upp en kompletterad fil), misslyckad (filen gick inte att läsa eller uppdraget avbröts), utan_ide (uppdraget avslutades utan idé). Sites: order created_at desc.",
+  "type": "object",
+  "required": [
+    "underlag_id",
+    "filnamn",
+    "typ",
+    "storlek",
+    "status",
+    "lage",
+    "created_at"
+  ],
+  "properties": {
+    "underlag_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "filnamn": {
+      "type": "string"
+    },
+    "typ": {
+      "enum": [
+        "txt",
+        "md",
+        "pdf",
+        "docx"
+      ]
+    },
+    "storlek": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10485760
+    },
+    "status": {
+      "enum": [
+        "vantar",
+        "ide_skapad",
+        "ofullstandigt"
+      ]
+    },
+    "saknas": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "enum": [
+          "titel",
+          "problem",
+          "malgrupp",
+          "efterfragan",
+          "konkurrenter",
+          "intaktsmodell",
+          "kostnad",
+          "risker",
+          "stoppvillkor"
+        ]
+      }
+    },
+    "ide_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "uppdrag_status": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "lage": {
+      "enum": [
+        "analyseras",
+        "ide_skapad",
+        "ofullstandigt",
+        "misslyckad",
+        "utan_ide"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

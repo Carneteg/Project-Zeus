@@ -1070,6 +1070,22 @@
       "anmarkning": "Högst så många idéer från veckobevakningen per vecka (standard 5). Varje idé analyseras av rådet och The board innan Tobias beslutar."
     },
     {
+      "id": "ide.underlag_per_dygn",
+      "omrade": "rådet",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "ide.underlag_per_dygn"
+      },
+      "kommandobryggan": {
+        "vy": "Rådet",
+        "falt": "ide.underlag_per_dygn"
+      },
+      "angra": true,
+      "status": "migration 110",
+      "sites": "att_bygga",
+      "anmarkning": "Högst så många uppladdade idéunderlag per dygn (standard 5, 0 stänger uppladdningen). Varje underlag blir ett uppdrag där agenten fyller idékortet."
+    },
+    {
       "id": "schema.rad",
       "omrade": "scheman",
       "kalla": {

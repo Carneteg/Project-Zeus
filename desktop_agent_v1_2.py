@@ -441,8 +441,9 @@ TOOLS = [
         "type": "function",
         "name": "idea_submit",
         "description":
-            "Weekly idea scouting only (ZEUS-UPPDRAG v2.0): file one idea "
-            "card. Every idea is then analysed by the council's skills, the "
+            "Idea scouting and Tobias' uploaded material only (ZEUS-UPPDRAG "
+            "v2.0, migration 110): file one idea card. Every idea is then "
+            "analysed by the council's skills, the "
             "judge and The board, and Tobias decides; filing an idea never "
             "starts, builds, publishes or sends anything. efterfragan must "
             "list real sources you actually saw (belagg, kalla, url); never "
@@ -489,6 +490,29 @@ TOOLS = [
             },
             "required": ["titel", "problem", "malgrupp", "efterfragan", "konkurrenter",
                          "intaktsmodell", "kostnad", "risker", "stoppvillkor", "github"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
+        "name": "idea_incomplete",
+        "description":
+            "Only in a task with Tobias' uploaded material ([IDÉUNDERLAG]): "
+            "report that the idea card cannot be filled because the material "
+            "and your own research give no real evidence for some fields. "
+            "List the field names only; never the material's content. Use it "
+            "instead of idea_submit, never to skip research you could do.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "saknas": {
+                    "type": "array",
+                    "items": {"enum": ["titel", "problem", "malgrupp", "efterfragan", "konkurrenter",
+                                       "intaktsmodell", "kostnad", "risker", "stoppvillkor"]},
+                    "minItems": 1
+                }
+            },
+            "required": ["saknas"],
             "additionalProperties": False
         }
     },
@@ -1121,7 +1145,7 @@ def execute_tool(name, args, approval_handler):
     if name == "note":
         return _record_note((args or {}).get("text"))
 
-    if name.startswith("board_") or name == "idea_submit" or name.startswith(("utskick_", "projekt_")):
+    if name.startswith("board_") or name in ("idea_submit", "idea_incomplete") or name.startswith(("utskick_", "projekt_")):
         op = BOARD_OPS.get(name)
         if not op:
             return {
