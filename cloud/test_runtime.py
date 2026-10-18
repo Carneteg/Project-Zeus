@@ -44,7 +44,7 @@ class Query:
 class DB:
     def __init__(self):
         self.calls, self.fail_save = [], False
-        self.rows = {'agent_workers': [], 'zeus_workspaces': [{'id': 'zeus-id'}], 'zeus_cloud_files': [], 'zeus_installningar': [{'nyckel':'moln.checkpoint_fil_max_kb','varde':200},{'nyckel':'moln.checkpoint_totalt_max_kb','varde':5000}]}
+        self.rows = {'agent_workers': [], 'zeus_workspaces': [{'id': 'zeus-id', 'slug': 'zeus', 'status': 'aktiv', 'vaxel_pa': True}], 'zeus_cloud_files': [], 'zeus_installningar': [{'nyckel':'moln.checkpoint_fil_max_kb','varde':200},{'nyckel':'moln.checkpoint_totalt_max_kb','varde':5000},{'nyckel':'exekverare.via_vaxel','varde':True}]}
 
     def table(self, name): return Query(self, name)
 
@@ -99,6 +99,32 @@ class RuntimeTests(unittest.TestCase):
 
     def worker(self):
         db = DB(); return FakeWorker(self.root, db), db
+
+    def test_cloud_refuses_disabled_switchboard_before_claim(self):
+        worker, db = self.worker()
+        db.rows['zeus_installningar'][-1]['varde'] = False
+        with self.assertRaisesRegex(ValueError, 'exekverare.via_vaxel'):
+            m.run_once(worker, db, self.root)
+        self.assertFalse(worker.registered)
+        self.assertFalse(any(table == 'agent_tasks' for table, *_ in db.calls))
+
+    def test_cloud_refuses_workspace_without_switchboard_before_claim(self):
+        worker, db = self.worker()
+        db.rows['zeus_workspaces'][0]['vaxel_pa'] = False
+        with self.assertRaisesRegex(ValueError, 'vaxel_pa'):
+            m.run_once(worker, db, self.root)
+        self.assertFalse(worker.registered)
+
+    def test_config_requires_only_supabase_and_rejects_provider_keys(self):
+        clean = {'SUPABASE_URL': 'https://zxxxmxrhvhxpvgqebqhb.supabase.co',
+                 'SUPABASE_SERVICE_ROLE_KEY': 'test-server-key',
+                 'GITHUB_REPOSITORY': 'Carneteg/Project-Zeus',
+                 'GITHUB_REF': 'refs/heads/main'}
+        with patch.dict(os.environ, clean, clear=True):
+            m.validate_config()
+            os.environ['ANTHROPIC_API_KEY'] = 'must-not-be-in-cloud'
+            with self.assertRaisesRegex(ValueError, 'Provider/model'):
+                m.validate_config()
 
     def test_allowed_outputs(self):
         for p in ('docs/cloud/out/run.py', 'docs/cloud/notes/findings.md', 'docs/cloud/task.md'): self.assertTrue(m.permitted(p))
