@@ -25,6 +25,15 @@ The only crossing is a narrow, manual, one-way lock:
 - **One executor only.** When the cloud agent goes live, the local worker is switched off (kill switch + `uninstall-autostart.bat`). Two executors on one queue is the failure c7d65f2 fixed for one machine.
 - **No service_role in any web page.** Caps and gates stay database triggers, never page logic.
 
+## Handoffs with ChatGPT (owner decision, 2026-10-18)
+
+Read `docs/OVERLAMNING.md` at the start of every session and after every push, and act on the items addressed to Claude. Its four rules bind both assistants:
+
+1. **What runs is what is on main.** The Kommandobrygga is published only from main, the worker runs main, and migrations in production are listed in `STATUS.json`.
+2. **Handoffs are written in `docs/OVERLAMNING.md`**, not only in chat. A handoff that exists only as text for Tobias to paste does not count.
+3. **A change in the other side's area goes through a PR** that the owner of that area reviews, with the review recorded in `OVERLAMNING.md`.
+4. **Before reporting "done", check `zeus_driftstatus()`**, including the worker's actual commit and the migrations. A delivery the running worker cannot execute is not done. A new dependency in `requirements-worker.txt` blocks the PC worker's self-update until Tobias runs `update.bat`; say so in the same message.
+
 ## Mandatory improvement loop
 
 Before starting ANY task in this repo, invoke the `improvement-loop` skill (`.claude/skills/improvement-loop/SKILL.md`):

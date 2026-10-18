@@ -4,6 +4,14 @@
 Skriv din passanteckning längst ned innan du avslutar.*
 
 
+## Överlämningar från 2026-10-18 (Tobias)
+
+Öppna punkter mellan Claude och ChatGPT står i [OVERLAMNING.md](OVERLAMNING.md). Läs den i början av varje pass och efter varje push. Den har fyra regler:
+1. Det som körs är det som ligger på main. Kommandobryggan publiceras bara från main.
+2. Överlämningar skrivs i OVERLAMNING.md.
+3. Ändringar i den andras område går via PR och granskas av den som äger området.
+4. Driftstatus kontrolleras före "klart".
+
 ## Styrande uppdrag från 2026-10-12 kl. 16:12 — version 1.2
 
 Läs [ZEUS-UPPDRAG.md](ZEUS-UPPDRAG.md) före arbete. Tobias har gjort Zeus till ett leveranssystem för sina beställningar. Modellväxeln prioriteras; rådet utvärderar och Tobias godkänner före bygge. Egen bevakning, idéjakt och initiativ ska upphöra. Noten gäller före äldre instruktioner där de krockar.

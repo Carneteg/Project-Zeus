@@ -104,7 +104,7 @@ CHECKSUMS = {
     "rpc/zeus_utskick_pausa.response.schema.json": "ed56f41761435f3eb5f3913532de90aff76b964b57155158fa9db6695013e8ed",
     "rpc/zeus_utskick_svar_hanterad.args.schema.json": "99d5768be799938cd6ef3c45800b03ce196eeff6785076f48ec1d23969929df5",
     "rpc/zeus_utskick_svar_hanterad.response.schema.json": "158f164034a6724ea3b3e119a7b105e74327703839b437c260dae4c5f7a2b6a5",
-    "sites-access.json": "5270589f4a73141441c1bd8b6c7c95d5abe1bbd35571bc07222e4a5b3d05d0f4",
+    "sites-access.json": "1ff6bcfc0e7312e69d5bb9f30d9ac3bcd28470af5904ba993b5ee84b3927bb00",
     "storage/zeus-ideunderlag.json": "7e6dc0757a11b1e7ce913f44198185b9200389b5802e3e148fa9492083d6a37d",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
@@ -273,11 +273,14 @@ class SitesSidan(unittest.TestCase):
         cls.access = load("sites-access.json")
 
     def test_only_contracted_rpcs_with_contracted_arguments(self):
-        calls = re.findall(r'sb\.rpc\(\s*"([a-z0-9_]+)"\s*(?:,\s*\{([^}]*)\})?', self.html)
+        # Båda citattyperna (2026-10-18: anrop med enkla citattecken kontrollerades aldrig).
+        calls = re.findall(r"""sb\.rpc\(\s*["'`]([a-z0-9_]+)["'`]\s*(,\s*\{([^}]*)\}|,\s*[A-Za-z_$][\w$.]*)?""", self.html)
         self.assertTrue(calls)
-        for name, args in calls:
+        for name, tail, args in calls:
             self.assertIn(name, self.access["rpc"], f"Sites anropar {name}, som inte finns i kontraktet")
             schema_rel = self.access["rpc"][name]
+            if tail and not tail.lstrip(", \n").startswith("{"):
+                continue  # argumenten byggs i en variabel; schemaCheck i sidan prövar dem
             if schema_rel:
                 allowed = set(load(schema_rel)["properties"])
                 sent = set(re.findall(r'(p_[a-z_]+)\s*:', args or ""))
@@ -285,16 +288,22 @@ class SitesSidan(unittest.TestCase):
                 self.assertTrue(set(load(schema_rel)["required"]) <= sent, f"{name}: argument saknas")
 
     def test_only_contracted_edge_functions(self):
-        for name in set(re.findall(r'functions\.invoke\(\s*"([a-z0-9_-]+)"', self.html)) | \
+        for name in set(re.findall(r"""functions\.invoke\(\s*["'`]([a-z0-9_-]+)["'`]""", self.html)) | \
                 set(re.findall(r'/functions/v1/([a-z0-9_-]+)', self.html)):
             self.assertIn(name, self.access.get("functions", {}), f"Sites anropar Edge Function {name}, som inte finns i kontraktet")
 
     def test_only_contracted_storage_buckets(self):
-        for bucket in set(re.findall(r"storage\s*\.from\(\s*[\"']([a-z0-9_-]+)[\"']", self.html)):
+        buckets = set(re.findall(r"storage\s*\.from\(\s*[\"'`]([a-z0-9_-]+)[\"'`]", self.html))
+        # En bucket i en konstant: storage.from(NAMN) med NAMN='...' i sidan.
+        for konst in re.findall(r"storage\s*\.from\(\s*([A-Z_][A-Z0-9_]*)\s*\)", self.html):
+            m = re.search(rf"\b{konst}\s*=\s*[\"'`]([^\"'`]+)[\"'`]", self.html)
+            self.assertIsNotNone(m, f"bucketkonstanten {konst} hittas inte")
+            buckets.add(m.group(1))
+        for bucket in buckets:
             self.assertIn(bucket, self.access.get("storage", {}), f"Sites använder bucketen {bucket}, som inte finns i kontraktet")
 
     def test_only_contracted_tables(self):
-        for table in set(re.findall(r'from\(\s*"([a-z0-9_]+)"\s*\)', self.html)):
+        for table in set(re.findall(r"""(?<!storage)\.from\(\s*["'`]([a-z0-9_]+)["'`]\s*\)""", self.html)):
             self.assertIn(table, self.access["tables"], f"Sites läser {table}, som inte finns i kontraktet")
 
     def test_never_touches_keys_or_server_secrets(self):
