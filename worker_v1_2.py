@@ -929,9 +929,9 @@ def build_rad_goal(rad, skill, experts=None, names=None, lage=None, domare=None)
                      f"{mapp}/the-board.md och avsluta med finish_task där summary "
                      f"börjar med KÖR, ÄNDRA, VÄNTA eller STOPPA (BUILD/CHANGE/WAIT/KILL) följt av säkerhet, föreslagen "
                      f"budget per post (bygge, verktyg, annonser) och stoppvillkor. "
-                     "Avsluta summary med exakt tre separata rader med dessa fältetiketter först på raden:\\n"
-                     "Effort: [S, M eller L] — kort motivering till insatsen\\n"
-                     "Teknisk svårighet: [Låg, Medel eller Hög] — viktigaste tekniska orsaken\\n"
+                     "Avsluta summary med exakt tre separata rader med dessa fältetiketter först på raden:\n"
+                     "Effort: [S, M eller L] — kort motivering till insatsen\n"
+                     "Teknisk svårighet: [Låg, Medel eller Hög] — viktigaste tekniska orsaken\n"
                      "Affärspotential: [Låg, Medel, Hög eller Osäker] — köpare, betalvilja, kanal och belägg eller vad som saknas. "
                      "Välj ett av alternativen per rad utan hakparenteser. Skriv eventuell källstatus i motiveringen, inte före fältetiketten. "
                      "Ange aldrig påhittade intäkter. Bedöm den föreslagna versionen, inte en omarbetad idé.")
