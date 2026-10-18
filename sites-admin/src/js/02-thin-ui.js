@@ -286,8 +286,9 @@ function renderProjectDrift(){
   const data=thinData.zeus_projekt_drift, list=$("projectDriftList"), detail=$("projectDriftDetail");if(!list||!detail)return;
   const rows=data&&!data.error?data.rows||[]:[];
   commandProjectRows=data&&!data.error?rows:null;updateCommandProject();
-  const link=document.querySelector('[data-view-link="projects"]');if(link){let badge=link.querySelector('[data-project-count]');if(!badge){badge=document.createElement('span');badge.dataset.projectCount='true';badge.className='chip';link.append(' ',badge);}const active=rows.filter(r=>r.projekt_status==='aktiv').length;badge.textContent=String(active);badge.hidden=!active;}
-  if(!data||data.error){list.innerHTML='<p class="muted">Projektlistan kunde inte hämtas. Uppdatera projekt; om felet kvarstår, kontrollera Drift.</p>';detail.hidden=true;return;}
+  const link=document.querySelector('[data-view-link="projects"]');if(link){let badge=link.querySelector('[data-project-count]');if(!badge){badge=document.createElement('span');badge.dataset.projectCount='true';badge.className='chip';link.append(' ',badge);}const failed=!data||data.error,active=rows.filter(r=>r.projekt_status==='aktiv').length;badge.textContent=failed?'—':String(active);badge.title=failed?'Status okänd: projektlistan kunde inte hämtas':'';badge.hidden=!failed&&!active;}
+  if(typeof renderBlockers==='function')renderBlockers();
+  if(!data||data.error){list.innerHTML='<p class="muted">Projektlistan kunde inte hämtas. Projektstatus är okänd. Uppdatera projekt; om felet kvarstår, kontrollera Drift.</p>';detail.hidden=true;return;}
   if(!rows.some(r=>r.project_id===projectDriftSelected))projectDriftSelected=rows[0]?.project_id||null;
   list.innerHTML=rows.length?`<div class="project-drift-list">${rows.map(r=>`<button type="button" class="project-drift-card" data-project-drift-id="${esc(r.project_id)}" aria-pressed="${r.project_id===projectDriftSelected}"><span><strong>${esc(r.projekt)}</strong><small>${esc(projectDriftStatus(r))} · ${esc(projectDriftBuild(r))}</small></span>${r.url&&r.url.startsWith('https://')?'<span class="project-drift-link">Öppna</span>':''}</button>`).join('')}</div>`:'<p class="muted">Inga godkända projekt i drift ännu.</p>';
   const row=rows.find(r=>r.project_id===projectDriftSelected);if(!row){detail.hidden=true;return;}detail.hidden=false;

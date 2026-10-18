@@ -261,7 +261,7 @@ async function refreshAll(){
    if(!thinLoaded)await Promise.all([loadThin(),loadKeys()]);
    if(generation!==bootGeneration)return;
    const loaders={
-    overview:[loadWorkers,loadApprovals,loadTasks,loadSchedules,loadAttention,loadPortfolio,loadIdeas],
+    overview:[loadWorkers,loadApprovals,loadTasks,loadSchedules,loadAttention,loadPortfolio,loadIdeas,loadBlockers],
     tasks:[loadTasks,loadLive],
     projects:[loadPortfolio,loadReports],
     costs:[loadCosts],
@@ -326,7 +326,7 @@ async function loadAttention() {
     }
 
     if (!rows.length) {
-      rows.push(`<div class="muted">Inga driftvarningar. Dina beslut listas nedan.</div>`);
+      rows.push(`<div class="muted">Workern är igång och inget godkännande väntar. Driftens blockerare står under Kräver åtgärd.</div>`);
     }
     el.innerHTML = rows.join("");
   } catch (e) {

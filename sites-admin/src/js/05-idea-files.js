@@ -50,7 +50,7 @@ async function loadIdeaUploads(){
     if(t)x.failureKind=t.result?.startsWith('Maximum 32 steps reached')?'max_steps':t.error?.startsWith('Underlaget kunde inte läsas:')?'file_read':null;
    }
   }
-  ideaUploadCheckedAt=Date.now();renderIdeaUploads();
+  ideaUploadCheckedAt=Date.now();renderIdeaUploads();if(typeof renderBlockers==='function')renderBlockers();
  }catch{if(generation===ideaUploadGeneration)$('ideaUploadList').textContent='Underlagens status kunde inte hämtas. Försök uppdatera. Ladda inte upp samma fil igen innan du kontrollerat om den togs emot.';}
  finally{ideaUploadLoading=false;}
 }
