@@ -24,6 +24,23 @@ def git(*args, cwd):
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
+# Som CI-maskinen och molnexekveraren: ingen global git-identitet. Workerns
+# egen miljö måste räcka för commit och rebase (CI röd på 4130576).
+_TOM_GITCONFIG = tempfile.NamedTemporaryFile(prefix="tom-gitconfig-", delete=False)
+_TOM_GITCONFIG.close()
+_patch_gitconfig = mock.patch.dict("os.environ", {"GIT_CONFIG_GLOBAL": _TOM_GITCONFIG.name,
+                                                   "GIT_CONFIG_SYSTEM": _TOM_GITCONFIG.name})
+
+
+def setUpModule():
+    _patch_gitconfig.start()
+
+
+def tearDownModule():
+    _patch_gitconfig.stop()
+    Path(_TOM_GITCONFIG.name).unlink(missing_ok=True)
+
+
 class Repo(unittest.TestCase):
     """A bare origin with main, and a clone as ZEUS_PRODUKTER_REPO."""
 
@@ -117,6 +134,13 @@ class Repo(unittest.TestCase):
     def test_invalid_slug_is_refused(self):
         with self.assertRaises(ValueError):
             projekt.ProjektLeverans(self.clone, "t1", "../x")
+
+
+class GitIdentitet(unittest.TestCase):
+    def test_the_worker_env_carries_its_own_git_identity(self):
+        lev = projekt.ProjektLeverans(REPO, "8e8e8e8e-0000-4000-8000-000000000001", "frisor")
+        for k in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"):
+            self.assertTrue(lev.env.get(k), k)
 
 
 class Ops(unittest.TestCase):

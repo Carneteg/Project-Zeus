@@ -202,3 +202,10 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
   (`ide.github_per_dag`, `ide.underlag_per_dygn`) räknar också riktiga rader.
   Sätt taket till det riktiga antalet plus testets behov inom det block som
   rullas tillbaka (112, 113).
+- **Workerns git-miljö måste klara sig utan global identitet.** CI-maskinen
+  och molnexekveraren har ingen `user.name`/`user.email`. `projekt.push` körde
+  `git rebase` utan identitet, och CI var rött (4130576) medan allt var grönt
+  lokalt, där det finns en global konfiguration. `leverans.Leverans.env` har
+  nu `GIT_AUTHOR_*` och `GIT_COMMITTER_*`, och `tests/test_projekt.py` körs
+  med tom global git-konfiguration. Kontrollera CI-körningen efter varje
+  push; lokalt grönt räcker inte.
