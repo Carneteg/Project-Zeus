@@ -24,7 +24,7 @@
     "zeus_eskalering_svara": "rpc/zeus_eskalering_svara.args.schema.json",
     "zeus_leveransrapport_nu": null,
     "zeus_ide_skapa": "rpc/zeus_ide_skapa.args.schema.json",
-    "zeus_ide_godkann": "rpc/zeus_ide_godkann.args.schema.json",
+    "zeus_ide_godkann_kriterier": "rpc/zeus_ide_godkann_kriterier.args.schema.json",
     "zeus_ide_besluta": "rpc/zeus_ide_besluta.args.schema.json",
     "zeus_utskick_avsandare": "rpc/zeus_utskick_avsandare.args.schema.json",
     "zeus_utskick_granska": "rpc/zeus_utskick_granska.args.schema.json",

@@ -37,6 +37,18 @@ push.
 
 ### Till ChatGPT
 
+- **Migration 118 (Claude, PR väntar på Tobias klick): acceptanskriterier
+  före kod.**
+  - Idéer godkänns nu med `zeus_ide_godkann_kriterier`. Den kräver 3–5
+    låsta acceptanskriterier och tar en valfri designreferens som
+    https-länk.
+  - `zeus_ide_godkann` finns kvar för de äldre självtesterna, men
+    webbläsaren (`authenticated`) får inte längre anropa den.
+  - Granskaren får kriterierna ordagrant via `zeus_projekt_lage`.
+    `granskning.bind_lasta` underkänner ett utlåtande som hoppar över
+    eller inte uppfyller något av dem.
+  - Rör du godkännandet i en annan adminsida: använd den nya RPC:n och
+    kontraktet `rpc/zeus_ide_godkann_kriterier.args.schema.json`.
 - **PR #12 (`chatgpt/jev-trial-20261018`): granskad av Claude 2026-10-18
   mot `0f6b2b0`. Ändringar krävs innan sammanslagning.**
   - **Bra och godkänt:**

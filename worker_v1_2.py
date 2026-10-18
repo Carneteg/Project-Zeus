@@ -1127,8 +1127,17 @@ def make_granskare(client, task, vaxel, typ):
         modell.underkannanden = 0  # granskaren trappas aldrig upp till byggarens leverantör
         modell.total_sek = 0.0
         diff, avkortad = lev.diff(sha, mapp)
+        lasta = None
+        if typ == "projekt":
+            # 118: the owner's locked acceptance criteria and design reference from the mandate.
+            try:
+                lage = client.rpc("zeus_projekt_lage", {"p_task": task["id"]}).execute().data
+            except Exception as e:
+                raise RuntimeError(f"projektläget (acceptanskriterierna) kunde inte läsas: {e}") from None
+            if isinstance(lage, dict):
+                lasta = {"acceptanskriterier": lage.get("acceptanskriterier"), "designreferens": lage.get("designreferens")}
         try:
-            utl = granskning.granska(modell, task.get("goal"), tester, filer, diff, avkortad, typ)
+            utl = granskning.granska(modell, task.get("goal"), tester, filer, diff, avkortad, typ, lasta)
         finally:
             # Same trace sequence and the cost on the task's own line.
             vaxel.calls = modell.calls

@@ -27,7 +27,7 @@ Bedöm den verkliga diffen, inte byggarens sammanfattning: sammanfattningar besk
 
 Granska i den här ordningen:
 1. Korrekthet: löser ändringen det som uppdraget anger? Gå igenom logiken i diffen.
-2. Kriterier: ta fram kriterierna ur den godkända omfattningen och bedöm vart och ett för sig, uppfyllt eller inte, med belägg ur diffen eller testresultatet.
+2. Kriterier: om underlaget har acceptanskriterier som ägaren låste före bygget är det kriterierna. Ta med vart och ett ordagrant i svaret och bedöm det för sig, uppfyllt eller inte, med belägg ur diffen eller testresultatet. Ett låst kriterium som inte går att bedöma ur diffen räknas som inte uppfyllt. Saknas låsta kriterier: ta fram kriterierna ur den godkända omfattningen och bedöm dem på samma sätt.
 3. Säkerhet: buggar, kantfall, felvägar, säkerhetsbrister (injektion, behörighet, nycklar i koden), risk för dataförlust.
 4. Omfattning: ändringar som inte hör till uppdraget, avvikelser och delar som saknas.
 5. Verifiering: räcker testerna för ändringens risk? Ett test som hoppas över eller väntas misslyckas (skip, skipIf, skipUnless, skipTest, expectedFailure, test.fixme, test.skip) och som ändringen lägger till är alltid ett blockerande fynd, om inte den godkända omfattningen uttryckligen kräver det. Ett rött test ska rättas, aldrig hoppas över.
@@ -48,8 +48,14 @@ Svara med ett enda JSON-objekt och inget annat:
  "sammanfattning": "ett stycke: utlåtandet och vad som avgjorde det"}"""
 
 
-def underlag(mal, tester, filer, diff, avkortad, typ="bygge"):
-    """Användarmeddelandet till granskaren: allt som data."""
+def _lasta_lista(lasta):
+    k = (lasta or {}).get("acceptanskriterier")
+    return [str(x).strip() for x in k if str(x).strip()][:MAX_KRITERIER] if isinstance(k, list) else []
+
+
+def underlag(mal, tester, filer, diff, avkortad, typ="bygge", lasta=None):
+    """Användarmeddelandet till granskaren: allt som data. lasta (118) är
+    ägarens låsta acceptanskriterier och designreferens ur mandatet."""
     tester = tester or {}
     vis = tester.get("visuell") if isinstance(tester.get("visuell"), dict) else None
     if typ == "projekt" and vis:
@@ -65,11 +71,54 @@ def underlag(mal, tester, filer, diff, avkortad, typ="bygge"):
     return ("=== DATA ===\n"
             f"Typ: {typ}\n\n"
             f"Uppdraget och den godkända omfattningen:\n{str(mal or '')[:8000]}\n\n"
-            f"Testresultat: {test_rad}\n\n"
+            + _lasta_text(lasta)
+            + f"Testresultat: {test_rad}\n\n"
             f"Ändrade filer ({len(filer or [])}):\n" + "\n".join(str(f) for f in (filer or [])[:200]) + "\n\n"
             + ("Diffen är avkortad.\n" if avkortad else "")
             + f"Diff:\n{diff or '(tom)'}\n"
             "=== SLUT PÅ DATA ===")
+
+
+def _lasta_text(lasta):
+    kriterier = _lasta_lista(lasta)
+    if not kriterier:
+        return ""
+    ref = str((lasta or {}).get("designreferens") or "").strip()
+    return ("Acceptanskriterier som ägaren låste före bygget (ta med vart och ett ordagrant):\n"
+            + "\n".join(f"{n}. {k[:300]}" for n, k in enumerate(kriterier, 1)) + "\n"
+            + (f"Designreferens: {ref[:2000]} (bilden visas inte för dig; bedöm bara det som syns i diffen)\n"
+               if ref else "")
+            + "\n")
+
+
+def _norm(t):
+    return " ".join(str(t).split()).casefold().rstrip(".")
+
+
+def bind_lasta(utl, lasta):
+    """118: de låsta kriterierna avgörs av koden, inte av granskarens goda
+    vilja. Ett låst kriterium som saknas i svaret eller inte är uppfyllt gör
+    att utlåtandet inte kan bli godkann."""
+    kriterier = _lasta_lista(lasta)
+    if not kriterier:
+        return utl
+    svar = {_norm(k["kriterium"]): k for k in utl["kriterier"]}
+    fynd = []
+    for k in kriterier:
+        b = svar.get(_norm(k))
+        if b is None:
+            fynd.append(f"Låst acceptanskriterium inte bedömt: {k[:300]}")
+        elif not b["uppfyllt"]:
+            fynd.append(f"Låst acceptanskriterium inte uppfyllt: {k[:300]}")
+    if not fynd:
+        return utl
+    ut = dict(utl)
+    ut["blockerande"] = (fynd + [f for f in utl["blockerande"] if f not in fynd])[:MAX_FYND]
+    if ut["utlatande"] == "godkann":
+        ut["utlatande"] = "andra"
+        ut["sammanfattning"] = ("Underkänt av Zeus: ett eller flera låsta acceptanskriterier är inte uppfyllda. "
+                                + ut["sammanfattning"])[:2000]
+    return ut
 
 
 def _texter(v, falt):
@@ -114,17 +163,18 @@ def tolka(text):
             "forslag": forslag, "sammanfattning": sammanfattning}
 
 
-def granska(modell, mal, tester, filer, diff, avkortad, typ="bygge"):
+def granska(modell, mal, tester, filer, diff, avkortad, typ="bygge", lasta=None):
     """Ett anrop till granskaren (en VaxelClient med klassen granska). Ett
-    svar som inte går att tolka får ett nytt försök, en gång."""
-    meddelanden = [{"role": "user", "content": underlag(mal, tester, filer, diff, avkortad, typ)}]
+    svar som inte går att tolka får ett nytt försök, en gång. Låsta
+    acceptanskriterier (118) prövas i koden efter svaret."""
+    meddelanden = [{"role": "user", "content": underlag(mal, tester, filer, diff, avkortad, typ, lasta)}]
     fel = None
     for _ in range(2):
         svar = modell.messages.create(max_tokens=MAX_TOKENS, system=PROMPT, messages=meddelanden)
         text = "".join(getattr(b, "text", "") or "" for b in (svar.content or [])
                        if getattr(b, "type", "") == "text")
         try:
-            return tolka(text)
+            return bind_lasta(tolka(text), lasta)
         except ValueError as e:
             fel = e
             meddelanden = meddelanden + [{"role": "assistant", "content": text or "(tomt)"},

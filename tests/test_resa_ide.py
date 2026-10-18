@@ -7,7 +7,8 @@ ett flöde. Här körs Kommandobryggan (sites-admin/index.html) i Chromium och
 hela resan klickas igenom:
 
   inloggning -> uppladdning -> analys (Zeus skapar idékortet) -> visa idé
-  -> godkännande med budget och mandat -> idén står som godkänd;
+  -> godkännande med budget, mandat och låsta acceptanskriterier (118)
+  -> idén står som godkänd och kriterierna visas;
   en andra idé avslås och hamnar i Arkiv.
 
 Supabase byts mot en liten fejkad server i testet (page.route): auth, REST,
@@ -53,6 +54,8 @@ KORT = {
     "efterfragan": [{"belagg": "Forumtrådar om missade samtal", "kalla": "Exempelkälla",
                      "url": "https://example.com/belagg"}],
 }
+KRITERIER = ["Köpknappen leder till Stripe", "Mobilvyn har inga horisontella rullister",
+             "Priset syns ovanför vecket på desktop"]
 UTLATANDE = ("KÖR med villkor.\nEFFORT: S — en enkel sida\nTEKNISK SVÅRIGHET: LÅG — statisk sajt\n"
              "AFFÄRSPOTENTIAL: MEDEL — tydligt problem")
 
@@ -82,7 +85,7 @@ class FejkadSupabase:
             "domare_kod": "KÖR", "domare_utlatande": "Domaren: tydligt avgränsat.", "board_version": 1,
             "board_kod": "KÖR", "board_sakerhet": "medel", "board_utlatande": UTLATANDE, "board_sha": SHA,
             "budget_bygge_sek": None, "budget_verktyg_sek": None, "budget_annonser_sek": None,
-            "budget_utskick_sek": None, "mandat": None,
+            "budget_utskick_sek": None, "mandat": None, "acceptanskriterier": None, "designreferens": None,
         })
         return ide
 
@@ -150,7 +153,7 @@ class FejkadSupabase:
                                      "uppdrag_status": "pending", "lage": "analyseras", "created_at": nu(),
                                      "updated_at": None, "_task": task, "_anteckning": args.get("p_anteckning")})
             return self._json(route, {"underlag_id": uid, "task_id": task, "status": "vantar"})
-        if namn == "zeus_ide_godkann":
+        if namn == "zeus_ide_godkann_kriterier":
             ide = next(i for i in self.ideer if i["ide_id"] == args["p_ide"])
             if args["p_board_sha"] != ide["board_sha"] or ide["status"] != "vantar_godkannande":
                 return self._json(route, {"message": "zeus_spärr: inte The boards senaste utlåtande"}, 400)
@@ -158,6 +161,7 @@ class FejkadSupabase:
                                           "p_budget_annonser_sek", "p_budget_utskick_sek"))
             projekt = str(uuid.uuid4())
             ide.update(status="godkand", project_id=projekt, mandat=args["p_mandat"],
+                       acceptanskriterier=args["p_acceptanskriterier"], designreferens=args.get("p_designreferens"),
                        budget_bygge_sek=args["p_budget_bygge_sek"], budget_verktyg_sek=args["p_budget_verktyg_sek"],
                        budget_annonser_sek=args["p_budget_annonser_sek"],
                        budget_utskick_sek=args["p_budget_utskick_sek"], updated_at=nu())
@@ -301,14 +305,22 @@ class ResaIdeFranFil(unittest.TestCase):
         p.wait_for_selector("#ideaDetail .idea-state.state-vantar_godkannande", timeout=15000)
         self.assertIn("Bokningssida för frisörer", p.inner_text("#ideaDetail"))
 
-        # Ägaren godkänner med budget och mandat.
+        # Ägaren godkänner med budget, mandat och låsta acceptanskriterier (118).
         self._fyll("[data-idea-budget=bygge]", "300")
         p.check("[data-idea-mandat=publicera]")
+        p.click("[data-idea-action=approve]")
+        self.assertIn("acceptanskriterier", p.inner_text("[data-idea-field-error]"))  # utan kriterier skickas inget
+        self.assertNotIn(("POST", "/rest/v1/rpc/zeus_ide_godkann_kriterier"), self.db.anrop)
+        self._fyll("[data-idea-kriterier]", "\n".join(KRITERIER))
+        self._fyll("[data-idea-designref]", "https://example.com/referens.png")
         p.click("[data-idea-action=approve]")
         p.wait_for_selector("#ideaHistoryList .idea-state.state-godkand", state="attached", timeout=15000)
         self.assertIn("Godkännandet är sparat", p.inner_text("#ideaMessage"))
         ide = self.db.ideer[0]
         self.assertEqual((ide["status"], ide["budget_bygge_sek"], ide["mandat"]), ("godkand", 300, ["publicera"]))
+        self.assertEqual((ide["acceptanskriterier"], ide["designreferens"]), (KRITERIER, "https://example.com/referens.png"))
+        p.wait_for_selector("#ideaDetail .idea-criteria", timeout=15000)
+        self.assertIn(KRITERIER[0], p.inner_text("#ideaDetail .idea-criteria"))
 
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")

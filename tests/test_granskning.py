@@ -70,6 +70,75 @@ class Tolka(unittest.TestCase):
         self.assertIn("Svara med enbart JSON", sent[1]["messages"][-1]["content"])
 
 
+LASTA = {"acceptanskriterier": ["Köpknappen leder till Stripe", "Mobilvyn har inga rullister", "Priset syns ovanför vecket"],
+         "designreferens": "https://example.org/referens.png"}
+
+
+def svar(kriterier, utlatande="godkann"):
+    return {"utlatande": utlatande, "kriterier": kriterier, "blockerande": [] if utlatande == "godkann" else ["x"],
+            "forslag": [], "sammanfattning": "Bedömt."}
+
+
+class LastaKriterier(unittest.TestCase):
+    """118: ägarens låsta acceptanskriterier avgörs av koden."""
+
+    def test_the_locked_criteria_and_reference_are_in_the_input(self):
+        text = granskning.underlag("Bygg sajten", {}, ["a"], "diff", False, "projekt", LASTA)
+        self.assertIn("1. Köpknappen leder till Stripe", text)
+        self.assertIn("3. Priset syns ovanför vecket", text)
+        self.assertIn("Designreferens: https://example.org/referens.png", text)
+        self.assertLess(text.index("=== DATA ==="), text.index("Köpknappen"))
+        self.assertLess(text.index("Köpknappen"), text.index("=== SLUT PÅ DATA ==="))
+        self.assertNotIn("Acceptanskriterier", granskning.underlag("Bygg", {}, [], "", False, "projekt", None))
+        self.assertNotIn("Acceptanskriterier", granskning.underlag("Bygg", {}, [], "", False, "projekt",
+                                                                   {"acceptanskriterier": None}))
+
+    def test_all_locked_criteria_met_keeps_the_approval(self):
+        k = [{"kriterium": " köpknappen leder till stripe.", "uppfyllt": True, "belagg": "a"},
+             {"kriterium": "Mobilvyn har inga rullister", "uppfyllt": True, "belagg": "b"},
+             {"kriterium": "Priset syns ovanför vecket", "uppfyllt": True, "belagg": "c"}]
+        self.assertEqual(granskning.bind_lasta(svar(k), LASTA)["utlatande"], "godkann")
+
+    def test_a_missing_or_unmet_locked_criterion_blocks_the_approval(self):
+        k = [{"kriterium": "Köpknappen leder till Stripe", "uppfyllt": True, "belagg": "a"},
+             {"kriterium": "Mobilvyn har inga rullister", "uppfyllt": False, "belagg": "rullar i sidled"}]
+        ut = granskning.bind_lasta(svar(k), LASTA)
+        self.assertEqual(ut["utlatande"], "andra")
+        self.assertIn("Låst acceptanskriterium inte uppfyllt: Mobilvyn har inga rullister", ut["blockerande"])
+        self.assertIn("Låst acceptanskriterium inte bedömt: Priset syns ovanför vecket", ut["blockerande"])
+        self.assertTrue(ut["sammanfattning"].startswith("Underkänt av Zeus"))
+        # Ett avslag förblir ett avslag; utan låsta kriterier ändras ingenting.
+        self.assertEqual(granskning.bind_lasta(svar(k, "avsla"), LASTA)["utlatande"], "avsla")
+        self.assertEqual(granskning.bind_lasta(svar([]), None)["utlatande"], "godkann")
+
+    def test_a_project_review_reads_the_locked_criteria_from_the_mandate(self):
+        class DB(RecordingDB):
+            def rpc(self, name, args):
+                if name == "zeus_projekt_lage":
+                    self.calls.append((name, args))
+                    return types.SimpleNamespace(execute=lambda: Res(dict(LASTA, slug="frisor")))
+                return super().rpc(name, args)
+        db = DB()
+        vaxel = worker.VaxelClient("https://x.supabase.co", "KEY", "zeus", TASK, "research", "pc", 8000)
+        seen = {}
+
+        def create(self_, **req):
+            seen["text"] = req["messages"][0]["content"]
+            return types.SimpleNamespace(content=[types.SimpleNamespace(type="text", text=GODKANN)])
+        saved = worker.VaxelClient.create
+        worker.VaxelClient.create = create
+        try:
+            worker.make_granskare(db, {"id": TASK, "goal": "Bygg sajten"}, vaxel, "projekt")(
+                FakeLev(), "a" * 40, ["frisor/index.html"], {"visuell": {"ok": True, "vyer": ["desktop"]}}, mapp="frisor")
+        finally:
+            worker.VaxelClient.create = saved
+        self.assertIn("1. Köpknappen leder till Stripe", seen["text"])
+        _, args = [c for c in db.calls if c[0] == "zeus_granskning_spara"][0]
+        # Granskaren godkände men bedömde inte de låsta kriterierna: Zeus underkänner.
+        self.assertEqual(args["p_utlatande"], "andra")
+        self.assertEqual(len([f for f in args["p_blockerande"] if f.startswith("Låst acceptanskriterium")]), 3)
+
+
 class Sokvagar(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
