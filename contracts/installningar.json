@@ -1102,6 +1102,22 @@
       "anmarkning": "Högst så många uppladdade idéunderlag per dygn (standard 5, 0 stänger uppladdningen). Varje underlag blir ett uppdrag där agenten fyller idékortet."
     },
     {
+      "id": "jev.prov_per_dygn",
+      "omrade": "nycklar och tillåtna leverantörer",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "jev.prov_per_dygn"
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "jev.prov_per_dygn"
+      },
+      "angra": true,
+      "status": "migration 114",
+      "sites": "att_bygga",
+      "anmarkning": "Högst så många Jev-anrop per arbetsyta och dygn (Stockholm), också anrop som blev fel (standard 1, 0 stänger Jev). Prövas i växelns reservationsgrind."
+    },
+    {
       "id": "schema.rad",
       "omrade": "scheman",
       "kalla": {
