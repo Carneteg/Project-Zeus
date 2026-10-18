@@ -417,7 +417,7 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
   <div id="keySummary" class="key-summary-grid"></div>
   <div id="keyIntegrationStatus" class="key-integration-status" aria-live="polite"></div>
 </section>
-<div class="status-grid"><div><label for="keyProvider">Leverantör eller koppling</label><select id="keyProvider" disabled><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI (GPT)</option><option value="gemini_aistudio">Google Gemini (AI Studio)</option><option value="gemini_vertex_eu">Google Gemini (Vertex AI, EU)</option><option value="moonshot">Moonshot (Kimi K3)</option><option value="deepinfra">DeepInfra (Kimi K3)</option><option value="nebius">Nebius Token Factory (Kimi K3, EU)</option><option value="composio">Composio</option><option value="stripe">Stripe</option><option value="github">GitHub-token</option><option value="supabase">Supabase</option><option value="instantly">Instantly (utskick)</option><option value="vercel">Vercel (publicering)</option><option value="other">Annan hemlighet</option></select></div>
+<div class="status-grid"><div><label for="keyProvider">Leverantör eller koppling</label><select id="keyProvider" disabled><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI (GPT)</option><option value="gemini_aistudio">Google Gemini (AI Studio)</option><option value="gemini_vertex_eu">Google Gemini (Vertex AI, EU)</option><option value="moonshot">Moonshot (Kimi K3)</option><option value="deepinfra">DeepInfra (Kimi K3)</option><option value="nebius">Nebius Token Factory (Kimi K3, EU)</option><option value="jev">Jev (TypeSafe AI) · anrop pausade</option><option value="composio">Composio</option><option value="stripe">Stripe</option><option value="github">GitHub-token</option><option value="supabase">Supabase</option><option value="instantly">Instantly (utskick)</option><option value="vercel">Vercel (publicering)</option><option value="other">Annan hemlighet</option></select></div>
 <div><label for="keyLabel">Namn på kopplingen</label><input id="keyLabel" type="text" maxlength="80" placeholder="Till exempel research" autocomplete="off" disabled></div></div>
 <fieldset style="border:1px solid var(--border);border-radius:8px;margin:16px 0"><legend>Gäller för arbetsytor</legend><div id="keyWorkspaces">Arbetsytor hämtas från Zeus.</div></fieldset>
 <label for="keyValue">Nyckel eller hemlighet</label><input id="keyValue" type="password" autocomplete="off" spellcheck="false" placeholder="Klistra in en ny eller ersättande nyckel" maxlength="8000" disabled>
@@ -683,6 +683,7 @@ function keyMessage(text){$("keyMessage").textContent=text;}
 function keyStatusFor(provider){
   const rows=(keyState?.keys||[]).filter(k=>k.provider===provider);
   if(!rows.length)return {state:'missing',label:'Saknas',detail:'Ingen nyckel eller hemlighet är sparad.'};
+  if(provider==='jev')return {state:'pending',label:'Sparad · pausad',detail:'Nyckeln ligger i Vault. Zeus anropar inte Jev.'};
   if(rows.some(k=>k.status==='working'))return {state:'online',label:'Online',detail:'Verifierad av Zeus'+(rows.length>1?' · '+rows.length+' kopplingar':'')+'.'};
   const row=rows.find(k=>k.status&&k.status!=='checking')||rows[0];
   const state=row.status==='checking'?'pending':'problem';
@@ -731,7 +732,7 @@ function keyProviderChanged(){
   clearKeyForm();
   const vertex=$("keyProvider").value==='gemini_vertex_eu';
   $("keyValue").classList.toggle('hidden',vertex);$("keyJson").classList.toggle('hidden',!vertex);$("keyJsonLabel").classList.toggle('hidden',!vertex);
-  $("keyFormat").textContent=vertex?'Servicekonto: type=service_account, project_id, client_email, private_key och private_key_id. Endast de sista fyra tecknen i private_key_id visas efter sparande. EU-regionen ändras nedan.':'API-nyckel eller annan hemlighet. Värdet töms när du sparar.';
+  $("keyFormat").textContent=vertex?'Servicekonto: type=service_account, project_id, client_email, private_key och private_key_id. Endast de sista fyra tecknen i private_key_id visas efter sparande. EU-regionen ändras nedan.':$("keyProvider").value==='jev'?'Jev-nyckeln sparas i Vault. Automatiska anrop till Jev är pausade och nyckeln kan ännu inte verifieras automatiskt. Värdet töms när du sparar.':'API-nyckel eller annan hemlighet. Värdet töms när du sparar.';
   renderKeyWorkspaces();
 }
 function renderKeyWorkspaces(){
@@ -747,12 +748,12 @@ function renderKeyWorkspaces(){
 function renderKeyState(state){
   keyState=state;
   const previous=$("keyProvider").value;
-  $("keyProvider").innerHTML=Object.entries(KEY_PROVIDERS).filter(([id])=>id!=="jev").map(([id,label])=>{
+  $("keyProvider").innerHTML=Object.entries(KEY_PROVIDERS).map(([id,label])=>{
     const p=state.providers.find(p=>p.id===id);
     const disabled=KEY_MODEL_PROVIDERS.includes(id)&&(!p||!p.active||!state.workspaces.some(w=>w.allowed_providers.includes(id)));
-    return `<option value="${id}" ${disabled?'disabled':''}>${esc(p?.name||label)}${disabled?' — inte tillåten':''}</option>`;
+    return `<option value="${id}" ${disabled?'disabled':''}>${esc(p?.name||label)}${id==='jev'?' — anrop pausade':''}${disabled?' — inte tillåten':''}</option>`;
   }).join('');
-  const allowed=id=>{const p=state.providers.find(p=>p.id===id);return id!=='jev'&&(!KEY_MODEL_PROVIDERS.includes(id)||!!p&&p.active&&state.workspaces.some(w=>w.allowed_providers.includes(id)));};
+  const allowed=id=>{const p=state.providers.find(p=>p.id===id);return !KEY_MODEL_PROVIDERS.includes(id)||!!p&&p.active&&state.workspaces.some(w=>w.allowed_providers.includes(id));};
   $("keyProvider").value=allowed(previous)?previous:Object.keys(KEY_PROVIDERS).find(allowed)||'other';
   if($("keyProvider").value!==previous)keyProviderChanged();
   keyLocked(!state.workspaces.length);renderKeyWorkspaces();
@@ -789,7 +790,7 @@ async function checkKeys(secretId=null,generation=keyGeneration){
     const {data,error}=await sb.functions.invoke("nyckelkontroll",{body});
     if(generation!==keyGeneration)return false;
     if(error||!schemaCheck(KEY_CHECK_SCHEMAS.response,data))throw new Error('check');
-    ok=true;keyMessage(`Kontroll klar: ${data.kontrollerade} nycklar. Status visas nedan. Kontrollen verifierar åtkomst, inte saldo för modellanrop.`);
+    ok=true;keyMessage(`Sparade nycklar finns kvar i Vault. Kontroll klar för ${data.kontrollerade} kopplingar. Jev saknar ännu automatisk verifiering och anrop är pausade.`);
   }catch{
     if(generation===keyGeneration)keyMessage('Nyckeln är sparad, men kontrollen kunde inte bekräftas. Använd Kontrollera igen. Ingen nyckel sparas på nytt.');
   }finally{
@@ -3212,7 +3213,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-18-cloud-transition-v2";
+const SITE_BUILD = "2026-10-18-jev-key-v1";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
