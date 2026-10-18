@@ -268,6 +268,25 @@ class ResaIdeFranFil(unittest.TestCase):
         p.click("#ideaUploadSend")
         p.wait_for_selector("#ideaUploadList [data-upload-state=analyseras]", timeout=15000)
 
+    def _visa_ide(self):
+        """Klicka på Visa idé och vänta tills sidan har ritat klart. Knappen startar
+        en egen hämtning och ritar om beslutsformuläret när den är klar; ett fält
+        som fylls i före det skrivs över (kapplöpning i CI)."""
+        p = self.page
+        p.click("#ideaUploadList [data-upload-idea]", timeout=15000)
+        p.wait_for_selector("#ideaDetail [data-idea-id]", timeout=15000)
+        p.wait_for_load_state("networkidle")
+
+    def _fyll(self, selektor, varde):
+        """Fyll i ett fält och kontrollera att värdet står kvar."""
+        p = self.page
+        for _ in range(5):
+            p.fill(selektor, varde)
+            p.wait_for_timeout(200)
+            if p.input_value(selektor) == varde:
+                return
+        self.fail(f"{selektor} behöll inte värdet {varde!r}")
+
     def test_upload_analysis_approval(self):
         p = self.page
         self._logga_in()
@@ -282,18 +301,18 @@ class ResaIdeFranFil(unittest.TestCase):
         # Workern läser underlaget och skapar idékortet; rådet och The board bedömer.
         self.db.zeus_skapar_ide(self.db.underlag[0]["underlag_id"], "Bokningssida för frisörer")
         p.click("#ideaUploadRefresh")
-        p.click("#ideaUploadList [data-upload-idea]", timeout=15000)
+        self._visa_ide()
         p.wait_for_selector("#ideaDetail .idea-state.state-vantar_godkannande", timeout=15000)
         self.assertIn("Bokningssida för frisörer", p.inner_text("#ideaDetail"))
 
         # Ägaren godkänner med budget, mandat och låsta acceptanskriterier (118).
-        p.fill("[data-idea-budget=bygge]", "300")
+        self._fyll("[data-idea-budget=bygge]", "300")
         p.check("[data-idea-mandat=publicera]")
         p.click("[data-idea-action=approve]")
         self.assertIn("acceptanskriterier", p.inner_text("[data-idea-field-error]"))  # utan kriterier skickas inget
         self.assertNotIn(("POST", "/rest/v1/rpc/zeus_ide_godkann_kriterier"), self.db.anrop)
-        p.fill("[data-idea-kriterier]", "\n".join(KRITERIER))
-        p.fill("[data-idea-designref]", "https://example.com/referens.png")
+        self._fyll("[data-idea-kriterier]", "\n".join(KRITERIER))
+        self._fyll("[data-idea-designref]", "https://example.com/referens.png")
         p.click("[data-idea-action=approve]")
         p.wait_for_selector("#ideaHistoryList .idea-state.state-godkand", state="attached", timeout=15000)
         self.assertIn("Godkännandet är sparat", p.inner_text("#ideaMessage"))
@@ -312,7 +331,7 @@ class ResaIdeFranFil(unittest.TestCase):
         self._ladda_upp("En idé som inte håller.")
         self.db.zeus_skapar_ide(self.db.underlag[0]["underlag_id"], "Idé som avslås")
         p.click("#ideaUploadRefresh")
-        p.click("#ideaUploadList [data-upload-idea]", timeout=15000)
+        self._visa_ide()
         p.click("[data-idea-action=reject]", timeout=15000)
         p.wait_for_function("document.getElementById('ideaMessage').textContent.includes('avslagen')", timeout=15000)
         self.assertEqual(self.db.ideer[0]["status"], "avslagen")
