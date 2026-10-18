@@ -165,15 +165,29 @@ def tool_policy(root, name, args):
 
 
 def validate_config():
-    # B5 is Claude's pending provider-to-switchboard migration, unchanged here.
-    required = ('SUPABASE_SERVICE_ROLE_KEY', 'ANTHROPIC_API_KEY', 'AGENT_MODEL_RESEARCH')
+    # Only Supabase's server credential belongs in the protected cloud environment.
+    # Model/provider keys remain in Vault and every model call goes through vaxel.
+    required = ('SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY')
     missing = [k for k in required if not os.environ.get(k, '').strip()]
     if missing:
         raise ValueError('Missing cloud settings: ' + ', '.join(missing))
+    forbidden = ('ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'AGENT_MODEL_RESEARCH')
+    if any(os.environ.get(k, '').strip() for k in forbidden):
+        raise ValueError('Provider/model settings must not be copied into the cloud runner')
     if os.environ.get('GITHUB_REPOSITORY') != 'Carneteg/Project-Zeus' or os.environ.get('GITHUB_REF') != 'refs/heads/main':
         raise ValueError('Cloud runner requires Zeus main branch')
     if os.environ.get('SUPABASE_URL') != 'https://zxxxmxrhvhxpvgqebqhb.supabase.co':
         raise ValueError('Wrong Supabase project')
+
+
+def require_switchboard(c):
+    """Fail before registration or claim if cloud model calls could bypass vaxel."""
+    rows = c.table('zeus_installningar').select('nyckel,varde').eq('nyckel', 'exekverare.via_vaxel').execute().data or []
+    if not any(r.get('nyckel') == 'exekverare.via_vaxel' and r.get('varde') is True for r in rows):
+        raise ValueError('Cloud requires exekverare.via_vaxel=true')
+    workspaces = c.table('zeus_workspaces').select('slug,status,vaxel_pa').eq('slug', 'zeus').execute().data or []
+    if not any(r.get('slug') == 'zeus' and r.get('status') == 'aktiv' and r.get('vaxel_pa') is True for r in workspaces):
+        raise ValueError('Cloud requires the active Zeus workspace and vaxel_pa=true')
 
 
 def preflight(root):
@@ -229,6 +243,7 @@ def checkpoint_limits(c):
 
 def run_once(w, c, root):
     """Internal testable adapter; main() refuses to enter until review approval."""
+    require_switchboard(c)
     if other_executor_active(c):
         w.log_db_event(c, 'cloud_blocked_other_executor', {})
         return 0
