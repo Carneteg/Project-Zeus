@@ -41,3 +41,17 @@ class Felsokning(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Beroenden(unittest.TestCase):
+    """116: blockerande beroenden mellan uppdrag (TikTok-researchen, punkt 1)."""
+
+    def test_claim_skips_waiting_tasks(self):
+        sql = (REPO / "supabase/migrations/116_uppdrag_beroenden.sql").read_text(encoding="utf-8")
+        claim = sql[sql.index("create or replace function public.claim_next_task_ws"):]
+        self.assertIn("and not (t.vantar_pa is not null and zeus_uppdrag_vantar(t.id))", claim)
+        for kvar in ("zeus_exekverare_las_ta(p_worker_id)", "for update of t skip locked",
+                     "zeus_rad_domaren_vantar", "zeus_rad_board_vantar", "zeus_parkerat_klart"):
+            self.assertIn(kvar, claim, f"116 tappade {kvar} ur claim")
+        self.assertIn("create trigger zeus_uppdrag_vantar_guard", sql)
+        self.assertIn("create or replace function zeus_selftest_uppdrag_beroenden", sql)
