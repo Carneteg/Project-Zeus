@@ -103,7 +103,11 @@ ladda upp en fil och så görs analysen".
 ## Aktivering
 
 1. Koden ligger på main.
-   - Workern installerar `pypdf` via `update.bat`.
+   - `pypdf` är ett nytt beroende. Självuppdateringen spärrar då med avsikt
+     (`code_update_blocked: dependencies_changed`). Tobias kör `update.bat`
+     en gång på datorn; därefter uppdaterar workern sig själv igen.
+     Före det kör workern den gamla koden, och ett underlag läses inte
+     (2026-10-18: två docx-underlag misslyckades så).
    - Utan 110 finns inga `[IDÉUNDERLAG]`-uppdrag, och allt går som förut.
 2. **Klart 2026-10-18 efter Tobias go.** 110 och 111 är i drift
    (20261018113137 och 20261018113331). Vägen dit var:
