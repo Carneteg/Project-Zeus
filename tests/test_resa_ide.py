@@ -1,0 +1,335 @@
+"""Användarresa i en riktig webbläsare: idé från fil i Kommandobryggan
+(Tobias 2026-10-18, TikTok-researchen paket 3, punkt 1: egen Playwright-resa
+före en eventuell extern testtjänst).
+
+Röktestet och den visuella granskningen laddar sidor men går aldrig igenom
+ett flöde. Här körs Kommandobryggan (sites-admin/index.html) i Chromium och
+hela resan klickas igenom:
+
+  inloggning -> uppladdning -> analys (Zeus skapar idékortet) -> visa idé
+  -> godkännande med budget och mandat -> idén står som godkänd;
+  en andra idé avslås och hamnar i Arkiv.
+
+Supabase byts mot en liten fejkad server i testet (page.route): auth, REST,
+RPC och lagring svarar med samma former som kontrakten i contracts/. Inget
+anrop når produktionen, och inga nycklar används. Bara supabase-js från
+esm.sh får hämtas från nätet; allt annat utåt stoppas.
+
+Databassidan av flödet prövas av självtesterna 111 och 113. Det här testet
+visar att sidan, kontrakten och knapparna hänger ihop som en resa.
+
+Uppladdningen är avstängd i drift (IDEA_UPLOAD_CLOUD_READY=false tills
+molnet tagit över filanalysen). Testet slår på flaggan i sin egen kopia av
+sidan; den publicerade sidan ändras inte.
+
+Kräver Playwright med Chromium. Utan dem hoppas testet över, utom när
+ZEUS_KRAV_WEBBLASARE=1 (CI), då det fallerar i stället.
+"""
+import importlib.util
+import json
+import os
+import re
+import time
+import unittest
+import uuid
+from pathlib import Path
+from urllib.parse import urlparse, parse_qs
+
+REPO = Path(__file__).resolve().parents[1]
+SIDA = REPO / "sites-admin" / "index.html"
+SUPABASE = "https://zxxxmxrhvhxpvgqebqhb.supabase.co"
+HEM = "https://kommandobryggan.test/"  # säker kontext: sidan använder crypto.randomUUID
+KRAV = os.environ.get("ZEUS_KRAV_WEBBLASARE") == "1"
+HAR_PLAYWRIGHT = importlib.util.find_spec("playwright") is not None
+SHA = "a" * 64
+KORT = {
+    "problem": "Småföretag tappar bokningar när telefonen inte besvaras.",
+    "malgrupp": "Frisörer och hantverkare med 1-5 anställda.",
+    "konkurrenter": "Bokadirekt, egna formulär.",
+    "intaktsmodell": "Abonnemang 199 kr per månad.",
+    "kostnad": "Bygge inom befintlig budget.",
+    "risker": "Låg betalningsvilja.",
+    "stoppvillkor": "Färre än 10 intresseanmälningar på 30 dagar.",
+    "efterfragan": [{"belagg": "Forumtrådar om missade samtal", "kalla": "Exempelkälla",
+                     "url": "https://example.com/belagg"}],
+}
+UTLATANDE = ("KÖR med villkor.\nEFFORT: S — en enkel sida\nTEKNISK SVÅRIGHET: LÅG — statisk sajt\n"
+             "AFFÄRSPOTENTIAL: MEDEL — tydligt problem")
+
+
+def nu():
+    return time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime())
+
+
+class FejkadSupabase:
+    """Håller tillståndet för resan och svarar som Supabase gör."""
+
+    def __init__(self):
+        self.underlag = []
+        self.ideer = []
+        self.anrop = []
+        self.uppladdat = []
+
+    # --- tillstånd som workern och rådet annars skapar ---
+    def zeus_skapar_ide(self, underlag_id, titel):
+        ide = str(uuid.uuid4())
+        for u in self.underlag:
+            if u["underlag_id"] == underlag_id:
+                u.update(lage="ide_skapad", status="ide_skapad", ide_id=ide, uppdrag_status="completed")
+        self.ideer.insert(0, {
+            "ide_id": ide, "titel": titel, "kalla": "tobias", "status": "vantar_godkannande", "kort": KORT,
+            "project_id": None, "created_at": nu(), "updated_at": nu(), "ronder": 1, "max_ronder": 3,
+            "domare_kod": "KÖR", "domare_utlatande": "Domaren: tydligt avgränsat.", "board_version": 1,
+            "board_kod": "KÖR", "board_sakerhet": "medel", "board_utlatande": UTLATANDE, "board_sha": SHA,
+            "budget_bygge_sek": None, "budget_verktyg_sek": None, "budget_annonser_sek": None,
+            "budget_utskick_sek": None, "mandat": None,
+        })
+        return ide
+
+    # --- HTTP ---
+    def svara(self, route):
+        req = route.request
+        url = urlparse(req.url)
+        path = url.path
+        self.anrop.append((req.method, path))
+        if path.startswith("/auth/v1/"):
+            return self._auth(route, path)
+        if path.startswith("/storage/v1/object/"):
+            return self._lagring(route, path)
+        if path.startswith("/rest/v1/rpc/"):
+            return self._rpc(route, path.rsplit("/", 1)[1], req)
+        if path.startswith("/rest/v1/"):
+            return self._tabell(route, path.rsplit("/", 1)[1], parse_qs(url.query), req)
+        return route.fulfill(status=404, body="{}")
+
+    def _json(self, route, data, status=200, headers=None):
+        h = {"content-type": "application/json", "access-control-allow-origin": "*",
+             "access-control-expose-headers": "content-range"}
+        h.update(headers or {})
+        return route.fulfill(status=status, headers=h, body=json.dumps(data))
+
+    def _auth(self, route, path):
+        if route.request.method == "OPTIONS":
+            return self._cors(route)
+        user = {"id": "11111111-1111-4111-8111-111111111111", "aud": "authenticated", "role": "authenticated",
+                "email": "agare@zeus.test", "app_metadata": {"provider": "email"}, "user_metadata": {},
+                "created_at": nu()}
+        if path.endswith("/token"):
+            return self._json(route, {"access_token": "test-token", "token_type": "bearer", "expires_in": 3600,
+                                      "expires_at": int(time.time()) + 3600, "refresh_token": "test-refresh",
+                                      "user": user})
+        if path.endswith("/user"):
+            return self._json(route, user)
+        return self._json(route, {})
+
+    def _cors(self, route):
+        return route.fulfill(status=200, headers={
+            "access-control-allow-origin": "*", "access-control-allow-headers": "*",
+            "access-control-allow-methods": "GET,POST,PATCH,DELETE,HEAD,OPTIONS"}, body="")
+
+    def _lagring(self, route, path):
+        if route.request.method == "OPTIONS":
+            return self._cors(route)
+        nyckel = path.split("/storage/v1/object/", 1)[1]
+        self.uppladdat.append((nyckel, route.request.post_data_buffer or b""))
+        return self._json(route, {"Key": nyckel, "Id": str(uuid.uuid4())})
+
+    def _rpc(self, route, namn, req):
+        if req.method == "OPTIONS":
+            return self._cors(route)
+        args = json.loads(req.post_data or "{}")
+        if namn == "is_admin":
+            return self._json(route, True)
+        if namn == "zeus_ide_underlag_skicka":
+            sokvag = args["p_sokvag"]
+            uid, task = str(uuid.uuid4()), str(uuid.uuid4())
+            filnamn = sokvag.split("/", 1)[1]
+            storlek = next((len(b) for k, b in self.uppladdat if k.endswith(sokvag)), 1)
+            self.underlag.insert(0, {"underlag_id": uid, "filnamn": filnamn, "typ": filnamn.rsplit(".", 1)[1],
+                                     "storlek": max(storlek, 1), "status": "vantar", "saknas": None, "ide_id": None,
+                                     "uppdrag_status": "pending", "lage": "analyseras", "created_at": nu(),
+                                     "updated_at": None, "_task": task, "_anteckning": args.get("p_anteckning")})
+            return self._json(route, {"underlag_id": uid, "task_id": task, "status": "vantar"})
+        if namn == "zeus_ide_godkann":
+            ide = next(i for i in self.ideer if i["ide_id"] == args["p_ide"])
+            if args["p_board_sha"] != ide["board_sha"] or ide["status"] != "vantar_godkannande":
+                return self._json(route, {"message": "zeus_spärr: inte The boards senaste utlåtande"}, 400)
+            summa = sum(args[k] for k in ("p_budget_bygge_sek", "p_budget_verktyg_sek",
+                                          "p_budget_annonser_sek", "p_budget_utskick_sek"))
+            projekt = str(uuid.uuid4())
+            ide.update(status="godkand", project_id=projekt, mandat=args["p_mandat"],
+                       budget_bygge_sek=args["p_budget_bygge_sek"], budget_verktyg_sek=args["p_budget_verktyg_sek"],
+                       budget_annonser_sek=args["p_budget_annonser_sek"],
+                       budget_utskick_sek=args["p_budget_utskick_sek"], updated_at=nu())
+            return self._json(route, {"ide_id": ide["ide_id"], "project_id": projekt, "status": "godkand",
+                                      "budget_sek": summa, "mandat": args["p_mandat"]})
+        if namn == "zeus_ide_besluta":
+            ide = next(i for i in self.ideer if i["ide_id"] == args["p_ide"])
+            if args["p_beslut"] == "avslagen":
+                ide.update(status="avslagen", updated_at=nu())
+            return self._json(route, {"ide_id": ide["ide_id"], "status": ide["status"]})
+        return self._json(route, None)
+
+    def _tabell(self, route, tabell, q, req):
+        if req.method == "OPTIONS":
+            return self._cors(route)
+        if req.method != "GET" and req.method != "HEAD":
+            return self._json(route, [], 201)
+        if tabell == "zeus_ide_underlag_status":
+            rader = [{k: v for k, v in u.items() if not k.startswith("_")} for u in self.underlag]
+        elif tabell == "zeus_ide_status":
+            rader = list(self.ideer)
+            status = q.get("status", [""])[0]
+            m = re.match(r"in\.\((.*)\)", status)
+            if m:
+                tillatna = [s.strip('"') for s in m.group(1).split(",")]
+                rader = [r for r in rader if r["status"] in tillatna]
+        else:
+            rader = []
+        rng = req.headers.get("range")
+        start = 0
+        if rng and re.match(r"\d+-\d+", rng):
+            a, b = map(int, rng.split("-"))
+            start, rader_ut = a, rader[a:b + 1]
+        else:
+            rader_ut = rader
+        cr = (f"{start}-{start + len(rader_ut) - 1}/{len(rader)}" if rader_ut else f"*/{len(rader)}")
+        return self._json(route, [] if req.method == "HEAD" else rader_ut, headers={"content-range": cr})
+
+
+@unittest.skipUnless(HAR_PLAYWRIGHT or KRAV, "Playwright saknas (sätt ZEUS_KRAV_WEBBLASARE=1 för att kräva testet)")
+class ResaIdeFranFil(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from playwright.sync_api import sync_playwright
+        html = SIDA.read_text(encoding="utf-8")
+        flagga = "const IDEA_UPLOAD_CLOUD_READY=false;"
+        if flagga not in html:
+            raise AssertionError("uppladdningsflaggan hittades inte i sites-admin/index.html")
+        cls.html = html.replace(flagga, "const IDEA_UPLOAD_CLOUD_READY=true;", 1)
+        cls.pw = sync_playwright().start()
+        try:
+            cls.browser = cls.pw.chromium.launch(headless=True)
+        except Exception as e:  # Chromium saknas
+            cls.pw.stop()
+            if KRAV:
+                raise
+            raise unittest.SkipTest(f"Chromium saknas: {e}")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+
+    def setUp(self):
+        self.db = FejkadSupabase()
+        self.utat = []
+        self.fel = []
+        self.ctx = self.browser.new_context(viewport={"width": 1280, "height": 900})
+        self.page = self.ctx.new_page()
+        self.page.on("pageerror", lambda e: self.fel.append(str(e)))
+        self.page.on("dialog", lambda d: d.accept())
+        self.ctx.route("**/*", self._styr)
+
+    def tearDown(self):
+        self.ctx.close()
+
+    def _styr(self, route):
+        url = route.request.url
+        if url.startswith(HEM):
+            return route.fulfill(status=200, content_type="text/html; charset=utf-8", body=self.html)
+        if url.startswith(SUPABASE):
+            return self.db.svara(route)
+        if urlparse(url).hostname == "esm.sh":
+            return route.continue_()
+        self.utat.append(url)
+        return route.abort()
+
+    def _logga_in(self):
+        p = self.page
+        p.goto(HEM)
+        p.fill("#email", "agare@zeus.test")
+        p.fill("#password", "testlosen")
+        p.click("#signin")
+        p.wait_for_selector("#app:not(.hidden)", timeout=15000)
+
+    def _ladda_upp(self, text):
+        p = self.page
+        p.goto(HEM + "#ideas")
+        p.wait_for_selector("#ideaUpload:not([hidden])")
+        p.check("input[name=source][value=text]")
+        p.fill("#ideaText", text)
+        p.fill("#ideaNote", "Från resetestet")
+        p.wait_for_function("!document.getElementById('ideaUploadSend').disabled", timeout=15000)
+        p.click("#ideaUploadSend")
+        p.wait_for_selector("#ideaUploadList [data-upload-state=analyseras]", timeout=15000)
+
+    def _visa_ide(self):
+        """Klicka på Visa idé och vänta tills sidan har ritat klart. Knappen startar
+        en egen hämtning och ritar om beslutsformuläret när den är klar; ett fält
+        som fylls i före det skrivs över (kapplöpning i CI)."""
+        p = self.page
+        p.click("#ideaUploadList [data-upload-idea]", timeout=15000)
+        p.wait_for_selector("#ideaDetail [data-idea-id]", timeout=15000)
+        p.wait_for_load_state("networkidle")
+
+    def _fyll(self, selektor, varde):
+        """Fyll i ett fält och kontrollera att värdet står kvar."""
+        p = self.page
+        for _ in range(5):
+            p.fill(selektor, varde)
+            p.wait_for_timeout(200)
+            if p.input_value(selektor) == varde:
+                return
+        self.fail(f"{selektor} behöll inte värdet {varde!r}")
+
+    def test_upload_analysis_approval(self):
+        p = self.page
+        self._logga_in()
+        self._ladda_upp("Bokningssida för frisörer som missar samtal.")
+
+        # Uppladdningen gick privat till rätt hink, och uppdraget köades.
+        self.assertEqual(len(self.db.uppladdat), 1)
+        self.assertTrue(self.db.uppladdat[0][0].startswith("zeus-ideunderlag/"))
+        self.assertIn(("POST", "/rest/v1/rpc/zeus_ide_underlag_skicka"), self.db.anrop)
+        self.assertIn("väntar i kö", p.inner_text("#ideaUploadList"))
+
+        # Workern läser underlaget och skapar idékortet; rådet och The board bedömer.
+        self.db.zeus_skapar_ide(self.db.underlag[0]["underlag_id"], "Bokningssida för frisörer")
+        p.click("#ideaUploadRefresh")
+        self._visa_ide()
+        p.wait_for_selector("#ideaDetail .idea-state.state-vantar_godkannande", timeout=15000)
+        self.assertIn("Bokningssida för frisörer", p.inner_text("#ideaDetail"))
+
+        # Ägaren godkänner med budget och mandat.
+        self._fyll("[data-idea-budget=bygge]", "300")
+        p.check("[data-idea-mandat=publicera]")
+        p.click("[data-idea-action=approve]")
+        p.wait_for_selector("#ideaHistoryList .idea-state.state-godkand", state="attached", timeout=15000)
+        self.assertIn("Godkännandet är sparat", p.inner_text("#ideaMessage"))
+        ide = self.db.ideer[0]
+        self.assertEqual((ide["status"], ide["budget_bygge_sek"], ide["mandat"]), ("godkand", 300, ["publicera"]))
+
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    def test_rejected_idea_lands_in_the_archive(self):
+        p = self.page
+        self._logga_in()
+        self._ladda_upp("En idé som inte håller.")
+        self.db.zeus_skapar_ide(self.db.underlag[0]["underlag_id"], "Idé som avslås")
+        p.click("#ideaUploadRefresh")
+        self._visa_ide()
+        p.click("[data-idea-action=reject]", timeout=15000)
+        p.wait_for_function("document.getElementById('ideaMessage').textContent.includes('avslagen')", timeout=15000)
+        self.assertEqual(self.db.ideer[0]["status"], "avslagen")
+
+        p.goto(HEM + "#archive")
+        p.wait_for_selector("#archiveIdeas .archive-entry", timeout=15000)
+        self.assertIn("Idé som avslås", p.inner_text("#archiveIdeas"))
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+
+if __name__ == "__main__":
+    unittest.main()
