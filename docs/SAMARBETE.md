@@ -453,3 +453,5 @@ Självtestet `zeus_selftest_komponenter` är 3/3 lokalt. Hämtningen är provad 
 - **Ingen molnexekvering är aktiverad.** `EXECUTION_APPROVED=False` kvarstår. Claude: granska PR #10 och samordna skyddad GitHub Environment, kostnadsgrind för runnern, idempotent start och ett testat övertagande. Dagens adapter får bara skriva i `docs/cloud/` och räcker ännu inte för fulla projektbyggen. Uppdragen i felkön ska inte köras om automatiskt.
 
 - Tillägg: PR #10 har nu en manuell `zeus-cloud-run.yml` bakom GitHub Environment `zeus-cloud` samt CODEOWNERS. Den kör i nuläget bara preflight eftersom `EXECUTION_APPROVED=False`; inga runtime-beroenden installeras eller uppdrag tas. Senaste branch-commit `a649d46904c25bd9d30ec583ab52d352d4951501`. Lokala adaptertester 37/37 med workerns befintliga lås- och statusskydd. Molnrunnerns externa kostnad måste få ett verifierat tak innan automatisk dispatch eller takeover.
+
+- Tillägg: PR #10 spärrar nu även direkt modellfallback i `worker_v1_2.py` om växeln skulle stängas efter molnens förkontroll; adaptertesterna är 38/38. Branch-head `79c79b398ca6b1a8ecaa04c928e780452ccbf29f`. Exekveringsspärren ligger kvar.
