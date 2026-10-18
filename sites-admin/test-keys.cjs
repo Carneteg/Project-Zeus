@@ -247,5 +247,6 @@ main().catch(e=>{console.error(e);process.exit(1)});
 
 // Zeus v2 owner idea decisions: exact contracts, all three RPCs and draft safety.
 require('./test-ideas.cjs');
+require('./test-statusbild.cjs');
 
 require('./test-outreach.cjs');
