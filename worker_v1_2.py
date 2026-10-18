@@ -928,7 +928,13 @@ def build_rad_goal(rad, skill, experts=None, names=None, lage=None, domare=None)
             tail += (f"\n\nLEVERANS: skriv bedömningen med write_file till "
                      f"{mapp}/the-board.md och avsluta med finish_task där summary "
                      f"börjar med KÖR, ÄNDRA, VÄNTA eller STOPPA (BUILD/CHANGE/WAIT/KILL) följt av säkerhet, föreslagen "
-                     f"budget per post (bygge, verktyg, annonser) och stoppvillkor.")
+                     f"budget per post (bygge, verktyg, annonser) och stoppvillkor. "
+                     "Avsluta summary med tre separata, exakta rader: "
+                     "Effort: S|M|L — en konkret motivering till insatsen; "
+                     "Teknisk svårighet: Låg|Medel|Hög — den viktigaste tekniska orsaken; "
+                     "Affärspotential: Låg|Medel|Hög|Osäker — köpare, betalvilja, kanal och belägg eller vad som saknas. "
+                     "Välj en nivå per rad, skriv nivåns ord utan lodstrecken och ange aldrig påhittade intäkter. "
+                     "Bedöm den föreslagna versionen, inte en omarbetad idé.")
         else:
             tail += (f"\n\nLEVERANS: skriv utlåtandet med write_file till "
                      f"{mapp}/utlatande.md och avsluta med finish_task.")
