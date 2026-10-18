@@ -5,7 +5,7 @@
 import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
 import { Ajv2020 } from "npm:ajv@8.17.1/dist/2020.js";
 import {
-  actualCostSek, budgetSkip, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, mapDbError,
+  actualCostSek, budgetSkip, callerRole, keySkipReason, providerUnavailable, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, mapDbError,
   openAIUrl, planEscalation, planRoutes, responseBody, settingInt, shouldFallBack, skipReason, toOpenAIChat, useTopp,
   validateRequest, verktygsId, type VaxelRequest,
 } from "./core.ts";
@@ -192,13 +192,14 @@ Deno.test("101: budgeten stoppar en toppmodell men inte reserven; klassens egna 
   assertEquals(mapDbError("budget_spärr: uppdragets budget räcker inte"), "budget_sparr");
 });
 
-Deno.test("nästa modell prövas bara när leverantören inte svarar", () => {
+Deno.test("nästa modell prövas när leverantören inte svarar eller inte är tillgänglig", () => {
   assert(shouldFallBack(null));
   assert(shouldFallBack(500));
   assert(shouldFallBack(529));
   assert(shouldFallBack(429));
   assert(!shouldFallBack(400));
-  assert(!shouldFallBack(401));
+  // Tobias 2026-10-18: en avvisad nyckel gör leverantören otillgänglig; nästa tar över.
+  assert(shouldFallBack(401));
 });
 
 Deno.test("bara service_role får anropa", () => {
@@ -279,4 +280,37 @@ Deno.test("Mistral: verktygs-id blir 9 tecken och samma varje gång", () => {
   assertEquals(a, b);
   assert(/^[A-Za-z0-9]{9}$/.test(a));
   assert(verktygsId("toolu_01XYZ") !== verktygsId("toolu_01XYW"));
+});
+
+Deno.test("slut på krediter och avvisad nyckel går vidare till nästa modell (Tobias 2026-10-18)", () => {
+  assertEquals(providerUnavailable(402, {}), "saldo_slut");
+  assertEquals(providerUnavailable(401, {}), "fel_nyckel");
+  assertEquals(providerUnavailable(403, {}), "fel_nyckel");
+  assertEquals(providerUnavailable(400, { type: "error", error: { type: "invalid_request_error",
+    message: "Your credit balance is too low to access the Anthropic API." } }), "saldo_slut");
+  assertEquals(providerUnavailable(429, { error: { code: "insufficient_quota", message: "You exceeded your current quota" } }), "saldo_slut");
+  // Vanliga fel är inte otillgänglighet: ett felaktigt anrop blir inte bättre av en annan modell.
+  assertEquals(providerUnavailable(400, { error: { type: "invalid_request_error", message: "max_tokens: too large" } }), null);
+  assertEquals(providerUnavailable(429, { error: { type: "rate_limit_error", message: "slow down" } }), null);
+  assertEquals(providerUnavailable(null), null);
+  assert(shouldFallBack(402, {}));
+  assert(shouldFallBack(401, {}));
+  assert(shouldFallBack(400, { error: { message: "credit balance is too low" } }));
+  assert(!shouldFallBack(400, { error: { message: "messages: required" } }));
+  assert(shouldFallBack(429) && shouldFallBack(529) && shouldFallBack(503) && shouldFallBack(null));
+});
+
+Deno.test("en leverantör utan krediter hoppas över under vilotiden och prövas sedan igen", () => {
+  const now = new Date("2026-10-18T15:00:00Z");
+  const k = (status: string | null, min: number | null) => ({
+    id: "00000000-0000-0000-0000-000000000001", kind: "anthropic", status,
+    senast_kontrollerad: min === null ? null : new Date(now.getTime() - min * 60_000).toISOString(),
+  });
+  assert(keySkipReason(k("saldo_slut", 5), now, 60)?.includes("saknar krediter"));
+  assert(keySkipReason(k("fel_nyckel", 59), now, 60)?.includes("avvisade nyckeln"));
+  assertEquals(keySkipReason(k("saldo_slut", 60), now, 60), null);
+  assertEquals(keySkipReason(k("saldo_slut", null), now, 60), "anthropic saknar krediter; prövas igen efter 60 min eller vid Kontrollera igen");
+  assertEquals(keySkipReason(k("fungerar", 1), now, 60), null);
+  assertEquals(keySkipReason(k("okant", 1), now, 60), null);
+  assertEquals(keySkipReason(undefined, now, 60), null);
 });
