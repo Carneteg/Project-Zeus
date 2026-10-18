@@ -202,8 +202,9 @@ väntande förslagen om kod, migrationer eller sammanslagning.
 
 ### 3.6 Distribution av innehåll (ChatGPT:s kandidat index 43)
 
-- **Video:** länken finns i ChatGPT:s eget register, med dess numrering.
-  Leverantören är inte verifierad.
+- **Video:** https://www.tiktok.com/@theaisurfer/video/7471079749876485418
+  (registrets post 65; index 43 i ChatGPT:s numrering). Leverantören är
+  inte verifierad.
 - **Zeus i dag:** utskicken (077–080) gäller bara e-post via Instantly, med
   leverans per mottagare. Det finns ingen modell för flera kanaler. Luckan
   är villkorad: den spelar roll först när ett innehållsprojekt finns.
@@ -237,8 +238,9 @@ väntande förslagen om kod, migrationer eller sammanslagning.
   - Varje kandidat jämförs med en adapter i befintliga växeln.
   - API, pris, licens och kvalitet kontrolleras före en pilot.
 - **MagicQuill** (post 108, https://www.tiktok.com/@setups_ai/video/7443117789411429675):
-  demon visar licensen CC BY-NC 4.0. Rekommenderas **inte** för kommersiellt
-  bruk utan en separat licenskontroll.
+  CC BY-NC 4.0 syntes för **demon** i videon. Det är inte verifierat som
+  licens för kod, modell eller tillgångar. Den kontrollen görs separat.
+  Tills dess rekommenderas inte kommersiellt bruk.
 - **iLoveIMG:** inspiration för komprimering och storleksändring före
   uppladdning. Inget nytt beroende behövs.
 - **Dubbletter, ingen ny kärnnytta:** Windsurf Cascade, DeepSite, ChatLLM

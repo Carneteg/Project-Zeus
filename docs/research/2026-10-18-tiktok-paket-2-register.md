@@ -39,12 +39,12 @@ till [paket 2](2026-10-18-tiktok-paket-2.md) och [paket 1](2026-10-18-tiktok.md)
 |---|---|
 | Paket 1 | 8 |
 | Paket 2 | 20 |
-| Paket 3 (fördjupning) | 10 |
+| Paket 3 (fördjupning) | 11 |
 | Täcks redan | 13 |
 | Researchkö | 21 |
 | Låg prioritet | 19 |
 | Ej relevant | 8 |
-| Oklart, inte rekommenderad | 80 |
+| Oklart, inte rekommenderad | 79 |
 | **Totalt** | **179** |
 
 **Researchkön (21 poster) per område:**
@@ -128,7 +128,7 @@ till [paket 2](2026-10-18-tiktok-paket-2.md) och [paket 1](2026-10-18-tiktok.md)
 | 62 | Lovable | Appbyggare | Täcks redan | [länk](https://www.tiktok.com/@marcinteodoru/video/7497006975763418399) |
 | 63 | Google Firebase Studio | Appbyggare | Täcks redan | [länk](https://www.tiktok.com/@nathanhodgson.ai/video/7493949022533586198) |
 | 64 | Appar utan kod (namn saknas) | Appbyggare | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@nathanhodgson.ai/video/7486966421247790358) |
-| 65 | Tre verktyg som innehållsmaskin (namn saknas) | Innehåll | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@theaisurfer/video/7471079749876485418) |
+| 65 | Innehållsdistribution, masterasset till kanalvarianter (leverantör ej verifierad) | Innehåll | Paket 3 | [länk](https://www.tiktok.com/@theaisurfer/video/7471079749876485418) |
 | 66 | Bildgenerering (namn saknas) | Media | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@setups_ai/video/7495021898535898398) |
 | 67 | APOB AI (bild till video) | Video | Researchkö | [länk](https://www.tiktok.com/@dailywebsite/video/7491691693746539782) |
 | 68 | Animering (namn saknas) | Media | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@mronlinereviewer/video/7472652816729771286) |
@@ -171,7 +171,7 @@ till [paket 2](2026-10-18-tiktok-paket-2.md) och [paket 1](2026-10-18-tiktok.md)
 | 105 | Zarla | Appbyggare | Täcks redan | [länk](https://www.tiktok.com/@setups_ai/video/7430056618080881966) |
 | 106 | Graphy (diagram med resultat och åtgärder) | Rapport | Paket 3 | [länk](https://www.tiktok.com/@setups_ai/video/7425643277484838186) |
 | 107 | AI-video (namn saknas) | Video | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@beasttechx/video/7436750302549675307) |
-| 108 | MagicQuill (CC BY-NC 4.0 i demon) | Media | Paket 3 | [länk](https://www.tiktok.com/@setups_ai/video/7443117789411429675) |
+| 108 | MagicQuill (CC BY-NC 4.0 synlig för demon; kod, modell och tillgångar ej kontrollerade) | Media | Paket 3 | [länk](https://www.tiktok.com/@setups_ai/video/7443117789411429675) |
 | 109 | Aktier m.m. (namn saknas) | Övrigt | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@lucaswebq/video/7447204450327874849) |
 | 110 | Webbdesign (namn saknas) | Design | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@lucaswebq/video/7444977537173769504) |
 | 111 | Webbplatstips (namn saknas) | Övrigt | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@lucaswebq/video/7451273844330958113) |
