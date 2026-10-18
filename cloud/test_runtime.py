@@ -126,6 +126,17 @@ class RuntimeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Provider/model'):
                 m.validate_config()
 
+    def test_cloud_never_falls_back_if_switchboard_changes_mid_task(self):
+        source = ast.parse((REPO / 'worker_v1_2.py').read_text())
+        fn = next(x for x in source.body if isinstance(x, ast.FunctionDef) and x.name == 'make_vaxel_client')
+        scope = {'os': os}
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), '<worker>', 'exec'), scope)
+        db = DB()
+        db.rows['zeus_installningar'][-1]['varde'] = False
+        with patch.dict(os.environ, {'WORKER_NAME': 'zeus-cloud'}):
+            with self.assertRaisesRegex(RuntimeError, 'direkt modellväg är spärrad'):
+                scope['make_vaxel_client'](db, {'id': 'task-id', 'workspace_id': 'zeus-id', 'goal': 'idea'})
+
     def test_allowed_outputs(self):
         for p in ('docs/cloud/out/run.py', 'docs/cloud/notes/findings.md', 'docs/cloud/task.md'): self.assertTrue(m.permitted(p))
 
