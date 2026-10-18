@@ -63,3 +63,23 @@ Runtime läser båda storleksgränserna ur zeus_installningar innan claim.
 Saknas 047 eller giltiga gränser tas inget uppdrag. Databasens totala
 lagringsspärr kringgås aldrig; fullt checkpointlager blir en separat
 cloud_checkpoint_failed-händelse, inte ett misslyckat arbetsresultat.
+
+## Uppdatering 2026-10-18: moln utan lokal PC
+
+PR #10 förbereder modellväxeln som enda modellväg i molnet. Förkontrollen
+kräver bara Supabase servernyckel i den skyddade miljön och nekar
+`ANTHROPIC_API_KEY`, `OPENAI_API_KEY` och `AGENT_MODEL_RESEARCH`.
+Den verifierar `exekverare.via_vaxel=true` samt aktiv Zeus-arbetsyta
+med `vaxel_pa=true` före registrering och claim. Dessa inställningar och
+checkpointtabellen är i drift, men koden är fortfarande review-only.
+
+`.github/workflows/zeus-cloud-run.yml` är enbart manuell och kör bara på
+main genom `zeus-cloud`-miljön. `EXECUTION_APPROVED=False` stoppar
+körning före all databasåtkomst. Workflowen installerar avsiktligt inga
+runtime-beroenden innan en låst beroendelista och oberoende granskning finns.
+`.github/CODEOWNERS` föreslår Tobias som kodägare; skyddet träder inte i
+kraft förrän branch protection har aktiverats.
+
+Se `docs/cloud/MOLNDRIFT.md` för kostnadsgrind, händelsestyrd start,
+engångskonfiguration och separat byggmiljö. Den gamla PC-workern får inte
+tas bort innan ett verkligt test och nödstopp har fungerat i molnet.

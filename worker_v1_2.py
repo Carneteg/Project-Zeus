@@ -1740,6 +1740,8 @@ def make_vaxel_client(client, task, exekverare=None):
     rows = (client.table("zeus_installningar").select("nyckel,varde").execute()).data or []
     settings = {r["nyckel"]: r["varde"] for r in rows}
     if settings.get("exekverare.via_vaxel") is not True:
+        if os.environ.get("WORKER_NAME") == "zeus-cloud":
+            raise RuntimeError("molnet kräver exekverare.via_vaxel=true; direkt modellväg är spärrad")
         return None
     url = os.environ.get("SUPABASE_URL", "").strip()
     key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()

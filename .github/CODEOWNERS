@@ -1,0 +1,7 @@
+# Owner review is enforced only after main branch protection requires CODEOWNERS.
+/.github/workflows/ @Carneteg
+/cloud_runtime.py @Carneteg
+/worker_v1_2.py @Carneteg
+/desktop_agent_v1_2.py @Carneteg
+/safety_v2.py @Carneteg
+/cloud/ @Carneteg
