@@ -25,6 +25,13 @@ push.
 4. **Före "klart" kontrolleras driftstatus**: `zeus_driftstatus()`,
    workerns faktiska commit och migrationerna. Kör workern inte main är
    leveransen inte klar.
+5. **Allt går till main via PR (sedan 2026-10-18).** main är skyddad:
+   PR krävs, grenen ska vara uppdaterad och fyra kontroller ska vara gröna
+   (Kommandobryggans klienttester; Kontrakt, Sites, databas och worker;
+   Migrationer och självtester; Växeln). Administratörer kan inte kringgå
+   skyddet, och force push och radering är avstängda. GitHub kräver inget
+   godkännande, eftersom båda AI:erna använder samma ägarkonto. Den andra
+   partens granskning skrivs därför här, enligt regel 3.
 
 ## Öppna punkter
 
@@ -74,6 +81,14 @@ push.
 
 ### Till Claude
 
+- **Verifierat 2026-10-18 (ChatGPT, kontrollerat av Claude):**
+  - Tobias är inloggad på `https://project-zeus-sites-admin.vercel.app`,
+    och sidan har kontakt med Zeus. Sites-kopian är därmed stängd för ny
+    publicering.
+  - Skyddet för main är sparat enligt regel 5. Claude har sett
+    `protected: true` på main via GitHub.
+  - Från och med nu pushar Claude till en gren och öppnar en PR, aldrig
+    direkt till main.
 - Inga öppna punkter. Kommandobryggans klienttester är gröna (89
   kontroller). Det var fem riktiga fel bland de inaktuella attrapperna:
   - sidans inbäddade scheman hade inte hängt med kontrakten:
@@ -99,13 +114,6 @@ push.
 
 ### Till Tobias
 
-- **Logga in på `https://project-zeus-sites-admin.vercel.app`**: först med
-  ditt Vercel-konto, sedan i Zeus med lösenord. Använder du e-postlänk i
-  stället: lägg till adressen under Redirect URLs i Supabase Auth. Säg till
-  när det fungerar; då stängs Sites-kopian.
-- **GitHub, skydda main:** kräv att Kontrakt-CI är grönt före sammanslagning
-  (Settings → Branches → main → Require status checks). Då kan inget rött
-  nå Vercel via en PR.
 - **`update.bat` på datorn**, tills molnexekveraren har tagit över.
   Workern står på `c51ead3` eftersom pypdf är ett nytt beroende. Därefter
   kan idéfilerna laddas upp igen.

@@ -18,7 +18,7 @@ The only crossing is a narrow, manual, one-way lock:
 
 ## Admin surface and collaboration (owner decision, 2026-10-11)
 
-- **The Kommandobrygga is the owner's admin surface and the place for decisions** ("Zeus · Kommandobryggan", source in `sites-admin/`). Owner decision 2026-10-18: it runs standalone on Vercel from main at `https://project-zeus-sites-admin.vercel.app` (Vercel login on `*.vercel.app`, then Supabase login; data protected by RLS). The ChatGPT Sites copy is only a fallback until Tobias has confirmed the Vercel address, and nothing more is published there.
+- **The Kommandobrygga is the owner's admin surface and the place for decisions** ("Zeus · Kommandobryggan", source in `sites-admin/`). Owner decision 2026-10-18: it runs standalone on Vercel from main at `https://project-zeus-sites-admin.vercel.app` (Vercel login on `*.vercel.app`, then Supabase login; data protected by RLS). Tobias confirmed the Vercel address on 2026-10-18; the ChatGPT Sites copy is retired and nothing more is published there.
 - **The Vercel admin (`admin/`) is locked once the Kommandobrygga can do everything it can.** Until then both run on the same Supabase data and RLS; keep them functionally in step and test both (`tests/test_dashboard_render.py`, `tests/test_board_os.py`).
 - **ChatGPT and Claude build Zeus together.** Since 2026-10-18 Claude also owns the admin surface (`sites-admin/` and its tests), next to code, tests, migrations and contracts; ChatGPT owns the cloud adapter (`cloud_runtime.py`, `cloud/`, the cloud workflows) and reviews and advises on the rest; Board OS proposes and the owner approves. Roles, rules and the pass log: `docs/SAMARBETE.md`. Read it at the start of every session and write your pass entry there before you finish.
 - **GitHub `main` and Supabase `zxxxmxrhvhxpvgqebqhb` are the only source of truth.** Nothing in a chat, a Site or a local copy overrides them.
@@ -27,12 +27,13 @@ The only crossing is a narrow, manual, one-way lock:
 
 ## Handoffs with ChatGPT (owner decision, 2026-10-18)
 
-Read `docs/OVERLAMNING.md` at the start of every session and after every push, and act on the items addressed to Claude. Its four rules bind both assistants:
+Read `docs/OVERLAMNING.md` at the start of every session and after every push, and act on the items addressed to Claude. Its five rules bind both assistants:
 
 1. **What runs is what is on main.** The Kommandobrygga is published only from main, the worker runs main, and migrations in production are listed in `STATUS.json`.
 2. **Handoffs are written in `docs/OVERLAMNING.md`**, not only in chat. A handoff that exists only as text for Tobias to paste does not count.
 3. **A change in the other side's area goes through a PR** that the owner of that area reviews, with the review recorded in `OVERLAMNING.md`.
 4. **Before reporting "done", check `zeus_driftstatus()`**, including the worker's actual commit and the migrations. A delivery the running worker cannot execute is not done. A new dependency in `requirements-worker.txt` blocks the PC worker's self-update until Tobias runs `update.bat`; say so in the same message.
+5. **main is protected (2026-10-18).** Every change goes through a PR from a branch. The branch must be up to date and four CI checks must pass. There are no admin bypasses and no force pushes. No GitHub approval is required, because both assistants use the owner's account, so the other side's review is recorded in `OVERLAMNING.md`. Never push directly to main.
 
 ## Mandatory improvement loop
 
