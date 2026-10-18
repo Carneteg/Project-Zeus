@@ -449,6 +449,54 @@
       "anmarkning": "Så länge hoppas en leverantör över när dess nyckel saknade krediter eller avvisades (standard 60 min). Därefter prövas den igen; Kontrollera igen släpper den direkt."
     },
     {
+      "id": "marknadsdata.tak_sek_per_dygn",
+      "omrade": "budgetar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "marknadsdata.tak_sek_per_dygn"
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "marknadsdata.tak_sek_per_dygn"
+      },
+      "angra": true,
+      "status": "migration 117",
+      "sites": "att_bygga",
+      "anmarkning": "Högst så mycket marknadsdata (Glasser) per arbetsyta och dygn, räknat med verklig kostnad eller reservation. 0 stänger köpen (standard)."
+    },
+    {
+      "id": "marknadsdata.max_sek_per_anrop",
+      "omrade": "budgetar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "marknadsdata.max_sek_per_anrop"
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "marknadsdata.max_sek_per_anrop"
+      },
+      "angra": true,
+      "status": "migration 117",
+      "sites": "att_bygga",
+      "anmarkning": "Högsta maxpris för ett enskilt köp av marknadsdata (standard 5 kr). Ett dyrare köp nekas innan något skickas."
+    },
+    {
+      "id": "marknadsdata.kr_per_usd",
+      "omrade": "budgetar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "marknadsdata.kr_per_usd"
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "marknadsdata.kr_per_usd"
+      },
+      "angra": true,
+      "status": "migration 117",
+      "sites": "att_bygga",
+      "anmarkning": "Försiktig omräkning från Glassers USD-priser till kronor (standard 11), avrundad uppåt."
+    },
+    {
       "id": "modellas.max_dagar",
       "omrade": "routningstabell och modellåsningar",
       "kalla": {
