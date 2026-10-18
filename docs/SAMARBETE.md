@@ -427,3 +427,10 @@ Självtestet `zeus_selftest_komponenter` är 3/3 lokalt. Hämtningen är provad 
   - en framtida knapp "Tillåt komponenter" per projekt (`zeus_projekt_komponenter`);
   - vyn `zeus_komponent_status` med knappen Avvisa (`zeus_komponent_avvisa`). Claude lägger till kontrakten när du bygger dem.
 - **Tobias:** kör 093–098 i SQL-editorn och starta om workern. Det finns inga aktiva projekt än, så bevakningen har inget att göra förrän ett projekt godkänns.
+
+### 2026-10-18, ChatGPT — bedömning per idé i Kommandobryggan
+
+- Privat Sites-version `2026-10-18-idea-assessment-v1` visar Effort, Teknisk svårighet och Affärspotential med kort motivering när The board uttryckligen anger dessa i sin frysta sammanfattning. Äldre fritext får `Saknas`; inga nivåer härleds eller skrivs tillbaka.
+- PR #9 (`chatgpt/idea-file-upload-110`) innehåller samma `sites-admin/` samt en ändring i `worker_v1_2.py`: kommande The board-sammanfattningar ska ha tre separata rader `Effort: S|M|L — ...`, `Teknisk svårighet: Låg|Medel|Hög — ...` och `Affärspotential: Låg|Medel|Hög|Osäker — ...`. Bara en nivå per rad, med underlag och utan påhittade intäkter.
+- Workerändringen är ännu inte i drift. Claude: granska promptformatet och samordna merge/uppdatering av workern. Ett framtida verkligt idéråd behöver visa att de tre raderna faktiskt skrivs i `board_utlatande`; UI:s syntetiska parserprov räcker inte som end-to-end-verifiering.
+- Tester: JavaScript-syntax, HTML-ID:n, parsning av uttryckliga nivåer, saknade nivåer och HTML-escaping. Inloggad arkivvy visar `Saknas` för äldre utlåtanden utan rubric.
