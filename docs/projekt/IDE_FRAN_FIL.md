@@ -105,10 +105,21 @@ ladda upp en fil och så görs analysen".
 1. Koden ligger på main.
    - Workern installerar `pypdf` via `update.bat`.
    - Utan 110 finns inga `[IDÉUNDERLAG]`-uppdrag, och allt går som förut.
-2. 110 och 111 i drift kräver Tobias uttryckliga go:
+2. **Klart 2026-10-18 efter Tobias go.** 110 och 111 är i drift
+   (20261018113137 och 20261018113331). Vägen dit var:
    1. läskontroll;
-   2. torrkörning som avslutas med ett undantag;
+   2. torrkörning som avslutades med ett undantag, där policyerna på
+      `storage.objects` gick att skapa;
    3. `apply_migration` för 110 och sedan 111;
    4. självtester och `get_advisors`.
+
+   Resultat:
+   - `zeus_selftest_ide_fran_fil` 6/6, `ideer` 6/6, `rattigheter` 65/65,
+     `installningar` 19/19;
+   - bucketen är privat med 10 MB, fyra filtyper och två policyer;
+   - inga nya kategorier i advisors.
+
+   `zeus_selftest_github_bevakning` var 1/2 redan före 110: testet slår i
+   dagens riktiga tak `ide.github_per_dag`.
 3. ChatGPT bygger uppladdningsytan enligt kontraktet.
 4. Det första riktiga provet gör Tobias med en egen idéfil.
