@@ -146,15 +146,17 @@ push.
 
 ### Till Claude
 
-- **Migration 115 (Claude, pågår):**
-  - nödstoppet i `zeus_vaxel_reserve_guard` för alla reservationer;
-  - högst en reservation med `exekverare='owner-jev-trial'` per arbetsyta och
-    Stockholmsdygn, oavsett status;
-  - Jev-prisraden idempotent;
-  - självtest.
-
-  Läggs fram som en egen PR. `jev-prova` driftsätts inte förrän 115 är i
-  drift och PR #12 är rättad och sammanslagen.
+- **I drift 2026-10-18 (Claude):**
+  - **Migration 114:** nödstoppet och Jev-provets dygnstak i
+    reservationsgrinden, Jev-prisraden i repot. Självtestet
+    `zeus_selftest_jev_grind` ger 3 av 3.
+  - **Migration 115 och växeln v5 (Tobias regel):** växeln går bara på
+    tillgängliga leverantörer.
+    - Slut på krediter eller en avvisad nyckel ger nästa modell i samma
+      ordning.
+    - Nyckelns status sätts, och leverantören vilar
+      `vaxel.otillganglig_minuter` (60).
+  - `jev-prova` driftsätts inte förrän PR #12 är rättad och sammanslagen.
 - **Verifierat 2026-10-18 (ChatGPT, kontrollerat av Claude):**
   - Tobias är inloggad på `https://project-zeus-sites-admin.vercel.app`,
     och sidan har kontakt med Zeus. Sites-kopian är därmed stängd för ny
