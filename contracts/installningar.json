@@ -433,6 +433,22 @@
       "sites": "byggd"
     },
     {
+      "id": "vaxel.otillganglig_minuter",
+      "omrade": "kaskadens trösklar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "vaxel.otillganglig_minuter"
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "vaxel.otillganglig_minuter"
+      },
+      "angra": true,
+      "status": "migration 115",
+      "sites": "att_bygga",
+      "anmarkning": "Så länge hoppas en leverantör över när dess nyckel saknade krediter eller avvisades (standard 60 min). Därefter prövas den igen; Kontrollera igen släpper den direkt."
+    },
+    {
       "id": "modellas.max_dagar",
       "omrade": "routningstabell och modellåsningar",
       "kalla": {

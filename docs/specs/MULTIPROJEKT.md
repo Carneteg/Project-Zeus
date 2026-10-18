@@ -72,6 +72,7 @@ Den tunna versionen räknas som klar när den har fungerat i 14 dagar. Först d�
 
 **Prisnoteringar** (USD per miljon tokens, kontrollerat oktober 2026): Gemini 3.8 Flash kostar 0,75 in och 3,75 ut och **fördubblas den 1 januari 2027**. Prisändringen ska ligga med datum i priskatalogen. Kimi K3 kostar cirka 3 in och 15 ut hos Moonshot och cirka 2,85 in och 14,25 ut hos DeepInfra, och text som återanvänds ur cache kostar där 0,29. Claude Haiku 5.5 kostar 0,10 in och 0,50 ut för underlag upp till 100 000 tokens och fem gånger så mycket över det.
 - Om en leverantör saknar nyckel eller inte är tillåten i arbetsytan hoppar växeln över den och tar nästa i raden. Det loggas.
+- **Bara tillgängliga leverantörer (Tobias 2026-10-18).** Saknar en leverantör krediter eller avvisas nyckeln, tar nästa tillgängliga modell i klassens ordning över i samma anrop. Ordningen är densamma: bästa effekt per krona och token. Nyckelns status blir saldo slut eller fel nyckel, och leverantören hoppas över för 0 kr tills vilotiden `vaxel.otillganglig_minuter` (standard 60) har gått eller "Kontrollera igen" visar att den fungerar.
 
 ### 0.9 Bindande valregel för modeller (Tobias, 2026-10-11)
 **Regeln:** för varje uppgift väljer växeln **den godkända modell som ger lägst kostnad per godkänt resultat** bland de modeller som är tillåtna i arbetsytan. Kostar två modeller lika mycket väljs den snabbaste.
