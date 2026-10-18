@@ -93,4 +93,172 @@ Det bygger på [paket 1](2026-10-18-tiktok.md) och [paket 2](2026-10-18-tiktok-p
 | TopoExport | Kartor och terrängassets | Hör till spår H i paket 2. **Bara vid projektbehov**, och licensen kontrolleras först. |
 | Ardor.cloud | Plattform för att bygga agenter | **Överlapp.** Den skulle ge ett andra styrlager vid sidan av Zeus exekverare (ADR-001). Ingen åtgärd. |
 
+## 3. Komplettering: fördjupning av de 128 oklara (ChatGPT, 2026-10-18)
+
+**Omfattning och förbehåll:**
+- Alla 636 poster i Gillar är textinventerade. De 128 oklara kandidaterna
+  har fått var sin notering.
+- Bedömningarna bygger på beskrivningar och utvalda bilder ur videorna, inte
+  på fullständig ljudtranskribering. Klipp som visar flera verktyg är ofta
+  bara delvis granskade.
+- Ingen tjänst är funktionstestad, varken av ChatGPT eller av Claude.
+
+**Det här är research.** Leveransen innebär inte att Tobias har godkänt de
+väntande förslagen om kod, migrationer eller sammanslagning.
+
+**Så läses avsnittet.** Varje metod har tre nivåer, och de hålls isär:
+- **Primärkälla:** officiell dokumentation som ChatGPT har läst. Claude har
+  inte läst den.
+- **Video:** det som syns i klippet, utan belägg.
+- **Metod och Zeus i dag:** det vi föreslår och Claudes jämförelse mot
+  repot.
+
+### 3.1 Röst till idékort (Letterly)
+
+- **Video:** https://www.tiktok.com/@willfrancis24/video/7431148148178881825
+  (registrets post 121). Appen gör röst till strukturerad text.
+- **Primärkälla:** https://help.letterly.app/integrations/ beskriver en
+  Zapier-koppling och en API-nyckel för att föra över anteckningar. Det är
+  **inte** verifierat som ett allmänt API för transkribering.
+- **Zeus i dag:** idé från fil (110/111) tar bara emot txt, md, pdf och
+  docx. Det finns ingen transkribering någonstans i repot. **Lucka.**
+- **Metod:**
+  1. En ljudfil blir ett originaltranskript.
+  2. Transkriptet blir en brief med problem, målgrupp, antaganden och nästa
+     validering.
+  3. Briefen går samma väg som idé från fil, med ursprung och Tobias
+     godkännande bevarade.
+- **Prov:** transkribera först via växelns befintliga leverantörer, Gemini
+  via Vertex och Mistral. Ingen ny leverantör behövs för provet.
+- **Bedömning:** arbetet är litet till medel med befintlig transkribering och
+  medel med en extern tjänst. Kostnaden är okänd.
+
+### 3.2 Bildvarianter med smart beskärning (Pixelhunter, Uploadcare)
+
+- **Video:** https://www.tiktok.com/@theguyforai/video/7267556067029257518
+  (post 151). Visar smart beskärning som bygger på Uploadcare.
+- **Primärkälla:**
+  - https://uploadcare.com/docs/transformations/image/resize-crop/
+  - https://uploadcare.com/docs/api/url/image-resize-and-crop/
+
+  Molntransformation via URL är verifierad i dokumentationen men inte
+  provad i Zeus.
+- **Zeus i dag:** ingen bildbehandling alls. Det är en lucka, men den är
+  villkorad: den spelar roll först när ett innehållsprojekt finns.
+- **Metod:** ett original blir tre kanalformat. Kontrollera att motiv och
+  text inte kapas, och spara relationen mellan original och varianter.
+  Bilderna förbehandlas utan modellgenerering när vanlig beskärning räcker.
+- **Prov:** jämför lokal beskärning med Uploadcare innan någon tjänst väljs.
+- **Bedömning:** arbetet är medel. Kostnaden jämförs med en lokal lösning.
+
+### 3.3 Rapport med resultat, åtgärd och ansvar (Graphy, Napkin)
+
+- **Video:**
+  - https://www.tiktok.com/@setups_ai/video/7425643277484838186 (post 106,
+    Graphy): diagram med fälten Results och Actions.
+  - https://www.tiktok.com/@lucaswebq/video/7452329076246859041 (post 98,
+    Napkin): text blir visualisering.
+- **Primärkälla:** ingen. Inget API är verifierat.
+- **Zeus i dag:** leveransrapporten (063/064) finns, men den saknar fasta
+  fält för föreslagen åtgärd och ansvarig. **Delvis lucka.**
+- **Metod:** en rapportmall med källdata, förklaring, föreslagen åtgärd och
+  ansvarig. Inget köp behövs.
+- **Bedömning:** arbetet är litet för en mall och medel om rapporterna ska
+  produceras löpande.
+
+### 3.4 Webbläsaragent och agentminne (Browser-use, Simular Agent S)
+
+- **Video:**
+  - https://www.tiktok.com/@marcinteodoru/video/7475030149939940639 (post
+    42): projektnamnet BROWSER_USE syns.
+  - https://www.tiktok.com/@nathanhodgson.ai/video/7501792851064278294 (post
+    39): visar hierarkisk planering och ett minne av typen narrative/episodic.
+- **Primärkälla:** https://github.com/simular-ai/Agent-S (Agent S).
+- **Zeus i dag:**
+  - Röktestet spärrar alla anrop utåt.
+  - Glasser är förberett som datakälla när ett API saknas.
+  - Körningslärdomar finns i `LESSONS.md`, i policyn 105/106 (`beslut.py`)
+    och i checkpoints (101).
+- **Bedömning:** ingen ersättning eller ny runtime.
+  - Browser-use kan vara en reserv först när varken Glasser eller ett API
+    räcker. Att verktyget kallas gratis betyder inte att modell och drift är
+    gratis.
+  - Agent S kräver en skrivbordsmiljö, vilket passar dåligt med målet att
+    köra i molnet. Svårigheten är hög.
+
+### 3.5 Källval per uppgift (Google-agentdemo)
+
+- **Video:** https://www.tiktok.com/@benjamlns/video/7498627141441965319
+  (post 31). Sök, Drive, e-post, Jira och andra källor slås på per uppgift.
+  Exakt produkt är inte säkert identifierad.
+- **Zeus i dag:**
+  - isolering per arbetsyta;
+  - nycklar per arbetsyta i `zeus_secrets`;
+  - grindar per leverantör.
+
+  Luckan är liten.
+- **Metod:** välj källor per uppgift, gör källan spårbar och behåll
+  åtkomstkontrollen. Lågt prioriterat.
+
+### 3.6 Distribution av innehåll (ChatGPT:s kandidat index 43)
+
+- **Video:** länken finns i ChatGPT:s eget register, med dess numrering.
+  Leverantören är inte verifierad.
+- **Zeus i dag:** utskicken (077–080) gäller bara e-post via Instantly, med
+  leverans per mottagare. Det finns ingen modell för flera kanaler. Luckan
+  är villkorad: den spelar roll först när ett innehållsprojekt finns.
+- **Metod:**
+  - En masterasset blir kanalanpassade varianter.
+  - Varianterna godkänns och publiceras sedan.
+  - Varje kanal har egen status.
+  - Publiceringen är idempotent och har felhantering.
+
+  Hör ihop med spår B i paket 2.
+
+### 3.7 Slash-skills från bildinlägget
+
+- **Bild:** https://www.tiktok.com/@claude.platform.t/photo/7674041695633231134
+  (post 6). Bilden visar nio påstådda skills:
+  - prompt-master, grill-me, how-to;
+  - /48, /fable, personal-voice;
+  - anti-ai, write-a-skill, handoff.
+
+  De är **inte** verifierade officiella kommandon och inte installerade.
+- **Metod:** idé → förtydligande → specifikation → återanvändbar
+  arbetsinstruktion → överlämning. Det finns redan i `.claude/skills/`
+  (improvement-loop och felsökning i PR #19) och i OVERLAMNING.
+- **Bedömning:** importera aldrig okända instruktioner automatiskt.
+
+### 3.8 Villkorade mediespår och dubbletter
+
+- **Villkorade:** Krea realtime, PicWish, Hedra, Pika, Vidu, Kling,
+  CopyCopter och InVideo.
+  - De väljs bara när ett konkret projekt saknar rätt förmåga.
+  - Varje kandidat jämförs med en adapter i befintliga växeln.
+  - API, pris, licens och kvalitet kontrolleras före en pilot.
+- **MagicQuill** (post 108, https://www.tiktok.com/@setups_ai/video/7443117789411429675):
+  demon visar licensen CC BY-NC 4.0. Rekommenderas **inte** för kommersiellt
+  bruk utan en separat licenskontroll.
+- **iLoveIMG:** inspiration för komprimering och storleksändring före
+  uppladdning. Inget nytt beroende behövs.
+- **Dubbletter, ingen ny kärnnytta:** Windsurf Cascade, DeepSite, ChatLLM
+  Teams, Lovable, Bolt, Replit, Emergent, BigTeam, GPT Engineer, Zentask och
+  Vondy. Hur kompletta plattformarna är och vad de kostar i dag är inte
+  testat.
+- **Överlapp med befintlig text- och filförmåga:** TinyWow och WriteMail.
+- **Bara vid ett specifikt behov av kartor eller design:** TopoExport och
+  Lordicon.
+- **Tillför inget belagt:** äldre klipp om allmänna AI-trender, kataloger,
+  CV, resor och humor.
+
+### 3.9 Rangordning efter verkliga luckor
+
+| # | Metod | Lucka i Zeus | Arbete | Kostnad | Nästa steg |
+|---|---|---|---|---|---|
+| 1 | Röst till idékort | Ja. Ingen transkribering; idé från fil tar bara text och dokument. | Litet till medel | Tokens via växeln. En extern tjänst kostar okänt belopp. | Tobias beslut. Prova med befintliga leverantörer först. |
+| 2 | Rapport med resultat, åtgärd och ansvar | Delvis. Leveransrapporten saknar fält för åtgärd och ansvarig. | Litet | 0 kr | Tobias beslut om en mall. |
+| 3 | Flerkanalsdistribution och bildvarianter | Ja, men villkorad: bara med ett innehållsprojekt | Medel | Okänd | Vänta på ett projekt, i samma spår som B. Prova lokal beskärning före Uploadcare. |
+| 4 | Källval per uppgift | Liten | Medel | 0 kr | Lågt prioriterat. |
+| – | Browser-use, Agent S, skills-bilden, mediespår, dubbletter | Nej, eller villkorad | – | – | Ingen åtgärd. |
+
 ChatGPT fortsätter avdubbla de övriga klippen, och nya fynd läggs till här.
