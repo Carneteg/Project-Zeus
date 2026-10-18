@@ -249,6 +249,16 @@ class Driftstatusen(unittest.TestCase):
             self.assertNotIn(ord_, kod.lower())
         self.assertIn("revoke execute on function zeus_driftstatus() from public, anon, service_role;", self.sql)
 
+    def test_no_update_without_where_even_in_the_self_test(self):
+        """SQL-villkoret: ingen UPDATE utan WHERE mot drift, inte heller i ett
+        självtest som rullas tillbaka (108 rörde först alla workerrader)."""
+        for namn in ("107_aterstallning_driftstatus.sql", "108_aterstallning_driftstatus_sjalvtest.sql"):
+            text = (MIGRATIONS / namn).read_text(encoding="utf-8")
+            for m in re.finditer(r"\bupdate\s+\w+\s+set\b(.*?);", text, re.S | re.I):
+                if "on conflict" in text[max(0, m.start() - 200):m.start()]:
+                    continue
+                self.assertRegex(m.group(1), r"(?i)\bwhere\b", f"{namn}: {m.group(0)[:80]}")
+
 
 class SitesSidan(unittest.TestCase):
     """ChatGPT:s gränssnitt prövas mot kontraktet."""

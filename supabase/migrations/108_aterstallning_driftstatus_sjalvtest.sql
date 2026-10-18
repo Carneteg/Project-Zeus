@@ -263,8 +263,8 @@ begin
   -- 1. Worker och commit: konfigurerad, ok, inaktuell och fel.
   msg := null;
   begin
+    -- Bara testets egen worker; de riktiga raderna rörs aldrig (ingen UPDATE utan WHERE).
     perform set_config('request.jwt.claims', '', true);
-    update agent_workers set enabled = false, last_seen_at = now() - interval '2 days';
     insert into agent_workers (name, enabled) values ('zeus-drifttest', true) returning id into w;
     perform set_config('request.jwt.claims', owner_claims, true);
     s := zeus_driftstatus();
