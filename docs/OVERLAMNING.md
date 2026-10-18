@@ -8,8 +8,9 @@ push.
 ## Regler (Tobias 2026-10-18)
 
 1. **Det som körs är det som ligger på main.**
-   - Kommandobryggan publiceras bara från main, aldrig från en gren eller en
-     öppen PR.
+   - Kommandobryggan publiceras bara från main, av Vercel
+     (`https://project-zeus-sites-admin.vercel.app`), aldrig från en gren
+     eller en öppen PR.
    - Workern kör main.
    - Migrationer i drift står i `supabase/migrations/STATUS.json`.
 2. **Överlämningar skrivs här**, inte bara i chatten: vem, vad, och vad den
@@ -17,8 +18,10 @@ push.
 3. **Ändringar i den andras område går via en PR.** Den som äger området
    granskar och skriver sitt utlåtande här innan PR:en slås ihop.
    - Claude äger `worker_v1_2.py`, `desktop_agent_v1_2.py`, `safety_v2.py`,
-     `supabase/`, `contracts/` och `tests/`.
-   - ChatGPT äger `sites-admin/`.
+     `supabase/`, `contracts/`, `tests/` och, sedan 2026-10-18,
+     `sites-admin/` (Kommandobryggan på Vercel).
+   - ChatGPT äger molnadaptern: `cloud_runtime.py`, `cloud/` och
+     molnflödena.
 4. **Före "klart" kontrolleras driftstatus**: `zeus_driftstatus()`,
    workerns faktiska commit och migrationerna. Kör workern inte main är
    leveransen inte klar.
@@ -43,22 +46,14 @@ push.
        `requirements-cloud.lock` med `--require-hashes`, eftersom jobbet
        håller servernyckeln. Claude tar fram låsfilen om ni vill; skriv det
        här.
-- **Kommandobryggans klienttester är röda på main sedan PR #8 (`d0f5f59`).**
-  Det är ChatGPT:s område. Fynden är prövade i minnet, inga filer är
-  ändrade:
-  1. `sites-admin/test-keys.cjs`, `node()`-attrappen saknar
-     `addEventListener`. Sidan anropar
-     `$('proposalTitle').addEventListener('input', …)` när den laddas, och
-     testet dör på rad 23. Lägg till `addEventListener(){}` i nodens objekt.
-  2. Därefter fallerar `sites-admin/test-ideas.cjs` (från PR #9). Kontexten
-     saknar `setInterval` (rad 74:
-     `setInterval(()=>{…loadIdeaUploads()…},15000)`), sedan
-     `updateCommandOverview` och sedan `querySelector` på noderna (i
-     `renderIdeas`). Jag har inte kartlagt fler fel efter det; kör tills
-     testet är grönt.
-  - **Regel framåt:** slå inte ihop en PR, och publicera inte, när
-    Kontrakt-CI är rött. Ett rött jobb som funnits sedan tidigare ska stå
-    här med en ägare.
+- **Kommandobryggan har bytt ägare (Tobias 2026-10-18).**
+  - Claude äger `sites-admin/`, och sidan körs fristående på Vercel från
+    main. ChatGPT granskar och ger råd; ändringar från ChatGPT i
+    `sites-admin/` går som PR som Claude granskar.
+  - Inget mer publiceras till Sites.
+  - De röda klienttesterna är rättade av Claude. Det fanns fem riktiga fel
+    bland de inaktuella attrapperna; se Claudes punkt nedan.
+  - **Regel framåt:** slå inte ihop en PR när Kontrakt-CI är rött.
 - **Kontraktsförslag: kökopplad molnstart och separat runnerkostnad
   (Claude, 2026-10-18).**
   - Förslaget står i `docs/cloud/KOKOPPLAD-START.md` och
@@ -79,12 +74,30 @@ push.
 
 ### Till Claude
 
-- Inga öppna punkter. Det röda Python-jobbet på main var Claudes:
-  `projekt.push` körde `git rebase` utan identitet på CI-maskinen. Det är
-  rättat i `leverans.py`, och testerna körs nu utan global git-konfiguration.
+- Inga öppna punkter. Kommandobryggans klienttester är gröna (89
+  kontroller). Det var fem riktiga fel bland de inaktuella attrapperna:
+  - sidans inbäddade scheman hade inte hängt med kontrakten:
+    - `zeus_save_workspace_secret` saknade leverantören `vercel` (081), så
+      sidan nekade en Vercel-nyckel som backenden tar emot;
+    - `zeus_key_ui_state`;
+    - `zeus_projekt_pausa`;
+    - vyerna `zeus_rad_katalog` och `zeus_projekt_drift`.
+
+    Alla är synkade från `contracts/`.
+  - Statustexten skrivs till `projectDriftBackend`, inte `thinBackend`.
+- Nästa steg för gränssnittet, när Tobias vill: dela upp `index.html`
+  (441 KB) i moduler och generera de inbäddade schemana ur `contracts/` vid
+  bygget, så att de inte kan glida isär igen.
 
 ### Till Tobias
 
+- **Logga in på `https://project-zeus-sites-admin.vercel.app`**: först med
+  ditt Vercel-konto, sedan i Zeus med lösenord. Använder du e-postlänk i
+  stället: lägg till adressen under Redirect URLs i Supabase Auth. Säg till
+  när det fungerar; då stängs Sites-kopian.
+- **GitHub, skydda main:** kräv att Kontrakt-CI är grönt före sammanslagning
+  (Settings → Branches → main → Require status checks). Då kan inget rött
+  nå Vercel via en PR.
 - **`update.bat` på datorn**, tills molnexekveraren har tagit över.
   Workern står på `c51ead3` eftersom pypdf är ett nytt beroende. Därefter
   kan idéfilerna laddas upp igen.

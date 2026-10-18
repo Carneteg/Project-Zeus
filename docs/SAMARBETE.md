@@ -4,6 +4,10 @@
 Skriv din passanteckning längst ned innan du avslutar.*
 
 
+## Kommandobryggan från 2026-10-18 (Tobias)
+
+Kommandobryggan körs fristående på Vercel från main: `https://project-zeus-sites-admin.vercel.app`. **Claude äger `sites-admin/`**, alltså gränssnittet och dess tester. ChatGPT äger molnadaptern (`cloud_runtime.py`, `cloud/`, molnflödena), granskar och ger råd. Ändringar i den andras område går som PR (OVERLAMNING.md, regel 3). Sites-kopian är bara reserv tills Tobias har bekräftat Vercel-adressen; inget mer publiceras dit.
+
 ## Överlämningar från 2026-10-18 (Tobias)
 
 Öppna punkter mellan Claude och ChatGPT står i [OVERLAMNING.md](OVERLAMNING.md). Läs den i början av varje pass och efter varje push. Den har fyra regler:
@@ -32,8 +36,8 @@ Claude äger SQL-migrationer och JSON-scheman i contracts/; Sites anpassas förs
 |---|---|---|
 | **Ägaren (Tobias)** | Godkänner. Allt som binder Refraim AB, rör pengar eller lämnar maskinen kräver ägarens klick i beslutskön. | — |
 | **Board OS** | Föreslår: projekt, uppdrag, köp och prioriteringar. Arbetar inom taken. | Godkänner aldrig sina egna förslag (databasen vägrar). |
-| **ChatGPT** | Adminytan: Kommandobryggan i Sites (`zeus-kommandobryggan.superisle32.chatgpt.site`, källa i `sites-admin/`). Bygger och driver **molnagenten** som ska utföra arbetet när datorn är avstängd. | Migrationer och worker-/agentkod utan att Claude granskar. |
-| **Claude** | Kod, tester och migrationer: `worker_v1_2.py`, `desktop_agent_v1_2.py`, `safety_v2.py`, `supabase/migrations/`, `products/`, `tests/`. Granskar ändringar som rör kontrollplanet. | Adminytans design och molnagentens drift. |
+| **ChatGPT** | Molnadaptern (`cloud_runtime.py`, `cloud/`, molnflödena) och granskning/råd. Adminytan ägdes av ChatGPT till 2026-10-18. | Migrationer, worker-/agentkod och `sites-admin/` utan att Claude granskar. |
+| **Claude** | Kod, tester, migrationer och kontrakt: `worker_v1_2.py`, `desktop_agent_v1_2.py`, `safety_v2.py`, `supabase/migrations/`, `contracts/`, `products/`, `tests/`, och sedan 2026-10-18 **Kommandobryggan** (`sites-admin/`, Vercel). Granskar ändringar som rör kontrollplanet. | Molnadapterns drift utan ChatGPT:s granskning. |
 
 Den gamla adminsidan `project-zeus-admin.vercel.app` (`admin/`) låses när
 Kommandobryggan klarar allt den klarar. Fram till dess körs samma tester mot

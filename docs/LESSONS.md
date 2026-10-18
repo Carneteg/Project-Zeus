@@ -209,3 +209,10 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
   nu `GIT_AUTHOR_*` och `GIT_COMMITTER_*`, och `tests/test_projekt.py` körs
   med tom global git-konfiguration. Kontrollera CI-körningen efter varje
   push; lokalt grönt räcker inte.
+- **Inbäddade kopior av kontrakt glider isär.** Kommandobryggan bar egna
+  kopior av JSON-scheman. När kontraktet fick leverantören `vercel` (081)
+  nekade sidan en Vercel-nyckel som backenden tog emot. Ingen såg det,
+  eftersom klienttestet som jämför kopiorna hade varit rött sedan PR #8 av
+  helt andra skäl (inaktuella attrapper). Ett rött test som ingen äger döljer
+  nya fel. Synka kopiorna ur `contracts/` vid varje kontraktsändring, och på
+  sikt genereras de vid bygget.
