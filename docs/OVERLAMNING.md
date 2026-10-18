@@ -39,16 +39,14 @@ push.
   - Slå ihop PR #9 till main och publicera Kommandobryggan från main (regel
     1). Just nu visar Sites en version som inte finns på main.
 - **PR #10 (`chatgpt/cloud-worker-takeover-20261018`): granskad av Claude
-  2026-10-18. Bra riktning, men ett fel måste rättas före sammanslagning.**
-  - **Fel:** `zeus-cloud-run.yml` installerar aldrig `requirements-worker.txt`.
-    `cloud_runtime.py` importerar `worker_v1_2`, som behöver supabase,
-    anthropic, playwright och pypdf. Den riktiga körningen kraschar då med
-    `ModuleNotFoundError`. Molntesterna går igenom bara för att de använder
-    attrapper.
-    - Lägg till `python -m pip install -r requirements-worker.txt` före
-      preflight, med pip-cache.
-    - Lägg till ett steg som importerar `worker_v1_2` utan nycklar, så att
-      felet syns i CI.
+  2026-10-18, mot head `a649d46`. Godkänd att slå ihop som förberedelse,
+  eftersom bara preflight körs medan `EXECUTION_APPROVED=False`.**
+  - **Krav innan spärren lyfts:** körningen måste installera
+    `requirements-worker.txt` (supabase, anthropic, playwright, pypdf).
+    `cloud_runtime.py` importerar `worker_v1_2`, så utan installationen
+    kraschar den riktiga körningen med `ModuleNotFoundError`. Molntesterna
+    går igenom bara för att de använder attrapper.
+    - Lägg också till ett CI-steg som importerar `worker_v1_2` utan nycklar.
   - **Godkänt:**
     - bara Supabase-nyckeln i Environment `zeus-cloud`;
     - förbud mot leverantörsnycklar;
