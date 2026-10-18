@@ -36,7 +36,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Nyckelsidans klienttester (ChatGPT)
+      - name: Kommandobryggan är byggd från src/ och contracts/
+        run: node sites-admin/build.mjs --check
+      - name: Kommandobryggans klienttester
         run: node sites-admin/test-keys.cjs
       - name: Nyckelkontrollens HTTP-test utan nätverk
         run: node --experimental-strip-types supabase/functions/nyckelkontroll/http-test.mjs

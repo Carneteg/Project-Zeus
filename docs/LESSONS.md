@@ -216,3 +216,7 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
   helt andra skäl (inaktuella attrapper). Ett rött test som ingen äger döljer
   nya fel. Synka kopiorna ur `contracts/` vid varje kontraktsändring, och på
   sikt genereras de vid bygget.
+- **Kommandobryggan byggs från `sites-admin/src/`** (2026-10-18). Redigera
+  `src/` och kör `node sites-admin/build.mjs`; CI nekar en `index.html` som
+  inte är byggd. Uppdelningen gjordes med byte-identisk utdata som bevis på
+  att ingenting ändrades i drift. Det är rätt sätt att flytta stora filer.

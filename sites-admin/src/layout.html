@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Zeus · Kommandobryggan</title><meta name="description" content="Din privata kommandobrygga för Zeus. Uppdrag, beslut och drift på ett ställe.">
+<style>/*@include css/01-base.css*/</style>
+<style id="key-status-ui">/*@include css/02-key-status-ui.css*/</style>
+<style id="command-panel-ui">/*@include css/03-command-panel-ui.css*/</style>
+</head>
+<body>
+<aside class="sidebar"><div class="brand-wrap"><span class="brand-mark" aria-hidden="true">ϟ</span><div><div class="brand">ZEUS</div><div class="brand-sub">KOMMANDOBRYGGAN</div></div></div><div class="nav-label">Navigering</div><nav aria-label="Huvudmeny">
+  <span class="nav-section">Beslut</span>
+  <a href="#overview" data-view-link="overview" class="active" aria-current="page">Översikt</a>
+  <a href="#ideas" data-view-link="ideas">Idéer att godkänna <span id="ideaCount" hidden></span></a>
+  <a href="#tasks" data-view-link="tasks">Uppdrag</a>
+  <a href="#archive" data-view-link="archive">Arkiv</a>
+  <span class="nav-section">Följ arbetet</span>
+  <a href="#projects" data-view-link="projects">Projekt</a>
+  <a href="#outreach" data-view-link="outreach">Utskick <span id="outreachCount" hidden></span></a>
+  <a href="#costs" data-view-link="costs">Kostnader</a>
+  <span class="nav-section">System</span>
+  <a href="#operations" data-view-link="operations">Drift</a>
+  <a href="#settings" data-view-link="settings">Inställningar</a>
+  <a href="#flow" data-view-link="flow">Så funkar Zeus</a>
+</nav><div class="side-foot"><b>Din riktning. Zeus arbete.</b><br>Privat arbetsyta · Sites<br><span style="color:var(--accent)">●</span> Ägarstyrda godkännanden</div></aside>
+<header>
+  <h1>ZEUS <span aria-hidden="true">/</span> <span id="headerView">Översikt</span></h1>
+  <div class="row">
+    <span id="who" class="muted"></span><a href="#card-workers" class="emergency-link">Nödstopp</a>
+    <button id="signout" class="hidden">Logga ut</button>
+  </div>
+</header>
+
+<!-- LOGIN -->
+<div id="login" class="card">
+  <div class="login-mark">ϟ</div><div class="eyebrow">Välkommen till Zeus</div><h2>Din kommandobrygga.</h2>
+  <p class="muted">Ge riktning, följ arbetet och fatta beslut. Logga in med ditt befintliga Zeus-konto.</p>
+  <div style="margin-top:12px">
+    <label for="email">E-post</label><input id="email" type="email" placeholder="din@epost.se" autocomplete="email" />
+  </div>
+  <div style="margin-top:10px">
+    <label for="password">Lösenord</label><input id="password" type="password" placeholder="Lösenord" autocomplete="current-password" />
+  </div>
+  <div class="row" style="margin-top:12px">
+    <button id="signin">Logga in med lösenord</button>
+    <button id="sendlink" class="primary">Skicka inloggningslänk</button>
+  </div>
+  <p id="loginmsg" class="muted" role="status" aria-live="polite" style="margin-top:12px"></p>
+</div>
+
+<!-- APP -->
+<main id="app" class="wrap hidden"><section class="hero"><div><div class="eyebrow">Zeus / Kommandobryggan</div><h2 id="viewTitle" tabindex="-1">Översikt</h2><p id="viewDescription">Beslut, drift och nästa steg.</p></div><div class="sync-tools"><div class="sync" id="syncStatus" role="status">Ansluter till Zeus…</div><button id="syncRetry" type="button">Uppdatera</button></div></section><section id="view-outreach" class="app-view" data-view="outreach" hidden><div class="row" style="justify-content:space-between"><h2>Utskick</h2><button id="outreachRefresh">Uppdatera</button></div><p id="outreachMessage" role="status" aria-live="polite"></p><div class="out-grid"><div><div id="outreachList" class="out-list"></div><section class="out-panel" style="margin-top:18px"><h3>Inställningar för utskick</h3><p>Avsändarkonton ska använda utskicksdomänen. SCB-adressen fylls i när du fått åtkomst.</p><div class="out-setting"><h3>Kostnad per mejl (öre)</h3><div class="setting-body" id="setting-utskick.ore_per_mejl">Väntar på inloggning.</div></div><div class="out-setting"><h3>Avsändarkonton i Instantly</h3><div class="setting-body" id="setting-utskick.instantly_konton">Väntar på inloggning.</div></div><div class="out-setting"><h3>SCB:s API-adress</h3><div class="setting-body" id="setting-utskick.scb_bas_url">Väntar på inloggning.</div></div></section><section><div class="row"><h3>Svar att hantera</h3><button id="outreachRepliesRefresh">Uppdatera svaren</button></div><p>Du svarar själv i Instantly. Zeus svarar aldrig automatiskt.</p><p id="outreachReplyMessage" role="status" aria-live="polite"></p><div id="outreachReplies"></div></section></div><div id="outreachDetail"></div></div></section><section id="view-overview" class="app-view" data-view="overview"><section class="card"><div class="row" style="justify-content:space-between"><h2>Zeus just nu</h2><button id="overviewRefresh">Uppdatera översikten</button></div><div class="overview-metrics"><div><b>Drift</b><span id="overviewRun">Hämtar status…</span></div><div><b>Budget denna månad</b><span id="overviewBudget">Hämtar budget…</span></div><div><b>Din tid</b><span id="overviewTime">Hämtar tidslogg…</span></div></div><div class="row overview-links"><a href="#card-command">Lämna förslag</a><a href="#card-workers">Körstatus och nödstopp</a><a href="#card-keys">Nycklar och kopplingar</a></div></section><section class="card" id="attention">
+    <h2>Behöver ditt beslut</h2>
+    <div id="attentionBody"><span class="muted">Laddar…</span></div><div id="ideaAttention" aria-live="polite">Kontrollerar idébeslut…</div>
+  <div class="decision-queues"><div><h3>Projektbeslut</h3><div id="pfQueue"><span class="muted">Laddar…</span></div></div><div class="card" id="card-approvals" data-setting="beslutskon">
+    <h3>Godkännanden för uppdrag</h3>
+    <div id="approvals"><span class="muted">Inga.</span></div>
+  </div></div></section><section class="card"><h2>Beställning till leverans</h2><div id="overviewGates">Hämtar leveransstatus…</div><p class="muted">Intäkter följs separat under Projekt. Saknad status visas som okänd.</p></section><section class="card"><h2>Senaste resultat</h2><div id="overviewResults">Hämtar avslutade uppdrag…</div></section><details class="card"><summary>Nästa schemalagda körning</summary><div id="overviewNext">Hämtar aktiva scheman…</div></details><details class="card" id="timeLog"><summary>Logga din tid</summary><h2>Din tid</h2><p class="muted">Logga minuter för att följa målet högst fem timmar i veckan.</p><form id="timeLogForm" class="time-form"><label>Minuter<input id="timeMinutes" type="number" min="1" max="1440" step="1" required></label><label>Vad gjorde du?<input id="timeNote" type="text" maxlength="500" placeholder="Till exempel beslut eller uppföljning"></label><button id="timeSave" type="submit">Logga tid</button></form><p id="timeMessage" role="status" aria-live="polite"></p><details><summary>Senaste tidsloggen</summary><button id="timeVerify" type="button">Uppdatera tidsloggen</button><div id="timeEntries"></div></details></details></section><section id="view-ideas" class="app-view" data-view="ideas" hidden><section id="ideaOwnForm" class="idea-panel" aria-label="Egen idé från fil"><h2>Egna idéer</h2>
+<p class="muted">Här kan du följa underlag du redan har skickat. Du kan fortfarande fylla i ett idékort själv.</p>
+<p class="idea-assessment-note" role="status">Filanalysen flyttas till molnet. Nya uppladdningar är pausade tills molnexekveraren har testats, så att du inte får fler misslyckade och debiterade försök. Dina tidigare filer ligger kvar privat.</p>
+<form id="ideaUpload" class="delivery-form">
+  <fieldset><legend>Underlag</legend>
+    <label><input type="radio" name="source" value="file" checked> Välj fil</label>
+    <label><input type="radio" name="source" value="text"> Klistra in text</label>
+  </fieldset>
+  <label id="ideaFileField">Fil (.txt, .md, .pdf eller .docx, högst 10 MB)<input id="ideaFile" type="file" accept=".txt,.md,.pdf,.docx" required></label>
+  <label id="ideaTextField" hidden>Idétext<textarea id="ideaText" rows="7" placeholder="Beskriv din idé och eventuella källor."></textarea></label>
+  <label>Anteckning till analysen (valfri, högst 500 tecken)<textarea id="ideaNote" maxlength="500" rows="2"></textarea></label>
+  <button id="ideaUploadSend" type="submit" disabled>Filanalys pausad</button>
+  <p id="ideaUploadMessage" role="status" aria-live="polite"></p>
+</form>
+<details id="ideaManual"><summary>Fyll i själv</summary><form id="ideaCreate" class="delivery-form"><label>Titel<input name="titel" minlength="3" maxlength="200" required></label><label>Problem<textarea name="problem" minlength="3" maxlength="2000" rows="2" required></textarea></label><label>Målgrupp<textarea name="malgrupp" minlength="3" maxlength="2000" rows="2" required></textarea></label><label>Intäktsmodell<textarea name="intaktsmodell" minlength="3" maxlength="2000" rows="2" required></textarea></label><fieldset><legend>Belagd efterfrågan</legend><label>Belägg<input name="belagg" minlength="3" maxlength="2000" required></label><label>Källa<input name="kalla" maxlength="300" required></label><label>URL<input name="url" type="url" maxlength="2000" required></label></fieldset><label>Konkurrenter<textarea name="konkurrenter" minlength="3" maxlength="2000" rows="2" required></textarea></label><label>Kostnad<textarea name="kostnad" minlength="3" maxlength="2000" rows="2" required></textarea></label><label>Risker<textarea name="risker" minlength="3" maxlength="2000" rows="2" required></textarea></label><label>Stoppvillkor<textarea name="stoppvillkor" minlength="3" maxlength="2000" rows="2" required></textarea></label><button id="ideaSubmit" type="submit" disabled>Spara</button></form></details><section class="idea-upload-history" aria-label="Status för dina underlag"><div class="row" style="justify-content:space-between"><h3>Efter uppladdningen</h3><button id="ideaUploadRefresh" type="button">Uppdatera status</button></div><p class="muted">Här ser du när Zeus tar emot, analyserar och skapar en idé. Statusen uppdateras automatiskt medan du är här. Filen och anteckningen visas inte på sidan.</p><div id="ideaUploadList" aria-live="polite"><p class="muted">Hämtar underlagens status…</p></div></section></section><p id="ideaBackend" role="status">–</p><p id="ideaMessage" role="status" aria-live="polite"></p><div class="idea-columns"><section aria-label="Idélista"><div class="row" style="justify-content:space-between"><h2>Idéer</h2><button id="ideaOwn" type="button">Ladda upp idéfil</button></div><div id="ideaList"></div><details id="ideaHistory" hidden><summary>Tidigare beslut (<span id="ideaHistoryCount">0</span>)</summary><div id="ideaHistoryList"></div></details><button id="ideaRefresh">Uppdatera idélistan</button></section><section aria-label="Vald idé"><div id="ideaDetail"></div></section></div></section><section id="view-archive" class="app-view" data-view="archive" hidden><section class="card archive-head"><div class="row" style="justify-content:space-between"><div><h2>Arkiv</h2><p class="muted">Avslagna idéer och stoppade uppdrag finns kvar här med historik och registrerade kostnader.</p></div><button id="archiveRefresh" type="button">Uppdatera arkivet</button></div><p id="archiveMessage" role="status" aria-live="polite">Hämtar arkivet…</p></section><section class="card"><h2>Avslagna idéer <span id="archiveIdeaCount" class="muted"></span></h2><div id="archiveIdeas"></div></section><section class="card"><h2>Stoppade beställningar <span id="archiveOrderCount" class="muted"></span></h2><div id="archiveOrders"></div></section><section class="card"><h2>Avbrutna körningar <span id="archiveTaskCount" class="muted"></span></h2><div id="archiveTasks"></div></section></section><section id="view-tasks" class="app-view" data-view="tasks" hidden><div class="card" id="card-command">
+    <h2>Lämna förslag</h2>
+    <label for="proposalTitle">Titel på beställningen</label><input id="proposalTitle" type="text" maxlength="200" placeholder="Kort namn på leveransen"><label for="goal">Vad vill du få utvärderat?</label>
+    <textarea id="goal" rows="3" maxlength="4000" placeholder="Beskriv problemet, vem lösningen är till för och vilket resultat du vill ha."></textarea><section aria-labelledby="reviewSkillsTitle" style="margin-top:18px"><div class="row"><h3 id="reviewSkillsTitle">Välj skills</h3><button id="reviewSkillsRefresh" type="button">Uppdatera skills</button></div><p class="muted">Välj expertskills. Domaren sammanfattar ronderna; The board bedömer slutversionen.</p><p id="proposalBudget" class="muted"></p><div id="reviewSkills">Väntar på inloggning.</div><div id="reviewBoard" class="muted" style="margin-top:12px">Efter The boards slutbedömning godkänner du exakt version och budget. <details><summary>Hur sker överlämningen?</summary><p>The board granskas manuellt i ditt Claude-projekt. Zeus bygger först efter ditt versionsbundna godkännande.</p></details></div></section>
+    <p id="proposalHint" class="muted" role="status">Ange titel, beskrivning och välj minst en expertskill.</p><div class="row" style="margin-top:10px; justify-content:flex-end">
+      <button id="enqueue" class="primary" disabled>Skicka för utvärdering</button>
+    </div>
+    <button id="proposalReset" type="button" hidden>Jag har kontrollerat råden — nytt förslag</button><p id="proposalMessage" role="status" aria-live="polite"></p><div id="proposalCouncils"></div>
+    <details class="legacy-history"><summary>Historik · tidigare styrelseverktyg</summary><div id="templates" class="tpl-row"></div><p class="muted">Ersatt av rådets utvärdering.</p></details>
+    <p class="muted" style="margin-top:10px">Ctrl + Enter skickar beställningen till rådet med valda skills. Kostnader räknas mot Zeus budget. Ett utlåtande startar aldrig ett bygge.</p>
+  </div><div class="card hidden" id="card-live" style="border-color: var(--red)">
+    <h2>Pågående uppdrag</h2>
+    <div id="liveStatus"><span class="muted">Laddar…</span></div>
+    <div id="liveEvents" style="margin-top:10px; max-height:320px; overflow:auto"></div>
+    <textarea id="liveNudge" rows="2" style="margin-top:10px" placeholder="Förtydliga uppdraget: 'prioritera kostnaden', 'sammanfatta först'…"></textarea>
+    <div class="row" style="margin-top:8px; justify-content:space-between; flex-wrap:wrap">
+      <button id="liveStop" class="danger">Stoppa körningen</button>
+      <button id="liveSend" class="primary">Skicka styrning</button>
+    </div>
+    <p class="muted" style="margin-top:10px">Zeus läser din styrning vid nästa steg och ändrar plan direkt — du behöver inte avbryta och köa om. Det du ser här är agentens steg och resultat i text — den har ingen skärm att titta på. Styrningen kan styra <b>vad</b> som görs, aldrig öppna en grind: högriskåtgärder kräver fortfarande ditt godkännande.</p>
+  </div><div class="card" id="card-delivery"><div class="row" style="justify-content:space-between"><h2>Beställningar och leveranser</h2><button id="deliveryRefresh" type="button">Uppdatera status</button></div><div id="deliveryStatus"><span class="muted">Laddar status…</span></div><p id="deliveryMessage" role="status" aria-live="polite"></p></div><div class="card" id="card-tasks">
+    <h2>Uppdrag</h2>
+    <div class="row" style="justify-content:space-between; margin-bottom:10px">
+      <span class="muted" id="tasksmeta"></span><label for="taskFilter">Visa</label><select id="taskFilter"><option value="all">Alla uppdrag</option><option value="active">Pågående</option><option value="waiting_approval">Väntar beslut</option><option value="completed">Klara</option><option value="failed">Misslyckade</option></select>
+      <button id="refresh">Uppdatera</button>
+    </div>
+    <div id="tasks"><span class="muted">Laddar…</span></div>
+  </div></section><section id="view-projects" class="app-view" data-view="projects" hidden><section class="card" id="card-project-v2"><div class="row"><h2>Projekt och budget</h2><button id="thinRefresh">Uppdatera vyerna</button></div><p id="thinBackend" role="status" aria-live="polite">Kontrollerar kontraktet…</p><p class="muted">Här följer du projekt, budget och leveranser. Övriga arbetsytor öppnas efter verifierad stabil drift.</p><div id="thinProjectSummary"></div><details class="setting-group" data-setting="arbetsyta.mandat"><summary>Mandat</summary><div id="setting-arbetsyta.mandat" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="arbetsyta.status"><summary>Status / paus</summary><div id="setting-arbetsyta.status" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="arbetsyta.budget"><summary>Arbetsytans budget (kr)</summary><div id="setting-arbetsyta.budget" class="setting-body">Väntar på kontrakt v2.</div></details><p id="thinMessage" role="status" aria-live="polite"></p><details class="advanced"><summary>Avancerade projektinställningar</summary><details class="setting-group" data-setting="arbetsyta.beskrivning"><summary>Beskrivning och kopplingar</summary><div id="setting-arbetsyta.beskrivning" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="arbetsyta.regler"><summary>Projektregler</summary><div id="setting-arbetsyta.regler" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="arbetsyta.test"><summary>Testarbetsyta</summary><div id="setting-arbetsyta.test" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="nodstopp"><summary>Globalt nödstopp</summary><div id="setting-nodstopp" class="setting-body">Väntar på kontrakt v2.</div></details></details></section><div class="card" id="card-portfolio" style="border-color: var(--accent)">
+    <h2>Projekt och ekonomi</h2>
+    <div id="pfSummary"></div>
+
+    
+
+    <h3 style="margin:18px 0 8px; font-size:15px">Projekt</h3>
+    <div id="pfProjects"><span class="muted">Laddar…</span></div>
+
+    <details style="margin-top:14px" id="pfFunnelWrap">
+      <summary class="muted" style="cursor:pointer">Förslag — vad du har lämnat</summary>
+      <div id="pfFunnel" style="margin-top:10px"></div>
+    </details>
+
+    <details class="legacy-history" style="margin-top:8px">
+      <summary class="muted" style="cursor:pointer">Historik · tidigare bedömningar</summary>
+      <div id="pfAccuracy" style="margin-top:10px"></div>
+    </details>
+
+    <details><summary>Lämna en idé</summary><div style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-top:14px">
+      <b style="font-size:14px">💢 Kasta in en idé</b>
+      <textarea id="irrText" rows="2" style="margin-top:8px" placeholder="En mening om ett problem du sett själv — vem hade det, vad kostade det dem. Går in som förslag för din granskning."></textarea>
+      <div class="row" style="margin-top:8px; justify-content:space-between; align-items:center; flex-wrap:wrap">
+        <span class="muted" style="font-size:12px">Idén sparas som ett förslag. Den startar inte ett projekt.</span>
+        <button id="irrSend" class="primary">Spara som förslag</button>
+      </div>
+    </div></details>
+
+    <p class="muted" style="margin-top:12px">Zeus kan utvärdera dina förslag inom budget. Projekt och byggen startas efter din godkända utvärdering. Budget och externa åtgärder följer dina godkännanderegler.</p>
+  </div><details class="card" id="card-reports"><summary>Rapporter och utkast <span id="reportCount">Hämtar…</span></summary>
+    <div class="row" style="justify-content:space-between"><p class="muted">Agentens leveransrapporter, analyser och utkast.</p><button id="reportNow" type="button">Skriv leveransrapport nu</button></div>
+    <div id="reports"><span class="muted">Laddar…</span></div>
+    <p class="muted" style="margin-top:10px">Allt agenten skriver i docs/ laddas upp hit efter varje leveransuppdrag och går att läsa här.</p>
+  </details></section><section id="view-costs" class="app-view" data-view="costs" hidden><section class="card"><div class="row" style="justify-content:space-between"><h2>Kostnader</h2><button id="costRefresh">Uppdatera kostnader</button></div><div class="cost-controls"><label for="costMonth">Månad<input id="costMonth" type="month"></label><label for="costMode">Visa<select id="costMode"><option value="tasks">Per uppdrag</option><option value="entries">Alla kostnadsposter</option></select></label><label for="costKind">Typ<select id="costKind"><option value="all">Alla typer</option><option value="ai">AI-anrop</option><option value="legacy">Äldre uppdragskostnad</option><option value="module">Moduler</option><option value="purchase">Köp</option></select></label><label class="cost-zero"><input id="costZero" type="checkbox">Visa även 0-kronorsposter</label></div><p id="costStatus" role="status" aria-live="polite">Välj fliken för att hämta kostnader.</p><div id="costSummary"></div><div id="costBreakdown"></div><h3>Vad kostnaderna gäller</h3><div id="costRows"></div><p class="muted">Beloppen visar det som registrerats i Zeus. Äldre uppdragskostnader är sparade med två decimaler; nya modellanrop med fyra. Reserverat är inte förbrukat. Godkända köp är åtaganden tills de bokförs. Bankbetalningar kontrolleras inte här.</p></section></section><section id="view-operations" class="app-view" data-view="operations" hidden><div class="card" id="card-schedules">
+    <h2>Scheman</h2>
+    <div data-setting="scheman"><div id="setting-scheman" hidden></div></div><div id="schedules"><span class="muted">Laddar…</span></div>
+    <details style="margin-top:12px">
+      <summary class="muted" style="cursor:pointer">Nytt schema · börjar pausat</summary>
+      <div style="margin-top:10px">
+        <input id="schName" type="text" placeholder="Namn (t.ex. Veckans portföljöversikt)" />
+      </div>
+      <div class="row" style="margin-top:8px">
+        <input id="schTime" type="text" placeholder="Tid (HH:MM, svensk tid)" style="max-width:180px" value="07:00" />
+        <select id="schDow" style="font:inherit; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text)">
+          <option value="">Varje dag</option>
+          <option value="1">Måndagar</option>
+          <option value="2">Tisdagar</option>
+          <option value="3">Onsdagar</option>
+          <option value="4">Torsdagar</option>
+          <option value="5">Fredagar</option>
+          <option value="6">Lördagar</option>
+          <option value="0">Söndagar</option>
+        </select>
+      </div>
+      <div style="margin-top:8px">
+        <textarea id="schGoal" rows="3" placeholder="Uppdraget som köas varje dag"></textarea>
+      </div>
+      <div class="row" style="margin-top:8px; justify-content:flex-end">
+        <button id="schCreate" class="primary">Skapa</button>
+      </div>
+    </details>
+    <p class="muted" style="margin-top:10px">Aktiva scheman köar arbete vid vald tid. Pausade scheman körs inte. Nya scheman skapas pausade och kräver ditt aktiveringsbeslut.</p>
+  </div><div class="card" id="card-workers">
+    <h2>Körstatus och nödstopp</h2>
+    <div id="workers"><span class="muted">Laddar…</span></div>
+  </div><section class="card" id="card-driftstatus"><div class="row" style="justify-content:space-between"><h2>Samlad driftstatus</h2><button id="driftStatusRefresh">Kontrollera igen</button></div><p class="muted">Worker, kodversion, migrationer, verifierad körning, publicering och nattens självtester.</p><p id="driftStatusMessage" role="status" aria-live="polite">Väntar på inloggning.</p><div id="driftStatusSummary" class="drift-badges"></div><div id="driftStatusTable"></div><p class="muted">OK avser senaste kontrollen. Nattens självtester visar senaste nattkörningen, även efter en rättelse under dagen.</p></section><section class="card" id="card-drift"><div class="row"><h2>Felkön · zeus</h2><button id="driftRefresh">Uppdatera drift</button></div><p class="muted">Spärrar och omförsök styrs av databasen. Kör igen köar uppdraget; exekveraren följer samma mandat och budget.</p><h3>Felkön</h3><p id="driftMessage" role="status" aria-live="polite"></p><div id="driftFelko">Väntar på inloggning.</div><details class="advanced"><summary>Avancerat · exekverarens inställningar</summary><details class="setting-group" data-setting="exekverare.omforsok"><summary>Antal omförsök</summary><div id="setting-exekverare.omforsok" class="setting-body">Väntar på verifierade data.</div></details><details class="setting-group" data-setting="exekverare.omforsok_forsta_s"><summary>Väntetid före första omförsök</summary><div id="setting-exekverare.omforsok_forsta_s" class="setting-body">Väntar på verifierade data.</div></details><details class="setting-group" data-setting="exekverare.las_s"><summary>Låstid</summary><div id="setting-exekverare.las_s" class="setting-body">Väntar på verifierade data.</div></details><details class="setting-group" data-setting="exekverare.tillfalliga_fel"><summary>Tillfälliga fel</summary><div id="setting-exekverare.tillfalliga_fel" class="setting-body">Väntar på verifierade data.</div></details></details></section><section class="card"><h2>Stabil drift</h2><div id="overviewStability">Hämtar de senaste 14 dygnen…</div><details><summary>Självtester och felorsaker</summary><div id="overviewSelftests"></div></details></section><section class="card" id="card-updates"><h2>Version och uppdateringar</h2><div class="status-grid"><div><b>Live-data</b>Live-status i den öppna vyn hämtas var femte sekund. Pågående arbete följs varannan sekund under Uppdrag. Inställningar bevaras tills du uppdaterar dem.</div><div><b>Molnagent</b><span id="cloudState">Kontrollerar molnstatus…</span></div><div><b>Worker-kod</b><span id="updateState">Kontrollerar worker-förmågor…</span></div><div><b>Webbplatsen</b><span id="siteVersion"></span>En ny publicerad version ger en omladdningsknapp. Du får en varning om osparade ändringar.<br><button id="reloadSite" class="hidden" style="margin-top:10px">Ny version — ladda om</button></div></div><p class="muted">Datorn måste vara på för att Zeus ska arbeta. Befintliga scheman ligger i Supabase och köar uppdrag även när sidan är stängd. Ändringar av själva webbplatsen görs via Sites i ChatGPT.</p><details><summary>Hjälp · starta och uppdatera den lokala exekveraren</summary><p>Vänta tills pågående uppdrag är klart. Stäng det gamla worker-fönstret och dubbelklicka start-worker.bat en gång. Därefter hämtar den nya workern uppdateringar från Zeus main-gren mellan uppdrag. Lokala kodändringar och ändrade beroenden stoppar uppdateringen i stället för att skrivas över. Ditt nödstopp pausar också uppdateringen.</p></details></section></section><section id="view-settings" class="app-view" data-view="settings" hidden><section class="card"><details id="buildZeusForm" class="advanced legacy-history"><summary>Avancerat · utveckla Zeus</summary><p class="muted">För utveckling av själva Zeus, enligt ditt särskilda undantag. Förslag till andra lösningar går genom rådet.</p><label for="buildOwner">Ansvarig</label><select id="buildOwner"><option value="claude-code">Claude Code</option><option value="chatgpt">ChatGPT</option></select><label for="buildTitle">Titel</label><input id="buildTitle" maxlength="160"><label for="buildDescription">Beskrivning</label><textarea id="buildDescription" rows="4" maxlength="12000"></textarea><button id="buildSend" disabled>Skapa Zeus-utvecklingsuppdrag</button><p id="buildMessage" role="status" aria-live="polite"></p><div id="buildList"></div></details></section><section class="card" id="card-keys" data-setting="nycklar"><h2>Nycklar och kopplingar</h2>
+<p class="muted">Klistra in, välj arbetsyta och spara. Sparade nycklar kan inte läsas tillbaka här.</p>
+<p id="keyBackend" role="status" aria-live="polite">Kontrollerar Vault-kopplingen…</p>
+<section id="keyOverview" class="key-overview" aria-labelledby="keyOverviewTitle" hidden>
+  <div class="key-overview-head"><div><h3 id="keyOverviewTitle">Kopplingsstatus</h3><p class="muted">En koppling blir <b>Online</b> först efter att Zeus har verifierat den. Saknade och felaktiga uppgifter visas här.</p></div><span id="keyOverallBadge" class="key-status-badge pending">Kontrollerar…</span></div>
+  <div id="keySummary" class="key-summary-grid"></div>
+  <div id="keyIntegrationStatus" class="key-integration-status" aria-live="polite"></div>
+</section>
+<div class="status-grid"><div><label for="keyProvider">Leverantör eller koppling</label><select id="keyProvider" disabled><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI (GPT)</option><option value="gemini_aistudio">Google Gemini (AI Studio)</option><option value="gemini_vertex_eu">Google Gemini (Vertex AI, EU)</option><option value="moonshot">Moonshot (Kimi K3)</option><option value="deepinfra">DeepInfra (Kimi K3)</option><option value="nebius">Nebius Token Factory (Kimi K3, EU)</option><option value="composio">Composio</option><option value="stripe">Stripe</option><option value="github">GitHub-token</option><option value="supabase">Supabase</option><option value="instantly">Instantly (utskick)</option><option value="vercel">Vercel (publicering)</option><option value="other">Annan hemlighet</option></select></div>
+<div><label for="keyLabel">Namn på kopplingen</label><input id="keyLabel" type="text" maxlength="80" placeholder="Till exempel research" autocomplete="off" disabled></div></div>
+<fieldset style="border:1px solid var(--border);border-radius:8px;margin:16px 0"><legend>Gäller för arbetsytor</legend><div id="keyWorkspaces">Arbetsytor hämtas från Zeus.</div></fieldset>
+<label for="keyValue">Nyckel eller hemlighet</label><input id="keyValue" type="password" autocomplete="off" spellcheck="false" placeholder="Klistra in en ny eller ersättande nyckel" maxlength="8000" disabled>
+<label for="keyJson" id="keyJsonLabel" class="hidden">Vertex EU: servicekonto i JSON</label><textarea id="keyJson" class="hidden" rows="5" maxlength="8000" autocomplete="off" spellcheck="false" style="-webkit-text-security:disc" disabled></textarea><p id="keyFormat" class="muted"></p>
+<div class="row" style="margin-top:12px"><button id="keySave" class="primary" disabled>Spara och kontrollera</button><button id="keyRefresh">Uppdatera status</button></div>
+<p id="keyMessage" role="status" aria-live="polite" class="muted"></p>
+<p class="muted">Sparandet och kontrollen är ett enda flöde. Nyckelvärdet kan aldrig läsas tillbaka; bara status och de sista fyra tecknen visas.</p>
+<h3>Sparade kopplingar</h3><div id="keyList"></div><details><summary>Ändringslogg</summary><div id="keyAudit"></div></details>
+<details class="advanced"><summary>Avancerat · leverantörer och säkerhet</summary><details class="setting-group" data-setting="arbetsyta.leverantorer"><summary>Tillåtna leverantörer</summary><div id="setting-arbetsyta.leverantorer" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="leverantor.personuppgifter"><summary>Personuppgifter per leverantör</summary><div id="setting-leverantor.personuppgifter" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="leverantor.beskrivning"><summary>Leverantörernas namn och anteckningar</summary><div id="setting-leverantor.beskrivning" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="leverantor.gemini_vertex_eu.region"><summary>EU-region för Gemini</summary><div id="setting-leverantor.gemini_vertex_eu.region" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="nyckel.rotera_efter_dagar"><summary>Nyckelrotation (dagar)</summary><div id="setting-nyckel.rotera_efter_dagar" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="leverantor.mistral.bas_url"><summary>Mistral · API-adress</summary><p class="muted">EU-adressen är förvald. Nycklar skickas bara till Mistrals godkända adresser. Tillåt leverantören i zeus innan du sparar en nyckel.</p><div id="setting-leverantor.mistral.bas_url" class="setting-body">Väntar på kontrakt v2.</div></details></details></section><section class="card" id="card-router"><h2>Modellval och kostnader</h2><p class="muted">Zeus använder din valda routning. Här finns modellinställningar och registrerade anrop.</p><details><summary>Resultat och kostnadsstatistik</summary><div id="thinStats"></div><div id="thinApproved"></div><div id="thinPricesToday"></div></details><details><summary>Modellrekommendationer</summary><div id="thinRecommendations"></div></details><details><summary>Anropslogg</summary><div id="thinCalls"></div></details><details class="advanced"><summary>Avancerat · modeller, priser och routning</summary><details class="setting-group" data-setting="arbetsyta.vaxel"><summary>Växeln på / av</summary><div id="setting-arbetsyta.vaxel" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="leverantor.aktiv"><summary>Leverantörer på / av</summary><div id="setting-leverantor.aktiv" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="routning"><summary>Routning per klass</summary><div id="setting-routning" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="modellas"><summary>Modellås — ditt beslut</summary><div id="setting-modellas" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="priser"><summary>Grundpriser (kr per miljon tokens)</summary><div id="setting-priser" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="prisandringar"><summary>Planerade prisändringar</summary><div id="setting-prisandringar" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="klasser"><summary>Uppgiftsklasser och token-tak</summary><div id="setting-klasser" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="kaskad.underkannanden_fore_topp"><summary>Underkännanden före toppmodell</summary><div id="setting-kaskad.underkannanden_fore_topp" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="vaxel.max_forsok"><summary>Maximalt antal modellförsök</summary><div id="setting-vaxel.max_forsok" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="vaxel.timeout_s"><summary>Svarstid för modeller (sekunder)</summary><div id="setting-vaxel.timeout_s" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="modellas.max_dagar"><summary>Giltighet för modellås (dagar)</summary><div id="setting-modellas.max_dagar" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="rekommendation.min_godkanda"><summary>Minsta underlag för rekommendation</summary><div id="setting-rekommendation.min_godkanda" class="setting-body">Väntar på kontrakt v2.</div></details><details class="setting-group" data-setting="rekommendation.dagar"><summary>Mätperiod för rekommendationer (dagar)</summary><div id="setting-rekommendation.dagar" class="setting-body">Väntar på kontrakt v2.</div></details></details></section><section class="card" id="card-changelog"><h2>Ändringslogg</h2><p class="muted">Historik över dina ändringar. Ångra är tills vidare avstängd. Nyckelvärden kan aldrig läsas tillbaka.</p><div id="thinAudit"></div></section></section></main>
+
+<style id="project-drift-ui">/*@include css/04-project-drift-ui.css*/</style>
+<style id="zeus-v2-project-reference-overrides">/*@include css/05-zeus-v2-project-reference-overrides.css*/</style>
+<style id="zeus-v2-reference-overrides">/*@include css/06-zeus-v2-reference-overrides.css*/</style>
+<style id="zeus-light-theme">/*@include css/07-zeus-light-theme.css*/</style>
+<!-- Zeus v2 explanatory flow. This view mirrors the supplied reference mockup. -->
+<section id="view-flow" class="app-view" data-view="flow" hidden>
+  <div class="flow-head"><div class="flow-head-copy"><div class="flow-kicker">Project Zeus · uppdrag v2.0</div><h1>Från idé till försäljning</h1><p>Zeus hittar idéer. Varje idé analyseras alltid av rådets skills, Domaren och The board. Tobias beslutar. Sedan bygger, marknadsför och säljer Zeus — inom budget och mandat.</p></div><div class="flow-legend"><span><i class="flow-dot blue"></i>Zeus gör</span><span><i class="flow-dot orange"></i>Tobias beslutar</span></div></div>
+  <div class="flow-top-grid">
+    <article class="flow-card"><b>1 · Varje måndag 06:00</b><h2>Bevakning</h2><p>Zeus letar 3–5 idéer och lägger ett idékort per idé. Tobias kan också lägga egna.</p><small>Idékortet: problem · målgrupp · belagd efterfrågan med källor · konkurrenter · intäktsmodell · kostnad · risker · stoppvillkor</small></article>
+    <article class="flow-card"><b>2 · Alltid</b><h2>Rådets skills</h2><p>Alla aktiva expertskills analyserar idén var för sig. Verifierat skiljs från antaget.</p><div class="flow-tags"><span>Aktiva skills i rådets katalog</span></div></article>
+    <article class="flow-card"><b>3 · När experterna är klara</b><h2>Domaren</h2><p>Väger experternas slutsatser och ger ett utlåtande.</p><div class="flow-verdicts"><span class="go">KÖR</span><span class="change">ÄNDRA</span><span class="wait">VÄNTA</span><span class="stop">STOPPA</span></div></article>
+    <article class="flow-card board"><b>4 · Sist, alltid</b><h2>The board</h2><p>Tobias Board OS: sex roller analyserar, debatterar och röstar. Chairman väger. Memo med budgetförslag och stoppvillkor.</p><div class="flow-seats"><span>PRODUCT</span><span>CUSTOMER</span><span>MONETIZATION</span><span>STRATEGY</span><span>CAPITAL</span><span>RISK</span></div></article>
+    <article class="flow-card owner"><b>5 · Kommandobryggan</b><h2>Tobias beslutar</h2><p>Godkänn The boards senaste version, avslå eller begär mer research.</p><small>Godkänn = budget per post (bygge · verktyg · annonser · utskick) + mandat. Ändras aldrig i efterhand.</small></article>
+  </div>
+  <div class="flow-bottom-grid"><article class="flow-run"><div class="flow-run-head"><h2>6 · Zeus kör — inom mandatet</h2><span>Nödstopp och budgettak i databasen</span></div><div class="flow-run-cards"><div><strong>Bygga</strong><small>Produkten, testad</small></div><div><strong>Publicera</strong><small>Sajt och produkt</small></div><div><strong>Organiskt</strong><small>SEO, inlägg, nyhetsbrev</small></div><div><strong>Annonser</strong><small>Inom annonsbudget</small></div><div><strong>Sälja</strong><small>Betalning och kundsvar</small></div></div></article><article class="flow-card weekly"><h2>7 · Varje vecka</h2><p>Rapport mot budget och stoppvillkor. Når projektet inte målet föreslår Zeus att stoppa — Tobias bekräftar.</p><small>Intäkter tillhör Tobias. Zeus flyttar aldrig pengar.</small></article></div>
+</section>
+
+<!-- Full project detail page; shown when a project is opened from the portfolio. -->
+<section id="projectDetailPage" class="project-detail-page" hidden aria-label="Projektdetalj"><div id="projectDetailBody"></div></section>
+
+<!-- PROJECT DETAIL -->
+<div id="projModal" class="modal-backdrop hidden">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h2 style="margin:0 0 4px" id="projTitle"></h2>
+        <div id="projMeta" class="muted" style="font-size:12px"></div>
+      </div>
+      <button id="projClose">Stäng</button>
+    </div>
+    <div id="projBody" style="margin-top:14px"></div>
+  </div>
+</div>
+
+<!-- BOARD MEETING FORM -->
+<div id="boardModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Tidigare styrelsemöte" tabindex="-1">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h2 style="margin:0 0 4px">🏛️ Styrelsemöte</h2>
+        <div class="muted" style="font-size:12px">Sex platser analyserar var för sig, attackerar varandras svagaste antaganden, röstar — och ordföranden väger argumenten i stället för att följa majoriteten. Tomma fält blir öppna frågor; Zeus fyller aldrig i dem åt dig.</div>
+      </div>
+      <button id="boardClose">Stäng</button>
+    </div>
+
+    <div style="display:grid; gap:10px; margin-top:14px">
+      <label class="bfield">Affärsidé<textarea id="bAffarside" rows="2" placeholder="Vad är det, i en mening?"></textarea></label>
+      <label class="bfield">Målkund<textarea id="bMalkund" rows="2" placeholder="Vem specifikt? Situation, inte segment."></textarea></label>
+      <label class="bfield">Problem<textarea id="bProblem" rows="2" placeholder="Vad kostar det dem i dag?"></textarea></label>
+      <label class="bfield">Produkt<textarea id="bProdukt" rows="2" placeholder="Vad man faktiskt får."></textarea></label>
+      <label class="bfield">Affärsmodell<textarea id="bAffarsmodell" rows="2" placeholder="Hur pengarna kommer in."></textarea></label>
+      <label class="bfield">Nuvarande fas<textarea id="bFas" rows="1" placeholder="Idé · prototyp · första kunder · skalning"></textarea></label>
+      <label class="bfield">Största beslutet<textarea id="bBeslut" rows="2" placeholder="Vad mötet ska hjälpa dig avgöra."></textarea></label>
+      <label class="bfield">Mål (6–12 mån)<textarea id="bMal" rows="2" placeholder="Hur ser det ut om det gått bra?"></textarea></label>
+      <label class="bfield">Data (valfritt)<textarea id="bData" rows="3" placeholder="Siffror, kundcitat, konkurrenter. Vid 'Bara debatt': klistra in de sex platsernas analyser här."></textarea></label>
+      <label class="bfield">Läge
+        <select id="bMode" style="font:inherit; padding:9px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text)">
+          <option value="hela">Hela mötet (analys → debatt → omröstning → memo)</option>
+          <option value="PRODUCT">Djupanalys: PRODUCT</option>
+          <option value="CUSTOMER">Djupanalys: CUSTOMER</option>
+          <option value="MONETIZATION">Djupanalys: MONETIZATION</option>
+          <option value="STRATEGY">Djupanalys: STRATEGY</option>
+          <option value="CAPITAL">Djupanalys: CAPITAL</option>
+          <option value="RISK">Djupanalys: RISK</option>
+          <option value="debatt">Bara debatt (analyserna finns redan — klistra in dem i Data)</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="row" style="margin-top:12px; justify-content:flex-end">
+      <button id="boardSend" disabled>Tidigare mötesstart är avstängd</button>
+    </div>
+
+    <details style="margin-top:14px">
+      <summary class="muted" style="cursor:pointer; font-size:13px">Kvalitetskontroll — så läser du svaret</summary>
+      <ul class="muted" style="margin:8px 0 0; padding-left:18px; line-height:1.7; font-size:13px">
+        <li>ASSUMPTIONS ska vara specifika och testbara, inte "marknaden är stor".</li>
+        <li>BOARD VOTE: minst en plats ska avvika från majoriteten med ett riktigt skäl.</li>
+        <li>NEXT 3 TESTS: billiga, snabba, och vart och ett kan döda eller bekräfta ett antagande.</li>
+        <li>FINAL DECISION förklarar varför den avviker från omröstningen när den gör det.</li>
+        <li>Allt som kommer tillbaka märkt ASSUMPTION eller CURRENT DATA NOT VERIFIED är hemläxa, inte fynd.</li>
+        <li>Platserna är analytiska roller. Resultatet är åsikter att testa, inte ett beslut.</li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<!-- REPORT READER -->
+<div id="reportModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reportTitle" tabindex="-1">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h2 style="margin:0 0 4px" id="reportTitle"></h2>
+        <div id="reportMeta" class="muted" style="font-size:12px"></div>
+      </div>
+      <button id="reportClose">Stäng</button>
+    </div>
+    <pre id="reportBody" style="white-space:pre-wrap; word-break:break-word; background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:14px; font-size:13px; margin-top:14px; font-family:inherit"></pre>
+  </div>
+</div>
+
+<!-- TASK DETAIL -->
+<div id="detail" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="detailTitle" tabindex="-1">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h2 style="margin:0 0 4px" id="detailTitle">Uppdrag — steg för steg</h2>
+        <div id="detailGoal" class="muted"></div>
+      </div>
+      <button id="detailClose">Stäng</button>
+    </div>
+    <div id="detailTimeline" class="timeline"><span class="muted">Laddar…</span></div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<template id="project-settings-contract"><span data-setting="projekt.uppdrag_budget_sek"></span><span data-setting="projekt.uppdrag_per_dygn"></span><span data-setting="projekt.marknad_per_vecka"></span><span data-setting="projekt.repo"></span><span data-setting="projekt.vercel_team"></span><span data-setting="projekt.doman"></span><span data-setting="granskning.bygge"></span><span data-setting="granskning.projekt"></span><span data-setting="granskning.annan_leverantor"></span><span data-setting="bygge.max_rattningar"></span><span data-setting="projekt.max_underkanda"></span><span data-setting="stripe.livelage"></span><span data-setting="godkannande.vanta_s"></span><span data-setting="godkannande.giltig_timmar"></span><span data-setting="komponent.per_vecka"></span><span data-setting="komponent.uppdrag_budget_sek"></span><span data-setting="komponent.licenser"></span><span data-setting="komponent.max_kb"></span></template>
+<script type="module">/*@include js*/</script>
+</body>
+</html>

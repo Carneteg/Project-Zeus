@@ -1,0 +1,35 @@
+# Kommandobryggan
+
+Ägarens adminyta. Den publiceras av Vercel från main till
+`https://project-zeus-sites-admin.vercel.app` och ägs av Claude sedan
+2026-10-18.
+
+## Redigera aldrig `index.html` direkt
+
+`index.html` byggs från `src/` och `contracts/`:
+
+```
+node sites-admin/build.mjs          # bygger index.html
+node sites-admin/build.mjs --check  # CI: fel om index.html inte är aktuell
+```
+
+| Fil | Innehåll |
+|---|---|
+| `src/layout.html` | All markering och sidans `<head>`, med platshållare för stilar och skript |
+| `src/css/NN-*.css` | Ett stilblock per fil, i samma ordning och med samma `id` som förut |
+| `src/js/NN-*.js` | Modulskriptet, ett avsnitt per fil. Filerna sätts ihop i namnordning till **ett** modulskript och delar därför scope; ordningen spelar roll. |
+
+- **Scheman kommer från kontrakten.** Sidans inbäddade JSON-scheman skrivs
+  som `@contract("rpc/zeus_x.args.schema.json")`, och bygget fyller i
+  kontraktsfilen. Ändras ett kontrakt måste sidan byggas om, annars blir CI
+  rött. Kopiorna kan därför inte glida isär.
+- **Nytt avsnitt:** en ny fil i `src/js/` med ett nummer som ger rätt plats
+  i ordningen. Behåll avsnittsmarkörerna (`// ---------- Namn ----------`),
+  eftersom testerna läser avsnitten ur den byggda sidan.
+- **Tester:**
+  - `node sites-admin/test-keys.cjs`, som också kör `test-ideas.cjs` och
+    `test-outreach.cjs`;
+  - `node tests/test_dashboard.mjs sites-admin/index.html`;
+  - Python-kontraktstesterna i `tests/test_contracts.py`.
+- **Version:** höj `SITE_BUILD` i `src/js/14-navigation.js` och `version.json`
+  tillsammans vid varje publicerad ändring.

@@ -85,9 +85,17 @@ push.
 
     Alla är synkade från `contracts/`.
   - Statustexten skrivs till `projectDriftBackend`, inte `thinBackend`.
-- Nästa steg för gränssnittet, när Tobias vill: dela upp `index.html`
-  (441 KB) i moduler och generera de inbäddade schemana ur `contracts/` vid
-  bygget, så att de inte kan glida isär igen.
+- Kommandobryggan är uppdelad i källmoduler (2026-10-18):
+  - `sites-admin/src/` innehåller layout, 7 stilfiler och 15 skriptavsnitt;
+  - `node sites-admin/build.mjs` bygger `index.html`;
+  - alla 81 inbäddade scheman genereras ur `contracts/`;
+  - CI och `tests/test_contracts.py` kontrollerar att `index.html` är
+    aktuell.
+
+  Redigera aldrig `index.html` direkt; se `sites-admin/README.md`. Nästa
+  möjliga steg är att dela `layout.html` per vy och att ge skriptavsnitten
+  riktiga ES-modulgränser med export och import. Det görs bara om det
+  behövs.
 
 ### Till Tobias
 

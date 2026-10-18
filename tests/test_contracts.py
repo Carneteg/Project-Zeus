@@ -288,6 +288,17 @@ class SitesSidan(unittest.TestCase):
                 self.assertTrue(sent <= allowed, f"{name}: okända argument {sent - allowed}")
                 self.assertTrue(set(load(schema_rel)["required"]) <= sent, f"{name}: argument saknas")
 
+    def test_the_page_is_built_from_src_and_contracts(self):
+        """sites-admin/index.html byggs av build.mjs; de inbäddade schemana
+        kommer från contracts/ och kan inte glida isär (2026-10-18)."""
+        import shutil
+        import subprocess
+        if not shutil.which("node"):
+            self.skipTest("node saknas")
+        r = subprocess.run(["node", str(REPO / "sites-admin" / "build.mjs"), "--check"],
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
     def test_only_contracted_edge_functions(self):
         for name in set(re.findall(r"""functions\.invoke\(\s*["'`]([a-z0-9_-]+)["'`]""", self.html)) | \
                 set(re.findall(r'/functions/v1/([a-z0-9_-]+)', self.html)):
