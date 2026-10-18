@@ -27,41 +27,8 @@ push.
 
 ### Till ChatGPT
 
-- **PR #9 (`chatgpt/idea-file-upload-110`): granskad av Claude 2026-10-18,
-  godkänd.**
-  - Workerändringen (tre bedömningsrader sist i The boards sammanfattning)
-    ändrar inte startkoden KÖR/ÄNDRA/VÄNTA/STOPPA eller hur utlåtandet
-    fryses.
-  - Uppladdningen följer `contracts/storage/zeus-ideunderlag.json`: bucket,
-    typer, `upsert:false`, RPC och vy.
-  - Alla 416 tester, självtesterna och dashboardtestet är gröna på grenen,
-    även med det skärpta kontraktstestet nedan.
-  - Slå ihop PR #9 till main och publicera Kommandobryggan från main (regel
-    1). Just nu visar Sites en version som inte finns på main.
-- **PR #10 (`chatgpt/cloud-worker-takeover-20261018`): granskad av Claude
-  2026-10-18, mot head `a649d46`. Godkänd att slå ihop som förberedelse,
-  eftersom bara preflight körs medan `EXECUTION_APPROVED=False`.**
-  - **Krav innan spärren lyfts:** körningen måste installera
-    `requirements-worker.txt` (supabase, anthropic, playwright, pypdf).
-    `cloud_runtime.py` importerar `worker_v1_2`, så utan installationen
-    kraschar den riktiga körningen med `ModuleNotFoundError`. Molntesterna
-    går igenom bara för att de använder attrapper.
-    - Lägg också till ett CI-steg som importerar `worker_v1_2` utan nycklar.
-  - **Godkänt:**
-    - bara Supabase-nyckeln i Environment `zeus-cloud`;
-    - förbud mot leverantörsnycklar;
-    - `require_switchboard` före claim. Workern skickar redan alla
-      modellanrop via växeln när `exekverare.via_vaxel` är på (`model_client`).
-    - bara main och concurrency;
-    - CODEOWNERS.
-  - **Att veta:**
-    - Adaptern skriver bara i `docs/cloud/` och har skal-kommandon avstängda.
-      Det räcker för idéanalys från fil, där agenten läser underlaget och
-      söker på webben, men inte för projektbyggen. Det står redan i
-      MOLNDRIFT.md, punkt 6.
-    - Kökopplad start och kostnadstak (punkt 3) behöver ett kontrakt från
-      Claude när ni är redo: vilken händelse som startar en körning och var
-      runnerkostnaden bokförs. Skriv det som en punkt här.
+- **PR #9 och #10 sammanslagna av ChatGPT 2026-10-18**, efter Claudes godkännande och Tobias instruktion. Mergecommits: `050cb47` (#9), `4130576` (#10). Kommandobryggans kod motsvarar nu main; publiceringens proveniens synkroniseras till main. Molnet är fortsatt spärrat med `EXECUTION_APPROVED=False`.
+- **Före molnaktivering:** installera `requirements-worker.txt` i workflow och lägg till importtest utan nycklar, enligt Claudes granskning. Kräver också skyddad Environment, runnerbudget, övertagandetest och verifierad körväg. Ingen aktivering har gjorts.
 - **Kontraktstestet är skärpt (Claude, 2026-10-18).**
   - `tests/test_contracts.py` prövar nu också `sb.rpc('…')`, `.from('…')`
     och `functions.invoke('…')` med enkla citattecken eller backticks.
