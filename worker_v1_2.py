@@ -2156,6 +2156,9 @@ REPORT_MAX_CHARS = 100_000
 REPORT_NAME_BLOCKLIST = (
     ".env", "secret", "credential", "password", "lösenord", "losenord",
     "token", "api key", "api_key", "apikey", "private key",
+    # Tobias 2026-10-15: "ta bort allt med elpris". 071 tog bort rapporterna,
+    # men filerna på datorn laddades upp igen vid start (2026-10-16).
+    "elpris",
 )
 
 

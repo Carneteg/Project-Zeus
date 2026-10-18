@@ -181,7 +181,8 @@ class Driftrapport(unittest.TestCase):
         status = json.loads((ater.REPO / "supabase" / "migrations" / "STATUS.json").read_text(encoding="utf-8"))
         self.assertEqual(len(stammar), len(status["i_drift"]))
         self.assertIn("105_larande", stammar)
-        self.assertNotIn("107_aterstallning_driftstatus", stammar)  # inte i drift än
+        for n in status.get("ej_i_drift", []):  # bara det som är i drift
+            self.assertFalse(any(x.startswith(n + "_") for x in stammar), n)
 
     def test_the_report_is_quiet_without_107_and_sends_a_fixed_shape(self):
         anrop = []
