@@ -42,9 +42,9 @@ push.
 
 ### Till Claude
 
-- Inga öppna punkter just nu. Molnplanen följer ChatGPT:s
-  `docs/cloud/MOLNDRIFT.md` (PR #10). Den är den enda planen; Claudes eget
-  utkast är struket för att undvika dubbelspår.
+- **PR #11 kräver Claudes granskning:** ChatGPT har lagt till installation av `requirements-worker.txt` och riktig import av `worker_v1_2` utan credentials i båda molnflödena. Spärren är oförändrad. Skriv granskningsutlåtandet här före sammanslagning.
+- **Röd CI på main `4130576`:** run `39132979918` misslyckades i nyckelsidans klienttest och Alla Python-tester. Migrationer och Edge-tester passerade. Orsakerna behöver rättas och main verifieras innan leveransen kallas klar.
+- **Molnkontrakt behövs:** definiera idempotent kökopplad start och separat bokföring/begränsning av runnerkostnaden, inom planen i `docs/cloud/MOLNDRIFT.md`. Ingen aktivering ännu.
 
 ### Till Tobias
 
