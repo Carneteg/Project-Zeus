@@ -305,6 +305,7 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
     <div id="approvals"><span class="muted">Inga.</span></div>
   </div></div></section><section class="card"><h2>Beställning till leverans</h2><div id="overviewGates">Hämtar leveransstatus…</div><p class="muted">Intäkter följs separat under Projekt. Saknad status visas som okänd.</p></section><section class="card"><h2>Senaste resultat</h2><div id="overviewResults">Hämtar avslutade uppdrag…</div></section><details class="card"><summary>Nästa schemalagda körning</summary><div id="overviewNext">Hämtar aktiva scheman…</div></details><details class="card" id="timeLog"><summary>Logga din tid</summary><h2>Din tid</h2><p class="muted">Logga minuter för att följa målet högst fem timmar i veckan.</p><form id="timeLogForm" class="time-form"><label>Minuter<input id="timeMinutes" type="number" min="1" max="1440" step="1" required></label><label>Vad gjorde du?<input id="timeNote" type="text" maxlength="500" placeholder="Till exempel beslut eller uppföljning"></label><button id="timeSave" type="submit">Logga tid</button></form><p id="timeMessage" role="status" aria-live="polite"></p><details><summary>Senaste tidsloggen</summary><button id="timeVerify" type="button">Uppdatera tidsloggen</button><div id="timeEntries"></div></details></details></section><section id="view-ideas" class="app-view" data-view="ideas" hidden><section id="ideaOwnForm" class="idea-panel" aria-label="Egen idé från fil"><h2>Ladda upp en egen idé</h2>
 <p class="muted">Lämna ett underlag så fyller Zeus idékortet och låter skills, Domaren och The board granska det.</p>
+<p class="idea-assessment-note" role="status">Filanalysen flyttas till molnet. Nya uppladdningar är pausade tills molnexekveraren har testats, så att du inte får fler misslyckade och debiterade försök. Dina tidigare filer ligger kvar privat.</p>
 <form id="ideaUpload" class="delivery-form">
   <fieldset><legend>Underlag</legend>
     <label><input type="radio" name="source" value="file" checked> Välj fil</label>
@@ -313,7 +314,7 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
   <label id="ideaFileField">Fil (.txt, .md, .pdf eller .docx, högst 10 MB)<input id="ideaFile" type="file" accept=".txt,.md,.pdf,.docx" required></label>
   <label id="ideaTextField" hidden>Idétext<textarea id="ideaText" rows="7" placeholder="Beskriv din idé och eventuella källor."></textarea></label>
   <label>Anteckning till analysen (valfri, högst 500 tecken)<textarea id="ideaNote" maxlength="500" rows="2"></textarea></label>
-  <button id="ideaUploadSend" type="submit" disabled>Ladda upp och analysera</button>
+  <button id="ideaUploadSend" type="submit" disabled>Filanalys pausad</button>
   <p id="ideaUploadMessage" role="status" aria-live="polite"></p>
 </form>
 <details id="ideaManual"><summary>Fyll i själv</summary><form id="ideaCreate" class="delivery-form"><label>Titel<input name="titel" minlength="3" maxlength="200" required></label><label>Problem<textarea name="problem" minlength="3" maxlength="2000" rows="2" required></textarea></label><label>Målgrupp<textarea name="malgrupp" minlength="3" maxlength="2000" rows="2" required></textarea></label><label>Intäktsmodell<textarea name="intaktsmodell" minlength="3" maxlength="2000" rows="2" required></textarea></label><fieldset><legend>Belagd efterfrågan</legend><label>Belägg<input name="belagg" minlength="3" maxlength="2000" required></label><label>Källa<input name="kalla" maxlength="300" required></label><label>URL<input name="url" type="url" maxlength="2000" required></label></fieldset><label>Konkurrenter<textarea name="konkurrenter" minlength="3" maxlength="2000" rows="2" required></textarea></label><label>Kostnad<textarea name="kostnad" minlength="3" maxlength="2000" rows="2" required></textarea></label><label>Risker<textarea name="risker" minlength="3" maxlength="2000" rows="2" required></textarea></label><label>Stoppvillkor<textarea name="stoppvillkor" minlength="3" maxlength="2000" rows="2" required></textarea></label><button id="ideaSubmit" type="submit" disabled>Spara</button></form></details><section class="idea-upload-history" aria-label="Status för dina underlag"><div class="row" style="justify-content:space-between"><h3>Efter uppladdningen</h3><button id="ideaUploadRefresh" type="button">Uppdatera status</button></div><p class="muted">Här ser du när Zeus tar emot, analyserar och skapar en idé. Statusen uppdateras automatiskt medan du är här. Filen och anteckningen visas inte på sidan.</p><div id="ideaUploadList" aria-live="polite"><p class="muted">Hämtar underlagens status…</p></div></section></section><p id="ideaBackend" role="status">–</p><p id="ideaMessage" role="status" aria-live="polite"></p><div class="idea-columns"><section aria-label="Idélista"><div class="row" style="justify-content:space-between"><h2>Idéer</h2><button id="ideaOwn" type="button">Ladda upp idéfil</button></div><div id="ideaList"></div><details id="ideaHistory" hidden><summary>Tidigare beslut (<span id="ideaHistoryCount">0</span>)</summary><div id="ideaHistoryList"></div></details><button id="ideaRefresh">Uppdatera idélistan</button></section><section aria-label="Vald idé"><div id="ideaDetail"></div></section></div></section><section id="view-archive" class="app-view" data-view="archive" hidden><section class="card archive-head"><div class="row" style="justify-content:space-between"><div><h2>Arkiv</h2><p class="muted">Avslagna idéer och stoppade uppdrag finns kvar här med historik och registrerade kostnader.</p></div><button id="archiveRefresh" type="button">Uppdatera arkivet</button></div><p id="archiveMessage" role="status" aria-live="polite">Hämtar arkivet…</p></section><section class="card"><h2>Avslagna idéer <span id="archiveIdeaCount" class="muted"></span></h2><div id="archiveIdeas"></div></section><section class="card"><h2>Stoppade beställningar <span id="archiveOrderCount" class="muted"></span></h2><div id="archiveOrders"></div></section><section class="card"><h2>Avbrutna körningar <span id="archiveTaskCount" class="muted"></span></h2><div id="archiveTasks"></div></section></section><section id="view-tasks" class="app-view" data-view="tasks" hidden><div class="card" id="card-command">
@@ -1590,6 +1591,7 @@ const IDEA_SCHEMAS={"row":{"$schema":"https://json-schema.org/draft/2020-12/sche
 const IDEA_UPLOAD_BUCKET='zeus-ideunderlag', IDEA_UPLOAD_MAX=10485760;
 const IDEA_UPLOAD_TYPES={txt:'text/plain',md:'text/markdown',pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
 const IDEA_UPLOAD_STATES={analyseras:'Analyseras',ide_skapad:'Idé skapad',ofullstandigt:'Ofullständigt',misslyckad:'Misslyckad',utan_ide:'Ingen idé skapad'};
+const IDEA_UPLOAD_CLOUD_READY=false; // Flip only after a verified cloud takeover.
 let ideaUploadBusy=false,ideaUploadUncertain=false,ideaUploadGeneration=0,ideaUploadRows=[];
 const IDEA_UPLOAD_TASK_PREFIX='[TEXTLÄGE] [IDÉUNDERLAG] ';
 function ideaUploadReset(){++ideaUploadGeneration;ideaUploadBusy=false;ideaUploadUncertain=false;ideaUploadRows=[];ideaUploadCheckedAt=0;$('ideaUpload').reset();$('ideaFileField').hidden=false;$('ideaTextField').hidden=true;$('ideaText').required=false;$('ideaFile').required=true;$('ideaUploadSend').disabled=true;$('ideaUploadMessage').textContent='';$('ideaUploadList').textContent='';}
@@ -1606,7 +1608,7 @@ function ideaUploadExplanation(x){
  if(x.lage==='analyseras')return x.uppdrag_status==='pending'?'Mottaget. Zeus har köat uppdraget och väntar på att workern hämtar filen. Du behöver inte skicka den igen.':(['claimed','running'].includes(x.uppdrag_status)?'Zeus arbetar med analysen. När ett idékort har skapats granskar skills och Domaren det i ronder, sedan ger The board sin bedömning inför ditt beslut.':'Analysen är ännu inte färdig. Nästa steg är att Zeus läser underlaget och skapar ett idékort.');
  if(x.lage==='ide_skapad')return 'Idékortet är skapat. Öppna idén för att följa skills, ronder, Domaren och The board innan du tar beslut.';
  if(x.lage==='ofullstandigt')return 'Zeus behöver mer information. Komplettera underlaget och ladda upp en ny fil.'+(x.saknas?.length?' Saknas: '+x.saknas.join(', '):'');
- if(x.lage==='misslyckad'&&x.failureKind==='max_steps')return 'Analysagenten nådde gränsen 32 steg utan att skapa en idé. Filen är mottagen, men ingen analys blev klar. Kontrollera att workern har uppdaterats till versionen med stöd för idéunderlag innan du försöker igen. Ladda inte upp samma fil en gång till nu.';
+ if(x.lage==='misslyckad'&&x.failureKind==='max_steps')return 'Analysagenten nådde gränsen 32 steg utan att skapa en idé. Filen är mottagen, men ingen analys blev klar. Den äldre PC-workern saknade filstöd. Filanalysen flyttas till molnet; ladda inte upp samma fil igen.';
  if(x.lage==='misslyckad'&&x.failureKind==='file_read')return 'Workern kunde inte läsa filen. Öppna Uppdrag för den exakta orsaken och kontrollera filformatet innan du försöker igen.';
  if(x.lage==='misslyckad')return 'Analysuppdraget misslyckades. Filen är mottagen men ingen idé skapades. Öppna Uppdrag eller felkön för orsaken; ladda inte upp samma fil igen innan felet är utrett.';
  return 'Analysen skapade ingen idé. Granska underlaget och ladda upp en tydligare beskrivning om du vill försöka igen.';
@@ -1645,7 +1647,7 @@ $('ideaUpload').addEventListener('change',e=>{if(e.target.name==='source')ideaUp
 $('ideaUploadList').addEventListener('click',async e=>{const id=e.target.closest('[data-upload-idea]')?.dataset.uploadIdea;if(!id)return;await loadIdeas(false,true);if(!ideaRows.some(x=>x.ide_id===id)){$('ideaUploadMessage').textContent='Idén finns ännu inte i listan. Uppdatera om en stund.';return;}ideaSelected=id;renderIdeas(true);$('ideaDetail').scrollIntoView({block:'start',behavior:'smooth'});});
 $('ideaUploadRefresh').onclick=()=>{loadIdeaUploads();loadIdeas(false,true);};
 $('ideaUpload').onsubmit=async e=>{
- e.preventDefault();if(ideaUploadBusy||ideaUploadUncertain||!ideaReady)return;
+ e.preventDefault();if(!IDEA_UPLOAD_CLOUD_READY||ideaUploadBusy||ideaUploadUncertain||!ideaReady)return;
  const generation=ideaUploadGeneration,mode=$('ideaUpload').elements.source.value,note=$('ideaNote').value.trim();
  if(note.length>500){$('ideaUploadMessage').textContent='Anteckningen får vara högst 500 tecken.';return;}
  let file,filename;
@@ -1669,7 +1671,7 @@ $('ideaUpload').onsubmit=async e=>{
   if(sent.error||!sent.data||!/^[0-9a-f-]{36}$/.test(sent.data.underlag_id)||!/^[0-9a-f-]{36}$/.test(sent.data.task_id)||sent.data.status!=='vantar')throw new Error('unconfirmed');
   $('ideaUploadMessage').textContent='Underlaget är mottaget. Zeus hämtar det från kön, analyserar och skapar ett idékort. Följ varje steg under Efter uppladdningen.';$('ideaUpload').reset();ideaUploadMode();await loadIdeaUploads();
  }catch{if(generation===ideaUploadGeneration){ideaUploadUncertain=true;$('ideaUploadMessage').textContent='Svaret kunde inte bekräftas. Filen kan vara uppladdad och uppdraget kan ha skapats. Uppdatera status innan ett nytt försök. Ingen automatisk omsändning. Sökväg: '+path;}}
- finally{if(generation===ideaUploadGeneration){ideaUploadBusy=false;$('ideaUploadSend').disabled=!ideaReady||ideaUploadUncertain;}}
+ finally{if(generation===ideaUploadGeneration){ideaUploadBusy=false;$('ideaUploadSend').disabled=!IDEA_UPLOAD_CLOUD_READY||!ideaReady||ideaUploadUncertain;}}
 };
 // ---------- Ideas v2: owner decisions ----------
 let ideaRows=[],ideaReady=false,ideaLoading=false,ideaBusy=false,ideaUncertain=false,ideaEditing=false,ideaGeneration=0;
@@ -1754,7 +1756,7 @@ async function loadIdeas(manual=false,force=false){
   if(new Set(rows.map(x=>x.ide_id)).size!==rows.length)throw new Error('changed');
   ideaRows=rows;ideaReady=true;ideaLastRead=Date.now();renderIdeaAttention();
   if(manual){ideaEditing=false;if(ideaUncertain&&confirm('Listan är nu hämtad. Har du kontrollerat om den tidigare åtgärden redan genomförts? Gör inget nytt försök om statusen fortfarande är oklar.'))ideaUncertain=false;}
-  $('ideaUploadSend').disabled=ideaUploadBusy||ideaUploadUncertain;loadIdeaUploads();$('ideaBackend').textContent=rows.filter(x=>x.status==='vantar_godkannande').length+' idé(er) väntar på ditt beslut. Idéer som analyseras kan avslås direkt. Skills, Domaren och sist The board bedömer varje idé.';
+  $('ideaUploadSend').disabled=!IDEA_UPLOAD_CLOUD_READY||ideaUploadBusy||ideaUploadUncertain;loadIdeaUploads();$('ideaBackend').textContent=rows.filter(x=>x.status==='vantar_godkannande').length+' idé(er) väntar på ditt beslut. Idéer som analyseras kan avslås direkt. Skills, Domaren och sist The board bedömer varje idé.';
   renderIdeas(manual);return true;
  }catch{if(generation===ideaGeneration){ideaReady=false;renderIdeaAttention();$('ideaBackend').textContent='Idéflödet kunde inte hämtas. Migration 073/074 kan saknas i drift, eller anslutningen är bruten. Inga beslut kan skickas.';renderIdeas(manual);}return false;}
  finally{if(generation===ideaGeneration)ideaLoading=false;}
@@ -3209,7 +3211,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-18-upload-diagnostic-v1";
+const SITE_BUILD = "2026-10-18-cloud-transition-v1";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
