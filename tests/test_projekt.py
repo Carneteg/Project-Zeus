@@ -49,6 +49,10 @@ class Repo(unittest.TestCase):
         root = Path(self.tmp.name)
         self.origin = root / "origin.git"
         git("init", "-q", "--bare", "-b", "main", str(self.origin), cwd=root)
+        # Ingen bakgrunds-gc i origin efter push: den kan skriva i mappen medan testet städar.
+        git("config", "receive.autogc", "false", cwd=self.origin)
+        git("config", "gc.auto", "0", cwd=self.origin)
+        git("config", "maintenance.auto", "false", cwd=self.origin)
         seed = root / "seed"
         git("clone", "-q", str(self.origin), str(seed), cwd=root)
         (seed / "annat").mkdir()

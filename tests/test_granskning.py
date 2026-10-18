@@ -168,6 +168,10 @@ class GitRepo(unittest.TestCase):
         t = Path(self.tmp.name).resolve()
         self.origin = t / "origin.git"
         git(t, "init", "-q", "--bare", "-b", "main", str(self.origin))
+        # Ingen bakgrunds-gc i origin efter push: den kan skriva i mappen medan testet städar.
+        git(self.origin, "config", "receive.autogc", "false")
+        git(self.origin, "config", "gc.auto", "0")
+        git(self.origin, "config", "maintenance.auto", "false")
         self.repo = t / "project-zeus"
         git(t, "clone", "-q", str(self.origin), str(self.repo))
         git(self.repo, "checkout", "-q", "-B", "main")
