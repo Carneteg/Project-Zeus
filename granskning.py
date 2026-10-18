@@ -30,7 +30,7 @@ Granska i den här ordningen:
 2. Kriterier: om underlaget har acceptanskriterier som ägaren låste före bygget är det kriterierna. Ta med vart och ett ordagrant i svaret och bedöm det för sig, uppfyllt eller inte, med belägg ur diffen eller testresultatet. Ett låst kriterium som inte går att bedöma ur diffen räknas som inte uppfyllt. Saknas låsta kriterier: ta fram kriterierna ur den godkända omfattningen och bedöm dem på samma sätt.
 3. Säkerhet: buggar, kantfall, felvägar, säkerhetsbrister (injektion, behörighet, nycklar i koden), risk för dataförlust.
 4. Omfattning: ändringar som inte hör till uppdraget, avvikelser och delar som saknas.
-5. Verifiering: räcker testerna för ändringens risk? Ett test som hoppas över eller väntas misslyckas (skip, skipIf, skipUnless, skipTest, expectedFailure, test.fixme, test.skip) och som ändringen lägger till är alltid ett blockerande fynd, om inte den godkända omfattningen uttryckligen kräver det. Ett rött test ska rättas, aldrig hoppas över.
+5. Verifiering: räcker testerna för ändringens risk? Om underlaget visar mutanter som överlevde finns ändrade rader som inget test prövar; bedöm om det är en verklig lucka. Ett test som hoppas över eller väntas misslyckas (skip, skipIf, skipUnless, skipTest, expectedFailure, test.fixme, test.skip) och som ändringen lägger till är alltid ett blockerande fynd, om inte den godkända omfattningen uttryckligen kräver det. Ett rött test ska rättas, aldrig hoppas över.
 6. Kvalitet: läsbarhet, namn och repots konventioner. Bara råd, om det inte är allvarligt.
 
 Utlåtanden:
@@ -68,6 +68,9 @@ def underlag(mal, tester, filer, diff, avkortad, typ="bygge", lasta=None):
     else:
         test_rad = (f"{'gröna' if tester.get('ok') else 'röda'}, {tester.get('antal', 0)} tester, "
                     f"{tester.get('misslyckade', 0)} fel ({tester.get('kommando', '?')})")
+        if isinstance(tester.get("mutationer"), dict):
+            # 119: mutanter som överlevde visar rader som testerna inte prövar.
+            test_rad += "\n" + _mutation_text(tester["mutationer"])
     return ("=== DATA ===\n"
             f"Typ: {typ}\n\n"
             f"Uppdraget och den godkända omfattningen:\n{str(mal or '')[:8000]}\n\n"
@@ -89,6 +92,41 @@ def _lasta_text(lasta):
             + (f"Designreferens: {ref[:2000]} (bilden visas inte för dig; bedöm bara det som syns i diffen)\n"
                if ref else "")
             + "\n")
+
+
+def _mutation_text(mut):
+    if mut.get("fel"):
+        return f"Mutationstest: kunde inte göras ({str(mut['fel'])[:300]})"
+    if not mut.get("korda"):
+        return "Mutationstest: inga mutanter körda"
+    rad = f"Mutationstest: {mut.get('dodade', 0)} av {mut['korda']} mutanter fick testerna att gå sönder"
+    over = [m for m in (mut.get("overlevande") or [])[:MAX_FYND] if isinstance(m, dict)]
+    if over:
+        rad += ("; överlevde (testerna prövar inte de här raderna):\n"
+                + "\n".join(f"- {str(m.get('fil'))[:200]}:{m.get('rad')} {str(m.get('beskrivning'))[:200]}" for m in over))
+    return rad
+
+
+def bind_mutationer(utl, tester):
+    """119: med bygg.mutation_krav = blockera kan en överlevande mutant (eller
+    ett mutationstest som inte gick att göra) inte bli godkann, oavsett svaret."""
+    mut = (tester or {}).get("mutationer")
+    if not isinstance(mut, dict) or mut.get("krav") != "blockera":
+        return utl
+    over = [m for m in (mut.get("overlevande") or []) if isinstance(m, dict)]
+    fynd = [f"Mutant överlevde, testerna prövar inte {str(m.get('fil'))[:200]}:{m.get('rad')} "
+            f"({str(m.get('beskrivning'))[:200]})" for m in over]
+    if mut.get("fel"):
+        fynd.append(f"Mutationstestet kunde inte göras: {str(mut['fel'])[:300]}")
+    if not fynd:
+        return utl
+    ut = dict(utl)
+    ut["blockerande"] = (fynd + [f for f in utl["blockerande"] if f not in fynd])[:MAX_FYND]
+    if ut["utlatande"] == "godkann":
+        ut["utlatande"] = "andra"
+        ut["sammanfattning"] = ("Underkänt av Zeus: en eller flera mutanter överlevde testerna (bygg.mutation_krav = blockera). "
+                                + ut["sammanfattning"])[:2000]
+    return ut
 
 
 def _norm(t):
@@ -166,7 +204,7 @@ def tolka(text):
 def granska(modell, mal, tester, filer, diff, avkortad, typ="bygge", lasta=None):
     """Ett anrop till granskaren (en VaxelClient med klassen granska). Ett
     svar som inte går att tolka får ett nytt försök, en gång. Låsta
-    acceptanskriterier (118) prövas i koden efter svaret."""
+    acceptanskriterier (118) och mutationstestet (119) prövas i koden efter svaret."""
     meddelanden = [{"role": "user", "content": underlag(mal, tester, filer, diff, avkortad, typ, lasta)}]
     fel = None
     for _ in range(2):
@@ -174,7 +212,7 @@ def granska(modell, mal, tester, filer, diff, avkortad, typ="bygge", lasta=None)
         text = "".join(getattr(b, "text", "") or "" for b in (svar.content or [])
                        if getattr(b, "type", "") == "text")
         try:
-            return bind_lasta(tolka(text), lasta)
+            return bind_mutationer(bind_lasta(tolka(text), lasta), tester)
         except ValueError as e:
             fel = e
             meddelanden = meddelanden + [{"role": "assistant", "content": text or "(tomt)"},

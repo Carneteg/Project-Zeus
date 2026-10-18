@@ -20,8 +20,10 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
+import mutation
 import sokvagar
 from safety_v2 import minimal_miljo
 
@@ -205,7 +207,7 @@ class Leverans:
 
         return policy
 
-    def run_tests(self):
+    def run_tests(self, timeout=TEST_TIMEOUT_S):
         command = [self._python, *TEST_COMMAND]
         shown = "python " + " ".join(TEST_COMMAND)
         try:
@@ -214,12 +216,13 @@ class Leverans:
             # inherit it (it changed check_code_update's path, 2026-10-15).
             # The suite is the build's own (generated) code: it never sees the worker's keys.
             env = minimal_miljo(self.env)
+            borjan = time.monotonic()
             res = self._run(command, cwd=str(self.dir), env=env,
                             capture_output=True,
-                            text=True, encoding="utf-8", errors="replace", timeout=TEST_TIMEOUT_S)
+                            text=True, encoding="utf-8", errors="replace", timeout=timeout)
         except subprocess.TimeoutExpired:
             return {"ok": False, "kommando": shown, "antal": 0, "misslyckade": 0,
-                    "fel": f"tidsgränsen {TEST_TIMEOUT_S} s"}
+                    "fel": f"tidsgränsen {int(timeout)} s"}
         output = (res.stdout or "") + "\n" + (res.stderr or "")
         ran, failed = parse_unittest(output)
         hoppade, forvantade, ovantade = parse_hoppade(output)
@@ -229,7 +232,8 @@ class Leverans:
         # refused by nya_hoppningar() on the build's diff (ADR-002).
         ok = res.returncode == 0 and ran - hoppade > 0 and ovantade == 0
         result = {"ok": ok, "kommando": shown, "antal": ran, "misslyckade": failed,
-                  "hoppade": hoppade, "forvantade_fel": forvantade}
+                  "hoppade": hoppade, "forvantade_fel": forvantade,
+                  "sekunder": round(time.monotonic() - borjan, 1)}
         if hoppade:
             result["hoppade_tester"] = parse_skipped(output)
         if not ok:
@@ -276,6 +280,25 @@ class Leverans:
                     hits.append(f"{fil}:{rad}: {line[1:].strip()[:120]}")
                 rad += 1
         return hits[:limit]
+
+    def mutationstest(self, sha, antal, testtid_s=None):
+        """119: högst antal mutanter på byggets ändrade rader (mutation.py),
+        med samma testkommando. Arbetskopian återställs efter varje mutant."""
+        start = self.git("merge-base", self.main or self.base, sha)
+        diff = self.git("diff", "--no-color", "--no-ext-diff", "-U0", start, sha)
+
+        def ren():
+            try:
+                return self._run(["git", "diff", "--quiet", "HEAD"], cwd=str(self.dir), env=self.env,
+                                 capture_output=True, timeout=GIT_TIMEOUT_S).returncode == 0
+            except Exception:
+                return False
+
+        def aterstall(fil):
+            self.git("checkout", "--", fil)
+
+        return mutation.kor(self.dir, diff, lambda timeout: self.run_tests(timeout=timeout), ren, aterstall,
+                            antal, testtid_s)
 
     def push(self):
         """Only this task's own branch; the refspec never names main."""

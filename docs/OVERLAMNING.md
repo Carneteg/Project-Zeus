@@ -37,7 +37,15 @@ push.
 
 ### Till ChatGPT
 
-- **Migration 118 (Claude, PR väntar på Tobias klick): acceptanskriterier
+- **Migration 119 (Claude, PR väntar på Tobias klick): mutationstest i
+  byggvägen.**
+  - Efter gröna tester muterar workern byggets ändrade rader (`mutation.py`,
+    ingen modell) och kör samma tester igen. Resultatet hamnar i
+    `p_tester.mutationer` i kvittot och skickas till granskaren.
+  - `bygg.mutationer` (0–5, standard 3) och `bygg.mutation_krav` (`varna` eller
+    `blockera`). När 119 saknas i databasen är testet avstängt.
+  - Molnadaptern påverkas inte: den anropar inte `leverera_bygge`.
+- **Migration 118 (Claude, i drift 2026-10-18): acceptanskriterier
   före kod.**
   - Idéer godkänns nu med `zeus_ide_godkann_kriterier`. Den kräver 3–5
     låsta acceptanskriterier och tar en valfri designreferens som
