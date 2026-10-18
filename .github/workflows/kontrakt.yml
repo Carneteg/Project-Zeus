@@ -96,6 +96,10 @@ jobs:
         run: deno check supabase/functions/publicera/index.ts supabase/functions/stripe/index.ts supabase/functions/stripe-webhook/index.ts
       - name: Deno-tester projekt och försäljning (081/083)
         run: deno test --allow-read supabase/functions/publicera/
+      - name: Typkontroll och tester för Jevs ägarstyrda prov
+        run: |
+          deno check supabase/functions/jev-prova/index.ts
+          deno test supabase/functions/jev-prova/trial.test.mjs
       - name: Typkontroll besöksräknaren (091)
         run: deno check supabase/functions/besok/index.ts
       - name: Deno-tester besöksräknaren (091)
