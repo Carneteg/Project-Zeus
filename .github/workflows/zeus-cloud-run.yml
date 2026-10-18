@@ -24,6 +24,14 @@ jobs:
       - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
         with:
           python-version: '3.12'
+      - name: Install worker runtime dependencies
+        run: python -m pip install -r requirements-worker.txt
+      - name: Import real worker without credentials
+        env:
+          SUPABASE_URL: ''
+          SUPABASE_SERVICE_ROLE_KEY: ''
+          ANTHROPIC_API_KEY: ''
+        run: python -c "import worker_v1_2"
       - run: python -m unittest discover -s cloud -v
       - run: python cloud_runtime.py --preflight
       - name: Run one task only after review gate is lifted
