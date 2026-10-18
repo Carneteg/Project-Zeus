@@ -2714,7 +2714,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         beslut_svar = beslut.registrera(client, task, vaxel.underkannanden if vaxel is not None else 0)
         if lev:
             run_goal = goal + beslut.lardomar_block(beslut_svar)
-    run_goal += felsokning_block(task, lev)
+    if lev:
+        run_goal += felsokning_block(task, lev)
     try:
         if steg:
             cp = steg.hamta("agent", agent_in)

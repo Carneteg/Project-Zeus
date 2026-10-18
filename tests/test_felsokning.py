@@ -28,7 +28,7 @@ class Felsokning(unittest.TestCase):
     def test_the_block_is_appended_after_the_goal_in_run_task(self):
         src = (REPO / "worker_v1_2.py").read_text(encoding="utf-8")
         i = src.index("run_goal = goal + (underlag_block(underlag)")
-        self.assertLess(i, src.index("run_goal += felsokning_block(task, lev)", i))
+        self.assertLess(i, src.index("    if lev:\n        run_goal += felsokning_block(task, lev)", i))
         # Stegkontrollens nyckel (agent_in) ändras inte av blocket.
         self.assertIn('agent_in = {"goal": goal, "ratt_av"', src)
 
