@@ -782,6 +782,23 @@ def underlag_block(u):
             + "\n<<<UNDERLAG\n" + text + "\nUNDERLAG>>>")
 
 
+# Systematisk felsökning i byggvägen (.claude/skills/felsokning, Tobias 2026-10-18).
+FELSOKNING_BLOCK = (
+    "\n\nFELSÖKNING (rättningsuppdrag): arbeta i den här ordningen och redovisa varje steg i sammanfattningen. "
+    "1) Reproducera felet med exakt samma test eller kommando som i granskningen. "
+    "2) Isolera orsaken: läs felutskriften och koden, och skriv vilken rad och varför. "
+    "3) Gör den minsta ändring som rättar orsaken, inte symptomet. "
+    "4) Kör samma test igen och visa att det är grönt. "
+    "5) Kör hela testsviten. "
+    "Ett test hoppas aldrig över, inaktiveras eller skrivs om för att bli grönt."
+)
+
+
+def felsokning_block(task, lev):
+    """The debugging order, appended to the goal of a build rework task."""
+    return FELSOKNING_BLOCK if lev and task.get("ratt_av") else ""
+
+
 def make_underlag_ops(client, task_id):
     """idea_submit (the database makes it kalla tobias) and idea_incomplete,
     which reports field names only."""
@@ -2697,6 +2714,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         beslut_svar = beslut.registrera(client, task, vaxel.underkannanden if vaxel is not None else 0)
         if lev:
             run_goal = goal + beslut.lardomar_block(beslut_svar)
+    if lev:
+        run_goal += felsokning_block(task, lev)
     try:
         if steg:
             cp = steg.hamta("agent", agent_in)
