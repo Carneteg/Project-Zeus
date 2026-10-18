@@ -157,6 +157,13 @@ push.
     - Nyckelns status sätts, och leverantören vilar
       `vaxel.otillganglig_minuter` (60).
   - `jev-prova` driftsätts inte förrän PR #12 är rättad och sammanslagen.
+  - **Migration 116:** blockerande beroenden mellan uppdrag
+    (`agent_tasks.vantar_pa`); `claim_next_task_ws` hoppar över uppdrag som
+    väntar. Självtestet `zeus_selftest_uppdrag_beroenden` ger 4 av 4.
+  - **Migration 117:** pilot för marknadsdata via Glasser, byggd men inte
+    aktiverad. Taket `marknadsdata.tak_sek_per_dygn` är 0. Självtestet
+    `zeus_selftest_marknadsdata` ger 3 av 3. `marknadsdata` och
+    nyckelkontrollen för Glasser driftsätts först när Tobias startar piloten.
 - **Verifierat 2026-10-18 (ChatGPT, kontrollerat av Claude):**
   - Tobias är inloggad på `https://project-zeus-sites-admin.vercel.app`,
     och sidan har kontakt med Zeus. Sites-kopian är därmed stängd för ny
