@@ -92,6 +92,7 @@ import desktop_agent_v1_2 as agent
 import granskning
 import komponent
 import leverans
+import mutation
 import projekt
 import rokprov
 import scb
@@ -1056,6 +1057,8 @@ def leverera_bygge(client, task_id, lev, granskare=None, steg=None):
         tester = {**tester, "ok": False, "nya_hoppningar": nya,
                   "fel": f"bygget lade till {len(nya)} rader som hoppar över tester eller väntar sig fel",
                   "fel_tester": (tester.get("fel_tester") or []) + nya[:10]}
+    if tester["ok"]:
+        tester = mutationstest_bygge(client, task_id, lev, sha, tester, steg)
     if steg:
         steg.kontrollera_avbrott()
     key = f"b8-push:{task_id}:{sha}"
@@ -1077,6 +1080,10 @@ def leverera_bygge(client, task_id, lev, granskare=None, steg=None):
         except Exception as e:
             gr_fel = str(e)[:200]
             print(f"[warn] granskningen kunde inte göras: {gr_fel}")
+    mut = tester.get("mutationer") or {}
+    if tester["ok"] and gr is None and mut.get("krav") == "blockera" and (mut.get("overlevande") or mut.get("fel")):
+        # 119: utan en granskning som binder resultatet stoppar en överlevande mutant leveransen här.
+        tester = {**tester, "ok": False, "fel": mutation.sammanfatta(mut)[:500]}
     kvitto = (client.rpc("zeus_leverans_kvittera", {
         "p_task_id": task_id, "p_branch": lev.branch, "p_commit_sha": sha,
         "p_filer": files[:500], "p_tester": tester}).execute()).data or {}
@@ -1105,6 +1112,45 @@ def leverera_bygge(client, task_id, lev, granskare=None, steg=None):
         utfall += "; beställningen är eskalerad"
     return (f"B8: levererat på {lev.branch} ({sha[:12]}), {len(files)} filer, "
             f"{tester.get('antal', 0)} tester, {utfall}. Kvitto {kvitto.get('kvitto_id', '?')}.")
+
+
+def mutationstest_installning(client):
+    """119: (antal mutanter 0-5, varna eller blockera). Utan 119 i databasen
+    (ingen inställning) är mutationstestet avstängt: allt går som förut."""
+    try:
+        antal = int(_installning(client, "bygg.mutationer", 0))
+    except (TypeError, ValueError):
+        antal = 0
+    krav = _installning(client, "bygg.mutation_krav", "varna")
+    return max(0, min(antal, mutation.MAX_MUTANTER)), krav if krav in ("varna", "blockera") else "varna"
+
+
+def mutationstest_bygge(client, task_id, lev, sha, tester, steg=None):
+    """119: gröna tester prövas med några mutanter på byggets ändrade rader.
+    Resultatet går med i kvittot (p_tester.mutationer) och till granskaren.
+    varna: bara rapport. blockera: en överlevande mutant gör att granskningen
+    inte kan bli godkann (granskning.bind_mutationer); utan granskning blir
+    testerna röda (leverera_bygge). En arbetskopia som inte gick att
+    återställa är alltid röd."""
+    antal, krav = mutationstest_installning(client)
+    if antal == 0 or not hasattr(lev, "mutationstest"):
+        return tester
+    mut = steg.hamta("mutationer", {"sha": sha, "antal": antal}) if steg else None
+    if mut is None:
+        mut = lev.mutationstest(sha, antal, tester.get("sekunder"))
+        if steg and not mut.get("fel"):
+            steg.spara("mutationer", {"sha": sha, "antal": antal}, mut)
+        registrera_utfall(client, task_id, "mutationer", "lyckad" if mut.get("ok") else "misslyckad",
+                          "mutanter_overlevde" if mut.get("overlevande") else "annat",
+                          mut.get("fel") or mutation.sammanfatta(mut),
+                          {"commit": sha, "korda": mut.get("korda"), "dodade": mut.get("dodade"),
+                           "overlevande": len(mut.get("overlevande") or [])},
+                          nyckel=f"{task_id}:mutationer:{sha}")
+    mut = {**mut, "krav": krav}
+    tester = {**tester, "mutationer": mut}
+    if mut.get("ej_aterstalld"):
+        return {**tester, "ok": False, "fel": mut["fel"]}
+    return tester
 
 
 def make_granskare(client, task, vaxel, typ):
