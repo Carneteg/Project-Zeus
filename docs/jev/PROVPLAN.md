@@ -4,7 +4,7 @@ Jev är TypeSafes API för typade beslut via `POST /v1/systemone`, inte en chatt
 
 `supabase/functions/jev-prova` är ett förslag till ett ägarstyrt, fast klassningsprov. Ett anrop per dag och arbetsyta, 0,01 kr reserveras före extern begäran, modellen `jev-1.13.0` får bara välja fakturering eller teknik för en syntetisk text. Det kopplas inte till växelns generella chattformat och fattar inget godkännandebeslut. Funktionen är **inte driftsatt**. Granska kod och kontrakt före driftsättning. Den förutsätter ett aktivt pris och aktiva budgetgrindar.
 
-## Föreslagen produktions-SQL, ännu inte körd
+## Produktions-SQL, körd efter Tobias godkännande 2026-10-18
 
 ```sql
 insert into public.zeus_model_prices
@@ -21,4 +21,4 @@ Prisgrund: https://docs.typesafe.ai/models. 11 kr/USD är en försiktig kalkylku
 
 Torrkörning i Supabase-utvecklingsbranchen `jev-trial-20261018` (project_ref `bwdjxwyerprcfwrtbhaq`): `BEGIN`, samma `INSERT ... ON CONFLICT DO NOTHING`, `SELECT` visade aktiv `jev-1.13.0` med 0,47/0, `ROLLBACK`. Separat läskontroll gav 0 rader efter rollback. Produktionen hade 0 Jev-prisrader vid kontroll. Ingen produktionsskrivning av pris gjordes.
 
-**Grind:** Produktions-INSERT stoppades av automatisk godkännandegranskning som krävde branch-test, torrkörning och ägarens uttryckliga godkännande även för prisraden. Dessa tester är gjorda; be Tobias godkänna den exakta SQL:n innan den körs. Driftsätt inte `jev-prova` eller en knapp till den före prisgodkännandet. Läs `docs/OVERLAMNING.md` och begär Claudes granskning av `supabase/` och `sites-admin/`-ändringarna.
+**Grind:** Automatisk godkännandegranskning stoppade den första produktions-INSERT:en. Efter branch-test och torrkörning godkände Tobias exakt SQL med ett uttryckligt "ja" 2026-10-18. Därefter kördes den en gång i Project Zeus produktion. `jev-prova` är fortfarande inte driftsatt och inget betalt Jev-beslut har körts. Läs `docs/OVERLAMNING.md` och begär Claudes granskning av `supabase/` och `sites-admin/`-ändringarna före merge och driftsättning.
