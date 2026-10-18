@@ -22,6 +22,7 @@ Kommandobryggan körs fristående på Vercel från main: `https://project-zeus-s
 - [TikTok, paket 1 (2026-10-18)](research/2026-10-18-tiktok.md): ChatGPT:s fynd från Tobias gillade videor, jämförda med Zeus. Fynden är Paperclip, Superpowers, Glasser, en innehållsstudio, LinkedIn och Jarvis. Inget är installerat eller köpt; förslagen väntar på Tobias beslut.
 - [TikTok, paket 2 (2026-10-18)](research/2026-10-18-tiktok-paket-2.md): hela Gillar-listan (636 poster) från ChatGPT, jämförd med Zeus. Spåren är n8n-mönster, OpusClip, designreferens före kod, Tango, mobilappar, rapportering, minne och media. Inget är installerat; de bästa spåren är återbruk av eget innehåll och designreferens före kod.
 - [TikTok, paket 2, bilaga: länkregister (2026-10-18)](research/2026-10-18-tiktok-paket-2-register.md): 179 poster som kan ha nytta för teknik, rapporter eller innehåll, avdubblerade mot paket 1 och 2. Varje post har en status: researchkö, låg prioritet, täcks redan, ej relevant eller oklart. Det är en researchkö, inte ett mandat.
+- [TikTok, paket 3: fördjupning (2026-10-18)](research/2026-10-18-tiktok-paket-3.md): verktyg som ChatGPT identifierat i videobilden. Första kandidaten är TestSprite för oberoende acceptanstester. Den jämförs först med en egen Playwright-resa. Rocket, Emergent, TopoExport och Ardor.cloud bedöms som ingen åtgärd eller överlapp.
 
 ## Styrande uppdrag från 2026-10-12 kl. 16:12 — version 1.2
 

@@ -17,6 +17,8 @@ till [paket 2](2026-10-18-tiktok-paket-2.md) och [paket 1](2026-10-18-tiktok.md)
   "namn saknas".
 - **Status:**
   - **Paket 1 / Paket 2:** posten är redan behandlad där (samma video-id).
+  - **Paket 3:** posten är fördjupad i [paket 3](2026-10-18-tiktok-paket-3.md),
+    där verktyget är identifierat i videobilden.
   - **Täcks redan:** generiska tips om appbyggare eller automation, som
     överlappar Zeus byggväg, växeln eller n8n-mönstren i paket 2 spår A.
   - **Researchkö:** posten har ett konkret verktygsnamn. Verktyget granskas
@@ -37,11 +39,12 @@ till [paket 2](2026-10-18-tiktok-paket-2.md) och [paket 1](2026-10-18-tiktok.md)
 |---|---|
 | Paket 1 | 8 |
 | Paket 2 | 20 |
+| Paket 3 (fördjupning) | 1 |
 | Täcks redan | 13 |
 | Researchkö | 22 |
 | Låg prioritet | 19 |
 | Ej relevant | 8 |
-| Oklart, inte rekommenderad | 89 |
+| Oklart, inte rekommenderad | 88 |
 | **Totalt** | **179** |
 
 **Researchkön (22 poster) per område:**
@@ -89,7 +92,7 @@ till [paket 2](2026-10-18-tiktok-paket-2.md) och [paket 1](2026-10-18-tiktok.md)
 | 26 | Google Stitch | Design | Paket 2 | [länk](https://www.tiktok.com/@marcinteodoru/video/7549676196376628511) |
 | 27 | aSoftMurmur (bakgrundsljud) | Övrigt | Ej relevant | [länk](https://www.tiktok.com/@sitetusk/photo/7558922438818417942) |
 | 28 | "Magiska" webbplatser (namn saknas) | Design | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@aiguyjay/video/7564527392216206610) |
-| 29 | Appar utan kod (namn saknas) | Appbyggare | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@nategold.ai/video/7490994868202851606) |
+| 29 | TestSprite (identifierat i videobilden) | Testning | Paket 3 | [länk](https://www.tiktok.com/@nategold.ai/video/7490994868202851606) |
 | 30 | Flowith Neo | Agent/innehåll | Researchkö | [länk](https://www.tiktok.com/@moelueker/video/7508995696754822431) |
 | 31 | Googles AI-agenter (ospecificerat) | Agent | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@benjamlns/video/7498627141441965319) |
 | 32 | Emergent AI | Appbyggare | Täcks redan | [länk](https://www.tiktok.com/@adam.digital/video/7506141103494843666) |
