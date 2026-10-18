@@ -318,7 +318,7 @@ begin
       exception when others then null;
       end;
       begin
-        perform zeus_drift_rapportera(w, c_a, c_a, array['040_matning; drop table x'], null);
+        perform zeus_drift_rapportera(w, c_a, c_a, array['040_matning; ogiltig'], null);
         msg := 'en ogiltig migration godtogs';
       exception when others then if sqlerrm not like '%zeus_spärr%' then msg := sqlerrm; end if;
       end;
