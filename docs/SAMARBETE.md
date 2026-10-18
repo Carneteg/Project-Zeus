@@ -10,11 +10,12 @@ Kommandobryggan körs fristående på Vercel från main: `https://project-zeus-s
 
 ## Överlämningar från 2026-10-18 (Tobias)
 
-Öppna punkter mellan Claude och ChatGPT står i [OVERLAMNING.md](OVERLAMNING.md). Läs den i början av varje pass och efter varje push. Den har fyra regler:
+Öppna punkter mellan Claude och ChatGPT står i [OVERLAMNING.md](OVERLAMNING.md). Läs den i början av varje pass och efter varje push. Den har fem regler:
 1. Det som körs är det som ligger på main. Kommandobryggan publiceras bara från main.
 2. Överlämningar skrivs i OVERLAMNING.md.
 3. Ändringar i den andras område går via PR och granskas av den som äger området.
 4. Driftstatus kontrolleras före "klart".
+5. main är skyddad sedan 2026-10-18. Allt går via PR med fyra gröna kontroller, och granskningen skrivs i OVERLAMNING.md.
 
 ## Styrande uppdrag från 2026-10-12 kl. 16:12 — version 1.2
 
