@@ -231,3 +231,6 @@ Den här tabellen sammanfattar spåren för Tobias.
 **Slutsats:** de bästa nya spåren är återbruk av eget innehåll (B) och en
 designreferens före kod (C). De bekräftade mönstren (A, D) finns i stort
 sett redan. Inget av spåren motiverar en ny plattform.
+
+Fullständigt länkregister med 179 poster och status per post:
+[bilaga till paket 2](2026-10-18-tiktok-paket-2-register.md).
