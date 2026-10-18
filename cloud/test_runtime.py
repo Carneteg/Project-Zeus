@@ -274,8 +274,8 @@ class RuntimeTests(unittest.TestCase):
         with self.assertRaises(ValueError):m.read_checkpoint(self.root,{},limits=m.checkpoint_limits(db))
 
     def test_missing_checkpoint_settings_block_before_claim(self):
-        w,db=self.worker();db.rows['zeus_installningar']=[]
-        with self.assertRaises(ValueError):m.run_once(w,db,self.root)
+        w,db=self.worker();db.rows['zeus_installningar']=[{'nyckel':'exekverare.via_vaxel','varde':True}]
+        with self.assertRaisesRegex(ValueError, 'checkpoint settings'):m.run_once(w,db,self.root)
         self.assertEqual(w.statuses,[]);self.assertEqual(w.releases,['cloud-id']);self.assertFalse(any(c[0]=='zeus_cloud_files' for c in db.calls))
 
     def test_marked_conflict_waits_for_owner_even_if_base_matches(self):
