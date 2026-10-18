@@ -21,9 +21,12 @@ const localStorage = { getItem: () => "[]", setItem: () => {} };
 const sb = { from: () => ({ select: () => ({ order: () => ({ limit: () => ({ data: [] }) }) }) }) };
 globalThis.localStorage = localStorage;
 
-const api = new Function("$", "esc", "stClass", "toast", "sb",
+// Defined outside the portfolio block (Kommandobryggans översikt, PR #8); the
+// portfolio rendering only notifies it, so a no-op is enough here.
+const updateCommandOverview = () => {};
+const api = new Function("$", "esc", "stClass", "toast", "sb", "updateCommandOverview",
   block + "\nreturn { trafficLight, projectEconomy, renderSummary, renderQueue, renderProjects, renderFunnel, renderAccuracy, renderLadder, ladderContribution, queueRank, kr, setPF: (v) => { PF = v; } };")
-  ($, esc, stClass, toast, sb);
+  ($, esc, stClass, toast, sb, updateCommandOverview);
 
 const iso = (d) => d.toISOString().slice(0, 10);
 const day = 86400000;
