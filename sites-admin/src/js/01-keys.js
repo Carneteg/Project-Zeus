@@ -33,6 +33,7 @@ function keyMessage(text){$("keyMessage").textContent=text;}
 function keyStatusFor(provider){
   const rows=(keyState?.keys||[]).filter(k=>k.provider===provider);
   if(!rows.length)return {state:'missing',label:'Saknas',detail:'Ingen nyckel eller hemlighet är sparad.'};
+  if(provider==='jev'&&rows.some(k=>k.status==='working'))return {state:'online',label:'Nyckel verifierad',detail:'Åtkomst till TypeSafe verifierad; beslut testas separat.'};
   if(rows.some(k=>k.status==='working'))return {state:'online',label:'Online',detail:'Verifierad av Zeus'+(rows.length>1?' · '+rows.length+' kopplingar':'')+'.'};
   const row=rows.find(k=>k.status&&k.status!=='checking')||rows[0];
   const state=row.status==='checking'?'pending':'problem';
@@ -81,7 +82,7 @@ function keyProviderChanged(){
   clearKeyForm();
   const vertex=$("keyProvider").value==='gemini_vertex_eu';
   $("keyValue").classList.toggle('hidden',vertex);$("keyJson").classList.toggle('hidden',!vertex);$("keyJsonLabel").classList.toggle('hidden',!vertex);
-  $("keyFormat").textContent=vertex?'Servicekonto: type=service_account, project_id, client_email, private_key och private_key_id. Endast de sista fyra tecknen i private_key_id visas efter sparande. EU-regionen ändras nedan.':'API-nyckel eller annan hemlighet. Värdet töms när du sparar.';
+  $("keyFormat").textContent=vertex?'Servicekonto: type=service_account, project_id, client_email, private_key och private_key_id. Endast de sista fyra tecknen i private_key_id visas efter sparande. EU-regionen ändras nedan.':$("keyProvider").value==='jev'?'Jev-nyckeln sparas i Vault och verifieras mot TypeSafes modellista. Jev ger fasta beslut, inte textsvar. Värdet töms när du sparar.':'API-nyckel eller annan hemlighet. Värdet töms när du sparar.';
   renderKeyWorkspaces();
 }
 function renderKeyWorkspaces(){

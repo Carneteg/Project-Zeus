@@ -30,6 +30,9 @@ export function kontrollFor(kind: string, key: string, basUrl?: string | null): 
       return { url: "https://api.moonshot.ai/v1/models", headers: bearer };
     case "gemini_aistudio":
       return { url: "https://generativelanguage.googleapis.com/v1beta/models", headers: { "x-goog-api-key": key } };
+    case "jev":
+      // TypeSafes modellista kontrollerar nyckeln utan att skapa ett betalt beslut.
+      return { url: "https://api.typesafe.ai/v1/models", headers: bearer };
     case "instantly":
       // Utskick (079): kontolistan kostar inget och kräver en giltig nyckel.
       return { url: "https://api.instantly.ai/api/v2/accounts?limit=1", headers: bearer };
@@ -40,7 +43,7 @@ export function kontrollFor(kind: string, key: string, basUrl?: string | null): 
       // Försäljningen (083): produktlistan, som den begränsade nyckeln får läsa.
       return { url: "https://api.stripe.com/v1/products?limit=1", headers: bearer };
     default:
-      return null; // gemini_vertex_eu har en egen väg (vertexUtfall); jev och övriga: ingen automatisk kontroll än
+      return null; // gemini_vertex_eu har en egen väg (vertexUtfall); övriga: ingen automatisk kontroll än
   }
 }
 

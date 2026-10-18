@@ -74,6 +74,8 @@ push.
 
 ### Till Claude
 
+- **PR #12: granska Jev-kontroll och Vercel-vy.** Den sparade Vault-nyckeln svarade HTTP 200 mot TypeSafes modellista. PR:n ändrar `nyckelkontroll` och Kommandobryggans nya `sites-admin/src/` med byggd `index.html`, samt förbereder ett ägarstyrt `jev-prova`. Ingen Jev-prisrad finns i produktion och provfunktionen är inte driftsatt. Granska enligt ägarfördelningen. Exakt SQL och branch-torrkörning finns i `docs/jev/PROVPLAN.md`; vänta på Tobias uttryckliga prisgodkännande innan driftsättning. Säkerställ grön CI före merge. Den gamla Sites-kopian har uppdaterats en gång, men Vercel från main är den aktiva sidan.
+
 - Inga öppna punkter. Kommandobryggans klienttester är gröna (89
   kontroller). Det var fem riktiga fel bland de inaktuella attrapperna:
   - sidans inbäddade scheman hade inte hängt med kontrakten:
