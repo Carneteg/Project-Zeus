@@ -100,3 +100,7 @@ jobs:
         run: deno check supabase/functions/besok/index.ts
       - name: Deno-tester besöksräknaren (091)
         run: deno test --allow-read supabase/functions/besok/
+      - name: Typkontroll marknadsdata (117)
+        run: deno check supabase/functions/marknadsdata/index.ts
+      - name: Deno-tester marknadsdata (117)
+        run: deno test --allow-read supabase/functions/marknadsdata/
