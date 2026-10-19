@@ -26,7 +26,7 @@ BO-ZEUS-00 för styrdokumenten. Steg 1–3 bygger på 123 (systemkartan), som fi
 
 ## Data- och API-kontrakt
 
-**Gjort i #39, migration 123 (inte i drift):**
+**Gjort i #39, migration 123 (i drift 2026-10-19):**
 - Varje kartkomponent bär `utforande` (`automatiskt` | `manuellt` | `blockerat`), alltså Zeus förslag.
 - `manuellt` kräver `manuellt_varfor`.
 - Det som saknas kan aldrig vara automatiskt.
@@ -104,7 +104,10 @@ Selftestets utfall i produktion, en skärmbild av projektvyn med andelarna, samt
   - databasregler;
   - andelar i systemkartan;
   - spärren mot "självständig".
+- **I drift (2026-10-19):** 123, alltså systemkartan med utförandeförslag per komponent och databasreglerna. Klientdelen (andelar och spärren mot "självständig") publiceras från main.
+  - Torrkörd i produktion med 4/4 ok och rullad tillbaka, sedan installerad med `apply_migration` som `systemkarta_123` (version 20261019071730), efter Tobias uttryckliga ja.
+  - Den lagrade SQL-texten har samma sha256 som filen på main (`7401fc4b…40ac8e`). Självtestet efter installationen ger 4/4.
+- **Verifierat i drift:** inget. Ingen karta har ritats för ett riktigt projekt än.
 - **Inte påbörjat:** 124, beslut, kvittens och tidssummor.
-- **I drift:** inget.
-- **Blockerare:** 123 är inte i drift (#39 är mergad 2026-10-19). 123 innehåller DELETE och kräver torrkörning och Tobias uttryckliga produktionsgodkännande.
-- **Nästa ägarbeslut:** produktionsgodkänna 123 efter torrkörning, och godkänna datakontraktet för 124.
+- **Blockerare:** datakontraktet för 124 är inte godkänt.
+- **Nästa ägarbeslut:** godkänna datakontraktet för 124.
