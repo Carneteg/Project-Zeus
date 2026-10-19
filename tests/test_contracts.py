@@ -179,7 +179,7 @@ CHECKSUMS = {
     "views/zeus_uppdrag_budget.row.schema.json": "7bf1c300b159ce9619af3ba95210ab4fd440d5c15f3dd639ec543d652476f57a",
     "views/zeus_utskick_status.row.schema.json": "2e18b9d83a96424365ee46f90f054a889d7d19f379cf3177b4234a10773f387d",
     "views/zeus_utskick_svar_oppna.row.schema.json": "45d8578186a928da696355aca8ba37a1412ea48a5df0b79a45964ae5e4faeea0",
-    "views/zeus_vaxel_log.row.schema.json": "bcbb5415b05ca8be3944fa1e9f7d48ae3b02861f8c8ff336fa300b8016545d7b",
+    "views/zeus_vaxel_log.row.schema.json": "cd05373a0c870aeadd2428f8176f81bf09c5e157ea8fbb743be34a6d750231a0",
     "views/zeus_vaxel_rekommendation.row.schema.json": "d763563ef7ee891a565c5b5441a89956df771963f8c4cb5dd5ef43c3d8bb5169",
     "views/zeus_vaxel_statistik.row.schema.json": "92b59daa93ee239a4aabb5a3a130213e0b3aa5fdab88913db0c7be4463a742b2",
     "views/zeus_workspace_moduler.row.schema.json": "92ad62967da3371021d102dcbfed268e459f8d0cb20047d760c89c5ac6e0a992",
