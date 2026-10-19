@@ -223,3 +223,6 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 
 
 - 2026-10-19, Codex: I ett produktmonorepo ska publiceringens fil-, byte- och lägeskontroller omfatta hela den egna produkten, inte dess grannar. Diffkontrollen ska fortfarande omfatta hela repot för att stoppa sidoprojektsändringar. Dimensionera också Git-metadatans bytegräns efter maximal filräkning och sökvägslängd. Prova med riktiga bundles, befintliga länkar och tjänstenycklar; publika nycklar är kontrollfall. Credentialskanning är bara en heuristik.
+
+
+- 2026-10-19, Codex: En publiceringscontroller ska föra vidare samma frysta paket som validerades. Nät-/RPC-exceptions kan bära hemligheter och ska ersättas av fasta felmeddelanden. Oklart push- eller kvittoutfall kräver fjärravstämning och idempotent DB-kvitto, inte blind ompush eller gissat misslyckande. Pushkvitto är inte verifierad preview eller completed. Bevisa detta med riktiga Git-bundles och simulerade transportfel före live-adaptrar.
