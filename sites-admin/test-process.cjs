@@ -1,0 +1,33 @@
+// UX P0: processläge och rekommendation är separata; aktivt kräver en pågående körning;
+// en filanalys utan idékort är inte lyckad; en gemensam beslutssammanfattning.
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const html=fs.readFileSync(__dirname+'/index.html','utf8');
+const start=html.indexOf('const UX_IKON=');
+const source=html.slice(start,html.indexOf('function renderNastaAtgarder(',start));
+const ctx={esc:s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))};
+vm.createContext(ctx);vm.runInContext(source,ctx);
+const P=r=>ctx.ideaProcess(r);
+// Rapportens fall: Styrelsens uppdrag i felkön visas som blockerat, inte som arbetande.
+let p=P({status:'analys',domare_kod:'STOPPA',rond_uppdrag:[{roll:'expert',status:'completed'},{roll:'domare',status:'completed'},{roll:'board',status:'failed',i_felko:true}]});
+assert.strictEqual(p.lage,'blockerad');assert.strictEqual(p.fas,'styrelsen');assert(p.orsak.includes('felkön'));assert(p.nasta.includes('Kör Styrelsen igen'));
+// Rekommendationen är ett eget fält: Domarens STOPPA är inte ett tekniskt stopp.
+const rek=ctx.ideaRecommendation({status:'analys',domare_kod:'STOPPA'});assert.strictEqual(rek.kalla,'Domaren');assert.strictEqual(rek.text,'Stoppa');
+// Köad är inte pågående; pågående kräver claimed/running.
+p=P({status:'analys',rond_uppdrag:[{roll:'expert',status:'pending'},{roll:'expert',status:'completed'}]});assert.strictEqual(p.lage,'koad');assert(p.detalj.includes('1 av 2'));
+p=P({status:'analys',rond_uppdrag:[{roll:'expert',status:'completed'},{roll:'domare',status:'running'}]});assert.strictEqual(p.lage,'kors');assert.strictEqual(p.fas,'domaren');
+// Utan rondens uppdrag och utan belägg: okänt, aldrig aktivt.
+p=P({status:'analys'});assert.strictEqual(p.lage,'okand');
+p=P({status:'analys',board_uppdrag_status:'failed',board_uppdrag_i_felko:true});assert.strictEqual(p.lage,'blockerad');
+assert.strictEqual(P({status:'vantar_godkannande'}).lage,'vantar_dig');
+// Filanalys: klar körning utan idékort är inte lyckad.
+assert.strictEqual(ctx.uploadOutcome({lage:'ofullstandigt',uppdrag_status:'completed'}).text,'Analys klar – behöver kompletteras');
+assert.strictEqual(ctx.uploadOutcome({lage:'utan_ide',uppdrag_status:'completed'}).lage,'vantar_dig');
+assert.strictEqual(ctx.uploadOutcome({lage:'ide_skapad'}).lage,'klar');
+assert.strictEqual(ctx.uploadOutcome({lage:'analyseras',uppdrag_status:'pending'}).lage,'koad');
+// En sammanfattning: idéer, blockerade analyser och uppdragsgodkännanden räknas ihop, okänt redovisas.
+vm.runInContext("var ideaReady=true,ideaRows=[{status:'vantar_godkannande',titel:'Nordic JobMatch'},{status:'analys',rond_uppdrag:[{roll:'board',status:'failed',i_felko:true}]}],commandApprovalCount=0,PF={loaded:true,requests:[]},ideaUploadCheckedAt=1,ideaUploadRows=[]",ctx);
+let s=ctx.beslutSammanfattning();
+assert.strictEqual(s.total,2);assert.strictEqual(s.ideer,1);assert(s.poster[0].text.includes('Nordic JobMatch'));assert.strictEqual(s.okanda.length,0);
+vm.runInContext("commandApprovalCount=null",ctx);s=ctx.beslutSammanfattning();assert(s.okanda.includes('uppdragsgodkännanden'));
+assert(ctx.uxChip('blockerad','Blockerat').includes('<svg')&&ctx.uxChip('blockerad','Blockerat').includes('Blockerat'),'färg kombineras med ikon och text');
+console.log('PASS process state separate from recommendation, blocked is never active, file analysis outcome honest, one decision summary');

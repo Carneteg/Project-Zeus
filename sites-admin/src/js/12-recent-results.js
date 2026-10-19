@@ -97,7 +97,7 @@ function evText(ev) {
     case "approval_expired": return { t: "Godkännande gick ut", pre: null };
     case "task_finished": return { t: `Avslutat: ${d.status ?? ""}`, pre: null };
     case "task_failed": return { t: "Misslyckades", pre: d.error };
-    case "worker_stopped": return { t: "Worker stoppad", pre: null };
+    case "worker_stopped": return { t: "Köragent stoppad", pre: null };
     default: return { t: ev.event_type, pre: Object.keys(d).length ? JSON.stringify(d) : null };
   }
 }

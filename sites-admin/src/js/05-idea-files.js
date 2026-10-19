@@ -1,7 +1,7 @@
 // ---------- Idea files (110/111): private upload and owner-only status ----------
 const IDEA_UPLOAD_BUCKET='zeus-ideunderlag', IDEA_UPLOAD_MAX=10485760;
 const IDEA_UPLOAD_TYPES={txt:'text/plain',md:'text/markdown',pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
-const IDEA_UPLOAD_STATES={analyseras:'Analyseras',ide_skapad:'Idé skapad',ofullstandigt:'Ofullständigt',misslyckad:'Misslyckad',utan_ide:'Ingen idé skapad'};
+const IDEA_UPLOAD_STATES={analyseras:'Analyseras',ide_skapad:'Idékort skapat',ofullstandigt:'Behöver kompletteras',misslyckad:'Analysen misslyckades',utan_ide:'Analys klar – inget idékort skapades'};
 // Filanalysen är öppen bara när en worker som är online själv rapporterar att den
 // kan läsa filer (förmågan ide_underlag). Databasen (121) lämnar heller aldrig ut
 // ett filuppdrag till en worker utan förmågan; gammal kod väntar i stället.
@@ -29,18 +29,18 @@ function ideaUploadRowValid(x){return x&&/^[0-9a-f-]{36}$/.test(x.underlag_id)&&
 let ideaUploadLoading=false,ideaUploadCheckedAt=0;
 function ideaUploadExplanation(x){
  if(x.lage==='analyseras'&&['failed','cancelled','aborted'].includes(x.uppdrag_status))return x.uppdrag_status==='failed'?'Analysuppdraget misslyckades. Öppna Uppdrag för felmeddelandet. Filen är redan mottagen; ladda inte upp den igen innan felet är utrett.':'Analysuppdraget avbröts. Kontrollera Arkiv och skicka ett nytt underlag bara om du vill försöka igen.';
- if(x.lage==='analyseras')return x.uppdrag_status==='pending'?'Mottaget. Zeus har köat uppdraget och väntar på att workern hämtar filen. Du behöver inte skicka den igen.':(['claimed','running'].includes(x.uppdrag_status)?'Zeus arbetar med analysen. När ett idékort har skapats granskar skills och Domaren det i ronder, sedan ger The board sin bedömning inför ditt beslut.':'Analysen är ännu inte färdig. Nästa steg är att Zeus läser underlaget och skapar ett idékort.');
- if(x.lage==='ide_skapad')return 'Idékortet är skapat. Öppna idén för att följa skills, ronder, Domaren och The board innan du tar beslut.';
+ if(x.lage==='analyseras')return x.uppdrag_status==='pending'?'Mottaget. Zeus har köat uppdraget och väntar på att köragenten hämtar filen. Du behöver inte skicka den igen.':(['claimed','running'].includes(x.uppdrag_status)?'Zeus arbetar med analysen. När ett idékort har skapats granskar skills och Domaren det i ronder, sedan ger Styrelsen sin bedömning inför ditt beslut.':'Analysen är ännu inte färdig. Nästa steg är att Zeus läser underlaget och skapar ett idékort.');
+ if(x.lage==='ide_skapad')return 'Idékortet är skapat. Öppna idén för att följa expertgranskningar, ronder, Domaren och Styrelsen innan du tar beslut.';
  if(x.lage==='ofullstandigt')return 'Zeus behöver mer information. Komplettera underlaget och ladda upp en ny fil.'+(x.saknas?.length?' Saknas: '+x.saknas.join(', '):'');
  if(x.lage==='misslyckad'&&x.failureKind==='max_steps')return 'Analysagenten nådde gränsen 32 steg utan att skapa en idé: workern som körde den saknade filstöd och fick aldrig filens text. Filen ligger kvar privat; ladda inte upp den igen. '+(x.taskId&&ideaUploadOpen()?'Klicka Analysera igen för att köra samma fil med filstöd.':'Den kan analyseras igen när en worker med filstöd är online.');
- if(x.lage==='misslyckad'&&x.failureKind==='file_read')return 'Workern kunde inte läsa filen. Öppna Uppdrag för den exakta orsaken och kontrollera filformatet innan du försöker igen.';
+ if(x.lage==='misslyckad'&&x.failureKind==='file_read')return 'Köragenten kunde inte läsa filen. Öppna Uppdrag för den exakta orsaken och kontrollera filformatet innan du försöker igen.';
  if(x.lage==='misslyckad')return 'Analysuppdraget misslyckades. Filen är mottagen men ingen idé skapades. Öppna Uppdrag eller felkön för orsaken; ladda inte upp samma fil igen innan felet är utrett.';
  return 'Analysen skapade ingen idé. Granska underlaget och ladda upp en tydligare beskrivning om du vill försöka igen.';
 }
 function renderIdeaUploads(){
  const attention=ideaUploadRows.filter(x=>x.lage==='analyseras'||['misslyckad','ofullstandigt'].includes(x.lage)),shown=attention.length?attention.slice(0,3):ideaUploadRows.slice(0,3);
  const olderOpen=!!$('ideaUploadList').querySelector('details[open]');
- const row=x=>'<article class="idea-upload-row"><div><strong>'+esc(x.filnamn)+'</strong><span class="idea-upload-meta">'+esc(x.typ.toUpperCase())+' · '+Math.ceil(x.storlek/1024)+' kB · '+esc(new Date(x.created_at).toLocaleString('sv-SE'))+'</span></div><span class="idea-state" data-upload-state="'+esc(['failed','cancelled','aborted'].includes(x.uppdrag_status)?'failed':x.lage)+'">'+esc(x.lage==='analyseras'?(['failed','cancelled','aborted'].includes(x.uppdrag_status)?x.uppdrag_status==='failed'?'Analysen misslyckades':'Analysen avbröts':x.uppdrag_status==='pending'?'Mottaget · väntar i kö':['claimed','running'].includes(x.uppdrag_status)?'Analys pågår':'Väntar på analys'):IDEA_UPLOAD_STATES[x.lage])+'</span><p>'+esc(ideaUploadExplanation(x))+'</p>'+(x.lage==='ide_skapad'&&x.ide_id?'<button type="button" data-upload-idea="'+esc(x.ide_id)+'">Visa idé</button>':'')+(x.lage==='misslyckad'&&x.taskId&&ideaUploadOpen()?'<button type="button" data-upload-retry="'+esc(x.taskId)+'"'+(ideaRetryBusy||ideaRetryUncertain?' disabled':'')+'>Analysera igen</button>':'')+'</article>';
+ const row=x=>'<article class="idea-upload-row"><div><strong>'+esc(x.filnamn)+'</strong><span class="idea-upload-meta">'+esc(x.typ.toUpperCase())+' · '+Math.ceil(x.storlek/1024)+' kB · '+esc(new Date(x.created_at).toLocaleString('sv-SE'))+'</span></div><span class="ux-upload-state" data-upload-state="'+esc(['failed','cancelled','aborted'].includes(x.uppdrag_status)?'failed':x.lage)+'">'+uxChip(uploadOutcome(x).lage,uploadOutcome(x).text)+'</span><p>'+esc(ideaUploadExplanation(x))+'</p>'+(x.lage==='ide_skapad'&&x.ide_id?'<button type="button" data-upload-idea="'+esc(x.ide_id)+'">Visa idé</button>':'')+(x.lage==='misslyckad'&&x.taskId&&ideaUploadOpen()?'<button type="button" data-upload-retry="'+esc(x.taskId)+'"'+(ideaRetryBusy||ideaRetryUncertain?' disabled':'')+'>Analysera igen</button>':'')+'</article>';
  $('ideaUploadList').innerHTML=shown.length?shown.map(row).join('')+(ideaUploadRows.length>shown.length?'<details'+(olderOpen?' open':'')+'><summary>Visa '+(ideaUploadRows.length-shown.length)+' äldre underlag</summary>'+ideaUploadRows.filter(x=>!shown.includes(x)).map(row).join('')+'</details>':''):'<p class="muted">Inga uppladdade underlag ännu. Välj en fil ovan och klicka på Ladda upp och analysera.</p>';
  const check=document.createElement('p');check.className='muted';check.textContent='Kontrollerad '+new Date(ideaUploadCheckedAt).toLocaleTimeString('sv-SE')+' · uppdateras automatiskt var 15:e sekund här.';$('ideaUploadList').append(check);
 }
@@ -65,7 +65,7 @@ async function loadIdeaUploads(){
     if(t&&t.i_felko===true&&/^[0-9a-f-]{36}$/.test(t.id))x.taskId=t.id;
    }
   }
-  ideaUploadCheckedAt=Date.now();renderIdeaUploads();if(typeof renderBlockers==='function')renderBlockers();
+  ideaUploadCheckedAt=Date.now();renderIdeaUploads();if(typeof renderBlockers==='function')renderBlockers();if(typeof renderNastaAtgarder==='function')renderNastaAtgarder();
  }catch{if(generation===ideaUploadGeneration)$('ideaUploadList').textContent='Underlagens status kunde inte hämtas. Försök uppdatera. Ladda inte upp samma fil igen innan du kontrollerat om den togs emot.';}
  finally{ideaUploadLoading=false;}
 }

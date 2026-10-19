@@ -129,15 +129,15 @@ async function main(){
  assert(errBranch.includes('$("login").classList.add("hidden")'));assert(!errBranch.includes('classList.remove("hidden")'));assert(errBranch.includes('setTimeout('));
  assert(bootSrc.includes('if (access.data !== true) {'));
  console.log('PASS token refresh and same-user sign-in do not restart the page, and a failed access check retries instead of showing the login');
- // Skills catalog is read-only, complete, escaped and distinct from The board.
+ // Skills catalog is read-only, complete, escaped and distinct from Styrelsen.
  const skill={id:'expert-one',namn:'<img onerror=bad>',roll:'expert',beskrivning:'Analysis <script>bad</script>',aktiv:true,tillatna_arbetsytor:['zeus']};
  const judge={...skill,id:'domaren',namn:'Domaren',roll:'domare',beskrivning:'Council summary'};
  a=setup({tableRows:{zeus_rad_katalog:[judge,skill,{...skill,id:'paused-skill',namn:'Pausad skill',aktiv:false},{...skill,id:'other-skill',namn:'Annan arbetsyta',tillatna_arbetsytor:['other']}]}});await a.run('loadThin()');
  const catalogHtml=a.node('reviewSkills').innerHTML;assert(!catalogHtml.includes('<img'));assert(!catalogHtml.includes('<script>'));assert(catalogHtml.includes('Pausad skill'));assert(catalogHtml.includes('Annan arbetsyta'));assert(catalogHtml.indexOf('Expertskill')<catalogHtml.indexOf('Domaren'));assert(a.tables.find(t=>t.table==='zeus_rad_katalog').operation==='select');
- assert(html.indexOf('id="reviewSkills"')<html.indexOf('id="reviewBoard"'));assert(html.includes('The board bedömer slutversionen'));assert(html.includes('Hur sker överlämningen?'));
+ assert(html.indexOf('id="reviewSkills"')<html.indexOf('id="reviewBoard"'));assert(html.includes('Styrelsen bedömer slutversionen'));assert(html.includes('Hur sker överlämningen?'));
  a.run('resetThin()');assert.equal(a.node('reviewSkills').innerHTML,'');
  a=setup({tableRows:{zeus_rad_katalog:[{...skill,roll:'unknown'}]}});await a.run('loadThin()');assert(a.node('reviewSkills').textContent.includes('kunde inte'));
- a=setup();await a.run('loadThin()');assert(a.node('reviewSkills').innerHTML.includes('Inga skills'));
+ a=setup();await a.run('loadThin()');assert(a.node('reviewSkills').innerHTML.includes('Inga expertgranskningar'));
  console.log('PASS complete skill catalog, escaping, availability, failed/empty reads, logout and separate final board step');
  // Time logging is a real owner insert with guarded acknowledgement.
  a=setup();await a.run('loadThin()');a.node('timeMinutes').value='15';a.node('timeNote').value='Beslut';await a.run('saveTime()');assert.deepEqual(a.tables.find(t=>t.table==='zeus_tidslogg'&&t.operation==='insert').patch,{minuter:15,vad:'Beslut'});assert.equal(a.node('timeNote').value,'');assert(a.node('timeMessage').textContent.includes('loggad'));

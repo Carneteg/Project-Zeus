@@ -23,7 +23,7 @@ async function loadArchive(){
   ]);
   if(generation!==archiveGeneration)return;
   $('archiveIdeaCount').textContent='('+ideas.length+')';$('archiveOrderCount').textContent='('+orders.length+')';$('archiveTaskCount').textContent='('+tasks.length+')';
-  $('archiveIdeas').innerHTML=ideas.length?ideas.map(r=>archiveEntry(r.titel,'Avslagen',new Date(r.created_at).toLocaleString('sv-SE')+' · '+(r.kalla==='tobias'?'Din idé':r.kalla==='github'?'GitHub':'Annan källa'),'<p>'+esc(r.kort?.problem||'')+'</p>'+(r.board_utlatande?ideaAssessmentCards(r.board_utlatande,true):'')+(r.board_utlatande?'<h3>The board</h3><p>'+esc(r.board_utlatande)+'</p>':''))).join(''):'<p class="muted">Inga avslagna idéer.</p>';
+  $('archiveIdeas').innerHTML=ideas.length?ideas.map(r=>archiveEntry(r.titel,'Avslagen',new Date(r.created_at).toLocaleString('sv-SE')+' · '+(r.kalla==='tobias'?'Din idé':r.kalla==='github'?'GitHub':'Annan källa'),'<p>'+esc(r.kort?.problem||'')+'</p>'+(r.board_utlatande?ideaAssessmentCards(r.board_utlatande,true):'')+(r.board_utlatande?'<h3>Styrelsen</h3><p>'+esc(r.board_utlatande)+'</p>':''))).join(''):'<p class="muted">Inga avslagna idéer.</p>';
   $('archiveOrders').innerHTML=orders.length?orders.map(r=>archiveEntry(r.titel||'Beställning','Stoppad',new Date(r.created_at).toLocaleString('sv-SE')+' · '+r.ronder+' ronder · förbrukat '+thinMoney(r.forbrukat_sek),'<p>Beställningen har stoppats. Historik och kostnad finns kvar i Zeus.</p>'+(r.branch?'<p>Gren: '+esc(r.branch)+'</p>':''))).join(''):'<p class="muted">Inga stoppade beställningar.</p>';
   $('archiveTasks').innerHTML=tasks.length?tasks.map(r=>archiveEntry(recentTaskTitle(r.goal),taskStatusLabel(r.status),new Date(r.created_at).toLocaleString('sv-SE')+' · '+(r.cost_sek==null?'Kostnad saknas':thinMoney(r.cost_sek)),'<h3>Uppdrag</h3><p>'+esc(r.goal||'')+'</p><h3>Resultat eller fel</h3><p>'+esc(r.result||r.error||'Inget resultat registrerat.')+'</p>')).join(''):'<p class="muted">Inga avbrutna körningar.</p>';
   $('archiveMessage').textContent='Historiken är uppdaterad '+new Date().toLocaleTimeString('sv-SE')+'. Kostnaderna ligger kvar i redovisningen.';
@@ -56,7 +56,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-19-claude-kommandobrygga-v1";
+const SITE_BUILD = "2026-10-19-claude-ux-etapp2";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;

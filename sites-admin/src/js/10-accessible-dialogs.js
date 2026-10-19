@@ -101,7 +101,7 @@ async function loadWorkers() {
   if(generation!==bootGeneration)return;
   const el = $("workers");
   const active=(data||[]).filter(w=>w.enabled);
-  $("overviewRun").textContent=error?"Status kunde inte hämtas":!(data||[]).length?"Ingen exekverare registrerad":!active.length?"Nödstopp aktiverat":active.some(w=>w.last_seen_at&&(Date.now()-new Date(w.last_seen_at).getTime())<90000)?"Exekverare online":"Exekverare offline";
+  $("overviewRun").textContent=error?"Status kunde inte hämtas":!(data||[]).length?"Ingen köragent registrerad":!active.length?"Nödstopp aktiverat":active.some(w=>w.last_seen_at&&(Date.now()-new Date(w.last_seen_at).getTime())<90000)?"Köragent online":"Köragent offline";
   updateCommandOverview();
   if (error) { el.innerHTML = `<span class="muted">Åtkomst nekad eller fel: ${esc(error.message)}</span>`; return; }
   if (!data.length) { el.innerHTML = `<span class="muted">Inga workers registrerade än.</span>`; return; }
@@ -135,7 +135,7 @@ async function loadWorkers() {
   el.querySelectorAll("button[data-worker]").forEach(b => b.onclick = async () => {
     const enable = b.dataset.enabled !== "true";
     const { error } = await sb.from("agent_workers").update({ enabled: enable }).eq("id", b.dataset.worker);
-    toast(error ? ("Fel: " + error.message) : (enable ? "Worker aktiverad." : "Nödstopp aktiverat."));
+    toast(error ? ("Fel: " + error.message) : (enable ? "Köragenten aktiverad." : "Nödstopp aktiverat."));
     loadWorkers();
   });
 }
@@ -168,7 +168,7 @@ async function loadApprovals() {
 // ---- Task templates (quick starts). Each fills the goal box; edit before köa.
 // The safety hard-lines (never send/post/publish/commit without approval) are
 // baked into the wording so a queued task carries them.
-// The board dispatches work to the agent now, so the owner's manual
+// Styrelsen dispatches work to the agent now, so the owner's manual
 // commissioning templates are gone. What is left is the one thing only he
 // can start: a board meeting on a question he brings.
 const TEMPLATES = [];

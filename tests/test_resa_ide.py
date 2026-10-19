@@ -96,7 +96,7 @@ class FejkadSupabase:
         return ide
 
     def lagg_till_ide(self, titel, status, **extra):
-        """En idé direkt i ett visst läge (rådet och The board har redan arbetat)."""
+        """En idé direkt i ett visst läge (rådet och Styrelsen har redan arbetat)."""
         ide = {"ide_id": str(uuid.uuid4()), "titel": titel, "kalla": "tobias", "status": status, "kort": KORT,
                "project_id": None, "created_at": nu(), "updated_at": nu(), "ronder": 1, "max_ronder": 3,
                "domare_kod": "ÄNDRA", "domare_utlatande": "Domaren: oklart.", "board_version": None,
@@ -178,7 +178,7 @@ class FejkadSupabase:
         if namn == "zeus_ide_godkann_kriterier":
             ide = next(i for i in self.ideer if i["ide_id"] == args["p_ide"])
             if args["p_board_sha"] != ide["board_sha"] or ide["status"] != "vantar_godkannande":
-                return self._json(route, {"message": "zeus_spärr: inte The boards senaste utlåtande"}, 400)
+                return self._json(route, {"message": "zeus_spärr: inte Styrelsens senaste utlåtande"}, 400)
             summa = sum(args[k] for k in ("p_budget_bygge_sek", "p_budget_verktyg_sek",
                                           "p_budget_annonser_sek", "p_budget_utskick_sek"))
             projekt = str(uuid.uuid4())
@@ -203,7 +203,7 @@ class FejkadSupabase:
             ide = next(i for i in self.ideer if i["ide_id"] == args["p_ide"])
             if ide["status"] != "analys" or len(args["p_motivering"]) < 20:
                 return self._json(route, {"message": "zeus_spärr: inte möjligt"}, 400)
-            text = "ÄGARENS BESLUT: The board lämnade inget utlåtande i den här ronden. Motivering: " + args["p_motivering"]
+            text = "ÄGARENS BESLUT: Styrelsen lämnade inget utlåtande i den här ronden. Motivering: " + args["p_motivering"]
             ide.update(status="vantar_godkannande", board_kod="OKLAR", board_utlatande=text, board_version=1,
                        board_sha="b" * 64, board_uppdrag_status="cancelled", board_uppdrag_i_felko=False)
             return self._json(route, {"ide_id": ide["ide_id"], "status": "vantar_godkannande", "board_sha": "b" * 64})
@@ -313,6 +313,9 @@ class ResaIdeFranFil(unittest.TestCase):
     def _ladda_upp(self, text):
         p = self.page
         p.goto(HEM + "#ideas")
+        p.wait_for_selector("#ideaNew", timeout=15000)
+        if p.is_hidden("#ideaOwnForm"):
+            p.click("#ideaNew")  # Ny idé öppnar uppladdningen i en egen panel
         p.wait_for_selector("#ideaUpload:not([hidden])")
         p.check("input[name=source][value=text]")
         p.fill("#ideaText", text)
@@ -351,15 +354,18 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertIn(("POST", "/rest/v1/rpc/zeus_ide_underlag_skicka"), self.db.anrop)
         self.assertIn("väntar i kö", p.inner_text("#ideaUploadList"))
 
-        # Workern läser underlaget och skapar idékortet; rådet och The board bedömer.
+        # Workern läser underlaget och skapar idékortet; rådet och Styrelsen bedömer.
         self.db.zeus_skapar_ide(self.db.underlag[0]["underlag_id"], "Bokningssida för frisörer")
         p.click("#ideaUploadRefresh")
         self._visa_ide()
-        p.wait_for_selector("#ideaDetail .idea-state.state-vantar_godkannande", timeout=15000)
+        p.wait_for_selector("#ideaDetail [data-idea-status=vantar_godkannande]", timeout=15000)
         self.assertIn("Bokningssida för frisörer", p.inner_text("#ideaDetail"))
 
         # Ägaren godkänner med budget, mandat och låsta acceptanskriterier (118).
         self._fyll("[data-idea-budget=bygge]", "300")
+        for post in ("verktyg", "annonser", "utskick"):
+            self._fyll(f"[data-idea-budget={post}]", "0")  # fälten börjar tomma; 0 skrivs aktivt
+        self.assertIn("max 300", p.inner_text("[data-idea-action=approve]"))
         p.check("[data-idea-mandat=publicera]")
         p.click("[data-idea-action=approve]")
         self.assertIn("acceptanskriterier", p.inner_text("[data-idea-field-error]"))  # utan kriterier skickas inget
@@ -367,7 +373,7 @@ class ResaIdeFranFil(unittest.TestCase):
         self._fyll("[data-idea-kriterier]", "\n".join(KRITERIER))
         self._fyll("[data-idea-designref]", "https://example.com/referens.png")
         p.click("[data-idea-action=approve]")
-        p.wait_for_selector("#ideaHistoryList .idea-state.state-godkand", state="attached", timeout=15000)
+        p.wait_for_selector("#ideaDetail [data-idea-status=godkand]", timeout=15000)
         self.assertIn("Godkännandet är sparat", p.inner_text("#ideaMessage"))
         ide = self.db.ideer[0]
         self.assertEqual((ide["status"], ide["budget_bygge_sek"], ide["mandat"]), ("godkand", 300, ["publicera"]))
@@ -388,9 +394,8 @@ class ResaIdeFranFil(unittest.TestCase):
                                               "status": "saknas", "atgard": "Välj sms-leverantör"}],
                                          "kanter": [{"fran": "sida", "till": "sms", "text": "påminnelse"}]}})
         p.click("#ideaRefresh")
-        p.wait_for_selector("#ideaHistoryList [data-idea-select]", state="attached", timeout=15000)
-        p.evaluate("document.getElementById('ideaHistory').open = true")
-        p.click("#ideaHistoryList [data-idea-select]")
+        p.click("#ideaTab-godkand")
+        p.click("#ideaList [data-idea-select][data-idea-status=godkand]", timeout=15000)
         p.wait_for_selector("[data-systemkarta] svg.systemkarta-svg", timeout=15000)
         self.assertIn("Välj sms-leverantör", p.inner_text("[data-systemkarta]"))
 
@@ -405,14 +410,14 @@ class ResaIdeFranFil(unittest.TestCase):
         self._logga_in()
         p.goto(HEM + "#ideas")
         p.wait_for_function("document.getElementById('ideaUploadGate').textContent.includes('väntar i kön')", timeout=15000)
-        self.assertEqual(p.inner_text("#ideaUploadSend").strip(), "Ladda upp och analysera")
+        self.assertEqual(p.inner_text("#ideaUploadSend", timeout=15000).strip(), "Ladda upp och analysera")
         self._ladda_upp("Idé som väntar på en worker med filstöd.")
         self.assertIn(("POST", "/rest/v1/rpc/zeus_ide_underlag_skicka"), self.db.anrop)
         self.assertEqual(self.fel, [])
 
     def test_a_stuck_board_can_run_again_or_be_overridden_by_the_owner(self):
-        """The boards uppdrag misslyckades (tomt modellsvar): idén får Kör The board
-        igen och Gå vidare utan The board, i stället för att fastna i Analyseras."""
+        """Styrelsens uppdrag misslyckades (tomt modellsvar): idén får Kör Styrelsen
+        igen och Gå vidare utan Styrelsen, i stället för att fastna i Analyseras."""
         tid = str(uuid.uuid4())
         self.db.uppgifter.append({"id": tid, "status": "failed", "i_felko": True, "goal": "[RÅD] board",
                                   "result": "No executable action returned.", "error": None})
@@ -422,9 +427,9 @@ class ResaIdeFranFil(unittest.TestCase):
         self._logga_in()
         p.goto(HEM + "#ideas")
         p.wait_for_selector("#ideaDetail .idea-owner-panel", timeout=15000)
-        self.assertIn("The board kunde inte bedöma idén", p.inner_text("#ideaDetail"))
+        self.assertIn("Styrelsen kunde inte bedöma idén", p.inner_text("#ideaDetail"))
         p.click("[data-idea-action=board-retry]")
-        p.wait_for_function("document.getElementById('ideaMessage').textContent.includes('The board körs igen')", timeout=15000)
+        p.wait_for_function("document.getElementById('ideaMessage').textContent.includes('Styrelsen körs igen')", timeout=15000)
         self.assertEqual(self.db.uppgifter[0]["status"], "pending")
 
         # Om den misslyckas igen går ägaren vidare med en egen motivering.
@@ -435,8 +440,8 @@ class ResaIdeFranFil(unittest.TestCase):
         p.click("[data-idea-action=override-open]")
         self._fyll("[data-idea-motivering]", "Jag känner marknaden och vill pröva idén ändå.")
         p.click("[data-idea-action=override]")
-        p.wait_for_selector("#ideaDetail .idea-state.state-vantar_godkannande", timeout=15000)
-        self.assertIn("Du gick vidare utan The boards utlåtande", p.inner_text("#ideaDetail"))
+        p.wait_for_selector("#ideaDetail [data-idea-status=vantar_godkannande]", timeout=15000)
+        self.assertIn("Du gick vidare utan Styrelsens utlåtande", p.inner_text("#ideaDetail"))
         self.assertIn(("POST", "/rest/v1/rpc/zeus_ide_board_overstyr"), self.db.anrop)
         self.assertEqual(self.fel, [])
         self.assertEqual(self.utat, [])
@@ -448,8 +453,8 @@ class ResaIdeFranFil(unittest.TestCase):
         self._logga_in()
         p.goto(HEM + "#ideas")
         p.wait_for_selector("[data-idea-action=approve]", timeout=15000)
-        self.assertEqual(p.inner_text("[data-idea-action=approve]").strip(), "Godkänn ändå")
-        self.assertIn("The board rekommenderar STOPPA", p.inner_text("#ideaDetail"))
+        self.assertEqual(p.inner_text("[data-idea-action=approve]").strip(), "Godkänn version 1 (mot rekommendationen)")
+        self.assertIn("Styrelsen rekommenderar Stoppa", p.inner_text("#ideaDetail"))
         self.assertFalse(p.is_disabled("[data-idea-action=approve]"))
 
     def test_a_rejected_idea_can_be_reopened_or_deleted(self):
@@ -458,9 +463,8 @@ class ResaIdeFranFil(unittest.TestCase):
         p = self.page
         self._logga_in()
         p.goto(HEM + "#ideas")
-        p.wait_for_selector("#ideaRejectedList [data-idea-select]", state="attached", timeout=15000)
-        p.evaluate("document.getElementById('ideaRejected').open = true")
-        p.click("#ideaRejectedList [data-idea-select]")
+        p.click("#ideaTab-avslagen", timeout=15000)
+        p.click("#ideaList [data-idea-select][data-idea-status=avslagen]", timeout=15000)
         p.click("[data-idea-action=reopen]", timeout=15000)
         p.wait_for_function("document.getElementById('ideaMessage').textContent.includes('återupptagen')", timeout=15000)
         self.assertEqual(sparad["status"], "vantar_godkannande")
@@ -472,9 +476,8 @@ class ResaIdeFranFil(unittest.TestCase):
                                  "uppdrag_status": "completed", "lage": "ide_skapad", "created_at": nu(),
                                  "updated_at": nu(), "_sokvag": uid + "/bort.docx"})
         p.click("#ideaRefresh")
-        p.wait_for_selector("#ideaRejectedList [data-idea-select]", state="attached", timeout=15000)
-        p.evaluate("document.getElementById('ideaRejected').open = true")
-        p.click("#ideaRejectedList [data-idea-select]")
+        p.click("#ideaTab-avslagen", timeout=15000)
+        p.click("#ideaList [data-idea-select][data-idea-status=avslagen]", timeout=15000)
         p.click("[data-idea-action=delete]", timeout=15000)
         p.wait_for_function("document.getElementById('ideaMessage').textContent.includes('raderad')", timeout=15000)
         self.assertNotIn(bort, self.db.ideer)

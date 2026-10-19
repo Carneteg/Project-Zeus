@@ -21,8 +21,8 @@
 --
 -- Raderingen görs bara inuti zeus_ide_radera: spärrarna i 073, 049 och 110 släpper
 -- igenom den när zeus.ide_radera är satt i samma transaktion och avvisar allt annat
--- som förut. Vyn zeus_ide_status får tre kolumner sist (The boards senaste uppdrag),
--- så att sidan kan erbjuda Kör The board igen via felkön.
+-- som förut. Vyn zeus_ide_status får fyra kolumner sist (The boards senaste uppdrag och
+-- alla uppdrag i senaste ronden), så att sidan kan visa köad, körs, blockerad och klar.
 
 -- 1. Vyn: samma kolumner som 118 och tre nya sist.
 create or replace view zeus_ide_status with (security_invoker = true) as
@@ -35,7 +35,8 @@ select i.id as ide_id, i.titel, i.kalla, i.status, i.kort, i.project_id, i.creat
        m.budget_bygge_sek, m.budget_verktyg_sek, m.budget_annonser_sek, m.mandat,
        m.budget_utskick_sek,
        m.acceptanskriterier, m.designreferens,
-       bt.id as board_uppdrag_id, bt.status as board_uppdrag_status, bt.i_felko as board_uppdrag_i_felko
+       bt.id as board_uppdrag_id, bt.status as board_uppdrag_status, bt.i_felko as board_uppdrag_i_felko,
+       ru.uppdrag as rond_uppdrag
 from zeus_ideer i
 left join lateral (select x.* from zeus_ide_bedomningar x where x.ide_id = i.id order by x.version desc limit 1) b on true
 left join lateral (select y.* from zeus_bedomningar y join zeus_rad r on r.id = y.rad_id
@@ -43,6 +44,14 @@ left join lateral (select y.* from zeus_bedomningar y join zeus_rad r on r.id = 
 left join lateral (select t.id, t.status, t.i_felko from agent_tasks t join zeus_rad r on r.id = t.rad_id
                    where r.ide_id = i.id and t.rad_roll = 'board'
                    order by r.created_at desc, t.created_at desc limit 1) bt on true
+-- Alla uppdrag i idéns senaste rond (roll, läge, felkö, senaste ändring), så att sidan
+-- kan skilja köad, körs, blockerad och klar per steg (UX-granskningen 2026-10-19, P0).
+left join lateral (select coalesce(jsonb_agg(jsonb_build_object('roll', t.rad_roll, 'status', t.status,
+                                                                'i_felko', t.i_felko,
+                                                                'andrad', coalesce(t.completed_at, t.started_at, t.claimed_at, t.created_at))
+                                             order by t.created_at), '[]'::jsonb) as uppdrag
+                   from agent_tasks t
+                   where t.rad_id = (select r.id from zeus_rad r where r.ide_id = i.id order by r.created_at desc limit 1)) ru on true
 left join zeus_projektmandat m on m.ide_id = i.id;
 
 -- 2. Spärrarna släpper bara igenom zeus_ide_radera.
