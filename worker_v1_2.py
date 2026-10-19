@@ -1875,6 +1875,23 @@ def task_klass(goal, standard):
     return standard if standard in VAXEL_KLASSER else "research"
 
 
+def verktygsklass(task, klass):
+    """QA 2026-10-19: tasks that must end in a tool call (the board's and the
+    judge's verdict, the system map, the idea from an upload) go to a class
+    whose first route reliably calls tools. On Gemini Flash (research) they
+    stopped with plain text or an empty reply: all 9 failed tasks in a week
+    ran only on Gemini, while every run on Sonnet completed. An explicit
+    [KLASS:...] in the goal still wins."""
+    goal = task.get("goal") or ""
+    if KLASS_MARKER in goal:
+        return klass
+    if task.get("rad_roll") in ("board", "domare"):
+        return "granska"
+    if SYSTEMKARTA_MARKER in goal or IDEA_UNDERLAG_MARKER in goal or task.get("source") == "ide_underlag":
+        return "skriva"
+    return klass
+
+
 def make_vaxel_client(client, task, exekverare=None):
     """VaxelClient for this task, or None when exekverare.via_vaxel is off.
     Raises when it is on but cannot be used, so a run never bypasses the
@@ -1893,7 +1910,7 @@ def make_vaxel_client(client, task, exekverare=None):
                .eq("id", task.get("workspace_id")).execute()).data or []
     if not ws_rows:
         raise RuntimeError("växeln: uppdragets arbetsyta hittades inte")
-    klass = task_klass(task.get("goal") or "", str(settings.get("exekverare.standardklass") or "research"))
+    klass = verktygsklass(task, task_klass(task.get("goal") or "", str(settings.get("exekverare.standardklass") or "research")))
     tak = (client.table("zeus_klasser").select("max_tokens_tak")
            .eq("klass", klass).execute()).data or []
     name = (exekverare or os.environ.get("WORKER_NAME", DEFAULT_WORKER_NAME)).strip().lower()

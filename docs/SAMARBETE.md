@@ -596,3 +596,18 @@ Codex beställde rättelsen. PR:en är separat, från main `b219dad`, och ändra
 - Säkerhetsrapporten visar 66 inloggat anropbara SECURITY DEFINER-funktioner, mot 69. De fyra INFO-fynden om RLS utan policy och det avstängda skyddet mot läckta lösenord kvarstår som förut.
 - BO-01 och BO-02 är fortfarande inte verifierade i drift, eftersom ett riktigt projekt och ett riktigt ägarbeslut saknas. #44 är fortsatt blockerad.
 
+
+### 2026-10-19, Claude — QA-granskningen, åtgärd 2: verktygsbundna uppdrag går till en klass som anropar verktyg
+
+- **P1 #5:** styrelsens och domarens utlåtanden går till klassen `granska`, som i databasen beskrivs som "Granskning och domare" och har Sonnet först.
+  - Systemkartan och idén från en uppladdad fil går till `skriva`, som också har Sonnet först.
+  - Tidigare gick allt detta till `research`, där Gemini Flash kommer först.
+  - En uttrycklig `[KLASS:...]` i målet gäller fortfarande.
+- **Underlaget från drift för 7 dagar:**
+  - alla 9 misslyckade uppdrag kördes bara på Gemini;
+  - alla 10 som kördes på Sonnet blev klara;
+  - per anrop kostar Sonnet cirka 0,26 kr och Flash cirka 0,16 kr.
+- **Rådets skill-uppdrag och övriga textuppdrag** är oförändrade.
+- **Routningen i databasen** (ägarens inställning) är orörd.
+  - P1 #4, det döda ledet `gemini_aistudio`, är ett ägarval i Kommandobryggan och föreslås i PR:en.
+- Ingen migration. Python är grönt.
