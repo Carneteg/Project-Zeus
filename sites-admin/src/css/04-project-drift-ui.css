@@ -1,2 +1,12 @@
 
   .project-drift-list{display:grid;gap:10px;margin:16px 0}.project-drift-card{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;padding:15px 16px;border:1px solid var(--border);border-radius:12px;background:var(--panel);color:var(--text);cursor:pointer}.project-drift-card[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 18%,transparent)}.project-drift-card strong,.project-drift-card small{display:block}.project-drift-card small{color:var(--muted);margin-top:3px}.project-drift-link{color:var(--accent);font-size:13px}.project-drift-card:hover{border-color:var(--accent)}#projectDriftDetail{margin-top:18px}#projectDriftDetail .project-detail-top{margin-bottom:16px}#projectDriftDetail .project-detail-top h3{margin:8px 0 4px;font-size:24px}#projectDriftDetail .project-detail-top p{margin:0}.project-drift-card + .project-drift-card{margin-top:0}
+
+/* 133: förlopp, budget och förhandsvisning i projektdetaljen. */
+.project-forlopp { margin-top: 1.25rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.project-forlopp .notice.warn { background: var(--ux-beslut-bg); color: var(--ux-beslut); border-radius: 8px; padding: .75rem 1rem; margin: .5rem 0 1rem; }
+.project-forlopp .meter { height: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; max-width: 420px; }
+.project-forlopp .meter > span { display: block; height: 100%; background: var(--accent); }
+.project-forlopp ul.plain { list-style: none; padding-left: 0; }
+.project-forlopp label { display: block; margin: .5rem 0; }
+.project-forlopp input[type="number"], .project-forlopp input[type="text"], .project-forlopp textarea { width: 100%; max-width: 420px; }
+.project-forlopp button[aria-pressed="true"] { font-weight: 700; }

@@ -365,7 +365,9 @@ PROJEKT_RAD = ("\n\nSkriv bara i projektets mapp (se projekt_lage) med write_fil
                "content=\"width=device-width, initial-scale=1\">, ingen sida bredare än skärmen, köpknappen "
                "synlig i båda vyerna, innehållet läsbart utan JavaScript, inga mallrester och inga "
                "inloggningar. Lägg till en 404.html som länkar till startsidan. "
-               "Workern kontrollerar, publicerar och pushar när du är klar.")
+               "Workern kontrollerar, publicerar och pushar när du är klar. "
+               "Följ agarens_scope i projekt_lage: bygg inte det som står under utanfor_scope, "
+               "och följ ägarens instruktion om den finns.")
 
 
 KOMPONENT_RAD = ("\n\nKOMPONENTBEVAKNING (097). Projektets stack: statisk HTML, CSS och JS utan byggsteg, "
