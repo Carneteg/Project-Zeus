@@ -22,7 +22,7 @@ SHA = 'a' * 40
 
 def git(repo, *args):
     env = {'PATH': os.environ['PATH'], 'GIT_AUTHOR_NAME': 't', 'GIT_AUTHOR_EMAIL': 't@invalid',
-           'GIT_COMMITTER_NAME': 't', 'GIT_COMMITTER_EMAIL': 't@invalid', 'HOME': str(repo)}
+           'GIT_COMMITTER_NAME': 't', 'GIT_COMMITTER_EMAIL': 't@invalid', 'HOME': str(repo), **s.GIT_NO_AUTO}
     return subprocess.run(['git', '-C', str(repo), *args], capture_output=True, text=True,
                           check=True, env=env).stdout.strip()
 
@@ -56,7 +56,8 @@ class ExportTree(unittest.TestCase):
         git(self.origin, 'add', '-A'); git(self.origin, 'commit', '-q', '-m', 'bas')
         self.base = git(self.origin, 'rev-parse', 'HEAD')
         self.repo = t / 'repo'
-        subprocess.run(['git', 'clone', '-q', str(self.origin), str(self.repo)], check=True)
+        subprocess.run(['git', 'clone', '-q', str(self.origin), str(self.repo)], check=True,
+                       env={**os.environ, **s.GIT_NO_AUTO})
         self.t = t
 
     def bundle(self, files, parent='main', name='b'):
@@ -83,6 +84,16 @@ class ExportTree(unittest.TestCase):
         with patch.object(s, 'MAX_BUNDLE_BYTES', 10), patch.object(s, '_git', side_effect=AssertionError('git ran')):
             with self.assertRaisesRegex(s.SandladaFel, 'för stort'):
                 s.export_tree(self.repo, b, self.base, sha, self.t / 'w')
+
+    def test_git_never_starts_background_gc(self):
+        # En gc i bakgrunden skriver vidare i repot efter anropet; den får aldrig starta.
+        env = s._env()
+        out = subprocess.run(['git', '-C', str(self.repo), 'config', '--get', 'gc.auto'], capture_output=True,
+                             text=True, env=env).stdout.strip()
+        self.assertEqual(out, '0')
+        out = subprocess.run(['git', '-C', str(self.repo), 'config', '--get', 'maintenance.auto'], capture_output=True,
+                             text=True, env=env).stdout.strip()
+        self.assertEqual(out, 'false')
 
     def test_refuses_a_too_large_tree_before_extracting_anything(self):
         b, sha = self.bundle({f'f{i}.txt': 'x' for i in range(5)})

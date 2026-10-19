@@ -60,9 +60,15 @@ class SandladaFel(Exception):
     """A bundle, tree or result that must not go further."""
 
 
+# Ingen automatisk gc eller underhåll i bakgrunden: en fristående git-process som skriver i
+# repot efter att anropet är klart kan inte städas undan eller begränsas.
+GIT_NO_AUTO = {'GIT_CONFIG_COUNT': '2', 'GIT_CONFIG_KEY_0': 'gc.auto', 'GIT_CONFIG_VALUE_0': '0',
+               'GIT_CONFIG_KEY_1': 'maintenance.auto', 'GIT_CONFIG_VALUE_1': 'false'}
+
+
 def _env():
     return {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'GIT_TERMINAL_PROMPT': '0',
-            'HOME': tempfile.gettempdir()}
+            'HOME': tempfile.gettempdir(), **GIT_NO_AUTO}
 
 
 def _git(repo, *args, run=subprocess.run):

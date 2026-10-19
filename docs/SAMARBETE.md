@@ -663,3 +663,7 @@ Tobias: "kör steg 1". PR:en ligger ovanpå #58.
    - `run_tests` ger alltid en orsak när ett resultat är rött, till exempel en annan slutkod än noll utan misslyckade tester.
 
 Tester: molnet 81 OK. Docker-beviset ger OK i alla fyra fall: angrepp, rött bygge, främmande commit och flod.
+
+### 2026-10-19, Claude — #59: ingen gc i bakgrunden
+- `test_refuses_a_too_large_tree_before_extracting_anything` föll en gång i push-körningen. Orsaken var `OSError: Directory not empty: pack`: en fristående `git gc --auto` skrev i repot medan tempkatalogen städades. Ingen flake att köra om, utan en verklig brist: samma bakgrundsprocess kunde skriva i publiceringsjobbets repo efter anropet.
+- `cloud/sandlada.py` stänger av `gc.auto` och `maintenance.auto` för alla git-anrop via `GIT_CONFIG_COUNT`. Testhjälparna gör samma sak, och ett nytt test kontrollerar det. 26/26 gröna, ExportTree 20 gånger i rad gröna.
