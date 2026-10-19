@@ -1143,5 +1143,5 @@ begin
   ok := m9 is null; detalj := coalesce(m9, 'ok'); return next;
   test := 'timeout via hamta, kontrollera och svep bevarar hela uppdraget efter byte till annan exekverare';
   ok := m10 is null; detalj := coalesce(m10, 'ok'); return next;
-end $;
+end $$;
 revoke all on function zeus_selftest_moln_bygglagen() from public, anon, authenticated, service_role;
