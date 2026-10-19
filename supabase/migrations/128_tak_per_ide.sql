@@ -21,14 +21,15 @@ on conflict (nyckel) do nothing;
 
 create table zeus_ide_tak (
   id uuid primary key default gen_random_uuid(),
+  nr bigint generated always as identity,
   ide_id uuid not null,
   tak_sek numeric(10, 2) not null check (tak_sek >= 0 and tak_sek <= 500),
   motivering text not null check (length(btrim(motivering)) between 3 and 500),
   created_at timestamptz not null default now()
 );
-create index zeus_ide_tak_ide on zeus_ide_tak (ide_id, created_at desc);
+create index zeus_ide_tak_ide on zeus_ide_tak (ide_id, nr desc);
 comment on table zeus_ide_tak is
-  'Ägarens eget kostnadstak per rond för en idé (128). Bara nya rader; den senaste gäller. Ingen främmande nyckel: en raderad idé (122) lämnar historiken kvar.';
+  'Ägarens eget kostnadstak per rond för en idé (128). Bara nya rader; den senaste (högst nr) gäller. Ingen främmande nyckel: en raderad idé (122) lämnar historiken kvar.';
 alter table zeus_ide_tak enable row level security;
 create policy zeus_ide_tak_agare on zeus_ide_tak for select to authenticated using (public.is_admin());
 revoke all on zeus_ide_tak from anon, authenticated, service_role;
@@ -51,7 +52,7 @@ create trigger zeus_ide_tak_guard before insert or update or delete on zeus_ide_
 -- Taket för en idé: ägarens senaste, annars standardtaket.
 create or replace function zeus_ide_tak_sek(p_ide uuid)
 returns numeric language sql stable security definer set search_path = public as $$
-  select coalesce((select t.tak_sek from zeus_ide_tak t where t.ide_id = p_ide order by t.created_at desc, t.id desc limit 1),
+  select coalesce((select t.tak_sek from zeus_ide_tak t where t.ide_id = p_ide order by t.nr desc limit 1),
                   (zeus_installning('rad.tak_per_ide_sek') #>> '{}')::numeric)
 $$;
 
@@ -119,7 +120,7 @@ select i.id as ide_id, r.id as rad_id,
        case when r.id is null then 0 else zeus_rad_kostnad_sek(r.id) end as kostnad_sek,
        zeus_ide_tak_sek(i.id) as tak_sek,
        exists (select 1 from zeus_ide_tak t where t.ide_id = i.id) as eget_tak,
-       (select t.motivering from zeus_ide_tak t where t.ide_id = i.id order by t.created_at desc, t.id desc limit 1) as motivering
+       (select t.motivering from zeus_ide_tak t where t.ide_id = i.id order by t.nr desc limit 1) as motivering
 from zeus_ideer i
 left join lateral (select x.id from zeus_rad x where x.ide_id = i.id order by x.created_at desc, x.id desc limit 1) r on true;
 
