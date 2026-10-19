@@ -35,3 +35,8 @@ Lägesbild vid starten: PR65 beeb4ebb och PR67 e2161aa har gröna kontroller. PR
 
 ## Framgångsmått
 En faktisk gransknings-/kodleverans per oblockerat pass, verifierade tester, bevarad checkpoint och tydligt hinder när inget kan göras. Ingen framdrift får hittas på för att fylla en timrapport.
+
+## Skärpt ägarorder 2026-10-19
+Färdigställ Zeus för obemannad molndrift. Prioritera verifierad byggkedja framför nya funktioner, med beständig prioriterad kö, en skrivande ägare och sparade checkpoints. Byt till verifierat tillgänglig AI vid token-/kvot-/körningsfel inom befintliga budgetar och mandat.
+
+[Acceptansprovet](ACCEPTANSPROV-OBEMANNAD.md) styr slutmålet: ett godkänt projekt ska slutföras enligt samtliga låsta krav inklusive nödvändiga integrationer, återstart och oberoende granskning. Preview ensam räcker inte. Saknade API:er/MCP:er och åtkomst ska visas per projekt med säkra tomma platshållare och återupptagning efter verifierad anslutning. Stoppa utvecklingsschemat efter verifierat slutmål och lämna slutrapport. Dessa krav är ännu inte runtimeimplementering.
