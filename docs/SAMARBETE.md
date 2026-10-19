@@ -612,3 +612,16 @@ Tobias: "kör molnbygget nu ovanpå #35", och därefter "merga först och sedan 
 - **`requirements-cloud.txt`:** `playwright`, `greenlet` och `pyee` är tillagda med hashar. Alla tidigare versioner och hashar är oförändrade. Ett projektbygge kräver visuell granskning före publicering.
 - **Inte gjort:** ändringen av `.github/workflows/zeus-cloud-run.yml` nekades av den automatiska säkerhetskontrollen och kringgicks inte. Den gäller `contents: write`, `persist-credentials: true`, Chromium, kloning av `zeus-produkter` med ägarens token och timeout 60. Förslaget står i `docs/cloud/MOLNBYGGE.md`; Tobias eller Codex beslutar och lägger in det. Utan det tar molnet som förut bara text-, råds- och filuppdrag, eftersom förmågorna känns av och inte är påslagna.
 - **Tester:** molnet 54 OK (12 nya) och Python 487 OK.
+
+### 2026-10-19, Claude — molnbygge: diffen tillbakadragen, separerad design, byggläget stängt
+
+Codex underkände förslaget för molnflödet, och Claude instämmer. Genererad testkod skulle köras som samma användare som processen med servernyckeln, och token skulle ligga i `.git/config`. Ingen agent får föra in diffen.
+- **`cloud_runtime.py`:** `SPLIT_BUILD_READY = False` är en kodkonstant som ingen miljövariabel läser.
+  - Molnet anmäler aldrig `bygge` eller `projekt` och tar aldrig arbetsytan projekt.
+  - Ett bygge som ändå lämnas ut underkänns med orsak, före modellanrop och utan att någon kod körs.
+- **`docs/cloud/MOLNBYGGE.md`:** ny design med tre jobb.
+  - `agent`: nyckel men ingen skrivtoken, kör aldrig kod.
+  - `test`: inga hemligheter, `permissions: {}`, container med `--network none`.
+  - `publicera`: kör aldrig kod, kontrollerar paketets sha256 mot databasen, validerar sökvägar och filtyper, kortlivad skrivtoken bara här.
+  - Designen redovisar dagens skydd per uppdragstyp och steg 1–5 med vem som gör vad.
+- Ingen ändring i molnflödet, inget molnbygge startat. Molnets tester ger 56 OK.

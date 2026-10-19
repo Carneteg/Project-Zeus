@@ -385,6 +385,7 @@ class CloudBuildRun(unittest.TestCase):
         db.rows['zeus_workspaces'].append({'id': 'projekt-id', 'slug': 'projekt', 'status': 'aktiv', 'vaxel_pa': True})
         return w, db
 
+    @patch.object(m, 'SPLIT_BUILD_READY', True)
     def test_project_task_is_claimed_only_with_its_repository(self):
         w, db = self.projekt_worker()
         with patch.object(m, 'produkter_repo', return_value=None):
@@ -395,6 +396,7 @@ class CloudBuildRun(unittest.TestCase):
             self.assertEqual(m.run_once(w, db, self.root), 0)
         self.assertEqual(w.CLAIM_WORKSPACES, ['zeus', 'projekt'])
 
+    @patch.object(m, 'SPLIT_BUILD_READY', True)
     def test_project_build_gets_no_zeus_context_and_the_build_deadline(self):
         w, db = self.projekt_worker()
         w.task = {'id': 'task-id', 'goal': 'Bygg sajten', 'workspace_id': 'projekt-id', 'projekt_id': 'p1'}
@@ -421,6 +423,18 @@ class CloudBuildRun(unittest.TestCase):
         self.assertIsNone(seen['policy']('write_file', {'path': '/elsewhere/sajt/index.html'}),
                           'a build writes where its worktree policy allows, not under docs/cloud/')
 
+    def test_a_build_handed_out_anyway_fails_before_any_model_call(self):
+        w, db = self.worker()
+        w.task = {'id': 'task-id', 'goal': 'Bygg', 'workspace_id': 'zeus-id', 'bygg_godkannande_id': 'g1'}
+        w.set_status = []
+        w.set_task_status = lambda c, tid, fields, owner=None: w.set_status.append((tid, fields, owner))
+        self.assertEqual(m.run_once(w, db, self.root), 0)
+        self.assertEqual(w.seen_goals, [], 'no model call')
+        self.assertEqual(w.statuses, [], 'run_task never started')
+        self.assertEqual(w.set_status[0][1]['status'], 'failed')
+        self.assertIn('cloud_build_refused', [e[0] for e in w.events])
+
+    @patch.object(m, 'SPLIT_BUILD_READY', True)
     def test_zeus_build_keeps_the_zeus_context(self):
         w, db = self.worker()
         w.task = {'id': 'task-id', 'goal': 'Bygg funktionen', 'workspace_id': 'zeus-id', 'bygg_godkannande_id': 'g1'}
@@ -448,6 +462,17 @@ class CloudDependenciesAndCapabilities(unittest.TestCase):
             with patch.object(m.importlib.util, 'find_spec', return_value=None):
                 self.assertNotIn('ide_underlag', m.cloud_capabilities())
 
+    def test_no_builds_or_projects_before_the_separated_build_path(self):
+        self.assertIs(m.SPLIT_BUILD_READY, False)
+        src = Path(m.__file__).read_text(encoding='utf-8')
+        self.assertIn('\nSPLIT_BUILD_READY = False\n', src)
+        self.assertNotRegex(src, r"environ[^\n]*SPLIT_BUILD_READY|SPLIT_BUILD_READY[^\n]*environ")
+        with patch.object(m, 'can_push', return_value=True), patch.object(m, 'produkter_repo', return_value=Path('/x')):
+            caps = m.cloud_capabilities()
+            self.assertNotIn('bygge', caps); self.assertNotIn('projekt', caps)
+            self.assertEqual(m.claim_workspaces(), ['zeus'])
+
+    @patch.object(m, 'SPLIT_BUILD_READY', True)
     def test_builds_only_with_push_access_and_projects_only_with_their_repository(self):
         with patch.object(m, 'can_push', return_value=False), patch.object(m, 'produkter_repo', return_value=None):
             caps = m.cloud_capabilities()
@@ -468,6 +493,7 @@ class CloudDependenciesAndCapabilities(unittest.TestCase):
         with patch.object(m.subprocess, 'run', side_effect=OSError('no git')):
             self.assertFalse(m.can_push(REPO))
 
+    @patch.object(m, 'SPLIT_BUILD_READY', True)
     def test_produkter_repo_needs_a_git_clone(self):
         with tempfile.TemporaryDirectory() as tmp:
             with patch.dict(os.environ, {'ZEUS_PRODUKTER_REPO': tmp}):
