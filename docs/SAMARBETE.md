@@ -26,6 +26,8 @@ Läget för Zeus kapaciteter står i [KAPACITETSREGISTER.md](KAPACITETSREGISTER.
 - [TikTok, paket 1 (2026-10-18)](research/2026-10-18-tiktok.md): ChatGPT:s fynd från Tobias gillade videor, jämförda med Zeus. Fynden är Paperclip, Superpowers, Glasser, en innehållsstudio, LinkedIn och Jarvis. Inget är installerat eller köpt; förslagen väntar på Tobias beslut.
 - [TikTok, paket 2 (2026-10-18)](research/2026-10-18-tiktok-paket-2.md): hela Gillar-listan (636 poster) från ChatGPT, jämförd med Zeus. Spåren är n8n-mönster, OpusClip, designreferens före kod, Tango, mobilappar, rapportering, minne och media. Inget är installerat; de bästa spåren är återbruk av eget innehåll och designreferens före kod.
 - [TikTok, paket 2, bilaga: länkregister (2026-10-18)](research/2026-10-18-tiktok-paket-2-register.md): 179 poster som kan ha nytta för teknik, rapporter eller innehåll, avdubblerade mot paket 1 och 2. Varje post har en status: researchkö, låg prioritet, täcks redan, ej relevant eller oklart. Det är en researchkö, inte ett mandat.
+- [TikTok, paket 3: fördjupning (2026-10-18)](research/2026-10-18-tiktok-paket-3.md): verktyg som ChatGPT identifierat i videobilden. Första kandidaten är TestSprite för oberoende acceptanstester. Den jämförs först med en egen Playwright-resa. Rocket, Emergent, TopoExport och Ardor.cloud bedöms som ingen åtgärd eller överlapp.
+  Kompletteringen fördjupar de 128 oklara posterna. Den rangordnar röst till idékort först och rapportmall med åtgärd och ansvar som tvåa; flerkanalsdistribution och bildvarianter är villkorade.
 
 ## Styrande uppdrag från 2026-10-12 kl. 16:12 — version 1.2
 
@@ -421,3 +423,7 @@ Tobias beställde att samla kvarvarande omergat/opushat arbete. Timutvecklingen 
 - Oberoende granskning och sammanslagning återstår. Se OVERLAMNING.
 
 - Slutsynk mot main `15fef9e5` efter #63: båda historikerna och nytillkomna main-anteckningar bevaras. Oberoende godkännande av `91552a8` är infört i OVERLAMNING; dess fyra CI-jobb var gröna. Ny CI gäller den slutliga dokumentationssynken.
+
+
+### 2026-10-19, Codex — PR #21: historisk research bevarad
+Synkad mot main `589431956b42ff69165226b6a399ad9103bab1bb` med båda föräldrarna och all main-dokumentation bevarad. Paket 3 och registerändringen bevaras exakt från granskad head `4c2be9fed40838ea46a41c288592ddc1b65ec9b7`. Underlaget är historisk research från 2026-10-18, inte aktuell driftstatus eller mandat till integration. Ingen körkod, installation, ny rättighet eller aktivering ingår. Ny CI på sista head krävs före merge; sammanslagning har inte gjorts i detta pass.
