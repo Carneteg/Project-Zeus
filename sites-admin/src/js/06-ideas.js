@@ -83,7 +83,7 @@ async function loadIdeas(manual=false,force=false){
   if(new Set(rows.map(x=>x.ide_id)).size!==rows.length)throw new Error('changed');
   ideaRows=rows;ideaReady=true;ideaLastRead=Date.now();renderIdeaAttention();
   if(manual){ideaEditing=false;if(ideaUncertain&&confirm('Listan är nu hämtad. Har du kontrollerat om den tidigare åtgärden redan genomförts? Gör inget nytt försök om statusen fortfarande är oklar.'))ideaUncertain=false;}
-  $('ideaUploadSend').disabled=!IDEA_UPLOAD_CLOUD_READY||ideaUploadBusy||ideaUploadUncertain;loadIdeaUploads();$('ideaBackend').textContent=rows.filter(x=>x.status==='vantar_godkannande').length+' idé(er) väntar på ditt beslut. Idéer som analyseras kan avslås direkt. Skills, Domaren och sist The board bedömer varje idé.';
+  $('ideaUploadSend').disabled=!ideaUploadOpen()||ideaUploadBusy||ideaUploadUncertain;loadIdeaUploads();$('ideaBackend').textContent=rows.filter(x=>x.status==='vantar_godkannande').length+' idé(er) väntar på ditt beslut. Idéer som analyseras kan avslås direkt. Skills, Domaren och sist The board bedömer varje idé.';
   renderIdeas(manual);return true;
  }catch{if(generation===ideaGeneration){ideaReady=false;renderIdeaAttention();$('ideaBackend').textContent='Idéflödet kunde inte hämtas. Migration 073/074 kan saknas i drift, eller anslutningen är bruten. Inga beslut kan skickas.';renderIdeas(manual);}return false;}
  finally{if(generation===ideaGeneration)ideaLoading=false;}
