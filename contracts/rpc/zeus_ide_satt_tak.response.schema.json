@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_ide_satt_tak.response.v1.json",
+  "title": "RPC zeus_ide_satt_tak(): svar",
+  "description": "Taket som nu gäller och rondens kostnad.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ide_id",
+    "tak_sek",
+    "kostnad_sek"
+  ],
+  "properties": {
+    "ide_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "tak_sek": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 500
+    },
+    "kostnad_sek": {
+      "type": "number",
+      "minimum": 0
+    }
+  }
+}

@@ -25,6 +25,10 @@ function statusBlockers(){
   const felko=data.zeus_felko;
   if(!felko||felko.error)unknown.push('felkön');
   else{const n=felko.rows.filter(r=>rowScope('zeus_felko',r)).length;if(n)current.push({text:n+(n===1?' uppdrag':' uppdrag')+' i felkön väntar på Kör igen eller Avfärda.',href:'#card-drift'});}
+  // 133: ett projekt där budgeten inte räcker eller kostnadstaket stoppade ett bygge.
+  const forlopp=data.zeus_projekt_forlopp;
+  if(forlopp&&!forlopp.error)for(const r of forlopp.rows.filter(r=>r.kraver_atgard))current.push({text:'Projekt '+r.projekt+': '+r.kraver_atgard+' Höj budgeten eller minska scope.',href:'#card-project-v2'});
+  if(forlopp&&!forlopp.error&&typeof projektByggLage==='function')for(const r of forlopp.rows){const l=projektByggLage(r);if(l)current.push({text:'Projekt '+r.projekt+': bygget misslyckades och ingen körning pågår. '+l.orsak+(l.moln?' '+l.moln:''),href:'#card-project-v2'});}
   // 131: väntande uppdrag som ingen aktiv worker kan ta, med orsaken från databasen.
   const blocked=data.zeus_uppdrag_blockerade;
   if(!blocked||blocked.error)unknown.push('väntande uppdrag');

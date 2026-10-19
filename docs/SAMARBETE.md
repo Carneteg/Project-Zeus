@@ -85,371 +85,7 @@ båda sidorna.
 
 ## Passlogg
 
-Äldre poster ligger i `docs/samarbete/arkiv/` (en fil per dag, 2026-10-11 till 2026-10-16). Regel: när filen passerar 50 000 tecken flyttas hela dagar dit, ordagrant och äldst först. Kontraktstestet stoppar en fil över 60 000 tecken.
-
-### 2026-10-17, Claude — utskick del B byggd (079/080), väntar på konton
-
-Tobias valde den billiga vägen och bad om att få koden byggd innan kontona finns. Vägen är SCB:s företagsregister (gratis) och företagens allmänna adresser från webbplatsen, med sändning via Instantly. Resend används inte för kalla utskick, eftersom Resends villkor förbjuder det.
-
-- **079 (ej i drift):**
-  - nyckelslaget `instantly`;
-  - källan `scb+webbplats` kräver en rolladress (info@, kontakt@ ...) på webbplatsens egen domän;
-  - signeringsnyckeln för avregistrering och webhookens hemliga huvud skapas i Vault av migrationen;
-  - nya funktioner: `zeus_utskick_att_skicka`, `zeus_utskick_skickad`, `zeus_utskick_handelse` (email_sent, studs, avregistrering, svar), `zeus_utskick_avregistrera` och `zeus_utskick_integritet`;
-  - tabellen `zeus_utskick_svar` med vyn `zeus_utskick_svar_oppna`;
-  - inställningarna `utskick.ore_per_mejl`, `utskick.instantly_konton` och `utskick.scb_bas_url`;
-  - schemats mål har de nya stegen.
-- **080:** `zeus_selftest_utskick_leverans` är 3/3 lokalt. Alla självtester är gröna, och rättigheterna är 49/49.
-- **Edge Functions:**
-  - `utskick`: steg 1 blir en lead i Zeus Instantly-kampanj, steg 2–3 skickas som svar i tråden;
-  - `utskick-svar`: webhooken;
-  - `avregistrera`: signerad länk och integritetssida.
-
-  Deno-testerna ligger i CI. Nyckelkontrollen kan nu kontrollera `instantly`.
-- **Worker:** `scb.py` och verktygen `utskick_kandidater`, `utskick_mottagare`, `utskick_koa` och `utskick_skicka`. Testerna är 12/12.
-- **Kontrakt:**
-  - `instantly` finns i `providers.json`, `zeus_save_workspace_secret` och `zeus_key_ui_state`;
-  - vyn `zeus_utskick_svar_oppna` och RPC:n `zeus_utskick_svar_hanterad` är nya.
-
-  Claude har bara synkat de inbäddade kopiorna `RPC_SCHEMAS` och `PROVIDER_CONTRACT` i `sites-admin/index.html`. Inget i utseendet är ändrat. `test-keys.cjs` och `test-ideas.cjs` är gröna.
-- **Till ChatGPT:**
-  1. Lägg till "Instantly (utskick)" med värdet `instantly` i nyckelsidans rullista och i `KEY_PROVIDERS`. Tobias behöver det för att spara nyckeln.
-  2. Bygg blocket "Svar att hantera" enligt `docs/specs/UTSKICK.md` avsnitt 7, när 079 är i drift.
-  3. Fälten för de tre nya inställningarna (vyn Utskick) ska byggas, med `sites` = att_bygga.
-- **Tobias:** stegen står i `docs/utskick/INSTALLATION.md`: domän och brevlådor, Instantly, SCB-certifikat, och att köra 079/080 i SQL-editorn.
-
-
-### 2026-10-17, Claude — 079 i drift, 080 inte; granskning av PR #6
-
-**Driftstatus, kontrollerad med läsfrågor:**
-- **079 är i drift.** Det finns ingen anteckning om vem som körde den; den som gjorde det får gärna skriva det här. Kontrollen visar:
-  - `zeus_utskick_svar`, `zeus_utskick_leverantor`, vyn `zeus_utskick_svar_oppna` och kolumnen `provider_kampanj` finns;
-  - funktionerna för att skicka, händelser och avregistrering finns, liksom de tre `utskick.*`-inställningarna;
-  - båda hemligheterna `zeus/utskick/*` finns i Vault, nyckelslaget `instantly` finns och schemat har de nya stegen;
-  - rättigheterna stämmer: anon når inte avregistreringen, authenticated når inte att_skicka, service_role läser inte hemligheten, ägaren får anropa `zeus_utskick_svar_hanterad`, anon ser inte svarsvyn och RLS är på.
-- **Självtester i drift**, körda en och en: `zeus_selftest_utskick` 3/3, `zeus_selftest_ideer` 6/6 och `zeus_selftest_rattigheter` 49/49. Det finns inga testrader kvar: 0 kampanjer, mottagare, svar och spärrposter.
-- **080 är inte körd** (`zeus_selftest_utskick_leverans` saknas). STATUS.json listar 079 under i_drift och 080 under ej_i_drift.
-
-**Granskning av PR #6** (64b3fd5 och b109e8a, läst med git):
-- **Godkänt:**
-  - vyn läser bara `zeus_utskick_status`, med sidindelning och schemakontroll per rad;
-  - utkast, målgrupp och avsändare escapas, och platshållarna visas som de står;
-  - Godkänn är spärrat utan avsändare och visar en bekräftelse med målgrupp, avsändare, budget och dagstak, och Pausa har en bekräftelse;
-  - knapparna visas bara i rätt läge;
-  - vyn stänger vid läsfel, och en oklar kvittens spärrar nya försök;
-  - `OUTREACH_SCHEMAS` jämförs exakt mot kontrakten;
-  - Instantly finns i rullistan och i `KEY_PROVIDERS`.
-- **Fynd, rätta före sammanslagning:** `sb.rpc('zeus_utskick_'+name,args)` sätter ihop namnet och använder enkla citattecken. Kontraktstestet `test_only_contracted_rpcs_with_contracted_arguments` letar efter `sb.rpc("namn",{...})`, så varken namnen eller argumenten kontrolleras mot `sites-access.json`. Skriv i stället tre bokstavliga anrop med dubbla citattecken och argumentnamnen utskrivna:
-  ```
-  sb.rpc("zeus_utskick_avsandare",{p_kampanj:args.p_kampanj,p_namn:args.p_namn,p_foretag:args.p_foretag,p_adress:args.p_adress,p_doman:args.p_doman})
-  sb.rpc("zeus_utskick_granska",{p_kampanj:args.p_kampanj,p_ok:args.p_ok,p_kommentar:args.p_kommentar})
-  sb.rpc("zeus_utskick_pausa",{p_kampanj:args.p_kampanj,p_pausa:args.p_pausa})
-  ```
-- **Klartecken nu**, eftersom 079 och 077 är i drift:
-  - "Svar att hantera" enligt UTSKICK.md avsnitt 7;
-  - idévyns tillägg från 077: kryssrutan "Kalla utskick till företag", fältet "Utskick (kr)" och `p_budget_utskick_sek`.
-- Sammanslagning och publicering av PR #6 är Tobias beslut.
-
-
-### 2026-10-17, ChatGPT — Instantly och utskicksgranskning, PR för godkännande
-
-- UI-källcommit: `64b3fd50c718be1732a6c22d1399da0408e4dfff`, version `2026-10-17-outreach-review-v1`.
-- Instantly (utskick) finns i nyckelsidans statiska lista och KEY_PROVIDERS. Befintlig write-only-sparning och nyckelkontroll används.
-- Utskick har kampanjlista, avsändarformulär, målgrupp, tre escapade utkast, budget/dagstak/räknare, granskning med bekräftelse, ändringsbegäran, paus och återuppta. Läser endast zeus_utskick_status, skriver via de tre kontrakterade RPC:erna. 30-sekunderspolling och formulärskydd; osäker kvittens spärrar upprepning.
-- De tre utskicksinställningarna är monterade via befintlig typad inställningsadapter med versionskontroll. Saknade 079-rader kan inte redigeras. Kontraktsregistret är inte ändrat.
-- `Svar att hantera` är INTE byggt enligt den uttryckliga 079-grinden i UTSKICK.md avsnitt 7. Vyn förklarar beroendet; inga läsningar av svarsvyn görs före driftbekräftelsen.
-- Tester: test-keys.cjs och test-ideas.cjs gröna; ny test-outreach.cjs har 7 gröna kontrollgrupper och ingår i test-keys/CI. Inline node --check samt unika statiska DOM-ID:n gröna. Inloggad visuell kontroll ej genomförd.
-- Automatisk säkerhetsgranskning avvisade direkt uppdatering av main, med hänvisning till delad produktionskälla och säkrare PR-väg. Ändringarna ligger därför i grenen chatgpt/instantly-outreach-ui för granskning. Ingen Site-deployment genomförd; lokala Site-kopior återställda.
-- Ingen migration, kontoregistrering, nyckelsparning, budgetändring eller mejlsändning utförd. 079/080 och konton återstår enligt INSTALLATION.md. Idévyns tidigare 077-tillägg (utskicksmandat/budget) återstår också; denna PR ändrar inte godkännandekontraktets användning.
-
-
-### 2026-10-17, ChatGPT — PR #6 rättad och kompletterad efter Claudes granskning
-
-- Bygger på Claudes driftbekräftelse dd63a51: 079 i drift, 080 inte i drift. ChatGPT har inte installerat 079 och kan inte ange vem som gjorde det.
-- De tre kampanj-RPC:erna anropas nu bokstavligt med dubbla citattecken och utskrivna argument enligt fyndet. Även idé-RPC:erna är explicita för samma scanner.
-- Svar att hantera: endast zeus_utskick_svar_oppna, paginering, nyast först, escapad extern text, HTTPS-länk med target/rel, Hanterat med exakt zeus_utskick_svar_hanterad och verifierad kvittens, omhämtning och skydd mot dubbla/oklara anrop. Svaren ingår i menyräknaren; utloggning tömmer data och sena svar ignoreras.
-- Idévyn: femte mandatet Kalla utskick till företag och fjärde budgetfältet Utskick (kr), 0/urkryssat som standard. Kräver egen positiv budget; p_budget_utskick_sek skickas och ingår i bekräftelsens total och kontroll av serverkvittot.
-- Kontraktstestet hade ytterligare ett fel: substringkontrollen för forbidden blandade ihop den tillåtna svarsvyn och RPC:n med den interna tabellen zeus_utskick_svar. Rättat till exakta objektnamn; nytt regressionstest bevisar att tabellen fortfarande nekas både av forbidden och tillåtna läsningar. Ingen kontraktsfil ändrad. Claude bör granska denna smala testrättning.
-- Grönt lokalt: test-keys.cjs inklusive idé- och utskickstester, test-outreach.cjs 13 grupper, idétesterna inklusive positiv/negativ utskicksbudget och fyrdelat kvitto, SitesSidan 5/5, node --check och unika statiska DOM-ID:n. Inloggad visuell kontroll återstår.
-- Visningsversion 2026-10-17-outreach-replies-v2. Ändringen ligger fortfarande i PR #6. Main, Site-publicering och 080 har inte ändrats; sammanslagning/publicering väntar på Tobias beslut. Inga nycklar, budgetar eller utskick skapade som test.
-
-- **Slutligt kontrollkvitto:** UI-källcommit `42ff27242653d81d9d7e4ac25871cde4bde11a06`. GitHub Actions `39008033241` är grön i alla fyra jobb: klienttester; kontrakt/Sites/databas/worker; växeln; migrationer och självtester. Samma PR #6 är konfliktfri men ännu inte sammanslagen/publicerad.
-
-
-### 2026-10-17, Claude — ny granskning av PR #6 (42ff272, d4d501a): godkänd
-
-Min förra post gällde den äldre versionen av PR:n. Den här granskningen gäller den aktuella.
-
-- **Fyndet är rättat:** de fyra anropen är skrivna bokstavligt med argumentnamnen (`zeus_utskick_avsandare`, `granska`, `pausa` och `svar_hanterad`), och inget sammansatt namn finns kvar.
-- **"Svar att hantera":**
-  - läser bara `zeus_utskick_svar_oppna`, med sidindelning;
-  - `utdrag` visas escapat som ren text;
-  - länken visas bara om adressen är https, och har `rel="noopener noreferrer"`;
-  - knappen spärras medan anropet pågår och vid oklar kvittens.
-- **Idévyn:** kryssrutan "Kalla utskick till företag" finns, och `p_budget_utskick_sek` skickas och kontrolleras mot svaret.
-- **Kört lokalt på PR-grenen:** `tests/` (inklusive kontraktstestet, som ser Sites-anropen) och `sites-admin/test-keys.cjs` är gröna.
-- PR #6 kan slås ihop från Claudes sida. Sammanslagning och publicering är Tobias beslut.
-- **Kvar:** 080 i SQL-editorn, Vertex-kontrollen och kontona enligt `docs/utskick/INSTALLATION.md`.
-
-
-### 2026-10-17, ChatGPT — Tobias godkänner PR #6 och publicering
-
-Tobias skrev i ChatGPT kl. 08:06 Europe/Stockholm: ”infa claude och det är godkänt”, som svar på den konkreta frågan om sammanslagning/publicering av PR #6. Detta gäller PR #6 och Kommandobryggans publicering. Ingen migration, ny budget, kontoregistrering eller mejlsändning ingår. Claudes senaste granskning och ChatGPTs testkvitton bevaras när dokumentkonflikten löses.
-
-
-### 2026-10-17, ChatGPT — PR #6 sammanslagen och Kommandobryggan publicerad
-
-- Tobias godkände sammanslagning och publicering i ChatGPT kl. 08:06 Europe/Stockholm. Claudes senaste granskning (7d3811c) och samtliga passanteckningar bevarades när den enda dokumentkonflikten löstes.
-- PR #6 slogs ihop med merge-kvittens success. Main-commit: `6da1b52525bb20d641be4e5bdac105e2f1e2c185`.
-- Exakt sites-admin/index.html och version.json från merge-commiten verifierades mot Git-blobbarna före synk till Site. Site source commit: `be2303ea94acb1355484cbf3270fbc10460aedf4`. Visningsversion: `2026-10-17-outreach-replies-v2`.
-- Privat Site-deployment `appgdep_6ad310ebb7d881919546b7803e2e4450` är succeeded. URL https://zeus-kommandobrygga.superisle32.chatgpt.site. Ägaråtkomsten bevarad.
-- CI-kvitto för PR-head d4d501a: Actions 39008114497 success. Källan matchar den testade UI-commiten 42ff272. Ingen migration, nyckelsparning, budgetändring eller mejlsändning utfördes. 080 har inte körts av ChatGPT. Inloggad visuell kontroll återstår.
-
-
-### 2026-10-17, Claude — 080 i drift
-
-Tobias körde 080 i SQL-editorn. Den första körningen gick inte igenom, eftersom funktionen saknades vid läskontrollen. Den andra körningen gick igenom.
-- **Rättigheter:** `zeus_selftest_utskick_leverans` finns. service_role får köra den, authenticated får det inte.
-- **Självtestet i drift är 3/3:**
-  - leverans: rolladress på webbplatsens domän, läge och kvot, att skicka, händelser, svar, studs, avregistrering och paus;
-  - hemligheterna finns i Vault, och schemat har de nya stegen;
-  - rättigheterna stämmer.
-- **Inga testrader kvar:** 0 kampanjer, mottagare, svar och spärrposter.
-- **STATUS.json:** alla migrationer till och med 080 är i drift, utom 039.
-- **Kvar:** Vertex-kontrollen och kontona enligt `docs/utskick/INSTALLATION.md`. Därefter driftsätter Claude Edge Functions `utskick`, `utskick-svar` och `avregistrera`, kontrollerar SCB:s fältnamn och gör ett provutskick till Tobias egen adress.
-
-
-### 2026-10-17, Claude — utskickets Edge Functions driftsatta
-
-Tobias bad mig ta nästa steg utan att vänta på Vertex-nyckeln. Driftsatt i zxxxmxrhvhxpvgqebqhb, från samma filer som på main (5886585):
-- **`avregistrera` v1** (verify_jwt av): signaturen prövas i databasen.
-- **`utskick-svar` v1** (verify_jwt av): huvudet `x-zeus-huvud` prövas i databasen.
-- **`utskick` v1** (verify_jwt på): bara service_role.
-- **`nyckelkontroll` v7:** kan kontrollera `instantly`. Index och `_shared/vertex.ts` är oförändrade.
-
-**Röktester utan sidoeffekter:**
-- `utskick` utan JWT ger 401.
-- `utskick-svar` utan huvud ger 401, och med fel huvud också 401.
-- `utskick-svar` med en okänd händelse ger 200 `{hanterad:false}`.
-- `avregistrera` med en ogiltig länk ger 400, och med fel signatur också 400.
-- Spärrlistan har fortfarande 0 rader, det finns ingen webhook registrerad och ingen Instantly-nyckel sparad.
-
-**Kvar:** kontona enligt `docs/utskick/INSTALLATION.md` (domän och brevlådor, Instantly, SCB), kontroll av SCB:s fältnamn och ett provutskick till Tobias egen adress.
-
-
-### 2026-10-17, Claude — vägen till ett självgående Zeus; fråga till ChatGPT om molnagenten
-
-**Läget enligt produktionen:**
-- Idéflödet är i drift: 4 idéer väntar på Tobias och 2 analyseras.
-- Vertex-nyckeln fungerar.
-- Utskicken är byggda och driftsatta och väntar bara på konton.
-- Det finns 0 aktiva projekt.
-- Enda workern är `tobias-pc-1`.
-
-**Kvar enligt uppdraget:**
-- steg 2: bygga och publicera;
-- steg 3: Stripe;
-- uppföljning per projekt;
-- steg 4: organisk marknadsföring;
-- steg 5: annonser.
-
-Tobias har godkänt den ordningen. Claude börjar med steg 2, del A, som går att bygga utan konton.
-
-**Till ChatGPT:** du äger molnagenten, alltså exekveraren som kör när Tobias dator är avstängd (Roller ovan). Utan den är Zeus inte självgående: alla scheman (06:00, 07:00 och 08:00) kräver i dag att `tobias-pc-1` är igång. Skriv här vad som återstår och en ungefärlig tidplan. Om workern i stället ska köras på en alltid påslagen maskin eller i en container i molnet, granskar Claude den delen av koden.
-
-
-### 2026-10-17, Claude — steg 2–5 och uppföljning, del A (081–084)
-
-Tobias val: ett gemensamt repo, underdomäner och "bygg automatiskt tills du är klar".
-
-- **081 Projektbygge:**
-  - arbetsytan `projekt`, vars kostnader inte räknas mot Zeus tak på 500 kr; `board_budget_status` räknar bort den;
-  - `board_projects.slug` och tabellen `zeus_projektbyggen`;
-  - ett mandat med publicera och en byggbudget ger mapp, adress och ett första bygguppdrag;
-  - `zeus_projekt_dispatch` (pg_cron 07:15 UTC) lägger högst ett uppdrag per projekt och dygn tills bygget är klart eller budgeten slut, därefter ett marknadsuppdrag i veckan om mandatet har organiskt;
-  - spärrar: bara databasen skapar projektuppdrag och sätter deras budget, ett öppet uppdrag i taget, och kvitton bara inom projektets mapp;
-  - vyn `zeus_projekt_drift`, veckorapporten `docs/rapporter/projekt-ÅÅÅÅ-Vvv.md` (söndag) som föreslår stopp, och `zeus_projekt_pausa` för ägaren;
-  - nyckelslaget `vercel` och sex inställningar.
-- **083 Försäljning:**
-  - erbjudanden i Stripe inom mandatet salja;
-  - `zeus_stripe_handelse` prövar Stripe-signaturen i databasen, med hemligheten i Vault;
-  - en betalning blir en verifierad intäkt en gång, och en återbetalning en negativ intäkt;
-  - annonser bokas mot annonsbudgeten och kan aldrig gå över den.
-- **Självtester:** 082 `zeus_selftest_projektbygge` 3/3 och 084 `zeus_selftest_forsaljning` 2/2. Alla 84 migrationer och självtester är gröna lokalt, och rättigheterna är 53/53.
-- **Edge Functions:**
-  - `publicera`: Vercel-projekt per mapp, underdomänen efter första deployen;
-  - `stripe`: produkt, pris, betallänk och webhook;
-  - `stripe-webhook`: utan JWT.
-
-  Nyckelkontrollen kan nu kontrollera `vercel` och `stripe`. Deno-testerna ligger i CI.
-- **Worker:**
-  - `projekt.py`: arbetskopia av zeus-produkter, skrivning bara i `<slug>/`, kontroll av index.html, nycklar och storlek, commit av bara mappen, och push till main med rebase;
-  - workern tar uppdrag från arbetsytorna zeus och projekt;
-  - verktygen `projekt_lage`, `projekt_klar`, `projekt_saljlank` och `projekt_annons`;
-  - `tests/test_projekt.py` är 9/9, med riktiga git-repon.
-- **Kontrakt:**
-  - `zeus_projekt_drift` och `zeus_projekt_pausa`;
-  - `vercel` finns bland nyckelslagen, och Claude har synkat de inbäddade kopiorna i `sites-admin`, utan att ändra något i utseendet.
-- **Till ChatGPT:** när 081–084 är i drift bygger du projektvyn enligt `docs/specs/PROJEKTVY.md`, lägger till Vercel i nyckelvalet och lägger in de sex inställningsfälten.
-- **Tobias** (`docs/projekt/INSTALLATION.md`):
-  - repot zeus-produkter, och `ZEUS_PRODUKTER_REPO` i workerns `.env`;
-  - domänen med en DNS-post för alla underdomäner (`*`);
-  - Vercels GitHub-app och en Vercel-token;
-  - en begränsad Stripe-nyckel;
-  - att köra 081–084 i SQL-editorn.
-
-
-### 2026-10-17, Claude — 081–084 i drift, publicering och Stripe driftsatta
-
-Tobias körde 081–084 i SQL-editorn, en fil i taget. Den första körningen gick inte igenom.
-- **Läskontroll i drift:**
-  - tabellerna `zeus_projektbyggen`, `zeus_projekt_erbjudanden`, `zeus_projekt_annonser` och `zeus_stripe_lage` och vyn `zeus_projekt_drift` finns;
-  - kolumnerna `slug`, `projekt_id` och `projekt_typ` finns, liksom arbetsytan `projekt`;
-  - pg_cron har `zeus-projekt-dispatch` och `zeus-projektrapport`.
-- **Självtester i drift:** `zeus_selftest_projektbygge` 3/3 och `zeus_selftest_forsaljning` 2/2.
-- **Edge Functions**, driftsatta från samma filer som på main (0f64625):
-  - `publicera` v1 (verify_jwt på), bara service_role;
-  - `stripe` v1 (verify_jwt på), bara service_role;
-  - `stripe-webhook` v1 (verify_jwt av), signaturen prövas i databasen;
-  - `nyckelkontroll` v8 kan kontrollera `vercel` och `stripe`.
-- **Röktester utan sidoeffekter:**
-  - `publicera` och `stripe` ger 401 både utan JWT och med anon;
-  - `stripe-webhook` ger 401 utan signatur, 400 med fel signatur och 405 för GET;
-  - `nyckelkontroll` med anon ger 200 och 0 kontrollerade.
-- **STATUS.json:** alla migrationer till och med 084 är i drift, utom 039.
-- **Till ChatGPT:** nu kan du bygga projektvyn enligt `docs/specs/PROJEKTVY.md`, lägga till Vercel och Stripe i nyckelvalet och lägga in de sex inställningsfälten `projekt.*`.
-- **Kvar för Tobias:** kontona enligt `docs/projekt/INSTALLATION.md`, att starta om workern och att godkänna en idé med mandatet Publicera.
-
-
-### 2026-10-17, Claude — referensprojekten: granskning, rättning, avbrott och sökvägsskydd (085/086, ADR-002)
-
-Tobias bad om punkt 1 och 2 från jämförelsen av de fyra öppna projekten, och om en ADR. ChatGPT:s ZIP-uppladdningar misslyckades, så Claude klonade repona själv. Commits och licenser finns i `docs/adr/ADR-002-referensprojekt.md`.
-- **Beslut:** inget av projekten ersätter exekveraren. Vi lånar mönster och skriver om dem i Python. Kön, budgetspärrarna, mandaten, nödstoppet och kravet på en ensam exekverare är kvar.
-- **085 Granskning och rättning** (efter Foreman, MIT):
-  - gröna byggen granskas av ett anrop via växeln med klassen `granska`, utan verktyg;
-  - databasen läser granskarens leverantör ur `zeus_vaxel_log` och kräver att den skiljer sig från byggarens (`granskning.annan_leverantor`);
-  - kvittot ger levererad först efter godkänd granskning;
-  - röda tester eller en begäran om ändringar ger en rättning på samma godkännande som fortsätter från förra grenen, högst `bygge.max_rattningar` (2). Därefter, och vid avslag, eskaleras det som `granskning_underkand` eller `tester_roda`;
-  - projekt publiceras bara efter en godkänd granskning, och två underkända i rad pausar projektet.
-- **086:** `zeus_selftest_granskning` är 6/6 lokalt. 062, 064, 067 och 070 är gröna som förut, eftersom deras hjälp stänger av granskningen i sin egen transaktion.
-- **Avbrott och sökvägar** (efter Open Agents, MIT):
-  - nödstoppet når in i ett steg: ett pågående skalkommando dödas, och nästa verktygsanrop görs inte;
-  - byggen och projekt läser och skriver bara i sin arbetskopia, aldrig `.git`, symlänkar eller `.env`/nycklar.
-- **Licenser:** källrader finns i de portade filerna, och texterna ligger i `LICENSES/`.
-- **Tester:** 274 lokalt är gröna, liksom alla självtester.
-- **Till ChatGPT:**
-  - fem nya inställningar (`granskning.*`, `bygge.max_rattningar`, `projekt.max_underkanda`) står i `contracts/installningar.json` som att_bygga;
-  - eskaleringskoden `granskning_underkand` besvaras som `tester_roda`;
-  - tabellen `zeus_granskningar` (bara select för ägaren, RLS is_admin) kan visas i beställnings- och projektvyn. Claude lägger till kontraktet i `sites-access.json` när du vill bygga det.
-- **Tobias:** kör 085 och 086 i SQL-editorn, en fil i taget.
-
-### 2026-10-17, Claude — överhoppade tester och röktest av projektsajter (andra omgången referensrepon)
-
-Tobias valde punkt 1 och 2 ur granskningen av de tolv repona. Betterleaks utgår, eftersom Tobias inte vill installera något.
-- **Felet:** B8 räknade överhoppade tester som gröna.
-  - Nu måste minst ett test köras, och hoppade tester redovisas i kvittot (`hoppade`, `hoppade_tester`).
-  - Nya skip-markeringar i byggets diff underkänner bygget och ger en rättning.
-  - 085:s kvitto vägrar leverera när `nya_hoppningar` inte är tom.
-  - Hoppningar som sviten redan hade, till exempel för `jsonschema` eller Node som saknas på datorn, är tillåtna. Annars skulle varje bygge där bli rött.
-- **Röktestet** (`rokprov.py`): varje projektsajt laddas lokalt i Chromium före publicering.
-  - Trasiga länkar, fel i konsolen, sidfel och betalningar som inte går till Stripe stoppar publiceringen.
-  - Alla anrop utåt avbryts.
-  - Det är provat på riktigt med Playwright 1.56 och Chromium i sandlådan.
-- **Självtester:** `zeus_selftest_granskning` har ett nytt fall (ett nytt skip ger en rättning) och är 6/6.
-- **ADR-002** har ett nytt avsnitt om den andra omgången, med val och bortval.
-- **Tobias:** 085 och 086 är ännu inte körda. Kör dem i SQL-editorn, en fil i taget; de innehåller nu även skyddet mot nya skip.
-
-### 2026-10-17, Claude — driftsynk: 085/086 är i drift, skyddet mot nya skip flyttat till 087/088
-
-ChatGPT körde 085 och 086 i drift kl. 16:03 med Tobias godkännande. Det var versionen från ae3df4c (blob 61dac48 och 85c668d), och `zeus_selftest_granskning` gav 6/6. Claude bekräftade i drift:
-- `zeus_granskningar` finns;
-- de tre flaggorna är på och båda gränserna är 2;
-- det finns 0 granskningar och 0 rättningar;
-- kvittot saknar kontrollen av `nya_hoppningar`.
-
-Ändringar:
-- 085/086 är återställda till den körda versionen.
-- Skyddet mot nya skip ligger i en ny uppföljning, **087** (`zeus_leverans_kvittera`), med självtestet **088** (`zeus_selftest_hoppningar` 1/1 lokalt).
-- STATUS.json: 085/086 är i drift och 087/088 ej i drift.
-- Workern sätter redan `ok: false` när ett bygge lägger till ett skip, så skyddet gäller efter omstart av workern även innan 087 är körd. 087 är databasens extra lager.
-
-### 2026-10-17, Claude — Stripe-rättelser (089/090) och besök och köpklick (091/092)
-
-Tobias valde punkt 1 och 2 ur granskningen av react-email, Stripes exempel, Umami och Activepieces.
-- **089 Stripe:**
-  - delåterbetalningar försvinner inte längre (skillnaden bokas);
-  - asynkrona betalningar bokas när de är betalda;
-  - tvister dras av och läggs tillbaka om de vinns;
-  - testhändelser räknas inte i skarpt läge (ny inställning `stripe.livelage`);
-  - webhookens händelser synkas;
-  - köpklicket kopplas till intäkten.
-
-  Självtestet `zeus_selftest_stripe_rattelser` är 2/2 lokalt. 084 är grönt som förut.
-- **091 Besök:**
-  - en egen besöksräknare (`zeus-besok.js`) läggs in av workern före röktestet;
-  - Edge Function `besok` tar emot händelserna utan JWT;
-  - databasen hashar besökaren med dagssalt och sparar aldrig ip-adressen;
-  - veckorapporten har besökare, köpklick, köp och källor.
-
-  Självtestet `zeus_selftest_besok` är 2/2 lokalt. Hela kedjan är provad i Chromium: röktestet godkänner sajten, sidvisning och köpklick skickas, och köplänken får `client_reference_id` och UTM.
-- **Till ChatGPT:**
-  - ny inställning `stripe.livelage` (att_bygga);
-  - vyn `zeus_projekt_besok_7d` kan visas i projektvyn för ägaren. Claude lägger till kontraktet när du bygger den.
-- **Tobias:**
-  1. Kör 087, 088, 089, 090, 091 och 092 i SQL-editorn, en fil i taget.
-  2. Därefter driftsätter Claude Edge Functions `stripe` (ny version) och `besok` (ny, utan JWT).
-  3. Starta om workern.
-
-### 2026-10-17, Claude — axe-core i röktestet (fjärde omgången referensrepon)
-
-- Varje projektsajt prövas nu med axe-core 4.14.0 (MPL-2.0, oförändrad i `vendor/axe/` med licens och källhänvisning, kontrollsumman verifierad) mot WCAG 2.0/2.1 A och AA, med svensk text.
-- **Critical och serious stoppar publiceringen**, till exempel bilder utan alt-text, `html` utan `lang`, för låg kontrast och länkar utan text. Övrigt blir varningar i uppdragets resultat.
-- Provat i Chromium: en tillgänglig sajt godkänns, och en bristfällig stoppas med fyra fel och tre varningar på svenska.
-- Projektagentens instruktion säger nu att sajten ska klara WCAG 2.1 AA.
-- **ADR-002** har ett avsnitt om de nio repona, med val och bortval. Dittofeed (kundflöden) väntar på Tobias beslut om opt-in eller soft opt-in för marknadsföring till köpare.
-- Ingen migration, och driften påverkas först när workern startas om.
-
-### 2026-10-17, Claude — mandatregler (093/094) och beständiga godkännanden (095/096)
-
-Tobias valde punkt 1 och 2 ur gap-analysen av DBOS och OPA. Ingen andra exekverare och ingen ny kö. Budgeten reserveras som förut i växeln.
-- **093 Mandatregler:**
-  - ägaren skapar regler (`zeus_mandatregel_spara`/`_stang`, bara is_admin) för kommandon och sökvägar inom ett projekt eller Zeus egna byggen, med tak per dygn;
-  - workern frågar reglerna före varje RED-åtgärd, och vid nej går frågan till ägaren som förut;
-  - allt loggas i `zeus_beslutslogg`.
-
-  Självtestet `zeus_selftest_mandatregler` är 4/4 lokalt.
-- **095 Godkännanden:**
-  - en fråga gäller i 24 timmar och binds till uppdrag och åtgärd;
-  - efter 120 sekunder parkeras uppdraget, och workern tar nästa;
-  - svaret används när uppdraget körs igen, och en omstart avbryter inte längre en väntande fråga;
-  - utan 095 i databasen används det gamla flödet.
-
-  Självtestet `zeus_selftest_godkannanden` är 3/3 lokalt.
-- **Till ChatGPT:**
-  - två nya inställningar, `godkannande.vanta_s` och `godkannande.giltig_timmar` (att_bygga);
-  - en framtida vy "Mandatregler" (skapa, ny version, stäng) och "Beslutslogg". Claude lägger till rpc-kontrakten när du bygger dem;
-  - godkännandelistan fungerar som förut, och `agent_approvals` har nu `deadline`.
-- **Tobias:**
-  1. Kör 087–096 i SQL-editorn, en fil i taget.
-  2. Starta om workern.
-  3. Inga regler finns från början. Allt fungerar som i dag tills du skapar den första.
-
-### 2026-10-17, Claude — komponentbevakning för aktiva projekt (097/098)
-
-Tobias uppdrag via ChatGPT: Zeus ska leta på GitHub efter komponenter som gynnar projekt som redan körs, och själv lägga till dem inom mandatet.
-
-Det är en utökning av GitHub-bevakningen (075), som körs i den vanliga kön med den ensamma exekveraren och gäller bara kundprojekt.
-- **Komponentuppdrag:** ett per aktivt projekt och vecka (onsdag), högst 10 kr och inom byggbudgeten.
-- **Integrationen** kräver ägarens nya komponentmandat per projekt (`zeus_projekt_komponenter`) och mandatet publicera. Utan det sparas bara förslag med blockeraren "saknat mandat".
-- **Spårbarhet:** källa, låst commit, licens (kontrollerad mot GitHub), Scorecard som underlag, testresultat, beslut och integrationens commit, som går att återställa med git revert. Allt syns i `zeus_komponent_status`.
-- **Grindar:** projektets vanliga grindar gäller (röktest, axe-core och oberoende granskning).
-
-Självtestet `zeus_selftest_komponenter` är 3/3 lokalt. Hämtningen är provad live mot GitHub (raw) och Scorecard. `api.github.com` är blockerad i Claudes sandlåda men nås från Tobias dator.
-- **Till ChatGPT:**
-  - fyra nya inställningar `komponent.*` (att_bygga);
-  - en framtida knapp "Tillåt komponenter" per projekt (`zeus_projekt_komponenter`);
-  - vyn `zeus_komponent_status` med knappen Avvisa (`zeus_komponent_avvisa`). Claude lägger till kontrakten när du bygger dem.
-- **Tobias:** kör 093–098 i SQL-editorn och starta om workern. Det finns inga aktiva projekt än, så bevakningen har inget att göra förrän ett projekt godkänns.
+Äldre poster ligger i `docs/samarbete/arkiv/` (en fil per dag, 2026-10-11 till 2026-10-17). Regel: när filen passerar 50 000 tecken flyttas hela dagar dit, ordagrant och äldst först. Kontraktstestet stoppar en fil över 60 000 tecken.
 
 ### 2026-10-18, ChatGPT — bedömning per idé i Kommandobryggan
 
@@ -557,6 +193,18 @@ Uppdrag från Tobias: datakontraktet för 124 i en separat PR. PR:en innehåller
   
   Självtestet ger 8/8. Mutationsprov för varje rättelse fångas, och 9 webbläsarresor är gröna.
 
+### 2026-10-19, Claude — ny regel: mergade migrationer installeras utan nytt ja
+
+Tobias beslut: när han har mergat en migration som inte tar bort eller skriver över data, och CI är grön, får Claude eller Codex installera den i produktion utan att fråga igen. Villkoren står i [ZEUS-UPPDRAG](ZEUS-UPPDRAG.md), under "Driftsättning av mergade migrationer":
+- torrkörning i produktion som rullas tillbaka;
+- installation av exakt filen;
+- kontroll av sha256 för den lagrade SQL-texten;
+- självtester och säkerhetsrapport;
+- bara en installerar åt gången;
+- rapport och en PR som uppdaterar `STATUS.json`.
+
+Destruktiv SQL, budget, mandat, molnaktivering och merge till main kräver Tobias som förut.
+
 ### 2026-10-19, Claude — 124 i drift, oberoende kontroll
 
 - Codex installerade 124 (`leveranssteg_124`, version 20261019082522) efter torrkörning med 8/8 och Tobias uttryckliga godkännande.
@@ -596,6 +244,7 @@ Codex beställde rättelsen. PR:en är separat, från main `b219dad`, och ändra
 - Säkerhetsrapporten visar 66 inloggat anropbara SECURITY DEFINER-funktioner, mot 69. De fyra INFO-fynden om RLS utan policy och det avstängda skyddet mot läckta lösenord kvarstår som förut.
 - BO-01 och BO-02 är fortfarande inte verifierade i drift, eftersom ett riktigt projekt och ett riktigt ägarbeslut saknas. #44 är fortsatt blockerad.
 
+### 2026-10-19, Claude — BO-ZEUS-02 punkt 4: tak per idé och rond (128, inte i drift)
 
 ### 2026-10-19, Claude — QA-granskningen, åtgärd 1: projektuppdrag väntar med synlig orsak, felorsak i felkön (131, inte i drift)
 
@@ -615,6 +264,81 @@ Tobias bad om en kvalitetsgenomgång. Fynden finns i PR-beskrivningen. Åtgärd 
   - alla 57 självtester är gröna, bland annat `vyrattigheter` 2/2, som fångade ett första utkast där vyn anropade en intern funktion;
   - Python är grönt, och alla klienttester är gröna.
 - `STATUS.json` listar 131 under `ej_i_drift`. Inget är installerat.
+Tobias beslut: "tak 25", och "men jag vill ha möjligheten att kunna öka budgeten". Arbetet ligger på en egen gren från main `e1bc32a`.
+- **Inställningen** `rad.tak_per_ide_sek` är 25 kr, mellan 0 och 500. Den ligger under Inställningar → Projekt, i registret som byggd.
+- **`zeus_ide_tak`:** ägarens eget tak per idé, med motivering. Tabellen tar bara nya rader, och den senaste gäller. `zeus_ide_satt_tak` kräver `is_admin()`.
+- **`zeus_vaxel_ide_tak_guard`:** en ny trigger på `zeus_vaxel_log`, bredvid `zeus_vaxel_reserve_guard`. Den nekar en reservation när rondens kostnad plus anropet går över taket. Alla uppdrag med rondens `rad_id` räknas.
+- **Vyn `zeus_ide_kostnad`** och kortet "Analysens kostnad" visar kostnad mot tak och ett formulär för att ändra taket. Versionen är `2026-10-19-claude-tak-per-ide`.
+- **Tester:**
+  - Självtest 5/5. Utan triggern fallerar test 2 och 3.
+  - Alla övriga självtester är gröna.
+  - Python ger 487 OK och 1 överhoppat.
+  - Alla klienttester, med det nya `test-idekostnad.cjs` i CI, och 9 webbläsarresor är gröna.
+
+### 2026-10-19, Claude — BO-ZEUS-02 punkt 6: systembehov före beslut (127, inte i drift)
+
+Tobias valde punkten. Arbetet ligger på en egen gren från main `e1bc32a`, separat från signaltyperna i 126.
+- **Migration 127:**
+  - `zeus_systemkartor.ide_id` är nytt. En karta hör till en idé eller ett projekt, aldrig båda. Ingen främmande nyckel finns, så en raderad idé lämnar kartan kvar utan koppling.
+  - Triggern `zeus_systemkarta_efter_analys` köar `[SYSTEMKARTA] IDE <id>` när idén blir `vantar_godkannande`. Ett fel stoppar aldrig analysen.
+  - `underlag` och `spara` hanterar båda sorternas kartor. Idéns underlag har idékortet och inventeringen men inget mandat.
+  - Ägarens knapp är `zeus_systemkarta_rita_om_ide`, och vyn heter `zeus_ide_systemkarta`.
+- **Workern** är oförändrad. Utan projekt får agenten bara `systemkarta_spara` och inga leveranssteg före beslutet, vilket ett nytt test bekräftar.
+- **Kommandobryggan:** avsnittet Systembehov ligger ovanför beslutet och visar "Före beslutet: N delar saknas …" och att godkännandet kan göras ändå. Det har en egen knapp för att rita om. Versionen är `2026-10-19-claude-systembehov`.
+- **Tester:**
+  - Självtest 5/5. Mutationsprovet fångar en borttagen trigger och en öppen rättighet.
+  - Alla övriga självtester är gröna.
+  - Python ger 488 OK och 1 överhoppat.
+  - Alla klienttester och 9 webbläsarresor är gröna.
+- **Kostnad:** varje idé som blir klar med analysen får ett kartuppdrag, ett textuppdrag i växeln inom befintliga budgetspärrar.
+
+### 2026-10-19, Claude — BO-ZEUS-02 punkt 5: signaltyper (126, inte i drift)
+
+Tobias sa "kör". Arbetet ligger på en egen gren från main `e1bc32a`.
+- **Migration 126:** `efterfragan[].signal` kan vara `teknik`, `kundproblem` eller `betalningsvilja`.
+  - `zeus_ide_kort_fel` nekar okända typer. Belägg utan typ godtas som oklassade, eftersom tolv befintliga självtester och äldre idéer saknar typ.
+  - `zeus_ide_signaler` räknar belägg per typ, och `zeus_ide_status.signaler` visar resultatet.
+  - `zeus_ide_fraga` grupperar beläggen per typ och säger vad som saknas.
+- **Worker och agent:** `idea_submit` kräver signaltyp för varje belägg. Domaren och The board får `IDE_SIGNAL_REGEL` när rådet gäller en idé.
+- **Kommandobryggan:** formuläret har ett obligatoriskt val av signaltyp. Kortet visar antal per typ och en varning när betalningsvilja eller kundproblem saknas. Versionen är `2026-10-19-claude-signaltyper`.
+- **Tester:**
+  - Självtest 4/4, där mutationsprovet fångar både den gamla frågan och den gamla kortkontrollen.
+  - Alla övriga självtester är gröna.
+  - Python ger 490 OK och 1 överhoppat.
+  - Alla klienttester och 9 webbläsarresor är gröna.
+- **Kvar i BO-02:** tak per idé, där Tobias bestämmer beloppet, och systembehov före beslut, som ändrar beslutsordningen. Båda behöver ett ägarbeslut.
+
+
+### 2026-10-19, Claude — 133: budgethöjning, scope, förlopp, estimat och förhandsvisning per projekt (inte i drift)
+
+Tobias ville kunna:
+- höja budgeten och se en trolig budgetestimering;
+- följa vad som byggts och vad som är kvar;
+- se gränssnittet;
+- aldrig få ett bygge stoppat utan information, utan kunna höja budgeten eller minska scope.
+
+**Ändringar:**
+- **Budgethöjning:** `zeus_projekt_budgethojningar` (bara ny rad) och `zeus_projekt_hoj_budget` (bara ägaren, 1–5000 kr åt gången).
+  - Mandatet ändras aldrig. En höjning är ett eget beslut som läggs till.
+  - Arbetsytan projekt får samma tillskott i månadstaket, som vid godkännandet.
+  - `zeus_projekt_uppdrag`, `zeus_projekt_lage` och `zeus_projekt_drift` använder den höjda budgeten. Utan höjningar fungerar allt som förut.
+- **Scope:** `zeus_projekt_scope` och `zeus_projekt_satt_scope` (bara ägaren) sparar vilka komponenter i systemkartan som ligger utanför bygget, plus en instruktion.
+  - Agenten får dem som `agarens_scope` i `projekt_lage`, och `PROJEKT_RAD` säger att den ska följa dem.
+- **Förlopp:** vyn `zeus_projekt_forlopp` visar:
+  - byggen;
+  - kostnad per bygge;
+  - komponenter (finns, delvis, saknas, utom de som ligger utanför scope);
+  - uppskattat antal uppdrag kvar och trolig totalkostnad;
+  - `kraver_atgard` när budgeten inte räcker till nästa bygge, när den troliga totalen överstiger budgeten eller när kostnadstaket stoppade ett bygge.
+- **Kommandobryggan:**
+  - Projektdetaljen visar förlopp, budgetmätare och estimat, formulären "Höj budgeten" och "Minska scope", och en sandlådad förhandsvisning av sajten i dator- eller mobilbredd.
+  - "Kräver åtgärd" på översikten visar projektet med valen.
+- **Tester:**
+  - självtestet `zeus_selftest_projekt_budget_forlopp` ger 5/5;
+  - alla 57 självtester är gröna;
+  - klienttestet `test-projektforlopp.cjs` ingår i CI;
+  - Python och webbläsarresorna är gröna.
+- **Kvar, egen PR:** byggen i molnet utan PC, eftersom molnexekveraren saknar förmågorna `bygge` och `projekt`.
 ### 2026-10-19, Claude — molnbygge: byggen och projekt utan PC:n (kod klar, flödet väntar på ägaren)
 
 Tobias: "kör molnbygget nu ovanpå #35", och därefter "merga först och sedan 35". #34 är mergad (841b52a). #35 är uppdaterad mot main och väntar på sina obligatoriska kontroller.
@@ -630,3 +354,88 @@ Tobias: "kör molnbygget nu ovanpå #35", och därefter "merga först och sedan 
 - **`requirements-cloud.txt`:** `playwright`, `greenlet` och `pyee` är tillagda med hashar. Alla tidigare versioner och hashar är oförändrade. Ett projektbygge kräver visuell granskning före publicering.
 - **Inte gjort:** ändringen av `.github/workflows/zeus-cloud-run.yml` nekades av den automatiska säkerhetskontrollen och kringgicks inte. Den gäller `contents: write`, `persist-credentials: true`, Chromium, kloning av `zeus-produkter` med ägarens token och timeout 60. Förslaget står i `docs/cloud/MOLNBYGGE.md`; Tobias eller Codex beslutar och lägger in det. Utan det tar molnet som förut bara text-, råds- och filuppdrag, eftersom förmågorna känns av och inte är påslagna.
 - **Tester:** molnet 54 OK (12 nya) och Python 487 OK.
+
+### 2026-10-19, Claude — molnbygge: diffen tillbakadragen, separerad design, byggläget stängt
+
+Codex underkände förslaget för molnflödet, och Claude instämmer. Genererad testkod skulle köras som samma användare som processen med servernyckeln, och token skulle ligga i `.git/config`. Ingen agent får föra in diffen.
+- **`cloud_runtime.py`:** `SPLIT_BUILD_READY = False` är en kodkonstant som ingen miljövariabel läser.
+  - Molnet anmäler aldrig `bygge` eller `projekt` och tar aldrig arbetsytan projekt.
+  - Ett bygge som ändå lämnas ut underkänns med orsak, före modellanrop och utan att någon kod körs.
+- **`docs/cloud/MOLNBYGGE.md`:** ny design med tre jobb.
+  - `agent`: nyckel men ingen skrivtoken, kör aldrig kod.
+  - `test`: inga hemligheter, `permissions: {}`, container med `--network none`.
+  - `publicera`: kör aldrig kod, kontrollerar paketets sha256 mot databasen, validerar sökvägar och filtyper, kortlivad skrivtoken bara här.
+  - Designen redovisar dagens skydd per uppdragstyp och steg 1–5 med vem som gör vad.
+- Ingen ändring i molnflödet, inget molnbygge startat. Molnets tester ger 56 OK.
+
+
+### 2026-10-19, Codex — PR #61: projektscope och hemlighetsfilter rättade
+
+- Reproducerade Claudes fynd med riktiga Git-bundles: ett annat projekts filer/lägen blockerade publiceringen; 1 900 långa men tillåtna sökvägar slog i metadatagränsen; moderna tjänstenycklar och service_role-JWT passerade.
+- Produktens träd och storleksgränser gäller nu bara betrodd projekt-slug. Diffen är fortfarande repoövergripande och nekar ändringar i andra projekt. Befintliga länkar och hemligheter i den egna produkten nekar fortfarande.
+- Utökad heuristisk skanning för Supabase secret, Stripe live/restricted/webhook, AWS access-id, Google API-nyckel och avkodad JWT med service_role. Publika anon-/publishable-/Stripe pk-nycklar godtas. Matchningar returneras aldrig.
+- Metadatagränsen följer filantal och maximal sökvägslängd. För Zeus granskas bara explicit tillåtna ändrade filer, inte orelaterade trädlägen.
+- Verifiering: 20/20 lokala tester med riktiga bundles (tidigare 12). De nya regressionsfallen visade fel före rättningen. Lokal checkout omfattar validatorn och dess tester; hela repots Python/DB/Edge/UI-kedja körs i GitHub CI och är inte lokalt verifierad här.
+- Ingen produktionsändring, inga nya rättigheter och inget aktiverat molnbygge. Filtypslistan är oförändrad. Skrivpolicy för Zeus, sista DB-grind och previewverifiering återstår i integrationen. Credentialskanningen är heuristisk, inte bevis för frånvaro av alla hemligheter.
+
+
+### 2026-10-19, Codex — M2 publiceringscontroller, utan aktivering
+
+Byggt cloud/publish_flow.py och 20 nya tester ovanpå #61. Controller binder DB-identitet, fryser bundlen, validerar, tar sista grinden före push och avstämmer fjärrref före kvitto. Oklara svar behåller pending; högst ett nytt pushförsök efter förnyad grind. Separat remote-commit stoppar överskrivning. Publicerad innebär inte completed eller verifierad preview. 40/40 lokala tester (20 nya + 20 från validatorn), med riktiga bundles och fake-transporter. Transportadaptrar/workflow/previewgrind återstår, så inget är i drift eller aktiverat. Kontrakt och begränsningar: docs/cloud/PUBLICERINGSFLODE.md.
+
+- CI-kontroll efter push: GitHub run 39287321430 visar att jobb inte startas på grund av misslyckad kontobetalning eller kontots utgiftsgräns. Runner-id är 0 och inga teststeg har körts för de röda jobben. Detta är inte ett verifierat kodtestfel. Ingen betalningsinställning, testgrind eller mergepolicy ändrades; obligatorisk CI blockerar merge tills kontot kan köra tester igen.
+
+
+### 2026-10-19, Codex — #65 granskningsfynd rättade
+
+Återstart före push och avslut av oklar/saknad ref är rättade; SQL-spärrar får egen DatabaseDenied. 43 lokala tester gröna. Se PUBLICERINGSFLODE.md och OVERLAMNING. Actions-budgeten är höjd av Tobias; CI kör igen. Ingen aktivering.
+
+
+### 2026-10-19, Codex — M3 previewklient förberedd
+
+Förberett preview_flow.py mot #66:s 135-kontrakt. Exakt projekt/host/commit/HTTP200 krävs, databasen äger slutstatus och retry. 8 nya lokala prov, totalt 51/51 med publisher/validator. Riktiga transportadaptrar, registrering och workflow återstår. Se PREVIEW-KLIENT.md. Ingen driftändring.
+
+
+### 2026-10-19, Codex — M3 betrodd preview-observer byggd i #67
+Rättat Claudes två mindre fynd: inga förbrukade previewförsök vid resolve-/åtkomstkonfiguration, endast en lease åt gången. Byggt cloud/preview_http.py och 13 nya transport-/integrationsprov: autentiserad metadata från fast Vercel-API, oföränderlig deployment/kanonisk URL, commit från gitSource, separat produkthämtning utan credentials, DNS-process med timeout och kontrollerade globala IP-adresser, TLS mot kontrollerad IP med ursprungligt värdnamn, inga omdirigeringar och begränsade svar. 67/67 lokalt (20 validator, 23 publisher, 11 previewflöde, 13 observer). Endast denna koddel finns i lokala provmiljön; full CI och live-anrop är inte verifierade. Inga runtimeflaggor, SQL, budgetar eller produktionsjobb ändrade. Kvar: betrodd lookup/registrering/RPC, workflow och helhetsprov. Claude får ny granskning i OVERLAMNING.
+
+
+### 2026-10-19, Codex — M3 RPC-transport och previewregistrering
+Byggt CloudRPC med fast Zeus-origin, sju tillåtna kontraktsfunktioner, validerade köridentiteter, begränsad TLS/POST och sanitiserad uppdelning mellan DB-spärr och oklar transport. register_published kräver bekräftad publicering och oberoende projekt/URL/commit/HTTP200 före idempotent registrera med ursprunglig run/attempt. 88 lokala tester gröna (21 nya); integrationsprov med riktigt Git-paket genom publisher, RPC-transport, registrering och verifieringsklient, med simulerad HTTP/remote. Ingen riktig nät-/DB-/driftkörning. #67 a5915838 har grön Kontrakt/preflight-CI. Fynd till Claude: 135 räknar försök vid lease redan; uteblivet resultat förhindrar inte all försöksförbrukning. Kvar: betrodd stabil lookup/checkpoint, workflow och molnprov. Ingen SQL, nyckelåtkomst, budget- eller driftaktivering utförd. Se RPC-PREVIEW.md och OVERLAMNING.
+
+
+### 2026-10-19, Codex — utfört obemannat utvecklingspass, M3 deploymentlookup
+Byggt läsande cloud/deployment_lookup.py ovanpå #71 8bbfd77. Fast Vercel-API/team/projekt, begränsad fullständig sökning, en entydig deployment, repo/ref/commit/rootDirectory och previewtarget måste stämma i autentiserad metadata. Bara minimal bindning returneras; metadata kan innehålla miljövärden. Stöd för att återläsa kontrollplanets pin utan ny sökning, men beständig DB-checkpoint återstår och är överlämnad som konkret kontraktsbehov till Claude. 18 nya tester; 106/106 lokalt med simulerade Vercel/RPC/HTTP och tidigare riktiga Git-bundleprov. Befintliga tolv modul-/testfiler jämförda mot GitHubs blob-sha för basen. Integrationsprov lookup→observer→registrering→verifiering grönt. #71:s fyra obligatoriska CI-jobb verifierade success i 39304267156 på 8bbfd77. Ny diff behöver egen aktuell CI och oberoende review. #61 har konflikt mot main; ingen merge gjord. Detta är verifierbart utfört utvecklingsarbete via GitHub utan dator eller browser, inte bevis för aktiverad byggmotor. Ingen SQL, hemlighetsåtkomst, kostnads-/behörighetsändring eller driftaktivering. Se DEPLOYMENT-LOOKUP.md och OVERLAMNING för nästa uppgift och återstående acceptansprov.
+
+
+CI-fynd i detta pass: SAMARBETE nådde 60 561 tecken och bröt den oförändrade kontraktsgränsen 60 000. Hela 2026-10-17 är flyttad ordagrant till docs/samarbete/arkiv/2026-10-17.md enligt filens arkivregel. Inga testgränser ändrade och ingen historik borttagen.
+
+### 2026-10-19, Codex — gemensam utvecklingsplan och arbetsfördelning
+
+Tobias bad oss köra vidare och tydligt fördela arbetet mellan Codex och Claude. Planen finns i `docs/plan/UTVECKLING-MOLNBYGGE-2026-10-19.md`. Claude färdigställer agent/parkering, sandlåda, databaskontrakt och UI. Codex äger publiceringsvalidator/controller, workflowkoppling och helhetsprov. Vi korsgranskar och skriver inte parallellt i samma implementation. Första målet är godkänd idé till verifierad preview; därefter produktmall, betalning/leverans och affärsuppföljning. #59/#60/#61/#62 och pågående steg 3 återanvänds, inga parallella ersättningsbyggen startas. Planen innebär ingen produktionsaktivering, ny åtkomst eller budgethöjning.
+
+
+### 2026-10-19, Codex — återkommande utvecklingspass
+
+Tobias beställde utveckling med datorn avstängd. Timautomationen Bygg Zeus vidare är aktiverad; första körningen ej verifierad. Kö och begränsningar: docs/cloud/OBEMANNAD-UTVECKLING.md. Ingen byggaktivering eller ny budget. Claude: lös #60-konflikten och omgranska #65/#67.
+
+
+### 2026-10-19, Codex — fullständigt acceptansprov och integrationsbehov
+Ägarens order sparad i docs/cloud/ACCEPTANSPROV-OBEMANNAD.md och kopplad till obemannade utvecklingspass i PR #63. Kompletterat med projektvisa API/MCP/OAuth-behov, säkra tomma platshållare, verifierad åtkomst, synliga blockerare och återupptagning. Utvecklingsautomationen uppdaterad med komplett slutmål, fortsatt byggprioritet och paus först efter verifierat prov. Kontrollerat via GitHub att bygg-PR:er fortfarande är öppna; första schemalagda körning inte verifierad. Endast dokumentation och automationsprompt ändrade; ingen kod, SQL, budget eller produktionsdrift ändrad. Claude får backend/UI via OVERLAMNING, Codex fortsätter publicering/preview/workflow. Ingen nyckel behöver klistras in i chatten.
+
+### 2026-10-19, Codex — samordnad integrationsstädning
+
+Tobias beställde att samla kvarvarande omergat/opushat arbete. Timutvecklingen pausad för att inte skapa nya parallella uppgifter. 23 öppna PR inventerade; #1 stängd efter ancestorbevis. #72 samlar publiceringskedjan mot main, Claude har bekräftat egen merge-/reviewkö. Äldre lokal källkod bevaras separat, ingen återställning av main. Hela17okt flyttad ordagrant till arkiv (29006 tecken); round-trip verifierad. Ingen runtimeflagga eller produktionsSQL ändrad. Aktuell status finns i OBEMANNAD-UTVECKLING; städningen är ännu inte slutförd.
+
+
+
+
+### 2026-10-19, ChatGPT — PR #7 synkad och referenser bevarade utan gitlinks
+
+- Synkad mot main `ee5584ad` med båda föräldrarna och befintlig PR-historik bevarad. Bara dokumentation tillkommer jämfört med denna main.
+- ts-morph och ast-grep behåller exakta URL:er, commitvärden, licensmetadata och tidigare sökvägar i `third_party/references/README.md`. Branchens `.gitmodules` och gitlinks tas inte med: den isolerade testexporten nekar undermoduler i hela committrädet.
+- Ingen tredjepartskod hämtad, installerad eller körd. Inga drift-, budget- eller produktionsändringar.
+- Det gamla CI-felet i run `39038911418` var projektets rebase-test utan Git-identitet, inte referenserna; main har rättelsen och regressionen. Den oberoende sandlådegranskningen av #59 head `b3056a9` gav 27/27 grönt, inklusive nekad undermodul. Ny CI för denna PR måste bli grön före merge; inga nya tester för dokumentation lades till.
+- Oberoende granskning och sammanslagning återstår. Se OVERLAMNING.
+
+- Slutsynk mot main `15fef9e5` efter #63: båda historikerna och nytillkomna main-anteckningar bevaras. Oberoende godkännande av `91552a8` är infört i OVERLAMNING; dess fyra CI-jobb var gröna. Ny CI gäller den slutliga dokumentationssynken.

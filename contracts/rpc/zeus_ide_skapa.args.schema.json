@@ -65,7 +65,8 @@
             "required": [
               "belagg",
               "kalla",
-              "url"
+              "url",
+              "signal"
             ],
             "properties": {
               "belagg": {
@@ -78,6 +79,15 @@
               "url": {
                 "type": "string",
                 "pattern": "^https?://"
+              },
+              "signal": {
+                "type": "string",
+                "enum": [
+                  "teknik",
+                  "kundproblem",
+                  "betalningsvilja"
+                ],
+                "description": "126: vad belägget visar. teknik = ny teknik, stjärnor eller trend; kundproblem = någon beskriver problemet själv; betalningsvilja = någon betalar redan eller säger att de skulle göra det. Databasen godtar belägg utan typ (oklassade), men Kommandobryggan skickar alltid en."
               }
             }
           }
