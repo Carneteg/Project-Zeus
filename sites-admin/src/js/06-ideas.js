@@ -272,7 +272,7 @@ async function boot() {
 }
 
 // Owner-only operational contract (107). Never infer OK from a successful HTTP request.
-const DRIFT_PARTS={worker:'Worker',commit:'Kodversion',migrationer:'Migrationer',verifierad_korning:'Verifierad körning',deployment:'Publicering',sjalvtester:'Nattens självtester'};
+const DRIFT_PARTS={worker:'Köragent',commit:'Kodversion',migrationer:'Migrationer',verifierad_korning:'Verifierad körning',deployment:'Publicering',sjalvtester:'Nattens självtester'};
 const DRIFT_STATES={konfigurerad:'Konfigurerad',ok:'OK',inaktuell:'Inaktuell',fel:'Fel',saknas:'Saknas'};
 let driftStatusData=null,driftStatusError='',driftStatusLoading=false,driftStatusEpoch=0;
 function validDriftStatus(d){
@@ -286,8 +286,8 @@ function validDriftStatus(d){
 function driftTime(t){return t?new Date(t).toLocaleString('sv-SE',{timeZone:'Europe/Stockholm'}):'Aldrig kontrollerad';}
 function driftValues(r){
  const v=r.varde,lines=[];
- if(r.del==='worker')lines.push(['Worker',v.namn],['Version',v.version],['Puls',v.puls?driftTime(v.puls):null]);
- if(r.del==='commit')lines.push(['Worker',v.namn],['Önskad',v.onskad],['Faktisk',v.faktisk]);
+ if(r.del==='worker')lines.push(['Köragent',v.namn],['Version',v.version],['Puls',v.puls?driftTime(v.puls):null]);
+ if(r.del==='commit')lines.push(['Köragent',v.namn],['Önskad',v.onskad],['Faktisk',v.faktisk]);
  if(r.del==='migrationer')lines.push(['Önskade',v.onskade],['Loggade',v.korda],['Saknade',Array.isArray(v.saknas)?v.saknas.join(', '):null]);
  if(r.del==='verifierad_korning')lines.push(['Steg',v.steg],['Utfall',v.utfall],['Commit',v.commit]);
  if(r.del==='deployment'){lines.push(['Projekt',v.slug],['Adress',v.url],['Commit',v.commit]);if(v.aterstallning)lines.push(['Återställning',v.aterstallning.status],['Målcommit',v.aterstallning.mal_commit],['Återställd commit',v.aterstallning.commit]);}
@@ -295,6 +295,7 @@ function driftValues(r){
  return lines.filter(([,v])=>v!==null&&v!==undefined&&v!=='').map(([k,v])=>'<div>'+esc(k)+': <code>'+esc(v)+'</code></div>').join('');
 }
 function renderDriftStatus(){
+ if(typeof renderDriftSignaler==='function')renderDriftSignaler();
  $('driftStatusRefresh').disabled=driftStatusLoading;
  $('driftStatusMessage').textContent=driftStatusError||(driftStatusLoading?'Hämtar driftstatus…':driftStatusData?'Rapport genererad '+driftTime(driftStatusData.genererad_at)+' (Stockholm).':'Väntar på inloggning.');
  $('driftStatusMessage').classList.toggle('drift-stale',!!driftStatusError);

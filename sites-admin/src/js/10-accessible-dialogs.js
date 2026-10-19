@@ -102,9 +102,9 @@ async function loadWorkers() {
   const el = $("workers");
   const active=(data||[]).filter(w=>w.enabled);
   $("overviewRun").textContent=error?"Status kunde inte hämtas":!(data||[]).length?"Ingen köragent registrerad":!active.length?"Nödstopp aktiverat":active.some(w=>w.last_seen_at&&(Date.now()-new Date(w.last_seen_at).getTime())<90000)?"Köragent online":"Köragent offline";
-  updateCommandOverview();
+  updateCommandOverview();if(typeof renderDriftSignaler==="function")renderDriftSignaler();
   if (error) { el.innerHTML = `<span class="muted">Åtkomst nekad eller fel: ${esc(error.message)}</span>`; return; }
-  if (!data.length) { el.innerHTML = `<span class="muted">Inga workers registrerade än.</span>`; return; }
+  if (!data.length) { el.innerHTML = `<span class="muted">Inga köragenter registrerade än.</span>`; return; }
   const cloud = data.find(w => w.name === "zeus-cloud");
   $("cloudState").textContent = !cloud
     ? "Inte aktiverad"
@@ -128,7 +128,7 @@ async function loadWorkers() {
         <span class="switch ${w.enabled?"on":"off"}">${w.enabled?"AKTIV":"NÖDSTOPPAD"}</span>
       </div>
       <button data-worker="${w.id}" data-enabled="${w.enabled}" class="${w.enabled?"danger":"primary"}">
-        ${w.enabled ? "Nödstopp (stäng av)" : "Aktivera"}
+        ${w.enabled ? "Nödstopp: stoppa köragenten" : "Starta köragenten igen"}
       </button>
     </div>`;
   }).join("");

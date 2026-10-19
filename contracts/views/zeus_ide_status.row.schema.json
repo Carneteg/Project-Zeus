@@ -293,6 +293,12 @@
           "status"
         ],
         "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "roll": {
             "type": [
               "string",

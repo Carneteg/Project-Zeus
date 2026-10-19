@@ -12,7 +12,7 @@ function ideaFileWorkerFrom(rows,now=Date.now()){return (rows||[]).find(w=>w&&w.
 // Utan en worker med filstöd väntar uppdraget i kön (121) i stället för att köras blint.
 function ideaUploadOpen(){return true;}
 function ideaUploadGate(){
- $('ideaUploadGate').textContent=ideaFileWorker?'Analysen startar direkt: '+ideaFileWorker.name+' är online och kan läsa filen.':'Ingen worker med filstöd är online just nu. Du kan ladda upp ändå; underlaget väntar i kön och analyseras så snart en worker eller molnet tar det.';
+ $('ideaUploadGate').textContent=ideaFileWorker?'Analysen startar direkt: '+ideaFileWorker.name+' är online och kan läsa filen.':'Ingen köragent med filstöd är online just nu. Du kan ladda upp ändå; underlaget väntar i kön och analyseras så snart en köragent eller molnet tar det.';
  $('ideaUploadSend').disabled=ideaUploadBusy||ideaUploadUncertain||!ideaReady;
  $('ideaUploadSend').textContent=ideaUploadBusy?'Laddar upp…':'Ladda upp och analysera';
 }
@@ -32,7 +32,7 @@ function ideaUploadExplanation(x){
  if(x.lage==='analyseras')return x.uppdrag_status==='pending'?'Mottaget. Zeus har köat uppdraget och väntar på att köragenten hämtar filen. Du behöver inte skicka den igen.':(['claimed','running'].includes(x.uppdrag_status)?'Zeus arbetar med analysen. När ett idékort har skapats granskar skills och Domaren det i ronder, sedan ger Styrelsen sin bedömning inför ditt beslut.':'Analysen är ännu inte färdig. Nästa steg är att Zeus läser underlaget och skapar ett idékort.');
  if(x.lage==='ide_skapad')return 'Idékortet är skapat. Öppna idén för att följa expertgranskningar, ronder, Domaren och Styrelsen innan du tar beslut.';
  if(x.lage==='ofullstandigt')return 'Zeus behöver mer information. Komplettera underlaget och ladda upp en ny fil.'+(x.saknas?.length?' Saknas: '+x.saknas.join(', '):'');
- if(x.lage==='misslyckad'&&x.failureKind==='max_steps')return 'Analysagenten nådde gränsen 32 steg utan att skapa en idé: workern som körde den saknade filstöd och fick aldrig filens text. Filen ligger kvar privat; ladda inte upp den igen. '+(x.taskId&&ideaUploadOpen()?'Klicka Analysera igen för att köra samma fil med filstöd.':'Den kan analyseras igen när en worker med filstöd är online.');
+ if(x.lage==='misslyckad'&&x.failureKind==='max_steps')return 'Analysagenten nådde gränsen 32 steg utan att skapa en idé: köragenten som körde den saknade filstöd och fick aldrig filens text. Filen ligger kvar privat; ladda inte upp den igen. '+(x.taskId&&ideaUploadOpen()?'Klicka Analysera igen för att köra samma fil med filstöd.':'Den kan analyseras igen när en köragent med filstöd är online.');
  if(x.lage==='misslyckad'&&x.failureKind==='file_read')return 'Köragenten kunde inte läsa filen. Öppna Uppdrag för den exakta orsaken och kontrollera filformatet innan du försöker igen.';
  if(x.lage==='misslyckad')return 'Analysuppdraget misslyckades. Filen är mottagen men ingen idé skapades. Öppna Uppdrag eller felkön för orsaken; ladda inte upp samma fil igen innan felet är utrett.';
  return 'Analysen skapade ingen idé. Granska underlaget och ladda upp en tydligare beskrivning om du vill försöka igen.';

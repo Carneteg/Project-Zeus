@@ -90,3 +90,18 @@ function renderNastaAtgarder(){
  host.innerHTML=html;
  const nav=$('ideaCount');if(nav&&s.ideer!==null){nav.textContent=String(s.ideer);nav.hidden=s.ideer===0;}
 }
+// Drift: tre separata signaler. Okänt visas som okänt, aldrig som friskt.
+function driftSignaler(){
+ const run=String(($('overviewRun')||{}).textContent||'');
+ const agent=/online/.test(run)?['klar','Köragenten svarar']:/offline|Nödstopp|Ingen/.test(run)?['blockerad',run]:['okand','Köragentens status är okänd'];
+ const n=typeof commandActiveTasks==='number'?commandActiveTasks:null;
+ const arbete=n===null?['okand','Okänt om arbete pågår']:n>0?['kors',n+' uppdrag körs eller väntar']:['koad','Inget arbete pågår'];
+ const del=typeof driftStatusData!=='undefined'&&driftStatusData?driftStatusData.delar.find(r=>r.del==='verifierad_korning'):null;
+ const verif=!del?['okand','Verifierat resultat är okänt']:del.lage==='ok'?['klar','Senaste körning verifierad']:['blockerad','Senaste körning ej verifierad ('+(UX_DRIFT_LAGE[del.lage]||del.lage)+')'];
+ return [['Köragent',agent],['Arbete',arbete],['Resultat',verif]];
+}
+const UX_DRIFT_LAGE={konfigurerad:'konfigurerad',inaktuell:'inaktuell',fel:'fel',saknas:'saknas'};
+function renderDriftSignaler(){
+ const host=$('driftSignaler');if(!host)return;
+ host.innerHTML=driftSignaler().map(([rubrik,[lage,text]])=>'<div class="ux-signal"><span class="ux-signal-rubrik">'+esc(rubrik)+'</span>'+uxChip(lage,text)+'</div>').join('');
+}

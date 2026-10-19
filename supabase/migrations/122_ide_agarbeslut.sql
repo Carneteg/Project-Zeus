@@ -46,7 +46,7 @@ left join lateral (select t.id, t.status, t.i_felko from agent_tasks t join zeus
                    order by r.created_at desc, t.created_at desc limit 1) bt on true
 -- Alla uppdrag i idéns senaste rond (roll, läge, felkö, senaste ändring), så att sidan
 -- kan skilja köad, körs, blockerad och klar per steg (UX-granskningen 2026-10-19, P0).
-left join lateral (select coalesce(jsonb_agg(jsonb_build_object('roll', t.rad_roll, 'status', t.status,
+left join lateral (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'roll', t.rad_roll, 'status', t.status,
                                                                 'i_felko', t.i_felko,
                                                                 'andrad', coalesce(t.completed_at, t.started_at, t.claimed_at, t.created_at))
                                              order by t.created_at), '[]'::jsonb) as uppdrag

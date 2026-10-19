@@ -31,3 +31,15 @@ assert.strictEqual(s.total,2);assert.strictEqual(s.ideer,1);assert(s.poster[0].t
 vm.runInContext("commandApprovalCount=null",ctx);s=ctx.beslutSammanfattning();assert(s.okanda.includes('uppdragsgodkännanden'));
 assert(ctx.uxChip('blockerad','Blockerat').includes('<svg')&&ctx.uxChip('blockerad','Blockerat').includes('Blockerat'),'färg kombineras med ikon och text');
 console.log('PASS process state separate from recommendation, blocked is never active, file analysis outcome honest, one decision summary');
+// Drift: köragent online, arbete pågår och verifierat resultat är tre separata signaler.
+{
+ const ds=html.slice(html.indexOf('function driftSignaler('),html.indexOf('function renderDriftSignaler('));
+ const d={esc:ctx.esc,uxChip:ctx.uxChip,UX_IKON:ctx.UX_IKON,$:()=>({textContent:'Köragent online'}),commandActiveTasks:0,driftStatusData:null};
+ vm.createContext(d);vm.runInContext(html.slice(start,html.indexOf('function renderNastaAtgarder(',start))+ds,d);
+ let s=Object.fromEntries(vm.runInContext('driftSignaler()',d).map(([k,[l]])=>[k,l]));
+ assert.deepStrictEqual(JSON.stringify(s),JSON.stringify({'Köragent':'klar','Arbete':'koad','Resultat':'okand'}));
+ d.commandActiveTasks=null;d.driftStatusData={delar:[{del:'verifierad_korning',lage:'inaktuell'}]};
+ s=Object.fromEntries(vm.runInContext('driftSignaler()',d).map(([k,[l]])=>[k,l]));
+ assert.strictEqual(s['Arbete'],'okand');assert.strictEqual(s['Resultat'],'blockerad');
+ console.log('PASS drift: online, arbete och verifierat resultat hålls isär; okänt är okänt');
+}

@@ -253,7 +253,7 @@ function latestDecision(pid) {
 function renderProjects() {
   const el = $("pfProjects");
   if (!PF.projects.length) {
-    el.innerHTML = `<span class="muted">Inga projekt ännu. Lämna ett förslag för utvärdering; projektstart kräver ditt godkännande.</span>`;
+    el.innerHTML = `<div class="ux-tomt"><h4>Inga projekt ännu</h4><p>Ett projekt skapas först när du godkänner en idé med budget och mandat. Då ritar Zeus också projektets systemkarta: vad som redan finns, vad som saknas och vad som behöver göras.</p><ol class="ux-tomt-steg"><li>Lämna eller ladda upp en idé</li><li>Expertgranskningar, Domaren och Styrelsen bedömer</li><li>Du godkänner en version med budget och mandat</li><li>Projektet och systemkartan visas här</li></ol><a class="button-link primary-link" href="#ideas">Gå till Idéer</a></div>`;
     return;
   }
   const order = { aktiv: 0, pausad: 1, dödad: 2 };

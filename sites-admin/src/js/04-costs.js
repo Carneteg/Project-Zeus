@@ -10,6 +10,13 @@ function costUnits(value){
 function costMoney(units){
  return new Intl.NumberFormat('sv-SE').format(units/10000n)+','+String(units%10000n).padStart(4,'0')+' kr';
 }
+// UX-granskningen: översikter visas i kronor med två decimaler (avrundat till närmaste öre);
+// de exakta posterna visar fortfarande registrerade fyra decimaler.
+function costMoney2(units){
+ const neg=units<0n,u=neg?-units:units,ore=(u+50n)/100n;
+ return (neg?'−':'')+new Intl.NumberFormat('sv-SE').format(ore/100n)+','+String(ore%100n).padStart(2,'0')+' kr';
+}
+function costTitle(r){return r.taskId&&typeof taskTitle==='function'?taskTitle({id:r.taskId,goal:r.goal||r.label}):recentTaskTitle(r.label||r.goal);}
 function costMonthBounds(month){
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||Number(month.slice(0,4))<2000)throw new Error('Invalid month');
  const [year,m]=month.split('-').map(Number);
@@ -117,25 +124,27 @@ function renderCosts(){
  const target=costUnits(budget.total_sek),difference=target>costData.total?target-costData.total:costData.total-target;
  reconciliation=difference===0n?'Detaljerna stämmer med Zeus budgetbelastning.':'Detaljer och budgetbelastning skiljer sig med '+costMoney(difference)+'. Uppdatera för ny kontroll.';
  }
- $('costSummary').innerHTML='<div class="overview-metrics"><div><b>Registrerat förbrukat</b><span>'+costMoney(totals.spent)+'</span></div><div><b>Reserverat · pågår</b><span>'+costMoney(totals.reserved)+'</span></div><div><b>Godkända köp · åtagande</b><span>'+costMoney(totals.committed)+'</span></div></div><p>'+ (budget?'Budgetbelastning '+costMoney(costData.total)+' av '+costMoney(costUnits(budget.cap_sek))+' · hela Zeus':'Registrerat för perioden '+esc(month)+': '+costMoney(costData.total))+'</p><p class="muted">'+esc(reconciliation)+'</p>';
+ const cap=budget?costUnits(budget.cap_sek):null,kvar=cap===null?null:cap-costData.total;
+ $('costSummary').innerHTML='<div class="overview-metrics ux-kostnad"><div><b>Förbrukat</b><span>'+costMoney2(totals.spent)+'</span></div><div><b>Reserverat · pågår</b><span>'+costMoney2(totals.reserved)+'</span></div><div><b>Godkända köp · åtagande</b><span>'+costMoney2(totals.committed)+'</span></div><div><b>Kvar av månadstaket</b><span>'+(kvar===null?'Okänt':costMoney2(kvar))+'</span></div></div><p>'+(budget?'Budgetbelastning '+costMoney2(costData.total)+' av '+costMoney2(cap)+' · hela Zeus. Taket ändras bara genom ett nytt godkännande.':'Registrerat för perioden '+esc(month)+': '+costMoney2(costData.total)+'. Kvar visas bara för innevarande månad.')+'</p><p class="muted">'+esc(reconciliation)+'</p>';
  const breakdown=Object.entries(COST_NAMES).map(([kind,name])=>{
  const items=rows.filter(r=>r.kind===kind),sum=items.reduce((s,r)=>s+r.spent+r.reserved+r.committed,0n);
- return [esc(name),costMoney(sum)];
+ return [esc(name),costMoney2(sum)];
  });
  $('costBreakdown').innerHTML=thinTable(['Kostnadstyp','Budgetbelastning'],breakdown);
  const filtered=rows.filter(r=>($('costKind').value==='all'||r.kind===$('costKind').value)&&($('costZero').checked||r.spent+r.reserved+r.committed>0n));
  const statusNames={spent:'Förbrukat / bokfört',reserved:'Reserverat',committed:'Godkänt köp',skipped:'Hoppat över · 0 kr',failed:'Fel · kostnaden kvar'};
- const detail=r=>'<tr><td>'+esc(new Date(r.date).toLocaleString('sv-SE',{timeZone:'Europe/Stockholm'}))+'</td><td>'+esc(recentTaskTitle(r.label||r.goal))+'<br><span class="muted">'+esc(COST_NAMES[r.kind])+'</span></td><td>'+esc(r.project)+'<br><span class="muted">'+esc(r.workspace)+'</span></td><td>'+esc(r.model)+'<br><span class="muted">'+esc(r.tokens)+'</span></td><td class="cost-amount">'+costMoney(r.spent+r.reserved+r.committed)+'</td><td>'+esc(statusNames[r.status])+'</td></tr>';
+ const detail=r=>'<tr><td>'+esc(new Date(r.date).toLocaleString('sv-SE',{timeZone:'Europe/Stockholm'}))+'</td><td>'+esc(costTitle(r))+'<br><span class="muted">'+esc(COST_NAMES[r.kind])+'</span></td><td>'+esc(r.project)+'<br><span class="muted">'+esc(r.workspace)+'</span></td><td>'+esc(r.model)+'<br><span class="muted">'+esc(r.tokens)+'</span></td><td class="cost-amount">'+costMoney(r.spent+r.reserved+r.committed)+'</td><td>'+esc(statusNames[r.status])+'</td></tr>';
  if(!filtered.length){$('costRows').innerHTML='<p class="muted">Inga poster för valt filter.</p>';return;}
  if($('costMode').value==='entries'){
  $('costRows').innerHTML='<div class="table-scroll"><table><thead><tr><th>Tid</th><th>Vad</th><th>Projekt / arbetsyta</th><th>Modell / leverantör</th><th>Belopp</th><th>Status</th></tr></thead><tbody>'+filtered.map(detail).join('')+'</tbody></table></div>';
  }else{
  const expanded=new Set([...$('costRows').querySelectorAll('details[open]')].map(n=>n.dataset.costGroup));
  const groups=new Map();
- for(const r of filtered){const key=r.taskId||r.key;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
+ const perProjekt=$('costMode').value==='projects';
+ for(const r of filtered){const key=perProjekt?'projekt:'+r.project:(r.taskId||r.key);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
  $('costRows').innerHTML=[...groups].map(([key,items])=>{
  const title=items[0].goal||items[0].label,sum=items.reduce((s,r)=>s+r.spent+r.reserved+r.committed,0n);
- return '<article class="task-card"><div class="recent-result-head"><b>'+esc(recentTaskTitle(title))+'</b><span class="cost-amount">'+costMoney(sum)+'</span></div><p class="muted">'+esc(items[0].project)+' · '+items.length+' kostnadsposter</p><details data-cost-group="'+esc(key)+'"'+(expanded.has(key)?' open':'')+'><summary>Visa exakta poster och hela uppdraget</summary><p class="full-text">'+esc(title)+'</p><div class="table-scroll"><table><thead><tr><th>Tid</th><th>Vad</th><th>Projekt / arbetsyta</th><th>Modell / leverantör</th><th>Belopp</th><th>Status</th></tr></thead><tbody>'+items.map(detail).join('')+'</tbody></table></div></details></article>';
+ return '<article class="task-card"><div class="recent-result-head"><b>'+esc(perProjekt?items[0].project:costTitle(items[0]))+'</b><span class="cost-amount" title="Exakt: '+esc(costMoney(sum))+'">'+costMoney2(sum)+'</span></div><p class="muted">'+esc(perProjekt?items[0].workspace:items[0].project)+' · '+items.length+' kostnadsposter</p><details data-cost-group="'+esc(key)+'"'+(expanded.has(key)?' open':'')+'><summary>Visa exakta poster och hela uppdraget</summary><p class="full-text">'+esc(title)+'</p><div class="table-scroll"><table><thead><tr><th>Tid</th><th>Vad</th><th>Projekt / arbetsyta</th><th>Modell / leverantör</th><th>Belopp</th><th>Status</th></tr></thead><tbody>'+items.map(detail).join('')+'</tbody></table></div></details></article>';
  }).join('');
  }
 }

@@ -20,10 +20,11 @@ function setup({state=clone(fixture),versions=version,rpc,invoke,insertResult,ta
    const q={select(){return q},eq(k,v){record.filters.push([k,v]);return q},is(k,v){record.filters.push([k,v]);return q},order(){return q},limit(){return q},update(p){record.operation='update';record.patch=clone(p);return q},insert(p){record.operation='insert';record.patch=clone(p);return q},single:async()=>insertResult?insertResult(record):({data:{id:kid,datum:"2026-10-12",created_at:"2026-10-12T12:00:00Z",...record.patch},error:null}),maybeSingle:async()=>({data:ws,error:null}),then(resolve,reject){const data=tableRows[table]||[];return Promise.resolve({data,error:null}).then(resolve,reject);}};
    return q;
  }}};
- vm.createContext(ctx);vm.runInContext(keyScript+'\n'+thinScript+'\n'+html.slice(html.indexOf('// ---------- Compact recent results ----------'),html.indexOf('// ---------- End compact recent results ----------')),ctx);
+ vm.createContext(ctx);vm.runInContext(html.slice(html.indexOf('const UX_IKON='),html.indexOf('function renderNastaAtgarder('))+'\n'+keyScript+'\n'+thinScript+'\n'+html.slice(html.indexOf('// ---------- Compact recent results ----------'),html.indexOf('// ---------- End compact recent results ----------')),ctx);
  return {ctx,calls,tables,functionCalls,nodes,inputs,node,run:s=>vm.runInContext(s,ctx),ws};
 }
 async function main(){
+ {let u=setup();await u.run('loadKeys(true)');u.run("keyState.keys.forEach(k=>{k.status='unknown'})");u.run('renderKeyOverview()');const h=u.node('keyIntegrationStatus').innerHTML;assert(h.includes('>Kontrollera</button>'));assert(!/data-key-add="[^"]+">Ersätt nyckel/.test(h)||u.run('keyState.keys.length')===0);u.run("keyState.keys.forEach(k=>{k.status='invalid'})");u.run('renderKeyOverview()');assert(u.node('keyIntegrationStatus').innerHTML.includes('Ersätt nyckel'));console.log('PASS okänd nyckelstatus erbjuder Kontrollera, fel nyckel erbjuder Ersätt');}
  let b=setup();await b.run('loadKeys(true)');b.node('keyValue').value='TEST-secret-value';await b.node('keySave').onclick();assert.equal(b.functionCalls.length,1);assert.deepEqual(b.functionCalls[0],['nyckelkontroll',{body:{contract_version:2}}]);assert.equal(b.node('keyValue').value,'');assert(b.calls.filter(c=>c[0]==='zeus_key_ui_state').length>=2);assert(b.node('keyList').innerHTML.includes('Kontrollera igen'));console.log('PASS save invokes free check once with no secret, then refreshes metadata');
  b=setup({rpc:async name=>name==='zeus_save_workspace_secret'?{error:{message:'failure'}}:undefined});await b.run('loadKeys(true)');b.node('keyValue').value='TEST-secret-value';await b.node('keySave').onclick();assert.equal(b.functionCalls.length,0);console.log('PASS unconfirmed save never invokes a check');
  b=setup();await b.run('loadKeys(true)');await b.node('keyList').onclick({target:{closest:()=>({dataset:{keyCheck:kid}})}});assert.deepEqual(b.functionCalls[0],['nyckelkontroll',{body:{contract_version:2,secret_id:kid}}]);await b.run('checkKeys("00000000-0000-0000-0000-000000000000")');assert.equal(b.functionCalls.length,1);console.log('PASS retry uses exact metadata id and rejects foreign keys');
@@ -181,16 +182,17 @@ async function main(){
  const extraIds=[...html.slice(html.indexOf('EXTRA_PROJECT_SETTINGS=['),html.indexOf('];',html.indexOf('EXTRA_PROJECT_SETTINGS=['))).matchAll(/\['([a-z0-9_.]+)'/g)].map(m=>m[1]);assert(extraIds.length>0&&extraIds.every(id=>!id.startsWith('arbetsyta.')),'setting-id:n krockar mellan arbetsyta och projekt');
  console.log('PASS static DOM references');
  const recentSource=source.split('// ---------- Compact recent results ----------')[1].split('// ---------- End compact recent results ----------')[0];
- const recent={esc:a.ctx.esc};vm.createContext(recent);vm.runInContext(recentSource,recent);
+ const recent={esc:a.ctx.esc};vm.createContext(recent);vm.runInContext(html.slice(html.indexOf('const UX_IKON='),html.indexOf('function renderNastaAtgarder('))+recentSource,recent);
  const longGoal='[TEXTLÄGE] RESEARCH för projektet "Bolånejämförelse". '+('Lång instruktion. '.repeat(100));
  recent.task={id:kid,goal:longGoal,status:'completed',result:'Research klar <script>bad</script> '+('Detaljer '.repeat(100))};
  const resultHtml=vm.runInContext('renderRecentResults([task])',recent);
- assert(resultHtml.includes('Bolånejämförelse · Research'));assert(resultHtml.includes('Klart'));assert(!resultHtml.includes('<script>'));assert(resultHtml.includes('Visa detaljer'));assert(!resultHtml.includes(' open'));
+ assert(resultHtml.includes('Bolånejämförelse · Research'));assert(resultHtml.includes('Klart'));assert(!resultHtml.includes('<script>'));assert(resultHtml.includes('Tekniska detaljer'));assert(!resultHtml.includes(' open'));
  assert(resultHtml.indexOf('Lång instruktion')>resultHtml.indexOf('<details'));
  assert(vm.runInContext('renderRecentResults([task],new Set([task.id]))',recent).includes(' open'));
  recent.task.status='failed';assert(vm.runInContext('renderRecentResults([task])',recent).includes('Misslyckat'));
  assert(vm.runInContext('renderRecentResults([])',recent).includes('Inga avslutade'));
  assert(vm.runInContext('recentTaskTitle("x".repeat(200))',recent).length<=90);
+ recent.ideaRows=[{titel:'AgentSync',board_uppdrag_id:'b1',rond_uppdrag:[{id:'e1',roll:'expert',status:'completed'}]}];assert.equal(vm.runInContext("taskTitle({id:'b1',goal:'[RÅD-BOARD] x'})",recent),'AgentSync – Styrelsens bedömning');assert.equal(vm.runInContext("taskTitle({id:'e1',rad_roll:'expert',goal:'[RÅD] y'})",recent),'AgentSync – Expertgranskning');assert.equal(vm.runInContext('taskSek(12.5)',recent).replace(/\s/g,' '),'12,50 kr');
  console.log('PASS compact results: short title, Swedish status, escaped full details, preserved expansion and empty state');
  recent.task.status='pending';const taskCard=vm.runInContext('renderTaskCards([task])',recent);assert(taskCard.includes('I kö'));assert(taskCard.includes('Följ arbetet'));const visibleTaskCard=taskCard.replace(/data-goal="[^"]*"/g,'');assert(visibleTaskCard.indexOf('Lång instruktion')>visibleTaskCard.indexOf('<details'));assert(!taskCard.includes('<script>'));assert(vm.runInContext('renderTaskCards([])',recent).includes('Inga uppdrag'));
  assert(html.indexOf('id="goal"')<html.indexOf('id="reviewSkills"'));assert(html.indexOf('id="card-schedules"')>html.indexOf('id="view-operations"'));assert(!source.includes('insert({ goal, workspace_id:'));
@@ -216,7 +218,7 @@ async function main(){
  const costSource=source.split('// ---------- Exact cost ledger ----------')[1].split('// ---------- End exact cost ledger ----------')[0];
  a=setup();vm.runInContext(costSource,a.ctx);a.node('costKind').value='all';a.node('costMode').value='tasks';
  const bounds=a.run('costMonthBounds("2026-10")');assert.equal(bounds.start,'2026-09-30T22:00:00.000Z');assert.equal(bounds.end,'2026-10-31T23:00:00.000Z');
- assert.equal(a.run('String(costUnits("32.4742"))'),'324742');assert.equal(a.run('costMoney(costUnits("0.0035"))'),'0,0035 kr');
+ assert.equal(a.run('String(costUnits("32.4742"))'),'324742');assert.equal(a.run('costMoney(costUnits("0.0035"))'),'0,0035 kr');assert.equal(a.run('costMoney2(costUnits("32.4750"))').replace(/\s/g,' '),'32,48 kr');assert.equal(a.run('costMoney2(costUnits("0.0049"))'),'0,00 kr');
  assert.throws(()=>a.run('costUnits("0.00001")'));assert.throws(()=>a.run('costUnits("not-money")'));
  const routedTask={id:kid,goal:'[TEXTLÄGE] RESEARCH för projektet "Test". Full text',status:'completed',cost_sek:0.01,board_project_id:wid,workspace_id:wid,created_at:'2026-10-12T16:23:12+00:00'};
  const log={id:'l1',task_id:kid,workspace_id:wid,klass:'research',provider:'anthropic',model:'haiku',steg:1,status:'klar',kostnad_sek:'0.0105',created_at:'2026-10-12T16:23:16+00:00'};
