@@ -141,10 +141,12 @@ function renderCosts(){
  const expanded=new Set([...$('costRows').querySelectorAll('details[open]')].map(n=>n.dataset.costGroup));
  const groups=new Map();
  const perProjekt=$('costMode').value==='projects';
- for(const r of filtered){const key=perProjekt?'projekt:'+r.project:(r.taskId||r.key);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
+ // Rådsuppdrag för samma idé samlas under idén i stället för att bli många huvudposter.
+ const grupp=r=>{const ide=r.taskId&&typeof taskIdea==='function'?taskIdea({id:r.taskId}):null;return ide?'Idé: '+ide.titel:r.project;};
+ for(const r of filtered){const key=perProjekt?'projekt:'+grupp(r):(r.taskId||r.key);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
  $('costRows').innerHTML=[...groups].map(([key,items])=>{
  const title=items[0].goal||items[0].label,sum=items.reduce((s,r)=>s+r.spent+r.reserved+r.committed,0n);
- return '<article class="task-card"><div class="recent-result-head"><b>'+esc(perProjekt?items[0].project:costTitle(items[0]))+'</b><span class="cost-amount" title="Exakt: '+esc(costMoney(sum))+'">'+costMoney2(sum)+'</span></div><p class="muted">'+esc(perProjekt?items[0].workspace:items[0].project)+' · '+items.length+' kostnadsposter</p><details data-cost-group="'+esc(key)+'"'+(expanded.has(key)?' open':'')+'><summary>Visa exakta poster och hela uppdraget</summary><p class="full-text">'+esc(title)+'</p><div class="table-scroll"><table><thead><tr><th>Tid</th><th>Vad</th><th>Projekt / arbetsyta</th><th>Modell / leverantör</th><th>Belopp</th><th>Status</th></tr></thead><tbody>'+items.map(detail).join('')+'</tbody></table></div></details></article>';
+ return '<article class="task-card"><div class="recent-result-head"><b>'+esc(perProjekt?grupp(items[0]):costTitle(items[0]))+'</b><span class="cost-amount" title="Exakt: '+esc(costMoney(sum))+'">'+costMoney2(sum)+'</span></div><p class="muted">'+esc(perProjekt?items[0].workspace:items[0].project)+' · '+items.length+' kostnadsposter</p><details data-cost-group="'+esc(key)+'"'+(expanded.has(key)?' open':'')+'><summary>Visa exakta poster och hela uppdraget</summary><p class="full-text">'+esc(title)+'</p><div class="table-scroll"><table><thead><tr><th>Tid</th><th>Vad</th><th>Projekt / arbetsyta</th><th>Modell / leverantör</th><th>Belopp</th><th>Status</th></tr></thead><tbody>'+items.map(detail).join('')+'</tbody></table></div></details></article>';
  }).join('');
  }
 }
