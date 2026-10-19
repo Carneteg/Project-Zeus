@@ -46,6 +46,9 @@ jobs:
           node sites-admin/test-idekostnad.cjs
           node sites-admin/test-process.cjs
           node sites-admin/test-projektforlopp.cjs
+          node sites-admin/test-ideas.cjs
+          node sites-admin/test-outreach.cjs
+          node sites-admin/test-statusbild.cjs
       - name: Jevs HTTP-tester utan nätverk
         run: node --experimental-strip-types --test supabase/functions/jev-prova/trial.test.mjs supabase/functions/jev-prova/http-test.mjs
       - name: Nyckelkontrollens HTTP-test utan nätverk
@@ -122,4 +125,3 @@ jobs:
         run: deno check supabase/functions/marknadsdata/index.ts
       - name: Deno-tester marknadsdata (117)
         run: deno test --allow-read supabase/functions/marknadsdata/
-

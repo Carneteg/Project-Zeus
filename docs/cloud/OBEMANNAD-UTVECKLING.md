@@ -51,3 +51,44 @@ Tobias beställde att samla och pusha kvarvarande arbete och få en ren gemensam
 - Äldre PR7/12/21 innehåller unikt arbete. Bevara och hantera review/konflikter; stäng dem inte som redundanta.
 - Den äldre lokala arbetskopians59 källfiler säkerhetskopieras separat på recoverygren, aldrig som en återställning av main. Säkerhets-/behörighetsändringar som har nekats får inte flyttas till en annan kanal för att kringgå avslaget.
 - Fortsatt prioritet efter integrationen: beständig checkpoint/DB-lookup, workflowkoppling, projektbundna integrationsbehov och det fulla acceptansprovet. Ingen driftaktivering eller produktions-SQL ingår i en kodstädning.
+
+## Gällande integrationskö — Codex 2026-10-19, efter kontroll av main43a0ff55
+
+Denna post ersätter äldre ögonblicksbilder ovan. All kod ligger i privata Carneteg/Project-Zeus. Läs alltid aktuell head, main, överlämning och CI igen före en mutation. En dokumenterad order betyder inte att Claude kör.
+
+| Prioritet / uppgift | En skrivande ägare | Tillåtna filer | Kontrollerad bas / head | Beroenden | Acceptans och status | Nästa handling |
+|---|---|---|---|---|---|---|
+| P0 / timeout efter ägarbyte i #60 | Codex, smal rättning enligt Tobias | supabase/migrations/134_moln_bygglagen.sql; docs/LESSONS.md, OVERLAMNING.md, SAMARBETE.md, denna kö | main43a0ff55475d4879039cef8556696f4e1d09822d; ursprunglig heade568826; kodfixc67f4b2, syntaxrättning8595f963 | 133 finns i main; budgetfix Claude-godkänd cbc2f4d | Timeout-UPDATE får inte ändra ny workers task. 3 nya regressioner i elfte självtestfallet. Separat läsgranskare bekräftade ursprungsfelet; slutreview och ny CI inväntas | Granska slutlig SQLblob510aac69872fd03a8179974660122880bc1e7551; kör alla migrationer/självtester och 4 obligatoriska jobb på sista head. Merge bara utan blockerare |
+| P1 / QA-samling #55 | Claude | Redan listade filer i #55, särskilt worker/agent, migration130–132, sites-admin-källor och tester | main43a0ff55; headb5f0371a723b52f5aee2e28e28bd2a4b9a858013 | #51–#54 och projektarbetsytefixda3ebdd ingår | Fyra obligatoriska jobb success i run39312214916. Samlad konflikt-/slutdiff kräver Codex omgranskning; gammal delreview ensam räcker inte | Samordna mainfönster, omgranska slutdiff. Stäng #51–#54 först efter head-ancestry/blobbevis; inga grenraderingar |
+| P1 / Jev #12 | Codex, smal synk/rättning | Befintliga #12-filer för Jev/nyckelkontroll, genererad sida endast via build, dess tester och docs | main43a0ff55; head2681014c4969b7ca38d0a7b60e1c06f1dc909e60 | Befintliga DB-grindar från main | 14 offline HTTP- och 96 UI-prov dokumenterade i tidigare pass; ny oberoende Claude-slutreview saknas | Kontrollera slut-CI och källfix mot befintlig review. Ingen provideraktivering/deploy eller betalt prov under städningen |
+| P1 / agent-sandlådesamling #64 | Claude | cloud/molnbygge*, cloud/sandlada*, worker-hook/cloud_runtime och tillhörande tester/docs enligt befintlig PR | head0d4528e6921a5664d73d4770437cbf74df06dfb5 vid kontroll, staplad på #62 | #59/#62 ska införlivas med bevarad historik; #60-kontrakt | Äldre Codex källreview och 79 fokuserade prov dokumenterade; samlad main-synk/finalreview/CI återstår | Claude samlar #59/#62/#64 mot ny main; Codex granskar samlad diff. Inga parallella writes i publiceringsfiler |
+| P1 / previewkontrakt #66 | Claude | 135 och kontrakt/test/docs i #66 | head2a5217f14c0d3b566dd4f7da3448b0f614f545ab, staplad på äldre #60 | #60 först | Lease/försöksfix tidigare granskad; mergeable=false på kontrollerad head | Synka när #60 är mergad, bevara budget- och timeoutfix; ny review och CI på sista head |
+| P2 / betrodd pin/checkpoint och workflow | Claude DB-kontrakt; Codex separat adapter/workflowuppgift | Nya avgränsade filer bestäms efter fryst kontrakt; inga samtidiga ägare | Ny bas väljs efter städningen | Samtliga återstående integrations-PR | Inte startad i detta pass; pin/fencing, integrationsbehov och hela acceptansprovet kvarstår | Återuppta planen efter städningen; SPLIT_BUILD_READY/andra aktiveringsgrindar lämnas orörda |
+| BLOCKERAD / äldre 59-filersarkiv | Tobias beslut; ingen skrivande AI | Ingen uppladdning tillåten nu | Endast befintligt lokalt original/manifest; ej pushat | Exakt payload/destination kräver uttryckligt godkännande | Automatisk godkännandegranskning avslog uppladdningen. Tidigare formulering om pågående säkerhetskopiering ovan är inaktuell | Inget nytt försök via annan kanal/agent. Lämna original orörda och begär inte beslut under obemannat pass |
+
+### Kvittens och checkpoint för detta pass
+- Extra Codex-granskare faktiskt startad via agentverktyget, uppgift review_timeout_134; bekräftade timeoutfyndet och saknad kombination i befintlig testtäckning. Slutgranskning skickad på8595f963. Detta är en körningskvittens för denna granskare, inte för Claude.
+- Claude, Jev och TypeSafe har ingen verifierad direkt dispatchväg från detta pass. Deras framtida order är beständig arbetskö, inte påstående om aktivt arbete. Använd inte webbläsare eller sparade prenumerationer som låtsad API-kapacitet.
+- Uppdateringen använder bara filer hämtade från GitHub. Återställningsarkivet läses eller laddas inte upp. Claudes blockerade lokala behörighetsregeltext lämnas orörd.
+- Checkpoint: huvudgren43a0ff55, ursprunglig #60-heade568826, SQLblob efter syntaxrättning510aac69872fd03a8179974660122880bc1e7551. Fyra gröna äldre CI-jobb är endast basbevis; nya testresultat ska kopplas till nya head.
+- Ny kod rättar bara ägarvillkoret vid timeout och lägger regressioner. PostgreSQL/Docker finns inte i detta Codex-skal; verklig migrationskörning görs av GitHub CI:s Postgres16/stubbar. Källgranskning är inte ett kört DB-prov.
+- Faktisk Zeus-produktionskostnad har inte uppstått från detta pass: inga modell-, produkt- eller driftanrop gjordes. Utvecklingsplattformens interna körkostnad är inte exponerad och anges därför som okänd, inte som ett uppmätt nollbelopp.
+- Automationstjänstens läskontroll anger Bygg Zeus vidare aktiv, senaste registrering18:48:40UTC, ingen nästa registrerad tid. Detta bevisar inte oavbruten drift. Denna GitHub-leverans är ett konkret senare utvecklingsresultat; full obemannad Zeus-projektleverans är fortfarande inte verifierad.
+- En mainmerge åt gången. #60-fönstret hålls endast medan rättning granskas/CI körs, därefter lämnas besked i #60. Inget produktionSQL, permissionsarbete, driftaktivering, budgethöjning eller nytt affärsprojekt ingår.
+
+**Senare kontroll i samma pass:** #55 är mergad i main `2fe9abf5619a955919a4f88cbc9137f826701140`, oberoende review6275641649 och grön CI39312214916 verifierade i mergekvittot. Dess köpost ovan är nu integrationshistorik; verifiera delPR-stängning separat. #60:s smala timeoutfix är oberoende källgodkänd i review6275716036. Nu görs en tvåförälderssynk av #60 mot denna nya main; SQLblob510aac69 är oförändrad. Main flyttade under passet, vilket blockerade PR-CI tills konflikten lösts. Ny slut-CI ska läsas efter synken, inga äldre gröna resultat ersätter det. Samtliga poster från båda sidor bevaras; dag18 arkiveras ordagrant.
+
+
+## Integrationsstädning — slutläge före PR #12:s merge, 2026-10-19
+
+Denna notering ersätter dokumentets äldre städkö. Av de 23 ursprungliga PR:erna har övriga integrerats eller uttryckligen ersatts; **PR #12 är sist och ännu väntande på slutlig granskning/CI/merge**. Slutförd städning får inte hävdas förrän den är mergad och main kontrollerad.
+
+- 74 fjärrgrenar har inventerats; inget fristående ahead-kodarbete utan identifierad PR hittades enligt föräldraagentens inventering.
+- Stängd #3:s tre källblobbar finns i `833`-historiken; #11/#31 är uttryckligen ersatta av #32; #37/#38 är förfäder till #39. #61:s validator och tester är identiska med main. #9:s extra Jev-UI täcks semantiskt av #12.
+- 59 lokala återställningsfiler är **LOCAL / BLOCKED**, inte pushade. Arkiveringen väntar fortfarande på tillåtelse; det är inte en levererad fjärrbackup. Claudes blockerade behörighetsregel är orörd och ingen alternativ väg används.
+- Utvecklingsautomationen är **PAUSAD** under städningen. Föräldraagenten bestämmer slutläget efter verifiering; denna notering återaktiverar ingenting.
+
+Ingen produktionsinstallation, ny SQL, aktivering, ny budget eller betalt modellanrop ingår i städningen. Kvarvarande molndrift- och acceptansprov följer de befintliga grindarna efter den verifierade integrationsbasen.
+
+
+Claudes slutliga lokalinventering: https://github.com/Carneteg/Project-Zeus/pull/64#issuecomment-6276020749 . Endast den blockerade regeltexten återstår i en ofullbordad lokal merge och lämnas orörd; budgeträttningen är semantiskt täckt av main134. Övriga arbetskopior är rena och innehåller enligt inventeringen ingen unik opushad kod. Detta ändrar inte statusen LOCAL / BLOCKED för de59 återställningsfilerna ovan.

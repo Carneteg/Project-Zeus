@@ -246,3 +246,7 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 
 
 - 2026-10-19, ChatGPT: Lagra externa källreferenser som låsta URL/SHA/licensmetadata, inte som gitlinks i Zeus. Molnbyggkedjans sandlåda granskar hela committrädet och nekar undermoduler före extraktion; även en dokumentationsreferens som undermodul skulle stoppa framtida självbyggen. Bevara tidigare kopplingar i referensregistret och Git-historiken, och försvaga inte exportkontrollen för att få in referenser.
+
+- 2026-10-19, ChatGPT: Läs projektets effektiva byggbudget med `zeus_projekt_bygg_budget` även i sista molnpubliceringsgrinden. Mandatet är oföränderligt och saknar ägarens senare godkända höjningar; jämförelse direkt mot mandatets budget blockerar giltiga byggen. Pröva höjd budget med både förbrukning under och över det nya taket.
+
+- 2026-10-19, Codex: Kombinera timeout och ägarbyte i samma regression. En timeouthelper som bara prövar status='running' kan skriva över en efterträdares uppgift även om hamta/kontrollera annars har ägarkontroll. Begränsa själva UPDATE med det parkerade byggets publicerar_worker (eller oägt), och jämför hela uppgiftsraden efter hamta, kontrollera och svep. Behåll positiva timeoutfall för ursprunglig/oägd körning.

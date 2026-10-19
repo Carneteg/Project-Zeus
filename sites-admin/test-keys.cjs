@@ -17,7 +17,7 @@ function setup({state=clone(fixture),versions=version,rpc,invoke,insertResult,ta
  esc:s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),crypto:{randomUUID:()=>kid},zeusWorkspaceId:async()=>wid,Date,URL,
  sb:{functions:{invoke:async(name,args)=>{functionCalls.push([name,clone(args)]);return invoke?invoke(name,args):{data:{contract_version:2,kontrollerade:1,resultat:[{secret_id:kid,provider:'anthropic',status:'fungerar'}]},error:null};}},rpc:async(name,args)=>{calls.push([name,clone(args||{})]);if(rpc){const result=await rpc(name,args);if(result!==undefined)return result;}return {data:name==='zeus_contract_version'?versions:name==='zeus_key_ui_state'?state:{saved:true},error:null};},from:table=>{
    const record={table,filters:[],operation:'select'};tables.push(record);
-   const q={select(){return q},eq(k,v){record.filters.push([k,v]);return q},is(k,v){record.filters.push([k,v]);return q},order(){return q},limit(){return q},update(p){record.operation='update';record.patch=clone(p);return q},insert(p){record.operation='insert';record.patch=clone(p);return q},single:async()=>insertResult?insertResult(record):({data:{id:kid,datum:"2026-10-12",created_at:"2026-10-12T12:00:00Z",...record.patch},error:null}),maybeSingle:async()=>({data:ws,error:null}),then(resolve,reject){const data=tableRows[table]||[];return Promise.resolve({data,error:null}).then(resolve,reject);}};
+   const q={select(){return q},eq(k,v){record.filters.push([k,v]);return q},is(k,v){record.filters.push([k,v]);return q},in(k,v){record.filters.push([k,v]);return q},order(){return q},limit(){return q},update(p){record.operation='update';record.patch=clone(p);return q},insert(p){record.operation='insert';record.patch=clone(p);return q},single:async()=>insertResult?insertResult(record):({data:{id:kid,datum:"2026-10-12",created_at:"2026-10-12T12:00:00Z",...record.patch},error:null}),maybeSingle:async()=>({data:ws,error:null}),then(resolve,reject){const data=tableRows[table]||[];return Promise.resolve({data,error:null}).then(resolve,reject);}};
    return q;
  }}};
  vm.createContext(ctx);vm.runInContext(html.slice(html.indexOf('const UX_IKON='),html.indexOf('function renderNastaAtgarder('))+'\n'+keyScript+'\n'+thinScript+'\n'+html.slice(html.indexOf('// ---------- Compact recent results ----------'),html.indexOf('// ---------- End compact recent results ----------')),ctx);
@@ -253,4 +253,3 @@ require('./test-ideas.cjs');
 require('./test-statusbild.cjs');
 
 require('./test-outreach.cjs');
-
