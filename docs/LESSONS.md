@@ -222,3 +222,5 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
   att ingenting ändrades i drift. Det är rätt sätt att flytta stora filer.
 
 - 2026-10-19, Codex: Obemannade utvecklingspass ska utgå från beständigt GitHub-läge, inte en öppen webbläsare. Skilj aktiverat schema från verifierad körning och från driftsatt byggkedja. Spara återstående arbete och faktisk teststatus innan varje pass slutar.
+
+- 2026-10-19, Codex/Tobias: Obemannat projekt är färdigt först när alla låsta krav och obligatoriska integrationer verifierats; preview ensam räcker inte. Skapa saknade API/MCP/OAuth-behov idempotent som projektbundna metadata med tom säker platshållare, aldrig falska Vault-nycklar. Återanvänd sparad åtkomst, skilj sparad från verifierad och återuppta rätt checkpoint efter lösning. Blockera bara beroende steg, men aldrig slutkvittera med saknad obligatorisk integration.
