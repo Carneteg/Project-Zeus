@@ -220,3 +220,20 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
   `src/` och kör `node sites-admin/build.mjs`; CI nekar en `index.html` som
   inte är byggd. Uppdelningen gjordes med byte-identisk utdata som bevis på
   att ingenting ändrades i drift. Det är rätt sätt att flytta stora filer.
+
+
+- 2026-10-19, Codex: I ett produktmonorepo ska publiceringens fil-, byte- och lägeskontroller omfatta hela den egna produkten, inte dess grannar. Diffkontrollen ska fortfarande omfatta hela repot för att stoppa sidoprojektsändringar. Dimensionera också Git-metadatans bytegräns efter maximal filräkning och sökvägslängd. Prova med riktiga bundles, befintliga länkar och tjänstenycklar; publika nycklar är kontrollfall. Credentialskanning är bara en heuristik.
+
+
+- 2026-10-19, Codex: En publiceringscontroller ska föra vidare samma frysta paket som validerades. Nät-/RPC-exceptions kan bära hemligheter och ska ersättas av fasta felmeddelanden. Oklart push- eller kvittoutfall kräver fjärravstämning och idempotent DB-kvitto, inte blind ompush eller gissat misslyckande. Pushkvitto är inte verifierad preview eller completed. Bevisa detta med riktiga Git-bundles och simulerade transportfel före live-adaptrar.
+
+
+- 2026-10-19, Codex: Pending är inte ett fullständigt återhämtningsflöde. En avstämd saknad ref efter pushar måste kunna nå en ny DB-grind; oklar måste kunna nå slutstatus och frigöra det aktiva indexet. Transportosäkerhet ska däremot aldrig förväxlas med bekräftat saknad ref. Klassificera SQL-spärr separat från transportfel i betrodd adapter.
+
+- 2026-10-19, Codex: Preview-infrastrukturfel (saknad betrodd lookup/deploymentbindning eller API-åtkomst) får inte förbruka produktens omförsök. Håll en lease åt gången och ge alla transportadaptrar ändliga timeouter. Verifiera kanonisk deploymentadress mot autentiserade metadata; sidan får aldrig skapa sitt eget commitbevis. Separera Vercel-token från produktens GET. DNS måste tidsbegränsas och IP-pinnas fram till TLS-anslutningen för att undvika omuppslag efter SSRF-kontroll.
+
+- 2026-10-19, Codex: Kontrollera när en återförsöksräknare faktiskt ökar. I 135 sker det vid lease, så uteblivet resultat betyder inte ett kostnadsfritt försök. Dokumentera gap mellan publicerad och registrerad och gör deploymentbindningen beständig innan workflowaktivering. En RPC-adapter ska ha fast projektorigin, explicit funktions-/argumentlista och inga automatiska retries vid oklart mutationsutfall; använd DB:s idempotens och sanitiserade spärrfel.
+
+
+- 2026-10-19, Codex: Vercels deploymentlista är kandidatsökning, inte slutbevis. Begränsa och fullfölj pagineringen, neka tvetydighet och kontrollera v13:s repo-ID, gren, commit, projekt, rootDirectory och previewtarget. Returnera aldrig rå ägarmetadata; den kan innehålla miljövärden. Spara en oföränderlig deploymentbindning atomiskt i kontrollplanet före registrering och återanvänd den vid oklar kvittens; en återstart får inte välja en ny adress.
+
