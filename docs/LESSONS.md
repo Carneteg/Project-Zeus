@@ -237,3 +237,10 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 
 - 2026-10-19, Codex: Vercels deploymentlista är kandidatsökning, inte slutbevis. Begränsa och fullfölj pagineringen, neka tvetydighet och kontrollera v13:s repo-ID, gren, commit, projekt, rootDirectory och previewtarget. Returnera aldrig rå ägarmetadata; den kan innehålla miljövärden. Spara en oföränderlig deploymentbindning atomiskt i kontrollplanet före registrering och återanvänd den vid oklar kvittens; en återstart får inte välja en ny adress.
 
+- 2026-10-19, Codex: Obemannade utvecklingspass ska utgå från beständigt GitHub-läge, inte en öppen webbläsare. Skilj aktiverat schema från verifierad körning och från driftsatt byggkedja. Spara återstående arbete och faktisk teststatus innan varje pass slutar.
+
+- 2026-10-19, Codex/Tobias: Obemannat projekt är färdigt först när alla låsta krav och obligatoriska integrationer verifierats; preview ensam räcker inte. Skapa saknade API/MCP/OAuth-behov idempotent som projektbundna metadata med tom säker platshållare, aldrig falska Vault-nycklar. Återanvänd sparad åtkomst, skilj sparad från verifierad och återuppta rätt checkpoint efter lösning. Blockera bara beroende steg, men aldrig slutkvittera med saknad obligatorisk integration.
+
+- 2026-10-19, Codex: Vid integrationsstädning jämför äldre PR-head mot main innan stängning; en manuellt införlivad eller staplad PR kan vara öppen trots ahead0. Bevara unik gammal arbetskod på separat recoverygren, inte ovanpå aktuell runtime. Samla en redan staplad komponentkedja i topp-PR med bevarad historik och omgranska samlad diff; ny main-synk kräver nya CI-resultat. Arkivera hela dagar ordagrant vid SAMARBETE-gränsen i stället för att höja testgränsen.
+
+
