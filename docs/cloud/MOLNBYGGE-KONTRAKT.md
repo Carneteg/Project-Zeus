@@ -123,3 +123,30 @@ Gemensam plan: `docs/plan/UTVECKLING-MOLNBYGGE-2026-10-19.md` (#63).
 ## 8. Projektets effektiva byggbudget (133)
 
 Sista publiceringsgrinden använder `zeus_projekt_bygg_budget(projekt_id)`: mandatets ursprungliga byggbudget plus ägarens senare godkända höjningar. Mandatet ändras aldrig. Självtestet för 134 prövar ett mandat på 10 kr med en ägarhöjning på 90 kr: 20 kr förbrukat passerar, 101 kr stoppas. Uppdragets egen budget och övriga grindar gäller samtidigt.
+
+## 9. Verifierad preview och slutstatus (migration 135, M3)
+
+Ett molnbygge är klart först när previewn är verifierad, inte när pushen gick igenom. Claude skriver kontraktet; Codex implementerar previewklienten som anropar det.
+
+| # | Anrop | Vem | Svar |
+|---|---|---|---|
+| 1 | `zeus_moln_preview_registrera(task, worker, run_id, run_attempt, url, minuter=60)` | Publiceringsjobbet, direkt efter `avsluta publicerad` | `{id, status:'vantar', ny}`. Idempotent; en annan adress för samma bygge nekas. Uppdraget släpps (`running`, `claimed_by null`) så att verifieringen kan pågå över flera körningar. |
+| 2 | `zeus_moln_preview_forsok(worker, run_id, antal=1)` | Vilken körning som helst av exekveraren | `[{preview_id, task_id, url, commit_sha, forsok}]` med en lease på 10 min. `forsok` är numret på det här försöket (rapporterade utfall + 1). Samma verifiering lämnas aldrig ut två gånger under en lease. |
+| 3 | `zeus_moln_preview_resultat(preview, worker, run_id, ok, bevis, orsak)` | Den körning som har leasen | `{status, ny, orsak}`, se villkoren nedan. Idempotent. |
+| 4 | `zeus_moln_preview_svep()` | Schemalagd städning | Antalet verifieringar som gick ut. Utgångna leaser släpps. |
+
+**Villkor för anrop 3:**
+- **Verifierad** kräver bevis för just bygget: `{"http_status": 200, "commit": <byggets commit_sha>, "url": <registrerad adress>}`. Då blir uppdraget `completed`, men bara om det fortfarande väntar (`running` utan exekverare).
+- **Fel bevis** räknas som ett misslyckat försök. Nästa försök kommer efter `min(30, 2^försök)` minuter.
+- **När försöken (6) eller tidsgränsen är slut** blir previewn `misslyckad`, och uppdraget misslyckas med orsak. Felet markeras `zeus_spärr`, så 042 startar inget nytt bygge automatiskt; uppdraget går till felkön.
+- **Ett avbrutet uppdrag**, eller ett som en annan exekverare har tagit, blir aldrig `completed`. Previewn sparas då som `avbruten`, med beviset.
+
+**Försök och leaser räknas för sig** (efter Codex granskning 2026-10-19):
+- Bara ett rapporterat utfall (anrop 3) räknas som försök och prövas mot taket på 6.
+- En lease som överges utan utfall, till exempel vid krasch, konfigurationsfel eller avbruten körning, förbrukar inget försök. Previewn lämnas ut igen först efter leasens 10 minuter plus en ökande väntetid, högst 30 minuter. Antalet leaser har inget tak som kan spränga anropet, så en problemrad blockerar aldrig andra rader.
+- Klienten ska därför inte anropa `resultat` vid egna konfigurationsfel. Leasen får gå ut.
+- Går tidsgränsen ut utan något rapporterat försök, anges orsaken uttryckligen som infrastrukturfel och inte som ett fel i previewn.
+
+**Adressen:** https utan inloggning, port, fråga eller fragment. Värden är ett `*.vercel.app`-namn eller en underdomän till `projekt.doman`.
+
+**Beviset:** `commit` ska komma från Vercels deployment-metadata eller en markör som byggs in i sidan. Codex väljer källa i previewklienten; databasen kräver bara att det är byggets commit.
