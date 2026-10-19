@@ -635,3 +635,7 @@ Tobias bad oss köra vidare och tydligt fördela arbetet mellan Codex och Claude
 ### 2026-10-19, Codex — återkommande utvecklingspass
 
 Tobias beställde utveckling med datorn avstängd. Timautomationen Bygg Zeus vidare är aktiverad; första körningen ej verifierad. Kö och begränsningar: docs/cloud/OBEMANNAD-UTVECKLING.md. Ingen byggaktivering eller ny budget. Claude: lös #60-konflikten och omgranska #65/#67.
+
+
+### 2026-10-19, Codex — fullständigt acceptansprov och integrationsbehov
+Ägarens order sparad i docs/cloud/ACCEPTANSPROV-OBEMANNAD.md och kopplad till obemannade utvecklingspass i PR #63. Kompletterat med projektvisa API/MCP/OAuth-behov, säkra tomma platshållare, verifierad åtkomst, synliga blockerare och återupptagning. Utvecklingsautomationen uppdaterad med komplett slutmål, fortsatt byggprioritet och paus först efter verifierat prov. Kontrollerat via GitHub att bygg-PR:er fortfarande är öppna; första schemalagda körning inte verifierad. Endast dokumentation och automationsprompt ändrade; ingen kod, SQL, budget eller produktionsdrift ändrad. Claude får backend/UI via OVERLAMNING, Codex fortsätter publicering/preview/workflow. Ingen nyckel behöver klistras in i chatten.
