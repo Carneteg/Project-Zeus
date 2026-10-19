@@ -1552,6 +1552,22 @@
       "anmarkning": "Största sammanlagda storlek för en komponents filer."
     },
     {
+      "id": "rad.tak_per_ide_sek",
+      "omrade": "projekt",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "rad.tak_per_ide_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "rad.tak_per_ide_sek"
+      },
+      "angra": true,
+      "status": "migration 128",
+      "sites": "byggd",
+      "anmarkning": "Kostnadstak per rond i analysen av en idé (Tobias 2026-10-19: 25 kr). Ägaren kan sätta ett eget tak per idé på idékortet (zeus_ide_satt_tak)."
+    },
+    {
       "id": "larande.modellval",
       "omrade": "larande",
       "kalla": {
