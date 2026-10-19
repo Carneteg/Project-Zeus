@@ -106,5 +106,5 @@ Selftestets utfall i produktion, en skärmbild av projektvyn med andelarna, samt
   - spärren mot "självständig".
 - **Inte påbörjat:** 124, beslut, kvittens och tidssummor.
 - **I drift:** inget.
-- **Blockerare:** #39 och 123 är inte mergade eller i drift.
-- **Nästa ägarbeslut:** godkänna datakontraktet för 124.
+- **Blockerare:** 123 är inte i drift (#39 är mergad 2026-10-19). 123 innehåller DELETE och kräver torrkörning och Tobias uttryckliga produktionsgodkännande.
+- **Nästa ägarbeslut:** produktionsgodkänna 123 efter torrkörning, och godkänna datakontraktet för 124.

@@ -75,15 +75,17 @@ Idéns rader i `zeus_ide_status` och `agent_tasks` (bara metadata), växelns kos
 
 ## Nuläge (2026-10-19)
 
-- **På main (mergad 2026-10-19):** #36, omförsök vid tomt svar. PC-köragenten hämtar koden från main; att den kör den nya koden är inte verifierat.
-- **Implementerat och testat lokalt:**
-  - #39: 122 med kör igen, överstyr, återuppta och radera;
-  - #39: gemensam statusmodell och beslutstal;
-  - #39: budgetmotsägelsen spärrar godkännandet.
+- **På main (mergade 2026-10-19):**
+  - #36, omförsök vid tomt svar. PC-köragenten hämtar koden från main; att den kör den nya koden är inte verifierat.
+  - #39: gemensam statusmodell, beslutstal och budgetmotsägelsen som spärrar godkännandet. Kommandobryggan publiceras från main.
+- **I drift (2026-10-19):** migration 122 med överstyr, återuppta och radera.
+  - Torrkörd i produktion, 9/9 ok, och installerad med `apply_migration` som `ide_agarbeslut_122` (version 20261019070605) efter Tobias uttryckliga ja.
+  - Claudes oberoende kontroll: den lagrade SQL-texten har samma sha256 som filen på main (`1549e8af…f164c`), självtesten ger 3/3 och 6/6, och funktionerna, raderingsregeln och vykolumnen `rond_uppdrag` finns.
+  - Säkerhetsrapporten är inte helt grön. De tre nya funktionerna syns bland 59 varningar om att inloggade kan anropa SECURITY DEFINER-funktioner, men de prövar `is_admin()` och är stängda för anon. Övriga varningar fanns före 122.
 - **Inte påbörjat:**
   - tak per idé;
   - signaltyper;
   - krav på systembehov före beslut. Systemkartan ritas i dag efter godkännandet.
-- **I drift:** inget av ovanstående.
-- **Blockerare:** merge och driftsättning av 122.
-- **Nästa ägarbeslut:** merga #39 och produktionsgodkänna 122.
+- **Verifierat i drift:** inget. Exitkriterierna (en filidé och en bevakningsidé genom kedjan, de tre fastnade idéerna visas blockerade och kan överstyras) är inte prövade.
+- **Blockerare:** prov i produktion enligt demonstrationsscenariot.
+- **Nästa ägarbeslut:** pröva överstyr eller radera på en av de fastnade idéerna i Kommandobryggan, eller låta Claude föreslå provordningen.
