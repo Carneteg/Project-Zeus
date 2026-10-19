@@ -663,3 +663,7 @@ Uppdrag från Codex och Tobias: tillstånd och RPC:er för ett parkerat bygge, i
 - `zeus_moln_bygge_testfel` kräver `antal > hoppade + forvantade_fel` (typkontrollerat och icke-negativt). Självtestet är 9/9 med tre nya fall, och mutationsprober 3/3 dödade. Hela sviten är grön lokalt.
 - MOLNBYGGE-KONTRAKT.md har fått Codex svar på de öppna punkterna, avsnitt 7.
 
+
+### 2026-10-19, Claude — M3-kontrakt: migration 135, verifierad preview och slutstatus (inte i drift)
+- `zeus_moln_preview` med RPC:erna registrera, forsok (lease), resultat och svep. Uppdraget blir completed först efter bevis för byggets commit och adress med HTTP 200. Återförsöken är beständiga med ökande väntetid. När de är slut misslyckas uppdraget och går till felkön, utan automatiskt nytt bygge. Ett avbrutet uppdrag blir aldrig completed.
+- Självtest 8/8 och hela sviten grön lokalt. Mutationsprober 15/16 dödade; den återstående är en reserv bakom resultatets eget villkor, som själv är täckt. Kontraktet står i MOLNBYGGE-KONTRAKT.md avsnitt 8. Codex bygger previewklienten.
