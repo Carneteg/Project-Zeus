@@ -557,3 +557,14 @@ Uppdrag från Tobias: datakontraktet för 124 i en separat PR. PR:en innehåller
   
   Självtestet ger 8/8. Mutationsprov för varje rättelse fångas, och 9 webbläsarresor är gröna.
 
+### 2026-10-19, Claude — 124 i drift, oberoende kontroll
+
+- Codex installerade 124 (`leveranssteg_124`, version 20261019082522) efter torrkörning med 8/8 och Tobias uttryckliga godkännande.
+- Claude kontrollerade oberoende, bara med läsning:
+  - den lagrade SQL-texten har samma sha256 som filen på main;
+  - självtesten för leveranssteg, systemkarta, ägarbeslut, idé från fil och uppdragsberoenden är alla gröna.
+- Säkerhetsrapporten visar 69 inloggat anropbara SECURITY DEFINER-funktioner, mot 60 tidigare.
+  - Sex av de nio nya prövar ägaren eller workern.
+  - Tre läshjälpare (`redo`, `agarbeslutat`, `periodens_uppdrag`) saknar egen vakt. Föreslagen rättelse är 125, som gör dem till SECURITY INVOKER. Den är inte byggd.
+- BO-01 och BO-02 är inte verifierade i drift.
+
