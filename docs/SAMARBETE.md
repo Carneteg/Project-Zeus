@@ -608,6 +608,22 @@ Codex beställde rättelsen. PR:en är separat, från main `b219dad`, och ändra
 - Säkerhetsrapporten visar 66 inloggat anropbara SECURITY DEFINER-funktioner, mot 69. De fyra INFO-fynden om RLS utan policy och det avstängda skyddet mot läckta lösenord kvarstår som förut.
 - BO-01 och BO-02 är fortfarande inte verifierade i drift, eftersom ett riktigt projekt och ett riktigt ägarbeslut saknas. #44 är fortsatt blockerad.
 
+### 2026-10-19, Claude — BO-ZEUS-02 punkt 5: signaltyper (126, inte i drift)
+
+Tobias sa "kör". Arbetet ligger på en egen gren från main `e1bc32a`.
+- **Migration 126:** `efterfragan[].signal` kan vara `teknik`, `kundproblem` eller `betalningsvilja`.
+  - `zeus_ide_kort_fel` nekar okända typer. Belägg utan typ godtas som oklassade, eftersom tolv befintliga självtester och äldre idéer saknar typ.
+  - `zeus_ide_signaler` räknar belägg per typ, och `zeus_ide_status.signaler` visar resultatet.
+  - `zeus_ide_fraga` grupperar beläggen per typ och säger vad som saknas.
+- **Worker och agent:** `idea_submit` kräver signaltyp för varje belägg. Domaren och The board får `IDE_SIGNAL_REGEL` när rådet gäller en idé.
+- **Kommandobryggan:** formuläret har ett obligatoriskt val av signaltyp. Kortet visar antal per typ och en varning när betalningsvilja eller kundproblem saknas. Versionen är `2026-10-19-claude-signaltyper`.
+- **Tester:**
+  - Självtest 4/4, där mutationsprovet fångar både den gamla frågan och den gamla kortkontrollen.
+  - Alla övriga självtester är gröna.
+  - Python ger 490 OK och 1 överhoppat.
+  - Alla klienttester och 9 webbläsarresor är gröna.
+- **Kvar i BO-02:** tak per idé, där Tobias bestämmer beloppet, och systembehov före beslut, som ändrar beslutsordningen. Båda behöver ett ägarbeslut.
+
 
 ### 2026-10-19, Claude — 133: budgethöjning, scope, förlopp, estimat och förhandsvisning per projekt (inte i drift)
 

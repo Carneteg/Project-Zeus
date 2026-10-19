@@ -449,7 +449,11 @@ TOOLS = [
             "judge and The board, and Tobias decides; filing an idea never "
             "starts, builds, publishes or sends anything. efterfragan must "
             "list real sources you actually saw (belagg, kalla, url); never "
-            "invent demand, customers or figures. At most a few per week; "
+            "invent demand, customers or figures. Give each source a signal "
+            "(migration 126): teknik (new technology, stars, a trend), "
+            "kundproblem (people describing the problem themselves) or "
+            "betalningsvilja (someone already pays for a solution or says they "
+            "would). A trend is never evidence that anyone will buy. At most a few per week; "
             "the database refuses the rest.",
         "parameters": {
             "type": "object",
@@ -464,9 +468,11 @@ TOOLS = [
                         "properties": {
                             "belagg": {"type": "string"},
                             "kalla": {"type": "string"},
-                            "url": {"type": "string"}
+                            "url": {"type": "string"},
+                            "signal": {"type": "string",
+                                       "enum": ["teknik", "kundproblem", "betalningsvilja"]}
                         },
-                        "required": ["belagg", "kalla", "url"],
+                        "required": ["belagg", "kalla", "url", "signal"],
                         "additionalProperties": False
                     }
                 },
