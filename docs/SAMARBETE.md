@@ -667,3 +667,8 @@ Tester: molnet 81 OK. Docker-beviset ger OK i alla fyra fall: angrepp, rött byg
 ### 2026-10-19, Claude — #59: ingen gc i bakgrunden
 - `test_refuses_a_too_large_tree_before_extracting_anything` föll en gång i push-körningen. Orsaken var `OSError: Directory not empty: pack`: en fristående `git gc --auto` skrev i repot medan tempkatalogen städades. Ingen flake att köra om, utan en verklig brist: samma bakgrundsprocess kunde skriva i publiceringsjobbets repo efter anropet.
 - `cloud/sandlada.py` stänger av `gc.auto` och `maintenance.auto` för alla git-anrop via `GIT_CONFIG_COUNT`. Testhjälparna gör samma sak, och ett nytt test kontrollerar det. 26/26 gröna, ExportTree 20 gånger i rad gröna.
+
+### 2026-10-19, Claude — molnbygge steg 1b: mutationstest och visuell granskning i containern
+- `cloud/sandlada_granskning.py`, `sandlada-visuell.Dockerfile` och `sandlada-visuell-krav.txt`, plus `export_tree(..., diff_out)` och `docker_command(..., extra_ro, shm)` i `cloud/sandlada.py`. Byggets kod körs bara i den isolerade containern; resultaten prövas som obetrodd data.
+- Docker-beviset `cloud/sandlada_granskning_prov.py` har sex fall och körs i `zeus-sandlada.yml`, som fortfarande bara har `contents: read` och inga hemligheter. Lokalt är alla sex gröna: 4/4 mutanter dödade av starka tester och 4/4 överlevande med svaga, bra sajt godkänd, trasig underkänd med namngivna fel, utringningen nådde inte ut, och kontrollen visar att detektorn fungerar. 38 enhetstester är gröna.
+- Bygger på #59 (c139d69). Inget aktiveras: `SPLIT_BUILD_READY = False`.

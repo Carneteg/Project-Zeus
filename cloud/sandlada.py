@@ -160,10 +160,39 @@ def _extract(repo, commit, dest):
         proc.stdout.close()
 
 
-def export_tree(repo, bundle, base, commit, dest):
+MAX_DIFF_BYTES = 2_000_000
+
+
+def _bounded_diff(repo, base, commit):
+    """`git diff -U0 base commit`, streamed; None when it is larger than
+    MAX_DIFF_BYTES (the caller then skips the mutation test)."""
+    proc = subprocess.Popen(['git', '-C', str(repo), 'diff', '--no-color', '--no-ext-diff', '-U0', base, commit],
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=_env())
+    data = bytearray()
+    try:
+        while True:
+            chunk = proc.stdout.read(65536)
+            if not chunk:
+                break
+            data += chunk
+            if len(data) > MAX_DIFF_BYTES:
+                return None
+        if proc.wait(timeout=GIT_TIMEOUT_S) != 0:
+            return None
+        return data.decode('utf-8', errors='replace')
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+        proc.stdout.close()
+
+
+def export_tree(repo, bundle, base, commit, dest, diff_out=None):
     """Fetch the bundle into repo, check that commit descends from base and
     export commit as a plain tree in dest. Returns the number of files.
-    The temporary ref is removed whatever happens after the fetch."""
+    With a list as diff_out, the bounded `git diff -U0` (or None) is appended
+    for the mutation test. The temporary ref is removed whatever happens
+    after the fetch."""
     base, commit = _sha(base), _sha(commit)
     bundle = Path(bundle)
     try:
@@ -184,7 +213,10 @@ def export_tree(repo, bundle, base, commit, dest):
         _check_listing(repo, commit)
         dest = Path(dest)
         dest.mkdir(parents=True, exist_ok=True)
-        return _extract(repo, commit, dest)
+        files = _extract(repo, commit, dest)
+        if diff_out is not None:
+            diff_out.append(_bounded_diff(repo, base, commit))
+        return files
     finally:
         try:
             _git(repo, 'update-ref', '-d', ref)
@@ -192,10 +224,14 @@ def export_tree(repo, bundle, base, commit, dest):
             pass
 
 
-def docker_command(tree, name, image=IMAGE, command=TEST_COMMAND):
+def docker_command(tree, name, image=IMAGE, command=TEST_COMMAND, extra_ro=(), shm=None):
     """The container gets the tree read-only, nothing else: no network, no
     capabilities, no secrets in its environment, an unprivileged user and a
-    small writable /tmp."""
+    small writable /tmp. extra_ro adds trusted read-only mounts (src, dst);
+    shm sizes /dev/shm for Chromium."""
+    mounts = []
+    for src, dst in extra_ro:
+        mounts += ['--mount', f'type=bind,src={Path(src).resolve()},dst={dst},readonly']
     return ['docker', 'run', '--rm', '--name', name,
             '--network', 'none', '--read-only',
             '--tmpfs', '/tmp:rw,nosuid,nodev,size=256m',
@@ -203,7 +239,8 @@ def docker_command(tree, name, image=IMAGE, command=TEST_COMMAND):
             '--security-opt', 'no-new-privileges',
             '--pids-limit', '256', '--memory', '2g', '--cpus', '2',
             '--env', 'PYTHONDONTWRITEBYTECODE=1', '--env', 'HOME=/tmp',
-            '--mount', f'type=bind,src={Path(tree).resolve()},dst=/w,readonly',
+            *(['--shm-size', shm] if shm else []),
+            '--mount', f'type=bind,src={Path(tree).resolve()},dst=/w,readonly', *mounts,
             '--workdir', '/w', image, *command]
 
 

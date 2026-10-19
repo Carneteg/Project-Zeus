@@ -98,3 +98,26 @@ Fram till steg 5 tar molnet bara text-, råds-, board- och filuppdrag, som i dag
 1. **Kostnad:** tre jobb tar ungefär 2–3 extra runnerminuter per bygge. Är det godtagbart?
 2. **Godkännande:** ska `zeus-publish` kräva Tobias klick i GitHub före varje publicering, eller räcker mandatet `publicera` (073)?
 3. **Zeus-byggen:** en push från `GITHUB_TOKEN` startar inte CI på `zeus/b-*`. Ska publiceringsjobbet starta `kontrakt.yml` med `workflow_dispatch`, eller öppnar granskaren en PR som startar CI?
+
+## Steg 1b: mutationstest och visuell granskning i containern
+
+- `cloud/sandlada_granskning.py` kör båda kontrollerna. Bygget körs bara i den isolerade containern från steg 1: inget nät, skrivskyddat träd, oprivilegierad användare, inga hemligheter.
+- **Mutationstest:**
+  - Den betrodda koden `mutation.py` skriver varje mutant i en separat arbetskopia på värden. Den läser bara AST och kör aldrig byggets kod.
+  - Testerna körs i containern mot kopian, som är skrivskyddad.
+  - Efter varje mutant återställs kopian från den orörda exporten. Är kopian inte identisk med exporten igen stoppas körningen.
+  - En diff över `sandlada.MAX_DIFF_BYTES` hoppar över mutationstestet med en orsak.
+- **Visuell granskning:**
+  - `visuell.py` körs i en avbildning byggd från `cloud/sandlada-visuell.Dockerfile`. Det är Playwright-avbildningen, låst med digest, plus Python-paketet från `sandlada-visuell-krav.txt`.
+  - Paketet hämtas på värden med `--require-hashes` och installeras offline, innan någon genererad kod körs.
+  - Den betrodda koden monteras skrivskyddat på `/zeus`. Resultatet kommer tillbaka som en JSON-rad och prövas som obetrodd data med `validate_visual`. Skärmbilderna stannar i containern; bara sha256 och storlek kommer ut.
+- **Bevis:** `cloud/sandlada_granskning_prov.py` körs i `zeus-sandlada.yml` med riktig Docker och sex fall:
+  1. starka tester dödar alla mutanter;
+  2. svaga tester släpper igenom namngivna mutanter;
+  3. en bra sajt godkänns i båda vyerna;
+  4. en trasig sajt underkänns med namngivna fel;
+  5. en sida som försöker ringa hem över WebSocket och fetch, och skriver "undefined" om den når ut, godkänns, alltså nådde den inte ut;
+  6. kontrollfallet, där samma sida skriver "undefined" direkt, underkänns, vilket visar att detektorn fungerar.
+
+  Ingen container ligger kvar efteråt.
+- **Inte med:** inget kopplas in i molnexekveraren, och `SPLIT_BUILD_READY = False` gäller. Steg 3 anropar detta från testjobbet.
