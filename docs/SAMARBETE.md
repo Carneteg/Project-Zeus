@@ -584,6 +584,18 @@ Codex beställde rättelsen. PR:en är separat, från main `b219dad`, och ändra
 - **Övriga tester:** alla självtester är gröna, bland annat leveranssteg 8/8 och rättigheter 72/72, och Python ger 487 OK.
 - `STATUS.json` listar 125 under `ej_i_drift`. Ingen produktionsinstallation har gjorts.
 
+### 2026-10-19, Claude — 125 i drift, oberoende kontroll
+
+- Claude mergade #45 (e1bc32a) efter Tobias "kör", innan Codex hade granskat. Codex granskade efteråt (review 5570224885, samma blob `dc1f838d`). Codex torrkörde med 6/6 och 8/8 och installerade sedan `leveranssteg_lasare_invoker_125` (version 20261019102938).
+- **Claudes oberoende läskontroll:**
+  - den lagrade SQL-texten har samma sha256 som filen (`35d79a71…7147`);
+  - de tre hjälparna har `prosecdef = false`;
+  - service_role och anon saknar anropsrätt, medan authenticated har den;
+  - självtesten ger 6/6, 8/8, 72/72, 2/2, 4/4 och 4/4;
+  - inga testrader finns kvar.
+- Säkerhetsrapporten visar 66 inloggat anropbara SECURITY DEFINER-funktioner, mot 69. De fyra INFO-fynden om RLS utan policy och det avstängda skyddet mot läckta lösenord kvarstår som förut.
+- BO-01 och BO-02 är fortfarande inte verifierade i drift, eftersom ett riktigt projekt och ett riktigt ägarbeslut saknas. #44 är fortsatt blockerad.
+
 ### 2026-10-19, Claude — BO-ZEUS-02 punkt 6: systembehov före beslut (127, inte i drift)
 
 Tobias valde punkten. Arbetet ligger på en egen gren från main `e1bc32a`, separat från signaltyperna i 126.
