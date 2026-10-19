@@ -219,21 +219,40 @@ def produkter_repo():
     return p if (p / '.git').is_dir() else None
 
 
-def can_push(root):
-    """The checkout kept the job's GitHub token, so a Zeus build can push its
-    zeus/b-* branch."""
+def build_output_dir(root=ROOT):
+    """Where the agent job writes the parked build (ZEUS_BYGGE_UT): an existing
+    absolute directory outside the checkout, made by the workflow and uploaded
+    as the artifact. None otherwise."""
+    value = os.environ.get('ZEUS_BYGGE_UT', '').strip()
+    if not value:
+        return None
+    p = Path(value)
+    if not p.is_absolute() or not p.is_dir() or p.is_symlink():
+        return None
     try:
-        out = subprocess.run(['git', 'config', '--local', '--get-regexp', r'^http\..*\.extraheader$'],
-                             cwd=root, capture_output=True, text=True, timeout=10)
-    except (OSError, subprocess.SubprocessError):
+        p.resolve().relative_to(Path(root).resolve())
+        return None
+    except ValueError:
+        return p
+
+
+def can_park(root=ROOT):
+    """The separated build path (step 3): the build is parked, never tested or
+    pushed here. Needs this run's identity and somewhere to write the artifact."""
+    if not SPLIT_BUILD_READY or build_output_dir(root) is None:
         return False
-    return out.returncode == 0 and bool(out.stdout.strip())
+    from cloud import molnbygge
+    try:
+        molnbygge.run_identity()
+    except molnbygge.MolnbyggeFel:
+        return False
+    return True
 
 
 def claim_workspaces():
     """Projekt tasks only with the separated build path and their repository
     here: claiming one and then refusing it would leave it stuck."""
-    return ['zeus', 'projekt'] if SPLIT_BUILD_READY and produkter_repo() else ['zeus']
+    return ['zeus', 'projekt'] if SPLIT_BUILD_READY and produkter_repo() and can_park() else ['zeus']
 
 
 def validate_config():
@@ -291,10 +310,12 @@ def cloud_capabilities(root=ROOT):
     separated build path exists (SPLIT_BUILD_READY): until then this job, which
     holds the server key, never runs generated code."""
     caps = ['board', 'nudge', 'cloud', 'github_context']
-    if SPLIT_BUILD_READY and can_push(root):
+    # The agent job parks builds (step 3); it neither tests nor pushes, so it
+    # needs no write token: the trusted publish job pushes after the database's last check.
+    if can_park(root):
         caps.append('bygge')
-    if SPLIT_BUILD_READY and produkter_repo():
-        caps.append('projekt')
+        if produkter_repo():
+            caps.append('projekt')
     # Only look for the package; the workflow already proved it imports.
     # DOCX is read with zipfile from the standard library.
     try:
@@ -373,7 +394,7 @@ def run_once(w, c, root):
         if slug is None:
             raise ValueError('Claimed task is outside the cloud workspaces')
         mode = task_mode(task, slug)
-        if mode == 'bygge' and not SPLIT_BUILD_READY:
+        if mode == 'bygge' and not can_park(root):
             # The database should never hand one out (121/131 capabilities);
             # if it does, fail it visibly before any model call or generated code.
             w.set_task_status(c, task['id'], {
@@ -420,12 +441,24 @@ def run_once(w, c, root):
                 goal = goal + '\n\n=== ZEUS CONTEXT ===\n' + context
             return w.agent.run_agent(goal, **kwargs)
 
+        patched = []
+        if mode == 'bygge':
+            # Step 3: the worker's delivery (tests, push, receipt) is replaced by
+            # the parking; the build's code never runs in this job.
+            from cloud import molnbygge
+            parkera = molnbygge.leverera(c, task, wid, build_output_dir(root), parkerad_exc=w.ByggeParkerat)
+            for name in ('leverera_bygge', 'leverera_projekt'):
+                patched.append((name, getattr(w, name)))
+                setattr(w, name, parkera)
         try:
             w.run_task(c, wid, task, 180, runner=with_context)
         except Exception:
             # The worker owns all task status writes; do not overwrite a terminal result.
             w.log_db_event(c, 'cloud_task_adapter_failed', {'requires_owner': True}, task_id=task['id'], worker_id=wid)
             raise
+        finally:
+            for name, original in patched:
+                setattr(w, name, original)
         try:
             if w._lock_lost.is_set():
                 raise ValueError('Lock lost before checkpoint')

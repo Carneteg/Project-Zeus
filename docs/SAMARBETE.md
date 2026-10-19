@@ -423,6 +423,63 @@ Codex underkände förslaget för molnflödet, och Claude instämmer. Genererad 
   - Designen redovisar dagens skydd per uppdragstyp och steg 1–5 med vem som gör vad.
 - Ingen ändring i molnflödet, inget molnbygge startat. Molnets tester ger 56 OK.
 
+### 2026-10-19, Claude — molnbygge steg 1: isolerad testmotor (sandlåda)
+
+Tobias: "kör steg 1". PR:en ligger ovanpå #58.
+- **`cloud/sandlada.py`:**
+  - Tar ett paket med fullständig bas- och commit-sha, kontrollerar att commit bygger på bas och exporterar ett rent träd utan `.git` med `git archive`.
+  - Hårdlänkar, specialfiler och länkar ut ur trädet nekas, och trädets storlek är begränsad.
+  - Kör `python -m unittest` i Docker:
+    - avbilden låst med digest;
+    - `--network none`, `--read-only` och trädet monterat skrivskyddat;
+    - `--user 65534`, `--cap-drop ALL`, `no-new-privileges`;
+    - gränser för processer och minne;
+    - bara `HOME` och `PYTHONDONTWRITEBYTECODE` i miljön;
+    - ingen Docker-socket.
+  - `validate_result` granskar resultatet som obetrodd data för publiceringssteget: fasta nycklar och typer, begränsade listor och texter, högst 32 kB.
+- **`cloud/sandlada_prov.py`:** beviset med riktig Docker.
+  - En kanarie spelar servernyckel i värdens miljö. Angreppstester försöker nå den, nätet, trädet, Docker-socketen och root.
+  - Resultat lokalt: angreppspaketet 9/9 grönt, så inget läckte. Ett rött paket rapporteras med testnamn. En främmande commit nekas före Docker.
+  - **Motprov med försvagad isolering** (nät på, trädet skrivbart, root, kanarie i miljön): fyra angreppstester blir röda. Nättestet går inte att skilja ut här, eftersom miljön saknar direkt utgående nät. I GitHub Actions finns nät, och där fångar testet felet.
+- **`.github/workflows/zeus-sandlada.yml`:** bara `contents: read`, som behövs för checkout av det privata repot och inte sparas. Ingen environment, inga hemligheter. Körs på PR:er som rör sandlådan.
+- **Tester:** molnet 71 OK, varav 15 nya i `test_sandlada.py`.
+- **Återstår (1b):** mutationstest och visuell granskning med Playwrights avbild i containern.
+
+### 2026-10-19, Claude — #59 rättad efter Codex granskning (review 5573830929)
+
+1. **Utdata strömmas med en hård bytegräns** (`stream_output`, 2 MB). Bara de sista 256 kB behålls. Vid flod eller tidsgräns dödas klientprocessen och pipen stängs först, sedan körs `docker kill` och `docker rm -f`.
+   - Det fanns ett verkligt hängläge: `docker kill` väntade på den blockerade strömmen i 30 sekunder.
+   - Docker-beviset har ett nytt flodfall. Det stoppas efter 1 sekund, och efteråt ligger inga containrar kvar.
+2. **Gränser innan något kostar resurser:**
+   - paketets storlek kontrolleras innan git läser det;
+   - `git ls-tree -r -l -z` strömmas med löpande antal och storlek, och bara filer, körbara filer och symlänkar är tillåtna (en undermodul nekas) innan något packas upp;
+   - `git archive` strömmas till `tarfile` (`r|`) via en läsare med bytegräns och kontrolleras medlem för medlem;
+   - den temporära ref:en tas bort även när commit inte bygger på bas;
+   - `mkstemp` används inte längre.
+3. **`validate_result`:** storleksgränsen gäller även för en dict. NaN, Infinity och orimliga tal nekas. `ok` måste stämma med antal, misslyckade, hoppade och `fel`.
+   - `run_tests` ger alltid en orsak när ett resultat är rött, till exempel en annan slutkod än noll utan misslyckade tester.
+
+Tester: molnet 81 OK. Docker-beviset ger OK i alla fyra fall: angrepp, rött bygge, främmande commit och flod.
+
+### 2026-10-19, Claude — #59: ingen gc i bakgrunden
+- `test_refuses_a_too_large_tree_before_extracting_anything` föll en gång i push-körningen. Orsaken var `OSError: Directory not empty: pack`: en fristående `git gc --auto` skrev i repot medan tempkatalogen städades. Ingen flake att köra om, utan en verklig brist: samma bakgrundsprocess kunde skriva i publiceringsjobbets repo efter anropet.
+- `cloud/sandlada.py` stänger av `gc.auto` och `maintenance.auto` för alla git-anrop via `GIT_CONFIG_COUNT`. Testhjälparna gör samma sak, och ett nytt test kontrollerar det. 26/26 gröna, ExportTree 20 gånger i rad gröna.
+
+### 2026-10-19, Claude — molnbygge steg 1b: mutationstest och visuell granskning i containern
+- `cloud/sandlada_granskning.py`, `sandlada-visuell.Dockerfile` och `sandlada-visuell-krav.txt`, plus `export_tree(..., diff_out)` och `docker_command(..., extra_ro, shm)` i `cloud/sandlada.py`. Byggets kod körs bara i den isolerade containern; resultaten prövas som obetrodd data.
+- Docker-beviset `cloud/sandlada_granskning_prov.py` har sex fall och körs i `zeus-sandlada.yml`, som fortfarande bara har `contents: read` och inga hemligheter. Lokalt är alla sex gröna: 4/4 mutanter dödade av starka tester och 4/4 överlevande med svaga, bra sajt godkänd, trasig underkänd med namngivna fel, utringningen nådde inte ut, och kontrollen visar att detektorn fungerar. 38 enhetstester är gröna.
+- Bygger på #59 (c139d69). Inget aktiveras: `SPLIT_BUILD_READY = False`.
+
+### 2026-10-19, Claude — molnbygge steg 3: agentjobbet parkerar, testjobbet testar
+- `cloud/molnbygge.py`, `cloud/molnbygge_test.py`, `worker_v1_2.ByggeParkerat` och kopplingen i `cloud_runtime.py` (`can_park`, `build_output_dir`; `can_push` är borttagen, eftersom agentjobbet aldrig pushar). Bygger på #62 (1b).
+- Agentjobbet committar, granskar diffen som data, packar och parkerar via `zeus_moln_bygge_parkera`; utan godkänd granskning parkeras inget. Testjobbet testar paketet i containern; manifestet är obetrott.
+- Tester: 10 nya med riktiga git-paket och mutationsprober 9/9 dödade. Molnsviten (105) och repots svit (487) är gröna. Lokalt helflöde med riktig Docker är grönt.
+- Kopplingen i workflow och miljö (Codex, steg 4) står i MOLNBYGGE.md, med öppen punkt om läsåtkomst till zeus-produkter. Inget aktiveras.
+### 2026-10-19, Claude — #59: samma gröna regel som publiceringen och 134
+- `sandlada.run_tests` och `validate_result` kräver nu `antal > hoppade + forvantade_fel`, samma regel som `publish_validate` (#61) och `zeus_moln_bygge_testfel` (#60). Nya testfall. Notering: `leverans.parse_unittest` räknar redan `expected failures=` som fel, så ett väntat fel var aldrig grönt i sandlådan.
+
+### 2026-10-19, Claude — #64 uppdaterad med #59/#62 och granskning av #61
+- #59:s gröna regel är införd genom merge av 1b-grenen (bb5bfe2), och molnsviten är grön. Granskningen av #61 på ee38eee står i OVERLAMNING.
 
 ### 2026-10-19, Codex — PR #61: projektscope och hemlighetsfilter rättade
 

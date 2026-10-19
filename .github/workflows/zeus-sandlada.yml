@@ -1,0 +1,39 @@
+name: Zeus sandlåda (isolerad testmotor, steg 1 och 1b)
+# Proves cloud/sandlada.py with real Docker: generated tests get no secrets,
+# no network, a read-only tree and an unprivileged user. This workflow has
+# no secrets and no environment; its token may only read this (private)
+# repository for checkout, is not persisted, and never reaches the container.
+on:
+  pull_request:
+    paths:
+      - 'cloud/sandlada*'
+      - 'cloud/test_sandlada*.py'
+      - 'leverans.py'
+      - 'mutation.py'
+      - 'visuell.py'
+      - 'rokprov.py'
+      - 'sokvagar.py'
+      - '.github/workflows/zeus-sandlada.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prov:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Unit tests without Docker
+        run: python -m unittest cloud.test_sandlada cloud.test_sandlada_granskning -v
+      - name: Pull the pinned image
+        run: docker pull "$(python -c 'import sys; sys.path.insert(0, "cloud"); import sandlada; print(sandlada.IMAGE)')"
+      - name: Isolation proof with real Docker
+        run: python cloud/sandlada_prov.py
+      - name: Mutation and visual proof with real Docker (step 1b)
+        # Builds the visual image first (hash-locked wheels, offline install), before any generated code.
+        run: python cloud/sandlada_granskning_prov.py

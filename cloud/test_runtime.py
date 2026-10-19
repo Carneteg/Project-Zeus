@@ -60,6 +60,9 @@ class FakeWorker:
         self.agent = types.SimpleNamespace(run_agent=self.agent_run)
         self.thread = Mock()
         self.thread.is_alive.return_value = False
+        # The worker's delivery functions, replaced by the parking during a cloud build.
+        self.ByggeParkerat = type('ByggeParkerat', (Exception,), {})
+        self.leverera_bygge = self.leverera_projekt = None
 
     def now_iso(self): return '2026-10-12T10:00:00+00:00'
     def register_worker(self, c, name): self.registered = True; return {'id': 'cloud-id'}
@@ -386,7 +389,8 @@ class CloudBuildRun(unittest.TestCase):
         return w, db
 
     @patch.object(m, 'SPLIT_BUILD_READY', True)
-    def test_project_task_is_claimed_only_with_its_repository(self):
+    @patch.object(m, 'can_park', return_value=True)
+    def test_project_task_is_claimed_only_with_its_repository(self, _park):
         w, db = self.projekt_worker()
         with patch.object(m, 'produkter_repo', return_value=None):
             self.assertEqual(m.run_once(w, db, self.root), 0)
@@ -397,7 +401,8 @@ class CloudBuildRun(unittest.TestCase):
         self.assertEqual(w.CLAIM_WORKSPACES, ['zeus', 'projekt'])
 
     @patch.object(m, 'SPLIT_BUILD_READY', True)
-    def test_project_build_gets_no_zeus_context_and_the_build_deadline(self):
+    @patch.object(m, 'can_park', return_value=True)
+    def test_project_build_gets_no_zeus_context_and_the_build_deadline(self, _park):
         w, db = self.projekt_worker()
         w.task = {'id': 'task-id', 'goal': 'Bygg sajten', 'workspace_id': 'projekt-id', 'projekt_id': 'p1'}
         seen = {}
@@ -435,11 +440,33 @@ class CloudBuildRun(unittest.TestCase):
         self.assertIn('cloud_build_refused', [e[0] for e in w.events])
 
     @patch.object(m, 'SPLIT_BUILD_READY', True)
-    def test_zeus_build_keeps_the_zeus_context(self):
+    @patch.object(m, 'can_park', return_value=True)
+    def test_zeus_build_keeps_the_zeus_context(self, _park):
         w, db = self.worker()
         w.task = {'id': 'task-id', 'goal': 'Bygg funktionen', 'workspace_id': 'zeus-id', 'bygg_godkannande_id': 'g1'}
         self.assertEqual(m.run_once(w, db, self.root), 0)
         self.assertIn('=== ZEUS CONTEXT ===', w.seen_goals[0])
+
+    @patch.object(m, 'SPLIT_BUILD_READY', True)
+    @patch.object(m, 'can_park', return_value=True)
+    def test_a_cloud_build_parks_instead_of_testing_or_pushing(self, _park):
+        """Step 3: during the build the worker's delivery is the parking, and
+        the originals are back afterwards."""
+        w, db = self.worker()
+        w.task = {'id': 'task-id', 'goal': 'Bygg', 'workspace_id': 'zeus-id', 'bygg_godkannande_id': 'g1'}
+        original_bygge, original_projekt = object(), object()
+        w.leverera_bygge, w.leverera_projekt = original_bygge, original_projekt
+        seen = {}
+        def run_task(c, wid, task, timeout, runner=None):
+            seen['bygge'], seen['projekt'] = w.leverera_bygge, w.leverera_projekt
+        w.run_task = run_task
+        with patch.object(m, 'build_output_dir', return_value=self.root / 'ut'):
+            self.assertEqual(m.run_once(w, db, self.root), 0)
+        self.assertIs(seen['bygge'], seen['projekt'])
+        self.assertIsNot(seen['bygge'], original_bygge)
+        self.assertEqual(seen['bygge'].__qualname__.split('.')[-1], 'leverera_fn')
+        self.assertIs(w.leverera_bygge, original_bygge)
+        self.assertIs(w.leverera_projekt, original_projekt)
 
     def test_task_outside_the_cloud_workspaces_is_refused(self):
         w, db = self.projekt_worker()
@@ -456,7 +483,7 @@ class CloudDependenciesAndCapabilities(unittest.TestCase):
     """Molngranskningen 2026-10-19, M1 och M3."""
 
     def test_capabilities_follow_installed_file_readers(self):
-        with patch.object(m, 'can_push', return_value=False), patch.object(m, 'produkter_repo', return_value=None):
+        with patch.object(m, 'can_park', return_value=False), patch.object(m, 'produkter_repo', return_value=None):
             with patch.object(m.importlib.util, 'find_spec', return_value=object()):
                 self.assertIn('ide_underlag', m.cloud_capabilities())
             with patch.object(m.importlib.util, 'find_spec', return_value=None):
@@ -467,36 +494,45 @@ class CloudDependenciesAndCapabilities(unittest.TestCase):
         src = Path(m.__file__).read_text(encoding='utf-8')
         self.assertIn('\nSPLIT_BUILD_READY = False\n', src)
         self.assertNotRegex(src, r"environ[^\n]*SPLIT_BUILD_READY|SPLIT_BUILD_READY[^\n]*environ")
-        with patch.object(m, 'can_push', return_value=True), patch.object(m, 'produkter_repo', return_value=Path('/x')):
+        with tempfile.TemporaryDirectory() as ut, \
+             patch.dict(os.environ, {'ZEUS_BYGGE_UT': ut, 'GITHUB_RUN_ID': '1', 'GITHUB_RUN_ATTEMPT': '1'}), \
+             patch.object(m, 'produkter_repo', return_value=Path('/x')):
+            self.assertFalse(m.can_park(), 'everything else in place, still off')
             caps = m.cloud_capabilities()
             self.assertNotIn('bygge', caps); self.assertNotIn('projekt', caps)
             self.assertEqual(m.claim_workspaces(), ['zeus'])
 
     @patch.object(m, 'SPLIT_BUILD_READY', True)
-    def test_builds_only_with_push_access_and_projects_only_with_their_repository(self):
-        with patch.object(m, 'can_push', return_value=False), patch.object(m, 'produkter_repo', return_value=None):
+    def test_builds_only_when_the_run_can_park_and_projects_only_with_their_repository(self):
+        with patch.object(m, 'can_park', return_value=False), patch.object(m, 'produkter_repo', return_value=Path('/x')):
             caps = m.cloud_capabilities()
             self.assertNotIn('bygge', caps); self.assertNotIn('projekt', caps)
-        with patch.object(m, 'can_push', return_value=True), patch.object(m, 'produkter_repo', return_value=None):
+        with patch.object(m, 'can_park', return_value=True), patch.object(m, 'produkter_repo', return_value=None):
             caps = m.cloud_capabilities()
             self.assertIn('bygge', caps); self.assertNotIn('projekt', caps)
-        with patch.object(m, 'can_push', return_value=True), patch.object(m, 'produkter_repo', return_value=Path('/x')):
+        with patch.object(m, 'can_park', return_value=True), patch.object(m, 'produkter_repo', return_value=Path('/x')):
             self.assertIn('projekt', m.cloud_capabilities())
 
-    def test_can_push_reads_only_the_checkout_config(self):
-        with patch.object(m.subprocess, 'run', return_value=types.SimpleNamespace(returncode=1, stdout='')):
-            self.assertFalse(m.can_push(REPO))
-        with patch.object(m.subprocess, 'run', return_value=types.SimpleNamespace(
-                returncode=0, stdout='http.https://github.com/.extraheader AUTHORIZATION: basic ***')) as run:
-            self.assertTrue(m.can_push(REPO))
-            self.assertIn('--local', run.call_args[0][0])
-        with patch.object(m.subprocess, 'run', side_effect=OSError('no git')):
-            self.assertFalse(m.can_push(REPO))
+    @patch.object(m, 'SPLIT_BUILD_READY', True)
+    def test_can_park_needs_the_run_identity_and_an_output_dir_outside_the_checkout(self):
+        with tempfile.TemporaryDirectory() as ut, tempfile.TemporaryDirectory() as root:
+            ok = {'ZEUS_BYGGE_UT': ut, 'GITHUB_RUN_ID': '123', 'GITHUB_RUN_ATTEMPT': '1'}
+            with patch.dict(os.environ, ok):
+                self.assertTrue(m.can_park(Path(root)))
+            for bad in ({'GITHUB_RUN_ID': ''}, {'GITHUB_RUN_ATTEMPT': '0'}, {'ZEUS_BYGGE_UT': ''},
+                        {'ZEUS_BYGGE_UT': 'relativ'}, {'ZEUS_BYGGE_UT': str(Path(ut) / 'saknas')}):
+                with patch.dict(os.environ, {**ok, **bad}):
+                    self.assertFalse(m.can_park(Path(root)), bad)
+            inside = Path(root) / 'ut'; inside.mkdir()
+            with patch.dict(os.environ, {**ok, 'ZEUS_BYGGE_UT': str(inside)}):
+                self.assertFalse(m.can_park(Path(root)), 'the artifact never lands inside the checkout')
+        with patch.object(m, 'SPLIT_BUILD_READY', False), patch.dict(os.environ, {'GITHUB_RUN_ID': '1', 'GITHUB_RUN_ATTEMPT': '1'}):
+            self.assertFalse(m.can_park())
 
     @patch.object(m, 'SPLIT_BUILD_READY', True)
     def test_produkter_repo_needs_a_git_clone(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with patch.dict(os.environ, {'ZEUS_PRODUKTER_REPO': tmp}):
+            with patch.dict(os.environ, {'ZEUS_PRODUKTER_REPO': tmp}), patch.object(m, 'can_park', return_value=True):
                 self.assertIsNone(m.produkter_repo())
                 self.assertEqual(m.claim_workspaces(), ['zeus'])
                 (Path(tmp) / '.git').mkdir()
