@@ -113,8 +113,8 @@ CHECKSUMS = {
     "rpc/zeus_utskick_pausa.response.schema.json": "ed56f41761435f3eb5f3913532de90aff76b964b57155158fa9db6695013e8ed",
     "rpc/zeus_utskick_svar_hanterad.args.schema.json": "99d5768be799938cd6ef3c45800b03ce196eeff6785076f48ec1d23969929df5",
     "rpc/zeus_utskick_svar_hanterad.response.schema.json": "158f164034a6724ea3b3e119a7b105e74327703839b437c260dae4c5f7a2b6a5",
-    "sites-access.json": "3a0279771848e7a8ac4bfe1d2c042dbc4d995c2db118b9152590d37b0c8969d7",
-    "storage/zeus-ideunderlag.json": "7e6dc0757a11b1e7ce913f44198185b9200389b5802e3e148fa9492083d6a37d",
+    "sites-access.json": "c9024bdd060240211ed76200bfb7f1064181941674517ffc4a567511d36e71d2",
+    "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
     "vaxel/response.schema.json": "36abb4db149f0a01c7a5c8bbaffdd1fadc76434d0d447d407341f26f9c630684",
@@ -416,7 +416,12 @@ class Ideunderlaget(unittest.TestCase):
         self.assertEqual(len(re.findall(r"bucket_id = 'zeus-ideunderlag' and public\.is_admin\(\)", self.sql)), 2)
         destruktiva = re.findall(r"(?im)^\s*(drop|truncate|delete\s+from|alter\s+table\s+\w+\s+drop)\b", self.sql)
         self.assertEqual(destruktiva, [], "110 får inte ta bort något")
-        self.assertEqual(self.storage["ratt"]["agaren"], ["insert", "select"])
+        # 122: ägaren får även ta bort en fil, bara efter zeus_ide_radera för en avslagen idé.
+        self.assertEqual(self.storage["ratt"]["agaren"], ["insert", "select", "delete"])
+        sql122 = (MIGRATIONS / "122_ide_agarbeslut.sql").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"create policy (zeus_ideunderlag_\w+) on storage\.objects for (\w+) to (\w+)", sql122),
+                         [("zeus_ideunderlag_agare_raderar", "delete", "authenticated")])
+        self.assertIn("using (bucket_id = 'zeus-ideunderlag' and public.is_admin())", sql122)
 
     def test_the_task_goal_never_carries_the_file_or_the_note(self):
         goal = re.search(r"insert into agent_tasks \(goal, workspace_id, source\)\s*values \((.*?)v_ws, 'ide_underlag'\)", self.sql, re.S)
