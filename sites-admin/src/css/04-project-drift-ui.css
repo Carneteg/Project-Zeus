@@ -10,3 +10,27 @@
 .project-forlopp label { display: block; margin: .5rem 0; }
 .project-forlopp input[type="number"], .project-forlopp input[type="text"], .project-forlopp textarea { width: 100%; max-width: 420px; }
 .project-forlopp button[aria-pressed="true"] { font-weight: 700; }
+/* Budget och scope som tydliga kort (Tobias 2026-10-19: beloppsfältet buggade och var tråkigt). */
+.project-forlopp .forlopp-panel { border: 1px solid var(--border); border-radius: 12px; padding: .75rem 1rem; margin: .75rem 0; background: var(--panel); max-width: 640px; }
+.project-forlopp .forlopp-panel > summary { cursor: pointer; font-weight: 700; padding: .25rem 0; }
+.project-forlopp .forlopp-panel[open] > summary { margin-bottom: .5rem; }
+.project-forlopp .forlopp-panel > label { display: block; margin: .75rem 0 .25rem; font-weight: 600; font-size: 14px; }
+.project-forlopp .forlopp-snabb { display: flex; flex-wrap: wrap; gap: 8px; margin: .5rem 0; }
+.project-forlopp .forlopp-snabb button { border-radius: 999px; padding: 6px 14px; min-height: 36px; }
+.project-forlopp .forlopp-snabb button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+.project-forlopp .forlopp-kr { display: flex; align-items: center; gap: 8px; max-width: 220px; }
+.project-forlopp .forlopp-kr span { font-weight: 600; color: var(--muted); }
+.project-forlopp input[type="number"], .project-forlopp input[type="text"], .project-forlopp textarea { font: inherit; padding: 10px 12px; min-height: 44px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); box-sizing: border-box; }
+.project-forlopp input[type="number"] { font-size: 18px; font-weight: 700; }
+.project-forlopp input:focus-visible, .project-forlopp textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.project-forlopp .forlopp-ny { min-height: 1.4em; margin: .5rem 0; }
+.project-forlopp .forlopp-panel button.primary { margin-top: .5rem; min-height: 44px; padding: 8px 18px; font-weight: 700; }
+.project-forlopp ul.plain li { border-bottom: 1px solid var(--border); }
+.project-forlopp ul.plain li:last-child { border-bottom: 0; }
+.project-forlopp ul.plain label { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: .6rem 0; cursor: pointer; }
+.project-forlopp ul.plain input[type="checkbox"] { width: 18px; height: 18px; margin-top: 2px; flex: none; }
+.project-forlopp ul.plain small { display: block; color: var(--muted); margin-top: 2px; line-height: 1.45; }
+.project-forlopp .forlopp-pill { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 700; margin-left: 4px; }
+.project-forlopp .forlopp-saknas { background: #ffe3df; color: #962b20; }
+.project-forlopp .forlopp-delvis { background: #fff1dc; color: #7a4300; }
+.project-forlopp .forlopp-panel label { font-weight: 600; font-size: 14px; } .project-forlopp .forlopp-panel label > textarea { display: block; margin-top: .25rem; font-weight: 400; }

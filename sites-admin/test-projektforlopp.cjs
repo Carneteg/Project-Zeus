@@ -39,3 +39,14 @@ assert(ctx.projektByggLage({...misslyckat,bygg_klara:1,bygg_status:'bygger'})===
 const runtime=fs.readFileSync(__dirname+'/../cloud_runtime.py','utf8');
 assert.strictEqual(vm.runInContext('MOLNBYGGE_DRIFTSATT',ctx),/\nSPLIT_BUILD_READY = True\n/.test(runtime),'texten om molnbygget följer SPLIT_BUILD_READY');
 console.log('PASS a failed first build shows the failure, its cause, that nothing runs, and keeps PC config apart from the cloud build');
+// Tobias 2026-10-19: det ägaren skriver får inte försvinna när vyn uppdateras.
+out=ctx.forloppHtml(misslyckat,{belopp:'250',motivering:'Bygg klart',instruktion:'Bara sidan nu',hoj:true});
+assert(out.includes('value="250"')&&out.includes('value="Bygg klart"')&&out.includes('Bara sidan nu'),'utkastet ritas tillbaka');
+assert(out.includes('data-forlopp-snabb="250" aria-pressed="true"'),'valt snabbval markeras');
+assert(out.includes('Ny byggbudget blir'),'den nya budgeten visas innan beslutet');
+assert(ctx.forloppNyBudget(50,'abc')===''&&ctx.forloppNyBudget(50,'6000')==='','ogiltigt belopp ger ingen förhandsvisning');
+assert(!ctx.forloppHtml(misslyckat,{belopp:'"><img onerror=1>'}).includes('<img onerror'),'utkastet escapas');
+const thin=fs.readFileSync(__dirname+'/src/js/02-thin-ui.js','utf8'),forl=fs.readFileSync(__dirname+'/src/js/19-projektforlopp.js','utf8');
+assert(thin.includes('if(detail.dataset.sig!==detailHtml)'),'projektdetaljen ritas bara om när innehållet ändras');
+assert(forl.includes('if(box.dataset.sig===sig)return'),'förloppet ritas bara om när det ändras');
+console.log('PASS typed values survive refreshes, quick picks and the new budget show, and drafts are escaped');
