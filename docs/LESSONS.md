@@ -229,3 +229,5 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 
 
 - 2026-10-19, Codex: Pending är inte ett fullständigt återhämtningsflöde. En avstämd saknad ref efter pushar måste kunna nå en ny DB-grind; oklar måste kunna nå slutstatus och frigöra det aktiva indexet. Transportosäkerhet ska däremot aldrig förväxlas med bekräftat saknad ref. Klassificera SQL-spärr separat från transportfel i betrodd adapter.
+
+- 2026-10-19, Codex: Preview-infrastrukturfel (saknad betrodd lookup/deploymentbindning eller API-åtkomst) får inte förbruka produktens omförsök. Håll en lease åt gången och ge alla transportadaptrar ändliga timeouter. Verifiera kanonisk deploymentadress mot autentiserade metadata; sidan får aldrig skapa sitt eget commitbevis. Separera Vercel-token från produktens GET. DNS måste tidsbegränsas och IP-pinnas fram till TLS-anslutningen för att undvika omuppslag efter SSRF-kontroll.
