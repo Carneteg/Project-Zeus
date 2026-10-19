@@ -32,6 +32,7 @@
     "zeus_utskick_svar_hanterad": "rpc/zeus_utskick_svar_hanterad.args.schema.json",
     "zeus_projekt_pausa": "rpc/zeus_projekt_pausa.args.schema.json",
     "zeus_ide_underlag_skicka": "rpc/zeus_ide_underlag_skicka.args.schema.json",
+    "zeus_systemkarta_rita_om": "rpc/zeus_systemkarta_rita_om.args.schema.json",
     "zeus_driftstatus": null
   },
   "functions": {
@@ -94,7 +95,8 @@
     "zeus_utskick_status",
     "zeus_utskick_svar_oppna",
     "zeus_projekt_drift",
-    "zeus_ide_underlag_status"
+    "zeus_ide_underlag_status",
+    "zeus_systemkarta_status"
   ],
   "forbidden": [
     "zeus_secrets",

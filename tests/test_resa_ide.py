@@ -71,6 +71,7 @@ class FejkadSupabase:
         self.underlag = []
         self.ideer = []
         self.anrop = []
+        self.kartor = []  # 123: systemkartor per projekt
         self.uppladdat = []
         # 121: en worker online som kan läsa filer; utan den är uppladdningen stängd.
         self.uppgifter = []
@@ -192,6 +193,8 @@ class FejkadSupabase:
             return self._json(route, [], 201)
         if tabell == "zeus_ide_underlag_status":
             rader = [{k: v for k, v in u.items() if not k.startswith("_")} for u in self.underlag]
+        elif tabell == "zeus_systemkarta_status":
+            rader = list(self.kartor)
         elif tabell == "agent_workers":
             rader = list(self.workers)
         elif tabell == "agent_tasks":
@@ -332,6 +335,25 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertEqual((ide["acceptanskriterier"], ide["designreferens"]), (KRITERIER, "https://example.com/referens.png"))
         p.wait_for_selector("#ideaDetail .idea-criteria", timeout=15000)
         self.assertIn(KRITERIER[0], p.inner_text("#ideaDetail .idea-criteria"))
+
+        # 123: efter godkännandet ritar Zeus systemkartan; den visas i idén och stoppar inte bygget.
+        p.wait_for_function("document.querySelector('[data-systemkarta]')?.textContent.includes('Ingen systemkarta')"
+                            " || document.querySelector('[data-systemkarta]')?.textContent.includes('ritar')", timeout=15000)
+        self.db.kartor.append({"project_id": ide["project_id"], "projekt": "Bokningssida för frisörer", "version": 1,
+                               "ritad_at": nu(), "uppdrag_status": "completed", "uppdrag_skapat": nu(),
+                               "karta": {"sammanfattning": "Bokningssida med påminnelser; sms saknas.",
+                                         "komponenter": [
+                                             {"id": "sida", "namn": "Bokningssida", "lager": "gransnitt",
+                                              "status": "finns", "kalla": "plattform.publicering"},
+                                             {"id": "sms", "namn": "Sms-påminnelser", "lager": "extern",
+                                              "status": "saknas", "atgard": "Välj sms-leverantör"}],
+                                         "kanter": [{"fran": "sida", "till": "sms", "text": "påminnelse"}]}})
+        p.click("#ideaRefresh")
+        p.wait_for_selector("#ideaHistoryList [data-idea-select]", state="attached", timeout=15000)
+        p.evaluate("document.getElementById('ideaHistory').open = true")
+        p.click("#ideaHistoryList [data-idea-select]")
+        p.wait_for_selector("[data-systemkarta] svg.systemkarta-svg", timeout=15000)
+        self.assertIn("Välj sms-leverantör", p.inner_text("[data-systemkarta]"))
 
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
