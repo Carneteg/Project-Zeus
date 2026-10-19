@@ -28,6 +28,11 @@ MAX_FILES = 1000
 # workflow's 60-minute timeout.
 TEXT_DEADLINE_S = 1200
 BUILD_DEADLINE_S = 2700
+# Builds and project builds stay off until the separated design in
+# docs/cloud/MOLNBYGGE.md exists: generated tests must never run in the job
+# that holds the Supabase server key or a write token. Only a code change
+# (after review) may flip this; no environment variable or flag reads it.
+SPLIT_BUILD_READY = False
 SHELL_DENIED = {'success': False, 'message': 'Shell is unavailable in the cloud executor.'}
 
 
@@ -226,9 +231,9 @@ def can_push(root):
 
 
 def claim_workspaces():
-    """Projekt tasks only when their repository is here: claiming one and
-    then refusing it would leave it stuck."""
-    return ['zeus', 'projekt'] if produkter_repo() else ['zeus']
+    """Projekt tasks only with the separated build path and their repository
+    here: claiming one and then refusing it would leave it stuck."""
+    return ['zeus', 'projekt'] if SPLIT_BUILD_READY and produkter_repo() else ['zeus']
 
 
 def validate_config():
@@ -282,13 +287,13 @@ def other_executor_active(c):
 
 def cloud_capabilities(root=ROOT):
     """What this runner can do (121, 131). ide_underlag when the file readers
-    are installed (requirements-cloud.txt); bygge when the checkout can push a
-    zeus/b-* branch; projekt when zeus-produkter is cloned. The agent never
-    gets a shell: the worker runs the tests, commits and pushes."""
+    are installed (requirements-cloud.txt). bygge and projekt only once the
+    separated build path exists (SPLIT_BUILD_READY): until then this job, which
+    holds the server key, never runs generated code."""
     caps = ['board', 'nudge', 'cloud', 'github_context']
-    if can_push(root):
+    if SPLIT_BUILD_READY and can_push(root):
         caps.append('bygge')
-    if produkter_repo():
+    if SPLIT_BUILD_READY and produkter_repo():
         caps.append('projekt')
     # Only look for the package; the workflow already proved it imports.
     # DOCX is read with zipfile from the standard library.
@@ -368,6 +373,15 @@ def run_once(w, c, root):
         if slug is None:
             raise ValueError('Claimed task is outside the cloud workspaces')
         mode = task_mode(task, slug)
+        if mode == 'bygge' and not SPLIT_BUILD_READY:
+            # The database should never hand one out (121/131 capabilities);
+            # if it does, fail it visibly before any model call or generated code.
+            w.set_task_status(c, task['id'], {
+                'status': 'failed', 'completed_at': w.now_iso(),
+                'error': 'Molnet bygger inte än: separerad byggväg saknas (docs/cloud/MOLNBYGGE.md). Inget modellanrop gjordes.',
+            }, owner=wid)
+            w.log_db_event(c, 'cloud_build_refused', {'reason': 'split_build_not_ready'}, task_id=task['id'], worker_id=wid)
+            return 0
         saved = saved_checkpoints(c)
         github_base = snapshot(root)
 
