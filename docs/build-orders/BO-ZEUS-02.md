@@ -75,8 +75,8 @@ Idéns rader i `zeus_ide_status` och `agent_tasks` (bara metadata), växelns kos
 
 ## Nuläge (2026-10-19)
 
+- **På main (mergad 2026-10-19):** #36, omförsök vid tomt svar. PC-köragenten hämtar koden från main; att den kör den nya koden är inte verifierat.
 - **Implementerat och testat lokalt:**
-  - #36, omförsök vid tomt svar;
   - #39: 122 med kör igen, överstyr, återuppta och radera;
   - #39: gemensam statusmodell och beslutstal;
   - #39: budgetmotsägelsen spärrar godkännandet.
@@ -86,4 +86,4 @@ Idéns rader i `zeus_ide_status` och `agent_tasks` (bara metadata), växelns kos
   - krav på systembehov före beslut. Systemkartan ritas i dag efter godkännandet.
 - **I drift:** inget av ovanstående.
 - **Blockerare:** merge och driftsättning av 122.
-- **Nästa ägarbeslut:** merga #36, sedan #39, och produktionsgodkänna 122.
+- **Nästa ägarbeslut:** merga #39 och produktionsgodkänna 122.
