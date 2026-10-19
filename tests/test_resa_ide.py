@@ -19,9 +19,9 @@ esm.sh får hämtas från nätet; allt annat utåt stoppas.
 Databassidan av flödet prövas av självtesterna 111 och 113. Det här testet
 visar att sidan, kontrakten och knapparna hänger ihop som en resa.
 
-Uppladdningen är avstängd i drift (IDEA_UPLOAD_CLOUD_READY=false tills
-molnet tagit över filanalysen). Testet slår på flaggan i sin egen kopia av
-sidan; den publicerade sidan ändras inte.
+Uppladdningen öppnas bara när en worker som är online rapporterar förmågan
+ide_underlag (121). Den fejkade databasen har en sådan worker; utan den är
+formuläret dolt (prövas i test_utan_filstod_ar_uppladdningen_stangd).
 
 Kräver Playwright med Chromium. Utan dem hoppas testet över, utom när
 ZEUS_KRAV_WEBBLASARE=1 (CI), då det fallerar i stället.
@@ -72,6 +72,10 @@ class FejkadSupabase:
         self.ideer = []
         self.anrop = []
         self.uppladdat = []
+        # 121: en worker online som kan läsa filer; utan den är uppladdningen stängd.
+        self.uppgifter = []
+        self.workers = [{"name": "tobias-pc-1", "enabled": True, "last_seen_at": nu(),
+                         "capabilities": ["board", "nudge", "ide_underlag"]}]
 
     # --- tillstånd som workern och rådet annars skapar ---
     def zeus_skapar_ide(self, underlag_id, titel):
@@ -167,6 +171,13 @@ class FejkadSupabase:
                        budget_utskick_sek=args["p_budget_utskick_sek"], updated_at=nu())
             return self._json(route, {"ide_id": ide["ide_id"], "project_id": projekt, "status": "godkand",
                                       "budget_sek": summa, "mandat": args["p_mandat"]})
+        if namn == "zeus_felko_atgard":
+            t = next(t for t in self.uppgifter if t["id"] == args["p_task_id"])
+            t.update(status="pending", i_felko=False)
+            for u in self.underlag:
+                if u.get("_task") == t["id"]:
+                    u.update(lage="analyseras", uppdrag_status="pending")
+            return self._json(route, args["p_atgard"])
         if namn == "zeus_ide_besluta":
             ide = next(i for i in self.ideer if i["ide_id"] == args["p_ide"])
             if args["p_beslut"] == "avslagen":
@@ -181,6 +192,10 @@ class FejkadSupabase:
             return self._json(route, [], 201)
         if tabell == "zeus_ide_underlag_status":
             rader = [{k: v for k, v in u.items() if not k.startswith("_")} for u in self.underlag]
+        elif tabell == "agent_workers":
+            rader = list(self.workers)
+        elif tabell == "agent_tasks":
+            rader = [t for t in self.uppgifter if t["status"] == q.get("status", ["eq.failed"])[0].removeprefix("eq.")]
         elif tabell == "zeus_ide_status":
             rader = list(self.ideer)
             status = q.get("status", [""])[0]
@@ -206,11 +221,7 @@ class ResaIdeFranFil(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from playwright.sync_api import sync_playwright
-        html = SIDA.read_text(encoding="utf-8")
-        flagga = "const IDEA_UPLOAD_CLOUD_READY=false;"
-        if flagga not in html:
-            raise AssertionError("uppladdningsflaggan hittades inte i sites-admin/index.html")
-        cls.html = html.replace(flagga, "const IDEA_UPLOAD_CLOUD_READY=true;", 1)
+        cls.html = SIDA.read_text(encoding="utf-8")
         cls.pw = sync_playwright().start()
         try:
             cls.browser = cls.pw.chromium.launch(headless=True)
@@ -324,6 +335,36 @@ class ResaIdeFranFil(unittest.TestCase):
 
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    def test_without_file_support_the_upload_is_closed(self):
+        """121: ingen worker med förmågan ide_underlag online, ingen uppladdning."""
+        self.db.workers[0]["capabilities"] = ["board", "nudge"]
+        p = self.page
+        self._logga_in()
+        p.goto(HEM + "#ideas")
+        p.wait_for_function("document.getElementById('ideaUploadGate').textContent.includes('pausad')", timeout=15000)
+        self.assertTrue(p.is_hidden("#ideaUpload"))
+        self.assertNotIn(("POST", "/rest/v1/rpc/zeus_ide_underlag_skicka"), self.db.anrop)
+
+    def test_a_failed_file_analysis_can_run_again(self):
+        """En fil som en worker utan filstöd misslyckades med körs igen via
+        felkön: samma uppdrag, samma lagrade fil, efter ägarens bekräftelse."""
+        uid, tid = str(uuid.uuid4()), str(uuid.uuid4())
+        self.db.underlag.append({"underlag_id": uid, "filnamn": "Board-mote.docx", "typ": "docx", "storlek": 12000,
+                                 "status": "vantar", "saknas": None, "ide_id": None, "uppdrag_status": "failed",
+                                 "lage": "misslyckad", "created_at": nu(), "updated_at": nu(), "_task": tid})
+        self.db.uppgifter.append({"id": tid, "status": "failed", "i_felko": True,
+                                  "goal": "[TEXTLÄGE] [IDÉUNDERLAG] " + uid + " Tobias har lämnat ett underlag.",
+                                  "result": "Maximum 32 steps reached without completion.", "error": None})
+        p = self.page
+        self._logga_in()
+        p.goto(HEM + "#ideas")
+        p.click("#ideaUploadList [data-upload-retry]", timeout=15000)
+        p.wait_for_selector("#ideaUploadList [data-upload-state=analyseras]", timeout=15000)
+        self.assertIn(("POST", "/rest/v1/rpc/zeus_felko_atgard"), self.db.anrop)
+        self.assertEqual(self.db.uppgifter[0]["status"], "pending")
+        self.assertEqual(self.utat, [])
+        self.assertEqual(self.fel, [])
 
     def test_rejected_idea_lands_in_the_archive(self):
         p = self.page
