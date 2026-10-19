@@ -40,3 +40,19 @@ console.log('PASS system map drawn as escaped SVG, gaps listed with actions, unk
  assert(!h.includes('<b>'),'motiveringen escapas');
  console.log('PASS utförandeläge: andelar, manuellt som förslag, aldrig självständigt med manuella eller blockerade delar');
 }
+// 127: en idé som väntar på beslut har en egen karta. Den har en egen knapp, säger vad
+// som saknas före beslutet och stoppar aldrig godkännandet.
+{
+ const id='7a0c0000-0000-4000-8000-000000000127';
+ const h=ctx.systemkartaHtml({ide_id:id,ide:'Idé',ide_status:'vantar_godkannande',karta,version:1,ritad_at:'2026-10-19T00:00:00Z',uppdrag_status:'completed'});
+ assert(h.includes('data-systemkarta-rita-ide="'+id+'"')&&!h.includes('data-systemkarta-rita="'),'idéns karta ritas om med idéns knapp');
+ assert(h.includes('Före beslutet: 2 delar saknas eller finns bara delvis')&&h.includes('Du kan godkänna ändå'),'det som saknas sägs före beslutet');
+ assert(h.includes('stoppar inte godkännandet')&&!h.includes('stoppar inte bygget'));
+ const p=ctx.systemkartaHtml({project_id:'p',karta,version:1,ritad_at:'2026-10-19T00:00:00Z',uppdrag_status:'completed'});
+ assert(!p.includes('Före beslutet')&&p.includes('stoppar inte bygget'),'projektets karta är som förut');
+ const pend=ctx.systemkartaHtml({ide_id:id,karta:null,uppdrag_status:'pending'});
+ assert(pend.includes('ritar systemkartan just nu')&&!pend.includes('<button'),'pågående kartuppdrag visas utan knapp');
+ const fel=ctx.systemkartaHtml({ide_id:id,karta:null,uppdrag_status:'failed'});
+ assert(fel.includes('misslyckades')&&fel.includes('data-systemkarta-rita-ide="'+id+'"'),'ett misslyckat uppdrag kan ritas om');
+ console.log('PASS 127: systemkartan före beslut har egen knapp, säger vad som saknas och stoppar inte godkännandet');
+}

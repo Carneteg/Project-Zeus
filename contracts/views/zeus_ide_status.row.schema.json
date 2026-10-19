@@ -322,6 +322,37 @@
           }
         }
       }
+    },
+    "signaler": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "126: antal belägg i efterfrågan per signaltyp. oklassad = belägg utan typ (idéer före 126).",
+      "required": [
+        "teknik",
+        "kundproblem",
+        "betalningsvilja",
+        "oklassad"
+      ],
+      "properties": {
+        "teknik": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "kundproblem": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "betalningsvilja": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "oklassad": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
     }
   }
 }

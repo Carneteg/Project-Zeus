@@ -45,6 +45,7 @@ jobs:
           node sites-admin/test-leveranssteg.cjs
           node sites-admin/test-idekostnad.cjs
           node sites-admin/test-process.cjs
+          node sites-admin/test-projektforlopp.cjs
       - name: Nyckelkontrollens HTTP-test utan nätverk
         run: node --experimental-strip-types supabase/functions/nyckelkontroll/http-test.mjs
       - name: Portföljvyn i båda adminsidorna

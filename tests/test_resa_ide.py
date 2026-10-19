@@ -72,6 +72,7 @@ class FejkadSupabase:
         self.ideer = []
         self.anrop = []
         self.kartor = []  # 123: systemkartor per projekt
+        self.idekartor = []  # 127: systemkartor per idé före beslut
         self.steg = []  # 124: leveranssteg
         self.projektuppdrag = []  # 124: projektuppdrag som kan kopplas till automatiska steg
         self.uppladdat = []
@@ -304,6 +305,9 @@ class FejkadSupabase:
             rader = [{k: v for k, v in u.items() if not k.startswith("_")} for u in self.underlag]
         elif tabell == "zeus_systemkarta_status":
             rader = list(self.kartor)
+        elif tabell == "zeus_ide_systemkarta":
+            iid = q.get("ide_id", [""])[0].removeprefix("eq.")
+            rader = [k for k in self.idekartor if k["ide_id"] == iid]
         elif tabell == "zeus_ide_kostnad":
             iid = q.get("ide_id", [""])[0].removeprefix("eq.")
             rader = [{"ide_id": iid, "rad_id": None, "kostnad_sek": 3.2, "tak_sek": 25, "eget_tak": False, "motivering": None}]
@@ -453,6 +457,27 @@ class ResaIdeFranFil(unittest.TestCase):
         self._visa_ide()
         p.wait_for_selector("#ideaDetail [data-idea-status=vantar_godkannande]", timeout=15000)
         self.assertIn("Bokningssida för frisörer", p.inner_text("#ideaDetail"))
+        # 126: kortets belägg saknar signaltyp, så det visas som oklassat och saknade typer sägs ut.
+        self.assertIn("Oklassat: 1", p.inner_text("#ideaDetail .idea-signaler"))
+        self.assertIn("kundproblem och betalningsvilja saknas", p.inner_text("#ideaDetail .idea-signal-saknas"))
+
+        # 127: systembehov före beslut. Kartan ritas när analysen är klar och stoppar inte godkännandet.
+        p.wait_for_function("document.querySelector('[data-ide-systemkarta]')?.textContent.includes('Ingen systemkarta')",
+                            timeout=15000)
+        ide_id = self.db.ideer[0]["ide_id"]
+        self.db.idekartor.append({"ide_id": ide_id, "ide": "Bokningssida för frisörer", "ide_status": "vantar_godkannande",
+                                  "version": 1, "ritad_at": nu(), "uppdrag_status": "completed", "uppdrag_skapat": nu(),
+                                  "karta": {"sammanfattning": "Bokningssida finns; sms saknas.",
+                                            "komponenter": [
+                                                {"id": "sida", "namn": "Bokningssida", "lager": "gransnitt",
+                                                 "status": "finns", "kalla": "plattform.publicering", "utforande": "automatiskt"},
+                                                {"id": "sms", "namn": "Sms-påminnelser", "lager": "extern",
+                                                 "status": "saknas", "atgard": "Välj sms-leverantör", "utforande": "blockerat"}],
+                                            "kanter": []}})
+        p.click("#ideaRefresh")
+        p.wait_for_selector("[data-ide-systemkarta] svg.systemkarta-svg", timeout=15000)
+        self.assertIn("Före beslutet: 1 del saknas", p.inner_text("[data-ide-systemkarta]"))
+        self.assertIn("stoppar inte godkännandet", p.inner_text("[data-ide-systemkarta]"))
         # 128: analysens kostnad mot taket visas, och taket kan ändras för idén.
         p.wait_for_selector("[data-ide-kostnad] .ide-kostnad-rad", timeout=15000)
         self.assertIn("av 25", p.inner_text("[data-ide-kostnad]"))
