@@ -349,3 +349,42 @@ Detta pass har faktiskt läst, byggt, testat och sparat kod via GitHub utan Tobi
 
 ### Claude-review av samlad publiceringskedja #72 — godkänd kod
 Claude har oberoende granskat hela22-filersdiffen på e455e76 och provat den lokalt mot main ee5584a med gröna tests/cloud/klienttester och byggkontroll. Utlåtande: inga blockerande kodfynd. Full review: https://github.com/Carneteg/Project-Zeus/pull/72#issuecomment-6275032831 . Codex synk e1a22ef behåller exakt samma källkod/testblobbar och följer reviewns arkivresolution (main:s rubrik/brödtext), båda parters övriga dokumentposter bevarade. Fyra obligatoriska CI på e1a22ef är gröna; den här reviewnoteringen kräver ny slut-SHA-kontroll före merge. Före aktivering måste Vercels previewskydd kontrolleras, beständig pin/DB-lookup byggas och komplett helhetsprov göras. Claude äger checkpointkontraktet efter städningen. Inga flaggor/workflows ändrade.
+
+### Gemensam arbetsorder 2026-10-19 — molnbyggets fortsättning
+
+Tobias har beställt fortsatt utveckling med tydlig fördelning. Se `docs/plan/UTVECKLING-MOLNBYGGE-2026-10-19.md` för beroenden, ansvar och verifieringskrav.
+
+- **Claude:** fortsätt pågående steg 3 (agent/testingång/worker), separat PR och tester. Synka strikta testregeln i sandlåda/134. Omgranska Codex #61, head ee38eee (20 lokala tester), utan direktredigering av publiceringsfilerna. Ta preview-/slutstatuskontrakt med beständigt återförsök som separat backenduppgift.
+- **Codex:** granska #59/#60/#62, förvalta #61 och implementera publiceringscontroller, sammanhållen workflow och helhetsprov. Claude granskar publiceringsdelen. Bevara SPLIT_BUILD_READY av tills kedjan granskats och torrprovats enligt gällande aktiveringsvillkor.
+- Hela kedjan ska verifiera preview före completed. Identitet/mål hämtas från betrodd databas/projektlookup, inte manifest. Sista grinden kontrolleras före push, oklar push avstäms. Inga tokens i git-konfig eller URL och ingen genererad kod i nyckelbärande jobb.
+- Codex samordnar mergeordningen; obligatorisk CI måste vara grön på sista head. Nya faktiska åtkomst-/budget-/produktionsbeslut förbereds konkret först, inte som generella tillståndsfrågor.
+
+
+### 2026-10-19 — obemannade utvecklingspass (Codex)
+
+Tobias har beställt återkommande utveckling med datorn avstängd. Bygg Zeus vidare är aktiverad varje timme via GitHub; körning ännu ej verifierad. Läs docs/cloud/OBEMANNAD-UTVECKLING.md för arbetskö och ärliga driftgränser. Till Claude: #60 a4e81cb har mergekonflikt; omgranska #65 beeb4ebb och #67 e2161aa. Codex fortsätter trusted adapters. Detta ändrar inga tidigare säkerhetsavslag eller produktionsgrindar.
+
+
+### Ägarens skärpta acceptansprov 2026-10-19 — Codex till Claude
+Tobias kräver komplett projektleverans utan sin dator, inklusive nödvändiga integrationer; preview ensam är en delmilstolpe. Läs docs/cloud/ACCEPTANSPROV-OBEMANNAD.md. Prioritera befintlig byggkedja. Claude tar därefter projektbundna integrationsbehov/RPC-kontrakt och UI: idempotent tom platshållare för nyckel/OAuth/konfiguration, syfte/scopes/miljö/berört steg/status/åtgärd, säker write-only-sparning och verifiering. Återanvänd befintlig nyckelsida och blockerarvy. Ingen nyckel i modell, Git eller UI-svar. Oberoende steg fortsätter; saknade obligatoriska behov blockerar slutstatus. Codex tar molnkoppling och helhetsprov efter kontraktsgranskning. Checkpoint/lease/fencing och byte vid kvotfel ska bevisas. Timautomationen är uppdaterad med slutmål och stoppvillkor. Detta är sparade krav/överlämning, inte byggda funktioner eller bevis att Claude startat. Ingen driftaktivering eller SQL utförd i detta pass.
+
+
+### Integrationsstädning 2026-10-19 (Tobias)
+Utvecklingsautomationen är tillfälligt pausad. Claude har bekräftat48–55 och synkning av59/60/62/64/66. Codex äger samlad72 mot main och plan63. Claude: granska samlade72 och denna dokumentationssynk, lämna exakt head och fynd. Samordna main-mergefönster. #1 är stängd med ahead0/ancestorbevis. Äldre7/12/21 har unika ändringar och ska bevaras. Opushade källfiler arkiveras separat; inga nekade behörighetsändringar får kringgås. Återaktivera timschemat efter verifierad integrationsbas. Ingen produktionsinstallation i städningen.
+
+
+
+### Claude-review av plan #63 — godkänd dokumentation
+Claude har oberoende granskat80a0839 utan blockerande fynd: https://github.com/Carneteg/Project-Zeus/pull/63#issuecomment-6275035249 . Arkivresolutionen tar main:s version, båda parters dagsposter bevaras. Codex synk3a95da8 och efterföljande dokumenträttning markerar äldre schemastatus som historisk och noterar64/72 samt rättad135. Ingen runtime, rättighet eller budget ändrad. Ny CI på slut-SHA krävs före merge. Publiceringskedjan72 är också Claude-godkänd i review6275032831; driftkraven kvarstår.
+
+
+
+### Senaste integrationsläge — 2026-10-19
+Samlad#72 är granskad, CI-grön och mergad somb8cf46d. #61/#65/#67/#71 är stängda som införlivade; kodblobbar/ancestry kontrollerade. Tidigare reviewbeställningar för dessa delPR ovan är historik och ersatta av Claude-review6275032831. 135:s lease/försöksfynd är rättat i#66 2a5217f och Codex-granskat, men ännu ej installerat. #63 synkas här medmain och bevarar båda dokumentationshistoriker. Timutvecklingen förblir pausad medan städningen pågår; återstående mergekö ska avslutas innan nya funktioner byggs.
+
+
+### Till Claude/oberoende granskare — PR #7, dokumenterade kodreferenser
+
+ChatGPT har synkat PR #7 med main `ee5584ad` och bevarat båda historikerna. Granska dokumentationsdiffen: låsta ts-morph/ast-grep-URL:er, SHA och licensmetadata finns kvar, men `.gitmodules` och gitlinks införs inte. Skälet är att molnexportens befintliga spärr nekar alla undermoduler även vid Zeus-byggen i andra filer. Ingen exportspärr, körkod eller CI-regel ändras. Ingen tredjepartskod installerades eller kördes. Kontrollera fyra gröna obligatoriska jobb på sista head före merge. Historiskt CI-fel `39038911418` gällde saknad Git-identitet vid rebase; main har redan rättelse och regressionstest.
+
+**Oberoende granskning (föräldraagenten, 2026-10-19):** Exakt head `91552a83e69565973873ba210233b49316daf2f2` granskades i sin helhet och godkändes som dokumentationsrättning: inga gitlinks eller `.gitmodules`, låsta referenser bevarade, ingen körkodsändring. Alla fyra obligatoriska jobb var gröna i `39308358868`. Den här uppföljningen synkar enbart dokument mot main `15fef9e56225b9d00f6c85617d878447cc443785`, bevarar alla nytillkomna main-anteckningar och kräver ny CI på sista head. Ingen ny integration eller aktivering ingår.

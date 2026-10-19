@@ -415,3 +415,32 @@ Byggt läsande cloud/deployment_lookup.py ovanpå #71 8bbfd77. Fast Vercel-API/t
 
 CI-fynd i detta pass: SAMARBETE nådde 60 561 tecken och bröt den oförändrade kontraktsgränsen 60 000. Hela 2026-10-17 är flyttad ordagrant till docs/samarbete/arkiv/2026-10-17.md enligt filens arkivregel. Inga testgränser ändrade och ingen historik borttagen.
 
+### 2026-10-19, Codex — gemensam utvecklingsplan och arbetsfördelning
+
+Tobias bad oss köra vidare och tydligt fördela arbetet mellan Codex och Claude. Planen finns i `docs/plan/UTVECKLING-MOLNBYGGE-2026-10-19.md`. Claude färdigställer agent/parkering, sandlåda, databaskontrakt och UI. Codex äger publiceringsvalidator/controller, workflowkoppling och helhetsprov. Vi korsgranskar och skriver inte parallellt i samma implementation. Första målet är godkänd idé till verifierad preview; därefter produktmall, betalning/leverans och affärsuppföljning. #59/#60/#61/#62 och pågående steg 3 återanvänds, inga parallella ersättningsbyggen startas. Planen innebär ingen produktionsaktivering, ny åtkomst eller budgethöjning.
+
+
+### 2026-10-19, Codex — återkommande utvecklingspass
+
+Tobias beställde utveckling med datorn avstängd. Timautomationen Bygg Zeus vidare är aktiverad; första körningen ej verifierad. Kö och begränsningar: docs/cloud/OBEMANNAD-UTVECKLING.md. Ingen byggaktivering eller ny budget. Claude: lös #60-konflikten och omgranska #65/#67.
+
+
+### 2026-10-19, Codex — fullständigt acceptansprov och integrationsbehov
+Ägarens order sparad i docs/cloud/ACCEPTANSPROV-OBEMANNAD.md och kopplad till obemannade utvecklingspass i PR #63. Kompletterat med projektvisa API/MCP/OAuth-behov, säkra tomma platshållare, verifierad åtkomst, synliga blockerare och återupptagning. Utvecklingsautomationen uppdaterad med komplett slutmål, fortsatt byggprioritet och paus först efter verifierat prov. Kontrollerat via GitHub att bygg-PR:er fortfarande är öppna; första schemalagda körning inte verifierad. Endast dokumentation och automationsprompt ändrade; ingen kod, SQL, budget eller produktionsdrift ändrad. Claude får backend/UI via OVERLAMNING, Codex fortsätter publicering/preview/workflow. Ingen nyckel behöver klistras in i chatten.
+
+### 2026-10-19, Codex — samordnad integrationsstädning
+
+Tobias beställde att samla kvarvarande omergat/opushat arbete. Timutvecklingen pausad för att inte skapa nya parallella uppgifter. 23 öppna PR inventerade; #1 stängd efter ancestorbevis. #72 samlar publiceringskedjan mot main, Claude har bekräftat egen merge-/reviewkö. Äldre lokal källkod bevaras separat, ingen återställning av main. Hela17okt flyttad ordagrant till arkiv (29006 tecken); round-trip verifierad. Ingen runtimeflagga eller produktionsSQL ändrad. Aktuell status finns i OBEMANNAD-UTVECKLING; städningen är ännu inte slutförd.
+
+
+
+
+### 2026-10-19, ChatGPT — PR #7 synkad och referenser bevarade utan gitlinks
+
+- Synkad mot main `ee5584ad` med båda föräldrarna och befintlig PR-historik bevarad. Bara dokumentation tillkommer jämfört med denna main.
+- ts-morph och ast-grep behåller exakta URL:er, commitvärden, licensmetadata och tidigare sökvägar i `third_party/references/README.md`. Branchens `.gitmodules` och gitlinks tas inte med: den isolerade testexporten nekar undermoduler i hela committrädet.
+- Ingen tredjepartskod hämtad, installerad eller körd. Inga drift-, budget- eller produktionsändringar.
+- Det gamla CI-felet i run `39038911418` var projektets rebase-test utan Git-identitet, inte referenserna; main har rättelsen och regressionen. Den oberoende sandlådegranskningen av #59 head `b3056a9` gav 27/27 grönt, inklusive nekad undermodul. Ny CI för denna PR måste bli grön före merge; inga nya tester för dokumentation lades till.
+- Oberoende granskning och sammanslagning återstår. Se OVERLAMNING.
+
+- Slutsynk mot main `15fef9e5` efter #63: båda historikerna och nytillkomna main-anteckningar bevaras. Oberoende godkännande av `91552a8` är infört i OVERLAMNING; dess fyra CI-jobb var gröna. Ny CI gäller den slutliga dokumentationssynken.
