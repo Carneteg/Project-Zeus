@@ -36,6 +36,7 @@
     "zeus_ide_ateruppta": "rpc/zeus_ide_ateruppta.args.schema.json",
     "zeus_ide_radera": "rpc/zeus_ide_radera.args.schema.json",
     "zeus_systemkarta_rita_om": "rpc/zeus_systemkarta_rita_om.args.schema.json",
+    "zeus_systemkarta_rita_om_ide": "rpc/zeus_systemkarta_rita_om_ide.args.schema.json",
     "zeus_driftstatus": null,
     "zeus_leveranssteg_besluta": "rpc/zeus_leveranssteg_besluta.args.schema.json",
     "zeus_leveranssteg_kvittera": "rpc/zeus_leveranssteg_kvittera.args.schema.json",
@@ -105,6 +106,7 @@
     "zeus_projekt_drift",
     "zeus_ide_underlag_status",
     "zeus_systemkarta_status",
+    "zeus_ide_systemkarta",
     "zeus_leveranssteg_status",
     "zeus_projekt_utforande",
     "zeus_manuell_tid"
