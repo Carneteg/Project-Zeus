@@ -645,3 +645,17 @@ Uppdrag från Codex och Tobias: tillstånd och RPC:er för ett parkerat bygge, i
   - Testet för byte av sha gick först igenom på fel grund: ett avslutat bygge ändras aldrig. Nu prövas det på ett parkerat bygge.
   - Hela självtestsviten är grön, bland annat rättigheter 73/73 och vyrättigheter 2/2.
 - **Inte med:** ingenting slår på molnbyggen (`SPLIT_BUILD_READY = False`). Workern anropar inte RPC:erna förrän i steg 3. Ingen produktionsinstallation; `STATUS.json` listar 134 under `ej_i_drift`.
+
+### 2026-10-19, Claude — #60 rättad efter Codex blockerande kontraktsfynd (134, inte i drift)
+- **Kontrollen före pushen:** ny `zeus_moln_bygge_kontrollera` och steget `pushar`. Den låser bygget och uppdraget och prövar avbrott, ägare, mandat (`publicera`, aktivt projekt eller giltigt bygggodkännande), godkänd granskning av samma commit och budget (uppdragets och projektets). Testresultatet måste vara grönt och konsekvent för exakt byggets commit (`zeus_moln_bygge_testfel`, samma regler som `sandlada.validate_result`). Först då går bygget till `pushar`.
+- **Hämta och avsluta låser och prövar uppdraget igen.**
+  - `hamta` i `publicerar` misslyckar bygget vid avbrott eller ny ägare.
+  - `avsluta publicerad` går bara från `pushar` eller `oklar` och kräver kvittot `{commit, ref}` för byggets commit och mål.
+  - `misslyckad` rör aldrig ett uppdrag som en annan exekverare har tagit.
+- **Oklart nätutfall:**
+  - Om tidsgränsen passeras under `pushar` blir bygget `oklar`, och uppdraget misslyckas med orsak.
+  - Ett nytt försök som stöter på ett hinder svarar `avstam: true` och ändrar inget. Publiceringen stämmer då av mot fjärrrepot och avslutar med kvitto eller med orsak.
+  - Vakten kräver grönt test och ett mål för `pushar`, och kvitto för `publicerad`.
+- **Bevis:** självtestet 9/9 (nytt: avbrott och ägarbyte efter första hämtningen, före andra hämtningen, före kontrollen och före avslutet; mandat, granskning och budget före pushen) och hela sviten grön lokalt. Mutationsprober: 12/14 dödade direkt; de 2 återstående fångas av vakten, och dubbelmutanter som även tar bort vakten dödas.
+- **Inte med:** byggaktiveringen är fortfarande av (`SPLIT_BUILD_READY = False`). Ingen produktionsinstallation.
+
