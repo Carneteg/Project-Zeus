@@ -557,6 +557,18 @@ Uppdrag från Tobias: datakontraktet för 124 i en separat PR. PR:en innehåller
   
   Självtestet ger 8/8. Mutationsprov för varje rättelse fångas, och 9 webbläsarresor är gröna.
 
+### 2026-10-19, Claude — ny regel: mergade migrationer installeras utan nytt ja
+
+Tobias beslut: när han har mergat en migration som inte tar bort eller skriver över data, och CI är grön, får Claude eller Codex installera den i produktion utan att fråga igen. Villkoren står i [ZEUS-UPPDRAG](ZEUS-UPPDRAG.md), under "Driftsättning av mergade migrationer":
+- torrkörning i produktion som rullas tillbaka;
+- installation av exakt filen;
+- kontroll av sha256 för den lagrade SQL-texten;
+- självtester och säkerhetsrapport;
+- bara en installerar åt gången;
+- rapport och en PR som uppdaterar `STATUS.json`.
+
+Destruktiv SQL, budget, mandat, molnaktivering och merge till main kräver Tobias som förut.
+
 ### 2026-10-19, Claude — 124 i drift, oberoende kontroll
 
 - Codex installerade 124 (`leveranssteg_124`, version 20261019082522) efter torrkörning med 8/8 och Tobias uttryckliga godkännande.
@@ -613,6 +625,36 @@ Tobias sa "kör". Arbetet ligger på en egen gren från main `e1bc32a`.
 - **Kvar i BO-02:** tak per idé, där Tobias bestämmer beloppet, och systembehov före beslut, som ändrar beslutsordningen. Båda behöver ett ägarbeslut.
 
 
+### 2026-10-19, Claude — 133: budgethöjning, scope, förlopp, estimat och förhandsvisning per projekt (inte i drift)
+
+Tobias ville kunna:
+- höja budgeten och se en trolig budgetestimering;
+- följa vad som byggts och vad som är kvar;
+- se gränssnittet;
+- aldrig få ett bygge stoppat utan information, utan kunna höja budgeten eller minska scope.
+
+**Ändringar:**
+- **Budgethöjning:** `zeus_projekt_budgethojningar` (bara ny rad) och `zeus_projekt_hoj_budget` (bara ägaren, 1–5000 kr åt gången).
+  - Mandatet ändras aldrig. En höjning är ett eget beslut som läggs till.
+  - Arbetsytan projekt får samma tillskott i månadstaket, som vid godkännandet.
+  - `zeus_projekt_uppdrag`, `zeus_projekt_lage` och `zeus_projekt_drift` använder den höjda budgeten. Utan höjningar fungerar allt som förut.
+- **Scope:** `zeus_projekt_scope` och `zeus_projekt_satt_scope` (bara ägaren) sparar vilka komponenter i systemkartan som ligger utanför bygget, plus en instruktion.
+  - Agenten får dem som `agarens_scope` i `projekt_lage`, och `PROJEKT_RAD` säger att den ska följa dem.
+- **Förlopp:** vyn `zeus_projekt_forlopp` visar:
+  - byggen;
+  - kostnad per bygge;
+  - komponenter (finns, delvis, saknas, utom de som ligger utanför scope);
+  - uppskattat antal uppdrag kvar och trolig totalkostnad;
+  - `kraver_atgard` när budgeten inte räcker till nästa bygge, när den troliga totalen överstiger budgeten eller när kostnadstaket stoppade ett bygge.
+- **Kommandobryggan:**
+  - Projektdetaljen visar förlopp, budgetmätare och estimat, formulären "Höj budgeten" och "Minska scope", och en sandlådad förhandsvisning av sajten i dator- eller mobilbredd.
+  - "Kräver åtgärd" på översikten visar projektet med valen.
+- **Tester:**
+  - självtestet `zeus_selftest_projekt_budget_forlopp` ger 5/5;
+  - alla 57 självtester är gröna;
+  - klienttestet `test-projektforlopp.cjs` ingår i CI;
+  - Python och webbläsarresorna är gröna.
+- **Kvar, egen PR:** byggen i molnet utan PC, eftersom molnexekveraren saknar förmågorna `bygge` och `projekt`.
 ### 2026-10-19, Claude — molnbygge: byggen och projekt utan PC:n (kod klar, flödet väntar på ägaren)
 
 Tobias: "kör molnbygget nu ovanpå #35", och därefter "merga först och sedan 35". #34 är mergad (841b52a). #35 är uppdaterad mot main och väntar på sina obligatoriska kontroller.
@@ -628,3 +670,16 @@ Tobias: "kör molnbygget nu ovanpå #35", och därefter "merga först och sedan 
 - **`requirements-cloud.txt`:** `playwright`, `greenlet` och `pyee` är tillagda med hashar. Alla tidigare versioner och hashar är oförändrade. Ett projektbygge kräver visuell granskning före publicering.
 - **Inte gjort:** ändringen av `.github/workflows/zeus-cloud-run.yml` nekades av den automatiska säkerhetskontrollen och kringgicks inte. Den gäller `contents: write`, `persist-credentials: true`, Chromium, kloning av `zeus-produkter` med ägarens token och timeout 60. Förslaget står i `docs/cloud/MOLNBYGGE.md`; Tobias eller Codex beslutar och lägger in det. Utan det tar molnet som förut bara text-, råds- och filuppdrag, eftersom förmågorna känns av och inte är påslagna.
 - **Tester:** molnet 54 OK (12 nya) och Python 487 OK.
+
+### 2026-10-19, Claude — molnbygge: diffen tillbakadragen, separerad design, byggläget stängt
+
+Codex underkände förslaget för molnflödet, och Claude instämmer. Genererad testkod skulle köras som samma användare som processen med servernyckeln, och token skulle ligga i `.git/config`. Ingen agent får föra in diffen.
+- **`cloud_runtime.py`:** `SPLIT_BUILD_READY = False` är en kodkonstant som ingen miljövariabel läser.
+  - Molnet anmäler aldrig `bygge` eller `projekt` och tar aldrig arbetsytan projekt.
+  - Ett bygge som ändå lämnas ut underkänns med orsak, före modellanrop och utan att någon kod körs.
+- **`docs/cloud/MOLNBYGGE.md`:** ny design med tre jobb.
+  - `agent`: nyckel men ingen skrivtoken, kör aldrig kod.
+  - `test`: inga hemligheter, `permissions: {}`, container med `--network none`.
+  - `publicera`: kör aldrig kod, kontrollerar paketets sha256 mot databasen, validerar sökvägar och filtyper, kortlivad skrivtoken bara här.
+  - Designen redovisar dagens skydd per uppdragstyp och steg 1–5 med vem som gör vad.
+- Ingen ändring i molnflödet, inget molnbygge startat. Molnets tester ger 56 OK.
