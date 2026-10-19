@@ -148,7 +148,8 @@ async function main(){
  console.log('PASS time double clicks send once and logout ignores a late acknowledgement');
  a=setup({insertResult:()=>({error:{message:'SECRET'}})});await a.run('loadThin()');a.node('timeMinutes').value='10';await a.run('saveTime()');await a.run('saveTime()');assert.equal(a.tables.filter(t=>t.operation==='insert').length,1);assert(a.node('timeSave').disabled);assert(!a.node('timeMessage').textContent.includes('SECRET'));await a.node('timeVerify').onclick();assert.equal(a.tables.filter(t=>t.operation==='insert').length,1);assert(!a.node('timeSave').disabled);
  console.log('PASS uncertain time save never retries; explicit log review unlocks a new entry');
- a=setup();await a.run('loadKeys(true)');assert(!a.node('keyProvider').innerHTML.includes('value="jev"'));
+ a=setup();await a.run('loadKeys(true)');assert(a.node('keyProvider').innerHTML.includes('value="jev"'));
+ const jevState=clone(fixture);jevState.keys=[{...jevState.keys[0],provider:'jev',status:'working'}];a=setup({state:jevState});await a.run('loadKeys(true)');assert.equal(a.run("keyStatusFor('jev').state"),'verified');assert.equal(a.run("KEY_MODEL_PROVIDERS.some(p=>keyStatusFor(p).state==='online')"),false);
 
  // Owner proposals create tracked orders through the exact B8 RPC.
  const proposalSkill={id:'expert-one',namn:'Expert',roll:'expert',beskrivning:'Review',aktiv:true,tillatna_arbetsytor:['zeus']};

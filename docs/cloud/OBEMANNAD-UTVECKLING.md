@@ -77,3 +77,18 @@ Denna post ersätter äldre ögonblicksbilder ovan. All kod ligger i privata Car
 - En mainmerge åt gången. #60-fönstret hålls endast medan rättning granskas/CI körs, därefter lämnas besked i #60. Inget produktionSQL, permissionsarbete, driftaktivering, budgethöjning eller nytt affärsprojekt ingår.
 
 **Senare kontroll i samma pass:** #55 är mergad i main `2fe9abf5619a955919a4f88cbc9137f826701140`, oberoende review6275641649 och grön CI39312214916 verifierade i mergekvittot. Dess köpost ovan är nu integrationshistorik; verifiera delPR-stängning separat. #60:s smala timeoutfix är oberoende källgodkänd i review6275716036. Nu görs en tvåförälderssynk av #60 mot denna nya main; SQLblob510aac69 är oförändrad. Main flyttade under passet, vilket blockerade PR-CI tills konflikten lösts. Ny slut-CI ska läsas efter synken, inga äldre gröna resultat ersätter det. Samtliga poster från båda sidor bevaras; dag18 arkiveras ordagrant.
+
+
+## Integrationsstädning — slutläge före PR #12:s merge, 2026-10-19
+
+Denna notering ersätter dokumentets äldre städkö. Av de 23 ursprungliga PR:erna har övriga integrerats eller uttryckligen ersatts; **PR #12 är sist och ännu väntande på slutlig granskning/CI/merge**. Slutförd städning får inte hävdas förrän den är mergad och main kontrollerad.
+
+- 74 fjärrgrenar har inventerats; inget fristående ahead-kodarbete utan identifierad PR hittades enligt föräldraagentens inventering.
+- Stängd #3:s tre källblobbar finns i `833`-historiken; #11/#31 är uttryckligen ersatta av #32; #37/#38 är förfäder till #39. #61:s validator och tester är identiska med main. #9:s extra Jev-UI täcks semantiskt av #12.
+- 59 lokala återställningsfiler är **LOCAL / BLOCKED**, inte pushade. Arkiveringen väntar fortfarande på tillåtelse; det är inte en levererad fjärrbackup. Claudes blockerade behörighetsregel är orörd och ingen alternativ väg används.
+- Utvecklingsautomationen är **PAUSAD** under städningen. Föräldraagenten bestämmer slutläget efter verifiering; denna notering återaktiverar ingenting.
+
+Ingen produktionsinstallation, ny SQL, aktivering, ny budget eller betalt modellanrop ingår i städningen. Kvarvarande molndrift- och acceptansprov följer de befintliga grindarna efter den verifierade integrationsbasen.
+
+
+Claudes slutliga lokalinventering: https://github.com/Carneteg/Project-Zeus/pull/64#issuecomment-6276020749 . Endast den blockerade regeltexten återstår i en ofullbordad lokal merge och lämnas orörd; budgeträttningen är semantiskt täckt av main134. Övriga arbetskopior är rena och innehåller enligt inventeringen ingen unik opushad kod. Detta ändrar inte statusen LOCAL / BLOCKED för de59 återställningsfilerna ovan.

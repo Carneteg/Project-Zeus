@@ -33,6 +33,7 @@ function keyMessage(text){$("keyMessage").textContent=text;}
 function keyStatusFor(provider){
   const rows=(keyState?.keys||[]).filter(k=>k.provider===provider);
   if(!rows.length)return {state:'missing',label:'Saknas',detail:'Ingen nyckel eller hemlighet är sparad.'};
+  if(provider==='jev'&&rows.some(k=>k.status==='working'))return {state:'verified',label:'Nyckel verifierad',detail:'Modellistan är verifierad. Jev är en separat beslutstjänst; detta visar inte att den är aktiv i växeln.'};
   if(rows.some(k=>k.status==='working'))return {state:'online',label:'Online',detail:'Verifierad av Zeus'+(rows.length>1?' · '+rows.length+' kopplingar':'')+'.'};
   const row=rows.find(k=>k.status&&k.status!=='checking')||rows[0];
   const state=row.status==='checking'?'pending':'problem';
@@ -43,8 +44,8 @@ function keyStatusRow(provider){
   const status=keyStatusFor(provider), label=KEY_PROVIDERS[provider]||KEY_SERVICE_LABELS[provider]||provider;
   // Okänd eller pågående status är inte ett fel på nyckeln: erbjud en kontroll, inte ett byte.
   const kontroll=status.id&&['unknown','checking','pending_budget'].includes(status.status);
-  const action=status.state==='online'?'Byt nyckel':status.state==='missing'?'Lägg till':'Ersätt nyckel';
-  return `<div class="key-status-row"><div class="key-status-copy"><strong>${esc(label)}</strong><small>${esc(KEY_SERVICE_HINTS[provider]||'Modellalternativ i växeln.')}</small></div><div class="key-status-actions"><span class="key-status-label ${status.state}">${esc(status.label)}</span>${status.state==='online'?'<small class="muted">'+esc(status.detail)+'</small>':kontroll?'<button type="button" data-key-check="'+esc(status.id)+'">Kontrollera</button>':'<button type="button" data-key-add="'+esc(provider)+'">'+action+'</button>'}</div></div>`;
+  const action=['online','verified'].includes(status.state)?'Byt nyckel':status.state==='missing'?'Lägg till':'Ersätt nyckel';
+  return `<div class="key-status-row"><div class="key-status-copy"><strong>${esc(label)}</strong><small>${esc(KEY_SERVICE_HINTS[provider]||'Modellalternativ i växeln.')}</small></div><div class="key-status-actions"><span class="key-status-label ${status.state}">${esc(status.label)}</span>${['online','verified'].includes(status.state)?'<small class="muted">'+esc(status.detail)+'</small>':kontroll?'<button type="button" data-key-check="'+esc(status.id)+'">Kontrollera</button>':'<button type="button" data-key-add="'+esc(provider)+'">'+action+'</button>'}</div></div>`;
 }
 function renderKeyOverview(){
   const overview=$("keyOverview");
@@ -83,7 +84,7 @@ function keyProviderChanged(){
   clearKeyForm();
   const vertex=$("keyProvider").value==='gemini_vertex_eu';
   $("keyValue").classList.toggle('hidden',vertex);$("keyJson").classList.toggle('hidden',!vertex);$("keyJsonLabel").classList.toggle('hidden',!vertex);
-  $("keyFormat").textContent=vertex?'Servicekonto: type=service_account, project_id, client_email, private_key och private_key_id. Endast de sista fyra tecknen i private_key_id visas efter sparande. EU-regionen ändras nedan.':'API-nyckel eller annan hemlighet. Värdet töms när du sparar.';
+  $("keyFormat").textContent=vertex?'Servicekonto: type=service_account, project_id, client_email, private_key och private_key_id. Endast de sista fyra tecknen i private_key_id visas efter sparande. EU-regionen ändras nedan.':'API-nyckel eller annan hemlighet. Värdet töms när du sparar. Jev kontrolleras mot TypeSafes modellista; betalda beslut kräver separat aktivering.';
   renderKeyWorkspaces();
 }
 function renderKeyWorkspaces(){
@@ -99,12 +100,12 @@ function renderKeyWorkspaces(){
 function renderKeyState(state){
   keyState=state;
   const previous=$("keyProvider").value;
-  $("keyProvider").innerHTML=Object.entries(KEY_PROVIDERS).filter(([id])=>id!=="jev").map(([id,label])=>{
+  $("keyProvider").innerHTML=Object.entries(KEY_PROVIDERS).map(([id,label])=>{
     const p=state.providers.find(p=>p.id===id);
     const disabled=KEY_MODEL_PROVIDERS.includes(id)&&(!p||!p.active||!state.workspaces.some(w=>w.allowed_providers.includes(id)));
     return `<option value="${id}" ${disabled?'disabled':''}>${esc(p?.name||label)}${disabled?' — inte tillåten':''}</option>`;
   }).join('');
-  const allowed=id=>{const p=state.providers.find(p=>p.id===id);return id!=='jev'&&(!KEY_MODEL_PROVIDERS.includes(id)||!!p&&p.active&&state.workspaces.some(w=>w.allowed_providers.includes(id)));};
+  const allowed=id=>{const p=state.providers.find(p=>p.id===id);return (!KEY_MODEL_PROVIDERS.includes(id)||!!p&&p.active&&state.workspaces.some(w=>w.allowed_providers.includes(id)));};
   $("keyProvider").value=allowed(previous)?previous:Object.keys(KEY_PROVIDERS).find(allowed)||'other';
   if($("keyProvider").value!==previous)keyProviderChanged();
   keyLocked(!state.workspaces.length);renderKeyWorkspaces();
@@ -180,5 +181,6 @@ $("keySave").onclick=async()=>{
   finally{secretValue='';args.p_secret_value='';keyBusy=false;if(generation===keyGeneration)keyLocked(!keyReady);}
 };
 // ---------- End write-only Vault adapter ----------
+
 
 

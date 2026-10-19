@@ -16,7 +16,7 @@ Deno.test("varje leverantör med automatisk kontroll prövas mot modellistan, ny
     assert(Object.values(k!.headers).some((v) => v.includes("NYCKEL-123")), kind);
   }
   assertEquals(kontrollFor("gemini_vertex_eu", "x"), null);
-  assertEquals(kontrollFor("jev", "x"), null);
+  assertEquals(kontrollFor("jev", "x")!.url, "https://api.typesafe.ai/v1/models");
 });
 
 Deno.test("svar blir rätt status", () => {
@@ -67,3 +67,4 @@ Deno.test("Vertex: servicekontot, inloggningen och countTokens blir en status ut
   assertEquals(vertexUtfall({ region: "eu", httpStatus: 500 }).status, "okant");
   assertEquals(vertexUtfall({ region: "eu", httpStatus: null }).status, "okant");
 });
+

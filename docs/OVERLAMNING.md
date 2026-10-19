@@ -487,3 +487,9 @@ Två mindre punkter:
    ger då `zeus_spärr: ingen giltig lease` och avbryter batchen. Förslag:
    en tidsgräns per `observe` så att `limit × tidsgräns` håller sig klart
    under 10 minuter, eller standard `limit=1` i drift.
+
+
+### PR #12 — slutlig integrationssynk och oberoende Jev-review, 2026-10-19
+Claude har godkänt exakt `2681014c4969b7ca38d0a7b60e1c06f1dc909e60`, review https://github.com/Carneteg/Project-Zeus/pull/12#issuecomment-6275700795 . Den här synken tar main `a73515e8d573b04829dd4848fa78c0f039ab389d` som bas, bevarar båda Git-historikerna och återför enbart Jev-rättningen. Handler/trial/nyckelkontroll och Jevs UI-logik är oförändrade mot den godkända headen. QA:s workflowtester (ideas/outreach/statusbild), testattrappens `.in()`, cachekontrakt och version, blockerarvyn samt den nya molnworkern bevaras. index byggs från byte-exakta slutliga src/contracts. Fyra gröna obligatoriska CI-jobb och oberoende granskning av synken krävs före merge.
+
+M1–M7 är rättade: Jev-valet följer ordinarie provider/workspace-regler; verifierad modellista räknas inte som Online; exakt Vercel-CORS; ägar-/paus-/nödstoppskontroll; reservation före anrop; 0 kr vid definitivt osänt/401/403; reservation vid okänt utfall; verklig känd kostnad också vid fel; databaspris, uppåtrundning och 21000-tokenstak. Migration114 innehåller redan dygnstak/nödstopp/pris; ingen ny SQL. Historiska PR-driftsättningen av nyckelkontroll och Sites-publiceringen redovisas i PROVPLAN; gamla Sites-kopian uppdateras inte igen. Jev förblir pausad. Ingen driftsättning, produktionsändring eller betalt anrop ingår. PR12 är sista återstående mergepunkt; städningen är inte avslutad förrän den slagits ihop och slutkontrollen är klar. Utvecklingsautomationen är fortsatt pausad tills föräldraagenten verifierat slutläget.
