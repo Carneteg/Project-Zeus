@@ -519,3 +519,13 @@ Tobias tillägg till målbilden, med mognad kontrollerad mot koden, datakontrakt
 **Nästa förslag (inte byggt):** 124 med arbetsmoment och ägarens utförandebeslut, kvittens med verifiering och tid samt automationströskel. Därefter molnmotorn och den första affärsmallen, digital nedladdning.
 
 Inget i drift har ändrats.
+
+### 2026-10-19, Claude — 122 i drift, 123 kvar
+
+- ChatGPT/Codex installerade 122 i produktion med `apply_migration` (`ide_agarbeslut_122`, version 20261019070605) efter torrkörning med 9/9 ok och Tobias uttryckliga ja. Claudes försök via Supabase-verktyget fastnade i dess bekräftelsesteg och nådde aldrig databasen.
+- Claude har oberoende kontrollerat, bara med läsning:
+  - den lagrade SQL-texten har samma sha256 som filen på main;
+  - självtesten ger 3/3 och 6/6;
+  - säkerhetsrapporten innehåller inga nya typer av fynd. De tre nya ägarfunktionerna syns i den befintliga varningen om SECURITY DEFINER, men de prövar `is_admin()`.
+- `STATUS.json`, INDEX, BO-ZEUS-01/02 och kapacitetsregistret är uppdaterade. Ingen gate har höjts.
+- **123 i drift:** Claude torrkörde 123 i produktion med `apply_migration`. Skriptet avslutades med ett avsiktligt fel, så allt rullades tillbaka och ingen migration registrerades. Resultatet var 4/4 ok. Efter Tobias ja installerades den exakta filen som `systemkarta_123`. Den lagrade SQL-texten har samma sha256 som filen på main, och självtesten ger 4/4, 3/3 och 6/6. Säkerhetsrapporten fick en rad till i samma varning (`zeus_systemkarta_rita_om`, som prövar `is_admin()`).

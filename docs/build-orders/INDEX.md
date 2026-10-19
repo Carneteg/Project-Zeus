@@ -22,9 +22,9 @@ En gate får inte stå på I DRIFT eller högre förrän alla dess beroenden är
 
 | ID | Gate | Status | Beroenden | PR och underlag | Senast kontrollerad |
 |---|---|---|---|---|---|
-| BO-ZEUS-00 | Sann nulägesbild och styrdokument | TESTAD LOKALT | – | BO-ZEUS-00-PR:en (denna gren) | 2026-10-19 |
-| BO-ZEUS-01 | Gemensam processmodell och manuellt arbete | PÅGÅR | BO-ZEUS-00 | #39 (utförandeförslag i 123) | 2026-10-19 |
-| BO-ZEUS-02 | Robust analys- och beslutskedja | PÅGÅR | BO-ZEUS-00 | #36, #39 (122, statusmodell, budgetspärr) | 2026-10-19 |
+| BO-ZEUS-00 | Sann nulägesbild och styrdokument | I DRIFT | – | #40 (mergad 2026-10-19) | 2026-10-19 |
+| BO-ZEUS-01 | Gemensam processmodell och manuellt arbete | PÅGÅR | BO-ZEUS-00 | #39 (mergad); 123 med utförandeförslag i drift 2026-10-19 | 2026-10-19 |
+| BO-ZEUS-02 | Robust analys- och beslutskedja | PÅGÅR | BO-ZEUS-00 | #36 och #39 (mergade 2026-10-19); 122 i drift 2026-10-19 | 2026-10-19 |
 | BO-ZEUS-03 | Begränsat molnprov | KOD KLAR | BO-ZEUS-00, BO-ZEUS-02 | #34 (testplan), #35 (spärren) | 2026-10-19 |
 | BO-ZEUS-04 | Automatisk och återhämtningsbar molnexekvering | EJ STARTAD | BO-ZEUS-03 | – | 2026-10-19 |
 | BO-ZEUS-05 | Första affärsmallen: digital produkt | EJ STARTAD | BO-ZEUS-04 | – | 2026-10-19 |

@@ -1,6 +1,6 @@
 # BO-ZEUS-00: Sann nulägesbild och styrdokument
 
-**Status:** TESTAD LOKALT. Se [INDEX](INDEX.md).
+**Status:** I DRIFT. Se [INDEX](INDEX.md).
 
 ## Mål
 
@@ -62,14 +62,10 @@ När PR:en är mergad: commit på main plus grönt `tests/test_styrdokument.py` 
 
 ## Nuläge (2026-10-19)
 
-- **Implementerat och testat lokalt:**
-  - README;
-  - TODO;
-  - moln-README;
-  - registret;
-  - indexet;
-  - testet;
-  - SAMARBETE-länk.
-- **I drift:** inget, eftersom PR:en inte är mergad.
+- **I drift:** #40 är mergad till main. Styrdokumenten, registret, indexet och testet gäller från main.
+- **Kvar för VERIFIERAD I DRIFT:**
+  - Tobias bekräftar nivåerna i kapacitetsregistret.
+  - Testet är grönt i CI på main.
+  - Länken från driftvyn kommer med #39.
 - **Blockerare:** inga.
-- **Nästa ägarbeslut:** merge.
+- **Nästa ägarbeslut:** bekräfta eller justera nivåerna i kapacitetsregistret.
