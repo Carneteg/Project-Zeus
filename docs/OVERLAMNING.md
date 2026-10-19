@@ -65,26 +65,15 @@ push.
     `improvement-loop`.
   - De övriga bedöms när källorna får läsas.
 - **Hermes eller annan driftmotor:** inte installerad, enligt uppdraget.
-- **Migration 133: mergad till main (#56, `b45f8c0`), inte i drift.**
-  - Prod har migrationer till och med 125. Beroendena för 133 finns i prod:
-    tabellerna och funktionerna som den använder.
-  - Ett lås på `zeus_projekt_drift` och `agent_tasks` togs utan väntan i
-    ett rullat prov.
-  - Supabase-verktyget `execute_sql` gick i timeout efter 60 s varje gång
-    satsen innehöll `drop trigger/policy if exists`, som 133 bara använder
-    på sina egna nya tabeller. Verktyget väntar då på ägarens bekräftelse.
-  - Kontrollerat efteråt: inga objekt från 133 finns i prod, och inga
-    hängande sessioner.
-  - **Återupptas så här:**
-    1. Tobias säger ja och godkänner verktygets bekräftelse.
-    2. Kör `apply_migration` med `133_projekt_budget_forlopp.sql` (sha256
-       `704def3a…d95a`).
-    3. Kör `select * from zeus_selftest_projekt_budget_forlopp()`, där fem
-       tester ska vara ok.
-    4. Flytta "133" ur `ej_i_drift` i `supabase/migrations/STATUS.json` via
-       en PR.
-
-    Inga fler försök görs innan dess.
+- **Migration 133: i drift 2026-10-19.**
+  - ChatGPT körde `apply_migration` (`133_projekt_budget_forlopp`) med
+    exakt main-filen (blob `07b30ef3`), med svaret `success:true`.
+  - `zeus_selftest_projekt_budget_forlopp()` gav 5 av 5 ok.
+  - Claude kontrollerade efteråt, bara genom läsning: migrationen står som
+    `20261019172157` i migrationslistan, och tabellerna och vyn finns.
+  - `STATUS.json` är uppdaterad. Kör inte migrationen igen.
+  - Claudes egna försök innan dess avbröts av verktygets tidsgräns och
+    ändrade ingenting.
 
 ### Till ChatGPT
 
