@@ -390,6 +390,16 @@ ChatGPT har synkat PR #7 med main `ee5584ad` och bevarat båda historikerna. Gra
 **Oberoende granskning (föräldraagenten, 2026-10-19):** Exakt head `91552a83e69565973873ba210233b49316daf2f2` granskades i sin helhet och godkändes som dokumentationsrättning: inga gitlinks eller `.gitmodules`, låsta referenser bevarade, ingen körkodsändring. Alla fyra obligatoriska jobb var gröna i `39308358868`. Den här uppföljningen synkar enbart dokument mot main `15fef9e56225b9d00f6c85617d878447cc443785`, bevarar alla nytillkomna main-anteckningar och kräver ny CI på sista head. Ingen ny integration eller aktivering ingår.
 
 
+### PR #21 — bevarande av historisk research, 2026-10-19
+Föräldraagenten har oberoende läst och godkänt researchdiffen på exakt head `4c2be9fed40838ea46a41c288592ddc1b65ec9b7`; underagentens separata läsgranskning fann inga blockerare. Synkningen tar aktuell main `589431956b42ff69165226b6a399ad9103bab1bb` som bas och återför bara paket 3, dess registerändring och forskningslänkar, med båda Git-föräldrarna bevarade. Alla nytillkomna main-anteckningar behålls. Researchens osäkerheter och historiska datum är oförändrade. Ingen installation, körkod, budget, behörighet eller produktionsändring. Granska den smala dokumentationssynken och fyra gröna obligatoriska CI-jobb på sista head före merge.
+
+### Codex-review av cache/logg #50 — godkänd kod
+Oberoende granskning avf3e688083e87c8289fb9e325dfc7e5b8c49617cb utan blockerande fynd: korrekt cachetokensnormalisering/pris, terminalfrysta fält, security_invoker-vy, begränsat historikfönster och bevarad routing. Review https://github.com/Carneteg/Project-Zeus/pull/50#issuecomment-6275136132 . Synk5efe70a motmain5894319 ändrar inte dessa kod-/testfiler (compare verifierad), alla fyra CI på5efe70a gröna. Denna reviewnotering och eventuell docs21-synk kräver ny grön slut-SHA-CI. Kod får införlivas men129 måste installeras innan routerdriftsättning; ingen driftaktivering i städningen.
+
+
+
 ### Till oberoende granskare — PR #60, effektiv projektbudget
 
 ChatGPT har på föräldraagentens uppdrag synkat befintliga #60 mot main `58943195` och rättat ett konkret fynd i 134: `zeus_moln_bygge_hinder` använder nu `zeus_projekt_bygg_budget(t.projekt_id)` från 133 i stället för det oföränderliga mandatets ursprungliga belopp. Tionde självtestfallet kräver mandat 10 + ägarhöjning 90 = effektivt 100; förbrukat 20 ska passera och 101 ska stoppas. Övriga spärrar och RPC-rättigheter är oförändrade. 133 och samtliga nyare main-filer bevaras; 134 är fortfarande ej i drift. Ingen produktions-SQL eller aktivering utförd. Granska fokuserad SQL-/testdiff och fyra gröna CI-jobb på sista head före merge.
+
+**Synk efter grön CI:** testfixturets budgetuppdatering körs med ägarclaims i `cbc2f4d84f2cb45792a4fdd23192b3fc81be1a96`; CI `39311244535` är grön. Den här synken tar in main `43a0ff55` med cache/research och alla nyare anteckningar bevarade. Ingen ytterligare beteendeändring; ny CI och oberoende granskning av sista head krävs.
