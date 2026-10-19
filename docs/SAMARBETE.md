@@ -557,6 +557,18 @@ Uppdrag från Tobias: datakontraktet för 124 i en separat PR. PR:en innehåller
   
   Självtestet ger 8/8. Mutationsprov för varje rättelse fångas, och 9 webbläsarresor är gröna.
 
+### 2026-10-19, Claude — ny regel: mergade migrationer installeras utan nytt ja
+
+Tobias beslut: när han har mergat en migration som inte tar bort eller skriver över data, och CI är grön, får Claude eller Codex installera den i produktion utan att fråga igen. Villkoren står i [ZEUS-UPPDRAG](ZEUS-UPPDRAG.md), under "Driftsättning av mergade migrationer":
+- torrkörning i produktion som rullas tillbaka;
+- installation av exakt filen;
+- kontroll av sha256 för den lagrade SQL-texten;
+- självtester och säkerhetsrapport;
+- bara en installerar åt gången;
+- rapport och en PR som uppdaterar `STATUS.json`.
+
+Destruktiv SQL, budget, mandat, molnaktivering och merge till main kräver Tobias som förut.
+
 ### 2026-10-19, Claude — 124 i drift, oberoende kontroll
 
 - Codex installerade 124 (`leveranssteg_124`, version 20261019082522) efter torrkörning med 8/8 och Tobias uttryckliga godkännande.
@@ -596,7 +608,70 @@ Codex beställde rättelsen. PR:en är separat, från main `b219dad`, och ändra
 - Säkerhetsrapporten visar 66 inloggat anropbara SECURITY DEFINER-funktioner, mot 69. De fyra INFO-fynden om RLS utan policy och det avstängda skyddet mot läckta lösenord kvarstår som förut.
 - BO-01 och BO-02 är fortfarande inte verifierade i drift, eftersom ett riktigt projekt och ett riktigt ägarbeslut saknas. #44 är fortsatt blockerad.
 
+### 2026-10-19, Claude — BO-ZEUS-02 punkt 6: systembehov före beslut (127, inte i drift)
 
+Tobias valde punkten. Arbetet ligger på en egen gren från main `e1bc32a`, separat från signaltyperna i 126.
+- **Migration 127:**
+  - `zeus_systemkartor.ide_id` är nytt. En karta hör till en idé eller ett projekt, aldrig båda. Ingen främmande nyckel finns, så en raderad idé lämnar kartan kvar utan koppling.
+  - Triggern `zeus_systemkarta_efter_analys` köar `[SYSTEMKARTA] IDE <id>` när idén blir `vantar_godkannande`. Ett fel stoppar aldrig analysen.
+  - `underlag` och `spara` hanterar båda sorternas kartor. Idéns underlag har idékortet och inventeringen men inget mandat.
+  - Ägarens knapp är `zeus_systemkarta_rita_om_ide`, och vyn heter `zeus_ide_systemkarta`.
+- **Workern** är oförändrad. Utan projekt får agenten bara `systemkarta_spara` och inga leveranssteg före beslutet, vilket ett nytt test bekräftar.
+- **Kommandobryggan:** avsnittet Systembehov ligger ovanför beslutet och visar "Före beslutet: N delar saknas …" och att godkännandet kan göras ändå. Det har en egen knapp för att rita om. Versionen är `2026-10-19-claude-systembehov`.
+- **Tester:**
+  - Självtest 5/5. Mutationsprovet fångar en borttagen trigger och en öppen rättighet.
+  - Alla övriga självtester är gröna.
+  - Python ger 488 OK och 1 överhoppat.
+  - Alla klienttester och 9 webbläsarresor är gröna.
+- **Kostnad:** varje idé som blir klar med analysen får ett kartuppdrag, ett textuppdrag i växeln inom befintliga budgetspärrar.
+
+### 2026-10-19, Claude — BO-ZEUS-02 punkt 5: signaltyper (126, inte i drift)
+
+Tobias sa "kör". Arbetet ligger på en egen gren från main `e1bc32a`.
+- **Migration 126:** `efterfragan[].signal` kan vara `teknik`, `kundproblem` eller `betalningsvilja`.
+  - `zeus_ide_kort_fel` nekar okända typer. Belägg utan typ godtas som oklassade, eftersom tolv befintliga självtester och äldre idéer saknar typ.
+  - `zeus_ide_signaler` räknar belägg per typ, och `zeus_ide_status.signaler` visar resultatet.
+  - `zeus_ide_fraga` grupperar beläggen per typ och säger vad som saknas.
+- **Worker och agent:** `idea_submit` kräver signaltyp för varje belägg. Domaren och The board får `IDE_SIGNAL_REGEL` när rådet gäller en idé.
+- **Kommandobryggan:** formuläret har ett obligatoriskt val av signaltyp. Kortet visar antal per typ och en varning när betalningsvilja eller kundproblem saknas. Versionen är `2026-10-19-claude-signaltyper`.
+- **Tester:**
+  - Självtest 4/4, där mutationsprovet fångar både den gamla frågan och den gamla kortkontrollen.
+  - Alla övriga självtester är gröna.
+  - Python ger 490 OK och 1 överhoppat.
+  - Alla klienttester och 9 webbläsarresor är gröna.
+- **Kvar i BO-02:** tak per idé, där Tobias bestämmer beloppet, och systembehov före beslut, som ändrar beslutsordningen. Båda behöver ett ägarbeslut.
+
+
+### 2026-10-19, Claude — 133: budgethöjning, scope, förlopp, estimat och förhandsvisning per projekt (inte i drift)
+
+Tobias ville kunna:
+- höja budgeten och se en trolig budgetestimering;
+- följa vad som byggts och vad som är kvar;
+- se gränssnittet;
+- aldrig få ett bygge stoppat utan information, utan kunna höja budgeten eller minska scope.
+
+**Ändringar:**
+- **Budgethöjning:** `zeus_projekt_budgethojningar` (bara ny rad) och `zeus_projekt_hoj_budget` (bara ägaren, 1–5000 kr åt gången).
+  - Mandatet ändras aldrig. En höjning är ett eget beslut som läggs till.
+  - Arbetsytan projekt får samma tillskott i månadstaket, som vid godkännandet.
+  - `zeus_projekt_uppdrag`, `zeus_projekt_lage` och `zeus_projekt_drift` använder den höjda budgeten. Utan höjningar fungerar allt som förut.
+- **Scope:** `zeus_projekt_scope` och `zeus_projekt_satt_scope` (bara ägaren) sparar vilka komponenter i systemkartan som ligger utanför bygget, plus en instruktion.
+  - Agenten får dem som `agarens_scope` i `projekt_lage`, och `PROJEKT_RAD` säger att den ska följa dem.
+- **Förlopp:** vyn `zeus_projekt_forlopp` visar:
+  - byggen;
+  - kostnad per bygge;
+  - komponenter (finns, delvis, saknas, utom de som ligger utanför scope);
+  - uppskattat antal uppdrag kvar och trolig totalkostnad;
+  - `kraver_atgard` när budgeten inte räcker till nästa bygge, när den troliga totalen överstiger budgeten eller när kostnadstaket stoppade ett bygge.
+- **Kommandobryggan:**
+  - Projektdetaljen visar förlopp, budgetmätare och estimat, formulären "Höj budgeten" och "Minska scope", och en sandlådad förhandsvisning av sajten i dator- eller mobilbredd.
+  - "Kräver åtgärd" på översikten visar projektet med valen.
+- **Tester:**
+  - självtestet `zeus_selftest_projekt_budget_forlopp` ger 5/5;
+  - alla 57 självtester är gröna;
+  - klienttestet `test-projektforlopp.cjs` ingår i CI;
+  - Python och webbläsarresorna är gröna.
+- **Kvar, egen PR:** byggen i molnet utan PC, eftersom molnexekveraren saknar förmågorna `bygge` och `projekt`.
 ### 2026-10-19, Claude — molnbygge: byggen och projekt utan PC:n (kod klar, flödet väntar på ägaren)
 
 Tobias: "kör molnbygget nu ovanpå #35", och därefter "merga först och sedan 35". #34 är mergad (841b52a). #35 är uppdaterad mot main och väntar på sina obligatoriska kontroller.

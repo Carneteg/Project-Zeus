@@ -2,7 +2,7 @@
 Version: 2.0
 Beslutad av: Tobias Carneteg
 Gäller från: 2026-10-16, Europe/Stockholm
-Status: v2.0 ersätter avsnitt A i v1.3 där de krockar. v1.3 och dess ändringslista (B1–B12) står kvar nedan som historik och gäller där v2.0 inte säger annat. SQL-villkoret gäller oförändrat.
+Status: v2.0 ersätter avsnitt A i v1.3 där de krockar. v1.3 och dess ändringslista (B1–B12) står kvar nedan som historik och gäller där v2.0 inte säger annat. SQL-villkoret gäller oförändrat. Från 2026-10-19 får mergade migrationer som inte är destruktiva installeras utan nytt ja (se "Driftsättning av mergade migrationer").
 Källa: Tobias förtydligande i Claude-chatten 2026-10-16.
 
 ## v2.0 — Målet: från idé till försäljning
@@ -21,6 +21,28 @@ Zeus hämtar och tar emot idéer som Tobias godkänner. När en idé är godkän
    - sälja och ta betalt, och svara kunder;
    - kalla utskick till företag inom utskicksbudgeten (efter Tobias granskning av första omgången).
 5. **Uppföljning:** varje projekt får en veckorapport mot budget och stoppvillkor. Zeus föreslår att stoppa ett projekt som inte når sitt mål. Tobias bekräftar.
+
+### Driftsättning av mergade migrationer (Tobias 2026-10-19)
+Claude och ChatGPT/Codex får installera en migration i produktion utan att fråga Tobias igen när alla villkor nedan är uppfyllda:
+1. **Mergad:** Tobias har mergat migrationen till main. Merge är hans klick. Den som installerar använder exakt filen från merge-commiten och jämför den med den granskade versionen.
+2. **Grön CI:** alla kontroller är gröna på den commit som mergades.
+3. **Inte destruktiv:** migrationen tar inte bort eller skriver över befintlig data. DROP, DELETE eller TRUNCATE mot riktiga rader, UPDATE av befintliga rader, ALTER … DROP och omdöpning av kolumner eller tabeller räknas som destruktivt. Sådana migrationer följer SQL-villkoret: visad SQL, torrkörning och Tobias uttryckliga ja. Följande räknas inte som destruktivt:
+   - ord som DELETE inuti funktionskroppar eller triggerspärrar, som inte körs vid installationen;
+   - nya objekt;
+   - `create or replace` av funktioner och vyer;
+   - nya rättigheter som stänger åtkomst.
+4. **Torrkörning först:** torrkörningen görs i produktion, i ett yttre block som rullas tillbaka. Den ska ge gröna självtester, och efteråt kontrolleras att inget blev kvar.
+5. **Kontroll efteråt:** installationen görs med `apply_migration`. Därefter kontrolleras att den lagrade SQL-texten har samma sha256 som filen, självtesterna körs och säkerhetsrapporten läses.
+6. **Bara en installerar:** Claude och Codex installerar aldrig samtidigt. Den som börjar skriver det i chatten först.
+7. **Redovisning:** utfallet rapporteras direkt efteråt, och `STATUS.json` uppdateras i en PR.
+
+**Stoppa och fråga Tobias** om något av följande händer:
+- ett självtest fallerar;
+- säkerhetsrapporten får en ny typ av fynd, eller en ny inloggat anropbar funktion utan ägarvakt;
+- den lagrade SQL-texten skiljer sig från filen;
+- migrationen kräver något utanför villkoren, till exempel budget, mandat, molnaktivering, nya konton eller hemligheter.
+
+Ändringar av budget, mandat och molnaktivering, och merge till main, gör Tobias som förut. SQL-villkoret gäller oförändrat för allt som tar bort eller skriver över data.
 
 ### Gränser som ligger kvar
 - Bara Tobias godkänner idéer och sätter eller höjer en budget, med ett klick i Kommandobryggan. Ingen agent tilldelar pengar.

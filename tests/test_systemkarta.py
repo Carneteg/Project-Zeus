@@ -138,6 +138,14 @@ class Verktyget(unittest.TestCase):
         self.assertEqual(items["properties"]["utforande"]["enum"], ["automatiskt", "manuellt", "blockerat"])
         self.assertIn("('automatiskt', 'manuellt', 'blockerat')", sql)
 
+    def test_the_idea_map_before_the_decision_uses_the_same_marker_and_only_the_map_tool(self):
+        # 127: the database queues [SYSTEMKARTA] IDE <id>; the worker treats it as a map task, and
+        # without a project the agent gets only systemkarta_spara (no delivery steps before a decision).
+        sql = (REPO / "supabase" / "migrations" / "127_systemkarta_fore_beslut.sql").read_text(encoding="utf-8")
+        self.assertIn("'[TEXTLÄGE] " + worker.SYSTEMKARTA_MARKER + " IDE ' || p_ide", sql)
+        self.assertIn("'project_id', null", sql)
+        self.assertEqual(set(worker.make_systemkarta_ops(DB(), "k1", None)), {"systemkarta_spara"})
+
 
 class Leveranssteg(unittest.TestCase):
     """124: agenten föreslår leveranssteg för uppdragets eget projekt; läget byts bara av Tobias."""
