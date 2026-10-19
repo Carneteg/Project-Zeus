@@ -21,7 +21,7 @@ Kod som bara finns i en öppen PR räknas som högst TESTAT LOKALT, och PR:en an
 |---|---|---|---|---|---|---|
 | 1 | Idéintag | Text eller fil till idékort, och bevakning | I DRIFT | `mig:073` `mig:075` `mig:110` `mig:111` `mig:121` `mig:122` `worker_v1_2.py` | 2026-10-19 | Ägarknapparna (överstyr, återuppta, radera, 122) är i drift men inte prövade i produktion. |
 | 2 | Analys | Expertgranskningar, Domaren och Styrelsen | I DRIFT | `mig:049` `mig:073` `worker_v1_2.py` | 2026-10-19 | Omförsöket vid tomt svar (#36) är på main men inte verifierat på PC-köragenten. Ägaren kan överstyra en misslyckad Styrelse (122, i drift). |
-| 3 | Budget och mandat | Versionerat ägarbeslut, tak och grindar | I DRIFT | `mig:073` `mig:077` `mig:081` `mig:093` `mig:114` `mig:118` | 2026-10-19 | Mandatet är ett paket. Utförandeläge per steg saknas (BO-ZEUS-01). |
+| 3 | Budget och mandat | Versionerat ägarbeslut, tak och grindar | I DRIFT | `mig:073` `mig:077` `mig:081` `mig:093` `mig:114` `mig:118` | 2026-10-19 | Mandatet är ett paket. Utförandeläge per steg (124) är testat lokalt i PR:en för BO-ZEUS-01 men inte i drift. |
 | 4 | System- och leveransplan | Systemkarta och beroenden mellan uppdrag | I DRIFT | `mig:123` `mig:116` | 2026-10-19 | Systemkartan (123) med utförandeförslag är i drift men har inte ritats för ett riktigt projekt. Strukturerad leveransplan saknas. |
 | 5 | Enkla webbprodukter | Bygge av statisk sajt med kvitto och kvalitetsgrindar | I DRIFT | `mig:081` `mig:119` `projekt.py` `mutation.py` | 2026-10-19 | Kräver PC:n (lokalt repo). Ingen verifierad produkt i drift. |
 | 6 | Olika produkttyper | Mallar per produkttyp | BESKRIVET | `docs/ZEUS-UPPDRAG.md` | 2026-10-19 | Bara en typ finns: statisk sida med betallänk (BO-ZEUS-05). |

@@ -72,6 +72,7 @@ class FejkadSupabase:
         self.ideer = []
         self.anrop = []
         self.kartor = []  # 123: systemkartor per projekt
+        self.steg = []  # 124: leveranssteg
         self.uppladdat = []
         self.raderade_filer = []
         # 121: en worker online som kan läsa filer; utan den är uppladdningen stängd.
@@ -107,6 +108,24 @@ class FejkadSupabase:
         ide.update(extra)
         self.ideer.insert(0, ide)
         return ide
+
+    def lagg_till_steg(self, projekt, titel, lage, **extra):
+        """124: ett leveranssteg som agenten har föreslagit (och ägaren kanske beslutat)."""
+        s = {"steg_id": str(uuid.uuid4()), "project_id": projekt, "projekt": "Testprodukt", "komponent_id": None,
+             "titel": titel, "lage": lage, "lage_version": 1, "status": "oppen", "foreslaget_lage": None,
+             "forslag_motivering": None, "ansvarig": None, "orsak": None, "instruktion": [], "verifiering": None,
+             "senast": None, "aterkommande": "engang", "uppskattad_min": None, "konsekvens_blockerad": None,
+             "automation_kostnad_sek": None, "troskel_min_manad": None, "uppdrag_id": None, "redo": True,
+             "vantar_pa": [], "senaste_faktisk_min": None, "senast_kvitterad": None, "senast_verifierad_ok": None,
+             "created_at": nu(), "uppdaterad_at": nu()}
+        s.update(extra)
+        self.steg.append(s)
+        return s
+
+    def _steg_redo(self):
+        klara = {s["steg_id"] for s in self.steg if s["status"] == "klar"}
+        for s in self.steg:
+            s["redo"] = all(v in klara for v in s["vantar_pa"])
 
     # --- HTTP ---
     def svara(self, route):
@@ -218,6 +237,26 @@ class FejkadSupabase:
             self.ideer.remove(ide)
             filer = [u["_sokvag"] for u in self.underlag if u.get("ide_id") == ide["ide_id"] and u.get("_sokvag")]
             return self._json(route, {"ide_id": ide["ide_id"], "raderad": True, "filer": filer})
+        if namn == "zeus_leveranssteg_besluta":
+            s = next(s for s in self.steg if s["steg_id"] == args["p_steg"])
+            if s["lage_version"] != args["p_version"]:
+                return self._json(route, {"message": "zeus_spärr: steget har ändrats sedan du läste det"}, 400)
+            if args["p_lage"] == "manuellt_godkant" and not (s["instruktion"] and s["ansvarig"]):
+                return self._json(route, {"message": "zeus_spärr: manuellt arbete kräver ansvarig, instruktion, uppskattad tid och hur det verifieras"}, 400)
+            s.update(lage=args["p_lage"], lage_version=s["lage_version"] + 1)
+            return self._json(route, {"steg_id": s["steg_id"], "lage": s["lage"], "lage_version": s["lage_version"]})
+        if namn == "zeus_leveranssteg_kvittera":
+            s = next(s for s in self.steg if s["steg_id"] == args["p_steg"])
+            if s["lage"] != "manuellt_godkant" or s["status"] != "oppen" or not s["redo"]:
+                return self._json(route, {"message": "zeus_spärr: bara ett manuellt godkänt steg kvitteras"}, 400)
+            s.update(status="kvitterad", senaste_faktisk_min=args["p_faktisk_min"], senast_kvitterad=nu())
+            return self._json(route, {"steg_id": s["steg_id"], "kvitto_id": str(uuid.uuid4()), "status": "kvitterad"})
+        if namn == "zeus_leveranssteg_verifiera":
+            s = next(s for s in self.steg if s["steg_id"] == args["p_steg"])
+            s.update(status="klar" if args["p_ok"] else "oppen", senast_verifierad_ok=args["p_ok"])
+            self._steg_redo()
+            avbl = [x["steg_id"] for x in self.steg if args["p_ok"] and s["steg_id"] in x["vantar_pa"] and x["redo"]]
+            return self._json(route, {"steg_id": s["steg_id"], "status": s["status"], "avblockerade": avbl})
         if namn == "zeus_ide_besluta":
             ide = next(i for i in self.ideer if i["ide_id"] == args["p_ide"])
             if args["p_beslut"] == "avslagen":
@@ -234,6 +273,20 @@ class FejkadSupabase:
             rader = [{k: v for k, v in u.items() if not k.startswith("_")} for u in self.underlag]
         elif tabell == "zeus_systemkarta_status":
             rader = list(self.kartor)
+        elif tabell == "zeus_leveranssteg_status":
+            pid = q.get("project_id", [""])[0].removeprefix("eq.")
+            rader = [s for s in self.steg if s["project_id"] == pid]
+        elif tabell == "zeus_projekt_utforande":
+            pid = q.get("project_id", [""])[0].removeprefix("eq.")
+            mina = [s for s in self.steg if s["project_id"] == pid]
+            n = {l: sum(1 for s in mina if s["lage"] == l) for l in ("automatiskt", "manuellt_godkant", "blockerat")}
+            rader = [{"project_id": pid, "steg": len(mina), **n, "sjalvstandig": n["automatiskt"] == len(mina)}] if mina else []
+        elif tabell == "zeus_manuell_tid":
+            pid = q.get("project_id", [""])[0].removeprefix("eq.")
+            man = [s for s in self.steg if s["project_id"] == pid and s["lage"] == "manuellt_godkant"]
+            rader = [{"project_id": pid, "manuella_steg": len(man), "aterkommande_min_manad": 0,
+                      "faktisk_min_30d": sum(s["senaste_faktisk_min"] or 0 for s in man),
+                      "faktisk_min_totalt": sum(s["senaste_faktisk_min"] or 0 for s in man)}] if man else []
         elif tabell == "agent_workers":
             rader = list(self.workers)
         elif tabell == "agent_tasks":
@@ -285,7 +338,10 @@ class ResaIdeFranFil(unittest.TestCase):
         self.ctx = self.browser.new_context(viewport={"width": 1280, "height": 900})
         self.page = self.ctx.new_page()
         self.page.on("pageerror", lambda e: self.fel.append(str(e)))
-        self.page.on("dialog", lambda d: d.accept())
+        # Svar på prompt() i tur och ordning (124); annars godkänns dialogen som förut.
+        self.dialogsvar = []
+        self.page.on("dialog", lambda d: d.accept(self.dialogsvar.pop(0))
+                     if d.type == "prompt" and self.dialogsvar else d.accept())
         self.ctx.route("**/*", self._styr)
 
     def tearDown(self):
@@ -443,6 +499,56 @@ class ResaIdeFranFil(unittest.TestCase):
         p.wait_for_selector("#ideaDetail [data-idea-status=vantar_godkannande]", timeout=15000)
         self.assertIn("Du gick vidare utan Styrelsens utlåtande", p.inner_text("#ideaDetail"))
         self.assertIn(("POST", "/rest/v1/rpc/zeus_ide_board_overstyr"), self.db.anrop)
+        self.assertEqual(self.fel, [])
+        self.assertEqual(self.utat, [])
+
+    def test_owner_decides_manual_work_and_receipt_unblocks_the_next_step(self):
+        """124: Zeus föreslår manuellt arbete; ägaren godkänner det, kvitterar och verifierar,
+        och steget som väntade kan utföras. Projektet visas aldrig som självständigt."""
+        projekt = str(uuid.uuid4())
+        self.db.lagg_till_ide("Testprodukt", "godkand", project_id=projekt, budget_bygge_sek=300,
+                              budget_verktyg_sek=0, budget_annonser_sek=0, budget_utskick_sek=0,
+                              mandat=["publicera"], acceptanskriterier=["Sidan säljer"], board_sha=SHA,
+                              board_utlatande=UTLATANDE, board_kod="KÖR", board_version=1)
+        self.db.lagg_till_steg(projekt, "Sidan byggs", "automatiskt", lage_version=2)
+        stripe = self.db.lagg_till_steg(projekt, "Stripe-kontot skapas", "blockerat", foreslaget_lage="manuellt_godkant",
+                                        forslag_motivering="Kontot kräver ägarens legitimation", ansvarig="Tobias",
+                                        instruktion=["Skapa kontot", "Lägg in produkten"], uppskattad_min=15,
+                                        verifiering="Kontot syns i Stripe")
+        produkt = self.db.lagg_till_steg(projekt, "Produkten läggs upp", "manuellt_godkant", lage_version=2,
+                                         ansvarig="Tobias", instruktion=["Lägg upp"], uppskattad_min=5,
+                                         verifiering="Produkten syns", vantar_pa=[stripe["steg_id"]], redo=False)
+        p = self.page
+        self._logga_in()
+        p.goto(HEM + "#ideas")
+        p.click("#ideaTab-godkand", timeout=15000)
+        p.click("#ideaList [data-idea-select][data-idea-status=godkand]", timeout=15000)
+        p.wait_for_selector("[data-leveranssteg] .lev-lista", timeout=15000)
+        text = p.inner_text("[data-leveranssteg]")
+        self.assertIn("1 av 3 automatiskt", text)
+        self.assertIn("inte självständigt", text)
+        self.assertIn("Zeus föreslår: Manuellt godkänt", text)
+        produkt_sel = f"[data-lev-steg='{produkt['steg_id']}']"
+        self.assertEqual(p.locator(produkt_sel + " [data-lev-kvittera]").count(), 0, "ett steg som väntar kan inte kvitteras")
+
+        # Ägaren godkänner det manuella arbetet med en motivering mot den version hon eller han såg.
+        self.dialogsvar = ["Jag skapar kontot själv, det är okej"]
+        p.click(f"[data-lev-besluta='{stripe['steg_id']}'][data-lage=manuellt_godkant]")
+        p.wait_for_function("document.getElementById('ideaMessage').textContent.includes('manuellt godkänt')", timeout=15000)
+        self.assertEqual((stripe["lage"], stripe["lage_version"]), ("manuellt_godkant", 2))
+
+        # Kvittens och verifiering; steget som väntade kan sedan kvitteras.
+        self.dialogsvar = ["12", "Kontot är skapat", "acct_test"]
+        p.click(f"[data-lev-kvittera='{stripe['steg_id']}']", timeout=15000)
+        p.wait_for_function("document.getElementById('ideaMessage').textContent.includes('Kvitterat')", timeout=15000)
+        self.dialogsvar = ["Kontot syns i Stripe"]
+        p.click(f"[data-lev-verifiera='{stripe['steg_id']}'][data-ok='1']", timeout=15000)
+        p.wait_for_function("document.getElementById('ideaMessage').textContent.includes('1 steg kan nu utföras')", timeout=15000)
+        p.wait_for_selector(produkt_sel + " [data-lev-kvittera]", timeout=15000)
+        self.assertIn("inte självständigt", p.inner_text("[data-leveranssteg]"))
+        anrop = [a for a in self.db.anrop if "leveranssteg" in a[1]]
+        self.assertEqual([a[1].rsplit("/", 1)[1] for a in anrop if a[0] == "POST"],
+                         ["zeus_leveranssteg_besluta", "zeus_leveranssteg_kvittera", "zeus_leveranssteg_verifiera"])
         self.assertEqual(self.fel, [])
         self.assertEqual(self.utat, [])
 

@@ -174,7 +174,7 @@ class Styrdokument(unittest.TestCase):
         klar = self.index.replace("| BO-ZEUS-04 | Automatisk och återhämtningsbar molnexekvering | EJ STARTAD |",
                                   "| BO-ZEUS-04 | Automatisk och återhämtningsbar molnexekvering | klar |")
         self.assertTrue(any("aldrig 'klar'" in f for f in indexfel(klar, DOCS / "build-orders")))
-        for_tidigt = self.index.replace("| BO-ZEUS-01 | Gemensam processmodell och manuellt arbete | PÅGÅR |",
+        for_tidigt = self.index.replace("| BO-ZEUS-01 | Gemensam processmodell och manuellt arbete | TESTAD LOKALT |",
                                         "| BO-ZEUS-01 | Gemensam processmodell och manuellt arbete | I DRIFT |")
         self.assertTrue(any("inte verifierat i drift" in f for f in indexfel(for_tidigt, DOCS / "build-orders")))
         tmp = REPO / "docs" / "_lanktest.md"

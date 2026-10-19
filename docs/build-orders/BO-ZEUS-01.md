@@ -1,6 +1,6 @@
 # BO-ZEUS-01: Gemensam processmodell och manuellt arbete
 
-**Status:** PÅGÅR. Se [INDEX](INDEX.md).
+**Status:** TESTAD LOKALT. Se [INDEX](INDEX.md).
 
 ## Mål
 
@@ -31,7 +31,7 @@ BO-ZEUS-00 för styrdokumenten. Steg 1–3 bygger på 123 (systemkartan), som fi
 - `manuellt` kräver `manuellt_varfor`.
 - Det som saknas kan aldrig vara automatiskt.
 
-**Nästa steg, migration 124 (förslag):**
+**Migration 124 (byggd och testad lokalt i PR:en för BO-ZEUS-01, inte i drift). Kontraktet som det godkändes:**
 - **`zeus_leveranssteg`:**
   - `id`, `project_id`, `komponent_id` (pekar på kartan), `titel`;
   - `lage` (`automatiskt` | `manuellt_godkant` | `blockerat`, startvärde `blockerat`), `lage_version`, `beslut_id`;
@@ -50,6 +50,18 @@ BO-ZEUS-00 för styrdokumenten. Steg 1–3 bygger på 123 (systemkartan), som fi
   - `zeus_projekt_utforande`: antal och andel per läge;
   - `zeus_manuell_tid`: per projekt och portfölj; kvitton matas in i `zeus_agartid_vecka`;
   - `zeus_automationskandidater`: över tröskeln, skapar förslag i `zeus_forbattringsforslag` (105).
+
+**Så byggdes 124, och där det avviker från förslaget ovan:**
+- **Ägarbesluten loggas i `zeus_leveranssteg_lagen`, inte i `zeus_beslutslogg`.** Beslutsloggen (093) gäller mandatregler och har egna obligatoriska fält och en egen spärr. Lägeshistoriken kan bara utökas och bär från, till, version, `beslutat_av` och motivering.
+- **Beslut kräver aktuell version.** `zeus_leveranssteg_besluta` tar emot den version ägaren läste och nekar en äldre version. Ett lägesbyte är alltid en ny version.
+- **Agenten byter aldrig läge, inte heller till blockerat.** Agenten föreslår med `zeus_leveranssteg_foresla`, och ett nytt steg börjar alltid som blockerat. Även automatiskt kräver ägarens beslut tills kapacitetsregistret blir data.
+- **Bara ägaren kvitterar.** Kvittot får `ansvarig` som utförare, och tiden förs in i `zeus_tidslogg`, alltså i `zeus_agartid_vecka`.
+- **Verifiering görs av ägaren eller agenten.** Ett manuellt steg verifieras mot sitt senaste kvitto. Ett automatiskt steg är klart först när dess uppdrag är slutfört. Ett underkänt steg öppnas igen.
+- **Uppdrag kan vänta på steg.** `agent_tasks.vantar_pa_steg` är en ny kolumn, och `zeus_uppdrag_vantar` (116) räknar nu med den. `claim_next_task_ws` är oförändrad.
+- **Återbetalningstid redovisas som kostnad per sparad ägartimme.** Det finns inget värde per ägartimme i systemet, så `zeus_automationskandidater` visar kostnad per sparad ägartimme första året. Standardtröskeln är 60 minuter i månaden när steget saknar egen tröskel.
+- **Automationsförslagen skrivs till `zeus_forbattringsforslag` (105)** med `kraver_agare` och samma signatur per steg. Ingen budget tilldelas och inget mandat ändras.
+- **Agentens verktyg `leveranssteg_foresla`** finns bara i ett kartuppdrag, efter `systemkarta_spara`. Workern sätter projektet från uppdraget, och fält utanför kontraktet tas bort.
+- **Kommandobryggan** visar stegen under systemkartan i den godkända idén: andelar, manuell tid, Zeus förslag och beroenden. Där finns knapparna Godkänn manuellt arbete, Sätt automatiskt, Blockera, Kvittera, Verifiera och Underkänn.
 
 ## Säkerhetsgrindar
 
@@ -108,6 +120,9 @@ Selftestets utfall i produktion, en skärmbild av projektvyn med andelarna, samt
   - Torrkörd i produktion med 4/4 ok och rullad tillbaka, sedan installerad med `apply_migration` som `systemkarta_123` (version 20261019071730), efter Tobias uttryckliga ja.
   - Den lagrade SQL-texten har samma sha256 som filen på main (`7401fc4b…40ac8e`). Självtestet efter installationen ger 4/4.
 - **Verifierat i drift:** inget. Ingen karta har ritats för ett riktigt projekt än.
-- **Inte påbörjat:** 124, beslut, kvittens och tidssummor.
-- **Blockerare:** datakontraktet för 124 är inte godkänt.
-- **Nästa ägarbeslut:** godkänna datakontraktet för 124.
+- **Implementerat och testat lokalt (PR:en för BO-ZEUS-01):** 124 med leveranssteg, beroenden, versionerade ägarbeslut, kvitton, verifiering, tidssummor och automationsförslag, agentens verktyg och vyn i Kommandobryggan.
+  - `zeus_selftest_leveranssteg` ger 6/6, och mutationsprov visar att testet fallerar när ägarkontrollen eller stegberoendet tas bort.
+  - Klienttestet `sites-admin/test-leveranssteg.cjs` och webbläsarresan i `tests/test_resa_ide.py` (beslut, kvittens, verifiering och avblockering) är gröna.
+- **Inte i drift:** 124 är inte installerad. Det kräver merge, torrkörning och Tobias produktionsgodkännande.
+- **Blockerare:** granskning och merge av PR:en.
+- **Nästa ägarbeslut:** granska och merga PR:en, och sedan produktionsgodkänna 124.

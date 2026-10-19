@@ -841,8 +841,14 @@ def systemkarta_block(u):
             "\n<<<UNDERLAG\n" + data + "\nUNDERLAG>>>")
 
 
-def make_systemkarta_ops(client, task_id):
-    """{"systemkarta_spara": fn}. A refusal (wrong shape) is an answer the agent can fix."""
+LEVERANSSTEG_DETALJER = ("ansvarig", "orsak", "instruktion", "verifiering", "senast", "aterkommande", "uppskattad_min",
+                         "konsekvens_blockerad", "automation_kostnad_sek", "troskel_min_manad")
+
+
+def make_systemkarta_ops(client, task_id, projekt_id=None):
+    """{"systemkarta_spara": fn, "leveranssteg_foresla": fn}. A refusal (wrong shape) is
+    an answer the agent can fix. 124: the agent proposes delivery steps for the task's own
+    project only; the database keeps every step blocked until Tobias decides."""
     def systemkarta_spara(args):
         karta = {k: args.get(k) for k in ("sammanfattning", "komponenter", "kanter") if args.get(k) is not None}
         try:
@@ -851,8 +857,29 @@ def make_systemkarta_ops(client, task_id):
             return {"success": False, "message": f"Kartan nekades: {e}"}
         return {"success": True,
                 "message": (f"Systemkartan är sparad (version {(res or {}).get('version')}, "
-                            f"{(res or {}).get('saknas')} delar saknas). Avsluta uppdraget med en kort sammanfattning.")}
-    return {"systemkarta_spara": idempotent(client, task_id, "systemkarta_spara", systemkarta_spara, per_uppdrag=True)}
+                            f"{(res or {}).get('saknas')} delar saknas). "
+                            + ("Föreslå nu projektets leveranssteg med leveranssteg_foresla, ett anrop per steg i "
+                               "den ordning de måste ske, och avsluta sedan med en kort sammanfattning."
+                               if projekt_id else "Avsluta uppdraget med en kort sammanfattning."))}
+    ops = {"systemkarta_spara": idempotent(client, task_id, "systemkarta_spara", systemkarta_spara, per_uppdrag=True)}
+    if not projekt_id:
+        return ops
+
+    def leveranssteg_foresla(args):
+        detaljer = {k: v for k, v in (args.get("detaljer") or {}).items() if k in LEVERANSSTEG_DETALJER}
+        try:
+            res = client.rpc("zeus_leveranssteg_foresla", {
+                "p_projekt": projekt_id, "p_titel": args.get("titel"), "p_lage": args.get("lage"),
+                "p_motivering": args.get("motivering"), "p_detaljer": detaljer,
+                "p_komponent": args.get("komponent"), "p_vantar_pa": args.get("vantar_pa") or None,
+            }).execute().data or {}
+        except Exception as e:
+            return {"success": False, "message": f"Steget nekades: {e}"}
+        return {"success": True, "steg_id": res.get("steg_id"),
+                "message": (f"Steget är föreslaget (id {res.get('steg_id')}). Det är blockerat tills Tobias "
+                            "beslutar läget; använd id:t i vantar_pa för steg som beror på det.")}
+    ops["leveranssteg_foresla"] = idempotent(client, task_id, "leveranssteg_foresla", leveranssteg_foresla)
+    return ops
 
 # The board does NOT write free-form goals for itself. It picks a type and
 # describes the work; the worker composes the goal with the hard lines
@@ -2848,7 +2875,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                            if BOARD_MODE_MARKER in goal and not task.get("rad_id")
                            else make_underlag_ops(client, task_id)
                            if underlag and not task.get("rad_id")
-                           else make_systemkarta_ops(client, task_id)
+                           else make_systemkarta_ops(client, task_id, karta_underlag.get("project_id"))
                            if karta_underlag and not task.get("rad_id")
                            else make_idea_ops(client, task_id)
                            if IDEA_SCOUT_MARKER in goal and task.get("schedule_id")

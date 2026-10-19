@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_leveranssteg_verifiera.args.v1.json",
+  "title": "RPC zeus_leveranssteg_verifiera(): verifiera ett steg (124)",
+  "description": "Ägaren eller agenten. Ett manuellt steg verifieras mot sitt senaste kvitto; ett automatiskt steg är klart först när dess uppdrag är slutfört. Underkänt öppnar steget igen.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_steg",
+    "p_ok",
+    "p_hur"
+  ],
+  "properties": {
+    "p_steg": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_ok": {
+      "type": "boolean"
+    },
+    "p_hur": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 300
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_manuell_tid.row.v1.json",
+  "title": "Vy zeus_manuell_tid: manuell tid per projekt och portfölj (124)",
+  "description": "Bara ägaren. En rad per projekt med manuellt godkända steg och en portföljrad (project_id null). Återkommande minuter per månad räknas på faktisk tid i kvitton när de finns, annars på uppskattad tid.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "project_id",
+    "manuella_steg",
+    "aterkommande_min_manad",
+    "faktisk_min_30d",
+    "faktisk_min_totalt"
+  ],
+  "properties": {
+    "project_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "manuella_steg": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "aterkommande_min_manad": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "engang_uppskattad_min": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "faktisk_min_30d": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "faktisk_min_totalt": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    }
+  }
+}

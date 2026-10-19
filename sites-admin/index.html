@@ -273,6 +273,13 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
 #view-ideas .sk-chip.sk-delvis{background:#fff6e0;color:#7a4f0f}
 #view-ideas .sk-chip.sk-saknas{background:#fdecec;color:#8a1c12}
 #view-ideas .sk-lista{padding-left:18px;line-height:1.5}
+#view-ideas .leveranssteg{margin-top:14px;border-top:1px solid #e5e7eb;padding-top:10px}
+#view-ideas .lev-lista{padding-left:20px;line-height:1.5}
+#view-ideas .lev-lista>li{margin-bottom:10px}
+#view-ideas .lev-knappar button{margin:4px 6px 0 0}
+#view-ideas .sk-chip.lev-automatiskt{background:#e8f5ec;color:#1e5e3a}
+#view-ideas .sk-chip.lev-manuellt_godkant{background:#fff6e0;color:#7a4f0f}
+#view-ideas .sk-chip.lev-blockerat{background:#fdecec;color:#8a1c12}
 </style>
 </head>
 <body>
@@ -2063,7 +2070,7 @@ function ideaCard(row){
   out+='<fieldset class="ux-steg-falt"><legend><span class="ux-nr">2</span> Mandat och acceptanskriterier</legend><fieldset class="ux-mandat"><legend>Zeus får</legend>'+Object.entries(IDEA_MANDAT).map(([k,l])=>'<label><input type="checkbox" data-idea-mandat="'+k+'"> '+l+'</label>').join('')+'</fieldset><label>Acceptanskriterier (3–5, ett per rad)<textarea data-idea-kriterier rows="4" maxlength="1600" required placeholder="Ett mätbart kriterium per rad, till exempel: Köpknappen leder till Stripe"></textarea></label><label>Designreferens (valfri https-länk)<input data-idea-designref type="url" maxlength="2000" placeholder="https://"></label><label>Kommentar (valfritt)<textarea data-idea-comment maxlength="2000" rows="2"></textarea></label><p class="muted">Kriterierna och referensen låses i mandatet före bygget. Granskaren prövar varje kriterium och underkänner bygget om något inte är uppfyllt.</p></fieldset>';
   out+='<fieldset class="ux-steg-falt"><legend><span class="ux-nr">3</span> Sammanfattning</legend><ul class="ux-summering" data-idea-summary></ul><p class="muted">Efter godkännandet skapar Zeus projektet, ritar systemkartan och startar bygget inom budget och mandat. Mandatet ändras aldrig i efterhand; mer pengar eller nya handlingar kräver ett nytt godkännande.</p><p data-idea-field-error role="alert"></p><div class="row idea-action-row"><button class="primary" data-idea-action="approve"'+(!decision?' disabled':disabled)+'>Godkänn version '+esc(row.board_version??'–')+'</button><button data-idea-action="research-open"'+(!decision||max===null||row.ronder>=max?' disabled':disabled)+'>Mer research</button><button data-idea-action="reject"'+disabled+'>Avslå</button></div><div data-idea-research hidden><label>Vad ska utredas?<textarea data-idea-question minlength="10" maxlength="1000" rows="3"></textarea></label><button data-idea-action="research"'+(!decision||max===null||row.ronder>=max?' disabled':disabled)+'>Starta ny analysrond</button></div></fieldset></section>';
  }
- if(row.status==='godkand')out+='<section class="idea-decision-form"><h3>Godkänd</h3><p>Bygge: '+thinMoney(row.budget_bygge_sek)+' · Verktyg: '+thinMoney(row.budget_verktyg_sek)+' · Annonser: '+thinMoney(row.budget_annonser_sek)+' · Utskick: '+thinMoney(row.budget_utskick_sek)+'</p><p>Zeus får: '+esc((row.mandat||[]).map(x=>IDEA_MANDAT[x]).join(', ')||'–')+'</p>'+(Array.isArray(row.acceptanskriterier)&&row.acceptanskriterier.length?'<h4>Låsta acceptanskriterier</h4><ol class="idea-criteria">'+row.acceptanskriterier.map(k=>'<li>'+esc(k)+'</li>').join('')+'</ol>':'<p class="muted">Inga låsta acceptanskriterier (godkänd före 118).</p>')+(ideaSafeUrl(row.designreferens||'')?'<p>Designreferens: <a href="'+esc(ideaSafeUrl(row.designreferens))+'" target="_blank" rel="noopener noreferrer">'+esc(row.designreferens)+'</a></p>':'')+(row.project_id?'<a href="#projects">Till projektet</a><section class="systemkarta"><h4>Systemkarta</h4><div data-systemkarta="'+esc(row.project_id)+'"><p class="muted">Hämtar systemkartan…</p></div></section>':'')+'</section>';
+ if(row.status==='godkand')out+='<section class="idea-decision-form"><h3>Godkänd</h3><p>Bygge: '+thinMoney(row.budget_bygge_sek)+' · Verktyg: '+thinMoney(row.budget_verktyg_sek)+' · Annonser: '+thinMoney(row.budget_annonser_sek)+' · Utskick: '+thinMoney(row.budget_utskick_sek)+'</p><p>Zeus får: '+esc((row.mandat||[]).map(x=>IDEA_MANDAT[x]).join(', ')||'–')+'</p>'+(Array.isArray(row.acceptanskriterier)&&row.acceptanskriterier.length?'<h4>Låsta acceptanskriterier</h4><ol class="idea-criteria">'+row.acceptanskriterier.map(k=>'<li>'+esc(k)+'</li>').join('')+'</ol>':'<p class="muted">Inga låsta acceptanskriterier (godkänd före 118).</p>')+(ideaSafeUrl(row.designreferens||'')?'<p>Designreferens: <a href="'+esc(ideaSafeUrl(row.designreferens))+'" target="_blank" rel="noopener noreferrer">'+esc(row.designreferens)+'</a></p>':'')+(row.project_id?'<a href="#projects">Till projektet</a><section class="systemkarta"><h4>Systemkarta</h4><div data-systemkarta="'+esc(row.project_id)+'"><p class="muted">Hämtar systemkartan…</p></div></section><section class="leveranssteg"><h4>Leveranssteg</h4><div data-leveranssteg="'+esc(row.project_id)+'"><p class="muted">Hämtar leveransstegen…</p></div></section>':'')+'</section>';
  if(row.status==='avslagen')out+='<section class="idea-owner-panel"><h3>Avslagen</h3><p>Du kan återuppta idén eller radera den permanent. Radering tar bort idén, Styrelsens utlåtanden och det uppladdade underlaget; kostnaderna för analysen finns kvar.</p><div class="row idea-action-row"><button data-idea-action="reopen"'+disabled+'>Återuppta</button><button class="idea-danger" data-idea-action="delete"'+disabled+'>Radera permanent</button></div></section>';
  out+='<details class="idea-full-verdicts ux-fordjupning"><summary>Läs hela bedömningen</summary><div class="idea-verdicts"><section><h3>Domaren'+(row.domare_kod?' · rekommendation: '+esc(UX_KOD[row.domare_kod]||row.domare_kod):'')+'</h3><div class="idea-text">'+(row.domare_utlatande?esc(row.domare_utlatande):'Inget utlåtande från Domaren ännu.')+'</div></section><section class="idea-board"><h3>Styrelsen</h3><div class="idea-text">'+(row.board_utlatande?esc(row.board_utlatande):esc(boardMissing))+'</div></section></div></details>';
  out+='<details class="idea-context ux-fordjupning"><summary>Idékort och källor</summary>'+(row.kalla==='github'?'<p>Repo: '+(ideaSafeUrl(row.kort.github?.repo)?'<a href="'+esc(ideaSafeUrl(row.kort.github.repo))+'" target="_blank" rel="noopener noreferrer">'+esc(row.kort.github.repo)+'</a>':'–')+' · Licens: '+esc(row.kort.github?.licens||'–')+' · Trend: '+esc(row.kort.github?.trend||'–')+'</p>':'')+'<div class="idea-facts">'+[['problem','Problem'],['malgrupp','Målgrupp'],['intaktsmodell','Intäktsmodell'],['efterfragan','Belagd efterfrågan'],['konkurrenter','Konkurrenter'],['kostnad','Kostnad'],['risker','Risker'],['stoppvillkor','Stoppvillkor']].map(([k,l])=>'<div><h4>'+l+'</h4>'+(k==='efterfragan'?demand:esc(row.kort[k]||'–'))+'</div>').join('')+'</div></details></div>';
@@ -2093,6 +2100,7 @@ function renderIdeas(force=false){
  if(verdictOpen)$('ideaDetail').querySelector('.idea-full-verdicts').open=true;
  if(contextOpen)$('ideaDetail').querySelector('.idea-context').open=true;
  if(selected?.status==='godkand'&&selected.project_id&&typeof loadSystemkarta==='function')loadSystemkarta(selected.project_id);
+ if(selected?.status==='godkand'&&selected.project_id&&typeof loadLeveranssteg==='function')loadLeveranssteg(selected.project_id);
 }
 async function loadIdeas(manual=false,force=false){
  if(!manual&&!force&&Date.now()-ideaLastRead<30000)return ideaReady;
@@ -3634,7 +3642,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-19-claude-ux-etapp3";
+const SITE_BUILD = "2026-10-19-claude-leveranssteg";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -3780,6 +3788,101 @@ document.addEventListener('click',async e=>{
   $('ideaMessage').textContent='Zeus ritar om systemkartan. Den visas här när den är klar.';
  }catch{$('ideaMessage').textContent='Svaret kunde inte bekräftas. Uppdatera innan ett nytt försök.';}
  finally{systemkartaBusy=false;await loadSystemkarta(args.p_projekt);}
+});
+// 124: leveranssteg med utförandeläge (BO-ZEUS-01, Tobias 2026-10-19). Zeus föreslår
+// läge per steg; bara ägaren beslutar, kvitterar manuellt arbete och kan verifiera.
+// Projektet visas aldrig som självständigt så länge ett steg är manuellt eller blockerat.
+const LEVERANSSTEG_SCHEMAS={"row":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_leveranssteg_status.row.v1.json","title":"Vy zeus_leveranssteg_status: leveranssteg per projekt (124)","description":"Bara ägaren (security_invoker och RLS). Ett steg per rad med läge och version, Zeus förslag, instruktion, beroenden (redo när alla är klara) och senaste kvitto. Läget byts bara med zeus_leveranssteg_besluta.","type":"object","additionalProperties":true,"required":["steg_id","project_id","titel","lage","lage_version","status","redo","vantar_pa"],"properties":{"steg_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"projekt":{"type":"string"},"komponent_id":{"type":["string","null"]},"titel":{"type":"string","minLength":3,"maxLength":120},"lage":{"enum":["automatiskt","manuellt_godkant","blockerat"]},"lage_version":{"type":"integer","minimum":1},"status":{"enum":["oppen","kvitterad","klar"]},"foreslaget_lage":{"enum":["automatiskt","manuellt_godkant","blockerat",null]},"forslag_motivering":{"type":["string","null"]},"ansvarig":{"type":["string","null"]},"orsak":{"type":["string","null"]},"instruktion":{"type":"array","items":{"type":"string"}},"verifiering":{"type":["string","null"]},"senast":{"type":["string","null"]},"aterkommande":{"enum":["engang","dagligen","veckovis","manadsvis","kvartalsvis"]},"uppskattad_min":{"type":["integer","null"]},"konsekvens_blockerad":{"type":["string","null"]},"automation_kostnad_sek":{"type":["number","string","null"]},"troskel_min_manad":{"type":["integer","null"]},"uppdrag_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"redo":{"type":"boolean"},"vantar_pa":{"type":"array","items":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}},"senaste_faktisk_min":{"type":["integer","null"]},"senast_kvitterad":{"type":["string","null"]},"senast_verifierad_ok":{"type":["boolean","null"]},"created_at":{"type":"string"},"uppdaterad_at":{"type":"string"}}},"utforande":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projekt_utforande.row.v1.json","title":"Vy zeus_projekt_utforande: utförandelägen per projekt (124)","description":"Bara ägaren. Antal och andel steg per läge. sjalvstandig är sann bara när varje steg är automatiskt; ett projekt med manuella eller blockerade steg visas aldrig som självständigt.","type":"object","additionalProperties":true,"required":["project_id","steg","automatiskt","manuellt_godkant","blockerat","sjalvstandig"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"steg":{"type":"integer","minimum":1},"automatiskt":{"type":"integer","minimum":0},"manuellt_godkant":{"type":"integer","minimum":0},"blockerat":{"type":"integer","minimum":0},"andel_automatiskt":{"type":["number","string"]},"andel_manuellt":{"type":["number","string"]},"andel_blockerat":{"type":["number","string"]},"sjalvstandig":{"type":"boolean"}}},"tid":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_manuell_tid.row.v1.json","title":"Vy zeus_manuell_tid: manuell tid per projekt och portfölj (124)","description":"Bara ägaren. En rad per projekt med manuellt godkända steg och en portföljrad (project_id null). Återkommande minuter per månad räknas på faktisk tid i kvitton när de finns, annars på uppskattad tid.","type":"object","additionalProperties":true,"required":["project_id","manuella_steg","aterkommande_min_manad","faktisk_min_30d","faktisk_min_totalt"],"properties":{"project_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"manuella_steg":{"type":"integer","minimum":0},"aterkommande_min_manad":{"type":["number","string"]},"engang_uppskattad_min":{"type":["integer","string"]},"faktisk_min_30d":{"type":["integer","string"]},"faktisk_min_totalt":{"type":["integer","string"]}}},"besluta.args":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_leveranssteg_besluta.args.v1.json","title":"RPC zeus_leveranssteg_besluta(): ägarens beslut om ett stegs utförandeläge (124)","description":"Bara ägaren. Byter läge med motivering mot den version ägaren läste; en äldre version nekas. manuellt_godkant kräver ansvarig, instruktion, uppskattad tid och verifieringsmetod (här eller sedan förslaget). Beslutet sparas i lägeshistoriken; inget raderas.","type":"object","additionalProperties":false,"required":["p_steg","p_lage","p_motivering","p_version"],"properties":{"p_steg":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_lage":{"enum":["automatiskt","manuellt_godkant","blockerat"]},"p_motivering":{"type":"string","minLength":10,"maxLength":1000},"p_version":{"type":"integer","minimum":1},"p_detaljer":{"type":"object","additionalProperties":false,"description":"Fält som sätts eller ändras i samma beslut. Tomma värden lämnar fältet orört.","properties":{"ansvarig":{"type":"string","maxLength":80},"orsak":{"type":"string","maxLength":500},"instruktion":{"type":"array","maxItems":20,"items":{"type":"string","minLength":3,"maxLength":300}},"verifiering":{"type":"string","maxLength":300},"senast":{"type":"string","pattern":"^\\d{4}-\\d{2}-\\d{2}$"},"aterkommande":{"enum":["engang","dagligen","veckovis","manadsvis","kvartalsvis"]},"uppskattad_min":{"type":"integer","minimum":1,"maximum":1440},"konsekvens_blockerad":{"type":"string","maxLength":300},"automation_kostnad_sek":{"type":"number","minimum":0},"troskel_min_manad":{"type":"integer","minimum":1,"maximum":10000}}}}},"besluta.response":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_leveranssteg_besluta.response.v1.json","title":"RPC zeus_leveranssteg_besluta(): svar","description":"Det nya läget och dess version.","type":"object","additionalProperties":false,"required":["steg_id","lage","lage_version"],"properties":{"steg_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"lage":{"enum":["automatiskt","manuellt_godkant","blockerat"]},"lage_version":{"type":"integer","minimum":2}}},"kvittera.args":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_leveranssteg_kvittera.args.v1.json","title":"RPC zeus_leveranssteg_kvittera(): ägaren kvitterar ett manuellt steg (124)","description":"Bara ägaren och bara ett manuellt godkänt, öppet steg vars beroenden är klara. Tiden förs in i ägartiden (zeus_tidslogg). Steget blir klart först när det verifieras.","type":"object","additionalProperties":false,"required":["p_steg","p_faktisk_min","p_resultat"],"properties":{"p_steg":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_faktisk_min":{"type":"integer","minimum":1,"maximum":1440},"p_resultat":{"type":"string","minLength":3,"maxLength":1000},"p_bevis":{"type":["string","null"],"maxLength":500}}},"kvittera.response":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_leveranssteg_kvittera.response.v1.json","title":"RPC zeus_leveranssteg_kvittera(): svar","description":"Kvittot; steget väntar på verifiering.","type":"object","additionalProperties":false,"required":["steg_id","kvitto_id","status"],"properties":{"steg_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"kvitto_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"const":"kvitterad"}}},"verifiera.args":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_leveranssteg_verifiera.args.v1.json","title":"RPC zeus_leveranssteg_verifiera(): verifiera ett steg (124)","description":"Ägaren eller agenten. Ett manuellt steg verifieras mot sitt senaste kvitto; ett automatiskt steg är klart först när dess uppdrag är slutfört. Underkänt öppnar steget igen.","type":"object","additionalProperties":false,"required":["p_steg","p_ok","p_hur"],"properties":{"p_steg":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_ok":{"type":"boolean"},"p_hur":{"type":"string","minLength":3,"maxLength":300}}},"verifiera.response":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_leveranssteg_verifiera.response.v1.json","title":"RPC zeus_leveranssteg_verifiera(): svar","description":"Stegets status och de steg som nu kan utföras.","type":"object","additionalProperties":false,"required":["steg_id","status","avblockerade"],"properties":{"steg_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"enum":["klar","oppen"]},"avblockerade":{"type":"array","items":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}}}};
+const LEVERANSSTEG_LAGE={automatiskt:'Automatiskt',manuellt_godkant:'Manuellt godkänt',blockerat:'Blockerat'};
+const LEVERANSSTEG_STATUS={oppen:'Öppet',kvitterad:'Kvitterat, väntar på verifiering',klar:'Klart'};
+const LEVERANSSTEG_ATER={engang:'en gång',dagligen:'dagligen',veckovis:'varje vecka',manadsvis:'varje månad',kvartalsvis:'varje kvartal'};
+let leveransstegBusy=false,leveransstegGeneration=0;
+// Ren funktion (testas i test-leveranssteg.cjs): andelar ur stegen när vyn saknas.
+function leveransstegAndelar(steg,utf){
+ const n={automatiskt:0,manuellt_godkant:0,blockerat:0};
+ for(const s of steg)if(Object.hasOwn(n,s.lage))n[s.lage]++;
+ const total=steg.length;
+ return {...n,total,sjalvstandig:total>0&&n.automatiskt===total&&utf?.sjalvstandig!==false};
+}
+function leveransstegKnappar(s){
+ if(s.status==='klar')return '';
+ const b=(attr,text)=>'<button type="button" '+attr+(leveransstegBusy?' disabled':'')+'>'+esc(text)+'</button>';
+ const ut=[];
+ if(s.status==='kvitterad'){
+  ut.push(b('data-lev-verifiera="'+esc(s.steg_id)+'" data-ok="1"','Verifiera'),b('data-lev-verifiera="'+esc(s.steg_id)+'" data-ok="0"','Underkänn'));
+  return '<p class="lev-knappar">'+ut.join('')+'</p>';
+ }
+ if(s.lage==='manuellt_godkant'&&s.redo)ut.push(b('data-lev-kvittera="'+esc(s.steg_id)+'"','Kvittera utfört'));
+ for(const l of ['manuellt_godkant','automatiskt','blockerat'])if(l!==s.lage)
+  ut.push(b('data-lev-besluta="'+esc(s.steg_id)+'" data-lage="'+l+'" data-version="'+esc(s.lage_version)+'"',l==='manuellt_godkant'?'Godkänn manuellt arbete':l==='automatiskt'?'Sätt automatiskt':'Blockera'));
+ return '<p class="lev-knappar">'+ut.join('')+'</p>';
+}
+function leveransstegHtml(steg,utf,tid){
+ if(!Array.isArray(steg))return '<p class="muted">Leveransstegen kunde inte hämtas. Migration 124 kan saknas i drift.</p>';
+ if(!steg.length)return '<p class="muted">Inga leveranssteg ännu. Zeus föreslår steg när projektet planeras.</p>';
+ const A=leveransstegAndelar(steg,utf),titel=Object.fromEntries(steg.map(s=>[s.steg_id,s.titel]));
+ let out='<p class="sk-summa" aria-label="Utförandelägen"><span class="sk-chip sk-auto">'+A.automatiskt+' av '+A.total+' automatiskt</span><span class="sk-chip sk-manuellt">'+A.manuellt_godkant+' manuellt godkänt</span><span class="sk-chip sk-blockerat">'+A.blockerat+' blockerat</span></p>'
+  +'<p class="muted">'+(A.sjalvstandig?'Alla steg är automatiska.':'Projektet är inte självständigt så länge något steg är manuellt eller blockerat.')+' Zeus föreslår; bara du byter läge.</p>';
+ if(tid)out+='<p>Manuellt arbete: '+esc(Number(tid.aterkommande_min_manad||0).toLocaleString('sv-SE'))+' min i månaden återkommande · '+esc(tid.faktisk_min_30d||0)+' min kvitterat senaste 30 dagarna.</p>';
+ out+='<ol class="lev-lista">'+steg.map(s=>{
+  const vantar=(s.vantar_pa||[]).map(id=>titel[id]||'ett annat steg');
+  return '<li data-lev-steg="'+esc(s.steg_id)+'" data-lev-lage="'+esc(s.lage)+'"><strong>'+esc(s.titel)+'</strong> <span class="sk-chip lev-'+esc(s.lage)+'">'+esc(LEVERANSSTEG_LAGE[s.lage]||s.lage)+'</span> <span class="muted">'+esc(LEVERANSSTEG_STATUS[s.status]||s.status)+' · version '+esc(s.lage_version)+'</span>'
+   +(s.foreslaget_lage&&s.foreslaget_lage!==s.lage?'<br><span class="muted">Zeus föreslår: '+esc(LEVERANSSTEG_LAGE[s.foreslaget_lage])+(s.forslag_motivering?' – '+esc(s.forslag_motivering):'')+'</span>':'')
+   +(s.lage==='blockerat'&&s.konsekvens_blockerad?'<br><span class="muted">Om det förblir blockerat: '+esc(s.konsekvens_blockerad)+'</span>':'')
+   +(vantar.length&&!s.redo?'<br><span class="muted">Väntar på: '+esc(vantar.join(', '))+'</span>':'')
+   +(s.instruktion?.length?'<details><summary>Instruktion'+(s.uppskattad_min?' · cirka '+esc(s.uppskattad_min)+' min '+esc(LEVERANSSTEG_ATER[s.aterkommande]||''):'')+'</summary><ol>'+s.instruktion.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>'+(s.verifiering?'<p class="muted">Verifieras: '+esc(s.verifiering)+'</p>':'')+'</details>':'')
+   +leveransstegKnappar(s)+'</li>';
+ }).join('')+'</ol>';
+ return out;
+}
+async function loadLeveranssteg(projectId){
+ const host=document.querySelector('[data-leveranssteg="'+CSS.escape(projectId)+'"]');if(!host)return;
+ const generation=++leveransstegGeneration;
+ try{
+  const [s,u,t]=await Promise.all([
+   sb.from('zeus_leveranssteg_status').select('*').eq('project_id',projectId).order('created_at',{ascending:true}),
+   sb.from('zeus_projekt_utforande').select('*').eq('project_id',projectId).limit(1),
+   sb.from('zeus_manuell_tid').select('*').eq('project_id',projectId).limit(1)]);
+  if(generation!==leveransstegGeneration)return;
+  if(s.error||!Array.isArray(s.data)||s.data.some(x=>!schemaCheck(LEVERANSSTEG_SCHEMAS.row,x)))throw Error('unavailable');
+  const utf=!u.error&&Array.isArray(u.data)&&u.data[0]&&schemaCheck(LEVERANSSTEG_SCHEMAS.utforande,u.data[0])?u.data[0]:null;
+  const tid=!t.error&&Array.isArray(t.data)&&t.data[0]&&schemaCheck(LEVERANSSTEG_SCHEMAS.tid,t.data[0])?t.data[0]:null;
+  host.innerHTML=leveransstegHtml(s.data,utf,tid);
+ }catch{if(generation===leveransstegGeneration)host.innerHTML=leveransstegHtml(null);}
+}
+async function leveransstegAnrop(fn,args,schemaKey,check,projectId,ok){
+ if(!schemaCheck(LEVERANSSTEG_SCHEMAS[schemaKey+'.args'],args)){$('ideaMessage').textContent='Uppgifterna är inte giltiga. Inget sparades.';return;}
+ leveransstegBusy=true;
+ try{
+  const r=await sb.rpc(fn,args);
+  if(r.error){$('ideaMessage').textContent=String(r.error.message||'Det gick inte.').replace(/^.*zeus_spärr:\s*/,'').slice(0,300);return;}
+  if(!schemaCheck(LEVERANSSTEG_SCHEMAS[schemaKey+'.response'],r.data)||!check(r.data))throw Error('unconfirmed');
+  $('ideaMessage').textContent=ok(r.data);
+ }catch{$('ideaMessage').textContent='Svaret kunde inte bekräftas. Uppdatera innan ett nytt försök.';}
+ finally{leveransstegBusy=false;await loadLeveranssteg(projectId);}
+}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-lev-besluta],[data-lev-kvittera],[data-lev-verifiera]');if(!b||leveransstegBusy)return;
+ const projectId=b.closest('[data-leveranssteg]')?.dataset.leveranssteg;if(!projectId)return;
+ if(b.dataset.levBesluta){
+  const lage=b.dataset.lage,namn=LEVERANSSTEG_LAGE[lage];
+  const motivering=(prompt('Byt läge till "'+namn+'".\nVarför? (10–1000 tecken)'+(lage==='manuellt_godkant'?'\nManuellt arbete kräver att Zeus förslag har ansvarig, instruktion, tid och verifiering.':''))||'').trim();
+  if(!motivering)return;
+  const args={p_steg:b.dataset.levBesluta,p_lage:lage,p_motivering:motivering,p_version:Number(b.dataset.version)};
+  return leveransstegAnrop('zeus_leveranssteg_besluta',args,'besluta',d=>d.steg_id===args.p_steg&&d.lage===lage&&d.lage_version===args.p_version+1,projectId,d=>'Steget är nu '+namn.toLocaleLowerCase('sv-SE')+' (version '+d.lage_version+').');
+ }
+ if(b.dataset.levKvittera){
+  const min=Number((prompt('Hur många minuter tog det? (1–1440)')||'').trim());
+  if(!Number.isInteger(min))return;
+  const resultat=(prompt('Vad blev resultatet? (3–1000 tecken)')||'').trim();if(!resultat)return;
+  const bevis=(prompt('Bevis, till exempel en länk eller ett id (valfritt)')||'').trim();
+  const args={p_steg:b.dataset.levKvittera,p_faktisk_min:min,p_resultat:resultat,p_bevis:bevis||null};
+  return leveransstegAnrop('zeus_leveranssteg_kvittera',args,'kvittera',d=>d.steg_id===args.p_steg,projectId,()=>'Kvitterat. Tiden räknas som ägartid; steget blir klart när det verifieras.');
+ }
+ const ok=b.dataset.ok==='1',hur=(prompt(ok?'Hur verifierade du att steget är utfört? (3–300 tecken)':'Varför underkänns det? (3–300 tecken)')||'').trim();
+ if(!hur)return;
+ const args={p_steg:b.dataset.levVerifiera,p_ok:ok,p_hur:hur};
+ return leveransstegAnrop('zeus_leveranssteg_verifiera',args,'verifiera',d=>d.steg_id===args.p_steg&&d.status===(ok?'klar':'oppen'),projectId,d=>ok?'Steget är klart'+(d.avblockerade.length?'; '+d.avblockerade.length+' steg kan nu utföras.':'.'):'Underkänt. Steget är öppet igen.');
 });
 </script>
 </body>

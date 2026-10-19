@@ -132,7 +132,7 @@ class Outreach(unittest.TestCase):
                   "utskick_skicka"):
             self.assertIn(n, names)
         src = Path(agent.__file__).read_text(encoding="utf-8")
-        self.assertIn('name.startswith("board_") or name in ("idea_submit", "idea_incomplete", "systemkarta_spara") or name.startswith(("utskick_", "projekt_"))', src)
+        self.assertIn('name.startswith("board_") or name in ("idea_submit", "idea_incomplete", "systemkarta_spara", "leveranssteg_foresla") or name.startswith(("utskick_", "projekt_"))', src)
         self.assertEqual(set(worker.make_utskick_ops(FakeDB(), "t1")), {n for n in names if n.startswith("utskick_")})
 
     def test_only_the_scheduled_outreach_task_gets_the_tools(self):
