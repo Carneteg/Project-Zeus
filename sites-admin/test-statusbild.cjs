@@ -46,4 +46,17 @@ assert(!out.includes('Inga aktuella blockerare'));
 t=setup({thinData:{zeus_felko:ok,zeus_projekt_drift:ok,zeus_selftest_logg:{rows:[tests.rows[0]],error:false},zeus_uppdrag_blockerade:{rows:[],error:true}}});
 t.run('renderBlockers()');out=t.node('blockerBody').innerHTML;
 assert(out.includes('väntande uppdrag'));assert(!out.includes('Inga aktuella blockerare'));
+// Den riktiga rowScope och frågan: projektuppdrag (arbetsytan projekt, 081) räknas, andra arbetsytor inte.
+const ui=fs.readFileSync(__dirname+'/src/js/02-thin-ui.js','utf8');
+const rs={};vm.createContext(rs);
+vm.runInContext(ui.match(/const BLOCKERADE_ARBETSYTOR=[^\n]*\n/)[0]+ui.match(/function rowScope\([^\n]*\n/)[0]+'this.rowScope=rowScope;',rs);
+assert(rs.rowScope('zeus_uppdrag_blockerade',{arbetsyta:'projekt'}));
+assert(rs.rowScope('zeus_uppdrag_blockerade',{arbetsyta:'zeus'}));
+assert(!rs.rowScope('zeus_uppdrag_blockerade',{arbetsyta:'annan'}));
+assert(!rs.rowScope('zeus_felko',{arbetsyta:'projekt'}));
+assert(ui.includes("if(table==='zeus_uppdrag_blockerade')q=q.in('arbetsyta',BLOCKERADE_ARBETSYTOR)"));
+t=setup({rowScope:rs.rowScope,thinData:{zeus_felko:ok,zeus_projekt_drift:ok,zeus_selftest_logg:{rows:[tests.rows[0]],error:false},
+ zeus_uppdrag_blockerade:{rows:[{arbetsyta:'projekt',orsak:repo},{arbetsyta:'zeus',orsak:repo},{arbetsyta:'annan',orsak:repo}],error:false}}});
+t.run('renderBlockers()');out=t.node('blockerBody').innerHTML;
+assert(out.includes('2 uppdrag kan inte starta: Ingen aktiv worker har zeus-produkter utcheckat'),out);
 console.log('PASS queued tasks no worker can take are shown with the reason; an unread view is unknown');

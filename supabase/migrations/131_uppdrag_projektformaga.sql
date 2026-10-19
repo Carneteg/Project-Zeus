@@ -112,6 +112,8 @@ returns table (test text, ok boolean, detalj text)
 language plpgsql security definer set search_path = public as $$
 declare
   v_ws uuid := (select id from zeus_workspaces where slug = 'zeus');
+  -- Projektuppdrag ligger i arbetsytan projekt (081), som i drift.
+  v_ws_projekt uuid := (select id from zeus_workspaces where slug = 'projekt');
   med uuid; utan uuid; v_projekt uuid; t_projekt uuid; t_text uuid;
   m1 text; m2 text; m3 text;
 begin
@@ -124,7 +126,7 @@ begin
     insert into board_projects (name, thesis, status) values ('selftest-131', 'selftest', 'aktiv') returning id into v_projekt;
     perform set_config('zeus.projekt_fn', '1', true);
     insert into agent_tasks (goal, workspace_id, projekt_id, projekt_typ, status)
-    values ('[PROJEKT] selftest 131', v_ws, v_projekt, 'bygg', 'pending') returning id into t_projekt;
+    values ('[PROJEKT] selftest 131', v_ws_projekt, v_projekt, 'bygg', 'pending') returning id into t_projekt;
     perform set_config('zeus.projekt_fn', '', true);
     insert into agent_tasks (goal, workspace_id, status) values ('[TEXTLÄGE] selftest 131', v_ws, 'pending') returning id into t_text;
 
@@ -144,8 +146,10 @@ begin
     -- 2. Utan aktiv worker med förmågan syns projektuppdraget som blockerat, med orsak; textuppdraget syns inte.
     update agent_workers set enabled = false where enabled and id not in (med, utan);
     update agent_workers set enabled = true where id = utan;
-    if not exists (select 1 from zeus_uppdrag_blockerade where id = t_projekt and kravd_formaga = 'projekt'
-                   and orsak like '%ZEUS_PRODUKTER_REPO%') then
+    if v_ws_projekt is null then
+      m2 := 'arbetsytan projekt (081) saknas';
+    elsif not exists (select 1 from zeus_uppdrag_blockerade where id = t_projekt and kravd_formaga = 'projekt'
+                   and arbetsyta = 'projekt' and orsak like '%ZEUS_PRODUKTER_REPO%') then
       m2 := 'projektuppdraget syns inte som blockerat';
     elsif exists (select 1 from zeus_uppdrag_blockerade where id = t_text) then
       m2 := 'ett textuppdrag syns som blockerat';
@@ -171,7 +175,7 @@ begin
 
   test := 'projektuppdrag kräver zeus-produkter hos workern; byggen och textuppdrag gör det inte';
   ok := m1 is null; detalj := coalesce(m1, 'ok'); return next;
-  test := 'ett projektuppdrag som ingen aktiv worker kan ta syns som blockerat med orsak';
+  test := 'ett projektuppdrag i arbetsytan projekt som ingen aktiv worker kan ta syns som blockerat med orsak';
   ok := m2 is null; detalj := coalesce(m2, 'ok'); return next;
   test := 'blockeringen försvinner när en aktiv worker har förmågan; bara ägaren läser vyn';
   ok := m3 is null; detalj := coalesce(m3, 'ok'); return next;
