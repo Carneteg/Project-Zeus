@@ -584,3 +584,16 @@ Codex beställde rättelsen. PR:en är separat, från main `b219dad`, och ändra
 - **Övriga tester:** alla självtester är gröna, bland annat leveranssteg 8/8 och rättigheter 72/72, och Python ger 487 OK.
 - `STATUS.json` listar 125 under `ej_i_drift`. Ingen produktionsinstallation har gjorts.
 
+### 2026-10-19, Claude — BO-ZEUS-02 punkt 4: tak per idé och rond (128, inte i drift)
+
+Tobias beslut: "tak 25", och "men jag vill ha möjligheten att kunna öka budgeten". Arbetet ligger på en egen gren från main `e1bc32a`.
+- **Inställningen** `rad.tak_per_ide_sek` är 25 kr, mellan 0 och 500. Den ligger under Inställningar → Projekt, i registret som byggd.
+- **`zeus_ide_tak`:** ägarens eget tak per idé, med motivering. Tabellen tar bara nya rader, och den senaste gäller. `zeus_ide_satt_tak` kräver `is_admin()`.
+- **`zeus_vaxel_ide_tak_guard`:** en ny trigger på `zeus_vaxel_log`, bredvid `zeus_vaxel_reserve_guard`. Den nekar en reservation när rondens kostnad plus anropet går över taket. Alla uppdrag med rondens `rad_id` räknas.
+- **Vyn `zeus_ide_kostnad`** och kortet "Analysens kostnad" visar kostnad mot tak och ett formulär för att ändra taket. Versionen är `2026-10-19-claude-tak-per-ide`.
+- **Tester:**
+  - Självtest 5/5. Utan triggern fallerar test 2 och 3.
+  - Alla övriga självtester är gröna.
+  - Python ger 487 OK och 1 överhoppat.
+  - Alla klienttester, med det nya `test-idekostnad.cjs` i CI, och 9 webbläsarresor är gröna.
+

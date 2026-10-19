@@ -283,6 +283,7 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
 #view-ideas .sk-chip.lev-automatiskt{background:#e8f5ec;color:#1e5e3a}
 #view-ideas .sk-chip.lev-manuellt_godkant{background:#fff6e0;color:#7a4f0f}
 #view-ideas .sk-chip.lev-blockerat{background:#fdecec;color:#8a1c12}
+#view-ideas .ide-kostnad-matare{height:8px;background:#e3e8ef;border-radius:999px;overflow:hidden;margin:6px 0 10px}#view-ideas .ide-kostnad-matare span{display:block;height:100%;background:#2f5bea}#view-ideas [data-ide-kostnad-nadd="1"]+.ide-kostnad-matare span{background:#c2581b}#view-ideas .ide-kostnad-varning{margin:4px 0 10px;padding:8px 12px;border-left:4px solid #c2581b;background:#fff4ec;color:#7a3a0f;font-size:14px}
 </style>
 </head>
 <body>
@@ -779,7 +780,7 @@ button:focus-visible,a:focus-visible,[role=tab]:focus-visible,input:focus-visibl
 
 <div id="toast" class="toast hidden"></div>
 
-<template id="project-settings-contract"><span data-setting="projekt.uppdrag_budget_sek"></span><span data-setting="projekt.uppdrag_per_dygn"></span><span data-setting="projekt.marknad_per_vecka"></span><span data-setting="projekt.repo"></span><span data-setting="projekt.vercel_team"></span><span data-setting="projekt.doman"></span><span data-setting="granskning.bygge"></span><span data-setting="granskning.projekt"></span><span data-setting="granskning.annan_leverantor"></span><span data-setting="bygge.max_rattningar"></span><span data-setting="projekt.max_underkanda"></span><span data-setting="stripe.livelage"></span><span data-setting="godkannande.vanta_s"></span><span data-setting="godkannande.giltig_timmar"></span><span data-setting="komponent.per_vecka"></span><span data-setting="komponent.uppdrag_budget_sek"></span><span data-setting="komponent.licenser"></span><span data-setting="komponent.max_kb"></span></template>
+<template id="project-settings-contract"><span data-setting="rad.tak_per_ide_sek"></span><span data-setting="projekt.uppdrag_budget_sek"></span><span data-setting="projekt.uppdrag_per_dygn"></span><span data-setting="projekt.marknad_per_vecka"></span><span data-setting="projekt.repo"></span><span data-setting="projekt.vercel_team"></span><span data-setting="projekt.doman"></span><span data-setting="granskning.bygge"></span><span data-setting="granskning.projekt"></span><span data-setting="granskning.annan_leverantor"></span><span data-setting="bygge.max_rattningar"></span><span data-setting="projekt.max_underkanda"></span><span data-setting="stripe.livelage"></span><span data-setting="godkannande.vanta_s"></span><span data-setting="godkannande.giltig_timmar"></span><span data-setting="komponent.per_vecka"></span><span data-setting="komponent.uppdrag_budget_sek"></span><span data-setting="komponent.licenser"></span><span data-setting="komponent.max_kb"></span></template>
 <script type="module">
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 
@@ -1125,7 +1126,8 @@ const EXTRA_PROJECT_SETTINGS=[
   ['komponent.per_vecka','Komponentuppdrag per vecka','0 stänger komponentbevakningen.'],
   ['komponent.uppdrag_budget_sek','Budget per komponentuppdrag (kr)','Räknas mot projektets byggbudget.'],
   ['komponent.licenser','Tillåtna komponentlicenser','SPDX-licenser, kommaseparerade.'],
-  ['komponent.max_kb','Max komponentstorlek (KB)','Sammanlagd storlek för komponentfiler.']
+  ['komponent.max_kb','Max komponentstorlek (KB)','Sammanlagd storlek för komponentfiler.'],
+  ['rad.tak_per_ide_sek','Kostnadstak per idé och rond (kr)','Analysen av en idé stoppas när ronden kostat taket. Höj taket för en enskild idé på idékortet.']
 ].map(([id,label,anmarkning])=>({id,omrade:'projekt och leveransgrindar',kalla:{tabell:'zeus_installningar',nyckel:id},kommandobryggan:{vy:'Projekt',falt:id},angra:true,status:'migration',sites:'byggd',anmarkning}));
 SETTING_REGISTRY.push(...EXTRA_PROJECT_SETTINGS);
 const PROVIDER_CONTRACT={"description":"Leverantörer i växeln (spec 0.8). Samma id:n i zeus_providers (migration 038, mistral i 046), i nyckelsidans kontrakt och i routningen. kan_anropas_av_vaxeln = det finns kod för leverantören i Edge Functionen; övriga hoppas över och loggas.","leverantorer":[{"id":"anthropic","namn":"Anthropic (Claude)","api":"anthropic_messages","region":"us","nyckelformat":"api_nyckel","personuppgifter_ok":true,"kan_anropas_av_vaxeln":true},{"id":"openai","namn":"OpenAI (GPT)","api":"openai_chat","region":"us","nyckelformat":"api_nyckel","personuppgifter_ok":true,"kan_anropas_av_vaxeln":false},{"id":"gemini_aistudio","namn":"Google Gemini (AI Studio)","api":"gemini","region":"global","nyckelformat":"api_nyckel","personuppgifter_ok":false,"kan_anropas_av_vaxeln":false},{"id":"gemini_vertex_eu","namn":"Google Gemini (Vertex AI, EU)","api":"vertex_gemini","region":"eu","nyckelformat":"servicekonto_json","personuppgifter_ok":true,"kan_anropas_av_vaxeln":true},{"id":"moonshot","namn":"Moonshot (Kimi K3)","api":"openai_chat","region":"cn","nyckelformat":"api_nyckel","personuppgifter_ok":false,"kan_anropas_av_vaxeln":false},{"id":"deepinfra","namn":"DeepInfra (Kimi K3)","api":"openai_chat","region":"us","nyckelformat":"api_nyckel","personuppgifter_ok":false,"kan_anropas_av_vaxeln":false},{"id":"nebius","namn":"Nebius Token Factory (Kimi K3, EU)","api":"openai_chat","region":"eu","nyckelformat":"api_nyckel","personuppgifter_ok":false,"kan_anropas_av_vaxeln":false},{"id":"mistral","namn":"Mistral (EU)","api":"openai_chat","region":"eu","nyckelformat":"api_nyckel","personuppgifter_ok":false,"kan_anropas_av_vaxeln":true},{"id":"jev","namn":"Jev (TypeSafe AI)","api":"jev","region":"okand","nyckelformat":"api_nyckel","personuppgifter_ok":false,"kan_anropas_av_vaxeln":false}],"ovriga_nyckeltyper":["composio","stripe","github","supabase","instantly","other"],"servicekonto_json":{"galler":"gemini_vertex_eu","kravda_falt":["type","project_id","client_email","private_key","private_key_id"],"type":"service_account","last4":"de fyra sista tecknen i private_key_id","region":"inställningen leverantor.gemini_vertex_eu.region (zeus_installningar), inte en del av nyckeln"},"standard_tillatna":{"zeus":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius"],"refraim":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius"],"mingle":["anthropic","openai","gemini_vertex_eu"],"aurefold":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius"]}};
@@ -2076,6 +2078,7 @@ function ideaCard(row){
  if(row.status==='godkand')out+='<section class="idea-decision-form"><h3>Godkänd</h3><p>Bygge: '+thinMoney(row.budget_bygge_sek)+' · Verktyg: '+thinMoney(row.budget_verktyg_sek)+' · Annonser: '+thinMoney(row.budget_annonser_sek)+' · Utskick: '+thinMoney(row.budget_utskick_sek)+'</p><p>Zeus får: '+esc((row.mandat||[]).map(x=>IDEA_MANDAT[x]).join(', ')||'–')+'</p>'+(Array.isArray(row.acceptanskriterier)&&row.acceptanskriterier.length?'<h4>Låsta acceptanskriterier</h4><ol class="idea-criteria">'+row.acceptanskriterier.map(k=>'<li>'+esc(k)+'</li>').join('')+'</ol>':'<p class="muted">Inga låsta acceptanskriterier (godkänd före 118).</p>')+(ideaSafeUrl(row.designreferens||'')?'<p>Designreferens: <a href="'+esc(ideaSafeUrl(row.designreferens))+'" target="_blank" rel="noopener noreferrer">'+esc(row.designreferens)+'</a></p>':'')+(row.project_id?'<a href="#projects">Till projektet</a><section class="systemkarta"><h4>Systemkarta</h4><div data-systemkarta="'+esc(row.project_id)+'"><p class="muted">Hämtar systemkartan…</p></div></section><section class="leveranssteg"><h4>Leveranssteg</h4><div data-leveranssteg="'+esc(row.project_id)+'"><p class="muted">Hämtar leveransstegen…</p></div></section>':'')+'</section>';
  if(row.status==='avslagen')out+='<section class="idea-owner-panel"><h3>Avslagen</h3><p>Du kan återuppta idén eller radera den permanent. Radering tar bort idén, Styrelsens utlåtanden och det uppladdade underlaget; kostnaderna för analysen finns kvar.</p><div class="row idea-action-row"><button data-idea-action="reopen"'+disabled+'>Återuppta</button><button class="idea-danger" data-idea-action="delete"'+disabled+'>Radera permanent</button></div></section>';
  out+='<details class="idea-full-verdicts ux-fordjupning"><summary>Läs hela bedömningen</summary><div class="idea-verdicts"><section><h3>Domaren'+(row.domare_kod?' · rekommendation: '+esc(UX_KOD[row.domare_kod]||row.domare_kod):'')+'</h3><div class="idea-text">'+(row.domare_utlatande?esc(row.domare_utlatande):'Inget utlåtande från Domaren ännu.')+'</div></section><section class="idea-board"><h3>Styrelsen</h3><div class="idea-text">'+(row.board_utlatande?esc(row.board_utlatande):esc(boardMissing))+'</div></section></div></details>';
+ if(row.status==='analys'||row.status==='vantar_godkannande')out+='<section class="ux-sektion idea-kostnad" aria-label="Analysens kostnad"><h3>Analysens kostnad</h3><div data-ide-kostnad="'+esc(row.ide_id)+'"><p class="muted">Hämtar kostnaden…</p></div></section>';
  out+='<details class="idea-context ux-fordjupning"><summary>Idékort och källor</summary>'+(row.kalla==='github'?'<p>Repo: '+(ideaSafeUrl(row.kort.github?.repo)?'<a href="'+esc(ideaSafeUrl(row.kort.github.repo))+'" target="_blank" rel="noopener noreferrer">'+esc(row.kort.github.repo)+'</a>':'–')+' · Licens: '+esc(row.kort.github?.licens||'–')+' · Trend: '+esc(row.kort.github?.trend||'–')+'</p>':'')+'<div class="idea-facts">'+[['problem','Problem'],['malgrupp','Målgrupp'],['intaktsmodell','Intäktsmodell'],['efterfragan','Belagd efterfrågan'],['konkurrenter','Konkurrenter'],['kostnad','Kostnad'],['risker','Risker'],['stoppvillkor','Stoppvillkor']].map(([k,l])=>'<div><h4>'+l+'</h4>'+(k==='efterfragan'?demand:esc(row.kort[k]||'–'))+'</div>').join('')+'</div></details></div>';
  return out;
 }
@@ -2103,6 +2106,7 @@ function renderIdeas(force=false){
  if(verdictOpen)$('ideaDetail').querySelector('.idea-full-verdicts').open=true;
  if(contextOpen)$('ideaDetail').querySelector('.idea-context').open=true;
  if(selected?.status==='godkand'&&selected.project_id&&typeof loadSystemkarta==='function')loadSystemkarta(selected.project_id);
+ if((selected?.status==='analys'||selected?.status==='vantar_godkannande')&&typeof loadIdeKostnad==='function')loadIdeKostnad(selected.ide_id);
  if(selected?.status==='godkand'&&selected.project_id&&typeof loadLeveranssteg==='function')loadLeveranssteg(selected.project_id);
 }
 async function loadIdeas(manual=false,force=false){
@@ -3645,7 +3649,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-19-claude-leveranssteg";
+const SITE_BUILD = "2026-10-19-claude-tak-per-ide";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -3954,6 +3958,51 @@ document.addEventListener('click',async e=>{
  if(!hur)return;
  const args={p_steg:b.dataset.levVerifiera,p_ok:ok,p_hur:hur};
  return leveransstegAnrop('zeus_leveranssteg_verifiera',args,'verifiera',d=>d.steg_id===args.p_steg&&d.status===(ok?'klar':'oppen'),projectId,d=>ok?'Steget är klart'+(d.avblockerade.length?'; '+d.avblockerade.length+' steg kan nu utföras.':'.'):'Underkänt. Steget är öppet igen.');
+});
+// 128: kostnadstak per idé och rond (Tobias 2026-10-19: "tak 25" och "jag vill ha möjligheten
+// att kunna öka budgeten"). Kortet visar vad den senaste ronden har kostat mot taket, och
+// ägaren kan höja eller sänka taket för just den här idén med en motivering. Standardtaket
+// ändras under Inställningar (rad.tak_per_ide_sek).
+const IDE_KOSTNAD_SCHEMAS={"row":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_ide_kostnad.row.v1.json","title":"Vy zeus_ide_kostnad: analysens kostnad mot taket per idé (128)","description":"Bara ägaren (security_invoker och RLS). En rad per idé: den senaste rondens kostnad i växeln (alla rådets uppdrag, också omförsök) mot taket. Taket är ägarens eget för idén (eget_tak) eller standardtaket rad.tak_per_ide_sek. Över taket nekar växeln nya anrop i ronden.","type":"object","required":["ide_id","kostnad_sek","tak_sek","eget_tak"],"properties":{"ide_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"rad_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"kostnad_sek":{"type":"number","minimum":0},"tak_sek":{"type":"number","minimum":0,"maximum":500},"eget_tak":{"type":"boolean"},"motivering":{"type":["string","null"]}}},"satt_tak.args":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_ide_satt_tak.args.v1.json","title":"RPC zeus_ide_satt_tak(): ägaren sätter en idés kostnadstak per rond (128)","description":"Bara ägaren. Höjer eller sänker taket för analysen av en idé. Varje ändring sparas med motivering; den senaste gäller direkt.","type":"object","additionalProperties":false,"required":["p_ide","p_tak_sek","p_motivering"],"properties":{"p_ide":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_tak_sek":{"type":"number","minimum":0,"maximum":500},"p_motivering":{"type":"string","minLength":3,"maxLength":500}}},"satt_tak.response":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_ide_satt_tak.response.v1.json","title":"RPC zeus_ide_satt_tak(): svar","description":"Taket som nu gäller och rondens kostnad.","type":"object","additionalProperties":false,"required":["ide_id","tak_sek","kostnad_sek"],"properties":{"ide_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"tak_sek":{"type":"number","minimum":0,"maximum":500},"kostnad_sek":{"type":"number","minimum":0}}}};
+let ideKostnadBusy=false,ideKostnadGeneration=0;
+// Ren funktion (testas i test-idekostnad.cjs).
+function ideKostnadHtml(row){
+ if(!row)return '<p class="muted">Analysens kostnad kunde inte hämtas. Migration 128 kan saknas i drift.</p>';
+ const kostnad=Number(row.kostnad_sek)||0,tak=Number(row.tak_sek)||0,nadd=kostnad>=tak;
+ const andel=tak>0?Math.min(100,Math.round(kostnad/tak*100)):100;
+ const id=esc(row.ide_id),dis=ideKostnadBusy?' disabled':'';
+ return '<p class="ide-kostnad-rad" data-ide-kostnad-nadd="'+(nadd?'1':'0')+'">Analysens kostnad i den här ronden: <strong>'+thinMoney(kostnad)+'</strong> av '+thinMoney(tak)
+  +(row.eget_tak?' <span class="muted">(eget tak för idén'+(row.motivering?': '+esc(row.motivering):'')+')</span>':' <span class="muted">(standardtaket)</span>')+'</p>'
+  +'<div class="ide-kostnad-matare" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+andel+'" aria-label="Andel av taket"><span style="width:'+andel+'%"></span></div>'
+  +(nadd?'<p class="ide-kostnad-varning" role="note">Taket är nått. Växeln gör inga fler anrop i den här ronden förrän du höjer taket eller startar en ny rond.</p>':'')
+  +'<details class="ide-kostnad-hoj"'+(nadd?' open':'')+'><summary>Ändra taket för den här idén</summary><form data-ide-tak-form="'+id+'" class="delivery-form">'
+  +'<label>Nytt tak (kr)<input name="tak" type="number" min="0" max="500" step="1" required value="'+esc(String(Math.min(500,Math.max(tak,Math.ceil(kostnad)+10))))+'"></label>'
+  +'<label>Motivering<input name="motivering" minlength="3" maxlength="500" required placeholder="Till exempel: analysen behöver en skill till"></label>'
+  +'<button type="submit"'+dis+'>Spara taket</button></form></details>';
+}
+async function loadIdeKostnad(ideId){
+ const host=document.querySelector('[data-ide-kostnad="'+CSS.escape(ideId)+'"]');if(!host)return;
+ const generation=++ideKostnadGeneration;
+ try{
+  const r=await sb.from('zeus_ide_kostnad').select('*').eq('ide_id',ideId).limit(1);
+  if(generation!==ideKostnadGeneration)return;
+  if(r.error||!Array.isArray(r.data)||r.data.some(x=>!schemaCheck(IDE_KOSTNAD_SCHEMAS.row,x)))throw Error('unavailable');
+  host.innerHTML=ideKostnadHtml(r.data[0]||null);
+ }catch{if(generation===ideKostnadGeneration)host.innerHTML=ideKostnadHtml(null);}
+}
+document.addEventListener('submit',async e=>{
+ const f=e.target.closest('[data-ide-tak-form]');if(!f)return;e.preventDefault();if(ideKostnadBusy)return;
+ const args={p_ide:f.dataset.ideTakForm,p_tak_sek:Number(f.elements.tak.value),p_motivering:f.elements.motivering.value.trim()};
+ if(!Number.isFinite(args.p_tak_sek)||!schemaCheck(IDE_KOSTNAD_SCHEMAS['satt_tak.args'],args)){$('ideaMessage').textContent='Ange ett tak på 0–500 kr och en motivering (minst tre tecken).';return;}
+ if(!confirm('Sätt taket för den här idén till '+args.p_tak_sek+' kr per rond?\nDet gäller direkt och sparas med din motivering.'))return;
+ ideKostnadBusy=true;f.querySelector('button').disabled=true;
+ try{
+  const r=await sb.rpc('zeus_ide_satt_tak',args);
+  if(r.error){$('ideaMessage').textContent=String(r.error.message||'Taket kunde inte sparas.').replace(/^.*zeus_spärr:\s*/,'').slice(0,300);return;}
+  if(!schemaCheck(IDE_KOSTNAD_SCHEMAS['satt_tak.response'],r.data)||r.data.ide_id!==args.p_ide||Number(r.data.tak_sek)!==args.p_tak_sek)throw Error('unconfirmed');
+  $('ideaMessage').textContent='Taket för idén är nu '+thinMoney(r.data.tak_sek)+' per rond.';
+ }catch{$('ideaMessage').textContent='Svaret kunde inte bekräftas. Uppdatera innan ett nytt försök.';}
+ finally{ideKostnadBusy=false;await loadIdeKostnad(args.p_ide);}
 });
 </script>
 </body>

@@ -82,10 +82,13 @@ Idéns rader i `zeus_ide_status` och `agent_tasks` (bara metadata), växelns kos
   - Torrkörd i produktion, 9/9 ok, och installerad med `apply_migration` som `ide_agarbeslut_122` (version 20261019070605) efter Tobias uttryckliga ja.
   - Claudes oberoende kontroll: den lagrade SQL-texten har samma sha256 som filen på main (`1549e8af…f164c`), självtesten ger 3/3 och 6/6, och funktionerna, raderingsregeln och vykolumnen `rond_uppdrag` finns.
   - Säkerhetsrapporten är inte helt grön. De tre nya funktionerna syns bland 59 varningar om att inloggade kan anropa SECURITY DEFINER-funktioner, men de prövar `is_admin()` och är stängda för anon. Övriga varningar fanns före 122.
-- **Inte påbörjat:**
-  - tak per idé;
-  - signaltyper;
-  - krav på systembehov före beslut. Systemkartan ritas i dag efter godkännandet.
+- **Byggt, inte i drift:** tak per idé och rond (punkt 4) i migration 128. Tobias valde "tak 25" och ville kunna öka budgeten.
+  - Standardtaket är 25 kr per rond (`rad.tak_per_ide_sek`) och ändras under Inställningar → Projekt.
+  - Ägaren kan sätta ett eget tak för en idé, högre eller lägre, med motivering på idékortet. Taket gäller direkt och historiken står kvar.
+  - Växeln nekar en reservation som skulle ta rondens kostnad över taket. Alla rådets uppdrag räknas, också omförsök. En ny rond börjar om från noll.
+  - Idékortet visar kostnad mot tak och varnar när taket är nått.
+  - Testerna är gröna: självtestet `zeus_selftest_tak_per_ide` 5/5 med mutationsprov, klienttest och webbläsarresa.
+- **Byggt i egna PR:er:** signaltyper (126) och systembehov före beslut (127).
 - **Verifierat i drift:** inget. Exitkriterierna (en filidé och en bevakningsidé genom kedjan, de tre fastnade idéerna visas blockerade och kan överstyras) är inte prövade.
 - **Blockerare:** prov i produktion enligt demonstrationsscenariot.
 - **Nästa ägarbeslut:** pröva överstyr eller radera på en av de fastnade idéerna i Kommandobryggan, eller låta Claude föreslå provordningen.
