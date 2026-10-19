@@ -7,6 +7,19 @@ RPC_SCHEMAS['zeus_projekt_satt_scope.response.schema']=@contract("rpc/zeus_proje
 let forloppBusy=false,forloppVy='dator';
 function forloppRad(pid){const d=typeof thinData==='object'&&thinData?thinData.zeus_projekt_forlopp:null;return d&&!d.error?d.rows.find(r=>r.project_id===pid)||null:undefined;}
 function forloppKr(v){return v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('sv-SE',{maximumFractionDigits:2})+' kr';}
+// Tobias 2026-10-19: ett misslyckat bygge får inte visas som "Väntar på första bygget". Skilj datorns
+// saknade konfiguration från molnbygget, som inte är driftsatt så länge cloud_runtime.SPLIT_BUILD_READY är False.
+const MOLNBYGGE_DRIFTSATT=false;
+function projektByggLage(r){
+ if(!r||r.bygg_status==='klar'||Number(r.pagaende)>0||Number(r.bygg_klara)>0||!(Number(r.bygg_misslyckade)>0))return null;
+ const fel=String(r.senaste_fel||''),pc=/ZEUS_PRODUKTER_REPO/.test(fel);
+ return {etikett:'Bygget misslyckades',pc,
+  orsak:pc?'Datorns köragent saknar inställningen ZEUS_PRODUKTER_REPO, alltså vilket repo projekten byggs i. Inget modellanrop gjordes.'
+   :fel?'Senaste fel: '+fel:'Felorsaken finns inte i förloppet; se felkön under Drift.',
+  moln:MOLNBYGGE_DRIFTSATT?'':'Molnbygget kan inte ta över: det är inte driftsatt än och slås på först när kedjan är granskad och testad.',
+  nasta:'Ingen körning pågår, och det misslyckade uppdraget startas inte om. Schemat skapar ett nytt bygguppdrag nästa morgon (07:15 UTC) om budgeten räcker, och det misslyckas på samma sätt tills en exekverare kan bygga.'};
+}
+function projektByggLageHtml(l){return l?`<div class="notice warn" role="alert"><strong>${esc(l.etikett)}.</strong> ${esc(l.orsak)}${l.moln?'<br>'+esc(l.moln):''}<br><small>${esc(l.nasta)}</small></div>`:'';}
 function forloppHtml(r){
  if(r===undefined)return '<h4>Förlopp och budget</h4><p class="muted">Förloppet kunde inte hämtas. Det är okänt, inte tomt.</p>';
  if(r===null)return '<h4>Förlopp och budget</h4><p class="muted">Inget förlopp ännu.</p>';
@@ -16,7 +29,7 @@ function forloppHtml(r){
  const atgard=r.kraver_atgard?`<div class="notice warn" role="alert"><strong>Kräver åtgärd:</strong> ${esc(r.kraver_atgard)} Välj att höja budgeten eller minska scope nedan, annars pausas bygget.${r.senaste_fel?`<br><small>Senaste fel: ${esc(r.senaste_fel)}</small>`:''}</div>`:'';
  const estimat=r.bygg_status==='klar'?'Bygget är klart.':`Trolig total: <strong>${forloppKr(r.trolig_total_sek)}</strong> (ungefär ${esc(r.uppdrag_kvar_uppskattning)} bygguppdrag kvar à ${forloppKr(r.kostnad_per_uppdrag_uppskattning)}). Uppskattning från systemkartan och snittkostnaden hittills.`;
  const url=r.url&&r.url.startsWith('https://')?r.url:null;
- return `<h4>Förlopp och budget</h4>${atgard}
+ return `<h4>Förlopp och budget</h4>${projektByggLageHtml(projektByggLage(r))}${atgard}
  <p>Byggt: ${esc(r.bygg_klara)} klara, ${esc(r.bygg_misslyckade)} misslyckade${r.pagaende?`, ${esc(r.pagaende)} pågår`:''}. Systemkartan: ${esc(r.komponenter_finns)} finns, ${esc(r.komponenter_delvis)} delvis, ${esc(r.komponenter_saknas)} saknas.</p>
  <p>Förbrukat ${forloppKr(spent)} av ${forloppKr(budget)}${Number(r.hojningar_sek)>0?` (varav höjningar ${forloppKr(r.hojningar_sek)})`:''} · kvar ${forloppKr(r.budget_kvar_sek)}</p>
  <div class="meter" role="meter" aria-label="Förbrukad byggbudget" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div>
