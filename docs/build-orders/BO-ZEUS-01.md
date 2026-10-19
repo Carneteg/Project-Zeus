@@ -31,7 +31,7 @@ BO-ZEUS-00 för styrdokumenten. Steg 1–3 bygger på 123 (systemkartan), som fi
 - `manuellt` kräver `manuellt_varfor`.
 - Det som saknas kan aldrig vara automatiskt.
 
-**Migration 124 (byggd och testad lokalt i PR:en för BO-ZEUS-01, inte i drift). Kontraktet som det godkändes:**
+**Migration 124 (#42, i drift 2026-10-19). Kontraktet som det godkändes:**
 - **`zeus_leveranssteg`:**
   - `id`, `project_id`, `komponent_id` (pekar på kartan), `titel`;
   - `lage` (`automatiskt` | `manuellt_godkant` | `blockerat`, startvärde `blockerat`), `lage_version`, `beslut_id`;
@@ -136,6 +136,12 @@ Selftestets utfall i produktion, en skärmbild av projektvyn med andelarna, samt
     - kravet på slutfört uppdrag;
     - att faktisk tid räknas oavsett läge.
   - Klienttestet `sites-admin/test-leveranssteg.cjs` och två webbläsarresor i `tests/test_resa_ide.py` är gröna. Den första prövar beslut, kvittens, verifiering och avblockering. Den andra prövar komplettering, att anta ett förslag, ny period samt koppling och verifiering av ett automatiskt steg.
-- **Inte i drift:** 124 är inte installerad. Det kräver merge, torrkörning och Tobias produktionsgodkännande.
-- **Blockerare:** granskning och merge av PR:en.
-- **Nästa ägarbeslut:** granska och merga PR:en, och sedan produktionsgodkänna 124.
+- **I drift (2026-10-19):** 124 från #42 (main 1c05304).
+  - Codex torrkörde med `apply_migration` i ett yttre block som rullades tillbaka och fick 8/8. Efter Tobias uttryckliga godkännande installerade Codex `leveranssteg_124` (version 20261019082522).
+  - Claudes oberoende kontroll: den lagrade SQL-texten har samma sha256 som filen på main (`e38e0a15…0c8f`), och det finns bara en post för 124. Självtesten ger leveranssteg 8/8, systemkarta 4/4, ägarbeslut 3/3, idé från fil 6/6 och uppdragsberoenden 4/4.
+  - Säkerhetsrapporten är inte helt grön. Antalet SECURITY DEFINER-funktioner som inloggade kan anropa ökade från 60 till 69.
+    - Sex av de nio nya prövar ägaren eller workern: `besluta` och `kvittera` prövar `is_admin()`, medan `verifiera`, `koppla_uppdrag`, `ny_period` och `automationsforslag` prövar `is_admin()` eller service_role.
+    - Tre läshjälpare saknar egen ägarvakt: `redo`, `agarbeslutat` och `periodens_uppdrag`. De läser förbi RLS, så en inloggad användare som inte är ägaren och som känner till ett stegs id kan få ett ja/nej eller ett uppdrags-id tillbaka. Föreslagen rättelse är 125, som gör dem till SECURITY INVOKER. Vyerna och ägarens funktioner fungerar som förut, och den som inte är ägaren får inget. Rättelsen är inte byggd och kräver ett eget beslut.
+- **Verifierat i drift:** inget. Ett riktigt projekt där steg föreslås, beslutas, kvitteras och verifieras i Kommandobryggan saknas fortfarande. Koppling av uppdrag görs av ägaren tills workern kan göra det.
+- **Blockerare:** prov med ett riktigt projekt, och beslut om 125.
+- **Nästa ägarbeslut:** godkänna att 125 byggs (läshjälparna som SECURITY INVOKER), och göra provet med det första riktiga projektet.
