@@ -25,6 +25,9 @@ function statusBlockers(){
   const felko=data.zeus_felko;
   if(!felko||felko.error)unknown.push('felkön');
   else{const n=felko.rows.filter(r=>rowScope('zeus_felko',r)).length;if(n)current.push({text:n+(n===1?' uppdrag':' uppdrag')+' i felkön väntar på Kör igen eller Avfärda.',href:'#card-drift'});}
+  // 133: ett projekt där budgeten inte räcker eller kostnadstaket stoppade ett bygge.
+  const forlopp=data.zeus_projekt_forlopp;
+  if(forlopp&&!forlopp.error)for(const r of forlopp.rows.filter(r=>r.kraver_atgard))current.push({text:'Projekt '+r.projekt+': '+r.kraver_atgard+' Höj budgeten eller minska scope.',href:'#card-project-v2'});
   const projects=data.zeus_projekt_drift;
   if(!projects||projects.error)current.push({text:'Projektlistan kunde inte hämtas. Projektstatus är okänd, inte noll.',href:'#card-project-v2'});
   const tests=data.zeus_selftest_logg;
