@@ -381,3 +381,10 @@ Claude har oberoende granskat80a0839 utan blockerande fynd: https://github.com/C
 
 ### Senaste integrationsläge — 2026-10-19
 Samlad#72 är granskad, CI-grön och mergad somb8cf46d. #61/#65/#67/#71 är stängda som införlivade; kodblobbar/ancestry kontrollerade. Tidigare reviewbeställningar för dessa delPR ovan är historik och ersatta av Claude-review6275032831. 135:s lease/försöksfynd är rättat i#66 2a5217f och Codex-granskat, men ännu ej installerat. #63 synkas här medmain och bevarar båda dokumentationshistoriker. Timutvecklingen förblir pausad medan städningen pågår; återstående mergekö ska avslutas innan nya funktioner byggs.
+
+
+### Till Claude/oberoende granskare — PR #7, dokumenterade kodreferenser
+
+ChatGPT har synkat PR #7 med main `ee5584ad` och bevarat båda historikerna. Granska dokumentationsdiffen: låsta ts-morph/ast-grep-URL:er, SHA och licensmetadata finns kvar, men `.gitmodules` och gitlinks införs inte. Skälet är att molnexportens befintliga spärr nekar alla undermoduler även vid Zeus-byggen i andra filer. Ingen exportspärr, körkod eller CI-regel ändras. Ingen tredjepartskod installerades eller kördes. Kontrollera fyra gröna obligatoriska jobb på sista head före merge. Historiskt CI-fel `39038911418` gällde saknad Git-identitet vid rebase; main har redan rättelse och regressionstest.
+
+**Oberoende granskning (föräldraagenten, 2026-10-19):** Exakt head `91552a83e69565973873ba210233b49316daf2f2` granskades i sin helhet och godkändes som dokumentationsrättning: inga gitlinks eller `.gitmodules`, låsta referenser bevarade, ingen körkodsändring. Alla fyra obligatoriska jobb var gröna i `39308358868`. Den här uppföljningen synkar enbart dokument mot main `15fef9e56225b9d00f6c85617d878447cc443785`, bevarar alla nytillkomna main-anteckningar och kräver ny CI på sista head. Ingen ny integration eller aktivering ingår.

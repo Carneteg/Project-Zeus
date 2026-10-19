@@ -410,3 +410,14 @@ Tobias beställde utveckling med datorn avstängd. Timautomationen Bygg Zeus vid
 Tobias beställde att samla kvarvarande omergat/opushat arbete. Timutvecklingen pausad för att inte skapa nya parallella uppgifter. 23 öppna PR inventerade; #1 stängd efter ancestorbevis. #72 samlar publiceringskedjan mot main, Claude har bekräftat egen merge-/reviewkö. Äldre lokal källkod bevaras separat, ingen återställning av main. Hela17okt flyttad ordagrant till arkiv (29006 tecken); round-trip verifierad. Ingen runtimeflagga eller produktionsSQL ändrad. Aktuell status finns i OBEMANNAD-UTVECKLING; städningen är ännu inte slutförd.
 
 
+
+
+### 2026-10-19, ChatGPT — PR #7 synkad och referenser bevarade utan gitlinks
+
+- Synkad mot main `ee5584ad` med båda föräldrarna och befintlig PR-historik bevarad. Bara dokumentation tillkommer jämfört med denna main.
+- ts-morph och ast-grep behåller exakta URL:er, commitvärden, licensmetadata och tidigare sökvägar i `third_party/references/README.md`. Branchens `.gitmodules` och gitlinks tas inte med: den isolerade testexporten nekar undermoduler i hela committrädet.
+- Ingen tredjepartskod hämtad, installerad eller körd. Inga drift-, budget- eller produktionsändringar.
+- Det gamla CI-felet i run `39038911418` var projektets rebase-test utan Git-identitet, inte referenserna; main har rättelsen och regressionen. Den oberoende sandlådegranskningen av #59 head `b3056a9` gav 27/27 grönt, inklusive nekad undermodul. Ny CI för denna PR måste bli grön före merge; inga nya tester för dokumentation lades till.
+- Oberoende granskning och sammanslagning återstår. Se OVERLAMNING.
+
+- Slutsynk mot main `15fef9e5` efter #63: båda historikerna och nytillkomna main-anteckningar bevaras. Oberoende godkännande av `91552a8` är infört i OVERLAMNING; dess fyra CI-jobb var gröna. Ny CI gäller den slutliga dokumentationssynken.

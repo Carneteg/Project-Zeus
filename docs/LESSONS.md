@@ -244,3 +244,5 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 - 2026-10-19, Codex: Vid integrationsstädning jämför äldre PR-head mot main innan stängning; en manuellt införlivad eller staplad PR kan vara öppen trots ahead0. Bevara unik gammal arbetskod på separat recoverygren, inte ovanpå aktuell runtime. Samla en redan staplad komponentkedja i topp-PR med bevarad historik och omgranska samlad diff; ny main-synk kräver nya CI-resultat. Arkivera hela dagar ordagrant vid SAMARBETE-gränsen i stället för att höja testgränsen.
 
 
+
+- 2026-10-19, ChatGPT: Lagra externa källreferenser som låsta URL/SHA/licensmetadata, inte som gitlinks i Zeus. Molnbyggkedjans sandlåda granskar hela committrädet och nekar undermoduler före extraktion; även en dokumentationsreferens som undermodul skulle stoppa framtida självbyggen. Bevara tidigare kopplingar i referensregistret och Git-historiken, och försvaga inte exportkontrollen för att få in referenser.
