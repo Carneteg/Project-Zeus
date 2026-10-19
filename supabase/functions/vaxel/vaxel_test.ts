@@ -325,4 +325,3 @@ Deno.test("129: cachetokens går till loggraden för sig, bara när leverantöre
                              usage: { prompt_tokens: 1200, completion_tokens: 80, prompt_tokens_details: { cached_tokens: 1000 } } });
   assertEquals(cacheFields(s.usage), { cache_las_tokens: 1000 });
 });
-
