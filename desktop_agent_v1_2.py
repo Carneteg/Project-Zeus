@@ -589,6 +589,8 @@ TOOLS = [
             "verifiering in detaljer) or blockerat (no way yet; say konsekvens_blockerad). "
             "Every step stays blocked until Tobias decides; you never change a step's "
             "mode. Put the id a call returns in vantar_pa of the steps that depend on it. "
+            "To propose a change to an existing step, pass its steg_id; once Tobias has "
+            "decided a step, your change is kept apart until he accepts it. "
             "If the database refuses, fix what it names and propose again.",
         "parameters": {
             "type": "object",
@@ -597,6 +599,7 @@ TOOLS = [
                 "lage": {"enum": ["automatiskt", "manuellt_godkant", "blockerat"]},
                 "motivering": {"type": "string", "minLength": 10, "maxLength": 500},
                 "komponent": {"type": "string", "pattern": "^[a-z0-9_-]{1,40}$"},
+                "steg_id": {"type": "string"},
                 "vantar_pa": {"type": "array", "maxItems": 20, "items": {"type": "string"}},
                 "detaljer": {
                     "type": "object",

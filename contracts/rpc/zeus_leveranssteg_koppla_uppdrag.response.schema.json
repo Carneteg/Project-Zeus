@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_leveranssteg_koppla_uppdrag.response.v1.json",
+  "title": "RPC zeus_leveranssteg_koppla_uppdrag(): svar",
+  "description": "Kopplingen för perioden; ny är falskt när samma uppdrag redan var kopplat.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "steg_id",
+    "period",
+    "task_id",
+    "uppdrag_status",
+    "ny"
+  ],
+  "properties": {
+    "steg_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "period": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "uppdrag_status": {
+      "type": "string"
+    },
+    "ny": {
+      "type": "boolean"
+    }
+  }
+}

@@ -53,7 +53,12 @@ BO-ZEUS-00 för styrdokumenten. Steg 1–3 bygger på 123 (systemkartan), som fi
 
 **Så byggdes 124, och där det avviker från förslaget ovan:**
 - **Ägarbesluten loggas i `zeus_leveranssteg_lagen`, inte i `zeus_beslutslogg`.** Beslutsloggen (093) gäller mandatregler och har egna obligatoriska fält och en egen spärr. Lägeshistoriken kan bara utökas och bär från, till, version, `beslutat_av` och motivering.
-- **Beslut kräver aktuell version.** `zeus_leveranssteg_besluta` tar emot den version ägaren läste och nekar en äldre version. Ett lägesbyte är alltid en ny version.
+- **Beslut kräver aktuell version.** Varje steg har `version`, som höjs vid varje ändring, även av agentens förslag. `zeus_leveranssteg_besluta` kräver den version ägaren läste, så ett förslag som kom efter att ägaren läste steget gör beslutet ogiltigt. Varje ägarbeslut är en ny `lage_version`.
+- **Separata förslag efter ägarens beslut (Codex-granskningen).** När ägaren väl har beslutat om ett steg ändrar agentens nya förslag aldrig det beslutade underlaget: instruktion, ansvarig, verifiering och beroenden. Förslaget sparas i `forslag_detaljer` och `forslag_vantar_pa` och gäller först när ägaren antar det (`p_anta_forslag`). Det ger en ny ägarversion och en rad i historiken där `antog_forslag` är sant.
+- **Komplettering i Kommandobryggan.** Ägaren kan fylla i ett ofullständigt förslag i ett synligt formulär (ansvarig, instruktion, tid, hur ofta och verifiering) och godkänna det manuella arbetet i samma beslut.
+- **Återkommande arbete.** `zeus_leveranssteg_ny_period` öppnar nästa period när den aktuella är klar. Funktionen tar periodens nummer och är idempotent. Kvitton bär sin period, och tidigare kvitton och beslut står kvar. Ett beroende är uppfyllt när steget det pekar på har blivit klart minst en gång (`forsta_klar_at`), så en ny period blockerar aldrig steg eller uppdrag som redan har kunnat fortsätta.
+- **Faktisk tid.** `zeus_manuell_tid` summerar alla kvitton oavsett vilket läge steget har i dag. Den planerade återkommande tiden gäller steg som i dag är manuellt godkända.
+- **Automatiska steg.** `zeus_leveranssteg_koppla_uppdrag` kopplar ett projektuppdrag till stegets aktuella period. Projektuppdrag skapar bara databasen, inom mandatet. Kopplingen görs av ägaren i Kommandobryggan eller av workern (service_role), aldrig av ett agentargument, och kräver samma projekt. Ett nytt uppdrag kan bara ersätta ett som har misslyckats eller avbrutits. Verifieringen kräver att periodens uppdrag är slutfört, och Kommandobryggan visar Verifiera först då.
 - **Agenten byter aldrig läge, inte heller till blockerat.** Agenten föreslår med `zeus_leveranssteg_foresla`, och ett nytt steg börjar alltid som blockerat. Även automatiskt kräver ägarens beslut tills kapacitetsregistret blir data.
 - **Bara ägaren kvitterar.** Kvittot får `ansvarig` som utförare, och tiden förs in i `zeus_tidslogg`, alltså i `zeus_agartid_vecka`.
 - **Verifiering görs av ägaren eller agenten.** Ett manuellt steg verifieras mot sitt senaste kvitto. Ett automatiskt steg är klart först när dess uppdrag är slutfört. Ett underkänt steg öppnas igen.
@@ -121,8 +126,16 @@ Selftestets utfall i produktion, en skärmbild av projektvyn med andelarna, samt
   - Den lagrade SQL-texten har samma sha256 som filen på main (`7401fc4b…40ac8e`). Självtestet efter installationen ger 4/4.
 - **Verifierat i drift:** inget. Ingen karta har ritats för ett riktigt projekt än.
 - **Implementerat och testat lokalt (PR:en för BO-ZEUS-01):** 124 med leveranssteg, beroenden, versionerade ägarbeslut, kvitton, verifiering, tidssummor och automationsförslag, agentens verktyg och vyn i Kommandobryggan.
-  - `zeus_selftest_leveranssteg` ger 6/6, och mutationsprov visar att testet fallerar när ägarkontrollen eller stegberoendet tas bort.
-  - Klienttestet `sites-admin/test-leveranssteg.cjs` och webbläsarresan i `tests/test_resa_ide.py` (beslut, kvittens, verifiering och avblockering) är gröna.
+  - `zeus_selftest_leveranssteg` ger 8/8 efter Codex-granskningen. Mutationsprov visar att testet fallerar när något av följande försvagas:
+    - ägarkontrollen;
+    - stegberoendet;
+    - de separata förslagen;
+    - projektkontrollen vid koppling;
+    - periodens idempotens;
+    - att ett beroende räknas som uppfyllt efter första färdigställandet;
+    - kravet på slutfört uppdrag;
+    - att faktisk tid räknas oavsett läge.
+  - Klienttestet `sites-admin/test-leveranssteg.cjs` och två webbläsarresor i `tests/test_resa_ide.py` är gröna. Den första prövar beslut, kvittens, verifiering och avblockering. Den andra prövar komplettering, att anta ett förslag, ny period samt koppling och verifiering av ett automatiskt steg.
 - **Inte i drift:** 124 är inte installerad. Det kräver merge, torrkörning och Tobias produktionsgodkännande.
 - **Blockerare:** granskning och merge av PR:en.
 - **Nästa ägarbeslut:** granska och merga PR:en, och sedan produktionsgodkänna 124.

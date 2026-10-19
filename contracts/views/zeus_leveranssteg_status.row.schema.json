@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/views/zeus_leveranssteg_status.row.v1.json",
   "title": "Vy zeus_leveranssteg_status: leveranssteg per projekt (124)",
-  "description": "Bara ägaren (security_invoker och RLS). Ett steg per rad med läge och version, Zeus förslag, instruktion, beroenden (redo när alla är klara) och senaste kvitto. Läget byts bara med zeus_leveranssteg_besluta.",
+  "description": "Bara ägaren (security_invoker och RLS). Ett steg per rad med läge, lägesversion och stegversion (som ägarens beslut ska bära), period, Zeus förslag (efter ägarens första beslut separat i forslag_detaljer och forslag_vantar_pa tills ägaren antar det), instruktion, beroenden (redo när alla har blivit klara minst en gång), periodens projektuppdrag och senaste kvitto.",
   "type": "object",
   "additionalProperties": true,
   "required": [
@@ -13,7 +13,11 @@
     "lage_version",
     "status",
     "redo",
-    "vantar_pa"
+    "vantar_pa",
+    "version",
+    "period",
+    "agarbeslutat",
+    "forslag_vantar_pa"
   ],
   "properties": {
     "steg_id": {
@@ -174,6 +178,42 @@
     },
     "uppdaterad_at": {
       "type": "string"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "period": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "forsta_klar_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "forslag_detaljer": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "forslag_vantar_pa": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+    },
+    "agarbeslutat": {
+      "type": "boolean"
+    },
+    "uppdrag_status": {
+      "type": [
+        "string",
+        "null"
+      ]
     }
   }
 }

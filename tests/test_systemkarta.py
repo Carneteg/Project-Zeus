@@ -40,8 +40,9 @@ class DB(FakeDB):
         if name == "zeus_systemkarta_spara":
             return types.SimpleNamespace(execute=lambda: Res({"systemkarta_id": "s1", "version": 1, "saknas": 2}))
         if name == "zeus_leveranssteg_foresla":
-            return types.SimpleNamespace(execute=lambda: Res({"steg_id": "st1", "lage": "blockerat", "lage_version": 1,
-                                                               "foreslaget_lage": args["p_lage"]}))
+            return types.SimpleNamespace(execute=lambda: Res({"steg_id": args.get("p_steg") or "st1", "lage": "blockerat",
+                                                               "lage_version": 1, "foreslaget_lage": args["p_lage"],
+                                                               "separat_forslag": bool(args.get("p_steg"))}))
         return super().rpc(name, args)
 
 
@@ -155,6 +156,17 @@ class Leveranssteg(unittest.TestCase):
         self.assertEqual(namn, "zeus_leveranssteg_foresla")
         self.assertEqual(args["p_projekt"], PROJEKT)  # never the agent's choice
         self.assertEqual(args["p_detaljer"], {"ansvarig": "Tobias", "uppskattad_min": 15})  # no budget or unknown fields
+        self.assertIsNone(args["p_steg"])
+
+    def test_a_change_to_a_decided_step_is_kept_apart(self):
+        db = DB()
+        out = worker.make_systemkarta_ops(db, "k1", PROJEKT)["leveranssteg_foresla"](
+            {"steg_id": "st9", "titel": "Stripe-kontot skapas", "lage": "manuellt_godkant",
+             "motivering": "Ny vy i Stripe kräver ny instruktion", "detaljer": {"instruktion": ["Öppna den nya vyn"]}})
+        self.assertTrue(out["success"])
+        self.assertIn("sparat separat", out["message"])
+        self.assertEqual(db.anrop[-1][1]["p_steg"], "st9")
+        self.assertEqual(db.anrop[-1][1]["p_projekt"], PROJEKT)  # the database refuses a step in another project
 
     def test_the_same_proposal_is_not_made_twice_in_a_rerun(self):
         db = DB()

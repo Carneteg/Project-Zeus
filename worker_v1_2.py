@@ -872,9 +872,14 @@ def make_systemkarta_ops(client, task_id, projekt_id=None):
                 "p_projekt": projekt_id, "p_titel": args.get("titel"), "p_lage": args.get("lage"),
                 "p_motivering": args.get("motivering"), "p_detaljer": detaljer,
                 "p_komponent": args.get("komponent"), "p_vantar_pa": args.get("vantar_pa") or None,
+                "p_steg": args.get("steg_id") or None,
             }).execute().data or {}
         except Exception as e:
             return {"success": False, "message": f"Steget nekades: {e}"}
+        if res.get("separat_forslag"):
+            return {"success": True, "steg_id": res.get("steg_id"),
+                    "message": ("Tobias har redan beslutat om steget. Förslaget är sparat separat och gäller "
+                                "först när han antar det; det beslutade underlaget är oförändrat.")}
         return {"success": True, "steg_id": res.get("steg_id"),
                 "message": (f"Steget är föreslaget (id {res.get('steg_id')}). Det är blockerat tills Tobias "
                             "beslutar läget; använd id:t i vantar_pa för steg som beror på det.")}

@@ -8,7 +8,8 @@
   "required": [
     "steg_id",
     "status",
-    "avblockerade"
+    "avblockerade",
+    "period"
   ],
   "properties": {
     "steg_id": {
@@ -27,6 +28,10 @@
         "type": "string",
         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
       }
+    },
+    "period": {
+      "type": "integer",
+      "minimum": 1
     }
   }
 }

@@ -39,7 +39,9 @@
     "zeus_driftstatus": null,
     "zeus_leveranssteg_besluta": "rpc/zeus_leveranssteg_besluta.args.schema.json",
     "zeus_leveranssteg_kvittera": "rpc/zeus_leveranssteg_kvittera.args.schema.json",
-    "zeus_leveranssteg_verifiera": "rpc/zeus_leveranssteg_verifiera.args.schema.json"
+    "zeus_leveranssteg_verifiera": "rpc/zeus_leveranssteg_verifiera.args.schema.json",
+    "zeus_leveranssteg_ny_period": "rpc/zeus_leveranssteg_ny_period.args.schema.json",
+    "zeus_leveranssteg_koppla_uppdrag": "rpc/zeus_leveranssteg_koppla_uppdrag.args.schema.json"
   },
   "functions": {
     "nyckelkontroll": "nyckelkontroll/request.schema.json"

@@ -549,4 +549,11 @@ Uppdrag från Tobias: datakontraktet för 124 i en separat PR. PR:en innehåller
   - klienttestet och en ny webbläsarresa är gröna;
   - alla Python-tester är gröna.
 - **Kvar:** BO-02:s riktiga ägarbeslutsprov i produktion. Tobias har sett att fyra idéer visas som blockerade och att knapparna finns, men har inte fattat något beslut.
+- **Rättat efter Codex-granskningen (samma PR, inte i drift):**
+  - återkommande steg får nästa period genom ett idempotent flöde, och kvitton per period står kvar;
+  - faktisk tid räknas oavsett vilket läge steget har i dag;
+  - agentens förslag efter ägarens beslut är separata tills ägaren antar dem, och besluten kräver stegets aktuella version;
+  - automatiska steg kopplas av ägaren eller workern, bara till projektuppdrag i samma projekt, och verifieras när uppdraget är slutfört.
+  
+  Självtestet ger 8/8. Mutationsprov för varje rättelse fångas, och 9 webbläsarresor är gröna.
 
