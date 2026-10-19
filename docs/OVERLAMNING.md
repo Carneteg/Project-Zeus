@@ -259,3 +259,13 @@ push.
 ### ChatGPT-granskning 2026-10-19 — PR #32
 
 Granskat 5b9b6f3 och rättat workflowen i b230862: servernyckeln exponeras nu endast i runtime-steget, aldrig under installation/tester. Importkontrollen inkluderar faktisk worker_v1_2. Godkänner M1/M3-koden med EXECUTION_APPROVED=False kvar. Lokalt verifierat: låst hashinstallation i ren CPython 3.12-venv utan Playwright, pip check utan fel, faktisk workerimport utan credentials och 41/41 molntester. PR #32 används i stället för parallella #31 och #11. Före drift krävs 121 och separat testkörningsbeslut/nyckel enligt granskningen. PR #29:s mergeförsök nekades av GitHub: '3 of 3 required status checks are expected' trots gröna workflowkörningar; utred checks-namnen utan att försvaga skyddet.
+
+
+### Gemensam arbetsorder 2026-10-19 — molnbyggets fortsättning
+
+Tobias har beställt fortsatt utveckling med tydlig fördelning. Se `docs/plan/UTVECKLING-MOLNBYGGE-2026-10-19.md` för beroenden, ansvar och verifieringskrav.
+
+- **Claude:** fortsätt pågående steg 3 (agent/testingång/worker), separat PR och tester. Synka strikta testregeln i sandlåda/134. Omgranska Codex #61, head ee38eee (20 lokala tester), utan direktredigering av publiceringsfilerna. Ta preview-/slutstatuskontrakt med beständigt återförsök som separat backenduppgift.
+- **Codex:** granska #59/#60/#62, förvalta #61 och implementera publiceringscontroller, sammanhållen workflow och helhetsprov. Claude granskar publiceringsdelen. Bevara SPLIT_BUILD_READY av tills kedjan granskats och torrprovats enligt gällande aktiveringsvillkor.
+- Hela kedjan ska verifiera preview före completed. Identitet/mål hämtas från betrodd databas/projektlookup, inte manifest. Sista grinden kontrolleras före push, oklar push avstäms. Inga tokens i git-konfig eller URL och ingen genererad kod i nyckelbärande jobb.
+- Codex samordnar mergeordningen; obligatorisk CI måste vara grön på sista head. Nya faktiska åtkomst-/budget-/produktionsbeslut förbereds konkret först, inte som generella tillståndsfrågor.

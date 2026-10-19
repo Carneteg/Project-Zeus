@@ -625,3 +625,8 @@ Codex underkände förslaget för molnflödet, och Claude instämmer. Genererad 
   - `publicera`: kör aldrig kod, kontrollerar paketets sha256 mot databasen, validerar sökvägar och filtyper, kortlivad skrivtoken bara här.
   - Designen redovisar dagens skydd per uppdragstyp och steg 1–5 med vem som gör vad.
 - Ingen ändring i molnflödet, inget molnbygge startat. Molnets tester ger 56 OK.
+
+
+### 2026-10-19, Codex — gemensam utvecklingsplan och arbetsfördelning
+
+Tobias bad oss köra vidare och tydligt fördela arbetet mellan Codex och Claude. Planen finns i `docs/plan/UTVECKLING-MOLNBYGGE-2026-10-19.md`. Claude färdigställer agent/parkering, sandlåda, databaskontrakt och UI. Codex äger publiceringsvalidator/controller, workflowkoppling och helhetsprov. Vi korsgranskar och skriver inte parallellt i samma implementation. Första målet är godkänd idé till verifierad preview; därefter produktmall, betalning/leverans och affärsuppföljning. #59/#60/#61/#62 och pågående steg 3 återanvänds, inga parallella ersättningsbyggen startas. Planen innebär ingen produktionsaktivering, ny åtkomst eller budgethöjning.
