@@ -220,3 +220,5 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
   `src/` och kör `node sites-admin/build.mjs`; CI nekar en `index.html` som
   inte är byggd. Uppdelningen gjordes med byte-identisk utdata som bevis på
   att ingenting ändrades i drift. Det är rätt sätt att flytta stora filer.
+
+- 2026-10-19, ChatGPT: Prova riktig workerimport i en ren molnmiljö. browser_controller importerar Playwright redan vid start även när molnet inte får använda webbläsare; lås Python-paketet utan browser binaries. Håll servernyckeln borta från beroendeinstallationen.
