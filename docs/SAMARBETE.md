@@ -678,3 +678,5 @@ Tester: molnet 81 OK. Docker-beviset ger OK i alla fyra fall: angrepp, rött byg
 - Agentjobbet committar, granskar diffen som data, packar och parkerar via `zeus_moln_bygge_parkera`; utan godkänd granskning parkeras inget. Testjobbet testar paketet i containern; manifestet är obetrott.
 - Tester: 10 nya med riktiga git-paket och mutationsprober 9/9 dödade. Molnsviten (105) och repots svit (487) är gröna. Lokalt helflöde med riktig Docker är grönt.
 - Kopplingen i workflow och miljö (Codex, steg 4) står i MOLNBYGGE.md, med öppen punkt om läsåtkomst till zeus-produkter. Inget aktiveras.
+### 2026-10-19, Claude — #59: samma gröna regel som publiceringen och 134
+- `sandlada.run_tests` och `validate_result` kräver nu `antal > hoppade + forvantade_fel`, samma regel som `publish_validate` (#61) och `zeus_moln_bygge_testfel` (#60). Nya testfall. Notering: `leverans.parse_unittest` räknar redan `expected failures=` som fel, så ett väntat fel var aldrig grönt i sandlådan.
