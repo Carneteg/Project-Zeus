@@ -244,6 +244,19 @@ Codex beställde rättelsen. PR:en är separat, från main `b219dad`, och ändra
 - Säkerhetsrapporten visar 66 inloggat anropbara SECURITY DEFINER-funktioner, mot 69. De fyra INFO-fynden om RLS utan policy och det avstängda skyddet mot läckta lösenord kvarstår som förut.
 - BO-01 och BO-02 är fortfarande inte verifierade i drift, eftersom ett riktigt projekt och ett riktigt ägarbeslut saknas. #44 är fortsatt blockerad.
 
+### 2026-10-19, Claude — BO-ZEUS-02 punkt 4: tak per idé och rond (128, inte i drift)
+
+Tobias beslut: "tak 25", och "men jag vill ha möjligheten att kunna öka budgeten". Arbetet ligger på en egen gren från main `e1bc32a`.
+- **Inställningen** `rad.tak_per_ide_sek` är 25 kr, mellan 0 och 500. Den ligger under Inställningar → Projekt, i registret som byggd.
+- **`zeus_ide_tak`:** ägarens eget tak per idé, med motivering. Tabellen tar bara nya rader, och den senaste gäller. `zeus_ide_satt_tak` kräver `is_admin()`.
+- **`zeus_vaxel_ide_tak_guard`:** en ny trigger på `zeus_vaxel_log`, bredvid `zeus_vaxel_reserve_guard`. Den nekar en reservation när rondens kostnad plus anropet går över taket. Alla uppdrag med rondens `rad_id` räknas.
+- **Vyn `zeus_ide_kostnad`** och kortet "Analysens kostnad" visar kostnad mot tak och ett formulär för att ändra taket. Versionen är `2026-10-19-claude-tak-per-ide`.
+- **Tester:**
+  - Självtest 5/5. Utan triggern fallerar test 2 och 3.
+  - Alla övriga självtester är gröna.
+  - Python ger 487 OK och 1 överhoppat.
+  - Alla klienttester, med det nya `test-idekostnad.cjs` i CI, och 9 webbläsarresor är gröna.
+
 ### 2026-10-19, Claude — BO-ZEUS-02 punkt 6: systembehov före beslut (127, inte i drift)
 
 Tobias valde punkten. Arbetet ligger på en egen gren från main `e1bc32a`, separat från signaltyperna i 126.
@@ -378,3 +391,4 @@ Byggt läsande cloud/deployment_lookup.py ovanpå #71 8bbfd77. Fast Vercel-API/t
 
 
 CI-fynd i detta pass: SAMARBETE nådde 60 561 tecken och bröt den oförändrade kontraktsgränsen 60 000. Hela 2026-10-17 är flyttad ordagrant till docs/samarbete/arkiv/2026-10-17.md enligt filens arkivregel. Inga testgränser ändrade och ingen historik borttagen.
+

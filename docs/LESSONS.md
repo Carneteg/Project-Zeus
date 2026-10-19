@@ -236,3 +236,4 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 
 
 - 2026-10-19, Codex: Vercels deploymentlista är kandidatsökning, inte slutbevis. Begränsa och fullfölj pagineringen, neka tvetydighet och kontrollera v13:s repo-ID, gren, commit, projekt, rootDirectory och previewtarget. Returnera aldrig rå ägarmetadata; den kan innehålla miljövärden. Spara en oföränderlig deploymentbindning atomiskt i kontrollplanet före registrering och återanvänd den vid oklar kvittens; en återstart får inte välja en ny adress.
+
