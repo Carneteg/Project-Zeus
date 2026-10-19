@@ -169,6 +169,47 @@ class Ops(unittest.TestCase):
         self.assertEqual([c[0] for c in calls], ["zeus_projekt_lage", "zeus_projekt_klar", "zeus_projekt_annons_boka"])
         self.assertTrue(all(c[1]["p_task"] == "t1" for c in calls))
 
+    def test_delivery_step_tools_list_and_link_with_the_task(self):
+        # 130: the agent lists the project's steps and links this task to one.
+        calls = []
+
+        class DB(FakeDB):
+            def rpc(self, name, args):
+                calls.append((name, args))
+                return types.SimpleNamespace(execute=lambda: Res([{"steg_id": "s1"}] if name == "zeus_leveranssteg_for_uppdrag" else {"steg_id": "s1"}))
+        ops = worker.make_projekt_ops(DB(), "t1")
+        self.assertEqual(ops["projekt_steg_lista"]({})["steg"], [{"steg_id": "s1"}])
+        self.assertTrue(ops["projekt_steg_koppla"]({"steg_id": "s1"})["success"])
+        self.assertEqual(calls, [("zeus_leveranssteg_for_uppdrag", {"p_task": "t1"}),
+                                 ("zeus_leveranssteg_koppla_uppdrag", {"p_steg": "s1", "p_task": "t1"})])
+
+    def test_a_refused_link_is_reported_not_raised(self):
+        class DB(FakeDB):
+            def rpc(self, name, args):
+                raise RuntimeError("steget är manuellt")
+        out = worker.make_projekt_ops(DB(), "t1")["projekt_steg_koppla"]({"steg_id": "s1"})
+        self.assertFalse(out["success"])
+        self.assertIn("manuellt", out["message"])
+
+    def test_a_completed_project_task_verifies_its_steps_and_never_fails_on_it(self):
+        calls = []
+
+        class DB(FakeDB):
+            def rpc(self, name, args):
+                calls.append((name, args))
+                return types.SimpleNamespace(execute=lambda: Res({"klara": 1, "fel": 0}))
+        self.assertEqual(worker.leveranssteg_uppdrag_klart(DB(), "t1"), {"klara": 1, "fel": 0})
+        self.assertEqual(calls, [("zeus_leveranssteg_uppdrag_klart", {"p_task": "t1"})])
+
+        class Broken(FakeDB):
+            def rpc(self, name, args):
+                raise RuntimeError("nere")
+        with mock.patch("builtins.print"):
+            self.assertIsNone(worker.leveranssteg_uppdrag_klart(Broken(), "t1"))
+        src = Path(worker.__file__).read_text(encoding="utf-8")
+        self.assertIn('if final_status == "completed" and task.get("projekt_id") and not task.get("rad_id"):\n'
+                      '            leveranssteg_uppdrag_klart(client, task_id)', src)
+
     def test_payment_link_is_the_edge_function_with_the_service_key(self):
         sent = {}
 

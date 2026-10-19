@@ -584,3 +584,16 @@ Codex beställde rättelsen. PR:en är separat, från main `b219dad`, och ändra
 - **Övriga tester:** alla självtester är gröna, bland annat leveranssteg 8/8 och rättigheter 72/72, och Python ger 487 OK.
 - `STATUS.json` listar 125 under `ej_i_drift`. Ingen produktionsinstallation har gjorts.
 
+### 2026-10-19, Claude — 130: workern kopplar och verifierar automatiska leveranssteg (inte i drift)
+
+Ägaren sa "gör det" till BO-01:s nästa steg. PR:en utgår från main `e1bc32a` och ändrar inte behörigheter, regler eller autonomi.
+- **Nya funktioner, båda SECURITY DEFINER och bara för service_role:**
+  - `zeus_leveranssteg_for_uppdrag(task)` listar projektets steg för ett pågående projektuppdrag, bara metadata.
+  - `zeus_leveranssteg_uppdrag_klart(task)` kräver ett slutfört projektuppdrag och sätter dess kopplade automatiska steg i aktuell period till klara. Varje steg loggas.
+- **Worker:** verktygen `projekt_steg_lista` och `projekt_steg_koppla`, och anropet efter `completed` för projektuppdrag. Ett fel i det anropet loggas men fäller aldrig uppdraget.
+- **Varför inte en trigger:** en trigger ändrade utfallet i de redan installerade självtesten för 124 och 125.
+- **Tester:**
+  - självtestet `zeus_selftest_leveranssteg_auto` ger 4/4, med mutationsprov;
+  - alla självtester är gröna;
+  - Python ger 490 OK.
+- `STATUS.json` listar 130 under `ej_i_drift`. Ingen produktionsinstallation har gjorts.

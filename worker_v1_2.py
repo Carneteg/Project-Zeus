@@ -365,7 +365,9 @@ PROJEKT_RAD = ("\n\nSkriv bara i projektets mapp (se projekt_lage) med write_fil
                "content=\"width=device-width, initial-scale=1\">, ingen sida bredare än skärmen, köpknappen "
                "synlig i båda vyerna, innehållet läsbart utan JavaScript, inga mallrester och inga "
                "inloggningar. Lägg till en 404.html som länkar till startsidan. "
-               "Workern kontrollerar, publicerar och pushar när du är klar.")
+               "Workern kontrollerar, publicerar och pushar när du är klar. "
+               "Läs projektets leveranssteg med projekt_steg_lista och koppla uppdraget med "
+               "projekt_steg_koppla till det automatiska steg det utför, om ett sådant finns.")
 
 
 KOMPONENT_RAD = ("\n\nKOMPONENTBEVAKNING (097). Projektets stack: statisk HTML, CSS och JS utan byggsteg, "
@@ -1560,6 +1562,18 @@ def visuell_steg(steg, lev, sha):
     return res
 
 
+def leveranssteg_uppdrag_klart(client, task_id):
+    """130: a finished project task makes its linked automatic delivery steps
+    done; steps waiting on them become ready. The database checks that the task
+    is completed and which steps it is linked to. A failure here never fails
+    the task; it is logged."""
+    try:
+        return client.rpc("zeus_leveranssteg_uppdrag_klart", {"p_task": task_id}).execute().data
+    except Exception as e:
+        print(f"[warn] leveransstegen kunde inte verifieras: {e}")
+        return None
+
+
 def make_projekt_ops(client, task_id, lev=None):
     """Verktyg för ett projektuppdrag (081/083/097). Databasen och Edge
     Functions prövar mandat och budget igen."""
@@ -1569,6 +1583,25 @@ def make_projekt_ops(client, task_id, lev=None):
                     "message": "Projektets läge."}
         except Exception as e:
             return {"success": False, "message": f"Läget gick inte att läsa: {e}"}
+
+    def projekt_steg_lista(args):
+        # 130: the project's delivery steps (metadata only), so the agent can link this task.
+        try:
+            steg = client.rpc("zeus_leveranssteg_for_uppdrag", {"p_task": task_id}).execute().data or []
+        except Exception as e:
+            return {"success": False, "message": f"Stegen gick inte att läsa: {e}"}
+        return {"success": True, "steg": steg,
+                "message": ("Koppla uppdraget med projekt_steg_koppla till det automatiska steg det utför. "
+                            "Manuella och blockerade steg kopplas inte; de sköts av Tobias.")}
+
+    def projekt_steg_koppla(args):
+        try:
+            data = client.rpc("zeus_leveranssteg_koppla_uppdrag",
+                              {"p_steg": args.get("steg_id"), "p_task": task_id}).execute().data or {}
+        except Exception as e:
+            return {"success": False, "message": f"Kopplingen nekades: {e}"}
+        return {"success": True, **data,
+                "message": "Uppdraget är kopplat. Steget blir klart när uppdraget är slutfört."}
 
     def projekt_klar(args):
         try:
@@ -1663,6 +1696,8 @@ def make_projekt_ops(client, task_id, lev=None):
         return {"success": True, "message": "Blockeraren är sparad."}
 
     return {"projekt_lage": projekt_lage,
+            "projekt_steg_lista": projekt_steg_lista,
+            "projekt_steg_koppla": projekt_steg_koppla,
             "projekt_komponent_foreslag": projekt_komponent_foreslag,
             "projekt_komponent_hamta": idempotent(client, task_id, "projekt_komponent_hamta", projekt_komponent_hamta),
             "projekt_komponent_blockera": idempotent(client, task_id, "projekt_komponent_blockera", projekt_komponent_blockera),
@@ -2922,6 +2957,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                               {"agent": outcome["status"], "ateruppt": bool(resumed)}, nyckel=f"{task_id}:uppdrag:{final_status}",
                               varaktighet_s=int(time.time() - task_start_ts))
             larande_aterkoppling(client)
+        if final_status == "completed" and task.get("projekt_id") and not task.get("rad_id"):
+            leveranssteg_uppdrag_klart(client, task_id)
         log_db_event(
             client, "task_finished",
             {"status": final_status, "agent_status": outcome["status"]},

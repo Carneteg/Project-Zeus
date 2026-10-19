@@ -142,6 +142,11 @@ Selftestets utfall i produktion, en skärmbild av projektvyn med andelarna, samt
   - Säkerhetsrapporten är inte helt grön. Antalet SECURITY DEFINER-funktioner som inloggade kan anropa ökade från 60 till 69.
     - Sex av de nio nya prövar ägaren eller workern: `besluta` och `kvittera` prövar `is_admin()`, medan `verifiera`, `koppla_uppdrag`, `ny_period` och `automationsforslag` prövar `is_admin()` eller service_role.
     - Tre läshjälpare saknar egen ägarvakt: `redo`, `agarbeslutat` och `periodens_uppdrag`. De läser förbi RLS, så en inloggad användare som inte är ägaren och som känner till ett stegs id kan få ett ja/nej eller ett uppdrags-id tillbaka. Rättelsen 125 gör dem till SECURITY INVOKER och tar bort service_roles direkta anropsrätt. Den är byggd och testad lokalt med självtestet `zeus_selftest_leveranssteg_invoker` (6/6) men inte installerad. Vyerna och ägarens funktioner fungerar som förut, och den som inte är ägaren får inget.
+- **Implementerat och testat lokalt (130, inte i drift):** workern kopplar och verifierar automatiska steg.
+  - Agenten har två nya verktyg i projektuppdrag. `projekt_steg_lista` läser projektets steg via `zeus_leveranssteg_for_uppdrag`, bara metadata. `projekt_steg_koppla` kopplar uppdraget via den befintliga `zeus_leveranssteg_koppla_uppdrag`.
+  - När ett projektuppdrag slutförs anropar workern `zeus_leveranssteg_uppdrag_klart`. Databasen prövar att uppdraget är slutfört och sätter de kopplade automatiska stegen i aktuell period till klara. Steg som väntar på dem blir då redo. Varje steg loggas i `agent_events`, och ett fel här fäller aldrig uppdraget.
+  - Det blev ett uttryckligt anrop i stället för en trigger, eftersom en trigger ändrade utfallet i de installerade självtesten för 124 och 125.
+  - `zeus_selftest_leveranssteg_auto` ger 4/4. Mutationsprov: om statusändringen tas bort blir det 3/4.
 - **Verifierat i drift:** inget. Ett riktigt projekt där steg föreslås, beslutas, kvitteras och verifieras i Kommandobryggan saknas fortfarande. Koppling av uppdrag görs av ägaren tills workern kan göra det.
 - **Blockerare:** prov med ett riktigt projekt. 125 granskas och installeras därefter.
 - **Nästa ägarbeslut:** göra provet med det första riktiga projektet.
