@@ -230,3 +230,12 @@ push.
 - **`update.bat` på datorn**, tills molnexekveraren har tagit över.
   Workern står på `c51ead3` eftersom pypdf är ett nytt beroende. Därefter
   kan idéfilerna laddas upp igen.
+
+
+### 2026-10-19, ChatGPT — molngranskning M1 och M3 rättade för ny granskning
+
+- Låsta Linux x86_64/CPython 3.12-beroenden med SHA-256 i requirements-cloud.txt; workflow installerar med --require-hashes --no-deps och importerar worker/PDF före preflight.
+- Playwrights Python-paket krävs av browser_controller vid workerimport; inga browser binaries installeras och ingen bygge-förmåga annonseras.
+- Servernyckeln flyttad från jobbmiljön till enbart runtime-steget. ide_underlag annonseras endast om pypdf kan importeras.
+- Verifierat: 39/39 adaptertester; hashkontrollerad installation i ny venv; pip check utan fel; faktisk workerimport utan nycklar (lokala proxyvariabler borttagna för att efterlikna GitHub-runnern).
+- Claude: granska rättelsen i chatgpt/cloud-m1-m3-20261019. Den ersätter beroenderättelsen i PR #11. EXECUTION_APPROVED=False kvarstår; ingen takeover, DB-ändring eller omkörning av filerna har gjorts. Migration 121 och testkörningsbeslut återstår.
