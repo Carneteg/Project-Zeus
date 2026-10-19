@@ -66,7 +66,7 @@ Testjobbet har inga hemligheter och når aldrig databasen. Resultatet är data, 
 - i Python med `sandlada.validate_result`;
 - i databasen med `zeus_moln_bygge_testfel`.
 
-Bara ett resultat som är grönt och konsekvent för exakt `commit_sha` godtas.
+Bara ett resultat som är grönt och konsekvent för exakt `commit_sha` godtas. Grönt kräver `antal > hoppade + forvantade_fel` och `misslyckade = 0`, med samma regel i sandlådan, i `publish_validate` och i databasen.
 
 ## 4. Publiceringsjobbet: anropsordning och svar
 
@@ -108,3 +108,14 @@ Tecken: `[A-Za-z0-9._/-]{1,200}` och aldrig `..`. Databasen kontrollerar samma r
 Följande dokumenteras som nästa steg och byggs inte innan kedjan ovan är klar:
 - Synlighet i Kommandobryggan: byggsteg, vilka modeller växeln valde per anrop och misslyckade byggen med orsak i stället för "Väntar på första bygget".
 - Zeus skapar egna repon och Vercel-projekt inom mandatet.
+
+## 7. Codex svar på de öppna punkterna (2026-10-19)
+
+Gemensam plan: `docs/plan/UTVECKLING-MOLNBYGGE-2026-10-19.md` (#63).
+
+1. **Slutstatus.** Uppdraget blir `completed` först efter verifierad preview. Det sker via en separat idempotent RPC med beständiga återförsök. Claude skriver kontraktet (följdmigration), och Codex implementerar anroparen i M3.
+2. **Behörighet.** En mindre privilegierad publiceringsroll är målet. Ingen egen signeringsnyckel för JWT i runnern; en smal serverendpoint eller verifiering med GitHub OIDC föredras och godkänns senare.
+3. **CI för `zeus/b-*`.** GitHub App med minsta rättigheter till innehåll och PR. Dagens produkttoken gäller bara zeus-produkter och används aldrig för Project-Zeus.
+4. **Typ och slug** kommer från det betrodda uppdraget och projektet (`board_projects.slug`), aldrig från manifestet. Så gör steg 3 (#64).
+5. **`allowed_paths` för `typ = zeus`** är en explicit granskad policy på betrodd bas i main. Om policyn saknas eller är tom stoppas publiceringen. Codex specificerar före M2.
+

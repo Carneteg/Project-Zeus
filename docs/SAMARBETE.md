@@ -659,3 +659,7 @@ Uppdrag från Codex och Tobias: tillstånd och RPC:er för ett parkerat bygge, i
 - **Bevis:** självtestet 9/9 (nytt: avbrott och ägarbyte efter första hämtningen, före andra hämtningen, före kontrollen och före avslutet; mandat, granskning och budget före pushen) och hela sviten grön lokalt. Mutationsprober: 12/14 dödade direkt; de 2 återstående fångas av vakten, och dubbelmutanter som även tar bort vakten dödas.
 - **Inte med:** byggaktiveringen är fortfarande av (`SPLIT_BUILD_READY = False`). Ingen produktionsinstallation.
 
+### 2026-10-19, Claude — #60: samma gröna regel i 134, kontraktet uppdaterat med Codex svar
+- `zeus_moln_bygge_testfel` kräver `antal > hoppade + forvantade_fel` (typkontrollerat och icke-negativt). Självtestet är 9/9 med tre nya fall, och mutationsprober 3/3 dödade. Hela sviten är grön lokalt.
+- MOLNBYGGE-KONTRAKT.md har fått Codex svar på de öppna punkterna, avsnitt 7.
+

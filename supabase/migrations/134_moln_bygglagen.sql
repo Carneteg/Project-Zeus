@@ -132,7 +132,7 @@ end $$;
 create or replace function zeus_moln_bygge_testfel(p jsonb, p_commit text)
 returns text language plpgsql immutable set search_path = public as $$
 declare
-  antal numeric; miss numeric; hopp numeric;
+  antal numeric; miss numeric; hopp numeric; forv numeric;
 begin
   if p is null or jsonb_typeof(p) <> 'object' then
     return 'testresultat saknas';
@@ -150,13 +150,17 @@ begin
     return 'testresultatet gäller en annan commit';
   end if;
   if coalesce(jsonb_typeof(p -> 'antal'), '') <> 'number' or coalesce(jsonb_typeof(p -> 'misslyckade'), '') <> 'number'
-     or coalesce(jsonb_typeof(coalesce(p -> 'hoppade', '0'::jsonb)), '') <> 'number' then
+     or coalesce(jsonb_typeof(coalesce(p -> 'hoppade', '0'::jsonb)), '') <> 'number'
+     or coalesce(jsonb_typeof(coalesce(p -> 'forvantade_fel', '0'::jsonb)), '') <> 'number' then
     return 'testresultatet saknar antal';
   end if;
   antal := (p ->> 'antal')::numeric; miss := (p ->> 'misslyckade')::numeric;
   hopp := coalesce((p ->> 'hoppade')::numeric, 0);
-  if antal <> trunc(antal) or miss <> trunc(miss) or hopp <> trunc(hopp)
-     or antal > 100000 or miss <> 0 or hopp < 0 or antal - hopp < 1
+  forv := coalesce((p ->> 'forvantade_fel')::numeric, 0);
+  -- Grönt kräver ett test som verkligen kördes: antal > hoppade + forvantade_fel
+  -- (samma regel som cloud/sandlada.py och cloud/publish_validate.py).
+  if antal <> trunc(antal) or miss <> trunc(miss) or hopp <> trunc(hopp) or forv <> trunc(forv)
+     or antal > 100000 or miss <> 0 or hopp < 0 or forv < 0 or antal - hopp - forv < 1
      or p ? 'fel' or coalesce(jsonb_array_length(case when jsonb_typeof(p -> 'fel_tester') = 'array'
                                                       then p -> 'fel_tester' end), 0) > 0
      or (p ? 'fel_tester' and jsonb_typeof(p -> 'fel_tester') <> 'array') then
@@ -717,7 +721,9 @@ begin
       foreach e in array array[null::jsonb, test1 || '{"ok":false}', test1 || jsonb_build_object('commit', c2),
                                test1 || '{"misslyckade":1}', test1 || '{"hoppade":5}', test1 || '{"fel":"krasch"}',
                                test1 || '{"schema":2}', test1 || '{"antal":5.5}', test1 || '{"fel_tester":["a"]}',
-                               test1 || '{"antal":"5"}', test1 - 'commit', '[]'::jsonb] loop
+                               test1 || '{"antal":"5"}', test1 - 'commit', '[]'::jsonb,
+                               test1 || '{"forvantade_fel":4}', test1 || '{"forvantade_fel":"0"}',
+                               test1 || '{"forvantade_fel":-1}'] loop
         if zeus_moln_bygge_testfel(e, c1) is null then
           m3 := 'ett testresultat som inte är grönt för samma commit godtogs: ' || coalesce(e::text, 'null');
           exit;
