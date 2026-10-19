@@ -625,3 +625,23 @@ Codex underkände förslaget för molnflödet, och Claude instämmer. Genererad 
   - `publicera`: kör aldrig kod, kontrollerar paketets sha256 mot databasen, validerar sökvägar och filtyper, kortlivad skrivtoken bara här.
   - Designen redovisar dagens skydd per uppdragstyp och steg 1–5 med vem som gör vad.
 - Ingen ändring i molnflödet, inget molnbygge startat. Molnets tester ger 56 OK.
+
+### 2026-10-19, Claude — molnbygge steg 2: migration 134, tillstånd för parkerade byggen (inte i drift)
+
+Uppdrag från Codex och Tobias: tillstånd och RPC:er för ett parkerat bygge, i en egen PR.
+- **Tabellen `zeus_moln_bygglagen`:**
+  - innehåller uppdrag, paketets sha256, bas, commit, `github_run_id` och `github_run_attempt`, agent- och publiceringsexekverare, testresultat (högst 32 kB), orsak och tidsgräns;
+  - unik per uppdrag, körning och försök, och högst ett pågående bygge per uppdrag;
+  - vakten: bara funktionerna skriver, inget raderas, identitet, paket och körning ändras aldrig, stegen följer en fast ordning och ett avslutat bygge ändras aldrig.
+- **RPC:er** (bara service_role och den påslagna exekveraren `zeus-cloud`):
+  - **`parkera`:** bara ett eget pågående bygge. Idempotent med samma värden; andra värden för samma nyckel nekas. Uppdraget står kvar som `running` med `claimed_by` null, så claim lämnar inte ut det och omstartsåterställningen rör det inte.
+  - **`hamta`:** bara samma körning och försök. Ger paketets sha, bas och commit och förlänger tidsgränsen med 60 minuter. Ett utgånget eller avbrutet uppdrag ger `ok: false` och stängs.
+  - **`avsluta`:** bara den exekverare som hämtade, med samma körning. Ett misslyckat bygge kräver orsak och misslyckar uppdraget. Idempotent.
+  - **`svep`:** alla pågående byggen som passerat tidsgränsen blir utgångna, och uppdragen misslyckas med orsak.
+- **Självtest `zeus_selftest_moln_bygglagen`:** 7/7.
+  - Rättigheter, parkering, hämtning, avslut, fail-closed, vakten och svepets rollkrav.
+  - Ett testfel hittades och rättades: en underfråga i samma sats som svepet ser inte svepets ändringar.
+  - **Mutationsprov:** sju mutanter, alla fångade. De tar bort försöksbindningen vid hämtning, tar bort att uppdraget misslyckas vid utgång, tar bort sha-kontrollen vid idempotens, tar bort orsakskravet vid misslyckat avslut, och låter vakten tillåta byte av sha eller försök.
+  - Testet för byte av sha gick först igenom på fel grund: ett avslutat bygge ändras aldrig. Nu prövas det på ett parkerat bygge.
+  - Hela självtestsviten är grön, bland annat rättigheter 73/73 och vyrättigheter 2/2.
+- **Inte med:** ingenting slår på molnbyggen (`SPLIT_BUILD_READY = False`). Workern anropar inte RPC:erna förrän i steg 3. Ingen produktionsinstallation; `STATUS.json` listar 134 under `ej_i_drift`.
