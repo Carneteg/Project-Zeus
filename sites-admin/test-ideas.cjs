@@ -14,8 +14,8 @@ function setup({rows=[row],rpc,readError=false}={}){
  vm.createContext(ctx);vm.runInContext(validator+processSrc+source,ctx);return {ctx,node,calls,reads,confirms,run:s=>vm.runInContext(s,ctx)};
 }
 const KRIT='Köpknappen leder till Stripe\nMobilvyn har inga rullister\nPriset syns ovanför vecket';
-function button(action,{budget=['100','50','0','0'],mandat=['publicera'],read=true,cardSha=sha,question='Undersök betalningsviljan',kriterier=KRIT,designref=''}={}){
- const card={dataset:{ideaId:id,boardSha:cardSha},querySelector(s){if(s.includes('data-idea-budget'))return {value:budget[['bygge','verktyg','annonser','utskick'].findIndex(k=>s.includes(k))]??''};if(s==='[data-idea-read]')return {checked:read};if(s==='[data-idea-kriterier]')return {value:kriterier};if(s==='[data-idea-designref]')return {value:designref};return {value:s==='[data-idea-question]'?question:'Kommentar'};},querySelectorAll:()=>mandat.map(x=>({dataset:{ideaMandat:x}}))};
+function button(action,{budget=['100','50','0','0'],mandat=['publicera'],read=true,cardSha=sha,question='Undersök betalningsviljan',kriterier=KRIT,designref='',motsagelse=null}={}){
+ const card={dataset:{ideaId:id,boardSha:cardSha},querySelector(s){if(s.includes('data-idea-budget'))return {value:budget[['bygge','verktyg','annonser','utskick'].findIndex(k=>s.includes(k))]??''};if(s==='[data-idea-read]')return {checked:read};if(s==='[data-idea-kriterier]')return {value:kriterier};if(s==='[data-idea-designref]')return {value:designref};if(s==='[data-idea-motsagelse]')return motsagelse;return {value:s==='[data-idea-question]'?question:'Kommentar'};},querySelectorAll:()=>mandat.map(x=>({dataset:{ideaMandat:x}}))};
  return {dataset:{ideaAction:action},closest:()=>card};
 }
 async function main(){
@@ -46,5 +46,7 @@ async function main(){
  for(const opt of [{budget:['','0','0','0'],mandat:[]},{budget:['0','0','0','0'],mandat:['utskick']},{budget:['0','0','0','-1'],mandat:['utskick']},{budget:['0','0','0','0.001'],mandat:['utskick']}]){b=setup();await b.run('loadIdeas()');b.ctx.btn=button('approve',opt);await b.run('ideaAction(btn)');assert.equal(b.calls.length,0);}
  b=setup({rpc:async(name,args)=>({data:{ide_id:id,project_id:id,status:'godkand',budget_sek:175,mandat:args.p_mandat}})});await b.run('loadIdeas()');b.ctx.btn=button('approve',{budget:['100','50','0','25'],mandat:['utskick']});await b.run('ideaAction(btn)');assert.equal(b.calls[0].args.p_budget_utskick_sek,25);assert(b.confirms[0].includes('Utskick: 25 kr'));assert(b.confirms[0].includes('175 kr'));assert(!b.run('ideaUncertain'));console.log('PASS outreach mandate requires budget and exact four-part total/receipt');
 
+ b=setup({rpc:async(name,args)=>({data:{ide_id:id,project_id:id,status:'godkand',budget_sek:150,mandat:args.p_mandat}})});await b.run('loadIdeas()');b.ctx.btn=button('approve',{motsagelse:{checked:false}});await b.run('ideaAction(btn)');assert.equal(b.calls.length,0,'motsägelse utan bekräftelse skickas inte');
+ b.ctx.btn=button('approve',{motsagelse:{checked:true}});await b.run('ideaAction(btn)');assert.equal(b.calls.filter(c=>c.name==='zeus_ide_godkann_kriterier').length,1);console.log('PASS budget contradiction blocks approval until the owner confirms an unambiguous amount');
 }
 main().catch(e=>{console.error(e);process.exit(1)});
