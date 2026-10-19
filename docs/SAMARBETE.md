@@ -387,6 +387,13 @@ Tobias ville kunna:
 - **Routningen i databasen** (ägarens inställning) är orörd.
   - P1 #4, det döda ledet `gemini_aistudio`, är ett ägarval i Kommandobryggan och föreslås i PR:en.
 - Ingen migration. Python är grönt.
+### 2026-10-19, Claude — QA-granskningen, åtgärd 3: ett textsvar styrs tillbaka till ett verktygsanrop
+
+- **P0 #2–#3:** när modellen svarar med text men inte anropar något verktyg slutar körningen inte längre direkt.
+  - Texten sparas i historiken som `text_svar`, och modellen får veta att inget har sparats. Den uppmanas att anropa sparverktyget eller `finish_task`.
+  - Det görs högst `TEXT_REPLY_RETRIES` = 2 gånger. Sedan stoppas körningen som förut, med den senaste texten som sammanfattning.
+- **Bakgrunden:** systemkarta-uppdraget 2026-10-19 skrev hela kartan som text och gick till felkön utan att något sparades.
+- **Tester:** `tests/test_granskning.py` prövar att verktygsanropet körs efter påminnelsen, att texten finns kvar, att antalet försök är begränsat och att den tomma svarsvägen fungerar som förut. Python är grönt.
 ### 2026-10-19, Claude — molnbygge: byggen och projekt utan PC:n (kod klar, flödet väntar på ägaren)
 
 Tobias: "kör molnbygget nu ovanpå #35", och därefter "merga först och sedan 35". #34 är mergad (841b52a). #35 är uppdaterad mot main och väntar på sina obligatoriska kontroller.

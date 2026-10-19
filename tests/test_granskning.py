@@ -448,7 +448,10 @@ class Avbrott(unittest.TestCase):
         empty = types.SimpleNamespace(content=[])
         text = types.SimpleNamespace(content=[types.SimpleNamespace(type="text", text="ÄNDRA (CHANGE)")])
         out, asked = self._run_with_replies([empty, text])
-        self.assertEqual(asked, 2)
+        # empty (asked again), text (pushed back to a tool call), empty (asked
+        # again, the last allowed), empty: the run stops and keeps the text.
+        self.assertEqual(asked, 4)
+        self.assertEqual(out["status"], "stopped")
         self.assertEqual(out["summary"], "ÄNDRA (CHANGE)")
 
     def test_empty_replies_are_retried_only_a_bounded_number_of_times(self):
@@ -456,6 +459,37 @@ class Avbrott(unittest.TestCase):
         self.assertEqual(asked, agent.EMPTY_REPLY_RETRIES + 1)
         self.assertEqual(out["status"], "stopped")
         self.assertEqual(out["summary"], "No executable action returned.")
+
+
+    def test_a_text_reply_is_pushed_back_to_a_tool_call_with_the_text_kept(self):
+        # QA 2026-10-19: the system map was written as text and nothing was saved.
+        seen = []
+        replies = [types.SimpleNamespace(content=[types.SimpleNamespace(type="text", text="Komponenter: A, B")]),
+                   types.SimpleNamespace(content=[types.SimpleNamespace(
+                       type="tool_use", name="write_file", input={"path": "docs/x.md", "content": "A, B"})])]
+
+        def ask_agent(goal, history, task_state):
+            seen.append([dict(h) for h in history])
+            return replies.pop(0) if replies else types.SimpleNamespace(content=[])
+        ran = []
+        saved = agent.ask_agent
+        agent.ask_agent = ask_agent
+        try:
+            agent.run_agent("Rita kartan", tool_policy=lambda name, args: ran.append(name) or {"success": True})
+        finally:
+            agent.ask_agent = saved
+        self.assertEqual(ran, ["write_file"], "after the push-back the tool call runs")
+        pushed = seen[1][-1]
+        self.assertEqual(pushed["action"], "text_svar")
+        self.assertEqual(pushed["arguments"]["text"], "Komponenter: A, B")
+        self.assertIn("called no tool", pushed["execution_result"]["message"])
+
+    def test_text_replies_are_pushed_back_only_a_bounded_number_of_times(self):
+        text = lambda: types.SimpleNamespace(content=[types.SimpleNamespace(type="text", text="Bara text")])
+        out, asked = self._run_with_replies([text() for _ in range(10)])
+        self.assertEqual(asked, agent.TEXT_REPLY_RETRIES + 1)
+        self.assertEqual(out["status"], "stopped")
+        self.assertEqual(out["summary"], "Bara text")
 
 
 class Migrationen(unittest.TestCase):
