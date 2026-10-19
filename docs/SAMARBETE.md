@@ -568,3 +568,19 @@ Uppdrag från Tobias: datakontraktet för 124 i en separat PR. PR:en innehåller
   - Tre läshjälpare (`redo`, `agarbeslutat`, `periodens_uppdrag`) saknar egen vakt. Föreslagen rättelse är 125, som gör dem till SECURITY INVOKER. Den är inte byggd.
 - BO-01 och BO-02 är inte verifierade i drift.
 
+### 2026-10-19, Claude — 125: läshjälparna från 124 som SECURITY INVOKER (inte i drift)
+
+Codex beställde rättelsen. PR:en är separat, från main `b219dad`, och ändrar varken behörigheter, regler eller autonomi.
+- `redo`, `agarbeslutat` och `periodens_uppdrag` körs nu med anroparens rättigheter, så tabellernas RLS gäller. Kropparna är oförändrade.
+- service_role saknar tabellrättigheter sedan 124 och skulle få permission denied. Dess direkta anropsrätt till de tre dras därför in. Ingen klient anropar dem direkt.
+- Workerns riktiga vägar är SECURITY DEFINER och läser som förut: foresla, koppla_uppdrag och verifiera.
+- **Självtestet `zeus_selftest_leveranssteg_invoker` ger 6/6.** Det byter roll och prövar:
+  - att ägaren får rätta svar direkt och i vyerna;
+  - att service_role klarar foresla och koppla_uppdrag men inte direkta anrop;
+  - att en annan inloggad användare får samma svar som för ett okänt steg och tomma vyer;
+  - att anonym nekas;
+  - att verifiera fortfarande avblockerar nästa steg.
+- **Mutationsprov:** med SECURITY DEFINER tillbaka fångas felet, och en annan användare kan då skilja ett riktigt steg från ett okänt. Läckan var alltså verklig. Med service_roles anropsrätt tillbaka fångas också det.
+- **Övriga tester:** alla självtester är gröna, bland annat leveranssteg 8/8 och rättigheter 72/72, och Python ger 487 OK.
+- `STATUS.json` listar 125 under `ej_i_drift`. Ingen produktionsinstallation har gjorts.
+
