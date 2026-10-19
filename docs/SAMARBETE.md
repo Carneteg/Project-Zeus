@@ -667,3 +667,6 @@ Tester: molnet 81 OK. Docker-beviset ger OK i alla fyra fall: angrepp, rött byg
 ### 2026-10-19, Claude — #59: ingen gc i bakgrunden
 - `test_refuses_a_too_large_tree_before_extracting_anything` föll en gång i push-körningen. Orsaken var `OSError: Directory not empty: pack`: en fristående `git gc --auto` skrev i repot medan tempkatalogen städades. Ingen flake att köra om, utan en verklig brist: samma bakgrundsprocess kunde skriva i publiceringsjobbets repo efter anropet.
 - `cloud/sandlada.py` stänger av `gc.auto` och `maintenance.auto` för alla git-anrop via `GIT_CONFIG_COUNT`. Testhjälparna gör samma sak, och ett nytt test kontrollerar det. 26/26 gröna, ExportTree 20 gånger i rad gröna.
+
+### 2026-10-19, Claude — #59: samma gröna regel som publiceringen och 134
+- `sandlada.run_tests` och `validate_result` kräver nu `antal > hoppade + forvantade_fel`, samma regel som `publish_validate` (#61) och `zeus_moln_bygge_testfel` (#60). Nya testfall. Notering: `leverans.parse_unittest` räknar redan `expected failures=` som fel, så ett väntat fel var aldrig grönt i sandlådan.

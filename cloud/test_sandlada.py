@@ -171,6 +171,15 @@ class RunTests(unittest.TestCase):
         self.assertFalse(r['ok']); self.assertIn('hoppades', r['fel'])
         s.validate_result(r)
 
+    def test_only_skipped_or_expected_failures_is_not_green(self):
+        # antal > hoppade + forvantade_fel, as in publish_validate and zeus_moln_bygge_testfel.
+        out = 'Ran 2 tests in 0.0s\n\nOK (skipped=1, expected failures=1)\n'
+        r = s.run_tests('/tmp', SHA, stream=self.fake(out), remove=lambda n: None)
+        self.assertFalse(r['ok']); self.assertIn('väntades misslyckas', r['fel'])
+        s.validate_result(r)
+        r = s.run_tests('/tmp', SHA, stream=self.fake('Ran 2 tests in 0.0s\n\nOK (skipped=1)\n'), remove=lambda n: None)
+        self.assertTrue(r['ok'], 'one test really ran')
+
     def test_nonzero_exit_without_failures_is_red_with_a_reason(self):
         r = s.run_tests('/tmp', SHA, stream=self.fake('Ran 1 test in 0.0s\n\nOK\n', 137), remove=lambda n: None)
         self.assertFalse(r['ok']); self.assertIn('137', r['fel'])
@@ -236,11 +245,14 @@ class ValidateResult(unittest.TestCase):
 
     def test_counts_must_agree_with_ok(self):
         for bad in (self.base(misslyckade=1), self.base(hoppade=3), self.base(antal=0), self.base(fel='x'),
-                    self.base(misslyckade=4, ok=False), self.base(ok=False)):
+                    self.base(misslyckade=4, ok=False), self.base(ok=False),
+                    self.base(hoppade=1, forvantade_fel=2), self.base(forvantade_fel=3)):
             with self.assertRaises(s.SandladaFel):
                 s.validate_result(bad)
         self.assertFalse(s.validate_result(self.base(ok=False, misslyckade=1))['ok'])
         self.assertFalse(s.validate_result(self.base(ok=False, fel='tidsgränsen 900 s', antal=0))['ok'])
+        self.assertFalse(s.validate_result(self.base(ok=False, forvantade_fel=3))['ok'], 'red without a real test')
+        self.assertTrue(s.validate_result(self.base(hoppade=1, forvantade_fel=1))['ok'])
 
     def test_refuses_extra_or_missing_keys(self):
         with self.assertRaises(s.SandladaFel):
