@@ -1,0 +1,110 @@
+# Molnbygget: datakontrakt mellan agent, test och publicering
+
+Status: förslag för gemensam granskning (Claude, Codex) innan publiceringsdelen i steg 3 kodas.
+Byggaktiveringen är av (`SPLIT_BUILD_READY = False`) tills hela kedjan är granskad och torrprovad.
+
+**Kedjan:**
+1. godkänd enkel produkt;
+2. agentpaket;
+3. isolerade tester;
+4. betrodd validering och push;
+5. verifierad preview.
+
+**Ägare:**
+- **Claude:** `cloud_runtime.py`, `cloud/sandlada*.py`, migration 134 och steg 3 (agentjobbet genererar och parkerar bygget).
+- **Codex:** `cloud/publish_validate.py` och `cloud/test_publish_validate.py` (steg 4: betrodd validering och integration), miljökonfiguration och verifiering. Claude skapar eller ändrar inte de filerna.
+
+## 1. Sanningskälla
+
+Databasen (`zeus_moln_bygglagen`, migration 134) är den enda betrodda källan för:
+- uppdrag;
+- körning (`run_id`, `run_attempt`);
+- bas;
+- commit;
+- paketets sha256;
+- mål;
+- steg.
+
+Artefakterna mellan jobben är obetrodda bytes. Publiceringen läser identitet och sha från `zeus_moln_bygge_hamta`, aldrig från en artefakt. Manifestet nedan används bara för att hitta filerna. Om manifestet och databasen skiljer sig åt avbryts bygget.
+
+## 2. Agentjobbet → artefakt `zeus-bygge-<run_id>-<run_attempt>`
+
+| Fil | Innehåll | Gräns |
+|---|---|---|
+| `bygge.bundle` | `git bundle create bygge.bundle <bas>..<commit>`, exakt en ref | `sandlada.MAX_BUNDLE_BYTES` |
+| `bygge.json` | manifest, se nedan | 4 KB |
+
+```json
+{
+  "schema": 1,
+  "task_id": "uuid",
+  "run_id": 123456789,
+  "run_attempt": 1,
+  "bas_sha": "40 hex",
+  "commit_sha": "40 hex",
+  "paket_sha256": "64 hex, sha256 av bygge.bundle",
+  "typ": "zeus | projekt",
+  "projekt_slug": "endast för projekt, [a-z0-9-]{3,30}"
+}
+```
+
+Agentjobbet gör följande, i den här ordningen:
+1. Det bygger committen i en arbetskopia utan skrivtoken.
+2. Det skapar paketet och räknar ut sha256.
+3. Det anropar `zeus_moln_bygge_parkera(task, worker, run_id, run_attempt, paket_sha256, bas_sha, commit_sha, minuter=90)`.
+4. Det laddar upp artefakten.
+
+Agentjobbet kör aldrig genererad kod (den körs bara i testjobbet).
+
+## 3. Testjobbet → artefakt `zeus-test-<run_id>-<run_attempt>`
+
+| Fil | Innehåll |
+|---|---|
+| `test-resultat.json` | `sandlada.run_tests` schema 1: `schema, ok, commit, kommando, antal, misslyckade` (krav), `hoppade, forvantade_fel, sekunder, fel, fel_tester, hoppade_tester, utdrag` (valfria) |
+
+Testjobbet har inga hemligheter och når aldrig databasen. Resultatet är data, och samma regler prövas två gånger:
+- i Python med `sandlada.validate_result`;
+- i databasen med `zeus_moln_bygge_testfel`.
+
+Bara ett resultat som är grönt och konsekvent för exakt `commit_sha` godtas.
+
+## 4. Publiceringsjobbet: anropsordning och svar
+
+Varje `zeus_spärr: …` från databasen är ett hårt stopp. Det betyder ingen push, och jobbet avslutas med fel.
+
+| # | Steg | Anrop | Svar som går vidare | Annars |
+|---|---|---|---|---|
+| a | Hämta | `zeus_moln_bygge_hamta(task, worker, run_id, run_attempt)` | `{ok:true, steg:'publicerar', paket_sha256, bas_sha, commit_sha, utgar_at}` | `{ok:false, steg, orsak}` → stopp. `{ok:false, avstam:true, commit_sha, mal_ref}` → gå till f2 (avstämning) |
+| b | Paketets sha | sha256(`bygge.bundle`) == `paket_sha256` från a | – | `avsluta(..., 'misslyckad', null, 'paketets sha stämmer inte')` |
+| c | Oberoende validering (Codex) | `publish_validate` på paketet med `bas_sha` och `commit_sha` från a: bundle, träd, sökvägar inom tillåten mapp, filtyper, storlek, inga hemligheter, diff | – | `avsluta(..., 'misslyckad', null, <orsak>)` |
+| d | Testresultat | `sandlada.validate_result(test-resultat.json)` och `commit == commit_sha` | – | `avsluta(..., 'misslyckad', null, <orsak>)` |
+| e | Sista grinden | `zeus_moln_bygge_kontrollera(task, worker, run_id, run_attempt, test_jsonb, mal_ref)` | `{ok:true, steg:'pushar', ny, commit_sha, mal_ref}` → pusha nu | `{ok:false, steg:'misslyckad', orsak}` → stopp (databasen har redan misslyckat bygget). `{ok:false, avstam:true}` → f2 |
+| f1 | Push | `git push <mål-repo> <commit_sha>:refs/heads/<mal_ref>`, aldrig force, GIT_ASKPASS bara i det här steget | tydligt OK → g | tydligt nekad → `avsluta(..., 'misslyckad', null, <orsak>)`. Oklart (timeout, avbrott) → f2 |
+| f2 | Avstämning | `git ls-remote <mål-repo> refs/heads/<mal_ref>` | ref == `commit_sha` → g | ref saknas eller är en annan: anropa e igen. Om `ok:true` → f1 en gång till. Annars `avsluta(..., 'misslyckad', null, 'avstämt: inte publicerat')` |
+| g | Kvitto | `zeus_moln_bygge_avsluta(task, worker, run_id, run_attempt, 'publicerad', {"commit": commit_sha, "ref": mal_ref})` | `{steg:'publicerad', ny}` | – |
+
+**Målet (`mal_ref`) räknas ut av betrodd kod från databasens uppgifter, aldrig från artefakten:**
+- `typ = zeus`: `zeus/b-<task_id[:8]>-<run_id>` i Project-Zeus. PR öppnas mot main, och CI körs.
+- `typ = projekt`: `zeus/p-<slug>-<run_id>` i zeus-produkter. Vercel bygger en preview från grenen. Ingen push till main i steg 4; befordran till produktion är ett senare steg.
+
+Tecken: `[A-Za-z0-9._/-]{1,200}` och aldrig `..`. Databasen kontrollerar samma regel.
+
+**Tidsgränser** (databasen, fail-closed):
+- parkerad: 90 min (15–180);
+- publicerar: 60 min;
+- pushar: 15 min, därefter `oklar` och avstämning.
+
+**Svepet:** `zeus_moln_bygge_svep()` misslyckar eller markerar som oklart det som har passerat sin tidsgräns.
+
+## 5. Öppna punkter att enas om
+
+1. **Uppdragets slutstatus.** `avsluta publicerad` lämnar uppdraget `running`, taget av publiceringen. Förslag: uppdraget blir `completed` först när previewen är verifierad (steg 5), med en egen RPC i 134 eller i en ny migration.
+2. **Mindre privilegier än service_role i publiceringsjobbet.** Förslag: en egen Postgres-roll med `execute` bara på `hamta`, `kontrollera` och `avsluta`, nådd via en JWT med den rollen. Den kräver en ny hemlighet och godkänns därför vid aktiveringen, inte nu.
+3. **CI-trigger för `zeus/b-*`.** En push med `GITHUB_TOKEN` startar inga nya workflows. Därför behövs PAT eller GitHub App i `zeus-publish` för att PR och CI ska starta. Codex äger frågan i steg 4.
+4. **Granskningen.** `kontrollera` kräver en godkänd granskning (`zeus_granskningar`) av just `commit_sha` när `granskning.projekt` eller `granskning.bygge` är på. Steg 3 lägger granskningen i agentjobbet före parkeringen.
+
+## 6. Efter kedjan (inte nu)
+
+Följande dokumenteras som nästa steg och byggs inte innan kedjan ovan är klar:
+- Synlighet i Kommandobryggan: byggsteg, vilka modeller växeln valde per anrop och misslyckade byggen med orsak i stället för "Väntar på första bygget".
+- Zeus skapar egna repon och Vercel-projekt inom mandatet.
