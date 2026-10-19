@@ -141,7 +141,16 @@ Selftestets utfall i produktion, en skärmbild av projektvyn med andelarna, samt
   - Claudes oberoende kontroll: den lagrade SQL-texten har samma sha256 som filen på main (`e38e0a15…0c8f`), och det finns bara en post för 124. Självtesten ger leveranssteg 8/8, systemkarta 4/4, ägarbeslut 3/3, idé från fil 6/6 och uppdragsberoenden 4/4.
   - Säkerhetsrapporten är inte helt grön. Antalet SECURITY DEFINER-funktioner som inloggade kan anropa ökade från 60 till 69.
     - Sex av de nio nya prövar ägaren eller workern: `besluta` och `kvittera` prövar `is_admin()`, medan `verifiera`, `koppla_uppdrag`, `ny_period` och `automationsforslag` prövar `is_admin()` eller service_role.
-    - Tre läshjälpare saknar egen ägarvakt: `redo`, `agarbeslutat` och `periodens_uppdrag`. De läser förbi RLS, så en inloggad användare som inte är ägaren och som känner till ett stegs id kan få ett ja/nej eller ett uppdrags-id tillbaka. Rättelsen 125 gör dem till SECURITY INVOKER och tar bort service_roles direkta anropsrätt. Den är byggd och testad lokalt med självtestet `zeus_selftest_leveranssteg_invoker` (6/6) men inte installerad. Vyerna och ägarens funktioner fungerar som förut, och den som inte är ägaren får inget.
+    - Tre läshjälpare saknar egen ägarvakt: `redo`, `agarbeslutat` och `periodens_uppdrag`. De läser förbi RLS, så en inloggad användare som inte är ägaren och som känner till ett stegs id kan få ett ja/nej eller ett uppdrags-id tillbaka. Rättat genom 125, se nästa punkt.
+- **I drift (2026-10-19):** 125 från #45 (main e1bc32a), som gör de tre läshjälparna till SECURITY INVOKER och tar bort service_roles direkta anropsrätt.
+  - Codex granskade PR:en (review 5570224885). Codex gjorde också en egen torrkörning som rullades tillbaka och gav 6/6 och 8/8, och installerade sedan `leveranssteg_lasare_invoker_125` (version 20261019102938).
+  - Claudes oberoende kontroll:
+    - den lagrade SQL-texten har samma sha256 som filen på main (`35d79a71…7147`);
+    - de tre hjälparna är inte längre SECURITY DEFINER;
+    - service_role och anon saknar anropsrätt, medan authenticated har den (vyerna);
+    - självtesten ger invoker 6/6, leveranssteg 8/8, rättigheter 72/72, vyrättigheter 2/2, systemkarta 4/4 och uppdragsberoenden 4/4;
+    - inga testrader finns kvar.
+  - Säkerhetsrapporten visar 66 inloggat anropbara SECURITY DEFINER-funktioner, mot 69 före 125, och ingen av de tre finns med. Två befintliga fynd kvarstår oförändrade: fyra tabeller med RLS men utan policy (INFO) och avstängt skydd mot läckta lösenord.
 - **Verifierat i drift:** inget. Ett riktigt projekt där steg föreslås, beslutas, kvitteras och verifieras i Kommandobryggan saknas fortfarande. Koppling av uppdrag görs av ägaren tills workern kan göra det.
-- **Blockerare:** prov med ett riktigt projekt. 125 granskas och installeras därefter.
+- **Blockerare:** prov med ett riktigt projekt.
 - **Nästa ägarbeslut:** göra provet med det första riktiga projektet.
