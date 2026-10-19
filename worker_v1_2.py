@@ -1026,7 +1026,20 @@ def build_rad_goal(rad, skill, experts=None, names=None, lage=None, domare=None)
         else:
             tail += (f"\n\nLEVERANS: skriv utlåtandet med write_file till "
                      f"{mapp}/utlatande.md och avsluta med finish_task.")
+    if rad.get("ide_id") and experts is not None:
+        tail += IDE_SIGNAL_REGEL
     return head + tail + BOARD_HARD_LINES
+
+
+# Migration 126 (BO-ZEUS-02): for an idea, the judge and The board weigh the
+# three kinds of evidence separately. The question lists them per type and says
+# what is missing; this line keeps a trend from becoming a KÖR on its own.
+IDE_SIGNAL_REGEL = (
+    "\n\nSIGNALER (126): väg tekniksignal, kundproblem och betalningsvilja var för "
+    "sig, enligt frågans gruppering. En tekniksignal visar inte att någon vill köpa. "
+    "Har idén belägg bara för teknik, rekommendera inte KÖR: säg vilket kundproblem "
+    "eller vilken betalningsvilja som behöver beläggas. Oklassade belägg bedömer du "
+    "själv och säger vilken typ de är.")
 
 
 # B7 (migration 057, Tobias 2026-10-12): a build is anything that writes
