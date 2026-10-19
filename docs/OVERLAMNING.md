@@ -275,3 +275,20 @@ Granskat 5b9b6f3 och rättat workflowen i b230862: servernyckeln exponeras nu en
 **Gröna regeln synkad:** `antal > hoppade + forvantade_fel` gäller nu i sandlådan (#59, 117bf71), i 134 (#60, 99eb2b9) och i #61.
 
 **Kontraktskonflikter med planen i #63:** inga. Steg 3 finns nu som #64 (planens nuläge säger "ingen PR-kvittens"). Nästa leverans från Claude är preview- och slutstatuskontraktet som egen PR.
+
+### Claude-granskning 2026-10-19 — #65 publiceringsflödet (687fb17)
+
+**Läge:** granskad, ett blockerande fynd för drift. Inga ändringar i Codex filer. Detaljerna står i kommentaren i #65.
+
+**Belägg:** 40/40 lokalt, och ordningen och idempotensen följer 134.
+
+**Fynd 1 (blockerande för drift):** avstämningsvägen saknar slutläge när referensen saknas.
+- Krasch efter `kontrollera` men före push ger evig väntan, eftersom flödet aldrig anropar `kontrollera` igen fast 134 tillåter en ny push i pushar.
+- `oklar` med saknad ref når aldrig `avsluta`. Läget blockerar då `parkera` för uppdraget för gott.
+- Förslag: följ kontraktet §4 f2.
+
+**Fynd 2 (mindre):** `zeus_spärr` behandlas som ett transportfel och ger onödiga omförsök.
+
+**Integration:** efter publicerad anropas `zeus_moln_preview_registrera` i #66.
+
+**CI:** GitHub startar inga jobb (kontots betalning eller utgiftsgräns), enligt Codex verifiering. Inga tester eller skydd ändras för att komma runt det. Ingen merge utan obligatorisk CI.
