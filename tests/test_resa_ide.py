@@ -71,7 +71,11 @@ class FejkadSupabase:
         self.underlag = []
         self.ideer = []
         self.anrop = []
+        self.kartor = []  # 123: systemkartor per projekt
+        self.steg = []  # 124: leveranssteg
+        self.projektuppdrag = []  # 124: projektuppdrag som kan kopplas till automatiska steg
         self.uppladdat = []
+        self.raderade_filer = []
         # 121: en worker online som kan läsa filer; utan den är uppladdningen stängd.
         self.uppgifter = []
         self.workers = [{"name": "tobias-pc-1", "enabled": True, "last_seen_at": nu(),
@@ -92,6 +96,38 @@ class FejkadSupabase:
             "budget_utskick_sek": None, "mandat": None, "acceptanskriterier": None, "designreferens": None,
         })
         return ide
+
+    def lagg_till_ide(self, titel, status, **extra):
+        """En idé direkt i ett visst läge (rådet och Styrelsen har redan arbetat)."""
+        ide = {"ide_id": str(uuid.uuid4()), "titel": titel, "kalla": "tobias", "status": status, "kort": KORT,
+               "project_id": None, "created_at": nu(), "updated_at": nu(), "ronder": 1, "max_ronder": 3,
+               "domare_kod": "ÄNDRA", "domare_utlatande": "Domaren: oklart.", "board_version": None,
+               "board_kod": None, "board_sakerhet": None, "board_utlatande": None, "board_sha": None,
+               "budget_bygge_sek": None, "budget_verktyg_sek": None, "budget_annonser_sek": None,
+               "budget_utskick_sek": None, "mandat": None, "acceptanskriterier": None, "designreferens": None,
+               "board_uppdrag_id": None, "board_uppdrag_status": None, "board_uppdrag_i_felko": None}
+        ide.update(extra)
+        self.ideer.insert(0, ide)
+        return ide
+
+    def lagg_till_steg(self, projekt, titel, lage, **extra):
+        """124: ett leveranssteg som agenten har föreslagit (och ägaren kanske beslutat)."""
+        s = {"steg_id": str(uuid.uuid4()), "project_id": projekt, "projekt": "Testprodukt", "komponent_id": None,
+             "titel": titel, "lage": lage, "lage_version": 1, "version": 1, "period": 1, "status": "oppen",
+             "forsta_klar_at": None, "foreslaget_lage": None, "forslag_motivering": None, "forslag_detaljer": None,
+             "forslag_vantar_pa": [], "agarbeslutat": lage != "blockerat", "uppdrag_status": None, "ansvarig": None, "orsak": None, "instruktion": [], "verifiering": None,
+             "senast": None, "aterkommande": "engang", "uppskattad_min": None, "konsekvens_blockerad": None,
+             "automation_kostnad_sek": None, "troskel_min_manad": None, "uppdrag_id": None, "redo": True,
+             "vantar_pa": [], "senaste_faktisk_min": None, "senast_kvitterad": None, "senast_verifierad_ok": None,
+             "created_at": nu(), "uppdaterad_at": nu()}
+        s.update(extra)
+        self.steg.append(s)
+        return s
+
+    def _steg_redo(self):
+        klara = {s["steg_id"] for s in self.steg if s["forsta_klar_at"]}
+        for s in self.steg:
+            s["redo"] = all(v in klara for v in s["vantar_pa"])
 
     # --- HTTP ---
     def svara(self, route):
@@ -138,6 +174,9 @@ class FejkadSupabase:
         if route.request.method == "OPTIONS":
             return self._cors(route)
         nyckel = path.split("/storage/v1/object/", 1)[1]
+        if route.request.method == "DELETE":
+            self.raderade_filer.extend(json.loads(route.request.post_data or "{}").get("prefixes", []))
+            return self._json(route, [])
         self.uppladdat.append((nyckel, route.request.post_data_buffer or b""))
         return self._json(route, {"Key": nyckel, "Id": str(uuid.uuid4())})
 
@@ -160,7 +199,7 @@ class FejkadSupabase:
         if namn == "zeus_ide_godkann_kriterier":
             ide = next(i for i in self.ideer if i["ide_id"] == args["p_ide"])
             if args["p_board_sha"] != ide["board_sha"] or ide["status"] != "vantar_godkannande":
-                return self._json(route, {"message": "zeus_spärr: inte The boards senaste utlåtande"}, 400)
+                return self._json(route, {"message": "zeus_spärr: inte Styrelsens senaste utlåtande"}, 400)
             summa = sum(args[k] for k in ("p_budget_bygge_sek", "p_budget_verktyg_sek",
                                           "p_budget_annonser_sek", "p_budget_utskick_sek"))
             projekt = str(uuid.uuid4())
@@ -174,10 +213,81 @@ class FejkadSupabase:
         if namn == "zeus_felko_atgard":
             t = next(t for t in self.uppgifter if t["id"] == args["p_task_id"])
             t.update(status="pending", i_felko=False)
+            for i in self.ideer:
+                if i.get("board_uppdrag_id") == t["id"]:
+                    i.update(board_uppdrag_status="pending", board_uppdrag_i_felko=False)
             for u in self.underlag:
                 if u.get("_task") == t["id"]:
                     u.update(lage="analyseras", uppdrag_status="pending")
             return self._json(route, args["p_atgard"])
+        if namn == "zeus_ide_board_overstyr":
+            ide = next(i for i in self.ideer if i["ide_id"] == args["p_ide"])
+            if ide["status"] != "analys" or len(args["p_motivering"]) < 20:
+                return self._json(route, {"message": "zeus_spärr: inte möjligt"}, 400)
+            text = "ÄGARENS BESLUT: Styrelsen lämnade inget utlåtande i den här ronden. Motivering: " + args["p_motivering"]
+            ide.update(status="vantar_godkannande", board_kod="OKLAR", board_utlatande=text, board_version=1,
+                       board_sha="b" * 64, board_uppdrag_status="cancelled", board_uppdrag_i_felko=False)
+            return self._json(route, {"ide_id": ide["ide_id"], "status": "vantar_godkannande", "board_sha": "b" * 64})
+        if namn == "zeus_ide_ateruppta":
+            ide = next(i for i in self.ideer if i["ide_id"] == args["p_ide"])
+            ide.update(status="vantar_godkannande" if ide["board_sha"] else "analys")
+            return self._json(route, {"ide_id": ide["ide_id"], "status": ide["status"]})
+        if namn == "zeus_ide_radera":
+            ide = next(i for i in self.ideer if i["ide_id"] == args["p_ide"])
+            if ide["status"] != "avslagen":
+                return self._json(route, {"message": "zeus_spärr: bara en avslagen idé kan raderas"}, 400)
+            self.ideer.remove(ide)
+            filer = [u["_sokvag"] for u in self.underlag if u.get("ide_id") == ide["ide_id"] and u.get("_sokvag")]
+            return self._json(route, {"ide_id": ide["ide_id"], "raderad": True, "filer": filer})
+        if namn == "zeus_leveranssteg_besluta":
+            s = next(s for s in self.steg if s["steg_id"] == args["p_steg"])
+            if s["version"] != args["p_version"]:
+                return self._json(route, {"message": "zeus_spärr: steget har ändrats sedan du läste det"}, 400)
+            if args.get("p_anta_forslag"):
+                s.update(s["forslag_detaljer"] or {})
+                s["vantar_pa"] = sorted(set(s["vantar_pa"]) | set(s["forslag_vantar_pa"]))
+                s.update(forslag_detaljer=None, forslag_vantar_pa=[])
+            s.update(args.get("p_detaljer") or {})
+            if args["p_lage"] == "manuellt_godkant" and not (s["instruktion"] and s["ansvarig"]):
+                return self._json(route, {"message": "zeus_spärr: manuellt arbete kräver ansvarig, instruktion, uppskattad tid och hur det verifieras"}, 400)
+            s.update(lage=args["p_lage"], lage_version=s["lage_version"] + 1, version=s["version"] + 1, agarbeslutat=True)
+            self._steg_redo()
+            return self._json(route, {"steg_id": s["steg_id"], "lage": s["lage"], "lage_version": s["lage_version"],
+                                      "version": s["version"]})
+        if namn == "zeus_leveranssteg_ny_period":
+            s = next(s for s in self.steg if s["steg_id"] == args["p_steg"])
+            if s["period"] == args["p_period"]:
+                return self._json(route, {"steg_id": s["steg_id"], "period": s["period"], "status": s["status"], "ny": False})
+            if s["status"] != "klar" or args["p_period"] != s["period"] + 1:
+                return self._json(route, {"message": "zeus_spärr: perioden är inte klar"}, 400)
+            s.update(period=args["p_period"], status="oppen", version=s["version"] + 1)
+            return self._json(route, {"steg_id": s["steg_id"], "period": s["period"], "status": "oppen", "ny": True})
+        if namn == "zeus_leveranssteg_koppla_uppdrag":
+            s = next(s for s in self.steg if s["steg_id"] == args["p_steg"])
+            u = next((u for u in self.projektuppdrag if u["id"] == args["p_task"]), None)
+            if not u or u["_projekt"] != s["project_id"]:
+                return self._json(route, {"message": "zeus_spärr: uppdraget hör inte till stegets projekt"}, 400)
+            s.update(uppdrag_id=u["id"], uppdrag_status=u["status"], version=s["version"] + 1)
+            return self._json(route, {"steg_id": s["steg_id"], "period": s["period"], "task_id": u["id"],
+                                      "uppdrag_status": u["status"], "ny": True})
+        if namn == "zeus_leveranssteg_kvittera":
+            s = next(s for s in self.steg if s["steg_id"] == args["p_steg"])
+            if s["lage"] != "manuellt_godkant" or s["status"] != "oppen" or not s["redo"]:
+                return self._json(route, {"message": "zeus_spärr: bara ett manuellt godkänt steg kvitteras"}, 400)
+            s.update(status="kvitterad", senaste_faktisk_min=args["p_faktisk_min"], senast_kvitterad=nu(), version=s["version"] + 1)
+            return self._json(route, {"steg_id": s["steg_id"], "kvitto_id": str(uuid.uuid4()), "period": s["period"],
+                                      "status": "kvitterad"})
+        if namn == "zeus_leveranssteg_verifiera":
+            s = next(s for s in self.steg if s["steg_id"] == args["p_steg"])
+            if s["lage"] == "automatiskt" and args["p_ok"] and s["uppdrag_status"] != "completed":
+                return self._json(route, {"message": "zeus_spärr: ett automatiskt steg är klart först när dess uppdrag är slutfört"}, 400)
+            forst = args["p_ok"] and not s["forsta_klar_at"]
+            s.update(status="klar" if args["p_ok"] else "oppen", senast_verifierad_ok=args["p_ok"], version=s["version"] + 1)
+            if args["p_ok"]:
+                s["forsta_klar_at"] = s["forsta_klar_at"] or nu()
+            self._steg_redo()
+            avbl = [x["steg_id"] for x in self.steg if forst and s["steg_id"] in x["vantar_pa"] and x["redo"]]
+            return self._json(route, {"steg_id": s["steg_id"], "status": s["status"], "period": s["period"], "avblockerade": avbl})
         if namn == "zeus_ide_besluta":
             ide = next(i for i in self.ideer if i["ide_id"] == args["p_ide"])
             if args["p_beslut"] == "avslagen":
@@ -192,8 +302,27 @@ class FejkadSupabase:
             return self._json(route, [], 201)
         if tabell == "zeus_ide_underlag_status":
             rader = [{k: v for k, v in u.items() if not k.startswith("_")} for u in self.underlag]
+        elif tabell == "zeus_systemkarta_status":
+            rader = list(self.kartor)
+        elif tabell == "zeus_leveranssteg_status":
+            pid = q.get("project_id", [""])[0].removeprefix("eq.")
+            rader = [s for s in self.steg if s["project_id"] == pid]
+        elif tabell == "zeus_projekt_utforande":
+            pid = q.get("project_id", [""])[0].removeprefix("eq.")
+            mina = [s for s in self.steg if s["project_id"] == pid]
+            n = {l: sum(1 for s in mina if s["lage"] == l) for l in ("automatiskt", "manuellt_godkant", "blockerat")}
+            rader = [{"project_id": pid, "steg": len(mina), **n, "sjalvstandig": n["automatiskt"] == len(mina)}] if mina else []
+        elif tabell == "zeus_manuell_tid":
+            pid = q.get("project_id", [""])[0].removeprefix("eq.")
+            man = [s for s in self.steg if s["project_id"] == pid and s["lage"] == "manuellt_godkant"]
+            rader = [{"project_id": pid, "manuella_steg": len(man), "aterkommande_min_manad": 0,
+                      "faktisk_min_30d": sum(s["senaste_faktisk_min"] or 0 for s in man),
+                      "faktisk_min_totalt": sum(s["senaste_faktisk_min"] or 0 for s in man)}] if man else []
         elif tabell == "agent_workers":
             rader = list(self.workers)
+        elif tabell == "agent_tasks" and "projekt_id" in q:
+            pid = q["projekt_id"][0].removeprefix("eq.")
+            rader = [{k: v for k, v in u.items() if not k.startswith("_")} for u in self.projektuppdrag if u["_projekt"] == pid]
         elif tabell == "agent_tasks":
             rader = [t for t in self.uppgifter if t["status"] == q.get("status", ["eq.failed"])[0].removeprefix("eq.")]
         elif tabell == "zeus_ide_status":
@@ -243,7 +372,10 @@ class ResaIdeFranFil(unittest.TestCase):
         self.ctx = self.browser.new_context(viewport={"width": 1280, "height": 900})
         self.page = self.ctx.new_page()
         self.page.on("pageerror", lambda e: self.fel.append(str(e)))
-        self.page.on("dialog", lambda d: d.accept())
+        # Svar på prompt() i tur och ordning (124); annars godkänns dialogen som förut.
+        self.dialogsvar = []
+        self.page.on("dialog", lambda d: d.accept(self.dialogsvar.pop(0))
+                     if d.type == "prompt" and self.dialogsvar else d.accept())
         self.ctx.route("**/*", self._styr)
 
     def tearDown(self):
@@ -271,6 +403,9 @@ class ResaIdeFranFil(unittest.TestCase):
     def _ladda_upp(self, text):
         p = self.page
         p.goto(HEM + "#ideas")
+        p.wait_for_selector("#ideaNew", timeout=15000)
+        if p.is_hidden("#ideaOwnForm"):
+            p.click("#ideaNew")  # Ny idé öppnar uppladdningen i en egen panel
         p.wait_for_selector("#ideaUpload:not([hidden])")
         p.check("input[name=source][value=text]")
         p.fill("#ideaText", text)
@@ -309,15 +444,18 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertIn(("POST", "/rest/v1/rpc/zeus_ide_underlag_skicka"), self.db.anrop)
         self.assertIn("väntar i kö", p.inner_text("#ideaUploadList"))
 
-        # Workern läser underlaget och skapar idékortet; rådet och The board bedömer.
+        # Workern läser underlaget och skapar idékortet; rådet och Styrelsen bedömer.
         self.db.zeus_skapar_ide(self.db.underlag[0]["underlag_id"], "Bokningssida för frisörer")
         p.click("#ideaUploadRefresh")
         self._visa_ide()
-        p.wait_for_selector("#ideaDetail .idea-state.state-vantar_godkannande", timeout=15000)
+        p.wait_for_selector("#ideaDetail [data-idea-status=vantar_godkannande]", timeout=15000)
         self.assertIn("Bokningssida för frisörer", p.inner_text("#ideaDetail"))
 
         # Ägaren godkänner med budget, mandat och låsta acceptanskriterier (118).
         self._fyll("[data-idea-budget=bygge]", "300")
+        for post in ("verktyg", "annonser", "utskick"):
+            self._fyll(f"[data-idea-budget={post}]", "0")  # fälten börjar tomma; 0 skrivs aktivt
+        self.assertIn("max 300", p.inner_text("[data-idea-action=approve]"))
         p.check("[data-idea-mandat=publicera]")
         p.click("[data-idea-action=approve]")
         self.assertIn("acceptanskriterier", p.inner_text("[data-idea-field-error]"))  # utan kriterier skickas inget
@@ -325,7 +463,7 @@ class ResaIdeFranFil(unittest.TestCase):
         self._fyll("[data-idea-kriterier]", "\n".join(KRITERIER))
         self._fyll("[data-idea-designref]", "https://example.com/referens.png")
         p.click("[data-idea-action=approve]")
-        p.wait_for_selector("#ideaHistoryList .idea-state.state-godkand", state="attached", timeout=15000)
+        p.wait_for_selector("#ideaDetail [data-idea-status=godkand]", timeout=15000)
         self.assertIn("Godkännandet är sparat", p.inner_text("#ideaMessage"))
         ide = self.db.ideer[0]
         self.assertEqual((ide["status"], ide["budget_bygge_sek"], ide["mandat"]), ("godkand", 300, ["publicera"]))
@@ -333,18 +471,235 @@ class ResaIdeFranFil(unittest.TestCase):
         p.wait_for_selector("#ideaDetail .idea-criteria", timeout=15000)
         self.assertIn(KRITERIER[0], p.inner_text("#ideaDetail .idea-criteria"))
 
+        # 123: efter godkännandet ritar Zeus systemkartan; den visas i idén och stoppar inte bygget.
+        p.wait_for_function("document.querySelector('[data-systemkarta]')?.textContent.includes('Ingen systemkarta')"
+                            " || document.querySelector('[data-systemkarta]')?.textContent.includes('ritar')", timeout=15000)
+        self.db.kartor.append({"project_id": ide["project_id"], "projekt": "Bokningssida för frisörer", "version": 1,
+                               "ritad_at": nu(), "uppdrag_status": "completed", "uppdrag_skapat": nu(),
+                               "karta": {"sammanfattning": "Bokningssida med påminnelser; sms saknas.",
+                                         "komponenter": [
+                                             {"id": "sida", "namn": "Bokningssida", "lager": "gransnitt",
+                                              "status": "finns", "kalla": "plattform.publicering", "utforande": "automatiskt"},
+                                             {"id": "sms", "namn": "Sms-påminnelser", "lager": "extern",
+                                              "status": "saknas", "atgard": "Välj sms-leverantör", "utforande": "blockerat"}],
+                                         "kanter": [{"fran": "sida", "till": "sms", "text": "påminnelse"}]}})
+        p.click("#ideaRefresh")
+        p.click("#ideaTab-godkand")
+        p.click("#ideaList [data-idea-select][data-idea-status=godkand]", timeout=15000)
+        p.wait_for_selector("[data-systemkarta] svg.systemkarta-svg", timeout=15000)
+        self.assertIn("Välj sms-leverantör", p.inner_text("[data-systemkarta]"))
+
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
-    def test_without_file_support_the_upload_is_closed(self):
-        """121: ingen worker med förmågan ide_underlag online, ingen uppladdning."""
+    def test_without_file_support_the_upload_still_opens_and_waits_in_the_queue(self):
+        """122: uppladdningen är alltid öppen och knappen säger vad den gör. Utan en
+        worker med filstöd väntar uppdraget i kön (121) i stället för att köras blint."""
         self.db.workers[0]["capabilities"] = ["board", "nudge"]
         p = self.page
         self._logga_in()
         p.goto(HEM + "#ideas")
-        p.wait_for_function("document.getElementById('ideaUploadGate').textContent.includes('pausad')", timeout=15000)
-        self.assertTrue(p.is_hidden("#ideaUpload"))
-        self.assertNotIn(("POST", "/rest/v1/rpc/zeus_ide_underlag_skicka"), self.db.anrop)
+        p.wait_for_function("document.getElementById('ideaUploadGate').textContent.includes('väntar i kön')", timeout=15000)
+        self.assertEqual(p.inner_text("#ideaUploadSend", timeout=15000).strip(), "Ladda upp och analysera")
+        self._ladda_upp("Idé som väntar på en worker med filstöd.")
+        self.assertIn(("POST", "/rest/v1/rpc/zeus_ide_underlag_skicka"), self.db.anrop)
+        self.assertEqual(self.fel, [])
+
+    def test_a_stuck_board_can_run_again_or_be_overridden_by_the_owner(self):
+        """Styrelsens uppdrag misslyckades (tomt modellsvar): idén får Kör Styrelsen
+        igen och Gå vidare utan Styrelsen, i stället för att fastna i Analyseras."""
+        tid = str(uuid.uuid4())
+        self.db.uppgifter.append({"id": tid, "status": "failed", "i_felko": True, "goal": "[RÅD] board",
+                                  "result": "No executable action returned.", "error": None})
+        ide = self.db.lagg_till_ide("Fast idé", "analys", board_uppdrag_id=tid,
+                                    board_uppdrag_status="failed", board_uppdrag_i_felko=True)
+        p = self.page
+        self._logga_in()
+        p.goto(HEM + "#ideas")
+        p.wait_for_selector("#ideaDetail .idea-owner-panel", timeout=15000)
+        self.assertIn("Styrelsen kunde inte bedöma idén", p.inner_text("#ideaDetail"))
+        p.click("[data-idea-action=board-retry]")
+        p.wait_for_function("document.getElementById('ideaMessage').textContent.includes('Styrelsen körs igen')", timeout=15000)
+        self.assertEqual(self.db.uppgifter[0]["status"], "pending")
+
+        # Om den misslyckas igen går ägaren vidare med en egen motivering.
+        ide.update(board_uppdrag_status="failed", board_uppdrag_i_felko=True)
+        self.db.uppgifter[0].update(status="failed", i_felko=True)
+        p.click("#ideaRefresh")
+        p.wait_for_selector("[data-idea-action=override-open]", timeout=15000)
+        p.click("[data-idea-action=override-open]")
+        self._fyll("[data-idea-motivering]", "Jag känner marknaden och vill pröva idén ändå.")
+        p.click("[data-idea-action=override]")
+        p.wait_for_selector("#ideaDetail [data-idea-status=vantar_godkannande]", timeout=15000)
+        self.assertIn("Du gick vidare utan Styrelsens utlåtande", p.inner_text("#ideaDetail"))
+        self.assertIn(("POST", "/rest/v1/rpc/zeus_ide_board_overstyr"), self.db.anrop)
+        self.assertEqual(self.fel, [])
+        self.assertEqual(self.utat, [])
+
+    def test_owner_decides_manual_work_and_receipt_unblocks_the_next_step(self):
+        """124: Zeus föreslår manuellt arbete; ägaren godkänner det, kvitterar och verifierar,
+        och steget som väntade kan utföras. Projektet visas aldrig som självständigt."""
+        projekt = str(uuid.uuid4())
+        self.db.lagg_till_ide("Testprodukt", "godkand", project_id=projekt, budget_bygge_sek=300,
+                              budget_verktyg_sek=0, budget_annonser_sek=0, budget_utskick_sek=0,
+                              mandat=["publicera"], acceptanskriterier=["Sidan säljer"], board_sha=SHA,
+                              board_utlatande=UTLATANDE, board_kod="KÖR", board_version=1)
+        self.db.lagg_till_steg(projekt, "Sidan byggs", "automatiskt", lage_version=2)
+        stripe = self.db.lagg_till_steg(projekt, "Stripe-kontot skapas", "blockerat", foreslaget_lage="manuellt_godkant",
+                                        forslag_motivering="Kontot kräver ägarens legitimation", ansvarig="Tobias",
+                                        instruktion=["Skapa kontot", "Lägg in produkten"], uppskattad_min=15,
+                                        verifiering="Kontot syns i Stripe")
+        produkt = self.db.lagg_till_steg(projekt, "Produkten läggs upp", "manuellt_godkant", lage_version=2,
+                                         ansvarig="Tobias", instruktion=["Lägg upp"], uppskattad_min=5,
+                                         verifiering="Produkten syns", vantar_pa=[stripe["steg_id"]], redo=False)
+        p = self.page
+        self._logga_in()
+        p.goto(HEM + "#ideas")
+        p.click("#ideaTab-godkand", timeout=15000)
+        p.click("#ideaList [data-idea-select][data-idea-status=godkand]", timeout=15000)
+        p.wait_for_selector("[data-leveranssteg] .lev-lista", timeout=15000)
+        text = p.inner_text("[data-leveranssteg]")
+        self.assertIn("1 av 3 automatiskt", text)
+        self.assertIn("inte självständigt", text)
+        self.assertIn("Zeus föreslår: Manuellt godkänt", text)
+        produkt_sel = f"[data-lev-steg='{produkt['steg_id']}']"
+        self.assertEqual(p.locator(produkt_sel + " [data-lev-kvittera]").count(), 0, "ett steg som väntar kan inte kvitteras")
+
+        # Ägaren godkänner det manuella arbetet med en motivering mot den version hon eller han såg.
+        self.dialogsvar = ["Jag skapar kontot själv, det är okej"]
+        p.click(f"[data-lev-besluta='{stripe['steg_id']}'][data-lage=manuellt_godkant]")
+        p.wait_for_function("document.getElementById('ideaMessage').textContent.includes('manuellt godkänt')", timeout=15000)
+        self.assertEqual((stripe["lage"], stripe["lage_version"], stripe["version"]), ("manuellt_godkant", 2, 2))
+
+        # Kvittens och verifiering; steget som väntade kan sedan kvitteras.
+        self.dialogsvar = ["12", "Kontot är skapat", "acct_test"]
+        p.click(f"[data-lev-kvittera='{stripe['steg_id']}']", timeout=15000)
+        p.wait_for_function("document.getElementById('ideaMessage').textContent.includes('Kvitterat')", timeout=15000)
+        self.dialogsvar = ["Kontot syns i Stripe"]
+        p.click(f"[data-lev-verifiera='{stripe['steg_id']}'][data-ok='1']", timeout=15000)
+        p.wait_for_function("document.getElementById('ideaMessage').textContent.includes('1 steg kan nu utföras')", timeout=15000)
+        p.wait_for_selector(produkt_sel + " [data-lev-kvittera]", timeout=15000)
+        self.assertIn("inte självständigt", p.inner_text("[data-leveranssteg]"))
+        anrop = [a for a in self.db.anrop if "leveranssteg" in a[1]]
+        self.assertEqual([a[1].rsplit("/", 1)[1] for a in anrop if a[0] == "POST"],
+                         ["zeus_leveranssteg_besluta", "zeus_leveranssteg_kvittera", "zeus_leveranssteg_verifiera"])
+        self.assertEqual(self.fel, [])
+        self.assertEqual(self.utat, [])
+
+    def test_owner_completes_adopts_links_and_reopens_steps(self):
+        """124, efter Codex-granskningen: ett ofullständigt förslag kompletteras i ett synligt
+        formulär, Zeus nya förslag efter ägarens beslut antas separat, ett automatiskt steg
+        kopplas till ett projektuppdrag och verifieras när det är slutfört, och ett återkommande
+        steg öppnas för nästa period."""
+        projekt = str(uuid.uuid4())
+        self.db.lagg_till_ide("Testprodukt", "godkand", project_id=projekt, budget_bygge_sek=300,
+                              budget_verktyg_sek=0, budget_annonser_sek=0, budget_utskick_sek=0,
+                              mandat=["publicera"], acceptanskriterier=["Sidan säljer"], board_sha=SHA,
+                              board_utlatande=UTLATANDE, board_kod="KÖR", board_version=1)
+        sida = self.db.lagg_till_steg(projekt, "Sidan byggs", "automatiskt", lage_version=2, version=3)
+        brev = self.db.lagg_till_steg(projekt, "Nyhetsbrevet", "blockerat", foreslaget_lage="manuellt_godkant",
+                                      forslag_motivering="Kan skickas för hand")
+        rapport = self.db.lagg_till_steg(projekt, "Veckorapporten", "manuellt_godkant", lage_version=2, version=4,
+                                         ansvarig="Tobias", instruktion=["Skriv rapporten"], uppskattad_min=10,
+                                         aterkommande="veckovis", verifiering="Rapporten finns", status="klar",
+                                         forsta_klar_at=nu(), forslag_detaljer={"instruktion": ["Skriv rapporten", "Skicka den"]})
+        bygg = str(uuid.uuid4())
+        self.db.projektuppdrag += [{"id": bygg, "status": "running", "projekt_typ": "bygg", "created_at": nu(), "_projekt": projekt},
+                                   {"id": str(uuid.uuid4()), "status": "pending", "projekt_typ": "bygg", "created_at": nu(),
+                                    "_projekt": str(uuid.uuid4())}]
+        p = self.page
+        self._logga_in()
+        p.goto(HEM + "#ideas")
+        p.click("#ideaTab-godkand", timeout=15000)
+        p.click("#ideaList [data-idea-select][data-idea-status=godkand]", timeout=15000)
+        p.wait_for_selector("[data-leveranssteg] .lev-lista", timeout=15000)
+        msg = "document.getElementById('ideaMessage').textContent.includes('%s')"
+
+        # Komplettera det ofullständiga förslaget och godkänn det manuella arbetet i formuläret.
+        brev_sel = f"[data-lev-steg='{brev['steg_id']}']"
+        p.click(brev_sel + " .lev-komplettera summary")
+        p.fill(brev_sel + " textarea[name=instruktion]", "Skriv brevet\nSkicka till listan")
+        p.fill(brev_sel + " input[name=uppskattad_min]", "20")
+        p.select_option(brev_sel + " select[name=aterkommande]", "manadsvis")
+        p.fill(brev_sel + " input[name=verifiering]", "Brevet syns i utkorgen")
+        p.fill(brev_sel + " input[name=motivering]", "Jag skickar brevet själv varje månad")
+        p.click(brev_sel + " button[type=submit]")
+        p.wait_for_function(msg % "godkänt med ditt underlag", timeout=15000)
+        self.assertEqual((brev["lage"], brev["instruktion"], brev["uppskattad_min"], brev["aterkommande"]),
+                         ("manuellt_godkant", ["Skriv brevet", "Skicka till listan"], 20, "manadsvis"))
+
+        # Zeus nya förslag gäller först när ägaren antar det, mot aktuell version.
+        rap_sel = f"[data-lev-steg='{rapport['steg_id']}']"
+        p.wait_for_selector(rap_sel + " .lev-forslag", timeout=15000)
+        self.assertEqual(rapport["instruktion"], ["Skriv rapporten"])
+        self.dialogsvar = ["Rapporten ska också skickas"]
+        p.click(rap_sel + " [data-lev-anta]")
+        p.wait_for_function(msg % "förslag är antaget", timeout=15000)
+        self.assertEqual((rapport["instruktion"], rapport["forslag_detaljer"]), (["Skriv rapporten", "Skicka den"], None))
+
+        # Återkommande: nästa period öppnas från ett klart steg.
+        p.click(rap_sel + " [data-lev-period][data-period='2']", timeout=15000)
+        p.wait_for_function(msg % "Period 2 är öppen", timeout=15000)
+        self.assertEqual((rapport["period"], rapport["status"]), (2, "oppen"))
+
+        # Automatiskt: bara projektets egna uppdrag kan väljas; verifiering först när det är slutfört.
+        sida_sel = f"[data-lev-steg='{sida['steg_id']}']"
+        self.assertEqual(p.locator(sida_sel + " select[data-lev-uppdrag] option").count(), 1)
+        p.click(sida_sel + " [data-lev-koppla]")
+        p.wait_for_function(msg % "Uppdraget är kopplat", timeout=15000)
+        self.assertEqual(p.locator(sida_sel + " [data-lev-verifiera]").count(), 0)
+        self.db.projektuppdrag[0]["status"] = "completed"
+        sida["uppdrag_status"] = "completed"
+        p.click("#ideaRefresh")
+        p.wait_for_selector(sida_sel + " [data-lev-verifiera][data-ok='1']", timeout=15000)
+        self.dialogsvar = ["Sidan är publicerad"]
+        p.click(sida_sel + " [data-lev-verifiera][data-ok='1']")
+        p.wait_for_function(msg % "Steget är klart", timeout=15000)
+        self.assertEqual(sida["status"], "klar")
+        posts = [a[1].rsplit("/", 1)[1] for a in self.db.anrop if a[0] == "POST" and "leveranssteg" in a[1]]
+        self.assertEqual(posts, ["zeus_leveranssteg_besluta", "zeus_leveranssteg_besluta", "zeus_leveranssteg_ny_period",
+                                 "zeus_leveranssteg_koppla_uppdrag", "zeus_leveranssteg_verifiera"])
+        self.assertEqual(self.fel, [])
+        self.assertEqual(self.utat, [])
+
+    def test_the_owner_can_approve_against_the_boards_verdict(self):
+        self.db.lagg_till_ide("Stoppad idé", "vantar_godkannande", board_kod="STOPPA", board_version=1,
+                              board_utlatande=UTLATANDE, board_sha=SHA, board_uppdrag_status="completed")
+        p = self.page
+        self._logga_in()
+        p.goto(HEM + "#ideas")
+        p.wait_for_selector("[data-idea-action=approve]", timeout=15000)
+        self.assertEqual(p.inner_text("[data-idea-action=approve]").strip(), "Godkänn version 1 (mot rekommendationen)")
+        self.assertIn("Styrelsen rekommenderar Stoppa", p.inner_text("#ideaDetail"))
+        self.assertFalse(p.is_disabled("[data-idea-action=approve]"))
+
+    def test_a_rejected_idea_can_be_reopened_or_deleted(self):
+        sparad = self.db.lagg_till_ide("Avslagen men värd ett nytt försök", "avslagen", board_sha=SHA,
+                                       board_utlatande=UTLATANDE, board_kod="ÄNDRA", board_version=1)
+        p = self.page
+        self._logga_in()
+        p.goto(HEM + "#ideas")
+        p.click("#ideaTab-avslagen", timeout=15000)
+        p.click("#ideaList [data-idea-select][data-idea-status=avslagen]", timeout=15000)
+        p.click("[data-idea-action=reopen]", timeout=15000)
+        p.wait_for_function("document.getElementById('ideaMessage').textContent.includes('återupptagen')", timeout=15000)
+        self.assertEqual(sparad["status"], "vantar_godkannande")
+
+        bort = self.db.lagg_till_ide("Idé som ska bort", "avslagen")
+        uid = str(uuid.uuid4())
+        self.db.underlag.append({"underlag_id": uid, "filnamn": "bort.docx", "typ": "docx", "storlek": 100,
+                                 "status": "ide_skapad", "saknas": None, "ide_id": bort["ide_id"],
+                                 "uppdrag_status": "completed", "lage": "ide_skapad", "created_at": nu(),
+                                 "updated_at": nu(), "_sokvag": uid + "/bort.docx"})
+        p.click("#ideaRefresh")
+        p.click("#ideaTab-avslagen", timeout=15000)
+        p.click("#ideaList [data-idea-select][data-idea-status=avslagen]", timeout=15000)
+        p.click("[data-idea-action=delete]", timeout=15000)
+        p.wait_for_function("document.getElementById('ideaMessage').textContent.includes('raderad')", timeout=15000)
+        self.assertNotIn(bort, self.db.ideer)
+        self.assertEqual(self.db.raderade_filer, [uid + "/bort.docx"])
+        self.assertEqual(self.fel, [])
+        self.assertEqual(self.utat, [])
 
     def test_a_failed_file_analysis_can_run_again(self):
         """En fil som en worker utan filstöd misslyckades med körs igen via

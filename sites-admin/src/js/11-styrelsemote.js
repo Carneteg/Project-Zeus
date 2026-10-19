@@ -133,4 +133,5 @@ $("goal").addEventListener("keydown", e => {
 });
 $("refresh").onclick = loadTasks;
 $("taskFilter").onchange=loadTasks;
+$("taskSearch").oninput=()=>{clearTimeout(window.__taskSok);window.__taskSok=setTimeout(loadTasks,250);};
 

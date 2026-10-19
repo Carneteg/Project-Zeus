@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_leveranssteg_ny_period.response.v1.json",
+  "title": "RPC zeus_leveranssteg_ny_period(): svar",
+  "description": "Stegets period och status; ny är falskt när perioden redan var öppnad.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "steg_id",
+    "period",
+    "status",
+    "ny"
+  ],
+  "properties": {
+    "steg_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "period": {
+      "type": "integer",
+      "minimum": 2
+    },
+    "status": {
+      "enum": [
+        "oppen",
+        "kvitterad",
+        "klar"
+      ]
+    },
+    "ny": {
+      "type": "boolean"
+    }
+  }
+}

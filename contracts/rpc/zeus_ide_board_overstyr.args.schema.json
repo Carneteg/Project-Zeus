@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_ide_board_overstyr.args.v1.json",
+  "title": "RPC zeus_ide_board_overstyr(): gå vidare utan The boards utlåtande (122)",
+  "description": "Bara ägaren. När The boards uppdrag i idéns senaste rond har misslyckats (failed, cancelled eller aborted), inget i ronden arbetar och Domarens utlåtande finns, sparas ägarens motivering som ett ägarbeslut (kod OKLAR) och idén går till vantar_godkannande. Godkännandet sker sedan som vanligt med zeus_ide_godkann_kriterier mot det nya board_sha.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_ide",
+    "p_motivering"
+  ],
+  "properties": {
+    "p_ide": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_motivering": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 2000
+    }
+  }
+}

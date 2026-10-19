@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/views/zeus_ide_status.row.v1.json",
   "title": "Vy zeus_ide_status: idéer att godkänna (073, Zeus v2)",
-  "description": "Bara ägaren (security_invoker och RLS). En rad per idé (kalla: bevakning, tobias eller github) med idékortet, rådets senaste utlåtande (Domaren) och The boards senaste utlåtande. Varje idé analyseras alltid av rådets skills, Domaren och The board; Godkänn är möjligt först när status är vantar_godkannande, och då mot board_sha. Efter godkännandet visas budget per post och mandat. Sites: order created_at desc; knapparna är zeus_ide_godkann_kriterier (118) och zeus_ide_besluta. Efter godkännandet visas också de låsta acceptanskriterierna och designreferensen (null för mandat från före 118).",
+  "description": "Bara ägaren (security_invoker och RLS). En rad per idé (kalla: bevakning, tobias eller github) med idékortet, rådets senaste utlåtande (Domaren) och The boards senaste utlåtande. Varje idé analyseras alltid av rådets skills, Domaren och The board; Godkänn är möjligt först när status är vantar_godkannande, och då mot board_sha. Efter godkännandet visas budget per post och mandat. Sites: order created_at desc; knapparna är zeus_ide_godkann_kriterier (118) och zeus_ide_besluta. Efter godkännandet visas också de låsta acceptanskriterierna och designreferensen (null för mandat från före 118). 122: board_uppdrag_id, board_uppdrag_status och board_uppdrag_i_felko visar The boards senaste uppdrag, så att sidan kan erbjuda Kör The board igen (zeus_felko_atgard) eller Gå vidare utan The board (zeus_ide_board_overstyr). Avslagna idéer kan återupptas (zeus_ide_ateruppta) eller raderas (zeus_ide_radera). rond_uppdrag listar alla uppdrag i senaste ronden (roll expert, domare eller board, läge, felkö, senaste ändring) så att sidan kan skilja köad, körs, blockerad och klar.",
   "type": "object",
   "required": [
     "ide_id",
@@ -261,6 +261,67 @@
         "null"
       ],
       "description": "118: valfri https-länk som visar hur det ska se ut."
+    },
+    "board_uppdrag_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "board_uppdrag_status": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "board_uppdrag_i_felko": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "rond_uppdrag": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "required": [
+          "roll",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "roll": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "i_felko": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "andrad": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
     }
   }
 }
