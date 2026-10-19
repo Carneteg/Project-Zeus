@@ -40,3 +40,14 @@ En faktisk gransknings-/kodleverans per oblockerat pass, verifierade tester, bev
 Färdigställ Zeus för obemannad molndrift. Prioritera verifierad byggkedja framför nya funktioner, med beständig prioriterad kö, en skrivande ägare och sparade checkpoints. Byt till verifierat tillgänglig AI vid token-/kvot-/körningsfel inom befintliga budgetar och mandat.
 
 [Acceptansprovet](ACCEPTANSPROV-OBEMANNAD.md) styr slutmålet: ett godkänt projekt ska slutföras enligt samtliga låsta krav inklusive nödvändiga integrationer, återstart och oberoende granskning. Preview ensam räcker inte. Saknade API:er/MCP:er och åtkomst ska visas per projekt med säkra tomma platshållare och återupptagning efter verifierad anslutning. Stoppa utvecklingsschemat efter verifierat slutmål och lämna slutrapport. Dessa krav är ännu inte runtimeimplementering.
+
+
+## Städning 2026-10-19, cirka 21:00 Europe/Stockholm
+Tobias beställde att samla och pusha kvarvarande arbete och få en ren gemensam utgångspunkt på main. Inget historiskt arbete ska kastas. Utvecklingsautomationen är tillfälligt pausad under integrationen (bekräftat av automationstjänsten); återaktivera den efter städningen med aktuell plan och en verifierad gemensam bas. Senaste registrerade molnpass är 2026-10-19 18:48:40 UTC, med leverans i PR72. Detta bevisar ett pass, inte oavbruten drift.
+
+- Codex äger samlad publiceringskedja i PR72, nu mot main: PR61/65/67/71 ingår. Merge med bevarad historik först efter Claude-review och grön CI på slut-SHA; därefter stäng införlivade delPR med ancestry/diffbevis.
+- Claude har via sin session bekräftat ägarskap för integration48–55, synkning59/60/62/64/66 och egen kontroll av opushat arbete. Undvik samtidiga main-mergar; samordna integrationsfönster.
+- PR1 har stängts som redan införlivad: head0ecb944 är ancestor till main, ahead0 och tom diff. Ingen gren raderad.
+- Äldre PR7/12/21 innehåller unikt arbete. Bevara och hantera review/konflikter; stäng dem inte som redundanta.
+- Den äldre lokala arbetskopians59 källfiler säkerhetskopieras separat på recoverygren, aldrig som en återställning av main. Säkerhets-/behörighetsändringar som har nekats får inte flyttas till en annan kanal för att kringgå avslaget.
+- Fortsatt prioritet efter integrationen: beständig checkpoint/DB-lookup, workflowkoppling, projektbundna integrationsbehov och det fulla acceptansprovet. Ingen driftaktivering eller produktions-SQL ingår i en kodstädning.
