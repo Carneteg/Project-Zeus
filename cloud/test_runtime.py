@@ -208,9 +208,16 @@ class RuntimeTests(unittest.TestCase):
         self.assertFalse(m.tool_policy(self.root, 'write_file', {'path': m.CONTEXT_FILE})['success'])
         self.assertFalse(m.tool_policy(self.root, 'run_shell', {'cmd': 'cat docs/LESSONS.md'})['success'])
 
-    def test_main_cannot_register_or_claim_before_review(self):
-        with patch.dict(os.environ, {'ZEUS_CLOUD_APPROVED': '1', 'EXECUTION_APPROVED': 'true'}), patch.object(m, 'validate_config') as config:
+    def test_main_cannot_register_or_claim_when_the_gate_is_closed(self):
+        with patch.object(m, 'EXECUTION_APPROVED', False), \
+             patch.dict(os.environ, {'ZEUS_CLOUD_APPROVED': '1', 'EXECUTION_APPROVED': 'true'}), \
+             patch.object(m, 'validate_config') as config:
             self.assertEqual(m.main(), 0); config.assert_not_called()
+
+    def test_the_gate_is_a_code_constant_only(self):
+        src = Path(m.__file__).read_text(encoding='utf-8')
+        self.assertIn('\nEXECUTION_APPROVED = True\n', src)
+        self.assertNotRegex(src, r"environ[^\n]*EXECUTION_APPROVED|EXECUTION_APPROVED[^\n]*environ|getenv")
 
     def test_checkpoint_failure_preserves_completed_status_and_releases_lock(self):
         w, db = self.worker(); db.fail_save = True

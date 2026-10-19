@@ -1,4 +1,4 @@
-"""Review-only cloud adapter. Execution is disabled pending a new Claude review."""
+"""Cloud adapter. Execution approved for manual workflow_dispatch runs (Claude review 2026-10-19)."""
 import hashlib
 import importlib.util
 import json
@@ -12,8 +12,10 @@ from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parent
 WORKER_NAME = 'zeus-cloud'
-# No CLI flag or environment variable can enable this review build.
-EXECUTION_APPROVED = False
+# Only a code change can flip this; no CLI flag or environment variable reads it.
+# True since the Claude review 2026-10-19 (M1-M3 fixed, 121 live): the workflow
+# is still manual-only, one task per run, behind the protected zeus-cloud environment.
+EXECUTION_APPROVED = True
 PREFIXES = ('docs/cloud/',)
 SUFFIXES = {'.md', '.txt', '.json', '.csv', '.html', '.css', '.js', '.mjs', '.ts', '.tsx', '.py', '.svg', '.yaml', '.yml', '.toml', '.sql'}
 DENIED = ('.env', 'secret', 'credential', 'password', 'token', 'private_key', 'id_rsa', 'node_modules', '__pycache__', '.git')
