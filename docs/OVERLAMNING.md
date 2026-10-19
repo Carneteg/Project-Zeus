@@ -44,23 +44,27 @@ push.
     licens).
   - Skillen beskriver förbehållen för sponsorer och referral, och kräver
     officiell dokumentation och kostnadskontroll före en integration.
-- **Superpowers (`superpowers@claude-plugins-official`): inte installerat.**
-  - Claude Code 2.1.303 i molnsessionen har kommandot `claude plugin` och
-    den inbyggda marknadsplatsen. `claude plugin install --scope user`
-    nekades ändå av sessionens behörighetsklassning (Self-Modification).
-  - Reservvägen, att klona källorna och lägga utvalda skills i
-    `.claude/skills/`, nekades också (Untrusted Code Integration).
-  - Claude har inte kringgått någon av spärrarna och har inte läst
-    källorna. Hooks, behörigheter och licenser är därför inte granskade.
-  - **Väg framåt:**
-    - Tobias installerar själv i sin egen Claude Code med
-      `/plugin install superpowers@claude-plugins-official`.
-    - Alternativt lägger Tobias en tillåtelseregel för just det kommandot
-      i sina användarinställningar. Claude installerar då och granskar
-      källan först.
-    - Återställning: `/plugin uninstall superpowers@claude-plugins-official`.
+- **Superpowers (`superpowers@claude-plugins-official`): inte installerat,
+  och kan inte laddas i den här molnsessionen.**
+  - Enligt Anthropics dokumentation, avsnittet Cloud session i
+    https://code.claude.com/docs/en/discover-plugins, har claude.ai/code
+    ingen pluginbläddrare.
+  - Den laddar inte heller plugins som är installerade på användarens dator
+    eller aktiverade i repots `.claude/settings.json`.
+  - Att binären har kommandot `claude plugin` visar alltså inte att
+    sessionen laddar plugins.
+  - Försöket med `claude plugin install` nekades dessutom av sessionens
+    behörighetsklassning (Self-Modification), även med Tobias tillstånd i
+    chatten.
+  - Spärren kringgås inte. Inga tillåtelseregler läggs in, och inga andra
+    hämtningar görs efter avslaget. Det finns ingen installationsväg för
+    Superpowers i molnsessionen.
+- **API-katalogen är en separat projektskill.** `.claude/skills/api-katalog/`
+  har Claude skrivit själv, och den är ingen Superpowers-installation.
 - **mattpocock/skills** (to-spec, to-tickets, diagnosing-bugs,
-  codebase-design) **och utvalda delar av ECC: inte hämtade** av samma skäl.
+  codebase-design) **och utvalda delar av ECC: inte hämtade.** Att klona
+  källorna nekades (Untrusted Code Integration), och inga andra hämtningar
+  görs.
   - Zeus har redan `felsokning`, som överlappar diagnosing-bugs, och
     `improvement-loop`.
   - De övriga bedöms när källorna får läsas.
