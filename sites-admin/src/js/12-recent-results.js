@@ -7,6 +7,25 @@ function recentTaskTitle(goal){
   const chars=Array.from(title);
   return chars.length>90?chars.slice(0,89).join('')+'…':title;
 }
+// UX-granskningen: läsbara uppdragstitlar ("AgentSync – Styrelsens bedömning") från
+// markörer, roll och idéernas metadata. UUID, prompt och SHA ligger under Tekniska detaljer.
+function taskIdea(t){
+  if(typeof ideaRows==='undefined'||!Array.isArray(ideaRows))return null;
+  return ideaRows.find(r=>r.board_uppdrag_id===t.id||(Array.isArray(r.rond_uppdrag)&&r.rond_uppdrag.some(u=>u&&u.id===t.id)))||null;
+}
+function taskTitle(t){
+  const goal=String(t.goal||''),ide=taskIdea(t),namn=ide?ide.titel:null;
+  const roll=t.rad_roll||(/\[RÅD-BOARD\]|\[STYRELSE\]/.test(goal)||(ide&&ide.board_uppdrag_id===t.id)?'board':null);
+  const del={board:'Styrelsens bedömning',domare:'Domarens sammanfattning',expert:'Expertgranskning'}[roll];
+  if(del)return (namn||'Idé')+' – '+del;
+  if(/\[IDÉUNDERLAG\]/.test(goal)){const id=(goal.match(/\[IDÉUNDERLAG\]\s+([0-9a-f-]{36})/)||[])[1];const u=id&&typeof ideaUploadRows!=='undefined'?ideaUploadRows.find(x=>x.underlag_id===id):null;return 'Filanalys – '+(u?u.filnamn:'underlag');}
+  if(/\[SYSTEMKARTA\]/.test(goal))return 'Systemkarta – projekt';
+  if(/\[UTSKICK\]/.test(goal))return 'Utskick – '+recentTaskTitle(goal.replace(/\[[^\]]+\]\s*/g,''));
+  return recentTaskTitle(goal.replace(/^(\[[^\]]+\]\s*)+/,''));
+}
+const TASK_LAGE={pending:'koad',claimed:'kors',running:'kors',waiting_approval:'vantar_dig',completed:'klar',failed:'blockerad',done_test:'klar'};
+function taskSek(v){return v==null?'Kostnad saknas':Number(v).toLocaleString('sv-SE',{minimumFractionDigits:2,maximumFractionDigits:2})+' kr';}
+function taskDatum(v){if(!v)return 'okänt datum';const d=new Date(v);return isNaN(d)?'okänt datum':d.toLocaleString('sv-SE',{dateStyle:'medium',timeStyle:'short'});}
 function renderRecentResults(tasks,expanded=new Set()){
   if(!tasks.length)return 'Inga avslutade uppdrag bland de senaste 50. <a href="#card-tasks">Visa uppdragen</a>';
   const labels={completed:'Klart',failed:'Misslyckat',aborted:'Avbrutet',cancelled:'Avbrutet'};
@@ -14,17 +33,18 @@ function renderRecentResults(tasks,expanded=new Set()){
     const result=String(t.result||t.error||'Inget resultat registrerat');
     const preview=t.status==='failed'?'Körningen misslyckades. Visa detaljer för felmeddelandet.':result;
     const status=labels[t.status]||'Okänd status';
-    return '<article class="recent-result"><div class="recent-result-head"><b>'+esc(recentTaskTitle(t.goal))+'</b><span class="chip '+(t.status==='completed'?'ok':t.status==='failed'?'bad':'')+'">'+esc(status)+'</span></div><p class="recent-result-preview">'+esc(preview)+'</p><details data-task-id="'+esc(t.id)+'"'+(expanded.has(String(t.id))?' open':'')+'><summary>Visa detaljer</summary><div class="recent-result-detail"><h4>Uppdrag</h4><p>'+esc(t.goal)+'</p><h4>Resultat / fel</h4><p>'+esc(result)+'</p></div></details></article>';
+    return '<article class="recent-result"><div class="recent-result-head"><b>'+esc(taskTitle(t))+'</b><span class="chip '+(t.status==='completed'?'ok':t.status==='failed'?'bad':'')+'">'+esc(status)+'</span></div><p class="recent-result-preview">'+esc(preview)+'</p><details data-task-id="'+esc(t.id)+'"'+(expanded.has(String(t.id))?' open':'')+'><summary>Tekniska detaljer</summary><div class="recent-result-detail"><h4>Uppdrag</h4><p>'+esc(t.goal)+'</p><h4>Resultat / fel</h4><p>'+esc(result)+'</p></div></details></article>';
   }).join('')+'</div>';
 }
 function taskStatusLabel(status){return ({pending:'I kö',claimed:'Startar',running:'Pågår',waiting_approval:'Väntar ditt beslut',completed:'Klart',failed:'Misslyckat',aborted:'Avbrutet',cancelled:'Avbrutet',done_test:'Test slutfört'})[status]||'Okänd status';}
 function renderTaskCards(tasks,expanded=new Set()){
-  if(!tasks.length)return '<p class="muted">Inga uppdrag med detta filter.</p>';
+  if(!tasks.length)return '<p class="muted">Inga uppdrag matchar filtret eller sökningen.</p>';
   return '<div class="task-cards">'+tasks.map(t=>{
     const cancelable=['pending','claimed','running','waiting_approval'].includes(t.status);
-    const preview=String(t.result||t.error|| (cancelable?'Arbete återstår.':'Inget resultat registrerat.'));
-    const cost=t.cost_sek==null?'Kostnad saknas':Number(t.cost_sek).toFixed(2)+' kr';
-    return '<article class="task-card"><div class="recent-result-head"><b>'+esc(recentTaskTitle(t.goal))+'</b><span class="chip">'+esc(taskStatusLabel(t.status))+'</span></div><p class="recent-result-preview">'+esc(preview)+'</p><div class="task-actions"><span class="muted">'+esc(cost)+'</span><button data-detail="'+esc(t.id)+'" data-goal="'+esc(t.goal)+'">Följ arbetet</button>'+(cancelable?'<button data-cancel="'+esc(t.id)+'" class="danger">Avbryt</button>':'')+'</div><details data-task-id="'+esc(t.id)+'"'+(expanded.has(String(t.id))?' open':'')+'><summary>Hela uppdraget och resultatet</summary><p class="full-text">'+esc(t.goal)+'</p><p class="full-text">'+esc(t.result||t.error||'')+'</p></details></article>';
+    const fel=t.status==='failed';
+    const preview=fel?'Körningen misslyckades'+(t.i_felko?' och ligger i felkön under Drift.':'.')+' Felmeddelandet finns under Tekniska detaljer.':String(t.result||(cancelable?'Arbete återstår.':'Inget resultat registrerat.'));
+    const kort=Array.from(preview);const visa=kort.length>220?kort.slice(0,219).join('')+'…':preview;
+    return '<article class="task-card" data-task-status="'+esc(t.status)+'"><div class="recent-result-head"><b>'+esc(taskTitle(t))+'</b>'+uxChip(TASK_LAGE[t.status]||'okand',taskStatusLabel(t.status))+'</div><p class="recent-result-preview">'+esc(visa)+'</p><p class="ux-diskret">'+esc(taskDatum(t.created_at))+' · '+esc(taskSek(t.cost_sek))+'</p><div class="task-actions"><button data-detail="'+esc(t.id)+'" data-goal="'+esc(t.goal)+'">Följ arbetet</button>'+(cancelable?'<button data-cancel="'+esc(t.id)+'" class="danger">Avbryt</button>':'')+'</div><details data-task-id="'+esc(t.id)+'"'+(expanded.has(String(t.id))?' open':'')+'><summary>Tekniska detaljer</summary><dl class="ux-teknik"><dt>Uppdrags-id</dt><dd><code>'+esc(t.id)+'</code></dd><dt>Instruktion till agenten</dt><dd class="full-text">'+esc(t.goal)+'</dd><dt>'+(fel?'Fel':'Resultat')+'</dt><dd class="full-text">'+esc(t.result||t.error||'–')+'</dd></dl></details></article>';
   }).join('')+'</div>';
 }
 // ---------- End compact recent results ----------
@@ -37,14 +57,15 @@ async function loadTasks() {
   const el = $("tasks");
   const completed=(data||[]).filter(t=>["completed","failed"].includes(t.status)).slice(0,3);
   const resultsEl=$("overviewResults");
-  commandActiveTasks=error?null:(data||[]).filter(t=>['pending','claimed','running'].includes(t.status)).length;updateCommandOverview();
+  commandActiveTasks=error?null:(data||[]).filter(t=>['pending','claimed','running'].includes(t.status)).length;updateCommandOverview();if(typeof renderDriftSignaler==='function')renderDriftSignaler();
   const expanded=new Set([...resultsEl.querySelectorAll('details[open]')].map(d=>d.dataset.taskId));
   resultsEl.innerHTML=error?"Resultat kunde inte hämtas.":renderRecentResults(completed,expanded);
   if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
   $("tasksmeta").textContent = `${data.filter(t=>!["aborted","cancelled"].includes(t.status)).length} bland de 50 senaste · avbrutna finns i Arkiv`;
   if (!data.length) { el.innerHTML = `<span class="muted">Inga uppdrag än.</span>`; return; }
   const filter=$("taskFilter").value||'all';
-  const filtered=data.filter(t=>!['aborted','cancelled'].includes(t.status)&&(filter==='all'||filter==='active'&&['pending','claimed','running'].includes(t.status)||t.status===filter));
+  const sok=String($("taskSearch")?.value||'').trim().toLowerCase();
+  const filtered=data.filter(t=>!['aborted','cancelled'].includes(t.status)&&(filter==='all'||filter==='active'&&['pending','claimed','running'].includes(t.status)||t.status===filter)&&(!sok||(taskTitle(t)+' '+String(t.goal||'')).toLowerCase().includes(sok)));
   const expandedTasks=new Set([...el.querySelectorAll('details[open]')].map(d=>d.dataset.taskId));
   el.innerHTML=renderTaskCards(filtered,expandedTasks);
   el.querySelectorAll("button[data-cancel]").forEach(b => b.onclick = async () => {
@@ -97,7 +118,7 @@ function evText(ev) {
     case "approval_expired": return { t: "Godkännande gick ut", pre: null };
     case "task_finished": return { t: `Avslutat: ${d.status ?? ""}`, pre: null };
     case "task_failed": return { t: "Misslyckades", pre: d.error };
-    case "worker_stopped": return { t: "Worker stoppad", pre: null };
+    case "worker_stopped": return { t: "Köragent stoppad", pre: null };
     default: return { t: ev.event_type, pre: Object.keys(d).length ? JSON.stringify(d) : null };
   }
 }

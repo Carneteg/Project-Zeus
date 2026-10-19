@@ -1,5 +1,5 @@
 {
-  "description": "Privat bucket för idéunderlag (110). Kommandobryggan laddar upp med ägarens inloggning och anropar sedan zeus_ide_underlag_skicka. Ingen publik länk, ingen ändring, ingen borttagning via API:t. Workern läser filen med sin egen nyckel; Claude och ChatGPT läser aldrig innehållet.",
+  "description": "Privat bucket för idéunderlag (110). Kommandobryggan laddar upp med ägarens inloggning och anropar sedan zeus_ide_underlag_skicka. Ingen publik länk och ingen ändring. Borttagning bara av ägaren, efter zeus_ide_radera för en avslagen idé (122). Workern läser filen med sin egen nyckel; Claude och ChatGPT läser aldrig innehållet.",
   "bucket": "zeus-ideunderlag",
   "public": false,
   "sokvag": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[A-Za-z0-9][A-Za-z0-9._-]{0,199}\\.(txt|md|pdf|docx)$",
@@ -18,12 +18,13 @@
   "ratt": {
     "agaren": [
       "insert",
-      "select"
+      "select",
+      "delete"
     ],
     "exekveraren": [
       "select"
     ],
     "andra": []
   },
-  "status": "migration 110"
+  "status": "migration 110, borttagning 122"
 }

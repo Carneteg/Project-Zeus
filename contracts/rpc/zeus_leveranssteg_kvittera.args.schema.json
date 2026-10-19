@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_leveranssteg_kvittera.args.v1.json",
+  "title": "RPC zeus_leveranssteg_kvittera(): ägaren kvitterar ett manuellt steg (124)",
+  "description": "Bara ägaren och bara ett manuellt godkänt, öppet steg vars beroenden är klara. Tiden förs in i ägartiden (zeus_tidslogg). Steget blir klart först när det verifieras.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_steg",
+    "p_faktisk_min",
+    "p_resultat"
+  ],
+  "properties": {
+    "p_steg": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_faktisk_min": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1440
+    },
+    "p_resultat": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 1000
+    },
+    "p_bevis": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 500
+    }
+  }
+}

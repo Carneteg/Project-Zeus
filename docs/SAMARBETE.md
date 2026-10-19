@@ -17,6 +17,10 @@ Kommandobryggan körs fristående på Vercel från main: `https://project-zeus-s
 4. Driftstatus kontrolleras före "klart".
 5. main är skyddad sedan 2026-10-18. Allt går via PR med fyra gröna kontroller, och granskningen skrivs i OVERLAMNING.md.
 
+## Styrdokument från 2026-10-19 (Tobias)
+
+Läget för Zeus kapaciteter står i [KAPACITETSREGISTER.md](KAPACITETSREGISTER.md), med nivåerna beskrivet, kodat, testat lokalt, i drift och verifierat i drift. Förbättringsprogrammet BO-ZEUS-00–08 och dess status står i [build-orders/INDEX.md](build-orders/INDEX.md). Ordet "klar" används aldrig utan nivå.
+
 ## Research (underlag, inget mandat)
 
 - [TikTok, paket 1 (2026-10-18)](research/2026-10-18-tiktok.md): ChatGPT:s fynd från Tobias gillade videor, jämförda med Zeus. Fynden är Paperclip, Superpowers, Glasser, en innehållsstudio, LinkedIn och Jarvis. Inget är installerat eller köpt; förslagen väntar på Tobias beslut.
@@ -475,3 +479,120 @@ Självtestet `zeus_selftest_komponenter` är 3/3 lokalt. Hämtningen är provad 
 ### 2026-10-19, ChatGPT — granskning av Claudes molnrättelser
 
 Tobias bad ChatGPT följa Claudes anvisningar. PR #32 granskad och workflowen rättad: servernyckeln enbart i runtime-steget; importprovet inkluderar riktig worker. Låst hashinstallation och pip check i ren CPython 3.12-miljö utan Playwright, workerimport utan nycklar och 41/41 molntester verifierade. Granskningen står i OVERLAMNING.md. Parallella PR #31 och #11 stängda till förmån för #32. PR #29 uppdaterades samtidigt av Claude och inväntar slut-CI; tidigare nekad merge var mot föregående head. Ingen molnkörning, filomkörning eller takeover aktiverad i detta pass.
+
+### 2026-10-19, Claude — Kommandobryggans UX-omgörning (etapp 1–4), leveransstatus
+
+Uppdrag från Tobias via ChatGPT: UX-rapporten och gap-analysen. Rapport och plan finns i [ux/KOMMANDOBRYGGAN-2026-10-19.md](ux/KOMMANDOBRYGGAN-2026-10-19.md). Grenen `claude/kommandobrygga-ux` innehåller #37 och #38.
+
+- **Implementerat och testat lokalt:**
+  - De fem P0-punkterna:
+    - blockerat visas aldrig som aktivt;
+    - en gemensam beslutssammanfattning;
+    - filknappen;
+    - budgeten citeras ordagrant, motsägelser flaggas och fälten börjar tomma;
+    - "Analys klar – komplettering behövs".
+  - Idésidan med flikar och stegvis godkännande ("Godkänn version N · max X kr").
+  - Alla sidor i samma visuella system och på samma språk (Styrelsen, Expertgranskningar, Köragent).
+  - Kostnader med två decimaler och "kvar av taket".
+  - Drift med tre separata signaler.
+  - Inställningar med Kontrollera i stället för Ersätt.
+  - Arkiv med sökning.
+  - Tester: klienttester, 7 webbläsarresor, 471 Python-tester, selftest för 122, kontrast och tangentbord.
+- **Publicerat:** ingenting. Kommandobryggan publiceras från main efter merge. 122 och 123 är inte i drift. 122 kräver Tobias uttryckliga produktionsgodkännande, eftersom den lägger till radering.
+- **Kvar:**
+  - Separat formulär för nytt uppdrag.
+  - Arkivgruppering under ursprungsidén.
+  - Mål, milstolpe och hinder i projektdetaljen.
+  - Menyikoner.
+  - Gap 4–11 enligt planen; den beroendeordnade planen står i dokumentet.
+- **Inte gjort, och ska inte göras utan beslut:** molnaktivering, budget- eller mandatändring, produktions-SQL och radering.
+
+### 2026-10-19, Claude — målbilden "affärsfabrik" och utförandelägen
+
+Tobias tillägg till målbilden, med mognad kontrollerad mot koden, datakontrakten som saknas och byggordningen: [plan/AFFARSFABRIK-2026-10-19.md](plan/AFFARSFABRIK-2026-10-19.md).
+
+**Gjort på grenen och testat lokalt:**
+- Systemkartan (123, inte i drift) har ett obligatoriskt förslag på utförandeläge per komponent: automatiskt, manuellt med motivering, eller blockerat.
+- Kommandobryggan visar andelarna.
+- Projektet visas aldrig som självständigt så länge något är manuellt eller blockerat.
+
+**Nästa förslag (inte byggt):** 124 med arbetsmoment och ägarens utförandebeslut, kvittens med verifiering och tid samt automationströskel. Därefter molnmotorn och den första affärsmallen, digital nedladdning.
+
+Inget i drift har ändrats.
+
+### 2026-10-19, Claude — 122 i drift, 123 kvar
+
+- ChatGPT/Codex installerade 122 i produktion med `apply_migration` (`ide_agarbeslut_122`, version 20261019070605) efter torrkörning med 9/9 ok och Tobias uttryckliga ja. Claudes försök via Supabase-verktyget fastnade i dess bekräftelsesteg och nådde aldrig databasen.
+- Claude har oberoende kontrollerat, bara med läsning:
+  - den lagrade SQL-texten har samma sha256 som filen på main;
+  - självtesten ger 3/3 och 6/6;
+  - säkerhetsrapporten innehåller inga nya typer av fynd. De tre nya ägarfunktionerna syns i den befintliga varningen om SECURITY DEFINER, men de prövar `is_admin()`.
+- `STATUS.json`, INDEX, BO-ZEUS-01/02 och kapacitetsregistret är uppdaterade. Ingen gate har höjts.
+- **123 i drift:** Claude torrkörde 123 i produktion med `apply_migration`. Skriptet avslutades med ett avsiktligt fel, så allt rullades tillbaka och ingen migration registrerades. Resultatet var 4/4 ok. Efter Tobias ja installerades den exakta filen som `systemkarta_123`. Den lagrade SQL-texten har samma sha256 som filen på main, och självtesten ger 4/4, 3/3 och 6/6. Säkerhetsrapporten fick en rad till i samma varning (`zeus_systemkarta_rita_om`, som prövar `is_admin()`).
+
+### 2026-10-19, Claude — BO-ZEUS-01: leveranssteg (124), testat lokalt
+
+Uppdrag från Tobias: datakontraktet för 124 i en separat PR. PR:en innehåller bara kod och tester. Inget installeras i produktion, och inga budgetar eller mandat ändras.
+
+- **Byggt:**
+  - leveranssteg med tre utförandelägen;
+  - beroenden och uppdrag som väntar på steg;
+  - versionerade ägarbeslut som bara ägaren fattar, där manuellt godkänt arbete kräver instruktion;
+  - kvittens som räknas som ägartid, och verifiering;
+  - tidssummor per projekt och portfölj;
+  - automationsförslag över tröskeln;
+  - agentens verktyg `leveranssteg_foresla`;
+  - vyn i Kommandobryggan.
+- **Avvikelser från förslaget** står i [BO-ZEUS-01](build-orders/BO-ZEUS-01.md). Den största är att besluten loggas i lägeshistoriken i stället för i mandatreglernas beslutslogg.
+- **Tester:**
+  - självtestet ger 6/6, och mutationsprov visar att det fallerar när en spärr tas bort;
+  - klienttestet och en ny webbläsarresa är gröna;
+  - alla Python-tester är gröna.
+- **Kvar:** BO-02:s riktiga ägarbeslutsprov i produktion. Tobias har sett att fyra idéer visas som blockerade och att knapparna finns, men har inte fattat något beslut.
+- **Rättat efter Codex-granskningen (samma PR, inte i drift):**
+  - återkommande steg får nästa period genom ett idempotent flöde, och kvitton per period står kvar;
+  - faktisk tid räknas oavsett vilket läge steget har i dag;
+  - agentens förslag efter ägarens beslut är separata tills ägaren antar dem, och besluten kräver stegets aktuella version;
+  - automatiska steg kopplas av ägaren eller workern, bara till projektuppdrag i samma projekt, och verifieras när uppdraget är slutfört.
+  
+  Självtestet ger 8/8. Mutationsprov för varje rättelse fångas, och 9 webbläsarresor är gröna.
+
+### 2026-10-19, Claude — 124 i drift, oberoende kontroll
+
+- Codex installerade 124 (`leveranssteg_124`, version 20261019082522) efter torrkörning med 8/8 och Tobias uttryckliga godkännande.
+- Claude kontrollerade oberoende, bara med läsning:
+  - den lagrade SQL-texten har samma sha256 som filen på main;
+  - självtesten för leveranssteg, systemkarta, ägarbeslut, idé från fil och uppdragsberoenden är alla gröna.
+- Säkerhetsrapporten visar 69 inloggat anropbara SECURITY DEFINER-funktioner, mot 60 tidigare.
+  - Sex av de nio nya prövar ägaren eller workern.
+  - Tre läshjälpare (`redo`, `agarbeslutat`, `periodens_uppdrag`) saknar egen vakt. Föreslagen rättelse är 125, som gör dem till SECURITY INVOKER. Den är inte byggd.
+- BO-01 och BO-02 är inte verifierade i drift.
+
+### 2026-10-19, Claude — 125: läshjälparna från 124 som SECURITY INVOKER (inte i drift)
+
+Codex beställde rättelsen. PR:en är separat, från main `b219dad`, och ändrar varken behörigheter, regler eller autonomi.
+- `redo`, `agarbeslutat` och `periodens_uppdrag` körs nu med anroparens rättigheter, så tabellernas RLS gäller. Kropparna är oförändrade.
+- service_role saknar tabellrättigheter sedan 124 och skulle få permission denied. Dess direkta anropsrätt till de tre dras därför in. Ingen klient anropar dem direkt.
+- Workerns riktiga vägar är SECURITY DEFINER och läser som förut: foresla, koppla_uppdrag och verifiera.
+- **Självtestet `zeus_selftest_leveranssteg_invoker` ger 6/6.** Det byter roll och prövar:
+  - att ägaren får rätta svar direkt och i vyerna;
+  - att service_role klarar foresla och koppla_uppdrag men inte direkta anrop;
+  - att en annan inloggad användare får samma svar som för ett okänt steg och tomma vyer;
+  - att anonym nekas;
+  - att verifiera fortfarande avblockerar nästa steg.
+- **Mutationsprov:** med SECURITY DEFINER tillbaka fångas felet, och en annan användare kan då skilja ett riktigt steg från ett okänt. Läckan var alltså verklig. Med service_roles anropsrätt tillbaka fångas också det.
+- **Övriga tester:** alla självtester är gröna, bland annat leveranssteg 8/8 och rättigheter 72/72, och Python ger 487 OK.
+- `STATUS.json` listar 125 under `ej_i_drift`. Ingen produktionsinstallation har gjorts.
+
+### 2026-10-19, Claude — 125 i drift, oberoende kontroll
+
+- Claude mergade #45 (e1bc32a) efter Tobias "kör", innan Codex hade granskat. Codex granskade efteråt (review 5570224885, samma blob `dc1f838d`). Codex torrkörde med 6/6 och 8/8 och installerade sedan `leveranssteg_lasare_invoker_125` (version 20261019102938).
+- **Claudes oberoende läskontroll:**
+  - den lagrade SQL-texten har samma sha256 som filen (`35d79a71…7147`);
+  - de tre hjälparna har `prosecdef = false`;
+  - service_role och anon saknar anropsrätt, medan authenticated har den;
+  - självtesten ger 6/6, 8/8, 72/72, 2/2, 4/4 och 4/4;
+  - inga testrader finns kvar.
+- Säkerhetsrapporten visar 66 inloggat anropbara SECURITY DEFINER-funktioner, mot 69. De fyra INFO-fynden om RLS utan policy och det avstängda skyddet mot läckta lösenord kvarstår som förut.
+- BO-01 och BO-02 är fortfarande inte verifierade i drift, eftersom ett riktigt projekt och ett riktigt ägarbeslut saknas. #44 är fortsatt blockerad.
+

@@ -39,7 +39,11 @@ jobs:
       - name: Kommandobryggan är byggd från src/ och contracts/
         run: node sites-admin/build.mjs --check
       - name: Kommandobryggans klienttester
-        run: node sites-admin/test-keys.cjs
+        run: |
+          node sites-admin/test-keys.cjs
+          node sites-admin/test-systemkarta.cjs
+          node sites-admin/test-leveranssteg.cjs
+          node sites-admin/test-process.cjs
       - name: Nyckelkontrollens HTTP-test utan nätverk
         run: node --experimental-strip-types supabase/functions/nyckelkontroll/http-test.mjs
       - name: Portföljvyn i båda adminsidorna

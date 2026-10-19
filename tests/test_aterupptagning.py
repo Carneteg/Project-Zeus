@@ -83,7 +83,7 @@ class ResumeDB(FakeDB):
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # en git-process kan skriva kvar i städningen (CI 2026-10-19)
         t = Path(self.tmp.name).resolve()
         self.origin = t / "origin.git"
         git(t, "init", "-q", "--bare", "-b", "main", str(self.origin))

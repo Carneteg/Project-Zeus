@@ -14,7 +14,7 @@ const EXTRA_PROJECT_SETTINGS=[
   ['bygge.max_rattningar','Max automatiska rättningar','Antal rättningar innan eskalering.'],
   ['projekt.max_underkanda','Max underkända granskningar i rad','Därefter pausas projektet.'],
   ['stripe.livelage','Stripe-liveläge','På = bara skarpa Stripe-betalningar räknas.'],
-  ['godkannande.vanta_s','Väntetid före parkering (sekunder)','Hur länge workern väntar på ditt svar.'],
+  ['godkannande.vanta_s','Väntetid före parkering (sekunder)','Hur länge köragenten väntar på ditt svar.'],
   ['godkannande.giltig_timmar','Godkännande giltigt (timmar)','Därefter räknas frågan som nej.'],
   ['komponent.per_vecka','Komponentuppdrag per vecka','0 stänger komponentbevakningen.'],
   ['komponent.uppdrag_budget_sek','Budget per komponentuppdrag (kr)','Räknas mot projektets byggbudget.'],
@@ -53,7 +53,7 @@ const THIN_TABLES={
   zeus_bygg_status:()=>sb.from("zeus_bygg_status")
 };
 const THIN_PK={zeus_workspaces:['id'],zeus_providers:['id'],zeus_routing:['id'],zeus_model_locks:['id'],zeus_model_prices:['provider','model'],zeus_model_price_schedule:['provider','model','giltig_fran'],zeus_klasser:['klass'],zeus_installningar:['nyckel'],agent_schedules:['id']};
-const FIELD_LABELS={name:'Namn',purpose:'Syfte',phase:'Fas',repo_url:'GitHub-adress',database_ref:'Databasreferens',site_url:'Webbadress',rules:'Regler',mandate:'Mandat',status:'Status',is_test:'Testarbetsyta',monthly_budget_sek:'Månadsbudget (kr)',tillatna_leverantorer:'Tillåtna leverantörer',vaxel_pa:'Växeln aktiverad',aktiv:'Aktiv',personuppgifter_ok:'Personuppgifter tillåtna',namn:'Namn',anteckning:'Anteckning',klass:'Uppgiftsklass',ordning:'Ordning',provider:'Leverantör',model:'Modell-id',verktyg:'Tillåtna verktyg',orsak:'Orsak till lås',giltig_till:'Gäller till (datum och tid)',tier:'Nivå',sek_per_mtok_in:'Inmatning: kr / miljon tokens',sek_per_mtok_out:'Svar: kr / miljon tokens',sek_per_mtok_cache_las:'Cacheläsning: kr / miljon tokens',sek_per_mtok_cache_skriv:'Cacheskrivning: kr / miljon tokens',lang_kontext_troskel:'Tröskel för långt underlag',lang_kontext_faktor:'Prisfaktor för långt underlag',kalla:'Priskälla',kontrollerad_den:'Pris kontrollerat datum',giltig_fran:'Gäller från (datum och tid)',beskrivning:'Beskrivning',max_tokens_tak:'Token-tak',varde:'Värde',goal:'Uppdrag',run_at:'Tid (Europe/Stockholm)',run_dow:'Veckodag (0–6, tomt = varje dag)',run_dom:'Dag i månaden (1–31, tomt = varje dag)',enabled:'Aktivt',budget_gated:'Budgetvillkor',requires_capability:'Krävd worker-förmåga',workspace_id:'Arbetsyta'};
+const FIELD_LABELS={name:'Namn',purpose:'Syfte',phase:'Fas',repo_url:'GitHub-adress',database_ref:'Databasreferens',site_url:'Webbadress',rules:'Regler',mandate:'Mandat',status:'Status',is_test:'Testarbetsyta',monthly_budget_sek:'Månadsbudget (kr)',tillatna_leverantorer:'Tillåtna leverantörer',vaxel_pa:'Växeln aktiverad',aktiv:'Aktiv',personuppgifter_ok:'Personuppgifter tillåtna',namn:'Namn',anteckning:'Anteckning',klass:'Uppgiftsklass',ordning:'Ordning',provider:'Leverantör',model:'Modell-id',verktyg:'Tillåtna verktyg',orsak:'Orsak till lås',giltig_till:'Gäller till (datum och tid)',tier:'Nivå',sek_per_mtok_in:'Inmatning: kr / miljon tokens',sek_per_mtok_out:'Svar: kr / miljon tokens',sek_per_mtok_cache_las:'Cacheläsning: kr / miljon tokens',sek_per_mtok_cache_skriv:'Cacheskrivning: kr / miljon tokens',lang_kontext_troskel:'Tröskel för långt underlag',lang_kontext_faktor:'Prisfaktor för långt underlag',kalla:'Priskälla',kontrollerad_den:'Pris kontrollerat datum',giltig_fran:'Gäller från (datum och tid)',beskrivning:'Beskrivning',max_tokens_tak:'Token-tak',varde:'Värde',goal:'Uppdrag',run_at:'Tid (Europe/Stockholm)',run_dow:'Veckodag (0–6, tomt = varje dag)',run_dom:'Dag i månaden (1–31, tomt = varje dag)',enabled:'Aktivt',budget_gated:'Budgetvillkor',requires_capability:'Krävd köragentförmåga',workspace_id:'Arbetsyta'};
 const SCHEDULE_FIELDS={name:{type:'string'},goal:{type:'string'},run_at:{type:'string'},run_dow:{type:['integer','null']},run_dom:{type:['integer','null']},enabled:{type:'boolean'},budget_gated:{type:'boolean'},requires_capability:{type:['string','null']},workspace_id:{type:'string'}};
 let thinReady=false,thinLoading=false,thinGeneration=0,thinLoaded=false,thinDirty=false,thinData={},thinWorkspace=null,buildPending=null;
 const UNDO_MIGRATION_READY=false; // Keep off until 039 is verified in deployment status.
@@ -201,7 +201,7 @@ let proposalBusy=false,proposalUncertain=false;
 function updateProposalActionState(){
  const catalog=thinData.zeus_rad_katalog,available=catalog&&!catalog.error&&catalog.rows.some(s=>s.roll==='expert'&&s.aktiv&&s.tillatna_arbetsytor.includes('zeus'));
  const title=$('proposalTitle').value.trim(),goal=$('goal').value.trim(),selected=reviewSelection.size;
- const missing=!thinReady?'Väntar på verifierad anslutning.':!available?'Skills är inte tillgängliga. Uppdatera skills.':title.length<3?'Skriv en titel med minst 3 tecken.':goal.length<10?'Beskriv vad du vill få utvärderat med minst 10 tecken.':!selected?'Välj minst en expertskill.':selected>8?'Välj högst åtta expertskills.':'';
+ const missing=!thinReady?'Väntar på verifierad anslutning.':!available?'Expertgranskningarna är inte tillgängliga. Uppdatera listan.':title.length<3?'Skriv en titel med minst 3 tecken.':goal.length<10?'Beskriv vad du vill få utvärderat med minst 10 tecken.':!selected?'Välj minst en expertskill.':selected>8?'Välj högst åtta expertskills.':'';
  $('enqueue').disabled=!!missing||proposalBusy||proposalUncertain;
  $('enqueue').title=missing;
  $('proposalHint').textContent=proposalUncertain?'Kontrollera rådens lista innan ett nytt försök.':proposalBusy?'Skickar för utvärdering…':missing||'Klart att skicka till rådet. Inget bygge startas.';
@@ -248,12 +248,12 @@ $('reviewSkills').onchange=e=>{
 };
 $('proposalReset').onclick=()=>{
  if(proposalBusy||!confirm('Har du kontrollerat rådens lista? Ett nytt försök kan skapa ytterligare en utvärdering om den första startades.'))return;
- proposalUncertain=false;updateProposalActionState();$('proposalReset').hidden=true;$('proposalMessage').textContent='Kontroll genomförd av dig. Du kan lämna ett nytt förslag när skills är tillgängliga.';
+ proposalUncertain=false;updateProposalActionState();$('proposalReset').hidden=true;$('proposalMessage').textContent='Kontroll genomförd av dig. Du kan lämna ett nytt förslag när expertgranskningarna är tillgängliga.';
 };
 
 function renderReviewSkills(){
  const catalog=thinData.zeus_rad_katalog,el=$('reviewSkills');
- if(!catalog||catalog.error){el.textContent='Skills kunde inte hämtas. Uppdatera skills för att försöka igen. Förslag kan inte skickas förrän katalogen är verifierad.';updateProposalActionState();return;}
+ if(!catalog||catalog.error){el.textContent='Expertgranskningarna kunde inte hämtas. Uppdatera listan för att försöka igen. Förslag kan inte skickas förrän katalogen är verifierad.';updateProposalActionState();return;}
  const order={expert:0,domare:1,board:2};
  const rows=catalog.rows.slice().sort((a,b)=>order[a.roll]-order[b.roll]||a.namn.localeCompare(b.namn,'sv'));
  const allowed=new Set(rows.filter(s=>s.roll==='expert'&&s.aktiv&&s.tillatna_arbetsytor.includes('zeus')).map(s=>s.id));
@@ -262,7 +262,7 @@ function renderReviewSkills(){
  const available=allowed.has(s.id),judge=s.roll==='domare',board=s.roll==='board';
  const status=!s.aktiv?'Pausad':!s.tillatna_arbetsytor.includes('zeus')?'Inte tillgänglig för Zeus':board?'Sista bedömningen efter ronderna':judge?'Sammanfattar rådets granskning':'Expertskill · tillgänglig';
  return '<div class="skill-row"><div class="skill-choice">'+(judge||board?'<b>'+esc(s.namn)+'</b>':'<label><input type="checkbox" data-review-skill="'+esc(s.id)+'"'+(reviewSelection.has(s.id)?' checked':'')+(!available?' disabled':'')+'>'+esc(s.namn)+'</label>')+'<span class="muted">'+esc(status)+'</span></div><details><summary>Om denna skill</summary><p>'+esc(s.beskrivning)+'</p></details></div>';
- }).join(''):'<p class="muted">Inga skills är registrerade i Zeus rådskatalog ännu.</p>';
+ }).join(''):'<p class="muted">Inga expertgranskningar är registrerade i Zeus rådskatalog ännu.</p>';
  updateProposalActionState();
 }
 $('reviewSkillsRefresh').onclick=()=>loadThin(true);
@@ -312,7 +312,7 @@ function renderThin(readOnly=false){
   ensureProjectDriftUi();
   if(!readOnly)renderReviewSkills();renderProposalCouncils();
   const standardBudget=thinData.zeus_installningar?.rows.find(r=>r.nyckel==='uppdrag.standardbudget_sek');
-  $('proposalBudget').textContent=standardBudget? 'Budget per rådsuppdrag: '+thinMoney(standardBudget.varde)+'. Expertskills och Domaren delar Zeus månadstak.':'Standardbudget kunde inte hämtas. Zeus kontrollerar budgeten innan modellanrop.';
+  $('proposalBudget').textContent=standardBudget? 'Budget per rådsuppdrag: '+thinMoney(standardBudget.varde)+'. Expertgranskningarna och Domaren delar Zeus månadstak.':'Standardbudget kunde inte hämtas. Zeus kontrollerar budgeten innan modellanrop.';
   const stats=thinData.zeus_vaxel_statistik;
   $("thinStats").innerHTML=stats.error?'Statistik kunde inte hämtas.':thinTable(['Klass','Leverantör / modell','Anrop','Godkända','Underkända','Kostnad','Kr / godkänt resultat'],stats.rows.map(r=>[esc(r.klass),esc(r.provider+' / '+r.model),esc(r.anrop),esc(r.godkanda),esc(r.underkanda),thinMoney(r.kostnad_sek),r.godkanda>0?thinMoney(r.kostnad_per_godkant_sek):'Saknar godkända resultat']));
   const calls=thinData.zeus_vaxel_log;
@@ -369,7 +369,7 @@ async function felkoAtgard(id,action){
     const {data,error}=await sb.rpc('zeus_felko_atgard',args);
     if(generation!==thinGeneration)return;
     if(error||!schemaCheck(RPC_SCHEMAS['zeus_felko_atgard.response.schema'],data)||data!==action)throw new Error('unconfirmed');
-    $('driftMessage').textContent=action==='kor_igen'?'Uppdraget är köat igen. Exekveraren följer budget och mandat.':'Uppdraget är avfärdat.';
+    $('driftMessage').textContent=action==='kor_igen'?'Uppdraget är köat igen. Köragenten följer budget och mandat.':'Uppdraget är avfärdat.';
     await refreshFelko(generation);
   }catch{
     if(generation!==thinGeneration)return;

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_ide_radera.args.v1.json",
+  "title": "RPC zeus_ide_radera(): radera en avslagen idé (122)",
+  "description": "Bara ägaren, bara en avslagen idé utan projekt och utan uppdrag som arbetar. Idén, The boards utlåtanden och underlaget raderas; rådets uppdrag och Domarens utlåtande behålls utan koppling så att kostnaderna stämmer. Sidan tar därefter bort filerna i svaret ur hinken zeus-ideunderlag.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_ide"
+  ],
+  "properties": {
+    "p_ide": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+  }
+}
