@@ -14,6 +14,10 @@ from cloud.publish_flow import DatabaseDenied, PublicationPending
 from cloud.publish_validate import PublicationRejected, _json
 
 
+class PreviewConfigurationError(PublicationPending):
+    """Infrastructure fault; preserve lease without submitting a failed result."""
+
+
 def _uuid(value):
     try:
         return isinstance(value, str) and str(uuid.UUID(value)) == value
@@ -46,7 +50,7 @@ def verify_ready(*, worker_id, run_id, rpc, resolve, observe, limit=1):
     """
     if not _uuid(worker_id) or type(run_id) is not int or run_id <= 0:
         raise PublicationRejected('Invalid verifier identity')
-    if type(limit) is not int or not 1 <= limit <= 20:
+    if type(limit) is not int or limit != 1:
         raise PublicationRejected('Invalid lease limit')
 
     def call(name, args):
@@ -82,11 +86,17 @@ def verify_ready(*, worker_id, run_id, rpc, resolve, observe, limit=1):
         reason = 'Preview observation unavailable or not bound to project and commit'
         try:
             project = _json(resolve(row['task_id']), 4096)
+        except Exception:
+            raise PublicationPending('Trusted preview configuration unavailable') from None
+        project_id = project.get('project_id')
+        if (not isinstance(project_id, str) or not project_id or len(project_id) > 200
+                or not isinstance(project.get('allowed_hosts'), list)
+                or not project['allowed_hosts']
+                or not all(isinstance(h, str) and h for h in project['allowed_hosts'])):
+            raise PublicationPending('Trusted preview configuration invalid')
+        try:
             if not _allowed_url(row.get('url'), project.get('allowed_hosts')):
                 raise ValueError('unapproved address')
-            project_id = project.get('project_id')
-            if not isinstance(project_id, str) or not project_id or len(project_id) > 200:
-                raise ValueError('missing project binding')
             observation = _json(observe(row['url']), 4096)
             ok = (observation.get('source') == 'vercel_metadata'
                   and observation.get('project_id') == project_id
@@ -96,6 +106,8 @@ def verify_ready(*, worker_id, run_id, rpc, resolve, observe, limit=1):
                   and observation.get('commit') == row['commit_sha'])
             if ok:
                 evidence = {k: observation[k] for k in ('http_status', 'commit', 'url')}
+        except PreviewConfigurationError:
+            raise PublicationPending('Preview infrastructure unavailable') from None
         except Exception:
             # Expected deployment/transport failures go to DB's bounded retries.
             ok = False
