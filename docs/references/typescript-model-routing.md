@@ -29,3 +29,5 @@ Förslag från ChatGPT, inte uppmätt effekt:
 - Vercel AI SDK: https://github.com/vercel/ai#readme
 
 Status: dokumentationsgranskning. Ingen integration eller besparing är verifierad.
+
+Utvalda låsta källreferenser (ts-morph och ast-grep) finns i [referensregistret](../../third_party/references/README.md). Registret innehåller metadata och länkar; inga undermoduler eller produktionsberoenden införs.

@@ -10,17 +10,21 @@
 //   4. modellerna tas ur zeus_routing (eller arbetsytans lås som inte gått
 //      ut), billigast först; topp vid kritisk uppgift eller efter
 //      underkännanden (0.8, 0.9)
-//   5. en modell som inte är tillåten, saknar kod, pris eller nyckel hoppas
-//      över och loggas (status hoppad, 0 kr)
+//   5. en modell som inte är tillåten, saknar kod, pris eller nyckel, eller
+//      vars nyckel nyss saknade krediter eller avvisades (vilotid
+//      vaxel.otillganglig_minuter), hoppas över och loggas (status hoppad,
+//      0 kr). Ordningen i 4 ändras inte: nästa tillgängliga tar över.
 //   6. kostnaden RESERVERAS i zeus_vaxel_log; databasens triggers stoppar
 //      budget 0, över budget, isolering, lås, otillåten leverantör, dubblett
 //   7. leverantören anropas (Anthropics format, eller OpenAI-format för
 //      Mistral och Gemini via Vertex AI i EU, översatt fram och tillbaka);
-//      svarar den inte prövas nästa modell
+//      svarar den inte, saknar krediter eller avvisar nyckeln prövas nästa
+//      modell; de två sista sätter nyckelns status (zeus_edge_report_check)
 //   8. loggraden avslutas med verkliga tokens och kostnad
 import {
-  actualCostSek, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock,
-  mapDbError, openAIUrl, planRoutes, type Price, responseBody, type Route, settingInt, shouldFallBack, skipReason,
+  actualCostSek, budgetSkip, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock,
+  keySkipReason, mapDbError, type Nyckelstatus, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
+  settingInt, shouldFallBack, skipReason,
   type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
 } from "./core.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
@@ -110,15 +114,29 @@ Deno.serve(async (req: Request) => {
 
     // 4. Modellerna i ordning.
     const topp = useTopp(r, settingInt(settings, "kaskad.underkannanden_fore_topp", 2));
-    const routes = await db(`zeus_routing?klass=eq.${encodeURIComponent(topp ? "topp" : r.klass)}&select=ordning,provider,model,verktyg&order=ordning`) as Route[];
+    const routing = (klass: string) =>
+      db(`zeus_routing?klass=eq.${encodeURIComponent(klass)}&select=ordning,provider,model,verktyg&order=ordning`) as Promise<Route[]>;
+    const routes = await routing(r.klass);
+    const toppRoutes = topp ? await routing("topp") : [];
     const now = encodeURIComponent(new Date().toISOString());
     const locks = await db(`zeus_model_locks?workspace_id=eq.${wsId}&giltig_till=gt.${now}&select=klass,provider,model`) as
       (Lock & { klass: string | null })[];
     const lock = locks.find((l) => l.klass === r.klass) ?? locks.find((l) => l.klass === null) ?? null;
-    const order = planRoutes(routes, lock, r.underkannanden ?? 0, topp);
+    const order = planEscalation(toppRoutes, routes, lock, r.underkannanden ?? 0, topp);
     if (!order.length) return json(500, errorBody("internt_fel", `ingen modell i routningen för klassen ${r.klass}`, trace));
     const prices = await db("zeus_model_prices_idag?select=*") as Price[];
     const active = (await db("zeus_providers?aktiv=is.true&select=id") as { id: string }[]).map((p) => p.id);
+    // Tobias 2026-10-18: bara leverantörer som är tillgängliga. Den nyaste
+    // aktiva nyckeln per slag är den växeln läser (zeus_edge_read_secret).
+    // Går statusen inte att läsa prövas leverantörerna som förut.
+    let nycklar: Nyckelstatus[] = [];
+    try {
+      nycklar = await db(`zeus_secrets?workspace_id=eq.${wsId}&aktiv=is.true&select=id,kind,status,senast_kontrollerad&order=nyckel_satt_den.desc`) as
+        Nyckelstatus[];
+    } catch { nycklar = []; }
+    const nyckel = new Map<string, Nyckelstatus>();
+    for (const k of nycklar) if (!nyckel.has(k.kind)) nyckel.set(k.kind, k);
+    const viloMinuter = settingInt(settings, "vaxel.otillganglig_minuter", 60);
     const maxForsok = settingInt(settings, "vaxel.max_forsok", 3);
     const timeoutMs = settingInt(settings, "vaxel.timeout_s", 120) * 1000;
 
@@ -137,6 +155,8 @@ Deno.serve(async (req: Request) => {
       const price = prices.find((p) => p.provider === route.provider && p.model === route.model);
       const reason = skipReason(route, ws[0].tillatna_leverantorer, active, price);
       if (reason) { await skip(route, steg, reason); continue; }
+      const nyckelOrsak = keySkipReason(nyckel.get(route.provider), new Date(), viloMinuter);
+      if (nyckelOrsak) { await skip(route, steg, nyckelOrsak); continue; }
 
       // Leverantörer i OpenAI-format: översätt innan nyckeln läses, så att
       // ett anrop som inte går att översätta hoppar över modellen.
@@ -196,6 +216,8 @@ Deno.serve(async (req: Request) => {
         });
       } catch (e) {
         const fel = mapDbError(String((e as Error).message));
+        const orsak = budgetSkip(fel, route);
+        if (orsak) { await skip(route, steg, orsak); continue; }
         return json(errorStatus(fel), errorBody(fel, String((e as Error).message), trace, null, hoppade));
       }
 
@@ -217,7 +239,20 @@ Deno.serve(async (req: Request) => {
         if (!res.ok) {
           lastError = `${route.model}: HTTP ${res.status} ${data?.error?.type ?? data?.type ?? ""}`.trim();
           await finish(anropId, { status: "fel", kostnad_sek: 0, latency_ms: Date.now() - started, fel: lastError });
-          if (shouldFallBack(status)) continue;
+          // Slut på krediter eller avvisad nyckel: nyckelns status sätts, så att
+          // resten av anropet och kommande anrop hoppar över leverantören.
+          const otillganglig = providerUnavailable(status, data);
+          const k = nyckel.get(route.provider);
+          if (otillganglig && k) {
+            nyckel.set(route.provider, { ...k, status: otillganglig, senast_kontrollerad: new Date().toISOString() });
+            try {
+              await db("rpc/zeus_edge_report_check", {
+                method: "POST",
+                body: JSON.stringify({ p_secret_id: k.id, p_status: otillganglig, p_detalj: `växeln: ${lastError}` }),
+              });
+            } catch { /* statusen är en hjälp; anropet fortsätter ändå */ }
+          }
+          if (shouldFallBack(status, data)) continue;
           return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
         }
         // 8. Avsluta loggraden med verklig kostnad.
@@ -232,7 +267,7 @@ Deno.serve(async (req: Request) => {
           tokens_out: usage.output_tokens ?? 0,
         });
         return json(200, responseBody({
-          anrop_id: anropId, req: r, provider: route.provider, model: route.model, steg, topp,
+          anrop_id: anropId, req: r, provider: route.provider, model: route.model, steg, topp: route.topp === true,
           content: svar.content, stop_reason: svar.stop_reason, usage, kostnad_sek: cost, hoppade,
         }));
       } catch (e) {

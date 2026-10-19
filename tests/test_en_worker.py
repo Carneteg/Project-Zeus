@@ -71,7 +71,7 @@ class BuildLeavesTheSuiteToTheWorker(unittest.TestCase):
         worker.sync_reports = lambda *a, **k: None
         worker.log_db_event = lambda *a, **k: None
         worker.bygg_godkannande_status = lambda client, gid: "giltig"
-        worker.leverera_bygge = lambda client, task_id, lev: "levererat"
+        worker.leverera_bygge = lambda client, task_id, lev, **kw: "levererat"
 
         class Lev:
             def __init__(self, root, task_id): pass
@@ -97,6 +97,7 @@ class BuildLeavesTheSuiteToTheWorker(unittest.TestCase):
         agent.run_agent = run_agent
         db = FakeDB()
         db.rows["agent_tasks"] = [{"id": "t1", "status": "claimed", "claimed_by": "w1"}]
+        db.rows["agent_workers"] = [{"id": "w1", "enabled": True}]
         worker.run_task(db, "w1", {"id": "t1", "goal": "[BYGGE] Bygg x.",
                                    "bygg_godkannande_id": "g1"}, 5)
         self.assertTrue(seen["goal"].startswith("[BYGGE] Bygg x."))

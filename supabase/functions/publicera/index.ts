@@ -2,7 +2,7 @@
 // och underdomänen när första deployen har lyckats. Anropas av exekveraren
 // (service_role) innan den pushar. Databasen prövar uppdraget och mandatet.
 import { callerRole } from "../nyckelkontroll/kontroll.ts";
-import { adress, domanBody, projektBody, vercelUrl } from "../_shared/vercel.ts";
+import { adress, domanBody, egetProjekt, projektBody, projektnamn, vercelUrl } from "../_shared/vercel.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -42,8 +42,17 @@ Deno.serve(async (req: Request) => {
     if (!id) {
       const res = await fetch(vercelUrl("/v11/projects", team), { method: "POST", headers: h, body: JSON.stringify(projektBody(l.slug, repo)) });
       const p = await res.json().catch(() => ({})) as { id?: string };
-      if (!res.ok || !p.id) return json(502, { fel: `Vercel skapade inte projektet (${res.status})` });
-      id = p.id;
+      if (res.status === 409) {
+        // 101: skapat i ett tidigare försök som dog innan databasen fick veta.
+        const g = await fetch(vercelUrl(`/v9/projects/${projektnamn(l.slug)}`, team), { headers: h });
+        const finns = egetProjekt(await g.json().catch(() => null), l.slug, repo);
+        if (!g.ok || !finns) return json(502, { fel: "Vercel har redan ett projekt med namnet, men inte för den här mappen" });
+        id = finns;
+      } else if (!res.ok || !p.id) {
+        return json(502, { fel: `Vercel skapade inte projektet (${res.status})` });
+      } else {
+        id = p.id;
+      }
     }
     let tillagd = !!(l.doman && l.url === `https://${l.slug}.${l.doman}`);
     if (l.doman && !tillagd) {

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_ide_radera.response.v1.json",
+  "title": "RPC zeus_ide_radera(): svar",
+  "description": "Bekräftelse och sökvägarna till underlagets filer i zeus-ideunderlag, som sidan tar bort.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ide_id",
+    "raderad",
+    "filer"
+  ],
+  "properties": {
+    "ide_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "raderad": {
+      "const": true
+    },
+    "filer": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[A-Za-z0-9][A-Za-z0-9._-]{0,199}$"
+      }
+    }
+  }
+}

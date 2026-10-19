@@ -1,11 +1,26 @@
-# Molnexekveraren: nytt granskningspaket, inte aktiverad
+# Molnexekveraren: godkänd för manuella körningar
 
-Den lokala workern är fortsatt ensam exekverare. `EXECUTION_APPROVED = False`
-stoppar `main()` före konfiguration, registrering, köhämtning och modellanrop.
-Ingen miljövariabel eller CLI-flagga kan slå på den. Claude måste först göra en
-ny granskning och Tobias måste besluta takeover.
+> **Gällande läge 2026-10-19.** Tobias sa ja till BO-ZEUS-03 ("Ja, aktivera BO-03").
+> Med den här PR:en blir `EXECUTION_APPROVED = True`. Molnet har ännu inte kört något
+> uppdrag; testkörningen följer `docs/cloud/TESTKORNING-2026-10-19.md` (PR #34).
+> Gaten heter BO-ZEUS-03 i [byggordningarna](../docs/build-orders/INDEX.md).
+> Kapacitetsnivån står i [kapacitetsregistret](../docs/KAPACITETSREGISTER.md), nummer 7.
+>
+> Avsnitten om granskningen 2026-10-12 och "Återstår" nedan är **historik**. Sedan
+> dess är checkpointtabellen (047) och växeln som modellväg i drift, och
+> beroendena är låsta (#32).
 
-## Rättat mot granskningen 2026-10-12
+`EXECUTION_APPROVED = True` sedan Claudes granskning 2026-10-19
+(`docs/cloud/GRANSKNING-2026-10-19.md`) och Tobias beslut. Det gäller bara
+manuella körningar: workflowen startas för hand och tar ett uppdrag per körning.
+Ingen miljövariabel eller CLI-flagga läser spärren; bara en kodändring kan
+stänga den igen (`False` stoppar `main()` före konfiguration och registrering).
+Testkörningen och verifieringen beskrivs i `docs/cloud/TESTKORNING-2026-10-19.md`.
+Molnet räknas inte som fungerande förrän den är verifierad.
+
+## Historik: granskningspaketet 2026-10-12
+
+### Rättat mot granskningen 2026-10-12
 
 | Punkt | Ändring |
 |---|---|
@@ -29,7 +44,7 @@ tecken i SAMARBETE, projektisolering och ett oförändrat träd större än 5 MB
 Preflight kräver inga nycklar och gör inga databasskrivningar. Workflowens
 timeout är 30 minuter, större än adaptorns framtida 20-minutersfönster.
 
-## Återstår hos Claude och Tobias
+### Återstod hos Claude och Tobias (2026-10-12)
 
 - **Ny Claude-granskning:** detta paket ger inget takeover-godkännande.
 - **Checkpointmigration (Claude):** `zeus_cloud_files` behöver `path` som
@@ -47,7 +62,7 @@ timeout är 30 minuter, större än adaptorns framtida 20-minutersfönster.
   ligger före den. Ingen Anthropic- eller annan leverantörsnyckel ska läggas i
   GitHub. Miljön får sin service_role först genom Tobias skyddade setup.
 
-## Takeover först efter granskning och ägarbeslut
+## Takeover först efter granskning och ägarbeslut (gäller fortfarande)
 
 1. Claude godkänner ny granskning, checkpointmigration och växelanslutning.
 2. Tobias godkänner budget och skyddad GitHub-miljö. Ingen repo-hemlighet används.
@@ -63,3 +78,22 @@ Runtime läser båda storleksgränserna ur zeus_installningar innan claim.
 Saknas 047 eller giltiga gränser tas inget uppdrag. Databasens totala
 lagringsspärr kringgås aldrig; fullt checkpointlager blir en separat
 cloud_checkpoint_failed-händelse, inte ett misslyckat arbetsresultat.
+
+## Uppdatering 2026-10-18: moln utan lokal PC
+
+PR #10 förbereder modellväxeln som enda modellväg i molnet. Förkontrollen
+kräver bara Supabase servernyckel i den skyddade miljön och nekar
+`ANTHROPIC_API_KEY`, `OPENAI_API_KEY` och `AGENT_MODEL_RESEARCH`.
+Den verifierar `exekverare.via_vaxel=true` samt aktiv Zeus-arbetsyta
+med `vaxel_pa=true` före registrering och claim. Dessa inställningar och
+checkpointtabellen är i drift.
+
+`.github/workflows/zeus-cloud-run.yml` är enbart manuell och kör bara på
+main genom `zeus-cloud`-miljön. Den installerar den låsta listan
+`requirements-cloud.txt` med `--require-hashes` (M1, PR #32).
+`.github/CODEOWNERS` föreslår Tobias som kodägare; skyddet träder inte i
+kraft förrän branch protection har aktiverats.
+
+Se `docs/cloud/MOLNDRIFT.md` för kostnadsgrind, händelsestyrd start,
+engångskonfiguration och separat byggmiljö. Den gamla PC-workern får inte
+tas bort innan ett verkligt test och nödstopp har fungerat i molnet.

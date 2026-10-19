@@ -25,6 +25,20 @@ export function projektBody(slug: string, repo: string) {
   };
 }
 
+/** 101: ett projekt som redan finns med vårt namn (en omstart efter att Vercel
+ *  skapat det men innan databasen fick veta) tas bara över om det är samma
+ *  mapp i samma repo; annars null. */
+export function egetProjekt(p: unknown, slug: string, repo: string): string | null {
+  const x = (p ?? {}) as { id?: unknown; name?: unknown; rootDirectory?: unknown;
+                           link?: { type?: unknown; org?: unknown; repo?: unknown } };
+  const lankat = typeof x.link?.org === "string" && typeof x.link?.repo === "string"
+    ? `${x.link.org}/${x.link.repo}`.toLowerCase() : null;
+  return typeof x.id === "string" && x.name === projektnamn(slug) && x.rootDirectory === slug &&
+      x.link?.type === "github" && lankat === repo.toLowerCase()
+    ? x.id
+    : null;
+}
+
 export const domanBody = (slug: string, doman: string) => ({ name: `${slug}.${doman}` });
 
 /** Adressen: underdomänen när den finns, annars Vercels egen. */

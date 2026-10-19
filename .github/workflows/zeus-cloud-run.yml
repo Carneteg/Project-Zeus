@@ -1,0 +1,35 @@
+name: Zeus cloud executor (manual takeover test)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: zeus-cloud-executor
+  cancel-in-progress: false
+jobs:
+  run_once:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: zeus-cloud
+    env:
+      SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co
+      ZEUS_AUTO_UPDATE: '0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Install the locked cloud dependencies (hashes required)
+        run: python -m pip install --require-hashes --no-deps -r requirements-cloud.txt
+      - name: Worker and agent load with the locked dependencies only
+        run: python -c "import supabase, anthropic, pypdf, worker_v1_2, desktop_agent_v1_2, safety_v2, browser_controller"
+      - run: python -m unittest discover -s cloud -v
+      - run: python cloud_runtime.py --preflight
+      - name: Run one task only after review gate is lifted
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python cloud_runtime.py

@@ -44,7 +44,7 @@ class Query:
 class DB:
     def __init__(self):
         self.calls, self.fail_save = [], False
-        self.rows = {'agent_workers': [], 'zeus_workspaces': [{'id': 'zeus-id'}], 'zeus_cloud_files': [], 'zeus_installningar': [{'nyckel':'moln.checkpoint_fil_max_kb','varde':200},{'nyckel':'moln.checkpoint_totalt_max_kb','varde':5000}]}
+        self.rows = {'agent_workers': [], 'zeus_workspaces': [{'id': 'zeus-id', 'slug': 'zeus', 'status': 'aktiv', 'vaxel_pa': True}], 'zeus_cloud_files': [], 'zeus_installningar': [{'nyckel':'moln.checkpoint_fil_max_kb','varde':200},{'nyckel':'moln.checkpoint_totalt_max_kb','varde':5000},{'nyckel':'exekverare.via_vaxel','varde':True}]}
 
     def table(self, name): return Query(self, name)
 
@@ -92,13 +92,50 @@ class RuntimeTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         p = self.root / m.CONTEXT_FILE; p.parent.mkdir(parents=True); p.write_text('Zeus only: no publication or spending.')
-        self.git = patch.object(m.subprocess, 'run', return_value=types.SimpleNamespace(stdout='a' * 40)); self.git.start(); self.addCleanup(self.git.stop)
+        self.git = patch.object(m.subprocess, 'run', return_value=types.SimpleNamespace(stdout='a' * 40, returncode=0)); self.git.start(); self.addCleanup(self.git.stop)
 
     def row(self, text, base=None, path='docs/cloud/out/result.md'):
         return dict(path=path, content=text, content_sha=m.digest(text.encode()), base_sha=base)
 
     def worker(self):
         db = DB(); return FakeWorker(self.root, db), db
+
+    def test_cloud_refuses_disabled_switchboard_before_claim(self):
+        worker, db = self.worker()
+        db.rows['zeus_installningar'][-1]['varde'] = False
+        with self.assertRaisesRegex(ValueError, 'exekverare.via_vaxel'):
+            m.run_once(worker, db, self.root)
+        self.assertFalse(worker.registered)
+        self.assertFalse(any(table == 'agent_tasks' for table, *_ in db.calls))
+
+    def test_cloud_refuses_workspace_without_switchboard_before_claim(self):
+        worker, db = self.worker()
+        db.rows['zeus_workspaces'][0]['vaxel_pa'] = False
+        with self.assertRaisesRegex(ValueError, 'vaxel_pa'):
+            m.run_once(worker, db, self.root)
+        self.assertFalse(worker.registered)
+
+    def test_config_requires_only_supabase_and_rejects_provider_keys(self):
+        clean = {'SUPABASE_URL': 'https://zxxxmxrhvhxpvgqebqhb.supabase.co',
+                 'SUPABASE_SERVICE_ROLE_KEY': 'test-server-key',
+                 'GITHUB_REPOSITORY': 'Carneteg/Project-Zeus',
+                 'GITHUB_REF': 'refs/heads/main'}
+        with patch.dict(os.environ, clean, clear=True):
+            m.validate_config()
+            os.environ['ANTHROPIC_API_KEY'] = 'must-not-be-in-cloud'
+            with self.assertRaisesRegex(ValueError, 'Provider/model'):
+                m.validate_config()
+
+    def test_cloud_never_falls_back_if_switchboard_changes_mid_task(self):
+        source = ast.parse((REPO / 'worker_v1_2.py').read_text())
+        fn = next(x for x in source.body if isinstance(x, ast.FunctionDef) and x.name == 'make_vaxel_client')
+        scope = {'os': os}
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), '<worker>', 'exec'), scope)
+        db = DB()
+        db.rows['zeus_installningar'][-1]['varde'] = False
+        with patch.dict(os.environ, {'WORKER_NAME': 'zeus-cloud'}):
+            with self.assertRaisesRegex(RuntimeError, 'direkt modellväg är spärrad'):
+                scope['make_vaxel_client'](db, {'id': 'task-id', 'workspace_id': 'zeus-id', 'goal': 'idea'})
 
     def test_allowed_outputs(self):
         for p in ('docs/cloud/out/run.py', 'docs/cloud/notes/findings.md', 'docs/cloud/task.md'): self.assertTrue(m.permitted(p))
@@ -171,9 +208,16 @@ class RuntimeTests(unittest.TestCase):
         self.assertFalse(m.tool_policy(self.root, 'write_file', {'path': m.CONTEXT_FILE})['success'])
         self.assertFalse(m.tool_policy(self.root, 'run_shell', {'cmd': 'cat docs/LESSONS.md'})['success'])
 
-    def test_main_cannot_register_or_claim_before_review(self):
-        with patch.dict(os.environ, {'ZEUS_CLOUD_APPROVED': '1', 'EXECUTION_APPROVED': 'true'}), patch.object(m, 'validate_config') as config:
+    def test_main_cannot_register_or_claim_when_the_gate_is_closed(self):
+        with patch.object(m, 'EXECUTION_APPROVED', False), \
+             patch.dict(os.environ, {'ZEUS_CLOUD_APPROVED': '1', 'EXECUTION_APPROVED': 'true'}), \
+             patch.object(m, 'validate_config') as config:
             self.assertEqual(m.main(), 0); config.assert_not_called()
+
+    def test_the_gate_is_a_code_constant_only(self):
+        src = Path(m.__file__).read_text(encoding='utf-8')
+        self.assertIn('\nEXECUTION_APPROVED = True\n', src)
+        self.assertNotRegex(src, r"environ[^\n]*EXECUTION_APPROVED|EXECUTION_APPROVED[^\n]*environ|getenv")
 
     def test_checkpoint_failure_preserves_completed_status_and_releases_lock(self):
         w, db = self.worker(); db.fail_save = True
@@ -248,8 +292,8 @@ class RuntimeTests(unittest.TestCase):
         with self.assertRaises(ValueError):m.read_checkpoint(self.root,{},limits=m.checkpoint_limits(db))
 
     def test_missing_checkpoint_settings_block_before_claim(self):
-        w,db=self.worker();db.rows['zeus_installningar']=[]
-        with self.assertRaises(ValueError):m.run_once(w,db,self.root)
+        w,db=self.worker();db.rows['zeus_installningar']=[{'nyckel':'exekverare.via_vaxel','varde':True}]
+        with self.assertRaisesRegex(ValueError, 'checkpoint settings'):m.run_once(w,db,self.root)
         self.assertEqual(w.statuses,[]);self.assertEqual(w.releases,['cloud-id']);self.assertFalse(any(c[0]=='zeus_cloud_files' for c in db.calls))
 
     def test_marked_conflict_waits_for_owner_even_if_base_matches(self):
@@ -275,10 +319,206 @@ class RuntimeTests(unittest.TestCase):
         source = ast.parse((REPO / 'worker_v1_2.py').read_text())
         fn = next(x for x in source.body if isinstance(x, ast.FunctionDef) and x.name == 'run_task')
         statuses = []
-        scope = {'time': time, 'os': os, 'STALE_PLACEHOLDERS': [], 'REMOVED_TOOLS': [], 'BOARD_MODE_MARKER': '[BOARD]', 'set_task_status': lambda c, tid, f, owner=None: statuses.append((f['status'], owner)), 'now_iso': lambda: 'now', 'log_db_event': lambda *a, **kw: None, 'usage_fields': lambda *a: {}, 'make_approval_handler': lambda *a: None, 'make_abort_check': lambda *a: lambda: False, 'make_nudge_reader': lambda *a: None, 'make_board_ops': lambda *a: None, 'IDEA_SCOUT_MARKER': '[IDÉBEVAKNING]', 'make_idea_ops': lambda *a: None, 'UTSKICK_MARKER': '[UTSKICK]', 'make_utskick_ops': lambda *a: None, 'make_vaxel_client': lambda *a: None, 'make_text_policy': lambda root: None, 'Path': Path, '__file__': __file__, 'vaxel_usage': lambda f, v: f, 'sync_reports': lambda *a: None, 'agent': types.SimpleNamespace(run_agent=lambda *a, **kw: self.fail('Global runner used'))}
+        scope = {'time': time, 'os': os, 'STALE_PLACEHOLDERS': [], 'REMOVED_TOOLS': [], 'BOARD_MODE_MARKER': '[BOARD]', 'set_task_status': lambda c, tid, f, owner=None: statuses.append((f['status'], owner)), 'now_iso': lambda: 'now', 'log_db_event': lambda *a, **kw: None, 'usage_fields': lambda *a: {}, 'make_approval_handler': lambda *a: None, 'make_abort_check': lambda *a: lambda: False, 'make_nudge_reader': lambda *a: None, 'make_board_ops': lambda *a: None, 'IDEA_SCOUT_MARKER': '[IDÉBEVAKNING]', 'IDEA_UNDERLAG_MARKER': '[IDÉUNDERLAG]', 'SYSTEMKARTA_MARKER': '[SYSTEMKARTA]', 'make_systemkarta_ops': lambda *a: None, 'make_idea_ops': lambda *a: None, 'UTSKICK_MARKER': '[UTSKICK]', 'make_utskick_ops': lambda *a: None, 'make_vaxel_client': lambda *a: None, 'make_text_policy': lambda root: None, 'Path': Path, '__file__': __file__, 'vaxel_usage': lambda f, v: f, 'sync_reports': lambda *a: None, 'agent': types.SimpleNamespace(run_agent=lambda *a, **kw: self.fail('Global runner used'))}
         exec(compile(ast.Module(body=[fn], type_ignores=[]), '<worker>', 'exec'), scope)
         scope['run_task'](None, 'wid', {'id': 'tid', 'goal': 'work'}, 180, runner=lambda *a, **kw: {'status': 'completed', 'summary': 'done'})
         self.assertEqual(statuses, [('running', 'wid'), ('completed', 'wid')])
 
 
+class CloudBuildMode(unittest.TestCase):
+    """Byggen i molnet: workern äger arbetskopian, testerna, commit och push."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    def test_task_mode(self):
+        self.assertEqual(m.task_mode({'bygg_godkannande_id': 'g'}, 'zeus'), 'bygge')
+        self.assertEqual(m.task_mode({'projekt_id': 'p'}, 'projekt'), 'bygge')
+        self.assertEqual(m.task_mode({'projekt_id': 'p', 'rad_id': 'r'}, 'projekt'), 'projekt_text')
+        self.assertEqual(m.task_mode({'bygg_godkannande_id': 'g', 'rad_id': 'r'}, 'zeus'), 'text')
+        self.assertEqual(m.task_mode({}, 'projekt'), 'projekt_text')
+        self.assertEqual(m.task_mode({}, 'zeus'), 'text')
+
+    def test_build_never_gets_a_shell_and_follows_the_worktree_policy(self):
+        seen = []
+        def worktree(name, args):
+            seen.append(name)
+            return None if str(args.get('path', '')).startswith('ok/') else {'success': False, 'message': 'B8'}
+        policy = m.task_tool_policy(self.root, 'bygge', worktree)
+        self.assertFalse(policy('run_shell', {'cmd': 'git push'})['success'])
+        self.assertIsNone(policy('write_file', {'path': 'ok/app.py'}))
+        self.assertFalse(policy('write_file', {'path': '../../Project-Zeus/.git/config'})['success'])
+        self.assertNotIn('run_shell', seen, 'the shell is refused before the worker policy')
+
+    def test_build_without_a_worktree_policy_touches_no_files(self):
+        policy = m.task_tool_policy(self.root, 'bygge', None)
+        self.assertFalse(policy('read_file', {'path': 'a.py'})['success'])
+        self.assertFalse(policy('write_file', {'path': 'a.py'})['success'])
+        self.assertFalse(policy('run_shell', {'cmd': 'ls'})['success'])
+
+    def test_project_text_task_writes_nothing_and_zeus_text_keeps_its_scope(self):
+        policy = m.task_tool_policy(self.root, 'projekt_text', None)
+        self.assertFalse(policy('write_file', {'path': 'docs/cloud/note.md'})['success'])
+        self.assertFalse(policy('read_file', {'path': 'docs/LESSONS.md'})['success'])
+        text = m.task_tool_policy(self.root, 'text', None)
+        self.assertIsNone(text('write_file', {'path': 'docs/cloud/note.md'}))
+        self.assertFalse(text('write_file', {'path': 'worker_v1_2.py'})['success'])
+
+    def test_config_rejects_tokens_in_the_runtime_environment(self):
+        clean = {'SUPABASE_URL': 'https://zxxxmxrhvhxpvgqebqhb.supabase.co',
+                 'SUPABASE_SERVICE_ROLE_KEY': 'test-server-key',
+                 'GITHUB_REPOSITORY': 'Carneteg/Project-Zeus', 'GITHUB_REF': 'refs/heads/main'}
+        for name in ('ZEUS_PRODUKTER_TOKEN', 'GITHUB_TOKEN'):
+            with patch.dict(os.environ, dict(clean, **{name: 'must-stay-out-of-runtime'}), clear=True):
+                with self.assertRaises(ValueError):
+                    m.validate_config()
+
+
+class CloudBuildRun(unittest.TestCase):
+    """run_once med ett bygge eller ett projektuppdrag."""
+    setUp = RuntimeTests.setUp
+    worker = RuntimeTests.worker
+
+    def projekt_worker(self):
+        w, db = self.worker()
+        db.rows['zeus_workspaces'].append({'id': 'projekt-id', 'slug': 'projekt', 'status': 'aktiv', 'vaxel_pa': True})
+        return w, db
+
+    @patch.object(m, 'SPLIT_BUILD_READY', True)
+    def test_project_task_is_claimed_only_with_its_repository(self):
+        w, db = self.projekt_worker()
+        with patch.object(m, 'produkter_repo', return_value=None):
+            self.assertEqual(m.run_once(w, db, self.root), 0)
+        self.assertEqual(w.CLAIM_WORKSPACES, ['zeus'])
+        w, db = self.projekt_worker()
+        with patch.object(m, 'produkter_repo', return_value=self.root):
+            self.assertEqual(m.run_once(w, db, self.root), 0)
+        self.assertEqual(w.CLAIM_WORKSPACES, ['zeus', 'projekt'])
+
+    @patch.object(m, 'SPLIT_BUILD_READY', True)
+    def test_project_build_gets_no_zeus_context_and_the_build_deadline(self):
+        w, db = self.projekt_worker()
+        w.task = {'id': 'task-id', 'goal': 'Bygg sajten', 'workspace_id': 'projekt-id', 'projekt_id': 'p1'}
+        seen = {}
+        def run_task(c, wid, task, timeout, runner=None):
+            seen['policy'] = None
+            def agent(goal, **kw):
+                seen['goal'] = goal; seen['policy'] = kw['tool_policy']; seen['abort'] = kw['abort_check']
+                return {'status': 'completed'}
+            w.agent.run_agent = agent
+            runner(task['goal'], abort_check=lambda: False, tool_policy=lambda n, a: None)
+        w.run_task = run_task
+        clock = [1000.0]
+        with patch.object(m, 'produkter_repo', return_value=self.root), \
+             patch.object(m.time, 'monotonic', side_effect=lambda: clock[0]):
+            self.assertEqual(m.run_once(w, db, self.root), 0)
+            clock[0] = 1000.0 + m.TEXT_DEADLINE_S + 60
+            self.assertFalse(seen['abort'](), 'a build outlives the text deadline')
+            clock[0] = 1000.0 + m.BUILD_DEADLINE_S + 1
+            self.assertTrue(seen['abort']())
+        self.assertEqual(seen['goal'], 'Bygg sajten')
+        self.assertNotIn('ZEUS CONTEXT', seen['goal'])
+        self.assertFalse(seen['policy']('run_shell', {'cmd': 'ls'})['success'])
+        self.assertIsNone(seen['policy']('write_file', {'path': '/elsewhere/sajt/index.html'}),
+                          'a build writes where its worktree policy allows, not under docs/cloud/')
+
+    def test_a_build_handed_out_anyway_fails_before_any_model_call(self):
+        w, db = self.worker()
+        w.task = {'id': 'task-id', 'goal': 'Bygg', 'workspace_id': 'zeus-id', 'bygg_godkannande_id': 'g1'}
+        w.set_status = []
+        w.set_task_status = lambda c, tid, fields, owner=None: w.set_status.append((tid, fields, owner))
+        self.assertEqual(m.run_once(w, db, self.root), 0)
+        self.assertEqual(w.seen_goals, [], 'no model call')
+        self.assertEqual(w.statuses, [], 'run_task never started')
+        self.assertEqual(w.set_status[0][1]['status'], 'failed')
+        self.assertIn('cloud_build_refused', [e[0] for e in w.events])
+
+    @patch.object(m, 'SPLIT_BUILD_READY', True)
+    def test_zeus_build_keeps_the_zeus_context(self):
+        w, db = self.worker()
+        w.task = {'id': 'task-id', 'goal': 'Bygg funktionen', 'workspace_id': 'zeus-id', 'bygg_godkannande_id': 'g1'}
+        self.assertEqual(m.run_once(w, db, self.root), 0)
+        self.assertIn('=== ZEUS CONTEXT ===', w.seen_goals[0])
+
+    def test_task_outside_the_cloud_workspaces_is_refused(self):
+        w, db = self.projekt_worker()
+        w.task = {'id': 'task-id', 'goal': 'x', 'workspace_id': 'projekt-id'}
+        with patch.object(m, 'produkter_repo', return_value=None):
+            with self.assertRaisesRegex(ValueError, 'outside the cloud workspaces'):
+                m.run_once(w, db, self.root)
+
+
 if __name__ == '__main__': unittest.main()
+
+
+class CloudDependenciesAndCapabilities(unittest.TestCase):
+    """Molngranskningen 2026-10-19, M1 och M3."""
+
+    def test_capabilities_follow_installed_file_readers(self):
+        with patch.object(m, 'can_push', return_value=False), patch.object(m, 'produkter_repo', return_value=None):
+            with patch.object(m.importlib.util, 'find_spec', return_value=object()):
+                self.assertIn('ide_underlag', m.cloud_capabilities())
+            with patch.object(m.importlib.util, 'find_spec', return_value=None):
+                self.assertNotIn('ide_underlag', m.cloud_capabilities())
+
+    def test_no_builds_or_projects_before_the_separated_build_path(self):
+        self.assertIs(m.SPLIT_BUILD_READY, False)
+        src = Path(m.__file__).read_text(encoding='utf-8')
+        self.assertIn('\nSPLIT_BUILD_READY = False\n', src)
+        self.assertNotRegex(src, r"environ[^\n]*SPLIT_BUILD_READY|SPLIT_BUILD_READY[^\n]*environ")
+        with patch.object(m, 'can_push', return_value=True), patch.object(m, 'produkter_repo', return_value=Path('/x')):
+            caps = m.cloud_capabilities()
+            self.assertNotIn('bygge', caps); self.assertNotIn('projekt', caps)
+            self.assertEqual(m.claim_workspaces(), ['zeus'])
+
+    @patch.object(m, 'SPLIT_BUILD_READY', True)
+    def test_builds_only_with_push_access_and_projects_only_with_their_repository(self):
+        with patch.object(m, 'can_push', return_value=False), patch.object(m, 'produkter_repo', return_value=None):
+            caps = m.cloud_capabilities()
+            self.assertNotIn('bygge', caps); self.assertNotIn('projekt', caps)
+        with patch.object(m, 'can_push', return_value=True), patch.object(m, 'produkter_repo', return_value=None):
+            caps = m.cloud_capabilities()
+            self.assertIn('bygge', caps); self.assertNotIn('projekt', caps)
+        with patch.object(m, 'can_push', return_value=True), patch.object(m, 'produkter_repo', return_value=Path('/x')):
+            self.assertIn('projekt', m.cloud_capabilities())
+
+    def test_can_push_reads_only_the_checkout_config(self):
+        with patch.object(m.subprocess, 'run', return_value=types.SimpleNamespace(returncode=1, stdout='')):
+            self.assertFalse(m.can_push(REPO))
+        with patch.object(m.subprocess, 'run', return_value=types.SimpleNamespace(
+                returncode=0, stdout='http.https://github.com/.extraheader AUTHORIZATION: basic ***')) as run:
+            self.assertTrue(m.can_push(REPO))
+            self.assertIn('--local', run.call_args[0][0])
+        with patch.object(m.subprocess, 'run', side_effect=OSError('no git')):
+            self.assertFalse(m.can_push(REPO))
+
+    @patch.object(m, 'SPLIT_BUILD_READY', True)
+    def test_produkter_repo_needs_a_git_clone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(os.environ, {'ZEUS_PRODUKTER_REPO': tmp}):
+                self.assertIsNone(m.produkter_repo())
+                self.assertEqual(m.claim_workspaces(), ['zeus'])
+                (Path(tmp) / '.git').mkdir()
+                self.assertEqual(m.produkter_repo(), Path(tmp))
+                self.assertEqual(m.claim_workspaces(), ['zeus', 'projekt'])
+        with patch.dict(os.environ, {'ZEUS_PRODUKTER_REPO': ''}):
+            self.assertIsNone(m.produkter_repo())
+
+    def test_cloud_requirements_are_pinned_with_hashes(self):
+        text = (REPO / 'requirements-cloud.txt').read_text(encoding='utf-8')
+        packages = [line.split('==')[0] for line in text.splitlines() if '==' in line and not line.startswith('#')]
+        for name in ('supabase', 'anthropic', 'pypdf'):
+            self.assertIn(name, packages)
+        self.assertIn('playwright', packages, 'the visual check of a project build needs a browser')
+        for line in text.splitlines():
+            if '==' in line and not line.startswith('#'):
+                self.assertRegex(line, r'^[a-z0-9_.-]+==[^ ]+ ', line)
+        self.assertEqual(text.count('==') and len(packages), len(packages))
+        blocks = [b for b in text.split('\n') if '==' in b]
+        self.assertTrue(all('\\' in b for b in blocks), 'every package carries hashes')
+
+    def test_run_workflow_installs_only_the_locked_list(self):
+        flow = (REPO / '.github' / 'workflows' / 'zeus-cloud-run.yml').read_text(encoding='utf-8')
+        self.assertIn('pip install --require-hashes --no-deps -r requirements-cloud.txt', flow)
+        self.assertLess(flow.index('requirements-cloud.txt'), flow.index('python cloud_runtime.py\n'))

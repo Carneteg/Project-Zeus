@@ -1,0 +1,37 @@
+{
+  "$comment": "Urvalspolicy för erfarenhetsbaserat modellval (Tobias beslut 2026-10-17 kl. 18:37). Versionsbunden: en ändring är en ny fil (v2) och ett nytt ägarbeslut. Databasen (migration 105) använder samma tal; tests/test_contracts.py jämför dem.",
+  "version": 1,
+  "lage_standard": "av",
+  "lagen": {
+    "av": "Inget räknas fram; växelns regelstyrda routning och kaskad gäller.",
+    "skugga": "Rekommendationen räknas fram och sparas i zeus_beslutsunderlag, men tillämpas inte.",
+    "pa": "Rekommendationen får tillämpas inom gränserna nedan. Steg 1 tillämpar ännu inget: växeln läser inte rekommendationen förrän ägaren godkänt den kopplingen; till dess beter sig pa som skugga."
+  },
+  "aktivering": {
+    "installning": "larande.modellval",
+    "vem": "ägaren (Tobias) i Kommandobryggan; Zeus kan inte ändra inställningen",
+    "krav": "migration 105/106 körd i drift och självtestet grönt"
+  },
+  "kvalitetskrav": {
+    "min_observationer_per_kombination": 20,
+    "kombination": ["uppgiftsklass", "svarighet", "modell"],
+    "matt": "andel verifierade leveranser (leverans eller efterkontroll lyckad) per rotuppdrag, omförsök inräknade",
+    "krav_mot_baslinjen": "kandidatens nedre gräns i Wilsonintervallet (95 %) ska vara minst baslinjens punktvärde",
+    "kostnad": "kostnad per verifierad leverans får inte vara högre än baslinjens",
+    "harda_krav": [
+      "ingen ökning av säkerhetsblockeringar",
+      "ingen ökning av misslyckade efterkontroller",
+      "testkrav och oberoende granskning oförändrade"
+    ],
+    "max_dataalder_dagar": 30
+  },
+  "baslinje": "den modell som har flest observationer för kombinationen, i praktiken växelns nuvarande val",
+  "experimentgranser": {
+    "extra_budget_sek": 0,
+    "max_andel_avvikande_uppdrag_per_vecka": 0.10,
+    "modeller": "bara modeller som redan finns i zeus_routing och är tillåtna i arbetsytan",
+    "aldrig": ["granskarens klass (granska)", "externa köp eller utskick", "ändring av budget, mandat eller säkerhetsregler"]
+  },
+  "reserv": "växelns regelstyrda routning och kaskad (kaskad.underkannanden_fore_topp)",
+  "tunt_underlag": "under min_observationer_per_kombination eller äldre än max_dataalder_dagar: baslinjen, och rekommendationen säger varför"
+}

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_projekt_utforande.row.v1.json",
+  "title": "Vy zeus_projekt_utforande: utförandelägen per projekt (124)",
+  "description": "Bara ägaren. Antal och andel steg per läge. sjalvstandig är sann bara när varje steg är automatiskt; ett projekt med manuella eller blockerade steg visas aldrig som självständigt.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "project_id",
+    "steg",
+    "automatiskt",
+    "manuellt_godkant",
+    "blockerat",
+    "sjalvstandig"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "steg": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "automatiskt": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "manuellt_godkant": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "blockerat": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "andel_automatiskt": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "andel_manuellt": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "andel_blockerat": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "sjalvstandig": {
+      "type": "boolean"
+    }
+  }
+}

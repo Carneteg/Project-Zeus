@@ -1,5 +1,7 @@
-"""Review-only cloud adapter. Execution is disabled pending a new Claude review."""
+"""Cloud adapter. Execution approved for manual workflow_dispatch runs (Claude review 2026-10-19).
+Builds and project builds run here too: the worker owns the worktree, tests, commit and push."""
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -11,14 +13,27 @@ from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parent
 WORKER_NAME = 'zeus-cloud'
-# No CLI flag or environment variable can enable this review build.
-EXECUTION_APPROVED = False
+# Only a code change can flip this; no CLI flag or environment variable reads it.
+# True since the Claude review 2026-10-19 (M1-M3 fixed, 121 live): the workflow
+# is still manual-only, one task per run, behind the protected zeus-cloud environment.
+EXECUTION_APPROVED = True
 PREFIXES = ('docs/cloud/',)
 SUFFIXES = {'.md', '.txt', '.json', '.csv', '.html', '.css', '.js', '.mjs', '.ts', '.tsx', '.py', '.svg', '.yaml', '.yml', '.toml', '.sql'}
 DENIED = ('.env', 'secret', 'credential', 'password', 'token', 'private_key', 'id_rsa', 'node_modules', '__pycache__', '.git')
 CONTEXT_FILE = 'docs/cloud/KONTEXT.md'
 MAX_CONTEXT = 8_000
 MAX_FILES = 1000
+# A text task has 20 minutes; a build also runs its tests, the mutation test
+# and (for a project) the visual check before it pushes. Both stay inside the
+# workflow's 60-minute timeout.
+TEXT_DEADLINE_S = 1200
+BUILD_DEADLINE_S = 2700
+# Builds and project builds stay off until the separated design in
+# docs/cloud/MOLNBYGGE.md exists: generated tests must never run in the job
+# that holds the Supabase server key or a write token. Only a code change
+# (after review) may flip this; no environment variable or flag reads it.
+SPLIT_BUILD_READY = False
+SHELL_DENIED = {'success': False, 'message': 'Shell is unavailable in the cloud executor.'}
 
 
 def digest(data):
@@ -145,7 +160,7 @@ def repo_context(root):
 
 def tool_policy(root, name, args):
     if name == 'run_shell':
-        return {'success': False, 'message': 'Shell is unavailable in the cloud review adapter.'}
+        return SHELL_DENIED
     if name not in ('read_file', 'write_file'):
         return None
     value = args.get('path', '')
@@ -164,16 +179,90 @@ def tool_policy(root, name, args):
     return None
 
 
+def task_mode(task, slug):
+    """'bygge' for a build or project build (the worker confines it to its own
+    worktree), 'projekt_text' for any other task in the projekt workspace, and
+    'text' for a Zeus text task (docs/cloud/ only)."""
+    if not task.get('rad_id') and (task.get('bygg_godkannande_id') or task.get('projekt_id')):
+        return 'bygge'
+    return 'text' if slug == 'zeus' else 'projekt_text'
+
+
+def task_tool_policy(root, mode, worker_policy):
+    """Shell is always denied. A build reads and writes only where the worker's
+    own build policy allows (its worktree); without that policy it touches no
+    files. A project text task writes nothing, so no project content can end up
+    in Zeus checkpoints. A Zeus text task keeps the docs/cloud/ scope."""
+    def policy(name, args):
+        if name == 'run_shell':
+            return SHELL_DENIED
+        if mode == 'bygge':
+            if name in ('read_file', 'write_file') and worker_policy is None:
+                return {'success': False, 'message': 'The build has no worktree policy; no files are touched.'}
+        else:
+            if mode == 'projekt_text' and name == 'write_file':
+                return {'success': False, 'message': 'A project text task writes no files in the cloud.'}
+            denied = tool_policy(root, name, args)
+            if denied:
+                return denied
+        return worker_policy(name, args) if worker_policy else None
+    return policy
+
+
+def produkter_repo():
+    """The zeus-produkter clone the workflow made when the owner has added
+    its token, or None."""
+    value = os.environ.get('ZEUS_PRODUKTER_REPO', '').strip()
+    if not value:
+        return None
+    p = Path(value)
+    return p if (p / '.git').is_dir() else None
+
+
+def can_push(root):
+    """The checkout kept the job's GitHub token, so a Zeus build can push its
+    zeus/b-* branch."""
+    try:
+        out = subprocess.run(['git', 'config', '--local', '--get-regexp', r'^http\..*\.extraheader$'],
+                             cwd=root, capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return out.returncode == 0 and bool(out.stdout.strip())
+
+
+def claim_workspaces():
+    """Projekt tasks only with the separated build path and their repository
+    here: claiming one and then refusing it would leave it stuck."""
+    return ['zeus', 'projekt'] if SPLIT_BUILD_READY and produkter_repo() else ['zeus']
+
+
 def validate_config():
-    # B5 is Claude's pending provider-to-switchboard migration, unchanged here.
-    required = ('SUPABASE_SERVICE_ROLE_KEY', 'ANTHROPIC_API_KEY', 'AGENT_MODEL_RESEARCH')
+    # Only Supabase's server credential belongs in the protected cloud environment.
+    # Model/provider keys remain in Vault and every model call goes through vaxel.
+    required = ('SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY')
     missing = [k for k in required if not os.environ.get(k, '').strip()]
     if missing:
         raise ValueError('Missing cloud settings: ' + ', '.join(missing))
+    # The zeus-produkter token stays in its clone's git config; it and the job
+    # token never reach this process's environment.
+    forbidden = ('ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'AGENT_MODEL_RESEARCH',
+                 'ZEUS_PRODUKTER_TOKEN', 'GITHUB_TOKEN')
+    if any(os.environ.get(k, '').strip() for k in forbidden):
+        raise ValueError('Provider/model settings must not be copied into the cloud runner')
     if os.environ.get('GITHUB_REPOSITORY') != 'Carneteg/Project-Zeus' or os.environ.get('GITHUB_REF') != 'refs/heads/main':
         raise ValueError('Cloud runner requires Zeus main branch')
     if os.environ.get('SUPABASE_URL') != 'https://zxxxmxrhvhxpvgqebqhb.supabase.co':
         raise ValueError('Wrong Supabase project')
+
+
+def require_switchboard(c):
+    """Fail before registration or claim if cloud model calls could bypass vaxel."""
+    rows = c.table('zeus_installningar').select('nyckel,varde').eq('nyckel', 'exekverare.via_vaxel').execute().data or []
+    if not any(r.get('nyckel') == 'exekverare.via_vaxel' and r.get('varde') is True for r in rows):
+        raise ValueError('Cloud requires exekverare.via_vaxel=true')
+    workspaces = c.table('zeus_workspaces').select('slug,status,vaxel_pa').eq('slug', 'zeus').execute().data or []
+    if not any(r.get('slug') == 'zeus' and r.get('status') == 'aktiv' and r.get('vaxel_pa') is True for r in workspaces):
+        raise ValueError('Cloud requires the active Zeus workspace and vaxel_pa=true')
 
 
 def preflight(root):
@@ -194,6 +283,26 @@ def other_executor_active(c):
         if (datetime.now(timezone.utc) - seen).total_seconds() < 120:
             return True
     return False
+
+
+def cloud_capabilities(root=ROOT):
+    """What this runner can do (121, 131). ide_underlag when the file readers
+    are installed (requirements-cloud.txt). bygge and projekt only once the
+    separated build path exists (SPLIT_BUILD_READY): until then this job, which
+    holds the server key, never runs generated code."""
+    caps = ['board', 'nudge', 'cloud', 'github_context']
+    if SPLIT_BUILD_READY and can_push(root):
+        caps.append('bygge')
+    if SPLIT_BUILD_READY and produkter_repo():
+        caps.append('projekt')
+    # Only look for the package; the workflow already proved it imports.
+    # DOCX is read with zipfile from the standard library.
+    try:
+        if importlib.util.find_spec('pypdf') is not None:
+            caps.append('ide_underlag')
+    except (ImportError, ValueError):
+        pass
+    return caps
 
 
 def claim_blocked(exc):
@@ -229,6 +338,7 @@ def checkpoint_limits(c):
 
 def run_once(w, c, root):
     """Internal testable adapter; main() refuses to enter until review approval."""
+    require_switchboard(c)
     if other_executor_active(c):
         w.log_db_event(c, 'cloud_blocked_other_executor', {})
         return 0
@@ -240,8 +350,10 @@ def run_once(w, c, root):
     try:
         if not w.worker_enabled(c, wid):
             return 0
-        c.table('agent_workers').update({'capabilities': ['board', 'nudge', 'cloud', 'github_context']}).eq('id', wid).execute()
+        c.table('agent_workers').update({'capabilities': cloud_capabilities(root)}).eq('id', wid).execute()
         limits = checkpoint_limits(c)
+        allowed = claim_workspaces()
+        w.CLAIM_WORKSPACES = allowed
         try:
             task = w.claim_next_task(c, wid)
         except Exception as exc:
@@ -255,9 +367,21 @@ def run_once(w, c, root):
         # The claim is the only point where an earlier lost-lock alarm is cleared.
         w._lock_lost.clear()
         thread = w.start_heartbeat_thread(wid, stop_event=stop)
-        workspace = c.table('zeus_workspaces').select('id').eq('slug', 'zeus').execute().data or []
-        if not workspace or task.get('workspace_id') != workspace[0]['id']:
-            raise ValueError('Claimed task is outside Zeus')
+        workspaces = c.table('zeus_workspaces').select('id,slug').in_('slug', allowed).execute().data or []
+        slug = next((r['slug'] for r in workspaces
+                     if r.get('slug') in allowed and r.get('id') == task.get('workspace_id')), None)
+        if slug is None:
+            raise ValueError('Claimed task is outside the cloud workspaces')
+        mode = task_mode(task, slug)
+        if mode == 'bygge' and not SPLIT_BUILD_READY:
+            # The database should never hand one out (121/131 capabilities);
+            # if it does, fail it visibly before any model call or generated code.
+            w.set_task_status(c, task['id'], {
+                'status': 'failed', 'completed_at': w.now_iso(),
+                'error': 'Molnet bygger inte än: separerad byggväg saknas (docs/cloud/MOLNBYGGE.md). Inget modellanrop gjordes.',
+            }, owner=wid)
+            w.log_db_event(c, 'cloud_build_refused', {'reason': 'split_build_not_ready'}, task_id=task['id'], worker_id=wid)
+            return 0
         saved = saved_checkpoints(c)
         github_base = snapshot(root)
 
@@ -278,7 +402,7 @@ def run_once(w, c, root):
 
         excluded = restore(root, saved, conflict, file_limit=limits[0])
         before_task = snapshot(root)
-        deadline = time.monotonic() + 1200
+        deadline = time.monotonic() + (BUILD_DEADLINE_S if mode == 'bygge' else TEXT_DEADLINE_S)
 
         def with_context(goal, **kwargs):
             original_abort = kwargs.get('abort_check')
@@ -288,12 +412,13 @@ def run_once(w, c, root):
                         or not w.worker_enabled(c, wid) or bool(original_abort and original_abort()))
 
             kwargs['abort_check'] = abort
-            # The worker's own policy (B7 text-only, or the council's) still
-            # applies after the cloud adapter's.
-            worker_policy = kwargs.get('tool_policy')
-            kwargs['tool_policy'] = lambda name, args: (tool_policy(root, name, args)
-                                                        or (worker_policy(name, args) if worker_policy else None))
-            return w.agent.run_agent(goal + '\n\n=== ZEUS CONTEXT ===\n' + context, **kwargs)
+            # The worker's own policy (B7 text-only, the council's, or the
+            # build's worktree) still applies after the cloud adapter's.
+            kwargs['tool_policy'] = task_tool_policy(root, mode, kwargs.get('tool_policy'))
+            # Zeus's curated context belongs to Zeus tasks only.
+            if slug == 'zeus':
+                goal = goal + '\n\n=== ZEUS CONTEXT ===\n' + context
+            return w.agent.run_agent(goal, **kwargs)
 
         try:
             w.run_task(c, wid, task, 180, runner=with_context)

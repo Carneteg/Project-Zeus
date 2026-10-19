@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/moln/korning.v1.json",
+  "title": "Molnkörning: en körning av molnexekveraren (förslag, ej i drift)",
+  "description": "En rad i zeus_moln_korningar (kommande migration). Databasen skapar en begäran när ett pågående uppdrag väntar i arbetsytan zeus och ingen körning är begard eller startad. Molnflödet byter begard till startad med zeus_moln_start före claim och avslutar med zeus_moln_klar. Kostnaden är beräknad (påbörjade minuter × moln.sek_per_minut), inte fakturerad, och bokförs här, aldrig i zeus_vaxel_log. Se docs/cloud/KOKOPPLAD-START.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "korning_id",
+    "task_id",
+    "forsok",
+    "status",
+    "begard_at"
+  ],
+  "properties": {
+    "korning_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "forsok": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "agent_tasks.forsok när begäran skapades; (task_id, forsok) är unikt."
+    },
+    "status": {
+      "enum": [
+        "begard",
+        "startad",
+        "klar",
+        "misslyckad",
+        "avbruten"
+      ]
+    },
+    "github_run_id": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "begard_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "startad_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "klar_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "sekunder": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Runnerns väggklocktid, rapporterad av molnflödet vid avslut."
+    },
+    "sek_per_minut": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "moln.sek_per_minut vid avslut, sparad på raden."
+    },
+    "kostnad_sek": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "ceil(sekunder/60) × sek_per_minut. Beräknad, inte fakturerad."
+    },
+    "orsak": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 300,
+      "description": "Fast orsak vid misslyckad eller avbruten, aldrig rå logg."
+    }
+  }
+}

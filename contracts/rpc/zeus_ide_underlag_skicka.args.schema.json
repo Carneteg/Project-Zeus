@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_ide_underlag_skicka.args.v1.json",
+  "title": "RPC zeus_ide_underlag_skicka(): ägaren lämnar en fil som underlag för en egen idé (110)",
+  "description": "Bara ägaren. Ladda först upp filen till bucketen zeus-ideunderlag (contracts/storage/zeus-ideunderlag.json) och anropa sedan med samma sökväg. Databasen kontrollerar att filen finns, typen, storleken och dygnets tak (ide.underlag_per_dygn) och skapar ett uppdrag där Zeus agent fyller idékortet; idén analyseras sedan av rådets skills, Domaren och The board. Nekas med zeus_spärr: inte ägaren, nödstopp, fel sökväg, filen saknas, fel typ, för stor, redan lämnad, taket nått.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_sokvag"
+  ],
+  "properties": {
+    "p_sokvag": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[A-Za-z0-9][A-Za-z0-9._-]{0,199}\\.(txt|md|pdf|docx)$",
+      "description": "<uuid>/<filnamn>: ett nytt uuid per uppladdning och filnamnet städat till a–z, A–Z, 0–9, punkt, bindestreck och understreck (å, ä, ö och mellanslag ersätts)."
+    },
+    "p_anteckning": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 500,
+      "description": "Valfri rad till agenten, till exempel vad Tobias vill att analysen tittar extra på."
+    }
+  }
+}

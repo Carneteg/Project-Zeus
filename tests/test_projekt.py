@@ -24,6 +24,23 @@ def git(*args, cwd):
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
+# Som CI-maskinen och molnexekveraren: ingen global git-identitet. Workerns
+# egen miljö måste räcka för commit och rebase (CI röd på 4130576).
+_TOM_GITCONFIG = tempfile.NamedTemporaryFile(prefix="tom-gitconfig-", delete=False)
+_TOM_GITCONFIG.close()
+_patch_gitconfig = mock.patch.dict("os.environ", {"GIT_CONFIG_GLOBAL": _TOM_GITCONFIG.name,
+                                                   "GIT_CONFIG_SYSTEM": _TOM_GITCONFIG.name})
+
+
+def setUpModule():
+    _patch_gitconfig.start()
+
+
+def tearDownModule():
+    _patch_gitconfig.stop()
+    Path(_TOM_GITCONFIG.name).unlink(missing_ok=True)
+
+
 class Repo(unittest.TestCase):
     """A bare origin with main, and a clone as ZEUS_PRODUKTER_REPO."""
 
@@ -32,6 +49,10 @@ class Repo(unittest.TestCase):
         root = Path(self.tmp.name)
         self.origin = root / "origin.git"
         git("init", "-q", "--bare", "-b", "main", str(self.origin), cwd=root)
+        # Ingen bakgrunds-gc i origin efter push: den kan skriva i mappen medan testet städar.
+        git("config", "receive.autogc", "false", cwd=self.origin)
+        git("config", "gc.auto", "0", cwd=self.origin)
+        git("config", "maintenance.auto", "false", cwd=self.origin)
         seed = root / "seed"
         git("clone", "-q", str(self.origin), str(seed), cwd=root)
         (seed / "annat").mkdir()
@@ -95,15 +116,41 @@ class Repo(unittest.TestCase):
         self.assertIsNone(lev.commit())
         lev.cleanup()
 
+    def test_the_visit_counter_goes_into_every_page_once(self):
+        lev = self.lev()
+        (lev.mapp / "index.html").write_text("<html><body><h1>Bokning</h1></body></html>", encoding="utf-8")
+        (lev.mapp / "om").mkdir()
+        (lev.mapp / "om" / "index.html").write_text("<html><body>Om</body></html>", encoding="utf-8")
+        self.assertEqual(lev.lagg_in_besoksraknare("http://inte-https"), 0)
+        self.assertEqual(lev.lagg_in_besoksraknare("https://abc.supabase.co/"), 2)
+        self.assertEqual(lev.lagg_in_besoksraknare("https://abc.supabase.co/"), 0)
+        om = (lev.mapp / "om" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<script src="../zeus-besok.js" data-projekt="frisor" '
+                      'data-url="https://abc.supabase.co/functions/v1/besok" defer></script>\n</body>', om)
+        js = (lev.mapp / projekt.BESOK_FIL).read_text(encoding="utf-8")
+        self.assertIn('navigator.doNotTrack === "1"', js)
+        self.assertNotIn("document.cookie", js)
+        self.assertNotIn("localStorage", js)
+        self.assertIsNone(projekt.SECRET.search(js))
+        self.assertTrue(lev.kontroll()["ok"])
+        lev.cleanup()
+
     def test_invalid_slug_is_refused(self):
         with self.assertRaises(ValueError):
             projekt.ProjektLeverans(self.clone, "t1", "../x")
 
 
+class GitIdentitet(unittest.TestCase):
+    def test_the_worker_env_carries_its_own_git_identity(self):
+        lev = projekt.ProjektLeverans(REPO, "8e8e8e8e-0000-4000-8000-000000000001", "frisor")
+        for k in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"):
+            self.assertTrue(lev.env.get(k), k)
+
+
 class Ops(unittest.TestCase):
     def setUp(self):
         self.saved = worker.idempotent
-        worker.idempotent = lambda client, task_id, name, fn: fn
+        worker.idempotent = lambda client, task_id, name, fn, **kw: fn
 
     def tearDown(self):
         worker.idempotent = self.saved

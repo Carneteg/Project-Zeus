@@ -41,7 +41,7 @@ def db_with(calls, data_for, settings=None):
 class Outreach(unittest.TestCase):
     def setUp(self):
         self.saved = worker.idempotent
-        worker.idempotent = lambda client, task_id, name, fn: fn
+        worker.idempotent = lambda client, task_id, name, fn, **kw: fn
 
     def tearDown(self):
         worker.idempotent = self.saved
@@ -132,7 +132,7 @@ class Outreach(unittest.TestCase):
                   "utskick_skicka"):
             self.assertIn(n, names)
         src = Path(agent.__file__).read_text(encoding="utf-8")
-        self.assertIn('name.startswith("board_") or name == "idea_submit" or name.startswith(("utskick_", "projekt_"))', src)
+        self.assertIn('name.startswith("board_") or name in ("idea_submit", "idea_incomplete", "systemkarta_spara", "leveranssteg_foresla") or name.startswith(("utskick_", "projekt_"))', src)
         self.assertEqual(set(worker.make_utskick_ops(FakeDB(), "t1")), {n for n in names if n.startswith("utskick_")})
 
     def test_only_the_scheduled_outreach_task_gets_the_tools(self):

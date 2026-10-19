@@ -181,3 +181,44 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 
 - 2026-10-13, ChatGPT: Exakt kostnadsredovisning följer zeus_manad_kostnad, inte summering av både routerlogg och task.cost_sek. ANY växelrad för task_id utesluter taskens aggregat, även hoppad rad/annan månad. Visa reserverat och godkända köp separat från förbrukat, räkna betalda fel och bevara avslutade projekts kostnader. Äldre loggar saknar modell och har två decimaler; gissa inte mer precision.
 - 2026-10-13, ChatGPT: Använd fasta 1/10 000-kr-enheter för belopp, Stockholm/DST-gränser för månaden, full paginering med exact count och faktiskt returnerad sidlängd. En nekad/ofullständig källa ger okänd total. Stäm av aktuell budgetbelastning mot board_budget_status och visa avvikelse; systemlogg är inte verifierad bankbetalning. Logoutsvar och föråldrade månadsläsningar ska ignoreras.
+- 2026-10-18, Claude: **GitHub-repon som Tobias nämner är verktyg för Zeus, inte affärsidéer, om han inte säger annat.** Den dagliga GitHub-bevakningen (075) gjorde affärsidéer av åtta repon som Tobias ville installera och använda i Zeus; sex idékort fick avslås. Fråga alltid vilket flöde som avses (verktyg för Zeus, komponent i ett kundprojekt eller affärsidé) innan en bevakning eller ett flöde byggs. Verktyg bedöms skriftligt (licens, säkerhet, överlapp med växeln/exekveraren, kostnad) och installeras bara efter Tobias klick. Se `docs/verktyg/GITHUB-VERKTYG-BEDOMNING.md`.
+
+## 2026-10-18: överlämningar, beroenden och citattecken
+
+- **Ett nytt beroende stoppar datorns självuppdatering.** En rad i
+  `requirements-worker.txt` ger `code_update_blocked: dependencies_changed`.
+  Workern står då kvar på gammal kod tills Tobias kör `update.bat`. pypdf
+  (9f81266) gjorde att två riktiga idéunderlag misslyckades. Säg det i samma
+  meddelande som pushen, och kontrollera `zeus_driftstatus()` innan du säger
+  "klart".
+- **Kommandobryggan kan visa kod som inte finns på main.** Sites
+  publicerades från en öppen PR (#9) med en workerändring som väntade på
+  granskning i SAMARBETE. Överlämningar står nu i `docs/OVERLAMNING.md`, och
+  publicering sker bara från main.
+- **Kontraktstestet såg bara dubbla citattecken.** `sb.rpc('…')` och
+  `.from('…')` kontrollerades aldrig. Skärpningen hittade `zeus_driftstatus`,
+  som saknades i `sites-access.json`. Testa båda citattyperna och konstanter.
+- **Självtester får inte bero på driftens läge.** Tak som testet sätter
+  (`ide.github_per_dag`, `ide.underlag_per_dygn`) räknar också riktiga rader.
+  Sätt taket till det riktiga antalet plus testets behov inom det block som
+  rullas tillbaka (112, 113).
+- **Workerns git-miljö måste klara sig utan global identitet.** CI-maskinen
+  och molnexekveraren har ingen `user.name`/`user.email`. `projekt.push` körde
+  `git rebase` utan identitet, och CI var rött (4130576) medan allt var grönt
+  lokalt, där det finns en global konfiguration. `leverans.Leverans.env` har
+  nu `GIT_AUTHOR_*` och `GIT_COMMITTER_*`, och `tests/test_projekt.py` körs
+  med tom global git-konfiguration. Kontrollera CI-körningen efter varje
+  push; lokalt grönt räcker inte.
+- **Inbäddade kopior av kontrakt glider isär.** Kommandobryggan bar egna
+  kopior av JSON-scheman. När kontraktet fick leverantören `vercel` (081)
+  nekade sidan en Vercel-nyckel som backenden tog emot. Ingen såg det,
+  eftersom klienttestet som jämför kopiorna hade varit rött sedan PR #8 av
+  helt andra skäl (inaktuella attrapper). Ett rött test som ingen äger döljer
+  nya fel. Synka kopiorna ur `contracts/` vid varje kontraktsändring, och på
+  sikt genereras de vid bygget.
+- **Kommandobryggan byggs från `sites-admin/src/`** (2026-10-18). Redigera
+  `src/` och kör `node sites-admin/build.mjs`; CI nekar en `index.html` som
+  inte är byggd. Uppdelningen gjordes med byte-identisk utdata som bevis på
+  att ingenting ändrades i drift. Det är rätt sätt att flytta stora filer.
+
+- 2026-10-19, ChatGPT: Lagra externa källreferenser som låsta URL/SHA/licensmetadata, inte som gitlinks i Zeus. Molnbyggkedjans sandlåda granskar hela committrädet och nekar undermoduler före extraktion; även en dokumentationsreferens som undermodul skulle stoppa framtida självbyggen. Bevara tidigare kopplingar i referensregistret och Git-historiken, och försvaga inte exportkontrollen för att få in referenser.

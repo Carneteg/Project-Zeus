@@ -18,12 +18,22 @@ The only crossing is a narrow, manual, one-way lock:
 
 ## Admin surface and collaboration (owner decision, 2026-10-11)
 
-- **The Kommandobrygga in ChatGPT Sites is the owner's admin surface and the place for decisions** ("Zeus · Kommandobryggan", `https://zeus-kommandobryggan.superisle32.chatgpt.site`, source mirrored in `sites-admin/`). It replaces `project-zeus-admin.vercel.app` for that role.
+- **The Kommandobrygga is the owner's admin surface and the place for decisions** ("Zeus · Kommandobryggan", source in `sites-admin/`). Owner decision 2026-10-18: it runs standalone on Vercel from main at `https://project-zeus-sites-admin.vercel.app` (Vercel login on `*.vercel.app`, then Supabase login; data protected by RLS). Tobias confirmed the Vercel address on 2026-10-18; the ChatGPT Sites copy is retired and nothing more is published there.
 - **The Vercel admin (`admin/`) is locked once the Kommandobrygga can do everything it can.** Until then both run on the same Supabase data and RLS; keep them functionally in step and test both (`tests/test_dashboard_render.py`, `tests/test_board_os.py`).
-- **ChatGPT and Claude build Zeus together.** ChatGPT owns the admin surface and the cloud agent; Claude owns code, tests and migrations; Board OS proposes and the owner approves. Roles, rules and the pass log: `docs/SAMARBETE.md`. Read it at the start of every session and write your pass entry there before you finish.
+- **ChatGPT and Claude build Zeus together.** Since 2026-10-18 Claude also owns the admin surface (`sites-admin/` and its tests), next to code, tests, migrations and contracts; ChatGPT owns the cloud adapter (`cloud_runtime.py`, `cloud/`, the cloud workflows) and reviews and advises on the rest; Board OS proposes and the owner approves. Roles, rules and the pass log: `docs/SAMARBETE.md`. Read it at the start of every session and write your pass entry there before you finish.
 - **GitHub `main` and Supabase `zxxxmxrhvhxpvgqebqhb` are the only source of truth.** Nothing in a chat, a Site or a local copy overrides them.
 - **One executor only.** When the cloud agent goes live, the local worker is switched off (kill switch + `uninstall-autostart.bat`). Two executors on one queue is the failure c7d65f2 fixed for one machine.
 - **No service_role in any web page.** Caps and gates stay database triggers, never page logic.
+
+## Handoffs with ChatGPT (owner decision, 2026-10-18)
+
+Read `docs/OVERLAMNING.md` at the start of every session and after every push, and act on the items addressed to Claude. Its five rules bind both assistants:
+
+1. **What runs is what is on main.** The Kommandobrygga is published only from main, the worker runs main, and migrations in production are listed in `STATUS.json`.
+2. **Handoffs are written in `docs/OVERLAMNING.md`**, not only in chat. A handoff that exists only as text for Tobias to paste does not count.
+3. **A change in the other side's area goes through a PR** that the owner of that area reviews, with the review recorded in `OVERLAMNING.md`.
+4. **Before reporting "done", check `zeus_driftstatus()`**, including the worker's actual commit and the migrations. A delivery the running worker cannot execute is not done. A new dependency in `requirements-worker.txt` blocks the PC worker's self-update until Tobias runs `update.bat`; say so in the same message.
+5. **main is protected (2026-10-18).** Every change goes through a PR from a branch. The branch must be up to date and four CI checks must pass. There are no admin bypasses and no force pushes. No GitHub approval is required, because both assistants use the owner's account, so the other side's review is recorded in `OVERLAMNING.md`. Never push directly to main.
 
 ## Mandatory improvement loop
 
@@ -33,9 +43,13 @@ Before starting ANY task in this repo, invoke the `improvement-loop` skill (`.cl
 2. Check `.claude/skills/` for a skill matching the task type and follow it.
 3. After finishing: append new lessons to `docs/LESSONS.md`, improve/create skills for recurring task types, and commit so the memory persists.
 
+## External APIs and research sources (owner decision, 2026-10-19)
+
+When a task needs data or an external service that Zeus does not already have, use the `api-katalog` skill (`.claude/skills/api-katalog/SKILL.md`). It registers API-mega-list as a secondary discovery source, never a recommendation, and sets the order: need, at most three candidates, official docs and cost cap, small trial within the existing budget, integration only via its own PR. Budget and mandate gates are unchanged.
+
 ## Governing document
 
-`docs/ZEUS-UPPDRAG.md` v1.2 is the governing owner mandate. B1–B12 are approved as of 2026-10-12, subject to the owner's production SQL condition: show exact SQL, test on a Supabase branch, dry run, then obtain explicit owner approval before any database change that removes or overwrites data (including DROP, DELETE, TRUNCATE and UPDATE without WHERE). This condition overrides any older deployment shortcut. The mandate also overrides conflicting autonomous portfolio goals. `docs/ROADMAP.md` holds the phased build order and the security
+`docs/ZEUS-UPPDRAG.md` v1.2 is the governing owner mandate. B1–B12 are approved as of 2026-10-12, subject to the owner's production SQL condition: show exact SQL, test on a Supabase branch, dry run, then obtain explicit owner approval before any database change that removes or overwrites data (including DROP, DELETE, TRUNCATE and UPDATE without WHERE). This condition overrides any older deployment shortcut. Since 2026-10-19 (owner decision) a non-destructive migration that the owner has merged to main, with green CI on the merged commit, may be installed without a new approval after a rolled-back production dry run with green self-tests, followed by apply_migration of the exact file, a sha256 check of the stored SQL, the self-tests and the security advisors; stop and ask on any failure or new advisor finding, never install in parallel with Codex, and report with a STATUS.json PR. See "Driftsättning av mergade migrationer" in `docs/ZEUS-UPPDRAG.md`. The mandate also overrides conflicting autonomous portfolio goals. `docs/ROADMAP.md` holds the phased build order and the security
 charter. Security is the first requirement of every block, never an
 afterthought. Read it before proposing or building new capability.
 

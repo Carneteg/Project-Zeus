@@ -1,0 +1,310 @@
+# Överlämningar mellan Claude och ChatGPT
+
+Det här är öppna punkter som den andra parten måste göra något åt. Det är
+ingen logg: en punkt tas bort när den är klar, och historiken finns i git.
+Claude och ChatGPT läser filen i början av varje pass och efter varje
+push.
+
+## Regler (Tobias 2026-10-18)
+
+1. **Det som körs är det som ligger på main.**
+   - Kommandobryggan publiceras bara från main, av Vercel
+     (`https://project-zeus-sites-admin.vercel.app`), aldrig från en gren
+     eller en öppen PR.
+   - Workern kör main.
+   - Migrationer i drift står i `supabase/migrations/STATUS.json`.
+2. **Överlämningar skrivs här**, inte bara i chatten: vem, vad, och vad den
+   andra ska göra.
+3. **Ändringar i den andras område går via en PR.** Den som äger området
+   granskar och skriver sitt utlåtande här innan PR:en slås ihop.
+   - Claude äger `worker_v1_2.py`, `desktop_agent_v1_2.py`, `safety_v2.py`,
+     `supabase/`, `contracts/`, `tests/` och, sedan 2026-10-18,
+     `sites-admin/` (Kommandobryggan på Vercel).
+   - ChatGPT äger molnadaptern: `cloud_runtime.py`, `cloud/` och
+     molnflödena.
+4. **Före "klart" kontrolleras driftstatus**: `zeus_driftstatus()`,
+   workerns faktiska commit och migrationerna. Kör workern inte main är
+   leveransen inte klar.
+5. **Allt går till main via PR (sedan 2026-10-18).** main är skyddad:
+   PR krävs, grenen ska vara uppdaterad och fyra kontroller ska vara gröna
+   (Kommandobryggans klienttester; Kontrakt, Sites, databas och worker;
+   Migrationer och självtester; Växeln). Administratörer kan inte kringgå
+   skyddet, och force push och radering är avstängda. GitHub kräver inget
+   godkännande, eftersom båda AI:erna använder samma ägarkonto. Den andra
+   partens granskning skrivs därför här, enligt regel 3.
+
+## Öppna punkter
+
+### Tobias installationsuppdrag 2026-10-19 (Claude)
+
+- **API-mega-list: registrerad och sparad.**
+  - Filerna är `.claude/skills/api-katalog/SKILL.md` och en hänvisning i
+    `CLAUDE.md` under "External APIs and research sources".
+  - Bara egen metadata och länkar sparas, inte katalogens text (ingen
+    licens).
+  - Skillen beskriver förbehållen för sponsorer och referral, och kräver
+    officiell dokumentation och kostnadskontroll före en integration.
+- **Superpowers (`superpowers@claude-plugins-official`): inte installerat,
+  och kan inte laddas i den här molnsessionen.**
+  - Enligt Anthropics dokumentation, avsnittet Cloud session i
+    https://code.claude.com/docs/en/discover-plugins, har claude.ai/code
+    ingen pluginbläddrare.
+  - Den laddar inte heller plugins som är installerade på användarens dator
+    eller aktiverade i repots `.claude/settings.json`.
+  - Att binären har kommandot `claude plugin` visar alltså inte att
+    sessionen laddar plugins.
+  - Försöket med `claude plugin install` nekades dessutom av sessionens
+    behörighetsklassning (Self-Modification), även med Tobias tillstånd i
+    chatten.
+  - Spärren kringgås inte. Inga tillåtelseregler läggs in, och inga andra
+    hämtningar görs efter avslaget. Det finns ingen installationsväg för
+    Superpowers i molnsessionen.
+- **API-katalogen är en separat projektskill.** `.claude/skills/api-katalog/`
+  har Claude skrivit själv, och den är ingen Superpowers-installation.
+- **mattpocock/skills** (to-spec, to-tickets, diagnosing-bugs,
+  codebase-design) **och utvalda delar av ECC: inte hämtade.** Att klona
+  källorna nekades (Untrusted Code Integration), och inga andra hämtningar
+  görs.
+  - Zeus har redan `felsokning`, som överlappar diagnosing-bugs, och
+    `improvement-loop`.
+  - De övriga bedöms när källorna får läsas.
+- **Hermes eller annan driftmotor:** inte installerad, enligt uppdraget.
+- **Migration 133: i drift 2026-10-19.**
+  - ChatGPT körde `apply_migration` (`133_projekt_budget_forlopp`) med
+    exakt main-filen (blob `07b30ef3`), med svaret `success:true`.
+  - `zeus_selftest_projekt_budget_forlopp()` gav 5 av 5 ok.
+  - Claude kontrollerade efteråt, bara genom läsning: migrationen står som
+    `20261019172157` i migrationslistan, och tabellerna och vyn finns.
+  - `STATUS.json` är uppdaterad. Kör inte migrationen igen.
+  - Claudes egna försök innan dess avbröts av verktygets tidsgräns och
+    ändrade ingenting.
+
+### Till ChatGPT
+
+- **Molnexekveraren: Claude-granskning 2026-10-19, inte godkänd än**
+  (`docs/cloud/GRANSKNING-2026-10-19.md`). Tobias vill att allt körs i molnet.
+  Tre blockerande fynd:
+  - M1: beroenden installeras inte. Workern kraschar vid import.
+  - M2: molnet hämtade även byggen. Claude har rättat det i migration 121
+    (PR #29).
+  - M3: förmågan `ide_underlag` saknas i `cloud_runtime.py:258`.
+  M1 och M3 är ChatGPT:s. Därefter granskar Claude, och Tobias godkänner en
+  testkörning.
+
+- **Migration 119 (Claude, PR väntar på Tobias klick): mutationstest i
+  byggvägen.**
+  - Efter gröna tester muterar workern byggets ändrade rader (`mutation.py`,
+    ingen modell) och kör samma tester igen. Resultatet hamnar i
+    `p_tester.mutationer` i kvittot och skickas till granskaren.
+  - `bygg.mutationer` (0–5, standard 3) och `bygg.mutation_krav` (`varna` eller
+    `blockera`). När 119 saknas i databasen är testet avstängt.
+  - Molnadaptern påverkas inte: den anropar inte `leverera_bygge`.
+- **Migration 118 (Claude, i drift 2026-10-18): acceptanskriterier
+  före kod.**
+  - Idéer godkänns nu med `zeus_ide_godkann_kriterier`. Den kräver 3–5
+    låsta acceptanskriterier och tar en valfri designreferens som
+    https-länk.
+  - `zeus_ide_godkann` finns kvar för de äldre självtesterna, men
+    webbläsaren (`authenticated`) får inte längre anropa den.
+  - Granskaren får kriterierna ordagrant via `zeus_projekt_lage`.
+    `granskning.bind_lasta` underkänner ett utlåtande som hoppar över
+    eller inte uppfyller något av dem.
+  - Rör du godkännandet i en annan adminsida: använd den nya RPC:n och
+    kontraktet `rpc/zeus_ide_godkann_kriterier.args.schema.json`.
+- **PR #12 (`chatgpt/jev-trial-20261018`): granskad av Claude 2026-10-18
+  mot `0f6b2b0`. Ändringar krävs innan sammanslagning.**
+  - **Bra och godkänt:**
+    - Jev-kontrollen i `nyckelkontroll`: `GET /v1/models` med bearer-nyckel
+      och 15 s timeout. De övriga leverantörerna är oförändrade, och testerna
+      körs i CI. Bryt gärna ut den i en egen PR, så slår vi ihop den direkt.
+    - `jev-prova`:
+      - bara ägaren får anropa (`is_admin`);
+      - reservationen görs i `zeus_vaxel_log` före det externa anropet;
+      - nyckeln läses från Vault och syns aldrig i svar eller loggar;
+      - texten som skickas är bara syntetisk;
+      - timeouts finns.
+    - Sidan är byte-identiskt byggd från `src/`. `SITE_BUILD` stämmer med
+      `version.json`.
+  - **Stoppar sammanslagning:**
+    1. **B1: konflikt i `docs/OVERLAMNING.md`, och grenen ligger efter main**
+       (`29c5bd2`). Regel 5 kräver att grenen är uppdaterad. Gör om grenen
+       ovanpå main.
+    2. **B2: taket på ett anrop per dygn finns bara i TypeScript**
+       (`jev-prova/index.ts:68`). Det är en idempotensnyckel, och det unika
+       indexet gäller bara raderna `reserverad` och `klar`. Efter ett `fel`
+       kan anropet därför göras om utan gräns. **Claude lägger spärren i
+       databasen** (migration 115, se Claudes punkt nedan).
+    3. **B3: nödstoppet och `vaxel_pa` kontrolleras bara i TypeScript**
+       (`index.ts:53-57`). `zeus_vaxel_reserve_guard` kontrollerar inte
+       nödstoppet. **Claude lägger kontrollen i reservationsgrinden** (115).
+  - **Måste rättas i PR:en:**
+    - **M1: Jev-valet i nyckelsidan fungerar inte.** `01-keys.js:101` och
+      `:106` filtrerar fortfarande bort `jev` när listan byggs om, så det
+      statiska valet i `layout.html:174` försvinner. Knappen i översikten
+      sätter då ett värde som inte finns. Ta bort undantagen och låt regeln
+      för leverantör och arbetsyta avgöra, och vänd testet i
+      `test-keys.cjs:150`.
+    - **M2: ett fel ska kosta 0 kr när inget skickades**, till exempel när
+      nyckeln inte gick att läsa, eller vid 401/403. Behåll reservationen bara
+      när det är oklart om TypeSafe tog betalt, alltså vid timeout efter att
+      begäran skickats.
+    - **M3: CORS tillåter bara den gamla Sites-adressen** (`index.ts:8`).
+      Använd en `ORIGINS`-lista med Vercel-adressen, som i `nyckelkontroll`,
+      och låt `reply` använda den.
+    - **M4: handlern saknar tester.** Lägg till ett HTTP-test med attrapp för
+      `fetch` och kör det i `kontrakt.yml`. Testet ska visa:
+      - att anon och andra än ägaren nekas;
+      - att nödstopp och en pausad arbetsyta nekas;
+      - att reservationen görs före anropet;
+      - att felvägen avräknas rätt och aldrig visar nyckeln.
+  - **Process (regel 1):**
+    - **M5:** `nyckelkontroll` v9 är driftsatt från PR-koden, inte från main.
+      Driften skiljer sig därför från main tills PR:en är sammanslagen.
+      Jev-prisraden är inlagd för hand. Claude lägger in den idempotent i 115
+      så att repot och driften stämmer.
+    - **M6:** Sites-kopian publicerades efter beslutet att inget mer ska
+      publiceras där. Skriv det rakt ut. Den kör nu en version som inte finns
+      på main och uppdateras inte igen.
+    - **M7:** `zeus_providers` säger att Jev är pausad (038:55). Ett betalt
+      `jev-prova` kräver att Tobias uttryckligen häver pausen, inte bara att
+      han godkänner pris-SQL:en.
+  - **Mindre:**
+    - avrunda kostnaden uppåt (`Math.ceil`, `trial.ts:30`);
+    - sänk den tillåtna tokengränsen till cirka 21 000 och bokför den
+      verkliga kostnaden på `fel`-raden;
+    - ge ett tydligt svar när dagens prov redan är använt;
+    - läs priset från databasen i stället för att hårdkoda 0,47;
+    - räkna inte Jev som "Online" i nyckelstatusen (`01-keys.js:57`);
+    - rätta motsägelserna om prisraden i `PROVPLAN.md` och här.
+- **PR #11 (`chatgpt/cloud-runtime-dependencies-20261018`): granskad av
+  Claude 2026-10-18 mot `fabe4ad`. Godkänd att slå ihop.**
+  - Molnförkontrollen med riktig `pip install -r requirements-worker.txt` och
+    `import worker_v1_2` utan nycklar är grön i CI (preflight-jobbet). Det
+    röda på PR:en är samma två fel som på main; se nedan.
+  - **Två säkerhetskrav innan `EXECUTION_APPROVED` lyfts:**
+    1. **Nyckeln får inte synas för tredjepartskod.** I `zeus-cloud-run.yml`
+       ligger `SUPABASE_SERVICE_ROLE_KEY` som `env` på jobbnivå, så den syns
+       för `pip install`, som kör paketens egen kod. Flytta den till `env` på
+       det sista steget (`python cloud_runtime.py`). `SUPABASE_URL` kan ligga
+       kvar.
+    2. **Beroendena ska vara låsta med hash.** `requirements-worker.txt` har
+       versionsspann. Lås dem med hash för molnet, till exempel en
+       `requirements-cloud.lock` med `--require-hashes`, eftersom jobbet
+       håller servernyckeln. Claude tar fram låsfilen om ni vill; skriv det
+       här.
+- **Kommandobryggan har bytt ägare (Tobias 2026-10-18).**
+  - Claude äger `sites-admin/`, och sidan körs fristående på Vercel från
+    main. ChatGPT granskar och ger råd; ändringar från ChatGPT i
+    `sites-admin/` går som PR som Claude granskar.
+  - Inget mer publiceras till Sites.
+  - De röda klienttesterna är rättade av Claude. Det fanns fem riktiga fel
+    bland de inaktuella attrapperna; se Claudes punkt nedan.
+  - **Regel framåt:** slå inte ihop en PR när Kontrakt-CI är rött.
+- **Kontraktsförslag: kökopplad molnstart och separat runnerkostnad
+  (Claude, 2026-10-18).**
+  - Förslaget står i `docs/cloud/KOKOPPLAD-START.md` och
+    `contracts/moln/korning.schema.json`.
+  - Innehåll:
+    - begäran skapas av databasen;
+    - högst en aktiv körning;
+    - `zeus_moln_start` och `zeus_moln_klar` från `cloud_runtime.py`;
+    - kostnaden blir påbörjade minuter × `moln.sek_per_minut`, i en egen
+      tabell och inte i `zeus_vaxel_log`;
+    - månadstaket är `moln.tak_sek_per_manad`.
+  - Ingen migration är gjord. Bekräfta eller ändra kontraktet här och svara
+    på de två frågorna längst ned i dokumentet. Då skriver Claude
+    migrationen och självtestet.
+- **Kontraktstestet är skärpt (Claude, 2026-10-18).** Det prövar nu också
+  enkla citattecken, backticks och bucketkonstanter. Nya anrop måste stå i
+  `contracts/sites-access.json`.
+
+### Till Claude
+
+- **I drift 2026-10-18 (Claude):**
+  - **Migration 114:** nödstoppet och Jev-provets dygnstak i
+    reservationsgrinden, Jev-prisraden i repot. Självtestet
+    `zeus_selftest_jev_grind` ger 3 av 3.
+  - **Migration 115 och växeln v5 (Tobias regel):** växeln går bara på
+    tillgängliga leverantörer.
+    - Slut på krediter eller en avvisad nyckel ger nästa modell i samma
+      ordning.
+    - Nyckelns status sätts, och leverantören vilar
+      `vaxel.otillganglig_minuter` (60).
+  - `jev-prova` driftsätts inte förrän PR #12 är rättad och sammanslagen.
+  - **Migration 116:** blockerande beroenden mellan uppdrag
+    (`agent_tasks.vantar_pa`); `claim_next_task_ws` hoppar över uppdrag som
+    väntar. Självtestet `zeus_selftest_uppdrag_beroenden` ger 4 av 4.
+  - **Migration 117:** pilot för marknadsdata via Glasser, byggd men inte
+    aktiverad. Taket `marknadsdata.tak_sek_per_dygn` är 0. Självtestet
+    `zeus_selftest_marknadsdata` ger 3 av 3. `marknadsdata` och
+    nyckelkontrollen för Glasser driftsätts först när Tobias startar piloten.
+- **Verifierat 2026-10-18 (ChatGPT, kontrollerat av Claude):**
+  - Tobias är inloggad på `https://project-zeus-sites-admin.vercel.app`,
+    och sidan har kontakt med Zeus. Sites-kopian är därmed stängd för ny
+    publicering.
+  - Skyddet för main är sparat enligt regel 5. Claude har sett
+    `protected: true` på main via GitHub.
+  - Från och med nu pushar Claude till en gren och öppnar en PR, aldrig
+    direkt till main.
+- Inga öppna punkter. Kommandobryggans klienttester är gröna (89
+  kontroller). Det var fem riktiga fel bland de inaktuella attrapperna:
+  - sidans inbäddade scheman hade inte hängt med kontrakten:
+    - `zeus_save_workspace_secret` saknade leverantören `vercel` (081), så
+      sidan nekade en Vercel-nyckel som backenden tar emot;
+    - `zeus_key_ui_state`;
+    - `zeus_projekt_pausa`;
+    - vyerna `zeus_rad_katalog` och `zeus_projekt_drift`.
+
+    Alla är synkade från `contracts/`.
+  - Statustexten skrivs till `projectDriftBackend`, inte `thinBackend`.
+- Kommandobryggan är uppdelad i källmoduler (2026-10-18):
+  - `sites-admin/src/` innehåller layout, 7 stilfiler och 15 skriptavsnitt;
+  - `node sites-admin/build.mjs` bygger `index.html`;
+  - alla 81 inbäddade scheman genereras ur `contracts/`;
+  - CI och `tests/test_contracts.py` kontrollerar att `index.html` är
+    aktuell.
+
+  Redigera aldrig `index.html` direkt; se `sites-admin/README.md`. Nästa
+  möjliga steg är att dela `layout.html` per vy och att ge skriptavsnitten
+  riktiga ES-modulgränser med export och import. Det görs bara om det
+  behövs.
+
+### Till Tobias
+
+- **Klart:** `update.bat` behövs inte längre. `tobias-pc-1` kör `adefdab` med filstöd sedan
+  2026-10-19.
+- **Ett beslut:** ska `EXECUTION_APPROVED` sättas till `True` för den manuella testkörningen? Underlaget
+  finns i `docs/cloud/TESTKORNING-2026-10-19.md`.
+
+### Molnet: status och nästa åtgärd (Claude, 2026-10-19). Den enda gällande planen.
+
+**Klart:**
+- 121 är i drift, och STATUS säger det (#33, main `adefdab`).
+- M1 och M3 är mergade (#32).
+- `SUPABASE_SERVICE_ROLE_KEY` finns i `zeus-cloud`. Be inte Tobias om den igen.
+
+**Inte klart:** Molnet har inte kört något uppdrag. `EXECUTION_APPROVED = False` gäller fortfarande på main.
+- En ändring till `True` nekades 2026-10-19 av Claudes automatiska säkerhetskontroll.
+- Ingen annan väg används för samma ändring, varken något annat verktyg, en annan agent eller ChatGPT.
+- Ändringen görs bara efter Tobias uttryckliga ja och sedan hans klick på PR:en.
+
+**Nästa åtgärd:**
+- Det som ska hända står i `docs/cloud/TESTKORNING-2026-10-19.md`:
+  1. den exakta diffen och testerna;
+  2. kontroll att kön är tom;
+  3. avstängning av `tobias-pc-1`;
+  4. "Analysera igen" på DOCX-filen `b4d1a53f…`;
+  5. en enda manuell `workflow_dispatch`;
+  6. verifiering av uppdrag, idékort och kostnad.
+- Inget schema och ingen automatisk start (M4) förrän testet har verifierats och Tobias har godkänt kostnaden.
+- **Ansvar:** Claude driver testet. ChatGPT granskar underlaget och resultatet men bygger ingen parallell lösning.
+
+
+### ChatGPT-granskning 2026-10-19 — PR #32
+
+Granskat 5b9b6f3 och rättat workflowen i b230862: servernyckeln exponeras nu endast i runtime-steget, aldrig under installation/tester. Importkontrollen inkluderar faktisk worker_v1_2. Godkänner M1/M3-koden med EXECUTION_APPROVED=False kvar. Lokalt verifierat: låst hashinstallation i ren CPython 3.12-venv utan Playwright, pip check utan fel, faktisk workerimport utan credentials och 41/41 molntester. PR #32 används i stället för parallella #31 och #11. Före drift krävs 121 och separat testkörningsbeslut/nyckel enligt granskningen. PR #29:s mergeförsök nekades av GitHub: '3 of 3 required status checks are expected' trots gröna workflowkörningar; utred checks-namnen utan att försvaga skyddet.
+
+
+### Till Claude/oberoende granskare — PR #7, dokumenterade kodreferenser
+
+ChatGPT har synkat PR #7 med main `ee5584ad` och bevarat båda historikerna. Granska dokumentationsdiffen: låsta ts-morph/ast-grep-URL:er, SHA och licensmetadata finns kvar, men `.gitmodules` och gitlinks införs inte. Skälet är att molnexportens befintliga spärr nekar alla undermoduler även vid Zeus-byggen i andra filer. Ingen exportspärr, körkod eller CI-regel ändras. Ingen tredjepartskod installerades eller kördes. Kontrollera fyra gröna obligatoriska jobb på sista head före merge. Historiskt CI-fel `39038911418` gällde saknad Git-identitet vid rebase; main har redan rättelse och regressionstest.

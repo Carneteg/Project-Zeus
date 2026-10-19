@@ -2,7 +2,7 @@
 // mandatet salja, och webhooken första gången. Anropas av exekveraren
 // (service_role). Webhookens hemlighet går direkt till Vault via databasen.
 import { callerRole } from "../nyckelkontroll/kontroll.ts";
-import { lankForm, prisForm, prisOk, produktForm, STRIPE_BAS, webhookForm } from "../_shared/stripe.ts";
+import { HANDELSER_TEXT, handelserForm, lankForm, prisForm, prisOk, produktForm, STRIPE_BAS, webhookForm } from "../_shared/stripe.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -39,13 +39,19 @@ Deno.serve(async (req: Request) => {
   if (!prisOk(pris)) return json(400, { fel: "priset ska vara 5–50 000 kr" });
   if (String(b.namn ?? "").trim().length < 3) return json(400, { fel: "namnet ska vara minst 3 tecken" });
   try {
-    const l = await rpc("zeus_stripe_lage_for", { p_task: b.task_id }) as { projekt_id: string; webhook: string | null };
+    const l = await rpc("zeus_stripe_lage_for", { p_task: b.task_id }) as
+      { projekt_id: string; webhook: string | null; webhook_handelser: string | null };
     let key: string;
     try { key = await rpc("zeus_edge_read_secret", { p_workspace: "zeus", p_kind: "stripe" }) as string; }
     catch { return json(409, { fel: "ingen aktiv Stripe-nyckel på nyckelsidan" }); }
     if (!l.webhook) {
       const w = await stripe(key, "/webhook_endpoints", webhookForm(`${SUPABASE_URL}/functions/v1/stripe-webhook`));
       await rpc("zeus_stripe_webhook_registrera", { p_endpoint: w.id, p_hemlighet: w.secret });
+      await rpc("zeus_stripe_webhook_handelser", { p_handelser: HANDELSER_TEXT });
+    } else if (l.webhook_handelser !== HANDELSER_TEXT && /^we_[A-Za-z0-9]+$/.test(l.webhook)) {
+      // 089: listan har ändrats sedan webhooken skapades.
+      await stripe(key, `/webhook_endpoints/${l.webhook}`, handelserForm());
+      await rpc("zeus_stripe_webhook_handelser", { p_handelser: HANDELSER_TEXT });
     }
     const produkt = await stripe(key, "/products", produktForm(String(b.namn ?? ""), String(b.beskrivning ?? ""), l.projekt_id));
     const price = await stripe(key, "/prices", prisForm(String(produkt.id), pris));

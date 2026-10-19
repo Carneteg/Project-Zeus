@@ -1,6 +1,0 @@
-[submodule "reference-ts-morph"]
-	path = third_party/references/ts-morph
-	url = https://github.com/dsherret/ts-morph.git
-[submodule "reference-ast-grep"]
-	path = third_party/references/ast-grep
-	url = https://github.com/ast-grep/ast-grep.git

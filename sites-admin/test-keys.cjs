@@ -10,20 +10,21 @@ const clone=x=>JSON.parse(JSON.stringify(x));
 function setup({state=clone(fixture),versions=version,rpc,invoke,insertResult,tableRows={}}={}){
  const inputs=[{value:wid,disabled:false,dataset:{allowed:'true'}}];
  const nodes=new Map(),calls=[],tables=[],functionCalls=[];
- function node(id){if(!nodes.has(id))nodes.set(id,{id,value:'',disabled:false,innerHTML:'',textContent:'',dataset:{},classList:{toggle(){},add(){},remove(){}},querySelectorAll(sel){return id==='keyWorkspaces'?inputs:[];}});return nodes.get(id);}
+ function node(id){if(!nodes.has(id))nodes.set(id,{id,value:'',disabled:false,innerHTML:'',textContent:'',dataset:{},classList:{toggle(){},add(){},remove(){}},addEventListener(){},setAttribute(){},querySelector(){return null;},append(){},appendChild(){},remove(){},closest(){return null;},style:{},removeAttribute(){},getAttribute(){return null;},querySelectorAll(sel){return id==='keyWorkspaces'?inputs:[];}});return nodes.get(id);}
  node('keyProvider').value='anthropic';node('keyLabel').value='test';
  const ws={id:wid,slug:'zeus',name:'Zeus',purpose:'Board OS',phase:'test',mandate:'forslag',status:'aktiv',monthly_budget_sek:0,tillatna_leverantorer:['anthropic','gemini_vertex_eu'],vaxel_pa:true};
- const ctx={$:node,document:{getElementById:node,querySelectorAll:()=>[],addEventListener(){}},confirm:()=>true,ZEUS_WORKSPACE_ID:null,
+ const ctx={$:node,document:{getElementById:node,querySelector:()=>null,querySelectorAll:()=>[],addEventListener(){},createElement:()=>node('__ny'+Math.random()),hidden:false},confirm:()=>true,resetDriftStatus(){},updateCommandOverview(){},updateCommandProject(){},console,ZEUS_WORKSPACE_ID:null,
  esc:s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),crypto:{randomUUID:()=>kid},zeusWorkspaceId:async()=>wid,Date,URL,
  sb:{functions:{invoke:async(name,args)=>{functionCalls.push([name,clone(args)]);return invoke?invoke(name,args):{data:{contract_version:2,kontrollerade:1,resultat:[{secret_id:kid,provider:'anthropic',status:'fungerar'}]},error:null};}},rpc:async(name,args)=>{calls.push([name,clone(args||{})]);if(rpc){const result=await rpc(name,args);if(result!==undefined)return result;}return {data:name==='zeus_contract_version'?versions:name==='zeus_key_ui_state'?state:{saved:true},error:null};},from:table=>{
    const record={table,filters:[],operation:'select'};tables.push(record);
    const q={select(){return q},eq(k,v){record.filters.push([k,v]);return q},is(k,v){record.filters.push([k,v]);return q},order(){return q},limit(){return q},update(p){record.operation='update';record.patch=clone(p);return q},insert(p){record.operation='insert';record.patch=clone(p);return q},single:async()=>insertResult?insertResult(record):({data:{id:kid,datum:"2026-10-12",created_at:"2026-10-12T12:00:00Z",...record.patch},error:null}),maybeSingle:async()=>({data:ws,error:null}),then(resolve,reject){const data=tableRows[table]||[];return Promise.resolve({data,error:null}).then(resolve,reject);}};
    return q;
  }}};
- vm.createContext(ctx);vm.runInContext(keyScript+'\n'+thinScript+'\n'+html.slice(html.indexOf('// ---------- Compact recent results ----------'),html.indexOf('// ---------- End compact recent results ----------')),ctx);
+ vm.createContext(ctx);vm.runInContext(html.slice(html.indexOf('const UX_IKON='),html.indexOf('function renderNastaAtgarder('))+'\n'+keyScript+'\n'+thinScript+'\n'+html.slice(html.indexOf('// ---------- Compact recent results ----------'),html.indexOf('// ---------- End compact recent results ----------')),ctx);
  return {ctx,calls,tables,functionCalls,nodes,inputs,node,run:s=>vm.runInContext(s,ctx),ws};
 }
 async function main(){
+ {let u=setup();await u.run('loadKeys(true)');u.run("keyState.keys.forEach(k=>{k.status='unknown'})");u.run('renderKeyOverview()');const h=u.node('keyIntegrationStatus').innerHTML;assert(h.includes('>Kontrollera</button>'));assert(!/data-key-add="[^"]+">Ersätt nyckel/.test(h)||u.run('keyState.keys.length')===0);u.run("keyState.keys.forEach(k=>{k.status='invalid'})");u.run('renderKeyOverview()');assert(u.node('keyIntegrationStatus').innerHTML.includes('Ersätt nyckel'));console.log('PASS okänd nyckelstatus erbjuder Kontrollera, fel nyckel erbjuder Ersätt');}
  let b=setup();await b.run('loadKeys(true)');b.node('keyValue').value='TEST-secret-value';await b.node('keySave').onclick();assert.equal(b.functionCalls.length,1);assert.deepEqual(b.functionCalls[0],['nyckelkontroll',{body:{contract_version:2}}]);assert.equal(b.node('keyValue').value,'');assert(b.calls.filter(c=>c[0]==='zeus_key_ui_state').length>=2);assert(b.node('keyList').innerHTML.includes('Kontrollera igen'));console.log('PASS save invokes free check once with no secret, then refreshes metadata');
  b=setup({rpc:async name=>name==='zeus_save_workspace_secret'?{error:{message:'failure'}}:undefined});await b.run('loadKeys(true)');b.node('keyValue').value='TEST-secret-value';await b.node('keySave').onclick();assert.equal(b.functionCalls.length,0);console.log('PASS unconfirmed save never invokes a check');
  b=setup();await b.run('loadKeys(true)');await b.node('keyList').onclick({target:{closest:()=>({dataset:{keyCheck:kid}})}});assert.deepEqual(b.functionCalls[0],['nyckelkontroll',{body:{contract_version:2,secret_id:kid}}]);await b.run('checkKeys("00000000-0000-0000-0000-000000000000")');assert.equal(b.functionCalls.length,1);console.log('PASS retry uses exact metadata id and rejects foreign keys');
@@ -46,7 +47,7 @@ async function main(){
  a=setup();await a.run('loadKeys(true)');a.node('keyProvider').value='gemini_vertex_eu';a.node('keyJson').value='invalid-json';await a.node('keySave').onclick();assert(!a.calls.some(c=>c[0]==='zeus_save_workspace_secret'));a.node('keyJson').value=JSON.stringify({type:'service_account',project_id:'test',client_email:'test@example.invalid',private_key:'synthetic',private_key_id:'abcd1234'});await a.node('keySave').onclick();assert.equal(a.calls.filter(c=>c[0]==='zeus_save_workspace_secret').length,1);assert.equal(a.node('keyJson').value,'');console.log('PASS Vertex JSON validation, write-only, cleared before response');
  a=setup();await a.run('loadKeys(true)');a.inputs.push({value:kid});a.node('keyValue').value='TEST-secret-value';await a.node('keySave').onclick();assert(!a.calls.some(c=>c[0]==='zeus_save_workspace_secret'));a.inputs.length=0;await a.node('keySave').onclick();assert(!a.calls.some(c=>c[0]==='zeus_save_workspace_secret'));console.log('PASS forged or missing workspace never sent');
  a=setup();await a.run('loadKeys(true)');a.node('keyValue').value='secret';a.node('keyJson').value='secret';a.run('resetKeys(); resetThin()');assert.equal(a.node('keyValue').value,'');assert.equal(a.node('keyJson').value,'');assert(a.node('keySave').disabled);assert(a.node('buildSend').disabled);console.log('PASS logout clears forms, metadata and settings');
- a=setup({versions:{nycklar:1,arbetsytor:1,vaxel:1}});await a.run('loadThin()');assert.equal(a.run('thinReady'),false);assert(a.node('buildSend').disabled);assert(a.node('thinBackend').textContent.includes('036/038'));console.log('PASS migration pending disables all v2 writes');
+ a=setup({versions:{nycklar:1,arbetsytor:1,vaxel:1}});await a.run('loadThin()');assert.equal(a.run('thinReady'),false);assert(a.node('buildSend').disabled);assert(a.node('projectDriftBackend').textContent.includes('036/038'));console.log('PASS migration pending disables all v2 writes');
  a=setup({tableRows:{zeus_vaxel_statistik:[{workspace_id:wid,klass:'skriva',provider:'anthropic',model:'test',anrop:4,godkanda:0,underkanda:4,kostnad_sek:12,kostnad_per_godkant_sek:null}]}});await a.run('loadThin()');assert(a.run('thinReady'));assert(a.node('thinStats').innerHTML.includes('Saknar godkända resultat'));for(const t of a.tables.filter(x=>['agent_schedules','zeus_vaxel_log','zeus_vaxel_statistik','zeus_model_locks'].includes(x.table)))assert(t.filters.some(([k,v])=>k==='workspace_id'&&v===wid));console.log('PASS scoped reads, real readiness and no false zero cost');
  a=setup({rpc:async(name,args)=>name==='zeus_routing_satt_forst'?{data:{klass:args.p_klass,forst:args.p_model}}:undefined});a.run('thinReady=true');a.ctx.workspace=a.ws;a.run('thinWorkspace=workspace');a.ctx.rec={klass:'skriva',rekommenderad_provider:'anthropic',rekommenderad_model:'cheap'};await a.run('applyRecommendation(rec)');assert.deepEqual(a.calls.find(c=>c[0]==='zeus_routing_satt_forst')[1],{p_klass:'skriva',p_provider:'anthropic',p_model:'cheap'});console.log('PASS recommendation uses contract RPC');
  a=setup({rpc:async(name)=>name==='zeus_installning_angra'?{error:{message:'already undone'}}:undefined});a.run('thinReady=true');a.ctx.workspace=a.ws;a.run('thinWorkspace=workspace');a.ctx.log={id:kid,transaktion:3};await a.run('undoSetting(log)');assert(!a.calls.some(c=>c[0]==='zeus_installning_angra'));assert.equal(a.run('UNDO_MIGRATION_READY'),false);console.log('PASS undo remains disabled until migration 039');
@@ -129,15 +130,15 @@ async function main(){
  assert(errBranch.includes('$("login").classList.add("hidden")'));assert(!errBranch.includes('classList.remove("hidden")'));assert(errBranch.includes('setTimeout('));
  assert(bootSrc.includes('if (access.data !== true) {'));
  console.log('PASS token refresh and same-user sign-in do not restart the page, and a failed access check retries instead of showing the login');
- // Skills catalog is read-only, complete, escaped and distinct from The board.
+ // Skills catalog is read-only, complete, escaped and distinct from Styrelsen.
  const skill={id:'expert-one',namn:'<img onerror=bad>',roll:'expert',beskrivning:'Analysis <script>bad</script>',aktiv:true,tillatna_arbetsytor:['zeus']};
  const judge={...skill,id:'domaren',namn:'Domaren',roll:'domare',beskrivning:'Council summary'};
  a=setup({tableRows:{zeus_rad_katalog:[judge,skill,{...skill,id:'paused-skill',namn:'Pausad skill',aktiv:false},{...skill,id:'other-skill',namn:'Annan arbetsyta',tillatna_arbetsytor:['other']}]}});await a.run('loadThin()');
  const catalogHtml=a.node('reviewSkills').innerHTML;assert(!catalogHtml.includes('<img'));assert(!catalogHtml.includes('<script>'));assert(catalogHtml.includes('Pausad skill'));assert(catalogHtml.includes('Annan arbetsyta'));assert(catalogHtml.indexOf('Expertskill')<catalogHtml.indexOf('Domaren'));assert(a.tables.find(t=>t.table==='zeus_rad_katalog').operation==='select');
- assert(html.indexOf('id="reviewSkills"')<html.indexOf('id="reviewBoard"'));assert(html.includes('The board · slutbedömning'));assert(html.includes('Automatiska ronder, överlämningen'));
+ assert(html.indexOf('id="reviewSkills"')<html.indexOf('id="reviewBoard"'));assert(html.includes('Styrelsen bedömer slutversionen'));assert(html.includes('Hur sker överlämningen?'));
  a.run('resetThin()');assert.equal(a.node('reviewSkills').innerHTML,'');
  a=setup({tableRows:{zeus_rad_katalog:[{...skill,roll:'unknown'}]}});await a.run('loadThin()');assert(a.node('reviewSkills').textContent.includes('kunde inte'));
- a=setup();await a.run('loadThin()');assert(a.node('reviewSkills').innerHTML.includes('Inga skills'));
+ a=setup();await a.run('loadThin()');assert(a.node('reviewSkills').innerHTML.includes('Inga expertgranskningar'));
  console.log('PASS complete skill catalog, escaping, availability, failed/empty reads, logout and separate final board step');
  // Time logging is a real owner insert with guarded acknowledgement.
  a=setup();await a.run('loadThin()');a.node('timeMinutes').value='15';a.node('timeNote').value='Beslut';await a.run('saveTime()');assert.deepEqual(a.tables.find(t=>t.table==='zeus_tidslogg'&&t.operation==='insert').patch,{minuter:15,vad:'Beslut'});assert.equal(a.node('timeNote').value,'');assert(a.node('timeMessage').textContent.includes('loggad'));
@@ -161,32 +162,37 @@ async function main(){
  const source=html.split('<script type="module">')[1].split('</script>')[0];new vm.Script(source.replace(/^import .*;$/gm,''));assert(source.includes('const SITE_BUILD = "'+JSON.parse(fs.readFileSync(__dirname+'/version.json')).version+'"'));
  console.log('PASS paused provider hidden, whole module parses and build version matches release');
  const navSource=source.split('// ---------- Focused navigation ----------')[1].split('// ---------- End focused navigation ----------')[0];
- const panels=Object.keys({overview:1,tasks:1,projects:1,costs:1,operations:1,settings:1,ideas:1,flow:1}).map(view=>({dataset:{view},hidden:false}));
+ const menu=[...html.matchAll(/<a href="(#[a-z]+)" data-view-link="([a-z]+)"[^>]*>([^<]*)/g)].map(m=>({href:m[1],view:m[2],text:m[3].trim()}));
+ assert(menu.length>=8,'menyn läses ur sidan');
+ const panels=menu.map(m=>({dataset:{view:m.view},hidden:false}));
  const navElement=tag=>({tagName:tag.toUpperCase(),dataset:{},classList:{toggle(){}},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}});
- const links=panels.filter(p=>p.dataset.view!=='flow').map(p=>Object.assign(navElement('a'),{dataset:{viewLink:p.dataset.view}}));
+ const links=menu.map(m=>Object.assign(navElement('a'),{dataset:{viewLink:m.view},href:m.href,textContent:m.text}));
  const sidebarNav={insertBefore(element,before){const i=links.indexOf(before);assert(i>=0,'Flow link has an observed insertion target');links.splice(i,0,element);}};
- const navNodes={viewTitle:{textContent:'',focus(){}},viewDescription:{textContent:''},'card-workers':{dataset:{},closest:()=>panels.find(p=>p.dataset.view==='operations')},'app':{hidden:true}};
- const nav={document:{getElementById:id=>navNodes[id]||null,createElement:navElement,querySelector:s=>s==='.sidebar nav'?sidebarNav:s==='[data-view-link="ideas"]'?links.find(l=>l.dataset.viewLink==='ideas'):null,querySelectorAll:s=>s==='[data-view]'?panels:links,addEventListener(){}},window:{addEventListener(){}},location:{hash:'#overview'},$:id=>navNodes[id]};vm.createContext(nav);vm.runInContext(navSource,nav);vm.runInContext('showView("#tasks")',nav);assert.deepEqual(panels.filter(p=>!p.hidden).map(p=>p.dataset.view),['tasks']);assert.equal(links.find(l=>l.dataset.viewLink==='tasks')['aria-current'],'page');vm.runInContext('showView("#card-workers")',nav);assert(!panels.find(p=>p.dataset.view==='operations').hidden);vm.runInContext('showView("#unknown")',nav);assert(!panels[0].hidden);assert(navNodes.app.hidden);
- const flowLink=links.find(l=>l.dataset.viewLink==='flow');assert(flowLink,'Dynamic flow navigation is tested instead of skipped');assert.equal(flowLink.href,'#flow');assert.equal(flowLink.textContent,'Så funkar Zeus');assert.equal(links[links.indexOf(flowLink)+1].dataset.viewLink,'ideas');vm.runInContext('showView("#flow")',nav);assert.deepEqual(panels.filter(p=>!p.hidden).map(p=>p.dataset.view),['flow']);assert.equal(flowLink['aria-current'],'page');assert(navNodes.app.hidden);
+ const navNodes={viewTitle:{textContent:'',focus(){}},viewDescription:{textContent:''},'card-workers':{dataset:{},closest:()=>panels.find(p=>p.dataset.view==='operations')},'app':{hidden:true,append(){},appendChild(){},querySelector(){return null;}}};
+ const nav={document:{getElementById:id=>navNodes[id]||null,createElement:navElement,querySelector:s=>s==='.sidebar nav'?sidebarNav:s==='[data-view-link="ideas"]'?links.find(l=>l.dataset.viewLink==='ideas'):null,querySelectorAll:s=>s==='[data-view]'?panels:links,addEventListener(){}},window:{addEventListener(){}},installCommandOverview(){},location:{hash:'#overview'},$:id=>navNodes[id]||(navNodes[id]=Object.assign(navElement('div'),{id,hidden:false,textContent:'',innerHTML:'',addEventListener(){},append(){},appendChild(){},querySelector(){return null;},querySelectorAll(){return [];}}))};vm.createContext(nav);vm.runInContext(navSource,nav);vm.runInContext('showView("#tasks")',nav);assert.deepEqual(panels.filter(p=>!p.hidden).map(p=>p.dataset.view),['tasks']);assert.equal(links.find(l=>l.dataset.viewLink==='tasks')['aria-current'],'page');vm.runInContext('showView("#card-workers")',nav);assert(!panels.find(p=>p.dataset.view==='operations').hidden);vm.runInContext('showView("#unknown")',nav);assert(!panels[0].hidden);assert(navNodes.app.hidden);
+ const flowLink=links.find(l=>l.dataset.viewLink==='flow');assert(flowLink,'Dynamic flow navigation is tested instead of skipped');assert.equal(flowLink.href,'#flow');assert.equal(flowLink.textContent,'Så funkar Zeus');vm.runInContext('showView("#flow")',nav);assert.deepEqual(panels.filter(p=>!p.hidden).map(p=>p.dataset.view),['flow']);assert.equal(flowLink['aria-current'],'page');assert(navNodes.app.hidden);
  console.log('PASS dynamic flow link is created before ideas and opens only the flow panel without bypassing login');
  console.log('PASS navigation selects one view, supports old links and never bypasses login');
  a=setup();a.ctx.rows=[{name:'<img>Active',enabled:true,run_at:'23:59',run_dom:null,run_dow:null},{name:'Paused',enabled:false,run_at:'00:01'}];a.run('renderNextSchedule(rows,null)');assert(!a.node('overviewNext').innerHTML.includes('<img>'));assert(a.node('overviewNext').innerHTML.includes('Active'));assert(!a.node('overviewNext').innerHTML.includes('Paused'));a.run('renderNextSchedule([],null)');assert(a.node('overviewNext').textContent==='');assert(a.node('overviewNext').innerHTML.includes('Inga kommande'));a.run('renderNextSchedule([],true)');assert(a.node('overviewNext').textContent.includes('kunde inte'));
  console.log('PASS next schedule excludes paused rows, escapes names and distinguishes fetch failure');
 
  const ids=new Set([...html.matchAll(/(?:^|\s)id="([^"]+)"/g)].map(m=>m[1]));for(const [,id]of html.matchAll(/\$\("([^"]+)"\)/g))assert(ids.has(id),'Missing DOM id '+id);
- const allIds=[...html.matchAll(/(?:^|\s)id="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(allIds).size,allIds.length,'Duplicate DOM IDs');
+ const allIds=[...html.matchAll(/(?:^|\s)id="([^"]+)"/g)].map(m=>m[1]).filter(id=>!id.includes('${'));assert.equal(new Set(allIds).size,allIds.length,'Duplicate DOM IDs');
+ // Mallade id:n (setting-${id}) skapas ur två listor som måste vara disjunkta.
+ const extraIds=[...html.slice(html.indexOf('EXTRA_PROJECT_SETTINGS=['),html.indexOf('];',html.indexOf('EXTRA_PROJECT_SETTINGS=['))).matchAll(/\['([a-z0-9_.]+)'/g)].map(m=>m[1]);assert(extraIds.length>0&&extraIds.every(id=>!id.startsWith('arbetsyta.')),'setting-id:n krockar mellan arbetsyta och projekt');
  console.log('PASS static DOM references');
  const recentSource=source.split('// ---------- Compact recent results ----------')[1].split('// ---------- End compact recent results ----------')[0];
- const recent={esc:a.ctx.esc};vm.createContext(recent);vm.runInContext(recentSource,recent);
+ const recent={esc:a.ctx.esc};vm.createContext(recent);vm.runInContext(html.slice(html.indexOf('const UX_IKON='),html.indexOf('function renderNastaAtgarder('))+recentSource,recent);
  const longGoal='[TEXTLÄGE] RESEARCH för projektet "Bolånejämförelse". '+('Lång instruktion. '.repeat(100));
  recent.task={id:kid,goal:longGoal,status:'completed',result:'Research klar <script>bad</script> '+('Detaljer '.repeat(100))};
  const resultHtml=vm.runInContext('renderRecentResults([task])',recent);
- assert(resultHtml.includes('Bolånejämförelse · Research'));assert(resultHtml.includes('Klart'));assert(!resultHtml.includes('<script>'));assert(resultHtml.includes('Visa detaljer'));assert(!resultHtml.includes(' open'));
+ assert(resultHtml.includes('Bolånejämförelse · Research'));assert(resultHtml.includes('Klart'));assert(!resultHtml.includes('<script>'));assert(resultHtml.includes('Tekniska detaljer'));assert(!resultHtml.includes(' open'));
  assert(resultHtml.indexOf('Lång instruktion')>resultHtml.indexOf('<details'));
  assert(vm.runInContext('renderRecentResults([task],new Set([task.id]))',recent).includes(' open'));
  recent.task.status='failed';assert(vm.runInContext('renderRecentResults([task])',recent).includes('Misslyckat'));
  assert(vm.runInContext('renderRecentResults([])',recent).includes('Inga avslutade'));
  assert(vm.runInContext('recentTaskTitle("x".repeat(200))',recent).length<=90);
+ recent.ideaRows=[{titel:'AgentSync',board_uppdrag_id:'b1',rond_uppdrag:[{id:'e1',roll:'expert',status:'completed'}]}];assert.equal(vm.runInContext("taskTitle({id:'b1',goal:'[RÅD-BOARD] x'})",recent),'AgentSync – Styrelsens bedömning');assert.equal(vm.runInContext("taskTitle({id:'e1',rad_roll:'expert',goal:'[RÅD] y'})",recent),'AgentSync – Expertgranskning');assert.equal(vm.runInContext('taskSek(12.5)',recent).replace(/\s/g,' '),'12,50 kr');
  console.log('PASS compact results: short title, Swedish status, escaped full details, preserved expansion and empty state');
  recent.task.status='pending';const taskCard=vm.runInContext('renderTaskCards([task])',recent);assert(taskCard.includes('I kö'));assert(taskCard.includes('Följ arbetet'));const visibleTaskCard=taskCard.replace(/data-goal="[^"]*"/g,'');assert(visibleTaskCard.indexOf('Lång instruktion')>visibleTaskCard.indexOf('<details'));assert(!taskCard.includes('<script>'));assert(vm.runInContext('renderTaskCards([])',recent).includes('Inga uppdrag'));
  assert(html.indexOf('id="goal"')<html.indexOf('id="reviewSkills"'));assert(html.indexOf('id="card-schedules"')>html.indexOf('id="view-operations"'));assert(!source.includes('insert({ goal, workspace_id:'));
@@ -212,7 +218,7 @@ async function main(){
  const costSource=source.split('// ---------- Exact cost ledger ----------')[1].split('// ---------- End exact cost ledger ----------')[0];
  a=setup();vm.runInContext(costSource,a.ctx);a.node('costKind').value='all';a.node('costMode').value='tasks';
  const bounds=a.run('costMonthBounds("2026-10")');assert.equal(bounds.start,'2026-09-30T22:00:00.000Z');assert.equal(bounds.end,'2026-10-31T23:00:00.000Z');
- assert.equal(a.run('String(costUnits("32.4742"))'),'324742');assert.equal(a.run('costMoney(costUnits("0.0035"))'),'0,0035 kr');
+ assert.equal(a.run('String(costUnits("32.4742"))'),'324742');assert.equal(a.run('costMoney(costUnits("0.0035"))'),'0,0035 kr');assert.equal(a.run('costMoney2(costUnits("32.4750"))').replace(/\s/g,' '),'32,48 kr');assert.equal(a.run('costMoney2(costUnits("0.0049"))'),'0,00 kr');
  assert.throws(()=>a.run('costUnits("0.00001")'));assert.throws(()=>a.run('costUnits("not-money")'));
  const routedTask={id:kid,goal:'[TEXTLÄGE] RESEARCH för projektet "Test". Full text',status:'completed',cost_sek:0.01,board_project_id:wid,workspace_id:wid,created_at:'2026-10-12T16:23:12+00:00'};
  const log={id:'l1',task_id:kid,workspace_id:wid,klass:'research',provider:'anthropic',model:'haiku',steg:1,status:'klar',kostnad_sek:'0.0105',created_at:'2026-10-12T16:23:16+00:00'};
@@ -243,5 +249,6 @@ main().catch(e=>{console.error(e);process.exit(1)});
 
 // Zeus v2 owner idea decisions: exact contracts, all three RPCs and draft safety.
 require('./test-ideas.cjs');
+require('./test-statusbild.cjs');
 
 require('./test-outreach.cjs');

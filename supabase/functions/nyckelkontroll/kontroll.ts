@@ -39,6 +39,9 @@ export function kontrollFor(kind: string, key: string, basUrl?: string | null): 
     case "stripe":
       // Försäljningen (083): produktlistan, som den begränsade nyckeln får läsa.
       return { url: "https://api.stripe.com/v1/products?limit=1", headers: bearer };
+    case "glasser":
+      // Marknadsdata (117): saldot kostar inget och kräver en giltig nyckel.
+      return { url: "https://api.glasser.ai/v1/balance", headers: bearer };
     default:
       return null; // gemini_vertex_eu har en egen väg (vertexUtfall); jev och övriga: ingen automatisk kontroll än
   }

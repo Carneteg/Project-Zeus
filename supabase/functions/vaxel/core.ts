@@ -129,7 +129,7 @@ export function actualCostSek(u: Usage, p: Price): number {
   return Math.round(cost * 10000) / 10000;
 }
 
-export type Route = { ordning: number; provider: string; model: string; verktyg?: string[] };
+export type Route = { ordning: number; provider: string; model: string; verktyg?: string[]; topp?: boolean };
 export type Lock = { provider: string; model: string };
 
 /** Gäller toppmodellerna? Vid kritisk uppgift eller efter tröskeln för
@@ -146,6 +146,25 @@ export function planRoutes(routes: Route[], lock: Lock | null, underkannanden: n
   const sorted = [...routes].sort((a, b) => a.ordning - b.ordning);
   if (topp || sorted.length === 0) return sorted;
   return sorted.slice(Math.min(Math.max(underkannanden, 0), sorted.length - 1));
+}
+
+/** 101: upptrappningen. Toppmodellerna först; går ingen av dem att använda
+ *  (inte tillåten, saknar nyckel eller pris, svarar inte, eller budgeten räcker
+ *  inte) fortsätter anropet med klassens egna modeller, ett steg längre ned per
+ *  underkännande, som utan upptrappning. Ett lås gäller ensamt som förut. */
+export function planEscalation(topRoutes: Route[], classRoutes: Route[], lock: Lock | null,
+                               underkannanden: number, topp: boolean): Route[] {
+  if (lock || !topp) return planRoutes(classRoutes, lock, underkannanden, false);
+  const toppar = planRoutes(topRoutes, null, underkannanden, true).map((r) => ({ ...r, topp: true }));
+  const egna = planRoutes(classRoutes, null, underkannanden, false)
+    .filter((r) => !toppar.some((t) => t.provider === r.provider && t.model === r.model));
+  return [...toppar, ...egna];
+}
+
+/** 101: en reservation som budgeten stoppar för en toppmodell prövar nästa,
+ *  billigare modell; för klassens egna modeller är budgetspärren svaret. */
+export function budgetSkip(fel: Fel, route: Route): string | null {
+  return fel === "budget_sparr" && route.topp ? "budgeten räcker inte för toppmodellen" : null;
 }
 
 /** Varför en modell hoppas över (0.8), eller null om den kan anropas.
@@ -181,10 +200,49 @@ export function mapDbError(message: string): Fel {
   return "internt_fel";
 }
 
-/** Ska nästa modell i ordningen prövas? Bara när leverantören inte svarar
- *  eller är överbelastad; ett felaktigt anrop blir inte bättre av en annan modell. */
-export function shouldFallBack(status: number | null): boolean {
-  return status === null || status === 429 || status === 529 || status >= 500;
+/** Ska nästa modell i ordningen prövas? När leverantören inte svarar, är
+ *  överbelastad eller inte kan ta emot anropet (slut på krediter, avvisad
+ *  nyckel, se providerUnavailable). Ett felaktigt anrop blir inte bättre av en
+ *  annan modell. */
+export function shouldFallBack(status: number | null, data?: unknown): boolean {
+  return status === null || status === 429 || status === 529 || status >= 500 || providerUnavailable(status, data) !== null;
+}
+
+export type Otillganglig = "saldo_slut" | "fel_nyckel";
+
+const SALDO = /credit balance|insufficient[_ ]?(quota|credit|funds|balance)|billing|payment required|out of credits|quota exceeded for (billing|account)/i;
+
+/** Säger svaret att leverantören inte kan ta emot anrop alls just nu (Tobias
+ *  2026-10-18: växeln går bara på leverantörer som är tillgängliga)? Slut på
+ *  krediter blir saldo_slut och en avvisad nyckel fel_nyckel, samma status som
+ *  nyckelkontrollen sätter. Annars null. Svarstexten läses bara för att känna
+ *  igen saldofel; den sparas inte. */
+export function providerUnavailable(status: number | null, data?: unknown): Otillganglig | null {
+  if (status === null) return null;
+  if (status === 402) return "saldo_slut";
+  if (status === 401 || status === 403) return "fel_nyckel";
+  if (status === 400 || status === 429) {
+    const e = (data as { error?: { type?: unknown; code?: unknown; message?: unknown; status?: unknown } } | undefined)?.error;
+    const text = [e?.type, e?.code, e?.message, e?.status].filter((x) => typeof x === "string").join(" ");
+    if (SALDO.test(text)) return "saldo_slut";
+  }
+  return null;
+}
+
+export type Nyckelstatus = { id: string; kind: string; status: string | null; senast_kontrollerad: string | null };
+
+/** Hoppa över en leverantör vars senaste nyckel saknar krediter eller
+ *  avvisades, tills vilotiden (vaxel.otillganglig_minuter) har gått. Därefter
+ *  prövas den igen, så att påfyllda krediter tas i bruk utan handpåläggning;
+ *  nyckelkontrollens "Kontrollera igen" släpper den direkt. Okänd status
+ *  räknas som tillgänglig: bara ett känt fel stänger. */
+export function keySkipReason(key: Nyckelstatus | undefined, now: Date, viloMinuter: number): string | null {
+  if (!key || (key.status !== "saldo_slut" && key.status !== "fel_nyckel")) return null;
+  const sedan = key.senast_kontrollerad ? Date.parse(key.senast_kontrollerad) : NaN;
+  if (Number.isFinite(sedan) && now.getTime() - sedan >= viloMinuter * 60_000) return null;
+  return key.status === "saldo_slut"
+    ? `${key.kind} saknar krediter; prövas igen efter ${viloMinuter} min eller vid Kontrollera igen`
+    : `${key.kind} avvisade nyckeln; prövas igen efter ${viloMinuter} min eller vid Kontrollera igen`;
 }
 
 export function errorBody(fel: Fel, meddelande: string, trace_id: string | null = null, anrop_id: string | null = null,

@@ -33,6 +33,10 @@ class GitRepo(unittest.TestCase):
         t = Path(self.tmp.name).resolve()
         self.origin = t / "origin.git"
         git(t, "init", "-q", "--bare", "-b", "main", str(self.origin))
+        # Ingen bakgrunds-gc i origin efter push: den kan skriva i mappen medan testet städar.
+        git(self.origin, "config", "receive.autogc", "false")
+        git(self.origin, "config", "gc.auto", "0")
+        git(self.origin, "config", "maintenance.auto", "false")
         self.repo = t / "project-zeus"
         git(t, "clone", "-q", str(self.origin), str(self.repo))
         git(self.repo, "checkout", "-q", "-B", "main")
@@ -126,7 +130,59 @@ class Delivery(GitRepo):
             self.assertFalse(policy("write_file", {"path": path, "content": "x"})["success"], path)
 
 
+SKIP_TEST = ("import unittest\n\nclass S(unittest.TestCase):\n    @unittest.skip(\"trasig\")\n"
+             "    def test_hoppad(self):\n        self.assertTrue(False)\n")
+
+
+class SkippedTests(GitRepo):
+    """ADR-002: a skipped test is never a delivered one."""
+    def test_an_old_skip_is_reported_but_at_least_one_test_must_run(self):
+        lev = leverans.Leverans(self.repo, TASK)
+        lev.prepare()
+        (lev.dir / "tests" / "test_skip.py").write_text(SKIP_TEST, encoding="utf-8")
+        res = lev.run_tests()
+        self.assertTrue(res["ok"])
+        self.assertEqual((res["antal"], res["hoppade"]), (2, 1))
+        self.assertEqual(res["hoppade_tester"], ["test_skip.S.test_hoppad"])
+        (lev.dir / "tests" / "test_ok.py").unlink()
+        res = lev.run_tests()
+        self.assertFalse(res["ok"])
+        self.assertIn("inget test kördes", res["fel"])
+        lev.cleanup()
+
+    def test_a_build_that_adds_a_skip_is_caught_in_its_diff(self):
+        lev = leverans.Leverans(self.repo, TASK)
+        lev.prepare()
+        (lev.dir / "tests" / "test_skip.py").write_text(SKIP_TEST, encoding="utf-8")
+        (lev.dir / "tests" / "app.spec.ts").write_text("test.fixme('köp', async () => {});\n", encoding="utf-8")
+        sha, _ = lev.commit()
+        hits = lev.nya_hoppningar(sha)
+        self.assertEqual(len(hits), 2)
+        self.assertTrue(any(h.startswith("tests/test_skip.py:4: @unittest.skip") for h in hits), hits)
+        self.assertTrue(any(h.startswith("tests/app.spec.ts:1: test.fixme") for h in hits), hits)
+        lev.cleanup()
+
+    def test_the_worker_turns_a_new_skip_into_red_tests(self):
+        class Lev(FakeLev):
+            def nya_hoppningar(self, sha):
+                return ["tests/test_x.py:3: @unittest.skip('trasig')"]
+        db, lev = RecordingDB(), Lev({"ok": True, "kommando": "x", "antal": 3, "misslyckade": 0, "hoppade": 1})
+        line = worker.leverera_bygge(db, TASK, lev)
+        kv = [a for n, a in db.calls if n == "zeus_leverans_kvittera"][0]
+        self.assertFalse(kv["p_tester"]["ok"])
+        self.assertEqual(kv["p_tester"]["nya_hoppningar"], ["tests/test_x.py:3: @unittest.skip('trasig')"])
+        self.assertIn("tester röda", line)
+
+
 class ParseUnittest(unittest.TestCase):
+    def test_skips_and_expected_failures(self):
+        out = ("test_a (m.K.test_a) ... ok\ntest_b (m.K.test_b) ... skipped 'x'\n"
+               "test_c (m.K.test_c)\nEn docstring ... skipped 'y'\n\nRan 3 tests in 0s\n\n"
+               "OK (skipped=2, expected failures=1)")
+        self.assertEqual(leverans.parse_hoppade(out), (2, 1, 0))
+        self.assertEqual(leverans.parse_skipped(out), ["m.K.test_b", "m.K.test_c"])
+        self.assertEqual(leverans.parse_hoppade("Ran 3 tests\n\nOK"), (0, 0, 0))
+
     def test_failed_test_names(self):
         out = ("FAIL: test_x (test_a.K.test_x)\n----\nERROR: test_y (test_b.L.test_y)\n"
                "FAIL: test_x (test_a.K.test_x)\nRan 9 tests in 1s\n\nFAILED (failures=2, errors=1)")
