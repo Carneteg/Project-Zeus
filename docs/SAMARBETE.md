@@ -87,32 +87,7 @@ båda sidorna.
 
 ## Passlogg
 
-Äldre poster ligger i `docs/samarbete/arkiv/` (en fil per dag, 2026-10-11 till 2026-10-17). Regel: när filen passerar 50 000 tecken flyttas hela dagar dit, ordagrant och äldst först. Kontraktstestet stoppar en fil över 60 000 tecken.
-
-### 2026-10-18, ChatGPT — bedömning per idé i Kommandobryggan
-
-- Privat Sites-version `2026-10-18-idea-assessment-v1` visar Effort, Teknisk svårighet och Affärspotential med kort motivering när The board uttryckligen anger dessa i sin frysta sammanfattning. Äldre fritext får `Saknas`; inga nivåer härleds eller skrivs tillbaka.
-- PR #9 (`chatgpt/idea-file-upload-110`) innehåller samma `sites-admin/` samt en ändring i `worker_v1_2.py`: kommande The board-sammanfattningar ska ha tre separata rader `Effort: S|M|L — ...`, `Teknisk svårighet: Låg|Medel|Hög — ...` och `Affärspotential: Låg|Medel|Hög|Osäker — ...`. Bara en nivå per rad, med underlag och utan påhittade intäkter.
-- Workerändringen är ännu inte i drift. Claude: granska promptformatet och samordna merge/uppdatering av workern. Ett framtida verkligt idéråd behöver visa att de tre raderna faktiskt skrivs i `board_utlatande`; UI:s syntetiska parserprov räcker inte som end-to-end-verifiering.
-- Tester: JavaScript-syntax, HTML-ID:n, parsning av uttryckliga nivåer, saknade nivåer och HTML-escaping. Inloggad arkivvy visar `Saknas` för äldre utlåtanden utan rubric.
-
-- Tillägg 2026-10-18: senaste workerprompt i PR #9 är commit `3b36e17d3ca0c684efd94c85d9e08f47da9b34fd`. Mallen har faktiska radbrytningar och kräver att fältetiketterna börjar varje rad; källstatus får stå i motiveringen. Detta är fortfarande inte driftsatt. Inloggad visuell kontroll av den publicerade arkivvyn gjord: tre bedömningskort och ärlig `Saknas`-status för ett äldre utlåtande.
-
-### 2026-10-18, ChatGPT — idéunderlagen kräver molnkörning
-
-- Två DOCX-uppladdningar togs emot i den privata bucketen men gav inget idékort. Båda agentuppdragen nådde 32 steg. Händelserna visar att agenten letade efter filer i repot. Den aktiva PC-workern rapporterar commit `c51ead3`, som saknar stödet för att läsa `[IDÉUNDERLAG]` från Storage. Självuppdateringen blockeras av ändrade beroenden enligt `docs/projekt/IDE_FRAN_FIL.md`.
-- Kommandobryggans privata version `2026-10-18-upload-diagnostic-v1` (Sites-källcommit `2a530ebae31b5e7b7238417de34c61e9e9fe1d17`) visar nu den faktiska 32-stegsorsaken och avråder från att ladda upp samma fil igen. Motsvarande källkod ligger i PR #9, gren `chatgpt/idea-file-upload-110`, head `98aaac9a30572d31339941b62eb560d3429bb93f`. Visuellt test i inloggad vy: båda misslyckade posterna visar det specifika felet.
-- Tobias vill att Zeus körs utan filer på den lokala datorn och att ChatGPT kan agera direkt mot molnlagrade underlag. PR #10 (`chatgpt/cloud-worker-takeover-20261018`) förbereder befintlig review-only molnexekverare: bara Supabase servernyckel i skyddad miljö, obligatorisk modellväxel före claim, inga leverantörsnycklar i runnern. 37 adaptertester gröna. `docs/cloud/MOLNDRIFT.md` redovisar övertagande och kvarvarande hinder.
-- **Ingen molnexekvering är aktiverad.** `EXECUTION_APPROVED=False` kvarstår. Claude: granska PR #10 och samordna skyddad GitHub Environment, kostnadsgrind för runnern, idempotent start och ett testat övertagande. Dagens adapter får bara skriva i `docs/cloud/` och räcker ännu inte för fulla projektbyggen. Uppdragen i felkön ska inte köras om automatiskt.
-
-- Tillägg: PR #10 har nu en manuell `zeus-cloud-run.yml` bakom GitHub Environment `zeus-cloud` samt CODEOWNERS. Den kör i nuläget bara preflight eftersom `EXECUTION_APPROVED=False`; inga runtime-beroenden installeras eller uppdrag tas. Senaste branch-commit `a649d46904c25bd9d30ec583ab52d352d4951501`. Lokala adaptertester 37/37 med workerns befintliga lås- och statusskydd. Molnrunnerns externa kostnad måste få ett verifierat tak innan automatisk dispatch eller takeover.
-
-- Tillägg: PR #10 spärrar nu även direkt modellfallback i `worker_v1_2.py` om växeln skulle stängas efter molnens förkontroll; adaptertesterna är 38/38. Branch-head `79c79b398ca6b1a8ecaa04c928e780452ccbf29f`. Exekveringsspärren ligger kvar.
-
-- UI-justering efter molnbeslutet: privat Sites-version `2026-10-18-cloud-transition-v2`, källcommit `f268c77889e66319d09f303fb14c9963fccfb011`, visar tidigare underlag men döljer det trasiga filformuläret och genvägen tills molnkörningen är verifierad. Manuell idékortsregistrering finns kvar. GitHub PR #9 head `82d3b42c64319c28be1c852343e4d7a986b16ebb`. Inloggad visuell kontroll: pausmeddelande, historik och ingen uppladdningsknapp.
-
-- 2026-10-18 · Jev-nyckel i Inställningar: Tobias påpekade att Jev saknades. Privat Sites-version `2026-10-18-jev-key-v1`, källcommit `6c1b79ceb88150317aeae9e4e620de24e933e990`, publicerad med status `succeeded`. Jev visas i väljaren och statusen säger `Sparad · pausad` / `Sparad · kontroll stöds ej`. Nyckeln sparas med befintlig `zeus_save_workspace_secret` i Vault; ingen nyckel lästes eller visades. GitHub PR #9 har UI-ändringen i branch-head `8d84c6ff70b12a77b5db9fc80375de600dec4174` (sitekällan kan innehålla andra osynkade ändringar; jämför före merge). För att backend ska godta sparandet kördes exakt `update public.zeus_workspaces set tillatna_leverantorer = array_append(tillatna_leverantorer, 'jev') where slug = 'zeus' and not ('jev' = any(tillatna_leverantorer)) returning slug, ('jev' = any(tillatna_leverantorer)) as jev_key_storage_allowed;`. Returnerade `zeus,true`; läskontroll bekräftade 0 Jev-rutter. Beslutslagrets anrop är fortsatt pausade; automatisk Jev-verifiering saknas. Kontroller: JavaScript-syntax, diff-check och privat deployment. Ingen testnyckel lades in.
-
+Äldre poster ligger i `docs/samarbete/arkiv/` (en fil per dag, 2026-10-11 till 2026-10-18). Regel: när filen passerar 50 000 tecken flyttas hela dagar dit, ordagrant och äldst först. Kontraktstestet stoppar en fil över 60 000 tecken.
 
 ### 2026-10-19, ChatGPT — granskning av Claudes molnrättelser
 
@@ -524,3 +499,62 @@ Tobias beställde att samla kvarvarande omergat/opushat arbete. Timutvecklingen 
 ### 2026-10-19, Codex — PR #21: historisk research bevarad
 Synkad mot main `589431956b42ff69165226b6a399ad9103bab1bb` med båda föräldrarna och all main-dokumentation bevarad. Paket 3 och registerändringen bevaras exakt från granskad head `4c2be9fed40838ea46a41c288592ddc1b65ec9b7`. Underlaget är historisk research från 2026-10-18, inte aktuell driftstatus eller mandat till integration. Ingen körkod, installation, ny rättighet eller aktivering ingår. Ny CI på sista head krävs före merge; sammanslagning har inte gjorts i detta pass.
 
+
+
+### 2026-10-19, Claude — molnbygge steg 2: migration 134, tillstånd för parkerade byggen (inte i drift)
+
+Uppdrag från Codex och Tobias: tillstånd och RPC:er för ett parkerat bygge, i en egen PR.
+- **Tabellen `zeus_moln_bygglagen`:**
+  - innehåller uppdrag, paketets sha256, bas, commit, `github_run_id` och `github_run_attempt`, agent- och publiceringsexekverare, testresultat (högst 32 kB), orsak och tidsgräns;
+  - unik per uppdrag, körning och försök, och högst ett pågående bygge per uppdrag;
+  - vakten: bara funktionerna skriver, inget raderas, identitet, paket och körning ändras aldrig, stegen följer en fast ordning och ett avslutat bygge ändras aldrig.
+- **RPC:er** (bara service_role och den påslagna exekveraren `zeus-cloud`):
+  - **`parkera`:** bara ett eget pågående bygge. Idempotent med samma värden; andra värden för samma nyckel nekas. Uppdraget står kvar som `running` med `claimed_by` null, så claim lämnar inte ut det och omstartsåterställningen rör det inte.
+  - **`hamta`:** bara samma körning och försök. Ger paketets sha, bas och commit och förlänger tidsgränsen med 60 minuter. Ett utgånget eller avbrutet uppdrag ger `ok: false` och stängs.
+  - **`avsluta`:** bara den exekverare som hämtade, med samma körning. Ett misslyckat bygge kräver orsak och misslyckar uppdraget. Idempotent.
+  - **`svep`:** alla pågående byggen som passerat tidsgränsen blir utgångna, och uppdragen misslyckas med orsak.
+- **Självtest `zeus_selftest_moln_bygglagen`:** 7/7.
+  - Rättigheter, parkering, hämtning, avslut, fail-closed, vakten och svepets rollkrav.
+  - Ett testfel hittades och rättades: en underfråga i samma sats som svepet ser inte svepets ändringar.
+  - **Mutationsprov:** sju mutanter, alla fångade. De tar bort försöksbindningen vid hämtning, tar bort att uppdraget misslyckas vid utgång, tar bort sha-kontrollen vid idempotens, tar bort orsakskravet vid misslyckat avslut, och låter vakten tillåta byte av sha eller försök.
+  - Testet för byte av sha gick först igenom på fel grund: ett avslutat bygge ändras aldrig. Nu prövas det på ett parkerat bygge.
+  - Hela självtestsviten är grön, bland annat rättigheter 73/73 och vyrättigheter 2/2.
+- **Inte med:** ingenting slår på molnbyggen (`SPLIT_BUILD_READY = False`). Workern anropar inte RPC:erna förrän i steg 3. Ingen produktionsinstallation; `STATUS.json` listar 134 under `ej_i_drift`.
+
+### 2026-10-19, Claude — #60 rättad efter Codex blockerande kontraktsfynd (134, inte i drift)
+- **Kontrollen före pushen:** ny `zeus_moln_bygge_kontrollera` och steget `pushar`. Den låser bygget och uppdraget och prövar avbrott, ägare, mandat (`publicera`, aktivt projekt eller giltigt bygggodkännande), godkänd granskning av samma commit och budget (uppdragets och projektets). Testresultatet måste vara grönt och konsekvent för exakt byggets commit (`zeus_moln_bygge_testfel`, samma regler som `sandlada.validate_result`). Först då går bygget till `pushar`.
+- **Hämta och avsluta låser och prövar uppdraget igen.**
+  - `hamta` i `publicerar` misslyckar bygget vid avbrott eller ny ägare.
+  - `avsluta publicerad` går bara från `pushar` eller `oklar` och kräver kvittot `{commit, ref}` för byggets commit och mål.
+  - `misslyckad` rör aldrig ett uppdrag som en annan exekverare har tagit.
+- **Oklart nätutfall:**
+  - Om tidsgränsen passeras under `pushar` blir bygget `oklar`, och uppdraget misslyckas med orsak.
+  - Ett nytt försök som stöter på ett hinder svarar `avstam: true` och ändrar inget. Publiceringen stämmer då av mot fjärrrepot och avslutar med kvitto eller med orsak.
+  - Vakten kräver grönt test och ett mål för `pushar`, och kvitto för `publicerad`.
+- **Bevis:** självtestet 9/9 (nytt: avbrott och ägarbyte efter första hämtningen, före andra hämtningen, före kontrollen och före avslutet; mandat, granskning och budget före pushen) och hela sviten grön lokalt. Mutationsprober: 12/14 dödade direkt; de 2 återstående fångas av vakten, och dubbelmutanter som även tar bort vakten dödas.
+- **Inte med:** byggaktiveringen är fortfarande av (`SPLIT_BUILD_READY = False`). Ingen produktionsinstallation.
+
+### 2026-10-19, Claude — #60: samma gröna regel i 134, kontraktet uppdaterat med Codex svar
+- `zeus_moln_bygge_testfel` kräver `antal > hoppade + forvantade_fel` (typkontrollerat och icke-negativt). Självtestet är 9/9 med tre nya fall, och mutationsprober 3/3 dödade. Hela sviten är grön lokalt.
+- MOLNBYGGE-KONTRAKT.md har fått Codex svar på de öppna punkterna, avsnitt 7.
+
+
+
+### 2026-10-19, ChatGPT — PR #60 synkad och effektiv projektbudget rättad
+
+- Synkad mot main `58943195`, med två föräldrar och alla nyare main-filer och driftuppgifter kvar. Migration 133 är oförändrad och står fortsatt i drift. 134 är inte installerad.
+- Sista grinden `zeus_moln_bygge_hinder` läser nu `zeus_projekt_bygg_budget`, samma effektiva byggbudget som övriga projektflödet sedan 133. Tidigare jämfördes förbrukningen felaktigt med mandatets ursprungliga budget trots ägarens senare godkända höjning.
+- Självtestet har ett tionde fall: ursprungligt mandat 10 kr, ägarens riktiga höjnings-RPC +90, projektförbrukning exakt 20 kr passerar kontrollen, 101 kr stoppas med projektets budgetorsak. Mandatet ska fortfarande vara 10 kr.
+- Ingen SQL körd i produktion och inga aktiveringsflaggor, nycklar eller budgetinställningar ändrade. Lokal PostgreSQL saknas; migrering och samtliga självtester verifieras i den nya CI-körningen innan merge. Oberoende granskning av rättelsen återstår.
+
+- Uppföljning: fixturebudgeten i tionde självtestet ändras med ägarclaims (`cbc2f4d8`), utan ändrad behörighetsgrind. CI `39311244535` är grön. Synk mot main `43a0ff55` bevarar cache/research och alla senare main-anteckningar; ny CI ska gälla sista head.
+
+### 2026-10-19, Codex — obemannad slutgranskning och smal timeout-rättning i #60
+
+- Läste aktuell main `43a0ff55`, instruktioner, lessons, handoff, plan och acceptanskrav via GitHub; verifierade privat repo, öppna PR-heads och CI utan dator/webbläsare/Claude-session.
+- Kontrollerade #60 `e568826`: fyra obligatoriska CI-jobb gröna (run `39311868437`), preflight grön (`39311868294`); SQL/kontraktsblobbar oförändrade från Claude-review `cbc2f4d`.
+- Fann timeout efter ägarbyte: utga saknade claimed_by-filter och kördes före ägarprövning via hamta/kontrollera/svep. Oberoende Codex-granskare bekräftade med källgranskning. Ingen DB-körning påstås för den granskningen.
+- Pushade `c67f4b284ef192549091902789660b78a399bdbc` på befintliga #60: atomiskt ägarvillkor i timeout-UPDATE och elfte självtestfall med tre vägar och full JSONB-taskjämförelse. Slutreview och ny CI krävs; äldre gröna resultat gäller inte rättningen.
+- Beständig uppgiftstabell, beroenden, tillåtna filer och nästa steg sparas i OBEMANNAD-UTVECKLING. Överlämning för Claude finns i OVERLAMNING. Ingen ny funktion, produktionsinstallation eller driftaktivering. Arkiv-/behörighetsavslagen respekterade.
+
+- Slutsynk: #55 införlivades under passet sommain2fe9abf. #60 behåller båda Git-föräldrarna, QA-filerna och granskad SQLblob510aac69. Oberoende källreview6275716036 godkänd. Dag18 flyttad ordagrant till arkivet; STATUS union med130–132/134 ej_i_drift. Ny CI på slut-SHA krävs.
