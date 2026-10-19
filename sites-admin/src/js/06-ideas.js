@@ -102,6 +102,7 @@ function ideaCard(row){
  if(row.status==='avslagen')out+='<section class="idea-owner-panel"><h3>Avslagen</h3><p>Du kan återuppta idén eller radera den permanent. Radering tar bort idén, Styrelsens utlåtanden och det uppladdade underlaget; kostnaderna för analysen finns kvar.</p><div class="row idea-action-row"><button data-idea-action="reopen"'+disabled+'>Återuppta</button><button class="idea-danger" data-idea-action="delete"'+disabled+'>Radera permanent</button></div></section>';
  out+='<details class="idea-full-verdicts ux-fordjupning"><summary>Läs hela bedömningen</summary><div class="idea-verdicts"><section><h3>Domaren'+(row.domare_kod?' · rekommendation: '+esc(UX_KOD[row.domare_kod]||row.domare_kod):'')+'</h3><div class="idea-text">'+(row.domare_utlatande?esc(row.domare_utlatande):'Inget utlåtande från Domaren ännu.')+'</div></section><section class="idea-board"><h3>Styrelsen</h3><div class="idea-text">'+(row.board_utlatande?esc(row.board_utlatande):esc(boardMissing))+'</div></section></div></details>';
  out+=ideaSignalHtml(row);
+ if(row.status==='analys'||row.status==='vantar_godkannande')out+='<section class="ux-sektion idea-kostnad" aria-label="Analysens kostnad"><h3>Analysens kostnad</h3><div data-ide-kostnad="'+esc(row.ide_id)+'"><p class="muted">Hämtar kostnaden…</p></div></section>';
  out+='<details class="idea-context ux-fordjupning"><summary>Idékort och källor</summary>'+(row.kalla==='github'?'<p>Repo: '+(ideaSafeUrl(row.kort.github?.repo)?'<a href="'+esc(ideaSafeUrl(row.kort.github.repo))+'" target="_blank" rel="noopener noreferrer">'+esc(row.kort.github.repo)+'</a>':'–')+' · Licens: '+esc(row.kort.github?.licens||'–')+' · Trend: '+esc(row.kort.github?.trend||'–')+'</p>':'')+'<div class="idea-facts">'+[['problem','Problem'],['malgrupp','Målgrupp'],['intaktsmodell','Intäktsmodell'],['efterfragan','Belagd efterfrågan'],['konkurrenter','Konkurrenter'],['kostnad','Kostnad'],['risker','Risker'],['stoppvillkor','Stoppvillkor']].map(([k,l])=>'<div><h4>'+l+'</h4>'+(k==='efterfragan'?demand:esc(row.kort[k]||'–'))+'</div>').join('')+'</div></details></div>';
  return out;
 }
@@ -130,6 +131,7 @@ function renderIdeas(force=false){
  if(contextOpen)$('ideaDetail').querySelector('.idea-context').open=true;
  if(selected?.status==='godkand'&&selected.project_id&&typeof loadSystemkarta==='function')loadSystemkarta(selected.project_id);
  if(selected?.status==='vantar_godkannande'&&typeof loadIdeSystemkarta==='function')loadIdeSystemkarta(selected.ide_id);
+ if((selected?.status==='analys'||selected?.status==='vantar_godkannande')&&typeof loadIdeKostnad==='function')loadIdeKostnad(selected.ide_id);
  if(selected?.status==='godkand'&&selected.project_id&&typeof loadLeveranssteg==='function')loadLeveranssteg(selected.project_id);
 }
 async function loadIdeas(manual=false,force=false){
