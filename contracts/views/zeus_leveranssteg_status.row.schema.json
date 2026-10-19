@@ -1,0 +1,219 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_leveranssteg_status.row.v1.json",
+  "title": "Vy zeus_leveranssteg_status: leveranssteg per projekt (124)",
+  "description": "Bara ägaren (security_invoker och RLS). Ett steg per rad med läge, lägesversion och stegversion (som ägarens beslut ska bära), period, Zeus förslag (efter ägarens första beslut separat i forslag_detaljer och forslag_vantar_pa tills ägaren antar det), instruktion, beroenden (redo när alla har blivit klara minst en gång), periodens projektuppdrag och senaste kvitto.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "steg_id",
+    "project_id",
+    "titel",
+    "lage",
+    "lage_version",
+    "status",
+    "redo",
+    "vantar_pa",
+    "version",
+    "period",
+    "agarbeslutat",
+    "forslag_vantar_pa"
+  ],
+  "properties": {
+    "steg_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "projekt": {
+      "type": "string"
+    },
+    "komponent_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "titel": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 120
+    },
+    "lage": {
+      "enum": [
+        "automatiskt",
+        "manuellt_godkant",
+        "blockerat"
+      ]
+    },
+    "lage_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "status": {
+      "enum": [
+        "oppen",
+        "kvitterad",
+        "klar"
+      ]
+    },
+    "foreslaget_lage": {
+      "enum": [
+        "automatiskt",
+        "manuellt_godkant",
+        "blockerat",
+        null
+      ]
+    },
+    "forslag_motivering": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ansvarig": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "orsak": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "instruktion": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "verifiering": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "senast": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "aterkommande": {
+      "enum": [
+        "engang",
+        "dagligen",
+        "veckovis",
+        "manadsvis",
+        "kvartalsvis"
+      ]
+    },
+    "uppskattad_min": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "konsekvens_blockerad": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "automation_kostnad_sek": {
+      "type": [
+        "number",
+        "string",
+        "null"
+      ]
+    },
+    "troskel_min_manad": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "uppdrag_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "redo": {
+      "type": "boolean"
+    },
+    "vantar_pa": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+    },
+    "senaste_faktisk_min": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "senast_kvitterad": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "senast_verifierad_ok": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "uppdaterad_at": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "period": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "forsta_klar_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "forslag_detaljer": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "forslag_vantar_pa": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+    },
+    "agarbeslutat": {
+      "type": "boolean"
+    },
+    "uppdrag_status": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

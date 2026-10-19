@@ -101,14 +101,15 @@ async function loadWorkers() {
   if(generation!==bootGeneration)return;
   const el = $("workers");
   const active=(data||[]).filter(w=>w.enabled);
-  $("overviewRun").textContent=error?"Status kunde inte hämtas":!(data||[]).length?"Ingen exekverare registrerad":!active.length?"Nödstopp aktiverat":active.some(w=>w.last_seen_at&&(Date.now()-new Date(w.last_seen_at).getTime())<90000)?"Exekverare online":"Exekverare offline";
-  updateCommandOverview();
+  $("overviewRun").textContent=error?"Status kunde inte hämtas":!(data||[]).length?"Ingen köragent registrerad":!active.length?"Nödstopp aktiverat":active.some(w=>w.last_seen_at&&(Date.now()-new Date(w.last_seen_at).getTime())<90000)?"Köragent online":"Köragent offline";
+  updateCommandOverview();if(typeof renderDriftSignaler==="function")renderDriftSignaler();
   if (error) { el.innerHTML = `<span class="muted">Åtkomst nekad eller fel: ${esc(error.message)}</span>`; return; }
-  if (!data.length) { el.innerHTML = `<span class="muted">Inga workers registrerade än.</span>`; return; }
+  if (!data.length) { el.innerHTML = `<span class="muted">Inga köragenter registrerade än.</span>`; return; }
   const cloud = data.find(w => w.name === "zeus-cloud");
   $("cloudState").textContent = !cloud
     ? "Inte aktiverad"
     : `${cloud.enabled ? "Aktiverad" : "Stoppad"} · senaste kontakt ${cloud.last_seen_at ? new Date(cloud.last_seen_at).toLocaleString() : "saknas"} · kod ${cloud.version || "okänd"}. Se workerstatus nedan; heartbeat är inte bevis på ett slutfört uppdrag.`;
+  if(typeof renderBlockers==="function")renderBlockers();
   $("updateState").textContent = data.filter(w => w.name !== "zeus-cloud").some(w => (w.capabilities || []).includes("auto_update")) ? "Automatisk kodkontroll aktiverad. Kontrollerar main var femte minut mellan uppdrag; startar om vid kompatibel uppdatering." : "Väntar på första aktiveringen. Starta om via start-worker.bat en gång efter att arbetet är klart.";
   const updateLog = await sb.from("agent_events").select("event_type,data,created_at").in("event_type", ["code_update_blocked", "code_update_applied"]).order("created_at", {ascending:false}).limit(1);
   const update = updateLog.data?.[0];
@@ -127,14 +128,14 @@ async function loadWorkers() {
         <span class="switch ${w.enabled?"on":"off"}">${w.enabled?"AKTIV":"NÖDSTOPPAD"}</span>
       </div>
       <button data-worker="${w.id}" data-enabled="${w.enabled}" class="${w.enabled?"danger":"primary"}">
-        ${w.enabled ? "Nödstopp (stäng av)" : "Aktivera"}
+        ${w.enabled ? "Nödstopp: stoppa köragenten" : "Starta köragenten igen"}
       </button>
     </div>`;
   }).join("");
   el.querySelectorAll("button[data-worker]").forEach(b => b.onclick = async () => {
     const enable = b.dataset.enabled !== "true";
     const { error } = await sb.from("agent_workers").update({ enabled: enable }).eq("id", b.dataset.worker);
-    toast(error ? ("Fel: " + error.message) : (enable ? "Worker aktiverad." : "Nödstopp aktiverat."));
+    toast(error ? ("Fel: " + error.message) : (enable ? "Köragenten aktiverad." : "Nödstopp aktiverat."));
     loadWorkers();
   });
 }
@@ -167,7 +168,7 @@ async function loadApprovals() {
 // ---- Task templates (quick starts). Each fills the goal box; edit before köa.
 // The safety hard-lines (never send/post/publish/commit without approval) are
 // baked into the wording so a queued task carries them.
-// The board dispatches work to the agent now, so the owner's manual
+// Styrelsen dispatches work to the agent now, so the owner's manual
 // commissioning templates are gone. What is left is the one thing only he
 // can start: a board meeting on a question he brings.
 const TEMPLATES = [];

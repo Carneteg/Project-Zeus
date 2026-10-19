@@ -16,7 +16,7 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning eft
 
 **Budget:** Zeus egen drift har taket **500 kr per månad**. Projektens budgetar för bygge, verktyg, annonser och utskick sätts separat av Tobias och ligger utöver driftstaket. Ingen agent får tilldela eller höja budget.
 
-**Mandat:** efter godkännandet arbetar Zeus utan upprepade frågor inom omfattning, budget och mandat. Nya konton, avtal och domäner skapar Tobias. Ändringar i Zeus egen kod och regler kräver hans klick; produktkod får publiceras inom projektets mandat. Nödstopp, databasspärrar, projektisolering, Vault och SQL-villkoret i uppdraget gäller fortsatt.
+**Mandat:** efter godkännandet arbetar Zeus utan upprepade frågor inom omfattning, budget och mandat. Nya konton, avtal och domäner skapar Tobias. Ändringar i Zeus egen kod och regler kräver hans klick; produktkod får publiceras inom projektets mandat. Nödstopp, databasspärrar, projektisolering, Vault och SQL-villkoret i uppdraget gäller fortsatt. Mergade migrationer som inte tar bort eller skriver över data får installeras utan nytt ja efter torrkörning och kontroller (uppdraget, "Driftsättning av mergade migrationer").
 
 **Privat projekt. Publicera inget härifrån, forka inte publikt, dela aldrig
 nycklar.** Inget innehåll härifrån får hamna i ett publikt repo.
@@ -88,5 +88,8 @@ Skilj alltid mellan kod på `main`, genomförda migrationer, aktiv worker och ve
 - Styrande mål och mandat: `docs/ZEUS-UPPDRAG.md`.
 - Installation av projektbygge, publicering och försäljning: `docs/projekt/INSTALLATION.md`.
 - Projektvyns kontrakt: `docs/specs/PROJEKTVY.md`.
-- Genomförandestatus: `docs/STATUS.md` och `docs/SAMARBETE.md`; kontrollera driften separat.
+- Vad Zeus kan, nivå för nivå (beskrivet, kodat, testat lokalt, i drift, verifierat i drift): [`docs/KAPACITETSREGISTER.md`](docs/KAPACITETSREGISTER.md).
+- Förbättringsprogrammet och dess status: [`docs/build-orders/INDEX.md`](docs/build-orders/INDEX.md).
+- Vilka migrationer som är körda i drift: [`supabase/migrations/STATUS.json`](supabase/migrations/STATUS.json).
+- Samarbete och överlämningar: [`docs/SAMARBETE.md`](docs/SAMARBETE.md) och [`docs/OVERLAMNING.md`](docs/OVERLAMNING.md). Kontrollera driften separat.
 - GitHub-referenser ska bedömas efter bidrag till godkänd leverans och försäljning, kostnad, driftbörda, licens och överlapp med befintlig kod. Nedladdad kod är inte en verifierad integration.

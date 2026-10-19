@@ -31,7 +31,6 @@ export function kontrollFor(kind: string, key: string, basUrl?: string | null): 
     case "gemini_aistudio":
       return { url: "https://generativelanguage.googleapis.com/v1beta/models", headers: { "x-goog-api-key": key } };
     case "jev":
-      // TypeSafes modellista kontrollerar nyckeln utan att skapa ett betalt beslut.
       return { url: "https://api.typesafe.ai/v1/models", headers: bearer };
     case "instantly":
       // Utskick (079): kontolistan kostar inget och kräver en giltig nyckel.
@@ -42,6 +41,9 @@ export function kontrollFor(kind: string, key: string, basUrl?: string | null): 
     case "stripe":
       // Försäljningen (083): produktlistan, som den begränsade nyckeln får läsa.
       return { url: "https://api.stripe.com/v1/products?limit=1", headers: bearer };
+    case "glasser":
+      // Marknadsdata (117): saldot kostar inget och kräver en giltig nyckel.
+      return { url: "https://api.glasser.ai/v1/balance", headers: bearer };
     default:
       return null; // gemini_vertex_eu har en egen väg (vertexUtfall); övriga: ingen automatisk kontroll än
   }
@@ -111,3 +113,4 @@ export function validateRequest(body: unknown): string[] {
   if (b.secret_id != null && !(typeof b.secret_id === "string" && UUID.test(b.secret_id))) e.push("ogiltigt secret_id");
   return e;
 }
+

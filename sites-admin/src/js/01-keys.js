@@ -1,14 +1,14 @@
 // ---------- Keys: write-only Vault adapter ----------
 const RPC_SCHEMAS ={"zeus_routing_satt_forst.args.schema":@contract("rpc/zeus_routing_satt_forst.args.schema.json"),"zeus_bygguppdrag_skapa.response.schema":@contract("rpc/zeus_bygguppdrag_skapa.response.schema.json"),"zeus_bygguppdrag_skapa.args.schema":@contract("rpc/zeus_bygguppdrag_skapa.args.schema.json"),"zeus_routing_satt_forst.response.schema":@contract("rpc/zeus_routing_satt_forst.response.schema.json"),"zeus_save_workspace_secret.response.schema":@contract("rpc/zeus_save_workspace_secret.response.schema.json"),"zeus_save_workspace_secret.args.schema":@contract("rpc/zeus_save_workspace_secret.args.schema.json"),"zeus_installning_angra.args.schema":@contract("rpc/zeus_installning_angra.args.schema.json"),"zeus_key_ui_state.response.schema":@contract("rpc/zeus_key_ui_state.response.schema.json"),"zeus_installning_angra.response.schema":@contract("rpc/zeus_installning_angra.response.schema.json"),"zeus_contract_version.response.schema":@contract("rpc/zeus_contract_version.response.schema.json"),"zeus_felko_atgard.args.schema":@contract("rpc/zeus_felko_atgard.args.schema.json"),"zeus_felko_atgard.response.schema":@contract("rpc/zeus_felko_atgard.response.schema.json"),"zeus_bestallning_skapa.args.schema":@contract("rpc/zeus_bestallning_skapa.args.schema.json"),"zeus_bestallning_skapa.response.schema":@contract("rpc/zeus_bestallning_skapa.response.schema.json"),"zeus_bestallning_andra.args.schema":@contract("rpc/zeus_bestallning_andra.args.schema.json"),"zeus_bestallning_andra.response.schema":@contract("rpc/zeus_bestallning_andra.response.schema.json"),"zeus_bestallning_stoppa.args.schema":@contract("rpc/zeus_bestallning_stoppa.args.schema.json"),"zeus_bestallning_stoppa.response.schema":@contract("rpc/zeus_bestallning_stoppa.response.schema.json"),"zeus_eskalering_svara.args.schema":@contract("rpc/zeus_eskalering_svara.args.schema.json"),"zeus_eskalering_svara.response.schema":@contract("rpc/zeus_eskalering_svara.response.schema.json"),"zeus_bygg_godkann.args.schema":@contract("rpc/zeus_bygg_godkann.args.schema.json"),"zeus_bygg_godkann.response.schema":@contract("rpc/zeus_bygg_godkann.response.schema.json"),"zeus_bygg_aterkalla.args.schema":@contract("rpc/zeus_bygg_aterkalla.args.schema.json"),"zeus_bygg_aterkalla.response.schema":@contract("rpc/zeus_bygg_aterkalla.response.schema.json"),"zeus_bygg_starta.args.schema":@contract("rpc/zeus_bygg_starta.args.schema.json"),"zeus_bygg_starta.response.schema":@contract("rpc/zeus_bygg_starta.response.schema.json"),"zeus_leveransrapport_nu.response.schema":@contract("rpc/zeus_leveransrapport_nu.response.schema.json")};
 const KEY_CHECK_SCHEMAS = {"request":@contract("nyckelkontroll/request.schema.json"),"response":@contract("nyckelkontroll/response.schema.json")};
-const KEY_PROVIDERS ={"anthropic":"Anthropic (Claude)","openai":"OpenAI (GPT)","gemini_aistudio":"Google Gemini (AI Studio)","gemini_vertex_eu":"Google Gemini (Vertex AI, EU)","moonshot":"Moonshot (Kimi K3)","deepinfra":"DeepInfra (Kimi K3)","nebius":"Nebius Token Factory (Kimi K3, EU)","mistral":"Mistral (EU)","jev":"Jev (TypeSafe AI)","composio":"Composio","stripe":"Stripe","github":"GitHub-token","supabase":"Supabase","instantly":"Instantly (utskick)","vercel":"Vercel","other":"Annan hemlighet"};
+const KEY_PROVIDERS ={"anthropic":"Anthropic (Claude)","openai":"OpenAI (GPT)","gemini_aistudio":"Google Gemini (AI Studio)","gemini_vertex_eu":"Google Gemini (Vertex AI, EU)","moonshot":"Moonshot (Kimi K3)","deepinfra":"DeepInfra (Kimi K3)","nebius":"Nebius Token Factory (Kimi K3, EU)","mistral":"Mistral (EU)","jev":"Jev (TypeSafe AI)","composio":"Composio","stripe":"Stripe","github":"GitHub-token","supabase":"Supabase","instantly":"Instantly (utskick)","vercel":"Vercel","glasser":"Glasser (marknadsdata)","other":"Annan hemlighet"};
 const KEY_STATUSES = {working:"Fungerar",invalid:"Fel nyckel",exhausted:"Saldo slut",checking:"Kontrolleras",pending_budget:"Väntar på budget",unknown:"Okänd status"};
 const KEY_MODEL_PROVIDERS=RPC_SCHEMAS['zeus_key_ui_state.response.schema'].properties.providers.items.properties.id.enum;
 KEY_PROVIDERS.vercel='Vercel (publicering)';
 const KEY_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const KEY_SERVICE_PROVIDERS=['github','supabase','vercel','stripe','instantly','composio'];
-const KEY_SERVICE_LABELS={github:'GitHub',supabase:'Supabase',vercel:'Vercel',stripe:'Stripe',instantly:'Instantly',composio:'Composio'};
-const KEY_SERVICE_HINTS={github:'Kod, issues och leveranser till Zeus-repot.',supabase:'Databas, Vault och Edge Functions.',vercel:'Publicering och projektkopplingar.',stripe:'Betalningar och verifierade intäkter.',instantly:'Utskick och svarshantering.',composio:'Externa verktyg när ett uppdrag kräver dem.'};
+const KEY_SERVICE_PROVIDERS=['github','supabase','vercel','stripe','instantly','composio','glasser'];
+const KEY_SERVICE_LABELS={github:'GitHub',supabase:'Supabase',vercel:'Vercel',stripe:'Stripe',instantly:'Instantly',composio:'Composio',glasser:'Glasser'};
+const KEY_SERVICE_HINTS={github:'Kod, issues och leveranser till Zeus-repot.',supabase:'Databas, Vault och Edge Functions.',vercel:'Publicering och projektkopplingar.',stripe:'Betalningar och verifierade intäkter.',instantly:'Utskick och svarshantering.',composio:'Externa verktyg när ett uppdrag kräver dem.',glasser:'Marknadsdata med pris före köp (pilot, 117). Inget köps förrän dygnstaket är satt.'};
 const KEY_UI_STATE_SCHEMA=(()=>{const s=JSON.parse(JSON.stringify(RPC_SCHEMAS['zeus_key_ui_state.response.schema']));const e=s.properties.keys.items.properties.provider.enum;if(!e.includes('vercel'))e.push('vercel');return s;})();
 const KEY_SAVE_SCHEMA=(()=>{const s=JSON.parse(JSON.stringify(RPC_SCHEMAS['zeus_save_workspace_secret.args.schema']));if(!s.properties.p_provider.enum.includes('vercel'))s.properties.p_provider.enum.push('vercel');return s;})();
 let keyReady=false,keyBusy=false,keyChecking=false,keyLoading=false,keyLoadedAt=0,keyGeneration=0,keyState=null;
@@ -33,17 +33,19 @@ function keyMessage(text){$("keyMessage").textContent=text;}
 function keyStatusFor(provider){
   const rows=(keyState?.keys||[]).filter(k=>k.provider===provider);
   if(!rows.length)return {state:'missing',label:'Saknas',detail:'Ingen nyckel eller hemlighet är sparad.'};
-  if(provider==='jev'&&rows.some(k=>k.status==='working'))return {state:'online',label:'Nyckel verifierad',detail:'Åtkomst till TypeSafe verifierad; beslut testas separat.'};
+  if(provider==='jev'&&rows.some(k=>k.status==='working'))return {state:'verified',label:'Nyckel verifierad',detail:'Modellistan är verifierad. Jev är en separat beslutstjänst; detta visar inte att den är aktiv i växeln.'};
   if(rows.some(k=>k.status==='working'))return {state:'online',label:'Online',detail:'Verifierad av Zeus'+(rows.length>1?' · '+rows.length+' kopplingar':'')+'.'};
   const row=rows.find(k=>k.status&&k.status!=='checking')||rows[0];
   const state=row.status==='checking'?'pending':'problem';
   const labels={invalid:'Fel nyckel',exhausted:'Saldo slut',pending_budget:'Väntar på budget',unknown:'Okänd status',checking:'Kontrolleras'};
-  return {state,label:labels[row.status]||'Åtgärd krävs',detail:row.checked_at?'Senast kontrollerad '+new Date(row.checked_at).toLocaleString('sv-SE')+'.':'Kontroll ej bekräftad.'};
+  return {state,id:row.id,status:row.status,label:labels[row.status]||'Åtgärd krävs',detail:row.checked_at?'Senast kontrollerad '+new Date(row.checked_at).toLocaleString('sv-SE')+'.':'Kontroll ej bekräftad.'};
 }
 function keyStatusRow(provider){
   const status=keyStatusFor(provider), label=KEY_PROVIDERS[provider]||KEY_SERVICE_LABELS[provider]||provider;
-  const action=status.state==='online'?'Byt nyckel':status.state==='missing'?'Lägg till':'Ersätt nyckel';
-  return `<div class="key-status-row"><div class="key-status-copy"><strong>${esc(label)}</strong><small>${esc(KEY_SERVICE_HINTS[provider]||'Modellalternativ i växeln.')}</small></div><div class="key-status-actions"><span class="key-status-label ${status.state}">${esc(status.label)}</span>${status.state==='online'?'<small class="muted">'+esc(status.detail)+'</small>':'<button type="button" data-key-add="'+esc(provider)+'">'+action+'</button>'}</div></div>`;
+  // Okänd eller pågående status är inte ett fel på nyckeln: erbjud en kontroll, inte ett byte.
+  const kontroll=status.id&&['unknown','checking','pending_budget'].includes(status.status);
+  const action=['online','verified'].includes(status.state)?'Byt nyckel':status.state==='missing'?'Lägg till':'Ersätt nyckel';
+  return `<div class="key-status-row"><div class="key-status-copy"><strong>${esc(label)}</strong><small>${esc(KEY_SERVICE_HINTS[provider]||'Modellalternativ i växeln.')}</small></div><div class="key-status-actions"><span class="key-status-label ${status.state}">${esc(status.label)}</span>${['online','verified'].includes(status.state)?'<small class="muted">'+esc(status.detail)+'</small>':kontroll?'<button type="button" data-key-check="'+esc(status.id)+'">Kontrollera</button>':'<button type="button" data-key-add="'+esc(provider)+'">'+action+'</button>'}</div></div>`;
 }
 function renderKeyOverview(){
   const overview=$("keyOverview");
@@ -62,7 +64,7 @@ function renderKeyOverview(){
   $("keySummary").innerHTML=`<div class="key-summary-card online"><b>${online}</b><span>Online och verifierade</span></div><div class="key-summary-card missing"><b>${missing}</b><span>Saknar uppgift</span></div><div class="key-summary-card problem"><b>${problem}</b><span>Fel eller okänd status</span></div>`;
   $("keyIntegrationStatus").innerHTML=`<section class="key-status-section"><h4>Kärnkopplingar</h4>${['github','supabase'].map(keyStatusRow).join('')}</section><section class="key-status-section"><h4>Modellalternativ</h4>${KEY_MODEL_PROVIDERS.map(keyStatusRow).join('')}</section><section class="key-status-section"><h4>Övriga tjänster</h4>${KEY_SERVICE_PROVIDERS.filter(p=>!['github','supabase'].includes(p)).map(keyStatusRow).join('')}</section>`;
 }
-$("keyIntegrationStatus").onclick=event=>{const button=event.target.closest?.('[data-key-add]');if(!button||!keyState)return;const provider=button.dataset.keyAdd;$("keyProvider").value=provider;keyProviderChanged();$("keyProvider").scrollIntoView({behavior:'smooth',block:'center'});$("keyLabel").focus();};
+$("keyIntegrationStatus").onclick=event=>{const check=event.target.closest?.('[data-key-check]');if(check){if(!keyBusy&&!keyChecking)checkKeys(check.dataset.keyCheck);return;}const button=event.target.closest?.('[data-key-add]');if(!button||!keyState)return;const provider=button.dataset.keyAdd;$("keyProvider").value=provider;keyProviderChanged();$("keyProvider").scrollIntoView({behavior:'smooth',block:'center'});$("keyLabel").focus();};
 function clearKeyForm(){$("keyValue").value="";$('keyJson').value="";}
 function keyLocked(locked){
   keyReady=!locked;
@@ -82,7 +84,7 @@ function keyProviderChanged(){
   clearKeyForm();
   const vertex=$("keyProvider").value==='gemini_vertex_eu';
   $("keyValue").classList.toggle('hidden',vertex);$("keyJson").classList.toggle('hidden',!vertex);$("keyJsonLabel").classList.toggle('hidden',!vertex);
-  $("keyFormat").textContent=vertex?'Servicekonto: type=service_account, project_id, client_email, private_key och private_key_id. Endast de sista fyra tecknen i private_key_id visas efter sparande. EU-regionen ändras nedan.':$("keyProvider").value==='jev'?'Jev-nyckeln sparas i Vault och verifieras mot TypeSafes modellista. Jev ger fasta beslut, inte textsvar. Värdet töms när du sparar.':'API-nyckel eller annan hemlighet. Värdet töms när du sparar.';
+  $("keyFormat").textContent=vertex?'Servicekonto: type=service_account, project_id, client_email, private_key och private_key_id. Endast de sista fyra tecknen i private_key_id visas efter sparande. EU-regionen ändras nedan.':'API-nyckel eller annan hemlighet. Värdet töms när du sparar. Jev kontrolleras mot TypeSafes modellista; betalda beslut kräver separat aktivering.';
   renderKeyWorkspaces();
 }
 function renderKeyWorkspaces(){
@@ -98,17 +100,18 @@ function renderKeyWorkspaces(){
 function renderKeyState(state){
   keyState=state;
   const previous=$("keyProvider").value;
-  $("keyProvider").innerHTML=Object.entries(KEY_PROVIDERS).filter(([id])=>id!=="jev").map(([id,label])=>{
+  $("keyProvider").innerHTML=Object.entries(KEY_PROVIDERS).map(([id,label])=>{
     const p=state.providers.find(p=>p.id===id);
     const disabled=KEY_MODEL_PROVIDERS.includes(id)&&(!p||!p.active||!state.workspaces.some(w=>w.allowed_providers.includes(id)));
     return `<option value="${id}" ${disabled?'disabled':''}>${esc(p?.name||label)}${disabled?' — inte tillåten':''}</option>`;
   }).join('');
-  const allowed=id=>{const p=state.providers.find(p=>p.id===id);return id!=='jev'&&(!KEY_MODEL_PROVIDERS.includes(id)||!!p&&p.active&&state.workspaces.some(w=>w.allowed_providers.includes(id)));};
+  const allowed=id=>{const p=state.providers.find(p=>p.id===id);return (!KEY_MODEL_PROVIDERS.includes(id)||!!p&&p.active&&state.workspaces.some(w=>w.allowed_providers.includes(id)));};
   $("keyProvider").value=allowed(previous)?previous:Object.keys(KEY_PROVIDERS).find(allowed)||'other';
   if($("keyProvider").value!==previous)keyProviderChanged();
   keyLocked(!state.workspaces.length);renderKeyWorkspaces();
   const names=new Map(state.workspaces.map(w=>[w.id,w.name]));
-  $("keyList").innerHTML=state.keys.length?'<div class="table-scroll"><table><thead><tr><th>Koppling</th><th>Arbetsyta</th><th>Sista fyra</th><th>Status</th><th>Kontroll</th></tr></thead><tbody>'+state.keys.map(k=>`<tr><td>${esc(KEY_PROVIDERS[k.provider])}<br>${esc(k.label)}</td><td>${esc(names.get(k.workspace_id))}</td><td><code>••••${esc(k.last4)}</code></td><td>${esc(KEY_STATUSES[k.status])}${k.rotate_due?'<br>Byt nyckel — serverns rotationsgräns har passerats':''}<br><small>${k.checked_at?esc(new Date(k.checked_at).toLocaleString('sv-SE')):'Ingen kontroll registrerad'}</small></td><td><button type="button" data-key-check="${esc(k.id)}" ${keyBusy||keyChecking?'disabled':''}>Kontrollera igen</button></td></tr>`).join('')+'</tbody></table></div>':'<p class="muted">Inga nycklar sparade i zeus.</p>';
+  const grupper=new Map();for(const k of state.keys){if(!grupper.has(k.provider))grupper.set(k.provider,[]);grupper.get(k.provider).push(k);}
+  $("keyList").innerHTML=state.keys.length?'<div class="ux-kopplingar">'+[...grupper].map(([prov,rows])=>{const dubbletter=rows.length-new Set(rows.map(k=>k.label)).size;return `<article class="ux-koppling"><h4>${esc(KEY_PROVIDERS[prov])}</h4>${dubbletter?'<p class="ux-varning">'+uxIkon('vantar_dig')+' '+(dubbletter+1)+' kopplingar har samma namn. Ingen raderas automatiskt; kontrollera vilken som används.</p>':''}<ul>${rows.map(k=>`<li><div><strong>${esc(k.label)}</strong> <code>••••${esc(k.last4)}</code><br><small class="muted">${esc(names.get(k.workspace_id))} · ${k.checked_at?'kontrollerad '+esc(new Date(k.checked_at).toLocaleString('sv-SE')):'Ingen kontroll registrerad'}</small></div><div class="ux-koppling-status">${uxChip(k.status==='working'?'klar':['invalid','exhausted'].includes(k.status)?'blockerad':k.status==='checking'?'kors':'okand',KEY_STATUSES[k.status])}${k.rotate_due?'<small>Byt nyckel — serverns rotationsgräns har passerats</small>':''}<button type="button" data-key-check="${esc(k.id)}" ${keyBusy||keyChecking?'disabled':''}>Kontrollera igen</button></div></li>`).join('')}</ul></article>`;}).join('')+'</div>':'<p class="muted">Inga nycklar sparade i zeus.</p>';
   $("keyAudit").innerHTML=state.audit.length?'<table><thead><tr><th>Vem</th><th>När</th><th>Händelse</th></tr></thead><tbody>'+state.audit.map(a=>`<tr><td>${esc(a.actor_label)}</td><td>${esc(a.created_at)}</td><td>${esc(a.action_label)}</td></tr>`).join('')+'</tbody></table>':'Inga nyckeländringar registrerade.';
   renderKeyOverview();
 }
@@ -178,5 +181,6 @@ $("keySave").onclick=async()=>{
   finally{secretValue='';args.p_secret_value='';keyBusy=false;if(generation===keyGeneration)keyLocked(!keyReady);}
 };
 // ---------- End write-only Vault adapter ----------
+
 
 

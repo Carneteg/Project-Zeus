@@ -31,5 +31,10 @@ node sites-admin/build.mjs --check  # CI: fel om index.html inte är aktuell
     `test-outreach.cjs`;
   - `node tests/test_dashboard.mjs sites-admin/index.html`;
   - Python-kontraktstesterna i `tests/test_contracts.py`.
+  - användarresan i en riktig webbläsare, `tests/test_resa_ide.py`
+    (Playwright och Chromium, Supabase fejkad i testet): inloggning,
+    uppladdning, analys, godkännande, och avslag som hamnar i Arkiv. I CI
+    körs den med `ZEUS_KRAV_WEBBLASARE=1` så att den aldrig hoppas över.
+    Byts ett id eller en knapp i idéflödet måste testet följa med.
 - **Version:** höj `SITE_BUILD` i `src/js/14-navigation.js` och `version.json`
   tillsammans vid varje publicerad ändring.

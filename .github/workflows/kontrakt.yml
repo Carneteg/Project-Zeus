@@ -39,13 +39,27 @@ jobs:
       - name: Kommandobryggan är byggd från src/ och contracts/
         run: node sites-admin/build.mjs --check
       - name: Kommandobryggans klienttester
-        run: node sites-admin/test-keys.cjs
+        run: |
+          node sites-admin/test-keys.cjs
+          node sites-admin/test-systemkarta.cjs
+          node sites-admin/test-leveranssteg.cjs
+          node sites-admin/test-idekostnad.cjs
+          node sites-admin/test-process.cjs
+          node sites-admin/test-projektforlopp.cjs
       - name: Nyckelkontrollens HTTP-test utan nätverk
         run: node --experimental-strip-types supabase/functions/nyckelkontroll/http-test.mjs
       - name: Portföljvyn i båda adminsidorna
         run: |
           node tests/test_dashboard.mjs sites-admin/index.html
           node tests/test_dashboard.mjs admin/index.html
+      - name: Chromium för användarresan
+        run: |
+          python3 -m pip install --quiet "playwright==1.56.0"
+          python3 -m playwright install --with-deps chromium
+      - name: Användarresa i webbläsare, idé från fil (Supabase fejkad)
+        env:
+          ZEUS_KRAV_WEBBLASARE: "1"
+        run: python3 -m unittest tests.test_resa_ide -v
 
   databas:
     name: Migrationer och självtester (Postgres 16 med Supabase-stubbar)
@@ -96,11 +110,16 @@ jobs:
         run: deno check supabase/functions/publicera/index.ts supabase/functions/stripe/index.ts supabase/functions/stripe-webhook/index.ts
       - name: Deno-tester projekt och försäljning (081/083)
         run: deno test --allow-read supabase/functions/publicera/
-      - name: Typkontroll och tester för Jevs ägarstyrda prov
+      - name: Typkontroll och HTTP-tester för Jevs ägarstyrda prov
         run: |
           deno check supabase/functions/jev-prova/index.ts
-          deno test supabase/functions/jev-prova/trial.test.mjs
+          node --experimental-strip-types --test supabase/functions/jev-prova/trial.test.mjs supabase/functions/jev-prova/http-test.mjs
       - name: Typkontroll besöksräknaren (091)
         run: deno check supabase/functions/besok/index.ts
       - name: Deno-tester besöksräknaren (091)
         run: deno test --allow-read supabase/functions/besok/
+      - name: Typkontroll marknadsdata (117)
+        run: deno check supabase/functions/marknadsdata/index.ts
+      - name: Deno-tester marknadsdata (117)
+        run: deno test --allow-read supabase/functions/marknadsdata/
+

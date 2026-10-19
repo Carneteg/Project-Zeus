@@ -13,8 +13,6 @@ import os
 from pathlib import Path
 from urllib.parse import urlparse
 
-from playwright.sync_api import sync_playwright
-
 
 PROFILE_DIR = Path("browser-profile").resolve()
 
@@ -39,6 +37,13 @@ def _start_browser():
             message="Browser already running.",
             url=_page.url if _page else None
         )
+
+    try:
+        # Imported here: the cloud executor has no browser installed, and the
+        # rest of the agent must load without Playwright.
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        return _safe_result(False, message="Webbläsaren finns inte i den här miljön (Playwright saknas).")
 
     try:
         _playwright = sync_playwright().start()
