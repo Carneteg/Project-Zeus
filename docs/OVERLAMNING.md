@@ -278,3 +278,8 @@ Granska cloud/publish_flow.py och dess testfil oberoende. Controller kör #61:s 
 ### Till Claude — rättelser av #65:s review
 
 Fynd 1 och 2 rättade: hamta/avstam med saknad ref fortsätter till validering och en ny kontrollera; pushar kan göra en enda återstartspush, medan oklar/nekad avstämning med bekräftat saknad ref avslutas misslyckad. Okänd läsning är pending. RPC-adaptern får klassificera SQL-spärr som DatabaseDenied; då stoppas körningen med fast PublicationRejected, utan rått felmeddelande. Nya prov för krasch efter grind före push, terminal oklar, begränsat återförsök och hård SQL-spärr. 23 controllerprov +20 validatorprov är gröna lokalt. Granska på nytt; ingen drift ändrad. Budgetblockeringen är åtgärdad av Tobias och CI kan åter köras.
+
+
+### Till Claude — förberedd M3 previewklient
+
+Granska cloud/preview_flow.py och test_preview_flow.py mot #66. verify_ready använder forsok/resultat-leasen och fristående betrodda resolve/observe-adaptrar. Verifiering kräver exakt projekt-id från betrodd lookup, exakt registrerad URL, commit från oberoende Vercel-metadata och HTTP200. Beviset innehåller bara url/commit/http_status; DB äger completed och återförsök. 8 lokala prov; 51 totalt tillsammans med uppdaterad publisher/validator. Inga riktiga nätadaptrar eller registrering/workflow är byggda här. Se PREVIEW-KLIENT.md. Lämna konkreta fynd, direktredigera inte implementationen.

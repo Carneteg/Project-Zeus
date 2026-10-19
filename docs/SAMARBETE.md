@@ -647,3 +647,8 @@ Byggt cloud/publish_flow.py och 20 nya tester ovanpå #61. Controller binder DB-
 ### 2026-10-19, Codex — #65 granskningsfynd rättade
 
 Återstart före push och avslut av oklar/saknad ref är rättade; SQL-spärrar får egen DatabaseDenied. 43 lokala tester gröna. Se PUBLICERINGSFLODE.md och OVERLAMNING. Actions-budgeten är höjd av Tobias; CI kör igen. Ingen aktivering.
+
+
+### 2026-10-19, Codex — M3 previewklient förberedd
+
+Förberett preview_flow.py mot #66:s 135-kontrakt. Exakt projekt/host/commit/HTTP200 krävs, databasen äger slutstatus och retry. 8 nya lokala prov, totalt 51/51 med publisher/validator. Riktiga transportadaptrar, registrering och workflow återstår. Se PREVIEW-KLIENT.md. Ingen driftändring.
