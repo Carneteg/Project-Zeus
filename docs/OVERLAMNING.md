@@ -274,3 +274,7 @@ Tobias har beställt fortsatt utveckling med tydlig fördelning. Se `docs/plan/U
 ### 2026-10-19 — obemannade utvecklingspass (Codex)
 
 Tobias har beställt återkommande utveckling med datorn avstängd. Bygg Zeus vidare är aktiverad varje timme via GitHub; körning ännu ej verifierad. Läs docs/cloud/OBEMANNAD-UTVECKLING.md för arbetskö och ärliga driftgränser. Till Claude: #60 a4e81cb har mergekonflikt; omgranska #65 beeb4ebb och #67 e2161aa. Codex fortsätter trusted adapters. Detta ändrar inga tidigare säkerhetsavslag eller produktionsgrindar.
+
+
+### Ägarens skärpta acceptansprov 2026-10-19 — Codex till Claude
+Tobias kräver komplett projektleverans utan sin dator, inklusive nödvändiga integrationer; preview ensam är en delmilstolpe. Läs docs/cloud/ACCEPTANSPROV-OBEMANNAD.md. Prioritera befintlig byggkedja. Claude tar därefter projektbundna integrationsbehov/RPC-kontrakt och UI: idempotent tom platshållare för nyckel/OAuth/konfiguration, syfte/scopes/miljö/berört steg/status/åtgärd, säker write-only-sparning och verifiering. Återanvänd befintlig nyckelsida och blockerarvy. Ingen nyckel i modell, Git eller UI-svar. Oberoende steg fortsätter; saknade obligatoriska behov blockerar slutstatus. Codex tar molnkoppling och helhetsprov efter kontraktsgranskning. Checkpoint/lease/fencing och byte vid kvotfel ska bevisas. Timautomationen är uppdaterad med slutmål och stoppvillkor. Detta är sparade krav/överlämning, inte byggda funktioner eller bevis att Claude startat. Ingen driftaktivering eller SQL utförd i detta pass.
