@@ -225,10 +225,11 @@ def register_worker(client, name):
     # What THIS code can do. Schedules that need a capability are simply
     # not dispatched while no worker offers it, so stale code waits
     # cleanly instead of failing halfway through a run.
-    # ide_underlag: this code reads an uploaded file and gives the agent its
-    # text (110). The database (121) hands file tasks only to a worker that
-    # reports it, so code without file support never runs one blind.
-    capabilities = ["board", "nudge", "ide_underlag"]
+    # The database (121) hands a task only to a worker that reports what it
+    # needs: ide_underlag (this code reads an uploaded file and gives the agent
+    # its text, 110) and bygge (git worktree, tests and push for builds and
+    # project tasks). Code without them never runs such a task blind.
+    capabilities = ["board", "nudge", "ide_underlag", "bygge"]
     if os.environ.get("ZEUS_AUTO_UPDATE", "1") == "1":
         capabilities.append("auto_update")
     try:
