@@ -222,6 +222,7 @@ returns void language plpgsql security definer set search_path = public as $$
 declare
   v_task uuid;
   v_steg text;
+  v_worker uuid;
 begin
   perform set_config('zeus.moln_bygge_fn', '1', true);
   update zeus_moln_bygglagen
@@ -231,14 +232,15 @@ begin
                       then 'Tidsgränsen passerades mitt i pushen. Utfallet stäms av mot fjärrrepot.'
                       else 'Tidsgränsen passerades innan bygget var testat och publicerat. Inget publicerades.' end
    where id = p_id and steg in ('parkerad', 'publicerar', 'pushar') and utgar_at <= now()
-  returning task_id, steg into v_task, v_steg;
+  returning task_id, steg, publicerar_worker into v_task, v_steg, v_worker;
   perform set_config('zeus.moln_bygge_fn', '', true);
   if v_task is not null then
     update agent_tasks set status = 'failed', completed_at = now(), claimed_by = null, claimed_at = null,
            error = case when v_steg = 'oklar'
                         then 'Molnbygget: pushen bekräftades inte inom tidsgränsen. Utfallet stäms av mot fjärrrepot.'
                         else 'Molnbygget hann inte testas och publiceras inom tidsgränsen. Inget publicerades.' end
-     where id = v_task and status = 'running';
+     -- Ett gammalt bygges timeout får aldrig skriva över en ny exekverares uppdrag.
+     where id = v_task and status = 'running' and (claimed_by is null or claimed_by = v_worker);
     insert into agent_events (task_id, event_type, data)
     values (v_task, case when v_steg = 'oklar' then 'moln_bygge_oklart' else 'moln_bygge_utgatt' end,
             jsonb_build_object('lage', p_id));
@@ -540,7 +542,7 @@ declare
   agent_claims text := '{"role":"service_role"}';
   h1 text := repeat('a', 64); h2 text := repeat('b', 64);
   b1 text := repeat('1', 40); c1 text := repeat('2', 40); c2 text := repeat('3', 40);
-  m0 text; m1 text; m2 text; m3 text; m4 text; m5 text; m6 text; m7 text; m8 text; m9 text;
+  m0 text; m1 text; m2 text; m3 text; m4 text; m5 text; m6 text; m7 text; m8 text; m9 text; m10 text;
   owner_claims text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
   kort jsonb := jsonb_build_object(
     'problem', 'Frisörer tappar bokningar.', 'malgrupp', 'Svenska frisörsalonger',
@@ -555,6 +557,7 @@ declare
   v_projekt uuid; moln uuid; annan uuid; t1 uuid; t2 uuid; t3 uuid; t4 uuid; t5 uuid; t6 uuid; t_text uuid;
   svar jsonb; l1 uuid; n int;
   test1 jsonb; test2 jsonb; kv1 jsonb;
+  timeout_task uuid; timeout_lage uuid; task_fore jsonb; timeout_steg text;
 
   function_list text[] := array['zeus_moln_bygge_parkera(uuid,uuid,bigint,integer,text,text,text,integer)',
                                 'zeus_moln_bygge_hamta(uuid,uuid,bigint,integer)',
@@ -1012,6 +1015,59 @@ begin
     perform set_config('request.jwt.claims', '', true);
 
 
+    -- 10. Kombinera timeout med ägarbyte i alla tre ingångar. Kör före fall 9
+    -- för att inte låta dess avsiktligt förbrukade budget stoppa push-fixturen.
+    begin
+      for k in 1..3 loop
+        perform set_config('request.jwt.claims', '', true);
+        perform set_config('zeus.projekt_fn', '1', true);
+        insert into agent_tasks (goal, workspace_id, projekt_id, projekt_typ, status, claimed_by)
+        values ('[PROJEKT] selftest 134 timeout ägarbyte ' || k, v_ws, v_projekt, 'bygg', 'running', moln)
+        returning id into timeout_task;
+        perform set_config('zeus.projekt_fn', '', true);
+        perform set_config('request.jwt.claims', agent_claims, true);
+        timeout_lage := (zeus_moln_bygge_parkera(timeout_task, moln, 200 + k, 1, h1, b1, c1) ->> 'id')::uuid;
+        if k >= 2 then
+          perform zeus_moln_bygge_hamta(timeout_task, moln, 200 + k, 1);
+        end if;
+        if k = 3 then
+          svar := zeus_moln_bygge_kontrollera(timeout_task, moln, 200 + k, 1, test1, ref1);
+          if (svar ->> 'ok')::boolean is distinct from true then
+            raise exception 'timeout-fixturen nådde inte pushar: %', svar;
+          end if;
+        end if;
+        perform set_config('request.jwt.claims', '', true);
+        update agent_tasks
+           set claimed_by = annan, claimed_at = now() - interval '5 minutes',
+               result = 'Ny exekverares checkpoint', error = 'Ny exekverares diagnostik'
+         where id = timeout_task;
+        select to_jsonb(t) into task_fore from agent_tasks t where t.id = timeout_task;
+        perform set_config('zeus.moln_bygge_fn', '1', true);
+        update zeus_moln_bygglagen set utgar_at = now() - interval '1 minute' where id = timeout_lage;
+        perform set_config('zeus.moln_bygge_fn', '', true);
+        perform set_config('request.jwt.claims', agent_claims, true);
+        if k = 1 then
+          svar := zeus_moln_bygge_hamta(timeout_task, moln, 200 + k, 1);
+        elsif k = 2 then
+          svar := zeus_moln_bygge_kontrollera(timeout_task, moln, 200 + k, 1, test1, ref1);
+        else
+          n := zeus_moln_bygge_svep();
+          if n < 1 then m10 := coalesce(m10, 'svepet prövade inte timeout-fixturen'); end if;
+        end if;
+        timeout_steg := case when k = 3 then 'oklar' else 'utgangen' end;
+        if (select steg from zeus_moln_bygglagen where id = timeout_lage) is distinct from timeout_steg then
+          m10 := coalesce(m10, 'fel byggläge efter timeout i ingång ' || k);
+        end if;
+        if (select to_jsonb(t) from agent_tasks t where t.id = timeout_task) is distinct from task_fore then
+          m10 := coalesce(m10, 'timeout skrev över den nya exekverarens uppdrag i ingång ' || k);
+        end if;
+      end loop;
+    exception when others then
+      m10 := coalesce(m10, 'oväntat fel i timeout med ägarbyte: ' || sqlerrm);
+    end;
+    perform set_config('request.jwt.claims', '', true);
+    perform set_config('request.jwt.claims', agent_claims, true);
+
     -- 9. 133:s nya ägarbeslut gäller även sista publiceringsgrinden: 10 + 90 = 100.
     -- Den tidigare buggen jämförde med det oföränderliga mandatets 10 kr och stoppade 20 kr.
     begin
@@ -1085,5 +1141,7 @@ begin
   ok := m8 is null; detalj := coalesce(m8, 'ok'); return next;
   test := 'ägarens höjda byggbudget gäller före pushen: mandat 10 + höjning 90 tillåter 20 men stoppar 101';
   ok := m9 is null; detalj := coalesce(m9, 'ok'); return next;
-end $$;
+  test := 'timeout via hamta, kontrollera och svep bevarar hela uppdraget efter byte till annan exekverare';
+  ok := m10 is null; detalj := coalesce(m10, 'ok'); return next;
+end $;
 revoke all on function zeus_selftest_moln_bygglagen() from public, anon, authenticated, service_role;
