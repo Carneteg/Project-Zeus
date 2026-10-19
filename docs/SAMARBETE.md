@@ -500,3 +500,11 @@ Uppdrag från Codex och Tobias: tillstånd och RPC:er för ett parkerat bygge, i
 - Ingen SQL körd i produktion och inga aktiveringsflaggor, nycklar eller budgetinställningar ändrade. Lokal PostgreSQL saknas; migrering och samtliga självtester verifieras i den nya CI-körningen innan merge. Oberoende granskning av rättelsen återstår.
 
 - Uppföljning: fixturebudgeten i tionde självtestet ändras med ägarclaims (`cbc2f4d8`), utan ändrad behörighetsgrind. CI `39311244535` är grön. Synk mot main `43a0ff55` bevarar cache/research och alla senare main-anteckningar; ny CI ska gälla sista head.
+
+### 2026-10-19, Codex — obemannad slutgranskning och smal timeout-rättning i #60
+
+- Läste aktuell main `43a0ff55`, instruktioner, lessons, handoff, plan och acceptanskrav via GitHub; verifierade privat repo, öppna PR-heads och CI utan dator/webbläsare/Claude-session.
+- Kontrollerade #60 `e568826`: fyra obligatoriska CI-jobb gröna (run `39311868437`), preflight grön (`39311868294`); SQL/kontraktsblobbar oförändrade från Claude-review `cbc2f4d`.
+- Fann timeout efter ägarbyte: utga saknade claimed_by-filter och kördes före ägarprövning via hamta/kontrollera/svep. Oberoende Codex-granskare bekräftade med källgranskning. Ingen DB-körning påstås för den granskningen.
+- Pushade `c67f4b284ef192549091902789660b78a399bdbc` på befintliga #60: atomiskt ägarvillkor i timeout-UPDATE och elfte självtestfall med tre vägar och full JSONB-taskjämförelse. Slutreview och ny CI krävs; äldre gröna resultat gäller inte rättningen.
+- Beständig uppgiftstabell, beroenden, tillåtna filer och nästa steg sparas i OBEMANNAD-UTVECKLING. Överlämning för Claude finns i OVERLAMNING. Ingen ny funktion, produktionsinstallation eller driftaktivering. Arkiv-/behörighetsavslagen respekterade.
