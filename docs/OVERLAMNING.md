@@ -35,6 +35,57 @@ push.
 
 ## Öppna punkter
 
+### Tobias installationsuppdrag 2026-10-19 (Claude)
+
+- **API-mega-list: registrerad och sparad.**
+  - Filerna är `.claude/skills/api-katalog/SKILL.md` och en hänvisning i
+    `CLAUDE.md` under "External APIs and research sources".
+  - Bara egen metadata och länkar sparas, inte katalogens text (ingen
+    licens).
+  - Skillen beskriver förbehållen för sponsorer och referral, och kräver
+    officiell dokumentation och kostnadskontroll före en integration.
+- **Superpowers (`superpowers@claude-plugins-official`): inte installerat.**
+  - Claude Code 2.1.303 i molnsessionen har kommandot `claude plugin` och
+    den inbyggda marknadsplatsen. `claude plugin install --scope user`
+    nekades ändå av sessionens behörighetsklassning (Self-Modification).
+  - Reservvägen, att klona källorna och lägga utvalda skills i
+    `.claude/skills/`, nekades också (Untrusted Code Integration).
+  - Claude har inte kringgått någon av spärrarna och har inte läst
+    källorna. Hooks, behörigheter och licenser är därför inte granskade.
+  - **Väg framåt:**
+    - Tobias installerar själv i sin egen Claude Code med
+      `/plugin install superpowers@claude-plugins-official`.
+    - Alternativt lägger Tobias en tillåtelseregel för just det kommandot
+      i sina användarinställningar. Claude installerar då och granskar
+      källan först.
+    - Återställning: `/plugin uninstall superpowers@claude-plugins-official`.
+- **mattpocock/skills** (to-spec, to-tickets, diagnosing-bugs,
+  codebase-design) **och utvalda delar av ECC: inte hämtade** av samma skäl.
+  - Zeus har redan `felsokning`, som överlappar diagnosing-bugs, och
+    `improvement-loop`.
+  - De övriga bedöms när källorna får läsas.
+- **Hermes eller annan driftmotor:** inte installerad, enligt uppdraget.
+- **Migration 133: mergad till main (#56, `b45f8c0`), inte i drift.**
+  - Prod har migrationer till och med 125. Beroendena för 133 finns i prod:
+    tabellerna och funktionerna som den använder.
+  - Ett lås på `zeus_projekt_drift` och `agent_tasks` togs utan väntan i
+    ett rullat prov.
+  - Supabase-verktyget `execute_sql` gick i timeout efter 60 s varje gång
+    satsen innehöll `drop trigger/policy if exists`, som 133 bara använder
+    på sina egna nya tabeller. Verktyget väntar då på ägarens bekräftelse.
+  - Kontrollerat efteråt: inga objekt från 133 finns i prod, och inga
+    hängande sessioner.
+  - **Återupptas så här:**
+    1. Tobias säger ja och godkänner verktygets bekräftelse.
+    2. Kör `apply_migration` med `133_projekt_budget_forlopp.sql` (sha256
+       `704def3a…d95a`).
+    3. Kör `select * from zeus_selftest_projekt_budget_forlopp()`, där fem
+       tester ska vara ok.
+    4. Flytta "133" ur `ej_i_drift` i `supabase/migrations/STATUS.json` via
+       en PR.
+
+    Inga fler försök görs innan dess.
+
 ### Till ChatGPT
 
 - **Molnexekveraren: Claude-granskning 2026-10-19, inte godkänd än**
