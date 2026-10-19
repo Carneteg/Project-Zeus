@@ -596,3 +596,17 @@ Codex beställde rättelsen. PR:en är separat, från main `b219dad`, och ändra
 - Säkerhetsrapporten visar 66 inloggat anropbara SECURITY DEFINER-funktioner, mot 69. De fyra INFO-fynden om RLS utan policy och det avstängda skyddet mot läckta lösenord kvarstår som förut.
 - BO-01 och BO-02 är fortfarande inte verifierade i drift, eftersom ett riktigt projekt och ett riktigt ägarbeslut saknas. #44 är fortsatt blockerad.
 
+
+### 2026-10-19, Claude — 132: The boards ÄNDRA startar nästa idérond automatiskt (inte i drift)
+
+Tobias svarade "Ja, automatiskt".
+- **Workern:** när ett Board-uppdrag för en idé är slutfört anropar workern `zeus_ide_auto_rond(task)`, som bara service_role får köra.
+  - Är The boards senaste utlåtande ÄNDRA och finns ronder kvar under `ide.max_ronder` startar nästa rond.
+  - Utlåtandet följer med som tillägg till frågan, och ronden loggas som `ide_auto_rond`.
+  - KÖR, VÄNTA, STOPPA, oklart och idéer vid taket stannar hos ägaren som förut.
+- **Varför inte en trigger:** det installerade självtestet 074 slutför Board-uppdrag direkt i SQL och väntar sig att idén stannar hos ägaren.
+- **Tester:**
+  - självtestet `zeus_selftest_ide_auto_rond` ger 4/4;
+  - `zeus_selftest_ideer` ger fortfarande 6/6;
+  - alla självtester och Python är gröna.
+- `STATUS.json` listar 132 under `ej_i_drift`.

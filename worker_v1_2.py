@@ -1875,6 +1875,18 @@ def task_klass(goal, standard):
     return standard if standard in VAXEL_KLASSER else "research"
 
 
+def ide_auto_rond(client, task_id):
+    """132: when the board's verdict on an idea is ÄNDRA, the database starts the
+    next round (up to ide.max_ronder) with the verdict as the added question.
+    Any other verdict stays with the owner. A failure here never fails the
+    task; the owner can still choose "mer research"."""
+    try:
+        return client.rpc("zeus_ide_auto_rond", {"p_task": task_id}).execute().data
+    except Exception as e:
+        print(f"[warn] nästa idérond kunde inte startas automatiskt: {e}")
+        return None
+
+
 def make_vaxel_client(client, task, exekverare=None):
     """VaxelClient for this task, or None when exekverare.via_vaxel is off.
     Raises when it is on but cannot be used, so a run never bypasses the
@@ -2922,6 +2934,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                               {"agent": outcome["status"], "ateruppt": bool(resumed)}, nyckel=f"{task_id}:uppdrag:{final_status}",
                               varaktighet_s=int(time.time() - task_start_ts))
             larande_aterkoppling(client)
+        if final_status == "completed" and task.get("rad_roll") == "board":
+            ide_auto_rond(client, task_id)
         log_db_event(
             client, "task_finished",
             {"status": final_status, "agent_status": outcome["status"]},

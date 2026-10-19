@@ -199,3 +199,29 @@ class CouncilBeforeTheBoard(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AutoRond(unittest.TestCase):
+    """132: the board's ÄNDRA starts the next idea round; the worker asks the
+    database after a board task completes and never fails the task on it."""
+
+    def test_the_worker_asks_the_database_and_never_fails_on_it(self):
+        import types
+        from unittest import mock
+        calls = []
+
+        class DB(FakeDB):
+            def rpc(self, name, args):
+                calls.append((name, args))
+                return types.SimpleNamespace(execute=lambda: types.SimpleNamespace(data={"startad": True, "rond": 2}))
+        self.assertEqual(worker.ide_auto_rond(DB(), "b1"), {"startad": True, "rond": 2})
+        self.assertEqual(calls, [("zeus_ide_auto_rond", {"p_task": "b1"})])
+
+        class Broken(FakeDB):
+            def rpc(self, name, args):
+                raise RuntimeError("nere")
+        with mock.patch("builtins.print"):
+            self.assertIsNone(worker.ide_auto_rond(Broken(), "b1"))
+        src = Path(worker.__file__).read_text(encoding="utf-8")
+        self.assertIn('if final_status == "completed" and task.get("rad_roll") == "board":\n'
+                      '            ide_auto_rond(client, task_id)', src)
