@@ -51,13 +51,15 @@ class _PinnedTLS(http.client.HTTPSConnection):
             raise
 
 
-def bounded_get(host, path, headers, maximum):
+def bounded_request(host, path, headers, maximum, *, method='GET', body=None):
     """No redirects, proxies, cookies, decompression or automatic retries."""
     connection = None
     try:
         addresses = public_addresses(host)
         connection = _PinnedTLS(host, addresses[0])
-        connection.request('GET', path, headers={**headers, 'Accept-Encoding': 'identity',
+        if method not in ('GET', 'POST') or (body is not None and (not isinstance(body, bytes) or len(body) > 64000)):
+            raise ValueError()
+        connection.request(method, path, body=body, headers={**headers, 'Accept-Encoding': 'identity',
                                                'Connection': 'close'})
         response = connection.getresponse()
         if response.getheader('Content-Encoding', 'identity') != 'identity':
@@ -82,6 +84,10 @@ def bounded_get(host, path, headers, maximum):
     finally:
         if connection is not None:
             connection.close()
+
+
+def bounded_get(host, path, headers, maximum):
+    return bounded_request(host, path, headers, maximum)
 
 
 class VercelObserver:
