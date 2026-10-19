@@ -68,3 +68,13 @@
 #view-ideas .sk-chip.sk-delvis{background:#fff6e0;color:#7a4f0f}
 #view-ideas .sk-chip.sk-saknas{background:#fdecec;color:#8a1c12}
 #view-ideas .sk-lista{padding-left:18px;line-height:1.5}
+#view-ideas .leveranssteg{margin-top:14px;border-top:1px solid #e5e7eb;padding-top:10px}
+#view-ideas .lev-lista{padding-left:20px;line-height:1.5}
+#view-ideas .lev-lista>li{margin-bottom:10px}
+#view-ideas .lev-knappar button{margin:4px 6px 0 0}
+#view-ideas .lev-forslag{margin:6px 0;padding:6px 10px;border-left:3px solid #b7791f;background:#fffaf0}
+#view-ideas .lev-komplettera form{display:grid;gap:6px;max-width:520px;margin-top:6px}
+#view-ideas .lev-komplettera label{display:grid;gap:2px;font-size:13px}
+#view-ideas .sk-chip.lev-automatiskt{background:#e8f5ec;color:#1e5e3a}
+#view-ideas .sk-chip.lev-manuellt_godkant{background:#fff6e0;color:#7a4f0f}
+#view-ideas .sk-chip.lev-blockerat{background:#fdecec;color:#8a1c12}

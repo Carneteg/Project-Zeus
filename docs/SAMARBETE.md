@@ -529,3 +529,31 @@ Inget i drift har ändrats.
   - säkerhetsrapporten innehåller inga nya typer av fynd. De tre nya ägarfunktionerna syns i den befintliga varningen om SECURITY DEFINER, men de prövar `is_admin()`.
 - `STATUS.json`, INDEX, BO-ZEUS-01/02 och kapacitetsregistret är uppdaterade. Ingen gate har höjts.
 - **123 i drift:** Claude torrkörde 123 i produktion med `apply_migration`. Skriptet avslutades med ett avsiktligt fel, så allt rullades tillbaka och ingen migration registrerades. Resultatet var 4/4 ok. Efter Tobias ja installerades den exakta filen som `systemkarta_123`. Den lagrade SQL-texten har samma sha256 som filen på main, och självtesten ger 4/4, 3/3 och 6/6. Säkerhetsrapporten fick en rad till i samma varning (`zeus_systemkarta_rita_om`, som prövar `is_admin()`).
+
+### 2026-10-19, Claude — BO-ZEUS-01: leveranssteg (124), testat lokalt
+
+Uppdrag från Tobias: datakontraktet för 124 i en separat PR. PR:en innehåller bara kod och tester. Inget installeras i produktion, och inga budgetar eller mandat ändras.
+
+- **Byggt:**
+  - leveranssteg med tre utförandelägen;
+  - beroenden och uppdrag som väntar på steg;
+  - versionerade ägarbeslut som bara ägaren fattar, där manuellt godkänt arbete kräver instruktion;
+  - kvittens som räknas som ägartid, och verifiering;
+  - tidssummor per projekt och portfölj;
+  - automationsförslag över tröskeln;
+  - agentens verktyg `leveranssteg_foresla`;
+  - vyn i Kommandobryggan.
+- **Avvikelser från förslaget** står i [BO-ZEUS-01](build-orders/BO-ZEUS-01.md). Den största är att besluten loggas i lägeshistoriken i stället för i mandatreglernas beslutslogg.
+- **Tester:**
+  - självtestet ger 6/6, och mutationsprov visar att det fallerar när en spärr tas bort;
+  - klienttestet och en ny webbläsarresa är gröna;
+  - alla Python-tester är gröna.
+- **Kvar:** BO-02:s riktiga ägarbeslutsprov i produktion. Tobias har sett att fyra idéer visas som blockerade och att knapparna finns, men har inte fattat något beslut.
+- **Rättat efter Codex-granskningen (samma PR, inte i drift):**
+  - återkommande steg får nästa period genom ett idempotent flöde, och kvitton per period står kvar;
+  - faktisk tid räknas oavsett vilket läge steget har i dag;
+  - agentens förslag efter ägarens beslut är separata tills ägaren antar dem, och besluten kräver stegets aktuella version;
+  - automatiska steg kopplas av ägaren eller workern, bara till projektuppdrag i samma projekt, och verifieras när uppdraget är slutfört.
+  
+  Självtestet ger 8/8. Mutationsprov för varje rättelse fångas, och 9 webbläsarresor är gröna.
+

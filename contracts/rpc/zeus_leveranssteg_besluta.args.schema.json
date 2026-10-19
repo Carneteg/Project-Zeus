@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_leveranssteg_besluta.args.v1.json",
+  "title": "RPC zeus_leveranssteg_besluta(): ägarens beslut om ett stegs utförandeläge (124)",
+  "description": "Bara ägaren. Byter läge, antar Zeus senaste förslag (p_anta_forslag) eller kompletterar underlaget (p_detaljer). Varje beslut är en ny lägesversion och kräver stegets aktuella version (p_version = version); ett förslag som kom efter att ägaren läste steget gör beslutet ogiltigt. manuellt_godkant kräver ansvarig, instruktion, uppskattad tid och verifieringsmetod. Beslutet sparas i lägeshistoriken; inget raderas.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_steg",
+    "p_lage",
+    "p_motivering",
+    "p_version"
+  ],
+  "properties": {
+    "p_steg": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_lage": {
+      "enum": [
+        "automatiskt",
+        "manuellt_godkant",
+        "blockerat"
+      ]
+    },
+    "p_motivering": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 1000
+    },
+    "p_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "p_detaljer": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Fält som sätts eller ändras i samma beslut. Tomma värden lämnar fältet orört.",
+      "properties": {
+        "ansvarig": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "orsak": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "instruktion": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300
+          }
+        },
+        "verifiering": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "senast": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "aterkommande": {
+          "enum": [
+            "engang",
+            "dagligen",
+            "veckovis",
+            "manadsvis",
+            "kvartalsvis"
+          ]
+        },
+        "uppskattad_min": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1440
+        },
+        "konsekvens_blockerad": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "automation_kostnad_sek": {
+          "type": "number",
+          "minimum": 0
+        },
+        "troskel_min_manad": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        }
+      }
+    },
+    "p_anta_forslag": {
+      "type": "boolean"
+    }
+  }
+}

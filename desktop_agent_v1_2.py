@@ -579,6 +579,52 @@ TOOLS = [
     },
     {
         "type": "function",
+        "name": "leveranssteg_foresla",
+        "description":
+            "Only in a [SYSTEMKARTA] task, after systemkarta_spara (migration 124): "
+            "propose one delivery step of this project per call, in the order they "
+            "must happen. lage is your proposal: automatiskt (Zeus does it within "
+            "budget and mandate), manuellt_godkant (a person should do it; give "
+            "ansvarig, instruktion as short steps, uppskattad_min, aterkommande and "
+            "verifiering in detaljer) or blockerat (no way yet; say konsekvens_blockerad). "
+            "Every step stays blocked until Tobias decides; you never change a step's "
+            "mode. Put the id a call returns in vantar_pa of the steps that depend on it. "
+            "To propose a change to an existing step, pass its steg_id; once Tobias has "
+            "decided a step, your change is kept apart until he accepts it. "
+            "If the database refuses, fix what it names and propose again.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "titel": {"type": "string", "minLength": 3, "maxLength": 120},
+                "lage": {"enum": ["automatiskt", "manuellt_godkant", "blockerat"]},
+                "motivering": {"type": "string", "minLength": 10, "maxLength": 500},
+                "komponent": {"type": "string", "pattern": "^[a-z0-9_-]{1,40}$"},
+                "steg_id": {"type": "string"},
+                "vantar_pa": {"type": "array", "maxItems": 20, "items": {"type": "string"}},
+                "detaljer": {
+                    "type": "object",
+                    "properties": {
+                        "ansvarig": {"type": "string", "maxLength": 80},
+                        "orsak": {"type": "string", "maxLength": 500},
+                        "instruktion": {"type": "array", "maxItems": 20,
+                                        "items": {"type": "string", "minLength": 3, "maxLength": 300}},
+                        "verifiering": {"type": "string", "maxLength": 300},
+                        "senast": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+                        "aterkommande": {"enum": ["engang", "dagligen", "veckovis", "manadsvis", "kvartalsvis"]},
+                        "uppskattad_min": {"type": "integer", "minimum": 1, "maximum": 1440},
+                        "konsekvens_blockerad": {"type": "string", "maxLength": 300},
+                        "automation_kostnad_sek": {"type": "number", "minimum": 0},
+                        "troskel_min_manad": {"type": "integer", "minimum": 1, "maximum": 10000}
+                    },
+                    "additionalProperties": False
+                }
+            },
+            "required": ["titel", "lage", "motivering"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
         "name": "utskick_lage",
         "description":
             "Daily outreach task only (migrations 077 and 079): forslag lists "
@@ -1206,7 +1252,7 @@ def execute_tool(name, args, approval_handler):
     if name == "note":
         return _record_note((args or {}).get("text"))
 
-    if name.startswith("board_") or name in ("idea_submit", "idea_incomplete", "systemkarta_spara") or name.startswith(("utskick_", "projekt_")):
+    if name.startswith("board_") or name in ("idea_submit", "idea_incomplete", "systemkarta_spara", "leveranssteg_foresla") or name.startswith(("utskick_", "projekt_")):
         op = BOARD_OPS.get(name)
         if not op:
             return {
