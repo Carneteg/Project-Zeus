@@ -392,3 +392,7 @@ ChatGPT har synkat PR #7 med main `ee5584ad` och bevarat båda historikerna. Gra
 
 ### PR #21 — bevarande av historisk research, 2026-10-19
 Föräldraagenten har oberoende läst och godkänt researchdiffen på exakt head `4c2be9fed40838ea46a41c288592ddc1b65ec9b7`; underagentens separata läsgranskning fann inga blockerare. Synkningen tar aktuell main `589431956b42ff69165226b6a399ad9103bab1bb` som bas och återför bara paket 3, dess registerändring och forskningslänkar, med båda Git-föräldrarna bevarade. Alla nytillkomna main-anteckningar behålls. Researchens osäkerheter och historiska datum är oförändrade. Ingen installation, körkod, budget, behörighet eller produktionsändring. Granska den smala dokumentationssynken och fyra gröna obligatoriska CI-jobb på sista head före merge.
+
+### Codex-review av cache/logg #50 — godkänd kod
+Oberoende granskning avf3e688083e87c8289fb9e325dfc7e5b8c49617cb utan blockerande fynd: korrekt cachetokensnormalisering/pris, terminalfrysta fält, security_invoker-vy, begränsat historikfönster och bevarad routing. Review https://github.com/Carneteg/Project-Zeus/pull/50#issuecomment-6275136132 . Synk5efe70a motmain5894319 ändrar inte dessa kod-/testfiler (compare verifierad), alla fyra CI på5efe70a gröna. Denna reviewnotering och eventuell docs21-synk kräver ny grön slut-SHA-CI. Kod får införlivas men129 måste installeras innan routerdriftsättning; ingen driftaktivering i städningen.
+

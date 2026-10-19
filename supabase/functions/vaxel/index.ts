@@ -22,7 +22,7 @@
 //      modell; de två sista sätter nyckelns status (zeus_edge_report_check)
 //   8. loggraden avslutas med verkliga tokens och kostnad
 import {
-  actualCostSek, budgetSkip, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock,
+  actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock,
   keySkipReason, mapDbError, type Nyckelstatus, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
   settingInt, shouldFallBack, skipReason,
   type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
@@ -265,6 +265,7 @@ Deno.serve(async (req: Request) => {
           status: "klar", kostnad_sek: cost, latency_ms: Date.now() - started,
           tokens_in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
           tokens_out: usage.output_tokens ?? 0,
+          ...cacheFields(usage),
         });
         return json(200, responseBody({
           anrop_id: anropId, req: r, provider: route.provider, model: route.model, steg, topp: route.topp === true,
