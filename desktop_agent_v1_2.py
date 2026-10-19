@@ -769,6 +769,32 @@ TOOLS = [
     },
     {
         "type": "function",
+        "name": "projekt_steg_lista",
+        "description":
+            "Project task only (migration 130): the project's delivery steps "
+            "(id, title, mode, status, period, ready, linked task), metadata "
+            "only. Read it after projekt_lage to find the automatic step this "
+            "task carries out.",
+        "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": False}
+    },
+    {
+        "type": "function",
+        "name": "projekt_steg_koppla",
+        "description":
+            "Project task only (migration 130): link this task to the one "
+            "automatic delivery step it carries out. The database accepts only "
+            "automatic steps in this task's project, one task per period. The "
+            "step becomes done when this task is completed; manual and blocked "
+            "steps are Tobias' and are never linked.",
+        "parameters": {
+            "type": "object",
+            "properties": {"steg_id": {"type": "string"}},
+            "required": ["steg_id"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
         "name": "projekt_klar",
         "description":
             "Build task only: mark the product as finished and sellable when "

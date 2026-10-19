@@ -151,6 +151,18 @@ Selftestets utfall i produktion, en skärmbild av projektvyn med andelarna, samt
     - självtesten ger invoker 6/6, leveranssteg 8/8, rättigheter 72/72, vyrättigheter 2/2, systemkarta 4/4 och uppdragsberoenden 4/4;
     - inga testrader finns kvar.
   - Säkerhetsrapporten visar 66 inloggat anropbara SECURITY DEFINER-funktioner, mot 69 före 125, och ingen av de tre finns med. Två befintliga fynd kvarstår oförändrade: fyra tabeller med RLS men utan policy (INFO) och avstängt skydd mot läckta lösenord.
+- **Implementerat och testat lokalt (130, inte i drift):** workern kopplar och verifierar automatiska steg genom samma kontrollerade verifiering som ägaren använder.
+  - Agenten har två nya verktyg i projektuppdrag. `projekt_steg_lista` läser projektets steg via `zeus_leveranssteg_for_uppdrag`, bara metadata. `projekt_steg_koppla` kopplar uppdraget via `zeus_leveranssteg_koppla_uppdrag`, som nu sparar ägarens lägesversion i kopplingen.
+  - När ett projektuppdrag slutförs, och var femte minut, anropar workern `zeus_leveranssteg_verifiera_vantande`. Den låter varje kopplat steg gå genom `zeus_leveranssteg_verifiera`, och det finns ingen annan väg som sätter ett automatiskt steg klart.
+  - `verifiera` har fått två spärrar för automatiska steg, och de gäller både ägaren och workern. Stegen det väntar på ska vara klara, och kopplingen ska vara gjord under ägarens aktuella beslut.
+  - Varje försök sparas i `zeus_leveranssteg_verifieringar` med antal försök, senaste fel och nästa försök (1, 2, 4 … högst 60 minuter). Ett steg som väntar på ett annat, eller ett tillfälligt fel, blir därför klart senare i stället för att fastna.
+  - Uppdrag med `vantar_pa_steg` blir hämtbara när steget har verifierats.
+  - Självtestet `zeus_selftest_leveranssteg_auto` ger 7/7 och prövar:
+    - väntande föregångare;
+    - ägarbeslut som ändrats efter kopplingen;
+    - läge och period som bytts under körningen;
+    - avblockering av väntande uppdrag;
+    - idempotens och återförsök.
 - **Verifierat i drift:** inget. Ett riktigt projekt där steg föreslås, beslutas, kvitteras och verifieras i Kommandobryggan saknas fortfarande. Koppling av uppdrag görs av ägaren tills workern kan göra det.
 - **Blockerare:** prov med ett riktigt projekt.
 - **Nästa ägarbeslut:** göra provet med det första riktiga projektet.

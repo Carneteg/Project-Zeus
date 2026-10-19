@@ -106,6 +106,7 @@ from safety_v2 import get_write_allowlist
 
 POLL_MIN_SECONDS = 3.0
 POLL_MAX_SECONDS = 5.0
+LEVERANSSTEG_SVEP_SECONDS = 300  # 130: idle sweep of automatic delivery steps waiting on verification
 DISABLED_IDLE_SECONDS = 10.0
 NETWORK_RETRY_SECONDS = 30.0
 HEARTBEAT_SECONDS = 30.0
@@ -367,7 +368,9 @@ PROJEKT_RAD = ("\n\nSkriv bara i projektets mapp (se projekt_lage) med write_fil
                "inloggningar. Lägg till en 404.html som länkar till startsidan. "
                "Workern kontrollerar, publicerar och pushar när du är klar. "
                "Följ agarens_scope i projekt_lage: bygg inte det som står under utanfor_scope, "
-               "och följ ägarens instruktion om den finns.")
+               "och följ ägarens instruktion om den finns. "
+               "Läs projektets leveranssteg med projekt_steg_lista och koppla uppdraget med "
+               "projekt_steg_koppla till det automatiska steg det utför, om ett sådant finns.")
 
 
 KOMPONENT_RAD = ("\n\nKOMPONENTBEVAKNING (097). Projektets stack: statisk HTML, CSS och JS utan byggsteg, "
@@ -1575,6 +1578,19 @@ def visuell_steg(steg, lev, sha):
     return res
 
 
+def leveranssteg_verifiera_vantande(client, task_id=None):
+    """130: completed project tasks verify their linked automatic delivery steps
+    through the database's own check (zeus_leveranssteg_verifiera). With a task
+    id right after it completes; without one on the idle sweep, which retries
+    whatever was refused or failed. Every attempt is stored in the database, so
+    a failure here is retried later and never fails the task."""
+    try:
+        return client.rpc("zeus_leveranssteg_verifiera_vantande", {"p_task": task_id}).execute().data
+    except Exception as e:
+        print(f"[warn] leveransstegen kunde inte verifieras nu, försöker igen senare: {e}")
+        return None
+
+
 def make_projekt_ops(client, task_id, lev=None):
     """Verktyg för ett projektuppdrag (081/083/097). Databasen och Edge
     Functions prövar mandat och budget igen."""
@@ -1584,6 +1600,25 @@ def make_projekt_ops(client, task_id, lev=None):
                     "message": "Projektets läge."}
         except Exception as e:
             return {"success": False, "message": f"Läget gick inte att läsa: {e}"}
+
+    def projekt_steg_lista(args):
+        # 130: the project's delivery steps (metadata only), so the agent can link this task.
+        try:
+            steg = client.rpc("zeus_leveranssteg_for_uppdrag", {"p_task": task_id}).execute().data or []
+        except Exception as e:
+            return {"success": False, "message": f"Stegen gick inte att läsa: {e}"}
+        return {"success": True, "steg": steg,
+                "message": ("Koppla uppdraget med projekt_steg_koppla till det automatiska steg det utför. "
+                            "Manuella och blockerade steg kopplas inte; de sköts av Tobias.")}
+
+    def projekt_steg_koppla(args):
+        try:
+            data = client.rpc("zeus_leveranssteg_koppla_uppdrag",
+                              {"p_steg": args.get("steg_id"), "p_task": task_id}).execute().data or {}
+        except Exception as e:
+            return {"success": False, "message": f"Kopplingen nekades: {e}"}
+        return {"success": True, **data,
+                "message": "Uppdraget är kopplat. Steget blir klart när uppdraget är slutfört."}
 
     def projekt_klar(args):
         try:
@@ -1678,6 +1713,8 @@ def make_projekt_ops(client, task_id, lev=None):
         return {"success": True, "message": "Blockeraren är sparad."}
 
     return {"projekt_lage": projekt_lage,
+            "projekt_steg_lista": projekt_steg_lista,
+            "projekt_steg_koppla": projekt_steg_koppla,
             "projekt_komponent_foreslag": projekt_komponent_foreslag,
             "projekt_komponent_hamta": idempotent(client, task_id, "projekt_komponent_hamta", projekt_komponent_hamta),
             "projekt_komponent_blockera": idempotent(client, task_id, "projekt_komponent_blockera", projekt_komponent_blockera),
@@ -2949,6 +2986,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                               {"agent": outcome["status"], "ateruppt": bool(resumed)}, nyckel=f"{task_id}:uppdrag:{final_status}",
                               varaktighet_s=int(time.time() - task_start_ts))
             larande_aterkoppling(client)
+        if final_status == "completed" and task.get("projekt_id") and not task.get("rad_id"):
+            leveranssteg_verifiera_vantande(client, task_id)
         if final_status == "completed" and task.get("rad_roll") == "board":
             ide_auto_rond(client, task_id)
         log_db_event(
@@ -3389,6 +3428,7 @@ def main():
     drift_rapport(client, worker_id)
 
     was_disabled = False
+    senaste_stegsvep = 0.0  # 130: automatiska leveranssteg som väntar på verifiering
 
     try:
         while True:
@@ -3428,6 +3468,9 @@ def main():
 
             handle_drift_commands(client, worker_id)
             check_code_update(client, worker_id)
+            if time.time() - senaste_stegsvep >= LEVERANSSTEG_SVEP_SECONDS:
+                senaste_stegsvep = time.time()
+                leveranssteg_verifiera_vantande(client)
             try:
                 task = claim_next_task(client, worker_id)
             except Exception as e:

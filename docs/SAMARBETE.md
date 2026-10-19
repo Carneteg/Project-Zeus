@@ -244,6 +244,27 @@ Codex beställde rättelsen. PR:en är separat, från main `b219dad`, och ändra
 - Säkerhetsrapporten visar 66 inloggat anropbara SECURITY DEFINER-funktioner, mot 69. De fyra INFO-fynden om RLS utan policy och det avstängda skyddet mot läckta lösenord kvarstår som förut.
 - BO-01 och BO-02 är fortfarande inte verifierade i drift, eftersom ett riktigt projekt och ett riktigt ägarbeslut saknas. #44 är fortsatt blockerad.
 
+### 2026-10-19, Claude — 130: workern kopplar och verifierar automatiska leveranssteg (inte i drift)
+
+Ägaren sa "gör det" till BO-01:s nästa steg. Codex granskade den första versionen och hittade blockerande risker. Den gamla funktionen `zeus_leveranssteg_uppdrag_klart` satte status direkt och gick förbi `verifiera`, så den har tagits bort.
+- **En enda verifieringsväg:**
+  - `zeus_leveranssteg_verifiera_vantande(task)` är bara för service_role. Den låter varje slutfört, kopplat automatiskt steg i aktuell period gå genom `zeus_leveranssteg_verifiera`.
+  - `verifiera` har fått två spärrar för automatiska steg som gäller ägaren och workern lika. Föregångarna ska vara klara, och kopplingens lägesversion ska vara ägarens aktuella.
+- **Kopplingen:** `koppla_uppdrag` sparar `lage_version`. En koppling från ett äldre beslut får ersättas av ett nytt uppdrag, men samma uppdrag får inte kopplas om.
+- **Återförsök:** `zeus_leveranssteg_verifieringar` sparar antal försök, senaste fel och nästa försök (1, 2, 4 … högst 60 minuter).
+  - Workern anropar direkt efter `completed` och sedan var femte minut före varje hämtning av ett nytt uppdrag. Ett fel i workern förlorar därför ingenting.
+  - Ett nytt fel loggas en gång i `agent_events`.
+- **Självtest 7/7:**
+  - koppling bara till automatiska steg;
+  - inget blir klart utan verifiering;
+  - en väntande föregångare ger ett sparat återförsök, och steget blir klart när föregångaren är klar;
+  - verifieringen sker en gång och avblockerar `vantar_pa_steg`;
+  - ett läge som ändrats till manuellt och en ny period verifieras inte med det gamla uppdraget;
+  - ett inaktuellt ägarbeslut nekas för både workern och ägaren;
+  - rättigheterna.
+- **Mutationsprov:** se PR #51.
+- **Övriga tester:** alla självtester är gröna, bland annat 124 8/8 och 125 6/6.
+- `STATUS.json` listar 130 under `ej_i_drift`. Ingen produktionsinstallation har gjorts.
 ### 2026-10-19, Claude — BO-ZEUS-02 punkt 4: tak per idé och rond (128, inte i drift)
 
 ### 2026-10-19, Claude — 132: The boards ÄNDRA startar nästa idérond automatiskt (inte i drift)
