@@ -1025,7 +1025,10 @@ begin
       end if;
       -- Lägg till äldre uppdragskostnad utan växelrad, så den verkliga projektförbrukningen blir exakt 20.
       update agent_tasks set cost_sek = 20 - zeus_projekt_forbrukat(v_projekt) where id = tt[11];
+      -- Uppdragets budget ändras bara av ägaren, även när självtestet förbereder ett lagligt bygge.
+      perform set_config('request.jwt.claims', owner_claims, true);
       update agent_tasks set budget_sek = 200 where id in (tt[11], tt[12]);
+      perform set_config('request.jwt.claims', '', true);
       if zeus_projekt_forbrukat(v_projekt) is distinct from 20::numeric then
         m9 := coalesce(m9, 'testets projektförbrukning blev inte exakt 20');
       end if;
