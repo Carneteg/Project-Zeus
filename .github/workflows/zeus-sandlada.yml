@@ -1,0 +1,30 @@
+name: Zeus sandlåda (isolerad testmotor, steg 1)
+# Proves cloud/sandlada.py with real Docker: generated tests get no secrets,
+# no network, a read-only tree and an unprivileged user. This workflow has
+# no secrets, no environment and no token permissions at all.
+on:
+  pull_request:
+    paths:
+      - 'cloud/sandlada*.py'
+      - 'cloud/test_sandlada.py'
+      - 'leverans.py'
+      - '.github/workflows/zeus-sandlada.yml'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  prov:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Unit tests without Docker
+        run: python -m unittest cloud.test_sandlada -v
+      - name: Pull the pinned image
+        run: docker pull "$(python -c 'import sys; sys.path.insert(0, "cloud"); import sandlada; print(sandlada.IMAGE)')"
+      - name: Isolation proof with real Docker
+        run: python cloud/sandlada_prov.py

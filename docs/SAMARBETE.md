@@ -625,3 +625,25 @@ Codex underkände förslaget för molnflödet, och Claude instämmer. Genererad 
   - `publicera`: kör aldrig kod, kontrollerar paketets sha256 mot databasen, validerar sökvägar och filtyper, kortlivad skrivtoken bara här.
   - Designen redovisar dagens skydd per uppdragstyp och steg 1–5 med vem som gör vad.
 - Ingen ändring i molnflödet, inget molnbygge startat. Molnets tester ger 56 OK.
+
+### 2026-10-19, Claude — molnbygge steg 1: isolerad testmotor (sandlåda)
+
+Tobias: "kör steg 1". PR:en ligger ovanpå #58.
+- **`cloud/sandlada.py`:**
+  - Tar ett paket med fullständig bas- och commit-sha, kontrollerar att commit bygger på bas och exporterar ett rent träd utan `.git` med `git archive`.
+  - Hårdlänkar, specialfiler och länkar ut ur trädet nekas, och trädets storlek är begränsad.
+  - Kör `python -m unittest` i Docker:
+    - avbilden låst med digest;
+    - `--network none`, `--read-only` och trädet monterat skrivskyddat;
+    - `--user 65534`, `--cap-drop ALL`, `no-new-privileges`;
+    - gränser för processer och minne;
+    - bara `HOME` och `PYTHONDONTWRITEBYTECODE` i miljön;
+    - ingen Docker-socket.
+  - `validate_result` granskar resultatet som obetrodd data för publiceringssteget: fasta nycklar och typer, begränsade listor och texter, högst 32 kB.
+- **`cloud/sandlada_prov.py`:** beviset med riktig Docker.
+  - En kanarie spelar servernyckel i värdens miljö. Angreppstester försöker nå den, nätet, trädet, Docker-socketen och root.
+  - Resultat lokalt: angreppspaketet 9/9 grönt, så inget läckte. Ett rött paket rapporteras med testnamn. En främmande commit nekas före Docker.
+  - **Motprov med försvagad isolering** (nät på, trädet skrivbart, root, kanarie i miljön): fyra angreppstester blir röda. Nättestet går inte att skilja ut här, eftersom miljön saknar direkt utgående nät. I GitHub Actions finns nät, och där fångar testet felet.
+- **`.github/workflows/zeus-sandlada.yml`:** `permissions: {}`, ingen environment, inga hemligheter. Körs på PR:er som rör sandlådan.
+- **Tester:** molnet 71 OK, varav 15 nya i `test_sandlada.py`.
+- **Återstår (1b):** mutationstest och visuell granskning med Playwrights avbild i containern.
