@@ -1,4 +1,5 @@
-"""Cloud adapter. Execution approved for manual workflow_dispatch runs (Claude review 2026-10-19)."""
+"""Cloud adapter. Execution approved for manual workflow_dispatch runs (Claude review 2026-10-19).
+Builds and project builds run here too: the worker owns the worktree, tests, commit and push."""
 import hashlib
 import importlib.util
 import json
@@ -22,6 +23,12 @@ DENIED = ('.env', 'secret', 'credential', 'password', 'token', 'private_key', 'i
 CONTEXT_FILE = 'docs/cloud/KONTEXT.md'
 MAX_CONTEXT = 8_000
 MAX_FILES = 1000
+# A text task has 20 minutes; a build also runs its tests, the mutation test
+# and (for a project) the visual check before it pushes. Both stay inside the
+# workflow's 60-minute timeout.
+TEXT_DEADLINE_S = 1200
+BUILD_DEADLINE_S = 2700
+SHELL_DENIED = {'success': False, 'message': 'Shell is unavailable in the cloud executor.'}
 
 
 def digest(data):
@@ -148,7 +155,7 @@ def repo_context(root):
 
 def tool_policy(root, name, args):
     if name == 'run_shell':
-        return {'success': False, 'message': 'Shell is unavailable in the cloud review adapter.'}
+        return SHELL_DENIED
     if name not in ('read_file', 'write_file'):
         return None
     value = args.get('path', '')
@@ -167,6 +174,63 @@ def tool_policy(root, name, args):
     return None
 
 
+def task_mode(task, slug):
+    """'bygge' for a build or project build (the worker confines it to its own
+    worktree), 'projekt_text' for any other task in the projekt workspace, and
+    'text' for a Zeus text task (docs/cloud/ only)."""
+    if not task.get('rad_id') and (task.get('bygg_godkannande_id') or task.get('projekt_id')):
+        return 'bygge'
+    return 'text' if slug == 'zeus' else 'projekt_text'
+
+
+def task_tool_policy(root, mode, worker_policy):
+    """Shell is always denied. A build reads and writes only where the worker's
+    own build policy allows (its worktree); without that policy it touches no
+    files. A project text task writes nothing, so no project content can end up
+    in Zeus checkpoints. A Zeus text task keeps the docs/cloud/ scope."""
+    def policy(name, args):
+        if name == 'run_shell':
+            return SHELL_DENIED
+        if mode == 'bygge':
+            if name in ('read_file', 'write_file') and worker_policy is None:
+                return {'success': False, 'message': 'The build has no worktree policy; no files are touched.'}
+        else:
+            if mode == 'projekt_text' and name == 'write_file':
+                return {'success': False, 'message': 'A project text task writes no files in the cloud.'}
+            denied = tool_policy(root, name, args)
+            if denied:
+                return denied
+        return worker_policy(name, args) if worker_policy else None
+    return policy
+
+
+def produkter_repo():
+    """The zeus-produkter clone the workflow made when the owner has added
+    its token, or None."""
+    value = os.environ.get('ZEUS_PRODUKTER_REPO', '').strip()
+    if not value:
+        return None
+    p = Path(value)
+    return p if (p / '.git').is_dir() else None
+
+
+def can_push(root):
+    """The checkout kept the job's GitHub token, so a Zeus build can push its
+    zeus/b-* branch."""
+    try:
+        out = subprocess.run(['git', 'config', '--local', '--get-regexp', r'^http\..*\.extraheader$'],
+                             cwd=root, capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return out.returncode == 0 and bool(out.stdout.strip())
+
+
+def claim_workspaces():
+    """Projekt tasks only when their repository is here: claiming one and
+    then refusing it would leave it stuck."""
+    return ['zeus', 'projekt'] if produkter_repo() else ['zeus']
+
+
 def validate_config():
     # Only Supabase's server credential belongs in the protected cloud environment.
     # Model/provider keys remain in Vault and every model call goes through vaxel.
@@ -174,7 +238,10 @@ def validate_config():
     missing = [k for k in required if not os.environ.get(k, '').strip()]
     if missing:
         raise ValueError('Missing cloud settings: ' + ', '.join(missing))
-    forbidden = ('ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'AGENT_MODEL_RESEARCH')
+    # The zeus-produkter token stays in its clone's git config; it and the job
+    # token never reach this process's environment.
+    forbidden = ('ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'AGENT_MODEL_RESEARCH',
+                 'ZEUS_PRODUKTER_TOKEN', 'GITHUB_TOKEN')
     if any(os.environ.get(k, '').strip() for k in forbidden):
         raise ValueError('Provider/model settings must not be copied into the cloud runner')
     if os.environ.get('GITHUB_REPOSITORY') != 'Carneteg/Project-Zeus' or os.environ.get('GITHUB_REF') != 'refs/heads/main':
@@ -213,11 +280,16 @@ def other_executor_active(c):
     return False
 
 
-def cloud_capabilities():
-    """What this runner can do (121). ide_underlag only when the file readers
-    are installed (requirements-cloud.txt); never bygge: there is no shell and
-    writes are limited to docs/cloud/, so builds and project tasks wait."""
+def cloud_capabilities(root=ROOT):
+    """What this runner can do (121, 131). ide_underlag when the file readers
+    are installed (requirements-cloud.txt); bygge when the checkout can push a
+    zeus/b-* branch; projekt when zeus-produkter is cloned. The agent never
+    gets a shell: the worker runs the tests, commits and pushes."""
     caps = ['board', 'nudge', 'cloud', 'github_context']
+    if can_push(root):
+        caps.append('bygge')
+    if produkter_repo():
+        caps.append('projekt')
     # Only look for the package; the workflow already proved it imports.
     # DOCX is read with zipfile from the standard library.
     try:
@@ -273,8 +345,10 @@ def run_once(w, c, root):
     try:
         if not w.worker_enabled(c, wid):
             return 0
-        c.table('agent_workers').update({'capabilities': cloud_capabilities()}).eq('id', wid).execute()
+        c.table('agent_workers').update({'capabilities': cloud_capabilities(root)}).eq('id', wid).execute()
         limits = checkpoint_limits(c)
+        allowed = claim_workspaces()
+        w.CLAIM_WORKSPACES = allowed
         try:
             task = w.claim_next_task(c, wid)
         except Exception as exc:
@@ -288,9 +362,12 @@ def run_once(w, c, root):
         # The claim is the only point where an earlier lost-lock alarm is cleared.
         w._lock_lost.clear()
         thread = w.start_heartbeat_thread(wid, stop_event=stop)
-        workspace = c.table('zeus_workspaces').select('id').eq('slug', 'zeus').execute().data or []
-        if not workspace or task.get('workspace_id') != workspace[0]['id']:
-            raise ValueError('Claimed task is outside Zeus')
+        workspaces = c.table('zeus_workspaces').select('id,slug').in_('slug', allowed).execute().data or []
+        slug = next((r['slug'] for r in workspaces
+                     if r.get('slug') in allowed and r.get('id') == task.get('workspace_id')), None)
+        if slug is None:
+            raise ValueError('Claimed task is outside the cloud workspaces')
+        mode = task_mode(task, slug)
         saved = saved_checkpoints(c)
         github_base = snapshot(root)
 
@@ -311,7 +388,7 @@ def run_once(w, c, root):
 
         excluded = restore(root, saved, conflict, file_limit=limits[0])
         before_task = snapshot(root)
-        deadline = time.monotonic() + 1200
+        deadline = time.monotonic() + (BUILD_DEADLINE_S if mode == 'bygge' else TEXT_DEADLINE_S)
 
         def with_context(goal, **kwargs):
             original_abort = kwargs.get('abort_check')
@@ -321,12 +398,13 @@ def run_once(w, c, root):
                         or not w.worker_enabled(c, wid) or bool(original_abort and original_abort()))
 
             kwargs['abort_check'] = abort
-            # The worker's own policy (B7 text-only, or the council's) still
-            # applies after the cloud adapter's.
-            worker_policy = kwargs.get('tool_policy')
-            kwargs['tool_policy'] = lambda name, args: (tool_policy(root, name, args)
-                                                        or (worker_policy(name, args) if worker_policy else None))
-            return w.agent.run_agent(goal + '\n\n=== ZEUS CONTEXT ===\n' + context, **kwargs)
+            # The worker's own policy (B7 text-only, the council's, or the
+            # build's worktree) still applies after the cloud adapter's.
+            kwargs['tool_policy'] = task_tool_policy(root, mode, kwargs.get('tool_policy'))
+            # Zeus's curated context belongs to Zeus tasks only.
+            if slug == 'zeus':
+                goal = goal + '\n\n=== ZEUS CONTEXT ===\n' + context
+            return w.agent.run_agent(goal, **kwargs)
 
         try:
             w.run_task(c, wid, task, 180, runner=with_context)
