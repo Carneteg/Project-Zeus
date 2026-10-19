@@ -5,7 +5,7 @@
 import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
 import { Ajv2020 } from "npm:ajv@8.17.1/dist/2020.js";
 import {
-  actualCostSek, budgetSkip, callerRole, keySkipReason, providerUnavailable, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, mapDbError,
+  actualCostSek, budgetSkip, cacheFields, callerRole, keySkipReason, providerUnavailable, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, mapDbError,
   openAIUrl, planEscalation, planRoutes, responseBody, settingInt, shouldFallBack, skipReason, toOpenAIChat, useTopp,
   validateRequest, verktygsId, type VaxelRequest,
 } from "./core.ts";
@@ -314,3 +314,15 @@ Deno.test("en leverantör utan krediter hoppas över under vilotiden och prövas
   assertEquals(keySkipReason(k("okant", 1), now, 60), null);
   assertEquals(keySkipReason(undefined, now, 60), null);
 });
+
+Deno.test("129: cachetokens går till loggraden för sig, bara när leverantören rapporterade dem", () => {
+  assertEquals(cacheFields({ input_tokens: 200, output_tokens: 10, cache_read_input_tokens: 800, cache_creation_input_tokens: 100 }),
+               { cache_las_tokens: 800, cache_skriv_tokens: 100 });
+  assertEquals(cacheFields({ input_tokens: 200, output_tokens: 10 }), {});
+  assertEquals(cacheFields({ input_tokens: 0, output_tokens: 0, cache_read_input_tokens: -5 }), {});
+  // OpenAI-vägen: cached_tokens blir cache_read_input_tokens och sedan cache_las_tokens.
+  const s = fromOpenAIChat({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }],
+                             usage: { prompt_tokens: 1200, completion_tokens: 80, prompt_tokens_details: { cached_tokens: 1000 } } });
+  assertEquals(cacheFields(s.usage), { cache_las_tokens: 1000 });
+});
+

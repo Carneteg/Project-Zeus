@@ -584,3 +584,26 @@ Codex beställde rättelsen. PR:en är separat, från main `b219dad`, och ändra
 - **Övriga tester:** alla självtester är gröna, bland annat leveranssteg 8/8 och rättigheter 72/72, och Python ger 487 OK.
 - `STATUS.json` listar 125 under `ej_i_drift`. Ingen produktionsinstallation har gjorts.
 
+### 2026-10-19, Claude — PR C: cachetokens (129), stabil promptbörjan och regelklassning (inte i drift)
+
+Tobias sa "kör PR C" (växelplanen del 3a–3c). Arbetet ligger på en egen gren från main `e1bc32a`.
+- **3a, mät först (migration 129):**
+  - `zeus_vaxel_log.cache_las_tokens` och `cache_skriv_tokens` är nya, och `zeus_vaxel_update_guard` låser dem på avslutade rader.
+  - Vyn `zeus_vaxel_cache` visar andelen indata från cachen per dag, klass och modell.
+  - Växeln skriver kolumnerna med `cacheFields(usage)`, och det gäller också för OpenAI-vägens `cached_tokens`.
+- **3b, stabil början på prompten (`desktop_agent_v1_2.py`):**
+  - Målet ligger i ett eget block med `cache_control` före historik, tillstånd och datum.
+  - `history_window` flyttar historiken i block om 8, så att början är byte-identisk de flesta steg.
+- **3c, regelklassning (`task_klass`):** ett mål som börjar med "Sammanfatta", "Summera" eller "Gör en sammanfattning" får klassen `sammanfatta`. Dess routning börjar med flash-lite.
+  - `skriva` och `koda-liten` väljs inte med regel, eftersom deras routning i drift börjar med Sonnet och skulle höja kostnaden.
+  - En uttrycklig `[KLASS:x]` vinner som förut.
+- **Tester:**
+  - `zeus_selftest_vaxel_cache` ger 3/3, och mutationsprovet fångar en gammal spärr.
+  - Deno-testerna för växeln ger 31/31, och `deno check` går igenom.
+  - Python ger 490 OK och 1 överhoppat, med det nya `tests/test_prompt_cache.py`. Molntesterna och klienttesterna är gröna.
+- **Driftsättning efter merge:**
+  - 129 installeras enligt rutinen.
+  - Växeln driftsätts med `deploy_edge_function`. Tills dess skriver den gamla växeln inga cachetokens, vilket inte gör något, eftersom kolumnerna tillåter null.
+  - Workern hämtar koden från main.
+- **Uppföljning efter en vecka:** följ andelen från cachen i `zeus_vaxel_cache`. Målet är över 50 % för research.
+

@@ -1865,13 +1865,23 @@ class VaxelClient:
                     "usage": svar.get("usage") or {}, "model": svar.get("model")})
 
 
+# Växelplanen 3c: classification without a model call. A goal whose first
+# words (after its [MARKERS]) ask for a summary goes to sammanfatta, whose
+# routes start with the cheapest models. Other classes are not chosen by rule:
+# skriva and koda-liten start with dearer models than research in the routing
+# table, so a rule there would raise the cost. An explicit [KLASS:x] wins.
+SAMMANFATTA_BORJAN = re.compile(r"^(?:\s*\[[^\]]*\])*\s*(sammanfatta|summera|g[öo]r en sammanfattning)\b", re.IGNORECASE)
+
+
 def task_klass(goal, standard):
-    """A task can name its class with [KLASS:<klass>] in the goal; otherwise
-    the owner's setting exekverare.standardklass."""
+    """A task can name its class with [KLASS:<klass>] in the goal; then a
+    summary by rule (3c); otherwise the owner's setting exekverare.standardklass."""
     if KLASS_MARKER in goal:
         k = goal.split(KLASS_MARKER, 1)[1].split("]", 1)[0].strip()
         if k in VAXEL_KLASSER:
             return k
+    if SAMMANFATTA_BORJAN.match(goal or ""):
+        return "sammanfatta"
     return standard if standard in VAXEL_KLASSER else "research"
 
 

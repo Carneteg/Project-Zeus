@@ -128,6 +128,22 @@
         "string",
         "null"
       ]
+    },
+    "cache_las_tokens": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "129: indatatokens som lästes från leverantörens cache. Ingår i tokens_in."
+    },
+    "cache_skriv_tokens": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "129: indatatokens som skrevs till leverantörens cache. Ingår i tokens_in."
     }
   }
 }
