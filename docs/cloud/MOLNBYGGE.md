@@ -34,7 +34,7 @@ PC-workern har samma riskklass i dag: testkoden körs som Tobias användare, med
 ┌──────────────────────────┐   bundle + manifest    ┌────────────────────────────┐   resultat (data)   ┌────────────────────────────┐
 │ 1. agent (betrott)       │ ─────────────────────▶ │ 2. test (obetrott)         │ ──────────────────▶ │ 3. publicera (betrott)     │
 │ servernyckel: ja         │   sha256 i databasen   │ hemligheter: inga          │                     │ servernyckel: ja           │
-│ skrivtoken: nej          │                        │ permissions: {}            │                     │ skrivtoken: kortlivad      │
+│ skrivtoken: nej          │                        │ contents: read (checkout)  │                     │ skrivtoken: kortlivad      │
 │ kör genererad kod: aldrig│                        │ container --network none   │                     │ kör genererad kod: aldrig  │
 └──────────────────────────┘                        └────────────────────────────┘                     └────────────────────────────┘
 ```
@@ -50,7 +50,7 @@ PC-workern har samma riskklass i dag: testkoden körs som Tobias användare, med
 - **Parkering:** uppdraget parkeras i läget "väntar på test" med en tidsgräns, och låset släpps.
 
 ### 2. `test`: obetrott jobb utan hemligheter
-- **Behörigheter:** ingen `environment` och inga `secrets.*`; `permissions: {}`, så jobbets token saknar behörigheter.
+- **Behörigheter:** ingen `environment` och inga `secrets.*`. Bara `contents: read`, eftersom repot är privat och `permissions: {}` gör att checkout misslyckas, vilket CI visade. Token sparas inte (`persist-credentials: false`) och når aldrig containern.
 - **Container:** jobbet hämtar paketet och applicerar det på bas-sha i en ny utcheckning. Allt körs sedan i en container med:
   - `docker run --rm --network none --read-only --tmpfs /tmp --user 1001 -v <arbetskopia>:/w`;
   - Python-avbilden för `python -m unittest` och mutationstestet;
@@ -86,7 +86,7 @@ PC-workern har samma riskklass i dag: testkoden körs som Tobias användare, med
 | Steg | Innehåll | Vem | Behöver nya rättigheter? |
 |---|---|---|---|
 | 0 (den här PR:en) | Diffen tillbakadragen. `SPLIT_BUILD_READY = False`. Ett utlämnat bygge underkänns före modellanrop. Designen dokumenterad. | Claude | Nej |
-| 1 (PR, ovanpå #58) | Testmotor i container: `cloud/sandlada.py` tar ett paket, kontrollerar att commit bygger på bas, exporterar ett rent träd utan `.git` och kör testerna i Docker. `cloud/sandlada_prov.py` bevisar isoleringen med påhittade angrepp, och flödet `zeus-sandlada.yml` (`permissions: {}`, inga hemligheter) kör beviset. Mutationstest och visuell granskning i containern återstår (1b). | Claude, granskas av Codex | Nej, färre rättigheter än i dag |
+| 1 (PR, ovanpå #58) | Testmotor i container: `cloud/sandlada.py` tar ett paket, kontrollerar att commit bygger på bas, exporterar ett rent träd utan `.git` och kör testerna i Docker. `cloud/sandlada_prov.py` bevisar isoleringen med påhittade angrepp, och flödet `zeus-sandlada.yml` (bara `contents: read` för checkout av det privata repot, inga hemligheter) kör beviset. Mutationstest och visuell granskning i containern återstår (1b). | Claude, granskas av Codex | Nej, färre rättigheter än i dag |
 | 2 | Migration: tillstånd för parkerade byggen (`zeus_moln_bygglagen`: uppdrag, steg, paketets sha256, bas-sha, run_id, tidsgräns). RPC:er `parkera`, `hamta` och `avsluta` för service_role, plus självtest. Ett hängt parkerat uppdrag går till felkön. | Claude | Nej |
 | 3 | Workern delas upp: byggläge 1 (agent till paket) och byggläge 3 (paket och resultat till validering, push och kvitto). `leverera_bygge` och `_leverera_projekt` delas upp utan ändrat beteende på PC:n. Tester med låtsasobjekt. | Claude | Nej |
 | 4 | Jobbet `publicera` och miljön `zeus-publish`. En GitHub-app för `zeus-produkter`, eller den befintliga token flyttad hit. En regeluppsättning på main. | Tobias skapar app, miljö och regel; Claude skriver jobbet | Ja, men bara i det betrodda jobbet |

@@ -644,6 +644,6 @@ Tobias: "kör steg 1". PR:en ligger ovanpå #58.
   - En kanarie spelar servernyckel i värdens miljö. Angreppstester försöker nå den, nätet, trädet, Docker-socketen och root.
   - Resultat lokalt: angreppspaketet 9/9 grönt, så inget läckte. Ett rött paket rapporteras med testnamn. En främmande commit nekas före Docker.
   - **Motprov med försvagad isolering** (nät på, trädet skrivbart, root, kanarie i miljön): fyra angreppstester blir röda. Nättestet går inte att skilja ut här, eftersom miljön saknar direkt utgående nät. I GitHub Actions finns nät, och där fångar testet felet.
-- **`.github/workflows/zeus-sandlada.yml`:** `permissions: {}`, ingen environment, inga hemligheter. Körs på PR:er som rör sandlådan.
+- **`.github/workflows/zeus-sandlada.yml`:** bara `contents: read`, som behövs för checkout av det privata repot och inte sparas. Ingen environment, inga hemligheter. Körs på PR:er som rör sandlådan.
 - **Tester:** molnet 71 OK, varav 15 nya i `test_sandlada.py`.
 - **Återstår (1b):** mutationstest och visuell granskning med Playwrights avbild i containern.
