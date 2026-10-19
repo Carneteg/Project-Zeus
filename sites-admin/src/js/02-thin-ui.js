@@ -33,11 +33,13 @@ RPC_SCHEMAS['zeus_projekt_pausa.args.schema']=@contract("rpc/zeus_projekt_pausa.
 RPC_SCHEMAS['zeus_projekt_pausa.response.schema']=@contract("rpc/zeus_projekt_pausa.response.schema.json");
 VIEW_SCHEMAS.zeus_vaxel_log=@contract("views/zeus_vaxel_log.row.schema.json");
 VIEW_SCHEMAS.zeus_modul_anrop=@contract("views/zeus_modul_anrop.row.schema.json");
+VIEW_SCHEMAS.zeus_uppdrag_blockerade=@contract("views/zeus_uppdrag_blockerade.row.schema.json");
 const THIN_TABLES={
   zeus_rad_status:()=>sb.from('zeus_rad_status'),
   zeus_rad_katalog:()=>sb.from('zeus_rad_katalog'),
   zeus_tidslogg:()=>sb.from("zeus_tidslogg"),zeus_drift_dygn:()=>sb.from("zeus_drift_dygn"),zeus_agartid_vecka:()=>sb.from("zeus_agartid_vecka"),zeus_selftest_logg:()=>sb.from("zeus_selftest_logg"),
   zeus_felko:()=>sb.from("zeus_felko"),
+  zeus_uppdrag_blockerade:()=>sb.from("zeus_uppdrag_blockerade"),
   zeus_projekt_drift:()=>sb.from("zeus_projekt_drift"),
   zeus_workspaces:()=>sb.from("zeus_workspaces"),zeus_workspace_oversikt:()=>sb.from("zeus_workspace_oversikt"),
   zeus_providers:()=>sb.from("zeus_providers"),zeus_routing:()=>sb.from("zeus_routing"),
@@ -64,7 +66,7 @@ function thinAction(fn,label,disabled=false){const id=String(++thinActionId);thi
 function resetThin(){resetDriftStatus();if(typeof resetOutreach==='function')resetOutreach();if(typeof resetIdeas==='function')resetIdeas();if(typeof resetArchive==='function')resetArchive();if(typeof resetCosts==='function')resetCosts();++thinGeneration;reviewSelection.clear();proposalBusy=false;proposalUncertain=false;deliveryBusy.clear();$('proposalTitle').value='';$('proposalMessage').textContent='';$('proposalReset').hidden=true;$('enqueue').disabled=true;timeBusy=false;timeUncertain=false;$('timeMinutes').value='';$('timeNote').value='';$('timeMessage').textContent='';$('timeEntries').innerHTML='';$('timeSave').disabled=true;driftBusy.clear();driftUncertain.clear();$('driftFelko').innerHTML='';$('driftMessage').textContent='';thinReady=false;thinLoaded=false;thinDirty=false;thinWorkspace=null;thinData={};projectDriftReport=null;projectDriftReportLoaded=false;projectDriftReportLoading=false;thinActions.clear();buildPending=null;ZEUS_WORKSPACE_ID=null;$('buildSend').disabled=true;['thinStats','thinCalls','thinRecommendations','thinAudit','thinApproved','thinPricesToday','buildList','overviewGates','deliveryStatus','deliveryMessage','overviewTime','overviewBudget','overviewStability','overviewSelftests','reviewSkills','proposalCouncils'].forEach(id=>$(id).innerHTML='');document.querySelectorAll('.setting-body').forEach(n=>{n.innerHTML='Väntar på inloggning.';});}
 function thinTable(headers,rows){return rows.length?'<div class="table-scroll"><table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="muted">Inga registrerade data.</p>';}
 function thinMoney(v){return v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('sv-SE',{minimumFractionDigits:2,maximumFractionDigits:4})+' kr';}
-function rowScope(table,row){if(['zeus_felko','zeus_rad_status'].includes(table))return row.arbetsyta==='zeus';return table==='zeus_workspaces'||table==='zeus_workspace_oversikt'?row.id===thinWorkspace?.id:['zeus_model_locks','agent_schedules','zeus_vaxel_statistik','zeus_vaxel_log'].includes(table)?row.workspace_id===thinWorkspace?.id:true;}
+function rowScope(table,row){if(['zeus_felko','zeus_rad_status','zeus_uppdrag_blockerade'].includes(table))return row.arbetsyta==='zeus';return table==='zeus_workspaces'||table==='zeus_workspace_oversikt'?row.id===thinWorkspace?.id:['zeus_model_locks','agent_schedules','zeus_vaxel_statistik','zeus_vaxel_log'].includes(table)?row.workspace_id===thinWorkspace?.id:true;}
 async function thinRead(table){
   let q=THIN_TABLES[table]().select('*');
   if(table==='zeus_tidslogg')q=q.order('created_at',{ascending:false}).limit(20);
@@ -74,6 +76,7 @@ async function thinRead(table){
   if(table==='zeus_projekt_drift')q=q.order('godkand_at',{ascending:false});
   if(table==='zeus_rad_status')q=q.eq('arbetsyta','zeus').order('created_at',{ascending:false});
   if(table==='zeus_felko')q=q.eq('arbetsyta','zeus').order('felko_at',{ascending:false}).limit(100);
+  if(table==='zeus_uppdrag_blockerade')q=q.eq('arbetsyta','zeus').order('created_at',{ascending:true}).limit(50);
   if(['zeus_workspaces','zeus_workspace_oversikt'].includes(table))q=q.eq('slug','zeus');
   if(['zeus_model_locks','agent_schedules','zeus_vaxel_statistik','zeus_vaxel_log'].includes(table))q=q.eq('workspace_id',thinWorkspace.id);
   if(['zeus_installning_logg','zeus_vaxel_log','zeus_bygguppdrag'].includes(table))q=q.order('created_at',{ascending:false}).limit(100);

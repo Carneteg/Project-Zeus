@@ -596,3 +596,22 @@ Codex beställde rättelsen. PR:en är separat, från main `b219dad`, och ändra
 - Säkerhetsrapporten visar 66 inloggat anropbara SECURITY DEFINER-funktioner, mot 69. De fyra INFO-fynden om RLS utan policy och det avstängda skyddet mot läckta lösenord kvarstår som förut.
 - BO-01 och BO-02 är fortfarande inte verifierade i drift, eftersom ett riktigt projekt och ett riktigt ägarbeslut saknas. #44 är fortsatt blockerad.
 
+
+### 2026-10-19, Claude — QA-granskningen, åtgärd 1: projektuppdrag väntar med synlig orsak, felorsak i felkön (131, inte i drift)
+
+Tobias bad om en kvalitetsgenomgång. Fynden finns i PR-beskrivningen. Åtgärd 1 av 4:
+- **P0 #1, ZEUS_PRODUKTER_REPO saknas.** Workern rapporterar förmågan `projekt` bara när zeus-produkter är utcheckat.
+  - `claim_next_task_ws` lämnar inte ut ett projektuppdrag till en worker utan förmågan. Allt annat är som i 121, och funktionsdefinitionen i drift är identisk med 121 (md5 jämförd).
+  - Uppdraget väntar i kön i stället för att misslyckas.
+  - Vyn `zeus_uppdrag_blockerade` visar väntande uppdrag som ingen aktiv worker kan ta, med orsak i klartext, under "Kräver åtgärd" på översikten.
+- **P0 #2, tom felorsak.** När en körning misslyckas skriver workern en läsbar orsak i `error`, som felkön visar:
+  - text i stället för verktygsanrop, med början av svaret;
+  - inget svar;
+  - stegtaket;
+  - verifieringen.
+- **P2 #10:** `test-ideas`, `test-outreach` och `test-statusbild` körs nu i CI.
+- **Tester:**
+  - självtestet `zeus_selftest_uppdrag_projektformaga` ger 3/3, och två mutationer fångas;
+  - alla 57 självtester är gröna, bland annat `vyrattigheter` 2/2, som fångade ett första utkast där vyn anropade en intern funktion;
+  - Python är grönt, och alla klienttester är gröna.
+- `STATUS.json` listar 131 under `ej_i_drift`. Inget är installerat.

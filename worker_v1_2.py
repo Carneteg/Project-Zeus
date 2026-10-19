@@ -230,6 +230,11 @@ def register_worker(client, name):
     # its text, 110) and bygge (git worktree, tests and push for builds and
     # project tasks). Code without them never runs such a task blind.
     capabilities = ["board", "nudge", "ide_underlag", "bygge"]
+    # 131: project tasks need zeus-produkter checked out (ZEUS_PRODUKTER_REPO).
+    # Without it the database keeps them in the queue and the Kommandobryggan
+    # shows why, instead of the task failing after the owner approved.
+    if projekt_repo_finns():
+        capabilities.append("projekt")
     if os.environ.get("ZEUS_AUTO_UPDATE", "1") == "1":
         capabilities.append("auto_update")
     try:
@@ -1558,6 +1563,30 @@ def visuell_steg(steg, lev, sha):
     if steg:
         steg.spara("visuell", {"sha": sha}, res)
     return res
+
+
+def projekt_repo_finns():
+    """131: True when zeus-produkter is checked out where ZEUS_PRODUKTER_REPO
+    points, so this worker can take project tasks."""
+    repo = os.environ.get("ZEUS_PRODUKTER_REPO", "").strip()
+    return bool(repo) and (Path(repo) / ".git").exists()
+
+
+def agent_fel_orsak(outcome):
+    """131: a readable reason when a run ends without success. The failure
+    queue showed only "kördes klart men lyckades inte" with an empty error."""
+    status = outcome.get("status")
+    summary = (outcome.get("summary") or "").strip()
+    if status == "stopped":
+        if not summary or summary == "No executable action returned.":
+            return "Agenten avslutade utan att anropa ett verktyg, och modellen gav inget svar. Inget sparades."
+        return ("Agenten avslutade med text i stället för att anropa ett verktyg, så inget sparades. "
+                f"Sista svaret: {summary[:240]}")
+    if status == "max_steps":
+        return "Agenten nådde stegtaket utan att bli klar."
+    if status == "verification_failed":
+        return "Agenten blev inte godkänd i verifieringen" + (f": {summary[:240]}" if summary else ".")
+    return f"Agenten slutade med status {status}" + (f": {summary[:240]}" if summary else ".")
 
 
 def make_projekt_ops(client, task_id, lev=None):
@@ -2913,6 +2942,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             "status": final_status,
             "result": summary,
             "completed_at": now_iso(),
+            **({"error": agent_fel_orsak(outcome)[:500]} if final_status == "failed" else {}),
             **vaxel_usage(usage_fields(run_model), vaxel),
         }, owner=worker_id)
         if lev or task.get("rad_id"):

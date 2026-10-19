@@ -1139,11 +1139,13 @@ RPC_SCHEMAS['zeus_projekt_pausa.args.schema']={"$schema":"https://json-schema.or
 RPC_SCHEMAS['zeus_projekt_pausa.response.schema']={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_pausa.response.v1.json","title":"RPC zeus_projekt_pausa(): svar","description":"Projektets nya läge.","type":"object","additionalProperties":false,"required":["project_id","status"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"enum":["aktiv","pausad"]}}};
 VIEW_SCHEMAS.zeus_vaxel_log={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_vaxel_log.row.v2.json","title":"Tabell zeus_vaxel_log: ett anrop genom växeln (anropsloggen)","description":"Ägarens inloggning kan bara läsa. status hoppad = modellen hoppades över (fel = orsaken, kostnad 0).","type":"object","required":["id","workspace_id","klass","provider","model","steg","status","kostnad_sek","created_at"],"properties":{"id":{"type":"string"},"workspace_id":{"type":"string"},"task_id":{"type":["string","null"]},"klass":{"type":"string"},"provider":{"type":"string"},"model":{"type":"string"},"tier":{"type":["string","null"]},"steg":{"type":"integer"},"kritisk":{"type":"boolean"},"topp":{"type":"boolean"},"status":{"enum":["reserverad","klar","fel","hoppad"]},"tokens_in":{"type":["integer","null"]},"tokens_out":{"type":["integer","null"]},"kostnad_sek":{"type":["number","string"]},"godkand":{"type":["boolean","null"]},"latency_ms":{"type":["integer","null"]},"fel":{"type":["string","null"]},"exekverare":{"type":["string","null"]},"prompt_version":{"type":["string","null"]},"trace_id":{"type":["string","null"]},"idempotency_key":{"type":["string","null"]},"created_at":{"type":"string"},"updated_at":{"type":["string","null"]}}};
 VIEW_SCHEMAS.zeus_modul_anrop={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_modul_anrop.row.v1.json","title":"Tabell zeus_modul_anrop: varje modulanrop (045)","description":"Bara läsning, bara ägaren. Skrivs av agenterna genom zeus_modul_anrop_borja/klar. Bara metadata: inget innehåll från projektet.","type":"object","required":["id","workspace_id","modul","operation","adapter","riskklass","kostnad_sek","status","aktor","created_at"],"properties":{"id":{"type":"string"},"workspace_id":{"type":"string"},"modul":{"type":"string"},"operation":{"type":"string"},"adapter":{"type":"string"},"riskklass":{"type":"string","enum":["A","B","C"]},"idempotensnyckel":{"type":["string","null"]},"beslut_id":{"type":["string","null"]},"project_id":{"type":["string","null"]},"task_id":{"type":["string","null"]},"kostnad_sek":{"type":"number","minimum":0},"status":{"type":"string","enum":["startad","klar","fel"]},"extern_id":{"type":["string","null"]},"fel":{"type":["string","null"]},"aktor":{"type":"string"},"created_at":{"type":"string"},"klar_at":{"type":["string","null"]}}};
+VIEW_SCHEMAS.zeus_uppdrag_blockerade={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_uppdrag_blockerade.row.v2.json","title":"Vy zeus_uppdrag_blockerade: väntande uppdrag som ingen aktiv worker kan ta (131)","description":"Bara läsning, bara ägaren (RLS på agent_tasks och agent_workers). Ett väntande uppdrag hamnar här när det kräver en förmåga (projekt, bygge eller ide_underlag) som ingen aktiv worker rapporterar. Orsaken står i klartext och visas under Kräver åtgärd.","type":"object","required":["id","kravd_formaga","orsak","created_at"],"properties":{"id":{"type":"string"},"arbetsyta":{"type":["string","null"]},"mal":{"type":["string","null"],"description":"Uppdragets mål, högst 200 tecken."},"kravd_formaga":{"type":"string","enum":["projekt","bygge","ide_underlag"]},"orsak":{"type":"string"},"created_at":{"type":"string"}}};
 const THIN_TABLES={
   zeus_rad_status:()=>sb.from('zeus_rad_status'),
   zeus_rad_katalog:()=>sb.from('zeus_rad_katalog'),
   zeus_tidslogg:()=>sb.from("zeus_tidslogg"),zeus_drift_dygn:()=>sb.from("zeus_drift_dygn"),zeus_agartid_vecka:()=>sb.from("zeus_agartid_vecka"),zeus_selftest_logg:()=>sb.from("zeus_selftest_logg"),
   zeus_felko:()=>sb.from("zeus_felko"),
+  zeus_uppdrag_blockerade:()=>sb.from("zeus_uppdrag_blockerade"),
   zeus_projekt_drift:()=>sb.from("zeus_projekt_drift"),
   zeus_workspaces:()=>sb.from("zeus_workspaces"),zeus_workspace_oversikt:()=>sb.from("zeus_workspace_oversikt"),
   zeus_providers:()=>sb.from("zeus_providers"),zeus_routing:()=>sb.from("zeus_routing"),
@@ -1170,7 +1172,7 @@ function thinAction(fn,label,disabled=false){const id=String(++thinActionId);thi
 function resetThin(){resetDriftStatus();if(typeof resetOutreach==='function')resetOutreach();if(typeof resetIdeas==='function')resetIdeas();if(typeof resetArchive==='function')resetArchive();if(typeof resetCosts==='function')resetCosts();++thinGeneration;reviewSelection.clear();proposalBusy=false;proposalUncertain=false;deliveryBusy.clear();$('proposalTitle').value='';$('proposalMessage').textContent='';$('proposalReset').hidden=true;$('enqueue').disabled=true;timeBusy=false;timeUncertain=false;$('timeMinutes').value='';$('timeNote').value='';$('timeMessage').textContent='';$('timeEntries').innerHTML='';$('timeSave').disabled=true;driftBusy.clear();driftUncertain.clear();$('driftFelko').innerHTML='';$('driftMessage').textContent='';thinReady=false;thinLoaded=false;thinDirty=false;thinWorkspace=null;thinData={};projectDriftReport=null;projectDriftReportLoaded=false;projectDriftReportLoading=false;thinActions.clear();buildPending=null;ZEUS_WORKSPACE_ID=null;$('buildSend').disabled=true;['thinStats','thinCalls','thinRecommendations','thinAudit','thinApproved','thinPricesToday','buildList','overviewGates','deliveryStatus','deliveryMessage','overviewTime','overviewBudget','overviewStability','overviewSelftests','reviewSkills','proposalCouncils'].forEach(id=>$(id).innerHTML='');document.querySelectorAll('.setting-body').forEach(n=>{n.innerHTML='Väntar på inloggning.';});}
 function thinTable(headers,rows){return rows.length?'<div class="table-scroll"><table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="muted">Inga registrerade data.</p>';}
 function thinMoney(v){return v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('sv-SE',{minimumFractionDigits:2,maximumFractionDigits:4})+' kr';}
-function rowScope(table,row){if(['zeus_felko','zeus_rad_status'].includes(table))return row.arbetsyta==='zeus';return table==='zeus_workspaces'||table==='zeus_workspace_oversikt'?row.id===thinWorkspace?.id:['zeus_model_locks','agent_schedules','zeus_vaxel_statistik','zeus_vaxel_log'].includes(table)?row.workspace_id===thinWorkspace?.id:true;}
+function rowScope(table,row){if(['zeus_felko','zeus_rad_status','zeus_uppdrag_blockerade'].includes(table))return row.arbetsyta==='zeus';return table==='zeus_workspaces'||table==='zeus_workspace_oversikt'?row.id===thinWorkspace?.id:['zeus_model_locks','agent_schedules','zeus_vaxel_statistik','zeus_vaxel_log'].includes(table)?row.workspace_id===thinWorkspace?.id:true;}
 async function thinRead(table){
   let q=THIN_TABLES[table]().select('*');
   if(table==='zeus_tidslogg')q=q.order('created_at',{ascending:false}).limit(20);
@@ -1180,6 +1182,7 @@ async function thinRead(table){
   if(table==='zeus_projekt_drift')q=q.order('godkand_at',{ascending:false});
   if(table==='zeus_rad_status')q=q.eq('arbetsyta','zeus').order('created_at',{ascending:false});
   if(table==='zeus_felko')q=q.eq('arbetsyta','zeus').order('felko_at',{ascending:false}).limit(100);
+  if(table==='zeus_uppdrag_blockerade')q=q.eq('arbetsyta','zeus').order('created_at',{ascending:true}).limit(50);
   if(['zeus_workspaces','zeus_workspace_oversikt'].includes(table))q=q.eq('slug','zeus');
   if(['zeus_model_locks','agent_schedules','zeus_vaxel_statistik','zeus_vaxel_log'].includes(table))q=q.eq('workspace_id',thinWorkspace.id);
   if(['zeus_installning_logg','zeus_vaxel_log','zeus_bygguppdrag'].includes(table))q=q.order('created_at',{ascending:false}).limit(100);
@@ -3645,7 +3648,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-19-claude-leveranssteg";
+const SITE_BUILD = "2026-10-19-claude-qa-blockerade";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -3686,6 +3689,11 @@ function statusBlockers(){
   const felko=data.zeus_felko;
   if(!felko||felko.error)unknown.push('felkön');
   else{const n=felko.rows.filter(r=>rowScope('zeus_felko',r)).length;if(n)current.push({text:n+(n===1?' uppdrag':' uppdrag')+' i felkön väntar på Kör igen eller Avfärda.',href:'#card-drift'});}
+  // 131: väntande uppdrag som ingen aktiv worker kan ta, med orsaken från databasen.
+  const blocked=data.zeus_uppdrag_blockerade;
+  if(!blocked||blocked.error)unknown.push('väntande uppdrag');
+  else{const groups=new Map();for(const r of blocked.rows.filter(r=>rowScope('zeus_uppdrag_blockerade',r))){groups.set(r.orsak,(groups.get(r.orsak)||0)+1);}
+   for(const [orsak,n] of groups)current.push({text:n+(n===1?' uppdrag kan inte starta: ':' uppdrag kan inte starta: ')+orsak,href:'#card-drift'});}
   const projects=data.zeus_projekt_drift;
   if(!projects||projects.error)current.push({text:'Projektlistan kunde inte hämtas. Projektstatus är okänd, inte noll.',href:'#card-project-v2'});
   const tests=data.zeus_selftest_logg;
@@ -3708,7 +3716,7 @@ function renderBlockers(){
  if(current.length)html+='<h3>Aktuellt</h3><ul class="blockers">'+current.map(item).join('')+'</ul>';
  if(history.length)html+='<h3>Historiskt</h3><ul class="blockers">'+history.map(item).join('')+'</ul>';
  if(unknown.length)html+='<p class="muted">Inte kontrollerat ännu: '+esc(unknown.join(', '))+'. Okänt räknas inte som friskt.</p>';
- el.innerHTML=html||'<p>Inga aktuella blockerare i felkön, projekten, filanalyserna eller nattens självtester.</p>';
+ el.innerHTML=html||'<p>Inga aktuella blockerare i felkön, kön, projekten, filanalyserna eller nattens självtester.</p>';
 }
 async function loadBlockers(){
  renderBlockers();
