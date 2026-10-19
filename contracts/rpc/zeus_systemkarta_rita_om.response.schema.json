@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_systemkarta_rita_om.response.v1.json",
+  "title": "RPC zeus_systemkarta_rita_om(): svar",
+  "description": "Det köade kartuppdraget.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "task_id",
+    "status"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "status": {
+      "const": "pending"
+    }
+  }
+}

@@ -57,7 +57,7 @@ async function deliveryAction(button){
   const budget=Number(field('budget')),scope=field('scope'),motivation=field('motivation')||null,order=deliveryData().orders?.rows.find(r=>r.bedomning_id===button.dataset.id);
   args={p_bedomning_id:button.dataset.id,p_sha:button.dataset.sha,p_omfattning:scope,p_budget_sek:budget,p_motivering:motivation};
   if(order&&order.utlatande_kod!=='KÖR'&&!motivation){$('deliveryMessage').textContent='Motivering krävs när rådet inte rekommenderar KÖR.';return;}
-  rpc='zeus_bygg_godkann';schema='zeus_bygg_godkann.response.schema';success='Versionen är godkänd. Starta bygget först efter att The board har gjort sin slutbedömning.';
+  rpc='zeus_bygg_godkann';schema='zeus_bygg_godkann.response.schema';success='Versionen är godkänd. Starta bygget först efter att Styrelsen har gjort sin slutbedömning.';
  }else if(action==='edit'){
   args={p_id:button.dataset.id,p_fraga:field('edit')};rpc='zeus_bestallning_andra';schema='zeus_bestallning_andra.response.schema';success='En ny granskningsrond är startad.';
  }else if(action==='start'){
@@ -82,8 +82,8 @@ function renderDeliveryProgress(){
  const councilSummary=!council||council.error?'Rådets status kunde inte hämtas.':councilRows.length?activeCouncils+' pågående råd · '+endedCouncils+' avslutade':'Inga råd startade ännu.';
  const visibleOrders=orders.filter(r=>r.status!=='stoppad');
  const summary=visibleOrders.length?visibleOrders.length+' beställning'+(visibleOrders.length===1?'':'ar')+' · '+visibleOrders.filter(r=>r.status==='levererad').length+' levererade · '+councilSummary:councilSummary+' · Inga beställningar ännu.';
- const process='<div class="process-steps" aria-label="Leveransflödet"><span>Förslag</span><span>Skills och ronder</span><span>The board</span><span>Ditt versionsgodkännande</span><span>Bygge och leverans</span></div>';
- $('overviewGates').innerHTML=process+'<p>'+esc(summary)+'</p><p class="muted">The board är separat och manuell. Det äldre fristående rådsflödet är ännu inte anslutet till The board; status och leverans följs här. Zeus startar inget bygge utan ditt versionsbundna godkännande och budget.</p><p>'+esc(budgetText)+'</p><a href="#card-delivery">Följ beställningar och leveranser</a>';
+ const process='<div class="process-steps" aria-label="Leveransflödet"><span>Förslag</span><span>Expertgranskningar och ronder</span><span>Styrelsen</span><span>Ditt versionsgodkännande</span><span>Bygge och leverans</span></div>';
+ $('overviewGates').innerHTML=process+'<p>'+esc(summary)+'</p><p class="muted">Styrelsen är separat och manuell. Det äldre fristående rådsflödet är ännu inte anslutet till Styrelsen; status och leverans följs här. Zeus startar inget bygge utan ditt versionsbundna godkännande och budget.</p><p>'+esc(budgetText)+'</p><a href="#card-delivery">Följ beställningar och leveranser</a>';
  const host=$('deliveryStatus');if(!host)return;
  // The 5-second refresh must not wipe a form the owner is filling in (2026-10-15).
  if(deliveryEditing(host))return;
@@ -103,7 +103,7 @@ function renderOverview(){
   $('overviewTime').textContent=time?.error?'Tidsdata saknas':weekRow?weekRow.minuter+' / 300 min denna vecka':'Ingen tid loggad denna vecka';
   updateCommandOverview();
   renderDeliveryProgress();
-  const days=thinData.zeus_drift_dygn,checks={sjalvtester_ok:'Självtester',exekverare_ok:'Exekverare',vaxel_ok:'Modellanrop',budget_ok:'Budget',felko_ok:'Felkö'};
+  const days=thinData.zeus_drift_dygn,checks={sjalvtester_ok:'Självtester',exekverare_ok:'Köragent',vaxel_ok:'Modellanrop',budget_ok:'Budget',felko_ok:'Felkö'};
   $('overviewStability').innerHTML=!days||days.error?'<p class="muted">Driftdata saknas. Stabilitet är inte verifierad.</p>':thinTable(['Datum','Stabilt dygn','Villkor som återstår'],days.rows.map(r=>[esc(r.dag),r.stabil?'Ja':'Nej',Object.entries(checks).filter(([k])=>r[k]!==true).map(([k,label])=>esc(label)+(r[k]==null?' (saknar värde)':'')).join(', ')||'Alla uppfyllda']));
   const tests=thinData.zeus_selftest_logg,latest=new Map();
   if(tests&&!tests.error)for(const r of tests.rows)if(!latest.has(r.funktion))latest.set(r.funktion,r);

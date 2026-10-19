@@ -37,12 +37,14 @@ function keyStatusFor(provider){
   const row=rows.find(k=>k.status&&k.status!=='checking')||rows[0];
   const state=row.status==='checking'?'pending':'problem';
   const labels={invalid:'Fel nyckel',exhausted:'Saldo slut',pending_budget:'Väntar på budget',unknown:'Okänd status',checking:'Kontrolleras'};
-  return {state,label:labels[row.status]||'Åtgärd krävs',detail:row.checked_at?'Senast kontrollerad '+new Date(row.checked_at).toLocaleString('sv-SE')+'.':'Kontroll ej bekräftad.'};
+  return {state,id:row.id,status:row.status,label:labels[row.status]||'Åtgärd krävs',detail:row.checked_at?'Senast kontrollerad '+new Date(row.checked_at).toLocaleString('sv-SE')+'.':'Kontroll ej bekräftad.'};
 }
 function keyStatusRow(provider){
   const status=keyStatusFor(provider), label=KEY_PROVIDERS[provider]||KEY_SERVICE_LABELS[provider]||provider;
+  // Okänd eller pågående status är inte ett fel på nyckeln: erbjud en kontroll, inte ett byte.
+  const kontroll=status.id&&['unknown','checking','pending_budget'].includes(status.status);
   const action=status.state==='online'?'Byt nyckel':status.state==='missing'?'Lägg till':'Ersätt nyckel';
-  return `<div class="key-status-row"><div class="key-status-copy"><strong>${esc(label)}</strong><small>${esc(KEY_SERVICE_HINTS[provider]||'Modellalternativ i växeln.')}</small></div><div class="key-status-actions"><span class="key-status-label ${status.state}">${esc(status.label)}</span>${status.state==='online'?'<small class="muted">'+esc(status.detail)+'</small>':'<button type="button" data-key-add="'+esc(provider)+'">'+action+'</button>'}</div></div>`;
+  return `<div class="key-status-row"><div class="key-status-copy"><strong>${esc(label)}</strong><small>${esc(KEY_SERVICE_HINTS[provider]||'Modellalternativ i växeln.')}</small></div><div class="key-status-actions"><span class="key-status-label ${status.state}">${esc(status.label)}</span>${status.state==='online'?'<small class="muted">'+esc(status.detail)+'</small>':kontroll?'<button type="button" data-key-check="'+esc(status.id)+'">Kontrollera</button>':'<button type="button" data-key-add="'+esc(provider)+'">'+action+'</button>'}</div></div>`;
 }
 function renderKeyOverview(){
   const overview=$("keyOverview");
@@ -61,7 +63,7 @@ function renderKeyOverview(){
   $("keySummary").innerHTML=`<div class="key-summary-card online"><b>${online}</b><span>Online och verifierade</span></div><div class="key-summary-card missing"><b>${missing}</b><span>Saknar uppgift</span></div><div class="key-summary-card problem"><b>${problem}</b><span>Fel eller okänd status</span></div>`;
   $("keyIntegrationStatus").innerHTML=`<section class="key-status-section"><h4>Kärnkopplingar</h4>${['github','supabase'].map(keyStatusRow).join('')}</section><section class="key-status-section"><h4>Modellalternativ</h4>${KEY_MODEL_PROVIDERS.map(keyStatusRow).join('')}</section><section class="key-status-section"><h4>Övriga tjänster</h4>${KEY_SERVICE_PROVIDERS.filter(p=>!['github','supabase'].includes(p)).map(keyStatusRow).join('')}</section>`;
 }
-$("keyIntegrationStatus").onclick=event=>{const button=event.target.closest?.('[data-key-add]');if(!button||!keyState)return;const provider=button.dataset.keyAdd;$("keyProvider").value=provider;keyProviderChanged();$("keyProvider").scrollIntoView({behavior:'smooth',block:'center'});$("keyLabel").focus();};
+$("keyIntegrationStatus").onclick=event=>{const check=event.target.closest?.('[data-key-check]');if(check){if(!keyBusy&&!keyChecking)checkKeys(check.dataset.keyCheck);return;}const button=event.target.closest?.('[data-key-add]');if(!button||!keyState)return;const provider=button.dataset.keyAdd;$("keyProvider").value=provider;keyProviderChanged();$("keyProvider").scrollIntoView({behavior:'smooth',block:'center'});$("keyLabel").focus();};
 function clearKeyForm(){$("keyValue").value="";$('keyJson').value="";}
 function keyLocked(locked){
   keyReady=!locked;
@@ -107,7 +109,8 @@ function renderKeyState(state){
   if($("keyProvider").value!==previous)keyProviderChanged();
   keyLocked(!state.workspaces.length);renderKeyWorkspaces();
   const names=new Map(state.workspaces.map(w=>[w.id,w.name]));
-  $("keyList").innerHTML=state.keys.length?'<div class="table-scroll"><table><thead><tr><th>Koppling</th><th>Arbetsyta</th><th>Sista fyra</th><th>Status</th><th>Kontroll</th></tr></thead><tbody>'+state.keys.map(k=>`<tr><td>${esc(KEY_PROVIDERS[k.provider])}<br>${esc(k.label)}</td><td>${esc(names.get(k.workspace_id))}</td><td><code>••••${esc(k.last4)}</code></td><td>${esc(KEY_STATUSES[k.status])}${k.rotate_due?'<br>Byt nyckel — serverns rotationsgräns har passerats':''}<br><small>${k.checked_at?esc(new Date(k.checked_at).toLocaleString('sv-SE')):'Ingen kontroll registrerad'}</small></td><td><button type="button" data-key-check="${esc(k.id)}" ${keyBusy||keyChecking?'disabled':''}>Kontrollera igen</button></td></tr>`).join('')+'</tbody></table></div>':'<p class="muted">Inga nycklar sparade i zeus.</p>';
+  const grupper=new Map();for(const k of state.keys){if(!grupper.has(k.provider))grupper.set(k.provider,[]);grupper.get(k.provider).push(k);}
+  $("keyList").innerHTML=state.keys.length?'<div class="ux-kopplingar">'+[...grupper].map(([prov,rows])=>{const dubbletter=rows.length-new Set(rows.map(k=>k.label)).size;return `<article class="ux-koppling"><h4>${esc(KEY_PROVIDERS[prov])}</h4>${dubbletter?'<p class="ux-varning">'+uxIkon('vantar_dig')+' '+(dubbletter+1)+' kopplingar har samma namn. Ingen raderas automatiskt; kontrollera vilken som används.</p>':''}<ul>${rows.map(k=>`<li><div><strong>${esc(k.label)}</strong> <code>••••${esc(k.last4)}</code><br><small class="muted">${esc(names.get(k.workspace_id))} · ${k.checked_at?'kontrollerad '+esc(new Date(k.checked_at).toLocaleString('sv-SE')):'Ingen kontroll registrerad'}</small></div><div class="ux-koppling-status">${uxChip(k.status==='working'?'klar':['invalid','exhausted'].includes(k.status)?'blockerad':k.status==='checking'?'kors':'okand',KEY_STATUSES[k.status])}${k.rotate_due?'<small>Byt nyckel — serverns rotationsgräns har passerats</small>':''}<button type="button" data-key-check="${esc(k.id)}" ${keyBusy||keyChecking?'disabled':''}>Kontrollera igen</button></div></li>`).join('')}</ul></article>`;}).join('')+'</div>':'<p class="muted">Inga nycklar sparade i zeus.</p>';
   $("keyAudit").innerHTML=state.audit.length?'<table><thead><tr><th>Vem</th><th>När</th><th>Händelse</th></tr></thead><tbody>'+state.audit.map(a=>`<tr><td>${esc(a.actor_label)}</td><td>${esc(a.created_at)}</td><td>${esc(a.action_label)}</td></tr>`).join('')+'</tbody></table>':'Inga nyckeländringar registrerade.';
   renderKeyOverview();
 }

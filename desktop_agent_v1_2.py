@@ -520,6 +520,65 @@ TOOLS = [
     },
     {
         "type": "function",
+        "name": "systemkarta_spara",
+        "description":
+            "Only in a [SYSTEMKARTA] task: save the system map of an approved "
+            "project. List every system the delivery needs, by layer, and mark "
+            "each as finns (name the inventory entry in kalla), delvis or "
+            "saknas (say what must be done in atgard). Something not in the "
+            "inventory is missing; never claim it exists. Add the main "
+            "connections between components. For every component propose an "
+            "execution mode in utforande: automatiskt (Zeus does it within budget "
+            "and mandate), manuellt (a person should do it, e.g. a one-time account "
+            "or contract; explain what, why and how often in manuellt_varfor) or "
+            "blockerat (no automation and no manual way yet). Something missing is "
+            "never automatiskt. This is only a proposal; Tobias decides manual work. "
+            "The database checks the shape; "
+            "if it refuses, fix what it names and save again.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "sammanfattning": {"type": "string", "minLength": 10, "maxLength": 1000},
+                "komponenter": {
+                    "type": "array", "minItems": 1, "maxItems": 40,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "id": {"type": "string", "pattern": "^[a-z0-9_-]{1,40}$"},
+                            "namn": {"type": "string", "minLength": 2, "maxLength": 80},
+                            "lager": {"enum": ["anvandare", "gransnitt", "logik", "data", "betalning",
+                                               "distribution", "drift", "extern"]},
+                            "status": {"enum": ["finns", "delvis", "saknas"]},
+                            "behov": {"type": "string", "maxLength": 300},
+                            "kalla": {"type": "string", "maxLength": 200},
+                            "atgard": {"type": "string", "maxLength": 300},
+                            "utforande": {"enum": ["automatiskt", "manuellt", "blockerat"]},
+                            "manuellt_varfor": {"type": "string", "maxLength": 300}
+                        },
+                        "required": ["id", "namn", "lager", "status", "utforande"],
+                        "additionalProperties": False
+                    }
+                },
+                "kanter": {
+                    "type": "array", "maxItems": 80,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "fran": {"type": "string"},
+                            "till": {"type": "string"},
+                            "text": {"type": "string", "maxLength": 80}
+                        },
+                        "required": ["fran", "till"],
+                        "additionalProperties": False
+                    }
+                }
+            },
+            "required": ["sammanfattning", "komponenter"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
         "name": "utskick_lage",
         "description":
             "Daily outreach task only (migrations 077 and 079): forslag lists "
@@ -1147,7 +1206,7 @@ def execute_tool(name, args, approval_handler):
     if name == "note":
         return _record_note((args or {}).get("text"))
 
-    if name.startswith("board_") or name in ("idea_submit", "idea_incomplete") or name.startswith(("utskick_", "projekt_")):
+    if name.startswith("board_") or name in ("idea_submit", "idea_incomplete", "systemkarta_spara") or name.startswith(("utskick_", "projekt_")):
         op = BOARD_OPS.get(name)
         if not op:
             return {
