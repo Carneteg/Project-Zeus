@@ -129,6 +129,13 @@ export function actualCostSek(u: Usage, p: Price): number {
   return Math.round(cost * 10000) / 10000;
 }
 
+/** 129: cachetokens till loggraden. Bara de som leverantören rapporterade; inget gissas. */
+export function cacheFields(u: Usage): { cache_las_tokens?: number; cache_skriv_tokens?: number } {
+  const tal = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : undefined);
+  const las = tal(u.cache_read_input_tokens), skriv = tal(u.cache_creation_input_tokens);
+  return { ...(las !== undefined ? { cache_las_tokens: las } : {}), ...(skriv !== undefined ? { cache_skriv_tokens: skriv } : {}) };
+}
+
 export type Route = { ordning: number; provider: string; model: string; verktyg?: string[]; topp?: boolean };
 export type Lock = { provider: string; model: string };
 

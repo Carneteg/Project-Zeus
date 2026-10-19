@@ -111,6 +111,15 @@ class Klass(unittest.TestCase):
         self.assertEqual(worker.task_klass("[KLASS:koda-stor] x", "skriva"), "skriva")
         self.assertEqual(worker.task_klass("x", "granska"), "granska")
         self.assertEqual(worker.task_klass("x", "påhittad"), "research")
+        # Växelplanen 3c: en sammanfattning väljs med regel, utan modellanrop.
+        self.assertEqual(worker.task_klass("Sammanfatta veckans leveranser", "research"), "sammanfatta")
+        self.assertEqual(worker.task_klass("[TEXTLÄGE] summera rådets utlåtanden", "research"), "sammanfatta")
+        self.assertEqual(worker.task_klass("Gör en sammanfattning av kostnaderna", "research"), "sammanfatta")
+        self.assertEqual(worker.task_klass("Analysera marknaden och sammanfatta", "research"), "research",
+                         "bara början av målet räknas")
+        self.assertEqual(worker.task_klass("[KLASS:granska] Sammanfatta", "research"), "granska", "uttrycklig klass vinner")
+        self.assertEqual(worker.task_klass("Skriv tre mejl", "research"), "research",
+                         "skriva väljs inte med regel: dess rutter börjar dyrare än research")
 
 
 class Factory(unittest.TestCase):

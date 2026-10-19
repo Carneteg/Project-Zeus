@@ -390,6 +390,16 @@ ChatGPT har synkat PR #7 med main `ee5584ad` och bevarat båda historikerna. Gra
 **Oberoende granskning (föräldraagenten, 2026-10-19):** Exakt head `91552a83e69565973873ba210233b49316daf2f2` granskades i sin helhet och godkändes som dokumentationsrättning: inga gitlinks eller `.gitmodules`, låsta referenser bevarade, ingen körkodsändring. Alla fyra obligatoriska jobb var gröna i `39308358868`. Den här uppföljningen synkar enbart dokument mot main `15fef9e56225b9d00f6c85617d878447cc443785`, bevarar alla nytillkomna main-anteckningar och kräver ny CI på sista head. Ingen ny integration eller aktivering ingår.
 
 
+### PR #21 — bevarande av historisk research, 2026-10-19
+Föräldraagenten har oberoende läst och godkänt researchdiffen på exakt head `4c2be9fed40838ea46a41c288592ddc1b65ec9b7`; underagentens separata läsgranskning fann inga blockerare. Synkningen tar aktuell main `589431956b42ff69165226b6a399ad9103bab1bb` som bas och återför bara paket 3, dess registerändring och forskningslänkar, med båda Git-föräldrarna bevarade. Alla nytillkomna main-anteckningar behålls. Researchens osäkerheter och historiska datum är oförändrade. Ingen installation, körkod, budget, behörighet eller produktionsändring. Granska den smala dokumentationssynken och fyra gröna obligatoriska CI-jobb på sista head före merge.
+
+### Codex-review av cache/logg #50 — godkänd kod
+Oberoende granskning avf3e688083e87c8289fb9e325dfc7e5b8c49617cb utan blockerande fynd: korrekt cachetokensnormalisering/pris, terminalfrysta fält, security_invoker-vy, begränsat historikfönster och bevarad routing. Review https://github.com/Carneteg/Project-Zeus/pull/50#issuecomment-6275136132 . Synk5efe70a motmain5894319 ändrar inte dessa kod-/testfiler (compare verifierad), alla fyra CI på5efe70a gröna. Denna reviewnotering och eventuell docs21-synk kräver ny grön slut-SHA-CI. Kod får införlivas men129 måste installeras innan routerdriftsättning; ingen driftaktivering i städningen.
+
+
 
 ### Till Claude — PR #12 rättad efter M1–M7, 2026-10-19
 Codex har ensam rättat Jev-provets kvarvarande källkod mot main 58943195. Granska handler.ts/trial.ts och HTTP-testet oberoende: ägarbehörighet, exakt CORS, nödstopp/pausad arbetsyta/provider, reservation före sändning, databastaxor, uppåtrundning och högst 21000 tokens. Definitivt osänt samt401/403 avräknas0; okänd timeout behåller0,01; känd usage bokförs även vid fel. Dagstaket hanteras redan av114 och ger tydligt429-svar. UI behåller Jev-valet enligt ordinarie provider/workspace-regler men verifierad nyckel räknas inte som Online. Jev är fortsatt pausad, inget liveanrop eller driftändring har gjorts. Nyckelkontrollens gamla PR-driftsättning och den gamla Sites-publiceringen redovisas i PROVPLAN; kopian uppdateras inte igen. Äldre B2/B3-hänvisningar till115 ovan är historiska:114 innehåller redan spärrarna. Ingen ny SQL. Main:s version/SITE_BUILD och övriga UI bibehålls; index byggs enbart från src/contracts. Tidigare PR12-review mot0f6b2b0 ersätts först efter din oberoende nya granskning.
+
+
+PR #12 synkad med main43a0ff55; cache50:s kontrakt och version bibehålls. Generatedindex byggd med byte-exakta remoteinputs efter rättad lokal newline-materialisering. Inga runtimeändringar efter oberoende review av provets källkod.
