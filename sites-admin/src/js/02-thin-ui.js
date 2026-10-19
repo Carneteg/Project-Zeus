@@ -282,7 +282,7 @@ function ensureProjectDriftUi(){
   card.addEventListener('click',e=>{const select=e.target.closest('[data-project-drift-id]');if(select){projectDriftSelected=select.dataset.projectDriftId;renderProjectDrift();return;}const pause=e.target.closest('[data-project-pause]');if(pause)projectPause(pause.dataset.projectPause,pause.dataset.projectPauseAction==='pause');});
 }
 function projectDriftStatus(row){return row.projekt_status==='pausad'?'Pausat':row.projekt_status==='dödad'?'Avslutat':'Aktivt';}
-function projectDriftBuild(row){return row.bygg_status?PROJECT_BUILD_LABELS[row.bygg_status]||'Okänd byggstatus':'Ej publicering i mandatet';}
+function projectDriftBuild(row){const lage=typeof projektByggLage==='function'&&typeof forloppRad==='function'?projektByggLage(forloppRad(row.project_id)):null;if(lage)return lage.etikett+' · ingen körning pågår';return row.bygg_status?PROJECT_BUILD_LABELS[row.bygg_status]||'Okänd byggstatus':'Ej publicering i mandatet';}
 function projectDriftMoney(v){return v===null||v===undefined?'—':thinMoney(v);}
 function renderProjectDrift(){
   const data=thinData.zeus_projekt_drift, list=$("projectDriftList"), detail=$("projectDriftDetail");if(!list||!detail)return;
