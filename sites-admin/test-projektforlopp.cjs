@@ -22,3 +22,31 @@ out=ctx.forloppHtml({...rad,kraver_atgard:null,url:'javascript:alert(1)',bygg_st
 assert(!out.includes('Kräver åtgärd'));assert(!out.includes('<iframe'),'bara https förhandsvisas');assert(out.includes('Bygget är klart.'));
 assert(ctx.forloppHtml(undefined).includes('okänt, inte tomt'),'ett läsfel är okänt');
 console.log('PASS no action when nothing is needed, only https is previewed, and a read error is unknown');
+// Tobias 2026-10-19: ett misslyckat första bygge visas som misslyckat med orsak, inte som väntande.
+const misslyckat={...rad,bygg_status:'vantar',url:null,bygg_klara:0,bygg_misslyckade:1,pagaende:0,kraver_atgard:null,
+ senaste_fel:'Projekt: ZEUS_PRODUKTER_REPO saknas i workerns .env (docs/projekt/INSTALLATION.md). Inget modellanrop gjordes.'};
+let lage=ctx.projektByggLage(misslyckat);
+assert(lage&&lage.etikett==='Bygget misslyckades'&&lage.pc,'saknad datorkonfiguration känns igen');
+out=ctx.forloppHtml(misslyckat);
+assert(out.includes('Bygget misslyckades')&&out.includes('ZEUS_PRODUKTER_REPO')&&out.includes('Ingen körning pågår'),'orsak och att inget pågår syns');
+assert(out.includes('Molnbygget kan inte ta över'),'molnbygget som inte är driftsatt skiljs från datorns konfiguration');
+assert(out.includes('startas inte om')&&out.includes('nytt bygguppdrag'),'om ett nytt uppdrag skapas sägs');
+lage=ctx.projektByggLage({...misslyckat,senaste_fel:'växeln HTTP 500'});
+assert(lage&&!lage.pc&&lage.orsak.includes('växeln HTTP 500'),'annat fel visas som det är');
+assert(ctx.projektByggLage({...misslyckat,pagaende:1})===null,'ett pågående bygge är inte misslyckat');
+assert(ctx.projektByggLage({...misslyckat,bygg_misslyckade:0})===null,'utan misslyckat bygge väntar projektet');
+assert(ctx.projektByggLage({...misslyckat,bygg_klara:1,bygg_status:'bygger'})===null,'ett tidigare lyckat bygge ändrar inte statusen');
+const runtime=fs.readFileSync(__dirname+'/../cloud_runtime.py','utf8');
+assert.strictEqual(vm.runInContext('MOLNBYGGE_DRIFTSATT',ctx),/\nSPLIT_BUILD_READY = True\n/.test(runtime),'texten om molnbygget följer SPLIT_BUILD_READY');
+console.log('PASS a failed first build shows the failure, its cause, that nothing runs, and keeps PC config apart from the cloud build');
+// Tobias 2026-10-19: det ägaren skriver får inte försvinna när vyn uppdateras.
+out=ctx.forloppHtml(misslyckat,{belopp:'250',motivering:'Bygg klart',instruktion:'Bara sidan nu',hoj:true});
+assert(out.includes('value="250"')&&out.includes('value="Bygg klart"')&&out.includes('Bara sidan nu'),'utkastet ritas tillbaka');
+assert(out.includes('data-forlopp-snabb="250" aria-pressed="true"'),'valt snabbval markeras');
+assert(out.includes('Ny byggbudget blir'),'den nya budgeten visas innan beslutet');
+assert(ctx.forloppNyBudget(50,'abc')===''&&ctx.forloppNyBudget(50,'6000')==='','ogiltigt belopp ger ingen förhandsvisning');
+assert(!ctx.forloppHtml(misslyckat,{belopp:'"><img onerror=1>'}).includes('<img onerror'),'utkastet escapas');
+const thin=fs.readFileSync(__dirname+'/src/js/02-thin-ui.js','utf8'),forl=fs.readFileSync(__dirname+'/src/js/19-projektforlopp.js','utf8');
+assert(thin.includes('if(detail.dataset.sig!==detailHtml)'),'projektdetaljen ritas bara om när innehållet ändras');
+assert(forl.includes('if(box.dataset.sig===sig)return'),'förloppet ritas bara om när det ändras');
+console.log('PASS typed values survive refreshes, quick picks and the new budget show, and drafts are escaped');
