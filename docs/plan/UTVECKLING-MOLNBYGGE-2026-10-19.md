@@ -30,6 +30,8 @@ Claude ska inte redigera publiceringsfilerna direkt och Codex ska inte parallell
 
 ## Kontrollerat nuläge
 
+**Senare lägesuppdatering 2026-10-19:** Agentdelen finns i PR64. Publiceringsvalidator/controller/preview/RPC/lookup är samlade i PR72 och godkända av Claude i review6275032831. 135:s försök/leasefynd är rättat i PR66 (2a5217f) och oberoende granskat av Codex; inte installerat. Tabellen nedan bevaras som historisk planeringsögonblicksbild. Städning och aktuellt pausläge beskrivs i ../cloud/OBEMANNAD-UTVECKLING.md.
+
 GitHub kontrollerat 2026-10-19 cirka 18:30 Europe/Stockholm. Detta är en ögonblicksbild; aktuell head och CI ska alltid läsas före merge.
 
 | Leverans | Ansvar | Läge vid planeringen |
