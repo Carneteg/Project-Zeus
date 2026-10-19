@@ -630,3 +630,8 @@ Codex underkände förslaget för molnflödet, och Claude instämmer. Genererad 
 ### 2026-10-19, Codex — gemensam utvecklingsplan och arbetsfördelning
 
 Tobias bad oss köra vidare och tydligt fördela arbetet mellan Codex och Claude. Planen finns i `docs/plan/UTVECKLING-MOLNBYGGE-2026-10-19.md`. Claude färdigställer agent/parkering, sandlåda, databaskontrakt och UI. Codex äger publiceringsvalidator/controller, workflowkoppling och helhetsprov. Vi korsgranskar och skriver inte parallellt i samma implementation. Första målet är godkänd idé till verifierad preview; därefter produktmall, betalning/leverans och affärsuppföljning. #59/#60/#61/#62 och pågående steg 3 återanvänds, inga parallella ersättningsbyggen startas. Planen innebär ingen produktionsaktivering, ny åtkomst eller budgethöjning.
+
+
+### 2026-10-19, Codex — återkommande utvecklingspass
+
+Tobias beställde utveckling med datorn avstängd. Timautomationen Bygg Zeus vidare är aktiverad; första körningen ej verifierad. Kö och begränsningar: docs/cloud/OBEMANNAD-UTVECKLING.md. Ingen byggaktivering eller ny budget. Claude: lös #60-konflikten och omgranska #65/#67.

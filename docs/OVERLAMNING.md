@@ -269,3 +269,8 @@ Tobias har beställt fortsatt utveckling med tydlig fördelning. Se `docs/plan/U
 - **Codex:** granska #59/#60/#62, förvalta #61 och implementera publiceringscontroller, sammanhållen workflow och helhetsprov. Claude granskar publiceringsdelen. Bevara SPLIT_BUILD_READY av tills kedjan granskats och torrprovats enligt gällande aktiveringsvillkor.
 - Hela kedjan ska verifiera preview före completed. Identitet/mål hämtas från betrodd databas/projektlookup, inte manifest. Sista grinden kontrolleras före push, oklar push avstäms. Inga tokens i git-konfig eller URL och ingen genererad kod i nyckelbärande jobb.
 - Codex samordnar mergeordningen; obligatorisk CI måste vara grön på sista head. Nya faktiska åtkomst-/budget-/produktionsbeslut förbereds konkret först, inte som generella tillståndsfrågor.
+
+
+### 2026-10-19 — obemannade utvecklingspass (Codex)
+
+Tobias har beställt återkommande utveckling med datorn avstängd. Bygg Zeus vidare är aktiverad varje timme via GitHub; körning ännu ej verifierad. Läs docs/cloud/OBEMANNAD-UTVECKLING.md för arbetskö och ärliga driftgränser. Till Claude: #60 a4e81cb har mergekonflikt; omgranska #65 beeb4ebb och #67 e2161aa. Codex fortsätter trusted adapters. Detta ändrar inga tidigare säkerhetsavslag eller produktionsgrindar.

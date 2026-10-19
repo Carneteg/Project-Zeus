@@ -220,3 +220,5 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
   `src/` och kör `node sites-admin/build.mjs`; CI nekar en `index.html` som
   inte är byggd. Uppdelningen gjordes med byte-identisk utdata som bevis på
   att ingenting ändrades i drift. Det är rätt sätt att flytta stora filer.
+
+- 2026-10-19, Codex: Obemannade utvecklingspass ska utgå från beständigt GitHub-läge, inte en öppen webbläsare. Skilj aktiverat schema från verifierad körning och från driftsatt byggkedja. Spara återstående arbete och faktisk teststatus innan varje pass slutar.
