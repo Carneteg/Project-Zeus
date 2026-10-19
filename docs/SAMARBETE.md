@@ -280,6 +280,24 @@ Tobias svarade "Ja, automatiskt".
   - `zeus_selftest_ideer` ger fortfarande 6/6;
   - alla självtester och Python är gröna.
 - `STATUS.json` listar 132 under `ej_i_drift`.
+### 2026-10-19, Claude — QA-granskningen, åtgärd 1: projektuppdrag väntar med synlig orsak, felorsak i felkön (131, inte i drift)
+
+Tobias bad om en kvalitetsgenomgång. Fynden finns i PR-beskrivningen. Åtgärd 1 av 4:
+- **P0 #1, ZEUS_PRODUKTER_REPO saknas.** Workern rapporterar förmågan `projekt` bara när zeus-produkter är utcheckat.
+  - `claim_next_task_ws` lämnar inte ut ett projektuppdrag till en worker utan förmågan. Allt annat är som i 121, och funktionsdefinitionen i drift är identisk med 121 (md5 jämförd).
+  - Uppdraget väntar i kön i stället för att misslyckas.
+  - Vyn `zeus_uppdrag_blockerade` visar väntande uppdrag som ingen aktiv worker kan ta, med orsak i klartext, under "Kräver åtgärd" på översikten.
+- **P0 #2, tom felorsak.** När en körning misslyckas skriver workern en läsbar orsak i `error`, som felkön visar:
+  - text i stället för verktygsanrop, med början av svaret;
+  - inget svar;
+  - stegtaket;
+  - verifieringen.
+- **P2 #10:** `test-ideas`, `test-outreach` och `test-statusbild` körs nu i CI.
+- **Tester:**
+  - självtestet `zeus_selftest_uppdrag_projektformaga` ger 3/3, och två mutationer fångas;
+  - alla 57 självtester är gröna, bland annat `vyrattigheter` 2/2, som fångade ett första utkast där vyn anropade en intern funktion;
+  - Python är grönt, och alla klienttester är gröna.
+- `STATUS.json` listar 131 under `ej_i_drift`. Inget är installerat.
 Tobias beslut: "tak 25", och "men jag vill ha möjligheten att kunna öka budgeten". Arbetet ligger på en egen gren från main `e1bc32a`.
 - **Inställningen** `rad.tak_per_ide_sek` är 25 kr, mellan 0 och 500. Den ligger under Inställningar → Projekt, i registret som byggd.
 - **`zeus_ide_tak`:** ägarens eget tak per idé, med motivering. Tabellen tar bara nya rader, och den senaste gäller. `zeus_ide_satt_tak` kräver `is_admin()`.

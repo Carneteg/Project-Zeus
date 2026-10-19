@@ -256,3 +256,32 @@ class Ops(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QaForkontroll(unittest.TestCase):
+    """131: project tasks wait for a worker with zeus-produkter, and a failed
+    run says why (QA-granskningen 2026-10-19)."""
+
+    def test_the_worker_offers_projekt_only_with_the_repo_checked_out(self):
+        with tempfile.TemporaryDirectory() as d:
+            with mock.patch.dict("os.environ", {"ZEUS_PRODUKTER_REPO": ""}):
+                self.assertFalse(worker.projekt_repo_finns())
+            with mock.patch.dict("os.environ", {"ZEUS_PRODUKTER_REPO": d}):
+                self.assertFalse(worker.projekt_repo_finns())
+                (Path(d) / ".git").mkdir()
+                self.assertTrue(worker.projekt_repo_finns())
+        src = Path(worker.__file__).read_text(encoding="utf-8")
+        self.assertIn('if projekt_repo_finns():\n        capabilities.append("projekt")', src)
+
+    def test_a_failed_run_gets_a_readable_reason(self):
+        orsak = worker.agent_fel_orsak
+        self.assertIn("modellen gav inget svar", orsak({"status": "stopped", "summary": "No executable action returned."}))
+        text = orsak({"status": "stopped", "summary": "Komponenter: A, B" + "x" * 500})
+        self.assertIn("med text i stället för att anropa ett verktyg", text)
+        self.assertIn("Komponenter: A, B", text)
+        self.assertLess(len(text), 400)
+        self.assertIn("stegtaket", orsak({"status": "max_steps"}))
+        self.assertIn("verifieringen", orsak({"status": "verification_failed", "summary": "saknar källa"}))
+        self.assertIn("status konstigt", orsak({"status": "konstigt"}))
+        src = Path(worker.__file__).read_text(encoding="utf-8")
+        self.assertIn('**({"error": agent_fel_orsak(outcome)[:500]} if final_status == "failed" else {}),', src)
