@@ -14,7 +14,6 @@ jobs:
     environment: zeus-cloud
     env:
       SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co
-      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       ZEUS_AUTO_UPDATE: '0'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -24,7 +23,13 @@ jobs:
       - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
         with:
           python-version: '3.12'
+      - name: Install locked cloud dependencies without credentials
+        run: python -m pip install --require-hashes --no-deps -r requirements-cloud.txt
+      - name: Check worker and PDF imports without credentials
+        run: python -c "import worker_v1_2; import pypdf"
       - run: python -m unittest discover -s cloud -v
       - run: python cloud_runtime.py --preflight
       - name: Run one task only after review gate is lifted
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python cloud_runtime.py
