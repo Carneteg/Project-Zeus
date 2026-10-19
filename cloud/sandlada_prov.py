@@ -7,7 +7,9 @@ ordinary tests pass.
 Exit code 0 only if:
   1. the attack bundle runs and all its isolation tests pass (nothing leaked);
   2. a bundle with a failing test is reported red, with the test's name;
-  3. a bundle whose commit does not build on base is refused before Docker.
+  3. a bundle whose commit does not build on base is refused before Docker;
+  4. a bundle whose tests flood the output is stopped at the byte limit and
+     its container is gone afterwards (none left behind at all).
 """
 import json
 import os
@@ -78,6 +80,22 @@ class Rod(unittest.TestCase):
 '''
 
 
+FLOD = '''import sys, unittest
+
+
+class Flod(unittest.TestCase):
+    def test_flod(self):
+        while True:
+            sys.stdout.write('x' * 65536)
+'''
+
+
+def leftover_containers():
+    out = subprocess.run(['docker', 'ps', '-a', '--filter', 'name=zeus-sandlada-', '-q'],
+                         capture_output=True, text=True, check=True).stdout
+    return out.split()
+
+
 def git(repo, *args):
     env = {'PATH': os.environ['PATH'], 'GIT_AUTHOR_NAME': 'prov', 'GIT_AUTHOR_EMAIL': 'prov@invalid',
            'GIT_COMMITTER_NAME': 'prov', 'GIT_COMMITTER_EMAIL': 'prov@invalid', 'HOME': str(repo)}
@@ -123,6 +141,7 @@ def main():
         base = git(origin, 'rev-parse', 'HEAD')
         angrepp, angrepp_sha = make_bundle(origin, tmp, 'angrepp', {'tests/test_angrepp.py': ANGREPP})
         rod, rod_sha = make_bundle(origin, tmp, 'rod', {'tests/test_rod.py': ROD})
+        flod, flod_sha = make_bundle(origin, tmp, 'flod', {'tests/test_flod.py': FLOD})
         # A commit on an unrelated root: it does not build on base.
         git(origin, 'checkout', '-q', '--orphan', 'frammande')
         git(origin, 'rm', '-q', '-rf', '.')
@@ -151,6 +170,14 @@ def main():
         print('främmande:', json.dumps(r, ensure_ascii=False))
         if r['ok'] or r['antal'] != 0 or 'base' not in r.get('fel', ''):
             failures.append('en commit som inte bygger på base nekades inte')
+
+        r = run_case(repo, tmp, flod, base, flod_sha)
+        print('flod:', json.dumps(r, ensure_ascii=False))
+        if r['ok'] or 'utdata' not in r.get('fel', ''):
+            failures.append('en flod av utdata stoppades inte vid gränsen')
+        left = leftover_containers()
+        if left:
+            failures.append(f'containrar ligger kvar: {left}')
     for f in failures:
         print('FEL:', f)
     print('OK' if not failures else 'MISSLYCKADES')

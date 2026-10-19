@@ -7,8 +7,10 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import sys
 import types
 import unittest
+from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('sandlada', REPO / 'cloud' / 'sandlada.py')
@@ -76,6 +78,34 @@ class ExportTree(unittest.TestCase):
         self.assertFalse((dest / '.git').exists())
         self.assertNotIn('sandlada', git(self.repo, 'for-each-ref'), 'the temporary ref is removed')
 
+    def test_refuses_a_too_large_bundle_before_git_reads_it(self):
+        b, sha = self.bundle({'y.txt': 'y'})
+        with patch.object(s, 'MAX_BUNDLE_BYTES', 10), patch.object(s, '_git', side_effect=AssertionError('git ran')):
+            with self.assertRaisesRegex(s.SandladaFel, 'för stort'):
+                s.export_tree(self.repo, b, self.base, sha, self.t / 'w')
+
+    def test_refuses_a_too_large_tree_before_extracting_anything(self):
+        b, sha = self.bundle({f'f{i}.txt': 'x' for i in range(5)})
+        with patch.object(s, 'MAX_TREE_FILES', 3), patch.object(s, '_extract', side_effect=AssertionError('extracted')):
+            with self.assertRaisesRegex(s.SandladaFel, 'för stort'):
+                s.export_tree(self.repo, b, self.base, sha, self.t / 'w')
+        self.assertNotIn('sandlada', git(self.repo, 'for-each-ref'))
+        b, sha = self.bundle({'stor.txt': 'x' * 5000}, name='stor')
+        with patch.object(s, 'MAX_TREE_BYTES', 1000):
+            with self.assertRaisesRegex(s.SandladaFel, 'för stort'):
+                s.export_tree(self.repo, b, self.base, sha, self.t / 'w2')
+        self.assertFalse((self.t / 'w2').exists())
+
+    def test_refuses_a_submodule_entry(self):
+        git(self.origin, 'checkout', '-q', '--detach', 'main')
+        git(self.origin, 'update-index', '--add', '--cacheinfo', '160000,' + self.base + ',sub')
+        git(self.origin, 'commit', '-q', '-m', 'sub')
+        sha = git(self.origin, 'rev-parse', 'HEAD')
+        b = self.t / 'sub.bundle'; git(self.origin, 'bundle', 'create', str(b), 'main..HEAD')
+        git(self.origin, 'checkout', '-q', 'main')
+        with self.assertRaisesRegex(s.SandladaFel, 'filtyp'):
+            s.export_tree(self.repo, b, self.base, sha, self.t / 'w')
+
     def test_refuses_a_commit_that_does_not_build_on_base(self):
         git(self.origin, 'checkout', '-q', '--orphan', 'annan')
         git(self.origin, 'rm', '-q', '-rf', '.')
@@ -84,6 +114,7 @@ class ExportTree(unittest.TestCase):
         b = self.t / 'annan.bundle'; git(self.origin, 'bundle', 'create', str(b), 'annan')
         with self.assertRaisesRegex(s.SandladaFel, 'base'):
             s.export_tree(self.repo, b, self.base, sha, self.t / 'w')
+        self.assertNotIn('sandlada', git(self.repo, 'for-each-ref'), 'the ref is removed after an ancestry failure too')
 
     def test_refuses_short_or_odd_shas(self):
         b, sha = self.bundle({'y.txt': 'y'})
@@ -109,36 +140,62 @@ class ExportTree(unittest.TestCase):
 
 
 class RunTests(unittest.TestCase):
-    def fake(self, out, code=0):
-        return lambda *a, **k: types.SimpleNamespace(stdout=out, stderr='', returncode=code)
+    def fake(self, out, code=0, stopped=None):
+        return lambda cmd, timeout, on_stop=None: (code, out.encode(), stopped)
 
     def test_green(self):
-        r = s.run_tests('/tmp', SHA, run=self.fake('test_a (t.T.test_a) ... ok\n\nRan 1 test in 0.0s\n\nOK\n'))
+        r = s.run_tests('/tmp', SHA, stream=self.fake('test_a (t.T.test_a) ... ok\n\nRan 1 test in 0.0s\n\nOK\n'),
+                        remove=lambda n: None)
         self.assertTrue(r['ok']); self.assertEqual(r['antal'], 1)
         s.validate_result(r)
 
     def test_red_names_the_failed_test(self):
         out = 'FAIL: test_b (t.T.test_b)\n\nRan 2 tests in 0.0s\n\nFAILED (failures=1)\n'
-        r = s.run_tests('/tmp', SHA, run=self.fake(out, 1))
+        r = s.run_tests('/tmp', SHA, stream=self.fake(out, 1), remove=lambda n: None)
         self.assertFalse(r['ok']); self.assertEqual(r['fel_tester'], ['t.T.test_b'])
         s.validate_result(r)
 
     def test_only_skipped_is_not_green(self):
-        out = 'Ran 1 test in 0.0s\n\nOK (skipped=1)\n'
-        r = s.run_tests('/tmp', SHA, run=self.fake(out))
+        r = s.run_tests('/tmp', SHA, stream=self.fake('Ran 1 test in 0.0s\n\nOK (skipped=1)\n'), remove=lambda n: None)
         self.assertFalse(r['ok']); self.assertIn('hoppades', r['fel'])
+        s.validate_result(r)
 
-    def test_timeout_kills_the_container(self):
-        calls = []
-        def run(cmd, **k):
-            calls.append(cmd)
-            if cmd[:2] == ['docker', 'run']:
-                raise subprocess.TimeoutExpired(cmd, 1)
-            return types.SimpleNamespace(returncode=0)
-        r = s.run_tests('/tmp', SHA, timeout=1, run=run)
-        self.assertFalse(r['ok']); self.assertIn('tidsgränsen', r['fel'])
-        self.assertEqual(calls[1][:2], ['docker', 'kill'])
-        self.assertEqual(calls[1][2], calls[0][calls[0].index('--name') + 1])
+    def test_nonzero_exit_without_failures_is_red_with_a_reason(self):
+        r = s.run_tests('/tmp', SHA, stream=self.fake('Ran 1 test in 0.0s\n\nOK\n', 137), remove=lambda n: None)
+        self.assertFalse(r['ok']); self.assertIn('137', r['fel'])
+        s.validate_result(r)
+
+    def test_timeout_and_flood_remove_the_container(self):
+        for stopped, text in (('tid', 'tidsgränsen'), ('utdata', 'utdata')):
+            removed = []
+            def stream(cmd, timeout, on_stop=None):
+                on_stop()
+                return None, b'', stopped
+            r = s.run_tests('/tmp', SHA, timeout=1, stream=stream, remove=removed.append)
+            self.assertFalse(r['ok']); self.assertIn(text, r['fel'])
+            self.assertTrue(removed and all(n.startswith('zeus-sandlada-') for n in removed))
+            s.validate_result(r)
+
+
+class StreamOutput(unittest.TestCase):
+    """stream_output with a real process, no Docker."""
+
+    def test_flood_is_stopped_and_memory_stays_bounded(self):
+        stopped = []
+        code, tail, why = s.stream_output(
+            [sys.executable, '-c', 'import sys\nwhile True: sys.stdout.write("x" * 65536)'],
+            timeout=30, limit=1_000_000, tail_bytes=10_000, on_stop=lambda: stopped.append(1))
+        self.assertEqual(why, 'utdata'); self.assertIsNone(code)
+        self.assertLessEqual(len(tail), 10_000); self.assertEqual(stopped, [1])
+
+    def test_timeout_is_stopped(self):
+        code, tail, why = s.stream_output([sys.executable, '-c', 'import time; time.sleep(30)'], timeout=1)
+        self.assertEqual(why, 'tid')
+
+    def test_normal_output_keeps_the_end(self):
+        code, tail, why = s.stream_output(
+            [sys.executable, '-c', 'print("a" * 50000); print("Ran 3 tests")'], timeout=30, tail_bytes=1000)
+        self.assertEqual((code, why), (0, None)); self.assertTrue(tail.rstrip().endswith(b'Ran 3 tests'))
 
 
 class ValidateResult(unittest.TestCase):
@@ -150,6 +207,29 @@ class ValidateResult(unittest.TestCase):
     def test_accepts_a_valid_result_as_dict_or_json(self):
         self.assertTrue(s.validate_result(self.base())['ok'])
         self.assertTrue(s.validate_result(json.dumps(self.base()))['ok'])
+
+    def test_size_limit_applies_to_a_dict_too(self):
+        d = self.base(ok=False, misslyckade=1, utdrag=['x' * 300] * 3)
+        self.assertFalse(s.validate_result(d)['ok'])
+        with patch.object(s, 'MAX_RESULT_BYTES', 500):
+            with self.assertRaisesRegex(s.SandladaFel, 'för stort'):
+                s.validate_result(d)
+
+    def test_numbers_must_be_finite_and_reasonable(self):
+        for bad in (self.base(sekunder=float('nan')), self.base(sekunder=float('inf')), self.base(sekunder=-1),
+                    self.base(antal=s.MAX_TESTS + 1)):
+            with self.assertRaises(s.SandladaFel):
+                s.validate_result(bad)
+        with self.assertRaises(s.SandladaFel):
+            s.validate_result('{"schema": 1, "ok": true, "commit": "%s", "kommando": "x", "antal": 1, "misslyckade": 0, "sekunder": NaN}' % SHA)
+
+    def test_counts_must_agree_with_ok(self):
+        for bad in (self.base(misslyckade=1), self.base(hoppade=3), self.base(antal=0), self.base(fel='x'),
+                    self.base(misslyckade=4, ok=False), self.base(ok=False)):
+            with self.assertRaises(s.SandladaFel):
+                s.validate_result(bad)
+        self.assertFalse(s.validate_result(self.base(ok=False, misslyckade=1))['ok'])
+        self.assertFalse(s.validate_result(self.base(ok=False, fel='tidsgränsen 900 s', antal=0))['ok'])
 
     def test_refuses_extra_or_missing_keys(self):
         with self.assertRaises(s.SandladaFel):

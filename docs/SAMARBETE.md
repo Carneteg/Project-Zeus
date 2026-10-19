@@ -647,3 +647,19 @@ Tobias: "kör steg 1". PR:en ligger ovanpå #58.
 - **`.github/workflows/zeus-sandlada.yml`:** bara `contents: read`, som behövs för checkout av det privata repot och inte sparas. Ingen environment, inga hemligheter. Körs på PR:er som rör sandlådan.
 - **Tester:** molnet 71 OK, varav 15 nya i `test_sandlada.py`.
 - **Återstår (1b):** mutationstest och visuell granskning med Playwrights avbild i containern.
+
+### 2026-10-19, Claude — #59 rättad efter Codex granskning (review 5573830929)
+
+1. **Utdata strömmas med en hård bytegräns** (`stream_output`, 2 MB). Bara de sista 256 kB behålls. Vid flod eller tidsgräns dödas klientprocessen och pipen stängs först, sedan körs `docker kill` och `docker rm -f`.
+   - Det fanns ett verkligt hängläge: `docker kill` väntade på den blockerade strömmen i 30 sekunder.
+   - Docker-beviset har ett nytt flodfall. Det stoppas efter 1 sekund, och efteråt ligger inga containrar kvar.
+2. **Gränser innan något kostar resurser:**
+   - paketets storlek kontrolleras innan git läser det;
+   - `git ls-tree -r -l -z` strömmas med löpande antal och storlek, och bara filer, körbara filer och symlänkar är tillåtna (en undermodul nekas) innan något packas upp;
+   - `git archive` strömmas till `tarfile` (`r|`) via en läsare med bytegräns och kontrolleras medlem för medlem;
+   - den temporära ref:en tas bort även när commit inte bygger på bas;
+   - `mkstemp` används inte längre.
+3. **`validate_result`:** storleksgränsen gäller även för en dict. NaN, Infinity och orimliga tal nekas. `ok` måste stämma med antal, misslyckade, hoppade och `fel`.
+   - `run_tests` ger alltid en orsak när ett resultat är rött, till exempel en annan slutkod än noll utan misslyckade tester.
+
+Tester: molnet 81 OK. Docker-beviset ger OK i alla fyra fall: angrepp, rött bygge, främmande commit och flod.
