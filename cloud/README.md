@@ -1,11 +1,24 @@
-# Molnexekveraren: nytt granskningspaket, inte aktiverad
+# Molnexekveraren: inte aktiverad
+
+> **Gällande läge 2026-10-19.** `EXECUTION_APPROVED = False` på main. Molnet har
+> inte kört något uppdrag. Den manuella testkörningen beskrivs i PR #34
+> (`docs/cloud/TESTKORNING-2026-10-19.md`, inte mergad), och spärren ändras i
+> PR #35. Båda väntar på Tobias beslut. Gaten heter BO-ZEUS-03 i
+> [byggordningarna](../docs/build-orders/INDEX.md). Kapacitetsnivån står i
+> [kapacitetsregistret](../docs/KAPACITETSREGISTER.md), nummer 7.
+>
+> Avsnitten om granskningen 2026-10-12 och "Återstår" nedan är **historik**. Sedan
+> dess är checkpointtabellen (047) och växeln som modellväg i drift, och
+> beroendena är låsta (#32).
+
+## Historik: granskningspaketet 2026-10-12
 
 Den lokala workern är fortsatt ensam exekverare. `EXECUTION_APPROVED = False`
 stoppar `main()` före konfiguration, registrering, köhämtning och modellanrop.
 Ingen miljövariabel eller CLI-flagga kan slå på den. Claude måste först göra en
 ny granskning och Tobias måste besluta takeover.
 
-## Rättat mot granskningen 2026-10-12
+### Rättat mot granskningen 2026-10-12
 
 | Punkt | Ändring |
 |---|---|
@@ -29,7 +42,7 @@ tecken i SAMARBETE, projektisolering och ett oförändrat träd större än 5 MB
 Preflight kräver inga nycklar och gör inga databasskrivningar. Workflowens
 timeout är 30 minuter, större än adaptorns framtida 20-minutersfönster.
 
-## Återstår hos Claude och Tobias
+### Återstod hos Claude och Tobias (2026-10-12)
 
 - **Ny Claude-granskning:** detta paket ger inget takeover-godkännande.
 - **Checkpointmigration (Claude):** `zeus_cloud_files` behöver `path` som
@@ -47,7 +60,7 @@ timeout är 30 minuter, större än adaptorns framtida 20-minutersfönster.
   ligger före den. Ingen Anthropic- eller annan leverantörsnyckel ska läggas i
   GitHub. Miljön får sin service_role först genom Tobias skyddade setup.
 
-## Takeover först efter granskning och ägarbeslut
+## Takeover först efter granskning och ägarbeslut (gäller fortfarande)
 
 1. Claude godkänner ny granskning, checkpointmigration och växelanslutning.
 2. Tobias godkänner budget och skyddad GitHub-miljö. Ingen repo-hemlighet används.

@@ -88,5 +88,8 @@ Skilj alltid mellan kod på `main`, genomförda migrationer, aktiv worker och ve
 - Styrande mål och mandat: `docs/ZEUS-UPPDRAG.md`.
 - Installation av projektbygge, publicering och försäljning: `docs/projekt/INSTALLATION.md`.
 - Projektvyns kontrakt: `docs/specs/PROJEKTVY.md`.
-- Genomförandestatus: `docs/STATUS.md` och `docs/SAMARBETE.md`; kontrollera driften separat.
+- Vad Zeus kan, nivå för nivå (beskrivet, kodat, testat lokalt, i drift, verifierat i drift): [`docs/KAPACITETSREGISTER.md`](docs/KAPACITETSREGISTER.md).
+- Förbättringsprogrammet och dess status: [`docs/build-orders/INDEX.md`](docs/build-orders/INDEX.md).
+- Vilka migrationer som är körda i drift: [`supabase/migrations/STATUS.json`](supabase/migrations/STATUS.json).
+- Samarbete och överlämningar: [`docs/SAMARBETE.md`](docs/SAMARBETE.md) och [`docs/OVERLAMNING.md`](docs/OVERLAMNING.md). Kontrollera driften separat.
 - GitHub-referenser ska bedömas efter bidrag till godkänd leverans och försäljning, kostnad, driftbörda, licens och överlapp med befintlig kod. Nedladdad kod är inte en verifierad integration.
