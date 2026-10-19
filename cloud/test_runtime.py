@@ -100,6 +100,14 @@ class RuntimeTests(unittest.TestCase):
     def worker(self):
         db = DB(); return FakeWorker(self.root, db), db
 
+    def test_file_capability_requires_pdf_dependency(self):
+        with patch.object(m.importlib, 'import_module', return_value=object()):
+            caps = m.cloud_capabilities()
+            self.assertIn('ide_underlag', caps)
+            self.assertNotIn('bygge', caps)
+        with patch.object(m.importlib, 'import_module', side_effect=ImportError):
+            self.assertNotIn('ide_underlag', m.cloud_capabilities())
+
     def test_cloud_refuses_disabled_switchboard_before_claim(self):
         worker, db = self.worker()
         db.rows['zeus_installningar'][-1]['varde'] = False
@@ -319,3 +327,4 @@ class RuntimeTests(unittest.TestCase):
 
 
 if __name__ == '__main__': unittest.main()
+
