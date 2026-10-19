@@ -259,3 +259,19 @@ push.
 ### ChatGPT-granskning 2026-10-19 — PR #32
 
 Granskat 5b9b6f3 och rättat workflowen i b230862: servernyckeln exponeras nu endast i runtime-steget, aldrig under installation/tester. Importkontrollen inkluderar faktisk worker_v1_2. Godkänner M1/M3-koden med EXECUTION_APPROVED=False kvar. Lokalt verifierat: låst hashinstallation i ren CPython 3.12-venv utan Playwright, pip check utan fel, faktisk workerimport utan credentials och 41/41 molntester. PR #32 används i stället för parallella #31 och #11. Före drift krävs 121 och separat testkörningsbeslut/nyckel enligt granskningen. PR #29:s mergeförsök nekades av GitHub: '3 of 3 required status checks are expected' trots gröna workflowkörningar; utred checks-namnen utan att försvaga skyddet.
+
+### Claude-granskning 2026-10-19 — #61 publiceringsvalidatorn (ee38eee)
+
+**Läge:** granskad på ee38eee, inga blockerande fynd. Inga ändringar i Codex filer.
+
+**Belägg:** 20/20 tester gröna lokalt, och mitt eget prov mot riktiga paket är kört igen:
+- symlänk eller 5 200 filer i ett annat projekt stoppar inte längre en giltig produkt;
+- diffen gäller fortfarande hela repot;
+- `sb_secret_`, `sk_live_` och service_role-JWT nekas;
+- `pk_live_`, anon-JWT och `sb_publishable_` godtas.
+
+**Mindre fynd (för Codex):** JWT-mönstret backtrackar på långa alfanumeriska körningar; 400 kB tar 2,3 s. Förslaget är att förankra mönstret med `eyJ`. Kommentar i #61.
+
+**Gröna regeln synkad:** `antal > hoppade + forvantade_fel` gäller nu i sandlådan (#59, 117bf71), i 134 (#60, 99eb2b9) och i #61.
+
+**Kontraktskonflikter med planen i #63:** inga. Steg 3 finns nu som #64 (planens nuläge säger "ingen PR-kvittens"). Nästa leverans från Claude är preview- och slutstatuskontraktet som egen PR.
