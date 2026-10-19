@@ -35,6 +35,7 @@
     "zeus_ide_board_overstyr": "rpc/zeus_ide_board_overstyr.args.schema.json",
     "zeus_ide_ateruppta": "rpc/zeus_ide_ateruppta.args.schema.json",
     "zeus_ide_radera": "rpc/zeus_ide_radera.args.schema.json",
+    "zeus_systemkarta_rita_om": "rpc/zeus_systemkarta_rita_om.args.schema.json",
     "zeus_driftstatus": null
   },
   "functions": {
@@ -97,7 +98,8 @@
     "zeus_utskick_status",
     "zeus_utskick_svar_oppna",
     "zeus_projekt_drift",
-    "zeus_ide_underlag_status"
+    "zeus_ide_underlag_status",
+    "zeus_systemkarta_status"
   ],
   "forbidden": [
     "zeus_secrets",

@@ -53,3 +53,18 @@
 #view-ideas .idea-owner-panel{border:1px solid #e3c98f;background:#fff8e8;border-radius:8px;padding:12px;margin:12px 0}
 #view-ideas .idea-owner-panel h4{margin:0 0 6px}
 #view-ideas .idea-danger{background:#a4262c;color:#fff;border-color:#a4262c}
+#view-ideas .systemkarta{margin-top:14px;border-top:1px solid #e5e7eb;padding-top:10px}
+#view-ideas .systemkarta-scroll{overflow-x:auto;max-width:100%;border:1px solid #e5e7eb;border-radius:8px;background:#fbfbfc;padding:6px}
+#view-ideas .systemkarta-svg text{font:12px system-ui,sans-serif;fill:#1f2328}
+#view-ideas .systemkarta-svg .sk-lager{font-weight:600;fill:#57606a}
+#view-ideas .systemkarta-svg .sk-status{font-size:11px;fill:#57606a}
+#view-ideas .systemkarta-svg .sk-kant{stroke:#8a8f98;stroke-width:1.4}
+#view-ideas .systemkarta-svg .sk-ruta rect{stroke-width:1.5}
+#view-ideas .systemkarta-svg .sk-finns rect{fill:#e8f5ec;stroke:#2e7d4f}
+#view-ideas .systemkarta-svg .sk-delvis rect{fill:#fff6e0;stroke:#b7791f}
+#view-ideas .systemkarta-svg .sk-saknas rect{fill:#fdecec;stroke:#b42318;stroke-dasharray:4 3}
+#view-ideas .sk-chip{display:inline-block;border-radius:999px;padding:2px 8px;margin-right:6px;font-size:12px}
+#view-ideas .sk-chip.sk-finns{background:#e8f5ec;color:#1e5e3a}
+#view-ideas .sk-chip.sk-delvis{background:#fff6e0;color:#7a4f0f}
+#view-ideas .sk-chip.sk-saknas{background:#fdecec;color:#8a1c12}
+#view-ideas .sk-lista{padding-left:18px;line-height:1.5}

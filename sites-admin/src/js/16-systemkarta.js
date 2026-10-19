@@ -1,0 +1,64 @@
+// 123: systemkartan efter godkännandet (Tobias 2026-10-19). Kartan visar vilka
+// system leveransen kräver, per lager, och om de finns, finns delvis eller saknas.
+// Den är information och stoppar inte bygget. Ritas som SVG på sidan; inget
+// externt bibliotek och ingen text från kartan tolkas som HTML.
+const SYSTEMKARTA_SCHEMAS={"row":@contract("views/zeus_systemkarta_status.row.schema.json"),"rita_om.args":@contract("rpc/zeus_systemkarta_rita_om.args.schema.json"),"rita_om.response":@contract("rpc/zeus_systemkarta_rita_om.response.schema.json")};
+const SYSTEMKARTA_LAGER=[['anvandare','Användare'],['gransnitt','Gränssnitt'],['logik','Logik'],['data','Data'],['betalning','Betalning'],['distribution','Distribution'],['drift','Drift'],['extern','Externt']];
+const SYSTEMKARTA_STATUS={finns:'Finns',delvis:'Delvis',saknas:'Saknas'};
+let systemkartaBusy=false,systemkartaGeneration=0;
+// Ren funktion (testas i test-systemkarta.cjs): lägen för varje ruta och linje.
+function systemkartaLayout(karta){
+ const used=SYSTEMKARTA_LAGER.filter(([k])=>karta.komponenter.some(c=>c.lager===k));
+ const colW=176,boxW=150,boxH=46,gapY=14,top=34,pos={};
+ let maxRows=0;
+ used.forEach(([k],i)=>{const items=karta.komponenter.filter(c=>c.lager===k);maxRows=Math.max(maxRows,items.length);items.forEach((c,j)=>{pos[c.id]={x:12+i*colW,y:top+j*(boxH+gapY),w:boxW,h:boxH,c};});});
+ const edges=(karta.kanter||[]).filter(e=>pos[e.fran]&&pos[e.till]&&e.fran!==e.till).map(e=>{const a=pos[e.fran],b=pos[e.till];return {x1:a.x+a.w,y1:a.y+a.h/2,x2:b.x,y2:b.y+b.h/2,text:e.text||''};});
+ return {used,pos,edges,width:Math.max(320,24+used.length*colW),height:top+Math.max(1,maxRows)*(boxH+gapY)+10,colW};
+}
+function systemkartaSvg(karta){
+ const L=systemkartaLayout(karta),cut=(s,n)=>{s=String(s||'');return s.length>n?s.slice(0,n-1)+'…':s;};
+ let svg='<svg class="systemkarta-svg" viewBox="0 0 '+L.width+' '+L.height+'" width="'+L.width+'" height="'+L.height+'" role="img" aria-label="Systemkarta">';
+ svg+='<defs><marker id="skPil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a8f98"/></marker></defs>';
+ L.used.forEach(([k,label],i)=>{svg+='<text class="sk-lager" x="'+(12+i*L.colW)+'" y="18">'+esc(label)+'</text>';});
+ L.edges.forEach(e=>{svg+='<line class="sk-kant" x1="'+e.x1+'" y1="'+e.y1+'" x2="'+(e.x2-2)+'" y2="'+e.y2+'" marker-end="url(#skPil)"><title>'+esc(e.text)+'</title></line>';});
+ Object.values(L.pos).forEach(p=>{svg+='<g class="sk-ruta sk-'+esc(p.c.status)+'"><title>'+esc(p.c.namn+' · '+SYSTEMKARTA_STATUS[p.c.status]+(p.c.atgard?' · '+p.c.atgard:p.c.kalla?' · '+p.c.kalla:''))+'</title><rect x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx="7"/><text x="'+(p.x+9)+'" y="'+(p.y+19)+'">'+esc(cut(p.c.namn,22))+'</text><text class="sk-status" x="'+(p.x+9)+'" y="'+(p.y+36)+'">'+esc(SYSTEMKARTA_STATUS[p.c.status])+'</text></g>';});
+ return svg+'</svg>';
+}
+function systemkartaHtml(row){
+ const pending=['pending','claimed','running'].includes(row?.uppdrag_status);
+ const knapp='<button type="button" data-systemkarta-rita="'+esc(row?.project_id||'')+'"'+(pending||systemkartaBusy?' disabled':'')+'>Rita om kartan</button>';
+ if(!row)return '<p class="muted">Systemkartan kunde inte hämtas. Migration 123 kan saknas i drift.</p>';
+ if(!row.karta){
+  const lage=pending?'Zeus ritar systemkartan just nu. Den visas här när den är klar.':row.uppdrag_status==='failed'?'Kartuppdraget misslyckades. Rita om för att försöka igen.':'Ingen systemkarta ännu.';
+  return '<p class="muted">'+esc(lage)+'</p>'+(pending?'':knapp);
+ }
+ const k=row.karta,by=s=>k.komponenter.filter(c=>c.status===s),saknas=[...by('saknas'),...by('delvis')],finns=by('finns');
+ return '<p>'+esc(k.sammanfattning)+'</p><p class="sk-summa"><span class="sk-chip sk-finns">'+finns.length+' finns</span><span class="sk-chip sk-delvis">'+by('delvis').length+' delvis</span><span class="sk-chip sk-saknas">'+by('saknas').length+' saknas</span></p>'
+  +'<div class="systemkarta-scroll">'+systemkartaSvg(k)+'</div>'
+  +(saknas.length?'<h4>Det som saknas</h4><ul class="sk-lista">'+saknas.map(c=>'<li><strong>'+esc(c.namn)+'</strong> ('+esc(SYSTEMKARTA_STATUS[c.status].toLocaleLowerCase('sv-SE'))+'): '+esc(c.atgard||'')+(c.behov?' <span class="muted">Behövs för: '+esc(c.behov)+'</span>':'')+'</li>').join('')+'</ul>':'<p>Allt som behövs finns redan.</p>')
+  +(finns.length?'<details><summary>Det som redan finns ('+finns.length+')</summary><ul class="sk-lista">'+finns.map(c=>'<li><strong>'+esc(c.namn)+'</strong> · '+esc(c.kalla||'')+'</li>').join('')+'</ul></details>':'')
+  +'<p class="muted">Version '+esc(row.version)+' · ritad '+esc(new Date(row.ritad_at).toLocaleString('sv-SE'))+'. Kartan är information och stoppar inte bygget.</p>'+(pending?'<p class="muted">En ny version ritas just nu.</p>':knapp);
+}
+async function loadSystemkarta(projectId){
+ const host=document.querySelector('[data-systemkarta="'+CSS.escape(projectId)+'"]');if(!host)return;
+ const generation=++systemkartaGeneration;
+ try{
+  const r=await sb.from('zeus_systemkarta_status').select('*').eq('project_id',projectId).limit(1);
+  if(generation!==systemkartaGeneration)return;
+  if(r.error||!Array.isArray(r.data)||r.data.some(x=>!schemaCheck(SYSTEMKARTA_SCHEMAS.row,x)))throw Error('unavailable');
+  host.innerHTML=systemkartaHtml(r.data[0]||{project_id:projectId,karta:null,uppdrag_status:null});
+ }catch{if(generation===systemkartaGeneration)host.innerHTML=systemkartaHtml(null);}
+}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-systemkarta-rita]');if(!b||systemkartaBusy)return;
+ const args={p_projekt:b.dataset.systemkartaRita};
+ if(!schemaCheck(SYSTEMKARTA_SCHEMAS['rita_om.args'],args)||!confirm('Rita om systemkartan?\nZeus jämför projektet med det som finns just nu. Ett modellanrop debiteras.'))return;
+ systemkartaBusy=true;b.disabled=true;
+ try{
+  const r=await sb.rpc('zeus_systemkarta_rita_om',args);
+  if(r.error){$('ideaMessage').textContent=String(r.error.message||'Kartan kunde inte köas.').replace(/^.*zeus_spärr:\s*/,'').slice(0,300);return;}
+  if(!schemaCheck(SYSTEMKARTA_SCHEMAS['rita_om.response'],r.data)||r.data.project_id!==args.p_projekt)throw Error('unconfirmed');
+  $('ideaMessage').textContent='Zeus ritar om systemkartan. Den visas här när den är klar.';
+ }catch{$('ideaMessage').textContent='Svaret kunde inte bekräftas. Uppdatera innan ett nytt försök.';}
+ finally{systemkartaBusy=false;await loadSystemkarta(args.p_projekt);}
+});
