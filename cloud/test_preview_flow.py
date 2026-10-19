@@ -2,6 +2,7 @@
 import unittest
 from cloud.preview_flow import verify_ready
 from cloud.publish_flow import PublicationPending
+from cloud.publish_validate import PublicationRejected
 
 
 class PreviewTests(unittest.TestCase):
@@ -87,6 +88,32 @@ class PreviewTests(unittest.TestCase):
             self.run_client()
         self.assertFalse(self.observed)
         self.assertEqual(len(self.calls), 1)
+
+    def test_configuration_failure_preserves_lease_without_spending_result_attempt(self):
+        for config in [None, {}, {'project_id': 'prj_demo', 'allowed_hosts': []}]:
+            with self.subTest(config=config):
+                self.calls.clear()
+                self.resolve = lambda task: config
+                with self.assertRaises(PublicationPending):
+                    self.run_client()
+                self.assertEqual(len(self.calls), 1)
+                self.assertFalse(self.observed)
+
+    def test_configuration_exception_is_sanitized_and_not_submitted(self):
+        def broken(task):
+            raise RuntimeError('synthetic-private-value')
+        self.resolve = broken
+        with self.assertRaises(PublicationPending) as error:
+            self.run_client()
+        self.assertNotIn('synthetic-private-value', str(error.exception))
+        self.assertEqual(len(self.calls), 1)
+
+    def test_batch_limit_rejected_before_taking_leases(self):
+        for limit in [0, 2, 20, True]:
+            with self.assertRaises(PublicationRejected):
+                verify_ready(worker_id=self.worker, run_id=123, rpc=self.rpc,
+                             resolve=self.resolve, observe=self.observe, limit=limit)
+        self.assertFalse(self.calls)
 
     def test_server_controls_terminal_failure(self):
         self.observation['http_status'] = 503
