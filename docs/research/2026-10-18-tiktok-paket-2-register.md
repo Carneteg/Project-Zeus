@@ -17,6 +17,8 @@ till [paket 2](2026-10-18-tiktok-paket-2.md) och [paket 1](2026-10-18-tiktok.md)
   "namn saknas".
 - **Status:**
   - **Paket 1 / Paket 2:** posten är redan behandlad där (samma video-id).
+  - **Paket 3:** posten är fördjupad i [paket 3](2026-10-18-tiktok-paket-3.md),
+    där verktyget är identifierat i videobilden.
   - **Täcks redan:** generiska tips om appbyggare eller automation, som
     överlappar Zeus byggväg, växeln eller n8n-mönstren i paket 2 spår A.
   - **Researchkö:** posten har ett konkret verktygsnamn. Verktyget granskas
@@ -37,19 +39,20 @@ till [paket 2](2026-10-18-tiktok-paket-2.md) och [paket 1](2026-10-18-tiktok.md)
 |---|---|
 | Paket 1 | 8 |
 | Paket 2 | 20 |
+| Paket 3 (fördjupning) | 11 |
 | Täcks redan | 13 |
-| Researchkö | 22 |
+| Researchkö | 21 |
 | Låg prioritet | 19 |
 | Ej relevant | 8 |
-| Oklart, inte rekommenderad | 89 |
+| Oklart, inte rekommenderad | 79 |
 | **Totalt** | **179** |
 
-**Researchkön (22 poster) per område:**
+**Researchkön (21 poster) per område:**
 - **Video och media:** Character 3, APOB, Vidu, Sora, Kling, InVideo,
   Adobe, DeepBrain, Runway, Canva, Midjourney, Leonardo m.fl. och Meta AI
   (tal). Granskas tillsammans med spår B i paket 2 när ett projekt har eget
   material. Inga videor från tredje part får kopieras.
-- **Agenter:** Flowith Neo, Browser AI, Abacus AI och Holaboss. Jämförs mot
+- **Agenter:** Flowith Neo, Abacus AI och Holaboss. Jämförs mot
   Zeus exekverare och ADR-001 innan något mer görs, så att det inte blir ett
   dubbelt styrlager.
 - **Innehåll:** Poppy AI (märkt som annons) och Writesonic. Text går redan
@@ -66,7 +69,7 @@ till [paket 2](2026-10-18-tiktok-paket-2.md) och [paket 1](2026-10-18-tiktok.md)
 | 3 | Claude Code som produktionsstudio | Innehåll | Paket 1 | [länk](https://www.tiktok.com/@benkimball.ai/video/7696698692505439518) |
 | 4 | Claude-plugins (tokens, minne, säkerhet, skrapning) | Agent/kodning | Paket 1 | [länk](https://www.tiktok.com/@assmooorre.ai/video/7696346790638980373) |
 | 5 | Claude-plugins (modellbyte, säkerhetsskanning) | Agent/kodning | Paket 1 | [länk](https://www.tiktok.com/@sebintel/video/7695752696350903574) |
-| 6 | Promptkommandon för Claude (bildinlägg) | Prompt | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@claude.platform.t/photo/7674041695633231134) |
+| 6 | Påstådda slash-skills (bildinlägg, ej verifierade) | Prompt | Paket 3 | [länk](https://www.tiktok.com/@claude.platform.t/photo/7674041695633231134) |
 | 7 | Paperclip | Agentorkestrering | Paket 1 | [länk](https://www.tiktok.com/@future.with.ai98/video/7690548877832883464) |
 | 8 | LinkedIn-skills för Claude | Innehåll | Paket 1 | [länk](https://www.tiktok.com/@forcceee_/video/7693187896890756385) |
 | 9 | Glasser.ai | Marknadsdata | Paket 1 | [länk](https://www.tiktok.com/@futureshiftt/video/7694918468000533781) |
@@ -89,9 +92,9 @@ till [paket 2](2026-10-18-tiktok-paket-2.md) och [paket 1](2026-10-18-tiktok.md)
 | 26 | Google Stitch | Design | Paket 2 | [länk](https://www.tiktok.com/@marcinteodoru/video/7549676196376628511) |
 | 27 | aSoftMurmur (bakgrundsljud) | Övrigt | Ej relevant | [länk](https://www.tiktok.com/@sitetusk/photo/7558922438818417942) |
 | 28 | "Magiska" webbplatser (namn saknas) | Design | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@aiguyjay/video/7564527392216206610) |
-| 29 | Appar utan kod (namn saknas) | Appbyggare | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@nategold.ai/video/7490994868202851606) |
+| 29 | TestSprite (identifierat i videobilden) | Testning | Paket 3 | [länk](https://www.tiktok.com/@nategold.ai/video/7490994868202851606) |
 | 30 | Flowith Neo | Agent/innehåll | Researchkö | [länk](https://www.tiktok.com/@moelueker/video/7508995696754822431) |
-| 31 | Googles AI-agenter (ospecificerat) | Agent | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@benjamlns/video/7498627141441965319) |
+| 31 | Google-agentdemo, källval per uppgift (produkt ej säker) | Agent | Paket 3 | [länk](https://www.tiktok.com/@benjamlns/video/7498627141441965319) |
 | 32 | Emergent AI | Appbyggare | Täcks redan | [länk](https://www.tiktok.com/@adam.digital/video/7506141103494843666) |
 | 33 | Ansiktsbyte i bild och video | Media | Ej relevant | [länk](https://www.tiktok.com/@ai_arton/video/7506529379825011990) |
 | 34 | "Bygg nästan allt" (namn saknas) | Appbyggare | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@setups_ai/video/7509066879491689758) |
@@ -99,10 +102,10 @@ till [paket 2](2026-10-18-tiktok-paket-2.md) och [paket 1](2026-10-18-tiktok.md)
 | 36 | Cursor, Replit, Lovable (allmänt) | Appbyggare | Täcks redan | [länk](https://www.tiktok.com/@rpn/video/7472856451849997598) |
 | 37 | Fullstack utan kod (namn saknas) | Appbyggare | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@setups_ai/video/7502754915702394143) |
 | 38 | AI-agenter (namn saknas) | Agent | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@nategold.ai/video/7499168289776618774) |
-| 39 | Öppen agent som styr datorn (namn saknas) | Agent | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@nathanhodgson.ai/video/7501792851064278294) |
+| 39 | Simular Agent S | Agent | Paket 3 | [länk](https://www.tiktok.com/@nathanhodgson.ai/video/7501792851064278294) |
 | 40 | Lovable och Cursor via GitHub-synk | Appbyggare | Paket 2 | [länk](https://www.tiktok.com/@mattpaige68/video/7502154710674066734) |
 | 41 | AI-landskapet (allmänt) | Övrigt | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@marcinteodoru/video/7473161092403957023) |
-| 42 | Browser AI (öppen autonom webbläsare) | Agent | Researchkö | [länk](https://www.tiktok.com/@marcinteodoru/video/7475030149939940639) |
+| 42 | Browser-use | Agent | Paket 3 | [länk](https://www.tiktok.com/@marcinteodoru/video/7475030149939940639) |
 | 43 | Abacus AI ChatLLM Deep Agent | Agent/research | Researchkö | [länk](https://www.tiktok.com/@marcinteodoru/video/7502170787869199647) |
 | 44 | Rork AI | Mobilapp | Täcks redan | [länk](https://www.tiktok.com/@automatedintelligenceai/video/7485939889024912683) |
 | 45 | Agent som väljer verktyg (plattform oklar) | Automation | Paket 2 | [länk](https://www.tiktok.com/@stephengpope/video/7495110393480727850) |
@@ -125,7 +128,7 @@ till [paket 2](2026-10-18-tiktok-paket-2.md) och [paket 1](2026-10-18-tiktok.md)
 | 62 | Lovable | Appbyggare | Täcks redan | [länk](https://www.tiktok.com/@marcinteodoru/video/7497006975763418399) |
 | 63 | Google Firebase Studio | Appbyggare | Täcks redan | [länk](https://www.tiktok.com/@nathanhodgson.ai/video/7493949022533586198) |
 | 64 | Appar utan kod (namn saknas) | Appbyggare | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@nathanhodgson.ai/video/7486966421247790358) |
-| 65 | Tre verktyg som innehållsmaskin (namn saknas) | Innehåll | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@theaisurfer/video/7471079749876485418) |
+| 65 | Innehållsdistribution, masterasset till kanalvarianter (leverantör ej verifierad) | Innehåll | Paket 3 | [länk](https://www.tiktok.com/@theaisurfer/video/7471079749876485418) |
 | 66 | Bildgenerering (namn saknas) | Media | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@setups_ai/video/7495021898535898398) |
 | 67 | APOB AI (bild till video) | Video | Researchkö | [länk](https://www.tiktok.com/@dailywebsite/video/7491691693746539782) |
 | 68 | Animering (namn saknas) | Media | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@mronlinereviewer/video/7472652816729771286) |
@@ -158,7 +161,7 @@ till [paket 2](2026-10-18-tiktok-paket-2.md) och [paket 1](2026-10-18-tiktok.md)
 | 95 | 200 gratisverktyg (namn saknas) | Övrigt | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@theaisurfer/video/7429887079032655134) |
 | 96 | Webbplats med säljande text (namn saknas) | Appbyggare | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@setups_ai/video/7442277019410418990) |
 | 97 | Sora | Video | Researchkö | [länk](https://www.tiktok.com/@quincybuilds/video/7446792870318689578) |
-| 98 | Webbplatstips (namn saknas) | Övrigt | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@lucaswebq/video/7452329076246859041) |
+| 98 | Napkin (text till visualisering) | Rapport | Paket 3 | [länk](https://www.tiktok.com/@lucaswebq/video/7452329076246859041) |
 | 99 | Webbplatstips (namn saknas) | Övrigt | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@lucaswebq/video/7451949584168897824) |
 | 100 | Meta AI (text till tal) | Ljud | Researchkö | [länk](https://www.tiktok.com/@themrtechking/video/7453681810153786632) |
 | 101 | Webbplatstips (namn saknas) | Övrigt | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@plugwebq/video/7453138501643619606) |
@@ -166,9 +169,9 @@ till [paket 2](2026-10-18-tiktok-paket-2.md) och [paket 1](2026-10-18-tiktok.md)
 | 103 | Skrivverktyg (namn saknas) | Innehåll | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@lucaswebq/video/7449805494304165152) |
 | 104 | Writesonic (SEO-artiklar) | Innehåll | Researchkö | [länk](https://www.tiktok.com/@beasttechx/video/7447940673757662494) |
 | 105 | Zarla | Appbyggare | Täcks redan | [länk](https://www.tiktok.com/@setups_ai/video/7430056618080881966) |
-| 106 | Grafer från data (namn saknas) | Rapport | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@setups_ai/video/7425643277484838186) |
+| 106 | Graphy (diagram med resultat och åtgärder) | Rapport | Paket 3 | [länk](https://www.tiktok.com/@setups_ai/video/7425643277484838186) |
 | 107 | AI-video (namn saknas) | Video | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@beasttechx/video/7436750302549675307) |
-| 108 | Fotoredigering (namn saknas) | Media | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@setups_ai/video/7443117789411429675) |
+| 108 | MagicQuill (CC BY-NC 4.0 synlig för demon; kod, modell och tillgångar ej kontrollerade) | Media | Paket 3 | [länk](https://www.tiktok.com/@setups_ai/video/7443117789411429675) |
 | 109 | Aktier m.m. (namn saknas) | Övrigt | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@lucaswebq/video/7447204450327874849) |
 | 110 | Webbdesign (namn saknas) | Design | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@lucaswebq/video/7444977537173769504) |
 | 111 | Webbplatstips (namn saknas) | Övrigt | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@lucaswebq/video/7451273844330958113) |
@@ -181,7 +184,7 @@ till [paket 2](2026-10-18-tiktok-paket-2.md) och [paket 1](2026-10-18-tiktok.md)
 | 118 | Excel: ta bort bakgrund | Rapport | Låg prioritet | [länk](https://www.tiktok.com/@cheatsheets/video/7406689887639981343) |
 | 119 | 3D-webbplatser utan kod (namn saknas) | Appbyggare | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@nomadatoast/video/7429277538964278561) |
 | 120 | Skärmbild till Figma (namn saknas) | Design | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@digitalsamaritan/video/7431578631534546182) |
-| 121 | Idé till text-app (namn saknas) | Innehåll | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@willfrancis24/video/7431148148178881825) |
+| 121 | Letterly (röst till strukturerad text) | Innehåll | Paket 3 | [länk](https://www.tiktok.com/@willfrancis24/video/7431148148178881825) |
 | 122 | Prompt till video (namn saknas) | Video | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@setups_ai/video/7415635445792443694) |
 | 123 | Kalkylformler (namn saknas) | Rapport | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@beasttechx/video/7416366514992925995) |
 | 124 | Nyttiga verktyg (namn saknas) | Övrigt | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@beasttechx/video/7410436900747529518) |
@@ -211,7 +214,7 @@ till [paket 2](2026-10-18-tiktok-paket-2.md) och [paket 1](2026-10-18-tiktok.md)
 | 148 | ZenTask AI (allt-i-ett) | Agent | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@techow/video/7270242023888686341) |
 | 149 | Excel-trick | Rapport | Låg prioritet | [länk](https://www.tiktok.com/@setupspawn/video/7272465128308657451) |
 | 150 | ClassPoint (PowerPoint) | Presentation | Låg prioritet | [länk](https://www.tiktok.com/@classpoint.io/video/7272334636083105030) |
-| 151 | Bildstorlek för sociala medier (namn saknas) | Media | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@theguyforai/video/7267556067029257518) |
+| 151 | Pixelhunter (Uploadcare-beskärning) | Media | Paket 3 | [länk](https://www.tiktok.com/@theguyforai/video/7267556067029257518) |
 | 152 | Adobe (AI-videoredigering) | Video | Researchkö | [länk](https://www.tiktok.com/@airbazoo/video/7244697583401176325) |
 | 153 | Excel: samma data i flera celler | Rapport | Låg prioritet | [länk](https://www.tiktok.com/@_susinfo/video/7257287841321880834) |
 | 154 | AI-sök (namn saknas) | Research | Oklart, inte rekommenderad | [länk](https://www.tiktok.com/@thedigitalguru/video/7239317653481983259) |

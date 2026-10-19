@@ -25,6 +25,15 @@ function statusBlockers(){
   const felko=data.zeus_felko;
   if(!felko||felko.error)unknown.push('felkön');
   else{const n=felko.rows.filter(r=>rowScope('zeus_felko',r)).length;if(n)current.push({text:n+(n===1?' uppdrag':' uppdrag')+' i felkön väntar på Kör igen eller Avfärda.',href:'#card-drift'});}
+  // 133: ett projekt där budgeten inte räcker eller kostnadstaket stoppade ett bygge.
+  const forlopp=data.zeus_projekt_forlopp;
+  if(forlopp&&!forlopp.error)for(const r of forlopp.rows.filter(r=>r.kraver_atgard))current.push({text:'Projekt '+r.projekt+': '+r.kraver_atgard+' Höj budgeten eller minska scope.',href:'#card-project-v2'});
+  if(forlopp&&!forlopp.error&&typeof projektByggLage==='function')for(const r of forlopp.rows){const l=projektByggLage(r);if(l)current.push({text:'Projekt '+r.projekt+': bygget misslyckades och ingen körning pågår. '+l.orsak+(l.moln?' '+l.moln:''),href:'#card-project-v2'});}
+  // 131: väntande uppdrag som ingen aktiv worker kan ta, med orsaken från databasen.
+  const blocked=data.zeus_uppdrag_blockerade;
+  if(!blocked||blocked.error)unknown.push('väntande uppdrag');
+  else{const groups=new Map();for(const r of blocked.rows.filter(r=>rowScope('zeus_uppdrag_blockerade',r))){groups.set(r.orsak,(groups.get(r.orsak)||0)+1);}
+   for(const [orsak,n] of groups)current.push({text:n+(n===1?' uppdrag kan inte starta: ':' uppdrag kan inte starta: ')+orsak,href:'#card-drift'});}
   const projects=data.zeus_projekt_drift;
   if(!projects||projects.error)current.push({text:'Projektlistan kunde inte hämtas. Projektstatus är okänd, inte noll.',href:'#card-project-v2'});
   const tests=data.zeus_selftest_logg;
@@ -47,7 +56,7 @@ function renderBlockers(){
  if(current.length)html+='<h3>Aktuellt</h3><ul class="blockers">'+current.map(item).join('')+'</ul>';
  if(history.length)html+='<h3>Historiskt</h3><ul class="blockers">'+history.map(item).join('')+'</ul>';
  if(unknown.length)html+='<p class="muted">Inte kontrollerat ännu: '+esc(unknown.join(', '))+'. Okänt räknas inte som friskt.</p>';
- el.innerHTML=html||'<p>Inga aktuella blockerare i felkön, projekten, filanalyserna eller nattens självtester.</p>';
+ el.innerHTML=html||'<p>Inga aktuella blockerare i felkön, kön, projekten, filanalyserna eller nattens självtester.</p>';
 }
 async function loadBlockers(){
  renderBlockers();

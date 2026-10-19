@@ -111,6 +111,37 @@ class Klass(unittest.TestCase):
         self.assertEqual(worker.task_klass("[KLASS:koda-stor] x", "skriva"), "skriva")
         self.assertEqual(worker.task_klass("x", "granska"), "granska")
         self.assertEqual(worker.task_klass("x", "påhittad"), "research")
+        # Växelplanen 3c: en sammanfattning väljs med regel, utan modellanrop.
+        self.assertEqual(worker.task_klass("Sammanfatta veckans leveranser", "research"), "sammanfatta")
+        self.assertEqual(worker.task_klass("[TEXTLÄGE] summera rådets utlåtanden", "research"), "sammanfatta")
+        self.assertEqual(worker.task_klass("Gör en sammanfattning av kostnaderna", "research"), "sammanfatta")
+        self.assertEqual(worker.task_klass("Analysera marknaden och sammanfatta", "research"), "research",
+                         "bara början av målet räknas")
+        self.assertEqual(worker.task_klass("[KLASS:granska] Sammanfatta", "research"), "granska", "uttrycklig klass vinner")
+        self.assertEqual(worker.task_klass("Skriv tre mejl", "research"), "research",
+                         "skriva väljs inte med regel: dess rutter börjar dyrare än research")
+
+
+class Verktygsklass(unittest.TestCase):
+    """QA 2026-10-19: verdicts, system maps and ideas from an upload go to a
+    class whose first route reliably calls tools; the goal's marker wins."""
+
+    def test_tool_bound_tasks_leave_research(self):
+        k = worker.verktygsklass
+        self.assertEqual(k({"goal": "[RÅD-BOARD] x", "rad_roll": "board"}, "research"), "granska")
+        self.assertEqual(k({"goal": "[RÅD-DOMARE] x", "rad_roll": "domare"}, "research"), "granska")
+        self.assertEqual(k({"goal": "[TEXTLÄGE] [SYSTEMKARTA] x"}, "research"), "skriva")
+        self.assertEqual(k({"goal": "[TEXTLÄGE] [IDÉUNDERLAG] x"}, "research"), "skriva")
+        self.assertEqual(k({"goal": "x", "source": "ide_underlag"}, "research"), "skriva")
+
+    def test_everything_else_and_an_explicit_marker_are_unchanged(self):
+        k = worker.verktygsklass
+        self.assertEqual(k({"goal": "[RÅD:refraim] x", "rad_roll": "skill"}, "research"), "research")
+        self.assertEqual(k({"goal": "[TEXTLÄGE] x"}, "sammanfatta"), "sammanfatta")
+        self.assertEqual(k({"goal": "[KLASS:klassa] [SYSTEMKARTA] x"}, "klassa"), "klassa")
+        self.assertEqual(k({"goal": "[KLASS:klassa] x", "rad_roll": "board"}, "klassa"), "klassa")
+        self.assertIn("granska", worker.VAXEL_KLASSER)
+        self.assertIn("skriva", worker.VAXEL_KLASSER)
 
 
 class Factory(unittest.TestCase):
@@ -144,6 +175,9 @@ class Factory(unittest.TestCase):
                          ("zeus", "sammanfatta", 4000, "tobias-pc-1"))
         c = worker.make_vaxel_client(self.db, {"id": TASK, "workspace_id": WS, "goal": "[KLASS:klassa] x"})
         self.assertEqual((c.klass, c.max_tokens_tak), ("klassa", 1000))
+        self.db.rows["zeus_klasser"].append({"klass": "granska", "max_tokens_tak": 4000})
+        c = worker.make_vaxel_client(self.db, {"id": TASK, "workspace_id": WS, "goal": "[RÅD-BOARD] x", "rad_roll": "board"})
+        self.assertEqual((c.klass, c.max_tokens_tak), ("granska", 4000))
 
     def test_on_without_key_or_workspace_raises(self):
         os.environ["SUPABASE_SERVICE_ROLE_KEY"] = ""

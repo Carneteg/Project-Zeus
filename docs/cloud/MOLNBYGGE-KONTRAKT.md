@@ -120,7 +120,11 @@ Gemensam plan: `docs/plan/UTVECKLING-MOLNBYGGE-2026-10-19.md` (#63).
 5. **`allowed_paths` för `typ = zeus`** är en explicit granskad policy på betrodd bas i main. Om policyn saknas eller är tom stoppas publiceringen. Codex specificerar före M2.
 
 
-## 8. Verifierad preview och slutstatus (migration 135, M3)
+## 8. Projektets effektiva byggbudget (133)
+
+Sista publiceringsgrinden använder `zeus_projekt_bygg_budget(projekt_id)`: mandatets ursprungliga byggbudget plus ägarens senare godkända höjningar. Mandatet ändras aldrig. Självtestet för 134 prövar ett mandat på 10 kr med en ägarhöjning på 90 kr: 20 kr förbrukat passerar, 101 kr stoppas. Uppdragets egen budget och övriga grindar gäller samtidigt.
+
+## 9. Verifierad preview och slutstatus (migration 135, M3)
 
 Ett molnbygge är klart först när previewn är verifierad, inte när pushen gick igenom. Claude skriver kontraktet; Codex implementerar previewklienten som anropar det.
 
