@@ -373,6 +373,20 @@ Tobias ville kunna:
   - klienttestet `test-projektforlopp.cjs` ingår i CI;
   - Python och webbläsarresorna är gröna.
 - **Kvar, egen PR:** byggen i molnet utan PC, eftersom molnexekveraren saknar förmågorna `bygge` och `projekt`.
+### 2026-10-19, Claude — QA-granskningen, åtgärd 2: verktygsbundna uppdrag går till en klass som anropar verktyg
+
+- **P1 #5:** styrelsens och domarens utlåtanden går till klassen `granska`, som i databasen beskrivs som "Granskning och domare" och har Sonnet först.
+  - Systemkartan och idén från en uppladdad fil går till `skriva`, som också har Sonnet först.
+  - Tidigare gick allt detta till `research`, där Gemini Flash kommer först.
+  - En uttrycklig `[KLASS:...]` i målet gäller fortfarande.
+- **Underlaget från drift för 7 dagar:**
+  - alla 9 misslyckade uppdrag kördes bara på Gemini;
+  - alla 10 som kördes på Sonnet blev klara;
+  - per anrop kostar Sonnet cirka 0,26 kr och Flash cirka 0,16 kr.
+- **Rådets skill-uppdrag och övriga textuppdrag** är oförändrade.
+- **Routningen i databasen** (ägarens inställning) är orörd.
+  - P1 #4, det döda ledet `gemini_aistudio`, är ett ägarval i Kommandobryggan och föreslås i PR:en.
+- Ingen migration. Python är grönt.
 ### 2026-10-19, Claude — molnbygge: byggen och projekt utan PC:n (kod klar, flödet väntar på ägaren)
 
 Tobias: "kör molnbygget nu ovanpå #35", och därefter "merga först och sedan 35". #34 är mergad (841b52a). #35 är uppdaterad mot main och väntar på sina obligatoriska kontroller.
