@@ -479,3 +479,43 @@ Självtestet `zeus_selftest_komponenter` är 3/3 lokalt. Hämtningen är provad 
 ### 2026-10-19, ChatGPT — granskning av Claudes molnrättelser
 
 Tobias bad ChatGPT följa Claudes anvisningar. PR #32 granskad och workflowen rättad: servernyckeln enbart i runtime-steget; importprovet inkluderar riktig worker. Låst hashinstallation och pip check i ren CPython 3.12-miljö utan Playwright, workerimport utan nycklar och 41/41 molntester verifierade. Granskningen står i OVERLAMNING.md. Parallella PR #31 och #11 stängda till förmån för #32. PR #29 uppdaterades samtidigt av Claude och inväntar slut-CI; tidigare nekad merge var mot föregående head. Ingen molnkörning, filomkörning eller takeover aktiverad i detta pass.
+
+### 2026-10-19, Claude — Kommandobryggans UX-omgörning (etapp 1–4), leveransstatus
+
+Uppdrag från Tobias via ChatGPT: UX-rapporten och gap-analysen. Rapport och plan finns i [ux/KOMMANDOBRYGGAN-2026-10-19.md](ux/KOMMANDOBRYGGAN-2026-10-19.md). Grenen `claude/kommandobrygga-ux` innehåller #37 och #38.
+
+- **Implementerat och testat lokalt:**
+  - De fem P0-punkterna:
+    - blockerat visas aldrig som aktivt;
+    - en gemensam beslutssammanfattning;
+    - filknappen;
+    - budgeten citeras ordagrant, motsägelser flaggas och fälten börjar tomma;
+    - "Analys klar – komplettering behövs".
+  - Idésidan med flikar och stegvis godkännande ("Godkänn version N · max X kr").
+  - Alla sidor i samma visuella system och på samma språk (Styrelsen, Expertgranskningar, Köragent).
+  - Kostnader med två decimaler och "kvar av taket".
+  - Drift med tre separata signaler.
+  - Inställningar med Kontrollera i stället för Ersätt.
+  - Arkiv med sökning.
+  - Tester: klienttester, 7 webbläsarresor, 471 Python-tester, selftest för 122, kontrast och tangentbord.
+- **Publicerat:** ingenting. Kommandobryggan publiceras från main efter merge. 122 och 123 är inte i drift. 122 kräver Tobias uttryckliga produktionsgodkännande, eftersom den lägger till radering.
+- **Kvar:**
+  - Separat formulär för nytt uppdrag.
+  - Arkivgruppering under ursprungsidén.
+  - Mål, milstolpe och hinder i projektdetaljen.
+  - Menyikoner.
+  - Gap 4–11 enligt planen; den beroendeordnade planen står i dokumentet.
+- **Inte gjort, och ska inte göras utan beslut:** molnaktivering, budget- eller mandatändring, produktions-SQL och radering.
+
+### 2026-10-19, Claude — målbilden "affärsfabrik" och utförandelägen
+
+Tobias tillägg till målbilden, med mognad kontrollerad mot koden, datakontrakten som saknas och byggordningen: [plan/AFFARSFABRIK-2026-10-19.md](plan/AFFARSFABRIK-2026-10-19.md).
+
+**Gjort på grenen och testat lokalt:**
+- Systemkartan (123, inte i drift) har ett obligatoriskt förslag på utförandeläge per komponent: automatiskt, manuellt med motivering, eller blockerat.
+- Kommandobryggan visar andelarna.
+- Projektet visas aldrig som självständigt så länge något är manuellt eller blockerat.
+
+**Nästa förslag (inte byggt):** 124 med arbetsmoment och ägarens utförandebeslut, kvittens med verifiering och tid samt automationströskel. Därefter molnmotorn och den första affärsmallen, digital nedladdning.
+
+Inget i drift har ändrats.

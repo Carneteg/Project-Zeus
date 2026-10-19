@@ -75,12 +75,18 @@ CHECKSUMS = {
     "rpc/zeus_eskalering_svara.response.schema.json": "c63c81cf7b9f008c333ff6ad5a234d8f819d67ad3a3bd732270a116f955facff",
     "rpc/zeus_felko_atgard.args.schema.json": "c4e3ece130e92bab321d0e8b4d7698acc866e83f5ed200afba4ff5c16f9457f5",
     "rpc/zeus_felko_atgard.response.schema.json": "1a300192ce68319737a2ff3588e0f0134c130b7005572d45343e868557079f45",
+    "rpc/zeus_ide_ateruppta.args.schema.json": "6cfa9cc1ac0a6f6adf3f0ffb4912b54f71579f48eba67bfce0e5d1af72229b90",
+    "rpc/zeus_ide_ateruppta.response.schema.json": "e8fa25c1e8be10d7b131b0ef1b40f591c758df5bdf2a7ccc376806fb68c1b77f",
     "rpc/zeus_ide_besluta.args.schema.json": "41ed06d952d317d08a765d144cb464f651d84d33aca44c006df3980d93b3e228",
     "rpc/zeus_ide_besluta.response.schema.json": "e126f001a50aa932c6ef9d294c5d8f2065b65f931b8ae45f1d535b8d55511de7",
+    "rpc/zeus_ide_board_overstyr.args.schema.json": "e4dfaf0956fcfae38bc3829c2aa2ab49d5b5ad58b0ef454ab747ba31eb4dae21",
+    "rpc/zeus_ide_board_overstyr.response.schema.json": "b0d6447c47f38e48d1ea7cf74e44520f39fdcbc8b0814c9ec393cbba09011273",
     "rpc/zeus_ide_godkann.args.schema.json": "98ac23fe4daf6453a4ec637141094a8c7f4e2fb4557325fce531728b7380f239",
     "rpc/zeus_ide_godkann.response.schema.json": "b9dd6e08cd3df5f45f85334fe49ddc25999412b1812ffcef53de271dfc25aeb6",
     "rpc/zeus_ide_godkann_kriterier.args.schema.json": "21b5471227e173c55b79667f3d9ed054646afc9de93dcf0e93c3d186af2a2572",
     "rpc/zeus_ide_godkann_kriterier.response.schema.json": "90faa73ada6f125adf41e3df2677a719403860a838546e088934acea85764f59",
+    "rpc/zeus_ide_radera.args.schema.json": "100aafb586952e8381adccd4fedeaa21a087d3521f0ef06528687ac3555e7329",
+    "rpc/zeus_ide_radera.response.schema.json": "27f4406ba4262837378cd09210cfa889e9e9eb7fbd1f4cc3ffd1f973a5112d44",
     "rpc/zeus_ide_skapa.args.schema.json": "f2331bdc0f44c0cc0289aab2619d325af1ec929432447ae432e6503d262738e0",
     "rpc/zeus_ide_skapa.response.schema.json": "a7a1d10e88441dc0bacc8908d4963f671d21ed98e0d64942928c1cbee3d5f85e",
     "rpc/zeus_ide_underlag_skicka.args.schema.json": "af5e15801788799c5f26fcf87a65887ad20eed6d0b470d3307200d97a90fa41e",
@@ -99,6 +105,8 @@ CHECKSUMS = {
     "rpc/zeus_routing_satt_forst.response.schema.json": "d28c2d4d9b6104f32b9d8cfaffbe832c4464884fae8d3bdb055319c11ee2cccd",
     "rpc/zeus_save_workspace_secret.args.schema.json": "9a06f7e45ed4a96338684e151c274cdac22ece3d8a6bd95af97c16a0dd3a79cf",
     "rpc/zeus_save_workspace_secret.response.schema.json": "7dd71eae087a6202520bba3d511477b5337821c6a9027286470a8d43ca7a2755",
+    "rpc/zeus_systemkarta_rita_om.args.schema.json": "0c3706a71e27078a1b66d20d66c2e1b9e5d8bb6c55ab914d1fc1cac90da0c26b",
+    "rpc/zeus_systemkarta_rita_om.response.schema.json": "40398550d2d8031320aed39e900f763eca91fd25a8e2e9d501981fcb44bdc712",
     "rpc/zeus_utskick_avsandare.args.schema.json": "392237d57d40355c2b3a507794f9cc72aecaf9f09a5eec102061e283829f9384",
     "rpc/zeus_utskick_avsandare.response.schema.json": "0f7af5c5e642601cc79f4941da598e57e4a1d29b8aaa550031046ac43e67cbbc",
     "rpc/zeus_utskick_granska.args.schema.json": "8cc2b9bf666aaf1b18a23a26e08f0c62514000de2770218e578d1e6a018f0ade",
@@ -107,8 +115,8 @@ CHECKSUMS = {
     "rpc/zeus_utskick_pausa.response.schema.json": "ed56f41761435f3eb5f3913532de90aff76b964b57155158fa9db6695013e8ed",
     "rpc/zeus_utskick_svar_hanterad.args.schema.json": "99d5768be799938cd6ef3c45800b03ce196eeff6785076f48ec1d23969929df5",
     "rpc/zeus_utskick_svar_hanterad.response.schema.json": "158f164034a6724ea3b3e119a7b105e74327703839b437c260dae4c5f7a2b6a5",
-    "sites-access.json": "3a0279771848e7a8ac4bfe1d2c042dbc4d995c2db118b9152590d37b0c8969d7",
-    "storage/zeus-ideunderlag.json": "7e6dc0757a11b1e7ce913f44198185b9200389b5802e3e148fa9492083d6a37d",
+    "sites-access.json": "e01fdce88bfe4902bfe9357ea80a397340bbf43efde7ef2ef3e20581ef60a7cc",
+    "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
     "vaxel/response.schema.json": "36abb4db149f0a01c7a5c8bbaffdd1fadc76434d0d447d407341f26f9c630684",
@@ -120,7 +128,7 @@ CHECKSUMS = {
     "views/zeus_efterfragebevis.row.schema.json": "2258bc3dd2e9b108bc5cbe91584130a907a207250b37b898e99ddea646926ebd",
     "views/zeus_eskaleringar_oppna.row.schema.json": "c1e1790691799cd495d02b22d35847a7bd37df24dafc7842d480e5a38bb9cb45",
     "views/zeus_felko.row.schema.json": "369f30e882685eaa5e45b52640acd4631b5ac30b32389e57d0e6a9dc927c99f2",
-    "views/zeus_ide_status.row.schema.json": "d6a459d3885fdcdbc66eb57597650fc04e6d6ab5ec0420974d28897717c63b10",
+    "views/zeus_ide_status.row.schema.json": "08450a492968a7c82b3908ad26f10b635ce04bcd90e77021141d7355d4c20d9a",
     "views/zeus_ide_underlag_status.row.schema.json": "9114f58fcfe82ec86daea89223888c4cb35aa14e60c0851e462869e0a5600730",
     "views/zeus_installning_logg.row.schema.json": "267094daba9fb83d855268697596d24e82df30cc0f9cb9deaf0cce3f29b71086",
     "views/zeus_installningar.row.schema.json": "24ad05def1b50877a1dd0109138a4eac2f16edbcb91d8d7e8198962c5cbc89ac",
@@ -141,6 +149,7 @@ CHECKSUMS = {
     "views/zeus_rad_status.row.schema.json": "577b8010520d3fb0c0c89fa0b36aa92250850ab7b2d4248bd1eda4754c786e76",
     "views/zeus_routing.row.schema.json": "e0b2dc4eb5af00356d154e2846e754a859f00a4fc6ddce9b4e91f9fa19ccb8a0",
     "views/zeus_selftest_logg.row.schema.json": "2c718dc798270d5adce48c36c2de56ec6bd249048416a10dd94169541d645e2f",
+    "views/zeus_systemkarta_status.row.schema.json": "168566219c286cabeb32923dab325ddba92c04a35f9224e1d8b86558c30fbb99",
     "views/zeus_tidslogg.row.schema.json": "88cb649ae1fe5dd5e71f64a939d193c44914c56e179013f8c83f9ac7e889ecae",
     "views/zeus_uppdrag_budget.row.schema.json": "7bf1c300b159ce9619af3ba95210ab4fd440d5c15f3dd639ec543d652476f57a",
     "views/zeus_utskick_status.row.schema.json": "2e18b9d83a96424365ee46f90f054a889d7d19f379cf3177b4234a10773f387d",
@@ -410,7 +419,12 @@ class Ideunderlaget(unittest.TestCase):
         self.assertEqual(len(re.findall(r"bucket_id = 'zeus-ideunderlag' and public\.is_admin\(\)", self.sql)), 2)
         destruktiva = re.findall(r"(?im)^\s*(drop|truncate|delete\s+from|alter\s+table\s+\w+\s+drop)\b", self.sql)
         self.assertEqual(destruktiva, [], "110 får inte ta bort något")
-        self.assertEqual(self.storage["ratt"]["agaren"], ["insert", "select"])
+        # 122: ägaren får även ta bort en fil, bara efter zeus_ide_radera för en avslagen idé.
+        self.assertEqual(self.storage["ratt"]["agaren"], ["insert", "select", "delete"])
+        sql122 = (MIGRATIONS / "122_ide_agarbeslut.sql").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"create policy (zeus_ideunderlag_\w+) on storage\.objects for (\w+) to (\w+)", sql122),
+                         [("zeus_ideunderlag_agare_raderar", "delete", "authenticated")])
+        self.assertIn("using (bucket_id = 'zeus-ideunderlag' and public.is_admin())", sql122)
 
     def test_the_task_goal_never_carries_the_file_or_the_note(self):
         goal = re.search(r"insert into agent_tasks \(goal, workspace_id, source\)\s*values \((.*?)v_ws, 'ide_underlag'\)", self.sql, re.S)
