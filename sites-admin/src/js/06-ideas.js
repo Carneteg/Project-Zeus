@@ -62,11 +62,24 @@ function ideaStegHtml(p){
  const ordning=UX_FAS.map(x=>x[0]),idx=ordning.indexOf(p.fas);
  return '<ol class="ux-steg" aria-label="Analysens steg">'+UX_FAS.map(([k,l],i)=>{const tillst=p.fas==='godkand'||p.fas==='avslagen'?'klar':i<idx?'klar':i===idx?(p.lage==='blockerad'?'blockerad':p.lage==='vantar_dig'?'vantar_dig':p.lage==='kors'?'kors':'aktuell'):'kommande';return '<li class="ux-steg-'+tillst+'"'+(i===idx?' aria-current="step"':'')+'><span class="ux-steg-prick" aria-hidden="true"></span><span>'+esc(l)+'</span></li>';}).join('')+'</ol>';
 }
+// 126: tekniksignal, kundproblem och betalningsvilja hålls isär. Belägg utan typ (före 126) är oklassade.
+const IDEA_SIGNAL=[['kundproblem','Kundproblem'],['betalningsvilja','Betalningsvilja'],['teknik','Tekniksignal'],['oklassad','Oklassat']];
+function ideaSignalTyp(e){return ['teknik','kundproblem','betalningsvilja'].includes(e&&e.signal)?e.signal:'oklassad';}
+function ideaSignaler(row){
+ const s=row.signaler&&typeof row.signaler==='object'?row.signaler:null;
+ if(s)return {teknik:+s.teknik||0,kundproblem:+s.kundproblem||0,betalningsvilja:+s.betalningsvilja||0,oklassad:+s.oklassad||0};
+ const n={teknik:0,kundproblem:0,betalningsvilja:0,oklassad:0};for(const e of (row.kort&&row.kort.efterfragan)||[])n[ideaSignalTyp(e)]++;return n;
+}
+function ideaSignalHtml(row){
+ const n=ideaSignaler(row),delar=IDEA_SIGNAL.filter(([k])=>k!=='oklassad'||n.oklassad).map(([k,l])=>esc(l)+': '+n[k]);
+ const saknas=!n.kundproblem&&!n.betalningsvilja?'Belägg för kundproblem och betalningsvilja saknas. En tekniksignal visar inte att någon vill köpa.':!n.betalningsvilja?'Belägg för betalningsvilja saknas.':'';
+ return '<p class="idea-signaler" data-idea-signaler="'+n.teknik+','+n.kundproblem+','+n.betalningsvilja+','+n.oklassad+'">Signaler: '+delar.join(' · ')+'</p>'+(saknas?'<p class="idea-signal-saknas" role="note">'+esc(saknas)+'</p>':'');
+}
 function ideaCard(row){
  const decision=ideaCanApprove(row),max=ideaMaxRounds(row),disabled=ideaBusy||ideaUncertain||!ideaReady?' disabled':'';
  const owner=String(row.board_utlatande||'').startsWith('ÄGARENS BESLUT'),against=!owner&&['STOPPA','ÄNDRA','VÄNTA','OKLAR'].includes(row.board_kod);
  const p=ideaProcess(row),rek=ideaRecommendation(row);
- const demand=row.kort.efterfragan.map(e=>{const url=ideaSafeUrl(e.url);return '<div>'+esc(e.belagg)+' — '+(url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(e.kalla||url)+'</a>':'–')+'</div>';}).join('');
+ const demand=row.kort.efterfragan.map(e=>{const url=ideaSafeUrl(e.url),typ=ideaSignalTyp(e);return '<div data-signal="'+typ+'"><strong>'+esc(IDEA_SIGNAL.find(x=>x[0]===typ)[1])+':</strong> '+esc(e.belagg)+' — '+(url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(e.kalla||url)+'</a>':'–')+'</div>';}).join('');
  const boardMissing=p.lage==='blockerad'&&p.roll==='board'?'Styrelsen lämnade inget utlåtande: uppdraget stoppades.':row.domare_kod?'Inget utlåtande från Styrelsen ännu.':'Styrelsen väntar på Domaren.';
  const senast=uxTid(p.senast||row.updated_at||row.created_at);
  let out='<div data-idea-id="'+esc(row.ide_id)+'" data-idea-status="'+esc(row.status)+'" data-board-sha="'+esc(row.board_sha||'')+'" data-against="'+(against?'1':'0')+'">';
@@ -88,6 +101,7 @@ function ideaCard(row){
  if(row.status==='godkand')out+='<section class="idea-decision-form"><h3>Godkänd</h3><p>Bygge: '+thinMoney(row.budget_bygge_sek)+' · Verktyg: '+thinMoney(row.budget_verktyg_sek)+' · Annonser: '+thinMoney(row.budget_annonser_sek)+' · Utskick: '+thinMoney(row.budget_utskick_sek)+'</p><p>Zeus får: '+esc((row.mandat||[]).map(x=>IDEA_MANDAT[x]).join(', ')||'–')+'</p>'+(Array.isArray(row.acceptanskriterier)&&row.acceptanskriterier.length?'<h4>Låsta acceptanskriterier</h4><ol class="idea-criteria">'+row.acceptanskriterier.map(k=>'<li>'+esc(k)+'</li>').join('')+'</ol>':'<p class="muted">Inga låsta acceptanskriterier (godkänd före 118).</p>')+(ideaSafeUrl(row.designreferens||'')?'<p>Designreferens: <a href="'+esc(ideaSafeUrl(row.designreferens))+'" target="_blank" rel="noopener noreferrer">'+esc(row.designreferens)+'</a></p>':'')+(row.project_id?'<a href="#projects">Till projektet</a><section class="systemkarta"><h4>Systemkarta</h4><div data-systemkarta="'+esc(row.project_id)+'"><p class="muted">Hämtar systemkartan…</p></div></section><section class="leveranssteg"><h4>Leveranssteg</h4><div data-leveranssteg="'+esc(row.project_id)+'"><p class="muted">Hämtar leveransstegen…</p></div></section>':'')+'</section>';
  if(row.status==='avslagen')out+='<section class="idea-owner-panel"><h3>Avslagen</h3><p>Du kan återuppta idén eller radera den permanent. Radering tar bort idén, Styrelsens utlåtanden och det uppladdade underlaget; kostnaderna för analysen finns kvar.</p><div class="row idea-action-row"><button data-idea-action="reopen"'+disabled+'>Återuppta</button><button class="idea-danger" data-idea-action="delete"'+disabled+'>Radera permanent</button></div></section>';
  out+='<details class="idea-full-verdicts ux-fordjupning"><summary>Läs hela bedömningen</summary><div class="idea-verdicts"><section><h3>Domaren'+(row.domare_kod?' · rekommendation: '+esc(UX_KOD[row.domare_kod]||row.domare_kod):'')+'</h3><div class="idea-text">'+(row.domare_utlatande?esc(row.domare_utlatande):'Inget utlåtande från Domaren ännu.')+'</div></section><section class="idea-board"><h3>Styrelsen</h3><div class="idea-text">'+(row.board_utlatande?esc(row.board_utlatande):esc(boardMissing))+'</div></section></div></details>';
+ out+=ideaSignalHtml(row);
  out+='<details class="idea-context ux-fordjupning"><summary>Idékort och källor</summary>'+(row.kalla==='github'?'<p>Repo: '+(ideaSafeUrl(row.kort.github?.repo)?'<a href="'+esc(ideaSafeUrl(row.kort.github.repo))+'" target="_blank" rel="noopener noreferrer">'+esc(row.kort.github.repo)+'</a>':'–')+' · Licens: '+esc(row.kort.github?.licens||'–')+' · Trend: '+esc(row.kort.github?.trend||'–')+'</p>':'')+'<div class="idea-facts">'+[['problem','Problem'],['malgrupp','Målgrupp'],['intaktsmodell','Intäktsmodell'],['efterfragan','Belagd efterfrågan'],['konkurrenter','Konkurrenter'],['kostnad','Kostnad'],['risker','Risker'],['stoppvillkor','Stoppvillkor']].map(([k,l])=>'<div><h4>'+l+'</h4>'+(k==='efterfragan'?demand:esc(row.kort[k]||'–'))+'</div>').join('')+'</div></details></div>';
  return out;
 }
@@ -142,7 +156,7 @@ async function loadIdeas(manual=false,force=false){
 function ideaCreateArgs(){
  const form=$('ideaCreate'),kort={};
  for(const k of Object.keys(IDEA_FIELDS))kort[k]=form.elements[k].value.trim();
- kort.efterfragan=[{belagg:form.elements.belagg.value.trim(),kalla:form.elements.kalla.value.trim(),url:form.elements.url.value.trim()}];
+ kort.efterfragan=[{belagg:form.elements.belagg.value.trim(),kalla:form.elements.kalla.value.trim(),url:form.elements.url.value.trim(),signal:form.elements.signal.value}];
  return {p_titel:form.elements.titel.value.trim(),p_kort:kort,p_bevakning_task:null};
 }
 async function ideaWrite(rpc,args,id,expected,success){
@@ -221,7 +235,7 @@ $('ideaNew').onclick=()=>ideaNyPanel($('ideaOwnForm').hidden);
 
 $('ideaRefresh').onclick=()=>loadIdeas(true);
 $('ideaCreate').onsubmit=async e=>{e.preventDefault();if(ideaBusy||ideaUncertain||!ideaReady)return;const args=ideaCreateArgs();
- if(!schemaCheck(IDEA_SCHEMAS['zeus_ide_skapa.args'],args)||JSON.stringify(args.p_kort).length>20000||args.p_kort.efterfragan.some(x=>!ideaSafeUrl(x.url))){$('ideaMessage').textContent='Fyll i idékortet och minst en källa: https://adress | källans namn | belägg (minst tre tecken).';return;}
+ if(!schemaCheck(IDEA_SCHEMAS['zeus_ide_skapa.args'],args)||JSON.stringify(args.p_kort).length>20000||args.p_kort.efterfragan.some(x=>!ideaSafeUrl(x.url))){$('ideaMessage').textContent='Fyll i idékortet och minst en källa: https://adress | källans namn | belägg (minst tre tecken) | vad belägget visar.';return;}
 
  if(await ideaWrite('zeus_ide_skapa',args,null,'analys','Idén är mottagen och analyseras av alla aktiva expertgranskningar, Domaren och Styrelsen.')){$('ideaCreate').reset();$('ideaManual').open=false;await loadIdeas(false,true);}
 };

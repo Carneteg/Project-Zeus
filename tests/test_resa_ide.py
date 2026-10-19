@@ -454,6 +454,9 @@ class ResaIdeFranFil(unittest.TestCase):
         self._visa_ide()
         p.wait_for_selector("#ideaDetail [data-idea-status=vantar_godkannande]", timeout=15000)
         self.assertIn("Bokningssida för frisörer", p.inner_text("#ideaDetail"))
+        # 126: kortets belägg saknar signaltyp, så det visas som oklassat och saknade typer sägs ut.
+        self.assertIn("Oklassat: 1", p.inner_text("#ideaDetail .idea-signaler"))
+        self.assertIn("kundproblem och betalningsvilja saknas", p.inner_text("#ideaDetail .idea-signal-saknas"))
 
         # 127: systembehov före beslut. Kartan ritas när analysen är klar och stoppar inte godkännandet.
         p.wait_for_function("document.querySelector('[data-ide-systemkarta]')?.textContent.includes('Ingen systemkarta')",
