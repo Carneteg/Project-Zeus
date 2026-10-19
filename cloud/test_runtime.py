@@ -319,3 +319,33 @@ class RuntimeTests(unittest.TestCase):
 
 
 if __name__ == '__main__': unittest.main()
+
+
+class CloudDependenciesAndCapabilities(unittest.TestCase):
+    """Molngranskningen 2026-10-19, M1 och M3."""
+
+    def test_capabilities_follow_installed_file_readers_and_never_include_builds(self):
+        with patch.object(m.importlib.util, 'find_spec', return_value=object()):
+            self.assertIn('ide_underlag', m.cloud_capabilities())
+            self.assertNotIn('bygge', m.cloud_capabilities())
+        with patch.object(m.importlib.util, 'find_spec', return_value=None):
+            self.assertNotIn('ide_underlag', m.cloud_capabilities())
+            self.assertNotIn('bygge', m.cloud_capabilities())
+
+    def test_cloud_requirements_are_pinned_with_hashes(self):
+        text = (REPO / 'requirements-cloud.txt').read_text(encoding='utf-8')
+        packages = [line.split('==')[0] for line in text.splitlines() if '==' in line and not line.startswith('#')]
+        for name in ('supabase', 'anthropic', 'pypdf'):
+            self.assertIn(name, packages)
+        self.assertNotIn('playwright', packages, 'the cloud runner has no browser')
+        for line in text.splitlines():
+            if '==' in line and not line.startswith('#'):
+                self.assertRegex(line, r'^[a-z0-9_.-]+==[^ ]+ ', line)
+        self.assertEqual(text.count('==') and len(packages), len(packages))
+        blocks = [b for b in text.split('\n') if '==' in b]
+        self.assertTrue(all('\\' in b for b in blocks), 'every package carries hashes')
+
+    def test_run_workflow_installs_only_the_locked_list(self):
+        flow = (REPO / '.github' / 'workflows' / 'zeus-cloud-run.yml').read_text(encoding='utf-8')
+        self.assertIn('pip install --require-hashes --no-deps -r requirements-cloud.txt', flow)
+        self.assertLess(flow.index('requirements-cloud.txt'), flow.index('python cloud_runtime.py\n'))

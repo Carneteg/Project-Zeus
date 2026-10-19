@@ -1,5 +1,6 @@
 """Review-only cloud adapter. Execution is disabled pending a new Claude review."""
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -210,6 +211,21 @@ def other_executor_active(c):
     return False
 
 
+def cloud_capabilities():
+    """What this runner can do (121). ide_underlag only when the file readers
+    are installed (requirements-cloud.txt); never bygge: there is no shell and
+    writes are limited to docs/cloud/, so builds and project tasks wait."""
+    caps = ['board', 'nudge', 'cloud', 'github_context']
+    # Only look for the package; the workflow already proved it imports.
+    # DOCX is read with zipfile from the standard library.
+    try:
+        if importlib.util.find_spec('pypdf') is not None:
+            caps.append('ide_underlag')
+    except (ImportError, ValueError):
+        pass
+    return caps
+
+
 def claim_blocked(exc):
     text = str(exc).lower()
     return 'en annan exekverare' in text or 'another executor' in text
@@ -255,7 +271,7 @@ def run_once(w, c, root):
     try:
         if not w.worker_enabled(c, wid):
             return 0
-        c.table('agent_workers').update({'capabilities': ['board', 'nudge', 'cloud', 'github_context']}).eq('id', wid).execute()
+        c.table('agent_workers').update({'capabilities': cloud_capabilities()}).eq('id', wid).execute()
         limits = checkpoint_limits(c)
         try:
             task = w.claim_next_task(c, wid)
