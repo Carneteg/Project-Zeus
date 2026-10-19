@@ -308,6 +308,9 @@ class FejkadSupabase:
         elif tabell == "zeus_ide_systemkarta":
             iid = q.get("ide_id", [""])[0].removeprefix("eq.")
             rader = [k for k in self.idekartor if k["ide_id"] == iid]
+        elif tabell == "zeus_ide_kostnad":
+            iid = q.get("ide_id", [""])[0].removeprefix("eq.")
+            rader = [{"ide_id": iid, "rad_id": None, "kostnad_sek": 3.2, "tak_sek": 25, "eget_tak": False, "motivering": None}]
         elif tabell == "zeus_leveranssteg_status":
             pid = q.get("project_id", [""])[0].removeprefix("eq.")
             rader = [s for s in self.steg if s["project_id"] == pid]
@@ -475,6 +478,10 @@ class ResaIdeFranFil(unittest.TestCase):
         p.wait_for_selector("[data-ide-systemkarta] svg.systemkarta-svg", timeout=15000)
         self.assertIn("Före beslutet: 1 del saknas", p.inner_text("[data-ide-systemkarta]"))
         self.assertIn("stoppar inte godkännandet", p.inner_text("[data-ide-systemkarta]"))
+        # 128: analysens kostnad mot taket visas, och taket kan ändras för idén.
+        p.wait_for_selector("[data-ide-kostnad] .ide-kostnad-rad", timeout=15000)
+        self.assertIn("av 25", p.inner_text("[data-ide-kostnad]"))
+        self.assertIn("Ändra taket för den här idén", p.inner_text("[data-ide-kostnad]"))
 
         # Ägaren godkänner med budget, mandat och låsta acceptanskriterier (118).
         self._fyll("[data-idea-budget=bygge]", "300")

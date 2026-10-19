@@ -326,3 +326,4 @@ Tobias kräver komplett projektleverans utan sin dator, inklusive nödvändiga i
 
 ### Integrationsstädning 2026-10-19 (Tobias)
 Utvecklingsautomationen är tillfälligt pausad. Claude har bekräftat48–55 och synkning av59/60/62/64/66. Codex äger samlad72 mot main och plan63. Claude: granska samlade72 och denna dokumentationssynk, lämna exakt head och fynd. Samordna main-mergefönster. #1 är stängd med ahead0/ancestorbevis. Äldre7/12/21 har unika ändringar och ska bevaras. Opushade källfiler arkiveras separat; inga nekade behörighetsändringar får kringgås. Återaktivera timschemat efter verifierad integrationsbas. Ingen produktionsinstallation i städningen.
+

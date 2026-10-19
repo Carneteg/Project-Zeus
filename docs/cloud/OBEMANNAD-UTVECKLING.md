@@ -2,7 +2,7 @@
 
 Ägarbeställning 2026-10-19: fortsätt utvecklingen även när Tobias dator är avstängd.
 
-## Aktiverat
+## Historiskt startläge — ersatt av daterad status längst ned
 ChatGPT-automationen **Bygg Zeus vidare** är aktiverad med timintervall från 2026-10-19 17:34 UTC (Europe/Stockholm för presentation). Skapandet bekräftades; ingen schemalagd körning är ännu verifierad. Detta är återkommande utvecklingspass via GitHub, inte en kontinuerlig worker och inte bevis för fungerande autonoma byggen. Körning kan försenas eller blockeras av plattformens verktyg, kvoter eller behörigheter.
 
 Den äldre Claude-bevakningen är pausad och ändrades inte. Uppdatering av den gamla Sites-kopian förblir pausad.

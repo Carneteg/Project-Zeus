@@ -39,7 +39,7 @@ CHECKSUMS = {
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "ba4708a93d0e59fe9b55f429052646ab769f6af9d1690e057fe6d42a6774e2ee",
+    "installningar.json": "013f3304595dff39e1b3e11c243cff9e93978156e2fd55b41d2a1a72d4b84470",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -87,6 +87,8 @@ CHECKSUMS = {
     "rpc/zeus_ide_godkann_kriterier.response.schema.json": "90faa73ada6f125adf41e3df2677a719403860a838546e088934acea85764f59",
     "rpc/zeus_ide_radera.args.schema.json": "100aafb586952e8381adccd4fedeaa21a087d3521f0ef06528687ac3555e7329",
     "rpc/zeus_ide_radera.response.schema.json": "27f4406ba4262837378cd09210cfa889e9e9eb7fbd1f4cc3ffd1f973a5112d44",
+    "rpc/zeus_ide_satt_tak.args.schema.json": "cd47f9d5ebf33a8024ed8ce579469aedfba145c5db52027bef7679e06d77adca",
+    "rpc/zeus_ide_satt_tak.response.schema.json": "d8906db333f2d076158ca881c1d8968bb30c6b4a54338ca059b515910517aef1",
     "rpc/zeus_ide_skapa.args.schema.json": "944e27e00911eebb8a175133f83b7796cb0a2c93c64cfe3ace636829a5c70878",
     "rpc/zeus_ide_skapa.response.schema.json": "a7a1d10e88441dc0bacc8908d4963f671d21ed98e0d64942928c1cbee3d5f85e",
     "rpc/zeus_ide_underlag_skicka.args.schema.json": "af5e15801788799c5f26fcf87a65887ad20eed6d0b470d3307200d97a90fa41e",
@@ -131,7 +133,7 @@ CHECKSUMS = {
     "rpc/zeus_utskick_pausa.response.schema.json": "ed56f41761435f3eb5f3913532de90aff76b964b57155158fa9db6695013e8ed",
     "rpc/zeus_utskick_svar_hanterad.args.schema.json": "99d5768be799938cd6ef3c45800b03ce196eeff6785076f48ec1d23969929df5",
     "rpc/zeus_utskick_svar_hanterad.response.schema.json": "158f164034a6724ea3b3e119a7b105e74327703839b437c260dae4c5f7a2b6a5",
-    "sites-access.json": "912c1faecb3e8e0a49ec72c0a27391d1c79aea84ed6177e04d0a56e4c4f3ae0d",
+    "sites-access.json": "e6bf60cba5d91519c17871a0febc9d70ac64e64b0f6b5ef355b5fa19e80760b9",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
@@ -144,6 +146,7 @@ CHECKSUMS = {
     "views/zeus_efterfragebevis.row.schema.json": "2258bc3dd2e9b108bc5cbe91584130a907a207250b37b898e99ddea646926ebd",
     "views/zeus_eskaleringar_oppna.row.schema.json": "c1e1790691799cd495d02b22d35847a7bd37df24dafc7842d480e5a38bb9cb45",
     "views/zeus_felko.row.schema.json": "369f30e882685eaa5e45b52640acd4631b5ac30b32389e57d0e6a9dc927c99f2",
+    "views/zeus_ide_kostnad.row.schema.json": "e9db776180e6c82f3ae5c3ac9fdc5d0c1dc0c771d661b7881d0e2f13ec8c1f4c",
     "views/zeus_ide_status.row.schema.json": "6166abb03ab229adcde23618066563dcdeee2654c1bbd4051cd3b6be3fc49bf4",
     "views/zeus_ide_systemkarta.row.schema.json": "bf44c21fa1e83c68047996743f4c85ecf306962f8ae6e7d311e1aaffc810febb",
     "views/zeus_ide_underlag_status.row.schema.json": "9114f58fcfe82ec86daea89223888c4cb35aa14e60c0851e462869e0a5600730",
@@ -636,7 +639,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])
