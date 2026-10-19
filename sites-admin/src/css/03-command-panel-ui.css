@@ -48,3 +48,8 @@
 #view-ideas .idea-assessment-note,#view-archive .idea-assessment-note{font-size:12px;color:#775b32;margin:0 0 14px}
 @media(max-width:750px){#view-ideas .idea-assessment,#view-archive .idea-assessment{grid-template-columns:1fr}}
 .archive-head p{margin:4px 0 0}#view-archive .card{margin-bottom:16px}#view-archive details.archive-entry{background:#fff;color:#14213d;border:1px solid #d7dee9;border-radius:12px;padding:15px;margin:10px 0}#view-archive details.archive-entry>summary{cursor:pointer;display:flex;justify-content:space-between;gap:12px;font-weight:650}#view-archive .archive-body{margin:14px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}#view-archive .muted{color:#56657a}#view-archive{background:#f4f6f9;color:#14213d;border-radius:16px;padding:20px}#view-archive .card{background:#fff;border-color:#d7dee9;color:#14213d}#view-archive button{background:#fff;color:#2452c5;border-color:#d7dee9}
+#view-ideas .idea-steps{margin:4px 0 12px;padding-left:20px;line-height:1.5}
+#view-ideas .idea-steps li{margin:2px 0}
+#view-ideas .idea-owner-panel{border:1px solid #e3c98f;background:#fff8e8;border-radius:8px;padding:12px;margin:12px 0}
+#view-ideas .idea-owner-panel h4{margin:0 0 6px}
+#view-ideas .idea-danger{background:#a4262c;color:#fff;border-color:#a4262c}

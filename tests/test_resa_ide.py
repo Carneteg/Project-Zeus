@@ -72,6 +72,7 @@ class FejkadSupabase:
         self.ideer = []
         self.anrop = []
         self.uppladdat = []
+        self.raderade_filer = []
         # 121: en worker online som kan läsa filer; utan den är uppladdningen stängd.
         self.uppgifter = []
         self.workers = [{"name": "tobias-pc-1", "enabled": True, "last_seen_at": nu(),
@@ -91,6 +92,19 @@ class FejkadSupabase:
             "budget_bygge_sek": None, "budget_verktyg_sek": None, "budget_annonser_sek": None,
             "budget_utskick_sek": None, "mandat": None, "acceptanskriterier": None, "designreferens": None,
         })
+        return ide
+
+    def lagg_till_ide(self, titel, status, **extra):
+        """En idé direkt i ett visst läge (rådet och The board har redan arbetat)."""
+        ide = {"ide_id": str(uuid.uuid4()), "titel": titel, "kalla": "tobias", "status": status, "kort": KORT,
+               "project_id": None, "created_at": nu(), "updated_at": nu(), "ronder": 1, "max_ronder": 3,
+               "domare_kod": "ÄNDRA", "domare_utlatande": "Domaren: oklart.", "board_version": None,
+               "board_kod": None, "board_sakerhet": None, "board_utlatande": None, "board_sha": None,
+               "budget_bygge_sek": None, "budget_verktyg_sek": None, "budget_annonser_sek": None,
+               "budget_utskick_sek": None, "mandat": None, "acceptanskriterier": None, "designreferens": None,
+               "board_uppdrag_id": None, "board_uppdrag_status": None, "board_uppdrag_i_felko": None}
+        ide.update(extra)
+        self.ideer.insert(0, ide)
         return ide
 
     # --- HTTP ---
@@ -138,6 +152,9 @@ class FejkadSupabase:
         if route.request.method == "OPTIONS":
             return self._cors(route)
         nyckel = path.split("/storage/v1/object/", 1)[1]
+        if route.request.method == "DELETE":
+            self.raderade_filer.extend(json.loads(route.request.post_data or "{}").get("prefixes", []))
+            return self._json(route, [])
         self.uppladdat.append((nyckel, route.request.post_data_buffer or b""))
         return self._json(route, {"Key": nyckel, "Id": str(uuid.uuid4())})
 
@@ -174,10 +191,32 @@ class FejkadSupabase:
         if namn == "zeus_felko_atgard":
             t = next(t for t in self.uppgifter if t["id"] == args["p_task_id"])
             t.update(status="pending", i_felko=False)
+            for i in self.ideer:
+                if i.get("board_uppdrag_id") == t["id"]:
+                    i.update(board_uppdrag_status="pending", board_uppdrag_i_felko=False)
             for u in self.underlag:
                 if u.get("_task") == t["id"]:
                     u.update(lage="analyseras", uppdrag_status="pending")
             return self._json(route, args["p_atgard"])
+        if namn == "zeus_ide_board_overstyr":
+            ide = next(i for i in self.ideer if i["ide_id"] == args["p_ide"])
+            if ide["status"] != "analys" or len(args["p_motivering"]) < 20:
+                return self._json(route, {"message": "zeus_spärr: inte möjligt"}, 400)
+            text = "ÄGARENS BESLUT: The board lämnade inget utlåtande i den här ronden. Motivering: " + args["p_motivering"]
+            ide.update(status="vantar_godkannande", board_kod="OKLAR", board_utlatande=text, board_version=1,
+                       board_sha="b" * 64, board_uppdrag_status="cancelled", board_uppdrag_i_felko=False)
+            return self._json(route, {"ide_id": ide["ide_id"], "status": "vantar_godkannande", "board_sha": "b" * 64})
+        if namn == "zeus_ide_ateruppta":
+            ide = next(i for i in self.ideer if i["ide_id"] == args["p_ide"])
+            ide.update(status="vantar_godkannande" if ide["board_sha"] else "analys")
+            return self._json(route, {"ide_id": ide["ide_id"], "status": ide["status"]})
+        if namn == "zeus_ide_radera":
+            ide = next(i for i in self.ideer if i["ide_id"] == args["p_ide"])
+            if ide["status"] != "avslagen":
+                return self._json(route, {"message": "zeus_spärr: bara en avslagen idé kan raderas"}, 400)
+            self.ideer.remove(ide)
+            filer = [u["_sokvag"] for u in self.underlag if u.get("ide_id") == ide["ide_id"] and u.get("_sokvag")]
+            return self._json(route, {"ide_id": ide["ide_id"], "raderad": True, "filer": filer})
         if namn == "zeus_ide_besluta":
             ide = next(i for i in self.ideer if i["ide_id"] == args["p_ide"])
             if args["p_beslut"] == "avslagen":
@@ -336,15 +375,90 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
-    def test_without_file_support_the_upload_is_closed(self):
-        """121: ingen worker med förmågan ide_underlag online, ingen uppladdning."""
+    def test_without_file_support_the_upload_still_opens_and_waits_in_the_queue(self):
+        """122: uppladdningen är alltid öppen och knappen säger vad den gör. Utan en
+        worker med filstöd väntar uppdraget i kön (121) i stället för att köras blint."""
         self.db.workers[0]["capabilities"] = ["board", "nudge"]
         p = self.page
         self._logga_in()
         p.goto(HEM + "#ideas")
-        p.wait_for_function("document.getElementById('ideaUploadGate').textContent.includes('pausad')", timeout=15000)
-        self.assertTrue(p.is_hidden("#ideaUpload"))
-        self.assertNotIn(("POST", "/rest/v1/rpc/zeus_ide_underlag_skicka"), self.db.anrop)
+        p.wait_for_function("document.getElementById('ideaUploadGate').textContent.includes('väntar i kön')", timeout=15000)
+        self.assertEqual(p.inner_text("#ideaUploadSend").strip(), "Ladda upp och analysera")
+        self._ladda_upp("Idé som väntar på en worker med filstöd.")
+        self.assertIn(("POST", "/rest/v1/rpc/zeus_ide_underlag_skicka"), self.db.anrop)
+        self.assertEqual(self.fel, [])
+
+    def test_a_stuck_board_can_run_again_or_be_overridden_by_the_owner(self):
+        """The boards uppdrag misslyckades (tomt modellsvar): idén får Kör The board
+        igen och Gå vidare utan The board, i stället för att fastna i Analyseras."""
+        tid = str(uuid.uuid4())
+        self.db.uppgifter.append({"id": tid, "status": "failed", "i_felko": True, "goal": "[RÅD] board",
+                                  "result": "No executable action returned.", "error": None})
+        ide = self.db.lagg_till_ide("Fast idé", "analys", board_uppdrag_id=tid,
+                                    board_uppdrag_status="failed", board_uppdrag_i_felko=True)
+        p = self.page
+        self._logga_in()
+        p.goto(HEM + "#ideas")
+        p.wait_for_selector("#ideaDetail .idea-owner-panel", timeout=15000)
+        self.assertIn("The board kunde inte bedöma idén", p.inner_text("#ideaDetail"))
+        p.click("[data-idea-action=board-retry]")
+        p.wait_for_function("document.getElementById('ideaMessage').textContent.includes('The board körs igen')", timeout=15000)
+        self.assertEqual(self.db.uppgifter[0]["status"], "pending")
+
+        # Om den misslyckas igen går ägaren vidare med en egen motivering.
+        ide.update(board_uppdrag_status="failed", board_uppdrag_i_felko=True)
+        self.db.uppgifter[0].update(status="failed", i_felko=True)
+        p.click("#ideaRefresh")
+        p.wait_for_selector("[data-idea-action=override-open]", timeout=15000)
+        p.click("[data-idea-action=override-open]")
+        self._fyll("[data-idea-motivering]", "Jag känner marknaden och vill pröva idén ändå.")
+        p.click("[data-idea-action=override]")
+        p.wait_for_selector("#ideaDetail .idea-state.state-vantar_godkannande", timeout=15000)
+        self.assertIn("Du gick vidare utan The boards utlåtande", p.inner_text("#ideaDetail"))
+        self.assertIn(("POST", "/rest/v1/rpc/zeus_ide_board_overstyr"), self.db.anrop)
+        self.assertEqual(self.fel, [])
+        self.assertEqual(self.utat, [])
+
+    def test_the_owner_can_approve_against_the_boards_verdict(self):
+        self.db.lagg_till_ide("Stoppad idé", "vantar_godkannande", board_kod="STOPPA", board_version=1,
+                              board_utlatande=UTLATANDE, board_sha=SHA, board_uppdrag_status="completed")
+        p = self.page
+        self._logga_in()
+        p.goto(HEM + "#ideas")
+        p.wait_for_selector("[data-idea-action=approve]", timeout=15000)
+        self.assertEqual(p.inner_text("[data-idea-action=approve]").strip(), "Godkänn ändå")
+        self.assertIn("The board rekommenderar STOPPA", p.inner_text("#ideaDetail"))
+        self.assertFalse(p.is_disabled("[data-idea-action=approve]"))
+
+    def test_a_rejected_idea_can_be_reopened_or_deleted(self):
+        sparad = self.db.lagg_till_ide("Avslagen men värd ett nytt försök", "avslagen", board_sha=SHA,
+                                       board_utlatande=UTLATANDE, board_kod="ÄNDRA", board_version=1)
+        p = self.page
+        self._logga_in()
+        p.goto(HEM + "#ideas")
+        p.wait_for_selector("#ideaRejectedList [data-idea-select]", state="attached", timeout=15000)
+        p.evaluate("document.getElementById('ideaRejected').open = true")
+        p.click("#ideaRejectedList [data-idea-select]")
+        p.click("[data-idea-action=reopen]", timeout=15000)
+        p.wait_for_function("document.getElementById('ideaMessage').textContent.includes('återupptagen')", timeout=15000)
+        self.assertEqual(sparad["status"], "vantar_godkannande")
+
+        bort = self.db.lagg_till_ide("Idé som ska bort", "avslagen")
+        uid = str(uuid.uuid4())
+        self.db.underlag.append({"underlag_id": uid, "filnamn": "bort.docx", "typ": "docx", "storlek": 100,
+                                 "status": "ide_skapad", "saknas": None, "ide_id": bort["ide_id"],
+                                 "uppdrag_status": "completed", "lage": "ide_skapad", "created_at": nu(),
+                                 "updated_at": nu(), "_sokvag": uid + "/bort.docx"})
+        p.click("#ideaRefresh")
+        p.wait_for_selector("#ideaRejectedList [data-idea-select]", state="attached", timeout=15000)
+        p.evaluate("document.getElementById('ideaRejected').open = true")
+        p.click("#ideaRejectedList [data-idea-select]")
+        p.click("[data-idea-action=delete]", timeout=15000)
+        p.wait_for_function("document.getElementById('ideaMessage').textContent.includes('raderad')", timeout=15000)
+        self.assertNotIn(bort, self.db.ideer)
+        self.assertEqual(self.db.raderade_filer, [uid + "/bort.docx"])
+        self.assertEqual(self.fel, [])
+        self.assertEqual(self.utat, [])
 
     def test_a_failed_file_analysis_can_run_again(self):
         """En fil som en worker utan filstöd misslyckades med körs igen via

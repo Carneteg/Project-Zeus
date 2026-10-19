@@ -8,12 +8,13 @@ const IDEA_UPLOAD_STATES={analyseras:'Analyseras',ide_skapad:'Idé skapad',ofull
 const IDEA_FILE_CAPABILITY='ide_underlag',IDEA_FILE_ONLINE_MS=90000;
 let ideaFileWorker=null,ideaRetryBusy=false,ideaRetryUncertain=false;
 function ideaFileWorkerFrom(rows,now=Date.now()){return (rows||[]).find(w=>w&&w.enabled&&Array.isArray(w.capabilities)&&w.capabilities.includes(IDEA_FILE_CAPABILITY)&&w.last_seen_at&&now-new Date(w.last_seen_at).getTime()<IDEA_FILE_ONLINE_MS)||null;}
-function ideaUploadOpen(){return !!ideaFileWorker;}
-$('ideaUpload').hidden=true;$('ideaOwn').hidden=true;
+// Uppladdningen är alltid öppen (Tobias 2026-10-19: "otydligt hur man laddar upp").
+// Utan en worker med filstöd väntar uppdraget i kön (121) i stället för att köras blint.
+function ideaUploadOpen(){return true;}
 function ideaUploadGate(){
- const open=ideaUploadOpen();$('ideaUpload').hidden=!open;$('ideaOwn').hidden=!open;
- $('ideaUploadGate').textContent=open?'Filanalysen är öppen: '+ideaFileWorker.name+' är online och kan läsa txt, md, pdf och docx.':'Filanalysen är pausad: ingen worker som kan läsa filer är online just nu. Starta workern; sidan öppnar uppladdningen av sig själv. Dina tidigare filer ligger kvar privat.';
- $('ideaUploadSend').disabled=!open||ideaUploadBusy||ideaUploadUncertain||!ideaReady;
+ $('ideaUploadGate').textContent=ideaFileWorker?'Analysen startar direkt: '+ideaFileWorker.name+' är online och kan läsa filen.':'Ingen worker med filstöd är online just nu. Du kan ladda upp ändå; underlaget väntar i kön och analyseras så snart en worker eller molnet tar det.';
+ $('ideaUploadSend').disabled=ideaUploadBusy||ideaUploadUncertain||!ideaReady;
+ $('ideaUploadSend').textContent=ideaUploadBusy?'Laddar upp…':'Ladda upp och analysera';
 }
 let ideaUploadBusy=false,ideaUploadUncertain=false,ideaUploadGeneration=0,ideaUploadRows=[];
 const IDEA_UPLOAD_TASK_PREFIX='[TEXTLÄGE] [IDÉUNDERLAG] ';
@@ -97,7 +98,7 @@ $('ideaUpload').onsubmit=async e=>{
  }
  if(file.size<1||file.size>IDEA_UPLOAD_MAX){$('ideaUploadMessage').textContent='Underlaget måste vara mellan 1 byte och 10 MB.';return;}
  const ext=filename.split('.').pop(),path=crypto.randomUUID()+'/'+filename;
- ideaUploadBusy=true;$('ideaUploadSend').disabled=true;$('ideaUploadMessage').textContent='Laddar upp privat…';
+ ideaUploadBusy=true;$('ideaUploadSend').disabled=true;$('ideaUploadSend').textContent='Laddar upp…';$('ideaUploadMessage').textContent='Laddar upp privat…';
  try{
   const up=await sb.storage.from(IDEA_UPLOAD_BUCKET).upload(path,file,{contentType:IDEA_UPLOAD_TYPES[ext],upsert:false});
   if(generation!==ideaUploadGeneration)return;
@@ -109,5 +110,5 @@ $('ideaUpload').onsubmit=async e=>{
   if(sent.error||!sent.data||!/^[0-9a-f-]{36}$/.test(sent.data.underlag_id)||!/^[0-9a-f-]{36}$/.test(sent.data.task_id)||sent.data.status!=='vantar')throw new Error('unconfirmed');
   $('ideaUploadMessage').textContent='Underlaget är mottaget. Zeus hämtar det från kön, analyserar och skapar ett idékort. Följ varje steg under Efter uppladdningen.';$('ideaUpload').reset();ideaUploadMode();await loadIdeaUploads();
  }catch{if(generation===ideaUploadGeneration){ideaUploadUncertain=true;$('ideaUploadMessage').textContent='Svaret kunde inte bekräftas. Filen kan vara uppladdad och uppdraget kan ha skapats. Uppdatera status innan ett nytt försök. Ingen automatisk omsändning. Sökväg: '+path;}}
- finally{if(generation===ideaUploadGeneration){ideaUploadBusy=false;$('ideaUploadSend').disabled=!ideaUploadOpen()||!ideaReady||ideaUploadUncertain;}}
+ finally{if(generation===ideaUploadGeneration){ideaUploadBusy=false;ideaUploadGate();}}
 };
