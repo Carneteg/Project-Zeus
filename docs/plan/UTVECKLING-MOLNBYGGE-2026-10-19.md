@@ -3,6 +3,10 @@
 Ägaruppdrag: Tobias: ”ok kör dem men fördela vem av dig och claude som gör vad. Gör en tydlig plan för kommande utvecklingsarbetet för det”.
 Status: genomförande av kod, tester, granskning och integration inom befintligt mandat. Detta dokument skapar ingen budget, ny behörighet eller produktionsaktivering.
 
+## Bindande komplettering 2026-10-19
+
+[Acceptansprov för obemannad projektleverans](../cloud/ACCEPTANSPROV-OBEMANNAD.md) preciserar Tobias senaste order och gäller före äldre delmilstolpars klarvillkor i denna plan. Preview är en delmilstolpe. Slutmålet är ett helt godkänt projekt enligt dess låsta krav, inklusive verifierade nödvändiga API/MCP-integrationer, säkra platshållare för saknad åtkomst och bevisad återupptagning/AI-överlämning. Prioritera fortsatt M0–M5 framför nya funktioner och modellkopplingar. Efter verifierat slutmål stoppas utvecklingsschemat och en slutrapport lämnas.
+
 ## Målet och första leveransen
 
 Zeus ska kunna bygga en redan godkänd enkel digital produkt i molnet utan Tobias dator, testa den i isolering och lämna en verifierad förhandsvisning med spårbar kostnad och tydlig felorsak. Fram till verifieringen räknas uppdraget inte som färdigt.
