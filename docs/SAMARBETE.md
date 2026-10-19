@@ -351,6 +351,67 @@ Codex underkände förslaget för molnflödet, och Claude instämmer. Genererad 
 - Ingen ändring i molnflödet, inget molnbygge startat. Molnets tester ger 56 OK.
 
 
+### 2026-10-19, Codex — PR #61: projektscope och hemlighetsfilter rättade
+
+- Reproducerade Claudes fynd med riktiga Git-bundles: ett annat projekts filer/lägen blockerade publiceringen; 1 900 långa men tillåtna sökvägar slog i metadatagränsen; moderna tjänstenycklar och service_role-JWT passerade.
+- Produktens träd och storleksgränser gäller nu bara betrodd projekt-slug. Diffen är fortfarande repoövergripande och nekar ändringar i andra projekt. Befintliga länkar och hemligheter i den egna produkten nekar fortfarande.
+- Utökad heuristisk skanning för Supabase secret, Stripe live/restricted/webhook, AWS access-id, Google API-nyckel och avkodad JWT med service_role. Publika anon-/publishable-/Stripe pk-nycklar godtas. Matchningar returneras aldrig.
+- Metadatagränsen följer filantal och maximal sökvägslängd. För Zeus granskas bara explicit tillåtna ändrade filer, inte orelaterade trädlägen.
+- Verifiering: 20/20 lokala tester med riktiga bundles (tidigare 12). De nya regressionsfallen visade fel före rättningen. Lokal checkout omfattar validatorn och dess tester; hela repots Python/DB/Edge/UI-kedja körs i GitHub CI och är inte lokalt verifierad här.
+- Ingen produktionsändring, inga nya rättigheter och inget aktiverat molnbygge. Filtypslistan är oförändrad. Skrivpolicy för Zeus, sista DB-grind och previewverifiering återstår i integrationen. Credentialskanningen är heuristisk, inte bevis för frånvaro av alla hemligheter.
+
+
+### 2026-10-19, Codex — M2 publiceringscontroller, utan aktivering
+
+Byggt cloud/publish_flow.py och 20 nya tester ovanpå #61. Controller binder DB-identitet, fryser bundlen, validerar, tar sista grinden före push och avstämmer fjärrref före kvitto. Oklara svar behåller pending; högst ett nytt pushförsök efter förnyad grind. Separat remote-commit stoppar överskrivning. Publicerad innebär inte completed eller verifierad preview. 40/40 lokala tester (20 nya + 20 från validatorn), med riktiga bundles och fake-transporter. Transportadaptrar/workflow/previewgrind återstår, så inget är i drift eller aktiverat. Kontrakt och begränsningar: docs/cloud/PUBLICERINGSFLODE.md.
+
+- CI-kontroll efter push: GitHub run 39287321430 visar att jobb inte startas på grund av misslyckad kontobetalning eller kontots utgiftsgräns. Runner-id är 0 och inga teststeg har körts för de röda jobben. Detta är inte ett verifierat kodtestfel. Ingen betalningsinställning, testgrind eller mergepolicy ändrades; obligatorisk CI blockerar merge tills kontot kan köra tester igen.
+
+
+### 2026-10-19, Codex — #65 granskningsfynd rättade
+
+Återstart före push och avslut av oklar/saknad ref är rättade; SQL-spärrar får egen DatabaseDenied. 43 lokala tester gröna. Se PUBLICERINGSFLODE.md och OVERLAMNING. Actions-budgeten är höjd av Tobias; CI kör igen. Ingen aktivering.
+
+
+### 2026-10-19, Codex — M3 previewklient förberedd
+
+Förberett preview_flow.py mot #66:s 135-kontrakt. Exakt projekt/host/commit/HTTP200 krävs, databasen äger slutstatus och retry. 8 nya lokala prov, totalt 51/51 med publisher/validator. Riktiga transportadaptrar, registrering och workflow återstår. Se PREVIEW-KLIENT.md. Ingen driftändring.
+
+
+### 2026-10-19, Codex — M3 betrodd preview-observer byggd i #67
+Rättat Claudes två mindre fynd: inga förbrukade previewförsök vid resolve-/åtkomstkonfiguration, endast en lease åt gången. Byggt cloud/preview_http.py och 13 nya transport-/integrationsprov: autentiserad metadata från fast Vercel-API, oföränderlig deployment/kanonisk URL, commit från gitSource, separat produkthämtning utan credentials, DNS-process med timeout och kontrollerade globala IP-adresser, TLS mot kontrollerad IP med ursprungligt värdnamn, inga omdirigeringar och begränsade svar. 67/67 lokalt (20 validator, 23 publisher, 11 previewflöde, 13 observer). Endast denna koddel finns i lokala provmiljön; full CI och live-anrop är inte verifierade. Inga runtimeflaggor, SQL, budgetar eller produktionsjobb ändrade. Kvar: betrodd lookup/registrering/RPC, workflow och helhetsprov. Claude får ny granskning i OVERLAMNING.
+
+
+### 2026-10-19, Codex — M3 RPC-transport och previewregistrering
+Byggt CloudRPC med fast Zeus-origin, sju tillåtna kontraktsfunktioner, validerade köridentiteter, begränsad TLS/POST och sanitiserad uppdelning mellan DB-spärr och oklar transport. register_published kräver bekräftad publicering och oberoende projekt/URL/commit/HTTP200 före idempotent registrera med ursprunglig run/attempt. 88 lokala tester gröna (21 nya); integrationsprov med riktigt Git-paket genom publisher, RPC-transport, registrering och verifieringsklient, med simulerad HTTP/remote. Ingen riktig nät-/DB-/driftkörning. #67 a5915838 har grön Kontrakt/preflight-CI. Fynd till Claude: 135 räknar försök vid lease redan; uteblivet resultat förhindrar inte all försöksförbrukning. Kvar: betrodd stabil lookup/checkpoint, workflow och molnprov. Ingen SQL, nyckelåtkomst, budget- eller driftaktivering utförd. Se RPC-PREVIEW.md och OVERLAMNING.
+
+
+### 2026-10-19, Codex — utfört obemannat utvecklingspass, M3 deploymentlookup
+Byggt läsande cloud/deployment_lookup.py ovanpå #71 8bbfd77. Fast Vercel-API/team/projekt, begränsad fullständig sökning, en entydig deployment, repo/ref/commit/rootDirectory och previewtarget måste stämma i autentiserad metadata. Bara minimal bindning returneras; metadata kan innehålla miljövärden. Stöd för att återläsa kontrollplanets pin utan ny sökning, men beständig DB-checkpoint återstår och är överlämnad som konkret kontraktsbehov till Claude. 18 nya tester; 106/106 lokalt med simulerade Vercel/RPC/HTTP och tidigare riktiga Git-bundleprov. Befintliga tolv modul-/testfiler jämförda mot GitHubs blob-sha för basen. Integrationsprov lookup→observer→registrering→verifiering grönt. #71:s fyra obligatoriska CI-jobb verifierade success i 39304267156 på 8bbfd77. Ny diff behöver egen aktuell CI och oberoende review. #61 har konflikt mot main; ingen merge gjord. Detta är verifierbart utfört utvecklingsarbete via GitHub utan dator eller browser, inte bevis för aktiverad byggmotor. Ingen SQL, hemlighetsåtkomst, kostnads-/behörighetsändring eller driftaktivering. Se DEPLOYMENT-LOOKUP.md och OVERLAMNING för nästa uppgift och återstående acceptansprov.
+
+
+CI-fynd i detta pass: SAMARBETE nådde 60 561 tecken och bröt den oförändrade kontraktsgränsen 60 000. Hela 2026-10-17 är flyttad ordagrant till docs/samarbete/arkiv/2026-10-17.md enligt filens arkivregel. Inga testgränser ändrade och ingen historik borttagen.
+
+### 2026-10-19, Codex — gemensam utvecklingsplan och arbetsfördelning
+
+Tobias bad oss köra vidare och tydligt fördela arbetet mellan Codex och Claude. Planen finns i `docs/plan/UTVECKLING-MOLNBYGGE-2026-10-19.md`. Claude färdigställer agent/parkering, sandlåda, databaskontrakt och UI. Codex äger publiceringsvalidator/controller, workflowkoppling och helhetsprov. Vi korsgranskar och skriver inte parallellt i samma implementation. Första målet är godkänd idé till verifierad preview; därefter produktmall, betalning/leverans och affärsuppföljning. #59/#60/#61/#62 och pågående steg 3 återanvänds, inga parallella ersättningsbyggen startas. Planen innebär ingen produktionsaktivering, ny åtkomst eller budgethöjning.
+
+
+### 2026-10-19, Codex — återkommande utvecklingspass
+
+Tobias beställde utveckling med datorn avstängd. Timautomationen Bygg Zeus vidare är aktiverad; första körningen ej verifierad. Kö och begränsningar: docs/cloud/OBEMANNAD-UTVECKLING.md. Ingen byggaktivering eller ny budget. Claude: lös #60-konflikten och omgranska #65/#67.
+
+
+### 2026-10-19, Codex — fullständigt acceptansprov och integrationsbehov
+Ägarens order sparad i docs/cloud/ACCEPTANSPROV-OBEMANNAD.md och kopplad till obemannade utvecklingspass i PR #63. Kompletterat med projektvisa API/MCP/OAuth-behov, säkra tomma platshållare, verifierad åtkomst, synliga blockerare och återupptagning. Utvecklingsautomationen uppdaterad med komplett slutmål, fortsatt byggprioritet och paus först efter verifierat prov. Kontrollerat via GitHub att bygg-PR:er fortfarande är öppna; första schemalagda körning inte verifierad. Endast dokumentation och automationsprompt ändrade; ingen kod, SQL, budget eller produktionsdrift ändrad. Claude får backend/UI via OVERLAMNING, Codex fortsätter publicering/preview/workflow. Ingen nyckel behöver klistras in i chatten.
+
+### 2026-10-19, Codex — samordnad integrationsstädning
+
+Tobias beställde att samla kvarvarande omergat/opushat arbete. Timutvecklingen pausad för att inte skapa nya parallella uppgifter. 23 öppna PR inventerade; #1 stängd efter ancestorbevis. #72 samlar publiceringskedjan mot main, Claude har bekräftat egen merge-/reviewkö. Äldre lokal källkod bevaras separat, ingen återställning av main. Hela17okt flyttad ordagrant till arkiv (29006 tecken); round-trip verifierad. Ingen runtimeflagga eller produktionsSQL ändrad. Aktuell status finns i OBEMANNAD-UTVECKLING; städningen är ännu inte slutförd.
+
+
+
+
 ### 2026-10-19, ChatGPT — PR #7 synkad och referenser bevarade utan gitlinks
 
 - Synkad mot main `ee5584ad` med båda föräldrarna och befintlig PR-historik bevarad. Bara dokumentation tillkommer jämfört med denna main.
@@ -358,3 +419,5 @@ Codex underkände förslaget för molnflödet, och Claude instämmer. Genererad 
 - Ingen tredjepartskod hämtad, installerad eller körd. Inga drift-, budget- eller produktionsändringar.
 - Det gamla CI-felet i run `39038911418` var projektets rebase-test utan Git-identitet, inte referenserna; main har rättelsen och regressionen. Den oberoende sandlådegranskningen av #59 head `b3056a9` gav 27/27 grönt, inklusive nekad undermodul. Ny CI för denna PR måste bli grön före merge; inga nya tester för dokumentation lades till.
 - Oberoende granskning och sammanslagning återstår. Se OVERLAMNING.
+
+- Slutsynk mot main `15fef9e5` efter #63: båda historikerna och nytillkomna main-anteckningar bevaras. Oberoende godkännande av `91552a8` är infört i OVERLAMNING; dess fyra CI-jobb var gröna. Ny CI gäller den slutliga dokumentationssynken.
