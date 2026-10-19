@@ -121,3 +121,46 @@ Fram till steg 5 tar molnet bara text-, råds-, board- och filuppdrag, som i dag
 
   Ingen container ligger kvar efteråt.
 - **Inte med:** inget kopplas in i molnexekveraren, och `SPLIT_BUILD_READY = False` gäller. Steg 3 anropar detta från testjobbet.
+
+## Steg 3: agentjobbet parkerar, testjobbet testar
+
+**Agentjobbet** (`cloud/molnbygge.py`, kopplat i `cloud_runtime.py`):
+- I molnet ersätts workerns leverans (tester, push, kvitto) av parkeringen. När agenten är klar gör agentjobbet följande:
+  1. committar bygget i sin arbetskopia;
+  2. kör statisk kontroll för ett projekt (`index.html`, storlek, hemligheter), utan exekvering;
+  3. låter granskningen läsa diffen som data, via växeln. Granskaren får veta att testerna inte har körts än;
+  4. packar `<bas>..<commit>` som `bygge.bundle`, med exakt en ref;
+  5. anropar `zeus_moln_bygge_parkera` med paketets sha256 och körningens `GITHUB_RUN_ID`/`GITHUB_RUN_ATTEMPT`;
+  6. skriver `bygge.json` sist, så att artefakten bara finns för ett parkerat bygge.
+- Utan godkänd granskning (databasens `godkand`, inte modellens text) parkeras ingenting, och uppdraget misslyckas med orsak.
+- **Typ och mapp kommer från betrodd data.** `typ` är `projekt` när workern byggde arbetskopian från `board_projects.slug`, och slug tas därifrån; annars är typen `zeus`. Manifestet används bara för att hitta filerna.
+- `worker_v1_2.ByggeParkerat`: `run_task` skriver ingenting mer till ett parkerat uppdrag. Det står kvar som `running` utan exekverare tills publiceringsjobbet tar det. Växelns kostnader ligger i `zeus_vaxel_log` som förut.
+- `cloud_runtime.can_park()` kräver `SPLIT_BUILD_READY`, en befintlig absolut `ZEUS_BYGGE_UT` utanför arbetskopian samt giltiga `GITHUB_RUN_ID` och `GITHUB_RUN_ATTEMPT`. Först då annonseras `bygge`, och `projekt` om zeus-produkter finns.
+  - Agentjobbet behöver ingen skrivtoken: `can_push` och kravet på push-åtkomst är borttagna.
+
+**Testjobbet** (`cloud/molnbygge_test.py`):
+- Indata: agentjobbets artefakt och en betrodd utcheckning av basen.
+- Det kör byggets tester i containern från steg 1, och, när det begärs, mutationstestet och den visuella granskningen för ett projekt från steg 1b.
+- Utdata: `test-resultat.json` (schema 1) och `granskning.json`.
+- Manifestet är obetrott. Ett manipulerat eller saknat manifest ger rött med orsak, och databasen nekar ändå resultat för en annan commit.
+
+**Kopplingen i workflow och miljö (Codex, steg 4).** Följande behövs när kedjan aktiveras:
+
+| Jobb | Miljö och rättigheter | Steg |
+|---|---|---|
+| agent | `zeus-cloud` (serverns nyckel), `contents: read` | Utcheckning av Project-Zeus som kan hämta `origin main`: `Leverans.prepare` hämtar main. En läsande token i arbetskopian är godtagbar här, eftersom ingen genererad kod körs i jobbet. För ett projekt behövs en läsande klon av zeus-produkter (se öppen punkt nedan). `ZEUS_BYGGE_UT=$RUNNER_TEMP/bygge`. Ladda upp `zeus-bygge-<run_id>-<run_attempt>`. |
+| test | ingen miljö, `contents: read`, `persist-credentials: false` | Betrodd utcheckning av basen. `python cloud/molnbygge_test.py --repo <bas> --artefakt <a> --ut <u> [--mutanter N]`. Ladda upp `zeus-test-<run_id>-<run_attempt>`. |
+| publicera | `zeus-publish` | Codex: `publish_validate` och sedan `hamta` → `kontrollera` → push → `avsluta` enligt MOLNBYGGE-KONTRAKT.md. |
+
+**Öppen punkt: läsåtkomst till zeus-produkter i agent- och testjobbet.** Dagens `ZEUS_PRODUKTER_TOKEN` har läs- och skrivrätt och får inte användas där. Två alternativ:
+1. en egen läsande token eller deploy-nyckel, använd bara i utcheckningssteget;
+2. agentjobbet laddar också upp basens historik som ett betrott paket, eftersom inget genererat körs i agentjobbet.
+
+Valet hör till konfigurationen i steg 4 och godkänns vid aktiveringen.
+
+**Bevis:**
+- `cloud/test_molnbygge.py`: 10 tester med riktiga git-paket. Mutationsprober 9/9 dödade.
+- `cloud/test_runtime.py`: parkeringen ersätter leveransen under bygget och återställs efteråt. `can_park` nekar alla ofullständiga lägen.
+- Lokalt med riktig Docker: parkerat bygge, testat isolerat, grönt för samma commit, mutationstestet grönt och ingen container kvar.
+
+**Inte med:** `SPLIT_BUILD_READY = False`, ingen ny workflow, inga hemligheter och ingen aktivering.

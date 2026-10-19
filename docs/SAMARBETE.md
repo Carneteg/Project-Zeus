@@ -672,3 +672,9 @@ Tester: molnet 81 OK. Docker-beviset ger OK i alla fyra fall: angrepp, rött byg
 - `cloud/sandlada_granskning.py`, `sandlada-visuell.Dockerfile` och `sandlada-visuell-krav.txt`, plus `export_tree(..., diff_out)` och `docker_command(..., extra_ro, shm)` i `cloud/sandlada.py`. Byggets kod körs bara i den isolerade containern; resultaten prövas som obetrodd data.
 - Docker-beviset `cloud/sandlada_granskning_prov.py` har sex fall och körs i `zeus-sandlada.yml`, som fortfarande bara har `contents: read` och inga hemligheter. Lokalt är alla sex gröna: 4/4 mutanter dödade av starka tester och 4/4 överlevande med svaga, bra sajt godkänd, trasig underkänd med namngivna fel, utringningen nådde inte ut, och kontrollen visar att detektorn fungerar. 38 enhetstester är gröna.
 - Bygger på #59 (c139d69). Inget aktiveras: `SPLIT_BUILD_READY = False`.
+
+### 2026-10-19, Claude — molnbygge steg 3: agentjobbet parkerar, testjobbet testar
+- `cloud/molnbygge.py`, `cloud/molnbygge_test.py`, `worker_v1_2.ByggeParkerat` och kopplingen i `cloud_runtime.py` (`can_park`, `build_output_dir`; `can_push` är borttagen, eftersom agentjobbet aldrig pushar). Bygger på #62 (1b).
+- Agentjobbet committar, granskar diffen som data, packar och parkerar via `zeus_moln_bygge_parkera`; utan godkänd granskning parkeras inget. Testjobbet testar paketet i containern; manifestet är obetrott.
+- Tester: 10 nya med riktiga git-paket och mutationsprober 9/9 dödade. Molnsviten (105) och repots svit (487) är gröna. Lokalt helflöde med riktig Docker är grönt.
+- Kopplingen i workflow och miljö (Codex, steg 4) står i MOLNBYGGE.md, med öppen punkt om läsåtkomst till zeus-produkter. Inget aktiveras.

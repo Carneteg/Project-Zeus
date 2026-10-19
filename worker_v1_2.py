@@ -2285,6 +2285,12 @@ def _release_side_effect(client, key):
         print(f"[warn] kunde inte släppa sidoeffektens nyckel: {e}")
 
 
+class ByggeParkerat(Exception):
+    """134: the cloud's agent job parked the build (zeus_moln_bygge_parkera).
+    The database now holds the task (running, no executor) for the publish
+    job; run_task writes nothing more to it. The message is the result line."""
+
+
 class GodkannandeParkerat(Exception):
     """095: the owner has not answered within godkannande.vanta_s seconds.
     run_task parks the task (no executor) and takes the next one; the task
@@ -2928,6 +2934,13 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             task_id=task_id, worker_id=worker_id
         )
         print("TASK", final_status.upper())
+
+    except ByggeParkerat as p:
+        # 134: the task left this executor at the parking; its status and
+        # outcome are written by the publish job, never here.
+        log_db_event(client, "task_parked_for_publish", {"rad": str(p)[:300]},
+                     task_id=task_id, worker_id=worker_id)
+        print("TASK PARKED: bygget väntar på isolerade tester och publicering.")
 
     except GodkannandeParkerat as p:
         # 095: the owner has not answered yet. The task waits without an
