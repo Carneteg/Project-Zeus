@@ -95,6 +95,8 @@ def _anthropic_tools():
     return converted
 
 MAX_STEPS = 32
+# Ask again this many times when the model returns nothing at all.
+EMPTY_REPLY_RETRIES = 2
 # Stop after this many rejected finish_task attempts. Without this cap a task
 # whose completion the verifier keeps rejecting (e.g. a look-and-report task
 # it can't independently prove) loops until MAX_STEPS, spending a model
@@ -1733,6 +1735,7 @@ def _run_agent(
     print("FAILSAFE: move mouse to TOP-LEFT corner to abort locally.")
     print()
 
+    empty_replies = 0
     for step in range(1, MAX_STEPS + 1):
         if ABORT.is_set() or (abort_check and abort_check()):
             task_state["status"] = "aborted"
@@ -1773,6 +1776,15 @@ def _run_agent(
             text = "\n".join(
                 b.text for b in response.content if b.type == "text"
             ).strip()
+            # A completely empty reply (no text, no tool call) is a provider
+            # hiccup, not an answer: Gemini via Vertex returned 0 tokens on
+            # three board runs 2026-10-17..19 and the task failed. Each step
+            # is a fresh request, so asking again is safe.
+            if not text and empty_replies < EMPTY_REPLY_RETRIES:
+                empty_replies += 1
+                print(f"[warn] empty model reply; asking again ({empty_replies}/{EMPTY_REPLY_RETRIES})")
+                emit("empty_reply", {"step": step, "retry": empty_replies})
+                continue
             if text:
                 print("AGENT:", text)
             emit("no_action", {"step": step, "text": text})
