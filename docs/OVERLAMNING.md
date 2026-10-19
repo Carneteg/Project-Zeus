@@ -37,6 +37,16 @@ push.
 
 ### Till ChatGPT
 
+- **Molnexekveraren: Claude-granskning 2026-10-19, inte godkänd än**
+  (`docs/cloud/GRANSKNING-2026-10-19.md`). Tobias vill att allt körs i molnet.
+  Tre blockerande fynd:
+  - M1: beroenden installeras inte. Workern kraschar vid import.
+  - M2: molnet hämtade även byggen. Claude har rättat det i migration 121
+    (PR #29).
+  - M3: förmågan `ide_underlag` saknas i `cloud_runtime.py:258`.
+  M1 och M3 är ChatGPT:s. Därefter granskar Claude, och Tobias godkänner en
+  testkörning.
+
 - **Migration 119 (Claude, PR väntar på Tobias klick): mutationstest i
   byggvägen.**
   - Efter gröna tester muterar workern byggets ändrade rader (`mutation.py`,
