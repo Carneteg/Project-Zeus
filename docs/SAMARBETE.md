@@ -557,6 +557,18 @@ Uppdrag från Tobias: datakontraktet för 124 i en separat PR. PR:en innehåller
   
   Självtestet ger 8/8. Mutationsprov för varje rättelse fångas, och 9 webbläsarresor är gröna.
 
+### 2026-10-19, Claude — ny regel: mergade migrationer installeras utan nytt ja
+
+Tobias beslut: när han har mergat en migration som inte tar bort eller skriver över data, och CI är grön, får Claude eller Codex installera den i produktion utan att fråga igen. Villkoren står i [ZEUS-UPPDRAG](ZEUS-UPPDRAG.md), under "Driftsättning av mergade migrationer":
+- torrkörning i produktion som rullas tillbaka;
+- installation av exakt filen;
+- kontroll av sha256 för den lagrade SQL-texten;
+- självtester och säkerhetsrapport;
+- bara en installerar åt gången;
+- rapport och en PR som uppdaterar `STATUS.json`.
+
+Destruktiv SQL, budget, mandat, molnaktivering och merge till main kräver Tobias som förut.
+
 ### 2026-10-19, Claude — 124 i drift, oberoende kontroll
 
 - Codex installerade 124 (`leveranssteg_124`, version 20261019082522) efter torrkörning med 8/8 och Tobias uttryckliga godkännande.

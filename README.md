@@ -16,7 +16,7 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning eft
 
 **Budget:** Zeus egen drift har taket **500 kr per månad**. Projektens budgetar för bygge, verktyg, annonser och utskick sätts separat av Tobias och ligger utöver driftstaket. Ingen agent får tilldela eller höja budget.
 
-**Mandat:** efter godkännandet arbetar Zeus utan upprepade frågor inom omfattning, budget och mandat. Nya konton, avtal och domäner skapar Tobias. Ändringar i Zeus egen kod och regler kräver hans klick; produktkod får publiceras inom projektets mandat. Nödstopp, databasspärrar, projektisolering, Vault och SQL-villkoret i uppdraget gäller fortsatt.
+**Mandat:** efter godkännandet arbetar Zeus utan upprepade frågor inom omfattning, budget och mandat. Nya konton, avtal och domäner skapar Tobias. Ändringar i Zeus egen kod och regler kräver hans klick; produktkod får publiceras inom projektets mandat. Nödstopp, databasspärrar, projektisolering, Vault och SQL-villkoret i uppdraget gäller fortsatt. Mergade migrationer som inte tar bort eller skriver över data får installeras utan nytt ja efter torrkörning och kontroller (uppdraget, "Driftsättning av mergade migrationer").
 
 **Privat projekt. Publicera inget härifrån, forka inte publikt, dela aldrig
 nycklar.** Inget innehåll härifrån får hamna i ett publikt repo.
