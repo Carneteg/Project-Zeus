@@ -95,6 +95,8 @@ def _anthropic_tools():
     return converted
 
 MAX_STEPS = 32
+# Ask again this many times when the model returns nothing at all.
+EMPTY_REPLY_RETRIES = 2
 # Stop after this many rejected finish_task attempts. Without this cap a task
 # whose completion the verifier keeps rejecting (e.g. a look-and-report task
 # it can't independently prove) loops until MAX_STEPS, spending a model
@@ -447,7 +449,11 @@ TOOLS = [
             "judge and The board, and Tobias decides; filing an idea never "
             "starts, builds, publishes or sends anything. efterfragan must "
             "list real sources you actually saw (belagg, kalla, url); never "
-            "invent demand, customers or figures. At most a few per week; "
+            "invent demand, customers or figures. Give each source a signal "
+            "(migration 126): teknik (new technology, stars, a trend), "
+            "kundproblem (people describing the problem themselves) or "
+            "betalningsvilja (someone already pays for a solution or says they "
+            "would). A trend is never evidence that anyone will buy. At most a few per week; "
             "the database refuses the rest.",
         "parameters": {
             "type": "object",
@@ -462,9 +468,11 @@ TOOLS = [
                         "properties": {
                             "belagg": {"type": "string"},
                             "kalla": {"type": "string"},
-                            "url": {"type": "string"}
+                            "url": {"type": "string"},
+                            "signal": {"type": "string",
+                                       "enum": ["teknik", "kundproblem", "betalningsvilja"]}
                         },
-                        "required": ["belagg", "kalla", "url"],
+                        "required": ["belagg", "kalla", "url", "signal"],
                         "additionalProperties": False
                     }
                 },
@@ -513,6 +521,111 @@ TOOLS = [
                 }
             },
             "required": ["saknas"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
+        "name": "systemkarta_spara",
+        "description":
+            "Only in a [SYSTEMKARTA] task: save the system map of an approved "
+            "project. List every system the delivery needs, by layer, and mark "
+            "each as finns (name the inventory entry in kalla), delvis or "
+            "saknas (say what must be done in atgard). Something not in the "
+            "inventory is missing; never claim it exists. Add the main "
+            "connections between components. For every component propose an "
+            "execution mode in utforande: automatiskt (Zeus does it within budget "
+            "and mandate), manuellt (a person should do it, e.g. a one-time account "
+            "or contract; explain what, why and how often in manuellt_varfor) or "
+            "blockerat (no automation and no manual way yet). Something missing is "
+            "never automatiskt. This is only a proposal; Tobias decides manual work. "
+            "The database checks the shape; "
+            "if it refuses, fix what it names and save again.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "sammanfattning": {"type": "string", "minLength": 10, "maxLength": 1000},
+                "komponenter": {
+                    "type": "array", "minItems": 1, "maxItems": 40,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "id": {"type": "string", "pattern": "^[a-z0-9_-]{1,40}$"},
+                            "namn": {"type": "string", "minLength": 2, "maxLength": 80},
+                            "lager": {"enum": ["anvandare", "gransnitt", "logik", "data", "betalning",
+                                               "distribution", "drift", "extern"]},
+                            "status": {"enum": ["finns", "delvis", "saknas"]},
+                            "behov": {"type": "string", "maxLength": 300},
+                            "kalla": {"type": "string", "maxLength": 200},
+                            "atgard": {"type": "string", "maxLength": 300},
+                            "utforande": {"enum": ["automatiskt", "manuellt", "blockerat"]},
+                            "manuellt_varfor": {"type": "string", "maxLength": 300}
+                        },
+                        "required": ["id", "namn", "lager", "status", "utforande"],
+                        "additionalProperties": False
+                    }
+                },
+                "kanter": {
+                    "type": "array", "maxItems": 80,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "fran": {"type": "string"},
+                            "till": {"type": "string"},
+                            "text": {"type": "string", "maxLength": 80}
+                        },
+                        "required": ["fran", "till"],
+                        "additionalProperties": False
+                    }
+                }
+            },
+            "required": ["sammanfattning", "komponenter"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
+        "name": "leveranssteg_foresla",
+        "description":
+            "Only in a [SYSTEMKARTA] task, after systemkarta_spara (migration 124): "
+            "propose one delivery step of this project per call, in the order they "
+            "must happen. lage is your proposal: automatiskt (Zeus does it within "
+            "budget and mandate), manuellt_godkant (a person should do it; give "
+            "ansvarig, instruktion as short steps, uppskattad_min, aterkommande and "
+            "verifiering in detaljer) or blockerat (no way yet; say konsekvens_blockerad). "
+            "Every step stays blocked until Tobias decides; you never change a step's "
+            "mode. Put the id a call returns in vantar_pa of the steps that depend on it. "
+            "To propose a change to an existing step, pass its steg_id; once Tobias has "
+            "decided a step, your change is kept apart until he accepts it. "
+            "If the database refuses, fix what it names and propose again.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "titel": {"type": "string", "minLength": 3, "maxLength": 120},
+                "lage": {"enum": ["automatiskt", "manuellt_godkant", "blockerat"]},
+                "motivering": {"type": "string", "minLength": 10, "maxLength": 500},
+                "komponent": {"type": "string", "pattern": "^[a-z0-9_-]{1,40}$"},
+                "steg_id": {"type": "string"},
+                "vantar_pa": {"type": "array", "maxItems": 20, "items": {"type": "string"}},
+                "detaljer": {
+                    "type": "object",
+                    "properties": {
+                        "ansvarig": {"type": "string", "maxLength": 80},
+                        "orsak": {"type": "string", "maxLength": 500},
+                        "instruktion": {"type": "array", "maxItems": 20,
+                                        "items": {"type": "string", "minLength": 3, "maxLength": 300}},
+                        "verifiering": {"type": "string", "maxLength": 300},
+                        "senast": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+                        "aterkommande": {"enum": ["engang", "dagligen", "veckovis", "manadsvis", "kvartalsvis"]},
+                        "uppskattad_min": {"type": "integer", "minimum": 1, "maximum": 1440},
+                        "konsekvens_blockerad": {"type": "string", "maxLength": 300},
+                        "automation_kostnad_sek": {"type": "number", "minimum": 0},
+                        "troskel_min_manad": {"type": "integer", "minimum": 1, "maximum": 10000}
+                    },
+                    "additionalProperties": False
+                }
+            },
+            "required": ["titel", "lage", "motivering"],
             "additionalProperties": False
         }
     },
@@ -1145,7 +1258,7 @@ def execute_tool(name, args, approval_handler):
     if name == "note":
         return _record_note((args or {}).get("text"))
 
-    if name.startswith("board_") or name in ("idea_submit", "idea_incomplete") or name.startswith(("utskick_", "projekt_")):
+    if name.startswith("board_") or name in ("idea_submit", "idea_incomplete", "systemkarta_spara", "leveranssteg_foresla") or name.startswith(("utskick_", "projekt_")):
         op = BOARD_OPS.get(name)
         if not op:
             return {
@@ -1733,6 +1846,7 @@ def _run_agent(
     print("FAILSAFE: move mouse to TOP-LEFT corner to abort locally.")
     print()
 
+    empty_replies = 0
     for step in range(1, MAX_STEPS + 1):
         if ABORT.is_set() or (abort_check and abort_check()):
             task_state["status"] = "aborted"
@@ -1773,6 +1887,15 @@ def _run_agent(
             text = "\n".join(
                 b.text for b in response.content if b.type == "text"
             ).strip()
+            # A completely empty reply (no text, no tool call) is a provider
+            # hiccup, not an answer: Gemini via Vertex returned 0 tokens on
+            # three board runs 2026-10-17..19 and the task failed. Each step
+            # is a fresh request, so asking again is safe.
+            if not text and empty_replies < EMPTY_REPLY_RETRIES:
+                empty_replies += 1
+                print(f"[warn] empty model reply; asking again ({empty_replies}/{EMPTY_REPLY_RETRIES})")
+                emit("empty_reply", {"step": step, "retry": empty_replies})
+                continue
             if text:
                 print("AGENT:", text)
             emit("no_action", {"step": step, "text": text})

@@ -69,6 +69,31 @@ class TheBoard(unittest.TestCase):
         self.assertIn(f"{MAPP}/utlatande.md", goal)
         self.assertNotIn("DOMARENS UTLÅTANDE", goal)
 
+    def test_judge_and_board_weigh_the_three_signals_for_an_idea(self):
+        # Migration 126: a trend alone never becomes a KÖR.
+        for task in ({"id": "d1", "rad_id": "r1", "rad_roll": "domare", "rad_skill": "domaren"},
+                     {"id": "b1", "rad_id": "r1", "rad_roll": "board", "rad_skill": "the-board"}):
+            goal, _ = worker.prepare_rad_task(self.db, task, self.root)
+            self.assertIn("SIGNALER (126)", goal)
+            self.assertIn("rekommendera inte KÖR", goal)
+
+    def test_experts_and_councils_without_an_idea_get_no_signal_rule(self):
+        goal, _ = worker.prepare_rad_task(self.db, {"id": "e1", "rad_id": "r1", "rad_roll": "expert",
+                                                    "rad_skill": "butik"}, self.root)
+        self.assertNotIn("SIGNALER (126)", goal)
+        self.db.rows["zeus_rad"][0]["ide_id"] = None
+        goal, _ = worker.prepare_rad_task(self.db, {"id": "d1", "rad_id": "r1", "rad_roll": "domare",
+                                                    "rad_skill": "domaren"}, self.root)
+        self.assertNotIn("SIGNALER (126)", goal)
+
+    def test_idea_submit_requires_a_signal_per_source(self):
+        tool = next(t for t in agent.TOOLS if t["name"] == "idea_submit") if hasattr(agent, "TOOLS") else None
+        if tool is None:
+            self.skipTest("verktygslistan är inte exponerad")
+        item = tool["parameters"]["properties"]["efterfragan"]["items"]
+        self.assertIn("signal", item["required"])
+        self.assertEqual(item["properties"]["signal"]["enum"], ["teknik", "kundproblem", "betalningsvilja"])
+
     def test_the_catalogue_has_one_board_with_a_checked_text(self):
         self.assertEqual(BOARD["roll"], "board")
         self.assertEqual(BOARD["sha"], hashlib.sha256(BOARD["text"].encode("utf-8")).hexdigest())
@@ -134,7 +159,7 @@ class IdeaScouting(unittest.TestCase):
         names = [t["name"] for t in agent.TOOLS]
         self.assertIn("idea_submit", names)
         src = Path(agent.__file__).read_text(encoding="utf-8")
-        self.assertIn('name.startswith("board_") or name in ("idea_submit", "idea_incomplete") or name.startswith(("utskick_", "projekt_"))', src)
+        self.assertIn('name.startswith("board_") or name in ("idea_submit", "idea_incomplete", "systemkarta_spara", "leveranssteg_foresla") or name.startswith(("utskick_", "projekt_"))', src)
 
     def test_only_a_scheduled_scouting_task_gets_the_tool(self):
         src = Path(worker.__file__).read_text(encoding="utf-8")

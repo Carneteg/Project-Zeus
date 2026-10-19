@@ -497,6 +497,38 @@
       "anmarkning": "Försiktig omräkning från Glassers USD-priser till kronor (standard 11), avrundad uppåt."
     },
     {
+      "id": "bygg.mutationer",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygg.mutationer"
+      },
+      "kommandobryggan": {
+        "vy": "Bygge",
+        "falt": "bygg.mutationer"
+      },
+      "angra": true,
+      "status": "migration 119",
+      "sites": "att_bygga",
+      "anmarkning": "Antal mutanter (0-5, standard 3) som workern prövar på byggets ändrade rader efter gröna tester. Varje mutant ska få testerna att gå sönder. 0 stänger av."
+    },
+    {
+      "id": "bygg.mutation_krav",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygg.mutation_krav"
+      },
+      "kommandobryggan": {
+        "vy": "Bygge",
+        "falt": "bygg.mutation_krav"
+      },
+      "angra": true,
+      "status": "migration 119",
+      "sites": "att_bygga",
+      "anmarkning": "varna (standard) rapporterar överlevande mutanter i kvittot och till granskaren; blockera gör att granskningen inte kan godkänna bygget."
+    },
+    {
       "id": "modellas.max_dagar",
       "omrade": "routningstabell och modellåsningar",
       "kalla": {
@@ -1518,6 +1550,22 @@
       "status": "migration 097",
       "sites": "byggd",
       "anmarkning": "Största sammanlagda storlek för en komponents filer."
+    },
+    {
+      "id": "rad.tak_per_ide_sek",
+      "omrade": "projekt",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "rad.tak_per_ide_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "rad.tak_per_ide_sek"
+      },
+      "angra": true,
+      "status": "migration 128",
+      "sites": "byggd",
+      "anmarkning": "Kostnadstak per rond i analysen av en idé (Tobias 2026-10-19: 25 kr). Ägaren kan sätta ett eget tak per idé på idékortet (zeus_ide_satt_tak)."
     },
     {
       "id": "larande.modellval",

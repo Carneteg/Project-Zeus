@@ -48,3 +48,35 @@
 #view-ideas .idea-assessment-note,#view-archive .idea-assessment-note{font-size:12px;color:#775b32;margin:0 0 14px}
 @media(max-width:750px){#view-ideas .idea-assessment,#view-archive .idea-assessment{grid-template-columns:1fr}}
 .archive-head p{margin:4px 0 0}#view-archive .card{margin-bottom:16px}#view-archive details.archive-entry{background:#fff;color:#14213d;border:1px solid #d7dee9;border-radius:12px;padding:15px;margin:10px 0}#view-archive details.archive-entry>summary{cursor:pointer;display:flex;justify-content:space-between;gap:12px;font-weight:650}#view-archive .archive-body{margin:14px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}#view-archive .muted{color:#56657a}#view-archive{background:#f4f6f9;color:#14213d;border-radius:16px;padding:20px}#view-archive .card{background:#fff;border-color:#d7dee9;color:#14213d}#view-archive button{background:#fff;color:#2452c5;border-color:#d7dee9}
+#view-ideas .idea-steps{margin:4px 0 12px;padding-left:20px;line-height:1.5}
+#view-ideas .idea-steps li{margin:2px 0}
+#view-ideas .idea-owner-panel{border:1px solid #e3c98f;background:#fff8e8;border-radius:8px;padding:12px;margin:12px 0}
+#view-ideas .idea-owner-panel h4{margin:0 0 6px}
+#view-ideas .idea-danger{background:#a4262c;color:#fff;border-color:#a4262c}
+#view-ideas .systemkarta{margin-top:14px;border-top:1px solid #e5e7eb;padding-top:10px}
+#view-ideas .systemkarta-scroll{overflow-x:auto;max-width:100%;border:1px solid #e5e7eb;border-radius:8px;background:#fbfbfc;padding:6px}
+#view-ideas .systemkarta-svg text{font:12px system-ui,sans-serif;fill:#1f2328}
+#view-ideas .systemkarta-svg .sk-lager{font-weight:600;fill:#57606a}
+#view-ideas .systemkarta-svg .sk-status{font-size:11px;fill:#57606a}
+#view-ideas .systemkarta-svg .sk-kant{stroke:#8a8f98;stroke-width:1.4}
+#view-ideas .systemkarta-svg .sk-ruta rect{stroke-width:1.5}
+#view-ideas .systemkarta-svg .sk-finns rect{fill:#e8f5ec;stroke:#2e7d4f}
+#view-ideas .systemkarta-svg .sk-delvis rect{fill:#fff6e0;stroke:#b7791f}
+#view-ideas .systemkarta-svg .sk-saknas rect{fill:#fdecec;stroke:#b42318;stroke-dasharray:4 3}
+#view-ideas .sk-chip{display:inline-block;border-radius:999px;padding:2px 8px;margin-right:6px;font-size:12px}
+#view-ideas .sk-chip.sk-finns{background:#e8f5ec;color:#1e5e3a}
+#view-ideas .sk-chip.sk-delvis{background:#fff6e0;color:#7a4f0f}
+#view-ideas .sk-chip.sk-saknas{background:#fdecec;color:#8a1c12}
+#view-ideas .sk-lista{padding-left:18px;line-height:1.5}
+#view-ideas .leveranssteg{margin-top:14px;border-top:1px solid #e5e7eb;padding-top:10px}
+#view-ideas .lev-lista{padding-left:20px;line-height:1.5}
+#view-ideas .lev-lista>li{margin-bottom:10px}
+#view-ideas .lev-knappar button{margin:4px 6px 0 0}
+#view-ideas .lev-forslag{margin:6px 0;padding:6px 10px;border-left:3px solid #b7791f;background:#fffaf0}
+#view-ideas .lev-komplettera form{display:grid;gap:6px;max-width:520px;margin-top:6px}
+#view-ideas .lev-komplettera label{display:grid;gap:2px;font-size:13px}
+#view-ideas .sk-chip.lev-automatiskt{background:#e8f5ec;color:#1e5e3a}
+#view-ideas .sk-chip.lev-manuellt_godkant{background:#fff6e0;color:#7a4f0f}
+#view-ideas .sk-chip.lev-blockerat{background:#fdecec;color:#8a1c12}
+#view-ideas .sk-fore-beslut{margin:8px 0;padding:8px 12px;border-left:4px solid #c2581b;background:#fff4ec;color:#7a3a0f;font-size:14px}
+#view-ideas .ide-kostnad-matare{height:8px;background:#e3e8ef;border-radius:999px;overflow:hidden;margin:6px 0 10px}#view-ideas .ide-kostnad-matare span{display:block;height:100%;background:#2f5bea}#view-ideas [data-ide-kostnad-nadd="1"]+.ide-kostnad-matare span{background:#c2581b}#view-ideas .ide-kostnad-varning{margin:4px 0 10px;padding:8px 12px;border-left:4px solid #c2581b;background:#fff4ec;color:#7a3a0f;font-size:14px}

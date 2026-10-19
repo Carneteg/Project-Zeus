@@ -42,6 +42,7 @@ async function loadPortfolio() {
   const failed = [projects, requests, revenue, ledger, tasks, decisions, phaseLog, ideas, budget, ladder, slotCap, ladderFc].find(r => r.error);
   if (failed) { $("pfSummary").textContent = "Kunde inte hämta portföljen. " + failed.error.message; return; }
   PF = {
+    loaded: true,
     projects: projects.data || [], requests: requests.data || [],
     revenue: revenue.data || [], ledger: ledger.data || [],
     tasks: tasks.data || [], decisions: decisions.data || [],
@@ -153,6 +154,7 @@ function queueRank(r) {
 }
 
 function renderQueue() {
+  if (typeof renderNastaAtgarder === 'function') setTimeout(renderNastaAtgarder, 0);
   const el = $("pfQueue");
   const open = PF.requests.filter(r => r.status === "öppen" || r.status === "frågad");
   if (!open.length) { el.innerHTML = `<span class="muted">Inget väntar på dig just nu.</span>`; return; }
@@ -251,7 +253,7 @@ function latestDecision(pid) {
 function renderProjects() {
   const el = $("pfProjects");
   if (!PF.projects.length) {
-    el.innerHTML = `<span class="muted">Inga projekt ännu. Lämna ett förslag för utvärdering; projektstart kräver ditt godkännande.</span>`;
+    el.innerHTML = `<div class="ux-tomt"><h4>Inga projekt ännu</h4><p>Ett projekt skapas först när du godkänner en idé med budget och mandat. Då ritar Zeus också projektets systemkarta: vad som redan finns, vad som saknas och vad som behöver göras.</p><ol class="ux-tomt-steg"><li>Lämna eller ladda upp en idé</li><li>Expertgranskningar, Domaren och Styrelsen bedömer</li><li>Du godkänner en version med budget och mandat</li><li>Projektet och systemkartan visas här</li></ol><a class="button-link primary-link" href="#ideas">Gå till Idéer</a></div>`;
     return;
   }
   const order = { aktiv: 0, pausad: 1, dödad: 2 };
@@ -388,12 +390,12 @@ function renderProjectDetail(id) {
   const toolPct = toolBudget ? Math.min(100, Math.round((toolSpend / Number(toolBudget)) * 100)) : 0;
   const timeline = [
     ...tasks.map(t => ({ date: t.created_at, title: t.status === "completed" ? "Uppdrag slutfört" : "Uppdrag registrerat", text: t.goal || "Uppdrag utan beskrivning" })),
-    ...decs.map(d => ({ date: d.created_at, title: "Beslut från The board", text: d.decision || "Beslut utan text" })),
+    ...decs.map(d => ({ date: d.created_at, title: "Beslut från Styrelsen", text: d.decision || "Beslut utan text" })),
     ...spend.map(s => ({ date: s.created_at, title: "Kostnad registrerad", text: `${kr(s.amount_sek)} · ${s.purpose || "Syfte saknas"}` })),
   ].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
   const stop = p.stop_criteria || "Stoppkriterium saknas i projektdata.";
   $("projectDetailBody").innerHTML = `<div class="project-v2-shell"><nav class="project-v2-nav" aria-label="Kommandobryggan"><div class="project-v2-brand">Zeus</div><a href="#overview">Översikt</a><a href="#ideas">Idéer att godkänna</a><a href="#projects" aria-current="page" class="active">Projekt</a><a href="#costs">Budget</a><a href="#settings">Nycklar</a><a href="#operations">Drift</a></nav><main class="project-v2-main">
-    <div class="project-detail-top"><div class="project-detail-title"><div><span class="project-status">Aktivt</span><p>Godkänt av Tobias · mot The boards version ${esc(projectValue(p, ["board_version", "version"]) || "1")}</p><h2>${esc(p.name || "Projekt")}</h2></div></div><div class="project-detail-actions"><button type="button" data-project-back>← Alla projekt</button><button type="button" disabled>Pausa</button><button type="button" class="danger" disabled>Nödstopp</button></div></div>
+    <div class="project-detail-top"><div class="project-detail-title"><div><span class="project-status">Aktivt</span><p>Godkänt av Tobias · mot Styrelsens version ${esc(projectValue(p, ["board_version", "version"]) || "1")}</p><h2>${esc(p.name || "Projekt")}</h2></div></div><div class="project-detail-actions"><button type="button" data-project-back>← Alla projekt</button><button type="button" disabled>Pausa</button><button type="button" class="danger" disabled>Nödstopp</button></div></div>
     <div class="project-metrics">
       <article class="project-metric"><h3>Bygge</h3><strong>${buildBudget ? `${kr(e.kostnadTotal)} av ${kr(buildBudget)}` : `${kr(e.kostnadTotal)} av –`}</strong><div class="metric-bar"><span style="width:${buildPct}%"></span></div><p>${buildBudget ? `${buildPct}% av godkänd byggebudget` : "Ingen byggebudget registrerad"}</p></article>
       <article class="project-metric"><h3>Verktyg</h3><strong>${toolBudget ? `${kr(toolSpend)} av ${kr(toolBudget)}` : `${kr(toolSpend)} av –`}</strong><div class="metric-bar green"><span style="width:${toolPct}%"></span></div><p>${toolBudget ? `${toolPct}% av verktygsbudgeten` : "Ingen verktygsbudget registrerad"}</p></article>

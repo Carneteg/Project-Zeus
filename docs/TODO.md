@@ -1,11 +1,21 @@
 # Tobias — vad som faktiskt väntar
 
+> **Historik.** Den här listan är en översyn från 2026-10-10 och gäller inte längre.
+> Köragenten är i drift igen (se Drift i Kommandobryggan), och "Blockeraren" nedan
+> är inaktuell. Det som gäller nu:
+> - Vad Zeus kan: [KAPACITETSREGISTER.md](KAPACITETSREGISTER.md)
+> - Förbättringsprogrammet och nästa ägarbeslut: [build-orders/INDEX.md](build-orders/INDEX.md)
+> - Öppna överlämningar: [OVERLAMNING.md](OVERLAMNING.md)
+> - Det som väntar på ditt beslut: beslutskön i Kommandobryggan.
+
+## Historik: översyn 2026-10-10
+
 *Översyn 2026-10-10. Allt som var gjort eller inaktuellt är borttaget ur
 listan; historiken finns i git och i `docs/LESSONS.md`.*
 
-## Blockeraren
+### Blockeraren (inaktuell)
 
-**Workern har inte varit igång sedan 2026-08-28.** Tills den startas händer
+**Workern hade inte varit igång sedan 2026-08-28** (läget 2026-10-10). Tills den startas händer
 ingenting alls: styrelsecykeln kör inte, inga uppdrag plockas, ingen intäkt
 kan verifieras. Allt annat nedan är efterföljande.
 
@@ -15,7 +25,7 @@ kan verifieras. Allt annat nedan är efterföljande.
   exakt vad som fattas och var värdena finns.
 - [ ] **Hårduppdatera admin** (Ctrl+Shift+R) så portföljvyn och trappan syns.
 
-## Väntar på dig (ligger också i beslutskön i admin)
+### Väntar på dig (ligger också i beslutskön i admin)
 
 - [ ] **Stripe-läsnyckel A** — *inte nu.* Behövs först när styrelsen har en
   produkt du godkänt och som ska ta betalt. Då: `zeus-revenue-read` för
@@ -26,7 +36,7 @@ kan verifieras. Allt annat nedan är efterföljande.
   platshållarprodukter i live.
 *Skill-jakten är struken i renodlingen — den byggde kapacitet, inte affär.*
 
-## Valfritt, när du vill
+### Valfritt, när du vill
 
 - [ ] **Nätverksåtkomst för Claude-sessionen** — claude.ai/code → molnikonen
   → Network access → Full. Utan den kan jag inte läsa vissa källor direkt;
@@ -41,7 +51,7 @@ kan verifieras. Allt annat nedan är efterföljande.
   schemana är avstängda, så inget stör. Raderna kan tas bort för gott med
   två rader SQL — se `supabase/migrations/032_purification.sql`.
 
-## Byggt men aldrig kört skarpt
+### Byggt men aldrig kört skarpt
 
 Styrelsen (portfölj, beslutslogg, budgetliggare, uppdragsutdelning),
 intäktstrappan, live-cockpiten, styrelsemötesmallen, Stripe-registret.
@@ -49,7 +59,7 @@ Allt är verifierat mot testdata och databasspärrar — inget mot
 verkligheten. Första skarpa körningen blir måndagens styrelsecykel efter
 omstarten.
 
-## Parkerat (medvetet)
+### Parkerat (medvetet)
 
 - **AI growth systems som tjänst** — villkorad BUILD, ligger i `products/`.
   Aktiveras om styrelsen plockar upp den.
