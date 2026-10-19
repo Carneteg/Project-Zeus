@@ -326,14 +326,15 @@ def run_tests(tree, commit, image=IMAGE, timeout=TIMEOUT_S, stream=stream_output
     ran, failed = min(ran, MAX_TESTS), min(failed, MAX_TESTS)
     hoppade, forvantade = min(hoppade, ran), min(forvantade, ran)
     failed = min(failed, ran)
-    ok = code == 0 and ran - hoppade > 0 and ovantade == 0 and failed == 0
+    # Green needs at least one test that really ran: not skipped, not an expected failure.
+    ok = code == 0 and ran - hoppade - forvantade > 0 and ovantade == 0 and failed == 0
     result = {**base, 'ok': ok, 'antal': ran, 'misslyckade': failed, 'hoppade': hoppade,
               'forvantade_fel': forvantade}
     if hoppade:
         result['hoppade_tester'] = leverans.parse_skipped(output)
     if not ok:
-        if ran and ran - hoppade <= 0:
-            result['fel'] = 'alla tester hoppades över; inget test kördes'
+        if ran and ran - hoppade - forvantade <= 0:
+            result['fel'] = 'alla tester hoppades över eller väntades misslyckas; inget test kördes på riktigt'
         elif not ran:
             result['fel'] = 'inget test kördes'
         elif not failed:
@@ -384,9 +385,10 @@ def validate_result(data):
     hoppade, forvantade = data.get('hoppade', 0), data.get('forvantade_fel', 0)
     if misslyckade > antal or hoppade > antal or forvantade > antal:
         raise SandladaFel('resultatets antal stämmer inte')
-    if data['ok'] and (misslyckade or antal - hoppade <= 0 or 'fel' in data or data.get('fel_tester')):
+    # The same rule as publish_validate and zeus_moln_bygge_testfel: antal > hoppade + forvantade_fel.
+    if data['ok'] and (misslyckade or antal - hoppade - forvantade <= 0 or 'fel' in data or data.get('fel_tester')):
         raise SandladaFel('resultatet säger grönt men antalen säger något annat')
-    if not data['ok'] and not (misslyckade or antal - hoppade <= 0 or data.get('fel')):
+    if not data['ok'] and not (misslyckade or antal - hoppade - forvantade <= 0 or data.get('fel')):
         raise SandladaFel('resultatet säger rött utan orsak')
     return data
 
