@@ -149,7 +149,7 @@ CHECKSUMS = {
     "views/zeus_rad_status.row.schema.json": "577b8010520d3fb0c0c89fa0b36aa92250850ab7b2d4248bd1eda4754c786e76",
     "views/zeus_routing.row.schema.json": "e0b2dc4eb5af00356d154e2846e754a859f00a4fc6ddce9b4e91f9fa19ccb8a0",
     "views/zeus_selftest_logg.row.schema.json": "2c718dc798270d5adce48c36c2de56ec6bd249048416a10dd94169541d645e2f",
-    "views/zeus_systemkarta_status.row.schema.json": "f4ea12a63cd54924daf21c54cdc9886b2f2547f94628747e291b640efe7b1343",
+    "views/zeus_systemkarta_status.row.schema.json": "168566219c286cabeb32923dab325ddba92c04a35f9224e1d8b86558c30fbb99",
     "views/zeus_tidslogg.row.schema.json": "88cb649ae1fe5dd5e71f64a939d193c44914c56e179013f8c83f9ac7e889ecae",
     "views/zeus_uppdrag_budget.row.schema.json": "7bf1c300b159ce9619af3ba95210ab4fd440d5c15f3dd639ec543d652476f57a",
     "views/zeus_utskick_status.row.schema.json": "2e18b9d83a96424365ee46f90f054a889d7d19f379cf3177b4234a10773f387d",

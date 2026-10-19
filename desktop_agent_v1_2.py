@@ -525,7 +525,13 @@ TOOLS = [
             "each as finns (name the inventory entry in kalla), delvis or "
             "saknas (say what must be done in atgard). Something not in the "
             "inventory is missing; never claim it exists. Add the main "
-            "connections between components. The database checks the shape; "
+            "connections between components. For every component propose an "
+            "execution mode in utforande: automatiskt (Zeus does it within budget "
+            "and mandate), manuellt (a person should do it, e.g. a one-time account "
+            "or contract; explain what, why and how often in manuellt_varfor) or "
+            "blockerat (no automation and no manual way yet). Something missing is "
+            "never automatiskt. This is only a proposal; Tobias decides manual work. "
+            "The database checks the shape; "
             "if it refuses, fix what it names and save again.",
         "parameters": {
             "type": "object",
@@ -543,9 +549,11 @@ TOOLS = [
                             "status": {"enum": ["finns", "delvis", "saknas"]},
                             "behov": {"type": "string", "maxLength": 300},
                             "kalla": {"type": "string", "maxLength": 200},
-                            "atgard": {"type": "string", "maxLength": 300}
+                            "atgard": {"type": "string", "maxLength": 300},
+                            "utforande": {"enum": ["automatiskt", "manuellt", "blockerat"]},
+                            "manuellt_varfor": {"type": "string", "maxLength": 300}
                         },
-                        "required": ["id", "namn", "lager", "status"],
+                        "required": ["id", "namn", "lager", "status", "utforande"],
                         "additionalProperties": False
                     }
                 },

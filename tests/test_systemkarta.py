@@ -128,6 +128,11 @@ class Verktyget(unittest.TestCase):
         lager = tool["parameters"]["properties"]["komponenter"]["items"]["properties"]["lager"]["enum"]
         for l in lager:
             self.assertIn("'" + l + "'", sql)  # same layers in the database check
+        # Execution mode (Tobias 2026-10-19): a proposal per component, same values as the database.
+        items = tool["parameters"]["properties"]["komponenter"]["items"]
+        self.assertIn("utforande", items["required"])
+        self.assertEqual(items["properties"]["utforande"]["enum"], ["automatiskt", "manuellt", "blockerat"])
+        self.assertIn("('automatiskt', 'manuellt', 'blockerat')", sql)
 
 
 if __name__ == "__main__":

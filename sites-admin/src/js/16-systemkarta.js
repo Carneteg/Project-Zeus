@@ -5,6 +5,15 @@
 const SYSTEMKARTA_SCHEMAS={"row":@contract("views/zeus_systemkarta_status.row.schema.json"),"rita_om.args":@contract("rpc/zeus_systemkarta_rita_om.args.schema.json"),"rita_om.response":@contract("rpc/zeus_systemkarta_rita_om.response.schema.json")};
 const SYSTEMKARTA_LAGER=[['anvandare','Användare'],['gransnitt','Gränssnitt'],['logik','Logik'],['data','Data'],['betalning','Betalning'],['distribution','Distribution'],['drift','Drift'],['extern','Externt']];
 const SYSTEMKARTA_STATUS={finns:'Finns',delvis:'Delvis',saknas:'Saknas'};
+// Utförandeläge (Tobias 2026-10-19): kartan bär Zeus förslag. Manuellt arbete blir godkänt
+// först genom ett ägarbeslut; tills dess räknas det som blockerat i andelarna.
+const SYSTEMKARTA_UTFORANDE={automatiskt:'Automatiskt',manuellt:'Manuellt (förslag)',blockerat:'Blockerat'};
+function systemkartaAndelar(karta){
+ const n={automatiskt:0,manuellt:0,blockerat:0,okant:0};
+ for(const c of karta.komponenter)n[Object.hasOwn(SYSTEMKARTA_UTFORANDE,c.utforande)?c.utforande:'okant']++;
+ const total=karta.komponenter.length;
+ return {...n,total,sjalvstandig:total>0&&n.automatiskt===total};
+}
 let systemkartaBusy=false,systemkartaGeneration=0;
 // Ren funktion (testas i test-systemkarta.cjs): lägen för varje ruta och linje.
 function systemkartaLayout(karta){
@@ -21,7 +30,7 @@ function systemkartaSvg(karta){
  svg+='<defs><marker id="skPil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a8f98"/></marker></defs>';
  L.used.forEach(([k,label],i)=>{svg+='<text class="sk-lager" x="'+(12+i*L.colW)+'" y="18">'+esc(label)+'</text>';});
  L.edges.forEach(e=>{svg+='<line class="sk-kant" x1="'+e.x1+'" y1="'+e.y1+'" x2="'+(e.x2-2)+'" y2="'+e.y2+'" marker-end="url(#skPil)"><title>'+esc(e.text)+'</title></line>';});
- Object.values(L.pos).forEach(p=>{svg+='<g class="sk-ruta sk-'+esc(p.c.status)+'"><title>'+esc(p.c.namn+' · '+SYSTEMKARTA_STATUS[p.c.status]+(p.c.atgard?' · '+p.c.atgard:p.c.kalla?' · '+p.c.kalla:''))+'</title><rect x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx="7"/><text x="'+(p.x+9)+'" y="'+(p.y+19)+'">'+esc(cut(p.c.namn,22))+'</text><text class="sk-status" x="'+(p.x+9)+'" y="'+(p.y+36)+'">'+esc(SYSTEMKARTA_STATUS[p.c.status])+'</text></g>';});
+ Object.values(L.pos).forEach(p=>{svg+='<g class="sk-ruta sk-'+esc(p.c.status)+'"><title>'+esc(p.c.namn+' · '+SYSTEMKARTA_STATUS[p.c.status]+(SYSTEMKARTA_UTFORANDE[p.c.utforande]?' · '+SYSTEMKARTA_UTFORANDE[p.c.utforande]:'')+(p.c.atgard?' · '+p.c.atgard:p.c.kalla?' · '+p.c.kalla:''))+'</title><rect x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx="7"/><text x="'+(p.x+9)+'" y="'+(p.y+19)+'">'+esc(cut(p.c.namn,22))+'</text><text class="sk-status" x="'+(p.x+9)+'" y="'+(p.y+36)+'">'+esc(SYSTEMKARTA_STATUS[p.c.status])+'</text></g>';});
  return svg+'</svg>';
 }
 function systemkartaHtml(row){
@@ -33,7 +42,11 @@ function systemkartaHtml(row){
   return '<p class="muted">'+esc(lage)+'</p>'+(pending?'':knapp);
  }
  const k=row.karta,by=s=>k.komponenter.filter(c=>c.status===s),saknas=[...by('saknas'),...by('delvis')],finns=by('finns');
+ const A=systemkartaAndelar(k),manuella=k.komponenter.filter(c=>c.utforande==='manuellt');
  return '<p>'+esc(k.sammanfattning)+'</p><p class="sk-summa"><span class="sk-chip sk-finns">'+finns.length+' finns</span><span class="sk-chip sk-delvis">'+by('delvis').length+' delvis</span><span class="sk-chip sk-saknas">'+by('saknas').length+' saknas</span></p>'
+  +'<p class="sk-summa sk-utforande" aria-label="Utförande enligt Zeus förslag"><span class="sk-chip sk-auto">'+A.automatiskt+' av '+A.total+' automatiskt</span><span class="sk-chip sk-manuellt">'+A.manuellt+' manuellt (förslag)</span><span class="sk-chip sk-blockerat">'+A.blockerat+' blockerat</span>'+(A.okant?'<span class="sk-chip">'+A.okant+' utan förslag</span>':'')+'</p>'
+  +'<p class="muted">'+(A.sjalvstandig?'Alla delar föreslås automatiska.':'Projektet är inte självständigt så länge någon del är manuell eller blockerad.')+' Manuellt arbete blir godkänt först när du beslutar det; tills dess räknas det som blockerat.</p>'
+  +(manuella.length?'<h4>Föreslaget manuellt arbete</h4><ul class="sk-lista">'+manuella.map(c=>'<li><strong>'+esc(c.namn)+'</strong>: '+esc(c.manuellt_varfor||'')+'</li>').join('')+'</ul>':'')
   +'<div class="systemkarta-scroll">'+systemkartaSvg(k)+'</div>'
   +(saknas.length?'<h4>Det som saknas</h4><ul class="sk-lista">'+saknas.map(c=>'<li><strong>'+esc(c.namn)+'</strong> ('+esc(SYSTEMKARTA_STATUS[c.status].toLocaleLowerCase('sv-SE'))+'): '+esc(c.atgard||'')+(c.behov?' <span class="muted">Behövs för: '+esc(c.behov)+'</span>':'')+'</li>').join('')+'</ul>':'<p>Allt som behövs finns redan.</p>')
   +(finns.length?'<details><summary>Det som redan finns ('+finns.length+')</summary><ul class="sk-lista">'+finns.map(c=>'<li><strong>'+esc(c.namn)+'</strong> · '+esc(c.kalla||'')+'</li>').join('')+'</ul></details>':'')

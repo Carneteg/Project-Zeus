@@ -92,6 +92,17 @@
               "atgard": {
                 "type": "string",
                 "maxLength": 300
+              },
+              "utforande": {
+                "enum": [
+                  "automatiskt",
+                  "manuellt",
+                  "blockerat"
+                ]
+              },
+              "manuellt_varfor": {
+                "type": "string",
+                "maxLength": 300
               }
             }
           }

@@ -389,9 +389,9 @@ class ResaIdeFranFil(unittest.TestCase):
                                "karta": {"sammanfattning": "Bokningssida med påminnelser; sms saknas.",
                                          "komponenter": [
                                              {"id": "sida", "namn": "Bokningssida", "lager": "gransnitt",
-                                              "status": "finns", "kalla": "plattform.publicering"},
+                                              "status": "finns", "kalla": "plattform.publicering", "utforande": "automatiskt"},
                                              {"id": "sms", "namn": "Sms-påminnelser", "lager": "extern",
-                                              "status": "saknas", "atgard": "Välj sms-leverantör"}],
+                                              "status": "saknas", "atgard": "Välj sms-leverantör", "utforande": "blockerat"}],
                                          "kanter": [{"fran": "sida", "till": "sms", "text": "påminnelse"}]}})
         p.click("#ideaRefresh")
         p.click("#ideaTab-godkand")

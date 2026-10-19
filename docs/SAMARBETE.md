@@ -502,3 +502,16 @@ Uppdrag från Tobias via ChatGPT: UX-rapporten och gap-analysen. Rapport och pla
   - Menyikoner.
   - Gap 4–11 enligt planen; den beroendeordnade planen står i dokumentet.
 - **Inte gjort, och ska inte göras utan beslut:** molnaktivering, budget- eller mandatändring, produktions-SQL och radering.
+
+### 2026-10-19, Claude — målbilden "affärsfabrik" och utförandelägen
+
+Tobias tillägg till målbilden, med mognad kontrollerad mot koden, datakontrakten som saknas och byggordningen: [plan/AFFARSFABRIK-2026-10-19.md](plan/AFFARSFABRIK-2026-10-19.md).
+
+**Gjort på grenen och testat lokalt:**
+- Systemkartan (123, inte i drift) har ett obligatoriskt förslag på utförandeläge per komponent: automatiskt, manuellt med motivering, eller blockerat.
+- Kommandobryggan visar andelarna.
+- Projektet visas aldrig som självständigt så länge något är manuellt eller blockerat.
+
+**Nästa förslag (inte byggt):** 124 med arbetsmoment och ägarens utförandebeslut, kvittens med verifiering och tid samt automationströskel. Därefter molnmotorn och den första affärsmallen, digital nedladdning.
+
+Inget i drift har ändrats.

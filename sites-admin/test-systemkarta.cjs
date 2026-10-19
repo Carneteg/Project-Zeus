@@ -27,3 +27,16 @@ const vantar=ctx.systemkartaHtml({project_id:'p',karta:null,uppdrag_status:'runn
 assert(vantar.includes('ritar systemkartan just nu')&&!vantar.includes('data-systemkarta-rita'),'ingen dubbelkörning medan kartan ritas');
 assert(ctx.systemkartaHtml(null).includes('kunde inte hämtas'),'okänt visas som okänt');
 console.log('PASS system map drawn as escaped SVG, gaps listed with actions, unknown edges skipped and no duplicate runs');
+// Utförandeläge: andelar per läge; manuellt är ett förslag och projektet är inte självständigt.
+{
+ const k2={sammanfattning:'Sida med betalning och utskick.',komponenter:[
+  {id:'a',namn:'Sida',lager:'gransnitt',status:'finns',kalla:'x',utforande:'automatiskt'},
+  {id:'b',namn:'Stripe-konto',lager:'betalning',status:'finns',kalla:'y',utforande:'manuellt',manuellt_varfor:'Ägaren skapar kontot en gång <b>'},
+  {id:'c',namn:'Brev',lager:'distribution',status:'saknas',atgard:'Koppla in',utforande:'blockerat'}]};
+ const A=ctx.systemkartaAndelar(k2);
+ assert.strictEqual(JSON.stringify([A.automatiskt,A.manuellt,A.blockerat,A.sjalvstandig]),JSON.stringify([1,1,1,false]));
+ const h=ctx.systemkartaHtml({project_id:'p',karta:k2,version:1,ritad_at:'2026-10-19T00:00:00Z',uppdrag_status:'completed'});
+ assert(h.includes('1 av 3 automatiskt')&&h.includes('inte självständigt')&&h.includes('Föreslaget manuellt arbete'));
+ assert(!h.includes('<b>'),'motiveringen escapas');
+ console.log('PASS utförandeläge: andelar, manuellt som förslag, aldrig självständigt med manuella eller blockerade delar');
+}

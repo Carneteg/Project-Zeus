@@ -213,8 +213,19 @@ begin
     if coalesce(k ->> 'status', '') not in ('finns', 'delvis', 'saknas') then
       return 'komponent ' || (k ->> 'id') || ': status ska vara finns, delvis eller saknas';
     end if;
+    -- Utförandeläge (Tobias 2026-10-19): agentens förslag per komponent. Det beslutade läget
+    -- (manuellt godkänt) är ett ägarbeslut och sätts aldrig av kartan.
+    if coalesce(k ->> 'utforande', '') not in ('automatiskt', 'manuellt', 'blockerat') then
+      return 'komponent ' || (k ->> 'id') || ': utforande ska vara automatiskt, manuellt eller blockerat';
+    end if;
+    if (k ->> 'status') = 'saknas' and (k ->> 'utforande') = 'automatiskt' then
+      return 'komponent ' || (k ->> 'id') || ': det som saknas kan inte vara automatiskt';
+    end if;
+    if (k ->> 'utforande') = 'manuellt' and length(btrim(coalesce(k ->> 'manuellt_varfor', ''))) < 10 then
+      return 'komponent ' || (k ->> 'id') || ': manuellt kräver manuellt_varfor (vad, varför och hur ofta)';
+    end if;
     if length(coalesce(k ->> 'behov', '')) > 300 or length(coalesce(k ->> 'kalla', '')) > 200
-       or length(coalesce(k ->> 'atgard', '')) > 300 then
+       or length(coalesce(k ->> 'atgard', '')) > 300 or length(coalesce(k ->> 'manuellt_varfor', '')) > 300 then
       return 'komponent ' || (k ->> 'id') || ': för lång text';
     end if;
     if (k ->> 'status') = 'finns' and length(btrim(coalesce(k ->> 'kalla', ''))) < 2 then
@@ -308,9 +319,9 @@ declare
   bra jsonb := jsonb_build_object(
     'sammanfattning', 'En landningssida med betalning; utskick saknas.',
     'komponenter', jsonb_build_array(
-      jsonb_build_object('id', 'sida', 'namn', 'Landningssida', 'lager', 'gransnitt', 'status', 'finns', 'kalla', 'plattform.publicering'),
-      jsonb_build_object('id', 'betalning', 'namn', 'Stripe Checkout', 'lager', 'betalning', 'status', 'finns', 'kalla', 'plattform.betalflode'),
-      jsonb_build_object('id', 'nyhetsbrev', 'namn', 'Nyhetsbrev', 'lager', 'distribution', 'status', 'saknas', 'atgard', 'Koppla in Resend')),
+      jsonb_build_object('id', 'sida', 'namn', 'Landningssida', 'lager', 'gransnitt', 'status', 'finns', 'kalla', 'plattform.publicering', 'utforande', 'automatiskt'),
+      jsonb_build_object('id', 'betalning', 'namn', 'Stripe Checkout', 'lager', 'betalning', 'status', 'finns', 'kalla', 'plattform.betalflode', 'utforande', 'manuellt', 'manuellt_varfor', 'Stripe-kontot skapas en gång av ägaren'),
+      jsonb_build_object('id', 'nyhetsbrev', 'namn', 'Nyhetsbrev', 'lager', 'distribution', 'status', 'saknas', 'atgard', 'Koppla in Resend', 'utforande', 'blockerat')),
     'kanter', jsonb_build_array(jsonb_build_object('fran', 'sida', 'till', 'betalning', 'text', 'köp')));
   inv jsonb;
   msg text;
@@ -324,8 +335,11 @@ begin
     when zeus_systemkarta_fel(jsonb_set(bra, '{kanter,0,till}', '"okand"')) is null then 'en koppling till okänd komponent godtogs'
     when zeus_systemkarta_fel(jsonb_set(bra, '{komponenter,1,lager}', '"rymden"')) is null then 'ett okänt lager godtogs'
     when zeus_systemkarta_fel(jsonb_set(bra, '{komponenter,1,id}', '"sida"')) is null then 'ett dubblerat id godtogs'
+    when zeus_systemkarta_fel(jsonb_set(bra, '{komponenter,2,utforande}', '"automatiskt"')) is null then 'något som saknas godtogs som automatiskt'
+    when zeus_systemkarta_fel(jsonb_set(bra, '{komponenter,1,manuellt_varfor}', '""')) is null then 'manuellt utan motivering godtogs'
+    when zeus_systemkarta_fel(bra #- '{komponenter,0,utforande}') is null then 'en komponent utan utförandeläge godtogs'
   end;
-  test := 'kartans form: finns kräver källa, delvis och saknas kräver åtgärd, kopplingar pekar på komponenter';
+  test := 'kartans form: finns kräver källa, delvis och saknas kräver åtgärd, utförandeläge per komponent, kopplingar pekar på komponenter';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
   -- 2. Inventeringen bär aldrig hemligheter.
