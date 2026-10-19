@@ -610,3 +610,18 @@ Tobias svarade "Ja, automatiskt".
   - `zeus_selftest_ideer` ger fortfarande 6/6;
   - alla självtester och Python är gröna.
 - `STATUS.json` listar 132 under `ej_i_drift`.
+### 2026-10-19, Claude — molnbygge: byggen och projekt utan PC:n (kod klar, flödet väntar på ägaren)
+
+Tobias: "kör molnbygget nu ovanpå #35", och därefter "merga först och sedan 35". #34 är mergad (841b52a). #35 är uppdaterad mot main och väntar på sina obligatoriska kontroller.
+- **`cloud_runtime.py`:**
+  - Molnet anmäler `bygge` bara när utcheckningen kan pusha en `zeus/b-*`-gren, och `projekt` bara när `zeus-produkter` är klonat (`ZEUS_PRODUKTER_REPO` pekar på en git-klon).
+  - Projektarbetsytan tas bara när repot finns. Tidigare kunde molnet ta ett projektuppdrag och sedan vägra det, så att uppdraget fastnade.
+- **Lägen per uppdrag:**
+  - `bygge`: workerns egen regel för arbetskopian gäller. Utan den rörs inga filer.
+  - `projekt_text`: inga filskrivningar, så inget projektinnehåll hamnar i Zeus checkpoints, och inget Zeus-sammanhang skickas med.
+  - `text`: som förut, bara `docs/cloud/`.
+  - Shell är alltid avstängt. Workern kör testerna med minimal miljö, committar och pushar.
+- **Tid och nycklar:** ett bygge får 45 minuter, ett textuppdrag fortfarande 20. `ZEUS_PRODUKTER_TOKEN` och `GITHUB_TOKEN` får inte finnas i runtimens miljö.
+- **`requirements-cloud.txt`:** `playwright`, `greenlet` och `pyee` är tillagda med hashar. Alla tidigare versioner och hashar är oförändrade. Ett projektbygge kräver visuell granskning före publicering.
+- **Inte gjort:** ändringen av `.github/workflows/zeus-cloud-run.yml` nekades av den automatiska säkerhetskontrollen och kringgicks inte. Den gäller `contents: write`, `persist-credentials: true`, Chromium, kloning av `zeus-produkter` med ägarens token och timeout 60. Förslaget står i `docs/cloud/MOLNBYGGE.md`; Tobias eller Codex beslutar och lägger in det. Utan det tar molnet som förut bara text-, råds- och filuppdrag, eftersom förmågorna känns av och inte är påslagna.
+- **Tester:** molnet 54 OK (12 nya) och Python 487 OK.
