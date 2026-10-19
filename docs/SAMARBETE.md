@@ -569,3 +569,101 @@ Tobias beslut: när han har mergat en migration som inte tar bort eller skriver 
 
 Destruktiv SQL, budget, mandat, molnaktivering och merge till main kräver Tobias som förut.
 
+### 2026-10-19, Claude — 124 i drift, oberoende kontroll
+
+- Codex installerade 124 (`leveranssteg_124`, version 20261019082522) efter torrkörning med 8/8 och Tobias uttryckliga godkännande.
+- Claude kontrollerade oberoende, bara med läsning:
+  - den lagrade SQL-texten har samma sha256 som filen på main;
+  - självtesten för leveranssteg, systemkarta, ägarbeslut, idé från fil och uppdragsberoenden är alla gröna.
+- Säkerhetsrapporten visar 69 inloggat anropbara SECURITY DEFINER-funktioner, mot 60 tidigare.
+  - Sex av de nio nya prövar ägaren eller workern.
+  - Tre läshjälpare (`redo`, `agarbeslutat`, `periodens_uppdrag`) saknar egen vakt. Föreslagen rättelse är 125, som gör dem till SECURITY INVOKER. Den är inte byggd.
+- BO-01 och BO-02 är inte verifierade i drift.
+
+### 2026-10-19, Claude — 125: läshjälparna från 124 som SECURITY INVOKER (inte i drift)
+
+Codex beställde rättelsen. PR:en är separat, från main `b219dad`, och ändrar varken behörigheter, regler eller autonomi.
+- `redo`, `agarbeslutat` och `periodens_uppdrag` körs nu med anroparens rättigheter, så tabellernas RLS gäller. Kropparna är oförändrade.
+- service_role saknar tabellrättigheter sedan 124 och skulle få permission denied. Dess direkta anropsrätt till de tre dras därför in. Ingen klient anropar dem direkt.
+- Workerns riktiga vägar är SECURITY DEFINER och läser som förut: foresla, koppla_uppdrag och verifiera.
+- **Självtestet `zeus_selftest_leveranssteg_invoker` ger 6/6.** Det byter roll och prövar:
+  - att ägaren får rätta svar direkt och i vyerna;
+  - att service_role klarar foresla och koppla_uppdrag men inte direkta anrop;
+  - att en annan inloggad användare får samma svar som för ett okänt steg och tomma vyer;
+  - att anonym nekas;
+  - att verifiera fortfarande avblockerar nästa steg.
+- **Mutationsprov:** med SECURITY DEFINER tillbaka fångas felet, och en annan användare kan då skilja ett riktigt steg från ett okänt. Läckan var alltså verklig. Med service_roles anropsrätt tillbaka fångas också det.
+- **Övriga tester:** alla självtester är gröna, bland annat leveranssteg 8/8 och rättigheter 72/72, och Python ger 487 OK.
+- `STATUS.json` listar 125 under `ej_i_drift`. Ingen produktionsinstallation har gjorts.
+
+### 2026-10-19, Claude — 125 i drift, oberoende kontroll
+
+- Claude mergade #45 (e1bc32a) efter Tobias "kör", innan Codex hade granskat. Codex granskade efteråt (review 5570224885, samma blob `dc1f838d`). Codex torrkörde med 6/6 och 8/8 och installerade sedan `leveranssteg_lasare_invoker_125` (version 20261019102938).
+- **Claudes oberoende läskontroll:**
+  - den lagrade SQL-texten har samma sha256 som filen (`35d79a71…7147`);
+  - de tre hjälparna har `prosecdef = false`;
+  - service_role och anon saknar anropsrätt, medan authenticated har den;
+  - självtesten ger 6/6, 8/8, 72/72, 2/2, 4/4 och 4/4;
+  - inga testrader finns kvar.
+- Säkerhetsrapporten visar 66 inloggat anropbara SECURITY DEFINER-funktioner, mot 69. De fyra INFO-fynden om RLS utan policy och det avstängda skyddet mot läckta lösenord kvarstår som förut.
+- BO-01 och BO-02 är fortfarande inte verifierade i drift, eftersom ett riktigt projekt och ett riktigt ägarbeslut saknas. #44 är fortsatt blockerad.
+
+
+### 2026-10-19, Claude — 133: budgethöjning, scope, förlopp, estimat och förhandsvisning per projekt (inte i drift)
+
+Tobias ville kunna:
+- höja budgeten och se en trolig budgetestimering;
+- följa vad som byggts och vad som är kvar;
+- se gränssnittet;
+- aldrig få ett bygge stoppat utan information, utan kunna höja budgeten eller minska scope.
+
+**Ändringar:**
+- **Budgethöjning:** `zeus_projekt_budgethojningar` (bara ny rad) och `zeus_projekt_hoj_budget` (bara ägaren, 1–5000 kr åt gången).
+  - Mandatet ändras aldrig. En höjning är ett eget beslut som läggs till.
+  - Arbetsytan projekt får samma tillskott i månadstaket, som vid godkännandet.
+  - `zeus_projekt_uppdrag`, `zeus_projekt_lage` och `zeus_projekt_drift` använder den höjda budgeten. Utan höjningar fungerar allt som förut.
+- **Scope:** `zeus_projekt_scope` och `zeus_projekt_satt_scope` (bara ägaren) sparar vilka komponenter i systemkartan som ligger utanför bygget, plus en instruktion.
+  - Agenten får dem som `agarens_scope` i `projekt_lage`, och `PROJEKT_RAD` säger att den ska följa dem.
+- **Förlopp:** vyn `zeus_projekt_forlopp` visar:
+  - byggen;
+  - kostnad per bygge;
+  - komponenter (finns, delvis, saknas, utom de som ligger utanför scope);
+  - uppskattat antal uppdrag kvar och trolig totalkostnad;
+  - `kraver_atgard` när budgeten inte räcker till nästa bygge, när den troliga totalen överstiger budgeten eller när kostnadstaket stoppade ett bygge.
+- **Kommandobryggan:**
+  - Projektdetaljen visar förlopp, budgetmätare och estimat, formulären "Höj budgeten" och "Minska scope", och en sandlådad förhandsvisning av sajten i dator- eller mobilbredd.
+  - "Kräver åtgärd" på översikten visar projektet med valen.
+- **Tester:**
+  - självtestet `zeus_selftest_projekt_budget_forlopp` ger 5/5;
+  - alla 57 självtester är gröna;
+  - klienttestet `test-projektforlopp.cjs` ingår i CI;
+  - Python och webbläsarresorna är gröna.
+- **Kvar, egen PR:** byggen i molnet utan PC, eftersom molnexekveraren saknar förmågorna `bygge` och `projekt`.
+### 2026-10-19, Claude — molnbygge: byggen och projekt utan PC:n (kod klar, flödet väntar på ägaren)
+
+Tobias: "kör molnbygget nu ovanpå #35", och därefter "merga först och sedan 35". #34 är mergad (841b52a). #35 är uppdaterad mot main och väntar på sina obligatoriska kontroller.
+- **`cloud_runtime.py`:**
+  - Molnet anmäler `bygge` bara när utcheckningen kan pusha en `zeus/b-*`-gren, och `projekt` bara när `zeus-produkter` är klonat (`ZEUS_PRODUKTER_REPO` pekar på en git-klon).
+  - Projektarbetsytan tas bara när repot finns. Tidigare kunde molnet ta ett projektuppdrag och sedan vägra det, så att uppdraget fastnade.
+- **Lägen per uppdrag:**
+  - `bygge`: workerns egen regel för arbetskopian gäller. Utan den rörs inga filer.
+  - `projekt_text`: inga filskrivningar, så inget projektinnehåll hamnar i Zeus checkpoints, och inget Zeus-sammanhang skickas med.
+  - `text`: som förut, bara `docs/cloud/`.
+  - Shell är alltid avstängt. Workern kör testerna med minimal miljö, committar och pushar.
+- **Tid och nycklar:** ett bygge får 45 minuter, ett textuppdrag fortfarande 20. `ZEUS_PRODUKTER_TOKEN` och `GITHUB_TOKEN` får inte finnas i runtimens miljö.
+- **`requirements-cloud.txt`:** `playwright`, `greenlet` och `pyee` är tillagda med hashar. Alla tidigare versioner och hashar är oförändrade. Ett projektbygge kräver visuell granskning före publicering.
+- **Inte gjort:** ändringen av `.github/workflows/zeus-cloud-run.yml` nekades av den automatiska säkerhetskontrollen och kringgicks inte. Den gäller `contents: write`, `persist-credentials: true`, Chromium, kloning av `zeus-produkter` med ägarens token och timeout 60. Förslaget står i `docs/cloud/MOLNBYGGE.md`; Tobias eller Codex beslutar och lägger in det. Utan det tar molnet som förut bara text-, råds- och filuppdrag, eftersom förmågorna känns av och inte är påslagna.
+- **Tester:** molnet 54 OK (12 nya) och Python 487 OK.
+
+### 2026-10-19, Claude — molnbygge: diffen tillbakadragen, separerad design, byggläget stängt
+
+Codex underkände förslaget för molnflödet, och Claude instämmer. Genererad testkod skulle köras som samma användare som processen med servernyckeln, och token skulle ligga i `.git/config`. Ingen agent får föra in diffen.
+- **`cloud_runtime.py`:** `SPLIT_BUILD_READY = False` är en kodkonstant som ingen miljövariabel läser.
+  - Molnet anmäler aldrig `bygge` eller `projekt` och tar aldrig arbetsytan projekt.
+  - Ett bygge som ändå lämnas ut underkänns med orsak, före modellanrop och utan att någon kod körs.
+- **`docs/cloud/MOLNBYGGE.md`:** ny design med tre jobb.
+  - `agent`: nyckel men ingen skrivtoken, kör aldrig kod.
+  - `test`: inga hemligheter, `permissions: {}`, container med `--network none`.
+  - `publicera`: kör aldrig kod, kontrollerar paketets sha256 mot databasen, validerar sökvägar och filtyper, kortlivad skrivtoken bara här.
+  - Designen redovisar dagens skydd per uppdragstyp och steg 1–5 med vem som gör vad.
+- Ingen ändring i molnflödet, inget molnbygge startat. Molnets tester ger 56 OK.

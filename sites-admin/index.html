@@ -460,6 +460,40 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
 
 <style id="project-drift-ui">
   .project-drift-list{display:grid;gap:10px;margin:16px 0}.project-drift-card{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;padding:15px 16px;border:1px solid var(--border);border-radius:12px;background:var(--panel);color:var(--text);cursor:pointer}.project-drift-card[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 18%,transparent)}.project-drift-card strong,.project-drift-card small{display:block}.project-drift-card small{color:var(--muted);margin-top:3px}.project-drift-link{color:var(--accent);font-size:13px}.project-drift-card:hover{border-color:var(--accent)}#projectDriftDetail{margin-top:18px}#projectDriftDetail .project-detail-top{margin-bottom:16px}#projectDriftDetail .project-detail-top h3{margin:8px 0 4px;font-size:24px}#projectDriftDetail .project-detail-top p{margin:0}.project-drift-card + .project-drift-card{margin-top:0}
+
+/* 133: förlopp, budget och förhandsvisning i projektdetaljen. */
+.project-forlopp { margin-top: 1.25rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.project-forlopp .notice.warn { background: var(--ux-beslut-bg); color: var(--ux-beslut); border-radius: 8px; padding: .75rem 1rem; margin: .5rem 0 1rem; }
+.project-forlopp .meter { height: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; max-width: 420px; }
+.project-forlopp .meter > span { display: block; height: 100%; background: var(--accent); }
+.project-forlopp ul.plain { list-style: none; padding-left: 0; }
+.project-forlopp label { display: block; margin: .5rem 0; }
+.project-forlopp input[type="number"], .project-forlopp input[type="text"], .project-forlopp textarea { width: 100%; max-width: 420px; }
+.project-forlopp button[aria-pressed="true"] { font-weight: 700; }
+/* Budget och scope som tydliga kort (Tobias 2026-10-19: beloppsfältet buggade och var tråkigt). */
+.project-forlopp .forlopp-panel { border: 1px solid var(--border); border-radius: 12px; padding: .75rem 1rem; margin: .75rem 0; background: var(--panel); max-width: 640px; }
+.project-forlopp .forlopp-panel > summary { cursor: pointer; font-weight: 700; padding: .25rem 0; }
+.project-forlopp .forlopp-panel[open] > summary { margin-bottom: .5rem; }
+.project-forlopp .forlopp-panel > label { display: block; margin: .75rem 0 .25rem; font-weight: 600; font-size: 14px; }
+.project-forlopp .forlopp-snabb { display: flex; flex-wrap: wrap; gap: 8px; margin: .5rem 0; }
+.project-forlopp .forlopp-snabb button { border-radius: 999px; padding: 6px 14px; min-height: 36px; }
+.project-forlopp .forlopp-snabb button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+.project-forlopp .forlopp-kr { display: flex; align-items: center; gap: 8px; max-width: 220px; }
+.project-forlopp .forlopp-kr span { font-weight: 600; color: var(--muted); }
+.project-forlopp input[type="number"], .project-forlopp input[type="text"], .project-forlopp textarea { font: inherit; padding: 10px 12px; min-height: 44px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); box-sizing: border-box; }
+.project-forlopp input[type="number"] { font-size: 18px; font-weight: 700; }
+.project-forlopp input:focus-visible, .project-forlopp textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.project-forlopp .forlopp-ny { min-height: 1.4em; margin: .5rem 0; }
+.project-forlopp .forlopp-panel button.primary { margin-top: .5rem; min-height: 44px; padding: 8px 18px; font-weight: 700; }
+.project-forlopp ul.plain li { border-bottom: 1px solid var(--border); }
+.project-forlopp ul.plain li:last-child { border-bottom: 0; }
+.project-forlopp ul.plain label { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: .6rem 0; cursor: pointer; }
+.project-forlopp ul.plain input[type="checkbox"] { width: 18px; height: 18px; margin-top: 2px; flex: none; }
+.project-forlopp ul.plain small { display: block; color: var(--muted); margin-top: 2px; line-height: 1.45; }
+.project-forlopp .forlopp-pill { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 700; margin-left: 4px; }
+.project-forlopp .forlopp-saknas { background: #ffe3df; color: #962b20; }
+.project-forlopp .forlopp-delvis { background: #fff1dc; color: #7a4300; }
+.project-forlopp .forlopp-panel label { font-weight: 600; font-size: 14px; } .project-forlopp .forlopp-panel label > textarea { display: block; margin-top: .25rem; font-weight: 400; }
 </style>
 <style id="zeus-v2-project-reference-overrides">
   #projectDetailPage{position:relative;z-index:30;margin:0;max-width:none;padding:0;border-radius:0;background:#F4F6F9;color:#0F1B2D;min-height:100vh;font-family:'IBM Plex Sans',system-ui,sans-serif}
@@ -1139,12 +1173,14 @@ RPC_SCHEMAS['zeus_projekt_pausa.args.schema']={"$schema":"https://json-schema.or
 RPC_SCHEMAS['zeus_projekt_pausa.response.schema']={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_pausa.response.v1.json","title":"RPC zeus_projekt_pausa(): svar","description":"Projektets nya läge.","type":"object","additionalProperties":false,"required":["project_id","status"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"enum":["aktiv","pausad"]}}};
 VIEW_SCHEMAS.zeus_vaxel_log={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_vaxel_log.row.v2.json","title":"Tabell zeus_vaxel_log: ett anrop genom växeln (anropsloggen)","description":"Ägarens inloggning kan bara läsa. status hoppad = modellen hoppades över (fel = orsaken, kostnad 0).","type":"object","required":["id","workspace_id","klass","provider","model","steg","status","kostnad_sek","created_at"],"properties":{"id":{"type":"string"},"workspace_id":{"type":"string"},"task_id":{"type":["string","null"]},"klass":{"type":"string"},"provider":{"type":"string"},"model":{"type":"string"},"tier":{"type":["string","null"]},"steg":{"type":"integer"},"kritisk":{"type":"boolean"},"topp":{"type":"boolean"},"status":{"enum":["reserverad","klar","fel","hoppad"]},"tokens_in":{"type":["integer","null"]},"tokens_out":{"type":["integer","null"]},"kostnad_sek":{"type":["number","string"]},"godkand":{"type":["boolean","null"]},"latency_ms":{"type":["integer","null"]},"fel":{"type":["string","null"]},"exekverare":{"type":["string","null"]},"prompt_version":{"type":["string","null"]},"trace_id":{"type":["string","null"]},"idempotency_key":{"type":["string","null"]},"created_at":{"type":"string"},"updated_at":{"type":["string","null"]}}};
 VIEW_SCHEMAS.zeus_modul_anrop={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_modul_anrop.row.v1.json","title":"Tabell zeus_modul_anrop: varje modulanrop (045)","description":"Bara läsning, bara ägaren. Skrivs av agenterna genom zeus_modul_anrop_borja/klar. Bara metadata: inget innehåll från projektet.","type":"object","required":["id","workspace_id","modul","operation","adapter","riskklass","kostnad_sek","status","aktor","created_at"],"properties":{"id":{"type":"string"},"workspace_id":{"type":"string"},"modul":{"type":"string"},"operation":{"type":"string"},"adapter":{"type":"string"},"riskklass":{"type":"string","enum":["A","B","C"]},"idempotensnyckel":{"type":["string","null"]},"beslut_id":{"type":["string","null"]},"project_id":{"type":["string","null"]},"task_id":{"type":["string","null"]},"kostnad_sek":{"type":"number","minimum":0},"status":{"type":"string","enum":["startad","klar","fel"]},"extern_id":{"type":["string","null"]},"fel":{"type":["string","null"]},"aktor":{"type":"string"},"created_at":{"type":"string"},"klar_at":{"type":["string","null"]}}};
+VIEW_SCHEMAS.zeus_projekt_forlopp={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projekt_forlopp.row.v2.json","title":"Vy zeus_projekt_forlopp: förlopp, estimat och vad ägaren behöver göra per projekt (133)","description":"Bara ägaren. Byggen, kostnad per bygge, systemkartans komponenter (utom de ägaren lagt utanför scope), uppskattat antal uppdrag kvar, trolig totalkostnad och kraver_atgard när budgeten inte räcker eller kostnadstaket stoppade ett bygge. Estimatet är en uppskattning.","type":"object","required":["project_id","projekt","budget_bygge_sek","uppdrag_kvar_uppskattning","trolig_total_sek"],"properties":{"project_id":{"type":"string"},"projekt":{"type":"string"},"bygg_status":{"type":["string","null"]},"url":{"type":["string","null"]},"budget_bygge_sek":{"type":"number"},"hojningar_sek":{"type":"number"},"forbrukat_bygge_sek":{"type":["number","null"]},"bygg_uppdrag":{"type":"integer"},"bygg_klara":{"type":"integer"},"bygg_misslyckade":{"type":"integer"},"pagaende":{"type":"integer"},"snitt_per_bygg_sek":{"type":["number","null"]},"senast":{"type":["string","null"]},"karta_ritad_at":{"type":["string","null"]},"komponenter_finns":{"type":"integer"},"komponenter_delvis":{"type":"integer"},"komponenter_saknas":{"type":"integer"},"kvar":{"type":"array","items":{"type":"object"}},"uppdrag_tak_sek":{"type":"number"},"utanfor_scope":{"type":"array","items":{"type":"string"}},"scope_instruktion":{"type":["string","null"]},"senaste_fel":{"type":["string","null"]},"stoppad_av_kostnad":{"type":"boolean"},"uppdrag_kvar_uppskattning":{"type":"integer"},"kostnad_per_uppdrag_uppskattning":{"type":"number"},"budget_kvar_sek":{"type":"number"},"trolig_total_sek":{"type":"number"},"kraver_atgard":{"type":["string","null"]}}};
 const THIN_TABLES={
   zeus_rad_status:()=>sb.from('zeus_rad_status'),
   zeus_rad_katalog:()=>sb.from('zeus_rad_katalog'),
   zeus_tidslogg:()=>sb.from("zeus_tidslogg"),zeus_drift_dygn:()=>sb.from("zeus_drift_dygn"),zeus_agartid_vecka:()=>sb.from("zeus_agartid_vecka"),zeus_selftest_logg:()=>sb.from("zeus_selftest_logg"),
   zeus_felko:()=>sb.from("zeus_felko"),
   zeus_projekt_drift:()=>sb.from("zeus_projekt_drift"),
+  zeus_projekt_forlopp:()=>sb.from("zeus_projekt_forlopp"),
   zeus_workspaces:()=>sb.from("zeus_workspaces"),zeus_workspace_oversikt:()=>sb.from("zeus_workspace_oversikt"),
   zeus_providers:()=>sb.from("zeus_providers"),zeus_routing:()=>sb.from("zeus_routing"),
   zeus_model_locks:()=>sb.from("zeus_model_locks"),zeus_model_prices:()=>sb.from("zeus_model_prices"),
@@ -1386,7 +1422,7 @@ function ensureProjectDriftUi(){
   card.addEventListener('click',e=>{const select=e.target.closest('[data-project-drift-id]');if(select){projectDriftSelected=select.dataset.projectDriftId;renderProjectDrift();return;}const pause=e.target.closest('[data-project-pause]');if(pause)projectPause(pause.dataset.projectPause,pause.dataset.projectPauseAction==='pause');});
 }
 function projectDriftStatus(row){return row.projekt_status==='pausad'?'Pausat':row.projekt_status==='dödad'?'Avslutat':'Aktivt';}
-function projectDriftBuild(row){return row.bygg_status?PROJECT_BUILD_LABELS[row.bygg_status]||'Okänd byggstatus':'Ej publicering i mandatet';}
+function projectDriftBuild(row){const lage=typeof projektByggLage==='function'&&typeof forloppRad==='function'?projektByggLage(forloppRad(row.project_id)):null;if(lage)return lage.etikett+' · ingen körning pågår';return row.bygg_status?PROJECT_BUILD_LABELS[row.bygg_status]||'Okänd byggstatus':'Ej publicering i mandatet';}
 function projectDriftMoney(v){return v===null||v===undefined?'—':thinMoney(v);}
 function renderProjectDrift(){
   const data=thinData.zeus_projekt_drift, list=$("projectDriftList"), detail=$("projectDriftDetail");if(!list||!detail)return;
@@ -1400,8 +1436,11 @@ function renderProjectDrift(){
   const row=rows.find(r=>r.project_id===projectDriftSelected);if(!row){detail.hidden=true;return;}detail.hidden=false;
   const mandate=(row.mandat||[]).map(x=>`<li>${esc(IDEA_MANDAT[x]||x)}</li>`).join('')||'<li>Inget mandat registrerat.</li>';
   const url=row.url&&row.url.startsWith('https://')?`<a href="${esc(row.url)}" target="_blank" rel="noopener noreferrer">${esc(row.url)}</a>`:'Ingen publicerad adress ännu.';
-  detail.innerHTML=`<div class="project-detail-top"><div><span class="project-status">${esc(projectDriftStatus(row))}</span><h3>${esc(row.projekt)}</h3><p>${url}</p></div><button type="button" data-project-pause="${esc(row.project_id)}" data-project-pause-action="${row.projekt_status==='aktiv'?'pause':'resume'}">${row.projekt_status==='aktiv'?'Pausa projekt':'Återstarta'}</button></div><div class="project-metrics"><article class="project-metric"><h3>Bygge</h3><strong>${projectDriftMoney(row.forbrukat_bygge_sek)} av ${projectDriftMoney(row.budget_bygge_sek)}</strong></article><article class="project-metric"><h3>Utskick</h3><strong>${projectDriftMoney(row.forbrukat_utskick_sek)} av ${projectDriftMoney(row.budget_utskick_sek)}</strong></article><article class="project-metric"><h3>Annonser bokade</h3><strong>${projectDriftMoney(row.bokat_annonser_sek)} av ${projectDriftMoney(row.budget_annonser_sek)}</strong></article><article class="project-metric"><h3>Verktyg</h3><strong>${projectDriftMoney(row.budget_verktyg_sek)} kr</strong></article><article class="project-metric"><h3>Försäljning</h3><strong>${projectDriftMoney(row.intakt_verifierad_sek)}</strong><p>${row.erbjudanden??0} erbjudanden i Stripe</p></article></div><div class="project-detail-grid"><section class="project-panel"><h3>Vad Zeus har gjort</h3><p>${esc(row.sammanfattning||'Ingen sammanfattning ännu.')}</p><p class="muted">Publicerad: ${esc(projectDate(row.publicerad_at))} · Klar: ${esc(projectDate(row.klar_at))} · Senaste uppdrag: ${esc(projectDate(row.senaste_uppdrag))}</p><h3>Veckorapport</h3><pre id="projectDriftReport" style="white-space:pre-wrap;word-break:break-word">${projectDriftReportLoading?'Hämtar senaste projektrapport…':esc(projectDriftReport?.content||'Ingen projektrapport har publicerats ännu.')}</pre></section><aside><section class="project-panel"><h3>Mandat</h3><ul>${mandate}</ul></section><section class="weekly-report"><h3>Stoppvillkor</h3><p>${esc(row.stoppvillkor||'Inget stoppvillkor registrerat.')}</p></section></aside></div>`;
+  // Rita bara om när innehållet ändras: annars försvinner det ägaren skriver vid varje uppdatering.
+  const detailHtml=`<div class="project-detail-top"><div><span class="project-status">${esc(projectDriftStatus(row))}</span><h3>${esc(row.projekt)}</h3><p>${url}</p></div><button type="button" data-project-pause="${esc(row.project_id)}" data-project-pause-action="${row.projekt_status==='aktiv'?'pause':'resume'}">${row.projekt_status==='aktiv'?'Pausa projekt':'Återstarta'}</button></div><div class="project-metrics"><article class="project-metric"><h3>Bygge</h3><strong>${projectDriftMoney(row.forbrukat_bygge_sek)} av ${projectDriftMoney(row.budget_bygge_sek)}</strong></article><article class="project-metric"><h3>Utskick</h3><strong>${projectDriftMoney(row.forbrukat_utskick_sek)} av ${projectDriftMoney(row.budget_utskick_sek)}</strong></article><article class="project-metric"><h3>Annonser bokade</h3><strong>${projectDriftMoney(row.bokat_annonser_sek)} av ${projectDriftMoney(row.budget_annonser_sek)}</strong></article><article class="project-metric"><h3>Verktyg</h3><strong>${projectDriftMoney(row.budget_verktyg_sek)} kr</strong></article><article class="project-metric"><h3>Försäljning</h3><strong>${projectDriftMoney(row.intakt_verifierad_sek)}</strong><p>${row.erbjudanden??0} erbjudanden i Stripe</p></article></div><div class="project-detail-grid"><section class="project-panel"><h3>Vad Zeus har gjort</h3><p>${esc(row.sammanfattning||'Ingen sammanfattning ännu.')}</p><p class="muted">Publicerad: ${esc(projectDate(row.publicerad_at))} · Klar: ${esc(projectDate(row.klar_at))} · Senaste uppdrag: ${esc(projectDate(row.senaste_uppdrag))}</p><h3>Veckorapport</h3><pre id="projectDriftReport" style="white-space:pre-wrap;word-break:break-word">${projectDriftReportLoading?'Hämtar senaste projektrapport…':esc(projectDriftReport?.content||'Ingen projektrapport har publicerats ännu.')}</pre></section><aside><section class="project-panel"><h3>Mandat</h3><ul>${mandate}</ul></section><section class="weekly-report"><h3>Stoppvillkor</h3><p>${esc(row.stoppvillkor||'Inget stoppvillkor registrerat.')}</p></section></aside></div>`;
+  if(detail.dataset.sig!==detailHtml){detail.innerHTML=detailHtml;detail.dataset.sig=detailHtml;}
   if(!projectDriftReportLoaded)loadProjectDriftReport();
+  if(typeof renderProjektForlopp==='function')renderProjektForlopp(row.project_id);
 }
 async function loadProjectDriftReport(){
   if(projectDriftReportLoading)return;projectDriftReportLoading=true;const generation=thinGeneration;
@@ -3645,7 +3684,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-19-claude-leveranssteg";
+const SITE_BUILD = "2026-10-19-claude-projektforlopp";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -3686,6 +3725,10 @@ function statusBlockers(){
   const felko=data.zeus_felko;
   if(!felko||felko.error)unknown.push('felkön');
   else{const n=felko.rows.filter(r=>rowScope('zeus_felko',r)).length;if(n)current.push({text:n+(n===1?' uppdrag':' uppdrag')+' i felkön väntar på Kör igen eller Avfärda.',href:'#card-drift'});}
+  // 133: ett projekt där budgeten inte räcker eller kostnadstaket stoppade ett bygge.
+  const forlopp=data.zeus_projekt_forlopp;
+  if(forlopp&&!forlopp.error)for(const r of forlopp.rows.filter(r=>r.kraver_atgard))current.push({text:'Projekt '+r.projekt+': '+r.kraver_atgard+' Höj budgeten eller minska scope.',href:'#card-project-v2'});
+  if(forlopp&&!forlopp.error&&typeof projektByggLage==='function')for(const r of forlopp.rows){const l=projektByggLage(r);if(l)current.push({text:'Projekt '+r.projekt+': bygget misslyckades och ingen körning pågår. '+l.orsak+(l.moln?' '+l.moln:''),href:'#card-project-v2'});}
   const projects=data.zeus_projekt_drift;
   if(!projects||projects.error)current.push({text:'Projektlistan kunde inte hämtas. Projektstatus är okänd, inte noll.',href:'#card-project-v2'});
   const tests=data.zeus_selftest_logg;
@@ -3955,6 +3998,111 @@ document.addEventListener('click',async e=>{
  const args={p_steg:b.dataset.levVerifiera,p_ok:ok,p_hur:hur};
  return leveransstegAnrop('zeus_leveranssteg_verifiera',args,'verifiera',d=>d.steg_id===args.p_steg&&d.status===(ok?'klar':'oppen'),projectId,d=>ok?'Steget är klart'+(d.avblockerade.length?'; '+d.avblockerade.length+' steg kan nu utföras.':'.'):'Underkänt. Steget är öppet igen.');
 });
+// 133: förlopp, budget och estimat per projekt i projektdetaljen (Tobias 2026-10-19: följa vad som
+// byggts och vad som är kvar, se gränssnittet, höja budgeten eller minska scope när pengarna inte räcker).
+RPC_SCHEMAS['zeus_projekt_hoj_budget.args.schema']={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_hoj_budget.args.v1.json","title":"RPC zeus_projekt_hoj_budget(): ägaren höjer ett projekts byggbudget (133)","description":"Bara ägaren. Beloppet läggs till mandatets byggbudget som ett eget beslut; mandatet ändras aldrig. Arbetsytan projekt får samma tillskott i månadstaket. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_projekt","p_belopp_sek","p_motivering"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_belopp_sek":{"type":"number","exclusiveMinimum":0,"maximum":5000},"p_motivering":{"type":"string","minLength":3,"maxLength":500}}};
+RPC_SCHEMAS['zeus_projekt_hoj_budget.response.schema']={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_hoj_budget.response.v1.json","title":"RPC zeus_projekt_hoj_budget(): svar","description":"Höjningen och projektets nya byggbudget.","type":"object","additionalProperties":false,"required":["project_id","belopp_sek","budget_bygge_sek"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"belopp_sek":{"type":"number"},"budget_bygge_sek":{"type":"number"}}};
+RPC_SCHEMAS['zeus_projekt_satt_scope.args.schema']={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_satt_scope.args.v1.json","title":"RPC zeus_projekt_satt_scope(): ägaren minskar eller ändrar ett projekts scope (133)","description":"Bara ägaren. Komponenter ur systemkartan som ligger utanför bygget och en instruktion till agenten. Ett nytt beslut ersätter det förra; inget tas bort. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_projekt","p_utanfor_scope","p_instruktion"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_utanfor_scope":{"type":"array","maxItems":40,"items":{"type":"string","maxLength":120}},"p_instruktion":{"type":["string","null"],"maxLength":1000}}};
+RPC_SCHEMAS['zeus_projekt_satt_scope.response.schema']={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_satt_scope.response.v1.json","title":"RPC zeus_projekt_satt_scope(): svar","description":"Det sparade scopet.","type":"object","additionalProperties":false,"required":["project_id","utanfor_scope","instruktion"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"utanfor_scope":{"type":"array","items":{"type":"string"}},"instruktion":{"type":["string","null"]}}};
+let forloppBusy=false,forloppVy='dator',forloppUtkast={};
+function forloppRad(pid){const d=typeof thinData==='object'&&thinData?thinData.zeus_projekt_forlopp:null;return d&&!d.error?d.rows.find(r=>r.project_id===pid)||null:undefined;}
+function forloppKr(v){return v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('sv-SE',{maximumFractionDigits:2})+' kr';}
+// Tobias 2026-10-19: ett misslyckat bygge får inte visas som "Väntar på första bygget". Skilj datorns
+// saknade konfiguration från molnbygget, som inte är driftsatt så länge cloud_runtime.SPLIT_BUILD_READY är False.
+const MOLNBYGGE_DRIFTSATT=false;
+function projektByggLage(r){
+ if(!r||r.bygg_status==='klar'||Number(r.pagaende)>0||Number(r.bygg_klara)>0||!(Number(r.bygg_misslyckade)>0))return null;
+ const fel=String(r.senaste_fel||''),pc=/ZEUS_PRODUKTER_REPO/.test(fel);
+ return {etikett:'Bygget misslyckades',pc,
+  orsak:pc?'Datorns köragent saknar inställningen ZEUS_PRODUKTER_REPO, alltså vilket repo projekten byggs i. Inget modellanrop gjordes.'
+   :fel?'Senaste fel: '+fel:'Felorsaken finns inte i förloppet; se felkön under Drift.',
+  moln:MOLNBYGGE_DRIFTSATT?'':'Molnbygget kan inte ta över: det är inte driftsatt än och slås på först när kedjan är granskad och testad.',
+  nasta:'Ingen körning pågår, och det misslyckade uppdraget startas inte om. Schemat skapar ett nytt bygguppdrag nästa morgon (07:15 UTC) om budgeten räcker, och det misslyckas på samma sätt tills en exekverare kan bygga.'};
+}
+function projektByggLageHtml(l){return l?`<div class="notice warn" role="alert"><strong>${esc(l.etikett)}.</strong> ${esc(l.orsak)}${l.moln?'<br>'+esc(l.moln):''}<br><small>${esc(l.nasta)}</small></div>`:'';}
+function forloppNyBudget(budget,belopp){const b=Number(belopp);return Number.isFinite(b)&&b>=1&&b<=5000?`Ny byggbudget blir <strong>${forloppKr(budget+b)}</strong>.`:'';}
+function forloppHtml(r,u={}){
+ if(r===undefined)return '<h4>Förlopp och budget</h4><p class="muted">Förloppet kunde inte hämtas. Det är okänt, inte tomt.</p>';
+ if(r===null)return '<h4>Förlopp och budget</h4><p class="muted">Inget förlopp ännu.</p>';
+ const spent=Number(r.forbrukat_bygge_sek||0),budget=Number(r.budget_bygge_sek||0),pct=budget>0?Math.min(100,Math.round(spent/budget*100)):0;
+ const kvar=(r.kvar||[]).map(k=>`<li><label><input type="checkbox" data-scope-komponent value="${esc(k.namn||'')}"> <span><strong>${esc(k.namn||'Namnlös komponent')}</strong> <span class="forlopp-pill forlopp-${k.status==='saknas'?'saknas':'delvis'}">${k.status==='saknas'?'saknas':'delvis'}</span>${k.atgard?'<small>'+esc(k.atgard)+'</small>':''}</span></label></li>`).join('');
+ const utanfor=(r.utanfor_scope||[]).map(n=>`<li>${esc(n)}</li>`).join('');
+ const atgard=r.kraver_atgard?`<div class="notice warn" role="alert"><strong>Kräver åtgärd:</strong> ${esc(r.kraver_atgard)} Välj att höja budgeten eller minska scope nedan, annars pausas bygget.${r.senaste_fel?`<br><small>Senaste fel: ${esc(r.senaste_fel)}</small>`:''}</div>`:'';
+ const estimat=r.bygg_status==='klar'?'Bygget är klart.':`Trolig total: <strong>${forloppKr(r.trolig_total_sek)}</strong> (ungefär ${esc(r.uppdrag_kvar_uppskattning)} bygguppdrag kvar à ${forloppKr(r.kostnad_per_uppdrag_uppskattning)}). Uppskattning från systemkartan och snittkostnaden hittills.`;
+ const url=r.url&&r.url.startsWith('https://')?r.url:null;
+ return `<h4>Förlopp och budget</h4>${projektByggLageHtml(projektByggLage(r))}${atgard}
+ <p>Byggt: ${esc(r.bygg_klara)} klara, ${esc(r.bygg_misslyckade)} misslyckade${r.pagaende?`, ${esc(r.pagaende)} pågår`:''}. Systemkartan: ${esc(r.komponenter_finns)} finns, ${esc(r.komponenter_delvis)} delvis, ${esc(r.komponenter_saknas)} saknas.</p>
+ <p>Förbrukat ${forloppKr(spent)} av ${forloppKr(budget)}${Number(r.hojningar_sek)>0?` (varav höjningar ${forloppKr(r.hojningar_sek)})`:''} · kvar ${forloppKr(r.budget_kvar_sek)}</p>
+ <div class="meter" role="meter" aria-label="Förbrukad byggbudget" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div>
+ <p>${estimat}</p>
+ <details class="forlopp-panel" data-forlopp-del="hoj"${u.hoj??r.kraver_atgard?' open':''}><summary>Höj budgeten</summary><p class="muted">Läggs till som ett eget beslut; mandatet ändras inte. Högst 5 000 kr åt gången.</p>
+  <div class="forlopp-snabb" role="group" aria-label="Snabbval för belopp">${[50,100,250,500].map(v=>`<button type="button" data-forlopp-snabb="${v}" aria-pressed="${String(u.belopp)===String(v)}">+${v} kr</button>`).join('')}</div>
+  <label for="forloppBelopp">Belopp</label><span class="forlopp-kr"><input id="forloppBelopp" type="number" min="1" max="5000" step="1" inputmode="numeric" placeholder="0" value="${esc(u.belopp??'')}"><span aria-hidden="true">kr</span></span>
+  <label for="forloppMotivering">Varför</label><input id="forloppMotivering" type="text" maxlength="500" placeholder="Till exempel: bygg klart betalningen" value="${esc(u.motivering??'')}">
+  <p class="forlopp-ny" id="forloppNyBudget" aria-live="polite">${forloppNyBudget(budget,u.belopp)}</p>
+  <button type="button" class="primary" data-forlopp-hoj="${esc(r.project_id)}">Höj budgeten</button></details>
+ <details class="forlopp-panel" data-forlopp-del="scope"${u.scope_open??r.kraver_atgard?' open':''}><summary>Minska scope</summary><p class="muted">Bocka för det som inte ska byggas nu. Agenten läser ditt scope vid nästa uppdrag, och estimatet räknar inte med det.</p>
+  ${kvar?`<ul class="plain">${kvar}</ul>`:'<p class="muted">Systemkartan har inget som saknas eller är delvis klart.</p>'}
+  ${utanfor?`<p>Utanför scope nu:</p><ul>${utanfor}</ul>`:''}
+  <label>Instruktion till agenten <textarea id="forloppInstruktion" maxlength="1000" rows="2" placeholder="Till exempel: bara landningssidan och betalningen">${esc(u.instruktion??r.scope_instruktion??'')}</textarea></label>
+  <button type="button" class="primary" data-forlopp-scope="${esc(r.project_id)}">Spara scope</button></details>
+ <h4>Förhandsvisning</h4>${url?`<p><button type="button" data-forlopp-vy="dator" aria-pressed="${forloppVy==='dator'}">Dator</button> <button type="button" data-forlopp-vy="mobil" aria-pressed="${forloppVy==='mobil'}">Mobil</button> <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Öppna i ny flik</a></p><iframe class="project-preview" title="Förhandsvisning av ${esc(r.projekt)}" src="${esc(url)}" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer" style="width:${forloppVy==='mobil'?'390px':'100%'};max-width:100%;height:520px;border:1px solid var(--line,#ccc);border-radius:8px"></iframe>`:'<p class="muted">Ingen publicerad adress ännu. Förhandsvisningen visas efter första lyckade bygget.</p>'}
+ <p id="forloppMessage" role="status" aria-live="polite"></p>`;
+}
+function renderProjektForlopp(pid){
+ const detail=$('projectDriftDetail');if(!detail||!pid)return;
+ let box=$('projektForlopp');if(!box){box=document.createElement('section');box.id='projektForlopp';box.className='project-forlopp';detail.append(box);}
+ const r=forloppRad(pid),u=forloppUtkast[pid]||(forloppUtkast[pid]={});
+ // Rita bara om när förloppet ändras, så att inmatning, fokus och förhandsvisning finns kvar vid uppdateringar.
+ const sig=JSON.stringify([pid,r,forloppVy]);if(box.dataset.sig===sig)return;box.dataset.sig=sig;
+ const a=document.activeElement,fokus=a&&box.contains(a)&&a.id?a.id:null;
+ box.innerHTML=forloppHtml(r,u);
+ const scope=u.scope||(r&&r.utanfor_scope)||[];box.querySelectorAll('[data-scope-komponent]').forEach(c=>{c.checked=scope.includes(c.value);});
+ if(fokus)$(fokus)?.focus();
+ if(!box.dataset.ready){box.dataset.ready='true';
+  box.addEventListener('click',e=>{
+   const hoj=e.target.closest('[data-forlopp-hoj]');if(hoj)return forloppHoj(hoj.dataset.forloppHoj);
+   const sc=e.target.closest('[data-forlopp-scope]');if(sc)return forloppScope(sc.dataset.forloppScope);
+   const snabb=e.target.closest('[data-forlopp-snabb]');if(snabb){const f=$('forloppBelopp');f.value=snabb.dataset.forloppSnabb;forloppSparaUtkast(pid,box);f.focus();return;}
+   const vy=e.target.closest('[data-forlopp-vy]');if(vy){forloppVy=vy.dataset.forloppVy;renderProjektForlopp(pid);}
+  });
+  box.addEventListener('input',()=>forloppSparaUtkast(pid,box));
+  box.addEventListener('change',()=>forloppSparaUtkast(pid,box));
+  box.addEventListener('toggle',()=>forloppSparaUtkast(pid,box),true);
+ }
+}
+function forloppSparaUtkast(pid,box){
+ const u=forloppUtkast[pid]||(forloppUtkast[pid]={});
+ u.belopp=$('forloppBelopp')?.value??'';u.motivering=$('forloppMotivering')?.value??'';u.instruktion=$('forloppInstruktion')?.value??'';
+ u.scope=[...box.querySelectorAll('[data-scope-komponent]:checked')].map(c=>c.value);
+ u.hoj=box.querySelector('[data-forlopp-del="hoj"]')?.open;u.scope_open=box.querySelector('[data-forlopp-del="scope"]')?.open;
+ const r=forloppRad(pid),ny=$('forloppNyBudget');if(ny&&r)ny.innerHTML=forloppNyBudget(Number(r.budget_bygge_sek||0),u.belopp);
+ box.querySelectorAll('[data-forlopp-snabb]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.forloppSnabb===String(u.belopp))));
+}
+function forloppFel(err){return String(err?.message||'').replace(/^.*zeus_spärr:\s*/,'')||'Åtgärden kunde inte bekräftas.';}
+async function forloppHoj(pid){
+ if(forloppBusy||!KEY_UUID.test(pid))return;
+ const args={p_projekt:pid,p_belopp_sek:Number($('forloppBelopp')?.value),p_motivering:String($('forloppMotivering')?.value||'').trim()};
+ if(!schemaCheck(RPC_SCHEMAS['zeus_projekt_hoj_budget.args.schema'],args)){$('forloppMessage').textContent='Ange 1–5000 kr och skriv varför (minst 3 tecken).';return;}
+ if(!confirm(`Höj byggbudgeten med ${args.p_belopp_sek} kr?`))return;
+ forloppBusy=true;$('forloppMessage').textContent='Höjer budgeten…';
+ try{const r=await sb.rpc("zeus_projekt_hoj_budget",{p_projekt:args.p_projekt,p_belopp_sek:args.p_belopp_sek,p_motivering:args.p_motivering});
+  if(r.error)throw r.error;if(!schemaCheck(RPC_SCHEMAS['zeus_projekt_hoj_budget.response.schema'],r.data)||r.data.project_id!==pid)throw Error('Svaret kunde inte bekräftas.');
+  delete forloppUtkast[pid];thinMessage(`Byggbudgeten är nu ${forloppKr(r.data.budget_bygge_sek)}.`);forloppBusy=false;await loadThin(true);}
+ catch(err){forloppBusy=false;$('forloppMessage').textContent=forloppFel(err);}
+}
+async function forloppScope(pid){
+ if(forloppBusy||!KEY_UUID.test(pid))return;
+ const utanfor=[...document.querySelectorAll('#projektForlopp [data-scope-komponent]:checked')].map(c=>c.value).filter(Boolean);
+ const instr=String($('forloppInstruktion')?.value||'').trim();
+ const args={p_projekt:pid,p_utanfor_scope:utanfor,p_instruktion:instr||null};
+ if(!schemaCheck(RPC_SCHEMAS['zeus_projekt_satt_scope.args.schema'],args)){$('forloppMessage').textContent='Scopet är för långt.';return;}
+ forloppBusy=true;$('forloppMessage').textContent='Sparar scope…';
+ try{const r=await sb.rpc("zeus_projekt_satt_scope",{p_projekt:args.p_projekt,p_utanfor_scope:args.p_utanfor_scope,p_instruktion:args.p_instruktion});
+  if(r.error)throw r.error;if(!schemaCheck(RPC_SCHEMAS['zeus_projekt_satt_scope.response.schema'],r.data)||r.data.project_id!==pid)throw Error('Svaret kunde inte bekräftas.');
+  if(forloppUtkast[pid]){delete forloppUtkast[pid].scope;delete forloppUtkast[pid].instruktion;}thinMessage('Scopet är sparat. Agenten följer det från nästa uppdrag.');forloppBusy=false;await loadThin(true);}
+ catch(err){forloppBusy=false;$('forloppMessage').textContent=forloppFel(err);}
+}
 </script>
 </body>
 </html>
