@@ -28,6 +28,7 @@ function statusBlockers(){
   // 133: ett projekt där budgeten inte räcker eller kostnadstaket stoppade ett bygge.
   const forlopp=data.zeus_projekt_forlopp;
   if(forlopp&&!forlopp.error)for(const r of forlopp.rows.filter(r=>r.kraver_atgard))current.push({text:'Projekt '+r.projekt+': '+r.kraver_atgard+' Höj budgeten eller minska scope.',href:'#card-project-v2'});
+  if(forlopp&&!forlopp.error&&typeof projektByggLage==='function')for(const r of forlopp.rows){const l=projektByggLage(r);if(l)current.push({text:'Projekt '+r.projekt+': bygget misslyckades och ingen körning pågår. '+l.orsak+(l.moln?' '+l.moln:''),href:'#card-project-v2'});}
   const projects=data.zeus_projekt_drift;
   if(!projects||projects.error)current.push({text:'Projektlistan kunde inte hämtas. Projektstatus är okänd, inte noll.',href:'#card-project-v2'});
   const tests=data.zeus_selftest_logg;
