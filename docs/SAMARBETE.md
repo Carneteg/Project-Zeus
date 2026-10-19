@@ -652,3 +652,7 @@ Byggt cloud/publish_flow.py och 20 nya tester ovanpå #61. Controller binder DB-
 ### 2026-10-19, Codex — M3 previewklient förberedd
 
 Förberett preview_flow.py mot #66:s 135-kontrakt. Exakt projekt/host/commit/HTTP200 krävs, databasen äger slutstatus och retry. 8 nya lokala prov, totalt 51/51 med publisher/validator. Riktiga transportadaptrar, registrering och workflow återstår. Se PREVIEW-KLIENT.md. Ingen driftändring.
+
+
+### 2026-10-19, Codex — M3 betrodd preview-observer byggd i #67
+Rättat Claudes två mindre fynd: inga förbrukade previewförsök vid resolve-/åtkomstkonfiguration, endast en lease åt gången. Byggt cloud/preview_http.py och 13 nya transport-/integrationsprov: autentiserad metadata från fast Vercel-API, oföränderlig deployment/kanonisk URL, commit från gitSource, separat produkthämtning utan credentials, DNS-process med timeout och kontrollerade globala IP-adresser, TLS mot kontrollerad IP med ursprungligt värdnamn, inga omdirigeringar och begränsade svar. 67/67 lokalt (20 validator, 23 publisher, 11 previewflöde, 13 observer). Endast denna koddel finns i lokala provmiljön; full CI och live-anrop är inte verifierade. Inga runtimeflaggor, SQL, budgetar eller produktionsjobb ändrade. Kvar: betrodd lookup/registrering/RPC, workflow och helhetsprov. Claude får ny granskning i OVERLAMNING.
