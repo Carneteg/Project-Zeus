@@ -127,7 +127,7 @@ Ett molnbygge är klart först när previewn är verifierad, inte när pushen gi
 | # | Anrop | Vem | Svar |
 |---|---|---|---|
 | 1 | `zeus_moln_preview_registrera(task, worker, run_id, run_attempt, url, minuter=60)` | Publiceringsjobbet, direkt efter `avsluta publicerad` | `{id, status:'vantar', ny}`. Idempotent; en annan adress för samma bygge nekas. Uppdraget släpps (`running`, `claimed_by null`) så att verifieringen kan pågå över flera körningar. |
-| 2 | `zeus_moln_preview_forsok(worker, run_id, antal=1)` | Vilken körning som helst av exekveraren | `[{preview_id, task_id, url, commit_sha, forsok}]` med en lease på 10 min. Samma verifiering lämnas aldrig ut två gånger under en lease. |
+| 2 | `zeus_moln_preview_forsok(worker, run_id, antal=1)` | Vilken körning som helst av exekveraren | `[{preview_id, task_id, url, commit_sha, forsok}]` med en lease på 10 min. `forsok` är numret på det här försöket (rapporterade utfall + 1). Samma verifiering lämnas aldrig ut två gånger under en lease. |
 | 3 | `zeus_moln_preview_resultat(preview, worker, run_id, ok, bevis, orsak)` | Den körning som har leasen | `{status, ny, orsak}`, se villkoren nedan. Idempotent. |
 | 4 | `zeus_moln_preview_svep()` | Schemalagd städning | Antalet verifieringar som gick ut. Utgångna leaser släpps. |
 
@@ -136,6 +136,12 @@ Ett molnbygge är klart först när previewn är verifierad, inte när pushen gi
 - **Fel bevis** räknas som ett misslyckat försök. Nästa försök kommer efter `min(30, 2^försök)` minuter.
 - **När försöken (6) eller tidsgränsen är slut** blir previewn `misslyckad`, och uppdraget misslyckas med orsak. Felet markeras `zeus_spärr`, så 042 startar inget nytt bygge automatiskt; uppdraget går till felkön.
 - **Ett avbrutet uppdrag**, eller ett som en annan exekverare har tagit, blir aldrig `completed`. Previewn sparas då som `avbruten`, med beviset.
+
+**Försök och leaser räknas för sig** (efter Codex granskning 2026-10-19):
+- Bara ett rapporterat utfall (anrop 3) räknas som försök och prövas mot taket på 6.
+- En lease som överges utan utfall, till exempel vid krasch, konfigurationsfel eller avbruten körning, förbrukar inget försök. Previewn lämnas ut igen först efter leasens 10 minuter plus en ökande väntetid, högst 30 minuter. Antalet leaser har inget tak som kan spränga anropet, så en problemrad blockerar aldrig andra rader.
+- Klienten ska därför inte anropa `resultat` vid egna konfigurationsfel. Leasen får gå ut.
+- Går tidsgränsen ut utan något rapporterat försök, anges orsaken uttryckligen som infrastrukturfel och inte som ett fel i previewn.
 
 **Adressen:** https utan inloggning, port, fråga eller fragment. Värden är ett `*.vercel.app`-namn eller en underdomän till `projekt.doman`.
 

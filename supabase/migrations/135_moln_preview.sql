@@ -13,6 +13,12 @@
 --      uppdraget med orsak.
 --   4. svep:       utgångna leaser släpps och verifieringar som passerat sin tidsgräns misslyckas.
 --
+-- Försök och leaser räknas för sig (Codex granskning 2026-10-19): forsok är rapporterade utfall och
+-- prövas mot max_forsok i resultat; leaser är tagna leaser. En lease som överges utan utfall
+-- (krasch, konfigurationsfel, avbruten körning) förbrukar inga försök men ger ökande väntetid, så
+-- en problemrad varken slår i en gräns eller blockerar andra rader. Utan något rapporterat utfall
+-- före tidsgränsen anges orsaken uttryckligen som infrastrukturfel.
+--
 -- Spärrar:
 --   * Bara exekveraren zeus-cloud, påslagen och via service_role. Tabellen skrivs bara av
 --     funktionerna nedan, raderas aldrig, och bygge, uppdrag och adress ändras aldrig.
@@ -33,6 +39,7 @@ create table zeus_moln_preview (
   status           text not null default 'vantar'
                    check (status in ('vantar', 'verifierad', 'misslyckad', 'avbruten')),
   forsok           int not null default 0 check (forsok between 0 and 50),
+  leaser           int not null default 0 check (leaser between 0 and 1000),
   max_forsok       int not null default 6 check (max_forsok between 1 and 20),
   nasta_forsok_at  timestamptz not null default now(),
   utgar_at         timestamptz not null,
@@ -56,7 +63,7 @@ begin
     raise exception 'zeus_spärr: previewer skrivs bara av databasens funktioner för molnbygge';
   end if;
   if tg_op = 'INSERT' then
-    if new.status not in ('vantar', 'avbruten') or new.forsok <> 0 then
+    if new.status not in ('vantar', 'avbruten') or new.forsok <> 0 or new.leaser <> 0 then
       raise exception 'zeus_spärr: en preview börjar alltid väntande';
     end if;
     return new;
@@ -68,8 +75,8 @@ begin
   if old.status <> 'vantar' then
     raise exception 'zeus_spärr: en avslutad preview ändras aldrig';
   end if;
-  if new.forsok < old.forsok then
-    raise exception 'zeus_spärr: antalet försök minskar aldrig';
+  if new.forsok < old.forsok or new.leaser < old.leaser then
+    raise exception 'zeus_spärr: antalet försök och leaser minskar aldrig';
   end if;
   if new.status = 'verifierad' and (new.bevis is null or new.lease_worker is null) then
     raise exception 'zeus_spärr: en verifierad preview kräver bevis och en lease';
@@ -172,16 +179,21 @@ end $$;
 -- Utgången tidsgräns: misslyckad, och uppdraget misslyckas med orsak.
 create or replace function zeus_moln_preview_utga(p_preview uuid)
 returns boolean language plpgsql security definer set search_path = public as $$
-declare n int;
+declare n int; v_orsak text;
 begin
   perform set_config('zeus.moln_preview_fn', '1', true);
   update zeus_moln_preview set status = 'misslyckad', klar_at = now(), lease_worker = null, lease_run_id = null,
-         lease_until = null, orsak = 'Tidsgränsen för att verifiera previewn passerades.'
-   where id = p_preview and status = 'vantar' and utgar_at <= now();
+         lease_until = null,
+         orsak = case when forsok = 0 and leaser > 0
+                      then 'Tidsgränsen passerades utan något rapporterat försök: ' || leaser
+                           || ' leaser övergavs (infrastrukturfel, inte ett fel i previewn).'
+                      else 'Tidsgränsen för att verifiera previewn passerades.' end
+   where id = p_preview and status = 'vantar' and utgar_at <= now()
+  returning orsak into v_orsak;
   get diagnostics n = row_count;
   perform set_config('zeus.moln_preview_fn', '', true);
   if n > 0 then
-    perform zeus_moln_preview_avsluta_uppdrag(p_preview, 'misslyckad', 'Tidsgränsen passerades.');
+    perform zeus_moln_preview_avsluta_uppdrag(p_preview, 'misslyckad', v_orsak);
   end if;
   return n > 0;
 end $$;
@@ -207,12 +219,15 @@ begin
     end if;
     exit when jsonb_array_length(ut) >= p_antal;
     perform set_config('zeus.moln_preview_fn', '1', true);
-    update zeus_moln_preview set forsok = forsok + 1, lease_worker = p_worker, lease_run_id = p_run_id,
-           lease_until = now() + interval '10 minutes'
+    -- forsok ändras inte här; det räknas när ett utfall rapporteras. Överges leasen väntar
+    -- nästa försök längre för varje lease (högst 30 min efter leasens 10 min).
+    update zeus_moln_preview set leaser = least(leaser + 1, 1000), lease_worker = p_worker, lease_run_id = p_run_id,
+           lease_until = now() + interval '10 minutes',
+           nasta_forsok_at = now() + interval '10 minutes' + make_interval(mins => least(30, (2 ^ least(leaser, 5))::int))
      where id = r.id;
     perform set_config('zeus.moln_preview_fn', '', true);
     ut := ut || (select jsonb_build_array(jsonb_build_object('preview_id', v.id, 'task_id', v.task_id, 'url', v.url,
-                                                             'commit_sha', l.commit_sha, 'forsok', v.forsok))
+                                                             'commit_sha', l.commit_sha, 'forsok', v.forsok + 1))
                    from zeus_moln_preview v join zeus_moln_bygglagen l on l.id = v.lage_id where v.id = r.id);
   end loop;
   return ut;
@@ -228,6 +243,7 @@ declare
   t agent_tasks%rowtype;
   fel text;
   ny_status text;
+  ny_forsok int;
 begin
   perform zeus_moln_bygge_exekverare(p_worker);
   if p_ok is null or (p_bevis is not null and octet_length(p_bevis::text) > 4000) or length(coalesce(p_orsak, '')) > 500 then
@@ -263,10 +279,11 @@ begin
   else
     fel := coalesce(nullif(btrim(p_orsak), ''), 'försöket misslyckades utan orsak');
   end if;
+  ny_forsok := v.forsok + 1;  -- det här rapporterade utfallet
   if fel is null then
     -- Completed bara för ett uppdrag som fortfarande väntar på previewn (running utan exekverare).
     ny_status := case when t.status = 'running' and t.claimed_by is null then 'verifierad' else 'avbruten' end;
-  elsif v.forsok >= v.max_forsok or v.utgar_at <= now() then
+  elsif ny_forsok >= v.max_forsok or v.utgar_at <= now() then
     ny_status := 'misslyckad';
   else
     ny_status := 'vantar';
@@ -274,6 +291,7 @@ begin
   perform set_config('zeus.moln_preview_fn', '1', true);
   update zeus_moln_preview
      set status = ny_status,
+         forsok = ny_forsok,
          bevis = case when fel is null then p_bevis else bevis end,
          orsak = case when ny_status = 'avbruten'
                       then 'Uppdraget var ' || t.status || case when t.claimed_by is not null then ' hos en annan exekverare' else '' end
@@ -281,7 +299,7 @@ begin
                       else left(fel, 500) end,
          klar_at = case when ny_status = 'vantar' then null else now() end,
          nasta_forsok_at = case when ny_status = 'vantar'
-                                then now() + make_interval(mins => least(30, (2 ^ v.forsok)::int)) else nasta_forsok_at end,
+                                then now() + make_interval(mins => least(30, (2 ^ ny_forsok)::int)) else nasta_forsok_at end,
          lease_until = case when ny_status = 'vantar' then null else lease_until end
    where id = v.id;
   perform set_config('zeus.moln_preview_fn', '', true);
@@ -289,7 +307,7 @@ begin
     perform zeus_moln_preview_avsluta_uppdrag(v.id, ny_status, fel);
   else
     insert into agent_events (task_id, worker_id, event_type, data)
-    values (v.task_id, p_worker, 'moln_preview_forsok', jsonb_build_object('preview', v.id, 'forsok', v.forsok, 'orsak', left(fel, 300)));
+    values (v.task_id, p_worker, 'moln_preview_forsok', jsonb_build_object('preview', v.id, 'forsok', ny_forsok, 'orsak', left(fel, 300)));
   end if;
   return jsonb_build_object('status', ny_status, 'ny', true, 'orsak', fel);
 end $$;
@@ -352,7 +370,7 @@ declare
   ref1 text := 'zeus/p-selftest-135';
   url1 text := 'https://bokning-135.vercel.app/';
   v_ws uuid := (select id from zeus_workspaces where slug = 'zeus');
-  m0 text; m1 text; m2 text; m3 text; m4 text; m5 text; m6 text; m7 text;
+  m0 text; m1 text; m2 text; m3 text; m4 text; m5 text; m6 text; m7 text; m8 text; p2 uuid;
   ide uuid; v_sha text; v_projekt uuid; moln uuid; annan uuid;
   tt uuid[] := '{}'; x uuid; k int; svar jsonb; p1 uuid; n int;
   test1 jsonb; kv1 jsonb; bevis jsonb;
@@ -480,6 +498,14 @@ begin
       perform set_config('request.jwt.claims', '', true);
       perform set_config('zeus.moln_preview_fn', '1', true);
       update zeus_moln_preview set lease_until = now() - interval '1 second' where id = p1;
+      perform set_config('zeus.moln_preview_fn', '', true);
+      perform set_config('request.jwt.claims', agent_claims, true);
+      if m2 is null and jsonb_array_length(zeus_moln_preview_forsok(moln, 902)) <> 0 then
+        m2 := 'en övergiven lease togs igen utan väntetid';
+      end if;
+      perform set_config('request.jwt.claims', '', true);
+      perform set_config('zeus.moln_preview_fn', '1', true);
+      update zeus_moln_preview set nasta_forsok_at = now() where id = p1;
       perform set_config('zeus.moln_preview_fn', '', true);
       perform set_config('request.jwt.claims', agent_claims, true);
       begin
@@ -649,6 +675,69 @@ begin
     end if;
     perform set_config('request.jwt.claims', '', true);
 
+    -- 8. Övergivna leaser (Codex granskning): fler än max_forsok leaser utan utfall förbrukar inga försök,
+    --    previewn kan fortfarande verifieras, en rad med många leaser blockerar inte andra, och
+    --    tidsgränsen utan rapporterat försök anges som infrastrukturfel.
+    perform set_config('request.jwt.claims', agent_claims, true);
+    p2 := (zeus_moln_preview_registrera(tt[7], moln, 507, 1, url1) ->> 'id')::uuid;
+    perform set_config('request.jwt.claims', '', true);
+    perform set_config('zeus.moln_preview_fn', '1', true);
+    update zeus_moln_preview set nasta_forsok_at = now() + interval '1 hour' where id not in (p2) and status = 'vantar';
+    perform set_config('zeus.moln_preview_fn', '', true);
+    for k in 1..8 loop
+      perform set_config('zeus.moln_preview_fn', '1', true);
+      update zeus_moln_preview set nasta_forsok_at = now(), lease_until = now() - interval '1 second' where id = p2;
+      perform set_config('zeus.moln_preview_fn', '', true);
+      perform set_config('request.jwt.claims', agent_claims, true);
+      svar := zeus_moln_preview_forsok(moln, 940 + k);
+      perform set_config('request.jwt.claims', '', true);
+      if jsonb_array_length(svar) <> 1 or (svar -> 0 ->> 'forsok')::int <> 1 then
+        m8 := 'lease ' || k || ' gav fel svar: ' || svar::text;
+        exit;
+      end if;
+    end loop;
+    if m8 is null and (select (status, forsok, leaser) from zeus_moln_preview where id = p2)
+                      is distinct from ('vantar'::text, 0, 8) then
+      m8 := 'övergivna leaser förbrukade försök eller avslutade previewn: '
+            || (select row_to_json(v)::text from zeus_moln_preview v where id = p2);
+    end if;
+    if m8 is null then
+      -- En annan rad har nått lease-taket; ett nytt anrop fungerar ändå och lämnar ut den.
+      perform set_config('zeus.moln_preview_fn', '1', true);
+      update zeus_moln_preview set leaser = 1000, nasta_forsok_at = now(), lease_until = null,
+             utgar_at = now() + interval '1 hour'
+       where task_id = tt[2];
+      update zeus_moln_preview set nasta_forsok_at = now() - interval '1 minute', lease_until = now() - interval '1 second' where id = p2;
+      perform set_config('zeus.moln_preview_fn', '', true);
+      perform set_config('request.jwt.claims', agent_claims, true);
+      svar := zeus_moln_preview_forsok(moln, 950, 2);
+      perform set_config('request.jwt.claims', '', true);
+      if jsonb_array_length(svar) <> 2 or (select leaser from zeus_moln_preview where task_id = tt[2]) <> 1000 then
+        m8 := 'en rad vid lease-taket blockerade eller sprängde leaseanropet: ' || svar::text;
+      end if;
+    end if;
+    if m8 is null then
+      perform set_config('request.jwt.claims', agent_claims, true);
+      svar := zeus_moln_preview_resultat(p2, moln, 950, true, jsonb_build_object('http_status', 200, 'commit', c1, 'url', url1));
+      perform set_config('request.jwt.claims', '', true);
+      if svar ->> 'status' not in ('verifierad', 'avbruten') or (select forsok from zeus_moln_preview where id = p2) <> 1 then
+        m8 := 'previewn gick inte att verifiera efter övergivna leaser: ' || svar::text;
+      end if;
+    end if;
+    if m8 is null then
+      perform set_config('zeus.moln_preview_fn', '1', true);
+      update zeus_moln_preview set utgar_at = now() - interval '1 minute' where task_id = tt[2];
+      perform set_config('zeus.moln_preview_fn', '', true);
+      perform set_config('request.jwt.claims', agent_claims, true);
+      n := zeus_moln_preview_svep();
+      perform set_config('request.jwt.claims', '', true);
+      if (select orsak from zeus_moln_preview where task_id = tt[2]) not like '%infrastrukturfel%'
+         or (select error from agent_tasks where id = tt[2]) not like '%infrastrukturfel%' then
+        m8 := 'tidsgränsen utan rapporterat försök angavs inte som infrastrukturfel';
+      end if;
+    end if;
+    perform set_config('request.jwt.claims', '', true);
+
     raise exception 'zeus_selftest_rollback';
   exception when others then
     if sqlerrm <> 'zeus_selftest_rollback' then
@@ -671,6 +760,8 @@ begin
   ok := m5 is null; detalj := coalesce(m5, 'ok'); return next;
   test := 'avbrutet uppdrag blir aldrig completed; previewn sparas som avbruten';
   ok := m6 is null; detalj := coalesce(m6, 'ok'); return next;
+  test := 'övergivna leaser: inga försök förbrukas, ingen rad blockerar andra, infrastrukturfel anges';
+  ok := m8 is null; detalj := coalesce(m8, 'ok'); return next;
   test := 'vakten: inget direkt skrivet, inget raderat, adress och bevis skyddade; svepet kräver exekveraren';
   ok := m7 is null; detalj := coalesce(m7, 'ok'); return next;
 end $$;
