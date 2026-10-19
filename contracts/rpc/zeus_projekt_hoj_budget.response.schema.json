@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_projekt_hoj_budget.response.v1.json",
+  "title": "RPC zeus_projekt_hoj_budget(): svar",
+  "description": "Höjningen och projektets nya byggbudget.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "belopp_sek",
+    "budget_bygge_sek"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "belopp_sek": {
+      "type": "number"
+    },
+    "budget_bygge_sek": {
+      "type": "number"
+    }
+  }
+}

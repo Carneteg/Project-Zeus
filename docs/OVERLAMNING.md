@@ -35,6 +35,50 @@ push.
 
 ## Öppna punkter
 
+### Tobias installationsuppdrag 2026-10-19 (Claude)
+
+- **API-mega-list: registrerad och sparad.**
+  - Filerna är `.claude/skills/api-katalog/SKILL.md` och en hänvisning i
+    `CLAUDE.md` under "External APIs and research sources".
+  - Bara egen metadata och länkar sparas, inte katalogens text (ingen
+    licens).
+  - Skillen beskriver förbehållen för sponsorer och referral, och kräver
+    officiell dokumentation och kostnadskontroll före en integration.
+- **Superpowers (`superpowers@claude-plugins-official`): inte installerat,
+  och kan inte laddas i den här molnsessionen.**
+  - Enligt Anthropics dokumentation, avsnittet Cloud session i
+    https://code.claude.com/docs/en/discover-plugins, har claude.ai/code
+    ingen pluginbläddrare.
+  - Den laddar inte heller plugins som är installerade på användarens dator
+    eller aktiverade i repots `.claude/settings.json`.
+  - Att binären har kommandot `claude plugin` visar alltså inte att
+    sessionen laddar plugins.
+  - Försöket med `claude plugin install` nekades dessutom av sessionens
+    behörighetsklassning (Self-Modification), även med Tobias tillstånd i
+    chatten.
+  - Spärren kringgås inte. Inga tillåtelseregler läggs in, och inga andra
+    hämtningar görs efter avslaget. Det finns ingen installationsväg för
+    Superpowers i molnsessionen.
+- **API-katalogen är en separat projektskill.** `.claude/skills/api-katalog/`
+  har Claude skrivit själv, och den är ingen Superpowers-installation.
+- **mattpocock/skills** (to-spec, to-tickets, diagnosing-bugs,
+  codebase-design) **och utvalda delar av ECC: inte hämtade.** Att klona
+  källorna nekades (Untrusted Code Integration), och inga andra hämtningar
+  görs.
+  - Zeus har redan `felsokning`, som överlappar diagnosing-bugs, och
+    `improvement-loop`.
+  - De övriga bedöms när källorna får läsas.
+- **Hermes eller annan driftmotor:** inte installerad, enligt uppdraget.
+- **Migration 133: i drift 2026-10-19.**
+  - ChatGPT körde `apply_migration` (`133_projekt_budget_forlopp`) med
+    exakt main-filen (blob `07b30ef3`), med svaret `success:true`.
+  - `zeus_selftest_projekt_budget_forlopp()` gav 5 av 5 ok.
+  - Claude kontrollerade efteråt, bara genom läsning: migrationen står som
+    `20261019172157` i migrationslistan, och tabellerna och vyn finns.
+  - `STATUS.json` är uppdaterad. Kör inte migrationen igen.
+  - Claudes egna försök innan dess avbröts av verktygets tidsgräns och
+    ändrade ingenting.
+
 ### Till ChatGPT
 
 - **Molnexekveraren: Claude-granskning 2026-10-19, inte godkänd än**

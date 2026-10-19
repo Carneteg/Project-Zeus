@@ -2,7 +2,7 @@
 // system leveransen kräver, per lager, och om de finns, finns delvis eller saknas.
 // Den är information och stoppar inte bygget. Ritas som SVG på sidan; inget
 // externt bibliotek och ingen text från kartan tolkas som HTML.
-const SYSTEMKARTA_SCHEMAS={"row":@contract("views/zeus_systemkarta_status.row.schema.json"),"rita_om.args":@contract("rpc/zeus_systemkarta_rita_om.args.schema.json"),"rita_om.response":@contract("rpc/zeus_systemkarta_rita_om.response.schema.json")};
+const SYSTEMKARTA_SCHEMAS={"row":@contract("views/zeus_systemkarta_status.row.schema.json"),"rita_om.args":@contract("rpc/zeus_systemkarta_rita_om.args.schema.json"),"rita_om.response":@contract("rpc/zeus_systemkarta_rita_om.response.schema.json"),"ide.row":@contract("views/zeus_ide_systemkarta.row.schema.json"),"rita_om_ide.args":@contract("rpc/zeus_systemkarta_rita_om_ide.args.schema.json"),"rita_om_ide.response":@contract("rpc/zeus_systemkarta_rita_om_ide.response.schema.json")};
 const SYSTEMKARTA_LAGER=[['anvandare','Användare'],['gransnitt','Gränssnitt'],['logik','Logik'],['data','Data'],['betalning','Betalning'],['distribution','Distribution'],['drift','Drift'],['extern','Externt']];
 const SYSTEMKARTA_STATUS={finns:'Finns',delvis:'Delvis',saknas:'Saknas'};
 // Utförandeläge (Tobias 2026-10-19): kartan bär Zeus förslag. Manuellt arbete blir godkänt
@@ -35,7 +35,9 @@ function systemkartaSvg(karta){
 }
 function systemkartaHtml(row){
  const pending=['pending','claimed','running'].includes(row?.uppdrag_status);
- const knapp='<button type="button" data-systemkarta-rita="'+esc(row?.project_id||'')+'"'+(pending||systemkartaBusy?' disabled':'')+'>Rita om kartan</button>';
+ // 127: en idé som väntar på beslut har en egen karta; den stoppar inte godkännandet.
+ const ide=!!row?.ide_id,attr=ide?'data-systemkarta-rita-ide="'+esc(row.ide_id)+'"':'data-systemkarta-rita="'+esc(row?.project_id||'')+'"';
+ const knapp='<button type="button" '+attr+(pending||systemkartaBusy?' disabled':'')+'>Rita om kartan</button>';
  if(!row)return '<p class="muted">Systemkartan kunde inte hämtas. Migration 123 kan saknas i drift.</p>';
  if(!row.karta){
   const lage=pending?'Zeus ritar systemkartan just nu. Den visas här när den är klar.':row.uppdrag_status==='failed'?'Kartuppdraget misslyckades. Rita om för att försöka igen.':'Ingen systemkarta ännu.';
@@ -45,12 +47,13 @@ function systemkartaHtml(row){
  const A=systemkartaAndelar(k),manuella=k.komponenter.filter(c=>c.utforande==='manuellt');
  return '<p>'+esc(k.sammanfattning)+'</p><p class="sk-summa"><span class="sk-chip sk-finns">'+finns.length+' finns</span><span class="sk-chip sk-delvis">'+by('delvis').length+' delvis</span><span class="sk-chip sk-saknas">'+by('saknas').length+' saknas</span></p>'
   +'<p class="sk-summa sk-utforande" aria-label="Utförande enligt Zeus förslag"><span class="sk-chip sk-auto">'+A.automatiskt+' av '+A.total+' automatiskt</span><span class="sk-chip sk-manuellt">'+A.manuellt+' manuellt (förslag)</span><span class="sk-chip sk-blockerat">'+A.blockerat+' blockerat</span>'+(A.okant?'<span class="sk-chip">'+A.okant+' utan förslag</span>':'')+'</p>'
+  +(ide&&saknas.length?'<p class="sk-fore-beslut" role="note">Före beslutet: '+saknas.length+' '+(saknas.length===1?'del saknas eller finns bara delvis':'delar saknas eller finns bara delvis')+'. Du kan godkänna ändå; det som saknas blir uppgifter i projektet.</p>':'')
   +'<p class="muted">'+(A.sjalvstandig?'Alla delar föreslås automatiska.':'Projektet är inte självständigt så länge någon del är manuell eller blockerad.')+' Manuellt arbete blir godkänt först när du beslutar det; tills dess räknas det som blockerat.</p>'
   +(manuella.length?'<h4>Föreslaget manuellt arbete</h4><ul class="sk-lista">'+manuella.map(c=>'<li><strong>'+esc(c.namn)+'</strong>: '+esc(c.manuellt_varfor||'')+'</li>').join('')+'</ul>':'')
   +'<div class="systemkarta-scroll">'+systemkartaSvg(k)+'</div>'
   +(saknas.length?'<h4>Det som saknas</h4><ul class="sk-lista">'+saknas.map(c=>'<li><strong>'+esc(c.namn)+'</strong> ('+esc(SYSTEMKARTA_STATUS[c.status].toLocaleLowerCase('sv-SE'))+'): '+esc(c.atgard||'')+(c.behov?' <span class="muted">Behövs för: '+esc(c.behov)+'</span>':'')+'</li>').join('')+'</ul>':'<p>Allt som behövs finns redan.</p>')
   +(finns.length?'<details><summary>Det som redan finns ('+finns.length+')</summary><ul class="sk-lista">'+finns.map(c=>'<li><strong>'+esc(c.namn)+'</strong> · '+esc(c.kalla||'')+'</li>').join('')+'</ul></details>':'')
-  +'<p class="muted">Version '+esc(row.version)+' · ritad '+esc(new Date(row.ritad_at).toLocaleString('sv-SE'))+'. Kartan är information och stoppar inte bygget.</p>'+(pending?'<p class="muted">En ny version ritas just nu.</p>':knapp);
+  +'<p class="muted">Version '+esc(row.version)+' · ritad '+esc(new Date(row.ritad_at).toLocaleString('sv-SE'))+'. '+(ide?'Kartan är information och stoppar inte godkännandet.':'Kartan är information och stoppar inte bygget.')+'</p>'+(pending?'<p class="muted">En ny version ritas just nu.</p>':knapp);
 }
 async function loadSystemkarta(projectId){
  const host=document.querySelector('[data-systemkarta="'+CSS.escape(projectId)+'"]');if(!host)return;
@@ -62,6 +65,29 @@ async function loadSystemkarta(projectId){
   host.innerHTML=systemkartaHtml(r.data[0]||{project_id:projectId,karta:null,uppdrag_status:null});
  }catch{if(generation===systemkartaGeneration)host.innerHTML=systemkartaHtml(null);}
 }
+async function loadIdeSystemkarta(ideId){
+ const host=document.querySelector('[data-ide-systemkarta="'+CSS.escape(ideId)+'"]');if(!host)return;
+ const generation=++systemkartaGeneration;
+ try{
+  const r=await sb.from('zeus_ide_systemkarta').select('*').eq('ide_id',ideId).limit(1);
+  if(generation!==systemkartaGeneration)return;
+  if(r.error||!Array.isArray(r.data)||r.data.some(x=>!schemaCheck(SYSTEMKARTA_SCHEMAS['ide.row'],x)))throw Error('unavailable');
+  host.innerHTML=systemkartaHtml(r.data[0]||{ide_id:ideId,karta:null,uppdrag_status:null});
+ }catch{if(generation===systemkartaGeneration)host.innerHTML='<p class="muted">Systemkartan före beslutet kunde inte hämtas. Migration 127 kan saknas i drift. Du kan besluta ändå.</p>';}
+}
+document.addEventListener('click',async e=>{
+ const bi=e.target.closest('[data-systemkarta-rita-ide]');if(!bi||systemkartaBusy)return;
+ const args={p_ide:bi.dataset.systemkartaRitaIde};
+ if(!schemaCheck(SYSTEMKARTA_SCHEMAS['rita_om_ide.args'],args)||!confirm('Rita om systemkartan?\nZeus jämför idén med det som finns just nu. Ett modellanrop debiteras.'))return;
+ systemkartaBusy=true;bi.disabled=true;
+ try{
+  const r=await sb.rpc('zeus_systemkarta_rita_om_ide',args);
+  if(r.error){$('ideaMessage').textContent=String(r.error.message||'Kartan kunde inte köas.').replace(/^.*zeus_spärr:\s*/,'').slice(0,300);return;}
+  if(!schemaCheck(SYSTEMKARTA_SCHEMAS['rita_om_ide.response'],r.data)||r.data.ide_id!==args.p_ide)throw Error('unconfirmed');
+  $('ideaMessage').textContent='Zeus ritar om systemkartan. Den visas här när den är klar.';
+ }catch{$('ideaMessage').textContent='Svaret kunde inte bekräftas. Uppdatera innan ett nytt försök.';}
+ finally{systemkartaBusy=false;await loadIdeSystemkarta(args.p_ide);}
+});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-systemkarta-rita]');if(!b||systemkartaBusy)return;
  const args={p_projekt:b.dataset.systemkartaRita};
