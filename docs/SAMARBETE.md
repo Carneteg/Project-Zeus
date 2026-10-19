@@ -246,6 +246,27 @@ Codex beställde rättelsen. PR:en är separat, från main `b219dad`, och ändra
 - Säkerhetsrapporten visar 66 inloggat anropbara SECURITY DEFINER-funktioner, mot 69. De fyra INFO-fynden om RLS utan policy och det avstängda skyddet mot läckta lösenord kvarstår som förut.
 - BO-01 och BO-02 är fortfarande inte verifierade i drift, eftersom ett riktigt projekt och ett riktigt ägarbeslut saknas. #44 är fortsatt blockerad.
 
+### 2026-10-19, Claude — 130: workern kopplar och verifierar automatiska leveranssteg (inte i drift)
+
+Ägaren sa "gör det" till BO-01:s nästa steg. Codex granskade den första versionen och hittade blockerande risker. Den gamla funktionen `zeus_leveranssteg_uppdrag_klart` satte status direkt och gick förbi `verifiera`, så den har tagits bort.
+- **En enda verifieringsväg:**
+  - `zeus_leveranssteg_verifiera_vantande(task)` är bara för service_role. Den låter varje slutfört, kopplat automatiskt steg i aktuell period gå genom `zeus_leveranssteg_verifiera`.
+  - `verifiera` har fått två spärrar för automatiska steg som gäller ägaren och workern lika. Föregångarna ska vara klara, och kopplingens lägesversion ska vara ägarens aktuella.
+- **Kopplingen:** `koppla_uppdrag` sparar `lage_version`. En koppling från ett äldre beslut får ersättas av ett nytt uppdrag, men samma uppdrag får inte kopplas om.
+- **Återförsök:** `zeus_leveranssteg_verifieringar` sparar antal försök, senaste fel och nästa försök (1, 2, 4 … högst 60 minuter).
+  - Workern anropar direkt efter `completed` och sedan var femte minut före varje hämtning av ett nytt uppdrag. Ett fel i workern förlorar därför ingenting.
+  - Ett nytt fel loggas en gång i `agent_events`.
+- **Självtest 7/7:**
+  - koppling bara till automatiska steg;
+  - inget blir klart utan verifiering;
+  - en väntande föregångare ger ett sparat återförsök, och steget blir klart när föregångaren är klar;
+  - verifieringen sker en gång och avblockerar `vantar_pa_steg`;
+  - ett läge som ändrats till manuellt och en ny period verifieras inte med det gamla uppdraget;
+  - ett inaktuellt ägarbeslut nekas för både workern och ägaren;
+  - rättigheterna.
+- **Mutationsprov:** se PR #51.
+- **Övriga tester:** alla självtester är gröna, bland annat 124 8/8 och 125 6/6.
+- `STATUS.json` listar 130 under `ej_i_drift`. Ingen produktionsinstallation har gjorts.
 ### 2026-10-19, Claude — PR C: cachetokens (129), stabil promptbörjan och regelklassning (inte i drift)
 
 Tobias sa "kör PR C" (växelplanen del 3a–3c). Arbetet ligger på en egen gren från main `e1bc32a`.
@@ -271,6 +292,37 @@ Tobias sa "kör PR C" (växelplanen del 3a–3c). Arbetet ligger på en egen gre
 
 ### 2026-10-19, Claude — BO-ZEUS-02 punkt 4: tak per idé och rond (128, inte i drift)
 
+### 2026-10-19, Claude — 132: The boards ÄNDRA startar nästa idérond automatiskt (inte i drift)
+
+Tobias svarade "Ja, automatiskt".
+- **Workern:** när ett Board-uppdrag för en idé är slutfört anropar workern `zeus_ide_auto_rond(task)`, som bara service_role får köra.
+  - Är The boards senaste utlåtande ÄNDRA och finns ronder kvar under `ide.max_ronder` startar nästa rond.
+  - Utlåtandet följer med som tillägg till frågan, och ronden loggas som `ide_auto_rond`.
+  - KÖR, VÄNTA, STOPPA, oklart och idéer vid taket stannar hos ägaren som förut.
+- **Varför inte en trigger:** det installerade självtestet 074 slutför Board-uppdrag direkt i SQL och väntar sig att idén stannar hos ägaren.
+- **Tester:**
+  - självtestet `zeus_selftest_ide_auto_rond` ger 4/4;
+  - `zeus_selftest_ideer` ger fortfarande 6/6;
+  - alla självtester och Python är gröna.
+- `STATUS.json` listar 132 under `ej_i_drift`.
+### 2026-10-19, Claude — QA-granskningen, åtgärd 1: projektuppdrag väntar med synlig orsak, felorsak i felkön (131, inte i drift)
+
+Tobias bad om en kvalitetsgenomgång. Fynden finns i PR-beskrivningen. Åtgärd 1 av 4:
+- **P0 #1, ZEUS_PRODUKTER_REPO saknas.** Workern rapporterar förmågan `projekt` bara när zeus-produkter är utcheckat.
+  - `claim_next_task_ws` lämnar inte ut ett projektuppdrag till en worker utan förmågan. Allt annat är som i 121, och funktionsdefinitionen i drift är identisk med 121 (md5 jämförd).
+  - Uppdraget väntar i kön i stället för att misslyckas.
+  - Vyn `zeus_uppdrag_blockerade` visar väntande uppdrag som ingen aktiv worker kan ta, med orsak i klartext, under "Kräver åtgärd" på översikten.
+- **P0 #2, tom felorsak.** När en körning misslyckas skriver workern en läsbar orsak i `error`, som felkön visar:
+  - text i stället för verktygsanrop, med början av svaret;
+  - inget svar;
+  - stegtaket;
+  - verifieringen.
+- **P2 #10:** `test-ideas`, `test-outreach` och `test-statusbild` körs nu i CI.
+- **Tester:**
+  - självtestet `zeus_selftest_uppdrag_projektformaga` ger 3/3, och två mutationer fångas;
+  - alla 57 självtester är gröna, bland annat `vyrattigheter` 2/2, som fångade ett första utkast där vyn anropade en intern funktion;
+  - Python är grönt, och alla klienttester är gröna.
+- `STATUS.json` listar 131 under `ej_i_drift`. Inget är installerat.
 Tobias beslut: "tak 25", och "men jag vill ha möjligheten att kunna öka budgeten". Arbetet ligger på en egen gren från main `e1bc32a`.
 - **Inställningen** `rad.tak_per_ide_sek` är 25 kr, mellan 0 och 500. Den ligger under Inställningar → Projekt, i registret som byggd.
 - **`zeus_ide_tak`:** ägarens eget tak per idé, med motivering. Tabellen tar bara nya rader, och den senaste gäller. `zeus_ide_satt_tak` kräver `is_admin()`.
@@ -346,6 +398,27 @@ Tobias ville kunna:
   - klienttestet `test-projektforlopp.cjs` ingår i CI;
   - Python och webbläsarresorna är gröna.
 - **Kvar, egen PR:** byggen i molnet utan PC, eftersom molnexekveraren saknar förmågorna `bygge` och `projekt`.
+### 2026-10-19, Claude — QA-granskningen, åtgärd 2: verktygsbundna uppdrag går till en klass som anropar verktyg
+
+- **P1 #5:** styrelsens och domarens utlåtanden går till klassen `granska`, som i databasen beskrivs som "Granskning och domare" och har Sonnet först.
+  - Systemkartan och idén från en uppladdad fil går till `skriva`, som också har Sonnet först.
+  - Tidigare gick allt detta till `research`, där Gemini Flash kommer först.
+  - En uttrycklig `[KLASS:...]` i målet gäller fortfarande.
+- **Underlaget från drift för 7 dagar:**
+  - alla 9 misslyckade uppdrag kördes bara på Gemini;
+  - alla 10 som kördes på Sonnet blev klara;
+  - per anrop kostar Sonnet cirka 0,26 kr och Flash cirka 0,16 kr.
+- **Rådets skill-uppdrag och övriga textuppdrag** är oförändrade.
+- **Routningen i databasen** (ägarens inställning) är orörd.
+  - P1 #4, det döda ledet `gemini_aistudio`, är ett ägarval i Kommandobryggan och föreslås i PR:en.
+- Ingen migration. Python är grönt.
+### 2026-10-19, Claude — QA-granskningen, åtgärd 3: ett textsvar styrs tillbaka till ett verktygsanrop
+
+- **P0 #2–#3:** när modellen svarar med text men inte anropar något verktyg slutar körningen inte längre direkt.
+  - Texten sparas i historiken som `text_svar`, och modellen får veta att inget har sparats. Den uppmanas att anropa sparverktyget eller `finish_task`.
+  - Det görs högst `TEXT_REPLY_RETRIES` = 2 gånger. Sedan stoppas körningen som förut, med den senaste texten som sammanfattning.
+- **Bakgrunden:** systemkarta-uppdraget 2026-10-19 skrev hela kartan som text och gick till felkön utan att något sparades.
+- **Tester:** `tests/test_granskning.py` prövar att verktygsanropet körs efter påminnelsen, att texten finns kvar, att antalet försök är begränsat och att den tomma svarsvägen fungerar som förut. Python är grönt.
 ### 2026-10-19, Claude — molnbygge: byggen och projekt utan PC:n (kod klar, flödet väntar på ägaren)
 
 Tobias: "kör molnbygget nu ovanpå #35", och därefter "merga först och sedan 35". #34 är mergad (841b52a). #35 är uppdaterad mot main och väntar på sina obligatoriska kontroller.
