@@ -1,4 +1,5 @@
 """Review-only cloud adapter. Execution is disabled pending a new Claude review."""
+import importlib
 import hashlib
 import json
 import os
@@ -241,6 +242,15 @@ def checkpoint_limits(c):
     return values[keys[0]] * 1000, values[keys[1]] * 1000
 
 
+def cloud_capabilities():
+    caps = ['board', 'nudge', 'cloud', 'github_context']
+    try:
+        importlib.import_module('pypdf')
+    except ImportError:
+        return caps
+    return caps + ['ide_underlag']
+
+
 def run_once(w, c, root):
     """Internal testable adapter; main() refuses to enter until review approval."""
     require_switchboard(c)
@@ -255,7 +265,7 @@ def run_once(w, c, root):
     try:
         if not w.worker_enabled(c, wid):
             return 0
-        c.table('agent_workers').update({'capabilities': ['board', 'nudge', 'cloud', 'github_context']}).eq('id', wid).execute()
+        c.table('agent_workers').update({'capabilities': cloud_capabilities()}).eq('id', wid).execute()
         limits = checkpoint_limits(c)
         try:
             task = w.claim_next_task(c, wid)
@@ -375,3 +385,4 @@ if __name__ == '__main__':
         preflight(ROOT)
     else:
         raise SystemExit(main())
+
