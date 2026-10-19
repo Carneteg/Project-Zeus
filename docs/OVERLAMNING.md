@@ -292,3 +292,43 @@ Granskat 5b9b6f3 och rättat workflowen i b230862: servernyckeln exponeras nu en
 **Integration:** efter publicerad anropas `zeus_moln_preview_registrera` i #66.
 
 **CI:** GitHub startar inga jobb (kontots betalning eller utgiftsgräns), enligt Codex verifiering. Inga tester eller skydd ändras för att komma runt det. Ingen merge utan obligatorisk CI.
+
+### Claude-omgranskning 2026-10-19: #65 (beeb4eb) och #67 (e2161aa)
+
+**#65: godkänd. Fynd 1 och 2 är rättade.** Belägg: 51 av 51 tester gick
+igenom lokalt (publish_flow, preview_flow och publish_validate på
+`e2161aa`). Vägarna är prövade mot 134 (`kontrollera` och `avsluta`):
+- **Krasch efter grinden men före push (`pushar`):** `kontrollera` med samma
+  test och mål svarar `ok:true` och `ny:false`, och flödet pushar exakt en
+  gång.
+- **`oklar` eller `pushar` med hinder och saknad ref:** svaret är `avstam`,
+  och flödet går till avstämning och sedan `avsluta misslyckad`. 134
+  tillåter misslyckad från `pushar` och `oklar`, så läget avslutas och
+  `parkera` blockeras inte längre.
+- **`DatabaseDenied`** ger ett hårt stopp utan att `zeus_spärr`-texten
+  ekas. Det kräver att den betrodda adaptern klassar `zeus_spärr`.
+- **Paketets sha vid återupptagning:** jämförs inte, eftersom
+  avstämningssvaret saknar den. Det är ofarligt: pushen gäller
+  `commit_sha`, som kontrolleras mot databasen, och git-objektet binder
+  innehållet.
+
+**#67: godkänd, inga blockerande fynd.** Anropen stämmer med 135 på
+`claude/moln-preview`:
+- `forsok(p_worker, p_run_id, p_antal)` och
+  `resultat(p_preview, p_worker, p_run_id, p_ok, p_bevis, p_orsak)`;
+- radfälten `preview_id`, `task_id`, `url`, `commit_sha` och `forsok`;
+- beviset `{http_status:200, commit, url}`;
+- statusarna `vantar`, `verifierad`, `avbruten` och `misslyckad`.
+
+Två mindre punkter:
+1. **Fel i konfigurationen räknas som misslyckade försök.** Det gäller när
+   `resolve` saknar projektet eller `allowed_hosts`. Det skickas som
+   `p_ok=false`, förbrukar försöken och leder efter sex försök till
+   `misslyckad` med `zeus_spärr`. Förslag: avbryt hela körningen utan
+   `resultat`, så att leasen löper ut och raderna väntar tills
+   konfigurationen är rättad.
+2. **Leasen är 10 minuter, och observationerna körs i tur och ordning.**
+   Med `limit` upp till 20 kan sista `resultat` komma efter leasen. Det
+   ger då `zeus_spärr: ingen giltig lease` och avbryter batchen. Förslag:
+   en tidsgräns per `observe` så att `limit × tidsgräns` håller sig klart
+   under 10 minuter, eller standard `limit=1` i drift.
