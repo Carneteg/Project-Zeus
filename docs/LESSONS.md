@@ -226,3 +226,6 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 
 
 - 2026-10-19, Codex: En publiceringscontroller ska föra vidare samma frysta paket som validerades. Nät-/RPC-exceptions kan bära hemligheter och ska ersättas av fasta felmeddelanden. Oklart push- eller kvittoutfall kräver fjärravstämning och idempotent DB-kvitto, inte blind ompush eller gissat misslyckande. Pushkvitto är inte verifierad preview eller completed. Bevisa detta med riktiga Git-bundles och simulerade transportfel före live-adaptrar.
+
+
+- 2026-10-19, Codex: Pending är inte ett fullständigt återhämtningsflöde. En avstämd saknad ref efter pushar måste kunna nå en ny DB-grind; oklar måste kunna nå slutstatus och frigöra det aktiva indexet. Transportosäkerhet ska däremot aldrig förväxlas med bekräftat saknad ref. Klassificera SQL-spärr separat från transportfel i betrodd adapter.

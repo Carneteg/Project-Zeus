@@ -37,3 +37,8 @@ En förlorad kvitto-ACK hanteras genom hamta + remote-kontroll + databasens idem
 ## Prov
 
 20 nya controllertester använder riktiga lokala Git-bundles och fake-RPC/remote. De prövar ordning, fel sha, röda tester, nekad grind, fel ref, okänt pushutfall, återkallat mandat mellan försök, idempotens, förlorad kvitto-ACK, artefaktbyte efter validering och att completed aldrig skrivs. Tillsammans med #61:s 20 validatorprov ger de 40/40 lokalt. Det är inte ett prov av riktiga nätadaptrar eller hela repots testsvit.
+
+
+## Rättat efter granskning 2026-10-19
+
+En återstart med pushar och bekräftat saknad ref får validera paketet på nytt och göra högst en push efter förnyad DB-grind. Oklar eller återkallad grind med två bekräftat saknade ref-läsningar avslutas misslyckad, så det aktiva indexet inte låser nästa bygge för gott. Ett okänt lässvar är fortfarande pending. Betrodd RPC-adapter ska klassificera SQL-spärrar som DatabaseDenied; controller höjer då ett fast PublicationRejected i stället för att köra om ett permanent stopp. 23 controllerprov + 20 validatorprov är gröna lokalt. Previewklienten för 135 levereras separat.

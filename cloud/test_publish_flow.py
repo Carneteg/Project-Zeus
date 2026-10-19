@@ -3,7 +3,7 @@ import hashlib
 from pathlib import Path
 import unittest
 
-from cloud.publish_flow import publish, PublicationPending
+from cloud.publish_flow import publish, PublicationPending, DatabaseDenied
 from cloud.publish_validate import PublicationRejected
 from cloud import test_publish_validate as fixtures
 
@@ -136,7 +136,7 @@ class FlowTests(unittest.TestCase):
         self.prepare()
         self.push_effect = lambda: 'unknown'
         self.gates = [dict(self.gate), {'ok': False, 'avstam': True, 'steg': 'pushar'}]
-        with self.assertRaises(PublicationPending):
+        with self.assertRaises(PublicationRejected):
             self.run_flow()
         self.assertEqual(len(self.pushes), 1)
 
@@ -149,12 +149,40 @@ class FlowTests(unittest.TestCase):
         self.assertFalse(self.pushes)
         self.assertFalse(any(e[0].endswith('_kontrollera') for e in self.events))
 
-    def test_resume_missing_ref_remains_pending(self):
+    def test_expired_resume_missing_ref_reaches_terminal_failure(self):
         self.prepare()
         self.acquired = {'ok': False, 'steg': 'oklar', 'avstam': True,
                          'commit_sha': self.trusted['commit_sha'], 'mal_ref': 'zeus/p-demo-123'}
+        self.gate = {'ok': False, 'steg': 'oklar', 'avstam': True}
+        with self.assertRaises(PublicationRejected):
+            self.run_flow()
+        self.assertFalse(self.pushes)
+        self.assertEqual(self.events[-1][1]['p_utfall'], 'misslyckad')
+
+    def test_crash_after_gate_before_push_recovers_with_one_push(self):
+        self.prepare()
+        self.acquired = {'ok': False, 'steg': 'pushar', 'avstam': True,
+                         'commit_sha': self.trusted['commit_sha'], 'mal_ref': 'zeus/p-demo-123'}
+        self.gate['ny'] = False
+        self.assertEqual(self.run_flow()['steg'], 'publicerad')
+        self.assertEqual(len(self.pushes), 1)
+
+    def test_resumed_push_has_only_one_attempt_before_next_reconciliation(self):
+        self.prepare()
+        self.acquired = {'ok': False, 'steg': 'pushar', 'avstam': True,
+                         'commit_sha': self.trusted['commit_sha'], 'mal_ref': 'zeus/p-demo-123'}
+        self.gate['ny'] = False
+        self.push_effect = lambda: 'unknown'
         with self.assertRaises(PublicationPending):
             self.run_flow()
+        self.assertEqual(len(self.pushes), 1)
+
+    def test_database_denial_is_hard_stop_without_echo(self):
+        self.prepare()
+        self.gates = [DatabaseDenied('zeus_spärr: synthetic-private-value')]
+        with self.assertRaises(PublicationRejected) as error:
+            self.run_flow()
+        self.assertNotIn('synthetic-private-value', str(error.exception))
         self.assertFalse(self.pushes)
 
     def test_existing_different_commit_is_never_overwritten(self):

@@ -642,3 +642,8 @@ Codex underkände förslaget för molnflödet, och Claude instämmer. Genererad 
 Byggt cloud/publish_flow.py och 20 nya tester ovanpå #61. Controller binder DB-identitet, fryser bundlen, validerar, tar sista grinden före push och avstämmer fjärrref före kvitto. Oklara svar behåller pending; högst ett nytt pushförsök efter förnyad grind. Separat remote-commit stoppar överskrivning. Publicerad innebär inte completed eller verifierad preview. 40/40 lokala tester (20 nya + 20 från validatorn), med riktiga bundles och fake-transporter. Transportadaptrar/workflow/previewgrind återstår, så inget är i drift eller aktiverat. Kontrakt och begränsningar: docs/cloud/PUBLICERINGSFLODE.md.
 
 - CI-kontroll efter push: GitHub run 39287321430 visar att jobb inte startas på grund av misslyckad kontobetalning eller kontots utgiftsgräns. Runner-id är 0 och inga teststeg har körts för de röda jobben. Detta är inte ett verifierat kodtestfel. Ingen betalningsinställning, testgrind eller mergepolicy ändrades; obligatorisk CI blockerar merge tills kontot kan köra tester igen.
+
+
+### 2026-10-19, Codex — #65 granskningsfynd rättade
+
+Återstart före push och avslut av oklar/saknad ref är rättade; SQL-spärrar får egen DatabaseDenied. 43 lokala tester gröna. Se PUBLICERINGSFLODE.md och OVERLAMNING. Actions-budgeten är höjd av Tobias; CI kör igen. Ingen aktivering.

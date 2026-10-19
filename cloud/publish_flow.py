@@ -23,6 +23,10 @@ class PublicationPending(RuntimeError):
     """Unknown external outcome; preserve durable state for reconciliation."""
 
 
+class DatabaseDenied(RuntimeError):
+    """Trusted RPC adapter classified a zeus_spärr, not a transport failure."""
+
+
 def _snapshot(source, destination, expected):
     flags = os.O_RDONLY | os.O_NONBLOCK | getattr(os, 'O_NOFOLLOW', 0)
     try:
@@ -69,6 +73,8 @@ def publish(repo, bundle, manifest, test_result, trusted, *, worker_id, rpc, rem
         try:
             data = rpc('zeus_moln_bygge_' + suffix, {**common, **extra})
             return _json(data, 32000)
+        except DatabaseDenied:
+            raise PublicationRejected('Database safety gate rejected publication') from None
         except Exception:
             raise PublicationPending('Database response unavailable; reconcile on retry') from None
 
@@ -114,17 +120,22 @@ def publish(repo, bundle, manifest, test_result, trusted, *, worker_id, rpc, rem
         if result:
             return result
         raise PublicationPending('Recorded publication not confirmed on remote')
-    if acquired.get('avstam') is True:
+    resuming = acquired.get('avstam') is True
+    if resuming:
         check_identity(acquired)
+        if acquired.get('steg') not in ('pushar', 'oklar'):
+            raise PublicationPending('Invalid reconciliation state; no push')
         result = reconcile()
         if result:
             return result
-        raise PublicationPending('Previous push not confirmed; retain reconciliation state')
-    if acquired.get('ok') is not True or acquired.get('steg') != 'publicerar':
+        # Crash after the gate but before push: the DB can authorize one retry.
+        # An expired/blocked push instead reaches a durable failure below.
+    elif acquired.get('ok') is not True or acquired.get('steg') != 'publicerar':
         raise PublicationRejected('Database did not grant publication acquisition')
-    for key in ('commit_sha', 'bas_sha', 'paket_sha256'):
-        if acquired.get(key) != trusted[key]:
-            raise PublicationPending('Database artifact identity mismatch; no push')
+    if not resuming:
+        for key in ('commit_sha', 'bas_sha', 'paket_sha256'):
+            if acquired.get(key) != trusted[key]:
+                raise PublicationPending('Database artifact identity mismatch; no push')
 
     with tempfile.TemporaryDirectory(prefix='zeus-publisher-') as tmp:
         snapshot = Path(tmp) / 'validated.bundle'
@@ -142,13 +153,13 @@ def publish(repo, bundle, manifest, test_result, trusted, *, worker_id, rpc, rem
         existing = head()
         if existing is not None and existing != commit:
             return finish('misslyckad', 'Preview ref contains a different commit; no overwrite')
-        for attempt in range(2):
+        for attempt in range(1 if resuming else 2):
             gate = call('kontrollera', p_test=result_data, p_mal_ref=ref)
             if gate.get('avstam') is True:
                 result = reconcile()
                 if result:
                     return result
-                raise PublicationPending('Database requires reconciliation; no new push')
+                return finish('misslyckad', 'Reconciled: expected preview ref absent; no new push')
             if gate.get('ok') is not True or gate.get('steg') != 'pushar':
                 raise PublicationRejected('Final database gate denied publication')
             check_identity(gate)
