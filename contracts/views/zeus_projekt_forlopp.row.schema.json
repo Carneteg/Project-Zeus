@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_projekt_forlopp.row.v2.json",
+  "title": "Vy zeus_projekt_forlopp: förlopp, estimat och vad ägaren behöver göra per projekt (133)",
+  "description": "Bara ägaren. Byggen, kostnad per bygge, systemkartans komponenter (utom de ägaren lagt utanför scope), uppskattat antal uppdrag kvar, trolig totalkostnad och kraver_atgard när budgeten inte räcker eller kostnadstaket stoppade ett bygge. Estimatet är en uppskattning.",
+  "type": "object",
+  "required": [
+    "project_id",
+    "projekt",
+    "budget_bygge_sek",
+    "uppdrag_kvar_uppskattning",
+    "trolig_total_sek"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string"
+    },
+    "projekt": {
+      "type": "string"
+    },
+    "bygg_status": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "budget_bygge_sek": {
+      "type": "number"
+    },
+    "hojningar_sek": {
+      "type": "number"
+    },
+    "forbrukat_bygge_sek": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "bygg_uppdrag": {
+      "type": "integer"
+    },
+    "bygg_klara": {
+      "type": "integer"
+    },
+    "bygg_misslyckade": {
+      "type": "integer"
+    },
+    "pagaende": {
+      "type": "integer"
+    },
+    "snitt_per_bygg_sek": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "senast": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "karta_ritad_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "komponenter_finns": {
+      "type": "integer"
+    },
+    "komponenter_delvis": {
+      "type": "integer"
+    },
+    "komponenter_saknas": {
+      "type": "integer"
+    },
+    "kvar": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "uppdrag_tak_sek": {
+      "type": "number"
+    },
+    "utanfor_scope": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "scope_instruktion": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "senaste_fel": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "stoppad_av_kostnad": {
+      "type": "boolean"
+    },
+    "uppdrag_kvar_uppskattning": {
+      "type": "integer"
+    },
+    "kostnad_per_uppdrag_uppskattning": {
+      "type": "number"
+    },
+    "budget_kvar_sek": {
+      "type": "number"
+    },
+    "trolig_total_sek": {
+      "type": "number"
+    },
+    "kraver_atgard": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

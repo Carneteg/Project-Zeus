@@ -597,6 +597,36 @@ Codex beställde rättelsen. PR:en är separat, från main `b219dad`, och ändra
 - BO-01 och BO-02 är fortfarande inte verifierade i drift, eftersom ett riktigt projekt och ett riktigt ägarbeslut saknas. #44 är fortsatt blockerad.
 
 
+### 2026-10-19, Claude — 133: budgethöjning, scope, förlopp, estimat och förhandsvisning per projekt (inte i drift)
+
+Tobias ville kunna:
+- höja budgeten och se en trolig budgetestimering;
+- följa vad som byggts och vad som är kvar;
+- se gränssnittet;
+- aldrig få ett bygge stoppat utan information, utan kunna höja budgeten eller minska scope.
+
+**Ändringar:**
+- **Budgethöjning:** `zeus_projekt_budgethojningar` (bara ny rad) och `zeus_projekt_hoj_budget` (bara ägaren, 1–5000 kr åt gången).
+  - Mandatet ändras aldrig. En höjning är ett eget beslut som läggs till.
+  - Arbetsytan projekt får samma tillskott i månadstaket, som vid godkännandet.
+  - `zeus_projekt_uppdrag`, `zeus_projekt_lage` och `zeus_projekt_drift` använder den höjda budgeten. Utan höjningar fungerar allt som förut.
+- **Scope:** `zeus_projekt_scope` och `zeus_projekt_satt_scope` (bara ägaren) sparar vilka komponenter i systemkartan som ligger utanför bygget, plus en instruktion.
+  - Agenten får dem som `agarens_scope` i `projekt_lage`, och `PROJEKT_RAD` säger att den ska följa dem.
+- **Förlopp:** vyn `zeus_projekt_forlopp` visar:
+  - byggen;
+  - kostnad per bygge;
+  - komponenter (finns, delvis, saknas, utom de som ligger utanför scope);
+  - uppskattat antal uppdrag kvar och trolig totalkostnad;
+  - `kraver_atgard` när budgeten inte räcker till nästa bygge, när den troliga totalen överstiger budgeten eller när kostnadstaket stoppade ett bygge.
+- **Kommandobryggan:**
+  - Projektdetaljen visar förlopp, budgetmätare och estimat, formulären "Höj budgeten" och "Minska scope", och en sandlådad förhandsvisning av sajten i dator- eller mobilbredd.
+  - "Kräver åtgärd" på översikten visar projektet med valen.
+- **Tester:**
+  - självtestet `zeus_selftest_projekt_budget_forlopp` ger 5/5;
+  - alla 57 självtester är gröna;
+  - klienttestet `test-projektforlopp.cjs` ingår i CI;
+  - Python och webbläsarresorna är gröna.
+- **Kvar, egen PR:** byggen i molnet utan PC, eftersom molnexekveraren saknar förmågorna `bygge` och `projekt`.
 ### 2026-10-19, Claude — molnbygge: byggen och projekt utan PC:n (kod klar, flödet väntar på ägaren)
 
 Tobias: "kör molnbygget nu ovanpå #35", och därefter "merga först och sedan 35". #34 är mergad (841b52a). #35 är uppdaterad mot main och väntar på sina obligatoriska kontroller.

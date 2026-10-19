@@ -1,0 +1,70 @@
+// 133: förlopp, budget och estimat per projekt i projektdetaljen (Tobias 2026-10-19: följa vad som
+// byggts och vad som är kvar, se gränssnittet, höja budgeten eller minska scope när pengarna inte räcker).
+RPC_SCHEMAS['zeus_projekt_hoj_budget.args.schema']=@contract("rpc/zeus_projekt_hoj_budget.args.schema.json");
+RPC_SCHEMAS['zeus_projekt_hoj_budget.response.schema']=@contract("rpc/zeus_projekt_hoj_budget.response.schema.json");
+RPC_SCHEMAS['zeus_projekt_satt_scope.args.schema']=@contract("rpc/zeus_projekt_satt_scope.args.schema.json");
+RPC_SCHEMAS['zeus_projekt_satt_scope.response.schema']=@contract("rpc/zeus_projekt_satt_scope.response.schema.json");
+let forloppBusy=false,forloppVy='dator';
+function forloppRad(pid){const d=typeof thinData==='object'&&thinData?thinData.zeus_projekt_forlopp:null;return d&&!d.error?d.rows.find(r=>r.project_id===pid)||null:undefined;}
+function forloppKr(v){return v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('sv-SE',{maximumFractionDigits:2})+' kr';}
+function forloppHtml(r){
+ if(r===undefined)return '<h4>Förlopp och budget</h4><p class="muted">Förloppet kunde inte hämtas. Det är okänt, inte tomt.</p>';
+ if(r===null)return '<h4>Förlopp och budget</h4><p class="muted">Inget förlopp ännu.</p>';
+ const spent=Number(r.forbrukat_bygge_sek||0),budget=Number(r.budget_bygge_sek||0),pct=budget>0?Math.min(100,Math.round(spent/budget*100)):0;
+ const kvar=(r.kvar||[]).map(k=>`<li><label><input type="checkbox" data-scope-komponent value="${esc(k.namn||'')}"> <strong>${esc(k.namn||'Namnlös komponent')}</strong> · ${esc(k.status==='saknas'?'saknas':'delvis')}${k.atgard?' · '+esc(k.atgard):''}</label></li>`).join('');
+ const utanfor=(r.utanfor_scope||[]).map(n=>`<li>${esc(n)}</li>`).join('');
+ const atgard=r.kraver_atgard?`<div class="notice warn" role="alert"><strong>Kräver åtgärd:</strong> ${esc(r.kraver_atgard)} Välj att höja budgeten eller minska scope nedan, annars pausas bygget.${r.senaste_fel?`<br><small>Senaste fel: ${esc(r.senaste_fel)}</small>`:''}</div>`:'';
+ const estimat=r.bygg_status==='klar'?'Bygget är klart.':`Trolig total: <strong>${forloppKr(r.trolig_total_sek)}</strong> (ungefär ${esc(r.uppdrag_kvar_uppskattning)} bygguppdrag kvar à ${forloppKr(r.kostnad_per_uppdrag_uppskattning)}). Uppskattning från systemkartan och snittkostnaden hittills.`;
+ const url=r.url&&r.url.startsWith('https://')?r.url:null;
+ return `<h4>Förlopp och budget</h4>${atgard}
+ <p>Byggt: ${esc(r.bygg_klara)} klara, ${esc(r.bygg_misslyckade)} misslyckade${r.pagaende?`, ${esc(r.pagaende)} pågår`:''}. Systemkartan: ${esc(r.komponenter_finns)} finns, ${esc(r.komponenter_delvis)} delvis, ${esc(r.komponenter_saknas)} saknas.</p>
+ <p>Förbrukat ${forloppKr(spent)} av ${forloppKr(budget)}${Number(r.hojningar_sek)>0?` (varav höjningar ${forloppKr(r.hojningar_sek)})`:''} · kvar ${forloppKr(r.budget_kvar_sek)}</p>
+ <div class="meter" role="meter" aria-label="Förbrukad byggbudget" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div>
+ <p>${estimat}</p>
+ <details${r.kraver_atgard?' open':''}><summary>Höj budgeten</summary><p class="muted">Läggs till som ett eget beslut; mandatet ändras inte. Högst 5 000 kr åt gången.</p>
+  <label>Belopp (kr) <input id="forloppBelopp" type="number" min="1" max="5000" step="1" inputmode="numeric"></label>
+  <label>Varför <input id="forloppMotivering" type="text" maxlength="500" placeholder="Till exempel: bygg klart betalningen"></label>
+  <button type="button" data-forlopp-hoj="${esc(r.project_id)}">Höj budgeten</button></details>
+ <details${r.kraver_atgard?' open':''}><summary>Minska scope</summary><p class="muted">Bocka för det som inte ska byggas nu. Agenten läser ditt scope vid nästa uppdrag, och estimatet räknar inte med det.</p>
+  ${kvar?`<ul class="plain">${kvar}</ul>`:'<p class="muted">Systemkartan har inget som saknas eller är delvis klart.</p>'}
+  ${utanfor?`<p>Utanför scope nu:</p><ul>${utanfor}</ul>`:''}
+  <label>Instruktion till agenten <textarea id="forloppInstruktion" maxlength="1000" rows="2" placeholder="Till exempel: bara landningssidan och betalningen">${esc(r.scope_instruktion||'')}</textarea></label>
+  <button type="button" data-forlopp-scope="${esc(r.project_id)}">Spara scope</button></details>
+ <h4>Förhandsvisning</h4>${url?`<p><button type="button" data-forlopp-vy="dator" aria-pressed="${forloppVy==='dator'}">Dator</button> <button type="button" data-forlopp-vy="mobil" aria-pressed="${forloppVy==='mobil'}">Mobil</button> <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Öppna i ny flik</a></p><iframe class="project-preview" title="Förhandsvisning av ${esc(r.projekt)}" src="${esc(url)}" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer" style="width:${forloppVy==='mobil'?'390px':'100%'};max-width:100%;height:520px;border:1px solid var(--line,#ccc);border-radius:8px"></iframe>`:'<p class="muted">Ingen publicerad adress ännu. Förhandsvisningen visas efter första lyckade bygget.</p>'}
+ <p id="forloppMessage" role="status" aria-live="polite"></p>`;
+}
+function renderProjektForlopp(pid){
+ const detail=$('projectDriftDetail');if(!detail||!pid)return;
+ let box=$('projektForlopp');if(!box){box=document.createElement('section');box.id='projektForlopp';box.className='project-forlopp';detail.append(box);}
+ const r=forloppRad(pid);box.innerHTML=forloppHtml(r);
+ if(r&&r.utanfor_scope)box.querySelectorAll('[data-scope-komponent]').forEach(c=>{c.checked=r.utanfor_scope.includes(c.value);});
+ if(!box.dataset.ready){box.dataset.ready='true';box.addEventListener('click',e=>{
+  const hoj=e.target.closest('[data-forlopp-hoj]');if(hoj)return forloppHoj(hoj.dataset.forloppHoj);
+  const sc=e.target.closest('[data-forlopp-scope]');if(sc)return forloppScope(sc.dataset.forloppScope);
+  const vy=e.target.closest('[data-forlopp-vy]');if(vy){forloppVy=vy.dataset.forloppVy;renderProjektForlopp(pid);}
+ });}
+}
+function forloppFel(err){return String(err?.message||'').replace(/^.*zeus_spärr:\s*/,'')||'Åtgärden kunde inte bekräftas.';}
+async function forloppHoj(pid){
+ if(forloppBusy||!KEY_UUID.test(pid))return;
+ const args={p_projekt:pid,p_belopp_sek:Number($('forloppBelopp')?.value),p_motivering:String($('forloppMotivering')?.value||'').trim()};
+ if(!schemaCheck(RPC_SCHEMAS['zeus_projekt_hoj_budget.args.schema'],args)){$('forloppMessage').textContent='Ange 1–5000 kr och skriv varför (minst 3 tecken).';return;}
+ if(!confirm(`Höj byggbudgeten med ${args.p_belopp_sek} kr?`))return;
+ forloppBusy=true;$('forloppMessage').textContent='Höjer budgeten…';
+ try{const r=await sb.rpc("zeus_projekt_hoj_budget",{p_projekt:args.p_projekt,p_belopp_sek:args.p_belopp_sek,p_motivering:args.p_motivering});
+  if(r.error)throw r.error;if(!schemaCheck(RPC_SCHEMAS['zeus_projekt_hoj_budget.response.schema'],r.data)||r.data.project_id!==pid)throw Error('Svaret kunde inte bekräftas.');
+  thinMessage(`Byggbudgeten är nu ${forloppKr(r.data.budget_bygge_sek)}.`);forloppBusy=false;await loadThin(true);}
+ catch(err){forloppBusy=false;$('forloppMessage').textContent=forloppFel(err);}
+}
+async function forloppScope(pid){
+ if(forloppBusy||!KEY_UUID.test(pid))return;
+ const utanfor=[...document.querySelectorAll('#projektForlopp [data-scope-komponent]:checked')].map(c=>c.value).filter(Boolean);
+ const instr=String($('forloppInstruktion')?.value||'').trim();
+ const args={p_projekt:pid,p_utanfor_scope:utanfor,p_instruktion:instr||null};
+ if(!schemaCheck(RPC_SCHEMAS['zeus_projekt_satt_scope.args.schema'],args)){$('forloppMessage').textContent='Scopet är för långt.';return;}
+ forloppBusy=true;$('forloppMessage').textContent='Sparar scope…';
+ try{const r=await sb.rpc("zeus_projekt_satt_scope",{p_projekt:args.p_projekt,p_utanfor_scope:args.p_utanfor_scope,p_instruktion:args.p_instruktion});
+  if(r.error)throw r.error;if(!schemaCheck(RPC_SCHEMAS['zeus_projekt_satt_scope.response.schema'],r.data)||r.data.project_id!==pid)throw Error('Svaret kunde inte bekräftas.');
+  thinMessage('Scopet är sparat. Agenten följer det från nästa uppdrag.');forloppBusy=false;await loadThin(true);}
+ catch(err){forloppBusy=false;$('forloppMessage').textContent=forloppFel(err);}
+}
