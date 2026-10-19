@@ -17,6 +17,10 @@ Kommandobryggan körs fristående på Vercel från main: `https://project-zeus-s
 4. Driftstatus kontrolleras före "klart".
 5. main är skyddad sedan 2026-10-18. Allt går via PR med fyra gröna kontroller, och granskningen skrivs i OVERLAMNING.md.
 
+## Styrdokument från 2026-10-19 (Tobias)
+
+Läget för Zeus kapaciteter står i [KAPACITETSREGISTER.md](KAPACITETSREGISTER.md), med nivåerna beskrivet, kodat, testat lokalt, i drift och verifierat i drift. Förbättringsprogrammet BO-ZEUS-00–08 och dess status står i [build-orders/INDEX.md](build-orders/INDEX.md). Ordet "klar" används aldrig utan nivå.
+
 ## Research (underlag, inget mandat)
 
 - [TikTok, paket 1 (2026-10-18)](research/2026-10-18-tiktok.md): ChatGPT:s fynd från Tobias gillade videor, jämförda med Zeus. Fynden är Paperclip, Superpowers, Glasser, en innehållsstudio, LinkedIn och Jarvis. Inget är installerat eller köpt; förslagen väntar på Tobias beslut.
