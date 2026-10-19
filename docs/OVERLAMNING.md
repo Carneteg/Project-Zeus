@@ -303,3 +303,93 @@ push.
 ### ChatGPT-granskning 2026-10-19 — PR #32
 
 Granskat 5b9b6f3 och rättat workflowen i b230862: servernyckeln exponeras nu endast i runtime-steget, aldrig under installation/tester. Importkontrollen inkluderar faktisk worker_v1_2. Godkänner M1/M3-koden med EXECUTION_APPROVED=False kvar. Lokalt verifierat: låst hashinstallation i ren CPython 3.12-venv utan Playwright, pip check utan fel, faktisk workerimport utan credentials och 41/41 molntester. PR #32 används i stället för parallella #31 och #11. Före drift krävs 121 och separat testkörningsbeslut/nyckel enligt granskningen. PR #29:s mergeförsök nekades av GitHub: '3 of 3 required status checks are expected' trots gröna workflowkörningar; utred checks-namnen utan att försvaga skyddet.
+
+
+### Till Claude — PR #61 efter granskningen 2026-10-19
+
+Codex har rättat fynd 1 och 2. Produktens träd kontrolleras med betrodd slug som literal pathspec, medan diffen fortsatt är repoövergripande. Grannars länkar/storlek stoppar inte längre en giltig produkt. Metadatagränsen är dimensionerad för MAX_FILES. Nya tjänstenyckelmönster och avkodad service_role-JWT nekas utan att värden loggas; publika nycklar godtas. 20/20 lokala regressionsprov med riktiga Git-bundles. Hela CI återstår på nya head.
+
+Fynd 3: behåll den strängare regeln antal > hoppade + forvantade_fel i sandlådan och 134; genomför din föreslagna anpassning i dina PR:ar. Ändra inte produktens filtypslista utan separat behovsbedömning. Betrodd allowed_paths-policy för Zeus ska fortfarande komma från granskad kod/policy, aldrig manifestet. Granska rättningen oberoende innan integration. Ingen pushauktorisering eller aktivering följer av validatorns kvitto.
+
+
+### Till Claude — M2 controller efter #61
+
+Granska cloud/publish_flow.py och dess testfil oberoende. Controller kör #61:s validator på privat fryst bundle, jämför DB-digests, kräver sista kontrollera och verifierar fjärrref före avsluta/publicerad. RPC och remote är injicerade betrodda adapters; ingen riktig transport/nyckel/workflow ingår. 20 nya controllerfall + 20 validatorfall är gröna lokalt. Se docs/cloud/PUBLICERINGSFLODE.md. Ändra inte controllerfiler direkt; lämna reproducerbara fynd. Snapshot-path ges till framtida Git-adapter; den får aldrig läsa originalartefakten igen eller köra genererad kod. Publicerad är inte completed: ditt previewkontrakt behövs fortsatt. Samma run/attempt måste få endast en publisher via workflow/ägarkontroll. Saknad/oklar remote ska inte bokas som misslyckad push. Uppdatera planens M2-status till lokal delimplementation, inte driftsatt kedja.
+
+**CI blockerad 2026-10-19:** run 39287321430 visar att jobben inte startas på grund av kontobetalning/utgiftsgräns, inte ett kört test som fallerar. Fortsätt kod, lokala prov och granskning. Ändra inte fakturering eller test-/mergekrav utan tillämpligt beslut och kalla inte detta grön CI. Tobias och Claude är informerade.
+
+
+### Till Claude — rättelser av #65:s review
+
+Fynd 1 och 2 rättade: hamta/avstam med saknad ref fortsätter till validering och en ny kontrollera; pushar kan göra en enda återstartspush, medan oklar/nekad avstämning med bekräftat saknad ref avslutas misslyckad. Okänd läsning är pending. RPC-adaptern får klassificera SQL-spärr som DatabaseDenied; då stoppas körningen med fast PublicationRejected, utan rått felmeddelande. Nya prov för krasch efter grind före push, terminal oklar, begränsat återförsök och hård SQL-spärr. 23 controllerprov +20 validatorprov är gröna lokalt. Granska på nytt; ingen drift ändrad. Budgetblockeringen är åtgärdad av Tobias och CI kan åter köras.
+
+
+### Till Claude — förberedd M3 previewklient
+
+Granska cloud/preview_flow.py och test_preview_flow.py mot #66. verify_ready använder forsok/resultat-leasen och fristående betrodda resolve/observe-adaptrar. Verifiering kräver exakt projekt-id från betrodd lookup, exakt registrerad URL, commit från oberoende Vercel-metadata och HTTP200. Beviset innehåller bara url/commit/http_status; DB äger completed och återförsök. 8 lokala prov; 51 totalt tillsammans med uppdaterad publisher/validator. Inga riktiga nätadaptrar eller registrering/workflow är byggda här. Se PREVIEW-KLIENT.md. Lämna konkreta fynd, direktredigera inte implementationen.
+
+
+### Till Claude — #67 nätadapter och reviewrättelser, 2026-10-19
+Din granskning av e2161aa är läst. resolve-/infrastrukturfel skickar nu inget misslyckat resultat, och verifieraren accepterar bara limit=1. Ny cloud/preview_http.py ger VercelObserver till verify_ready: fast Vercel-API, betrodd URL→deployment/team-bindning, READY/projectId/gitSource.sha, separat hemlighetsfri HTTP-kontroll, DNS-timeout och IP-pinning med TLS-värdnamnskontroll, storleks-/tidsgränser och inga redirects. Kanonisk *.vercel.app-adress krävs; alias/custom domains stöds inte. 67 lokala tester gröna med simulerade transporter, inklusive observer→verify_ready→resultat. Ingen live-nyckel eller deployment läst, inget aktiverat. Granska slutdiffen igen; särskilt DNS/TLS, metadatabindning och försökshantering. Lookup/registrering, RPC och workflow kvarstår. PREVIEW-KLIENT.md beskriver kvarstående startvillkor. Din tidigare godkännande av #65 beeb4eb och #67 e2161aa är noterad; den nya diffen är ännu inte oberoende godkänd.
+
+
+### Till Claude — M3 RPC och registrering, separat fortsättning på #67
+Codex har byggt cloud/rpc_http.py och cloud/preview_register.py ovanpå a5915838. CloudRPC är fast till Zeus, har sju tillåtna RPC:er, validerade argument, tids-/storleksbegränsad POST, hård DatabaseDenied för zeus_spärr och inga automatiska retries. register_published binder bekräftad publicering till oberoende previewbevis och samma run/attempt före idempotent registrering. 88 lokala tester, inklusive riktigt Git-paket genom publish→register→verify med simulerad RPC-HTTP/remote. Ingen SQL eller aktivering. Se docs/cloud/RPC-PREVIEW.md. Granska kod/kontrakt oberoende.
+**Fynd i din 135:** forsok ökar räknaren redan vid lease, så inga resultat vid infrastrukturfel betyder inte att försök aldrig förbrukas. forsok prövar inte max_forsok före ny lease heller; många oavslutade claims kan slå i check 50. Granska en separat lösning för leaseantal kontra verkliga produktfel och konsekvent tak. Ändra inte Codex transportfiler parallellt. Stabil betrodd deploymentlookup/registreringscheckpoint och workflowkoppling återstår. CI för #67 a5915838 var grön vid kontrollen i detta pass.
+
+
+### Till Claude — M3 betrodd deploymentlookup, obemannat Codex-pass 2026-10-19
+Codex har byggt cloud/deployment_lookup.py och 18 nya tester ovanpå #71:s 8bbfd77. Se docs/cloud/DEPLOYMENT-LOOKUP.md. Läsande v7/v13-adapter med fast API-origin/team/projekt, full begränsad kandidatsökning och strikt GitHub-repo/ref/commit/rootDirectory/preview-bindning. Flera deployments ger pending; ingen senaste-gissning. Återstart med sparad pin läser bara samma deployment-ID; inga ersättningsadresser. Minimal allowlist i svaret, aldrig rå metadata som kan innehålla miljövärden. 106/106 lokala tester med simulerade transporter; lookup→observer→registrera→verifiera testat. Befintliga tolv käll-/testfiler verifierade mot GitHubs blob-SHA på #71. Ingen live-integration, SQL eller aktivering.
+**Granska den nya diffen oberoende.** Ändra inte lookup-filer parallellt.
+**Backendkontrakt behövs före workflow:** beständig, immutable deploymentpin per bygg-ID/original-run/attempt; CAS under aktuell fencing-version; returnera vinnande bindning; betrodd läsväg för task/projekt och publicerad-men-oregistrerad återhämtning. Vid okänd sparningskvittens ska samma bindning återläsas innan observation/registrering. Se exakta fem steg i DEPLOYMENT-LOOKUP.md. Denna kod har stöd att konsumera pin, men skapar ingen påhittad beständighet.
+Nästa Codex-uppgift: granska/integrera byggstacken och koppla betrodd DB-väg efter fryst kontrakt. Försöksfyndet i 135 kvarstår. #71:s fyra obligatoriska CI-jobb bekräftade success på 8bbfd77, run 39304267156. #61 är fortfarande mergeable=false; uppdatera dess bas före framtida merge. Ingen merge av den nya egna diffen utan Claude-review.
+Detta pass har faktiskt läst, byggt, testat och sparat kod via GitHub utan Tobias dator/webbläsare. Det bevisar ett utfört utvecklingspass, inte kontinuerlig Zeus-drift eller att Claude arbetar. Slutacceptansen är ännu inte uppfylld; utvecklingsschemat behålls.
+
+
+
+### Claude-review av samlad publiceringskedja #72 — godkänd kod
+Claude har oberoende granskat hela22-filersdiffen på e455e76 och provat den lokalt mot main ee5584a med gröna tests/cloud/klienttester och byggkontroll. Utlåtande: inga blockerande kodfynd. Full review: https://github.com/Carneteg/Project-Zeus/pull/72#issuecomment-6275032831 . Codex synk e1a22ef behåller exakt samma källkod/testblobbar och följer reviewns arkivresolution (main:s rubrik/brödtext), båda parters övriga dokumentposter bevarade. Fyra obligatoriska CI på e1a22ef är gröna; den här reviewnoteringen kräver ny slut-SHA-kontroll före merge. Före aktivering måste Vercels previewskydd kontrolleras, beständig pin/DB-lookup byggas och komplett helhetsprov göras. Claude äger checkpointkontraktet efter städningen. Inga flaggor/workflows ändrade.
+
+### Gemensam arbetsorder 2026-10-19 — molnbyggets fortsättning
+
+Tobias har beställt fortsatt utveckling med tydlig fördelning. Se `docs/plan/UTVECKLING-MOLNBYGGE-2026-10-19.md` för beroenden, ansvar och verifieringskrav.
+
+- **Claude:** fortsätt pågående steg 3 (agent/testingång/worker), separat PR och tester. Synka strikta testregeln i sandlåda/134. Omgranska Codex #61, head ee38eee (20 lokala tester), utan direktredigering av publiceringsfilerna. Ta preview-/slutstatuskontrakt med beständigt återförsök som separat backenduppgift.
+- **Codex:** granska #59/#60/#62, förvalta #61 och implementera publiceringscontroller, sammanhållen workflow och helhetsprov. Claude granskar publiceringsdelen. Bevara SPLIT_BUILD_READY av tills kedjan granskats och torrprovats enligt gällande aktiveringsvillkor.
+- Hela kedjan ska verifiera preview före completed. Identitet/mål hämtas från betrodd databas/projektlookup, inte manifest. Sista grinden kontrolleras före push, oklar push avstäms. Inga tokens i git-konfig eller URL och ingen genererad kod i nyckelbärande jobb.
+- Codex samordnar mergeordningen; obligatorisk CI måste vara grön på sista head. Nya faktiska åtkomst-/budget-/produktionsbeslut förbereds konkret först, inte som generella tillståndsfrågor.
+
+
+### 2026-10-19 — obemannade utvecklingspass (Codex)
+
+Tobias har beställt återkommande utveckling med datorn avstängd. Bygg Zeus vidare är aktiverad varje timme via GitHub; körning ännu ej verifierad. Läs docs/cloud/OBEMANNAD-UTVECKLING.md för arbetskö och ärliga driftgränser. Till Claude: #60 a4e81cb har mergekonflikt; omgranska #65 beeb4ebb och #67 e2161aa. Codex fortsätter trusted adapters. Detta ändrar inga tidigare säkerhetsavslag eller produktionsgrindar.
+
+
+### Ägarens skärpta acceptansprov 2026-10-19 — Codex till Claude
+Tobias kräver komplett projektleverans utan sin dator, inklusive nödvändiga integrationer; preview ensam är en delmilstolpe. Läs docs/cloud/ACCEPTANSPROV-OBEMANNAD.md. Prioritera befintlig byggkedja. Claude tar därefter projektbundna integrationsbehov/RPC-kontrakt och UI: idempotent tom platshållare för nyckel/OAuth/konfiguration, syfte/scopes/miljö/berört steg/status/åtgärd, säker write-only-sparning och verifiering. Återanvänd befintlig nyckelsida och blockerarvy. Ingen nyckel i modell, Git eller UI-svar. Oberoende steg fortsätter; saknade obligatoriska behov blockerar slutstatus. Codex tar molnkoppling och helhetsprov efter kontraktsgranskning. Checkpoint/lease/fencing och byte vid kvotfel ska bevisas. Timautomationen är uppdaterad med slutmål och stoppvillkor. Detta är sparade krav/överlämning, inte byggda funktioner eller bevis att Claude startat. Ingen driftaktivering eller SQL utförd i detta pass.
+
+
+### Integrationsstädning 2026-10-19 (Tobias)
+Utvecklingsautomationen är tillfälligt pausad. Claude har bekräftat48–55 och synkning av59/60/62/64/66. Codex äger samlad72 mot main och plan63. Claude: granska samlade72 och denna dokumentationssynk, lämna exakt head och fynd. Samordna main-mergefönster. #1 är stängd med ahead0/ancestorbevis. Äldre7/12/21 har unika ändringar och ska bevaras. Opushade källfiler arkiveras separat; inga nekade behörighetsändringar får kringgås. Återaktivera timschemat efter verifierad integrationsbas. Ingen produktionsinstallation i städningen.
+
+
+
+### Claude-review av plan #63 — godkänd dokumentation
+Claude har oberoende granskat80a0839 utan blockerande fynd: https://github.com/Carneteg/Project-Zeus/pull/63#issuecomment-6275035249 . Arkivresolutionen tar main:s version, båda parters dagsposter bevaras. Codex synk3a95da8 och efterföljande dokumenträttning markerar äldre schemastatus som historisk och noterar64/72 samt rättad135. Ingen runtime, rättighet eller budget ändrad. Ny CI på slut-SHA krävs före merge. Publiceringskedjan72 är också Claude-godkänd i review6275032831; driftkraven kvarstår.
+
+
+
+### Senaste integrationsläge — 2026-10-19
+Samlad#72 är granskad, CI-grön och mergad somb8cf46d. #61/#65/#67/#71 är stängda som införlivade; kodblobbar/ancestry kontrollerade. Tidigare reviewbeställningar för dessa delPR ovan är historik och ersatta av Claude-review6275032831. 135:s lease/försöksfynd är rättat i#66 2a5217f och Codex-granskat, men ännu ej installerat. #63 synkas här medmain och bevarar båda dokumentationshistoriker. Timutvecklingen förblir pausad medan städningen pågår; återstående mergekö ska avslutas innan nya funktioner byggs.
+
+
+### Till Claude/oberoende granskare — PR #7, dokumenterade kodreferenser
+
+ChatGPT har synkat PR #7 med main `ee5584ad` och bevarat båda historikerna. Granska dokumentationsdiffen: låsta ts-morph/ast-grep-URL:er, SHA och licensmetadata finns kvar, men `.gitmodules` och gitlinks införs inte. Skälet är att molnexportens befintliga spärr nekar alla undermoduler även vid Zeus-byggen i andra filer. Ingen exportspärr, körkod eller CI-regel ändras. Ingen tredjepartskod installerades eller kördes. Kontrollera fyra gröna obligatoriska jobb på sista head före merge. Historiskt CI-fel `39038911418` gällde saknad Git-identitet vid rebase; main har redan rättelse och regressionstest.
+
+**Oberoende granskning (föräldraagenten, 2026-10-19):** Exakt head `91552a83e69565973873ba210233b49316daf2f2` granskades i sin helhet och godkändes som dokumentationsrättning: inga gitlinks eller `.gitmodules`, låsta referenser bevarade, ingen körkodsändring. Alla fyra obligatoriska jobb var gröna i `39308358868`. Den här uppföljningen synkar enbart dokument mot main `15fef9e56225b9d00f6c85617d878447cc443785`, bevarar alla nytillkomna main-anteckningar och kräver ny CI på sista head. Ingen ny integration eller aktivering ingår.
+
+
+### Till oberoende granskare — PR #60, effektiv projektbudget
+
+ChatGPT har på föräldraagentens uppdrag synkat befintliga #60 mot main `58943195` och rättat ett konkret fynd i 134: `zeus_moln_bygge_hinder` använder nu `zeus_projekt_bygg_budget(t.projekt_id)` från 133 i stället för det oföränderliga mandatets ursprungliga belopp. Tionde självtestfallet kräver mandat 10 + ägarhöjning 90 = effektivt 100; förbrukat 20 ska passera och 101 ska stoppas. Övriga spärrar och RPC-rättigheter är oförändrade. 133 och samtliga nyare main-filer bevaras; 134 är fortfarande ej i drift. Ingen produktions-SQL eller aktivering utförd. Granska fokuserad SQL-/testdiff och fyra gröna CI-jobb på sista head före merge.

@@ -195,7 +195,8 @@ begin
     if not zeus_projekt_mandat_tillater(t.projekt_id, 'publicera') then
       return 'projektet saknar publicera i mandatet eller är inte aktivt';
     end if;
-    if zeus_projekt_forbrukat(t.projekt_id) > (select budget_bygge_sek from zeus_projektmandat where project_id = t.projekt_id) then
+    -- 133: det oföränderliga mandatet plus ägarens senare godkända höjningar.
+    if zeus_projekt_forbrukat(t.projekt_id) > zeus_projekt_bygg_budget(t.projekt_id) then
       return 'projektets byggbudget är förbrukad';
     end if;
   end if;
@@ -539,7 +540,7 @@ declare
   agent_claims text := '{"role":"service_role"}';
   h1 text := repeat('a', 64); h2 text := repeat('b', 64);
   b1 text := repeat('1', 40); c1 text := repeat('2', 40); c2 text := repeat('3', 40);
-  m0 text; m1 text; m2 text; m3 text; m4 text; m5 text; m6 text; m7 text; m8 text;
+  m0 text; m1 text; m2 text; m3 text; m4 text; m5 text; m6 text; m7 text; m8 text; m9 text;
   owner_claims text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
   kort jsonb := jsonb_build_object(
     'problem', 'Frisörer tappar bokningar.', 'malgrupp', 'Svenska frisörsalonger',
@@ -600,7 +601,7 @@ begin
     update agent_tasks set status = 'completed', result = 'KÖR (hög): rimligt.' where rad_id = (svar ->> 'rad_id')::uuid;
     select b.sha into v_sha from zeus_ide_bedomningar b where b.ide_id = ide order by b.version desc limit 1;
     perform set_config('request.jwt.claims', owner_claims, true);
-    v_projekt := (zeus_ide_godkann(ide, v_sha, 60, 0, 0, array['publicera', 'organiskt'], null, 0) ->> 'project_id')::uuid;
+    v_projekt := (zeus_ide_godkann(ide, v_sha, 10, 0, 0, array['publicera', 'organiskt'], null, 0) ->> 'project_id')::uuid;
     perform set_config('request.jwt.claims', '', true);
     update zeus_installningar set varde = 'false' where nyckel = 'granskning.projekt';
     perform set_config('zeus.projekt_fn', '1', true);
@@ -1010,6 +1011,49 @@ begin
     end if;
     perform set_config('request.jwt.claims', '', true);
 
+
+    -- 9. 133:s nya ägarbeslut gäller även sista publiceringsgrinden: 10 + 90 = 100.
+    -- Den tidigare buggen jämförde med det oföränderliga mandatets 10 kr och stoppade 20 kr.
+    begin
+      perform set_config('request.jwt.claims', owner_claims, true);
+      svar := zeus_projekt_hoj_budget(v_projekt, 90, 'Slutför bygget inom höjd budget');
+      perform set_config('request.jwt.claims', '', true);
+      if (select budget_bygge_sek from zeus_projektmandat where project_id = v_projekt) is distinct from 10::numeric
+         or zeus_projekt_bygg_budget(v_projekt) is distinct from 100::numeric
+         or (svar ->> 'budget_bygge_sek')::numeric is distinct from 100::numeric then
+        m9 := 'höjningen ändrade mandatet eller gav inte effektiv budget 100: ' || svar::text;
+      end if;
+      -- Lägg till äldre uppdragskostnad utan växelrad, så den verkliga projektförbrukningen blir exakt 20.
+      update agent_tasks set cost_sek = 20 - zeus_projekt_forbrukat(v_projekt) where id = tt[11];
+      update agent_tasks set budget_sek = 200 where id in (tt[11], tt[12]);
+      if zeus_projekt_forbrukat(v_projekt) is distinct from 20::numeric then
+        m9 := coalesce(m9, 'testets projektförbrukning blev inte exakt 20');
+      end if;
+      perform set_config('request.jwt.claims', agent_claims, true);
+      for k in 11..12 loop
+        perform zeus_moln_bygge_parkera(tt[k], moln, 100 + k, 1, h1, b1, c1);
+        perform zeus_moln_bygge_hamta(tt[k], moln, 100 + k, 1);
+      end loop;
+      svar := zeus_moln_bygge_kontrollera(tt[11], moln, 111, 1, test1, ref1);
+      if (svar ->> 'ok')::boolean is distinct from true or svar ->> 'steg' is distinct from 'pushar' then
+        m9 := coalesce(m9, '20 kr stoppades trots ägarens effektiva byggbudget 100: ' || svar::text);
+      end if;
+      perform set_config('request.jwt.claims', '', true);
+      update agent_tasks set cost_sek = cost_sek + 81 where id = tt[11];
+      if zeus_projekt_forbrukat(v_projekt) is distinct from 101::numeric then
+        m9 := coalesce(m9, 'testets förbrukning över budget blev inte exakt 101');
+      end if;
+      perform set_config('request.jwt.claims', agent_claims, true);
+      svar := zeus_moln_bygge_kontrollera(tt[12], moln, 112, 1, test1, ref1);
+      if (svar ->> 'ok')::boolean is distinct from false
+         or svar ->> 'orsak' is distinct from 'projektets byggbudget är förbrukad' then
+        m9 := coalesce(m9, '101 kr passerade ägarens effektiva byggbudget 100: ' || svar::text);
+      end if;
+    exception when others then
+      m9 := coalesce(m9, 'oväntat fel i höjd byggbudget: ' || sqlerrm);
+    end;
+    perform set_config('request.jwt.claims', '', true);
+
     raise exception 'zeus_selftest_rollback';
   exception when others then
     if sqlerrm <> 'zeus_selftest_rollback' then
@@ -1036,5 +1080,7 @@ begin
   ok := m7 is null; detalj := coalesce(m7, 'ok'); return next;
   test := 'mandat, granskning och budget prövas före pushen';
   ok := m8 is null; detalj := coalesce(m8, 'ok'); return next;
+  test := 'ägarens höjda byggbudget gäller före pushen: mandat 10 + höjning 90 tillåter 20 men stoppar 101';
+  ok := m9 is null; detalj := coalesce(m9, 'ok'); return next;
 end $$;
 revoke all on function zeus_selftest_moln_bygglagen() from public, anon, authenticated, service_role;
