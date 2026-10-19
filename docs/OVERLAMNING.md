@@ -403,3 +403,13 @@ Oberoende granskning avf3e688083e87c8289fb9e325dfc7e5b8c49617cb utan blockerande
 ChatGPT har på föräldraagentens uppdrag synkat befintliga #60 mot main `58943195` och rättat ett konkret fynd i 134: `zeus_moln_bygge_hinder` använder nu `zeus_projekt_bygg_budget(t.projekt_id)` från 133 i stället för det oföränderliga mandatets ursprungliga belopp. Tionde självtestfallet kräver mandat 10 + ägarhöjning 90 = effektivt 100; förbrukat 20 ska passera och 101 ska stoppas. Övriga spärrar och RPC-rättigheter är oförändrade. 133 och samtliga nyare main-filer bevaras; 134 är fortfarande ej i drift. Ingen produktions-SQL eller aktivering utförd. Granska fokuserad SQL-/testdiff och fyra gröna CI-jobb på sista head före merge.
 
 **Synk efter grön CI:** testfixturets budgetuppdatering körs med ägarclaims i `cbc2f4d84f2cb45792a4fdd23192b3fc81be1a96`; CI `39311244535` är grön. Den här synken tar in main `43a0ff55` med cache/research och alla nyare anteckningar bevarade. Ingen ytterligare beteendeändring; ny CI och oberoende granskning av sista head krävs.
+
+### Codex — integrationspass 2026-10-19: #60 timeout efter ägarbyte
+
+Bas main `43a0ff55475d4879039cef8556696f4e1d09822d`, granskad #60 `e568826b7c5bd1eb2bec38d33c82831074c68ffd`. Alla fyra obligatoriska jobb i Kontrakt `39311868437` och preflight `39311868294` var success på denna head. Budgetfixens SQL-/kontraktsblobbar jämfördes med Claude-godkända `cbc2f4d` och var identiska.
+
+**Nytt blockerande fynd, rättat i `c67f4b284ef192549091902789660b78a399bdbc`:** `zeus_moln_bygge_utga` kunde via hamta, kontrollera eller svep misslycka en running-uppgift som bytt till annan worker. Separat Codex-granskare bekräftade källfyndet. RETURNING tar nu med publicerar_worker och UPDATE tillåter endast samma/oägd task, med samma null-semantik som befintliga misslyckas. Ett elfte självtestfall prövar alla tre ingångarna och att hela task-raden för den nya ägaren är oförändrad. Befintliga positiva timeoutprov behålls.
+
+Codex äger endast denna smala #60-rättning och dokumentationen; Claude ska inte redigera 134 parallellt. Separat granskare har fått faktisk körningsstart för slutreview; CI på nya head krävs. Claude-session, Jev och TypeSafe har ingen verifierad dispatchväg från detta pass och räknas inte som startade. #55/#64/#66 ligger kvar hos Claude. Ingen mainmerge gjord i detta pass hittills; mergefönstret #60 hålls tills review/CI eller överlämnas uttryckligen.
+
+Ingen produktions-SQL, installation, aktivering, budget- eller behörighetsändring. Återställningsarkivet med 59 filer har inte lästs/laddats upp i detta pass och dess tidigare säkerhetsavslag gäller. Uppdaterad uppgiftstabell finns i `docs/cloud/OBEMANNAD-UTVECKLING.md`.
