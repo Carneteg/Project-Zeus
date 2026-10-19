@@ -106,6 +106,7 @@ from safety_v2 import get_write_allowlist
 
 POLL_MIN_SECONDS = 3.0
 POLL_MAX_SECONDS = 5.0
+LEVERANSSTEG_SVEP_SECONDS = 300  # 130: idle sweep of automatic delivery steps waiting on verification
 DISABLED_IDLE_SECONDS = 10.0
 NETWORK_RETRY_SECONDS = 30.0
 HEARTBEAT_SECONDS = 30.0
@@ -230,6 +231,11 @@ def register_worker(client, name):
     # its text, 110) and bygge (git worktree, tests and push for builds and
     # project tasks). Code without them never runs such a task blind.
     capabilities = ["board", "nudge", "ide_underlag", "bygge"]
+    # 131: project tasks need zeus-produkter checked out (ZEUS_PRODUKTER_REPO).
+    # Without it the database keeps them in the queue and the Kommandobryggan
+    # shows why, instead of the task failing after the owner approved.
+    if projekt_repo_finns():
+        capabilities.append("projekt")
     if os.environ.get("ZEUS_AUTO_UPDATE", "1") == "1":
         capabilities.append("auto_update")
     try:
@@ -367,7 +373,9 @@ PROJEKT_RAD = ("\n\nSkriv bara i projektets mapp (se projekt_lage) med write_fil
                "inloggningar. Lägg till en 404.html som länkar till startsidan. "
                "Workern kontrollerar, publicerar och pushar när du är klar. "
                "Följ agarens_scope i projekt_lage: bygg inte det som står under utanfor_scope, "
-               "och följ ägarens instruktion om den finns.")
+               "och följ ägarens instruktion om den finns. "
+               "Läs projektets leveranssteg med projekt_steg_lista och koppla uppdraget med "
+               "projekt_steg_koppla till det automatiska steg det utför, om ett sådant finns.")
 
 
 KOMPONENT_RAD = ("\n\nKOMPONENTBEVAKNING (097). Projektets stack: statisk HTML, CSS och JS utan byggsteg, "
@@ -1575,6 +1583,43 @@ def visuell_steg(steg, lev, sha):
     return res
 
 
+def leveranssteg_verifiera_vantande(client, task_id=None):
+    """130: completed project tasks verify their linked automatic delivery steps
+    through the database's own check (zeus_leveranssteg_verifiera). With a task
+    id right after it completes; without one on the idle sweep, which retries
+    whatever was refused or failed. Every attempt is stored in the database, so
+    a failure here is retried later and never fails the task."""
+    try:
+        return client.rpc("zeus_leveranssteg_verifiera_vantande", {"p_task": task_id}).execute().data
+    except Exception as e:
+        print(f"[warn] leveransstegen kunde inte verifieras nu, försöker igen senare: {e}")
+        return None
+
+
+def projekt_repo_finns():
+    """131: True when zeus-produkter is checked out where ZEUS_PRODUKTER_REPO
+    points, so this worker can take project tasks."""
+    repo = os.environ.get("ZEUS_PRODUKTER_REPO", "").strip()
+    return bool(repo) and (Path(repo) / ".git").exists()
+
+
+def agent_fel_orsak(outcome):
+    """131: a readable reason when a run ends without success. The failure
+    queue showed only "kördes klart men lyckades inte" with an empty error."""
+    status = outcome.get("status")
+    summary = (outcome.get("summary") or "").strip()
+    if status == "stopped":
+        if not summary or summary == "No executable action returned.":
+            return "Agenten avslutade utan att anropa ett verktyg, och modellen gav inget svar. Inget sparades."
+        return ("Agenten avslutade med text i stället för att anropa ett verktyg, så inget sparades. "
+                f"Sista svaret: {summary[:240]}")
+    if status == "max_steps":
+        return "Agenten nådde stegtaket utan att bli klar."
+    if status == "verification_failed":
+        return "Agenten blev inte godkänd i verifieringen" + (f": {summary[:240]}" if summary else ".")
+    return f"Agenten slutade med status {status}" + (f": {summary[:240]}" if summary else ".")
+
+
 def make_projekt_ops(client, task_id, lev=None):
     """Verktyg för ett projektuppdrag (081/083/097). Databasen och Edge
     Functions prövar mandat och budget igen."""
@@ -1584,6 +1629,25 @@ def make_projekt_ops(client, task_id, lev=None):
                     "message": "Projektets läge."}
         except Exception as e:
             return {"success": False, "message": f"Läget gick inte att läsa: {e}"}
+
+    def projekt_steg_lista(args):
+        # 130: the project's delivery steps (metadata only), so the agent can link this task.
+        try:
+            steg = client.rpc("zeus_leveranssteg_for_uppdrag", {"p_task": task_id}).execute().data or []
+        except Exception as e:
+            return {"success": False, "message": f"Stegen gick inte att läsa: {e}"}
+        return {"success": True, "steg": steg,
+                "message": ("Koppla uppdraget med projekt_steg_koppla till det automatiska steg det utför. "
+                            "Manuella och blockerade steg kopplas inte; de sköts av Tobias.")}
+
+    def projekt_steg_koppla(args):
+        try:
+            data = client.rpc("zeus_leveranssteg_koppla_uppdrag",
+                              {"p_steg": args.get("steg_id"), "p_task": task_id}).execute().data or {}
+        except Exception as e:
+            return {"success": False, "message": f"Kopplingen nekades: {e}"}
+        return {"success": True, **data,
+                "message": "Uppdraget är kopplat. Steget blir klart när uppdraget är slutfört."}
 
     def projekt_klar(args):
         try:
@@ -1678,6 +1742,8 @@ def make_projekt_ops(client, task_id, lev=None):
         return {"success": True, "message": "Blockeraren är sparad."}
 
     return {"projekt_lage": projekt_lage,
+            "projekt_steg_lista": projekt_steg_lista,
+            "projekt_steg_koppla": projekt_steg_koppla,
             "projekt_komponent_foreslag": projekt_komponent_foreslag,
             "projekt_komponent_hamta": idempotent(client, task_id, "projekt_komponent_hamta", projekt_komponent_hamta),
             "projekt_komponent_blockera": idempotent(client, task_id, "projekt_komponent_blockera", projekt_komponent_blockera),
@@ -1900,6 +1966,35 @@ def task_klass(goal, standard):
     return standard if standard in VAXEL_KLASSER else "research"
 
 
+def ide_auto_rond(client, task_id):
+    """132: when the board's verdict on an idea is ÄNDRA, the database starts the
+    next round (up to ide.max_ronder) with the verdict as the added question.
+    Any other verdict stays with the owner. A failure here never fails the
+    task; the owner can still choose "mer research"."""
+    try:
+        return client.rpc("zeus_ide_auto_rond", {"p_task": task_id}).execute().data
+    except Exception as e:
+        print(f"[warn] nästa idérond kunde inte startas automatiskt: {e}")
+        return None
+
+
+def verktygsklass(task, klass):
+    """QA 2026-10-19: tasks that must end in a tool call (the board's and the
+    judge's verdict, the system map, the idea from an upload) go to a class
+    whose first route reliably calls tools. On Gemini Flash (research) they
+    stopped with plain text or an empty reply: all 9 failed tasks in a week
+    ran only on Gemini, while every run on Sonnet completed. An explicit
+    [KLASS:...] in the goal still wins."""
+    goal = task.get("goal") or ""
+    if KLASS_MARKER in goal:
+        return klass
+    if task.get("rad_roll") in ("board", "domare"):
+        return "granska"
+    if SYSTEMKARTA_MARKER in goal or IDEA_UNDERLAG_MARKER in goal or task.get("source") == "ide_underlag":
+        return "skriva"
+    return klass
+
+
 def make_vaxel_client(client, task, exekverare=None):
     """VaxelClient for this task, or None when exekverare.via_vaxel is off.
     Raises when it is on but cannot be used, so a run never bypasses the
@@ -1918,7 +2013,7 @@ def make_vaxel_client(client, task, exekverare=None):
                .eq("id", task.get("workspace_id")).execute()).data or []
     if not ws_rows:
         raise RuntimeError("växeln: uppdragets arbetsyta hittades inte")
-    klass = task_klass(task.get("goal") or "", str(settings.get("exekverare.standardklass") or "research"))
+    klass = verktygsklass(task, task_klass(task.get("goal") or "", str(settings.get("exekverare.standardklass") or "research")))
     tak = (client.table("zeus_klasser").select("max_tokens_tak")
            .eq("klass", klass).execute()).data or []
     name = (exekverare or os.environ.get("WORKER_NAME", DEFAULT_WORKER_NAME)).strip().lower()
@@ -2938,6 +3033,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             "status": final_status,
             "result": summary,
             "completed_at": now_iso(),
+            **({"error": agent_fel_orsak(outcome)[:500]} if final_status == "failed" else {}),
             **vaxel_usage(usage_fields(run_model), vaxel),
         }, owner=worker_id)
         if lev or task.get("rad_id"):
@@ -2947,6 +3043,10 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                               {"agent": outcome["status"], "ateruppt": bool(resumed)}, nyckel=f"{task_id}:uppdrag:{final_status}",
                               varaktighet_s=int(time.time() - task_start_ts))
             larande_aterkoppling(client)
+        if final_status == "completed" and task.get("projekt_id") and not task.get("rad_id"):
+            leveranssteg_verifiera_vantande(client, task_id)
+        if final_status == "completed" and task.get("rad_roll") == "board":
+            ide_auto_rond(client, task_id)
         log_db_event(
             client, "task_finished",
             {"status": final_status, "agent_status": outcome["status"]},
@@ -3385,6 +3485,7 @@ def main():
     drift_rapport(client, worker_id)
 
     was_disabled = False
+    senaste_stegsvep = 0.0  # 130: automatiska leveranssteg som väntar på verifiering
 
     try:
         while True:
@@ -3424,6 +3525,9 @@ def main():
 
             handle_drift_commands(client, worker_id)
             check_code_update(client, worker_id)
+            if time.time() - senaste_stegsvep >= LEVERANSSTEG_SVEP_SECONDS:
+                senaste_stegsvep = time.time()
+                leveranssteg_verifiera_vantande(client)
             try:
                 task = claim_next_task(client, worker_id)
             except Exception as e:
