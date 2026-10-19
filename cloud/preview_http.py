@@ -1,0 +1,142 @@
+"""Bounded, read-only Vercel observer for verify_ready; no deployment writes.
+
+Bindings come from trusted deployment configuration, never the bundle/page.
+Only canonical immutable Vercel deployment URLs are supported in this version.
+"""
+import http.client
+import ipaddress
+import json
+import re
+import socket
+import ssl
+import subprocess
+import sys
+import time
+from urllib.parse import urlencode, urlsplit
+
+from cloud.preview_flow import _allowed_url, PreviewConfigurationError
+from cloud.publish_flow import PublicationPending
+from cloud.publish_validate import _json
+
+
+def public_addresses(host):
+    # DNS gets its own killable process: socket timeouts do not bound getaddrinfo.
+    program = ('import socket,json,sys; print(json.dumps(sorted(set('
+               'x[4][0] for x in socket.getaddrinfo(sys.argv[1],443,type=socket.SOCK_STREAM)))))')
+    try:
+        out = subprocess.run([sys.executable, '-I', '-c', program, host],
+                             capture_output=True, timeout=5, env={}, check=True)
+        addresses = json.loads(out.stdout)
+        if (not isinstance(addresses, list) or not 0 < len(addresses) <= 32
+                or not all(isinstance(a, str) and ipaddress.ip_address(a).is_global
+                           for a in addresses)):
+            raise ValueError()
+        return addresses
+    except Exception:
+        raise PublicationPending('Preview DNS unavailable or denied') from None
+
+
+class _PinnedTLS(http.client.HTTPSConnection):
+    def __init__(self, host, address):
+        super().__init__(host, timeout=10, context=ssl.create_default_context())
+        self.address = address
+
+    def connect(self):
+        # Never resolve host a second time; TLS still verifies its original name.
+        raw = socket.create_connection((self.address, 443), timeout=self.timeout)
+        try:
+            self.sock = self._context.wrap_socket(raw, server_hostname=self.host)
+        except Exception:
+            raw.close()
+            raise
+
+
+def bounded_get(host, path, headers, maximum):
+    """No redirects, proxies, cookies, decompression or automatic retries."""
+    connection = None
+    try:
+        addresses = public_addresses(host)
+        connection = _PinnedTLS(host, addresses[0])
+        connection.request('GET', path, headers={**headers, 'Accept-Encoding': 'identity',
+                                               'Connection': 'close'})
+        response = connection.getresponse()
+        if response.getheader('Content-Encoding', 'identity') != 'identity':
+            raise ValueError()
+        size = response.getheader('Content-Length')
+        if size is not None and (not size.isdigit() or int(size) > maximum):
+            raise ValueError()
+        deadline = time.monotonic() + 15
+        chunks = bytearray()
+        while len(chunks) <= maximum:
+            if time.monotonic() >= deadline:
+                raise TimeoutError()
+            chunk = response.read1(min(16384, maximum + 1 - len(chunks)))
+            if not chunk:
+                break
+            chunks.extend(chunk)
+        if len(chunks) > maximum:
+            raise ValueError()
+        return response.status, bytes(chunks)
+    except Exception:
+        raise PublicationPending('Preview HTTP response unavailable or denied') from None
+    finally:
+        if connection is not None:
+            connection.close()
+
+
+class VercelObserver:
+    def __init__(self, *, token, team_id, bindings, get=bounded_get):
+        # bindings: exact canonical URL -> trusted immutable deployment ID.
+        if (not isinstance(token, str) or not token or len(token) > 4096
+                or any(ord(c) <= 32 or ord(c) >= 127 for c in token)
+                or not isinstance(team_id, str)
+                or not re.fullmatch(r'team_[A-Za-z0-9]+', team_id)
+                or not isinstance(bindings, dict) or not bindings):
+            raise PreviewConfigurationError('Vercel observer configuration missing or invalid')
+        for url, deployment in bindings.items():
+            host = urlsplit(url).hostname if isinstance(url, str) else None
+            if (not host or not _allowed_url(url, [host])
+                    or not host.endswith('.vercel.app')
+                    or url != 'https://' + host
+                    or not isinstance(deployment, str)
+                    or not re.fullmatch(r'dpl_[A-Za-z0-9]+', deployment)):
+                raise PreviewConfigurationError('Vercel deployment binding invalid')
+        self._token = token
+        self._team = team_id
+        self._bindings = dict(bindings)
+        self._get = get
+
+    def __call__(self, url):
+        deployment = self._bindings.get(url)
+        if deployment is None:
+            raise PreviewConfigurationError('Trusted deployment binding unavailable')
+        try:
+            path = '/v13/deployments/' + deployment + '?' + urlencode({
+                'teamId': self._team, 'withGitRepoInfo': 'true'})
+            status, body = self._get('api.vercel.com', path,
+                                     {'Authorization': 'Bearer ' + self._token,
+                                      'Accept': 'application/json'}, 512000)
+            if status in (401, 403):
+                raise PreviewConfigurationError('Vercel observer access unavailable')
+            if status != 200:
+                raise ValueError()
+            metadata = _json(body, 512000)
+            host = urlsplit(url).hostname
+            project = metadata.get('projectId')
+            source = metadata.get('gitSource')
+            commit = source.get('sha') if isinstance(source, dict) else None
+            if (metadata.get('id') != deployment or metadata.get('url') != host
+                    or metadata.get('readyState') != 'READY'
+                    or not isinstance(project, str)
+                    or not re.fullmatch(r'prj_[A-Za-z0-9]+', project)
+                    or not isinstance(commit, str)
+                    or not re.fullmatch(r'[0-9a-f]{40}', commit)):
+                raise ValueError()
+            # No Vercel token, cookie or other authentication reaches the product.
+            page_status, _ = self._get(host, '/', {'Accept': 'text/html'}, 1000000)
+            return {'source': 'vercel_metadata', 'project_id': project,
+                    'commit': commit, 'url': url, 'http_status': page_status}
+        except PreviewConfigurationError:
+            raise
+        except Exception:
+            raise PublicationPending('Deployment observation unavailable or unbound') from None
