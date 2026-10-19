@@ -429,6 +429,34 @@ class Avbrott(unittest.TestCase):
         self.assertEqual(ran, [])
         self.assertFalse(agent.ABORT.is_set(), "nästa körning börjar utan avbrott")
 
+    def _run_with_replies(self, replies):
+        asked = []
+
+        def ask_agent(goal, history, task_state):
+            asked.append(1)
+            return replies.pop(0) if replies else types.SimpleNamespace(content=[])
+        saved = agent.ask_agent
+        agent.ask_agent = ask_agent
+        try:
+            return agent.run_agent("Bedöm idén"), len(asked)
+        finally:
+            agent.ask_agent = saved
+
+    def test_an_empty_model_reply_is_asked_again_not_taken_as_the_answer(self):
+        # Gemini via Vertex returned 0 tokens on three board runs; the task
+        # failed with "No executable action returned".
+        empty = types.SimpleNamespace(content=[])
+        text = types.SimpleNamespace(content=[types.SimpleNamespace(type="text", text="ÄNDRA (CHANGE)")])
+        out, asked = self._run_with_replies([empty, text])
+        self.assertEqual(asked, 2)
+        self.assertEqual(out["summary"], "ÄNDRA (CHANGE)")
+
+    def test_empty_replies_are_retried_only_a_bounded_number_of_times(self):
+        out, asked = self._run_with_replies([])
+        self.assertEqual(asked, agent.EMPTY_REPLY_RETRIES + 1)
+        self.assertEqual(out["status"], "stopped")
+        self.assertEqual(out["summary"], "No executable action returned.")
+
 
 class Migrationen(unittest.TestCase):
     def test_085_only_adds_and_keeps_the_guards(self):
