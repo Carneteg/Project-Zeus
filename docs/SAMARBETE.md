@@ -598,14 +598,22 @@ Codex beställde rättelsen. PR:en är separat, från main `b219dad`, och ändra
 
 ### 2026-10-19, Claude — 130: workern kopplar och verifierar automatiska leveranssteg (inte i drift)
 
-Ägaren sa "gör det" till BO-01:s nästa steg. PR:en utgår från main `e1bc32a` och ändrar inte behörigheter, regler eller autonomi.
-- **Nya funktioner, båda SECURITY DEFINER och bara för service_role:**
-  - `zeus_leveranssteg_for_uppdrag(task)` listar projektets steg för ett pågående projektuppdrag, bara metadata.
-  - `zeus_leveranssteg_uppdrag_klart(task)` kräver ett slutfört projektuppdrag och sätter dess kopplade automatiska steg i aktuell period till klara. Varje steg loggas.
-- **Worker:** verktygen `projekt_steg_lista` och `projekt_steg_koppla`, och anropet efter `completed` för projektuppdrag. Ett fel i det anropet loggas men fäller aldrig uppdraget.
-- **Varför inte en trigger:** en trigger ändrade utfallet i de redan installerade självtesten för 124 och 125.
-- **Tester:**
-  - självtestet `zeus_selftest_leveranssteg_auto` ger 4/4, med mutationsprov;
-  - alla självtester är gröna;
-  - Python ger 490 OK.
+Ägaren sa "gör det" till BO-01:s nästa steg. Codex granskade den första versionen och hittade blockerande risker. Den gamla funktionen `zeus_leveranssteg_uppdrag_klart` satte status direkt och gick förbi `verifiera`, så den har tagits bort.
+- **En enda verifieringsväg:**
+  - `zeus_leveranssteg_verifiera_vantande(task)` är bara för service_role. Den låter varje slutfört, kopplat automatiskt steg i aktuell period gå genom `zeus_leveranssteg_verifiera`.
+  - `verifiera` har fått två spärrar för automatiska steg som gäller ägaren och workern lika. Föregångarna ska vara klara, och kopplingens lägesversion ska vara ägarens aktuella.
+- **Kopplingen:** `koppla_uppdrag` sparar `lage_version`. En koppling från ett äldre beslut får ersättas av ett nytt uppdrag, men samma uppdrag får inte kopplas om.
+- **Återförsök:** `zeus_leveranssteg_verifieringar` sparar antal försök, senaste fel och nästa försök (1, 2, 4 … högst 60 minuter).
+  - Workern anropar direkt efter `completed` och sedan var femte minut före varje hämtning av ett nytt uppdrag. Ett fel i workern förlorar därför ingenting.
+  - Ett nytt fel loggas en gång i `agent_events`.
+- **Självtest 7/7:**
+  - koppling bara till automatiska steg;
+  - inget blir klart utan verifiering;
+  - en väntande föregångare ger ett sparat återförsök, och steget blir klart när föregångaren är klar;
+  - verifieringen sker en gång och avblockerar `vantar_pa_steg`;
+  - ett läge som ändrats till manuellt och en ny period verifieras inte med det gamla uppdraget;
+  - ett inaktuellt ägarbeslut nekas för både workern och ägaren;
+  - rättigheterna.
+- **Mutationsprov:** se PR #51.
+- **Övriga tester:** alla självtester är gröna, bland annat 124 8/8 och 125 6/6.
 - `STATUS.json` listar 130 under `ej_i_drift`. Ingen produktionsinstallation har gjorts.

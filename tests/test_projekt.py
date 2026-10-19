@@ -192,23 +192,33 @@ class Ops(unittest.TestCase):
         self.assertIn("manuellt", out["message"])
 
     def test_a_completed_project_task_verifies_its_steps_and_never_fails_on_it(self):
+        # 130: the database verifies through zeus_leveranssteg_verifiera and stores
+        # every attempt; a failure here is retried by the sweep, never raised.
         calls = []
 
         class DB(FakeDB):
             def rpc(self, name, args):
                 calls.append((name, args))
-                return types.SimpleNamespace(execute=lambda: Res({"klara": 1, "fel": 0}))
-        self.assertEqual(worker.leveranssteg_uppdrag_klart(DB(), "t1"), {"klara": 1, "fel": 0})
-        self.assertEqual(calls, [("zeus_leveranssteg_uppdrag_klart", {"p_task": "t1"})])
+                return types.SimpleNamespace(execute=lambda: Res({"verifierade": ["s1"], "vantar": []}))
+        self.assertEqual(worker.leveranssteg_verifiera_vantande(DB(), "t1")["verifierade"], ["s1"])
+        worker.leveranssteg_verifiera_vantande(DB())
+        self.assertEqual(calls, [("zeus_leveranssteg_verifiera_vantande", {"p_task": "t1"}),
+                                 ("zeus_leveranssteg_verifiera_vantande", {"p_task": None})])
 
         class Broken(FakeDB):
             def rpc(self, name, args):
                 raise RuntimeError("nere")
         with mock.patch("builtins.print"):
-            self.assertIsNone(worker.leveranssteg_uppdrag_klart(Broken(), "t1"))
+            self.assertIsNone(worker.leveranssteg_verifiera_vantande(Broken(), "t1"))
         src = Path(worker.__file__).read_text(encoding="utf-8")
         self.assertIn('if final_status == "completed" and task.get("projekt_id") and not task.get("rad_id"):\n'
-                      '            leveranssteg_uppdrag_klart(client, task_id)', src)
+                      '            leveranssteg_verifiera_vantande(client, task_id)', src)
+        # The idle sweep runs on its own interval before each claim, so a refused
+        # or failed verification is retried even if no task ever completes again.
+        self.assertIn('if time.time() - senaste_stegsvep >= LEVERANSSTEG_SVEP_SECONDS:\n'
+                      '                senaste_stegsvep = time.time()\n'
+                      '                leveranssteg_verifiera_vantande(client)', src)
+        self.assertLessEqual(worker.LEVERANSSTEG_SVEP_SECONDS, 600)
 
     def test_payment_link_is_the_edge_function_with_the_service_key(self):
         sent = {}
