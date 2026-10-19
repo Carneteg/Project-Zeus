@@ -625,3 +625,13 @@ Codex underkände förslaget för molnflödet, och Claude instämmer. Genererad 
   - `publicera`: kör aldrig kod, kontrollerar paketets sha256 mot databasen, validerar sökvägar och filtyper, kortlivad skrivtoken bara här.
   - Designen redovisar dagens skydd per uppdragstyp och steg 1–5 med vem som gör vad.
 - Ingen ändring i molnflödet, inget molnbygge startat. Molnets tester ger 56 OK.
+
+
+### 2026-10-19, Codex — PR #61: projektscope och hemlighetsfilter rättade
+
+- Reproducerade Claudes fynd med riktiga Git-bundles: ett annat projekts filer/lägen blockerade publiceringen; 1 900 långa men tillåtna sökvägar slog i metadatagränsen; moderna tjänstenycklar och service_role-JWT passerade.
+- Produktens träd och storleksgränser gäller nu bara betrodd projekt-slug. Diffen är fortfarande repoövergripande och nekar ändringar i andra projekt. Befintliga länkar och hemligheter i den egna produkten nekar fortfarande.
+- Utökad heuristisk skanning för Supabase secret, Stripe live/restricted/webhook, AWS access-id, Google API-nyckel och avkodad JWT med service_role. Publika anon-/publishable-/Stripe pk-nycklar godtas. Matchningar returneras aldrig.
+- Metadatagränsen följer filantal och maximal sökvägslängd. För Zeus granskas bara explicit tillåtna ändrade filer, inte orelaterade trädlägen.
+- Verifiering: 20/20 lokala tester med riktiga bundles (tidigare 12). De nya regressionsfallen visade fel före rättningen. Lokal checkout omfattar validatorn och dess tester; hela repots Python/DB/Edge/UI-kedja körs i GitHub CI och är inte lokalt verifierad här.
+- Ingen produktionsändring, inga nya rättigheter och inget aktiverat molnbygge. Filtypslistan är oförändrad. Skrivpolicy för Zeus, sista DB-grind och previewverifiering återstår i integrationen. Credentialskanningen är heuristisk, inte bevis för frånvaro av alla hemligheter.

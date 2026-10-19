@@ -4,6 +4,8 @@ The caller supplies identity and target policy from the database, never from
 the artifact. This module neither executes bundle contents nor pushes Git refs.
 Use trusted publisher code, not a copy extracted from the bundle.
 """
+import base64
+import binascii
 import hashlib
 import json
 import os
@@ -23,6 +25,24 @@ EXTENSIONS = {'.html', '.css', '.js', '.json', '.svg', '.png', '.jpg', '.jpeg', 
 PROTECTED = {'cloud_runtime.py', 'safety_v2.py', 'sokvagar.py', 'worker_v1_2.py', 'desktop_agent_v1_2.py'}
 IDENTITY = ('task_id', 'run_id', 'run_attempt', 'bas_sha', 'commit_sha', 'paket_sha256', 'typ')
 SECRET = re.compile(rb'github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|(?:SUPABASE_SERVICE_ROLE_KEY|ZEUS_PRODUKTER_TOKEN)\s*[=:]\s*[\"\x27]?[A-Za-z0-9_.-]{20,}')
+SERVICE_SECRET = re.compile(rb'sb_secret_[A-Za-z0-9_-]{20,}|(?:sk|rk)_live_[A-Za-z0-9]{20,}|whsec_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}')
+JWT = re.compile(rb'[A-Za-z0-9_-]{2,1024}\.([A-Za-z0-9_-]{2,8192})\.[A-Za-z0-9_-]{1,1024}')
+
+
+def contains_credential(content):
+    """Heuristic publication filter; never return or log a matched value."""
+    if SECRET.search(content) or SERVICE_SECRET.search(content):
+        return True
+    for match in JWT.finditer(content):
+        payload = match.group(1)
+        try:
+            decoded = base64.b64decode(payload + b'=' * (-len(payload) % 4), altchars=b'-_', validate=True)
+            claims = json.loads(decoded)
+        except (ValueError, UnicodeError, binascii.Error, RecursionError):
+            continue
+        if isinstance(claims, dict) and claims.get('role') == 'service_role':
+            return True
+    return False
 
 
 class PublicationRejected(ValueError):
@@ -57,7 +77,8 @@ def _git(repo, *args, limit=512_000):
     """No ambient Git configuration, credentials, hooks or unbounded output."""
     env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': '/nonexistent',
            'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull,
-           'GIT_TERMINAL_PROMPT': '0', 'GIT_NO_REPLACE_OBJECTS': '1'}
+           'GIT_TERMINAL_PROMPT': '0', 'GIT_NO_REPLACE_OBJECTS': '1',
+           'GIT_LITERAL_PATHSPECS': '1'}
     cmd = ['git', '-c', 'core.hooksPath=' + os.devnull, '-c', 'gc.auto=0',
            '-c', 'maintenance.auto=false', '-C', str(repo), *args]
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
@@ -189,7 +210,20 @@ def validate_publication(repo, bundle, manifest, test_result, trusted):
             _reject('Bundle must advertise exactly the expected commit')
         _git(db, 'fetch', '--no-tags', str(snapshot), trusted['commit_sha'])
         _git(db, 'merge-base', '--is-ancestor', trusted['bas_sha'], trusted['commit_sha'])
-        entries = _git(db, 'ls-tree', '-r', '-l', '-z', trusted['commit_sha']).split(b'\0')
+        # Diff stays repository-wide: another project's changes must be rejected.
+        # Tree/content limits, however, belong to the publication, not its neighbours.
+        metadata_limit = (MAX_FILES + 1) * 350
+        changed = [_path(p) for p in _git(db, 'diff', '--no-renames', '--name-only', '-z', trusted['bas_sha'], trusted['commit_sha'], limit=metadata_limit).split(b'\0') if p]
+        if not changed:
+            _reject('Empty publication')
+        for path in changed:
+            if trusted['typ'] == 'projekt':
+                if not path.startswith(trusted['projekt_slug'] + '/') or Path(path).suffix.lower() not in EXTENSIONS:
+                    _reject('Change outside allowed product files')
+            elif path not in trusted.get('allowed_paths', ()) or path in PROTECTED or path.startswith(('cloud/', 'supabase/', 'tests/')):
+                _reject('Zeus change outside explicitly reviewed policy')
+        scope = [trusted['projekt_slug'] + '/'] if trusted['typ'] == 'projekt' else changed
+        entries = _git(db, 'ls-tree', '-r', '-l', '-z', trusted['commit_sha'], '--', *scope, limit=metadata_limit).split(b'\0')
         tree = {}
         total = 0
         for entry in filter(None, entries):
@@ -203,23 +237,15 @@ def validate_publication(repo, bundle, manifest, test_result, trusted):
             if len(tree) >= MAX_FILES or size > MAX_FILE or total > MAX_TREE:
                 _reject('Tree size limit exceeded')
             tree[path] = (oid.decode(), size)
-        changed = [_path(p) for p in _git(db, 'diff', '--no-renames', '--name-only', '-z', trusted['bas_sha'], trusted['commit_sha']).split(b'\0') if p]
-        if not changed:
-            _reject('Empty publication')
-        for path in changed:
-            if trusted['typ'] == 'projekt':
-                if not path.startswith(trusted['projekt_slug'] + '/') or Path(path).suffix.lower() not in EXTENSIONS:
-                    _reject('Change outside allowed product files')
-            elif path not in trusted.get('allowed_paths', ()) or path in PROTECTED or path.startswith(('cloud/', 'supabase/', 'tests/')):
-                _reject('Zeus change outside explicitly reviewed policy')
         scan = [p for p in tree if p.startswith(trusted['projekt_slug'] + '/')] if trusted['typ'] == 'projekt' else [p for p in changed if p in tree]
         for path in scan:
             if trusted['typ'] == 'projekt' and Path(path).suffix.lower() not in EXTENSIONS:
                 _reject('Unsupported product file')
-            if SECRET.search(_git(db, 'cat-file', 'blob', tree[path][0], limit=MAX_FILE)):
+            if contains_credential(_git(db, 'cat-file', 'blob', tree[path][0], limit=MAX_FILE)):
                 _reject('Credential pattern detected')
         if trusted['typ'] == 'projekt' and trusted['projekt_slug'] + '/index.html' not in tree:
             _reject('Product index.html missing')
     ref = ('zeus/p-' + trusted['projekt_slug'] if trusted['typ'] == 'projekt' else 'zeus/b-' + trusted['task_id'][:8]) + '-' + str(trusted['run_id'])
     return {'schema': 1, **{k: trusted[k] for k in IDENTITY}, 'mal_ref': ref,
             'changed_paths': changed, 'tree_bytes': total, 'validated': True}
+

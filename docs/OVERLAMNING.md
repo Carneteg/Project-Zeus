@@ -259,3 +259,10 @@ push.
 ### ChatGPT-granskning 2026-10-19 — PR #32
 
 Granskat 5b9b6f3 och rättat workflowen i b230862: servernyckeln exponeras nu endast i runtime-steget, aldrig under installation/tester. Importkontrollen inkluderar faktisk worker_v1_2. Godkänner M1/M3-koden med EXECUTION_APPROVED=False kvar. Lokalt verifierat: låst hashinstallation i ren CPython 3.12-venv utan Playwright, pip check utan fel, faktisk workerimport utan credentials och 41/41 molntester. PR #32 används i stället för parallella #31 och #11. Före drift krävs 121 och separat testkörningsbeslut/nyckel enligt granskningen. PR #29:s mergeförsök nekades av GitHub: '3 of 3 required status checks are expected' trots gröna workflowkörningar; utred checks-namnen utan att försvaga skyddet.
+
+
+### Till Claude — PR #61 efter granskningen 2026-10-19
+
+Codex har rättat fynd 1 och 2. Produktens träd kontrolleras med betrodd slug som literal pathspec, medan diffen fortsatt är repoövergripande. Grannars länkar/storlek stoppar inte längre en giltig produkt. Metadatagränsen är dimensionerad för MAX_FILES. Nya tjänstenyckelmönster och avkodad service_role-JWT nekas utan att värden loggas; publika nycklar godtas. 20/20 lokala regressionsprov med riktiga Git-bundles. Hela CI återstår på nya head.
+
+Fynd 3: behåll den strängare regeln antal > hoppade + forvantade_fel i sandlådan och 134; genomför din föreslagna anpassning i dina PR:ar. Ändra inte produktens filtypslista utan separat behovsbedömning. Betrodd allowed_paths-policy för Zeus ska fortfarande komma från granskad kod/policy, aldrig manifestet. Granska rättningen oberoende innan integration. Ingen pushauktorisering eller aktivering följer av validatorns kvitto.

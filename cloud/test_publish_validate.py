@@ -1,4 +1,5 @@
 """Real Git bundles exercise the untrusted-artifact publication boundary."""
+import base64
 import hashlib
 import json
 import os
@@ -6,6 +7,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 from cloud import publish_validate as p
 
 
@@ -122,6 +124,87 @@ class PublicationTests(unittest.TestCase):
         t['allowed_paths'] = ['docs/example.txt']
         self.assertEqual(self.validate((b, m, r, t))['mal_ref'], 'zeus/b-11111111-123')
 
+    def seed_other_product(self):
+        other = self.repo / 'other'
+        other.mkdir()
+        (other / 'link.txt').symlink_to('/etc/passwd')
+        (other / 'tool.sh').write_text('#!/bin/sh\nexit 0\n')
+        (other / 'tool.sh').chmod(0o755)
+        for i in range(8):
+            (other / ('file%d.txt' % i)).write_text('unrelated' * 100)
+        self.git('add', '.')
+        self.git('commit', '-qm', 'other product')
+        self.base = self.git('rev-parse', 'HEAD')
+
+    def test_unrelated_product_does_not_consume_limits_or_block_modes(self):
+        self.seed_other_product()
+        with patch.object(p, 'MAX_FILES', 2), patch.object(p, 'MAX_TREE', 100):
+            receipt = self.validate(self.bundle())
+        self.assertEqual(receipt['tree_bytes'], len('<h1>Hello</h1>'))
+
+    def test_own_product_still_has_file_and_byte_limits(self):
+        values = self.bundle({'demo/index.html': 'ok', 'demo/a.txt': 'x' * 100})
+        for name, limit in [('MAX_FILES', 1), ('MAX_TREE', 50), ('MAX_FILE', 50)]:
+            with self.subTest(name=name), patch.object(p, name, limit):
+                with self.assertRaisesRegex(p.PublicationRejected, 'size limit'):
+                    self.validate(values)
+
+    def test_long_tree_listing_within_file_limit_is_accepted(self):
+        files = {'demo/index.html': 'ok'}
+        for i in range(1900):
+            files['demo/' + str(i).zfill(4) + 'x' * 215 + '.txt'] = 'x'
+        self.assertTrue(self.validate(self.bundle(files))['validated'])
+
+    def test_service_credentials_are_rejected_without_echo(self):
+        tokens = ['sb_secret_' + 'x' * 32, 'sk_live_' + 'x' * 32,
+                  'rk_live_' + 'x' * 32, 'whsec_' + 'x' * 32,
+                  'AKIA' + 'A' * 16, 'AIza' + 'a' * 35]
+        header = base64.urlsafe_b64encode(b'{"alg":"HS256"}').rstrip(b'=').decode()
+        for role in ['service_role', '\\u0073ervice_role']:
+            payload = ('{"role":"' + role + '"}').encode()
+            tokens.append(header + '.' + base64.urlsafe_b64encode(payload).rstrip(b'=').decode() + '.' + 'x' * 43)
+        for token in tokens:
+            with self.subTest(kind=token[:5]):
+                # A fresh real bundle for every credential; no scanner-only mock.
+                values = self.bundle({'demo/index.html': token})
+                with self.assertRaisesRegex(p.PublicationRejected, 'Credential') as error:
+                    self.validate(values)
+                self.assertNotIn(token, str(error.exception))
+
+    def test_public_keys_and_anon_jwt_remain_allowed(self):
+        header = base64.urlsafe_b64encode(b'{"alg":"HS256"}').rstrip(b'=').decode()
+        payload = base64.urlsafe_b64encode(b'{"role":"anon"}').rstrip(b'=').decode()
+        content = 'pk_live_' + 'x' * 32 + ' sb_publishable_' + 'x' * 32
+        content += ' ' + header + '.' + payload + '.' + 'x' * 43
+        self.assertTrue(self.validate(self.bundle({'demo/index.html': content}))['validated'])
+
+    def test_unchanged_own_credentials_still_block_publication(self):
+        demo = self.repo / 'demo'
+        demo.mkdir()
+        (demo / 'old.js').write_text('sb_secret_' + 'x' * 32)
+        self.git('add', '.')
+        self.git('commit', '-qm', 'existing own file')
+        self.base = self.git('rev-parse', 'HEAD')
+        with self.assertRaisesRegex(p.PublicationRejected, 'Credential'):
+            self.validate(self.bundle())
+
+    def test_unchanged_own_link_still_blocks_publication(self):
+        demo = self.repo / 'demo'
+        demo.mkdir()
+        (demo / 'old.txt').symlink_to('/etc/passwd')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'existing own link')
+        self.base = self.git('rev-parse', 'HEAD')
+        with self.assertRaisesRegex(p.PublicationRejected, 'Links'):
+            self.validate(self.bundle())
+
+    def test_malformed_jwt_is_not_executed_or_echoed(self):
+        for payload in [b'not-json', b'{"role":', b'[]']:
+            token = 'eyJhbGciOiJIUzI1NiJ9.' + base64.urlsafe_b64encode(payload).rstrip(b'=').decode() + '.signature'
+            with self.subTest(payload=payload):
+                self.assertFalse(p.contains_credential(token.encode()))
+
 
 if __name__ == '__main__':
     unittest.main()
+
