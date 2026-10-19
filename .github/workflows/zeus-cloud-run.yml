@@ -24,6 +24,10 @@ jobs:
       - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
         with:
           python-version: '3.12'
+      - name: Install the locked cloud dependencies (hashes required)
+        run: python -m pip install --require-hashes --no-deps -r requirements-cloud.txt
+      - name: Worker and agent load with the locked dependencies only
+        run: python -c "import supabase, anthropic, pypdf, desktop_agent_v1_2, safety_v2, browser_controller"
       - run: python -m unittest discover -s cloud -v
       - run: python cloud_runtime.py --preflight
       - name: Run one task only after review gate is lifted

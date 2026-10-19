@@ -8,6 +8,17 @@ Granskat: `cloud_runtime.py`, `cloud/test_runtime.py`, `.github/workflows/zeus-c
 hjärtslag, checkpoints, växeln som enda modellväg, ingen leverantörsnyckel i GitHub,
 actions låsta på SHA). Tre blockerande fynd måste rättas först; de är små.
 
+## Status 2026-10-19 (Tobias: "gör molnrättelserna själv")
+
+M1 och M3 rättas av Claude i stället för ChatGPT:
+- `requirements-cloud.txt`: 40 paket, exakta versioner och sha256-hashar, låsta för Python 3.12 på Linux.
+- `zeus-cloud-run.yml` installerar listan med `--require-hashes --no-deps` och prövar att workern och agenten laddar.
+- `browser_controller.py` importerar Playwright först när en webbläsare startas. Molnet har ingen webbläsare och svarar "finns inte".
+- `cloud_runtime.cloud_capabilities()` ger `ide_underlag` när pypdf finns och aldrig `bygge`.
+
+M2 är rättat i 121 (PR #29). Kvar före första körningen: Tobias klick på #29 och
+den här PR:en, servernyckeln i `zeus-cloud`, och en PR som slår på `EXECUTION_APPROVED`.
+
 ## Blockerande
 
 | # | Fynd | Belägg | Rättelse | Ägare |
