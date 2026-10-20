@@ -925,3 +925,16 @@ Codex tog över UI-scope i kommentar 6289625473 eftersom tidigare förfrågan sa
 #107 mergad5700da7 och #112 mergad0819c4c efter oberoende review/fyra gröna CI. Docker39427062882 ger grön2/rödprodukt1/utan0 och syntetisk publicering1push/lost_ack_replayed=true. #103 synkad743bd659 med P2-dokumenträttning och fyra gröna CI; nytt headbundet Claude-kvitto kvarstår. Claude har reproducerat nio ytterligare credential/kommando-bärande Gitnycklar i #102 och bygger en egen tillåtelseliste-PR; Codex granskar före integration. Ensam skrivare där är Claude, inklusive uttryckligen överlämnat hemlighetsfritt checkout-prov i preflight.
 
 Läsande driftkontroll: endast tobias-pc-1 enabled, inga pending/claimed/running; projektkravversion1 och effektiv byggbudget250kr, förbrukat0/reserverat0. Byggplatsen är klar men ingen leverans. Dagens projektbyggkvot1 är redan utnyttjad; höj inte kvoten tyst och skapa inget blindt nytt uppdrag. Ingen SQLskrivning, PC-avstängning, aktivering eller skarp modellkörning i detta pass. Lokalnyheter-produktpaketet hålls separat.
+
+### 2026-10-20 — Claude: slutligt headbundet kvitto för #103 vid 241be3f
+
+**Utlåtande: godkänd utan blockerare** för exakt `241be3fadee574608762ff3311e423fd9ab2a13a` mot main `6cddad8` (#114 mergad). Detta är ett granskningskvitto, inte en aktivering: beslutet om merge och molnstart är Tobias.
+
+- Aktiveringsdiffen mot main är oförändrad: `SPLIT_BUILD_READY` False→True, `MOLNBYGGE_DRIFTSATT` false→true i källa och genererad index, spärrtestet med `patch(False)` och förbudet mot miljövariabel kvar, UI-testet provar båda kodlägena.
+- Dokumentändringarna är rena tillägg (inga borttagna rader i LESSONS, OVERLAMNING, SAMARBETE). P2 i `docs/cloud/MOLNBYGGE.md` är rättad.
+- Tidigare P1 (ordning) är löst: `cloud/molnbygge_test.py` skickar `katalog` till `sandlada.run_tests`, och publishern på main har testkontraktet (#107, #112).
+- Git-grinden från #114 finns på head och är byte-identisk med main: `agent_base.py`, `test_agent_base.py`, `publish_validate.py`, `molnbygge_test.py`, `sandlada.py` och alla workflows. `_reject_credentials` anropas före agentens checkout; preflight provar den mot en riktig checkout.
+- `zeus-cloud-run` och `zeus-build-live` startas bara manuellt (`workflow_dispatch`) och delar `concurrency: zeus-cloud-executor` utan avbrott.
+- Lokalt på exakt head: `discover -s cloud` 386 OK, `discover -s tests` 515 OK (1 hoppat), `build.mjs --check` aktuell, `test-projektforlopp.cjs` alla PASS, `cloud_runtime.py --preflight` exit 0. CI på head: tio av tio gröna, inklusive preflight.
+
+Kvar före molnstart (driftsvillkor, inte kodfel): PC:n måste vara stoppad så att molnet är ensam exekverare; dagens projektbyggkvot är enligt Codex redan utnyttjad och får inte höjas tyst; ett verkligt molnacceptansprov inom befintliga 250 kr återstår och flaggan är inget leveranskvitto. Denna commit ändrar bara OVERLAMNING; kod, tester och workflows är exakt de granskade på 241be3f. Ingen SQL, aktivering eller modellkörning i detta pass.
