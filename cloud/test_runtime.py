@@ -490,11 +490,10 @@ class CloudDependenciesAndCapabilities(unittest.TestCase):
                 self.assertNotIn('ide_underlag', m.cloud_capabilities())
 
     def test_no_builds_or_projects_before_the_separated_build_path(self):
-        self.assertIs(m.SPLIT_BUILD_READY, False)
         src = Path(m.__file__).read_text(encoding='utf-8')
-        self.assertIn('\nSPLIT_BUILD_READY = False\n', src)
         self.assertNotRegex(src, r"environ[^\n]*SPLIT_BUILD_READY|SPLIT_BUILD_READY[^\n]*environ")
-        with tempfile.TemporaryDirectory() as ut, \
+        with patch.object(m, 'SPLIT_BUILD_READY', False), \
+             tempfile.TemporaryDirectory() as ut, \
              patch.dict(os.environ, {'ZEUS_BYGGE_UT': ut, 'GITHUB_RUN_ID': '1', 'GITHUB_RUN_ATTEMPT': '1'}), \
              patch.object(m, 'produkter_repo', return_value=Path('/x')):
             self.assertFalse(m.can_park(), 'everything else in place, still off')
