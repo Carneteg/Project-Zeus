@@ -806,3 +806,12 @@ På main4fa2d149 reproducerades worktree-konfiguration, URLomskrivningar och ytt
   - Ett torrt CI-prov visar att `actions/checkout` med
     `persist-credentials: false` bara skriver tillåtna nycklar.
   - Ingen aktivering har gjorts.
+- **Tillägg:** Tobias överlämnade ett enda avgränsat steg till Claude.
+  `zeus-cloud-preflight.yml` har nu steget "Git-konfigurationsgrinden
+  godkänner den riktiga checkouten".
+  - Steget kör `_reject_credentials(Path.cwd())` direkt efter
+    `actions/checkout` med `persist-credentials: false`, före övriga steg och
+    utan hemligheter.
+  - Vid avslag skrivs bara sektionsnamn ut, aldrig värden eller hela
+    nyckelnamn.
+  - Resten av flödet är oförändrat.
