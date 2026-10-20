@@ -306,3 +306,5 @@ Zeus är koordinatorn; detta är kärnans generella test/publiceringskontrakt, i
 
 
 - 2026-10-20, Codex: Kör molnstarten med verkliga entrypoints utan leverantörsnycklar. worker.get_client är PC-startkod med obligatorisk ANTHROPIC_API_KEY och får inte användas för molnets databasanslutning, agentkvitto eller reconcile. En ren kontrollplansklient ska bevara projekt/main/.env/nyckelgrindarna; modellen använder alltjämt växeln och Vault. Importprov och attrappad run_once upptäckte inte startfelet i39434824468.
+
+- 2026-10-20, Tobias/Codex: Projekt ska ta emot tillägg efter start via enkel fritext, behålla tidigare krav och anpassa plan/fortsatt bygge inom mandat och budget. Spara tillägget idempotent som versionerad beställning. En äldre bygg-/test-/granskningsversion får aldrig slutkvittera senare tillägg; även redan levererat projekt ska kunna få en ny utvecklingsomgång utan att förlora tidigare leverans.
