@@ -36,6 +36,9 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # Ändrar du ett kontrakt måste du ändra raden här i samma commit. Det är
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
+    "views/zeus_projekt_tillagg_status.row.schema.json": "c38fce030e7c20213db8d28dd8e24e742bc6fe9f00f90393082f9fbb70152d34",
+    "rpc/zeus_projekt_lagg_till.response.schema.json": "720d17685d18ca4421ff3539038c8fb9f5cabeeda77dc169c74435185b62295d",
+    "rpc/zeus_projekt_lagg_till.args.schema.json": "68b96f9ad50707f93472cd70cf1e59aef2b2a35ea01a3911ed7d7ab2a8c10175",
     "views/zeus_projekt_produktkrav.row.schema.json": "13e1c45ec570e827e5d600b998861494ca44ae75cb86caa91b8442b4ed1f2ea6",
     "views/zeus_projekt_infrastruktur.row.schema.json": "a67f4388bff216aa840c0b972fe7077af6ec4a0bf168a8f322aac195d899ff4a",
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
@@ -137,7 +140,7 @@ CHECKSUMS = {
     "rpc/zeus_utskick_pausa.response.schema.json": "ed56f41761435f3eb5f3913532de90aff76b964b57155158fa9db6695013e8ed",
     "rpc/zeus_utskick_svar_hanterad.args.schema.json": "99d5768be799938cd6ef3c45800b03ce196eeff6785076f48ec1d23969929df5",
     "rpc/zeus_utskick_svar_hanterad.response.schema.json": "158f164034a6724ea3b3e119a7b105e74327703839b437c260dae4c5f7a2b6a5",
-    "sites-access.json": "8062ce2d179f157cc0d6086415af0c407095ed6cce1c5b3ac9529e9b4b99ddb6",
+    "sites-access.json": "49234952e4e6f0d4bc7cb6cd848a22a54431e6cc524d74564c8d5ade3e05a200",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",

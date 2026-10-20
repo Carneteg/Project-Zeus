@@ -150,8 +150,14 @@ grant execute on function zeus_projekt_lagg_till(uuid,uuid,int,text) to authenti
 
 create view zeus_projekt_tillagg_status with(security_invoker=true) as
 select a.id,a.project_id,a.version,a.text,a.created_at,
- case when exists(select 1 from zeus_projekt_kravbindning k join agent_tasks t on t.id=k.task_id
-      where k.project_id=a.project_id and k.version>=a.version and t.status='completed') then 'klar'
+ case when not exists(select 1 from zeus_projekt_produktkrav p,
+       jsonb_array_elements_text(p.bestallda) e
+       where p.project_id=a.project_id and p.version=(select max(v.version) from zeus_projekt_produktkrav v where v.project_id=a.project_id)
+       and lower(btrim(e))=lower(a.text)) then 'ersatt'
+  when exists(select 1 from zeus_projekt_kravbindning k join agent_tasks t on t.id=k.task_id
+      join zeus_projekt_produktkrav p on p.project_id=k.project_id and p.version=k.version
+      where k.project_id=a.project_id and k.version>=a.version and t.status='completed'
+        and exists(select 1 from jsonb_array_elements_text(p.bestallda) e where lower(btrim(e))=lower(a.text))) then 'klar'
   when exists(select 1 from zeus_projekt_kravbindning k join agent_tasks t on t.id=k.task_id
       where k.project_id=a.project_id and k.version>=a.version and t.status in ('claimed','running')) then 'pagaende'
   else 'vantar' end as status

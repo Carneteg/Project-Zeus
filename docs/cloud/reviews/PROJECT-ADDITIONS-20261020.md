@@ -18,3 +18,12 @@ Klienten återanvänder exakt request efter okänd kvittens och bevarar nyare ut
 Lokala prov: byggd index; befintligt test-projektforlopp.cjs grönt; nya test-projekttillagg.cjs7 grupper gröna: kontrakt, dubbelklick/utkast, lost ACK, felaktigt kvitto, CAS, session/generation/klient, projektbyte. Ny144 har10 rollbackprov inklusive gammal respektive aktuell parkera/hämta/kontrollera/avsluta/preview_resultat. Postgresproven är skrivna men ännu inte körda. Separat faktiskt anropad Codex-läsreview hittade och fick rättat klientbyteslås, verifierade fyra klonade funktioner mot main och fann inga kvarvarande blockerare i då granskad kod. Detta är inte Claude-områdesreview eller driftacceptans. Granskaren skrev därefter endast den separata klienttestfilen.
 
 Nästa: kör och rätta CI, få aktuell oberoende områdesreview, uppdatera bas, integrera och följ befintliga SQL-/releasevillkor.143/144 ej installerade, ingen UI-release och inget affärsprojekt startat. Verifierad extern API-kostnad för isolerade prov0; modellkostnaden för arbetsinsatsen kan inte mätas här.
+
+
+## Samordningskontroll efter avbruten publicering
+
+PR123 har under avbrottet nått revision4 d228d8645790546903d834b3ff675a5a0e50bf85, och PR124 har granskat fem kontraktsfynd. Detta implementeringsutkast129 är inte en implementation av det frysta kontraktet: någon frysning finns ännu inte. Claude har reserverat143 men endast skrivit förslag. Ingen parallell SQL-pipeline har startats.
+
+129 har därför markerats DRAFT och får inte mergas/installeras. Avvikelser att samordna: argumentnamn och svar; tilläggsproveniens och uttryckligt granskade tillägg; fryst leveranstupel med kravhash/commit/paket/run/review; versionsbunden agentläsning och säker ombindning; separata vänteskäl; bevarad klar-status under vidareutveckling; dispatchval i stället för omedelbar köning. Befintlig versionbindning i129 är konservativ, förnyar inte agentuppdrag. Ingen färdig funktion påstås från detta utkast.
+
+Direkt rättat i129: borttaget tillägg får status ersatt även om en senare kravversion levererats; avslutat bygguppdrag visas utan påstående om verifierad slutleverans. Nya kontraktschecksummor och klientregressioner ingår. Lokal klientkod grön; första CI hittade saknade checksumsposter, vilket rättats. Databasresultat och slutlig review återstår. Skrivägare för fortsatt runtime måste kvitteras i samma PR innan någon annan tar över143.

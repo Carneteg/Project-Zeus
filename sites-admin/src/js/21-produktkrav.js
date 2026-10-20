@@ -10,7 +10,7 @@ function projektTillaggHtml(pid,r){
  const d=typeof thinData==='object'&&thinData?thinData.zeus_projekt_tillagg_status:null;
  const u=projektTillaggUtkast[pid]||{},redo=d&&!d.error&&r!==undefined;
  const rows=redo?(d.rows||[]).filter(x=>x.project_id===pid):[];
- const etikett={vantar:'Väntar på nästa bygge',pagaende:'Byggs',klar:'Verifierat i bygguppdrag'};
+ const etikett={vantar:'Väntar på nästa bygge',pagaende:'Byggs',klar:'Bygguppdrag avslutat',ersatt:'Ersatt i senare kravversion'};
  return `<section class="project-forlopp"><h4>Lägg till i projektet</h4>
  <p class="muted">Skriv vad du vill lägga till. Zeus uppdaterar planen och bygger vidare inom projektets budget och mandat.</p>
  <label for="projektTillaggText">Vad vill du lägga till?</label>

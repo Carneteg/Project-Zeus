@@ -34,7 +34,8 @@
       "enum": [
         "vantar",
         "pagaende",
-        "klar"
+        "klar",
+        "ersatt"
       ]
     }
   }

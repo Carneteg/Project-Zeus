@@ -153,6 +153,12 @@ begin
    perform zeus_projekt_lagg_till(pa,req,0,'Byt tidigare request till en helt annan beställning');
    m[8]:=coalesce(m[8],'ändrat requestinnehåll godkändes');
   exception when others then if sqlerrm not like 'zeus_spärr: request-id används redan%' then raise;end if;end;
+  -- A later full replacement can remove an addition. Version order is not proof.
+  perform zeus_projekt_satt_produktkrav(pa,
+    '["Lägg till ett nytt svenskt nyhetsbrev","Lägg till sökning bland tidigare nyhetsavsnitt"]',
+    '["Kontaktformuläret ska visa ett mottagningskvitto"]','["Automatiska sponsorbrev är inte beställda"]','agaren');
+  if (select status from zeus_projekt_tillagg_status where id=req)<>'ersatt' then
+   m[8]:=coalesce(m[8],'borttaget tillägg verifierades genom versionsordning');end if;
   -- 9: owner-only rows and no direct write/RPC access for service_role.
   if has_table_privilege('service_role','zeus_projekt_tillagg','select')
     or has_table_privilege('authenticated','zeus_projekt_tillagg','insert')
