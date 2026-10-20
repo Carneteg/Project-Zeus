@@ -306,3 +306,5 @@ Zeus är koordinatorn; detta är kärnans generella test/publiceringskontrakt, i
 
 
 - 2026-10-20, Codex: Kör molnstarten med verkliga entrypoints utan leverantörsnycklar. worker.get_client är PC-startkod med obligatorisk ANTHROPIC_API_KEY och får inte användas för molnets databasanslutning, agentkvitto eller reconcile. En ren kontrollplansklient ska bevara projekt/main/.env/nyckelgrindarna; modellen använder alltjämt växeln och Vault. Importprov och attrappad run_once upptäckte inte startfelet i39434824468.
+
+- 2026-10-20, Codex: Håll publicerarens testfilnamn i fas med workerns PROJEKT_TESTFIL via paritetsprov som läser enbart AST-literal, utan workerimport. Prova både ändrad och oförändrad felaktig egen testfil i riktiga Gitbundles, positiv60teckengräns och minnesmutation av gamla regeln. Försvar på djupet är inte bevis på ett tidigare livekringgående eller full produktleverans.
