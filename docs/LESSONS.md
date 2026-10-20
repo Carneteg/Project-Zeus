@@ -1,4 +1,297 @@
-undefined
+# Lessons ledger
+
+Accumulated project memory. Read in full before starting any task (see `.claude/skills/improvement-loop/`). Append new lessons at the end of the matching section, dated. Never delete — mark superseded entries instead.
+
+## Working rules (binding)
+
+- Deliver complete files, never manual indentation edits or fragments the user must splice in. (User rule, 2026-08.)
+- Keep checkpoint versions: superseded releases go to `archive/`, never deleted. (2026-08-22)
+- ~~The agent imports `from safety import ...` — the safety module must exist as `safety.py`.~~ **SUPERSEDED 2026-10-10:** only the archived v1.0 agent imports `safety.py`. The live gate is `safety_v2.safety_check_v2`, and the v1.0/v1.1 checkpoints now live in `archive/v1.0-v1.1/`. Versioned snapshots still keep their `_vNN_verified` names there. (2026-08-22, superseded 2026-10-10)
+- ~~`requirements.txt` is the frozen v1.0 Windows environment... Do not "clean it up".~~ **SUPERSEDED 2026-10-10:** the desktop agent that needed it is gone. The file now lives at `archive/v1.0-v1.1/requirements.txt` and `requirements-worker.txt` is the single, complete list (supabase, anthropic, playwright). (2026-08-22, superseded 2026-10-10)
+- Frozen/verified files are not edited casually — changes go through a new version, verified, then frozen. Since 2026-10-10 the frozen v1.0/v1.1 set (`desktop_agent_v1_verified.py`, `safety.py`, `worker_v1_1.py`, the v1.0 audit) sits in `archive/v1.0-v1.1/`; `browser_controller.py` is still live at the root.
+
+## Security & privacy (binding)
+
+- This project is private. Never put any of its content in a public repo, and never in another project of the owner's — Zeus work stays in `Carneteg/project-zeus` and its own Supabase project (`zxxxmxrhvhxpvgqebqhb`). Nothing else is in scope, whatever else happens to be attached to a session. (2026-08-22, generalised 2026-10-10 at the owner's request)
+- Secrets (OpenAI key, Supabase service role key) live only in environment variables on the Windows PC. Never in code, never committed, never in a frontend. If a key is ever committed: rotate immediately — removing the file later does not remove it from git history. (2026-08-22)
+- `screenshots/`, `logs/`, `browser-profile/` are git-ignored and must never be committed or uploaded to Supabase. Screenshots capture whatever is on screen. (2026-08-22)
+- Supabase posture: RLS on with zero policies (deny-by-default); `claim_next_task` execute revoked from public/anon/authenticated, granted to service_role only; `search_path` pinned on the security definer function. Run `get_advisors` (security) after every DDL change — it caught the publicly-callable RPC. (2026-08-22)
+- Transport tests mark tasks `done_test`, never `completed`, so a test can never be mistaken for a real execution. (2026-08-22)
+- Session-cookie and browser-profile MCP servers are never wired into Zeus, however useful the data looks. A `sessionid` is the whole account (DM included), cannot be scoped or revoked per key, and scraping breaks the platform's ToS. Handing an unvetted local npm package the Chrome user-data dir is worse: that directory holds every site's cookies, and `npm install` runs postinstall scripts from the whole dependency tree — reading the repo's own code does not cover that. Rejected concretely 2026-08-27: `instagram-server-next-mcp` (48 stars, single dev, Chrome-profile scraping). Zeus's MCP client only dials owner-registered hosted https servers, so such a server is unreachable by design — keep it that way. Want the data? Use the official API behind an owner-added least-scope key (`instagram_lookup`, built the same day), or do it by hand. (2026-08-27)
+- **"The board" ≠ Board OS (binding, 2026-10-11).** "The board" is a separate project in the owner's Claude chat that also holds unrelated material; Board OS is Zeus's database-governed board. The owner asked to connect The board to Zeus, then made clear the two are different and must not be mixed. I first proposed syncing this repo's docs into The board via GitHub — wrong: that would have put Zeus content into a project holding other things, exactly what the private-project rule forbids. Settled design: a manual one-way lock. Owner-picked, Zeus-relevant memos go The board → `docs/styrelsemote/` marked "Källa: The board (ägarens underlag)"; they are input, never a Board OS decision, and authorize nothing. Nothing goes Zeus → The board automatically. Before proposing any link between two of the owner's projects, ask what else lives in each. (2026-10-11)
+
+## Environment constraints (learned the hard way)
+
+- The Claude GitHub App cannot create repositories (403). The user creates the repo on github.com (private, empty — no README init); Claude then connects it via add_repo and pushes. (2026-08-22)
+- A new Supabase project in this org costs 10 USD/month — always confirm cost with the user before creating one. Dedicated project chosen deliberately: the service role key on the PC can then only reach agent data. Project: `desktop-agent`, ref `zxxxmxrhvhxpvgqebqhb`, eu-north-1. (2026-08-22)
+- Remote Claude sessions are ephemeral containers: `~/.claude` and any uncommitted file is lost when the container is reclaimed. Anything worth keeping must be committed and pushed. This repo is the only durable memory. (2026-08-22)
+
+## Roadmap decisions (binding until user changes them)
+
+- v1.1 = transport only: `worker_v1_1.py` (now `archive/v1.0-v1.1/`) does not import the agent; kill switch proven before anything else. (2026-08-22)
+- v1.2 = first time remote input touches the machine: wire `run_agent(goal)` to claimed tasks TOGETHER WITH the semantic (target-aware) safety gate and async approvals — never before. The RED approval path being unreachable by tool name is the single most important gap. (2026-08-22)
+- Approvals must become async via `agent_approvals`/`waiting_approval` — a console `input()` would hang an unattended worker. (2026-08-22)
+
+## Board OS (binding, 2026-09-16)
+
+- The doctrine is now "lär fritt, agera gatat UTÅT": internal moves (start/pause/kill a project, dispatch work, log a decision) belong to the board; anything that leaves the machine, binds the owner, or spends money is his click. Full charter: `docs/BOARD_OS.md`. (2026-09-16)
+- Caps live in DATABASE TRIGGERS, never in app logic: the worker holds the service_role key and bypasses RLS, so a Python-side cap is a suggestion. 10 active projects, 500 kr per purchase, 500 kr per month for all Zeus (owner decision 2026-10-12; formerly 2 000), 12 board dispatches per day. `supabase/migrations/` is in AGENT_CORE_MARKERS so the agent cannot edit the files holding them. (2026-09-16)
+- An unanswered request is never an approval, and the board cannot answer for the owner: the trigger refuses `godkänd`/`avslagen` when the caller is service_role. (2026-09-16)
+- Revenue is VERIFIERAD only with a named real source (payment, payout, bank export) — a check constraint, not a prompt instruction. Assumed revenue is shown separately and never summed in. (2026-09-16)
+- The board never writes its own goals: it picks a type (research/värdering/utkast/bygge/test) and the worker composes the goal with the hard lines baked in. A self-dispatching loop on a poisoned premise is the main new risk; the daily cap bounds it. (2026-09-16)
+- Run `get_advisors` after every DDL change — it caught SECURITY DEFINER trigger functions exposed as REST endpoints to `anon` right after 025/026 (fixed in 027). (2026-09-16)
+
+- The revenue ladder (2026-09-16) steers the board: verified net profit per calendar month, a step held for a whole month to count, two consecutive months below to drop one. It unlocks PROPOSALS, never authority. Slots start at 3 and open one per project earning its first verified krona, ceiling 10. Verified end to end with stub data including the downgrade. (2026-09-16)
+
+- Stripe is multi-account by design (2026-09-16): the registry stores the NAME of the env var holding a restricted read key, never a key, and a check constraint rejects anything resembling one. Zeus never enumerates Stripe accounts, so an unregistered account — such as the owner's pre-existing unrelated one — is unreachable rather than merely off-limits. The board never creates an account; that is a "stöd" item for the owner. (2026-09-16)
+- Schedules requiring new worker code declare a capability; the dispatcher skips them WITHOUT stamping last_run_on while no worker advertises it, so they fire by themselves after a restart instead of failing mid-run. (2026-09-16)
+- A worker that has been offline for weeks has a queue waiting for it: 7 stale tasks (a morning brief 18 days old, a superseded retro, two scout runs with August digests) would all have fired on restart and billed against the monthly ceiling for reports about a period that had passed. Check the queue before telling the owner to restart. (2026-09-16)
+
+- The owner's other Stripe account (`acct_1TxqHMJXN4oqaVby`, Buymeacoffee) is on a denylist enforced by a trigger, with no admin write policy: it cannot be registered, nor slipped in by updating an existing row. Only `acct_1UGN2QJ3BfCmFQCa` (Refraim AB) may be used. (2026-09-16)
+- The restricted key is verified by proving it CANNOT write, not only that it can read — but that write test runs in sandbox only: a successful write in live would create a real product, which the owner has forbidden. Safety checks must not themselves break a rule. (2026-09-16)
+
+- A loader that fails silently costs a debugging round: `load_dotenv` returned quietly when `.env` was missing, so a misnamed `.env.txt` (Notepad's default on Windows) looked identical to a perfect load. It now prints the path it tried and the variable NAMES it loaded — never a value — and `get_client` names exactly which rows are missing. Startup diagnostics must distinguish "not found" from "found but incomplete". (2026-09-16)
+
+## Renodlingen (binding, 2026-10-10)
+
+- The project is exactly this: **agents create a business, follow the budget, maximise profit.** Anything that does not serve it was removed on the owner's instruction — desktop control and screenshots, the scout and its source registry, memory, the skills channel, the MCP client, YouTube/Instagram lookups, email notifications, nine admin templates and six admin cards. Agent 34 -> 19 tools, 2801 -> 1488 lines; worker 1614 -> 1103; admin 2058 -> 1431. Before adding anything back, say which of the three it serves. (2026-10-10)
+- The desktop hands were removed AFTER flagging that the owner had insisted on them three weeks earlier; he confirmed. Never silently reverse a standing instruction because a newer one implies it — name the conflict and let him decide. (2026-10-10)
+- A deleted feature can still fire: schedules live in the database. `worker_v1_2.py` therefore fails any task carrying a retired placeholder or naming a removed tool, for free, before the model is called. Removing code is only half of removing a feature. (2026-10-10)
+- Cutting code by text anchors broke three things my own grep did not see: a handler for a deleted element (`$("qAsk").onclick`) that would have thrown at page load and killed the whole admin, a card whose `<div>` had no `id` (Rapporter) swallowed by a neighbouring cut, and `MONTH_START` which the economy maths needed. Lesson: after structural deletion, verify that every `$("id")` resolves and run the render tests — a parse check is not enough. (2026-10-10)
+
+- **Supabase scope (binding, 2026-10-10).** The owner's account holds several projects unrelated to Zeus and one connector reaches all of them, distinguished only by an id. Every Supabase call for Zeus names project `zxxxmxrhvhxpvgqebqhb` and no other project is in scope — not to read, not to "just look". The worker refuses any other `SUPABASE_URL` (`ZEUS_SUPABASE_REF`), and `tests/test_project_isolation.py` fails if any other project reference appears anywhere in the repo, without naming one. Do not copy another project's name or id into Zeus documents: that would import outside context, which is its own kind of mix-up. (2026-10-10)
+- **A Supabase tool that hangs is not necessarily a database that hangs.** On 2026-10-10 DELETE and DROP TABLE timed out through the tool on every attempt, over many tries, while INSERT, UPDATE and ALTER TABLE ... SET SCHEMA worked. Proof it was the tool: during the hang `pg_stat_activity` showed no active backend and `pg_locks` no ungranted lock, `statement_timeout` never fired, and deleting a fresh unreferenced row by primary key hung identically. I wrongly suspected a foreign key first (22 tasks did point at the schedules) and added `ON DELETE SET NULL` for it — a harmless fix, but not the cause. Method that found it: run the stuck statement and monitor the database IN PARALLEL, with the monitor built so it sleeps inside the query before it looks. Workaround: MOVE tables to an unexposed schema instead of dropping them, and DISABLE rows instead of deleting them. (2026-10-10)
+- **Check that a capability exists before offering it.** I offered "pause the project, reversible" for two paid-plan Supabase projects; pause is free-tier only, and the only way around it was a plan downgrade that would have hit every other project in the account. Nothing was changed, but the owner chose an option that did not exist. Verify the precondition first, then offer. (2026-10-10)
+
+## Samarbete och adminyta (binding, 2026-10-11)
+
+- Ägarens beslut 2026-10-11: Kommandobryggan i ChatGPT Sites (`zeus-kommandobryggan.superisle32.chatgpt.site`, källa i `sites-admin/`) är adminytan och platsen för beslut. Den ersätter `project-zeus-admin.vercel.app` i den rollen. Vercel-adminen (`admin/`) låses när Kommandobryggan klarar allt den klarar; fram till dess testas båda sidorna.
+- ChatGPT och Claude bygger Zeus tillsammans: ChatGPT sköter adminytan och molnagenten, Claude sköter kod, tester och migrationer, Board OS föreslår och ägaren godkänner. Rollerna och passloggen finns i `docs/SAMARBETE.md`, som läses i början av varje pass och fylls i innan passet avslutas.
+- Den enda sanningen är GitHub `main` och Supabase `zxxxmxrhvhxpvgqebqhb`. Det som bara finns i en chatt, en Site eller en lokal kopia gäller inte förrän det ligger där.
+- En exekverare: när molnagenten går live stängs den lokala workern av (nödstopp + `uninstall-autostart.bat`). Två exekverare mot samma kö är just felet c7d65f2 rättade på en maskin; samma worker-id på två ställen skulle dessutom få `recover_interrupted_tasks` att lägga tillbaka den andras pågående uppdrag.
+- Ingen service_role i en webbsida. Taken och grindarna ligger kvar som databastriggers, aldrig som sidlogik.
+- Kontroll 2026-10-11: ingen kod förutsätter Vercel-adminen. Workern och agenten länkar inte till någon adminadress (mejlnotiserna togs bort i renodlingen), inloggningslänken använder sidans egen adress (`window.location.href`) och Kommandobryggan använder lösenordsinloggning. Det som pekade på Vercel var dokumentation (OPERATIONS.md) och Supabase Auth-inställningen Site URL/Redirect URL, som ska flyttas till Kommandobryggan när Vercel-adminen låses. Luckan som fanns: admintesterna körde bara mot `admin/index.html`; nu körs de mot båda sidorna.
+
+## Elprisjämförelse (binding, 2026-10-11)
+
+- Ägarbeslut 2026-10-11: publiceringsmandat bara för elprissajten. Den dagliga uppdateringen publiceras utan att fråga ägaren; ändringar i kod, mallar, granskningsregler och projektregler kräver hans klick. Den automatiska publiceringen (`.github/workflows/elpris-publicera.yml`) får bara skriva `products/elprisjamforelse/published/` och vägrar committa något annat.
+- Refraim AB används inte i det här projektet, varken för konton, avtal eller på sajten. `products/elprisjamforelse/tests/test_regler.py` stoppar namnet i källkod och byggda sidor; bara regeltexten i produktens README får nämna det.
+- Ingen domän och ingen affiliate tills nytt beslut. Sajten går på Vercels gratisadress. Målet "första provisionskronan" i portföljen gäller inte förrän en ny intäktsmodell är beslutad (beslutsloggen 2026-10-11).
+- Molnbyggare går på UTC: datumet för "i dag" måste räknas i Europe/Stockholm (`run.stockholm_today`), annars visar nattbygget gårdagen.
+- Vercel-kopplingen i Claude-sessionen ser teamet men varken listar, läser eller skapar projekt (list = 0, get = 404, create = 403). Vercel-projekt skapas därför av ägaren i Vercels gränssnitt.
+- AI-texten är avstängd i den automatiska publiceringen tills nyckeln ligger i GitHub-hemligheterna och kostnaden räknas in i budgetliggaren. API-kostnad utanför liggaren skulle kringgå det samlade 500 kr-taket.
+
+## Honesty rule (binding)
+
+- Do NOT default to "great idea!". Be the verifier: name the real downside, the ToS/ban risk, the security blast radius, and the cheaper/safer alternative BEFORE building. The user explicitly asked for this (2026-08-22) after noticing over-agreeableness. Agreeing to a risky ask without flagging it is a failure, not helpfulness.
+- "No limitations" is the ask to push back on hardest: unrestricted access + remote/goal input = the maximum prompt-injection blast radius. Grow capability incrementally behind the approval/allowlist gates; that is what makes unattended running safe, not friction.
+- Social-platform automation (e.g. Instagram) violates most platforms' ToS and automated actions risk account bans/shutdown. Research + strategy + drafting are safe; automated posting/following/liking is not. Always say this plainly.
+
+## New lessons
+- Renodlingen (1c2ab23) tog bort blocket som satte run_model/run_effort i run_task men lämnade användningarna kvar. NameError i except-grenen dödade workern vid varje uppdrag; inget test körde run_task. Nu: modellen sätts för alla körningar, huvudloopen fångar fel per uppdrag, RunTaskEndToEnd-testet kör run_task med stubbad agent, och recover_interrupted_tasks lägger tillbaka ett avbrutet uppdrag en gång. Kör pyflakes på worker/agent/safety efter varje större borttagning. (2026-10-11)
+
+- SECURITY HOLE found in first live run_shell task (2026-08-22): the agent
+  bypassed the run_shell approval gate by opening a PowerShell window and
+  TYPING the command via type_text + Enter. That means "gated terminal" was
+  an illusion — arbitrary execution with no approval. FIX: safety_v2 now
+  BLOCKS type_text into any terminal/console window (TERMINAL_WINDOW_MARKERS:
+  powershell, cmd, kommandotolk, windows terminal, bash, wsl, the worker's
+  own console, ...); SYSTEM_INSTRUCTIONS force run_shell for all commands.
+  Unit-tested. Lesson: gating a tool isn't enough if another tool (typing)
+  can reach the same capability — close every path to the capability, not
+  just the named one.
+
+- run_shell added 2026-08-22 (user chose "allowlist" tier): safe_v2 classifies shell — allowlist prefix + no metacharacters => GREEN (runs directly); secrets/protection markers => BLOCKED (never, even with approval); everything else => RED (owner approves in admin). Allowlist configurable via SHELL_ALLOWLIST env var. Unit-tested 11/11. The user CLI (admin_cli.py/zeus.bat) was removed — user confirmed the admin page is their only interface. (2026-08-22)
+
+(Append here, dated. Move into a section above when a pattern is clear.)
+
+- The project is named **Project Zeus** (user decision, 2026-08-22; formerly DesktopAgent). GitHub repo: `Carneteg/Project-Zeus` (private). Frozen v1.0 files keep their internal DesktopAgent naming — never rename verified files in place.
+- Always verify a target repo is empty AND private before pushing — the name `Project-Zeus` briefly pointed at the old public Pulskoll repo during setup. (2026-08-22)
+- v1.1 transport verified end-to-end 2026-08-22: heartbeat, claim→done_test in seconds, kill switch blocks claiming while disabled and resumes cleanly.
+- v1.2 built 2026-08-22: `safety_v2.py` (semantic gate), `desktop_agent_v1_2.py` (goal-as-data, injected approval_handler + abort_check), `worker_v1_2.py` (live execution, kill switch checked between every step, async approvals via agent_approvals/waiting_approval). Semantic gate unit-tested (10/10 classifications; RED honors approve/deny). This is a NEW file set — the v1.0 frozen files are untouched.
+- The v1.2 worker needs the FULL requirements.txt (it imports the agent → mss/pyautogui/pywinauto/openai), not just requirements-worker.txt. (2026-08-22)
+- agent_tasks/agent_events have no ON DELETE CASCADE — delete events before tasks when cleaning up. (2026-08-22)
+- Admin frontend must use anon key + RLS policies for authenticated users; service-role key never goes in a frontend. (2026-08-22)
+- Admin built 2026-08-22: `admin/index.html` (magic-link auth, kill switch, approval queue, task enqueue/cancel). RLS policies (migrations 005-006) gate all four tables to `is_admin()` = the owner's email; worker (service role) bypasses RLS, anon gets nothing. Deployed to Vercel project `project-zeus-admin` (team tobiascarneteg-5898s-projects).
+- Publishable key `sb_publishable_N0Whk7UaDZUhO21G96k8yg_PADS2-SX` is safe to embed in the frontend — RLS enforces access, not key secrecy. Only the service-role key is sensitive. (2026-08-22)
+- The Vercel MCP deploy token can CREATE deployments but not read them back (list_deployments 403, get_deployment 404). Verify deploy status from the user's browser / Vercel dashboard, not via the MCP read tools. (2026-08-22)
+- Supabase magic-link auth requires the deployed URL added under Auth → URL Configuration (Site URL + Redirect URLs), or the login link won't return to the app. User must do this in the dashboard. (2026-08-22)
+- Admin page: added password login (signInWithPassword) alongside magic link — more reliable than email delivery for a single admin. Password input needed adding to the CSS input selector. (2026-08-22)
+- Owner strongly prefers NOT using PowerShell/cmd. Do all GitHub/Supabase/Vercel changes directly via integrations; minimize local steps. The ONE irreducible local step is starting the worker (it must run on the Windows PC it controls). Added .env loader (no dependency) + setup-once.bat + start-worker.bat so the owner never types env vars or commands — double-click only. See OPERATIONS.md. (2026-08-22)
+- A goal enqueued in agent_tasks addressed to Claude (a build request), not a desktop action, is not for the worker — the worker only controls the Windows desktop. Interpret intent: handle it directly, cancel the task with a note. (2026-08-22)
+- Vercel MCP deploy token: could create the FIRST deployment but a later redeploy returned 403 "no permission to create a Production Deployment". Prefer connecting the GitHub repo to Vercel for git-push auto-deploy instead of relying on the MCP deploy token. (2026-08-22)
+- .env pitfall: the real key was never saved — .env still held the placeholder `paste-...here` (length 32). Cause: Notepad "Save As" can write .env.txt, leaving .env untouched. Fix: open the existing .env and Ctrl+S (not Save As); the worker now prints a safe diagnostic (project ref, key type, length, first6/last4) so a placeholder/wrong/truncated key is obvious. (2026-08-22)
+- FIRST live run found a real safety gap (2026-08-22): on this PC `notepad.exe` launches Notepad++ which had `.env` and `API Key.txt` open in tabs; the agent focused and typed test text into `API Key.txt` (unsaved). The v1 source-protection list did NOT include secret-file names. The independent verifier CORRECTLY refused to accept completion ("typing into an existing .env / API Key.txt document") — the verification layer worked and prevented a false success. Nothing was saved to disk.
+  Fix applied: safety_v2 now BLOCKS type_text/browser_fill when the active window matches SENSITIVE_DOCUMENT_MARKERS (.env, api key, secret, token, .pem, private key, ...) or PROTECTED_SOURCE_MARKERS; credential markers extended to api key/secret/token; the agent's type_text mirrors the same lists (imported from safety_v2 so they never drift); SYSTEM_INSTRUCTIONS now forbid typing into any existing named document (only new/blank). Gate unit-tested. (2026-08-22)
+- Lesson for testing on a real desktop: the agent types into whatever window is focused. Before a live typing test, close sensitive tabs in the editor, or the run will (now safely) refuse. Consider adding a real-blank-Notepad launch path rather than relying on notepad.exe (remapped to Notepad++ here). (2026-08-22)
+- SECOND live run: safety fix + new-blank-doc instruction worked (agent avoided the .env tab, typed into a blank tab). But the document showed "Hello frn Project Zeus" — pyautogui.write() DROPS non-ASCII (å/ä/ö). Status bar confirmed 22 chars vs 23. The verifier correctly kept rejecting "omits the å in från", the agent flailed retyping (same bug each time) and hit MAX_STEPS -> failed. Root cause = the typing engine, not the logic. (2026-08-22)
+- FIX: type_text now inserts text via the clipboard (pyperclip.copy + Ctrl+V), restoring the previous clipboard after. Non-ASCII is now exact. For non-ASCII text we NEVER fall back to pyautogui.write (it would silently drop å/ä/ö and look successful). browser_fill was already fine (Playwright handles Unicode). (2026-08-22)
+- The verifier's exact-text strictness is a feature, not a bug: it caught a real one-character defect (missing å) that a lax check would have passed. Keep it strict. (2026-08-22)
+- Windows console QuickEdit gotcha: clicking INSIDE the worker's cmd window pauses the process (heartbeat goes stale, tasks stop being claimed) until a key is pressed — looks like a crash but it's frozen. Symptom seen repeatedly: worker "alive" then stale within ~1 min, task stuck pending, no claimed/running row. Immediate unfreeze: click the title bar and press Esc/Enter. Durable fix added: worker calls disable_quickedit() at startup (ctypes SetConsoleMode). (2026-08-22)
+- Running old code after a push: the worker runs whatever was on disk when it STARTED. update.bat pulls to disk but a still-running worker keeps old code in memory — must fully close the worker window and start-worker.bat again. Confirm the running version by a code-visible signal (e.g. the "via clipboard" suffix in the type_text result). Also watch for MULTIPLE worker windows from repeated launches; close all but one. (2026-08-22)
+- Admin deployed + git-connected 2026-08-22: Vercel project `project-zeus-admin` connected to Carneteg/Project-Zeus (Root Directory `admin`), live at https://project-zeus-admin.vercel.app, auto-deploys on push. Gotcha: Root Directory must be set BEFORE the first deploy or the base URL 404s and the page sits under /admin/ — fixed by setting Root Directory=admin then Redeploy. Password login works with no Supabase URL config (signInWithPassword needs no redirect). (2026-08-22)
+- Fully hands-off local setup: install-autostart.bat drops a launcher in the Windows Startup folder so the worker starts minimized at every login; the user then only uses the admin web page. (2026-08-22)
+- ✅ v1.2 PROVEN END-TO-END 2026-08-22 14:14 UTC: task 2d9fa0cc "Öppna ett nytt tomt dokument i Anteckningar och skriv exakt: Hello från Project Zeus" reached `completed`. type_text used clipboard ("via clipboard"), the document contained exactly "Hello från Project Zeus" (23 tecken, å intact), and the independent verifier accepted with UIA + status-bar evidence. Full remote loop works: admin/SQL enqueue → atomic claim → live desktop control → semantic safety gate → independent verification → status write. The agent still spends extra steps re-verifying (opened a couple of tabs) but converges; acceptable. (2026-08-22)
+- Verifier loop burns API budget on non-state-changing tasks (2026-08-23): a read-only probe ("look at the screen and answer 3 questions") could NEVER pass the strict verifier — it demands recorded tool-result evidence for a "state" that a report doesn't change — so it looped to MAX_STEPS, spending a gpt-5.4 vision call + a verifier call every step. Same failure had already killed a background-server task ("Maximum 32 steps reached"). TWO fixes in desktop_agent_v1_2.py: (A) MAX_VERIFY_ATTEMPTS=3 — after 3 rejected finish_task attempts the run returns status `verification_failed` with the agent summary + feedback instead of looping; (B) the verifier now treats OBSERVATION-ONLY goals (look/read/inspect/report/answer, with no create/type/save/send/buy/install/delete) as complete when the summary directly answers the goal, keeping the strict bar only for state-changing goals. Requires the owner to pull (update.bat) + restart the worker for it to take effect. (2026-08-23)
+- run_shell wedges the worker when it launches a detached background process (2026-08-23): `subprocess.run(capture_output=True, timeout=...)` can hang forever because the detached grandchild keeps the captured stdout pipe open, so the timeout never fires. Background servers must be started without capturing output, or not through run_shell at all. (Original note, from a project outside Zeus: `archive/andra-projekt/spelprojekt-2026-08.md`.)
+- A tool enum without the needed value makes the agent pick the nearest allowed one (2026-08-23): press_key had no F5, so "press F5" became Enter and the step looped. A tool must offer what the task needs, or refuse clearly; never let the model approximate an action. (Same archive.)
+
+- 2026-10-11: Owner requested a private Zeus administration Site and automatic updates. Sites is an authorized Zeus deployment surface; mirror its static source under sites-admin/. It controls the existing Zeus worker, not the current ChatGPT session. Keep owner RLS, approval gates and Supabase scope unchanged. Never copy .env. See docs/SITES_ADMIN.md.
+- 2026-10-11: Worker update checks must run only between tasks while enabled, pin origin to Carneteg/Project-Zeus and branch main, reject dirty/diverged trees and dependency changes, validate Python syntax, then fast-forward and replace the process. Never git checkout/reset away local work. Initial activation requires one restart of the pre-update worker. Ten mocked tests cover these boundaries; Windows restart not live-verified.
+- 2026-10-11: Auth refresh events must clear prior polling timers. Defer boot outside onAuthStateChange to avoid SDK auth-lock deadlocks. Hide the app on logout, check is_admin before rendering, and disable submit while an insert is in flight. DOM-ID, parse and mocked lifecycle tests cover the private Sites UI; browser QA was unavailable.
+- 2026-10-11, ChatGPT: Sites deployment URL is https://zeus-kommandobrygga.superisle32.chatgpt.site (without a final n). Existing documentation spells it differently; use the exact Sites-returned URL in Supabase Auth redirect allowlists. Magic link was hidden in the page; expose it and use shouldCreateUser=false. Owner account is confirmed, email auth enabled. Browser end-to-end sign-in and Auth redirect configuration remain unverified until dashboard access.
+- 2026-10-11, ChatGPT: Current claim_next_task has no worker.enabled/single-executor check. GitHub workflow concurrency does not exclude the Windows worker. Claude must enforce the owner-decided single executor atomically in the database before cloud takeover; do not substitute client-side budget caps. Draft cloud review PR #1 is not live.
+- 2026-10-11, ChatGPT: Uploaded multiworkspace spec is recorded in docs/MULTIPROJEKT_SPEC.md. Do not assume listed model names are public API IDs or subscription agents have programmatic quota/dispatch APIs. Verify provider contracts and pricing before enabling routing. Missing workspace_id, missing budget and failed budget reservation must fail closed via the reviewed database/router contract.
+
+- 2026-10-11, ChatGPT: Kommandobryggans v2-fält får bara skriva när zeus_contract_version annonserar v2. Testa exakta scheman, workspace-filter, oklar kvittens, versionskonflikt och logout före privat publicering. Registry-status sites=byggd kräver samtidig checksummeändring. Ett modellås med max 90 i backend strider mot Tobias 30-dagarsregel; klientvalidering ersätter aldrig databasspärren. Bygguppdrag med status ny är köade, inte skapade GitHub-ärenden.
+
+- 2026-10-11, ChatGPT: Idéresearch ska skilja verifierade efterfrågesignaler/priser från antagna kundantal och vinst. Redovisa moms, avgifter, gemensamma kostnader, ägartid och nollförsäljningsrisk; scenarier är aldrig verifierad intäkt. För Zeus-portföljen är docs/ideer/chatgpt-2026-10.md endast beslutsunderlag: inga tester/byggen är godkända, och större portföljkostnad kräver ägarbeslut inom databasens budget-/arbetsyteregler. Kontrollera återförsäljningsvillkor: UptimeRobot får inte användas som ompaketerad egen monitoringtjänst utan särskilt avtal.
+- 2026-10-12, Claude: the worker's auto-update decoded `git show` with the Windows code page (cp1252), and `ast.parse` then failed on an emoji in a changed file (`tests/test_board_os.py`). The update was blocked with `validation_or_git_failed`, and the PC kept running old code without anyone noticing. Now the worker decodes git output as UTF-8, `tests/test_auto_update.py` checks it, and `RepoFilesDecode` keeps every tracked .py file cp1252-decodable, because older workers in the field still validate new code that way. After every worker push, check that `agent_workers.version` changed and look for `code_update_blocked` in `agent_events`; never assume the update went out.
+- 2026-10-12, Claude: the Supabase connection (MCP) timed out on `apply_migration` three times for 047. Nothing was applied, and nothing was left running. The cause was the self-test in the same file: it contained a real `delete from` (rolled back, but still a delete). The connection asks for a confirmation that never arrives, the same pattern as 039. Fix: the schema goes in one migration and the self-test in its own (047 and 048), and the self-test checks the owner's delete right with `has_table_privilege` plus `pg_policies` instead of deleting a row. After a timeout, always check `supabase_migrations.schema_migrations` and the objects before retrying.
+
+
+- 2026-10-12, ChatGPT: Vid rebase av nyckelkontrollen, bevara main:s nya leverantörslogik och återlägg bara transportändringen. Synka inbäddade scheman exakt från contracts; testa Mistral både tillåten och förbjuden i arbetsytan och bas_url mot serverns värdmönster. Grön CI ska gälla PR:ns sista commit; review-only innebär ingen merge, publicering eller återstart av synkningen.
+
+- 2026-10-12, ChatGPT: Molnadaptern ska stoppas före registrering tills ny granskning är godkänd. Förnya låset med 042, gör förlorat lås beständigt under uppdraget, stoppa hjärtslagstråden före release i finally och hantera checkpointfel separat från uppdragets terminalstatus. Låt en kort, projektisolerad brief ersätta blandad historik; begränsa checkpointstorlek per uppdrag och hoppa över konflikter per fil med ägarhändelse.
+
+- 2026-10-12, ChatGPT: Felköåtgärder använder zeus_felko_atgard, inte direkt task-update. Lås båda åtgärderna per uppdrag under anropet och efter oklar kvittens; uppdatera verifierad felkö före nytt försök. Filtrera arbetsyta i frågan och renderingen. Kontrakt v2 betyder inte att 039 är i drift: Ångra måste ha en separat migrationsspärr i både knapp och anropsväg.
+
+- 2026-10-12, ChatGPT: Bekräfta publicering med Sites terminalstatus och exakt version/källcommit, inte en tidigare passloggs antagande. Separera publiceringskvittot från inloggad UI-verifiering. Vid publicering av en exakt godkänd källa ska en upptäckt avvikelse i SITE_BUILD dokumenteras för separat fix, inte ändras tyst.
+
+- 2026-10-12, ChatGPT: Vid UI-förenkling, bevara DOM-ID:n och data-setting-fält bakom Avancerat så befintliga ägarspärrar fortsätter gälla. Testa hela JavaScript-modulens syntax samt navigationens gamla ankarlänkar. Visa saknade driftvärden som okända; en tidslogg med osäker kvittens får inte skickas om automatiskt. SITE_BUILD och version.json måste alltid följa samma release.
+
+- 2026-10-12, Tobias/ChatGPT: docs/ZEUS-UPPDRAG.md v1.0 ersätter äldre, motstridiga uppdrag: Zeus levererar ägarens beställningar, väljer prisvärda modeller och kräver godkänd rådsutvärdering före bygge. Egen idéjakt, bevakning och självstart ska upphöra. Ändringslistan B1–B12 väntar på Tobias godkännande; ingen ändring i drift, scheman eller migrationer görs före det. En dokumentationscommit är inte tillstånd att genomföra listan.
+
+- 2026-10-12, Tobias/ChatGPT: ZEUS-UPPDRAG v1.1 godkänner särskilt avslut av Beslutsacceleratorn med historik kvar och 500 kr/mån för hela Zeus. Projektbudget standard 0, summa högst 500. B1–B12 väntar separat. Förslagsrutan ska utvärdera med skills och ronder, sedan The boards slutbedömning och Tobias bygggodkännande; extern The board är inte Board OS. En klientkontroll ersätter aldrig atomisk summaspärr i databasen.
+
+- 2026-10-12 kl. 16:54, Tobias/ChatGPT: ZEUS-UPPDRAG v1.2 supersedes earlier B1–B12 freezes: all twelve are approved, but not completed. For any production SQL that removes/overwrites data (DROP, DELETE, TRUNCATE, UPDATE without WHERE), first show the exact SQL, test on a Supabase branch, perform/report a dry run, THEN obtain explicit owner production approval. A WHERE clause is not a blanket exception for overwriting data. Do not confuse the B approval with that final SQL approval. Keep Claude backend/contract ownership and version-bound owner building approval. Weekly memo and board-cycle schedules are disabled and verified; dispatcher/mandate restrictions remain to implement.
+
+- 2026-10-12, Claude: Tobias förtydligade uppdraget (v1.3): Zeus får föreslå och själv utreda idéer inom 500 kr-taket, men aldrig själv starta projekt eller bygge. Läs alltid senaste ZEUS-UPPDRAG.md innan B-arbete; ChatGPT och Claude får ägarens svar i olika chattar, så stäm av versionen och skriv in svaret i uppdraget samma pass.
+
+- 2026-10-12, ChatGPT: Skills ska visas från hela zeus_rad_katalog med metadata och tillgänglighet, inte ersättas av knappen Styrelsemöte. Visa Domaren efter expertskills och separat The board sist. Extern The board är inte Domaren/Board OS; markera ej ansluten överlämning ärligt och starta inget genom en läsvy. Bevara senaste ZEUS-UPPDRAG v1.3 vid samtidiga Claude-ändringar.
+
+- 2026-10-12, ChatGPT: Översiktens Senaste resultat ska visa kort projekttitel, svensk status och max två rader sammanfattning; fulla agentinstruktioner/fel ligger i inbyggda detaljer. Bevara öppna detaljer vid polling och all fulltext utan dataskrivning. En screenshot måste styra vilket UI-avsnitt som förenklas.
+
+- 2026-10-12, ChatGPT: Översiktens framdrift följer beställning, utvärdering, godkännande, leverans och budget. Använd faktisk zeus_rad_status och samlad Zeus-budget; saknade beställnings-/godkännande-/leveranskontrakt ska stå ännu inte anslutna. Ett avslutat råd eller completed i agentkön är inte automatiskt bygggodkännande/verifierad leverans. Gamla ekonomiska grindar får inte visa framdrift eller tolka utebliven tidslogg som uppnått mål.
+
+- 2026-10-12, ChatGPT: När en staplad PR:s bas har införlivats manuellt i main, slå ihop aktuell main med två föräldrar och rikta PR:en mot main. Behåll båda sidors passanteckningar, räkna om checksumman från den sammanslagna registerfilens exakta byte och kontrollera CI på slutcommitten. GitHub kan visa en manuellt införlivad PR som öppen; commit-historiken och PR-statusen måste därför jämföras.
+
+- 2026-10-13, ChatGPT: Förslag ska skapa råd via zeus_rad_starta med ägarens valda, aktiva expertskills; inte vanliga exekveringsuppdrag. Visa alla skillnamn kompakt, full beskrivning i details och extern The board sist. Oklar kvittens från en icke-idempotent RPC låser omförsök tills ägaren granskat rådlistan; sena svar efter logout ignoreras. Ett lyckat svar får inte göras oklart av misslyckad statusläsning.
+- 2026-10-13, ChatGPT: Synlig-vy-polling får läsa driftmetadata utan att återskapa inställningsformulär, tappa drafts eller skillval. Visa kontaktstatus ärligt för separat cachade inställningar. Dialoger behöver semantik, Tab-fälla, Escape och fokusåterställning. DOM-ID-kontrollen får inte räkna data-task-id som id. Behåll senaste ägarundantaget för Zeus-utveckling, men aktivera inte nya byggknappar före backendmigrationsspärrarna.
+
+- 2026-10-13, ChatGPT: Exakt kostnadsredovisning följer zeus_manad_kostnad, inte summering av både routerlogg och task.cost_sek. ANY växelrad för task_id utesluter taskens aggregat, även hoppad rad/annan månad. Visa reserverat och godkända köp separat från förbrukat, räkna betalda fel och bevara avslutade projekts kostnader. Äldre loggar saknar modell och har två decimaler; gissa inte mer precision.
+- 2026-10-13, ChatGPT: Använd fasta 1/10 000-kr-enheter för belopp, Stockholm/DST-gränser för månaden, full paginering med exact count och faktiskt returnerad sidlängd. En nekad/ofullständig källa ger okänd total. Stäm av aktuell budgetbelastning mot board_budget_status och visa avvikelse; systemlogg är inte verifierad bankbetalning. Logoutsvar och föråldrade månadsläsningar ska ignoreras.
+- 2026-10-18, Claude: **GitHub-repon som Tobias nämner är verktyg för Zeus, inte affärsidéer, om han inte säger annat.** Den dagliga GitHub-bevakningen (075) gjorde affärsidéer av åtta repon som Tobias ville installera och använda i Zeus; sex idékort fick avslås. Fråga alltid vilket flöde som avses (verktyg för Zeus, komponent i ett kundprojekt eller affärsidé) innan en bevakning eller ett flöde byggs. Verktyg bedöms skriftligt (licens, säkerhet, överlapp med växeln/exekveraren, kostnad) och installeras bara efter Tobias klick. Se `docs/verktyg/GITHUB-VERKTYG-BEDOMNING.md`.
+
+## 2026-10-18: överlämningar, beroenden och citattecken
+
+- **Ett nytt beroende stoppar datorns självuppdatering.** En rad i
+  `requirements-worker.txt` ger `code_update_blocked: dependencies_changed`.
+  Workern står då kvar på gammal kod tills Tobias kör `update.bat`. pypdf
+  (9f81266) gjorde att två riktiga idéunderlag misslyckades. Säg det i samma
+  meddelande som pushen, och kontrollera `zeus_driftstatus()` innan du säger
+  "klart".
+- **Kommandobryggan kan visa kod som inte finns på main.** Sites
+  publicerades från en öppen PR (#9) med en workerändring som väntade på
+  granskning i SAMARBETE. Överlämningar står nu i `docs/OVERLAMNING.md`, och
+  publicering sker bara från main.
+- **Kontraktstestet såg bara dubbla citattecken.** `sb.rpc('…')` och
+  `.from('…')` kontrollerades aldrig. Skärpningen hittade `zeus_driftstatus`,
+  som saknades i `sites-access.json`. Testa båda citattyperna och konstanter.
+- **Självtester får inte bero på driftens läge.** Tak som testet sätter
+  (`ide.github_per_dag`, `ide.underlag_per_dygn`) räknar också riktiga rader.
+  Sätt taket till det riktiga antalet plus testets behov inom det block som
+  rullas tillbaka (112, 113).
+- **Workerns git-miljö måste klara sig utan global identitet.** CI-maskinen
+  och molnexekveraren har ingen `user.name`/`user.email`. `projekt.push` körde
+  `git rebase` utan identitet, och CI var rött (4130576) medan allt var grönt
+  lokalt, där det finns en global konfiguration. `leverans.Leverans.env` har
+  nu `GIT_AUTHOR_*` och `GIT_COMMITTER_*`, och `tests/test_projekt.py` körs
+  med tom global git-konfiguration. Kontrollera CI-körningen efter varje
+  push; lokalt grönt räcker inte.
+- **Inbäddade kopior av kontrakt glider isär.** Kommandobryggan bar egna
+  kopior av JSON-scheman. När kontraktet fick leverantören `vercel` (081)
+  nekade sidan en Vercel-nyckel som backenden tog emot. Ingen såg det,
+  eftersom klienttestet som jämför kopiorna hade varit rött sedan PR #8 av
+  helt andra skäl (inaktuella attrapper). Ett rött test som ingen äger döljer
+  nya fel. Synka kopiorna ur `contracts/` vid varje kontraktsändring, och på
+  sikt genereras de vid bygget.
+- **Kommandobryggan byggs från `sites-admin/src/`** (2026-10-18). Redigera
+  `src/` och kör `node sites-admin/build.mjs`; CI nekar en `index.html` som
+  inte är byggd. Uppdelningen gjordes med byte-identisk utdata som bevis på
+  att ingenting ändrades i drift. Det är rätt sätt att flytta stora filer.
+
+
+- 2026-10-19, Codex: I ett produktmonorepo ska publiceringens fil-, byte- och lägeskontroller omfatta hela den egna produkten, inte dess grannar. Diffkontrollen ska fortfarande omfatta hela repot för att stoppa sidoprojektsändringar. Dimensionera också Git-metadatans bytegräns efter maximal filräkning och sökvägslängd. Prova med riktiga bundles, befintliga länkar och tjänstenycklar; publika nycklar är kontrollfall. Credentialskanning är bara en heuristik.
+
+
+- 2026-10-19, Codex: En publiceringscontroller ska föra vidare samma frysta paket som validerades. Nät-/RPC-exceptions kan bära hemligheter och ska ersättas av fasta felmeddelanden. Oklart push- eller kvittoutfall kräver fjärravstämning och idempotent DB-kvitto, inte blind ompush eller gissat misslyckande. Pushkvitto är inte verifierad preview eller completed. Bevisa detta med riktiga Git-bundles och simulerade transportfel före live-adaptrar.
+
+
+- 2026-10-19, Codex: Pending är inte ett fullständigt återhämtningsflöde. En avstämd saknad ref efter pushar måste kunna nå en ny DB-grind; oklar måste kunna nå slutstatus och frigöra det aktiva indexet. Transportosäkerhet ska däremot aldrig förväxlas med bekräftat saknad ref. Klassificera SQL-spärr separat från transportfel i betrodd adapter.
+
+- 2026-10-19, Codex: Preview-infrastrukturfel (saknad betrodd lookup/deploymentbindning eller API-åtkomst) får inte förbruka produktens omförsök. Håll en lease åt gången och ge alla transportadaptrar ändliga timeouter. Verifiera kanonisk deploymentadress mot autentiserade metadata; sidan får aldrig skapa sitt eget commitbevis. Separera Vercel-token från produktens GET. DNS måste tidsbegränsas och IP-pinnas fram till TLS-anslutningen för att undvika omuppslag efter SSRF-kontroll.
+
+- 2026-10-19, Codex: Kontrollera när en återförsöksräknare faktiskt ökar. I 135 sker det vid lease, så uteblivet resultat betyder inte ett kostnadsfritt försök. Dokumentera gap mellan publicerad och registrerad och gör deploymentbindningen beständig innan workflowaktivering. En RPC-adapter ska ha fast projektorigin, explicit funktions-/argumentlista och inga automatiska retries vid oklart mutationsutfall; använd DB:s idempotens och sanitiserade spärrfel.
+
+
+- 2026-10-19, Codex: Vercels deploymentlista är kandidatsökning, inte slutbevis. Begränsa och fullfölj pagineringen, neka tvetydighet och kontrollera v13:s repo-ID, gren, commit, projekt, rootDirectory och previewtarget. Returnera aldrig rå ägarmetadata; den kan innehålla miljövärden. Spara en oföränderlig deploymentbindning atomiskt i kontrollplanet före registrering och återanvänd den vid oklar kvittens; en återstart får inte välja en ny adress.
+
+- 2026-10-19, Codex: Obemannade utvecklingspass ska utgå från beständigt GitHub-läge, inte en öppen webbläsare. Skilj aktiverat schema från verifierad körning och från driftsatt byggkedja. Spara återstående arbete och faktisk teststatus innan varje pass slutar.
+
+- 2026-10-19, Codex/Tobias: Obemannat projekt är färdigt först när alla låsta krav och obligatoriska integrationer verifierats; preview ensam räcker inte. Skapa saknade API/MCP/OAuth-behov idempotent som projektbundna metadata med tom säker platshållare, aldrig falska Vault-nycklar. Återanvänd sparad åtkomst, skilj sparad från verifierad och återuppta rätt checkpoint efter lösning. Blockera bara beroende steg, men aldrig slutkvittera med saknad obligatorisk integration.
+
+- 2026-10-19, Codex: Vid integrationsstädning jämför äldre PR-head mot main innan stängning; en manuellt införlivad eller staplad PR kan vara öppen trots ahead0. Bevara unik gammal arbetskod på separat recoverygren, inte ovanpå aktuell runtime. Samla en redan staplad komponentkedja i topp-PR med bevarad historik och omgranska samlad diff; ny main-synk kräver nya CI-resultat. Arkivera hela dagar ordagrant vid SAMARBETE-gränsen i stället för att höja testgränsen.
+
+
+
+- 2026-10-19, ChatGPT: Lagra externa källreferenser som låsta URL/SHA/licensmetadata, inte som gitlinks i Zeus. Molnbyggkedjans sandlåda granskar hela committrädet och nekar undermoduler före extraktion; även en dokumentationsreferens som undermodul skulle stoppa framtida självbyggen. Bevara tidigare kopplingar i referensregistret och Git-historiken, och försvaga inte exportkontrollen för att få in referenser.
+
+- 2026-10-19, ChatGPT: Läs projektets effektiva byggbudget med `zeus_projekt_bygg_budget` även i sista molnpubliceringsgrinden. Mandatet är oföränderligt och saknar ägarens senare godkända höjningar; jämförelse direkt mot mandatets budget blockerar giltiga byggen. Pröva höjd budget med både förbrukning under och över det nya taket.
+
+- 2026-10-19, Codex: Kombinera timeout och ägarbyte i samma regression. En timeouthelper som bara prövar status='running' kan skriva över en efterträdares uppgift även om hamta/kontrollera annars har ägarkontroll. Begränsa själva UPDATE med det parkerade byggets publicerar_worker (eller oägt), och jämför hela uppgiftsraden efter hamta, kontrollera och svep. Behåll positiva timeoutfall för ursprunglig/oägd körning.
+
+- 2026-10-20, Codex: Efter CAS av deploymentpin ska den auktoritativa vinnaren alltid återläsas, också vid lyckat svar. Vid förlorad kvittens gör en enda läsning, aldrig blind omskrivning. Validera samma ursprungliga build/task/run/attempt och fencingversion före observation; pinna om inte efter processomstart. Porttester med simulerad DB är inte verifierad beständig backend.
+
+- 2026-10-20, Codex: Ett stabilt worker-id är inte en processidentitet. Bind deploymentleasen även till aktuell workflow-run/attempt, skild från originalbyggets identitet; öka fence vid utgång/övertagande och neka äldre workflowidentiteter att återta låset. Testa den gamla körningen efter att även efterträdarens lease gått ut, och bevisa samtidigt att en giltig ny fence fortfarande fungerar.
+
+
+- 2026-10-20, Codex: När publicering och checkpointregistrering kopplas ihop ska båda kontrollplanens poster bindas till samma original-build/task/run/attempt och samma commit/ref innan deploymentmetadata hämtas. Registrering är inte verifierad leverans. Förlorad push- eller DB-kvittens ska bevisas över hela sammansättningen med riktig lokal Git och separerade, syntetiska transportnycklar.
+
+- 2026-10-20, Codex: Koppla aldrig publicering till manifestets påstådda typ/slug/filpolicy. 134hamta ger paketidentitet men ingen komplett publiceringssnapshot, och byggtabellens service_role-SELECT är avsiktligt återkallad. Använd minsta granskade snapshot-/binding-RPC, inte tabellgrant. Bind kvalitetsgranskningen till samma commit; ett trejobbsprov med simulerad DB/Vercel måste alltid märkas synthetic/live_delivery:false och får inte räknas som skarp projektleverans.
+
+- 2026-10-20, Codex: run_visual använder bara visual_image_tag och bygger inte avbilden. Varje ny separat testrunner måste köra betrodd build_visual_image före någon genererad kod; annars ger Docker125 och publiceringen ska fortsatt stoppas. Bevara röd kvalitetsgrind och kör om hela trejobbsprovet efter rättning.
+
+
+### 2026-10-20 — 137 installerad och exakt klientkontrakt
+
+137 mergad via #81 (2967a447), installerad version20261020050937. Käll-/drifthash61d73d3fce7df80fe3a8f371b909c1318064c2392437f5992c363b9e627ecf6a matchar;12/12 liveprov, inga testrader, inga direkta service_role-läsgrant. Säkerhetsrapport4/70/1; enda nya SECURITY DEFINER är ägarfunktionen för filpolicy. Varaktigt kvitto i docs/cloud/137-DRIFT-20261020.md. #75 mergad av Claude17b8395, #78 mergad77be5ac.
+
+#80 ansluter nu137:s exakta läsportar, matchar preview-ID/task/commit/url/försök mot hela leaseraden och använder snapshotens build_id i #78. Live-CLI finns som vilande komponent; inget liveworkflow eller aktivering ingår. SPLIT_BUILD_READY är fortsattFalse. Befintligt produkttoken heter ZEUS_PRODUKTER_TOKEN. Nästa liveworkflow måste separera läsbas/agent/test från skrivcredentials, återanvända Vercelåtkomst och köra riktigt acceptansprov.138 i separat #82 får inte blandas in i redan installerad137.
+
+
+### 2026-10-20 — Automatisk byggplats efter projektgodkännande (Tobias)
+
+Godkända projekt med publiceringsmandat och byggbudget ska få repo/byggmapp och nödvändigt publiceringsmål automatiskt. Screenshotens ZEUS_PRODUKTER_REPO-fel är ett historiskt PC-fel, inte bevis att GitHub saknar utrymme. Carneteg/zeus-produkter finns redan, privat, med main. Återanvänd produktmonorepot med isolerad <slug>/ och create-only ägarmarkör; skapa inte ett repo per projekt i onödan. Separat betrodd provisionering får aldrig köra genererad kod eller ändra byggflaggan.
+
+139 köar på projektbyggets INSERT och tar även med befintliga godkända projekt. Minsta service_role-RPC för lease/kontroll/kvitto samt leasebunden åtkomst till bara github/vercel i Zeus. Ingen generell Vaultläsare och inga direkta service_role-tabellgrant. Vercel/136-mål återläses och matchas; befintligt mål skrivs aldrig över. Misslyckanden lagras som fasta koder/tjänst/HTTP/tid, aldrig råa leverantörsmeddelanden. UI visar nuläge skilt från PC-historiken och varnar vid uteblivet automatikvitto. En klar byggplats är inte verifierad leverans.
+
+Workflowet förbereder en begränsad kö vid main-push/manuell start och timvis (17 minuter över); schemat kan fördröjas av GitHub och kräver dess körkvot. Återbrukar ZEUS_PRODUKTER_TOKEN eller sparad GitHubåtkomst samt befintlig Vercelnyckel. Inga nya betalkonton, domäner, planer eller databaser. SPLIT_BUILD_READY förblir False. Nya integrationer som kräver köp eller saknar förmåga ska visas som hinder, aldrig få falska kvitton. Status i detta utvecklingssteg: 139 ej installerad, självtest7 fall måste verifieras i verklig CI; 39 fokuserade Pythonprov och UI-proven gröna lokalt. Full lokal repo/DBsvit är inte kvitterad (ofullständig historisk kopia och ingen Postgres); aktuell CI och oberoende Claude-review krävs före drift.
+
+- 2026-10-20, Codex: Överför en självbärande Gitbundle med pinnad main-SHA mellan betrodd förberedelse och agent/test/publicering, aldrig hela .git-katalogen. Konfiguration, sparade authheaders, hooks och ospårade filer får inte följa med. Avvisa shallow, länkar, extra annonserade refs, fel bas och överstor överföring. Ett separat runnerprov av basen är fortfarande inte ett komplett produktbygge.
+
+- 2026-10-20, Codex: Workerns prepare() hämtar origin/main även efter att basen överförts. Bind origin till den verifierade lokala bundlen före agenten; ge inte agentprocessen en nät-/skrivnyckel för den hämtningen. Hämta workeridentiteten från kontrollplanet och verifiera parkerad snapshot innan den går till nästa jobb. Ett grönt verkligt basöverföringsprov är inte verifierat agent→test→publiceringsflöde.
+
+- 2026-10-20, Codex: Ett stängt-grind-test behöver i övrigt en fullt giltig körkonfiguration och assert_not_called på de skyddade sidoeffekterna; annars kan det bli grönt av ett senare konfigurationsfel. Mutera själva grinden för att bevisa testet. Läs Vercelåtkomst lat efter136fence/135previewlease och på nytt före varje lookup/observer; kopiera inte en redan sparad Vaultnyckel till GitHub för att koppla molnjobben.
+
+- 2026-10-20, Codex: Ett grönt tomdatabasprov bevisar inte ett produktionssjälvtest. Kör med full befintlig portfölj och befolkad previewkö; isolera fixturer inom rollback och bevisa oförändrade riktiga rader. Vid röd exakt produktionstorrkörning, installera inte och ändra inte verkliga tak/projekt för att få grönt.
+
+- 2026-10-20, Codex: Kontrollera att en ersatt läsfunktion inte förutsätter en äldre ej installerad migration.140:s systemkarteunderlag kräver127; tom CI installerar alla och döljer driftgapet. Dokumentera även avsiktliga nya advisorvarningar före ägarens samlade installationsbeslut; regeln säger stopp vid varje nytt fynd.
+
+- 2026-10-20, Codex: Bind även testjobbet till prepare-jobbets SHA, inte bara agenten; publiceraren ska själv hämta originalpaketet. Återhämtning måste kunna köras utan ett nytt byggpaket och hämta workeridentiteten från DB efter aktiveringsgrinden. Neka sparade Git-authheaders/includes/credential helpers före agentstart, inte bara förlita dig på checkout-flaggor.
+
+- 2026-10-20, Codex/Claude (#94): En JSON-signatur måste skilja okänt från känt tomt (`undefined` och `null` blir båda `null`). Prova övergångar och fördröjda sparanrop genom de verkliga render- och sparfunktionerna: bind svaret till session, generation och projekt, och radera aldrig ett utkast som ändrats medan anropet pågick. Rena HTML-hjälparprov kan vara gröna medan användarens utkast försvinner.
+
 
 ### 2026-10-20 — Codex kopplar projektbundna tester till publiceraren
 
