@@ -303,3 +303,6 @@ Zeus är koordinatorn; detta är kärnans generella test/publiceringskontrakt, i
 - 2026-10-20, Codex: Aktivering av SPLIT_BUILD_READY kräver också synk av UI:s MOLNBYGGE_DRIFTSATT och provning av båda lägena. Kör full CI; cloud-sviten ensam upptäcker inte statisk klienttext. Aktiveringsflagga betyder möjlig körning, aldrig verifierad leverans.
 
 - 2026-10-20, Codex: Testa aktiveringsrelaterad UI i två separata scope med samma verkliga renderfunktioner. Behåll runtime/UI-matchasserten och kräv att aktiverat läge fortfarande visar saknad publicerad adress och tidigare fel, utan att påstå färdig leverans.
+
+
+- 2026-10-20, Codex: Kör molnstarten med verkliga entrypoints utan leverantörsnycklar. worker.get_client är PC-startkod med obligatorisk ANTHROPIC_API_KEY och får inte användas för molnets databasanslutning, agentkvitto eller reconcile. En ren kontrollplansklient ska bevara projekt/main/.env/nyckelgrindarna; modellen använder alltjämt växeln och Vault. Importprov och attrappad run_once upptäckte inte startfelet i39434824468.
