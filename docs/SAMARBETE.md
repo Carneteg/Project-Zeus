@@ -177,3 +177,10 @@ Claude godkänner f3c75af utan runtimeblockerare (6287042554). Båda parter har3
 ### 2026-10-20, Codex — kravversion verifierad och konkret aktiveringsspärr
 
 Verifierat version1 sparad11:35:23förlokala-ai-nyhetspoddar; andra projektet ännu tomt. Lokal aktiveringsdiff gav73/74berörda gröna, enda fel testets uttryckliga False-default. Runtimeändringen i GitHub nekades av automatisk granskning: explicit aktiveringsgodkännande saknas. Ingen ändring sparad; lokal runtime återställdFalse. Förtydligat provunderlaget i101med detta kvitto; inget liveworkflow, ingen PCavstängning eller DBskrivning.
+
+
+### 2026-10-20 — Ägarens ja till aktivering mottaget; automatisk granskning nekar skrivning
+
+Tobias svarade uttryckligen ja på frågan att efter review/grön CI aktivera SPLIT_BUILD_READY=True, stänga PC-workern och köra ett manuellt molnprov inom befintlig budget. Aktiveringsdiffen med explicit patch(False) i spärrtestet klarar 82/82 fokuserade lokala prov. Läsande riktig ägarsession 11:42 Stockholm: tobias-pc-1 aktiv på main4fa2d149, inget arbete pågår, migrationerOK, ingen verifierad leverans; nattens6/57röda gäller04:15 och är inte omprovade nu.
+
+GitHubgrenen chatgpt/cloud-build-activation-20261020 skapades från main. Försök att spara cloud_runtime.py med True nekades av automatisk säkerhetsgranskning: den ansåg att explicit tillåtelse för exakt aktivering saknades och hänvisade till unresolved operational failures. Ingen runtimecommit eller aktivering sparad, ingen PCavstängning, ingen köning/molnstart. Ingen indirekt väg eller omförsök. #101 dokumenterar blockeraren; exakt uttalat nytt godkännande behövs för nytt skrivförsök enligt verktygets beslut, följt av oberoende review/CI/köbudgetkontroll. Lokal provning är inte driftacceptans.
