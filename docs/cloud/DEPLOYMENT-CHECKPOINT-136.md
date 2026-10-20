@@ -17,3 +17,12 @@ Första head0ea129ed: alla fyra obligatoriska CIjobb godkända; PostgreSQLsjälv
 
 Sluträttning: recoverykön hoppar över byggen utan registrerat mål (om ingen fryst checkpoint finns) och återkallade mandat, så en blockerad kandidat inte står framför andra körbara. Måländringar loggas med enbart ofarliga identifierare i agent_events. Självtestet kräver att mål-löst bygge inte finns i körkön. b7334c var4/4CIgrön; denna sista SQLändring kräver nyCI.
 Vercelkontroll: känd deployment via v13 gav404; autentiserad web_fetch_vercel_url på Kommandobryggans version.json nekades403 i read_protection_bypass. Detta gäller Codexanslutningens scope, inte ett prov av Zeus sparade Vaultnyckel. Inget skydd eller konto ändrades. Skarp previewåtkomst är ännu inte verifierad.
+
+## Oberoende review och rättningar 2026-10-20
+Claude granskade ec3ad21 i kommentar 6283325066. Före installation rättas kösvält: kandidater utan tidigare försök kommer först, därefter tidigast leaseutgång. Självtest 11 kräver både att ett aldrig försökt bygge går före ett utgånget problembygge och att två utgångna kandidater roterar efter försökstid. Kön parkerar inte permanenta fel automatiskt; fortsatt pending kräver synlig driftuppföljning och mandatstyrd hantering, inte tyst klarstatus.
+
+Aktivt lås returnerar nu SQLSTATE 55P03 (lock_not_available), inte P0001/zeus_spärr. CloudRPC klassar detta som PublicationPending utan rått felmeddelande och utan retry. Nytt portprov kör detta genom register_checkpointed: ingen lookup, observation eller registrering får ske. Äldre workflow och ogiltig skrivlease förblir slutligt nekade.
+
+När en nyare workflow-run har tagit över kan Re-run av en äldre run aldrig återhämta bygget, oavsett attempt. Starta en NY workflow-run. Ändra inte den monotona ägarspärren för att komma förbi detta.
+
+Installationsanvisning: ägar-RPC mal_satt tillför avsiktligt en inloggat körbar SECURITY DEFINER, skyddad med is_admin. Förväntad advisorbas blir därför 69 i stället för 68 i denna kategori; jämför exakt funktion och behörighet, inte bara totalantal. Kör självtest när köragenten är ledig: transaktionen återställs men låser agent_workers och zeus_installningar under tiden. 134/135 är redan installerade och ska inte köras igen; driftbevis finns i #76. 136 är fortfarande inte installerad. Ny CI och Claudes återgranskning av rättningarna krävs.
