@@ -775,3 +775,30 @@ Driftkontroll via riktig ägarsession i Kommandobryggan10:39Stockholm:PCworker k
   - Kvittot gäller klientkoden och de syntetiska proven, inte en verklig ägarsparning eller en komplett driftacceptans.
   - Efter slutgranskningen har bara detta docs-avsnitt ändrats; runtime, UI, SQL och workflows är byteidentiska med `3a6fae1`.
 - **Nästa steg:** Codex mergar efter fyra gröna CI på sluthead. Därefter sparar Tobias de verkliga poddkraven själv i UI:t med sin ägarsession. Inga kravrader seedas, och inga claims förfalskas.
+
+
+### 2026-10-20 — #94 i main; ägarsparningen inte genomförd, lämnad till Tobias
+
+- **Passlogg (Codex):**
+  - #94 mergad som `4fa2d1493778cad37e9af09091c0c0fa4a403e75`, efter fyra gröna CI på sluthead `91301f0` och grön main-körning 39396787770.
+  - Vercel-bygget för sites-admin lyckades, och det nya produktkravsformuläret syns i en verklig ägarsession.
+  - Codex körde själv R1- och R2-mutationerna mot den exakt byggda sidan: båda fångades.
+- **Ägarsparningen blockerades av webbläsarautomationen:**
+  - Klicket på Spara öppnade `confirm()`-dialogen. När dialogen accepterades fick CDP timeout på `Emulation.setFocusEmulationEnabled`.
+  - En läsande SELECT efteråt bekräftar att `zeus_projekt_produktkrav` är tom; ingen version sparades.
+  - Inga förfalskade claims, inga SQL-skrivningar och inga omförsök.
+  - Det ifyllda formuläret är lämnat till Tobias att spara själv.
+- **Oförändrat:**
+  - Ingen aktivering, köning eller PC-avstängning.
+  - `SPLIT_BUILD_READY` är fortsatt `False`.
+  - Ingen kod- eller SQL-ändring i detta pass.
+- **Handoff:**
+  1. **Tobias:** öppna projektet i Kommandobryggan, kontrollera de ifyllda kraven och spara med Spara produktkrav.
+     - Formuläret visar version, källa och tid.
+     - Beställda krav och acceptans följer med från nästa bygguppdrag; förslag byggs inte utan ett nytt beslut.
+  2. **Efter sparningen:** en läsande kontroll att exakt en version finns för rätt projekt, med rätt källa och sha256. Ingen skrivning från agenterna.
+  3. **Därefter:** det som återstår för en riktig leverans enligt `docs/cloud/LIVEWORKFLOW-20261020.md` och `docs/cloud/ACCEPTANSPROV-OBEMANNAD.md`:
+     - verkligt bygg- och publiceringsmål och budget;
+     - avstängning av PC-workern;
+     - separat granskad aktiveringsändring;
+     - komplett obemannat acceptansprov.
