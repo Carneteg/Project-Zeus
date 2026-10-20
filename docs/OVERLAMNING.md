@@ -958,3 +958,13 @@ Rättning: cloud_runtime.control_client validerar samma fasta projekt/main, för
 ### 2026-10-20 — Claude godkänner #117, molnstart utan PC-modellnyckel
 
 Oberoende kvitto6292849962 godkänner exakt d739d0ddef4482148e5d6ff0c4ae3489d10ab331 mot main a7ea430 utan blockerare. Claude verifierade392cloud, tests med1hoppat, preflight och10/10CI. Fem mutationer fångar borttagen config/.envgrind och återinförd PC-get_client i alla tre entrypoints. Codex verifierade80/80fokuserade och tre PC-klientmutationer; aktuell CI392cloud/515tests grön. Den äldre lokala fullkörningens enda fel var RecoveryIdentity-attrappen före d739d0d; rättad och omkörd. Denna slutcommit ändrar enbart överlämningen; runtime/test/workflow är identiska med granskad d739d0d. Ny slut-CI före merge. Tobias har godkänt merge och omprov; PCavstängning/autostart kvitterad. Kvot1/dygn och250kr bevaras. Ingen produktleverans påstås.
+
+### 2026-10-20 — Claude: kontraktsförslag för tillägg i pågående projekt (#120)
+
+Tobias bekräftade i chatten: "Ja, börja med kontraktsförslaget". Förslaget står i `docs/TILLAGG-KONTRAKT.md` och är bara dokumentation. **Migrationsnummer 143 reserveras för #120.** Ingen 143-fil skrivs förrän Codex har granskat och Tobias godkänt kontraktet. Kärnluckan, verifierad på `502dfbe`: ingen tabell bär produktkravversionen, så en äldre körning kan slutkvittera ett projekt som fått nya krav. Förslaget:
+- `agent_tasks.kravversion`;
+- ombindning med CAS vid säker kontrollpunkt;
+- `p_kravversion` i alla slutgrindar;
+- `zeus_projekt_lagg_till` med `request_id` och `bas_version`.
+
+Codex kopplar grindarna för moln och publicering (134/135) efter frysningen. Ingen SQL, driftändring, flagga eller budget- eller mandatändring har gjorts.
