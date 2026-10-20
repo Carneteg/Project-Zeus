@@ -293,3 +293,5 @@ Workflowet förbereder en begränsad kö vid main-push/manuell start och timvis 
 - 2026-10-20, Codex/Claude (#94): En JSON-signatur måste skilja okänt från känt tomt (`undefined` och `null` blir båda `null`). Prova övergångar och fördröjda sparanrop genom de verkliga render- och sparfunktionerna: bind svaret till session, generation och projekt, och radera aldrig ett utkast som ändrats medan anropet pågick. Rena HTML-hjälparprov kan vara gröna medan användarens utkast försvinner.
 
 - 2026-10-20, Codex: Aktivering av SPLIT_BUILD_READY kräver också synk av UI:s MOLNBYGGE_DRIFTSATT och provning av båda lägena. Kör full CI; cloud-sviten ensam upptäcker inte statisk klienttext. Aktiveringsflagga betyder möjlig körning, aldrig verifierad leverans.
+
+- 2026-10-20, Codex: Testa aktiveringsrelaterad UI i två separata scope med samma verkliga renderfunktioner. Behåll runtime/UI-matchasserten och kräv att aktiverat läge fortfarande visar saknad publicerad adress och tidigare fel, utan att påstå färdig leverans.
