@@ -26,7 +26,8 @@ class WorkflowIsolation(unittest.TestCase):
                                  text.split('jobs:', 1)[1], re.M | re.S))
         isolated = blocks['isolated_test']
         self.assertNotIn('secrets.', isolated)
-        self.assertNotRegex(isolated, r'^    environment:', msg='test job must not use protected environment')
+        self.assertNotIn('\n    environment:', '\n' + isolated,
+                         msg='test job must not use protected environment')
         self.assertIn('python -m cloud.test_job', isolated)
         self.assertIn('needs.prepare.outputs.products_sha', isolated)
         self.assertIn('live-build-${{ github.run_id }}-${{ github.run_attempt }}', blocks['publish'])
