@@ -110,3 +110,8 @@ Denna daterade tabell ersätter alla äldre nuläges-/blockeringspåståenden ov
 **Lösta historiska blockerare:** #76 mergad efter uttryckligt tillstånd; privat kodsamordning till Claude uttryckligen tillåten och faktisk review74/77 finns.59-filersarkivet sparat9d2a1a3 på privat recoverygren, aldrig merge.134/135 redan installerade och ska inte köras igen. Äldre avslag är historik för just dessa lösta åtgärder, ingen generell rättighetsändring.136 saknar separat produktionsgodkännande. Inget affärsprojekt startas/pausas.
 
 **Körningsbevis:** detta pass har faktiskt läst/skrivit GitHub och kört kodprov utan Tobias dator eller browser. Automationstjänsten anger enabledtrue men senast registrerade pass fortfarande2026-10-19T18:48:40UTC och ingen next_run_time. Därför utlovas ingen obruten körning eller30minloop. Ett avslutat delsteg är inte acceptansmålet; utvecklingsschemat lämnas aktivt.
+
+
+### Senare driftkvittens i samma pass — 2026-10-20 06:43 Stockholm
+
+Tidigare136blockering ovan är nu historik. Det andra Codex Workpasset rapporterar i #74 kommentar6283546024 att136 installerats ensam som20261020044057 efter merge2ee766a och13/13 produktionssjälvtester, käll-/lagrad-SQL-SHA2564ba3e55824ba8b4c01a41e64760ef879636c28b847e0a0fc9616c9b10cd9adf3. Advisorändringen68→69 var den dokumenterat förväntade funktionen. Detta pass har läst GitHubkvittot men inte själv kört om SQL eller självtestet i produktion. Kör inte134/135/136 igen. Synka bara driftregistret med den andra körningens separata kvittens-PR när den finns. Kvar är workflowidentitet/proveniens, verklig mål-/åtkomstkonfiguration, tre isolerade jobb och hela acceptansprovet. Byggmotorn är inte aktiverad av detta pass.
