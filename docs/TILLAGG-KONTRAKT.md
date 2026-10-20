@@ -4,6 +4,15 @@
 
 Bas: main `502dfbe`. Beställningen och acceptansen finns i #120.
 
+**Revision 2** svarar på Codex granskning av `d311df3`.
+- **R1:** verifiering kräver nu proveniens per tillägg (4.2, 7.4); versionsordning räcker inte.
+- **R2:** dispatch och uppdragsgrind är specificerade för levererade projekt, och `vantar_pa` skiljer väntan från hinder (6.1–6.2).
+- **Preciseringar:**
+  - en fryst leveranstupel (4.4);
+  - ombindning bara före frysning (7.2);
+  - `url` i händelser (4.3);
+  - pensionerade gamla signaturer (7.3).
+
 ## 1. Mål och avgränsning
 
 Tobias: "jag vill kunna lägga till saker när ett projekt har startat och zeus skall anpassa sig och addera det".
@@ -37,51 +46,82 @@ Tobias: "jag vill kunna lägga till saker när ett projekt har startat och zeus 
 
 ## 4. Datamodell (143)
 
-### 4.1 `zeus_projekt_tillagg` (ny, bara-insert för innehållet)
+### 4.1 `zeus_projekt_tillagg` (ny, bara-insert)
 
 | Kolumn | Typ | Regel |
 |---|---|---|
-| `id` | bigint identity PK | |
+| `id` | bigint identity PK | Tilläggets stabila identitet (proveniens). Följer tillägget genom alla versioner |
 | `project_id` | uuid → board_projects | |
-| `request_id` | uuid | Klientens idempotensnyckel. `unique(project_id, request_id)` |
-| `text` | text | 10–1000 tecken, trimmad. Samma regel som ett beställt krav i 140 |
+| `request_id` | uuid | Klientens idempotensnyckel; `unique(project_id, request_id)` |
+| `text` | text | 10–1000 tecken, trimmad, samma regel som ett beställt krav i 140 |
 | `bas_version` | int | Kravversionen ägaren såg när tillägget skickades |
-| `kravversion` | int | Den nya produktkravversion tillägget skapade. FK-lik koppling till `(project_id, version)` |
+| `kravversion` | int | Kravversionen tillägget skapade |
 | `created_at` | timestamptz | |
 
-En guardtrigger tillåter bara insert via `zeus_projekt_lagg_till`. Ingen update, delete eller truncate.
+En guardtrigger tillåter bara insert via `zeus_projekt_lagg_till`; update, delete och truncate nekas.
 
-### 4.2 `zeus_projekt_tillagg_handelser` (ny, bara-insert)
+### 4.2 `zeus_projekt_krav_innehall` (ny, bara-insert): vilka tillägg varje kravversion innehåller
 
-Status härleds ur händelser, så att historiken aldrig skrivs över.
+`(project_id, version, tillagg_id)` som primärnyckel. En rad betyder att tillägget ingår i den kravversionen.
+
+- **Varje ny version fylls i av en trigger** efter insert i `zeus_projekt_produktkrav`, oavsett om versionen kommer från `zeus_projekt_lagg_till` eller från ägarens befintliga helersättning i 140.
+- **Ett tillägg ingår** om dess exakta text finns i versionens `bestallda`. Jämförelsen sker efter `btrim` och `lower`, samma normalisering som 140:s dubblettspärr.
+- **När ägaren tar bort, ersätter eller slår ihop ett tillägg** saknas det i nästa version. Det får då händelsen `ersatt` med den version där det försvann. Ägarens beslut och historiken står kvar, och 140:s skrivväg ändras inte.
+
+Därmed kan **versionsordning ensam aldrig verifiera ett tillägg** (Codex R1). Motexemplet hanteras så här: v1[A] → tillägg v2[A,B] → ägarsparning v3[A] → B blir `ersatt` (v3). En godkänd leverans av v3 verifierar bara det v3 innehåller.
+
+### 4.3 `zeus_projekt_tillagg_handelser` (ny, bara-insert)
+
+Status härleds ur händelserna, så historiken skrivs aldrig över.
 
 | Kolumn | Typ |
 |---|---|
 | `id` | bigint identity PK |
 | `tillagg_id` | bigint → zeus_projekt_tillagg |
-| `status` | `mottagen`, `inplanerad`, `byggs`, `verifierad` eller `hinder` |
-| `task_id` | uuid null: uppdraget som tog tillägget |
+| `status` | `mottagen`, `inplanerad`, `byggs`, `verifierad`, `hinder` eller `ersatt` |
+| `task_id` | uuid null |
+| `kravversion` | int null: versionen händelsen gäller |
 | `commit_sha` | text null: bara vid `verifierad` |
+| `url` | text null: bara vid `verifierad`, den levererade adressen |
 | `hinder` | text null: bara vid `hinder`, kort förklaring och vad som behövs |
 | `created_at` | timestamptz |
 
-### 4.3 Nya nullbara kolumner
+### 4.4 `zeus_projekt_kravbindning` (ny, bara-insert): den frysta leveranstupeln
 
-- `agent_tasks.kravversion int`: kravversionen uppdraget är bundet till. Null för äldre uppdrag och för icke-projekt.
-- `zeus_projektbyggen.levererad_kravversion int`: kravversionen för den senast godkända och levererade versionen.
+En rad per uppdrag och leveransförsök. Den gäller båda vägarna, PC och moln, och är den enda källan för vilken kravversion en artefakt byggdes mot.
 
-"Levererad version" och "tillägg väntar" blir därmed två skilda fält. Den levererade adressen och produkten står kvar medan nästa version byggs.
+| Kolumn | Typ | Regel |
+|---|---|---|
+| `id` | bigint identity PK | |
+| `task_id` | uuid → agent_tasks | |
+| `kravversion` | int | |
+| `kravhash` | text | `zeus_projekt_produktkrav.sha256` för den versionen |
+| `commit_sha` | text | 40 hex |
+| `paket_sha256` | text null | Molnet: samma som `zeus_moln_bygglagen.paket_sha256` |
+| `run_id`, `run_attempt` | bigint null | Molnet: samma som bygglagen |
+| `frusen_at` | timestamptz | |
+
+`unique(task_id, commit_sha, coalesce(run_id,0), coalesce(run_attempt,0))`. Tupeln fryses atomiskt:
+- **Moln:** när bygget parkeras (`zeus_moln_bygge_parkera`, 134), i samma transaktion som bygglagen-raden.
+- **PC:** i `zeus_projekt_kvitto`.
+
+Manifest, betrodd snapshot, tester, granskning och recovery binds till tupelns `id`. En rad ändras aldrig, så ett äldre paket kan inte märkas om med uppdragets nya version.
+
+### 4.5 Nya nullbara kolumner
+
+- `agent_tasks.kravversion int` och `agent_tasks.kravhash text`: versionen uppdraget arbetar mot just nu. Den kan bara bindas om enligt 7.2.
+- `zeus_projektbyggen.levererad_kravbindning bigint` → `zeus_projekt_kravbindning`: tupeln för den senast godkända leveransen. "Levererad version" och "tillägg väntar" är därmed skilda fält, och den levererade adressen och produkten står kvar medan nästa version byggs.
+- `zeus_granskningar.kravbindning bigint` och `zeus_granskningar.verifierade_tillagg bigint[]`: granskaren bedömer en specifik tupel och anger uttryckligen vilka tillägg som är uppfyllda.
 
 ## 5. RPC och vyer (ägaren, `authenticated` + `is_admin()`)
 
 ### 5.1 `zeus_projekt_lagg_till(p_projekt uuid, p_text text, p_request_id uuid, p_bas_version int) → jsonb`
 
-**Argument** (`contracts/rpc/zeus_projekt_lagg_till.args.schema.json`, `additionalProperties: false`):
+**Argument** (`additionalProperties: false`):
 ```json
 { "p_projekt": "uuid", "p_text": "string 10-1000, trimmad",
   "p_request_id": "uuid", "p_bas_version": "integer >= 0 (0 = inga krav ännu)" }
 ```
-
 **Svar:**
 ```json
 { "tillagg_id": 17, "project_id": "uuid", "request_id": "uuid",
@@ -89,65 +129,102 @@ Status härleds ur händelser, så att historiken aldrig skrivs över.
 ```
 
 **Regler, i ordning:**
-1. Bara ägaren får anropa. Projektet måste ha ett godkänt mandat och får inte vara `dödad`. Annars `zeus_spärr: …`.
-2. Projektraden låses med `for update`, så att det finns en version åt gången per projekt.
-3. **Idempotens:** om samma `(project_id, request_id)` redan finns returneras samma svar med `ny: false`, utan ny rad, ny version eller sidoeffekt. Samma `request_id` med en annan text ger `zeus_konflikt: request_id används redan för ett annat tillägg`.
-4. **Versionskontroll:** om `p_bas_version` inte är senaste kravversionen ger det `zeus_konflikt: kraven har ändrats sedan du läste dem (version X)`. Klienten läser om och visar konflikten. Inget sparas.
-5. En ny produktkravversion skapas som `bestallda` = föregående `bestallda` + `[text]`. `acceptans` och `forslag` är oförändrade och `kalla = 'agaren'`. Det sker via samma guardflagga som 140, och mandatets låsta acceptanskriterier rörs aldrig.
-   - Finns inga krav än blir tillägget version 1 med `bestallda = [text]`.
-   - Vid 30 beställda krav, taket i 140, sparas tillägget inte. Felet blir `zeus_spärr: projektet har 30 beställda krav; slå ihop krav i Produktkrav först`.
-6. Raden i `zeus_projekt_tillagg` och händelsen `mottagen` skrivs, plus `agent_events('projekt_tillagg_mottaget')`.
-7. Inget uppdrag startas av RPC:n. Hur tillägget plockas upp beskrivs i avsnitt 6.
+1. Bara ägaren får anropa. Projektet måste ha mandat och får inte vara `dödad`, annars `zeus_spärr: …`.
+2. Projektraden låses med `for update`.
+3. **Idempotens:** samma `(project_id, request_id)` ger samma svar med `ny: false`, utan ny rad eller sidoeffekt. Samma id med annan text ger `zeus_konflikt: request_id används redan för ett annat tillägg`.
+4. **Versionskontroll:** om `p_bas_version` inte är senaste versionen blir svaret `zeus_konflikt: kraven har ändrats sedan du läste dem (version X)`. Inget sparas.
+5. En ny produktkravversion skapas: `bestallda` = föregående + `[text]`. Acceptans, förslag, `kalla = 'agaren'` och mandatets låsta kriterier är orörda.
+   - Finns texten redan i `bestallda` nekas tillägget med `zeus_spärr: kravet finns redan`, och ingen tom version skapas.
+   - Vid 30 beställda krav, taket i 140, kommer `zeus_spärr: projektet har 30 beställda krav; slå ihop krav i Produktkrav först`.
+6. `zeus_projekt_tillagg`, innehållsraderna (4.2), händelsen `mottagen` och `agent_events('projekt_tillagg_mottaget')` skrivs.
+7. Inget uppdrag startas av RPC:n (avsnitt 6).
 
 ### 5.2 Vyn `zeus_projekt_tillagg_status` (`security_invoker`, bara ägaren)
 
-En rad per tillägg: `tillagg_id, project_id, request_id, text, bas_version, kravversion, status` (den senaste händelsen), `hinder, task_id, commit_sha, mottagen_at, uppdaterad_at`. Den ligger i `contracts/views/` och `sites-access.json`.
+En rad per tillägg:
+- `tillagg_id, project_id, request_id, text, bas_version, kravversion`;
+- `status`: den senaste händelsen;
+- `hinder, task_id, commit_sha, url, mottagen_at, uppdaterad_at`;
+- `vantar_pa`, som förklarar varför inget uppdrag har skapats ännu (6.2).
 
 ### 5.3 Utökning av `zeus_projekt_forlopp` (133), bara nya kolumner
 
-`kravversion` (senaste), `levererad_kravversion`, `tillagg_vantar` (antal tillägg vars `kravversion` är större än `levererad_kravversion`).
+`kravversion` (senaste), `levererad_kravversion`, `tillagg_vantar` och `vantar_pa`.
+- `tillagg_vantar` räknar tillägg som ingår i senaste versionen men inte är `verifierad` (4.2 och 7.4).
+- Ett `ersatt` tillägg räknas aldrig som väntande, och heller aldrig som verifierat.
 
 ## 6. Hur Zeus tar tillägget vidare
 
-**Ingen ny startväg.** Tillägget ändrar bara kraven. Nästa projektuppdrag skapas som i dag: av befintlig `zeus_projekt_dispatch` och `zeus_projekt_uppdrag`, med kvot, mandat och budget orörda. När ett uppdrag skapas stämplas `agent_tasks.kravversion` med senaste version.
+### 6.1 Dispatch och uppdragsgrind (Codex R2)
+
+I dag returnerar `zeus_projekt_uppdrag(…,'bygg')` null när bygget är `klar` (133:208), och `zeus_projekt_dispatch` (081:290) väljer då `marknad`. 143 ändrar *bara valet*, med `create or replace`:
+
+- **`zeus_projekt_dispatch`:** för ett `klar` projekt med väntande tillägg (`tillagg_vantar > 0`) väljs `bygg`, annars `marknad` som i dag. Ett projekt som inte är klart får `bygg` som i dag.
+- **`zeus_projekt_uppdrag`:** `bygg` tillåts för `klar` endast när det finns väntande tillägg. Det finns fortfarande en enda aktiv byggare per projekt (133:211). Dygnskvoten `projekt.uppdrag_per_dygn`, budgettaket, mandatkontrollen och nödstoppet är oförändrade.
+- **När uppdraget skapas** stämplas `kravversion` och `kravhash` med senaste versionen, och de väntande tilläggen får `inplanerad`.
+- **Den tidigare leveransen bevaras:** `zeus_projektbyggen.status` förblir `klar`, och `url` och `levererad_kravbindning` står kvar tills en ny tupel har godkänts och levererats. Ingen ny status som gör en levererad produkt "ej klar".
+- **Ingen separat direktstart.** Den dagliga dispatchen (`15 7 * * *`) är den enda startvägen. Fråga 11.1 avgör om det ska ändras.
+
+### 6.2 `vantar_pa`: varför inget har startat (skilt synligt)
+
+Det är en läsfunktion `zeus_projekt_tillagg_vantar_pa(project_id)`, utan sidoeffekt. Den returnerar den första som gäller av:
+
+| Värde | Betydelse |
+|---|---|
+| `aktivt_uppdrag` | Ett uppdrag pågår; tillägget tas vid nästa säkra kontrollpunkt eller i nästa omgång |
+| `nodstopp` | Nödstoppet är på |
+| `mandat` | Mandatet tillåter inte publicering, så ett nytt ägarbeslut behövs |
+| `kvot` | Dygnskvoten för bygguppdrag är förbrukad (X av Y); nästa försök är vid nästa dispatch efter midnatt |
+| `budget` | Byggbudgeten räcker inte (X kr kvar, minst 1 kr krävs), så ett ägarbeslut behövs och budgeten höjs inte |
+| `schema` | Allt är tillåtet; väntar på nästa schemalagda dispatch (tid) |
+
+`mandat` och `budget` skrivs också som händelsen `hinder` på tilläggen, en gång per orsak och version. De kräver Tobias. `kvot`, `schema` och `aktivt_uppdrag` är väntan, inga hinder.
+
+### 6.3 Lägen
 
 | Läge när tillägget kommer | Vad som händer |
 |---|---|
-| Inget aktivt uppdrag, inget bygge än | Kraven gäller från första bygget. Status `mottagen` tills ett uppdrag skapas, därefter `inplanerad`. |
-| Agentsteget pågår (version N, nu N+1) | Vid nästa säkra kontrollpunkt (`steg.kontrollera_avbrott`, mellan agentsteg) anropar workern `zeus_projekt_kravkontroll(p_task, p_worker, p_kravversion)`. Finns en nyare version binds uppdraget om till N+1 (CAS, se 7.2). Agenten får de nya kraven som en nudge. Tilläggen får status `byggs`. |
-| Test, granskning eller publicering pågår | Ingen ombindning, för en fryst artefakt skrivs aldrig om. Körningen får slutföra och leverera version N. Tillägget står som `mottagen`, och `tillagg_vantar` > 0 tills nästa utvecklingsomgång. |
-| Projektet är klart (`klar`) | Bygget står kvar som "levererad version N". Nästa dispatch skapar en ny utvecklingsomgång för N+1 inom befintligt mandat och budget. |
-| Budget, kvot, mandat eller konto räcker inte | Händelsen `hinder` får en förklaring, till exempel "budgeten räcker inte: X kr kvar, uppskattat Y kr". Tillägget ligger kvar, och ingen budget höjs. |
-
-Systemkartan och leveranssteg uppdateras av de befintliga kart- och stegflödena när de läser `produktkrav`. Uppskattningar märks *uppskattad*.
+| Inget aktivt uppdrag, inget bygge än | Kraven gäller från första bygget, och tilläggen blir `inplanerad` när uppdraget skapas. |
+| Agentsteget pågår, ingen tupel fryst | Ombindning vid nästa säkra kontrollpunkt (7.2). Tilläggen blir `byggs`. |
+| En tupel är fryst (test, granskning eller publicering pågår) | Ingen ombindning. Körningen levererar sin tupel. Tilläggen väntar till nästa omgång (6.1). |
+| Projektet är `klar` | Den levererade versionen står kvar. Nästa dispatch väljer `bygg` (6.1) inom kvot och budget. |
+| Budget eller mandat räcker inte | Händelsen `hinder` med förklaring. Ändringen ligger kvar och ingen budget höjs. |
 
 ## 7. Versionsgrinden: en äldre körning får aldrig slutkvittera en nyare version
 
 ### 7.1 Bindning
 
-`agent_tasks.kravversion` sätts när uppdraget skapas. `zeus_projekt_lage` får nyckeln `uppdragets_kravversion` och returnerar kraven *för den versionen*. Agenten ser alltså exakt det den är bunden till, inte något som ändrats under körningen.
+`agent_tasks.kravversion` och `kravhash` sätts när uppdraget skapas. `zeus_projekt_lage` får `uppdragets_kravversion` och returnerar kraven för just den versionen, inte den senaste.
 
-### 7.2 Ombindning vid säker kontrollpunkt: `zeus_projekt_kravkontroll(p_task uuid, p_worker uuid, p_kravversion int) → jsonb`
-
-Den anropas bara med service_role, från workern och molnets agentjobb.
+### 7.2 Ombindning: `zeus_projekt_kravkontroll(p_task uuid, p_worker uuid, p_kravversion int) → jsonb` (bara service_role)
 
 - Uppdraget måste vara `running` med `claimed_by = p_worker`, och `p_kravversion` måste vara uppdragets nuvarande version. Annars kommer `zeus_spärr: inaktuell kravversion` och workern avbryter.
-- Finns en nyare version sätts `kravversion` till den, med CAS på det gamla värdet. Svaret blir `{ombunden: true, kravversion, nya_krav: [...]}`.
-- Den gamla versionen är därmed en *nekad fence*: en process som fortfarande tror på N nekas i alla slutgrindar.
-- Efter att agentsteget är avslutat nekas ombindning med `{ombunden: false, orsak: 'fryst'}`.
+- **Ombindning tillåts bara om ingen `zeus_projekt_kravbindning`-rad finns för uppdraget**, det vill säga innan något har frusits. Den sker med CAS på `(kravversion, kravhash)`. Svaret blir `{ombunden: true, kravversion, kravhash, nya_krav}`.
+- Finns en fryst tupel kommer `{ombunden: false, orsak: 'fryst'}`. Det gäller även en sen ombindning efter frysning, som därför aldrig kan märka om ett äldre paket.
+- Den gamla versionen är en nekad fence. Varje slutgrind som får den gamla versionen nekar.
 
-### 7.3 Slutgrindar som utökas med `p_kravversion` (måste vara lika med `agent_tasks.kravversion`)
+### 7.3 Slutgrindar
 
-- `zeus_projekt_kvitto` och `zeus_projekt_klar` (PC-vägen). `klar` sätter `levererad_kravversion = uppdragets version`.
-- `zeus_moln_bygge_kontrollera` och `zeus_moln_bygge_avsluta` (134). Uppdragets kravversion ingår i kvittot och binds som commit och run idag. **Codex kopplar detta efter frysning.**
-- `zeus_moln_preview_avsluta_uppdrag` (135). **Codex.**
-- Granskningen (`zeus_granskningar`) får `kravversion`. En granskning av version N godkänner aldrig version N+1.
+Alla slutgrindar tar `p_kravbindning bigint` (tupelns id). De kräver att tupeln hör till uppdraget, att uppdraget är `running` och ägt av anroparen, och att `agent_tasks.kravversion` är lika med tupelns version.
 
-Gamla anropare som saknar `p_kravversion` får ett tydligt fel. Inget accepteras tyst. Signaturbytet görs i samma PR som anroparna och fångas av `tests/test_contracts.py`, som matchar parametrarna mot schemat.
+- **PC:** `zeus_projekt_kvitto` fryser tupeln och returnerar dess id. `zeus_projekt_klar(p_task, p_kravbindning, p_sammanfattning)` sätter `levererad_kravbindning`.
+- **Moln:** `zeus_moln_bygge_parkera` fryser tupeln. `zeus_moln_bygge_kontrollera`, `zeus_moln_bygge_avsluta` (134) och `zeus_moln_preview_avsluta_uppdrag` (135) kräver tupeln. Recovery i 136 binds till samma tupel. **Codex kopplar dessa efter frysningen.**
+- **Granskning:** `zeus_granskningar.kravbindning` måste vara tupeln, och dess commit måste vara tupelns commit.
 
-### 7.4 Status `verifierad`
+**Gamla signaturer pensioneras uttryckligen.** 143 kör `drop function` på de gamla överlagringarna (till exempel `zeus_projekt_klar(uuid, text)`) i samma migration, så det finns aldrig en versionsfri slutväg kvar. Anroparna byts i samma PR.
 
-Ett tillägg blir `verifierad` först när ett uppdrag med `kravversion >= tillägg.kravversion` har en godkänd granskning och en slutkvittens med commit. Uppdraget, commit och URL sparas i händelsen. En äldre körning kan alltså leverera sin version men aldrig markera ett nyare tillägg som klart.
+En worker med gammal kod får då ett tydligt fel och stannar. Det är avsiktligt: den säkra riktningen.
+
+`tests/test_contracts.py` kontrollerar att varje slutgrind saknar en överlagring utan `p_kravbindning`.
+
+### 7.4 `verifierad`, med proveniens och inte versionsordning
+
+Ett tillägg blir `verifierad` först när allt detta gäller för samma tupel T:
+1. T är levererad: `levererad_kravbindning = T`, med commit och URL.
+2. Tillägget ingår i T:s kravversion enligt `zeus_projekt_krav_innehall`.
+3. Den godkända granskningen av T har tilläggets id i `verifierade_tillagg`.
+
+Ett tillägg som ingår men saknas i granskningens lista förblir väntande och syns som det. Ett `ersatt` tillägg kan aldrig bli verifierat. Händelsen sparar uppdrag, commit och URL.
 
 ## 8. Klient (projektfliken från #111)
 
@@ -169,7 +246,7 @@ Ett tillägg blir `verifierad` först när ett uppdrag med `kravversion >= till�
 - `contracts/sites-access.json`: RPC och vy, ingen ny tabell exponeras
 - `tests/test_contracts.py`: CHECKSUMS och parametermatchning
 - `supabase/migrations/143_projekt_tillagg.sql` med självtest i en transaktion, samt `STATUS.json` `ej_i_drift`
-- Service_role-RPC:n `zeus_projekt_kravkontroll` och de utökade slutgrindarna i 7.3. Grindarna för moln och publicering kopplas av Codex.
+- Tabellerna `zeus_projekt_krav_innehall` och `zeus_projekt_kravbindning`, triggern på 140 (bara efter insert, ingen ändring av 140:s skrivväg), `zeus_projekt_tillagg_vantar_pa`, ändrad `zeus_projekt_dispatch` och `zeus_projekt_uppdrag`, service_role-RPC:n `zeus_projekt_kravkontroll` och slutgrindarna i 7.3 med `drop function` av de gamla signaturerna. Grindarna för moln och publicering kopplas av Codex.
 
 ## 10. Acceptans (från #120) och hur den provas
 
@@ -182,6 +259,10 @@ Ett tillägg blir `verifierad` först när ett uppdrag med `kravversion >= till�
 | Ny integration: tom säker platshållare, fel konto eller scope nekas, återupptagning utan dubbla sidoeffekter | `hinder` med behovet; `zeus_sidoeffekter` och idempotent-nycklar per tillägg |
 | Budget och mandat hålls; otillräcklig budget ger synligt hinder | Självtest: ingen ändring av mandat eller budget, och `hinder` med belopp |
 | En äldre version kan inte markera den nya komplett; nekad gammal fence efter ombindning | Självtest och workertest: `zeus_projekt_klar` med N efter ombindning till N+1 nekas, och `verifierad` kräver `>=` |
+| Codex R1: v1[A] → tillägg v2[A,B] → ägarsparning v3[A] → leverans v3 | Självtest: B blir `ersatt` (v3) och aldrig `verifierad`; `tillagg_vantar` räknar inte B |
+| Codex R2: klart projekt med väntande tillägg | Självtest: dispatch väljer `bygg`; en aktiv byggare; kvot och budget orörda; `url` och den levererade tupeln står kvar; `vantar_pa` skiljer kvot, budget och schema |
+| Sen ombindning efter frysning; äldre paket | Självtest: `kravkontroll` efter frysning ger `fryst`; slutgrind med en annan tupel nekas; tupelraden är oföränderlig |
+| Ingen versionsfri slutväg | Kontraktstest: inga överlagringar utan `p_kravbindning` |
 | Full CI och oberoende granskning av sista SHA före merge | Som vanligt; ingen driftleverans påstås från spec eller kommentar |
 
 ## 11. Öppna frågor till Tobias
