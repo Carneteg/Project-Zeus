@@ -218,3 +218,9 @@ Rättning: cloud_runtime.control_client validerar samma fasta projekt/main, för
 ### 2026-10-20, Codex — avgränsad DNS-rättning i molnpreview
 
 Main 502dfbe, öppna PR:er, senaste handoff/plan och CI kontrollerade; inga nya heads i 119/123 sedan föregående pass. Valde icke-överlappande previewtransport. Reproducerade 24 assertionsfel/0 errors med syntetiska multicast-/zon-ID-svar, behöll positiv unicastkontroll. Minsta runtimeändring i cloud/preview_http.py; ny test_preview_address_policy.py. 90/90 relevanta och 396/396 cloud lokalt gröna efter komplettering av oförändrade saknade källberoenden; slutradstrimning i några kopior gör PR-CI till byteexakt repo-kvitto. Separat anropad läsgranskare 46/46 grön, inga blockerare, mutationer 16/8 fel utan errors och exakta två kodhashar kvitterade. Rapport/ägarkö/lärdom/handoff sparade. Ingen egen full tests/-DB-/Docker-/klient-/driftkontroll, ingen providerwrite eller nyckelläsning. Inga ändringar i 119/123/provisionering/rpc_http/UI/SQL/workflow/budget/kvot/flagga och ingen parallell pipeline. Claudeområdeskvitto och slutlig CI återstår. Inga Zeus-modellanrop; utvecklingsplattformskostnad okänd. Full obemannad produktacceptans är fortfarande inte verifierad.
+
+- 2026-10-20: Codex fortsatte som enda skrivare i befintlig #125; inga runtimefiler utanför preview_http eller nya framingtestet ändrades.
+- En faktiskt anropad separat läsgranskare kvitterade start, granskade exakt diff och körde 90/90 + 10/10 parsergränsfall; inga blockerare.
+- Granskaren tog bort längdmatchningen endast isolerat: 3 avsedda assertionfel, 0 errors; återställd 6/6 grön.
+- #127:s befintliga testägare kvitterade separat utredning och gjorde diff0 när verklig stale-owner-nekan visade sig kräva SQL136-kontrollplanet; ingen fejkfixtur lades till.
+- Claudeområdesgranskning är beställd via PR men ingen mottagnings-/körningskvittens antas. Ny #125-CI krävs på exakt sluthead.

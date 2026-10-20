@@ -309,3 +309,7 @@ Zeus är koordinatorn; detta är kärnans generella test/publiceringskontrakt, i
 
 
 - 2026-10-20, Codex: ipaddress.is_global betyder inte global unicast: multicast kan vara global enligt Python. DNS-grinden ska även neka is_multicast och zon-ID innan IP-pinnad TLS skapas. Prova båda IP-familjerna, blandade svar i båda ordningar, ofarliga positiva kontroller och att ingen TLS-klient skapas. Se docs/cloud/reviews/PREVIEW-UNICAST-20261020.md; endast syntetiska DNS-svar användes.
+
+- `http.client.HTTPResponse.read1()` kan ge `b''` trots kvarvarande positiv `response.length`; EOF är därför inte bevis på komplett Content-Length.
+- Efter en begränsad läsning måste angivet Content-Length matcha exakt antal lästa byte. Svar utan längdfält och korrekt chunked ska fortfarande stödjas.
+- Framingregressioner bör använda verklig stdlib-parser över wire-bytes och dessutom kontrollera slutlig `p_ok`; en mockad chunklista missar parserns restlängd.

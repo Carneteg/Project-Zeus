@@ -100,3 +100,59 @@ produktleverans påstås. Main har redan True-flaggorna efter tidigare
 ägarbeslut; den äldre False-checkpointen ändras inte genom detta pass.
 Inga Zeus-modellanrop gjordes, och utvecklingsplattformens kostnad är
 inte tillgänglig. Slutacceptansen återstår; utvecklingsuppdraget fortsätter.
+
+
+## Komplettering: avkortat HTTP-svar nekas
+
+Diagnosen i #126 visade att `HTTPResponse.read1()` kan returnera EOF medan
+`response.length` fortfarande är positivt. Transporten godtog då ett 200-svar
+med tom eller avkortad kropp; i hela previewflödet kunde detta bli ett positivt
+`p_ok`-bevis. Rättningen ligger kvar i samma Codexägda #125-gren, inte i en
+parallell transport-PR.
+
+Efter den begränsade läsloopen kräver `_bounded_request` nu att faktiskt antal
+lästa byte exakt motsvarar ett angivet och godkänt `Content-Length`. Svar utan
+längdfält fortsätter vara close-delimited. Korrekt chunked-kodning fortsätter
+fungera; avkortad chunked-kodning nekas redan av standardbibliotekets parser.
+Storlekstak, 15-sekunders läsdeadline, IP-pinnad TLS, fasta feltexter och
+`finally`-stängning är oförändrade.
+
+Nya `cloud/test_preview_http_framing.py` använder verklig
+`http.client.HTTPResponse` över syntetiska wire-bytes. Den täcker komplett,
+tomt och delvis Content-Length, close-delimited, komplett/avkortat chunked och
+hela vägen till `verify_ready`: en avkortad produktsida skickar
+`p_ok=false`, inget bevis och kan inte bli verifierad.
+
+| Kontroll | Resultat |
+|---|---|
+| Fokuserad HTTP/preview/checkpointsvit | 63/63 gröna |
+| Hela lokala cloud-sviten | 402/402 gröna, 65.124 sekunder |
+| Oberoende läsgranskning | Inga blockerare; 90/90 relevanta och 10/10 extra parsergränsfall gröna |
+| Längdmatchningen borttagen isolerat | 3 avsedda assertionfel, 0 errors; två avkortade svar godtogs och end-to-end blev felaktigt verifierad |
+| Återställd slutkod | 6/6 nya framingprov gröna |
+
+| Fil | SHA-256 |
+|---|---|
+| `cloud/preview_http.py` | `168ce68c28cb669173ac5c59a4c0701df8d00e57f0a6c246a60869d8ead87dd8` |
+| `cloud/test_preview_http_framing.py` | `ce070fdbbb9d6bc0b1fa6213be8d1f4946982a88bd529c13ea22050f7fce53bd` |
+
+Det ursprungliga #125-skyddet är byteidentiskt förutom det nya
+längdmatchningsvillkoret i samma transportfunktion; DNS-grinden och dess tester
+är oförändrade. Kompletteringen innebär nu tre kodfiler i PR:n:
+`preview_http.py` samt de två separata regressionsfilerna.
+
+### Köuppdatering efter kompletteringen
+
+| Prio | Uppgift | Skrivande ägare | Tillåtna filer | Bas / beroende | Acceptans | Status / nästa handling |
+|---|---|---|---|---|---|---|
+| P0 | Verklig obemannad leverans och processövertagande | Befintlig interaktiv Codex | Redan överlämnat live-/molnscope | Senaste main, riktig kvot/åtkomst | Rätt commit/URL/kostnad, kontrollplan, gammal ägare nekad | Inte utfört; ingen livepipeline startad |
+| P1 | #125 DNS + HTTP-framing | Codex | preview_http, två testfiler, rapport/loggtillägg | #125 head d6596572, #126:s reproduktion | Rött före, grönt efter, oberoende review, aktuell CI, Claudeområdeskvitto | Kod och separat review gröna; ny CI och Claude återstår |
+| P1 | #127 abrupt processåterstart | Samma befintliga testägare | Befintlig #127-testfil | ab385b57 + installerad SQL136 | Processbyte och gammal kontrollplansägare nekad | Processbyte bevisat; ny lokal stale-owner-fixtur avvisad som fejk. SQL136 är beslutsplanet och kördes inte om |
+| P1 | #119 publisherns testnamn | Befintlig Codexägare | Befintlig #119 | b33fb34 | Headbundet områdeskvitto + aktuell CI | Oförändrad |
+| P1 | #123 projekttillägg | Claude | Kontrakt före implementation | d228d864; två ägarval kvar | Fryst kontrakt | Oförändrad |
+| P2 | #111 projektflikar | Befintlig UIägare | #111 UI-scope | a29e15fc | Korrekt läsfel/status + aktuell CI | Orörd |
+
+Prov mot installerad migration136 hade krävt kontrollplans-/SQLkörning och
+utfördes inte. Ett JSON-fixture som själv nekar gammal ägare hade bara bevisat
+fixturen och lades därför inte till i #127. Ingen migration kördes, ingen
+provider kontaktades och ingen driftflagga, budget eller kvot ändrades.
