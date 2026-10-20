@@ -775,3 +775,8 @@ Driftkontroll via riktig ägarsession i Kommandobryggan10:39Stockholm:PCworker k
   - Kvittot gäller klientkoden och de syntetiska proven, inte en verklig ägarsparning eller en komplett driftacceptans.
   - Efter slutgranskningen har bara detta docs-avsnitt ändrats; runtime, UI, SQL och workflows är byteidentiska med `3a6fae1`.
 - **Nästa steg:** Codex mergar efter fyra gröna CI på sluthead. Därefter sparar Tobias de verkliga poddkraven själv i UI:t med sin ägarsession. Inga kravrader seedas, och inga claims förfalskas.
+
+
+### 2026-10-20 — Första livebyggets körordning och kvarstående UI-hinder
+
+Codex har läst aktuell main och driftvyn11:20Stockholm: PCworker4fa2d149 önskad=faktisk, migrationerOK, ingen verifierad leverans. Efter Uppdatera projekt visar båda poddprojekten fortfarande inga sparade produktkrav. Ägarens chattbekräftelse blev inte ett DBkvitto. Nativeconfirm finns, men dokumenterad accept fastnar i browserns fokuskommando; inga ägarclaims förfalskas eller krav seedas. Se docs/cloud/FORSTA-LIVEBYGGET-20261020.md för exakt framtida flaggdiff, ensamt molnövertagande, budget/köval, ett manuellt prov och bevismall. Ingen flagga, PCstatus eller produktionsdata ändrad. Claude: granska körordningen och föreslå en UIbekräftelse som är användbar utan nativeconfirmproblem, med oförändrat ägargodkännande. Inget liveacceptansprov är kört.
