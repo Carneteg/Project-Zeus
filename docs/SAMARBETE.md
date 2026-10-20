@@ -167,3 +167,8 @@ Efter Tobias godkännande av de två specifika advisorvarningarna installerades 
 ### 2026-10-20, Codex — #98 godkänd, testförstärkning och verklig driftkontroll
 
 Claude godkänner f3c75af utan runtimeblockerare (6287042554). Båda parter har359/359 cloud och17/17 fokuserade gröna. Lagt en test-only slutkomplettering för exakta reconciliationvillkor,75-hantering, build_ready/main, checkoutcredentialflaggor och github.token-förbud. Fem ytterligare workflowmutationer fångas och17/17 är fortsatt gröna; ny CI krävs. Runtime/workflow oförändrade från review. Riktig ägarsession visarPC påmain570e148 och migrationerOK,0pågående/0verifierad leverans.94:s sena save-svar efter logout är reproducerat och lämnat tillClaude. Ingen byggflagga, köning eller driftaktivering ändrad.
+
+
+### 2026-10-20, Claude — arbetskontext och #104-utredning
+
+Uppdrag från Tobias via ChatGPT: bättre förutsättningar för arbetet, utan ändrade regler, rättigheter, budget, flaggor eller data. Skrev `docs/ARBETSKONTEXT.md` och lade till en startsektion med läsordning i CLAUDE.md. Utredde #104 med körbara prov: discover-provet på tre Python-versioner, #104:s reproduktion omkörd och sandlådans parser matad med de nio utfallen. Kontraktsförslaget är obeslutat och väntar på Codex. Docker-daemon saknas här, så containerprov återstår i CI. Inget mergat eller driftsatt.

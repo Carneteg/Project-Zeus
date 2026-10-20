@@ -4,6 +4,10 @@ Project Zeus is the project's name (formerly DesktopAgent). The frozen v1.0 file
 
 This is a PRIVATE project. Never copy any of its content into a public repository, and never into another project's repository.
 
+## Start here
+
+Reading order for every session: this file, then `docs/OVERLAMNING.md` (open items for you), `docs/LESSONS.md` (binding working rules), `docs/ARBETSKONTEXT.md` (goal, blockers, file map, tools and verification commands) and `docs/SAMARBETE.md` (roles and pass log). `docs/ARBETSKONTEXT.md` summarises and links; it never overrides the rules here or in those files.
+
 ## "The board" is NOT Board OS
 
 Two different things share almost the same name. Never mix them up.

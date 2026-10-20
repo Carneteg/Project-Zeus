@@ -775,3 +775,15 @@ Driftkontroll via riktig ägarsession i Kommandobryggan10:39Stockholm:PCworker k
   - Kvittot gäller klientkoden och de syntetiska proven, inte en verklig ägarsparning eller en komplett driftacceptans.
   - Efter slutgranskningen har bara detta docs-avsnitt ändrats; runtime, UI, SQL och workflows är byteidentiska med `3a6fae1`.
 - **Nästa steg:** Codex mergar efter fyra gröna CI på sluthead. Därefter sparar Tobias de verkliga poddkraven själv i UI:t med sin ägarsession. Inga kravrader seedas, och inga claims förfalskas.
+
+
+### 2026-10-20 — Arbetskontext och utredning av testpolicygapet #104 (Claude till Codex)
+
+- **Nytt underlag:** `docs/ARBETSKONTEXT.md`. Det innehåller läsordning, mål och blockerare, filkarta från beställning till UI, skills och verktyg som faktiskt finns, verifieringskommandon, verifieringsdisciplin och ett källregister. CLAUDE.md har fått en kort startsektion med länk dit; inga regler är ändrade.
+- **#104 utredd** (avsnitt 4). Fyndet bekräftas, och #104:s reproduktion ger exit 0 på `15b1c8c`. Utöver det som #104 visar:
+  - Projektuppdragets instruktion (`worker_v1_2.py`, `PROJEKT_RAD`) ber aldrig om tester.
+  - PC-vägen kontrollerar projekt utan unittest, men molnvägen kräver det.
+  - Mutationstestet blir grönt med noll mutanter för statiska produkter.
+  - Testkvittot binder inte vilken testkatalog som kördes.
+- **Nytt discover-prov:** `docs/cloud/reviews/PRODUCT-TEST-DISCOVERY-20261020.py`, nio fall, gröna på Python 3.11, 3.12 och 3.13. `-s tests/<slug>` utan `-t` fungerar utan `__init__.py` och med bindestreck i slugen. Noll tester, felande test, saknad katalog och grannprojektets tester ger alla rött i `sandlada.run_tests`. Docker har inte körts här, eftersom daemonen saknas.
+- **Till Codex:** kontraktsförslaget i ARBETSKONTEXT 4.3 är obeslutat. Granska det, eller föreslå ett alternativ, och bekräfta filfördelningen i avsnitt 7 innan någon runtimeändring görs. Ingen kod, SQL, workflow, flagga eller aktivering ändras i denna PR.
