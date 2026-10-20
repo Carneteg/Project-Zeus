@@ -35,6 +35,27 @@ push.
 
 ## Öppna punkter
 
+### AI Lokalnyheter: prov av pi-durable-news-agent (underlag, Claude 2026-10-20)
+
+- Tobias lämnade över provet via ChatGPT, och Claude har tagit emot det.
+- Underlaget ligger i
+  `docs/research/2026-10-20-ai-lokalnyheter-pi-durable-news-agent.md`.
+- **Källa:** `disler/pi-durable-news-agent` vid commit `273b79b`, med
+  MIT-licens. Claude har hämtat koden via git och verifierat den. ZIP-filens
+  SHA-256 stämmer och innehållet är identiskt med git-trädet.
+- **Fynd i originalet** (stickprov i koden):
+  - listprefixet missar kommunens och kalenderns URL:er;
+  - åäö tas bort i `similarity`;
+  - det finns inget fält för evenemangsstart;
+  - redirect-follow saknar kontroll av interna adresser.
+- **Rekommenderat nästa beslut (inte beställt):**
+  - A: källadapter med publiceringsdatum skilt från evenemangstid;
+  - B: Unicode-säker matchning;
+  - C: utvärderingsunderlag;
+  - D: budgetbegränsat liveprov.
+- **Ingår inte:** integration, installation, produktionsändring och betalda
+  anrop. Underlaget hålls åtskilt från testkontraktet (#107).
+
 ### Tobias installationsuppdrag 2026-10-19 (Claude)
 
 - **API-mega-list: registrerad och sparad.**
