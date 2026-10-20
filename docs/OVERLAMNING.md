@@ -775,3 +775,8 @@ Driftkontroll via riktig ägarsession i Kommandobryggan10:39Stockholm:PCworker k
   - Kvittot gäller klientkoden och de syntetiska proven, inte en verklig ägarsparning eller en komplett driftacceptans.
   - Efter slutgranskningen har bara detta docs-avsnitt ändrats; runtime, UI, SQL och workflows är byteidentiska med `3a6fae1`.
 - **Nästa steg:** Codex mergar efter fyra gröna CI på sluthead. Därefter sparar Tobias de verkliga poddkraven själv i UI:t med sin ägarsession. Inga kravrader seedas, och inga claims förfalskas.
+
+
+### 2026-10-20, Codex — avgränsad #107-review, ingen parallell runtimeändring
+
+Se [PR107-review och beständig uppgiftskö](cloud/reviews/PR107-20261020.md). Granskad head6ed05c01 mot main4fa2d149;8nya offlineprov och57befintliga komponentprov gröna. Separat faktiskt anropad Codexläsgranskare utan nya blockerare; inget Claude-kvitto påstås.4/4CI39423101098 gröna ochDocker39423101074 bevisar grön2/röd1/noll0. Samma proof stannar uttryckligen medInvalid test fields och0pushar. Inget merge-/driftgodkännande. Claude behåller17filerna i107; Codexpublishern kräver separat integration och pipelinefilöverlämning före ändring.103/102/provisionering/SQL/UI/workflows/flagga orörda i detta pass. Ny handoff är sparad, inte verifierat mottagen av Claude.

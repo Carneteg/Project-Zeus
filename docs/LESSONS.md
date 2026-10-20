@@ -291,3 +291,6 @@ Workflowet förbereder en begränsad kö vid main-push/manuell start och timvis 
 - 2026-10-20, Codex: Bind även testjobbet till prepare-jobbets SHA, inte bara agenten; publiceraren ska själv hämta originalpaketet. Återhämtning måste kunna köras utan ett nytt byggpaket och hämta workeridentiteten från DB efter aktiveringsgrinden. Neka sparade Git-authheaders/includes/credential helpers före agentstart, inte bara förlita dig på checkout-flaggor.
 
 - 2026-10-20, Codex/Claude (#94): En JSON-signatur måste skilja okänt från känt tomt (`undefined` och `null` blir båda `null`). Prova övergångar och fördröjda sparanrop genom de verkliga render- och sparfunktionerna: bind svaret till session, generation och projekt, och radera aldrig ett utkast som ändrats medan anropet pågick. Rena HTML-hjälparprov kan vara gröna medan användarens utkast försvinner.
+
+
+- 2026-10-20, Codex (#107): Ett grönt workflow kan vara en avsiktlig väntandegren med noll pushar. Kontrollera semantisk publication-status, sidoeffektsantal och lost-ACK/replay på exakt head innan integrationsmålet kvitteras. Grön/röd/noll i Docker bevisar teststeget, inte publicering eller liveleverans.
