@@ -140,12 +140,24 @@ declare
   names text[] := array['rättigheter och bara service_role','publicering med rätt lease ger nyckeln och loggar utan värde',
     'fel ursprunglig körning, exekverare eller PC-worker','fel owner-run, fence eller utgången lease',
     'ändrat publiceringsmål','mandat, budget och nödstopp','verifiering bara med aktuell previewlease',
-    'saknad nyckel i Vault'];
-  msgs text[] := array_fill(null::text, array[8]);
+    'saknad nyckel i Vault','befintlig kö och data opåverkade','full portfölj ger inget falskt rött'];
+  msgs text[] := array_fill(null::text, array[10]);
   worker uuid; pc_worker uuid; ide uuid; project uuid; ws uuid := (select id from zeus_workspaces where slug='zeus');
   task uuid; build uuid; prev uuid; vs uuid; sid uuid; reply jsonb; state jsonb; pin jsonb; test1 jsonb;
   sha text; ref text; c text := repeat('3',40); fence bigint; v text; f text; k int;
+  otask uuid; obuild uuid; oref text; fore_hash text; efter_hash text; aktiva int; full_ide uuid;
 begin
+  -- 9. Fingeravtryck av befintlig data som testet rör; jämförs efter rollback. Bara stabila kolumner,
+  --    så att parallell drift (heartbeat, nya uppdrag) inte ger falskt rött.
+  select md5(coalesce((select string_agg(x::text,'|' order by x.id) from zeus_moln_preview x),'')
+          || coalesce((select string_agg(x::text,'|' order by x.id) from zeus_moln_bygglagen x),'')
+          || coalesce((select string_agg(x::text,'|' order by x.lage_id) from zeus_moln_deployment_checkpoint x),'')
+          || coalesce((select string_agg(x::text,'|' order by x.scope_key) from zeus_moln_deployment_mal x),'')
+          || coalesce((select string_agg(x.id::text||x.aktiv::text||x.kind,'|' order by x.id) from zeus_secrets x),'')
+          || coalesce((select string_agg(x.id::text,'|' order by x.id) from vault.secrets x),'')
+          || coalesce((select string_agg(x.id::text||x.name||x.enabled::text,'|' order by x.id) from agent_workers x),'')
+          || coalesce((select string_agg(x.nyckel||x.varde::text,'|' order by x.nyckel) from zeus_installningar x),''))
+    into fore_hash;
   foreach f in array array['zeus_moln_vercel_nyckel_publicera(uuid,uuid,uuid,bigint,integer,bigint,integer,bigint)',
                            'zeus_moln_vercel_nyckel_verifiera(uuid,uuid,uuid,bigint)'] loop
     if has_function_privilege('anon',f,'execute') or has_function_privilege('authenticated',f,'execute')
@@ -164,6 +176,36 @@ begin
     update agent_workers set enabled=true where id=worker;
     insert into agent_workers(name,enabled) values('selftest-141-pc',true) returning id into pc_worker;
     update zeus_installningar set varde='false' where nyckel in ('granskning.projekt','granskning.bygge','nodstopp');
+    -- 10. Driftisolering mot platstaket (028/044). Portföljen görs först full, som i drift, och
+    --     godkännande nekas; sedan höjs taket inom rollback så att testets egna projekt får plats.
+    --     Inga verkliga projekt pausas eller ändras.
+    select count(*) into aktiva from board_projects where status='aktiv';
+    if aktiva = 0 then
+      perform set_config('request.jwt.claims',owner_claims,true);
+      reply := zeus_ide_skapa('Utfyllnad full portfölj 141',kort,null); full_ide := (reply->>'ide_id')::uuid;
+      perform set_config('request.jwt.claims','',true);
+      update agent_tasks set status='completed',result='KÖR (hög): rimligt.' where rad_id=(reply->>'rad_id')::uuid;
+      select bd.sha into sha from zeus_ide_bedomningar bd where bd.ide_id=full_ide order by bd.version desc limit 1;
+      perform set_config('request.jwt.claims',owner_claims,true);
+      perform zeus_ide_godkann(full_ide,sha,1,0,0,array['publicera'],null,0);
+      perform set_config('request.jwt.claims','',true);
+      aktiva := 1;
+    end if;
+    update zeus_installningar set varde=to_jsonb(least(aktiva,30)) where nyckel in ('boardos.platser_fran_start','boardos.platser_max');
+    perform set_config('request.jwt.claims',owner_claims,true);
+    reply := zeus_ide_skapa('Full portfölj 141',kort,null); full_ide := (reply->>'ide_id')::uuid;
+    perform set_config('request.jwt.claims','',true);
+    update agent_tasks set status='completed',result='KÖR (hög): rimligt.' where rad_id=(reply->>'rad_id')::uuid;
+    select bd.sha into sha from zeus_ide_bedomningar bd where bd.ide_id=full_ide order by bd.version desc limit 1;
+    perform set_config('request.jwt.claims',owner_claims,true);
+    begin
+      perform zeus_ide_godkann(full_ide,sha,1,0,0,array['publicera'],null,0);
+      msgs[10] := 'portföljen var inte full; regressionen prövade inget';
+    exception when others then
+      if sqlerrm not like 'Platstaket är nått%' then raise; end if;
+    end;
+    perform set_config('request.jwt.claims','',true);
+    update zeus_installningar set varde='30' where nyckel in ('boardos.platser_max','boardos.platser_fran_start');
     -- Bara en syntetisk Vercelnyckel är aktiv inom testet.
     perform set_config('zeus.secret_fn','1',true);
     update zeus_secrets set aktiv=false where kind='vercel' and aktiv;
@@ -346,7 +388,36 @@ begin
       msgs[7] := 'verifiering utan lease fick nyckeln';
     exception when raise_exception then
       if sqlerrm is distinct from 'zeus_spärr: körningen håller ingen giltig verifieringslease för previewn' then raise; end if; end;
+    -- Befolkad kö: 21 äldre, förfallna men giltiga previewer före testets egen. 135:s urval är
+    -- globalt och tar högst 20; utan isolering skulle testpreviewn bli utan lease (falskt rött).
+    for k in 1..21 loop
+      perform set_config('request.jwt.claims','',true);
+      perform set_config('zeus.projekt_fn','1',true);
+      insert into agent_tasks(goal,workspace_id,projekt_id,projekt_typ,status,claimed_by)
+        values('[PROJEKT] selftest141 äldre '||k,ws,project,'bygg','running',worker) returning id into otask;
+      perform set_config('zeus.projekt_fn','',true);
+      select 'zeus/p-'||slug||'-'||(1000+k) into oref from board_projects where id=project;
+      perform set_config('request.jwt.claims',agent_claims,true);
+      obuild := (zeus_moln_bygge_parkera(otask,worker,1000+k,1,repeat('a',64),repeat('1',40),c)->>'id')::uuid;
+      perform zeus_moln_bygge_hamta(otask,worker,1000+k,1);
+      perform zeus_moln_bygge_kontrollera(otask,worker,1000+k,1,test1,oref);
+      perform zeus_moln_bygge_avsluta(otask,worker,1000+k,1,'publicerad',jsonb_build_object('commit',c,'ref',oref),null);
+      perform zeus_moln_preview_registrera(otask,worker,1000+k,1,'https://p141o'||k||'.vercel.app');
+    end loop;
+    perform set_config('request.jwt.claims','',true);
+    perform set_config('zeus.moln_preview_fn','1',true);
+    update zeus_moln_preview set nasta_forsok_at = now() - interval '1 hour'
+     where task_id in (select id from agent_tasks where goal like '[PROJEKT] selftest141 äldre %');
+    -- Isolering: bara testets egen preview flyttas först i kön; inga andra rader rörs.
+    update zeus_moln_preview set nasta_forsok_at = '1970-01-01T00:00:00Z' where id = prev;
+    perform set_config('zeus.moln_preview_fn','',true);
+    perform set_config('request.jwt.claims',agent_claims,true);
     perform zeus_moln_preview_forsok(worker,7001,20);
+    if (select count(*) from zeus_moln_preview where status='vantar' and lease_run_id=7001 and lease_until > now()) <> 20
+       or (select count(*) from zeus_moln_preview where status='vantar' and nasta_forsok_at <= now()
+             and (lease_until is null or lease_until <= now())) < 2 then
+      msgs[9] := 'den befolkade kön prövades inte: fel antal leaser';
+    end if;
     v := zeus_moln_vercel_nyckel_verifiera(prev,task,worker,7001);
     if v is distinct from syntetisk
        or not exists (select 1 from zeus_secret_audit where secret_id=sid and aktor='molnbygge (verifiera)') then
@@ -404,10 +475,22 @@ begin
     raise exception 'zeus_selftest_rollback';
   exception when others then
     if sqlerrm <> 'zeus_selftest_rollback' then
-      for k in 1..8 loop msgs[k] := coalesce(msgs[k], sqlerrm); end loop;
+      for k in 1..10 loop msgs[k] := coalesce(msgs[k], sqlerrm); end loop;
     end if;
   end;
   perform set_config('request.jwt.claims','',true);
-  for k in 1..8 loop test := names[k]; ok := msgs[k] is null; detalj := coalesce(msgs[k],'ok'); return next; end loop;
+  select md5(coalesce((select string_agg(x::text,'|' order by x.id) from zeus_moln_preview x),'')
+          || coalesce((select string_agg(x::text,'|' order by x.id) from zeus_moln_bygglagen x),'')
+          || coalesce((select string_agg(x::text,'|' order by x.lage_id) from zeus_moln_deployment_checkpoint x),'')
+          || coalesce((select string_agg(x::text,'|' order by x.scope_key) from zeus_moln_deployment_mal x),'')
+          || coalesce((select string_agg(x.id::text||x.aktiv::text||x.kind,'|' order by x.id) from zeus_secrets x),'')
+          || coalesce((select string_agg(x.id::text,'|' order by x.id) from vault.secrets x),'')
+          || coalesce((select string_agg(x.id::text||x.name||x.enabled::text,'|' order by x.id) from agent_workers x),'')
+          || coalesce((select string_agg(x.nyckel||x.varde::text,'|' order by x.nyckel) from zeus_installningar x),''))
+    into efter_hash;
+  if efter_hash is distinct from fore_hash then
+    msgs[9] := coalesce(msgs[9], 'befintlig data ändrades trots rollback');
+  end if;
+  for k in 1..10 loop test := names[k]; ok := msgs[k] is null; detalj := coalesce(msgs[k],'ok'); return next; end loop;
 end $$;
 revoke all on function zeus_selftest_moln_vercel_nyckel() from public, anon, authenticated, service_role;
