@@ -97,7 +97,7 @@ class AgentJobTests(unittest.TestCase):
         for execution, split in ((True, False), (False, True), (False, False)):
             runtime = types.SimpleNamespace(EXECUTION_APPROVED=execution,
                 SPLIT_BUILD_READY=split, build_output_dir=Mock(return_value=self.root),
-                main=Mock(return_value=0), WORKER_NAME='zeus-cloud')
+                main=Mock(return_value=0), control_client=Mock(), WORKER_NAME='zeus-cloud')
             worker = types.SimpleNamespace(get_client=Mock())
             worker.get_client.return_value.table.return_value.select.return_value.eq.return_value.execute.return_value.data = [{'id':WORKER}]
             with self.subTest(execution=execution, split=split), \
@@ -108,6 +108,7 @@ class AgentJobTests(unittest.TestCase):
                 runtime.build_output_dir.assert_not_called()
                 runtime.main.assert_not_called()
                 worker.get_client.assert_not_called()
+                runtime.control_client.assert_not_called()
                 transport.assert_not_called()
                 self.assertFalse((self.root / 'output').exists())
 

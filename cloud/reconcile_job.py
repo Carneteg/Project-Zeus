@@ -15,8 +15,7 @@ def main(argv=None):
         workflow_identity(os.environ)
         if not runtime.EXECUTION_APPROVED or not runtime.SPLIT_BUILD_READY:
             raise ValueError()
-        import worker_v1_2 as worker
-        rows = (worker.get_client().table('agent_workers').select('id,name,enabled')
+        rows = (runtime.control_client().table('agent_workers').select('id,name,enabled')
                 .eq('name', runtime.WORKER_NAME).execute().data)
         if (not isinstance(rows, list) or len(rows) != 1
                 or not _uuid(rows[0].get('id')) or rows[0].get('name') != 'zeus-cloud'
@@ -38,3 +37,4 @@ def main(argv=None):
 
 if __name__ == '__main__':
     raise SystemExit(main())
+

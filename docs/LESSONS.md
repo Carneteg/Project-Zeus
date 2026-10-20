@@ -304,4 +304,7 @@ Zeus är koordinatorn; detta är kärnans generella test/publiceringskontrakt, i
 
 - 2026-10-20, Codex: Testa aktiveringsrelaterad UI i två separata scope med samma verkliga renderfunktioner. Behåll runtime/UI-matchasserten och kräv att aktiverat läge fortfarande visar saknad publicerad adress och tidigare fel, utan att påstå färdig leverans.
 
+
+- 2026-10-20, Codex: Kör molnstarten med verkliga entrypoints utan leverantörsnycklar. worker.get_client är PC-startkod med obligatorisk ANTHROPIC_API_KEY och får inte användas för molnets databasanslutning, agentkvitto eller reconcile. En ren kontrollplansklient ska bevara projekt/main/.env/nyckelgrindarna; modellen använder alltjämt växeln och Vault. Importprov och attrappad run_once upptäckte inte startfelet i39434824468.
+
 - 2026-10-20, Codex (#94): Om webbläsarautomationen får timeout när en ägares `confirm()`-dialog accepteras (här CDP `Emulation.setFocusEmulationEnabled`), är utfallet okänt. Skicka inte ett nytt sparanrop i blindo. Bekräfta först med en läsande fråga om något skrevs, bevara det ifyllda formuläret och lämna klicket till ägaren i hans egen session. Kringgå aldrig dialogen med SQL eller förfalskade claims.
