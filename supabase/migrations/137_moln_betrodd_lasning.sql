@@ -56,7 +56,7 @@ end $$;
 
 create function zeus_moln_zeus_sokvagar_satt(p_godkannande uuid, p_sokvagar text[])
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare v text[]; befintlig text[]; p text; fel text;
+declare v text[]; befintlig text[]; p text; fel text; n int;
 begin
   if not public.is_admin() then
     raise exception 'zeus_spärr: bara ägaren anger vilka filer ett Zeus-bygge får ändra';
@@ -83,8 +83,18 @@ begin
     raise exception 'zeus_spärr: listan är fryst för godkännandet; en ny lista kräver ett nytt godkännande';
   end if;
   perform set_config('zeus.sokvagar_fn', '1', true);
-  insert into zeus_moln_zeus_sokvagar(godkannande_id, sokvagar) values (p_godkannande, v);
+  -- Två samtidiga första sparningar: den ena vinner, den andra läser vinnaren i stället för att få nyckelfel.
+  insert into zeus_moln_zeus_sokvagar(godkannande_id, sokvagar) values (p_godkannande, v)
+  on conflict (godkannande_id) do nothing;
+  get diagnostics n = row_count;
   perform set_config('zeus.sokvagar_fn', '', true);
+  if n = 0 then
+    select sokvagar into befintlig from zeus_moln_zeus_sokvagar where godkannande_id = p_godkannande;
+    if befintlig = v then
+      return jsonb_build_object('godkannande_id', p_godkannande, 'sokvagar', to_jsonb(v), 'ny', false);
+    end if;
+    raise exception 'zeus_spärr: listan är fryst för godkännandet; en ny lista kräver ett nytt godkännande';
+  end if;
   insert into agent_events(event_type, data) values ('moln_zeus_sokvagar_satt',
     jsonb_build_object('godkannande', p_godkannande, 'antal', cardinality(v)));
   return jsonb_build_object('godkannande_id', p_godkannande, 'sokvagar', to_jsonb(v), 'ny', true);
