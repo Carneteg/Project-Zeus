@@ -47,7 +47,7 @@ class PublicationTests(unittest.TestCase):
                     'bas_sha': self.base, 'commit_sha': commit, 'paket_sha256': hashlib.sha256(bundle.read_bytes()).hexdigest(),
                     'typ': 'projekt', 'projekt_slug': 'demo'}
         manifest = {'schema': 1, **identity}
-        result = {'schema': 1, 'ok': True, 'commit': commit, 'kommando': 'python -m unittest', 'antal': 3, 'misslyckade': 0}
+        result = {'schema': 1, 'ok': True, 'commit': commit, 'kommando': 'python -m unittest discover -v -s zeus_tests/demo', 'katalog': 'zeus_tests/demo', 'antal': 3, 'misslyckade': 0}
         return bundle, manifest, result, identity
 
     def validate(self, values):
@@ -59,6 +59,35 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(receipt['changed_paths'], ['demo/index.html'])
         self.assertTrue(receipt['validated'])
         self.assertNotIn('token', json.dumps(receipt))
+
+    def test_project_test_files_are_scanned_without_execution(self):
+        values = self.bundle({'demo/index.html': 'ok',
+            'zeus_tests/demo/test_page.py': 'raise RuntimeError("never execute")'})
+        self.assertTrue(self.validate(values)['validated'])
+        for change in ({'katalog': 'zeus_tests/other'}, {'kommando': 'python -m unittest'},
+                       {'katalog': 'tests'}, {'katalog': None}):
+            with self.subTest(change=change), self.assertRaises(p.PublicationRejected):
+                self.validate((values[0], values[1], {**values[2], **change}, values[3]))
+
+    def test_test_scope_is_flat_and_project_bound(self):
+        for path in ('zeus_tests/other/test_page.py', 'zeus_tests/demo/sub/test_page.py',
+                     'zeus_tests/demo/helper.py', 'tests/test_page.py'):
+            with self.subTest(path=path), self.assertRaises(p.PublicationRejected):
+                self.validate(self.bundle({'demo/index.html': path, path: 'x=1'}))
+
+    def test_test_credentials_modes_and_sizes_are_rejected(self):
+        secret = 'github_pat_' + 'x' * 50
+        values = self.bundle({'demo/index.html': 'ok', 'zeus_tests/demo/test_secret.py': secret})
+        with self.assertRaisesRegex(p.PublicationRejected, 'Credential'):
+            self.validate(values)
+        with patch.object(p, 'MAX_FILE', 20), self.assertRaises(p.PublicationRejected):
+            self.validate(values)
+        (self.repo / 'zeus_tests/demo/test_secret.py').write_text('x=1')
+        (self.repo / 'zeus_tests/demo/test_secret.py').chmod(0o755)
+        values = self.bundle({'demo/index.html': 'new'})
+        with self.assertRaisesRegex(p.PublicationRejected, 'Links'):
+            self.validate(values)
+
 
     def test_tampered_bundle_is_rejected(self):
         b, m, r, t = self.bundle()
@@ -119,6 +148,7 @@ class PublicationTests(unittest.TestCase):
         b, m, r, t = self.bundle({'docs/example.txt': 'reviewed'})
         del m['projekt_slug']; del t['projekt_slug']
         m['typ'] = t['typ'] = 'zeus'
+        r.pop('katalog'); r['kommando'] = 'python -m unittest discover -v -s tests'
         with self.assertRaises(p.PublicationRejected):
             self.validate((b, m, r, t))
         t['allowed_paths'] = ['docs/example.txt']

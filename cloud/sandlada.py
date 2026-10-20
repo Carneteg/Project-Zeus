@@ -34,6 +34,19 @@ import leverans  # noqa: E402  (parsers only; nothing here runs generated code o
 # Pinned by digest: a moved tag must not change what runs the generated code.
 IMAGE = 'python:3.12-slim@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1'
 TEST_COMMAND = ('python', '-m', 'unittest', 'discover', '-v', '-s', 'tests')
+
+
+def test_command(katalog=None):
+    """Zeus's tests/ (None) or one project's derived zeus_tests/<slug>
+    (#104/#105). The same command runs the tests and the mutants, and is
+    what the receipt shows; a free string is refused (leverans.test_command)."""
+    if katalog is None:
+        return TEST_COMMAND
+    try:
+        return ('python', *leverans.test_command(katalog))
+    except ValueError:
+        raise SandladaFel('testkatalogen är ogiltig') from None
+
 TIMEOUT_S = leverans.TEST_TIMEOUT_S
 GIT_TIMEOUT_S = 120
 MAX_BUNDLE_BYTES = 50_000_000
@@ -50,7 +63,7 @@ SCHEMA = 1
 RESULT_KEYS = {
     'schema': int, 'ok': bool, 'commit': str, 'kommando': str, 'antal': int, 'misslyckade': int,
     'hoppade': int, 'forvantade_fel': int, 'sekunder': (int, float), 'fel': str,
-    'fel_tester': list, 'hoppade_tester': list, 'utdrag': list,
+    'fel_tester': list, 'hoppade_tester': list, 'utdrag': list, 'katalog': str,
 }
 REQUIRED_KEYS = {'schema', 'ok', 'commit', 'kommando', 'antal', 'misslyckade'}
 COUNT_KEYS = ('antal', 'misslyckade', 'hoppade', 'forvantade_fel')
@@ -303,18 +316,24 @@ def stream_output(cmd, timeout, limit=MAX_OUTPUT_BYTES, tail_bytes=TAIL_BYTES, o
             proc.stdout.close()
 
 
-def run_tests(tree, commit, image=IMAGE, timeout=TIMEOUT_S, stream=stream_output, remove=remove_container):
-    """The result dict for the tests in tree, parsed like Leverans.run_tests."""
+def run_tests(tree, commit, image=IMAGE, timeout=TIMEOUT_S, stream=stream_output, remove=remove_container,
+              katalog=None):
+    """The result dict for the tests in tree, parsed like Leverans.run_tests.
+    With katalog (a project's zeus_tests/<slug>) only that folder is
+    discovered, and the receipt names it."""
+    command = test_command(katalog)
     name = 'zeus-sandlada-' + uuid.uuid4().hex[:12]
-    shown = ' '.join(TEST_COMMAND)
+    shown = ' '.join(command)
     start = time.monotonic()
     try:
-        code, tail, stopped = stream(docker_command(tree, name, image), timeout,
+        code, tail, stopped = stream(docker_command(tree, name, image, command=command), timeout,
                                      on_stop=lambda: remove(name))
     finally:
         remove(name)  # --rm normally did it already; never leave one behind
     base = {'schema': SCHEMA, 'ok': False, 'commit': commit, 'kommando': shown, 'antal': 0,
             'misslyckade': 0, 'sekunder': round(time.monotonic() - start, 1)}
+    if katalog is not None:
+        base['katalog'] = katalog
     if stopped == 'tid':
         return {**base, 'fel': f'tidsgränsen {int(timeout)} s'}
     if stopped == 'utdata':
@@ -336,7 +355,7 @@ def run_tests(tree, commit, image=IMAGE, timeout=TIMEOUT_S, stream=stream_output
         if ran and ran - hoppade - forvantade <= 0:
             result['fel'] = 'alla tester hoppades över eller väntades misslyckas; inget test kördes på riktigt'
         elif not ran:
-            result['fel'] = 'inget test kördes'
+            result['fel'] = f'inget test kördes i {katalog}' if katalog else 'inget test kördes'
         elif not failed:
             result['fel'] = f'testkörningen avslutades med kod {code}'
         result['fel_tester'] = leverans.parse_failures(output)
@@ -370,6 +389,10 @@ def validate_result(data):
     if data['schema'] != SCHEMA:
         raise SandladaFel('okänd schemaversion')
     _sha(data['commit'])
+    if 'katalog' in data:
+        # Only a derived project folder, and the command must be exactly its own.
+        if data['kommando'] != ' '.join(test_command(data['katalog'])):
+            raise SandladaFel('resultatets kommando och testkatalog stämmer inte')
     for key in COUNT_KEYS:
         if key in data and not 0 <= data[key] <= MAX_TESTS:
             raise SandladaFel(f'resultatet har ett orimligt tal: {key}')

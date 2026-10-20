@@ -157,6 +157,29 @@ class Projektet(unittest.TestCase):
         self.assertIn("röktestar sajten", worker.PROJEKT_RAD)
         self.assertIn("WCAG 2.1 AA", worker.PROJEKT_RAD)
 
+    def test_the_project_agent_is_asked_for_meaningful_product_tests(self):
+        # #104/#105: tester i zeus_tests/<slug>/ som prövar ägarens produktkrav och faller vid ett produktfel.
+        for text in ("zeus_tests/<mappens namn>/test_", "produktkrav", "Ett fel i produkten ska få testet att falla",
+                     "Kör inte testerna", "Bara filer som heter test_*.py"):
+            self.assertIn(text, worker.PROJEKT_RAD)
+
+    def test_the_reviewer_sees_both_project_folders(self):
+        lev = FakeProjektLev()
+        lev.mappar = ("frisor", "zeus_tests/frisor")
+        sett = {}
+
+        def granskare(lev_, sha, filer, tester, mapp=None):
+            sett["mapp"] = mapp
+            raise RuntimeError("stopp efter granskarens anrop")
+        saved = (worker.rokprov.kontrollera, worker.visuell_steg)
+        worker.rokprov.kontrollera = lambda mapp: {"ok": True, "fel": []}
+        worker.visuell_steg = lambda steg, lev_, sha: {"ok": True, "vyer": ["desktop", "mobil"]}
+        try:
+            worker.leverera_projekt(FakeDB(), "t1", lev, granskare=granskare)
+        finally:
+            worker.rokprov.kontrollera, worker.visuell_steg = saved
+        self.assertEqual(sett["mapp"], ("frisor", "zeus_tests/frisor"))
+
 
 if __name__ == "__main__":
     unittest.main()

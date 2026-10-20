@@ -2,6 +2,12 @@
 
 The package and Git history are real. Generated tests run only in the existing
 Docker sandbox. Publication, database state and Vercel are simulated explicitly.
+
+#104/#105: the product repository starts WITHOUT any tests. The build adds the
+product and its own test in zeus_tests/<slug>/, the only test folder the test
+job discovers for a project. Two more builds from the same base prove the red
+paths: a deliberate fault in the product file (the project's test fails) and a
+product without tests (nothing ran). Publication validates the same project-bound test contract and replays a lost ACK.
 """
 import argparse
 import hashlib
@@ -12,20 +18,63 @@ import tempfile
 from cloud.pipeline import publish_stage, preview_stage, read_object
 from cloud.pipeline_test import main as test_main
 from cloud.publish_flow import PublicationPending
-from cloud.publish_validate import _git, MAX_BUNDLE
+from cloud.publish_validate import _git, MAX_BUNDLE, PublicationRejected, validate_publication
 
 TASK = '11111111-1111-4111-8111-111111111111'
 WORKER = '22222222-2222-4222-8222-222222222222'
 PREVIEW = '33333333-3333-4333-8333-333333333333'
 URL = 'https://synthetic-demo.vercel.app'
+SLUG = 'demo'
+TESTKATALOG = 'zeus_tests/' + SLUG
+SIDA = ('<!doctype html><html lang="en"><head>'
+        '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<title>Cloud proof</title></head><body><main><h1>Cloud proof</h1>'
+        '<p>Synthetic fixture, no live product.</p></main></body></html>')
+# The deliberate product fault: the heading the product requirement asks for is gone.
+TRASIG_SIDA = SIDA.replace('<h1>Cloud proof</h1>', '<h1>Under construction</h1>')
+# The project's own test, as the agent is asked to write it: it reads the
+# product relative to the repository root and checks a product requirement.
+TEST = ('import unittest\nfrom pathlib import Path\n'
+        'class Sida(unittest.TestCase):\n'
+        '    def test_rubriken_finns(self):\n'
+        '        html = Path("demo/index.html").read_text(encoding="utf-8")\n'
+        '        self.assertIn("<h1>Cloud proof</h1>", html)\n'
+        '    def test_sidan_har_sprak_och_mobilvy(self):\n'
+        '        html = Path("demo/index.html").read_text(encoding="utf-8")\n'
+        '        self.assertIn(\'<html lang="en">\', html)\n'
+        '        self.assertIn("width=device-width", html)\n')
+VARIANTER = {'rod': {'demo/index.html': TRASIG_SIDA, TESTKATALOG + '/test_sida.py': TEST},
+             'utan_tester': {'demo/index.html': SIDA}}
 
 
 def write(path, data):
     Path(path).write_text(json.dumps(data), encoding='utf-8')
 
 
+def _bygg(repo, base, filer, ut, run_id, attempt):
+    """One build from base: commit the files, bundle base..commit and write its manifest."""
+    _git(repo, 'checkout', '-q', '-B', 'bygge', base)
+    for rel, text in filer.items():
+        path = repo / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding='utf-8')
+    _git(repo, 'add', '.')
+    _git(repo, 'commit', '-qm', 'synthetic build')
+    commit = _git(repo, 'rev-parse', 'HEAD').decode().strip()
+    ut.mkdir(parents=True, exist_ok=True)
+    _git(repo, 'bundle', 'create', str(ut / 'bygge.bundle'), base + '..HEAD')
+    trusted = {'task_id': TASK, 'run_id': run_id, 'run_attempt': attempt,
+        'bas_sha': base, 'commit_sha': commit,
+        'paket_sha256': hashlib.sha256((ut / 'bygge.bundle').read_bytes()).hexdigest(),
+        'typ': 'projekt', 'projekt_slug': SLUG}
+    write(ut / 'bygge.json', {'schema': 1, **trusted})
+    return trusted
+
+
 def pack_fixture(out, run_id, attempt):
-    """Agent stand-in: known fixture, no model call and no product code run."""
+    """Agent stand-in: known fixture, no model call and no product code run.
+    The base has no tests at all; the green build adds the product and its
+    own test, the variants prove the red paths."""
     out = Path(out).resolve()
     out.mkdir(parents=True)
     with tempfile.TemporaryDirectory(prefix='zeus-proof-agent-') as tmp:
@@ -33,33 +82,21 @@ def pack_fixture(out, run_id, attempt):
         _git(repo, 'init', '-q', '-b', 'main')
         _git(repo, 'config', 'user.name', 'Synthetic Zeus proof')
         _git(repo, 'config', 'user.email', 'proof@example.invalid')
-        (repo / 'tests').mkdir()
-        (repo / 'tests/test_page.py').write_text('import unittest\nfrom pathlib import Path\n'
-            'class Page(unittest.TestCase):\n'
-            ' def test_heading(self):\n'
-            '  self.assertIn("Cloud proof", Path("demo/index.html").read_text())\n')
+        (repo / 'README.md').write_text('Synthetic product repository without tests\n')
         (repo / 'demo').mkdir()
         (repo / 'demo/index.html').write_text('Initial page')
         _git(repo, 'add', '.')
         _git(repo, 'commit', '-qm', 'synthetic base')
         base = _git(repo, 'rev-parse', 'HEAD').decode().strip()
         _git(repo, 'bundle', 'create', str(out / 'base.bundle'), 'main')
-        (repo / 'demo/index.html').write_text('<!doctype html><html lang="en"><head>'
-            '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            '<title>Cloud proof</title></head><body><main><h1>Cloud proof</h1>'
-            '<p>Synthetic fixture, no live product.</p></main></body></html>')
-        _git(repo, 'add', '.')
-        _git(repo, 'commit', '-qm', 'synthetic build')
-        commit = _git(repo, 'rev-parse', 'HEAD').decode().strip()
-        _git(repo, 'bundle', 'create', str(out / 'bygge.bundle'), base + '..HEAD')
-        trusted = {'task_id': TASK, 'run_id': run_id, 'run_attempt': attempt,
-            'bas_sha': base, 'commit_sha': commit,
-            'paket_sha256': hashlib.sha256((out / 'bygge.bundle').read_bytes()).hexdigest(),
-            'typ': 'projekt', 'projekt_slug': 'demo'}
-        write(out / 'bygge.json', {'schema': 1, **trusted})
+        trusted = _bygg(repo, base, {'demo/index.html': SIDA, TESTKATALOG + '/test_sida.py': TEST},
+                        out, run_id, attempt)
+        for namn, filer in VARIANTER.items():
+            _bygg(repo, base, filer, out / 'varianter' / namn, run_id, attempt)
         # This file is only the proof's synthetic DB, never live authority.
         write(out / 'synthetic-database.json', trusted)
-    print(json.dumps({'proof': 'synthetic', 'stage': 'packed', 'commit': commit}))
+    print(json.dumps({'proof': 'synthetic', 'stage': 'packed', 'commit': trusted['commit_sha'],
+                      'base_has_tests': False, 'variants': sorted(VARIANTER)}))
 
 
 def import_base(artifact, repo):
@@ -71,11 +108,31 @@ def import_base(artifact, repo):
     _git(repo, 'fetch', '--no-tags', str(bundle), 'refs/heads/main:refs/heads/main')
 
 
-def test_fixture(artifact, out):
+def _kor_test(base_artifact, paket, out):
     with tempfile.TemporaryDirectory(prefix='zeus-proof-test-') as tmp:
         repo = Path(tmp) / 'base'
-        import_base(artifact, repo)
-        return test_main(['--repo', str(repo), '--artifact', artifact, '--out', out])
+        import_base(base_artifact, repo)
+        test_main(['--repo', str(repo), '--artifact', str(paket), '--out', str(out)])
+    return read_object(Path(out) / 'test-resultat.json', 32000)
+
+
+def test_fixture(artifact, out):
+    """The green build and both red variants, each only in the Docker sandbox.
+    Fails unless green is green in zeus_tests/demo and both variants are red
+    for the right reason."""
+    artifact, out = Path(artifact), Path(out)
+    gron = _kor_test(artifact, artifact, out)
+    rod = _kor_test(artifact, artifact / 'varianter' / 'rod', out / 'varianter' / 'rod')
+    utan = _kor_test(artifact, artifact / 'varianter' / 'utan_tester', out / 'varianter' / 'utan_tester')
+    sammanfattning = {
+        'gron': {k: gron.get(k) for k in ('ok', 'antal', 'misslyckade', 'katalog', 'kommando')},
+        'rod_produktfel': {k: rod.get(k) for k in ('ok', 'antal', 'misslyckade', 'katalog', 'fel_tester')},
+        'utan_tester': {k: utan.get(k) for k in ('ok', 'antal', 'katalog', 'fel')}}
+    print(json.dumps({'proof': 'synthetic', 'stage': 'tested', **sammanfattning}, ensure_ascii=False))
+    assert gron['ok'] is True and gron['antal'] >= 1 and gron.get('katalog') == TESTKATALOG, gron
+    assert rod['ok'] is False and rod['misslyckade'] >= 1 and rod.get('katalog') == TESTKATALOG, rod
+    assert utan['ok'] is False and utan['antal'] == 0 and utan.get('katalog') == TESTKATALOG, utan
+    return 0
 
 
 def publish_fixture(artifact, results, out, run_id, attempt):
@@ -99,6 +156,10 @@ def publish_fixture(artifact, results, out, run_id, attempt):
             return {'ok': True, 'steg': 'pushar', 'ny': True,
                     'commit_sha': trusted['commit_sha'], 'mal_ref': ref}
         if name.endswith('_avsluta'):
+            if args['p_utfall'] == 'misslyckad':
+                # Recorded like the database would; the reason is checked below.
+                state['misslyckad'] = args['p_orsak']
+                return {'steg': 'misslyckad', 'ny': True}
             if args['p_utfall'] != 'publicerad':
                 raise AssertionError('Fixture must publish successfully')
             state['published'] = True

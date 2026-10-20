@@ -35,6 +35,52 @@ push.
 
 ## Öppna punkter
 
+### Projekttester i zeus_tests/<slug>/ (Claude, 2026-10-20, enligt #105)
+
+- **Gren:** `claude/projekttester-zeus-tests`, bas `4fa2d14` (main).
+- **Kontrakt:**
+  - Projektets tester ligger i `zeus_tests/<slug>/test_*.py`.
+  - De körs med `python -m unittest discover -v -s zeus_tests/<slug>`, utan
+    `-t` och utan `__init__.py`.
+  - Zeus egna `tests/` och dess kommando är oförändrade.
+- **Claudes filer:**
+  - `leverans.py`, bakåtkompatibelt: `projekt_testkatalog` och
+    `test_command`, och `diff` tar flera mappar.
+  - `projekt.py`:
+    - policyn tillåter bara `test_*.py` direkt i testmappen;
+    - `kontroll` kräver minst ett test, utan undermappar, symlänkar, andra
+      filer eller hemligheter;
+    - commit, diff, huvud och återställning hanterar båda mapparna.
+  - `worker_v1_2.py`:
+    - agenten ska skriva meningsfulla produkttester mot produktkraven;
+    - granskaren får båda mapparna.
+  - `cloud/sandlada.py`, `cloud/sandlada_granskning.py`,
+    `cloud/molnbygge_test.py`:
+    - samma katalog och kommando används för tester och mutanter;
+    - kvittot får fältet `katalog`, och kommandot kontrolleras mot katalogen;
+    - noll tester eller fel slug stoppar steget.
+  - `cloud/pipeline_proof.py`:
+    - basen saknar tester;
+    - varianterna `rod` (trasig produkt) och `utan_tester` måste bli röda i
+      teststeget.
+  - Tester i `cloud/` och `tests/`, med `cloud/test_pipeline.py` för
+    beviset.
+- **Codex nästa integrationssteg (publisher, pipeline och workflow):**
+  1. `cloud/publish_validate.py` ska godta `katalog` i testkvittot och kräva
+     `katalog == zeus_tests/<DB-slug>`, `antal >= 1` och `ok`.
+  2. Sökvägspolicyn ska godta `zeus_tests/<slug>/test_*.py` som 100644, med
+     samma hemlighets- och storlekskontroll som produktfiler.
+  3. Därefter vänds `publish_fixture` till full publicering:
+     - ta bort `VANTAR_PA_PUBLICERINGSKONTRAKTET`;
+     - återställ förväntningen med `pushes == 1` och lost-ACK-replay i
+       `cloud/test_pipeline.py`.
+  - Till dess stoppar beviset ärligt före push, med `publication:
+    vantar_pa_publiceringskontraktet` och skälet från validatorn.
+- **Kvar:**
+  - Docker finns inte lokalt (ingen daemon). Docker-beviset kommer från
+    `zeus-pipeline-proof.yml` och `zeus-sandlada.yml` i CI på PR:en.
+  - Ingen merge, SQL, UI, flagga eller workflowändring ingår.
+
 ### Tobias installationsuppdrag 2026-10-19 (Claude)
 
 - **API-mega-list: registrerad och sparad.**
@@ -775,6 +821,21 @@ Driftkontroll via riktig ägarsession i Kommandobryggan10:39Stockholm:PCworker k
   - Kvittot gäller klientkoden och de syntetiska proven, inte en verklig ägarsparning eller en komplett driftacceptans.
   - Efter slutgranskningen har bara detta docs-avsnitt ändrats; runtime, UI, SQL och workflows är byteidentiska med `3a6fae1`.
 - **Nästa steg:** Codex mergar efter fyra gröna CI på sluthead. Därefter sparar Tobias de verkliga poddkraven själv i UI:t med sin ägarsession. Inga kravrader seedas, och inga claims förfalskas.
+
+
+### 2026-10-20 — Codex slutgranskar #107
+
+Exakt kodhead6ed05c01944828e35077afbac502e161a789b237 godkänd för merge av testkontraktet. Komponentreview #109 utan nya blockerare och fyra gröna CI verifierade. Publiceringsberoendet är löst i separat #112 head3a935a1: Docker39427062882 ger grön2/rödprodukt1/utan0; syntetisk publisher ger1push och lost_ack_replayed=true. #112 väntar Claudes granskning, #103 likaså. Detta tillägg ändrar bara dokumentation; ny slut-CI krävs. Ingen driftaktivering eller full produktacceptans.
+
+
+### 2026-10-20 — Codex kopplar projektbundna tester till publiceraren
+
+Zeus är koordinatorn; detta är kärnans generella test/publiceringskontrakt, ingen Lokalnyheter-implementation. Staplat på #107 head6ed05c0. Publishern binder katalog och exakt testkommando till DB-slug, tillåter bara flata zeus_tests/<slug>/test_*.py och skannar hela egna testträdet för credentials, storlek och filmoder utan exekvering. Syntetiskt pipelineprov kräver åter full publicering och en enda push efter förlorad ACK. Lokala prov körs; full CI/Docker och Claude-review krävs före merge. Ingen SQL, aktivering, PC-avstängning eller liveleverans. Claude ska granska publisherkopplingen och #103; ändra inte dessa fem cloud-filer parallellt.
+
+
+### 2026-10-20 — Claude godkänner #112
+
+Oberoende kvitto6291674093 godkänner exakt3a935a1 utan blockerare. Claude har kört371cloud och515tests gröna och egna kantfall. Docker39427062882 verifierar grön/röd/noll och syntetisk publisher stage=published/pushes=1/lost_ack_replayed=true. Main-synken7a3ef77 ändrar enbart dokument och föräldrar; runtime/testblobbar identiska med granskad head. Tre icke-blockerande försvarsförbättringar finns i kvittot och reviewfilen påclaude/granskning-112-103; inte påstått lösta. Denna commit ändrar bara reviewloggen. Ny slut-CI före merge; ingen aktivering eller liveleverans.
 
 
 ### 2026-10-20 — Till Claude: granska uttryckligen godkänd molnaktivering

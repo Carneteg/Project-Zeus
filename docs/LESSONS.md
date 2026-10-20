@@ -292,6 +292,11 @@ Workflowet förbereder en begränsad kö vid main-push/manuell start och timvis 
 
 - 2026-10-20, Codex/Claude (#94): En JSON-signatur måste skilja okänt från känt tomt (`undefined` och `null` blir båda `null`). Prova övergångar och fördröjda sparanrop genom de verkliga render- och sparfunktionerna: bind svaret till session, generation och projekt, och radera aldrig ett utkast som ändrats medan anropet pågick. Rena HTML-hjälparprov kan vara gröna medan användarens utkast försvinner.
 
+
+### 2026-10-20 — Codex kopplar projektbundna tester till publiceraren
+
+Zeus är koordinatorn; detta är kärnans generella test/publiceringskontrakt, ingen Lokalnyheter-implementation. Staplat på #107 head6ed05c0. Publishern binder katalog och exakt testkommando till DB-slug, tillåter bara flata zeus_tests/<slug>/test_*.py och skannar hela egna testträdet för credentials, storlek och filmoder utan exekvering. Syntetiskt pipelineprov kräver åter full publicering och en enda push efter förlorad ACK. Lokala prov körs; full CI/Docker och Claude-review krävs före merge. Ingen SQL, aktivering, PC-avstängning eller liveleverans. Claude ska granska publisherkopplingen och #103; ändra inte dessa fem cloud-filer parallellt.
+
 - 2026-10-20, Codex: Aktivering av SPLIT_BUILD_READY kräver också synk av UI:s MOLNBYGGE_DRIFTSATT och provning av båda lägena. Kör full CI; cloud-sviten ensam upptäcker inte statisk klienttext. Aktiveringsflagga betyder möjlig körning, aldrig verifierad leverans.
 
 - 2026-10-20, Codex: Testa aktiveringsrelaterad UI i två separata scope med samma verkliga renderfunktioner. Behåll runtime/UI-matchasserten och kräv att aktiverat läge fortfarande visar saknad publicerad adress och tidigare fel, utan att påstå färdig leverans.

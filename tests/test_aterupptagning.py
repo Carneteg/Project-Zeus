@@ -294,6 +294,14 @@ class Projekt(Base):
             Path("frisor/index.html").write_text(
                 f'<!doctype html><html lang="sv"><head><title>Frisör</title></head><body><main><h1>Boka</h1>'
                 f'<a href="{lank["betallank"]}">Köp</a></main></body></html>', encoding="utf-8")
+            # #104/#105: projektets egna tester bredvid mappen.
+            Path("zeus_tests/frisor").mkdir(parents=True, exist_ok=True)
+            Path("zeus_tests/frisor/test_sida.py").write_text(
+                'import unittest\nfrom pathlib import Path\n'
+                'class Sida(unittest.TestCase):\n'
+                '    def test_boka(self):\n'
+                '        self.assertIn("Boka", Path("frisor/index.html").read_text(encoding="utf-8"))\n',
+                encoding="utf-8")
             return {"status": "completed", "summary": "Sajten är byggd."}
         agent.run_agent = run_agent
 

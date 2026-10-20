@@ -77,9 +77,11 @@ def _hashes(root):
 
 
 def run_mutations(tree, diff_u0, commit, antal=mutation.MAX_MUTANTER, testtid_s=None,
-                  image=sandlada.IMAGE, run=None):
+                  image=sandlada.IMAGE, run=None, katalog=None):
     """mutation.kor with the tests in the container. The export in tree is
-    never written; mutants go into a separate working copy."""
+    never written; mutants go into a separate working copy. With katalog
+    (a project's zeus_tests/<slug>) the mutants run exactly the same test
+    folder and command as the build's own test run."""
     if diff_u0 is None:
         return {'antal': 0, 'korda': 0, 'dodade': 0, 'overlevande': [], 'ej_korda': 0, 'mutanter': [],
                 'platser': 0, 'sekunder': 0, 'ok': False, 'fel': 'diffen är för stor för mutationstestet'}
@@ -107,6 +109,8 @@ def run_mutations(tree, diff_u0, commit, antal=mutation.MAX_MUTANTER, testtid_s=
             shutil.copy2(tree / fil, work / fil)
 
         def kor_tester(timeout):
+            if katalog is not None:
+                return run(work, commit, image=image, timeout=timeout, katalog=katalog)
             return run(work, commit, image=image, timeout=timeout)
 
         try:
