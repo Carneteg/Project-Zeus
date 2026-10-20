@@ -172,3 +172,8 @@ Claude godkänner f3c75af utan runtimeblockerare (6287042554). Båda parter har3
 ### 2026-10-20, Codex — verifierad drift och konkret första provplan
 
 Ägarens fortsättningsbeslut mottaget. Båda projektvyerna visar efter uppdatering ännu inga produktkrav; nativeconfirmaccept fastnar i browsertransporten. Drift11:20 visarPC4fa2d149=önskad, migrationerOK, ingen verifierad körning/publicering. Sparat körordning med exakt framtida aktiveringsdiff, krav-/budget-/köbevis, ensam exekverare och rollback i FORSTA-LIVEBYGGET-20261020.md. Ingen aktivering, molnstart, DBskrivning eller PCavstängning. Kravsparning är konkret kvarstående hinder; ingen ny generell tillåtelse efterfrågas.
+
+
+### 2026-10-20, Codex — kravversion verifierad och konkret aktiveringsspärr
+
+Verifierat version1 sparad11:35:23förlokala-ai-nyhetspoddar; andra projektet ännu tomt. Lokal aktiveringsdiff gav73/74berörda gröna, enda fel testets uttryckliga False-default. Runtimeändringen i GitHub nekades av automatisk granskning: explicit aktiveringsgodkännande saknas. Ingen ändring sparad; lokal runtime återställdFalse. Förtydligat provunderlaget i101med detta kvitto; inget liveworkflow, ingen PCavstängning eller DBskrivning.
