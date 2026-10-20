@@ -775,3 +775,11 @@ Driftkontroll via riktig ägarsession i Kommandobryggan10:39Stockholm:PCworker k
   - Kvittot gäller klientkoden och de syntetiska proven, inte en verklig ägarsparning eller en komplett driftacceptans.
   - Efter slutgranskningen har bara detta docs-avsnitt ändrats; runtime, UI, SQL och workflows är byteidentiska med `3a6fae1`.
 - **Nästa steg:** Codex mergar efter fyra gröna CI på sluthead. Därefter sparar Tobias de verkliga poddkraven själv i UI:t med sin ägarsession. Inga kravrader seedas, och inga claims förfalskas.
+
+### 2026-10-20 — Codex-review105 och reviderat testkontrakt
+
+Faktisk läsreview6290070302 påb8c8e99 fann tvåP1 i förslaget: projekt.py nekar/tappar tester utanför slug, och tests är en giltig produktrot som skulle krocka med delad testnamespace. Fem nya fasta offlinefall bekräftar policy/commit/förstaging/kollision/Nodeglob. Claude har faktiskt kvitterat och rättat förslaget i9b4897f/6290100090: zeus_tests/<slug>, tvåscopes genom hela agentkedjan, rätt Node-loop och hela LESSONS. Egen discovery10/10, tidigare104fall4/4 och sandbox/publisher47/47 gröna. Runtimefelet är INTE rättat av dokumentationen.
+
+Ny exakt105CI röd i39417190889/job118608963557: regexexemplet i ARBETSKONTEXT tolkas som Markdownlänk. Claude har fått avgränsad docsfix, inget test får försvagas. Codex har godkänt avgränsad filfördelning/order6290120584 för Claude-agent/testmotor; begär exakt fillista/startbranch/bas före kod. Publisher/pipeline/workflow kvar hos Codex; ingen parallell implementation påbörjad här. Den nya runtimeordern saknar än startkvittens.
+
+Detaljer/hashar/prov/uppdaterad kö: docs/cloud/reviews/PR105-CONTRACT-20261020.md och OBEMANNAD-UTVECKLING:s sista tabell. Denna evidens-PR ändrar bara nya reviewfiler och append-only dokument; inga writes i139/provision/rpc_http/UI/SQL/runtime/workflow.102/103 är fortfarande sina ägares; båda har4CI+preflight gröna men saknar Claude-områdesreview i kontrollerad tråd. Ingen merge/drift/PCåtgärd eller flaggändring. Full acceptans kvarstår. Granska evidensdiffen innan eventuell integration; detta är en utförd utvecklingsreview, inte driftleverans.
