@@ -51,7 +51,7 @@ class TrustedPorts:
             paths = value.get('allowed_paths')
             if (not isinstance(paths, list) or not 1 <= len(paths) <= 200
                     or any(not isinstance(p, str) or not p or len(p) > 240 for p in paths)
-                    or paths != sorted(set(paths))):
+                    or len(paths) != len(set(paths))):
                 raise PublicationRejected('Trusted owner path policy invalid')
             ref = 'zeus/b-' + task[:8] + '-' + str(run)
         if value['mal_ref'] != ref:

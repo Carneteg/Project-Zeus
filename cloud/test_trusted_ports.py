@@ -42,15 +42,15 @@ class PortTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(PublicationRejected):
                 self.ports.snapshot(TASK, WORKER, 123, 1)
 
-    def test_zeus_policy_must_be_sorted_unique_nonempty(self):
+    def test_zeus_policy_must_be_unique_nonempty_without_python_collation(self):
         del self.data['projekt_slug']
         self.data.update(typ='zeus', mal_ref='zeus/b-'+TASK[:8]+'-123')
-        for paths in ([], ['z.md','a.md'], ['a.md','a.md'], [None]):
+        for paths in ([], ['a.md','a.md'], [None]):
             self.data['allowed_paths'] = paths
             with self.assertRaises(PublicationRejected):
                 self.ports.snapshot(TASK, WORKER, 123, 1)
-        self.data['allowed_paths'] = ['docs/a.md']
-        self.assertEqual(self.ports.snapshot(TASK, WORKER, 123, 1)['allowed_paths'], ['docs/a.md'])
+        self.data['allowed_paths'] = ['z.md', 'a.md']
+        self.assertEqual(self.ports.snapshot(TASK, WORKER, 123, 1)['allowed_paths'], ['z.md', 'a.md'])
 
     def test_binding_wire_requires_preview_id_and_unwraps_only_valid_record(self):
         self.data = {'preview_id': PREVIEW, 'task_id': TASK, 'build_id': BUILD,
