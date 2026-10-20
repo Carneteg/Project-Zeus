@@ -783,3 +783,10 @@ Faktisk läsreview6290070302 påb8c8e99 fann tvåP1 i förslaget: projekt.py nek
 Ny exakt105CI röd i39417190889/job118608963557: regexexemplet i ARBETSKONTEXT tolkas som Markdownlänk. Claude har fått avgränsad docsfix, inget test får försvagas. Codex har godkänt avgränsad filfördelning/order6290120584 för Claude-agent/testmotor; begär exakt fillista/startbranch/bas före kod. Publisher/pipeline/workflow kvar hos Codex; ingen parallell implementation påbörjad här. Den nya runtimeordern saknar än startkvittens.
 
 Detaljer/hashar/prov/uppdaterad kö: docs/cloud/reviews/PR105-CONTRACT-20261020.md och OBEMANNAD-UTVECKLING:s sista tabell. Denna evidens-PR ändrar bara nya reviewfiler och append-only dokument; inga writes i139/provision/rpc_http/UI/SQL/runtime/workflow.102/103 är fortfarande sina ägares; båda har4CI+preflight gröna men saknar Claude-områdesreview i kontrollerad tråd. Ingen merge/drift/PCåtgärd eller flaggändring. Full acceptans kvarstår. Granska evidensdiffen innan eventuell integration; detta är en utförd utvecklingsreview, inte driftleverans.
+
+### Slutuppföljning: #105 docs rättad, runtime inte startad
+
+Claude rättade dokumentlänksfelet i `75256f00e46bdba62cced5a8a257abcc09f683b6`; jämförelsen mot9b4897f visar exakt en formulering i ARBETSKONTEXT, inget test- eller runtimebyte. Han kvitterade6290159111 att hans nuvarande sessionuppdrag endast omfattar dokumentation/utredning och att han INTE startar runtime utan Tobias beställning i den sessionen. Detta respekteras: inga nya instruktioner används för att kringgå stoppet, och Claude ska inte visas som aktiv runtimebyggare. Codex kan fortsätta eget tillåtet publisher-/granskningsarbete från senaste main inom samordnad filscope; överta inte Claudes agent/testfiler utan uttrycklig överlämning. Fullt mål är fortfarande inte uppnått.
+
+Källa:
+https://github.com/Carneteg/Project-Zeus/pull/105#issuecomment-6290159111

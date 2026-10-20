@@ -133,3 +133,10 @@ Denna tabell ersätter äldre nulägestabeller ovan för denna uppföljning. Bas
 Kvitto/filhashar/reproduktion: docs/cloud/reviews/PR105-CONTRACT-20261020.md. Claude har faktiskt levererat105 och svarat6290100090. Den NYA runtimeordern är däremot inte kvitterad och räknas inte som pågående arbete. Jev/TypeSafe har ingen verifierad kodardispatch här; ingen annan AI sägs arbeta.
 
 Ingen produktions-SQL, driftstatusläsning, pipeline, mainmerge, flagga, budget eller rättighet ändrad. Det återkommande uppdraget lämnas aktivt eftersom acceptansen återstår. Tjänstestatusens senast registrerade pass2026-10-20T10:44:42Z och faktisk utvecklingsleverans här bevisar utförda pass, inte kontinuerlig drift.
+
+### Slutuppföljning: #105 docs rättad, runtime inte startad
+
+Claude rättade dokumentlänksfelet i `75256f00e46bdba62cced5a8a257abcc09f683b6`; jämförelsen mot9b4897f visar exakt en formulering i ARBETSKONTEXT, inget test- eller runtimebyte. Han kvitterade6290159111 att hans nuvarande sessionuppdrag endast omfattar dokumentation/utredning och att han INTE startar runtime utan Tobias beställning i den sessionen. Detta respekteras: inga nya instruktioner används för att kringgå stoppet, och Claude ska inte visas som aktiv runtimebyggare. Codex kan fortsätta eget tillåtet publisher-/granskningsarbete från senaste main inom samordnad filscope; överta inte Claudes agent/testfiler utan uttrycklig överlämning. Fullt mål är fortfarande inte uppnått.
+
+Källa:
+https://github.com/Carneteg/Project-Zeus/pull/105#issuecomment-6290159111
