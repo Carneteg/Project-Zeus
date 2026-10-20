@@ -91,7 +91,7 @@ Fall J visar att den föreslagna roten `-s zeus_tests/<slug>` beter sig som fall
 
 ### 4.3 Kontraktsförslag (obeslutat)
 
-**Varför inte `tests/<slug>/`:** `tests` är en giltig produktslug: `projekt.py` `SLUG` är `^[a-z0-9]([a-z0-9-]{1,28}[a-z0-9])$`, och SQL 081 `zeus_projekt_slug` bildar slugs av `[a-z0-9-]`. Ett projekt med slug `tests` skulle äga roten för alla andra projekts tester (Codex granskning 6290070302, R2). Förslaget använder därför `zeus_tests/`. Understrecket kan aldrig ingå i en slug, varken från SQL 081, `projekt.py` eller `cloud/publish_validate.py:147`. Ingen befintlig slug behöver flyttas och ingen SQL ändras.
+**Varför inte `tests/<slug>/`:** `tests` är en giltig produktslug: `projekt.py` `SLUG` tillåter 3–30 tecken av a–z, 0–9 och bindestreck, med bokstav eller siffra först och sist, och SQL 081 `zeus_projekt_slug` bildar slugs av `[a-z0-9-]`. Ett projekt med slug `tests` skulle äga roten för alla andra projekts tester (Codex granskning 6290070302, R2). Förslaget använder därför `zeus_tests/`. Understrecket kan aldrig ingå i en slug, varken från SQL 081, `projekt.py` eller `cloud/publish_validate.py:147`. Ingen befintlig slug behöver flyttas och ingen SQL ändras.
 
 
 1. **Plats:** projektbundna tester i `zeus_tests/<slug>/test_*.py` i produktrepots rot, bredvid projektmappen och inte i den. Vercel publicerar projektmappen, så testerna når aldrig den publicerade sajten.
