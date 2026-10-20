@@ -35,6 +35,7 @@ RPC_SCHEMAS['zeus_projekt_pausa.response.schema']=@contract("rpc/zeus_projekt_pa
 VIEW_SCHEMAS.zeus_vaxel_log=@contract("views/zeus_vaxel_log.row.schema.json");
 VIEW_SCHEMAS.zeus_modul_anrop=@contract("views/zeus_modul_anrop.row.schema.json");
 VIEW_SCHEMAS.zeus_projekt_forlopp=@contract("views/zeus_projekt_forlopp.row.schema.json");
+VIEW_SCHEMAS.zeus_projekt_infrastruktur=@contract("views/zeus_projekt_infrastruktur.row.schema.json");
 VIEW_SCHEMAS.zeus_uppdrag_blockerade=@contract("views/zeus_uppdrag_blockerade.row.schema.json");
 const THIN_TABLES={
   zeus_rad_status:()=>sb.from('zeus_rad_status'),
@@ -44,6 +45,7 @@ const THIN_TABLES={
   zeus_uppdrag_blockerade:()=>sb.from("zeus_uppdrag_blockerade"),
   zeus_projekt_drift:()=>sb.from("zeus_projekt_drift"),
   zeus_projekt_forlopp:()=>sb.from("zeus_projekt_forlopp"),
+  zeus_projekt_infrastruktur:()=>sb.from('zeus_projekt_infrastruktur'),
   zeus_workspaces:()=>sb.from("zeus_workspaces"),zeus_workspace_oversikt:()=>sb.from("zeus_workspace_oversikt"),
   zeus_providers:()=>sb.from("zeus_providers"),zeus_routing:()=>sb.from("zeus_routing"),
   zeus_model_locks:()=>sb.from("zeus_model_locks"),zeus_model_prices:()=>sb.from("zeus_model_prices"),

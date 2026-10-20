@@ -20,6 +20,20 @@ function projektByggLage(r){
   nasta:'Ingen körning pågår, och det misslyckade uppdraget startas inte om. Schemat skapar ett nytt bygguppdrag nästa morgon (07:15 UTC) om budgeten räcker, och det misslyckas på samma sätt tills en exekverare kan bygga.'};
 }
 function projektByggLageHtml(l){return l?`<div class="notice warn" role="alert"><strong>${esc(l.etikett)}.</strong> ${esc(l.orsak)}${l.moln?'<br>'+esc(l.moln):''}<br><small>${esc(l.nasta)}</small></div>`:'';}
+function projektInfraRad(pid){const d=typeof thinData==='object'&&thinData?thinData.zeus_projekt_infrastruktur:null;return d&&!d.error?d.rows.find(x=>x.project_id===pid)||null:undefined;}
+function projektInfraHtml(pid){
+ const r=projektInfraRad(pid);
+ if(r===undefined)return '<div class="notice warn" role="status"><strong>Byggplatsens status kunde inte hämtas.</strong> Det är okänt om GitHub och Vercel är redo. Kontrollera anslutningen och uppdatera sidan.</div>';
+ if(r===null)return '<div class="notice warn" role="status"><strong>Byggplats saknas i förberedelsekön.</strong> Ett godkänt projekt med publiceringsmandat ska automatiskt få en byggplats. Förberedelseflödet behöver kontrolleras.</div>';
+ const titel={vantar:'Byggplatsen väntar på automatisk förberedelse',forbereder:'Förbereder GitHub och Vercel',klar:'Byggplatsen är förberedd',blockerad:'Byggplatsen är blockerad'}[r.status]||'Byggplatsens status är okänd';
+ const repo=r.repo==='Carneteg/zeus-produkter'?`<a href="https://github.com/Carneteg/zeus-produkter/tree/main/${encodeURIComponent(r.slug)}" target="_blank" rel="noopener noreferrer">GitHub · ${esc(r.slug)}/</a>`:esc(r.repo||'Repo saknas');
+ const plats=`<p>${repo}${r.vercel_project?' · Vercel: '+esc(r.vercel_project):' · Vercel förbereds'}</p>`;
+ const alder=Date.now()-Date.parse(r.checked_at||r.created_at),stale=r.status!=='klar'&&Number.isFinite(alder)&&alder>2*60*60*1000;
+ const hinder=r.status==='blockerad'?`<p><strong>${esc(r.service||'Systemet')}:</strong> ${esc(r.hinder||'Kontrollen behöver göras om.')}${r.http_status?' (HTTP '+esc(r.http_status)+')':''}</p>`:'';
+ const nasta=r.status==='klar'?`<p>Repo, isolerad byggmapp och Vercel-mål är kontrollerade. Detta är inte ett färdigt bygge.${MOLNBYGGE_DRIFTSATT?'':' Molnbyggaren är ännu inte aktiverad; projektet väntar på den granskade byggkedjan.'}</p>`:`<p>Förberedelsen körs automatiskt på nästa schemalagda kontroll (normalt varje timme).${r.retry_at?' Tidigaste nya försök: '+esc(new Date(r.retry_at).toLocaleString('sv-SE'))+'.':''} Inget modellanrop behövs för att ordna byggplatsen.</p>`;
+ return `<div class="notice ${r.status==='klar'?'':'warn'}" role="${r.status==='blockerad'||stale?'alert':'status'}"><strong>${esc(titel)}.</strong>${plats}${hinder}${nasta}${stale?'<p><strong>Automatiken verkar ha stannat.</strong> Ingen aktuell kontroll har kvitterats. Kontrollera workflowet ”Zeus approved project infrastructure” i GitHub Actions, dess behörigheter, miljögodkännande och kvarvarande körkvot.</p>':''}</div>`;
+}
+function projektByggHistorik(r){const i=projektInfraRad(r.project_id),l=projektByggLage(r);return i&&l?`<details><summary>Senaste misslyckade byggförsöket</summary><p>${esc(r.senaste_fel||l.orsak)}</p><p>Förutsättningarna ovan visar nuläget. Det gamla felet är historik och startar inte om ett uppdrag.</p></details>`:projektByggLageHtml(l);}
 function forloppNyBudget(budget,belopp){const b=Number(belopp);return Number.isFinite(b)&&b>=1&&b<=5000?`Ny byggbudget blir <strong>${forloppKr(budget+b)}</strong>.`:'';}
 function forloppHtml(r,u={}){
  if(r===undefined)return '<h4>Förlopp och budget</h4><p class="muted">Förloppet kunde inte hämtas. Det är okänt, inte tomt.</p>';
@@ -30,7 +44,7 @@ function forloppHtml(r,u={}){
  const atgard=r.kraver_atgard?`<div class="notice warn" role="alert"><strong>Kräver åtgärd:</strong> ${esc(r.kraver_atgard)} Välj att höja budgeten eller minska scope nedan, annars pausas bygget.${r.senaste_fel?`<br><small>Senaste fel: ${esc(r.senaste_fel)}</small>`:''}</div>`:'';
  const estimat=r.bygg_status==='klar'?'Bygget är klart.':`Trolig total: <strong>${forloppKr(r.trolig_total_sek)}</strong> (ungefär ${esc(r.uppdrag_kvar_uppskattning)} bygguppdrag kvar à ${forloppKr(r.kostnad_per_uppdrag_uppskattning)}). Uppskattning från systemkartan och snittkostnaden hittills.`;
  const url=r.url&&r.url.startsWith('https://')?r.url:null;
- return `<h4>Förlopp och budget</h4>${projektByggLageHtml(projektByggLage(r))}${atgard}
+ return `<h4>Förlopp och budget</h4>${projektInfraHtml(r.project_id)}${projektByggHistorik(r)}${atgard}
  <p>Byggt: ${esc(r.bygg_klara)} klara, ${esc(r.bygg_misslyckade)} misslyckade${r.pagaende?`, ${esc(r.pagaende)} pågår`:''}. Systemkartan: ${esc(r.komponenter_finns)} finns, ${esc(r.komponenter_delvis)} delvis, ${esc(r.komponenter_saknas)} saknas.</p>
  <p>Förbrukat ${forloppKr(spent)} av ${forloppKr(budget)}${Number(r.hojningar_sek)>0?` (varav höjningar ${forloppKr(r.hojningar_sek)})`:''} · kvar ${forloppKr(r.budget_kvar_sek)}</p>
  <div class="meter" role="meter" aria-label="Förbrukad byggbudget" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div>
@@ -54,7 +68,7 @@ function renderProjektForlopp(pid){
  let box=$('projektForlopp');if(!box){box=document.createElement('section');box.id='projektForlopp';box.className='project-forlopp';detail.append(box);}
  const r=forloppRad(pid),u=forloppUtkast[pid]||(forloppUtkast[pid]={});
  // Rita bara om när förloppet ändras, så att inmatning, fokus och förhandsvisning finns kvar vid uppdateringar.
- const sig=JSON.stringify([pid,r,forloppVy]);if(box.dataset.sig===sig)return;box.dataset.sig=sig;
+ const sig=JSON.stringify([pid,r,projektInfraRad(pid),forloppVy]);if(box.dataset.sig===sig)return;box.dataset.sig=sig;
  const a=document.activeElement,fokus=a&&box.contains(a)&&a.id?a.id:null;
  box.innerHTML=forloppHtml(r,u);
  const scope=u.scope||(r&&r.utanfor_scope)||[];box.querySelectorAll('[data-scope-komponent]').forEach(c=>{c.checked=scope.includes(c.value);});

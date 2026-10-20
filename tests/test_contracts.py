@@ -36,6 +36,7 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # Ändrar du ett kontrakt måste du ändra raden här i samma commit. Det är
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
+    "views/zeus_projekt_infrastruktur.row.schema.json": "a67f4388bff216aa840c0b972fe7077af6ec4a0bf168a8f322aac195d899ff4a",
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
@@ -133,7 +134,7 @@ CHECKSUMS = {
     "rpc/zeus_utskick_pausa.response.schema.json": "ed56f41761435f3eb5f3913532de90aff76b964b57155158fa9db6695013e8ed",
     "rpc/zeus_utskick_svar_hanterad.args.schema.json": "99d5768be799938cd6ef3c45800b03ce196eeff6785076f48ec1d23969929df5",
     "rpc/zeus_utskick_svar_hanterad.response.schema.json": "158f164034a6724ea3b3e119a7b105e74327703839b437c260dae4c5f7a2b6a5",
-    "sites-access.json": "eac42c24bebcfa645d2c359d2b4c69a64bd9d220965823e8a749e6dc13693edd",
+    "sites-access.json": "5e60581b5bc69df5405dafbaff3fb221e28b3996c31fae05f0799a43c385522c",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",

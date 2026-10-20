@@ -1,0 +1,183 @@
+import base64
+import copy
+import json
+import unittest
+from unittest.mock import patch
+
+from cloud.provision import API, Blocked, prepare, run_one, REPO
+from cloud.rpc_http import CloudRPC
+from cloud.publish_validate import PublicationRejected
+from cloud.preview_http import bounded_infrastructure_request
+from cloud.publish_flow import PublicationPending
+
+PROJECT='11111111-1111-4111-8111-111111111111'
+LEASE='22222222-2222-4222-8222-222222222222'
+JOB={'project_id':PROJECT,'lease':LEASE,'run_id':123,'slug':'poddar',
+     'repo':REPO,'team_id':'team_demo','existing_project':None}
+
+
+class ProvisionTests(unittest.TestCase):
+    def setUp(self):
+        self.calls=[];self.checks=[];self.marker=None;self.vc=None
+        self.repo={'id':42,'full_name':REPO,'private':True,'default_branch':'main'}
+        self.sha='a'*40;self.revoked=False
+
+    def rpc(self,name,args):
+        self.checks.append((name,args))
+        if name.endswith('_ta'):return copy.deepcopy(JOB)
+        if name.endswith('_resultat'):
+            self.receipt=args['p_result']
+            return {'project_id':PROJECT,'status':self.receipt['status']}
+        if self.revoked:raise Blocked('system','permission')
+        return copy.deepcopy(JOB)
+
+    def request(self,host,path,headers,maximum,*,method,body):
+        self.calls.append((host,path,method))
+        data=json.loads(body) if body else None
+        self.assertNotIn('synthetic-key',path)
+        if host=='api.github.com':
+            self.assertEqual(headers['Authorization'],'Bearer synthetic-key')
+            if path=='/repos/'+REPO:return 200,json.dumps(self.repo).encode()
+            if '/git/ref/heads/main' in path:return 200,json.dumps({'object':{'sha':self.sha}}).encode()
+            if 'ZEUS-PROJECT.json' in path:
+                if method=='PUT':
+                    self.assertNotIn('sha',data)
+                    self.marker=data['content'];return 201,b'{}'
+                return (200,json.dumps({'type':'file','content':self.marker}).encode()) if self.marker else (404,b'{}')
+        if host=='api.vercel.com':
+            self.assertEqual(headers['Authorization'],'Bearer synthetic-vercel')
+            if method=='POST':
+                self.assertEqual(data['rootDirectory'],'poddar')
+                self.assertEqual(data['gitRepository']['repo'],REPO)
+                self.vc={'id':'prj_demo','name':'zeus-poddar','rootDirectory':'poddar',
+                    'accountId':'team_demo','link':{'type':'github','org':'Carneteg','repo':'zeus-produkter','repoId':42}}
+                return 200,json.dumps(self.vc).encode()
+            return (200,json.dumps(self.vc).encode()) if self.vc else (404,b'{}')
+        self.fail('Unexpected provider request')
+
+    def prepare(self,job=None,request=None):
+        return prepare(job or copy.deepcopy(JOB),rpc=self.rpc,github_token='synthetic-key',
+            vercel_token='synthetic-vercel',request=request or self.request)
+
+    def test_allocate_and_replay_reads_same_owned_resources_without_another_write(self):
+        self.assertEqual(self.prepare(),{'status':'klar','repo_id':'42','repo_sha':self.sha,'vercel_project':'prj_demo'})
+        writes=len([x for x in self.calls if x[2]!='GET'])
+        self.assertEqual(writes,2)
+        self.prepare()
+        self.assertEqual(len([x for x in self.calls if x[2]!='GET']),writes)
+
+    def test_marker_from_another_project_is_never_overwritten(self):
+        self.marker=base64.b64encode(json.dumps({'schema':1,'project_id':LEASE,'slug':'poddar'}).encode()).decode()
+        with self.assertRaises(Blocked) as e:self.prepare()
+        self.assertEqual(e.exception.code,'conflict')
+        self.assertFalse(any(x[2]!='GET' for x in self.calls))
+
+    def test_vercel_wrong_root_repo_or_team_is_not_adopted(self):
+        self.prepare()
+        for field,value in [('rootDirectory','other'),('accountId','team_other'),('link',{})]:
+            original=copy.deepcopy(self.vc);self.vc[field]=value
+            with self.subTest(field=field),self.assertRaises(Blocked):self.prepare()
+            self.vc=original
+
+    def test_public_archived_or_wrong_repository_stops_before_writes(self):
+        for field,value in [('private',False),('archived',True),('full_name','Carneteg/other')]:
+            original=copy.deepcopy(self.repo);self.repo[field]=value
+            with self.assertRaises(Blocked):self.prepare()
+            self.assertFalse(any(x[2]!='GET' for x in self.calls));self.repo=original
+
+    def test_mandate_revocation_stops_before_resource_mutation(self):
+        self.revoked=True
+        with self.assertRaises(Blocked):self.prepare()
+        self.assertFalse(self.calls)
+
+    def test_fresh_gate_before_each_creation(self):
+        original=self.request
+        def request(*args,**kw):
+            result=original(*args,**kw)
+            if 'ZEUS-PROJECT.json' in args[1] and kw['method']=='GET' and result[0]==404:self.revoked=True
+            return result
+        with self.assertRaises(Blocked):self.prepare(request=request)
+        self.assertFalse(any(x[2]!='GET' for x in self.calls))
+
+    def test_provider_errors_are_classified_without_private_text(self):
+        for status,text,code in [(401,'synthetic-private','permission'),(403,'maximum number of projects','quota'),
+                                  (429,'synthetic-private','quota'),(507,'synthetic-private','quota'),
+                                  (409,'synthetic-private','conflict'),(503,'synthetic-private','unavailable')]:
+            with self.subTest(status=status),self.assertRaises(Blocked) as e:
+                API('vercel','synthetic-key').denied(status,{'message':text})
+            self.assertEqual(e.exception.code,code)
+            self.assertNotIn(text,str(e.exception))
+
+    def test_timeout_receipt_is_safe_and_next_attempt_reconciles(self):
+        original=self.request
+        def request(*args,**kw):
+            result=original(*args,**kw)
+            if args[0]=='api.vercel.com' and kw['method']=='POST':raise TimeoutError('synthetic-private')
+            return result
+        result=run_one(run_id=123,rpc=self.rpc,github_token='synthetic-key',
+                       vercel_token='synthetic-vercel',request=request)
+        self.assertEqual(result['status'],'blockerad')
+        self.assertEqual(self.receipt['code'],'transport')
+        self.assertNotIn('synthetic-private',json.dumps(self.receipt))
+        self.prepare()
+        self.assertEqual(len([x for x in self.calls if x[0]=='api.vercel.com' and x[2]=='POST']),1)
+
+    def test_malicious_job_never_selects_other_repository_or_host(self):
+        for field,value in [('repo','Carneteg/other'),('slug','../other'),('team_id','team_demo&x=1'),('run_id',True)]:
+            with self.assertRaises(Blocked):self.prepare({**JOB,field:value})
+        self.assertFalse(self.calls)
+
+    def test_existing_registered_missing_project_is_not_replaced(self):
+        job={**JOB,'existing_project':'prj_missing'}
+        def rpc(name,args):return job
+        with self.assertRaises(Blocked):
+            prepare(job,rpc=rpc,github_token='synthetic-key',vercel_token='synthetic-vercel',request=self.request)
+        self.assertFalse(any(x[0]=='api.vercel.com' and x[2]=='POST' for x in self.calls))
+
+    def test_vault_transport_requires_current_project_lease_and_infra_kind(self):
+        requests=[]
+        def req(*args,**kw):requests.append(args);return 200,b'"synthetic-vercel"'
+        rpc=CloudRPC(api_key='synthetic-key',request=req)
+        args={'p_project':PROJECT,'p_lease':LEASE,'p_run_id':123,'p_kind':'vercel'}
+        for invalid in ({**args,'p_kind':'openai'},{**args,'p_lease':'bad'}):
+            with self.assertRaises(PublicationRejected):rpc('zeus_projekt_infra_nyckel',invalid)
+        with self.assertRaises(PublicationRejected):
+            rpc('zeus_edge_read_secret',{'p_workspace':'zeus','p_kind':'vercel'})
+        self.assertFalse(requests)
+        self.assertEqual(rpc('zeus_projekt_infra_nyckel',args),'synthetic-vercel')
+
+    def test_put_transport_only_accepts_fixed_allocation_files_before_any_dns(self):
+        with patch('cloud.preview_http._bounded_request', return_value=(201,b'{}')) as transport:
+            bounded_infrastructure_request('api.github.com','/repos/'+REPO+'/contents/poddar/ZEUS-PROJECT.json',{},1024,method='PUT',body=b'{}')
+            self.assertEqual(transport.call_count,1)
+            transport.reset_mock()
+            for host,path in [('other.example','/repos/'+REPO+'/contents/README.md'),
+                              ('api.github.com','/repos/Carneteg/other/contents/README.md'),
+                              ('api.github.com','/repos/'+REPO+'/contents/poddar/index.html'),
+                              ('api.github.com','/repos/'+REPO+'/contents/../README.md')]:
+                with self.assertRaises(PublicationPending):
+                    bounded_infrastructure_request(host,path,{},1024,method='PUT',body=b'{}')
+            transport.assert_not_called()
+
+    def test_missing_repo_is_created_private_only_for_authenticated_owner(self):
+        original=self.request;exists=False
+        def request(host,path,headers,maximum,*,method,body):
+            nonlocal exists
+            if host=='api.github.com' and path=='/repos/'+REPO and not exists:return 404,b'{}'
+            if path=='/user':return 200,b'{"login":"Carneteg"}'
+            if path=='/user/repos':
+                payload=json.loads(body);self.assertTrue(payload['private']);self.assertTrue(payload['auto_init'])
+                exists=True;return 201,b'{}'
+            return original(host,path,headers,maximum,method=method,body=body)
+        self.assertEqual(self.prepare(request=request)['status'],'klar')
+
+    def test_wrong_token_owner_does_not_create_a_repository_in_another_account(self):
+        calls=[]
+        def request(host,path,headers,maximum,*,method,body):
+            calls.append((path,method))
+            return (200,b'{"login":"other"}') if path=='/user' else (404,b'{}')
+        with self.assertRaises(Blocked):self.prepare(request=request)
+        self.assertFalse(any(method!='GET' for path,method in calls))
+
+
+if __name__=='__main__':unittest.main()

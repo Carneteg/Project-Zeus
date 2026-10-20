@@ -50,3 +50,17 @@ const thin=fs.readFileSync(__dirname+'/src/js/02-thin-ui.js','utf8'),forl=fs.rea
 assert(thin.includes('if(detail.dataset.sig!==detailHtml)'),'projektdetaljen ritas bara om när innehållet ändras');
 assert(forl.includes('if(box.dataset.sig===sig)return'),'förloppet ritas bara om när det ändras');
 console.log('PASS typed values survive refreshes, quick picks and the new budget show, and drafts are escaped');
+// 139: current infrastructure status, including provider quota and stalled automation.
+ctx.thinData.zeus_projekt_infrastruktur={rows:[{project_id:'p1',slug:'poddar',repo:'Carneteg/zeus-produkter',status:'blockerad',
+ service:'github',code:'quota',http_status:507,hinder:'Lagringsutrymme eller kvot är slut.',created_at:new Date().toISOString(),retry_at:new Date().toISOString()}]};
+out=ctx.forloppHtml(misslyckat);
+assert(out.includes('Byggplatsen är blockerad')&&out.includes('Lagringsutrymme')&&out.includes('HTTP 507'),'kvot och tjänst syns tydligt');
+assert(out.includes('Senaste misslyckade byggförsöket'),'historiskt PC-fel är skilt från nuläget');
+const infra=ctx.thinData.zeus_projekt_infrastruktur.rows[0];infra.status='klar';infra.vercel_project='prj_demo';
+out=ctx.forloppHtml(misslyckat);
+assert(out.includes('Byggplatsen är förberedd')&&out.includes('inte ett färdigt bygge')&&out.includes('Molnbyggaren är ännu inte aktiverad'),'klar resurs får inte påstå färdig produkt');
+infra.status='vantar';infra.created_at='2020-01-01T00:00:00Z';
+assert(ctx.forloppHtml(misslyckat).includes('Automatiken verkar ha stannat'),'utebliven körning rapporteras');
+infra.status='blockerad';infra.hinder='<img onerror=1>';
+assert(!ctx.forloppHtml(misslyckat).includes('<img onerror'),'hindertext escapas');
+console.log('PASS automatic infrastructure shows quota, stalled execution, current state and historical failure without claiming delivery');
