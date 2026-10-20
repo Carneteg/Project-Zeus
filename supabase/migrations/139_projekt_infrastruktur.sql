@@ -106,7 +106,7 @@ grant execute on function zeus_projekt_infra_nyckel(uuid,uuid,bigint,text) to se
 
 create function zeus_projekt_infra_resultat(p_project uuid,p_lease uuid,p_run_id bigint,p_result jsonb) returns jsonb
 language plpgsql security definer set search_path=public as $$
-declare j zeus_projekt_infra; m zeus_moln_deployment_mal; c text;
+declare j zeus_projekt_infra; m zeus_moln_deployment_mal; c text; existing_vercel text;
 begin
   perform zeus_projekt_infra_kontrollera(p_project,p_lease,p_run_id);
   select * into j from zeus_projekt_infra where project_id=p_project for update;
@@ -122,6 +122,15 @@ begin
       or j.repo<>'Carneteg/zeus-produkter' or j.team_id !~ '^team_[A-Za-z0-9]+$' then
       raise exception 'zeus_spärr: infrastrukturen matchar inte projektets frysta mål';
     end if;
+    -- Conflicting configuration is a durable user-visible hindrance, not an exception loop.
+    select vercel_projekt into existing_vercel from zeus_projektbyggen where project_id=p_project for update;
+    select * into m from zeus_moln_deployment_mal where scope_key=p_project::text;
+    if (existing_vercel is not null and existing_vercel is distinct from p_result->>'vercel_project')
+       or (m.scope_key is not null and (m.team_id,m.project_id,m.repo_id,m.root_directory) is distinct from
+           (j.team_id,p_result->>'vercel_project',p_result->>'repo_id',j.slug)) then
+      return zeus_projekt_infra_resultat(p_project,p_lease,p_run_id,
+        '{"status":"blockerad","service":"system","code":"conflict","http_status":null}'::jsonb);
+    end if;
     -- Only create a missing target. Never replace an owner's existing deployment mapping.
     perform set_config('zeus.deployment_fn','1',true);
     insert into zeus_moln_deployment_mal(scope_key,projekt_id,team_id,project_id,repo_id,root_directory)
@@ -131,7 +140,17 @@ begin
     select * into m from zeus_moln_deployment_mal where scope_key=p_project::text;
     if (m.team_id,m.project_id,m.repo_id,m.root_directory) is distinct from
        (j.team_id,p_result->>'vercel_project',p_result->>'repo_id',j.slug) then
-      raise exception 'zeus_spärr: befintligt deploymentmål får inte skrivas över';
+      return zeus_projekt_infra_resultat(p_project,p_lease,p_run_id,
+        '{"status":"blockerad","service":"system","code":"conflict","http_status":null}'::jsonb);
+    end if;
+    perform set_config('zeus.projekt_fn','1',true);
+    update zeus_projektbyggen set vercel_projekt=p_result->>'vercel_project'
+      where project_id=p_project and vercel_projekt is null;
+    perform set_config('zeus.projekt_fn','',true);
+    if (select vercel_projekt from zeus_projektbyggen where project_id=p_project)
+        is distinct from p_result->>'vercel_project' then
+      return zeus_projekt_infra_resultat(p_project,p_lease,p_run_id,
+        '{"status":"blockerad","service":"system","code":"conflict","http_status":null}'::jsonb);
     end if;
     update zeus_projekt_infra set status='klar',service=null,code=null,http_status=null,
       repo_id=p_result->>'repo_id',repo_sha=p_result->>'repo_sha',vercel_project=p_result->>'vercel_project',
@@ -221,10 +240,22 @@ begin
     j:=s;
     begin
       perform zeus_projekt_infra_nyckel(pid,(j->>'lease')::uuid,901,'openai');m[6]:='annan nyckeltyp gick att läsa';
-    exception when others then if sqlerrm not like 'zeus_spärr:%' then raise;end if;end;
+    exception when others then
+      -- A missing Vault key must not mask a removed kind gate.
+      if sqlerrm is distinct from 'zeus_spärr: bara projektets infrastrukturåtkomst' then
+        m[6]:='fel nyckeltyp stoppades inte av infrastrukturgrinden';
+      end if;
+    end;
     begin
       perform zeus_projekt_infra_kontrollera(pid,gen_random_uuid(),901);m[3]:=coalesce(m[3],'annan lease godkändes');
     exception when others then if sqlerrm not like 'zeus_spärr:%' then raise;end if;end;
+    begin
+      perform zeus_projekt_infra_nyckel(pid,gen_random_uuid(),901,'vercel');m[6]:=coalesce(m[6],'nyckelläsning saknade leasegrind');
+    exception when others then
+      if sqlerrm is distinct from 'zeus_spärr: provisioneringens lease eller mandat är inte giltigt' then
+        m[6]:=coalesce(m[6],'nyckelläsningen stoppades av fel grind');
+      end if;
+    end;
     perform zeus_projekt_infra_resultat(pid,(j->>'lease')::uuid,901,
       '{"status":"blockerad","service":"github","code":"quota","http_status":429}');
     perform set_config('request.jwt.claims',claims,true);
@@ -249,16 +280,57 @@ begin
        or has_table_privilege('authenticated','zeus_projekt_infra','insert')
        or has_table_privilege('anon','zeus_projekt_infrastruktur','select')
        or has_function_privilege('authenticated','zeus_projekt_infra_ta(bigint)','execute')
+       or has_function_privilege('authenticated','zeus_projekt_infra_nyckel(uuid,uuid,bigint,text)','execute')
        or has_function_privilege('anon','zeus_projekt_infra_nyckel(uuid,uuid,bigint,text)','execute') then
       m[6]:='rättigheterna är för vida';end if;
     perform set_config('request.jwt.claims','{"role":"authenticated","email":"annan@example.com"}',true);
     if exists(select 1 from zeus_projekt_infrastruktur) then m[6]:=coalesce(m[6],'annan användare såg infrastrukturen');end if;
+    set local role authenticated;
+    if exists(select 1 from zeus_projekt_infra) then m[6]:=coalesce(m[6],'annan användare såg tabellen direkt');end if;
+    reset role;
     perform set_config('request.jwt.claims','{"role":"service_role"}',true);
     begin
       perform zeus_projekt_infra_resultat(pid,(j->>'lease')::uuid,902,
         '{"status":"blockerad","service":"system","code":"transport","http_status":null}');
       m[7]:='gammalt kvitto skrev över klar status';
     exception when others then if sqlerrm not like 'zeus_spärr:%' then raise;end if;end;
+    -- Existing target conflict must be stored without changing the target or the build's URL/status.
+    update zeus_projekt_infra set status='blockerad',retry_at=now() where project_id=pid;
+    j:=zeus_projekt_infra_ta(904);
+    perform set_config('zeus.deployment_fn','1',true);
+    update zeus_moln_deployment_mal set repo_id='999' where projekt_id=pid;
+    perform set_config('zeus.deployment_fn','',true);
+    s:=zeus_projekt_infra_resultat(pid,(j->>'lease')::uuid,904,
+      jsonb_build_object('status','klar','repo_id','42','repo_sha',repeat('a',40),'vercel_project','prj_selftest139'));
+    if s->>'status' is distinct from 'blockerad'
+       or not exists(select 1 from zeus_projekt_infra where project_id=pid and status='blockerad' and code='conflict')
+       or (select repo_id from zeus_moln_deployment_mal where projekt_id=pid) is distinct from '999' then
+      m[7]:=coalesce(m[7],'befintligt mål skrevs över eller konflikten sparades inte');end if;
+    -- A valid lease alone must not survive a pause/revoked execution mandate.
+    update zeus_projekt_infra set retry_at=now() where project_id=pid;
+    j:=zeus_projekt_infra_ta(905);
+    perform set_config('request.jwt.claims','',true);
+    update board_projects set status='pausad' where id=pid;
+    perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+    begin
+      perform zeus_projekt_infra_kontrollera(pid,(j->>'lease')::uuid,905);m[3]:=coalesce(m[3],'pausat mandat fick fortsätta');
+    exception when others then
+      if sqlerrm is distinct from 'zeus_spärr: provisioneringens lease eller mandat är inte giltigt' then raise;end if;
+    end;
+    update zeus_projekt_infra set lease_until=now()-interval '1 second' where project_id=pid;
+    if zeus_projekt_infra_ta(906) is not null then m[2]:=coalesce(m[2],'pausat projekt togs ur kön');end if;
+    perform set_config('request.jwt.claims','',true);
+    update board_projects set status='aktiv' where id=pid;
+    perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+    j:=zeus_projekt_infra_ta(907);
+    perform set_config('request.jwt.claims',claims,true);
+    update zeus_installningar set varde='true'::jsonb where nyckel='nodstopp';
+    perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+    begin
+      perform zeus_projekt_infra_kontrollera(pid,(j->>'lease')::uuid,907);m[3]:=coalesce(m[3],'nödstopp ignorerades');
+    exception when others then
+      if sqlerrm is distinct from 'zeus_spärr: provisioneringens lease eller mandat är inte giltigt' then raise;end if;
+    end;
     raise exception 'zeus_selftest_rollback';
   exception when others then
     if sqlerrm<>'zeus_selftest_rollback' then

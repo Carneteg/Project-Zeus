@@ -60,6 +60,8 @@ const infra=ctx.thinData.zeus_projekt_infrastruktur.rows[0];infra.status='klar';
 out=ctx.forloppHtml(misslyckat);
 assert(out.includes('Byggplatsen är förberedd')&&out.includes('inte ett färdigt bygge')&&out.includes('Molnbyggaren är ännu inte aktiverad'),'klar resurs får inte påstå färdig produkt');
 infra.status='vantar';infra.created_at='2020-01-01T00:00:00Z';
+assert.strictEqual(ctx.projektInfraStale(infra,Date.parse('2020-01-01T01:59:00Z')),false,'ingen falsk varning före två timmar');
+assert.strictEqual(ctx.projektInfraStale(infra,Date.parse('2020-01-01T02:01:00Z')),true,'klockan ensam kan göra samma oförändrade rad för gammal');
 assert(ctx.forloppHtml(misslyckat).includes('Automatiken verkar ha stannat'),'utebliven körning rapporteras');
 infra.status='blockerad';infra.hinder='<img onerror=1>';
 assert(!ctx.forloppHtml(misslyckat).includes('<img onerror'),'hindertext escapas');

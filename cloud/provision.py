@@ -121,6 +121,11 @@ def prepare(job, *, rpc, github_token, vercel_token, request=bounded_request):
     marker_path = path + '/contents/' + job['slug'] + '/ZEUS-PROJECT.json'
     status, content = gh.call(marker_path + '?ref=main')
     if status == 404:
+        directory_status, directory = gh.call(path + '/contents/' + job['slug'] + '?ref=main')
+        if directory_status != 404:
+            if directory_status == 200:
+                raise Blocked('github','conflict')
+            gh.denied(directory_status,directory)
         gate()
         status, result = gh.call(marker_path, method='PUT', data={
             'message':'Allocate approved Zeus project ' + job['slug'], 'branch':'main',
@@ -128,6 +133,9 @@ def prepare(job, *, rpc, github_token, vercel_token, request=bounded_request):
         if status not in (201, 409, 422):
             gh.denied(status, result)
         status, content = gh.call(marker_path + '?ref=main')
+        directory_status, directory = gh.call(path + '/contents/' + job['slug'] + '?ref=main')
+        if directory_status != 200 or not isinstance(directory,list) or len(directory)!=1 or directory[0].get('name')!='ZEUS-PROJECT.json':
+            raise Blocked('github','conflict')
     if status != 200:
         gh.denied(status, content)
     try:
@@ -180,7 +188,8 @@ def run_one(*, run_id, rpc, github_token, vercel_token, request=bounded_request)
     # Failure to acknowledge is not retried blindly; lease expiry enables reconciliation.
     receipt = rpc('zeus_projekt_infra_resultat', {'p_project':job['project_id'],
         'p_lease':job['lease'],'p_run_id':run_id,'p_result':result})
-    if receipt != {'project_id':job['project_id'],'status':result['status']}:
+    if (not isinstance(receipt,dict) or set(receipt)!={'project_id','status'}
+            or receipt['project_id']!=job['project_id'] or receipt['status'] not in (result['status'],'blockerad')):
         raise Blocked('system','transport')
     return receipt
 

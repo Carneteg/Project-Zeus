@@ -27,4 +27,10 @@ Tobias beställning2026-10-20: nya byggen ska automatiskt få repo och nödvänd
 Officiella kontrakt: https://docs.github.com/en/rest/repos/repos ; https://docs.github.com/en/rest/repos/contents ; https://vercel.com/docs/rest-api/reference/endpoints/projects/create-a-new-project ; https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule
 
 
-Förstärkt föremerge: utgången SQLlease testas uttryckligen, en ny token måste fencesäkert neka den gamla, och annan nyckeltyp stoppas innan Vaultläsning. Självtestet isolerar repo/nödstopp från driftens inställning inom sitt rullade block. Tomt befintligt repo och förlorad DBkvittens täcks av två ytterligare klientfall;41 fokuserade Pythonprov är gröna. Första CIa3aac1d gav alla4obligatoriska jobb gröna39380493008 och1397/7,rättigheter80/80. NyCI och Claude-slutreview gäller sistaheaden.
+## Fynd rättade före drift
+
+Claude fann att ett befintligt136-mål kunde kasta fel utan att spara hindret. Resultatfunktionen lagrar nu konflikten som blockerad, och klienten accepterar databasens blockerade kvitto framför sin lokala resurskontroll. Varken136-mål eller gammal Vercelkoppling skrivs över. En tom befintlig Vercel-IDplats får resurs-ID utan URL/klarstatus, för kompatibilitet med081.
+
+Självtestet kontrollerar utgången/gammal lease, nyckelport med fel lease och exakt rätt spärrorsak, annan nyckeltyp, befintligt konfliktmål oförändrat med synligt hinder, pausat mandat, nödstopp, authenticated utan nyckelrätt och annan användares direkta RLS-läsning. Prov med tomt Vault får inte maskera en borttagen guard. Allt sker inom rullat block, utan nätanrop eller verkliga nyckelvärden.
+
+Klienten nekar också en befintlig omärkt mapp och kontrollerar den nya mappen efter sin create-only markör, så en namnkonflikt inte blir ett övertagande. Om DB kvitterar konflikt blir status blockerad även när APIkontrollen var grön.43 fokuserade Pythonprov och UIgrupper är gröna lokalt. Stale-flaggan ingår i renderingssignaturen så en oförändrad rad varnar efter två timmar vid nästa polling. AktuellCI/Claude-review på senastehead krävs.

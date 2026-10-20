@@ -39,6 +39,8 @@ class ProvisionTests(unittest.TestCase):
             self.assertEqual(headers['Authorization'],'Bearer synthetic-key')
             if path=='/repos/'+REPO:return 200,json.dumps(self.repo).encode()
             if '/git/ref/heads/main' in path:return 200,json.dumps({'object':{'sha':self.sha}}).encode()
+            if path.endswith('/contents/poddar?ref=main'):
+                return (200,b'[{"name":"ZEUS-PROJECT.json"}]') if self.marker else (404,b'{}')
             if 'ZEUS-PROJECT.json' in path:
                 if method=='PUT':
                     self.assertNotIn('sha',data)
@@ -69,6 +71,15 @@ class ProvisionTests(unittest.TestCase):
     def test_marker_from_another_project_is_never_overwritten(self):
         self.marker=base64.b64encode(json.dumps({'schema':1,'project_id':LEASE,'slug':'poddar'}).encode()).decode()
         with self.assertRaises(Blocked) as e:self.prepare()
+        self.assertEqual(e.exception.code,'conflict')
+        self.assertFalse(any(x[2]!='GET' for x in self.calls))
+
+    def test_existing_unmarked_directory_is_not_adopted(self):
+        original=self.request
+        def request(host,path,headers,maximum,*,method,body):
+            if path.endswith('/contents/poddar?ref=main'):return 200,b'[{"name":"index.html"}]'
+            return original(host,path,headers,maximum,method=method,body=body)
+        with self.assertRaises(Blocked) as e:self.prepare(request=request)
         self.assertEqual(e.exception.code,'conflict')
         self.assertFalse(any(x[2]!='GET' for x in self.calls))
 
@@ -206,6 +217,14 @@ class ProvisionTests(unittest.TestCase):
         self.assertEqual(run_one(run_id=123,rpc=rpc,github_token='synthetic-key',
             vercel_token='synthetic-vercel',request=self.request),{'status':'tom_ko'})
         self.assertEqual(len(self.calls),count)
+
+    def test_database_conflict_receipt_overrides_local_resource_success(self):
+        original=self.rpc
+        def rpc(name,args):
+            if name.endswith('_resultat'):return {'project_id':PROJECT,'status':'blockerad'}
+            return original(name,args)
+        self.assertEqual(run_one(run_id=123,rpc=rpc,github_token='synthetic-key',
+            vercel_token='synthetic-vercel',request=self.request),{'project_id':PROJECT,'status':'blockerad'})
 
 
 if __name__=='__main__':unittest.main()
