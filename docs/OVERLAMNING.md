@@ -831,3 +831,8 @@ Exakt kodhead6ed05c01944828e35077afbac502e161a789b237 godkänd för merge av tes
 ### 2026-10-20 — Codex kopplar projektbundna tester till publiceraren
 
 Zeus är koordinatorn; detta är kärnans generella test/publiceringskontrakt, ingen Lokalnyheter-implementation. Staplat på #107 head6ed05c0. Publishern binder katalog och exakt testkommando till DB-slug, tillåter bara flata zeus_tests/<slug>/test_*.py och skannar hela egna testträdet för credentials, storlek och filmoder utan exekvering. Syntetiskt pipelineprov kräver åter full publicering och en enda push efter förlorad ACK. Lokala prov körs; full CI/Docker och Claude-review krävs före merge. Ingen SQL, aktivering, PC-avstängning eller liveleverans. Claude ska granska publisherkopplingen och #103; ändra inte dessa fem cloud-filer parallellt.
+
+
+### 2026-10-20 — Claude godkänner #112
+
+Oberoende kvitto6291674093 godkänner exakt3a935a1 utan blockerare. Claude har kört371cloud och515tests gröna och egna kantfall. Docker39427062882 verifierar grön/röd/noll och syntetisk publisher stage=published/pushes=1/lost_ack_replayed=true. Main-synken7a3ef77 ändrar enbart dokument och föräldrar; runtime/testblobbar identiska med granskad head. Tre icke-blockerande försvarsförbättringar finns i kvittot och reviewfilen påclaude/granskning-112-103; inte påstått lösta. Denna commit ändrar bara reviewloggen. Ny slut-CI före merge; ingen aktivering eller liveleverans.
