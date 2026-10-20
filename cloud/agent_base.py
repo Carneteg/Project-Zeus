@@ -67,6 +67,34 @@ def _reject_credentials(repo):
             raise BaseTransferError('Credential-bearing Git configuration is forbidden')
 
 
+
+# Diagnostics may only print these fixed labels: a section name is free text in
+# Git and can itself carry a secret, so anything unknown becomes one label.
+KNOWN_SECTIONS = ('branch', 'core', 'credential', 'extensions', 'gc', 'http', 'include',
+                  'includeif', 'index', 'lfs', 'protocol', 'remote', 'submodule', 'url', 'user')
+UNKNOWN_SECTION = 'okänd sektion'
+
+
+def _label(name):
+    section = name.split('.', 1)[0].lower()
+    return next((known for known in KNOWN_SECTIONS if known == section), UNKNOWN_SECTION)
+
+
+def config_diagnosis(repo):
+    """Why _reject_credentials refused, as fixed labels only: never values, never names."""
+    repo = Path(repo)
+    names = [e.split('\n', 1)[0] for e in _git(repo, 'config', '-z', '--no-includes', '--local', '--list').split('\0') if e]
+    local = sorted({_label(n) for n in names if not ALLOWED_CONFIG.fullmatch(n.lower())})
+    worktree = repo / '.git' / 'config.worktree'
+    if worktree.is_symlink():
+        extra = ['config.worktree är en symlänk']
+    elif worktree.is_file():
+        rest = [e.split('\n', 1)[0] for e in _git(repo, 'config', '-z', '--no-includes', '--file', str(worktree.resolve()), '--list').split('\0') if e]
+        extra = ['config.worktree: ' + label for label in sorted({_label(n) for n in rest if n.lower() not in SPARSE_RESIDUE})]
+    else:
+        extra = ['config.worktree är inte en vanlig fil'] if worktree.exists() else []
+    return local + extra
+
 def bind(*, zeus_repo, products_repo, bases, zeus_sha, products_sha):
     """Both SHAs are preparation-job outputs, never generated artifact values."""
     _sha(zeus_sha)

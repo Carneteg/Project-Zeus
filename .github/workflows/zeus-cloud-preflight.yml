@@ -27,23 +27,17 @@ jobs:
         with:
           python-version: '3.12'
       # Git-grinden (#114) mot en riktig actions/checkout med persist-credentials: false,
-      # före alla andra steg och utan hemligheter. Vid avslag visas bara sektionsnamn:
-      # varken värden eller hela nyckelnamn, som kan bära en URL med användaruppgifter.
+      # före alla andra steg och utan hemligheter. Vid avslag visas bara fasta etiketter
+      # (config_diagnosis): aldrig värden, nyckelnamn eller godtyckliga sektionsnamn.
       - name: Git-konfigurationsgrinden godkänner den riktiga checkouten
         run: |
           python - <<'EOF'
           from pathlib import Path
-          from cloud.agent_base import ALLOWED_CONFIG, _reject_credentials
-          from cloud.base_transfer import _git
+          from cloud.agent_base import _reject_credentials, config_diagnosis
           try:
               _reject_credentials(Path.cwd())
           except Exception:
-              names = _git(Path.cwd(), 'config', '-z', '--no-includes', '--local', '--name-only', '--list').split('\0')
-              print('Avvisade sektioner:', sorted({n.split('.')[0] for n in names if n and not ALLOWED_CONFIG.fullmatch(n.lower())}))
-              wt = Path.cwd() / '.git' / 'config.worktree'
-              if wt.exists() or wt.is_symlink():
-                  rest = _git(Path.cwd(), 'config', '-z', '--file', str(wt), '--name-only', '--list').split('\0') if wt.is_file() and not wt.is_symlink() else []
-                  print('config.worktree finns; sektioner:', sorted({n.split('.')[0] for n in rest if n}))
+              print('Avvisat:', config_diagnosis(Path.cwd()))
               raise
           print('Git-konfigurationsgrinden godkände checkouten')
           EOF

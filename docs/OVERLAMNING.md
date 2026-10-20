@@ -828,3 +828,13 @@ På main4fa2d149 reproducerades worktree-konfiguration, URLomskrivningar och ytt
   - Regressioner: `test_actions_checkout_sparse_residue_still_binds`
     återskapar checkoutens beteende med riktig git, och
     `test_sparse_residue_with_anything_else_is_rejected` täcker resten.
+- **Det riktiga checkout-provet är grönt:** CI-körning 39431063344 på
+  `51ed41b`, där grinden godkänner äkta `actions/checkout`.
+- **Codex fynd om diagnostiken (kommentarerna 6291971435 och 6291978626):**
+  - Ett sektionsnamn i Git är fri text och kan bära en hemlighet.
+  - Rättat: `config_diagnosis` i `cloud/agent_base.py` ger bara fasta
+    etiketter ur `KNOWN_SECTIONS` eller "okänd sektion", också för
+    `config.worktree`. Preflight skriver bara ut dessa.
+  - Regression: `test_diagnosis_prints_only_fixed_labels` använder en
+    syntetisk `sk-proj-`-markör i ett sektionsnamn och i `config.worktree`,
+    och visar att markören inte syns i loggen.

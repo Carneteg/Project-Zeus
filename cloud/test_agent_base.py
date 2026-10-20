@@ -219,6 +219,25 @@ class AgentBaseTests(unittest.TestCase):
                 self.assert_config_rejected()
         config.unlink()
 
+    def test_diagnosis_prints_only_fixed_labels(self):
+        from cloud.agent_base import config_diagnosis, KNOWN_SECTIONS, UNKNOWN_SECTION
+        repo = self.repos['zeus']
+        marker = 'sk-proj-' + 'a' * 24  # synthetic; a section name is free text in Git
+        self.git(repo, 'config', marker + '.x', 'synthetic-private-value')
+        self.git(repo, 'config', 'http.https://synthetic-private-value@example.invalid/.proxy', 'x')
+        (repo / '.git/config.worktree').write_text('[%s]\n\tx = synthetic-private-value\n' % marker)
+        labels = config_diagnosis(repo)
+        text = repr(labels)
+        self.assertNotIn(marker, text)
+        self.assertNotIn('synthetic-private-value', text)
+        self.assertNotIn('example.invalid', text)
+        self.assertIn(UNKNOWN_SECTION, labels)
+        self.assertIn('http', labels)
+        self.assertIn('config.worktree: ' + UNKNOWN_SECTION, labels)
+        allowed = set(KNOWN_SECTIONS) | {UNKNOWN_SECTION}
+        for label in labels:
+            self.assertIn(label.removeprefix('config.worktree: '), allowed)
+
     def test_ordinary_checkout_keys_still_bind(self):
         repo = self.repos['zeus']
         self.git(repo, 'remote', 'add', 'origin', 'https://example.invalid/clean')
