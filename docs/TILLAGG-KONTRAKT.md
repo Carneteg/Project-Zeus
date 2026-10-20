@@ -13,6 +13,11 @@ Bas: main `502dfbe`. Beställningen och acceptansen finns i #120.
   - `url` i händelser (4.3);
   - pensionerade gamla signaturer (7.3).
 
+**Revision 3** svarar på Codex omgranskning av `f1f2c7e`.
+- **R3:** slutgrindarna är indelade i faser (7.3). Före en extern effekt krävs aktuell claim. Efter en påbörjad effekt gäller tupel och publicerarens identitet, utan att uppdraget återupplivas. Vid avslut gäller previewleasen och `claimed_by` null.
+- **R4:** insertordningen är explicit, med en idempotent efterfyllning (5.1 steg 5–6). Granskningen binds till `(commit, kravversion, kravhash)` före frysningen, och tupeln pekar på granskningen (4.4, 4.5), så beviset bakdateras aldrig.
+- **Mindre:** acceptanstabellen använder proveniensregeln.
+
 ## 1. Mål och avgränsning
 
 Tobias: "jag vill kunna lägga till saker när ett projekt har startat och zeus skall anpassa sig och addera det".
@@ -99,11 +104,19 @@ En rad per uppdrag och leveransförsök. Den gäller båda vägarna, PC och moln
 | `commit_sha` | text | 40 hex |
 | `paket_sha256` | text null | Molnet: samma som `zeus_moln_bygglagen.paket_sha256` |
 | `run_id`, `run_attempt` | bigint null | Molnet: samma som bygglagen |
+| `granskning_id` | bigint → zeus_granskningar | Den godkända granskning som föregick frysningen; samma commit, kravversion och kravhash |
 | `frusen_at` | timestamptz | |
 
-`unique(task_id, commit_sha, coalesce(run_id,0), coalesce(run_attempt,0))`. Tupeln fryses atomiskt:
+`unique(task_id, commit_sha, coalesce(run_id,0), coalesce(run_attempt,0))`.
+
+Båda vägarna granskar redan *före* första externa effekten: `molnbygge.parkera` granskar och parkerar sedan, och workerns PC-väg granskar och pushar sedan. Tupeln fryses därför atomiskt vid den första externa effekten. Den refererar granskningen som redan finns, så ingen granskning skrivs i efterhand.
 - **Moln:** när bygget parkeras (`zeus_moln_bygge_parkera`, 134), i samma transaktion som bygglagen-raden.
-- **PC:** i `zeus_projekt_kvitto`.
+- **PC:** i den nya `zeus_projekt_frys_kravbindning(p_task, p_worker, p_commit, p_granskning)`. Den anropas direkt före `zeus_sidoeffekt_borja` för pushen. `zeus_projekt_kvitto` tar sedan tupelns id.
+
+Frysningen kräver allt detta, annars skapas ingen rad:
+- en godkänd granskning med samma `(task, commit, kravversion, kravhash)`;
+- att `agent_tasks.kravversion` och `kravhash` fortfarande är lika med granskningens värden (CAS);
+- aktuell claim.
 
 Manifest, betrodd snapshot, tester, granskning och recovery binds till tupelns `id`. En rad ändras aldrig, så ett äldre paket kan inte märkas om med uppdragets nya version.
 
@@ -111,7 +124,7 @@ Manifest, betrodd snapshot, tester, granskning och recovery binds till tupelns `
 
 - `agent_tasks.kravversion int` och `agent_tasks.kravhash text`: versionen uppdraget arbetar mot just nu. Den kan bara bindas om enligt 7.2.
 - `zeus_projektbyggen.levererad_kravbindning bigint` → `zeus_projekt_kravbindning`: tupeln för den senast godkända leveransen. "Levererad version" och "tillägg väntar" är därmed skilda fält, och den levererade adressen och produkten står kvar medan nästa version byggs.
-- `zeus_granskningar.kravbindning bigint` och `zeus_granskningar.verifierade_tillagg bigint[]`: granskaren bedömer en specifik tupel och anger uttryckligen vilka tillägg som är uppfyllda.
+- `zeus_granskningar.kravversion int`, `kravhash text` och `verifierade_tillagg bigint[]`. `zeus_granskning_spara` stämplar uppdragets aktuella kravversion och kravhash när granskningen sparas, tillsammans med commit som i dag. Granskaren anger uttryckligen vilka tillägg som är uppfyllda. Den frysta tupeln pekar sedan på granskningen (4.4).
 
 ## 5. RPC och vyer (ägaren, `authenticated` + `is_admin()`)
 
@@ -133,10 +146,14 @@ Manifest, betrodd snapshot, tester, granskning och recovery binds till tupelns `
 2. Projektraden låses med `for update`.
 3. **Idempotens:** samma `(project_id, request_id)` ger samma svar med `ny: false`, utan ny rad eller sidoeffekt. Samma id med annan text ger `zeus_konflikt: request_id används redan för ett annat tillägg`.
 4. **Versionskontroll:** om `p_bas_version` inte är senaste versionen blir svaret `zeus_konflikt: kraven har ändrats sedan du läste dem (version X)`. Inget sparas.
-5. En ny produktkravversion skapas: `bestallda` = föregående + `[text]`. Acceptans, förslag, `kalla = 'agaren'` och mandatets låsta kriterier är orörda.
-   - Finns texten redan i `bestallda` nekas tillägget med `zeus_spärr: kravet finns redan`, och ingen tom version skapas.
+5. **Insertordning**, allt i samma transaktion under låset från steg 2:
+   - (a) Den nya versionen `v = senaste + 1` beräknas.
+   - (b) Raden i `zeus_projekt_tillagg` skrivs, med `kravversion = v`.
+   - (c) Produktkravversionen `v` skrivs: `bestallda` = föregående + `[text]`. Acceptans, förslag, `kalla = 'agaren'` och mandatets låsta kriterier är orörda. Triggern efter insert fyller `zeus_projekt_krav_innehall` och ser då raden från (b).
+   - (d) `zeus_projekt_krav_innehall_fyll(project, v)` körs ändå uttryckligen. Den är idempotent med `on conflict do nothing`, så proveniensen inte beror på triggerns ordning. Ett självtest kräver att det första tillägget ingår i sin egen version.
+   - Om texten redan finns i `bestallda` nekas tillägget med `zeus_spärr: kravet finns redan` före (b). Ingen rad och ingen tom version skapas.
    - Vid 30 beställda krav, taket i 140, kommer `zeus_spärr: projektet har 30 beställda krav; slå ihop krav i Produktkrav först`.
-6. `zeus_projekt_tillagg`, innehållsraderna (4.2), händelsen `mottagen` och `agent_events('projekt_tillagg_mottaget')` skrivs.
+6. Händelsen `mottagen` och `agent_events('projekt_tillagg_mottaget')` skrivs.
 7. Inget uppdrag startas av RPC:n (avsnitt 6).
 
 ### 5.2 Vyn `zeus_projekt_tillagg_status` (`security_invoker`, bara ägaren)
@@ -203,13 +220,18 @@ Det är en läsfunktion `zeus_projekt_tillagg_vantar_pa(project_id)`, utan sidoe
 - Finns en fryst tupel kommer `{ombunden: false, orsak: 'fryst'}`. Det gäller även en sen ombindning efter frysning, som därför aldrig kan märka om ett äldre paket.
 - Den gamla versionen är en nekad fence. Varje slutgrind som får den gamla versionen nekar.
 
-### 7.3 Slutgrindar
+### 7.3 Slutgrindar, per fas (Codex R3)
 
-Alla slutgrindar tar `p_kravbindning bigint` (tupelns id). De kräver att tupeln hör till uppdraget, att uppdraget är `running` och ägt av anroparen, och att `agent_tasks.kravversion` är lika med tupelns version.
+Alla slutgrindar binds till tupelns id (`p_kravbindning`). Kravet på vem som får anropa följer fasen. 135 släpper medvetet `claimed_by` när previewn registreras, och 134 bokför faktisk publicering även om uppdraget avbrutits under pushen. Ett enda "running och ägt av anroparen" skulle därför antingen blockera giltiga vägar eller förlora sanningen.
 
-- **PC:** `zeus_projekt_kvitto` fryser tupeln och returnerar dess id. `zeus_projekt_klar(p_task, p_kravbindning, p_sammanfattning)` sätter `levererad_kravbindning`.
-- **Moln:** `zeus_moln_bygge_parkera` fryser tupeln. `zeus_moln_bygge_kontrollera`, `zeus_moln_bygge_avsluta` (134) och `zeus_moln_preview_avsluta_uppdrag` (135) kräver tupeln. Recovery i 136 binds till samma tupel. **Codex kopplar dessa efter frysningen.**
-- **Granskning:** `zeus_granskningar.kravbindning` måste vara tupeln, och dess commit måste vara tupelns commit.
+| Fas | Grindar | Krav |
+|---|---|---|
+| **A. Före ny extern effekt** | `zeus_projekt_frys_kravbindning` (PC), `zeus_moln_bygge_parkera` och `zeus_moln_bygge_kontrollera` (134), `zeus_projekt_klar` (PC, agenten äger claimen) | Uppdraget är `running` med `claimed_by` = anroparen. Mandat, budget och nödstopp kontrolleras som i dag. `agent_tasks.kravversion` och `kravhash` är lika med tupelns värden. |
+| **B. Efter påbörjad effekt (avstämning)** | `zeus_projekt_kvitto` (PC), `zeus_moln_bygge_avsluta` (134), recovery och checkpoint i 136 | Inget krav på `running`, och uppdraget återupplivas aldrig. Identiteten är den befintliga: `publicerar_worker`, run och attempt i 134, samt ägare och fence i 136. Kvittot måste gälla tupelns commit. Sanningen skrivs även om uppdraget har avbrutits. Terminalkvittensen är idempotent, och en gammal ägare eller fence nekas som i dag. |
+| **C. Avslut** | `zeus_moln_preview_avsluta_uppdrag` (135/137) | Uppdraget är `running` med `claimed_by` null, och anroparen äger previewleasen som i dag. Previewns bygglagen-rad ska höra till tupeln. Först här sätts `levererad_kravbindning` i molnet. |
+
+- **Granskning:** granskningen sparas före fas A med `(commit, kravversion, kravhash)` (4.5). Tupeln pekar på granskningen, och en tupel kan aldrig peka på en granskning av en annan commit eller version.
+- **Codex** kopplar grindarna i 134, 135, 136 och 137 efter frysningen. PC-grindarna och `zeus_projekt_frys_kravbindning` ingår i min 143-PR.
 
 **Gamla signaturer pensioneras uttryckligen.** 143 kör `drop function` på de gamla överlagringarna (till exempel `zeus_projekt_klar(uuid, text)`) i samma migration, så det finns aldrig en versionsfri slutväg kvar. Anroparna byts i samma PR.
 
@@ -258,7 +280,9 @@ Ett tillägg som ingår men saknas i granskningens lista förblir väntande och 
 | Förlorad kvittens, dubbelklick, nyare utkast, projektbyte, logout och polling | Klienttest (node/vm) och Playwright-resa med fejkad databas |
 | Ny integration: tom säker platshållare, fel konto eller scope nekas, återupptagning utan dubbla sidoeffekter | `hinder` med behovet; `zeus_sidoeffekter` och idempotent-nycklar per tillägg |
 | Budget och mandat hålls; otillräcklig budget ger synligt hinder | Självtest: ingen ändring av mandat eller budget, och `hinder` med belopp |
-| En äldre version kan inte markera den nya komplett; nekad gammal fence efter ombindning | Självtest och workertest: `zeus_projekt_klar` med N efter ombindning till N+1 nekas, och `verifierad` kräver `>=` |
+| En äldre version kan inte markera den nya komplett; nekad gammal fence efter ombindning | Självtest och workertest: `zeus_projekt_klar` med N efter ombindning till N+1 nekas; `verifierad` kräver proveniens enligt 7.4 (ingår i den levererade tupelns version och finns i granskningens `verifierade_tillagg`), aldrig versionsordning |
+| Codex R3: preview släpper claimen; publicering efter avbrutet uppdrag | Självtest: fas B bokför publicering för ett avbrutet uppdrag utan att återuppliva det; fas C slutför med `claimed_by` null och leasen; gammal ägare eller fence nekas |
+| Codex R4: första tillägget ingår i sin egen version; granskningen före frysningen | Självtest: tillägg 1 finns i `krav_innehall` för v1; frysningen nekas utan en godkänd granskning med samma commit, kravversion och kravhash |
 | Codex R1: v1[A] → tillägg v2[A,B] → ägarsparning v3[A] → leverans v3 | Självtest: B blir `ersatt` (v3) och aldrig `verifierad`; `tillagg_vantar` räknar inte B |
 | Codex R2: klart projekt med väntande tillägg | Självtest: dispatch väljer `bygg`; en aktiv byggare; kvot och budget orörda; `url` och den levererade tupeln står kvar; `vantar_pa` skiljer kvot, budget och schema |
 | Sen ombindning efter frysning; äldre paket | Självtest: `kravkontroll` efter frysning ger `fryst`; slutgrind med en annan tupel nekas; tupelraden är oföränderlig |
