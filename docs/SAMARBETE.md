@@ -198,3 +198,11 @@ Efter Tobias begäran om rättning och granskning tog Codex över den avgränsad
 #107 mergad5700da7 och #112 mergad0819c4c efter oberoende review/fyra gröna CI. Docker39427062882 ger grön2/rödprodukt1/utan0 och syntetisk publicering1push/lost_ack_replayed=true. #103 synkad743bd659 med P2-dokumenträttning och fyra gröna CI; nytt headbundet Claude-kvitto kvarstår. Claude har reproducerat nio ytterligare credential/kommando-bärande Gitnycklar i #102 och bygger en egen tillåtelseliste-PR; Codex granskar före integration. Ensam skrivare där är Claude, inklusive uttryckligen överlämnat hemlighetsfritt checkout-prov i preflight.
 
 Läsande driftkontroll: endast tobias-pc-1 enabled, inga pending/claimed/running; projektkravversion1 och effektiv byggbudget250kr, förbrukat0/reserverat0. Byggplatsen är klar men ingen leverans. Dagens projektbyggkvot1 är redan utnyttjad; höj inte kvoten tyst och skapa inget blindt nytt uppdrag. Ingen SQLskrivning, PC-avstängning, aktivering eller skarp modellkörning i detta pass. Lokalnyheter-produktpaketet hålls separat.
+
+### 2026-10-20 — Codex: säkerhetsintegration och kontrollerad molnövergång
+
+#115 mergad 8902c6c och #114 mergad 6cddad8 efter oberoende review och samtliga gröna CI. #102 stängd som ersatt. #103 synkad 241be3f; Claude godkände exakt kodhead och skrev kvitto i aef4496. Kod, tester och workflows är därefter oförändrade. Tobias tidigare uttryckliga godkännande av aktiveringsmerge och ett manuellt molnprov inom250kr gäller; inget nytt budgetmandat.
+
+Ägarsessionens Kommandobrygga användes13:47UTC för att nödstoppa tobias-pc-1; läsning av agent_workers bekräftade enabled=false. Ingen köad eller pågående uppgift vid kontrollen. zeus_driftstatus i ägarvyn bekräftade före stopp kod6cddad8 och samtliga103 önskade migrationer. Nattens historiska rapport har6röda av57, och verifierad verklig molnkörning saknas. Ingen modellkörning eller produktleverans påstås.
+
+Molnstart hålls tills den lokala uninstall-autostart.bat och stängning av workerfönstret faktiskt kvitterats; Windows kan inte styras från denna session. Befintlig byggkvot1/dygn och250kr bevaras; inget nytt uppdrag, ingen scope/budgetändring och ingen ändring av Lokala nyheter-produkten. Denna anteckning ändrar endast dokumentation. Efter slutlig grön CI kan #103 mergas enligt redan lämnat godkännande; det startar inget manuellt workflow.
