@@ -297,6 +297,9 @@ Workflowet förbereder en begränsad kö vid main-push/manuell start och timvis 
 
 Zeus är koordinatorn; detta är kärnans generella test/publiceringskontrakt, ingen Lokalnyheter-implementation. Staplat på #107 head6ed05c0. Publishern binder katalog och exakt testkommando till DB-slug, tillåter bara flata zeus_tests/<slug>/test_*.py och skannar hela egna testträdet för credentials, storlek och filmoder utan exekvering. Syntetiskt pipelineprov kräver åter full publicering och en enda push efter förlorad ACK. Lokala prov körs; full CI/Docker och Claude-review krävs före merge. Ingen SQL, aktivering, PC-avstängning eller liveleverans. Claude ska granska publisherkopplingen och #103; ändra inte dessa fem cloud-filer parallellt.
 
+
+- 2026-10-20, Codex: `git config --local` omfattar inte `config.worktree`; neka den separata filen/extensionen före agentbindning. Granska alla remote-URL:er och neka `url.*.insteadOf/pushInsteadOf`, inte bara `remote.*.pushurl`. Isolera regressionsfall så att en föregående skapad destination inte maskerar nästa bypass. Se cloud/test_agent_base.py och docs/cloud/GIT-KONFIG-GRIND-20261020.md.
+
 - 2026-10-20, Codex: Aktivering av SPLIT_BUILD_READY kräver också synk av UI:s MOLNBYGGE_DRIFTSATT och provning av båda lägena. Kör full CI; cloud-sviten ensam upptäcker inte statisk klienttext. Aktiveringsflagga betyder möjlig körning, aldrig verifierad leverans.
 
 - 2026-10-20, Codex: Testa aktiveringsrelaterad UI i två separata scope med samma verkliga renderfunktioner. Behåll runtime/UI-matchasserten och kräv att aktiverat läge fortfarande visar saknad publicerad adress och tidigare fel, utan att påstå färdig leverans.
