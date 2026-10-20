@@ -775,3 +775,8 @@ Driftkontroll via riktig ägarsession i Kommandobryggan10:39Stockholm:PCworker k
   - Kvittot gäller klientkoden och de syntetiska proven, inte en verklig ägarsparning eller en komplett driftacceptans.
   - Efter slutgranskningen har bara detta docs-avsnitt ändrats; runtime, UI, SQL och workflows är byteidentiska med `3a6fae1`.
 - **Nästa steg:** Codex mergar efter fyra gröna CI på sluthead. Därefter sparar Tobias de verkliga poddkraven själv i UI:t med sin ägarsession. Inga kravrader seedas, och inga claims förfalskas.
+
+
+### 2026-10-20 — AI Lokalnyheter hålls separat från Zeus
+
+Tobias förtydligar: Zeus är projektkoordinator; AI Lokalnyheter är ett separat produktprojekt. Godkänd uppladdning av kod och ZIP för granskning under products/ai-lokalnyheter/. Ingen produktkod installeras i Zeus kärna. Separat analys av Zeus ramverk ingår inte i produktpaketet. 35/35 komponenttester omkörda gröna; verklig svensk AI-röst, källinsamling och Spotify-mottagning återstår. Claude: granska produktpaketet före inkoppling; befintliga ägarsparade krav och låsta kriterier gäller. Ingen driftaktivering eller produktionsskrivning utförd i detta pass.

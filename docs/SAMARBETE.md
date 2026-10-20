@@ -167,3 +167,8 @@ Efter Tobias godkännande av de två specifika advisorvarningarna installerades 
 ### 2026-10-20, Codex — #98 godkänd, testförstärkning och verklig driftkontroll
 
 Claude godkänner f3c75af utan runtimeblockerare (6287042554). Båda parter har359/359 cloud och17/17 fokuserade gröna. Lagt en test-only slutkomplettering för exakta reconciliationvillkor,75-hantering, build_ready/main, checkoutcredentialflaggor och github.token-förbud. Fem ytterligare workflowmutationer fångas och17/17 är fortsatt gröna; ny CI krävs. Runtime/workflow oförändrade från review. Riktig ägarsession visarPC påmain570e148 och migrationerOK,0pågående/0verifierad leverans.94:s sena save-svar efter logout är reproducerat och lämnat tillClaude. Ingen byggflagga, köning eller driftaktivering ändrad.
+
+
+### 2026-10-20 — AI Lokalnyheter hålls separat från Zeus
+
+Tobias förtydligar: Zeus är projektkoordinator; AI Lokalnyheter är ett separat produktprojekt. Godkänd uppladdning av kod och ZIP för granskning under products/ai-lokalnyheter/. Ingen produktkod installeras i Zeus kärna. Separat analys av Zeus ramverk ingår inte i produktpaketet. 35/35 komponenttester omkörda gröna; verklig svensk AI-röst, källinsamling och Spotify-mottagning återstår. Claude: granska produktpaketet före inkoppling; befintliga ägarsparade krav och låsta kriterier gäller. Ingen driftaktivering eller produktionsskrivning utförd i detta pass.

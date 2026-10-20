@@ -1,0 +1,65 @@
+{
+  "reviewed_at": "2026-10-20",
+  "sources": [
+    {
+      "repo": "Constantin-Hentgen/Ctrl_Alt_Discuss",
+      "commit": "9bb91aa35844b75dfd1014703a78961d1f8ed6ac",
+      "python_files_ast_checked": 19,
+      "syntax_errors": [],
+      "license_files": []
+    },
+    {
+      "repo": "ShreyaasAI/ai-podcast-generator",
+      "commit": "0c730bfb7c7931274c2e1c2c7eace9df695d939f",
+      "python_files_ast_checked": 9,
+      "syntax_errors": [],
+      "license_files": []
+    },
+    {
+      "repo": "The-Data-Galaxy/news-podcast-generator",
+      "commit": "3cbfe33ab9cc85fa27a90ef93af0303df529f84e",
+      "python_files_ast_checked": 1,
+      "syntax_errors": [],
+      "license_files": [
+        {
+          "path": "LICENSE",
+          "sha256": "1126322e2cc8d165adc4c792eeb195717de2bcc7b39be1ce77959d78e87ef685"
+        }
+      ]
+    },
+    {
+      "repo": "jeanphilippeLab/AI_RSS",
+      "commit": "96eaf80cf05718f39db7f58db8b6d693518de3d0",
+      "python_files_ast_checked": 20,
+      "syntax_errors": [],
+      "license_files": []
+    },
+    {
+      "repo": "manumezog/ai-podcast-pipeline",
+      "commit": "4f92835e987e430f28623475122b886f46b7531f",
+      "python_files_ast_checked": 15,
+      "syntax_errors": [],
+      "license_files": []
+    },
+    {
+      "repo": "treynorman/PersonaPod",
+      "commit": "450d588271e1a1ca30fefc82eea3b2c54be3ed3c",
+      "python_files_ast_checked": 15,
+      "syntax_errors": [],
+      "license_files": [
+        {
+          "path": "LICENSE",
+          "sha256": "82d602f9180371c8daf9d1c569dc3c0f536f0d4b32428ffb9020209a74610f33"
+        }
+      ]
+    },
+    {
+      "repo": "fayad-abbasi/ai-podcast-generator",
+      "commit": "1f392a1570d25f81dca2d331b21678c9cd099728",
+      "python_files_ast_checked": 7,
+      "syntax_errors": [],
+      "license_files": [],
+      "retrieval": "GitHub connector, selected source/test files; full clone timed out due to repository media size"
+    }
+  ]
+}

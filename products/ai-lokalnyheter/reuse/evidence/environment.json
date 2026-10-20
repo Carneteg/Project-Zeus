@@ -1,0 +1,9 @@
+{
+  "python": "3.12.14",
+  "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+  "ffprobe": "ffprobe version 6.1.1-3ubuntu5 Copyright (c) 2007-2023 the FFmpeg developers",
+  "external_api_calls": 0,
+  "model_calls": 0,
+  "paid_tests": 0,
+  "live_delivery": false
+}

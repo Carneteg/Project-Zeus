@@ -1,0 +1,110 @@
+{
+  "scope": "isolated_reviewed_functions_and_static_findings",
+  "live_delivery": false,
+  "results": [
+    {
+      "repo": "treynorman/PersonaPod",
+      "check": "existing_guid_retains_history",
+      "observed": {
+        "items_after_rebuild": 0
+      },
+      "defect_reproduced": true,
+      "evidence_type": "runtime_isolated"
+    },
+    {
+      "repo": "treynorman/PersonaPod",
+      "check": "unbroken_token_chunking",
+      "observed": {
+        "timeout_seconds": 1
+      },
+      "defect_reproduced": true,
+      "evidence_type": "runtime_isolated"
+    },
+    {
+      "repo": "jeanphilippeLab/AI_RSS",
+      "check": "swedish_characters",
+      "observed": {
+        "input": "Järfälla öppnar på lördag",
+        "output": "Jrflla ppnar p lrdag"
+      },
+      "defect_reproduced": true,
+      "evidence_type": "runtime_isolated"
+    },
+    {
+      "repo": "fayad-abbasi/ai-podcast-generator",
+      "check": "unbroken_utf8_token_byte_limit",
+      "observed": {
+        "limit": 10,
+        "actual_chunk_bytes": [
+          40
+        ]
+      },
+      "defect_reproduced": true,
+      "evidence_type": "runtime_isolated"
+    },
+    {
+      "repo": "fayad-abbasi/ai-podcast-generator",
+      "check": "failed_chunk_aborts_episode",
+      "observed": {
+        "returned_segments": 4,
+        "segment_bytes": [
+          13,
+          0,
+          13,
+          13
+        ]
+      },
+      "defect_reproduced": true,
+      "evidence_type": "runtime_isolated"
+    },
+    {
+      "repo": "ShreyaasAI/ai-podcast-generator",
+      "check": "failed_segment_aborts_episode",
+      "observed": {
+        "expected": 3,
+        "returned": 2
+      },
+      "defect_reproduced": true,
+      "evidence_type": "runtime_isolated"
+    },
+    {
+      "repo": "manumezog/ai-podcast-pipeline",
+      "check": "seen_url_persists",
+      "observed": {
+        "roundtrip": true
+      },
+      "defect_reproduced": false,
+      "evidence_type": "runtime_isolated"
+    },
+    {
+      "repo": "manumezog/ai-podcast-pipeline",
+      "check": "dry_run_publication_sentinel",
+      "observed": {
+        "unconditional_sentinel_write": true,
+        "live_run_not_executed": true
+      },
+      "defect_reproduced": false,
+      "evidence_type": "static_review"
+    },
+    {
+      "repo": "The-Data-Galaxy/news-podcast-generator",
+      "check": "rss_without_audio_blocked",
+      "observed": {
+        "enclosure_length": 0,
+        "audio_does_not_exist": true
+      },
+      "defect_reproduced": true,
+      "evidence_type": "runtime_isolated"
+    },
+    {
+      "repo": "Constantin-Hentgen/Ctrl_Alt_Discuss",
+      "check": "rate_limit_strategy",
+      "observed": {
+        "vpn_rotation_and_unbounded_retry_present": true,
+        "not_executed": true
+      },
+      "defect_reproduced": false,
+      "evidence_type": "static_review"
+    }
+  ]
+}

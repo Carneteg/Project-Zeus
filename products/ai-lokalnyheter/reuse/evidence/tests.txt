@@ -1,0 +1,40 @@
+test_atom_fixture (test_localnews.EditorialTests.test_atom_fixture) ... ok
+test_canonical_query_preserves_identity (test_localnews.EditorialTests.test_canonical_query_preserves_identity) ... ok
+test_chunk_empty (test_localnews.EditorialTests.test_chunk_empty) ... ok
+test_chunk_limit (test_localnews.EditorialTests.test_chunk_limit) ... ok
+test_dedup_tracking_and_content (test_localnews.EditorialTests.test_dedup_tracking_and_content) ... ok
+test_empty_editorial_material_rejected (test_localnews.EditorialTests.test_empty_editorial_material_rejected) ... ok
+test_invalid_feed_item_skipped (test_localnews.EditorialTests.test_invalid_feed_item_skipped) ... ok
+test_invalid_naive_date_rejected (test_localnews.EditorialTests.test_invalid_naive_date_rejected) ... ok
+test_missing_event_date_rejected (test_localnews.EditorialTests.test_missing_event_date_rejected) ... ok
+test_old_and_future_news_rejected (test_localnews.EditorialTests.test_old_and_future_news_rejected) ... ok
+test_other_locality_rejected (test_localnews.EditorialTests.test_other_locality_rejected) ... ok
+test_past_event_and_missed_deadline_rejected (test_localnews.EditorialTests.test_past_event_and_missed_deadline_rejected) ... ok
+test_private_schemes_hosts_and_credentials_rejected (test_localnews.EditorialTests.test_private_schemes_hosts_and_credentials_rejected) ... ok
+test_recent_news_accepted (test_localnews.EditorialTests.test_recent_news_accepted) ... ok
+test_rss_fixture_and_source_binding (test_localnews.EditorialTests.test_rss_fixture_and_source_binding) ... ok
+test_saved_link_does_not_mean_verified (test_localnews.EditorialTests.test_saved_link_does_not_mean_verified) ... ok
+test_seen_from_previous_episode (test_localnews.EditorialTests.test_seen_from_previous_episode) ... ok
+test_short_draft_not_padded_or_called_complete (test_localnews.EditorialTests.test_short_draft_not_padded_or_called_complete) ... ok
+test_unbroken_token_terminates (test_localnews.EditorialTests.test_unbroken_token_terminates) ... ok
+test_unicode_and_markdown (test_localnews.EditorialTests.test_unicode_and_markdown) ... ok
+test_unknown_feed_rejected (test_localnews.EditorialTests.test_unknown_feed_rejected) ... ok
+test_unknown_source_rejected (test_localnews.EditorialTests.test_unknown_source_rejected) ... ok
+test_upcoming_event_accepted (test_localnews.EditorialTests.test_upcoming_event_accepted) ... ok
+test_utf8_hard_limit_and_exact_reassembly (test_localnews.EditorialTests.test_utf8_hard_limit_and_exact_reassembly) ... ok
+test_voice_cache_identity (test_localnews.EditorialTests.test_voice_cache_identity) ... ok
+test_xml_entities_and_size_rejected (test_localnews.EditorialTests.test_xml_entities_and_size_rejected) ... ok
+test_enclosure_and_unicode (test_localnews.FeedTests.test_enclosure_and_unicode) ... ok
+test_missing_size_and_out_of_range_audio_rejected (test_localnews.FeedTests.test_missing_size_and_out_of_range_audio_rejected) ... ok
+test_repeated_episode_preserves_previous_history (test_localnews.FeedTests.test_repeated_episode_preserves_previous_history) ... ok
+test_timezone_aware_feed_dates (test_localnews.FeedTests.test_timezone_aware_feed_dates) ... ok
+test_wrong_show_blocked (test_localnews.FeedTests.test_wrong_show_blocked) ... ok
+test_corrupt_audio_rejected (test_localnews.RealAudioTests.test_corrupt_audio_rejected) ... ok
+test_empty_plan_rejected (test_localnews.RealAudioTests.test_empty_plan_rejected) ... ok
+test_missing_chunk_fails_whole_episode (test_localnews.RealAudioTests.test_missing_chunk_fails_whole_episode) ... ok
+test_real_ffmpeg_join_decode_and_duration (test_localnews.RealAudioTests.test_real_ffmpeg_join_decode_and_duration) ... ok
+
+----------------------------------------------------------------------
+Ran 35 tests in 3.420s
+
+OK

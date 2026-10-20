@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "locality": "Järfälla",
+  "language": "sv-SE",
+  "status": "draft_requires_editorial_review",
+  "segments": [
+    {
+      "id": "s1",
+      "speaker": "host",
+      "text": "Järfälla testar nya öppettider. Detta är påhittat testmaterial. Bibliotekets öppettider används för att prova svenska tecken: å, ä och ö.",
+      "source_urls": [
+        "https://example.org/bibliotek"
+      ],
+      "start_estimate": 0.0,
+      "duration_estimate": 8.0
+    }
+  ],
+  "estimated_seconds": 8.0,
+  "duration_is_estimate": true,
+  "duration_status": "needs_editorial_adjustment",
+  "live_delivery": false,
+  "rejected": [
+    {
+      "url": "https://example.org/bibliotek",
+      "reason": "duplicate"
+    },
+    {
+      "url": "https://example.org/old",
+      "reason": "news_outside_window"
+    }
+  ]
+}
