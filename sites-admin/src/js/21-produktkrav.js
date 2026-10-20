@@ -45,18 +45,33 @@ function produktkravSparaUtkast(pid){
  u.bestallda=$('produktkravBestallda')?.value;u.acceptans=$('produktkravAcceptans')?.value;u.forslag=$('produktkravForslag')?.value;
  u.kalla=$('produktkravKalla')?.value;u.open=document.querySelector('#projektProduktkrav [data-produktkrav-del="form"]')?.open;
 }
+// Utloggning eller sessionsbyte: inget utkast, ingen upptagen knapp och ingen ruta följer med till nästa session.
+function resetProduktkrav(){produktkravBusy=false;produktkravUtkast={};$('projektProduktkrav')?.remove();}
 async function produktkravSpara(pid){
- if(produktkravBusy||!KEY_UUID.test(pid))return;
+ if(produktkravBusy||!KEY_UUID.test(pid)||!sb)return;
  const args=produktkravArgs(pid);
  if(!schemaCheck(RPC_SCHEMAS['zeus_projekt_satt_produktkrav.args.schema'],args)){
   $('produktkravMessage').textContent='Ange 1–30 beställda krav och högst 30 acceptanspunkter och förslag, 10–1000 tecken per rad och utan dubbletter. Källan är agaren eller github:ägare/repo#nummer.';return;}
  if(!confirm(`Spara ${args.p_bestallda.length} beställda krav, ${args.p_acceptans.length} acceptanspunkter och ${args.p_forslag.length} förslag för projektet? Mandatets låsta kriterier ändras inte.`))return;
+ // Svaret binds till sessionen (generation och klient) och till projektet det gällde.
+ const generation=thinGeneration,client=sb;
  produktkravBusy=true;$('produktkravMessage').textContent='Sparar produktkraven…';
- try{const r=await sb.rpc("zeus_projekt_satt_produktkrav",{p_projekt:args.p_projekt,p_bestallda:args.p_bestallda,p_acceptans:args.p_acceptans,p_forslag:args.p_forslag,p_kalla:args.p_kalla});
-  if(r.error)throw r.error;
-  if(!schemaCheck(RPC_SCHEMAS['zeus_projekt_satt_produktkrav.response.schema'],r.data)||r.data.project_id!==pid)throw Error('Svaret kunde inte bekräftas.');
-  delete produktkravUtkast[pid];
-  thinMessage(r.data.ny?`Produktkraven är sparade som version ${r.data.version}. De följer med från nästa bygguppdrag.`:`Inget ändrades: samma krav finns redan som version ${r.data.version}.`);
-  produktkravBusy=false;await loadThin(true);}
- catch(err){produktkravBusy=false;$('produktkravMessage').textContent=String(err?.message||'').replace(/^.*zeus_spärr:\s*/,'')||'Produktkraven kunde inte bekräftas.';}
+ let r;
+ try{r=await client.rpc("zeus_projekt_satt_produktkrav",{p_projekt:args.p_projekt,p_bestallda:args.p_bestallda,p_acceptans:args.p_acceptans,p_forslag:args.p_forslag,p_kalla:args.p_kalla});}
+ catch(err){r={error:err};}
+ // Ett sent svar efter utloggning eller sessionsbyte skriver ingenting och laddar inget.
+ if(generation!==thinGeneration||client!==sb){if(generation===thinGeneration)produktkravBusy=false;return;}
+ produktkravBusy=false;
+ // Visar sidan nu ett annat projekt hamnar utfallet i den allmänna raden, aldrig i det projektets ruta.
+ const visas=$('projektProduktkrav')?.dataset.pid===pid;
+ let sparad=false;
+ try{
+  if(r?.error)throw r.error;
+  if(!schemaCheck(RPC_SCHEMAS['zeus_projekt_satt_produktkrav.response.schema'],r?.data)||r.data.project_id!==pid)throw Error('Svaret kunde inte bekräftas.');
+  delete produktkravUtkast[pid];sparad=true;
+  thinMessage(r.data.ny?`Produktkraven är sparade som version ${r.data.version}. De följer med från nästa bygguppdrag.`:`Inget ändrades: samma krav finns redan som version ${r.data.version}.`);}
+ catch(err){const text=String(err?.message||'').replace(/^.*zeus_spärr:\s*/,'')||'Produktkraven kunde inte bekräftas.';
+  if(visas)$('produktkravMessage').textContent=text;else thinMessage('Produktkraven för det tidigare projektet kunde inte bekräftas: '+text);}
+ // Ett fel i den efterföljande läsningen gör inte en bekräftad sparning till ett fel.
+ if(sparad)await loadThin(true);
 }
