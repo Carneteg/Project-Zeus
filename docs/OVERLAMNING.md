@@ -627,6 +627,12 @@ De låsta 118-kriterierna och granskning.py lämnas orörda. Produktionsskrivnin
   - R1 (befolkad previewkö) är löst och 10/10 bekräftat i produktionstorrkörningen.
   - sha256 `6e1bd028…08364`.
 - **Inte i dessa PR:er:** ingen installation, ingen merge från Claude och inga runtime- eller cloud-ändringar. Codex äger driftkedjan.
+- **Codex kvitton:**
+  - #92: https://github.com/Carneteg/Project-Zeus/pull/92#issuecomment-6286358981 (head `4da06b0`, CI 39389891743 grön). Runtime är byteidentisk med `61ea71e`, och R1 och platstaket är lösta.
+  - #96: https://github.com/Carneteg/Project-Zeus/pull/96#issuecomment-6286360976 (head `9978ef0`, CI 39390125833 grön). Bara självtestet ändras.
+- **Godkännande:** produktionsinstallationen kräver Tobias uttryckliga godkännande. Den automatiska godkännandegranskningen nekade `apply_migration` för 127, eftersom tidigare ja bara gällde mergen av #93. Inget är installerat och ingen omväg har tagits. Samlat godkännande begärs för:
+  1. merge av #92 och #96;
+  2. installation 127 → 140 → 142 → 141, efter grön CI på main, exakt torrkörning, hashkontroll och advisors.
 - **Not:** när 127 installeras finns `zeus_systemkarta_ide` före 140. Installeras 127 någon gång *efter* 140 skriver 127 över 140:s `zeus_systemkarta_underlag` utan nyckeln `produktkrav`. Ordningen ovan krävs därför.
 
 ### 2026-10-20 — 137 installerad och exakt klientkontrakt
