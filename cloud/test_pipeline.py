@@ -207,8 +207,7 @@ class PreviewPipelineTests(unittest.TestCase):
 
 class SyntheticJobProofTests(unittest.TestCase):
     def test_pack_and_publisher_replay_use_same_real_bundle_identity(self):
-        from cloud.pipeline_proof import (VANTAR_PA_PUBLICERINGSKONTRAKTET,
-                                          pack_fixture, publish_fixture)
+        from cloud.pipeline_proof import pack_fixture, publish_fixture
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             artifact, results, out = root/'package', root/'results', root/'proof'
@@ -218,7 +217,7 @@ class SyntheticJobProofTests(unittest.TestCase):
             self.assertEqual({k: manifest[k] for k in trusted}, trusted)
             results.mkdir()
             PipelineTests.write(results/'test-resultat.json', {'schema': 1, 'ok': True,
-                'commit': trusted['commit_sha'], 'kommando': 'synthetic test-only data',
+                'commit': trusted['commit_sha'], 'kommando': 'python -m unittest discover -v -s zeus_tests/demo', 'katalog': 'zeus_tests/demo',
                 'antal': 1, 'misslyckade': 0})
             PipelineTests.write(results/'quality-envelope.json', {'commit': trusted['commit_sha'],
                 'checks': {'mutation': {'antal': 0, 'korda': 0, 'dodade': 0,
@@ -229,11 +228,9 @@ class SyntheticJobProofTests(unittest.TestCase):
             report = read_object(out/'proof.json', 16000)
             self.assertFalse(report['live_delivery'])
             self.assertEqual(report['commit'], trusted['commit_sha'])
-            # Until the publisher accepts zeus_tests/<slug>/ and the katalog
-            # receipt, the proof must stop before any push and say why.
-            self.assertEqual(report['publication'], 'vantar_pa_publiceringskontraktet')
-            self.assertIn(report['reason'], VANTAR_PA_PUBLICERINGSKONTRAKTET)
-            self.assertEqual(report['pushes'], 0)
+            self.assertEqual(report['publication']['stage'], 'published')
+            self.assertTrue(report['lost_ack_replayed'])
+            self.assertEqual(report['pushes'], 1)
 
     def test_fixture_starts_without_tests_and_variants_differ_only_as_intended(self):
         from cloud.pipeline_proof import pack_fixture
