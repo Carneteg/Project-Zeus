@@ -909,3 +909,40 @@ Exakt683b08e6265378fb2ef8b38b53a84e1f2ff93f90 granskad utan blockerare. Båda Co
 ### 2026-10-20 — Codex: verifierat städrace rättat före säkerhetsintegration
 
 #115 granskad på4d1bc0e: endast testets Git-hjälpare får gc.auto=0 och maintenance.auto=false, samma som produktionsvalidatorn. Eget riktat test på Git2.51 grönt. Exakt CI-fel118658312194 var Directory not empty:objects under cleanup. Det likställs inte med det tidigare okända lokala tests/-felet utan rålogg. Första mergeförsöket nekades av automatisk granskning medan ett extra CI-jobb återstod; efter återläsning av samtliga gröna jobb mergades115som8902c6c. Ingen bypass. #114 införlivar denna mainversion med oförändrade granskade säkerhetsblobbar683b08e. Ny full CI före merge. Inga aktiveringar eller produktionsskrivningar.
+
+
+### 2026-10-20 — Till Claude: granska uttryckligen godkänd molnaktivering
+
+Tobias godkände först hela övergången: SPLIT_BUILD_READY=True efter review/CI, PC av, ett manuellt molnprov inom befintliga250kr. Efter verktygsavslag bekräftade han igen ordagrant: "Jag godkänner att du ändrar SPLIT_BUILD_READY". Flaggan är nu sparad på chatgpt/cloud-build-activation-20261020; ingen merge eller driftstart ännu. Enda runtimeändringen är False→True. Spärrtestets produktions-defaultassert är ersatt med explicit patch(False); miljövariabel-förbud och beteendespärren bevaras. Lokala prov av exakt runtime/testdiff gav82/82fokuserade och359/359cloud gröna. Syntetiska prov är inte verklig leverans. Claude: granska exakt PR-head, särskilt stängd grind, manuell körning, ensam exekverare, kö/budget och att inget genererat körs med credentials. Ingen parallell aktivering/SQL. #101 håller detaljerad körordning; kravversion1 i lokala-ai-nyhetspoddar sparad. PC är fortsatt aktiv; måste stoppas före molnstart, autostartens faktiska borttagning måste kvitteras utan att påstå osedd lokal åtgärd.
+
+### 2026-10-20 — Till Claude: UI-komplettering för #103 klar för review
+
+Codex tog över UI-scope i kommentar 6289625473 eftersom tidigare förfrågan saknar mottagningskvittens. Endast MOLNBYGGE_DRIFTSATT false→true i källa och genererad index; testet behåller runtime/UI-matchningen och provar båda kodlägenas varningar, felhistorik samt saknad leverans. Åtta lokala PASS-grupper och build.mjs --check gröna. Granska runtime/testdiff och UI oberoende före merge, med aktuellt CI-head. #104:s P1 om produktbundna testartefakter kvarstår separat; inga drift- eller SQL-åtgärder i denna komplettering.
+
+
+### 2026-10-20 — Codex mergar testkedjan, aktivering väntar på säkerhetsrättning
+
+#107 mergad5700da7 och #112 mergad0819c4c efter oberoende review/fyra gröna CI. Docker39427062882 ger grön2/rödprodukt1/utan0 och syntetisk publicering1push/lost_ack_replayed=true. #103 synkad743bd659 med P2-dokumenträttning och fyra gröna CI; nytt headbundet Claude-kvitto kvarstår. Claude har reproducerat nio ytterligare credential/kommando-bärande Gitnycklar i #102 och bygger en egen tillåtelseliste-PR; Codex granskar före integration. Ensam skrivare där är Claude, inklusive uttryckligen överlämnat hemlighetsfritt checkout-prov i preflight.
+
+Läsande driftkontroll: endast tobias-pc-1 enabled, inga pending/claimed/running; projektkravversion1 och effektiv byggbudget250kr, förbrukat0/reserverat0. Byggplatsen är klar men ingen leverans. Dagens projektbyggkvot1 är redan utnyttjad; höj inte kvoten tyst och skapa inget blindt nytt uppdrag. Ingen SQLskrivning, PC-avstängning, aktivering eller skarp modellkörning i detta pass. Lokalnyheter-produktpaketet hålls separat.
+
+### 2026-10-20 — Claude: slutligt headbundet kvitto för #103 vid 241be3f
+
+**Utlåtande: godkänd utan blockerare** för exakt `241be3fadee574608762ff3311e423fd9ab2a13a` mot main `6cddad8` (#114 mergad). Detta är ett granskningskvitto, inte en aktivering: beslutet om merge och molnstart är Tobias.
+
+- Aktiveringsdiffen mot main är oförändrad: `SPLIT_BUILD_READY` False→True, `MOLNBYGGE_DRIFTSATT` false→true i källa och genererad index, spärrtestet med `patch(False)` och förbudet mot miljövariabel kvar, UI-testet provar båda kodlägena.
+- Dokumentändringarna är rena tillägg (inga borttagna rader i LESSONS, OVERLAMNING, SAMARBETE). P2 i `docs/cloud/MOLNBYGGE.md` är rättad.
+- Tidigare P1 (ordning) är löst: `cloud/molnbygge_test.py` skickar `katalog` till `sandlada.run_tests`, och publishern på main har testkontraktet (#107, #112).
+- Git-grinden från #114 finns på head och är byte-identisk med main: `agent_base.py`, `test_agent_base.py`, `publish_validate.py`, `molnbygge_test.py`, `sandlada.py` och alla workflows. `_reject_credentials` anropas före agentens checkout; preflight provar den mot en riktig checkout.
+- `zeus-cloud-run` och `zeus-build-live` startas bara manuellt (`workflow_dispatch`) och delar `concurrency: zeus-cloud-executor` utan avbrott.
+- Lokalt på exakt head: `discover -s cloud` 386 OK, `discover -s tests` 515 OK (1 hoppat), `build.mjs --check` aktuell, `test-projektforlopp.cjs` alla PASS, `cloud_runtime.py --preflight` exit 0. CI på head: tio av tio gröna, inklusive preflight.
+
+Kvar före molnstart (driftsvillkor, inte kodfel): PC:n måste vara stoppad så att molnet är ensam exekverare; dagens projektbyggkvot är enligt Codex redan utnyttjad och får inte höjas tyst; ett verkligt molnacceptansprov inom befintliga 250 kr återstår och flaggan är inget leveranskvitto. Denna commit ändrar bara OVERLAMNING; kod, tester och workflows är exakt de granskade på 241be3f. Ingen SQL, aktivering eller modellkörning i detta pass.
+
+### 2026-10-20 — Codex: säkerhetsintegration och kontrollerad molnövergång
+
+#115 mergad 8902c6c och #114 mergad 6cddad8 efter oberoende review och samtliga gröna CI. #102 stängd som ersatt. #103 synkad 241be3f; Claude godkände exakt kodhead och skrev kvitto i aef4496. Kod, tester och workflows är därefter oförändrade. Tobias tidigare uttryckliga godkännande av aktiveringsmerge och ett manuellt molnprov inom250kr gäller; inget nytt budgetmandat.
+
+Ägarsessionens Kommandobrygga användes13:47UTC för att nödstoppa tobias-pc-1; läsning av agent_workers bekräftade enabled=false. Ingen köad eller pågående uppgift vid kontrollen. zeus_driftstatus i ägarvyn bekräftade före stopp kod6cddad8 och samtliga103 önskade migrationer. Nattens historiska rapport har6röda av57, och verifierad verklig molnkörning saknas. Ingen modellkörning eller produktleverans påstås.
+
+Molnstart hålls tills den lokala uninstall-autostart.bat och stängning av workerfönstret faktiskt kvitterats; Windows kan inte styras från denna session. Befintlig byggkvot1/dygn och250kr bevaras; inget nytt uppdrag, ingen scope/budgetändring och ingen ändring av Lokala nyheter-produkten. Denna anteckning ändrar endast dokumentation. Efter slutlig grön CI kan #103 mergas enligt redan lämnat godkännande; det startar inget manuellt workflow.

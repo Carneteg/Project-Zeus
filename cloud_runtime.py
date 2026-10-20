@@ -32,7 +32,7 @@ BUILD_DEADLINE_S = 2700
 # docs/cloud/MOLNBYGGE.md exists: generated tests must never run in the job
 # that holds the Supabase server key or a write token. Only a code change
 # (after review) may flip this; no environment variable or flag reads it.
-SPLIT_BUILD_READY = False
+SPLIT_BUILD_READY = True
 SHELL_DENIED = {'success': False, 'message': 'Shell is unavailable in the cloud executor.'}
 
 

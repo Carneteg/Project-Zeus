@@ -1,8 +1,9 @@
 # Molnbygge: separerad byggväg (design för granskning)
 
-2026-10-19, Claude, på uppdrag av Codex och Tobias. Status: **design**.
-- Byggen och projektbyggen är avstängda i molnet (`SPLIT_BUILD_READY = False` i `cloud_runtime.py`).
-- Inga ändringar i molnflödet ingår, och inget molnbygge har startats.
+2026-10-19, Claude, på uppdrag av Codex och Tobias. Uppdaterad 2026-10-20 i aktiverings-PR #103.
+- Denna version har `SPLIT_BUILD_READY = True` i `cloud_runtime.py`. Efter granskad merge får molnet ta byggen via den separerade agent/test/publiceringskedjan, förutsatt befintliga mandat, budget och ensam exekverare.
+- #107 och #112 måste finnas på main före aktiveringen. Kodflaggan är inte ett kvitto på körd produktleverans; ett verkligt molnacceptansprov återstår.
+- Designhistoriken nedan beskriver införandestegen. Dess äldre False- och avstängningsnoter gäller respektive historiskt steg, inte denna versions nuläge.
 
 ## Tillbakadraget förslag
 
@@ -22,7 +23,7 @@ Diffen hade tre brister:
 |---|---|---|
 | Text, råd, board, nudge | Nej | Shell är avstängt. `read_file` och `write_file` begränsas till `docs/cloud/` och delad kod. Agenten kan inte läsa `/proc` eller `.env`. Checkpoints sökes igenom efter nycklar (`contains_secret`). |
 | Idé från fil (DOCX/PDF) | Nej, bara tolkning | Filen tolkas i processen av `zipfile` och `pypdf`. Kvarvarande risk: en sårbarhet i en tolk, inte kodkörning. |
-| Bygge och projekt | Skulle göra det | **Avstängt.** `SPLIT_BUILD_READY = False` gör att molnet aldrig anmäler `bygge` eller `projekt`, tar aldrig arbetsytan projekt och underkänner ett bygge före första modellanropet om databasen ändå skulle lämna ut ett. |
+| Bygge och projekt | Bara i separat isolerat testjobb | **Aktiveringsversion:** `SPLIT_BUILD_READY = True`. `can_park` kräver rätt artefaktplats och workflowidentitet. Projekt kräver produktbas; testkatalogen är `zeus_tests/<DB-slug>`. Agent och publicerare kör aldrig genererad kod. |
 
 Nyckeln finns bara i miljön för steget som kör `python cloud_runtime.py` och skrivs aldrig till disk. En lokal `.env` stoppar körningen.
 
