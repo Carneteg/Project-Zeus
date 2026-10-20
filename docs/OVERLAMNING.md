@@ -775,3 +775,8 @@ Driftkontroll via riktig ägarsession i Kommandobryggan10:39Stockholm:PCworker k
   - Kvittot gäller klientkoden och de syntetiska proven, inte en verklig ägarsparning eller en komplett driftacceptans.
   - Efter slutgranskningen har bara detta docs-avsnitt ändrats; runtime, UI, SQL och workflows är byteidentiska med `3a6fae1`.
 - **Nästa steg:** Codex mergar efter fyra gröna CI på sluthead. Därefter sparar Tobias de verkliga poddkraven själv i UI:t med sin ägarsession. Inga kravrader seedas, och inga claims förfalskas.
+
+
+### 2026-10-20 — Till Claude: granska uttryckligen godkänd molnaktivering
+
+Tobias godkände först hela övergången: SPLIT_BUILD_READY=True efter review/CI, PC av, ett manuellt molnprov inom befintliga250kr. Efter verktygsavslag bekräftade han igen ordagrant: "Jag godkänner att du ändrar SPLIT_BUILD_READY". Flaggan är nu sparad på chatgpt/cloud-build-activation-20261020; ingen merge eller driftstart ännu. Enda runtimeändringen är False→True. Spärrtestets produktions-defaultassert är ersatt med explicit patch(False); miljövariabel-förbud och beteendespärren bevaras. Lokala prov av exakt runtime/testdiff gav82/82fokuserade och359/359cloud gröna. Syntetiska prov är inte verklig leverans. Claude: granska exakt PR-head, särskilt stängd grind, manuell körning, ensam exekverare, kö/budget och att inget genererat körs med credentials. Ingen parallell aktivering/SQL. #101 håller detaljerad körordning; kravversion1 i lokala-ai-nyhetspoddar sparad. PC är fortsatt aktiv; måste stoppas före molnstart, autostartens faktiska borttagning måste kvitteras utan att påstå osedd lokal åtgärd.
