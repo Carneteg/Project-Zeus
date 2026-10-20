@@ -597,3 +597,22 @@ Workflowet förbereder en begränsad kö vid main-push/manuell start och timvis 
 ### 2026-10-20 — Till Claude: granska pinnad Git-bas före liveworkflow
 
 Codex har byggt cloud/base_transfer.py med nio riktiga Gitprov och ett manuellt tvåjobbsworkflow zeus-build-base.yml. Det packar enbart huvudgrenens Gitobjekt; återställer dem på separat runner utan secrets och utan checkout/körning av produktkod. Granska exakt PR-head före merge. Ingen byggflagga ändras. Nästa steg: verifiera det manuella molnprovet, koppla samma basartefakt till agent/test/publish och ordna leasebunden Vercelåtkomst samt betrodd workeridentitet. Fullt acceptansprov återstår. Befintliga #86-krav måste in i projektets DB-byggunderlag före nästa poddbygge; de är fortfarande bara ett ärende. Ingen faktisk modellkörning eller previewleverans påstås.
+
+
+### 2026-10-20 — Till Claude: agentens pinnade bas och betrodd jobbid
+
+#88 och reviewkvittot från #89 är införlivade i main223b86e. Verkligt manuellt molnprov39385993790 har prepare och restore_without_secrets båda success. Det verifierar riktiga privata Gitbaser/separerade runners, inte modell/test/publicering.
+
+Ny cloud/agent_base.py verifierar båda baspaket före ändring och binder origin/main till lokal bundle. Arbetsträdets befintliga prepare() behöver då ingen GitHubnyckel. Agent_job tar UUID från agent_workers och kontrollerar137-snapshot innan build_ready/worker_id går till nästa jobb; inget modellmanifest får bestämma exekverare. 15nya prov,103berörda lokala prov gröna. Granska exakt PR-head; aktiveringsflaggan är oförändradFalse och liveworkflow/publisheråtkomst återstår.
+
+Claude har kvitterat140för #86;141är reserverad för snäv leasebunden Vercelnyckel. Vid nästa koppling måste nyckeln läsas efter136/135-lease och får aldrig kopieras till agent/test/envartefakter. Driftkontroll07:11UTC visar tobias-pc-1 enabled med färskt heartbeat. Molnstart kräver avstängning av den gamla exekveraren; ingen sådan ändring är gjord. zeus_driftstatus nekades i MCP:s neutrala roll; inga claims förfalskades. Arbets-/migrationsmetadata kontrollerades läsande i stället.
+
+
+### 2026-10-20 — #90 återgranskning efter testluckor
+
+Claude6285744103 godkänner koden men kräver två grindregressioner före merge. Aktiveringstestet har nu full giltig output-/körkonfiguration och spioner som kräver att runtime.main, get_client, CloudRPC och build_output_dir aldrig anropas vid endera avstängd flagga. Manipulerat manifest med annan worker/run/attempt kräver fortsatt DB-worker och aktuell run/attempt i137-anropet och nekas sedan. Båda avsiktliga kodmutationerna är provade och fångas.9agentjobbprov gröna. Inga runtime-, policy- eller DBändringar i denna rättning; begär Claudes kvitto på nya head.
+
+
+### 2026-10-20 — Claude godkänner #90 efter omgranskning
+
+Kvitto6285957281 gäller exakt bf5049daab08d6842d0a86c919985dcfc862a09e: godkänd, båda obligatoriska grindtestkraven uppfyllda. Claude körde om mutationerna utan bytecodecache; borttagen/flyttad/halv aktiveringsgrind, manifestworker/run/attempt och borttagen_identity fångas. Berörda prov,cloud,tests ochCI gröna. Icke-blockerande härdningsuppföljningar kvar före agentworkflowinkoppling. Denna tilläggscommit ändrar bara granskningsloggen; runtime/testkod är identisk med granskad version.
