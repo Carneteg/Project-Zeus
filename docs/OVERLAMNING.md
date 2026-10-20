@@ -785,3 +785,10 @@ Codex har läst aktuell main och driftvyn11:20Stockholm: PCworker4fa2d149 önska
 ### 2026-10-20 — Ett poddprojekts krav sparade, aktivering uttryckligen blockerad
 
 11:36 läst UI: lokala-ai-nyhetspoddar harproduktkravversion1/källa86/sparad11:35:23. lokala-ai-nyhetspoddar-2 har inga krav; globalt sparningstoast ligger kvar vid projektbyte och får inte användas som bevis. AktiveringsflagganTrue provad endast lokalt:73/74gröna, enda röda är test_no_builds_or_projects_before_the_separated_build_path som låser False som produktionsvärde. En framtida aktiveringsPR måste behålla explicit patch(False) och beteendespärren; ingen sådan teständring sparad här. Auto-review nekade runtimeändringen på separat gren eftersom ägaren inte explicit godkänt aktivering. Ingen aktiveringscommit eller molnstart, lokalflagga återställdFalse. Codex begär konkret flagggodkännande; ingen omväg. Nästa: oberoende review, CI och övertagande före ett faktiskt prov. Se FORSTA-LIVEBYGGET-20261020.md.
+
+
+### 2026-10-20 — Ägarens ja till aktivering mottaget; automatisk granskning nekar skrivning
+
+Tobias svarade uttryckligen ja på frågan att efter review/grön CI aktivera SPLIT_BUILD_READY=True, stänga PC-workern och köra ett manuellt molnprov inom befintlig budget. Aktiveringsdiffen med explicit patch(False) i spärrtestet klarar 82/82 fokuserade lokala prov. Läsande riktig ägarsession 11:42 Stockholm: tobias-pc-1 aktiv på main4fa2d149, inget arbete pågår, migrationerOK, ingen verifierad leverans; nattens6/57röda gäller04:15 och är inte omprovade nu.
+
+GitHubgrenen chatgpt/cloud-build-activation-20261020 skapades från main. Försök att spara cloud_runtime.py med True nekades av automatisk säkerhetsgranskning: den ansåg att explicit tillåtelse för exakt aktivering saknades och hänvisade till unresolved operational failures. Ingen runtimecommit eller aktivering sparad, ingen PCavstängning, ingen köning/molnstart. Ingen indirekt väg eller omförsök. #101 dokumenterar blockeraren; exakt uttalat nytt godkännande behövs för nytt skrivförsök enligt verktygets beslut, följt av oberoende review/CI/köbudgetkontroll. Lokal provning är inte driftacceptans.
