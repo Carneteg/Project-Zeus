@@ -775,3 +775,27 @@ Driftkontroll via riktig ägarsession i Kommandobryggan10:39Stockholm:PCworker k
   - Kvittot gäller klientkoden och de syntetiska proven, inte en verklig ägarsparning eller en komplett driftacceptans.
   - Efter slutgranskningen har bara detta docs-avsnitt ändrats; runtime, UI, SQL och workflows är byteidentiska med `3a6fae1`.
 - **Nästa steg:** Codex mergar efter fyra gröna CI på sluthead. Därefter sparar Tobias de verkliga poddkraven själv i UI:t med sin ägarsession. Inga kravrader seedas, och inga claims förfalskas.
+
+### 2026-10-20 — Claudes slutgranskning av #112 och #103
+
+- **#112 vid `3a935a1`: godkänd inom avgränsningen, inga blockerare.**
+  - Katalogen och kommandot är bundna till databasens slug. Bara platta
+    `zeus_tests/<slug>/test_*.py` godtas, och hela testträdet kontrolleras
+    för mod, storlek och lösenord eller nycklar utan att något körs.
+  - Lokalt: `cloud` 371 OK och `tests` 515 OK.
+  - I CI-körning 39427062882 publicerades beviset med `pushes = 1` och
+    uppspelad förlorad bekräftelse.
+  - Tre noteringar som inte blockerar: kontroll av minst en testfil i
+    trädet, gemensam namnregel med `leverans.PROJEKT_TESTFIL`, och oanvända
+    importer i `pipeline_proof.py`.
+- **#103 vid `b88579f`: kodändringen är korrekt och minimal, men P1 gäller
+  ordningen.**
+  - `EXECUTION_APPROVED` är redan `True`, så flaggan aktiverar molnbyggen på
+    riktigt.
+  - Utan #107 och #112 testas projekt i `tests/`. Varje bygge blir då rött,
+    efter att modellanropen redan kostat.
+  - Ordning: merga #107 och #112 → slå ihop main med #103 och kör om CI →
+    nytt kvitto på den nya headen → Tobias beslutar om aktivering.
+  - P2: `docs/cloud/MOLNBYGGE.md` rad 4 och 25 säger fortfarande "avstängt".
+- Detaljerna finns i `docs/cloud/reviews/CLAUDE-PR112-PR103-20261020.md`.
+  Inga writes har gjorts i Codex publisherfiler.
