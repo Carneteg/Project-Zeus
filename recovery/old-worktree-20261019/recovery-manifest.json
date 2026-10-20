@@ -1,0 +1,305 @@
+{
+  "warning": "RECOVERY ONLY: NOT FOR MERGE OR EXECUTION",
+  "original_base": "f6f6988fdb23d7c775c37db2488fd7d71a31e958",
+  "archive_sha256": "e0d6d0311385bfd5743dd27344bb47a6c50e66c0ecdf40300979f208a605330f",
+  "archive_bytes": 208178,
+  "files": [
+    {
+      "path": "admin/index.html",
+      "bytes": 82951,
+      "sha256": "f84d5eb3addd1df6c7355d96823897d604d2ba3287f48570828f768c80480b51"
+    },
+    {
+      "path": "contracts/installningar.json",
+      "bytes": 29884,
+      "sha256": "fd18a3655069fc964782357e474b23c4dbad87652f591abd73c0383952f11319"
+    },
+    {
+      "path": "contracts/providers.json",
+      "bytes": 3494,
+      "sha256": "b0dc39f5e12a2cd1f8432170e912ef1438233936ec8b21ee24b2b1b9ea73de9b"
+    },
+    {
+      "path": "contracts/rad/skill.schema.json",
+      "bytes": 1729,
+      "sha256": "7c061228a0e51b5d14e1ed464d2b54cb58677c3c098438b7f5e1bfa244e067f3"
+    },
+    {
+      "path": "contracts/rad/skills/domaren.json",
+      "bytes": 2594,
+      "sha256": "0b80beb617beecd2206a7bd88e26091439d2d95b393164c042b22247fd607bdc"
+    },
+    {
+      "path": "contracts/rpc/zeus-schema-contracts_rpc_zeus_bestallning_andra.args.schema.json",
+      "bytes": 988,
+      "sha256": "ddf2324498d313aaedc008519d5e4dbd224782214afacf97ae952c234e420092"
+    },
+    {
+      "path": "contracts/rpc/zeus-schema-contracts_rpc_zeus_bestallning_andra.response.schema.json",
+      "bytes": 987,
+      "sha256": "e3b9efdc3660d3b50cd0a90ab6df934f40ff813eb75efbfefe9c7d5f49df029a"
+    },
+    {
+      "path": "contracts/rpc/zeus-schema-contracts_rpc_zeus_bestallning_skapa.args.schema.json",
+      "bytes": 1121,
+      "sha256": "1eb65ef0b0e745476744f1f34dc2e1124e22764b491727dd88b9d1aa1ef60315"
+    },
+    {
+      "path": "contracts/rpc/zeus-schema-contracts_rpc_zeus_bestallning_skapa.response.schema.json",
+      "bytes": 859,
+      "sha256": "2063d74c08c4c1b6dcc6064e00a6c5f458af604f902a42c673913dd3e5c47a9b"
+    },
+    {
+      "path": "contracts/rpc/zeus-schema-contracts_rpc_zeus_bestallning_stoppa.args.schema.json",
+      "bytes": 689,
+      "sha256": "5cd39b140793e4dc2502d3683d176700444b23b31687c7e1254f7481ebcd2858"
+    },
+    {
+      "path": "contracts/rpc/zeus-schema-contracts_rpc_zeus_bestallning_stoppa.response.schema.json",
+      "bytes": 686,
+      "sha256": "3537713680f2343941af3d3a2d5625a32bda432f883133309ea6419489d2848a"
+    },
+    {
+      "path": "contracts/rpc/zeus-schema-contracts_rpc_zeus_bygg_aterkalla.args.schema.json",
+      "bytes": 683,
+      "sha256": "fd92e21e4f436fb95f917b2ee054040ebff5ad55bbb62dab863373f1f5276e96"
+    },
+    {
+      "path": "contracts/rpc/zeus-schema-contracts_rpc_zeus_bygg_aterkalla.response.schema.json",
+      "bytes": 481,
+      "sha256": "a51f830f9506c5b69268416661863004847db43b0a5a816af8352d50902d6d16"
+    },
+    {
+      "path": "contracts/rpc/zeus-schema-contracts_rpc_zeus_bygg_godkann.args.schema.json",
+      "bytes": 1482,
+      "sha256": "eb23ef3e788cd49fea46c047d654a6c4665a8482b5f65f017fd974ef849496e4"
+    },
+    {
+      "path": "contracts/rpc/zeus-schema-contracts_rpc_zeus_bygg_godkann.response.schema.json",
+      "bytes": 701,
+      "sha256": "2d6e09f7d387609e6bfdc5c690a6cd5ae0df7cb40f7e8457b1f9e4bbfc8ca2e2"
+    },
+    {
+      "path": "contracts/rpc/zeus-schema-contracts_rpc_zeus_bygg_starta.args.schema.json",
+      "bytes": 1140,
+      "sha256": "fb463bbef892781345b4695798d4df417ed63c7a0349c84a37f11300686eb015"
+    },
+    {
+      "path": "contracts/rpc/zeus-schema-contracts_rpc_zeus_bygg_starta.response.schema.json",
+      "bytes": 666,
+      "sha256": "050f915d604ec55ae261e22bd231594e5d5e5d24343cbc14605e58595c0da0dc"
+    },
+    {
+      "path": "contracts/rpc/zeus-schema-contracts_rpc_zeus_eskalering_svara.args.schema.json",
+      "bytes": 1010,
+      "sha256": "b0ba699a27aaed6b7a610d7db3739fd66473e94e00c4bc6d72727d5b0f515053"
+    },
+    {
+      "path": "contracts/rpc/zeus-schema-contracts_rpc_zeus_eskalering_svara.response.schema.json",
+      "bytes": 804,
+      "sha256": "c63c81cf7b9f008c333ff6ad5a234d8f819d67ad3a3bd732270a116f955facff"
+    },
+    {
+      "path": "contracts/rpc/zeus-schema-contracts_rpc_zeus_leveransrapport_nu.response.schema.json",
+      "bytes": 925,
+      "sha256": "7ca3df85355205a46b3e8cb6b7867b6dab86014661b7beaaabb0a063761b9de9"
+    },
+    {
+      "path": "contracts/rpc/zeus_bestallning_andra.args.schema.json",
+      "bytes": 988,
+      "sha256": "ddf2324498d313aaedc008519d5e4dbd224782214afacf97ae952c234e420092"
+    },
+    {
+      "path": "contracts/rpc/zeus_bestallning_andra.response.schema.json",
+      "bytes": 987,
+      "sha256": "e3b9efdc3660d3b50cd0a90ab6df934f40ff813eb75efbfefe9c7d5f49df029a"
+    },
+    {
+      "path": "contracts/rpc/zeus_bestallning_skapa.args.schema.json",
+      "bytes": 1121,
+      "sha256": "1eb65ef0b0e745476744f1f34dc2e1124e22764b491727dd88b9d1aa1ef60315"
+    },
+    {
+      "path": "contracts/rpc/zeus_bestallning_skapa.response.schema.json",
+      "bytes": 859,
+      "sha256": "2063d74c08c4c1b6dcc6064e00a6c5f458af604f902a42c673913dd3e5c47a9b"
+    },
+    {
+      "path": "contracts/rpc/zeus_bestallning_stoppa.args.schema.json",
+      "bytes": 689,
+      "sha256": "5cd39b140793e4dc2502d3683d176700444b23b31687c7e1254f7481ebcd2858"
+    },
+    {
+      "path": "contracts/rpc/zeus_bestallning_stoppa.response.schema.json",
+      "bytes": 686,
+      "sha256": "3537713680f2343941af3d3a2d5625a32bda432f883133309ea6419489d2848a"
+    },
+    {
+      "path": "contracts/rpc/zeus_bygg_aterkalla.args.schema.json",
+      "bytes": 683,
+      "sha256": "fd92e21e4f436fb95f917b2ee054040ebff5ad55bbb62dab863373f1f5276e96"
+    },
+    {
+      "path": "contracts/rpc/zeus_bygg_aterkalla.response.schema.json",
+      "bytes": 481,
+      "sha256": "a51f830f9506c5b69268416661863004847db43b0a5a816af8352d50902d6d16"
+    },
+    {
+      "path": "contracts/rpc/zeus_bygg_godkann.args.schema.json",
+      "bytes": 1482,
+      "sha256": "eb23ef3e788cd49fea46c047d654a6c4665a8482b5f65f017fd974ef849496e4"
+    },
+    {
+      "path": "contracts/rpc/zeus_bygg_godkann.response.schema.json",
+      "bytes": 701,
+      "sha256": "2d6e09f7d387609e6bfdc5c690a6cd5ae0df7cb40f7e8457b1f9e4bbfc8ca2e2"
+    },
+    {
+      "path": "contracts/rpc/zeus_bygg_starta.args.schema.json",
+      "bytes": 1140,
+      "sha256": "fb463bbef892781345b4695798d4df417ed63c7a0349c84a37f11300686eb015"
+    },
+    {
+      "path": "contracts/rpc/zeus_bygg_starta.response.schema.json",
+      "bytes": 666,
+      "sha256": "050f915d604ec55ae261e22bd231594e5d5e5d24343cbc14605e58595c0da0dc"
+    },
+    {
+      "path": "contracts/rpc/zeus_eskalering_svara.args.schema.json",
+      "bytes": 1010,
+      "sha256": "b0ba699a27aaed6b7a610d7db3739fd66473e94e00c4bc6d72727d5b0f515053"
+    },
+    {
+      "path": "contracts/rpc/zeus_eskalering_svara.response.schema.json",
+      "bytes": 804,
+      "sha256": "c63c81cf7b9f008c333ff6ad5a234d8f819d67ad3a3bd732270a116f955facff"
+    },
+    {
+      "path": "contracts/rpc/zeus_leveransrapport_nu.response.schema.json",
+      "bytes": 925,
+      "sha256": "7ca3df85355205a46b3e8cb6b7867b6dab86014661b7beaaabb0a063761b9de9"
+    },
+    {
+      "path": "contracts/rpc/zeus_rad_starta.args.schema.json",
+      "bytes": 1184,
+      "sha256": "8b6f7867fa570885dc06f022e29305088df93b2b7eb0d0942764af4193bfb70e"
+    },
+    {
+      "path": "contracts/rpc/zeus_rad_starta.response.schema.json",
+      "bytes": 761,
+      "sha256": "06d7ff0d46853cf88137d43540e7749ddd0eb9226173fe3727ad9af55a19593f"
+    },
+    {
+      "path": "contracts/sites-access.json",
+      "bytes": 2290,
+      "sha256": "05e12faea9f6eccd4cdb762c5ee1a45967ca5b6e35d37271d667a54015372039"
+    },
+    {
+      "path": "contracts/views/zeus-schema-contracts_views_zeus_bestallning_status.row.schema.json",
+      "bytes": 3264,
+      "sha256": "47d1ca5041373c49728392981d1db5d45758d718f4b8de050ef90e68a385c658"
+    },
+    {
+      "path": "contracts/views/zeus-schema-contracts_views_zeus_bygg_status.row.schema.json",
+      "bytes": 2604,
+      "sha256": "e080e0319dcf17fa2a26a322bea31a8bcf78b58a2e9bc4721bd1807d9327370c"
+    },
+    {
+      "path": "contracts/views/zeus-schema-contracts_views_zeus_eskaleringar_oppna.row.schema.json",
+      "bytes": 1462,
+      "sha256": "c1e1790691799cd495d02b22d35847a7bd37df24dafc7842d480e5a38bb9cb45"
+    },
+    {
+      "path": "contracts/views/zeus_bestallning_status.row.schema.json",
+      "bytes": 3264,
+      "sha256": "47d1ca5041373c49728392981d1db5d45758d718f4b8de050ef90e68a385c658"
+    },
+    {
+      "path": "contracts/views/zeus_bygg_status.row.schema.json",
+      "bytes": 2604,
+      "sha256": "e080e0319dcf17fa2a26a322bea31a8bcf78b58a2e9bc4721bd1807d9327370c"
+    },
+    {
+      "path": "contracts/views/zeus_eskaleringar_oppna.row.schema.json",
+      "bytes": 1462,
+      "sha256": "c1e1790691799cd495d02b22d35847a7bd37df24dafc7842d480e5a38bb9cb45"
+    },
+    {
+      "path": "contracts/views/zeus_rad_katalog.row.schema.json",
+      "bytes": 1044,
+      "sha256": "11fe476a380d1cad320bc3243dce74feb287bd6251cf76a9293c76d5803a125a"
+    },
+    {
+      "path": "contracts/views/zeus_rad_status.row.schema.json",
+      "bytes": 2929,
+      "sha256": "577b8010520d3fb0c0c89fa0b36aa92250850ab7b2d4248bd1eda4754c786e76"
+    },
+    {
+      "path": "docs/LESSONS.md",
+      "bytes": 35662,
+      "sha256": "e28d1c16a8d12a075ea67d1f242d0ee412dc88a271fba07ec3fe3afc231cccad"
+    },
+    {
+      "path": "docs/SAMARBETE.md",
+      "bytes": 49203,
+      "sha256": "d4cb793fc2f641cfe42326b0465f52bbeb4a22ed827917fd717f8c6b3133c0af"
+    },
+    {
+      "path": "sites-admin/index.html",
+      "bytes": 277473,
+      "sha256": "7544bb287e2d048545c3993327dc2527023ff7b633eb9c0ba063da5c163f6316"
+    },
+    {
+      "path": "sites-admin/test-keys.cjs",
+      "bytes": 44688,
+      "sha256": "78adc182538d625446b318fe6dd6897d644bf8c0121aefeacac6727972ef3218"
+    },
+    {
+      "path": "sites-admin/version.json",
+      "bytes": 38,
+      "sha256": "e5aaca8629014b72deb6646c2faf492c9aa0ce9a2abaf4bd25f25ca0cff1fbac"
+    },
+    {
+      "path": "skills/import/README.md",
+      "bytes": 672,
+      "sha256": "73f8f54be9373d80d92290c2ad0253eb56ccdabaee66bc3a372d134c1c1fccac"
+    },
+    {
+      "path": "supabase/migrations/049_radet.sql",
+      "bytes": 17245,
+      "sha256": "fe7e9efe663c4416882e2d5aaa8e3f647764d662b30eb05af22c5170c265bea6"
+    },
+    {
+      "path": "supabase/migrations/050_radet_sjalvtest.sql",
+      "bytes": 10573,
+      "sha256": "a2dc3b1aff531d2e09f064eb1006786b1d2ffae666d511e0981a2c06b4b96a71"
+    },
+    {
+      "path": "supabase/migrations/STATUS.json",
+      "bytes": 539,
+      "sha256": "3a32d84f05f51d2f22ff515c98903a45ae14868c78b6ae2ded66ce858a374eab"
+    },
+    {
+      "path": "tests/test_contracts.py",
+      "bytes": 40670,
+      "sha256": "bae78e410778d7b79fd5b9e8d85b03f44a07f31e3bdc87858c26719174132800"
+    },
+    {
+      "path": "tests/test_dashboard.mjs",
+      "bytes": 11477,
+      "sha256": "63cd31a0b00df1c48e9592dc7cc5e92add787de4848c94ea25c7d24616bbddf6"
+    },
+    {
+      "path": "tests/test_rad.py",
+      "bytes": 6990,
+      "sha256": "53d087fab8aed6762977aecb005532fd7845394fb374ad3b3a5bdca49c3b0fba"
+    },
+    {
+      "path": "worker_v1_2.py",
+      "bytes": 66988,
+      "sha256": "62c0ccff535aef8f6f8bb771566f8eea408a3b6c7daf39329f1cc9455d534589"
+    }
+  ],
+  "credential_scan": "No provider keys/private keys/JWT/credential URLs detected; no env/log/profile/runtime artifacts included.",
+  "reconstruction": "Concatenate snapshot.part000.b64 through snapshot.part005.b64 in lexical order, base64-decode, verify archive_sha256, then gzip-decompress/tar-extract into a new directory. File hashes below verify exact original bytes."
+}
