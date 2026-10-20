@@ -119,17 +119,19 @@ console.log('PASS automatic infrastructure shows quota, stalled execution, curre
   const els={produktkravBestallda:{value:'Separat kundportal med inloggning'},produktkravAcceptans:{value:''},produktkravForslag:{value:''},
    produktkravKalla:{value:'agaren'},produktkravMessage:{textContent:''}};
   els.projektProduktkrav={dataset:{pid:P},remove(){delete els.projektProduktkrav;}};
+  els.projectDriftDetail={append(n){els[n.id]=n;}};
   const m={els,msgs:[],loads:0,calls:[],pending:[]};
   m.klient={rpc:(name,args)=>{m.calls.push([name,args]);return new Promise((res,rej)=>m.pending.push({res,rej}));}};
   const c={esc:ctx.esc,thinData:{},RPC_SCHEMAS:{},KEY_UUID:/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-   $:id=>els[id],document:{querySelector:()=>null,activeElement:null},confirm:()=>true,thinGeneration:1,sb:m.klient,
+   $:id=>els[id],document:{querySelector:()=>null,activeElement:null,
+    createElement:()=>({dataset:{},innerHTML:'',contains:()=>false,addEventListener(){},remove(){delete els[this.id];}})},confirm:()=>true,thinGeneration:1,sb:m.klient,
    thinMessage:t=>m.msgs.push(t),loadThin:async()=>{m.loads++;}};
   vm.createContext(c);vm.runInContext(html.slice(s0,s1),c);vm.runInContext(html.slice(a0,q0),c);vm.runInContext(html.slice(q0,q1),c);
   m.c=c;m.busy=()=>vm.runInContext('produktkravBusy',c);return m;
  }
  const vanta=()=>new Promise(r=>setImmediate(r));
  // 1. Normalt svar: bekräftelse, utkastet rensas och en ny läsning görs.
- let m=miljo();vm.runInContext("produktkravUtkast['"+P+"']={bestallda:'utkast'}",m.c);
+ let m=miljo();vm.runInContext("produktkravUtkast['"+P+"']={bestallda:' Separat kundportal med inloggning ',acceptans:'',forslag:'',kalla:'agaren'}",m.c);
  let k=m.c.produktkravSpara(P);assert(m.busy(),'knappen är upptagen under anropet');
  m.c.produktkravSpara(P);assert.strictEqual(m.calls.length,1,'ett andra klick under anropet skickar inget');
  m.pending[0].res(svar());await k;
@@ -173,5 +175,29 @@ console.log('PASS automatic infrastructure shows quota, stalled execution, curre
  // resetThin, den enda platsen där generationen räknas upp, nollställer produktkraven.
  const r0=html.indexOf('function resetThin(){'),r1=html.indexOf('\n',r0);
  assert(r0>0&&html.slice(r0,r1).includes("resetProduktkrav()")&&html.slice(r0,r1).includes('++thinGeneration'),'resetThin nollställer produktkraven');
+ // #94 R1: läsfel och lyckad tom läsning ritas olika, åt båda hållen, med den riktiga renderingen.
+ const rendera=(m,data)=>{m.c.thinData.zeus_projekt_produktkrav=data;m.c.renderProjektProduktkrav(P);return m.els.projektProduktkrav.innerHTML;};
+ m=miljo();delete m.els.projektProduktkrav;
+ assert(rendera(m,{rows:[],error:true}).includes('okänt, inte tomt'),'läsfelet visas som okänt');
+ let h=rendera(m,{rows:[],error:false});
+ assert(!h.includes('okänt, inte tomt')&&h.includes('Inga produktkrav sparade')&&h.includes('data-produktkrav-spara="'+P+'"'),'fel → tomt: feltexten försvinner och första formuläret visas');
+ h=rendera(m,{rows:[],error:true});
+ assert(h.includes('okänt, inte tomt')&&!h.includes('Inga produktkrav sparade'),'tomt → fel: tomt påstås inte längre');
+ rendera(m,{rows:[],error:false});m.els.projektProduktkrav.innerHTML='orörd';
+ assert.strictEqual(rendera(m,{rows:[],error:false}),'orörd','samma tomma läsning ritas inte om, så att det som skrivs finns kvar');
+ // #94 R2: ägaren skriver B medan A sparas. Kvittensen för A raderar inte B, och B ritas tillbaka.
+ const A='Första kravet som skickas nu',B='Nyare krav skrivet under anropet';
+ for(const fel of [false,true]){
+  m=miljo();m.els.produktkravBestallda.value=A;k=m.c.produktkravSpara(P);await vanta();
+  assert.deepStrictEqual([...m.calls[0][1].p_bestallda],[A],'A skickas');
+  m.els.produktkravBestallda.value=B;m.c.produktkravSparaUtkast(P);
+  m.pending[0].res(fel?{data:null,error:{message:'syntetiskt fel'}}:svar());await k;
+  assert.strictEqual(vm.runInContext("produktkravUtkast['"+P+"'].bestallda",m.c),B,(fel?'misslyckat':'lyckat')+' anrop: det nyare utkastet B finns kvar');
+  assert.strictEqual(m.loads,fel?0:1);
+  delete m.els.projektProduktkrav;
+  h=rendera(m,{rows:[{project_id:P,version:3,bestallda:[A],acceptans:[],forslag:[],kalla:'agaren',created_at:new Date().toISOString()}],error:false});
+  assert(h.includes(B)&&h.includes('Version 3'),'omritningen efter sparningen visar B i formuläret och A som sparad version');
+ }
+ // Utan nyare ändring rensas utkastet efter kvittens (fall 1), också när bara blanksteg skiljer.
  console.log('PASS product requirements save: late replies bound to session, generation and project; busy and drafts reset on logout');
 })().catch(e=>{console.error(e);process.exit(1);});

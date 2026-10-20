@@ -22,6 +22,15 @@ function produktkravHtml(pid,r,u={}){
   <button type="button" class="primary" data-produktkrav-spara="${esc(pid)}">Spara produktkrav</button></details>
  <p id="produktkravMessage" role="status" aria-live="polite"></p>`;
 }
+// Samma krav som skickades, normaliserat som i argumenten. Ett fält som inte rörts räknas som oförändrat.
+function produktkravUtkastSamma(u,args){
+ if(!u)return true;
+ const lika=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+ return (u.bestallda===undefined||lika(produktkravRader(u.bestallda),args.p_bestallda))
+  &&(u.acceptans===undefined||lika(produktkravRader(u.acceptans),args.p_acceptans))
+  &&(u.forslag===undefined||lika(produktkravRader(u.forslag),args.p_forslag))
+  &&(u.kalla===undefined||String(u.kalla).trim()===args.p_kalla);
+}
 function produktkravArgs(pid){return {p_projekt:pid,p_bestallda:produktkravRader($('produktkravBestallda')?.value),
  p_acceptans:produktkravRader($('produktkravAcceptans')?.value),p_forslag:produktkravRader($('produktkravForslag')?.value),
  p_kalla:String($('produktkravKalla')?.value??'').trim()};}
@@ -30,7 +39,8 @@ function renderProjektProduktkrav(pid){
  let box=$('projektProduktkrav');if(!box){box=document.createElement('section');box.id='projektProduktkrav';box.className='project-forlopp';detail.append(box);}
  const r=produktkravRad(pid),u=produktkravUtkast[pid]||(produktkravUtkast[pid]={});
  // Rita bara om när kraven ändras, så att det ägaren skriver finns kvar vid uppdateringar.
- const sig=JSON.stringify([pid,r]);if(box.dataset.sig===sig)return;box.dataset.sig=sig;box.dataset.pid=pid;
+ // Läsfel (undefined) och lyckad tom läsning (null) ger samma JSON; lässtatusen måste vara med (#94 R1).
+ const sig=JSON.stringify([pid,r===undefined?'okänt':'läst',r??null]);if(box.dataset.sig===sig)return;box.dataset.sig=sig;box.dataset.pid=pid;
  const a=document.activeElement,fokus=a&&box.contains(a)&&a.id?a.id:null;
  box.innerHTML=produktkravHtml(pid,r,u);
  if(fokus)$(fokus)?.focus();
@@ -68,7 +78,9 @@ async function produktkravSpara(pid){
  try{
   if(r?.error)throw r.error;
   if(!schemaCheck(RPC_SCHEMAS['zeus_projekt_satt_produktkrav.response.schema'],r?.data)||r.data.project_id!==pid)throw Error('Svaret kunde inte bekräftas.');
-  delete produktkravUtkast[pid];sparad=true;
+  // Har ägaren skrivit vidare medan anropet pågick finns det nyare utkastet kvar (#94 R2).
+  if(produktkravUtkastSamma(produktkravUtkast[pid],args))delete produktkravUtkast[pid];
+  sparad=true;
   thinMessage(r.data.ny?`Produktkraven är sparade som version ${r.data.version}. De följer med från nästa bygguppdrag.`:`Inget ändrades: samma krav finns redan som version ${r.data.version}.`);}
  catch(err){const text=String(err?.message||'').replace(/^.*zeus_spärr:\s*/,'')||'Produktkraven kunde inte bekräftas.';
   if(visas)$('produktkravMessage').textContent=text;else thinMessage('Produktkraven för det tidigare projektet kunde inte bekräftas: '+text);}
