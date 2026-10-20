@@ -815,3 +815,16 @@ På main4fa2d149 reproducerades worktree-konfiguration, URLomskrivningar och ytt
   - Vid avslag skrivs bara sektionsnamn ut, aldrig värden eller hela
     nyckelnamn.
   - Resten av flödet är oförändrat.
+- **Fynd från det riktiga checkout-provet, CI-körning 39429913067:**
+  - En äkta `actions/checkout` lämnar en vilande `.git/config.worktree`.
+    `git sparse-checkout disable` skriver `core.sparseCheckout`,
+    `core.sparseCheckoutCone` och `index.sparse`, alla `false`, och checkout
+    tar sedan bort `extensions.worktreeConfig`.
+  - #102:s regel att neka filen bara för att den finns stoppade därför
+    varje riktig checkout, även bindningen i `zeus-build-live.yml`.
+  - Rättat: exakt det vilande innehållet godtas, som vanlig fil och med
+    värdet `false`. Allt annat i filen, symlänkar och tillägget nekas
+    fortfarande.
+  - Regressioner: `test_actions_checkout_sparse_residue_still_binds`
+    återskapar checkoutens beteende med riktig git, och
+    `test_sparse_residue_with_anything_else_is_rejected` täcker resten.

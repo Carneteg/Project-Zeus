@@ -40,6 +40,10 @@ jobs:
           except Exception:
               names = _git(Path.cwd(), 'config', '-z', '--no-includes', '--local', '--name-only', '--list').split('\0')
               print('Avvisade sektioner:', sorted({n.split('.')[0] for n in names if n and not ALLOWED_CONFIG.fullmatch(n.lower())}))
+              wt = Path.cwd() / '.git' / 'config.worktree'
+              if wt.exists() or wt.is_symlink():
+                  rest = _git(Path.cwd(), 'config', '-z', '--file', str(wt), '--name-only', '--list').split('\0') if wt.is_file() and not wt.is_symlink() else []
+                  print('config.worktree finns; sektioner:', sorted({n.split('.')[0] for n in rest if n}))
               raise
           print('Git-konfigurationsgrinden godkände checkouten')
           EOF

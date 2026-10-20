@@ -21,6 +21,8 @@ ALLOWED_CONFIG = re.compile(
     r'|extensions\.objectformat|gc\.auto|user\.(name|email)'
     r'|remote\.[a-z0-9_-]+\.(url|fetch)|branch\.[^\s]+\.(remote|merge)')
 
+# What `git sparse-checkout disable` writes to config.worktree, each set to false.
+SPARSE_RESIDUE = {'core.sparsecheckout', 'core.sparsecheckoutcone', 'index.sparse'}
 
 def _harden(repo, bundle):
     for name, value in (
@@ -34,11 +36,20 @@ def _harden(repo, bundle):
 
 
 def _reject_credentials(repo):
-    # --local excludes config.worktree even when Git will use it later. Fresh
-    # cloud checkouts must not carry this second configuration scope at all.
+    # --local excludes config.worktree even when Git will use it later. A real
+    # actions/checkout leaves one behind: `git sparse-checkout disable` writes it
+    # and checkout then unsets extensions.worktreeConfig. Only that dormant,
+    # all-false sparse residue is accepted; anything else in it fails closed.
     worktree_config = repo / '.git' / 'config.worktree'
-    if worktree_config.exists() or worktree_config.is_symlink():
+    if worktree_config.is_symlink():
         raise BaseTransferError('Credential-bearing Git configuration is forbidden')
+    if worktree_config.exists():
+        if not worktree_config.is_file():
+            raise BaseTransferError('Credential-bearing Git configuration is forbidden')
+        residue = _git(repo, 'config', '-z', '--no-includes', '--file', str(worktree_config.resolve()), '--list')
+        for name, _, value in (e.partition('\n') for e in residue.split('\0') if e):
+            if name.lower() not in SPARSE_RESIDUE or value.lower() != 'false':
+                raise BaseTransferError('Credential-bearing Git configuration is forbidden')
     # Values are read only to check them here and never appear in an error.
     # -z keeps a value with line breaks from posing as another key.
     entries = [e.partition('\n') for e in _git(repo, 'config', '-z', '--no-includes', '--local', '--list').split('\0') if e]

@@ -199,6 +199,26 @@ class AgentBaseTests(unittest.TestCase):
         self.git(repo, 'config', 'branch.main.remote', 'missing')
         self.assert_config_rejected()
 
+    def test_actions_checkout_sparse_residue_still_binds(self):
+        # Exactly what actions/checkout leaves: sparse-checkout disable, then
+        # extensions.worktreeConfig unset. Found by the preflight on a real checkout.
+        repo = self.repos['zeus']
+        self.git(repo, 'sparse-checkout', 'disable')
+        self.git(repo, 'config', '--local', '--unset-all', 'extensions.worktreeConfig')
+        self.assertTrue((repo / '.git/config.worktree').is_file())
+        self.bind()
+        self.assertTrue(self.dest.exists())
+
+    def test_sparse_residue_with_anything_else_is_rejected(self):
+        config = self.repos['zeus'] / '.git/config.worktree'
+        for text in ('[core]\n\tsparseCheckout = true\n',
+                     '[core]\n\tsparseCheckout = false\n[credential]\n\thelper = synthetic-private-value\n',
+                     '[core]\n\tsshCommand = ssh -i /synthetic-private-value\n'):
+            with self.subTest(text=text.split('\n')[-2]):
+                config.write_text(text)
+                self.assert_config_rejected()
+        config.unlink()
+
     def test_ordinary_checkout_keys_still_bind(self):
         repo = self.repos['zeus']
         self.git(repo, 'remote', 'add', 'origin', 'https://example.invalid/clean')
