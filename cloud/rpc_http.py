@@ -13,6 +13,10 @@ HOST = 'zxxxmxrhvhxpvgqebqhb.supabase.co'
 COMMON = {'p_task', 'p_worker', 'p_run_id', 'p_run_attempt'}
 CHECKPOINT = COMMON | {'p_bygge', 'p_owner_run_id', 'p_owner_attempt'}
 METHODS = {
+    'zeus_projekt_infra_ta': ({'p_run_id'}, set()),
+    'zeus_projekt_infra_kontrollera': ({'p_project', 'p_lease', 'p_run_id'}, set()),
+    'zeus_projekt_infra_resultat': ({'p_project', 'p_lease', 'p_run_id', 'p_result'}, set()),
+    'zeus_projekt_infra_nyckel': ({'p_project', 'p_lease', 'p_run_id', 'p_kind'}, set()),
     'zeus_moln_publicering_snapshot': (COMMON, set()),
     'zeus_moln_preview_bindning': ({'p_preview', 'p_task', 'p_worker', 'p_run_id'}, set()),
     'zeus_moln_deployment_hamta': (CHECKPOINT, set()),
@@ -43,9 +47,11 @@ class CloudRPC:
             raise PublicationRejected('Cloud RPC is not allowlisted')
         args = _json(arguments, 40000)
         required, optional = METHODS[name]
+        if name == 'zeus_projekt_infra_nyckel' and args.get('p_kind') not in ('github','vercel'):
+            raise PublicationRejected('Only approved infrastructure credentials are available')
         if not required <= args.keys() or not args.keys() <= required | optional:
             raise PublicationRejected('Cloud RPC arguments invalid')
-        for key in ('p_task', 'p_worker', 'p_preview', 'p_bygge'):
+        for key in ('p_task', 'p_worker', 'p_preview', 'p_bygge', 'p_project', 'p_lease'):
             if key in args and not _uuid(args[key]):
                 raise PublicationRejected('Cloud RPC identity invalid')
         for key in ('p_run_id', 'p_run_attempt', 'p_owner_run_id', 'p_owner_attempt', 'p_fence'):

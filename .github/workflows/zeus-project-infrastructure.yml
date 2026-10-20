@@ -1,0 +1,36 @@
+name: Zeus approved project infrastructure
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'cloud/provision.py'
+      - '.github/workflows/zeus-project-infrastructure.yml'
+permissions:
+  contents: read
+concurrency:
+  group: zeus-project-infrastructure
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: zeus-cloud
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      # Only reviewed infrastructure code. No checkout of products, dependency
+      # install, build, generated tests, model or deployment execution here.
+      - name: Prepare approved project infrastructure and persist blockers
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ZEUS_PRODUKTER_TOKEN: ${{ secrets.ZEUS_PRODUKTER_TOKEN }}
+        run: python -m cloud.provision

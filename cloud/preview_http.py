@@ -52,12 +52,38 @@ class _PinnedTLS(http.client.HTTPSConnection):
 
 
 def bounded_request(host, path, headers, maximum, *, method='GET', body=None):
+    return _bounded_request(host, path, headers, maximum, method=method, body=body,
+                            methods=('GET', 'POST'))
+
+
+def bounded_infrastructure_request(host, path, headers, maximum, *, method='GET', body=None):
+    """Only bootstrap README PUT and non-force product main ref PATCH are added."""
+    if method == 'PUT':
+        if (host != 'api.github.com' or not isinstance(path, str) or not re.fullmatch(
+                r'/repos/Carneteg/zeus-produkter/contents/README\.md', path)):
+            raise PublicationPending('Infrastructure HTTP operation denied')
+        return _bounded_request(host, path, headers, maximum, method=method, body=body,
+                                methods=('PUT',))
+    if method == 'PATCH':
+        try:
+            payload=_json(body,1024)
+            if (host!='api.github.com' or path!='/repos/Carneteg/zeus-produkter/git/refs/heads/main'
+                    or set(payload)!={'sha','force'} or payload['force'] is not False
+                    or not isinstance(payload['sha'],str) or not re.fullmatch('[0-9a-f]{40}',payload['sha'])):
+                raise ValueError()
+        except Exception:
+            raise PublicationPending('Infrastructure HTTP operation denied') from None
+        return _bounded_request(host,path,headers,maximum,method=method,body=body,methods=('PATCH',))
+    return bounded_request(host, path, headers, maximum, method=method, body=body)
+
+
+def _bounded_request(host, path, headers, maximum, *, method, body, methods):
     """No redirects, proxies, cookies, decompression or automatic retries."""
     connection = None
     try:
         addresses = public_addresses(host)
         connection = _PinnedTLS(host, addresses[0])
-        if method not in ('GET', 'POST') or (body is not None and (not isinstance(body, bytes) or len(body) > 64000)):
+        if method not in methods or (body is not None and (not isinstance(body, bytes) or len(body) > 64000)):
             raise ValueError()
         connection.request(method, path, body=body, headers={**headers, 'Accept-Encoding': 'identity',
                                                'Connection': 'close'})

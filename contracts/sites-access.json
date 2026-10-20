@@ -115,7 +115,8 @@
     "zeus_ide_systemkarta",
     "zeus_leveranssteg_status",
     "zeus_projekt_utforande",
-    "zeus_manuell_tid"
+    "zeus_manuell_tid",
+    "zeus_projekt_infrastruktur"
   ],
   "forbidden": [
     "zeus_secrets",

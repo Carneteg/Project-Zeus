@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_projekt_infrastruktur.row.v1.json",
+  "title": "Projektets automatiska GitHub- och Vercelförberedelse (139)",
+  "type": "object",
+  "required": [
+    "project_id",
+    "slug",
+    "repo",
+    "team_id",
+    "status",
+    "retry_at",
+    "created_at",
+    "service",
+    "code",
+    "repo_id",
+    "repo_sha",
+    "vercel_project",
+    "checked_at",
+    "hinder",
+    "http_status"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "repo": {
+      "type": "string"
+    },
+    "team_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
+    },
+    "retry_at": {
+      "type": "string"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "service": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "code": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "repo_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "repo_sha": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "vercel_project": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "checked_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "hinder": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "http_status": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    }
+  },
+  "additionalProperties": false
+}
