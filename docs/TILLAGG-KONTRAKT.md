@@ -18,6 +18,8 @@ Bas: main `502dfbe`. Beställningen och acceptansen finns i #120.
 - **R4:** insertordningen är explicit, med en idempotent efterfyllning (5.1 steg 5–6). Granskningen binds till `(commit, kravversion, kravhash)` före frysningen, och tupeln pekar på granskningen (4.4, 4.5), så beviset bakdateras aldrig.
 - **Mindre:** acceptanstabellen använder proveniensregeln.
 
+**Revision 4** svarar på Codex R5 (`7180376`): granskningen sparas med den kravversion och kravhash den faktiskt läste. Sparningen nekas om uppdraget har bundits om, och svaret märks aldrig om (4.5).
+
 ## 1. Mål och avgränsning
 
 Tobias: "jag vill kunna lägga till saker när ett projekt har startat och zeus skall anpassa sig och addera det".
@@ -124,7 +126,12 @@ Manifest, betrodd snapshot, tester, granskning och recovery binds till tupelns `
 
 - `agent_tasks.kravversion int` och `agent_tasks.kravhash text`: versionen uppdraget arbetar mot just nu. Den kan bara bindas om enligt 7.2.
 - `zeus_projektbyggen.levererad_kravbindning bigint` → `zeus_projekt_kravbindning`: tupeln för den senast godkända leveransen. "Levererad version" och "tillägg väntar" är därmed skilda fält, och den levererade adressen och produkten står kvar medan nästa version byggs.
-- `zeus_granskningar.kravversion int`, `kravhash text` och `verifierade_tillagg bigint[]`. `zeus_granskning_spara` stämplar uppdragets aktuella kravversion och kravhash när granskningen sparas, tillsammans med commit som i dag. Granskaren anger uttryckligen vilka tillägg som är uppfyllda. Den frysta tupeln pekar sedan på granskningen (4.4).
+- `zeus_granskningar.kravversion int`, `kravhash text` och `verifierade_tillagg bigint[]`. Den frysta tupeln pekar sedan på granskningen (4.4).
+  - **Granskningen binds till versionen den faktiskt läste (Codex R5).** Granskaren hämtar sitt betrodda underlag *före* modellsteget, och underlaget innehåller `uppdragets_kravversion` och `kravhash`. Dessa skickas som förväntade värden till `zeus_granskning_spara(…, p_kravversion, p_kravhash)`.
+  - När svaret sparas kräver RPC:n exakt samma uppdrag, commit, förväntade version och förväntade hash som uppdragets binding *just då*.
+  - Har uppdraget bundits om under tiden nekas sparningen med `zeus_spärr: kraven har bundits om under granskningen; granska igen`. Svaret märks aldrig om med den nyare versionen.
+  - Frysningen jämför sedan samma identitet: granskningens `(commit, kravversion, kravhash)` mot uppdragets binding.
+  - Granskaren anger uttryckligen vilka tillägg som är uppfyllda.
 
 ## 5. RPC och vyer (ägaren, `authenticated` + `is_admin()`)
 
@@ -282,6 +289,7 @@ Ett tillägg som ingår men saknas i granskningens lista förblir väntande och 
 | Budget och mandat hålls; otillräcklig budget ger synligt hinder | Självtest: ingen ändring av mandat eller budget, och `hinder` med belopp |
 | En äldre version kan inte markera den nya komplett; nekad gammal fence efter ombindning | Självtest och workertest: `zeus_projekt_klar` med N efter ombindning till N+1 nekas; `verifierad` kräver proveniens enligt 7.4 (ingår i den levererade tupelns version och finns i granskningens `verifierade_tillagg`), aldrig versionsordning |
 | Codex R3: preview släpper claimen; publicering efter avbrutet uppdrag | Självtest: fas B bokför publicering för ett avbrutet uppdrag utan att återuppliva det; fas C slutför med `claimed_by` null och leasen; gammal ägare eller fence nekas |
+| Codex R5: ett fördröjt granskningssvar för N sparas efter ombindning till N+1 | Självtest och workertest: sparningen nekas (`kraven har bundits om under granskningen`) och svaret får aldrig N+1; en ny granskning av N+1 sparas och godtas vid frysningen |
 | Codex R4: första tillägget ingår i sin egen version; granskningen före frysningen | Självtest: tillägg 1 finns i `krav_innehall` för v1; frysningen nekas utan en godkänd granskning med samma commit, kravversion och kravhash |
 | Codex R1: v1[A] → tillägg v2[A,B] → ägarsparning v3[A] → leverans v3 | Självtest: B blir `ersatt` (v3) och aldrig `verifierad`; `tillagg_vantar` räknar inte B |
 | Codex R2: klart projekt med väntande tillägg | Självtest: dispatch väljer `bygg`; en aktiv byggare; kvot och budget orörda; `url` och den levererade tupeln står kvar; `vantar_pa` skiljer kvot, budget och schema |
