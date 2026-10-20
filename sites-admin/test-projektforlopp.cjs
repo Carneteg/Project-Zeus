@@ -29,7 +29,7 @@ let lage=ctx.projektByggLage(misslyckat);
 assert(lage&&lage.etikett==='Bygget misslyckades'&&lage.pc,'saknad datorkonfiguration känns igen');
 out=ctx.forloppHtml(misslyckat);
 assert(out.includes('Bygget misslyckades')&&out.includes('ZEUS_PRODUKTER_REPO')&&out.includes('Ingen körning pågår'),'orsak och att inget pågår syns');
-assert(out.includes('Molnbygget kan inte ta över'),'molnbygget som inte är driftsatt skiljs från datorns konfiguration');
+assert(!out.includes('Molnbygget kan inte ta över'),'aktiverad byggkod visar ingen avstängd-varning');
 assert(out.includes('startas inte om')&&out.includes('nytt bygguppdrag'),'om ett nytt uppdrag skapas sägs');
 lage=ctx.projektByggLage({...misslyckat,senaste_fel:'växeln HTTP 500'});
 assert(lage&&!lage.pc&&lage.orsak.includes('växeln HTTP 500'),'annat fel visas som det är');
@@ -58,7 +58,7 @@ assert(out.includes('Byggplatsen är blockerad')&&out.includes('Lagringsutrymme'
 assert(out.includes('Senaste misslyckade byggförsöket'),'historiskt PC-fel är skilt från nuläget');
 const infra=ctx.thinData.zeus_projekt_infrastruktur.rows[0];infra.status='klar';infra.vercel_project='prj_demo';
 out=ctx.forloppHtml(misslyckat);
-assert(out.includes('Byggplatsen är förberedd')&&out.includes('inte ett färdigt bygge')&&out.includes('Molnbyggaren är ännu inte aktiverad'),'klar resurs får inte påstå färdig produkt');
+assert(out.includes('Byggplatsen är förberedd')&&out.includes('inte ett färdigt bygge')&&!out.includes('Molnbyggaren är ännu inte aktiverad'),'klar resurs får inte påstå färdig produkt');
 infra.status='vantar';infra.created_at='2020-01-01T00:00:00Z';
 assert.strictEqual(ctx.projektInfraStale(infra,Date.parse('2020-01-01T01:59:00Z')),false,'ingen falsk varning före två timmar');
 assert.strictEqual(ctx.projektInfraStale(infra,Date.parse('2020-01-01T02:01:00Z')),true,'klockan ensam kan göra samma oförändrade rad för gammal');
@@ -66,6 +66,24 @@ assert(ctx.forloppHtml(misslyckat).includes('Automatiken verkar ha stannat'),'ut
 infra.status='blockerad';infra.hinder='<img onerror=1>';
 assert(!ctx.forloppHtml(misslyckat).includes('<img onerror'),'hindertext escapas');
 console.log('PASS automatic infrastructure shows quota, stalled execution, current state and historical failure without claiming delivery');
+
+// Båda kodlägena provas i separata scope. Aktivering är aldrig ett leveranskvitto.
+for(const aktiv of [false,true]){
+ const c={esc:ctx.esc,thinData:{zeus_projekt_infrastruktur:{rows:[{project_id:'p1',slug:'poddar',status:'klar',repo:'Carneteg/zeus-produkter'}]}}};
+ vm.createContext(c);
+ const flagga=/const MOLNBYGGE_DRIFTSATT=(true|false);/g;
+ assert.strictEqual([...source.matchAll(flagga)].length,1,'exakt en kodflagga');
+ vm.runInContext(source.replace(flagga,'const MOLNBYGGE_DRIFTSATT='+aktiv+';'),c);
+ assert.strictEqual(Boolean(c.projektByggLage(misslyckat).moln),!aktiv,'varningen följer kodläget');
+ const infraHtml=c.projektInfraHtml('p1');
+ assert.strictEqual(infraHtml.includes('Molnbyggaren är ännu inte aktiverad'),!aktiv,'byggplatsens varning följer kodläget');
+ assert(infraHtml.includes('inte ett färdigt bygge'),'aktivering får inte påstå leverans');
+ const vy=c.forloppHtml(misslyckat);
+ assert(vy.includes('Senaste misslyckade byggförsöket')&&vy.includes('Ingen publicerad adress ännu'),'historik och saknad leverans finns kvar i båda lägena');
+ assert(!vy.includes('Bygget är klart.'),'flaggan gör inte ett misslyckat bygge klart');
+}
+console.log('PASS both build flag modes preserve failure history and require separate delivery evidence');
+
 // 140: ägarens produktkrav. Beställda krav, acceptans och obeslutade förslag hålls isär, och ett läsfel är okänt.
 {
  const s0=html.indexOf('function schemaCheck(s,v)'),s1=html.indexOf('function keyMessage(',s0);
