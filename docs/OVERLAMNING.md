@@ -904,3 +904,8 @@ På main4fa2d149 reproducerades worktree-konfiguration, URLomskrivningar och ytt
 ### 2026-10-20 — Codex slutgodkänner #114
 
 Exakt683b08e6265378fb2ef8b38b53a84e1f2ff93f90 granskad utan blockerare. Båda Codexfynd rättade: riktig checkout godtas endast med ofarlig false-sparse-rest och diagnostik returnerar fasta etiketter. Egen33/33 Gitprov gröna; minnesmutationer av allowlist/branchremote/residue gav10/1/3fel och diagnostikläckan fångades. Fyra aktuella CI+checkoutpreflight gröna. Tidigare okänt enstaka lokalt tests/-fel utan rålogg är öppet dokumenterat, inte påstått rotorsaksfixat. Denna commit ändrar bara reviewloggen; ny slut-CI före merge. Integration med main och slutreview103 återstår; ingen aktivering eller driftleverans.
+
+
+### 2026-10-20 — Codex: verifierat städrace rättat före säkerhetsintegration
+
+#115 granskad på4d1bc0e: endast testets Git-hjälpare får gc.auto=0 och maintenance.auto=false, samma som produktionsvalidatorn. Eget riktat test på Git2.51 grönt. Exakt CI-fel118658312194 var Directory not empty:objects under cleanup. Det likställs inte med det tidigare okända lokala tests/-felet utan rålogg. Första mergeförsöket nekades av automatisk granskning medan ett extra CI-jobb återstod; efter återläsning av samtliga gröna jobb mergades115som8902c6c. Ingen bypass. #114 införlivar denna mainversion med oförändrade granskade säkerhetsblobbar683b08e. Ny full CI före merge. Inga aktiveringar eller produktionsskrivningar.

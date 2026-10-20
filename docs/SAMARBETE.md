@@ -177,3 +177,8 @@ Zeus är koordinatorn; detta är kärnans generella test/publiceringskontrakt, i
 ### 2026-10-20, Codex — obemannad regression och härdning före agentstart
 
 Kontrollerade main4fa2d149, öppna PR och fyra gröna obligatoriska CI. Befintliga nio agentbasprov gröna men nya syntetiska prov reproducerade worktree-/URLomskrivnings-/extra-remote-gap. Minsta rättning ger 27/27 fokuserade lokala Gitprov (18 agentbas, nio nya metoder); separat Codex-läsgranskare faktiskt startad, Claude-review och full PR-CI återstår. Beständig kö/handoff i GIT-KONFIG-GRIND-20261020.md. Ingen aktivering, produktionsSQL, provisionering, UI eller workflowändring; #101 lämnas till interaktiv ägare. Inga Zeus-modellanrop; utvecklingsplattformskostnad okänd. Tjänsten registrerade senaste pass08:41:27Z; detta är konkret senare kodleverans, inte löfte om oavbruten drift.
+
+
+### 2026-10-20 — Codex: verifierat städrace rättat före säkerhetsintegration
+
+#115 granskad på4d1bc0e: endast testets Git-hjälpare får gc.auto=0 och maintenance.auto=false, samma som produktionsvalidatorn. Eget riktat test på Git2.51 grönt. Exakt CI-fel118658312194 var Directory not empty:objects under cleanup. Det likställs inte med det tidigare okända lokala tests/-felet utan rålogg. Första mergeförsöket nekades av automatisk granskning medan ett extra CI-jobb återstod; efter återläsning av samtliga gröna jobb mergades115som8902c6c. Ingen bypass. #114 införlivar denna mainversion med oförändrade granskade säkerhetsblobbar683b08e. Ny full CI före merge. Inga aktiveringar eller produktionsskrivningar.
