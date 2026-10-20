@@ -154,7 +154,9 @@ def publish_fixture(artifact, results, out, run_id, attempt):
         assert host == URL[8:] and 'Authorization' not in headers
         return 200, b'<html>Synthetic preview</html>'
     preview = preview_stage(worker_id=WORKER, run_id=run_id, rpc=preview_rpc,
-        load_binding=lambda *_: pin, vercel_token='synthetic-not-a-key', get=get)
+        load_binding=lambda *_: {'preview_id': PREVIEW, 'task_id': TASK,
+            'commit_sha': trusted['commit_sha'], 'url': URL, 'forsok': 1, 'pin': pin},
+        vercel_token='synthetic-not-a-key', get=get)
     assert preview[0]['status'] == 'verifierad'
     report = {'proof': 'synthetic', 'live_delivery': False, 'commit': trusted['commit_sha'],
               'publication': receipt, 'preview': preview, 'pushes': state['pushes'],

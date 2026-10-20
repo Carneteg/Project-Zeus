@@ -45,8 +45,7 @@ def _port(call, *args):
         raise PublicationPending('Control-plane response unavailable') from None
 
 
-def publish_stage(*, repo, artifact, results, run_id, run_attempt, worker_id,
-                  load_snapshot, rpc, make_remote):
+def publication_inputs(*, artifact, results, run_id, run_attempt, worker_id, load_snapshot):
     """One workflow's package -> tests -> fresh DB snapshot -> publisher.
 
     run/attempt are immutable workflow inputs, not values taken from artifacts.
@@ -90,6 +89,13 @@ def publish_stage(*, repo, artifact, results, run_id, run_attempt, worker_id,
                 raise ValueError()
     except Exception:
         raise PublicationRejected('Required quality review is missing or red') from None
+    return manifest, result, trusted
+
+
+def publish_stage(*, repo, artifact, results, run_id, run_attempt, worker_id,
+                  load_snapshot, rpc, make_remote):
+    manifest, result, trusted = publication_inputs(artifact=artifact, results=results,
+        run_id=run_id, run_attempt=run_attempt, worker_id=worker_id, load_snapshot=load_snapshot)
     remote = _port(make_remote, _json(trusted, 16000))
     receipt = publish(repo, Path(artifact) / 'bygge.bundle', manifest, result, trusted,
                       worker_id=worker_id, rpc=rpc, remote=remote)
@@ -99,15 +105,21 @@ def publish_stage(*, repo, artifact, results, run_id, run_attempt, worker_id,
 def preview_stage(*, worker_id, run_id, rpc, load_binding, vercel_token, get=bounded_get):
     """Lease -> immutable DB pin -> authenticated metadata -> product HTTP.
 
-    load_binding(task, worker, verifier_run) must check the current preview
+    load_binding(preview, task, worker, verifier_run) must check the current preview
     lease and read its frozen deployment pin, never mutable target settings.
     verify_ready alone submits evidence; this function never marks completed.
     """
     observers = {}
 
-    def resolve(task_id):
-        pin = _json(_port(load_binding, task_id, worker_id, run_id), 4096)
-        if set(pin) != PIN_FIELDS or pin['task_id'] != task_id:
+    def resolve(row):
+        binding = _json(_port(load_binding, row['preview_id'], row['task_id'], worker_id, run_id), 8192)
+        if any(type(binding.get(key)) is not type(row[key]) or binding[key] != row[key]
+               for key in ('preview_id', 'task_id', 'commit_sha', 'url', 'forsok')):
+            raise PublicationRejected('Preview lease binding mismatch')
+        pin = binding.get('pin')
+        if (not isinstance(pin, dict) or set(pin) != PIN_FIELDS
+                or pin['task_id'] != row['task_id'] or pin['commit'] != row['commit_sha']
+                or pin['url'] != row['url']):
             raise PublicationRejected('Preview binding identity mismatch')
         if pin['url'] in observers:
             raise PublicationRejected('Preview binding collision')
@@ -115,5 +127,5 @@ def preview_stage(*, worker_id, run_id, rpc, load_binding, vercel_token, get=bou
                                               bindings={pin['url']: pin['deployment_id']}, get=get)
         return {'project_id': pin['project_id'], 'allowed_hosts': pin['allowed_hosts']}
 
-    return verify_ready(worker_id=worker_id, run_id=run_id, rpc=rpc, resolve=resolve,
+    return verify_ready(worker_id=worker_id, run_id=run_id, rpc=rpc, resolve_lease=resolve,
                         observe=lambda url: observers[url](url))

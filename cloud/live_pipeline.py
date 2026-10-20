@@ -1,0 +1,109 @@
+"""Trusted live composition; never imports or executes generated build files.
+
+Run only from reviewed main in a credential-separated publisher/verifier job.
+The existing build flag is deliberately NOT changed by this module.
+"""
+import argparse
+import json
+import os
+
+from cloud.pipeline import publication_inputs, preview_stage
+from cloud.publication_pipeline import publish_and_register
+from cloud.recover_preview import recover_one
+from cloud.rpc_http import CloudRPC
+from cloud.trusted_ports import TrustedPorts
+from cloud.publish_validate import PublicationRejected
+from cloud.publish_flow import PublicationPending, DatabaseDenied
+
+
+def publish_live(*, repos, artifact, results, source_run, source_attempt,
+                 worker_id, owner_run, owner_attempt, rpc, git_tokens, vercel_token,
+                 publish_operation=publish_and_register):
+    ports = TrustedPorts(rpc)
+    manifest, test_result, trusted = publication_inputs(artifact=artifact, results=results,
+        run_id=source_run, run_attempt=source_attempt, worker_id=worker_id, load_snapshot=ports.snapshot)
+    # Both the repository choice and immutable build ID come from the DB read.
+    typ = trusted['typ']
+    if typ not in repos or not repos[typ] or not git_tokens.get(typ):
+        raise PublicationPending('Trusted repository access is not configured')
+    identity = {key: trusted[key] for key in ('build_id', 'task_id', 'run_id', 'run_attempt')}
+    return publish_operation(repo=repos[typ], bundle=os.path.join(artifact, 'bygge.bundle'),
+        manifest=manifest, test_result=test_result, trusted=trusted, identity=identity,
+        worker_id=worker_id, owner_run_id=owner_run, owner_attempt=owner_attempt,
+        rpc=rpc, git_token=git_tokens[typ], vercel_token=vercel_token)
+
+
+def verify_live(*, worker_id, run_id, rpc, vercel_token):
+    ports = TrustedPorts(rpc)
+    return preview_stage(worker_id=worker_id, run_id=run_id, rpc=rpc,
+                         load_binding=ports.binding, vercel_token=vercel_token)
+
+
+def _required(env, name):
+    value = env.get(name, '').strip()
+    if not value:
+        raise PublicationRejected('Missing trusted setting: ' + name)
+    return value
+
+
+def workflow_identity(env):
+    if (env.get('GITHUB_REPOSITORY') != 'Carneteg/Project-Zeus'
+            or env.get('GITHUB_REF') != 'refs/heads/main'):
+        raise PublicationRejected('Live pipeline requires Zeus main workflow')
+    try:
+        raw_run, raw_attempt = _required(env, 'GITHUB_RUN_ID'), _required(env, 'GITHUB_RUN_ATTEMPT')
+        if not raw_run.isdigit() or not raw_attempt.isdigit():
+            raise ValueError()
+        run, attempt = int(raw_run), int(raw_attempt)
+        if run <= 0 or not 1 <= attempt <= 100:
+            raise ValueError()
+        return run, attempt
+    except ValueError:
+        raise PublicationRejected('Trusted workflow identity invalid') from None
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser()
+    parser.add_argument('operation', choices=('publish', 'recover', 'verify'))
+    parser.add_argument('--artifact')
+    parser.add_argument('--results')
+    parser.add_argument('--zeus-repo')
+    parser.add_argument('--products-repo')
+    args = parser.parse_args(argv)
+    try:
+        run, attempt = workflow_identity(os.environ)
+        # Explicitly provisioned workflow setting, never taken from the package.
+        worker = _required(os.environ, 'ZEUS_WORKER_ID')
+        rpc = CloudRPC(api_key=_required(os.environ, 'SUPABASE_SERVICE_ROLE_KEY'))
+        vercel = _required(os.environ, 'VERCEL_TOKEN')
+        if args.operation == 'publish':
+            from cloud_runtime import SPLIT_BUILD_READY
+            if not SPLIT_BUILD_READY:
+                raise PublicationRejected('Separated build activation is not approved in code')
+            if not args.artifact or not args.results or not args.zeus_repo:
+                raise PublicationRejected('Publication paths missing')
+            result = publish_live(repos={'zeus': args.zeus_repo, 'projekt': args.products_repo},
+                artifact=args.artifact, results=args.results, source_run=run, source_attempt=attempt,
+                worker_id=worker, owner_run=run, owner_attempt=attempt, rpc=rpc,
+                git_tokens={'zeus': os.environ.get('ZEUS_PUBLISH_GIT_TOKEN'),
+                            'projekt': os.environ.get('ZEUS_PRODUKTER_TOKEN')}, vercel_token=vercel)
+        elif args.operation == 'recover':
+            result = recover_one(worker_id=worker, owner_run_id=run, owner_attempt=attempt,
+                                 rpc=rpc, vercel_token=vercel)
+        else:
+            result = {'stage': 'preview_checked', 'results': verify_live(worker_id=worker,
+                      run_id=run, rpc=rpc, vercel_token=vercel)}
+        print(json.dumps(result, ensure_ascii=True))
+        return 0
+    except (PublicationPending, DatabaseDenied, PublicationRejected) as error:
+        # No arbitrary exception text: provider responses can contain secrets.
+        state = 'pending' if isinstance(error, PublicationPending) else 'blocked'
+        print(json.dumps({'stage': state, 'reason': 'Trusted pipeline gate or configuration unavailable'}))
+        return 75 if state == 'pending' else 1
+    except Exception:
+        print(json.dumps({'stage': 'pending', 'reason': 'Trusted pipeline outcome unavailable'}))
+        return 75
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

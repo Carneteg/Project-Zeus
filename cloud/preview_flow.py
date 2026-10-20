@@ -41,7 +41,7 @@ def _allowed_url(url, hosts):
         return False
 
 
-def verify_ready(*, worker_id, run_id, rpc, resolve, observe, limit=1):
+def verify_ready(*, worker_id, run_id, rpc, observe, resolve=None, resolve_lease=None, limit=1):
     """Take bounded DB leases, observe independently, submit evidence to the DB.
 
     Retries/terminal task state are owned by migration 135, not this client.
@@ -52,6 +52,8 @@ def verify_ready(*, worker_id, run_id, rpc, resolve, observe, limit=1):
         raise PublicationRejected('Invalid verifier identity')
     if type(limit) is not int or limit != 1:
         raise PublicationRejected('Invalid lease limit')
+    if (resolve is None) == (resolve_lease is None) or not callable(resolve_lease or resolve):
+        raise PublicationRejected('Exactly one trusted preview resolver is required')
 
     def call(name, args):
         try:
@@ -85,7 +87,11 @@ def verify_ready(*, worker_id, run_id, rpc, resolve, observe, limit=1):
         evidence = None
         reason = 'Preview observation unavailable or not bound to project and commit'
         try:
-            project = _json(resolve(row['task_id']), 4096)
+            # A detached lease includes preview_id, needed by the 137 read port.
+            # Keep the older task-only resolver for already reviewed callers.
+            resolved = (resolve_lease(_json(row, 4096)) if resolve_lease is not None
+                        else resolve(row['task_id']))
+            project = _json(resolved, 4096)
         except Exception:
             raise PublicationPending('Trusted preview configuration unavailable') from None
         project_id = project.get('project_id')
@@ -121,3 +127,4 @@ def verify_ready(*, worker_id, run_id, rpc, resolve, observe, limit=1):
             raise PublicationPending('Contradictory preview result')
         results.append({'preview_id': row['preview_id'], 'status': response['status']})
     return results
+

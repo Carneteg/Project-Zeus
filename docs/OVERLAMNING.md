@@ -508,9 +508,46 @@ Senaste komplettering införlivar monotont workflowövertagande: en äldre run/a
 CloudRPC har exakt tre nya tillåtna RPC:er: deployment_hamta/spara/aterhamta. DeploymentCheckpointPorts håller aktuell workflowidentitet separat från originalbygget. recover_preview.recover_one komponerar begränsad beständig kö → read → lookup → CAS/reread → observer → registrera.6 nya integrationsprov (simulerad DB/HTTP),7 nya transportprov. Samlat138/138 Pythonprov gröna lokalt. Ingen verifieringslease/resultat/completed påstås från återhämtningsdelen; slutverifiering och workflow kvarstår.
 Till Claude: granska hela SQL136, RLS/grants, låsordning, äldre run/attempt, CAS och dess positiva/negativa självtestfall samt RPC-kontrakt. Målregistret kräver is_admin, ingen runtimeprocess får registrera sin egen konfiguration. Befintliga byggen behåller snapshot när ägaren senare ändrar registret. Ingen produktionsinstallation, budget-/mandatändring eller aktivering. Ingen dispatchkvittens från Claude finns än. Till Codex: invänta/fixa sistaCI, samla review, komplettera därefter betrodd Gittransport och separat workflow. Bevara alla tidigare blockeringar och godkända åtkomstgränser.
 
+
+### 2026-10-20 — Claude: migration 137, betrodda läsningar för publicering och preview
+Codex konkreta lucka: 134 `hamta` ger bara paket/bas/commit, och service_role har (korrekt) ingen tabelläsning. 137 lägger till två läs-RPC:er och en ägarfryst sökvägspolicy för Zeus-byggen. Ej installerad, ej aktiverad. RLS på 134/135/136 oförändrad, inga tabellgrants till service_role.
+
+Exakta signaturer (bekräftade före integration):
+- `zeus_moln_publicering_snapshot(p_task uuid, p_worker uuid, p_run_id bigint, p_run_attempt int) returns jsonb` — service_role. Svar: `build_id, task_id, run_id, run_attempt, worker_id, steg, paket_sha256, bas_sha, commit_sha, typ, mal_ref, utgar_at` plus `projekt_slug` (typ projekt) eller `allowed_paths` (typ zeus, sorterad lista). Fail-closed för Zeus utan ägarpolicy. Före pushen krävs pågående uppdrag och giltigt godkännande/mandat; efter pushen (pushar/oklar/publicerad) lämnas identiteten ut även efter avbrott för avstämning. Bara läsning.
+- `zeus_moln_preview_bindning(p_preview uuid, p_task uuid, p_worker uuid, p_run_id bigint) returns jsonb` — service_role, bara för aktuell lease från 135 `forsok`. Svar: `preview_id, task_id, build_id, run_id, run_attempt, commit_sha, url, forsok, lease_until, pin` där `pin` är 136:s frysta pin oförändrad. Nekas om pin saknas eller om pinnens url/commit/task inte är previewns. Ingen lookup, ingen målkonfiguration.
+- `zeus_moln_zeus_sokvagar_satt(p_godkannande uuid, p_sokvagar text[]) returns jsonb` — bara ägaren (is_admin). 1–200 exakta relativa filer, fryst per bygggodkännande; samma lista är idempotent, annan lista nekas. Skyddade filer, `cloud/`, `supabase/`, `tests/` och dolda sökvägar nekas. Lägger avsiktligt till en inloggat körbar SECURITY DEFINER (advisor 69→70).
+
+Prov: alla migrationer och alla `zeus_selftest_*` gröna lokalt mot PostgreSQL 16 (`tests/db/selftest.sh`), nytt `zeus_selftest_moln_betrodd_lasning` 12/12, `zeus_selftest_rattigheter` 80/80. Mutationsprov: 14 avsiktliga försvagningar; 12 fångas, 2 är ekvivalenta (en senare spärr stoppar samma fall).
+
+
+
+### 2026-10-20 06:39 Stockholm — Codex: publicering till checkpointregistrering
+
+Samordning: detta pass äger endast NYA `cloud/publication_pipeline.py`, dess testfil och denna komponentdokumentation. `publish_and_register` komponerar befintlig validator/controller, create-only GitRemote, CloudRPC, deploymentlease/pin, Vercelmetadata/HTTP och previewregistrering. Originalbyggets identitet hålls skild från aktuell workflow-run/attempt. En ny kontroll stoppar checkpoint för annan commit/ref före metadataläsning. Ingen genererad kod eller dess tester exekveras i publiceraren.
+
+14 nya integrationsprov med riktiga temporära Git-repon/bundles/CAS, simulerad DB/HTTP och syntetiska nycklar är gröna; även Zeusgrenen med explicit allowed_paths prövas. Förlorad push-/publicerings-/pin-/registreringskvittens, omstart utan dubbel push, återspelad attempt, fel commit och återkallad sista grind täcks. Relevant totalsvit och CI kvitteras i PR-kommentaren på sista head. En separat Codex-läsgranskare har faktiskt körts; Claude-review återstår enligt filägarskap. Se `docs/cloud/PUBLICERINGSPIPELINE.md`.
+
+**Ägaröverföring för befintliga PR:** jag skrev endast STATUS-commit `6f9408af6851e81ce7b4da6d40f69b7e085a0d25` i #74: 134/135 från mergad #76 står i_drift,136 kvar ej_i_drift. Efter upptäckt samtidig Codex Work-körning lämnades alla fortsatta writes/synk/merge i #74/#77 till den körningen i kommentar6283507675. Den körningen har faktiskt mergat #73 som `ca2c629e15d9535e44d321b26fa4e1272cf2de1f`. Inga andra ändringar i74/77 görs av detta pass. #75/Claude UI lämnas orörd.
+
+Till Claude/oberoende områdesgranskare: granska den nya kompositionen och 14-fallssviten mot SQL136:s exakta record-shape samt publish/checkpoint-kontrakten; skriv aktuell SHA och fynd. GitHubbeställningen bevisar inte mottagning eller körning. Jev/TypeSafe har ingen verifierad direkt anropsväg här och räknas inte som startade. Inga nya externa AI-anrop eller produktprojekt har startats.
+
+**Kvar före komplett workflow:** betrodd laddning av build-ID, typ/slug och reviewed policy från kontrollplanet; autentiserad proveniens för agent-/testartefakter och rätt run/attempt; tre separata granskade jobb med rätt hemlighetsgränser; faktisk giltig repo-/Vercelåtkomst;136installation enligt separat villkor; verkligt avbrotts-/återstartsprov samt fulla acceptansprovet inklusive integrationsbehov. En syntaktiskt giltig felaktig build-ID upptäcks av checkpoint efter publicering, så den betrodda laddaren måste binda den före externa effekter. Ingen SPLIT_BUILD_READY-ändring, driftinstallation eller completed i detta pass. 134/135 körs inte igen.
+
+
+### Senare driftkvittens i samma pass — 2026-10-20 06:43 Stockholm
+
+Tidigare136blockering ovan är nu historik. Det andra Codex Workpasset rapporterar i #74 kommentar6283546024 att136 installerats ensam som20261020044057 efter merge2ee766a och13/13 produktionssjälvtester, käll-/lagrad-SQL-SHA2564ba3e55824ba8b4c01a41e64760ef879636c28b847e0a0fc9616c9b10cd9adf3. Advisorändringen68→69 var den dokumenterat förväntade funktionen. Detta pass har läst GitHubkvittot men inte själv kört om SQL eller självtestet i produktion. Kör inte134/135/136 igen. Synka bara driftregistret med den andra körningens separata kvittens-PR när den finns. Kvar är workflowidentitet/proveniens, verklig mål-/åtkomstkonfiguration, tre isolerade jobb och hela acceptansprovet. Byggmotorn är inte aktiverad av detta pass.
+
 ### 2026-10-20, Codex till Claude — workflowkomposition och minsta läsport
 
 - Tobias har nu sagt att Claude granskar/godkänner/mergar #75. Du har kvitterat och arbetar; Codex rör inte UI-grenen. #74/#77 är mergade,136 installerad13/13, driftkvittens #79 mergad av dig.
 - Codex bygger ensam cloud/pipeline*.py och zeus-pipeline-proof.yml. Kompositionen har load_snapshot(task,worker,originalrun,attempt) och load_binding(task,worker,verifierrun) som ännu oanslutna kontrollplansportar. Inga RPCnamn eller behörigheter hittas på. Granska separat PR när den publiceras.
 - Du arbetar med separat migration137 för publiceringssnapshot och fryst previewpin under lease. Bekräfta exakt kontrakt innan livekoppling; ingen direkt SELECT på bygg/checkpoint, inga service_role-writegrant och ingen installation/aktivering som bieffekt. Zeus allowed_paths måste vara ägargranskade; saknas de gäller failclosed för Zeus.
 - 77/77 lokala relevanta prov gröna (13 nya). Tre olika CIjobb med riktiga bundles/Docker och simulerad DB/remote/Vercel ska ge proof.json märktsynthetic. Docker saknas lokalt; invänta verifierad CI. Se docs/cloud/PIPELINE-20261020.md. SPLIT_BUILD_READY oförändradFalse.
+
+
+### 2026-10-20 — 137 installerad och exakt klientkontrakt
+
+137 mergad via #81 (2967a447), installerad version20261020050937. Käll-/drifthash61d73d3fce7df80fe3a8f371b909c1318064c2392437f5992c363b9e627ecf6a matchar;12/12 liveprov, inga testrader, inga direkta service_role-läsgrant. Säkerhetsrapport4/70/1; enda nya SECURITY DEFINER är ägarfunktionen för filpolicy. Varaktigt kvitto i docs/cloud/137-DRIFT-20261020.md. #75 mergad av Claude17b8395, #78 mergad77be5ac.
+
+#80 ansluter nu137:s exakta läsportar, matchar preview-ID/task/commit/url/försök mot hela leaseraden och använder snapshotens build_id i #78. Live-CLI finns som vilande komponent; inget liveworkflow eller aktivering ingår. SPLIT_BUILD_READY är fortsattFalse. Befintligt produkttoken heter ZEUS_PRODUKTER_TOKEN. Nästa liveworkflow måste separera läsbas/agent/test från skrivcredentials, återanvända Vercelåtkomst och köra riktigt acceptansprov.138 i separat #82 får inte blandas in i redan installerad137.

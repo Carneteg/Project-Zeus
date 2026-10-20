@@ -151,6 +151,28 @@ class PipelineTests(unittest.TestCase):
 
 
 class PreviewPipelineTests(unittest.TestCase):
+    def test_mismatched_137_wrapper_never_observes_or_submits_evidence(self):
+        row = {'preview_id': PREVIEW, 'task_id': TASK, 'commit_sha': COMMIT,
+               'forsok': 1, 'url': URL}
+        pin = {'task_id': TASK, 'commit': COMMIT, 'ref': 'zeus/p-demo-123',
+               'team_id': 'team_demo', 'project_id': 'prj_demo', 'deployment_id': 'dpl_demo',
+               'url': URL, 'allowed_hosts': [URL[8:]]}
+        for field, value in [('preview_id', TASK), ('task_id', PREVIEW),
+                             ('commit_sha', 'f'*40), ('url', 'https://other.vercel.app'),
+                             ('forsok', 2), ('forsok', True), ('pin', {})]:
+            calls = []
+            def rpc(name, args):
+                calls.append(name)
+                return [row]
+            def get(*args):
+                self.fail('Invalid binding must never reach the network')
+            def binding(*args):
+                return {**row, 'pin': pin, field: value}
+            with self.subTest(field=field, value=value), self.assertRaises(PublicationPending):
+                preview_stage(worker_id=WORKER, run_id=901, rpc=rpc,
+                    load_binding=binding, vercel_token='synthetic-only', get=get)
+            self.assertEqual(calls, ['zeus_moln_preview_forsok'])
+
     def test_pin_from_lease_checked_port_drives_independent_observation(self):
         net = deployments.DeploymentTests()
         net.setUp()
@@ -158,9 +180,10 @@ class PreviewPipelineTests(unittest.TestCase):
                'team_id': 'team_demo', 'project_id': 'prj_demo', 'deployment_id': 'dpl_demo',
                'url': URL, 'allowed_hosts': [URL[8:]]}
         calls = []
-        def binding(task, worker, run):
-            self.assertEqual((task, worker, run), (TASK, WORKER, 901))
-            return pin
+        def binding(preview, task, worker, run):
+            self.assertEqual((preview, task, worker, run), (PREVIEW, TASK, WORKER, 901))
+            return {'preview_id': PREVIEW, 'task_id': TASK, 'commit_sha': COMMIT,
+                    'url': URL, 'forsok': 1, 'pin': pin}
         def rpc(name, args):
             calls.append((name, args))
             if name.endswith('_forsok'):
