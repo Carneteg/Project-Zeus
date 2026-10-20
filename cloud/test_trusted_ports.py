@@ -85,7 +85,9 @@ class LiveBridgeTests(unittest.TestCase):
     def test_all_live_cli_operations_stop_before_credentials_when_flag_is_off(self):
         env = {'GITHUB_REPOSITORY': 'Carneteg/Project-Zeus',
                'GITHUB_REF': 'refs/heads/main', 'GITHUB_RUN_ID': '123',
-               'GITHUB_RUN_ATTEMPT': '1'}
+               'GITHUB_RUN_ATTEMPT': '1', 'ZEUS_WORKER_ID': WORKER,
+               'SUPABASE_SERVICE_ROLE_KEY': 'synthetic-dummy-key',
+               'VERCEL_TOKEN': 'synthetic-dummy-token'}
         with patch.dict(os.environ, env, clear=True), patch.dict(sys.modules,
                 {'cloud_runtime': SimpleNamespace(SPLIT_BUILD_READY=False)}), \
                 patch('cloud.live_pipeline.CloudRPC') as rpc, \
