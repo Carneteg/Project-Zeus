@@ -55,6 +55,20 @@ class CheckpointRPCTests(unittest.TestCase):
         self.assertTrue(self.calls[0][1].endswith('_aterhamta'))
         self.assertEqual(self.calls[0][3]['p_antal'], 1)
 
+    def test_checkpoint_lock_race_stays_pending_through_orchestration(self):
+        from cloud.deployment_checkpoint import register_checkpointed
+        self.status = 400
+        self.response = {'code': '55P03', 'message': 'zeus_vänta: synthetic-private-value'}
+        f = self.fixture
+        with self.assertRaises(PublicationPending) as error:
+            register_checkpointed(identity=f.identity, worker_id=f.identity['task_id'],
+                read=self.ports.read, save=self.ports.save,
+                lookup=lambda *_: self.fail('lookup after lock denial'),
+                observer=lambda *_: self.fail('observe after lock denial'),
+                rpc=lambda *_: self.fail('register after lock denial'))
+        self.assertNotIn('synthetic-private-value', str(error.exception))
+        self.assertEqual(len(self.calls), 1)
+
     def test_invalid_current_identity_stops_before_http(self):
         for run, attempt in [(True, 1), (0, 1), (1, True), (1, 101)]:
             with self.assertRaises(PublicationRejected):

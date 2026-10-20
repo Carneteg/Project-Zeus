@@ -83,6 +83,14 @@ class RPCTests(unittest.TestCase):
                 self.client()('zeus_moln_bygge_hamta', COMMON)
             self.assertEqual(len(self.calls), 1)
 
+    def test_lock_conflict_is_pending_not_terminal_denial(self):
+        self.status = 400
+        self.response = json.dumps({'code': '55P03', 'message': 'zeus_vänta: synthetic-private-value'}).encode()
+        with self.assertRaises(PublicationPending) as error:
+            self.client()('zeus_moln_bygge_hamta', COMMON)
+        self.assertNotIn('synthetic-private-value', str(error.exception))
+        self.assertEqual(len(self.calls), 1)
+
     def test_redirect_timeout_or_server_error_is_pending_and_not_retried(self):
         for status in [302, 429, 500]:
             self.calls.clear()

@@ -119,7 +119,7 @@ begin
     end if;
     if (c.lease_worker,c.owner_run_id,c.owner_attempt) is distinct from (p_worker,p_owner_run_id,p_owner_attempt)
        and c.lease_until > clock_timestamp() then
-      raise exception 'zeus_spärr: en annan körning håller deploymentlåset';
+      raise exception 'zeus_vänta: en annan körning håller deploymentlåset' using errcode='55P03';
     end if;
     perform set_config('zeus.deployment_fn','1',true);
     update zeus_moln_deployment_checkpoint
@@ -196,7 +196,7 @@ begin
              where g.id=t.bygg_godkannande_id and g.status='giltig'))
       and not exists(select 1 from zeus_moln_preview v where v.lage_id=l.id)
       and (c.lease_until is null or c.lease_until<=clock_timestamp())
-    order by l.skapad_at,l.id limit p_antal
+    order by c.lease_until nulls first,l.skapad_at,l.id limit p_antal
   ) v;
   return result;
 end $$;
@@ -301,7 +301,7 @@ begin
       'allowed_hosts',jsonb_build_array('second136.vercel.app'));
     if saved is distinct from pin1 or zeus_moln_deployment_spara(build1,task1,worker,701,1,801,1,1,pin2) is distinct from pin1 then msgs[4]:='CAS ersatte sparad pin'; end if;
     begin perform zeus_moln_deployment_hamta(build1,task1,worker,701,1,802,1);
-      msgs[5]:='parallell process med samma worker tog låset'; exception when raise_exception then null; end;
+      msgs[5]:='parallell process med samma worker tog låset'; exception when lock_not_available then null; end;
     perform set_config('zeus.deployment_fn','1',true);
     update zeus_moln_deployment_checkpoint set lease_until=clock_timestamp()-interval '1 second' where lage_id=build1;
     perform set_config('zeus.deployment_fn','',true);
@@ -336,6 +336,18 @@ begin
       msgs[10]:='okänt fält godtogs'; exception when raise_exception then null; end;
     reply:=zeus_moln_deployment_aterhamta(worker,20);
     if not reply @> jsonb_build_array(jsonb_build_object('build_id',build2)) or reply @> jsonb_build_array(jsonb_build_object('build_id',build1)) then msgs[11]:='kön tog aktiv lease eller tappade oregistrerat bygge'; end if;
+    -- Expired poison candidate must not starve a never-attempted build.
+    perform set_config('zeus.deployment_fn','1',true);
+    update zeus_moln_deployment_checkpoint set lease_until=clock_timestamp()-interval '2 seconds' where lage_id=build1;
+    perform set_config('zeus.deployment_fn','',true);
+    reply:=zeus_moln_deployment_aterhamta(worker,1);
+    if reply->0->>'build_id' is distinct from build2::text then msgs[11]:='försökt bygge svälter oförsökt bygge'; end if;
+    perform zeus_moln_deployment_hamta(build2,task2,worker,702,1,803,1);
+    perform set_config('zeus.deployment_fn','1',true);
+    update zeus_moln_deployment_checkpoint set lease_until=clock_timestamp()-interval '1 second' where lage_id=build2;
+    perform set_config('zeus.deployment_fn','',true);
+    reply:=zeus_moln_deployment_aterhamta(worker,1);
+    if reply->0->>'build_id' is distinct from build1::text then msgs[11]:='kön roterar inte mellan utgångna försök'; end if;
     perform zeus_moln_preview_registrera(task2,worker,702,1,'https://queue136.vercel.app');
     if zeus_moln_deployment_aterhamta(worker,20) @> jsonb_build_array(jsonb_build_object('build_id',build2)) then msgs[11]:='registrerad preview kvar i kön'; end if;
     begin perform zeus_moln_deployment_hamta(build1,task1,other_worker,701,1,802,1);
