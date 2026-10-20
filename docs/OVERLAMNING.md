@@ -601,6 +601,34 @@ De låsta 118-kriterierna och granskning.py lämnas orörda. Produktionsskrivnin
   4. Advisors enligt driftregeln.
   - De verkliga poddkraven skrivs med ägarens giltiga session via RPC:n: aldrig med påhittade claims, och aldrig genom ändrade låsta kriterier. Ett ägarformulär och ett RPC-kontrakt i Kommandobryggan kommer i en separat UI-PR när 140 och 141 är sparade.
 
+### 2026-10-20 — Migration 141: leasebunden Vercelnyckel (#92), reviewkvitto
+
+- **Head och granskning:** granskat head `61ea71e3fff7d0834923cff26c943d160bb5e399`, med sha256 för 141 `4c97846f…7192e211`.
+  - Codex oberoende kodgranskning godkänd utan blockerande fynd: https://github.com/Carneteg/Project-Zeus/pull/92#issuecomment-6285991230
+  - Anropskedjan som granskats:
+    1. 136-byggidentitet och publiceringsägare;
+    2. aktuell checkpoint med fence, owner-run och attempt;
+    3. mandat, budget, nödstopp och oförändrat mål;
+    4. bara nyckeln `zeus`/`vercel` i Vault.
+  - Previewporten binder lease och pin från 135/137 före samma grind.
+  - Behörigheter: de inre funktionerna är helt återkallade, service_role får bara de två portarna, det finns inga tabellgrant och inga godtyckliga provider- eller arbetsyteparametrar.
+  - Loggarna innehåller bara identitetsmetadata, aldrig värdet.
+- **Prov:**
+  - **CI:** grön i alla fyra jobb (39387615372).
+  - **Claudes lokala prov:**
+    - Alla migrationer och 71/71 självtester gröna, varav `zeus_selftest_moln_vercel_nyckel` 8/8 med exakta feltexter.
+    - 25 av 28 mutationer fångade; de 3 överlevande är ekvivalenta med kontroller som redan görs i 136.
+- **Signaturer:** endast service_role.
+  - `zeus_moln_vercel_nyckel_publicera(p_bygge uuid, p_task uuid, p_worker uuid, p_run_id bigint, p_run_attempt int, p_owner_run_id bigint, p_owner_attempt int, p_fence bigint) returns text`
+  - `zeus_moln_vercel_nyckel_verifiera(p_preview uuid, p_task uuid, p_worker uuid, p_run_id bigint) returns text`
+  - Klienten i #93 använder exakt dessa signaturer och läser nyckeln först efter läsningen av 136, eller efter bindningen i 135/137. Det finns inget krav på `VERCEL_TOKEN` i CLI-miljön.
+- **Driftnot:** självtestet ändrar tillfälligt aktiva workers och Vercelnycklar inom sin rollback. Kör det inte parallellt med en annan installation eller aktiv nyckeladministration.
+- **Efter merge** (ingen installation eller aktivering i denna PR):
+  1. Grön CI på main.
+  2. Exakt torrkörning och `apply_migration`.
+  3. Kontroll av den lagrade SQL-hashen och självtestet.
+  4. Advisors enligt driftregeln.
+
 ### 2026-10-20 — Torrkörning 127→140→142→141 och rättade självtester (#92, #96), kvitton
 
 - **Rotorsak** (Codex torrkörning i produktion):
