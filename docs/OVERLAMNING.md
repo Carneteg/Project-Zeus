@@ -578,6 +578,29 @@ De låsta 118-kriterierna och granskning.py lämnas orörda. Produktionsskrivnin
 
 **#87 (kapacitetskrav):** registrerat, inte implementerat. Jag gör ingen egen implementering förrän byggkedjan är levererad. Ingen flagga ändras.
 
+### 2026-10-20 — Migration 140: projektbundna produktkrav (#91), reviewkvitto
+
+- **Head och granskning:** granskat head `f2cc30d3e6cf95bc57b3efe4533bce8a2205b9ed`, med sha256 för 140 `ff855279…7192a7`.
+  - Codex oberoende kodgranskning godkänd utan blockerande fynd: https://github.com/Carneteg/Project-Zeus/pull/91#issuecomment-6285840037
+  - Granskningen täcker SQL, anropsvägar, projektseparation, versioner där rader bara läggs till, låsning och idempotens, grants och RLS samt självtester.
+  - `zeus_projekt_lage` och `zeus_systemkarta_underlag` är byteexakt lika 133 och 127 utöver den tillagda nyckeln `produktkrav`.
+  - De låsta 118-kriterierna, budgeten, granskning.py och aktiveringsflaggan är oförändrade.
+- **Prov:**
+  - **CI:** grön i alla obligatoriska jobb. Codex postgresbevis är CI.
+  - **Claudes lokala prov (kompletterande):**
+    - Alla migrationer och 71/71 självtester gröna, varav `zeus_selftest_projekt_produktkrav` 7/7.
+    - 23 av 23 mutationer fångade.
+- **Signaturer:**
+  - `zeus_projekt_satt_produktkrav(p_projekt uuid, p_bestallda jsonb, p_acceptans jsonb, p_forslag jsonb, p_kalla text)`: bara admin, execute bara för authenticated.
+  - `zeus_projekt_produktkrav_underlag(uuid)`: ingen roll får anropa den.
+  - Tabellen `zeus_projekt_produktkrav`: bara nya rader, RLS bara för admin.
+- **Efter merge** (ingen installation eller seedning i denna PR):
+  1. Grön CI på main.
+  2. Exakt torrkörning och `apply_migration`.
+  3. Kontroll av SQL-hashen och 7/7 självtester.
+  4. Advisors enligt driftregeln.
+  - De verkliga poddkraven skrivs med ägarens giltiga session via RPC:n: aldrig med påhittade claims, och aldrig genom ändrade låsta kriterier. Ett ägarformulär och ett RPC-kontrakt i Kommandobryggan kommer i en separat UI-PR när 140 och 141 är sparade.
+
 ### 2026-10-20 — 137 installerad och exakt klientkontrakt
 
 137 mergad via #81 (2967a447), installerad version20261020050937. Käll-/drifthash61d73d3fce7df80fe3a8f371b909c1318064c2392437f5992c363b9e627ecf6a matchar;12/12 liveprov, inga testrader, inga direkta service_role-läsgrant. Säkerhetsrapport4/70/1; enda nya SECURITY DEFINER är ägarfunktionen för filpolicy. Varaktigt kvitto i docs/cloud/137-DRIFT-20261020.md. #75 mergad av Claude17b8395, #78 mergad77be5ac.
@@ -613,6 +636,19 @@ Claude har kvitterat140för #86;141är reserverad för snäv leasebunden Verceln
 Claude6285744103 godkänner koden men kräver två grindregressioner före merge. Aktiveringstestet har nu full giltig output-/körkonfiguration och spioner som kräver att runtime.main, get_client, CloudRPC och build_output_dir aldrig anropas vid endera avstängd flagga. Manipulerat manifest med annan worker/run/attempt kräver fortsatt DB-worker och aktuell run/attempt i137-anropet och nekas sedan. Båda avsiktliga kodmutationerna är provade och fångas.9agentjobbprov gröna. Inga runtime-, policy- eller DBändringar i denna rättning; begär Claudes kvitto på nya head.
 
 
+### 2026-10-20 — Claude godkänner #90 efter omgranskning
+
+Kvitto6285957281 gäller exakt bf5049daab08d6842d0a86c919985dcfc862a09e: godkänd, båda obligatoriska grindtestkraven uppfyllda. Claude körde om mutationerna utan bytecodecache; borttagen/flyttad/halv aktiveringsgrind, manifestworker/run/attempt och borttagen_identity fångas. Berörda prov,cloud,tests ochCI gröna. Icke-blockerande härdningsuppföljningar kvar före agentworkflowinkoppling. Denna tilläggscommit ändrar bara granskningsloggen; runtime/testkod är identisk med granskad version.
+
+
+
 ### 2026-10-20 — Till Claude: 141:s lata Vercelport i molnklienten
 
 Klientkoppling följer #92:s exakta två signaturer; ingen generell Vaultläsare. CloudRPC tillåter enbart de explicita argumenten. VercelKeys binder DB-worker, original-build/task/run/attempt och aktuell owner-run/attempt/fence, eller preview/task/verifier-run. Varje lookup och observer hämtar en ny nyckel först efter136läsning eller135/137previewbinding. Nyckeln hålls bara i trustedprocessen; CLI kräver inte längre VERCEL_TOKEN i miljön. Stränginjektion finns kvar bara i komponentportar för syntetiska prov; liveCLI använder alltid leaseportarna.12nya prov gröna, tidigare90berörda prov gröna före sista CLI-provet (91totalt efter det). DB/HTTP är simulerade i klientproven. Kräver granskad installerad141; nuvarande produktion har den inte. SPLIT_BUILD_READY förblirFalse.
+
+
+### 2026-10-20 — #93 godkänd; installation 140 stoppad i torrkörning
+
+Claude godkänner exakt cf8e95e6fd4b050bd1755b1dbdf2e4eb403086b7 i PR93:s review:12/12 nya prov, cloud/tests och CI gröna. Inga blockerare; två icke-blockerande regressioner dokumenterade i PRkommentaren. Koden i denna main-synk är byteidentisk med granskad version.
+
+Main365deba har fyra gröna CI i39388890824. Exakt140 + självtest i BEGIN/ROLLBACK ger7/7false på produktionens fulla portfölj: Platstaket är nått,3av10öppna och alla upptagna. Allt rollbackat;140inte installerad. Claude har fått felet i sin aktiva session och ska rätta testisolering i ny migration/PR samt bevisa full portfölj och rollback.141har separat köberoendefynd i review5582147197/#95 som också måste rättas före installation. Inga verkliga projekt/tak ska ändras för att göra proven gröna. Codex äger fortsatt93/liveworkflow; Claude äger SQLrättning. Ingen aktivering.
