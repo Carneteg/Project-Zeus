@@ -35,6 +35,33 @@ push.
 
 ## Öppna punkter
 
+### Projektflikar i Kommandobryggan (Claude, 2026-10-20, Tobias beställning)
+
+- **Beställningen:** dashboarden för lokala nyheter ska finnas i Zeus admin,
+  och varje projekt ska ha en egen flik så att Zeus och projekten inte blandas.
+- **Projektflikar:**
+  - Projekten ligger i en egen flikrad, märkt PROJEKT och blå, under Zeus
+    gröna vyflikar.
+  - Adressen är `#projekt/<id>`. "Öppna" på ett projektkort öppnar
+    projektets flik, och "+" i projektraden öppnar fler projekt.
+  - Zeus flikrad kan aldrig få en projektflik.
+- **Innehåll i projektets flik:** samma budget, förlopp och mandat som
+  projektdetaljen, i det mörka temat. Överst ligger projektets egen
+  produktpanel, när en sådan finns.
+- **Produktpanel för Lokala AI-nyhetspoddar:**
+  - kedjan i sju steg, de tre källorna, de fyra nyheterna i provet och
+    nästa beslut A–D;
+  - märkt "Inte live-data", eftersom underlaget är provet från 20 oktober
+    (#108) och projektet saknar egna tabeller.
+- **Bara visning.** Ingen SQL, inga nya RPC:er och inga flaggor. Bara läsning
+  av samma `board_projects` och de andra portföljtabellerna som förut. Vilka
+  flikar som är öppna sparas bara i webbläsaren.
+- **Notering, inte åtgärdad:** `board_projects` har två aktiva rader med
+  namnet "Lokala AI-nyhetspoddar", skapade 19 oktober. Flikarna numreras
+  därför (1) och (2). Om en av dem ska bort är det Tobias beslut.
+- **Nästa steg:** egna tabeller för källor, nyheter och avsnitt (beslut A–D)
+  gör panelen live. Innan dess visas ingen påhittad data.
+
 ### Tobias installationsuppdrag 2026-10-19 (Claude)
 
 - **API-mega-list: registrerad och sparad.**

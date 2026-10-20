@@ -41,10 +41,15 @@ $('archiveSearch').oninput=archiveFilter;
 $('archiveRefresh').onclick=loadArchive;
 // Keep the flow view discoverable without changing the existing menu markup.
 $('app').append($('view-flow'));
-const VIEW_LABELS={archive:'Arkiv',outreach:'Utskick',ideas:'Idéer att godkänna',flow:'Så funkar Zeus',overview:'Översikt',tasks:'Uppdrag',projects:'Projekt',costs:'Kostnader',operations:'Drift',settings:'Inställningar'};
-const VIEW_DESCRIPTIONS={archive:'Avslagna idéer och stoppade uppdrag med historik och kostnader.',outreach:'Granska målgrupp och mejl, följ kampanjer och pausa utskick.',ideas:'Läs bedömningarna och besluta om version, budget och mandat.',flow:'Översikten över hur Zeus går från idé till försäljning.',overview:'Beslut, drift och nästa steg.',tasks:'Lämna förslag, granska och följ arbetet.',projects:'Projekt, budget och resultat.',costs:'Exakta registrerade belopp, uppdrag och modellanrop.',operations:'Körstatus, scheman, nödstopp och fel.',settings:'Kopplingar och avancerade inställningar.'};
+const VIEW_LABELS={projekt:'Projekt',archive:'Arkiv',outreach:'Utskick',ideas:'Idéer att godkänna',flow:'Så funkar Zeus',overview:'Översikt',tasks:'Uppdrag',projects:'Projekt',costs:'Kostnader',operations:'Drift',settings:'Inställningar'};
+const VIEW_DESCRIPTIONS={projekt:'Projektets egen flik: budget, förlopp och projektets egen panel, skild från Zeus.',archive:'Avslagna idéer och stoppade uppdrag med historik och kostnader.',outreach:'Granska målgrupp och mejl, följ kampanjer och pausa utskick.',ideas:'Läs bedömningarna och besluta om version, budget och mandat.',flow:'Översikten över hur Zeus går från idé till försäljning.',overview:'Beslut, drift och nästa steg.',tasks:'Lämna förslag, granska och följ arbetet.',projects:'Projekt, budget och resultat.',costs:'Exakta registrerade belopp, uppdrag och modellanrop.',operations:'Körstatus, scheman, nödstopp och fel.',settings:'Kopplingar och avancerade inställningar.'};
+// Projektflikar: #projekt/<uuid> är projektets egen vy, aldrig en av Zeus vyer.
+const PROJEKT_HASH=/^projekt\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 function resolveView(hash){
   const id=String(hash||'').replace(/^#/,'');
+  const projekt=PROJEKT_HASH.exec(id);
+  if(projekt)return {view:'projekt',target:null,projekt:projekt[1]};
+  if(id==='projekt')return {view:'projects',target:null};
   if(Object.hasOwn(VIEW_LABELS,id))return {view:id,target:null};
   const target=document.getElementById(id),panel=target?.closest('[data-view]');
   return {view:panel?.dataset.view||'overview',target};
@@ -64,7 +69,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-20-produktkrav-3";
+const SITE_BUILD = "2026-10-20-projektflikar-1";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;

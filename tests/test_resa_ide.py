@@ -75,6 +75,7 @@ class FejkadSupabase:
         self.idekartor = []  # 127: systemkartor per idé före beslut
         self.steg = []  # 124: leveranssteg
         self.projektuppdrag = []  # 124: projektuppdrag som kan kopplas till automatiska steg
+        self.projekt = []  # board_projects: projekten som får egna flikar
         self.uppladdat = []
         self.raderade_filer = []
         # 121: en worker online som kan läsa filer; utan den är uppladdningen stängd.
@@ -325,6 +326,8 @@ class FejkadSupabase:
             rader = [{"project_id": pid, "manuella_steg": len(man), "aterkommande_min_manad": 0,
                       "faktisk_min_30d": sum(s["senaste_faktisk_min"] or 0 for s in man),
                       "faktisk_min_totalt": sum(s["senaste_faktisk_min"] or 0 for s in man)}] if man else []
+        elif tabell == "board_projects":
+            rader = list(self.projekt)
         elif tabell == "agent_workers":
             rader = list(self.workers)
         elif tabell == "agent_tasks" and "projekt_id" in q:
@@ -767,6 +770,51 @@ class ResaIdeFranFil(unittest.TestCase):
         p.goto(HEM + "#archive")
         p.wait_for_selector("#archiveIdeas .archive-entry", timeout=15000)
         self.assertIn("Idé som avslås", p.inner_text("#archiveIdeas"))
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    def test_every_project_gets_its_own_tab_apart_from_zeus(self):
+        """Tobias 2026-10-20: varje projekt i en egen flik, så att Zeus och projekt inte blandas.
+        Projektflikarna ligger i en egen rad; Zeus flikrad får aldrig en projektflik."""
+        p = self.page
+        nyheter, bokning = str(uuid.uuid4()), str(uuid.uuid4())
+        for pid, namn in ((nyheter, "Lokala AI-nyhetspoddar"), (bokning, "Bokningssida")):
+            self.db.projekt.append({"id": pid, "name": namn, "status": "aktiv", "phase": "Idé",
+                                    "phase_since": nu(), "created_at": nu(), "thesis": "Testprojekt"})
+        self._logga_in()
+        p.goto(HEM + "#projects")
+        p.wait_for_selector("#vyFlikar .vy-flik.aktiv a[href='#projects']")
+        zeus_flikar = p.locator("#vyFlikar .vy-flik").count()
+        p.click(f"button[data-proj='{nyheter}']", timeout=15000)
+        p.wait_for_selector("#view-projekt:not([hidden]) #pjPanelRubrik", timeout=15000)
+        self.assertEqual(p.evaluate("location.hash"), f"#projekt/{nyheter}")
+        self.assertIn("Lokala AI-nyhetspoddar", p.inner_text("#projektFlikar .pj-flik.aktiv a"))
+        self.assertIn("Lokala AI-nyhetspoddar", p.inner_text("#viewTitle"))
+        self.assertIn("Inte live-data", p.inner_text("#view-projekt"))
+        self.assertTrue(p.is_hidden("#view-projects"))
+        # Zeus egen flikrad är orörd: ingen projektflik och ingen projektvy att öppna där.
+        self.assertEqual(p.locator("#vyFlikar .vy-flik").count(), zeus_flikar)
+        self.assertEqual(p.locator("#vyFlikar a[href^='#projekt']").count(), 0)
+        self.assertEqual(p.locator("#vyFlikar .vy-flik.aktiv").count(), 0)
+
+        # Ett andra projekt öppnas från projektradens +, utan produktpanel.
+        p.click("#projektFlikar .pj-flik-meny summary")
+        p.click(f"#projektFlikar .pj-flik-meny a[href='#projekt/{bokning}']")
+        p.wait_for_function(f"location.hash === '#projekt/{bokning}'")
+        p.wait_for_selector("#projektFlikar .pj-flik.aktiv a:has-text('Bokningssida')")
+        self.assertEqual(p.locator("#projektFlikar .pj-flik").count(), 2)
+        self.assertEqual(p.locator("#view-projekt #pjPanelRubrik").count(), 0)
+
+        # Flikarna följer med vid omladdning; att stänga den aktiva öppnar grannen.
+        p.reload()
+        p.wait_for_selector("#app:not(.hidden)", timeout=15000)
+        p.wait_for_selector("#projektFlikar .pj-flik.aktiv a:has-text('Bokningssida')", timeout=15000)
+        self.assertEqual(p.locator("#projektFlikar .pj-flik").count(), 2)
+        p.click("#projektFlikar .pj-flik.aktiv .pj-flik-stang")
+        p.wait_for_function(f"location.hash === '#projekt/{nyheter}'")
+        p.click("#projektFlikar .pj-flik.aktiv .pj-flik-stang")
+        p.wait_for_function("location.hash === '#projects'")
+        self.assertEqual(p.locator("#projektFlikar .pj-flik").count(), 0)
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 

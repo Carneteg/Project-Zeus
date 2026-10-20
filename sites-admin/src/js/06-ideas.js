@@ -363,6 +363,7 @@ async function refreshAll(){
     overview:[loadWorkers,loadApprovals,loadTasks,loadSchedules,loadAttention,loadPortfolio,loadIdeas,loadBlockers],
     tasks:[loadTasks,loadLive],
     projects:[loadPortfolio,loadReports],
+    projekt:[loadPortfolio],
     costs:[loadCosts],
     operations:[loadWorkers,loadSchedules,loadDriftStatus],
     settings:[loadKeys],
