@@ -71,3 +71,66 @@ Detta är ett senare faktiskt genomfört GitHub-/testpass, inte bevis för obrut
 drift eller30minutersloop. Slutacceptansen återstår; utvecklingsschemat behålls.
 Inga betalda Zeus-modell-/produkt-/driftanrop har gjorts här.
 Utvecklingsplattformens interna kostnad är okänd, inte ett uppmätt nollbelopp.
+
+
+## Integrationspass 2026-10-20, bas main502dfbe
+
+Avsnitten ovan beskriver originalleveransen på6cddad8a och behålls ordagrant.
+Följande status ersätter dess äldre uppgiftstabell/vänteläge, inte testhistoriken.
+
+### Faktiskt mottagen review och kodidentitet
+
+Claude har redan godkänt exakt d0c37cf08ed0397b7a2a408b84f40c6ded479798,
+[kommentar6292669060](https://github.com/Carneteg/Project-Zeus/pull/116#issuecomment-6292669060).
+Han körde regression, mutationer, cloud och tests och pekade ut dokumentkonflikterna.
+Detta är en verklig reviewkvittens, inte bevis härlett från en skickad order.
+
+Synken bevarar originalcommiten som första förälder och aktuell main
+502dfbe425195edda14f3b23b263f4a46394dab2 som andra förälder. Ingen force push.
+Samtliga gamla mainposter och originalgrenens append-only-poster bevaras.
+Test och mutationsbevis är byteidentiska med Claudes granskade version:
+
+| Källa | Gitblob |
+|---|---|
+| Ny regression cloud/test_pipeline_maintenance.py | 1fddd9c64f84eedfcc0bae31ad274917666d0561 |
+| Offline mutationsbevis | 3499ec0acf04b4688c3562307b95e760474fe7fa |
+| Verklig befintlig cloud/test_pipeline.py, main och116 | b66c75e362832dbc6eefe4b7152acc1d62546bf8 |
+| Oförändrad main preview_http.py, inte125 | 28c79497d659c8bd28fecc05ac3e67fe3bb259e0 |
+
+### Egen verifiering på aktuell bas
+
+- Separat tillfällig källkopia av maincloud och rotmoduler samt nya116testet.
+  Inga kodfiler från119 eller125 används i slutträdet.
+- cloud.test_pipeline + cloud.test_pipeline_maintenance:16/16 OK,3,424s.
+- Offline mutationsbevis: gc.auto=1 och maintenance.auto=true fångas var för sig
+  av EXAKT4assertionfel/0errors. Riktig lokal Git, inga produktionspushar.
+- Bred lokal cloudkörning:393/393 OK,40,360s. Kopian är partiell för hela repot;
+  vissa oförändrade lokala filer har normaliserade tomrader vid EOF från tidigare
+  hämtning. De fyra specificerade kodblobbarna ovan matchar exakt. Exakt PR-CI
+  är därför auktoritativ och ska återläsas headbundet före merge; ingen full lokal
+  tests/DB/Docker eller verklig leverans påstås här.
+- Separat faktiskt anropad läsgranskare har kvitterat egen16/16körning och båda
+  mutationer med4rätta assertionfel/0errors samt exakta fyra kodblobbar.
+  Inga kodblockerare. Slutreview ska också avse nya headens hela diff.
+  Äldre Claude-review gäller originalblobbar, inte nya dokument eller ny CI.
+
+### Beständig prioriterad kö vid bas502dfbe
+
+| Prio / uppgift | En skrivägare / granskare | Tillåtna filer | Bas / beroenden | Acceptans och status | Nästa handling |
+|---|---|---|---|---|---|
+| P1 / integrera116 | Detta Codexpass / separat läsgranskare, Claudes originalgodkännande6292669060 |116:s sju filer; existerande mainfiler endast append-only; test/proof oförändrade | Main502dfbe, originald0c37cf;115 redan main |393cloud/16riktade gröna och två mutationer; ny slut-CI/review återstår | Läs hela synkdiffen, bekräfta aktuellt main och alla checks; ingen bypass |
+| P1 / testnamn119 | Befintlig Codexägare / Claude | cloud/publish_validate.py med tillhörande tester och119docs; inga writes här | b33fb34b, bas502dfbe | Tidigare exakt CI grön; inget Claude-kvitto i färsk kommentaravläsning | Invänta faktiskt områdeskvitto, inte ny parallell implementation |
+| P1 / DNS125 | Befintlig Codexägare / Claude | cloud/preview_http.py och125test/docs; inga writes här | d6596572, bas502dfbe | Tidigare exakt CI grön; revieworder6297391387 är inte receipt | Oberoende områdesreview, sedan mainintegration |
+| P1 / projektflik111 | Den redan övertagande interaktiva Codexägaren enligt6295280742 / Claude |22projektflik med tillhörande tester/build/version; ej detta pass | a29e15fc, eget rättningsscope | Senaste GitHubhead oförändrad; tom-framgång→fel-fynd ej levererat | Befintlig ägare lämnar exakt nytt head och testbevis |
+| P1 / tilläggskontrakt123 | Claude / Codex | Bara123:s kontraktsförslag; ingen143 eller rpc_http här | d228d864; R1–R5 specstängda i6296126268 | Inte fryst; §11:s ägarval återstår | Fryst kontrakt och avtalat molnfilscope före koppling |
+| P1 / riktig molnacceptans | Codex molnintegration, Claude DB/UI / korsreview | Ingen ny aktiv filägare tilldelad här; respektera alla befintliga scopes | Granskad mainkedja, låsta krav, mandat/budget/kvot, registrerade nödvändiga integrationer | Full acceptans EJ verifierad; tom kö/start eller syntetiskt prov räcker inte | Bevisa riktig leverans, avbrott/checkpoint/fence, fel/rätt åtkomst och kostnad inom befintligt mandat |
+
+### Mandat, kostnad och handoff
+
+Ingen livepipeline startas och inget produktuppdrag eller affärsprojekt skapas.
+Installerade migrationer körs inte om. Provisionering139/rpc_http/SQL/UI/workflows,
+mandat, budget, kvot och aktiveringsflaggor är orörda av detta pass.
+Handoff i OVERLAMNING och SAMARBETE skiljer originalreview från ny slutreview.
+Direkt Claude/Jev/TypeSafe-dispatch är inte verifierad; ingen sådan körning påstås.
+Inga betalda Zeusmodell-/produkt-/driftanrop här. Utvecklingsplattformens interna
+kostnad är okänd, inte uppmätt noll. Fullacceptans ej uppnådd; inget avslutskvitto.
