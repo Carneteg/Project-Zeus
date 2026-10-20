@@ -26,14 +26,21 @@ class WorkflowIsolation(unittest.TestCase):
                                  text.split('jobs:', 1)[1], re.M | re.S))
         isolated = blocks['isolated_test']
         self.assertNotIn('secrets.', isolated)
+        self.assertNotIn('github.token', isolated)
         self.assertNotIn('\n    environment:', '\n' + isolated,
                          msg='test job must not use protected environment')
         self.assertIn('python -m cloud.test_job', isolated)
+        self.assertIn("if: needs.agent.outputs.build_ready == 'true'", isolated)
         self.assertIn('needs.prepare.outputs.products_sha', isolated)
         self.assertIn('live-build-${{ github.run_id }}-${{ github.run_attempt }}', blocks['publish'])
         self.assertIn('r.EXECUTION_APPROVED and r.SPLIT_BUILD_READY', blocks['gate'])
         self.assertNotIn('secrets.', blocks['gate'])
-        self.assertIn("needs.gate.result == 'success'", blocks['reconcile'])
+        self.assertIn("if: github.ref == 'refs/heads/main'", blocks['gate'])
+        self.assertIn("if: always() && needs.gate.result == 'success' && needs.prepare.result == 'success'",
+                      blocks['reconcile'])
+        self.assertIn('python -m cloud.reconcile_job recover || { code=$?; if [ "$code" -ne 75 ]; then exit "$code"; fi; }',
+                      blocks['reconcile'])
+        self.assertEqual(text.count('uses: actions/checkout@'), text.count('persist-credentials: false'))
         self.assertNotIn('VERCEL_TOKEN', text)
         actions = re.findall(r'uses: ([^\s]+)', text)
         self.assertTrue(actions)

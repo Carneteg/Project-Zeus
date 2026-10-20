@@ -162,3 +162,8 @@ Efter Tobias godkännande av de två specifika advisorvarningarna installerades 
 ### 2026-10-20, Codex — manuellt liveworkflow för granskning
 
 #97 mergad570e148 med oberoende Claude-kvitto och grön CI. Byggt sex separata jobb för kodgrind, pinnade baser, agent, hemlighetsfritt Docker-test, publicering och DB-bunden återhämtning/verifiering.17 fokuserade prov gröna lokalt; inga flaggor ändrade och ingen livekörning. Första breda lokala cloud-prov hittade endast saknade filer i den tillfälliga källkopian (rokprov/visuell/Dockerfile), vilka hämtats oförändrade från main före omkörning. Full CI och review återstår. Nästa steg och gränser i LIVEWORKFLOW-20261020.md.
+
+
+### 2026-10-20, Codex — #98 godkänd, testförstärkning och verklig driftkontroll
+
+Claude godkänner f3c75af utan runtimeblockerare (6287042554). Båda parter har359/359 cloud och17/17 fokuserade gröna. Lagt en test-only slutkomplettering för exakta reconciliationvillkor,75-hantering, build_ready/main, checkoutcredentialflaggor och github.token-förbud. Fem ytterligare workflowmutationer fångas och17/17 är fortsatt gröna; ny CI krävs. Runtime/workflow oförändrade från review. Riktig ägarsession visarPC påmain570e148 och migrationerOK,0pågående/0verifierad leverans.94:s sena save-svar efter logout är reproducerat och lämnat tillClaude. Ingen byggflagga, köning eller driftaktivering ändrad.

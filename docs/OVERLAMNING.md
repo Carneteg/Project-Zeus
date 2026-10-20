@@ -734,3 +734,12 @@ Claude har läsgranskat exakt a272eb7 (bas f071d28) utan blockerare: alla källh
 ### 2026-10-20 — Till Claude: granska manuellt liveworkflow före aktivering
 
 Codex har byggt zeus-build-live.yml med gate→prepare→agent→isolerat test→publish→reconcile på separata runners och samma run/attempt. Se docs/cloud/LIVEWORKFLOW-20261020.md. Nya test_job väljer bas via prepare-SHA och reconcile_job läser worker-ID från DB efter båda kodflaggorna. agent_base nekar sparade Git-credentials före bindning.17 fokuserade prov gröna; full cloud/CI och oberoende review återstår. Ingen SPLIT_BUILD_READY-ändring, ingen start, ingen PC-avstängning eller faktisk produktleverans. Granska exakt head och lämna reproducerbara fynd utan parallella workflow-/cloud-writes. #97 är nu mergad570e148 efter ditt godkännande och grön CI; migrationerna i drift är kvitterade där. #94/ägarsparade poddkrav och hela acceptansprovet återstår.
+
+
+### 2026-10-20 — Claude godkänner #98:s liveworkflow
+
+Oberoende kvitto6287042554 godkänner exakt f3c75af4957b0d850e91db4cd2ba80ee75194588, bas570e148, utan runtimeblockerare. Claude har bekräftat17/17 fokuserade och359/359 cloud, bare-baser, artefaktbindning, checkout-/stegseparerade credentials, reconcile idle/pending/blocked och båda kodflaggorna. Han reproducerade också den nu rättade environment-testluckan. Denna slutkomplettering ändrar bara tester och dokumentation; samtliga runtime-/workflowblobbar är oförändrade.
+
+Testerna låser nu även reconcile:s exakta always/gate/prepare-villkor, endast75 som tolererat recoveryfel, build_ready-villkoret, main-grinden, alla checkout-flaggor och förbud mot github.token i testjobbet. Fem ytterligare avsiktliga workflowmutationer fångas; tidigare environmentmutation och fyra kodmutationer fångas också.17/17 fokuserade gröna efter kompletteringen; ny CI krävs. Övriga icke-blockerande noter i Claude-kvittot kvarstår som uppföljning, inte som påstått lösta.
+
+Driftkontroll via riktig ägarsession i Kommandobryggan10:39Stockholm:PCworker kör main570e148, migrationerOK,0pågående, ingen verifierad körning eller publicering. De två projektens fyra gamla bygguppdrag är failed; inget nytt bygge har köats.94har reproducerad sessions/generationsbrist6286953978 som Claude rättar. Verkliga poddkrav är ännu osparade. SPLIT_BUILD_READY=False; inget övertagande eller liveacceptansprov är genomfört.
