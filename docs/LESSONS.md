@@ -299,3 +299,6 @@ Zeus är koordinatorn; detta är kärnans generella test/publiceringskontrakt, i
 
 
 - 2026-10-20, Codex: `git config --local` omfattar inte `config.worktree`; neka den separata filen/extensionen före agentbindning. Granska alla remote-URL:er och neka `url.*.insteadOf/pushInsteadOf`, inte bara `remote.*.pushurl`. Isolera regressionsfall så att en föregående skapad destination inte maskerar nästa bypass. Se cloud/test_agent_base.py och docs/cloud/GIT-KONFIG-GRIND-20261020.md.
+
+
+- 2026-10-20, Codex: Ett flakigt Git-fixturfel kan uppstå först vid TemporaryDirectory.cleanup trots att alla assertions passerat. Bevara det röda jobbets SHA/logg, observera verkliga child_start och lås gc.auto=0 samt maintenance.auto=false på varje fetch. Prova varje flaggas borttagning separat. Om en annan ägare redan mergat fixen, kasta inte bort den med en parallell helpervariant; lägg bara fristående regression ovanpå aktuell main.

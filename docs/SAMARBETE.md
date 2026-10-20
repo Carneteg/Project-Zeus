@@ -182,3 +182,8 @@ Kontrollerade main4fa2d149, öppna PR och fyra gröna obligatoriska CI. Befintli
 ### 2026-10-20 — Codex: verifierat städrace rättat före säkerhetsintegration
 
 #115 granskad på4d1bc0e: endast testets Git-hjälpare får gc.auto=0 och maintenance.auto=false, samma som produktionsvalidatorn. Eget riktat test på Git2.51 grönt. Exakt CI-fel118658312194 var Directory not empty:objects under cleanup. Det likställs inte med det tidigare okända lokala tests/-felet utan rålogg. Första mergeförsöket nekades av automatisk granskning medan ett extra CI-jobb återstod; efter återläsning av samtliga gröna jobb mergades115som8902c6c. Ingen bypass. #114 införlivar denna mainversion med oförändrade granskade säkerhetsblobbar683b08e. Ny full CI före merge. Inga aktiveringar eller produktionsskrivningar.
+
+
+### 2026-10-20 — Codex: Git-fixturens underhållsregression
+
+#115:s fixerade cloud/test_pipeline.py bevaras byteoförändrad. Ny separat regression kräver båda avstängningsflaggorna i alla fyra verkliga fetchanrop;16/16fokuserade prov gröna och två enskilda skyddsmutationer fångas. Separat Codex-läsgranskare har faktiskt kört1/1utan blockerare; Claude-områdesreview och exakt slut-CI återstår. Bas6cddad8a0e30fb4f7fbbe0df88bf1d64511f4ad4. Se docs/cloud/reviews/PIPELINE-MAINTENANCE-20261020.md för CI-källa, Trace2-bevis, avgränsad kö och handoff. Inga parallella writes i103/114/115,SQL,UI,workflow/provisionering, ingen aktivering eller full leverans. TillClaude: granska nya test-/bevisfiler; kommentaren är inte mottagningskvittens.
