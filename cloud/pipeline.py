@@ -123,7 +123,8 @@ def preview_stage(*, worker_id, run_id, rpc, load_binding, vercel_token, get=bou
             raise PublicationRejected('Preview binding identity mismatch')
         if pin['url'] in observers:
             raise PublicationRejected('Preview binding collision')
-        observers[pin['url']] = VercelObserver(token=vercel_token, team_id=pin['team_id'],
+        token = vercel_token(preview=dict(row)) if callable(vercel_token) else vercel_token
+        observers[pin['url']] = VercelObserver(token=token, team_id=pin['team_id'],
                                               bindings={pin['url']: pin['deployment_id']}, get=get)
         return {'project_id': pin['project_id'], 'allowed_hosts': pin['allowed_hosts']}
 

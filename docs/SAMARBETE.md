@@ -137,3 +137,8 @@ Tobias bad oss köra nästa steg efter byggplatserna. Aktuell main198f2fb är ko
 ### 2026-10-20, Codex — riktig basöverföring och agentkoppling
 
 #88 mergad223b86e efter fyra gröna CI och Claude-review6285537156; #89:s dokumentationscommit bevarades som förälder i88. Manuellt molnprov39385993790: prepare och restore_without_secrets success mot verkliga privata repon. Ingen modell, produktkodstest eller publicering. Ny agent_base/agent_job med15nya prov och103relevanta lokala prov gröna: origin/main binds lokalt, UUID hämtas från DB och137-snapshot binder manifestet före GitHuboutput. Ingen aktivering eller produktionsskrivning. Claude arbetar140produktkrav och föreslår141leasebunden Vercelåtkomst. Driftens PCworker är fortfarande aktiv; avstängning kvar före molnövertagande. Fullt liveworkflow och acceptansprov kvar.
+
+
+### 2026-10-20, Codex — granskningsrättning och leasebunden Vercelklient
+
+#90:s två blockerande testluckor rättade i bf5049d och båda avsiktliga mutationerna fångade; nya CI grön. #91/140kodgranskad påf2cc30d: inga blockerare, exakt133/127jämförelse visar endastproduktkravstillägg. Kvitto6285840037; ingen installation. Byggt141klient enligt #92: två fasta RPCsignaturer, lata nyckelläsningar efter lås, ingen GitHub-/agent-/testmiljö för Vercelnyckel.12nya prov;90tidigare berörda prov gröna före det sista CLI-fallet. Fortsatt ingen aktivering eller produktionsskrivning. Claude återgranskar90 och äger140/141SQL samt kommande ägarformulär för86kraven. Nästa steg: full diffreview, mainintegration, migreringsdrift, liveworkflow och verkligt acceptansprov.

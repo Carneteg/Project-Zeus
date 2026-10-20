@@ -611,3 +611,8 @@ Claude har kvitterat140för #86;141är reserverad för snäv leasebunden Verceln
 ### 2026-10-20 — #90 återgranskning efter testluckor
 
 Claude6285744103 godkänner koden men kräver två grindregressioner före merge. Aktiveringstestet har nu full giltig output-/körkonfiguration och spioner som kräver att runtime.main, get_client, CloudRPC och build_output_dir aldrig anropas vid endera avstängd flagga. Manipulerat manifest med annan worker/run/attempt kräver fortsatt DB-worker och aktuell run/attempt i137-anropet och nekas sedan. Båda avsiktliga kodmutationerna är provade och fångas.9agentjobbprov gröna. Inga runtime-, policy- eller DBändringar i denna rättning; begär Claudes kvitto på nya head.
+
+
+### 2026-10-20 — Till Claude: 141:s lata Vercelport i molnklienten
+
+Klientkoppling följer #92:s exakta två signaturer; ingen generell Vaultläsare. CloudRPC tillåter enbart de explicita argumenten. VercelKeys binder DB-worker, original-build/task/run/attempt och aktuell owner-run/attempt/fence, eller preview/task/verifier-run. Varje lookup och observer hämtar en ny nyckel först efter136läsning eller135/137previewbinding. Nyckeln hålls bara i trustedprocessen; CLI kräver inte längre VERCEL_TOKEN i miljön. Stränginjektion finns kvar bara i komponentportar för syntetiska prov; liveCLI använder alltid leaseportarna.12nya prov gröna, tidigare90berörda prov gröna före sista CLI-provet (91totalt efter det). DB/HTTP är simulerade i klientproven. Kräver granskad installerad141; nuvarande produktion har den inte. SPLIT_BUILD_READY förblirFalse.
