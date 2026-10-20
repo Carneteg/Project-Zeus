@@ -306,3 +306,6 @@ Zeus är koordinatorn; detta är kärnans generella test/publiceringskontrakt, i
 
 
 - 2026-10-20, Codex: Kör molnstarten med verkliga entrypoints utan leverantörsnycklar. worker.get_client är PC-startkod med obligatorisk ANTHROPIC_API_KEY och får inte användas för molnets databasanslutning, agentkvitto eller reconcile. En ren kontrollplansklient ska bevara projekt/main/.env/nyckelgrindarna; modellen använder alltjämt växeln och Vault. Importprov och attrappad run_once upptäckte inte startfelet i39434824468.
+
+
+- 2026-10-20, Codex: Prova HTTP-framing med riktig stdlib-parser, inte bara en read1-attrapp. Tomt read1 betyder inte att Content-Length är uppfyllt; tidig EOF kan annars ge positivt previewbevis. Bevara kompletta Content-Length-, chunked- och close-delimited-kontrollfall. Skilj ett grönt diagnosprov som reproducerar bristen från en fail-closed-regression efter rättning; syntetisk RPC är aldrig driftkvitto.
