@@ -306,3 +306,6 @@ Zeus är koordinatorn; detta är kärnans generella test/publiceringskontrakt, i
 
 
 - 2026-10-20, Codex: Kör molnstarten med verkliga entrypoints utan leverantörsnycklar. worker.get_client är PC-startkod med obligatorisk ANTHROPIC_API_KEY och får inte användas för molnets databasanslutning, agentkvitto eller reconcile. En ren kontrollplansklient ska bevara projekt/main/.env/nyckelgrindarna; modellen använder alltjämt växeln och Vault. Importprov och attrappad run_once upptäckte inte startfelet i39434824468.
+
+
+- 2026-10-20, Codex: En manuell tomkökörning kan verifiera molnstart/DB/registrering/cleanup men inte bygge/test/publicering eller verklig återhämtning. Spara run/attempt, fullcommit och DB-cloud_idle/cloud_run_finished. Den avslutade molnprocessens1970-puls är avsiktlig för att inte blockera nästa executor; visa inte kontinuerlig drift eller produktleverans på grund av grön workflow.

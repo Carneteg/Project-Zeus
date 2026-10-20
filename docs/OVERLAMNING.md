@@ -958,3 +958,14 @@ Rättning: cloud_runtime.control_client validerar samma fasta projekt/main, för
 ### 2026-10-20 — Claude godkänner #117, molnstart utan PC-modellnyckel
 
 Oberoende kvitto6292849962 godkänner exakt d739d0ddef4482148e5d6ff0c4ae3489d10ab331 mot main a7ea430 utan blockerare. Claude verifierade392cloud, tests med1hoppat, preflight och10/10CI. Fem mutationer fångar borttagen config/.envgrind och återinförd PC-get_client i alla tre entrypoints. Codex verifierade80/80fokuserade och tre PC-klientmutationer; aktuell CI392cloud/515tests grön. Den äldre lokala fullkörningens enda fel var RecoveryIdentity-attrappen före d739d0d; rättad och omkörd. Denna slutcommit ändrar enbart överlämningen; runtime/test/workflow är identiska med granskad d739d0d. Ny slut-CI före merge. Tobias har godkänt merge och omprov; PCavstängning/autostart kvitterad. Kvot1/dygn och250kr bevaras. Ingen produktleverans påstås.
+
+
+### 2026-10-20 — Codex: #117 mergad och manuell molnstart verifierad
+
+#117 mergad som502dfbe425195edda14f3b23b263f4a46394dab2 efter Claudes kvitto6292849962, oförändrade runtime/testblobbar och samtliga gröna slutkontroller. Första mergeförsöket nekades av automatisk granskning som ansåg CI pågående; samtliga tio check-runs och alla tre körningar återlästes completed/success före nytt godkänt mergeförsök. Ingen bypass.
+
+Manuell zeus-build-live run39437920246/attempt1 från main502dfbe är completed/success. gate, prepare, agent och reconcile gröna; isolated_test/publish korrekt skipped eftersom kön var tom och build_ready=false. DB bekräftar zeus-cloud id2cd8084e-4663-4b33-b0de-2001f07df4be, version502dfbe, capabilitiescloud/bygge/projekt och cloud_idle14:18:36.248501UTC följt av cloud_run_finished14:18:36.913335UTC med exakt fullcommit och task_idnull. Recover gav statusidle; verifieraren preview_checked/results[]. Inget uppdrag, modellanrop, produktbygge eller publicering genomfördes.
+
+PCenabled=false med sista puls13:53UTC; ingen aktiv task. Molnprocessen är avslutad efter en körning, inte kontinuerlig drift. Dess1970-puls är avsiktlig cleanup för att släppa executorstatus; UI visar därför offline/inaktuell. zeus_driftstatus i riktig ägarsession16:19:39Stockholm: zeus-cloud faktisk502dfbe, migrationerOK103önskade/137loggade, verifierad leveranssaknas; nattens historiska6/57röda oförändrade. UI saknar fortfarande separat tydlig avslutad-molnrunstatus; ska inte döljas med falsk puls.
+
+Aktivt projekts budget250kr, förbrukat0/reserverat0 och byggkvot1/1 verifierade. Ingen kvot-/budget-/scopeändring eller ny produktuppgift. Nästa: ett ägargodkänt riktigt projektbygge när kvoten medger det, därefter hela acceptanskedjan inklusive avbrott/återstart; startupkvittot är ingen produktleverans. Ingen Lokalnyheter-produktkod ändrad. Se docs/cloud/MOLNSTART-KVITTO-20261020.md.
