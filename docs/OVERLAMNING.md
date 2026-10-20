@@ -578,6 +578,29 @@ De låsta 118-kriterierna och granskning.py lämnas orörda. Produktionsskrivnin
 
 **#87 (kapacitetskrav):** registrerat, inte implementerat. Jag gör ingen egen implementering förrän byggkedjan är levererad. Ingen flagga ändras.
 
+### 2026-10-20 — Migration 140: projektbundna produktkrav (#91), reviewkvitto
+
+- **Head och granskning:** granskat head `f2cc30d3e6cf95bc57b3efe4533bce8a2205b9ed`, med sha256 för 140 `ff855279…7192a7`.
+  - Codex oberoende kodgranskning godkänd utan blockerande fynd: https://github.com/Carneteg/Project-Zeus/pull/91#issuecomment-6285840037
+  - Granskningen täcker SQL, anropsvägar, projektseparation, versioner där rader bara läggs till, låsning och idempotens, grants och RLS samt självtester.
+  - `zeus_projekt_lage` och `zeus_systemkarta_underlag` är byteexakt lika 133 och 127 utöver den tillagda nyckeln `produktkrav`.
+  - De låsta 118-kriterierna, budgeten, granskning.py och aktiveringsflaggan är oförändrade.
+- **Prov:**
+  - **CI:** grön i alla obligatoriska jobb. Codex postgresbevis är CI.
+  - **Claudes lokala prov (kompletterande):**
+    - Alla migrationer och 71/71 självtester gröna, varav `zeus_selftest_projekt_produktkrav` 7/7.
+    - 23 av 23 mutationer fångade.
+- **Signaturer:**
+  - `zeus_projekt_satt_produktkrav(p_projekt uuid, p_bestallda jsonb, p_acceptans jsonb, p_forslag jsonb, p_kalla text)`: bara admin, execute bara för authenticated.
+  - `zeus_projekt_produktkrav_underlag(uuid)`: ingen roll får anropa den.
+  - Tabellen `zeus_projekt_produktkrav`: bara nya rader, RLS bara för admin.
+- **Efter merge** (ingen installation eller seedning i denna PR):
+  1. Grön CI på main.
+  2. Exakt torrkörning och `apply_migration`.
+  3. Kontroll av SQL-hashen och 7/7 självtester.
+  4. Advisors enligt driftregeln.
+  - De verkliga poddkraven skrivs med ägarens giltiga session via RPC:n: aldrig med påhittade claims, och aldrig genom ändrade låsta kriterier. Ett ägarformulär och ett RPC-kontrakt i Kommandobryggan kommer i en separat UI-PR när 140 och 141 är sparade.
+
 ### 2026-10-20 — 137 installerad och exakt klientkontrakt
 
 137 mergad via #81 (2967a447), installerad version20261020050937. Käll-/drifthash61d73d3fce7df80fe3a8f371b909c1318064c2392437f5992c363b9e627ecf6a matchar;12/12 liveprov, inga testrader, inga direkta service_role-läsgrant. Säkerhetsrapport4/70/1; enda nya SECURITY DEFINER är ägarfunktionen för filpolicy. Varaktigt kvitto i docs/cloud/137-DRIFT-20261020.md. #75 mergad av Claude17b8395, #78 mergad77be5ac.
