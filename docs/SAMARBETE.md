@@ -132,3 +132,8 @@ Workflowet förbereder en begränsad kö vid main-push/manuell start och timvis 
 ### 2026-10-20, Codex — pinnad Git-bas mellan separata runners
 
 Tobias bad oss köra nästa steg efter byggplatserna. Aktuell main198f2fb är kontrollerad; ingen öppen liveworkflow-PR finns. Byggt explicit pack/restore av självbärande Gitbundle och manuellt tvåjobbsprov. Nio lokala prov med riktig Git är gröna: fel SHA, extra ref, korrupt/överstor bas, länkar, shallow och skrivskydd samt att config/hemligheter/hooks/ospårade filer inte följer med. Molnprovet ännu inte kört, ingen flaggändring eller liveleverans. Claude-review begärs i OVERLAMNING. #86 är inte infört i DB-byggunderlaget; kvar före produktbygge.
+
+
+### 2026-10-20, Codex — riktig basöverföring och agentkoppling
+
+#88 mergad223b86e efter fyra gröna CI och Claude-review6285537156; #89:s dokumentationscommit bevarades som förälder i88. Manuellt molnprov39385993790: prepare och restore_without_secrets success mot verkliga privata repon. Ingen modell, produktkodstest eller publicering. Ny agent_base/agent_job med15nya prov och103relevanta lokala prov gröna: origin/main binds lokalt, UUID hämtas från DB och137-snapshot binder manifestet före GitHuboutput. Ingen aktivering eller produktionsskrivning. Claude arbetar140produktkrav och föreslår141leasebunden Vercelåtkomst. Driftens PCworker är fortfarande aktiv; avstängning kvar före molnövertagande. Fullt liveworkflow och acceptansprov kvar.
