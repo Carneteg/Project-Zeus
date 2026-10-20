@@ -37,6 +37,7 @@ VIEW_SCHEMAS.zeus_modul_anrop=@contract("views/zeus_modul_anrop.row.schema.json"
 VIEW_SCHEMAS.zeus_projekt_forlopp=@contract("views/zeus_projekt_forlopp.row.schema.json");
 VIEW_SCHEMAS.zeus_projekt_infrastruktur=@contract("views/zeus_projekt_infrastruktur.row.schema.json");
 VIEW_SCHEMAS.zeus_projekt_produktkrav=@contract("views/zeus_projekt_produktkrav.row.schema.json");
+VIEW_SCHEMAS.zeus_projekt_tillagg_status=@contract("views/zeus_projekt_tillagg_status.row.schema.json");
 VIEW_SCHEMAS.zeus_uppdrag_blockerade=@contract("views/zeus_uppdrag_blockerade.row.schema.json");
 const THIN_TABLES={
   zeus_rad_status:()=>sb.from('zeus_rad_status'),
@@ -48,6 +49,7 @@ const THIN_TABLES={
   zeus_projekt_forlopp:()=>sb.from("zeus_projekt_forlopp"),
   zeus_projekt_infrastruktur:()=>sb.from('zeus_projekt_infrastruktur'),
   zeus_projekt_produktkrav:()=>sb.from('zeus_projekt_produktkrav'),
+  zeus_projekt_tillagg_status:()=>sb.from('zeus_projekt_tillagg_status'),
   zeus_workspaces:()=>sb.from("zeus_workspaces"),zeus_workspace_oversikt:()=>sb.from("zeus_workspace_oversikt"),
   zeus_providers:()=>sb.from("zeus_providers"),zeus_routing:()=>sb.from("zeus_routing"),
   zeus_model_locks:()=>sb.from("zeus_model_locks"),zeus_model_prices:()=>sb.from("zeus_model_prices"),
@@ -84,6 +86,7 @@ async function thinRead(table){
   if(table==='zeus_selftest_logg')q=q.order('kord_at',{ascending:false}).limit(200);
   if(table==='zeus_projekt_drift')q=q.order('godkand_at',{ascending:false});
   if(table==='zeus_projekt_produktkrav')q=q.order('version',{ascending:false}).limit(200);
+  if(table==='zeus_projekt_tillagg_status')q=q.order('created_at',{ascending:false}).limit(200);
   if(table==='zeus_rad_status')q=q.eq('arbetsyta','zeus').order('created_at',{ascending:false});
   if(table==='zeus_felko')q=q.eq('arbetsyta','zeus').order('felko_at',{ascending:false}).limit(100);
   if(table==='zeus_uppdrag_blockerade')q=q.in('arbetsyta',BLOCKERADE_ARBETSYTOR).order('created_at',{ascending:true}).limit(50);

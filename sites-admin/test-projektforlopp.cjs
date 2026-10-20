@@ -219,3 +219,4 @@ console.log('PASS both build flag modes preserve failure history and require sep
  // Utan nyare ändring rensas utkastet efter kvittens (fall 1), också när bara blanksteg skiljer.
  console.log('PASS product requirements save: late replies bound to session, generation and project; busy and drafts reset on logout');
 })().catch(e=>{console.error(e);process.exit(1);});
+require('./test-projekttillagg.cjs');
