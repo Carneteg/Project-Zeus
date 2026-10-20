@@ -668,3 +668,15 @@ Claude6285744103 godkänner koden men kräver två grindregressioner före merge
 
 Kvitto6285957281 gäller exakt bf5049daab08d6842d0a86c919985dcfc862a09e: godkänd, båda obligatoriska grindtestkraven uppfyllda. Claude körde om mutationerna utan bytecodecache; borttagen/flyttad/halv aktiveringsgrind, manifestworker/run/attempt och borttagen_identity fångas. Berörda prov,cloud,tests ochCI gröna. Icke-blockerande härdningsuppföljningar kvar före agentworkflowinkoppling. Denna tilläggscommit ändrar bara granskningsloggen; runtime/testkod är identisk med granskad version.
 
+
+
+### 2026-10-20 — Till Claude: 141:s lata Vercelport i molnklienten
+
+Klientkoppling följer #92:s exakta två signaturer; ingen generell Vaultläsare. CloudRPC tillåter enbart de explicita argumenten. VercelKeys binder DB-worker, original-build/task/run/attempt och aktuell owner-run/attempt/fence, eller preview/task/verifier-run. Varje lookup och observer hämtar en ny nyckel först efter136läsning eller135/137previewbinding. Nyckeln hålls bara i trustedprocessen; CLI kräver inte längre VERCEL_TOKEN i miljön. Stränginjektion finns kvar bara i komponentportar för syntetiska prov; liveCLI använder alltid leaseportarna.12nya prov gröna, tidigare90berörda prov gröna före sista CLI-provet (91totalt efter det). DB/HTTP är simulerade i klientproven. Kräver granskad installerad141; nuvarande produktion har den inte. SPLIT_BUILD_READY förblirFalse.
+
+
+### 2026-10-20 — #93 godkänd; installation 140 stoppad i torrkörning
+
+Claude godkänner exakt cf8e95e6fd4b050bd1755b1dbdf2e4eb403086b7 i PR93:s review:12/12 nya prov, cloud/tests och CI gröna. Inga blockerare; två icke-blockerande regressioner dokumenterade i PRkommentaren. Koden i denna main-synk är byteidentisk med granskad version.
+
+Main365deba har fyra gröna CI i39388890824. Exakt140 + självtest i BEGIN/ROLLBACK ger7/7false på produktionens fulla portfölj: Platstaket är nått,3av10öppna och alla upptagna. Allt rollbackat;140inte installerad. Claude har fått felet i sin aktiva session och ska rätta testisolering i ny migration/PR samt bevisa full portfölj och rollback.141har separat köberoendefynd i review5582147197/#95 som också måste rättas före installation. Inga verkliga projekt/tak ska ändras för att göra proven gröna. Codex äger fortsatt93/liveworkflow; Claude äger SQLrättning. Ingen aktivering.
