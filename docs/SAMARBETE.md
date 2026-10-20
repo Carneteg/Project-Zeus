@@ -172,3 +172,7 @@ Claude godkänner f3c75af utan runtimeblockerare (6287042554). Båda parter har3
 ### 2026-10-20, Codex — uttryckligt godkänd aktiveringsPR103
 
 Efter Tobias nya uttryckliga godkännande sparades SPLIT_BUILD_READY=True på separat gren och PR103 öppnades.82/82fokuserade och359/359cloud lokalt gröna på runtime/testdiff. Avstängd-grind-testet använder explicit patch(False) och behåller miljö-/beteendespärr. CI39403273213:Python,DB,Edge gröna; klienttest stoppar korrekt osynkad MOLNBYGGE_DRIFTSATT i UI. Claude ombedd via bevakade100 att ensam rätta UI/src/test/build i103 och granska runtime; Codex avstår UIwrites tills kvitto. Browseranslutning svarar inte efter upprepade timeout; ingen påstådd kontakt eller review. Main/drift/PC oförändrade; ingen molnstart.
+
+### 2026-10-20, Codex — UI-rättning i #103
+
+Efter Tobias begäran om rättning och granskning tog Codex över den avgränsade UI-kompletteringen, kvitterat i #103 (6289625473). MOLNBYGGE_DRIFTSATT följer nu runtimeflaggan. Projektförloppets åtta PASS-grupper är gröna lokalt, inklusive separat provning av båda flagglägena, kvarvarande felhistorik och att aktivering inte blir leveranskvitto. Byggd index har verifierats med build.mjs --check. Oberoende Claude-review och ny full CI återstår. #104:s separata P1-testpolicyhinder kvarstår. Ingen merge eller driftåtgärd utförd i detta pass.
