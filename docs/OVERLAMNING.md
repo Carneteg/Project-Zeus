@@ -838,3 +838,8 @@ På main4fa2d149 reproducerades worktree-konfiguration, URLomskrivningar och ytt
   - Regression: `test_diagnosis_prints_only_fixed_labels` använder en
     syntetisk `sk-proj-`-markör i ett sektionsnamn och i `config.worktree`,
     och visar att markören inte syns i loggen.
+
+
+### 2026-10-20 — Codex slutgodkänner #114
+
+Exakt683b08e6265378fb2ef8b38b53a84e1f2ff93f90 granskad utan blockerare. Båda Codexfynd rättade: riktig checkout godtas endast med ofarlig false-sparse-rest och diagnostik returnerar fasta etiketter. Egen33/33 Gitprov gröna; minnesmutationer av allowlist/branchremote/residue gav10/1/3fel och diagnostikläckan fångades. Fyra aktuella CI+checkoutpreflight gröna. Tidigare okänt enstaka lokalt tests/-fel utan rålogg är öppet dokumenterat, inte påstått rotorsaksfixat. Denna commit ändrar bara reviewloggen; ny slut-CI före merge. Integration med main och slutreview103 återstår; ingen aktivering eller driftleverans.
