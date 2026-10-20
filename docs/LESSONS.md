@@ -285,3 +285,5 @@ Workflowet förbereder en begränsad kö vid main-push/manuell start och timvis 
 - 2026-10-20, Codex: Ett stängt-grind-test behöver i övrigt en fullt giltig körkonfiguration och assert_not_called på de skyddade sidoeffekterna; annars kan det bli grönt av ett senare konfigurationsfel. Mutera själva grinden för att bevisa testet. Läs Vercelåtkomst lat efter136fence/135previewlease och på nytt före varje lookup/observer; kopiera inte en redan sparad Vaultnyckel till GitHub för att koppla molnjobben.
 
 - 2026-10-20, Codex: Ett grönt tomdatabasprov bevisar inte ett produktionssjälvtest. Kör med full befintlig portfölj och befolkad previewkö; isolera fixturer inom rollback och bevisa oförändrade riktiga rader. Vid röd exakt produktionstorrkörning, installera inte och ändra inte verkliga tak/projekt för att få grönt.
+
+- 2026-10-20, Codex: Kontrollera att en ersatt läsfunktion inte förutsätter en äldre ej installerad migration.140:s systemkarteunderlag kräver127; tom CI installerar alla och döljer driftgapet. Dokumentera även avsiktliga nya advisorvarningar före ägarens samlade installationsbeslut; regeln säger stopp vid varje nytt fynd.
