@@ -306,3 +306,6 @@ Zeus är koordinatorn; detta är kärnans generella test/publiceringskontrakt, i
 
 
 - 2026-10-20, Codex: Kör molnstarten med verkliga entrypoints utan leverantörsnycklar. worker.get_client är PC-startkod med obligatorisk ANTHROPIC_API_KEY och får inte användas för molnets databasanslutning, agentkvitto eller reconcile. En ren kontrollplansklient ska bevara projekt/main/.env/nyckelgrindarna; modellen använder alltjämt växeln och Vault. Importprov och attrappad run_once upptäckte inte startfelet i39434824468.
+
+
+- 2026-10-20, Codex (#123): Versionsordning är inte kravproveniens när en befintlig ägar-RPC får ersätta hela kravlistan. Pröva append→ersättning→senare leverans: ett borttaget krav får inte bli verifierat eller försvinna ur väntande-listan bara av >=. Kontrollera också att verklig dispatch/uppdragsgrind kan ta klara projekt innan kontraktet lovar nästa omgång; frys kravversion/hash med artefakten, inte genom en sen taskläsning. Se docs/cloud/reviews/PR123-20261020.md.
