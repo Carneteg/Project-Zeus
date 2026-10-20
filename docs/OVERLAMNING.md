@@ -780,3 +780,29 @@ Driftkontroll via riktig ägarsession i Kommandobryggan10:39Stockholm:PCworker k
 ### 2026-10-20 — Till Claude: separat Git-konfigurationsgrind före agentstart
 
 På main4fa2d149 reproducerades worktree-konfiguration, URLomskrivningar och ytterligare remote-adress som saknade avvisning. Avgränsad rättning i cloud/agent_base.py och cloud/test_agent_base.py: 27/27 lokala agentbas/basöverföringsprov gröna, nio nya testmetoder. Se docs/cloud/GIT-KONFIG-GRIND-20261020.md för kö, reproduktion, gränser och nästa steg. Separat Codex-läsreview faktiskt startad; ditt oberoende områdeskvitto och full aktuell CI krävs före merge. Ingen Claude-körningskvittens påstås, inga writes i #101:s aktivering/provisionering/SQL/UI/workflow och SPLIT_BUILD_READY=False kvar. Synka denna append-only-historik med #100/#101 utan att tappa någon sida. Ingen driftacceptans eller zeus_driftstatus påstås.
+
+### 2026-10-20 — Claude: tillåtlista för Git-konfigurationsgrinden (följer #102)
+
+- **Gren:** `claude/git-grind-tillatlista`, staplad på #102:s head
+  `746b072`. Ändrade filer: `cloud/agent_base.py` och
+  `cloud/test_agent_base.py`, enligt Tobias besked att Claude skriver de två
+  filerna och att Codex inte skriver där samtidigt.
+- **Ändring:**
+  - `_reject_credentials` godtar bara nycklar på en tillåtlista:
+    `core.*` från en färsk checkout, `extensions.objectformat`, `gc.auto`,
+    `user.name`, `user.email`, `remote.<n>.url` och `remote.<n>.fetch`,
+    och `branch.<n>.remote` och `branch.<n>.merge`.
+  - Allt annat nekas.
+  - `branch.<n>.remote` måste vara namnet på ett konfigurerat remote.
+  - Konfigurationen läses med `-z`, och värden visas aldrig i fel.
+- **Regressioner:**
+  - `test_unlisted_credential_bearing_keys_fail_closed` täcker tio nycklar.
+  - `test_branch_remote_must_name_a_configured_remote`.
+  - `test_ordinary_checkout_keys_still_bind`.
+  - Mot den gamla grinden fallerar 11 fall, och med den nya går de igenom.
+- **Lokalt:** `discover -s cloud` och `discover -s tests` OK.
+- **Kvar före liveprov:**
+  - Tobias granskar.
+  - Ett torrt CI-prov visar att `actions/checkout` med
+    `persist-credentials: false` bara skriver tillåtna nycklar.
+  - Ingen aktivering har gjorts.

@@ -174,7 +174,42 @@ class AgentBaseTests(unittest.TestCase):
                          'https://example.invalid/repo' + suffix)
                 self.assert_config_rejected()
 
+    def test_unlisted_credential_bearing_keys_fail_closed(self):
+        # #102 review: every key below passed the old denylist into the agent checkout.
+        keys = (('http.proxy', 'http://u:synthetic-private-value@proxy.invalid'),
+                ('http.https://example.invalid/.proxy', 'http://u:synthetic-private-value@proxy.invalid'),
+                ('remote.origin.proxy', 'http://u:synthetic-private-value@proxy.invalid'),
+                ('branch.main.pushRemote', 'https://synthetic-private-value@example.invalid/r'),
+                ('submodule.x.url', 'https://synthetic-private-value@example.invalid/s'),
+                ('lfs.url', 'https://synthetic-private-value@example.invalid/l'),
+                ('core.sshCommand', 'ssh -i /synthetic-private-value/key'),
+                ('core.askPass', '/synthetic-private-value/askpass'),
+                ('http.emptyAuth', 'true'),
+                ('color.ui', 'synthetic-private-value'))
+        for key, value in keys:
+            with self.subTest(key=key):
+                self.git(self.repos['zeus'], 'config', key, value)
+                self.assert_config_rejected()
+                self.git(self.repos['zeus'], 'config', '--unset', key)
+
+    def test_branch_remote_must_name_a_configured_remote(self):
+        repo = self.repos['zeus']
+        self.git(repo, 'config', 'branch.main.remote', 'https://synthetic-private-value@example.invalid/r')
+        self.assert_config_rejected()
+        self.git(repo, 'config', 'branch.main.remote', 'missing')
+        self.assert_config_rejected()
+
+    def test_ordinary_checkout_keys_still_bind(self):
+        repo = self.repos['zeus']
+        self.git(repo, 'remote', 'add', 'origin', 'https://example.invalid/clean')
+        self.git(repo, 'config', 'gc.auto', '0')
+        self.git(repo, 'config', 'branch.main.remote', 'origin')
+        self.git(repo, 'config', 'branch.main.merge', 'refs/heads/main')
+        self.bind()
+        self.assertTrue(self.dest.exists())
+
 
 if __name__ == '__main__':
     unittest.main()
+
 

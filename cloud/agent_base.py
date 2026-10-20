@@ -7,9 +7,19 @@ This does not enable builds or support fetching old rework branches.
 import argparse
 import os
 from pathlib import Path
+import re
 import tempfile
 
 from cloud.base_transfer import BaseTransferError, _git, _path, _sha, restore
+
+
+# The only local keys a fresh, credential-free checkout needs. Everything else
+# fails closed: proxies, branch/submodule/LFS URLs, ssh and askpass commands,
+# URL rewrites, includes and credential helpers alike.
+ALLOWED_CONFIG = re.compile(
+    r'core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|symlinks)'
+    r'|extensions\.objectformat|gc\.auto|user\.(name|email)'
+    r'|remote\.[a-z0-9_-]+\.(url|fetch)|branch\.[^\s]+\.(remote|merge)')
 
 
 def _harden(repo, bundle):
@@ -29,15 +39,18 @@ def _reject_credentials(repo):
     worktree_config = repo / '.git' / 'config.worktree'
     if worktree_config.exists() or worktree_config.is_symlink():
         raise BaseTransferError('Credential-bearing Git configuration is forbidden')
-    # Read key NAMES only. Never return configuration values in an error.
-    names = _git(repo, 'config', '--no-includes', '--local', '--name-only', '--list').lower().splitlines()
-    if any(name.startswith(('credential.', 'include.', 'includeif.'))
-           or name == 'extensions.worktreeconfig'
-           or (name.startswith('url.') and name.endswith(('.insteadof', '.pushinsteadof')))
-           or (name.startswith('http.') and name.endswith(('.extraheader', '.cookiefile', '.sslcert', '.sslkey')))
-           or (name.startswith('remote.') and name.endswith('.pushurl')) for name in names):
-        raise BaseTransferError('Credential-bearing Git configuration is forbidden')
-    for remote in _git(repo, 'remote').splitlines():
+    # Values are read only to check them here and never appear in an error.
+    # -z keeps a value with line breaks from posing as another key.
+    entries = [e.partition('\n') for e in _git(repo, 'config', '-z', '--no-includes', '--local', '--list').split('\0') if e]
+    remotes = set(_git(repo, 'remote').splitlines())
+    for name, _, value in entries:
+        name = name.lower()
+        if not ALLOWED_CONFIG.fullmatch(name):
+            raise BaseTransferError('Credential-bearing Git configuration is forbidden')
+        # branch.<name>.remote may hold a URL instead of a remote's name.
+        if name.endswith('.remote') and name.startswith('branch.') and value not in remotes:
+            raise BaseTransferError('Credential-bearing Git configuration is forbidden')
+    for remote in remotes:
         urls = _git(repo, 'remote', 'get-url', '--all', remote).splitlines()
         if any('@' in url or '?' in url or '#' in url for url in urls):
             raise BaseTransferError('Credential-bearing Git configuration is forbidden')
