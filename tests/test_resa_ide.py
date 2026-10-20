@@ -811,8 +811,9 @@ class ResaIdeFranFil(unittest.TestCase):
 
         # Stäng den aktiva fliken: grannfliken öppnas. Sista fliken kan inte stängas.
         p.click("#vyFlikar .vy-flik.aktiv .vy-flik-stang")
-        p.wait_for_function("location.hash !== '#costs'")
-        self.assertEqual(p.locator("#vyFlikar .vy-flik").count(), 2)
+        p.wait_for_function("location.hash !== '#costs' && document.querySelectorAll('#vyFlikar .vy-flik').length === 2")
+        self.assertFalse(p.locator("#vyFlikar .vy-flik a[href='#costs']").count())
+        self.assertTrue(p.locator(".vy-flik-meny a[href='#costs']").count(), "stängd vy går att öppna igen via +")
         p.click("#vyFlikar .vy-flik-stang >> nth=0")
         p.wait_for_function("document.querySelectorAll('#vyFlikar .vy-flik').length === 1")
         self.assertEqual(p.locator("#vyFlikar .vy-flik-stang").count(), 0)

@@ -23,7 +23,8 @@ $('vyFlikar')?.addEventListener?.('scroll',flikFlyter,{passive:true});
 function stangFlik(v){
  const i=oppnaFlikar.indexOf(v);if(i<0||oppnaFlikar.length<2)return;
  oppnaFlikar.splice(i,1);flikSpara(FLIK_NYCKEL,oppnaFlikar);
- if(v===flikAktiv())location.hash='#'+oppnaFlikar[Math.min(i,oppnaFlikar.length-1)];else ritaFlikar();
+ if(v===flikAktiv())location.hash='#'+oppnaFlikar[Math.min(i,oppnaFlikar.length-1)];
+ ritaFlikar(); // hashen är redan ny; rita direkt i stället för att vänta på hashchange
 }
 // Nyckel per kort: id om det finns, annars vy + rubrik, så att läget överlever omritningar.
 function kortRubrik(c){return c.querySelector(':scope > h2, :scope > h3, :scope > .row > h2, :scope > .row > h3, :scope > div > h2');}
