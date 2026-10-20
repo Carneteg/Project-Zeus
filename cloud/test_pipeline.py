@@ -3,6 +3,7 @@ import copy
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -206,7 +207,8 @@ class PreviewPipelineTests(unittest.TestCase):
 
 class SyntheticJobProofTests(unittest.TestCase):
     def test_pack_and_publisher_replay_use_same_real_bundle_identity(self):
-        from cloud.pipeline_proof import pack_fixture, publish_fixture
+        from cloud.pipeline_proof import (VANTAR_PA_PUBLICERINGSKONTRAKTET,
+                                          pack_fixture, publish_fixture)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             artifact, results, out = root/'package', root/'results', root/'proof'
@@ -226,9 +228,35 @@ class SyntheticJobProofTests(unittest.TestCase):
             publish_fixture(artifact, results, out, 123, 1)
             report = read_object(out/'proof.json', 16000)
             self.assertFalse(report['live_delivery'])
-            self.assertTrue(report['lost_ack_replayed'])
-            self.assertEqual(report['pushes'], 1)
             self.assertEqual(report['commit'], trusted['commit_sha'])
+            # Until the publisher accepts zeus_tests/<slug>/ and the katalog
+            # receipt, the proof must stop before any push and say why.
+            self.assertEqual(report['publication'], 'vantar_pa_publiceringskontraktet')
+            self.assertIn(report['reason'], VANTAR_PA_PUBLICERINGSKONTRAKTET)
+            self.assertEqual(report['pushes'], 0)
+
+    def test_fixture_starts_without_tests_and_variants_differ_only_as_intended(self):
+        from cloud.pipeline_proof import pack_fixture
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            artifact, repo = root/'package', root/'repo'
+            pack_fixture(artifact, 123, 1)
+            subprocess.run(['git', 'init', '-q', '--bare', str(repo)], check=True)
+            def git(*args):
+                return subprocess.run(['git', '-C', str(repo), *args], check=True,
+                                      capture_output=True, text=True).stdout
+            git('fetch', '-q', str(artifact/'base.bundle'), 'main:base')
+            filer = {}
+            for namn, paket in [('gron', artifact), ('rod', artifact/'varianter/rod'),
+                                ('utan_tester', artifact/'varianter/utan_tester')]:
+                git('fetch', '-q', str(paket/'bygge.bundle'), f'HEAD:{namn}')
+                filer[namn] = set(git('ls-tree', '-r', '--name-only', namn).split())
+            self.assertEqual(set(git('ls-tree', '-r', '--name-only', 'base').split()),
+                             {'README.md', 'demo/index.html'})
+            self.assertIn('zeus_tests/demo/test_sida.py', filer['gron'])
+            self.assertEqual(filer['rod'], filer['gron'])
+            self.assertEqual(git('diff', '--name-only', 'gron', 'rod').split(), ['demo/index.html'])
+            self.assertFalse(any(f.startswith('zeus_tests/') for f in filer['utan_tester']))
 
 
 if __name__ == '__main__':

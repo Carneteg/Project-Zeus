@@ -41,6 +41,20 @@ def tearDownModule():
     Path(_TOM_GITCONFIG.name).unlink(missing_ok=True)
 
 
+
+TESTKOD = ('import unittest\nfrom pathlib import Path\n'
+           'class Sida(unittest.TestCase):\n'
+           '    def test_rubrik(self):\n'
+           '        self.assertIn("Bokning", Path("frisor/index.html").read_text(encoding="utf-8"))\n')
+
+
+def skriv_testfil(lev, namn="test_sida.py", text=TESTKOD):
+    """#104/#105: projektets test i zeus_tests/<slug>/, som agenten skriver det."""
+    lev.testmapp.mkdir(parents=True, exist_ok=True)
+    (lev.testmapp / namn).write_text(text, encoding="utf-8")
+    return lev.testmapp / namn
+
+
 class Repo(unittest.TestCase):
     """A bare origin with main, and a clone as ZEUS_PRODUKTER_REPO."""
 
@@ -85,11 +99,70 @@ class Repo(unittest.TestCase):
         lev = self.lev()
         self.assertFalse(lev.kontroll()["ok"])
         (lev.mapp / "index.html").write_text("<h1>Bokning</h1>", encoding="utf-8")
+        skriv_testfil(lev)
         self.assertTrue(lev.kontroll()["ok"])
         (lev.mapp / "app.js").write_text("const k = 'sk_live_abc';", encoding="utf-8")
         res = lev.kontroll()
         self.assertFalse(res["ok"])
         self.assertIn("liknar en nyckel", res["fel"][0])
+        lev.cleanup()
+
+    # #104/#105: projektets egna tester i zeus_tests/<slug>/, aldrig i mappen och aldrig i en annans.
+    def test_the_agent_may_write_test_files_only_directly_in_its_own_test_folder(self):
+        lev = self.lev()
+        policy = lev.build_policy()
+        self.assertEqual(lev.testkatalog, "zeus_tests/frisor")
+        self.assertIsNone(policy("write_file", {"path": "zeus_tests/frisor/test_sida.py"}))
+        for bad in ("zeus_tests/frisor/hjalp.py", "zeus_tests/frisor/__init__.py", "zeus_tests/frisor/data.json",
+                    "zeus_tests/frisor/sub/test_x.py", "zeus_tests/annat/test_x.py", "tests/test_x.py",
+                    "zeus_tests/test_x.py", "zeus_tests/frisor/../annat/test_x.py", "zeus_tests/frisor/Test_X.py"):
+            self.assertFalse(policy("write_file", {"path": bad})["success"], bad)
+        lev.cleanup()
+
+    def test_check_requires_a_test_and_nothing_else_in_the_test_folder(self):
+        lev = self.lev()
+        (lev.mapp / "index.html").write_text("<h1>Bokning</h1>", encoding="utf-8")
+        res = lev.kontroll()
+        self.assertFalse(res["ok"])
+        self.assertIn("inga tester i zeus_tests/frisor/", res["fel"][0])
+        lev.testmapp.mkdir(parents=True, exist_ok=True)
+        (lev.testmapp / "README.md").write_text("inte ett test", encoding="utf-8")
+        self.assertFalse(lev.kontroll()["ok"], "a file that is not a test does not count")
+        skriv_testfil(lev)
+        self.assertIn("hör inte hemma i testmappen", " ".join(lev.kontroll()["fel"]))
+        (lev.testmapp / "README.md").unlink()
+        self.assertTrue(lev.kontroll()["ok"])
+        (lev.testmapp / "under").mkdir()
+        self.assertIn("inga undermappar", " ".join(lev.kontroll()["fel"]))
+        (lev.testmapp / "under").rmdir()
+        skriv_testfil(lev, "test_nyckel.py", "K = 'sk_live_abc'\n")
+        self.assertIn("liknar en nyckel", " ".join(lev.kontroll()["fel"]))
+        lev.cleanup()
+
+    def test_commit_review_diff_and_head_cover_both_folders_and_nothing_else(self):
+        lev = self.lev()
+        (lev.mapp / "index.html").write_text("<h1>Bokning</h1>", encoding="utf-8")
+        skriv_testfil(lev)
+        sha, files = lev.commit()
+        self.assertEqual(sorted(files), ["frisor/index.html", "zeus_tests/frisor/test_sida.py"])
+        self.assertEqual(sorted(lev.huvud()[1]), ["frisor/index.html", "zeus_tests/frisor/test_sida.py"])
+        diff, _ = lev.diff(sha, lev.mappar)
+        self.assertIn("zeus_tests/frisor/test_sida.py", diff)
+        self.assertIn("frisor/index.html", diff)
+        self.assertNotIn("annat/", lev.diff(sha, lev.mappar)[0])
+        # Ett hjälpskript i testmappen (skrivet förbi verktygen) följer aldrig med.
+        (lev.testmapp / "hjalp.py").write_text("x = 1\n", encoding="utf-8")
+        with self.assertRaisesRegex(RuntimeError, "utanför sin mapp och sin testmapp"):
+            lev.commit()
+        lev.cleanup()
+
+    def test_a_product_without_tests_still_commits_only_its_folder(self):
+        # Utan testmapp (äldre arbetskopia) fungerar commit som förut.
+        lev = self.lev()
+        lev.testmapp.rmdir()
+        (lev.mapp / "index.html").write_text("<h1>Bokning</h1>", encoding="utf-8")
+        _, files = lev.commit()
+        self.assertEqual(files, ["frisor/index.html"])
         lev.cleanup()
 
     def test_commit_and_push_only_the_folder_to_main(self):
@@ -132,6 +205,7 @@ class Repo(unittest.TestCase):
         self.assertNotIn("document.cookie", js)
         self.assertNotIn("localStorage", js)
         self.assertIsNone(projekt.SECRET.search(js))
+        skriv_testfil(lev)
         self.assertTrue(lev.kontroll()["ok"])
         lev.cleanup()
 
