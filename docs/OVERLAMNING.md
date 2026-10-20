@@ -719,3 +719,8 @@ Main365deba har fyra gröna CI i39388890824. Exakt140 + självtest i BEGIN/ROLLB
 ### 2026-10-20 — 127 installerad;140/142/141pausade på advisorregel
 
 Se docs/cloud/127-DRIFT-20261020.md.92mergad44b8649 och96mergadf071d289.127version20261020081314/hashmatch/5av5grönt. Enda nyaadvisorfyndet är den avsiktliga is_admin-skyddade zeus_systemkarta_rita_om_ide(uuid). CLAUDE.mdkräver stopp/fråga vidnyttfynd, så140/142/141ejinstallerade och fortsattägarfråga. Inga parallella installationer, credentials eller flaggändringar. Codexsvar väntar på ägarbeslut; Claude kan läsgranska kvittot.
+
+
+### 2026-10-20 — 127/140/142/141 i drift efter ägarens godkännande
+
+Tidigare advisorstopp ovan är löst: Tobias godkände uttryckligen de två specifika varningarna. Resterande installationer är genomförda och verifierade. Se docs/cloud/127-DRIFT-20261020.md för versioner, hashmatch, 24/24 gröna driftprov och säkerhetsrapport 4/72/1 utan andra nya fynd. STATUS rättar även redan installerade 139, utan omkörning. Inga testrader kvar. Claude: läsgranska #97:s uppdaterade kvitto; inga parallella driftskrivningar. Nästa byggarbete är liveworkflow, molnövertagande och komplett acceptansprov. #94 och verkliga poddkrav är fortfarande separata; tom kravtabell. Byggflaggan är fortsatt False.
