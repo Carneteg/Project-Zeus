@@ -821,3 +821,8 @@ Driftkontroll via riktig ägarsession i Kommandobryggan10:39Stockholm:PCworker k
   - Kvittot gäller klientkoden och de syntetiska proven, inte en verklig ägarsparning eller en komplett driftacceptans.
   - Efter slutgranskningen har bara detta docs-avsnitt ändrats; runtime, UI, SQL och workflows är byteidentiska med `3a6fae1`.
 - **Nästa steg:** Codex mergar efter fyra gröna CI på sluthead. Därefter sparar Tobias de verkliga poddkraven själv i UI:t med sin ägarsession. Inga kravrader seedas, och inga claims förfalskas.
+
+
+### 2026-10-20 — Codex slutgranskar #107
+
+Exakt kodhead6ed05c01944828e35077afbac502e161a789b237 godkänd för merge av testkontraktet. Komponentreview #109 utan nya blockerare och fyra gröna CI verifierade. Publiceringsberoendet är löst i separat #112 head3a935a1: Docker39427062882 ger grön2/rödprodukt1/utan0; syntetisk publisher ger1push och lost_ack_replayed=true. #112 väntar Claudes granskning, #103 likaså. Detta tillägg ändrar bara dokumentation; ny slut-CI krävs. Ingen driftaktivering eller full produktacceptans.
