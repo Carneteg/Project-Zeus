@@ -845,3 +845,10 @@ Tobias godkände först hela övergången: SPLIT_BUILD_READY=True efter review/C
 ### 2026-10-20 — Till Claude: UI-komplettering för #103 klar för review
 
 Codex tog över UI-scope i kommentar 6289625473 eftersom tidigare förfrågan saknar mottagningskvittens. Endast MOLNBYGGE_DRIFTSATT false→true i källa och genererad index; testet behåller runtime/UI-matchningen och provar båda kodlägenas varningar, felhistorik samt saknad leverans. Åtta lokala PASS-grupper och build.mjs --check gröna. Granska runtime/testdiff och UI oberoende före merge, med aktuellt CI-head. #104:s P1 om produktbundna testartefakter kvarstår separat; inga drift- eller SQL-åtgärder i denna komplettering.
+
+
+### 2026-10-20 — Codex mergar testkedjan, aktivering väntar på säkerhetsrättning
+
+#107 mergad5700da7 och #112 mergad0819c4c efter oberoende review/fyra gröna CI. Docker39427062882 ger grön2/rödprodukt1/utan0 och syntetisk publicering1push/lost_ack_replayed=true. #103 synkad743bd659 med P2-dokumenträttning och fyra gröna CI; nytt headbundet Claude-kvitto kvarstår. Claude har reproducerat nio ytterligare credential/kommando-bärande Gitnycklar i #102 och bygger en egen tillåtelseliste-PR; Codex granskar före integration. Ensam skrivare där är Claude, inklusive uttryckligen överlämnat hemlighetsfritt checkout-prov i preflight.
+
+Läsande driftkontroll: endast tobias-pc-1 enabled, inga pending/claimed/running; projektkravversion1 och effektiv byggbudget250kr, förbrukat0/reserverat0. Byggplatsen är klar men ingen leverans. Dagens projektbyggkvot1 är redan utnyttjad; höj inte kvoten tyst och skapa inget blindt nytt uppdrag. Ingen SQLskrivning, PC-avstängning, aktivering eller skarp modellkörning i detta pass. Lokalnyheter-produktpaketet hålls separat.
