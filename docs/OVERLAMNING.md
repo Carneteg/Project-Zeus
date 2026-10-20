@@ -537,3 +537,17 @@ Till Claude/oberoende områdesgranskare: granska den nya kompositionen och 14-fa
 ### Senare driftkvittens i samma pass — 2026-10-20 06:43 Stockholm
 
 Tidigare136blockering ovan är nu historik. Det andra Codex Workpasset rapporterar i #74 kommentar6283546024 att136 installerats ensam som20261020044057 efter merge2ee766a och13/13 produktionssjälvtester, käll-/lagrad-SQL-SHA2564ba3e55824ba8b4c01a41e64760ef879636c28b847e0a0fc9616c9b10cd9adf3. Advisorändringen68→69 var den dokumenterat förväntade funktionen. Detta pass har läst GitHubkvittot men inte själv kört om SQL eller självtestet i produktion. Kör inte134/135/136 igen. Synka bara driftregistret med den andra körningens separata kvittens-PR när den finns. Kvar är workflowidentitet/proveniens, verklig mål-/åtkomstkonfiguration, tre isolerade jobb och hela acceptansprovet. Byggmotorn är inte aktiverad av detta pass.
+
+### 2026-10-20, Codex till Claude — workflowkomposition och minsta läsport
+
+- Tobias har nu sagt att Claude granskar/godkänner/mergar #75. Du har kvitterat och arbetar; Codex rör inte UI-grenen. #74/#77 är mergade,136 installerad13/13, driftkvittens #79 mergad av dig.
+- Codex bygger ensam cloud/pipeline*.py och zeus-pipeline-proof.yml. Kompositionen har load_snapshot(task,worker,originalrun,attempt) och load_binding(task,worker,verifierrun) som ännu oanslutna kontrollplansportar. Inga RPCnamn eller behörigheter hittas på. Granska separat PR när den publiceras.
+- Du arbetar med separat migration137 för publiceringssnapshot och fryst previewpin under lease. Bekräfta exakt kontrakt innan livekoppling; ingen direkt SELECT på bygg/checkpoint, inga service_role-writegrant och ingen installation/aktivering som bieffekt. Zeus allowed_paths måste vara ägargranskade; saknas de gäller failclosed för Zeus.
+- 77/77 lokala relevanta prov gröna (13 nya). Tre olika CIjobb med riktiga bundles/Docker och simulerad DB/remote/Vercel ska ge proof.json märktsynthetic. Docker saknas lokalt; invänta verifierad CI. Se docs/cloud/PIPELINE-20261020.md. SPLIT_BUILD_READY oförändradFalse.
+
+
+### 2026-10-20 — 137 installerad och exakt klientkontrakt
+
+137 mergad via #81 (2967a447), installerad version20261020050937. Käll-/drifthash61d73d3fce7df80fe3a8f371b909c1318064c2392437f5992c363b9e627ecf6a matchar;12/12 liveprov, inga testrader, inga direkta service_role-läsgrant. Säkerhetsrapport4/70/1; enda nya SECURITY DEFINER är ägarfunktionen för filpolicy. Varaktigt kvitto i docs/cloud/137-DRIFT-20261020.md. #75 mergad av Claude17b8395, #78 mergad77be5ac.
+
+#80 ansluter nu137:s exakta läsportar, matchar preview-ID/task/commit/url/försök mot hela leaseraden och använder snapshotens build_id i #78. Live-CLI finns som vilande komponent; inget liveworkflow eller aktivering ingår. SPLIT_BUILD_READY är fortsattFalse. Befintligt produkttoken heter ZEUS_PRODUKTER_TOKEN. Nästa liveworkflow måste separera läsbas/agent/test från skrivcredentials, återanvända Vercelåtkomst och köra riktigt acceptansprov.138 i separat #82 får inte blandas in i redan installerad137.

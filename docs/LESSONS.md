@@ -257,3 +257,14 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 
 
 - 2026-10-20, Codex: När publicering och checkpointregistrering kopplas ihop ska båda kontrollplanens poster bindas till samma original-build/task/run/attempt och samma commit/ref innan deploymentmetadata hämtas. Registrering är inte verifierad leverans. Förlorad push- eller DB-kvittens ska bevisas över hela sammansättningen med riktig lokal Git och separerade, syntetiska transportnycklar.
+
+- 2026-10-20, Codex: Koppla aldrig publicering till manifestets påstådda typ/slug/filpolicy. 134hamta ger paketidentitet men ingen komplett publiceringssnapshot, och byggtabellens service_role-SELECT är avsiktligt återkallad. Använd minsta granskade snapshot-/binding-RPC, inte tabellgrant. Bind kvalitetsgranskningen till samma commit; ett trejobbsprov med simulerad DB/Vercel måste alltid märkas synthetic/live_delivery:false och får inte räknas som skarp projektleverans.
+
+- 2026-10-20, Codex: run_visual använder bara visual_image_tag och bygger inte avbilden. Varje ny separat testrunner måste köra betrodd build_visual_image före någon genererad kod; annars ger Docker125 och publiceringen ska fortsatt stoppas. Bevara röd kvalitetsgrind och kör om hela trejobbsprovet efter rättning.
+
+
+### 2026-10-20 — 137 installerad och exakt klientkontrakt
+
+137 mergad via #81 (2967a447), installerad version20261020050937. Käll-/drifthash61d73d3fce7df80fe3a8f371b909c1318064c2392437f5992c363b9e627ecf6a matchar;12/12 liveprov, inga testrader, inga direkta service_role-läsgrant. Säkerhetsrapport4/70/1; enda nya SECURITY DEFINER är ägarfunktionen för filpolicy. Varaktigt kvitto i docs/cloud/137-DRIFT-20261020.md. #75 mergad av Claude17b8395, #78 mergad77be5ac.
+
+#80 ansluter nu137:s exakta läsportar, matchar preview-ID/task/commit/url/försök mot hela leaseraden och använder snapshotens build_id i #78. Live-CLI finns som vilande komponent; inget liveworkflow eller aktivering ingår. SPLIT_BUILD_READY är fortsattFalse. Befintligt produkttoken heter ZEUS_PRODUKTER_TOKEN. Nästa liveworkflow måste separera läsbas/agent/test från skrivcredentials, återanvända Vercelåtkomst och köra riktigt acceptansprov.138 i separat #82 får inte blandas in i redan installerad137.
