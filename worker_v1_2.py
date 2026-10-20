@@ -360,7 +360,14 @@ BYGG_TESTRAD = ("\n\nKör inte hela testsviten själv; workern kör den efter di
 # Steg 2 (081): projektets uppdrag skriver en statisk sajt i sin mapp; workern
 # kontrollerar, committar, publicerar och pushar efteråt.
 PROJEKT_RAD = ("\n\nSkriv bara i projektets mapp (se projekt_lage) med write_file: en statisk sajt "
-               "med index.html, egen CSS och bilder som SVG. Inga nycklar, inga externa skript utom "
+               "med index.html, egen CSS och bilder som SVG. "
+               # #104/#105: produktens egna tester bredvid mappen, i zeus_tests/<slug>/.
+               "Skriv också minst en testfil zeus_tests/<mappens namn>/test_<namn>.py (unittest, bara "
+               "standardbiblioteket) som prövar ägarens produktkrav i projekt_lage (beställda krav och acceptans) "
+               "mot sajtens filer, som läses relativt reporoten, till exempel Path(\"<mappens namn>/index.html\"). "
+               "Ett fel i produkten ska få testet att falla; ett test som alltid går igenom räknas inte. "
+               "Bara filer som heter test_*.py, inga undermappar och inget annat i testmappen. Kör inte testerna "
+               "själv: de körs isolerat efter dig. Inga nycklar, inga externa skript utom "
                "betallänken från projekt_saljlank. Hitta inte på kunder, omdömen eller siffror. "
                "Workern röktestar sajten i en webbläsare innan den publiceras: inga trasiga länkar, "
                "inga fel i konsolen, inga externa skript och köpknappen går till Stripe. "
@@ -1367,7 +1374,7 @@ def _leverera_projekt(client, task_id, lev, granskare=None, steg=None):
     if granskare:
         try:
             gr = granskare(lev, _sha, files, {"visuell": {k: vis.get(k) for k in ("ok", "vyer", "varningar", "tillstand")}},
-                           mapp=lev.slug)
+                           mapp=getattr(lev, "mappar", lev.slug))
         except Exception as e:
             registrera_utfall(client, task_id, "granskning", "misslyckad", "annat", str(e)[:200], {"commit": _sha},
                               nyckel=f"{task_id}:granskning:{_sha}")

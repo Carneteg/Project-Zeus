@@ -171,13 +171,15 @@ class TestJob(Base):
         data = self.park()
         seen = {}
 
-        def run_tests(tree, commit, image=None):
+        def run_tests(tree, commit, image=None, katalog='saknas'):
             seen['files'] = sorted(p.relative_to(tree).as_posix() for p in Path(tree).rglob('*') if p.is_file())
+            seen['katalog'] = katalog
             return {**GRON, 'commit': commit}
         with patch.object(mt.sandlada, 'run_tests', side_effect=run_tests):
             result, granskad = mt.run(self.origin, self.ut, self.t / 'res')
         self.assertTrue(result['ok']); self.assertEqual(result['commit'], data['commit_sha'])
         self.assertEqual(seen['files'], ['README.md', 'app.py', 'tests/__init__.py'])
+        self.assertIsNone(seen['katalog'], 'a Zeus build keeps tests/')
         self.assertEqual(json.loads((self.t / 'res' / 'test-resultat.json').read_text()), result)
         self.assertEqual(granskad, {})
 
@@ -203,19 +205,44 @@ class TestJob(Base):
         mut = {'antal': 1, 'korda': 1, 'dodade': 1, 'overlevande': [], 'ej_korda': 0,
                'mutanter': [{'fil': 'a.py', 'rad': 1, 'typ': 'retur', 'beskrivning': 'x', 'utfall': 'dodad'}], 'ok': True}
         vis = {'ok': True}
-        with patch.object(mt.sandlada, 'run_tests', side_effect=lambda t, c, image=None: {**GRON, 'commit': c}), \
+        seen = []
+
+        def gron(t, c, image=None, katalog=None):
+            seen.append(katalog)
+            return {**GRON, 'commit': c, 'katalog': katalog, 'kommando': ' '.join(mt.sandlada.test_command(katalog))}
+        with patch.object(mt.sandlada, 'run_tests', side_effect=gron), \
              patch.object(mt.granskning, 'run_mutations', return_value=mut) as rm, \
              patch.object(mt.granskning, 'run_visual', return_value=vis) as rv:
-            _, granskad = mt.run(self.origin, self.ut, self.t / 'res', mutanter=3)
+            result, granskad = mt.run(self.origin, self.ut, self.t / 'res', mutanter=3)
         self.assertEqual(granskad, {'mutation': mut, 'visuell': vis})
         self.assertEqual(rv.call_args[0][1], 'bokning')
-        self.assertTrue(rm.called)
-        with patch.object(mt.sandlada, 'run_tests', side_effect=lambda t, c, image=None: {
+        # #104/#105: the project's derived test folder, the same for the tests and the mutants.
+        self.assertEqual(seen, ['zeus_tests/bokning'])
+        self.assertEqual(rm.call_args.kwargs['katalog'], 'zeus_tests/bokning')
+        self.assertEqual(result['katalog'], 'zeus_tests/bokning')
+        self.assertEqual(result['kommando'], 'python -m unittest discover -v -s zeus_tests/bokning')
+        with patch.object(mt.sandlada, 'run_tests', side_effect=lambda t, c, image=None, katalog=None: {
                 **GRON, 'commit': c, 'ok': False, 'misslyckade': 1, 'fel_tester': ['t']}), \
              patch.object(mt.granskning, 'run_mutations') as rm, \
              patch.object(mt.granskning, 'run_visual', return_value=vis):
             mt.run(self.origin, self.ut, self.t / 'res2', mutanter=3)
         self.assertFalse(rm.called, 'no mutants for red tests')
+
+    def test_a_project_manifest_with_a_bad_slug_or_tampered_commit_is_red_and_names_its_folder(self):
+        lev = Lev(self.repo, slug='bokning'); lev.files = {'bokning/index.html': '<h1>x</h1>'}
+        _, data = mb.parkera(Rpc(), {'id': TASK}, 'w1', lev, godkand, self.ut, RUN)
+        for slug in ('-bokning', 'bokning-', '../x', 'zeus_tests'):
+            (self.ut / mb.MANIFEST).write_text(json.dumps(dict(data, projekt_slug=slug)))
+            with patch.object(mt.sandlada, 'run_tests') as rt:
+                result, _ = mt.run(self.origin, self.ut, self.t / 'res')
+            self.assertFalse(result['ok']); self.assertIn('projektmapp', result['fel'])
+            self.assertFalse(rt.called, slug)
+            self.assertNotIn('katalog', result)
+        (self.ut / mb.MANIFEST).write_text(json.dumps(dict(data, commit_sha='f' * 40)))
+        result, _ = mt.run(self.origin, self.ut, self.t / 'res')
+        self.assertFalse(result['ok'])
+        self.assertEqual(result['katalog'], 'zeus_tests/bokning')
+        self.assertEqual(result['kommando'], 'python -m unittest discover -v -s zeus_tests/bokning')
 
 
 if __name__ == '__main__':

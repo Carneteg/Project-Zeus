@@ -197,6 +197,62 @@ class RunTests(unittest.TestCase):
             s.validate_result(r)
 
 
+class ProjectTestFolder(unittest.TestCase):
+    """#104/#105: a project's tests are exactly zeus_tests/<slug>, the same
+    folder and command in the run, the receipt and the mutants."""
+    def fake(self, out, code=0):
+        seen = []
+        def stream(cmd, timeout, on_stop=None):
+            seen.append(cmd)
+            return code, out.encode(), None
+        return stream, seen
+
+    def test_the_command_runs_only_the_project_folder_and_the_receipt_names_it(self):
+        stream, seen = self.fake('Ran 1 test in 0.0s\n\nOK\n')
+        r = s.run_tests('/tmp', SHA, stream=stream, remove=lambda n: None, katalog='zeus_tests/bokning')
+        self.assertTrue(r['ok'])
+        self.assertEqual(seen[0][-7:], ['python', '-m', 'unittest', 'discover', '-v', '-s', 'zeus_tests/bokning'])
+        self.assertEqual(r['katalog'], 'zeus_tests/bokning')
+        self.assertEqual(r['kommando'], 'python -m unittest discover -v -s zeus_tests/bokning')
+        s.validate_result(r)
+
+    def test_zeus_builds_keep_tests_and_no_folder_field(self):
+        stream, seen = self.fake('Ran 1 test in 0.0s\n\nOK\n')
+        r = s.run_tests('/tmp', SHA, stream=stream, remove=lambda n: None)
+        self.assertEqual(tuple(seen[0][-7:]), s.TEST_COMMAND)
+        self.assertNotIn('katalog', r)
+
+    def test_zero_tests_or_a_missing_folder_is_red_and_says_where(self):
+        for out, code in (('\nRan 0 tests in 0.0s\n\nNO TESTS RAN\n', 5),
+                          ("ImportError: Start directory is not importable: 'zeus_tests/bokning'\n", 1)):
+            stream, _ = self.fake(out, code)
+            r = s.run_tests('/tmp', SHA, stream=stream, remove=lambda n: None, katalog='zeus_tests/bokning')
+            self.assertFalse(r['ok']); self.assertEqual(r['antal'], 0)
+            self.assertIn('zeus_tests/bokning', r['fel'])
+            s.validate_result(r)
+
+    def test_a_failing_project_test_is_red(self):
+        stream, _ = self.fake('FAIL: test_rubrik (test_sida.Sida.test_rubrik)\n\nRan 1 test in 0.0s\n\nFAILED (failures=1)\n', 1)
+        r = s.run_tests('/tmp', SHA, stream=stream, remove=lambda n: None, katalog='zeus_tests/bokning')
+        self.assertFalse(r['ok']); self.assertEqual(r['misslyckade'], 1)
+        s.validate_result(r)
+
+    def test_free_strings_and_other_folders_are_refused_before_any_container(self):
+        for katalog in ('tests/bokning', 'zeus_tests/../tests', 'zeus_tests/bokning/x', 'zeus_tests/b',
+                        'zeus_tests/-bok', 'zeus_tests/bokning; rm -rf /', 'zeus_tests', '', 'tests '):
+            with self.assertRaises(s.SandladaFel, msg=katalog):
+                s.run_tests('/tmp', SHA, stream=lambda *a, **k: self.fail('a container started'),
+                            remove=lambda n: None, katalog=katalog)
+
+    def test_a_receipt_whose_command_does_not_match_its_folder_is_refused(self):
+        stream, _ = self.fake('Ran 1 test in 0.0s\n\nOK\n')
+        r = s.run_tests('/tmp', SHA, stream=stream, remove=lambda n: None, katalog='zeus_tests/bokning')
+        for change in ({'kommando': 'python -m unittest discover -v -s tests'},
+                       {'katalog': 'zeus_tests/annat-projekt'}, {'katalog': 'tests'}, {'katalog': 5}):
+            with self.assertRaises(s.SandladaFel, msg=change):
+                s.validate_result({**r, **change})
+
+
 class StreamOutput(unittest.TestCase):
     """stream_output with a real process, no Docker."""
 

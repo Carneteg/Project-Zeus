@@ -9,7 +9,7 @@ function forloppRad(pid){const d=typeof thinData==='object'&&thinData?thinData.z
 function forloppKr(v){return v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('sv-SE',{maximumFractionDigits:2})+' kr';}
 // Tobias 2026-10-19: ett misslyckat bygge får inte visas som "Väntar på första bygget". Skilj datorns
 // saknade konfiguration från molnbygget, som inte är driftsatt så länge cloud_runtime.SPLIT_BUILD_READY är False.
-const MOLNBYGGE_DRIFTSATT=false;
+const MOLNBYGGE_DRIFTSATT=true;
 function projektByggLage(r){
  if(!r||r.bygg_status==='klar'||Number(r.pagaende)>0||Number(r.bygg_klara)>0||!(Number(r.bygg_misslyckade)>0))return null;
  const fel=String(r.senaste_fel||''),pc=/ZEUS_PRODUKTER_REPO/.test(fel);
