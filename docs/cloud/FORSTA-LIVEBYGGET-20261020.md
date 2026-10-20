@@ -50,3 +50,10 @@ Rapportera blockerare med exakt tjänst, felkod och nästa handling, aldrig heml
 | Agent/Docker/oberoende granskning | Ej kört |
 | Git/Vercel/URL/checkpoint | Ej kört |
 | Kostnad och återstående krav | Ej kört |
+
+## Uppdatering 11:36 Stockholm
+Ägarens sparning är nu verifierad för lokala-ai-nyhetspoddar: version1, källa github:Carneteg/Project-Zeus#86, sparad11:35:23. Projektet har250kr byggbudget,0kr förbrukat, uppskattad total450kr. Estimatet är inte ett budgetbeslut. Det andra projektet lokala-ai-nyhetspoddar-2 visar fortfarande inga sparade krav; föregående projekts sparningsmeddelande ligger kvar efter projektbyte och är inte bevis för detta projekt.
+
+Aktiveringsdiffen provades endast i lokal testkopia:73/74 berörda prov gröna; det återstående testet låser dagens False-default med både assertIs och källtext. Före framtida aktivering ska testet behålla sin uttryckliga stängd-grind-provning med patch(False), medan produktionsvärdet granskas som separat aktiveringsbeslut. Inga testspärrar ändrade i detta pass.
+
+Automatisk godkännandegranskning nekade skrivningen av SPLIT_BUILD_READY=True på granskningsgrenen eftersom uttryckligt aktiveringsgodkännande saknas. Ingen runtimecommit skapades, inget workflow startades. Lokal runtime återställdes till False. Ingen alternativ väg används. Ägaren behöver godkänna den exakta flaggändringen före nytt skrivförsök; review, grönCI, kö-/budgetkontroll och ensamt övertagande återstår även efter ett ja.
