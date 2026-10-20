@@ -293,3 +293,5 @@ Workflowet förbereder en begränsad kö vid main-push/manuell start och timvis 
 - 2026-10-20, Codex/Claude (#94): En JSON-signatur måste skilja okänt från känt tomt (`undefined` och `null` blir båda `null`). Prova övergångar och fördröjda sparanrop genom de verkliga render- och sparfunktionerna: bind svaret till session, generation och projekt, och radera aldrig ett utkast som ändrats medan anropet pågick. Rena HTML-hjälparprov kan vara gröna medan användarens utkast försvinner.
 
 - 2026-10-20, Codex: Chattbekräftelse och ifyllt kravformulär är inte ett sparat krav. Läs åter projektets kravversion före molnstart. Om nativeconfirmaccept fastnar i browsertransporten, rapportera exakt UIhinder och fortsätt oberoende förberedelser; använd inte service_role eller förfalskade ägarclaims som ersättning.
+
+- 2026-10-20, Codex: Om automatisk granskning nekar aktiveringsskrivning trots ett ja i överförd konversation, dokumentera både frågans exakta omfattning och avslaget; använd ingen indirekt skrivväg. Bevara aktiv ensam exekverare tills godkänd molnövergång kan genomföras och rapportera lokala prov separat från driftbevis.
