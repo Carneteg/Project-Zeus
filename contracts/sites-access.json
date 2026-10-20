@@ -33,6 +33,7 @@
     "zeus_projekt_pausa": "rpc/zeus_projekt_pausa.args.schema.json",
     "zeus_projekt_hoj_budget": "rpc/zeus_projekt_hoj_budget.args.schema.json",
     "zeus_projekt_satt_scope": "rpc/zeus_projekt_satt_scope.args.schema.json",
+    "zeus_projekt_satt_produktkrav": "rpc/zeus_projekt_satt_produktkrav.args.schema.json",
     "zeus_ide_underlag_skicka": "rpc/zeus_ide_underlag_skicka.args.schema.json",
     "zeus_ide_board_overstyr": "rpc/zeus_ide_board_overstyr.args.schema.json",
     "zeus_ide_ateruppta": "rpc/zeus_ide_ateruppta.args.schema.json",
@@ -116,7 +117,8 @@
     "zeus_leveranssteg_status",
     "zeus_projekt_utforande",
     "zeus_manuell_tid",
-    "zeus_projekt_infrastruktur"
+    "zeus_projekt_infrastruktur",
+    "zeus_projekt_produktkrav"
   ],
   "forbidden": [
     "zeus_secrets",

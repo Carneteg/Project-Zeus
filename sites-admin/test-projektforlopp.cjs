@@ -66,3 +66,44 @@ assert(ctx.forloppHtml(misslyckat).includes('Automatiken verkar ha stannat'),'ut
 infra.status='blockerad';infra.hinder='<img onerror=1>';
 assert(!ctx.forloppHtml(misslyckat).includes('<img onerror'),'hindertext escapas');
 console.log('PASS automatic infrastructure shows quota, stalled execution, current state and historical failure without claiming delivery');
+// 140: ägarens produktkrav. Beställda krav, acceptans och obeslutade förslag hålls isär, och ett läsfel är okänt.
+{
+ const s0=html.indexOf('function schemaCheck(s,v)'),s1=html.indexOf('function keyMessage(',s0);
+ const p0=html.indexOf('let produktkravBusy=false'),p1=html.indexOf('function renderProjektProduktkrav(',p0);
+ assert(s0>0&&p0>0&&p1>p0,'produktkravsmodulen finns i sidan');
+ const pctx={esc:ctx.esc,thinData:{},RPC_SCHEMAS:{}};vm.createContext(pctx);
+ vm.runInContext(html.slice(s0,s1),pctx);
+ const a0=html.indexOf("RPC_SCHEMAS['zeus_projekt_satt_produktkrav.args.schema']=");
+ vm.runInContext(html.slice(a0,p0),pctx);vm.runInContext(html.slice(p0,p1),pctx);
+ const P='11111111-1111-4111-8111-111111111111';
+ assert.strictEqual(pctx.produktkravRad(P),undefined,'utan data är kraven okända');
+ assert(pctx.produktkravHtml(P,undefined).includes('okänt, inte tomt'),'ett läsfel visas som okänt');
+ pctx.thinData.zeus_projekt_produktkrav={rows:[
+  {project_id:P,version:1,bestallda:['Gammal kundportal med inloggning'],acceptans:[],forslag:[],kalla:'agaren',created_at:new Date().toISOString()},
+  {project_id:P,version:2,bestallda:['Separat kundportal med inloggning','<img onerror=1> körschema per del'],acceptans:['Kund A kan inte läsa kund B:s material'],
+   forslag:['Deadlinevarningar för evenemang'],kalla:'github:Carneteg/Project-Zeus#86',created_at:new Date().toISOString()},
+  {project_id:'22222222-2222-4222-8222-222222222222',version:5,bestallda:['Annat projekts krav som inte ska synas'],acceptans:[],forslag:[],kalla:'agaren',created_at:new Date().toISOString()}],error:false};
+ const r=pctx.produktkravRad(P);
+ assert.strictEqual(r.version,2,'senaste versionen för just detta projekt väljs');
+ let o=pctx.produktkravHtml(P,r);
+ assert(o.includes('Version 2')&&o.includes('github:Carneteg/Project-Zeus#86'),'version och källa syns');
+ assert(o.includes('Förslag, inte beslutade')&&o.includes('Deadlinevarningar'),'förslag är märkta som obeslutade');
+ assert(!o.includes('<img onerror')&&!o.includes('Annat projekts krav'),'krav escapas och projekt hålls isär');
+ assert(o.includes('låsta acceptanskriterier ändras inte'),'låsta kriterier ändras inte här');
+ assert(o.includes('data-produktkrav-spara="'+P+'"'),'spara-knappen gäller projektet');
+ assert(pctx.produktkravHtml(P,null).includes('Inga produktkrav sparade'),'utan krav sägs det tydligt');
+ o=pctx.produktkravHtml(P,r,{bestallda:'Utkast som inte får försvinna',open:true});
+ assert(o.includes('Utkast som inte får försvinna')&&o.includes(' open>'),'utkastet ritas tillbaka');
+ assert.deepStrictEqual([...pctx.produktkravRader('  Första kravet här  \n\n Andra kravet här\n')],['Första kravet här','Andra kravet här'],'en rad per krav, tomma rader bort');
+ const S=pctx.RPC_SCHEMAS['zeus_projekt_satt_produktkrav.args.schema'];
+ const ok={p_projekt:P,p_bestallda:['Separat kundportal med inloggning'],p_acceptans:[],p_forslag:[],p_kalla:'agaren'};
+ assert(pctx.schemaCheck(S,ok),'giltiga krav godtas');
+ for(const bad of [{p_bestallda:[]},{p_bestallda:['kort']},{p_bestallda:['Samma krav här','Samma krav här']},
+                   {p_kalla:'https://example.com'},{p_projekt:'p1'},{p_forslag:[1]}])
+  assert(!pctx.schemaCheck(S,{...ok,...bad}),'ogiltiga krav stoppas före anropet: '+JSON.stringify(bad));
+ const src=fs.readFileSync(__dirname+'/src/js/21-produktkrav.js','utf8');
+ assert(src.includes('sb.rpc("zeus_projekt_satt_produktkrav",{p_projekt:args.p_projekt,p_bestallda:args.p_bestallda,p_acceptans:args.p_acceptans,p_forslag:args.p_forslag,p_kalla:args.p_kalla})'),'bara kontrakterade argument skickas');
+ assert(src.includes('if(box.dataset.sig===sig)return'),'produktkraven ritas bara om när de ändras');
+ assert(!/request\.jwt|claims|service_role/.test(src),'ingen förfalskad identitet eller servernyckel');
+ console.log('PASS product requirements: latest version per project, undecided suggestions marked, escaped, validated before the owner call');
+}
