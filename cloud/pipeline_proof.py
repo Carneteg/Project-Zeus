@@ -7,9 +7,7 @@ Docker sandbox. Publication, database state and Vercel are simulated explicitly.
 product and its own test in zeus_tests/<slug>/, the only test folder the test
 job discovers for a project. Two more builds from the same base prove the red
 paths: a deliberate fault in the product file (the project's test fails) and a
-product without tests (nothing ran). The publish stage reports plainly when the
-publisher does not yet accept the test contract (Codex's integration step)
-instead of claiming a publication.
+product without tests (nothing ran). Publication validates the same project-bound test contract and replays a lost ACK.
 """
 import argparse
 import hashlib
@@ -47,9 +45,6 @@ TEST = ('import unittest\nfrom pathlib import Path\n'
         '        self.assertIn("width=device-width", html)\n')
 VARIANTER = {'rod': {'demo/index.html': TRASIG_SIDA, TESTKATALOG + '/test_sida.py': TEST},
              'utan_tester': {'demo/index.html': SIDA}}
-# What the current publisher answers for a contract-compliant project: its
-# path policy and receipt fields are Codex's integration step (#105).
-VANTAR_PA_PUBLICERINGSKONTRAKTET = {'Change outside allowed product files', 'Invalid test fields'}
 
 
 def write(path, data):
@@ -140,16 +135,6 @@ def test_fixture(artifact, out):
     return 0
 
 
-def _valideringsorsak(repo, artifact, results, trusted):
-    manifest = read_object(Path(artifact) / 'bygge.json', 4096)
-    test = read_object(Path(results) / 'test-resultat.json', 32000)
-    try:
-        validate_publication(repo, Path(artifact) / 'bygge.bundle', manifest, test, trusted)
-    except PublicationRejected as e:
-        return str(e)
-    return None
-
-
 def publish_fixture(artifact, results, out, run_id, attempt):
     """Fresh trusted process, lost receipt ACK and replay, no external effects."""
     trusted = read_object(Path(artifact) / 'synthetic-database.json', 4096)
@@ -205,22 +190,6 @@ def publish_fixture(artifact, results, out, run_id, attempt):
             publish_stage(**args)
         except PublicationPending:
             pass
-        except PublicationRejected:
-            # publish_flow hides the validator's reason on purpose; ask the
-            # validator itself (a pure check, no effects) with the same inputs.
-            orsak = _valideringsorsak(repo, artifact, results, trusted)
-            if orsak not in VANTAR_PA_PUBLICERINGSKONTRAKTET or state['pushes']:
-                raise
-            # Honest stop: the tests were green in zeus_tests/demo, but the
-            # publisher does not yet accept the test contract. Nothing pushed.
-            report = {'proof': 'synthetic', 'live_delivery': False, 'commit': trusted['commit_sha'],
-                      'publication': 'vantar_pa_publiceringskontraktet', 'reason': orsak,
-                      'recorded_outcome': state.get('misslyckad'),
-                      'pushes': state['pushes'], 'events': events}
-            Path(out).mkdir(parents=True, exist_ok=True)
-            write(Path(out) / 'proof.json', report)
-            print(json.dumps(report))
-            return report
         else:
             raise AssertionError('Lost receipt ACK was not pending')
         # Replay uses a new composition call, the synthetic DB retains its state.

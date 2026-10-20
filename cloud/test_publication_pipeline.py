@@ -182,6 +182,8 @@ class PipelineTests(unittest.TestCase):
             self.assertNotIn(secret, repr(out))
 
     def test_zeus_uses_reviewed_policy_and_never_carries_product_slug(self):
+        self.result.pop('katalog')
+        self.result['kommando'] = 'python -m unittest discover -v -s tests'
         self.typ = 'zeus'
         self.ref = 'zeus/b-' + self.identity['task_id'][:8] + '-123'
         self.trusted['typ'] = self.manifest['typ'] = 'zeus'
