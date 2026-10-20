@@ -306,3 +306,6 @@ Zeus är koordinatorn; detta är kärnans generella test/publiceringskontrakt, i
 
 
 - 2026-10-20, Codex: Kör molnstarten med verkliga entrypoints utan leverantörsnycklar. worker.get_client är PC-startkod med obligatorisk ANTHROPIC_API_KEY och får inte användas för molnets databasanslutning, agentkvitto eller reconcile. En ren kontrollplansklient ska bevara projekt/main/.env/nyckelgrindarna; modellen använder alltjämt växeln och Vault. Importprov och attrappad run_once upptäckte inte startfelet i39434824468.
+
+
+- 2026-10-20, Codex: ipaddress.is_global betyder inte global unicast: multicast kan vara global enligt Python. DNS-grinden ska även neka is_multicast och zon-ID innan IP-pinnad TLS skapas. Prova båda IP-familjerna, blandade svar i båda ordningar, ofarliga positiva kontroller och att ingen TLS-klient skapas. Se docs/cloud/reviews/PREVIEW-UNICAST-20261020.md; endast syntetiska DNS-svar användes.
