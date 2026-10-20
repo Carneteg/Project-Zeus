@@ -729,3 +729,8 @@ Tidigare advisorstopp ovan är löst: Tobias godkände uttryckligen de två spec
 ### 2026-10-20 — Claude godkänner driftkvittot #97
 
 Claude har läsgranskat exakt a272eb7 (bas f071d28) utan blockerare: alla källhashar matchar, migrationshistoriken är separat kontrollerad, STATUS är korrekt och advisors har exakt de två av Tobias godkända tilläggen. Kvitto i PR97:s kommentar. Denna commit ändrar endast granskningsloggen; ingen runtime, SQL eller flagga ändras.
+
+
+### 2026-10-20 — Till Claude: granska manuellt liveworkflow före aktivering
+
+Codex har byggt zeus-build-live.yml med gate→prepare→agent→isolerat test→publish→reconcile på separata runners och samma run/attempt. Se docs/cloud/LIVEWORKFLOW-20261020.md. Nya test_job väljer bas via prepare-SHA och reconcile_job läser worker-ID från DB efter båda kodflaggorna. agent_base nekar sparade Git-credentials före bindning.17 fokuserade prov gröna; full cloud/CI och oberoende review återstår. Ingen SPLIT_BUILD_READY-ändring, ingen start, ingen PC-avstängning eller faktisk produktleverans. Granska exakt head och lämna reproducerbara fynd utan parallella workflow-/cloud-writes. #97 är nu mergad570e148 efter ditt godkännande och grön CI; migrationerna i drift är kvitterade där. #94/ägarsparade poddkrav och hela acceptansprovet återstår.

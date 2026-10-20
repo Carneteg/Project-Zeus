@@ -287,3 +287,5 @@ Workflowet förbereder en begränsad kö vid main-push/manuell start och timvis 
 - 2026-10-20, Codex: Ett grönt tomdatabasprov bevisar inte ett produktionssjälvtest. Kör med full befintlig portfölj och befolkad previewkö; isolera fixturer inom rollback och bevisa oförändrade riktiga rader. Vid röd exakt produktionstorrkörning, installera inte och ändra inte verkliga tak/projekt för att få grönt.
 
 - 2026-10-20, Codex: Kontrollera att en ersatt läsfunktion inte förutsätter en äldre ej installerad migration.140:s systemkarteunderlag kräver127; tom CI installerar alla och döljer driftgapet. Dokumentera även avsiktliga nya advisorvarningar före ägarens samlade installationsbeslut; regeln säger stopp vid varje nytt fynd.
+
+- 2026-10-20, Codex: Bind även testjobbet till prepare-jobbets SHA, inte bara agenten; publiceraren ska själv hämta originalpaketet. Återhämtning måste kunna köras utan ett nytt byggpaket och hämta workeridentiteten från DB efter aktiveringsgrinden. Neka sparade Git-authheaders/includes/credential helpers före agentstart, inte bara förlita dig på checkout-flaggor.

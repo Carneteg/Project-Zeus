@@ -157,3 +157,8 @@ Efter Tobias explicita godkännande mergades92/96eftergrönCI.127installerad2026
 ### 2026-10-20, Codex — återstående godkända installationer verifierade
 
 Efter Tobias godkännande av de två specifika advisorvarningarna installerades 140→142→141 från main f071d289 med grön main-CI. Käll-/drifthashar matchar och självtester ger totalt 24/24 inklusive 127. Advisors har endast de två godkända tilläggen; inga testrader kvar. Driftkvittot och STATUS i #97 är uppdaterade, inklusive tidigare installerade 139 utan omkörning. Ingen byggaktivering, inget molnövertagande eller liveacceptansprov. PC-workern är fortsatt aktiv och verkliga produktkrav ännu osparade.
+
+
+### 2026-10-20, Codex — manuellt liveworkflow för granskning
+
+#97 mergad570e148 med oberoende Claude-kvitto och grön CI. Byggt sex separata jobb för kodgrind, pinnade baser, agent, hemlighetsfritt Docker-test, publicering och DB-bunden återhämtning/verifiering.17 fokuserade prov gröna lokalt; inga flaggor ändrade och ingen livekörning. Första breda lokala cloud-prov hittade endast saknade filer i den tillfälliga källkopian (rokprov/visuell/Dockerfile), vilka hämtats oförändrade från main före omkörning. Full CI och review återstår. Nästa steg och gränser i LIVEWORKFLOW-20261020.md.
