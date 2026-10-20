@@ -46,6 +46,8 @@ jobs:
           path: ${{ runner.temp }}/package/
       - name: Pull pinned Python sandbox image
         run: docker pull "$(python -c 'from cloud.sandlada import IMAGE; print(IMAGE)')"
+      - name: Build trusted visual image before loading generated code
+        run: python -c 'from cloud.sandlada_granskning import build_visual_image; print(build_visual_image())'
       - name: Generated tests, mutations and visual checks only in isolated containers
         run: python -m cloud.pipeline_proof test --artifact "$RUNNER_TEMP/package" --out "$RUNNER_TEMP/results" --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
