@@ -1,0 +1,75 @@
+name: Zeus pinned build bases (no agent or publication)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: zeus-build-bases
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: zeus-cloud
+    outputs:
+      zeus_sha: ${{ steps.pack.outputs.zeus_sha }}
+      products_sha: ${{ steps.pack.outputs.products_sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Carneteg/zeus-produkter
+          ref: main
+          path: product-base
+          fetch-depth: 0
+          persist-credentials: false
+          token: ${{ secrets.ZEUS_PRODUKTER_TOKEN }}
+      - name: Transfer committed objects only; no config, hooks or worktree
+        id: pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/bases"
+          git update-ref refs/heads/main "$GITHUB_SHA"
+          products_sha=$(git -C product-base rev-parse refs/heads/main)
+          python -m cloud.base_transfer pack --source . --destination "$RUNNER_TEMP/bases/zeus.bundle" --sha "$GITHUB_SHA"
+          python -m cloud.base_transfer pack --source product-base --destination "$RUNNER_TEMP/bases/products.bundle" --sha "$products_sha"
+          echo "zeus_sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          echo "products_sha=$products_sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: trusted-bases-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/bases/*.bundle
+          if-no-files-found: error
+          retention-days: 1
+  restore_without_secrets:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: trusted-bases-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/bases/
+      - name: Verify both pinned bases on a separate runner without service credentials
+        env:
+          ZEUS_BASE_SHA: ${{ needs.prepare.outputs.zeus_sha }}
+          PRODUCTS_BASE_SHA: ${{ needs.prepare.outputs.products_sha }}
+        run: |
+          python -m cloud.base_transfer restore --source "$RUNNER_TEMP/bases/zeus.bundle" --destination "$RUNNER_TEMP/zeus.git" --sha "$ZEUS_BASE_SHA"
+          python -m cloud.base_transfer restore --source "$RUNNER_TEMP/bases/products.bundle" --destination "$RUNNER_TEMP/products.git" --sha "$PRODUCTS_BASE_SHA"

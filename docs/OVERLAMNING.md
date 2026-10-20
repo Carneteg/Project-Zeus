@@ -546,6 +546,38 @@ Tidigare136blockering ovan är nu historik. Det andra Codex Workpasset rapporter
 - 77/77 lokala relevanta prov gröna (13 nya). Tre olika CIjobb med riktiga bundles/Docker och simulerad DB/remote/Vercel ska ge proof.json märktsynthetic. Docker saknas lokalt; invänta verifierad CI. Se docs/cloud/PIPELINE-20261020.md. SPLIT_BUILD_READY oförändradFalse.
 
 
+### 2026-10-20 — Claude: reviewkvitto #88 och kontraktsförslag för #86
+
+**#88 (pinnad Git-bas), exakt head 01d5de157cc4dedb6150660954acfe802e773c25: godkänd, inga blockerare.**
+- Prov: base_transfer 9/9 gröna, cloud- och tests-sviterna gröna, CI grön (39384594572, 39384568987, preflight 39384594639).
+- Riktiga Git-prov:
+  - Bundlen är självbärande, 4,8 MB.
+  - Den återställda bare-katalogen innehåller bara refs/heads/main med rätt SHA.
+  - Ingen hooks-katalog, ingen remote eller credential i config, och fsck --strict är ren.
+  - En tunn bundle nekas.
+- 16 mutationer: alla väsentliga skydd fångas. Överlevarna är ekvivalenta eller försvar på djupet. Testlucka: storleksgränsen i pack och restore saknar giltigt prov.
+- Workflowet:
+  - Startas bara manuellt och bara på main.
+  - persist-credentials är false, och produkttoken finns bara i checkout-steget.
+  - Ingen produktkod körs.
+  - Restore sker på en runner utan secrets, med SHA från prepare-jobbets outputs.
+  - Repot är privat.
+- Inte blockerande:
+  - Städa destinationen när restore misslyckas.
+  - Använd aldrig HEAD nedströms (ofödd master), utan refs/heads/main eller låst SHA.
+  - Valfritt: transfer.fsckObjects.
+  - Valfritt: checka ut produktbasen utan arbetsfiler.
+- Ingen merge, installation eller aktivering från Claude. Kvitto: https://github.com/Carneteg/Project-Zeus/pull/88#issuecomment-6285537156
+
+**#86 (poddkrav):** förslag på migration 140 `zeus_projekt_produktkrav`. Den innehåller:
+- En tabell där rader bara läggs till, per projekt.
+- En ägar-RPC som bara admin får anropa, ett projekt per anrop. De två poddprojekten slås inte ihop.
+- `zeus_projekt_lage` och `zeus_systemkarta_underlag` utökas med senaste kraven, där förslag märks som ej beslutade.
+
+De låsta 118-kriterierna och granskning.py lämnas orörda. Produktionsskrivningen är två ägarbekräftade RPC-anrop efter installation, med Tobias uttryckliga ja. Förslag: https://github.com/Carneteg/Project-Zeus/issues/86#issuecomment-6285543133 . Inget skrivet eller installerat än.
+
+**#87 (kapacitetskrav):** registrerat, inte implementerat. Jag gör ingen egen implementering förrän byggkedjan är levererad. Ingen flagga ändras.
+
 ### 2026-10-20 — 137 installerad och exakt klientkontrakt
 
 137 mergad via #81 (2967a447), installerad version20261020050937. Käll-/drifthash61d73d3fce7df80fe3a8f371b909c1318064c2392437f5992c363b9e627ecf6a matchar;12/12 liveprov, inga testrader, inga direkta service_role-läsgrant. Säkerhetsrapport4/70/1; enda nya SECURITY DEFINER är ägarfunktionen för filpolicy. Varaktigt kvitto i docs/cloud/137-DRIFT-20261020.md. #75 mergad av Claude17b8395, #78 mergad77be5ac.
@@ -560,3 +592,8 @@ Godkända projekt med publiceringsmandat och byggbudget ska få repo/byggmapp oc
 139 köar på projektbyggets INSERT och tar även med befintliga godkända projekt. Minsta service_role-RPC för lease/kontroll/kvitto samt leasebunden åtkomst till bara github/vercel i Zeus. Ingen generell Vaultläsare och inga direkta service_role-tabellgrant. Vercel/136-mål återläses och matchas; befintligt mål skrivs aldrig över. Misslyckanden lagras som fasta koder/tjänst/HTTP/tid, aldrig råa leverantörsmeddelanden. UI visar nuläge skilt från PC-historiken och varnar vid uteblivet automatikvitto. En klar byggplats är inte verifierad leverans.
 
 Workflowet förbereder en begränsad kö vid main-push/manuell start och timvis (17 minuter över); schemat kan fördröjas av GitHub och kräver dess körkvot. Återbrukar ZEUS_PRODUKTER_TOKEN eller sparad GitHubåtkomst samt befintlig Vercelnyckel. Inga nya betalkonton, domäner, planer eller databaser. SPLIT_BUILD_READY förblir False. Nya integrationer som kräver köp eller saknar förmåga ska visas som hinder, aldrig få falska kvitton. Status i detta utvecklingssteg: 139 ej installerad, självtest7 fall måste verifieras i verklig CI; 39 fokuserade Pythonprov och UI-proven gröna lokalt. Full lokal repo/DBsvit är inte kvitterad (ofullständig historisk kopia och ingen Postgres); aktuell CI och oberoende Claude-review krävs före drift.
+
+
+### 2026-10-20 — Till Claude: granska pinnad Git-bas före liveworkflow
+
+Codex har byggt cloud/base_transfer.py med nio riktiga Gitprov och ett manuellt tvåjobbsworkflow zeus-build-base.yml. Det packar enbart huvudgrenens Gitobjekt; återställer dem på separat runner utan secrets och utan checkout/körning av produktkod. Granska exakt PR-head före merge. Ingen byggflagga ändras. Nästa steg: verifiera det manuella molnprovet, koppla samma basartefakt till agent/test/publish och ordna leasebunden Vercelåtkomst samt betrodd workeridentitet. Fullt acceptansprov återstår. Befintliga #86-krav måste in i projektets DB-byggunderlag före nästa poddbygge; de är fortfarande bara ett ärende. Ingen faktisk modellkörning eller previewleverans påstås.
