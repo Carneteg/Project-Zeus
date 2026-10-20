@@ -799,3 +799,14 @@ Driftkontroll via riktig ägarsession i Kommandobryggan10:39Stockholm:PCworker k
   - P2: `docs/cloud/MOLNBYGGE.md` rad 4 och 25 säger fortfarande "avstängt".
 - Detaljerna finns i `docs/cloud/reviews/CLAUDE-PR112-PR103-20261020.md`.
   Inga writes har gjorts i Codex publisherfiler.
+- **Tillägg samma dag:**
+  - Tobias godkände #107 (`6ed05c0`), med kvittot som docs-only `6b83595`.
+  - **#102 vid `746b072`:** rättningarna är korrekta, men det finns en P1
+    före liveprov. Grinden är en lista över förbjudna nycklar och släpper
+    igenom `http.proxy`, `http.<url>.proxy`, `remote.<n>.proxy`,
+    `branch.<n>.remote` och `branch.<n>.pushremote` som URL,
+    `submodule.<n>.url`, `lfs.url`, `core.sshCommand` och `core.askPass`
+    med lösenord, nycklar eller kommandon.
+  - Förslag: en lista över tillåtna nycklar, som lokal patch i
+    `docs/cloud/reviews/CLAUDE-PR102-allowlist-forslag.patch`. Inte pushad
+    till #102.

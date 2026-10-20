@@ -1,0 +1,70 @@
+diff --git a/cloud/agent_base.py b/cloud/agent_base.py
+index 11d58bc..30be0bc 100644
+--- a/cloud/agent_base.py
++++ b/cloud/agent_base.py
+@@ -7,11 +7,16 @@ This does not enable builds or support fetching old rework branches.
+ import argparse
+ import os
+ from pathlib import Path
++import re
+ import tempfile
+ 
+ from cloud.base_transfer import BaseTransferError, _git, _path, _sha, restore
+ 
+ 
++ALLOWED_CONFIG = re.compile(r'core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|symlinks)'
++                            r'|extensions\.objectformat|gc\.auto|user\.(name|email)|remote\.[a-z0-9_-]+\.(url|fetch)|branch\.[^\s]+\.(remote|merge)')
++
++
+ def _harden(repo, bundle):
+     for name, value in (
+         ('core.hooksPath', os.devnull), ('core.fsmonitor', 'false'),
+@@ -30,13 +35,17 @@ def _reject_credentials(repo):
+     if worktree_config.exists() or worktree_config.is_symlink():
+         raise BaseTransferError('Credential-bearing Git configuration is forbidden')
+     # Read key NAMES only. Never return configuration values in an error.
++    # Allowlist, not denylist: any key a fresh checkout does not need fails closed
++    # (proxies, branch/submodule/LFS URLs, ssh/askpass commands, rewrites, includes).
+     names = _git(repo, 'config', '--no-includes', '--local', '--name-only', '--list').lower().splitlines()
+-    if any(name.startswith(('credential.', 'include.', 'includeif.'))
+-           or name == 'extensions.worktreeconfig'
+-           or (name.startswith('url.') and name.endswith(('.insteadof', '.pushinsteadof')))
+-           or (name.startswith('http.') and name.endswith(('.extraheader', '.cookiefile', '.sslcert', '.sslkey')))
+-           or (name.startswith('remote.') and name.endswith('.pushurl')) for name in names):
++    if any(not ALLOWED_CONFIG.fullmatch(name) for name in names):
+         raise BaseTransferError('Credential-bearing Git configuration is forbidden')
++    # branch.<name>.remote may hold a URL; only a configured remote's name is accepted.
++    remotes = set(_git(repo, 'remote').splitlines())
++    for line in _git(repo, 'config', '--no-includes', '--local', '--list').splitlines():
++        key, _, value = line.partition('=')
++        if re.fullmatch(r'branch\..+\.remote', key.lower()) and value not in remotes:
++            raise BaseTransferError('Credential-bearing Git configuration is forbidden')
+     for remote in _git(repo, 'remote').splitlines():
+         urls = _git(repo, 'remote', 'get-url', '--all', remote).splitlines()
+         if any('@' in url or '?' in url or '#' in url for url in urls):
+diff --git a/cloud/test_agent_base.py b/cloud/test_agent_base.py
+index 10c8e8e..31f146e 100644
+--- a/cloud/test_agent_base.py
++++ b/cloud/test_agent_base.py
+@@ -178,3 +178,21 @@ class AgentBaseTests(unittest.TestCase):
+ if __name__ == '__main__':
+     unittest.main()
+ 
++
++
++class AllowlistProbe(AgentBaseTests):
++    def test_unlisted_credential_bearing_keys_fail_closed(self):
++        keys = (('http.proxy', 'http://u:synthetic-private-value@proxy.invalid'),
++                ('http.https://example.invalid/.proxy', 'http://u:synthetic-private-value@proxy.invalid'),
++                ('remote.origin.proxy', 'http://u:synthetic-private-value@proxy.invalid'),
++                ('branch.main.remote', 'https://synthetic-private-value@example.invalid/r'),
++                ('branch.main.pushremote', 'https://synthetic-private-value@example.invalid/r'),
++                ('submodule.x.url', 'https://synthetic-private-value@example.invalid/s'),
++                ('lfs.url', 'https://synthetic-private-value@example.invalid/l'),
++                ('core.sshcommand', 'ssh -i /synthetic/key'),
++                ('core.askpass', '/synthetic/askpass'))
++        for key, value in keys:
++            with self.subTest(key=key):
++                self.git(self.repos['zeus'], 'config', key, value)
++                self.assert_config_rejected()
++                self.git(self.repos['zeus'], 'config', '--unset', key)
