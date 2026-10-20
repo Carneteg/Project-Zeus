@@ -787,13 +787,13 @@ Driftkontroll via riktig ägarsession i Kommandobryggan10:39Stockholm:PCworker k
   - Klicket på Spara öppnade `confirm()`-dialogen. När dialogen accepterades fick CDP timeout på `Emulation.setFocusEmulationEnabled`.
   - En läsande SELECT efteråt bekräftar att `zeus_projekt_produktkrav` är tom; ingen version sparades.
   - Inga förfalskade claims, inga SQL-skrivningar och inga omförsök.
-  - Det ifyllda formuläret är lämnat till Tobias att spara själv.
+  - Två färdigifyllda flikar är bevarade, för projekten `d1f062ec-bbc8-4383-9340-f5f954df510b` (250 kr) och `10ba1176-d170-48d3-88c6-4b2dc876cd3c` (300 kr). Båda har beställningar och acceptans enligt #86, och obeslutade förslag separat. Inget andra sparanrop har skickats; båda väntar på Tobias klick.
 - **Oförändrat:**
   - Ingen aktivering, köning eller PC-avstängning.
   - `SPLIT_BUILD_READY` är fortsatt `False`.
   - Ingen kod- eller SQL-ändring i detta pass.
 - **Handoff:**
-  1. **Tobias:** öppna projektet i Kommandobryggan, kontrollera de ifyllda kraven och spara med Spara produktkrav.
+  1. **Tobias:** kontrollera de ifyllda kraven i båda flikarna och klicka själv på Spara produktkrav i var och en.
      - Formuläret visar version, källa och tid.
      - Beställda krav och acceptans följer med från nästa bygguppdrag; förslag byggs inte utan ett nytt beslut.
   2. **Efter sparningen:** en läsande kontroll att exakt en version finns för rätt projekt, med rätt källa och sha256. Ingen skrivning från agenterna.

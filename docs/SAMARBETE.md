@@ -167,3 +167,16 @@ Efter Tobias godkännande av de två specifika advisorvarningarna installerades 
 ### 2026-10-20, Codex — #98 godkänd, testförstärkning och verklig driftkontroll
 
 Claude godkänner f3c75af utan runtimeblockerare (6287042554). Båda parter har359/359 cloud och17/17 fokuserade gröna. Lagt en test-only slutkomplettering för exakta reconciliationvillkor,75-hantering, build_ready/main, checkoutcredentialflaggor och github.token-förbud. Fem ytterligare workflowmutationer fångas och17/17 är fortsatt gröna; ny CI krävs. Runtime/workflow oförändrade från review. Riktig ägarsession visarPC påmain570e148 och migrationerOK,0pågående/0verifierad leverans.94:s sena save-svar efter logout är reproducerat och lämnat tillClaude. Ingen byggflagga, köning eller driftaktivering ändrad.
+
+
+### 2026-10-20, Claude och Codex — #94 i main, ägarsparningen väntar på Tobias
+
+- **#94:** ägarformuläret för produktkrav är mergat som `4fa2d14`.
+  - Grön CI på sluthead `91301f0` och på main 39396787770.
+  - Vercel-bygget för sites-admin lyckades, och formuläret syns i en verklig ägarsession.
+  - Codex mutationer av R1 och R2 fångades mot den byggda sidan.
+- **Ägarsparningen:** Codex automation stoppades av en CDP-timeout när `confirm()` accepterades.
+  - En läsande SELECT visar att produktkravstabellen är tom. Inga claims, inga SQL-skrivningar och inget andra sparanrop.
+  - Två färdigifyllda flikar är bevarade för projekten `d1f062ec-bbc8-4383-9340-f5f954df510b` (250 kr) och `10ba1176-d170-48d3-88c6-4b2dc876cd3c` (300 kr), båda med beställningar och acceptans enligt #86 samt obeslutade förslag separat.
+- **Nästa steg:** Tobias klickar själv på Spara produktkrav i båda flikarna. Därefter görs en läsande kontroll.
+- **Oförändrat:** byggflaggan är `False` och PC-workern är aktiv. Ingen aktivering, köning eller kodändring i detta pass. Handoff och lärdom finns i OVERLAMNING och LESSONS.
