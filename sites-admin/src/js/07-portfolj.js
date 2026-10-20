@@ -22,6 +22,8 @@ function trafficLight(p) {
   return { cls: "green", dot: "🟢", text: `${left} dagar kvar till deadline` };
 }
 
+// Senaste läsfelet, eller null efter en lyckad läsning. PF behåller då förra lyckade datan.
+let pfFel = null;
 let PF = { projects: [], requests: [], revenue: [], ledger: [], tasks: [], decisions: [], phaseLog: [], ideas: [], budget: null, ladder: null, slotCap: 3, ladderForecast: null };
 
 async function loadPortfolio() {
@@ -40,7 +42,8 @@ async function loadPortfolio() {
     sb.from("board_ladder_forecast").select("*").order("created_at", { ascending: false }).limit(5),
   ]);
   const failed = [projects, requests, revenue, ledger, tasks, decisions, phaseLog, ideas, budget, ladder, slotCap, ladderFc].find(r => r.error);
-  if (failed) { $("pfSummary").textContent = "Kunde inte hämta portföljen. " + failed.error.message; return; }
+  if (failed) { pfFel = failed.error.message || "okänt fel"; $("pfSummary").textContent = "Kunde inte hämta portföljen. " + pfFel; return false; }
+  pfFel = null;
   PF = {
     loaded: true,
     projects: projects.data || [], requests: requests.data || [],
@@ -53,6 +56,7 @@ async function loadPortfolio() {
     ladderForecast: (ladderFc.data && ladderFc.data[0]) || null,
   };
   renderSummary(); renderQueue(); renderProjects(); renderFunnel(); renderAccuracy();
+  return true;
 }
 
 function projectEconomy(id) {
@@ -380,7 +384,7 @@ function projectDetailStatus(p) {
 function projectDetailHtml(id, iFlik) {
   const p = PF.projects.find(x => x.id === id);
   if (!p) return "";
-  const e = projectEconomy(id), [statusLabel] = projectDetailStatus(p);
+  const e = projectEconomy(id), [statusLabel, statusKlass] = projectDetailStatus(p);
   const tasks = PF.tasks.filter(t => t.board_project_id === id);
   const decs = PF.decisions.filter(d => d.project_id === id);
   const spend = PF.ledger.filter(l => l.project_id === id && ["godkänd", "bokförd"].includes(l.status));
@@ -396,7 +400,7 @@ function projectDetailHtml(id, iFlik) {
   ].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
   const stop = p.stop_criteria || "Stoppkriterium saknas i projektdata.";
   return `<div class="project-v2-shell${iFlik ? " i-flik" : ""}">${iFlik ? "" : `<nav class="project-v2-nav" aria-label="Kommandobryggan"><div class="project-v2-brand">Zeus</div><a href="#overview">Översikt</a><a href="#ideas">Idéer att godkänna</a><a href="#projects" aria-current="page" class="active">Projekt</a><a href="#costs">Budget</a><a href="#settings">Nycklar</a><a href="#operations">Drift</a></nav>`}<main class="project-v2-main">
-    <div class="project-detail-top"><div class="project-detail-title"><div><span class="project-status">Aktivt</span><p>Godkänt av Tobias · mot Styrelsens version ${esc(projectValue(p, ["board_version", "version"]) || "1")}</p><h2>${esc(p.name || "Projekt")}</h2></div></div><div class="project-detail-actions">${iFlik ? "" : `<button type="button" data-project-back>← Alla projekt</button>`}<button type="button" disabled>Pausa</button><button type="button" class="danger" disabled>Nödstopp</button></div></div>
+    <div class="project-detail-top"><div class="project-detail-title"><div><span class="project-status status-${statusKlass}">${esc(statusLabel)}</span><p>Godkänt av Tobias · mot Styrelsens version ${esc(projectValue(p, ["board_version", "version"]) || "1")}</p><h2>${esc(p.name || "Projekt")}</h2></div></div><div class="project-detail-actions">${iFlik ? "" : `<button type="button" data-project-back>← Alla projekt</button>`}<button type="button" disabled>Pausa</button><button type="button" class="danger" disabled>Nödstopp</button></div></div>
     <div class="project-metrics">
       <article class="project-metric"><h3>Bygge</h3><strong>${buildBudget ? `${kr(e.kostnadTotal)} av ${kr(buildBudget)}` : `${kr(e.kostnadTotal)} av –`}</strong><div class="metric-bar"><span style="width:${buildPct}%"></span></div><p>${buildBudget ? `${buildPct}% av godkänd byggebudget` : "Ingen byggebudget registrerad"}</p></article>
       <article class="project-metric"><h3>Verktyg</h3><strong>${toolBudget ? `${kr(toolSpend)} av ${kr(toolBudget)}` : `${kr(toolSpend)} av –`}</strong><div class="metric-bar green"><span style="width:${toolPct}%"></span></div><p>${toolBudget ? `${toolPct}% av verktygsbudgeten` : "Ingen verktygsbudget registrerad"}</p></article>

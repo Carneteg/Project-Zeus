@@ -76,6 +76,7 @@ class FejkadSupabase:
         self.steg = []  # 124: leveranssteg
         self.projektuppdrag = []  # 124: projektuppdrag som kan kopplas till automatiska steg
         self.projekt = []  # board_projects: projekten som får egna flikar
+        self.projekt_fel = False  # board_projects svarar med fel (läsfel i projektfliken)
         self.uppladdat = []
         self.raderade_filer = []
         # 121: en worker online som kan läsa filer; utan den är uppladdningen stängd.
@@ -327,6 +328,8 @@ class FejkadSupabase:
                       "faktisk_min_30d": sum(s["senaste_faktisk_min"] or 0 for s in man),
                       "faktisk_min_totalt": sum(s["senaste_faktisk_min"] or 0 for s in man)}] if man else []
         elif tabell == "board_projects":
+            if self.projekt_fel:
+                return self._json(route, {"message": "testfel: läsningen nekades"}, 500)
             rader = list(self.projekt)
         elif tabell == "agent_workers":
             rader = list(self.workers)
@@ -815,6 +818,36 @@ class ResaIdeFranFil(unittest.TestCase):
         p.click("#projektFlikar .pj-flik.aktiv .pj-flik-stang")
         p.wait_for_function("location.hash === '#projects'")
         self.assertEqual(p.locator("#projektFlikar .pj-flik").count(), 0)
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    def test_project_tab_separates_read_errors_from_missing_and_stale_data(self):
+        """Codex review av #111 (R1/R2): ett läsfel får aldrig visas som "Projektet finns inte",
+        data efter ett senare fel markeras som inaktuell, och statusen följer projektet."""
+        p = self.page
+        pid = str(uuid.uuid4())
+        self.db.projekt_fel = True
+        self._logga_in()
+        p.goto(HEM + f"#projekt/{pid}")
+        # Första läsningen nekas: felet visas, inte att projektet saknas.
+        p.wait_for_selector("#view-projekt:not([hidden]) h2:has-text('Kunde inte hämta projektet')", timeout=15000)
+        self.assertIn("testfel", p.inner_text("#view-projekt"))
+        self.assertNotIn("finns inte", p.inner_text("#view-projekt"))
+        # Nästa läsning lyckas men projektet saknas: först nu får det heta borttaget.
+        self.db.projekt_fel = False
+        p.wait_for_selector("#view-projekt h2:has-text('Projektet finns inte')", timeout=15000)
+        # Projektet dyker upp (pausat): statusen följer projektet, inte hårdkodat "Aktivt".
+        self.db.projekt.append({"id": pid, "name": "Bokningssida", "status": "pausad", "phase": "Bygg",
+                                "phase_since": nu(), "created_at": nu(), "thesis": "Testprojekt"})
+        p.wait_for_selector("#view-projekt .project-status.status-paused:has-text('Pausat')", timeout=15000)
+        self.assertEqual(p.locator("#view-projekt .pj-inaktuell").count(), 0)
+        # Ett senare läsfel: datan står kvar men märks som inaktuell; återhämtning tar bort varningen.
+        self.db.projekt_fel = True
+        p.wait_for_selector("#view-projekt .pj-inaktuell", timeout=15000)
+        self.assertIn("Bokningssida", p.inner_text("#view-projekt"))
+        self.assertIn("inaktuella", p.inner_text("#view-projekt .pj-inaktuell"))
+        self.db.projekt_fel = False
+        p.wait_for_function("!document.querySelector('#view-projekt .pj-inaktuell')", timeout=15000)
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 

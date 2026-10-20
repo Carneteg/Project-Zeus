@@ -74,14 +74,21 @@ function panelLokalnyheter(){
 function ritaProjektVy(){
  const vy=$('projektVy'),id=aktivtProjekt();if(!vy||!id)return;
  const p=PF.projects.find(x=>x.id===id);
- if(!p){delete vy.dataset.ritad;vy.innerHTML='<section class="card"><h2>'+(projektLast?'Projektet finns inte':'Hämtar projektet…')+'</h2><p class="muted">'+(projektLast?'Projektet kunde inte hittas bland dina projekt. Stäng fliken eller välj ett annat projekt.':'Projektdata läses från Zeus.')+'</p></section>';return;}
+ // Ett läsfel är aldrig "finns inte": utan lyckad läsning visas felet, efter en lyckad läsning
+ // visas den senaste datan med en tydlig varning om att den kan vara inaktuell.
+ if(!p){delete vy.dataset.ritad;
+  vy.innerHTML=pfFel&&!projektLast?'<section class="card"><h2>Kunde inte hämta projektet</h2><p class="muted">Läsningen från Zeus misslyckades: '+esc(pfFel)+'. Ett nytt försök görs vid nästa uppdatering.</p></section>'
+   :'<section class="card"><h2>'+(projektLast?'Projektet finns inte':'Hämtar projektet…')+'</h2><p class="muted">'+(projektLast?'Projektet kunde inte hittas bland dina projekt. Stäng fliken eller välj ett annat projekt.':'Projektdata läses från Zeus.')+'</p></section>';
+  return;}
  const namn=projektNamn(id);$('viewTitle').textContent=namn;$('headerView').textContent=namn;
  const panel=PROJEKT_PANELER.find(x=>x.passar(p));
- const html=(panel?panel.rita(p):'')+projectDetailHtml(id,true);
+ const varning=pfFel?'<p class="pj-inaktuell" role="status">Senaste hämtningen misslyckades ('+esc(pfFel)+'). Uppgifterna nedan är från den senaste lyckade hämtningen och kan vara inaktuella.</p>':'';
+ const html=varning+(panel?panel.rita(p):'')+projectDetailHtml(id,true);
  if(vy.dataset.ritad!==html){vy.innerHTML=html;vy.dataset.ritad=html;}
 }
 const _laddaPortfolj=loadPortfolio;
-loadPortfolio=async function(){const r=await _laddaPortfolj.apply(this,arguments);projektLast=true;ritaProjektFlikar();if(aktivtProjekt())ritaProjektVy();return r;};
+// Bara en lyckad läsning gör att ett saknat projekt kan visas som borttaget.
+loadPortfolio=async function(){const r=await _laddaPortfolj.apply(this,arguments);if(r!==false)projektLast=true;ritaProjektFlikar();if(aktivtProjekt())ritaProjektVy();return r;};
 document.addEventListener('click',e=>{
  const t=e.target;if(!t?.closest)return;
  const stang=t.closest('[data-projektflik-stang]');if(stang){e.preventDefault();stangProjektFlik(stang.dataset.projektflikStang);return;}

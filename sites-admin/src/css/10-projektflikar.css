@@ -63,3 +63,6 @@
 .pj-beslut li{display:flex;gap:10px;font-size:14px;line-height:1.45}
 .pj-beslut li b{flex:none;width:24px;height:24px;border-radius:999px;display:grid;place-items:center;background:var(--ux-kors-bg);color:var(--ux-kors);font-size:12px}
 .pj-kalla{font-size:12px!important}
+#view-projekt .i-flik .project-v2-main .project-status.status-paused{background:var(--ux-beslut-bg);color:var(--ux-beslut)}
+#view-projekt .i-flik .project-v2-main .project-status.status-dead{background:var(--ux-fel-bg);color:var(--ux-fel)}
+.pj-inaktuell{margin:0 0 14px;padding:10px 14px;border-radius:10px;border:1px solid var(--ux-beslut);background:var(--ux-beslut-bg);color:var(--text)}

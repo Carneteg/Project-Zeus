@@ -896,6 +896,9 @@ header{flex-wrap:wrap}
 .pj-beslut li{display:flex;gap:10px;font-size:14px;line-height:1.45}
 .pj-beslut li b{flex:none;width:24px;height:24px;border-radius:999px;display:grid;place-items:center;background:var(--ux-kors-bg);color:var(--ux-kors);font-size:12px}
 .pj-kalla{font-size:12px!important}
+#view-projekt .i-flik .project-v2-main .project-status.status-paused{background:var(--ux-beslut-bg);color:var(--ux-beslut)}
+#view-projekt .i-flik .project-v2-main .project-status.status-dead{background:var(--ux-fel-bg);color:var(--ux-fel)}
+.pj-inaktuell{margin:0 0 14px;padding:10px 14px;border-radius:10px;border:1px solid var(--ux-beslut);background:var(--ux-beslut-bg);color:var(--text)}
 </style>
 <!-- Zeus v2 explanatory flow. This view mirrors the supplied reference mockup. -->
 <section id="view-projekt" class="app-view" data-view="projekt" hidden><div id="projektVy" aria-live="polite"></div></section>
@@ -2700,6 +2703,8 @@ function trafficLight(p) {
   return { cls: "green", dot: "🟢", text: `${left} dagar kvar till deadline` };
 }
 
+// Senaste läsfelet, eller null efter en lyckad läsning. PF behåller då förra lyckade datan.
+let pfFel = null;
 let PF = { projects: [], requests: [], revenue: [], ledger: [], tasks: [], decisions: [], phaseLog: [], ideas: [], budget: null, ladder: null, slotCap: 3, ladderForecast: null };
 
 async function loadPortfolio() {
@@ -2718,7 +2723,8 @@ async function loadPortfolio() {
     sb.from("board_ladder_forecast").select("*").order("created_at", { ascending: false }).limit(5),
   ]);
   const failed = [projects, requests, revenue, ledger, tasks, decisions, phaseLog, ideas, budget, ladder, slotCap, ladderFc].find(r => r.error);
-  if (failed) { $("pfSummary").textContent = "Kunde inte hämta portföljen. " + failed.error.message; return; }
+  if (failed) { pfFel = failed.error.message || "okänt fel"; $("pfSummary").textContent = "Kunde inte hämta portföljen. " + pfFel; return false; }
+  pfFel = null;
   PF = {
     loaded: true,
     projects: projects.data || [], requests: requests.data || [],
@@ -2731,6 +2737,7 @@ async function loadPortfolio() {
     ladderForecast: (ladderFc.data && ladderFc.data[0]) || null,
   };
   renderSummary(); renderQueue(); renderProjects(); renderFunnel(); renderAccuracy();
+  return true;
 }
 
 function projectEconomy(id) {
@@ -3058,7 +3065,7 @@ function projectDetailStatus(p) {
 function projectDetailHtml(id, iFlik) {
   const p = PF.projects.find(x => x.id === id);
   if (!p) return "";
-  const e = projectEconomy(id), [statusLabel] = projectDetailStatus(p);
+  const e = projectEconomy(id), [statusLabel, statusKlass] = projectDetailStatus(p);
   const tasks = PF.tasks.filter(t => t.board_project_id === id);
   const decs = PF.decisions.filter(d => d.project_id === id);
   const spend = PF.ledger.filter(l => l.project_id === id && ["godkänd", "bokförd"].includes(l.status));
@@ -3074,7 +3081,7 @@ function projectDetailHtml(id, iFlik) {
   ].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
   const stop = p.stop_criteria || "Stoppkriterium saknas i projektdata.";
   return `<div class="project-v2-shell${iFlik ? " i-flik" : ""}">${iFlik ? "" : `<nav class="project-v2-nav" aria-label="Kommandobryggan"><div class="project-v2-brand">Zeus</div><a href="#overview">Översikt</a><a href="#ideas">Idéer att godkänna</a><a href="#projects" aria-current="page" class="active">Projekt</a><a href="#costs">Budget</a><a href="#settings">Nycklar</a><a href="#operations">Drift</a></nav>`}<main class="project-v2-main">
-    <div class="project-detail-top"><div class="project-detail-title"><div><span class="project-status">Aktivt</span><p>Godkänt av Tobias · mot Styrelsens version ${esc(projectValue(p, ["board_version", "version"]) || "1")}</p><h2>${esc(p.name || "Projekt")}</h2></div></div><div class="project-detail-actions">${iFlik ? "" : `<button type="button" data-project-back>← Alla projekt</button>`}<button type="button" disabled>Pausa</button><button type="button" class="danger" disabled>Nödstopp</button></div></div>
+    <div class="project-detail-top"><div class="project-detail-title"><div><span class="project-status status-${statusKlass}">${esc(statusLabel)}</span><p>Godkänt av Tobias · mot Styrelsens version ${esc(projectValue(p, ["board_version", "version"]) || "1")}</p><h2>${esc(p.name || "Projekt")}</h2></div></div><div class="project-detail-actions">${iFlik ? "" : `<button type="button" data-project-back>← Alla projekt</button>`}<button type="button" disabled>Pausa</button><button type="button" class="danger" disabled>Nödstopp</button></div></div>
     <div class="project-metrics">
       <article class="project-metric"><h3>Bygge</h3><strong>${buildBudget ? `${kr(e.kostnadTotal)} av ${kr(buildBudget)}` : `${kr(e.kostnadTotal)} av –`}</strong><div class="metric-bar"><span style="width:${buildPct}%"></span></div><p>${buildBudget ? `${buildPct}% av godkänd byggebudget` : "Ingen byggebudget registrerad"}</p></article>
       <article class="project-metric"><h3>Verktyg</h3><strong>${toolBudget ? `${kr(toolSpend)} av ${kr(toolBudget)}` : `${kr(toolSpend)} av –`}</strong><div class="metric-bar green"><span style="width:${toolPct}%"></span></div><p>${toolBudget ? `${toolPct}% av verktygsbudgeten` : "Ingen verktygsbudget registrerad"}</p></article>
@@ -3928,7 +3935,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-20-projektflikar-1";
+const SITE_BUILD = "2026-10-20-projektflikar-2";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -4686,14 +4693,21 @@ function panelLokalnyheter(){
 function ritaProjektVy(){
  const vy=$('projektVy'),id=aktivtProjekt();if(!vy||!id)return;
  const p=PF.projects.find(x=>x.id===id);
- if(!p){delete vy.dataset.ritad;vy.innerHTML='<section class="card"><h2>'+(projektLast?'Projektet finns inte':'Hämtar projektet…')+'</h2><p class="muted">'+(projektLast?'Projektet kunde inte hittas bland dina projekt. Stäng fliken eller välj ett annat projekt.':'Projektdata läses från Zeus.')+'</p></section>';return;}
+ // Ett läsfel är aldrig "finns inte": utan lyckad läsning visas felet, efter en lyckad läsning
+ // visas den senaste datan med en tydlig varning om att den kan vara inaktuell.
+ if(!p){delete vy.dataset.ritad;
+  vy.innerHTML=pfFel&&!projektLast?'<section class="card"><h2>Kunde inte hämta projektet</h2><p class="muted">Läsningen från Zeus misslyckades: '+esc(pfFel)+'. Ett nytt försök görs vid nästa uppdatering.</p></section>'
+   :'<section class="card"><h2>'+(projektLast?'Projektet finns inte':'Hämtar projektet…')+'</h2><p class="muted">'+(projektLast?'Projektet kunde inte hittas bland dina projekt. Stäng fliken eller välj ett annat projekt.':'Projektdata läses från Zeus.')+'</p></section>';
+  return;}
  const namn=projektNamn(id);$('viewTitle').textContent=namn;$('headerView').textContent=namn;
  const panel=PROJEKT_PANELER.find(x=>x.passar(p));
- const html=(panel?panel.rita(p):'')+projectDetailHtml(id,true);
+ const varning=pfFel?'<p class="pj-inaktuell" role="status">Senaste hämtningen misslyckades ('+esc(pfFel)+'). Uppgifterna nedan är från den senaste lyckade hämtningen och kan vara inaktuella.</p>':'';
+ const html=varning+(panel?panel.rita(p):'')+projectDetailHtml(id,true);
  if(vy.dataset.ritad!==html){vy.innerHTML=html;vy.dataset.ritad=html;}
 }
 const _laddaPortfolj=loadPortfolio;
-loadPortfolio=async function(){const r=await _laddaPortfolj.apply(this,arguments);projektLast=true;ritaProjektFlikar();if(aktivtProjekt())ritaProjektVy();return r;};
+// Bara en lyckad läsning gör att ett saknat projekt kan visas som borttaget.
+loadPortfolio=async function(){const r=await _laddaPortfolj.apply(this,arguments);if(r!==false)projektLast=true;ritaProjektFlikar();if(aktivtProjekt())ritaProjektVy();return r;};
 document.addEventListener('click',e=>{
  const t=e.target;if(!t?.closest)return;
  const stang=t.closest('[data-projektflik-stang]');if(stang){e.preventDefault();stangProjektFlik(stang.dataset.projektflikStang);return;}
