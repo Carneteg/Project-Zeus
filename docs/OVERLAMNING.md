@@ -770,4 +770,8 @@ Driftkontroll via riktig ägarsession i Kommandobryggan10:39Stockholm:PCworker k
     - R2 med lyckat och misslyckat anrop samt omritning.
   - 16 mutationer av skydden fångas alla. Den gamla koden fallerar proven.
 - **Oförändrat:** SQL, kontrakt, grants och de låsta 118-kriterierna. 140 är installerad enligt #97.
-- **Nästa steg:** Codex omgranskar exakt head och mergar efter grön CI. Därefter sparar Tobias de verkliga poddkraven själv i UI:t med sin ägarsession. Inga kravrader seedas, och inga claims förfalskas.
+- **Codex slutgranskning av exakt `3a6fae14158abec4ffc465eeebf62a017c5d457a`** (bas main `14e6374`): godkänd utan blockerare, https://github.com/Carneteg/Project-Zeus/pull/94#issuecomment-6287220514.
+  - Codex läste hela modulen och de verkliga async- och renderproven, och körde `test-projektforlopp.cjs` mot den byggda sidan på exakt denna head: sju PASS-grupper gröna.
+  - Kvittot gäller klientkoden och de syntetiska proven, inte en verklig ägarsparning eller en komplett driftacceptans.
+  - Efter slutgranskningen har bara detta docs-avsnitt ändrats; runtime, UI, SQL och workflows är byteidentiska med `3a6fae1`.
+- **Nästa steg:** Codex mergar efter fyra gröna CI på sluthead. Därefter sparar Tobias de verkliga poddkraven själv i UI:t med sin ägarsession. Inga kravrader seedas, och inga claims förfalskas.
