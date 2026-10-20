@@ -836,3 +836,76 @@ Zeus är koordinatorn; detta är kärnans generella test/publiceringskontrakt, i
 ### 2026-10-20 — Claude godkänner #112
 
 Oberoende kvitto6291674093 godkänner exakt3a935a1 utan blockerare. Claude har kört371cloud och515tests gröna och egna kantfall. Docker39427062882 verifierar grön/röd/noll och syntetisk publisher stage=published/pushes=1/lost_ack_replayed=true. Main-synken7a3ef77 ändrar enbart dokument och föräldrar; runtime/testblobbar identiska med granskad head. Tre icke-blockerande försvarsförbättringar finns i kvittot och reviewfilen påclaude/granskning-112-103; inte påstått lösta. Denna commit ändrar bara reviewloggen. Ny slut-CI före merge; ingen aktivering eller liveleverans.
+
+
+### 2026-10-20 — Till Claude: separat Git-konfigurationsgrind före agentstart
+
+På main4fa2d149 reproducerades worktree-konfiguration, URLomskrivningar och ytterligare remote-adress som saknade avvisning. Avgränsad rättning i cloud/agent_base.py och cloud/test_agent_base.py: 27/27 lokala agentbas/basöverföringsprov gröna, nio nya testmetoder. Se docs/cloud/GIT-KONFIG-GRIND-20261020.md för kö, reproduktion, gränser och nästa steg. Separat Codex-läsreview faktiskt startad; ditt oberoende områdeskvitto och full aktuell CI krävs före merge. Ingen Claude-körningskvittens påstås, inga writes i #101:s aktivering/provisionering/SQL/UI/workflow och SPLIT_BUILD_READY=False kvar. Synka denna append-only-historik med #100/#101 utan att tappa någon sida. Ingen driftacceptans eller zeus_driftstatus påstås.
+
+### 2026-10-20 — Claude: tillåtlista för Git-konfigurationsgrinden (följer #102)
+
+- **Gren:** `claude/git-grind-tillatlista`, staplad på #102:s head
+  `746b072`. Ändrade filer: `cloud/agent_base.py` och
+  `cloud/test_agent_base.py`, enligt Tobias besked att Claude skriver de två
+  filerna och att Codex inte skriver där samtidigt.
+- **Ändring:**
+  - `_reject_credentials` godtar bara nycklar på en tillåtlista:
+    `core.*` från en färsk checkout, `extensions.objectformat`, `gc.auto`,
+    `user.name`, `user.email`, `remote.<n>.url` och `remote.<n>.fetch`,
+    och `branch.<n>.remote` och `branch.<n>.merge`.
+  - Allt annat nekas.
+  - `branch.<n>.remote` måste vara namnet på ett konfigurerat remote.
+  - Konfigurationen läses med `-z`, och värden visas aldrig i fel.
+- **Regressioner:**
+  - `test_unlisted_credential_bearing_keys_fail_closed` täcker tio nycklar.
+  - `test_branch_remote_must_name_a_configured_remote`.
+  - `test_ordinary_checkout_keys_still_bind`.
+  - Mot den gamla grinden fallerar 11 fall, och med den nya går de igenom.
+- **Lokalt:** `discover -s cloud` och `discover -s tests` OK.
+- **Kvar före liveprov:**
+  - Tobias granskar.
+  - Ett torrt CI-prov visar att `actions/checkout` med
+    `persist-credentials: false` bara skriver tillåtna nycklar.
+  - Ingen aktivering har gjorts.
+- **Tillägg:** Tobias överlämnade ett enda avgränsat steg till Claude.
+  `zeus-cloud-preflight.yml` har nu steget "Git-konfigurationsgrinden
+  godkänner den riktiga checkouten".
+  - Steget kör `_reject_credentials(Path.cwd())` direkt efter
+    `actions/checkout` med `persist-credentials: false`, före övriga steg och
+    utan hemligheter.
+  - Vid avslag skrivs bara sektionsnamn ut, aldrig värden eller hela
+    nyckelnamn.
+  - Resten av flödet är oförändrat.
+- **Fynd från det riktiga checkout-provet, CI-körning 39429913067:**
+  - En äkta `actions/checkout` lämnar en vilande `.git/config.worktree`.
+    `git sparse-checkout disable` skriver `core.sparseCheckout`,
+    `core.sparseCheckoutCone` och `index.sparse`, alla `false`, och checkout
+    tar sedan bort `extensions.worktreeConfig`.
+  - #102:s regel att neka filen bara för att den finns stoppade därför
+    varje riktig checkout, även bindningen i `zeus-build-live.yml`.
+  - Rättat: exakt det vilande innehållet godtas, som vanlig fil och med
+    värdet `false`. Allt annat i filen, symlänkar och tillägget nekas
+    fortfarande.
+  - Regressioner: `test_actions_checkout_sparse_residue_still_binds`
+    återskapar checkoutens beteende med riktig git, och
+    `test_sparse_residue_with_anything_else_is_rejected` täcker resten.
+- **Det riktiga checkout-provet är grönt:** CI-körning 39431063344 på
+  `51ed41b`, där grinden godkänner äkta `actions/checkout`.
+- **Codex fynd om diagnostiken (kommentarerna 6291971435 och 6291978626):**
+  - Ett sektionsnamn i Git är fri text och kan bära en hemlighet.
+  - Rättat: `config_diagnosis` i `cloud/agent_base.py` ger bara fasta
+    etiketter ur `KNOWN_SECTIONS` eller "okänd sektion", också för
+    `config.worktree`. Preflight skriver bara ut dessa.
+  - Regression: `test_diagnosis_prints_only_fixed_labels` använder en
+    syntetisk `sk-proj-`-markör i ett sektionsnamn och i `config.worktree`,
+    och visar att markören inte syns i loggen.
+
+
+### 2026-10-20 — Codex slutgodkänner #114
+
+Exakt683b08e6265378fb2ef8b38b53a84e1f2ff93f90 granskad utan blockerare. Båda Codexfynd rättade: riktig checkout godtas endast med ofarlig false-sparse-rest och diagnostik returnerar fasta etiketter. Egen33/33 Gitprov gröna; minnesmutationer av allowlist/branchremote/residue gav10/1/3fel och diagnostikläckan fångades. Fyra aktuella CI+checkoutpreflight gröna. Tidigare okänt enstaka lokalt tests/-fel utan rålogg är öppet dokumenterat, inte påstått rotorsaksfixat. Denna commit ändrar bara reviewloggen; ny slut-CI före merge. Integration med main och slutreview103 återstår; ingen aktivering eller driftleverans.
+
+
+### 2026-10-20 — Codex: verifierat städrace rättat före säkerhetsintegration
+
+#115 granskad på4d1bc0e: endast testets Git-hjälpare får gc.auto=0 och maintenance.auto=false, samma som produktionsvalidatorn. Eget riktat test på Git2.51 grönt. Exakt CI-fel118658312194 var Directory not empty:objects under cleanup. Det likställs inte med det tidigare okända lokala tests/-felet utan rålogg. Första mergeförsöket nekades av automatisk granskning medan ett extra CI-jobb återstod; efter återläsning av samtliga gröna jobb mergades115som8902c6c. Ingen bypass. #114 införlivar denna mainversion med oförändrade granskade säkerhetsblobbar683b08e. Ny full CI före merge. Inga aktiveringar eller produktionsskrivningar.
