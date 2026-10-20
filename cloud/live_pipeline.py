@@ -14,6 +14,7 @@ from cloud.rpc_http import CloudRPC
 from cloud.trusted_ports import TrustedPorts
 from cloud.publish_validate import PublicationRejected
 from cloud.publish_flow import PublicationPending, DatabaseDenied
+from cloud.vercel_keys import VercelKeys
 
 
 def publish_live(*, repos, artifact, results, source_run, source_attempt,
@@ -80,7 +81,7 @@ def main(argv=None):
         # Explicitly provisioned workflow setting, never taken from the package.
         worker = _required(os.environ, 'ZEUS_WORKER_ID')
         rpc = CloudRPC(api_key=_required(os.environ, 'SUPABASE_SERVICE_ROLE_KEY'))
-        vercel = _required(os.environ, 'VERCEL_TOKEN')
+        keys = VercelKeys(rpc=rpc, worker_id=worker, owner_run_id=run, owner_attempt=attempt)
         if args.operation == 'publish':
             if not args.artifact or not args.results or not args.zeus_repo:
                 raise PublicationRejected('Publication paths missing')
@@ -88,13 +89,13 @@ def main(argv=None):
                 artifact=args.artifact, results=args.results, source_run=run, source_attempt=attempt,
                 worker_id=worker, owner_run=run, owner_attempt=attempt, rpc=rpc,
                 git_tokens={'zeus': os.environ.get('ZEUS_PUBLISH_GIT_TOKEN'),
-                            'projekt': os.environ.get('ZEUS_PRODUKTER_TOKEN')}, vercel_token=vercel)
+                            'projekt': os.environ.get('ZEUS_PRODUKTER_TOKEN')}, vercel_token=keys.deployment)
         elif args.operation == 'recover':
             result = recover_one(worker_id=worker, owner_run_id=run, owner_attempt=attempt,
-                                 rpc=rpc, vercel_token=vercel)
+                                 rpc=rpc, vercel_token=keys.deployment)
         else:
             result = {'stage': 'preview_checked', 'results': verify_live(worker_id=worker,
-                      run_id=run, rpc=rpc, vercel_token=vercel)}
+                      run_id=run, rpc=rpc, vercel_token=keys.preview)}
         print(json.dumps(result, ensure_ascii=True))
         return 0
     except (PublicationPending, DatabaseDenied, PublicationRejected) as error:

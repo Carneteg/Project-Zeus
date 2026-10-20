@@ -13,6 +13,8 @@ HOST = 'zxxxmxrhvhxpvgqebqhb.supabase.co'
 COMMON = {'p_task', 'p_worker', 'p_run_id', 'p_run_attempt'}
 CHECKPOINT = COMMON | {'p_bygge', 'p_owner_run_id', 'p_owner_attempt'}
 METHODS = {
+    'zeus_moln_vercel_nyckel_publicera': (CHECKPOINT | {'p_fence'}, set()),
+    'zeus_moln_vercel_nyckel_verifiera': ({'p_preview', 'p_task', 'p_worker', 'p_run_id'}, set()),
     'zeus_projekt_infra_ta': ({'p_run_id'}, set()),
     'zeus_projekt_infra_kontrollera': ({'p_project', 'p_lease', 'p_run_id'}, set()),
     'zeus_projekt_infra_resultat': ({'p_project', 'p_lease', 'p_run_id', 'p_result'}, set()),
