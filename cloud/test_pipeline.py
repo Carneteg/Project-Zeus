@@ -239,8 +239,11 @@ class SyntheticJobProofTests(unittest.TestCase):
             artifact, repo = root/'package', root/'repo'
             pack_fixture(artifact, 123, 1)
             subprocess.run(['git', 'init', '-q', '--bare', str(repo)], check=True)
+            # Like publish_validate._git: no automatic gc/maintenance. Git >= 2.47 detaches
+            # it after fetch, and it can still write objects/ while the temp dir is removed.
             def git(*args):
-                return subprocess.run(['git', '-C', str(repo), *args], check=True,
+                return subprocess.run(['git', '-c', 'gc.auto=0', '-c', 'maintenance.auto=false',
+                                       '-C', str(repo), *args], check=True,
                                       capture_output=True, text=True).stdout
             git('fetch', '-q', str(artifact/'base.bundle'), 'main:base')
             filer = {}
