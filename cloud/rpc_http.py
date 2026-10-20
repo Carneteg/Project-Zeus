@@ -11,7 +11,11 @@ from cloud.publish_validate import PublicationRejected, _json
 
 HOST = 'zxxxmxrhvhxpvgqebqhb.supabase.co'
 COMMON = {'p_task', 'p_worker', 'p_run_id', 'p_run_attempt'}
+CHECKPOINT = COMMON | {'p_bygge', 'p_owner_run_id', 'p_owner_attempt'}
 METHODS = {
+    'zeus_moln_deployment_hamta': (CHECKPOINT, set()),
+    'zeus_moln_deployment_spara': (CHECKPOINT | {'p_fence', 'p_pin'}, set()),
+    'zeus_moln_deployment_aterhamta': ({'p_worker', 'p_antal'}, set()),
     'zeus_moln_bygge_hamta': (COMMON, set()),
     'zeus_moln_bygge_kontrollera': (COMMON | {'p_test', 'p_mal_ref'}, set()),
     'zeus_moln_bygge_avsluta': (COMMON | {'p_utfall', 'p_kvitto', 'p_orsak'}, set()),
@@ -39,12 +43,14 @@ class CloudRPC:
         required, optional = METHODS[name]
         if not required <= args.keys() or not args.keys() <= required | optional:
             raise PublicationRejected('Cloud RPC arguments invalid')
-        for key in ('p_task', 'p_worker', 'p_preview'):
+        for key in ('p_task', 'p_worker', 'p_preview', 'p_bygge'):
             if key in args and not _uuid(args[key]):
                 raise PublicationRejected('Cloud RPC identity invalid')
-        for key in ('p_run_id', 'p_run_attempt'):
+        for key in ('p_run_id', 'p_run_attempt', 'p_owner_run_id', 'p_owner_attempt', 'p_fence'):
             if key in args and (type(args[key]) is not int or args[key] <= 0):
                 raise PublicationRejected('Cloud RPC run identity invalid')
+        if 'p_owner_attempt' in args and args['p_owner_attempt'] > 100:
+            raise PublicationRejected('Cloud RPC owner attempt invalid')
         if 'p_antal' in args and (type(args['p_antal']) is not int or args['p_antal'] != 1):
             raise PublicationRejected('Cloud RPC lease count invalid')
         if 'p_ok' in args and type(args['p_ok']) is not bool:
