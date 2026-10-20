@@ -49,7 +49,7 @@ class API:
         # Provider messages are used only for bounded classification, never persisted.
         text = json.dumps(value, ensure_ascii=True).lower()[:65536]
         if status in (402, 413, 429, 507) or (status in (403, 422) and any(
-                word in text for word in ('quota', 'rate_limit', 'rate limit', 'storage', 'limit_exceeded', 'plan_limit', 'too_many_projects', 'maximum number'))):
+                word in text for word in ('quota', 'rate_limit', 'rate limit', 'storage', 'limit_exceeded', 'plan_limit', 'too_many_projects', 'maximum number', 'repository limit', 'project limit', 'limit reached', 'no space', 'disk full'))):
             code = 'quota'
         elif status in (401, 403, 404):
             code = 'permission'

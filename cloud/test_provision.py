@@ -179,5 +179,33 @@ class ProvisionTests(unittest.TestCase):
         with self.assertRaises(Blocked):self.prepare(request=request)
         self.assertFalse(any(method!='GET' for path,method in calls))
 
+    def test_empty_existing_repo_is_initialized_create_only(self):
+        original=self.request;has_main=False;initializations=[]
+        def request(host,path,headers,maximum,*,method,body):
+            nonlocal has_main
+            if host=='api.github.com' and '/git/ref/heads/main' in path and not has_main:return 404,b'{}'
+            if path.endswith('/contents/README.md'):
+                payload=json.loads(body);self.assertNotIn('sha',payload)
+                initializations.append(payload);has_main=True;return 201,b'{}'
+            return original(host,path,headers,maximum,method=method,body=body)
+        self.assertEqual(self.prepare(request=request)['status'],'klar')
+        self.assertEqual(len(initializations),1)
+
+    def test_lost_database_ack_is_not_a_reason_for_another_provider_write(self):
+        original=self.rpc;finished=False
+        def rpc(name,args):
+            nonlocal finished
+            if name.endswith('_ta') and finished:return None
+            result=original(name,args)
+            if name.endswith('_resultat'):
+                finished=True;raise PublicationPending('synthetic-private-value')
+            return result
+        with self.assertRaises(PublicationPending):
+            run_one(run_id=123,rpc=rpc,github_token='synthetic-key',vercel_token='synthetic-vercel',request=self.request)
+        count=len(self.calls)
+        self.assertEqual(run_one(run_id=123,rpc=rpc,github_token='synthetic-key',
+            vercel_token='synthetic-vercel',request=self.request),{'status':'tom_ko'})
+        self.assertEqual(len(self.calls),count)
+
 
 if __name__=='__main__':unittest.main()

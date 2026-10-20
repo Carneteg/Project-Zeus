@@ -188,6 +188,8 @@ declare
 begin
   begin
     perform set_config('request.jwt.claims',claims,true);
+    update zeus_installningar set varde='"Carneteg/zeus-produkter"'::jsonb where nyckel='projekt.repo';
+    update zeus_installningar set varde='false'::jsonb where nyckel='nodstopp';
     s:=zeus_ide_skapa('Infrastruktur självtest139',kort,null);
     ide:=(s->>'ide_id')::uuid;rad:=(s->>'rad_id')::uuid;
     perform set_config('request.jwt.claims','',true);
@@ -205,6 +207,20 @@ begin
        or zeus_projekt_infra_ta(902) is not null then m[2]:='lease eller fryst mål är fel'; end if;
     begin
       perform zeus_projekt_infra_kontrollera(pid,(j->>'lease')::uuid,902);m[3]:='annan körning fick leasen';
+    exception when others then if sqlerrm not like 'zeus_spärr:%' then raise;end if;end;
+    -- Expiry is tested separately from wrong actor, and a new random lease fences the old one.
+    update zeus_projekt_infra set lease_until=clock_timestamp()-interval '1 second' where project_id=pid;
+    begin
+      perform zeus_projekt_infra_kontrollera(pid,(j->>'lease')::uuid,901);m[3]:=coalesce(m[3],'utgången lease godkändes');
+    exception when others then if sqlerrm not like 'zeus_spärr:%' then raise;end if;end;
+    s:=zeus_projekt_infra_ta(901);
+    if s->>'lease'=j->>'lease' then m[3]:=coalesce(m[3],'utgången lease fick ingen ny token');end if;
+    begin
+      perform zeus_projekt_infra_kontrollera(pid,(j->>'lease')::uuid,901);m[3]:=coalesce(m[3],'gammal token överlevde övertagandet');
+    exception when others then if sqlerrm not like 'zeus_spärr:%' then raise;end if;end;
+    j:=s;
+    begin
+      perform zeus_projekt_infra_nyckel(pid,(j->>'lease')::uuid,901,'openai');m[6]:='annan nyckeltyp gick att läsa';
     exception when others then if sqlerrm not like 'zeus_spärr:%' then raise;end if;end;
     begin
       perform zeus_projekt_infra_kontrollera(pid,gen_random_uuid(),901);m[3]:=coalesce(m[3],'annan lease godkändes');

@@ -25,3 +25,6 @@ Tobias beställning2026-10-20: nya byggen ska automatiskt få repo och nödvänd
 39 fokuserade lokala Pythonprov, inklusive återspel utan skrivning, fel marker/projekt/repo/team, kvot, sekretess, återkallat mandat före skapning och snäv PUTtransport; UIproven visar kvot, stoppad automatik och att resurser inte är leverans.139:s sju SQLsjälvtestfall körs i den obligatoriska migrations-CIn. Ingen lokal Postgres eller komplett fullreposvit är påstådd. Oberoende Claude-review krävs före merge/installation och riktig workflowkörning krävs för driftbevis.
 
 Officiella kontrakt: https://docs.github.com/en/rest/repos/repos ; https://docs.github.com/en/rest/repos/contents ; https://vercel.com/docs/rest-api/reference/endpoints/projects/create-a-new-project ; https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule
+
+
+Förstärkt föremerge: utgången SQLlease testas uttryckligen, en ny token måste fencesäkert neka den gamla, och annan nyckeltyp stoppas innan Vaultläsning. Självtestet isolerar repo/nödstopp från driftens inställning inom sitt rullade block. Tomt befintligt repo och förlorad DBkvittens täcks av två ytterligare klientfall;41 fokuserade Pythonprov är gröna. Första CIa3aac1d gav alla4obligatoriska jobb gröna39380493008 och1397/7,rättigheter80/80. NyCI och Claude-slutreview gäller sistaheaden.
