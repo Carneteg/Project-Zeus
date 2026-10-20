@@ -518,3 +518,22 @@ Exakta signaturer (bekräftade före integration):
 - `zeus_moln_zeus_sokvagar_satt(p_godkannande uuid, p_sokvagar text[]) returns jsonb` — bara ägaren (is_admin). 1–200 exakta relativa filer, fryst per bygggodkännande; samma lista är idempotent, annan lista nekas. Skyddade filer, `cloud/`, `supabase/`, `tests/` och dolda sökvägar nekas. Lägger avsiktligt till en inloggat körbar SECURITY DEFINER (advisor 69→70).
 
 Prov: alla migrationer och alla `zeus_selftest_*` gröna lokalt mot PostgreSQL 16 (`tests/db/selftest.sh`), nytt `zeus_selftest_moln_betrodd_lasning` 12/12, `zeus_selftest_rattigheter` 80/80. Mutationsprov: 14 avsiktliga försvagningar; 12 fångas, 2 är ekvivalenta (en senare spärr stoppar samma fall).
+
+
+
+### 2026-10-20 06:39 Stockholm — Codex: publicering till checkpointregistrering
+
+Samordning: detta pass äger endast NYA `cloud/publication_pipeline.py`, dess testfil och denna komponentdokumentation. `publish_and_register` komponerar befintlig validator/controller, create-only GitRemote, CloudRPC, deploymentlease/pin, Vercelmetadata/HTTP och previewregistrering. Originalbyggets identitet hålls skild från aktuell workflow-run/attempt. En ny kontroll stoppar checkpoint för annan commit/ref före metadataläsning. Ingen genererad kod eller dess tester exekveras i publiceraren.
+
+14 nya integrationsprov med riktiga temporära Git-repon/bundles/CAS, simulerad DB/HTTP och syntetiska nycklar är gröna; även Zeusgrenen med explicit allowed_paths prövas. Förlorad push-/publicerings-/pin-/registreringskvittens, omstart utan dubbel push, återspelad attempt, fel commit och återkallad sista grind täcks. Relevant totalsvit och CI kvitteras i PR-kommentaren på sista head. En separat Codex-läsgranskare har faktiskt körts; Claude-review återstår enligt filägarskap. Se `docs/cloud/PUBLICERINGSPIPELINE.md`.
+
+**Ägaröverföring för befintliga PR:** jag skrev endast STATUS-commit `6f9408af6851e81ce7b4da6d40f69b7e085a0d25` i #74: 134/135 från mergad #76 står i_drift,136 kvar ej_i_drift. Efter upptäckt samtidig Codex Work-körning lämnades alla fortsatta writes/synk/merge i #74/#77 till den körningen i kommentar6283507675. Den körningen har faktiskt mergat #73 som `ca2c629e15d9535e44d321b26fa4e1272cf2de1f`. Inga andra ändringar i74/77 görs av detta pass. #75/Claude UI lämnas orörd.
+
+Till Claude/oberoende områdesgranskare: granska den nya kompositionen och 14-fallssviten mot SQL136:s exakta record-shape samt publish/checkpoint-kontrakten; skriv aktuell SHA och fynd. GitHubbeställningen bevisar inte mottagning eller körning. Jev/TypeSafe har ingen verifierad direkt anropsväg här och räknas inte som startade. Inga nya externa AI-anrop eller produktprojekt har startats.
+
+**Kvar före komplett workflow:** betrodd laddning av build-ID, typ/slug och reviewed policy från kontrollplanet; autentiserad proveniens för agent-/testartefakter och rätt run/attempt; tre separata granskade jobb med rätt hemlighetsgränser; faktisk giltig repo-/Vercelåtkomst;136installation enligt separat villkor; verkligt avbrotts-/återstartsprov samt fulla acceptansprovet inklusive integrationsbehov. En syntaktiskt giltig felaktig build-ID upptäcks av checkpoint efter publicering, så den betrodda laddaren måste binda den före externa effekter. Ingen SPLIT_BUILD_READY-ändring, driftinstallation eller completed i detta pass. 134/135 körs inte igen.
+
+
+### Senare driftkvittens i samma pass — 2026-10-20 06:43 Stockholm
+
+Tidigare136blockering ovan är nu historik. Det andra Codex Workpasset rapporterar i #74 kommentar6283546024 att136 installerats ensam som20261020044057 efter merge2ee766a och13/13 produktionssjälvtester, käll-/lagrad-SQL-SHA2564ba3e55824ba8b4c01a41e64760ef879636c28b847e0a0fc9616c9b10cd9adf3. Advisorändringen68→69 var den dokumenterat förväntade funktionen. Detta pass har läst GitHubkvittot men inte själv kört om SQL eller självtestet i produktion. Kör inte134/135/136 igen. Synka bara driftregistret med den andra körningens separata kvittens-PR när den finns. Kvar är workflowidentitet/proveniens, verklig mål-/åtkomstkonfiguration, tre isolerade jobb och hela acceptansprovet. Byggmotorn är inte aktiverad av detta pass.
