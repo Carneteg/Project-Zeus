@@ -770,6 +770,56 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
+    def test_tabs_and_collapsible_cards_and_tables_survive_a_reload(self):
+        """Tobias 2026-10-20: flikar för öppna vyer, minimerbara kort och tabeller.
+        Läget ligger bara i webbläsaren och följer med vid omladdning."""
+        p = self.page
+        self._logga_in()
+        p.wait_for_selector("#vyFlikar .vy-flik.aktiv a[href='#overview']")
+        p.click("#vyFlikar .vy-flik-meny summary")
+        p.click("#vyFlikar .vy-flik-meny a[href='#costs']")
+        p.wait_for_selector("#view-costs:not([hidden])")
+        self.assertIn("Kostnader", p.inner_text("#vyFlikar .vy-flik.aktiv a"))
+        self.assertEqual(p.locator("#vyFlikar .vy-flik").count(), 2)
+
+        # Minimera kortet i Kostnader; reglagen göms men rubriken står kvar.
+        kort = "#view-costs > section.card"
+        p.click(kort + " > .fall-knapp")
+        self.assertEqual(p.get_attribute(kort + " > .fall-knapp", "aria-expanded"), "false")
+        self.assertTrue(p.is_hidden("#costMonth"))
+        self.assertTrue(p.is_visible(kort + " h2"))
+
+        # En tabell som ritas av live-data får en dölj-rad, och läget sparas.
+        p.goto(HEM + "#archive")
+        p.wait_for_function("document.getElementById('archiveMessage').textContent.includes('uppdaterad')", timeout=15000)
+        p.evaluate("""document.getElementById('archiveIdeas').innerHTML =
+            '<div class="table-scroll"><table><tbody><tr><td>a</td></tr><tr><td>b</td></tr></tbody></table></div>'""")
+        rad = "#archiveIdeas .tabell-rad"
+        p.wait_for_selector(rad)
+        self.assertIn("2 rader", p.inner_text(rad))
+        p.click(rad + " button")
+        self.assertTrue(p.is_hidden("#archiveIdeas .table-scroll"))
+
+        # Omladdning: flikarna och det minimerade kortet finns kvar.
+        p.reload()
+        p.wait_for_selector("#app:not(.hidden)", timeout=15000)
+        self.assertEqual(p.locator("#vyFlikar .vy-flik").count(), 3)
+        p.goto(HEM + "#costs")
+        p.wait_for_selector(kort + ".minimerad > .fall-knapp[aria-expanded=false]")
+        p.click("#view-costs [data-fall-alla='0']")
+        self.assertTrue(p.is_visible("#costMonth"))
+
+        # Stäng den aktiva fliken: grannfliken öppnas. Sista fliken kan inte stängas.
+        p.click("#vyFlikar .vy-flik.aktiv .vy-flik-stang")
+        p.wait_for_function("location.hash !== '#costs' && document.querySelectorAll('#vyFlikar .vy-flik').length === 2")
+        self.assertFalse(p.locator("#vyFlikar .vy-flik a[href='#costs']").count())
+        self.assertTrue(p.locator(".vy-flik-meny a[href='#costs']").count(), "stängd vy går att öppna igen via +")
+        p.click("#vyFlikar .vy-flik-stang >> nth=0")
+        p.wait_for_function("document.querySelectorAll('#vyFlikar .vy-flik').length === 1")
+        self.assertEqual(p.locator("#vyFlikar .vy-flik-stang").count(), 0)
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
 
 if __name__ == "__main__":
     unittest.main()
