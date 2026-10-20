@@ -270,6 +270,7 @@ begin
     perform zeus_projekt_infra_resultat(pid,(j->>'lease')::uuid,902,
       jsonb_build_object('status','klar','repo_id','42','repo_sha',repeat('a',40),'vercel_project','prj_selftest139'));
     if not exists(select 1 from zeus_projekt_infra where project_id=pid and status='klar')
+       or (select vercel_projekt from zeus_projektbyggen where project_id=pid) is distinct from 'prj_selftest139'
        or not exists(select 1 from zeus_moln_deployment_mal where projekt_id=pid and repo_id='42'
          and root_directory=j->>'slug' and project_id='prj_selftest139') then m[5]:='klar byggplats registrerades inte';end if;
     -- A ready resource is never a delivered product or a completed build task.
@@ -306,6 +307,22 @@ begin
        or not exists(select 1 from zeus_projekt_infra where project_id=pid and status='blockerad' and code='conflict')
        or (select repo_id from zeus_moln_deployment_mal where projekt_id=pid) is distinct from '999' then
       m[7]:=coalesce(m[7],'befintligt mål skrevs över eller konflikten sparades inte');end if;
+    -- Independently prove the older 081 project ID cannot be overwritten.
+    -- Restore the 136 fixture first so that its guard cannot mask this case.
+    perform set_config('zeus.deployment_fn','1',true);
+    update zeus_moln_deployment_mal set repo_id='42' where projekt_id=pid;
+    perform set_config('zeus.deployment_fn','',true);
+    perform set_config('zeus.projekt_fn','1',true);
+    update zeus_projektbyggen set vercel_projekt='prj_existing139' where project_id=pid;
+    perform set_config('zeus.projekt_fn','',true);
+    update zeus_projekt_infra set retry_at=now() where project_id=pid;
+    j:=zeus_projekt_infra_ta(908);
+    s:=zeus_projekt_infra_resultat(pid,(j->>'lease')::uuid,908,
+      jsonb_build_object('status','klar','repo_id','42','repo_sha',repeat('a',40),'vercel_project','prj_selftest139'));
+    if s->>'status' is distinct from 'blockerad'
+       or not exists(select 1 from zeus_projekt_infra where project_id=pid and status='blockerad' and code='conflict')
+       or (select vercel_projekt from zeus_projektbyggen where project_id=pid) is distinct from 'prj_existing139' then
+      m[7]:=coalesce(m[7],'081-kopplingen skrevs över eller konflikten sparades inte');end if;
     -- A valid lease alone must not survive a pause/revoked execution mandate.
     update zeus_projekt_infra set retry_at=now() where project_id=pid;
     j:=zeus_projekt_infra_ta(905);

@@ -75,6 +75,79 @@ def identity(job):
     return job
 
 
+def _sha(value):
+    return isinstance(value,str) and re.fullmatch('[0-9a-f]{40}',value) is not None
+
+
+def allocate_root(gh, job, gate):
+    """Reserve a missing root against a pinned tree; never commit onto an advanced HEAD.
+
+    Contents PUT cannot atomically reserve a directory. A commit with exactly
+    one reviewed parent plus a non-force ref update rejects concurrent commits.
+    Existing owned roots need a no-op ref write probe, not just GET permission.
+    """
+    path='/repos/'+REPO
+    marker={'schema':1,'project_id':job['project_id'],'slug':job['slug']}
+    marker_path=path+'/contents/'+job['slug']+'/ZEUS-PROJECT.json'
+    for _ in range(3):
+        gate()
+        status, branch=gh.call(path+'/git/ref/heads/main')
+        head=branch.get('object',{}).get('sha') if isinstance(branch,dict) else None
+        if status!=200 or not _sha(head):
+            gh.denied(status,branch)
+        status, content=gh.call(marker_path+'?ref='+head)
+        if status==200:
+            try:
+                if content.get('type')!='file' or _json(base64.b64decode(content['content']),1024)!=marker:
+                    raise ValueError()
+            except Exception:
+                raise Blocked('github','conflict') from None
+            gate()
+            # No new commit or data change; proves this token can currently write this ref.
+            status, value=gh.call(path+'/git/refs/heads/main',method='PATCH',data={'sha':head,'force':False})
+            if status in (409,422):
+                continue
+            if status!=200:
+                gh.denied(status,value)
+            if not isinstance(value,dict) or value.get('object',{}).get('sha')!=head:
+                raise Blocked('github','transport')
+            return head
+        if status!=404:
+            gh.denied(status,content)
+        status, directory=gh.call(path+'/contents/'+job['slug']+'?ref='+head)
+        if status==200:
+            raise Blocked('github','conflict')
+        if status!=404:
+            gh.denied(status,directory)
+        status, commit=gh.call(path+'/git/commits/'+head)
+        base_tree=commit.get('tree',{}).get('sha') if isinstance(commit,dict) else None
+        if status!=200 or not _sha(base_tree):
+            raise Blocked('github','transport')
+        gate()
+        status, tree=gh.call(path+'/git/trees',method='POST',data={'base_tree':base_tree,'tree':[
+            {'path':job['slug']+'/ZEUS-PROJECT.json','mode':'100644','type':'blob',
+             'content':json.dumps(marker,sort_keys=True)+'\n'}]})
+        tree_sha=tree.get('sha') if isinstance(tree,dict) else None
+        if status!=201 or not _sha(tree_sha):
+            gh.denied(status,tree)
+        gate()
+        status, candidate=gh.call(path+'/git/commits',method='POST',data={
+            'message':'Allocate approved Zeus project '+job['slug'],'tree':tree_sha,'parents':[head]})
+        candidate_sha=candidate.get('sha') if isinstance(candidate,dict) else None
+        if status!=201 or not _sha(candidate_sha):
+            gh.denied(status,candidate)
+        gate()
+        status, result=gh.call(path+'/git/refs/heads/main',method='PATCH',data={'sha':candidate_sha,'force':False})
+        if status in (409,422):
+            continue
+        if status!=200:
+            gh.denied(status,result)
+        if not isinstance(result,dict) or result.get('object',{}).get('sha')!=candidate_sha:
+            raise Blocked('github','transport')
+        return candidate_sha
+    raise Blocked('github','transport')
+
+
 def prepare(job, *, rpc, github_token, vercel_token, request=bounded_request):
     job = identity(job)
     args = {'p_project':job['project_id'], 'p_lease':job['lease'], 'p_run_id':job['run_id']}
@@ -106,6 +179,8 @@ def prepare(job, *, rpc, github_token, vercel_token, request=bounded_request):
             or repo.get('archived') or repo.get('disabled') or repo.get('default_branch') != 'main'
             or type(repo.get('id')) is not int or repo['id'] <= 0):
         raise Blocked('github', 'configuration')
+    if isinstance(repo.get('permissions'),dict) and repo['permissions'].get('push') is False:
+        raise Blocked('github','permission',403)
     status, branch = gh.call(path + '/git/ref/heads/main')
     if status == 404:
         gate()
@@ -117,37 +192,7 @@ def prepare(job, *, rpc, github_token, vercel_token, request=bounded_request):
         status, branch = gh.call(path + '/git/ref/heads/main')
     if status != 200:
         gh.denied(status, branch)
-    marker = {'schema':1, 'project_id':job['project_id'], 'slug':job['slug']}
-    marker_path = path + '/contents/' + job['slug'] + '/ZEUS-PROJECT.json'
-    status, content = gh.call(marker_path + '?ref=main')
-    if status == 404:
-        directory_status, directory = gh.call(path + '/contents/' + job['slug'] + '?ref=main')
-        if directory_status != 404:
-            if directory_status == 200:
-                raise Blocked('github','conflict')
-            gh.denied(directory_status,directory)
-        gate()
-        status, result = gh.call(marker_path, method='PUT', data={
-            'message':'Allocate approved Zeus project ' + job['slug'], 'branch':'main',
-            'content':base64.b64encode((json.dumps(marker, sort_keys=True)+'\n').encode()).decode()})
-        if status not in (201, 409, 422):
-            gh.denied(status, result)
-        status, content = gh.call(marker_path + '?ref=main')
-        directory_status, directory = gh.call(path + '/contents/' + job['slug'] + '?ref=main')
-        if directory_status != 200 or not isinstance(directory,list) or len(directory)!=1 or directory[0].get('name')!='ZEUS-PROJECT.json':
-            raise Blocked('github','conflict')
-    if status != 200:
-        gh.denied(status, content)
-    try:
-        raw = base64.b64decode(content['content'], validate=False)
-        if content.get('type') != 'file' or _json(raw, 1024) != marker:
-            raise ValueError()
-    except Exception:
-        raise Blocked('github', 'conflict') from None
-    status, branch = gh.call(path + '/git/ref/heads/main')
-    sha = branch.get('object', {}).get('sha') if isinstance(branch, dict) else None
-    if status != 200 or not isinstance(sha, str) or not re.fullmatch('[0-9a-f]{40}',sha):
-        raise Blocked('github', 'transport')
+    sha=allocate_root(gh,job,gate)
 
     gate()
     token = vercel_token(job, 'vercel') if callable(vercel_token) else vercel_token

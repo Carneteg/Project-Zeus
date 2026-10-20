@@ -21,6 +21,7 @@ class ProvisionTests(unittest.TestCase):
         self.calls=[];self.checks=[];self.marker=None;self.vc=None
         self.repo={'id':42,'full_name':REPO,'private':True,'default_branch':'main'}
         self.sha='a'*40;self.revoked=False
+        self.pending_marker=None;self.candidate_parent=None;self.ref_creations=0
 
     def rpc(self,name,args):
         self.checks.append((name,args))
@@ -39,7 +40,23 @@ class ProvisionTests(unittest.TestCase):
             self.assertEqual(headers['Authorization'],'Bearer synthetic-key')
             if path=='/repos/'+REPO:return 200,json.dumps(self.repo).encode()
             if '/git/ref/heads/main' in path:return 200,json.dumps({'object':{'sha':self.sha}}).encode()
-            if path.endswith('/contents/poddar?ref=main'):
+            if '/git/commits/' in path:return 200,json.dumps({'tree':{'sha':'b'*40}}).encode()
+            if path.endswith('/git/trees'):
+                self.assertEqual(data['base_tree'],'b'*40)
+                self.assertEqual(len(data['tree']),1)
+                self.assertEqual(data['tree'][0]['path'],'poddar/ZEUS-PROJECT.json')
+                self.pending_marker=base64.b64encode(data['tree'][0]['content'].encode()).decode()
+                return 201,json.dumps({'sha':'e'*40}).encode()
+            if path.endswith('/git/commits'):
+                self.candidate_parent=data['parents'][0]
+                return 201,json.dumps({'sha':'c'*40}).encode()
+            if path.endswith('/git/refs/heads/main'):
+                self.assertIs(data['force'],False)
+                if data['sha']!=self.sha:
+                    if self.sha!=self.candidate_parent:return 422,b'{"message":"not fast forward"}'
+                    self.sha=data['sha'];self.marker=self.pending_marker;self.ref_creations+=1
+                return 200,json.dumps({'object':{'sha':self.sha}}).encode()
+            if '/contents/poddar?ref=' in path:
                 return (200,b'[{"name":"ZEUS-PROJECT.json"}]') if self.marker else (404,b'{}')
             if 'ZEUS-PROJECT.json' in path:
                 if method=='PUT':
@@ -63,10 +80,11 @@ class ProvisionTests(unittest.TestCase):
 
     def test_allocate_and_replay_reads_same_owned_resources_without_another_write(self):
         self.assertEqual(self.prepare(),{'status':'klar','repo_id':'42','repo_sha':self.sha,'vercel_project':'prj_demo'})
-        writes=len([x for x in self.calls if x[2]!='GET'])
-        self.assertEqual(writes,2)
+        writes=len([x for x in self.calls if x[2] in ('POST','PUT')])
+        self.assertEqual(self.ref_creations,1)
         self.prepare()
-        self.assertEqual(len([x for x in self.calls if x[2]!='GET']),writes)
+        self.assertEqual(len([x for x in self.calls if x[2] in ('POST','PUT')]),writes)
+        self.assertEqual(self.ref_creations,1)
 
     def test_marker_from_another_project_is_never_overwritten(self):
         self.marker=base64.b64encode(json.dumps({'schema':1,'project_id':LEASE,'slug':'poddar'}).encode()).decode()
@@ -77,7 +95,7 @@ class ProvisionTests(unittest.TestCase):
     def test_existing_unmarked_directory_is_not_adopted(self):
         original=self.request
         def request(host,path,headers,maximum,*,method,body):
-            if path.endswith('/contents/poddar?ref=main'):return 200,b'[{"name":"index.html"}]'
+            if '/contents/poddar?ref=' in path:return 200,b'[{"name":"index.html"}]'
             return original(host,path,headers,maximum,method=method,body=body)
         with self.assertRaises(Blocked) as e:self.prepare(request=request)
         self.assertEqual(e.exception.code,'conflict')
@@ -159,7 +177,7 @@ class ProvisionTests(unittest.TestCase):
 
     def test_put_transport_only_accepts_fixed_allocation_files_before_any_dns(self):
         with patch('cloud.preview_http._bounded_request', return_value=(201,b'{}')) as transport:
-            bounded_infrastructure_request('api.github.com','/repos/'+REPO+'/contents/poddar/ZEUS-PROJECT.json',{},1024,method='PUT',body=b'{}')
+            bounded_infrastructure_request('api.github.com','/repos/'+REPO+'/contents/README.md',{},1024,method='PUT',body=b'{}')
             self.assertEqual(transport.call_count,1)
             transport.reset_mock()
             for host,path in [('other.example','/repos/'+REPO+'/contents/README.md'),
@@ -169,6 +187,47 @@ class ProvisionTests(unittest.TestCase):
                 with self.assertRaises(PublicationPending):
                     bounded_infrastructure_request(host,path,{},1024,method='PUT',body=b'{}')
             transport.assert_not_called()
+
+    def test_concurrent_foreign_root_rejects_reference_update_and_is_not_adopted(self):
+        original=self.request;foreign=False
+        def request(host,path,headers,maximum,*,method,body):
+            nonlocal foreign
+            if foreign and '/contents/poddar?ref=' in path:return 200,b'[{"name":"index.html"}]'
+            result=original(host,path,headers,maximum,method=method,body=body)
+            if path.endswith('/git/commits') and method=='POST':
+                self.sha='d'*40;foreign=True
+            return result
+        with self.assertRaises(Blocked) as e:self.prepare(request=request)
+        self.assertEqual(e.exception.code,'conflict')
+        self.assertEqual(self.ref_creations,0)
+        self.assertIsNone(self.marker)
+        self.assertFalse(any(x[0]=='api.vercel.com' for x in self.calls))
+
+    def test_explicit_denied_push_permission_never_becomes_ready(self):
+        self.repo['permissions']={'push':False}
+        with self.assertRaises(Blocked) as e:self.prepare()
+        self.assertEqual(e.exception.code,'permission')
+        self.assertFalse(any(x[2]!='GET' for x in self.calls))
+
+    def test_readonly_token_cannot_pass_replay_even_when_user_push_permission_is_true(self):
+        self.prepare();self.repo['permissions']={'push':True}
+        original=self.request
+        def request(host,path,headers,maximum,*,method,body):
+            if method!='GET':return 403,b'{"message":"token scope denied"}'
+            return original(host,path,headers,maximum,method=method,body=body)
+        with self.assertRaises(Blocked) as e:self.prepare(request=request)
+        self.assertEqual(e.exception.code,'permission')
+
+    def test_ref_patch_transport_never_allows_force_or_other_refs(self):
+        with patch('cloud.preview_http._bounded_request',return_value=(200,b'{}')) as transport:
+            for path,payload in [('/repos/'+REPO+'/git/refs/heads/main',{'sha':'a'*40,'force':True}),
+                                 ('/repos/'+REPO+'/git/refs/heads/other',{'sha':'a'*40,'force':False})]:
+                with self.assertRaises(PublicationPending):
+                    bounded_infrastructure_request('api.github.com',path,{},1024,method='PATCH',body=json.dumps(payload).encode())
+            transport.assert_not_called()
+            bounded_infrastructure_request('api.github.com','/repos/'+REPO+'/git/refs/heads/main',{},1024,
+                method='PATCH',body=json.dumps({'sha':'a'*40,'force':False}).encode())
+            self.assertEqual(transport.call_count,1)
 
     def test_missing_repo_is_created_private_only_for_authenticated_owner(self):
         original=self.request;exists=False

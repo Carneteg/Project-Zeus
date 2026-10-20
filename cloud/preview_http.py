@@ -57,13 +57,23 @@ def bounded_request(host, path, headers, maximum, *, method='GET', body=None):
 
 
 def bounded_infrastructure_request(host, path, headers, maximum, *, method='GET', body=None):
-    """PUT is restricted to create-only Zeus product allocation files."""
+    """Only bootstrap README PUT and non-force product main ref PATCH are added."""
     if method == 'PUT':
         if (host != 'api.github.com' or not isinstance(path, str) or not re.fullmatch(
-                r'/repos/Carneteg/zeus-produkter/contents/(README\.md|[a-z0-9][a-z0-9-]{1,28}[a-z0-9]/ZEUS-PROJECT\.json)', path)):
+                r'/repos/Carneteg/zeus-produkter/contents/README\.md', path)):
             raise PublicationPending('Infrastructure HTTP operation denied')
         return _bounded_request(host, path, headers, maximum, method=method, body=body,
                                 methods=('PUT',))
+    if method == 'PATCH':
+        try:
+            payload=_json(body,1024)
+            if (host!='api.github.com' or path!='/repos/Carneteg/zeus-produkter/git/refs/heads/main'
+                    or set(payload)!={'sha','force'} or payload['force'] is not False
+                    or not isinstance(payload['sha'],str) or not re.fullmatch('[0-9a-f]{40}',payload['sha'])):
+                raise ValueError()
+        except Exception:
+            raise PublicationPending('Infrastructure HTTP operation denied') from None
+        return _bounded_request(host,path,headers,maximum,method=method,body=body,methods=('PATCH',))
     return bounded_request(host, path, headers, maximum, method=method, body=body)
 
 
