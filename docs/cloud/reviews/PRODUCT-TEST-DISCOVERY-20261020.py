@@ -38,6 +38,8 @@ FALL = [
     ('G -s tests/<slug>, felande test', {TEST: ROD}, ['-s', f'tests/{SLUG}'], (1, 1)),
     ('H -s tests/<slug>, katalogen saknas', {}, ['-s', f'tests/{SLUG}'], (1, None)),
     ('I bara grannprojektets tester finns', {'tests/annat-projekt/test_x.py': GRON}, ['-s', f'tests/{SLUG}'], (1, None)),
+    # Föreslagen rot som aldrig kan vara en produktslug (understreck), se ARBETSKONTEXT 4.3.
+    ('J -s zeus_tests/<slug>, utan __init__', {f'zeus_tests/{SLUG}/test_sida.py': GRON}, ['-s', f'zeus_tests/{SLUG}'], (0, 1)),
 ]
 
 

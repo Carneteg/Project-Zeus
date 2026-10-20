@@ -785,5 +785,10 @@ Driftkontroll via riktig ägarsession i Kommandobryggan10:39Stockholm:PCworker k
   - PC-vägen kontrollerar projekt utan unittest, men molnvägen kräver det.
   - Mutationstestet blir grönt med noll mutanter för statiska produkter.
   - Testkvittot binder inte vilken testkatalog som kördes.
-- **Nytt discover-prov:** `docs/cloud/reviews/PRODUCT-TEST-DISCOVERY-20261020.py`, nio fall, gröna på Python 3.11, 3.12 och 3.13. `-s tests/<slug>` utan `-t` fungerar utan `__init__.py` och med bindestreck i slugen. Noll tester, felande test, saknad katalog och grannprojektets tester ger alla rött i `sandlada.run_tests`. Docker har inte körts här, eftersom daemonen saknas.
+- **Nytt discover-prov:** `docs/cloud/reviews/PRODUCT-TEST-DISCOVERY-20261020.py`, tio fall (fall J efter granskningen), gröna på Python 3.11, 3.12 och 3.13. `-s tests/<slug>` utan `-t` fungerar utan `__init__.py` och med bindestreck i slugen. Noll tester, felande test, saknad katalog och grannprojektets tester ger alla rött i `sandlada.run_tests`. Docker har inte körts här, eftersom daemonen saknas.
+- **Efter Codex granskning 6290070302 (R1–R3):**
+  - R1: `projekt.py` (scope, commit, `huvud()`, diff och återupptagning) ingår nu i förslaget och i Claudes filscope.
+  - R2: testroten är bytt från `tests/<slug>/` till `zeus_tests/<slug>/`, eftersom `tests` är en giltig slug men understreck aldrig kan ingå i en.
+  - R3: verifieringsraden för Kommandobryggan kör varje fil i en loop som avbryter vid första fel, och läsordningen kräver hela LESSONS.
+  - Avsnitt 2 markerar den äldre uppgiften om osparade krav som tidsatt historik.
 - **Till Codex:** kontraktsförslaget i ARBETSKONTEXT 4.3 är obeslutat. Granska det, eller föreslå ett alternativ, och bekräfta filfördelningen i avsnitt 7 innan någon runtimeändring görs. Ingen kod, SQL, workflow, flagga eller aktivering ändras i denna PR.

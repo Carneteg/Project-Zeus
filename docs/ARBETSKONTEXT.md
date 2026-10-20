@@ -6,7 +6,7 @@ Kort, beständigt underlag för den som börjar ett pass. Den ersätter inga reg
 
 1. `CLAUDE.md`: projektregler, ägarbeslut och de fem överlämningsreglerna.
 2. `docs/OVERLAMNING.md`: öppna punkter till dig, längst ned finns de senaste.
-3. `docs/LESSONS.md`: bindande arbetsregler och projektminne. Läs avsnittet "Working rules" helt.
+3. `docs/LESSONS.md`: bindande arbetsregler och projektminne. Läs hela filen före varje uppgift (`improvement-loop`).
 4. Detta dokument: mål, blockerare, filkarta, verktyg och verifiering.
 5. `docs/SAMARBETE.md`: roller och passlogg. Skriv din passpost där innan du avslutar.
 6. Vid behov: `docs/ZEUS-UPPDRAG.md` (styrande mandat), `docs/cloud/MOLNBYGGE.md` (separerad byggkedja), `docs/cloud/ACCEPTANSPROV-OBEMANNAD.md` (vad som räknas som leverans) och `supabase/migrations/STATUS.json` (vad som är i drift).
@@ -27,7 +27,7 @@ Kort, beständigt underlag för den som börjar ett pass. Den ersätter inga reg
 
 **Blockerare för en första riktig produktleverans:**
 1. **Testpolicygapet (#104, P1):** en produktändring från ett testlöst produktrepo kan i dag inte både få gröna tester och godkännas av publiceringspolicyn. Se avsnitt 4.
-2. **Ägarens produktkrav är inte sparade:** två ifyllda flikar väntar på Tobias egna klick (#100).
+2. **Ägarens produktkrav:** min uppgift om två ifyllda, osparade flikar kommer från passloggen kring 09:00 (#100) och är tidsatt historik. Enligt senare ägarkontext i Codex granskning 6290070302 är version 1 sparad för 250 kr-projektet, och flaggändringen är uttryckligen godkänd. Det är inte omkontrollerat mot DB i detta pass och är ingen ny begäran om samma beslut.
 3. **En exekverare:** PC-workern `tobias-pc-1` är aktiv och måste stängas av innan molnet bygger (`CLAUDE.md`, "One executor only").
 4. **Aktiveringen (#103):** granskning, grön CI och Tobias beslut.
 
@@ -48,6 +48,7 @@ Kort, beständigt underlag för den som börjar ett pass. Den ersätter inga reg
 ### 4.1 Hur kedjan ser ut i dag (kod på main `4fa2d14`)
 
 - **Agentens instruktion:** för ett projekt säger `worker_v1_2.py` (`PROJEKT_RAD`, rad 362) "Skriv bara i projektets mapp ... en statisk sajt". Testrader ges bara till Zeus-byggen (`BYGG_TESTRAD`, rad 357, används på rad 2880). Agenten blir alltså aldrig ombedd att skriva tester för ett projekt.
+- **Agentens skriv- och commitscope** (`projekt.py`): `build_policy` (rad 90–112) tillåter `write_file` bara under `<slug>/`, och `commit` (rad 154–163) gör `git add -A -- <slug>` och avbryter om något utanför mappen är staged. En testfil någon annanstans blir alltså aldrig skriven eller committad. Codex visade det med ett riktigt Git-prov (granskning 6290070302).
 - **PC-vägen och molnvägen skiljer sig:**
   - På PC:n kontrolleras projekt med `projekt.py`, `ProjektLeverans.kontroll()`, plus röktest och visuell granskning, utan unittest-krav.
   - Molnvägen kräver gröna unittest för alla typer: `cloud/sandlada.py:36`, `TEST_COMMAND = python -m unittest discover -v -s tests`.
@@ -72,7 +73,7 @@ Kort, beständigt underlag för den som börjar ett pass. Den ersätter inga reg
   - förseedat rottest: grönt och tillåtet.
 
   De fyra källfilerna är byteidentiska med main.
-- **Discover-provet** (`docs/cloud/reviews/PRODUCT-TEST-DISCOVERY-20261020.py`, nytt i denna PR): nio fall, alla som förväntat på Python 3.11.17, 3.12.3 och 3.13.16. Slugen innehåller bindestreck.
+- **Discover-provet** (`docs/cloud/reviews/PRODUCT-TEST-DISCOVERY-20261020.py`, nytt i denna PR): tio fall, alla som förväntat på Python 3.11.17, 3.12.3 och 3.13.16. Slugen innehåller bindestreck.
 
 | Fall | Utfall | Slutsats |
 |---|---|---|
@@ -86,24 +87,28 @@ Kort, beständigt underlag för den som börjar ett pass. Den ersätter inga reg
 | H katalogen saknas | ImportError | Rött, inga körda tester |
 | I bara grannprojektets tester finns | ImportError | `-s tests/<slug>` ser inte `tests/annat-projekt` |
 
-Fall A–I matades också genom `sandlada.run_tests` med injicerad transport. A, C och E gav grönt, de övriga sex rött. Parsern stänger alltså säkert. Docker kördes inte: daemonen saknas i den här miljön. Containerbeteendet med `python:3.12-slim` är därför bara verifierat indirekt, med Python 3.12.3 på värden. CI-flödet `zeus-sandlada.yml` kör Docker.
+Fall J visar att den föreslagna roten `-s zeus_tests/<slug>` beter sig som fall A; tabellen ovan gäller alltså oförändrad för den roten. Fall A–I matades också genom `sandlada.run_tests` med injicerad transport. A, C och E gav grönt, de övriga sex rött. Parsern stänger alltså säkert. Docker kördes inte: daemonen saknas i den här miljön. Containerbeteendet med `python:3.12-slim` är därför bara verifierat indirekt, med Python 3.12.3 på värden. CI-flödet `zeus-sandlada.yml` kör Docker.
 
 ### 4.3 Kontraktsförslag (obeslutat)
 
-1. **Plats:** projektbundna tester i `tests/<slug>/test_*.py` i produktrepots rot, bredvid projektmappen och inte i den. Vercel publicerar projektmappen, så testerna når aldrig den publicerade sajten.
-2. **Kommando:** i sandlådan `python -m unittest discover -v -s tests/<slug>` utan `-t` (fall A).
+**Varför inte `tests/<slug>/`:** `tests` är en giltig produktslug: `projekt.py` `SLUG` är `^[a-z0-9]([a-z0-9-]{1,28}[a-z0-9])$`, och SQL 081 `zeus_projekt_slug` bildar slugs av `[a-z0-9-]`. Ett projekt med slug `tests` skulle äga roten för alla andra projekts tester (Codex granskning 6290070302, R2). Förslaget använder därför `zeus_tests/`. Understrecket kan aldrig ingå i en slug, varken från SQL 081, `projekt.py` eller `cloud/publish_validate.py:147`. Ingen befintlig slug behöver flyttas och ingen SQL ändras.
+
+
+1. **Plats:** projektbundna tester i `zeus_tests/<slug>/test_*.py` i produktrepots rot, bredvid projektmappen och inte i den. Vercel publicerar projektmappen, så testerna når aldrig den publicerade sajten.
+2. **Kommando:** i sandlådan `python -m unittest discover -v -s zeus_tests/<slug>` utan `-t` (fall A).
    - Inga `__init__.py` krävs.
    - Testerna läser produktens filer relativt reporoten.
    - Väljs `-t .` i stället krävs `__init__.py` i båda katalogerna (fall B och C).
    - Slugen tas från DB, och publiceraren jämför den med kvittot. Manifestets slug är obetrodd i testjobbet (`cloud/molnbygge_test.py` läser `m['projekt_slug']`).
-3. **Kvitto:** testresultatet får ett nytt fält för testkatalogen, till exempel `katalog: "tests/<slug>"`. Publiceraren kräver att det är lika med `tests/<DB-slug>`, att minst ett test faktiskt kördes, och att `tests/<slug>/` i exakt commit innehåller minst en `test_*.py`.
+3. **Kvitto:** testresultatet får ett nytt fält för testkatalogen, till exempel `katalog: "zeus_tests/<slug>"`. Publiceraren kräver att det är lika med `zeus_tests/<DB-slug>`, att minst ett test faktiskt kördes, och att `zeus_tests/<slug>/` i exakt commit innehåller minst en `test_*.py`.
 4. **Publiceringspolicy**, bara för projekt:
    - `<slug>/**` med statiska filändelser som i dag;
-   - plus `tests/<slug>/test_*.py`, som vanliga filer (100644): inga symlänkar och inga körbara filer;
+   - plus `zeus_tests/<slug>/test_*.py`, som vanliga filer (100644): inga symlänkar och inga körbara filer;
    - med kreditmönsterskanning och storleksgränser.
-   - Ingen annan `.py` tillåts. En ändring i grannprojektets `tests/<annat>/` eller i rotens `tests/` nekas.
-5. **Agentens instruktion:** projektuppdraget ber om minst ett test i `tests/<slug>/` som prövar ett krav från produktkraven (140). Agenten kör det inte själv; separerad kedja.
-6. **Mutationsersättning för statiska produkter:** beviset ska visa att ett avsiktligt fel i produktfilen gör samma kedja röd. Dagens mutationstest gör det inte för HTML, se 4.1.
+   - Ingen annan `.py` tillåts. En ändring i grannprojektets `zeus_tests/<annat>/` eller i rotens `tests/` eller ett annat projekts mapp nekas.
+5. **Agentens scope** (`projekt.py`): `build_policy` och `commit` utökas till exakt två rötter, `<slug>/` och `zeus_tests/<slug>/`, och inget annat. Samma två rötter måste följa med i `huvud()`, diffen till granskaren och återupptagningen efter avbrott, annars tappas testerna. Det räcker alltså inte att ändra instruktion, testkommando och publiceringspolicy.
+6. **Agentens instruktion:** projektuppdraget ber om minst ett test i `zeus_tests/<slug>/` som prövar ett krav från produktkraven (140). Agenten kör det inte själv; separerad kedja.
+7. **Mutationsersättning för statiska produkter:** beviset ska visa att ett avsiktligt fel i produktfilen gör samma kedja röd. Dagens mutationstest gör det inte för HTML, se 4.1.
 
 **Fall som rättningen ska täcka med prov:**
 
@@ -112,12 +117,12 @@ Fall A–I matades också genom `sandlada.run_tests` med injicerad transport. A,
 | Noll upptäckta tester | Rött i sandlådan, nekas vid publicering |
 | Felande test | Rött |
 | Fel slug (kvittots katalog eller manifestet skiljer sig från DB) | Nekas |
-| Ändring i grannprojektets tester eller i rotens `tests/` | Nekas |
-| Path traversal och symlänk i `tests/<slug>/` | Sandlådans export nekar länkar utanför trädet (`cloud/sandlada.py`, `tar.extract(filter='data')`). Publiceraren nekar allt utom 100644 i sin scope, och scopen måste utökas till `tests/<slug>/` |
+| Ändring i grannprojektets tester eller i rotens `tests/` eller ett annat projekts mapp | Nekas |
+| Path traversal och symlänk i `zeus_tests/<slug>/` | Sandlådans export nekar länkar utanför trädet (`cloud/sandlada.py`, `tar.extract(filter='data')`). Publiceraren nekar allt utom 100644 i sin scope, och scopen måste utökas till `zeus_tests/<slug>/` |
 | Saknat eller inaktuellt kvitto, commit-mismatch | Nekas (`cloud/publish_validate.py:157`, `cloud/pipeline.py:77`) |
 | Avsiktligt fel i produktfilen | Projektets test faller, kedjan blir röd |
 
-**Nytt bevis:** börja från ett produktrepo utan tester eller förseedade filer. Låt agentens paket innehålla både produktändringen och `tests/<slug>/test_*.py`. Kör sandlådan i Docker och publiceringsvalideringen. Visa både den gröna vägen och att den röda vägen (fel i produkten) stoppas. Testfilerna körs bara i det hemlighetsfria testjobbet, aldrig i agent- eller publiceringsjobbet.
+**Nytt bevis:** börja från ett produktrepo utan tester eller förseedade filer. Låt agentens paket innehålla både produktändringen och `zeus_tests/<slug>/test_*.py`. Kör sandlådan i Docker och publiceringsvalideringen. Visa både den gröna vägen och att den röda vägen (fel i produkten) stoppas. Testfilerna körs bara i det hemlighetsfria testjobbet, aldrig i agent- eller publiceringsjobbet.
 
 ## 5. Filkarta: från beställning till UI
 
@@ -178,7 +183,7 @@ Kör från reporoten. Använd `PYTHONDONTWRITEBYTECODE=1` eller `python -B` öve
 | Sandlåda och kvalitet (värd) | `python3 -m unittest cloud.test_sandlada cloud.test_sandlada_granskning -v` |
 | Sandlådans isolering (kräver Docker) | `python cloud/sandlada_prov.py` och `python cloud/sandlada_granskning_prov.py` |
 | Migrationer och självtester | `PGHOST=... PGPORT=... PGUSER=postgres sh tests/db/selftest.sh` |
-| Kommandobryggan | `node sites-admin/build.mjs --check` och `node sites-admin/test-*.cjs` |
+| Kommandobryggan | `node sites-admin/build.mjs --check` och `for f in sites-admin/test-*.cjs; do node "$f" \|\| exit 1; done`. `node a.cjs b.cjs` kör bara den första filen; CI listar filerna en och en i `kontrakt.yml` |
 | Riktig webbläsarresa | `python3 -m unittest tests.test_resa_ide -v` (Playwright) |
 | #104-gapet | `PYTHONPATH=. python3 -B docs/cloud/reviews/PRODUCT-TEST-POLICY-20261020.py` (på #104) |
 | Discover-beteende | `python3.12 -B docs/cloud/reviews/PRODUCT-TEST-DISCOVERY-20261020.py` |
@@ -195,6 +200,7 @@ Kör från reporoten. Använd `PYTHONDONTWRITEBYTECODE=1` eller `python -B` öve
 
 1. **Nu:** Codex och Claude enas om kontraktet i 4.3, eller ett alternativ, och om filfördelningen. Ingen överlappande runtimeändring görs innan dess.
 2. **Claudes del efter beslut, i en egen gren:**
+   - `projekt.py` (skriv- och commitscope, `huvud()`, diff och återupptagning för båda rötterna);
    - `cloud/sandlada.py` och `leverans.py` (kommando med slug);
    - `cloud/molnbygge_test.py` och `cloud/sandlada_granskning.py` (samma kommando, kvittofält);
    - `worker_v1_2.py` (`PROJEKT_RAD`) och `cloud/pipeline_proof.py` (testlös start);
