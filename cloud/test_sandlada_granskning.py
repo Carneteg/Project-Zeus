@@ -135,6 +135,16 @@ class RunMutations(unittest.TestCase):
         self.assertFalse(r['ok']); self.assertTrue(r['overlevande'])
         g.validate_mutation(r)
 
+    def test_mutants_run_the_same_project_test_folder(self):
+        seen = []
+
+        def run(work, commit, image=None, timeout=None, katalog=None):
+            seen.append(katalog)
+            return {'ok': (Path(work) / 'kalk.py').read_text() == KOD, 'fel': None}
+        r = g.run_mutations(self.tree, DIFF, SHA, antal=2, run=run, katalog='zeus_tests/bokning')
+        self.assertTrue(r['ok'])
+        self.assertTrue(seen and all(k == 'zeus_tests/bokning' for k in seen))
+
     def test_too_large_diff_and_symlinks_are_refused(self):
         self.assertIn('för stor', g.run_mutations(self.tree, None, SHA, run=lambda *a, **k: {})['fel'])
         (self.tree / 'kalk.py').unlink()

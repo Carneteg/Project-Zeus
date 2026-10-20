@@ -2,7 +2,9 @@
 zeus-produkter, i mappen <slug>/, och publiceras på Vercel.
 
 Workern (inte agenten) gör en arbetskopia av zeus-produkter per uppdrag.
-Agenten skriver bara i projektets mapp. Efter körningen kontrollerar workern
+Agenten skriver bara i projektets mapp och i projektets testmapp
+zeus_tests/<slug>/ (#104/#105: tester bredvid mappen, aldrig i den, så att de
+aldrig publiceras; bara filer som heter test_*.py). Efter körningen kontrollerar workern
 filerna, committar bara mappen, ser till att Vercel-projektet finns (Edge
 Function publicera) och pushar till main, vilket publicerar. Projektet har
 mandatet publicera, så ingen merge väntar på ägaren; taket är byggbudgeten.
@@ -21,7 +23,7 @@ AUTHOR_EMAIL = leverans.AUTHOR_EMAIL
 MAX_FILE_BYTES = 2_000_000
 # Sådant som aldrig får publiceras: nycklar, hemligheter, privata nycklar.
 SECRET = re.compile(r"(sk_live_|sk_test_|rk_live_|whsec_|sb_secret_|eyJhbGciOi|-----BEGIN [A-Z ]*PRIVATE KEY|AKIA[0-9A-Z]{16})")
-SLUG = re.compile(r"^[a-z0-9]([a-z0-9-]{1,28}[a-z0-9])$")
+SLUG = leverans.PROJEKT_SLUG
 
 # 091: besöksräknaren. Inga cookies, ingen lagring i webbläsaren; Do Not Track
 # respekteras. Sidvisning vid laddning, köpklick på länkar till Stripe; klicket
@@ -81,20 +83,54 @@ class ProjektLeverans(leverans.Leverans):
     def mapp(self):
         return self.dir / self.slug
 
+    @property
+    def testkatalog(self):
+        """zeus_tests/<slug>, relativt arbetskopian (samma sträng i hela kedjan)."""
+        return leverans.projekt_testkatalog(self.slug)
+
+    @property
+    def testmapp(self):
+        return self.dir / self.testkatalog
+
+    @property
+    def mappar(self):
+        """De två mappar projektet äger: produkten och dess tester."""
+        return (self.slug, self.testkatalog)
+
+    def _i_scope(self, rel):
+        """En ändrad fil får ligga i produktens mapp eller vara en testfil
+        direkt i testmappen; inget annat."""
+        if rel.startswith(self.slug + "/"):
+            return True
+        prefix = self.testkatalog + "/"
+        return rel.startswith(prefix) and bool(leverans.PROJEKT_TESTFIL.match(rel[len(prefix):]))
+
+    def _sparade_mappar(self):
+        """Mappar som finns på disk eller i git; git add på en saknad sökväg är ett fel."""
+        ut = []
+        for rel in self.mappar:
+            if (self.dir / rel).exists() or self.git("ls-files", "--", rel):
+                ut.append(rel)
+        return ut
+
     def prepare(self):
-        """En ny arbetskopia från origin/main, och projektets mapp."""
+        """En ny arbetskopia från origin/main, projektets mapp och testmapp."""
         super().prepare()
         self.mapp.mkdir(parents=True, exist_ok=True)
+        self.testmapp.mkdir(parents=True, exist_ok=True)
         return self.dir
 
     def build_policy(self):
-        """read_file i arbetskopian, write_file bara i <slug>/; aldrig .git,
-        symlänkar eller hemliga filer (sokvagar)."""
+        """read_file i arbetskopian, write_file bara i <slug>/ eller som en
+        testfil test_*.py direkt i zeus_tests/<slug>/; aldrig .git, symlänkar
+        eller hemliga filer (sokvagar)."""
         mapp = self.mapp.resolve()
+        testmapp = self.testmapp.resolve()
 
         def deny():
             return {"success": False,
-                    "message": f"Projektet skriver bara i sin egen mapp {self.slug}/ och läser bara i arbetskopian."}
+                    "message": (f"Projektet skriver bara i sin egen mapp {self.slug}/ och testfiler test_*.py "
+                                f"i {self.testkatalog}/, och läser bara i arbetskopian.")}
 
         def policy(name, args):
             if name not in ("write_file", "read_file"):
@@ -106,17 +142,29 @@ class ProjektLeverans(leverans.Leverans):
                 try:
                     p.relative_to(mapp)
                 except ValueError:
-                    return deny()
+                    if p.parent != testmapp or not leverans.PROJEKT_TESTFIL.match(p.name):
+                        return deny()
             return None
 
         return policy
 
     def kontroll(self):
-        """Före publicering: index.html finns, inga för stora filer och inga hemligheter."""
+        """Före publicering eller parkering, utan att köra något: index.html
+        finns, minst en testfil i testmappen och inget annat där, inga för
+        stora filer och inga hemligheter (i produkten och i testerna)."""
         fel = []
         if not (self.mapp / "index.html").is_file():
             fel.append(f"{self.slug}/index.html saknas")
-        for f in sorted(self.mapp.rglob("*")):
+        tester = sorted(self.testmapp.rglob("*")) if self.testmapp.is_dir() else []
+        if not any(f.is_file() and f.parent == self.testmapp and leverans.PROJEKT_TESTFIL.match(f.name)
+                   for f in tester):
+            fel.append(f"inga tester i {self.testkatalog}/ (minst en test_*.py som prövar produkten)")
+        for f in tester:
+            if f.is_symlink() or (f.is_file() and not (f.parent == self.testmapp and leverans.PROJEKT_TESTFIL.match(f.name))):
+                fel.append(f"{f.relative_to(self.dir).as_posix()} hör inte hemma i testmappen (bara test_*.py)")
+            elif f.is_dir():
+                fel.append(f"{f.relative_to(self.dir).as_posix()}: inga undermappar i testmappen")
+        for f in sorted(self.mapp.rglob("*")) + [t for t in tester if t.is_file() and not t.is_symlink()]:
             if not f.is_file():
                 continue
             rel = f.relative_to(self.dir).as_posix()
@@ -152,13 +200,15 @@ class ProjektLeverans(leverans.Leverans):
         return andrade
 
     def commit(self):
-        """Bara projektets mapp. (sha, filer) eller None om inget ändrats."""
-        self.git("add", "-A", "--", self.slug)
+        """Bara projektets mapp och dess testmapp. (sha, filer) eller None om inget ändrats."""
+        mappar = self._sparade_mappar()
+        if mappar:
+            self.git("add", "-A", "--", *mappar)
         staged = [f for f in self.git("diff", "--cached", "--name-only").splitlines() if f]
         if not staged:
             return None
-        if any(not f.startswith(self.slug + "/") for f in staged):
-            raise RuntimeError("projektet försökte ändra filer utanför sin mapp")
+        if any(not self._i_scope(f) for f in staged):
+            raise RuntimeError("projektet försökte ändra filer utanför sin mapp och sin testmapp")
         sha = self._commit(f"Projekt {self.slug}: uppdrag {self.task_id[:8]}")
         return sha, staged
 
@@ -166,18 +216,19 @@ class ProjektLeverans(leverans.Leverans):
         ok = super().atersta(sha, base, main)
         if ok:
             self.mapp.mkdir(parents=True, exist_ok=True)
+            self.testmapp.mkdir(parents=True, exist_ok=True)
         return ok
 
     def huvud(self):
-        """(sha, filer) i projektets mapp sedan base, eller None."""
+        """(sha, filer) i projektets mapp och testmapp sedan base, eller None."""
         sha = self.git("rev-parse", "HEAD")
-        filer = [f for f in self.git("diff", "--name-only", self.base, sha, "--", self.slug).splitlines() if f]
+        filer = [f for f in self.git("diff", "--name-only", self.base, sha, "--", *self.mappar).splitlines() if f]
         return (sha, filer) if sha != self.base and filer else None
 
     def aterstall_till(self, mal):
-        """107: projektets mapp får exakt innehållet från den verifierade
-        commiten mal, som en ny commit ovanpå HEAD; historiken skrivs aldrig om
-        och andra mappar rörs inte. (sha, filer) eller None om inget skiljer."""
+        """107: projektets mapp och testmapp får exakt innehållet från den
+        verifierade commiten mal, som en ny commit ovanpå HEAD; historiken skrivs
+        aldrig om och andra mappar rörs inte. (sha, filer) eller None om inget skiljer."""
         if not re.fullmatch(r"[0-9a-f]{7,40}", str(mal or "")):
             raise RuntimeError("återställningen kräver en commit")
         try:
@@ -185,11 +236,14 @@ class ProjektLeverans(leverans.Leverans):
         except Exception:
             self.git("fetch", "--no-tags", "origin", "main")
             self.git("cat-file", "-e", mal + "^{commit}")
-        self.git("rm", "-r", "-q", "--ignore-unmatch", "--", self.slug)
-        self.git("checkout", mal, "--", self.slug)
+        for rel in self.mappar:
+            self.git("rm", "-r", "-q", "--ignore-unmatch", "--", rel)
+            # En äldre commit kan sakna testmappen; den förblir då tom.
+            if self.git("ls-tree", "--name-only", mal, "--", rel):
+                self.git("checkout", mal, "--", rel)
         staged = [f for f in self.git("diff", "--cached", "--name-only").splitlines() if f]
-        if any(not f.startswith(self.slug + "/") for f in staged):
-            raise RuntimeError("återställningen försökte ändra filer utanför projektets mapp")
+        if any(not self._i_scope(f) for f in staged):
+            raise RuntimeError("återställningen försökte ändra filer utanför projektets mapp och testmapp")
         if not staged:
             return None
         sha = self._commit(f"Återställning {self.slug}: till {mal[:12]} efter misslyckad efterkontroll "

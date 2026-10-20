@@ -7,10 +7,22 @@ This does not enable builds or support fetching old rework branches.
 import argparse
 import os
 from pathlib import Path
+import re
 import tempfile
 
 from cloud.base_transfer import BaseTransferError, _git, _path, _sha, restore
 
+
+# The only local keys a fresh, credential-free checkout needs. Everything else
+# fails closed: proxies, branch/submodule/LFS URLs, ssh and askpass commands,
+# URL rewrites, includes and credential helpers alike.
+ALLOWED_CONFIG = re.compile(
+    r'core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|symlinks)'
+    r'|extensions\.objectformat|gc\.auto|user\.(name|email)'
+    r'|remote\.[a-z0-9_-]+\.(url|fetch)|branch\.[^\s]+\.(remote|merge)')
+
+# What `git sparse-checkout disable` writes to config.worktree, each set to false.
+SPARSE_RESIDUE = {'core.sparsecheckout', 'core.sparsecheckoutcone', 'index.sparse'}
 
 def _harden(repo, bundle):
     for name, value in (
@@ -24,17 +36,64 @@ def _harden(repo, bundle):
 
 
 def _reject_credentials(repo):
-    # Read key NAMES only. Never return configuration values in an error.
-    names = _git(repo, 'config', '--local', '--name-only', '--list').lower().splitlines()
-    if any(name.startswith(('credential.', 'include.', 'includeif.'))
-           or (name.startswith('http.') and name.endswith(('.extraheader', '.cookiefile', '.sslcert', '.sslkey')))
-           or (name.startswith('remote.') and name.endswith('.pushurl')) for name in names):
+    # --local excludes config.worktree even when Git will use it later. A real
+    # actions/checkout leaves one behind: `git sparse-checkout disable` writes it
+    # and checkout then unsets extensions.worktreeConfig. Only that dormant,
+    # all-false sparse residue is accepted; anything else in it fails closed.
+    worktree_config = repo / '.git' / 'config.worktree'
+    if worktree_config.is_symlink():
         raise BaseTransferError('Credential-bearing Git configuration is forbidden')
-    for remote in _git(repo, 'remote').splitlines():
-        url = _git(repo, 'remote', 'get-url', remote)
-        if '@' in url or '?' in url or '#' in url:
+    if worktree_config.exists():
+        if not worktree_config.is_file():
+            raise BaseTransferError('Credential-bearing Git configuration is forbidden')
+        residue = _git(repo, 'config', '-z', '--no-includes', '--file', str(worktree_config.resolve()), '--list')
+        for name, _, value in (e.partition('\n') for e in residue.split('\0') if e):
+            if name.lower() not in SPARSE_RESIDUE or value.lower() != 'false':
+                raise BaseTransferError('Credential-bearing Git configuration is forbidden')
+    # Values are read only to check them here and never appear in an error.
+    # -z keeps a value with line breaks from posing as another key.
+    entries = [e.partition('\n') for e in _git(repo, 'config', '-z', '--no-includes', '--local', '--list').split('\0') if e]
+    remotes = set(_git(repo, 'remote').splitlines())
+    for name, _, value in entries:
+        name = name.lower()
+        if not ALLOWED_CONFIG.fullmatch(name):
+            raise BaseTransferError('Credential-bearing Git configuration is forbidden')
+        # branch.<name>.remote may hold a URL instead of a remote's name.
+        if name.endswith('.remote') and name.startswith('branch.') and value not in remotes:
+            raise BaseTransferError('Credential-bearing Git configuration is forbidden')
+    for remote in remotes:
+        urls = _git(repo, 'remote', 'get-url', '--all', remote).splitlines()
+        if any('@' in url or '?' in url or '#' in url for url in urls):
             raise BaseTransferError('Credential-bearing Git configuration is forbidden')
 
+
+
+# Diagnostics may only print these fixed labels: a section name is free text in
+# Git and can itself carry a secret, so anything unknown becomes one label.
+KNOWN_SECTIONS = ('branch', 'core', 'credential', 'extensions', 'gc', 'http', 'include',
+                  'includeif', 'index', 'lfs', 'protocol', 'remote', 'submodule', 'url', 'user')
+UNKNOWN_SECTION = 'okänd sektion'
+
+
+def _label(name):
+    section = name.split('.', 1)[0].lower()
+    return next((known for known in KNOWN_SECTIONS if known == section), UNKNOWN_SECTION)
+
+
+def config_diagnosis(repo):
+    """Why _reject_credentials refused, as fixed labels only: never values, never names."""
+    repo = Path(repo)
+    names = [e.split('\n', 1)[0] for e in _git(repo, 'config', '-z', '--no-includes', '--local', '--list').split('\0') if e]
+    local = sorted({_label(n) for n in names if not ALLOWED_CONFIG.fullmatch(n.lower())})
+    worktree = repo / '.git' / 'config.worktree'
+    if worktree.is_symlink():
+        extra = ['config.worktree är en symlänk']
+    elif worktree.is_file():
+        rest = [e.split('\n', 1)[0] for e in _git(repo, 'config', '-z', '--no-includes', '--file', str(worktree.resolve()), '--list').split('\0') if e]
+        extra = ['config.worktree: ' + label for label in sorted({_label(n) for n in rest if n.lower() not in SPARSE_RESIDUE})]
+    else:
+        extra = ['config.worktree är inte en vanlig fil'] if worktree.exists() else []
+    return local + extra
 
 def bind(*, zeus_repo, products_repo, bases, zeus_sha, products_sha):
     """Both SHAs are preparation-job outputs, never generated artifact values."""
@@ -81,3 +140,4 @@ def main(argv=None):
 
 if __name__ == '__main__':
     raise SystemExit(main())
+

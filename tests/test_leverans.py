@@ -286,5 +286,41 @@ class BudgetEscalation(unittest.TestCase):
         self.assertEqual(esk[0]["p_kod"], "budget_slut")
 
 
+
+
+class ProjektTestkatalog(unittest.TestCase):
+    """#104/#105: one derived folder per project, never a free string; Zeus keeps tests/."""
+
+    def test_zeus_keeps_its_command(self):
+        self.assertEqual(leverans.test_command(), leverans.TEST_COMMAND)
+
+    def test_a_project_gets_exactly_zeus_tests_slug(self):
+        self.assertEqual(leverans.projekt_testkatalog("lokala-ai-nyhetspoddar"), "zeus_tests/lokala-ai-nyhetspoddar")
+        self.assertEqual(leverans.test_command("zeus_tests/frisor")[-1], "zeus_tests/frisor")
+
+    def test_the_root_can_never_be_a_slug_and_odd_input_is_refused(self):
+        for slug in ("zeus_tests", "tests/x", "-ab", "ab-", "a", "Frisor", "../x", "", None):
+            with self.assertRaises(ValueError, msg=slug):
+                leverans.projekt_testkatalog(slug)
+        for katalog in ("zeus_tests/../x", "zeus_tests/frisor/x", "tests/frisor", "zeus_tests/frisor; rm -rf /",
+                        "zeus_tests", None, 5):
+            with self.assertRaises(ValueError, msg=katalog):
+                leverans.test_command(katalog)
+
+    def test_the_review_diff_takes_one_folder_or_several(self):
+        anrop = []
+
+        class L(leverans.Leverans):
+            def git(self, *args):
+                anrop.append(args)
+                return "x" if args[0] == "merge-base" else ""
+        lev = L("/tmp", "12345678-aaaa-bbbb-cccc-000000000000")
+        lev.base = "a" * 40
+        lev.diff("b" * 40, "frisor")
+        lev.diff("b" * 40, ("frisor", "zeus_tests/frisor"))
+        self.assertEqual(anrop[1][-2:], ("--", "frisor"))
+        self.assertEqual(anrop[3][-3:], ("--", "frisor", "zeus_tests/frisor"))
+
+
 if __name__ == "__main__":
     unittest.main()
