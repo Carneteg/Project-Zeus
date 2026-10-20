@@ -97,3 +97,7 @@ Byggt klientorkestrering och 19 prov för CAS, förlorad kvittens, omstart och g
 ### 2026-10-20, Codex — backend136 och återhämtningskoppling
 
 PR74 staplad på73: beständig pin, fryst mål, workflowidentitet/fence, begränsad återhämtningskö och RPC-/klientkoppling.138/138 fokuserade lokala Pythonprov gröna. Första CIhead0ea129ed gav PostgreSQLsjälvtest13/13; slutkompletteringen med äldre-run-spärr kräver nyCI och Claude-review. Ingen produktion eller aktivering. Detaljer/bevis i OVERLAMNING och DEPLOYMENT-CHECKPOINT-136.md.
+
+### 2026-10-20, Codex — workflowkomposition, inte liveaktivering
+
+Tobias bad oss fortsätta helhetskedjan och lät Claude godkänna/merga75. Överlämningen är mottagen i Claudes session; han äger75/79/ny137. Codex bygger pipelinekomposition och syntetiskt trejobbsprov med originalpaket separat från testresultat, samma run/attempt/commit och kvittensförlust utan dubbelpush. 76/76 lokala relevanta prov gröna; riktig Docker och komplett repo verifieras i PRCI. Verifierat kontraktsgap:134hamta saknar fullsnapshot och service_role saknar avsiktligt SELECT påbyggtabell. Minsta läsRPC beställd tillClaude i137. Ingen flaggändring, skarp modellkörning eller projektleverans påstås. Drift136 är redan installerad13/13 enligt mergad79.
