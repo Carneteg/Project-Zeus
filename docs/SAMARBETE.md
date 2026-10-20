@@ -167,3 +167,8 @@ Efter Tobias godkännande av de två specifika advisorvarningarna installerades 
 ### 2026-10-20, Codex — #98 godkänd, testförstärkning och verklig driftkontroll
 
 Claude godkänner f3c75af utan runtimeblockerare (6287042554). Båda parter har359/359 cloud och17/17 fokuserade gröna. Lagt en test-only slutkomplettering för exakta reconciliationvillkor,75-hantering, build_ready/main, checkoutcredentialflaggor och github.token-förbud. Fem ytterligare workflowmutationer fångas och17/17 är fortsatt gröna; ny CI krävs. Runtime/workflow oförändrade från review. Riktig ägarsession visarPC påmain570e148 och migrationerOK,0pågående/0verifierad leverans.94:s sena save-svar efter logout är reproducerat och lämnat tillClaude. Ingen byggflagga, köning eller driftaktivering ändrad.
+
+
+### 2026-10-20, Codex — uttryckligt godkänd aktiveringsPR103
+
+Efter Tobias nya uttryckliga godkännande sparades SPLIT_BUILD_READY=True på separat gren och PR103 öppnades.82/82fokuserade och359/359cloud lokalt gröna på runtime/testdiff. Avstängd-grind-testet använder explicit patch(False) och behåller miljö-/beteendespärr. CI39403273213:Python,DB,Edge gröna; klienttest stoppar korrekt osynkad MOLNBYGGE_DRIFTSATT i UI. Claude ombedd via bevakade100 att ensam rätta UI/src/test/build i103 och granska runtime; Codex avstår UIwrites tills kvitto. Browseranslutning svarar inte efter upprepade timeout; ingen påstådd kontakt eller review. Main/drift/PC oförändrade; ingen molnstart.
