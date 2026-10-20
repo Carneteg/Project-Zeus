@@ -82,6 +82,25 @@ class AgentBaseTests(unittest.TestCase):
         with self.assertRaises(BaseTransferError):
             self.bind(bases=link)
 
+    def test_saved_credentials_rejected_before_any_repository_change(self):
+        for key in ('http.https://github.com/.extraheader', 'credential.helper',
+                    'include.path', 'remote.origin.pushurl'):
+            with self.subTest(key=key):
+                self.git(self.repos['zeus'], 'config', key, 'synthetic-private-value')
+                with self.assertRaises(BaseTransferError) as error:
+                    self.bind()
+                self.assertNotIn('synthetic-private-value', str(error.exception))
+                self.assertFalse(self.dest.exists())
+                self.git(self.repos['zeus'], 'config', '--unset', key)
+
+    def test_credential_url_rejected_without_echoing_value(self):
+        self.git(self.repos['zeus'], 'remote', 'add', 'origin',
+                 'https://synthetic-private-value@example.invalid/repo')
+        with self.assertRaises(BaseTransferError) as error:
+            self.bind()
+        self.assertNotIn('synthetic-private-value', str(error.exception))
+        self.assertFalse(self.dest.exists())
+
 
 if __name__ == '__main__':
     unittest.main()

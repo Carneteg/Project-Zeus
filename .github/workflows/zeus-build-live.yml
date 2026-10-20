@@ -1,0 +1,218 @@
+name: Zeus separated live build (manual, activation gated)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: zeus-cloud-executor
+  cancel-in-progress: false
+jobs:
+  gate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Reviewed code gate, before environments or credentials
+        run: python -c 'import cloud_runtime as r; raise SystemExit(0 if r.EXECUTION_APPROVED and r.SPLIT_BUILD_READY else 1)'
+  prepare:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: zeus-cloud
+    outputs:
+      zeus_sha: ${{ steps.pack.outputs.zeus_sha }}
+      products_sha: ${{ steps.pack.outputs.products_sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Carneteg/zeus-produkter
+          ref: main
+          path: product-base
+          fetch-depth: 0
+          persist-credentials: false
+          token: ${{ secrets.ZEUS_PRODUKTER_TOKEN }}
+      - name: Pin committed bases only
+        id: pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/bases"
+          git update-ref refs/heads/main "$GITHUB_SHA"
+          products_sha=$(git -C product-base rev-parse refs/heads/main)
+          python -m cloud.base_transfer pack --source . --destination "$RUNNER_TEMP/bases/zeus.bundle" --sha "$GITHUB_SHA"
+          python -m cloud.base_transfer pack --source product-base --destination "$RUNNER_TEMP/bases/products.bundle" --sha "$products_sha"
+          echo "zeus_sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          echo "products_sha=$products_sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: live-bases-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/bases/*.bundle
+          if-no-files-found: error
+          retention-days: 1
+  agent:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: zeus-cloud
+    outputs:
+      build_ready: ${{ steps.agent.outputs.build_ready }}
+      worker_id: ${{ steps.agent.outputs.worker_id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Install trusted hash-locked dependencies without service credentials
+        run: python -m pip install --require-hashes --no-deps -r requirements-cloud.txt
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: live-bases-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/bases/
+      - name: Bind agent fetch to the preparation bases without GitHub credentials
+        env:
+          ZEUS_BASE_SHA: ${{ needs.prepare.outputs.zeus_sha }}
+          PRODUCTS_BASE_SHA: ${{ needs.prepare.outputs.products_sha }}
+        run: |
+          mkdir "$RUNNER_TEMP/package"
+          python -m cloud.agent_base --zeus-repo "$GITHUB_WORKSPACE" --products-repo "$RUNNER_TEMP/products" --bases "$RUNNER_TEMP/bases" --zeus-sha "$ZEUS_BASE_SHA" --products-sha "$PRODUCTS_BASE_SHA"
+      - name: One agent task, park only, no product test or publication
+        id: agent
+        env:
+          SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ZEUS_AUTO_UPDATE: '0'
+          ZEUS_PRODUKTER_REPO: ${{ runner.temp }}/products
+          ZEUS_BYGGE_UT: ${{ runner.temp }}/package
+        run: python -m cloud.agent_job
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: steps.agent.outputs.build_ready == 'true'
+        with:
+          name: live-build-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/package/bygge.bundle
+            ${{ runner.temp }}/package/bygge.json
+          if-no-files-found: error
+          retention-days: 1
+  isolated_test:
+    needs: [prepare, agent]
+    if: needs.agent.outputs.build_ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # No environment or service credentials in this job.
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: live-bases-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/bases/
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: live-build-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/package/
+      - name: Prepare trusted sandbox images before generated code
+        run: |
+          docker pull "$(python -c 'from cloud.sandlada import IMAGE; print(IMAGE)')"
+          python -c 'from cloud.sandlada_granskning import build_visual_image; print(build_visual_image())'
+      - name: Pinned base, generated tests and visual review only in containers
+        env:
+          ZEUS_BASE_SHA: ${{ needs.prepare.outputs.zeus_sha }}
+          PRODUCTS_BASE_SHA: ${{ needs.prepare.outputs.products_sha }}
+        run: python -m cloud.test_job --bases "$RUNNER_TEMP/bases" --artifact "$RUNNER_TEMP/package" --output "$RUNNER_TEMP/results" --store "$RUNNER_TEMP/test-base.git" --zeus-sha "$ZEUS_BASE_SHA" --products-sha "$PRODUCTS_BASE_SHA"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: live-results-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/results/test-resultat.json
+            ${{ runner.temp }}/results/quality-envelope.json
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    needs: [prepare, agent, isolated_test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: zeus-cloud
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: live-bases-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/bases/
+      # Download the original agent artifact independently, never from the test job.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: live-build-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/package/
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: live-results-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/results/
+      - name: Restore original preparation object stores without credentials
+        env:
+          ZEUS_BASE_SHA: ${{ needs.prepare.outputs.zeus_sha }}
+          PRODUCTS_BASE_SHA: ${{ needs.prepare.outputs.products_sha }}
+        run: |
+          python -m cloud.base_transfer restore --source "$RUNNER_TEMP/bases/zeus.bundle" --destination "$RUNNER_TEMP/zeus.git" --sha "$ZEUS_BASE_SHA"
+          python -m cloud.base_transfer restore --source "$RUNNER_TEMP/bases/products.bundle" --destination "$RUNNER_TEMP/products.git" --sha "$PRODUCTS_BASE_SHA"
+      - name: Database-gated create-only publication and preview registration
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ZEUS_WORKER_ID: ${{ needs.agent.outputs.worker_id }}
+          ZEUS_PRODUKTER_TOKEN: ${{ secrets.ZEUS_PRODUKTER_TOKEN }}
+          ZEUS_PUBLISH_GIT_TOKEN: ${{ secrets.ZEUS_PUBLISH_GIT_TOKEN }}
+        run: python -m cloud.live_pipeline publish --artifact "$RUNNER_TEMP/package" --results "$RUNNER_TEMP/results" --zeus-repo "$RUNNER_TEMP/zeus.git" --products-repo "$RUNNER_TEMP/products.git"
+  reconcile:
+    needs: [gate, prepare, agent, isolated_test, publish]
+    if: always() && needs.gate.result == 'success' && needs.prepare.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: zeus-cloud
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Install trusted dependencies without service credentials
+        run: python -m pip install --require-hashes --no-deps -r requirements-cloud.txt
+      - name: Recover one persisted deployment checkpoint
+        env:
+          SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        shell: bash
+        run: |
+          python -m cloud.reconcile_job recover || { code=$?; if [ "$code" -ne 75 ]; then exit "$code"; fi; }
+      - name: Verify ready previews against authenticated Vercel metadata
+        env:
+          SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python -m cloud.reconcile_job verify

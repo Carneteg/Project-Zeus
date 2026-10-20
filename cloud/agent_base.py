@@ -23,6 +23,19 @@ def _harden(repo, bundle):
         _git(repo, 'config', '--local', '--replace-all', name, value)
 
 
+def _reject_credentials(repo):
+    # Read key NAMES only. Never return configuration values in an error.
+    names = _git(repo, 'config', '--local', '--name-only', '--list').lower().splitlines()
+    if any(name.startswith(('credential.', 'include.', 'includeif.'))
+           or (name.startswith('http.') and name.endswith(('.extraheader', '.cookiefile', '.sslcert', '.sslkey')))
+           or (name.startswith('remote.') and name.endswith('.pushurl')) for name in names):
+        raise BaseTransferError('Credential-bearing Git configuration is forbidden')
+    for remote in _git(repo, 'remote').splitlines():
+        url = _git(repo, 'remote', 'get-url', remote)
+        if '@' in url or '?' in url or '#' in url:
+            raise BaseTransferError('Credential-bearing Git configuration is forbidden')
+
+
 def bind(*, zeus_repo, products_repo, bases, zeus_sha, products_sha):
     """Both SHAs are preparation-job outputs, never generated artifact values."""
     _sha(zeus_sha)
@@ -30,6 +43,7 @@ def bind(*, zeus_repo, products_repo, bases, zeus_sha, products_sha):
     zeus_repo, products_repo, bases = map(_path, (zeus_repo, products_repo, bases))
     if not (zeus_repo / '.git').is_dir() or (zeus_repo / '.git').is_symlink():
         raise BaseTransferError('Trusted checkout must have its own Git directory')
+    _reject_credentials(zeus_repo)
     if (_git(zeus_repo, 'rev-parse', 'HEAD') != zeus_sha
             or Path(_git(zeus_repo, 'rev-parse', '--show-toplevel')).resolve() != zeus_repo.resolve()
             or _git(zeus_repo, 'status', '--porcelain', '--untracked-files=no')):
