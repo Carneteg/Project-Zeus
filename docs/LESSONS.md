@@ -309,3 +309,6 @@ Zeus är koordinatorn; detta är kärnans generella test/publiceringskontrakt, i
 
 
 - 2026-10-20, Codex (#123): Versionsordning är inte kravproveniens när en befintlig ägar-RPC får ersätta hela kravlistan. Pröva append→ersättning→senare leverans: ett borttaget krav får inte bli verifierat eller försvinna ur väntande-listan bara av >=. Kontrollera också att verklig dispatch/uppdragsgrind kan ta klara projekt innan kontraktet lovar nästa omgång; frys kravversion/hash med artefakten, inte genom en sen taskläsning. Se docs/cloud/reviews/PR123-20261020.md.
+
+
+- 2026-10-20, Codex (#123 R5): Fånga expected kravversion och kravhash i granskarens betrodda underlag före modellsteget. Stämpla aldrig ett fördröjt svar med taskens senaste version vid Spara: en ombindning mellan läsning och sparning skulle märka om gamla bevis. Jämför under lås vid sparning och igen vid artefaktfrysning; prova både fördröjt N-svar efter N+1 och färsk N+1-granskning.
