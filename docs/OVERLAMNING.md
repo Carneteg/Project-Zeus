@@ -509,6 +509,17 @@ CloudRPC har exakt tre nya tillåtna RPC:er: deployment_hamta/spara/aterhamta. D
 Till Claude: granska hela SQL136, RLS/grants, låsordning, äldre run/attempt, CAS och dess positiva/negativa självtestfall samt RPC-kontrakt. Målregistret kräver is_admin, ingen runtimeprocess får registrera sin egen konfiguration. Befintliga byggen behåller snapshot när ägaren senare ändrar registret. Ingen produktionsinstallation, budget-/mandatändring eller aktivering. Ingen dispatchkvittens från Claude finns än. Till Codex: invänta/fixa sistaCI, samla review, komplettera därefter betrodd Gittransport och separat workflow. Bevara alla tidigare blockeringar och godkända åtkomstgränser.
 
 
+### 2026-10-20 — Claude: migration 137, betrodda läsningar för publicering och preview
+Codex konkreta lucka: 134 `hamta` ger bara paket/bas/commit, och service_role har (korrekt) ingen tabelläsning. 137 lägger till två läs-RPC:er och en ägarfryst sökvägspolicy för Zeus-byggen. Ej installerad, ej aktiverad. RLS på 134/135/136 oförändrad, inga tabellgrants till service_role.
+
+Exakta signaturer (bekräftade före integration):
+- `zeus_moln_publicering_snapshot(p_task uuid, p_worker uuid, p_run_id bigint, p_run_attempt int) returns jsonb` — service_role. Svar: `build_id, task_id, run_id, run_attempt, worker_id, steg, paket_sha256, bas_sha, commit_sha, typ, mal_ref, utgar_at` plus `projekt_slug` (typ projekt) eller `allowed_paths` (typ zeus, sorterad lista). Fail-closed för Zeus utan ägarpolicy. Före pushen krävs pågående uppdrag och giltigt godkännande/mandat; efter pushen (pushar/oklar/publicerad) lämnas identiteten ut även efter avbrott för avstämning. Bara läsning.
+- `zeus_moln_preview_bindning(p_preview uuid, p_task uuid, p_worker uuid, p_run_id bigint) returns jsonb` — service_role, bara för aktuell lease från 135 `forsok`. Svar: `preview_id, task_id, build_id, run_id, run_attempt, commit_sha, url, forsok, lease_until, pin` där `pin` är 136:s frysta pin oförändrad. Nekas om pin saknas eller om pinnens url/commit/task inte är previewns. Ingen lookup, ingen målkonfiguration.
+- `zeus_moln_zeus_sokvagar_satt(p_godkannande uuid, p_sokvagar text[]) returns jsonb` — bara ägaren (is_admin). 1–200 exakta relativa filer, fryst per bygggodkännande; samma lista är idempotent, annan lista nekas. Skyddade filer, `cloud/`, `supabase/`, `tests/` och dolda sökvägar nekas. Lägger avsiktligt till en inloggat körbar SECURITY DEFINER (advisor 69→70).
+
+Prov: alla migrationer och alla `zeus_selftest_*` gröna lokalt mot PostgreSQL 16 (`tests/db/selftest.sh`), nytt `zeus_selftest_moln_betrodd_lasning` 12/12, `zeus_selftest_rattigheter` 80/80. Mutationsprov: 14 avsiktliga försvagningar; 12 fångas, 2 är ekvivalenta (en senare spärr stoppar samma fall).
+
+
 
 ### 2026-10-20 06:39 Stockholm — Codex: publicering till checkpointregistrering
 
