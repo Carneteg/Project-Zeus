@@ -57,6 +57,8 @@ begin
   values (coalesce(p_projekt::text, 'zeus'), p_projekt, p_team, p_project, p_repo, p_root)
   on conflict(scope_key) do update set team_id = excluded.team_id, project_id = excluded.project_id,
     repo_id = excluded.repo_id, root_directory = excluded.root_directory, updated_at = now();
+  insert into agent_events(event_type,data) values('moln_deployment_mal_satt',
+    jsonb_build_object('projekt',p_projekt,'team_id',p_team,'project_id',p_project,'repo_id',p_repo,'root_directory',p_root));
   perform set_config('zeus.deployment_fn', '', true);
 end $$;
 
@@ -187,6 +189,11 @@ begin
     left join zeus_moln_deployment_checkpoint c on c.lage_id=l.id
     where l.steg='publicerad' and l.publicerar_worker=p_worker and t.status='running'
       and (t.claimed_by is null or t.claimed_by=p_worker)
+      and (c.lage_id is not null or exists(select 1 from zeus_moln_deployment_mal m
+             where m.scope_key=coalesce(t.projekt_id::text,'zeus')))
+      and (t.projekt_id is null or zeus_projekt_mandat_tillater(t.projekt_id,'publicera'))
+      and (t.bygg_godkannande_id is null or exists(select 1 from zeus_bygggodkannanden g
+             where g.id=t.bygg_godkannande_id and g.status='giltig'))
       and not exists(select 1 from zeus_moln_preview v where v.lage_id=l.id)
       and (c.lease_until is null or c.lease_until<=clock_timestamp())
     order by l.skapad_at,l.id limit p_antal
@@ -276,6 +283,9 @@ begin
     begin perform zeus_moln_deployment_hamta(build1,task1,worker,701,1,801,1);
       msgs[2]:='mål saknades men lease skapades'; exception when raise_exception then null; end;
     if exists(select 1 from zeus_moln_deployment_checkpoint where lage_id=build1) then msgs[2]:='checkpoint kvar efter fel'; end if;
+    if zeus_moln_deployment_aterhamta(worker,20) @> jsonb_build_array(jsonb_build_object('build_id',build1)) then
+      msgs[11]:='okopplat mål blockerar andra körbara kandidater';
+    end if;
     begin perform zeus_moln_deployment_mal_satt(project,'team_demo','prj_demo','12345','demo');
       msgs[1]:='service_role kunde ange mål'; exception when raise_exception then null; end;
     perform set_config('request.jwt.claims',owner_claims,true);

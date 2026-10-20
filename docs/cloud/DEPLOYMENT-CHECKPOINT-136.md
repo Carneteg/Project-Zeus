@@ -14,3 +14,6 @@ Kvar: oberoende Claudegranskning, greenCI på exakt sluthead, säkerhetsgenomgå
 
 ## Senaste prov och nästa grind
 Första head0ea129ed: alla fyra obligatoriska CIjobb godkända; PostgreSQLsjälvtest13/13 i39366963260/job118445877572. Senaste slutkomplettering förbjuder även ett äldre workflow att återta ett utgånget lås; regressionen löper ut även efterträdarens lease och kräver positivt ny fence3. NyCI på sluthead krävs.138/138 Pythonprov gröna lokalt inklusive nya7 transportprov och6 recover_one-prov. recover_one kopplar nu kö → checkpoint → lookup/observer → previewregistrering; status är fortfarande vantar, inte verifierad leverans. Inga produktionsanrop eller aktiveringsflaggor.
+
+Sluträttning: recoverykön hoppar över byggen utan registrerat mål (om ingen fryst checkpoint finns) och återkallade mandat, så en blockerad kandidat inte står framför andra körbara. Måländringar loggas med enbart ofarliga identifierare i agent_events. Självtestet kräver att mål-löst bygge inte finns i körkön. b7334c var4/4CIgrön; denna sista SQLändring kräver nyCI.
+Vercelkontroll: känd deployment via v13 gav404; autentiserad web_fetch_vercel_url på Kommandobryggans version.json nekades403 i read_protection_bypass. Detta gäller Codexanslutningens scope, inte ett prov av Zeus sparade Vaultnyckel. Inget skydd eller konto ändrades. Skarp previewåtkomst är ännu inte verifierad.
