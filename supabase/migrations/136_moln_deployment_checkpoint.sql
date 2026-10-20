@@ -112,6 +112,9 @@ begin
     values(l.id,bind,p_worker,p_owner_run_id,p_owner_attempt,clock_timestamp()+interval '10 minutes') returning * into c;
     perform set_config('zeus.deployment_fn','',true);
   else
+    if (p_owner_run_id,p_owner_attempt) < (c.owner_run_id,c.owner_attempt) then
+      raise exception 'zeus_spärr: en äldre workflowkörning får aldrig återta deploymentlåset';
+    end if;
     if (c.lease_worker,c.owner_run_id,c.owner_attempt) is distinct from (p_worker,p_owner_run_id,p_owner_attempt)
        and c.lease_until > clock_timestamp() then
       raise exception 'zeus_spärr: en annan körning håller deploymentlåset';
@@ -280,7 +283,7 @@ begin
     perform set_config('request.jwt.claims',agent_claims,true);
     state1:=zeus_moln_deployment_hamta(build1,task1,worker,701,1,801,1);
     if state1->'identity' is distinct from jsonb_build_object('build_id',build1,'task_id',task1,'run_id',701,'run_attempt',1)
-       or state1->>'fence'<>'1' or state1->'pin'<>'null'::jsonb or state1->'binding'->>'ref'<>ref1 then msgs[3]:='fel read-snapshot'; end if;
+       or state1->>'fence'<>'1' or state1->'pin' is distinct from 'null'::jsonb or state1->'binding'->>'ref'<>ref1 then msgs[3]:='fel read-snapshot'; end if;
     pin1:=(state1->'binding')-'repo_id'-'root_directory'||jsonb_build_object('deployment_id','dpl_demo',
       'url','https://demo136.vercel.app','allowed_hosts',jsonb_build_array('demo136.vercel.app'));
     saved:=zeus_moln_deployment_spara(build1,task1,worker,701,1,801,1,1,pin1);
@@ -294,6 +297,15 @@ begin
     perform set_config('zeus.deployment_fn','',true);
     state2:=zeus_moln_deployment_hamta(build1,task1,worker,701,1,802,1);
     if state2->>'fence'<>'2' then msgs[6]:='fence ökade inte'; end if;
+    perform set_config('zeus.deployment_fn','1',true);
+    update zeus_moln_deployment_checkpoint set lease_until=clock_timestamp()-interval '1 second' where lage_id=build1;
+    perform set_config('zeus.deployment_fn','',true);
+    begin perform zeus_moln_deployment_hamta(build1,task1,worker,701,1,801,1);
+      msgs[6]:='gammal körning återtog låset'; exception when raise_exception then null; end;
+    state2:=zeus_moln_deployment_hamta(build1,task1,worker,701,1,802,1);
+    if state2->>'fence'<>'3' or zeus_moln_deployment_spara(build1,task1,worker,701,1,802,1,3,pin1) is distinct from pin1 then
+      msgs[6]:='giltig ny fence kunde inte återuppta';
+    end if;
     begin perform zeus_moln_deployment_spara(build1,task1,worker,701,1,801,1,1,pin2);
       msgs[6]:='gammal skrivrätt fungerade'; exception when raise_exception then null; end;
     if state2->'pin' is distinct from pin1 or state2->'identity' is distinct from state1->'identity' then msgs[7]:='återstart tappade bindning'; end if;
@@ -308,9 +320,9 @@ begin
       msgs[9]:='fel original attempt godtogs'; exception when raise_exception then null; end;
     begin perform zeus_moln_deployment_hamta(build2,task1,worker,701,1,802,1);
       msgs[9]:='fel build godtogs'; exception when raise_exception then null; end;
-    begin perform zeus_moln_deployment_spara(build1,task1,worker,701,1,802,1,2,pin1||'{"url":"https://127.0.0.1"}');
+    begin perform zeus_moln_deployment_spara(build1,task1,worker,701,1,802,1,3,pin1||'{"url":"https://127.0.0.1"}');
       msgs[10]:='privat adress godtogs'; exception when raise_exception then null; end;
-    begin perform zeus_moln_deployment_spara(build1,task1,worker,701,1,802,1,2,pin1||'{"extra":"x"}');
+    begin perform zeus_moln_deployment_spara(build1,task1,worker,701,1,802,1,3,pin1||'{"extra":"x"}');
       msgs[10]:='okänt fält godtogs'; exception when raise_exception then null; end;
     reply:=zeus_moln_deployment_aterhamta(worker,20);
     if not reply @> jsonb_build_array(jsonb_build_object('build_id',build2)) or reply @> jsonb_build_array(jsonb_build_object('build_id',build1)) then msgs[11]:='kön tog aktiv lease eller tappade oregistrerat bygge'; end if;

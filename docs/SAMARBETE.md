@@ -93,3 +93,7 @@ båda sidorna.
 ### 2026-10-20, Codex — återstart och checkpointkoppling
 
 Byggt klientorkestrering och 19 prov för CAS, förlorad kvittens, omstart och gammal ägare; ingen beständig backend eller driftaktivering. Driftblockerare och exakta nästa uppgifter står i OVERLAMNING och docs/cloud/DEPLOYMENT-CHECKPOINT.md. 59-filersarkivet är verifierat sparat på separat recoverygren, commit9d2a1a3, utan blockerad regeltext och utan merge. Dag19 har arkiverats ordagrant för CI:s storleksgräns.
+
+### 2026-10-20, Codex — backend136 och återhämtningskoppling
+
+PR74 staplad på73: beständig pin, fryst mål, workflowidentitet/fence, begränsad återhämtningskö och RPC-/klientkoppling.138/138 fokuserade lokala Pythonprov gröna. Första CIhead0ea129ed gav PostgreSQLsjälvtest13/13; slutkompletteringen med äldre-run-spärr kräver nyCI och Claude-review. Ingen produktion eller aktivering. Detaljer/bevis i OVERLAMNING och DEPLOYMENT-CHECKPOINT-136.md.
