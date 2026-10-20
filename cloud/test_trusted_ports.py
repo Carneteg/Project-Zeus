@@ -1,11 +1,14 @@
 """137 wire contracts and fresh authoritative identity; no live credentials."""
 import copy
 import json
+import os
+import sys
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from cloud.trusted_ports import TrustedPorts
-from cloud.live_pipeline import workflow_identity, publish_live
+from cloud.live_pipeline import workflow_identity, publish_live, main
 from cloud.rpc_http import CloudRPC, HOST
 from cloud.publish_validate import PublicationRejected
 from cloud.test_deployment_lookup import TASK, WORKER, PREVIEW, COMMIT, URL
@@ -79,6 +82,22 @@ class PortTests(unittest.TestCase):
 
 
 class LiveBridgeTests(unittest.TestCase):
+    def test_all_live_cli_operations_stop_before_credentials_when_flag_is_off(self):
+        env = {'GITHUB_REPOSITORY': 'Carneteg/Project-Zeus',
+               'GITHUB_REF': 'refs/heads/main', 'GITHUB_RUN_ID': '123',
+               'GITHUB_RUN_ATTEMPT': '1'}
+        with patch.dict(os.environ, env, clear=True), patch.dict(sys.modules,
+                {'cloud_runtime': SimpleNamespace(SPLIT_BUILD_READY=False)}), \
+                patch('cloud.live_pipeline.CloudRPC') as rpc, \
+                patch('cloud.live_pipeline.publish_live') as publish, \
+                patch('cloud.live_pipeline.recover_one') as recover, \
+                patch('cloud.live_pipeline.verify_live') as verify, patch('builtins.print'):
+            for operation in ('publish', 'recover', 'verify'):
+                with self.subTest(operation=operation):
+                    self.assertEqual(main([operation]), 1)
+            for target in (rpc, publish, recover, verify):
+                target.assert_not_called()
+
     def test_database_build_identity_selects_78_component_before_publication(self):
         f = fixtures.PipelineTests()
         f.setUp()

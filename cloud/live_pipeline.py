@@ -72,14 +72,16 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         run, attempt = workflow_identity(os.environ)
+        from cloud_runtime import SPLIT_BUILD_READY
+        # Recovery and verification also write delivery state, so all live
+        # operations share the reviewed activation gate, before credentials.
+        if not SPLIT_BUILD_READY:
+            raise PublicationRejected('Separated build activation is not approved in code')
         # Explicitly provisioned workflow setting, never taken from the package.
         worker = _required(os.environ, 'ZEUS_WORKER_ID')
         rpc = CloudRPC(api_key=_required(os.environ, 'SUPABASE_SERVICE_ROLE_KEY'))
         vercel = _required(os.environ, 'VERCEL_TOKEN')
         if args.operation == 'publish':
-            from cloud_runtime import SPLIT_BUILD_READY
-            if not SPLIT_BUILD_READY:
-                raise PublicationRejected('Separated build activation is not approved in code')
             if not args.artifact or not args.results or not args.zeus_repo:
                 raise PublicationRejected('Publication paths missing')
             result = publish_live(repos={'zeus': args.zeus_repo, 'projekt': args.products_repo},
