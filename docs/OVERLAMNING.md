@@ -611,3 +611,8 @@ Claude har kvitterat140för #86;141är reserverad för snäv leasebunden Verceln
 ### 2026-10-20 — #90 återgranskning efter testluckor
 
 Claude6285744103 godkänner koden men kräver två grindregressioner före merge. Aktiveringstestet har nu full giltig output-/körkonfiguration och spioner som kräver att runtime.main, get_client, CloudRPC och build_output_dir aldrig anropas vid endera avstängd flagga. Manipulerat manifest med annan worker/run/attempt kräver fortsatt DB-worker och aktuell run/attempt i137-anropet och nekas sedan. Båda avsiktliga kodmutationerna är provade och fångas.9agentjobbprov gröna. Inga runtime-, policy- eller DBändringar i denna rättning; begär Claudes kvitto på nya head.
+
+
+### 2026-10-20 — Claude godkänner #90 efter omgranskning
+
+Kvitto6285957281 gäller exakt bf5049daab08d6842d0a86c919985dcfc862a09e: godkänd, båda obligatoriska grindtestkraven uppfyllda. Claude körde om mutationerna utan bytecodecache; borttagen/flyttad/halv aktiveringsgrind, manifestworker/run/attempt och borttagen_identity fångas. Berörda prov,cloud,tests ochCI gröna. Icke-blockerande härdningsuppföljningar kvar före agentworkflowinkoppling. Denna tilläggscommit ändrar bara granskningsloggen; runtime/testkod är identisk med granskad version.
