@@ -32,6 +32,30 @@ GIT_TIMEOUT_S = 180
 TEST_TIMEOUT_S = 900
 # -v: the names of skipped tests are only printed in verbose mode.
 TEST_COMMAND = ("-m", "unittest", "discover", "-v", "-s", "tests")
+# #104/#105: a project's own tests live beside its folder, never in it, under a
+# root that can never be a product slug (an underscore never occurs in one).
+PROJEKT_TESTROT = "zeus_tests"
+PROJEKT_SLUG = re.compile(r"^[a-z0-9]([a-z0-9-]{1,28}[a-z0-9])$")
+PROJEKT_TESTFIL = re.compile(r"^test_[a-z0-9_]{1,60}\.py$")
+
+
+def projekt_testkatalog(slug):
+    """zeus_tests/<slug> for a valid product slug; ValueError otherwise."""
+    if not isinstance(slug, str) or not PROJEKT_SLUG.match(slug):
+        raise ValueError("projektets mapp är ogiltig")
+    return f"{PROJEKT_TESTROT}/{slug}"
+
+
+def test_command(katalog="tests"):
+    """The unittest arguments for Zeus's tests/ or one project's derived test
+    folder. Never a free string: anything else is refused. Without -t the
+    start folder is the top level, so no __init__.py is needed and the tests
+    read the product's files relative to the repository root."""
+    if katalog != "tests":
+        slug = katalog[len(PROJEKT_TESTROT) + 1:] if isinstance(katalog, str) and katalog.startswith(PROJEKT_TESTROT + "/") else None
+        if slug is None or projekt_testkatalog(slug) != katalog:
+            raise ValueError("testkatalogen är ogiltig")
+    return ("-m", "unittest", "discover", "-v", "-s", katalog)
 AUTHOR_NAME = "Zeus worker"
 AUTHOR_EMAIL = "zeus-worker@noreply.invalid"
 MAX_DIFF_CHARS = 60_000
@@ -255,11 +279,12 @@ class Leverans:
 
     def diff(self, sha, mapp=None, limit=MAX_DIFF_CHARS):
         """The change from where it left main to sha, for the reviewer: (text,
-        cut). Optionally only one folder."""
+        cut). Optionally only one folder, or a list of folders."""
         start = self.git("merge-base", self.main or self.base, sha)
         args = ["diff", "--no-color", "--no-ext-diff", start, sha]
         if mapp:
-            args += ["--", mapp]
+            # One folder, or several (a project's folder and its test folder).
+            args += ["--", *([mapp] if isinstance(mapp, str) else list(mapp))]
         text = self.git(*args)
         return (text[:limit], len(text) > limit)
 

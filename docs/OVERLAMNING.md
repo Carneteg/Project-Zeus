@@ -35,6 +35,52 @@ push.
 
 ## Öppna punkter
 
+### Projekttester i zeus_tests/<slug>/ (Claude, 2026-10-20, enligt #105)
+
+- **Gren:** `claude/projekttester-zeus-tests`, bas `4fa2d14` (main).
+- **Kontrakt:**
+  - Projektets tester ligger i `zeus_tests/<slug>/test_*.py`.
+  - De körs med `python -m unittest discover -v -s zeus_tests/<slug>`, utan
+    `-t` och utan `__init__.py`.
+  - Zeus egna `tests/` och dess kommando är oförändrade.
+- **Claudes filer:**
+  - `leverans.py`, bakåtkompatibelt: `projekt_testkatalog` och
+    `test_command`, och `diff` tar flera mappar.
+  - `projekt.py`:
+    - policyn tillåter bara `test_*.py` direkt i testmappen;
+    - `kontroll` kräver minst ett test, utan undermappar, symlänkar, andra
+      filer eller hemligheter;
+    - commit, diff, huvud och återställning hanterar båda mapparna.
+  - `worker_v1_2.py`:
+    - agenten ska skriva meningsfulla produkttester mot produktkraven;
+    - granskaren får båda mapparna.
+  - `cloud/sandlada.py`, `cloud/sandlada_granskning.py`,
+    `cloud/molnbygge_test.py`:
+    - samma katalog och kommando används för tester och mutanter;
+    - kvittot får fältet `katalog`, och kommandot kontrolleras mot katalogen;
+    - noll tester eller fel slug stoppar steget.
+  - `cloud/pipeline_proof.py`:
+    - basen saknar tester;
+    - varianterna `rod` (trasig produkt) och `utan_tester` måste bli röda i
+      teststeget.
+  - Tester i `cloud/` och `tests/`, med `cloud/test_pipeline.py` för
+    beviset.
+- **Codex nästa integrationssteg (publisher, pipeline och workflow):**
+  1. `cloud/publish_validate.py` ska godta `katalog` i testkvittot och kräva
+     `katalog == zeus_tests/<DB-slug>`, `antal >= 1` och `ok`.
+  2. Sökvägspolicyn ska godta `zeus_tests/<slug>/test_*.py` som 100644, med
+     samma hemlighets- och storlekskontroll som produktfiler.
+  3. Därefter vänds `publish_fixture` till full publicering:
+     - ta bort `VANTAR_PA_PUBLICERINGSKONTRAKTET`;
+     - återställ förväntningen med `pushes == 1` och lost-ACK-replay i
+       `cloud/test_pipeline.py`.
+  - Till dess stoppar beviset ärligt före push, med `publication:
+    vantar_pa_publiceringskontraktet` och skälet från validatorn.
+- **Kvar:**
+  - Docker finns inte lokalt (ingen daemon). Docker-beviset kommer från
+    `zeus-pipeline-proof.yml` och `zeus-sandlada.yml` i CI på PR:en.
+  - Ingen merge, SQL, UI, flagga eller workflowändring ingår.
+
 ### Tobias installationsuppdrag 2026-10-19 (Claude)
 
 - **API-mega-list: registrerad och sparad.**

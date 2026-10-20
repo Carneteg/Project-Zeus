@@ -102,7 +102,13 @@ class Aterstallning(ater.Projekt):
         git(self.origin, "merge-base", "--is-ancestor", felande, main)
         self.assertIn("Återställning frisor", git(self.origin, "log", "-1", "--format=%s", main))
         self.assertEqual(git(self.origin, "show", "main:annan/index.html"), "ett annat projekt")
-        self.assertTrue(all(f.startswith("frisor/") for f in git(self.origin, "diff", "--name-only", f"{main}~1", main).split()))
+        # #104/#105: båda projektets mappar följer releasen; releasen v1 saknade testmapp,
+        # så det felande byggets test försvinner också. Inget annat rörs.
+        self.assertTrue(all(f.startswith(("frisor/", "zeus_tests/frisor/"))
+                            for f in git(self.origin, "diff", "--name-only", f"{main}~1", main).split()))
+        self.assertEqual(git(self.origin, "diff", "--name-only", self.release, main, "--", "zeus_tests/frisor"), "")
+        self.assertIn("zeus_tests/frisor/test_sida.py",
+                      git(self.origin, "ls-tree", "-r", "--name-only", felande, "--", "zeus_tests/frisor"))
         # Den återställda versionen kontrollerades med den verifierade releasens uppdrag.
         self.assertEqual(self.kontroller, [TASK, PREV])
         self.assertEqual(self.db.klar, [{"p_task": TASK, "p_commit": main, "p_ok": True,
