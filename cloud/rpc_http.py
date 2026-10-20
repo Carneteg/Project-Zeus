@@ -13,6 +13,8 @@ HOST = 'zxxxmxrhvhxpvgqebqhb.supabase.co'
 COMMON = {'p_task', 'p_worker', 'p_run_id', 'p_run_attempt'}
 CHECKPOINT = COMMON | {'p_bygge', 'p_owner_run_id', 'p_owner_attempt'}
 METHODS = {
+    'zeus_moln_publicering_snapshot': (COMMON, set()),
+    'zeus_moln_preview_bindning': ({'p_preview', 'p_task', 'p_worker', 'p_run_id'}, set()),
     'zeus_moln_deployment_hamta': (CHECKPOINT, set()),
     'zeus_moln_deployment_spara': (CHECKPOINT | {'p_fence', 'p_pin'}, set()),
     'zeus_moln_deployment_aterhamta': ({'p_worker', 'p_antal'}, set()),
@@ -84,3 +86,4 @@ class CloudRPC:
         except Exception:
             # Request may have committed; reconciliation/idempotency belongs to DB.
             raise PublicationPending('Cloud RPC outcome unavailable; reconcile before retry') from None
+

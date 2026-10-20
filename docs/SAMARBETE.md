@@ -97,3 +97,24 @@ Byggt klientorkestrering och 19 prov för CAS, förlorad kvittens, omstart och g
 ### 2026-10-20, Codex — backend136 och återhämtningskoppling
 
 PR74 staplad på73: beständig pin, fryst mål, workflowidentitet/fence, begränsad återhämtningskö och RPC-/klientkoppling.138/138 fokuserade lokala Pythonprov gröna. Första CIhead0ea129ed gav PostgreSQLsjälvtest13/13; slutkompletteringen med äldre-run-spärr kräver nyCI och Claude-review. Ingen produktion eller aktivering. Detaljer/bevis i OVERLAMNING och DEPLOYMENT-CHECKPOINT-136.md.
+
+
+
+### 2026-10-20, Codex — publiceringssammansättning och verifierat obemannat pass
+
+Kontrollerade aktuell GitHubkod, styrdokument, plan63:s båda kompletteringar, acceptansprov, Claude-review74/77 och fyra gröna CI-jobb på kontrollerade heads. STATUS-only i74 blev6f9408a; efter upptäckt parallell Codex Work-körning överläts alla fortsatta74/77-writes i kommentar6283507675. Den andra körningens #73-merge ca2c629 är verifierad, inte utförd av detta pass.
+
+Byggt publication_pipeline och14 nya integrationsprov över riktiga lokala Gitbundles/create-only CAS och befintliga controllers/transportadaptrar. DB/HTTP är simulerade, alla nycklar syntetiska. Provade båda typerna projekt/zeus, separerad original-/ägaridentitet, förlorade kvittenser och återstart, stopp före felaktig push/metadata/registrering och hemlighetsseparation. Separat läsgranskare har faktiskt startats och kör proven; slutresultat/head/CI sparas i PR. Ingen extern Gitpush från komponenten, riktig nyckelläsning, produktionsSQL eller aktivering. Detta är ett konkret schemalagt utvecklingsresultat; tjänstens äldre last_run_time är inte bevis för varje annan körning. Utvecklingsplattformens kostnad är okänd, ingen verklig Zeus-modell-/driftkostnad mättes här. Nästa steg och filägare finns i överlämningen/kön.
+
+Senare i samma pass: #74 är mergad och separat Codex Work lämnar faktiskt produktionskvitto6283546024 för136version20261020044057/13av13grönt. Jag har läst kvittot, inte kört SQL eller verifierat det oberoende i DB. Äldre136blockerare ovan är ersatt; ingen omkörning. #78:s två kod/testhashar är oförändrade och162/162 lokal totalsvit grön.
+
+### 2026-10-20, Codex — workflowkomposition, inte liveaktivering
+
+Tobias bad oss fortsätta helhetskedjan och lät Claude godkänna/merga75. Överlämningen är mottagen i Claudes session; han äger75/79/ny137. Codex bygger pipelinekomposition och syntetiskt trejobbsprov med originalpaket separat från testresultat, samma run/attempt/commit och kvittensförlust utan dubbelpush. 77/77 lokala relevanta prov gröna; riktig Docker och komplett repo verifieras i PRCI. Verifierat kontraktsgap:134hamta saknar fullsnapshot och service_role saknar avsiktligt SELECT påbyggtabell. Minsta läsRPC beställd tillClaude i137. Ingen flaggändring, skarp modellkörning eller projektleverans påstås. Drift136 är redan installerad13/13 enligt mergad79.
+
+
+### 2026-10-20 — 137 installerad och exakt klientkontrakt
+
+137 mergad via #81 (2967a447), installerad version20261020050937. Käll-/drifthash61d73d3fce7df80fe3a8f371b909c1318064c2392437f5992c363b9e627ecf6a matchar;12/12 liveprov, inga testrader, inga direkta service_role-läsgrant. Säkerhetsrapport4/70/1; enda nya SECURITY DEFINER är ägarfunktionen för filpolicy. Varaktigt kvitto i docs/cloud/137-DRIFT-20261020.md. #75 mergad av Claude17b8395, #78 mergad77be5ac.
+
+#80 ansluter nu137:s exakta läsportar, matchar preview-ID/task/commit/url/försök mot hela leaseraden och använder snapshotens build_id i #78. Live-CLI finns som vilande komponent; inget liveworkflow eller aktivering ingår. SPLIT_BUILD_READY är fortsattFalse. Befintligt produkttoken heter ZEUS_PRODUKTER_TOKEN. Nästa liveworkflow måste separera läsbas/agent/test från skrivcredentials, återanvända Vercelåtkomst och köra riktigt acceptansprov.138 i separat #82 får inte blandas in i redan installerad137.
