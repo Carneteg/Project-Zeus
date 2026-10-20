@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_projekt_satt_produktkrav.args.v1.json",
+  "title": "RPC zeus_projekt_satt_produktkrav(): ägaren sparar ett projekts produktkrav (140)",
+  "description": "Bara ägaren, ett projekt per anrop. Beställda krav och acceptans ska byggas; förslag är inte beslutade. Samma innehåll igen ger ingen ny version. Mandatets låsta acceptanskriterier ändras inte. Databasen nekar även dubbletter som bara skiljer sig i versaler. Fel kommer som zeus_spärr.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_projekt",
+    "p_bestallda",
+    "p_acceptans",
+    "p_forslag",
+    "p_kalla"
+  ],
+  "properties": {
+    "p_projekt": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_bestallda": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 10,
+        "maxLength": 1000,
+        "pattern": "^\\S(.*\\S)?$"
+      }
+    },
+    "p_acceptans": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 30,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 10,
+        "maxLength": 1000,
+        "pattern": "^\\S(.*\\S)?$"
+      }
+    },
+    "p_forslag": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 30,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 10,
+        "maxLength": 1000,
+        "pattern": "^\\S(.*\\S)?$"
+      }
+    },
+    "p_kalla": {
+      "type": "string",
+      "pattern": "^(agaren|github:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[1-9][0-9]{0,6})$"
+    }
+  }
+}

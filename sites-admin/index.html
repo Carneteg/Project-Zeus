@@ -1308,6 +1308,7 @@ VIEW_SCHEMAS.zeus_vaxel_log={"$schema":"https://json-schema.org/draft/2020-12/sc
 VIEW_SCHEMAS.zeus_modul_anrop={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_modul_anrop.row.v1.json","title":"Tabell zeus_modul_anrop: varje modulanrop (045)","description":"Bara läsning, bara ägaren. Skrivs av agenterna genom zeus_modul_anrop_borja/klar. Bara metadata: inget innehåll från projektet.","type":"object","required":["id","workspace_id","modul","operation","adapter","riskklass","kostnad_sek","status","aktor","created_at"],"properties":{"id":{"type":"string"},"workspace_id":{"type":"string"},"modul":{"type":"string"},"operation":{"type":"string"},"adapter":{"type":"string"},"riskklass":{"type":"string","enum":["A","B","C"]},"idempotensnyckel":{"type":["string","null"]},"beslut_id":{"type":["string","null"]},"project_id":{"type":["string","null"]},"task_id":{"type":["string","null"]},"kostnad_sek":{"type":"number","minimum":0},"status":{"type":"string","enum":["startad","klar","fel"]},"extern_id":{"type":["string","null"]},"fel":{"type":["string","null"]},"aktor":{"type":"string"},"created_at":{"type":"string"},"klar_at":{"type":["string","null"]}}};
 VIEW_SCHEMAS.zeus_projekt_forlopp={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projekt_forlopp.row.v2.json","title":"Vy zeus_projekt_forlopp: förlopp, estimat och vad ägaren behöver göra per projekt (133)","description":"Bara ägaren. Byggen, kostnad per bygge, systemkartans komponenter (utom de ägaren lagt utanför scope), uppskattat antal uppdrag kvar, trolig totalkostnad och kraver_atgard när budgeten inte räcker eller kostnadstaket stoppade ett bygge. Estimatet är en uppskattning.","type":"object","required":["project_id","projekt","budget_bygge_sek","uppdrag_kvar_uppskattning","trolig_total_sek"],"properties":{"project_id":{"type":"string"},"projekt":{"type":"string"},"bygg_status":{"type":["string","null"]},"url":{"type":["string","null"]},"budget_bygge_sek":{"type":"number"},"hojningar_sek":{"type":"number"},"forbrukat_bygge_sek":{"type":["number","null"]},"bygg_uppdrag":{"type":"integer"},"bygg_klara":{"type":"integer"},"bygg_misslyckade":{"type":"integer"},"pagaende":{"type":"integer"},"snitt_per_bygg_sek":{"type":["number","null"]},"senast":{"type":["string","null"]},"karta_ritad_at":{"type":["string","null"]},"komponenter_finns":{"type":"integer"},"komponenter_delvis":{"type":"integer"},"komponenter_saknas":{"type":"integer"},"kvar":{"type":"array","items":{"type":"object"}},"uppdrag_tak_sek":{"type":"number"},"utanfor_scope":{"type":"array","items":{"type":"string"}},"scope_instruktion":{"type":["string","null"]},"senaste_fel":{"type":["string","null"]},"stoppad_av_kostnad":{"type":"boolean"},"uppdrag_kvar_uppskattning":{"type":"integer"},"kostnad_per_uppdrag_uppskattning":{"type":"number"},"budget_kvar_sek":{"type":"number"},"trolig_total_sek":{"type":"number"},"kraver_atgard":{"type":["string","null"]}}};
 VIEW_SCHEMAS.zeus_projekt_infrastruktur={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projekt_infrastruktur.row.v1.json","title":"Projektets automatiska GitHub- och Vercelförberedelse (139)","type":"object","required":["project_id","slug","repo","team_id","status","retry_at","created_at","service","code","repo_id","repo_sha","vercel_project","checked_at","hinder","http_status"],"properties":{"project_id":{"type":"string"},"slug":{"type":"string"},"repo":{"type":"string"},"team_id":{"type":"string"},"status":{"type":"string"},"retry_at":{"type":"string"},"created_at":{"type":"string"},"service":{"type":["string","null"]},"code":{"type":["string","null"]},"repo_id":{"type":["string","null"]},"repo_sha":{"type":["string","null"]},"vercel_project":{"type":["string","null"]},"checked_at":{"type":["string","null"]},"hinder":{"type":["string","null"]},"http_status":{"type":["integer","null"]}},"additionalProperties":false};
+VIEW_SCHEMAS.zeus_projekt_produktkrav={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projekt_produktkrav.row.v1.json","title":"Ägarens produktkrav per projekt och version (140)","description":"Bara ägaren läser (RLS). Bara nya rader; den högsta versionen per projekt gäller.","type":"object","required":["id","project_id","version","bestallda","acceptans","forslag","kalla","sha256","created_at"],"properties":{"id":{"type":"integer"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"version":{"type":"integer","minimum":1},"bestallda":{"type":"array","items":{"type":"string"}},"acceptans":{"type":"array","items":{"type":"string"}},"forslag":{"type":"array","items":{"type":"string"}},"kalla":{"type":"string"},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"created_at":{"type":"string"}}};
 VIEW_SCHEMAS.zeus_uppdrag_blockerade={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_uppdrag_blockerade.row.v2.json","title":"Vy zeus_uppdrag_blockerade: väntande uppdrag som ingen aktiv worker kan ta (131)","description":"Bara läsning, bara ägaren (RLS på agent_tasks och agent_workers). Ett väntande uppdrag hamnar här när det kräver en förmåga (projekt, bygge eller ide_underlag) som ingen aktiv worker rapporterar. Orsaken står i klartext och visas under Kräver åtgärd.","type":"object","required":["id","kravd_formaga","orsak","created_at"],"properties":{"id":{"type":"string"},"arbetsyta":{"type":["string","null"]},"mal":{"type":["string","null"],"description":"Uppdragets mål, högst 200 tecken."},"kravd_formaga":{"type":"string","enum":["projekt","bygge","ide_underlag"]},"orsak":{"type":"string"},"created_at":{"type":"string"}}};
 const THIN_TABLES={
   zeus_rad_status:()=>sb.from('zeus_rad_status'),
@@ -1318,6 +1319,7 @@ const THIN_TABLES={
   zeus_projekt_drift:()=>sb.from("zeus_projekt_drift"),
   zeus_projekt_forlopp:()=>sb.from("zeus_projekt_forlopp"),
   zeus_projekt_infrastruktur:()=>sb.from('zeus_projekt_infrastruktur'),
+  zeus_projekt_produktkrav:()=>sb.from('zeus_projekt_produktkrav'),
   zeus_workspaces:()=>sb.from("zeus_workspaces"),zeus_workspace_oversikt:()=>sb.from("zeus_workspace_oversikt"),
   zeus_providers:()=>sb.from("zeus_providers"),zeus_routing:()=>sb.from("zeus_routing"),
   zeus_model_locks:()=>sb.from("zeus_model_locks"),zeus_model_prices:()=>sb.from("zeus_model_prices"),
@@ -1340,7 +1342,7 @@ const driftBusy=new Set(),driftUncertain=new Set();
 const thinActions=new Map();let thinActionId=0;
 function thinMessage(s){($("projectDriftMessage")||$("thinMessage")).textContent=s;}
 function thinAction(fn,label,disabled=false){const id=String(++thinActionId);thinActions.set(id,fn);return `<button type="button" data-thin-action="${id}" ${disabled?'disabled':''}>${esc(label)}</button>`;}
-function resetThin(){resetDriftStatus();if(typeof resetOutreach==='function')resetOutreach();if(typeof resetIdeas==='function')resetIdeas();if(typeof resetArchive==='function')resetArchive();if(typeof resetCosts==='function')resetCosts();++thinGeneration;reviewSelection.clear();proposalBusy=false;proposalUncertain=false;deliveryBusy.clear();$('proposalTitle').value='';$('proposalMessage').textContent='';$('proposalReset').hidden=true;$('enqueue').disabled=true;timeBusy=false;timeUncertain=false;$('timeMinutes').value='';$('timeNote').value='';$('timeMessage').textContent='';$('timeEntries').innerHTML='';$('timeSave').disabled=true;driftBusy.clear();driftUncertain.clear();$('driftFelko').innerHTML='';$('driftMessage').textContent='';thinReady=false;thinLoaded=false;thinDirty=false;thinWorkspace=null;thinData={};projectDriftReport=null;projectDriftReportLoaded=false;projectDriftReportLoading=false;thinActions.clear();buildPending=null;ZEUS_WORKSPACE_ID=null;$('buildSend').disabled=true;['thinStats','thinCalls','thinRecommendations','thinAudit','thinApproved','thinPricesToday','buildList','overviewGates','deliveryStatus','deliveryMessage','overviewTime','overviewBudget','overviewStability','overviewSelftests','reviewSkills','proposalCouncils'].forEach(id=>$(id).innerHTML='');document.querySelectorAll('.setting-body').forEach(n=>{n.innerHTML='Väntar på inloggning.';});}
+function resetThin(){resetDriftStatus();if(typeof resetOutreach==='function')resetOutreach();if(typeof resetIdeas==='function')resetIdeas();if(typeof resetArchive==='function')resetArchive();if(typeof resetCosts==='function')resetCosts();if(typeof resetProduktkrav==='function')resetProduktkrav();++thinGeneration;reviewSelection.clear();proposalBusy=false;proposalUncertain=false;deliveryBusy.clear();$('proposalTitle').value='';$('proposalMessage').textContent='';$('proposalReset').hidden=true;$('enqueue').disabled=true;timeBusy=false;timeUncertain=false;$('timeMinutes').value='';$('timeNote').value='';$('timeMessage').textContent='';$('timeEntries').innerHTML='';$('timeSave').disabled=true;driftBusy.clear();driftUncertain.clear();$('driftFelko').innerHTML='';$('driftMessage').textContent='';thinReady=false;thinLoaded=false;thinDirty=false;thinWorkspace=null;thinData={};projectDriftReport=null;projectDriftReportLoaded=false;projectDriftReportLoading=false;thinActions.clear();buildPending=null;ZEUS_WORKSPACE_ID=null;$('buildSend').disabled=true;['thinStats','thinCalls','thinRecommendations','thinAudit','thinApproved','thinPricesToday','buildList','overviewGates','deliveryStatus','deliveryMessage','overviewTime','overviewBudget','overviewStability','overviewSelftests','reviewSkills','proposalCouncils'].forEach(id=>$(id).innerHTML='');document.querySelectorAll('.setting-body').forEach(n=>{n.innerHTML='Väntar på inloggning.';});}
 function thinTable(headers,rows){return rows.length?'<div class="table-scroll"><table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="muted">Inga registrerade data.</p>';}
 function thinMoney(v){return v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('sv-SE',{minimumFractionDigits:2,maximumFractionDigits:4})+' kr';}
 // 131: projektuppdrag ligger i arbetsytan projekt (081); deras blockerare ska synas bredvid Zeus egna.
@@ -1353,6 +1355,7 @@ async function thinRead(table){
   if(table==='zeus_agartid_vecka')q=q.order('vecka',{ascending:false}).limit(4);
   if(table==='zeus_selftest_logg')q=q.order('kord_at',{ascending:false}).limit(200);
   if(table==='zeus_projekt_drift')q=q.order('godkand_at',{ascending:false});
+  if(table==='zeus_projekt_produktkrav')q=q.order('version',{ascending:false}).limit(200);
   if(table==='zeus_rad_status')q=q.eq('arbetsyta','zeus').order('created_at',{ascending:false});
   if(table==='zeus_felko')q=q.eq('arbetsyta','zeus').order('felko_at',{ascending:false}).limit(100);
   if(table==='zeus_uppdrag_blockerade')q=q.in('arbetsyta',BLOCKERADE_ARBETSYTOR).order('created_at',{ascending:true}).limit(50);
@@ -1581,6 +1584,7 @@ function renderProjectDrift(){
   if(detail.dataset.sig!==detailHtml){detail.innerHTML=detailHtml;detail.dataset.sig=detailHtml;}
   if(!projectDriftReportLoaded)loadProjectDriftReport();
   if(typeof renderProjektForlopp==='function')renderProjektForlopp(row.project_id);
+  if(typeof renderProjektProduktkrav==='function')renderProjektProduktkrav(row.project_id);
 }
 async function loadProjectDriftReport(){
   if(projectDriftReportLoading)return;projectDriftReportLoading=true;const generation=thinGeneration;
@@ -3843,7 +3847,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-20-projekt-infrastruktur";
+const SITE_BUILD = "2026-10-20-produktkrav-3";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -4434,6 +4438,95 @@ if(typeof MutationObserver==='function'&&$('app')?.nodeType===1){
 }
 ritaFlikar();flikSkanna();
 // ---------- End flikar och minimering ----------
+// 140: ägarens produktkrav per projekt (Tobias 2026-10-20, #86). Beställda krav och acceptans följer med
+// bygget och granskas; förslag är inte beslutade. Bara ägarens inloggade session sparar, via RPC:n, och
+// mandatets låsta acceptanskriterier (118) ändras aldrig här.
+RPC_SCHEMAS['zeus_projekt_satt_produktkrav.args.schema']={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_satt_produktkrav.args.v1.json","title":"RPC zeus_projekt_satt_produktkrav(): ägaren sparar ett projekts produktkrav (140)","description":"Bara ägaren, ett projekt per anrop. Beställda krav och acceptans ska byggas; förslag är inte beslutade. Samma innehåll igen ger ingen ny version. Mandatets låsta acceptanskriterier ändras inte. Databasen nekar även dubbletter som bara skiljer sig i versaler. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_projekt","p_bestallda","p_acceptans","p_forslag","p_kalla"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_bestallda":{"type":"array","minItems":1,"maxItems":30,"uniqueItems":true,"items":{"type":"string","minLength":10,"maxLength":1000,"pattern":"^\\S(.*\\S)?$"}},"p_acceptans":{"type":"array","minItems":0,"maxItems":30,"uniqueItems":true,"items":{"type":"string","minLength":10,"maxLength":1000,"pattern":"^\\S(.*\\S)?$"}},"p_forslag":{"type":"array","minItems":0,"maxItems":30,"uniqueItems":true,"items":{"type":"string","minLength":10,"maxLength":1000,"pattern":"^\\S(.*\\S)?$"}},"p_kalla":{"type":"string","pattern":"^(agaren|github:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[1-9][0-9]{0,6})$"}}};
+RPC_SCHEMAS['zeus_projekt_satt_produktkrav.response.schema']={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_satt_produktkrav.response.v1.json","title":"RPC zeus_projekt_satt_produktkrav(): svar","description":"Versionen som gäller och om den är ny.","type":"object","additionalProperties":false,"required":["project_id","version","ny","sha256"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"version":{"type":"integer","minimum":1},"ny":{"type":"boolean"},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"}}};
+let produktkravBusy=false,produktkravUtkast={};
+function produktkravRad(pid){const d=typeof thinData==='object'&&thinData?thinData.zeus_projekt_produktkrav:null;if(!d||d.error)return undefined;return d.rows.filter(r=>r.project_id===pid).sort((a,b)=>b.version-a.version)[0]||null;}
+function produktkravRader(text){return String(text??'').split('\n').map(x=>x.trim()).filter(Boolean);}
+function produktkravLista(items){return items&&items.length?`<ul>${items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p class="muted">Inga.</p>';}
+function produktkravHtml(pid,r,u={}){
+ if(r===undefined)return '<h4>Produktkrav</h4><p class="muted">Produktkraven kunde inte hämtas. Det är okänt, inte tomt.</p>';
+ const nu=r?`<p>Version ${esc(r.version)} · källa ${esc(r.kalla)} · sparad ${esc(new Date(r.created_at).toLocaleString('sv-SE'))}</p>
+  <h5>Beställda krav</h5>${produktkravLista(r.bestallda)}<h5>Acceptans</h5>${produktkravLista(r.acceptans)}<h5>Förslag, inte beslutade</h5>${produktkravLista(r.forslag)}`
+  :'<p class="muted">Inga produktkrav sparade. Bygget följer idékortet, mandatet och de låsta acceptanskriterierna.</p>';
+ const varde=(k,lista)=>esc(u[k]??(lista||[]).join('\n'));
+ return `<h4>Produktkrav</h4><p class="muted">Beställda krav och acceptans följer med bygget och granskas. Förslag byggs inte utan ett nytt beslut från dig. Mandatets låsta acceptanskriterier ändras inte här.</p>${nu}
+ <details data-produktkrav-del="form"${u.open?' open':''}><summary>${r?'Spara en ny version':'Lägg till produktkrav'}</summary>
+  <label>Beställda krav, ett per rad <textarea id="produktkravBestallda" rows="5">${varde('bestallda',r?.bestallda)}</textarea></label>
+  <label>Acceptans, en punkt per rad <textarea id="produktkravAcceptans" rows="4">${varde('acceptans',r?.acceptans)}</textarea></label>
+  <label>Förslag som inte är beslutade, ett per rad <textarea id="produktkravForslag" rows="3">${varde('forslag',r?.forslag)}</textarea></label>
+  <label>Källa <input id="produktkravKalla" maxlength="120" value="${esc(u.kalla??(r?.kalla||'agaren'))}" placeholder="agaren eller github:Carneteg/Project-Zeus#86"></label>
+  <button type="button" class="primary" data-produktkrav-spara="${esc(pid)}">Spara produktkrav</button></details>
+ <p id="produktkravMessage" role="status" aria-live="polite"></p>`;
+}
+// Samma krav som skickades, normaliserat som i argumenten. Ett fält som inte rörts räknas som oförändrat.
+function produktkravUtkastSamma(u,args){
+ if(!u)return true;
+ const lika=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+ return (u.bestallda===undefined||lika(produktkravRader(u.bestallda),args.p_bestallda))
+  &&(u.acceptans===undefined||lika(produktkravRader(u.acceptans),args.p_acceptans))
+  &&(u.forslag===undefined||lika(produktkravRader(u.forslag),args.p_forslag))
+  &&(u.kalla===undefined||String(u.kalla).trim()===args.p_kalla);
+}
+function produktkravArgs(pid){return {p_projekt:pid,p_bestallda:produktkravRader($('produktkravBestallda')?.value),
+ p_acceptans:produktkravRader($('produktkravAcceptans')?.value),p_forslag:produktkravRader($('produktkravForslag')?.value),
+ p_kalla:String($('produktkravKalla')?.value??'').trim()};}
+function renderProjektProduktkrav(pid){
+ const detail=$('projectDriftDetail');if(!detail||!pid)return;
+ let box=$('projektProduktkrav');if(!box){box=document.createElement('section');box.id='projektProduktkrav';box.className='project-forlopp';detail.append(box);}
+ const r=produktkravRad(pid),u=produktkravUtkast[pid]||(produktkravUtkast[pid]={});
+ // Rita bara om när kraven ändras, så att det ägaren skriver finns kvar vid uppdateringar.
+ // Läsfel (undefined) och lyckad tom läsning (null) ger samma JSON; lässtatusen måste vara med (#94 R1).
+ const sig=JSON.stringify([pid,r===undefined?'okänt':'läst',r??null]);if(box.dataset.sig===sig)return;box.dataset.sig=sig;box.dataset.pid=pid;
+ const a=document.activeElement,fokus=a&&box.contains(a)&&a.id?a.id:null;
+ box.innerHTML=produktkravHtml(pid,r,u);
+ if(fokus)$(fokus)?.focus();
+ if(!box.dataset.ready){box.dataset.ready='true';
+  box.addEventListener('click',e=>{const b=e.target.closest('[data-produktkrav-spara]');if(b)produktkravSpara(b.dataset.produktkravSpara);});
+  const spara=()=>produktkravSparaUtkast(box.dataset.pid);
+  box.addEventListener('input',spara);box.addEventListener('toggle',spara,true);
+ }
+}
+function produktkravSparaUtkast(pid){
+ if(!pid)return;const u=produktkravUtkast[pid]||(produktkravUtkast[pid]={});
+ u.bestallda=$('produktkravBestallda')?.value;u.acceptans=$('produktkravAcceptans')?.value;u.forslag=$('produktkravForslag')?.value;
+ u.kalla=$('produktkravKalla')?.value;u.open=document.querySelector('#projektProduktkrav [data-produktkrav-del="form"]')?.open;
+}
+// Utloggning eller sessionsbyte: inget utkast, ingen upptagen knapp och ingen ruta följer med till nästa session.
+function resetProduktkrav(){produktkravBusy=false;produktkravUtkast={};$('projektProduktkrav')?.remove();}
+async function produktkravSpara(pid){
+ if(produktkravBusy||!KEY_UUID.test(pid)||!sb)return;
+ const args=produktkravArgs(pid);
+ if(!schemaCheck(RPC_SCHEMAS['zeus_projekt_satt_produktkrav.args.schema'],args)){
+  $('produktkravMessage').textContent='Ange 1–30 beställda krav och högst 30 acceptanspunkter och förslag, 10–1000 tecken per rad och utan dubbletter. Källan är agaren eller github:ägare/repo#nummer.';return;}
+ if(!confirm(`Spara ${args.p_bestallda.length} beställda krav, ${args.p_acceptans.length} acceptanspunkter och ${args.p_forslag.length} förslag för projektet? Mandatets låsta kriterier ändras inte.`))return;
+ // Svaret binds till sessionen (generation och klient) och till projektet det gällde.
+ const generation=thinGeneration,client=sb;
+ produktkravBusy=true;$('produktkravMessage').textContent='Sparar produktkraven…';
+ let r;
+ try{r=await client.rpc("zeus_projekt_satt_produktkrav",{p_projekt:args.p_projekt,p_bestallda:args.p_bestallda,p_acceptans:args.p_acceptans,p_forslag:args.p_forslag,p_kalla:args.p_kalla});}
+ catch(err){r={error:err};}
+ // Ett sent svar efter utloggning eller sessionsbyte skriver ingenting och laddar inget.
+ if(generation!==thinGeneration||client!==sb){if(generation===thinGeneration)produktkravBusy=false;return;}
+ produktkravBusy=false;
+ // Visar sidan nu ett annat projekt hamnar utfallet i den allmänna raden, aldrig i det projektets ruta.
+ const visas=$('projektProduktkrav')?.dataset.pid===pid;
+ let sparad=false;
+ try{
+  if(r?.error)throw r.error;
+  if(!schemaCheck(RPC_SCHEMAS['zeus_projekt_satt_produktkrav.response.schema'],r?.data)||r.data.project_id!==pid)throw Error('Svaret kunde inte bekräftas.');
+  // Har ägaren skrivit vidare medan anropet pågick finns det nyare utkastet kvar (#94 R2).
+  if(produktkravUtkastSamma(produktkravUtkast[pid],args))delete produktkravUtkast[pid];
+  sparad=true;
+  thinMessage(r.data.ny?`Produktkraven är sparade som version ${r.data.version}. De följer med från nästa bygguppdrag.`:`Inget ändrades: samma krav finns redan som version ${r.data.version}.`);}
+ catch(err){const text=String(err?.message||'').replace(/^.*zeus_spärr:\s*/,'')||'Produktkraven kunde inte bekräftas.';
+  if(visas)$('produktkravMessage').textContent=text;else thinMessage('Produktkraven för det tidigare projektet kunde inte bekräftas: '+text);}
+ // Ett fel i den efterföljande läsningen gör inte en bekräftad sparning till ett fel.
+ if(sparad)await loadThin(true);
+}
 </script>
 </body>
 </html>

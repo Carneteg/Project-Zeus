@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_projekt_produktkrav.row.v1.json",
+  "title": "Ägarens produktkrav per projekt och version (140)",
+  "description": "Bara ägaren läser (RLS). Bara nya rader; den högsta versionen per projekt gäller.",
+  "type": "object",
+  "required": [
+    "id",
+    "project_id",
+    "version",
+    "bestallda",
+    "acceptans",
+    "forslag",
+    "kalla",
+    "sha256",
+    "created_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "integer"
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "bestallda": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "acceptans": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "forslag": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "kalla": {
+      "type": "string"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "created_at": {
+      "type": "string"
+    }
+  }
+}

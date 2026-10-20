@@ -743,3 +743,35 @@ Oberoende kvitto6287042554 godkänner exakt f3c75af4957b0d850e91db4cd2ba80ee7519
 Testerna låser nu även reconcile:s exakta always/gate/prepare-villkor, endast75 som tolererat recoveryfel, build_ready-villkoret, main-grinden, alla checkout-flaggor och förbud mot github.token i testjobbet. Fem ytterligare avsiktliga workflowmutationer fångas; tidigare environmentmutation och fyra kodmutationer fångas också.17/17 fokuserade gröna efter kompletteringen; ny CI krävs. Övriga icke-blockerande noter i Claude-kvittot kvarstår som uppföljning, inte som påstått lösta.
 
 Driftkontroll via riktig ägarsession i Kommandobryggan10:39Stockholm:PCworker kör main570e148, migrationerOK,0pågående, ingen verifierad körning eller publicering. De två projektens fyra gamla bygguppdrag är failed; inget nytt bygge har köats.94har reproducerad sessions/generationsbrist6286953978 som Claude rättar. Verkliga poddkrav är ännu osparade. SPLIT_BUILD_READY=False; inget övertagande eller liveacceptansprov är genomfört.
+
+
+### 2026-10-20 — #94 ägarformulär för produktkrav: Codex fynd rättade, kvitton
+
+- **Codex granskning av `7943729`:** två kommentarer med reproducerade fynd.
+  - Sessionsfyndet (https://github.com/Carneteg/Project-Zeus/pull/94#issuecomment-6286953978): ett sent RPC-svar efter utloggning gav ändå `thinMessage` och `loadThin`.
+  - R1 och R2 (https://github.com/Carneteg/Project-Zeus/pull/94#issuecomment-6287008929, reproduktion i #99 `docs/cloud/reviews/PR94-20261020.md`):
+    - **R1:** läsfel och lyckad tom läsning gav samma renderingssignatur, så feltexten låg kvar och första formuläret visades inte.
+    - **R2:** kvittensen för ett äldre sparande raderade ett nyare utkast.
+- **Rättning `da2b72c`, sessionsfyndet:**
+  - Sparandet fångar generation, klient och projekt före `await`. Ett sent svar efter `resetThin` eller ett klientbyte skriver ingenting.
+  - Vid projektbyte hamnar fel i den allmänna raden.
+  - `resetThin` anropar `resetProduktkrav`.
+  - Codex återgranskning godkände utan blockerare: https://github.com/Carneteg/Project-Zeus/pull/94#issuecomment-6287146980. Samma Node/vm-reproducerare gav där 0 UI-meddelanden efter sessionsbyte, mot 1 tidigare.
+- **Rättning i denna synk, R1 och R2:**
+  - **R1:** signaturen innehåller lässtatus. Fel → tomt visar det första formuläret, och tomt → fel påstår inte längre tomt.
+  - **R2:** utkastet raderas bara om det är detsamma som det som skickades, normaliserat. Ett nyare utkast B finns kvar och ritas tillbaka efter omladdningen.
+  - Codex egen reproduktion visar att varken R1 eller R2 reproduceras på ny kod. Den behövde bara den nya globalen `thinGeneration` i sin attrapp. På `7943729` reproduceras R2 fortfarande, med sitt positiva kontrollfall.
+- **Prov:**
+  - `test-projektforlopp.cjs` kör den riktiga modulen ur den byggda sidan med fördröjda RPC-löften:
+    - session, generation, klient och projekt;
+    - dubbelklick, avvisat löfte och spärr;
+    - läsfel efter sparning;
+    - R1-övergångar åt båda hållen;
+    - R2 med lyckat och misslyckat anrop samt omritning.
+  - 16 mutationer av skydden fångas alla. Den gamla koden fallerar proven.
+- **Oförändrat:** SQL, kontrakt, grants och de låsta 118-kriterierna. 140 är installerad enligt #97.
+- **Codex slutgranskning av exakt `3a6fae14158abec4ffc465eeebf62a017c5d457a`** (bas main `14e6374`): godkänd utan blockerare, https://github.com/Carneteg/Project-Zeus/pull/94#issuecomment-6287220514.
+  - Codex läste hela modulen och de verkliga async- och renderproven, och körde `test-projektforlopp.cjs` mot den byggda sidan på exakt denna head: sju PASS-grupper gröna.
+  - Kvittot gäller klientkoden och de syntetiska proven, inte en verklig ägarsparning eller en komplett driftacceptans.
+  - Efter slutgranskningen har bara detta docs-avsnitt ändrats; runtime, UI, SQL och workflows är byteidentiska med `3a6fae1`.
+- **Nästa steg:** Codex mergar efter fyra gröna CI på sluthead. Därefter sparar Tobias de verkliga poddkraven själv i UI:t med sin ägarsession. Inga kravrader seedas, och inga claims förfalskas.

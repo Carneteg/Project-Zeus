@@ -36,6 +36,7 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # Ändrar du ett kontrakt måste du ändra raden här i samma commit. Det är
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
+    "views/zeus_projekt_produktkrav.row.schema.json": "13e1c45ec570e827e5d600b998861494ca44ae75cb86caa91b8442b4ed1f2ea6",
     "views/zeus_projekt_infrastruktur.row.schema.json": "a67f4388bff216aa840c0b972fe7077af6ec4a0bf168a8f322aac195d899ff4a",
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
@@ -114,6 +115,8 @@ CHECKSUMS = {
     "rpc/zeus_projekt_pausa.response.schema.json": "a107c2e9e7d04590b5a09442dceb0e531cad80c26f310767d1e34c1e3a2d6b4e",
     "rpc/zeus_projekt_satt_scope.args.schema.json": "824ffb4dbb572412adb8edb8c8ff6e054e1f802e18a335cd34e28d21c36e4cda",
     "rpc/zeus_projekt_satt_scope.response.schema.json": "1814850a16827155abf3862a1d99966b31b2b802369d1d6bfa4431cee3670fa7",
+    "rpc/zeus_projekt_satt_produktkrav.args.schema.json": "dd4266a9df11dea02b0a2a21f47cb7d5c8c06b8ab14ecc53c5046b203084c500",
+    "rpc/zeus_projekt_satt_produktkrav.response.schema.json": "1350893147d00c1476e76afa5f1050ef816514f933a397502728492aa20800a7",
     "rpc/zeus_rad_infor_schema.args.schema.json": "acaebce8645122f45d3627a8942c317fec6385f671a9382fd526c5dc4eabec29",
     "rpc/zeus_rad_infor_schema.response.schema.json": "b5e4758db1dae0bc5333c1cca9220c482f1d190280302512686f46905bb06163",
     "rpc/zeus_rad_starta.args.schema.json": "8b6f7867fa570885dc06f022e29305088df93b2b7eb0d0942764af4193bfb70e",
@@ -134,7 +137,7 @@ CHECKSUMS = {
     "rpc/zeus_utskick_pausa.response.schema.json": "ed56f41761435f3eb5f3913532de90aff76b964b57155158fa9db6695013e8ed",
     "rpc/zeus_utskick_svar_hanterad.args.schema.json": "99d5768be799938cd6ef3c45800b03ce196eeff6785076f48ec1d23969929df5",
     "rpc/zeus_utskick_svar_hanterad.response.schema.json": "158f164034a6724ea3b3e119a7b105e74327703839b437c260dae4c5f7a2b6a5",
-    "sites-access.json": "5e60581b5bc69df5405dafbaff3fb221e28b3996c31fae05f0799a43c385522c",
+    "sites-access.json": "8062ce2d179f157cc0d6086415af0c407095ed6cce1c5b3ac9529e9b4b99ddb6",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
