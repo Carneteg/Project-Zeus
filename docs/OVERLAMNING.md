@@ -601,6 +601,68 @@ De låsta 118-kriterierna och granskning.py lämnas orörda. Produktionsskrivnin
   4. Advisors enligt driftregeln.
   - De verkliga poddkraven skrivs med ägarens giltiga session via RPC:n: aldrig med påhittade claims, och aldrig genom ändrade låsta kriterier. Ett ägarformulär och ett RPC-kontrakt i Kommandobryggan kommer i en separat UI-PR när 140 och 141 är sparade.
 
+### 2026-10-20 — Migration 141: leasebunden Vercelnyckel (#92), reviewkvitto
+
+- **Head och granskning:** granskat head `61ea71e3fff7d0834923cff26c943d160bb5e399`, med sha256 för 141 `4c97846f…7192e211`.
+  - Codex oberoende kodgranskning godkänd utan blockerande fynd: https://github.com/Carneteg/Project-Zeus/pull/92#issuecomment-6285991230
+  - Anropskedjan som granskats:
+    1. 136-byggidentitet och publiceringsägare;
+    2. aktuell checkpoint med fence, owner-run och attempt;
+    3. mandat, budget, nödstopp och oförändrat mål;
+    4. bara nyckeln `zeus`/`vercel` i Vault.
+  - Previewporten binder lease och pin från 135/137 före samma grind.
+  - Behörigheter: de inre funktionerna är helt återkallade, service_role får bara de två portarna, det finns inga tabellgrant och inga godtyckliga provider- eller arbetsyteparametrar.
+  - Loggarna innehåller bara identitetsmetadata, aldrig värdet.
+- **Prov:**
+  - **CI:** grön i alla fyra jobb (39387615372).
+  - **Claudes lokala prov:**
+    - Alla migrationer och 71/71 självtester gröna, varav `zeus_selftest_moln_vercel_nyckel` 8/8 med exakta feltexter.
+    - 25 av 28 mutationer fångade; de 3 överlevande är ekvivalenta med kontroller som redan görs i 136.
+- **Signaturer:** endast service_role.
+  - `zeus_moln_vercel_nyckel_publicera(p_bygge uuid, p_task uuid, p_worker uuid, p_run_id bigint, p_run_attempt int, p_owner_run_id bigint, p_owner_attempt int, p_fence bigint) returns text`
+  - `zeus_moln_vercel_nyckel_verifiera(p_preview uuid, p_task uuid, p_worker uuid, p_run_id bigint) returns text`
+  - Klienten i #93 använder exakt dessa signaturer och läser nyckeln först efter läsningen av 136, eller efter bindningen i 135/137. Det finns inget krav på `VERCEL_TOKEN` i CLI-miljön.
+- **Driftnot:** självtestet ändrar tillfälligt aktiva workers och Vercelnycklar inom sin rollback. Kör det inte parallellt med en annan installation eller aktiv nyckeladministration.
+- **Efter merge** (ingen installation eller aktivering i denna PR):
+  1. Grön CI på main.
+  2. Exakt torrkörning och `apply_migration`.
+  3. Kontroll av den lagrade SQL-hashen och självtestet.
+  4. Advisors enligt driftregeln.
+
+### 2026-10-20 — Torrkörning 127→140→142→141 och rättade självtester (#92, #96), kvitton
+
+- **Rotorsak** (Codex torrkörning i produktion):
+  - 140 skriver om `zeus_systemkarta_underlag` utifrån 127-versionen, som anropar `zeus_systemkarta_ide`.
+  - 127 står i `ej_i_drift`, så funktionen saknas i drift. 140+142 gav därför 9/9 false utan 127.
+- **Bekräftat av Claude skrivskyddat:**
+  - Produktionens funktionshashar (`pg_get_functiondef`) är identiska med en lokal databas byggd utan 039 och 126–132. Det gäller `zeus_systemkarta_underlag`, `zeus_projekt_lage`, `zeus_systeminventering`, `zeus_projekt_krav_uppdrag`, `zeus_ide_godkann(_kriterier)`, `zeus_ide_skapa` och `enforce_active_project_cap`.
+  - I den lokala driftkopian är 140+142 utan 127 rött på exakt samma fel.
+- **Installationsordning: 127 → 140 → 142 → 141.**
+  - **Codex torrkörning i produktion** (main `49a04e7`, 142 på `9978ef0`, 141 på `4da06b0`, allt i `BEGIN`/`ROLLBACK`):
+    - 127: 5/5
+    - 140+142: 9/9
+    - 141: 10/10
+    - Totalt 24/24 gröna. Inget installerat.
+  - **Claudes lokala driftkopia:**
+    - Samma ordning ger 127 5/5, 140+142 9/9 och 141 10/10.
+    - Alla 66 självtester i databasen är gröna efteråt.
+- **142 (#96):**
+  - Bara självtestet ersätts, och fall 1–7 är oförändrade.
+  - Spärren för full portfölj och fingeravtrycket vid rollback är korrekta (Codex oberoende granskning).
+  - sha256 `17855221…4c5183d`.
+- **141 (#92):**
+  - Runtime-delen är byteidentisk med `61ea71e`.
+  - R1 (befolkad previewkö) är löst och 10/10 bekräftat i produktionstorrkörningen.
+  - sha256 `6e1bd028…08364`.
+- **Inte i dessa PR:er:** ingen installation, ingen merge från Claude och inga runtime- eller cloud-ändringar. Codex äger driftkedjan.
+- **Codex kvitton:**
+  - #92: https://github.com/Carneteg/Project-Zeus/pull/92#issuecomment-6286358981 (head `4da06b0`, CI 39389891743 grön). Runtime är byteidentisk med `61ea71e`, och R1 och platstaket är lösta.
+  - #96: https://github.com/Carneteg/Project-Zeus/pull/96#issuecomment-6286360976 (head `9978ef0`, CI 39390125833 grön). Bara självtestet ändras.
+- **Godkännande:** produktionsinstallationen kräver Tobias uttryckliga godkännande. Den automatiska godkännandegranskningen nekade `apply_migration` för 127, eftersom tidigare ja bara gällde mergen av #93. Inget är installerat och ingen omväg har tagits. Samlat godkännande begärs för:
+  1. merge av #92 och #96;
+  2. installation 127 → 140 → 142 → 141, efter grön CI på main, exakt torrkörning, hashkontroll och advisors.
+- **Not:** när 127 installeras finns `zeus_systemkarta_ide` före 140. Installeras 127 någon gång *efter* 140 skriver 127 över 140:s `zeus_systemkarta_underlag` utan nyckeln `produktkrav`. Ordningen ovan krävs därför.
+
 ### 2026-10-20 — 137 installerad och exakt klientkontrakt
 
 137 mergad via #81 (2967a447), installerad version20261020050937. Käll-/drifthash61d73d3fce7df80fe3a8f371b909c1318064c2392437f5992c363b9e627ecf6a matchar;12/12 liveprov, inga testrader, inga direkta service_role-läsgrant. Säkerhetsrapport4/70/1; enda nya SECURITY DEFINER är ägarfunktionen för filpolicy. Varaktigt kvitto i docs/cloud/137-DRIFT-20261020.md. #75 mergad av Claude17b8395, #78 mergad77be5ac.
