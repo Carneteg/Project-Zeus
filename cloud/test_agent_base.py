@@ -2,6 +2,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from cloud.agent_base import bind
 from cloud.base_transfer import pack, BaseTransferError
@@ -101,6 +102,79 @@ class AgentBaseTests(unittest.TestCase):
         self.assertNotIn('synthetic-private-value', str(error.exception))
         self.assertFalse(self.dest.exists())
 
+    def assert_config_rejected(self):
+        repo = self.repos['zeus']
+        before = (repo / '.git/config').read_bytes()
+        with patch('cloud.agent_base._harden') as harden:
+            with self.assertRaises(BaseTransferError) as error:
+                self.bind()
+            harden.assert_not_called()
+        self.assertNotIn('synthetic-private-value', str(error.exception))
+        self.assertEqual((repo / '.git/config').read_bytes(), before)
+        self.assertFalse(self.dest.exists())
+
+    def test_worktree_credentials_rejected_before_binding(self):
+        repo = self.repos['zeus']
+        self.git(repo, 'config', 'extensions.worktreeConfig', 'true')
+        self.git(repo, 'config', '--worktree', 'credential.helper', 'synthetic-private-value')
+        config = repo / '.git/config.worktree'
+        before = config.read_bytes()
+        self.assert_config_rejected()
+        self.assertEqual(config.read_bytes(), before)
+
+    def test_url_rewrite_credentials_rejected_before_binding(self):
+        self.git(self.repos['zeus'], 'config',
+                 'url.https://synthetic-private-value@example.invalid/.insteadOf',
+                 'https://example.invalid/')
+        self.assert_config_rejected()
+
+    def test_push_url_rewrite_credentials_rejected_before_binding(self):
+        self.git(self.repos['zeus'], 'config',
+                 'url.https://synthetic-private-value@example.invalid/.pushInsteadOf',
+                 'https://example.invalid/')
+        self.assert_config_rejected()
+
+    def test_dormant_worktree_config_rejected(self):
+        config = self.repos['zeus'] / '.git/config.worktree'
+        config.write_text('[credential]\nhelper = synthetic-private-value\n')
+        self.assert_config_rejected()
+
+    def test_symlinked_worktree_config_rejected_without_following(self):
+        target = self.root / 'synthetic-config'
+        target.write_text('[credential]\nhelper = synthetic-private-value\n')
+        (self.repos['zeus'] / '.git/config.worktree').symlink_to(target)
+        self.assert_config_rejected()
+
+    def test_worktree_extension_rejected_without_config_file(self):
+        self.git(self.repos['zeus'], 'config', 'extensions.worktreeConfig', 'true')
+        self.assert_config_rejected()
+
+    def test_additional_remote_url_credentials_rejected(self):
+        repo = self.repos['zeus']
+        self.git(repo, 'remote', 'add', 'origin', 'https://example.invalid/clean')
+        self.git(repo, 'config', '--add', 'remote.origin.url',
+                 'https://synthetic-private-value@example.invalid/second')
+        self.assert_config_rejected()
+
+    def test_remaining_credential_keys_rejected_before_binding(self):
+        keys = ('includeIf.gitdir:/synthetic/.path',
+                'http.https://example.invalid/.sslKey',
+                'http.https://example.invalid/.sslCert',
+                'http.https://example.invalid/.cookieFile')
+        for key in keys:
+            with self.subTest(key=key):
+                self.git(self.repos['zeus'], 'config', key, 'synthetic-private-value')
+                self.assert_config_rejected()
+                self.git(self.repos['zeus'], 'config', '--unset', key)
+
+    def test_remote_query_and_fragment_rejected_before_binding(self):
+        for suffix in ('?synthetic-private-value', '#synthetic-private-value'):
+            with self.subTest(suffix=suffix):
+                self.git(self.repos['zeus'], 'config', 'remote.origin.url',
+                         'https://example.invalid/repo' + suffix)
+                self.assert_config_rejected()
+
 
 if __name__ == '__main__':
     unittest.main()
+

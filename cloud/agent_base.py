@@ -24,15 +24,22 @@ def _harden(repo, bundle):
 
 
 def _reject_credentials(repo):
+    # --local excludes config.worktree even when Git will use it later. Fresh
+    # cloud checkouts must not carry this second configuration scope at all.
+    worktree_config = repo / '.git' / 'config.worktree'
+    if worktree_config.exists() or worktree_config.is_symlink():
+        raise BaseTransferError('Credential-bearing Git configuration is forbidden')
     # Read key NAMES only. Never return configuration values in an error.
-    names = _git(repo, 'config', '--local', '--name-only', '--list').lower().splitlines()
+    names = _git(repo, 'config', '--no-includes', '--local', '--name-only', '--list').lower().splitlines()
     if any(name.startswith(('credential.', 'include.', 'includeif.'))
+           or name == 'extensions.worktreeconfig'
+           or (name.startswith('url.') and name.endswith(('.insteadof', '.pushinsteadof')))
            or (name.startswith('http.') and name.endswith(('.extraheader', '.cookiefile', '.sslcert', '.sslkey')))
            or (name.startswith('remote.') and name.endswith('.pushurl')) for name in names):
         raise BaseTransferError('Credential-bearing Git configuration is forbidden')
     for remote in _git(repo, 'remote').splitlines():
-        url = _git(repo, 'remote', 'get-url', remote)
-        if '@' in url or '?' in url or '#' in url:
+        urls = _git(repo, 'remote', 'get-url', '--all', remote).splitlines()
+        if any('@' in url or '?' in url or '#' in url for url in urls):
             raise BaseTransferError('Credential-bearing Git configuration is forbidden')
 
 
@@ -81,3 +88,4 @@ def main(argv=None):
 
 if __name__ == '__main__':
     raise SystemExit(main())
+

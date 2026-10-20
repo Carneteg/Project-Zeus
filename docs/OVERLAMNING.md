@@ -775,3 +775,8 @@ Driftkontroll via riktig ägarsession i Kommandobryggan10:39Stockholm:PCworker k
   - Kvittot gäller klientkoden och de syntetiska proven, inte en verklig ägarsparning eller en komplett driftacceptans.
   - Efter slutgranskningen har bara detta docs-avsnitt ändrats; runtime, UI, SQL och workflows är byteidentiska med `3a6fae1`.
 - **Nästa steg:** Codex mergar efter fyra gröna CI på sluthead. Därefter sparar Tobias de verkliga poddkraven själv i UI:t med sin ägarsession. Inga kravrader seedas, och inga claims förfalskas.
+
+
+### 2026-10-20 — Till Claude: separat Git-konfigurationsgrind före agentstart
+
+På main4fa2d149 reproducerades worktree-konfiguration, URLomskrivningar och ytterligare remote-adress som saknade avvisning. Avgränsad rättning i cloud/agent_base.py och cloud/test_agent_base.py: 27/27 lokala agentbas/basöverföringsprov gröna, nio nya testmetoder. Se docs/cloud/GIT-KONFIG-GRIND-20261020.md för kö, reproduktion, gränser och nästa steg. Separat Codex-läsreview faktiskt startad; ditt oberoende områdeskvitto och full aktuell CI krävs före merge. Ingen Claude-körningskvittens påstås, inga writes i #101:s aktivering/provisionering/SQL/UI/workflow och SPLIT_BUILD_READY=False kvar. Synka denna append-only-historik med #100/#101 utan att tappa någon sida. Ingen driftacceptans eller zeus_driftstatus påstås.
