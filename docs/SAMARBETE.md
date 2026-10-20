@@ -167,3 +167,8 @@ Efter Tobias godkännande av de två specifika advisorvarningarna installerades 
 ### 2026-10-20, Codex — #98 godkänd, testförstärkning och verklig driftkontroll
 
 Claude godkänner f3c75af utan runtimeblockerare (6287042554). Båda parter har359/359 cloud och17/17 fokuserade gröna. Lagt en test-only slutkomplettering för exakta reconciliationvillkor,75-hantering, build_ready/main, checkoutcredentialflaggor och github.token-förbud. Fem ytterligare workflowmutationer fångas och17/17 är fortsatt gröna; ny CI krävs. Runtime/workflow oförändrade från review. Riktig ägarsession visarPC påmain570e148 och migrationerOK,0pågående/0verifierad leverans.94:s sena save-svar efter logout är reproducerat och lämnat tillClaude. Ingen byggflagga, köning eller driftaktivering ändrad.
+
+
+### 2026-10-20, Codex — verifierad drift och konkret första provplan
+
+Ägarens fortsättningsbeslut mottaget. Båda projektvyerna visar efter uppdatering ännu inga produktkrav; nativeconfirmaccept fastnar i browsertransporten. Drift11:20 visarPC4fa2d149=önskad, migrationerOK, ingen verifierad körning/publicering. Sparat körordning med exakt framtida aktiveringsdiff, krav-/budget-/köbevis, ensam exekverare och rollback i FORSTA-LIVEBYGGET-20261020.md. Ingen aktivering, molnstart, DBskrivning eller PCavstängning. Kravsparning är konkret kvarstående hinder; ingen ny generell tillåtelse efterfrågas.
