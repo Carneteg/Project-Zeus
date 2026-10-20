@@ -147,3 +147,8 @@ Tobias bad oss köra nästa steg efter byggplatserna. Aktuell main198f2fb är ko
 ### 2026-10-20, Codex — nästa steg och stoppad140torrkörning
 
 Verifierade main365deba:s fyra gröna CI39388890824 och0runninguppdrag. Exakt140torrkörd med självtest och rollback:7false på befintligt platstak, inget installerat. Claude underrättad i aktiv session om140full-portfölj och141previewkö; han äger rättningarna. #93 oberoende godkänd påcf8e95e; synkad motmain med kodbyte identiska och bevarade båda sidors anteckningar. Liveworkflow/acceptansprov och faktisk driftåterkontroll återstår; byggflagga fortsattFalse.
+
+
+### 2026-10-20, Codex — godkänd merge92/96 och127drift
+
+Efter Tobias explicita godkännande mergades92/96eftergrönCI.127installerad20261020081314, exaktSQLhashmatch och5/5prov. Advisors4/70/1→4/71/1, en avsiktlig adminRPCny. Driftregeln kräver nyfråga, så140/142/141pausade. Samladtorrkörning24/24föreinstall. Se docs/cloud/127-DRIFT-20261020.md. Ingenaktivering.

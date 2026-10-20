@@ -714,3 +714,8 @@ Klientkoppling följer #92:s exakta två signaturer; ingen generell Vaultläsare
 Claude godkänner exakt cf8e95e6fd4b050bd1755b1dbdf2e4eb403086b7 i PR93:s review:12/12 nya prov, cloud/tests och CI gröna. Inga blockerare; två icke-blockerande regressioner dokumenterade i PRkommentaren. Koden i denna main-synk är byteidentisk med granskad version.
 
 Main365deba har fyra gröna CI i39388890824. Exakt140 + självtest i BEGIN/ROLLBACK ger7/7false på produktionens fulla portfölj: Platstaket är nått,3av10öppna och alla upptagna. Allt rollbackat;140inte installerad. Claude har fått felet i sin aktiva session och ska rätta testisolering i ny migration/PR samt bevisa full portfölj och rollback.141har separat köberoendefynd i review5582147197/#95 som också måste rättas före installation. Inga verkliga projekt/tak ska ändras för att göra proven gröna. Codex äger fortsatt93/liveworkflow; Claude äger SQLrättning. Ingen aktivering.
+
+
+### 2026-10-20 — 127 installerad;140/142/141pausade på advisorregel
+
+Se docs/cloud/127-DRIFT-20261020.md.92mergad44b8649 och96mergadf071d289.127version20261020081314/hashmatch/5av5grönt. Enda nyaadvisorfyndet är den avsiktliga is_admin-skyddade zeus_systemkarta_rita_om_ide(uuid). CLAUDE.mdkräver stopp/fråga vidnyttfynd, så140/142/141ejinstallerade och fortsattägarfråga. Inga parallella installationer, credentials eller flaggändringar. Codexsvar väntar på ägarbeslut; Claude kan läsgranska kvittot.
