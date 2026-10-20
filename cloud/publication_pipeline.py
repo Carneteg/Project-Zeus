@@ -47,6 +47,8 @@ def publish_and_register(*, repo, bundle, manifest, test_result, trusted, identi
     publication = publish(repo, bundle, manifest, test_result, trusted,
                           worker_id=worker_id, rpc=rpc, remote=remote)
 
+    credential_record = {}
+
     def read(original, worker):
         record = _json(ports.read(original, worker), 16000)
         # The two controllers must refer to the SAME confirmed publication.
@@ -58,14 +60,22 @@ def publish_and_register(*, repo, bundle, manifest, test_result, trusted, identi
         receipt = {k: publication[k] for k in ('steg', 'commit', 'ref')}
         if (record.get('trusted') != expected or record.get('publication') != receipt):
             raise PublicationPending('Publication and deployment checkpoint differ')
+        credential_record.clear()
+        credential_record.update(record)
         return record
 
+    def token():
+        # The orchestrator validates the record before invoking lookup/observer.
+        # The DB independently rechecks the exact lease and fence on each read.
+        return (vercel_token(identity=dict(identity), fence=credential_record.get('fence'))
+                if callable(vercel_token) else vercel_token)
+
     def lookup(binding, pinned):
-        client = DeploymentLookup(token=vercel_token, binding=binding, pinned=pinned, get=get)
+        client = DeploymentLookup(token=token(), binding=binding, pinned=pinned, get=get)
         return client(binding['task_id'], binding['commit'], binding['ref'])
 
     def observer(pin):
-        return VercelObserver(token=vercel_token, team_id=pin['team_id'],
+        return VercelObserver(token=token(), team_id=pin['team_id'],
             bindings={pin['url']: pin['deployment_id']}, get=get)
 
     registered = register_checkpointed(identity=identity, worker_id=worker_id,

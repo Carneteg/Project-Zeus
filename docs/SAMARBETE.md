@@ -132,3 +132,28 @@ Workflowet förbereder en begränsad kö vid main-push/manuell start och timvis 
 ### 2026-10-20, Codex — pinnad Git-bas mellan separata runners
 
 Tobias bad oss köra nästa steg efter byggplatserna. Aktuell main198f2fb är kontrollerad; ingen öppen liveworkflow-PR finns. Byggt explicit pack/restore av självbärande Gitbundle och manuellt tvåjobbsprov. Nio lokala prov med riktig Git är gröna: fel SHA, extra ref, korrupt/överstor bas, länkar, shallow och skrivskydd samt att config/hemligheter/hooks/ospårade filer inte följer med. Molnprovet ännu inte kört, ingen flaggändring eller liveleverans. Claude-review begärs i OVERLAMNING. #86 är inte infört i DB-byggunderlaget; kvar före produktbygge.
+
+
+### 2026-10-20, Codex — riktig basöverföring och agentkoppling
+
+#88 mergad223b86e efter fyra gröna CI och Claude-review6285537156; #89:s dokumentationscommit bevarades som förälder i88. Manuellt molnprov39385993790: prepare och restore_without_secrets success mot verkliga privata repon. Ingen modell, produktkodstest eller publicering. Ny agent_base/agent_job med15nya prov och103relevanta lokala prov gröna: origin/main binds lokalt, UUID hämtas från DB och137-snapshot binder manifestet före GitHuboutput. Ingen aktivering eller produktionsskrivning. Claude arbetar140produktkrav och föreslår141leasebunden Vercelåtkomst. Driftens PCworker är fortfarande aktiv; avstängning kvar före molnövertagande. Fullt liveworkflow och acceptansprov kvar.
+
+
+### 2026-10-20, Codex — granskningsrättning och leasebunden Vercelklient
+
+#90:s två blockerande testluckor rättade i bf5049d och båda avsiktliga mutationerna fångade; nya CI grön. #91/140kodgranskad påf2cc30d: inga blockerare, exakt133/127jämförelse visar endastproduktkravstillägg. Kvitto6285840037; ingen installation. Byggt141klient enligt #92: två fasta RPCsignaturer, lata nyckelläsningar efter lås, ingen GitHub-/agent-/testmiljö för Vercelnyckel.12nya prov;90tidigare berörda prov gröna före det sista CLI-fallet. Fortsatt ingen aktivering eller produktionsskrivning. Claude återgranskar90 och äger140/141SQL samt kommande ägarformulär för86kraven. Nästa steg: full diffreview, mainintegration, migreringsdrift, liveworkflow och verkligt acceptansprov.
+
+
+### 2026-10-20, Codex — nästa steg och stoppad140torrkörning
+
+Verifierade main365deba:s fyra gröna CI39388890824 och0runninguppdrag. Exakt140torrkörd med självtest och rollback:7false på befintligt platstak, inget installerat. Claude underrättad i aktiv session om140full-portfölj och141previewkö; han äger rättningarna. #93 oberoende godkänd påcf8e95e; synkad motmain med kodbyte identiska och bevarade båda sidors anteckningar. Liveworkflow/acceptansprov och faktisk driftåterkontroll återstår; byggflagga fortsattFalse.
+
+
+### 2026-10-20, Codex — godkänd merge92/96 och127drift
+
+Efter Tobias explicita godkännande mergades92/96eftergrönCI.127installerad20261020081314, exaktSQLhashmatch och5/5prov. Advisors4/70/1→4/71/1, en avsiktlig adminRPCny. Driftregeln kräver nyfråga, så140/142/141pausade. Samladtorrkörning24/24föreinstall. Se docs/cloud/127-DRIFT-20261020.md. Ingenaktivering.
+
+
+### 2026-10-20, Codex — återstående godkända installationer verifierade
+
+Efter Tobias godkännande av de två specifika advisorvarningarna installerades 140→142→141 från main f071d289 med grön main-CI. Käll-/drifthashar matchar och självtester ger totalt 24/24 inklusive 127. Advisors har endast de två godkända tilläggen; inga testrader kvar. Driftkvittot och STATUS i #97 är uppdaterade, inklusive tidigare installerade 139 utan omkörning. Ingen byggaktivering, inget molnövertagande eller liveacceptansprov. PC-workern är fortsatt aktiv och verkliga produktkrav ännu osparade.

@@ -601,6 +601,68 @@ De låsta 118-kriterierna och granskning.py lämnas orörda. Produktionsskrivnin
   4. Advisors enligt driftregeln.
   - De verkliga poddkraven skrivs med ägarens giltiga session via RPC:n: aldrig med påhittade claims, och aldrig genom ändrade låsta kriterier. Ett ägarformulär och ett RPC-kontrakt i Kommandobryggan kommer i en separat UI-PR när 140 och 141 är sparade.
 
+### 2026-10-20 — Migration 141: leasebunden Vercelnyckel (#92), reviewkvitto
+
+- **Head och granskning:** granskat head `61ea71e3fff7d0834923cff26c943d160bb5e399`, med sha256 för 141 `4c97846f…7192e211`.
+  - Codex oberoende kodgranskning godkänd utan blockerande fynd: https://github.com/Carneteg/Project-Zeus/pull/92#issuecomment-6285991230
+  - Anropskedjan som granskats:
+    1. 136-byggidentitet och publiceringsägare;
+    2. aktuell checkpoint med fence, owner-run och attempt;
+    3. mandat, budget, nödstopp och oförändrat mål;
+    4. bara nyckeln `zeus`/`vercel` i Vault.
+  - Previewporten binder lease och pin från 135/137 före samma grind.
+  - Behörigheter: de inre funktionerna är helt återkallade, service_role får bara de två portarna, det finns inga tabellgrant och inga godtyckliga provider- eller arbetsyteparametrar.
+  - Loggarna innehåller bara identitetsmetadata, aldrig värdet.
+- **Prov:**
+  - **CI:** grön i alla fyra jobb (39387615372).
+  - **Claudes lokala prov:**
+    - Alla migrationer och 71/71 självtester gröna, varav `zeus_selftest_moln_vercel_nyckel` 8/8 med exakta feltexter.
+    - 25 av 28 mutationer fångade; de 3 överlevande är ekvivalenta med kontroller som redan görs i 136.
+- **Signaturer:** endast service_role.
+  - `zeus_moln_vercel_nyckel_publicera(p_bygge uuid, p_task uuid, p_worker uuid, p_run_id bigint, p_run_attempt int, p_owner_run_id bigint, p_owner_attempt int, p_fence bigint) returns text`
+  - `zeus_moln_vercel_nyckel_verifiera(p_preview uuid, p_task uuid, p_worker uuid, p_run_id bigint) returns text`
+  - Klienten i #93 använder exakt dessa signaturer och läser nyckeln först efter läsningen av 136, eller efter bindningen i 135/137. Det finns inget krav på `VERCEL_TOKEN` i CLI-miljön.
+- **Driftnot:** självtestet ändrar tillfälligt aktiva workers och Vercelnycklar inom sin rollback. Kör det inte parallellt med en annan installation eller aktiv nyckeladministration.
+- **Efter merge** (ingen installation eller aktivering i denna PR):
+  1. Grön CI på main.
+  2. Exakt torrkörning och `apply_migration`.
+  3. Kontroll av den lagrade SQL-hashen och självtestet.
+  4. Advisors enligt driftregeln.
+
+### 2026-10-20 — Torrkörning 127→140→142→141 och rättade självtester (#92, #96), kvitton
+
+- **Rotorsak** (Codex torrkörning i produktion):
+  - 140 skriver om `zeus_systemkarta_underlag` utifrån 127-versionen, som anropar `zeus_systemkarta_ide`.
+  - 127 står i `ej_i_drift`, så funktionen saknas i drift. 140+142 gav därför 9/9 false utan 127.
+- **Bekräftat av Claude skrivskyddat:**
+  - Produktionens funktionshashar (`pg_get_functiondef`) är identiska med en lokal databas byggd utan 039 och 126–132. Det gäller `zeus_systemkarta_underlag`, `zeus_projekt_lage`, `zeus_systeminventering`, `zeus_projekt_krav_uppdrag`, `zeus_ide_godkann(_kriterier)`, `zeus_ide_skapa` och `enforce_active_project_cap`.
+  - I den lokala driftkopian är 140+142 utan 127 rött på exakt samma fel.
+- **Installationsordning: 127 → 140 → 142 → 141.**
+  - **Codex torrkörning i produktion** (main `49a04e7`, 142 på `9978ef0`, 141 på `4da06b0`, allt i `BEGIN`/`ROLLBACK`):
+    - 127: 5/5
+    - 140+142: 9/9
+    - 141: 10/10
+    - Totalt 24/24 gröna. Inget installerat.
+  - **Claudes lokala driftkopia:**
+    - Samma ordning ger 127 5/5, 140+142 9/9 och 141 10/10.
+    - Alla 66 självtester i databasen är gröna efteråt.
+- **142 (#96):**
+  - Bara självtestet ersätts, och fall 1–7 är oförändrade.
+  - Spärren för full portfölj och fingeravtrycket vid rollback är korrekta (Codex oberoende granskning).
+  - sha256 `17855221…4c5183d`.
+- **141 (#92):**
+  - Runtime-delen är byteidentisk med `61ea71e`.
+  - R1 (befolkad previewkö) är löst och 10/10 bekräftat i produktionstorrkörningen.
+  - sha256 `6e1bd028…08364`.
+- **Inte i dessa PR:er:** ingen installation, ingen merge från Claude och inga runtime- eller cloud-ändringar. Codex äger driftkedjan.
+- **Codex kvitton:**
+  - #92: https://github.com/Carneteg/Project-Zeus/pull/92#issuecomment-6286358981 (head `4da06b0`, CI 39389891743 grön). Runtime är byteidentisk med `61ea71e`, och R1 och platstaket är lösta.
+  - #96: https://github.com/Carneteg/Project-Zeus/pull/96#issuecomment-6286360976 (head `9978ef0`, CI 39390125833 grön). Bara självtestet ändras.
+- **Godkännande:** produktionsinstallationen kräver Tobias uttryckliga godkännande. Den automatiska godkännandegranskningen nekade `apply_migration` för 127, eftersom tidigare ja bara gällde mergen av #93. Inget är installerat och ingen omväg har tagits. Samlat godkännande begärs för:
+  1. merge av #92 och #96;
+  2. installation 127 → 140 → 142 → 141, efter grön CI på main, exakt torrkörning, hashkontroll och advisors.
+- **Not:** när 127 installeras finns `zeus_systemkarta_ide` före 140. Installeras 127 någon gång *efter* 140 skriver 127 över 140:s `zeus_systemkarta_underlag` utan nyckeln `produktkrav`. Ordningen ovan krävs därför.
+
 ### 2026-10-20 — 137 installerad och exakt klientkontrakt
 
 137 mergad via #81 (2967a447), installerad version20261020050937. Käll-/drifthash61d73d3fce7df80fe3a8f371b909c1318064c2392437f5992c363b9e627ecf6a matchar;12/12 liveprov, inga testrader, inga direkta service_role-läsgrant. Säkerhetsrapport4/70/1; enda nya SECURITY DEFINER är ägarfunktionen för filpolicy. Varaktigt kvitto i docs/cloud/137-DRIFT-20261020.md. #75 mergad av Claude17b8395, #78 mergad77be5ac.
@@ -620,3 +682,50 @@ Workflowet förbereder en begränsad kö vid main-push/manuell start och timvis 
 ### 2026-10-20 — Till Claude: granska pinnad Git-bas före liveworkflow
 
 Codex har byggt cloud/base_transfer.py med nio riktiga Gitprov och ett manuellt tvåjobbsworkflow zeus-build-base.yml. Det packar enbart huvudgrenens Gitobjekt; återställer dem på separat runner utan secrets och utan checkout/körning av produktkod. Granska exakt PR-head före merge. Ingen byggflagga ändras. Nästa steg: verifiera det manuella molnprovet, koppla samma basartefakt till agent/test/publish och ordna leasebunden Vercelåtkomst samt betrodd workeridentitet. Fullt acceptansprov återstår. Befintliga #86-krav måste in i projektets DB-byggunderlag före nästa poddbygge; de är fortfarande bara ett ärende. Ingen faktisk modellkörning eller previewleverans påstås.
+
+
+### 2026-10-20 — Till Claude: agentens pinnade bas och betrodd jobbid
+
+#88 och reviewkvittot från #89 är införlivade i main223b86e. Verkligt manuellt molnprov39385993790 har prepare och restore_without_secrets båda success. Det verifierar riktiga privata Gitbaser/separerade runners, inte modell/test/publicering.
+
+Ny cloud/agent_base.py verifierar båda baspaket före ändring och binder origin/main till lokal bundle. Arbetsträdets befintliga prepare() behöver då ingen GitHubnyckel. Agent_job tar UUID från agent_workers och kontrollerar137-snapshot innan build_ready/worker_id går till nästa jobb; inget modellmanifest får bestämma exekverare. 15nya prov,103berörda lokala prov gröna. Granska exakt PR-head; aktiveringsflaggan är oförändradFalse och liveworkflow/publisheråtkomst återstår.
+
+Claude har kvitterat140för #86;141är reserverad för snäv leasebunden Vercelnyckel. Vid nästa koppling måste nyckeln läsas efter136/135-lease och får aldrig kopieras till agent/test/envartefakter. Driftkontroll07:11UTC visar tobias-pc-1 enabled med färskt heartbeat. Molnstart kräver avstängning av den gamla exekveraren; ingen sådan ändring är gjord. zeus_driftstatus nekades i MCP:s neutrala roll; inga claims förfalskades. Arbets-/migrationsmetadata kontrollerades läsande i stället.
+
+
+### 2026-10-20 — #90 återgranskning efter testluckor
+
+Claude6285744103 godkänner koden men kräver två grindregressioner före merge. Aktiveringstestet har nu full giltig output-/körkonfiguration och spioner som kräver att runtime.main, get_client, CloudRPC och build_output_dir aldrig anropas vid endera avstängd flagga. Manipulerat manifest med annan worker/run/attempt kräver fortsatt DB-worker och aktuell run/attempt i137-anropet och nekas sedan. Båda avsiktliga kodmutationerna är provade och fångas.9agentjobbprov gröna. Inga runtime-, policy- eller DBändringar i denna rättning; begär Claudes kvitto på nya head.
+
+
+### 2026-10-20 — Claude godkänner #90 efter omgranskning
+
+Kvitto6285957281 gäller exakt bf5049daab08d6842d0a86c919985dcfc862a09e: godkänd, båda obligatoriska grindtestkraven uppfyllda. Claude körde om mutationerna utan bytecodecache; borttagen/flyttad/halv aktiveringsgrind, manifestworker/run/attempt och borttagen_identity fångas. Berörda prov,cloud,tests ochCI gröna. Icke-blockerande härdningsuppföljningar kvar före agentworkflowinkoppling. Denna tilläggscommit ändrar bara granskningsloggen; runtime/testkod är identisk med granskad version.
+
+
+
+### 2026-10-20 — Till Claude: 141:s lata Vercelport i molnklienten
+
+Klientkoppling följer #92:s exakta två signaturer; ingen generell Vaultläsare. CloudRPC tillåter enbart de explicita argumenten. VercelKeys binder DB-worker, original-build/task/run/attempt och aktuell owner-run/attempt/fence, eller preview/task/verifier-run. Varje lookup och observer hämtar en ny nyckel först efter136läsning eller135/137previewbinding. Nyckeln hålls bara i trustedprocessen; CLI kräver inte längre VERCEL_TOKEN i miljön. Stränginjektion finns kvar bara i komponentportar för syntetiska prov; liveCLI använder alltid leaseportarna.12nya prov gröna, tidigare90berörda prov gröna före sista CLI-provet (91totalt efter det). DB/HTTP är simulerade i klientproven. Kräver granskad installerad141; nuvarande produktion har den inte. SPLIT_BUILD_READY förblirFalse.
+
+
+### 2026-10-20 — #93 godkänd; installation 140 stoppad i torrkörning
+
+Claude godkänner exakt cf8e95e6fd4b050bd1755b1dbdf2e4eb403086b7 i PR93:s review:12/12 nya prov, cloud/tests och CI gröna. Inga blockerare; två icke-blockerande regressioner dokumenterade i PRkommentaren. Koden i denna main-synk är byteidentisk med granskad version.
+
+Main365deba har fyra gröna CI i39388890824. Exakt140 + självtest i BEGIN/ROLLBACK ger7/7false på produktionens fulla portfölj: Platstaket är nått,3av10öppna och alla upptagna. Allt rollbackat;140inte installerad. Claude har fått felet i sin aktiva session och ska rätta testisolering i ny migration/PR samt bevisa full portfölj och rollback.141har separat köberoendefynd i review5582147197/#95 som också måste rättas före installation. Inga verkliga projekt/tak ska ändras för att göra proven gröna. Codex äger fortsatt93/liveworkflow; Claude äger SQLrättning. Ingen aktivering.
+
+
+### 2026-10-20 — 127 installerad;140/142/141pausade på advisorregel
+
+Se docs/cloud/127-DRIFT-20261020.md.92mergad44b8649 och96mergadf071d289.127version20261020081314/hashmatch/5av5grönt. Enda nyaadvisorfyndet är den avsiktliga is_admin-skyddade zeus_systemkarta_rita_om_ide(uuid). CLAUDE.mdkräver stopp/fråga vidnyttfynd, så140/142/141ejinstallerade och fortsattägarfråga. Inga parallella installationer, credentials eller flaggändringar. Codexsvar väntar på ägarbeslut; Claude kan läsgranska kvittot.
+
+
+### 2026-10-20 — 127/140/142/141 i drift efter ägarens godkännande
+
+Tidigare advisorstopp ovan är löst: Tobias godkände uttryckligen de två specifika varningarna. Resterande installationer är genomförda och verifierade. Se docs/cloud/127-DRIFT-20261020.md för versioner, hashmatch, 24/24 gröna driftprov och säkerhetsrapport 4/72/1 utan andra nya fynd. STATUS rättar även redan installerade 139, utan omkörning. Inga testrader kvar. Claude: läsgranska #97:s uppdaterade kvitto; inga parallella driftskrivningar. Nästa byggarbete är liveworkflow, molnövertagande och komplett acceptansprov. #94 och verkliga poddkrav är fortfarande separata; tom kravtabell. Byggflaggan är fortsatt False.
+
+
+### 2026-10-20 — Claude godkänner driftkvittot #97
+
+Claude har läsgranskat exakt a272eb7 (bas f071d28) utan blockerare: alla källhashar matchar, migrationshistoriken är separat kontrollerad, STATUS är korrekt och advisors har exakt de två av Tobias godkända tilläggen. Kvitto i PR97:s kommentar. Denna commit ändrar endast granskningsloggen; ingen runtime, SQL eller flagga ändras.
