@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 import types
 
 from cloud.agent_job import receipt, write_outputs, main
@@ -65,6 +65,15 @@ class AgentJobTests(unittest.TestCase):
         with self.assertRaises(PublicationRejected):
             self.receipt()
 
+    def test_manifest_worker_and_run_never_override_control_plane_identity(self):
+        self.manifest.update(worker_id='44444444-4444-4444-8444-444444444444',
+                             run_id=999, run_attempt=2)
+        self.package()
+        with self.assertRaises(PublicationRejected):
+            self.receipt()
+        self.assertEqual(self.calls, [('zeus_moln_publicering_snapshot', dict(
+            p_task=TASK, p_worker=WORKER, p_run_id=123, p_run_attempt=1))])
+
     def test_missing_ambiguous_or_forged_worker_rejected(self):
         self.package()
         for rows in ([], [{'id':WORKER}]*2, [{'id':'worker\nbuild_ready=true'}]):
@@ -82,13 +91,25 @@ class AgentJobTests(unittest.TestCase):
                 write_outputs(output, values)
 
     def test_activation_gate_before_worker_import_or_database(self):
-        runtime = types.SimpleNamespace(EXECUTION_APPROVED=True, SPLIT_BUILD_READY=False)
-        worker = types.SimpleNamespace()
         env = dict(GITHUB_REPOSITORY='Carneteg/Project-Zeus',
-            GITHUB_REF='refs/heads/main', GITHUB_RUN_ID='123', GITHUB_RUN_ATTEMPT='1')
-        with patch.dict('sys.modules', {'cloud_runtime':runtime, 'worker_v1_2':worker}), \
-             patch.dict('os.environ', env, clear=True), patch('builtins.print'):
-            self.assertEqual(main(), 1)
+            GITHUB_REF='refs/heads/main', GITHUB_RUN_ID='123', GITHUB_RUN_ATTEMPT='1',
+            GITHUB_OUTPUT=str(self.root / 'output'))
+        for execution, split in ((True, False), (False, True), (False, False)):
+            runtime = types.SimpleNamespace(EXECUTION_APPROVED=execution,
+                SPLIT_BUILD_READY=split, build_output_dir=Mock(return_value=self.root),
+                main=Mock(return_value=0), WORKER_NAME='zeus-cloud')
+            worker = types.SimpleNamespace(get_client=Mock())
+            worker.get_client.return_value.table.return_value.select.return_value.eq.return_value.execute.return_value.data = [{'id':WORKER}]
+            with self.subTest(execution=execution, split=split), \
+                 patch.dict('sys.modules', {'cloud_runtime':runtime, 'worker_v1_2':worker}), \
+                 patch.dict('os.environ', env, clear=True), patch('builtins.print'), \
+                 patch('cloud.rpc_http.CloudRPC') as transport:
+                self.assertEqual(main(), 1)
+                runtime.build_output_dir.assert_not_called()
+                runtime.main.assert_not_called()
+                worker.get_client.assert_not_called()
+                transport.assert_not_called()
+                self.assertFalse((self.root / 'output').exists())
 
 
 if __name__ == '__main__':
