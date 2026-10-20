@@ -40,9 +40,22 @@ def read_manifest(path):
     if data.get('typ') not in ('zeus', 'projekt'):
         raise sandlada.SandladaFel('manifestets typ är ogiltig')
     slug = data.get('projekt_slug')
-    if data['typ'] == 'projekt' and not SLUG.match(str(slug)):
-        raise sandlada.SandladaFel('manifestets projektmapp är ogiltig')
+    if data['typ'] == 'projekt':
+        if not SLUG.match(str(slug)):
+            raise sandlada.SandladaFel('manifestets projektmapp är ogiltig')
+        try:
+            sandlada.leverans.projekt_testkatalog(slug)
+        except ValueError:
+            raise sandlada.SandladaFel('manifestets projektmapp är ogiltig') from None
     return data
+
+
+def testkatalog(manifest):
+    """#104/#105: a project's tests are exactly zeus_tests/<slug>, derived from
+    the slug (the publish job binds the slug to the database); Zeus keeps tests/."""
+    if manifest['typ'] != 'projekt':
+        return None
+    return sandlada.leverans.projekt_testkatalog(manifest['projekt_slug'])
 
 
 def run(repo, artefakt, ut, mutanter=0, testtid=None, bild=None, image=sandlada.IMAGE):
@@ -50,23 +63,26 @@ def run(repo, artefakt, ut, mutanter=0, testtid=None, bild=None, image=sandlada.
     ut.mkdir(parents=True, exist_ok=True)
     commit = '0' * 40
     granskad = {}
+    katalog = None
     try:
         m = read_manifest(artefakt / 'bygge.json')
         commit = m['commit_sha']
+        katalog = testkatalog(m)
         with tempfile.TemporaryDirectory(prefix='zeus-sandlada-') as tmp:
             tree = Path(tmp) / 'w'
             diff = []
             sandlada.export_tree(repo, artefakt / 'bygge.bundle', m['bas_sha'], commit, tree, diff_out=diff)
-            result = sandlada.run_tests(tree, commit, image)
+            result = sandlada.run_tests(tree, commit, image, katalog=katalog)
             if result.get('ok') and mutanter > 0:
                 granskad['mutation'] = granskning.validate_mutation(
-                    granskning.run_mutations(tree, diff[0], commit, mutanter, testtid, image=image))
+                    granskning.run_mutations(tree, diff[0], commit, mutanter, testtid, image=image, katalog=katalog))
             if m['typ'] == 'projekt':
                 granskad['visuell'] = granskning.run_visual(tree, m['projekt_slug'], bild)
     except (sandlada.SandladaFel, sandlada.subprocess.CalledProcessError, OSError) as e:
         reason = str(e) if isinstance(e, sandlada.SandladaFel) else 'paketet, manifestet eller basen gick inte att läsa'
         result = {'schema': sandlada.SCHEMA, 'ok': False, 'commit': commit,
-                  'kommando': ' '.join(sandlada.TEST_COMMAND), 'antal': 0, 'misslyckade': 0, 'fel': reason[:300]}
+                  'kommando': ' '.join(sandlada.test_command(katalog)), 'antal': 0, 'misslyckade': 0,
+                  'fel': reason[:300], **({'katalog': katalog} if katalog else {})}
     sandlada.validate_result(result)
     (ut / 'test-resultat.json').write_text(json.dumps(result, ensure_ascii=False), encoding='utf-8')
     if granskad:

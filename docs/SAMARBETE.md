@@ -169,6 +169,11 @@ Efter Tobias godkännande av de två specifika advisorvarningarna installerades 
 Claude godkänner f3c75af utan runtimeblockerare (6287042554). Båda parter har359/359 cloud och17/17 fokuserade gröna. Lagt en test-only slutkomplettering för exakta reconciliationvillkor,75-hantering, build_ready/main, checkoutcredentialflaggor och github.token-förbud. Fem ytterligare workflowmutationer fångas och17/17 är fortsatt gröna; ny CI krävs. Runtime/workflow oförändrade från review. Riktig ägarsession visarPC påmain570e148 och migrationerOK,0pågående/0verifierad leverans.94:s sena save-svar efter logout är reproducerat och lämnat tillClaude. Ingen byggflagga, köning eller driftaktivering ändrad.
 
 
+### 2026-10-20 — Codex kopplar projektbundna tester till publiceraren
+
+Zeus är koordinatorn; detta är kärnans generella test/publiceringskontrakt, ingen Lokalnyheter-implementation. Staplat på #107 head6ed05c0. Publishern binder katalog och exakt testkommando till DB-slug, tillåter bara flata zeus_tests/<slug>/test_*.py och skannar hela egna testträdet för credentials, storlek och filmoder utan exekvering. Syntetiskt pipelineprov kräver åter full publicering och en enda push efter förlorad ACK. Lokala prov körs; full CI/Docker och Claude-review krävs före merge. Ingen SQL, aktivering, PC-avstängning eller liveleverans. Claude ska granska publisherkopplingen och #103; ändra inte dessa fem cloud-filer parallellt.
+
+
 ### 2026-10-20, Codex — obemannad regression och härdning före agentstart
 
 Kontrollerade main4fa2d149, öppna PR och fyra gröna obligatoriska CI. Befintliga nio agentbasprov gröna men nya syntetiska prov reproducerade worktree-/URLomskrivnings-/extra-remote-gap. Minsta rättning ger 27/27 fokuserade lokala Gitprov (18 agentbas, nio nya metoder); separat Codex-läsgranskare faktiskt startad, Claude-review och full PR-CI återstår. Beständig kö/handoff i GIT-KONFIG-GRIND-20261020.md. Ingen aktivering, produktionsSQL, provisionering, UI eller workflowändring; #101 lämnas till interaktiv ägare. Inga Zeus-modellanrop; utvecklingsplattformskostnad okänd. Tjänsten registrerade senaste pass08:41:27Z; detta är konkret senare kodleverans, inte löfte om oavbruten drift.

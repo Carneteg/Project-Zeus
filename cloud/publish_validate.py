@@ -148,14 +148,20 @@ def _identity(trusted, manifest):
         _reject('Invalid trusted slug')
 
 
-def _test_result(value, commit):
+def _test_result(value, commit, trusted):
     data = _json(value, 32_000)
     allowed = {'schema', 'ok', 'commit', 'kommando', 'antal', 'misslyckade', 'hoppade',
-               'forvantade_fel', 'sekunder', 'fel', 'fel_tester', 'hoppade_tester', 'utdrag'}
+               'forvantade_fel', 'sekunder', 'fel', 'fel_tester', 'hoppade_tester', 'utdrag', 'katalog'}
     if not {'schema', 'ok', 'commit', 'kommando', 'antal', 'misslyckade'} <= data.keys() or data.keys() - allowed:
         _reject('Invalid test fields')
     if type(data['schema']) is not int or data['schema'] != 1 or data['ok'] is not True or data['commit'] != commit:
         _reject('Test not green for expected commit')
+    if trusted['typ'] == 'projekt':
+        directory = 'zeus_tests/' + trusted['projekt_slug']
+        if data.get('katalog') != directory or data['kommando'] != 'python -m unittest discover -v -s ' + directory:
+            _reject('Test directory or command differs from database project')
+    elif 'katalog' in data or data['kommando'] != 'python -m unittest discover -v -s tests':
+        _reject('Invalid Zeus test directory or command')
     for key in ('antal', 'misslyckade', 'hoppade', 'forvantade_fel'):
         n = data.get(key, 0)
         if type(n) is not int or not 0 <= n <= 100_000:
@@ -172,6 +178,16 @@ def _test_result(value, commit):
         _reject('Invalid test duration')
 
 
+def _product_path(path, slug):
+    if path.startswith(slug + '/'):
+        return Path(path).suffix.lower() in EXTENSIONS
+    prefix = 'zeus_tests/' + slug + '/'
+    if not path.startswith(prefix):
+        return False
+    name = path[len(prefix):]
+    return '/' not in name and name.startswith('test_') and name.endswith('.py')
+
+
 def validate_publication(repo, bundle, manifest, test_result, trusted):
     """Return a validation receipt, never permission to push.
 
@@ -181,7 +197,7 @@ def validate_publication(repo, bundle, manifest, test_result, trusted):
     """
     manifest = _json(manifest, 4096)
     _identity(trusted, manifest)
-    _test_result(test_result, trusted['commit_sha'])
+    _test_result(test_result, trusted['commit_sha'], trusted)
     bundle = Path(bundle)
     if bundle.is_symlink() or not bundle.is_file() or bundle.stat().st_size > MAX_BUNDLE:
         _reject('Invalid bundle file or size')
@@ -218,11 +234,11 @@ def validate_publication(repo, bundle, manifest, test_result, trusted):
             _reject('Empty publication')
         for path in changed:
             if trusted['typ'] == 'projekt':
-                if not path.startswith(trusted['projekt_slug'] + '/') or Path(path).suffix.lower() not in EXTENSIONS:
+                if not _product_path(path, trusted['projekt_slug']):
                     _reject('Change outside allowed product files')
             elif path not in trusted.get('allowed_paths', ()) or path in PROTECTED or path.startswith(('cloud/', 'supabase/', 'tests/')):
                 _reject('Zeus change outside explicitly reviewed policy')
-        scope = [trusted['projekt_slug'] + '/'] if trusted['typ'] == 'projekt' else changed
+        scope = [trusted['projekt_slug'] + '/', 'zeus_tests/' + trusted['projekt_slug'] + '/'] if trusted['typ'] == 'projekt' else changed
         entries = _git(db, 'ls-tree', '-r', '-l', '-z', trusted['commit_sha'], '--', *scope, limit=metadata_limit).split(b'\0')
         tree = {}
         total = 0
@@ -237,9 +253,9 @@ def validate_publication(repo, bundle, manifest, test_result, trusted):
             if len(tree) >= MAX_FILES or size > MAX_FILE or total > MAX_TREE:
                 _reject('Tree size limit exceeded')
             tree[path] = (oid.decode(), size)
-        scan = [p for p in tree if p.startswith(trusted['projekt_slug'] + '/')] if trusted['typ'] == 'projekt' else [p for p in changed if p in tree]
+        scan = list(tree) if trusted['typ'] == 'projekt' else [p for p in changed if p in tree]
         for path in scan:
-            if trusted['typ'] == 'projekt' and Path(path).suffix.lower() not in EXTENSIONS:
+            if trusted['typ'] == 'projekt' and not _product_path(path, trusted['projekt_slug']):
                 _reject('Unsupported product file')
             if contains_credential(_git(db, 'cat-file', 'blob', tree[path][0], limit=MAX_FILE)):
                 _reject('Credential pattern detected')
