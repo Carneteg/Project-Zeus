@@ -306,3 +306,10 @@ Zeus är koordinatorn; detta är kärnans generella test/publiceringskontrakt, i
 
 
 - 2026-10-20, Codex: Kör molnstarten med verkliga entrypoints utan leverantörsnycklar. worker.get_client är PC-startkod med obligatorisk ANTHROPIC_API_KEY och får inte användas för molnets databasanslutning, agentkvitto eller reconcile. En ren kontrollplansklient ska bevara projekt/main/.env/nyckelgrindarna; modellen använder alltjämt växeln och Vault. Importprov och attrappad run_once upptäckte inte startfelet i39434824468.
+
+
+- 2026-10-21, Codex: En workflowgrind räcker inte som skydd för credentialbärande direktentrypoints. Varje live-CLI ska själv kräva både ägargodkännandet `EXECUTION_APPROVED` och den tekniska beredskapen `SPLIT_BUILD_READY` innan worker/service-role eller leverantörsportar läses.
+
+- 2026-10-21, Codex: Negativa aktiveringsprov ska täcka varje blockerande flaggpar gånger varje liveoperation, använda giltig övrig konfiguration och spionera på både inställningsläsningar och transporter. Komplettera med ett positivt båda-sanna-prov så en alltid-stängd implementation inte passerar.
+
+- 2026-10-21, Codex: GitHub Actions-rerun använder den ursprungliga körningens `GITHUB_SHA` och `GITHUB_REF`. En senare kodrättning på main återkallar därför inte äldre workflowdefinitioner; hållbar återkallelse/freshness måste ligga i betrodd kontrollplan eller plattform och provas separat.

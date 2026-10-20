@@ -958,3 +958,12 @@ Rättning: cloud_runtime.control_client validerar samma fasta projekt/main, för
 ### 2026-10-20 — Claude godkänner #117, molnstart utan PC-modellnyckel
 
 Oberoende kvitto6292849962 godkänner exakt d739d0ddef4482148e5d6ff0c4ae3489d10ab331 mot main a7ea430 utan blockerare. Claude verifierade392cloud, tests med1hoppat, preflight och10/10CI. Fem mutationer fångar borttagen config/.envgrind och återinförd PC-get_client i alla tre entrypoints. Codex verifierade80/80fokuserade och tre PC-klientmutationer; aktuell CI392cloud/515tests grön. Den äldre lokala fullkörningens enda fel var RecoveryIdentity-attrappen före d739d0d; rättad och omkörd. Denna slutcommit ändrar enbart överlämningen; runtime/test/workflow är identiska med granskad d739d0d. Ny slut-CI före merge. Tobias har godkänt merge och omprov; PCavstängning/autostart kvitterad. Kvot1/dygn och250kr bevaras. Ingen produktleverans påstås.
+
+
+### 2026-10-21 — dubbel ägar-/beredskapsgrind i live-CLI
+
+Codex utgick från exakt main `502dfbe425195edda14f3b23b263f4a46394dab2`. Direktanrop av `cloud.live_pipeline` kunde före rättningen nå credentialtransporter för `publish`, `recover` och `verify` när `EXECUTION_APPROVED=False` men `SPLIT_BUILD_READY=True`; ordinarie workflowväg var redan dubbelgrindad. Rättningen kräver nu båda flaggorna i CLI-entrypointen före worker-/service-role-läsning, klientkonstruktion och operation. Inga flaggvärden ändras.
+
+En verifierat anropad Codex-kodare ägde endast `cloud/live_pipeline.py`, `cloud/test_trusted_ports.py` och en positiv attrapp i `cloud/test_vercel_keys.py`. Fokuserat 59/59 och bred lokalsvit 395/395 var gröna; den breda kopian innehöll main:s 392 cloudprov plus PR #127:s tre redan separata processprov. Oberoende Codex-granskare fann inga blockerare, körde 34/34 samt mutationer som fångar borttagning av vardera spärren och en alltid-stängd grind. Rotkontroll på ren mainkopia gav 43/43 gröna.
+
+Separat blockerare: en rerun behåller den ursprungliga workflow-SHA:n, så gammal godkänd kod kan inte återkallas enbart av ny mainkod. Ingen äldre körning har rerunnats. Nästa steg är aktuell PR-CI och oberoende Claude-review på exakt head; därefter Tobias mergebeslut. Freshness/revokering kräver fryst kontrollplanskontrakt innan Codex ändrar workflow och Claude ändrar databas/plattform. Ingen SQL, workflow, driftflagga, livekörning eller produktleverans gjordes.

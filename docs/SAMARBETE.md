@@ -213,3 +213,12 @@ Molnstart hålls tills den lokala uninstall-autostart.bat och stängning av work
 Tobias kvitterade uninstall-autostart.bat och stängt workerfönster. PC-raden verifierad enabled=false; senaste puls13:53UTC och tom pending/claimed/running-kö. #103 finns i main a7ea430. Manuell zeus-build-live körning39434824468/1 startad från exakt main: gate, prepare, hashinstallation och lokal basbindning gröna. Agent och reconcile stannar före registrering med Missing ANTHROPIC_API_KEY från worker.get_client; inga modellanrop eller leverans. Ingen kopiering av leverantörsnycklar till GitHub.
 
 Rättning: cloud_runtime.control_client validerar samma fasta projekt/main, förbjudna nycklar och frånvaro av.env, och skapar en ren Supabaseklient. Runtime, agentkvitto och reconcile använder den i stället för PC-startens get_client. Workerfilen och direktmodellvägens spärr är oförändrade. Sex nya startupregressioner plus befintliga runtime/agentprov:72gröna. Full cloud/CI och oberoende Claude-review återstår. Ingen ny livekörning före merge och verifiering. Dagens projektbyggkvot är verifierat1/1 för båda projekten; höjs inte och inget nytt produktuppdrag köas. Befintliga250kr bevaras. Zeus koordinatorrättning; ingen Lokalnyheter-produktkod ändrad.
+
+
+### 2026-10-21 — live-CLI:s dubbla aktiveringsspärr
+
+Codex orkestrerade en separat CLI-grinduppgift från main `502dfbe425195edda14f3b23b263f4a46394dab2`. En verifierat anropad kodare kvitterade och ägde tre avgränsade cloudfiler; inga workflow-, SQL-, provisioning-, RPC-, UI- eller dokumentfiler låg i skrivuppdraget. Förtestet visade att alla tre operationer nådde credentialporten med `EXECUTION_APPROVED=False` och `SPLIT_BUILD_READY=True`.
+
+Kodaren levererade den minsta dubbla kontrollen samt flaggparstester: 59/59 fokuserat, 395/395 bred lokal svit och avsedda mutationsfel för borttagen EXEC- respektive SPLIT-spärr. En annan faktiskt anropad Codex-granskare kontrollerade oförändrade mainbasblobbar, fann inga blockerare, körde 34/34 och tre mutationstyper utan filskrivning. Rotagentens rena mainkopia gav 43/43 gröna.
+
+Claude har ännu inte lämnat en aktuell review på denna diff; en GitHub-kommentar ska därför bara vara reviewbegäran, aldrig arbetskvitto. Separat freshnessuppgift för gamla workflow-reruns är markerad blockerad på kontrollplanskontrakt och har ingen skrivande ägare. Ingen parallell pipeline eller livekörning startades.
