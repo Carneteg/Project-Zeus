@@ -629,6 +629,34 @@ De låsta 118-kriterierna och granskning.py lämnas orörda. Produktionsskrivnin
   3. Kontroll av den lagrade SQL-hashen och självtestet.
   4. Advisors enligt driftregeln.
 
+### 2026-10-20 — Torrkörning 127→140→142→141 och rättade självtester (#92, #96), kvitton
+
+- **Rotorsak** (Codex torrkörning i produktion):
+  - 140 skriver om `zeus_systemkarta_underlag` utifrån 127-versionen, som anropar `zeus_systemkarta_ide`.
+  - 127 står i `ej_i_drift`, så funktionen saknas i drift. 140+142 gav därför 9/9 false utan 127.
+- **Bekräftat av Claude skrivskyddat:**
+  - Produktionens funktionshashar (`pg_get_functiondef`) är identiska med en lokal databas byggd utan 039 och 126–132. Det gäller `zeus_systemkarta_underlag`, `zeus_projekt_lage`, `zeus_systeminventering`, `zeus_projekt_krav_uppdrag`, `zeus_ide_godkann(_kriterier)`, `zeus_ide_skapa` och `enforce_active_project_cap`.
+  - I den lokala driftkopian är 140+142 utan 127 rött på exakt samma fel.
+- **Installationsordning: 127 → 140 → 142 → 141.**
+  - **Codex torrkörning i produktion** (main `49a04e7`, 142 på `9978ef0`, 141 på `4da06b0`, allt i `BEGIN`/`ROLLBACK`):
+    - 127: 5/5
+    - 140+142: 9/9
+    - 141: 10/10
+    - Totalt 24/24 gröna. Inget installerat.
+  - **Claudes lokala driftkopia:**
+    - Samma ordning ger 127 5/5, 140+142 9/9 och 141 10/10.
+    - Alla 66 självtester i databasen är gröna efteråt.
+- **142 (#96):**
+  - Bara självtestet ersätts, och fall 1–7 är oförändrade.
+  - Spärren för full portfölj och fingeravtrycket vid rollback är korrekta (Codex oberoende granskning).
+  - sha256 `17855221…4c5183d`.
+- **141 (#92):**
+  - Runtime-delen är byteidentisk med `61ea71e`.
+  - R1 (befolkad previewkö) är löst och 10/10 bekräftat i produktionstorrkörningen.
+  - sha256 `6e1bd028…08364`.
+- **Inte i dessa PR:er:** ingen installation, ingen merge från Claude och inga runtime- eller cloud-ändringar. Codex äger driftkedjan.
+- **Not:** när 127 installeras finns `zeus_systemkarta_ide` före 140. Installeras 127 någon gång *efter* 140 skriver 127 över 140:s `zeus_systemkarta_underlag` utan nyckeln `produktkrav`. Ordningen ovan krävs därför.
+
 ### 2026-10-20 — 137 installerad och exakt klientkontrakt
 
 137 mergad via #81 (2967a447), installerad version20261020050937. Käll-/drifthash61d73d3fce7df80fe3a8f371b909c1318064c2392437f5992c363b9e627ecf6a matchar;12/12 liveprov, inga testrader, inga direkta service_role-läsgrant. Säkerhetsrapport4/70/1; enda nya SECURITY DEFINER är ägarfunktionen för filpolicy. Varaktigt kvitto i docs/cloud/137-DRIFT-20261020.md. #75 mergad av Claude17b8395, #78 mergad77be5ac.
