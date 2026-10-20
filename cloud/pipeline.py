@@ -37,8 +37,10 @@ def _port(call, *args):
         return call(*args)
     except DatabaseDenied:
         raise PublicationRejected('Control-plane access denied') from None
-    except (PublicationRejected, PublicationPending):
-        raise
+    except PublicationRejected:
+        raise PublicationRejected('Control-plane request rejected') from None
+    except PublicationPending:
+        raise PublicationPending('Control-plane response unavailable') from None
     except Exception:
         raise PublicationPending('Control-plane response unavailable') from None
 

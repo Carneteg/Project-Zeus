@@ -123,6 +123,14 @@ class PipelineTests(unittest.TestCase):
             self.run_stage(load_snapshot=fail)
         self.assertNotIn('synthetic-private-value', str(caught.exception))
 
+    def test_port_domain_errors_cannot_echo_private_values(self):
+        for error_type in (PublicationRejected, PublicationPending):
+            def fail(*args):
+                raise error_type('synthetic-private-value')
+            with self.assertRaises(error_type) as caught:
+                self.run_stage(load_snapshot=fail)
+            self.assertNotIn('synthetic-private-value', str(caught.exception))
+
     def test_symlink_or_oversized_json_never_reads_outside_artifact(self):
         path = self.artifact / 'bygge.json'
         path.unlink()
