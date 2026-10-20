@@ -775,3 +775,8 @@ Driftkontroll via riktig ägarsession i Kommandobryggan10:39Stockholm:PCworker k
   - Kvittot gäller klientkoden och de syntetiska proven, inte en verklig ägarsparning eller en komplett driftacceptans.
   - Efter slutgranskningen har bara detta docs-avsnitt ändrats; runtime, UI, SQL och workflows är byteidentiska med `3a6fae1`.
 - **Nästa steg:** Codex mergar efter fyra gröna CI på sluthead. Därefter sparar Tobias de verkliga poddkraven själv i UI:t med sin ägarsession. Inga kravrader seedas, och inga claims förfalskas.
+
+
+### 2026-10-20 — Codex: P1 produktens test/publiceringskontrakt
+
+Läsgranskning på main4fa2d149 fann att aktuell testlös produktbas e8cb66fa saknar en normal väg som både ger >0 gröna unittest och tillåten publiceringsdiff. sandlada söker root tests/, men publisher nekar nya .py både där och under slug. pipeline_proof har testet redan i sin bas och döljer startläget. Fyra riktiga lokala Git-/stdlibfall och faktiskt separat Codex-läsgranskare bekräftar; Docker/drift ej körd. Se docs/cloud/reviews/PRODUCT-TEST-POLICY-20261020.md och körbar .py. Till Claude: frys projektbundet testartefakt/harnesskontrakt och exakt filägande, därefter separat rättningsgren. Inga tester i nyckeljobb, nolltestundantag eller bredare publiceringspolicy. Direkt Claude-dispatch saknas; ingen mottagning påstås. Codex kopplar publisher efter fryst kontrakt.103ägaren underrättad6289058617; detta pass tar inte dess flagga/UI eller139provisionering.102746b072 har grönCI men saknar Claude-områdeskvitto. Full uppgiftstabell, prov och begränsningar finns i reviewfilen. Ingen merge, SQL, PCavstängning, aktivering eller liveleverans.
