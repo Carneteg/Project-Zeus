@@ -92,3 +92,21 @@ Ingen produktionsinstallation, ny SQL, aktivering, ny budget eller betalt modell
 
 
 Claudes slutliga lokalinventering: https://github.com/Carneteg/Project-Zeus/pull/64#issuecomment-6276020749 . Endast den blockerade regeltexten återstår i en ofullbordad lokal merge och lämnas orörd; budgeträttningen är semantiskt täckt av main134. Övriga arbetskopior är rena och innehåller enligt inventeringen ingen unik opushad kod. Detta ändrar inte statusen LOCAL / BLOCKED för de59 återställningsfilerna ovan.
+
+
+
+## Gällande kö — 2026-10-20 06:39 Stockholm
+
+Denna daterade tabell ersätter alla äldre nuläges-/blockeringspåståenden ovan. Bas vid kontroll: main `ca2c629e15d9535e44d321b26fa4e1272cf2de1f` (#73 mergad av separat Codex Work). Kontrollera alltid på nytt före mutation.
+
+| Prio / uppgift | En skrivande ägare | Tillåtna filer | Bas / head | Beroenden | Acceptans / status | Nästa handling |
+|---|---|---|---|---|---|---|
+| P0 / synk och integration74/77 | Codex Work, uttryckligen överlämnat6283507675 | Befintliga74/77-filer samt nödvändiga dokumentkonflikter |74status6f9408a;77a823643;mainca2c629 |73 och76 mergade; Claude-review74/77 faktisk och godkänd | Äldre codeheads4/4CI gröna;74status behöver ny exakt head-CI.136 kvar ej_i_drift | Synka mot main, omgranska faktisk diff och nya CI. Detta automationpass skriver inte mer där |
+| P1 / publiceringssammansättning | Detta Codexpass, sedan namngiven övertagare | ENDAST nya publication_pipeline.py, test_publication_pipeline.py och komponentdocs; gemensamma docs append-only i separat PR | Bygger på77a823643 |74/77-kontrakten |14 nya lokala fall gröna. Separat Codexreview faktiskt startad; Claude-områdesreview och PR-CI kvarstår | Spara PR, verifiera CI på sista head, inhämta korsreview. Ingen aktivering |
+| P1 / betrodd identitet och artefaktproveniens | Codex Work workflow; Claude granskar DB-kontrakt | Ny avgränsad loader/workflow; inga parallella ändringar i pipelinefilerna | Ny bas efter integration |134/135 i drift;136 ännu ejinstallerad | Original-build/run/attempt och aktuell ägare måste bindas till kontrollplanet och rätt producerande jobb; aldrig lita på JSON från bygget | Frys smalt identitetskontrakt och autentiserad jobbkedja före credential-bearing start |
+| P1 / integrationsbehov och UI | Claude | Projektbundna behov/RPC samt sites-admin, separata filer från Codex |75 ligger hos Claude; nuvarande mainkontrakt | Acceptansprovet | Tom säkrad platshållare, write-only nyckelväg och verklig konto/scopeverifiering; inte bevisat komplett | Begär faktisk startkvittens; GitHubkommentar ensam är inte aktivitet. Rör inte75 från detta pass |
+| P2 / verkligt helhetsprov | Codex samordnar, Claude korsgranskar | Godkänt testprojekt, bevisdokument och befintliga molnsteg | Välj exakt main-SHA efter integration | Alla ovan, giltigt mandat/budget och tillämpliga driftbeslut | Alla låsta krav, avbrott/återstart, nekad gammal skrivägare, saknad/fel/rätt integration och verifierad leverans/kostnad | Förbered exakt körning; påstå inte färdigt från registrerad preview |
+
+**Lösta historiska blockerare:** #76 mergad efter uttryckligt tillstånd; privat kodsamordning till Claude uttryckligen tillåten och faktisk review74/77 finns.59-filersarkivet sparat9d2a1a3 på privat recoverygren, aldrig merge.134/135 redan installerade och ska inte köras igen. Äldre avslag är historik för just dessa lösta åtgärder, ingen generell rättighetsändring.136 saknar separat produktionsgodkännande. Inget affärsprojekt startas/pausas.
+
+**Körningsbevis:** detta pass har faktiskt läst/skrivit GitHub och kört kodprov utan Tobias dator eller browser. Automationstjänsten anger enabledtrue men senast registrerade pass fortfarande2026-10-19T18:48:40UTC och ingen next_run_time. Därför utlovas ingen obruten körning eller30minloop. Ett avslutat delsteg är inte acceptansmålet; utvecklingsschemat lämnas aktivt.

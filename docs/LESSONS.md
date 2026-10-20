@@ -254,3 +254,6 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 - 2026-10-20, Codex: Efter CAS av deploymentpin ska den auktoritativa vinnaren alltid återläsas, också vid lyckat svar. Vid förlorad kvittens gör en enda läsning, aldrig blind omskrivning. Validera samma ursprungliga build/task/run/attempt och fencingversion före observation; pinna om inte efter processomstart. Porttester med simulerad DB är inte verifierad beständig backend.
 
 - 2026-10-20, Codex: Ett stabilt worker-id är inte en processidentitet. Bind deploymentleasen även till aktuell workflow-run/attempt, skild från originalbyggets identitet; öka fence vid utgång/övertagande och neka äldre workflowidentiteter att återta låset. Testa den gamla körningen efter att även efterträdarens lease gått ut, och bevisa samtidigt att en giltig ny fence fortfarande fungerar.
+
+
+- 2026-10-20, Codex: När publicering och checkpointregistrering kopplas ihop ska båda kontrollplanens poster bindas till samma original-build/task/run/attempt och samma commit/ref innan deploymentmetadata hämtas. Registrering är inte verifierad leverans. Förlorad push- eller DB-kvittens ska bevisas över hela sammansättningen med riktig lokal Git och separerade, syntetiska transportnycklar.
