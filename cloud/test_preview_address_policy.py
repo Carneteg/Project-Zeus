@@ -10,8 +10,12 @@ from cloud.publish_flow import PublicationPending
 NAT64_DENIED = ('64:ff9b::127.0.0.1', '64:ff9b::169.254.169.254',
                  '64:ff9b::10.0.0.1', '64:ff9b::8.8.8.8',
                  '64:ff9b:1::7f00:1', '64:ff9b:1::a9fe:a9fe')
+IPV4_COMPATIBLE_DENIED = ('::127.0.0.1', '::169.254.169.254',
+                           '::10.0.0.1', '::8.8.8.8')
+TRANSLATION_DENIED = NAT64_DENIED + IPV4_COMPATIBLE_DENIED
 DENIED = ('224.0.0.1', '239.255.255.250', 'ff02::1', 'ff0e::1',
-          '2606:4700:4700::1111%lo', '2606:4700:4700::1111%1') + NAT64_DENIED
+          '2606:4700:4700::1111%lo',
+          '2606:4700:4700::1111%1') + TRANSLATION_DENIED
 
 
 class PreviewAddressPolicyTests(unittest.TestCase):
@@ -23,8 +27,8 @@ class PreviewAddressPolicyTests(unittest.TestCase):
                 with self.assertRaises(PublicationPending):
                     public_addresses('demo-immutable.vercel.app')
 
-    def test_nat64_translation_prefixes_are_denied(self):
-        for address in NAT64_DENIED:
+    def test_ipv6_translation_prefixes_are_denied(self):
+        for address in TRANSLATION_DENIED:
             with self.subTest(address=address):
                 self.assertFalse(_global_unicast(address))
 
@@ -63,4 +67,3 @@ class PreviewAddressPolicyTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
-
