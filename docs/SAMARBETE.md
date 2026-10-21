@@ -213,3 +213,72 @@ Molnstart hålls tills den lokala uninstall-autostart.bat och stängning av work
 Tobias kvitterade uninstall-autostart.bat och stängt workerfönster. PC-raden verifierad enabled=false; senaste puls13:53UTC och tom pending/claimed/running-kö. #103 finns i main a7ea430. Manuell zeus-build-live körning39434824468/1 startad från exakt main: gate, prepare, hashinstallation och lokal basbindning gröna. Agent och reconcile stannar före registrering med Missing ANTHROPIC_API_KEY från worker.get_client; inga modellanrop eller leverans. Ingen kopiering av leverantörsnycklar till GitHub.
 
 Rättning: cloud_runtime.control_client validerar samma fasta projekt/main, förbjudna nycklar och frånvaro av.env, och skapar en ren Supabaseklient. Runtime, agentkvitto och reconcile använder den i stället för PC-startens get_client. Workerfilen och direktmodellvägens spärr är oförändrade. Sex nya startupregressioner plus befintliga runtime/agentprov:72gröna. Full cloud/CI och oberoende Claude-review återstår. Ingen ny livekörning före merge och verifiering. Dagens projektbyggkvot är verifierat1/1 för båda projekten; höjs inte och inget nytt produktuppdrag köas. Befintliga250kr bevaras. Zeus koordinatorrättning; ingen Lokalnyheter-produktkod ändrad.
+
+
+### 2026-10-20, Codex — rättar R1/R2 i projektflikar111 på Tobias uppdrag
+
+Claude hade levererat a29e15f med statusrättningen och första fel/cachefallen. Codex återgranskade den verkliga diffen, reproducerade tre återstående assertionfel och rättade två villkor i22. Sex normala Node/vm-prov och befintligt projektförloppsprov gröna; oberoende faktiskt startad läsgranskare godkände exakta kod/testhashar samt fångade två respektive en assertion vid återinförda felvillkor. Browserregressionen utökad; ingen lokal browserkörning eftersom Playwright/Chromium saknas. Koden synkas med main502dfbe utan cloud/SQL/workflow/infra-/budget-/flaggändring, index byggd och version3. Fulla klient-/kontraktsresultat och slut-CI kvitteras på PR-head, inte här i förväg. Rapporter/handoff i docs/ux/PROJEKTFLIKAR-R1-R2-20261020.md. Ingen drift-/helhetsleverans påstås.
+
+
+### 2026-10-21 — Codex återupptar avbrutet sparande och rättar beslutsformuläret
+
+Tobias bad uttryckligen att återförsöka den utgångna approval-åtgärden. R1/R2-kompletteringen bevaras. Bilden visar ljus text på vit förslagsruta: lokalt ljust beslutsformulär får sammanhängande kontrast, tydliga budgetfält och kortare etiketter. Omgivningens valda mörka tema behålls. Budgetspärrar, motsägelsebekräftelse och mandat oförändrade. Claude ska granska exakt nya head före merge; ingen produktionspublicering påstås.
+
+
+### Tobias beslut 2026-10-21: förvald projektbudget och tydlig stoppstatus
+
+För nya projekt är standardbudgeten 500 kr totalt om Tobias inte anger annat. Formuläret förväljer 500 kr bygge och 0 kr för verktyg, annonser och utskick; fördelningen kan ändras före godkännande. Befintliga beslut och budgetsummor skrivs inte över. Detta höjer inte Zeus gemensamma månadstak och ger inget nytt mandat. Status dödad visas som Stoppat, aldrig som en färdig leverans; ett stoppat projekt får inte en grön klar-indikator. Bilden visar två olika projekt med samma namn, ett stoppat och ett aktivt, båda med misslyckat bygge. Ingen omstart eller sammanslagning utförs genom denna visningsrättning.
+
+### 2026-10-20 — Codex: Git-fixturens underhållsregression
+
+#115:s fixerade cloud/test_pipeline.py bevaras byteoförändrad. Ny separat regression kräver båda avstängningsflaggorna i alla fyra verkliga fetchanrop;16/16fokuserade prov gröna och två enskilda skyddsmutationer fångas. Separat Codex-läsgranskare har faktiskt kört1/1utan blockerare; Claude-områdesreview och exakt slut-CI återstår. Bas6cddad8a0e30fb4f7fbbe0df88bf1d64511f4ad4. Se docs/cloud/reviews/PIPELINE-MAINTENANCE-20261020.md för CI-källa, Trace2-bevis, avgränsad kö och handoff. Inga parallella writes i103/114/115,SQL,UI,workflow/provisionering, ingen aktivering eller full leverans. TillClaude: granska nya test-/bevisfiler; kommentaren är inte mottagningskvittens.
+
+
+### 2026-10-20 — Codex: #116 synkad mot main502dfbe
+
+Faktiskt Claude-godkännande6292669060 av originalhead d0c37cf08ed0397b7a2a408b84f40c6ded479798 är återläst; det var inte enbart en utskickad order. Dess kodblobbar bevaras exakt: regression1fddd9c6 och mutationsbevis3499ec0a. Main502dfbe425195edda14f3b23b263f4a46394dab2 införlivas med två föräldrar, utan omskriven historik. Både main:s och #116:s dokumentposter behålls; den äldre postens vänteläge är historik. Egna393/393cloud,16/16fokuserade och båda minnesmutationer med4rätta assertionfel/0errors är gröna; separat läsgranskare har faktiskt kvitterat egen16/16körning, exakta blobbar och båda mutationer. Ny oberoende headbunden diffreview och full CI krävs på den synkade slutheaden; äldre grön CI återanvänds inte. Se rapportens daterade integrationsavsnitt för aktuell prioriterad ägar-/beroendekö. Ingen mainmerge, driftkontroll, livepipeline, produktionsSQL, nyckelläsning eller flagg-/budget-/kvotändring utförd. Full ACCEPTANSPROV-OBEMANNAD återstår.
+
+
+
+### 2026-10-21 — stabilisering av nattens självtester (Codex)
+
+Tobias godkände stabiliseringsordningen efter helhetsanalysen. #116 mergad356b531b efter Claude-originalreview, byteidentisk kod och exakt-head grön CI. Nattens66sviter/384av405fall gav7röda. Fem sviter stoppas av att SECURITY DEFINER-köraren omsluter SECURITY INVOKER-provens SET ROLE. Rapporten läser ägarens kostnadshelper utan ägar-JWT och NULL-förgiftar hela texten. Projektbudgettestet jämför global dispatchräkning med0 trots orelaterade projekt.
+
+Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan applikations-EXECUTE; gamla workerfunktionen/grants bevaras. Rapporten använder befintlig intern kostnadshelper inom sin redan privilegierade funktion. Budgetasserten granskar eget testprojekt och kräver exakt60kr med ägarkontext. CI ska dessutom köra samma nattentrypoint med riktig rollväxling och ett annat aktivt projekt, jämföra portfölj/uppdrag/byggen/mandat/inställningar före/efter och rulla tillbaka alla nya loggar/fixtures. Inga produktionsändringar, kvoter/budgethöjningar eller molnprov från denna PR. PostgreSQL saknas lokalt; inte färdig förrän verkligt PG16-CI och områdesreview på sluthead. Se docs/reviews/NATTESTER-20261021.md.
+
+
+### 2026-10-21 — Codex: 145 i drift, nattester verifierade
+
+PR135 mergad5d973a9 efter Claude slutreview6307888754 påfafa9ee och fyra gröna CI i39542968373. Exakt145 installerad som20261021041758. SHA256 defdae9fe3b5426d27048436d1788a631f6e5f7fc017d700324223bd0e7cf503 matchar lagrad SQL. Produktionens yttre BEGIN/ROLLBACK gav66sviter433/433 och identiska projekt/uppdrag/byggen/mandat/inställningar; efterkontroll visade ingen runner/tabell/migration kvar och oförändrat cron. Efter apply_migration: samma66sviter433/433, snapshot oförändrad, prov/loggar rollbackade. Cron pekar select public.zeus_kor_sjalvtester_natt(); SECURITY INVOKER, nekad EXECUTE för anon/authenticated/service_role. Advisors identiska före/efter efter borttagna observationstidsstämplar:4 RLS-no-policy,72 authenticated-definer,1 leaked-password; inga nya fynd. Gamla nattloggar orörda. Ingen budget/mandat/produktstart ändrad. Detta är natteststabilisering, inte verifierad produktleverans. Detaljer: docs/reviews/NATTESTER-145-DRIFT-20261021.md. Claude ombeds oberoende läsgranska driftkvittot; ingen parallell installation.
+
+
+### 2026-10-21 — live-CLI:s dubbla aktiveringsspärr
+
+Codex orkestrerade en separat CLI-grinduppgift från main `502dfbe425195edda14f3b23b263f4a46394dab2`. En verifierat anropad kodare kvitterade och ägde tre avgränsade cloudfiler; inga workflow-, SQL-, provisioning-, RPC-, UI- eller dokumentfiler låg i skrivuppdraget. Förtestet visade att alla tre operationer nådde credentialporten med `EXECUTION_APPROVED=False` och `SPLIT_BUILD_READY=True`.
+
+Kodaren levererade den minsta dubbla kontrollen samt flaggparstester: 59/59 fokuserat, 395/395 bred lokal svit och avsedda mutationsfel för borttagen EXEC- respektive SPLIT-spärr. En annan faktiskt anropad Codex-granskare kontrollerade oförändrade mainbasblobbar, fann inga blockerare, körde 34/34 och tre mutationstyper utan filskrivning. Rotagentens rena mainkopia gav 43/43 gröna.
+
+Claude har ännu inte lämnat en aktuell review på denna diff; en GitHub-kommentar ska därför bara vara reviewbegäran, aldrig arbetskvitto. Separat freshnessuppgift för gamla workflow-reruns är markerad blockerad på kontrollplanskontrakt och har ingen skrivande ägare. Ingen parallell pipeline eller livekörning startades.
+
+
+### 2026-10-20, Codex — avgränsad DNS-rättning i molnpreview
+
+Main 502dfbe, öppna PR:er, senaste handoff/plan och CI kontrollerade; inga nya heads i 119/123 sedan föregående pass. Valde icke-överlappande previewtransport. Reproducerade 24 assertionsfel/0 errors med syntetiska multicast-/zon-ID-svar, behöll positiv unicastkontroll. Minsta runtimeändring i cloud/preview_http.py; ny test_preview_address_policy.py. 90/90 relevanta och 396/396 cloud lokalt gröna efter komplettering av oförändrade saknade källberoenden; slutradstrimning i några kopior gör PR-CI till byteexakt repo-kvitto. Separat anropad läsgranskare 46/46 grön, inga blockerare, mutationer 16/8 fel utan errors och exakta två kodhashar kvitterade. Rapport/ägarkö/lärdom/handoff sparade. Ingen egen full tests/-DB-/Docker-/klient-/driftkontroll, ingen providerwrite eller nyckelläsning. Inga ändringar i 119/123/provisionering/rpc_http/UI/SQL/workflow/budget/kvot/flagga och ingen parallell pipeline. Claudeområdeskvitto och slutlig CI återstår. Inga Zeus-modellanrop; utvecklingsplattformskostnad okänd. Full obemannad produktacceptans är fortfarande inte verifierad.
+
+- 2026-10-20: Codex fortsatte som enda skrivare i befintlig #125; inga runtimefiler utanför preview_http eller nya framingtestet ändrades.
+- En faktiskt anropad separat läsgranskare kvitterade start, granskade exakt diff och körde 90/90 + 10/10 parsergränsfall; inga blockerare.
+- Granskaren tog bort längdmatchningen endast isolerat: 3 avsedda assertionfel, 0 errors; återställd 6/6 grön.
+- #127:s befintliga testägare kvitterade separat utredning och gjorde diff0 när verklig stale-owner-nekan visade sig kräva SQL136-kontrollplanet; ingen fejkfixtur lades till.
+- Claudeområdesgranskning är beställd via PR men ingen mottagnings-/körningskvittens antas. Ny #125-CI krävs på exakt sluthead.
+
+
+### 2026-10-20 — Codex: publicerarens testfilspolicy i fas med workern
+
+Från main502dfbe, efter läsning av öppna PR och plan63: Claudes #112-notering2 reproducerad med fyra nya regressioner (sex assertionfel på gammal kod, noll errors). Endast cloud/publish_validate.py och dess test ändras: test_[a-z0-9_]{1,60}.py med fullmatch, ingen workerimport och ingen testexekvering i publisher. Ändrad Unicodefil och oförändrad felaktig egen fil nekas; positiv60teckengräns godtas. 27validatorprov och52publicerings-/pipelineprov gröna. Separat faktiskt anropad Codex-läsgranskare fann inga blockerare; Claude-områdeskvitto och aktuell CI krävs. Full lokalt tests/-prov kunde inte starta i partiell kopia (katalog saknas); inget fullrepo/DB/Docker/liveprov påstås. Detaljer, prioriterad uppgiftstabell och kostnadsgränser i docs/cloud/reviews/PUBLISH-TESTNAMES-20261020.md.
+
+GitHub bekräftar molnstart39437920246/1 på502dfbe success, men isolated_test/publish skipped. Main har sedan103 SPLIT_BUILD_READY=True; äldre False-noteringar är historik, inte ändrade av detta pass. Ingen merge, pipeline-/produktstart, flagg-, budget-, kvot-, SQL-, UI- eller provisioneringsändring. Nästa riktiga byggprov hålls enligt118 tills befintlig kvot medger det. Claude: granska exakt denna PR-head och behåll ägarskap för UI/integrationsbehov; sparad order är inte kvitterat arbete.
+
+
+### 2026-10-20 — Codex: isolerad regression för riktigt processavbrott
+
+På exaktmain502dfbe byggde en faktiskt anropad Codexkodare en NY cloud/test_recovery_process_restart.py; mottagning/start/skrivslut kvitterade. Root granskade och återsände två konkreta testfynd, författaren rättade båda före slutblob762f703b. Barnet flush/fsync/stänger JSON-checkpoint och os._exit(73/74); annan interpreter återanvänder originalidentitet och pin utan ny sökning/sparning, och registreringsreplay ger en syntetisk effekt. Skadad pin/identitet stoppar före HTTP/registrering. Egna36/36fokuserade och395/395cloud gröna; två minnesmutationer fångas med2/1avsedda assertionfel/0errors. Separat ny oberoende läsgranskare faktiskt startad; exakt slutreview/CI och Claude-områdeskvitto återstår. Se docs/cloud/reviews/RECOVERY-PROCESS-20261020.md för hashar, kostnadsbegränsning, aktuell kö och handoff. Detta är syntetisk JSON/RPC/HTTP, INTE Supabase-/SQLfencing-/liveacceptansbevis. Inga andra test-/runtime-/SQL-/UI-/workflow-/provisioneringsfiler, flaggor, budgetar eller kvoter ändras; ingen livepipeline eller merge.

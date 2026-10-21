@@ -31,4 +31,6 @@ for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_name
   echo "$t: $res"
   if [ -n "$bad" ]; then echo "$bad"; fail=1; fi
 done
+# Exercise the actual cron entrypoint, including role switching and a populated portfolio.
+$Q -d "$DB" -f "$DIR/nightly_selftests.sql"
 exit $fail

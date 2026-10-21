@@ -185,7 +185,9 @@ def _product_path(path, slug):
     if not path.startswith(prefix):
         return False
     name = path[len(prefix):]
-    return '/' not in name and name.startswith('test_') and name.endswith('.py')
+    # Same filename grammar as leverans.PROJEKT_TESTFIL, without importing
+    # worker-side code into the trusted credential-free publisher.
+    return re.fullmatch(r'test_[a-z0-9_]{1,60}\.py', name) is not None
 
 
 def validate_publication(repo, bundle, manifest, test_result, trusted):
