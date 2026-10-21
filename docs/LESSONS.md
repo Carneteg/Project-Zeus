@@ -349,3 +349,6 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 
 
 - 2026-10-20, Codex: Prova återstart även med os._exit efter checkpointens flush/fsync/close och en ny interpreter med tom explicit miljö. Samma process kan dölja minnesberoenden. Injicera en verklig syntetisk föräldrakanarie i stället för en vakuös frånvaroassert. Rikta återstartsmutanten enbart mot resume-fasen så en engångsfixture inte maskerar den avsedda grinden. JSON/RPC-attrapper bevisar aldrig Supabasebeständighet, SQLfencing eller liveacceptans.
+
+
+- 2026-10-21, Tobias/Codex: Projektgodkännande ska starta arkitekt-AI plus separat inventerings-/valideringsagent före andra byggarinstanser. Lås mål/MVP/krav/arkitektur/benchmark och bind beslut till version/hash; verifiera identiteter i orkestratorn, inte modellens rolltext. Befintliga projekt ansluts read-only först. En gren är inte exekveringsisolering och HTTP200 är inte verifierad leverans. Olagliga åtgärder är inte godkännbara; osäker laglighet/etik eskaleras. Senaste krav är 500kr/månad totalt; inget extra saldo per projekt. Se docs/specs/ARKITEKTURFOREBYGGE.md. Detta dokumentkrav är inte en aktiverad runtimegrind; pågående filägarskap kvarstår tills explicit överlämning.

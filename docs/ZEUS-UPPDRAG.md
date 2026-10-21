@@ -1,4 +1,7 @@
 # Zeus — styrande uppdrag
+
+> Nytt ägartillägg 2026-10-21 om arkitektpar, projektövertagande och totalt budgettak finns sist i dokumentet. Det har företräde vid konflikt men är ännu inte infört i runtime.
+
 Version: 2.0
 Beslutad av: Tobias Carneteg
 Gäller från: 2026-10-16, Europe/Stockholm
@@ -203,3 +206,33 @@ För B1 betyder det tekniskt: spärren i dispatcher och verktygsmandat stoppar e
 ### Tobias beslut 2026-10-21: förvald projektbudget och tydlig stoppstatus
 
 För nya projekt är standardbudgeten 500 kr totalt om Tobias inte anger annat. Formuläret förväljer 500 kr bygge och 0 kr för verktyg, annonser och utskick; fördelningen kan ändras före godkännande. Befintliga beslut och budgetsummor skrivs inte över. Detta höjer inte Zeus gemensamma månadstak och ger inget nytt mandat. Status dödad visas som Stoppat, aldrig som en färdig leverans; ett stoppat projekt får inte en grön klar-indikator. Bilden visar två olika projekt med samma namn, ett stoppat och ett aktivt, båda med misslyckat bygge. Ingen omstart eller sammanslagning utförs genom denna visningsrättning.
+
+
+## Tobias tillägg 2026-10-21: arkitektpar före bygge och befintliga projekt
+
+Källa: Tobias nya uttryckliga beställning i ChatGPT. Vid konflikt gäller detta
+tillägg före äldre roll-/budget-/publiceringsformuleringar för den nya modellen.
+Status: beställt, specificerat för granskning, ännu inte infört i runtime.
+
+- Efter projektgodkännande ska en arkitekt-AI och en separat läsande
+  inventerings-/valideringsagent automatiskt låsa slutmål, MVP, mätbara krav,
+  teknisk specifikation och arkitekturdiagram. Andra byggarinstanser tar över
+  först efter versionerat bygggodkännande. AI-rekommendation är inget ägarbeslut.
+- Befintliga projekt ska kunna anslutas via länk: read-only-inventering,
+  övertagandeplan, mandat/åtkomstverifiering, övervakning och första granskade
+  underhållsförslag. Förvaltning, utveckling, marknadsföring, försäljning och
+  support är målbild; ingen sådan koppling aktiveras av dokumentationen.
+- Senaste ramen är 500 kr/månad totalt över alla projekt. Den ersätter äldre
+  v2.0-text om projektbudgetar utanför Zeus tak för denna modell. Ingen agent
+  höjer tak eller ändrar befintliga budgetrader; avvikelse i kontrollplanet
+  måste hanteras före aktivering. Standardvärdet 500 per nytt projekt skapar
+  inget extra tillgängligt saldo.
+- Produktionsändringar kräver Tobias uttryckliga versionsbundna godkännande;
+  inga direkta writes till main/master. Intern research, specifikation och
+  implementation arbetar självständigt inom redan godkänt scope och budget.
+- Olagliga/förbjudna handlingar stoppas även med ett ägar-ja. Osäker laglighet
+  eller etisk risk pausas och eskaleras med lagligt alternativ. Nödstopp,
+  sekretess, projektisolering och SQL-villkoret kvarstår.
+
+Arbetskontrakt, promptmallar och dataflöde: [Arkitektur före bygge](specs/ARKITEKTURFOREBYGGE.md).
+Pågående Codex-/Claude-filer byter inte skrivande ägare utan överlämning.

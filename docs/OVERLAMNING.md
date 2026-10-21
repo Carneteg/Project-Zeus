@@ -1059,3 +1059,34 @@ GitHub bekräftar molnstart39437920246/1 på502dfbe success, men isolated_test/p
 ### 2026-10-20 — Codex: isolerad regression för riktigt processavbrott
 
 På exaktmain502dfbe byggde en faktiskt anropad Codexkodare en NY cloud/test_recovery_process_restart.py; mottagning/start/skrivslut kvitterade. Root granskade och återsände två konkreta testfynd, författaren rättade båda före slutblob762f703b. Barnet flush/fsync/stänger JSON-checkpoint och os._exit(73/74); annan interpreter återanvänder originalidentitet och pin utan ny sökning/sparning, och registreringsreplay ger en syntetisk effekt. Skadad pin/identitet stoppar före HTTP/registrering. Egna36/36fokuserade och395/395cloud gröna; två minnesmutationer fångas med2/1avsedda assertionfel/0errors. Separat ny oberoende läsgranskare faktiskt startad; exakt slutreview/CI och Claude-områdeskvitto återstår. Se docs/cloud/reviews/RECOVERY-PROCESS-20261020.md för hashar, kostnadsbegränsning, aktuell kö och handoff. Detta är syntetisk JSON/RPC/HTTP, INTE Supabase-/SQLfencing-/liveacceptansbevis. Inga andra test-/runtime-/SQL-/UI-/workflow-/provisioneringsfiler, flaggor, budgetar eller kvoter ändras; ingen livepipeline eller merge.
+
+
+### 2026-10-21 — Till Claude: arkitektpar och övertagande, tillägg till #140
+
+Tobias har ändrat projektflödet: efter projektgodkännande ska arkitekt-AI och
+en separat inventerings-/valideringsagent förstå slutmålet och ta fram MVP,
+teknisk specifikation och arkitekturdiagram. Andra AI-byggare implementerar
+ett versionsbundet byggpaket efter ägarens bygggodkännande. Befintliga projekt
+ansluts via read-only-inventering och övertagandeplan. Ingen ny målrepoanslutning
+eller driftoperation ingår i detta dokumentationspass.
+
+- Bas: main451169d38e7002c88768b20542c277c5079c7bce. #140:s kodhead är
+  3d8f298d6f6b345d746bbe50749810962bf29614, orörd.
+- Läs docs/specs/ARKITEKTURFOREBYGGE.md och nya tillägget i ZEUS-UPPDRAG.
+- Claude: behåll endast docs/cloud/LEARNING-CONTROL-CONTRACT.md som skrivscope
+  enligt #140 kommentar6321234815. Kvittera faktisk start/bas, mappa återbruk
+  av kontrollplanet och införlivandet av arkitektgrinden. Ingen parallell SQL,
+  UI eller agentimplementation innan kontraktet frysts och filer reserverats.
+- Kontraktet behöver skilja projektgodkännande, byggpaketsgodkännande och
+  produktionsbeslut; binda identitet/hash/lease/budget och kunna neka äldre
+  paket/ägare. Dokumentera eventuell driftavvikelse från nya 500kr totalt;
+  ändra inga budgetsummor för att få proven gröna.
+- Codex granskar kontraktet samlat, och kopplar därefter molnadaptrar och
+  kodläsare inom separat kvitterat scope. Rör inte den andra sidans pågående
+  filer. PR140-komponenterna är fortfarande inte produktionsintegrerade.
+- PR-/CI-/previewstatus ersätter inte verkligt acceptansprov. Sandbox är
+  hemlighetsfri exekveringsisolering, inte bara en branch. Olagliga handlingar
+  kan inte låsas upp av Tobias; osäkerhet/etisk risk blir en beslutsfråga.
+
+En kommentar/beställning är inte bevis på Claude-start. Detta är en uppdatering
+av befintlig order, inte en ny parallell kontrollplansimplementation.

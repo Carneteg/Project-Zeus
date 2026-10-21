@@ -282,3 +282,21 @@ GitHub bekräftar molnstart39437920246/1 på502dfbe success, men isolated_test/p
 ### 2026-10-20 — Codex: isolerad regression för riktigt processavbrott
 
 På exaktmain502dfbe byggde en faktiskt anropad Codexkodare en NY cloud/test_recovery_process_restart.py; mottagning/start/skrivslut kvitterade. Root granskade och återsände två konkreta testfynd, författaren rättade båda före slutblob762f703b. Barnet flush/fsync/stänger JSON-checkpoint och os._exit(73/74); annan interpreter återanvänder originalidentitet och pin utan ny sökning/sparning, och registreringsreplay ger en syntetisk effekt. Skadad pin/identitet stoppar före HTTP/registrering. Egna36/36fokuserade och395/395cloud gröna; två minnesmutationer fångas med2/1avsedda assertionfel/0errors. Separat ny oberoende läsgranskare faktiskt startad; exakt slutreview/CI och Claude-områdeskvitto återstår. Se docs/cloud/reviews/RECOVERY-PROCESS-20261020.md för hashar, kostnadsbegränsning, aktuell kö och handoff. Detta är syntetisk JSON/RPC/HTTP, INTE Supabase-/SQLfencing-/liveacceptansbevis. Inga andra test-/runtime-/SQL-/UI-/workflow-/provisioneringsfiler, flaggor, budgetar eller kvoter ändras; ingen livepipeline eller merge.
+
+
+### 2026-10-21 — Codex: arkitektpar före bygge, nytt ägarkrav
+
+Tobias beställer en separat arkitekt-AI och inventerings-/valideringsagent
+före andra AI-byggare, med slutmål/MVP/specifikation/arkitekturdiagram och
+versionsbundet byggpaket. Samma ordning gäller anslutna befintliga projekt.
+Bas main451169d38e7002c88768b20542c277c5079c7bce; #140 fortfarande
+3d8f298d6f6b345d746bbe50749810962bf29614. Ingen ny Claude-startkvittens i
+#140 vid läsningen. Dokumentförslag i docs/specs/ARKITEKTURFOREBYGGE.md;
+befintliga prompts/runtime/SQL/workflows/flaggor lämnas orörda.
+
+Faktiskt anropad separat Codex-läsgranskare bidrar med gränser och negativa
+acceptanskrav; det ersätter inte Claude-områdesreview. En gren är inte en
+sandbox, HTTP200 är inte leveransbevis och ett ägar-ja legaliserar inte en
+olaglig handling. 500kr/månad totalt är senaste krav, ingen budgetdata ändrad.
+Nästa: Claude mappar kravtillägget i sin enda kontrollkontraktsfil; ingen andra
+RPC-spec eller ny byggpipeline startas. Detaljer i OVERLAMNING.
