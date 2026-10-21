@@ -306,7 +306,8 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
 </nav><div class="side-foot"><b>Din riktning. Zeus arbete.</b><br>Privat arbetsyta · Sites<br><span style="color:var(--accent)">●</span> Ägarstyrda godkännanden</div></aside>
 <header>
   <h1>ZEUS <span aria-hidden="true">/</span> <span id="headerView">Översikt</span></h1>
-  <nav id="vyFlikar" aria-label="Öppna vyer"></nav>
+  <nav id="vyFlikar" aria-label="Öppna vyer i Zeus"></nav>
+  <nav id="projektFlikar" class="projekt-flikar" aria-label="Öppna projekt"></nav>
   <div class="row">
     <span id="who" class="muted"></span><a href="#card-workers" class="emergency-link" aria-label="Nödstopp: gå till stoppknappen för köragenten under Drift">Nödstopp</a>
     <button id="signout" class="hidden">Logga ut</button>
@@ -830,7 +831,97 @@ header{flex-wrap:wrap}
 #view-archive .muted{color:var(--muted)!important}
 .primary-link,a.primary-link{background:var(--accent)!important;border-color:var(--accent)!important;color:var(--accent-text)!important}
 </style>
+<style id="zeus-projektflikar">/* Projektflikar (js/22-projektflikar.js): en egen rad med blå markering, skild från Zeus
+   gröna vyflikar, så att ett projekt aldrig ser ut som en del av Zeus. */
+.projekt-flikar{display:flex;align-items:flex-end;gap:2px;overflow-x:auto;scrollbar-width:thin;flex-basis:100%;order:3;border-top:1px solid var(--line);padding-top:6px;margin-top:4px}
+.pj-etikett{align-self:center;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ux-kors);padding:0 10px 0 2px;white-space:nowrap}
+.pj-flik{display:flex;align-items:center;gap:2px;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;white-space:nowrap}
+.pj-flik:hover{background:#232830}
+.pj-flik a{color:var(--muted)!important;text-decoration:none;padding:8px 4px 8px 12px;font-size:14px;max-width:280px;overflow:hidden;text-overflow:ellipsis}
+.pj-flik.aktiv{background:var(--ux-kors-bg);border-color:#3A4660;box-shadow:inset 0 2px var(--ux-kors)}
+.pj-flik.aktiv a{color:var(--strong)!important;font-weight:600}
+.pj-flik-stang{background:transparent!important;border:0!important;color:#7D8590!important;min-height:0!important;width:26px;height:26px;padding:0!important;margin-right:4px;border-radius:6px!important;font-size:16px;line-height:1;cursor:pointer}
+.pj-flik-stang:hover{background:#353C46!important;color:var(--strong)!important}
+.pj-flik-meny{position:sticky;right:0;align-self:center;margin-left:4px;padding-left:4px;background:#1A1D22}
+.pj-flik-meny>summary{list-style:none;cursor:pointer;color:#9AA3AF;width:28px;height:28px;display:grid;place-items:center;border-radius:6px}
+.pj-flik-meny>summary::-webkit-details-marker{display:none}
+.pj-flik-meny>summary:hover{background:#2C323B;color:var(--strong)}
+.pj-flik-meny>div{position:fixed;z-index:40;margin-top:6px;min-width:240px;display:flex;flex-direction:column;background:var(--raised);border:1px solid var(--border);border-radius:10px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.pj-flik-meny>div a{padding:9px 10px;border-radius:6px;color:var(--text)!important;text-decoration:none;font-size:14px}
+.pj-flik-meny>div a:hover{background:#353C46}
+.pj-tom{align-self:center;font-size:13px;color:var(--muted);padding:6px 4px}
+
+/* Projektets sida i fliken: samma innehåll som projektdetaljen, i det mörka temat. */
+#view-projekt .project-v2-shell.i-flik{min-height:0;display:block;background:transparent}
+#view-projekt .i-flik .project-v2-main{padding:0;max-width:none}
+#view-projekt .i-flik .project-v2-main .project-detail-title h2,#view-projekt .i-flik .project-v2-main .weekly-report h3{color:var(--strong)!important}
+#view-projekt .i-flik .project-v2-main .project-detail-title p,#view-projekt .i-flik .project-v2-main .project-metric p,#view-projekt .i-flik .project-v2-main .project-event time{color:var(--muted)}
+#view-projekt .i-flik .project-v2-main .project-metric h3{color:var(--muted)!important}
+#view-projekt .i-flik .project-v2-main .project-metric,#view-projekt .i-flik .project-v2-main .project-panel{background:var(--panel);border-color:var(--border);color:var(--text)}
+#view-projekt .i-flik .project-v2-main .project-event p,#view-projekt .i-flik .project-v2-main .project-metric strong{color:var(--text)}
+#view-projekt .i-flik .project-v2-main .metric-bar{background:var(--line)}
+#view-projekt .i-flik .project-empty{background:var(--bg);border-color:var(--line);color:var(--muted)}
+#view-projekt .i-flik .project-v2-main .metric-bar span{background:var(--ux-kors)}
+#view-projekt .i-flik .project-v2-main .project-status{background:var(--ux-klar-bg);color:var(--ux-klar)}
+#view-projekt .i-flik .project-v2-main .mandate-state.yes{color:var(--ux-klar)}
+#view-projekt .i-flik .project-v2-main .mandate-state.no{color:var(--ux-fel)}
+#view-projekt .i-flik .project-v2-main .weekly-report{background:var(--panel);border-color:var(--ux-beslut)}
+#view-projekt .i-flik .project-v2-main .weekly-report p{color:var(--text)}
+#view-projekt .i-flik .project-v2-main .project-detail-actions button,#view-projekt .i-flik .project-v2-main .weekly-report button{background:var(--raised);border-color:var(--border);color:var(--muted)}
+
+/* Produktpanelen överst i projektfliken. */
+.pj-panel{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:22px;margin:0 0 20px;display:flex;flex-direction:column;gap:16px}
+.pj-panel h3{margin:0;font-size:18px;color:var(--strong)}
+.pj-panel h4{margin:0 0 10px;font-size:14px;color:var(--strong)}
+.pj-panel p{margin:4px 0 0;font-size:14px;line-height:1.5}
+.pj-panel-topp{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.pj-chip{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.pj-chip.ux-klar,.pj-kedja li.ux-klar{background:var(--ux-klar-bg);color:var(--ux-klar)}
+.pj-chip.ux-beslut,.pj-kedja li.ux-beslut{background:var(--ux-beslut-bg);color:var(--ux-beslut)}
+.pj-chip.ux-fel{background:var(--ux-fel-bg);color:var(--ux-fel)}
+.pj-chip.ux-kors{background:var(--ux-kors-bg);color:var(--ux-kors)}
+.pj-chip.ux-okand,.pj-kedja li.ux-okand{background:var(--ux-okand-bg);color:var(--ux-okand)}
+.pj-kedja{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.pj-kedja li{display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:12px;font-size:13px}
+.pj-kedja li b{font-size:14px;color:var(--strong)}
+.pj-nr{font-size:12px;opacity:.85}
+.pj-tva{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:20px}
+.pj-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.pj-lista li{padding:12px 14px;border-radius:12px;background:var(--bg);border:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.pj-lista li p{margin:0;color:var(--muted);font-size:13px}
+.pj-rad{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+.pj-knappar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.pj-knappar button{min-height:44px}
+.pj-beslut{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.pj-beslut li{display:flex;gap:10px;font-size:14px;line-height:1.45}
+.pj-beslut li b{flex:none;width:24px;height:24px;border-radius:999px;display:grid;place-items:center;background:var(--ux-kors-bg);color:var(--ux-kors);font-size:12px}
+.pj-kalla{font-size:12px!important}
+#view-projekt .i-flik .project-v2-main .project-status.status-paused{background:var(--ux-beslut-bg);color:var(--ux-beslut)}
+#view-projekt .i-flik .project-v2-main .project-status.status-dead{background:var(--ux-fel-bg);color:var(--ux-fel)}
+.pj-inaktuell{margin:0 0 14px;padding:10px 14px;border-radius:10px;border:1px solid var(--ux-beslut);background:var(--ux-beslut-bg);color:var(--text)}
+
+/* Läsbart beslutsformulär även när omgivningen använder mörkt tema. */
+#view-ideas .idea-decision-form{--text:#17263b;--strong:#17263b;--muted:#526176;--accent:#2759bd;--accent-text:#fff;--ux-beslut:#805215;--ux-beslut-bg:#fff5e5;color-scheme:light;background:#fff!important;color:#17263b!important;border:1px solid #cdd7e4!important;padding:24px;border-radius:16px}
+#view-ideas .idea-decision-form :is(h3,h4,legend,strong,label,li){color:#17263b!important}
+#view-ideas .idea-decision-form :is(.muted,.ux-forslag h4){color:#526176!important}
+#view-ideas .idea-decision-form .ux-forslag{background:#f4f7fb;border-color:#d7e0eb;line-height:1.6}
+#view-ideas .idea-decision-form .ux-varning{background:#fff3df;color:#75470c;border:1px solid #e9cd9e;border-radius:8px;padding:12px}
+#view-ideas .idea-decision-form :is(input,textarea,select){background:#fff!important;color:#17263b!important;border-color:#9eafc4!important;accent-color:#2759bd}
+#view-ideas .idea-decision-form input::placeholder{color:#65758b}
+#view-ideas .idea-decision-form .ux-bekrafta{display:flex;flex-direction:row;align-items:flex-start;gap:10px;font-size:14px}
+#view-ideas .idea-decision-form input[type=checkbox]{flex:none;width:18px;height:18px;margin-top:2px}
+#view-ideas .idea-decision-form .idea-budgets{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px}
+#view-ideas .idea-decision-form button{background:#f4f7fb!important;color:#17263b!important;border-color:#cdd7e4!important}
+#view-ideas .idea-decision-form button[data-idea-action=approve]{background:#2759bd!important;color:#fff!important;border-color:#2759bd!important}
+#view-ideas .idea-decision-form :focus-visible{outline:2px solid #2759bd!important;outline-offset:3px}
+@media(max-width:460px){#view-ideas .idea-decision-form{padding:16px}#view-ideas .idea-decision-form .idea-budgets{grid-template-columns:1fr}}
+
+#view-projects .project-status.status-dead{background:#fbe9e6!important;color:#9b3429!important}
+#view-projects .project-status.status-paused{background:#fff3df!important;color:#75470c!important}
+.project-delivery-warning{padding:10px 14px;border-left:3px solid #c77851;color:var(--text);line-height:1.5}
+</style>
 <!-- Zeus v2 explanatory flow. This view mirrors the supplied reference mockup. -->
+<section id="view-projekt" class="app-view" data-view="projekt" hidden><div id="projektVy" aria-live="polite"></div></section>
 <section id="view-flow" class="app-view" data-view="flow" hidden>
   <div class="flow-head"><div class="flow-head-copy"><div class="flow-kicker">Project Zeus · uppdrag v2.0</div><h1>Från idé till försäljning</h1><p>Zeus hittar idéer. Varje idé analyseras alltid av rådets expertgranskningar, Domaren och Styrelsen. Tobias beslutar. Sedan bygger, marknadsför och säljer Zeus — inom budget och mandat.</p></div><div class="flow-legend"><span><i class="flow-dot blue"></i>Zeus gör</span><span><i class="flow-dot orange"></i>Tobias beslutar</span></div></div>
   <div class="flow-top-grid">
@@ -1564,7 +1655,7 @@ function ensureProjectDriftUi(){
   $("projectDriftRefresh").onclick=()=>loadThin(true);
   card.addEventListener('click',e=>{const select=e.target.closest('[data-project-drift-id]');if(select){projectDriftSelected=select.dataset.projectDriftId;renderProjectDrift();return;}const pause=e.target.closest('[data-project-pause]');if(pause)projectPause(pause.dataset.projectPause,pause.dataset.projectPauseAction==='pause');});
 }
-function projectDriftStatus(row){return row.projekt_status==='pausad'?'Pausat':row.projekt_status==='dödad'?'Avslutat':'Aktivt';}
+function projectDriftStatus(row){return row.projekt_status==='pausad'?'Pausat':row.projekt_status==='dödad'?'Stoppat':'Aktivt';}
 function projectDriftBuild(row){const lage=typeof projektByggLage==='function'&&typeof forloppRad==='function'?projektByggLage(forloppRad(row.project_id)):null;if(lage)return lage.etikett+' · ingen körning pågår';return row.bygg_status?PROJECT_BUILD_LABELS[row.bygg_status]||'Okänd byggstatus':'Ej publicering i mandatet';}
 function projectDriftMoney(v){return v===null||v===undefined?'—':thinMoney(v);}
 function renderProjectDrift(){
@@ -1580,7 +1671,7 @@ function renderProjectDrift(){
   const mandate=(row.mandat||[]).map(x=>`<li>${esc(IDEA_MANDAT[x]||x)}</li>`).join('')||'<li>Inget mandat registrerat.</li>';
   const url=row.url&&row.url.startsWith('https://')?`<a href="${esc(row.url)}" target="_blank" rel="noopener noreferrer">${esc(row.url)}</a>`:'Ingen publicerad adress ännu.';
   // Rita bara om när innehållet ändras: annars försvinner det ägaren skriver vid varje uppdatering.
-  const detailHtml=`<div class="project-detail-top"><div><span class="project-status">${esc(projectDriftStatus(row))}</span><h3>${esc(row.projekt)}</h3><p>${url}</p></div><button type="button" data-project-pause="${esc(row.project_id)}" data-project-pause-action="${row.projekt_status==='aktiv'?'pause':'resume'}">${row.projekt_status==='aktiv'?'Pausa projekt':'Återstarta'}</button></div><div class="project-metrics"><article class="project-metric"><h3>Bygge</h3><strong>${projectDriftMoney(row.forbrukat_bygge_sek)} av ${projectDriftMoney(row.budget_bygge_sek)}</strong></article><article class="project-metric"><h3>Utskick</h3><strong>${projectDriftMoney(row.forbrukat_utskick_sek)} av ${projectDriftMoney(row.budget_utskick_sek)}</strong></article><article class="project-metric"><h3>Annonser bokade</h3><strong>${projectDriftMoney(row.bokat_annonser_sek)} av ${projectDriftMoney(row.budget_annonser_sek)}</strong></article><article class="project-metric"><h3>Verktyg</h3><strong>${projectDriftMoney(row.budget_verktyg_sek)} kr</strong></article><article class="project-metric"><h3>Försäljning</h3><strong>${projectDriftMoney(row.intakt_verifierad_sek)}</strong><p>${row.erbjudanden??0} erbjudanden i Stripe</p></article></div><div class="project-detail-grid"><section class="project-panel"><h3>Vad Zeus har gjort</h3><p>${esc(row.sammanfattning||'Ingen sammanfattning ännu.')}</p><p class="muted">Publicerad: ${esc(projectDate(row.publicerad_at))} · Klar: ${esc(projectDate(row.klar_at))} · Senaste uppdrag: ${esc(projectDate(row.senaste_uppdrag))}</p><h3>Veckorapport</h3><pre id="projectDriftReport" style="white-space:pre-wrap;word-break:break-word">${projectDriftReportLoading?'Hämtar senaste projektrapport…':esc(projectDriftReport?.content||'Ingen projektrapport har publicerats ännu.')}</pre></section><aside><section class="project-panel"><h3>Mandat</h3><ul>${mandate}</ul></section><section class="weekly-report"><h3>Stoppvillkor</h3><p>${esc(row.stoppvillkor||'Inget stoppvillkor registrerat.')}</p></section></aside></div>`;
+  const detailHtml=`<div class="project-detail-top"><div><span class="project-status${row.projekt_status==='dödad'?' status-dead':row.projekt_status==='pausad'?' status-paused':''}">${esc(projectDriftStatus(row))}</span>${row.projekt_status==='dödad'?'<p class="project-delivery-warning" role="status">Projektet har stoppats. Det betyder inte att något är färdigbyggt eller levererat.</p>':''}<h3>${esc(row.projekt)}</h3><p>${url}</p></div><button type="button" data-project-pause="${esc(row.project_id)}" data-project-pause-action="${row.projekt_status==='aktiv'?'pause':'resume'}">${row.projekt_status==='aktiv'?'Pausa projekt':'Återstarta'}</button></div><div class="project-metrics"><article class="project-metric"><h3>Bygge</h3><strong>${projectDriftMoney(row.forbrukat_bygge_sek)} av ${projectDriftMoney(row.budget_bygge_sek)}</strong></article><article class="project-metric"><h3>Utskick</h3><strong>${projectDriftMoney(row.forbrukat_utskick_sek)} av ${projectDriftMoney(row.budget_utskick_sek)}</strong></article><article class="project-metric"><h3>Annonser bokade</h3><strong>${projectDriftMoney(row.bokat_annonser_sek)} av ${projectDriftMoney(row.budget_annonser_sek)}</strong></article><article class="project-metric"><h3>Verktyg</h3><strong>${projectDriftMoney(row.budget_verktyg_sek)}</strong></article><article class="project-metric"><h3>Försäljning</h3><strong>${projectDriftMoney(row.intakt_verifierad_sek)}</strong><p>${row.erbjudanden??0} erbjudanden i Stripe</p></article></div><div class="project-detail-grid"><section class="project-panel"><h3>Vad Zeus har gjort</h3><p>${esc(row.sammanfattning||'Ingen sammanfattning ännu.')}</p><p class="muted">Publicerad: ${esc(projectDate(row.publicerad_at))} · Klar: ${esc(projectDate(row.klar_at))} · Senaste uppdrag: ${esc(projectDate(row.senaste_uppdrag))}</p><h3>Veckorapport</h3><pre id="projectDriftReport" style="white-space:pre-wrap;word-break:break-word">${projectDriftReportLoading?'Hämtar senaste projektrapport…':esc(projectDriftReport?.content||'Ingen projektrapport har publicerats ännu.')}</pre></section><aside><section class="project-panel"><h3>Mandat</h3><ul>${mandate}</ul></section><section class="weekly-report"><h3>Stoppvillkor</h3><p>${esc(row.stoppvillkor||'Inget stoppvillkor registrerat.')}</p></section></aside></div>`;
   if(detail.dataset.sig!==detailHtml){detail.innerHTML=detailHtml;detail.dataset.sig=detailHtml;}
   if(!projectDriftReportLoaded)loadProjectDriftReport();
   if(typeof renderProjektForlopp==='function')renderProjektForlopp(row.project_id);
@@ -2219,6 +2310,7 @@ function ideaBoardEkonomi(text){
  for(const r of [...budget,...stopp]){for(const m of r.matchAll(/(?:totalt?|max(?:imalt)?|högst|totalkostnad)[^0-9]{0,24}([0-9][0-9  ]*)\s*kr|([0-9][0-9  ]*)\s*kr\s*(?:totalt|totalkostnad|i\s+total)/gi)){const v=(m[1]||m[2]).replace(/[  ]/g,'');totaler.add(v);}}
  return {budget,stopp,totaler:[...totaler]};
 }
+const IDEA_STANDARD_BUDGET_SEK=500;
 const IDEA_BUDGET_POSTER=[['bygge','Bygge'],['verktyg','Verktyg'],['annonser','Annonser'],['utskick','Utskick']];
 function ideaBudgetVarden(card){return IDEA_BUDGET_POSTER.map(([k])=>{const v=card.querySelector('[data-idea-budget="'+k+'"]')?.value.trim()??'';return v===''?NaN:Number(v);});}
 function ideaUpdateSummary(card,row){
@@ -2267,7 +2359,7 @@ function ideaCard(row){
   // 127: systembehov före beslut. Kartan laddas för sig och stoppar inte godkännandet.
   out+='<section class="ux-sektion idea-systembehov" aria-label="Systembehov"><h3>Systembehov</h3><div data-ide-systemkarta="'+esc(row.ide_id)+'"><p class="muted">Hämtar systemkartan…</p></div></section>';
   out+='<section class="idea-decision-form" aria-label="Ditt beslut"><h3>Ditt beslut</h3>'+(owner?'<p class="idea-assessment-note">Du gick vidare utan Styrelsens utlåtande. Godkännandet gäller ditt eget beslut.</p>':against?'<p class="ux-varning">'+uxIkon('vantar_dig')+' Styrelsen rekommenderar <strong>'+esc(UX_KOD[row.board_kod]||row.board_kod)+'</strong>. Du kan ändå godkänna; beslutet är ditt.</p>':'');
-  out+='<fieldset class="ux-steg-falt"><legend><span class="ux-nr">1</span> Budget</legend><div class="ux-forslag"><h4>Styrelsens förslag (ordagrant ur utlåtandet)</h4>'+(eko.budget.length?'<ul>'+eko.budget.map(r=>'<li>'+esc(r)+'</li>').join('')+'</ul>':'<p class="muted">Utlåtandet anger ingen budgetrad.</p>')+'<h4>Stoppgräns i utlåtandet</h4>'+(eko.stopp.length?'<ul>'+eko.stopp.map(r=>'<li>'+esc(r)+'</li>').join('')+'</ul>':'<p class="muted">Utlåtandet anger inget stoppvillkor.</p>')+(eko.totaler.length>1?'<p class="ux-varning">'+uxIkon('vantar_dig')+' Utlåtandet nämner olika totalbelopp: '+esc(eko.totaler.map(v=>v+' kr').join(', '))+'. Kontrollera vilket som gäller innan du sätter din budget.</p><label class="ux-bekrafta"><input type="checkbox" data-idea-motsagelse required> Jag har sett motsägelsen och beloppen jag fyller i nedan är mitt entydiga beslut.</label>':'')+'</div><p class="muted">Din budget sätter taket för projektet. Fyll i varje post; 0 betyder att posten inte får användas.</p><div class="idea-budgets">'+IDEA_BUDGET_POSTER.map(([k,l])=>'<label>'+l+' (kr)<input data-idea-budget="'+k+'" type="number" min="0" max="99999999.99" step="0.01" inputmode="decimal" placeholder="0" required></label>').join('')+'</div><p class="ux-total">Din totala budget: <strong data-idea-total>Fyll i alla fyra posterna (0 går bra)</strong></p></fieldset>';
+  out+='<fieldset class="ux-steg-falt"><legend><span class="ux-nr">1</span> Budget</legend><div class="ux-forslag"><h4>Budgetförslag från Styrelsen</h4>'+(eko.budget.length?'<ul>'+eko.budget.map(r=>'<li>'+esc(r)+'</li>').join('')+'</ul>':'<p class="muted">Utlåtandet anger ingen budgetrad.</p>')+'<h4>När projektet ska stoppas</h4>'+(eko.stopp.length?'<ul>'+eko.stopp.map(r=>'<li>'+esc(r)+'</li>').join('')+'</ul>':'<p class="muted">Utlåtandet anger inget stoppvillkor.</p>')+(eko.totaler.length>1?'<p class="ux-varning">'+uxIkon('vantar_dig')+' Utlåtandet nämner olika totalbelopp: '+esc(eko.totaler.map(v=>v+' kr').join(', '))+'. Kontrollera vilket som gäller innan du sätter din budget.</p><label class="ux-bekrafta"><input type="checkbox" data-idea-motsagelse required> Jag väljer budgeten nedan trots olika belopp i förslaget.</label>':'')+'</div><p class="muted">Standard: 500 kr totalt, förvalt för bygge. Fördela eller ändra beloppen vid behov.</p><div class="idea-budgets">'+IDEA_BUDGET_POSTER.map(([k,l])=>'<label>'+l+' (kr)<input data-idea-budget="'+k+'" type="number" min="0" max="99999999.99" step="0.01" inputmode="decimal" placeholder="0" value="'+(k==='bygge'?IDEA_STANDARD_BUDGET_SEK:0)+'" required></label>').join('')+'</div><p class="ux-total">Din totala budget: <strong data-idea-total>Fyll i alla fyra posterna (0 går bra)</strong></p></fieldset>';
   out+='<fieldset class="ux-steg-falt"><legend><span class="ux-nr">2</span> Mandat och acceptanskriterier</legend><fieldset class="ux-mandat"><legend>Zeus får</legend>'+Object.entries(IDEA_MANDAT).map(([k,l])=>'<label><input type="checkbox" data-idea-mandat="'+k+'"> '+l+'</label>').join('')+'</fieldset><label>Acceptanskriterier (3–5, ett per rad)<textarea data-idea-kriterier rows="4" maxlength="1600" required placeholder="Ett mätbart kriterium per rad, till exempel: Köpknappen leder till Stripe"></textarea></label><label>Designreferens (valfri https-länk)<input data-idea-designref type="url" maxlength="2000" placeholder="https://"></label><label>Kommentar (valfritt)<textarea data-idea-comment maxlength="2000" rows="2"></textarea></label><p class="muted">Kriterierna och referensen låses i mandatet före bygget. Granskaren prövar varje kriterium och underkänner bygget om något inte är uppfyllt.</p></fieldset>';
   out+='<fieldset class="ux-steg-falt"><legend><span class="ux-nr">3</span> Sammanfattning</legend><ul class="ux-summering" data-idea-summary></ul><p class="muted">Efter godkännandet skapar Zeus projektet, ritar systemkartan och startar bygget inom budget och mandat. Mandatet ändras aldrig i efterhand; mer pengar eller nya handlingar kräver ett nytt godkännande.</p><p data-idea-field-error role="alert"></p><div class="row idea-action-row"><button class="primary" data-idea-action="approve"'+(!decision?' disabled':disabled)+'>Godkänn version '+esc(row.board_version??'–')+'</button><button data-idea-action="research-open"'+(!decision||max===null||row.ronder>=max?' disabled':disabled)+'>Mer research</button><button data-idea-action="reject"'+disabled+'>Avslå</button></div><div data-idea-research hidden><label>Vad ska utredas?<textarea data-idea-question minlength="10" maxlength="1000" rows="3"></textarea></label><button data-idea-action="research"'+(!decision||max===null||row.ronder>=max?' disabled':disabled)+'>Starta ny analysrond</button></div></fieldset></section>';
  }
@@ -2536,6 +2628,7 @@ async function refreshAll(){
     overview:[loadWorkers,loadApprovals,loadTasks,loadSchedules,loadAttention,loadPortfolio,loadIdeas,loadBlockers],
     tasks:[loadTasks,loadLive],
     projects:[loadPortfolio,loadReports],
+    projekt:[loadPortfolio],
     costs:[loadCosts],
     operations:[loadWorkers,loadSchedules,loadDriftStatus],
     settings:[loadKeys],
@@ -2631,6 +2724,8 @@ function trafficLight(p) {
   return { cls: "green", dot: "🟢", text: `${left} dagar kvar till deadline` };
 }
 
+// Senaste läsfelet, eller null efter en lyckad läsning. PF behåller då förra lyckade datan.
+let pfFel = null;
 let PF = { projects: [], requests: [], revenue: [], ledger: [], tasks: [], decisions: [], phaseLog: [], ideas: [], budget: null, ladder: null, slotCap: 3, ladderForecast: null };
 
 async function loadPortfolio() {
@@ -2649,7 +2744,8 @@ async function loadPortfolio() {
     sb.from("board_ladder_forecast").select("*").order("created_at", { ascending: false }).limit(5),
   ]);
   const failed = [projects, requests, revenue, ledger, tasks, decisions, phaseLog, ideas, budget, ladder, slotCap, ladderFc].find(r => r.error);
-  if (failed) { $("pfSummary").textContent = "Kunde inte hämta portföljen. " + failed.error.message; return; }
+  if (failed) { pfFel = failed.error.message || "okänt fel"; $("pfSummary").textContent = "Kunde inte hämta portföljen. " + pfFel; return false; }
+  pfFel = null;
   PF = {
     loaded: true,
     projects: projects.data || [], requests: requests.data || [],
@@ -2662,6 +2758,7 @@ async function loadPortfolio() {
     ladderForecast: (ladderFc.data && ladderFc.data[0]) || null,
   };
   renderSummary(); renderQueue(); renderProjects(); renderFunnel(); renderAccuracy();
+  return true;
 }
 
 function projectEconomy(id) {
@@ -2982,13 +3079,14 @@ function projectDate(value) {
 }
 function projectDetailStatus(p) {
   if (p.status === "pausad") return ["Pausat", "paused"];
-  if (p.status === "dödad") return ["Avslutat", "dead"];
+  if (p.status === "dödad") return ["Stoppat", "dead"];
   return ["Aktivt", "active"];
 }
-function renderProjectDetail(id) {
+// Projektsidans innehåll. iFlik: visas i projektets egen flik, utan Zeus meny och tillbakaknapp.
+function projectDetailHtml(id, iFlik) {
   const p = PF.projects.find(x => x.id === id);
-  if (!p) return;
-  const e = projectEconomy(id), [statusLabel] = projectDetailStatus(p);
+  if (!p) return "";
+  const e = projectEconomy(id), [statusLabel, statusKlass] = projectDetailStatus(p);
   const tasks = PF.tasks.filter(t => t.board_project_id === id);
   const decs = PF.decisions.filter(d => d.project_id === id);
   const spend = PF.ledger.filter(l => l.project_id === id && ["godkänd", "bokförd"].includes(l.status));
@@ -3003,8 +3101,8 @@ function renderProjectDetail(id) {
     ...spend.map(s => ({ date: s.created_at, title: "Kostnad registrerad", text: `${kr(s.amount_sek)} · ${s.purpose || "Syfte saknas"}` })),
   ].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
   const stop = p.stop_criteria || "Stoppkriterium saknas i projektdata.";
-  $("projectDetailBody").innerHTML = `<div class="project-v2-shell"><nav class="project-v2-nav" aria-label="Kommandobryggan"><div class="project-v2-brand">Zeus</div><a href="#overview">Översikt</a><a href="#ideas">Idéer att godkänna</a><a href="#projects" aria-current="page" class="active">Projekt</a><a href="#costs">Budget</a><a href="#settings">Nycklar</a><a href="#operations">Drift</a></nav><main class="project-v2-main">
-    <div class="project-detail-top"><div class="project-detail-title"><div><span class="project-status">Aktivt</span><p>Godkänt av Tobias · mot Styrelsens version ${esc(projectValue(p, ["board_version", "version"]) || "1")}</p><h2>${esc(p.name || "Projekt")}</h2></div></div><div class="project-detail-actions"><button type="button" data-project-back>← Alla projekt</button><button type="button" disabled>Pausa</button><button type="button" class="danger" disabled>Nödstopp</button></div></div>
+  return `<div class="project-v2-shell${iFlik ? " i-flik" : ""}">${iFlik ? "" : `<nav class="project-v2-nav" aria-label="Kommandobryggan"><div class="project-v2-brand">Zeus</div><a href="#overview">Översikt</a><a href="#ideas">Idéer att godkänna</a><a href="#projects" aria-current="page" class="active">Projekt</a><a href="#costs">Budget</a><a href="#settings">Nycklar</a><a href="#operations">Drift</a></nav>`}<main class="project-v2-main">
+    <div class="project-detail-top"><div class="project-detail-title"><div><span class="project-status status-${statusKlass}">${esc(statusLabel)}</span><p>Godkänt av Tobias · mot Styrelsens version ${esc(projectValue(p, ["board_version", "version"]) || "1")}</p><h2>${esc(p.name || "Projekt")}</h2></div></div><div class="project-detail-actions">${iFlik ? "" : `<button type="button" data-project-back>← Alla projekt</button>`}<button type="button" disabled>Pausa</button><button type="button" class="danger" disabled>Nödstopp</button></div></div>
     <div class="project-metrics">
       <article class="project-metric"><h3>Bygge</h3><strong>${buildBudget ? `${kr(e.kostnadTotal)} av ${kr(buildBudget)}` : `${kr(e.kostnadTotal)} av –`}</strong><div class="metric-bar"><span style="width:${buildPct}%"></span></div><p>${buildBudget ? `${buildPct}% av godkänd byggebudget` : "Ingen byggebudget registrerad"}</p></article>
       <article class="project-metric"><h3>Verktyg</h3><strong>${toolBudget ? `${kr(toolSpend)} av ${kr(toolBudget)}` : `${kr(toolSpend)} av –`}</strong><div class="metric-bar green"><span style="width:${toolPct}%"></span></div><p>${toolBudget ? `${toolPct}% av verktygsbudgeten` : "Ingen verktygsbudget registrerad"}</p></article>
@@ -3014,6 +3112,11 @@ function renderProjectDetail(id) {
     <div class="project-detail-grid"><section class="project-panel"><h3>Vad Zeus har gjort</h3><div class="project-timeline">${timeline.length ? timeline.map(item => `<div class="project-event"><span class="project-event-dot"></span><div><strong>${esc(item.title)}</strong><p>${esc(item.text)}</p><time>${projectDate(item.date)}</time></div></div>`).join("") : `<div class="project-empty">Inga aktiviteter registrerade ännu.</div>`}</div></section>
       <aside><section class="project-panel"><h3>Mandat</h3><div class="mandate-list"><div class="mandate-row"><span>Publicera</span><span class="mandate-state no">Kräver godkännande</span></div><div class="mandate-row"><span>Organiskt</span><span class="mandate-state yes">Tillåtet inom projektet</span></div><div class="mandate-row"><span>Annonser</span><span class="mandate-state no">Ej i mandatet</span></div><div class="mandate-row"><span>Sälja</span><span class="mandate-state no">Kräver godkännande</span></div></div></section><section class="weekly-report"><h3>Veckorapport</h3><p><b>Stoppkriterium:</b> ${esc(stop)}</p><p><b>Status:</b> ${esc(p.phase || statusLabel)} · verifierad intäkt ${kr(e.verifieradTotal)}</p><button type="button" disabled>Bekräfta Zeus förslag</button><p class="muted" style="font-size:11px;margin-bottom:0">Bekräftelseflödet kopplas när projektets RPC-kontrakt finns.</p></section></aside>
     </div></main></div>`;
+}
+function renderProjectDetail(id) {
+  const html = projectDetailHtml(id, false);
+  if (!html) return;
+  $("projectDetailBody").innerHTML = html;
   $("projectDetailPage").hidden = false;
   ["card-project-v2", "card-portfolio", "card-reports"].forEach(id => $(id)?.classList.add("hidden"));
   $("projectDetailBody").querySelector("[data-project-back]").onclick = closeProjectDetail;
@@ -3023,9 +3126,10 @@ function closeProjectDetail() {
   $("projectDetailPage").hidden = true;
   ["card-project-v2", "card-portfolio", "card-reports"].forEach(id => $(id)?.classList.remove("hidden"));
 }
+// Varje projekt öppnas i en egen projektflik (22-projektflikar.js), skild från Zeus vyer.
 async function openProject(id) {
   if (!PF.projects.some(x => x.id === id)) return;
-  renderProjectDetail(id);
+  location.hash = "#projekt/" + id;
 }
 $("projClose").onclick = () => $("projModal").classList.add("hidden");
 $("projModal").onclick = (e) => { if (e.target === $("projModal")) $("projModal").classList.add("hidden"); };
@@ -3824,10 +3928,15 @@ $('archiveSearch').oninput=archiveFilter;
 $('archiveRefresh').onclick=loadArchive;
 // Keep the flow view discoverable without changing the existing menu markup.
 $('app').append($('view-flow'));
-const VIEW_LABELS={archive:'Arkiv',outreach:'Utskick',ideas:'Idéer att godkänna',flow:'Så funkar Zeus',overview:'Översikt',tasks:'Uppdrag',projects:'Projekt',costs:'Kostnader',operations:'Drift',settings:'Inställningar'};
-const VIEW_DESCRIPTIONS={archive:'Avslagna idéer och stoppade uppdrag med historik och kostnader.',outreach:'Granska målgrupp och mejl, följ kampanjer och pausa utskick.',ideas:'Läs bedömningarna och besluta om version, budget och mandat.',flow:'Översikten över hur Zeus går från idé till försäljning.',overview:'Beslut, drift och nästa steg.',tasks:'Lämna förslag, granska och följ arbetet.',projects:'Projekt, budget och resultat.',costs:'Exakta registrerade belopp, uppdrag och modellanrop.',operations:'Körstatus, scheman, nödstopp och fel.',settings:'Kopplingar och avancerade inställningar.'};
+const VIEW_LABELS={projekt:'Projekt',archive:'Arkiv',outreach:'Utskick',ideas:'Idéer att godkänna',flow:'Så funkar Zeus',overview:'Översikt',tasks:'Uppdrag',projects:'Projekt',costs:'Kostnader',operations:'Drift',settings:'Inställningar'};
+const VIEW_DESCRIPTIONS={projekt:'Projektets egen flik: budget, förlopp och projektets egen panel, skild från Zeus.',archive:'Avslagna idéer och stoppade uppdrag med historik och kostnader.',outreach:'Granska målgrupp och mejl, följ kampanjer och pausa utskick.',ideas:'Läs bedömningarna och besluta om version, budget och mandat.',flow:'Översikten över hur Zeus går från idé till försäljning.',overview:'Beslut, drift och nästa steg.',tasks:'Lämna förslag, granska och följ arbetet.',projects:'Projekt, budget och resultat.',costs:'Exakta registrerade belopp, uppdrag och modellanrop.',operations:'Körstatus, scheman, nödstopp och fel.',settings:'Kopplingar och avancerade inställningar.'};
+// Projektflikar: #projekt/<uuid> är projektets egen vy, aldrig en av Zeus vyer.
+const PROJEKT_HASH=/^projekt\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 function resolveView(hash){
   const id=String(hash||'').replace(/^#/,'');
+  const projekt=PROJEKT_HASH.exec(id);
+  if(projekt)return {view:'projekt',target:null,projekt:projekt[1]};
+  if(id==='projekt')return {view:'projects',target:null};
   if(Object.hasOwn(VIEW_LABELS,id))return {view:id,target:null};
   const target=document.getElementById(id),panel=target?.closest('[data-view]');
   return {view:panel?.dataset.view||'overview',target};
@@ -3847,7 +3956,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-20-produktkrav-3";
+const SITE_BUILD = "2026-10-20-projektflikar-3";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -4363,14 +4472,16 @@ async function forloppScope(pid){
 const FLIK_NYCKEL='zeus_flikar_v1',FALL_NYCKEL='zeus_minimerat_v1',TABELL_NYCKEL='zeus_dolda_tabeller_v1';
 function flikLas(k,std){try{const v=JSON.parse(localStorage.getItem(k)||'null');return Array.isArray(v)?v:std;}catch{return std;}}
 function flikSpara(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{}}
-let oppnaFlikar=flikLas(FLIK_NYCKEL,['overview']).filter(v=>Object.hasOwn(VIEW_LABELS,v));
+// Projektvyn har egna flikar (22-projektflikar.js) och blandas aldrig in bland Zeus vyer.
+const ZEUS_VYER=Object.keys(VIEW_LABELS).filter(v=>v!=='projekt');
+let oppnaFlikar=flikLas(FLIK_NYCKEL,['overview']).filter(v=>ZEUS_VYER.includes(v));
 const minimerade=new Set(flikLas(FALL_NYCKEL,[])),doldaTabeller=new Set(flikLas(TABELL_NYCKEL,[]));
 function flikAktiv(){return resolveView(location.hash).view;}
 function ritaFlikar(){
  const bar=$('vyFlikar');if(!bar)return;
  const aktiv=flikAktiv();
- if(!oppnaFlikar.includes(aktiv)){oppnaFlikar.push(aktiv);flikSpara(FLIK_NYCKEL,oppnaFlikar);}
- const ensam=oppnaFlikar.length<2,stangda=Object.keys(VIEW_LABELS).filter(v=>!oppnaFlikar.includes(v));
+ if(ZEUS_VYER.includes(aktiv)&&!oppnaFlikar.includes(aktiv)){oppnaFlikar.push(aktiv);flikSpara(FLIK_NYCKEL,oppnaFlikar);}
+ const ensam=oppnaFlikar.length<2,stangda=ZEUS_VYER.filter(v=>!oppnaFlikar.includes(v));
  bar.innerHTML=oppnaFlikar.map(v=>'<div class="vy-flik'+(v===aktiv?' aktiv':'')+'"><a href="#'+v+'"'+(v===aktiv?' aria-current="page"':'')+'>'+esc(VIEW_LABELS[v])+'</a>'+(ensam?'':'<button type="button" class="vy-flik-stang" data-flik-stang="'+v+'" aria-label="Stäng fliken '+esc(VIEW_LABELS[v])+'">×</button>')+'</div>').join('')
   +(stangda.length?'<details class="vy-flik-meny"><summary aria-label="Öppna en vy i ny flik" title="Öppna en vy">+</summary><div>'+stangda.map(v=>'<a href="#'+v+'">'+esc(VIEW_LABELS[v])+'</a>').join('')+'</div></details>':'');
  const a=bar.querySelector('.aktiv');if(a&&bar.scrollWidth>bar.clientWidth)bar.scrollLeft=Math.max(0,a.offsetLeft-(bar.clientWidth-a.offsetWidth)/2);
@@ -4527,6 +4638,105 @@ async function produktkravSpara(pid){
  // Ett fel i den efterföljande läsningen gör inte en bekräftad sparning till ett fel.
  if(sparad)await loadThin(true);
 }
+// ---------- Projektflikar ----------
+// Tobias 2026-10-20: varje projekt får en egen flik så att Zeus och projekten aldrig blandas.
+// Zeus vyer ligger i #vyFlikar, projekten i en egen rad #projektFlikar med adressen
+// #projekt/<id>. Bara visning: vilka flikar som är öppna sparas i webbläsaren och
+// projektdata läses ur samma portföljtabeller som Projekt-vyn. Inget skrivs till Zeus.
+const PROJEKTFLIK_NYCKEL='zeus_projektflikar_v1';
+const PROJEKT_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+$('app').append($('view-projekt'));
+let oppnaProjekt=flikLas(PROJEKTFLIK_NYCKEL,[]).filter(id=>typeof id==='string'&&PROJEKT_ID.test(id));
+let projektLast=false;
+function aktivtProjekt(){return resolveView(location.hash).projekt||null;}
+// Två projekt kan ha samma namn (och samma startdag); då numreras flikarna i den ordning
+// projekten skapades, så att de alltid går att skilja åt.
+function projektNamn(id){
+ const p=PF.projects.find(x=>x.id===id);
+ if(!p)return projektLast?'Okänt projekt':'Projekt';
+ const namn=p.name||'Projekt',lika=PF.projects.filter(x=>x.name===p.name);
+ if(lika.length<2)return namn;
+ lika.sort((x,y)=>String(x.created_at||'').localeCompare(String(y.created_at||''))||String(x.id).localeCompare(String(y.id)));
+ return namn+' ('+(lika.indexOf(p)+1)+')';
+}
+function ritaProjektFlikar(){
+ const bar=$('projektFlikar');if(!bar)return;
+ const aktiv=aktivtProjekt();
+ if(aktiv&&!oppnaProjekt.includes(aktiv)){oppnaProjekt.push(aktiv);flikSpara(PROJEKTFLIK_NYCKEL,oppnaProjekt);}
+ const stangda=PF.projects.filter(p=>p.status==='aktiv'&&!oppnaProjekt.includes(p.id));
+ const html='<span class="pj-etikett">Projekt</span>'
+  +oppnaProjekt.map(id=>'<div class="pj-flik'+(id===aktiv?' aktiv':'')+'"><a href="#projekt/'+id+'"'+(id===aktiv?' aria-current="page"':'')+'>'+esc(projektNamn(id))+'</a><button type="button" class="pj-flik-stang" data-projektflik-stang="'+id+'" aria-label="Stäng projektfliken '+esc(projektNamn(id))+'">×</button></div>').join('')
+  +(stangda.length?'<details class="pj-flik-meny"><summary aria-label="Öppna ett projekt i ny flik" title="Öppna ett projekt">+</summary><div>'+stangda.map(p=>'<a href="#projekt/'+p.id+'">'+esc(projektNamn(p.id))+'</a>').join('')+'</div></details>':'')
+  +(!oppnaProjekt.length&&!stangda.length?'<span class="pj-tom">'+(projektLast?'Inga aktiva projekt':'Öppna ett projekt under Projekt')+'</span>':'');
+ // Live-uppdateringen ritar annars om raden var femte sekund och stänger en öppen meny.
+ if(bar.dataset.ritad===html)return;
+ const oppen=!!bar.querySelector('.pj-flik-meny')?.open;
+ bar.innerHTML=html;bar.dataset.ritad=html;
+ if(oppen){const m=bar.querySelector('.pj-flik-meny');if(m)m.open=true;}
+}
+function stangProjektFlik(id){
+ const i=oppnaProjekt.indexOf(id);if(i<0)return;
+ oppnaProjekt.splice(i,1);flikSpara(PROJEKTFLIK_NYCKEL,oppnaProjekt);
+ if(id===aktivtProjekt())location.hash=oppnaProjekt.length?'#projekt/'+oppnaProjekt[Math.min(i,oppnaProjekt.length-1)]:'#projects';
+ ritaProjektFlikar();
+}
+
+// Produktpaneler per projekt. En panel visar bara det som finns belagt; tills projektet har
+// egna tabeller är underlaget ett daterat prov och märks så, aldrig som live-data.
+const PROJEKT_PANELER=[{passar:p=>/nyhetspodd|lokalnyhet/i.test(p.name||''),rita:panelLokalnyheter}];
+const LOKALNYHETER_UNDERLAG={
+ datum:'20 oktober 2026',
+ kalla:'docs/research/2026-10-20-ai-lokalnyheter-pi-durable-news-agent.md',
+ steg:[['Insamling','Prov klart, adapter saknas','pagar'],['Bedömning (Jev)','Ej startad','ej'],['Urval och ordning','Ej byggt','ej'],['Manus','Ej byggt','ej'],['Granskning','Redaktören godkänner','beslut'],['Ljud (TTS)','Ej byggt','ej'],['Publicering','Ej byggt','ej']],
+ kallor:[
+  ['Upplands-Bro kommun · nyheter','Behöver adapter','beslut','Inbyggd länkinsamling gav 0 poster. Sidans inbäddade lista har 382 artiklar, 5 från veckan före provet.'],
+  ['Upplands-Bro kommun · evenemang','Datum saknas','fel','Länkarna till evenemangskalendern missas. Utvinningen ger publiceringsdatum men inte evenemangstid.'],
+  ['Kungsängens församling · aktuellt','Delvis','kors','Beskrivande text hämtas. PDF och kalender saknar hantering.']
+ ],
+ nyheter:[
+  ['Nyhet','Mycket kul att göra på höstlovet','Publicerad 20 okt 2026','Rubrik, text och datum utvunna (806 tecken)',''],
+  ['Nyhet','Förändring i kommunens ledning','Publicerad 19 okt 2026','Rubrik, text och datum utvunna (549 tecken)',''],
+  ['Nyhet','Första riskerna – så skyddar vi unga från kriminalitet','Publicerad 16 okt 2026','Rubrik, text och datum utvunna (2 622 tecken)',''],
+  ['Evenemang','Författarbesök av lokal författare','Evenemang 21 okt 2026 kl 19–20.30','Utvinningen gav bara publiceringsdatum 13 aug','Evenemangstid saknas']
+ ],
+ beslut:[['A','Källadapter för kommunens lista och kalender, med publiceringsdatum skilt från evenemangstid'],['B','Unicode-säker matchning som skiljer å, ä och ö'],['C','Fast utvärderingsunderlag med dubbletter, gamla och framtida poster'],['D','Budgetbegränsat liveprov: kostnad per godkänd nyhet och redigeringstid']]
+};
+function panelLokalnyheter(){
+ const u=LOKALNYHETER_UNDERLAG,klass={pagar:'ux-klar',beslut:'ux-beslut',fel:'ux-fel',kors:'ux-kors',ej:'ux-okand'};
+ return '<section class="pj-panel" aria-labelledby="pjPanelRubrik"><div class="pj-panel-topp"><div><h3 id="pjPanelRubrik">Produktpanel · lokala nyheter</h3><p class="muted">Underlag från tekniskt prov '+esc(u.datum)+'. Ingen livekoppling ännu: projektet saknar egna tabeller för källor, nyheter och avsnitt.</p></div><span class="pj-chip ux-beslut">Inte live-data</span></div>'
+  +'<h4>Avsnittets kedja</h4><ol class="pj-kedja">'+u.steg.map((s,i)=>'<li class="'+klass[s[2]]+'"><span class="pj-nr">Steg '+(i+1)+'</span><b>'+esc(s[0])+'</b><span>'+esc(s[1])+'</span></li>').join('')+'</ol>'
+  +'<div class="pj-tva"><div><h4>Källor ('+u.kallor.length+')</h4><ul class="pj-lista">'+u.kallor.map(k=>'<li><div class="pj-rad"><b>'+esc(k[0])+'</b><span class="pj-chip '+klass[k[2]]+'">'+esc(k[1])+'</span></div><p>'+esc(k[3])+'</p></li>').join('')+'</ul></div>'
+  +'<div><h4>Nyheter i provet ('+u.nyheter.length+')</h4><ul class="pj-lista">'+u.nyheter.map(n=>'<li><div class="pj-rad"><span class="pj-chip ux-okand">'+esc(n[0])+'</span>'+(n[4]?'<span class="pj-chip ux-beslut">'+esc(n[4])+'</span>':'')+'</div><b>'+esc(n[1])+'</b><p>'+esc(n[2])+' · '+esc(n[3])+'</p></li>').join('')+'</ul></div></div>'
+  +'<div class="pj-tva"><div><h4>Manus och ljud</h4><p class="muted">Svenskt manus, röst och Spotify är inte byggda. Kostnad per godkänd nyhet och redigeringstid är okända tills liveprovet (D) körts.</p><div class="pj-knappar"><button type="button" disabled>Generera manus</button><button type="button" disabled>Generera ljud</button><button type="button" disabled>Godkänn och publicera</button></div></div>'
+  +'<div><h4>Nästa beslut (inte beställt)</h4><ul class="pj-beslut">'+u.beslut.map(b=>'<li><b>'+esc(b[0])+'</b><span>'+esc(b[1])+'</span></li>').join('')+'</ul></div></div>'
+  +'<p class="muted pj-kalla">Källa i repot: <code>'+esc(u.kalla)+'</code></p></section>';
+}
+function ritaProjektVy(){
+ const vy=$('projektVy'),id=aktivtProjekt();if(!vy||!id)return;
+ const p=PF.projects.find(x=>x.id===id);
+ // Ett läsfel är aldrig "finns inte": utan lyckad läsning visas felet, efter en lyckad läsning
+ // visas den senaste datan med en tydlig varning om att den kan vara inaktuell.
+ if(!p){delete vy.dataset.ritad;
+  vy.innerHTML=pfFel?'<section class="card"><h2>Kunde inte hämta projektet</h2><p class="muted">Läsningen från Zeus misslyckades: '+esc(pfFel)+'. Ett nytt försök görs vid nästa uppdatering.</p></section>'
+   :'<section class="card"><h2>'+(projektLast?'Projektet finns inte':'Hämtar projektet…')+'</h2><p class="muted">'+(projektLast?'Projektet kunde inte hittas bland dina projekt. Stäng fliken eller välj ett annat projekt.':'Projektdata läses från Zeus.')+'</p></section>';
+  return;}
+ const namn=projektNamn(id);$('viewTitle').textContent=namn;$('headerView').textContent=namn;
+ const panel=PROJEKT_PANELER.find(x=>x.passar(p));
+ const varning=pfFel?'<p class="pj-inaktuell" role="status">Senaste hämtningen misslyckades ('+esc(pfFel)+'). Uppgifterna nedan är från den senaste lyckade hämtningen och kan vara inaktuella.</p>':'';
+ const html=varning+(panel?panel.rita(p):'')+projectDetailHtml(id,true);
+ if(vy.dataset.ritad!==html){vy.innerHTML=html;vy.dataset.ritad=html;}
+}
+const _laddaPortfolj=loadPortfolio;
+// Bara en lyckad läsning gör att ett saknat projekt kan visas som borttaget.
+loadPortfolio=async function(){const r=await _laddaPortfolj.apply(this,arguments);if(r===true)projektLast=true;ritaProjektFlikar();if(aktivtProjekt())ritaProjektVy();return r;};
+document.addEventListener('click',e=>{
+ const t=e.target;if(!t?.closest)return;
+ const stang=t.closest('[data-projektflik-stang]');if(stang){e.preventDefault();stangProjektFlik(stang.dataset.projektflikStang);return;}
+ const meny=t.closest('.pj-flik-meny a');if(meny)meny.closest('details').open=false;
+});
+window.addEventListener('hashchange',()=>{ritaProjektFlikar();ritaProjektVy();});
+ritaProjektFlikar();ritaProjektVy();
+// ---------- End projektflikar ----------
 </script>
 </body>
 </html>
