@@ -7,11 +7,11 @@ from cloud.preview_http import _global_unicast, bounded_get, public_addresses
 from cloud.publish_flow import PublicationPending
 
 
+NAT64_DENIED = ('64:ff9b::127.0.0.1', '64:ff9b::169.254.169.254',
+                 '64:ff9b::10.0.0.1', '64:ff9b::8.8.8.8',
+                 '64:ff9b:1::7f00:1', '64:ff9b:1::a9fe:a9fe')
 DENIED = ('224.0.0.1', '239.255.255.250', 'ff02::1', 'ff0e::1',
-          '2606:4700:4700::1111%lo', '2606:4700:4700::1111%1',
-          '64:ff9b::127.0.0.1', '64:ff9b::169.254.169.254',
-          '64:ff9b::10.0.0.1', '64:ff9b::8.8.8.8',
-          '64:ff9b:1::7f00:1', '64:ff9b:1::a9fe:a9fe')
+          '2606:4700:4700::1111%lo', '2606:4700:4700::1111%1') + NAT64_DENIED
 
 
 class PreviewAddressPolicyTests(unittest.TestCase):
@@ -24,7 +24,7 @@ class PreviewAddressPolicyTests(unittest.TestCase):
                     public_addresses('demo-immutable.vercel.app')
 
     def test_nat64_translation_prefixes_are_denied(self):
-        for address in DENIED[-6:]:
+        for address in NAT64_DENIED:
             with self.subTest(address=address):
                 self.assertFalse(_global_unicast(address))
 
