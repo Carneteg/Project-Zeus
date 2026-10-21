@@ -29,3 +29,26 @@ Gamla zeus_kor_sjalvtester och dess workergrants bevaras. Den nya nattfunktionen
 Claude områdesgranskar exakt head och befintlig budget-/rapportsäkerhet. Efter grön CI och review kan PR mergas. Installation sker först enligt huvudregel för mergade migrationer, med tillåten branch/torrkörning, SQL-hash, självtester och advisorgranskning. Tidigare röda nattloggar skrivs aldrig om.
 
 Ingen riktig produktleverans, kontinuerlig drift eller full pilotacceptans följer av denna rättning.
+
+## Granskning och återställning
+
+Claude godkände SQL och tester på 3d4f5be5872547fd935a5a0bdc32c3803eaf4b7d utan blockerande fynd (PR135, kommentar6307866461). PG16 CI39541628066: nattentrypoint73sviter,462/462testfall. Synken efter #111 ändrar endast dokumentation; SQL och tester är identiska.
+
+Före installation ska SQL-regelns branch/torrkörning, hash och självtester verifieras. Efter installation kontrollera:
+
+```sql
+select command from cron.job where jobname = 'zeus-sjalvtester';
+```
+
+Kommandot ska vara select public.zeus_kor_sjalvtester_natt(). Kontrollera också SECURITY INVOKER, approllernas nekade EXECUTE och advisorresultat.
+
+Återställning vid fel, som en separat kontrollerad driftåtgärd:
+
+```sql
+select cron.schedule('zeus-sjalvtester', '15 2 * * *', 'select zeus_kor_sjalvtester()');
+drop function public.zeus_kor_sjalvtester_natt();
+```
+
+Återinstallera vid behov endast den tidigare funktionsdefinitionen för zeus_projektrapport_skriv från091 och zeus_selftest_projektbygge från082 med bibehållna signaturer och ACL:er. Kör inte hela historiska migrationer blint. Kontrollera cronkommandot, ACL:er och tidigare självtester igen. Den gamla köraren återinför de tidigare kända nattfelen; återställning är därför en tillfällig reservväg, inte en lösning. Ingen budget, projektdata eller gammal logg ska skrivas om.
+
+Icke blockerande förbättringar från granskningen (separat uppföljning): rapportavrundning till två decimaler och extra RESET ROLE i köraren efter varje svit. Ingen av dessa har smugit in i den granskade SQL-koden.

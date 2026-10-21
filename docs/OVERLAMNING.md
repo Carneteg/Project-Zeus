@@ -960,6 +960,52 @@ Rättning: cloud_runtime.control_client validerar samma fasta projekt/main, för
 Oberoende kvitto6292849962 godkänner exakt d739d0ddef4482148e5d6ff0c4ae3489d10ab331 mot main a7ea430 utan blockerare. Claude verifierade392cloud, tests med1hoppat, preflight och10/10CI. Fem mutationer fångar borttagen config/.envgrind och återinförd PC-get_client i alla tre entrypoints. Codex verifierade80/80fokuserade och tre PC-klientmutationer; aktuell CI392cloud/515tests grön. Den äldre lokala fullkörningens enda fel var RecoveryIdentity-attrappen före d739d0d; rättad och omkörd. Denna slutcommit ändrar enbart överlämningen; runtime/test/workflow är identiska med granskad d739d0d. Ny slut-CI före merge. Tobias har godkänt merge och omprov; PCavstängning/autostart kvitterad. Kvot1/dygn och250kr bevaras. Ingen produktleverans påstås.
 
 
+### Projektflikar i Kommandobryggan (Claude, 2026-10-20, Tobias beställning)
+
+- **Beställningen:** dashboarden för lokala nyheter ska finnas i Zeus admin,
+  och varje projekt ska ha en egen flik så att Zeus och projekten inte blandas.
+- **Projektflikar:**
+  - Projekten ligger i en egen flikrad, märkt PROJEKT och blå, under Zeus
+    gröna vyflikar.
+  - Adressen är `#projekt/<id>`. "Öppna" på ett projektkort öppnar
+    projektets flik, och "+" i projektraden öppnar fler projekt.
+  - Zeus flikrad kan aldrig få en projektflik.
+- **Innehåll i projektets flik:** samma budget, förlopp och mandat som
+  projektdetaljen, i det mörka temat. Överst ligger projektets egen
+  produktpanel, när en sådan finns.
+- **Produktpanel för Lokala AI-nyhetspoddar:**
+  - kedjan i sju steg, de tre källorna, de fyra nyheterna i provet och
+    nästa beslut A–D;
+  - märkt "Inte live-data", eftersom underlaget är provet från 20 oktober
+    (#108) och projektet saknar egna tabeller.
+- **Bara visning.** Ingen SQL, inga nya RPC:er och inga flaggor. Bara läsning
+  av samma `board_projects` och de andra portföljtabellerna som förut. Vilka
+  flikar som är öppna sparas bara i webbläsaren.
+- **Notering, inte åtgärdad:** `board_projects` har två aktiva rader med
+  namnet "Lokala AI-nyhetspoddar", skapade 19 oktober. Flikarna numreras
+  därför (1) och (2). Om en av dem ska bort är det Tobias beslut.
+- **Nästa steg:** egna tabeller för källor, nyheter och avsnitt (beslut A–D)
+  gör panelen live. Innan dess visas ingen påhittad data.
+
+
+
+### 2026-10-20 — Codex rättar och återgranskar projektflikar111 efter Tobias ”rätta”
+
+Claude-kvittot6294930658 och a29e15f bevaras. R2 samt första läsfel/cachevarning är verifierade; kvarvarande lyckad tom läsning→fel reproducerades och rättades i22. Bara true kvitterar nu lyckad läsning. Sex normala Node/vm-regressioner, inkopplade i obligatoriskt projektförloppsprov, är gröna; separat faktiskt anropad läsgranskare godkände kod/testhashar och fångade båda återinförda villkoren. Browserresan täcker även denna övergång och avslutad status; lokal Chromium saknas så slut-CI krävs. Se docs/ux/PROJEKTFLIKAR-R1-R2-20261020.md. Claude ska områdesgranska exakt nya head före merge. Ingen cloud/SQL/workflow/infra/flagga/budget ändrad och ingen ny körning. Main502dfbe bevaras genom tvåförälderssynk; äldre122-fynd gäller historiska33a574f.
+
+
+### 2026-10-21 — Codex återupptar avbrutet sparande och rättar beslutsformuläret
+
+Tobias bad uttryckligen att återförsöka den utgångna approval-åtgärden. R1/R2-kompletteringen bevaras. Bilden visar ljus text på vit förslagsruta: lokalt ljust beslutsformulär får sammanhängande kontrast, tydliga budgetfält och kortare etiketter. Omgivningens valda mörka tema behålls. Budgetspärrar, motsägelsebekräftelse och mandat oförändrade. Claude ska granska exakt nya head före merge; ingen produktionspublicering påstås.
+
+
+### Tobias beslut 2026-10-21: förvald projektbudget och tydlig stoppstatus
+
+För nya projekt är standardbudgeten 500 kr totalt om Tobias inte anger annat. Formuläret förväljer 500 kr bygge och 0 kr för verktyg, annonser och utskick; fördelningen kan ändras före godkännande. Befintliga beslut och budgetsummor skrivs inte över. Detta höjer inte Zeus gemensamma månadstak och ger inget nytt mandat. Status dödad visas som Stoppat, aldrig som en färdig leverans; ett stoppat projekt får inte en grön klar-indikator. Bilden visar två olika projekt med samma namn, ett stoppat och ett aktivt, båda med misslyckat bygge. Ingen omstart eller sammanslagning utförs genom denna visningsrättning.
+
+
+2026-10-21 Codex, uppföljning111: CI39540062301 har gröna kontrakt/Python/moln/DB/Edge/Node men ett gammalt browser-antagande om tom budget. Exakt assertion väntade på knapp utan maxbelopp; nya godkända standarden visar500kr. Browserprovet kontrollerar nu500+0+0+0, manuellt250kr och att omritning bevarar ägarens inmatning. Inga produktionsändringar eller schemaändringar. Claude ska granska sammanlagd111 inkl kontrast/default/stoppstatus på slut-SHA. Direktchatten134 saknar ännu backend och får inte presenteras som klar.
+
 ### 2026-10-20 — Codex: Git-fixturens underhållsregression
 
 #115:s fixerade cloud/test_pipeline.py bevaras byteoförändrad. Ny separat regression kräver båda avstängningsflaggorna i alla fyra verkliga fetchanrop;16/16fokuserade prov gröna och två enskilda skyddsmutationer fångas. Separat Codex-läsgranskare har faktiskt kört1/1utan blockerare; Claude-områdesreview och exakt slut-CI återstår. Bas6cddad8a0e30fb4f7fbbe0df88bf1d64511f4ad4. Se docs/cloud/reviews/PIPELINE-MAINTENANCE-20261020.md för CI-källa, Trace2-bevis, avgränsad kö och handoff. Inga parallella writes i103/114/115,SQL,UI,workflow/provisionering, ingen aktivering eller full leverans. TillClaude: granska nya test-/bevisfiler; kommentaren är inte mottagningskvittens.
@@ -968,6 +1014,7 @@ Oberoende kvitto6292849962 godkänner exakt d739d0ddef4482148e5d6ff0c4ae3489d10a
 ### 2026-10-20 — Codex: #116 synkad mot main502dfbe
 
 Faktiskt Claude-godkännande6292669060 av originalhead d0c37cf08ed0397b7a2a408b84f40c6ded479798 är återläst; det var inte enbart en utskickad order. Dess kodblobbar bevaras exakt: regression1fddd9c6 och mutationsbevis3499ec0a. Main502dfbe425195edda14f3b23b263f4a46394dab2 införlivas med två föräldrar, utan omskriven historik. Både main:s och #116:s dokumentposter behålls; den äldre postens vänteläge är historik. Egna393/393cloud,16/16fokuserade och båda minnesmutationer med4rätta assertionfel/0errors är gröna; separat läsgranskare har faktiskt kvitterat egen16/16körning, exakta blobbar och båda mutationer. Ny oberoende headbunden diffreview och full CI krävs på den synkade slutheaden; äldre grön CI återanvänds inte. Se rapportens daterade integrationsavsnitt för aktuell prioriterad ägar-/beroendekö. Ingen mainmerge, driftkontroll, livepipeline, produktionsSQL, nyckelläsning eller flagg-/budget-/kvotändring utförd. Full ACCEPTANSPROV-OBEMANNAD återstår.
+
 
 
 ### 2026-10-21 — stabilisering av nattens självtester (Codex)

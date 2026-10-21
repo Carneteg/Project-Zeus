@@ -308,10 +308,21 @@ Zeus är koordinatorn; detta är kärnans generella test/publiceringskontrakt, i
 - 2026-10-20, Codex: Kör molnstarten med verkliga entrypoints utan leverantörsnycklar. worker.get_client är PC-startkod med obligatorisk ANTHROPIC_API_KEY och får inte användas för molnets databasanslutning, agentkvitto eller reconcile. En ren kontrollplansklient ska bevara projekt/main/.env/nyckelgrindarna; modellen använder alltjämt växeln och Vault. Importprov och attrappad run_once upptäckte inte startfelet i39434824468.
 
 
+- 2026-10-20, Codex (#111-rättning): Ett tidigare lyckat tomt svar gör inte nästa läsfel till bevis på att projektet fortfarande saknas. Prova tom→fel→tom samt data→fel→återhämtning i den aktiva vyn. Kräv uttrycklig true-kvittens från loadern; undefined betyder inte framgång. Koppla nya fristående regressioner till det befintliga obligatoriska CI-kommandot.
+
+
+### Tobias beslut 2026-10-21: förvald projektbudget och tydlig stoppstatus
+
+För nya projekt är standardbudgeten 500 kr totalt om Tobias inte anger annat. Formuläret förväljer 500 kr bygge och 0 kr för verktyg, annonser och utskick; fördelningen kan ändras före godkännande. Befintliga beslut och budgetsummor skrivs inte över. Detta höjer inte Zeus gemensamma månadstak och ger inget nytt mandat. Status dödad visas som Stoppat, aldrig som en färdig leverans; ett stoppat projekt får inte en grön klar-indikator. Bilden visar två olika projekt med samma namn, ett stoppat och ett aktivt, båda med misslyckat bygge. Ingen omstart eller sammanslagning utförs genom denna visningsrättning.
+
+
+2026-10-21 Codex, uppföljning111: CI39540062301 har gröna kontrakt/Python/moln/DB/Edge/Node men ett gammalt browser-antagande om tom budget. Exakt assertion väntade på knapp utan maxbelopp; nya godkända standarden visar500kr. Browserprovet kontrollerar nu500+0+0+0, manuellt250kr och att omritning bevarar ägarens inmatning. Inga produktionsändringar eller schemaändringar. Claude ska granska sammanlagd111 inkl kontrast/default/stoppstatus på slut-SHA. Direktchatten134 saknar ännu backend och får inte presenteras som klar.
+
 - 2026-10-20, Codex: Ett flakigt Git-fixturfel kan uppstå först vid TemporaryDirectory.cleanup trots att alla assertions passerat. Bevara det röda jobbets SHA/logg, observera verkliga child_start och lås gc.auto=0 samt maintenance.auto=false på varje fetch. Prova varje flaggas borttagning separat. Om en annan ägare redan mergat fixen, kasta inte bort den med en parallell helpervariant; lägg bara fristående regression ovanpå aktuell main.
 
 
 - 2026-10-20, Codex: Kontrollera faktiska reviewkommentarer innan ett integrationshinder upprepas. Ett redan lämnat godkännande kan missas i passloggen. Vid main-synk: bevara båda föräldrarna och alla append-only-poster, verifiera granskade kodblobbar byte för byte och kräv ny oberoende diffreview samt CI på den nya headen.
+
 
 
 ### 2026-10-21 — stabilisering av nattens självtester (Codex)
