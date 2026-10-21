@@ -6,17 +6,26 @@ Bas: `main@502dfbe425195edda14f3b23b263f4a46394dab2`
 Skrivande ägare för detta dokument: Codex  
 Oberoende läsgranskare av källäge: Codex-subagent (inga filer ändrade)
 
-Detta dokument fryser minsta fail-closed-kontrakt för att hindra en gammal
+Detta dokument föreslår minsta fail-closed-kontrakt för att hindra en gammal
 GitHub Actions-körning från att få privilegier efter att `main` eller
 godkännandepolicyn har ändrats. Det ändrar ingen workflow, SQL, hemlighet,
 behörighet, budget eller feature flag.
 
 ## 1. Verifierat nuläge
 
+Kompletterande läsning 2026-10-21 på `main@5cc32e67cf99a7384f3f28a2aace6514ee55b24e`:
+`EXECUTION_APPROVED = True` och `SPLIT_BUILD_READY = True` i `cloud_runtime.py`
+(blob `3585c8aa5854bc83a1e428543bc8ee542d507b9d`). Livekörning
+`39437920246` på `502dfbe` har tidigare lyckats, men levererade inget
+produktpaket. Flaggläge och lyckad molnstart är inte bevis på freshness-skydd
+eller verifierad produktleverans. Tabellen nedan bevarar övrig historisk bas.
+
+
 Följande källor lästes på basen ovan:
 
 | Källa | Blob | Relevant observation |
 |---|---|---|
+| `.github/workflows/zeus-project-infrastructure.yml` | `43b9dbe1894bb11013e11170bfe08e75504635c8` (kontrollerad på `5cc32e67`) | `prepare` använder service-role och produkttoken bakom `zeus-cloud`; schedule `17 * * * *`, main-push och dispatch. Omfattas av båda skyddslagren. |
 | `.github/workflows/zeus-build-live.yml` | `93b2ecb7412396bc6110770b4ab7176558034aee` | Kodgrinden kör utan hemligheter, men efterföljande jobb refererar `zeus-cloud` och får service-/Git-hemligheter. |
 | `.github/workflows/zeus-cloud-run.yml` | `60eb4f…` | Äldre liveväg använder också `zeus-cloud` och privilegierade hemligheter. |
 | `cloud_runtime.py` | `3585c8aa5854bc83a1e428543bc8ee542d507b9d` | Godkännande är kodkonstanter i den SHA som körs, inte en färsk extern policyfråga. |
@@ -84,7 +93,7 @@ Regeln är godtagbar som admission endast om samtliga följande förvillkor är
 verifierade:
 
 - alla privilegierade credentials för `prepare`, `agent`, `publish`,
-  `reconcile` och äldre livejobb är exklusivt environment-scope:ade; ingen
+  `reconcile`, projektinfrastrukturens `prepare` och äldre livejobb är exklusivt environment-scope:ade; ingen
   repository-/organization-secret eller annan fallback är läsbar före grinden,
 - varje credentialbärande jobb refererar exakt den skyddade miljön,
 - regeln är aktiverad på miljön och fail-closed; administrativ bypass är
@@ -99,13 +108,30 @@ ensamt återkalla en credential eller writer som redan har släppts in. Därför
 uppfyller custom rule ensam inte §2 eller acceptanskravet om nekad gammal
 writer.
 
+### Schemalagd provisionering omfattas också
+
+Projektinfrastrukturflödet ingår uttryckligen i båda lagren, utan undantag.
+Dess GitHub-skrivningar (repo/main, rotreservation och skrivbevis), Vercel-
+skapande och privilegierade kontrollplansanrop kräver samma färska identitet,
+policygeneration och operationsbundna capability som publicering.
+Det ändrar inte befintliga lease-, mandat-, budget- eller create-only-grindar.
+
+En manuell godkännare på den gemensamma miljön `zeus-cloud` stoppar även
+schemalagd provisionering tills någon godkänner. Obemannad drift kräver därför
+en verifierad automatisk fail-closed admissionregel för uttryckligen tillåtna
+schematriggers. Om GitHub-planen inte stödjer detta är körningen blockerad;
+godkännaren får inte tas bort bara för att få schemat att gå igenom.
+Ingen separat oskyddad miljö eller riskdispens införs genom kontraktet.
+En eventuell separat miljö kräver samma båda lager, ett uttryckligt beslut och
+egen verifiering innan credentialvägar flyttas.
+
 ### Lager 2 — per-operationkontroll och kortlivad capability
 
 Varje privilegierad nyckelåtkomst eller extern skrivoperation måste gå genom en
 oberoende admission-/credentialbroker eller proxy. Den ska kontrollera färsk
 auktoritativ `main`-head, workflow-SHA, central policygeneration och aktuellt
 run/attempt/fence **på nytt vid varje privilegierad operation**, inklusive
-publish, recover och verify. Ett tidigare godkänt jobb får inte återanvända en
+provisionering, publish, recover och verify. Ett tidigare godkänt jobb får inte återanvända en
 långlivad provider-, Git-, Vercel- eller service-role-credential.
 
 Det hållbara identitetsalternativet är GitHub OIDC. Jobbet begär ett signerat
@@ -121,7 +147,7 @@ federation. Broker, capabilityformat, credentialrotation, mottagande proxy och
 borttagning av gamla direkta secretvägar kräver separat design, ägarbeslut och
 oberoende review.
 
-Om något lager eller förvillkor inte kan visas ska liveflagga förbli blockerad.
+Om något lager eller förvillkor inte kan visas får skyddet inte slutkvitteras och inget nytt privilegierat pilot- eller acceptansprov startas med stöd av detta dokument.
 En environment-regel får införas först som defense in depth, men får inte
 redovisas som full revokering förrän lager 2 och den verkliga
 credentialmigreringen är verifierade.
@@ -174,7 +200,7 @@ måste därför kunna efterregistrera en sanningsenligt observerad effekt utan a
 
 ## 6. Obligatoriska acceptansprov
 
-Alla prov ska köras utan produktionsskrivning före aktivering.
+Alla negativa skyddsprov ska först köras isolerat utan produktionsskrivning, före ett nytt privilegierat pilot- eller acceptansprov.
 
 | Prov | Förväntat verifierbart resultat |
 |---|---|
@@ -191,6 +217,7 @@ Alla prov ska köras utan produktionsskrivning före aktivering.
 | Gammal workflow saknar den nya klientkoden | nekas av plattformsgrind eller saknar helt privilegierade credentials |
 | Övertagande efter checkpoint | gammal writer/attempt nekas; ny attempt återupptar utan duplicerad extern effekt |
 | Logg-/artefaktgranskning | inga hemligheter eller capabilityvärden exponeras |
+| Schemalagd projektprovisionering med aktuell respektive gammal SHA | aktuell tillåten trigger kan passera automatisk admission; gammal SHA nekas före credentials och skrivningar; inget tyst undantag |
 | Bypassförsök | nekas, eller registreras som blockerande plattformsavvikelse |
 
 Det starkaste provet är en verklig rerun av en tidigare workflow-SHA efter att
@@ -215,8 +242,19 @@ utan uttrycklig överlämning.
 
 ## 8. Stopplinje
 
-Detta dokument är inte acceptansbevis. Molnbyggmotorn får inte aktiveras enbart
-för att kontraktet finns. Aktivering kräver:
+Detta dokument är ett förslag och inget acceptansbevis. Båda kodflaggorna är
+redan `True` på den kompletterande mainbasen i §1; formuleringen ska inte
+tolkas som att driften är avstängd. Dokumentet ändrar inga flaggor eller scheman.
+
+Tobias behöver uttryckligen besluta om det befintliga flaggläget och den
+schemalagda provisioneringen ska behållas medan de två skyddslagren saknas,
+eller pausas genom en separat granskad ändring. Uteblivet svar är inget nytt
+riskgodkännande. En flaggändring ensam stoppar inte nödvändigtvis gamla
+workflows eller provisioneringsflödet och är därför inte full revokering.
+
+Till dess får inget nytt privilegierat pilot- eller acceptansprov startas med
+stöd av detta förslag och obemannad drift får inte förklaras verifierad.
+Slutkvittens av freshness-skydd och sådana nya prov kräver:
 
 - verifierad plattformsadmission som stoppar gamla workflow före secrets, **samt** lager 2 med per-operationkontroll och verifierad migrering bort från direkta långlivade credentials,
 - verkligt negativt rerunprov,
