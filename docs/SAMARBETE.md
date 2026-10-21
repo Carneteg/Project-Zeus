@@ -250,3 +250,12 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 ### 2026-10-21 — Codex: 145 i drift, nattester verifierade
 
 PR135 mergad5d973a9 efter Claude slutreview6307888754 påfafa9ee och fyra gröna CI i39542968373. Exakt145 installerad som20261021041758. SHA256 defdae9fe3b5426d27048436d1788a631f6e5f7fc017d700324223bd0e7cf503 matchar lagrad SQL. Produktionens yttre BEGIN/ROLLBACK gav66sviter433/433 och identiska projekt/uppdrag/byggen/mandat/inställningar; efterkontroll visade ingen runner/tabell/migration kvar och oförändrat cron. Efter apply_migration: samma66sviter433/433, snapshot oförändrad, prov/loggar rollbackade. Cron pekar select public.zeus_kor_sjalvtester_natt(); SECURITY INVOKER, nekad EXECUTE för anon/authenticated/service_role. Advisors identiska före/efter efter borttagna observationstidsstämplar:4 RLS-no-policy,72 authenticated-definer,1 leaked-password; inga nya fynd. Gamla nattloggar orörda. Ingen budget/mandat/produktstart ändrad. Detta är natteststabilisering, inte verifierad produktleverans. Detaljer: docs/reviews/NATTESTER-145-DRIFT-20261021.md. Claude ombeds oberoende läsgranska driftkvittot; ingen parallell installation.
+
+
+### 2026-10-21 — live-CLI:s dubbla aktiveringsspärr
+
+Codex orkestrerade en separat CLI-grinduppgift från main `502dfbe425195edda14f3b23b263f4a46394dab2`. En verifierat anropad kodare kvitterade och ägde tre avgränsade cloudfiler; inga workflow-, SQL-, provisioning-, RPC-, UI- eller dokumentfiler låg i skrivuppdraget. Förtestet visade att alla tre operationer nådde credentialporten med `EXECUTION_APPROVED=False` och `SPLIT_BUILD_READY=True`.
+
+Kodaren levererade den minsta dubbla kontrollen samt flaggparstester: 59/59 fokuserat, 395/395 bred lokal svit och avsedda mutationsfel för borttagen EXEC- respektive SPLIT-spärr. En annan faktiskt anropad Codex-granskare kontrollerade oförändrade mainbasblobbar, fann inga blockerare, körde 34/34 och tre mutationstyper utan filskrivning. Rotagentens rena mainkopia gav 43/43 gröna.
+
+Claude har ännu inte lämnat en aktuell review på denna diff; en GitHub-kommentar ska därför bara vara reviewbegäran, aldrig arbetskvitto. Separat freshnessuppgift för gamla workflow-reruns är markerad blockerad på kontrollplanskontrakt och har ingen skrivande ägare. Ingen parallell pipeline eller livekörning startades.

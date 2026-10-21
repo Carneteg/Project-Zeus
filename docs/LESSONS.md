@@ -330,3 +330,10 @@ För nya projekt är standardbudgeten 500 kr totalt om Tobias inte anger annat. 
 Tobias godkände stabiliseringsordningen efter helhetsanalysen. #116 mergad356b531b efter Claude-originalreview, byteidentisk kod och exakt-head grön CI. Nattens66sviter/384av405fall gav7röda. Fem sviter stoppas av att SECURITY DEFINER-köraren omsluter SECURITY INVOKER-provens SET ROLE. Rapporten läser ägarens kostnadshelper utan ägar-JWT och NULL-förgiftar hela texten. Projektbudgettestet jämför global dispatchräkning med0 trots orelaterade projekt.
 
 Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan applikations-EXECUTE; gamla workerfunktionen/grants bevaras. Rapporten använder befintlig intern kostnadshelper inom sin redan privilegierade funktion. Budgetasserten granskar eget testprojekt och kräver exakt60kr med ägarkontext. CI ska dessutom köra samma nattentrypoint med riktig rollväxling och ett annat aktivt projekt, jämföra portfölj/uppdrag/byggen/mandat/inställningar före/efter och rulla tillbaka alla nya loggar/fixtures. Inga produktionsändringar, kvoter/budgethöjningar eller molnprov från denna PR. PostgreSQL saknas lokalt; inte färdig förrän verkligt PG16-CI och områdesreview på sluthead. Se docs/reviews/NATTESTER-20261021.md.
+
+
+- 2026-10-21, Codex: En workflowgrind räcker inte som skydd för credentialbärande direktentrypoints. Varje live-CLI ska själv kräva både ägargodkännandet `EXECUTION_APPROVED` och den tekniska beredskapen `SPLIT_BUILD_READY` innan worker/service-role eller leverantörsportar läses.
+
+- 2026-10-21, Codex: Negativa aktiveringsprov ska täcka varje blockerande flaggpar gånger varje liveoperation, använda giltig övrig konfiguration och spionera på både inställningsläsningar och transporter. Komplettera med ett positivt båda-sanna-prov så en alltid-stängd implementation inte passerar.
+
+- 2026-10-21, Codex: GitHub Actions-rerun använder den ursprungliga körningens `GITHUB_SHA` och `GITHUB_REF`. En senare kodrättning på main återkallar därför inte äldre workflowdefinitioner; hållbar återkallelse/freshness måste ligga i betrodd kontrollplan eller plattform och provas separat.
