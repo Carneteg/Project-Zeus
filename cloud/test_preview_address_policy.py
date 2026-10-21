@@ -16,10 +16,13 @@ TRANSLATION_DENIED = NAT64_DENIED + IPV4_COMPATIBLE_DENIED
 SITE_LOCAL_DENIED = ('fec0::', 'fec0::1',
                      'feff:ffff:ffff:ffff:ffff:ffff:ffff:ffff')
 RESERVED_IPV6_DENIED = ('4000::1', '5f00::1', 'fbff::1')
+MAPPED_IPV4_DENIED = ('::ffff:127.0.0.1', '::ffff:10.0.0.1',
+                      '::ffff:169.254.169.254', '::ffff:224.0.0.1',
+                      '::ffff:240.0.0.1', '::ffff:100.64.0.1')
 DENIED = ('224.0.0.1', '239.255.255.250', 'ff02::1', 'ff0e::1',
           '2606:4700:4700::1111%lo',
           '2606:4700:4700::1111%1') + TRANSLATION_DENIED + \
-          SITE_LOCAL_DENIED + RESERVED_IPV6_DENIED
+          SITE_LOCAL_DENIED + RESERVED_IPV6_DENIED + MAPPED_IPV4_DENIED
 
 
 class PreviewAddressPolicyTests(unittest.TestCase):
@@ -36,8 +39,8 @@ class PreviewAddressPolicyTests(unittest.TestCase):
             with self.subTest(address=address):
                 self.assertFalse(_global_unicast(address))
 
-    def test_site_local_and_reserved_ipv6_are_denied(self):
-        for address in SITE_LOCAL_DENIED + RESERVED_IPV6_DENIED:
+    def test_non_public_ipv6_classes_are_denied(self):
+        for address in SITE_LOCAL_DENIED + RESERVED_IPV6_DENIED + MAPPED_IPV4_DENIED:
             with self.subTest(address=address):
                 self.assertFalse(_global_unicast(address))
 
