@@ -1,0 +1,200 @@
+# Kontrakt: freshness och revokering före privilegierad molnkörning
+
+Status: **förslag, ej implementerat eller aktiverat**  
+Datum: 2026-10-21  
+Bas: `main@502dfbe425195edda14f3b23b263f4a46394dab2`  
+Skrivande ägare för detta dokument: Codex  
+Oberoende läsgranskare av källäge: Codex-subagent (inga filer ändrade)
+
+Detta dokument fryser minsta fail-closed-kontrakt för att hindra en gammal
+GitHub Actions-körning från att få privilegier efter att `main` eller
+godkännandepolicyn har ändrats. Det ändrar ingen workflow, SQL, hemlighet,
+behörighet, budget eller feature flag.
+
+## 1. Verifierat nuläge
+
+Följande källor lästes på basen ovan:
+
+| Källa | Blob | Relevant observation |
+|---|---|---|
+| `.github/workflows/zeus-build-live.yml` | `93b2ecb7412396bc6110770b4ab7176558034aee` | Kodgrinden kör utan hemligheter, men efterföljande jobb refererar `zeus-cloud` och får service-/Git-hemligheter. |
+| `.github/workflows/zeus-cloud-run.yml` | `60eb4f…` | Äldre liveväg använder också `zeus-cloud` och privilegierade hemligheter. |
+| `cloud/cloud_runtime.py` | aktuell blob på basen | Godkännande är kodkonstanter i den SHA som körs, inte en färsk extern policyfråga. |
+| `cloud/live_pipeline.py` | `2b815e…` | Befintlig pipelinegrind verifierar inte att workflow-SHA fortfarande är godkänd `main`. |
+| `cloud/trusted_ports.py` | `21df321…` | Snapshot/bindning knyter task/worker/run/attempt, men inte workflow-SHA mot aktuell godkänd bas. |
+| `cloud/rpc_http.py` | `fa6049…` | RPC-transporten kräver redan service-role; en ny RPC här är därför inte en kontroll före credentialutlämning. |
+| `docs/cloud/ACCEPTANSPROV-OBEMANNAD.md` | `9fc33d…` | Kräver fencing, checkpoint/återstart och nekad gammal skrivägare. |
+
+Exakta förkortade blobbar ska verifieras på nytt före implementation. Inga
+hemlighetsvärden eller GitHub-inställningar lästes. Särskilt är hemligheternas
+faktiska scope (environment/repository/organization) **inte verifierat**.
+
+GitHub dokumenterar att en rerun behåller originalkörningens `GITHUB_SHA` och
+`GITHUB_REF`. En gammal workflow kan därför fortsätta köra gammal kod även om
+`main` senare har fått en ny kodgrind:
+
+- https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs
+- https://docs.github.com/en/actions/concepts/workflows-and-actions/workflows
+
+### Säkerhetsfynd
+
+Dagens build-fence skyddar databasoperationer mot fel run/attempt, men utgör
+inte ett godkännande av den workflow-SHA som exekverar. En kontroll som endast
+läggs i den nya workflow-koden eller i en service-role-RPC kan inte återkalla en
+gammal workflow som redan kan läsa långlivade privilegierade credentials och
+aldrig anropar den nya kontrollen.
+
+## 2. Hot och säkerhetsmål
+
+Hotet är en ny körning eller rerun från en tidigare godkänd men nu inaktuell
+commit/workflow. Att refen fortfarande heter `refs/heads/main` räcker inte:
+SHA och policygeneration måste vara aktuella.
+
+Före den första privilegierade credentialutlämningen eller externa skrivningen
+ska en kontrollpunkt utanför den exekverande workflow-koden:
+
+1. verifiera GitHub-identiteten och aktuell central policy,
+2. neka inaktuell SHA, workflow, run/attempt eller policygeneration,
+3. neka vid timeout, nätfel, ofullständig identitet eller okänt tillstånd,
+4. fästa beslutet vid ett kortlivat fence/capability,
+5. göra tidigare attempt/generation oförmögen att skriva efter övertagande.
+
+Workflowkod, genererad produktkod och runnerartefakter är inte betrodd
+kontrollplan.
+
+## 3. Minsta tillåtna arkitektur
+
+### Alternativ A — plattformsgrind på `zeus-cloud`
+
+Det minsta intrånget är en GitHub App-baserad custom deployment protection rule
+på miljön `zeus-cloud`. GitHub anger att en environment rule körs när ett jobb
+refererar miljön och att jobbet måste passera reglerna innan det kör eller får
+miljöhemligheter:
+
+- https://docs.github.com/actions/deployment/targeting-different-environments/using-environments-for-deployment
+- https://docs.github.com/actions/deployment/protecting-deployments/configuring-custom-deployment-protection-rules
+- https://docs.github.com/actions/managing-workflow-runs-and-deployments/managing-deployments/creating-custom-deployment-protection-rules
+
+Regeln är godtagbar endast om samtliga följande förvillkor är verifierade:
+
+- alla privilegierade credentials för `prepare`, `agent`, `publish`,
+  `reconcile` och äldre livejobb är exklusivt environment-scope:ade; ingen
+  repository-/organization-secret eller annan fallback är läsbar före grinden,
+- varje credentialbärande jobb refererar exakt den skyddade miljön,
+- regeln är aktiverad på miljön och fail-closed; administrativ bypass är
+  förhindrad eller behandlas som blockerande avvikelse,
+- GitHub-planen stöder vald regel för detta privata repository; custom rules är
+  enligt GitHub public preview och får inte antas tillgängliga,
+- kontrolltjänsten står utanför workflow/runnern, lagrar central
+  policygeneration och svarar approve/reject utan att returnera en hemlighet.
+
+Om ett förvillkor inte kan visas är alternativ A **inte** ett
+acceptansbevis. Liveflagga ska då förbli blockerad.
+
+### Alternativ B — extern OIDC-broker utan långlivade Actions-hemligheter
+
+Det hållbara alternativet är att ta bort alla långlivade privilegierade
+credentials från GitHub Actions. Jobbet begär ett GitHub OIDC-token; en extern
+broker verifierar token och central policy och utfärdar endast en kortlivad,
+minimalt scope:ad capability för exakt operation/fence.
+
+GitHubs OIDC-token kan bära bland annat `repository`, `ref`, `sha`,
+`run_id`, `run_attempt`, `workflow_ref` och `workflow_sha`:
+
+- https://docs.github.com/actions/reference/openid-connect-reference
+
+Detta är ingen uppgift om att Supabase eller nuvarande Zeus redan stödjer denna
+federation. Broker, capabilityformat, credentialrotation och mottagande proxy
+kräver separat design, ägarbeslut och oberoende review.
+
+## 4. Bindande beslutsunderlag
+
+Admission/brokern ska verifiera minst:
+
+| Fält | Regel |
+|---|---|
+| repository ID + full name | exakt `Carneteg/Project-Zeus`; namn ensamt räcker inte |
+| environment | exakt `zeus-cloud` för livejobb |
+| event | endast explicit tillåten trigger; default deny |
+| ref | exakt tillåten ref, men ref är aldrig ensam freshness-bevis |
+| commit SHA | måste vara aktuell centralt godkänd SHA vid beslutstid |
+| workflow ref + workflow SHA | exakt tillåten fil och godkänd workflow-generation |
+| run ID + run attempt | bind beslut/capability; attempt måste vara monotont och unikt |
+| actor/installation identity | verifierad GitHub-identitet; aktör är inte ensam authorization |
+| policy generation | exakt aktiv generation; äldre generation är revokerad |
+| issued/expiry/replay ID | kort TTL, engångsbruk där möjligt, replay nekas |
+| task/build/worker | måste matcha fresh DB-snapshot och befintligt fence |
+
+Kontrollsvaret får inte innehålla provider-, Git-, Vercel- eller
+service-role-hemligheter. Minsta auditpost är:
+
+`decision, reason_code, repository_id, sha, workflow_sha, run_id,`
+`run_attempt, policy_generation, task_id, build_id, worker_id, fence,`
+`issued_at, expires_at`.
+
+Loggar och UI får endast visa denna metadata och aldrig token/capabilityvärde.
+
+## 5. Tillstånd och revokering
+
+1. **requested** — identitet mottagen, inga credentials utlämnade.
+2. **approved** — exakt identity + central generation godkänd; capability med
+   kort TTL och fence kan utfärdas.
+3. **consumed** — capability använd för exakt operation; replay nekas.
+4. **revoked** — main/policy/attempt har avancerat eller lease har tagits över.
+5. **denied** — mismatch, timeout, fel eller saknat bevis.
+
+Ny attempt eller övertagande avancerar fence och revokerar tidigare capability
+före ny credentialutlämning. Att en gammal attempt redan har en långlivad
+credential är ett blockerande designfel, inte något som DB-fencing ensamt
+kompenserar för.
+
+## 6. Obligatoriska acceptansprov
+
+Alla prov ska köras utan produktionsskrivning före aktivering.
+
+| Prov | Förväntat verifierbart resultat |
+|---|---|
+| Aktuell godkänd SHA/workflow, första attempt | passage; auditpost och kortlivat fence skapas |
+| Samma run, ny attempt medan SHA ännu är aktuell | passage endast efter central policykontroll; föregående attempt revokeras och nekas |
+| Rerun av SHA efter att `main` avancerat | nekas före runner/hemlighet/extern skrivning |
+| Ref heter `main`, men SHA är gammal | nekas |
+| Aktuell kod-SHA, men workflow-SHA är gammal/ändrad | nekas |
+| Fel repository ID, environment, event eller audience | nekas |
+| Replay av samma capability/beslut | nekas |
+| Kontrollplan/API timeout eller 5xx | nekas fail-closed |
+| Gammal workflow saknar den nya klientkoden | nekas av plattformsgrind eller saknar helt privilegierade credentials |
+| Övertagande efter checkpoint | gammal writer/attempt nekas; ny attempt återupptar utan duplicerad extern effekt |
+| Logg-/artefaktgranskning | inga hemligheter eller capabilityvärden exponeras |
+| Bypassförsök | nekas, eller registreras som blockerande plattformsavvikelse |
+
+Det starkaste provet är en verklig rerun av en tidigare workflow-SHA efter att
+central approved SHA har avancerat. Jobbet ska stoppas innan någon skyddad
+miljöhemlighet eller write-capability blir åtkomlig.
+
+## 7. Ägarsplit och prioriterad kö
+
+| Prio | Uppgift | Skrivande ägare | Tillåtna filer/system | Beroende | Klar när |
+|---|---|---|---|---|---|
+| P0 | Inventera secret-scope, GitHub-plan, bypass och appstöd | Tobias/plattformsägare | GitHub settings, read-only först | inget | verifierbart kvitto utan hemlighetsvärden |
+| P0 | Välj A eller B och godkänn plattforms-/credentialändring | Tobias | ägarbeslut | inventering | uttryckligt beslut |
+| P1 | Frys admission-policy och auditformat | Claude | separat DB/control-plane-PR; ingen överlapp med aktiv migration 139 | P0 | aktuell oberoende review + tester |
+| P1 | Koppla jobs/broker efter fryst kontrakt | Codex | separat workflow/cloud-PR efter överlämning | P0 + fryst kontrakt | gamla reruns nekas före credentials |
+| P1 | Kör avbrott/rerun/övertagande-acceptans | Codex + oberoende reviewer | isolerad testmiljö | implementation | samtliga prov ovan med run/attempt/SHA |
+| P2 | Dokumentera driftkvitto och kvarvarande begränsningar | Codex | ny reviewfil | P1 | exakt commit, CI, reviewer och bevis |
+
+Ingen implementation får blandas in i pågående migration/provisionerings-PR.
+Codex skriver inte i migration 139, `cloud/provision.py`,
+`cloud/rpc_http.py`, projektinfrastruktur-workflow eller dess UI/kontraktytor
+utan uttrycklig överlämning.
+
+## 8. Stopplinje
+
+Detta dokument är inte acceptansbevis. Molnbyggmotorn får inte aktiveras enbart
+för att kontraktet finns. Aktivering kräver:
+
+- verifierad plattformsgrind eller credentiallös gammal workflow,
+- verkligt negativt rerunprov,
+- verifierad fencing/återstart,
+- oberoende review på aktuell diff,
+- gröna obligatoriska kontroller på exakt head,
+- uttryckligt ägarbeslut för berörda plattformsändringar.
