@@ -337,3 +337,10 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 - 2026-10-21, Codex: Negativa aktiveringsprov ska täcka varje blockerande flaggpar gånger varje liveoperation, använda giltig övrig konfiguration och spionera på både inställningsläsningar och transporter. Komplettera med ett positivt båda-sanna-prov så en alltid-stängd implementation inte passerar.
 
 - 2026-10-21, Codex: GitHub Actions-rerun använder den ursprungliga körningens `GITHUB_SHA` och `GITHUB_REF`. En senare kodrättning på main återkallar därför inte äldre workflowdefinitioner; hållbar återkallelse/freshness måste ligga i betrodd kontrollplan eller plattform och provas separat.
+
+
+- 2026-10-20, Codex: ipaddress.is_global betyder inte global unicast: multicast kan vara global enligt Python. DNS-grinden ska även neka is_multicast och zon-ID innan IP-pinnad TLS skapas. Prova båda IP-familjerna, blandade svar i båda ordningar, ofarliga positiva kontroller och att ingen TLS-klient skapas. Se docs/cloud/reviews/PREVIEW-UNICAST-20261020.md; endast syntetiska DNS-svar användes.
+
+- `http.client.HTTPResponse.read1()` kan ge `b''` trots kvarvarande positiv `response.length`; EOF är därför inte bevis på komplett Content-Length.
+- Efter en begränsad läsning måste angivet Content-Length matcha exakt antal lästa byte. Svar utan längdfält och korrekt chunked ska fortfarande stödjas.
+- Framingregressioner bör använda verklig stdlib-parser över wire-bytes och dessutom kontrollera slutlig `p_ok`; en mockad chunklista missar parserns restlängd.

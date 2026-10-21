@@ -19,6 +19,14 @@ from cloud.publish_flow import PublicationPending
 from cloud.publish_validate import _json
 
 
+def _global_unicast(address):
+    # is_global also includes multicast; zone IDs select a local interface.
+    if not isinstance(address, str) or '%' in address:
+        return False
+    parsed = ipaddress.ip_address(address)
+    return parsed.is_global and not parsed.is_multicast
+
+
 def public_addresses(host):
     # DNS gets its own killable process: socket timeouts do not bound getaddrinfo.
     program = ('import socket,json,sys; print(json.dumps(sorted(set('
@@ -28,8 +36,7 @@ def public_addresses(host):
                              capture_output=True, timeout=5, env={}, check=True)
         addresses = json.loads(out.stdout)
         if (not isinstance(addresses, list) or not 0 < len(addresses) <= 32
-                or not all(isinstance(a, str) and ipaddress.ip_address(a).is_global
-                           for a in addresses)):
+                or not all(_global_unicast(a) for a in addresses)):
             raise ValueError()
         return addresses
     except Exception:
@@ -102,7 +109,7 @@ def _bounded_request(host, path, headers, maximum, *, method, body, methods):
             if not chunk:
                 break
             chunks.extend(chunk)
-        if len(chunks) > maximum:
+        if len(chunks) > maximum or (size is not None and len(chunks) != int(size)):
             raise ValueError()
         return response.status, bytes(chunks)
     except Exception:
