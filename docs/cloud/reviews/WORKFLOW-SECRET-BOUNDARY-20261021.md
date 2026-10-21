@@ -1,0 +1,77 @@
+# Credentialgräns för Codex-ägda molnworkflow
+
+Status: statisk regression, inte plattforms- eller driftacceptans  
+Datum: 2026-10-21  
+Bas: `main@502dfbe425195edda14f3b23b263f4a46394dab2`  
+Skrivande ägare: Codex
+
+## Resultat
+
+En ny unittest inventerar explicita `secrets.*`-referenser i de tre
+Codex-ägda workflowfiler som bygger, publicerar eller återhämtar:
+
+| Workflow | Blob på basen | Credentialjobb |
+|---|---|---|
+| `.github/workflows/zeus-build-live.yml` | `93b2ecb7412396bc6110770b4ab7176558034aee` | `prepare`, `agent`, `publish`, `reconcile` |
+| `.github/workflows/zeus-build-base.yml` | `a4087a7de99728123d84a068535e94febd5eb22a` | `prepare` |
+| `.github/workflows/zeus-cloud-run.yml` | `60eb4f0bc7b00469994cc56339e479c836108c0c` | `run_once` |
+
+Varje identifierat credentialjobb måste ha ett jobbägt, bokstavligt
+`environment: zeus-cloud`. Inventeringen är exakt: ett nytt/borttaget jobb
+eller secret-namn kräver medveten review av regressionen.
+
+Parsern nekar:
+
+- `secrets.*` före `jobs:`,
+- secret i jobb utan exakt `zeus-cloud`,
+- bracket-/indirekt secretuttryck som testet inte kan bevisa,
+- workflow utan statiskt identifierbar jobbkarta.
+
+Tre syntetiska negativprov verifierar dessa stopplinjer. Befintliga
+`gate`, `isolated_test` och `restore_without_secrets` finns inte i den
+godkända credentialinventeringen och får därför inte börja referera en secret
+utan att regressionen faller.
+
+## Avgränsning
+
+`.github/workflows/zeus-project-infrastructure.yml` är aktivt skyddat
+provisioneringsscope och ändras eller kontrakteras inte här. Read-only
+inventering på basen visar två explicita referenser i dess `prepare`-jobb,
+som anger `zeus-cloud`; detta är observationsdata, inte en ändring eller
+approval.
+
+Övriga fyra workflowfiler på basen har inga explicita `secrets.*`-referenser.
+Detta test söker avsiktligt inte nya, framtida workflowfiler automatiskt:
+filscope är explicit för att en utvidgning ska granskas av rätt ägare.
+
+## Vad testet inte bevisar
+
+Ett grönt test bevisar endast källkodens environment-bindning. Det bevisar
+inte:
+
+- att GitHub-secrets faktiskt är environment-scope:ade,
+- att en deployment protection rule är installerad och aktiv,
+- att administrativ bypass är avstängd,
+- fresh `main`/workflow-SHA, policygeneration eller revokering,
+- att redan utlämnade credentials saknar en direkt bypass,
+- att en runner är hemlighetsfri,
+- verklig gammal-rerun- eller leveransacceptans.
+
+GitHubs automatiska token kan dessutom finnas utan texten `secrets.*`.
+Dessa plattformskrav förblir blockerare enligt #132.
+
+## Prioriterad kö
+
+| Prio | Uppgift | Skrivande ägare | Beroende | Status / nästa handling |
+|---|---|---|---|---|
+| P0 | Granska denna testdiff och exakt-head CI | oberoende reviewer | inget | pågår |
+| P0 | Verifiera actual secret-scope, plan, protection rule och bypass | Tobias/plattformsägare | ägaråtkomst | blockerad tills ägarkvitto |
+| P1 | Frys signerad admission och per-operationpolicy | Claude, kontrollplan | #132 + P0-beslut | inget parallellt SQL-arbete |
+| P1 | Koppla Codex-workflows till båda säkerhetslagren | Codex | fryst kontrakt + överlämning | ej startad |
+| P1 | Verkligt gammal-rerun-/övertagandeprov | Codex + oberoende reviewer | implementation | ej startat |
+
+## Driftgräns
+
+Ingen workflow, SQL, UI, provisioneringsfil, permission, secret, flagga,
+budget, kvot eller providerresurs ändras. Testet får inte användas för att
+lyfta molnbyggmotorn eller kalla obemannad acceptans klar.
