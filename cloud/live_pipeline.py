@@ -73,10 +73,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         run, attempt = workflow_identity(os.environ)
-        from cloud_runtime import SPLIT_BUILD_READY
+        from cloud_runtime import EXECUTION_APPROVED, SPLIT_BUILD_READY
         # Recovery and verification also write delivery state, so all live
         # operations share the reviewed activation gate, before credentials.
-        if not SPLIT_BUILD_READY:
+        if not EXECUTION_APPROVED or not SPLIT_BUILD_READY:
             raise PublicationRejected('Separated build activation is not approved in code')
         # Explicitly provisioned workflow setting, never taken from the package.
         worker = _required(os.environ, 'ZEUS_WORKER_ID')
