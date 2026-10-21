@@ -45,12 +45,15 @@ Regressionerna omfattar:
 - inline flow-jobb,
 - `toJSON(secrets)`,
 - falsk environmenttext i flerradig sträng,
-- extra dublett av en redan godkänd secret i fel steg.
+- extra dublett av en redan godkänd secret i fel steg,
+- flytt av sista stegets secret till jobb-`env` efter avslutad `steps`-lista.
 
-Den sista mutationen reproducerar varför jobb→secret-mängden ensam inte räcker:
-den gamla mängdinventeringen är oförändrad, medan den nya stegplaceringen nekar
-ändringen semantiskt. Bytegrinden nekade även före denna förstärkning; fyndet är
-ett framtida review-/omlåsningsgap, inte bevis för att aktuell main kringgås.
+De två sista mutationerna reproducerar varför jobb→secret-mängden ensam inte
+räcker. Den gamla mängdinventeringen är oförändrad, medan den nya
+stegplaceringen både nekar en dublett i fel steg och nollställer stegtillstånd
+när `steps:` avslutas så jobb-`env` inte kan ärva sista stegindex.
+Bytegrinden nekade även före denna förstärkning; fynden gäller framtida
+review/omlåsning och är inte bevis för att aktuell main kringgås.
 
 Två tidigare radbaserade parserrevisioner blockerades av oberoende review.
 Deras verifierade bypasser bevaras nu som mutationer, men skyddet kommer från
