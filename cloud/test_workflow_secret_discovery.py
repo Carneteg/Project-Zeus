@@ -1,0 +1,105 @@
+"""Fail closed when a new workflow starts using GitHub secrets.
+
+The byte-locked placement test covers the three Codex-owned build workflows.
+This companion inventory test covers the entire workflow directory so a new
+credential consumer cannot silently sit outside that reviewed set.  The
+scheduled infrastructure workflow is explicitly classified here but remains
+owned and reviewed by its separate provisioning contract.
+"""
+from pathlib import Path
+import re
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOW_DIR = ROOT / ".github" / "workflows"
+CREDENTIAL_WORKFLOWS = frozenset({
+    ".github/workflows/zeus-build-base.yml",
+    ".github/workflows/zeus-build-live.yml",
+    ".github/workflows/zeus-cloud-run.yml",
+    ".github/workflows/zeus-project-infrastructure.yml",
+})
+SECRET_USAGE = re.compile(
+    r"\$\{\{\s*secrets\s*(?:\.|\[)",
+    re.IGNORECASE,
+)
+
+
+class CredentialWorkflowDiscoveryError(AssertionError):
+    """A workflow credential consumer is missing from the reviewed inventory."""
+
+
+def workflow_sources():
+    sources = {}
+    for suffix in ("*.yml", "*.yaml"):
+        for path in WORKFLOW_DIR.glob(suffix):
+            relative = path.relative_to(ROOT).as_posix()
+            sources[relative] = path.read_text(encoding="utf-8")
+    return sources
+
+
+def credential_workflows(sources):
+    return frozenset(
+        path for path, source in sources.items()
+        if SECRET_USAGE.search(source)
+    )
+
+
+def validate_inventory(sources):
+    discovered = credential_workflows(sources)
+    missing = discovered - CREDENTIAL_WORKFLOWS
+    stale = CREDENTIAL_WORKFLOWS - discovered
+    if missing or stale:
+        raise CredentialWorkflowDiscoveryError(
+            "credential workflow inventory mismatch: "
+            f"unreviewed={sorted(missing)}, stale={sorted(stale)}"
+        )
+    return discovered
+
+
+class WorkflowCredentialDiscovery(unittest.TestCase):
+    def test_every_credential_workflow_is_explicitly_classified(self):
+        self.assertEqual(
+            validate_inventory(workflow_sources()),
+            CREDENTIAL_WORKFLOWS,
+        )
+
+    def test_new_yml_or_yaml_credential_consumer_fails_closed(self):
+        baseline = workflow_sources()
+        for suffix in ("yml", "yaml"):
+            with self.subTest(suffix=suffix):
+                changed = dict(baseline)
+                changed[
+                    f".github/workflows/unreviewed-secret.{suffix}"
+                ] = (
+                    "jobs:\n"
+                    "  leak:\n"
+                    "    env:\n"
+                    "      TOKEN: ${{ secrets.NEW_TOKEN }}\n"
+                )
+                with self.assertRaisesRegex(
+                    CredentialWorkflowDiscoveryError,
+                    "unreviewed-secret",
+                ):
+                    validate_inventory(changed)
+
+    def test_bracket_secret_syntax_is_discovered(self):
+        sources = {
+            ".github/workflows/bracket.yml":
+                "TOKEN: ${{ secrets['TOKEN'] }}\n",
+        }
+        self.assertEqual(
+            credential_workflows(sources),
+            frozenset({".github/workflows/bracket.yml"}),
+        )
+
+    def test_plain_word_secrets_does_not_create_false_positive(self):
+        sources = {
+            ".github/workflows/comment.yml":
+                "# This workflow intentionally has no secrets.\n",
+        }
+        self.assertEqual(credential_workflows(sources), frozenset())
+
+
+if __name__ == "__main__":
+    unittest.main()
