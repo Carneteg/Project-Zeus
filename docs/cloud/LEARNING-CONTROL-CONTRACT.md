@@ -1,6 +1,6 @@
 # Kontrollkontrakt för Zeus lärandeloop (C1)
 
-Status: **förslag, inte fryst, inte implementerat**
+Status: **förslag rev 2 (C2 R1–R3 rättade), inte fryst, inte implementerat**
 Bas: `main@451169d38e7002c88768b20542c277c5079c7bce`
 Skrivande ägare: Claude (kontrollplan: DB, agent, UI). Granskare: Codex (C2).
 Underlag: #140 (kommentarerna 6321234815, 6321575818 och 6323006055), #141 `8221486c`, #142 `da4b01f9`, och kontraktet för freshness och revokering i #132.
@@ -69,6 +69,7 @@ Det här är vad som saknas efter återbruket. Allt annat i loopen ska bygga på
 4. **Fryst benchmark och experimentresultat**, där DB:n räknar ut utfallet (§4.3).
 5. **Byggpaket** enligt #141 och **produktionsbeslut** bundet till hash (§4.4, §10).
 6. **Härdning av 103**: payloadkonflikt nekas och `p_belagg` maskeras (§8.3).
+7. **Härdning av 045**: avräkningen begränsas till reservationen och är oföränderlig efter avslut (§7.2a).
 
 ## 4. Datamodell (ny, föreslagen för migration 146)
 
@@ -120,22 +121,55 @@ Alla nya tabeller följer det befintliga skrivskyddsmönstret:
 - `id`, `task_id`, `kravversion`, `kravhash`
 - `suite_hash`: sha256 av testkatalogen, samma som `suite_hash` i #140
 - `runner_digest`: sandlådans avbildsdigest
+- `config_hash`: sha256 av kommando, katalog och tidsgränser
 - `minsta_antal_tester`, `min_vinst`
+- `bas_commit`, `bas_artefakt_hash`
+- `bas_resultat`: sandlådans schema v1, kört och sparat **vid frysningen**
 - `fryst_av_korning`: betrodd identitet, skild från kandidatens författare
 - `skapad`
 
 **`zeus_larande_experiment`**:
 
 - `forsok_id`, `benchmark_id`
-- `bas_commit`, `kandidat_commit`: 40 hex
-- `bas_artefakt_hash`, `kandidat_artefakt_hash`
-- `bas_resultat`, `kandidat_resultat`: sandlådans schema v1
-- `utfall`: `godkand`, `avvisad_regression`, `avvisad_ogiltig` eller `osaker`. **DB:n räknar ut utfallet**; anroparens bedömning används inte.
+- `kandidat_commit`: 40 hex
+- `kandidat_artefakt_hash`
+- `kandidat_resultat`: schema v1
+- `utfall`: `godkand`, `avvisad_regression`, `avvisad_ogiltig`, `ingen_forbattring` eller `osaker`
 - `kvitto_hash`
 
-Utfallet blir `avvisad_ogiltig` när `suite_hash` eller `runner_digest` skiljer sig från benchmarket, när antalet tester är under minimum, när testantalen är olika, eller när något test hoppats över eller förväntat misslyckats.
+**Mått för MVP (rättat efter C2 R3).** Utfallet räknas av DB:n enligt nedan; anroparens bedömning används inte.
 
-Ett basresultat återbrukas bara om `bas_commit`, artefakthash, `suite_hash` och `runner_digest` är identiska. Annars körs basen om.
+**Tillåtna mått.** Det enda tillåtna måttet är testutfall per test i sandlådans resultatschema v1 (`cloud/sandlada.py:63`), för samma `suite_hash`, `runner_digest` och `config_hash`.
+
+**Definitioner** för en körning:
+- `A` = `antal`.
+- `F` = mängden testnamn i `fel_tester`.
+- `|F|` = `misslyckade`.
+
+**Utfallet räknas ut i ordning:**
+1. **`avvisad_ogiltig`** om något av följande gäller:
+   - `suite_hash`, `runner_digest` eller `config_hash` skiljer sig från benchmarket
+   - `hoppade > 0` eller `forvantade_fel > 0` i någon körning
+   - `fel` finns
+   - `A < minsta_antal_tester`
+   - `A_kandidat ≠ A_bas`
+2. **`osaker`** om `F` inte är fullständig i någon körning (`misslyckade > len(fel_tester)`; listan är kapad vid 20).
+3. **`avvisad_regression`** om `F_kandidat \ F_bas ≠ ∅`, det vill säga om något test som passerade på basen fallerar på kandidaten.
+4. **`ingen_forbattring`** om `|F_bas| − |F_kandidat| < min_vinst`. `min_vinst` är ett heltal ≥ 1 och anger antalet åtgärdade tester.
+5. **`godkand`** annars.
+
+**Baslinje och frysning.**
+- Baslinjen körs och sparas i benchmarket **innan** kandidaten finns.
+- När uppgiften är ny funktionalitet utan fallerande bas ska benchmarket innehålla nya acceptanstester, frysta före kandidaten, som fallerar på basen. Annars kan ingen förbättring mätas.
+
+**Falsk förbättring stoppas så här:**
+- Kandidaten kan inte ändra testerna, eftersom `suite_hash` jämförs och testträdet exporteras från den frysta källan.
+- Färre tester ger `A_kandidat ≠ A_bas`.
+- Överhoppade tester ger `hoppade > 0`.
+
+Om måttet inte kan definieras för en uppgift är förslaget **ej införbart**, och ingen AI-bedömning ersätter måttet.
+
+Ett basresultat återbrukas bara om `bas_commit`, artefakthash, `suite_hash`, `runner_digest` och `config_hash` alla är identiska. Annars körs basen om under en ny frysning.
 
 ### 4.4 `zeus_byggpaket` och `zeus_inforandebeslut`
 
@@ -177,7 +211,7 @@ Funktionen gör följande i **en** transaktion:
 - Kontrollerar nödstopp och att uppdraget är `claimed`/`running` hos `p_worker`.
 - Kontrollerar att projektet inte är pausat och att mandatet tillåter steget: `research` kräver mandatet `research`, och `benchmark` och `modell` kräver uppdragets befintliga mandat.
 - Kontrollerar att `p_kravversion`/`p_kravhash` är lika med uppdragets bindning (§9) och att `p_forsok` är 1–2.
-- Låser det gemensamma budgetlåset och därefter arbetsytan, och reserverar `p_kostnad_max_sek` via befintlig `zeus_modul_anrop_borja` (research) eller lämnar reservationen åt växeln (modell) (§7).
+- För steget `research` reserveras `p_kostnad_max_sek` via befintlig `zeus_modul_anrop_borja`, under det gemensamma budgetlåset och sedan arbetsytans lås. För `modell` och `benchmark` måste `p_kostnad_max_sek` vara 0. Modellkostnaden reserveras av växeln per anrop (§7.2a).
 
 Om nyckeln redan finns:
 
@@ -195,17 +229,19 @@ zeus_larande_forsok_klar(
 ```
 
 - CAS på fence och lease.
-- Avräknar reservationen via `zeus_modul_anrop_klar`. Kostnaden får inte vara högre än reservationen; vid transportfel med okänd kostnad gäller reservationen.
+- För `research` avräknas reservationen via `zeus_modul_anrop_klar`, härdad enligt §7.2a. Kostnaden får inte vara högre än reservationen, och vid transportfel med okänd kostnad gäller reservationen.
+- För `modell` ignoreras `p_faktisk_kostnad_sek` och måste vara null. Kostnaden läses från växelloggen.
 - `osaker` behåller hela reservationen (§8.4). En terminal rad kan inte ändras.
 
 ```text
 zeus_larande_belagg_spara(p_forsok_id uuid, p_fence bigint, p_kallor jsonb) -> jsonb {sparade, dubletter}
 zeus_larande_belagg_hamta(p_task uuid, p_fraga_hash text, p_provider_id text, p_kravversion int) -> jsonb
-zeus_larande_benchmark_frys(p_task uuid, p_suite_hash text, p_runner_digest text,
-  p_minsta_antal int, p_min_vinst numeric, p_worker uuid, p_owner_run bigint) -> jsonb {benchmark_id}
+zeus_larande_benchmark_frys(p_task uuid, p_suite_hash text, p_runner_digest text, p_config_hash text,
+  p_minsta_antal int, p_min_vinst int, p_bas_commit text, p_bas_artefakt_hash text, p_bas_resultat jsonb,
+  p_worker uuid, p_owner_run bigint) -> jsonb {benchmark_id}
 zeus_larande_experiment_resultat(p_forsok_id uuid, p_fence bigint, p_benchmark_id uuid,
-  p_bas_commit text, p_kandidat_commit text, p_bas_artefakt_hash text, p_kandidat_artefakt_hash text,
-  p_bas_resultat jsonb, p_kandidat_resultat jsonb) -> jsonb {experiment_id, utfall, kvitto_hash}
+  p_kandidat_commit text, p_kandidat_artefakt_hash text, p_suite_hash text, p_runner_digest text,
+  p_config_hash text, p_kandidat_resultat jsonb) -> jsonb {experiment_id, utfall, kvitto_hash}
 ```
 
 - `zeus_larande_belagg_hamta` kontrollerar **först** aktuell behörighet: uppdraget är aktivt, projektet inte pausat eller återkallat, och mandatet giltigt. Därefter returneras bara rader med `giltig_till > now()` för samma projekt, fråga, leverantör och kravversion. Vid en cacheträff bokförs ingen kostnad, men nekad behörighet ger ingen träff.
@@ -259,6 +295,31 @@ Tobias beställning 2026-10-21: **500 kr per månad totalt över alla projekt oc
 - Ingen annan budgetliggare, klienträknare eller SQLite-räknare får användas som grind.
 - Okänt pris eller saknad reservation stoppar steget.
 
+**7.2a Kostnadsslag och var de bokas (rättat efter C2 R2).** Varje kostnad bokas på exakt ett ställe, så att ingenting bokas dubbelt eller utelämnas.
+
+| Kostnadsslag | Reservation | Avräkning | Lärandeförsökets roll |
+|---|---|---|---|
+| Modellanrop (arkitekt, validerare, hypotes, tolkning) | Växeln skriver till `zeus_vaxel_log` (status `reserverad`) och prövas av guarden i 114 med globalt lås | Växeln sätter `klar` och verklig kostnad, eller `fel` och 0 kr | Försöket reserverar **inget** själv (`kostnad_max_sek = 0`). Det sparar växelns idempotensnycklar `larande:{nyckel}:modell:{n}` i `reservation_ref`. Försökets kostnad för steget `modell` **läses** som summan av de raderna i växelloggen och skickas aldrig in. |
+| Research och andra betalda verktyg | `zeus_larande_forsok_borja` anropar `zeus_modul_anrop_borja` och prövas av guarden i 045 med globalt lås | `zeus_larande_forsok_klar` anropar `zeus_modul_anrop_klar` | Försöket äger reservationen och avräkningen |
+| Benchmarkkörning i sandlådan | Ingen penningkostnad i liggaren | Ingen | `kostnad_max_sek = 0`. Antalet begränsas av högst 2 försök (§8.2). |
+
+- Varje betalt anrop, även tester och omförsök, kräver en ny reservation genom någon av de två guarderna.
+- Varje guard kontrollerar atomiskt förbrukat plus aktiva reservationer mot `budget.manadstak_totalt_sek` innan något betalt steg.
+- Okänt pris ger ingen reservation och inget steg.
+
+**Ny härdning i 045, inte en befintlig garanti.** I dag sätter `zeus_modul_anrop_klar` (045:321) `kostnad_sek = coalesce(p_kostnad_sek, kostnad_sek)`. Det har ingen övre gräns, och kostnaden kan sättas även vid `fel`. Migration 146 ska därför ändra funktionen så att:
+- en faktisk kostnad som överstiger reservationen nekas, utom via avstämning av ägaren,
+- `fel` med okänd kostnad behåller reservationen,
+- en ny kostnad efter avslut aldrig accepteras.
+
+**Registrering av en researchleverantör** följer den befintliga vägen i 045:
+1. Kontrakt i `contracts/moduler/`.
+2. Migrationsrader i `zeus_moduler` (modul `research`, `adaptrar` = leverantörens id) och `zeus_modul_operationer` (`research`, `sok`, riskklass A, `sidoeffekt=false`, `kraver='budget'`). Katalogguarden (045:86) tillåter bara ändringar via migration.
+3. Ägaren aktiverar modulen per arbetsyta i `zeus_workspace_moduler` (045:104).
+4. Nyckeln sparas av ägaren i Vault (034).
+
+Ingen leverantör är registrerad i dag.
+
 **7.3 Ej mätt.** Kostnad för GitHub Actions, CI och utvecklingsabonnemang finns inte i liggaren. Benchmarkkörningar begränsas därför genom antal: högst 2 försök per uppdrag och steg. Inga besparingssiffror påstås.
 
 **7.4 Verifierat i källan.** `zeus_manad_kostnad` (051:24) summerar `kostnad_sek` för **alla** rader i `zeus_vaxel_log` och `zeus_modul_anrop` från och med månadsstarten (Europe/Stockholm), oavsett status. Aktiva reservationer ingår alltså redan, och felrader har kostnaden 0 kr. Summan behöver ingen komplettering för att räkna förbrukat plus reserverat. Det enda som saknas är marknadsdata (117).
@@ -278,11 +339,27 @@ Tobias beställning 2026-10-21: **500 kr per månad totalt över alla projekt oc
 - `prompt_version` ska tas som parameter i stället för att vara hårdkodad.
 - Mönstret gäller även nya RPC:er: idempotent vid identisk payload, konflikt annars, alltid med en jämförelse av payloadhash.
 
-**8.4 Osäker extern effekt.**
-- Varje externt anrop journalförs först med `zeus_sidoeffekt_borja` med nyckeln `larande:{forsok_id}:{fence}`.
-- En process som avbryts efter HTTP men före `klar` lämnar `påbörjad`. Nästa ägare sätter då försöket till `osaker`.
-- Reservationen ligger kvar och räknas mot taket tills avstämning gjorts.
-- Inget blint omförsök och ingen ny reservation görs för samma försök. Exakt en gång mot externa API:er påstås inte.
+**8.4 Osäker extern effekt (rättat efter C2 R1).**
+
+**Nyckeln är stabil per logisk effekt.** Den är `larande:{zeus_larande_forsok.nyckel}`, alltså `larande:{task}:{steg}:{hash}:{forsok}`.
+- Fence ingår **inte** i effektnyckeln. Fence avgör bara vem som får skriva och claima försöket, inte vilken effekt det är.
+- En ny ägare efter övertagande använder samma effektnyckel som den gamla.
+- Samma nyckel skickas som idempotensnyckel till leverantören när leverantören stöder det.
+
+**Före varje nätanrop:**
+1. Skrivaren kallar `zeus_sidoeffekt_borja(nyckel, task, 'larande')`.
+2. Bara `forsta=true` ger rätt att göra anropet.
+3. `forsta=false` med status `påbörjad` betyder att en tidigare ägare kan ha utfört effekten. Försöket sätts då till `osaker` och inget nytt anrop görs.
+4. `forsta=false` med status `klar` betyder att resultatet hämtas ur journalen och inget nytt anrop görs.
+5. Tidigare utfall läses alltså alltid före nästa anrop.
+
+**Avbrott efter HTTP men före `klar`:** journalen står kvar på `påbörjad`, och nästa ägare sätter försöket till `osaker`.
+
+**Reservationen** ligger kvar och räknas mot taket tills avstämningen är gjord.
+
+**`osaker`** får ingen automatisk replay. Det gäller både med samma nyckel och via ett nytt försök. Försök 2 får bara starta om försök 1 är terminalt `misslyckad` och journalen visar att ingen effekt påbörjades (raden saknas eller är frisläppt med `zeus_sidoeffekt_slapp`). Ett osäkert försök 1 spärrar alltså försök 2 tills avstämningen är gjord.
+
+**Avstämning** sker via en ägar-RPC eller en betrodd uppslagning hos leverantören på idempotensnyckeln. Utfallet blir `klar` (effekten skedde och kostnaden bokas) eller `misslyckad` (ingen effekt och reservationen frisläpps). Exakt en gång mot externa API:er påstås inte.
 
 **8.5 Återstart.**
 - Efter avbrott claimas uppdraget igen via 042.
@@ -338,6 +415,13 @@ Tre skilda beslut, enligt #141 §3. Ett beslut ger aldrig ett bredare mandat än
 | Samma nyckel med annan payload | `zeus_spärr: idempotenskonflikt` |
 | Tredje försöket för samma uppdrag och steg | Nekas av DB:n |
 | Avbrott efter HTTP, före `klar` | `osaker`, reservationen kvar, inget omförsök, ingen ny debitering |
+| Effekten utförs och kvittensen förloras. Den gamla skrivaren nekas efter övertagande. | Den nya skrivaren får `forsta=false` på samma effektnyckel och gör **ingen** andra effekt. Försöket blir `osaker`. |
+| Försök 1 är `osaker` och försök 2 begärs | Nekas tills avstämning gjorts |
+| Ett modellanrop i ett lärandeförsök | Bokas bara i växelloggen. Försöket bokar ingen egen modellkostnad. |
+| Researchanrop med faktisk kostnad över reservationen | Nekas av härdad `zeus_modul_anrop_klar` |
+| Kandidaten gör ett tidigare grönt test rött men åtgärdar två andra | `avvisad_regression` |
+| Kandidaten tar bort eller hoppar över fallerande tester | `avvisad_ogiltig` |
+| Fler än 20 fallerande tester | `osaker` |
 | Lease utgången; ny ägare tar över; gamla ägaren skriver | Fence+1 och den gamla skrivningen nekas |
 | Cacheträff efter att projektet pausats eller TTL passerats | Ingen träff |
 | Kravet ändras mellan läsning och start | Nekas, och tidigare experiment gäller inte den nya versionen |
@@ -383,6 +467,6 @@ Läst i källan och körhistoriken, inget aktiverat.
 
 ## 16. Öppna frågor till Tobias
 
-1. **Det gemensamma taket gäller även redan godkända projektbudgetar.** Om summan av godkända projektbudgetar och Zeus egen budget överstiger 500 kr per månad kommer projekt att stoppas av det gemensamma taket. Ska det gälla direkt, eller ska befintliga projektbeslut fasas ut?
+1. **Inte längre en fråga (rättat efter C2 R2).** Tobias uttryckliga regel är redan 500 kr per månad totalt över alla projekt. Äldre projektbudgetar är delgränser, inte undantag eller extra saldo. Konsekvens att känna till: när taket aktiveras i 146 kan ett projekt stoppas med `budget_spärr: gemensamt månadstak` trots att projektets egen budget räcker. Det redovisas i UI och är inget fel.
 2. **Researchleverantör.** Vilken registrerad leverantör ska prövas först? Ingen är verifierad, och ingen nyckel skapas på antagande.
 3. **Ägaren för 143.** Kravbindningen i §9 beror på ägarbeslutet för #123/#129.
