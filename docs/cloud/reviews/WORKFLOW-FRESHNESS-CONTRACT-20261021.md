@@ -19,7 +19,7 @@ Följande källor lästes på basen ovan:
 |---|---|---|
 | `.github/workflows/zeus-build-live.yml` | `93b2ecb7412396bc6110770b4ab7176558034aee` | Kodgrinden kör utan hemligheter, men efterföljande jobb refererar `zeus-cloud` och får service-/Git-hemligheter. |
 | `.github/workflows/zeus-cloud-run.yml` | `60eb4f…` | Äldre liveväg använder också `zeus-cloud` och privilegierade hemligheter. |
-| `cloud/cloud_runtime.py` | aktuell blob på basen | Godkännande är kodkonstanter i den SHA som körs, inte en färsk extern policyfråga. |
+| `cloud_runtime.py` | aktuell blob på basen | Godkännande är kodkonstanter i den SHA som körs, inte en färsk extern policyfråga. |
 | `cloud/live_pipeline.py` | `2b815e…` | Befintlig pipelinegrind verifierar inte att workflow-SHA fortfarande är godkänd `main`. |
 | `cloud/trusted_ports.py` | `21df321…` | Snapshot/bindning knyter task/worker/run/attempt, men inte workflow-SHA mot aktuell godkänd bas. |
 | `cloud/rpc_http.py` | `fa6049…` | RPC-transporten kräver redan service-role; en ny RPC här är därför inte en kontroll före credentialutlämning. |
@@ -64,18 +64,21 @@ kontrollplan.
 
 ## 3. Minsta tillåtna arkitektur
 
-### Alternativ A — plattformsgrind på `zeus-cloud`
+Fullt revokeringsskydd kräver **två separata lager**. De är inte utbytbara.
 
-Det minsta intrånget är en GitHub App-baserad custom deployment protection rule
-på miljön `zeus-cloud`. GitHub anger att en environment rule körs när ett jobb
-refererar miljön och att jobbet måste passera reglerna innan det kör eller får
-miljöhemligheter:
+### Lager 1 — admission före jobb och environment-hemligheter
+
+En GitHub App-baserad custom deployment protection rule på miljön
+`zeus-cloud` kan stoppa en gammal workflow innan ett miljöjobb startar.
+GitHub anger att en environment rule körs när ett jobb refererar miljön och att
+jobbet måste passera reglerna innan det kör eller får miljöhemligheter:
 
 - https://docs.github.com/actions/deployment/targeting-different-environments/using-environments-for-deployment
 - https://docs.github.com/actions/deployment/protecting-deployments/configuring-custom-deployment-protection-rules
 - https://docs.github.com/actions/managing-workflow-runs-and-deployments/managing-deployments/creating-custom-deployment-protection-rules
 
-Regeln är godtagbar endast om samtliga följande förvillkor är verifierade:
+Regeln är godtagbar som admission endast om samtliga följande förvillkor är
+verifierade:
 
 - alla privilegierade credentials för `prepare`, `agent`, `publish`,
   `reconcile` och äldre livejobb är exklusivt environment-scope:ade; ingen
@@ -88,28 +91,41 @@ Regeln är godtagbar endast om samtliga följande förvillkor är verifierade:
 - kontrolltjänsten står utanför workflow/runnern, lagrar central
   policygeneration och svarar approve/reject utan att returnera en hemlighet.
 
-Om ett förvillkor inte kan visas är alternativ A **inte** ett
-acceptansbevis. Liveflagga ska då förbli blockerad.
+Detta lager hindrar ny credentialutlämning vid jobbstarter. Det kan **inte**
+ensamt återkalla en credential eller writer som redan har släppts in. Därför
+uppfyller custom rule ensam inte §2 eller acceptanskravet om nekad gammal
+writer.
 
-### Alternativ B — extern OIDC-broker utan långlivade Actions-hemligheter
+### Lager 2 — per-operationkontroll och kortlivad capability
 
-Det hållbara alternativet är att ta bort alla långlivade privilegierade
-credentials från GitHub Actions. Jobbet begär ett GitHub OIDC-token; en extern
-broker verifierar token och central policy och utfärdar endast en kortlivad,
-minimalt scope:ad capability för exakt operation/fence.
+Varje privilegierad nyckelåtkomst eller extern skrivoperation måste gå genom en
+oberoende admission-/credentialbroker eller proxy. Den ska kontrollera färsk
+auktoritativ `main`-head, workflow-SHA, central policygeneration och aktuellt
+run/attempt/fence **på nytt vid varje privilegierad operation**, inklusive
+publish, recover och verify. Ett tidigare godkänt jobb får inte återanvända en
+långlivad provider-, Git-, Vercel- eller service-role-credential.
 
-GitHubs OIDC-token kan bära bland annat `repository`, `ref`, `sha`,
-`run_id`, `run_attempt`, `workflow_ref` och `workflow_sha`:
+Det hållbara identitetsalternativet är GitHub OIDC. Jobbet begär ett signerat
+GitHub-token; den externa brokern verifierar token och central policy och
+utfärdar endast en kortlivad, minimalt scope:ad capability för exakt
+operation/fence. GitHubs OIDC-token kan bära bland annat `repository`, `ref`,
+`sha`, `run_id`, `run_attempt`, `workflow_ref` och `workflow_sha`:
 
 - https://docs.github.com/actions/reference/openid-connect-reference
 
 Detta är ingen uppgift om att Supabase eller nuvarande Zeus redan stödjer denna
-federation. Broker, capabilityformat, credentialrotation och mottagande proxy
-kräver separat design, ägarbeslut och oberoende review.
+federation. Broker, capabilityformat, credentialrotation, mottagande proxy och
+borttagning av gamla direkta secretvägar kräver separat design, ägarbeslut och
+oberoende review.
+
+Om något lager eller förvillkor inte kan visas ska liveflagga förbli blockerad.
+En environment-regel får införas först som defense in depth, men får inte
+redovisas som full revokering förrän lager 2 och den verkliga
+credentialmigreringen är verifierade.
 
 ## 4. Bindande beslutsunderlag
 
-Admission/brokern ska verifiera minst:
+Admission/brokern ska verifiera minst. Kontrollen mot färsk auktoritativ `main` och aktiv policygeneration ska upprepas vid varje privilegierad operation, inte bara vid första admission:
 
 | Fält | Regel |
 |---|---|
@@ -144,7 +160,8 @@ Loggar och UI får endast visa denna metadata och aldrig token/capabilityvärde.
 5. **denied** — mismatch, timeout, fel eller saknat bevis.
 
 Ny attempt eller övertagande avancerar fence och revokerar tidigare capability
-före ny credentialutlämning. Att en gammal attempt redan har en långlivad
+före ny credentialutlämning. Varje operation läser dessutom färsk auktoritativ
+`main`-head och aktiv policygeneration innan capability konsumeras. Att en gammal attempt redan har en långlivad
 credential är ett blockerande designfel, inte något som DB-fencing ensamt
 kompenserar för.
 
