@@ -19,10 +19,13 @@ Följande källor lästes på basen ovan:
 |---|---|---|
 | `.github/workflows/zeus-build-live.yml` | `93b2ecb7412396bc6110770b4ab7176558034aee` | Kodgrinden kör utan hemligheter, men efterföljande jobb refererar `zeus-cloud` och får service-/Git-hemligheter. |
 | `.github/workflows/zeus-cloud-run.yml` | `60eb4f…` | Äldre liveväg använder också `zeus-cloud` och privilegierade hemligheter. |
-| `cloud_runtime.py` | aktuell blob på basen | Godkännande är kodkonstanter i den SHA som körs, inte en färsk extern policyfråga. |
+| `cloud_runtime.py` | `3585c8aa5854bc83a1e428543bc8ee542d507b9d` | Godkännande är kodkonstanter i den SHA som körs, inte en färsk extern policyfråga. |
 | `cloud/live_pipeline.py` | `2b815e…` | Befintlig pipelinegrind verifierar inte att workflow-SHA fortfarande är godkänd `main`. |
 | `cloud/trusted_ports.py` | `21df321…` | Snapshot/bindning knyter task/worker/run/attempt, men inte workflow-SHA mot aktuell godkänd bas. |
 | `cloud/rpc_http.py` | `fa6049…` | RPC-transporten kräver redan service-role; en ny RPC här är därför inte en kontroll före credentialutlämning. |
+| `supabase/migrations/136_moln_deployment_checkpoint.sql` | `310ff18b2e7efacc52acc82816658f160dc7357b` | Binder original-build/run till aktuell owner-run/attempt/fence; godkänner inte workflow-SHA. |
+| `supabase/migrations/137_moln_betrodd_lasning.sql` | `10ce8e71bad592563ac9ba21e63b6f2df38a6fc1` | Ger betrodd snapshot/pin för publish/verify, men saknar workflow-freshness. |
+| `supabase/migrations/141_moln_vercel_nyckel.sql` | `3152e7284391b6dbcc82724b33b8d4d23bc407bf` | Nyckel-RPC är lease/fence-bunden men anropas med redan privilegierad service-role. |
 | `docs/cloud/ACCEPTANSPROV-OBEMANNAD.md` | `9fc33d…` | Kräver fencing, checkpoint/återstart och nekad gammal skrivägare. |
 
 Exakta förkortade blobbar ska verifieras på nytt före implementation. Inga
@@ -133,7 +136,7 @@ Admission/brokern ska verifiera minst. Kontrollen mot färsk auktoritativ `main`
 | environment | exakt `zeus-cloud` för livejobb |
 | event | endast explicit tillåten trigger; default deny |
 | ref | exakt tillåten ref, men ref är aldrig ensam freshness-bevis |
-| commit SHA | måste vara aktuell centralt godkänd SHA vid beslutstid |
+| commit SHA | verifierad workflow/source-SHA måste samtidigt vara lika med färsk auktoritativ `main`-head och centralt godkänd SHA; mismatch eller otillgänglig tipkontroll nekar |
 | workflow ref + workflow SHA | exakt tillåten fil och godkänd workflow-generation |
 | run ID + run attempt | bind beslut/capability; attempt måste vara monotont och unikt |
 | actor/installation identity | verifierad GitHub-identitet; aktör är inte ensam authorization |
@@ -165,6 +168,10 @@ före ny credentialutlämning. Varje operation läser dessutom färsk auktoritat
 credential är ett blockerande designfel, inte något som DB-fencing ensamt
 kompenserar för.
 
+Redan skickade externa anrop kan inte återkallas retroaktivt. Recover/verify
+måste därför kunna efterregistrera en sanningsenligt observerad effekt utan att
+återge rätt att publicera eller skicka samma externa effekt igen.
+
 ## 6. Obligatoriska acceptansprov
 
 Alla prov ska köras utan produktionsskrivning före aktivering.
@@ -174,6 +181,8 @@ Alla prov ska köras utan produktionsskrivning före aktivering.
 | Aktuell godkänd SHA/workflow, första attempt | passage; auditpost och kortlivat fence skapas |
 | Samma run, ny attempt medan SHA ännu är aktuell | passage endast efter central policykontroll; föregående attempt revokeras och nekas |
 | Rerun av SHA efter att `main` avancerat | nekas före runner/hemlighet/extern skrivning |
+| `main` har avancerat men central approved SHA är ännu gammal | nekas: fresh authoritative main SHA, workflow/source-SHA och approved SHA måste alla vara lika |
+| Policy/SHA revokeras efter admission men före publish | ny per-operationkontroll nekar utan credentialutlämning eller extern skrivning |
 | Ref heter `main`, men SHA är gammal | nekas |
 | Aktuell kod-SHA, men workflow-SHA är gammal/ändrad | nekas |
 | Fel repository ID, environment, event eller audience | nekas |
