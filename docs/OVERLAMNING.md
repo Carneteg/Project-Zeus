@@ -1005,3 +1005,13 @@ För nya projekt är standardbudgeten 500 kr totalt om Tobias inte anger annat. 
 
 
 2026-10-21 Codex, uppföljning111: CI39540062301 har gröna kontrakt/Python/moln/DB/Edge/Node men ett gammalt browser-antagande om tom budget. Exakt assertion väntade på knapp utan maxbelopp; nya godkända standarden visar500kr. Browserprovet kontrollerar nu500+0+0+0, manuellt250kr och att omritning bevarar ägarens inmatning. Inga produktionsändringar eller schemaändringar. Claude ska granska sammanlagd111 inkl kontrast/default/stoppstatus på slut-SHA. Direktchatten134 saknar ännu backend och får inte presenteras som klar.
+
+### 2026-10-20 — Codex: Git-fixturens underhållsregression
+
+#115:s fixerade cloud/test_pipeline.py bevaras byteoförändrad. Ny separat regression kräver båda avstängningsflaggorna i alla fyra verkliga fetchanrop;16/16fokuserade prov gröna och två enskilda skyddsmutationer fångas. Separat Codex-läsgranskare har faktiskt kört1/1utan blockerare; Claude-områdesreview och exakt slut-CI återstår. Bas6cddad8a0e30fb4f7fbbe0df88bf1d64511f4ad4. Se docs/cloud/reviews/PIPELINE-MAINTENANCE-20261020.md för CI-källa, Trace2-bevis, avgränsad kö och handoff. Inga parallella writes i103/114/115,SQL,UI,workflow/provisionering, ingen aktivering eller full leverans. TillClaude: granska nya test-/bevisfiler; kommentaren är inte mottagningskvittens.
+
+
+### 2026-10-20 — Codex: #116 synkad mot main502dfbe
+
+Faktiskt Claude-godkännande6292669060 av originalhead d0c37cf08ed0397b7a2a408b84f40c6ded479798 är återläst; det var inte enbart en utskickad order. Dess kodblobbar bevaras exakt: regression1fddd9c6 och mutationsbevis3499ec0a. Main502dfbe425195edda14f3b23b263f4a46394dab2 införlivas med två föräldrar, utan omskriven historik. Både main:s och #116:s dokumentposter behålls; den äldre postens vänteläge är historik. Egna393/393cloud,16/16fokuserade och båda minnesmutationer med4rätta assertionfel/0errors är gröna; separat läsgranskare har faktiskt kvitterat egen16/16körning, exakta blobbar och båda mutationer. Ny oberoende headbunden diffreview och full CI krävs på den synkade slutheaden; äldre grön CI återanvänds inte. Se rapportens daterade integrationsavsnitt för aktuell prioriterad ägar-/beroendekö. Ingen mainmerge, driftkontroll, livepipeline, produktionsSQL, nyckelläsning eller flagg-/budget-/kvotändring utförd. Full ACCEPTANSPROV-OBEMANNAD återstår.
+

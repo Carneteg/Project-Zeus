@@ -317,3 +317,9 @@ För nya projekt är standardbudgeten 500 kr totalt om Tobias inte anger annat. 
 
 
 2026-10-21 Codex, uppföljning111: CI39540062301 har gröna kontrakt/Python/moln/DB/Edge/Node men ett gammalt browser-antagande om tom budget. Exakt assertion väntade på knapp utan maxbelopp; nya godkända standarden visar500kr. Browserprovet kontrollerar nu500+0+0+0, manuellt250kr och att omritning bevarar ägarens inmatning. Inga produktionsändringar eller schemaändringar. Claude ska granska sammanlagd111 inkl kontrast/default/stoppstatus på slut-SHA. Direktchatten134 saknar ännu backend och får inte presenteras som klar.
+
+- 2026-10-20, Codex: Ett flakigt Git-fixturfel kan uppstå först vid TemporaryDirectory.cleanup trots att alla assertions passerat. Bevara det röda jobbets SHA/logg, observera verkliga child_start och lås gc.auto=0 samt maintenance.auto=false på varje fetch. Prova varje flaggas borttagning separat. Om en annan ägare redan mergat fixen, kasta inte bort den med en parallell helpervariant; lägg bara fristående regression ovanpå aktuell main.
+
+
+- 2026-10-20, Codex: Kontrollera faktiska reviewkommentarer innan ett integrationshinder upprepas. Ett redan lämnat godkännande kan missas i passloggen. Vid main-synk: bevara båda föräldrarna och alla append-only-poster, verifiera granskade kodblobbar byte för byte och kräv ny oberoende diffreview samt CI på den nya headen.
+
