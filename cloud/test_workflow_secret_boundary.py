@@ -53,7 +53,6 @@ SECRET_REFERENCE = re.compile(
 JOB = re.compile(r"^  ([A-Za-z0-9_-]+):\s*(?:#.*)?$", re.MULTILINE)
 ENVIRONMENT = re.compile(r"^    environment:\s*zeus-cloud\s*$", re.MULTILINE)
 STEP_START = re.compile(r"^      - (?:name|uses|run):(?:\s|$)")
-JOB_PROPERTY = re.compile(r"^    ([A-Za-z0-9_-]+):(?:\s|$)")
 
 
 class CredentialBoundaryError(AssertionError):
@@ -127,9 +126,9 @@ def credential_placements(text):
             step_index = -1
             in_steps = False
             continue
-        job_property = JOB_PROPERTY.match(line)
-        if job_property is not None:
-            in_steps = job_property.group(1) == "steps"
+        indentation = len(line) - len(line.lstrip(" "))
+        if line.strip() and indentation == 4:
+            in_steps = line.strip() == "steps:"
             step_index = -1
         if STEP_START.match(line):
             if not in_steps:
@@ -271,25 +270,27 @@ class WorkflowCredentialBoundary(unittest.TestCase):
             "${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}\n"
             "        run: python -m cloud.reconcile_job verify\n"
         )
-        job_scoped_after_steps = (
-            "        run: python -m cloud.reconcile_job verify\n"
-            "    env:\n"
-            "      SUPABASE_SERVICE_ROLE_KEY: "
-            "${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}\n"
-        )
-        changed = text.replace(
-            step_scoped, job_scoped_after_steps, 1
-        )
-        self.assertNotEqual(changed, text)
-        self.assertEqual(
-            credential_inventory(changed),
-            WORKFLOWS[path]["jobs"],
-            "the old job-to-secret set alone must reproduce the gap",
-        )
-        with self.assertRaisesRegex(
-                CredentialBoundaryError,
-                "outside a statically identified step"):
-            credential_placements(changed)
+        for job_env in ("env:", '"env":', "env :"):
+            with self.subTest(job_env=job_env):
+                job_scoped_after_steps = (
+                    "        run: python -m cloud.reconcile_job verify\n"
+                    f"    {job_env}\n"
+                    "      SUPABASE_SERVICE_ROLE_KEY: "
+                    "${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}\n"
+                )
+                changed = text.replace(
+                    step_scoped, job_scoped_after_steps, 1
+                )
+                self.assertNotEqual(changed, text)
+                self.assertEqual(
+                    credential_inventory(changed),
+                    WORKFLOWS[path]["jobs"],
+                    "the old job-to-secret set alone must reproduce the gap",
+                )
+                with self.assertRaisesRegex(
+                        CredentialBoundaryError,
+                        "outside a statically identified step"):
+                    credential_placements(changed)
 
 
 if __name__ == "__main__":
