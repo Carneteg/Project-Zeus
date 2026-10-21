@@ -75,6 +75,8 @@ class FejkadSupabase:
         self.idekartor = []  # 127: systemkartor per idé före beslut
         self.steg = []  # 124: leveranssteg
         self.projektuppdrag = []  # 124: projektuppdrag som kan kopplas till automatiska steg
+        self.projekt = []  # board_projects: projekten som får egna flikar
+        self.projekt_fel = False  # board_projects svarar med fel (läsfel i projektfliken)
         self.uppladdat = []
         self.raderade_filer = []
         # 121: en worker online som kan läsa filer; utan den är uppladdningen stängd.
@@ -325,6 +327,10 @@ class FejkadSupabase:
             rader = [{"project_id": pid, "manuella_steg": len(man), "aterkommande_min_manad": 0,
                       "faktisk_min_30d": sum(s["senaste_faktisk_min"] or 0 for s in man),
                       "faktisk_min_totalt": sum(s["senaste_faktisk_min"] or 0 for s in man)}] if man else []
+        elif tabell == "board_projects":
+            if self.projekt_fel:
+                return self._json(route, {"message": "testfel: läsningen nekades"}, 500)
+            rader = list(self.projekt)
         elif tabell == "agent_workers":
             rader = list(self.workers)
         elif tabell == "agent_tasks" and "projekt_id" in q:
@@ -701,7 +707,14 @@ class ResaIdeFranFil(unittest.TestCase):
         self._logga_in()
         p.goto(HEM + "#ideas")
         p.wait_for_selector("[data-idea-action=approve]", timeout=15000)
-        self.assertEqual(p.inner_text("[data-idea-action=approve]").strip(), "Godkänn version 1 (mot rekommendationen)")
+        self.assertEqual(p.inner_text("[data-idea-action=approve]").strip(), "Godkänn version 1 · max 500,00 kr (mot rekommendationen)")
+        self.assertEqual(p.input_value("[data-idea-budget=bygge]"), "500")
+        for post in ("verktyg", "annonser", "utskick"):
+            self.assertEqual(p.input_value(f"[data-idea-budget={post}]"), "0")
+        self._fyll("[data-idea-budget=bygge]", "250")
+        self.assertIn("max 250,00 kr", p.inner_text("[data-idea-action=approve]"))
+        p.wait_for_timeout(5500)  # normal UI polling, no access to module-private functions
+        self.assertEqual(p.input_value("[data-idea-budget=bygge]"), "250")
         self.assertIn("Styrelsen rekommenderar Stoppa", p.inner_text("#ideaDetail"))
         self.assertFalse(p.is_disabled("[data-idea-action=approve]"))
 
@@ -767,6 +780,89 @@ class ResaIdeFranFil(unittest.TestCase):
         p.goto(HEM + "#archive")
         p.wait_for_selector("#archiveIdeas .archive-entry", timeout=15000)
         self.assertIn("Idé som avslås", p.inner_text("#archiveIdeas"))
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    def test_every_project_gets_its_own_tab_apart_from_zeus(self):
+        """Tobias 2026-10-20: varje projekt i en egen flik, så att Zeus och projekt inte blandas.
+        Projektflikarna ligger i en egen rad; Zeus flikrad får aldrig en projektflik."""
+        p = self.page
+        nyheter, bokning = str(uuid.uuid4()), str(uuid.uuid4())
+        for pid, namn in ((nyheter, "Lokala AI-nyhetspoddar"), (bokning, "Bokningssida")):
+            self.db.projekt.append({"id": pid, "name": namn, "status": "aktiv", "phase": "Idé",
+                                    "phase_since": nu(), "created_at": nu(), "thesis": "Testprojekt"})
+        self._logga_in()
+        p.goto(HEM + "#projects")
+        p.wait_for_selector("#vyFlikar .vy-flik.aktiv a[href='#projects']")
+        zeus_flikar = p.locator("#vyFlikar .vy-flik").count()
+        p.click(f"button[data-proj='{nyheter}']", timeout=15000)
+        p.wait_for_selector("#view-projekt:not([hidden]) #pjPanelRubrik", timeout=15000)
+        self.assertEqual(p.evaluate("location.hash"), f"#projekt/{nyheter}")
+        self.assertIn("Lokala AI-nyhetspoddar", p.inner_text("#projektFlikar .pj-flik.aktiv a"))
+        self.assertIn("Lokala AI-nyhetspoddar", p.inner_text("#viewTitle"))
+        self.assertIn("Inte live-data", p.inner_text("#view-projekt"))
+        self.assertTrue(p.is_hidden("#view-projects"))
+        # Zeus egen flikrad är orörd: ingen projektflik och ingen projektvy att öppna där.
+        self.assertEqual(p.locator("#vyFlikar .vy-flik").count(), zeus_flikar)
+        self.assertEqual(p.locator("#vyFlikar a[href^='#projekt']").count(), 0)
+        self.assertEqual(p.locator("#vyFlikar .vy-flik.aktiv").count(), 0)
+
+        # Ett andra projekt öppnas från projektradens +, utan produktpanel.
+        p.click("#projektFlikar .pj-flik-meny summary")
+        p.click(f"#projektFlikar .pj-flik-meny a[href='#projekt/{bokning}']")
+        p.wait_for_function(f"location.hash === '#projekt/{bokning}'")
+        p.wait_for_selector("#projektFlikar .pj-flik.aktiv a:has-text('Bokningssida')")
+        self.assertEqual(p.locator("#projektFlikar .pj-flik").count(), 2)
+        self.assertEqual(p.locator("#view-projekt #pjPanelRubrik").count(), 0)
+
+        # Flikarna följer med vid omladdning; att stänga den aktiva öppnar grannen.
+        p.reload()
+        p.wait_for_selector("#app:not(.hidden)", timeout=15000)
+        p.wait_for_selector("#projektFlikar .pj-flik.aktiv a:has-text('Bokningssida')", timeout=15000)
+        self.assertEqual(p.locator("#projektFlikar .pj-flik").count(), 2)
+        p.click("#projektFlikar .pj-flik.aktiv .pj-flik-stang")
+        p.wait_for_function(f"location.hash === '#projekt/{nyheter}'")
+        p.click("#projektFlikar .pj-flik.aktiv .pj-flik-stang")
+        p.wait_for_function("location.hash === '#projects'")
+        self.assertEqual(p.locator("#projektFlikar .pj-flik").count(), 0)
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    def test_project_tab_separates_read_errors_from_missing_and_stale_data(self):
+        """Codex review av #111 (R1/R2): ett läsfel får aldrig visas som "Projektet finns inte",
+        data efter ett senare fel markeras som inaktuell, och statusen följer projektet."""
+        p = self.page
+        pid = str(uuid.uuid4())
+        self.db.projekt_fel = True
+        self._logga_in()
+        p.goto(HEM + f"#projekt/{pid}")
+        # Första läsningen nekas: felet visas, inte att projektet saknas.
+        p.wait_for_selector("#view-projekt:not([hidden]) h2:has-text('Kunde inte hämta projektet')", timeout=15000)
+        self.assertIn("testfel", p.inner_text("#view-projekt"))
+        self.assertNotIn("finns inte", p.inner_text("#view-projekt"))
+        # Nästa läsning lyckas men projektet saknas: först nu får det heta borttaget.
+        self.db.projekt_fel = False
+        p.wait_for_selector("#view-projekt h2:has-text('Projektet finns inte')", timeout=15000)
+        # Även efter en lyckad tom läsning är ett nytt läsfel okänt, inte bevis på frånvaro.
+        self.db.projekt_fel = True
+        p.wait_for_selector("#view-projekt h2:has-text('Kunde inte hämta projektet')", timeout=15000)
+        self.assertNotIn("finns inte", p.inner_text("#view-projekt"))
+        self.db.projekt_fel = False
+        p.wait_for_selector("#view-projekt h2:has-text('Projektet finns inte')", timeout=15000)
+        # Projektet dyker upp (pausat): statusen följer projektet, inte hårdkodat "Aktivt".
+        self.db.projekt.append({"id": pid, "name": "Bokningssida", "status": "pausad", "phase": "Bygg",
+                                "phase_since": nu(), "created_at": nu(), "thesis": "Testprojekt"})
+        p.wait_for_selector("#view-projekt .project-status.status-paused:has-text('Pausat')", timeout=15000)
+        self.assertEqual(p.locator("#view-projekt .pj-inaktuell").count(), 0)
+        # Ett senare läsfel: datan står kvar men märks som inaktuell; återhämtning tar bort varningen.
+        self.db.projekt_fel = True
+        p.wait_for_selector("#view-projekt .pj-inaktuell", timeout=15000)
+        self.assertIn("Bokningssida", p.inner_text("#view-projekt"))
+        self.assertIn("inaktuella", p.inner_text("#view-projekt .pj-inaktuell"))
+        self.db.projekt_fel = False
+        p.wait_for_function("!document.querySelector('#view-projekt .pj-inaktuell')", timeout=15000)
+        self.db.projekt[0]["status"] = "dödad"
+        p.wait_for_selector("#view-projekt .project-status.status-dead:has-text('Stoppat')", timeout=15000)
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 

@@ -1,6 +1,8 @@
 // 133: projektdetaljens förlopp visar budget, estimat, vad som är kvar, åtgärdsval och förhandsvisning.
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const html=fs.readFileSync(__dirname+'/index.html','utf8');
+// These transitions are part of the existing required client-check job.
+require('./test-projektflikar.cjs');
 const start=html.indexOf('let forloppBusy=false');
 const source=html.slice(start,html.indexOf('function renderProjektForlopp(',start));
 const ctx={esc:s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),thinData:{}};
