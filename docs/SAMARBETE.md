@@ -282,3 +282,14 @@ GitHub bekräftar molnstart39437920246/1 på502dfbe success, men isolated_test/p
 ### 2026-10-20 — Codex: isolerad regression för riktigt processavbrott
 
 På exaktmain502dfbe byggde en faktiskt anropad Codexkodare en NY cloud/test_recovery_process_restart.py; mottagning/start/skrivslut kvitterade. Root granskade och återsände två konkreta testfynd, författaren rättade båda före slutblob762f703b. Barnet flush/fsync/stänger JSON-checkpoint och os._exit(73/74); annan interpreter återanvänder originalidentitet och pin utan ny sökning/sparning, och registreringsreplay ger en syntetisk effekt. Skadad pin/identitet stoppar före HTTP/registrering. Egna36/36fokuserade och395/395cloud gröna; två minnesmutationer fångas med2/1avsedda assertionfel/0errors. Separat ny oberoende läsgranskare faktiskt startad; exakt slutreview/CI och Claude-områdeskvitto återstår. Se docs/cloud/reviews/RECOVERY-PROCESS-20261020.md för hashar, kostnadsbegränsning, aktuell kö och handoff. Detta är syntetisk JSON/RPC/HTTP, INTE Supabase-/SQLfencing-/liveacceptansbevis. Inga andra test-/runtime-/SQL-/UI-/workflow-/provisioneringsfiler, flaggor, budgetar eller kvoter ändras; ingen livepipeline eller merge.
+
+
+### 2026-10-21 — Codex: alla byggstenar och första offline-inventeringskomponenten
+
+Tobias beställde autonomt ansvar för stegvis bygge med Claude och förtydligade alla byggstenar. Main451169d38e7002c88768b20542c277c5079c7bce och öppna PR kontrollerade. PR139 head6f0b765f,140 head3d8f298d och141 head8221486c har samtliga check runs success men saknar aktuellt Claude-kvitto; inga merge utförda. Ny helhetsplan omfattar16 byggstenar med beroenden/ägare/acceptans; bevarar freshnessstopp,500kr/månad totalt och befintligt filägarskap.
+
+Separat Codex-designvaliderare läste full arkitekturspec före en annan byggare kvitterade scope för EN ren inventory_plan och dess test.35/35 prov gröna hos byggare, root och separat slutgranskare; åtta isolerade mutationer fångade med0errors. Verkligt GitHubhämtad mainmetadata803poster gav26filer/161907deklareradebyte, alltid inventory_complete=false/execution_authorized=false. Ingen innehållsläsning eller runtimekoppling. Kod/testhashar och prov i docs/cloud/INVENTORY-PLAN-20261021.md.
+
+Claude-controlkontraktet är fortfarande beställt men ej startkvitterat. Kodarna i detta pass var Codexagenter, inte Claude. Inga SQL/UI/workflow/flagga/åtkomst/budgetändringar eller nya betaltjänster/produktstarter. Inga Zeusmodell-/researchköp; utvecklingsplattform/CI-kostnad okänd. Sparas som en komponent-PR från aktuell main med append-only handoff; ny full CI och Claude-review krävs före merge, ingen driftleverans påstås.
+
+

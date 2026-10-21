@@ -349,3 +349,8 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 
 
 - 2026-10-20, Codex: Prova återstart även med os._exit efter checkpointens flush/fsync/close och en ny interpreter med tom explicit miljö. Samma process kan dölja minnesberoenden. Injicera en verklig syntetisk föräldrakanarie i stället för en vakuös frånvaroassert. Rikta återstartsmutanten enbart mot resume-fasen så en engångsfixture inte maskerar den avsedda grinden. JSON/RPC-attrapper bevisar aldrig Supabasebeständighet, SQLfencing eller liveacceptans.
+
+
+- 2026-10-21, Codex: Skilj metadata-plan från färdig Kodläsare. Ett stabilt, hashbundet urval kan testas offline utan att aktivera en adapter; det bevisar inte åtkomst, innehållsfiltrering, repo/tree-attestering eller full inventering. Håll inventory_complete/execution_authorized false och prova resurstak på båda sidor. En helhetsplan måste skilja källstöd från verkliga körbevis; äldre kapacitetsregister får inte ärvas som färsk driftstatus. Se docs/build-orders/ZEUS-HELHETSPLAN-20261021.md.
+
+

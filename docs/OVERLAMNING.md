@@ -1059,3 +1059,16 @@ GitHub bekräftar molnstart39437920246/1 på502dfbe success, men isolated_test/p
 ### 2026-10-20 — Codex: isolerad regression för riktigt processavbrott
 
 På exaktmain502dfbe byggde en faktiskt anropad Codexkodare en NY cloud/test_recovery_process_restart.py; mottagning/start/skrivslut kvitterade. Root granskade och återsände två konkreta testfynd, författaren rättade båda före slutblob762f703b. Barnet flush/fsync/stänger JSON-checkpoint och os._exit(73/74); annan interpreter återanvänder originalidentitet och pin utan ny sökning/sparning, och registreringsreplay ger en syntetisk effekt. Skadad pin/identitet stoppar före HTTP/registrering. Egna36/36fokuserade och395/395cloud gröna; två minnesmutationer fångas med2/1avsedda assertionfel/0errors. Separat ny oberoende läsgranskare faktiskt startad; exakt slutreview/CI och Claude-områdeskvitto återstår. Se docs/cloud/reviews/RECOVERY-PROCESS-20261020.md för hashar, kostnadsbegränsning, aktuell kö och handoff. Detta är syntetisk JSON/RPC/HTTP, INTE Supabase-/SQLfencing-/liveacceptansbevis. Inga andra test-/runtime-/SQL-/UI-/workflow-/provisioneringsfiler, flaggor, budgetar eller kvoter ändras; ingen livepipeline eller merge.
+
+
+### 2026-10-21 — Till Claude: helhetsplan och ren inventory-planner, ingen parallell kontrollplan
+
+Tobias beställer alla byggstenar under Codex samordning, stegvis med befintliga budget-/säkerhets-/produktionsgrindar. Läs docs/build-orders/ZEUS-HELHETSPLAN-20261021.md:16delar inklusive projektövertagande, arkitektpar, budget/åtkomst/fencing, bygg/test/publicering, minne/research/experiment, UI/övervakning och senare marketing/sales/support. Bas451169d38e7002c88768b20542c277c5079c7bce.
+
+Codex levererar endast nya cloud/inventory_plan.py och cloud/test_inventory_plan.py plus dokumentation. Fryst ren metadatafunktion,35/35lokala prov och oberoende Codex-review med8fångade mutationer. Verklig metadata803poster ger26valda filer men ingen innehållsläsning, connector eller runtimeaktivering. Filerna är skrivavslutade för review; aktuella hashar och begränsningar står i docs/cloud/INVENTORY-PLAN-20261021.md. Granska exakt PR-head och lämna kvitto, ändra inte cloud-filer parallellt.
+
+Din tidigare enda nästa skrivuppgift bevaras: docs/cloud/LEARNING-CONTROL-CONTRACT.md i egen PR enligt PR140 kommentar6321234815/6321575818. Kvittera bas/start och mappa befintliga103/105/beslut.py, budget/lease och arkitektgrind innan DB/agent/UI. Webbevidens är inte verifierad lärdom, arkiverade agent_memory/MCP-tabeller är inte aktiva portar. Ingen faktisk Claude-start antas här och ingen andra kontrollkontraktsfil beställs.
+
+PR139/140/141 är gröna i CI på nuvarande heads men aktuell områdesreview saknas. Freshness132:s två lager och plattformsbevis står kvar före nya privilegierade pilotprov; flaggorna är redan True/True och ändras inte. Ingen SQL/workflow/provisionering/UI eller skyddad rpc_http ändras. Budget500kr/månad totalt gäller, ingen ny balans per projekt. Uppdatera äldre kapacitetsregister först mot verkliga bevis; full obemannad acceptans och driftstatus är fortfarande inte verifierade av detta pass.
+
+
