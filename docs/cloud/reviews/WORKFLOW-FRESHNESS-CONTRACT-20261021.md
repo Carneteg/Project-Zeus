@@ -202,7 +202,7 @@ miljöhemlighet eller write-capability blir åtkomlig.
 | Prio | Uppgift | Skrivande ägare | Tillåtna filer/system | Beroende | Klar när |
 |---|---|---|---|---|---|
 | P0 | Inventera secret-scope, GitHub-plan, bypass och appstöd | Tobias/plattformsägare | GitHub settings, read-only först | inget | verifierbart kvitto utan hemlighetsvärden |
-| P0 | Välj A eller B och godkänn plattforms-/credentialändring | Tobias | ägarbeslut | inventering | uttryckligt beslut |
+| P0 | Godkänn båda lagren: plattformsadmission samt per-operationbroker och credentialmigrering | Tobias | ägarbeslut | inventering | uttryckligt beslut för båda lagren |
 | P1 | Frys admission-policy och auditformat | Claude | separat DB/control-plane-PR; ingen överlapp med aktiv migration 139 | P0 | aktuell oberoende review + tester |
 | P1 | Koppla jobs/broker efter fryst kontrakt | Codex | separat workflow/cloud-PR efter överlämning | P0 + fryst kontrakt | gamla reruns nekas före credentials |
 | P1 | Kör avbrott/rerun/övertagande-acceptans | Codex + oberoende reviewer | isolerad testmiljö | implementation | samtliga prov ovan med run/attempt/SHA |
@@ -218,7 +218,7 @@ utan uttrycklig överlämning.
 Detta dokument är inte acceptansbevis. Molnbyggmotorn får inte aktiveras enbart
 för att kontraktet finns. Aktivering kräver:
 
-- verifierad plattformsgrind eller credentiallös gammal workflow,
+- verifierad plattformsadmission som stoppar gamla workflow före secrets, **samt** lager 2 med per-operationkontroll och verifierad migrering bort från direkta långlivade credentials,
 - verkligt negativt rerunprov,
 - verifierad fencing/återstart,
 - oberoende review på aktuell diff,
