@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from cloud.trusted_ports import TrustedPorts
-from cloud.live_pipeline import workflow_identity, publish_live, main
+from cloud.live_pipeline import workflow_identity, publish_live, main, _required
 from cloud.rpc_http import CloudRPC, HOST
 from cloud.publish_validate import PublicationRejected
 from cloud.test_deployment_lookup import TASK, WORKER, PREVIEW, COMMIT, URL
@@ -82,23 +82,36 @@ class PortTests(unittest.TestCase):
 
 
 class LiveBridgeTests(unittest.TestCase):
-    def test_all_live_cli_operations_stop_before_credentials_when_flag_is_off(self):
+    def test_all_live_cli_operations_stop_before_credentials_when_either_flag_is_off(self):
         env = {'GITHUB_REPOSITORY': 'Carneteg/Project-Zeus',
                'GITHUB_REF': 'refs/heads/main', 'GITHUB_RUN_ID': '123',
                'GITHUB_RUN_ATTEMPT': '1', 'ZEUS_WORKER_ID': WORKER,
                'SUPABASE_SERVICE_ROLE_KEY': 'synthetic-dummy-key',
                'VERCEL_TOKEN': 'synthetic-dummy-token'}
-        with patch.dict(os.environ, env, clear=True), patch.dict(sys.modules,
-                {'cloud_runtime': SimpleNamespace(SPLIT_BUILD_READY=False)}), \
-                patch('cloud.live_pipeline.CloudRPC') as rpc, \
-                patch('cloud.live_pipeline.publish_live') as publish, \
-                patch('cloud.live_pipeline.recover_one') as recover, \
-                patch('cloud.live_pipeline.verify_live') as verify, patch('builtins.print'):
-            for operation in ('publish', 'recover', 'verify'):
-                with self.subTest(operation=operation):
-                    self.assertEqual(main([operation]), 1)
-            for target in (rpc, publish, recover, verify):
-                target.assert_not_called()
+        for execution, split in ((False, True), (True, False), (False, False)):
+            runtime = SimpleNamespace(EXECUTION_APPROVED=execution, SPLIT_BUILD_READY=split)
+            with self.subTest(execution=execution, split=split), \
+                    patch.dict(os.environ, env, clear=True), \
+                    patch.dict(sys.modules, {'cloud_runtime': runtime}), \
+                    patch('cloud.live_pipeline._required', wraps=_required) as required, \
+                    patch('cloud.live_pipeline.CloudRPC') as rpc, \
+                    patch('cloud.live_pipeline.VercelKeys') as keys, \
+                    patch('cloud.live_pipeline.publish_live', return_value={}) as publish, \
+                    patch('cloud.live_pipeline.recover_one', return_value={}) as recover, \
+                    patch('cloud.live_pipeline.verify_live', return_value={}) as verify, \
+                    patch('builtins.print') as output:
+                for operation in ('publish', 'recover', 'verify'):
+                    argv = [operation]
+                    if operation == 'publish':
+                        argv += ['--artifact', 'a', '--results', 'b', '--zeus-repo', 'z']
+                    with self.subTest(operation=operation):
+                        self.assertEqual(main(argv), 1)
+                for target in (rpc, keys, publish, recover, verify):
+                    target.assert_not_called()
+                self.assertEqual([call.args[1] for call in required.call_args_list],
+                    ['GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT'] * 3)
+                self.assertEqual([json.loads(call.args[0])['stage'] for call in output.call_args_list],
+                                 ['blocked'] * 3)
 
     def test_database_build_identity_selects_78_component_before_publication(self):
         f = fixtures.PipelineTests()
