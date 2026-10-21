@@ -713,7 +713,7 @@ class ResaIdeFranFil(unittest.TestCase):
             self.assertEqual(p.input_value(f"[data-idea-budget={post}]"), "0")
         self._fyll("[data-idea-budget=bygge]", "250")
         self.assertIn("max 250,00 kr", p.inner_text("[data-idea-action=approve]"))
-        p.evaluate("renderIdeas()")
+        p.wait_for_timeout(5500)  # normal UI polling, no access to module-private functions
         self.assertEqual(p.input_value("[data-idea-budget=bygge]"), "250")
         self.assertIn("Styrelsen rekommenderar Stoppa", p.inner_text("#ideaDetail"))
         self.assertFalse(p.is_disabled("[data-idea-action=approve]"))
