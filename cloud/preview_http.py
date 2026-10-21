@@ -122,7 +122,7 @@ def _bounded_request(host, path, headers, maximum, *, method, body, methods):
             if not chunk:
                 break
             chunks.extend(chunk)
-        if len(chunks) > maximum:
+        if len(chunks) > maximum or (size is not None and len(chunks) != int(size)):
             raise ValueError()
         return response.status, bytes(chunks)
     except Exception:
@@ -192,3 +192,4 @@ class VercelObserver:
             raise
         except Exception:
             raise PublicationPending('Deployment observation unavailable or unbound') from None
+
