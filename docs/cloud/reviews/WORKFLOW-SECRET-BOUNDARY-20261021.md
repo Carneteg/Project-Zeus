@@ -20,14 +20,20 @@ Varje identifierat credentialjobb måste ha ett jobbägt, bokstavligt
 `environment: zeus-cloud`. Inventeringen är exakt: ett nytt/borttaget jobb
 eller secret-namn kräver medveten review av regressionen.
 
-Parsern nekar:
+Parsern accepterar avsiktligt en liten, explicit workflowdialekt och nekar
+okänd jobbsyntax fail-closed. Den nekar:
 
 - `secrets.*` före `jobs:`,
 - secret i jobb utan exakt `zeus-cloud`,
-- bracket-/indirekt secretuttryck som testet inte kan bevisa,
-- workflow utan statiskt identifierbar jobbkarta.
+- bracket-, `toJSON(secrets)` och andra indirekta secretuttryck,
+- citerade/dynamiska jobbnycklar,
+- dubbletter, alias, blockskalärer och flerradiga citerade jobbegenskaper,
+- okända jobbegenskaper eller workflow utan statiskt identifierbar jobbkarta.
 
-Tre syntetiska negativprov verifierar dessa stopplinjer. Befintliga
+Fem testmetoder med sex negativa varianter verifierar stopplinjerna. Den
+första parserrevisionens tre verifierade bypasser — citerat sent jobb,
+`toJSON(secrets)` och falsk environmenttext i flerradig sträng — är nu
+permanenta regressioner. Befintliga
 `gate`, `isolated_test` och `restore_without_secrets` finns inte i den
 godkända credentialinventeringen och får därför inte börja referera en secret
 utan att regressionen faller.
@@ -64,7 +70,7 @@ Dessa plattformskrav förblir blockerare enligt #132.
 
 | Prio | Uppgift | Skrivande ägare | Beroende | Status / nästa handling |
 |---|---|---|---|---|
-| P0 | Granska denna testdiff och exakt-head CI | oberoende reviewer | inget | pågår |
+| P0 | Granska skärpt testdiff och exakt-head CI | oberoende reviewer | inget | pågår; första parsern blockerades och ersattes |
 | P0 | Verifiera actual secret-scope, plan, protection rule och bypass | Tobias/plattformsägare | ägaråtkomst | blockerad tills ägarkvitto |
 | P1 | Frys signerad admission och per-operationpolicy | Claude, kontrollplan | #132 + P0-beslut | inget parallellt SQL-arbete |
 | P1 | Koppla Codex-workflows till båda säkerhetslagren | Codex | fryst kontrakt + överlämning | ej startad |
