@@ -17,7 +17,9 @@ Codex-ägda workflowfiler som bygger, publicerar eller återhämtar:
 | `.github/workflows/zeus-cloud-run.yml` | `60eb4f0bc7b00469994cc56339e479c836108c0c` | `run_once` |
 
 Varje identifierat credentialjobb måste ha ett jobbägt, bokstavligt
-`environment: zeus-cloud`. Inventeringen är exakt.
+`environment: zeus-cloud`. Alla nio explicita referenser binds dessutom
+till exakt jobb och stegindex. Därmed kan en framtida omlåsning inte bredda
+samma secret till ett tidigare credentialfritt steg utan att kontraktet faller.
 
 Säkerhetsgrinden är inte en egen YAML-parser. Hela innehållet i var och en av
 de tre filerna binds till dess granskade Git-blob-SHA. Testet räknar samma
@@ -31,8 +33,10 @@ innan credentialinventeringen läses. En ändring kräver därför samtidigt:
 4. nya exakt-head-prov.
 
 Efter blobkontrollen verifieras den kända källans sex credentialjobb och nio
-explicita referenser. Workflow-level secret, indirekt secret och jobb utan den
-granskade environment-bindningen är fortsatt explicita fel.
+explicita referenser, inklusive de två separata service-role-stegen i
+`reconcile`. Workflow-/job-level secret, indirekt eller flerradig secret,
+oväntad dublettplacering och jobb utan den granskade environment-bindningen är
+explicita fel.
 
 Regressionerna omfattar:
 
@@ -40,7 +44,13 @@ Regressionerna omfattar:
 - citerat sent credentialjobb,
 - inline flow-jobb,
 - `toJSON(secrets)`,
-- falsk environmenttext i flerradig sträng.
+- falsk environmenttext i flerradig sträng,
+- extra dublett av en redan godkänd secret i fel steg.
+
+Den sista mutationen reproducerar varför jobb→secret-mängden ensam inte räcker:
+den gamla mängdinventeringen är oförändrad, medan den nya stegplaceringen nekar
+ändringen semantiskt. Bytegrinden nekade även före denna förstärkning; fyndet är
+ett framtida review-/omlåsningsgap, inte bevis för att aktuell main kringgås.
 
 Två tidigare radbaserade parserrevisioner blockerades av oberoende review.
 Deras verifierade bypasser bevaras nu som mutationer, men skyddet kommer från
@@ -82,7 +92,7 @@ Dessa plattformskrav förblir blockerare enligt #132.
 
 | Prio | Uppgift | Skrivande ägare | Beroende | Status / nästa handling |
 |---|---|---|---|---|
-| P0 | Granska byte-låst testdiff och exakt-head CI | oberoende reviewer | inget | pågår; två parserrevisioner blockerades och ersattes |
+| P0 | Granska byte- och steglåst testdiff och exakt-head CI | oberoende reviewer | inget | ny slutreview krävs efter stegkontraktet |
 | P0 | Verifiera actual secret-scope, plan, protection rule och bypass | Tobias/plattformsägare | ägaråtkomst | blockerad tills ägarkvitto |
 | P1 | Frys signerad admission och per-operationpolicy | Claude, kontrollplan | #132 + P0-beslut | inget parallellt SQL-arbete |
 | P1 | Koppla Codex-workflows till båda säkerhetslagren | Codex | fryst kontrakt + överlämning | ej startad |
