@@ -13,9 +13,13 @@ NAT64_DENIED = ('64:ff9b::127.0.0.1', '64:ff9b::169.254.169.254',
 IPV4_COMPATIBLE_DENIED = ('::127.0.0.1', '::169.254.169.254',
                            '::10.0.0.1', '::8.8.8.8')
 TRANSLATION_DENIED = NAT64_DENIED + IPV4_COMPATIBLE_DENIED
+SITE_LOCAL_DENIED = ('fec0::', 'fec0::1',
+                     'feff:ffff:ffff:ffff:ffff:ffff:ffff:ffff')
+RESERVED_IPV6_DENIED = ('4000::1', '5f00::1', 'fbff::1')
 DENIED = ('224.0.0.1', '239.255.255.250', 'ff02::1', 'ff0e::1',
           '2606:4700:4700::1111%lo',
-          '2606:4700:4700::1111%1') + TRANSLATION_DENIED
+          '2606:4700:4700::1111%1') + TRANSLATION_DENIED + \
+          SITE_LOCAL_DENIED + RESERVED_IPV6_DENIED
 
 
 class PreviewAddressPolicyTests(unittest.TestCase):
@@ -29,6 +33,11 @@ class PreviewAddressPolicyTests(unittest.TestCase):
 
     def test_ipv6_translation_prefixes_are_denied(self):
         for address in TRANSLATION_DENIED:
+            with self.subTest(address=address):
+                self.assertFalse(_global_unicast(address))
+
+    def test_site_local_and_reserved_ipv6_are_denied(self):
+        for address in SITE_LOCAL_DENIED + RESERVED_IPV6_DENIED:
             with self.subTest(address=address):
                 self.assertFalse(_global_unicast(address))
 
@@ -57,7 +66,8 @@ class PreviewAddressPolicyTests(unittest.TestCase):
                 self.assertNotIn('synthetic-only', str(error.exception))
 
     def test_global_unicast_ipv4_ipv6_and_mapped_ipv4_still_pass(self):
-        addresses = ['8.8.8.8', '2606:4700:4700::1111', '::ffff:8.8.8.8']
+        addresses = ['8.8.8.8', '2606:4700:4700::1111',
+                     '2001:4860:4860::8888', '::ffff:8.8.8.8']
         with patch('cloud.preview_http.subprocess.run') as process:
             process.return_value.stdout = json.dumps(addresses).encode()
             self.assertEqual(public_addresses('demo-immutable.vercel.app'), addresses)
