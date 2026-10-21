@@ -19,12 +19,30 @@ from cloud.publish_flow import PublicationPending
 from cloud.publish_validate import _json
 
 
+_DENIED_IPV6_TRANSLATION_PREFIXES = (
+    ipaddress.ip_network('::/96'),
+    ipaddress.ip_network('64:ff9b::/96'),
+    ipaddress.ip_network('64:ff9b:1::/48'),
+)
+
+
 def _global_unicast(address):
     # is_global also includes multicast; zone IDs select a local interface.
     if not isinstance(address, str) or '%' in address:
         return False
     parsed = ipaddress.ip_address(address)
-    return parsed.is_global and not parsed.is_multicast
+    # Translation prefixes can route an apparently global IPv6 address to an
+    # embedded private/link-local IPv4 target. Preview transport never needs
+    # legacy IPv4-compatible IPv6 or NAT64, so reject all three prefixes.
+    if parsed.version == 6 and any(
+            parsed in network for network in _DENIED_IPV6_TRANSLATION_PREFIXES):
+        return False
+    mapped = parsed.ipv4_mapped if parsed.version == 6 else None
+    if mapped is not None:
+        return mapped.is_global and not mapped.is_multicast
+    return (parsed.is_global and not parsed.is_multicast
+            and not parsed.is_reserved
+            and not (parsed.version == 6 and parsed.is_site_local))
 
 
 def public_addresses(host):
@@ -179,3 +197,4 @@ class VercelObserver:
             raise
         except Exception:
             raise PublicationPending('Deployment observation unavailable or unbound') from None
+
