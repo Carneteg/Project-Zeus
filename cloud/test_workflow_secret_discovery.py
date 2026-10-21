@@ -20,8 +20,8 @@ CREDENTIAL_WORKFLOWS = frozenset({
     ".github/workflows/zeus-project-infrastructure.yml",
 })
 SECRET_USAGE = re.compile(
-    r"\$\{\{\s*secrets\s*(?:\.|\[)",
-    re.IGNORECASE,
+    r"\$\{\{(?:(?!\}\}).)*\bsecrets\b(?:(?!\}\}).)*\}\}",
+    re.IGNORECASE | re.DOTALL,
 )
 
 
@@ -83,15 +83,21 @@ class WorkflowCredentialDiscovery(unittest.TestCase):
                 ):
                     validate_inventory(changed)
 
-    def test_bracket_secret_syntax_is_discovered(self):
-        sources = {
-            ".github/workflows/bracket.yml":
-                "TOKEN: ${{ secrets['TOKEN'] }}\n",
-        }
-        self.assertEqual(
-            credential_workflows(sources),
-            frozenset({".github/workflows/bracket.yml"}),
+    def test_direct_bracket_indirect_and_bare_secret_contexts_are_discovered(self):
+        expressions = (
+            "${{ secrets['TOKEN'] }}",
+            "${{ toJSON(secrets) }}",
+            "${{ format('{0}', secrets.TOKEN) }}",
+            "${{ secrets }}",
+            "${{\n  toJSON(secrets)\n}}",
         )
+        for index, expression in enumerate(expressions):
+            with self.subTest(expression=expression):
+                path = f".github/workflows/context-{index}.yml"
+                self.assertEqual(
+                    credential_workflows({path: f"TOKEN: {expression}\n"}),
+                    frozenset({path}),
+                )
 
     def test_plain_word_secrets_does_not_create_false_positive(self):
         sources = {
