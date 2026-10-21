@@ -1,14 +1,12 @@
-"""Static credential-boundary regression for Codex-owned cloud workflows.
+"""Byte-locked credential inventory for Codex-owned cloud workflows.
 
-This test deliberately does not inspect GitHub secret values, scopes, environment
-settings, protection rules or administrator bypass. It proves only the reviewed
-source invariant: a job that references a secret must name zeus-cloud.
-
-The parser accepts a deliberately small workflow dialect and rejects unknown job
-syntax. That is intentional: a security test must fail closed instead of silently
-misreading valid but unsupported YAML.
+This regression deliberately does not inspect GitHub secret values, scopes,
+environment settings, protection rules or administrator bypass. Any source
+change to the reviewed workflows fails closed at the Git blob boundary and
+requires a new inventory review.
 """
 from pathlib import Path
+import hashlib
 import re
 import unittest
 
@@ -16,113 +14,82 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = {
     ".github/workflows/zeus-build-live.yml": {
-        "prepare": {"ZEUS_PRODUKTER_TOKEN"},
-        "agent": {"SUPABASE_SERVICE_ROLE_KEY"},
-        "publish": {
-            "SUPABASE_SERVICE_ROLE_KEY",
-            "ZEUS_PRODUKTER_TOKEN",
-            "ZEUS_PUBLISH_GIT_TOKEN",
+        "blob": "93b2ecb7412396bc6110770b4ab7176558034aee",
+        "jobs": {
+            "prepare": {"ZEUS_PRODUKTER_TOKEN"},
+            "agent": {"SUPABASE_SERVICE_ROLE_KEY"},
+            "publish": {
+                "SUPABASE_SERVICE_ROLE_KEY",
+                "ZEUS_PRODUKTER_TOKEN",
+                "ZEUS_PUBLISH_GIT_TOKEN",
+            },
+            "reconcile": {"SUPABASE_SERVICE_ROLE_KEY"},
         },
-        "reconcile": {"SUPABASE_SERVICE_ROLE_KEY"},
     },
     ".github/workflows/zeus-build-base.yml": {
-        "prepare": {"ZEUS_PRODUKTER_TOKEN"},
+        "blob": "a4087a7de99728123d84a068535e94febd5eb22a",
+        "jobs": {"prepare": {"ZEUS_PRODUKTER_TOKEN"}},
     },
     ".github/workflows/zeus-cloud-run.yml": {
-        "run_once": {"SUPABASE_SERVICE_ROLE_KEY"},
+        "blob": "60eb4f0bc7b00469994cc56339e479c836108c0c",
+        "jobs": {"run_once": {"SUPABASE_SERVICE_ROLE_KEY"}},
     },
 }
 SECRET_WORD = re.compile(r"\bsecrets\b")
 SECRET_REFERENCE = re.compile(
     r"\$\{\{\s*secrets\.([A-Za-z_][A-Za-z0-9_]*)\s*\}\}"
 )
-JOB_CANDIDATE = re.compile(
-    r"^  ([^ \t\r\n][^:\r\n]*):[ \t]*(?:#.*)?$", re.MULTILINE
-)
-PLAIN_KEY = re.compile(r"[A-Za-z0-9_-]+")
-JOB_PROPERTY = re.compile(
-    r"^    ([^ \t\r\n][^:\r\n]*):(.*)$", re.MULTILINE
-)
-ALLOWED_JOB_PROPERTIES = {
-    "if", "needs", "runs-on", "timeout-minutes", "environment",
-    "outputs", "steps",
-}
+JOB = re.compile(r"^  ([A-Za-z0-9_-]+):\s*(?:#.*)?$", re.MULTILINE)
+ENVIRONMENT = re.compile(r"^    environment:\s*zeus-cloud\s*$", re.MULTILINE)
 
 
 class CredentialBoundaryError(AssertionError):
-    """Workflow source violates the static credential boundary."""
+    """Workflow source violates the reviewed credential boundary."""
 
 
-def _plain_key(raw, context):
-    if not PLAIN_KEY.fullmatch(raw):
-        raise CredentialBoundaryError(f"{context}: unsupported YAML key {raw!r}")
-    return raw
+def git_blob_sha(data):
+    prefix = f"blob {len(data)}\0".encode()
+    return hashlib.sha1(prefix + data).hexdigest()
 
 
-def _job_properties(name, block):
-    properties = {}
-    for match in JOB_PROPERTY.finditer(block):
-        key = _plain_key(match.group(1), name)
-        if key not in ALLOWED_JOB_PROPERTIES:
-            raise CredentialBoundaryError(
-                f"{name}: unsupported job property {key!r}"
-            )
-        if key in properties:
-            raise CredentialBoundaryError(
-                f"{name}: duplicate job property {key!r}"
-            )
-        value = match.group(2).strip()
-        if value.startswith(("|", ">", "&", "*")):
-            raise CredentialBoundaryError(
-                f"{name}: multiline or aliased job property {key!r}"
-            )
-        if value.count("'") % 2 or value.count('"') % 2:
-            raise CredentialBoundaryError(
-                f"{name}: multiline quoted job property {key!r}"
-            )
-        properties[key] = value
-    if "steps" not in properties:
-        raise CredentialBoundaryError(f"{name}: job has no literal steps mapping")
-    if properties["steps"]:
-        raise CredentialBoundaryError(f"{name}: steps must be a literal mapping")
-    return properties
-
-
-def job_blocks(text):
-    marker = re.search(r"^jobs:\s*$", text, re.MULTILINE)
-    if marker is None:
-        raise CredentialBoundaryError("workflow has no jobs mapping")
-    header = text[:marker.start()]
-    if SECRET_WORD.search(header):
-        raise CredentialBoundaryError("workflow-level secret reference is forbidden")
-    body = text[marker.end():]
-    starts = list(JOB_CANDIDATE.finditer(body))
-    if not starts:
-        raise CredentialBoundaryError("workflow has no statically parseable jobs")
-    blocks = {}
-    for index, match in enumerate(starts):
-        name = _plain_key(match.group(1), "jobs")
-        if name in blocks:
-            raise CredentialBoundaryError(f"duplicate job {name!r}")
-        block = body[match.end(): starts[index + 1].start()
-                     if index + 1 < len(starts) else len(body)]
-        blocks[name] = block
-    return blocks
+def reviewed_text(path, data=None):
+    source = (ROOT / path).read_bytes() if data is None else data
+    actual = git_blob_sha(source)
+    expected = WORKFLOWS[path]["blob"]
+    if actual != expected:
+        raise CredentialBoundaryError(
+            f"{path}: unreviewed workflow blob {actual}, expected {expected}"
+        )
+    try:
+        return source.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise CredentialBoundaryError(f"{path}: workflow is not UTF-8") from error
 
 
 def credential_inventory(text):
+    marker = re.search(r"^jobs:\s*$", text, re.MULTILINE)
+    if marker is None:
+        raise CredentialBoundaryError("workflow has no jobs mapping")
+    if SECRET_WORD.search(text[:marker.start()]):
+        raise CredentialBoundaryError("workflow-level secret reference is forbidden")
+    body = text[marker.end():]
+    starts = list(JOB.finditer(body))
+    if not starts:
+        raise CredentialBoundaryError("workflow has no statically parseable jobs")
     inventory = {}
-    for name, block in job_blocks(text).items():
-        properties = _job_properties(name, block)
-        secret_words = list(SECRET_WORD.finditer(block))
+    for index, match in enumerate(starts):
+        name = match.group(1)
+        block = body[match.end(): starts[index + 1].start()
+                     if index + 1 < len(starts) else len(body)]
+        words = list(SECRET_WORD.finditer(block))
         references = SECRET_REFERENCE.findall(block)
-        if len(secret_words) != len(references):
+        if len(words) != len(references):
             raise CredentialBoundaryError(
                 f"{name}: unsupported or indirect secret expression"
             )
         if not references:
             continue
-        if properties.get("environment") != "zeus-cloud":
+        if not ENVIRONMENT.search(block):
             raise CredentialBoundaryError(
                 f"{name}: secret reference without environment zeus-cloud"
             )
@@ -130,98 +97,70 @@ def credential_inventory(text):
     return inventory
 
 
+def reviewed_inventory(path, data=None):
+    return credential_inventory(reviewed_text(path, data=data))
+
+
 class WorkflowCredentialBoundary(unittest.TestCase):
-    def test_current_codex_owned_workflows_match_reviewed_inventory(self):
+    def test_current_sources_and_inventory_match_reviewed_blobs(self):
         actual = {
-            path: credential_inventory((ROOT / path).read_text())
+            path: reviewed_inventory(path)
             for path in WORKFLOWS
         }
-        self.assertEqual(actual, WORKFLOWS)
+        expected = {
+            path: contract["jobs"]
+            for path, contract in WORKFLOWS.items()
+        }
+        self.assertEqual(actual, expected)
 
-    def test_credential_job_without_protected_environment_is_rejected(self):
-        bad = """name: bad
-jobs:
-  publish:
-    runs-on: ubuntu-latest
-    steps:
-      - env:
-          TOKEN: ${{ secrets.WRITE_TOKEN }}
-        run: true
-"""
+    def assert_unreviewed_mutation(self, path, mutate):
+        source = (ROOT / path).read_bytes()
+        changed = mutate(source)
+        self.assertNotEqual(changed, source)
         with self.assertRaisesRegex(
-                CredentialBoundaryError, "publish: secret reference without"):
-            credential_inventory(bad)
+                CredentialBoundaryError, "unreviewed workflow blob"):
+            reviewed_inventory(path, data=changed)
 
-    def test_workflow_level_secret_is_rejected(self):
-        bad = """name: bad
-env:
-  TOKEN: ${{ secrets.WRITE_TOKEN }}
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - run: true
-"""
-        with self.assertRaisesRegex(
-                CredentialBoundaryError, "workflow-level secret"):
-            credential_inventory(bad)
+    def test_environment_removal_is_rejected_at_blob_boundary(self):
+        path = ".github/workflows/zeus-cloud-run.yml"
+        self.assert_unreviewed_mutation(
+            path,
+            lambda data: data.replace(b"    environment: zeus-cloud\n", b"", 1),
+        )
 
-    def test_indirect_bracket_or_whole_secrets_expression_is_rejected(self):
-        for expression in (
-            "${{ secrets['WRITE_TOKEN'] }}",
-            "${{ toJSON(secrets) }}",
-        ):
-            with self.subTest(expression=expression):
-                bad = f"""name: bad
-jobs:
-  publish:
-    environment: zeus-cloud
-    runs-on: ubuntu-latest
-    steps:
-      - env:
-          TOKEN: {expression}
-        run: true
-"""
-                with self.assertRaisesRegex(
-                        CredentialBoundaryError, "unsupported or indirect"):
-                    credential_inventory(bad)
+    def test_quoted_or_inline_job_is_rejected_at_blob_boundary(self):
+        path = ".github/workflows/zeus-build-live.yml"
+        additions = (
+            b'\n  "late_writer":\n    runs-on: ubuntu-latest\n'
+            b'    steps:\n      - env:\n'
+            b'          TOKEN: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}\n'
+            b'        run: true\n',
+            b"\n  late_writer: {runs-on: ubuntu-latest, steps: []}\n",
+        )
+        for addition in additions:
+            with self.subTest(addition=addition):
+                self.assert_unreviewed_mutation(path, lambda data, a=addition: data + a)
 
-    def test_quoted_job_name_cannot_hide_an_unprotected_writer(self):
-        bad = """name: bad
-jobs:
-  safe:
-    environment: zeus-cloud
-    runs-on: ubuntu-latest
-    steps:
-      - run: true
-  "late_writer":
-    runs-on: ubuntu-latest
-    steps:
-      - env:
-          TOKEN: ${{ secrets.WRITE_TOKEN }}
-        run: true
-"""
-        with self.assertRaisesRegex(CredentialBoundaryError,
-                                    "unsupported YAML key"):
-            credential_inventory(bad)
+    def test_indirect_secret_is_rejected_at_blob_boundary(self):
+        path = ".github/workflows/zeus-build-live.yml"
+        addition = (
+            b"\n# ${{ toJSON(secrets) }} must never bypass reviewed source\n"
+        )
+        self.assert_unreviewed_mutation(path, lambda data: data + addition)
 
-    def test_multiline_scalar_cannot_forge_environment_property(self):
-        bad = """name: bad
-jobs:
-  publish:
-    runs-on: ubuntu-latest
-    name: "text
-    environment: zeus-cloud
-    ending"
-    steps:
-      - env:
-          TOKEN: ${{ secrets.WRITE_TOKEN }}
-        run: true
-"""
-        with self.assertRaisesRegex(
-                CredentialBoundaryError,
-                "unsupported job property|'multiline quoted job property"):
-            credential_inventory(bad)
+    def test_multiline_scalar_cannot_forge_environment_at_blob_boundary(self):
+        path = ".github/workflows/zeus-build-base.yml"
+        forged = (
+            b'    if: "text\\\n'
+            b'    environment: zeus-cloud\n'
+            b'    ending"\n'
+        )
+        self.assert_unreviewed_mutation(
+            path,
+            lambda data: data.replace(
+                b"    environment: zeus-cloud\n", forged, 1
+            ),
+        )
 
 
 if __name__ == "__main__":
