@@ -323,3 +323,10 @@ För nya projekt är standardbudgeten 500 kr totalt om Tobias inte anger annat. 
 
 - 2026-10-20, Codex: Kontrollera faktiska reviewkommentarer innan ett integrationshinder upprepas. Ett redan lämnat godkännande kan missas i passloggen. Vid main-synk: bevara båda föräldrarna och alla append-only-poster, verifiera granskade kodblobbar byte för byte och kräv ny oberoende diffreview samt CI på den nya headen.
 
+
+
+### 2026-10-21 — stabilisering av nattens självtester (Codex)
+
+Tobias godkände stabiliseringsordningen efter helhetsanalysen. #116 mergad356b531b efter Claude-originalreview, byteidentisk kod och exakt-head grön CI. Nattens66sviter/384av405fall gav7röda. Fem sviter stoppas av att SECURITY DEFINER-köraren omsluter SECURITY INVOKER-provens SET ROLE. Rapporten läser ägarens kostnadshelper utan ägar-JWT och NULL-förgiftar hela texten. Projektbudgettestet jämför global dispatchräkning med0 trots orelaterade projekt.
+
+Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan applikations-EXECUTE; gamla workerfunktionen/grants bevaras. Rapporten använder befintlig intern kostnadshelper inom sin redan privilegierade funktion. Budgetasserten granskar eget testprojekt och kräver exakt60kr med ägarkontext. CI ska dessutom köra samma nattentrypoint med riktig rollväxling och ett annat aktivt projekt, jämföra portfölj/uppdrag/byggen/mandat/inställningar före/efter och rulla tillbaka alla nya loggar/fixtures. Inga produktionsändringar, kvoter/budgethöjningar eller molnprov från denna PR. PostgreSQL saknas lokalt; inte färdig förrän verkligt PG16-CI och områdesreview på sluthead. Se docs/reviews/NATTESTER-20261021.md.
