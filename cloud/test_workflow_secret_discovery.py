@@ -9,6 +9,8 @@ owned and reviewed by its separate provisioning contract.
 from pathlib import Path
 import re
 import unittest
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -98,6 +100,34 @@ class WorkflowCredentialDiscovery(unittest.TestCase):
                     credential_workflows({path: f"TOKEN: {expression}\n"}),
                     frozenset({path}),
                 )
+
+
+    def test_workflow_sources_reads_real_yaml_files(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            workflows = root / ".github" / "workflows"
+            workflows.mkdir(parents=True)
+            expected = {}
+            for suffix in ("yml", "yaml"):
+                path = workflows / f"consumer.{suffix}"
+                source = "TOKEN: ${{ secrets.TOKEN }}\n"
+                path.write_text(source, encoding="utf-8")
+                expected[path.relative_to(root).as_posix()] = source
+            with patch.dict(workflow_sources.__globals__, {
+                "ROOT": root, "WORKFLOW_DIR": workflows,
+            }):
+                self.assertEqual(workflow_sources(), expected)
+
+    def test_missing_classified_workflow_is_rejected(self):
+        baseline = workflow_sources()
+        for path in sorted(CREDENTIAL_WORKFLOWS):
+            with self.subTest(path=path):
+                changed = dict(baseline)
+                del changed[path]
+                with self.assertRaisesRegex(
+                    CredentialWorkflowDiscoveryError, "stale=\\['"
+                ):
+                    validate_inventory(changed)
 
     def test_plain_word_secrets_does_not_create_false_positive(self):
         sources = {
