@@ -52,7 +52,7 @@ SECRET_REFERENCE = re.compile(
 )
 JOB = re.compile(r"^  ([A-Za-z0-9_-]+):\s*(?:#.*)?$", re.MULTILINE)
 ENVIRONMENT = re.compile(r"^    environment:\s*zeus-cloud\s*$", re.MULTILINE)
-STEP_START = re.compile(r"^      - (?:name|uses|run):(?:\s|$)")
+STEP_ITEM = re.compile(r"^      -(?:\s|$)")
 
 
 class CredentialBoundaryError(AssertionError):
@@ -130,7 +130,7 @@ def credential_placements(text):
         if line.strip() and indentation == 4:
             in_steps = line.strip() == "steps:"
             step_index = -1
-        if STEP_START.match(line):
+        if STEP_ITEM.match(line):
             if not in_steps:
                 raise CredentialBoundaryError(
                     "step-like entry outside the jobs steps sequence"
@@ -255,6 +255,32 @@ class WorkflowCredentialBoundary(unittest.TestCase):
             credential_inventory(changed),
             WORKFLOWS[path]["jobs"],
             "the old job-to-secret set alone must reproduce the gap",
+        )
+        with self.assertRaisesRegex(
+                CredentialBoundaryError, "unexpected credential placements"):
+            validate_reviewed_semantics(path, changed)
+
+    def test_step_index_counts_every_yaml_sequence_item(self):
+        path = ".github/workflows/zeus-build-live.yml"
+        text = (ROOT / path).read_text(encoding="utf-8")
+        original = (
+            "      - name: One agent task, park only, no product test "
+            "or publication\n"
+            "        id: agent\n"
+        )
+        reordered = (
+            "      - name: Harmless inserted step\n"
+            "        run: 'true'\n"
+            "      - id: agent\n"
+            "        name: One agent task, park only, no product test "
+            "or publication\n"
+        )
+        changed = text.replace(original, reordered, 1)
+        self.assertNotEqual(changed, text)
+        self.assertEqual(
+            credential_inventory(changed),
+            WORKFLOWS[path]["jobs"],
+            "the job-to-secret inventory must remain unchanged",
         )
         with self.assertRaisesRegex(
                 CredentialBoundaryError, "unexpected credential placements"):

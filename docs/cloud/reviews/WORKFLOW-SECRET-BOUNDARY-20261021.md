@@ -2,7 +2,7 @@
 
 Status: statisk regression, inte plattforms- eller driftacceptans  
 Datum: 2026-10-21  
-Bas: `main@502dfbe425195edda14f3b23b263f4a46394dab2`  
+Bas: `main@f5386aa0890a48b1874ae20d3b4aaab2d4374c70`  
 Skrivande ägare: Codex
 
 ## Resultat
@@ -46,18 +46,21 @@ Regressionerna omfattar:
 - `toJSON(secrets)`,
 - falsk environmenttext i flerradig sträng,
 - extra dublett av en redan godkänd secret i fel steg,
-- flytt av sista stegets secret till jobb-`env` efter avslutad `steps`-lista, även med citerad nyckel eller mellanrum före kolon.
+- flytt av sista stegets secret till jobb-`env` efter avslutad `steps`-lista, även med citerad nyckel eller mellanrum före kolon,
+- ett nytt steg följt av ett credentialsteg vars första nyckel är `id` i stället för `name`, `uses` eller `run`.
 
-De två sista mutationerna reproducerar varför jobb→secret-mängden ensam inte
-räcker. Den gamla mängdinventeringen är oförändrad, medan den nya
-stegplaceringen både nekar en dublett i fel steg och nollställer stegtillstånd
-när `steps:` avslutas så jobb-`env` inte kan ärva sista stegindex.
+De tre sista mutationerna reproducerar varför jobb→secret-mängden ensam inte
+räcker. Den gamla mängdinventeringen är oförändrad, medan stegplaceringen
+nekar en dublett i fel steg, nollställer stegtillstånd när `steps:` avslutas
+och räknar varje YAML-sekvenspost på exakt `steps`-indrag oavsett vilken
+mappningsnyckel som står först. Därmed kan ett `- id:`-steg inte ärva föregående
+stegindex efter att ett extra steg lagts in.
 Bytegrinden nekade även före denna förstärkning; fynden gäller framtida
 review/omlåsning och är inte bevis för att aktuell main kringgås.
 
-Två tidigare radbaserade parserrevisioner blockerades av oberoende review.
-Deras verifierade bypasser bevaras nu som mutationer, men skyddet kommer från
-den exakta blobbindningen, inte från ett påstående om full YAML-parsning.
+Tidigare radbaserade parserrevisioners verifierade bypasser bevaras som
+mutationer. Placeringstestet är fortfarande avsiktligt smalt och skyddet kommer
+från den exakta blobbindningen, inte från ett påstående om full YAML-parsning.
 
 Befintliga `gate`, `isolated_test` och `restore_without_secrets` finns
 inte i den godkända credentialinventeringen. Om någon av dem eller övrig
