@@ -346,3 +346,6 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 - Framingregressioner bör använda verklig stdlib-parser över wire-bytes och dessutom kontrollera slutlig `p_ok`; en mockad chunklista missar parserns restlängd.
 
 - 2026-10-20, Codex: Håll publicerarens testfilnamn i fas med workerns PROJEKT_TESTFIL via paritetsprov som läser enbart AST-literal, utan workerimport. Prova både ändrad och oförändrad felaktig egen testfil i riktiga Gitbundles, positiv60teckengräns och minnesmutation av gamla regeln. Försvar på djupet är inte bevis på ett tidigare livekringgående eller full produktleverans.
+
+
+- 2026-10-20, Codex: Prova återstart även med os._exit efter checkpointens flush/fsync/close och en ny interpreter med tom explicit miljö. Samma process kan dölja minnesberoenden. Injicera en verklig syntetisk föräldrakanarie i stället för en vakuös frånvaroassert. Rikta återstartsmutanten enbart mot resume-fasen så en engångsfixture inte maskerar den avsedda grinden. JSON/RPC-attrapper bevisar aldrig Supabasebeständighet, SQLfencing eller liveacceptans.
