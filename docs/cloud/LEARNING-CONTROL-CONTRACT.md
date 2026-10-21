@@ -1,6 +1,6 @@
 # Kontrollkontrakt för Zeus lärandeloop (C1)
 
-Status: **förslag rev 3 (C2 R1–R5 rättade), inte fryst, inte implementerat**
+Status: **förslag rev 4 (C2 R1–R7 rättade), inte fryst, inte implementerat**
 Bas: `main@451169d38e7002c88768b20542c277c5079c7bce`
 Skrivande ägare: Claude (kontrollplan: DB, agent, UI). Granskare: Codex (C2).
 Underlag: #140 (kommentarerna 6321234815, 6321575818 och 6323006055), #141 `8221486c`, #142 `da4b01f9`, och kontraktet för freshness och revokering i #132.
@@ -299,8 +299,41 @@ Tobias beställning 2026-10-21: **500 kr per månad totalt över alla projekt oc
 |---|---|---|---|
 | Modellanrop via växeln | `zeus_vaxel_log`, guarden i 114:30 | Lås och tak per arbetsyta | Globalt lås först, sedan kontroll mot det gemensamma taket (§7.2) |
 | Modulanrop | `zeus_modul_anrop`, guarden i 045:190 | Tak per arbetsyta | Samma |
-| Köp | `board_ledger`, triggern `enforce_budget_caps` (044:97) | Läser `board_budget_status()` **utan lås**. Efter 081:520 räknas arbetsytan `projekt` bort. | Samma singletonlås i samma låsordning före läsningen, och därefter prövning av `zeus_manad_kostnad(null) + nytt_köp <= budget.manadstak_totalt_sek`. `boardos.max_kop_sek` ligger kvar som spärr per köp. |
-| Efterbokad agentkostnad | `agent_tasks.cost_sek`, skriven av `usage_fields` i `worker_v1_2.py:2647–2685` för direkta agentkörningar utanför växeln (pris från `.env`) | **Ingen reservation**. Kostnaden räknas först i efterhand, i `zeus_manad_kostnad`, för uppdrag utan växelrader (051). | (a) Lärandesteg får **bara** göra modellanrop via växeln. (b) För övriga uppdrag reserveras `agent_tasks.budget_sek` mot det gemensamma taket när uppdraget claimas, under samma lås, och räknas som en aktiv reservation tills uppdraget är avslutat. Uppdrag som saknar `budget_sek` claimas inte när taket är nått. |
+| Köp | `board_ledger`, triggern `enforce_budget_caps` (044:97) | Läser `board_budget_status()` **utan lås**. Efter 081:520 räknas arbetsytan `projekt` bort. | Samma singletonlås i samma låsordning före läsningen. Därefter prövas **förändringen** (rättat efter C2 R6), eftersom triggern `board_ledger_caps` är `BEFORE INSERT OR UPDATE` (025:126) och `zeus_manad_kostnad` redan räknar den gamla raden. Regeln är `counted(r) = r.amount_sek` om `r.kind='köp'` och `r.status in ('godkänd','bokförd')`, annars 0, och `delta = counted(new) − counted(old)`, där `old` räknas som 0 vid INSERT. Kontrollen är `zeus_manad_kostnad(null) + delta <= budget.manadstak_totalt_sek`, och `delta <= 0` släpps alltid igenom. `boardos.max_kop_sek` ligger kvar som spärr per köp. |
+| Efterbokad agentkostnad | `agent_tasks.cost_sek`, skriven av `usage_fields` i `worker_v1_2.py:2647–2685` för direkta agentkörningar utanför växeln (pris från `.env`) | **Ingen reservation**. Kostnaden räknas först i efterhand, i `zeus_manad_kostnad`, för uppdrag utan växelrader (051). | (a) Lärandesteg får **bara** göra modellanrop via växeln. (b) Övriga uppdrag har en betrodd kostnadsväg och en reservation vid claim enligt §7.2c (rättat efter C2 R7). |
+
+**7.2c Kostnadsväg och reservation för direkta uppdrag (C2 R7).**
+
+**Kostnadsväg.**
+- Ny kolumn `agent_tasks.kostnadsvag text not null check (kostnadsvag in ('vaxel','direkt'))`. Den sätts när uppdraget skapas, av den betrodda RPC eller trigger som skapar det, och kan **inte ändras** efter insert (guard).
+- Standardvärdet är `vaxel`. `direkt` kräver ett uttryckligt värde från en skapandeväg som är godkänd för direkta körningar.
+- Befintliga rader backfylls i 146: uppdrag med växelrader blir `vaxel`, avslutade uppdrag utan växelrader men med `cost_sek` blir `direkt`, och öppna uppdrag blir `vaxel`.
+- Workern läser kostnadsvägen och får inte avvika från den:
+  - Ett `vaxel`-uppdrag körs bara via växeln. Om växeln saknas misslyckas uppdraget med `zeus_spärr: kostnadsväg växel otillgänglig`; workern faller aldrig tillbaka till en direkt körning.
+  - Ett `direkt`-uppdrag gör inga växelreservationer. Växelns guard nekar en reservation med `task_id` för ett `direkt`-uppdrag.
+  - Att `usage_fields` skriver `cost_sek` för ett `vaxel`-uppdrag nekas av en guard.
+
+**Reservation.** En ny tabell `zeus_uppdrag_reservation(task_id uuid pk → agent_tasks, belopp_sek numeric(12,4) > 0, status text check in ('reserverad','avraknad','frislappt','okand_kostnad'), skapad, andrad)`.
+- En insert är bara tillåten när `kostnadsvag='direkt'`.
+- Primärnyckeln på `task_id` gör reservationen idempotent: en rad per uppdrag.
+
+**Livscykel**, som drivs av claim-funktionen och en trigger på statusövergångar i `agent_tasks`:
+
+| Händelse | Effekt |
+|---|---|
+| Första claim av ett `direkt`-uppdrag | Under det globala låset prövas `zeus_manad_kostnad(null) + aktiva_reservationer + budget_sek <= tak`. Ryms det skapas raden med `belopp_sek = budget_sek` och status `reserverad`. Ryms det inte claimas uppdraget **inte** och står kvar som `pending`. |
+| Reclaim efter övertagande, omförsök enligt 042 och återupptagning efter parkering | Befintlig rad återanvänds (`ON CONFLICT DO NOTHING`). **Ingen ny reservation görs.** `budget_sek` är uppdragets tak för alla försök tillsammans. |
+| Parkering (`waiting_approval`) | Reservationen **behålls**, så att utrymmet finns kvar när uppdraget återupptas. |
+| `cancelled` från vilket läge som helst, utan att `cost_sek` skrivits | `frislappt` och 0 kr räknas |
+| Terminal status (`completed`, `failed` med `i_felko`, `cancelled`) med `cost_sek` skriven | I samma transaktion sätts `avraknad`, och reservationen räknas inte längre. Kostnaden räknas då via `cost_sek` i `zeus_manad_kostnad`. Att `cost_sek` överstiger `belopp_sek` registreras som en avvikelse men bokförs som den faktiska kostnaden. |
+| Terminal status utan `cost_sek`, till exempel workerkrasch utan mätning | `okand_kostnad`. Hela `belopp_sek` räknas tills ägaren stämmer av. |
+
+**Summa under låset:** `zeus_manad_kostnad(null) + sum(belopp_sek where status in ('reserverad','okand_kostnad'))`. Den används av alla fyra grindarna och av `board_budget_status()`.
+
+**Ingen dubbelräkning:**
+- `vaxel`-uppdrag har aldrig en reservationsrad. Deras kostnad räknas per anrop i växelloggen.
+- `direkt`-uppdrag har aldrig växelrader.
+- `cost_sek` för ett `direkt`-uppdrag räknas först när reservationen samtidigt avräknas.
 
 Påståendet "alla betalda vägar går genom en guard" gäller först när alla fyra raderna är införda. Fram till dess är den efterbokade vägen en känd lucka. Där kan totalen överskridas med högst ett pågående uppdrags kostnad.
 
@@ -439,6 +472,18 @@ Tre skilda beslut, enligt #141 §3. Ett beslut ger aldrig ett bredare mandat än
 | Ett köp och en researchreservation tävlar om det sista utrymmet | Högst en lyckas |
 | Ett köp för ett projekt när det gemensamma taket är nått | Nekas. Projektets kostnader räknas med. |
 | Ett direkt agentuppdrag claimas när reserverad `budget_sek` inte ryms i taket | Uppdraget claimas inte |
+| Köp: INSERT `godkänd` 100 kr när 450 kr redan är räknat | Nekas (550 > 500) |
+| Köp: `föreslagen` → `godkänd` | Prövas med `delta = amount_sek` |
+| Köp: `godkänd` → `bokförd` med samma belopp, när taket redan är nått | Släpps igenom (`delta = 0`) |
+| Köp: beloppet höjs från 100 till 120 kr | Prövas med `delta = 20` |
+| Köp: beloppet sänks från 120 till 100 kr när taket är överskridet | Släpps igenom (`delta < 0`) |
+| Ett direktuppdrag och en växelreservation tävlar om det sista utrymmet | Högst en lyckas |
+| Reclaim efter övertagande av ett direktuppdrag | Ingen ny reservationsrad, och summan är oförändrad |
+| Ett direktuppdrag avslutas med `cost_sek` | `avraknad`, och summan ökar med `cost_sek − belopp_sek` |
+| Ett direktuppdrag kraschar utan `cost_sek` | `okand_kostnad`, och `belopp_sek` räknas kvar |
+| Ett `vaxel`-uppdrag och reservation vid claim | Ingen rad skapas |
+| Ett `direkt`-uppdrag och en växelreservation med dess `task_id` | Nekas av växelns guard |
+| Ändrad `kostnadsvag` efter insert | Nekas |
 | `board_budget_status()` jämförd med `zeus_manad_kostnad(null)` plus aktiva reservationer | Samma total, och projekt är inte undantagna |
 | Samma källnyckel och samma innehåll två gånger i ett försök | En rad, räknad som dubblett |
 | Samma källnyckel med ändrat innehåll i samma försök | Konflikt, ingen ny rad |
@@ -461,7 +506,7 @@ En skrivare per uppgift. Varje uppgift kvitteras i #143 före start.
 | Uppgift | Ägare | Filer |
 |---|---|---|
 | 3A DB | Claude | `supabase/migrations/146_larande_kontroll.sql`, `tests/db/larande_kontroll.sql`, STATUS.json (en rad), samt självtest i 146. 146 omdefinierar också `enforce_budget_caps`, `board_budget_status` och nattprovets kontroll från 145:232 (§7.2b). 145-filen lämnas orörd. |
-| 3A agent, reservation vid claim | Claude | Claim-funktionen (senaste definition 116:74) omdefinieras i 146. I workern ändras bara reservationen av `budget_sek` för direkta agentuppdrag (§7.2b). |
+| 3A agent, reservation vid claim | Claude | I 146: claim-funktionen (senaste definition 116:74), `agent_tasks.kostnadsvag` med guard och backfyllning, `zeus_uppdrag_reservation` med en trigger för statusövergångar, och kontrollen av kostnadsväg i växelns guard (§7.2c). I workern: att kostnadsvägen följs (inget fallback från växeln till direkt körning) och spärren för `usage_fields` på `vaxel`-uppdrag. |
 | 3A agent | Claude | `beslut.py` och den avgränsade lärandeanslutningen i `worker_v1_2.py` (bara anrop till portarna i §5) |
 | 3B moln | Codex | `cloud/learning_loop.py`, `learning_memory.py`, `learning_research.py`, `learning_experiment.py`, `cloud/test_learning*.py` |
 | 5 UI | Claude, efter stabil backend | `sites-admin/src/js/` ny modul för `zeus_larande_lage`, CSS och byggd index |
