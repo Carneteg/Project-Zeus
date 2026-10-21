@@ -53,6 +53,7 @@ SECRET_REFERENCE = re.compile(
 JOB = re.compile(r"^  ([A-Za-z0-9_-]+):\s*(?:#.*)?$", re.MULTILINE)
 ENVIRONMENT = re.compile(r"^    environment:\s*zeus-cloud\s*$", re.MULTILINE)
 STEP_START = re.compile(r"^      - (?:name|uses|run):(?:\s|$)")
+JOB_PROPERTY = re.compile(r"^    ([A-Za-z0-9_-]+):(?:\s|$)")
 
 
 class CredentialBoundaryError(AssertionError):
@@ -117,14 +118,24 @@ def credential_placements(text):
         raise CredentialBoundaryError("workflow-level secret reference is forbidden")
     current_job = None
     step_index = -1
+    in_steps = False
     placements = []
     for line in text[marker.end():].splitlines():
         job = JOB.fullmatch(line)
         if job is not None:
             current_job = job.group(1)
             step_index = -1
+            in_steps = False
             continue
+        job_property = JOB_PROPERTY.match(line)
+        if job_property is not None:
+            in_steps = job_property.group(1) == "steps"
+            step_index = -1
         if STEP_START.match(line):
+            if not in_steps:
+                raise CredentialBoundaryError(
+                    "step-like entry outside the jobs steps sequence"
+                )
             step_index += 1
         words = list(SECRET_WORD.finditer(line))
         references = SECRET_REFERENCE.findall(line)
@@ -132,7 +143,8 @@ def credential_placements(text):
             raise CredentialBoundaryError(
                 "unsupported, indirect or multiline secret expression"
             )
-        if references and (current_job is None or step_index < 0):
+        if references and (
+                current_job is None or not in_steps or step_index < 0):
             raise CredentialBoundaryError(
                 "secret reference outside a statically identified step"
             )
@@ -248,6 +260,36 @@ class WorkflowCredentialBoundary(unittest.TestCase):
         with self.assertRaisesRegex(
                 CredentialBoundaryError, "unexpected credential placements"):
             validate_reviewed_semantics(path, changed)
+
+    def test_stale_step_index_cannot_accept_job_level_secret(self):
+        path = ".github/workflows/zeus-build-live.yml"
+        text = (ROOT / path).read_text(encoding="utf-8")
+        step_scoped = (
+            "        env:\n"
+            "          SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co\n"
+            "          SUPABASE_SERVICE_ROLE_KEY: "
+            "${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}\n"
+            "        run: python -m cloud.reconcile_job verify\n"
+        )
+        job_scoped_after_steps = (
+            "        run: python -m cloud.reconcile_job verify\n"
+            "    env:\n"
+            "      SUPABASE_SERVICE_ROLE_KEY: "
+            "${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}\n"
+        )
+        changed = text.replace(
+            step_scoped, job_scoped_after_steps, 1
+        )
+        self.assertNotEqual(changed, text)
+        self.assertEqual(
+            credential_inventory(changed),
+            WORKFLOWS[path]["jobs"],
+            "the old job-to-secret set alone must reproduce the gap",
+        )
+        with self.assertRaisesRegex(
+                CredentialBoundaryError,
+                "outside a statically identified step"):
+            credential_placements(changed)
 
 
 if __name__ == "__main__":
