@@ -66,3 +66,23 @@
 #view-projekt .i-flik .project-v2-main .project-status.status-paused{background:var(--ux-beslut-bg);color:var(--ux-beslut)}
 #view-projekt .i-flik .project-v2-main .project-status.status-dead{background:var(--ux-fel-bg);color:var(--ux-fel)}
 .pj-inaktuell{margin:0 0 14px;padding:10px 14px;border-radius:10px;border:1px solid var(--ux-beslut);background:var(--ux-beslut-bg);color:var(--text)}
+
+/* Läsbart beslutsformulär även när omgivningen använder mörkt tema. */
+#view-ideas .idea-decision-form{--text:#17263b;--strong:#17263b;--muted:#526176;--accent:#2759bd;--accent-text:#fff;--ux-beslut:#805215;--ux-beslut-bg:#fff5e5;color-scheme:light;background:#fff!important;color:#17263b!important;border:1px solid #cdd7e4!important;padding:24px;border-radius:16px}
+#view-ideas .idea-decision-form :is(h3,h4,legend,strong,label,li){color:#17263b!important}
+#view-ideas .idea-decision-form :is(.muted,.ux-forslag h4){color:#526176!important}
+#view-ideas .idea-decision-form .ux-forslag{background:#f4f7fb;border-color:#d7e0eb;line-height:1.6}
+#view-ideas .idea-decision-form .ux-varning{background:#fff3df;color:#75470c;border:1px solid #e9cd9e;border-radius:8px;padding:12px}
+#view-ideas .idea-decision-form :is(input,textarea,select){background:#fff!important;color:#17263b!important;border-color:#9eafc4!important;accent-color:#2759bd}
+#view-ideas .idea-decision-form input::placeholder{color:#65758b}
+#view-ideas .idea-decision-form .ux-bekrafta{display:flex;flex-direction:row;align-items:flex-start;gap:10px;font-size:14px}
+#view-ideas .idea-decision-form input[type=checkbox]{flex:none;width:18px;height:18px;margin-top:2px}
+#view-ideas .idea-decision-form .idea-budgets{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px}
+#view-ideas .idea-decision-form button{background:#f4f7fb!important;color:#17263b!important;border-color:#cdd7e4!important}
+#view-ideas .idea-decision-form button[data-idea-action=approve]{background:#2759bd!important;color:#fff!important;border-color:#2759bd!important}
+#view-ideas .idea-decision-form :focus-visible{outline:2px solid #2759bd!important;outline-offset:3px}
+@media(max-width:460px){#view-ideas .idea-decision-form{padding:16px}#view-ideas .idea-decision-form .idea-budgets{grid-template-columns:1fr}}
+
+#view-projects .project-status.status-dead{background:#fbe9e6!important;color:#9b3429!important}
+#view-projects .project-status.status-paused{background:#fff3df!important;color:#75470c!important}
+.project-delivery-warning{padding:10px 14px;border-left:3px solid #c77851;color:var(--text);line-height:1.5}

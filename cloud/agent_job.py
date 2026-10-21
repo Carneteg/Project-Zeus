@@ -58,9 +58,8 @@ def main():
         if status not in (0, None):
             raise PublicationRejected('Agent job did not succeed')
         # Fresh control-plane lookup, never a worker UUID supplied by the model.
-        import worker_v1_2 as worker
         from cloud.rpc_http import CloudRPC
-        client = worker.get_client()
+        client = runtime.control_client()
         rows = (client.table('agent_workers').select('id')
                 .eq('name', runtime.WORKER_NAME).execute().data)
         values = receipt(artifact=artifact, worker_rows=rows, run_id=run,
@@ -75,3 +74,4 @@ def main():
 
 if __name__ == '__main__':
     raise SystemExit(main())
+

@@ -182,3 +182,49 @@ Kontrollerade main4fa2d149, öppna PR och fyra gröna obligatoriska CI. Befintli
 ### 2026-10-20 — Codex: verifierat städrace rättat före säkerhetsintegration
 
 #115 granskad på4d1bc0e: endast testets Git-hjälpare får gc.auto=0 och maintenance.auto=false, samma som produktionsvalidatorn. Eget riktat test på Git2.51 grönt. Exakt CI-fel118658312194 var Directory not empty:objects under cleanup. Det likställs inte med det tidigare okända lokala tests/-felet utan rålogg. Första mergeförsöket nekades av automatisk granskning medan ett extra CI-jobb återstod; efter återläsning av samtliga gröna jobb mergades115som8902c6c. Ingen bypass. #114 införlivar denna mainversion med oförändrade granskade säkerhetsblobbar683b08e. Ny full CI före merge. Inga aktiveringar eller produktionsskrivningar.
+
+
+### 2026-10-20, Codex — uttryckligt godkänd aktiveringsPR103
+
+Efter Tobias nya uttryckliga godkännande sparades SPLIT_BUILD_READY=True på separat gren och PR103 öppnades.82/82fokuserade och359/359cloud lokalt gröna på runtime/testdiff. Avstängd-grind-testet använder explicit patch(False) och behåller miljö-/beteendespärr. CI39403273213:Python,DB,Edge gröna; klienttest stoppar korrekt osynkad MOLNBYGGE_DRIFTSATT i UI. Claude ombedd via bevakade100 att ensam rätta UI/src/test/build i103 och granska runtime; Codex avstår UIwrites tills kvitto. Browseranslutning svarar inte efter upprepade timeout; ingen påstådd kontakt eller review. Main/drift/PC oförändrade; ingen molnstart.
+
+### 2026-10-20, Codex — UI-rättning i #103
+
+Efter Tobias begäran om rättning och granskning tog Codex över den avgränsade UI-kompletteringen, kvitterat i #103 (6289625473). MOLNBYGGE_DRIFTSATT följer nu runtimeflaggan. Projektförloppets åtta PASS-grupper är gröna lokalt, inklusive separat provning av båda flagglägena, kvarvarande felhistorik och att aktivering inte blir leveranskvitto. Byggd index har verifierats med build.mjs --check. Oberoende Claude-review och ny full CI återstår. #104:s separata P1-testpolicyhinder kvarstår. Ingen merge eller driftåtgärd utförd i detta pass.
+
+
+### 2026-10-20 — Codex mergar testkedjan, aktivering väntar på säkerhetsrättning
+
+#107 mergad5700da7 och #112 mergad0819c4c efter oberoende review/fyra gröna CI. Docker39427062882 ger grön2/rödprodukt1/utan0 och syntetisk publicering1push/lost_ack_replayed=true. #103 synkad743bd659 med P2-dokumenträttning och fyra gröna CI; nytt headbundet Claude-kvitto kvarstår. Claude har reproducerat nio ytterligare credential/kommando-bärande Gitnycklar i #102 och bygger en egen tillåtelseliste-PR; Codex granskar före integration. Ensam skrivare där är Claude, inklusive uttryckligen överlämnat hemlighetsfritt checkout-prov i preflight.
+
+Läsande driftkontroll: endast tobias-pc-1 enabled, inga pending/claimed/running; projektkravversion1 och effektiv byggbudget250kr, förbrukat0/reserverat0. Byggplatsen är klar men ingen leverans. Dagens projektbyggkvot1 är redan utnyttjad; höj inte kvoten tyst och skapa inget blindt nytt uppdrag. Ingen SQLskrivning, PC-avstängning, aktivering eller skarp modellkörning i detta pass. Lokalnyheter-produktpaketet hålls separat.
+
+### 2026-10-20 — Codex: säkerhetsintegration och kontrollerad molnövergång
+
+#115 mergad 8902c6c och #114 mergad 6cddad8 efter oberoende review och samtliga gröna CI. #102 stängd som ersatt. #103 synkad 241be3f; Claude godkände exakt kodhead och skrev kvitto i aef4496. Kod, tester och workflows är därefter oförändrade. Tobias tidigare uttryckliga godkännande av aktiveringsmerge och ett manuellt molnprov inom250kr gäller; inget nytt budgetmandat.
+
+Ägarsessionens Kommandobrygga användes13:47UTC för att nödstoppa tobias-pc-1; läsning av agent_workers bekräftade enabled=false. Ingen köad eller pågående uppgift vid kontrollen. zeus_driftstatus i ägarvyn bekräftade före stopp kod6cddad8 och samtliga103 önskade migrationer. Nattens historiska rapport har6röda av57, och verifierad verklig molnkörning saknas. Ingen modellkörning eller produktleverans påstås.
+
+Molnstart hålls tills den lokala uninstall-autostart.bat och stängning av workerfönstret faktiskt kvitterats; Windows kan inte styras från denna session. Befintlig byggkvot1/dygn och250kr bevaras; inget nytt uppdrag, ingen scope/budgetändring och ingen ändring av Lokala nyheter-produkten. Denna anteckning ändrar endast dokumentation. Efter slutlig grön CI kan #103 mergas enligt redan lämnat godkännande; det startar inget manuellt workflow.
+
+
+### 2026-10-20 — Codex: första manuella molnstarten och isolerat databasfel
+
+Tobias kvitterade uninstall-autostart.bat och stängt workerfönster. PC-raden verifierad enabled=false; senaste puls13:53UTC och tom pending/claimed/running-kö. #103 finns i main a7ea430. Manuell zeus-build-live körning39434824468/1 startad från exakt main: gate, prepare, hashinstallation och lokal basbindning gröna. Agent och reconcile stannar före registrering med Missing ANTHROPIC_API_KEY från worker.get_client; inga modellanrop eller leverans. Ingen kopiering av leverantörsnycklar till GitHub.
+
+Rättning: cloud_runtime.control_client validerar samma fasta projekt/main, förbjudna nycklar och frånvaro av.env, och skapar en ren Supabaseklient. Runtime, agentkvitto och reconcile använder den i stället för PC-startens get_client. Workerfilen och direktmodellvägens spärr är oförändrade. Sex nya startupregressioner plus befintliga runtime/agentprov:72gröna. Full cloud/CI och oberoende Claude-review återstår. Ingen ny livekörning före merge och verifiering. Dagens projektbyggkvot är verifierat1/1 för båda projekten; höjs inte och inget nytt produktuppdrag köas. Befintliga250kr bevaras. Zeus koordinatorrättning; ingen Lokalnyheter-produktkod ändrad.
+
+
+### 2026-10-20, Codex — rättar R1/R2 i projektflikar111 på Tobias uppdrag
+
+Claude hade levererat a29e15f med statusrättningen och första fel/cachefallen. Codex återgranskade den verkliga diffen, reproducerade tre återstående assertionfel och rättade två villkor i22. Sex normala Node/vm-prov och befintligt projektförloppsprov gröna; oberoende faktiskt startad läsgranskare godkände exakta kod/testhashar samt fångade två respektive en assertion vid återinförda felvillkor. Browserregressionen utökad; ingen lokal browserkörning eftersom Playwright/Chromium saknas. Koden synkas med main502dfbe utan cloud/SQL/workflow/infra-/budget-/flaggändring, index byggd och version3. Fulla klient-/kontraktsresultat och slut-CI kvitteras på PR-head, inte här i förväg. Rapporter/handoff i docs/ux/PROJEKTFLIKAR-R1-R2-20261020.md. Ingen drift-/helhetsleverans påstås.
+
+
+### 2026-10-21 — Codex återupptar avbrutet sparande och rättar beslutsformuläret
+
+Tobias bad uttryckligen att återförsöka den utgångna approval-åtgärden. R1/R2-kompletteringen bevaras. Bilden visar ljus text på vit förslagsruta: lokalt ljust beslutsformulär får sammanhängande kontrast, tydliga budgetfält och kortare etiketter. Omgivningens valda mörka tema behålls. Budgetspärrar, motsägelsebekräftelse och mandat oförändrade. Claude ska granska exakt nya head före merge; ingen produktionspublicering påstås.
+
+
+### Tobias beslut 2026-10-21: förvald projektbudget och tydlig stoppstatus
+
+För nya projekt är standardbudgeten 500 kr totalt om Tobias inte anger annat. Formuläret förväljer 500 kr bygge och 0 kr för verktyg, annonser och utskick; fördelningen kan ändras före godkännande. Befintliga beslut och budgetsummor skrivs inte över. Detta höjer inte Zeus gemensamma månadstak och ger inget nytt mandat. Status dödad visas som Stoppat, aldrig som en färdig leverans; ett stoppat projekt får inte en grön klar-indikator. Bilden visar två olika projekt med samma namn, ett stoppat och ett aktivt, båda med misslyckat bygge. Ingen omstart eller sammanslagning utförs genom denna visningsrättning.

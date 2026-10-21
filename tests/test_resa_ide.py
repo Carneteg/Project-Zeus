@@ -836,6 +836,12 @@ class ResaIdeFranFil(unittest.TestCase):
         # Nästa läsning lyckas men projektet saknas: först nu får det heta borttaget.
         self.db.projekt_fel = False
         p.wait_for_selector("#view-projekt h2:has-text('Projektet finns inte')", timeout=15000)
+        # Även efter en lyckad tom läsning är ett nytt läsfel okänt, inte bevis på frånvaro.
+        self.db.projekt_fel = True
+        p.wait_for_selector("#view-projekt h2:has-text('Kunde inte hämta projektet')", timeout=15000)
+        self.assertNotIn("finns inte", p.inner_text("#view-projekt"))
+        self.db.projekt_fel = False
+        p.wait_for_selector("#view-projekt h2:has-text('Projektet finns inte')", timeout=15000)
         # Projektet dyker upp (pausat): statusen följer projektet, inte hårdkodat "Aktivt".
         self.db.projekt.append({"id": pid, "name": "Bokningssida", "status": "pausad", "phase": "Bygg",
                                 "phase_since": nu(), "created_at": nu(), "thesis": "Testprojekt"})
@@ -848,6 +854,8 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertIn("inaktuella", p.inner_text("#view-projekt .pj-inaktuell"))
         self.db.projekt_fel = False
         p.wait_for_function("!document.querySelector('#view-projekt .pj-inaktuell')", timeout=15000)
+        self.db.projekt[0]["status"] = "dödad"
+        p.wait_for_selector("#view-projekt .project-status.status-dead:has-text('Stoppat')", timeout=15000)
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 

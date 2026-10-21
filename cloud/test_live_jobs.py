@@ -90,9 +90,9 @@ class RecoveryIdentity(unittest.TestCase):
             GITHUB_REF='refs/heads/main', GITHUB_RUN_ID='456', GITHUB_RUN_ATTEMPT='1',
             ZEUS_WORKER_ID='forged-environment-worker')
         self.runtime = types.SimpleNamespace(EXECUTION_APPROVED=True,
-            SPLIT_BUILD_READY=True, WORKER_NAME='zeus-cloud')
+            SPLIT_BUILD_READY=True, WORKER_NAME='zeus-cloud', control_client=Mock())
         self.worker = types.SimpleNamespace(get_client=Mock())
-        self.rows = self.worker.get_client.return_value.table.return_value.select.return_value.eq.return_value.execute.return_value
+        self.rows = self.runtime.control_client.return_value.table.return_value.select.return_value.eq.return_value.execute.return_value
         self.rows.data = [dict(id=WORKER, name='zeus-cloud', enabled=True)]
 
     def invoke(self, operation):
@@ -115,10 +115,10 @@ class RecoveryIdentity(unittest.TestCase):
     def test_disabled_flags_stop_before_database(self):
         for execution, split in ((True, False), (False, True), (False, False)):
             self.runtime.EXECUTION_APPROVED, self.runtime.SPLIT_BUILD_READY = execution, split
-            self.worker.get_client.reset_mock()
+            self.runtime.control_client.reset_mock()
             result, run = self.invoke('recover')
             self.assertEqual(result, 1)
-            self.worker.get_client.assert_not_called()
+            self.runtime.control_client.assert_not_called()
             run.assert_not_called()
 
     def test_missing_disabled_ambiguous_or_invalid_worker_blocks_execution(self):
@@ -133,9 +133,10 @@ class RecoveryIdentity(unittest.TestCase):
         self.env['GITHUB_REF'] = 'refs/heads/unreviewed'
         result, run = self.invoke('verify')
         self.assertEqual(result, 1)
-        self.worker.get_client.assert_not_called()
+        self.runtime.control_client.assert_not_called()
         run.assert_not_called()
 
 
 if __name__ == '__main__':
     unittest.main()
+

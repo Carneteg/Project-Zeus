@@ -32,7 +32,7 @@ BUILD_DEADLINE_S = 2700
 # docs/cloud/MOLNBYGGE.md exists: generated tests must never run in the job
 # that holds the Supabase server key or a write token. Only a code change
 # (after review) may flip this; no environment variable or flag reads it.
-SPLIT_BUILD_READY = False
+SPLIT_BUILD_READY = True
 SHELL_DENIED = {'success': False, 'message': 'Shell is unavailable in the cloud executor.'}
 
 
@@ -274,6 +274,16 @@ def validate_config():
         raise ValueError('Wrong Supabase project')
 
 
+def control_client():
+    """Database-only client for trusted cloud jobs; model keys stay in Vault."""
+    validate_config()
+    if (ROOT / '.env').exists():
+        raise ValueError('Cloud runtime must not load a local .env')
+    from supabase import create_client
+    return create_client(os.environ['SUPABASE_URL'].strip(),
+                         os.environ['SUPABASE_SERVICE_ROLE_KEY'].strip())
+
+
 def require_switchboard(c):
     """Fail before registration or claim if cloud model calls could bypass vaxel."""
     rows = c.table('zeus_installningar').select('nyckel,varde').eq('nyckel', 'exekverare.via_vaxel').execute().data or []
@@ -506,7 +516,7 @@ def main():
     os.environ['ZEUS_AUTO_UPDATE'] = '0'
     os.environ['WORKER_NAME'] = WORKER_NAME
     import worker_v1_2 as w
-    return run_once(w, w.get_client(), ROOT)
+    return run_once(w, control_client(), ROOT)
 
 
 if __name__ == '__main__':
@@ -518,3 +528,4 @@ if __name__ == '__main__':
         preflight(ROOT)
     else:
         raise SystemExit(main())
+

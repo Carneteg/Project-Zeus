@@ -299,3 +299,18 @@ Zeus är koordinatorn; detta är kärnans generella test/publiceringskontrakt, i
 
 
 - 2026-10-20, Codex: `git config --local` omfattar inte `config.worktree`; neka den separata filen/extensionen före agentbindning. Granska alla remote-URL:er och neka `url.*.insteadOf/pushInsteadOf`, inte bara `remote.*.pushurl`. Isolera regressionsfall så att en föregående skapad destination inte maskerar nästa bypass. Se cloud/test_agent_base.py och docs/cloud/GIT-KONFIG-GRIND-20261020.md.
+
+- 2026-10-20, Codex: Aktivering av SPLIT_BUILD_READY kräver också synk av UI:s MOLNBYGGE_DRIFTSATT och provning av båda lägena. Kör full CI; cloud-sviten ensam upptäcker inte statisk klienttext. Aktiveringsflagga betyder möjlig körning, aldrig verifierad leverans.
+
+- 2026-10-20, Codex: Testa aktiveringsrelaterad UI i två separata scope med samma verkliga renderfunktioner. Behåll runtime/UI-matchasserten och kräv att aktiverat läge fortfarande visar saknad publicerad adress och tidigare fel, utan att påstå färdig leverans.
+
+
+- 2026-10-20, Codex: Kör molnstarten med verkliga entrypoints utan leverantörsnycklar. worker.get_client är PC-startkod med obligatorisk ANTHROPIC_API_KEY och får inte användas för molnets databasanslutning, agentkvitto eller reconcile. En ren kontrollplansklient ska bevara projekt/main/.env/nyckelgrindarna; modellen använder alltjämt växeln och Vault. Importprov och attrappad run_once upptäckte inte startfelet i39434824468.
+
+
+- 2026-10-20, Codex (#111-rättning): Ett tidigare lyckat tomt svar gör inte nästa läsfel till bevis på att projektet fortfarande saknas. Prova tom→fel→tom samt data→fel→återhämtning i den aktiva vyn. Kräv uttrycklig true-kvittens från loadern; undefined betyder inte framgång. Koppla nya fristående regressioner till det befintliga obligatoriska CI-kommandot.
+
+
+### Tobias beslut 2026-10-21: förvald projektbudget och tydlig stoppstatus
+
+För nya projekt är standardbudgeten 500 kr totalt om Tobias inte anger annat. Formuläret förväljer 500 kr bygge och 0 kr för verktyg, annonser och utskick; fördelningen kan ändras före godkännande. Befintliga beslut och budgetsummor skrivs inte över. Detta höjer inte Zeus gemensamma månadstak och ger inget nytt mandat. Status dödad visas som Stoppat, aldrig som en färdig leverans; ett stoppat projekt får inte en grön klar-indikator. Bilden visar två olika projekt med samma namn, ett stoppat och ett aktivt, båda med misslyckat bygge. Ingen omstart eller sammanslagning utförs genom denna visningsrättning.

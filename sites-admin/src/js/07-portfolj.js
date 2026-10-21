@@ -377,7 +377,7 @@ function projectDate(value) {
 }
 function projectDetailStatus(p) {
   if (p.status === "pausad") return ["Pausat", "paused"];
-  if (p.status === "dödad") return ["Avslutat", "dead"];
+  if (p.status === "dödad") return ["Stoppat", "dead"];
   return ["Aktivt", "active"];
 }
 // Projektsidans innehåll. iFlik: visas i projektets egen flik, utan Zeus meny och tillbakaknapp.

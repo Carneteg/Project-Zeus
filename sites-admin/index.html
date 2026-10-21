@@ -899,6 +899,26 @@ header{flex-wrap:wrap}
 #view-projekt .i-flik .project-v2-main .project-status.status-paused{background:var(--ux-beslut-bg);color:var(--ux-beslut)}
 #view-projekt .i-flik .project-v2-main .project-status.status-dead{background:var(--ux-fel-bg);color:var(--ux-fel)}
 .pj-inaktuell{margin:0 0 14px;padding:10px 14px;border-radius:10px;border:1px solid var(--ux-beslut);background:var(--ux-beslut-bg);color:var(--text)}
+
+/* Läsbart beslutsformulär även när omgivningen använder mörkt tema. */
+#view-ideas .idea-decision-form{--text:#17263b;--strong:#17263b;--muted:#526176;--accent:#2759bd;--accent-text:#fff;--ux-beslut:#805215;--ux-beslut-bg:#fff5e5;color-scheme:light;background:#fff!important;color:#17263b!important;border:1px solid #cdd7e4!important;padding:24px;border-radius:16px}
+#view-ideas .idea-decision-form :is(h3,h4,legend,strong,label,li){color:#17263b!important}
+#view-ideas .idea-decision-form :is(.muted,.ux-forslag h4){color:#526176!important}
+#view-ideas .idea-decision-form .ux-forslag{background:#f4f7fb;border-color:#d7e0eb;line-height:1.6}
+#view-ideas .idea-decision-form .ux-varning{background:#fff3df;color:#75470c;border:1px solid #e9cd9e;border-radius:8px;padding:12px}
+#view-ideas .idea-decision-form :is(input,textarea,select){background:#fff!important;color:#17263b!important;border-color:#9eafc4!important;accent-color:#2759bd}
+#view-ideas .idea-decision-form input::placeholder{color:#65758b}
+#view-ideas .idea-decision-form .ux-bekrafta{display:flex;flex-direction:row;align-items:flex-start;gap:10px;font-size:14px}
+#view-ideas .idea-decision-form input[type=checkbox]{flex:none;width:18px;height:18px;margin-top:2px}
+#view-ideas .idea-decision-form .idea-budgets{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px}
+#view-ideas .idea-decision-form button{background:#f4f7fb!important;color:#17263b!important;border-color:#cdd7e4!important}
+#view-ideas .idea-decision-form button[data-idea-action=approve]{background:#2759bd!important;color:#fff!important;border-color:#2759bd!important}
+#view-ideas .idea-decision-form :focus-visible{outline:2px solid #2759bd!important;outline-offset:3px}
+@media(max-width:460px){#view-ideas .idea-decision-form{padding:16px}#view-ideas .idea-decision-form .idea-budgets{grid-template-columns:1fr}}
+
+#view-projects .project-status.status-dead{background:#fbe9e6!important;color:#9b3429!important}
+#view-projects .project-status.status-paused{background:#fff3df!important;color:#75470c!important}
+.project-delivery-warning{padding:10px 14px;border-left:3px solid #c77851;color:var(--text);line-height:1.5}
 </style>
 <!-- Zeus v2 explanatory flow. This view mirrors the supplied reference mockup. -->
 <section id="view-projekt" class="app-view" data-view="projekt" hidden><div id="projektVy" aria-live="polite"></div></section>
@@ -1635,7 +1655,7 @@ function ensureProjectDriftUi(){
   $("projectDriftRefresh").onclick=()=>loadThin(true);
   card.addEventListener('click',e=>{const select=e.target.closest('[data-project-drift-id]');if(select){projectDriftSelected=select.dataset.projectDriftId;renderProjectDrift();return;}const pause=e.target.closest('[data-project-pause]');if(pause)projectPause(pause.dataset.projectPause,pause.dataset.projectPauseAction==='pause');});
 }
-function projectDriftStatus(row){return row.projekt_status==='pausad'?'Pausat':row.projekt_status==='dödad'?'Avslutat':'Aktivt';}
+function projectDriftStatus(row){return row.projekt_status==='pausad'?'Pausat':row.projekt_status==='dödad'?'Stoppat':'Aktivt';}
 function projectDriftBuild(row){const lage=typeof projektByggLage==='function'&&typeof forloppRad==='function'?projektByggLage(forloppRad(row.project_id)):null;if(lage)return lage.etikett+' · ingen körning pågår';return row.bygg_status?PROJECT_BUILD_LABELS[row.bygg_status]||'Okänd byggstatus':'Ej publicering i mandatet';}
 function projectDriftMoney(v){return v===null||v===undefined?'—':thinMoney(v);}
 function renderProjectDrift(){
@@ -1651,7 +1671,7 @@ function renderProjectDrift(){
   const mandate=(row.mandat||[]).map(x=>`<li>${esc(IDEA_MANDAT[x]||x)}</li>`).join('')||'<li>Inget mandat registrerat.</li>';
   const url=row.url&&row.url.startsWith('https://')?`<a href="${esc(row.url)}" target="_blank" rel="noopener noreferrer">${esc(row.url)}</a>`:'Ingen publicerad adress ännu.';
   // Rita bara om när innehållet ändras: annars försvinner det ägaren skriver vid varje uppdatering.
-  const detailHtml=`<div class="project-detail-top"><div><span class="project-status">${esc(projectDriftStatus(row))}</span><h3>${esc(row.projekt)}</h3><p>${url}</p></div><button type="button" data-project-pause="${esc(row.project_id)}" data-project-pause-action="${row.projekt_status==='aktiv'?'pause':'resume'}">${row.projekt_status==='aktiv'?'Pausa projekt':'Återstarta'}</button></div><div class="project-metrics"><article class="project-metric"><h3>Bygge</h3><strong>${projectDriftMoney(row.forbrukat_bygge_sek)} av ${projectDriftMoney(row.budget_bygge_sek)}</strong></article><article class="project-metric"><h3>Utskick</h3><strong>${projectDriftMoney(row.forbrukat_utskick_sek)} av ${projectDriftMoney(row.budget_utskick_sek)}</strong></article><article class="project-metric"><h3>Annonser bokade</h3><strong>${projectDriftMoney(row.bokat_annonser_sek)} av ${projectDriftMoney(row.budget_annonser_sek)}</strong></article><article class="project-metric"><h3>Verktyg</h3><strong>${projectDriftMoney(row.budget_verktyg_sek)} kr</strong></article><article class="project-metric"><h3>Försäljning</h3><strong>${projectDriftMoney(row.intakt_verifierad_sek)}</strong><p>${row.erbjudanden??0} erbjudanden i Stripe</p></article></div><div class="project-detail-grid"><section class="project-panel"><h3>Vad Zeus har gjort</h3><p>${esc(row.sammanfattning||'Ingen sammanfattning ännu.')}</p><p class="muted">Publicerad: ${esc(projectDate(row.publicerad_at))} · Klar: ${esc(projectDate(row.klar_at))} · Senaste uppdrag: ${esc(projectDate(row.senaste_uppdrag))}</p><h3>Veckorapport</h3><pre id="projectDriftReport" style="white-space:pre-wrap;word-break:break-word">${projectDriftReportLoading?'Hämtar senaste projektrapport…':esc(projectDriftReport?.content||'Ingen projektrapport har publicerats ännu.')}</pre></section><aside><section class="project-panel"><h3>Mandat</h3><ul>${mandate}</ul></section><section class="weekly-report"><h3>Stoppvillkor</h3><p>${esc(row.stoppvillkor||'Inget stoppvillkor registrerat.')}</p></section></aside></div>`;
+  const detailHtml=`<div class="project-detail-top"><div><span class="project-status${row.projekt_status==='dödad'?' status-dead':row.projekt_status==='pausad'?' status-paused':''}">${esc(projectDriftStatus(row))}</span>${row.projekt_status==='dödad'?'<p class="project-delivery-warning" role="status">Projektet har stoppats. Det betyder inte att något är färdigbyggt eller levererat.</p>':''}<h3>${esc(row.projekt)}</h3><p>${url}</p></div><button type="button" data-project-pause="${esc(row.project_id)}" data-project-pause-action="${row.projekt_status==='aktiv'?'pause':'resume'}">${row.projekt_status==='aktiv'?'Pausa projekt':'Återstarta'}</button></div><div class="project-metrics"><article class="project-metric"><h3>Bygge</h3><strong>${projectDriftMoney(row.forbrukat_bygge_sek)} av ${projectDriftMoney(row.budget_bygge_sek)}</strong></article><article class="project-metric"><h3>Utskick</h3><strong>${projectDriftMoney(row.forbrukat_utskick_sek)} av ${projectDriftMoney(row.budget_utskick_sek)}</strong></article><article class="project-metric"><h3>Annonser bokade</h3><strong>${projectDriftMoney(row.bokat_annonser_sek)} av ${projectDriftMoney(row.budget_annonser_sek)}</strong></article><article class="project-metric"><h3>Verktyg</h3><strong>${projectDriftMoney(row.budget_verktyg_sek)}</strong></article><article class="project-metric"><h3>Försäljning</h3><strong>${projectDriftMoney(row.intakt_verifierad_sek)}</strong><p>${row.erbjudanden??0} erbjudanden i Stripe</p></article></div><div class="project-detail-grid"><section class="project-panel"><h3>Vad Zeus har gjort</h3><p>${esc(row.sammanfattning||'Ingen sammanfattning ännu.')}</p><p class="muted">Publicerad: ${esc(projectDate(row.publicerad_at))} · Klar: ${esc(projectDate(row.klar_at))} · Senaste uppdrag: ${esc(projectDate(row.senaste_uppdrag))}</p><h3>Veckorapport</h3><pre id="projectDriftReport" style="white-space:pre-wrap;word-break:break-word">${projectDriftReportLoading?'Hämtar senaste projektrapport…':esc(projectDriftReport?.content||'Ingen projektrapport har publicerats ännu.')}</pre></section><aside><section class="project-panel"><h3>Mandat</h3><ul>${mandate}</ul></section><section class="weekly-report"><h3>Stoppvillkor</h3><p>${esc(row.stoppvillkor||'Inget stoppvillkor registrerat.')}</p></section></aside></div>`;
   if(detail.dataset.sig!==detailHtml){detail.innerHTML=detailHtml;detail.dataset.sig=detailHtml;}
   if(!projectDriftReportLoaded)loadProjectDriftReport();
   if(typeof renderProjektForlopp==='function')renderProjektForlopp(row.project_id);
@@ -2290,6 +2310,7 @@ function ideaBoardEkonomi(text){
  for(const r of [...budget,...stopp]){for(const m of r.matchAll(/(?:totalt?|max(?:imalt)?|högst|totalkostnad)[^0-9]{0,24}([0-9][0-9  ]*)\s*kr|([0-9][0-9  ]*)\s*kr\s*(?:totalt|totalkostnad|i\s+total)/gi)){const v=(m[1]||m[2]).replace(/[  ]/g,'');totaler.add(v);}}
  return {budget,stopp,totaler:[...totaler]};
 }
+const IDEA_STANDARD_BUDGET_SEK=500;
 const IDEA_BUDGET_POSTER=[['bygge','Bygge'],['verktyg','Verktyg'],['annonser','Annonser'],['utskick','Utskick']];
 function ideaBudgetVarden(card){return IDEA_BUDGET_POSTER.map(([k])=>{const v=card.querySelector('[data-idea-budget="'+k+'"]')?.value.trim()??'';return v===''?NaN:Number(v);});}
 function ideaUpdateSummary(card,row){
@@ -2338,7 +2359,7 @@ function ideaCard(row){
   // 127: systembehov före beslut. Kartan laddas för sig och stoppar inte godkännandet.
   out+='<section class="ux-sektion idea-systembehov" aria-label="Systembehov"><h3>Systembehov</h3><div data-ide-systemkarta="'+esc(row.ide_id)+'"><p class="muted">Hämtar systemkartan…</p></div></section>';
   out+='<section class="idea-decision-form" aria-label="Ditt beslut"><h3>Ditt beslut</h3>'+(owner?'<p class="idea-assessment-note">Du gick vidare utan Styrelsens utlåtande. Godkännandet gäller ditt eget beslut.</p>':against?'<p class="ux-varning">'+uxIkon('vantar_dig')+' Styrelsen rekommenderar <strong>'+esc(UX_KOD[row.board_kod]||row.board_kod)+'</strong>. Du kan ändå godkänna; beslutet är ditt.</p>':'');
-  out+='<fieldset class="ux-steg-falt"><legend><span class="ux-nr">1</span> Budget</legend><div class="ux-forslag"><h4>Styrelsens förslag (ordagrant ur utlåtandet)</h4>'+(eko.budget.length?'<ul>'+eko.budget.map(r=>'<li>'+esc(r)+'</li>').join('')+'</ul>':'<p class="muted">Utlåtandet anger ingen budgetrad.</p>')+'<h4>Stoppgräns i utlåtandet</h4>'+(eko.stopp.length?'<ul>'+eko.stopp.map(r=>'<li>'+esc(r)+'</li>').join('')+'</ul>':'<p class="muted">Utlåtandet anger inget stoppvillkor.</p>')+(eko.totaler.length>1?'<p class="ux-varning">'+uxIkon('vantar_dig')+' Utlåtandet nämner olika totalbelopp: '+esc(eko.totaler.map(v=>v+' kr').join(', '))+'. Kontrollera vilket som gäller innan du sätter din budget.</p><label class="ux-bekrafta"><input type="checkbox" data-idea-motsagelse required> Jag har sett motsägelsen och beloppen jag fyller i nedan är mitt entydiga beslut.</label>':'')+'</div><p class="muted">Din budget sätter taket för projektet. Fyll i varje post; 0 betyder att posten inte får användas.</p><div class="idea-budgets">'+IDEA_BUDGET_POSTER.map(([k,l])=>'<label>'+l+' (kr)<input data-idea-budget="'+k+'" type="number" min="0" max="99999999.99" step="0.01" inputmode="decimal" placeholder="0" required></label>').join('')+'</div><p class="ux-total">Din totala budget: <strong data-idea-total>Fyll i alla fyra posterna (0 går bra)</strong></p></fieldset>';
+  out+='<fieldset class="ux-steg-falt"><legend><span class="ux-nr">1</span> Budget</legend><div class="ux-forslag"><h4>Budgetförslag från Styrelsen</h4>'+(eko.budget.length?'<ul>'+eko.budget.map(r=>'<li>'+esc(r)+'</li>').join('')+'</ul>':'<p class="muted">Utlåtandet anger ingen budgetrad.</p>')+'<h4>När projektet ska stoppas</h4>'+(eko.stopp.length?'<ul>'+eko.stopp.map(r=>'<li>'+esc(r)+'</li>').join('')+'</ul>':'<p class="muted">Utlåtandet anger inget stoppvillkor.</p>')+(eko.totaler.length>1?'<p class="ux-varning">'+uxIkon('vantar_dig')+' Utlåtandet nämner olika totalbelopp: '+esc(eko.totaler.map(v=>v+' kr').join(', '))+'. Kontrollera vilket som gäller innan du sätter din budget.</p><label class="ux-bekrafta"><input type="checkbox" data-idea-motsagelse required> Jag väljer budgeten nedan trots olika belopp i förslaget.</label>':'')+'</div><p class="muted">Standard: 500 kr totalt, förvalt för bygge. Fördela eller ändra beloppen vid behov.</p><div class="idea-budgets">'+IDEA_BUDGET_POSTER.map(([k,l])=>'<label>'+l+' (kr)<input data-idea-budget="'+k+'" type="number" min="0" max="99999999.99" step="0.01" inputmode="decimal" placeholder="0" value="'+(k==='bygge'?IDEA_STANDARD_BUDGET_SEK:0)+'" required></label>').join('')+'</div><p class="ux-total">Din totala budget: <strong data-idea-total>Fyll i alla fyra posterna (0 går bra)</strong></p></fieldset>';
   out+='<fieldset class="ux-steg-falt"><legend><span class="ux-nr">2</span> Mandat och acceptanskriterier</legend><fieldset class="ux-mandat"><legend>Zeus får</legend>'+Object.entries(IDEA_MANDAT).map(([k,l])=>'<label><input type="checkbox" data-idea-mandat="'+k+'"> '+l+'</label>').join('')+'</fieldset><label>Acceptanskriterier (3–5, ett per rad)<textarea data-idea-kriterier rows="4" maxlength="1600" required placeholder="Ett mätbart kriterium per rad, till exempel: Köpknappen leder till Stripe"></textarea></label><label>Designreferens (valfri https-länk)<input data-idea-designref type="url" maxlength="2000" placeholder="https://"></label><label>Kommentar (valfritt)<textarea data-idea-comment maxlength="2000" rows="2"></textarea></label><p class="muted">Kriterierna och referensen låses i mandatet före bygget. Granskaren prövar varje kriterium och underkänner bygget om något inte är uppfyllt.</p></fieldset>';
   out+='<fieldset class="ux-steg-falt"><legend><span class="ux-nr">3</span> Sammanfattning</legend><ul class="ux-summering" data-idea-summary></ul><p class="muted">Efter godkännandet skapar Zeus projektet, ritar systemkartan och startar bygget inom budget och mandat. Mandatet ändras aldrig i efterhand; mer pengar eller nya handlingar kräver ett nytt godkännande.</p><p data-idea-field-error role="alert"></p><div class="row idea-action-row"><button class="primary" data-idea-action="approve"'+(!decision?' disabled':disabled)+'>Godkänn version '+esc(row.board_version??'–')+'</button><button data-idea-action="research-open"'+(!decision||max===null||row.ronder>=max?' disabled':disabled)+'>Mer research</button><button data-idea-action="reject"'+disabled+'>Avslå</button></div><div data-idea-research hidden><label>Vad ska utredas?<textarea data-idea-question minlength="10" maxlength="1000" rows="3"></textarea></label><button data-idea-action="research"'+(!decision||max===null||row.ronder>=max?' disabled':disabled)+'>Starta ny analysrond</button></div></fieldset></section>';
  }
@@ -3058,7 +3079,7 @@ function projectDate(value) {
 }
 function projectDetailStatus(p) {
   if (p.status === "pausad") return ["Pausat", "paused"];
-  if (p.status === "dödad") return ["Avslutat", "dead"];
+  if (p.status === "dödad") return ["Stoppat", "dead"];
   return ["Aktivt", "active"];
 }
 // Projektsidans innehåll. iFlik: visas i projektets egen flik, utan Zeus meny och tillbakaknapp.
@@ -3935,7 +3956,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-20-projektflikar-2";
+const SITE_BUILD = "2026-10-20-projektflikar-3";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -4336,7 +4357,7 @@ function forloppRad(pid){const d=typeof thinData==='object'&&thinData?thinData.z
 function forloppKr(v){return v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('sv-SE',{maximumFractionDigits:2})+' kr';}
 // Tobias 2026-10-19: ett misslyckat bygge får inte visas som "Väntar på första bygget". Skilj datorns
 // saknade konfiguration från molnbygget, som inte är driftsatt så länge cloud_runtime.SPLIT_BUILD_READY är False.
-const MOLNBYGGE_DRIFTSATT=false;
+const MOLNBYGGE_DRIFTSATT=true;
 function projektByggLage(r){
  if(!r||r.bygg_status==='klar'||Number(r.pagaende)>0||Number(r.bygg_klara)>0||!(Number(r.bygg_misslyckade)>0))return null;
  const fel=String(r.senaste_fel||''),pc=/ZEUS_PRODUKTER_REPO/.test(fel);
@@ -4696,7 +4717,7 @@ function ritaProjektVy(){
  // Ett läsfel är aldrig "finns inte": utan lyckad läsning visas felet, efter en lyckad läsning
  // visas den senaste datan med en tydlig varning om att den kan vara inaktuell.
  if(!p){delete vy.dataset.ritad;
-  vy.innerHTML=pfFel&&!projektLast?'<section class="card"><h2>Kunde inte hämta projektet</h2><p class="muted">Läsningen från Zeus misslyckades: '+esc(pfFel)+'. Ett nytt försök görs vid nästa uppdatering.</p></section>'
+  vy.innerHTML=pfFel?'<section class="card"><h2>Kunde inte hämta projektet</h2><p class="muted">Läsningen från Zeus misslyckades: '+esc(pfFel)+'. Ett nytt försök görs vid nästa uppdatering.</p></section>'
    :'<section class="card"><h2>'+(projektLast?'Projektet finns inte':'Hämtar projektet…')+'</h2><p class="muted">'+(projektLast?'Projektet kunde inte hittas bland dina projekt. Stäng fliken eller välj ett annat projekt.':'Projektdata läses från Zeus.')+'</p></section>';
   return;}
  const namn=projektNamn(id);$('viewTitle').textContent=namn;$('headerView').textContent=namn;
@@ -4707,7 +4728,7 @@ function ritaProjektVy(){
 }
 const _laddaPortfolj=loadPortfolio;
 // Bara en lyckad läsning gör att ett saknat projekt kan visas som borttaget.
-loadPortfolio=async function(){const r=await _laddaPortfolj.apply(this,arguments);if(r!==false)projektLast=true;ritaProjektFlikar();if(aktivtProjekt())ritaProjektVy();return r;};
+loadPortfolio=async function(){const r=await _laddaPortfolj.apply(this,arguments);if(r===true)projektLast=true;ritaProjektFlikar();if(aktivtProjekt())ritaProjektVy();return r;};
 document.addEventListener('click',e=>{
  const t=e.target;if(!t?.closest)return;
  const stang=t.closest('[data-projektflik-stang]');if(stang){e.preventDefault();stangProjektFlik(stang.dataset.projektflikStang);return;}
