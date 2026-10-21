@@ -17,26 +17,38 @@ Codex-ägda workflowfiler som bygger, publicerar eller återhämtar:
 | `.github/workflows/zeus-cloud-run.yml` | `60eb4f0bc7b00469994cc56339e479c836108c0c` | `run_once` |
 
 Varje identifierat credentialjobb måste ha ett jobbägt, bokstavligt
-`environment: zeus-cloud`. Inventeringen är exakt: ett nytt/borttaget jobb
-eller secret-namn kräver medveten review av regressionen.
+`environment: zeus-cloud`. Inventeringen är exakt.
 
-Parsern accepterar avsiktligt en liten, explicit workflowdialekt och nekar
-okänd jobbsyntax fail-closed. Den nekar:
+Säkerhetsgrinden är inte en egen YAML-parser. Hela innehållet i var och en av
+de tre filerna binds till dess granskade Git-blob-SHA. Testet räknar samma
+`blob <length>\\0<bytes>`-SHA1 som Git. Minsta byteändring — även en giltig
+men tidigare okänd YAML-konstruktion — nekas som `unreviewed workflow blob`
+innan credentialinventeringen läses. En ändring kräver därför samtidigt:
 
-- `secrets.*` före `jobs:`,
-- secret i jobb utan exakt `zeus-cloud`,
-- bracket-, `toJSON(secrets)` och andra indirekta secretuttryck,
-- citerade/dynamiska jobbnycklar,
-- dubbletter, alias, blockskalärer och flerradiga citerade jobbegenskaper,
-- okända jobbegenskaper eller workflow utan statiskt identifierbar jobbkarta.
+1. ny explicit source review,
+2. uppdaterad förväntad blob,
+3. uppdaterad credentialinventering,
+4. nya exakt-head-prov.
 
-Fem testmetoder med sex negativa varianter verifierar stopplinjerna. Den
-första parserrevisionens tre verifierade bypasser — citerat sent jobb,
-`toJSON(secrets)` och falsk environmenttext i flerradig sträng — är nu
-permanenta regressioner. Befintliga
-`gate`, `isolated_test` och `restore_without_secrets` finns inte i den
-godkända credentialinventeringen och får därför inte börja referera en secret
-utan att regressionen faller.
+Efter blobkontrollen verifieras den kända källans sex credentialjobb och nio
+explicita referenser. Workflow-level secret, indirekt secret och jobb utan den
+granskade environment-bindningen är fortsatt explicita fel.
+
+Regressionerna omfattar:
+
+- borttagen `environment: zeus-cloud`,
+- citerat sent credentialjobb,
+- inline flow-jobb,
+- `toJSON(secrets)`,
+- falsk environmenttext i flerradig sträng.
+
+Två tidigare radbaserade parserrevisioner blockerades av oberoende review.
+Deras verifierade bypasser bevaras nu som mutationer, men skyddet kommer från
+den exakta blobbindningen, inte från ett påstående om full YAML-parsning.
+
+Befintliga `gate`, `isolated_test` och `restore_without_secrets` finns
+inte i den godkända credentialinventeringen. Om någon av dem eller övrig
+workflowtext ändras faller blobgrinden tills den nya källan har granskats.
 
 ## Avgränsning
 
@@ -70,7 +82,7 @@ Dessa plattformskrav förblir blockerare enligt #132.
 
 | Prio | Uppgift | Skrivande ägare | Beroende | Status / nästa handling |
 |---|---|---|---|---|
-| P0 | Granska skärpt testdiff och exakt-head CI | oberoende reviewer | inget | pågår; första parsern blockerades och ersattes |
+| P0 | Granska byte-låst testdiff och exakt-head CI | oberoende reviewer | inget | pågår; två parserrevisioner blockerades och ersattes |
 | P0 | Verifiera actual secret-scope, plan, protection rule och bypass | Tobias/plattformsägare | ägaråtkomst | blockerad tills ägarkvitto |
 | P1 | Frys signerad admission och per-operationpolicy | Claude, kontrollplan | #132 + P0-beslut | inget parallellt SQL-arbete |
 | P1 | Koppla Codex-workflows till båda säkerhetslagren | Codex | fryst kontrakt + överlämning | ej startad |
