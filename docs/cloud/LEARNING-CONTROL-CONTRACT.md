@@ -1,6 +1,6 @@
 # Kontrollkontrakt för Zeus lärandeloop (C1)
 
-Status: **förslag rev 2 (C2 R1–R3 rättade), inte fryst, inte implementerat**
+Status: **förslag rev 3 (C2 R1–R5 rättade), inte fryst, inte implementerat**
 Bas: `main@451169d38e7002c88768b20542c277c5079c7bce`
 Skrivande ägare: Claude (kontrollplan: DB, agent, UI). Granskare: Codex (C2).
 Underlag: #140 (kommentarerna 6321234815, 6321575818 och 6323006055), #141 `8221486c`, #142 `da4b01f9`, och kontraktet för freshness och revokering i #132.
@@ -108,11 +108,12 @@ Alla nya tabeller följer det befintliga skrivskyddsmönstret:
 | `forsok_id uuid` → `zeus_larande_forsok` | Försöket ska ha status `pagar` och samma fence |
 | `project_id`, `kravversion`, `fraga_hash`, `provider_id` | Cachenyckel (§11) |
 | `kalla_url text`, `kalla_id text null` | Bara källreferens. Loopen hämtar inga följdlänkar. |
-| `innehall_hash text` | sha256 av normaliserad text |
+| `kallnyckel_hash text` | sha256 av den kanoniska källnyckeln `provider_id` + (`kalla_id`, eller den kanoniska URL:en utan fragment och spårningsparametrar). Det identifierar den logiska källan. |
+| `innehall_hash text` | sha256 av normaliserad text. Hålls skild från källnyckeln. |
 | `utdrag text` (≤4 000, maskerad) | Data, aldrig instruktion |
 | `hamtad_at timestamptz`, `giltig_till timestamptz` | `giltig_till` krävs och är högst 30 dagar, i linje med `max_dataalder_dagar` (105:174) |
 | `osakerhet text` | `overifierad` vid start. `verifierad` kräver en oberoende kontrollpost och anges aldrig av hämtaren. |
-| unik `(forsok_id, innehall_hash)` | En dubblett med samma hash ger ingen ny rad. Samma nyckel med annan payload nekas. |
+| unik `(forsok_id, kallnyckel_hash)` | Rättat efter C2 R5. **Samma källnyckel och samma innehållshash** räknas som en dubblett och ger ingen ny rad. **Samma källnyckel men annan innehållshash** räknas som en konflikt: `zeus_spärr: källan har ändrat innehåll inom försöket`, och raden markeras inte som verifierad. **Olika källor med identiskt innehåll** blir två rader och slås aldrig ihop. Mellan olika försök får samma källa nytt innehåll, eftersom varje försök är en ny hämtning med egen `hamtad_at`. |
 
 ### 4.3 `zeus_larande_benchmark` och `zeus_larande_experiment`
 
@@ -284,16 +285,26 @@ Tobias beställning 2026-10-21: **500 kr per månad totalt över alla projekt oc
 
 **7.2 Kontrakt.**
 - Ny inställning `budget.manadstak_totalt_sek`, standard 500. Bara ägaren ändrar den, och ändringen loggas som andra inställningar (038).
-- En ny singletonrad, `zeus_budget_globalt_las`, låses `FOR UPDATE` **före** arbetsytan i båda befintliga guarderna. Låsordningen global → arbetsyta gäller överallt, för att undvika deadlock.
+- En ny singletonrad, `zeus_budget_globalt_las`, låses `FOR UPDATE` **före** arbetsytan i alla fyra kostnadsvägarna i §7.2b: växelns guard, modulguarden, `enforce_budget_caps` och reservationen vid claim. Låsordningen global → arbetsyta gäller överallt, för att undvika deadlock.
 - Kontrollen är: `zeus_manad_kostnad(null) + ny_reservation <= budget.manadstak_totalt_sek`. Den räknar förbrukat plus aktiva reservationer från samma källa och ger felet `budget_spärr: gemensamt månadstak`.
 - Taken per arbetsyta, per projekt och per uppdrag ligger kvar som snävare delgränser.
-- Alla betalda vägar går genom någon av de två guarderna:
-  - modellanrop via växeln,
-  - research via `zeus_modul_anrop` med modul `research`,
-  - framtida betalda verktyg via modulporten.
+- Lärandeloopens betalda anrop går bara genom två vägar: modellanrop via växeln, samt research och framtida betalda verktyg via `zeus_modul_anrop`. Zeus övriga kostnadsvägar (köp och efterbokad agentkostnad) beskrivs och grindas i §7.2b.
 - Marknadsdata (117) måste läggas in i `zeus_manad_kostnad` innan dess dygnstak höjs över 0.
 - Ingen annan budgetliggare, klienträknare eller SQLite-räknare får användas som grind.
 - Okänt pris eller saknad reservation stoppar steget.
+
+**7.2b Alla skrivvägar för kostnad (rättat efter C2 R4).** Läst i källan finns fyra vägar som ökar månadssumman, inte två:
+
+| Väg | Källa | Grind i dag | Krav i 146 |
+|---|---|---|---|
+| Modellanrop via växeln | `zeus_vaxel_log`, guarden i 114:30 | Lås och tak per arbetsyta | Globalt lås först, sedan kontroll mot det gemensamma taket (§7.2) |
+| Modulanrop | `zeus_modul_anrop`, guarden i 045:190 | Tak per arbetsyta | Samma |
+| Köp | `board_ledger`, triggern `enforce_budget_caps` (044:97) | Läser `board_budget_status()` **utan lås**. Efter 081:520 räknas arbetsytan `projekt` bort. | Samma singletonlås i samma låsordning före läsningen, och därefter prövning av `zeus_manad_kostnad(null) + nytt_köp <= budget.manadstak_totalt_sek`. `boardos.max_kop_sek` ligger kvar som spärr per köp. |
+| Efterbokad agentkostnad | `agent_tasks.cost_sek`, skriven av `usage_fields` i `worker_v1_2.py:2647–2685` för direkta agentkörningar utanför växeln (pris från `.env`) | **Ingen reservation**. Kostnaden räknas först i efterhand, i `zeus_manad_kostnad`, för uppdrag utan växelrader (051). | (a) Lärandesteg får **bara** göra modellanrop via växeln. (b) För övriga uppdrag reserveras `agent_tasks.budget_sek` mot det gemensamma taket när uppdraget claimas, under samma lås, och räknas som en aktiv reservation tills uppdraget är avslutat. Uppdrag som saknar `budget_sek` claimas inte när taket är nått. |
+
+Påståendet "alla betalda vägar går genom en guard" gäller först när alla fyra raderna är införda. Fram till dess är den efterbokade vägen en känd lucka. Där kan totalen överskridas med högst ett pågående uppdrags kostnad.
+
+**Visning.** `board_budget_status()` och UI ska visa samma globala total, alltså förbrukat plus aktiva reservationer över alla arbetsytor. Undantaget för projekt från 081:520 tas bort. Nattprovet i `145_nightly_selftests.sql:232`, som i dag kräver att projekt undantas, ersätts i 146 av ett prov som kräver den globala totalen.
 
 **7.2a Kostnadsslag och var de bokas (rättat efter C2 R2).** Varje kostnad bokas på exakt ett ställe, så att ingenting bokas dubbelt eller utelämnas.
 
@@ -322,7 +333,9 @@ Ingen leverantör är registrerad i dag.
 
 **7.3 Ej mätt.** Kostnad för GitHub Actions, CI och utvecklingsabonnemang finns inte i liggaren. Benchmarkkörningar begränsas därför genom antal: högst 2 försök per uppdrag och steg. Inga besparingssiffror påstås.
 
-**7.4 Verifierat i källan.** `zeus_manad_kostnad` (051:24) summerar `kostnad_sek` för **alla** rader i `zeus_vaxel_log` och `zeus_modul_anrop` från och med månadsstarten (Europe/Stockholm), oavsett status. Aktiva reservationer ingår alltså redan, och felrader har kostnaden 0 kr. Summan behöver ingen komplettering för att räkna förbrukat plus reserverat. Det enda som saknas är marknadsdata (117).
+**7.4 Verifierat i källan.** `zeus_manad_kostnad` (051:24) summerar radens bokförda eller reserverade `kostnad_sek` för **alla** rader i `zeus_vaxel_log` och `zeus_modul_anrop` från och med månadsstarten (Europe/Stockholm), **oavsett status**. Aktiva reservationer ingår alltså redan, liksom det belopp som står kvar på en felrad. Växeln skriver 0 kr vid fel, medan modulporten kan behålla ett belopp vid fel, och med härdningen i §7.2a behålls reservationen vid fel med okänd kostnad.
+
+Utöver det räknar summan efterbokad `agent_tasks.cost_sek` och godkända eller bokförda köp i `board_ledger`. Det som saknas är marknadsdata (117) och de reservationer vid claim som §7.2b inför.
 
 ## 8. Idempotens, fence, försök och återstart
 
@@ -422,6 +435,14 @@ Tre skilda beslut, enligt #141 §3. Ett beslut ger aldrig ett bredare mandat än
 | Kandidaten gör ett tidigare grönt test rött men åtgärdar två andra | `avvisad_regression` |
 | Kandidaten tar bort eller hoppar över fallerande tester | `avvisad_ogiltig` |
 | Fler än 20 fallerande tester | `osaker` |
+| Ett köp i `board_ledger` och en modellreservation tävlar om det sista utrymmet | Högst en lyckas, och totalen blir högst 500 kr |
+| Ett köp och en researchreservation tävlar om det sista utrymmet | Högst en lyckas |
+| Ett köp för ett projekt när det gemensamma taket är nått | Nekas. Projektets kostnader räknas med. |
+| Ett direkt agentuppdrag claimas när reserverad `budget_sek` inte ryms i taket | Uppdraget claimas inte |
+| `board_budget_status()` jämförd med `zeus_manad_kostnad(null)` plus aktiva reservationer | Samma total, och projekt är inte undantagna |
+| Samma källnyckel och samma innehåll två gånger i ett försök | En rad, räknad som dubblett |
+| Samma källnyckel med ändrat innehåll i samma försök | Konflikt, ingen ny rad |
+| Två olika källor med identiskt innehåll | Två rader |
 | Lease utgången; ny ägare tar över; gamla ägaren skriver | Fence+1 och den gamla skrivningen nekas |
 | Cacheträff efter att projektet pausats eller TTL passerats | Ingen träff |
 | Kravet ändras mellan läsning och start | Nekas, och tidigare experiment gäller inte den nya versionen |
@@ -439,7 +460,8 @@ En skrivare per uppgift. Varje uppgift kvitteras i #143 före start.
 
 | Uppgift | Ägare | Filer |
 |---|---|---|
-| 3A DB | Claude | `supabase/migrations/146_larande_kontroll.sql`, `tests/db/larande_kontroll.sql`, STATUS.json (en rad), samt självtest i 146 |
+| 3A DB | Claude | `supabase/migrations/146_larande_kontroll.sql`, `tests/db/larande_kontroll.sql`, STATUS.json (en rad), samt självtest i 146. 146 omdefinierar också `enforce_budget_caps`, `board_budget_status` och nattprovets kontroll från 145:232 (§7.2b). 145-filen lämnas orörd. |
+| 3A agent, reservation vid claim | Claude | Claim-funktionen (senaste definition 116:74) omdefinieras i 146. I workern ändras bara reservationen av `budget_sek` för direkta agentuppdrag (§7.2b). |
 | 3A agent | Claude | `beslut.py` och den avgränsade lärandeanslutningen i `worker_v1_2.py` (bara anrop till portarna i §5) |
 | 3B moln | Codex | `cloud/learning_loop.py`, `learning_memory.py`, `learning_research.py`, `learning_experiment.py`, `cloud/test_learning*.py` |
 | 5 UI | Claude, efter stabil backend | `sites-admin/src/js/` ny modul för `zeus_larande_lage`, CSS och byggd index |
