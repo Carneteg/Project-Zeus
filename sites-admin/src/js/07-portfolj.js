@@ -22,6 +22,8 @@ function trafficLight(p) {
   return { cls: "green", dot: "🟢", text: `${left} dagar kvar till deadline` };
 }
 
+// Senaste läsfelet, eller null efter en lyckad läsning. PF behåller då förra lyckade datan.
+let pfFel = null;
 let PF = { projects: [], requests: [], revenue: [], ledger: [], tasks: [], decisions: [], phaseLog: [], ideas: [], budget: null, ladder: null, slotCap: 3, ladderForecast: null };
 
 async function loadPortfolio() {
@@ -40,7 +42,8 @@ async function loadPortfolio() {
     sb.from("board_ladder_forecast").select("*").order("created_at", { ascending: false }).limit(5),
   ]);
   const failed = [projects, requests, revenue, ledger, tasks, decisions, phaseLog, ideas, budget, ladder, slotCap, ladderFc].find(r => r.error);
-  if (failed) { $("pfSummary").textContent = "Kunde inte hämta portföljen. " + failed.error.message; return; }
+  if (failed) { pfFel = failed.error.message || "okänt fel"; $("pfSummary").textContent = "Kunde inte hämta portföljen. " + pfFel; return false; }
+  pfFel = null;
   PF = {
     loaded: true,
     projects: projects.data || [], requests: requests.data || [],
@@ -53,6 +56,7 @@ async function loadPortfolio() {
     ladderForecast: (ladderFc.data && ladderFc.data[0]) || null,
   };
   renderSummary(); renderQueue(); renderProjects(); renderFunnel(); renderAccuracy();
+  return true;
 }
 
 function projectEconomy(id) {
@@ -373,13 +377,14 @@ function projectDate(value) {
 }
 function projectDetailStatus(p) {
   if (p.status === "pausad") return ["Pausat", "paused"];
-  if (p.status === "dödad") return ["Avslutat", "dead"];
+  if (p.status === "dödad") return ["Stoppat", "dead"];
   return ["Aktivt", "active"];
 }
-function renderProjectDetail(id) {
+// Projektsidans innehåll. iFlik: visas i projektets egen flik, utan Zeus meny och tillbakaknapp.
+function projectDetailHtml(id, iFlik) {
   const p = PF.projects.find(x => x.id === id);
-  if (!p) return;
-  const e = projectEconomy(id), [statusLabel] = projectDetailStatus(p);
+  if (!p) return "";
+  const e = projectEconomy(id), [statusLabel, statusKlass] = projectDetailStatus(p);
   const tasks = PF.tasks.filter(t => t.board_project_id === id);
   const decs = PF.decisions.filter(d => d.project_id === id);
   const spend = PF.ledger.filter(l => l.project_id === id && ["godkänd", "bokförd"].includes(l.status));
@@ -394,8 +399,8 @@ function renderProjectDetail(id) {
     ...spend.map(s => ({ date: s.created_at, title: "Kostnad registrerad", text: `${kr(s.amount_sek)} · ${s.purpose || "Syfte saknas"}` })),
   ].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
   const stop = p.stop_criteria || "Stoppkriterium saknas i projektdata.";
-  $("projectDetailBody").innerHTML = `<div class="project-v2-shell"><nav class="project-v2-nav" aria-label="Kommandobryggan"><div class="project-v2-brand">Zeus</div><a href="#overview">Översikt</a><a href="#ideas">Idéer att godkänna</a><a href="#projects" aria-current="page" class="active">Projekt</a><a href="#costs">Budget</a><a href="#settings">Nycklar</a><a href="#operations">Drift</a></nav><main class="project-v2-main">
-    <div class="project-detail-top"><div class="project-detail-title"><div><span class="project-status">Aktivt</span><p>Godkänt av Tobias · mot Styrelsens version ${esc(projectValue(p, ["board_version", "version"]) || "1")}</p><h2>${esc(p.name || "Projekt")}</h2></div></div><div class="project-detail-actions"><button type="button" data-project-back>← Alla projekt</button><button type="button" disabled>Pausa</button><button type="button" class="danger" disabled>Nödstopp</button></div></div>
+  return `<div class="project-v2-shell${iFlik ? " i-flik" : ""}">${iFlik ? "" : `<nav class="project-v2-nav" aria-label="Kommandobryggan"><div class="project-v2-brand">Zeus</div><a href="#overview">Översikt</a><a href="#ideas">Idéer att godkänna</a><a href="#projects" aria-current="page" class="active">Projekt</a><a href="#costs">Budget</a><a href="#settings">Nycklar</a><a href="#operations">Drift</a></nav>`}<main class="project-v2-main">
+    <div class="project-detail-top"><div class="project-detail-title"><div><span class="project-status status-${statusKlass}">${esc(statusLabel)}</span><p>Godkänt av Tobias · mot Styrelsens version ${esc(projectValue(p, ["board_version", "version"]) || "1")}</p><h2>${esc(p.name || "Projekt")}</h2></div></div><div class="project-detail-actions">${iFlik ? "" : `<button type="button" data-project-back>← Alla projekt</button>`}<button type="button" disabled>Pausa</button><button type="button" class="danger" disabled>Nödstopp</button></div></div>
     <div class="project-metrics">
       <article class="project-metric"><h3>Bygge</h3><strong>${buildBudget ? `${kr(e.kostnadTotal)} av ${kr(buildBudget)}` : `${kr(e.kostnadTotal)} av –`}</strong><div class="metric-bar"><span style="width:${buildPct}%"></span></div><p>${buildBudget ? `${buildPct}% av godkänd byggebudget` : "Ingen byggebudget registrerad"}</p></article>
       <article class="project-metric"><h3>Verktyg</h3><strong>${toolBudget ? `${kr(toolSpend)} av ${kr(toolBudget)}` : `${kr(toolSpend)} av –`}</strong><div class="metric-bar green"><span style="width:${toolPct}%"></span></div><p>${toolBudget ? `${toolPct}% av verktygsbudgeten` : "Ingen verktygsbudget registrerad"}</p></article>
@@ -405,6 +410,11 @@ function renderProjectDetail(id) {
     <div class="project-detail-grid"><section class="project-panel"><h3>Vad Zeus har gjort</h3><div class="project-timeline">${timeline.length ? timeline.map(item => `<div class="project-event"><span class="project-event-dot"></span><div><strong>${esc(item.title)}</strong><p>${esc(item.text)}</p><time>${projectDate(item.date)}</time></div></div>`).join("") : `<div class="project-empty">Inga aktiviteter registrerade ännu.</div>`}</div></section>
       <aside><section class="project-panel"><h3>Mandat</h3><div class="mandate-list"><div class="mandate-row"><span>Publicera</span><span class="mandate-state no">Kräver godkännande</span></div><div class="mandate-row"><span>Organiskt</span><span class="mandate-state yes">Tillåtet inom projektet</span></div><div class="mandate-row"><span>Annonser</span><span class="mandate-state no">Ej i mandatet</span></div><div class="mandate-row"><span>Sälja</span><span class="mandate-state no">Kräver godkännande</span></div></div></section><section class="weekly-report"><h3>Veckorapport</h3><p><b>Stoppkriterium:</b> ${esc(stop)}</p><p><b>Status:</b> ${esc(p.phase || statusLabel)} · verifierad intäkt ${kr(e.verifieradTotal)}</p><button type="button" disabled>Bekräfta Zeus förslag</button><p class="muted" style="font-size:11px;margin-bottom:0">Bekräftelseflödet kopplas när projektets RPC-kontrakt finns.</p></section></aside>
     </div></main></div>`;
+}
+function renderProjectDetail(id) {
+  const html = projectDetailHtml(id, false);
+  if (!html) return;
+  $("projectDetailBody").innerHTML = html;
   $("projectDetailPage").hidden = false;
   ["card-project-v2", "card-portfolio", "card-reports"].forEach(id => $(id)?.classList.add("hidden"));
   $("projectDetailBody").querySelector("[data-project-back]").onclick = closeProjectDetail;
@@ -414,9 +424,10 @@ function closeProjectDetail() {
   $("projectDetailPage").hidden = true;
   ["card-project-v2", "card-portfolio", "card-reports"].forEach(id => $(id)?.classList.remove("hidden"));
 }
+// Varje projekt öppnas i en egen projektflik (22-projektflikar.js), skild från Zeus vyer.
 async function openProject(id) {
   if (!PF.projects.some(x => x.id === id)) return;
-  renderProjectDetail(id);
+  location.hash = "#projekt/" + id;
 }
 $("projClose").onclick = () => $("projModal").classList.add("hidden");
 $("projModal").onclick = (e) => { if (e.target === $("projModal")) $("projModal").classList.add("hidden"); };

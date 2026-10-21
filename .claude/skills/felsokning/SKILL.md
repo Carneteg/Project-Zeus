@@ -43,3 +43,10 @@ målet, via `FELSOKNING_BLOCK` i `worker_v1_2.py`.
 - Ändra en historisk migration. Rättningen görs i en ny migration.
 - Ändra nattens historiska testlogg för att få grön status.
 - Säga "klart" före `zeus_driftstatus()` (OVERLAMNING, regel 4).
+
+
+## Git-fixturer och flakig städning (2026-10-20)
+
+- Skilj assertionfel från cleanupfel och spara det röda jobbets SHA/logg innan omkörning. Ett äldre grönt jobb på samma SHA ersätter inte felet.
+- Vid temporära repon: observera verkliga processer och lås gc.auto=0 samt maintenance.auto=false för varje fetch; underhåll kan leva längre än fetchprocessen.
+- Bevisa att varje skyddsflagga behövs med separata mutationer. Ignorera inte cleanupfel, lägg inte till sleep och ändra inte testets riktiga produktassertions.

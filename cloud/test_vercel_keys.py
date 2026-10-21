@@ -89,7 +89,7 @@ class CredentialTests(unittest.TestCase):
         env = dict(GITHUB_REPOSITORY='Carneteg/Project-Zeus', GITHUB_REF='refs/heads/main',
             GITHUB_RUN_ID='901', GITHUB_RUN_ATTEMPT='2', ZEUS_WORKER_ID=WORKER,
             SUPABASE_SERVICE_ROLE_KEY='synthetic-db-only')
-        runtime = types.SimpleNamespace(SPLIT_BUILD_READY=True)
+        runtime = types.SimpleNamespace(EXECUTION_APPROVED=True, SPLIT_BUILD_READY=True)
         for operation, target, port in (('publish','publish_live','deployment'),
                 ('recover','recover_one','deployment'), ('verify','verify_live','preview')):
             with self.subTest(operation=operation), patch.dict('os.environ', env, clear=True), \

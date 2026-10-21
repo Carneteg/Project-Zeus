@@ -4,14 +4,16 @@
 const FLIK_NYCKEL='zeus_flikar_v1',FALL_NYCKEL='zeus_minimerat_v1',TABELL_NYCKEL='zeus_dolda_tabeller_v1';
 function flikLas(k,std){try{const v=JSON.parse(localStorage.getItem(k)||'null');return Array.isArray(v)?v:std;}catch{return std;}}
 function flikSpara(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{}}
-let oppnaFlikar=flikLas(FLIK_NYCKEL,['overview']).filter(v=>Object.hasOwn(VIEW_LABELS,v));
+// Projektvyn har egna flikar (22-projektflikar.js) och blandas aldrig in bland Zeus vyer.
+const ZEUS_VYER=Object.keys(VIEW_LABELS).filter(v=>v!=='projekt');
+let oppnaFlikar=flikLas(FLIK_NYCKEL,['overview']).filter(v=>ZEUS_VYER.includes(v));
 const minimerade=new Set(flikLas(FALL_NYCKEL,[])),doldaTabeller=new Set(flikLas(TABELL_NYCKEL,[]));
 function flikAktiv(){return resolveView(location.hash).view;}
 function ritaFlikar(){
  const bar=$('vyFlikar');if(!bar)return;
  const aktiv=flikAktiv();
- if(!oppnaFlikar.includes(aktiv)){oppnaFlikar.push(aktiv);flikSpara(FLIK_NYCKEL,oppnaFlikar);}
- const ensam=oppnaFlikar.length<2,stangda=Object.keys(VIEW_LABELS).filter(v=>!oppnaFlikar.includes(v));
+ if(ZEUS_VYER.includes(aktiv)&&!oppnaFlikar.includes(aktiv)){oppnaFlikar.push(aktiv);flikSpara(FLIK_NYCKEL,oppnaFlikar);}
+ const ensam=oppnaFlikar.length<2,stangda=ZEUS_VYER.filter(v=>!oppnaFlikar.includes(v));
  bar.innerHTML=oppnaFlikar.map(v=>'<div class="vy-flik'+(v===aktiv?' aktiv':'')+'"><a href="#'+v+'"'+(v===aktiv?' aria-current="page"':'')+'>'+esc(VIEW_LABELS[v])+'</a>'+(ensam?'':'<button type="button" class="vy-flik-stang" data-flik-stang="'+v+'" aria-label="Stäng fliken '+esc(VIEW_LABELS[v])+'">×</button>')+'</div>').join('')
   +(stangda.length?'<details class="vy-flik-meny"><summary aria-label="Öppna en vy i ny flik" title="Öppna en vy">+</summary><div>'+stangda.map(v=>'<a href="#'+v+'">'+esc(VIEW_LABELS[v])+'</a>').join('')+'</div></details>':'');
  const a=bar.querySelector('.aktiv');if(a&&bar.scrollWidth>bar.clientWidth)bar.scrollLeft=Math.max(0,a.offsetLeft-(bar.clientWidth-a.offsetWidth)/2);
