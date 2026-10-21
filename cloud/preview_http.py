@@ -37,6 +37,9 @@ def _global_unicast(address):
     if parsed.version == 6 and any(
             parsed in network for network in _DENIED_IPV6_TRANSLATION_PREFIXES):
         return False
+    mapped = parsed.ipv4_mapped if parsed.version == 6 else None
+    if mapped is not None:
+        return mapped.is_global and not mapped.is_multicast
     return (parsed.is_global and not parsed.is_multicast
             and not parsed.is_reserved
             and not (parsed.version == 6 and parsed.is_site_local))
