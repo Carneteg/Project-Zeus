@@ -1,4 +1,5 @@
 """DNS address-policy regression tests; subprocess/TLS are always mocked."""
+import ipaddress
 import json
 import unittest
 from unittest.mock import patch
@@ -8,7 +9,10 @@ from cloud.publish_flow import PublicationPending
 
 
 DENIED = ('224.0.0.1', '239.255.255.250', 'ff02::1', 'ff0e::1',
-          '2606:4700:4700::1111%lo', '2606:4700:4700::1111%1')
+          '2606:4700:4700::1111%lo', '2606:4700:4700::1111%1',
+          '64:ff9b::127.0.0.1', '64:ff9b::169.254.169.254',
+          '64:ff9b::10.0.0.1', '64:ff9b::8.8.8.8',
+          '64:ff9b:1::7f00:1', '64:ff9b:1::a9fe:a9fe')
 
 
 class PreviewAddressPolicyTests(unittest.TestCase):
@@ -19,6 +23,15 @@ class PreviewAddressPolicyTests(unittest.TestCase):
                 process.return_value.stdout = json.dumps([address]).encode()
                 with self.assertRaises(PublicationPending):
                     public_addresses('demo-immutable.vercel.app')
+
+    def test_nat64_is_denied_even_when_python_calls_it_global(self):
+        # Python 3.12 reports well-known-prefix translations as global even
+        # when their embedded IPv4 target is loopback, link-local or private.
+        for address in ('64:ff9b::127.0.0.1',
+                        '64:ff9b::169.254.169.254',
+                        '64:ff9b::10.0.0.1'):
+            with self.subTest(address=address):
+                self.assertTrue(ipaddress.ip_address(address).is_global)
 
     def test_mixed_answers_are_denied_regardless_of_order(self):
         for address in DENIED:
@@ -55,3 +68,4 @@ class PreviewAddressPolicyTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
