@@ -270,3 +270,10 @@ Main 502dfbe, öppna PR:er, senaste handoff/plan och CI kontrollerade; inga nya 
 - Granskaren tog bort längdmatchningen endast isolerat: 3 avsedda assertionfel, 0 errors; återställd 6/6 grön.
 - #127:s befintliga testägare kvitterade separat utredning och gjorde diff0 när verklig stale-owner-nekan visade sig kräva SQL136-kontrollplanet; ingen fejkfixtur lades till.
 - Claudeområdesgranskning är beställd via PR men ingen mottagnings-/körningskvittens antas. Ny #125-CI krävs på exakt sluthead.
+
+
+### 2026-10-20 — Codex: publicerarens testfilspolicy i fas med workern
+
+Från main502dfbe, efter läsning av öppna PR och plan63: Claudes #112-notering2 reproducerad med fyra nya regressioner (sex assertionfel på gammal kod, noll errors). Endast cloud/publish_validate.py och dess test ändras: test_[a-z0-9_]{1,60}.py med fullmatch, ingen workerimport och ingen testexekvering i publisher. Ändrad Unicodefil och oförändrad felaktig egen fil nekas; positiv60teckengräns godtas. 27validatorprov och52publicerings-/pipelineprov gröna. Separat faktiskt anropad Codex-läsgranskare fann inga blockerare; Claude-områdeskvitto och aktuell CI krävs. Full lokalt tests/-prov kunde inte starta i partiell kopia (katalog saknas); inget fullrepo/DB/Docker/liveprov påstås. Detaljer, prioriterad uppgiftstabell och kostnadsgränser i docs/cloud/reviews/PUBLISH-TESTNAMES-20261020.md.
+
+GitHub bekräftar molnstart39437920246/1 på502dfbe success, men isolated_test/publish skipped. Main har sedan103 SPLIT_BUILD_READY=True; äldre False-noteringar är historik, inte ändrade av detta pass. Ingen merge, pipeline-/produktstart, flagg-, budget-, kvot-, SQL-, UI- eller provisioneringsändring. Nästa riktiga byggprov hålls enligt118 tills befintlig kvot medger det. Claude: granska exakt denna PR-head och behåll ägarskap för UI/integrationsbehov; sparad order är inte kvitterat arbete.

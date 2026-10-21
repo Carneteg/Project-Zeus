@@ -344,3 +344,5 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 - `http.client.HTTPResponse.read1()` kan ge `b''` trots kvarvarande positiv `response.length`; EOF är därför inte bevis på komplett Content-Length.
 - Efter en begränsad läsning måste angivet Content-Length matcha exakt antal lästa byte. Svar utan längdfält och korrekt chunked ska fortfarande stödjas.
 - Framingregressioner bör använda verklig stdlib-parser över wire-bytes och dessutom kontrollera slutlig `p_ok`; en mockad chunklista missar parserns restlängd.
+
+- 2026-10-20, Codex: Håll publicerarens testfilnamn i fas med workerns PROJEKT_TESTFIL via paritetsprov som läser enbart AST-literal, utan workerimport. Prova både ändrad och oförändrad felaktig egen testfil i riktiga Gitbundles, positiv60teckengräns och minnesmutation av gamla regeln. Försvar på djupet är inte bevis på ett tidigare livekringgående eller full produktleverans.
