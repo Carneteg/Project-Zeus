@@ -46,7 +46,7 @@ Regressionerna omfattar:
 - `toJSON(secrets)`,
 - falsk environmenttext i flerradig sträng,
 - extra dublett av en redan godkänd secret i fel steg,
-- flytt av sista stegets secret till jobb-`env` efter avslutad `steps`-lista.
+- flytt av sista stegets secret till jobb-`env` efter avslutad `steps`-lista, även med citerad nyckel eller mellanrum före kolon.
 
 De två sista mutationerna reproducerar varför jobb→secret-mängden ensam inte
 räcker. Den gamla mängdinventeringen är oförändrad, medan den nya
