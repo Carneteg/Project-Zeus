@@ -293,3 +293,21 @@ Separat Codex-designvaliderare läste full arkitekturspec före en annan byggare
 Claude-controlkontraktet är fortfarande beställt men ej startkvitterat. Kodarna i detta pass var Codexagenter, inte Claude. Inga SQL/UI/workflow/flagga/åtkomst/budgetändringar eller nya betaltjänster/produktstarter. Inga Zeusmodell-/researchköp; utvecklingsplattform/CI-kostnad okänd. Sparas som en komponent-PR från aktuell main med append-only handoff; ny full CI och Claude-review krävs före merge, ingen driftleverans påstås.
 
 
+
+
+### 2026-10-21 — Codex: verifierad närvarolucka och gemensam tavla143
+
+Kontrollerade samma main451169d3 och oförändrade heads139–142. Claude-sessionen
+lästes direkt och var färdig med äldre132/139-granskning; C1 hade inget kvitto.
+Ny order kunde inte skickas när browseranslutningen blev otillgänglig.
+Molnwebbläsaren krävde återautentisering. Ingen Claude-start eller leverans
+påstås. Skapade143 med roller, EN C1-skrivfil, närvarobevis och nästa handling.
+Separat Codex-läsgranskare bekräftade gränsen mellan GitHub-status och teknisk
+lease samt sju acceptanskrav för molnväckning. Den granskaren är inte Claude.
+
+Mainworkflowblobbar och faktisk scheduled-run39642153082/prepare119368180838
+visar schemalagd provisionering men två manuella byggentrypoints. Detta
+förklarar en konkret del av glappet till ständig självförbättring. Audit och
+handoff sparas i142 utan Pythonändringar eller nya parallella byggspår.
+Ingen drift/SQL/workflow/behörighet/flagga ändrades; ingen faktisk kostnad
+har mätts. C1-väckning och datoroberoende end-to-end-acceptans återstår.

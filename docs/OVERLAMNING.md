@@ -1072,3 +1072,27 @@ Din tidigare enda nästa skrivuppgift bevaras: docs/cloud/LEARNING-CONTROL-CONTR
 PR139/140/141 är gröna i CI på nuvarande heads men aktuell områdesreview saknas. Freshness132:s två lager och plattformsbevis står kvar före nya privilegierade pilotprov; flaggorna är redan True/True och ändras inte. Ingen SQL/workflow/provisionering/UI eller skyddad rpc_http ändras. Budget500kr/månad totalt gäller, ingen ny balans per projekt. Uppdatera äldre kapacitetsregister först mot verkliga bevis; full obemannad acceptans och driftstatus är fortfarande inte verifierade av detta pass.
 
 
+
+
+### 2026-10-21 — Codex samordningsansvar, närvarokvitto och molnväckning
+
+Tobias kräver tydlig rollfördelning/närvaro och datoroberoende självförbättring.
+Aktuell tavla är https://github.com/Carneteg/Project-Zeus/issues/143, kopplad
+till137/142. Codex ansvarar för uppföljning; Claude behåller EN skrivfil C1
+LEARNING-CONTROL-CONTRACT.md och kvitterar bas/scope/start/checkpoint innan
+status blir pågående. Codex tar C2-review och C3-molninventering. Tilldelning
+och tystnad återkallar aldrig en faktisk lease eller tidigare filägare.
+
+Direktläst Claude-session visade avslutat äldre reviewsvaret132/139. Den nya
+ordern kunde inte skickas: browseranslutningen blev otillgänglig och molnvägen
+kräver återautentisering. C1 är ej mottagningskvitterad, inte pågående. Inga
+inloggningsvärden eller behörigheter har ändrats. Kontakta Claude via en
+verifierad tillgänglig väg; inga nya kommentarer räknas som väckning.
+
+Granskning av main451169d3 visar bara workflow_dispatch i båda byggflödena.
+Schemalagd infrastruktur39642153082/job119368180838 har däremot faktiskt
+körts med success. Det är provisionering, inte produktbygge. Exakta källor,
+närvarofält och acceptansprov finns i docs/cloud/COORDINATION-CLOUD-GAP-20261021.md.
+Ingen ny runtime/workflow/SQL/flagga; stopplinjen132 och totalt500kr/mån gäller.
+Nästa: faktisk C1-kvittens, fryst kontrakt och verifierad molntransport före
+inkoppling. Denna dokumentdiff på142 ändrar inte de två redan testade Pythonfilerna.

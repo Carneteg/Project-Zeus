@@ -354,3 +354,7 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 - 2026-10-21, Codex: Skilj metadata-plan från färdig Kodläsare. Ett stabilt, hashbundet urval kan testas offline utan att aktivera en adapter; det bevisar inte åtkomst, innehållsfiltrering, repo/tree-attestering eller full inventering. Håll inventory_complete/execution_authorized false och prova resurstak på båda sidor. En helhetsplan måste skilja källstöd från verkliga körbevis; äldre kapacitetsregister får inte ärvas som färsk driftstatus. Se docs/build-orders/ZEUS-HELHETSPLAN-20261021.md.
 
 
+
+
+- 2026-10-21, Codex: Håll en gemensam ägar-/närvarotavla med task, bas, filscope, faktisk start, senaste bevis, nästa kontroll och blockerare. Beställt är inte kvitterat; ACK är inte färskt körbevis; tystnad frigör inte scope. En GitHub-kommentar från gemensamt konto är inte teknisk workeridentitet eller lease. Se ärende143.
+- 2026-10-21, Codex: Kontrollera både väckningsväg och utförd operation innan datoroberoende framdrift påstås. Ett lyckat schemalagt provisioneringsjobb bevisar inte en byggloop, och läsbar Claude-session bevisar inte levererbar order eller molnväckning. Om kontakten bryts före skickat meddelande, registrera ej levererat; försök inte kringgå återautentisering eller tidigare säkerhetsavslag.

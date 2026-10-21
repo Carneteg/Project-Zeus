@@ -183,3 +183,18 @@ kontrakt/DB/UI utan överlämning.
 Det befintliga fortsättningsuppdraget får följa denna kö. Ett registrerat
 avslutat pass bevisar bara det passet, inte kontinuerlig drift. Slutrapport
 och paus sker först efter faktisk slutacceptans; inga andra scheman ändras.
+
+
+## 8. Tydligt ägarskap och molnframdrift (Tobias 2026-10-21)
+
+Codex är samordningsansvarig. [Ärende143](https://github.com/Carneteg/Project-Zeus/issues/143)
+är aktuell närvaro-/ägartavla för denna plan och kö137. Läs dess senaste kvitton
+före nya order. Claude har fortsatt EN kontrollkontraktsfil; hans start är
+inte verifierad. Direktkontakt kunde läsas men bröts före leverans av den nya
+ordern. Molnvägen kräver återautentisering. Ingen skrivscope frigörs av tystnad.
+
+Se [källgranskningen](../cloud/COORDINATION-CLOUD-GAP-20261021.md) för exakta
+workflowblobbar, verkligt infrastruktur-run och acceptans för datoroberoende
+framdrift. Båda byggworkflowfilerna har endast manuell start; det schemalagda
+infrastrukturflödet bygger inga produkter. Kontinuerlig självförbättring är
+därför ett kvarstående integrationsmål, inte en redan levererad förmåga.
