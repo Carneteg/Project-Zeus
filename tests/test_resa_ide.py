@@ -707,7 +707,14 @@ class ResaIdeFranFil(unittest.TestCase):
         self._logga_in()
         p.goto(HEM + "#ideas")
         p.wait_for_selector("[data-idea-action=approve]", timeout=15000)
-        self.assertEqual(p.inner_text("[data-idea-action=approve]").strip(), "Godkänn version 1 (mot rekommendationen)")
+        self.assertEqual(p.inner_text("[data-idea-action=approve]").strip(), "Godkänn version 1 · max 500,00 kr (mot rekommendationen)")
+        self.assertEqual(p.input_value("[data-idea-budget=bygge]"), "500")
+        for post in ("verktyg", "annonser", "utskick"):
+            self.assertEqual(p.input_value(f"[data-idea-budget={post}]"), "0")
+        self._fyll("[data-idea-budget=bygge]", "250")
+        self.assertIn("max 250,00 kr", p.inner_text("[data-idea-action=approve]"))
+        p.evaluate("renderIdeas()")
+        self.assertEqual(p.input_value("[data-idea-budget=bygge]"), "250")
         self.assertIn("Styrelsen rekommenderar Stoppa", p.inner_text("#ideaDetail"))
         self.assertFalse(p.is_disabled("[data-idea-action=approve]"))
 

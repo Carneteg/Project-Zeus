@@ -1002,3 +1002,6 @@ Tobias bad uttryckligen att återförsöka den utgångna approval-åtgärden. R1
 ### Tobias beslut 2026-10-21: förvald projektbudget och tydlig stoppstatus
 
 För nya projekt är standardbudgeten 500 kr totalt om Tobias inte anger annat. Formuläret förväljer 500 kr bygge och 0 kr för verktyg, annonser och utskick; fördelningen kan ändras före godkännande. Befintliga beslut och budgetsummor skrivs inte över. Detta höjer inte Zeus gemensamma månadstak och ger inget nytt mandat. Status dödad visas som Stoppat, aldrig som en färdig leverans; ett stoppat projekt får inte en grön klar-indikator. Bilden visar två olika projekt med samma namn, ett stoppat och ett aktivt, båda med misslyckat bygge. Ingen omstart eller sammanslagning utförs genom denna visningsrättning.
+
+
+2026-10-21 Codex, uppföljning111: CI39540062301 har gröna kontrakt/Python/moln/DB/Edge/Node men ett gammalt browser-antagande om tom budget. Exakt assertion väntade på knapp utan maxbelopp; nya godkända standarden visar500kr. Browserprovet kontrollerar nu500+0+0+0, manuellt250kr och att omritning bevarar ägarens inmatning. Inga produktionsändringar eller schemaändringar. Claude ska granska sammanlagd111 inkl kontrast/default/stoppstatus på slut-SHA. Direktchatten134 saknar ännu backend och får inte presenteras som klar.
