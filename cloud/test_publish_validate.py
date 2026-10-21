@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 from cloud import publish_validate as p
+import ast
 
 
 class PublicationTests(unittest.TestCase):
@@ -68,6 +69,46 @@ class PublicationTests(unittest.TestCase):
                        {'katalog': 'tests'}, {'katalog': None}):
             with self.subTest(change=change), self.assertRaises(p.PublicationRejected):
                 self.validate((values[0], values[1], {**values[2], **change}, values[3]))
+
+    def test_test_filename_policy_matches_worker_without_importing_worker(self):
+        # Read the reviewed literal only; publisher must not import worker code.
+        source = Path(__file__).resolve().parents[1] / 'leverans.py'
+        assignments = [node for node in ast.parse(source.read_text()).body
+            if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == 'PROJEKT_TESTFIL'
+                    for target in node.targets)]
+        self.assertEqual(len(assignments), 1)
+        import re
+        policy = re.compile(ast.literal_eval(assignments[0].value.args[0]))
+        names = ['test_x.py', 'test_0.py', 'test_a_b.py', 'test_' + 'x' * 60 + '.py',
+                 'test_.py', 'test_ü.py', 'test_A.py', 'test_' + 'x' * 61 + '.py',
+                 'test_x.py.txt', 'helper.py', '__init__.py', 'sub/test_x.py']
+        for name in names:
+            with self.subTest(name=name):
+                self.assertEqual(p._product_path('zeus_tests/demo/' + name, 'demo'),
+                                 policy.fullmatch(name) is not None)
+
+    def test_unicode_test_name_is_rejected_in_real_bundle(self):
+        values = self.bundle({'demo/index.html': 'ok',
+            'zeus_tests/demo/test_ü.py': 'raise RuntimeError("never execute")'})
+        with self.assertRaisesRegex(p.PublicationRejected, 'outside allowed'):
+            self.validate(values)
+
+    def test_maximum_worker_test_name_is_accepted_without_execution(self):
+        name = 'zeus_tests/demo/test_' + 'x' * 60 + '.py'
+        values = self.bundle({'demo/index.html': 'ok',
+            name: 'raise RuntimeError("never execute")'})
+        self.assertTrue(self.validate(values)['validated'])
+
+    def test_unchanged_invalid_own_test_name_is_rejected(self):
+        path = self.repo / 'zeus_tests/demo/test_.py'
+        path.parent.mkdir(parents=True)
+        path.write_text('raise RuntimeError("never execute")')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'existing malformed own test')
+        self.base = self.git('rev-parse', 'HEAD')
+        with self.assertRaisesRegex(p.PublicationRejected, 'Unsupported product file'):
+            self.validate(self.bundle())
 
     def test_test_scope_is_flat_and_project_bound(self):
         for path in ('zeus_tests/other/test_page.py', 'zeus_tests/demo/sub/test_page.py',

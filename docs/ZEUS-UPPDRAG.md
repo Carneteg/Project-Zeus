@@ -198,3 +198,8 @@ Tobias svar på Claudes frågor om B1–B12. Där de krockar med tidigare text i
 5. **Tidskänsliga scheman:** Tobias bad ChatGPT hantera dem; enligt avsnitt E är veckomemo och styrelsecykel avstängda.
 
 För B1 betyder det tekniskt: spärren i dispatcher och verktygsmandat stoppar egen projektstart och byggstart, men inte idéförslag (idétratten) och idéutredning inom budget.
+
+
+### Tobias beslut 2026-10-21: förvald projektbudget och tydlig stoppstatus
+
+För nya projekt är standardbudgeten 500 kr totalt om Tobias inte anger annat. Formuläret förväljer 500 kr bygge och 0 kr för verktyg, annonser och utskick; fördelningen kan ändras före godkännande. Befintliga beslut och budgetsummor skrivs inte över. Detta höjer inte Zeus gemensamma månadstak och ger inget nytt mandat. Status dödad visas som Stoppat, aldrig som en färdig leverans; ett stoppat projekt får inte en grön klar-indikator. Bilden visar två olika projekt med samma namn, ett stoppat och ett aktivt, båda med misslyckat bygge. Ingen omstart eller sammanslagning utförs genom denna visningsrättning.
