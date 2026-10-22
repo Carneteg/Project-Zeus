@@ -73,6 +73,22 @@ class AutonomyResolverTests(unittest.TestCase):
         self.assertEqual(Status.EXHAUSTED, result.status)
         self.assertEqual(2, len(result.attempts))
 
+    def test_single_failed_remedy_is_exhausted_not_opaque_blocker(self):
+        result, called = self.run_resolution(
+            [remedy("only")],
+            {"only": ExecutionResult(False, True, "known no effect")},
+        )
+        self.assertEqual(["only"], called)
+        self.assertEqual(Status.EXHAUSTED, result.status)
+        self.assertEqual("report_evidence_and_wait", result.next_action)
+
+    def test_empty_catalog_names_the_missing_prerequisite(self):
+        result, called = self.run_resolution([], {})
+        self.assertEqual([], called)
+        self.assertEqual(Status.BLOCKED, result.status)
+        self.assertEqual("register_reviewed_remedy", result.next_action)
+        self.assertIn("No reviewed remedy", result.reason)
+
     def test_uncertain_external_effect_parks_without_retry(self):
         result, called = self.run_resolution(
             [remedy("one", "0.9"), remedy("two", "0.8")],
