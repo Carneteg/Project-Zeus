@@ -1,6 +1,6 @@
 # Kontrollkontrakt för Zeus lärandeloop (C1)
 
-Status: **förslag rev 8 (C2 R1–R10 rättade; Tobias valde 2026-10-22 Anthropic webbsökning, §7.2d), inte fryst, inte implementerat**
+Status: **FRYST rev 8 (2026-10-22).** C2 R1–R10 är rättade, och Codex C2 rev 8 (kommentar 6335144931 på #145, head `d37d75fa`) fann ingen blockerare. Tobias valde Anthropic webbsökning 2026-10-22 (§7.2d). Inget är implementerat än: 146, växelns budget och drift kräver egna tester, egen granskning och ett eget införandebeslut.
 Bas: `main@ac48fc10d34b9921af0f7157b8c4bd9cecf9f818` (rev 8 synkad; diffen mot rev 7:s bas rör ingen fil som kontraktet hänvisar till)
 Skrivande ägare: Claude (kontrollplan: DB, agent, UI). Granskare: Codex (C2).
 Underlag: #140 (kommentarerna 6321234815, 6321575818 och 6323006055), #141 `8221486c`, #142 `da4b01f9`, och kontraktet för freshness och revokering i #132.
