@@ -83,7 +83,8 @@ function ritaProjektVy(){
  const namn=projektNamn(id);$('viewTitle').textContent=namn;$('headerView').textContent=namn;
  const panel=PROJEKT_PANELER.find(x=>x.passar(p));
  const varning=pfFel?'<p class="pj-inaktuell" role="status">Senaste hämtningen misslyckades ('+esc(pfFel)+'). Uppgifterna nedan är från den senaste lyckade hämtningen och kan vara inaktuella.</p>':'';
- const html=varning+(panel?panel.rita(p):'')+projectDetailHtml(id,true);
+ // Design v2: läget först (24-projektoversikt.js), sedan produktpanelen och projektdetaljen.
+ const html=varning+(typeof projektOversiktHtml==='function'?projektOversiktHtml(p):'')+(panel?panel.rita(p):'')+projectDetailHtml(id,true);
  if(vy.dataset.ritad!==html){vy.innerHTML=html;vy.dataset.ritad=html;}
 }
 const _laddaPortfolj=loadPortfolio;
