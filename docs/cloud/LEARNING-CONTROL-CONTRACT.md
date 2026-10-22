@@ -1,6 +1,6 @@
 # Kontrollkontrakt för Zeus lärandeloop (C1)
 
-Status: **förslag rev 5 (C2 R1–R7 rättade; Tobias svar 2026-10-22 på §16.3, researchförslag i §16.2), inte fryst, inte implementerat**
+Status: **förslag rev 6 (C2 R1–R7 rättade; Tobias valde 2026-10-22 Anthropic webbsökning, §7.2d), inte fryst, inte implementerat**
 Bas: `main@451169d38e7002c88768b20542c277c5079c7bce`
 Skrivande ägare: Claude (kontrollplan: DB, agent, UI). Granskare: Codex (C2).
 Underlag: #140 (kommentarerna 6321234815, 6321575818 och 6323006055), #141 `8221486c`, #142 `da4b01f9`, och kontraktet för freshness och revokering i #132.
@@ -43,17 +43,17 @@ Webbtext och modellsvar är data och aldrig instruktioner. `execution_authorized
 | Kö och claim | `claim_next_task_ws(uuid, text[])`, senaste definition `116:74` | En exekverare, `FOR UPDATE SKIP LOCKED`, beroenden | Lärandesteg körs som delsteg i ett befintligt uppdrag. Ingen ny kö. |
 | Exekverarlås | `zeus_exekverare_las_*`, 042, lås i 120 s | Singletonlås, och övertagande gör att föregående ägares uppdrag misslyckas | Låset har worker-id men inte run, attempt eller fencegeneration. Varje lärandeförsök får därför egen fence enligt mönstret i 136 (§8.1). |
 | Omförsök och felkö | `zeus_uppdrag_forsok_guard`, `zeus_felko_atgard`, 042 | Upp till 3 omförsök med backoff, därefter felkön | Lärandesteg tillåter högst **2** normala försök (§8.2). Uppdragets omförsök ger inga nya lärandeförsök. |
-| Sidoeffektjournal | `zeus_sidoeffekt_borja/klar/slapp`, 042:246 | `forsta=true` betyder kör. Status `påbörjad` utan `klar` innebär osäker effekt. | Återbrukas för varje externt anrop i research. |
+| Sidoeffektjournal | `zeus_sidoeffekt_borja/klar/slapp`, 042:246 | `forsta=true` betyder kör. Status `påbörjad` utan `klar` innebär osäker effekt. | Återbrukas för effektnyckeln per lärandeförsök (§8.4). Research är ett växelanrop och har ingen egen extern effekt utöver det. |
 | Stegkontroller | `zeus_stegkontroll_spara/hamta`, 101 | Checkpoint per (uppdrag, steg, kodversion, indatahash) | Återbrukas för agentens egna steg. Lärandeförsöken har egna rader (§4.1). |
 | Fence och lease | `zeus_moln_deployment_hamta/spara`, `136`, i drift | Äldre `(owner_run, owner_attempt)` nekas, fence ökar vid övertagande, CAS på fence vid skrivning | Mönstret kopieras. Funktionerna är bundna till deployment och återanvänds inte direkt. |
 | Modellkostnad | `zeus_vaxel_reserve_guard`, senaste definition `114:30`, växelns Edge Function | Låser arbetsytan, kontrollerar nödstopp, Jev-tak, pris, arbetsytans månadstak och uppdragsbudget. Reservation, sedan avräkning `klar`/`fel` | Taket gäller **per arbetsyta**. Det finns inget gemensamt tak över alla arbetsytor (§7). |
-| Kostnad för icke-modellanrop | `zeus_modul_anrop_borja/klar`, `045:286,321`, och guard 045:190 | Idempotensnyckel, reservation, avräkning, månadstak per arbetsyta | Researchanrop går genom denna port som modul `research` (§7.2). Samma lucka med gemensamt tak. |
+| Kostnad för icke-modellanrop | `zeus_modul_anrop_borja/klar`, `045:286,321`, och guard 045:190 | Idempotensnyckel, reservation, avräkning, månadstak per arbetsyta | Research använder **inte** denna port efter Tobias val (§7.2d). Porten är kvar för framtida betalda verktyg och får därför ändå det gemensamma taket och härdningen i §7.2a. |
 | Månadssumma | `zeus_manad_kostnad(p_workspace)`, `051:24` | Växellogg, modulanrop, äldre `cost_sek` och `board_ledger` | Kan summera alla arbetsytor med `null`. Saknar `zeus_marknadsdata_kop` (117), men där är dygnstaket i dag 0 kr. |
 | Projektbudget | `zeus_projekt_bygg_budget`, `zeus_projekt_forbrukat`, `zeus_projekt_reserverat`, 081 och 133 | Delgräns per projekt | Blir underordnad det gemensamma taket (§7). |
 | Produktkrav | `zeus_projekt_produktkrav` + `zeus_projekt_satt_produktkrav`, 140, i drift | Versionerade krav, bara insert, sha256 | Uppdrag saknar kravversion. Pågående kontrakt i #123 (143/144) inför det (§9). |
 | Ägargodkännande | `zeus_ide_godkann_kriterier` (118:55), `zeus_bygg_godkann` (057:189), `zeus_projekt_hoj_budget` (133:76), `zeus_eskalering_svara` (061/085) | Projektgodkännande med budget, mandat och kriterier; tidigare bygggodkännande; eskalering | Byggpaketsgodkännande och produktionsbeslut bundna till hash saknas (§10). |
-| Hemligheter | `zeus_secrets` och `zeus_edge_read_secret`, 034 och 036 | Metadata och audit; värdet stannar i Vault | Researchleverantörens nyckel läses bara på serversidan. Ingen nyckel finns registrerad. |
-| HTTP | `bounded_get`, `cloud/preview_http.py:140` | Bara publik IP, pinnad TLS, inga omdirigeringar, bytetak, tidsgräns | Återbrukas oförändrat av Codex researchadapter. |
+| Hemligheter | `zeus_secrets` och `zeus_edge_read_secret`, 034 och 036 | Metadata och audit; värdet stannar i Vault | Research använder växelns befintliga Anthropic-nyckel, som läses på serversidan. Ingen ny nyckel och inget nytt konto. |
+| HTTP | `bounded_get`, `cloud/preview_http.py:140` | Bara publik IP, pinnad TLS, inga omdirigeringar, bytetak, tidsgräns | Används inte för research. Växeln anropar Anthropic; Codex researchadapter anropar bara växeln. |
 | Sandlåda | `cloud/sandlada.py:240,319,370`, `sandlada_granskning.py` | `--network none`, skrivskyddat träd, uid 65534, avbild pinnad med digest, resultatschema v1 | Återbrukas för benchmarkkörningar. Resultatet är en obetrodd kvalitetssignal (§12). |
 | Självtester | `zeus_selftest_logg`, `zeus_kor_sjalvtester_natt`, 040 och 145 | Mönster för loggning per körning | Bara mönster, ingen benchmarklagring. |
 
@@ -64,6 +64,7 @@ Referensimplementationen i #140 (`cloud/learning_*.py`, head `3d8f298d`) är skr
 Det här är vad som saknas efter återbruket. Allt annat i loopen ska bygga på portarna i §2.
 
 1. **Gemensamt månadstak på 500 kr** för alla arbetsytor, kontrollerat i de två befintliga guarderna (§7).
+1b. **Webbsökning i växeln** (Tobias val 2026-10-22): sökavgift och sökresultatens tokens reserveras och avräknas i växeln (§7.2d).
 2. **Lärandeförsök med fence**: en rad per (uppdrag, steg, försök) med lease, fence, reservation och tillstånd (§4.1).
 3. **Beläggtabell** för källor, med TTL, projekt- och kravbindning samt payloadhash (§4.2).
 4. **Fryst benchmark och experimentresultat**, där DB:n räknar ut utfallet (§4.3).
@@ -212,7 +213,7 @@ Funktionen gör följande i **en** transaktion:
 - Kontrollerar nödstopp och att uppdraget är `claimed`/`running` hos `p_worker`.
 - Kontrollerar att projektet inte är pausat och att mandatet tillåter steget: `research` kräver mandatet `research`, och `benchmark` och `modell` kräver uppdragets befintliga mandat.
 - Kontrollerar att `p_kravversion`/`p_kravhash` är lika med uppdragets bindning (§9) och att `p_forsok` är 1–2.
-- För steget `research` reserveras `p_kostnad_max_sek` via befintlig `zeus_modul_anrop_borja`, under det gemensamma budgetlåset och sedan arbetsytans lås. För `modell` och `benchmark` måste `p_kostnad_max_sek` vara 0. Modellkostnaden reserveras av växeln per anrop (§7.2a).
+- För alla tre stegen måste `p_kostnad_max_sek` vara 0. Kostnaden för `modell` och `research` reserveras av växeln per anrop (§7.2a, §7.2d).
 
 Om nyckeln redan finns:
 
@@ -230,8 +231,7 @@ zeus_larande_forsok_klar(
 ```
 
 - CAS på fence och lease.
-- För `research` avräknas reservationen via `zeus_modul_anrop_klar`, härdad enligt §7.2a. Kostnaden får inte vara högre än reservationen, och vid transportfel med okänd kostnad gäller reservationen.
-- För `modell` ignoreras `p_faktisk_kostnad_sek` och måste vara null. Kostnaden läses från växelloggen.
+- För `modell` och `research` måste `p_faktisk_kostnad_sek` vara null. Kostnaden läses från växelloggen.
 - `osaker` behåller hela reservationen (§8.4). En terminal rad kan inte ändras.
 
 ```text
@@ -288,7 +288,7 @@ Tobias beställning 2026-10-21: **500 kr per månad totalt över alla projekt oc
 - En ny singletonrad, `zeus_budget_globalt_las`, låses `FOR UPDATE` **före** arbetsytan i alla fyra kostnadsvägarna i §7.2b: växelns guard, modulguarden, `enforce_budget_caps` och reservationen vid claim. Låsordningen global → arbetsyta gäller överallt, för att undvika deadlock.
 - Kontrollen är: `zeus_manad_kostnad(null) + ny_reservation <= budget.manadstak_totalt_sek`. Den räknar förbrukat plus aktiva reservationer från samma källa och ger felet `budget_spärr: gemensamt månadstak`.
 - Taken per arbetsyta, per projekt och per uppdrag ligger kvar som snävare delgränser.
-- Lärandeloopens betalda anrop går bara genom två vägar: modellanrop via växeln, samt research och framtida betalda verktyg via `zeus_modul_anrop`. Zeus övriga kostnadsvägar (köp och efterbokad agentkostnad) beskrivs och grindas i §7.2b.
+- Lärandeloopens betalda anrop går bara genom växeln: modellanrop och webbsökning (§7.2d). `zeus_modul_anrop` är kvar för framtida betalda verktyg. Zeus övriga kostnadsvägar (köp och efterbokad agentkostnad) beskrivs och grindas i §7.2b.
 - Marknadsdata (117) måste läggas in i `zeus_manad_kostnad` innan dess dygnstak höjs över 0.
 - Ingen annan budgetliggare, klienträknare eller SQLite-räknare får användas som grind.
 - Okänt pris eller saknad reservation stoppar steget.
@@ -344,7 +344,8 @@ Påståendet "alla betalda vägar går genom en guard" gäller först när alla 
 | Kostnadsslag | Reservation | Avräkning | Lärandeförsökets roll |
 |---|---|---|---|
 | Modellanrop (arkitekt, validerare, hypotes, tolkning) | Växeln skriver till `zeus_vaxel_log` (status `reserverad`) och prövas av guarden i 114 med globalt lås | Växeln sätter `klar` och verklig kostnad, eller `fel` och 0 kr | Försöket reserverar **inget** själv (`kostnad_max_sek = 0`). Det sparar växelns idempotensnycklar `larande:{nyckel}:modell:{n}` i `reservation_ref`. Försökets kostnad för steget `modell` **läses** som summan av de raderna i växelloggen och skickas aldrig in. |
-| Research och andra betalda verktyg | `zeus_larande_forsok_borja` anropar `zeus_modul_anrop_borja` och prövas av guarden i 045 med globalt lås | `zeus_larande_forsok_klar` anropar `zeus_modul_anrop_klar` | Försöket äger reservationen och avräkningen |
+| Research (webbsökning) | Växeln, som ett modellanrop med verktyget `web_search` (§7.2d). Reservationen omfattar tokens, sökavgift och sökresultatens tokens | Växeln: verkliga tokens plus `web_search_requests` × sökpris | Som för modellanrop: inget eget belopp. Idempotensnycklar `larande:{nyckel}:research:{n}` i `reservation_ref` |
+| Framtida betalda verktyg (inga i dag) | `zeus_modul_anrop_borja`, guarden i 045 med globalt lås | `zeus_modul_anrop_klar`, härdad nedan | Försöket äger reservationen och avräkningen |
 | Benchmarkkörning i sandlådan | Ingen penningkostnad i liggaren | Ingen | `kostnad_max_sek = 0`. Antalet begränsas av högst 2 försök (§8.2). |
 
 - Varje betalt anrop, även tester och omförsök, kräver en ny reservation genom någon av de två guarderna.
@@ -356,13 +357,39 @@ Påståendet "alla betalda vägar går genom en guard" gäller först när alla 
 - `fel` med okänd kostnad behåller reservationen,
 - en ny kostnad efter avslut aldrig accepteras.
 
-**Registrering av en researchleverantör** följer den befintliga vägen i 045:
-1. Kontrakt i `contracts/moduler/`.
-2. Migrationsrader i `zeus_moduler` (modul `research`, `adaptrar` = leverantörens id) och `zeus_modul_operationer` (`research`, `sok`, riskklass A, `sidoeffekt=false`, `kraver='budget'`). Katalogguarden (045:86) tillåter bara ändringar via migration.
-3. Ägaren aktiverar modulen per arbetsyta i `zeus_workspace_moduler` (045:104).
-4. Nyckeln sparas av ägaren i Vault (034).
+**7.2d Webbsökning via växeln (Tobias val 2026-10-22: Anthropic webbsökning).**
 
-Ingen leverantör är registrerad i dag.
+Verifierat i Anthropics dokumentation 2026-10-22: 10 USD per 1 000 sökningar plus tokens. Sökresultaten räknas som input-tokens. En sökning som slutar med fel debiteras inte. `max_uses` begränsar antal sökningar per anrop, och `usage.server_tool_use.web_search_requests` anger det verkliga antalet.
+
+**Var det körs.** Research är ett växelanrop i klassen `research`, och klassen får bara routas till `anthropic`. Det finns ingen reservleverantör, eftersom en annan leverantör tyst skulle tappa sökningen. Saknas Anthropic eller pris stoppas steget med `zeus_spärr: research otillgänglig`. Ingen ny nyckel eller ny leverantör behövs.
+
+**Verktyget.** Växeln släpper bara igenom exakt detta servertool i klassen `research` och nekar det i alla andra klasser:
+- `type` är `web_search_20250305`, alltså grundversionen utan kodkörning, så att kostnaden blir förutsägbar.
+- `max_uses` är 1–`vaxel.websok_max_per_anrop`, standard 3. Värdet krävs.
+- `allowed_domains` eller `blocked_domains` är valfria.
+- `user_location` och andra fält nekas. Sökfrågor får inte innehålla personuppgifter eller hemligheter, och växelns befintliga hemlighetskontroll körs som vanligt.
+
+**Priser i katalogen (146).**
+- `vaxel.websok_sek_per_sokning`: ägaren sätter värdet, och det loggas som andra inställningar. Saknat värde betyder okänt pris, och då görs inget anrop (§7.2).
+- `vaxel.websok_tokens_per_sokning`, standard 20 000: en försiktig uppskattning av sökresultatets input-tokens, som bara används för reservationen.
+
+**Reservation** i samma rad i `zeus_vaxel_log` och under samma guard (114, med globalt lås först):
+
+`estimateCostSek(request) + max_uses × (websok_sek_per_sokning + websok_tokens_per_sokning × sek_per_mtok_in / 1e6)`
+
+**Avräkning:** `actualCostSek(usage) + web_search_requests × websok_sek_per_sokning`. Sökresultatens tokens ingår redan i `usage`.
+- Vid `fel` sätts 0 kr, som för andra växelanrop. Anthropic debiterar inte en misslyckad sökning.
+- Om ett lyckat anrop kostar mer än reservationen, för att resultaten var större än uppskattat, bokförs den verkliga kostnaden, eftersom den har uppstått. Raden markeras `over_reservation=true` (ny kolumn i `zeus_vaxel_log`, 146) och syns i UI. Taket kan då överskridas med högst den skillnaden för ett pågående anrop. Det är samma kända gräns som för efterbokad agentkostnad i §7.2b, och den redovisas, inte döljs.
+
+**Belägg.** Från svaret sparas bara källdata i `zeus_larande_belagg`:
+- källans `url`, titel och `page_age`;
+- `cited_text` (högst 150 tecken per citat) med tillhörande `url`.
+
+Modellens egen sammanfattning är modellutdata och sparas inte som belägg. Det krypterade innehållet (`encrypted_content`) sparas inte. Enligt Anthropics Commercial Terms äger kunden Outputs, och lagring begränsas inte där.
+
+**Region och data.** Anthropic är `us` i `contracts/providers.json`, med `personuppgifter_ok: true`. Research skickar ändå bara sökfrågor utan personuppgifter.
+
+**Aktivering.** Klassen `research`, routningen och priset läggs in via migration 146. Inget betalt anrop görs förrän 146 är i drift efter Tobias ja. Det första betalda provet är ett enda anrop med `max_uses: 1` inom budget.
 
 **7.3 Ej mätt.** Kostnad för GitHub Actions, CI och utvecklingsabonnemang finns inte i liggaren. Benchmarkkörningar begränsas därför genom antal: högst 2 försök per uppdrag och steg. Inga besparingssiffror påstås.
 
@@ -464,12 +491,19 @@ Tre skilda beslut, enligt #141 §3. Ett beslut ger aldrig ett bredare mandat än
 | Effekten utförs och kvittensen förloras. Den gamla skrivaren nekas efter övertagande. | Den nya skrivaren får `forsta=false` på samma effektnyckel och gör **ingen** andra effekt. Försöket blir `osaker`. |
 | Försök 1 är `osaker` och försök 2 begärs | Nekas tills avstämning gjorts |
 | Ett modellanrop i ett lärandeförsök | Bokas bara i växelloggen. Försöket bokar ingen egen modellkostnad. |
-| Researchanrop med faktisk kostnad över reservationen | Nekas av härdad `zeus_modul_anrop_klar` |
+| Webbsökning i annan klass än `research`, `max_uses` saknas eller över taket, okänt verktygsfält eller annan verktygsversion | Växeln nekar före reservation |
+| Klassen `research` när Anthropic saknas eller saknar pris | `zeus_spärr: research otillgänglig`, ingen annan leverantör prövas |
+| `vaxel.websok_sek_per_sokning` saknas | Inget anrop, okänt pris |
+| Reservation för webbsökning | Inkluderar `max_uses` × (sökpris + uppskattade resultattokens) och prövas mot det gemensamma taket |
+| Avräkning efter 2 sökningar | Tokens plus 2 × sökpris; fel ger 0 kr |
+| Verklig kostnad över reservationen | Bokförs med `over_reservation=true` och syns i UI |
+| Belägg från ett svar | Bara URL, titel, `page_age` och `cited_text`; ingen sammanfattning och inget krypterat innehåll |
+| Framtida modulanrop med faktisk kostnad över reservationen | Nekas av härdad `zeus_modul_anrop_klar` |
 | Kandidaten gör ett tidigare grönt test rött men åtgärdar två andra | `avvisad_regression` |
 | Kandidaten tar bort eller hoppar över fallerande tester | `avvisad_ogiltig` |
 | Fler än 20 fallerande tester | `osaker` |
 | Ett köp i `board_ledger` och en modellreservation tävlar om det sista utrymmet | Högst en lyckas, och totalen blir högst 500 kr |
-| Ett köp och en researchreservation tävlar om det sista utrymmet | Högst en lyckas |
+| Ett köp och en webbsökningsreservation tävlar om det sista utrymmet | Högst en lyckas |
 | Ett köp för ett projekt när det gemensamma taket är nått | Nekas. Projektets kostnader räknas med. |
 | Ett direkt agentuppdrag claimas när reserverad `budget_sek` inte ryms i taket | Uppdraget claimas inte |
 | Köp: INSERT `godkänd` 100 kr när 450 kr redan är räknat | Nekas (550 > 500) |
@@ -508,6 +542,7 @@ En skrivare per uppgift. Varje uppgift kvitteras i #143 före start.
 | 3A DB | Claude | `supabase/migrations/146_larande_kontroll.sql`, `tests/db/larande_kontroll.sql`, STATUS.json (en rad), samt självtest i 146. 146 omdefinierar också `enforce_budget_caps`, `board_budget_status` och nattprovets kontroll från 145:232 (§7.2b). 145-filen lämnas orörd. |
 | 3A agent, reservation vid claim | Claude | I 146: claim-funktionen (senaste definition 116:74), `agent_tasks.kostnadsvag` med guard och backfyllning, `zeus_uppdrag_reservation` med en trigger för statusövergångar, och kontrollen av kostnadsväg i växelns guard (§7.2c). I workern: att kostnadsvägen följs (inget fallback från växeln till direkt körning) och spärren för `usage_fields` på `vaxel`-uppdrag. |
 | 3A agent | Claude | `beslut.py` och den avgränsade lärandeanslutningen i `worker_v1_2.py` (bara anrop till portarna i §5) |
+| 3A växel, webbsökning | Claude | `supabase/functions/vaxel/core.ts` och `index.ts` (verktygskontroll, reservation och avräkning enligt §7.2d), `vaxel_test.ts`, växelns schema i `supabase/functions/vaxel/schemas/`. Klassen `research`, routningen och priserna ligger i 146. |
 | 3B moln | Codex | `cloud/learning_loop.py`, `learning_memory.py`, `learning_research.py`, `learning_experiment.py`, `cloud/test_learning*.py` |
 | 5 UI | Claude, efter stabil backend | `sites-admin/src/js/` ny modul för `zeus_larande_lage`, CSS och byggd index |
 
@@ -532,24 +567,17 @@ Läst i källan och körhistoriken, inget aktiverat.
 - Kanalen är ingen Zeus-uppdragsväg. Den saknar budget-, lease- och fencesemantik, containern är tillfällig, och GitHub-anslutningen kan tappas tillfälligt.
 - Inget har installerats eller aktiverats för detta.
 
-## 16. Öppna frågor till Tobias
+## 16. Frågor till Tobias (alla besvarade 2026-10-22)
 
 1. **Inte längre en fråga (rättat efter C2 R2).** Tobias uttryckliga regel är redan 500 kr per månad totalt över alla projekt. Äldre projektbudgetar är delgränser, inte undantag eller extra saldo. Konsekvens att känna till: när taket aktiveras i 146 kan ett projekt stoppas med `budget_spärr: gemensamt månadstak` trots att projektets egen budget räcker. Det redovisas i UI och är inget fel.
-2. **Researchleverantör: verifierat förslag (Tobias 2026-10-22: "ta fram ett förslag som är verifierat").** Uppgifterna nedan är lästa i leverantörernas egna dokument och villkor 2026-10-22. Inget konto har skapats, ingen nyckel finns och inget anrop har gjorts. Två krav i detta kontrakt avgör: belägg sparas med TTL i `zeus_larande_belagg` (§3), och resultaten används i benchmark och experiment (§4).
+2. **Researchleverantör: besvarad 2026-10-22.** Tobias valde Anthropic webbsökning ("Kör på Anthropic webbsökning"). Kontraktet är uppdaterat i §2, §5, §7.2, §7.2a, §7.2d, §13 och §14. Underlaget för valet, läst i leverantörernas egna dokument och villkor 2026-10-22:
 
-   | Leverantör | Pris (verifierat) | Lagring och användning (villkor) | Passar kontraktet |
+   | Leverantör | Pris (verifierat) | Lagring och användning (villkor) | Bedömning |
    |---|---|---|---|
-   | **Anthropic webbsökning** (servertool i Messages API) | 10 USD per 1 000 sökningar plus tokens. Misslyckad sökning debiteras inte. `max_uses` begränsar antal per anrop | Commercial Terms: kunden äger Outputs. Ingen begränsning av lagring. Citat (URL, titel, upp till 150 tecken) följer alltid med | **Ja.** Använder befintlig Anthropic-nyckel i växeln, så inget nytt konto och ingen ny nyckel behövs. Domänfilter finns |
-   | Tavily | 1 000 krediter gratis per månad, sedan 0,008 USD per kredit (1 per enkel sökning, 2 per avancerad) | Villkoren förbjuder inte lagring uttryckligen. Tavily får använda indata och utdata för att träna sina system (§6.5). Prestandaanalys av tjänsten får inte lämnas ut (§3.2) | Möjlig reserv. POST stöds av `bounded_request`. Kräver nytt konto och ny nyckel |
-   | Brave Search API | 5 USD per 1 000 sökningar, 5 USD gratis per månad | Villkoren förbjuder att lagra eller cacha resultat utöver transient lagring, och att använda dem för att utvärdera eller benchmarka AI-modeller (§3(b)) | **Nej.** Krockar med beläggcachen och benchmark |
-   | Google Vertex grounding | Debiteras per sökfråga; pris inte verifierat | Search Suggestions måste visas oförändrade i produktion bredvid varje svar | **Nej** för bakgrundsresearch utan visningsyta |
-   | Exa | 4–7 USD per 1 000 sökningar, 10 USD gratis per månad | Villkoren ej granskade | Ej bedömd |
+   | **Anthropic webbsökning (vald)** | 10 USD per 1 000 sökningar plus tokens; misslyckad sökning debiteras inte | Kunden äger Outputs, och lagring begränsas inte | Befintlig nyckel i växeln |
+   | Tavily | 1 000 krediter gratis per månad, sedan 0,008 USD per kredit | Får träna på indata och utdata (§6.5); prestandaanalys får inte lämnas ut (§3.2) | Reserv, inte vald |
+   | Brave Search API | 5 USD per 1 000 sökningar | Förbjuder cachning och benchmark av AI-modeller (§3(b)) | Olämplig |
+   | Google Vertex grounding | Pris inte verifierat | Search Suggestions måste visas | Olämplig för bakgrundsresearch |
+   | Exa | 4–7 USD per 1 000 sökningar | Villkoren ej granskade | Ej bedömd |
 
-   **Förslag:** Anthropic webbsökning först, med `max_uses` ≤ 5 per anrop och domänfilter när frågan tillåter det.
-   - Kostnaden blir cirka 0,1 kr per sökning vid växelkursen 10 kr per USD, plus tokens. Det ryms gott i det gemensamma taket på 500 kr per månad. Kursen är ett räkneexempel, inte en verifierad kurs.
-   - Region: Anthropic är `us` i `contracts/providers.json`, med `personuppgifter_ok: true`. Research får ändå bara skicka sökfrågor utan personuppgifter.
-   - **Konsekvens för kontraktet om Tobias väljer detta:** research blir ett växelanrop och inte en modul i 045. Då ändras §2 (modulraden), §7.2a och §7.2b så att sökavgiften (`usage.server_tool_use.web_search_requests` × pris) reserveras och avräknas i växeln tillsammans med tokens, under samma gemensamma lås. Registreringen via 045 ovan behövs då inte. Ändringen görs i en rev 6 och granskas av Codex innan frysning.
-   - Ett betalt provanrop görs först efter Tobias ja, inom budget.
-
-   **Tobias val:** godkänn Anthropic webbsökning (rekommenderas), välj Tavily som reserv, eller avstå research i första versionen.
 3. **Ägaren för 143: besvarad 2026-10-22.** Claude och Codex bygger 143 tillsammans, med skrivägare enligt #123 §9.1. Kravbindningen i §9 följer den.
