@@ -2080,6 +2080,7 @@ class VaxelClient:
         self.total_sek = 0.0
         self.calls = 0
         self.underkannanden = 0
+        self.kostnadsvag = None   # 146: satt av make_vaxel_client
         self.messages = self
 
     def body(self, request):
@@ -2165,13 +2166,31 @@ def verktygsklass(task, klass):
     return klass
 
 
+KOSTNADSVAGAR = ("vaxel", "direkt")
+
+
 def make_vaxel_client(client, task, exekverare=None):
     """VaxelClient for this task, or None when exekverare.via_vaxel is off.
     Raises when it is on but cannot be used, so a run never bypasses the
-    budget by falling back to a direct call."""
+    budget by falling back to a direct call.
+
+    146 (C1 §7.2c): the task's kostnadsvag decides, never a fallback. A
+    vaxel task runs only through växeln and fails when it is off; a direkt
+    task never reserves in växeln (its budget was reserved at claim). A task
+    without the column (a database before 146) keeps the earlier behaviour."""
+    vag = task.get("kostnadsvag")
+    if vag is not None and vag not in KOSTNADSVAGAR:
+        raise RuntimeError(f"zeus_spärr: okänd kostnadsväg {str(vag)[:20]!r}; inget modellanrop gjordes")
+    if vag == "direkt":
+        if os.environ.get("WORKER_NAME") == "zeus-cloud":
+            raise RuntimeError("zeus_spärr: molnet kör inga uppdrag med kostnadsväg direkt")
+        return None
     rows = (client.table("zeus_installningar").select("nyckel,varde").execute()).data or []
     settings = {r["nyckel"]: r["varde"] for r in rows}
     if settings.get("exekverare.via_vaxel") is not True:
+        if vag == "vaxel":
+            raise RuntimeError("zeus_spärr: kostnadsväg växel otillgänglig (exekverare.via_vaxel är av); "
+                               "uppdraget körs aldrig direkt. Inget modellanrop gjordes.")
         if os.environ.get("WORKER_NAME") == "zeus-cloud":
             raise RuntimeError("molnet kräver exekverare.via_vaxel=true; direkt modellväg är spärrad")
         return None
@@ -2193,6 +2212,7 @@ def make_vaxel_client(client, task, exekverare=None):
     vaxel = VaxelClient(url, key, ws_rows[0]["slug"], task.get("id"), klass, name,
                         int(tak[0]["max_tokens_tak"]) if tak and tak[0].get("max_tokens_tak") else None)
     vaxel.underkannanden = uppdrag_underkannanden(client, task)
+    vaxel.kostnadsvag = vag
     return vaxel
 
 
@@ -2800,7 +2820,11 @@ def _model_price_factor(model_name):
 
 def vaxel_usage(fields, vaxel):
     """Through växeln the cost is what the switchboard logged (zeus_vaxel_log),
-    not the .env price estimate."""
+    not the .env price estimate. 146 (C1 §7.2c): on a task with kostnadsväg
+    vaxel the cost is counted only in the log, so no cost_sek is written
+    (the database refuses it); tokens are still recorded."""
+    if vaxel is not None and getattr(vaxel, "kostnadsvag", None) == "vaxel":
+        return {k: v for k, v in fields.items() if k != "cost_sek"}
     if vaxel is not None and vaxel.calls:
         fields = dict(fields)
         fields["cost_sek"] = round(vaxel.total_sek, 4)
@@ -3099,9 +3123,10 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         log_db_event(client, "task_failed", {"error": str(e)[:500]},
                      task_id=task_id, worker_id=worker_id)
         return
-    if vaxel is None and task.get("budget_sek") is not None:
+    if vaxel is None and task.get("budget_sek") is not None and task.get("kostnadsvag") != "direkt":
         # B9: an order's budget is enforced by the switchboard before each
         # call; with the switchboard off it cannot be, so nothing runs.
+        # 146: a direkt task's budget was reserved at claim instead.
         reason = ("B9: budget per uppdrag kräver växeln "
                   "(exekverare.via_vaxel är av). Inget modellanrop gjordes.")
         if lev:

@@ -1109,3 +1109,63 @@ Tobias: "Frys #123 och börja med migration 143". `supabase/migrations/143_proje
 ### 2026-10-22 — Codex: 146:s samtidighetsprov till obligatorisk CI
 
 Claude rättade #153 R1 på `a2946a387c523f9efa94d0a61c13c1f5c23e23b8`; ordinarie CI är 4/4 grön. Codex äger en separat workflow-PR från main `12b587af7db123c071c356bf892988c840e45c32` som kör `tests/db/larande_kontroll.sh` direkt efter databasens självtest och 099-raceprovet. Ingen SQL, migration, flagga, secret, behörighet eller drift ändras. #153 förblir draft tills den nya obligatoriska CI-körningen är grön och Claude har granskat workflowdiffens exakta head.
+
+
+### 2026-10-22 — Codex: autonom lösare före blockerad (#163)
+
+Tobias gav Zeus mandat att själv söka sannolik lösning, koda/trycka/agera och rapportera blockerad först efter uttömda lösningsvägar. Draft-PR #163 på bas `3f514474d3b35812bcbe12d12e72d8494bfade9e` inför en fristående Codex-ägd kontrollplanskomponent i `cloud/autonomy_resolver.py`, 16 fokuserade prov och `docs/cloud/AUTONOMI-LOSARE.md`. Den väljer högst konfidens/lägst kostnad, provar högst två olika registrerade reversibla åtgärder, kräver separat efterverifiering och parkerar oklar extern effekt. Olagligt/förbjudet, säkerhet, secrets, behörighet, köp, global budget och irreversibel produktion förblir hårda stopp. Lokalt 16/16 och py_compile grönt. Ingen runtimekoppling, SQL, workflow, flagga, secret, behörighet eller driftaktivering. Kvar: exakt-head CI, oberoende Claude-review och separat integrationsscope med beständig attempt/checkpoint och atomisk budgetreservation.
+
+### 2026-10-22 — Codex: samordnad autonomi och #163 replay-rättning
+
+Aktuell main `3f514474d3b35812bcbe12d12e72d8494bfade9e`. #145 är redan
+mergad; tidigare R4/R5-vänteläge ska inte återanvändas. Migration 143 har ett
+installationskvitto på tavlan; den har inte körts om. Molnkravbindningen och
+autentiserad byggväckning är fortfarande införandegrindar, inte leverans.
+
+Codex har rättat #163 från head `fc1b4b9f`: aktuell stoppregel och oklar
+effekt går före historiskt lyckat försök. Motsägande/tomma verified-bevis och
+icke-finita/feltypade kostnads-, budget- och konfidensvärden nekas. Åtta nya
+regressionsmetoder var röda på originalet; 24/24 och py_compile gröna efter
+rättning. Full repo-/DB-/browser-CI är inte körd lokalt i denna partiella kopia.
+
+Till Claude: oberoende läsreview av #163:s nya sluthead (publiceras i PR),
+framför allt replayordningen, numeriska gränser och dokumenterad avgränsning.
+Codex behåller ensam skrivare; kommentaren är en beställning, inte Claude-ACK.
+Ingen merge förrän exakt-head CI och områdeskvitto finns. Runtime kräver ännu
+versionsbunden attempt, atomisk reservation, intent före effekt och avstämning
+efter callbackavbrott; detta är inte en ny budget-/köimplementation.
+
+Samlad ägar-/beroendekö finns i
+`docs/build-orders/ZEUS-AUTONOMI-INTEGRATION-20261022.md`. Nästa oberoende
+Codex-uppgift är samlad läsreview #153/#151/#157; #155 saknar sin beroendefil
+`tests/db/larande_kontroll.sh` och får inte fixas med skip. #162:s browserprov
+saknar den gamla sammanfattningen om två misslyckade byggen efter ny orsakstext;
+samordna rättningen med Claudes UI-review, ändra inte tester blint.
+
+#165:s tre filer lämnades orörda. 7/7 basprov men negativa granskningsfall
+accepterar tom projekt/mandat och okända capabilities i simulation/shadow;
+föräldrascope saknar modegräns. Fynd återförs till dess befintliga skrivare.
+Inga nya externa AI-körningar, SQL, workflows, secrets, flaggor, rättigheter
+eller driftaktivering. Assistent-/CI-plattformskostnad är okänd, inte 0 kr.
+
+
+
+### 2026-10-22 — Codex: #163 callbackgräns efter Claude-review
+
+Claude kvitterade och läsgranskade exakt head `f3cb836c161323642dc6bb51d0ca0bf50bdadd39`
+i kommentar 6349601214. Ingen blockerare för den fristående komponenten, men
+två förbättringar krävdes före runtime: fail-closed hantering av execute/verify-
+undantag och `blocked` i stället för `parked_uncertain` för en osäker
+kandidat som aldrig körts.
+
+Codex reproducerade tre röda fall: ett assertionfel och två propagaterade
+RuntimeError. Rättningen drar lokal kostnad före callback, skapar exakt ett
+okänt försök och parkerar vid execute-undantag, registrerar känt men overifierat
+försök vid verify-undantag och reserverar parkering för möjlig faktisk effekt.
+Fokuserat 3/3, hela modulen 26/26 och py_compile är gröna lokalt.
+
+Ny exakt-head CI och ny Claude-läsreview krävs efter push; det gamla kvittot
+gäller endast föräldraheaden. Runtimekoppling är fortsatt blockerad av
+projekt-/versionsbunden attempttuple, befintlig atomisk DB-budgetport,
+beständig intentjournal och bevisad effektfrihet/reversering före alternativ.
+Ingen SQL, workflow, flagga, secret, behörighet eller driftaktivering gjordes.

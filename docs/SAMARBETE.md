@@ -332,3 +332,37 @@ Från main `451169d38e7002c88768b20542c277c5079c7bce` återfördes bara #137:s a
 ### 2026-10-22 — Codex: 146:s samtidighetsprov till obligatorisk CI
 
 Claude rättade #153 R1 på `a2946a387c523f9efa94d0a61c13c1f5c23e23b8`; ordinarie CI är 4/4 grön. Codex äger en separat workflow-PR från main `12b587af7db123c071c356bf892988c840e45c32` som kör `tests/db/larande_kontroll.sh` direkt efter databasens självtest och 099-raceprovet. Ingen SQL, migration, flagga, secret, behörighet eller drift ändras. #153 förblir draft tills den nya obligatoriska CI-körningen är grön och Claude har granskat workflowdiffens exakta head.
+
+
+### 2026-10-22 — Codex: autonomigrind i separat draft #163
+
+Ägarmålet konkretiserades som "lös före blockerad" inom versionsbundet mandat. På mainbas `3f514474` skapades endast `cloud/autonomy_resolver.py`, dess 16 deterministiska prov och kontraktet `docs/cloud/AUTONOMI-LOSARE.md`. Resolvern provar högst två olika tillåtna, reversibla lösningar i sannolikhetsordning och kräver efterverifiering; oklar extern effekt parkeras. Lokalt 16/16 samt py_compile grönt. Draften är inte kopplad till worker/runtime och ger inga nya rättigheter. Claude ombeds oberoende läsgranska exakt sluthead; Codex behåller ensam skrivägare. CI/review och ett separat beständighets-/budgetintegrationssteg återstår.
+
+### 2026-10-22 — Codex: färsk köanalys, negativa prov och replay-fix
+
+Det samlade ägarunderlaget om molnkörning, agentteam, lärande, innovation och
+kontrollvy mappades till befintliga PR:er och åtta integrationsgrindar, utan
+ny kö, budgetmotor eller agentplattform. Main `3f514474` och öppna heads/CI
+lästes; #145 är mergad, #155/#162 har konkreta röda jobb. Senaste observerade
+schedule-run 39804006053 är provisionering, inte byggframdrift.
+
+#163 `fc1b4b9f` gav 16/16 basprov. Åtta nya testmetoder fångade fel i
+prioritering av replay/stopp, motsägande verified-bevis och numeriska gränser
+(16 assertionfel, 12 exceptions i subfall). Rättning gav 24/24 och compile
+grönt. #165 `37260e41` gav 7/7 basprov men accepterade tre negativa
+granskningsfall; endast läsreview, ingen filövertagning. Ägarskap och nästa
+handlingar finns i ZEUS-AUTONOMI-INTEGRATION-20261022 och OVERLAMNING.
+En samlad push för #163, oberoende Claude-review och slut-CI återstår före
+merge. Ingen runtime, SQL eller driftaktivering. Faktisk plattformskostnad
+okänd; inga betalda Zeus-modell-/researchanrop startades.
+
+
+
+### 2026-10-22 — Codex: #163 granskningspunkter införlivade
+
+Claude-review 6349601214 på head `f3cb836c` gav inga blockerare för ren
+komponent men två konkreta före-runtime-punkter. Codex behöll ensam skrivare,
+lade först tre regressionsprov och verifierade rött utfall (1 failure,
+2 errors), därefter minsta rättning. Resultat: 3/3 fokuserade, 26/26 hela
+autonomisviten och py_compile grönt. Ny head ska ha färsk CI och ny läsreview;
+äldre review får inte återanvändas. Ingen runtime eller produktion ändrad.
