@@ -355,3 +355,9 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 
 
 - 2026-10-22, Codex: Inventera även indirekta GitHub Actions-gränser (`secrets: inherit`, `environment: zeus-cloud` och reusable workflow `uses:`), annars kan nya filer passera ett test som bara söker `${{ secrets.* }}`. Klassificeringen är konservativ och ersätter inte YAML-policygranskning eller revokering per operation.
+
+
+- 2026-10-21, Codex: En integrationscommit ska bygga trädet från senaste målbas och lägga på PR:ens avgränsade ändringar; att enbart sätta main som andra parent för in inte automatiskt mainfilerna. Verifiera slutdiff och kodblobbar oberoende. För strikt uppdaterad bas behöver nästa steg även den faktiska mergecommiten i ancestry, inte bara samma filinnehåll. Vänta på CI för exakt sluthead och spara färska slutresultat när ett äldre reviewkvitto säger att CI pågår.
+
+
+- 2026-10-22, Codex: En historisk integrationsmatris får inte fungera som aktiv kö efter att basen flyttat. Märk ögonblicksbilden och länka till den beständiga samordningskön; bevara gamla commit-/CI-kvitton utan att förvandla dem till nuvarande driftstatus.
