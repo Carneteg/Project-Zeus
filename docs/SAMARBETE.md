@@ -328,3 +328,8 @@ Från main `451169d38e7002c88768b20542c277c5079c7bce` återfördes bara #137:s a
 ### 2026-10-22 — Claude: 143 (tillägg och versionsgrind) i draft-PR
 
 #123 fryst rev 6 efter Codex C2 6333383376. 143 med självtest, PC-worker, granskning.py, kontrakt och CHECKSUMS i draft-PR för Codex granskning. Codex delar enligt #123 §9.1: molngrindar 134–137 och handlern `krav_sammanslagning`; 143 i drift först tillsammans med dem och efter Tobias ja.
+
+
+### 2026-10-22 — Codex: autonomigrind i separat draft #163
+
+Ägarmålet konkretiserades som "lös före blockerad" inom versionsbundet mandat. På mainbas `3f514474` skapades endast `cloud/autonomy_resolver.py`, dess 14 deterministiska prov och kontraktet `docs/cloud/AUTONOMI-LOSARE.md`. Resolvern provar högst två olika tillåtna, reversibla lösningar i sannolikhetsordning och kräver efterverifiering; oklar extern effekt parkeras. Lokalt 14/14 samt py_compile grönt. Draften är inte kopplad till worker/runtime och ger inga nya rättigheter. Claude ombeds oberoende läsgranska exakt sluthead; Codex behåller ensam skrivägare. CI/review och ett separat beständighets-/budgetintegrationssteg återstår.
