@@ -364,3 +364,34 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 
 
 - 2026-10-22, Claude: När en reserverad lägre migration (143) skrivs efter en högre som redan ligger i drift (145) skiljer sig CI:s nummerordning från driften. Om båda definierar om samma objekt vinner fel version i CI. Märk migrationen med `-- körs efter: NNN` så att testkörningen följer driftordningen, i stället för att ändra den redan körda filen.
+- 2026-10-22, Codex: Ett databas-självtest eller författarens lokala körning bevisar inte en låsegenskap mellan samtidiga sessioner. Koppla det separata raceprovet till obligatorisk exakt-head-CI innan migrationen får mergas eller installeras.
+
+
+- 2026-10-22, Codex: Autonomi ska mätas som verifierad problemlösning före blockerad, inte som frånvaro av gränser. Rangordna endast registrerade lösningar, prova högst två olika reversibla alternativ, skilj uttömda försök från saknad katalog/förutsättning, kräv en separat efterregel och parkera oklar extern effekt utan blind retry. Lag/förbud, säkerhet, secrets, behörighet, köp, global budget och irreversibel produktion är kontrollplansstopp som en modell aldrig får omtolka.
+
+- 2026-10-22, Codex: Testa kombinationen tidigare lyckat försök + aktuell
+  revokering/stopp, inte bara vardera separat. I #163 passerade 16 basprov
+  medan replay gav resolved före stoppgrinden. Aktuella stopp och okända
+  effekter ska dominera historiska kvitton. Verified kräver sammanhängande
+  lyckat/känd-effekt/bevis, och kontroller av Decimal.is_finite ska ske före
+  jämförelse och callback. Infinity är inte en obegränsad godkänd budget.
+  Åtta nya metoder fångade originalet; 24/24 efter rättning. Det ersätter
+  inte serverbunden attemptidentitet, atomisk reservation eller intentjournal.
+- 2026-10-22, Codex: Skilj beroendefel i CI från produktfel och gissningar.
+  #155 föll på saknad larande_kontroll.sh efter gröna DB-prov; #162 föll på
+  bortfallen lägessammanfattning i browserprovet efter ny orsaksvisning.
+  Ange exakt jobb/head/assertion och nästa åtgärd; ta inte bort provet eller
+  markera grönt från Vercel. En svartlista med fem externa capabilitynamn
+  bevisar inte simulation/shadow-isolering för okända namn (#165).
+
+
+
+- 2026-10-22, Codex: Callback-undantag är en egen återstartsgräns. Ett
+  undantag från en exekverare kan ha inträffat efter extern effekt och måste
+  därför skapa exakt ett försök med okänd effekt och parkering; rå feltext ska
+  inte bli beständigt bevis. Ett verifieringsundantag efter ett känt
+  exekveringsresultat är känt men overifierat, inte en ny osynlig körning.
+  Kandidatmetadata med osäker effekt är däremot ingen utförd effekt och ska
+  blockeras med avvisningsorsak, inte skickas till avstämning. Tre fokuserade
+  röda prov fångade samtliga skillnader; 26/26 efter rättning. Beständig
+  intentjournal och atomisk DB-reservation krävs fortfarande före runtime.
