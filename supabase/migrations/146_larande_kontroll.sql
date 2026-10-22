@@ -1575,6 +1575,10 @@ begin
          fel = left(coalesce(l.fel || '; ', '') || 'avstämd av ägaren ' || now()::date, 500)
    where id = p_anrop_id;
   perform set_config('zeus.vaxel_avstam_fn', '', true);
+  -- Samma regel som vid avräkningen (§7.2d): kostnad över värsta fallet spärrar research.
+  if coalesce(p_kostnad_sek, 0) > l.kostnad_sek then
+    perform zeus_vaxel_research_sparra();
+  end if;
   insert into agent_events (task_id, event_type, data)
   values (l.task_id, 'vaxel_avstamd', jsonb_build_object('anrop_id', p_anrop_id, 'kostnad_sek', coalesce(p_kostnad_sek, 0),
                                                          'reservation_sek', l.kostnad_sek));
@@ -2390,9 +2394,31 @@ begin
     perform set_config('request.jwt.claims', agent_claims, true);
     perform zeus_larande_forsok_borja(tid2, 'research', k2, 1::smallint, 0, null, h1, w2, 1, 1, 0);
     perform set_config('request.jwt.claims', '', true);
+    -- C2 R1: ägarens avstämning av ett osäkert anrop över värsta fallet spärrar också research.
     insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, steg, status, kostnad_sek, exekverare,
                                 idempotency_key, max_tokens, max_uses)
     values (ws, tid2, 'research', 'anthropic', 'claude-haiku-5-5', 1, 'reserverad', 0, 'selftest', 'larande:' || k2 || ':research:1', 1000, 1)
+    returning id into lid2;
+    update zeus_vaxel_log set status = 'osaker' where id = lid2;
+    perform zeus_vaxel_avstam(lid2, 4);
+    if msg is null and ((select (status, kostnad_sek, avvikelse) from zeus_vaxel_log where id = lid2)
+                          is distinct from ('klar'::text, 4.0000::numeric(12,4), 'over_worst'::text)
+                        or not (zeus_installning('vaxel.research_sparrad') #>> '{}')::boolean) then
+      msg := 'avstämning över worst bokförde inte over_worst eller spärrade inte research';
+    end if;
+    begin
+      insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, steg, status, kostnad_sek, exekverare,
+                                  idempotency_key, max_tokens, max_uses)
+      values (ws, tid2, 'research', 'anthropic', 'claude-haiku-5-5', 1, 'reserverad', 0, 'selftest', 'larande:' || k2 || ':research:2', 1000, 1);
+      if msg is null then msg := 'research gick efter avstämning över worst'; end if;
+    exception when others then
+      if msg is null and sqlerrm not like '%spärrad%' then msg := 'fel nej efter avstämd over_worst: ' || sqlerrm; end if;
+    end;
+    -- Ägaren häver spärren; avräkningen (klar) över worst spärrar på nytt.
+    update zeus_installningar set varde = 'false' where nyckel = 'vaxel.research_sparrad';
+    insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, steg, status, kostnad_sek, exekverare,
+                                idempotency_key, max_tokens, max_uses)
+    values (ws, tid2, 'research', 'anthropic', 'claude-haiku-5-5', 1, 'reserverad', 0, 'selftest', 'larande:' || k2 || ':research:2', 1000, 1)
     returning id into lid2;
     begin
       update zeus_vaxel_log set status = 'klar', kostnad_sek = 0.01 where id = lid2;
@@ -2409,7 +2435,7 @@ begin
     begin
       insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, steg, status, kostnad_sek, exekverare,
                                   idempotency_key, max_tokens, max_uses)
-      values (ws, tid2, 'research', 'anthropic', 'claude-haiku-5-5', 1, 'reserverad', 0, 'selftest', 'larande:' || k2 || ':research:2', 1000, 1);
+      values (ws, tid2, 'research', 'anthropic', 'claude-haiku-5-5', 1, 'reserverad', 0, 'selftest', 'larande:' || k2 || ':research:3', 1000, 1);
       if msg is null then msg := 'research gick trots spärren'; end if;
     exception when others then null;
     end;
