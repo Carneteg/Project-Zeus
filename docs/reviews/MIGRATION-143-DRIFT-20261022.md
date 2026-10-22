@@ -34,6 +34,18 @@ Det sammanslagna funktionsfingeravtrycket skiljer sig mellan drift (PostgreSQL 1
 - `authenticated_security_definer_function_executable`: 72 → 78. De sex nya är ägarens RPC:er enligt kontraktet: `zeus_projekt_lagg_till`, `zeus_projekt_sammanslagning_begar/godkann/avvisa` (alla kräver `is_admin()`), och läsfunktionerna `zeus_projekt_tillagg_vantar/_vantar_pa` som ägarens vyer använder (`_vantar_pa` returnerar null för andra än ägaren och exekveraren).
 - Inga andra nya fynd.
 
+### Öppen risk: molnvägen är inte bunden till 143 (Codex P0-audit, #143 kommentar 6338657648)
+
+Codex publicerade 10:34 UTC att 143 inte får installeras ensam: 134–137 (`zeus_moln_bygge_parkera/_hinder/_kontrollera/_avsluta`) och `cloud/molnbygge.py`/`cloud/rpc_http.py` känner inte till `zeus_projekt_kravbindning`. Claude läste inte den kommentaren före installationen 10:56 UTC. Ordningsfelet är Claudes.
+
+Läge i drift vid kontroll 11:31 UTC:
+- `zeus_moln_bygglagen` har 0 rader; inget molnbygge har någonsin körts.
+- Båda byggworkflowerna startar bara med `workflow_dispatch` (Codex källaudit 2026-10-21); inget schema startar ett molnbygge.
+- Ett väntande projektuppdrag (`bygg`, skapat 2026-10-21 07:15 UTC, ej claimat) har fått kravversion 1 av 143. PC-workern hanterar 143:s grindar; molnvägen gör det inte.
+- Nödstoppet är av.
+
+Konsekvens tills Codex bindningsmigration (efter 143) är i drift: **inget molnbygge får startas manuellt för projektuppdrag**. Molnvägen skulle annars kunna publicera utan den frysta kravtupeln. Inget i drift har ändrats för att stänga detta; det är ägarens beslut (paus av projektet eller nödstopp) eller Codex leverans.
+
 ### Inte gjort
 
 Ingen budget, inget mandat, ingen flagga och ingen produktstart har ändrats. Moln- och publiceringsgrindarna (134–137) och handlern för `krav_sammanslagning` kopplas av Codex (kontraktet 9.1). Inget färdigt bygge följer av detta kvitto.
