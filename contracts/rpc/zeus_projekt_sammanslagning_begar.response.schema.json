@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_projekt_sammanslagning_begar.response.v1.json",
+  "title": "RPC zeus_projekt_sammanslagning_begar(): svar",
+  "description": "Förslaget och uppdraget som tar fram det.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "forslag_id",
+    "status",
+    "ny"
+  ],
+  "properties": {
+    "forslag_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "begard",
+        "foreslagen",
+        "godkand",
+        "avvisad",
+        "inaktuell",
+        "hinder"
+      ]
+    },
+    "task_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ny": {
+      "type": "boolean"
+    }
+  }
+}

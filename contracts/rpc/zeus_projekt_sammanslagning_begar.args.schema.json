@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_projekt_sammanslagning_begar.args.v1.json",
+  "title": "RPC zeus_projekt_sammanslagning_begar(): ägaren ber Zeus föreslå en sammanslagning vid 30 krav (143, 5.4)",
+  "description": "Bara ägaren och bara när projektet har 30 beställda krav. Samma kontroller som zeus_projekt_lagg_till. Ett uppdrag hamnar i den vanliga kön; ingen direktstart. Samma request_id ger samma svar.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_projekt",
+    "p_text",
+    "p_request_id",
+    "p_bas_version"
+  ],
+  "properties": {
+    "p_projekt": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_text": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 1000
+    },
+    "p_request_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_bas_version": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

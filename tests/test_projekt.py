@@ -236,12 +236,47 @@ class Ops(unittest.TestCase):
             def rpc(self, name, args):
                 calls.append((name, args))
                 return types.SimpleNamespace(execute=lambda: Res({"slug": "frisor"} if name == "zeus_projekt_lage" else {"kvar_sek": 40}))
-        ops = worker.make_projekt_ops(DB(), "t1")
+        klar = {}
+        ops = worker.make_projekt_ops(DB(), "t1", klar=klar)
         self.assertEqual(ops["projekt_lage"]({})["projekt"]["slug"], "frisor")
-        self.assertTrue(ops["projekt_klar"]({"sammanfattning": "En färdig bokningssida."})["success"])
+        self.assertFalse(ops["projekt_klar"]({"sammanfattning": "kort"})["success"])
+        self.assertTrue(ops["projekt_klar"]({"sammanfattning": "En färdig bokningssida med pris."})["success"])
         self.assertEqual(ops["projekt_annons"]({"plattform": "google", "belopp_sek": 60, "beskrivning": "x" * 12})["kvar_sek"], 40)
-        self.assertEqual([c[0] for c in calls], ["zeus_projekt_lage", "zeus_projekt_klar", "zeus_projekt_annons_boka"])
+        # 143: klart verkställs först efter leveransen, med den frysta tupeln; verktyget noterar bara.
+        self.assertEqual([c[0] for c in calls], ["zeus_projekt_lage", "zeus_projekt_annons_boka"])
+        self.assertEqual(klar, {"sammanfattning": "En färdig bokningssida med pris."})
         self.assertTrue(all(c[1]["p_task"] == "t1" for c in calls))
+
+    def test_lage_is_a_checkpoint_for_new_requirements(self):
+        # 143 (7.2): med en exekverare läser projekt_lage versionen och kör kravkontrollen först.
+        calls = []
+
+        class DB(FakeDB):
+            def rpc(self, name, args):
+                calls.append((name, args))
+                return types.SimpleNamespace(execute=lambda: Res(
+                    {"slug": "frisor", "uppdragets_kravversion": 3} if name == "zeus_projekt_lage"
+                    else {"ombunden": True, "kravversion": 4}))
+        ops = worker.make_projekt_ops(DB(), "t1", worker_id="w1")
+        ops["projekt_lage"]({})
+        self.assertEqual([c[0] for c in calls], ["zeus_projekt_lage", "zeus_projekt_kravkontroll", "zeus_projekt_lage"])
+        self.assertEqual(calls[1][1], {"p_task": "t1", "p_worker": "w1", "p_kravversion": 3})
+
+    def test_klar_after_delivery_needs_the_frozen_tuple(self):
+        calls = []
+
+        class DB(FakeDB):
+            def rpc(self, name, args):
+                calls.append((name, args))
+                return types.SimpleNamespace(execute=lambda: Res({"status": "klar"}))
+        rad = worker.projekt_klar_efter_leverans(DB(), "t1", "w1", "En färdig bokningssida med pris.", None)
+        self.assertIn("inte klart", rad)
+        self.assertEqual(calls, [])
+        rad = worker.projekt_klar_efter_leverans(DB(), "t1", "w1", "En färdig bokningssida med pris.", 7)
+        self.assertIn("markerat klart", rad)
+        self.assertEqual(calls, [("zeus_projekt_klar", {"p_task": "t1", "p_worker": "w1",
+                                                        "p_sammanfattning": "En färdig bokningssida med pris.",
+                                                        "p_kravbindning": 7})])
 
     def test_delivery_step_tools_list_and_link_with_the_task(self):
         # 130: the agent lists the project's steps and links this task to one.

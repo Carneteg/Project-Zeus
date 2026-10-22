@@ -45,7 +45,10 @@ Svara med ett enda JSON-objekt och inget annat:
  "kriterier": [{"kriterium": "...", "uppfyllt": true | false, "belagg": "..."}],
  "blockerande": ["..."],
  "forslag": ["..."],
- "sammanfattning": "ett stycke: utlåtandet och vad som avgjorde det"}"""
+ "verifierade_tillagg": [17],
+ "sammanfattning": "ett stycke: utlåtandet och vad som avgjorde det"}
+
+verifierade_tillagg: om underlaget listar ägarens tillägg (143) anger du id för de tillägg som diffen faktiskt uppfyller. Ett tillägg du inte kan se i diffen tar du inte med. Utan tillägg i underlaget: en tom lista."""
 
 
 def _lasta_lista(lasta):
@@ -82,16 +85,44 @@ def underlag(mal, tester, filer, diff, avkortad, typ="bygge", lasta=None):
             "=== SLUT PÅ DATA ===")
 
 
+def _tillagg_lista(lasta):
+    """143: ägarens tillägg i uppdragets kravversion, som (id, text)."""
+    t = (lasta or {}).get("tillagg")
+    ut = []
+    for x in t if isinstance(t, list) else []:
+        if isinstance(x, dict) and isinstance(x.get("tillagg_id"), int) and not isinstance(x.get("tillagg_id"), bool):
+            ut.append((x["tillagg_id"], str(x.get("text") or "").strip()[:1000]))
+    return ut[:30]
+
+
+def _tillagg_text(lasta):
+    t = _tillagg_lista(lasta)
+    if not t:
+        return ""
+    return ("Ägarens tillägg i den här kravversionen (ange id för dem som diffen uppfyller i verifierade_tillagg):\n"
+            + "\n".join(f"- id {i}: {text}" for i, text in t) + "\n\n")
+
+
+def bind_tillagg(utl, lasta):
+    """143: bara tillägg som finns i uppdragets kravversion kan bli verifierade, och
+    bara i ett godkänt utlåtande. Databasen prövar samma sak igen."""
+    giltiga = {i for i, _ in _tillagg_lista(lasta)}
+    ut = dict(utl)
+    ut["verifierade_tillagg"] = (sorted({i for i in utl.get("verifierade_tillagg", []) if i in giltiga})
+                                 if utl["utlatande"] == "godkann" else [])
+    return ut
+
+
 def _lasta_text(lasta):
     kriterier = _lasta_lista(lasta)
     if not kriterier:
-        return ""
+        return _tillagg_text(lasta)
     ref = str((lasta or {}).get("designreferens") or "").strip()
     return ("Acceptanskriterier som ägaren låste före bygget (ta med vart och ett ordagrant):\n"
             + "\n".join(f"{n}. {k[:300]}" for n, k in enumerate(kriterier, 1)) + "\n"
             + (f"Designreferens: {ref[:2000]} (bilden visas inte för dig; bedöm bara det som syns i diffen)\n"
                if ref else "")
-            + "\n")
+            + "\n" + _tillagg_text(lasta))
 
 
 def _mutation_text(mut):
@@ -197,8 +228,11 @@ def tolka(text):
     sammanfattning = str(d.get("sammanfattning", "")).strip()[:2000]
     if not sammanfattning:
         raise ValueError("sammanfattning saknas")
+    ver = d.get("verifierade_tillagg") or []
+    if not isinstance(ver, list) or any(isinstance(x, bool) or not isinstance(x, int) for x in ver):
+        raise ValueError("verifierade_tillagg ska vara en lista med id")
     return {"utlatande": utl, "kriterier": kriterier, "blockerande": blockerande,
-            "forslag": forslag, "sammanfattning": sammanfattning}
+            "forslag": forslag, "sammanfattning": sammanfattning, "verifierade_tillagg": ver[:30]}
 
 
 def granska(modell, mal, tester, filer, diff, avkortad, typ="bygge", lasta=None):
@@ -212,7 +246,7 @@ def granska(modell, mal, tester, filer, diff, avkortad, typ="bygge", lasta=None)
         text = "".join(getattr(b, "text", "") or "" for b in (svar.content or [])
                        if getattr(b, "type", "") == "text")
         try:
-            return bind_mutationer(bind_lasta(tolka(text), lasta), tester)
+            return bind_tillagg(bind_mutationer(bind_lasta(tolka(text), lasta), tester), lasta)
         except ValueError as e:
             fel = e
             meddelanden = meddelanden + [{"role": "assistant", "content": text or "(tomt)"},

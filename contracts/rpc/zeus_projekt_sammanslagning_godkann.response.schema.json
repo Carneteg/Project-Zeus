@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_projekt_sammanslagning_godkann.response.v1.json",
+  "title": "RPC zeus_projekt_sammanslagning_godkann(): svar",
+  "description": "Godkänt med nya versioner, eller inaktuellt med senaste version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status"
+  ],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "godkand",
+        "inaktuell"
+      ]
+    },
+    "forslag_id": {
+      "type": "integer"
+    },
+    "ny_version": {
+      "type": "integer",
+      "minimum": 2
+    },
+    "tillagg_id": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "tillagg_version": {
+      "type": "integer",
+      "minimum": 3
+    },
+    "konflikt": {
+      "type": "string"
+    },
+    "senaste_version": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "ny": {
+      "type": "boolean"
+    }
+  }
+}

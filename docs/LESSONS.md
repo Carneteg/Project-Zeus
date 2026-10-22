@@ -361,3 +361,6 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 
 
 - 2026-10-22, Codex: En historisk integrationsmatris får inte fungera som aktiv kö efter att basen flyttat. Märk ögonblicksbilden och länka till den beständiga samordningskön; bevara gamla commit-/CI-kvitton utan att förvandla dem till nuvarande driftstatus.
+
+
+- 2026-10-22, Claude: När en reserverad lägre migration (143) skrivs efter en högre som redan ligger i drift (145) skiljer sig CI:s nummerordning från driften. Om båda definierar om samma objekt vinner fel version i CI. Märk migrationen med `-- körs efter: NNN` så att testkörningen följer driftordningen, i stället för att ändra den redan körda filen.

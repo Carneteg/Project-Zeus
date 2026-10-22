@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://zeus.contracts/views/zeus_projekt_forlopp.row.v2.json",
+  "$id": "https://zeus.contracts/views/zeus_projekt_forlopp.row.v3.json",
   "title": "Vy zeus_projekt_forlopp: förlopp, estimat och vad ägaren behöver göra per projekt (133)",
-  "description": "Bara ägaren. Byggen, kostnad per bygge, systemkartans komponenter (utom de ägaren lagt utanför scope), uppskattat antal uppdrag kvar, trolig totalkostnad och kraver_atgard när budgeten inte räcker eller kostnadstaket stoppade ett bygge. Estimatet är en uppskattning.",
+  "description": "Bara ägaren. Byggen, kostnad per bygge, systemkartans komponenter (utom de ägaren lagt utanför scope), uppskattat antal uppdrag kvar, trolig totalkostnad och kraver_atgard när budgeten inte räcker eller kostnadstaket stoppade ett bygge. Estimatet är en uppskattning. 143: kravversion (senaste), levererad_kravversion, tillagg_vantar och vantar_pa visas skilt från den levererade produkten.",
   "type": "object",
   "required": [
     "project_id",
@@ -127,6 +127,37 @@
       "type": [
         "string",
         "null"
+      ]
+    },
+    "kravversion": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "levererad_kravversion": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "tillagg_vantar": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "vantar_pa": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "aktivt_uppdrag",
+        "nodstopp",
+        "mandat",
+        "kvot",
+        "budget",
+        "schema",
+        null
       ]
     }
   }

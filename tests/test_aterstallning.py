@@ -148,7 +148,9 @@ class Aterstallning(ater.Projekt):
         antal = git(self.origin, "rev-list", "--count", "main")
         self.omstart()
         row = self.kor(self.task)
-        self.assertEqual(row["status"], "completed", row.get("error"))
+        # 143 (C2 #148 R5): återställningen slutkvitteras, men uppdraget är inte levererat: failed, aldrig completed.
+        self.assertEqual(row["status"], "failed")
+        self.assertIn("Återställningen är gjord", row["error"])
         self.assertEqual((self.main(), git(self.origin, "rev-list", "--count", "main")), (main, antal))
         self.assertEqual(self.db.klar[-1]["p_commit"], main)
         self.assertEqual(self.db.aterstallningar[TASK]["status"], "klar")
@@ -200,6 +202,33 @@ class Driftrapport(unittest.TestCase):
         worker.drift_rapport(DB(), "w1", onskad="a" * 40, faktisk="b" * 40)
         self.assertEqual(anrop[0][0], "zeus_drift_rapportera")
         self.assertEqual(set(anrop[0][1]), {"p_worker_id", "p_onskad", "p_faktisk", "p_migrationer", "p_fel"})
+
+
+class Incidentbelagg(unittest.TestCase):
+    def test_only_free_text_is_masked(self):
+        # En commit med bara siffror i början ser ut som ett personnummer; sökvägen får inte bli ***.
+        sedd = {}
+
+        class DB:
+            def rpc(self, name, args):
+                sedd.update(args)
+                raise RuntimeError("zeus_spärr: stopp efter incidenten")
+
+        class Lev:
+            slug = "frisor"
+
+            def aterstall_till(self, mal):
+                raise AssertionError("ingen återställning ska göras")
+        sha = "285190210294" + "a" * 28
+        efter = {"url": "https://frisor.example.se/?token=ghp_HEMLIGT0123456789abcdefghij",
+                 "fel": ["fatal: https://ghp_HEMLIGT0123456789abcdefghij@github.com/x"], "forsok": 3}
+        try:
+            worker.aterstall_steg(DB(), TASK, Lev(), sha, efter)
+        except Exception:
+            pass
+        inc = sedd["p_incident"]
+        self.assertEqual((inc["felande_commit"], inc["skarmbilder"]), (sha, f"zeus-granskningar/frisor/{sha[:12]}"))
+        self.assertNotIn("HEMLIGT", json.dumps(inc))
 
 
 if __name__ == "__main__":

@@ -1253,6 +1253,36 @@ def mutationstest_bygge(client, task_id, lev, sha, tester, steg=None):
     return tester
 
 
+class LeveransOsaker(Exception):
+    """143 (C2 #148 R4): ett kvitto efter den första externa effekten fick inget säkert svar.
+    Uppdraget parkeras beständigt och stäms av vid nästa körning; det blir aldrig completed."""
+
+
+def _slutkvitto(client, namn, args):
+    """143 (C2 #148 R4): ett kvitto efter en extern effekt. En spärr i databasen är ett slutligt
+    nej (uppdraget misslyckas); timeout, 5xx eller ett tappat svar är osäkert och parkerar."""
+    try:
+        return client.rpc(namn, args).execute().data
+    except Exception as e:
+        if "zeus_spärr" in str(e):
+            raise RuntimeError(f"{namn} nekades: {str(e)[:300]}") from None
+        raise LeveransOsaker(f"{namn} gav inget säkert svar: {str(e)[:300]}") from None
+
+
+def kravkontroll(client, task_id, worker_id):
+    """143 (7.2): en säker kontrollpunkt. Före frysningen binds uppdraget om till den
+    senaste kravversionen; efter frysningen står den frysta kvar. Ett misslyckat anrop
+    stoppar steget (C2 #148 R3): felet går vidare till anroparen."""
+    if not worker_id:
+        raise RuntimeError("kravkontrollen kräver exekverarens id")
+    lage = client.rpc("zeus_projekt_lage", {"p_task": task_id}).execute().data
+    if not isinstance(lage, dict):
+        lage = {}
+    return client.rpc("zeus_projekt_kravkontroll", {
+        "p_task": task_id, "p_worker": worker_id,
+        "p_kravversion": lage.get("uppdragets_kravversion")}).execute().data
+
+
 def make_granskare(client, task, vaxel, typ):
     """085: the reviewer is one call through växeln with the class granska,
     charged to the same task, with no tools at all. The database reads the
@@ -1281,17 +1311,24 @@ def make_granskare(client, task, vaxel, typ):
             except Exception as e:
                 raise RuntimeError(f"projektläget (acceptanskriterierna) kunde inte läsas: {e}") from None
             if isinstance(lage, dict):
-                lasta = {"acceptanskriterier": lage.get("acceptanskriterier"), "designreferens": lage.get("designreferens")}
+                # 143: kraven och tilläggen för uppdragets version; granskningen binds till just den.
+                lasta = {"acceptanskriterier": lage.get("acceptanskriterier"), "designreferens": lage.get("designreferens"),
+                         "tillagg": (lage.get("produktkrav") or {}).get("tillagg") or [],
+                         "kravversion": lage.get("uppdragets_kravversion"), "kravhash": lage.get("kravhash")}
         try:
             utl = granskning.granska(modell, task.get("goal"), tester, filer, diff, avkortad, typ, lasta)
         finally:
             # Same trace sequence and the cost on the task's own line.
             vaxel.calls = modell.calls
             vaxel.total_sek = round(vaxel.total_sek + modell.total_sek, 4)
-        return (client.rpc("zeus_granskning_spara", {
-            "p_task": task["id"], "p_commit": sha, "p_utlatande": utl["utlatande"],
-            "p_kriterier": utl["kriterier"], "p_blockerande": utl["blockerande"],
-            "p_forslag": utl["forslag"], "p_sammanfattning": utl["sammanfattning"]}).execute()).data or {}
+        args = {"p_task": task["id"], "p_commit": sha, "p_utlatande": utl["utlatande"],
+                "p_kriterier": utl["kriterier"], "p_blockerande": utl["blockerande"],
+                "p_forslag": utl["forslag"], "p_sammanfattning": utl["sammanfattning"]}
+        if typ == "projekt":
+            # 143 (R5): versionen granskaren faktiskt läste; databasen nekar om uppdraget bundits om.
+            args.update({"p_kravversion": (lasta or {}).get("kravversion"), "p_kravhash": (lasta or {}).get("kravhash"),
+                         "p_verifierade_tillagg": utl.get("verifierade_tillagg") or []})
+        return (client.rpc("zeus_granskning_spara", args).execute()).data or {}
     return granskare
 
 
@@ -1315,13 +1352,14 @@ def publicera_projekt(task_id):
         return {"fel": f"publicera gick inte att nå: {e}"}
 
 
-def leverera_projekt(client, task_id, lev, granskare=None, steg=None):
+def leverera_projekt(client, task_id, lev, granskare=None, steg=None, worker_id=None, leverans=None):
     """Leveransen, och för ett komponentuppdrag (097) kandidatens utfall:
-    integrerad med commit när allt gick igenom, annars blockerad med orsak."""
+    integrerad med commit när allt gick igenom, annars blockerad med orsak.
+    143: leverans (dict) får den frysta tupelns id, för projekt_klar efteråt."""
     if not getattr(lev, "komponent", False):
-        return _leverera_projekt(client, task_id, lev, granskare, steg)
+        return _leverera_projekt(client, task_id, lev, granskare, steg, worker_id, leverans)
     try:
-        rad = _leverera_projekt(client, task_id, lev, granskare, steg)
+        rad = _leverera_projekt(client, task_id, lev, granskare, steg, worker_id, leverans)
     except Exception as e:
         _komponent_utfall(client, task_id, False, f"leveransen avbröts: {str(e)[:300]}", None)
         raise
@@ -1338,9 +1376,11 @@ def _komponent_utfall(client, task_id, ok, rad, commit):
         print(f"[warn] komponentens utfall kunde inte sparas: {e}")
 
 
-def _leverera_projekt(client, task_id, lev, granskare=None, steg=None):
+def _leverera_projekt(client, task_id, lev, granskare=None, steg=None, worker_id=None, leverans=None):
     """Steg 2: kontroll, röktest, commit av projektets mapp, oberoende granskning (085),
-    Vercel och push till main (publicering inom mandatet), sedan kvitto."""
+    Vercel och push till main (publicering inom mandatet), sedan kvitto. 143: kraven
+    kontrolleras före granskningen och leveransen fryses mot granskningens version före första
+    externa effekten; levererad och verifierad först efter en positiv efterkontroll (C2 #148 R1-R3)."""
     kontroll = lev.kontroll()
     if not kontroll["ok"]:
         registrera_utfall(client, task_id, "rokprov", "misslyckad", "rokprov", "; ".join(kontroll["fel"][:3]))
@@ -1371,6 +1411,15 @@ def _leverera_projekt(client, task_id, lev, granskare=None, steg=None):
         registrera_utfall(client, task_id, "visuell", "misslyckad", "visuell", "; ".join((vis.get("fel") or [])[:3]),
                           {"commit": _sha}, nyckel=f"{task_id}:visuell:{_sha}")
         return "Projekt: publicerades inte. Visuella granskningen: " + "; ".join((vis.get("fel") or ["okänt fel"])[:10])
+    # 143 (C2 #148 R3): kontrollpunkten för nya krav före granskningen. Misslyckas den sker ingen
+    # granskning, ingen publicering och ingen push.
+    try:
+        kravkontroll(client, task_id, worker_id)
+    except Exception as e:
+        registrera_utfall(client, task_id, "publicering", "blockerad", "annat", str(e)[:200], {"commit": _sha},
+                          nyckel=f"{task_id}:kravkontroll:{_sha}")
+        return f"Projekt: publicerades inte. Kravkontrollen kunde inte göras ({str(e)[:200]})."
+    gr = {}
     if granskare:
         try:
             gr = granskare(lev, _sha, files, {"visuell": {k: vis.get(k) for k in ("ok", "vyer", "varningar", "tillstand")}},
@@ -1392,6 +1441,20 @@ def _leverera_projekt(client, task_id, lev, granskare=None, steg=None):
             return rad
     if steg:
         steg.kontrollera_avbrott()
+    # 143 (4.4, fas A; C2 #148 R2): leveransen fryses mot den godkända granskningens version före
+    # den första externa effekten (publicera, sedan push). Ingen tupel: ingen publicering och ingen push.
+    # Samma anrop efter en omstart ger samma tupel.
+    try:
+        fr = (client.rpc("zeus_projekt_frys_kravbindning", {
+            "p_task": task_id, "p_worker": worker_id, "p_commit": _sha,
+            "p_granskning": (gr or {}).get("granskning_id")}).execute()).data or {}
+    except Exception as e:
+        registrera_utfall(client, task_id, "publicering", "blockerad", "mandat", str(e)[:200], {"commit": _sha},
+                          nyckel=f"{task_id}:frysning:{_sha}")
+        return f"Projekt: publicerades inte. Leveransen kunde inte frysas mot kravversionen ({str(e)[:200]})."
+    kb = fr.get("kravbindning_id") if isinstance(fr, dict) else None
+    if not kb:
+        return "Projekt: publicerades inte. Frysningen gav ingen leveranstupel."
     # Anropas även vid en omstart: databasen prövar mandatet och granskningen
     # igen, och ett Vercel-projekt som redan finns skapas inte på nytt.
     pub = publicera_projekt(task_id)
@@ -1410,15 +1473,32 @@ def _leverera_projekt(client, task_id, lev, granskare=None, steg=None):
             client.rpc("zeus_sidoeffekt_slapp", {"p_nyckel": key}).execute()
             # Raw git output can carry credentials; never pass it on.
             raise RuntimeError(f"Projekt {lev.slug}: kunde inte pushas till zeus-produkter") from None
-        client.rpc("zeus_sidoeffekt_klar", {"p_nyckel": key, "p_resultat": {"sha": sha}}).execute()
+        # 143 (R4): pushen rebasar på main; den pushade commiten ska ha exakt den granskade commitens
+        # projektmappar. Svaret sparas i sidoeffektens kvitto, så att en omstart kan stämma av det.
+        samma = sha == _sha or bool(getattr(lev, "samma_innehall", lambda a, b: False)(_sha, sha))
+        client.rpc("zeus_sidoeffekt_klar", {"p_nyckel": key,
+                                            "p_resultat": {"sha": sha, "granskad": _sha, "samma": samma}}).execute()
     else:
-        sha = (state.get("resultat") or {}).get("sha") or _sha
-    client.rpc("zeus_projekt_kvitto", {"p_task": task_id, "p_commit": sha, "p_filer": files[:500]}).execute()
+        res = state.get("resultat") or {}
+        sha = res.get("sha") or _sha
+        samma = sha == _sha or res.get("samma") is True
+    if not samma:
+        raise RuntimeError(f"Projekt {lev.slug}: den pushade versionen ({sha[:12]}) skiljer sig från den granskade "
+                           f"({_sha[:12]}) i projektets mappar. Ingen leverans kvitteras; ägaren stämmer av.")
+    _slutkvitto(client, "zeus_projekt_kvitto", {"p_task": task_id, "p_commit": _sha, "p_filer": files[:500],
+                                                "p_kravbindning": kb})
     registrera_utfall(client, task_id, "publicering", "lyckad" if pub.get("url") else "misslyckad", "publicering",
                       pub.get("fel"), {"commit": sha, "url": pub.get("url")}, nyckel=f"{task_id}:publicering:{sha}")
     # 103: push och startad deploy är inget kvitto; den verkliga sajten kontrolleras.
     efter = efterkontroll_steg(client, task_id, lev, pub.get("url"), sha) if pub.get("url") else None
     ater = aterstall_steg(client, task_id, lev, sha, efter, steg) if efter is not None and not efter["ok"] else None
+    # 143 (C2 #148 R1): först en positiv efterkontroll av den publicerade adressen gör versionen
+    # levererad och tilläggen verifierade. Utan den står föregående leverans kvar och klart nekas.
+    # R4: ett osäkert kvitto parkerar uppdraget, och levererad: false är ett nej.
+    if efter is not None and efter["ok"]:
+        _verifierad_leverans(client, task_id, worker_id, kb, _sha, efter["url"])
+        if leverans is not None:
+            leverans["kravbindning_id"] = kb
     var = pub.get("url") or pub.get("fel") or "okänd adress"
     varn = rok.get("varningar") or []
     tillagg = (f" Röktestet varnar ({len(varn)}): " + "; ".join(varn[:5]) + ".") if varn else ""
@@ -1516,11 +1596,14 @@ def aterstall_steg(client, task_id, lev, sha, efter, steg=None):
     Rör aldrig databaser. Ger en rad till uppdragets resultat, eller None."""
     if not hasattr(lev, "aterstall_till"):
         return None
-    incident = {"felande_commit": sha, "url": efter.get("url"), "fel": [str(f)[:300] for f in efter.get("fel", [])[:5]],
+    # Bara fri text maskeras: commit och skärmbildernas sökväg är hex från git och kan annars av en
+    # slump (bara siffror) se ut som ett personnummer och bli *** (flaky i CI 2026-10-22).
+    incident = {"felande_commit": sha, "url": safety_v2.maskera(efter.get("url")),
+                "fel": safety_v2.maskera([str(f)[:300] for f in efter.get("fel", [])[:5]]),
                 "forsok": efter.get("forsok"), "skarmbilder": f"zeus-granskningar/{lev.slug}/{sha[:12]}"}
     try:
         rad = client.rpc("zeus_aterstallning_borja", {"p_task": task_id, "p_felande_commit": sha,
-                                                      "p_incident": safety_v2.maskera(incident)}).execute().data
+                                                      "p_incident": incident}).execute().data
     except Exception as e:
         if saknad_funktion(e, "zeus_aterstallning_borja"):
             return None
@@ -1627,10 +1710,81 @@ def agent_fel_orsak(outcome):
     return f"Agenten slutade med status {status}" + (f": {summary[:240]}" if summary else ".")
 
 
-def make_projekt_ops(client, task_id, lev=None):
+def projekt_klar_efter_leverans(client, task_id, worker_id, sammanfattning, kravbindning_id):
+    """143 (7.3, fas A): bygget markeras klart först när uppdragets kravversion är levererad,
+    med den frysta tupeln. Utan tupel markeras inget klart."""
+    if not kravbindning_id:
+        # Ingen verifierad leverans (nekad granskning eller misslyckad efterkontroll): inget osäkert kvitto.
+        return "Bygget markerades inte klart: inget levererades för uppdragets kravversion."
+    _slutkvitto(client, "zeus_projekt_klar", {"p_task": task_id, "p_worker": worker_id,
+                                              "p_sammanfattning": sammanfattning,
+                                              "p_kravbindning": kravbindning_id})
+    return "Bygget är markerat klart för den levererade kravversionen. Marknadsföringen tar vid."
+
+
+def _verifierad_leverans(client, task_id, worker_id, kb, commit, url):
+    svar = _slutkvitto(client, "zeus_projekt_leverans_verifierad", {
+        "p_task": task_id, "p_worker": worker_id, "p_kravbindning": kb, "p_commit": commit, "p_url": url})
+    if not (isinstance(svar, dict) and svar.get("levererad") is True):
+        raise RuntimeError("Projekt: den verifierade leveransen kvitterades inte (levererad: false).")
+
+
+def avstam_projektleverans(client, task_id, worker_id, lev):
+    """143 (C2 #148 R4): körs före allt annat i ett projektuppdrag. Har uppdraget redan en push
+    stäms den befintliga tupeln, pushens kvitto, efterkontrollen och leveransen av, och kvittona
+    slutförs idempotent, utan nytt publicera- eller push-anrop. None: inget att stämma av."""
+    lage = client.rpc("zeus_projekt_leverans_lage", {"p_task": task_id}).execute().data
+    if not isinstance(lage, dict) or not lage.get("push"):
+        return None
+    kb, commit = lage.get("kravbindning_id"), lage.get("commit")
+    if lage["push"] != "klar" or not kb or not commit:
+        raise RuntimeError("Projekt: pushen är påbörjad men saknar kvitto och går inte att stämma av. "
+                           "Ingen ny publicering eller push; ägaren stämmer av.")
+    if lage.get("hinder"):
+        # C2 #148 R6: färsk behörighet per operation (#132). Pausat projekt, återkallat mandat eller
+        # nödstopp: inget kvitto, ingen leverans och inget klart. Effekten väntar på ägarens avstämning.
+        orsak = "nödstoppet är på" if lage["hinder"] == "nodstopp" else "projektet är pausat eller saknar publicera i mandatet"
+        raise RuntimeError(f"Projekt: avstämningen väntar på ägaren ({orsak}). Ingen ny publicering eller push.")
+    push_commit = lage.get("push_commit") or commit
+    if push_commit != commit and lage.get("push_samma") is not True:
+        raise RuntimeError("Projekt: den pushade versionen är inte den granskade. Ingen leverans kvitteras.")
+    rader = ["Avstämning efter omstart: ingen ny publicering eller push."]
+    if not lage.get("kvitterad"):
+        _slutkvitto(client, "zeus_projekt_kvitto", {"p_task": task_id, "p_commit": commit, "p_filer": [],
+                                                    "p_kravbindning": kb})
+        registrera_utfall(client, task_id, "publicering", "lyckad" if lage.get("url") else "misslyckad", "publicering",
+                          None, {"commit": push_commit, "url": lage.get("url")}, nyckel=f"{task_id}:publicering:{push_commit}")
+    if not lage.get("levererad"):
+        if not lage.get("url"):
+            raise RuntimeError("Projekt: avstämningen saknar den publicerade adressen; leveransen kan inte verifieras.")
+        efter = efterkontroll_steg(client, task_id, lev, lage["url"], push_commit)
+        if not efter["ok"]:
+            # C2 #148 R5: en misslyckad efterkontroll vid avstämningen är ett slutligt misslyckande, aldrig
+            # completed och inget klart; föregående leverans står kvar. Återställningen har en egen
+            # sidoeffektsliggare (107) och pushar högst en gång. Felets detaljer står i utfallet
+            # (efterkontroll), inte i uppdragets fel, så att det inte tas för ett tillfälligt fel.
+            ater = aterstall_steg(client, task_id, lev, push_commit, efter)
+            raise RuntimeError("Projekt: efterkontrollen vid avstämningen misslyckades; leveransen är inte verifierad "
+                               "och bygget markeras inte klart." + (" Återställningen är gjord enligt 107." if ater else ""))
+        _verifierad_leverans(client, task_id, worker_id, kb, commit, efter["url"])
+        rader.append(f"Efterkontroll: den nya versionen svarar på {efter['url']} (verifierad leverans).")
+    if lage.get("klar_sammanfattning") and not lage.get("klar"):
+        rader.append(projekt_klar_efter_leverans(client, task_id, worker_id, lage["klar_sammanfattning"], kb))
+    return " ".join(rader)
+
+
+def make_projekt_ops(client, task_id, lev=None, worker_id=None, klar=None):
     """Verktyg för ett projektuppdrag (081/083/097). Databasen och Edge
-    Functions prövar mandat och budget igen."""
+    Functions prövar mandat och budget igen. 143: projekt_lage är en säker
+    kontrollpunkt för nya krav, och projekt_klar verkställs först efter leveransen
+    (klar är en dict som run_task läser)."""
     def projekt_lage(args):
+        if worker_id:
+            # C2 #148 R3: en misslyckad kontrollpunkt ger inget läge; leveransen kontrollerar igen.
+            try:
+                kravkontroll(client, task_id, worker_id)
+            except Exception as e:
+                return {"success": False, "message": f"Kraven kunde inte kontrolleras: {e}"}
         try:
             return {"success": True, "projekt": client.rpc("zeus_projekt_lage", {"p_task": task_id}).execute().data,
                     "message": "Projektets läge."}
@@ -1657,11 +1811,20 @@ def make_projekt_ops(client, task_id, lev=None):
                 "message": "Uppdraget är kopplat. Steget blir klart när uppdraget är slutfört."}
 
     def projekt_klar(args):
-        try:
-            client.rpc("zeus_projekt_klar", {"p_task": task_id, "p_sammanfattning": args.get("sammanfattning")}).execute()
-        except Exception as e:
-            return {"success": False, "message": f"Nekades: {e}"}
-        return {"success": True, "message": "Bygget är markerat klart. Marknadsföringen tar vid."}
+        text = str(args.get("sammanfattning") or "").strip()
+        if len(text) < 20:
+            return {"success": False, "message": "Nekades: beskriv vad som är byggt (minst 20 tecken)."}
+        if worker_id:
+            # C2 #148 R4: begäran sparas beständigt, så att en omstart kan slutföra klart.
+            try:
+                client.rpc("zeus_projekt_klar_begar", {"p_task": task_id, "p_worker": worker_id,
+                                                       "p_sammanfattning": text[:2000]}).execute()
+            except Exception as e:
+                return {"success": False, "message": f"Klart-begäran sparades inte: {str(e)[:300]}"}
+        if klar is not None:
+            klar["sammanfattning"] = text[:2000]
+        return {"success": True, "message": "Noterat. Bygget markeras klart när leveransen är granskad, fryst och "
+                                            "levererad för uppdragets kravversion; marknadsföringen tar då vid."}
 
     def projekt_saljlank(args):
         url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
@@ -2779,6 +2942,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
     goal = task["goal"]
     task_start_ts = time.time()
     lev = None
+    klar_begaran = {}      # 143: agentens projekt_klar, verkställs efter leveransen
+    leverans_utfall = {}   # 143: den frysta tupeln från leveransen
 
     stale = [p for p in STALE_PLACEHOLDERS if p in goal]
     stale += [t for t in REMOVED_TOOLS if t in goal]
@@ -2990,7 +3155,12 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
     if lev:
         run_goal += felsokning_block(task, lev)
     try:
-        if steg:
+        # 143 (C2 #148 R4): ett projektuppdrag med en redan gjord push stäms av först, utan agent,
+        # publicering eller push.
+        avstamd = (avstam_projektleverans(client, task_id, worker_id, lev)
+                   if lev is not None and isinstance(lev, projekt.ProjektLeverans)
+                   and not getattr(lev, "komponent", False) else None)
+        if steg and avstamd is None:
             cp = steg.hamta("agent", agent_in)
             if cp and lev.atersta(cp.get("sha"), cp.get("base"), cp.get("main")):
                 resumed = cp
@@ -2998,7 +3168,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                              task_id=task_id, worker_id=worker_id)
                 print(f"  Återupptas från ett verifierat steg: agentens arbete ({cp['sha'][:12]}).")
         with (lev.inside() if lev else contextlib.nullcontext()):
-            outcome = {"status": "completed", "summary": resumed.get("summary")} if resumed else (runner or agent.run_agent)(
+            outcome = {"status": "completed", "summary": avstamd} if avstamd is not None else {
+                "status": "completed", "summary": resumed.get("summary")} if resumed else (runner or agent.run_agent)(
                 run_goal,
                 approval_handler=make_approval_handler(
                     client, worker_id, task_id, timeout_seconds,
@@ -3021,7 +3192,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                            else make_utskick_ops(client, task_id)
                            if UTSKICK_MARKER in goal and task.get("schedule_id")
                            and not task.get("rad_id")
-                           else make_projekt_ops(client, task_id, lev)
+                           else make_projekt_ops(client, task_id, lev, worker_id, klar_begaran)
                            if task.get("projekt_id") and not task.get("rad_id") else None),
                 **extra,
             )
@@ -3032,15 +3203,19 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         }
         final_status = status_map.get(outcome["status"], "failed")
         summary = outcome.get("summary")
-        if steg and not resumed and final_status == "completed":
+        if steg and not resumed and avstamd is None and final_status == "completed":
             spara_agentsteg(steg, lev, agent_in, summary)
-        if lev and final_status == "completed":
+        if lev and final_status == "completed" and avstamd is None:
             ar_projekt = isinstance(lev, projekt.ProjektLeverans)
             leverera = leverera_projekt if ar_projekt else leverera_bygge
             granskare = (make_granskare(client, task, vaxel, "projekt" if ar_projekt else "bygge")
                          if vaxel is not None else None)
+            extra_lev = {"worker_id": worker_id, "leverans": leverans_utfall} if ar_projekt else {}
             summary = ((summary or "").rstrip() + "\n\n"
-                       + leverera(client, task_id, lev, granskare=granskare, steg=steg)).strip()
+                       + leverera(client, task_id, lev, granskare=granskare, steg=steg, **extra_lev)).strip()
+            if ar_projekt and klar_begaran.get("sammanfattning"):
+                summary = (summary + "\n\n" + projekt_klar_efter_leverans(
+                    client, task_id, worker_id, klar_begaran["sammanfattning"], leverans_utfall.get("kravbindning_id"))).strip()
 
         set_task_status(client, task_id, {
             "status": final_status,
@@ -3073,6 +3248,27 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         log_db_event(client, "task_parked_for_publish", {"rad": str(p)[:300]},
                      task_id=task_id, worker_id=worker_id)
         print("TASK PARKED: bygget väntar på isolerade tester och publicering.")
+
+    except LeveransOsaker as e:
+        # 143 (C2 #148 R4): efter en extern effekt blev ett slutkvitto osäkert. Uppdraget parkeras
+        # beständigt (aldrig completed); nästa körning stämmer av utan ny publicering eller push.
+        try:
+            set_task_status(client, task_id, vaxel_usage(usage_fields(run_model), vaxel), owner=worker_id)
+        except Exception:
+            pass
+        try:
+            client.rpc("zeus_projekt_leverans_parkera", {"p_task": task_id, "p_worker": worker_id,
+                                                         "p_orsak": str(e)[:300]}).execute()
+            log_db_event(client, "task_parked_for_reconciliation", {"orsak": str(e)[:300]},
+                         task_id=task_id, worker_id=worker_id)
+            print("TASK PARKED: leveransen stäms av vid nästa körning; ingen ny publicering eller push.")
+        except Exception as e2:
+            # Ett nej (fem parkeringar) går till felkön; ett osäkert svar lämnar uppdraget aktivt
+            # tills det tas om. I inget fall completed.
+            set_task_status(client, task_id, {"status": "failed", "completed_at": now_iso(),
+                                              "error": f"Leveransen är osäker och parkerades inte: {e} / {e2}"[:500]},
+                            owner=worker_id)
+            log_db_event(client, "task_failed", {"error": str(e2)[:300]}, task_id=task_id, worker_id=worker_id)
 
     except GodkannandeParkerat as p:
         # 095: the owner has not answered yet. The task waits without an
