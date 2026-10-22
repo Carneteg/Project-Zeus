@@ -1255,18 +1255,16 @@ def mutationstest_bygge(client, task_id, lev, sha, tester, steg=None):
 
 def kravkontroll(client, task_id, worker_id):
     """143 (7.2): en säker kontrollpunkt. Före frysningen binds uppdraget om till den
-    senaste kravversionen; efter frysningen står den frysta kvar. Ett fel stoppar inget
-    här: slutgrindarna prövar versionen igen."""
+    senaste kravversionen; efter frysningen står den frysta kvar. Ett misslyckat anrop
+    stoppar steget (C2 #148 R3): felet går vidare till anroparen."""
     if not worker_id:
-        return None
-    try:
-        lage = client.rpc("zeus_projekt_lage", {"p_task": task_id}).execute().data or {}
-        return client.rpc("zeus_projekt_kravkontroll", {
-            "p_task": task_id, "p_worker": worker_id,
-            "p_kravversion": lage.get("uppdragets_kravversion")}).execute().data
-    except Exception as e:
-        print(f"[warn] kravkontrollen kunde inte göras: {e}")
-        return None
+        raise RuntimeError("kravkontrollen kräver exekverarens id")
+    lage = client.rpc("zeus_projekt_lage", {"p_task": task_id}).execute().data
+    if not isinstance(lage, dict):
+        lage = {}
+    return client.rpc("zeus_projekt_kravkontroll", {
+        "p_task": task_id, "p_worker": worker_id,
+        "p_kravversion": lage.get("uppdragets_kravversion")}).execute().data
 
 
 def make_granskare(client, task, vaxel, typ):
@@ -1365,8 +1363,8 @@ def _komponent_utfall(client, task_id, ok, rad, commit):
 def _leverera_projekt(client, task_id, lev, granskare=None, steg=None, worker_id=None, leverans=None):
     """Steg 2: kontroll, röktest, commit av projektets mapp, oberoende granskning (085),
     Vercel och push till main (publicering inom mandatet), sedan kvitto. 143: kraven
-    kontrolleras före granskningen, och leveransen fryses mot granskningens version före pushen."""
-    kravkontroll(client, task_id, worker_id)
+    kontrolleras före granskningen och leveransen fryses mot granskningens version före första
+    externa effekten; levererad och verifierad först efter en positiv efterkontroll (C2 #148 R1-R3)."""
     kontroll = lev.kontroll()
     if not kontroll["ok"]:
         registrera_utfall(client, task_id, "rokprov", "misslyckad", "rokprov", "; ".join(kontroll["fel"][:3]))
@@ -1397,6 +1395,14 @@ def _leverera_projekt(client, task_id, lev, granskare=None, steg=None, worker_id
         registrera_utfall(client, task_id, "visuell", "misslyckad", "visuell", "; ".join((vis.get("fel") or [])[:3]),
                           {"commit": _sha}, nyckel=f"{task_id}:visuell:{_sha}")
         return "Projekt: publicerades inte. Visuella granskningen: " + "; ".join((vis.get("fel") or ["okänt fel"])[:10])
+    # 143 (C2 #148 R3): kontrollpunkten för nya krav före granskningen. Misslyckas den sker ingen
+    # granskning, ingen publicering och ingen push.
+    try:
+        kravkontroll(client, task_id, worker_id)
+    except Exception as e:
+        registrera_utfall(client, task_id, "publicering", "blockerad", "annat", str(e)[:200], {"commit": _sha},
+                          nyckel=f"{task_id}:kravkontroll:{_sha}")
+        return f"Projekt: publicerades inte. Kravkontrollen kunde inte göras ({str(e)[:200]})."
     gr = {}
     if granskare:
         try:
@@ -1419,16 +1425,9 @@ def _leverera_projekt(client, task_id, lev, granskare=None, steg=None, worker_id
             return rad
     if steg:
         steg.kontrollera_avbrott()
-    # Anropas även vid en omstart: databasen prövar mandatet och granskningen
-    # igen, och ett Vercel-projekt som redan finns skapas inte på nytt.
-    pub = publicera_projekt(task_id)
-    if "svarade 403" in str(pub.get("fel", "")):
-        # En spärr i databasen (mandat eller granskning): ingenting pushas.
-        registrera_utfall(client, task_id, "publicering", "blockerad", "mandat", pub["fel"], {"commit": _sha},
-                          nyckel=f"{task_id}:publicering:{_sha}")
-        return f"Projekt: publicerades inte. {pub['fel']}"
-    # 143 (4.4, fas A): leveransen fryses mot den godkända granskningens version direkt före pushen.
-    # Ingen tupel betyder ingen push; samma anrop efter en omstart ger samma tupel.
+    # 143 (4.4, fas A; C2 #148 R2): leveransen fryses mot den godkända granskningens version före
+    # den första externa effekten (publicera, sedan push). Ingen tupel: ingen publicering och ingen push.
+    # Samma anrop efter en omstart ger samma tupel.
     try:
         fr = (client.rpc("zeus_projekt_frys_kravbindning", {
             "p_task": task_id, "p_worker": worker_id, "p_commit": _sha,
@@ -1438,8 +1437,14 @@ def _leverera_projekt(client, task_id, lev, granskare=None, steg=None, worker_id
                           nyckel=f"{task_id}:frysning:{_sha}")
         return f"Projekt: publicerades inte. Leveransen kunde inte frysas mot kravversionen ({str(e)[:200]})."
     kb = fr.get("kravbindning_id") if isinstance(fr, dict) else None
-    if leverans is not None:
-        leverans["kravbindning_id"] = kb
+    # Anropas även vid en omstart: databasen prövar mandatet och granskningen
+    # igen, och ett Vercel-projekt som redan finns skapas inte på nytt.
+    pub = publicera_projekt(task_id)
+    if "svarade 403" in str(pub.get("fel", "")):
+        # En spärr i databasen (mandat eller granskning): ingenting pushas.
+        registrera_utfall(client, task_id, "publicering", "blockerad", "mandat", pub["fel"], {"commit": _sha},
+                          nyckel=f"{task_id}:publicering:{_sha}")
+        return f"Projekt: publicerades inte. {pub['fel']}"
     key = f"projekt-push:{task_id}"
     state = (client.rpc("zeus_sidoeffekt_borja", {
         "p_nyckel": key, "p_task_id": task_id, "p_typ": "projekt_push"}).execute()).data or {}
@@ -1460,6 +1465,16 @@ def _leverera_projekt(client, task_id, lev, granskare=None, steg=None, worker_id
     # 103: push och startad deploy är inget kvitto; den verkliga sajten kontrolleras.
     efter = efterkontroll_steg(client, task_id, lev, pub.get("url"), sha) if pub.get("url") else None
     ater = aterstall_steg(client, task_id, lev, sha, efter, steg) if efter is not None and not efter["ok"] else None
+    # 143 (C2 #148 R1): först en positiv efterkontroll av den publicerade adressen gör versionen
+    # levererad och tilläggen verifierade. Utan den står föregående leverans kvar och klart nekas.
+    if kb and efter is not None and efter["ok"]:
+        try:
+            client.rpc("zeus_projekt_leverans_verifierad", {"p_task": task_id, "p_kravbindning": kb,
+                                                            "p_commit": sha, "p_url": efter["url"]}).execute()
+            if leverans is not None:
+                leverans["kravbindning_id"] = kb
+        except Exception as e:
+            print(f"[warn] den verifierade leveransen kunde inte kvitteras: {e}")
     var = pub.get("url") or pub.get("fel") or "okänd adress"
     varn = rok.get("varningar") or []
     tillagg = (f" Röktestet varnar ({len(varn)}): " + "; ".join(varn[:5]) + ".") if varn else ""
@@ -1688,7 +1703,12 @@ def make_projekt_ops(client, task_id, lev=None, worker_id=None, klar=None):
     kontrollpunkt för nya krav, och projekt_klar verkställs först efter leveransen
     (klar är en dict som run_task läser)."""
     def projekt_lage(args):
-        kravkontroll(client, task_id, worker_id)
+        if worker_id:
+            # C2 #148 R3: en misslyckad kontrollpunkt ger inget läge; leveransen kontrollerar igen.
+            try:
+                kravkontroll(client, task_id, worker_id)
+            except Exception as e:
+                return {"success": False, "message": f"Kraven kunde inte kontrolleras: {e}"}
         try:
             return {"success": True, "projekt": client.rpc("zeus_projekt_lage", {"p_task": task_id}).execute().data,
                     "message": "Projektets läge."}

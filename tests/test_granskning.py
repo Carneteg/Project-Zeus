@@ -375,7 +375,7 @@ class Byggvagen(unittest.TestCase):
         try:
             line = worker.leverera_projekt(db, TASK, lev, granskare=lambda *a, **k: {
                 "utlatande": "andra", "godkand": False, "blockerande": ["Knappen saknas."],
-                "projekt_pausat": True, "underkanda_i_rad": 2})
+                "projekt_pausat": True, "underkanda_i_rad": 2}, worker_id="w1")
         finally:
             worker.publicera_projekt = saved
         self.assertEqual(lev.pushed, 0)
@@ -387,7 +387,7 @@ class Byggvagen(unittest.TestCase):
         saved = worker.publicera_projekt
         worker.publicera_projekt = lambda task_id: {"fel": "publicera svarade 403: zeus_spärr: projektet publiceras bara efter en godkänd granskning"}
         try:
-            line = worker.leverera_projekt(db, TASK, lev, granskare=lambda *a, **k: {"utlatande": "godkann", "godkand": True})
+            line = worker.leverera_projekt(db, TASK, lev, granskare=lambda *a, **k: {"utlatande": "godkann", "godkand": True}, worker_id="w1")
         finally:
             worker.publicera_projekt = saved
         self.assertEqual(lev.pushed, 0)
@@ -416,6 +416,65 @@ class Byggvagen(unittest.TestCase):
         self.assertEqual(frys, {"p_task": TASK, "p_worker": "w1", "p_commit": "a" * 40, "p_granskning": "g1"})
         self.assertEqual(dict(db.calls)["zeus_projekt_kvitto"]["p_kravbindning"], 9)
         self.assertEqual((lev.pushed, ut), (1, {"kravbindning_id": 9}))
+        # C2 #148 R1: levererad först efter den positiva efterkontrollen, för exakt commit och adress.
+        self.assertLess(namn.index("zeus_projekt_kvitto"), namn.index("zeus_projekt_leverans_verifierad"))
+        self.assertEqual(dict(db.calls)["zeus_projekt_leverans_verifierad"],
+                         {"p_task": TASK, "p_kravbindning": 9, "p_commit": "b" * 40, "p_url": "https://frisor.exempel.se"})
+
+    def test_a_failed_post_check_does_not_mark_the_delivery_verified(self):
+        # C2 #148 R1: pushen är gjord, men utan positiv efterkontroll skrivs ingen levererad bindning.
+        class DB(RecordingDB):
+            def rpc(self, name, args):
+                if name == "zeus_projekt_frys_kravbindning":
+                    self.calls.append((name, args))
+                    return types.SimpleNamespace(execute=lambda: Res({"kravbindning_id": 9, "kravversion": 3}))
+                return super().rpc(name, args)
+        db, lev, ut = DB(), FakeLev(), {}
+        worker.efterkontroll.kontrollera = lambda url, task_id, **kw: {"ok": False, "fel": ["sidan svarar 500"],
+                                                                       "version": False, "forsok": 3, "url": url}
+        saved = worker.publicera_projekt, worker.aterstall_steg
+        worker.publicera_projekt = lambda task_id: {"url": "https://frisor.exempel.se"}
+        worker.aterstall_steg = lambda *a, **k: None
+        try:
+            worker.leverera_projekt(db, TASK, lev, granskare=lambda *a, **k: {
+                "utlatande": "godkann", "godkand": True, "granskning_id": "g1"}, worker_id="w1", leverans=ut)
+        finally:
+            worker.publicera_projekt, worker.aterstall_steg = saved
+        namn = [c[0] for c in db.calls]
+        self.assertIn("zeus_projekt_kvitto", namn)
+        self.assertNotIn("zeus_projekt_leverans_verifierad", namn)
+        self.assertEqual(ut, {})
+
+    def test_a_failed_requirement_check_stops_before_any_external_effect(self):
+        # C2 #148 R3: timeout eller 403 i kontrollpunkten ger ingen granskning, publicering eller push.
+        for fel in (TimeoutError("timeout"), RuntimeError("403 Forbidden")):
+            class DB(RecordingDB):
+                def rpc(self, name, args):
+                    if name == "zeus_projekt_kravkontroll":
+                        raise fel
+                    return super().rpc(name, args)
+            db, lev, pub = DB(), FakeLev(), []
+            saved = worker.publicera_projekt
+            worker.publicera_projekt = lambda task_id: pub.append(task_id) or {"url": "https://frisor.exempel.se"}
+            try:
+                line = worker.leverera_projekt(db, TASK, lev, granskare=lambda *a, **k: self.fail("granskades"),
+                                               worker_id="w1")
+            finally:
+                worker.publicera_projekt = saved
+            self.assertEqual((pub, lev.pushed), ([], 0))
+            self.assertIn("Kravkontrollen kunde inte göras", line)
+            self.assertNotIn("zeus_projekt_frys_kravbindning", [c[0] for c in db.calls])
+
+    def test_a_missing_worker_id_stops_the_delivery(self):
+        db, lev, pub = RecordingDB(), FakeLev(), []
+        saved = worker.publicera_projekt
+        worker.publicera_projekt = lambda task_id: pub.append(task_id) or {"url": "https://frisor.exempel.se"}
+        try:
+            line = worker.leverera_projekt(db, TASK, lev, granskare=lambda *a, **k: self.fail("granskades"))
+        finally:
+            worker.publicera_projekt = saved
+        self.assertEqual((pub, lev.pushed), ([], 0))
+        self.assertIn("Kravkontrollen kunde inte göras", line)
 
     def test_a_refused_freeze_stops_the_push(self):
         class DB(RecordingDB):
@@ -423,15 +482,16 @@ class Byggvagen(unittest.TestCase):
                 if name == "zeus_projekt_frys_kravbindning":
                     raise RuntimeError("zeus_spärr: granskningen gäller en annan kravversion än uppdraget")
                 return super().rpc(name, args)
-        db, lev = DB(), FakeLev()
+        db, lev, pub = DB(), FakeLev(), []
         saved = worker.publicera_projekt
-        worker.publicera_projekt = lambda task_id: {"url": "https://frisor.exempel.se"}
+        worker.publicera_projekt = lambda task_id: pub.append(task_id) or {"url": "https://frisor.exempel.se"}
         try:
             line = worker.leverera_projekt(db, TASK, lev, granskare=lambda *a, **k: {
                 "utlatande": "godkann", "godkand": True, "granskning_id": "g1"}, worker_id="w1")
         finally:
             worker.publicera_projekt = saved
-        self.assertEqual(lev.pushed, 0)
+        # C2 #148 R2: nekad frysning ger noll anrop till publicera och ingen push.
+        self.assertEqual((pub, lev.pushed), ([], 0))
         self.assertIn("kunde inte frysas", line)
         self.assertNotIn("zeus_projekt_kvitto", [c[0] for c in db.calls])
 

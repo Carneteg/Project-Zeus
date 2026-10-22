@@ -175,7 +175,7 @@ class Projektet(unittest.TestCase):
         worker.rokprov.kontrollera = lambda mapp: {"ok": True, "fel": []}
         worker.visuell_steg = lambda steg, lev_, sha: {"ok": True, "vyer": ["desktop", "mobil"]}
         try:
-            worker.leverera_projekt(FakeDB(), "t1", lev, granskare=granskare)
+            worker.leverera_projekt(FakeDB(), "t1", lev, granskare=granskare, worker_id="w1")
         finally:
             worker.rokprov.kontrollera, worker.visuell_steg = saved
         self.assertEqual(sett["mapp"], ("frisor", "zeus_tests/frisor"))

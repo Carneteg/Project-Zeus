@@ -25,6 +25,7 @@
 --   zeus_granskning_spara (ny signatur)        Granskningen binds till versionen den läste (4.5, R5).
 --   zeus_projekt_frys_kravbindning             PC: frysning före pushen (4.4, fas A).
 --   zeus_projekt_kvitto / zeus_projekt_klar    PC: slutgrindar med p_kravbindning (7.3); gamla signaturer tas bort.
+--   zeus_projekt_leverans_verifierad           PC: levererad och verifierad först efter positiv efterkontroll.
 --
 -- Allt är additivt utom de två pensionerade PC-signaturerna (7.3). Ingen befintlig data tas bort
 -- eller skrivs över; öppna projektuppdrag får senaste kravversionen. Moln- och publiceringsgrindarna
@@ -1078,8 +1079,8 @@ begin
 end $$;
 
 -- Sätter den levererade tupeln och skriver verifierad för tillägg med proveniens (7.4).
--- Den levererade versionen går aldrig bakåt.
-create or replace function zeus_projekt_leverans_satt(p_kravbindning bigint)
+-- Anropas bara efter en positiv efterkontroll (C2 #148 R1). Den levererade versionen går aldrig bakåt.
+create or replace function zeus_projekt_leverans_satt(p_kravbindning bigint, p_url text)
 returns void language plpgsql security definer set search_path = public as $$
 declare
   kb zeus_projekt_kravbindning;
@@ -1100,7 +1101,7 @@ begin
   update zeus_projektbyggen set levererad_kravbindning = kb.id where project_id = t.projekt_id;
   perform set_config('zeus.kravbindning_fn', '', true);
   perform set_config('zeus.projekt_fn', '', true);
-  perform zeus_projekt_tillagg_handelse(i.tillagg_id, 'verifierad', kb.task_id, kb.kravversion, kb.commit_sha, b.url)
+  perform zeus_projekt_tillagg_handelse(i.tillagg_id, 'verifierad', kb.task_id, kb.kravversion, kb.commit_sha, p_url)
      from zeus_projekt_krav_innehall i
     where i.project_id = t.projekt_id and i.version = kb.kravversion
       and i.tillagg_id = any (g.verifierade_tillagg)
@@ -1111,7 +1112,8 @@ drop function zeus_projekt_kvitto(uuid, text, text[]);
 drop function zeus_projekt_klar(uuid, text);
 
 -- Fas B: kvittot efter pushen. Inget krav på running och uppdraget återupplivas aldrig; kvittot måste
--- gälla tupelns uppdrag och commit. Idempotent.
+-- gälla tupelns uppdrag och commit. Idempotent. En push är ingen leverans: den levererade versionen och
+-- tilläggens verifierad sätts först av zeus_projekt_leverans_verifierad efter efterkontrollen (C2 #148 R1).
 create or replace function zeus_projekt_kvitto(p_task uuid, p_commit text, p_filer text[], p_kravbindning bigint)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
@@ -1142,9 +1144,39 @@ begin
          status = case when status = 'vantar' then 'bygger' else status end
    where project_id = t.projekt_id;
   perform set_config('zeus.projekt_fn', '', true);
-  perform zeus_projekt_leverans_satt(kb.id);
   return jsonb_build_object('projekt_id', t.projekt_id, 'slug', b.slug, 'commit', kb.commit_sha,
                             'kravbindning_id', kb.id, 'kravversion', kb.kravversion);
+end $$;
+
+-- Fas B: verifierad leverans. Bara efter kvittot för tupelns commit och en positiv efterkontroll av den
+-- publicerade adressen (103). Först här blir versionen levererad och tilläggen verifierade. Idempotent.
+create or replace function zeus_projekt_leverans_verifierad(p_task uuid, p_kravbindning bigint, p_commit text, p_url text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  t agent_tasks;
+  kb zeus_projekt_kravbindning;
+begin
+  if zeus_request_role() not in ('service_role', '') then
+    raise exception 'zeus_spärr: bara exekveraren kvitterar en verifierad leverans';
+  end if;
+  select * into t from agent_tasks where id = p_task;
+  select * into kb from zeus_projekt_kravbindning where id = p_kravbindning;
+  if t.id is null or t.projekt_id is null or kb.id is null or kb.task_id <> p_task then
+    raise exception 'zeus_spärr: leveransen gäller inte tupelns uppdrag';
+  end if;
+  if coalesce(p_commit, '') !~ '^[0-9a-f]{7,40}$' or kb.commit_sha not like p_commit || '%' then
+    raise exception 'zeus_spärr: leveransen gäller inte tupelns commit';
+  end if;
+  if (select senaste_commit from zeus_projektbyggen where project_id = t.projekt_id) is distinct from kb.commit_sha then
+    raise exception 'zeus_spärr: pushen av tupelns commit är inte kvitterad';
+  end if;
+  if coalesce(p_url, '') !~ '^https://' then
+    raise exception 'zeus_spärr: en verifierad leverans kräver den kontrollerade adressen';
+  end if;
+  perform zeus_projekt_leverans_satt(kb.id, p_url);
+  return jsonb_build_object('projekt_id', t.projekt_id, 'kravbindning_id', kb.id, 'kravversion', kb.kravversion,
+                            'levererad', (select levererad_kravbindning = kb.id from zeus_projektbyggen
+                                           where project_id = t.projekt_id));
 end $$;
 
 -- Fas A: bygget markeras klart först när uppdragets nuvarande version är levererad.
@@ -1487,7 +1519,7 @@ revoke all on function zeus_projekt_krav_innehall_fyll(uuid, int) from public, a
 revoke all on function zeus_projekt_krav_innehall_trigger() from public, anon, authenticated, service_role;
 revoke all on function zeus_projekt_tillagg_skriv(uuid, text, uuid, int) from public, anon, authenticated, service_role;
 revoke all on function zeus_projekt_tillagg_forkontroll(uuid, text, int) from public, anon, authenticated, service_role;
-revoke all on function zeus_projekt_leverans_satt(bigint) from public, anon, authenticated, service_role;
+revoke all on function zeus_projekt_leverans_satt(bigint, text) from public, anon, authenticated, service_role;
 revoke all on function zeus_granskning_spara_intern(uuid, text, text, jsonb, jsonb, jsonb, text, boolean, int, text, bigint[])
   from public, anon, authenticated, service_role;
 revoke all on function zeus_krav_sammanslagen_lista(jsonb, jsonb) from public, anon, authenticated, service_role;
@@ -1516,6 +1548,8 @@ revoke all on function zeus_projekt_frys_kravbindning(uuid, uuid, text, uuid) fr
 grant execute on function zeus_projekt_frys_kravbindning(uuid, uuid, text, uuid) to service_role;
 revoke all on function zeus_projekt_kvitto(uuid, text, text[], bigint) from public, anon, authenticated;
 grant execute on function zeus_projekt_kvitto(uuid, text, text[], bigint) to service_role;
+revoke all on function zeus_projekt_leverans_verifierad(uuid, bigint, text, text) from public, anon, authenticated;
+grant execute on function zeus_projekt_leverans_verifierad(uuid, bigint, text, text) to service_role;
 revoke all on function zeus_projekt_klar(uuid, uuid, text, bigint) from public, anon, authenticated;
 grant execute on function zeus_projekt_klar(uuid, uuid, text, bigint) to service_role;
 revoke all on function zeus_granskning_spara(uuid, text, text, jsonb, jsonb, jsonb, text, int, text, bigint[]) from public, anon, authenticated;
@@ -1542,7 +1576,7 @@ declare
   krit jsonb := '[{"kriterium": "Sidan laddar på mobil", "uppfyllt": true, "belagg": "visuell granskning"}]';
   svar jsonb; ide uuid; rad uuid; v_sha text; n int; i int;
   pa uuid; pq uuid; pr uuid; w uuid; w2 uuid; t1 uuid; t2 uuid; tf uuid;
-  ta1 bigint; ta2 bigint; ta3 bigint; tb bigint; tr bigint; kb bigint; g1 uuid; g2 uuid; fid bigint; fid2 bigint; fid3 bigint;
+  ta1 bigint; ta2 bigint; ta3 bigint; tb bigint; tr bigint; kb bigint; kb2 bigint; g1 uuid; g2 uuid; fid bigint; fid2 bigint; fid3 bigint;
   h1 text; h2 text; sha text := repeat('ab', 20); v_det text; v_status text; v_lista jsonb; fore_hash text; efter_hash text;
   r1 uuid := gen_random_uuid(); r2 uuid := gen_random_uuid(); rq uuid := gen_random_uuid(); rq2 uuid := gen_random_uuid();
   rq3 uuid := gen_random_uuid();
@@ -1772,8 +1806,26 @@ begin
       if sqlerrm <> 'zeus_spärr: kvittot gäller inte tupelns commit' then m[9] := coalesce(m[9], sqlerrm); end if;
     end;
     svar := zeus_projekt_kvitto(t1, sha, array[(select slug from zeus_projektbyggen where project_id = pa) || '/index.html'], kb);
+    -- C2 #148 R1: en push är ingen leverans. Utan positiv efterkontroll är inget levererat och klart nekas.
+    if (select levererad_kravbindning from zeus_projektbyggen where project_id = pa) is not null
+       or (zeus_projekt_tillagg_senaste(ta1)).status = 'verifierad' then
+      m[9] := coalesce(m[9], 'kvittot för pushen satte leveransen före efterkontrollen');
+    end if;
+    begin
+      perform zeus_projekt_klar(t1, w, 'Bokningssidan är byggd med formulär och prislista.', kb);
+      m[9] := coalesce(m[9], 'klart godtogs före en verifierad leverans');
+    exception when others then
+      if sqlerrm <> 'zeus_spärr: uppdragets kravversion är inte levererad' then m[9] := coalesce(m[9], sqlerrm); end if;
+    end;
+    begin
+      perform zeus_projekt_leverans_verifierad(t1, kb, sha, null);
+      m[9] := coalesce(m[9], 'en leverans utan kontrollerad adress godtogs');
+    exception when others then
+      if sqlerrm <> 'zeus_spärr: en verifierad leverans kräver den kontrollerade adressen' then m[9] := coalesce(m[9], sqlerrm); end if;
+    end;
+    perform zeus_projekt_leverans_verifierad(t1, kb, sha, 'https://bokning.exempel.se');
     if (select levererad_kravbindning from zeus_projektbyggen where project_id = pa) is distinct from kb then
-      m[9] := coalesce(m[9], 'kvittot satte inte den levererade tupeln');
+      m[9] := coalesce(m[9], 'den verifierade leveransen satte inte den levererade tupeln');
     elsif (zeus_projekt_tillagg_senaste(ta1)).status <> 'verifierad'
           or (zeus_projekt_tillagg_senaste(ta1)).commit_sha <> sha then
       m[9] := coalesce(m[9], 'tillägg 1 verifierades inte med commit');
@@ -1783,8 +1835,11 @@ begin
       m[9] := coalesce(m[9], 'tillägg 3 (v3) verifierades av en leverans av v2');
     end if;
     perform zeus_projekt_kvitto(t1, sha, array[]::text[], kb);
+    perform zeus_projekt_leverans_verifierad(t1, kb, sha, 'https://bokning.exempel.se');
     if (select count(*) from zeus_projekt_tillagg_handelser where tillagg_id = ta1 and status = 'verifierad') <> 1 then
-      m[9] := coalesce(m[9], 'ett upprepat kvitto skrev händelser igen');
+      m[9] := coalesce(m[9], 'ett upprepat kvitto eller en upprepad leverans skrev händelser igen');
+    elsif (zeus_projekt_tillagg_senaste(ta1)).url is distinct from 'https://bokning.exempel.se' then
+      m[9] := coalesce(m[9], 'verifierad saknar den kontrollerade adressen');
     end if;
     svar := zeus_projekt_klar(t1, w, 'Bokningssidan är byggd med formulär och prislista.', kb);
     if (select status from zeus_projektbyggen where project_id = pa) <> 'klar' then
@@ -1826,6 +1881,27 @@ begin
       m[11] := coalesce(m[11], 'vantar_pa visar inte det aktiva uppdraget');
     elsif (select count(*) from agent_tasks where projekt_id = pa and status = 'pending') <> 1 then
       m[11] := coalesce(m[11], 'mer än en byggare skapades');
+    end if;
+    -- C2 #148 R1: nästa omgång pushar v3 men efterkontrollen lyckas inte. Föregående leverans (v2) står
+    -- kvar, tillägg 3 blir inte verifierat och klart nekas.
+    if m[11] is null then
+      update agent_tasks set status = 'running', claimed_by = w where id = t2;
+      perform zeus_gr_test_anrop(t2, 'koda-liten', 1);
+      perform zeus_gr_test_anrop(t2, 'granska', 2);
+      g1 := (zeus_granskning_spara(t2, repeat('ef', 20), 'godkann', krit, '[]', '[]', 'Bra', 3,
+                                   (select kravhash from agent_tasks where id = t2), array[ta3]) ->> 'granskning_id')::uuid;
+      kb2 := (zeus_projekt_frys_kravbindning(t2, w, repeat('ef', 20), g1) ->> 'kravbindning_id')::bigint;
+      perform zeus_projekt_kvitto(t2, repeat('ef', 20), array[]::text[], kb2);
+      if (select levererad_kravbindning from zeus_projektbyggen where project_id = pa) is distinct from kb
+         or (zeus_projekt_tillagg_senaste(ta3)).status = 'verifierad' then
+        m[11] := 'en push utan efterkontroll ersatte den levererade versionen';
+      end if;
+      begin
+        perform zeus_projekt_klar(t2, w, 'Bokningssidan har nu öppettider i sidfoten.', kb2);
+        m[11] := coalesce(m[11], 'klart godtogs utan verifierad leverans');
+      exception when others then
+        if sqlerrm <> 'zeus_spärr: uppdragets kravversion är inte levererad' then m[11] := coalesce(m[11], sqlerrm); end if;
+      end;
     end if;
 
     -- 12. Sammanslagning vid 30 krav (5.4), med R6: inaktuell bas är ett svar, inte ett undantag.
@@ -1964,6 +2040,7 @@ begin
        or has_function_privilege('authenticated', 'zeus_projekt_kvitto(uuid, text, text[], bigint)', 'execute')
        or has_function_privilege('authenticated', 'zeus_projekt_frys_kravbindning(uuid, uuid, text, uuid)', 'execute')
        or has_function_privilege('authenticated', 'zeus_projekt_kravkontroll(uuid, uuid, integer)', 'execute')
+       or has_function_privilege('authenticated', 'zeus_projekt_leverans_verifierad(uuid, bigint, text, text)', 'execute')
        or has_function_privilege('authenticated', 'zeus_projekt_sammanslagning_spara(uuid, uuid, bigint, jsonb, text)', 'execute')
        or has_function_privilege('authenticated', 'zeus_projekt_tillagg_skriv(uuid, text, uuid, integer)', 'execute')
        or has_table_privilege('authenticated', 'zeus_projekt_tillagg', 'insert')
@@ -2106,6 +2183,7 @@ begin
     if msg is null then
       perform zeus_projekt_kvitto(tid, 'abc1234', array[v_slug || '/index.html'], kb);
       perform zeus_projekt_publicerad(pid, 'prj_1', 'https://' || v_slug || '.exempel.se');
+      perform zeus_projekt_leverans_verifierad(tid, kb, 'abc1234', 'https://' || v_slug || '.exempel.se');
       perform zeus_projekt_klar(tid, w, 'En färdig bokningssida med pris och kontakt.', kb);
       if (select status || ' ' || url from zeus_projektbyggen where project_id = pid) <> 'klar https://' || v_slug || '.exempel.se' then
         msg := 'kvitto, publicering eller klar sparades inte';
