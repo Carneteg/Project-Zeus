@@ -17,6 +17,9 @@ Källor:
 
 Skriver en ögonblicksbild med zeus_arbetslage_synk (service_role). Körs av ett schemalagt jobb med
 GitHubs egen token (GITHUB_TOKEN) och SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY. Inga värden skrivs ut.
+Alla öppna PR:er hämtas sida för sida, och stängda tills sjudygnsgränsen passerats. Blir bilden större
+än 200 rader skrivs ingenting (fail-closed). Skriptet aktiveras inte av någon workflow ännu; det
+schemalagda jobbet är Codex scope och slås på först efter granskning.
 
   python3 scripts/arbetslage_synk.py --torr   # visar bilden, skriver inget
 """
@@ -152,15 +155,44 @@ def _get(url: str, token: str) -> object:
         return json.loads(r.read().decode("utf-8"))
 
 
-def hamta_github(repo: str, token: str) -> tuple[list[dict], dict[int, list[dict]]]:
-    prs = _get(f"https://api.github.com/repos/{repo}/pulls?state=all&sort=updated&direction=desc&per_page=50", token)
+SIDA = 100
+MAX_SIDOR = 20  # 2 000 PR:er per lista; fler är fel och stoppar synken i stället för att visa en del
+
+
+def _sidor(bas: str, token: str, get, stopp=None) -> list[dict]:
+    """Alla sidor av en lista, tills en sida är kortare än SIDA eller stopp(sidan) säger att resten är för gammalt."""
+    ut = []
+    for sida in range(1, MAX_SIDOR + 1):
+        rader = get(f"{bas}&per_page={SIDA}&page={sida}", token)
+        if not isinstance(rader, list):
+            raise ValueError("GitHub svarade inte med en lista")
+        ut += rader
+        if len(rader) < SIDA or (stopp and stopp(rader)):
+            return ut
+    raise ValueError(f"fler än {MAX_SIDOR} sidor PR:er; synken stoppas hellre än visar en del")
+
+
+def hamta_github(repo: str, token: str, nu: dt.datetime | None = None, get=None) -> tuple[list[dict], dict[int, list[dict]]]:
+    """Alla öppna PR:er, och stängda PR:er tills listan (sorterad på senast ändrad) passerat sjudygnsgränsen.
+    En PR som mergades inom gränsen har ändrats efter gränsen, så ingen sådan kan finnas längre ner."""
+    get = get or _get
+    nu = nu or dt.datetime.now(dt.timezone.utc)
+    grans = nu - dt.timedelta(days=MERGAD_DAGAR)
+    bas = f"https://api.github.com/repos/{repo}/pulls"
+    oppna = _sidor(f"{bas}?state=open&sort=created&direction=desc", token, get)
+
+    def for_gammal(rader):
+        sista = rader[-1].get("updated_at") if rader else None
+        return bool(sista) and dt.datetime.fromisoformat(sista.replace("Z", "+00:00")) < grans
+    stangda = _sidor(f"{bas}?state=closed&sort=updated&direction=desc", token, get, for_gammal)
+    prs = {int(p["number"]): p for p in stangda + oppna}
     checks = {}
-    for pr in prs:
+    for nr, pr in prs.items():
         if pr.get("state") == "open":
             sha = urllib.parse.quote(pr["head"]["sha"])
-            checks[int(pr["number"])] = _get(f"https://api.github.com/repos/{repo}/commits/{sha}/check-runs?per_page=100",
-                                             token).get("check_runs", [])
-    return prs, checks
+            checks[nr] = get(f"https://api.github.com/repos/{repo}/commits/{sha}/check-runs?per_page=100",
+                             token).get("check_runs", [])
+    return list(prs.values()), checks
 
 
 def skriv(rader: list[dict]) -> dict:
@@ -182,8 +214,9 @@ def main(argv: list[str] | None = None) -> int:
         print("GITHUB_TOKEN saknas; inget hämtades.", file=sys.stderr)
         return 2
     steg = json.loads(STEG_FIL.read_text(encoding="utf-8")).get("steg", []) if STEG_FIL.exists() else []
-    prs, checks = hamta_github(repo, token)
-    rader = ogonblicksbild(prs, checks, steg, dt.datetime.now(dt.timezone.utc))
+    nu = dt.datetime.now(dt.timezone.utc)
+    prs, checks = hamta_github(repo, token, nu)
+    rader = ogonblicksbild(prs, checks, steg, nu)
     if args.torr:
         print(json.dumps(rader, ensure_ascii=False, indent=1))
         return 0

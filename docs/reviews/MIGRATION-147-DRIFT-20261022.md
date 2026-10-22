@@ -39,4 +39,6 @@ Oförändrad: `rls_enabled_no_policy` 5, `authenticated_security_definer_functio
 
 ### Inte gjort
 
+**Synken är inte aktiverad.** Ingen workflow kör `scripts/arbetslage_synk.py` i denna PR, och tabellen är tom. C2 R2 (#160): skriptet hämtade bara de 50 senast ändrade PR:erna. Det hämtar nu alla öppna PR:er sida för sida och stängda tills sjudygnsgränsen passerats; blir bilden större än 200 rader, eller fler än 20 sidor per lista, skrivs ingenting. Proven ligger i `tests/test_arbetslage_synk.py` (klassen `Paginering`).
+
 Tabellen fylls först när synkjobbet för arbetsläget (`scripts/arbetslage_synk.py`, schemalagt workflow) är på plats; workflowen är Codex scope och beställd i #143. Ingen budget, inget mandat, ingen flagga och ingen produktstart har ändrats.
