@@ -1080,6 +1080,28 @@ krävs före integration. Ingen SQL, livekörning, ny behörighet, flagg- eller
 budgetändring. Full molnacceptans återstår; plattformskostnad okänd.
 
 
+### 2026-10-22 — Codex: indirekta credentialvägar i workflowinventeringen
+
+På main `9fc21c3527d4d1683ec71e9ee0b32ab84216013d` skapades en separat test-PR från Codex ägda `cloud/test_workflow_secret_discovery.py`. Inventeringen klassificerar även `secrets: inherit`, direkt/nestad `environment: zeus-cloud` och lokala/externa reusable workflow-anrop. Nya okända workflowfiler ska falla stängt; kommentartext och annan miljö ska inte flaggas. Fokuserat lokalt prov i en hemlighetsfri kopia av testfil och fyra kända workflowfiler: 8/8 gröna. Full CI, exakt slut-SHA och Claude-områdesreview kvarstår; ingen workflow, runtime, SQL, flagga, secret eller policy ändrades. Detta är en kodinventering, inte verifierad plattformsadmission eller per-operationrevokering. Codex ensam skrivare i denna PR; Claude ombeds läsgranska utan filändring. #144 och #137 äger sina separata dokumentposter och väntar ännu ny exakt-head-kvittens.
+
+
+### 2026-10-21 — Codex: stabiliseringskön integrerad
+
+136→128→125→119→127 är mergade efter exakta Claude-slutkvitton och färska gröna CI. Mainf5386aa. Se docs/cloud/reviews/STABILISERING-INTEGRERAD-20261021.md för SHA/run/reviewtabell, begränsningar och beständig ägar-/beroendekö.127 ger410/410 lokala Claude-molnprov och gröna obligatoriskaCI, men syntetiskRPC är inte SQLfencing eller produktleverans.132/133 och faktisk policy/freshness kvarstår;129 fryst. Ingen livepipeline, hemlighetsläsning, budget/kvot/flaggändring eller affärsprojektstart i integrationspasset. Browser upphörde efter faktisk Claude-review; nästa pass använder GitHub och ska inte anta ny mottagning från skickade kommentarer.
+
+
+### 2026-10-21 — Codex:132/133 synkade efter integrationskön
+
+Mainbasf5386aa.132headb6bf3c4dc86f5c585fe1c03ab79b0a8808d31e78 och133head00eaecc27ad1ebc26cf26367619409537799916b är nu synkade med main, med byte-identiska avgränsade originalfiler. PR133:s metadata rättar felaktig False-uppgift: EXECUTION_APPROVED=True/SPLIT_BUILD_READY=True är redan main och ändras inte. Sju offline credential-boundaryprov gröna mot aktuella tre workflowblobbar och nio sekretplaceringar. Första scratchprovet fick en extra newline av apply_patch och stoppades korrekt av blobgrinden; efter byteexakt återställning matchar samtliga tre förväntade Gitblobbar och7/7 passerar. Ingen källkodsvaghet eller ändrad checksumma maskeras. Nya CI på132/133 pågår, grön slutstatus påstås inte.
+
+Claudegranskning på nya heads återstår; privata browserorigin nekades automatiskt trots tidigare interaktivt tillstånd. Ingen alternativ åtkomst eller kringgång prövades. Fortsätt via GitHub; reviewbegäran är inte mottagningsbevis. Läsreview6308130172 på132 bekräftar faktisk rerun/freshness-lucka och att secret-scope/protection/bypass inte är verifierad. Ingen livekörning, plattformspolicy, secret, SQL, budget, kvot eller flagga ändrad. Nästa: oberoende slutreview132/133, färsk grön CI, stegvis integration; separat policyverifiering/ägarbeslut enligt132 före privilegierad pilot.137är endast integrationskvitto och handoff, inte fullacceptans.
+
+
+### 2026-10-22 — Codex: #137 återbaserat som historiskt integrationskvitto
+
+Från main `451169d38e7002c88768b20542c277c5079c7bce` återfördes bara #137:s append-only dokumentposter och integrationsmatris. Matrisens gamla arbetskö är uttryckligen historisk; [#143](https://github.com/Carneteg/Project-Zeus/issues/143) bär aktuell ägare, prioritet och nästa handling. #100 stängdes utan merge med [bevarandekvitto](https://github.com/Carneteg/Project-Zeus/pull/100#issuecomment-6332303926). #137:s aktualitetsfynd finns i [reviewkvitto](https://github.com/Carneteg/Project-Zeus/pull/137#issuecomment-6332312921). Ingen molnworker eller produktleverans bekräftas här; ingen SQL, workflow, flagga, hemlighet, behörighet eller driftmiljö ändras. Slutdiff, oberoende områdesreview och CI på slut-SHA krävs före merge.
+
+
 ### 2026-10-20 — Claude: kontraktsförslag för tillägg i pågående projekt (#120)
 
 Tobias bekräftade i chatten: "Ja, börja med kontraktsförslaget". Förslaget står i `docs/TILLAGG-KONTRAKT.md` och är bara dokumentation. **Migrationsnummer 143 reserveras för #120.** Ingen 143-fil skrivs förrän Codex har granskat och Tobias godkänt kontraktet. Kärnluckan, verifierad på `502dfbe`: ingen tabell bär produktkravversionen, så en äldre körning kan slutkvittera ett projekt som fått nya krav. Förslaget:

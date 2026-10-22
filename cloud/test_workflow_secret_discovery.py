@@ -27,6 +27,19 @@ SECRET_USAGE = re.compile(
 )
 
 
+# Discover implicit grants and the protected environment gate as well.
+# This is a conservative inventory signal, not a YAML or runtime policy parser.
+SECRET_INHERIT = re.compile(
+    r"""(?m)^[ \t]*secrets[ \t]*:[ \t]*['"]?inherit['"]?[ \t]*(?:#.*)?$"""
+)
+ANY_ENVIRONMENT = re.compile(
+    r"""(?mi)(?:^[ \t]*|[{,][ \t]*)['"]?environment['"]?[ \t]*:"""
+)
+REUSABLE_WORKFLOW = re.compile(
+    r"""(?m)^[ \t]*uses[ \t]*:[ \t]*['"]?[^ \t#'"\n]*\.github/workflows/[^ \t#'"\n]+"""
+)
+
+
 class CredentialWorkflowDiscoveryError(AssertionError):
     """A workflow credential consumer is missing from the reviewed inventory."""
 
@@ -43,7 +56,9 @@ def workflow_sources():
 def credential_workflows(sources):
     return frozenset(
         path for path, source in sources.items()
-        if SECRET_USAGE.search(source)
+        if any(pattern.search(source) for pattern in (
+            SECRET_USAGE, SECRET_INHERIT, ANY_ENVIRONMENT, REUSABLE_WORKFLOW
+        ))
     )
 
 
@@ -128,6 +143,45 @@ class WorkflowCredentialDiscovery(unittest.TestCase):
                     CredentialWorkflowDiscoveryError, "stale=\\['"
                 ):
                     validate_inventory(changed)
+
+    def test_implicit_credentials_environment_and_reusable_calls_fail_closed(self):
+        examples = (
+            "jobs:\n  call:\n    secrets: inherit\n",
+            "jobs:\n  deploy:\n    environment: zeus-cloud\n",
+            "jobs:\n  deploy:\n    environment:\n      name: 'zeus-cloud'\n",
+            "jobs:\n  deploy:\n    environment: { name: zeus-cloud }\n",
+            "jobs:\n  deploy:\n    environment: ${{ inputs.target }}\n",
+            "jobs:\n  deploy:\n    environment: Zeus-Cloud\n",
+            "jobs:\n  deploy:\n    environment:\n      url: x\n      name: zeus-cloud\n",
+            "jobs:\n  deploy:\n    environment: {url: x, name: zeus-cloud}\n",
+            "jobs:\n  deploy:\n    environment:\n      name: ${{ inputs.e }}\n",
+            "jobs:\r\n  deploy:\r\n    environment: zeus-cloud\r\n",
+            "jobs: {deploy: {environment: zeus-cloud}}\n",
+            "jobs:\n  deploy:\n    environment: staging\n",
+            "jobs:\n  call:\n    uses: org/repo/.github/workflows/build.yml@v1\n",
+            "jobs:\n  call:\n    uses: ./.github/workflows/build.yaml\n",
+        )
+        baseline = workflow_sources()
+        for index, source in enumerate(examples):
+            with self.subTest(index=index):
+                path = f".github/workflows/unreviewed-{index}.yml"
+                self.assertEqual(
+                    credential_workflows({path: source}), frozenset({path})
+                )
+                with self.assertRaisesRegex(
+                    CredentialWorkflowDiscoveryError, "unreviewed-"
+                ):
+                    validate_inventory({**baseline, path: source})
+
+    def test_comments_and_unrelated_workflow_text_are_not_credentials(self):
+        path = ".github/workflows/unrelated.yml"
+        source = (
+            "# secrets: inherit\n"
+            "# environment: zeus-cloud\n"
+            "# uses: org/repo/.github/workflows/build.yml@v1\n"
+            "jobs:\n  harmless:\n    runs-on: ubuntu-latest\n"
+        )
+        self.assertEqual(credential_workflows({path: source}), frozenset())
 
     def test_plain_word_secrets_does_not_create_false_positive(self):
         sources = {
