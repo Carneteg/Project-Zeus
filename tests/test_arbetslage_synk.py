@@ -106,6 +106,62 @@ class Rader(unittest.TestCase):
         self.assertTrue(s.rader_fran_steg(steg, 1))
 
 
+class Paginering(unittest.TestCase):
+    """C2 R2: alla öppna PR:er och alla mergade inom sju dygn, oavsett hur många nyare poster som finns."""
+
+    def fejk(self, oppna, stangda):
+        anrop = []
+
+        def get(url, token):
+            anrop.append(url)
+            if "/check-runs" in url:
+                return {"check_runs": [{"status": "completed", "conclusion": "success"}]}
+            q = dict(x.split("=", 1) for x in url.split("?", 1)[1].split("&"))
+            lista = oppna if q["state"] == "open" else stangda
+            sida, per = int(q["page"]), int(q["per_page"])
+            return lista[(sida - 1) * per: sida * per]
+        return get, anrop
+
+    def tid(self, timmar):
+        return (NU - dt.timedelta(hours=timmar)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def test_more_than_50_newer_items_and_an_old_open_pr_are_all_included(self):
+        # 130 mergade inom sju dygn (nyast först), sedan äldre; en öppen PR som inte ändrats på en månad.
+        stangda = [pr(1000 + i, state="closed", merged_at=self.tid(i), updated_at=self.tid(i)) for i in range(130)]
+        stangda += [pr(500 + i, state="closed", merged_at=self.tid(200 + i), updated_at=self.tid(200 + i)) for i in range(150)]
+        gammal = pr(7, updated_at=self.tid(24 * 30))
+        get, anrop = self.fejk([gammal], stangda)
+        prs, checks = s.hamta_github("Carneteg/Project-Zeus", "t", NU, get)
+        nr = {p["number"] for p in prs}
+        self.assertIn(7, nr)
+        self.assertTrue(all(1000 + i in nr for i in range(130)))
+        self.assertEqual(set(checks), {7})
+        # Stängda hämtas tills sidan passerat gränsen (sida 2 slutar efter sju dygn), inte alla 280.
+        self.assertEqual(sum("state=closed" in u for u in anrop), 2)
+        rader = s.ogonblicksbild(prs, checks, [], NU)
+        self.assertEqual(sum(r["pr_lage"] == "mergad" for r in rader), 130)
+        self.assertIn("pr-7", {r["nyckel"] for r in rader})
+
+    def test_every_open_page_is_read(self):
+        oppna = [pr(2000 + i) for i in range(150)]
+        get, anrop = self.fejk(oppna, [])
+        prs, _ = s.hamta_github("Carneteg/Project-Zeus", "t", NU, get)
+        self.assertEqual(len(prs), 150)
+        self.assertEqual(sum("state=open" in u for u in anrop), 2)
+
+    def test_more_than_200_rows_writes_nothing(self):
+        stangda = [pr(3000 + i, state="closed", merged_at=self.tid(i % 100), updated_at=self.tid(i % 100)) for i in range(201)]
+        get, _ = self.fejk([], stangda)
+        prs, checks = s.hamta_github("Carneteg/Project-Zeus", "t", NU, get)
+        with self.assertRaises(ValueError):
+            s.ogonblicksbild(prs, checks, [], NU)
+
+    def test_endless_pages_stop_the_sync(self):
+        get = lambda url, token: [pr(1, state="closed", merged_at=self.tid(1), updated_at=self.tid(1))] * s.SIDA
+        with self.assertRaises(ValueError):
+            s.hamta_github("Carneteg/Project-Zeus", "t", NU, get)
+
+
 class Main(unittest.TestCase):
     def test_without_token_nothing_is_fetched(self):
         import os
