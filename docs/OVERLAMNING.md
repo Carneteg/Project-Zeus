@@ -1106,6 +1106,10 @@ Från main `451169d38e7002c88768b20542c277c5079c7bce` återfördes bara #137:s a
 
 Tobias: "Frys #123 och börja med migration 143". `supabase/migrations/143_projekt_tillagg.sql` implementerar #123 §4–§7 och §5.4 (sammanslagning vid 30 krav). PC-workern fryser leveransen mot granskningens version före pushen, kvittot bär tupeln och agentens `projekt_klar` verkställs först efter leveransen; granskaren anger `verifierade_tillagg`. De versionsfria `zeus_projekt_klar(uuid,text)` och `zeus_projekt_kvitto(uuid,text,text[])` tas bort. Lokalt: självtest 15/15 (sex medvetna mutanter fångade), hela DB-sviten 74 sviter 482/482, Python 526 OK, cloud OK, klienttester OK. `STATUS.json`: 143 `ej_i_drift`. **Driftordning:** 145 ligger i drift före 143; raden `-- körs efter: 145` och `tests/db/selftest.sh` gör CI-ordningen lika med driften. **Molnvägen (Codex, §9.1):** `molnbygge` sparar projektgranskning med 7 parametrar, vilket 143 nekar; 143 får därför inte köras i drift före Codex anslutning av 134–137 och handlern `krav_sammanslagning`. Ingen produktions-SQL, flagga, budget eller UI-flik i denna PR.
 
+### 2026-10-22 — Codex: 146:s samtidighetsprov till obligatorisk CI
+
+Claude rättade #153 R1 på `a2946a387c523f9efa94d0a61c13c1f5c23e23b8`; ordinarie CI är 4/4 grön. Codex äger en separat workflow-PR från main `12b587af7db123c071c356bf892988c840e45c32` som kör `tests/db/larande_kontroll.sh` direkt efter databasens självtest och 099-raceprovet. Ingen SQL, migration, flagga, secret, behörighet eller drift ändras. #153 förblir draft tills den nya obligatoriska CI-körningen är grön och Claude har granskat workflowdiffens exakta head.
+
 
 ### 2026-10-22 — Codex: autonom lösare före blockerad (#163)
 

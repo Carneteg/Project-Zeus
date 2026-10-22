@@ -329,6 +329,10 @@ Från main `451169d38e7002c88768b20542c277c5079c7bce` återfördes bara #137:s a
 
 #123 fryst rev 6 efter Codex C2 6333383376. 143 med självtest, PC-worker, granskning.py, kontrakt och CHECKSUMS i draft-PR för Codex granskning. Codex delar enligt #123 §9.1: molngrindar 134–137 och handlern `krav_sammanslagning`; 143 i drift först tillsammans med dem och efter Tobias ja.
 
+### 2026-10-22 — Codex: 146:s samtidighetsprov till obligatorisk CI
+
+Claude rättade #153 R1 på `a2946a387c523f9efa94d0a61c13c1f5c23e23b8`; ordinarie CI är 4/4 grön. Codex äger en separat workflow-PR från main `12b587af7db123c071c356bf892988c840e45c32` som kör `tests/db/larande_kontroll.sh` direkt efter databasens självtest och 099-raceprovet. Ingen SQL, migration, flagga, secret, behörighet eller drift ändras. #153 förblir draft tills den nya obligatoriska CI-körningen är grön och Claude har granskat workflowdiffens exakta head.
+
 
 ### 2026-10-22 — Codex: autonomigrind i separat draft #163
 
