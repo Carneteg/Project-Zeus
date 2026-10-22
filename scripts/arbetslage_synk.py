@@ -1,0 +1,196 @@
+"""Arbetsläget (147): synkar PR:er och steg till zeus_arbetslage för Kommandobryggan.
+
+Källor:
+  - GitHub-PR:er i repot (öppna, och mergade de senaste 7 dygnen), med CI på varje öppen PR:s head.
+    Läge, ansvarig, vad den väntar på och nästa steg står i en dold rad i PR-beskrivningen:
+
+        <!-- zeus-läge
+        läge: väntar          (pågår | väntar | stoppad | ej påbörjad | klar)
+        ansvarig: claude      (claude | codex | tobias)
+        väntar på: Merge (Tobias)
+        nästa: Driftsätt workern före 146
+        område: C1 3A agent
+        -->
+
+    En mergad PR är alltid klar. En öppen PR utan raden visas som väntar, med orsaken att raden saknas.
+  - docs/arbetslage.json: steg som inte är PR:er (drift, beslut, kommande arbete), samma fält.
+
+Skriver en ögonblicksbild med zeus_arbetslage_synk (service_role). Körs av ett schemalagt jobb med
+GitHubs egen token (GITHUB_TOKEN) och SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY. Inga värden skrivs ut.
+
+  python3 scripts/arbetslage_synk.py --torr   # visar bilden, skriver inget
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import sys
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+STEG_FIL = ROOT / "docs" / "arbetslage.json"
+KALLA = "github"
+MERGAD_DAGAR = 7
+
+LAGEN = {"pågår": "pagar", "pagar": "pagar", "väntar": "vantar", "vantar": "vantar", "stoppad": "stoppad",
+         "ej påbörjad": "ej_paborjad", "ej_paborjad": "ej_paborjad", "klar": "klar"}
+ANSVARIGA = ("claude", "codex", "tobias")
+FALT = {"läge": "lage", "lage": "lage", "ansvarig": "ansvarig", "väntar på": "vantar_pa", "vantar_pa": "vantar_pa",
+        "nästa": "nasta", "nasta": "nasta", "område": "omrade", "omrade": "omrade"}
+BLOCK = re.compile(r"<!--\s*zeus-läge\s*\n(.*?)-->", re.S | re.I)
+LANK = re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$")
+NYCKEL = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+
+
+def lasa_block(body: str | None) -> dict:
+    """Fälten i PR-beskrivningens zeus-läge-rad. Okända rader och värden ignoreras."""
+    m = BLOCK.search(body or "")
+    if not m:
+        return {}
+    ut = {}
+    for rad in m.group(1).splitlines():
+        if ":" not in rad:
+            continue
+        k, v = rad.split(":", 1)
+        falt = FALT.get(k.strip().lower())
+        v = v.strip()
+        if not falt or not v:
+            continue
+        if falt == "lage":
+            v = LAGEN.get(v.lower())
+        elif falt == "ansvarig":
+            v = v.lower() if v.lower() in ANSVARIGA else None
+        if v:
+            ut[falt] = v[:300]
+    return ut
+
+
+def ci_lage(check_runs: list[dict]) -> str:
+    """CI på en head: rod om något föll, kor om något körs, gron om allt gick igenom, annars okand."""
+    if not check_runs:
+        return "okand"
+    if any(c.get("conclusion") in ("failure", "timed_out", "cancelled", "action_required") for c in check_runs):
+        return "rod"
+    if any(c.get("status") != "completed" for c in check_runs):
+        return "kor"
+    if all(c.get("conclusion") in ("success", "neutral", "skipped") for c in check_runs):
+        return "gron"
+    return "okand"
+
+
+def rad_fran_pr(pr: dict, check_runs: list[dict] | None, ordning: int) -> dict | None:
+    """En rad för en PR, eller None för en stängd PR som inte mergades."""
+    mergad = bool(pr.get("merged_at"))
+    if pr.get("state") == "closed" and not mergad:
+        return None
+    block = lasa_block(pr.get("body"))
+    lank = pr.get("html_url") or ""
+    if not LANK.match(lank):
+        return None
+    ansvarig = block.get("ansvarig") or ("codex" if "codex" in (pr.get("head", {}).get("ref") or "") else "claude")
+    rad = {
+        "nyckel": f"pr-{int(pr['number'])}", "typ": "pr", "sak": (pr.get("title") or "")[:200] or f"PR {pr['number']}",
+        "ansvarig": ansvarig, "pr": int(pr["number"]), "lank": lank, "ordning": ordning,
+        "pr_lage": "mergad" if mergad else ("utkast" if pr.get("draft") else "oppen"),
+        "andrad_at": pr.get("updated_at"),
+    }
+    if mergad:
+        rad.update(lage="klar", nasta="Mergad")
+    else:
+        rad["lage"] = block.get("lage") or "vantar"
+        rad["vantar_pa"] = block.get("vantar_pa") or ("" if block else "Ingen zeus-läge-rad i PR-beskrivningen")
+        rad["nasta"] = block.get("nasta", "")
+        rad["ci"] = ci_lage(check_runs or [])
+        sha = (pr.get("head") or {}).get("sha") or ""
+        if re.fullmatch(r"[0-9a-f]{40}", sha):
+            rad["head_sha"] = sha
+    if block.get("omrade"):
+        rad["omrade"] = block["omrade"]
+    return rad
+
+
+def rader_fran_steg(steg: list[dict], start: int) -> list[dict]:
+    """Stegen i docs/arbetslage.json. Ett ogiltigt steg stoppar synken (rättas i filen)."""
+    ut = []
+    for i, s in enumerate(steg):
+        nyckel = str(s.get("nyckel", ""))
+        lage = LAGEN.get(str(s.get("lage", "")).lower())
+        ansvarig = str(s.get("ansvarig", "")).lower()
+        if not NYCKEL.match(nyckel) or nyckel.startswith("pr-") or not lage or ansvarig not in ANSVARIGA or not s.get("sak"):
+            raise ValueError(f"docs/arbetslage.json: steg {i + 1} är ogiltigt (nyckel, läge, ansvarig och sak krävs)")
+        ut.append({"nyckel": nyckel, "typ": "steg", "lage": lage, "sak": str(s["sak"])[:200], "ansvarig": ansvarig,
+                   "vantar_pa": str(s.get("vantar_pa", ""))[:300], "nasta": str(s.get("nasta", ""))[:300],
+                   "omrade": str(s.get("omrade", ""))[:100], "ordning": start + i})
+    return ut
+
+
+def ogonblicksbild(prs: list[dict], checks: dict[int, list[dict]], steg: list[dict], nu: dt.datetime) -> list[dict]:
+    """Hela bilden: öppna PR:er och nyligen mergade, sedan stegen. Mergade äldre än en vecka tas inte med."""
+    grans = nu - dt.timedelta(days=MERGAD_DAGAR)
+    rader = []
+    for pr in sorted(prs, key=lambda p: -int(p["number"])):
+        if pr.get("merged_at") and dt.datetime.fromisoformat(pr["merged_at"].replace("Z", "+00:00")) < grans:
+            continue
+        rad = rad_fran_pr(pr, checks.get(int(pr["number"])), len(rader) + 1)
+        if rad:
+            rader.append(rad)
+    rader += rader_fran_steg(steg, len(rader) + 1)
+    if len(rader) > 200:
+        raise ValueError("fler än 200 rader i arbetsläget")
+    return rader
+
+
+def _get(url: str, token: str) -> object:
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+                                               "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "zeus-arbetslage"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def hamta_github(repo: str, token: str) -> tuple[list[dict], dict[int, list[dict]]]:
+    prs = _get(f"https://api.github.com/repos/{repo}/pulls?state=all&sort=updated&direction=desc&per_page=50", token)
+    checks = {}
+    for pr in prs:
+        if pr.get("state") == "open":
+            sha = urllib.parse.quote(pr["head"]["sha"])
+            checks[int(pr["number"])] = _get(f"https://api.github.com/repos/{repo}/commits/{sha}/check-runs?per_page=100",
+                                             token).get("check_runs", [])
+    return prs, checks
+
+
+def skriv(rader: list[dict]) -> dict:
+    url = os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/rpc/zeus_arbetslage_synk"
+    key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+    req = urllib.request.Request(url, method="POST", data=json.dumps({"p_kalla": KALLA, "p_rader": rader}).encode("utf-8"),
+                                 headers={"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--torr", action="store_true", help="visa bilden, skriv inget")
+    args = ap.parse_args(argv)
+    repo = os.environ.get("GITHUB_REPOSITORY", "Carneteg/Project-Zeus")
+    token = os.environ.get("GITHUB_TOKEN", "")
+    if not token:
+        print("GITHUB_TOKEN saknas; inget hämtades.", file=sys.stderr)
+        return 2
+    steg = json.loads(STEG_FIL.read_text(encoding="utf-8")).get("steg", []) if STEG_FIL.exists() else []
+    prs, checks = hamta_github(repo, token)
+    rader = ogonblicksbild(prs, checks, steg, dt.datetime.now(dt.timezone.utc))
+    if args.torr:
+        print(json.dumps(rader, ensure_ascii=False, indent=1))
+        return 0
+    svar = skriv(rader)
+    print(f"arbetsläget: {svar.get('skrivna')} rader skrivna, {svar.get('borttagna')} borttagna")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
