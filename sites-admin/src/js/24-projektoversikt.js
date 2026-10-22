@@ -36,13 +36,57 @@ function d2Lagetext(p,r){
  else if(p.phase)nu=String(p.phase).toLowerCase();
  return status+(nu?' · '+nu:'');
 }
-function d2Larm(r){
- const l=typeof projektByggLage==='function'?projektByggLage(r):null;if(!l)return '';
- const n=Number(r.bygg_misslyckade)||1;
- const rubrik=n===1?'Det senaste bygget misslyckades':n===2?'De två senaste byggena misslyckades':'De '+n+' senaste byggena misslyckades';
- const text=l.pc?'Köragenten vet inte vilket repo projektet ska byggas i (inställningen ZEUS_PRODUKTER_REPO saknas på datorn). Ange produkt-repo och kör igen. Inga modellanrop gjordes, så inget kostade pengar.':l.orsak;
- const lank=l.pc?'<a href="#settings">Öppna inställningar</a>':'<a href="#card-drift">Öppna felkön</a>';
- return '<div class="d2p-larm" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6"/><path d="M12 16.5h.01"/></svg><div><strong>'+esc(rubrik)+'</strong><p>'+esc(text)+'</p></div>'+lank+'</div>';
+function d2ProjektDiagnos(p,r){
+ const pid=p.id,felko=d2Felko()||[];
+ const task=PF.tasks.filter(t=>t.board_project_id===pid&&t.status==='failed').sort((a,b)=>String(b.completed_at||b.created_at).localeCompare(String(a.completed_at||a.created_at)))[0]||null;
+ const ko=task?felko.find(x=>x.id===task.id):null;
+ const raw=String(ko?.senaste_fel||ko?.felko_orsak||task?.error||r?.senaste_fel||r?.kraver_atgard||'').trim();
+ const stoppad=['stoppad','pausad'].includes(p.status),misslyckad=!!task||Number(r?.bygg_misslyckade)>0;
+ if(!stoppad&&!misslyckad&&!r?.kraver_atgard)return null;
+ const lower=raw.toLocaleLowerCase('sv-SE');
+ let rubrik='Projektet är stoppat',orsak=raw,steg=task?.goal||'Orsaken kunde inte knytas till ett specifikt steg';
+ let atgard='Öppna felkön och kontrollera den senaste körningens logg. Registrera orsaken innan projektet startas om.';
+ let ansvar='Driftansvarig';
+ if(/ZEUS_PRODUKTER_REPO/i.test(raw)){
+  rubrik='Byggplatsen saknar produkt-repo';
+  orsak='Köragenten vet inte vilket repo projektet ska byggas i eftersom ZEUS_PRODUKTER_REPO saknas.';
+  atgard='Ange och verifiera ZEUS_PRODUKTER_REPO i körmiljön. Kontrollera sedan byggplatsen och köa samma checkpoint igen.';
+  ansvar='Driftansvarig för körmiljön';
+ }else if(/budget|kostnadstak|taket|\b402\b/.test(lower)||r?.kraver_atgard){
+  rubrik='Budgetgrinden stoppade projektet';
+  orsak=raw||'Projektets budget eller Zeus globala kostnadstak tillåter inte nästa steg.';
+  atgard='Minska omfattningen eller godkänn en budgetändring. Kontrollera både projektbudgeten och Zeus globala tak före ny körning.';
+  ansvar='Projektägaren';
+ }else if(/secret|nyckel|credential|behörighet|permission|\b401\b|\b403\b/.test(lower)){
+  rubrik='En integration eller behörighet saknas';
+  orsak=raw;
+  atgard='Kontrollera projektets integrationsbehov, rätt konto och minsta scope. Lägg eventuell nyckel via den säkra write-only-vägen och verifiera åtkomsten före ny körning.';
+  ansvar='Integrationsansvarig';
+ }else if(/migration|schema|relation|column|function|rpc/.test(lower)){
+  rubrik='Databaskontraktet stämmer inte';
+  orsak=raw;
+  atgard='Jämför appens förväntade schema med migrationshistoriken. Kör inte SQL igen om tidigare resultat är oklart; verifiera först exakt migration och funktion.';
+  ansvar='Databasansvarig';
+ }else if(/timeout|timed out|nätverk|network|\b5\d\d\b/.test(lower)){
+  rubrik='En extern tjänst svarade inte korrekt';
+  orsak=raw;
+  atgard='Kontrollera tjänstens driftstatus och om föregående försök hann ge effekt. Försök igen först när utfallet är verifierat.';
+  ansvar='Driftansvarig';
+ }else if(raw){
+  rubrik=misslyckad?'Det senaste steget misslyckades':'Projektet stoppades av en kontroll';
+  atgard='Öppna felkön och den senaste körningens logg. Rätta den registrerade orsaken och verifiera sedan samma steg innan omstart.';
+  ansvar='Ansvarig för det misslyckade steget';
+ }else{
+  orsak='Ingen maskinläsbar felorsak finns i projektets driftdata. Statusen ensam räcker inte för en säker omstart.';
+ }
+ return {rubrik,orsak,steg,atgard,ansvar,task,tid:task?.completed_at||task?.created_at||null,raw};
+}
+function d2Larm(p,r){
+ const d=d2ProjektDiagnos(p,r);if(!d)return '';
+ const tekniskt=d.raw?'<details><summary>Tekniska detaljer</summary><p>'+esc(d.raw)+(d.task?' · uppdrag '+esc(d.task.id):'')+(d.tid?' · '+esc(d2Tid(d.tid)):'')+'</p></details>':'';
+ return '<div class="d2p-larm" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6"/><path d="M12 16.5h.01"/></svg><div><strong>'+esc(d.rubrik)+'</strong>'
+  +'<dl><dt>Orsak</dt><dd>'+esc(d.orsak)+'</dd><dt>Stoppat steg</dt><dd>'+esc(d.steg)+'</dd><dt>Rekommenderad åtgärd</dt><dd>'+esc(d.atgard)+'</dd><dt>Vem behöver agera</dt><dd>'+esc(d.ansvar)+'</dd></dl>'+tekniskt+'</div>'
+  +'<a href="#card-drift">Öppna felkön</a></div>';
 }
 // Vilka projekt som har "Mer om projektet" utfällt; ritas in i html:en så att en omritning inte fäller ihop den.
 const d2MerOppen=new Set();
@@ -64,7 +108,7 @@ function projektOversiktHtml(p){
  const felko=d2Felko()||[];
  const korningar=uppdrag.length?'<ul class="d2p-korningar">'+uppdrag.map(t=>{
   const [lage,klass]=D2_UPPDRAG[t.status]||[String(t.status||'Okänd'),''];
-  const f=felko.find(x=>x.id===t.id),orsak=t.status==='failed'?d2KortFel(f?.senaste_fel||f?.felko_orsak||(r&&uppdrag[0]===t?r.senaste_fel:'')):'';
+  const f=felko.find(x=>x.id===t.id),orsak=t.status==='failed'?d2KortFel(f?.senaste_fel||f?.felko_orsak||t.error||(r&&uppdrag[0]===t?r.senaste_fel:'')):'';
   return '<li><div><b>'+esc(t.goal||'Uppdrag utan beskrivning')+'</b><small>'+esc(d2Tid(t.created_at))+(orsak?' · '+esc(orsak):'')+'</small></div><span class="d2p-chip '+klass+'">'+esc(lage)+'</span></li>';
  }).join('')+'</ul>':'<div class="d2p-korningar"><p class="d2p-tom">Inga körningar ännu.</p></div>';
  return '<section class="d2p" aria-label="Projektets läge">'
@@ -73,7 +117,7 @@ function projektOversiktHtml(p){
   +'<div class="d2p-knappar">'+(repo?'<a href="'+esc(repo)+'" target="_blank" rel="noopener noreferrer">Öppna repo</a>':'')
   +'<button type="button" class="primary" data-d2-kor="'+esc(pid)+'"'+(kanKora?'':' disabled')+' title="'+esc(korTitel)+'">Kör bygget igen</button></div></div>'
   +'<p id="d2KorMeddelande" class="muted" role="status" aria-live="polite" hidden></p>'
-  +d2Larm(r)
+  +d2Larm(p,r)
   +'<div><h3>Från idé till leverans</h3><ol class="d2p-steg">'+steg.map(s=>'<li class="'+s[2]+'"><small>'+esc(s[1])+'</small><b>'+esc(s[0])+'</b></li>').join('')+'</ol></div>'
   +'<div class="d2p-tal">'
   +'<article><h4>Byggbudget</h4><strong>'+d2Kr(spent)+'</strong><div class="d2p-matare" role="meter" aria-label="Förbrukad byggbudget" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><span style="width:'+pct+'%"></span></div><p>av '+(budget>0?d2Kr(budget):'–')+'</p></article>'
