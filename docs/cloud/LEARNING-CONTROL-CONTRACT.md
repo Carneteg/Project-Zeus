@@ -1,6 +1,6 @@
 # Kontrollkontrakt för Zeus lärandeloop (C1)
 
-Status: **förslag rev 6 (C2 R1–R7 rättade; Tobias valde 2026-10-22 Anthropic webbsökning, §7.2d), inte fryst, inte implementerat**
+Status: **förslag rev 7 (C2 R1–R9 rättade; Tobias valde 2026-10-22 Anthropic webbsökning, §7.2d), inte fryst, inte implementerat**
 Bas: `main@451169d38e7002c88768b20542c277c5079c7bce`
 Skrivande ägare: Claude (kontrollplan: DB, agent, UI). Granskare: Codex (C2).
 Underlag: #140 (kommentarerna 6321234815, 6321575818 och 6323006055), #141 `8221486c`, #142 `da4b01f9`, och kontraktet för freshness och revokering i #132.
@@ -371,15 +371,37 @@ Verifierat i Anthropics dokumentation 2026-10-22 (källor i §16.2): 10 USD per 
 
 **Priser i katalogen (146).**
 - `vaxel.websok_sek_per_sokning`: ägaren sätter värdet, och det loggas som andra inställningar. Saknat värde betyder okänt pris, och då görs inget anrop (§7.2).
-- `vaxel.websok_tokens_per_sokning`, standard 20 000: en försiktig uppskattning av sökresultatets input-tokens, som bara används för reservationen.
+- `zeus_model_prices.kontext_tak_tokens` (ny nullbar kolumn): modellens största tillåtna input i ett enda anrop, enligt leverantörens modelldokumentation. Klassen `research` får bara routas till en modell där värdet är satt. Saknas värdet görs inget anrop.
 
-**Reservation** i samma rad i `zeus_vaxel_log` och under samma guard (114, med globalt lås först):
+**Hård övre gräns före anropet (rättat efter C2 R8).** Sökresultatens storlek styrs inte av oss, så ingen uppskattning används. Gränsen bygger på två saker som begränsar varje anrop:
+- Ett enda Messages-anrop kan aldrig ta mer input än modellens kontextfönster. Det gäller även sökresultat, eftersom de räknas som input i samma anrop.
+- Svaret begränsas av `max_tokens`.
 
-`estimateCostSek(request) + max_uses × (websok_sek_per_sokning + websok_tokens_per_sokning × sek_per_mtok_in / 1e6)`
+**Inga fortsättningar.** Klassen `research` gör exakt **ett** HTTP-anrop. `stop_reason: "pause_turn"` fortsätts inte, och det som kommit bokförs som ett avslutat anrop. Ett nytt anrop är en ny reservation med ny nyckel. Prompt-cache används inte i klassen.
 
-**Avräkning:** `actualCostSek(usage) + web_search_requests × websok_sek_per_sokning`. Sökresultatens tokens ingår redan i `usage`.
-- Vid `fel` sätts 0 kr, som för andra växelanrop. Anthropic debiterar inte en misslyckad sökning.
-- Om ett lyckat anrop kostar mer än reservationen, för att resultaten var större än uppskattat, bokförs den verkliga kostnaden, eftersom den har uppstått. Raden markeras `over_reservation=true` (ny kolumn i `zeus_vaxel_log`, 146) och syns i UI. Taket kan då överskridas med högst den skillnaden för ett pågående anrop. Det är samma kända gräns som för efterbokad agentkostnad i §7.2b, och den redovisas, inte döljs.
+**Reservation** i samma rad i `zeus_vaxel_log` och under samma guard (114, med globalt lås först) är det dyraste möjliga utfallet:
+
+`worst = (kontext_tak_tokens × sek_per_mtok_in × lang_kontext_faktor + max_tokens × sek_per_mtok_out) / 1e6 + max_uses × websok_sek_per_sokning`
+
+- Om `zeus_manad_kostnad(null) + aktiva reservationer + worst > budget.manadstak_totalt_sek` nekas anropet **före** någon effekt, med `budget_spärr: gemensamt månadstak`.
+- Därmed kan ett anrop som går igenom guarden inte driva totalen över 500 kr, så länge katalogens priser och kontexttak stämmer.
+- Exempel: med 200 000 tokens kontext, 30 kr per Mtok in, 150 kr per Mtok ut, `max_tokens` 2 000 och `max_uses` 3 blir det 6 + 0,3 + 3 × sökpriset. Siffrorna är bara ett räkneexempel och inte verifierade priser.
+
+**Avräkning (rättat efter C2 R9).** Tokenkostnad och sökavgift avräknas var för sig, och bara det som faktiskt observerats bokförs.
+
+| Utfall | Bokförs | Status |
+|---|---|---|
+| HTTP 200 med `usage` (även om ett `web_search_tool_result_error` finns i svaret) | `actualCostSek(usage) + usage.server_tool_use.web_search_requests × websok_sek_per_sokning`. Tokens debiteras alltid. Sökavgift bara för räknade sökningar | `klar` |
+| HTTP 4xx från Anthropic (400, 401, 403, 404, 413, 429) med felkropp, alltså avvisat före körning | 0 kr | `fel` |
+| Transportfel, timeout, avbruten ström, 5xx/529, eller svar utan tolkbar `usage` | Ingenting avräknas. **Hela reservationen ligger kvar** och räknas i månadssumman | `osaker` |
+
+- `osaker` släpps bara av ägarens avstämning, en ny owner-RPC `zeus_vaxel_avstam(p_anrop_id, p_kostnad_sek)` som loggas. Fram till dess nekar guarden ett nytt researchanrop för samma lärandeförsök, och försöket blir `osaker` enligt §8.4. Inget automatiskt omförsök görs.
+- Andra klasser i växeln behåller dagens beteende (fel = 0 kr). Ändringen gäller bara `research`.
+
+**Om katalogen ändå är fel.** Det kan hända om verklig kostnad efter ett 200-svar överstiger `worst`, till exempel vid felaktigt pris eller kontexttak i katalogen. Den verkliga kostnaden bokförs då, eftersom den har uppstått och inte kan ångras, och det räknas inte som godkänt.
+- Raden får `avvikelse='over_worst'`.
+- Klassen `research` spärras automatiskt (`vaxel.research_spärrad=true`) tills ägaren har rättat katalogen och hävt spärren.
+- UI visar avvikelsen som ett fel med belopp.
 
 **Belägg.** Från svaret sparas bara källdata i `zeus_larande_belagg`:
 - källans `url`, titel och `page_age`;
@@ -494,9 +516,13 @@ Tre skilda beslut, enligt #141 §3. Ett beslut ger aldrig ett bredare mandat än
 | Webbsökning i annan klass än `research`, `max_uses` saknas eller över taket, okänt verktygsfält eller annan verktygsversion | Växeln nekar före reservation |
 | Klassen `research` när Anthropic saknas eller saknar pris | `zeus_spärr: research otillgänglig`, ingen annan leverantör prövas |
 | `vaxel.websok_sek_per_sokning` saknas | Inget anrop, okänt pris |
-| Reservation för webbsökning | Inkluderar `max_uses` × (sökpris + uppskattade resultattokens) och prövas mot det gemensamma taket |
-| Avräkning efter 2 sökningar | Tokens plus 2 × sökpris; fel ger 0 kr |
-| Verklig kostnad över reservationen | Bokförs med `over_reservation=true` och syns i UI |
+| Reservation för webbsökning | Är `worst` enligt §7.2d: kontexttak in, `max_tokens` ut och `max_uses` × sökpris, prövad mot det gemensamma taket. Modell utan `kontext_tak_tokens` ger inget anrop |
+| C2 R8: 499 kr räknat, en annan reservation aktiv och ett researchanrop vars `worst` inte ryms | Nekas före effekt med `budget_spärr: gemensamt månadstak`, och inget HTTP-anrop görs |
+| `stop_reason: pause_turn` | Ingen fortsättning; avräknas som avslutat anrop |
+| C2 R9: HTTP 200 med `web_search_tool_result_error` och tokens större än 0 | Tokens bokförs; sökavgift bara för `web_search_requests` |
+| C2 R9: sökningen utförd men kvittensen tappas (timeout efter skickat anrop) | `osaker`, hela reservationen kvar, nytt researchanrop i försöket nekas tills `zeus_vaxel_avstam` |
+| HTTP 400/429 från Anthropic | 0 kr, `fel` |
+| Verklig kostnad över `worst` (fel i katalogen) | Bokförs som `avvikelse='over_worst'`, `research` spärras tills ägaren häver |
 | Belägg från ett svar | Bara URL, titel, `page_age` och `cited_text`; ingen sammanfattning och inget krypterat innehåll |
 | Framtida modulanrop med faktisk kostnad över reservationen | Nekas av härdad `zeus_modul_anrop_klar` |
 | Kandidaten gör ett tidigare grönt test rött men åtgärdar två andra | `avvisad_regression` |
@@ -542,7 +568,7 @@ En skrivare per uppgift. Varje uppgift kvitteras i #143 före start.
 | 3A DB | Claude | `supabase/migrations/146_larande_kontroll.sql`, `tests/db/larande_kontroll.sql`, STATUS.json (en rad), samt självtest i 146. 146 omdefinierar också `enforce_budget_caps`, `board_budget_status` och nattprovets kontroll från 145:232 (§7.2b). 145-filen lämnas orörd. |
 | 3A agent, reservation vid claim | Claude | I 146: claim-funktionen (senaste definition 116:74), `agent_tasks.kostnadsvag` med guard och backfyllning, `zeus_uppdrag_reservation` med en trigger för statusövergångar, och kontrollen av kostnadsväg i växelns guard (§7.2c). I workern: att kostnadsvägen följs (inget fallback från växeln till direkt körning) och spärren för `usage_fields` på `vaxel`-uppdrag. |
 | 3A agent | Claude | `beslut.py` och den avgränsade lärandeanslutningen i `worker_v1_2.py` (bara anrop till portarna i §5) |
-| 3A växel, webbsökning | Claude | `supabase/functions/vaxel/core.ts` och `index.ts` (verktygskontroll, reservation och avräkning enligt §7.2d), `vaxel_test.ts`, växelns schema i `supabase/functions/vaxel/schemas/`. Klassen `research`, routningen och priserna ligger i 146. |
+| 3A växel, webbsökning | Claude | `supabase/functions/vaxel/core.ts` och `index.ts` (verktygskontroll, reservation och avräkning enligt §7.2d), `vaxel_test.ts`, växelns schema i `supabase/functions/vaxel/schemas/`. Klassen `research`, routningen, priserna, `zeus_model_prices.kontext_tak_tokens`, `zeus_vaxel_log.avvikelse`, spärren `vaxel.research_spärrad` och owner-RPC:n `zeus_vaxel_avstam` ligger i 146. |
 | 3B moln | Codex | `cloud/learning_loop.py`, `learning_memory.py`, `learning_research.py`, `learning_experiment.py`, `cloud/test_learning*.py` |
 | 5 UI | Claude, efter stabil backend | `sites-admin/src/js/` ny modul för `zeus_larande_lage`, CSS och byggd index |
 
