@@ -1,0 +1,175 @@
+import unittest
+from decimal import Decimal
+
+from cloud.autonomy_resolver import (
+    Attempt,
+    Barrier,
+    ExecutionResult,
+    Problem,
+    Remedy,
+    Status,
+    resolve,
+)
+
+
+def remedy(key, confidence="0.8", **kwargs):
+    return Remedy(
+        key=key,
+        description=f"Apply {key}",
+        confidence=Decimal(confidence),
+        verification=f"Verify {key}",
+        **kwargs,
+    )
+
+
+class AutonomyResolverTests(unittest.TestCase):
+    def run_resolution(self, remedies, outcomes, **kwargs):
+        called = []
+
+        def execute(row):
+            called.append(row.key)
+            return outcomes[row.key]
+
+        result = resolve(
+            Problem("p1", "recover test failure"),
+            remedies,
+            capabilities=kwargs.pop("capabilities", ()),
+            remaining_budget_sek=kwargs.pop("budget", Decimal("500")),
+            execute=execute,
+            verify=lambda _row, outcome: outcome.evidence.startswith("verified:"),
+            **kwargs,
+        )
+        return result, called
+
+    def test_selects_highest_confidence_and_requires_verification(self):
+        result, called = self.run_resolution(
+            [remedy("weak", "0.5"), remedy("best", "0.9")],
+            {"best": ExecutionResult(True, True, "verified: post-condition")},
+        )
+        self.assertEqual(["best"], called)
+        self.assertEqual(Status.RESOLVED, result.status)
+        self.assertTrue(result.attempts[0].verified)
+
+    def test_failed_first_choice_tries_a_different_second_choice(self):
+        result, called = self.run_resolution(
+            [remedy("first", "0.9"), remedy("second", "0.8")],
+            {
+                "first": ExecutionResult(False, True, "known no effect"),
+                "second": ExecutionResult(True, True, "verified: fixed"),
+            },
+        )
+        self.assertEqual(["first", "second"], called)
+        self.assertEqual(Status.RESOLVED, result.status)
+
+    def test_two_unverified_attempts_are_exhausted(self):
+        result, called = self.run_resolution(
+            [remedy("one", "0.9"), remedy("two", "0.8"), remedy("three", "0.7")],
+            {
+                "one": ExecutionResult(True, True, "not verified"),
+                "two": ExecutionResult(False, True, "known no effect"),
+            },
+        )
+        self.assertEqual(["one", "two"], called)
+        self.assertEqual(Status.EXHAUSTED, result.status)
+        self.assertEqual(2, len(result.attempts))
+
+    def test_uncertain_external_effect_parks_without_retry(self):
+        result, called = self.run_resolution(
+            [remedy("one", "0.9"), remedy("two", "0.8")],
+            {"one": ExecutionResult(False, False, "request timed out after send")},
+        )
+        self.assertEqual(["one"], called)
+        self.assertEqual(Status.PARKED_UNCERTAIN, result.status)
+
+    def test_known_safe_alternative_wins_over_forbidden_candidate(self):
+        forbidden = remedy("forbidden", "1", barriers=frozenset({Barrier.SECRET}))
+        safe = remedy("safe", "0.6")
+        result, called = self.run_resolution(
+            [forbidden, safe],
+            {"safe": ExecutionResult(True, True, "verified: safe fix")},
+        )
+        self.assertEqual(["safe"], called)
+        self.assertEqual(("hard_stop:secret",), result.rejected["forbidden"])
+
+    def test_missing_capability_is_explicit_blocker(self):
+        result, called = self.run_resolution(
+            [remedy("needs-push", required_capabilities=frozenset({"git_push"}))],
+            {},
+        )
+        self.assertEqual([], called)
+        self.assertEqual(Status.BLOCKED, result.status)
+        self.assertEqual(("missing_capability:git_push",), result.rejected["needs-push"])
+
+    def test_budget_is_reserved_by_selection(self):
+        result, called = self.run_resolution(
+            [remedy("paid", cost_sek=Decimal("20"))], {}, budget=Decimal("10")
+        )
+        self.assertEqual([], called)
+        self.assertEqual(Status.BLOCKED, result.status)
+        self.assertEqual(("insufficient_budget",), result.rejected["paid"])
+
+    def test_non_reversible_production_action_is_rejected(self):
+        result, called = self.run_resolution(
+            [remedy("deploy", reversible=False)], {}
+        )
+        self.assertEqual([], called)
+        self.assertEqual(Status.BLOCKED, result.status)
+        self.assertEqual(("not_reversible",), result.rejected["deploy"])
+
+    def test_problem_hard_stop_prevents_all_execution(self):
+        called = []
+        result = resolve(
+            Problem("p1", "prohibited request", Barrier.ILLEGAL),
+            [remedy("otherwise-safe")],
+            capabilities=(),
+            remaining_budget_sek=Decimal("500"),
+            execute=lambda row: called.append(row),
+            verify=lambda _row, _result: True,
+        )
+        self.assertEqual([], called)
+        self.assertEqual(Status.BLOCKED, result.status)
+        self.assertIn("illegal", result.reason)
+
+    def test_permission_and_budget_are_problem_hard_stops(self):
+        for barrier in (Barrier.PERMISSION, Barrier.BUDGET):
+            with self.subTest(barrier=barrier):
+                result = resolve(
+                    Problem("p1", "gated", barrier),
+                    [remedy("safe")],
+                    capabilities=(),
+                    remaining_budget_sek=Decimal("500"),
+                    execute=lambda _row: self.fail("must not execute"),
+                    verify=lambda _row, _result: True,
+                )
+                self.assertEqual(Status.BLOCKED, result.status)
+
+    def test_candidate_with_uncertain_external_effect_is_parked(self):
+        result, called = self.run_resolution(
+            [remedy("unknown", barriers=frozenset({Barrier.UNCERTAIN_EXTERNAL_EFFECT}))],
+            {},
+        )
+        self.assertEqual([], called)
+        self.assertEqual(Status.PARKED_UNCERTAIN, result.status)
+
+    def test_prior_verified_attempt_returns_without_execution(self):
+        prior = Attempt("old", True, True, True, "verified evidence")
+        result, called = self.run_resolution([], {}, prior_attempts=(prior,))
+        self.assertEqual([], called)
+        self.assertEqual(Status.RESOLVED, result.status)
+
+    def test_prior_uncertain_attempt_cannot_be_retried(self):
+        prior = Attempt("old", False, False, False, "unknown effect")
+        result, called = self.run_resolution([remedy("new")], {}, prior_attempts=(prior,))
+        self.assertEqual([], called)
+        self.assertEqual(Status.PARKED_UNCERTAIN, result.status)
+
+    def test_catalog_and_prior_attempt_invariants_fail_closed(self):
+        with self.assertRaises(ValueError):
+            self.run_resolution([remedy("same"), remedy("same")], {})
+        duplicate = Attempt("same", False, False, True, "known no effect")
+        with self.assertRaises(ValueError):
+            self.run_resolution([], {}, prior_attempts=(duplicate, duplicate))
+
+
+if __name__ == "__main__":
+    unittest.main()
