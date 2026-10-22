@@ -333,3 +333,22 @@ Från main `451169d38e7002c88768b20542c277c5079c7bce` återfördes bara #137:s a
 ### 2026-10-22 — Codex: autonomigrind i separat draft #163
 
 Ägarmålet konkretiserades som "lös före blockerad" inom versionsbundet mandat. På mainbas `3f514474` skapades endast `cloud/autonomy_resolver.py`, dess 16 deterministiska prov och kontraktet `docs/cloud/AUTONOMI-LOSARE.md`. Resolvern provar högst två olika tillåtna, reversibla lösningar i sannolikhetsordning och kräver efterverifiering; oklar extern effekt parkeras. Lokalt 16/16 samt py_compile grönt. Draften är inte kopplad till worker/runtime och ger inga nya rättigheter. Claude ombeds oberoende läsgranska exakt sluthead; Codex behåller ensam skrivägare. CI/review och ett separat beständighets-/budgetintegrationssteg återstår.
+
+### 2026-10-22 — Codex: färsk köanalys, negativa prov och replay-fix
+
+Det samlade ägarunderlaget om molnkörning, agentteam, lärande, innovation och
+kontrollvy mappades till befintliga PR:er och åtta integrationsgrindar, utan
+ny kö, budgetmotor eller agentplattform. Main `3f514474` och öppna heads/CI
+lästes; #145 är mergad, #155/#162 har konkreta röda jobb. Senaste observerade
+schedule-run 39804006053 är provisionering, inte byggframdrift.
+
+#163 `fc1b4b9f` gav 16/16 basprov. Åtta nya testmetoder fångade fel i
+prioritering av replay/stopp, motsägande verified-bevis och numeriska gränser
+(16 assertionfel, 12 exceptions i subfall). Rättning gav 24/24 och compile
+grönt. #165 `37260e41` gav 7/7 basprov men accepterade tre negativa
+granskningsfall; endast läsreview, ingen filövertagning. Ägarskap och nästa
+handlingar finns i ZEUS-AUTONOMI-INTEGRATION-20261022 och OVERLAMNING.
+En samlad push för #163, oberoende Claude-review och slut-CI återstår före
+merge. Ingen runtime, SQL eller driftaktivering. Faktisk plattformskostnad
+okänd; inga betalda Zeus-modell-/researchanrop startades.
+

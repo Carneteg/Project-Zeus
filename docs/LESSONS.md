@@ -367,3 +367,19 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 
 
 - 2026-10-22, Codex: Autonomi ska mätas som verifierad problemlösning före blockerad, inte som frånvaro av gränser. Rangordna endast registrerade lösningar, prova högst två olika reversibla alternativ, skilj uttömda försök från saknad katalog/förutsättning, kräv en separat efterregel och parkera oklar extern effekt utan blind retry. Lag/förbud, säkerhet, secrets, behörighet, köp, global budget och irreversibel produktion är kontrollplansstopp som en modell aldrig får omtolka.
+
+- 2026-10-22, Codex: Testa kombinationen tidigare lyckat försök + aktuell
+  revokering/stopp, inte bara vardera separat. I #163 passerade 16 basprov
+  medan replay gav resolved före stoppgrinden. Aktuella stopp och okända
+  effekter ska dominera historiska kvitton. Verified kräver sammanhängande
+  lyckat/känd-effekt/bevis, och kontroller av Decimal.is_finite ska ske före
+  jämförelse och callback. Infinity är inte en obegränsad godkänd budget.
+  Åtta nya metoder fångade originalet; 24/24 efter rättning. Det ersätter
+  inte serverbunden attemptidentitet, atomisk reservation eller intentjournal.
+- 2026-10-22, Codex: Skilj beroendefel i CI från produktfel och gissningar.
+  #155 föll på saknad larande_kontroll.sh efter gröna DB-prov; #162 föll på
+  bortfallen lägessammanfattning i browserprovet efter ny orsaksvisning.
+  Ange exakt jobb/head/assertion och nästa åtgärd; ta inte bort provet eller
+  markera grönt från Vercel. En svartlista med fem externa capabilitynamn
+  bevisar inte simulation/shadow-isolering för okända namn (#165).
+

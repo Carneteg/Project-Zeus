@@ -186,6 +186,83 @@ class AutonomyResolverTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_resolution([], {}, prior_attempts=(duplicate, duplicate))
 
+    def test_current_hard_stop_overrides_prior_verified_evidence(self):
+        prior = Attempt("old", True, True, True, "previous evidence")
+        for barrier in (Barrier.ILLEGAL, Barrier.SAFETY, Barrier.SECRET,
+                        Barrier.PERMISSION, Barrier.PURCHASE, Barrier.BUDGET,
+                        Barrier.IRREVERSIBLE_PRODUCTION):
+            with self.subTest(barrier=barrier):
+                result = resolve(
+                    Problem("p1", "currently stopped", barrier), [],
+                    capabilities=(), remaining_budget_sek=Decimal("10"),
+                    execute=lambda _: self.fail("must not execute"),
+                    verify=lambda *_: self.fail("must not verify"),
+                    prior_attempts=(prior,),
+                )
+                self.assertEqual(Status.BLOCKED, result.status)
+
+    def test_current_uncertainty_overrides_prior_verified_evidence(self):
+        result = resolve(
+            Problem("p1", "reconcile", Barrier.UNCERTAIN_EXTERNAL_EFFECT), [],
+            capabilities=(), remaining_budget_sek=Decimal("10"),
+            execute=lambda _: self.fail("must not execute"),
+            verify=lambda *_: self.fail("must not verify"),
+            prior_attempts=(Attempt("old", True, True, True, "previous evidence"),),
+        )
+        self.assertEqual(Status.PARKED_UNCERTAIN, result.status)
+
+    def test_prior_unknown_effect_overrides_other_verified_attempt(self):
+        prior = (Attempt("old", True, True, True, "previous evidence"),
+                 Attempt("later", False, False, False, "unknown effect"))
+        result, called = self.run_resolution([], {}, prior_attempts=prior)
+        self.assertEqual([], called)
+        self.assertEqual(Status.PARKED_UNCERTAIN, result.status)
+
+    def test_failed_attempt_cannot_be_verified(self):
+        with self.assertRaises(ValueError):
+            self.run_resolution([], {}, prior_attempts=(
+                Attempt("old", False, True, True, "contradictory evidence"),
+            ))
+
+    def test_verified_attempt_needs_nonempty_evidence(self):
+        with self.assertRaises(ValueError):
+            self.run_resolution([], {}, prior_attempts=(
+                Attempt("old", True, True, True, "  "),
+            ))
+
+    def test_remedy_numeric_values_must_be_finite_decimals(self):
+        invalid = [Decimal(x) for x in ("Infinity", "-Infinity", "NaN", "sNaN")]
+        invalid += [None, "1", 1.0]
+        for value in invalid:
+            with self.subTest(cost=value), self.assertRaises(ValueError):
+                remedy("invalid", cost_sek=value)
+            with self.subTest(confidence=value), self.assertRaises(ValueError):
+                Remedy("invalid", "invalid", value, "verify")
+
+    def test_budget_must_be_finite_before_any_callback(self):
+        invalid = [Decimal(x) for x in ("Infinity", "-Infinity", "NaN", "sNaN")]
+        invalid += [None, "1", 1.0]
+        for budget in invalid:
+            with self.subTest(budget=budget), self.assertRaises(ValueError):
+                resolve(
+                    Problem("p1", "bad budget"), [remedy("safe")],
+                    capabilities=(), remaining_budget_sek=budget,
+                    execute=lambda _: self.fail("must not execute"),
+                    verify=lambda *_: self.fail("must not verify"),
+                )
+
+    def test_finite_exact_budget_boundaries_remain_usable(self):
+        for cost in (Decimal("0"), Decimal("10")):
+            with self.subTest(cost=cost):
+                result, called = self.run_resolution(
+                    [remedy("safe", cost_sek=cost)],
+                    {"safe": ExecutionResult(True, True, "verified: finite boundary")},
+                    budget=cost,
+                )
+                self.assertEqual(["safe"], called)
+                self.assertEqual(Status.RESOLVED, result.status)
+
 
 if __name__ == "__main__":
     unittest.main()
+

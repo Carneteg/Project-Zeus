@@ -17,6 +17,11 @@ from typing import Callable, Iterable, Mapping, Sequence
 MAX_NORMAL_ATTEMPTS = 2
 
 
+def _require_finite_decimal(value: Decimal) -> None:
+    if not isinstance(value, Decimal) or not value.is_finite():
+        raise ValueError("Numeric policy values must be finite Decimals")
+
+
 class Barrier(str, Enum):
     NONE = "none"
     ILLEGAL = "illegal"
@@ -64,6 +69,8 @@ class Remedy:
             raise ValueError("Remedy key and description are required")
         if not self.verification.strip():
             raise ValueError("Every remedy needs an explicit verification")
+        _require_finite_decimal(self.confidence)
+        _require_finite_decimal(self.cost_sek)
         if not Decimal("0") <= self.confidence <= Decimal("1"):
             raise ValueError("Remedy confidence must be between 0 and 1")
         if self.cost_sek < 0:
@@ -90,6 +97,11 @@ class Attempt:
     verified: bool
     external_effect_known: bool
     evidence: str
+
+    def __post_init__(self) -> None:
+        if self.verified and (not self.succeeded or not self.external_effect_known
+                              or not self.evidence.strip()):
+            raise ValueError("Verified attempts require successful, known, evidenced outcomes")
 
 
 @dataclass(frozen=True)
@@ -169,6 +181,7 @@ def resolve(
     never repeated.  An uncertain external effect is parked immediately and is
     never retried.  Verification is mandatory after a successful execution.
     """
+    _require_finite_decimal(remaining_budget_sek)
     if remaining_budget_sek < 0:
         raise ValueError("Remaining budget cannot be negative")
     catalog = _validate_catalog(remedies)
@@ -178,13 +191,7 @@ def resolve(
     attempted = {row.remedy_key for row in attempts}
     if len(attempted) != len(attempts):
         raise ValueError("A remedy cannot be attempted twice")
-    if any(row.verified for row in attempts):
-        return Resolution(Status.RESOLVED, problem.key, tuple(attempts),
-                          "A prior attempt has verified evidence.", "continue")
-    if any(not row.external_effect_known for row in attempts):
-        return Resolution(Status.PARKED_UNCERTAIN, problem.key, tuple(attempts),
-                          "A prior attempt has an uncertain external effect.",
-                          "reconcile_external_effect")
+    # Current revocation/stops and unresolved effects dominate historical success.
     if problem.barrier in _HARD_BARRIERS:
         return Resolution(Status.BLOCKED, problem.key, tuple(attempts),
                           "Non-negotiable barrier: " + problem.barrier.value,
@@ -193,6 +200,13 @@ def resolve(
         return Resolution(Status.PARKED_UNCERTAIN, problem.key, tuple(attempts),
                           "The current external effect is uncertain.",
                           "reconcile_external_effect")
+    if any(not row.external_effect_known for row in attempts):
+        return Resolution(Status.PARKED_UNCERTAIN, problem.key, tuple(attempts),
+                          "A prior attempt has an uncertain external effect.",
+                          "reconcile_external_effect")
+    if any(row.verified for row in attempts):
+        return Resolution(Status.RESOLVED, problem.key, tuple(attempts),
+                          "A prior attempt has verified evidence.", "continue")
     if not catalog:
         return Resolution(Status.BLOCKED, problem.key, tuple(attempts),
                           "No reviewed remedy is registered for this problem.",
@@ -251,3 +265,4 @@ def resolve(
     return Resolution(Status.EXHAUSTED, problem.key, tuple(attempts),
                       "The two-attempt ceiling was reached without verified resolution.",
                       "report_evidence_and_wait", rejected=rejected)
+

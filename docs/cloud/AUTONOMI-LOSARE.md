@@ -58,3 +58,38 @@ Komponenten får kopplas till en runtime först när varje åtgärdstyp har:
 Det befintliga molnväcknings-, fencing- och publiceringskontraktet gäller
 oförändrat. Denna komponent skapar inga nya rättigheter, secrets, scheman eller
 produktionsskrivningar.
+
+## 2026-10-22: samordningsgranskning och replay-rättning
+
+Den aktuella stoppregeln prövas före historiskt lyckat försök. Både aktuell
+och tidigare oklar extern effekt hindrar `resolved`, även om ett annat
+försök har lyckats. Ett verifierat försök måste ha lyckats, ha känd effekt
+och icke-tomt bevis. Kostnad, budget och konfidens måste vara ändliga
+Decimal-värden; Infinity, NaN, saknat värde och fel typ nekas före callbacks.
+
+Fokuserat red/green-bevis: originalet på `fc1b4b9f` klarade sina 16 prov.
+Åtta nya testmetoder gav 16 assertionfel och 12 typ-/decimalfel på originalet
+(flera negativa subfall per metod); efter rättningen är samtliga 24 gröna.
+Nollbudget med nollkostnad och exakt kostnadsgräns förblir tillåtna.
+
+Detta är inte full runtimeacceptans. Följande kvarstår som blockerare för
+inkoppling, och får inte döljas av komponentens gröna tester:
+
+- `Attempt` binder ännu inte projekt, problemversion, kravhash, mandatversion,
+  run/attempt och aktuell lease/fence. Betrodd adapter måste kontrollera
+  denna tuple före återbruk; en fri `verified`-flagga är inte ett kvitto.
+- `remaining_budget_sek` är bara ett lokalt urvalsunderlag, inte en atomisk
+  reservation. Befintlig DB-port måste reservera före en betald callback,
+  binda reservationen till försöket och avstämma faktiskt utfall efteråt.
+- Exekveringsavsikt måste journalföras före effekt. Timeout, processavbrott
+  och undantag i execute/verify måste ge beständig avstämning, aldrig blind
+  omstart. Den rena komponenten implementerar inte en sådan journal.
+- Efter misslyckad verifiering kan en extern effekt redan finnas. Införande
+  kräver separat bevis om effektfrihet eller verifierad reversering innan
+  nästa kandidat; `succeeded=False` ensamt är inte det beviset.
+- Nuvarande katalogval är inte behovsstyrd research, uppfinning av nya
+  lösningar eller bevisat kalibrerade sannolikheter. Kandidatgenerering och
+  experiment kopplas senare via befintligt lärandekontrakt, med fryst benchmark.
+
+Se [samlad integrationskö](../build-orders/ZEUS-AUTONOMI-INTEGRATION-20261022.md).
+

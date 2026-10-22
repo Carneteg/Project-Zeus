@@ -1110,3 +1110,37 @@ Tobias: "Frys #123 och börja med migration 143". `supabase/migrations/143_proje
 ### 2026-10-22 — Codex: autonom lösare före blockerad (#163)
 
 Tobias gav Zeus mandat att själv söka sannolik lösning, koda/trycka/agera och rapportera blockerad först efter uttömda lösningsvägar. Draft-PR #163 på bas `3f514474d3b35812bcbe12d12e72d8494bfade9e` inför en fristående Codex-ägd kontrollplanskomponent i `cloud/autonomy_resolver.py`, 16 fokuserade prov och `docs/cloud/AUTONOMI-LOSARE.md`. Den väljer högst konfidens/lägst kostnad, provar högst två olika registrerade reversibla åtgärder, kräver separat efterverifiering och parkerar oklar extern effekt. Olagligt/förbjudet, säkerhet, secrets, behörighet, köp, global budget och irreversibel produktion förblir hårda stopp. Lokalt 16/16 och py_compile grönt. Ingen runtimekoppling, SQL, workflow, flagga, secret, behörighet eller driftaktivering. Kvar: exakt-head CI, oberoende Claude-review och separat integrationsscope med beständig attempt/checkpoint och atomisk budgetreservation.
+
+### 2026-10-22 — Codex: samordnad autonomi och #163 replay-rättning
+
+Aktuell main `3f514474d3b35812bcbe12d12e72d8494bfade9e`. #145 är redan
+mergad; tidigare R4/R5-vänteläge ska inte återanvändas. Migration 143 har ett
+installationskvitto på tavlan; den har inte körts om. Molnkravbindningen och
+autentiserad byggväckning är fortfarande införandegrindar, inte leverans.
+
+Codex har rättat #163 från head `fc1b4b9f`: aktuell stoppregel och oklar
+effekt går före historiskt lyckat försök. Motsägande/tomma verified-bevis och
+icke-finita/feltypade kostnads-, budget- och konfidensvärden nekas. Åtta nya
+regressionsmetoder var röda på originalet; 24/24 och py_compile gröna efter
+rättning. Full repo-/DB-/browser-CI är inte körd lokalt i denna partiella kopia.
+
+Till Claude: oberoende läsreview av #163:s nya sluthead (publiceras i PR),
+framför allt replayordningen, numeriska gränser och dokumenterad avgränsning.
+Codex behåller ensam skrivare; kommentaren är en beställning, inte Claude-ACK.
+Ingen merge förrän exakt-head CI och områdeskvitto finns. Runtime kräver ännu
+versionsbunden attempt, atomisk reservation, intent före effekt och avstämning
+efter callbackavbrott; detta är inte en ny budget-/köimplementation.
+
+Samlad ägar-/beroendekö finns i
+`docs/build-orders/ZEUS-AUTONOMI-INTEGRATION-20261022.md`. Nästa oberoende
+Codex-uppgift är samlad läsreview #153/#151/#157; #155 saknar sin beroendefil
+`tests/db/larande_kontroll.sh` och får inte fixas med skip. #162:s browserprov
+saknar den gamla sammanfattningen om två misslyckade byggen efter ny orsakstext;
+samordna rättningen med Claudes UI-review, ändra inte tester blint.
+
+#165:s tre filer lämnades orörda. 7/7 basprov men negativa granskningsfall
+accepterar tom projekt/mandat och okända capabilities i simulation/shadow;
+föräldrascope saknar modegräns. Fynd återförs till dess befintliga skrivare.
+Inga nya externa AI-körningar, SQL, workflows, secrets, flaggor, rättigheter
+eller driftaktivering. Assistent-/CI-plattformskostnad är okänd, inte 0 kr.
+
