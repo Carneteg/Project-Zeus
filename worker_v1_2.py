@@ -3151,7 +3151,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         # 143 (C2 #148 R4): ett projektuppdrag med en redan gjord push stäms av först, utan agent,
         # publicering eller push.
         avstamd = (avstam_projektleverans(client, task_id, worker_id, lev)
-                   if isinstance(lev, projekt.ProjektLeverans) and not getattr(lev, "komponent", False) else None)
+                   if lev is not None and isinstance(lev, projekt.ProjektLeverans)
+                   and not getattr(lev, "komponent", False) else None)
         if steg and avstamd is None:
             cp = steg.hamta("agent", agent_in)
             if cp and lev.atersta(cp.get("sha"), cp.get("base"), cp.get("main")):
