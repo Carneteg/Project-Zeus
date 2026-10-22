@@ -349,3 +349,6 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 
 
 - 2026-10-20, Codex: Prova återstart även med os._exit efter checkpointens flush/fsync/close och en ny interpreter med tom explicit miljö. Samma process kan dölja minnesberoenden. Injicera en verklig syntetisk föräldrakanarie i stället för en vakuös frånvaroassert. Rikta återstartsmutanten enbart mot resume-fasen så en engångsfixture inte maskerar den avsedda grinden. JSON/RPC-attrapper bevisar aldrig Supabasebeständighet, SQLfencing eller liveacceptans.
+
+
+- 2026-10-21, Codex: Lägg manuella körbara skyddsbevis utanför agentens generella docs/-skrivprefix. Vid ren filflytt: verifiera oförändrad kod efter normalisering av exakt sökvägsankare, kör både normala prov och avsedda mutanter från annan arbetskatalog; nya filnamnet får inte råka kopplas till automatisk testexekvering. Verifiera mottagning via utförarens eget bas-/scope-/startkvitto och faktisk aktivitet; en tidigare misslyckad sändning får ersättas av färskt bevis men aldrig av antagande.
