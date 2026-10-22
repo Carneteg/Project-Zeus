@@ -221,3 +221,28 @@ console.log('PASS both build flag modes preserve failure history and require sep
  // Utan nyare ändring rensas utkastet efter kvittens (fall 1), också när bara blanksteg skiljer.
  console.log('PASS product requirements save: late replies bound to session, generation and project; busy and drafts reset on logout');
 })().catch(e=>{console.error(e);process.exit(1);});
+
+
+// 161-fix: stoppade projekt visar orsak, steg, åtgärd och ansvarig.
+{
+ const src=fs.readFileSync(__dirname+'/src/js/24-projektoversikt.js','utf8');
+ const a=src.indexOf('function d2Tid('),b=src.indexOf('// Vilka projekt',a);
+ assert(a>=0&&b>a,'diagnosfunktionerna finns');
+ const task={id:'11111111-1111-4111-8111-111111111111',board_project_id:'p1',status:'failed',
+  goal:'Bygg och publicera poddsidan',error:'Projekt: ZEUS_PRODUKTER_REPO saknas i körmiljön.',created_at:'2026-10-22T10:00:00Z'};
+ const dctx={PF:{tasks:[task]},thinData:{zeus_felko:{rows:[],error:false}},
+  esc:s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))};
+ vm.createContext(dctx);vm.runInContext(src.slice(a,b),dctx);
+ let d=dctx.d2ProjektDiagnos({id:'p1',status:'stoppad'},null);
+ assert.strictEqual(d.rubrik,'Byggplatsen saknar produkt-repo');
+ assert(d.orsak.includes('ZEUS_PRODUKTER_REPO')&&d.steg.includes('Bygg och publicera'),'konkret orsak och stoppat steg');
+ assert(d.atgard.includes('Ange och verifiera')&&d.ansvar.includes('Driftansvarig'),'konkret fix och ansvarig');
+ let html=dctx.d2Larm({id:'p1',status:'stoppad'},null);
+ for(const text of ['Orsak','Stoppat steg','Rekommenderad åtgärd','Vem behöver agera','Tekniska detaljer'])assert(html.includes(text),text+' visas');
+ dctx.PF.tasks=[];d=dctx.d2ProjektDiagnos({id:'p1',status:'stoppad'},null);
+ assert(d.orsak.includes('Ingen maskinläsbar felorsak')&&d.atgard.includes('Registrera orsaken'),'saknat underlag sägs uttryckligen');
+ assert.strictEqual(dctx.d2ProjektDiagnos({id:'p1',status:'aktiv'},null),null,'friskt projekt får inget falskt larm');
+ const portfolio=fs.readFileSync(__dirname+'/src/js/07-portfolj.js','utf8');
+ assert(portfolio.includes('source, error, result'),'felbevis laddas till projektvyn');
+ console.log('PASS stopped projects show cause, failed step, suitable fix, owner and explicit unknown state');
+}
