@@ -1596,11 +1596,14 @@ def aterstall_steg(client, task_id, lev, sha, efter, steg=None):
     Rör aldrig databaser. Ger en rad till uppdragets resultat, eller None."""
     if not hasattr(lev, "aterstall_till"):
         return None
-    incident = {"felande_commit": sha, "url": efter.get("url"), "fel": [str(f)[:300] for f in efter.get("fel", [])[:5]],
+    # Bara fri text maskeras: commit och skärmbildernas sökväg är hex från git och kan annars av en
+    # slump (bara siffror) se ut som ett personnummer och bli *** (flaky i CI 2026-10-22).
+    incident = {"felande_commit": sha, "url": safety_v2.maskera(efter.get("url")),
+                "fel": safety_v2.maskera([str(f)[:300] for f in efter.get("fel", [])[:5]]),
                 "forsok": efter.get("forsok"), "skarmbilder": f"zeus-granskningar/{lev.slug}/{sha[:12]}"}
     try:
         rad = client.rpc("zeus_aterstallning_borja", {"p_task": task_id, "p_felande_commit": sha,
-                                                      "p_incident": safety_v2.maskera(incident)}).execute().data
+                                                      "p_incident": incident}).execute().data
     except Exception as e:
         if saknad_funktion(e, "zeus_aterstallning_borja"):
             return None

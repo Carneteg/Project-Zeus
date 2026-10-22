@@ -204,5 +204,32 @@ class Driftrapport(unittest.TestCase):
         self.assertEqual(set(anrop[0][1]), {"p_worker_id", "p_onskad", "p_faktisk", "p_migrationer", "p_fel"})
 
 
+class Incidentbelagg(unittest.TestCase):
+    def test_only_free_text_is_masked(self):
+        # En commit med bara siffror i början ser ut som ett personnummer; sökvägen får inte bli ***.
+        sedd = {}
+
+        class DB:
+            def rpc(self, name, args):
+                sedd.update(args)
+                raise RuntimeError("zeus_spärr: stopp efter incidenten")
+
+        class Lev:
+            slug = "frisor"
+
+            def aterstall_till(self, mal):
+                raise AssertionError("ingen återställning ska göras")
+        sha = "285190210294" + "a" * 28
+        efter = {"url": "https://frisor.example.se/?token=ghp_HEMLIGT0123456789abcdefghij",
+                 "fel": ["fatal: https://ghp_HEMLIGT0123456789abcdefghij@github.com/x"], "forsok": 3}
+        try:
+            worker.aterstall_steg(DB(), TASK, Lev(), sha, efter)
+        except Exception:
+            pass
+        inc = sedd["p_incident"]
+        self.assertEqual((inc["felande_commit"], inc["skarmbilder"]), (sha, f"zeus-granskningar/frisor/{sha[:12]}"))
+        self.assertNotIn("HEMLIGT", json.dumps(inc))
+
+
 if __name__ == "__main__":
     unittest.main()
