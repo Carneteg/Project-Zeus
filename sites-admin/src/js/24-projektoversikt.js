@@ -44,6 +44,9 @@ function d2Larm(r){
  const lank=l.pc?'<a href="#settings">Öppna inställningar</a>':'<a href="#card-drift">Öppna felkön</a>';
  return '<div class="d2p-larm" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6"/><path d="M12 16.5h.01"/></svg><div><strong>'+esc(rubrik)+'</strong><p>'+esc(text)+'</p></div>'+lank+'</div>';
 }
+// Vilka projekt som har "Mer om projektet" utfällt; ritas in i html:en så att en omritning inte fäller ihop den.
+const d2MerOppen=new Set();
+document.addEventListener('toggle',e=>{const d=e.target;if(d?.dataset?.d2Mer){if(d.open)d2MerOppen.add(d.dataset.d2Mer);else d2MerOppen.delete(d.dataset.d2Mer);}},true);
 function projektOversiktHtml(p){
  const pid=p.id,r=typeof forloppRad==='function'?forloppRad(pid):undefined;
  const namn=typeof projektNamn==='function'?projektNamn(pid):(p.name||'Projekt');
@@ -78,7 +81,7 @@ function projektOversiktHtml(p){
   +'<article><h4>Intäkter</h4><strong>'+(e.verifieradTotal>0?d2Kr(e.verifieradTotal):'–')+'</strong><p>'+(e.verifieradTotal>0?'verifierade · tillhör dig':'ingen försäljning än')+'</p></article>'
   +'</div>'
   +'<div><h3>Körningar</h3>'+korningar+'</div>'
-  +'</section><h3 class="d2p-mer">Mer om projektet</h3>';
+  +'</section>';
 }
 document.addEventListener('click',async e=>{
  const b=e.target.closest?.('[data-d2-kor]');if(!b||b.disabled)return;

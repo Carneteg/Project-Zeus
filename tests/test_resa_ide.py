@@ -808,6 +808,8 @@ class ResaIdeFranFil(unittest.TestCase):
         p.wait_for_selector("#vyFlikar .vy-flik.aktiv a[href='#projects']")
         zeus_flikar = p.locator("#vyFlikar .vy-flik").count()
         p.click(f"button[data-proj='{nyheter}']", timeout=15000)
+        # Design v2: produktpanelen ligger under "Mer om projektet", hopfällt tills ägaren öppnar det.
+        p.click("#view-projekt .d2p-merbox > summary", timeout=15000)
         p.wait_for_selector("#view-projekt:not([hidden]) #pjPanelRubrik", timeout=15000)
         self.assertEqual(p.evaluate("location.hash"), f"#projekt/{nyheter}")
         self.assertIn("Lokala AI-nyhetspoddar", p.inner_text("#projektFlikar .pj-flik.aktiv a"))
@@ -909,6 +911,7 @@ class ResaIdeFranFil(unittest.TestCase):
         # Projektet dyker upp (pausat): statusen följer projektet, inte hårdkodat "Aktivt".
         self.db.projekt.append({"id": pid, "name": "Bokningssida", "status": "pausad", "phase": "Bygg",
                                 "phase_since": nu(), "created_at": nu(), "thesis": "Testprojekt"})
+        p.click("#view-projekt .d2p-merbox > summary", timeout=15000)
         p.wait_for_selector("#view-projekt .project-status.status-paused:has-text('Pausat')", timeout=15000)
         self.assertEqual(p.locator("#view-projekt .pj-inaktuell").count(), 0)
         # Ett senare läsfel: datan står kvar men märks som inaktuell; återhämtning tar bort varningen.
