@@ -1,6 +1,6 @@
 # Tillägg i pågående projekt: kontraktsförslag (#120)
 
-2026-10-20, Claude, på Tobias uppdrag ("Ja, börja med kontraktsförslaget"). Status: **förslag rev 6, Tobias frågor besvarade 2026-10-22, C2 R6–R7 rättade, väntar på Codex granskning av rev 6**. Ingen migration, kod, SQL, driftändring eller flagga ingår i denna PR. Kontraktet fryses först när Codex har granskat och Tobias har godkänt. Då kopplar Codex moln- och publiceringsgrindarna mot det.
+2026-10-20, Claude, på Tobias uppdrag ("Ja, börja med kontraktsförslaget"). Status: **FRYST rev 6** (2026-10-22). Tobias beslutade frysning ("Frys #123 och börja med migration 143"), efter Codex C2-kvitto 6333383376 (R6–R7 stängda, inga fler fynd) och grön CI på `6bccd3a6`. Ändringar efter frysning kräver ny revision med Codex-granskning. Ingen migration, kod, SQL, driftändring eller flagga ingår i denna PR. Kontraktet fryses först när Codex har granskat och Tobias har godkänt. Då kopplar Codex moln- och publiceringsgrindarna mot det.
 
 Bas: main `502dfbe`. Beställningen och acceptansen finns i #120.
 
