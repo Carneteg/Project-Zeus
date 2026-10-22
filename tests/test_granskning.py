@@ -274,6 +274,8 @@ class RecordingDB(FakeDB):
         if name == "zeus_leverans_kvittera":
             data = {"kvitto_id": "k1", "levererad": args["p_tester"]["ok"], **self.kvitto}
             return types.SimpleNamespace(execute=lambda: Res(data))
+        if name == "zeus_projekt_leverans_verifierad":
+            return types.SimpleNamespace(execute=lambda: Res({"levererad": True}))
         return types.SimpleNamespace(execute=lambda: Res({}))
 
 
@@ -285,6 +287,7 @@ class FakeLev:
     def __init__(self, tester=None, kontroll=True):
         self.tester, self.ok = tester, kontroll
         self.pushed = 0
+        self.samma = True
 
     def run_tests(self):
         return self.tester
@@ -298,6 +301,10 @@ class FakeLev:
     def push(self):
         self.pushed += 1
         return "b" * 40
+
+    def samma_innehall(self, a, b):
+        return self.samma
+
 
     def diff(self, sha, mapp=None):
         return "diff", False
@@ -418,8 +425,11 @@ class Byggvagen(unittest.TestCase):
         self.assertEqual((lev.pushed, ut), (1, {"kravbindning_id": 9}))
         # C2 #148 R1: levererad först efter den positiva efterkontrollen, för exakt commit och adress.
         self.assertLess(namn.index("zeus_projekt_kvitto"), namn.index("zeus_projekt_leverans_verifierad"))
+        # Kvittona gäller den granskade, frysta commiten; pushens rebase är prövad (samma projektmappar).
+        self.assertEqual(dict(db.calls)["zeus_projekt_kvitto"]["p_commit"], "a" * 40)
         self.assertEqual(dict(db.calls)["zeus_projekt_leverans_verifierad"],
-                         {"p_task": TASK, "p_kravbindning": 9, "p_commit": "b" * 40, "p_url": "https://frisor.exempel.se"})
+                         {"p_task": TASK, "p_worker": "w1", "p_kravbindning": 9, "p_commit": "a" * 40,
+                          "p_url": "https://frisor.exempel.se"})
 
     def test_a_failed_post_check_does_not_mark_the_delivery_verified(self):
         # C2 #148 R1: pushen är gjord, men utan positiv efterkontroll skrivs ingen levererad bindning.

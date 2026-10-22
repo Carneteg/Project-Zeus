@@ -250,6 +250,11 @@ class ProjektLeverans(leverans.Leverans):
                            f"i uppdrag {self.task_id[:8]}")
         return sha, staged
 
+    def samma_innehall(self, a, b):
+        """143 (C2 #148 R4): den pushade commiten b har exakt projektets mappar från den granskade a
+        (en rebase på main får bara ha flyttat andra projekts mappar)."""
+        return a == b or not self.git("diff", "--name-only", a, b, "--", *self.mappar).strip()
+
     def push(self):
         """Till main i zeus-produkter (det publicerar). Andra projekt kan ha
         pushat under tiden; deras mappar rörs inte, så en rebase räcker."""

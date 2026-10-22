@@ -38,6 +38,10 @@ class Krasch(BaseException):
     """Som när processen dör: ingen except Exception i run_task fångar den."""
 
 
+P143 = ("zeus_projekt_frys_kravbindning", "zeus_projekt_kvitto", "zeus_projekt_leverans_verifierad",
+        "zeus_projekt_klar_begar", "zeus_projekt_klar", "zeus_projekt_leverans_parkera", "zeus_projekt_leverans_lage")
+
+
 class ResumeDB(FakeDB):
     """Det som migration 042, 087 och 101 gör, i minnet."""
     def __init__(self):
@@ -45,6 +49,8 @@ class ResumeDB(FakeDB):
         self.steg, self.kvitton, self.calls = {}, {}, []
         self.nodstopp = False
         self.krasch_vid = set()
+        self.p143 = {}
+        self.utan_commit, self.tappat_svar = set(), set()
 
     def rpc(self, name, args):
         self.calls.append(name)
@@ -55,9 +61,53 @@ class ResumeDB(FakeDB):
             return types.SimpleNamespace(execute=lambda: Res(self.stegkontroll(name, args)))
         if name == "zeus_leverans_kvittera":
             return types.SimpleNamespace(execute=lambda: Res(self.kvittera(args)))
-        if name in ("zeus_projekt_kvitto", "zeus_granskning_for", "zeus_projekt_klar"):
+        if name in P143:
+            def utfor():
+                # R4: utan_commit = timeout innan databasen sparat; tappat_svar = sparat, men svaret tappades.
+                if name in self.utan_commit:
+                    self.utan_commit.discard(name)
+                    raise TimeoutError("timeout: inget svar från databasen")
+                data = self.p143_rpc(name, args)
+                if name in self.tappat_svar:
+                    self.tappat_svar.discard(name)
+                    raise TimeoutError("timeout: svaret tappades")
+                return Res(data)
+            return types.SimpleNamespace(execute=utfor)
+        if name == "zeus_granskning_for":
             return types.SimpleNamespace(execute=lambda: Res(None))
         return super().rpc(name, args)
+
+    def p143_rpc(self, name, args):
+        """143: frysning, kvitto, verifierad leverans, klart och avstämningen (R4), i minnet."""
+        p = self.p143
+        if name == "zeus_projekt_frys_kravbindning":
+            p.setdefault("kb", 7)
+            p["commit"] = args["p_commit"]
+            return {"kravbindning_id": p["kb"], "kravversion": 1}
+        if name == "zeus_projekt_kvitto":
+            p["kvitterad"] = args["p_commit"]
+        elif name == "zeus_projekt_leverans_verifierad":
+            p["levererad"] = args["p_kravbindning"]
+            return {"levererad": True, "kravbindning_id": args["p_kravbindning"]}
+        elif name == "zeus_projekt_klar_begar":
+            p["klar_sammanfattning"] = args["p_sammanfattning"]
+        elif name == "zeus_projekt_klar":
+            p["klar"] = args["p_kravbindning"]
+        elif name == "zeus_projekt_leverans_parkera":
+            p["parkeringar"] = p.get("parkeringar", 0) + 1
+            self.rows["agent_tasks"][0].update(status="pending", claimed_by=None)
+            return {"status": "pending", "parkeringar": p["parkeringar"]}
+        elif name == "zeus_projekt_leverans_lage":
+            push = self.rows.get("zeus_sidoeffekter", {}).get(f"projekt-push:{args['p_task']}")
+            res = (push or {}).get("resultat") or {}
+            kb = p.get("kb")
+            return {"kravbindning_id": kb, "commit": p.get("commit"), "push": push and push["status"],
+                    "push_commit": res.get("sha"), "push_samma": res.get("samma") is True,
+                    "kvitterad": kb is not None and p.get("kvitterad") == p.get("commit"),
+                    "levererad": kb is not None and p.get("levererad") == kb, "klar": kb is not None and p.get("klar") == kb,
+                    "url": "https://frisor.example.se" if push else None,
+                    "klar_sammanfattning": p.get("klar_sammanfattning")}
+        return None
 
     def stegkontroll(self, name, args):
         if self.nodstopp:
@@ -319,7 +369,10 @@ class Projekt(Base):
         self.assertEqual(git(self.origin, "rev-parse", "refs/heads/main"), main)
         # start, agentens arbete och besöksräknaren; inget mer efter omstarten.
         self.assertEqual(git(self.origin, "rev-list", "--count", "main"), "3")
-        self.assertIn("pushade", row["result"])
+        # 143 (C2 #148 R4): omstarten stämmer av utan nytt publicera-anrop och utan push.
+        self.assertEqual(self.vercel["anrop"], 1)
+        self.assertIn("Avstämning efter omstart", row["result"])
+        self.assertEqual(self.db.p143["levererad"], 7)
 
     def test_a_crash_before_the_agent_step_was_saved_gives_one_payment_link(self):
         # Agenten körs om (inget verifierat steg än) och väljer ett annat namn och pris.
@@ -332,20 +385,87 @@ class Projekt(Base):
         self.assertEqual(len(self.stripe), 1)
         self.assertIn("test_1", git(self.origin, "show", "main:frisor/index.html"))
 
-    def test_a_paused_project_does_not_resume(self):
-        self.db.krasch_vid.add("zeus_projekt_kvitto")
-        self.kor(self.task, krasch="zeus_projekt_kvitto")
+    def osakert_slutkvitto(self, namn, sparat):
+        """C2 #148 R4: ett slutkvitto efter publicering och push får inget svar. Uppdraget parkeras
+        (aldrig completed), claimen släpps, och omstarten stämmer av utan ny publicering eller push."""
+        verklig = agent.run_agent
+
+        def run_agent(goal, board_ops=None, **kw):
+            ut = verklig(goal, board_ops=board_ops, **kw)
+            self.assertTrue(board_ops["projekt_klar"]({"sammanfattning": "Sajten är byggd med bokning och pris."})["success"])
+            return ut
+        agent.run_agent = run_agent
+        (self.db.tappat_svar if sparat else self.db.utan_commit).add(namn)
+        row = self.kor(self.task)
+        self.assertEqual((row["status"], row.get("claimed_by")), ("pending", None))
+        self.assertEqual(self.db.p143["parkeringar"], 1)
+        main = git(self.origin, "rev-parse", "refs/heads/main")
+        antal = git(self.origin, "rev-list", "--count", "main")
+        self.assertEqual(self.vercel["anrop"], 1)
+        self.omstart()
+        row = self.kor(self.task)
+        self.assertEqual(row["status"], "completed", row.get("error"))
+        self.assertIn("Avstämning efter omstart", row["result"])
+        self.assertEqual((self.agentkorningar, len(self.stripe), self.vercel["anrop"]), (1, 1, 1))
+        self.assertEqual((git(self.origin, "rev-parse", "refs/heads/main"),
+                          git(self.origin, "rev-list", "--count", "main")), (main, antal))
+        self.assertEqual((self.db.p143["levererad"], self.db.p143["klar"]), (7, 7))
+        return row
+
+    def test_r4_a_lost_reply_after_the_database_saved_the_verified_delivery(self):
+        row = self.osakert_slutkvitto("zeus_projekt_leverans_verifierad", sparat=True)
+        self.assertEqual(len(self.efterkontroller), 1)  # redan levererad: ingen ny kontroll behövs
+        self.assertIn("markerat klart", row["result"])
+
+    def test_r4_a_verified_delivery_call_that_never_reached_the_database(self):
+        self.osakert_slutkvitto("zeus_projekt_leverans_verifierad", sparat=False)
+        self.assertEqual(len(self.efterkontroller), 2)  # sajten kontrolleras igen, men publiceras inte igen
+
+    def test_r4_a_failed_final_klar(self):
+        self.osakert_slutkvitto("zeus_projekt_klar", sparat=False)
+
+    def test_r4_levererad_false_never_completes(self):
+        verklig = self.db.p143_rpc
+
+        def nej(name, args):
+            svar = verklig(name, args)
+            return {**svar, "levererad": False} if name == "zeus_projekt_leverans_verifierad" else svar
+        self.db.p143_rpc = nej
+        row = self.kor(self.task)
+        self.assertEqual(row["status"], "failed")
+        self.assertIn("levererad: false", row["error"])
+
+    def pausa(self):
         verklig = self.db.stegkontroll
 
         def pausad(name, args):
             raise RuntimeError("zeus_spärr: projektet är inte aktivt eller saknar mandat")
         self.db.stegkontroll = pausad
+        self.addCleanup(setattr, self.db, "stegkontroll", verklig)
+
+    def test_a_paused_project_does_not_resume(self):
+        # Kraschen före den första externa effekten (frysningen står före publicera och push).
+        self.db.krasch_vid.add("zeus_projekt_frys_kravbindning")
+        self.kor(self.task, krasch="zeus_projekt_frys_kravbindning")
+        self.pausa()
         self.omstart()
         row = self.kor(self.task)
-        self.db.stegkontroll = verklig
         self.assertEqual(row["status"], "failed")
         self.assertIn("mandat", row["error"])
+        self.assertEqual((self.agentkorningar, len(self.stripe), self.vercel["anrop"]), (1, 1, 0))
+
+    def test_a_paused_project_after_the_push_is_only_reconciled(self):
+        # 143 (C2 #148 R4): efter pushen gör omstarten bara avstämningen: inget arbete, ingen ny effekt.
+        self.db.krasch_vid.add("zeus_projekt_kvitto")
+        self.kor(self.task, krasch="zeus_projekt_kvitto")
+        main = git(self.origin, "rev-parse", "refs/heads/main")
+        self.pausa()
+        self.omstart()
+        row = self.kor(self.task)
+        self.assertEqual(row["status"], "completed", row.get("error"))
+        self.assertIn("Avstämning efter omstart", row["result"])
         self.assertEqual((self.agentkorningar, len(self.stripe), self.vercel["anrop"]), (1, 1, 1))
+        self.assertEqual(git(self.origin, "rev-parse", "refs/heads/main"), main)
 
 
 class _Svar(io.BytesIO):
