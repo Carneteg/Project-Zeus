@@ -39,6 +39,7 @@ REUSABLE_WORKFLOW = re.compile(
     r"""(?mi)(?:^[ \t]*|[{,][ \t]*)['"]?uses['"]?[ \t]*:[ \t]*['"]?[^ \t#'"\r\n,}]*\.github/workflows/[^ \t#'"\r\n,}]+"""
 )
 
+
 class CredentialWorkflowDiscoveryError(AssertionError):
     """A workflow credential consumer is missing from the reviewed inventory."""
 
@@ -177,6 +178,7 @@ class WorkflowCredentialDiscovery(unittest.TestCase):
             "jobs: {c: {uses: ./.github/workflows/x.yml, secrets: inherit}}\n",
             "jobs: {c: {secrets: inherit, uses: org/repo/.github/workflows/x.yaml@v1}}\n",
             "jobs:\r\n  c:\r\n    uses: ./.github/workflows/x.yml\r\n    secrets: inherit\r\n",
+            "jobs:\r\n  c:\r\n    secrets: inherit\r\n",
         )
         baseline = workflow_sources()
         for index, source in enumerate(examples):
