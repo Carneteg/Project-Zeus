@@ -17,11 +17,26 @@ $Q -d postgres -c "do \$\$ begin
 exception when duplicate_object then null; end \$\$"
 $Q -d "$DB" -f "$DIR/supabase_stubs.sql"
 
-for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
+applicera() {
   # pg_cron finns inte i en vanlig Postgres; stubben i supabase_stubs.sql räcker.
-  sed 's/^create extension if not exists pg_cron;/-- pg_cron (stubb)/' "$f" | $Q -d "$DB" -f - >/dev/null
-  echo "migration ok: $(basename "$f")"
+  sed 's/^create extension if not exists pg_cron;/-- pg_cron (stubb)/' "$1" | $Q -d "$DB" -f - >/dev/null
+  echo "migration ok: $(basename "$1")"
+}
+# Samma ordning som i drift: en migration vars första rad är "-- körs efter: NNN" körs direkt efter
+# migration NNN (143 kom efter 145, som redan låg i drift). Övriga i nummerordning.
+uppskjutna=""
+for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
+  efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
+  if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
+  applicera "$f"
+  nr=$(basename "$f" | cut -c1-3)
+  kvar=""
+  for u in $uppskjutna; do
+    if [ "${u%%:*}" = "$nr" ]; then applicera "${u#*:}"; else kvar="$kvar $u"; fi
+  done
+  uppskjutna=$kvar
 done
+if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$uppskjutna" >&2; exit 1; fi
 
 fail=0
 for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
