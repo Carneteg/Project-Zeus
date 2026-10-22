@@ -86,6 +86,8 @@ class ResumeDB(FakeDB):
             return {"kravbindning_id": p["kb"], "kravversion": 1}
         if name == "zeus_projekt_kvitto":
             p["kvitterad"] = args["p_commit"]
+        elif name in ("zeus_projekt_leverans_verifierad", "zeus_projekt_klar") and p.get("hinder"):
+            raise RuntimeError("zeus_spärr: projektet saknar publicera i mandatet eller är inte aktivt")
         elif name == "zeus_projekt_leverans_verifierad":
             p["levererad"] = args["p_kravbindning"]
             return {"levererad": True, "kravbindning_id": args["p_kravbindning"]}
@@ -106,7 +108,7 @@ class ResumeDB(FakeDB):
                     "kvitterad": kb is not None and p.get("kvitterad") == p.get("commit"),
                     "levererad": kb is not None and p.get("levererad") == kb, "klar": kb is not None and p.get("klar") == kb,
                     "url": "https://frisor.example.se" if push else None,
-                    "klar_sammanfattning": p.get("klar_sammanfattning")}
+                    "klar_sammanfattning": p.get("klar_sammanfattning"), "hinder": p.get("hinder")}
         return None
 
     def stegkontroll(self, name, args):
@@ -454,18 +456,62 @@ class Projekt(Base):
         self.assertIn("mandat", row["error"])
         self.assertEqual((self.agentkorningar, len(self.stripe), self.vercel["anrop"]), (1, 1, 0))
 
-    def test_a_paused_project_after_the_push_is_only_reconciled(self):
-        # 143 (C2 #148 R4): efter pushen gör omstarten bara avstämningen: inget arbete, ingen ny effekt.
+    def test_r6_a_paused_project_after_the_push_waits_for_the_owner(self):
+        # C2 #148 R6: färsk behörighet per operation (#132). Paus efter pushen: inget kvitto, ingen
+        # leverans och inget klart. När ägaren uttryckligen öppnar igen stäms det av utan dubbel effekt.
         self.db.krasch_vid.add("zeus_projekt_kvitto")
         self.kor(self.task, krasch="zeus_projekt_kvitto")
         main = git(self.origin, "rev-parse", "refs/heads/main")
+        antal = git(self.origin, "rev-list", "--count", "main")
         self.pausa()
+        self.db.p143["hinder"] = "mandat"
+        self.omstart()
+        row = self.kor(self.task)
+        self.assertEqual(row["status"], "failed")
+        self.assertIn("väntar på ägaren", row["error"])
+        self.assertNotIn("levererad", self.db.p143)
+        self.assertNotIn("kvitterad", self.db.p143)
+        self.db.p143["hinder"] = "nodstopp"
+        self.omstart()
+        row = self.kor(self.task)
+        self.assertEqual(row["status"], "failed")
+        self.assertIn("nödstoppet", row["error"])
+        # Ägaren öppnar igen och lägger uppdraget i kön.
+        self.db.p143["hinder"] = None
         self.omstart()
         row = self.kor(self.task)
         self.assertEqual(row["status"], "completed", row.get("error"))
-        self.assertIn("Avstämning efter omstart", row["result"])
+        self.assertEqual(self.db.p143["levererad"], 7)
         self.assertEqual((self.agentkorningar, len(self.stripe), self.vercel["anrop"]), (1, 1, 1))
-        self.assertEqual(git(self.origin, "rev-parse", "refs/heads/main"), main)
+        self.assertEqual((git(self.origin, "rev-parse", "refs/heads/main"),
+                          git(self.origin, "rev-list", "--count", "main")), (main, antal))
+
+    def test_r5_a_failed_post_check_on_reconciliation_never_completes(self):
+        # C2 #148 R5: pushen klar, verifieringskvittot tappas, och vid omstarten är sajten fel.
+        verklig = agent.run_agent
+
+        def run_agent(goal, board_ops=None, **kw):
+            ut = verklig(goal, board_ops=board_ops, **kw)
+            board_ops["projekt_klar"]({"sammanfattning": "Sajten är byggd med bokning och pris."})
+            return ut
+        agent.run_agent = run_agent
+        self.db.utan_commit.add("zeus_projekt_leverans_verifierad")
+        row = self.kor(self.task)
+        self.assertEqual(row["status"], "pending")
+        main = git(self.origin, "rev-parse", "refs/heads/main")
+        antal = git(self.origin, "rev-list", "--count", "main")
+        worker.efterkontroll.kontrollera = lambda url, task_id, **kw: {
+            "ok": False, "fel": ["startsidan svarade 500"], "version": False, "forsok": 3, "url": url}
+        self.omstart()
+        row = self.kor(self.task)
+        self.assertEqual(row["status"], "failed")
+        self.assertIn("efterkontrollen vid avstämningen misslyckades", row["error"])
+        self.assertNotIn("500", row["error"])  # inte ett tillfälligt fel som tas om
+        self.assertNotIn("levererad", self.db.p143)
+        self.assertNotIn("klar", self.db.p143)
+        self.assertEqual(self.vercel["anrop"], 1)
+        self.assertEqual((git(self.origin, "rev-parse", "refs/heads/main"),
+                          git(self.origin, "rev-list", "--count", "main")), (main, antal))
 
 
 class _Svar(io.BytesIO):

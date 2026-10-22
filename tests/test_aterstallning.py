@@ -148,7 +148,9 @@ class Aterstallning(ater.Projekt):
         antal = git(self.origin, "rev-list", "--count", "main")
         self.omstart()
         row = self.kor(self.task)
-        self.assertEqual(row["status"], "completed", row.get("error"))
+        # 143 (C2 #148 R5): återställningen slutkvitteras, men uppdraget är inte levererat: failed, aldrig completed.
+        self.assertEqual(row["status"], "failed")
+        self.assertIn("Återställningen är gjord", row["error"])
         self.assertEqual((self.main(), git(self.origin, "rev-list", "--count", "main")), (main, antal))
         self.assertEqual(self.db.klar[-1]["p_commit"], main)
         self.assertEqual(self.db.aterstallningar[TASK]["status"], "klar")

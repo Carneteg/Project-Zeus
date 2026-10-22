@@ -1737,6 +1737,11 @@ def avstam_projektleverans(client, task_id, worker_id, lev):
     if lage["push"] != "klar" or not kb or not commit:
         raise RuntimeError("Projekt: pushen är påbörjad men saknar kvitto och går inte att stämma av. "
                            "Ingen ny publicering eller push; ägaren stämmer av.")
+    if lage.get("hinder"):
+        # C2 #148 R6: färsk behörighet per operation (#132). Pausat projekt, återkallat mandat eller
+        # nödstopp: inget kvitto, ingen leverans och inget klart. Effekten väntar på ägarens avstämning.
+        orsak = "nödstoppet är på" if lage["hinder"] == "nodstopp" else "projektet är pausat eller saknar publicera i mandatet"
+        raise RuntimeError(f"Projekt: avstämningen väntar på ägaren ({orsak}). Ingen ny publicering eller push.")
     push_commit = lage.get("push_commit") or commit
     if push_commit != commit and lage.get("push_samma") is not True:
         raise RuntimeError("Projekt: den pushade versionen är inte den granskade. Ingen leverans kvitteras.")
@@ -1751,14 +1756,13 @@ def avstam_projektleverans(client, task_id, worker_id, lev):
             raise RuntimeError("Projekt: avstämningen saknar den publicerade adressen; leveransen kan inte verifieras.")
         efter = efterkontroll_steg(client, task_id, lev, lage["url"], push_commit)
         if not efter["ok"]:
-            # Som i leveransen: återställningen har en egen sidoeffektsliggare (107) och pushar högst en gång.
-            rader.append("Efterkontroll MISSLYCKADES: " + "; ".join(efter["fel"][:5]) + ".")
+            # C2 #148 R5: en misslyckad efterkontroll vid avstämningen är ett slutligt misslyckande, aldrig
+            # completed och inget klart; föregående leverans står kvar. Återställningen har en egen
+            # sidoeffektsliggare (107) och pushar högst en gång. Felets detaljer står i utfallet
+            # (efterkontroll), inte i uppdragets fel, så att det inte tas för ett tillfälligt fel.
             ater = aterstall_steg(client, task_id, lev, push_commit, efter)
-            if ater:
-                rader.append(ater)
-            if lage.get("klar_sammanfattning"):
-                rader.append("Bygget markerades inte klart: inget levererades för uppdragets kravversion.")
-            return " ".join(rader)
+            raise RuntimeError("Projekt: efterkontrollen vid avstämningen misslyckades; leveransen är inte verifierad "
+                               "och bygget markeras inte klart." + (" Återställningen är gjord enligt 107." if ater else ""))
         _verifierad_leverans(client, task_id, worker_id, kb, commit, efter["url"])
         rader.append(f"Efterkontroll: den nya versionen svarar på {efter['url']} (verifierad leverans).")
     if lage.get("klar_sammanfattning") and not lage.get("klar"):

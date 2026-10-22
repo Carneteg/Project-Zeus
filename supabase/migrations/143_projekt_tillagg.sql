@@ -1172,6 +1172,7 @@ begin
   if t.status <> 'running' or t.claimed_by is distinct from p_worker then
     raise exception 'zeus_spärr: den verifierade leveransen kräver aktuell claim på ett pågående projektuppdrag';
   end if;
+  perform zeus_projekt_leverans_hinder_sparr(t.projekt_id);
   if coalesce(p_commit, '') !~ '^[0-9a-f]{7,40}$' or kb.commit_sha not like p_commit || '%' then
     raise exception 'zeus_spärr: leveransen gäller inte tupelns commit';
   end if;
@@ -1204,6 +1205,7 @@ begin
   if t.projekt_typ <> 'bygg' then
     raise exception 'zeus_spärr: bara ett bygguppdrag markerar bygget som klart';
   end if;
+  perform zeus_projekt_leverans_hinder_sparr(t.projekt_id);
   if length(btrim(coalesce(p_sammanfattning, ''))) < 20 then
     raise exception 'zeus_spärr: beskriv vad som är byggt (minst 20 tecken)';
   end if;
@@ -1237,6 +1239,27 @@ create table zeus_projekt_leveransavstamning (
 );
 comment on table zeus_projekt_leveransavstamning is
   'Avstämningspunkten efter första externa effekten (143, C2 #148 R4). Skrivs bara av databasens funktioner.';
+
+-- C2 #148 R6: färsk behörighet per skrivande operation (#132). En claim före en paus räcker inte:
+-- verifierad leverans och klart nekas när nödstoppet är på eller projektet saknar publicera
+-- (pausat, dödat eller återkallat mandat). Null betyder inget hinder.
+create or replace function zeus_projekt_leverans_hinder(p_projekt uuid)
+returns text language sql stable security definer set search_path = public as $$
+  select case
+    when (zeus_installning('nodstopp') #>> '{}')::boolean is true then 'nodstopp'
+    when not zeus_projekt_mandat_tillater(p_projekt, 'publicera') then 'mandat'
+  end
+$$;
+
+create or replace function zeus_projekt_leverans_hinder_sparr(p_projekt uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  case zeus_projekt_leverans_hinder(p_projekt)
+    when 'nodstopp' then raise exception 'zeus_spärr: nödstoppet är på';
+    when 'mandat' then raise exception 'zeus_spärr: projektet saknar publicera i mandatet eller är inte aktivt';
+    else null;
+  end case;
+end $$;
 
 -- Agentens projekt_klar sparas direkt, så att en omstart kan slutföra klart utan agenten.
 create or replace function zeus_projekt_klar_begar(p_task uuid, p_worker uuid, p_sammanfattning text)
@@ -1292,7 +1315,8 @@ begin
     'levererad', kb.id is not null and b.levererad_kravbindning is not distinct from kb.id,
     'klar', kb.id is not null and b.status = 'klar' and b.levererad_kravbindning is not distinct from kb.id
             and b.klar_at >= kb.frusen_at,
-    'url', b.url, 'klar_sammanfattning', a.klar_sammanfattning, 'parkeringar', coalesce(a.parkeringar, 0));
+    'url', b.url, 'klar_sammanfattning', a.klar_sammanfattning, 'parkeringar', coalesce(a.parkeringar, 0),
+    'hinder', zeus_projekt_leverans_hinder(t.projekt_id));
 end $$;
 
 -- Ett osäkert slutkvitto efter en extern effekt: uppdraget parkeras beständigt (väntande med
@@ -1645,6 +1669,8 @@ revoke all on function zeus_projekt_krav_innehall_trigger() from public, anon, a
 revoke all on function zeus_projekt_tillagg_skriv(uuid, text, uuid, int) from public, anon, authenticated, service_role;
 revoke all on function zeus_projekt_tillagg_forkontroll(uuid, text, int) from public, anon, authenticated, service_role;
 revoke all on function zeus_projekt_leverans_satt(bigint, text) from public, anon, authenticated, service_role;
+revoke all on function zeus_projekt_leverans_hinder(uuid) from public, anon, authenticated, service_role;
+revoke all on function zeus_projekt_leverans_hinder_sparr(uuid) from public, anon, authenticated, service_role;
 revoke all on function zeus_granskning_spara_intern(uuid, text, text, jsonb, jsonb, jsonb, text, boolean, int, text, bigint[])
   from public, anon, authenticated, service_role;
 revoke all on function zeus_krav_sammanslagen_lista(jsonb, jsonb) from public, anon, authenticated, service_role;
@@ -2022,7 +2048,35 @@ begin
     end;
     -- Omstart: ny claim; avstämningen slutför klart med den sparade begäran, utan ny push.
     update agent_tasks set status = 'running', claimed_by = w, claimed_at = now() where id = t1;
+    -- R6: pausat projekt eller nödstopp efter pushen: varken klart eller verifierad, trots claim.
+    update board_projects set status = 'pausad' where id = pa;
+    if zeus_projekt_leverans_lage(t1) ->> 'hinder' is distinct from 'mandat' then
+      m[16] := coalesce(m[16], 'avstämningsläget visar inte att projektet är pausat');
+    end if;
+    begin
+      perform zeus_projekt_klar(t1, w, 'Bokningssidan är byggd med formulär och prislista.', kb);
+      m[16] := coalesce(m[16], 'ett pausat projekt markerades klart');
+    exception when others then
+      if sqlerrm <> 'zeus_spärr: projektet saknar publicera i mandatet eller är inte aktivt' then m[16] := coalesce(m[16], sqlerrm); end if;
+    end;
+    begin
+      perform zeus_projekt_leverans_verifierad(t1, w, kb, sha, 'https://bokning.exempel.se');
+      m[16] := coalesce(m[16], 'ett pausat projekt fick en verifierad leverans');
+    exception when others then
+      if sqlerrm <> 'zeus_spärr: projektet saknar publicera i mandatet eller är inte aktivt' then m[16] := coalesce(m[16], sqlerrm); end if;
+    end;
+    update board_projects set status = 'aktiv' where id = pa;
+    update zeus_installningar set varde = 'true' where nyckel = 'nodstopp';
+    begin
+      perform zeus_projekt_klar(t1, w, 'Bokningssidan är byggd med formulär och prislista.', kb);
+      m[16] := coalesce(m[16], 'klart godtogs med nödstoppet på');
+    exception when others then
+      if sqlerrm <> 'zeus_spärr: nödstoppet är på' then m[16] := coalesce(m[16], sqlerrm); end if;
+    end;
+    update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
+    -- Uttryckligen återöppnat: avstämningen slutför utan dubbel effekt.
     svar := zeus_projekt_leverans_lage(t1);
+    if svar ->> 'hinder' is not null then m[16] := coalesce(m[16], 'hinder kvar efter återöppning: ' || svar::text); end if;
     perform zeus_projekt_klar(t1, w, svar ->> 'klar_sammanfattning', (svar ->> 'kravbindning_id')::bigint);
     if (zeus_projekt_leverans_lage(t1) ->> 'klar')::boolean is not true
        or (select count(*) from zeus_sidoeffekter where task_id = t1) <> 1 then
