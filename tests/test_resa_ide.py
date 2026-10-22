@@ -887,6 +887,30 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
+    def test_overview_lists_projects_as_rows_and_folds_the_rest(self):
+        """Design v2 (Tobias 2026-10-22): Översikten visar projekten som rader som leder till projektfliken,
+        och systemrutan, beställningen, schemat och tidsloggen ligger under "Mer i översikten"."""
+        p = self.page
+        pid = str(uuid.uuid4())
+        self.db.projekt.append({"id": pid, "name": "Bokningssida", "status": "aktiv", "phase": "Bygg",
+                                "phase_since": nu(), "created_at": nu(), "thesis": "Testprojekt"})
+        self._logga_in()
+        p.goto(HEM + "#overview")
+        p.wait_for_selector(f"#view-overview .d2o-rad[href='#projekt/{pid}']", timeout=15000)
+        self.assertIn("Bokningssida", p.inner_text("#view-overview .d2o-projektlista"))
+        mer = "#view-overview > details.d2o-mer"
+        self.assertEqual(p.locator(mer + " #timeLog").count(), 1)
+        self.assertEqual(p.locator(mer + " .command-status").count(), 1)
+        self.assertEqual(p.locator(mer + " #overviewGates").count(), 1)
+        self.assertTrue(p.is_hidden("#timeLog"))
+        p.click(mer + " > summary")
+        self.assertTrue(p.is_visible("#timeLog"))
+        p.click(f"#view-overview .d2o-rad[href='#projekt/{pid}']")
+        p.wait_for_function(f"location.hash === '#projekt/{pid}'")
+        p.wait_for_selector("#view-projekt .d2p-namn h2:has-text('Bokningssida')", timeout=15000)
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
     def test_project_tab_separates_read_errors_from_missing_and_stale_data(self):
         """Codex review av #111 (R1/R2): ett läsfel får aldrig visas som "Projektet finns inte",
         data efter ett senare fel markeras som inaktuell, och statusen följer projektet."""

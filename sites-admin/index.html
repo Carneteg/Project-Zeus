@@ -1066,6 +1066,36 @@ body.d2-projekt .hero{position:absolute;width:1px;height:1px;overflow:hidden;cli
 .vy-verktyg button:hover{color:var(--strong)!important;border-color:var(--border)!important}
 #view-projekt .i-flik .project-detail-title h2{display:none}
 
+/* Översikten (js/25-oversikt-v2.js) */
+#view-overview .vy-verktyg{display:none!important}
+#view-overview .command-heading,#view-overview .command-project{display:none!important}
+#view-overview .command-work-grid{grid-template-columns:1fr!important}
+#card-blockers:has(.blockers){background:#1F1316!important;border-color:#5C2A2E!important}
+#card-blockers:has(.blockers)>h2{color:#FCA5A5!important;font-size:16px!important}
+#card-blockers h3{font-size:12px!important;font-weight:600!important;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)!important;margin:14px 0 6px!important}
+#card-blockers ul.blockers{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+#card-blockers ul.blockers,#card-blockers ul.blockers li{margin:0;padding:0;max-width:none!important;width:100%}
+#card-blockers ul.blockers a{display:block;padding:10px 12px;border-radius:10px;background:#2A1719;color:#E9D6D7!important;text-decoration:none;font-size:14px;line-height:1.5}
+#card-blockers ul.blockers a:hover{background:#3A1A1E}
+#view-overview .ux-nasta>h2,#view-overview #attention>h2,#view-overview #card-arbetslage>h2{font-size:17px!important;font-weight:600!important}
+#view-overview .command-shortcuts{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:16px!important}
+#view-overview .command-shortcut{background:var(--panel)!important;border:1px solid var(--border)!important;border-radius:14px!important;padding:20px!important;min-height:0!important;color:var(--text)!important;text-decoration:none!important;box-shadow:none!important}
+#view-overview .command-shortcut .label{color:#B8BCC3!important;font-size:14px!important;font-weight:500!important;text-transform:none!important;letter-spacing:0!important}
+#view-overview .command-shortcut strong{display:block;color:var(--strong)!important;font-size:28px!important;font-weight:700!important;margin-top:8px}
+#view-overview .command-shortcut .hint{color:var(--muted)!important;font-size:13px!important}
+#view-overview .command-shortcut .arrow{color:var(--muted)!important}
+.d2o-projekt{margin:6px 0 8px}
+.d2o-rubrik{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+.d2o-rubrik h3{margin:0;font-size:17px;font-weight:600;color:var(--strong)}
+.d2o-rubrik a{color:var(--link)!important;font-size:14px;text-decoration:none}
+.d2o-projektlista li{padding:0!important}
+.d2o-rad{display:flex;align-items:center;gap:14px;padding:14px 18px;width:100%;box-sizing:border-box;text-decoration:none!important;color:inherit!important}
+.d2o-rad:hover{background:#191B21}
+.d2o-rad .d2p-logo{width:36px;height:36px;border-radius:10px;font-size:15px}
+.d2o-rad div{flex:1;min-width:0}
+.d2o-mer{margin-top:18px}
+.d2o-mer>.card,.d2o-mer>section,.d2o-mer>details{margin-bottom:14px}
+@media(max-width:900px){#view-overview .command-shortcuts{grid-template-columns:1fr!important}}
 @media(max-width:1100px){.sidebar{width:205px!important}header,.wrap{margin-left:205px!important}}
 @media(max-width:900px){.d2p-steg{grid-template-columns:repeat(2,minmax(0,1fr))}.d2p-tal{grid-template-columns:1fr}}
 @media(max-width:700px){
@@ -4123,7 +4153,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-22-design-v2-1";
+const SITE_BUILD = "2026-10-22-design-v2-2";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -5072,6 +5102,42 @@ function d2Vy(){document.body.classList.toggle('d2-projekt',resolveView(location
 window.addEventListener('hashchange',d2Vy);
 d2Status();d2Vy();
 // ---------- End projektöversikt ----------
+// ---------- Översikt (design v2) ----------
+// Tobias 2026-10-22: Översikten i samma stil som projektsidan. Ordningen blir: det som kräver åtgärd,
+// dina nästa åtgärder, tre nyckeltal, projekten som rader (som körningarna på projektsidan), dina
+// beslut och arbetsläget. Systemrutan, statusvärdena, beställningen, schemat och tidsloggen ligger
+// hopfällda under "Mer i översikten". Bara visning: inga nya läsningar och inga skrivningar.
+function d2OversiktProjektHtml(){
+ if(typeof PF!=='object'||!PF.loaded)return pfFel?'<p class="d2p-tom">Projekten kunde inte hämtas: '+esc(pfFel)+'.</p>':'<p class="d2p-tom">Hämtar projekten…</p>';
+ const rader=PF.projects.filter(p=>p.status==='aktiv'||p.status==='pausad').sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')));
+ if(!rader.length)return '<p class="d2p-tom">Inga aktiva projekt.</p>';
+ return '<ul class="d2p-korningar d2o-projektlista">'+rader.map(p=>{
+  const r=typeof forloppRad==='function'?forloppRad(p.id):undefined,[lage,klass]=d2Byggsteg(r),namn=typeof projektNamn==='function'?projektNamn(p.id):(p.name||'Projekt');
+  const chip={blockerad:'fel',klar:'klar',pagar:'pagar'}[klass]||'';
+  return '<li><a class="d2o-rad" href="#projekt/'+esc(p.id)+'"><span class="d2p-logo" aria-hidden="true">'+esc((namn.trim()[0]||'P').toUpperCase())+'</span><div><b>'+esc(namn)+'</b><small>'+esc(d2Lagetext(p,r))+'</small></div><span class="d2p-chip '+chip+'">'+esc(p.status==='pausad'?'Pausat':lage)+'</span></a></li>';
+ }).join('')+'</ul>';
+}
+function d2OversiktRita(){const el=$('d2oProjekt');if(!el)return;const html=d2OversiktProjektHtml();if(el.dataset.ritad!==html){el.innerHTML=html;el.dataset.ritad=html;}}
+function d2OversiktOrdna(){
+ const vy=$('view-overview');if(!vy||vy.dataset.d2Ordnad)return;
+ const nasta=vy.querySelector(':scope > .ux-nasta'),genvagar=vy.querySelector(':scope > .command-shortcuts'),hinder=$('card-blockers');
+ if(!nasta||!genvagar||!hinder)return; // byggs av 13-outreach.js och 15-statusbild.js; försök igen vid nästa omritning
+ vy.dataset.d2Ordnad='1';
+ const projekt=document.createElement('section');projekt.className='d2o-projekt';projekt.setAttribute('aria-labelledby','d2oProjektRubrik');
+ projekt.innerHTML='<div class="d2o-rubrik"><h3 id="d2oProjektRubrik">Projekt</h3><a href="#projects">Alla projekt</a></div><div id="d2oProjekt"></div>';
+ nasta.before(hinder);genvagar.after(projekt);
+ const mer=document.createElement('details');mer.className='d2p-merbox d2o-mer';mer.innerHTML='<summary>Mer i översikten</summary>';
+ const flytta=[vy.querySelector(':scope > .command-status'),vy.querySelector(':scope > .command-detail'),$('overviewGates')?.closest('.card'),
+  [...vy.querySelectorAll(':scope > details.card')].find(d=>/Nästa schemalagda körning/.test(d.querySelector('summary')?.textContent||'')),$('timeLog')].filter(Boolean);
+ vy.append(mer);flytta.forEach(n=>mer.append(n));
+ d2OversiktRita();
+}
+const _d2oLaddaPortfolj=loadPortfolio;
+loadPortfolio=async function(){const r=await _d2oLaddaPortfolj.apply(this,arguments);d2OversiktOrdna();d2OversiktRita();return r;};
+const _d2oRenderThin=renderThin;
+renderThin=function(){const r=_d2oRenderThin.apply(this,arguments);d2OversiktOrdna();d2OversiktRita();return r;};
+d2OversiktOrdna();
+// ---------- End översikt ----------
 </script>
 </body>
 </html>
