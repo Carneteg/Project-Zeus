@@ -30,7 +30,9 @@ jobs:
   sites:
     name: Kommandobryggans klienttester
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Playwrights Chromium-installation har överskridit 10 minuter på kalla GitHub-runners.
+    # Behåll steget obligatoriskt men ge hela klientjobbet marginal att slutföra användarresan.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
