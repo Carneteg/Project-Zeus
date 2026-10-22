@@ -193,6 +193,10 @@ def resolve(
         return Resolution(Status.PARKED_UNCERTAIN, problem.key, tuple(attempts),
                           "The current external effect is uncertain.",
                           "reconcile_external_effect")
+    if not catalog:
+        return Resolution(Status.BLOCKED, problem.key, tuple(attempts),
+                          "No reviewed remedy is registered for this problem.",
+                          "register_reviewed_remedy")
 
     capabilities_set = frozenset(capabilities)
     budget = remaining_budget_sek
@@ -214,10 +218,18 @@ def resolve(
                 candidates.append(remedy)
         if not candidates:
             uncertain = any("uncertain_external_effect" in reasons for reasons in rejected.values())
-            status = Status.PARKED_UNCERTAIN if uncertain else Status.BLOCKED
-            action = "reconcile_external_effect" if uncertain else "supply_missing_prerequisite"
+            if uncertain:
+                status = Status.PARKED_UNCERTAIN
+                action = "reconcile_external_effect"
+            elif attempts:
+                status = Status.EXHAUSTED
+                action = "report_evidence_and_wait"
+            else:
+                status = Status.BLOCKED
+                action = "supply_missing_prerequisite"
             return Resolution(status, problem.key, tuple(attempts),
-                              "No eligible remedy remains.", action, rejected=rejected)
+                              "No eligible remedy remains after evaluating the catalogue.",
+                              action, rejected=rejected)
 
         selected = sorted(candidates, key=lambda row: (-row.confidence, row.cost_sek, row.key))[0]
         result = execute(selected)
