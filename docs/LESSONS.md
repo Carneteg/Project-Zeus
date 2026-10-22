@@ -361,3 +361,6 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 
 
 - 2026-10-22, Codex: En historisk integrationsmatris får inte fungera som aktiv kö efter att basen flyttat. Märk ögonblicksbilden och länka till den beständiga samordningskön; bevara gamla commit-/CI-kvitton utan att förvandla dem till nuvarande driftstatus.
+
+
+- 2026-10-22, Codex: Inventera `uses` och `secrets: inherit` även i YAML:s kompakta flow-map och med CRLF. Radankrade regexar kan missa giltiga workflowjobb; prova både normalform, kompakt form och negativa kommentarfall mot hela workflowkatalogen.
