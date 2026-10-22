@@ -1096,6 +1096,44 @@ body.d2-projekt .hero{position:absolute;width:1px;height:1px;overflow:hidden;cli
 .d2o-mer{margin-top:18px}
 .d2o-mer>.card,.d2o-mer>section,.d2o-mer>details{margin-bottom:14px}
 @media(max-width:900px){#view-overview .command-shortcuts{grid-template-columns:1fr!important}}
+/* Idéer, Arkiv och Utskick: de ljusa lagren (01, 03, 08) görs mörka i samma stil. */
+#app input:not([type=checkbox]):not([type=radio]):not([type=range]),#app textarea,#app select{background:#111317!important;color:var(--strong)!important;border:1px solid var(--border)!important;border-radius:10px!important}
+#app input::placeholder,#app textarea::placeholder{color:#6B7079!important}
+#app button:not(.primary):not(.fall-knapp):not(.pj-flik-stang):not(.vy-flik-stang):not([role=tab]){background:#1A1D23!important;color:var(--strong)!important;border:1px solid var(--border)!important}
+#app button:not(.primary):hover{background:#22252D!important}
+#app button[disabled]{opacity:.5}
+#view-ideas a,#view-archive a,#view-outreach a{color:var(--link)!important}
+#view-ideas .idea-list-card{background:var(--panel)!important;border:1px solid var(--border)!important;border-radius:12px!important;color:var(--text)!important}
+#view-ideas .idea-list-card.selected{background:#1C1A30!important;border-color:var(--accent)!important}
+#view-ideas .idea-list-card a,#view-ideas .idea-list-card strong,#view-ideas .idea-list-card h3{color:var(--strong)!important}
+#view-ideas .idea-assessment-card,#view-archive .idea-assessment-card{background:var(--panel)!important;border:1px solid var(--border)!important;color:var(--text)!important}
+#view-ideas .idea-assessment-card *{color:inherit}
+#view-ideas .idea-assessment-card strong,#view-ideas .idea-assessment-card b{color:var(--strong)!important}
+#view-ideas .idea-decision-form{background:var(--panel)!important;border:1px solid var(--border)!important;border-radius:14px!important;color:var(--text)!important}
+#view-ideas .idea-decision-form h2,#view-ideas .idea-decision-form h3,#view-ideas .idea-decision-form strong,#view-ideas .idea-decision-form b{color:var(--strong)!important}
+#view-ideas .idea-decision-form label,#view-ideas .idea-decision-form p,#view-ideas .idea-decision-form li{color:var(--text)!important}
+#app #view-ideas .idea-decision-form{--text:#E4E6EA;--strong:#F4F5F7;--muted:#9AA0A9;--accent:#7360F2;--accent-text:#fff;--ux-beslut:#F2C14E;--ux-beslut-bg:#2E2614;color-scheme:dark;background:var(--panel)!important;color:#E4E6EA!important}
+#app #view-ideas .idea-decision-form :is(h3,h4,legend,strong,label,li,b){color:#F4F5F7!important}
+#app #view-ideas .idea-decision-form :is(.muted,.ux-forslag h4,p){color:#B8BCC3!important}
+#app #view-ideas .idea-decision-form .ux-forslag{background:var(--raised)!important;border-color:var(--border)!important}
+#app #view-ideas .idea-decision-form .ux-varning{background:var(--ux-beslut-bg)!important;color:var(--ux-beslut)!important;border-color:#5A4A22!important}
+#app #view-ideas .idea-decision-form :is(input,textarea,select){background:#111317!important;color:#F4F5F7!important;border-color:var(--border)!important;accent-color:#7360F2}
+#app #view-ideas .idea-decision-form input::placeholder,#app #view-ideas .idea-decision-form textarea::placeholder{color:#6B7079!important}
+#app #view-ideas .idea-decision-form button{background:#1A1D23!important;color:#F4F5F7!important;border:1px solid var(--border)!important}
+#app #view-ideas .idea-decision-form button[data-idea-action=approve]{background:var(--accent)!important;border-color:var(--accent)!important;color:#fff!important}
+#app #view-ideas summary{color:var(--link)!important}
+#app #view-ideas .ux-flikar [role=tab]{color:var(--muted)!important;background:transparent!important}
+#app #view-ideas .ux-flikar [role=tab][aria-selected=true]{color:var(--strong)!important}
+#view-ideas .ux-forslag{background:var(--raised)!important;border:1px solid var(--border)!important;color:var(--text)!important}
+#view-ideas .ux-rek{background:#211E36!important;color:var(--link)!important;border-color:#3B3470!important}
+#view-ideas .idea-signal-saknas{background:var(--ux-beslut-bg)!important;color:var(--ux-beslut)!important;border-color:#5A4A22!important}
+#view-ideas .ide-kostnad-matare{background:#22252B!important}
+#view-ideas .ide-kostnad-matare>*{background:var(--accent)!important}
+#view-ideas .idea-columns>section,#view-ideas .idea-board{background:transparent!important}
+#view-archive details.archive-entry{background:var(--panel)!important;color:var(--text)!important;border:1px solid var(--border)!important}
+#view-archive details.archive-entry *{color:inherit}
+#view-outreach{background:transparent!important;color:var(--text)!important}
+#view-outreach .out-list>*,#view-outreach .out-detail,#view-outreach .out-card{background:var(--panel)!important;color:var(--text)!important;border-color:var(--border)!important}
 @media(max-width:1100px){.sidebar{width:205px!important}header,.wrap{margin-left:205px!important}}
 @media(max-width:900px){.d2p-steg{grid-template-columns:repeat(2,minmax(0,1fr))}.d2p-tal{grid-template-columns:1fr}}
 @media(max-width:700px){
@@ -4153,7 +4191,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-22-design-v2-2";
+const SITE_BUILD = "2026-10-22-design-v2-3";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
