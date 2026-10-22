@@ -4,7 +4,7 @@
 
 Bas: main `502dfbe425195edda14f3b23b263f4a46394dab2`.
 Ny ordinarie regression: `cloud/test_recovery_process_restart.py`.
-Nytt offline mutationsbevis: `docs/cloud/reviews/RECOVERY-PROCESS-20261020.py`.
+Offline mutationsbevis (flyttat 2026-10-21): `cloud/proofs/recovery_process.py`.
 Övriga ändringar är endast append-only LESSONS, OVERLAMNING och SAMARBETE.
 
 Ingen runtime, befintlig testfil, SQL, UI, provisionering, rpc_http, workflow,
@@ -81,7 +81,7 @@ SHA256 `5cf49d43297a3652ea58efafa1125873cd0f7c83ab6e30a1be1231c0b1ccf7d7`.
 
 ## Körbart skyddsbevis
 
-Kör `python3 docs/cloud/reviews/RECOVERY-PROCESS-20261020.py`.
+Kör `python3 cloud/proofs/recovery_process.py`.
 Helpern muterar bara importerade funktioner i nya hemlighetsfria barnprocesser.
 Inga runtimekällor skrivs om. Samma normala tre tester körs mot varje mutant.
 
@@ -119,3 +119,28 @@ begär review men är inte deras körningskvittens. Inga betalda Zeusmodell-,
 produkt- eller driftanrop här; intern utvecklingsplattformskostnad är okänd.
 Ingen mainmerge, produktionsSQL, Vaultläsning, livepipeline eller ändrad
 plattformstillåtelse. Fullacceptansen återstår och inget slutkvitto utfärdas.
+
+
+## Flytt utanför agentens dokumentationsprefix — 2026-10-21
+
+Bas `451169d38e7002c88768b20542c277c5079c7bce`. C4 i #143 genomför
+kö137:s avgränsade observationspunkt: den körbara mutationshelpern flyttas
+till `cloud/proofs/recovery_process.py`. Workerns textuppdrag tillåter
+skrivning under `TEXT_WRITE_PREFIX = "docs/"`; den nya sökvägen ligger
+utanför detta prefix. Ingen tillåtelselista, rättighet eller automatisk
+exekvering ändras. Flytten är inte ett påstående att alla andra
+skrivvägar redan är skyddade.
+
+Enda kodändringen är repo-roten `parents[3]` till `parents[2]` för den nya
+katalognivån. Äldre hash/körningskvitton ovan avser originalplatsen.
+Ny Gitblob `f518d4f14282b4e834e0a86318bec729d9479094`, SHA256
+`49cf83fe48aa993cfa9878c427aff5ddf5d0092c322cae78e70a9c807206960d`.
+13 beroende-/testfiler i provkopian är verifierat byteidentiska med basen.
+Normalproven: 3/3 gröna. Helper körd med `-I -B` från /tmp: rediscover ger
+exakt2 avsedda assertionfel, identity exakt1, båda0 errors. Prov före flytten
+gav samma utfall. Dessa syntetiska prov bevisar fortfarande inte SQL-fencing
+eller obemannad leverans. Ny exakt-head CI och Claude-områdesreview krävs.
+
+Codex är ensam skrivare i denna flytt; Claude behåller C1:s enda kontraktsfil.
+Ingen runtime-, workflow-, agent-, SQL-, budget- eller driftändring ingår.
+Kostnad för utvecklingsplattform/CI okänd; inga betalda Zeus-provideranrop.
