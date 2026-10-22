@@ -37,9 +37,14 @@ Saknas säker kandidat visas den exakta spärren och nästa förutsättning.
 - Högst två normala försök per problem/steg.
 - Samma lösningsnyckel får aldrig provas två gånger.
 - Okänd extern effekt parkeras för avstämning; ingen blind retry.
+- En osäker katalogpost som aldrig körts blockeras med tydlig avvisningsorsak;
+  den parkeras inte eftersom ingen extern effekt behöver stämmas av.
 - Ett lyckat anrop räcker inte. `resolved` kräver separat efterverifiering.
 - Varje försök bär lösningsnyckel, känd effekt, verifieringsutfall och bevis.
-- Budget kontrolleras före valet och kostnaden dras innan nästa kandidat väljs.
+- Budget kontrolleras före valet och kostnaden dras före exekveringscallbacken.
+- Ett undantag från exekveraren blir ett enda parkerat försök med okänd effekt.
+  Ett undantag från verifieraren blir känt men overifierat; inget undantag får
+  bli en osynlig blind retry.
 
 Deterministisk ordning är högst konfidens, lägst kostnad, stabil lösningsnyckel.
 Det gör checkpoint/återstart reproducerbar och hindrar en modell från att välja
@@ -83,7 +88,8 @@ inkoppling, och får inte döljas av komponentens gröna tester:
   binda reservationen till försöket och avstämma faktiskt utfall efteråt.
 - Exekveringsavsikt måste journalföras före effekt. Timeout, processavbrott
   och undantag i execute/verify måste ge beständig avstämning, aldrig blind
-  omstart. Den rena komponenten implementerar inte en sådan journal.
+  omstart. Den rena komponenten fångar callback-undantag fail-closed men
+  implementerar inte en beständig journal.
 - Efter misslyckad verifiering kan en extern effekt redan finnas. Införande
   kräver separat bevis om effektfrihet eller verifierad reversering innan
   nästa kandidat; `succeeded=False` ensamt är inte det beviset.
@@ -92,4 +98,5 @@ inkoppling, och får inte döljas av komponentens gröna tester:
   experiment kopplas senare via befintligt lärandekontrakt, med fryst benchmark.
 
 Se [samlad integrationskö](../build-orders/ZEUS-AUTONOMI-INTEGRATION-20261022.md).
+
 

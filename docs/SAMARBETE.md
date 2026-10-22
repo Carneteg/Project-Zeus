@@ -352,3 +352,13 @@ En samlad push för #163, oberoende Claude-review och slut-CI återstår före
 merge. Ingen runtime, SQL eller driftaktivering. Faktisk plattformskostnad
 okänd; inga betalda Zeus-modell-/researchanrop startades.
 
+
+
+### 2026-10-22 — Codex: #163 granskningspunkter införlivade
+
+Claude-review 6349601214 på head `f3cb836c` gav inga blockerare för ren
+komponent men två konkreta före-runtime-punkter. Codex behöll ensam skrivare,
+lade först tre regressionsprov och verifierade rött utfall (1 failure,
+2 errors), därefter minsta rättning. Resultat: 3/3 fokuserade, 26/26 hela
+autonomisviten och py_compile grönt. Ny head ska ha färsk CI och ny läsreview;
+äldre review får inte återanvändas. Ingen runtime eller produktion ändrad.

@@ -231,11 +231,7 @@ def resolve(
             else:
                 candidates.append(remedy)
         if not candidates:
-            uncertain = any("uncertain_external_effect" in reasons for reasons in rejected.values())
-            if uncertain:
-                status = Status.PARKED_UNCERTAIN
-                action = "reconcile_external_effect"
-            elif attempts:
+            if attempts:
                 status = Status.EXHAUSTED
                 action = "report_evidence_and_wait"
             else:
@@ -246,8 +242,20 @@ def resolve(
                               action, rejected=rejected)
 
         selected = sorted(candidates, key=lambda row: (-row.confidence, row.cost_sek, row.key))[0]
-        result = execute(selected)
         budget -= selected.cost_sek
+        try:
+            result = execute(selected)
+        except Exception:
+            attempts.append(Attempt(
+                selected.key,
+                False,
+                False,
+                False,
+                "execute_exception_effect_unknown",
+            ))
+            return Resolution(Status.PARKED_UNCERTAIN, problem.key, tuple(attempts),
+                              "Execution raised before its external effect could be confirmed.",
+                              "reconcile_external_effect", selected.key, rejected)
         if not result.external_effect_known:
             attempt = Attempt(selected.key, result.succeeded, False, False, result.evidence)
             attempts.append(attempt)
@@ -255,7 +263,10 @@ def resolve(
                               "Execution outcome has an uncertain external effect.",
                               "reconcile_external_effect", selected.key, rejected)
 
-        verified = bool(result.succeeded and verify(selected, result))
+        try:
+            verified = bool(result.succeeded and verify(selected, result))
+        except Exception:
+            verified = False
         attempts.append(Attempt(selected.key, result.succeeded, verified, True, result.evidence))
         if verified:
             return Resolution(Status.RESOLVED, problem.key, tuple(attempts),
@@ -265,4 +276,5 @@ def resolve(
     return Resolution(Status.EXHAUSTED, problem.key, tuple(attempts),
                       "The two-attempt ceiling was reached without verified resolution.",
                       "report_evidence_and_wait", rejected=rejected)
+
 

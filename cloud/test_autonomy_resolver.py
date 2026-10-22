@@ -159,13 +159,71 @@ class AutonomyResolverTests(unittest.TestCase):
                 )
                 self.assertEqual(Status.BLOCKED, result.status)
 
-    def test_candidate_with_uncertain_external_effect_is_parked(self):
+    def test_unexecuted_uncertain_candidate_is_blocked_not_parked(self):
         result, called = self.run_resolution(
             [remedy("unknown", barriers=frozenset({Barrier.UNCERTAIN_EXTERNAL_EFFECT}))],
             {},
         )
         self.assertEqual([], called)
+        self.assertEqual(Status.BLOCKED, result.status)
+        self.assertEqual("supply_missing_prerequisite", result.next_action)
+        self.assertEqual(("uncertain_external_effect",), result.rejected["unknown"])
+
+    def test_execute_exception_is_parked_with_one_unknown_attempt(self):
+        execute_calls = []
+        verify_calls = []
+
+        def execute(row):
+            execute_calls.append(row.key)
+            raise RuntimeError("possibly after send")
+
+        result = resolve(
+            Problem("p1", "execute callback fails"),
+            [remedy("only", cost_sek=Decimal("5"))],
+            capabilities=(),
+            remaining_budget_sek=Decimal("5"),
+            execute=execute,
+            verify=lambda *_: verify_calls.append(True),
+        )
+
+        self.assertEqual(["only"], execute_calls)
+        self.assertEqual([], verify_calls)
         self.assertEqual(Status.PARKED_UNCERTAIN, result.status)
+        self.assertEqual("reconcile_external_effect", result.next_action)
+        self.assertEqual(1, len(result.attempts))
+        self.assertFalse(result.attempts[0].external_effect_known)
+        self.assertFalse(result.attempts[0].verified)
+        self.assertEqual("execute_exception_effect_unknown", result.attempts[0].evidence)
+
+    def test_verify_exception_records_known_unverified_attempt(self):
+        execute_calls = []
+        verify_calls = []
+
+        def execute(row):
+            execute_calls.append(row.key)
+            return ExecutionResult(True, True, "known execution evidence")
+
+        def verify(row, _outcome):
+            verify_calls.append(row.key)
+            raise RuntimeError("verifier unavailable")
+
+        result = resolve(
+            Problem("p1", "verification callback fails"),
+            [remedy("only")],
+            capabilities=(),
+            remaining_budget_sek=Decimal("5"),
+            execute=execute,
+            verify=verify,
+        )
+
+        self.assertEqual(["only"], execute_calls)
+        self.assertEqual(["only"], verify_calls)
+        self.assertEqual(Status.EXHAUSTED, result.status)
+        self.assertEqual(1, len(result.attempts))
+        self.assertTrue(result.attempts[0].external_effect_known)
+        self.assertTrue(result.attempts[0].succeeded)
+        self.assertFalse(result.attempts[0].verified)
+        self.assertEqual("known execution evidence", result.attempts[0].evidence)
 
     def test_prior_verified_attempt_returns_without_execution(self):
         prior = Attempt("old", True, True, True, "verified evidence")
@@ -265,4 +323,5 @@ class AutonomyResolverTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
 

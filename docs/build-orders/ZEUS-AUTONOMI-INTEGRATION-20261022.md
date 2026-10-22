@@ -135,3 +135,22 @@ Full leverans kräver fortfarande verkliga run/attempt, versionsbundna
 kravbevis, avbrott/återstart, nekad gammal writer, rätt integrationer,
 artefakt/commit/URL och faktisk kostnad enligt ACCEPTANSPROV-OBEMANNAD.
 En komponent-PR eller registrerad provisioneringskörning är inte detta bevis.
+
+
+## Uppföljning efter Claude-review 6349601214
+
+Föräldrahead: `f3cb836c161323642dc6bb51d0ca0bf50bdadd39`.
+Reviewen fann inga blockerare för en fristående komponent och bekräftade
+replay-/stoppordning, finita värden, tvåförsökstak och Attempt-invarianter.
+Två förbättringar införlivades i samma Codex-scope före runtime.
+
+| ID/prio | Skrivägare | Status/bevis | Nästa handling |
+|---|---|---|---|
+| A01/P0 | Codex | execute-undantag ger exakt ett parkerat okänt försök; verify-undantag ger känt overifierat försök; aldrig körd osäker kandidat blir blocked. Red: 1 failure + 2 errors. Green: 3/3, 26/26, py_compile. | Samlad push; läs exakt-head CI |
+| A02/P0 | Claude, endast läsreview | Föräldrahead kvitterad och granskad i 6349601214; gammalt kvitto gäller inte ny head | Ny exakt-head-läsreview, ingen filskrivning |
+| A03/P0 | Codex, endast läsreview | Oförändrad och oberoende | Efter A01: samlad #153/#151/#157-kontroll utan SQL/runtime |
+
+Komponentens lokala budgetavdrag är inte atomisk reservation. G3 förblir
+stängd tills befintlig DB-port reserverar före effekt, intent är beständigt
+journalförd och attempttuple binds till projekt, problem-/krav-/mandatversion,
+run/attempt samt lease/fence. Ingen driftstatus ändras av denna uppföljning.

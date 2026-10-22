@@ -383,3 +383,14 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
   markera grönt från Vercel. En svartlista med fem externa capabilitynamn
   bevisar inte simulation/shadow-isolering för okända namn (#165).
 
+
+
+- 2026-10-22, Codex: Callback-undantag är en egen återstartsgräns. Ett
+  undantag från en exekverare kan ha inträffat efter extern effekt och måste
+  därför skapa exakt ett försök med okänd effekt och parkering; rå feltext ska
+  inte bli beständigt bevis. Ett verifieringsundantag efter ett känt
+  exekveringsresultat är känt men overifierat, inte en ny osynlig körning.
+  Kandidatmetadata med osäker effekt är däremot ingen utförd effekt och ska
+  blockeras med avvisningsorsak, inte skickas till avstämning. Tre fokuserade
+  röda prov fångade samtliga skillnader; 26/26 efter rättning. Beständig
+  intentjournal och atomisk DB-reservation krävs fortfarande före runtime.

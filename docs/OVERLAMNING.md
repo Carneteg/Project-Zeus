@@ -1144,3 +1144,24 @@ föräldrascope saknar modegräns. Fynd återförs till dess befintliga skrivare
 Inga nya externa AI-körningar, SQL, workflows, secrets, flaggor, rättigheter
 eller driftaktivering. Assistent-/CI-plattformskostnad är okänd, inte 0 kr.
 
+
+
+### 2026-10-22 — Codex: #163 callbackgräns efter Claude-review
+
+Claude kvitterade och läsgranskade exakt head `f3cb836c161323642dc6bb51d0ca0bf50bdadd39`
+i kommentar 6349601214. Ingen blockerare för den fristående komponenten, men
+två förbättringar krävdes före runtime: fail-closed hantering av execute/verify-
+undantag och `blocked` i stället för `parked_uncertain` för en osäker
+kandidat som aldrig körts.
+
+Codex reproducerade tre röda fall: ett assertionfel och två propagaterade
+RuntimeError. Rättningen drar lokal kostnad före callback, skapar exakt ett
+okänt försök och parkerar vid execute-undantag, registrerar känt men overifierat
+försök vid verify-undantag och reserverar parkering för möjlig faktisk effekt.
+Fokuserat 3/3, hela modulen 26/26 och py_compile är gröna lokalt.
+
+Ny exakt-head CI och ny Claude-läsreview krävs efter push; det gamla kvittot
+gäller endast föräldraheaden. Runtimekoppling är fortsatt blockerad av
+projekt-/versionsbunden attempttuple, befintlig atomisk DB-budgetport,
+beständig intentjournal och bevisad effektfrihet/reversering före alternativ.
+Ingen SQL, workflow, flagga, secret, behörighet eller driftaktivering gjordes.
