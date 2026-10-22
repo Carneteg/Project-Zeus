@@ -30,15 +30,14 @@ SECRET_USAGE = re.compile(
 # Discover implicit grants and the protected environment gate as well.
 # This is a conservative inventory signal, not a YAML or runtime policy parser.
 SECRET_INHERIT = re.compile(
-    r"""(?m)^[ \t]*secrets[ \t]*:[ \t]*['"]?inherit['"]?[ \t]*(?:#.*)?$"""
+    r"""(?mi)(?:^[ \t]*|[{,][ \t]*)['"]?secrets['"]?[ \t]*:[ \t]*['"]?inherit['"]?(?=[ \t]*(?:[,}\r\n#]|$))"""
 )
 ANY_ENVIRONMENT = re.compile(
     r"""(?mi)(?:^[ \t]*|[{,][ \t]*)['"]?environment['"]?[ \t]*:"""
 )
 REUSABLE_WORKFLOW = re.compile(
-    r"""(?m)^[ \t]*uses[ \t]*:[ \t]*['"]?[^ \t#'"\n]*\.github/workflows/[^ \t#'"\n]+"""
+    r"""(?mi)(?:^[ \t]*|[{,][ \t]*)['"]?uses['"]?[ \t]*:[ \t]*['"]?[^ \t#'"\r\n,}]*\.github/workflows/[^ \t#'"\r\n,}]+"""
 )
-
 
 class CredentialWorkflowDiscoveryError(AssertionError):
     """A workflow credential consumer is missing from the reviewed inventory."""
@@ -170,6 +169,24 @@ class WorkflowCredentialDiscovery(unittest.TestCase):
                 )
                 with self.assertRaisesRegex(
                     CredentialWorkflowDiscoveryError, "unreviewed-"
+                ):
+                    validate_inventory({**baseline, path: source})
+
+    def test_compact_reusable_job_and_crlf_inherit_fail_closed(self):
+        examples = (
+            "jobs: {c: {uses: ./.github/workflows/x.yml, secrets: inherit}}\n",
+            "jobs: {c: {secrets: inherit, uses: org/repo/.github/workflows/x.yaml@v1}}\n",
+            "jobs:\r\n  c:\r\n    uses: ./.github/workflows/x.yml\r\n    secrets: inherit\r\n",
+        )
+        baseline = workflow_sources()
+        for index, source in enumerate(examples):
+            with self.subTest(index=index):
+                path = f".github/workflows/compact-{index}.yml"
+                self.assertEqual(
+                    credential_workflows({path: source}), frozenset({path})
+                )
+                with self.assertRaisesRegex(
+                    CredentialWorkflowDiscoveryError, "compact-"
                 ):
                     validate_inventory({**baseline, path: source})
 
