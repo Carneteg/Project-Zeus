@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_projekt_lagg_till.response.v1.json",
+  "title": "RPC zeus_projekt_lagg_till(): svar",
+  "description": "Tillägget och kravversionen det skapade.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "tillagg_id",
+    "project_id",
+    "request_id",
+    "kravversion",
+    "bas_version",
+    "status",
+    "ny"
+  ],
+  "properties": {
+    "tillagg_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "request_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "kravversion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "bas_version": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "mottagen",
+        "inplanerad",
+        "byggs",
+        "verifierad",
+        "hinder",
+        "ersatt"
+      ]
+    },
+    "ny": {
+      "type": "boolean"
+    }
+  }
+}

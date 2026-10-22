@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_projekt_sammanslagning_avvisa.response.v1.json",
+  "title": "RPC zeus_projekt_sammanslagning_avvisa(): svar",
+  "description": "Förslaget är avvisat.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "forslag_id",
+    "ny"
+  ],
+  "properties": {
+    "status": {
+      "const": "avvisad"
+    },
+    "forslag_id": {
+      "type": "integer"
+    },
+    "ny": {
+      "type": "boolean"
+    }
+  }
+}

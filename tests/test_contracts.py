@@ -36,6 +36,15 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # Ändrar du ett kontrakt måste du ändra raden här i samma commit. Det är
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
+    "rpc/zeus_projekt_lagg_till.args.schema.json": "2acb31d26b8c9fb987299a2d383fa4c7814798e93782d1830751ab8fb2f19fbe",
+    "rpc/zeus_projekt_lagg_till.response.schema.json": "aca8e7269625ec93ea82ccd91169ccf3aaa8cbe8525494fabfc11ebe849bb0cc",
+    "rpc/zeus_projekt_sammanslagning_avvisa.args.schema.json": "89e157dcf35e5abf7f92d8cd607c8d7a5268a071d7c74bdb79b14e79dcb376e9",
+    "rpc/zeus_projekt_sammanslagning_avvisa.response.schema.json": "60c1cb72afa03102928bcd518aa84f1eff021e0f96597d6bed9fbd8ff223bfdb",
+    "rpc/zeus_projekt_sammanslagning_begar.args.schema.json": "0230dd0a76dfbaf1d816aaef7c9f7763b35c0c58285cd706271b66de0d7e3a81",
+    "rpc/zeus_projekt_sammanslagning_begar.response.schema.json": "afc78b9e8057c69e312351b229a9cb1577e85a873913359731335ed3e2e138ca",
+    "rpc/zeus_projekt_sammanslagning_godkann.args.schema.json": "89a914d957b8c55f98121d1dd51939cab961f6c142b7957a5a48d7b0eba71a60",
+    "rpc/zeus_projekt_sammanslagning_godkann.response.schema.json": "589abe2a12424138c4f0c8e03fb701b6e8a9044454eeab3d43ce1866ad69fb98",
+    "views/zeus_projekt_tillagg_status.row.schema.json": "7446404b31c35a225f14d5f90440d0b1e433588a20efa752e8daed83bece67c2",
     "views/zeus_projekt_produktkrav.row.schema.json": "13e1c45ec570e827e5d600b998861494ca44ae75cb86caa91b8442b4ed1f2ea6",
     "views/zeus_projekt_infrastruktur.row.schema.json": "a67f4388bff216aa840c0b972fe7077af6ec4a0bf168a8f322aac195d899ff4a",
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
@@ -137,7 +146,7 @@ CHECKSUMS = {
     "rpc/zeus_utskick_pausa.response.schema.json": "ed56f41761435f3eb5f3913532de90aff76b964b57155158fa9db6695013e8ed",
     "rpc/zeus_utskick_svar_hanterad.args.schema.json": "99d5768be799938cd6ef3c45800b03ce196eeff6785076f48ec1d23969929df5",
     "rpc/zeus_utskick_svar_hanterad.response.schema.json": "158f164034a6724ea3b3e119a7b105e74327703839b437c260dae4c5f7a2b6a5",
-    "sites-access.json": "8062ce2d179f157cc0d6086415af0c407095ed6cce1c5b3ac9529e9b4b99ddb6",
+    "sites-access.json": "a86a6dd4232b6a188b3e0313e7622413c6b20f6c84d178f1e30aa39a934b5cb5",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
@@ -169,7 +178,7 @@ CHECKSUMS = {
     "views/zeus_moln_filer.row.schema.json": "6da2666788078807af20586adabb7b862ddb97d98de7d3513901a646515ac7af",
     "views/zeus_plan_grindar.row.schema.json": "2d8fc2d143fadbc2cf0c392e42bbd052343857af252f6da251db1f37d1287d24",
     "views/zeus_projekt_drift.row.schema.json": "4a2a2047c926c649d9aeff3781140ce9b147a42d9150cc969b6991f49221a1bd",
-    "views/zeus_projekt_forlopp.row.schema.json": "b05ee602fb1585aa6b9c924c48443ffaea9b0e5b4d3d0b91768eb5155350687d",
+    "views/zeus_projekt_forlopp.row.schema.json": "dff528e34b5f1a64065bb848b4163f7258f4b09c7d08c8aad57580080c306ad1",
     "views/zeus_projekt_status.row.schema.json": "da62f6e1eb8839fa46b117b1f811b7d3bfc67111d3e63c16cf896a39c1670d35",
     "views/zeus_projekt_utforande.row.schema.json": "3b31edf5b287cfcbb2bcd6520bcd20601cacf87dc079be066b0de9732d704f8c",
     "views/zeus_providers.row.schema.json": "dd7b946b18d9a1f7edbc9e529911d0bad020630977ab874f9675014e5da35341",
@@ -938,3 +947,30 @@ class Instruktionsfilerna(unittest.TestCase):
             text = (REPO / rel).read_text(encoding="utf-8")
             hits = re.findall(r"(?i)\b(roblox|nightfall|rojo|luau)\b", text)
             self.assertEqual(hits, [], f"{rel} nämner ett annat projekt; flytta det till archive/andra-projekt/")
+
+
+class Versionsgrinden(unittest.TestCase):
+    """143 (docs/TILLAGG-KONTRAKT.md 7.3): ingen slutgrind har en överlagring utan p_kravbindning,
+    och de versionsfria PC-signaturerna tas bort i 143."""
+
+    GRINDAR = ("zeus_projekt_klar", "zeus_projekt_kvitto")
+
+    def test_143_drops_the_versionless_signatures(self):
+        sql = (MIGRATIONS / "143_projekt_tillagg.sql").read_text(encoding="utf-8")
+        self.assertIn("drop function zeus_projekt_kvitto(uuid, text, text[]);", sql)
+        self.assertIn("drop function zeus_projekt_klar(uuid, text);", sql)
+
+    def test_no_final_gate_without_p_kravbindning_from_143_on(self):
+        for f in sorted(MIGRATIONS.glob("[0-9][0-9][0-9]_*.sql")):
+            if f.name[:3] < "143":
+                continue
+            sql = f.read_text(encoding="utf-8")
+            for namn in self.GRINDAR:
+                for m in re.finditer(r"(?i)create\s+or\s+replace\s+function\s+(?:public\.)?" + namn + r"\s*\(([^)]*)\)", sql):
+                    self.assertIn("p_kravbindning", m.group(1), f"{f.name}: {namn} utan p_kravbindning")
+
+    def test_the_ci_order_matches_production_for_143(self):
+        # 145 låg i drift före 143; selftest.sh kör 143 direkt efter 145 (raden "körs efter").
+        first = (MIGRATIONS / "143_projekt_tillagg.sql").read_text(encoding="utf-8").splitlines()[0]
+        self.assertEqual(first, "-- körs efter: 145")
+        self.assertIn("körs efter", (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))

@@ -139,6 +139,47 @@ class LastaKriterier(unittest.TestCase):
         self.assertEqual(len([f for f in args["p_blockerande"] if f.startswith("Låst acceptanskriterium")]), 3)
 
 
+    def test_a_project_review_is_bound_to_the_version_it_read_and_lists_met_additions(self):
+        # 143 (4.5, R5): kravversion och kravhash ur underlaget; bara tillägg i versionen kan verifieras.
+        lage = {"acceptanskriterier": [], "slug": "frisor", "uppdragets_kravversion": 3, "kravhash": "h" * 64,
+                "produktkrav": {"tillagg": [{"tillagg_id": 5, "text": "Kontaktformulär på startsidan"}]}}
+
+        class DB(RecordingDB):
+            def rpc(self, name, args):
+                if name == "zeus_projekt_lage":
+                    self.calls.append((name, args))
+                    return types.SimpleNamespace(execute=lambda: Res(lage))
+                return super().rpc(name, args)
+        db = DB()
+        vaxel = worker.VaxelClient("https://x.supabase.co", "KEY", "zeus", TASK, "research", "pc", 8000)
+        seen = {}
+        svar_json = ('{"utlatande": "godkann", "kriterier": [], "blockerande": [], "forslag": [], '
+                     '"verifierade_tillagg": [5, 99], "sammanfattning": "Klart."}')
+
+        def create(self_, **req):
+            seen["text"] = req["messages"][0]["content"]
+            return types.SimpleNamespace(content=[types.SimpleNamespace(type="text", text=svar_json)])
+        saved = worker.VaxelClient.create
+        worker.VaxelClient.create = create
+        try:
+            worker.make_granskare(db, {"id": TASK, "goal": "Bygg sajten"}, vaxel, "projekt")(
+                FakeLev(), "a" * 40, ["frisor/index.html"], {"visuell": {"ok": True, "vyer": ["desktop"]}}, mapp="frisor")
+        finally:
+            worker.VaxelClient.create = saved
+        self.assertIn("id 5: Kontaktformulär på startsidan", seen["text"])
+        _, args = [c for c in db.calls if c[0] == "zeus_granskning_spara"][0]
+        self.assertEqual((args["p_kravversion"], args["p_kravhash"], args["p_verifierade_tillagg"]), (3, "h" * 64, [5]))
+
+    def test_only_an_approval_verifies_additions(self):
+        lasta = {"tillagg": [{"tillagg_id": 5, "text": "x"}, {"tillagg_id": 6, "text": "y"}]}
+        ok = dict(svar([]), verifierade_tillagg=[6, 5, 7])
+        self.assertEqual(granskning.bind_tillagg(ok, lasta)["verifierade_tillagg"], [5, 6])
+        self.assertEqual(granskning.bind_tillagg(dict(svar([], "andra"), verifierade_tillagg=[5]), lasta)["verifierade_tillagg"], [])
+        with self.assertRaises(ValueError):
+            granskning.tolka('{"utlatande": "godkann", "kriterier": [], "blockerande": [], '
+                             '"verifierade_tillagg": ["5"], "sammanfattning": "x"}')
+
+
 class Sokvagar(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -351,6 +392,48 @@ class Byggvagen(unittest.TestCase):
             worker.publicera_projekt = saved
         self.assertEqual(lev.pushed, 0)
         self.assertIn("publicerades inte", line)
+
+
+    def test_delivery_freezes_the_reviewed_version_before_the_push(self):
+        # 143 (4.4, fas A): frysning direkt före pushen; kvittot bär tupeln.
+        class DB(RecordingDB):
+            def rpc(self, name, args):
+                if name == "zeus_projekt_frys_kravbindning":
+                    self.calls.append((name, args))
+                    return types.SimpleNamespace(execute=lambda: Res({"kravbindning_id": 9, "kravversion": 3}))
+                return super().rpc(name, args)
+        db, lev, ut = DB(), FakeLev(), {}
+        saved = worker.publicera_projekt
+        worker.publicera_projekt = lambda task_id: {"url": "https://frisor.exempel.se"}
+        try:
+            worker.leverera_projekt(db, TASK, lev, granskare=lambda *a, **k: {
+                "utlatande": "godkann", "godkand": True, "granskning_id": "g1"}, worker_id="w1", leverans=ut)
+        finally:
+            worker.publicera_projekt = saved
+        namn = [c[0] for c in db.calls]
+        self.assertLess(namn.index("zeus_projekt_frys_kravbindning"), namn.index("zeus_sidoeffekt_borja"))
+        frys = dict(db.calls)["zeus_projekt_frys_kravbindning"]
+        self.assertEqual(frys, {"p_task": TASK, "p_worker": "w1", "p_commit": "a" * 40, "p_granskning": "g1"})
+        self.assertEqual(dict(db.calls)["zeus_projekt_kvitto"]["p_kravbindning"], 9)
+        self.assertEqual((lev.pushed, ut), (1, {"kravbindning_id": 9}))
+
+    def test_a_refused_freeze_stops_the_push(self):
+        class DB(RecordingDB):
+            def rpc(self, name, args):
+                if name == "zeus_projekt_frys_kravbindning":
+                    raise RuntimeError("zeus_spärr: granskningen gäller en annan kravversion än uppdraget")
+                return super().rpc(name, args)
+        db, lev = DB(), FakeLev()
+        saved = worker.publicera_projekt
+        worker.publicera_projekt = lambda task_id: {"url": "https://frisor.exempel.se"}
+        try:
+            line = worker.leverera_projekt(db, TASK, lev, granskare=lambda *a, **k: {
+                "utlatande": "godkann", "godkand": True, "granskning_id": "g1"}, worker_id="w1")
+        finally:
+            worker.publicera_projekt = saved
+        self.assertEqual(lev.pushed, 0)
+        self.assertIn("kunde inte frysas", line)
+        self.assertNotIn("zeus_projekt_kvitto", [c[0] for c in db.calls])
 
 
 class Rattningen(unittest.TestCase):

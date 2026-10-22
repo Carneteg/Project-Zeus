@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_projekt_tillagg_status.row.v1.json",
+  "title": "Vy zeus_projekt_tillagg_status: status per tillägg (143, 5.2)",
+  "description": "Bara ägaren. Senaste händelsen per tillägg, och för ett tillägg som inte har startat varför (vantar_pa: aktivt_uppdrag, nodstopp, mandat, kvot, budget eller schema).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "tillagg_id",
+    "project_id",
+    "text",
+    "kravversion",
+    "status",
+    "mottagen_at"
+  ],
+  "properties": {
+    "tillagg_id": {
+      "type": "integer"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "request_id": {
+      "type": "string"
+    },
+    "text": {
+      "type": "string"
+    },
+    "bas_version": {
+      "type": "integer"
+    },
+    "kravversion": {
+      "type": "integer"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "mottagen",
+        "inplanerad",
+        "byggs",
+        "verifierad",
+        "hinder",
+        "ersatt"
+      ]
+    },
+    "hinder": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "task_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "commit_sha": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "mottagen_at": {
+      "type": "string"
+    },
+    "uppdaterad_at": {
+      "type": "string"
+    },
+    "vantar_pa": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "aktivt_uppdrag",
+        "nodstopp",
+        "mandat",
+        "kvot",
+        "budget",
+        "schema",
+        null
+      ]
+    },
+    "vantar_pa_forklaring": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

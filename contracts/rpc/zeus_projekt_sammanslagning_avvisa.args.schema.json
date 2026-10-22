@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_projekt_sammanslagning_avvisa.args.v1.json",
+  "title": "RPC zeus_projekt_sammanslagning_avvisa(): ägaren avvisar Zeus förslag (143, 5.4)",
+  "description": "Bara ägaren. Ingen kravversion skapas och utkastet ligger kvar i klienten.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_forslag"
+  ],
+  "properties": {
+    "p_forslag": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}
