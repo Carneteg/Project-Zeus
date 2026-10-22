@@ -6,11 +6,13 @@
 |---|---|
 | Projekt | zxxxmxrhvhxpvgqebqhb |
 | Migration | `143_projekt_tillagg`, version `20261022105653` |
-| Källa | `supabase/migrations/143_projekt_tillagg.sql` på main (mergad via #150), texten byte för byte |
+| Källa | `supabase/migrations/143_projekt_tillagg.sql` på main, mergad via #148 (head `5d7891bf715e11750de5778b7a840c0ab6beeb3f`, mergecommit `58c68fba48acf10c5433494ceb69287e951b56ea`), texten byte för byte |
 | Textkontroll | md5 `8b65a47376bc841aa127fad32c4eb926` för den inbäddade texten; kontrollerad i databasen före `execute`, och `md5(statements[1])` i `supabase_migrations.schema_migrations` är samma värde |
-| Väg | Tobias körde `143_steg2_drift.sql` (sha256 `d4c9ba43…c645c4`) i Supabase SQL Editor: en körning, ett `DO`-block, migrationen och historikraden i samma transaktion |
+| Väg | `143_steg2_drift.sql` (sha256 `d4c9ba438a3dd557086186e0f11eed5794e858023cd67b62cffb589daac645c4`) kördes genom en ansluten Supabase SQL-väg på Tobias uttryckliga beslut: exakt en faktisk exekvering, ett `DO`-block, migrationen och historikraden i samma transaktion. Ett tidigare lokalt hjälpsteg föll före något databasanrop. |
 
-Supabase-anslutningen kunde inte skicka 143 härifrån. Varje anrop som innehöll 143:s två `drop function`-rader (de pensionerade PC-signaturerna, kontraktet 7.3) avbröts efter 60 s utan att nå Postgres. Därför gick driften via SQL Editor. Inget anrop nådde databasen innan dess; drift var oförändrad fram till körningen.
+Claudes egen Supabase-anslutning i denna session kunde inte skicka 143: varje anrop som innehöll 143:s två `drop function`-rader (de pensionerade PC-signaturerna, kontraktet 7.3) avbröts efter 60 s utan att nå Postgres. Claude lämnade därför över färdiga filer; körningen gjordes sedan genom en annan ansluten SQL-väg enligt ovan. Inget av Claudes anrop körde 143; det enda Claude skrev i drift var mellanlagret (se sist). Drift var i övrigt oförändrad fram till körningen.
+
+`created_by = 'sql-editor (Tobias), …'` i historikraden är metadata som var hårdkodad i filen, inte bevis för vilket gränssnitt eller vilken operatör som körde den.
 
 ### Före drift
 
