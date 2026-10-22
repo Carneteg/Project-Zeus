@@ -1,6 +1,6 @@
 # Kontrollkontrakt för Zeus lärandeloop (C1)
 
-Status: **förslag rev 4 (C2 R1–R7 rättade), inte fryst, inte implementerat**
+Status: **förslag rev 5 (C2 R1–R7 rättade; Tobias svar 2026-10-22 på §16.3, researchförslag i §16.2), inte fryst, inte implementerat**
 Bas: `main@451169d38e7002c88768b20542c277c5079c7bce`
 Skrivande ägare: Claude (kontrollplan: DB, agent, UI). Granskare: Codex (C2).
 Underlag: #140 (kommentarerna 6321234815, 6321575818 och 6323006055), #141 `8221486c`, #142 `da4b01f9`, och kontraktet för freshness och revokering i #132.
@@ -416,7 +416,7 @@ Utöver det räknar summan efterbokad `agent_tasks.cost_sek` och godkända eller
 ## 9. Mål och kravversion
 
 - Varje försök, benchmark och byggpaket binds till `(project_id, kravversion, kravhash)` från `zeus_projekt_produktkrav` (140).
-- Uppdrag saknar i dag kravbindning. Bindningen `agent_tasks.kravversion`/`kravhash` och `zeus_projekt_kravkontroll` kommer från kontraktet i #123 (migration 143/144, med Codex utkast #129 och ägarfrågan öppen).
+- Uppdrag saknar i dag kravbindning. Bindningen `agent_tasks.kravversion`/`kravhash` och `zeus_projekt_kravkontroll` kommer från kontraktet i #123 (migration 143). #129 är stängd utan merge. Tobias beslutade 2026-10-22 att Claude och Codex bygger 143 tillsammans, med skrivägare enligt #123 §9.1.
 - Tills det är fryst gäller samma regel som för granskningen i #123 R5: agenten läser version och hash **före** modellsteget och skickar dem som förväntade värden. RPC:n nekar om projektets senaste version har ändrats under tiden (`zeus_spärr: kraven har ändrats; börja om`).
 - Ett ändrat krav gör tidigare experiment, cache och godkännanden otillämpliga för den nya versionen.
 - Uppdragsbindningen (§5 `zeus_larande_forsok_borja`) ersätts av #123:s uppdragskolumner när de finns. 146 får därför inte införa en egen konkurrerande uppdragskolumn.
@@ -511,7 +511,7 @@ En skrivare per uppgift. Varje uppgift kvitteras i #143 före start.
 | 3B moln | Codex | `cloud/learning_loop.py`, `learning_memory.py`, `learning_research.py`, `learning_experiment.py`, `cloud/test_learning*.py` |
 | 5 UI | Claude, efter stabil backend | `sites-admin/src/js/` ny modul för `zeus_larande_lage`, CSS och byggd index |
 
-- 143 och 144 är reserverade för #123/#129, och 146 är nästa lediga nummer.
+- 143 är reserverad för #123 (byggs enligt #123 §9.1), och 146 är nästa lediga nummer.
 - 146 körs först på branch, sedan torrkörning och sedan i drift, och bara efter Tobias ja.
 
 ## 15. Molnväckning: verifierat läge 2026-10-21
@@ -535,5 +535,21 @@ Läst i källan och körhistoriken, inget aktiverat.
 ## 16. Öppna frågor till Tobias
 
 1. **Inte längre en fråga (rättat efter C2 R2).** Tobias uttryckliga regel är redan 500 kr per månad totalt över alla projekt. Äldre projektbudgetar är delgränser, inte undantag eller extra saldo. Konsekvens att känna till: när taket aktiveras i 146 kan ett projekt stoppas med `budget_spärr: gemensamt månadstak` trots att projektets egen budget räcker. Det redovisas i UI och är inget fel.
-2. **Researchleverantör.** Vilken registrerad leverantör ska prövas först? Ingen är verifierad, och ingen nyckel skapas på antagande.
-3. **Ägaren för 143.** Kravbindningen i §9 beror på ägarbeslutet för #123/#129.
+2. **Researchleverantör: verifierat förslag (Tobias 2026-10-22: "ta fram ett förslag som är verifierat").** Uppgifterna nedan är lästa i leverantörernas egna dokument och villkor 2026-10-22. Inget konto har skapats, ingen nyckel finns och inget anrop har gjorts. Två krav i detta kontrakt avgör: belägg sparas med TTL i `zeus_larande_belagg` (§3), och resultaten används i benchmark och experiment (§4).
+
+   | Leverantör | Pris (verifierat) | Lagring och användning (villkor) | Passar kontraktet |
+   |---|---|---|---|
+   | **Anthropic webbsökning** (servertool i Messages API) | 10 USD per 1 000 sökningar plus tokens. Misslyckad sökning debiteras inte. `max_uses` begränsar antal per anrop | Commercial Terms: kunden äger Outputs. Ingen begränsning av lagring. Citat (URL, titel, upp till 150 tecken) följer alltid med | **Ja.** Använder befintlig Anthropic-nyckel i växeln, så inget nytt konto och ingen ny nyckel behövs. Domänfilter finns |
+   | Tavily | 1 000 krediter gratis per månad, sedan 0,008 USD per kredit (1 per enkel sökning, 2 per avancerad) | Villkoren förbjuder inte lagring uttryckligen. Tavily får använda indata och utdata för att träna sina system (§6.5). Prestandaanalys av tjänsten får inte lämnas ut (§3.2) | Möjlig reserv. POST stöds av `bounded_request`. Kräver nytt konto och ny nyckel |
+   | Brave Search API | 5 USD per 1 000 sökningar, 5 USD gratis per månad | Villkoren förbjuder att lagra eller cacha resultat utöver transient lagring, och att använda dem för att utvärdera eller benchmarka AI-modeller (§3(b)) | **Nej.** Krockar med beläggcachen och benchmark |
+   | Google Vertex grounding | Debiteras per sökfråga; pris inte verifierat | Search Suggestions måste visas oförändrade i produktion bredvid varje svar | **Nej** för bakgrundsresearch utan visningsyta |
+   | Exa | 4–7 USD per 1 000 sökningar, 10 USD gratis per månad | Villkoren ej granskade | Ej bedömd |
+
+   **Förslag:** Anthropic webbsökning först, med `max_uses` ≤ 5 per anrop och domänfilter när frågan tillåter det.
+   - Kostnaden blir cirka 0,1 kr per sökning vid växelkursen 10 kr per USD, plus tokens. Det ryms gott i det gemensamma taket på 500 kr per månad. Kursen är ett räkneexempel, inte en verifierad kurs.
+   - Region: Anthropic är `us` i `contracts/providers.json`, med `personuppgifter_ok: true`. Research får ändå bara skicka sökfrågor utan personuppgifter.
+   - **Konsekvens för kontraktet om Tobias väljer detta:** research blir ett växelanrop och inte en modul i 045. Då ändras §2 (modulraden), §7.2a och §7.2b så att sökavgiften (`usage.server_tool_use.web_search_requests` × pris) reserveras och avräknas i växeln tillsammans med tokens, under samma gemensamma lås. Registreringen via 045 ovan behövs då inte. Ändringen görs i en rev 6 och granskas av Codex innan frysning.
+   - Ett betalt provanrop görs först efter Tobias ja, inom budget.
+
+   **Tobias val:** godkänn Anthropic webbsökning (rekommenderas), välj Tavily som reserv, eller avstå research i första versionen.
+3. **Ägaren för 143: besvarad 2026-10-22.** Claude och Codex bygger 143 tillsammans, med skrivägare enligt #123 §9.1. Kravbindningen i §9 följer den.
