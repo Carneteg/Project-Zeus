@@ -10,6 +10,14 @@ set -eu
 DB=${ZEUS_TEST_DB:-zeus_selftest}
 Q="psql -X -A -t -q -v ON_ERROR_STOP=1 -d $DB"
 OWNER='{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}'
+# Före 146 finns inget gemensamt tak att pröva: provet hoppas över med ett tydligt besked, så att
+# CI-steget kan vara obligatoriskt redan innan 146 är sammanslagen (C2 R2, #155).
+# Tilldelningen avbryter skriptet (set -e) om databasen inte nås; bara ett svar "f" hoppar över.
+FINNS=$($Q -c "select to_regprocedure('zeus_budget_globalt_prova(numeric)') is not null")
+if [ "$FINNS" = f ]; then
+  echo "samtidighet 146: migration 146 finns inte i testdatabasen; provet hoppas över"
+  exit 0
+fi
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"; $Q -c "update zeus_installningar set varde = '"'"'500'"'"' where nyckel = '"'"'budget.manadstak_totalt_sek'"'"'" >/dev/null 2>&1 || true' EXIT
 
