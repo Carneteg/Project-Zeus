@@ -1,6 +1,6 @@
 # Tillägg i pågående projekt: kontraktsförslag (#120)
 
-2026-10-20, Claude, på Tobias uppdrag ("Ja, börja med kontraktsförslaget"). Status: **förslag för granskning**. Ingen migration, kod, SQL, driftändring eller flagga ingår i denna PR. Kontraktet fryses först när Codex har granskat och Tobias har godkänt. Då kopplar Codex moln- och publiceringsgrindarna mot det.
+2026-10-20, Claude, på Tobias uppdrag ("Ja, börja med kontraktsförslaget"). Status: **förslag rev 5, Tobias frågor besvarade 2026-10-22, väntar på Codex granskning av rev 5**. Ingen migration, kod, SQL, driftändring eller flagga ingår i denna PR. Kontraktet fryses först när Codex har granskat och Tobias har godkänt. Då kopplar Codex moln- och publiceringsgrindarna mot det.
 
 Bas: main `502dfbe`. Beställningen och acceptansen finns i #120.
 
@@ -19,6 +19,11 @@ Bas: main `502dfbe`. Beställningen och acceptansen finns i #120.
 - **Mindre:** acceptanstabellen använder proveniensregeln.
 
 **Revision 4** svarar på Codex R5 (`7180376`): granskningen sparas med den kravversion och kravhash den faktiskt läste. Sparningen nekas om uppdraget har bundits om, och svaret märks aldrig om (4.5).
+
+**Revision 5** (2026-10-22) skriver in Tobias beslut på frågorna i 11.
+- **11.1 = A:** ingen direktstart. Befintlig dispatch, kvot och budget avgör (6.1 oförändrad).
+- **11.2 = B:** vid 30 krav föreslår Zeus en sammanslagning som ägaren godkänner (nytt 5.4). Proveniensen följer med genom sammanslagningen (4.2), så ett sammanslaget tillägg blir inte `ersatt`.
+- **11.3:** Claude och Codex bygger 143 tillsammans med uppdelad skrivägare (nytt 9.1).
 
 ## 1. Mål och avgränsning
 
@@ -73,7 +78,9 @@ En guardtrigger tillåter bara insert via `zeus_projekt_lagg_till`; update, dele
 
 - **Varje ny version fylls i av en trigger** efter insert i `zeus_projekt_produktkrav`, oavsett om versionen kommer från `zeus_projekt_lagg_till` eller från ägarens befintliga helersättning i 140.
 - **Ett tillägg ingår** om dess exakta text finns i versionens `bestallda`. Jämförelsen sker efter `btrim` och `lower`, samma normalisering som 140:s dubblettspärr.
-- **När ägaren tar bort, ersätter eller slår ihop ett tillägg** saknas det i nästa version. Det får då händelsen `ersatt` med den version där det försvann. Ägarens beslut och historiken står kvar, och 140:s skrivväg ändras inte.
+- **Bärare (rev 5):** raden har också `bar_text` (normaliserad), alltså den kravtext i versionen som bär tillägget. Från början är det tilläggets egen text. Om bärartexten finns kvar ordagrant i nästa version följer raden med.
+- **Godkänd sammanslagning (rev 5, 5.4):** när version v skapas av `zeus_projekt_sammanslagning_godkann` ingår tillägget också i v om dess bärare i v−1 är en av källorna i en sammanslagen grupp. Ny `bar_text` blir gruppens nya text. Tillägget får då ingen `ersatt`-händelse. Detta gäller bara versioner som har skapats av godkännande-RPC:n och har en rad i `zeus_projekt_krav_forslag`; ägarens fria helersättning i 140 följer textregeln som förut.
+- **När ägaren tar bort, ersätter eller själv skriver ihop ett tillägg i 140** saknas det i nästa version. Det får då händelsen `ersatt` med den version där det försvann. Ägarens beslut och historiken står kvar, och 140:s skrivväg ändras inte.
 
 Därmed kan **versionsordning ensam aldrig verifiera ett tillägg** (Codex R1). Motexemplet hanteras så här: v1[A] → tillägg v2[A,B] → ägarsparning v3[A] → B blir `ersatt` (v3). En godkänd leverans av v3 verifierar bara det v3 innehåller.
 
@@ -159,7 +166,7 @@ Manifest, betrodd snapshot, tester, granskning och recovery binds till tupelns `
    - (c) Produktkravversionen `v` skrivs: `bestallda` = föregående + `[text]`. Acceptans, förslag, `kalla = 'agaren'` och mandatets låsta kriterier är orörda. Triggern efter insert fyller `zeus_projekt_krav_innehall` och ser då raden från (b).
    - (d) `zeus_projekt_krav_innehall_fyll(project, v)` körs ändå uttryckligen. Den är idempotent med `on conflict do nothing`, så proveniensen inte beror på triggerns ordning. Ett självtest kräver att det första tillägget ingår i sin egen version.
    - Om texten redan finns i `bestallda` nekas tillägget med `zeus_spärr: kravet finns redan` före (b). Ingen rad och ingen tom version skapas.
-   - Vid 30 beställda krav, taket i 140, kommer `zeus_spärr: projektet har 30 beställda krav; slå ihop krav i Produktkrav först`.
+   - Vid 30 beställda krav, taket i 140, kommer `zeus_spärr: projektet har 30 beställda krav` med `sammanslagning_mojlig: true` i felkontexten. Inget sparas. Klienten erbjuder då "Be Zeus föreslå en sammanslagning" (5.4). Taket höjs aldrig.
 6. Händelsen `mottagen` och `agent_events('projekt_tillagg_mottaget')` skrivs.
 7. Inget uppdrag startas av RPC:n (avsnitt 6).
 
@@ -177,6 +184,48 @@ En rad per tillägg:
 - `tillagg_vantar` räknar tillägg som ingår i senaste versionen men inte är `verifierad` (4.2 och 7.4).
 - Ett `ersatt` tillägg räknas aldrig som väntande, och heller aldrig som verifierat.
 
+### 5.4 Sammanslagning vid 30 krav (Tobias 11.2 = B, rev 5)
+
+Zeus föreslår, ägaren beslutar. Inget slås ihop utan ägarens godkännande, och taket på 30 höjs aldrig.
+
+**Tabell `zeus_projekt_krav_forslag`** (ny; bara-insert för förslagsinnehållet, status via händelsekolumner som bara får sättas en gång):
+
+| Kolumn | Regel |
+|---|---|
+| `id` | bigint identity PK |
+| `project_id`, `request_id` | `unique(project_id, request_id)`, ägarens idempotensnyckel |
+| `bas_version` | Kravversionen förslaget gäller |
+| `vantande_text` | Tillägget som inte fick plats (samma regler som 5.1) |
+| `task_id` | Uppdraget som tar fram förslaget |
+| `grupper` | jsonb, null tills förslaget sparats: `[{"kallor":[index…], "ny_text":"…"}]` |
+| `status` | `begard`, `foreslagen`, `godkand`, `avvisad`, `inaktuell` eller `hinder` |
+| `ny_version` | Versionen godkännandet skapade, annars null |
+
+Högst ett förslag per projekt får vara `begard` eller `foreslagen` samtidigt (partiellt unikt index).
+
+**RPC:er:**
+1. `zeus_projekt_sammanslagning_begar(p_projekt, p_text, p_request_id, p_bas_version)`, ägaren. Samma kontroller som 5.1 steg 1–4. Kräver exakt 30 beställda krav. Skapar förslagsraden och ett uppdrag av typen `krav_sammanslagning` i den vanliga kön. Ingen direktstart (11.1); uppdraget körs när en worker tar det, och modellkostnaden går genom växeln under gemensamt budgettak. Samma `request_id` ger samma svar.
+2. `zeus_projekt_sammanslagning_spara(p_task, p_worker, p_forslag, p_grupper)`, bara service_role, med uppdragets claim och fence. Valideras i databasen:
+   - `bas_version` är fortfarande senaste, annars blir status `inaktuell`;
+   - varje grupp har minst två källindex i `bestallda(bas_version)`, och inget index finns i två grupper;
+   - `ny_text` följer 140:s regler (10–1000 tecken, trimmad) och krockar inte med ett krav som står kvar;
+   - resultatet har högst 29 krav, så att det väntande tillägget får plats;
+   - inget krav försvinner: varje gammalt krav står kvar eller ingår i exakt en grupp.
+   Fel ger `zeus_spärr` och förslaget förblir `begard` för ett nytt försök inom uppdragets befintliga omförsöksregler. Budgetstopp ger `hinder` med belopp, och ingen budget höjs.
+3. `zeus_projekt_sammanslagning_godkann(p_forslag)`, ägaren. Projektraden låses. Förslaget måste vara `foreslagen` och `bas_version` senaste, annars `zeus_konflikt: kraven har ändrats sedan förslaget togs fram` och status `inaktuell`. I samma transaktion:
+   - (a) version v skrivs med de sammanslagna kraven, och acceptans, förslag och låsta kriterier är orörda;
+   - (b) bärarregeln i 4.2 fyller `krav_innehall` för v;
+   - (c) det väntande tillägget läggs till som v+1 med förslagets `request_id`, via samma interna väg som 5.1 steg 5–6;
+   - (d) status `godkand` och `ny_version = v`, plus `agent_events('projekt_krav_sammanslagna')`.
+   Ett upprepat anrop på ett redan godkänt förslag ger samma svar utan ny version.
+4. `zeus_projekt_sammanslagning_avvisa(p_forslag)`, ägaren. Status `avvisad`. Ingen kravversion skapas, och utkastet ligger kvar i klienten.
+
+`krav_sammanslagning` är inget bygguppdrag. Det räknas inte mot 133:s enda aktiva byggare eller mot `projekt.uppdrag_per_dygn`, skriver ingen kod och har ingen extern effekt utöver modellanropet. Pågår ett bygge när ägaren godkänner, är den nya versionen en vanlig kravändring som hanteras med ombindning enligt 7.2 och lägena i 6.3.
+
+Ägaren kan inte redigera ett förslag. Den som vill ändra skriver om kraven själv i Produktkrav (140), och då blir förslaget `inaktuell`.
+
+**Klient:** förslaget visas som "Före → Efter" per grupp, med två knappar: "Godkänn och lägg till" och "Avvisa". Status `begard` visas som "Zeus tar fram ett förslag". Om ingen worker är igång syns samma väntan som i 6.2.
+
 ## 6. Hur Zeus tar tillägget vidare
 
 ### 6.1 Dispatch och uppdragsgrind (Codex R2)
@@ -187,7 +236,7 @@ I dag returnerar `zeus_projekt_uppdrag(…,'bygg')` null när bygget är `klar` 
 - **`zeus_projekt_uppdrag`:** `bygg` tillåts för `klar` endast när det finns väntande tillägg. Det finns fortfarande en enda aktiv byggare per projekt (133:211). Dygnskvoten `projekt.uppdrag_per_dygn`, budgettaket, mandatkontrollen och nödstoppet är oförändrade.
 - **När uppdraget skapas** stämplas `kravversion` och `kravhash` med senaste versionen, och de väntande tilläggen får `inplanerad`.
 - **Den tidigare leveransen bevaras:** `zeus_projektbyggen.status` förblir `klar`, och `url` och `levererad_kravbindning` står kvar tills en ny tupel har godkänts och levererats. Ingen ny status som gör en levererad produkt "ej klar".
-- **Ingen separat direktstart.** Den dagliga dispatchen (`15 7 * * *`) är den enda startvägen. Fråga 11.1 avgör om det ska ändras.
+- **Ingen separat direktstart.** Den dagliga dispatchen (`15 7 * * *`) är den enda startvägen. Tobias beslutade 2026-10-22 (11.1 = A) att det ska vara så.
 
 ### 6.2 `vantar_pa`: varför inget har startat (skilt synligt)
 
@@ -277,6 +326,21 @@ Ett tillägg som ingår men saknas i granskningens lista förblir väntande och 
 - `supabase/migrations/143_projekt_tillagg.sql` med självtest i en transaktion, samt `STATUS.json` `ej_i_drift`
 - Tabellerna `zeus_projekt_krav_innehall` och `zeus_projekt_kravbindning`, triggern på 140 (bara efter insert, ingen ändring av 140:s skrivväg), `zeus_projekt_tillagg_vantar_pa`, ändrad `zeus_projekt_dispatch` och `zeus_projekt_uppdrag`, service_role-RPC:n `zeus_projekt_kravkontroll` och slutgrindarna i 7.3 med `drop function` av de gamla signaturerna. Grindarna för moln och publicering kopplas av Codex.
 
+Tillägg i rev 5: tabellen `zeus_projekt_krav_forslag`, kolumnen `bar_text` i `zeus_projekt_krav_innehall`, de fyra RPC:erna i 5.4 med `contracts/rpc/…schema.json`, uppdragstypen `krav_sammanslagning` och dess workerhandler.
+
+### 9.1 Skrivägare för 143 (Tobias 11.3: Claude och Codex tillsammans)
+
+En skrivägare per fil. Den andra granskar exakt head innan merge.
+
+| Del | Skriver | Granskar |
+|---|---|---|
+| `supabase/migrations/143_projekt_tillagg.sql`, självtest, `STATUS.json`, `contracts/` för RPC och vyer | Claude | Codex |
+| Projektfliken (rutan, kvitto, sammanslagningsvy) och klienttester | Claude | Codex |
+| Moln- och publiceringsgrindar (134/135-anslutning, `p_kravbindning`), ombindning vid kontrollpunkt i molnworkern | Codex | Claude |
+| Workerhandler `krav_sammanslagning` (anropar växeln och sparar via 5.4.2) | Codex | Claude |
+
+Ordning: först SQL-PR:en (branch → torrkörning → självtest). Codex bygger mot dess fryst kontrakt i en egen PR. Drift sker först efter Tobias uttryckliga ja.
+
 ## 10. Acceptans (från #120) och hur den provas
 
 | Krav | Prov |
@@ -295,9 +359,13 @@ Ett tillägg som ingår men saknas i granskningens lista förblir väntande och 
 | Codex R2: klart projekt med väntande tillägg | Självtest: dispatch väljer `bygg`; en aktiv byggare; kvot och budget orörda; `url` och den levererade tupeln står kvar; `vantar_pa` skiljer kvot, budget och schema |
 | Sen ombindning efter frysning; äldre paket | Självtest: `kravkontroll` efter frysning ger `fryst`; slutgrind med en annan tupel nekas; tupelraden är oföränderlig |
 | Ingen versionsfri slutväg | Kontraktstest: inga överlagringar utan `p_kravbindning` |
+| Rev 5: sammanslagning vid 30 krav | Självtest: tillägg nr 31 nekas med `sammanslagning_mojlig`; förslag med överlappande index, för många krav, försvunnet krav eller dubblett nekas; godkännande skapar v (sammanslagen) och v+1 (tillägget); ett sammanslaget tillägg ingår via bäraren och blir aldrig `ersatt`; inaktuell `bas_version` ger konflikt; avvisning skapar ingen version; samma `request_id` ger inget nytt förslag; taket 30 är orört |
 | Full CI och oberoende granskning av sista SHA före merge | Som vanligt; ingen driftleverans påstås från spec eller kommentar |
 
-## 11. Öppna frågor till Tobias
+## 11. Tobias beslut (2026-10-22)
 
-1. **Hur vidare efter ett tillägg?** Förslaget är att inget nytt startar av sig självt: befintlig dispatch, kvot och budget bestämmer när nästa omgång körs. Vill du i stället att "Skicka till Zeus" skapar nästa utvecklingsomgång direkt när projektet är klart, fortfarande inom kvot och budget?
-2. **Taket på 30 beställda krav (140):** när det nås nekas tillägget med en förklaring. Räcker det, eller vill du att Zeus föreslår en sammanslagning?
+1. **Hur vidare efter ett tillägg? A.** Ingenting startar direkt. Tillägget hamnar i kön, och nästa omgång körs när ordinarie dispatch, kvot och budget tillåter (6.1).
+2. **Taket på 30 krav? B.** Zeus föreslår vilka krav som kan slås ihop, och ägaren godkänner (5.4). Taket höjs aldrig.
+3. **Vem bygger 143?** Claude och Codex tillsammans, med skrivägare enligt 9.1.
+
+Inga öppna frågor återstår. Kontraktet fryses när Codex har granskat rev 5.
