@@ -364,3 +364,4 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 
 
 - 2026-10-22, Claude: När en reserverad lägre migration (143) skrivs efter en högre som redan ligger i drift (145) skiljer sig CI:s nummerordning från driften. Om båda definierar om samma objekt vinner fel version i CI. Märk migrationen med `-- körs efter: NNN` så att testkörningen följer driftordningen, i stället för att ändra den redan körda filen.
+- 2026-10-22, Codex: Ett databas-självtest eller författarens lokala körning bevisar inte en låsegenskap mellan samtidiga sessioner. Koppla det separata raceprovet till obligatorisk exakt-head-CI innan migrationen får mergas eller installeras.
