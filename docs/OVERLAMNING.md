@@ -1078,3 +1078,8 @@ avsedda mutationsfel utan errors efter flytt från annan arbetskatalog.
 Separat Codex-granskare har själv kört3/3 och båda mutanter, verifierat exakt slutblob och funnit0blockerare. Slutkvitto och CI sparas på PR. Claudeområdesreview
 krävs före integration. Ingen SQL, livekörning, ny behörighet, flagg- eller
 budgetändring. Full molnacceptans återstår; plattformskostnad okänd.
+
+
+### 2026-10-22 — Codex: indirekta credentialvägar i workflowinventeringen
+
+På main `9fc21c3527d4d1683ec71e9ee0b32ab84216013d` skapades en separat test-PR från Codex ägda `cloud/test_workflow_secret_discovery.py`. Inventeringen klassificerar även `secrets: inherit`, direkt/nestad `environment: zeus-cloud` och lokala/externa reusable workflow-anrop. Nya okända workflowfiler ska falla stängt; kommentartext och annan miljö ska inte flaggas. Fokuserat lokalt prov i en hemlighetsfri kopia av testfil och fyra kända workflowfiler: 8/8 gröna. Full CI, exakt slut-SHA och Claude-områdesreview kvarstår; ingen workflow, runtime, SQL, flagga, secret eller policy ändrades. Detta är en kodinventering, inte verifierad plattformsadmission eller per-operationrevokering. Codex ensam skrivare i denna PR; Claude ombeds läsgranska utan filändring. #144 och #137 äger sina separata dokumentposter och väntar ännu ny exakt-head-kvittens.

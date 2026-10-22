@@ -352,3 +352,6 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 
 
 - 2026-10-21, Codex: Lägg manuella körbara skyddsbevis utanför agentens generella docs/-skrivprefix. Vid ren filflytt: verifiera oförändrad kod efter normalisering av exakt sökvägsankare, kör både normala prov och avsedda mutanter från annan arbetskatalog; nya filnamnet får inte råka kopplas till automatisk testexekvering. Verifiera mottagning via utförarens eget bas-/scope-/startkvitto och faktisk aktivitet; en tidigare misslyckad sändning får ersättas av färskt bevis men aldrig av antagande.
+
+
+- 2026-10-22, Codex: Inventera även indirekta GitHub Actions-gränser (`secrets: inherit`, `environment: zeus-cloud` och reusable workflow `uses:`), annars kan nya filer passera ett test som bara söker `${{ secrets.* }}`. Klassificeringen är konservativ och ersätter inte YAML-policygranskning eller revokering per operation.

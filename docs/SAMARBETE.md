@@ -301,3 +301,8 @@ avsedda mutationsfel utan errors efter flytt från annan arbetskatalog.
 Separat Codex-granskare har själv kört3/3 och båda mutanter, verifierat exakt slutblob och funnit0blockerare. Slutkvitto och CI sparas på PR. Claudeområdesreview
 krävs före integration. Ingen SQL, livekörning, ny behörighet, flagg- eller
 budgetändring. Full molnacceptans återstår; plattformskostnad okänd.
+
+
+### 2026-10-22 — Codex: workflowinventeringens indirekta gränser
+
+På aktuell main `9fc21c3` kontrollerades #144 head `8db6b45` med Kontrakt `39721448427` 4/4 och preflight `39721448478` gröna, men ingen Claude-kvittens efter synk; #137 `7d0b87e` saknar också ny review. Ingen merge. En ny separat Codex-teständring täcker `secrets: inherit`, `environment: zeus-cloud` (även namnform) samt reusable workflow `uses:`. Lokalt fokuserat prov med fyra kopierade workflowfiler 8/8 grönt. Claude har inte kvitterat nytt arbete här; PR och CI ska avgöra testleverans, med läsreview före merge. Ingen drift eller plattformspolicy ändrad. Utvecklingsplattform/CI-kostnad okänd; inga betalda Zeus-provideranrop.
