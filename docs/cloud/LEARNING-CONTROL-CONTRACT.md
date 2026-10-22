@@ -1,7 +1,7 @@
 # Kontrollkontrakt för Zeus lärandeloop (C1)
 
-Status: **förslag rev 7 (C2 R1–R9 rättade; Tobias valde 2026-10-22 Anthropic webbsökning, §7.2d), inte fryst, inte implementerat**
-Bas: `main@451169d38e7002c88768b20542c277c5079c7bce`
+Status: **förslag rev 8 (C2 R1–R10 rättade; Tobias valde 2026-10-22 Anthropic webbsökning, §7.2d), inte fryst, inte implementerat**
+Bas: `main@ac48fc10d34b9921af0f7157b8c4bd9cecf9f818` (rev 8 synkad; diffen mot rev 7:s bas rör ingen fil som kontraktet hänvisar till)
 Skrivande ägare: Claude (kontrollplan: DB, agent, UI). Granskare: Codex (C2).
 Underlag: #140 (kommentarerna 6321234815, 6321575818 och 6323006055), #141 `8221486c`, #142 `da4b01f9`, och kontraktet för freshness och revokering i #132.
 
@@ -381,11 +381,29 @@ Verifierat i Anthropics dokumentation 2026-10-22 (källor i §16.2): 10 USD per 
 
 **Reservation** i samma rad i `zeus_vaxel_log` och under samma guard (114, med globalt lås först) är det dyraste möjliga utfallet:
 
-`worst = (kontext_tak_tokens × sek_per_mtok_in × lang_kontext_faktor + max_tokens × sek_per_mtok_out) / 1e6 + max_uses × websok_sek_per_sokning`
+`worst = (kontext_tak_tokens × pris_in_worst + max_tokens × pris_ut_worst) / 1e6 + max_uses × websok_sek_per_sokning`
+
+**Dyraste tillämpliga pris per dimension (rättat efter C2 R10).** Ett pris för långt underlag höjer både input och output när prompten passerar tröskeln. Hos Anthropic gäller det till exempel Haiku 5.5, där priset över 100 000 inputtokens är 5× för båda dimensionerna. Källor: Anthropics prislista, avsnitten [model pricing](https://platform.claude.com/docs/en/about-claude/pricing#model-pricing) och [long context pricing](https://platform.claude.com/docs/en/about-claude/pricing#long-context-pricing), lästa 2026-10-22 enligt C2 R10. Befintlig kod räknar redan så: `core.ts` `estimateCostSek` och `actualCostSek` multiplicerar hela tokenkostnaden med `lang_kontext_faktor`, och migration 038 sätter tröskel 100 000 och faktor 5 för `claude-haiku-5-5`.
+
+Den gamla formeln (faktorn bara på input) kunde därför godkänna ett anrop vars dyraste output drev totalen över taket.
+
+- Faktorn för långt underlag är `f = lang_kontext_faktor` om `kontext_tak_tokens > lang_kontext_troskel`, annars 1. Om bara den ena av tröskel och faktor är satt görs inget anrop.
+- `pris_in_worst = sek_per_mtok_in × f × m` och `pris_ut_worst = sek_per_mtok_out × f × m`.
+- `m` är produkten av alla övriga prismodifierare som är aktiverade för anropet. Klassen `research` aktiverar i dag ingen: ingen prompt-cache, ingen batch, ingen prioritetsnivå och ingen särskild datalokalisering. Därför gäller `m = 1`.
+- En modifierare får aktiveras först när katalogen bär den som en egen faktor för input och output. Annars görs inget anrop.
+- Om en leverantör har olika faktorer för input och output vid långt underlag får katalogen separata kolumner `lang_kontext_faktor_in` och `lang_kontext_faktor_ut` innan modellen får routas till `research`. Dagens kolumn betyder samma faktor på båda dimensionerna, som i `core.ts`.
+- Saknas någon dimension (`sek_per_mtok_in`, `sek_per_mtok_out`, `kontext_tak_tokens` eller sökpriset) görs inget anrop (fail-closed).
+
+**Samma prisvariant i avräkningen.**
+- Reservationen sparar i loggraden prisradens nyckel (provider, modell, tier och giltighetsdag) och de värden som `worst` byggde på: `sek_per_mtok_in`, `sek_per_mtok_out`, tröskel, `f` och `m`.
+- Avräkningen räknar `actualCostSek` med just de sparade värdena och läser inte om dagens pris. Faktorn tillämpas på hela tokenkostnaden när de verkliga inputtokens passerar tröskeln, precis som i `core.ts`.
+- Därmed är verklig kostnad aldrig större än `worst` för samma prisrad. Bara ett fel i själva katalogen kan ge `over_worst`.
 
 - Om `zeus_manad_kostnad(null) + aktiva reservationer + worst > budget.manadstak_totalt_sek` nekas anropet **före** någon effekt, med `budget_spärr: gemensamt månadstak`.
-- Därmed kan ett anrop som går igenom guarden inte driva totalen över 500 kr, så länge katalogens priser och kontexttak stämmer.
-- Exempel: med 200 000 tokens kontext, 30 kr per Mtok in, 150 kr per Mtok ut, `max_tokens` 2 000 och `max_uses` 3 blir det 6 + 0,3 + 3 × sökpriset. Siffrorna är bara ett räkneexempel och inte verifierade priser.
+- Därmed kan ett anrop som går igenom guarden inte driva totalen över 500 kr, så länge katalogens priser, faktorer och kontexttak stämmer.
+- Exempel (räknevärden, inte verifierade priser): 0,5 kr per Mtok in, 2,5 kr per Mtok ut, tröskel 100 000, faktor 5, `kontext_tak_tokens` 100 001, `max_tokens` 64 000, `max_uses` 1 och sökpris 0,1 kr.
+  - Den gamla formeln ger 0,25 + 0,16 + 0,1 ≈ 0,51 kr.
+  - Den rättade ger (0,05 + 0,16) × 5 + 0,1 ≈ 1,15 kr.
 
 **Avräkning (rättat efter C2 R9).** Tokenkostnad och sökavgift avräknas var för sig, och bara det som faktiskt observerats bokförs.
 
@@ -516,7 +534,10 @@ Tre skilda beslut, enligt #141 §3. Ett beslut ger aldrig ett bredare mandat än
 | Webbsökning i annan klass än `research`, `max_uses` saknas eller över taket, okänt verktygsfält eller annan verktygsversion | Växeln nekar före reservation |
 | Klassen `research` när Anthropic saknas eller saknar pris | `zeus_spärr: research otillgänglig`, ingen annan leverantör prövas |
 | `vaxel.websok_sek_per_sokning` saknas | Inget anrop, okänt pris |
-| Reservation för webbsökning | Är `worst` enligt §7.2d: kontexttak in, `max_tokens` ut och `max_uses` × sökpris, prövad mot det gemensamma taket. Modell utan `kontext_tak_tokens` ger inget anrop |
+| Reservation för webbsökning | Är `worst` enligt §7.2d: kontexttak in och `max_tokens` ut, båda till dyraste tillämpliga pris (faktor för långt underlag och aktiverade modifierare), plus `max_uses` × sökpris, prövad mot det gemensamma taket. Modell utan `kontext_tak_tokens`, eller utan någon prisdimension, ger inget anrop |
+| C2 R10: 100 001 inputtokens i kontexttaket (strax över tröskeln 100 000, faktor 5), `max_tokens` 64 000 och 0,8 kr kvar under taket, med siffrorna i exemplet i §7.2d | Den gamla formeln (0,51 kr) hade rymts. Den rättade (1,15 kr) gör det inte, så anropet nekas före HTTP med `budget_spärr: gemensamt månadstak` |
+| C2 R10: tröskel satt men faktor saknas, eller en aktiverad modifierare saknas i katalogen | Inget anrop |
+| C2 R10: avräkning efter ett 200-svar | Räknas med prisvärdena som sparades vid reservationen, inte med dagens pris. Verklig kostnad ≤ `worst` för samma prisrad |
 | C2 R8: 499 kr räknat, en annan reservation aktiv och ett researchanrop vars `worst` inte ryms | Nekas före effekt med `budget_spärr: gemensamt månadstak`, och inget HTTP-anrop görs |
 | `stop_reason: pause_turn` | Ingen fortsättning; avräknas som avslutat anrop |
 | C2 R9: HTTP 200 med `web_search_tool_result_error` och tokens större än 0 | Tokens bokförs; sökavgift bara för `web_search_requests` |
