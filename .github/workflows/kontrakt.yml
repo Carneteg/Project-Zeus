@@ -89,6 +89,8 @@ jobs:
         run: sh tests/db/selftest.sh
       - name: Mandatreglernas lås med två samtidiga sessioner (099)
         run: sh tests/db/samtidighet_099.sh
+      - name: Gemensamt budgettak med två samtidiga sessioner (146)
+        run: sh tests/db/larande_kontroll.sh
 
   vaxel:
     name: Växeln (Edge Function)
