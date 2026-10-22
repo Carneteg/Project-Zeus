@@ -359,7 +359,7 @@ Påståendet "alla betalda vägar går genom en guard" gäller först när alla 
 
 **7.2d Webbsökning via växeln (Tobias val 2026-10-22: Anthropic webbsökning).**
 
-Verifierat i Anthropics dokumentation 2026-10-22: 10 USD per 1 000 sökningar plus tokens. Sökresultaten räknas som input-tokens. En sökning som slutar med fel debiteras inte. `max_uses` begränsar antal sökningar per anrop, och `usage.server_tool_use.web_search_requests` anger det verkliga antalet.
+Verifierat i Anthropics dokumentation 2026-10-22 (källor i §16.2): 10 USD per 1 000 sökningar plus tokens. Sökresultaten räknas som input-tokens. En sökning som slutar med fel debiteras inte. `max_uses` begränsar antal sökningar per anrop, och `usage.server_tool_use.web_search_requests` anger det verkliga antalet.
 
 **Var det körs.** Research är ett växelanrop i klassen `research`, och klassen får bara routas till `anthropic`. Det finns ingen reservleverantör, eftersom en annan leverantör tyst skulle tappa sökningen. Saknas Anthropic eller pris stoppas steget med `zeus_spärr: research otillgänglig`. Ingen ny nyckel eller ny leverantör behövs.
 
@@ -579,5 +579,13 @@ Läst i källan och körhistoriken, inget aktiverat.
    | Brave Search API | 5 USD per 1 000 sökningar | Förbjuder cachning och benchmark av AI-modeller (§3(b)) | Olämplig |
    | Google Vertex grounding | Pris inte verifierat | Search Suggestions måste visas | Olämplig för bakgrundsresearch |
    | Exa | 4–7 USD per 1 000 sökningar | Villkoren ej granskade | Ej bedömd |
+
+   **Primärkällor, lästa 2026-10-22** (C2: datumangivna primärlänkar). Priser och villkor kan ändras. Därför bygger växeln på ägarens inställning `vaxel.websok_sek_per_sokning` och inte på värdena här, och källorna läses om före det första betalda provet.
+   - Anthropic webbsökning, verktygsversion `web_search_20250305`, avsnittet "Usage and pricing" (10 USD per 1 000 sökningar, fel debiteras inte, `max_uses`, `usage.server_tool_use.web_search_requests`): https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool
+   - Anthropic Commercial Terms, avsnitt B (kunden äger Outputs) och D.4: https://www.anthropic.com/legal/commercial-terms
+   - Tavily, krediter och pris: https://docs.tavily.com/documentation/api-credits och villkor §3.2, §6.5: https://www.tavily.com/terms
+   - Brave Search API, planer: https://brave.com/search/api/ och villkor §3(b)(i), §3(b)(xiii): https://api-dashboard.search.brave.com/terms-of-service
+   - Google Vertex grounding, krav på Search Suggestions: https://docs.cloud.google.com/vertex-ai/generative-ai/docs/grounding/grounding-with-google-search
+   - Exa, pris: https://exa.ai/pricing
 
 3. **Ägaren för 143: besvarad 2026-10-22.** Claude och Codex bygger 143 tillsammans, med skrivägare enligt #123 §9.1. Kravbindningen i §9 följer den.
