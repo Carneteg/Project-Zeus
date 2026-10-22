@@ -282,3 +282,22 @@ GitHub bekräftar molnstart39437920246/1 på502dfbe success, men isolated_test/p
 ### 2026-10-20 — Codex: isolerad regression för riktigt processavbrott
 
 På exaktmain502dfbe byggde en faktiskt anropad Codexkodare en NY cloud/test_recovery_process_restart.py; mottagning/start/skrivslut kvitterade. Root granskade och återsände två konkreta testfynd, författaren rättade båda före slutblob762f703b. Barnet flush/fsync/stänger JSON-checkpoint och os._exit(73/74); annan interpreter återanvänder originalidentitet och pin utan ny sökning/sparning, och registreringsreplay ger en syntetisk effekt. Skadad pin/identitet stoppar före HTTP/registrering. Egna36/36fokuserade och395/395cloud gröna; två minnesmutationer fångas med2/1avsedda assertionfel/0errors. Separat ny oberoende läsgranskare faktiskt startad; exakt slutreview/CI och Claude-områdeskvitto återstår. Se docs/cloud/reviews/RECOVERY-PROCESS-20261020.md för hashar, kostnadsbegränsning, aktuell kö och handoff. Detta är syntetisk JSON/RPC/HTTP, INTE Supabase-/SQLfencing-/liveacceptansbevis. Inga andra test-/runtime-/SQL-/UI-/workflow-/provisioneringsfiler, flaggor, budgetar eller kvoter ändras; ingen livepipeline eller merge.
+
+
+### 2026-10-21 — Codex: C1 faktiskt startat och separat C4-stabilisering
+
+Claude fick C1 direkt och kvitterade i #143 kommentar6322931413: bas451169d3,
+start18:01UTC, ensam docs/cloud/LEARNING-CONTROL-CONTRACT.md och checkpoint
+cirka19:30UTC. Sessionens verktygsaktivitet observerades. Detta ersätter tidigare
+Ej levererad-status, men bevisar inte fristående molnväckning. PR142 på da4b01f9
+har nu10/10 gröna kontroller. En separat Codex-läsgranskare förberedde C1 med
+konkreta återbruksgränser; fynden ligger i #140, inte som nytt parallellt kontrakt.
+
+Root tar C4 från kö137 på aktuell main451169d3: flyttar endast den manuella
+RECOVERY-PROCESS-helpern från docs/ till cloud/proofs/recovery_process.py,
+justerar en repo-rotsnivå och uppdaterar rapportens körkommando. Inga normala
+tester/runtimefiler ändras. 13 källblobbar matchar main;3/3normalprov och2/1
+avsedda mutationsfel utan errors efter flytt från annan arbetskatalog.
+Separat Codex-granskare har själv kört3/3 och båda mutanter, verifierat exakt slutblob och funnit0blockerare. Slutkvitto och CI sparas på PR. Claudeområdesreview
+krävs före integration. Ingen SQL, livekörning, ny behörighet, flagg- eller
+budgetändring. Full molnacceptans återstår; plattformskostnad okänd.
