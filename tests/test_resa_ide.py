@@ -77,6 +77,8 @@ class FejkadSupabase:
         self.projektuppdrag = []  # 124: projektuppdrag som kan kopplas till automatiska steg
         self.projekt = []  # board_projects: projekten som får egna flikar
         self.projekt_fel = False  # board_projects svarar med fel (läsfel i projektfliken)
+        self.forlopp = []  # zeus_projekt_forlopp (133): byggförlopp per projekt
+        self.projektbyggen = []  # agent_tasks med board_project_id (portföljens uppdrag)
         self.uppladdat = []
         self.raderade_filer = []
         # 121: en worker online som kan läsa filer; utan den är uppladdningen stängd.
@@ -331,6 +333,16 @@ class FejkadSupabase:
             if self.projekt_fel:
                 return self._json(route, {"message": "testfel: läsningen nekades"}, 500)
             rader = list(self.projekt)
+        elif tabell == "zeus_workspaces" and self.forlopp:
+            # Förloppet läses i samma omgång som arbetsytan (02-thin-ui); bara när testet har ett förlopp.
+            ws = {"id": "5a5a5a5a-1111-4222-8333-444455556666", "slug": "zeus", "name": "Zeus", "status": "aktiv",
+                  "budget_sek": 500, "created_at": nu()}
+            ett = "vnd.pgrst.object" in (req.headers.get("accept") or "")
+            return self._json(route, ws if ett else [ws])
+        elif tabell == "zeus_projekt_forlopp":
+            rader = list(self.forlopp)
+        elif tabell == "agent_tasks" and "board_project_id" in q:
+            rader = list(self.projektbyggen)
         elif tabell == "agent_workers":
             rader = list(self.workers)
         elif tabell == "agent_tasks" and "projekt_id" in q:
@@ -796,6 +808,8 @@ class ResaIdeFranFil(unittest.TestCase):
         p.wait_for_selector("#vyFlikar .vy-flik.aktiv a[href='#projects']")
         zeus_flikar = p.locator("#vyFlikar .vy-flik").count()
         p.click(f"button[data-proj='{nyheter}']", timeout=15000)
+        # Design v2: produktpanelen ligger under "Mer om projektet", hopfällt tills ägaren öppnar det.
+        p.click("#view-projekt .d2p-merbox > summary", timeout=15000)
         p.wait_for_selector("#view-projekt:not([hidden]) #pjPanelRubrik", timeout=15000)
         self.assertEqual(p.evaluate("location.hash"), f"#projekt/{nyheter}")
         self.assertIn("Lokala AI-nyhetspoddar", p.inner_text("#projektFlikar .pj-flik.aktiv a"))
@@ -828,6 +842,75 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
+    def test_project_tab_leads_with_the_state_steps_numbers_and_runs(self):
+        """Design v2 (Tobias 2026-10-22): projektfliken börjar med läget. Två misslyckade byggen utan
+        produkt-repo ger en felruta, stegen visar Bygge och leverans som blockerat, nyckeltalen och
+        körningarna kommer från förloppet och portföljen. Utan rad i felkön kan bygget inte köras igen."""
+        p = self.page
+        pid = str(uuid.uuid4())
+        self.db.projekt.append({"id": pid, "name": "Lokala AI-nyhetspoddar", "status": "aktiv", "phase": "Bygg",
+                                "phase_since": nu(), "created_at": nu(), "thesis": "Testprojekt", "budget_sek": 250})
+        fel = "ZEUS_PRODUKTER_REPO saknas"
+        self.db.forlopp.append({"project_id": pid, "projekt": "Lokala AI-nyhetspoddar", "bygg_status": None, "url": None,
+                                "budget_bygge_sek": 250, "hojningar_sek": 0, "forbrukat_bygge_sek": 0, "bygg_uppdrag": 2,
+                                "bygg_klara": 0, "bygg_misslyckade": 2, "pagaende": 0, "snitt_per_bygg_sek": None,
+                                "senast": nu(), "karta_ritad_at": None, "komponenter_finns": 0, "komponenter_delvis": 0,
+                                "komponenter_saknas": 0, "kvar": [], "uppdrag_tak_sek": 25, "utanfor_scope": [],
+                                "scope_instruktion": None, "senaste_fel": fel, "stoppad_av_kostnad": False,
+                                "uppdrag_kvar_uppskattning": 1, "kostnad_per_uppdrag_uppskattning": 10,
+                                "budget_kvar_sek": 250, "trolig_total_sek": 10, "kraver_atgard": None, "kravversion": 1,
+                                "levererad_kravversion": None, "tillagg_vantar": 0, "vantar_pa": None})
+        for i, namn in enumerate(("Bygge · lokala-ai-nyhetspoddar", "Bygge · lokala-ai-nyhetspoddar-2")):
+            self.db.projektbyggen.append({"id": str(uuid.uuid4()), "goal": namn, "status": "failed", "cost_sek": 0,
+                                          "created_at": f"2026-10-2{1 + i}T07:15:00+00:00", "board_project_id": pid,
+                                          "source": "projekt"})
+        self._logga_in()
+        p.goto(HEM + f"#projekt/{pid}")
+        p.wait_for_selector("#view-projekt .d2p-larm", timeout=15000)
+        larm = p.inner_text("#view-projekt .d2p-larm")
+        self.assertIn("De två senaste byggena misslyckades", larm)
+        self.assertIn("Inga modellanrop gjordes", larm)
+        steg = p.locator("#view-projekt .d2p-steg li")
+        self.assertEqual(steg.count(), 5)
+        self.assertIn("Blockerad", steg.nth(4).inner_text())
+        tal = p.inner_text("#view-projekt .d2p-tal")
+        self.assertIn("0 / 2", tal)
+        self.assertIn("av 250 kr", tal)
+        self.assertIn("ingen försäljning än", tal)
+        korningar = p.locator("#view-projekt .d2p-korningar li")
+        self.assertEqual(korningar.count(), 2)
+        self.assertIn("lokala-ai-nyhetspoddar-2", korningar.nth(0).inner_text())
+        self.assertIn("saknar produkt-repo", korningar.nth(0).inner_text())
+        self.assertIn("Misslyckad", korningar.nth(1).inner_text())
+        self.assertTrue(p.is_disabled("#view-projekt [data-d2-kor]"))
+        self.assertIn("Aktivt · väntar på första bygget", p.inner_text("#view-projekt .d2p-namn"))
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    def test_overview_lists_projects_as_rows_and_folds_the_rest(self):
+        """Design v2 (Tobias 2026-10-22): Översikten visar projekten som rader som leder till projektfliken,
+        och systemrutan, beställningen, schemat och tidsloggen ligger under "Mer i översikten"."""
+        p = self.page
+        pid = str(uuid.uuid4())
+        self.db.projekt.append({"id": pid, "name": "Bokningssida", "status": "aktiv", "phase": "Bygg",
+                                "phase_since": nu(), "created_at": nu(), "thesis": "Testprojekt"})
+        self._logga_in()
+        p.goto(HEM + "#overview")
+        p.wait_for_selector(f"#view-overview .d2o-rad[href='#projekt/{pid}']", timeout=15000)
+        self.assertIn("Bokningssida", p.inner_text("#view-overview .d2o-projektlista"))
+        mer = "#view-overview > details.d2o-mer"
+        self.assertEqual(p.locator(mer + " #timeLog").count(), 1)
+        self.assertEqual(p.locator(mer + " .command-status").count(), 1)
+        self.assertEqual(p.locator(mer + " #overviewGates").count(), 1)
+        self.assertTrue(p.is_hidden("#timeLog"))
+        p.click(mer + " > summary")
+        self.assertTrue(p.is_visible("#timeLog"))
+        p.click(f"#view-overview .d2o-rad[href='#projekt/{pid}']")
+        p.wait_for_function(f"location.hash === '#projekt/{pid}'")
+        p.wait_for_selector("#view-projekt .d2p-namn h2:has-text('Bokningssida')", timeout=15000)
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
     def test_project_tab_separates_read_errors_from_missing_and_stale_data(self):
         """Codex review av #111 (R1/R2): ett läsfel får aldrig visas som "Projektet finns inte",
         data efter ett senare fel markeras som inaktuell, och statusen följer projektet."""
@@ -852,6 +935,7 @@ class ResaIdeFranFil(unittest.TestCase):
         # Projektet dyker upp (pausat): statusen följer projektet, inte hårdkodat "Aktivt".
         self.db.projekt.append({"id": pid, "name": "Bokningssida", "status": "pausad", "phase": "Bygg",
                                 "phase_since": nu(), "created_at": nu(), "thesis": "Testprojekt"})
+        p.click("#view-projekt .d2p-merbox > summary", timeout=15000)
         p.wait_for_selector("#view-projekt .project-status.status-paused:has-text('Pausat')", timeout=15000)
         self.assertEqual(p.locator("#view-projekt .pj-inaktuell").count(), 0)
         # Ett senare läsfel: datan står kvar men märks som inaktuell; återhämtning tar bort varningen.
