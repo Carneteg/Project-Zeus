@@ -124,7 +124,8 @@
     "zeus_projekt_infrastruktur",
     "zeus_projekt_produktkrav",
     "zeus_projekt_tillagg_status",
-    "zeus_projekt_krav_forslag"
+    "zeus_projekt_krav_forslag",
+    "zeus_arbetslage"
   ],
   "forbidden": [
     "zeus_secrets",

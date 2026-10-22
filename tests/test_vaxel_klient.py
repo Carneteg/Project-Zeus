@@ -285,6 +285,90 @@ class Budget(RunTask):
         self.assertIn("förbrukat", row["error"])
 
 
+class Kostnadsvag(RunTask):
+    """146 (C1 §7.2c): the task's kostnadsvag decides the path, never a
+    fallback. A vaxel task runs only through växeln and writes no cost_sek
+    (the cost is counted in the log); a direkt task never uses växeln and
+    its budget was reserved at claim. Without the column (before 146) the
+    worker behaves as before (the classes above)."""
+
+    def setUp(self):
+        super().setUp()
+        self._usage = getattr(agent, "RUN_USAGE", None)
+        self._prices = {k: os.environ.get(k) for k in ("PRICE_SEK_PER_MTOK_IN", "PRICE_SEK_PER_MTOK_OUT", "WORKER_NAME")}
+        # usage_fields would compute a cost_sek from .env prices for this run.
+        agent.RUN_USAGE = {"input_tokens": 1000, "output_tokens": 100}
+        os.environ.update({"PRICE_SEK_PER_MTOK_IN": "30", "PRICE_SEK_PER_MTOK_OUT": "150"})
+
+    def tearDown(self):
+        agent.RUN_USAGE = self._usage
+        for k, v in self._prices.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        super().tearDown()
+
+    def run_vag(self, vag, on, **task):
+        self.db.rows["zeus_installningar"] = [{"nyckel": "exekverare.via_vaxel", "varde": on}]
+        seen = {}
+
+        def run_agent(g, **kw):
+            seen.update(kw)
+            mc = kw.get("model_client")
+            if mc is not None:
+                mc.total_sek, mc.calls = 0.0123, 2
+            return {"status": "completed", "summary": "klart"}
+        agent.run_agent = run_agent
+        worker.run_task(self.db, "w1", {"id": TASK, "goal": "[TEXTLÄGE] x", "workspace_id": WS,
+                                        "kostnadsvag": vag, **task}, 5)
+        return seen, self.db.rows["agent_tasks"][0]
+
+    def test_vaxel_task_runs_through_the_switchboard_and_writes_no_cost(self):
+        seen, row = self.run_vag("vaxel", True, budget_sek=10)
+        self.assertIsInstance(seen["model_client"], worker.VaxelClient)
+        self.assertEqual(row["status"], "completed")
+        self.assertNotIn("cost_sek", row)
+        self.assertEqual(row["tokens_in"], 1000)
+
+    def test_vaxel_task_without_the_switchboard_fails_and_never_runs_directly(self):
+        agent.run_agent = lambda *a, **k: self.fail("modellen anropades direkt")
+        self.db.rows["zeus_installningar"] = [{"nyckel": "exekverare.via_vaxel", "varde": False}]
+        worker.run_task(self.db, "w1", {"id": TASK, "goal": "x", "workspace_id": WS, "kostnadsvag": "vaxel"}, 5)
+        row = self.db.rows["agent_tasks"][0]
+        self.assertEqual(row["status"], "failed")
+        self.assertIn("zeus_spärr: kostnadsväg växel otillgänglig", row["error"])
+        self.assertNotIn("cost_sek", row)
+
+    def test_direkt_task_never_uses_the_switchboard_and_runs_on_its_reservation(self):
+        seen, row = self.run_vag("direkt", True, budget_sek=10)
+        self.assertNotIn("model_client", seen)
+        self.assertEqual(row["status"], "completed")
+        self.assertGreater(row["cost_sek"], 0)
+
+    def test_direkt_task_is_refused_in_the_cloud(self):
+        os.environ["WORKER_NAME"] = "zeus-cloud"
+        agent.run_agent = lambda *a, **k: self.fail("modellen anropades i molnet")
+        self.db.rows["zeus_installningar"] = [{"nyckel": "exekverare.via_vaxel", "varde": True}]
+        worker.run_task(self.db, "w1", {"id": TASK, "goal": "x", "workspace_id": WS, "kostnadsvag": "direkt"}, 5)
+        row = self.db.rows["agent_tasks"][0]
+        self.assertEqual(row["status"], "failed")
+        self.assertIn("kostnadsväg direkt", row["error"])
+
+    def test_unknown_cost_path_fails_closed(self):
+        agent.run_agent = lambda *a, **k: self.fail("modellen anropades")
+        self.db.rows["zeus_installningar"] = [{"nyckel": "exekverare.via_vaxel", "varde": True}]
+        worker.run_task(self.db, "w1", {"id": TASK, "goal": "x", "workspace_id": WS, "kostnadsvag": "annan"}, 5)
+        row = self.db.rows["agent_tasks"][0]
+        self.assertEqual(row["status"], "failed")
+        self.assertIn("okänd kostnadsväg", row["error"])
+
+    def test_usage_never_carries_cost_for_a_vaxel_client(self):
+        c = worker.VaxelClient("https://x", "k", "zeus", TASK, "research", "w", None)
+        c.kostnadsvag, c.total_sek, c.calls = "vaxel", 0.5, 1
+        self.assertEqual(worker.vaxel_usage({"cost_sek": 9.0, "tokens_in": 3}, c), {"tokens_in": 3})
+
+
 class AgentLoop(unittest.TestCase):
     """Found in the first paid run (2026-10-12): a tool call's input came back
     as an object, the agent read it as {} and failed on 'summary'. This drives
