@@ -323,3 +323,8 @@ Claudegranskning på nya heads återstår; privata browserorigin nekades automat
 ### 2026-10-22 — Codex: #137 återbaserat som historiskt integrationskvitto
 
 Från main `451169d38e7002c88768b20542c277c5079c7bce` återfördes bara #137:s append-only dokumentposter och integrationsmatris. Matrisens gamla arbetskö är uttryckligen historisk; [#143](https://github.com/Carneteg/Project-Zeus/issues/143) bär aktuell ägare, prioritet och nästa handling. #100 stängdes utan merge med [bevarandekvitto](https://github.com/Carneteg/Project-Zeus/pull/100#issuecomment-6332303926). #137:s aktualitetsfynd finns i [reviewkvitto](https://github.com/Carneteg/Project-Zeus/pull/137#issuecomment-6332312921). Ingen molnworker eller produktleverans bekräftas här; ingen SQL, workflow, flagga, hemlighet, behörighet eller driftmiljö ändras. Slutdiff, oberoende områdesreview och CI på slut-SHA krävs före merge.
+
+
+### 2026-10-22 — Codex: F8 i indirekt credentialinventering
+
+Codex isolerade Claudes F8 efter #146: flow-map-jobb med reusable `uses` och `secrets: inherit`, inklusive CRLF. Lokal hemlighetsfri provkopia: 9/9 fokuserade tester gröna; ingen riktig workflow eller drift ändrad. Separat PR från main `5172de2`, endast testfil och append-only handoff/lärdom. Claude läsgranskar exakt slutdiff; #137 är fortsatt draft i väntan på ny Claude-kvittens trots grön CI. Kostnad för utvecklingsplattform/CI okänd; inga betalda Zeus-provideranrop.
