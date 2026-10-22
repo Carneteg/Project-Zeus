@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_arbetslage.row.v1.json",
+  "title": "Tabell zeus_arbetslage: arbetsläget (147)",
+  "description": "Bara ägaren läser. En rad per PR eller steg, synkad från GitHub och docs/arbetslage.json av scripts/arbetslage_synk.py. Läge pagar, vantar, stoppad, ej_paborjad eller klar.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "nyckel",
+    "typ",
+    "lage",
+    "sak",
+    "ansvarig",
+    "ordning",
+    "kalla",
+    "synkad_at"
+  ],
+  "properties": {
+    "nyckel": {
+      "type": "string"
+    },
+    "typ": {
+      "enum": [
+        "pr",
+        "steg"
+      ]
+    },
+    "lage": {
+      "enum": [
+        "pagar",
+        "vantar",
+        "stoppad",
+        "ej_paborjad",
+        "klar"
+      ]
+    },
+    "sak": {
+      "type": "string"
+    },
+    "omrade": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ansvarig": {
+      "enum": [
+        "claude",
+        "codex",
+        "tobias"
+      ]
+    },
+    "vantar_pa": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "nasta": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "pr": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "pr_lage": {
+      "enum": [
+        "oppen",
+        "utkast",
+        "mergad",
+        "stangd",
+        null
+      ]
+    },
+    "ci": {
+      "enum": [
+        "gron",
+        "rod",
+        "kor",
+        "okand",
+        null
+      ]
+    },
+    "head_sha": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "lank": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ordning": {
+      "type": "integer"
+    },
+    "kalla": {
+      "type": "string"
+    },
+    "andrad_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "synkad_at": {
+      "type": "string"
+    }
+  }
+}

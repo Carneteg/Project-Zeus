@@ -1,0 +1,18 @@
+/* Arbetsläget (js/23-arbetslage.js): filer per läge med kort. Läget syns i kantfärgen, inte bara i text. */
+.al-filer{display:grid;gap:18px}
+.al-fil h3{display:flex;align-items:center;gap:8px;margin:0 0 2px}
+.al-not{margin:0 0 8px;font-size:13px}
+.al-prick{width:9px;height:9px;border-radius:50%;flex:none;background:var(--line)}
+.al-p-pagar{background:var(--green)}.al-p-vantar{background:var(--amber)}.al-p-stoppad{background:var(--red)}
+.al-kortlista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr));gap:10px}
+.al-kort{border:1px solid var(--line);border-left-width:3px;border-radius:8px;padding:10px 12px;display:grid;gap:4px;align-content:start;min-width:0}
+.al-pagar{border-left-color:var(--green)}.al-vantar{border-left-color:var(--amber)}.al-stoppad{border-left-color:var(--red)}
+.al-topp{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.al-sak{font-weight:600;overflow-wrap:anywhere}
+.al-pr{font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.al-meta{font-size:12px;color:var(--muted)}
+.al-du{color:var(--red);font-weight:600}
+.al-ci-rod{color:var(--red)}.al-ci-gron{color:var(--green)}
+.al-rad{display:grid;grid-template-columns:6rem 1fr;gap:6px;font-size:13px}
+.al-rad b{font-weight:400;color:var(--muted)}
+.al-rad span{overflow-wrap:anywhere}
