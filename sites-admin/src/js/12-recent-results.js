@@ -49,6 +49,7 @@ function renderTaskCards(tasks,expanded=new Set()){
 }
 // ---------- End compact recent results ----------
 
+let taskRader=null; // senaste hämtningen, för Uppdragsvyns nyckeltal (26-uppdrag-v2.js)
 async function loadTasks() {
   const generation=bootGeneration;
   const { data, error } = await sb.from("agent_tasks")
@@ -60,6 +61,7 @@ async function loadTasks() {
   commandActiveTasks=error?null:(data||[]).filter(t=>['pending','claimed','running'].includes(t.status)).length;updateCommandOverview();if(typeof renderDriftSignaler==='function')renderDriftSignaler();
   const expanded=new Set([...resultsEl.querySelectorAll('details[open]')].map(d=>d.dataset.taskId));
   resultsEl.innerHTML=error?"Resultat kunde inte hämtas.":renderRecentResults(completed,expanded);
+  taskRader=error?null:(data||[]);
   if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
   $("tasksmeta").textContent = `${data.filter(t=>!["aborted","cancelled"].includes(t.status)).length} bland de 50 senaste · avbrutna finns i Arkiv`;
   if (!data.length) { el.innerHTML = `<span class="muted">Inga uppdrag än.</span>`; return; }

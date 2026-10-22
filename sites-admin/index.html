@@ -1134,6 +1134,40 @@ body.d2-projekt .hero{position:absolute;width:1px;height:1px;overflow:hidden;cli
 #view-archive details.archive-entry *{color:inherit}
 #view-outreach{background:transparent!important;color:var(--text)!important}
 #view-outreach .out-list>*,#view-outreach .out-detail,#view-outreach .out-card{background:var(--panel)!important;color:var(--text)!important;border-color:var(--border)!important}
+/* Uppdrag (js/26-uppdrag-v2.js) */
+#view-tasks .vy-verktyg{display:none!important}
+.d2u-topp{margin:0 0 22px}
+.d2u-topp .d2o-rubrik{align-items:center}
+.d2u-tal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+#app .d2u-tal-knapp{display:flex;flex-direction:column;align-items:flex-start;gap:0;text-align:left;padding:20px!important;border-radius:14px!important;background:var(--panel)!important;border:1px solid var(--border)!important;color:var(--text)!important;min-height:0!important;cursor:pointer}
+#app .d2u-tal-knapp:hover{border-color:#3A3D45!important}
+#app .d2u-tal-knapp.vald{border-color:var(--accent)!important;background:#1C1A30!important}
+.d2u-tal-knapp span{font-size:14px;font-weight:500;color:#B8BCC3}
+.d2u-tal-knapp strong{font-size:28px;font-weight:700;color:var(--strong);line-height:1.15;margin-top:8px}
+.d2u-tal-knapp.fel strong{color:#FCA5A5}.d2u-tal-knapp.beslut strong{color:var(--ux-beslut,#F2C14E)}
+.d2u-tal-knapp small{font-size:13px;color:var(--muted);margin-top:8px}
+#view-tasks #card-tasks{background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important}
+#view-tasks #card-tasks>.fall-knapp{display:none!important}
+#view-tasks #card-tasks>h2{font-size:17px!important;font-weight:600!important;margin:0 0 12px!important}
+#view-tasks #card-tasks>.row{gap:10px!important;align-items:center!important;flex-wrap:wrap}
+#view-tasks #card-tasks>.row label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#view-tasks #taskSearch{flex:1;min-width:180px}
+#view-tasks #tasksmeta{flex-basis:100%;order:9;font-size:13px}
+.d2u-rader li{align-items:flex-start!important}
+#app .d2u-rader li.task-card{background:transparent!important;border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important;box-shadow:none!important}
+#app .d2u-rader li.task-card:first-child{border-top:0!important}
+.d2u-text{margin:6px 0 0;font-size:13.5px;color:#C3C6CC;overflow-wrap:anywhere}
+.d2u-rader details{margin-top:6px}
+.d2u-rader details>summary{font-size:12.5px;color:var(--muted);cursor:pointer}
+.d2p-korningar li .d2u-hoger,.d2p-korningar li .d2u-hoger div{flex:none}
+.d2u-hoger{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.d2u-hoger .task-actions{display:flex;gap:8px;margin:0}
+.d2u-hoger .task-actions button{font-size:13px!important;min-height:34px!important;padding:0 12px!important}
+.d2p-chip.beslut{background:var(--ux-beslut-bg,#2E2614);color:var(--ux-beslut,#F2C14E)}
+#view-tasks #card-delivery{margin-top:18px}
+.d2u-forslag{margin-top:22px}
+@media(max-width:900px){.d2u-tal{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.d2u-rader li{flex-wrap:wrap}.d2u-rader li>div:first-child{flex-basis:100%}.d2u-hoger{flex-direction:row;align-items:center;justify-content:space-between;width:100%}}
 @media(max-width:1100px){.sidebar{width:205px!important}header,.wrap{margin-left:205px!important}}
 @media(max-width:900px){.d2p-steg{grid-template-columns:repeat(2,minmax(0,1fr))}.d2p-tal{grid-template-columns:1fr}}
 @media(max-width:700px){
@@ -2135,7 +2169,7 @@ function renderDeliveryProgress(){
  // The 5-second refresh must not wipe a form the owner is filling in (2026-10-15).
  if(deliveryEditing(host))return;
  let html=visibleOrders.map(deliveryCard).join('');if(escs.length)html+='<h3>Öppna eskaleringar</h3>'+escs.map(deliveryEscalationCard).join('');if(builds.length)html+='<h3>Frysta rådsversioner</h3>'+builds.slice(0,10).map(deliveryBuildCard).join('');
- host.innerHTML=html||'<p class="muted">Inga beställningar eller öppna eskaleringar. Lämna ett förslag ovan.</p>';bindDeliveryActions();
+ host.innerHTML=html||'<p class="muted">Inga beställningar eller öppna eskaleringar. Lämna ett nytt förslag längst ner.</p>';bindDeliveryActions();
 }
 $('deliveryRefresh').onclick=()=>{deliveryEditingDone();refreshDelivery();};
 
@@ -3854,6 +3888,7 @@ function renderTaskCards(tasks,expanded=new Set()){
 }
 // ---------- End compact recent results ----------
 
+let taskRader=null; // senaste hämtningen, för Uppdragsvyns nyckeltal (26-uppdrag-v2.js)
 async function loadTasks() {
   const generation=bootGeneration;
   const { data, error } = await sb.from("agent_tasks")
@@ -3865,6 +3900,7 @@ async function loadTasks() {
   commandActiveTasks=error?null:(data||[]).filter(t=>['pending','claimed','running'].includes(t.status)).length;updateCommandOverview();if(typeof renderDriftSignaler==='function')renderDriftSignaler();
   const expanded=new Set([...resultsEl.querySelectorAll('details[open]')].map(d=>d.dataset.taskId));
   resultsEl.innerHTML=error?"Resultat kunde inte hämtas.":renderRecentResults(completed,expanded);
+  taskRader=error?null:(data||[]);
   if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
   $("tasksmeta").textContent = `${data.filter(t=>!["aborted","cancelled"].includes(t.status)).length} bland de 50 senaste · avbrutna finns i Arkiv`;
   if (!data.length) { el.innerHTML = `<span class="muted">Inga uppdrag än.</span>`; return; }
@@ -4164,7 +4200,7 @@ $('archiveRefresh').onclick=loadArchive;
 // Keep the flow view discoverable without changing the existing menu markup.
 $('app').append($('view-flow'));
 const VIEW_LABELS={projekt:'Projekt',archive:'Arkiv',outreach:'Utskick',ideas:'Idéer att godkänna',flow:'Så funkar Zeus',overview:'Översikt',tasks:'Uppdrag',projects:'Projekt',costs:'Kostnader',operations:'Drift',settings:'Inställningar'};
-const VIEW_DESCRIPTIONS={projekt:'Projektets egen flik: budget, förlopp och projektets egen panel, skild från Zeus.',archive:'Avslagna idéer och stoppade uppdrag med historik och kostnader.',outreach:'Granska målgrupp och mejl, följ kampanjer och pausa utskick.',ideas:'Läs bedömningarna och besluta om version, budget och mandat.',flow:'Översikten över hur Zeus går från idé till försäljning.',overview:'Beslut, drift och nästa steg.',tasks:'Lämna förslag, granska och följ arbetet.',projects:'Projekt, budget och resultat.',costs:'Exakta registrerade belopp, uppdrag och modellanrop.',operations:'Körstatus, scheman, nödstopp och fel.',settings:'Kopplingar och avancerade inställningar.'};
+const VIEW_DESCRIPTIONS={projekt:'Projektets egen flik: budget, förlopp och projektets egen panel, skild från Zeus.',archive:'Avslagna idéer och stoppade uppdrag med historik och kostnader.',outreach:'Granska målgrupp och mejl, följ kampanjer och pausa utskick.',ideas:'Läs bedömningarna och besluta om version, budget och mandat.',flow:'Översikten över hur Zeus går från idé till försäljning.',overview:'Beslut, drift och nästa steg.',tasks:'Följ arbetet, besluta och lämna nya förslag.',projects:'Projekt, budget och resultat.',costs:'Exakta registrerade belopp, uppdrag och modellanrop.',operations:'Körstatus, scheman, nödstopp och fel.',settings:'Kopplingar och avancerade inställningar.'};
 // Projektflikar: #projekt/<uuid> är projektets egen vy, aldrig en av Zeus vyer.
 const PROJEKT_HASH=/^projekt\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 function resolveView(hash){
@@ -4191,7 +4227,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-22-design-v2-3";
+const SITE_BUILD = "2026-10-22-design-v2-4";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -5176,6 +5212,63 @@ const _d2oRenderThin=renderThin;
 renderThin=function(){const r=_d2oRenderThin.apply(this,arguments);d2OversiktOrdna();d2OversiktRita();return r;};
 d2OversiktOrdna();
 // ---------- End översikt ----------
+// ---------- Uppdrag (design v2) ----------
+// Tobias 2026-10-22: Uppdragsvyn i samma stil som projektsidan och översikten. Fyra nyckeltal som också
+// filtrerar listan, uppdragen som rader, beställningarna under och förslagsformuläret hopfällt under
+// "Lämna ett nytt förslag". Bara visning: samma läsning av agent_tasks som förut och inga nya skrivningar.
+const D2U_TAL=[['active','Pågår',t=>['pending','claimed','running'].includes(t.status),'I kö eller körs nu'],
+ ['waiting_approval','Väntar ditt beslut',t=>t.status==='waiting_approval','Godkänn eller neka'],
+ ['completed','Klara',t=>t.status==='completed','Bland de 50 senaste'],
+ ['failed','Misslyckade',t=>t.status==='failed','Felet står i raden']];
+function d2UppdragTal(){
+ const el=$('d2uTal');if(!el)return;
+ const rader=Array.isArray(taskRader)?taskRader:null,valt=$('taskFilter')?.value||'all';
+ const html=D2U_TAL.map(([v,namn,f,hint])=>{const n=rader?rader.filter(f).length:null;
+  return '<button type="button" class="d2u-tal-knapp'+(valt===v?' vald':'')+(v==='failed'&&n?' fel':v==='waiting_approval'&&n?' beslut':'')+'" data-d2u-filter="'+v+'" aria-pressed="'+(valt===v)+'"><span>'+esc(namn)+'</span><strong>'+(n==null?'–':n)+'</strong><small>'+esc(hint)+'</small></button>';}).join('');
+ if(el.dataset.ritad!==html){el.innerHTML=html;el.dataset.ritad=html;}
+}
+function d2UppdragOppnaForslag(){const d=$('d2uForslag');if(!d)return;d.open=true;d.scrollIntoView?.({block:'start'});setTimeout(()=>$('proposalTitle')?.focus(),50);}
+function d2UppdragOrdna(){
+ const vy=$('view-tasks');if(!vy||vy.dataset.d2Ordnad)return;
+ const forslag=$('card-command'),live=$('card-live'),leverans=$('card-delivery'),lista=$('card-tasks');
+ if(!forslag||!live||!leverans||!lista)return;
+ vy.dataset.d2Ordnad='1';
+ const topp=document.createElement('section');topp.className='d2u-topp';topp.setAttribute('aria-label','Uppdragen i siffror');
+ topp.innerHTML='<div class="d2o-rubrik"><h3>Läget</h3><button type="button" class="primary" id="d2uNytt">Nytt förslag</button></div><div class="d2u-tal" id="d2uTal"></div>';
+ const mer=document.createElement('details');mer.className='d2p-merbox d2u-forslag';mer.id='d2uForslag';mer.innerHTML='<summary>Lämna ett nytt förslag</summary>';
+ lista.classList.add('d2u-lista');
+ vy.append(topp,live,lista,leverans,mer);mer.append(forslag);
+ // Ett påbörjat förslag (text eller rådets svar) ska inte gömmas bakom den hopfällda rutan.
+ if($('proposalTitle')?.value||$('goal')?.value||$('proposalCouncils')?.textContent.trim())mer.open=true;
+ d2UppdragTal();
+}
+document.addEventListener('click',e=>{
+ const t=e.target;if(!t?.closest)return;
+ if(t.closest('#d2uNytt')){d2UppdragOppnaForslag();return;}
+ const k=t.closest('[data-d2u-filter]');if(!k)return;
+ const sel=$('taskFilter');if(!sel)return;
+ sel.value=sel.value===k.dataset.d2uFilter?'all':k.dataset.d2uFilter;loadTasks();
+});
+// Uppdragen som rader i samma stil som körningarna på projektsidan. Knapparna och detaljerna behåller
+// sina data-attribut, så loadTasks kopplar Följ arbetet och Avbryt som förut.
+renderTaskCards=function(tasks,expanded=new Set()){
+ if(!tasks.length)return '<p class="d2p-tom">Inga uppdrag matchar filtret eller sökningen.</p>';
+ return '<ul class="d2p-korningar d2u-rader">'+tasks.map(t=>{
+  const avbrytbar=['pending','claimed','running','waiting_approval'].includes(t.status),fel=t.status==='failed';
+  const text=fel?'Misslyckades'+(t.i_felko?', ligger i felkön under Drift':'')+'. Felet finns under Tekniska detaljer.':String(t.result||(avbrytbar?'Arbete återstår.':'Inget resultat registrerat.'));
+  const tecken=Array.from(text),kort=tecken.length>160?tecken.slice(0,159).join('')+'…':text;
+  const chip={klar:'klar',blockerad:'fel',kors:'pagar',koad:'pagar',vantar_dig:'beslut'}[TASK_LAGE[t.status]]||'';
+  return '<li class="task-card" data-task-status="'+esc(t.status)+'"><div><b>'+esc(taskTitle(t))+'</b><small>'+esc(taskDatum(t.created_at))+' · '+esc(taskSek(t.cost_sek))+'</small><p class="d2u-text">'+esc(kort)+'</p>'
+   +'<details data-task-id="'+esc(t.id)+'"'+(expanded.has(String(t.id))?' open':'')+'><summary>Tekniska detaljer</summary><dl class="ux-teknik"><dt>Uppdrags-id</dt><dd><code>'+esc(t.id)+'</code></dd><dt>Instruktion till agenten</dt><dd class="full-text">'+esc(t.goal)+'</dd><dt>'+(fel?'Fel':'Resultat')+'</dt><dd class="full-text">'+esc(t.result||t.error||'–')+'</dd></dl></details></div>'
+   +'<div class="d2u-hoger"><span class="d2p-chip '+chip+'">'+esc(taskStatusLabel(t.status))+'</span><div class="task-actions"><button data-detail="'+esc(t.id)+'" data-goal="'+esc(t.goal)+'">Följ arbetet</button>'+(avbrytbar?'<button data-cancel="'+esc(t.id)+'" class="danger">Avbryt</button>':'')+'</div></div></li>';
+ }).join('')+'</ul>';
+};
+const _d2uLoadTasks=loadTasks;
+loadTasks=async function(){const r=await _d2uLoadTasks.apply(this,arguments);d2UppdragOrdna();d2UppdragTal();return r;};
+// 11-styrelsemote.js band knapparna till den ursprungliga funktionen; bind om så att nyckeltalen följer med.
+$('refresh').onclick=()=>loadTasks();$('taskFilter').onchange=()=>loadTasks();
+d2UppdragOrdna();
+// ---------- End uppdrag ----------
 </script>
 </body>
 </html>
