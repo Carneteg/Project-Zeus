@@ -53,6 +53,8 @@ jobs:
           node sites-admin/test-statusbild.cjs
       - name: Jevs HTTP-tester utan nätverk
         run: node --experimental-strip-types --test supabase/functions/jev-prova/trial.test.mjs supabase/functions/jev-prova/http-test.mjs
+      - name: Molnväckningens HTTP-tester utan nätverk
+        run: node --experimental-strip-types --test supabase/functions/moln-wake/handler.test.mjs
       - name: Nyckelkontrollens HTTP-test utan nätverk
         run: node --experimental-strip-types supabase/functions/nyckelkontroll/http-test.mjs
       - name: Portföljvyn i båda adminsidorna
@@ -105,6 +107,8 @@ jobs:
           deno-version: "2.5.6"
       - name: Typkontroll
         run: deno check supabase/functions/vaxel/index.ts
+      - name: Typkontroll molnväckning
+        run: deno check supabase/functions/moln-wake/index.ts
       - name: Deno-tester mot kontraktet
         run: deno test --allow-read supabase/functions/vaxel/
       - name: Typkontroll nyckelkontroll
