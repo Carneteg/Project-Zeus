@@ -130,6 +130,56 @@ class RuntimeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Provider/model'):
                 m.validate_config()
 
+    def test_wake_receipt_metadata_is_validated_without_becoming_authority(self):
+        wake_id = '12345678-1234-4234-9234-123456789abc'
+        self.assertEqual(m.wake_context({}), {})
+        self.assertEqual(
+            m.wake_context({'ZEUS_WAKE_SOURCE': 'manual', 'ZEUS_WAKE_ID': ''}),
+            {'wake_source': 'manual'},
+        )
+        self.assertEqual(
+            m.wake_context({
+                'ZEUS_WAKE_SOURCE': 'repository_dispatch',
+                'ZEUS_WAKE_ID': wake_id,
+                'IGNORED_AUTHORITY': 'budget=500',
+            }),
+            {'wake_source': 'repository_dispatch', 'wake_id': wake_id},
+        )
+
+    def test_malformed_wake_receipt_is_rejected_without_echoing_values(self):
+        marker = 'SYNTHETIC-SECRET-DO-NOT-ECHO'
+        invalid = (
+            {'ZEUS_WAKE_SOURCE': marker, 'ZEUS_WAKE_ID': ''},
+            {'ZEUS_WAKE_SOURCE': 'manual', 'ZEUS_WAKE_ID': marker},
+            {'ZEUS_WAKE_SOURCE': 'repository_dispatch', 'ZEUS_WAKE_ID': marker},
+            {'ZEUS_WAKE_SOURCE': 1, 'ZEUS_WAKE_ID': ''},
+        )
+        for env in invalid:
+            with self.subTest(env=env), self.assertRaises(ValueError) as caught:
+                m.wake_context(env)
+            self.assertNotIn(marker, str(caught.exception))
+
+    def test_wake_metadata_is_bound_to_idle_and_finished_receipts(self):
+        wake_id = '12345678-1234-4234-9234-123456789abc'
+        env = {'ZEUS_WAKE_SOURCE': 'repository_dispatch', 'ZEUS_WAKE_ID': wake_id}
+
+        worker, db = self.worker()
+        worker.task = None
+        with patch.dict(os.environ, env, clear=False):
+            self.assertEqual(m.run_once(worker, db, self.root), 0)
+        idle = next(event for event in worker.events if event[0] == 'cloud_idle')
+        finished = next(event for event in worker.events if event[0] == 'cloud_run_finished')
+        expected = {'wake_source': 'repository_dispatch', 'wake_id': wake_id}
+        self.assertEqual({key: idle[1][key] for key in expected}, expected)
+        self.assertEqual({key: finished[1][key] for key in expected}, expected)
+
+        worker, db = self.worker()
+        with patch.dict(os.environ, {'ZEUS_WAKE_SOURCE': 'manual', 'ZEUS_WAKE_ID': ''}, clear=False):
+            self.assertEqual(m.run_once(worker, db, self.root), 0)
+        finished = next(event for event in worker.events if event[0] == 'cloud_run_finished')
+        self.assertEqual(finished[1]['wake_source'], 'manual')
+        self.assertNotIn('wake_id', finished[1])
+
     def test_cloud_never_falls_back_if_switchboard_changes_mid_task(self):
         source = ast.parse((REPO / 'worker_v1_2.py').read_text())
         fn = next(x for x in source.body if isinstance(x, ast.FunctionDef) and x.name == 'make_vaxel_client')
