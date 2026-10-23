@@ -402,7 +402,7 @@ def run_once(w, c, root):
     require_switchboard(c)
     wake = wake_context()
     if other_executor_active(c):
-        w.log_db_event(c, 'cloud_blocked_other_executor', {})
+        w.log_db_event(c, 'cloud_blocked_other_executor', wake)
         return 0
     sha, context = repo_context(root)
     row = w.register_worker(c, WORKER_NAME)
@@ -421,7 +421,7 @@ def run_once(w, c, root):
         except Exception as exc:
             if not claim_blocked(exc):
                 raise
-            w.log_db_event(c, 'cloud_blocked_other_executor', {'reason': 'database_lock'}, worker_id=wid)
+            w.log_db_event(c, 'cloud_blocked_other_executor', {'reason': 'database_lock', **wake}, worker_id=wid)
             return 0
         if not task:
             w.log_db_event(c, 'cloud_idle', {'commit': sha, **wake}, worker_id=wid)
