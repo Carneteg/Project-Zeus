@@ -351,8 +351,11 @@ def wake_context(env=None):
     field is present, the pair must match the admission workflow contract.
     """
     env = os.environ if env is None else env
-    source = env.get('ZEUS_WAKE_SOURCE', '').strip()
-    wake_id = env.get('ZEUS_WAKE_ID', '').strip()
+    source = env.get('ZEUS_WAKE_SOURCE', '')
+    wake_id = env.get('ZEUS_WAKE_ID', '')
+    if not isinstance(source, str) or not isinstance(wake_id, str):
+        raise ValueError('Invalid cloud wake receipt metadata')
+    source, wake_id = source.strip(), wake_id.strip()
     if not source and not wake_id:
         return {}
     if source == 'manual' and not wake_id:
