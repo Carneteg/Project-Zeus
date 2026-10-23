@@ -196,7 +196,7 @@ begin
      -- App-/workertrafik går via authenticator; 148:s eget prov aktiverar markören.
      and (session_user <> 'postgres'
           or coalesce(current_setting('zeus.dubblett_selftest', true), '') = '1') then
-    v_klass := 'oklar';
+    null; -- MUTATIONSPROV: ska göra bevakningstestet rött
   end if;
   if v_klass = 'zeus_formaga' then
     raise exception using
@@ -277,6 +277,10 @@ declare
   detail text;
   hint text;
   fore int;
+  bev_sched uuid;
+  bev_task uuid;
+  github_sched uuid;
+  github_task uuid;
 begin
   -- 0. Intern förbättring och oklar kandidat får aldrig bli affärsbygge.
   msg := null;
@@ -313,6 +317,64 @@ begin
     if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
   end;
   test := 'klassgrind: intern Zeus-förmåga går till lärande, oklar parkeras, ingen blir affärsbygge';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  -- 1. Bevakningsvägar utan uttrycklig användningsklass ska alltid stängas.
+  -- Provet är avsiktligt skilt från ägarvägens okända enum i fall 0.
+  msg := null;
+  begin
+    perform set_config('zeus.dubblett_selftest', '1', true);
+    perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+
+    insert into agent_schedules (name, goal, run_at, enabled, workspace_id)
+    values ('selftest-148-bevakning', '[TEXTLÄGE] [IDÉBEVAKNING] selftest 148', '06:00', false, ws)
+    returning id into bev_sched;
+    insert into agent_tasks (goal, workspace_id, schedule_id, status)
+    values ('[TEXTLÄGE] [IDÉBEVAKNING] selftest 148', ws, bev_sched, 'running')
+    returning id into bev_task;
+
+    insert into agent_schedules (name, goal, run_at, enabled, workspace_id)
+    values ('selftest-148-github', '[TEXTLÄGE] [IDÉBEVAKNING] [GITHUB] selftest 148', '07:00', false, ws)
+    returning id into github_sched;
+    insert into agent_tasks (goal, workspace_id, schedule_id, status)
+    values ('[TEXTLÄGE] [IDÉBEVAKNING] [GITHUB] selftest 148', ws, github_sched, 'running')
+    returning id into github_task;
+
+    fore := (select count(*) from zeus_ideer);
+    begin
+      perform zeus_ide_skapa('Självtest 148 bevakning utan klass', kort, bev_task);
+      msg := 'bevakningen skapade en idé utan användningsklass';
+    exception when others then
+      if sqlerrm not like '%oklar användning%' then
+        msg := 'bevakningen gav fel orsak: ' || sqlerrm;
+      end if;
+    end;
+
+    begin
+      perform zeus_ide_skapa(
+        'Självtest 148 GitHub utan klass',
+        kort || jsonb_build_object('github', jsonb_build_object(
+          'repo', 'https://github.com/example/selftest-148-missing-class',
+          'licens', 'MIT',
+          'trend', 'Självtest med verifierad provdata'
+        )),
+        github_task
+      );
+      if msg is null then msg := 'GitHub-bevakningen skapade en idé utan användningsklass'; end if;
+    exception when others then
+      if msg is null and sqlerrm not like '%oklar användning%' then
+        msg := 'GitHub-bevakningen gav fel orsak: ' || sqlerrm;
+      end if;
+    end;
+
+    if msg is null and (select count(*) from zeus_ideer) <> fore then
+      msg := 'en bevakningsväg skrev en idé utan användningsklass';
+    end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  test := 'bevakning och GitHub utan användningsklass nekas med tydlig orsak och skriver ingen idé';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
   -- 1. Ett befintligt projekt hittas innan någon idé eller rådskörning skapas.
