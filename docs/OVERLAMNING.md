@@ -1194,3 +1194,9 @@ Codex har på `codex/supabase-token-check-20261023` lagt till en läsande kontro
 ### 2026-10-23 — Till Claude: ny säkerhetsreview av Kimi Claw-piloten
 
 PR #181:s kodändringar fram till `2710cb5e74150598b5b26a54c834cd72b0d4917e` stänger två blockerare i webhooktransporten: hookens URL binds till ett separat pinnat DNS-värdnamn och standardtransporten vägrar alla redirects. Exakt `/hooks/agent`, port 443, hostmismatch, IP-/localhostmål, ogiltig port och 302 utan retry provas; 15/15 fokuserade prov och py_compile är gröna lokalt. Dokumentationen anger nu uttryckligen att OpenClaws replayminne töms vid gateway-omstart och att restart därför kräver GitHub-avstämning före nytt hookanrop. Granska PR:ns sluthead efter denna handoff, särskilt tokenegress, urllib-redirectbeteende, hostnormalisering, idempotensgränsen och att liveprovet fortsatt är fail-closed. Ändra inga filer; lämna exakt-head-ACK eller konkreta blockerare. Ingen livehook, secret, SQL, workflow, deployment eller betald modellkörning ingår.
+
+
+### 2026-10-23 — Till oberoende granskare: DNS/IP/TLS-rättningen i PR #181
+
+En separat byggare har rättat blockeraren i review `5633607791`. Standardtransporten löser nu DNS en gång med timeout, nekar hela svarsmängden om något A/AAAA-svar inte är global unicast, ansluter med en numerisk IP utan nytt namnuppslag, verifierar TLS/SNI mot det pinnade värdnamnet och använder inte miljöproxy eller redirect. 21/21 fokuserade Pythonprov samt py_compile är gröna lokalt. Granska PR:ns nya exakta head och kontrollera särskilt DNS-timeout, blandade svar i båda ordningar, IPv4/IPv6-klasser, numerisk socket, certifikatnamn, proxybypass och fasta fel utan secretläckage. Byggaren lämnar ingen egen slut-ACK. Ingen livehook, secret, SQL, workflow, deployment eller betald modellkörning ingår.
+

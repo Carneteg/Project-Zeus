@@ -10,10 +10,14 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 import hashlib
+import http.client
 import ipaddress
 import json
+import queue
 import re
 import socket
+import ssl
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -74,15 +78,111 @@ class PilotReceipt:
     request_sha256: str
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """Keep the bearer token on the single pinned origin."""
+def _resolve_global_addresses(hostname: str, *, timeout: float, resolver=socket.getaddrinfo):
+    """Resolve once and reject the whole answer set if any IP is unsafe."""
+    result = queue.Queue(maxsize=1)
 
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
+    def resolve():
+        try:
+            answer = resolver(hostname, 443, type=socket.SOCK_STREAM)
+            result.put_nowait((True, answer))
+        except Exception:
+            result.put_nowait((False, None))
+
+    threading.Thread(target=resolve, name="kimi-claw-dns", daemon=True).start()
+    try:
+        ok, answer = result.get(timeout=timeout)
+    except queue.Empty:
+        raise KimiClawPilotError("hook DNS resolution timed out") from None
+    if not ok or not answer:
+        raise KimiClawPilotError("hook DNS resolution failed")
+
+    addresses = []
+    for family, socktype, _proto, _canonname, sockaddr in answer:
+        if family not in (socket.AF_INET, socket.AF_INET6) or socktype != socket.SOCK_STREAM:
+            continue
+        raw = sockaddr[0]
+        if "%" in raw:
+            raise KimiClawPilotError("hook DNS returned a scoped address")
+        try:
+            address = ipaddress.ip_address(raw)
+        except ValueError:
+            raise KimiClawPilotError("hook DNS returned an invalid address") from None
+        if ((family == socket.AF_INET) != (address.version == 4)):
+            raise KimiClawPilotError("hook DNS returned a mismatched address")
+        if (not address.is_global or address.is_multicast or address.is_unspecified or
+                address.is_loopback or address.is_link_local or address.is_private or
+                address.is_reserved):
+            raise KimiClawPilotError("hook DNS returned a non-global address")
+        canonical = address.compressed
+        if canonical not in addresses:
+            addresses.append(canonical)
+    if not addresses:
+        raise KimiClawPilotError("hook DNS returned no usable address")
+    return tuple(addresses)
 
 
-def _open_no_redirect(request, *, timeout):
-    return urllib.request.build_opener(_NoRedirect()).open(request, timeout=timeout)
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """Connect directly to one approved IP while authenticating the DNS name."""
+
+    def __init__(self, hostname: str, pinned_ip: str, *, timeout: float):
+        super().__init__(hostname, port=443, timeout=timeout, context=ssl.create_default_context())
+        self._pinned_ip = pinned_ip
+
+    def connect(self):
+        family = socket.AF_INET6 if ipaddress.ip_address(self._pinned_ip).version == 6 else socket.AF_INET
+        sock = socket.socket(family, socket.SOCK_STREAM)
+        try:
+            sock.settimeout(self.timeout)
+            if self.source_address:
+                sock.bind(self.source_address)
+            sock.connect((self._pinned_ip, self.port))
+            self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+        except Exception:
+            sock.close()
+            raise
+
+
+class _PinnedResponse:
+    def __init__(self, response, connection):
+        self._response = response
+        self._connection = connection
+        self.status = response.status
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        self._response.close()
+        self._connection.close()
+        return False
+
+    def read(self, size=-1):
+        return self._response.read(size)
+
+    def getcode(self):
+        return self.status
+
+
+def _open_pinned(request, *, hostname, timeout, resolver=socket.getaddrinfo,
+                 connection_factory=None):
+    """Open without proxies, redirects, or a second DNS lookup."""
+    dns_timeout = min(5.0, max(1.0, timeout / 10))
+    addresses = _resolve_global_addresses(hostname, timeout=dns_timeout, resolver=resolver)
+    factory = connection_factory or _PinnedHTTPSConnection
+    connection = factory(hostname, addresses[0], timeout=timeout)
+    parsed = urllib.parse.urlsplit(request.full_url)
+    try:
+        connection.request(
+            request.method,
+            parsed.path,
+            body=request.data,
+            headers=dict(request.header_items()),
+        )
+        return _PinnedResponse(connection.getresponse(), connection)
+    except Exception:
+        connection.close()
+        raise
 
 
 def _hostname(value: str) -> str:
@@ -171,11 +271,14 @@ def dispatch(
     agent_id: str = "zeus-pilot",
     timeout_seconds: int = 180,
     opener=None,
+    resolver=socket.getaddrinfo,
+    connection_factory=None,
 ) -> PilotReceipt:
     """Submit one isolated turn and require a settled, successful receipt.
 
     Admission-only HTTP 200 is deliberately rejected. The default transport
-    refuses redirects so its bearer token cannot leave the pinned origin.
+    resolves once, rejects every non-global answer, pins one approved IP
+    through TLS, bypasses environment proxies, and never follows redirects.
     The separate GitHub verifier must still prove the requested artifact and
     commit before Zeus can mark the pilot delivered.
     """
@@ -213,14 +316,24 @@ def dispatch(
             "User-Agent": "Project-Zeus-Kimi-Claw-Pilot/1",
         },
     )
-    transport = opener or _open_no_redirect
+    if opener is None:
+        transport = lambda req, *, timeout: _open_pinned(
+            req,
+            hostname=pinned_hostname,
+            timeout=timeout,
+            resolver=resolver,
+            connection_factory=connection_factory,
+        )
+    else:
+        transport = opener
     try:
         with transport(request, timeout=timeout_seconds) as response:
             status = getattr(response, "status", response.getcode())
             raw = response.read(MAX_RESPONSE_BYTES + 1)
     except urllib.error.HTTPError as exc:
         raise _safe_error(exc.code) from None
-    except (urllib.error.URLError, TimeoutError, socket.timeout):
+    except (urllib.error.URLError, TimeoutError, socket.timeout, OSError,
+            http.client.HTTPException, ssl.SSLError):
         raise KimiClawPilotError("hook transport failed") from None
     if status != 200:
         raise _safe_error(status)
@@ -256,3 +369,4 @@ def dispatch(
 
 def receipt_json(receipt: PilotReceipt) -> str:
     return json.dumps(asdict(receipt), sort_keys=True, separators=(",", ":"))
+

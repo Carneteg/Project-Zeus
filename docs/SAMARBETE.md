@@ -397,3 +397,9 @@ Scope: ny JS-modul, genererad `sites-admin/index.html`, fokuserat klienttest och
 ### 2026-10-23 — Codex: Kimi Claw-transporten stänger redirect-/värdbindningsgap
 
 PR #181 behålls som isolerad pilotadapter. Officiellt OpenClaw-kontrakt för terminalt completion-kvitto och idempotens är återverifierat. Säkerhetsgranskningen hittade att standard-urllib kunde följa redirect och att hookvärden saknade separat hostbindning. Adaptern kräver nu pinnat DNS-värdnamn, exakt `/hooks/agent`, port 443 och vägrar redirects; ogiltig port, IP/localhost, hostmismatch och 302 provas. 15/15 fokuserade prov samt py_compile är gröna lokalt. OpenClaws replayminne töms vid gateway-omstart, därför kräver restart GitHub-avstämning och ingen blind retry. Ingen livehook, secret, GitHub-behörighet, SQL, workflow, flagga, deployment eller betald modellkörning användes. Exakt-head-CI och ny oberoende Claude-review återstår; hostad Kimi Claw saknar fortfarande verifierad extern hook.
+
+
+### 2026-10-23 — Codex builder: Kimi Claw DNS/IP/TLS-pinning
+
+PR #181:s blockerare från review `5633607791` är rättad i byggarens avgränsade filscope. Bearer-transporten använder nu tidsbegränsad engångsupplösning, kräver att samtliga DNS-svar är global unicast, ansluter direkt till en godkänd numerisk IP och verifierar TLS/SNI mot det pinnade värdnamnet. Standard-`urllib`, miljöproxy, redirect och andra DNS-uppslag ingår inte i transportvägen. Negativa prov täcker blandade svar i båda ordningar, privata/loopback/link-local/ULA/multicast/reserved/scoped-adresser, timeout, ingen TLS vid avslag och numerisk IPv4-socket med värdnamns-SNI. 21/21 fokuserade prov samt py_compile är gröna lokalt. Kostnad 0 kr. Ingen livehook, secret, SQL, workflow, deployment eller slut-ACK; exakt-head-CI och oberoende review återstår.
+

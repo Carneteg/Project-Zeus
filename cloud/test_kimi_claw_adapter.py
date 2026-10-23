@@ -1,7 +1,11 @@
 import io
 import json
+import os
+import socket
+import threading
 import unittest
 import urllib.error
+import urllib.request
 from unittest import mock
 
 from cloud import kimi_claw_adapter as k
@@ -21,6 +25,7 @@ class Response:
     def __exit__(self, *args): return False
     def read(self, size=-1): return self.data[:size]
     def getcode(self): return self.status
+    def close(self): pass
 
 
 def task(**changes):
@@ -75,27 +80,138 @@ class KimiClawAdapterTests(unittest.TestCase):
         self.assertEqual(envelope["authority"], "simulation-only")
         self.assertEqual(envelope["task"]["allowed_paths"], ["docs/cloud/pilot-result.md"])
 
-    def test_default_transport_installs_no_redirect_handler(self):
-        fake_opener = mock.Mock()
-        fake_opener.open.return_value = self.success(None, 180)
-        with mock.patch.object(urllib.request, "build_opener", return_value=fake_opener) as build:
+    def test_default_transport_pins_ip_and_ignores_environment_proxy(self):
+        created = []
+
+        class Connection:
+            def __init__(self, hostname, pinned_ip, *, timeout):
+                self.hostname, self.pinned_ip, self.timeout = hostname, pinned_ip, timeout
+                self.closed = False
+                created.append(self)
+
+            def request(self, method, path, body, headers):
+                self.method, self.path, self.body, self.headers = method, path, body, headers
+
+            def getresponse(self):
+                return Response({
+                    "ok": True,
+                    "runId": "hook-run-12345",
+                    "completion": {
+                        "status": "ok",
+                        "replyDisposition": "silent",
+                        "delivered": False,
+                    },
+                })
+
+            def close(self):
+                self.closed = True
+
+        def resolver(hostname, port, *, type):
+            self.assertEqual((hostname, port, type), (HOST, 443, socket.SOCK_STREAM))
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
+
+        with mock.patch.dict(os.environ, {"HTTPS_PROXY": "http://proxy.invalid:8080"}), \
+                mock.patch.object(urllib.request, "build_opener",
+                                  side_effect=AssertionError("proxy-aware urllib used")):
             k.dispatch(
                 task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
                 idempotency_key="zeus-task-123-attempt-1",
+                resolver=resolver, connection_factory=Connection,
             )
-        self.assertEqual(len(build.call_args.args), 1)
-        self.assertIsInstance(build.call_args.args[0], k._NoRedirect)
-        sent = fake_opener.open.call_args.args[0]
-        self.assertEqual(sent.full_url, URL)
-        self.assertEqual(sent.headers["Authorization"], "Bearer " + TOKEN)
+        self.assertEqual(len(created), 1)
+        connection = created[0]
+        self.assertEqual(connection.hostname, HOST)
+        self.assertEqual(connection.pinned_ip, "93.184.216.34")
+        self.assertEqual(connection.path, "/hooks/agent")
+        self.assertEqual(connection.headers["Authorization"], "Bearer " + TOKEN)
+        self.assertTrue(connection.closed)
 
-    def test_redirect_is_not_authorized(self):
-        handler = k._NoRedirect()
-        redirected = handler.redirect_request(
-            urllib.request.Request(URL, headers={"Authorization": "Bearer " + TOKEN}),
-            None, 302, "Found", {}, "https://attacker.example/hooks/agent",
+    def test_mixed_dns_answers_fail_closed_in_both_orders(self):
+        safe = (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))
+        private = (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.1", 443))
+        for answer in ([safe, private], [private, safe]):
+            with self.subTest(answer=answer), self.assertRaisesRegex(
+                    k.KimiClawPilotError, "non-global"):
+                k._resolve_global_addresses(
+                    HOST, timeout=1, resolver=lambda *_a, **_k: answer)
+
+    def test_every_non_global_address_class_is_rejected(self):
+        unsafe = (
+            "127.0.0.1", "10.0.0.1", "169.254.169.254", "224.0.0.1",
+            "240.0.0.1", "0.0.0.0", "::1", "fc00::1", "fe80::1",
+            "ff02::1", "::",
         )
-        self.assertIsNone(redirected)
+        for address in unsafe:
+            family = socket.AF_INET6 if ":" in address else socket.AF_INET
+            answer = [(family, socket.SOCK_STREAM, 6, "", (address, 443))]
+            with self.subTest(address=address), self.assertRaisesRegex(
+                    k.KimiClawPilotError, "non-global"):
+                k._resolve_global_addresses(
+                    HOST, timeout=1, resolver=lambda *_a, **_k: answer)
+
+    def test_scoped_ipv6_is_rejected(self):
+        answer = [(socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("fe80::1%eth0", 443))]
+        with self.assertRaisesRegex(k.KimiClawPilotError, "scoped"):
+            k._resolve_global_addresses(
+                HOST, timeout=1, resolver=lambda *_a, **_k: answer)
+
+    def test_dns_timeout_fails_closed(self):
+        release = threading.Event()
+
+        def blocked(*_a, **_k):
+            release.wait()
+            return []
+
+        try:
+            with self.assertRaisesRegex(k.KimiClawPilotError, "timed out"):
+                k._resolve_global_addresses(HOST, timeout=0.01, resolver=blocked)
+        finally:
+            release.set()
+
+    def test_rejected_dns_creates_no_tls_connection(self):
+        connection = mock.Mock()
+        with self.assertRaisesRegex(k.KimiClawPilotError, "non-global"):
+            k.dispatch(
+                task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
+                idempotency_key="zeus-task-123-attempt-1",
+                resolver=lambda *_a, **_k: [
+                    (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443))
+                ],
+                connection_factory=connection,
+            )
+        connection.assert_not_called()
+
+    def test_resolver_is_called_once_before_pinned_connection(self):
+        resolver = mock.Mock(return_value=[
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))
+        ])
+        connection = mock.Mock(side_effect=OSError("stop before network"))
+        with self.assertRaisesRegex(k.KimiClawPilotError, "transport failed"):
+            k.dispatch(
+                task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
+                idempotency_key="zeus-task-123-attempt-1",
+                resolver=resolver, connection_factory=connection,
+            )
+        resolver.assert_called_once()
+        connection.assert_called_once_with(HOST, "93.184.216.34", timeout=180)
+
+    def test_pinned_tls_socket_uses_numeric_ip_and_hostname_sni(self):
+        raw_socket = mock.Mock()
+        context = mock.Mock()
+        wrapped_socket = mock.Mock()
+        context.wrap_socket.return_value = wrapped_socket
+        with mock.patch.object(k.ssl, "create_default_context", return_value=context), \
+                mock.patch.object(k.socket, "socket", return_value=raw_socket) as create_socket, \
+                mock.patch.object(k.socket, "create_connection",
+                                  side_effect=AssertionError("would resolve again")):
+            connection = k._PinnedHTTPSConnection(
+                HOST, "93.184.216.34", timeout=180)
+            connection.connect()
+        create_socket.assert_called_once_with(socket.AF_INET, socket.SOCK_STREAM)
+        raw_socket.settimeout.assert_called_once_with(180)
+        raw_socket.connect.assert_called_once_with(("93.184.216.34", 443))
+        context.wrap_socket.assert_called_once_with(raw_socket, server_hostname=HOST)
+        self.assertIs(connection.sock, wrapped_socket)
 
     def test_hostname_is_separately_pinned_and_path_is_exact(self):
         for url, hostname in (
@@ -186,3 +302,4 @@ class KimiClawAdapterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
