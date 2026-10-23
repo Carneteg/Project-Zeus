@@ -22,7 +22,7 @@ $$;
 
 create or replace function zeus_kandidat_klass(p_kort jsonb)
 returns text
-language plpgsql immutable set search_path = public as $
+language plpgsql immutable set search_path = public as $$
 declare
   v text := lower(btrim(coalesce(p_kort ->> 'anvandning', '')));
 begin
@@ -35,7 +35,7 @@ begin
   return 'affarside';
 exception when invalid_text_representation then
   return 'oklar';
-end $;
+end $$;
 
 create or replace function zeus_ide_dubbletter(
   p_titel text,
