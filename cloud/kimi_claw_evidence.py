@@ -1,23 +1,23 @@
-"""Fail-closed verifier for a hosted Kimi Claw pilot evidence bundle.
+"""Schema and internal-binding checks for a Kimi Claw pilot claim bundle.
 
-This module verifies already collected, secret-free observations.  It never
-calls Kimi, OpenClaw, GitHub, or a browser and cannot manufacture live proof.
-The caller must obtain the GitHub snapshot from the authenticated GitHub API
-and the hook/offline observations from trusted Zeus-side observers.
+This network-free module cannot authenticate provenance and therefore never
+produces live proof. Observer names and self_reported values are claims, not
+trust. A separate trusted adapter must authenticate immutable provider,
+GitHub, hook, offline, and cost receipts before creating a deployment receipt.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 import re
-from typing import Any, Mapping
+from typing import Any, ClassVar, Mapping
 
 
 HOSTED_PROVIDER = "kimi-claw/openclaw-hook"
 HOSTED_TRANSPORT = "hosted-kimi-claw"
-HOOK_OBSERVER = "zeus-hook-observer"
-GITHUB_OBSERVER = "github-api"
-OFFLINE_OBSERVER = "zeus-cloud-observer"
+HOOK_OBSERVER_CLAIM = "zeus-hook-observer"
+GITHUB_OBSERVER_CLAIM = "github-api"
+OFFLINE_OBSERVER_CLAIM = "zeus-cloud-observer"
 RESTART_ACTION = "github-reconciled-no-dispatch"
 
 SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -27,7 +27,7 @@ AGENT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 
 class KimiClawEvidenceError(ValueError):
-    """The bundle is incomplete, inconsistent, or not independent evidence."""
+    """The untrusted claim bundle is incomplete or internally inconsistent."""
 
 
 @dataclass(frozen=True)
@@ -55,7 +55,9 @@ class EvidenceExpectation:
 
 
 @dataclass(frozen=True)
-class VerifiedLiveEvidence:
+class SchemaOnlyEvidence:
+    """Internally consistent claims that are never sufficient for live status."""
+
     task_id: str
     run_id: str
     request_sha256: str
@@ -63,6 +65,8 @@ class VerifiedLiveEvidence:
     pull_request_number: int
     observer_run_id: str
     cost_sek: str
+    verification_level: ClassVar[str] = "schema_only"
+    live_verified: ClassVar[bool] = False
 
 
 ROOT_FIELDS = {"contract", "hook", "github", "offline", "cost"}
@@ -111,24 +115,23 @@ def _require_true(value: Any, label: str) -> None:
         raise KimiClawEvidenceError(f"{label} is not verified")
 
 
-def _require_independent(section: Mapping[str, Any], observer: str, label: str) -> None:
+def _require_observer_claim(section: Mapping[str, Any], observer: str, label: str) -> None:
     if section.get("observer") != observer or section.get("self_reported") is not False:
-        raise KimiClawEvidenceError(f"{label} is not independent evidence")
+        raise KimiClawEvidenceError(f"{label} observer claim does not match schema")
 
 
-def validate_live_evidence(
+def validate_evidence_schema(
     raw: Mapping[str, Any], expectation: EvidenceExpectation
-) -> VerifiedLiveEvidence:
-    """Validate an exact hosted-Claw/GitHub/offline evidence binding.
+) -> SchemaOnlyEvidence:
+    """Check shape and cross-field binding of untrusted pilot claims.
 
-    A successful return means the supplied observations are internally bound
-    and meet the pilot contract. It does not authenticate their provenance;
-    callers must construct sections from the named trusted data sources.
+    A successful return says only that the values are internally consistent.
+    It never authenticates provenance or opens a live gate.
     """
     expectation.validate()
     root = _object(raw, "evidence")
     _exact_fields(root, ROOT_FIELDS, "evidence")
-    if root.get("contract") != "zeus-kimi-claw-live-evidence/v1":
+    if root.get("contract") != "zeus-kimi-claw-evidence-schema/v1":
         raise KimiClawEvidenceError("unknown evidence contract")
 
     hook = _object(root.get("hook"), "hook")
@@ -139,9 +142,9 @@ def validate_live_evidence(
     _exact_fields(github, GITHUB_FIELDS, "github")
     _exact_fields(offline, OFFLINE_FIELDS, "offline")
     _exact_fields(cost, COST_FIELDS, "cost")
-    _require_independent(hook, HOOK_OBSERVER, "hook")
-    _require_independent(github, GITHUB_OBSERVER, "github")
-    _require_independent(offline, OFFLINE_OBSERVER, "offline")
+    _require_observer_claim(hook, HOOK_OBSERVER_CLAIM, "hook")
+    _require_observer_claim(github, GITHUB_OBSERVER_CLAIM, "github")
+    _require_observer_claim(offline, OFFLINE_OBSERVER_CLAIM, "offline")
 
     if hook["provider"] != HOSTED_PROVIDER or hook["transport"] != HOSTED_TRANSPORT:
         raise KimiClawEvidenceError("provider is not hosted Kimi Claw hook")
@@ -162,8 +165,8 @@ def validate_live_evidence(
     if hook["replay_run_id"] != run_id or hook["replay_request_sha256"] != request_hash:
         raise KimiClawEvidenceError("replay is not idempotently bound")
 
-    if github["observer"] != GITHUB_OBSERVER:
-        raise KimiClawEvidenceError("GitHub snapshot is not API evidence")
+    if github["observer"] != GITHUB_OBSERVER_CLAIM:
+        raise KimiClawEvidenceError("GitHub observer claim is invalid")
     if github["repository"] != expectation.repository:
         raise KimiClawEvidenceError("GitHub repository mismatch")
     if github["base_sha"] != expectation.base_sha:
@@ -198,7 +201,7 @@ def validate_live_evidence(
             not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.[0-9]{1,4})?", actual_sek)):
         raise KimiClawEvidenceError("invalid actual cost")
 
-    return VerifiedLiveEvidence(
+    return SchemaOnlyEvidence(
         task_id=expectation.task_id,
         run_id=run_id,
         request_sha256=request_hash,
