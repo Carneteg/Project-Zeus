@@ -1,4 +1,5 @@
 import copy
+import dataclasses
 import unittest
 
 import kimi_claw_evidence as evidence
@@ -23,7 +24,7 @@ def expectation():
 
 def bundle():
     return {
-        "contract": "zeus-kimi-claw-live-evidence/v1",
+        "contract": "zeus-kimi-claw-evidence-schema/v1",
         "hook": {
             "provider": "kimi-claw/openclaw-hook",
             "transport": "hosted-kimi-claw",
@@ -76,12 +77,17 @@ def bundle():
 
 class KimiClawEvidenceTests(unittest.TestCase):
     def validate(self, value=None):
-        return evidence.validate_live_evidence(value or bundle(), expectation())
+        return evidence.validate_evidence_schema(value or bundle(), expectation())
 
-    def test_accepts_exact_independently_observed_bundle(self):
+    def test_accepts_internally_bound_claims_as_schema_only(self):
         result = self.validate()
         self.assertEqual((result.run_id, result.commit_sha, result.cost_sek),
                          (RUN, HEAD, "0.1250"))
+        self.assertEqual(result.verification_level, "schema_only")
+        self.assertIs(result.live_verified, False)
+        self.assertIsInstance(result, evidence.SchemaOnlyEvidence)
+        self.assertFalse(hasattr(evidence, "VerifiedLiveEvidence"))
+        self.assertFalse(hasattr(evidence, "validate_live_evidence"))
 
     def test_rejects_unknown_and_missing_fields_at_every_level(self):
         for section in (None, "hook", "github", "offline", "cost"):
@@ -108,14 +114,23 @@ class KimiClawEvidenceTests(unittest.TestCase):
                     self.assertRaisesRegex(evidence.KimiClawEvidenceError, "not hosted"):
                 self.validate(value)
 
-    def test_rejects_self_reports_and_wrong_observers(self):
+    def test_rejects_observer_claims_outside_the_schema(self):
         for section in ("hook", "github", "offline"):
             for field, replacement in (("self_reported", True), ("observer", "agent-report")):
                 value = bundle()
                 value[section][field] = replacement
                 with self.subTest(section=section, field=field), \
-                        self.assertRaisesRegex(evidence.KimiClawEvidenceError, "independent"):
+                        self.assertRaisesRegex(evidence.KimiClawEvidenceError, "claim"):
                     self.validate(value)
+
+    def test_perfect_synthetic_bundle_can_never_claim_live_verification(self):
+        result = self.validate(bundle())
+        self.assertEqual(result.verification_level, "schema_only")
+        self.assertIs(result.live_verified, False)
+        with self.assertRaises((AttributeError, TypeError)):
+            result.live_verified = True
+        with self.assertRaises(TypeError):
+            dataclasses.replace(result, live_verified=True)
 
     def test_rejects_nonterminal_completion_and_wrong_token_gap(self):
         changes = (("completion_status", "accepted"),
