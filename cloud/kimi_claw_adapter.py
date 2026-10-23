@@ -2,14 +2,15 @@
 
 The adapter targets OpenClaw's documented ``POST /hooks/agent`` contract.
 It does not discover credentials, change OpenClaw configuration, or grant
-tools.  A caller must obtain the endpoint and dedicated hook token from the
-trusted secret plane and pass them directly to :func:`dispatch`.
+tools. A caller must obtain the endpoint, its separately pinned hostname,
+and dedicated hook token from the trusted secret plane.
 """
 
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 import hashlib
+import ipaddress
 import json
 import re
 import socket
@@ -23,6 +24,10 @@ MAX_RESPONSE_BYTES = 64_000
 RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{5,199}$")
 IDEMPOTENCY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{7,199}$")
 AGENT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+HOSTNAME_RE = re.compile(
+    r"^(?=.{1,253}\Z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+"
+    r"[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+)
 
 
 class KimiClawPilotError(RuntimeError):
@@ -69,20 +74,48 @@ class PilotReceipt:
     request_sha256: str
 
 
-def _endpoint(value: str) -> str:
-    """Return the exact HTTPS agent-hook URL, with no credential-bearing URL."""
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Keep the bearer token on the single pinned origin."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _open_no_redirect(request, *, timeout):
+    return urllib.request.build_opener(_NoRedirect()).open(request, timeout=timeout)
+
+
+def _hostname(value: str) -> str:
+    candidate = value.strip().rstrip(".").lower()
+    if not HOSTNAME_RE.fullmatch(candidate):
+        raise KimiClawPilotError("invalid pinned hook hostname")
+    try:
+        ipaddress.ip_address(candidate)
+    except ValueError:
+        return candidate
+    raise KimiClawPilotError("hook hostname must not be an IP literal")
+
+
+def _endpoint(value: str, pinned_hostname: str) -> str:
+    """Return the exact HTTPS hook URL bound to a separately pinned host."""
+    expected = _hostname(pinned_hostname)
     try:
         parsed = urllib.parse.urlsplit(value.strip())
+        port = parsed.port
     except ValueError as exc:
         raise KimiClawPilotError("invalid hook URL") from exc
-    if (parsed.scheme != "https" or not parsed.hostname or parsed.username or
+    actual = (parsed.hostname or "").rstrip(".").lower()
+    if (parsed.scheme != "https" or not actual or parsed.username or
             parsed.password or parsed.query or parsed.fragment):
         raise KimiClawPilotError("hook URL must be credential-free HTTPS")
-    if parsed.path.rstrip("/")[-12:] != "/hooks/agent":
-        raise KimiClawPilotError("hook URL must end with /hooks/agent")
-    if parsed.port not in (None, 443):
+    if actual != expected:
+        raise KimiClawPilotError("hook URL does not match pinned hostname")
+    if parsed.path.rstrip("/") != "/hooks/agent":
+        raise KimiClawPilotError("hook URL must use exact /hooks/agent path")
+    if port not in (None, 443):
         raise KimiClawPilotError("hook URL must use port 443")
-    return urllib.parse.urlunsplit(("https", parsed.netloc, parsed.path.rstrip("/"), "", ""))
+    netloc = actual if port is None else f"{actual}:{port}"
+    return urllib.parse.urlunsplit(("https", netloc, "/hooks/agent", "", ""))
 
 
 def _message(task: PilotTask) -> str:
@@ -132,20 +165,22 @@ def dispatch(
     task: PilotTask,
     *,
     hook_url: str,
+    pinned_hostname: str,
     hook_token: str,
     idempotency_key: str,
     agent_id: str = "zeus-pilot",
     timeout_seconds: int = 180,
-    opener=urllib.request.urlopen,
+    opener=None,
 ) -> PilotReceipt:
     """Submit one isolated turn and require a settled, successful receipt.
 
-    Admission-only HTTP 200 is deliberately rejected.  The OpenClaw response
-    does not expose model output; the separate GitHub verifier must prove the
-    requested artifact and commit before Zeus can mark the pilot delivered.
+    Admission-only HTTP 200 is deliberately rejected. The default transport
+    refuses redirects so its bearer token cannot leave the pinned origin.
+    The separate GitHub verifier must still prove the requested artifact and
+    commit before Zeus can mark the pilot delivered.
     """
     task.validate()
-    url = _endpoint(hook_url)
+    url = _endpoint(hook_url, pinned_hostname)
     if not hook_token or len(hook_token) < 24 or any(c.isspace() for c in hook_token):
         raise KimiClawPilotError("invalid dedicated hook token")
     if not IDEMPOTENCY_RE.fullmatch(idempotency_key):
@@ -178,8 +213,9 @@ def dispatch(
             "User-Agent": "Project-Zeus-Kimi-Claw-Pilot/1",
         },
     )
+    transport = opener or _open_no_redirect
     try:
-        with opener(request, timeout=timeout_seconds) as response:
+        with transport(request, timeout=timeout_seconds) as response:
             status = getattr(response, "status", response.getcode())
             raw = response.read(MAX_RESPONSE_BYTES + 1)
     except urllib.error.HTTPError as exc:
