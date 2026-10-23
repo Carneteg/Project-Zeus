@@ -70,9 +70,11 @@ begin
     from zeus_ideer i
     where i.workspace_id = v_ws
       and lower(i.titel) not like 'selftest%'
+      -- GitHubs migrationssvit skapar alla äldre fixturer som postgres i en
+      -- gemensam transaktion. Där provas grinden endast när 148:s eget prov
+      -- sätter den lokala markören; app-/serviceanrop använder annan session_user.
       and (session_user <> 'postgres'
-           or coalesce(current_setting('zeus.dubblett_selftest', true), '') = '1'
-           or txid_visible_in_snapshot((i.xmin::text)::bigint, txid_current_snapshot()))
+           or coalesce(current_setting('zeus.dubblett_selftest', true), '') = '1')
     union all
     select 'projekt', p.id, p.name, p.status,
            zeus_text_tokens(p.name),
@@ -82,8 +84,7 @@ begin
     where (p.workspace_id is null or p.workspace_id = v_ws)
       and lower(p.name) not like 'selftest%'
       and (session_user <> 'postgres'
-           or coalesce(current_setting('zeus.dubblett_selftest', true), '') = '1'
-           or txid_visible_in_snapshot((p.xmin::text)::bigint, txid_current_snapshot()))
+           or coalesce(current_setting('zeus.dubblett_selftest', true), '') = '1')
   ), raknade as (
     select k.*,
            (select count(*) from unnest(v_titel_tokens) x where x = any(k.titel_tokens)) as titel_gemensamma,
@@ -376,6 +377,8 @@ begin
   end;
   test := 'unik idé går till ordinarie råd; en ny formulering av samma idé stoppas';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  perform set_config('zeus.dubblett_selftest', '', true);
 
   test := 'rättigheter: ägare och exekverare kan förhandsgranska, publik och anon kan inte';
   ok := has_function_privilege('authenticated', 'zeus_ide_dubbletter(text,jsonb,uuid)', 'execute')
