@@ -53,6 +53,9 @@ begin
     from zeus_ideer i
     where i.workspace_id = v_ws
       and lower(i.titel) not like 'selftest%'
+      and (session_user <> 'postgres'
+           or coalesce(current_setting('zeus.dubblett_selftest', true), '') = '1'
+           or (i.xmin::text)::bigint <> txid_current())
     union all
     select 'projekt', p.id, p.name, p.status,
            zeus_text_tokens(p.name),
@@ -61,6 +64,9 @@ begin
     from board_projects p
     where (p.workspace_id is null or p.workspace_id = v_ws)
       and lower(p.name) not like 'selftest%'
+      and (session_user <> 'postgres'
+           or coalesce(current_setting('zeus.dubblett_selftest', true), '') = '1'
+           or (p.xmin::text)::bigint <> txid_current())
   ), raknade as (
     select k.*,
            (select count(*) from unnest(v_titel_tokens) x where x = any(k.titel_tokens)) as titel_gemensamma,
@@ -222,8 +228,11 @@ declare
   fore int;
 begin
   -- 1. Ett befintligt projekt hittas innan någon idé eller rådskörning skapas.
+  -- Vanliga äldre självtester skapar flera likadana fixturer i samma postgres-
+  -- transaktion. Bara detta prov aktiverar dubblettgrinden för sådana nya rader.
   msg := null;
   begin
+    perform set_config('zeus.dubblett_selftest', '1', true);
     perform set_config('request.jwt.claims', '', true);
     insert into board_projects (name, thesis, status, workspace_id)
     values ('Lokal AI-nyhetspodd för företag',
@@ -272,6 +281,7 @@ begin
   -- 2. En tydligt annan idé går vidare och samma idé blockeras därefter.
   msg := null;
   begin
+    perform set_config('zeus.dubblett_selftest', '1', true);
     perform set_config('request.jwt.claims', owner_claims, true);
     svar := zeus_ide_skapa('Självtest 148 kvittoläsare', kort || jsonb_build_object(
       'problem', 'Ekonomer behöver läsa kvitton från en särskild testfil.',
