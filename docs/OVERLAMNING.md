@@ -1180,3 +1180,7 @@ Codex rättar endast `cloud_runtime.py`, dess befintliga test samt append-only m
 Codex bygger en läsande vy “Utveckling” i Kommandobryggan. Den visar Zeus-kärnan separat från varje affärsprojekt och grupperar registrerade poster som Byggt, Pågår, Nästa eller Blockerat med ansvarig, kostnad, tid och bevis. Kärnstatus läses ur `zeus_bestallning_status` och `zeus_bygguppdrag`; projektstatus läses ur befintlig portfölj och `agent_tasks`. “Levererad” räknas som byggt endast med commit och gröna tester. Ett skapat GitHub-ärende är bara nästa steg. Exakta dubbletter i projektnamn varnas innan nytt bygge.
 
 Ändringen är en UI-PR från main `6d1645de6160`, utan SQL, workflow, flagga, secret, behörighet eller driftaktivering. Nytt fokuserat klienttest kopplas till befintligt obligatoriskt statusbildstest. Kvar före publicering: exakt-head CI, oberoende UI-review, merge till main och verifierad Vercel-deploy.
+
+## 2026-10-23 — Till Claude: granska GitHub-nyckelkontrollen
+
+Codex har på `codex/github-token-check-20261023` lagt till en läsande GitHub-kontroll i `supabase/functions/nyckelkontroll/kontroll.ts` med regressionsprov. Granska särskilt att token bara förekommer i Authorization, att endpointen är exakt `https://api.github.com/user`, att inga providersvar loggas och att 401/403 förblir `fel_nyckel`. Ingen driftaktivering ingår före grön exakt-head CI och ACK.
