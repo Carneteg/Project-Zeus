@@ -17,6 +17,12 @@ function latestNightRun(rows){
  return {red:all.filter(r=>Number(r.ok)<Number(r.totalt)),date:all.reduce((m,r)=>String(r.kord_at||'')>m?String(r.kord_at):m,'')};
 }
 function blockerDate(v){const d=new Date(v);return Number.isNaN(d.getTime())?'okänt datum':d.toLocaleString('sv-SE',{timeZone:'Europe/Stockholm',dateStyle:'short',timeStyle:'short'});}
+function blockerAktivtProjekt(projectId){
+ const projects=typeof PF==='object'&&PF&&PF.loaded?PF.projects:null;
+ if(!projectId||!Array.isArray(projects))return true;
+ const project=projects.find(p=>p.id===projectId);
+ return !project||['aktiv','pausad'].includes(String(project.status||'').toLowerCase());
+}
 function statusBlockers(){
  const current=[],history=[],unknown=[];
  const data=typeof thinData==='object'&&thinData?thinData:{};
@@ -27,8 +33,8 @@ function statusBlockers(){
   else{const n=felko.rows.filter(r=>rowScope('zeus_felko',r)).length;if(n)current.push({text:n+(n===1?' uppdrag':' uppdrag')+' i felkön väntar på Kör igen eller Avfärda.',href:'#card-drift'});}
   // 133: ett projekt där budgeten inte räcker eller kostnadstaket stoppade ett bygge.
   const forlopp=data.zeus_projekt_forlopp;
-  if(forlopp&&!forlopp.error)for(const r of forlopp.rows.filter(r=>r.kraver_atgard))current.push({text:'Projekt '+r.projekt+': '+r.kraver_atgard+' Höj budgeten eller minska scope.',href:'#card-project-v2'});
-  if(forlopp&&!forlopp.error&&typeof projektByggLage==='function')for(const r of forlopp.rows){const l=projektByggLage(r);if(l)current.push({text:'Projekt '+r.projekt+': bygget misslyckades och ingen körning pågår. '+l.orsak+(l.moln?' '+l.moln:''),href:'#card-project-v2'});}
+  if(forlopp&&!forlopp.error)for(const r of forlopp.rows.filter(r=>r.kraver_atgard&&blockerAktivtProjekt(r.project_id)))current.push({text:'Projekt '+r.projekt+': '+r.kraver_atgard+' Höj budgeten eller minska scope.',href:'#card-project-v2'});
+  if(forlopp&&!forlopp.error&&typeof projektByggLage==='function')for(const r of forlopp.rows.filter(r=>blockerAktivtProjekt(r.project_id))){const l=projektByggLage(r);if(l)current.push({text:'Projekt '+r.projekt+': bygget misslyckades och ingen körning pågår. '+l.orsak+(l.moln?' '+l.moln:''),href:'#card-project-v2'});}
   // 131: väntande uppdrag som ingen aktiv worker kan ta, med orsaken från databasen.
   const blocked=data.zeus_uppdrag_blockerade;
   if(!blocked||blocked.error)unknown.push('väntande uppdrag');
