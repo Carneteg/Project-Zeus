@@ -1,23 +1,26 @@
-# Kimi Claw: maskinläsbart livebevis
+# Kimi Claw: schema för bevisanspråk
 
-Status: verifieringskontrakt, inte livebevis.
+Status: schema- och bindningskontroll, aldrig livebevis.
 
-`cloud/kimi_claw_evidence.py` godkänner endast ett komplett, secret-fritt
-bevispaket som binder samma task, hook-run, request-hash, commit och draft-PR.
+cloud/kimi_claw_evidence.py kontrollerar endast ett komplett, secret-fritt
+anspråkspaket som binder samma task, hook-run, request-hash, commit och draft-PR.
 Det skiljer uttryckligen hostad Kimi Claw via OpenClaw-hook från Kimi modell-API
 och browserautomation.
 
-Paketet måste byggas av betrodda observatörer: hookdata från Zeus transportsida,
-PR-data från autentiserat GitHub API och offlineuppgift från en separat
-Zeus-molnobservatör. Agentens egen rapport räcker aldrig. Alla objekt har exakt
-schema; saknade och okända fält nekas.
+Observersträngar och self_reported=false är vanliga, oautentiserade claims.
+Även ett perfekt syntetiskt paket får därför bara resultatet
+verification_level=schema_only och live_verified=false. Agentens egen rapport
+räcker aldrig. Alla objekt har exakt schema; saknade och okända fält nekas.
 
-Grindarna kräver terminalt completion-kvitto, dedikerad `zeus-pilot`, 401/403
-med fel token, replay med samma run/request, GitHub-avstämning utan dispatch
-efter gateway-restart, exakt en tillåten fil, omgergad draft-PR, dator och
-webbläsare offline samt uppmätt faktisk SEK-kostnad. Inga tokens eller andra
-hemligheter ingår.
+Schemaanspråken omfattar terminalt completion-kvitto, dedikerad zeus-pilot,
+401/403 med fel token, replay med samma run/request, GitHub-avstämning utan
+dispatch efter gateway-restart, exakt en tillåten fil, omgergad draft-PR, dator
+och webbläsare offline samt uppmätt faktisk SEK-kostnad. Inga tokens eller
+andra hemligheter ingår.
 
-Validatorn gör inga nätanrop och autentiserar inte själv proveniensen. Ett
-godkänt syntetiskt unit-test bevisar därför endast kontraktet. Livegrinden är
-fortsatt stängd tills verkliga observatörer levererar paketet från rätt miljö.
+Schemafunktionen gör inga nätanrop och autentiserar inte proveniensen. Ett
+godkänt syntetiskt unit-test bevisar därför endast format och intern bindning.
+En separat betrodd adapter måste autentisera oföränderliga kvitton från verklig
+hostad Kimi Claw, GitHub API, hookobservatör, offlineintervall och
+providerkostnad. Först den adaptern får skapa ett separat driftskvitto; detta
+resultat får aldrig öppna livegrinden.
