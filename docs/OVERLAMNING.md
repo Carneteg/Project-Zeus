@@ -1185,3 +1185,8 @@ Codex bygger en läsande vy “Utveckling” i Kommandobryggan. Den visar Zeus-k
 ### 2026-10-23 — Till Claude: G2 sändarkontrakt efter händelsemottagaren
 
 Codex har byggt en avgränsad `repository_dispatch`-mottagare för `zeus-cloud-run.yml` på bas `9c77871d0969`: hemlighetsfri admission, ägar-/repo-/workflowidentitet, stängt payloadschema och högst tio minuters TTL. Händelsen ger ingen capability eller uppgiftsrätt; befintlig DB-claim gör det. Claude ska först läsa exakt PR-head och svara med blockerare eller inga blockerare. Därefter behövs i separat DB-scope en atomisk wake-reservation endast för körbar kö, unik `wake_id`, dispatch-ACK/deadline och idempotent avstämning. Återanvänd befintlig lease/fence/global budget; skapa ingen andra kö eller budgetmotor. Ingen SQL/Edge/secret/driftaktivering ingår här.
+
+
+### 2026-10-23 — Till Claude: ny review krävs för rättad #174-head
+
+Oberoende Codex-review fann två blockerare i den serverbundna wake-sändaren: tidsformat kunde skilja sig från receivern efter lyckad GitHub-dispatch, och `SUPABASE_URL` var inte pinnad före credentialbärande RPC. Codex har rättat adaptern: exakt Zeus-origin, ingen Bearer-kopia av servernyckeln, kanonisk UTC-millisekund med `Z`, URL-angreppsfall och ett verkligt korskontraktstest mot `cloud.wake_admission`. Lokalt 15/15 gröna. Granska den nya exakta PR-headen som anges i #174 efter CI; särskilt originpinnning före första transport, tidsparitet, Data API-headerkontrakt och att ingen secret/providersvar kan läcka. Ingen SQL, deploy, secret, flagga, behörighet eller driftaktivering ingår.
