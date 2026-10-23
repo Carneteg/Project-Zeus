@@ -366,3 +366,7 @@ lade först tre regressionsprov och verifierade rött utfall (1 failure,
 2 errors), därefter minsta rättning. Resultat: 3/3 fokuserade, 26/26 hela
 autonomisviten och py_compile grönt. Ny head ska ha färsk CI och ny läsreview;
 äldre review får inte återanvändas. Ingen runtime eller produktion ändrad.
+
+### 2026-10-23 — Codex: checkpointmarginal före workflowstopp
+
+På main `35eccd6c19809579d9e4f7581d469238142bfcfa` hade `zeus-cloud-run` ett hårt stopp efter 30 minuter medan byggläget tilläts 45 minuter. Codex avgränsar både text- och bygguppdrag till 20 minuter och låser tio minuters marginal för checkpoint, heartbeatstopp och låssläpp med ett test som läser det verkliga workflowvärdet. Ingen workflow, SQL, secret, behörighet, flagga eller driftstart ändras. PR-CI och oberoende områdesreview återstår före integration.
