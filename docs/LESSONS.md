@@ -395,3 +395,4 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
   blockeras med avvisningsorsak, inte skickas till avstämning. Tre fokuserade
   röda prov fångade samtliga skillnader; 26/26 efter rättning. Beständig
   intentjournal och atomisk DB-reservation krävs fortfarande före runtime.
+- Bind every in-process deadline to the hosting workflow's hard timeout with a tested cleanup margin. A longer runtime deadline is ineffective because GitHub can terminate the process before checkpoint, heartbeat shutdown and lock release. (2026-10-23)
