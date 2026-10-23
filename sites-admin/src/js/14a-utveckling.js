@@ -32,6 +32,9 @@ function utvKortId(value){
 function utvProjektNyckel(project){
   return String(project?.name||project?.title||project?.slug||'').toLocaleLowerCase('sv-SE').normalize('NFKD').replace(/[^a-z0-9]+/g,' ').trim();
 }
+function utvAktivtProjekt(project){
+  return ['aktiv','pausad'].includes(String(project?.status||'').toLowerCase());
+}
 function utvDubletter(projects){
   const grupper=new Map();
   for(const project of projects||[]){
@@ -132,7 +135,9 @@ function utvCorePosts(){
 function renderUtveckling(){
   const coreErrors=['zeus_bestallning_status','zeus_bygguppdrag'].filter(key=>thinData[key]?.error);
   const projectError=typeof pfFel!=='undefined'&&pfFel;
-  const posts=[...utvCorePosts(),...(PF.tasks||[]).map(row=>utvPost('task',row,'projekt'))];
+  const projects=(PF.projects||[]).filter(utvAktivtProjekt);
+  const aktivaProjektId=new Set(projects.map(project=>project.id));
+  const posts=[...utvCorePosts(),...(PF.tasks||[]).filter(row=>aktivaProjektId.has(row.board_project_id)).map(row=>utvPost('task',row,'projekt'))];
   const counts={byggt:0,pagar:0,nasta:0,blockerat:0};
   posts.forEach(post=>counts[post.lage]++);
   $('utvSummary').innerHTML=Object.keys(counts).map(key=>'<div class="utv-metric"><span>'+UTV_LAGEN[key]+'</span><b>'+counts[key]+'</b></div>').join('');
@@ -144,7 +149,6 @@ function renderUtveckling(){
   const core=utvCorePosts();
   let html='<section class="utv-section"><header><div><p class="eyebrow">Zeus kärna</p><h3>Byggkedjan för Zeus</h3></div><span class="muted">Separat från affärsprojekten</span></header><div class="utv-grid">'+(core.length?core.map(utvCard).join(''):'<p class="muted">'+(coreErrors.length?'Status okänd på grund av läsfel.':'Inga registrerade kärnuppdrag.')+'</p>')+'</div></section>';
 
-  const projects=PF.projects||[];
   const duplicates=utvDubletter(projects);
   if(duplicates.length)html+='<section class="utv-section"><div class="utv-duplicate"><b>Möjliga dubbletter:</b> '+duplicates.map(group=>group.map(utvProjektNamn).join(' / ')).map(esc).join(', ')+'. Kontrollera innan ett nytt projekt byggs.</div></section>';
   html+=projects.length?projects.map(utvProjectSection).join(''):'<section class="utv-section"><h3>Projekt</h3><p class="muted">'+(projectError?'Projektstatus är okänd på grund av läsfel.':'Inga projekt är registrerade.')+'</p></section>';
