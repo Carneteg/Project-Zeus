@@ -324,7 +324,7 @@ begin
   msg := null;
   begin
     perform set_config('zeus.dubblett_selftest', '1', true);
-    perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+    perform set_config('request.jwt.claims', owner_claims, true);
 
     insert into agent_schedules (name, goal, run_at, enabled, workspace_id)
     values ('selftest-148-bevakning', '[TEXTLÄGE] [IDÉBEVAKNING] selftest 148', '06:00', false, ws)
@@ -340,6 +340,7 @@ begin
     values ('[TEXTLÄGE] [IDÉBEVAKNING] [GITHUB] selftest 148', ws, github_sched, 'running')
     returning id into github_task;
 
+    perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
     fore := (select count(*) from zeus_ideer);
     begin
       perform zeus_ide_skapa('Självtest 148 bevakning utan klass', kort, bev_task);
