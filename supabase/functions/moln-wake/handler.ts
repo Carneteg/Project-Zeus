@@ -1,6 +1,8 @@
 const REPOSITORY = "Carneteg/Project-Zeus";
 const EVENT_TYPE = "zeus-work-available";
 const GITHUB_API = `https://api.github.com/repos/${REPOSITORY}/dispatches`;
+const SUPABASE_ORIGIN = "https://zxxxmxrhvhxpvgqebqhb.supabase.co";
+const UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 type Config = { url: string; serviceKey: string; githubToken: string };
 type Send = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -45,8 +47,11 @@ function reservation(value: unknown, now: Date): Reservation | null {
   if (Object.keys(r).sort().join(",") !== "expires_at,not_before,queue,schema,wake_id") return null;
   if (r.schema !== 1 || r.queue !== "agent_tasks" || typeof r.wake_id !== "string" || !UUID4.test(r.wake_id)) return null;
   if (typeof r.not_before !== "string" || typeof r.expires_at !== "string") return null;
+  if (!UTC_TIMESTAMP.test(r.not_before) || !UTC_TIMESTAMP.test(r.expires_at)) return null;
   const start = Date.parse(r.not_before), end = Date.parse(r.expires_at), current = now.getTime();
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || start > current + 60_000 || end <= current || end - start > 600_000) return null;
+  if (!Number.isFinite(start) || !Number.isFinite(end) ||
+      new Date(start).toISOString() !== r.not_before || new Date(end).toISOString() !== r.expires_at ||
+      end <= start || start > current + 60_000 || end <= current || end - start > 600_000) return null;
   return r as unknown as Reservation;
 }
 
@@ -56,7 +61,6 @@ export function createHandler(config: Config, send: Send = fetch, clock: () => D
       method: "POST",
       headers: {
         apikey: config.serviceKey,
-        Authorization: `Bearer ${config.serviceKey}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify(body),
@@ -77,7 +81,7 @@ export function createHandler(config: Config, send: Send = fetch, clock: () => D
     if (!(await callerAdmitted(req, config.serviceKey))) {
       return json(401, { status: "fel", fel: "obehorig" });
     }
-    if (!config.url.startsWith("https://") || !config.serviceKey || !config.githubToken) {
+    if (config.url !== SUPABASE_ORIGIN || !config.serviceKey || !config.githubToken) {
       return json(503, { status: "blockerad", fel: "konfiguration_saknas" });
     }
     let body: unknown;
@@ -133,4 +137,4 @@ export function createHandler(config: Config, send: Send = fetch, clock: () => D
   };
 }
 
-export const wakeContract = { repository: REPOSITORY, eventType: EVENT_TYPE } as const;
+export const wakeContract = { repository: REPOSITORY, eventType: EVENT_TYPE, supabaseOrigin: SUPABASE_ORIGIN } as const;
