@@ -92,16 +92,15 @@ utvView.id='view-utveckling';
 utvView.className='app-view';
 utvView.dataset.view='utveckling';
 utvView.hidden=true;
-utvView.innerHTML='<div class="utv-head"><div><p class="eyebrow">Byggstatus</p><h2>Zeus utveckling</h2><p class="muted">Kärnan och affärsprojekten hålls isär. Status kommer från registrerade uppdrag och leveranskvitton.</p></div><button id="utvRefresh" type="button" class="secondary">Uppdatera</button></div><div id="utvMessage" class="muted" aria-live="polite"></div><div id="utvSummary" class="utv-summary"></div><div id="utvBody"></div>';
+utvView.innerHTML='<div id="utvMessage" class="muted" aria-live="polite"></div><div id="utvSummary" class="utv-summary"></div><div id="utvBody"></div>';
 $('app').append(utvView);
 
 const utvStyle=document.createElement('style');
 utvStyle.textContent=`
-.utv-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:14px}
-.utv-head h2{margin:.15rem 0}.utv-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 18px}
+.utv-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 18px}
 .utv-metric{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface)}
 .utv-metric b{display:block;font-size:24px;margin-top:4px}.utv-section{margin:0 0 18px}
-.utv-section>header{display:flex;justify-content:space-between;gap:12px;align-items:flex-end;margin-bottom:8px}
+.utv-sektionshuvud{display:flex;justify-content:space-between;gap:12px;align-items:flex-end;margin-bottom:8px}
 .utv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
 .utv-card{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface)}
 .utv-card h4{margin:7px 0}.utv-card p{margin:5px 0}.utv-pill{display:inline-block;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:700}
@@ -110,7 +109,7 @@ utvStyle.textContent=`
 .utv-pill-nasta{background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber)}
 .utv-pill-blockerat{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}
 .utv-proof{font-size:12px;color:var(--muted)}.utv-duplicate{border-left:3px solid var(--amber);padding:8px 10px;margin:8px 0}
-@media(max-width:700px){.utv-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.utv-head{display:block}.utv-head button{margin-top:10px}}
+@media(max-width:700px){.utv-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.utv-sektionshuvud{align-items:flex-start;flex-direction:column}}
 `;
 document.head.append(utvStyle);
 
@@ -125,7 +124,7 @@ function utvProjectSection(project){
   if(!harFramdrift&&project.next_action)tasks.push({kind:'next',row:{id:'next-'+project.id},scope:'projekt',lage:'nasta',titel:project.next_action,ansvarig:'Zeus plan',kostnad:null,datum:project.updated_at||project.created_at});
   const cards=tasks.length?tasks.map(utvCard).join(''):'<p class="muted">Inga registrerade bygguppdrag för projektet.</p>';
   const href=project.id?'#projekt/'+encodeURIComponent(project.id):'#projects';
-  return '<section class="utv-section"><header><div><p class="eyebrow">Projekt</p><h3>'+esc(utvProjektNamn(project))+'</h3></div><a href="'+href+'">Öppna projektet</a></header><div class="utv-grid">'+cards+'</div></section>';
+  return '<section class="utv-section"><div class="utv-sektionshuvud"><div><p class="eyebrow">Projekt</p><h3>'+esc(utvProjektNamn(project))+'</h3></div><a href="'+href+'">Öppna projektet</a></div><div class="utv-grid">'+cards+'</div></section>';
 }
 function utvCorePosts(){
   const best=(thinData.zeus_bestallning_status?.rows||[]).map(row=>utvPost('bestallning',row,'zeus'));
@@ -147,7 +146,7 @@ function renderUtveckling(){
   $('utvMessage').textContent=unknown.length?'⚠ '+unknown.join('. ')+'.':'Senast sammanställd '+new Date().toLocaleString('sv-SE')+'.';
 
   const core=utvCorePosts();
-  let html='<section class="utv-section"><header><div><p class="eyebrow">Zeus kärna</p><h3>Byggkedjan för Zeus</h3></div><span class="muted">Separat från affärsprojekten</span></header><div class="utv-grid">'+(core.length?core.map(utvCard).join(''):'<p class="muted">'+(coreErrors.length?'Status okänd på grund av läsfel.':'Inga registrerade kärnuppdrag.')+'</p>')+'</div></section>';
+  let html='<section class="utv-section"><div class="utv-sektionshuvud"><div><p class="eyebrow">Zeus kärna</p><h3>Byggkedjan för Zeus</h3></div><span class="muted">Separat från affärsprojekten</span></div><div class="utv-grid">'+(core.length?core.map(utvCard).join(''):'<p class="muted">'+(coreErrors.length?'Status okänd på grund av läsfel.':'Inga registrerade kärnuppdrag.')+'</p>')+'</div></section>';
 
   const duplicates=utvDubletter(projects);
   if(duplicates.length)html+='<section class="utv-section"><div class="utv-duplicate"><b>Möjliga dubbletter:</b> '+duplicates.map(group=>group.map(utvProjektNamn).join(' / ')).map(esc).join(', ')+'. Kontrollera innan ett nytt projekt byggs.</div></section>';
@@ -163,10 +162,5 @@ if(typeof resetThin==='function'){
   const utvResetThin=resetThin;
   resetThin=function(){const result=utvResetThin.apply(this,arguments);renderUtveckling();return result;};
 }
-$('utvRefresh').onclick=async()=>{
-  const button=$('utvRefresh');button.disabled=true;$('utvMessage').textContent='Uppdaterar…';
-  try{await Promise.all([loadPortfolio(),loadThin(true)]);renderUtveckling();}
-  finally{button.disabled=false;}
-};
 renderUtveckling();
 showView(location.hash);
