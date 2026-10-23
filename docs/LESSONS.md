@@ -405,3 +405,5 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 - GitHub-nycklar får inte markeras fungerande bara för att de är sparade. Kontrollera dem serverbundet med läsande `GET /user`, fast GitHub API-version och token endast i Authorization; exponera aldrig token eller providersvar. (2026-10-23)
 
 - 2026-10-23, Codex: En Supabase-koppling ska verifiera en personlig åtkomsttoken mot Management API, inte en publik projekt- eller service_role-nyckel. Använd endast läsande `GET /v1/projects`, skicka token bara i Authorization och spara aldrig projektsvaret.
+
+- 2026-10-23, Codex: En bearer-autentiserad webhookadapter måste binda URL:en till ett separat pinnat värdnamn, kräva exakt sökväg och vägra redirects. HTTPS plus ett path-suffix räcker inte: en 30x kan annars föra Authorization till en ny origin och en fri URL kan bli SSRF. Prova även ogiltig port och IP-/localhostmål. OpenClaws hook-replay töms vid gateway-omstart, så Idempotency-Key skyddar tappat svar i samma process men ersätter inte beständig avstämning av GitHub-commit/draft-PR efter restart.
