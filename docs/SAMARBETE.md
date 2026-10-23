@@ -378,7 +378,10 @@ En ny läsande Kommandobryggevy samlar faktisk byggstatus för Zeus-kärnan och 
 
 Scope: ny JS-modul, genererad `sites-admin/index.html`, fokuserat klienttest och append-only dokumentation. Ingen SQL, workflow, runtime, secret, flagga eller rättighet ändras. Nästa grind är färsk CI och oberoende UI-review på exakt PR-head före merge/publicering.
 
-
 ### 2026-10-23 — Codex: första G2-bygget, händelsestyrd mottagare
 
 Den manuella molnworkflown kompletteras med `repository_dispatch: zeus-work-available`. Ett separat admissionjobb utan miljö eller secrets nekar fel identitet, avsändare, repo/ref/workflow, gammal signal och utökad payload. Endast godkänd signal når befintlig `zeus-cloud-executor`; databasen behåller claim/lease/fence/budgetauktoritet. 9/9 lokala prov och py_compile gröna; en mutation som tar bort avsändarkontrollerna gav tre avsedda fel. Detta är mottagaren, inte komplett obemannad drift: atomisk DB-sändare/dedup/ACK och verkligt avbrottsprov återstår.
+
+### 2026-10-23 — Codex: PR #172 återbaserad genom spårbar merge
+
+Utgång: mottagar-head `af934f5af1592b2c0a62a407752fb5fa549a732f`, main `5e67472436ed5e8d634262ce235467f1585038d8`. De sex exekverbara mottagarblobbarna är oförändrade; main-ändringarna och båda grenarnas journalposter ingår. Kostnad: 0 kr. Nästa grind är grön CI och separat review på synkcommitens exakta SHA, därefter färsk Claude-ACK; ingen merge eller driftaktivering före dessa bevis.
