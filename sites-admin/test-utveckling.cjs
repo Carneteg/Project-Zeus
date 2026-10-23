@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const source=fs.readFileSync(__dirname+'/src/js/14a-utveckling.js','utf8');
 const helper=source.slice(0,source.indexOf('// ---------- Dashboard DOM ----------'));
-const ctx={URL};vm.createContext(ctx);vm.runInContext(helper+';this.utvLage=utvLage;this.utvDubletter=utvDubletter;',ctx);
+const ctx={URL};vm.createContext(ctx);vm.runInContext(helper+';this.utvLage=utvLage;this.utvDubletter=utvDubletter;this.utvAktivtProjekt=utvAktivtProjekt;',ctx);
 
 assert.equal(ctx.utvLage('bestallning',{status:'levererad',commit_sha:'a'.repeat(40),tester_ok:true}),'byggt');
 assert.equal(ctx.utvLage('bestallning',{status:'levererad',commit_sha:'a'.repeat(40),tester_ok:null}),'blockerat','levererad utan gröna tester är inte byggt');
@@ -16,6 +16,8 @@ assert.equal(ctx.utvLage('task',{status:'running'}),'pagar');
 assert.equal(ctx.utvLage('task',{status:'failed'}),'blockerat');
 assert.equal(ctx.utvLage('task',{status:'queued'}),'nasta');
 assert.equal(ctx.utvDubletter([{name:'Samma projekt'},{name:'samma-projekt'},{name:'Annat'}]).length,1,'lika projektnamn påpekas före nybygge');
+assert(ctx.utvAktivtProjekt({status:'aktiv'}));assert(ctx.utvAktivtProjekt({status:'pausad'}));
+assert(!ctx.utvAktivtProjekt({status:'dödad'}));assert(!ctx.utvAktivtProjekt({status:'avvecklat'}),'avvecklade projekt visas inte som pågående utveckling');
 
 assert(source.includes("thinData.zeus_bestallning_status"),'Zeus leveranskvitton används');
 assert(source.includes("thinData.zeus_bygguppdrag"),'Zeus byggkö används');
