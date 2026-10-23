@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { createHandler, wakeContract } from "./handler.ts";
 
@@ -21,7 +22,7 @@ const request = (role = "service_role", body = { schema: 1 }, headers = {}) => n
   },
   body: JSON.stringify(body),
 });
-const config = { url: "https://project.supabase.co", serviceKey: "db-secret", githubToken: "github-secret" };
+const config = { url: "https://zxxxmxrhvhxpvgqebqhb.supabase.co", serviceKey: "db-secret", githubToken: "github-secret" };
 const clock = () => new Date("2026-10-23T10:01:00.000Z");
 
 function harness(reservation = wake, github = new Response(null, { status: 204 }), ack = true) {
@@ -45,7 +46,7 @@ function harness(reservation = wake, github = new Response(null, { status: 204 }
 }
 
 test("contract targets one fixed repository and event", () => {
-  assert.deepEqual(wakeContract, { repository: "Carneteg/Project-Zeus", eventType: "zeus-work-available" });
+  assert.deepEqual(wakeContract, { repository: "Carneteg/Project-Zeus", eventType: "zeus-work-available", supabaseOrigin: "https://zxxxmxrhvhxpvgqebqhb.supabase.co" });
 });
 
 test("rejects callers before database and GitHub", async () => {
@@ -72,6 +73,38 @@ test("accepts only the exact server key on apikey", async () => {
   assert.equal(forgedJwt.status, 401);
   assert.equal(forged.calls.length, 0);
 });
+
+test("pins the database origin before any credential-bearing request", async () => {
+  for (const url of [
+    "https://other.supabase.co",
+    "https://attacker.invalid",
+    "https://zxxxmxrhvhxpvgqebqhb.supabase.co.attacker.invalid",
+    "https://zxxxmxrhvhxpvgqebqhb.supabase.co/",
+    "http://zxxxmxrhvhxpvgqebqhb.supabase.co",
+  ]) {
+    const calls = [];
+    const handler = createHandler({ ...config, url }, async (...args) => {
+      calls.push(args);
+      throw new Error("must not send");
+    }, clock);
+    const response = await handler(request());
+    assert.equal(response.status, 503, url);
+    assert.equal(calls.length, 0, url);
+  }
+});
+
+test("database RPC sends the server key only as apikey", async () => {
+  const { calls, handler } = harness();
+  assert.equal((await handler(request())).status, 202);
+  const databaseCalls = calls.filter((x) => x.url.startsWith(config.url));
+  assert.ok(databaseCalls.length >= 2);
+  for (const call of databaseCalls) {
+    assert.equal(call.init.headers.apikey, "db-secret");
+    assert.equal(Object.hasOwn(call.init.headers, "Authorization"), false);
+    assert.ok(!JSON.stringify(call.init).includes("Bearer db-secret"));
+  }
+});
+
 
 test("an empty reservation exits without dispatch", async () => {
   const { calls, handler } = harness(null);
@@ -136,12 +169,36 @@ test("a false acknowledgement is uncertain even with HTTP 200", async () => {
   assert.equal(calls.filter((x) => x.url.endsWith("zeus_moln_wake_oklar")).length, 1);
 });
 
+test("sender and receiver share the canonical UTC timestamp contract", async () => {
+  const receiver = (value) => spawnSync("python3", [
+    "-c",
+    "import sys; from cloud.wake_admission import _timestamp; _timestamp(sys.argv[1])",
+    value,
+  ], { encoding: "utf8" });
+
+  for (const value of ["2026-10-23T10:00:00.000Z", "2026-12-31T23:59:59.999Z"]) {
+    assert.equal(receiver(value).status, 0, receiver(value).stderr);
+  }
+
+  for (const value of [
+    "2026-10-23T10:00:00+00:00",
+    "2026-10-23T10:00:00Z",
+    "2026-02-31T10:00:00.000Z",
+  ]) {
+    const candidate = { ...wake, not_before: value };
+    const { calls, handler } = harness(candidate);
+    assert.equal((await handler(request())).status, 503, value);
+    assert.equal(calls.filter((x) => x.url.includes("api.github.com")).length, 0, value);
+  }
+});
+
 test("malformed or overly long reservations never reach GitHub", async () => {
   for (const bad of [
     { ...wake, extra: true },
     { ...wake, wake_id: "not-a-uuid" },
     { ...wake, expires_at: "2026-10-23T10:20:00.000Z" },
     { ...wake, not_before: "2026-10-23T10:05:00.000Z", expires_at: "2026-10-23T10:04:00.000Z" },
+    { ...wake, not_before: "2026-10-23T10:00:00+00:00" },
   ]) {
     const { calls, handler } = harness(bad);
     assert.equal((await handler(request())).status, 503);
