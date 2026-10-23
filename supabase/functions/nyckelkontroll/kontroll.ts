@@ -38,6 +38,18 @@ export function kontrollFor(kind: string, key: string, basUrl?: string | null): 
     case "vercel":
       // Projektbygget (081): den inloggade användaren, kostar inget.
       return { url: "https://api.vercel.com/v2/user", headers: bearer };
+    case "github":
+      // GitHub: den autentiserade användaren. GET /user är läsande och kostnadsfritt.
+      // GitHub kräver sitt versionshuvud; nyckeln finns bara i Authorization.
+      return {
+        url: "https://api.github.com/user",
+        headers: {
+          Authorization: `Bearer ${key}`,
+          Accept: "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28",
+          "User-Agent": "Project-Zeus-nyckelkontroll",
+        },
+      };
     case "stripe":
       // Försäljningen (083): produktlistan, som den begränsade nyckeln får läsa.
       return { url: "https://api.stripe.com/v1/products?limit=1", headers: bearer };
