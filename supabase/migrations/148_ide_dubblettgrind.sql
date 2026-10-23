@@ -20,6 +20,23 @@ language sql immutable parallel safe set search_path = public as $$
   ) q
 $$;
 
+create or replace function zeus_kandidat_klass(p_kort jsonb)
+returns text
+language plpgsql immutable set search_path = public as $
+declare
+  v text := lower(btrim(coalesce(p_kort ->> 'anvandning', '')));
+begin
+  if v in ('affarside', 'affärsidé') then return 'affarside'; end if;
+  if v in ('zeus_formaga', 'zeus-förmåga', 'intern_formaga') then return 'zeus_formaga'; end if;
+  if v <> '' then return 'oklar'; end if;
+  if coalesce((p_kort ->> 'intern_formaga')::boolean, false) then return 'zeus_formaga'; end if;
+  -- Bakåtkompatibilitet för redan existerande ägar-/bevakningskort. Nya
+  -- externa inflöden instrueras nedan att alltid ange användning uttryckligt.
+  return 'affarside';
+exception when invalid_text_representation then
+  return 'oklar';
+end $;
+
 create or replace function zeus_ide_dubbletter(
   p_titel text,
   p_kort jsonb,
@@ -55,7 +72,7 @@ begin
       and lower(i.titel) not like 'selftest%'
       and (session_user <> 'postgres'
            or coalesce(current_setting('zeus.dubblett_selftest', true), '') = '1'
-           or (i.xmin::text)::bigint <> txid_current())
+           or txid_visible_in_snapshot((i.xmin::text)::bigint, txid_current_snapshot()))
     union all
     select 'projekt', p.id, p.name, p.status,
            zeus_text_tokens(p.name),
@@ -66,7 +83,7 @@ begin
       and lower(p.name) not like 'selftest%'
       and (session_user <> 'postgres'
            or coalesce(current_setting('zeus.dubblett_selftest', true), '') = '1'
-           or (p.xmin::text)::bigint <> txid_current())
+           or txid_visible_in_snapshot((p.xmin::text)::bigint, txid_current_snapshot()))
   ), raknade as (
     select k.*,
            (select count(*) from unnest(v_titel_tokens) x where x = any(k.titel_tokens)) as titel_gemensamma,
@@ -114,6 +131,7 @@ declare
   v_rad uuid;
   v_underlag uuid;
   v_dubbletter jsonb;
+  v_klass text;
   per_vecka int := (zeus_installning('ide.per_vecka') #>> '{}')::int;
   per_dag int := (zeus_installning('ide.github_per_dag') #>> '{}')::int;
   idag date := (now() at time zone 'Europe/Stockholm')::date;
@@ -168,6 +186,19 @@ begin
     raise exception 'zeus_spärr: %', fel;
   end if;
 
+  v_klass := zeus_kandidat_klass(p_kort);
+  if v_klass = 'zeus_formaga' then
+    raise exception using
+      message = 'zeus_spärr: intern Zeus-förmåga; ingen affär eller nytt kundprojekt startades',
+      detail = jsonb_build_object('klass', v_klass, 'titel', v_titel,
+        'mal', 'återbruk eller förbättring av Zeus')::text,
+      hint = 'Skicka kandidaten till befintlig evidens-/lärandekedja 103/105/146 för licens-, säkerhets-, sandbox- och regressionsprov.';
+  elsif v_klass = 'oklar' then
+    raise exception using
+      message = 'zeus_spärr: oklar användning; inget bygge startades',
+      hint = 'Ange kort.anvandning som affarside eller zeus_formaga efter att syfte, mottagare och leverans har skilts åt.';
+  end if;
+
   -- Samma arbetsyta får bara göra kontroll+insert i en transaktion åt gången.
   perform pg_advisory_xact_lock(hashtextextended(v_ws::text || ':zeus_ide_dubblett', 0));
   v_dubbletter := zeus_ide_dubbletter(v_titel, p_kort, v_ws);
@@ -192,7 +223,13 @@ begin
   return jsonb_build_object('ide_id', v_id, 'rad_id', v_rad, 'status', 'analys');
 end $$;
 
+update agent_schedules
+set goal = goal || ' Klassificera varje fynd före idea_submit. Sätt kort.anvandning=affarside bara när det finns en extern målgrupp, ett betalningsproblem och en egen laglig leverans. Om fyndet i stället kan förbättra Zeus (kod, prompt, minne, tokenbesparing, verktyg eller metod), sätt zeus_formaga och skicka det till lärande-/komponentgranskning; skapa ingen affärsidé eller kundbyggnad. Vid oklarhet: rapportera och bygg inte.'
+where name in ('GitHub-bevakning (daglig)', 'Idébevakning (måndag)')
+  and goal not like '%kort.anvandning=affarside%';
+
 revoke all on function zeus_text_tokens(text) from public, anon, authenticated, service_role;
+revoke all on function zeus_kandidat_klass(jsonb) from public, anon, authenticated, service_role;
 revoke all on function zeus_ide_dubbletter(text, jsonb, uuid) from public, anon;
 grant execute on function zeus_ide_dubbletter(text, jsonb, uuid) to authenticated, service_role;
 revoke execute on function zeus_ide_skapa(text, jsonb, uuid) from public, anon;
@@ -227,6 +264,39 @@ declare
   hint text;
   fore int;
 begin
+  -- 0. Intern förbättring och oklar kandidat får aldrig bli affärsbygge.
+  msg := null;
+  begin
+    perform set_config('zeus.dubblett_selftest', '1', true);
+    perform set_config('request.jwt.claims', owner_claims, true);
+    fore := (select count(*) from zeus_ideer);
+    begin
+      perform zeus_ide_skapa('Tokenbesparing för Zeus', kort || '{"anvandning":"zeus_formaga"}'::jsonb, null);
+      msg := 'en intern Zeus-förmåga blev affärsidé';
+    exception when others then
+      get stacked diagnostics detail = pg_exception_detail, hint = pg_exception_hint;
+      if sqlerrm not like '%intern Zeus-förmåga%'
+         or coalesce(detail, '') not like '%zeus_formaga%'
+         or coalesce(hint, '') not like '%103/105/146%' then
+        msg := 'intern klass gav inte tydlig orsak och rätt väg';
+      end if;
+    end;
+    begin
+      perform zeus_ide_skapa('Oklar kandidat', kort || '{"anvandning":"vet_inte"}'::jsonb, null);
+      if msg is null then msg := 'en oklar kandidat startade bygge'; end if;
+    exception when others then
+      if msg is null and sqlerrm not like '%oklar användning%' then msg := sqlerrm; end if;
+    end;
+    if msg is null and (select count(*) from zeus_ideer) <> fore then
+      msg := 'klassgrinden skrev en idé';
+    end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  test := 'klassgrind: intern Zeus-förmåga går till lärande, oklar parkeras, ingen blir affärsbygge';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
   -- 1. Ett befintligt projekt hittas innan någon idé eller rådskörning skapas.
   -- Vanliga äldre självtester skapar flera likadana fixturer i samma postgres-
   -- transaktion. Bara detta prov aktiverar dubblettgrinden för sådana nya rader.
