@@ -5115,8 +5115,11 @@ function d2ProjektDiagnos(p,r){
 }
 function d2Larm(p,r){
  const d=d2ProjektDiagnos(p,r);if(!d)return '';
+ const n=Math.max(0,Number(r?.bygg_misslyckade)||0);
+ const sammanfattning=n===1?'Det senaste bygget misslyckades':n===2?'De två senaste byggena misslyckades':n>2?'De '+n+' senaste byggena misslyckades':'';
  const tekniskt=d.raw?'<details><summary>Tekniska detaljer</summary><p>'+esc(d.raw)+(d.task?' · uppdrag '+esc(d.task.id):'')+(d.tid?' · '+esc(d2Tid(d.tid)):'')+'</p></details>':'';
  return '<div class="d2p-larm" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6"/><path d="M12 16.5h.01"/></svg><div><strong>'+esc(d.rubrik)+'</strong>'
+  +(sammanfattning?'<p class="d2p-larm-sammanfattning">'+esc(sammanfattning)+'</p>':'')
   +'<dl><dt>Orsak</dt><dd>'+esc(d.orsak)+'</dd><dt>Stoppat steg</dt><dd>'+esc(d.steg)+'</dd><dt>Rekommenderad åtgärd</dt><dd>'+esc(d.atgard)+'</dd><dt>Vem behöver agera</dt><dd>'+esc(d.ansvar)+'</dd></dl>'+tekniskt+'</div>'
   +'<a href="#card-drift">Öppna felkön</a></div>';
 }
