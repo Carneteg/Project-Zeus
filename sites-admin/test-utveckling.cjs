@@ -28,8 +28,8 @@ const layout=fs.readFileSync(__dirname+'/src/layout.html','utf8');
 const navigation=fs.readFileSync(__dirname+'/src/js/14-navigation.js','utf8');
 const version=JSON.parse(fs.readFileSync(__dirname+'/version.json','utf8'));
 assert(layout.includes('data-view-link="utveckling"'),'Utveckling kan nås från sidomenyn');
-assert.equal(version.version,'2026-10-23-utveckling-1');
-assert(navigation.includes('const SITE_BUILD = "2026-10-23-utveckling-1"'),'versionssignalen matchar version.json');
+// Versionen räknas upp vid varje publicering; provet låser att de två signalerna följs åt.
+assert(navigation.includes('const SITE_BUILD = "'+version.version+'"'),'versionssignalen matchar version.json');
 assert(!source.includes('class="utv-head"'),'vyn har inte ett duplicerat sidhuvud');
 assert(source.includes('class="utv-sektionshuvud"')&&!source.includes('<section class="utv-section"><header>'),'sektionshuvuden använder inte den globala header-stilen');
 const built=fs.readFileSync(__dirname+'/index.html','utf8');

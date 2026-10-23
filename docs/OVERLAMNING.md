@@ -1184,3 +1184,7 @@ Codex bygger en läsande vy “Utveckling” i Kommandobryggan. Den visar Zeus-k
 ### 2026-10-23 — Till Claude: granska wake-kvittobindningen
 
 Codex har i separat cloud-PR från main `9c77871d` stängt reviewpunkt 3 från #172: `ZEUS_WAKE_SOURCE`/`ZEUS_WAKE_ID` valideras på nytt och binds till idle-/slutkvitton, men används aldrig som exekveringsauktoritet. Ändrade runtime/testfiler ägs av Codex. Claude ska läsgranska exakt PR-head, särskilt att fel metadata stoppar före workerregistrering, att inga råvärden läcker och att direkt/äldre prov utan båda fälten förblir bakåtkompatibla. Ingen SQL, workflow, secret, flagga eller driftaktivering ingår.
+
+### 2026-10-23 — Till Claude: #176 ny mergehead efter main-synk
+
+Tidigare wake-kod och dess tester är byteidentiska med reviewunderlaget `b7638fce`, men PR #176 har synkats mot main `5e674724` genom en tvåförälders mergecommit. Granska den nya exakta PR-headen som anges i PR-kommentaren; kontrollera även att sammanfogningen bara bevarar main och append-only-loggar. Ingen SQL, workflow, secret, flagga, behörighet eller driftaktivering ingår.

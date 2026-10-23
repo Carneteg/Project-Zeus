@@ -4159,8 +4159,11 @@ function updateCommandProject(){
 }
 // ---------- Focused navigation ----------
 // Arkivet läser befintlig historik. Ingen arkivering skriver eller raderar databasposter.
-let archiveGeneration=0,archiveLoading=false;
-function resetArchive(){++archiveGeneration;archiveLoading=false;for(const id of ['archiveIdeas','archiveOrders','archiveTasks'])$(id).textContent='';for(const id of ['archiveIdeaCount','archiveOrderCount','archiveTaskCount'])$(id).textContent='';$('archiveMessage').textContent='Logga in för att hämta arkivet.';}
+let archiveGeneration=0,archiveLoading=false,archiveRitat={};
+// Översikten läses om var femte sekund. Listorna ritas bara om när innehållet ändrats,
+// så att en öppen post inte fälls ihop medan ägaren läser den.
+function archiveRita(id,html){if(archiveRitat[id]===html)return;archiveRitat[id]=html;$(id).innerHTML=html;}
+function resetArchive(){++archiveGeneration;archiveLoading=false;archiveRitat={};for(const id of ['archiveIdeas','archiveOrders','archiveTasks'])$(id).textContent='';for(const id of ['archiveIdeaCount','archiveOrderCount','archiveTaskCount'])$(id).textContent='';$('archiveMessage').textContent='Logga in för att hämta arkivet.';}
 async function archiveRows(table,statuses,order){
  const rows=[];
  for(let start=0;;start+=200){
@@ -4182,9 +4185,9 @@ async function loadArchive(){
   ]);
   if(generation!==archiveGeneration)return;
   $('archiveIdeaCount').textContent='('+ideas.length+')';$('archiveOrderCount').textContent='('+orders.length+')';$('archiveTaskCount').textContent='('+tasks.length+')';
-  $('archiveIdeas').innerHTML=ideas.length?ideas.map(r=>archiveEntry(r.titel,'Avslagen',new Date(r.created_at).toLocaleString('sv-SE')+' · '+(r.kalla==='tobias'?'Din idé':r.kalla==='github'?'GitHub':'Annan källa'),'<p>'+esc(r.kort?.problem||'')+'</p>'+(r.board_utlatande?ideaAssessmentCards(r.board_utlatande,true):'')+(r.board_utlatande?'<h3>Styrelsen</h3><p>'+esc(r.board_utlatande)+'</p>':''),r.created_at,r.board_kod?'Styrelsen rekommenderade '+(typeof UX_KOD!=='undefined'&&UX_KOD[r.board_kod]||r.board_kod):'Utan Styrelsens rekommendation')).join(''):'<p class="muted">Inga avslagna idéer.</p>';
-  $('archiveOrders').innerHTML=orders.length?orders.map(r=>archiveEntry(r.titel||'Beställning','Stoppad',new Date(r.created_at).toLocaleString('sv-SE')+' · '+r.ronder+' ronder · förbrukat '+thinMoney(r.forbrukat_sek),'<p>Beställningen har stoppats. Historik och kostnad finns kvar i Zeus.</p>'+(r.branch?'<p>Gren: '+esc(r.branch)+'</p>':''),r.created_at,'förbrukat '+thinMoney(r.forbrukat_sek))).join(''):'<p class="muted">Inga stoppade beställningar.</p>';
-  $('archiveTasks').innerHTML=tasks.length?tasks.map(r=>archiveEntry(typeof taskTitle==='function'?taskTitle(r):recentTaskTitle(r.goal),taskStatusLabel(r.status),new Date(r.created_at).toLocaleString('sv-SE')+' · '+(r.cost_sek==null?'Kostnad saknas':thinMoney(r.cost_sek)),'<h3>Uppdrag</h3><p>'+esc(r.goal||'')+'</p><h3>Resultat eller fel</h3><p>'+esc(r.result||r.error||'Inget resultat registrerat.')+'</p>',r.created_at,r.cost_sek==null?'kostnad saknas':thinMoney(r.cost_sek))).join(''):'<p class="muted">Inga avbrutna körningar.</p>';
+  archiveRita('archiveIdeas',ideas.length?ideas.map(r=>archiveEntry(r.titel,'Avslagen',new Date(r.created_at).toLocaleString('sv-SE')+' · '+(r.kalla==='tobias'?'Din idé':r.kalla==='github'?'GitHub':'Annan källa'),'<p>'+esc(r.kort?.problem||'')+'</p>'+(r.board_utlatande?ideaAssessmentCards(r.board_utlatande,true):'')+(r.board_utlatande?'<h3>Styrelsen</h3><p>'+esc(r.board_utlatande)+'</p>':''),r.created_at,r.board_kod?'Styrelsen rekommenderade '+(typeof UX_KOD!=='undefined'&&UX_KOD[r.board_kod]||r.board_kod):'Utan Styrelsens rekommendation')).join(''):'<p class="muted">Inga avslagna idéer.</p>');
+  archiveRita('archiveOrders',orders.length?orders.map(r=>archiveEntry(r.titel||'Beställning','Stoppad',new Date(r.created_at).toLocaleString('sv-SE')+' · '+r.ronder+' ronder · förbrukat '+thinMoney(r.forbrukat_sek),'<p>Beställningen har stoppats. Historik och kostnad finns kvar i Zeus.</p>'+(r.branch?'<p>Gren: '+esc(r.branch)+'</p>':''),r.created_at,'förbrukat '+thinMoney(r.forbrukat_sek))).join(''):'<p class="muted">Inga stoppade beställningar.</p>');
+  archiveRita('archiveTasks',tasks.length?tasks.map(r=>archiveEntry(typeof taskTitle==='function'?taskTitle(r):recentTaskTitle(r.goal),taskStatusLabel(r.status),new Date(r.created_at).toLocaleString('sv-SE')+' · '+(r.cost_sek==null?'Kostnad saknas':thinMoney(r.cost_sek)),'<h3>Uppdrag</h3><p>'+esc(r.goal||'')+'</p><h3>Resultat eller fel</h3><p>'+esc(r.result||r.error||'Inget resultat registrerat.')+'</p>',r.created_at,r.cost_sek==null?'kostnad saknas':thinMoney(r.cost_sek))).join(''):'<p class="muted">Inga avbrutna körningar.</p>');
   archiveFilter();
   $('archiveMessage').textContent='Historiken är uppdaterad '+new Date().toLocaleTimeString('sv-SE')+'. Kostnaderna ligger kvar i redovisningen.';
  }catch{if(generation===archiveGeneration)$('archiveMessage').textContent='Arkivet kunde inte hämtas. Uppdatera och försök igen. Tidigare listor kan vara inaktuella.';}
@@ -4228,7 +4231,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-23-utveckling-1";
+const SITE_BUILD = "2026-10-23-arkiv-1";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;

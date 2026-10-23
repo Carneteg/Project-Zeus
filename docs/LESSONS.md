@@ -400,4 +400,8 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 
 - 2026-10-23, Codex: En utvecklingsdashboard måste skilja arbetsorder från leverans. Ett skapat GitHub-ärende är “nästa”, inte “byggt”; en kärnleverans kräver commit och gröna tester. Läsfel visas som okända och tidigare lyckad portföljdata behålls. Zeus-kärnan och affärsprojekten ska ligga i separata sektioner, och lika projektnamn ska varnas före nytt bygge.
 
+- 2026-10-23, Claude: En vy som läses om på timer får inte skriva om sin DOM när datan är oförändrad. Arkivet skrev om alla listor var femte sekund, vilket fällde ihop öppna poster för ägaren och gjorde Playwright-provet för tabellraden timingkänsligt (rött i CI, grönt lokalt). Rita bara om när den genererade HTML:en ändrats, och lås versionsprov till att två signaler följs åt i stället för till ett hårdkodat värde.
+
 - 2026-10-23, Codex: En godkänd väckningssignal ska bindas till körkvittot utan att bli auktoritet. Validera source/UUID på nytt i runtime, logga bara sanitiserad metadata i idle/slutkvitto och låt DB-claim/lease/fence/budget förbli ensam beslutsgrund. Saknade båda fälten får stödja äldre direkta prov; delvis eller felaktigt par ska stoppa före workerregistrering.
+
+- 2026-10-23, Codex: När en avgränsad cloud-PR blir omergebar efter att main endast har rört andra filer eller append-only loggar, skapa en tvåförälders mergecommit med aktuell main som innehållsbas, bevara de redan provade kod-/testblobbarna byteidentiskt och sammanfoga loggsvansarna. Tidigare gröna jobb gäller inte den nya mergeheaden; kör om exakt-head-CI och oberoende review.

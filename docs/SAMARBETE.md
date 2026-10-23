@@ -381,3 +381,7 @@ Scope: ny JS-modul, genererad `sites-admin/index.html`, fokuserat klienttest och
 ### 2026-10-23 — Codex: wake-identitet i körkvittot
 
 Separat cloud-PR från main `9c77871d` binder de redan antagna workflowfälten `ZEUS_WAKE_SOURCE` och `ZEUS_WAKE_ID` till `cloud_idle` och `cloud_run_finished`. Runtime godtar endast `manual` utan ID eller `repository_dispatch` med kanonisk UUIDv4; delvis/felaktig metadata stoppas före workerregistrering och värden ekas aldrig i fel. Metadata ger ingen capability, budget eller uppgiftsrätt. Tre fokuserade regressionsmetoder provar giltigt, felaktigt, idle och avslutad körning. Ingen SQL, workflow, secret, flagga, behörighet eller driftaktivering.
+
+### 2026-10-23 — Codex: #176 synkad mot aktuell main
+
+Wake-kvittobindningen har synkats med två föräldrar: tidigare PR-head `b7638fce` och main `5e674724`. Trädet bygger på aktuell main; de granskade kodblobbarna för `cloud_runtime.py` och `cloud/test_runtime.py` bevaras byteidentiskt, medan append-only-svansarna i LESSONS, OVERLAMNING och SAMARBETE sammanfogas. Ingen SQL, workflow, secret, flagga, behörighet eller drift ändras. Ny exakt-head-CI och oberoende review krävs; tidigare gröna körningar räknas endast som historik.
