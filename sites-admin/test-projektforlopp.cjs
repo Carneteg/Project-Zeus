@@ -237,6 +237,8 @@ console.log('PASS both build flag modes preserve failure history and require sep
  assert.strictEqual(d.rubrik,'Byggplatsen saknar produkt-repo');
  assert(d.orsak.includes('ZEUS_PRODUKTER_REPO')&&d.steg.includes('Bygg och publicera'),'konkret orsak och stoppat steg');
  assert(d.atgard.includes('Ange och verifiera')&&d.ansvar.includes('Driftansvarig'),'konkret fix och ansvarig');
+ task.error+=' Inga modellanrop gjordes.';d=dctx.d2ProjektDiagnos({id:'p1',status:'stoppad'},null);
+ assert(d.orsak.includes('Inga modellanrop gjordes'),'verifierad effektfrihet bevaras i den läsbara orsaken');
  let html=dctx.d2Larm({id:'p1',status:'stoppad'},{bygg_misslyckade:2});
  assert(html.includes('De två senaste byggena misslyckades'),'befintlig misslyckandesammanfattning bevaras');
  for(const text of ['Orsak','Stoppat steg','Rekommenderad åtgärd','Vem behöver agera','Tekniska detaljer'])assert(html.includes(text),text+' visas');
