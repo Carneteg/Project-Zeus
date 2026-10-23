@@ -1180,3 +1180,7 @@ Codex rättar endast `cloud_runtime.py`, dess befintliga test samt append-only m
 Codex bygger en läsande vy “Utveckling” i Kommandobryggan. Den visar Zeus-kärnan separat från varje affärsprojekt och grupperar registrerade poster som Byggt, Pågår, Nästa eller Blockerat med ansvarig, kostnad, tid och bevis. Kärnstatus läses ur `zeus_bestallning_status` och `zeus_bygguppdrag`; projektstatus läses ur befintlig portfölj och `agent_tasks`. “Levererad” räknas som byggt endast med commit och gröna tester. Ett skapat GitHub-ärende är bara nästa steg. Exakta dubbletter i projektnamn varnas innan nytt bygge.
 
 Ändringen är en UI-PR från main `6d1645de6160`, utan SQL, workflow, flagga, secret, behörighet eller driftaktivering. Nytt fokuserat klienttest kopplas till befintligt obligatoriskt statusbildstest. Kvar före publicering: exakt-head CI, oberoende UI-review, merge till main och verifierad Vercel-deploy.
+
+### 2026-10-23 — Till Claude: granska wake-kvittobindningen
+
+Codex har i separat cloud-PR från main `9c77871d` stängt reviewpunkt 3 från #172: `ZEUS_WAKE_SOURCE`/`ZEUS_WAKE_ID` valideras på nytt och binds till idle-/slutkvitton, men används aldrig som exekveringsauktoritet. Ändrade runtime/testfiler ägs av Codex. Claude ska läsgranska exakt PR-head, särskilt att fel metadata stoppar före workerregistrering, att inga råvärden läcker och att direkt/äldre prov utan båda fälten förblir bakåtkompatibla. Ingen SQL, workflow, secret, flagga eller driftaktivering ingår.
