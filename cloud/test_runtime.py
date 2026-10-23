@@ -2,6 +2,7 @@ import ast
 import importlib.util
 import os
 from pathlib import Path
+import re
 import tempfile
 import threading
 import time
@@ -418,8 +419,8 @@ class CloudBuildRun(unittest.TestCase):
         with patch.object(m, 'produkter_repo', return_value=self.root), \
              patch.object(m.time, 'monotonic', side_effect=lambda: clock[0]):
             self.assertEqual(m.run_once(w, db, self.root), 0)
-            clock[0] = 1000.0 + m.TEXT_DEADLINE_S + 60
-            self.assertFalse(seen['abort'](), 'a build outlives the text deadline')
+            clock[0] = 1000.0 + m.BUILD_DEADLINE_S - 1
+            self.assertFalse(seen['abort']())
             clock[0] = 1000.0 + m.BUILD_DEADLINE_S + 1
             self.assertTrue(seen['abort']())
         self.assertEqual(seen['goal'], 'Bygg sajten')
@@ -488,6 +489,16 @@ class CloudDependenciesAndCapabilities(unittest.TestCase):
                 self.assertIn('ide_underlag', m.cloud_capabilities())
             with patch.object(m.importlib.util, 'find_spec', return_value=None):
                 self.assertNotIn('ide_underlag', m.cloud_capabilities())
+
+    def test_task_deadlines_leave_checkpoint_margin_before_workflow_timeout(self):
+        flow = (REPO / '.github' / 'workflows' / 'zeus-cloud-run.yml').read_text(encoding='utf-8')
+        timeout = re.search(r'^\s*timeout-minutes:\s*(\d+)\s*$', flow, re.MULTILINE)
+        self.assertIsNotNone(timeout)
+        hard_stop_s = int(timeout.group(1)) * 60
+        self.assertLessEqual(
+            max(m.TEXT_DEADLINE_S, m.BUILD_DEADLINE_S) + m.WORKFLOW_CLEANUP_MARGIN_S,
+            hard_stop_s,
+        )
 
     def test_no_builds_or_projects_before_the_separated_build_path(self):
         src = Path(m.__file__).read_text(encoding='utf-8')
