@@ -399,3 +399,5 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 
 
 - 2026-10-23, Codex: En utvecklingsdashboard måste skilja arbetsorder från leverans. Ett skapat GitHub-ärende är “nästa”, inte “byggt”; en kärnleverans kräver commit och gröna tester. Läsfel visas som okända och tidigare lyckad portföljdata behålls. Zeus-kärnan och affärsprojekten ska ligga i separata sektioner, och lika projektnamn ska varnas före nytt bygge.
+
+- 2026-10-23, Codex: En godkänd väckningssignal ska bindas till körkvittot utan att bli auktoritet. Validera source/UUID på nytt i runtime, logga bara sanitiserad metadata i idle/slutkvitto och låt DB-claim/lease/fence/budget förbli ensam beslutsgrund. Saknade båda fälten får stödja äldre direkta prov; delvis eller felaktigt par ska stoppa före workerregistrering.
