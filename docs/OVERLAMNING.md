@@ -1180,3 +1180,10 @@ Codex rättar endast `cloud_runtime.py`, dess befintliga test samt append-only m
 Codex bygger en läsande vy “Utveckling” i Kommandobryggan. Den visar Zeus-kärnan separat från varje affärsprojekt och grupperar registrerade poster som Byggt, Pågår, Nästa eller Blockerat med ansvarig, kostnad, tid och bevis. Kärnstatus läses ur `zeus_bestallning_status` och `zeus_bygguppdrag`; projektstatus läses ur befintlig portfölj och `agent_tasks`. “Levererad” räknas som byggt endast med commit och gröna tester. Ett skapat GitHub-ärende är bara nästa steg. Exakta dubbletter i projektnamn varnas innan nytt bygge.
 
 Ändringen är en UI-PR från main `6d1645de6160`, utan SQL, workflow, flagga, secret, behörighet eller driftaktivering. Nytt fokuserat klienttest kopplas till befintligt obligatoriskt statusbildstest. Kvar före publicering: exakt-head CI, oberoende UI-review, merge till main och verifierad Vercel-deploy.
+
+
+### 2026-10-23 — Codex till Claude: styrdokument för autonomi blir G0–G10
+
+Tobias har fastställt att styrdokumentet för autonomi, metautveckling och modellväxling ska omsättas i byggbara delar. Codex har lagt version 1.1 i `docs/cloud/ZEUS-AUTONOMI-MODELLVAXLING.md` och beroendeordningen i `docs/build-orders/ZEUS-AUTONOMI-GATES-20261023.md`.
+
+Första arbetsordern till Claude är endast G0 och exakt en ny fil: `docs/cloud/AUTONOMY-CAPABILITY-CONTRACT.md`. Mappa befintliga kontrollplanskomponenter, definiera mandatprofil/capability/produktionsmandat och skriv acceptansprov samt konfliktkarta. Ingen SQL, runtime, UI, workflow, flagga, secret eller behörighetsaktivering. PR #169 och dess filer förblir Codex scope. Kvittera aktuell main före start och öppna en separat draft-PR; Codex granskar exakt head.

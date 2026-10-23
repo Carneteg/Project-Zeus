@@ -377,3 +377,8 @@ På main `35eccd6c19809579d9e4f7581d469238142bfcfa` hade `zeus-cloud-run` ett h�
 En ny läsande Kommandobryggevy samlar faktisk byggstatus för Zeus-kärnan och varje projekt. Fyra lägen visas med beviskrav: Byggt, Pågår, Nästa och Blockerat. Kärnleverans utan både commit och gröna tester markeras inte som byggd; GitHub-ärenden är nästa steg. Projektuppdrag kopplas via `board_project_id`, och lika projektnamn ger en dubblettvarning. Läsfel är okända, inte tomma.
 
 Scope: ny JS-modul, genererad `sites-admin/index.html`, fokuserat klienttest och append-only dokumentation. Ingen SQL, workflow, runtime, secret, flagga eller rättighet ändras. Nästa grind är färsk CI och oberoende UI-review på exakt PR-head före merge/publicering.
+
+
+### 2026-10-23 — Codex: styrdokument omsatt till autonomigrindar
+
+Ägarens styrdokument har förts in som versionsbunden källa och brutits ned till G0–G10: konfliktkarta, mandatregister, capability broker, global budgetport, Växeln v2, intentjournal, självmerge/produktion, molnkontinuitet, lärande, dashboard och samlat driftprov. Detta pass ändrar bara dokumentation. Ingen SQL, workflow, runtime, flagga, secret, behörighet eller driftaktivering. Claude får en avgränsad G0-beställning i en enda ny kontraktsfil; Codex behåller samordning och exakt-head-review.
