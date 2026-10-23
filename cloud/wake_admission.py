@@ -106,7 +106,8 @@ def admit(env, event, now=None):
             raise WakeRejected('sender')
         return {'run': True, 'source': 'manual', 'wake_id': ''}
 
-    if set(event) < {'action', 'client_payload', 'repository', 'sender'}:
+    required = {'action', 'client_payload', 'repository', 'sender'}
+    if not required <= set(event):
         raise WakeRejected('event_shape')
     sender = event.get('sender')
     repository = event.get('repository')

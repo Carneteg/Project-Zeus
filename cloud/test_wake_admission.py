@@ -64,6 +64,18 @@ class WakeAdmissionTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(wake.WakeRejected):
                 wake.admit({**self.env, key: value}, self.event, self.now)
 
+    def test_each_required_event_field_is_required_even_with_unrelated_key(self):
+        for missing in ('action', 'client_payload', 'repository', 'sender'):
+            event = {key: value for key, value in self.event.items() if key != missing}
+            event['installation'] = {'id': 1}
+            with self.subTest(missing=missing), self.assertRaisesRegex(wake.WakeRejected, 'event_shape'):
+                wake.admit(self.env, event, self.now)
+
+    def test_extra_provider_metadata_does_not_grant_authority(self):
+        event = {**self.event, 'installation': {'id': 1}}
+        result = wake.admit(self.env, event, self.now)
+        self.assertEqual(result['wake_id'], self.event['client_payload']['wake_id'])
+
     def test_sender_action_and_repository_are_exact(self):
         mutations = [
             ('action', 'other'),
