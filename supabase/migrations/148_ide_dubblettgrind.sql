@@ -196,7 +196,7 @@ begin
      -- App-/workertrafik går via authenticator; 148:s eget prov aktiverar markören.
      and (session_user <> 'postgres'
           or coalesce(current_setting('zeus.dubblett_selftest', true), '') = '1') then
-    null; -- MUTATIONSPROV: ska göra bevakningstestet rött
+    v_klass := 'oklar';
   end if;
   if v_klass = 'zeus_formaga' then
     raise exception using
