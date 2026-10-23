@@ -10,6 +10,7 @@ import subprocess
 import threading
 import time
 from datetime import datetime, timezone
+import uuid
 
 ROOT = Path(__file__).resolve().parent
 WORKER_NAME = 'zeus-cloud'
@@ -343,6 +344,30 @@ def claim_blocked(exc):
     return 'en annan exekverare' in text or 'another executor' in text
 
 
+def wake_context(env=None):
+    """Validated, non-authoritative wake metadata for run receipts.
+
+    Missing fields keep direct/legacy invocations backward compatible. Once one
+    field is present, the pair must match the admission workflow contract.
+    """
+    env = os.environ if env is None else env
+    source = env.get('ZEUS_WAKE_SOURCE', '').strip()
+    wake_id = env.get('ZEUS_WAKE_ID', '').strip()
+    if not source and not wake_id:
+        return {}
+    if source == 'manual' and not wake_id:
+        return {'wake_source': source}
+    if source != 'repository_dispatch':
+        raise ValueError('Invalid cloud wake receipt metadata')
+    try:
+        parsed = uuid.UUID(wake_id)
+    except (ValueError, AttributeError):
+        raise ValueError('Invalid cloud wake receipt metadata') from None
+    if parsed.version != 4 or str(parsed) != wake_id:
+        raise ValueError('Invalid cloud wake receipt metadata')
+    return {'wake_source': source, 'wake_id': wake_id}
+
+
 def saved_checkpoints(c):
     rows, last = [], None
     while True:
@@ -372,6 +397,7 @@ def checkpoint_limits(c):
 def run_once(w, c, root):
     """Internal testable adapter; main() refuses to enter until review approval."""
     require_switchboard(c)
+    wake = wake_context()
     if other_executor_active(c):
         w.log_db_event(c, 'cloud_blocked_other_executor', {})
         return 0
@@ -395,7 +421,7 @@ def run_once(w, c, root):
             w.log_db_event(c, 'cloud_blocked_other_executor', {'reason': 'database_lock'}, worker_id=wid)
             return 0
         if not task:
-            w.log_db_event(c, 'cloud_idle', {'commit': sha}, worker_id=wid)
+            w.log_db_event(c, 'cloud_idle', {'commit': sha, **wake}, worker_id=wid)
             return 0
         # The claim is the only point where an earlier lost-lock alarm is cleared.
         w._lock_lost.clear()
@@ -504,7 +530,8 @@ def run_once(w, c, root):
             try:
                 c.table('agent_workers').update({'last_seen_at': '1970-01-01T00:00:00+00:00'}).eq('id', wid).execute()
             finally:
-                w.log_db_event(c, 'cloud_run_finished', {'commit': sha}, task_id=task['id'] if task else None, worker_id=wid)
+                w.log_db_event(c, 'cloud_run_finished', {'commit': sha, **wake},
+                               task_id=task['id'] if task else None, worker_id=wid)
 
 
 def main():
