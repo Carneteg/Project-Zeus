@@ -19,8 +19,11 @@ class CloudStartupTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.env = dict(SUPABASE_URL='https://zxxxmxrhvhxpvgqebqhb.supabase.co',
             SUPABASE_SERVICE_ROLE_KEY='synthetic-server-credential',
+            GITHUB_ACTIONS='true', GITHUB_SERVER_URL='https://github.com',
+            GITHUB_EVENT_NAME='workflow_dispatch',
             GITHUB_REPOSITORY='Carneteg/Project-Zeus', GITHUB_REF='refs/heads/main',
-            GITHUB_RUN_ID='123', GITHUB_RUN_ATTEMPT='1',
+            GITHUB_WORKFLOW_REF='Carneteg/Project-Zeus/.github/workflows/zeus-build-live.yml@refs/heads/main',
+            GITHUB_SHA='a' * 40, GITHUB_RUN_ID='123', GITHUB_RUN_ATTEMPT='1',
             GITHUB_OUTPUT=str(self.root / 'output'), ZEUS_BYGGE_UT=str(self.root))
         self.db = Mock()
         self.db.table.return_value.select.return_value.eq.return_value.execute.return_value.data = [

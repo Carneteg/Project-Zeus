@@ -86,8 +86,11 @@ class CredentialTests(unittest.TestCase):
 
     def test_live_cli_supplies_lazy_ports_without_vercel_environment_secret(self):
         from cloud import live_pipeline
-        env = dict(GITHUB_REPOSITORY='Carneteg/Project-Zeus', GITHUB_REF='refs/heads/main',
-            GITHUB_RUN_ID='901', GITHUB_RUN_ATTEMPT='2', ZEUS_WORKER_ID=WORKER,
+        env = dict(GITHUB_ACTIONS='true', GITHUB_SERVER_URL='https://github.com',
+            GITHUB_EVENT_NAME='workflow_dispatch', GITHUB_REPOSITORY='Carneteg/Project-Zeus',
+            GITHUB_REF='refs/heads/main',
+            GITHUB_WORKFLOW_REF='Carneteg/Project-Zeus/.github/workflows/zeus-build-live.yml@refs/heads/main',
+            GITHUB_SHA='a' * 40, GITHUB_RUN_ID='901', GITHUB_RUN_ATTEMPT='2', ZEUS_WORKER_ID=WORKER,
             SUPABASE_SERVICE_ROLE_KEY='synthetic-db-only')
         runtime = types.SimpleNamespace(EXECUTION_APPROVED=True, SPLIT_BUILD_READY=True)
         for operation, target, port in (('publish','publish_live','deployment'),

@@ -402,3 +402,6 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
   server, event, exakt workflowfil, commit, run och attempt i en gemensam
   fail-closed parser före credentialåtkomst. Databaslease/fence är fortfarande
   skrivauktoritet; workflowidentiteten ersätter inte beständigt dubblettskydd.
+- När ett miljökontrakt skärps, uppdatera samtliga syntetiska anrops-fixtures i
+  samma PR. Ett fokuserat parserprov hittar inte äldre CLI-prov som medvetet
+  bygger en minimal GitHub-miljö; full cloud-svit är obligatorisk.

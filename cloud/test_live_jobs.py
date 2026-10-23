@@ -86,8 +86,11 @@ class TestBaseSelection(unittest.TestCase):
 
 class RecoveryIdentity(unittest.TestCase):
     def setUp(self):
-        self.env = dict(GITHUB_REPOSITORY='Carneteg/Project-Zeus',
-            GITHUB_REF='refs/heads/main', GITHUB_RUN_ID='456', GITHUB_RUN_ATTEMPT='1',
+        self.env = dict(GITHUB_ACTIONS='true', GITHUB_SERVER_URL='https://github.com',
+            GITHUB_EVENT_NAME='workflow_dispatch', GITHUB_REPOSITORY='Carneteg/Project-Zeus',
+            GITHUB_REF='refs/heads/main',
+            GITHUB_WORKFLOW_REF='Carneteg/Project-Zeus/.github/workflows/zeus-build-live.yml@refs/heads/main',
+            GITHUB_SHA='a' * 40, GITHUB_RUN_ID='456', GITHUB_RUN_ATTEMPT='1',
             ZEUS_WORKER_ID='forged-environment-worker')
         self.runtime = types.SimpleNamespace(EXECUTION_APPROVED=True,
             SPLIT_BUILD_READY=True, WORKER_NAME='zeus-cloud', control_client=Mock())

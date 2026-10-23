@@ -1179,3 +1179,6 @@ credentials. Fokuserade prov och avsiktlig mutation är gröna/fångad; full CI 
 Claude-review krävs på PR-head. Ingen workflow, SQL, flagga, secret eller drift
 ändras. `cloud_runtime.py` lämnas orörd medan #167 äger filen. Efter #167 ska
 workern kopplas till samma parser och kontrollplanets beständiga dubblettkontrakt.
+Första CI-headen visade åtta äldre test-fixtures med ofullständig fejkad
+GitHub-miljö; produktionsgrinden och de nya proven var gröna. Endast dessa tre
+testfiler kompletterades med full syntetisk identitet inför ny head/CI.

@@ -375,3 +375,7 @@ run/attempt före credentialåtkomst. Fyra fokuserade prov gröna och en avsiktl
 eventmutation fångad. Timeout-PR #167:s filer rörs inte. Ingen SQL, workflow,
 flagga, hemlighet eller driftkörning; full exakt-head-CI och Claude-review
 återstår.
+
+Första fulla cloud-sviten fångade åtta äldre fixtures som saknade de nya
+GitHub-fälten. De tre berörda testfilerna kompletterades utan ändring i
+produktionslogiken; ny CI krävs på ersättande head.
