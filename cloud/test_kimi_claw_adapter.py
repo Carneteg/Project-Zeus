@@ -157,6 +157,7 @@ class KimiClawAdapterTests(unittest.TestCase):
 
     def test_dns_timeout_fails_closed(self):
         release = threading.Event()
+        slots = threading.BoundedSemaphore(1)
 
         def blocked(*_a, **_k):
             release.wait()
@@ -164,9 +165,66 @@ class KimiClawAdapterTests(unittest.TestCase):
 
         try:
             with self.assertRaisesRegex(k.KimiClawPilotError, "timed out"):
-                k._resolve_global_addresses(HOST, timeout=0.01, resolver=blocked)
+                k._resolve_global_addresses(
+                    HOST, timeout=0.01, resolver=blocked, resolver_slots=slots)
         finally:
             release.set()
+        self.assertTrue(slots.acquire(timeout=1), "resolver worker did not release its slot")
+        slots.release()
+
+    def test_resolver_worker_cap_is_hard_and_slots_follow_workers(self):
+        slots = threading.BoundedSemaphore(k.MAX_DNS_RESOLVER_THREADS)
+        release = threading.Event()
+        started = threading.Semaphore(0)
+
+        def blocked(*_a, **_k):
+            started.release()
+            release.wait()
+            return []
+
+        for _ in range(k.MAX_DNS_RESOLVER_THREADS):
+            with self.assertRaisesRegex(k.KimiClawPilotError, "timed out"):
+                k._resolve_global_addresses(
+                    HOST, timeout=0.01, resolver=blocked, resolver_slots=slots)
+            self.assertTrue(started.acquire(timeout=1), "resolver worker did not start")
+
+        rejected_resolver = mock.Mock()
+        with self.assertRaisesRegex(k.KimiClawPilotError, "capacity exhausted"):
+            k._resolve_global_addresses(
+                HOST, timeout=1, resolver=rejected_resolver, resolver_slots=slots)
+        rejected_resolver.assert_not_called()
+
+        release.set()
+        for _ in range(k.MAX_DNS_RESOLVER_THREADS):
+            self.assertTrue(slots.acquire(timeout=1), "resolver worker kept its slot")
+        for _ in range(k.MAX_DNS_RESOLVER_THREADS):
+            slots.release()
+
+        answer = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
+        self.assertEqual(
+            k._resolve_global_addresses(
+                HOST, timeout=1, resolver=lambda *_a, **_k: answer,
+                resolver_slots=slots),
+            ("93.184.216.34",),
+        )
+
+    def test_capacity_rejection_starts_no_dns_tls_or_socket(self):
+        slots = threading.BoundedSemaphore(1)
+        self.assertTrue(slots.acquire(blocking=False))
+        resolver = mock.Mock()
+        connection = mock.Mock()
+        with mock.patch.object(k, "_DNS_RESOLVER_SLOTS", slots), \
+                mock.patch.object(k.socket, "socket") as create_socket, \
+                self.assertRaisesRegex(k.KimiClawPilotError, "capacity exhausted"):
+            k.dispatch(
+                task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
+                idempotency_key="zeus-task-123-attempt-1",
+                resolver=resolver, connection_factory=connection,
+            )
+        resolver.assert_not_called()
+        connection.assert_not_called()
+        create_socket.assert_not_called()
+        slots.release()
 
     def test_rejected_dns_creates_no_tls_connection(self):
         connection = mock.Mock()
