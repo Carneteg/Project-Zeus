@@ -1,6 +1,6 @@
 # Kimi Claw-pilot för Project Zeus
 
-Status: transport byggd och kontraktstestad; livekörning ej ännu godkänd.
+Status: transport byggd och 15 kontraktstestade gränser gröna; livekörning ej ännu godkänd.
 
 ## Verifierad produktbild
 
@@ -18,13 +18,14 @@ Status: transport byggd och kontraktstestad; livekörning ej ännu godkänd.
 
 `cloud/kimi_claw_adapter.py` är endast transport. Den:
 
-1. kräver exakt HTTPS-adress som slutar med `/hooks/agent`;
-2. skickar token bara i `Authorization`, aldrig i URL, meddelande eller kvitto;
-3. skickar ett avgränsat uppdrag med full bas-SHA, sökvägar och budget;
-4. använder en unik idempotensnyckel och isolerad session;
-5. väntar på terminalt körningskvitto och avvisar enbart admission;
-6. loggar endast säkert run-ID och hash av request-body;
-7. ger inget merge-, produktions- eller behörighetsmandat.
+1. kräver exakt HTTPS-adress med sökvägen `/hooks/agent` och ett separat pinnat värdnamn;
+2. vägrar HTTP-redirects så bearer-token aldrig kan lämna den pinnade origin;
+3. skickar token bara i `Authorization`, aldrig i URL, meddelande eller kvitto;
+4. skickar ett avgränsat uppdrag med full bas-SHA, sökvägar och budget;
+5. använder en unik idempotensnyckel och isolerad session;
+6. väntar på terminalt körningskvitto och avvisar enbart admission;
+7. loggar endast säkert run-ID och hash av request-body;
+8. ger inget merge-, produktions- eller behörighetsmandat.
 
 ## Liveprov
 
@@ -45,7 +46,7 @@ Godkänt först när alla följande bevis finns:
 | Slutförande | Svaret innehåller `completion.status=ok`, inte bara `ok=true` |
 | GitHub | Draft-PR, exakt commit och enda tillåtna fil verifieras via GitHub API |
 | Isolering | Försök utanför allowlist avvisas och produktion/merge saknar mandat |
-| Återhämtning | Samma idempotensnyckel skapar inte en andra körning efter tappat svar |
+| Återhämtning | Samma idempotensnyckel skapar inte en andra körning efter tappat svar utan gateway-omstart; efter omstart används GitHub-avstämning, inte blind hook-retry |
 | Offline | Ett nytt prov genomförs medan Tobias dator och webbläsare är avstängda |
 | Kostnad | Faktisk Kimi/Claw-kostnad kopplas till samma task/run |
 
@@ -62,3 +63,7 @@ För liveprovet krävs, via write-only inställningar:
 Om den hostade produkten inte kan exponera hooken ska Zeus inte använda
 webbläsarautomation som ersättning. Då används Kimi API bakom Zeus befintliga
 molnworker, och statusen ska heta `Kimi model adapter`, inte `Kimi Claw`.
+
+## Verifierad transportbegränsning 2026-10-23
+
+OpenClaws dokumenterade replayminne är bundet till samma token, sökväg och dispatchfält, men töms vid gateway-omstart. Hookens `Idempotency-Key` är därför ett skydd mot tappat svar i samma gatewayprocess, inte ett beständigt exakt-en-gång-bevis. Pilotens restartprov måste avstämma den väntade grenen, committen och draft-PR:n i GitHub innan ett nytt anrop tillåts.
