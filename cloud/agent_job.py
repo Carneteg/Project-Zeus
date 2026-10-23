@@ -45,8 +45,9 @@ def write_outputs(path, values):
 def main():
     try:
         import cloud_runtime as runtime
-        from cloud.live_pipeline import workflow_identity
-        run, attempt = workflow_identity(os.environ)
+        from cloud.workflow_identity import workflow_invocation
+        invocation = workflow_invocation(os.environ)
+        run, attempt = invocation.run_id, invocation.run_attempt
         # Before database access or importing the credential-bearing worker.
         if not runtime.EXECUTION_APPROVED or not runtime.SPLIT_BUILD_READY:
             raise PublicationRejected('Split build activation remains disabled')

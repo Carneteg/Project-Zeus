@@ -8,7 +8,8 @@ import unittest
 from unittest.mock import patch
 
 from cloud.trusted_ports import TrustedPorts
-from cloud.live_pipeline import workflow_identity, publish_live, main, _required
+from cloud.live_pipeline import publish_live, main, _required
+from cloud.workflow_identity import workflow_identity
 from cloud.rpc_http import CloudRPC, HOST
 from cloud.publish_validate import PublicationRejected
 from cloud.test_deployment_lookup import TASK, WORKER, PREVIEW, COMMIT, URL
@@ -73,8 +74,11 @@ class PortTests(unittest.TestCase):
         self.assertFalse(self.calls)
 
     def test_workflow_identity_comes_only_from_main_runtime(self):
-        env = {'GITHUB_REPOSITORY':'Carneteg/Project-Zeus', 'GITHUB_REF':'refs/heads/main',
-               'GITHUB_RUN_ID':'123', 'GITHUB_RUN_ATTEMPT':'1'}
+        env = {'GITHUB_ACTIONS':'true', 'GITHUB_SERVER_URL':'https://github.com',
+               'GITHUB_EVENT_NAME':'workflow_dispatch',
+               'GITHUB_REPOSITORY':'Carneteg/Project-Zeus', 'GITHUB_REF':'refs/heads/main',
+               'GITHUB_WORKFLOW_REF':'Carneteg/Project-Zeus/.github/workflows/zeus-build-live.yml@refs/heads/main',
+               'GITHUB_SHA':'a' * 40, 'GITHUB_RUN_ID':'123', 'GITHUB_RUN_ATTEMPT':'1'}
         self.assertEqual(workflow_identity(env), (123,1))
         env['GITHUB_REF'] = 'refs/pull/80/merge'
         with self.assertRaises(PublicationRejected):
@@ -83,8 +87,12 @@ class PortTests(unittest.TestCase):
 
 class LiveBridgeTests(unittest.TestCase):
     def test_all_live_cli_operations_stop_before_credentials_when_either_flag_is_off(self):
-        env = {'GITHUB_REPOSITORY': 'Carneteg/Project-Zeus',
-               'GITHUB_REF': 'refs/heads/main', 'GITHUB_RUN_ID': '123',
+        env = {'GITHUB_ACTIONS':'true', 'GITHUB_SERVER_URL':'https://github.com',
+               'GITHUB_EVENT_NAME':'workflow_dispatch',
+               'GITHUB_REPOSITORY': 'Carneteg/Project-Zeus',
+               'GITHUB_REF': 'refs/heads/main',
+               'GITHUB_WORKFLOW_REF':'Carneteg/Project-Zeus/.github/workflows/zeus-build-live.yml@refs/heads/main',
+               'GITHUB_SHA':'a' * 40, 'GITHUB_RUN_ID': '123',
                'GITHUB_RUN_ATTEMPT': '1', 'ZEUS_WORKER_ID': WORKER,
                'SUPABASE_SERVICE_ROLE_KEY': 'synthetic-dummy-key',
                'VERCEL_TOKEN': 'synthetic-dummy-token'}
@@ -108,8 +116,7 @@ class LiveBridgeTests(unittest.TestCase):
                         self.assertEqual(main(argv), 1)
                 for target in (rpc, keys, publish, recover, verify):
                     target.assert_not_called()
-                self.assertEqual([call.args[1] for call in required.call_args_list],
-                    ['GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT'] * 3)
+                required.assert_not_called()
                 self.assertEqual([json.loads(call.args[0])['stage'] for call in output.call_args_list],
                                  ['blocked'] * 3)
 

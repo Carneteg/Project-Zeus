@@ -1169,3 +1169,13 @@ gäller endast föräldraheaden. Runtimekoppling är fortsatt blockerad av
 projekt-/versionsbunden attempttuple, befintlig atomisk DB-budgetport,
 beständig intentjournal och bevisad effektfrihet/reversering före alternativ.
 Ingen SQL, workflow, flagga, secret, behörighet eller driftaktivering gjordes.
+
+## 2026-10-23 — Codex: betrodd workflowidentitet, separat från #167
+
+Codex har byggt en gemensam strikt workflowidentitet för live-pipeline,
+agentkvitto och återhämtning. Den kräver Project Zeus/main, github.com,
+workflow_dispatch, exakt tillåten workflowfil, commit-SHA och run/attempt innan
+credentials. Fokuserade prov och avsiktlig mutation är gröna/fångad; full CI och
+Claude-review krävs på PR-head. Ingen workflow, SQL, flagga, secret eller drift
+ändras. `cloud_runtime.py` lämnas orörd medan #167 äger filen. Efter #167 ska
+workern kopplas till samma parser och kontrollplanets beständiga dubblettkontrakt.

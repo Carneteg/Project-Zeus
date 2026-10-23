@@ -366,3 +366,12 @@ lade först tre regressionsprov och verifierade rött utfall (1 failure,
 2 errors), därefter minsta rättning. Resultat: 3/3 fokuserade, 26/26 hela
 autonomisviten och py_compile grönt. Ny head ska ha färsk CI och ny läsreview;
 äldre review får inte återanvändas. Ingen runtime eller produktion ändrad.
+
+### 2026-10-23, Codex — gemensam workflowidentitet
+
+Nästa oberoende cloud-byggsten är klar för review: agent-, publicerings- och
+återhämtningsjobben delar en strikt identitet för repo/main/workflow/commit/
+run/attempt före credentialåtkomst. Fyra fokuserade prov gröna och en avsiktlig
+eventmutation fångad. Timeout-PR #167:s filer rörs inte. Ingen SQL, workflow,
+flagga, hemlighet eller driftkörning; full exakt-head-CI och Claude-review
+återstår.

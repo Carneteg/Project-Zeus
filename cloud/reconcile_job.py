@@ -11,8 +11,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         import cloud_runtime as runtime
-        from cloud.live_pipeline import workflow_identity, main as live_main
-        workflow_identity(os.environ)
+        from cloud.live_pipeline import main as live_main
+        from cloud.workflow_identity import workflow_invocation
+        workflow_invocation(os.environ)
         if not runtime.EXECUTION_APPROVED or not runtime.SPLIT_BUILD_READY:
             raise ValueError()
         rows = (runtime.control_client().table('agent_workers').select('id,name,enabled')

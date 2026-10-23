@@ -395,3 +395,10 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
   blockeras med avvisningsorsak, inte skickas till avstämning. Tre fokuserade
   röda prov fångade samtliga skillnader; 26/26 efter rättning. Beständig
   intentjournal och atomisk DB-reservation krävs fortfarande före runtime.
+
+### 2026-10-23 — Gemensam workflowidentitet före credentials
+
+- Lita inte på bara repo och ref för ett molnjobb. Bind även GitHub Actions,
+  server, event, exakt workflowfil, commit, run och attempt i en gemensam
+  fail-closed parser före credentialåtkomst. Databaslease/fence är fortfarande
+  skrivauktoritet; workflowidentiteten ersätter inte beständigt dubblettskydd.

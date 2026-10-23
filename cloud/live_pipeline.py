@@ -15,6 +15,7 @@ from cloud.trusted_ports import TrustedPorts
 from cloud.publish_validate import PublicationRejected
 from cloud.publish_flow import PublicationPending, DatabaseDenied
 from cloud.vercel_keys import VercelKeys
+from cloud.workflow_identity import workflow_invocation
 
 
 def publish_live(*, repos, artifact, results, source_run, source_attempt,
@@ -47,22 +48,6 @@ def _required(env, name):
     return value
 
 
-def workflow_identity(env):
-    if (env.get('GITHUB_REPOSITORY') != 'Carneteg/Project-Zeus'
-            or env.get('GITHUB_REF') != 'refs/heads/main'):
-        raise PublicationRejected('Live pipeline requires Zeus main workflow')
-    try:
-        raw_run, raw_attempt = _required(env, 'GITHUB_RUN_ID'), _required(env, 'GITHUB_RUN_ATTEMPT')
-        if not raw_run.isdigit() or not raw_attempt.isdigit():
-            raise ValueError()
-        run, attempt = int(raw_run), int(raw_attempt)
-        if run <= 0 or not 1 <= attempt <= 100:
-            raise ValueError()
-        return run, attempt
-    except ValueError:
-        raise PublicationRejected('Trusted workflow identity invalid') from None
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument('operation', choices=('publish', 'recover', 'verify'))
@@ -72,7 +57,8 @@ def main(argv=None):
     parser.add_argument('--products-repo')
     args = parser.parse_args(argv)
     try:
-        run, attempt = workflow_identity(os.environ)
+        invocation = workflow_invocation(os.environ)
+        run, attempt = invocation.run_id, invocation.run_attempt
         from cloud_runtime import EXECUTION_APPROVED, SPLIT_BUILD_READY
         # Recovery and verification also write delivery state, so all live
         # operations share the reviewed activation gate, before credentials.
