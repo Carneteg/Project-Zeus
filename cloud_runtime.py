@@ -23,11 +23,13 @@ DENIED = ('.env', 'secret', 'credential', 'password', 'token', 'private_key', 'i
 CONTEXT_FILE = 'docs/cloud/KONTEXT.md'
 MAX_CONTEXT = 8_000
 MAX_FILES = 1000
-# A text task has 20 minutes; a build also runs its tests, the mutation test
-# and (for a project) the visual check before it pushes. Both stay inside the
-# workflow's 60-minute timeout.
+# The workflow has a hard 30-minute timeout. Every task must stop after 20
+# minutes so checkpointing, heartbeat shutdown and lock release retain a full
+# ten-minute cleanup margin. The separated build job is parked here; its later
+# test and publish jobs have their own lifetimes.
 TEXT_DEADLINE_S = 1200
-BUILD_DEADLINE_S = 2700
+BUILD_DEADLINE_S = 1200
+WORKFLOW_CLEANUP_MARGIN_S = 600
 # Builds and project builds stay off until the separated design in
 # docs/cloud/MOLNBYGGE.md exists: generated tests must never run in the job
 # that holds the Supabase server key or a write token. Only a code change
