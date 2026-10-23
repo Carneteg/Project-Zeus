@@ -385,3 +385,7 @@ Separat cloud-PR från main `9c77871d` binder de redan antagna workflowfälten `
 ### 2026-10-23 — Codex: #176 synkad mot aktuell main
 
 Wake-kvittobindningen har synkats med två föräldrar: tidigare PR-head `b7638fce` och main `5e674724`. Trädet bygger på aktuell main; de granskade kodblobbarna för `cloud_runtime.py` och `cloud/test_runtime.py` bevaras byteidentiskt, medan append-only-svansarna i LESSONS, OVERLAMNING och SAMARBETE sammanfogas. Ingen SQL, workflow, secret, flagga, behörighet eller drift ändras. Ny exakt-head-CI och oberoende review krävs; tidigare gröna körningar räknas endast som historik.
+
+### 2026-10-23 — Codex: granskningsfynd F1 rättat i #176
+
+Oberoende review av mergehead `09886134` fann inget runtimefel men ett blockerande bevisgap: felmetadata provades direkt mot `wake_context()`, inte genom `run_once()`. Ett femte fokuserat regressionsprov går nu genom verklig entrypoint med både delvis och felaktig metadata och kräver exception före workerregistrering och claim, tom eventlista samt ingen råvärdesläcka. Den tidigare loggraden som säger tre metoder är historisk och korrigeras här till fem totalt. Ny exakt-head-CI och ny oberoende review krävs.

@@ -159,6 +159,25 @@ class RuntimeTests(unittest.TestCase):
                 m.wake_context(env)
             self.assertNotIn(marker, str(caught.exception))
 
+    def test_malformed_wake_receipt_stops_run_before_registration_or_claim(self):
+        marker = 'SYNTHETIC-SECRET-DO-NOT-ECHO'
+        invalid = (
+            {'ZEUS_WAKE_SOURCE': 'repository_dispatch'},
+            {'ZEUS_WAKE_SOURCE': 'repository_dispatch', 'ZEUS_WAKE_ID': marker},
+        )
+        for env in invalid:
+            worker, db = self.worker()
+            with self.subTest(env=env), patch.object(
+                worker, 'claim_next_task', wraps=worker.claim_next_task,
+            ) as claim:
+                with patch.dict(os.environ, env, clear=True):
+                    with self.assertRaises(ValueError) as caught:
+                        m.run_once(worker, db, self.root)
+                self.assertFalse(worker.registered)
+                claim.assert_not_called()
+                self.assertEqual(worker.events, [])
+                self.assertNotIn(marker, str(caught.exception))
+
     def test_wake_metadata_is_bound_to_idle_and_finished_receipts(self):
         wake_id = '12345678-1234-4234-9234-123456789abc'
         env = {'ZEUS_WAKE_SOURCE': 'repository_dispatch', 'ZEUS_WAKE_ID': wake_id}
