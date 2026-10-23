@@ -41,7 +41,7 @@ WORKFLOWS = {
         "placements": [("prepare", 2, "ZEUS_PRODUKTER_TOKEN")],
     },
     ".github/workflows/zeus-cloud-run.yml": {
-        "blob": "60eb4f0bc7b00469994cc56339e479c836108c0c",
+        "blob": "fc7b0c3f10bebd052d17d565ec42c6712a9f6845",
         "jobs": {"run_once": {"SUPABASE_SERVICE_ROLE_KEY"}},
         "placements": [("run_once", 6, "SUPABASE_SERVICE_ROLE_KEY")],
     },
