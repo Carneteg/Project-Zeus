@@ -2,12 +2,14 @@ import io
 import json
 import unittest
 import urllib.error
+from unittest import mock
 
 from cloud import kimi_claw_adapter as k
 
 
 TOKEN = "pilot-token-with-at-least-24-chars"
-URL = "https://claw.example.test/hooks/agent"
+HOST = "claw.example.com"
+URL = f"https://{HOST}/hooks/agent"
 
 
 class Response:
@@ -51,7 +53,7 @@ class KimiClawAdapterTests(unittest.TestCase):
 
     def dispatch(self, **changes):
         values = dict(
-            task=task(), hook_url=URL, hook_token=TOKEN,
+            task=task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
             idempotency_key="zeus-task-123-attempt-1", opener=self.success,
         )
         values.update(changes)
@@ -73,6 +75,40 @@ class KimiClawAdapterTests(unittest.TestCase):
         self.assertEqual(envelope["authority"], "simulation-only")
         self.assertEqual(envelope["task"]["allowed_paths"], ["docs/cloud/pilot-result.md"])
 
+    def test_default_transport_installs_no_redirect_handler(self):
+        fake_opener = mock.Mock()
+        fake_opener.open.return_value = self.success(None, 180)
+        with mock.patch.object(urllib.request, "build_opener", return_value=fake_opener) as build:
+            k.dispatch(
+                task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
+                idempotency_key="zeus-task-123-attempt-1",
+            )
+        self.assertEqual(len(build.call_args.args), 1)
+        self.assertIsInstance(build.call_args.args[0], k._NoRedirect)
+        sent = fake_opener.open.call_args.args[0]
+        self.assertEqual(sent.full_url, URL)
+        self.assertEqual(sent.headers["Authorization"], "Bearer " + TOKEN)
+
+    def test_redirect_is_not_authorized(self):
+        handler = k._NoRedirect()
+        redirected = handler.redirect_request(
+            urllib.request.Request(URL, headers={"Authorization": "Bearer " + TOKEN}),
+            None, 302, "Found", {}, "https://attacker.example/hooks/agent",
+        )
+        self.assertIsNone(redirected)
+
+    def test_hostname_is_separately_pinned_and_path_is_exact(self):
+        for url, hostname in (
+            (URL, "other.example.com"),
+            ("https://127.0.0.1/hooks/agent", "127.0.0.1"),
+            ("https://localhost/hooks/agent", "localhost"),
+            (f"https://{HOST}/prefix/hooks/agent", HOST),
+            (f"https://{HOST}:444/hooks/agent", HOST),
+            (f"https://{HOST}:bad/hooks/agent", HOST),
+        ):
+            with self.subTest(url=url, hostname=hostname), self.assertRaises(k.KimiClawPilotError):
+                self.dispatch(hook_url=url, pinned_hostname=hostname)
+
     def test_admission_without_completion_is_rejected(self):
         with self.assertRaisesRegex(k.KimiClawPilotError, "not completion"):
             self.dispatch(opener=lambda *_a, **_k: Response({"ok": True, "runId": "hook-run-12345"}))
@@ -90,8 +126,8 @@ class KimiClawAdapterTests(unittest.TestCase):
             self.dispatch(opener=lambda *_a, **_k: Response(payload))
 
     def test_query_credentials_and_non_https_are_rejected(self):
-        for url in ("http://claw.example/hooks/agent", "https://claw.example/hooks/agent?token=x",
-                    "https://user:pass@claw.example/hooks/agent", "https://claw.example/other"):
+        for url in ("http://claw.example.com/hooks/agent", "https://claw.example.com/hooks/agent?token=x",
+                    "https://user:pass@claw.example.com/hooks/agent", "https://claw.example.com/other"):
             with self.subTest(url=url), self.assertRaises(k.KimiClawPilotError):
                 self.dispatch(hook_url=url)
 
@@ -111,6 +147,17 @@ class KimiClawAdapterTests(unittest.TestCase):
             raise urllib.error.HTTPError(URL, 401, TOKEN, {}, io.BytesIO(TOKEN.encode()))
         with self.assertRaisesRegex(k.KimiClawPilotError, "authentication rejected") as caught:
             self.dispatch(opener=denied)
+        self.assertNotIn(TOKEN, str(caught.exception))
+
+    def test_redirect_http_error_is_redacted_and_not_retried(self):
+        calls = 0
+        def redirected(*_a, **_k):
+            nonlocal calls
+            calls += 1
+            raise urllib.error.HTTPError(URL, 302, TOKEN, {"Location": "https://attacker.example"}, None)
+        with self.assertRaisesRegex(k.KimiClawPilotError, "HTTP 302") as caught:
+            self.dispatch(opener=redirected)
+        self.assertEqual(calls, 1)
         self.assertNotIn(TOKEN, str(caught.exception))
 
     def test_transport_errors_are_redacted(self):
@@ -133,7 +180,7 @@ class KimiClawAdapterTests(unittest.TestCase):
     def test_receipt_contains_no_endpoint_or_token(self):
         value = k.receipt_json(self.dispatch())
         self.assertNotIn(TOKEN, value)
-        self.assertNotIn("claw.example", value)
+        self.assertNotIn(HOST, value)
         self.assertIn('"provider":"kimi-claw/openclaw-hook"', value)
 
 
