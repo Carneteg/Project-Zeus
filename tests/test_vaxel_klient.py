@@ -368,6 +368,51 @@ class Kostnadsvag(RunTask):
         c.kostnadsvag, c.total_sek, c.calls = "vaxel", 0.5, 1
         self.assertEqual(worker.vaxel_usage({"cost_sek": 9.0, "tokens_in": 3}, c), {"tokens_in": 3})
 
+    def test_switchboard_error_mid_run_never_falls_back_to_a_direct_call(self):
+        """#143 (Codex 6354557097): a vaxel task whose switchboard call fails
+        mid-run (5xx, quota, transport) fails without a direct model call and
+        without cost_sek; the real agent loop runs, only the network is faked."""
+        agent.run_agent = self.saved[0]
+
+        direkta = []
+
+        class Direkt:
+            # Records instead of failing: the worker catches exceptions from the run.
+            def __init__(inner):
+                inner.messages = inner
+            def create(inner, **kw):
+                direkta.append(kw)
+                raise RuntimeError("direkt modellanrop")
+        fel = {
+            "5xx": lambda req: worker.urllib.error.HTTPError(req.full_url, 502, "Bad Gateway", {}, io.BytesIO(b'{"fel":"leverantor_fel"}')),
+            "kvot": lambda req: worker.urllib.error.HTTPError(req.full_url, 429, "Too Many", {}, io.BytesIO(b'{"fel":"budget_sparr"}')),
+            "transport": lambda req: worker.urllib.error.URLError("connection reset"),
+        }
+        saved_urlopen, saved_client = worker.urllib.request.urlopen, agent.client
+        try:
+            agent.client = Direkt()
+            for namn, gor in fel.items():
+                with self.subTest(fel=namn):
+                    anrop = []
+
+                    def urlopen(req, timeout=None, gor=gor):
+                        anrop.append(req.full_url)
+                        raise gor(req)
+                    worker.urllib.request.urlopen = urlopen
+                    self.db.rows["agent_tasks"] = [{"id": TASK, "status": "claimed", "claimed_by": "w1"}]
+                    self.db.rows["agent_workers"] = [{"id": "w1", "enabled": True}]
+                    self.db.rows["zeus_installningar"] = [{"nyckel": "exekverare.via_vaxel", "varde": True}]
+                    worker.run_task(self.db, "w1", {"id": TASK, "goal": "[TEXTLÄGE] x", "workspace_id": WS,
+                                                    "kostnadsvag": "vaxel", "budget_sek": 10}, 5)
+                    row = self.db.rows["agent_tasks"][0]
+                    self.assertEqual(len(anrop), 1, (anrop, row))
+                    self.assertTrue(anrop[0].endswith("/functions/v1/vaxel"))
+                    self.assertEqual(row["status"], "failed", row)
+                    self.assertNotIn("cost_sek", row)
+                    self.assertEqual(len(direkta), 0, "den direkta modellklienten anropades")
+        finally:
+            worker.urllib.request.urlopen, agent.client = saved_urlopen, saved_client
+
 
 class AgentLoop(unittest.TestCase):
     """Found in the first paid run (2026-10-12): a tool call's input came back

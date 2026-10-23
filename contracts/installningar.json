@@ -319,7 +319,8 @@
           "lang_kontext_faktor",
           "aktiv",
           "kalla",
-          "kontrollerad_den"
+          "kontrollerad_den",
+          "kontext_tak_tokens"
         ]
       },
       "kommandobryggan": {
@@ -329,7 +330,7 @@
       "angra": true,
       "status": "i_drift",
       "sites": "byggd",
-      "anmarkning": "Cache- och långa-underlag-kolumnerna finns när 038 körts."
+      "anmarkning": "Cache- och långa-underlag-kolumnerna finns när 038 körts. kontext_tak_tokens (modellens största input per anrop, krävs för research) finns när 146 körts."
     },
     {
       "id": "prisandringar",
@@ -447,6 +448,70 @@
       "status": "migration 115",
       "sites": "att_bygga",
       "anmarkning": "Så länge hoppas en leverantör över när dess nyckel saknade krediter eller avvisades (standard 60 min). Därefter prövas den igen; Kontrollera igen släpper den direkt."
+    },
+    {
+      "id": "budget.manadstak_totalt_sek",
+      "omrade": "Board OS och intäktstrappan",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "budget.manadstak_totalt_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Styrelsen",
+        "falt": "budget.manadstak_totalt_sek"
+      },
+      "angra": true,
+      "status": "migration 146",
+      "sites": "att_bygga",
+      "anmarkning": "Gemensamt månadstak för alla arbetsytor och kostnadsvägar (C1 §7, Tobias 2026-10-22: 500 kr). Förbrukat plus aktiva reservationer prövas mot det under ett globalt lås."
+    },
+    {
+      "id": "vaxel.websok_sek_per_sokning",
+      "omrade": "kaskadens trösklar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "vaxel.websok_sek_per_sokning"
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "vaxel.websok_sek_per_sokning"
+      },
+      "angra": true,
+      "status": "migration 146",
+      "sites": "att_bygga",
+      "anmarkning": "Pris per webbsökning i klassen research (C1 §7.2d). Tomt betyder okänt pris, och då görs inget researchanrop."
+    },
+    {
+      "id": "vaxel.websok_max_per_anrop",
+      "omrade": "kaskadens trösklar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "vaxel.websok_max_per_anrop"
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "vaxel.websok_max_per_anrop"
+      },
+      "angra": true,
+      "status": "migration 146",
+      "sites": "att_bygga",
+      "anmarkning": "Högsta max_uses per researchanrop (C1 §7.2d), standard 3."
+    },
+    {
+      "id": "vaxel.research_sparrad",
+      "omrade": "kaskadens trösklar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "vaxel.research_sparrad"
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "vaxel.research_sparrad"
+      },
+      "angra": true,
+      "status": "migration 146",
+      "sites": "att_bygga",
+      "anmarkning": "Sätts av databasen när ett researchanrop kostade mer än det värsta fallet (over_worst). Ägaren häver spärren efter att katalogen rättats."
     },
     {
       "id": "marknadsdata.tak_sek_per_dygn",

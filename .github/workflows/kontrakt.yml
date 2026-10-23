@@ -30,7 +30,9 @@ jobs:
   sites:
     name: Kommandobryggans klienttester
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Playwrights Chromium-installation har överskridit 10 minuter på kalla GitHub-runners.
+    # Behåll steget obligatoriskt men ge hela klientjobbet marginal att slutföra användarresan.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -89,6 +91,8 @@ jobs:
         run: sh tests/db/selftest.sh
       - name: Mandatreglernas lås med två samtidiga sessioner (099)
         run: sh tests/db/samtidighet_099.sh
+      - name: Gemensamt budgettak med två samtidiga sessioner (146)
+        run: sh tests/db/larande_kontroll.sh
 
   vaxel:
     name: Växeln (Edge Function)
