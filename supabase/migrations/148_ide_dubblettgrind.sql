@@ -183,10 +183,8 @@ begin
   if length(v_titel) < 3 or length(v_titel) > 200 then
     raise exception 'zeus_spärr: titeln ska vara 3–200 tecken';
   end if;
-  if fel is not null then
-    raise exception 'zeus_spärr: %', fel;
-  end if;
-
+  -- Klassificera före affärskortets schema. Ett internt kod-/metodfynd
+  -- ska kunna styras till lärande även när det saknar affärsfält.
   v_klass := zeus_kandidat_klass(p_kort);
   if v_klass = 'zeus_formaga' then
     raise exception using
@@ -198,6 +196,9 @@ begin
     raise exception using
       message = 'zeus_spärr: oklar användning; inget bygge startades',
       hint = 'Ange kort.anvandning som affarside eller zeus_formaga efter att syfte, mottagare och leverans har skilts åt.';
+  end if;
+  if fel is not null then
+    raise exception 'zeus_spärr: %', fel;
   end if;
 
   -- Samma arbetsyta får bara göra kontroll+insert i en transaktion åt gången.
@@ -272,7 +273,11 @@ begin
     perform set_config('request.jwt.claims', owner_claims, true);
     fore := (select count(*) from zeus_ideer);
     begin
-      perform zeus_ide_skapa('Tokenbesparing för Zeus', kort || '{"anvandning":"zeus_formaga"}'::jsonb, null);
+      perform zeus_ide_skapa(
+        'Tokenbesparing för Zeus',
+        '{"anvandning":"zeus_formaga","github":{"repo":"https://github.com/example/token-saver"}}'::jsonb,
+        null
+      );
       msg := 'en intern Zeus-förmåga blev affärsidé';
     exception when others then
       get stacked diagnostics detail = pg_exception_detail, hint = pg_exception_hint;
