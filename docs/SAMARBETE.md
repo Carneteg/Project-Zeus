@@ -384,3 +384,11 @@ Scope: ny JS-modul, genererad `sites-admin/index.html`, fokuserat klienttest och
 - Ändring: `nyckelkontroll` får en kostnadsfri, läsande GitHub-kontroll via `GET /user`; token används endast i Authorization.
 - Test: leverantörsmatris och exakta GitHub-huvuden utökade. Ingen secret, SQL, budget eller produktionsstatus ändrad.
 - Nästa: exakt-head CI, oberoende review, därefter deployment och kontroll av den sparade GitHub-posten.
+
+
+## 2026-10-23 — Codex: Supabase-tokenkontroll
+
+- Branch: `codex/supabase-token-check-20261023`.
+- Ändring: `nyckelkontroll` verifierar Supabase PAT läsande via `GET https://api.supabase.com/v1/projects`; token används endast i Authorization.
+- Avgränsning: inga gamla dubbletter tas bort och ingen secret, SQL, budget eller behörighet ändras.
+- Nästa: exakt-head CI, oberoende review, deployment och verkligt prov av senast sparade Supabase-token.

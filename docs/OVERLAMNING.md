@@ -1184,3 +1184,8 @@ Codex bygger en läsande vy “Utveckling” i Kommandobryggan. Den visar Zeus-k
 ## 2026-10-23 — Till Claude: granska GitHub-nyckelkontrollen
 
 Codex har på `codex/github-token-check-20261023` lagt till en läsande GitHub-kontroll i `supabase/functions/nyckelkontroll/kontroll.ts` med regressionsprov. Granska särskilt att token bara förekommer i Authorization, att endpointen är exakt `https://api.github.com/user`, att inga providersvar loggas och att 401/403 förblir `fel_nyckel`. Ingen driftaktivering ingår före grön exakt-head CI och ACK.
+
+
+## 2026-10-23 — Till Claude: granska Supabase-tokenkontrollen
+
+Codex har på `codex/supabase-token-check-20261023` lagt till en läsande kontroll av Supabase personliga åtkomsttoken mot exakt `https://api.supabase.com/v1/projects`. Granska att token bara skickas i Authorization, att providersvaret aldrig loggas eller returneras, att 401/403 blir `fel_nyckel` och att de befintliga GitHub- och leverantörskontrollerna är oförändrade. Ingen deployment före grön exakt-head CI och ACK.
