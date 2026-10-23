@@ -3,7 +3,7 @@ import json
 import unittest
 import urllib.error
 
-import kimi_claw_adapter as k
+from cloud import kimi_claw_adapter as k
 
 
 TOKEN = "pilot-token-with-at-least-24-chars"
