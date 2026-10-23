@@ -69,6 +69,7 @@ begin
            i.created_at
     from zeus_ideer i
     where i.workspace_id = v_ws
+      and i.status in ('analys', 'vantar_godkannande', 'godkand')
       and lower(i.titel) not like 'selftest%'
       -- GitHubs migrationssvit skapar alla äldre fixturer som postgres i en
       -- gemensam transaktion. Där provas grinden endast när 148:s eget prov
@@ -82,6 +83,7 @@ begin
            p.created_at
     from board_projects p
     where (p.workspace_id is null or p.workspace_id = v_ws)
+      and p.status in ('aktiv', 'pausad')
       and lower(p.name) not like 'selftest%'
       and (session_user <> 'postgres'
            or coalesce(current_setting('zeus.dubblett_selftest', true), '') = '1')
@@ -186,6 +188,12 @@ begin
   -- Klassificera före affärskortets schema. Ett internt kod-/metodfynd
   -- ska kunna styras till lärande även när det saknar affärsfält.
   v_klass := zeus_kandidat_klass(p_kort);
+  -- Bevakningsfynd måste klassificeras uttryckligt. Bakåtkompatibel fallback
+  -- till affärsidé gäller bara ägarens egna kort och äldre manuella anrop.
+  if v_kalla in ('bevakning', 'github')
+     and btrim(coalesce(p_kort ->> 'anvandning', '')) = '' then
+    v_klass := 'oklar';
+  end if;
   if v_klass = 'zeus_formaga' then
     raise exception using
       message = 'zeus_spärr: intern Zeus-förmåga; ingen affär eller nytt kundprojekt startades',
@@ -310,6 +318,15 @@ begin
   begin
     perform set_config('zeus.dubblett_selftest', '1', true);
     perform set_config('request.jwt.claims', '', true);
+    insert into board_projects (name, thesis, status, workspace_id)
+    values ('Lokala AI-nyhetspoddar',
+            'Kort lokal podd om relevanta AI-nyheter för små svenska företag',
+            'dödad', ws);
+    dubbletter := zeus_ide_dubbletter('Lokala AI-nyhetspoddar', kort, ws);
+    if jsonb_array_length(dubbletter) <> 0 then
+      msg := 'ett dödat projekt blockerade en omstart';
+    end if;
+
     insert into board_projects (name, thesis, status, workspace_id)
     values ('Lokal AI-nyhetspodd för företag',
             'Kort lokal podd om relevanta AI-nyheter för små svenska företag',
