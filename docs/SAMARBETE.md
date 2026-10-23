@@ -382,3 +382,8 @@ Scope: ny JS-modul, genererad `sites-admin/index.html`, fokuserat klienttest och
 ### 2026-10-23 — Codex: första G2-bygget, händelsestyrd mottagare
 
 Den manuella molnworkflown kompletteras med `repository_dispatch: zeus-work-available`. Ett separat admissionjobb utan miljö eller secrets nekar fel identitet, avsändare, repo/ref/workflow, gammal signal och utökad payload. Endast godkänd signal når befintlig `zeus-cloud-executor`; databasen behåller claim/lease/fence/budgetauktoritet. 9/9 lokala prov och py_compile gröna; en mutation som tar bort avsändarkontrollerna gav tre avsedda fel. Detta är mottagaren, inte komplett obemannad drift: atomisk DB-sändare/dedup/ACK och verkligt avbrottsprov återstår.
+
+
+### 2026-10-23 — Codex: #174:s två transportblockerare rättade
+
+Oberoende exakt-head-review av `5302d28e` fann att sändaren godtog offsettid som receivern nekade efter GitHub 204 och att valfri HTTPS-`SUPABASE_URL` kunde få servernyckeln. Adaptern kräver nu exakt Zeus-origin, skickar nyckeln endast som `apikey`, kräver kanonisk UTC-millisekund med `Z` och korsprovar tidskontraktet mot Pythonreceivern. Lokalt 15/15 HTTP-/korskontraktstest gröna. Ingen SQL, deploy, secret, flagga, behörighet eller driftaktivering; Zeus-providerkostnad 0 kr, CI-plattformskostnad okänd. Ny exakt-head-CI och ny oberoende review krävs.
