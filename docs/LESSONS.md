@@ -405,3 +405,6 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 - GitHub-nycklar får inte markeras fungerande bara för att de är sparade. Kontrollera dem serverbundet med läsande `GET /user`, fast GitHub API-version och token endast i Authorization; exponera aldrig token eller providersvar. (2026-10-23)
 
 - 2026-10-23, Codex: En Supabase-koppling ska verifiera en personlig åtkomsttoken mot Management API, inte en publik projekt- eller service_role-nyckel. Använd endast läsande `GET /v1/projects`, skicka token bara i Authorization och spara aldrig projektsvaret.
+
+
+- 2026-10-23, Codex: Gate 0 måste verifiera både migrationshistorik och driftsatta Edge Functions. Main/CI kan innehålla 146/148 och wake-adapter utan att produktionen gör det; håll beroende runtime stängd tills exakt produktionskvitto finns.
