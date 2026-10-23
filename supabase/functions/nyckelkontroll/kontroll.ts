@@ -38,6 +38,17 @@ export function kontrollFor(kind: string, key: string, basUrl?: string | null): 
     case "vercel":
       // Projektbygget (081): den inloggade användaren, kostar inget.
       return { url: "https://api.vercel.com/v2/user", headers: bearer };
+    case "supabase":
+      // Supabase Management API: projektlistan är läsande och verifierar en PAT.
+      // Nyckeln finns bara i Authorization; inga projektdetaljer sparas eller returneras.
+      return {
+        url: "https://api.supabase.com/v1/projects",
+        headers: {
+          Authorization: `Bearer ${key}`,
+          Accept: "application/json",
+          "User-Agent": "Project-Zeus-nyckelkontroll",
+        },
+      };
     case "github":
       // GitHub: den autentiserade användaren. GET /user är läsande och kostnadsfritt.
       // GitHub kräver sitt versionshuvud; nyckeln finns bara i Authorization.
