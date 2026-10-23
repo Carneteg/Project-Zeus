@@ -793,6 +793,14 @@ class ResaIdeFranFil(unittest.TestCase):
         p.goto(HEM + "#archive")
         p.wait_for_selector("#archiveIdeas .archive-entry", timeout=15000)
         self.assertIn("Idé som avslås", p.inner_text("#archiveIdeas"))
+        # Arkivet läses om var femte sekund; en öppen post ska inte fällas ihop av en
+        # omläsning som inte ändrat något.
+        p.click("#archiveIdeas .archive-entry summary")
+        forsta = p.inner_text("#archiveMessage")
+        p.wait_for_function("t => document.getElementById('archiveMessage').textContent.includes('uppdaterad')"
+                            " && document.getElementById('archiveMessage').textContent !== t", arg=forsta, timeout=15000)
+        self.assertTrue(p.evaluate("document.querySelector('#archiveIdeas .archive-entry').open"),
+                        "en omläsning utan ändring fällde ihop den öppna posten")
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
