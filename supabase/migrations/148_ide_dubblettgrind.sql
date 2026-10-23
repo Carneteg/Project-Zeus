@@ -61,6 +61,7 @@ begin
     where p.workspace_id is null or p.workspace_id = v_ws
   ), raknade as (
     select k.*,
+           (select count(*) from unnest(v_titel_tokens) x where x = any(k.titel_tokens)) as titel_gemensamma,
            (select count(*) from unnest(v_tokens) x where x = any(k.tokens)) as gemensamma,
            case
              when k.titel_tokens = v_titel_tokens then 1::numeric
@@ -73,7 +74,7 @@ begin
     select *
     from raknade
     where titel_tokens = v_titel_tokens
-       or (gemensamma >= 3 and likhet >= 0.72)
+       or (titel_gemensamma >= 2 and gemensamma >= 4 and likhet >= 0.65)
     order by likhet desc, created_at desc, id
     limit 5
   )
@@ -196,6 +197,7 @@ returns table (test text, ok boolean, detalj text)
 language plpgsql security definer set search_path = public as $$
 declare
   ws uuid := (select id from zeus_workspaces where slug = 'zeus');
+  owner_claims text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
   kort jsonb := jsonb_build_object(
     'problem', 'Företag saknar en kort lokal podd om relevanta AI-nyheter.',
     'malgrupp', 'Små svenska företag',
@@ -243,6 +245,7 @@ begin
     end if;
 
     fore := (select count(*) from zeus_ideer);
+    perform set_config('request.jwt.claims', owner_claims, true);
     begin
       perform zeus_ide_skapa('AI nyhetspodd lokalt för svenska företag', kort, null);
       if msg is null then msg := 'dubbletten skapades ändå'; end if;
@@ -267,7 +270,7 @@ begin
   -- 2. En tydligt annan idé går vidare och samma idé blockeras därefter.
   msg := null;
   begin
-    perform set_config('request.jwt.claims', '', true);
+    perform set_config('request.jwt.claims', owner_claims, true);
     svar := zeus_ide_skapa('Självtest 148 kvittoläsare', kort || jsonb_build_object(
       'problem', 'Ekonomer behöver läsa kvitton från en särskild testfil.',
       'malgrupp', 'Redovisningsbyråer'
