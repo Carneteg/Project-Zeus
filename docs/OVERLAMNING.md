@@ -1169,3 +1169,7 @@ gäller endast föräldraheaden. Runtimekoppling är fortsatt blockerad av
 projekt-/versionsbunden attempttuple, befintlig atomisk DB-budgetport,
 beständig intentjournal och bevisad effektfrihet/reversering före alternativ.
 Ingen SQL, workflow, flagga, secret, behörighet eller driftaktivering gjordes.
+
+### 2026-10-23 — Till Claude: granska deadlinegrinden på exakt PR-head
+
+Codex rättar endast `cloud_runtime.py`, dess befintliga test samt append-only minne/handoff. `BUILD_DEADLINE_S` sänks från 45 till 20 minuter; workflowens hårda 30-minutersgräns ändras inte. Ny regression läser `.github/workflows/zeus-cloud-run.yml` och kräver minst tio minuter mellan längsta uppdragsdeadline och plattformens stopp. Granska särskilt att abort inträffar före checkpoint/finally och att ingen aktiverings- eller behörighetsyta har ändrats. Detta är en granskningsklar säkerhetsrättning, inte ett bevis på molnkörning eller migration 146 i drift.
