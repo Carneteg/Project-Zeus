@@ -1,0 +1,321 @@
+"""Tester för Kains poller (149). Inga nätverksanrop, inga riktiga token.
+
+Täcker: fel/rätt token, token i URL, idempotens vid omstart, dubbel claim,
+lease-expiry, scope/size i envelopen, secretredigering, restart-återställning
+och att poller aldrig rör service_role eller kör shell-kommandon från uppdrag.
+"""
+
+from __future__ import annotations
+
+import inspect
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from cloud.kain import gateway as gateway_modul
+from cloud.kain import poller as poller_modul
+from cloud.kain.envelope import Envelope, validera
+from cloud.kain.gateway import Gateway, GatewayError, GatewayObehorig, GatewaySparr
+from cloud.kain.poller import Poller, load_config
+from cloud.kain.redact import redact
+
+RATT_TOKEN = "zkain_" + "ab" * 32
+FEL_TOKEN = "zkain_" + "zz" * 32  # ogiltigt: 'z' är inte hex
+WS = "11111111-2222-3333-4444-555555555555"
+WS_ANNAN = "22222222-3333-4444-5555-666666666666"
+JOBB = "3f6f8b9a-2c1d-4e5f-8a9b-0c1d2e3f4a5b"
+
+
+def jobb(**over):
+    bas = {
+        "id": JOBB,
+        "workspace_id": WS,
+        "agent_profile": "kain-main",
+        "payload": {"uppgift": "testa"},
+        "status": "claimed",
+        "attempts": 1,
+        "max_attempts": 3,
+        "lease_until": "2030-01-01T00:00:00+00:00",
+    }
+    bas.update(over)
+    return bas
+
+
+def gateway_stub(**over):
+    g = Gateway.__new__(Gateway)
+    for nyckel, värde in {"url": "https://gateway.example/kain-gateway", "token": RATT_TOKEN,
+                          "instance": "kain-test", **over}.items():
+        object.__setattr__(g, nyckel, värde)
+    return g
+
+
+def http_fel(code: int, kropp: dict) -> gateway_modul.urllib.error.HTTPError:
+    return gateway_modul.urllib.error.HTTPError(
+        "https://gateway.example/kain-gateway", code, "fel", {},
+        io.BytesIO(json.dumps(kropp).encode("utf-8")),
+    )
+
+
+class FejkProcess:
+    def __init__(self, returncode: int, stderr: str = ""):
+        self.returncode = returncode
+        self.stderr = stderr
+
+    def communicate(self, timeout=None):
+        return "", self.stderr
+
+    def kill(self):
+        pass
+
+    def wait(self):
+        pass
+
+
+class GatewayTest(unittest.TestCase):
+    def test_fel_token_nekas_i_konstruktorn(self):
+        with self.assertRaises(GatewayError) as fel:
+            Gateway(url="https://gateway.example/kain-gateway", token=FEL_TOKEN, instance="kain-test")
+        self.assertIn("fel format", str(fel.exception))
+        with self.assertRaises(GatewayError):
+            Gateway(url="https://gateway.example/kain-gateway", token="någotannat", instance="kain-test")
+
+    def test_http_url_nekas(self):
+        with self.assertRaises(GatewayError):
+            Gateway(url="http://gateway.example/kain-gateway", token=RATT_TOKEN, instance="kain-test")
+
+    def test_token_i_url_nekas(self):
+        with self.assertRaises(GatewayError):
+            Gateway(url="https://gateway.example/kain-gateway?token=" + RATT_TOKEN,
+                    token=RATT_TOKEN, instance="kain-test")
+
+    def test_rätt_token_accepteras(self):
+        self.assertTrue(gateway_stub()._token_ok())
+
+    def test_url_som_byggs_innehåller_aldrig_token(self):
+        g = gateway_stub()
+        with mock.patch.object(gateway_modul.urllib.request, "urlopen") as urlopen:
+            urlopen.return_value.__enter__ = lambda s: s
+            urlopen.return_value.__exit__ = lambda *a: False
+            urlopen.return_value.read.return_value = json.dumps(
+                {"contract_version": 1, "resultat": {"job": None}}).encode()
+            g.claim()
+        request = urlopen.call_args.args[0]
+        self.assertNotIn(RATT_TOKEN, request.full_url)
+        self.assertEqual(request.headers.get("Authorization"), f"Bearer {RATT_TOKEN}")
+
+    def test_401_gör_obehörig(self):
+        g = gateway_stub()
+        fel = http_fel(401, {"fel": {"kod": "obehorig", "meddelande": "obehorig"}})
+        with mock.patch.object(gateway_modul.urllib.request, "urlopen", side_effect=fel):
+            with self.assertRaises(GatewayObehorig) as fel_ut:
+                g.claim()
+        self.assertNotIn(RATT_TOKEN, str(fel_ut.exception))
+
+    def test_409_gör_sparr(self):
+        g = gateway_stub()
+        fel = http_fel(409, {"fel": {"kod": "sparr", "meddelande": "leasen har gått ut"}})
+        with mock.patch.object(gateway_modul.urllib.request, "urlopen", side_effect=fel):
+            with self.assertRaises(GatewaySparr):
+                g.heartbeat(JOBB)
+
+    def test_500_blir_gateway_error_utan_inämdetaljer(self):
+        g = gateway_stub()
+        fel = http_fel(500, {"fel": {"kod": "internt_fel", "meddelande": "internt fel"}})
+        with mock.patch.object(gateway_modul.urllib.request, "urlopen", side_effect=fel):
+            with self.assertRaises(GatewayError) as fel_ut:
+                g.claim()
+        self.assertNotIn("connection", str(fel_ut.exception))
+
+    def test_nätverksfel_redigerar_orsak(self):
+        g = gateway_stub()
+        with mock.patch.object(gateway_modul.urllib.request, "urlopen",
+                               side_effect=OSError("connection refused 10.0.0.1:443")):
+            with self.assertRaises(GatewayError) as fel:
+                g.claim()
+        self.assertNotIn("10.0.0.1", str(fel.exception))
+        self.assertNotIn("refused", str(fel.exception))
+
+
+class EnvelopeTest(unittest.TestCase):
+    def konfig(self):
+        return frozenset({WS}), frozenset({"kain-main"})
+
+    def test_giltigt_jobb_accepteras(self):
+        env, fel = validera(jobb(), *self.konfig())
+        self.assertIsNone(fel)
+        self.assertEqual(env.job_id, JOBB)
+
+    def test_scope_utanför_workspaces_nekas(self):
+        _, fel = validera(jobb(workspace_id=WS_ANNAN), *self.konfig())
+        self.assertIn("arbetsyta", fel)
+
+    def test_agent_profile_utanför_allowlist_nekas(self):
+        _, fel = validera(jobb(agent_profile="root"), *self.konfig())
+        self.assertIn("agent_profile", fel)
+
+    def test_stor_payload_nekas(self):
+        _, fel = validera(jobb(payload={"data": "x" * 70000}), *self.konfig())
+        self.assertIn("64 KiB", fel)
+
+    def test_ovantade_falt_nekas(self):
+        _, fel = validera(jobb(hemlig_nyckel="x"), *self.konfig())
+        self.assertIn("okända fält", fel)
+
+    def test_payload_som_sträng_nekas(self):
+        _, fel = validera(jobb(payload="rm -rf /"), *self.konfig())
+        self.assertIn("objekt", fel)
+
+    def test_till_resultat_bygger_complete(self):
+        env, _ = validera(jobb(), *self.konfig())
+        kropp = env.till_resultat("failed", None, "något gick sönder")
+        self.assertEqual(kropp["status"], "failed")
+        self.assertNotIn("result", kropp)
+        kropp = Envelope.till_resultat(env, "completed", {"svar": 1}, None)
+        self.assertEqual(kropp["status"], "completed")
+        self.assertEqual(kropp["result"], {"svar": 1})
+
+
+class PollerTest(unittest.TestCase):
+    def sattupp(self, **env_over):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        spool = Path(tmp.name) / "spool"
+        env = {
+            "KAIN_GATEWAY_URL": "https://gateway.example/kain-gateway",
+            "KAIN_BEARER_TOKEN": RATT_TOKEN,
+            "KAIN_INSTANCE": "kain-test",
+            "KAIN_WORKSPACES": WS,
+            "KAIN_AGENT_PROFILES": "kain-main",
+            "KAIN_RUNNER": "python3 /opt/kain/runner.py",
+            "KAIN_SPOOL": str(spool),
+        }
+        env.update(env_over)
+        return load_config(env), spool
+
+    def test_load_config_fail_closed(self):
+        nycklar = {
+            "KAIN_GATEWAY_URL": "https://gateway.example/kain-gateway",
+            "KAIN_BEARER_TOKEN": RATT_TOKEN,
+            "KAIN_WORKSPACES": WS,
+            "KAIN_AGENT_PROFILES": "kain-main",
+            "KAIN_RUNNER": "true",
+        }
+        for nyckel in nycklar:
+            env = dict(nycklar)
+            del env[nyckel]
+            with self.assertRaises(ValueError, msg=nyckel):
+                load_config(env)
+
+    def test_aterstall_omstart_frigor_gamla_claims(self):
+        config, spool = self.sattupp()
+        poller = Poller(config)
+        (spool / f"claim-{JOBB}.json").write_text(json.dumps({"job_id": JOBB}))
+        with mock.patch.object(poller.gateway, "release") as release:
+            poller.aterstall_omstart()
+        release.assert_called_once()
+        self.assertIn("omstart", release.call_args.args[1])
+        self.assertFalse((spool / f"claim-{JOBB}.json").exists())
+
+    def test_dubbel_claim_kor_inte_runner(self):
+        config, _ = self.sattupp()
+        poller = Poller(config)
+        with mock.patch.object(poller.gateway, "claim", return_value=None), \
+             mock.patch.object(poller.gateway, "complete") as complete, \
+             mock.patch.object(poller_modul.time, "sleep"), \
+             mock.patch.object(poller_modul.subprocess, "Popen") as popen:
+            poller.loop(varv=3)
+        complete.assert_not_called()
+        popen.assert_not_called()
+
+    def test_ogiltig_envelope_permanent_failas(self):
+        config, _ = self.sattupp()
+        poller = Poller(config)
+        with mock.patch.object(poller.gateway, "complete") as complete, \
+             mock.patch.object(poller_modul.subprocess, "Popen") as popen:
+            poller.hantera_jobb(jobb(workspace_id=WS_ANNAN))
+        complete.assert_called_once()
+        self.assertEqual(complete.call_args.args[1], "failed")
+        self.assertIn("envelope_invalid", complete.call_args.kwargs["fel"])
+        popen.assert_not_called()
+
+    def test_runner_lyckas_rapporterar_complete(self):
+        config, spool = self.sattupp()
+        poller = Poller(config)
+
+        def fejk_runner(argv, **_):
+            (spool / f"result-{JOBB}.json").write_text(json.dumps({
+                "status": "completed", "result": {"svar": "klart"},
+                "tokens_in": 10, "tokens_out": 20, "cost_sek": 0.5,
+            }))
+            return FejkProcess(0)
+
+        with mock.patch.object(poller.gateway, "complete") as complete, \
+             mock.patch.object(poller.gateway, "kor", return_value={}), \
+             mock.patch.object(poller_modul.subprocess, "Popen", side_effect=fejk_runner):
+            poller.hantera_jobb(jobb())
+        complete.assert_called_once_with(JOBB, "completed", resultat={"svar": "klart"},
+                                         fel=None, tokens_in=10, tokens_out=20, cost_sek=0.5)
+
+    def test_runner_med_secret_i_stderr_redigeras(self):
+        config, _ = self.sattupp()
+        poller = Poller(config)
+
+        def fejk_runner(argv, **_):
+            return FejkProcess(1, "sk-kimi-HEMLIG12345 exploderade")
+
+        with mock.patch.object(poller.gateway, "complete") as complete, \
+             mock.patch.object(poller.gateway, "release") as release, \
+             mock.patch.object(poller.gateway, "kor", return_value={}), \
+             mock.patch.object(poller_modul.subprocess, "Popen", side_effect=fejk_runner):
+            poller.hantera_jobb(jobb())
+        release.assert_called_once()
+        self.assertNotIn("sk-kimi-HEMLIG12345", release.call_args.args[1])
+        complete.assert_not_called()
+
+    def test_lease_expiry_under_korning_frigors(self):
+        config, spool = self.sattupp()
+        poller = Poller(config)
+
+        def fejk_runner(argv, **_):
+            (spool / f"result-{JOBB}.json").write_text(json.dumps({"status": "completed"}))
+            return FejkProcess(0)
+        with mock.patch.object(poller.gateway, "kor", return_value={}), \
+             mock.patch.object(poller.gateway, "complete", side_effect=GatewaySparr("leasen har gått ut")), \
+             mock.patch.object(poller.gateway, "release") as release, \
+             mock.patch.object(poller_modul.subprocess, "Popen", side_effect=fejk_runner):
+            poller.hantera_jobb(jobb())
+        release.assert_called_once()
+
+    def test_token_nekas_avbryter_med_exit_3(self):
+        config, _ = self.sattupp()
+        poller = Poller(config)
+        with mock.patch.object(poller.gateway, "claim", side_effect=GatewayObehorig("obehorig")):
+            with self.assertRaises(SystemExit) as fel:
+                poller.loop(varv=1)
+        self.assertEqual(fel.exception.code, 3)
+
+    def test_ingen_shell_och_ingen_service_role(self):
+        poller_käll = inspect.getsource(poller_modul)
+        self.assertNotIn("shell=True", poller_käll)
+        self.assertIn("shell=False", poller_käll)
+        for modul in (poller_modul, gateway_modul):
+            käll = inspect.getsource(modul)
+            self.assertNotIn("SUPABASE_SERVICE_ROLE_KEY", käll)
+            self.assertNotIn("service_role", käll)
+
+
+class RedactTest(unittest.TestCase):
+    def test_kanda_monster(self):
+        text = "sk-kimi-ABCDEFGH12345 ghp_abcdefghijklmnop zkain_" + "ab" * 32
+        rensat = redact(text)
+        self.assertNotIn("sk-kimi-ABCDEFGH12345", rensat)
+        self.assertNotIn("ghp_abcdefghijklmnop", rensat)
+        self.assertNotIn("zkain_", rensat)
+        self.assertIn("[REDAKT]", rensat)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1189,3 +1189,23 @@ Codex har på `codex/github-token-check-20261023` lagt till en läsande GitHub-k
 ## 2026-10-23 — Till Claude: granska Supabase-tokenkontrollen
 
 Codex har på `codex/supabase-token-check-20261023` lagt till en läsande kontroll av Supabase personliga åtkomsttoken mot exakt `https://api.supabase.com/v1/projects`. Granska att token bara skickas i Authorization, att providersvaret aldrig loggas eller returneras, att 401/403 blir `fel_nyckel` och att de befintliga GitHub- och leverantörskontrollerna är oförändrade. Ingen deployment före grön exakt-head CI och ACK.
+
+
+## 2026-10-24 — Till Claude: granska Kain-gateway (149) på exakt PR-head
+
+Gren `feat/kain-supabase-gateway-20261023` (DRAFT) lägger migration 149,
+Edge Function `kain-gateway` och pollern `cloud/kain/`. Granska särskilt:
+
+- att service-RPC:erna är revokerade från anon/authenticated/public och att
+  ägar-RPC:erna kräver `zeus_is_owner_or_sql()`;
+- att `kain_uppdrag_events` är append-only (update/delete revokerade även
+  för service_role) och att selftestet täcker dubbel claim, lease-expiry,
+  allowlist-scope och token-uppslag;
+- att Edge-funktionen aldrig läcker token eller råa fel (endast `kain_spärr:`-
+  meddelanden passeras), nekar frågesträng, och att poller-källan saknar
+  shell-exekvering och Supabase-nycklar;
+- att befintlig worker inte påverkas: inga ändringar i `agent_tasks`,
+  worker-filer eller existerande migrations.
+
+Ingen driftaktivering ingår: deploy (`--no-verify-jwt`) och token-
+provisionering kräver ägarbeslut enligt `docs/cloud/KAIN-GATEWAY.md`.
