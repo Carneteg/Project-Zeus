@@ -465,6 +465,11 @@ TOOLS = [
             "type": "object",
             "properties": {
                 "titel": {"type": "string"},
+                "anvandning": {
+                    "type": "string",
+                    "enum": ["affarside", "zeus_formaga"],
+                    "description": "Classify before filing: external paid product, or an internal Zeus capability."
+                },
                 "problem": {"type": "string"},
                 "malgrupp": {"type": "string"},
                 "efterfragan": {
@@ -502,7 +507,7 @@ TOOLS = [
                     "additionalProperties": False
                 }
             },
-            "required": ["titel", "problem", "malgrupp", "efterfragan", "konkurrenter",
+            "required": ["titel", "anvandning", "problem", "malgrupp", "efterfragan", "konkurrenter",
                          "intaktsmodell", "kostnad", "risker", "stoppvillkor", "github"],
             "additionalProperties": False
         }

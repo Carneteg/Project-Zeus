@@ -115,7 +115,7 @@ class IdeaScouting(unittest.TestCase):
                 calls.append((name, args))
                 return types.SimpleNamespace(execute=lambda: Res({"ide_id": "i9", "status": "analys"}))
         ops = worker.make_idea_ops(DB(), "t1")
-        card = {"titel": "Offertmallar", "problem": "p", "malgrupp": "m",
+        card = {"titel": "Offertmallar", "anvandning": "affarside", "problem": "p", "malgrupp": "m",
                 "efterfragan": [{"belagg": "b", "kalla": "k", "url": "https://x"}], "konkurrenter": "k",
                 "intaktsmodell": "i", "kostnad": "c", "risker": "r", "stoppvillkor": "s", "extra": "ignoreras"}
         out = ops["idea_submit"](card)
@@ -124,8 +124,16 @@ class IdeaScouting(unittest.TestCase):
         self.assertEqual(name, "zeus_ide_skapa")
         self.assertEqual(args["p_bevakning_task"], "t1")
         self.assertEqual(args["p_titel"], "Offertmallar")
+        self.assertEqual(args["p_kort"]["anvandning"], "affarside")
         self.assertNotIn("extra", args["p_kort"])
         self.assertEqual(set(args["p_kort"]), set(worker.IDEA_CARD_FIELDS))
+
+    def test_idea_submit_requires_an_explicit_use_class(self):
+        tool = next(t for t in agent.TOOLS if t["name"] == "idea_submit")
+        props = tool["parameters"]["properties"]
+        self.assertIn("anvandning", tool["parameters"]["required"])
+        self.assertEqual(props["anvandning"]["enum"], ["affarside", "zeus_formaga"])
+        self.assertIn("anvandning", worker.IDEA_CARD_FIELDS)
 
     def test_the_github_part_is_passed_only_when_given(self):
         calls = []

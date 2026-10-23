@@ -553,7 +553,7 @@ BOARD_MODE_MARKER = "[STYRELSE]"
 # an idea only from a running scouting task, caps the week and starts the
 # council (all skills, the judge and The board) for every idea.
 IDEA_SCOUT_MARKER = "[IDÉBEVAKNING]"
-IDEA_CARD_FIELDS = ("problem", "malgrupp", "efterfragan", "konkurrenter",
+IDEA_CARD_FIELDS = ("anvandning", "problem", "malgrupp", "efterfragan", "konkurrenter",
                     "intaktsmodell", "kostnad", "risker", "stoppvillkor")
 
 
