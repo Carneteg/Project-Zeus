@@ -392,3 +392,8 @@ Scope: ny JS-modul, genererad `sites-admin/index.html`, fokuserat klienttest och
 - Ändring: `nyckelkontroll` verifierar Supabase PAT läsande via `GET https://api.supabase.com/v1/projects`; token används endast i Authorization.
 - Avgränsning: inga gamla dubbletter tas bort och ingen secret, SQL, budget eller behörighet ändras.
 - Nästa: exakt-head CI, oberoende review, deployment och verkligt prov av senast sparade Supabase-token.
+
+
+### 2026-10-23 — Codex: Kimi Claw-transporten stänger redirect-/värdbindningsgap
+
+PR #181 behålls som isolerad pilotadapter. Officiellt OpenClaw-kontrakt för terminalt completion-kvitto och idempotens är återverifierat. Säkerhetsgranskningen hittade att standard-urllib kunde följa redirect och att hookvärden saknade separat hostbindning. Adaptern kräver nu pinnat DNS-värdnamn, exakt `/hooks/agent`, port 443 och vägrar redirects; ogiltig port, IP/localhost, hostmismatch och 302 provas. 15/15 fokuserade prov samt py_compile är gröna lokalt. OpenClaws replayminne töms vid gateway-omstart, därför kräver restart GitHub-avstämning och ingen blind retry. Ingen livehook, secret, GitHub-behörighet, SQL, workflow, flagga, deployment eller betald modellkörning användes. Exakt-head-CI och ny oberoende Claude-review återstår; hostad Kimi Claw saknar fortfarande verifierad extern hook.
