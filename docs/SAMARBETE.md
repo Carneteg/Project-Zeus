@@ -392,3 +392,14 @@ Scope: ny JS-modul, genererad `sites-admin/index.html`, fokuserat klienttest och
 - Ändring: `nyckelkontroll` verifierar Supabase PAT läsande via `GET https://api.supabase.com/v1/projects`; token används endast i Authorization.
 - Avgränsning: inga gamla dubbletter tas bort och ingen secret, SQL, budget eller behörighet ändras.
 - Nästa: exakt-head CI, oberoende review, deployment och verkligt prov av senast sparade Supabase-token.
+
+
+## 2026-10-23 — Codex: färskt V3-00 driftbevis
+
+- Bas: `main@70bb5a3ace46a237839f12cf61c03d58878c8827`.
+- Supabase `zxxxmxrhvhxpvgqebqhb`: `ACTIVE_HEALTHY`; migrationshistoriken slutar på 147. Migration 146 och 148 saknas.
+- Ingen Edge Function `moln-wake` är driftsatt. `nyckelkontroll` är aktiv som version 11 med JWT-skydd.
+- Bevis: `docs/evidence/ZEUS-V3-GATE0-DRIFT-20261023-1843.md`.
+- Kostnad: 0 kr i Zeus-providerkostnad; plattformskostnad okänd.
+- Blockerare: V3-00 är fortsatt stängd; 146/148 och wake-kedjan saknar produktionsbevis.
+- Nästa handling: håll beroende runtime blockerad och behandla #172/#174 som käll-/CI-bevis tills granskad driftordning finns.
