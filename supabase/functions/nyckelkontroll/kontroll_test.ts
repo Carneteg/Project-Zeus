@@ -8,7 +8,7 @@ const read = async (rel: string) => JSON.parse(await Deno.readTextFile(new URL(r
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 
 Deno.test("varje leverantör med automatisk kontroll prövas mot modellistan, nyckeln bara i en header", () => {
-  for (const kind of ["anthropic", "openai", "deepinfra", "nebius", "mistral", "moonshot", "gemini_aistudio", "instantly", "vercel", "stripe", "glasser"]) {
+  for (const kind of ["anthropic", "openai", "deepinfra", "nebius", "mistral", "moonshot", "gemini_aistudio", "instantly", "vercel", "github", "stripe", "glasser"]) {
     const k = kontrollFor(kind, "NYCKEL-123");
     assert(k, kind);
     assert(k!.url.startsWith("https://"), kind);
@@ -17,6 +17,12 @@ Deno.test("varje leverantör med automatisk kontroll prövas mot modellistan, ny
   }
   assertEquals(kontrollFor("gemini_vertex_eu", "x"), null);
   assertEquals(kontrollFor("jev", "x")!.url, "https://api.typesafe.ai/v1/models");
+  const github = kontrollFor("github", "GITHUB-TOKEN")!;
+  assertEquals(github.url, "https://api.github.com/user");
+  assertEquals(github.headers.Accept, "application/vnd.github+json");
+  assertEquals(github.headers["X-GitHub-Api-Version"], "2022-11-28");
+  assertEquals(github.headers["User-Agent"], "Project-Zeus-nyckelkontroll");
+  assertEquals(github.headers.Authorization, "Bearer GITHUB-TOKEN");
 });
 
 Deno.test("svar blir rätt status", () => {
