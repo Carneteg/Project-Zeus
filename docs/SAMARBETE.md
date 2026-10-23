@@ -385,3 +385,23 @@ Den manuella molnworkflown kompletteras med `repository_dispatch: zeus-work-avai
 ### 2026-10-23 — Codex: PR #172 återbaserad genom spårbar merge
 
 Utgång: mottagar-head `af934f5af1592b2c0a62a407752fb5fa549a732f`, main `5e67472436ed5e8d634262ce235467f1585038d8`. De sex exekverbara mottagarblobbarna är oförändrade; main-ändringarna och båda grenarnas journalposter ingår. Kostnad: 0 kr. Nästa grind är grön CI och separat review på synkcommitens exakta SHA, därefter färsk Claude-ACK; ingen merge eller driftaktivering före dessa bevis.
+
+## 2026-10-23 — Codex: GitHub-nyckelkontroll
+
+- Branch: `codex/github-token-check-20261023`.
+- Ändring: `nyckelkontroll` får en kostnadsfri, läsande GitHub-kontroll via `GET /user`; token används endast i Authorization.
+- Test: leverantörsmatris och exakta GitHub-huvuden utökade. Ingen secret, SQL, budget eller produktionsstatus ändrad.
+- Nästa: exakt-head CI, oberoende review, därefter deployment och kontroll av den sparade GitHub-posten.
+
+
+## 2026-10-23 — Codex: Supabase-tokenkontroll
+
+- Branch: `codex/supabase-token-check-20261023`.
+- Ändring: `nyckelkontroll` verifierar Supabase PAT läsande via `GET https://api.supabase.com/v1/projects`; token används endast i Authorization.
+- Avgränsning: inga gamla dubbletter tas bort och ingen secret, SQL, budget eller behörighet ändras.
+- Nästa: exakt-head CI, oberoende review, deployment och verkligt prov av senast sparade Supabase-token.
+
+
+## 2026-10-23 — Codex: wake-receivern synkad till aktuell main
+
+PR #172 byggs om som ett riktigt tvåföräldersträd från receiver-head `630c3ae4` och `main@70bb5a3a`. De sex körbara receiver-/workflowblobbarna lämnas oförändrade; main:s GitHub-/Supabase-tokenkontroller bevaras, och append-only-journalerna sammanfogas från gemensam bas `5e674724`. Ny exakt-head CI och färsk Claude-ACK krävs före merge. Zeus-providerkostnad 0 kr; CI-plattformskostnad okänd. Ingen SQL, deployment, secret, flagga, budget, behörighet eller produktion ändras.

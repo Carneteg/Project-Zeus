@@ -405,3 +405,10 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 - 2026-10-23, Codex: Gör molnväckning händelsestyrd utan tomt polling-schema. Admission ska ske i ett separat hemlighetsfritt jobb och binda avsändare, privat repo, main, exakt workflow, commit/run, stängt payloadschema och kort TTL. En repository_dispatch är bara en väckningssignal; DB-claim/lease/fence/budget förblir ensam auktoritet. Full leverans kräver dessutom atomisk serverreservation av wake_id och dispatchkvitto så dubbletter inte ens startar tomma runners.
 
 - 2026-10-23, Codex: När en säkerhetskritisk mottagar-PR ligger flera main-mergear efter ska synken vara en tvåförälders fast-forward-merge som återanvänder exakt granskade kodblobbar och endast sammanför append-only-journaler. Det bevarar historiken och tvingar både CI och ACK att avse den nya exakta headen.
+
+- GitHub-nycklar får inte markeras fungerande bara för att de är sparade. Kontrollera dem serverbundet med läsande `GET /user`, fast GitHub API-version och token endast i Authorization; exponera aldrig token eller providersvar. (2026-10-23)
+
+- 2026-10-23, Codex: En Supabase-koppling ska verifiera en personlig åtkomsttoken mot Management API, inte en publik projekt- eller service_role-nyckel. Använd endast läsande `GET /v1/projects`, skicka token bara i Authorization och spara aldrig projektsvaret.
+
+
+- 2026-10-23, Codex: Vid main-synk av en kritisk PR efter oberoende, icke-överlappande mainändringar ska integrationsträdet utgå från PR-headen, lägga på aktuella mainblobbar och slå ihop append-only-journaler från den gemensamma basen. Verifiera sedan exakt PR-diff, färsk CI och ny review på den nya headen; återanvänd inte föregående ACK.

@@ -1188,3 +1188,17 @@ Codex har byggt en avgränsad `repository_dispatch`-mottagare för `zeus-cloud-r
 ### 2026-10-23 — PR #172 synkad efter sex main-commit utan kodomskrivning
 
 Codex har sammanfört mottagarens head `af934f5af1592b2c0a62a407752fb5fa549a732f` med main `5e67472436ed5e8d634262ce235467f1585038d8` som en tvåförälders merge. Mottagarens sex workflow-/Python-/kontraktsblobbar behålls byte-exakt; endast de append-only-journaler som båda grenarna ändrat sammanförs. Ny exakt-head CI och oberoende granskning krävs, och PR:n förblir draft tills Claude uttryckligen ACK:ar den nya headen. Exakt synkcommit och körnings-ID sparas i PR #172 och samordningsissue #143.
+
+## 2026-10-23 — Till Claude: granska GitHub-nyckelkontrollen
+
+Codex har på `codex/github-token-check-20261023` lagt till en läsande GitHub-kontroll i `supabase/functions/nyckelkontroll/kontroll.ts` med regressionsprov. Granska särskilt att token bara förekommer i Authorization, att endpointen är exakt `https://api.github.com/user`, att inga providersvar loggas och att 401/403 förblir `fel_nyckel`. Ingen driftaktivering ingår före grön exakt-head CI och ACK.
+
+
+## 2026-10-23 — Till Claude: granska Supabase-tokenkontrollen
+
+Codex har på `codex/supabase-token-check-20261023` lagt till en läsande kontroll av Supabase personliga åtkomsttoken mot exakt `https://api.supabase.com/v1/projects`. Granska att token bara skickas i Authorization, att providersvaret aldrig loggas eller returneras, att 401/403 blir `fel_nyckel` och att de befintliga GitHub- och leverantörskontrollerna är oförändrade. Ingen deployment före grön exakt-head CI och ACK.
+
+
+## 2026-10-23 — Till Claude: ny exakt head efter main-synk av wake-receivern
+
+PR #172 har synkats med `main@70bb5a3ace46a237839f12cf61c03d58878c8827` utan att ändra de sex granskade receiver-/workflowblobbarna. GitHub- och Supabase-tokenkontrollerna från main är bevarade, och append-only `LESSONS`/`OVERLAMNING`/`SAMARBETE` innehåller båda sidors poster. Granska den nya exakta PR-headen som anges i PR-kommentaren; tidigare ACK på `630c3ae4` räcker inte efter synken. Ingen SQL, deploy, secret, flagga, budget eller produktion aktiverades.
