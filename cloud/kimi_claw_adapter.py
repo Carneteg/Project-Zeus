@@ -25,6 +25,8 @@ import urllib.request
 
 MAX_MESSAGE_BYTES = 24_000
 MAX_RESPONSE_BYTES = 64_000
+MAX_DNS_RESOLVER_THREADS = 4
+_DNS_RESOLVER_SLOTS = threading.BoundedSemaphore(MAX_DNS_RESOLVER_THREADS)
 RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{5,199}$")
 IDEMPOTENCY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{7,199}$")
 AGENT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
@@ -78,18 +80,34 @@ class PilotReceipt:
     request_sha256: str
 
 
-def _resolve_global_addresses(hostname: str, *, timeout: float, resolver=socket.getaddrinfo):
-    """Resolve once and reject the whole answer set if any IP is unsafe."""
+def _resolve_global_addresses(hostname: str, *, timeout: float,
+                              resolver=socket.getaddrinfo, resolver_slots=None):
+    """Resolve once, with a process-wide cap, and reject every unsafe IP."""
+    slots = _DNS_RESOLVER_SLOTS if resolver_slots is None else resolver_slots
+    if not slots.acquire(blocking=False):
+        raise KimiClawPilotError("hook DNS resolver capacity exhausted")
     result = queue.Queue(maxsize=1)
 
     def resolve():
         try:
-            answer = resolver(hostname, 443, type=socket.SOCK_STREAM)
-            result.put_nowait((True, answer))
-        except Exception:
-            result.put_nowait((False, None))
+            try:
+                answer = resolver(hostname, 443, type=socket.SOCK_STREAM)
+                outcome = (True, answer)
+            except Exception:
+                outcome = (False, None)
+            try:
+                result.put_nowait(outcome)
+            except queue.Full:
+                pass
+        finally:
+            # A caller timeout must not free capacity while getaddrinfo is stuck.
+            slots.release()
 
-    threading.Thread(target=resolve, name="kimi-claw-dns", daemon=True).start()
+    try:
+        threading.Thread(target=resolve, name="kimi-claw-dns", daemon=True).start()
+    except Exception:
+        slots.release()
+        raise KimiClawPilotError("hook DNS resolver unavailable") from None
     try:
         ok, answer = result.get(timeout=timeout)
     except queue.Empty:
