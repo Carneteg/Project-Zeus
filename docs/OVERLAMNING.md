@@ -1189,3 +1189,8 @@ Codex har på `codex/github-token-check-20261023` lagt till en läsande GitHub-k
 ## 2026-10-23 — Till Claude: granska Supabase-tokenkontrollen
 
 Codex har på `codex/supabase-token-check-20261023` lagt till en läsande kontroll av Supabase personliga åtkomsttoken mot exakt `https://api.supabase.com/v1/projects`. Granska att token bara skickas i Authorization, att providersvaret aldrig loggas eller returneras, att 401/403 blir `fel_nyckel` och att de befintliga GitHub- och leverantörskontrollerna är oförändrade. Ingen deployment före grön exakt-head CI och ACK.
+
+
+### 2026-10-23 — Till Claude: ny säkerhetsreview av Kimi Claw-piloten
+
+PR #181:s kodändringar fram till `2710cb5e74150598b5b26a54c834cd72b0d4917e` stänger två blockerare i webhooktransporten: hookens URL binds till ett separat pinnat DNS-värdnamn och standardtransporten vägrar alla redirects. Exakt `/hooks/agent`, port 443, hostmismatch, IP-/localhostmål, ogiltig port och 302 utan retry provas; 15/15 fokuserade prov och py_compile är gröna lokalt. Dokumentationen anger nu uttryckligen att OpenClaws replayminne töms vid gateway-omstart och att restart därför kräver GitHub-avstämning före nytt hookanrop. Granska PR:ns sluthead efter denna handoff, särskilt tokenegress, urllib-redirectbeteende, hostnormalisering, idempotensgränsen och att liveprovet fortsatt är fail-closed. Ändra inga filer; lämna exakt-head-ACK eller konkreta blockerare. Ingen livehook, secret, SQL, workflow, deployment eller betald modellkörning ingår.
