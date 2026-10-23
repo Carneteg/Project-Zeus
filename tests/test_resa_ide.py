@@ -349,7 +349,8 @@ class FejkadSupabase:
             pid = q["projekt_id"][0].removeprefix("eq.")
             rader = [{k: v for k, v in u.items() if not k.startswith("_")} for u in self.projektuppdrag if u["_projekt"] == pid]
         elif tabell == "agent_tasks":
-            rader = [t for t in self.uppgifter if t["status"] == q.get("status", ["eq.failed"])[0].removeprefix("eq.")]
+            # Uppdragsvyn läser de 50 senaste utan statusfilter; felkön filtrerar på status.
+            rader = [t for t in self.uppgifter if "status" not in q or t["status"] == q["status"][0].removeprefix("eq.")]
         elif tabell == "zeus_ide_status":
             rader = list(self.ideer)
             status = q.get("status", [""])[0]
@@ -908,6 +909,32 @@ class ResaIdeFranFil(unittest.TestCase):
         p.click(f"#view-overview .d2o-rad[href='#projekt/{pid}']")
         p.wait_for_function(f"location.hash === '#projekt/{pid}'")
         p.wait_for_selector("#view-projekt .d2p-namn h2:has-text('Bokningssida')", timeout=15000)
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    def test_tasks_view_counts_filter_and_folds_the_proposal(self):
+        """Design v2 (Tobias 2026-10-22): Uppdrag visar fyra nyckeltal som filtrerar listan, uppdragen som
+        rader och förslagsformuläret hopfällt; "Nytt förslag" fäller ut det."""
+        p = self.page
+        for status, mal in (("running", "Bygge pågår"), ("waiting_approval", "Väntar på beslut"),
+                            ("completed", "Klar sammanfattning"), ("failed", "Trasigt bygge")):
+            self.db.uppgifter.append({"id": str(uuid.uuid4()), "status": status, "goal": mal, "created_at": nu(),
+                                      "cost_sek": 1, "result": None, "error": None, "i_felko": False})
+        self._logga_in()
+        p.goto(HEM + "#tasks")
+        p.wait_for_selector("#view-tasks .d2u-rader li.task-card", timeout=15000)
+        self.assertEqual(p.locator("#view-tasks .d2u-rader li.task-card").count(), 4)
+        tal = {k: p.inner_text(f"[data-d2u-filter={k}] strong") for k in ("active", "waiting_approval", "completed", "failed")}
+        self.assertEqual(tal, {"active": "1", "waiting_approval": "1", "completed": "1", "failed": "1"})
+        p.click("[data-d2u-filter=failed]")
+        p.wait_for_function("document.querySelectorAll('#view-tasks .d2u-rader li.task-card').length === 1")
+        self.assertIn("Trasigt bygge", p.inner_text("#view-tasks .d2u-rader"))
+        self.assertEqual(p.input_value("#taskFilter"), "failed")
+        p.click("[data-d2u-filter=failed]")
+        p.wait_for_function("document.querySelectorAll('#view-tasks .d2u-rader li.task-card').length === 4")
+        self.assertTrue(p.is_hidden("#proposalTitle"))
+        p.click("#d2uNytt")
+        p.wait_for_selector("#proposalTitle", state="visible")
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
