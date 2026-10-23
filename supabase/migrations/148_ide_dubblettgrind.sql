@@ -123,18 +123,18 @@ begin
       raise exception 'zeus_spärr: bara exekveraren rapporterar bevakningens idéer';
     end if;
     select * into t from agent_tasks where id = p_bevakning_task;
-    if found and t.status in ('claimed', 'running') and t.goal ~ '\\[IDÉUNDERLAG\\]' then
+    if found and t.status in ('claimed', 'running') and t.goal ~ '\[IDÉUNDERLAG\]' then
       select id into v_underlag from zeus_ide_underlag where task_id = t.id and status = 'vantar';
       if v_underlag is null then
         raise exception 'zeus_spärr: underlaget har redan sitt utfall';
       end if;
       v_kalla := 'tobias';
       v_ws := t.workspace_id;
-    elsif not found or t.status not in ('claimed', 'running') or t.goal !~ '\\[IDÉBEVAKNING\\]' or t.schedule_id is null then
+    elsif not found or t.status not in ('claimed', 'running') or t.goal !~ '\[IDÉBEVAKNING\]' or t.schedule_id is null then
       raise exception 'zeus_spärr: idéer från bevakningen kommer bara från ett pågående bevakningsuppdrag';
     else
       v_ws := t.workspace_id;
-      if t.goal ~ '\\[GITHUB\\]' then
+      if t.goal ~ '\[GITHUB\]' then
         v_kalla := 'github';
         if fel is null then fel := zeus_ide_github_fel(p_kort); end if;
         if (select count(*) from zeus_ideer where kalla = 'github'
