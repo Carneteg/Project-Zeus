@@ -399,3 +399,5 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 
 
 - 2026-10-23, Codex: En utvecklingsdashboard måste skilja arbetsorder från leverans. Ett skapat GitHub-ärende är “nästa”, inte “byggt”; en kärnleverans kräver commit och gröna tester. Läsfel visas som okända och tidigare lyckad portföljdata behålls. Zeus-kärnan och affärsprojekten ska ligga i separata sektioner, och lika projektnamn ska varnas före nytt bygge.
+
+- 2026-10-23, Claude: En vy som läses om på timer får inte skriva om sin DOM när datan är oförändrad. Arkivet skrev om alla listor var femte sekund, vilket fällde ihop öppna poster för ägaren och gjorde Playwright-provet för tabellraden timingkänsligt (rött i CI, grönt lokalt). Rita bara om när den genererade HTML:en ändrats, och lås versionsprov till att två signaler följs åt i stället för till ett hårdkodat värde.
