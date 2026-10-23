@@ -492,14 +492,25 @@ class CloudDependenciesAndCapabilities(unittest.TestCase):
 
     def test_task_deadlines_leave_checkpoint_margin_before_workflow_timeout(self):
         flow = (REPO / '.github' / 'workflows' / 'zeus-cloud-run.yml').read_text(encoding='utf-8')
-        run_once = re.search(
-            r'^  run_once:\\n(?P<body>(?:^(?!  [A-Za-z0-9_-]+:).*$\\n?)*)',
-            flow,
+        run_once_start = flow.index('\n  run_once:\n') + 1
+        following_job = re.search(
+            r'^  [A-Za-z0-9_-]+:',
+            flow[run_once_start + len('  run_once:\n'):],
             re.MULTILINE,
         )
-        self.assertIsNotNone(run_once)
+        run_once_end = (
+            run_once_start + len('  run_once:\n') + following_job.start()
+            if following_job else len(flow)
+        )
+        run_once = flow[run_once_start:run_once_end]
         timeout = re.search(
-            r'^    timeout-minutes:\\s*(\\d+)\\s*        self.assertLessEqual(
+            r'^    timeout-minutes:\s*([0-9]+)\s*$',
+            run_once,
+            re.MULTILINE,
+        )
+        self.assertIsNotNone(timeout)
+        hard_stop_s = int(timeout.group(1)) * 60
+        self.assertLessEqual(
             max(m.TEXT_DEADLINE_S, m.BUILD_DEADLINE_S) + m.WORKFLOW_CLEANUP_MARGIN_S,
             hard_stop_s,
         )
