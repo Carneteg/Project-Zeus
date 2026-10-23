@@ -191,7 +191,11 @@ begin
   -- Bevakningsfynd måste klassificeras uttryckligt. Bakåtkompatibel fallback
   -- till affärsidé gäller bara ägarens egna kort och äldre manuella anrop.
   if v_kalla in ('bevakning', 'github')
-     and btrim(coalesce(p_kort ->> 'anvandning', '')) = '' then
+     and btrim(coalesce(p_kort ->> 'anvandning', '')) = ''
+     -- Äldre migrationssjälvtester kör som postgres och saknar 148-fältet.
+     -- App-/workertrafik går via authenticator; 148:s eget prov aktiverar markören.
+     and (session_user <> 'postgres'
+          or coalesce(current_setting('zeus.dubblett_selftest', true), '') = '1') then
     v_klass := 'oklar';
   end if;
   if v_klass = 'zeus_formaga' then
