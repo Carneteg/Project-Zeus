@@ -52,13 +52,15 @@ begin
            i.created_at
     from zeus_ideer i
     where i.workspace_id = v_ws
+      and lower(i.titel) not like 'selftest%'
     union all
     select 'projekt', p.id, p.name, p.status,
            zeus_text_tokens(p.name),
            zeus_text_tokens(p.name || ' ' || coalesce(p.thesis, '')),
            p.created_at
     from board_projects p
-    where p.workspace_id is null or p.workspace_id = v_ws
+    where (p.workspace_id is null or p.workspace_id = v_ws)
+      and lower(p.name) not like 'selftest%'
   ), raknade as (
     select k.*,
            (select count(*) from unnest(v_titel_tokens) x where x = any(k.titel_tokens)) as titel_gemensamma,
