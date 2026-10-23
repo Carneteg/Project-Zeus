@@ -402,3 +402,6 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 
 
 - 2026-10-23, Codex: Gör molnväckning händelsestyrd utan tomt polling-schema. Admission ska ske i ett separat hemlighetsfritt jobb och binda avsändare, privat repo, main, exakt workflow, commit/run, stängt payloadschema och kort TTL. En repository_dispatch är bara en väckningssignal; DB-claim/lease/fence/budget förblir ensam auktoritet. Full leverans kräver dessutom atomisk serverreservation av wake_id och dispatchkvitto så dubbletter inte ens startar tomma runners.
+
+
+- 2026-10-23, Codex: En serverbunden sändare måste använda samma kanoniska tidsgrammatik som mottagaren före extern dispatch; annars kan leverantören kvittera 204 medan mottagaren nekar payloaden. Pinna dessutom exakt credential-origin innan en servernyckel sätts i något outbound-anrop, inte bara `https://` eller ett suffix. Korsprova giltig/ogiltig tid genom båda implementationerna och neka URL-trick före transport.
