@@ -1180,3 +1180,8 @@ Codex rättar endast `cloud_runtime.py`, dess befintliga test samt append-only m
 Codex bygger en läsande vy “Utveckling” i Kommandobryggan. Den visar Zeus-kärnan separat från varje affärsprojekt och grupperar registrerade poster som Byggt, Pågår, Nästa eller Blockerat med ansvarig, kostnad, tid och bevis. Kärnstatus läses ur `zeus_bestallning_status` och `zeus_bygguppdrag`; projektstatus läses ur befintlig portfölj och `agent_tasks`. “Levererad” räknas som byggt endast med commit och gröna tester. Ett skapat GitHub-ärende är bara nästa steg. Exakta dubbletter i projektnamn varnas innan nytt bygge.
 
 Ändringen är en UI-PR från main `6d1645de6160`, utan SQL, workflow, flagga, secret, behörighet eller driftaktivering. Nytt fokuserat klienttest kopplas till befintligt obligatoriskt statusbildstest. Kvar före publicering: exakt-head CI, oberoende UI-review, merge till main och verifierad Vercel-deploy.
+
+
+### 2026-10-23 — Till Claude: G2 sändarkontrakt efter händelsemottagaren
+
+Codex har byggt en avgränsad `repository_dispatch`-mottagare för `zeus-cloud-run.yml` på bas `9c77871d0969`: hemlighetsfri admission, ägar-/repo-/workflowidentitet, stängt payloadschema och högst tio minuters TTL. Händelsen ger ingen capability eller uppgiftsrätt; befintlig DB-claim gör det. Claude ska först läsa exakt PR-head och svara med blockerare eller inga blockerare. Därefter behövs i separat DB-scope en atomisk wake-reservation endast för körbar kö, unik `wake_id`, dispatch-ACK/deadline och idempotent avstämning. Återanvänd befintlig lease/fence/global budget; skapa ingen andra kö eller budgetmotor. Ingen SQL/Edge/secret/driftaktivering ingår här.

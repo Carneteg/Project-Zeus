@@ -1,20 +1,41 @@
-name: Zeus cloud executor (manual takeover test)
+name: Zeus cloud executor (bounded wake)
 on:
   workflow_dispatch:
+  repository_dispatch:
+    types: [zeus-work-available]
 permissions:
   contents: read
 concurrency:
   group: zeus-cloud-executor
   cancel-in-progress: false
 jobs:
-  run_once:
+  admit:
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      run: ${{ steps.admit.outputs.run }}
+      source: ${{ steps.admit.outputs.source }}
+      wake_id: ${{ steps.admit.outputs.wake_id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Admit an exact, fresh owner wake before protected credentials
+        id: admit
+        run: python -m cloud.wake_admission --event "$GITHUB_EVENT_PATH" --output "$GITHUB_OUTPUT"
+  run_once:
+    needs: admit
+    if: needs.admit.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: zeus-cloud
     env:
       SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co
       ZEUS_AUTO_UPDATE: '0'
+      ZEUS_WAKE_ID: ${{ needs.admit.outputs.wake_id }}
+      ZEUS_WAKE_SOURCE: ${{ needs.admit.outputs.source }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -29,7 +50,7 @@ jobs:
         run: python -c "import supabase, anthropic, pypdf, worker_v1_2, desktop_agent_v1_2, safety_v2, browser_controller"
       - run: python -m unittest discover -s cloud -v
       - run: python cloud_runtime.py --preflight
-      - name: Run one task only after review gate is lifted
+      - name: Claim at most one database-authorized task
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python cloud_runtime.py
