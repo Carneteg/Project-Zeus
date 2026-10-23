@@ -69,7 +69,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-22-design-v2-4";
+const SITE_BUILD = "2026-10-23-utveckling-1";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;

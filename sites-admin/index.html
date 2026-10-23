@@ -294,6 +294,7 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
   <a href="#ideas" data-view-link="ideas">Idéer<svg class="d2-ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg> <span id="ideaCount" hidden></span></a>
   <a href="#projects" data-view-link="projects">Projekt<svg class="d2-ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg></a>
   <a href="#tasks" data-view-link="tasks">Uppdrag<svg class="d2-ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/></svg></a>
+  <a href="#utveckling" data-view-link="utveckling">Utveckling<svg class="d2-ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><path d="M6 16l4-4 3 3 5-7"/></svg></a>
   <a href="#outreach" data-view-link="outreach">Utskick<svg class="d2-ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg> <span id="outreachCount" hidden></span></a>
   <a href="#costs" data-view-link="costs">Kostnader<svg class="d2-ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20"/><path d="M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></a>
   <div class="d2-nav-fot">
@@ -4227,7 +4228,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-22-design-v2-4";
+const SITE_BUILD = "2026-10-23-utveckling-1";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -4241,6 +4242,172 @@ $("reloadSite").onclick = () => {
   if (!dirty || confirm("Du har oskickad text. Ladda om och ta bort den?")) location.reload();
 };
 window.addEventListener("offline", () => {$("syncStatus").textContent = "Offline — data kan vara gamla";updateCommandOverview();});
+// ---------- Utvecklingsdashboard: Zeus kärna och projekt ----------
+const UTV_LAGEN={byggt:'Byggt',pagar:'Pågår',nasta:'Nästa',blockerat:'Blockerat'};
+
+function utvLage(kind,row){
+  const status=String(row?.status||'').toLowerCase();
+  if(kind==='bestallning'){
+    if(status==='levererad')return row.commit_sha&&row.tester_ok===true?'byggt':'blockerat';
+    if(status==='bygge')return 'pagar';
+    if(['eskalerad','stoppad'].includes(status))return 'blockerat';
+    return 'nasta';
+  }
+  if(kind==='bygguppdrag')return status==='fel'?'blockerat':'nasta';
+  if(['success','succeeded','completed','done','klar','levererad'].includes(status))return 'byggt';
+  if(['running','claimed','in_progress','pagar','bygge'].includes(status))return 'pagar';
+  if(['failed','error','blocked','aborted','cancelled','eskalerad','stoppad'].includes(status))return 'blockerat';
+  return 'nasta';
+}
+function utvDatum(value){
+  if(!value)return 'Tid saknas';
+  const date=new Date(value);
+  return Number.isNaN(date.getTime())?'Tid saknas':date.toLocaleString('sv-SE',{dateStyle:'short',timeStyle:'short'});
+}
+function utvPengar(value){
+  if(value===null||value===undefined||value==='')return 'Kostnad saknas';
+  const amount=Number(value);
+  return Number.isFinite(amount)?amount.toLocaleString('sv-SE',{maximumFractionDigits:2})+' kr':'Kostnad saknas';
+}
+function utvKortId(value){
+  const id=String(value||'');
+  return id.length>12?id.slice(0,8)+'…':id||'id saknas';
+}
+function utvProjektNyckel(project){
+  return String(project?.name||project?.title||project?.slug||'').toLocaleLowerCase('sv-SE').normalize('NFKD').replace(/[^a-z0-9]+/g,' ').trim();
+}
+function utvAktivtProjekt(project){
+  return ['aktiv','pausad'].includes(String(project?.status||'').toLowerCase());
+}
+function utvDubletter(projects){
+  const grupper=new Map();
+  for(const project of projects||[]){
+    const key=utvProjektNyckel(project);
+    if(!key)continue;
+    if(!grupper.has(key))grupper.set(key,[]);
+    grupper.get(key).push(project);
+  }
+  return [...grupper.values()].filter(group=>group.length>1);
+}
+function utvSakertGithub(url){
+  try{
+    const parsed=new URL(url);
+    return parsed.protocol==='https:'&&parsed.hostname==='github.com';
+  }catch{return false;}
+}
+function utvBevis(kind,row){
+  if(kind==='bestallning'){
+    if(row.commit_sha&&row.tester_ok===true)return 'Commit '+esc(String(row.commit_sha).slice(0,12))+' · tester gröna';
+    if(row.commit_sha)return 'Commit '+esc(String(row.commit_sha).slice(0,12))+' · tester inte bekräftade';
+    return row.branch?'Gren '+esc(row.branch)+' · leveranskvitto saknas':'Leveranskvitto saknas';
+  }
+  if(kind==='bygguppdrag'){
+    if(utvSakertGithub(row.github_url))return '<a href="'+esc(row.github_url)+'" target="_blank" rel="noopener">GitHub #'+esc(row.github_nummer||'öppna')+'</a>';
+    return row.status==='fel'?esc(row.fel||'Felorsak saknas'):'GitHub-ärende saknas';
+  }
+  return 'Databasuppdrag '+esc(utvKortId(row.id));
+}
+function utvTitel(kind,row){
+  if(kind==='bestallning'||kind==='bygguppdrag')return row.titel||'Namnlöst bygguppdrag';
+  return row.goal||row.title||'Namnlöst uppdrag';
+}
+function utvAnsvarig(kind,row){
+  if(kind==='bygguppdrag')return row.byggare||'Ej tilldelad';
+  if(kind==='bestallning')return 'Zeus byggkedja';
+  return row.source||row.agent||'Ej registrerad';
+}
+function utvPost(kind,row,scope){
+  return {
+    kind,row,scope,
+    lage:utvLage(kind,row),
+    titel:utvTitel(kind,row),
+    ansvarig:utvAnsvarig(kind,row),
+    kostnad:kind==='bestallning'?row.forbrukat_sek:row.cost_sek,
+    datum:row.updated_at||row.created_at
+  };
+}
+
+// ---------- Dashboard DOM ----------
+VIEW_LABELS.utveckling='Utveckling';
+VIEW_DESCRIPTIONS.utveckling='Vad som är byggt, pågår, står näst och är blockerat — för Zeus och varje projekt.';
+
+const utvView=document.createElement('section');
+utvView.id='view-utveckling';
+utvView.className='app-view';
+utvView.dataset.view='utveckling';
+utvView.hidden=true;
+utvView.innerHTML='<div id="utvMessage" class="muted" aria-live="polite"></div><div id="utvSummary" class="utv-summary"></div><div id="utvBody"></div>';
+$('app').append(utvView);
+
+const utvStyle=document.createElement('style');
+utvStyle.textContent=`
+.utv-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 18px}
+.utv-metric{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface)}
+.utv-metric b{display:block;font-size:24px;margin-top:4px}.utv-section{margin:0 0 18px}
+.utv-sektionshuvud{display:flex;justify-content:space-between;gap:12px;align-items:flex-end;margin-bottom:8px}
+.utv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
+.utv-card{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface)}
+.utv-card h4{margin:7px 0}.utv-card p{margin:5px 0}.utv-pill{display:inline-block;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:700}
+.utv-pill-byggt{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}
+.utv-pill-pagar{background:color-mix(in srgb,var(--blue) 18%,transparent);color:var(--blue)}
+.utv-pill-nasta{background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber)}
+.utv-pill-blockerat{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}
+.utv-proof{font-size:12px;color:var(--muted)}.utv-duplicate{border-left:3px solid var(--amber);padding:8px 10px;margin:8px 0}
+@media(max-width:700px){.utv-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.utv-sektionshuvud{align-items:flex-start;flex-direction:column}}
+`;
+document.head.append(utvStyle);
+
+function utvCard(post){
+  const detail=post.kind==='bygguppdrag'&&post.row.fel?'<p>'+esc(post.row.fel)+'</p>':'';
+  return '<article class="utv-card" data-utv-lage="'+post.lage+'"><span class="utv-pill utv-pill-'+post.lage+'">'+UTV_LAGEN[post.lage]+'</span><h4>'+esc(post.titel)+'</h4>'+detail+'<p><b>Ansvarig:</b> '+esc(post.ansvarig)+'</p><p><b>Kostnad:</b> '+esc(utvPengar(post.kostnad))+'</p><p class="utv-proof"><b>Bevis:</b> '+utvBevis(post.kind,post.row)+'</p><p class="utv-proof">'+esc(utvDatum(post.datum))+'</p></article>';
+}
+function utvProjektNamn(project){return project.name||project.title||project.slug||'Namnlöst projekt';}
+function utvProjectSection(project){
+  const tasks=(PF.tasks||[]).filter(task=>task.board_project_id===project.id).map(task=>utvPost('task',task,'projekt'));
+  const harFramdrift=tasks.some(task=>task.lage==='pagar'||task.lage==='nasta');
+  if(!harFramdrift&&project.next_action)tasks.push({kind:'next',row:{id:'next-'+project.id},scope:'projekt',lage:'nasta',titel:project.next_action,ansvarig:'Zeus plan',kostnad:null,datum:project.updated_at||project.created_at});
+  const cards=tasks.length?tasks.map(utvCard).join(''):'<p class="muted">Inga registrerade bygguppdrag för projektet.</p>';
+  const href=project.id?'#projekt/'+encodeURIComponent(project.id):'#projects';
+  return '<section class="utv-section"><div class="utv-sektionshuvud"><div><p class="eyebrow">Projekt</p><h3>'+esc(utvProjektNamn(project))+'</h3></div><a href="'+href+'">Öppna projektet</a></div><div class="utv-grid">'+cards+'</div></section>';
+}
+function utvCorePosts(){
+  const best=(thinData.zeus_bestallning_status?.rows||[]).map(row=>utvPost('bestallning',row,'zeus'));
+  const tickets=(thinData.zeus_bygguppdrag?.rows||[]).map(row=>utvPost('bygguppdrag',row,'zeus'));
+  return [...best,...tickets].sort((a,b)=>new Date(b.datum||0)-new Date(a.datum||0));
+}
+function renderUtveckling(){
+  const coreErrors=['zeus_bestallning_status','zeus_bygguppdrag'].filter(key=>thinData[key]?.error);
+  const projectError=typeof pfFel!=='undefined'&&pfFel;
+  const projects=(PF.projects||[]).filter(utvAktivtProjekt);
+  const aktivaProjektId=new Set(projects.map(project=>project.id));
+  const posts=[...utvCorePosts(),...(PF.tasks||[]).filter(row=>aktivaProjektId.has(row.board_project_id)).map(row=>utvPost('task',row,'projekt'))];
+  const counts={byggt:0,pagar:0,nasta:0,blockerat:0};
+  posts.forEach(post=>counts[post.lage]++);
+  $('utvSummary').innerHTML=Object.keys(counts).map(key=>'<div class="utv-metric"><span>'+UTV_LAGEN[key]+'</span><b>'+counts[key]+'</b></div>').join('');
+  const unknown=[];
+  if(coreErrors.length)unknown.push('Zeus byggdata kunde inte läsas och är okänd, inte tom');
+  if(projectError)unknown.push('projektdata kunde inte uppdateras; senast lyckade data visas');
+  $('utvMessage').textContent=unknown.length?'⚠ '+unknown.join('. ')+'.':'Senast sammanställd '+new Date().toLocaleString('sv-SE')+'.';
+
+  const core=utvCorePosts();
+  let html='<section class="utv-section"><div class="utv-sektionshuvud"><div><p class="eyebrow">Zeus kärna</p><h3>Byggkedjan för Zeus</h3></div><span class="muted">Separat från affärsprojekten</span></div><div class="utv-grid">'+(core.length?core.map(utvCard).join(''):'<p class="muted">'+(coreErrors.length?'Status okänd på grund av läsfel.':'Inga registrerade kärnuppdrag.')+'</p>')+'</div></section>';
+
+  const duplicates=utvDubletter(projects);
+  if(duplicates.length)html+='<section class="utv-section"><div class="utv-duplicate"><b>Möjliga dubbletter:</b> '+duplicates.map(group=>group.map(utvProjektNamn).join(' / ')).map(esc).join(', ')+'. Kontrollera innan ett nytt projekt byggs.</div></section>';
+  html+=projects.length?projects.map(utvProjectSection).join(''):'<section class="utv-section"><h3>Projekt</h3><p class="muted">'+(projectError?'Projektstatus är okänd på grund av läsfel.':'Inga projekt är registrerade.')+'</p></section>';
+  $('utvBody').innerHTML=html;
+}
+
+const utvLoadPortfolio=loadPortfolio;
+loadPortfolio=async function(){const result=await utvLoadPortfolio.apply(this,arguments);renderUtveckling();return result;};
+const utvLoadThin=loadThin;
+loadThin=async function(){const result=await utvLoadThin.apply(this,arguments);renderUtveckling();return result;};
+if(typeof resetThin==='function'){
+  const utvResetThin=resetThin;
+  resetThin=function(){const result=utvResetThin.apply(this,arguments);renderUtveckling();return result;};
+}
+renderUtveckling();
+showView(location.hash);
 // QA-granskningen 2026-10-18 (P1): översikten sammanfattar samma driftdata som
 // Drift. Aktuella blockerare och historiska varningar (senaste nattkörningens
 // självtester) visas var för sig. En källa som inte kunde läsas visas som okänd,
@@ -4260,6 +4427,12 @@ function latestNightRun(rows){
  return {red:all.filter(r=>Number(r.ok)<Number(r.totalt)),date:all.reduce((m,r)=>String(r.kord_at||'')>m?String(r.kord_at):m,'')};
 }
 function blockerDate(v){const d=new Date(v);return Number.isNaN(d.getTime())?'okänt datum':d.toLocaleString('sv-SE',{timeZone:'Europe/Stockholm',dateStyle:'short',timeStyle:'short'});}
+function blockerAktivtProjekt(projectId){
+ const projects=typeof PF==='object'&&PF&&PF.loaded?PF.projects:null;
+ if(!projectId||!Array.isArray(projects))return true;
+ const project=projects.find(p=>p.id===projectId);
+ return !project||['aktiv','pausad'].includes(String(project.status||'').toLowerCase());
+}
 function statusBlockers(){
  const current=[],history=[],unknown=[];
  const data=typeof thinData==='object'&&thinData?thinData:{};
@@ -4270,8 +4443,8 @@ function statusBlockers(){
   else{const n=felko.rows.filter(r=>rowScope('zeus_felko',r)).length;if(n)current.push({text:n+(n===1?' uppdrag':' uppdrag')+' i felkön väntar på Kör igen eller Avfärda.',href:'#card-drift'});}
   // 133: ett projekt där budgeten inte räcker eller kostnadstaket stoppade ett bygge.
   const forlopp=data.zeus_projekt_forlopp;
-  if(forlopp&&!forlopp.error)for(const r of forlopp.rows.filter(r=>r.kraver_atgard))current.push({text:'Projekt '+r.projekt+': '+r.kraver_atgard+' Höj budgeten eller minska scope.',href:'#card-project-v2'});
-  if(forlopp&&!forlopp.error&&typeof projektByggLage==='function')for(const r of forlopp.rows){const l=projektByggLage(r);if(l)current.push({text:'Projekt '+r.projekt+': bygget misslyckades och ingen körning pågår. '+l.orsak+(l.moln?' '+l.moln:''),href:'#card-project-v2'});}
+  if(forlopp&&!forlopp.error)for(const r of forlopp.rows.filter(r=>r.kraver_atgard&&blockerAktivtProjekt(r.project_id)))current.push({text:'Projekt '+r.projekt+': '+r.kraver_atgard+' Höj budgeten eller minska scope.',href:'#card-project-v2'});
+  if(forlopp&&!forlopp.error&&typeof projektByggLage==='function')for(const r of forlopp.rows.filter(r=>blockerAktivtProjekt(r.project_id))){const l=projektByggLage(r);if(l)current.push({text:'Projekt '+r.projekt+': bygget misslyckades och ingen körning pågår. '+l.orsak+(l.moln?' '+l.moln:''),href:'#card-project-v2'});}
   // 131: väntande uppdrag som ingen aktiv worker kan ta, med orsaken från databasen.
   const blocked=data.zeus_uppdrag_blockerade;
   if(!blocked||blocked.error)unknown.push('väntande uppdrag');

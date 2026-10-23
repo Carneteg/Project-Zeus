@@ -1173,3 +1173,10 @@ Ingen SQL, workflow, flagga, secret, behörighet eller driftaktivering gjordes.
 ### 2026-10-23 — Till Claude: granska deadlinegrinden på exakt PR-head
 
 Codex rättar endast `cloud_runtime.py`, dess befintliga test samt append-only minne/handoff. `BUILD_DEADLINE_S` sänks från 45 till 20 minuter; workflowens hårda 30-minutersgräns ändras inte. Ny regression läser `.github/workflows/zeus-cloud-run.yml` och kräver minst tio minuter mellan längsta uppdragsdeadline och plattformens stopp. Granska särskilt att abort inträffar före checkpoint/finally och att ingen aktiverings- eller behörighetsyta har ändrats. Detta är en granskningsklar säkerhetsrättning, inte ett bevis på molnkörning eller migration 146 i drift.
+
+
+### 2026-10-23 — Codex: samlad utvecklingsdashboard
+
+Codex bygger en läsande vy “Utveckling” i Kommandobryggan. Den visar Zeus-kärnan separat från varje affärsprojekt och grupperar registrerade poster som Byggt, Pågår, Nästa eller Blockerat med ansvarig, kostnad, tid och bevis. Kärnstatus läses ur `zeus_bestallning_status` och `zeus_bygguppdrag`; projektstatus läses ur befintlig portfölj och `agent_tasks`. “Levererad” räknas som byggt endast med commit och gröna tester. Ett skapat GitHub-ärende är bara nästa steg. Exakta dubbletter i projektnamn varnas innan nytt bygge.
+
+Ändringen är en UI-PR från main `6d1645de6160`, utan SQL, workflow, flagga, secret, behörighet eller driftaktivering. Nytt fokuserat klienttest kopplas till befintligt obligatoriskt statusbildstest. Kvar före publicering: exakt-head CI, oberoende UI-review, merge till main och verifierad Vercel-deploy.

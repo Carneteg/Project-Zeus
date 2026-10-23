@@ -396,3 +396,6 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
   röda prov fångade samtliga skillnader; 26/26 efter rättning. Beständig
   intentjournal och atomisk DB-reservation krävs fortfarande före runtime.
 - Bind every in-process deadline to the hosting workflow's hard timeout with a tested cleanup margin. A longer runtime deadline is ineffective because GitHub can terminate the process before checkpoint, heartbeat shutdown and lock release. (2026-10-23)
+
+
+- 2026-10-23, Codex: En utvecklingsdashboard måste skilja arbetsorder från leverans. Ett skapat GitHub-ärende är “nästa”, inte “byggt”; en kärnleverans kräver commit och gröna tester. Läsfel visas som okända och tidigare lyckad portföljdata behålls. Zeus-kärnan och affärsprojekten ska ligga i separata sektioner, och lika projektnamn ska varnas före nytt bygge.
