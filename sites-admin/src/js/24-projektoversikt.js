@@ -49,7 +49,7 @@ function d2ProjektDiagnos(p,r){
  let ansvar='Driftansvarig';
  if(/ZEUS_PRODUKTER_REPO/i.test(raw)){
   rubrik='Byggplatsen saknar produkt-repo';
-  orsak='Köragenten vet inte vilket repo projektet ska byggas i eftersom ZEUS_PRODUKTER_REPO saknas.';
+  orsak='Köragenten vet inte vilket repo projektet ska byggas i eftersom ZEUS_PRODUKTER_REPO saknas.'+(/Inga modellanrop gjordes/i.test(raw)?' Inga modellanrop gjordes.':'');
   atgard='Ange och verifiera ZEUS_PRODUKTER_REPO i körmiljön. Kontrollera sedan byggplatsen och köa samma checkpoint igen.';
   ansvar='Driftansvarig för körmiljön';
  }else if(/budget|kostnadstak|taket|\b402\b/.test(lower)||r?.kraver_atgard){
