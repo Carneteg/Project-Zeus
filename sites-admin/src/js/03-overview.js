@@ -88,7 +88,7 @@ function renderDeliveryProgress(){
  // The 5-second refresh must not wipe a form the owner is filling in (2026-10-15).
  if(deliveryEditing(host))return;
  let html=visibleOrders.map(deliveryCard).join('');if(escs.length)html+='<h3>Öppna eskaleringar</h3>'+escs.map(deliveryEscalationCard).join('');if(builds.length)html+='<h3>Frysta rådsversioner</h3>'+builds.slice(0,10).map(deliveryBuildCard).join('');
- host.innerHTML=html||'<p class="muted">Inga beställningar eller öppna eskaleringar. Lämna ett förslag ovan.</p>';bindDeliveryActions();
+ host.innerHTML=html||'<p class="muted">Inga beställningar eller öppna eskaleringar. Lämna ett nytt förslag längst ner.</p>';bindDeliveryActions();
 }
 $('deliveryRefresh').onclick=()=>{deliveryEditingDone();refreshDelivery();};
 

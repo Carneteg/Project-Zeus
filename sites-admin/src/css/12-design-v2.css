@@ -193,6 +193,40 @@ body.d2-projekt .hero{position:absolute;width:1px;height:1px;overflow:hidden;cli
 #view-archive details.archive-entry *{color:inherit}
 #view-outreach{background:transparent!important;color:var(--text)!important}
 #view-outreach .out-list>*,#view-outreach .out-detail,#view-outreach .out-card{background:var(--panel)!important;color:var(--text)!important;border-color:var(--border)!important}
+/* Uppdrag (js/26-uppdrag-v2.js) */
+#view-tasks .vy-verktyg{display:none!important}
+.d2u-topp{margin:0 0 22px}
+.d2u-topp .d2o-rubrik{align-items:center}
+.d2u-tal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+#app .d2u-tal-knapp{display:flex;flex-direction:column;align-items:flex-start;gap:0;text-align:left;padding:20px!important;border-radius:14px!important;background:var(--panel)!important;border:1px solid var(--border)!important;color:var(--text)!important;min-height:0!important;cursor:pointer}
+#app .d2u-tal-knapp:hover{border-color:#3A3D45!important}
+#app .d2u-tal-knapp.vald{border-color:var(--accent)!important;background:#1C1A30!important}
+.d2u-tal-knapp span{font-size:14px;font-weight:500;color:#B8BCC3}
+.d2u-tal-knapp strong{font-size:28px;font-weight:700;color:var(--strong);line-height:1.15;margin-top:8px}
+.d2u-tal-knapp.fel strong{color:#FCA5A5}.d2u-tal-knapp.beslut strong{color:var(--ux-beslut,#F2C14E)}
+.d2u-tal-knapp small{font-size:13px;color:var(--muted);margin-top:8px}
+#view-tasks #card-tasks{background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important}
+#view-tasks #card-tasks>.fall-knapp{display:none!important}
+#view-tasks #card-tasks>h2{font-size:17px!important;font-weight:600!important;margin:0 0 12px!important}
+#view-tasks #card-tasks>.row{gap:10px!important;align-items:center!important;flex-wrap:wrap}
+#view-tasks #card-tasks>.row label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#view-tasks #taskSearch{flex:1;min-width:180px}
+#view-tasks #tasksmeta{flex-basis:100%;order:9;font-size:13px}
+.d2u-rader li{align-items:flex-start!important}
+#app .d2u-rader li.task-card{background:transparent!important;border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important;box-shadow:none!important}
+#app .d2u-rader li.task-card:first-child{border-top:0!important}
+.d2u-text{margin:6px 0 0;font-size:13.5px;color:#C3C6CC;overflow-wrap:anywhere}
+.d2u-rader details{margin-top:6px}
+.d2u-rader details>summary{font-size:12.5px;color:var(--muted);cursor:pointer}
+.d2p-korningar li .d2u-hoger,.d2p-korningar li .d2u-hoger div{flex:none}
+.d2u-hoger{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.d2u-hoger .task-actions{display:flex;gap:8px;margin:0}
+.d2u-hoger .task-actions button{font-size:13px!important;min-height:34px!important;padding:0 12px!important}
+.d2p-chip.beslut{background:var(--ux-beslut-bg,#2E2614);color:var(--ux-beslut,#F2C14E)}
+#view-tasks #card-delivery{margin-top:18px}
+.d2u-forslag{margin-top:22px}
+@media(max-width:900px){.d2u-tal{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.d2u-rader li{flex-wrap:wrap}.d2u-rader li>div:first-child{flex-basis:100%}.d2u-hoger{flex-direction:row;align-items:center;justify-content:space-between;width:100%}}
 @media(max-width:1100px){.sidebar{width:205px!important}header,.wrap{margin-left:205px!important}}
 @media(max-width:900px){.d2p-steg{grid-template-columns:repeat(2,minmax(0,1fr))}.d2p-tal{grid-template-columns:1fr}}
 @media(max-width:700px){
