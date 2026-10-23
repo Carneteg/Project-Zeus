@@ -180,6 +180,30 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(finished[1]['wake_source'], 'manual')
         self.assertNotIn('wake_id', finished[1])
 
+    def test_wake_metadata_is_bound_to_blocked_receipts(self):
+        wake_id = '12345678-1234-4234-9234-123456789abc'
+        env = {'ZEUS_WAKE_SOURCE': 'repository_dispatch', 'ZEUS_WAKE_ID': wake_id}
+        expected = {'wake_source': 'repository_dispatch', 'wake_id': wake_id}
+
+        worker, db = self.worker()
+        db.rows['agent_workers'] = [{
+            'name': 'tobias-pc-1',
+            'last_seen_at': m.datetime.now(m.timezone.utc).isoformat(),
+        }]
+        with patch.dict(os.environ, env, clear=False):
+            self.assertEqual(m.run_once(worker, db, self.root), 0)
+        blocked = next(event for event in worker.events if event[0] == 'cloud_blocked_other_executor')
+        self.assertEqual({key: blocked[1][key] for key in expected}, expected)
+        self.assertFalse(worker.registered)
+
+        worker, db = self.worker()
+        worker.claim_error = RuntimeError('zeus_spärr: en annan exekverare håller låset')
+        with patch.dict(os.environ, env, clear=False):
+            self.assertEqual(m.run_once(worker, db, self.root), 0)
+        blocked = next(event for event in worker.events if event[0] == 'cloud_blocked_other_executor')
+        self.assertEqual({key: blocked[1][key] for key in expected}, expected)
+        self.assertEqual(blocked[1]['reason'], 'database_lock')
+
     def test_cloud_never_falls_back_if_switchboard_changes_mid_task(self):
         source = ast.parse((REPO / 'worker_v1_2.py').read_text())
         fn = next(x for x in source.body if isinstance(x, ast.FunctionDef) and x.name == 'make_vaxel_client')
