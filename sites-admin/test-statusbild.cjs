@@ -60,3 +60,5 @@ t=setup({rowScope:rs.rowScope,thinData:{zeus_felko:ok,zeus_projekt_drift:ok,zeus
 t.run('renderBlockers()');out=t.node('blockerBody').innerHTML;
 assert(out.includes('2 uppdrag kan inte starta: Ingen aktiv worker har zeus-produkter utcheckat'),out);
 console.log('PASS queued tasks no worker can take are shown with the reason; an unread view is unknown');
+
+require('./test-utveckling.cjs');

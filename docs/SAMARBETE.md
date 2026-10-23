@@ -370,3 +370,10 @@ autonomisviten och py_compile grönt. Ny head ska ha färsk CI och ny läsreview
 ### 2026-10-23 — Codex: checkpointmarginal före workflowstopp
 
 På main `35eccd6c19809579d9e4f7581d469238142bfcfa` hade `zeus-cloud-run` ett hårt stopp efter 30 minuter medan byggläget tilläts 45 minuter. Codex avgränsar både text- och bygguppdrag till 20 minuter och låser tio minuters marginal för checkpoint, heartbeatstopp och låssläpp med ett test som läser det verkliga workflowvärdet. Ingen workflow, SQL, secret, behörighet, flagga eller driftstart ändras. PR-CI och oberoende områdesreview återstår före integration.
+
+
+### 2026-10-23 — Codex: Utvecklingsdashboard för Zeus och projekt
+
+En ny läsande Kommandobryggevy samlar faktisk byggstatus för Zeus-kärnan och varje projekt. Fyra lägen visas med beviskrav: Byggt, Pågår, Nästa och Blockerat. Kärnleverans utan både commit och gröna tester markeras inte som byggd; GitHub-ärenden är nästa steg. Projektuppdrag kopplas via `board_project_id`, och lika projektnamn ger en dubblettvarning. Läsfel är okända, inte tomma.
+
+Scope: ny JS-modul, genererad `sites-admin/index.html`, fokuserat klienttest och append-only dokumentation. Ingen SQL, workflow, runtime, secret, flagga eller rättighet ändras. Nästa grind är färsk CI och oberoende UI-review på exakt PR-head före merge/publicering.
