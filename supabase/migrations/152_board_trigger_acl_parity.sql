@@ -1,0 +1,39 @@
+-- 152: Restore fresh-branch ACL parity for Board OS trigger functions.
+--
+-- Production already has these explicit grants from migration 027. Supabase
+-- preview branches reconstructed from migration history exposed the functions
+-- through the browser roles, so keep the correction idempotent and separately
+-- deployable before migration 146.
+--
+-- Trigger execution does not require callers to hold EXECUTE on the trigger
+-- function. service_role is retained to match the verified production ACL.
+
+revoke all on function public.enforce_board_dispatch_cap()
+  from public, anon, authenticated;
+revoke all on function public.enforce_request_answer()
+  from public, anon, authenticated;
+revoke all on function public.sync_project_phase()
+  from public, anon, authenticated;
+
+grant execute on function public.enforce_board_dispatch_cap() to service_role;
+grant execute on function public.enforce_request_answer() to service_role;
+grant execute on function public.sync_project_phase() to service_role;
+
+do $acl$
+begin
+  if has_function_privilege('anon', 'public.enforce_board_dispatch_cap()', 'execute')
+     or has_function_privilege('authenticated', 'public.enforce_board_dispatch_cap()', 'execute')
+     or has_function_privilege('anon', 'public.enforce_request_answer()', 'execute')
+     or has_function_privilege('authenticated', 'public.enforce_request_answer()', 'execute')
+     or has_function_privilege('anon', 'public.sync_project_phase()', 'execute')
+     or has_function_privilege('authenticated', 'public.sync_project_phase()', 'execute')
+     or not has_function_privilege('service_role', 'public.enforce_board_dispatch_cap()', 'execute')
+     or not has_function_privilege('service_role', 'public.enforce_request_answer()', 'execute')
+     or not has_function_privilege('service_role', 'public.sync_project_phase()', 'execute')
+  then
+    raise exception 'zeus_spärr: Board OS trigger function ACL parity failed';
+  end if;
+end
+$acl$;
+
+notify pgrst, 'reload schema';
