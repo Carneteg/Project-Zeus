@@ -1243,3 +1243,12 @@ Produktionsprojekt `zxxxmxrhvhxpvgqebqhb` har nu migrationskedjan 146 → 152 �
 ### 2026-10-24 — Till granskare: Kain fail-closed och smal systemd-rättighet
 
 Granska ersättningsgrenen från `main@5bf6bed7a8b44ca3aa8cac29f61be75f5ac543c8`, med kod exakt porterad från verifierade `#196@b5143a0fb487c578b35536dd486eef51c970264b`. Kontrollera att gateway-status denied/unknown stoppar före `Popen`, att 401 under jobb ger permanent exit 3, att systemd inte startar om exit 2/3, att installationen inte aktiverar tjänsten och att endast `%h/.openclaw/agents/kain-main` är skrivbar under `ProtectHome=read-only`. Kräv pollertester, full exakt-head CI och ett verkligt nätverksfritt prov under installerad systemd-enhet före token- eller modellaktivering. Direkt kostnad hittills: 0 kr.
+
+
+## 2026-10-24 — Kain 154: global budget före claim
+- Utgångsbas: `e93f0b43e461d8e7c2716391a83de2cc7995293d`.
+- Ny migration `154_kain_global_budget.sql` lägger en versionsbunden `task_id` på Kain-jobbet, skapar central direktreservation atomiskt och kräver reservation i claim/run.
+- Dashboardens `agent_tasks` blir samma föräldrarad för status, faktisk kostnad och stopp; ingen parallell budgetmotor.
+- Verifierat lokalt: `python3 -m unittest discover -s tests -p 'test_*.py' -v` för nya kontraktstestet, 4/4 OK.
+- Ej driftbevis: migration 154 är markerad `ej_i_drift`; ingen produktion ändrad. Nästa steg är CI + oberoende review + DB-självtest på exakt head.
+- Live Kimi Claw-modelljobb förblir spärrat tills Extra Usage/PAYG är verifierat avstängt eller leverantören ger en bevisad hård kostnadsgräns. Tom polling påverkas inte.

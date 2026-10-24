@@ -1,4 +1,4 @@
-# Kain-gateway (149–151): kontrakt och driftsättning
+# Kain-gateway (149–151, 154): kontrakt och driftsättning
 
 Migrationerna `149_kain_gateway.sql`, `150_kain_gateway_hotfix.sql` och
 `151_kain_gateway_fencing.sql`, Edge Function `supabase/functions/kain-gateway/`
@@ -11,10 +11,10 @@ i kontrollplanet. Det är den enda dörren in.
 | Objekt | Roll |
 |---|---|
 | `kain_tokens` | token-register: `token_sha256 char(64)` unik, namn, allowlist `workspace_ids uuid[]` |
-| `kain_uppdrag` | separat kö (inte `agent_tasks`): claim/leasing, monoton fence, retry/backoff, terminalstatus |
+| `kain_uppdrag` | separat exekveringskö: claim/leasing, monoton fence, retry/backoff och bindning till en central `agent_tasks`-reservation via `task_id` (154) |
 | `kain_uppdrag_events` | append-only händelselog (UPDATE/DELETE revokerat från alla roller) |
 | `kain_lage` | ägarvy över läget |
-| `zeus_kain_uppdrag_skapa/stoppa` | ägar-RPC (`zeus_is_owner_or_sql()`), gäller `authenticated` |
+| `zeus_kain_uppdrag_skapa_v2/stoppa` | ägar-RPC (`zeus_is_owner_or_sql()`); v2 kräver budget och skapar central reservation före köjobb |
 | `kain_claim/heartbeat/kor/slutfor/frigor/framsteg/event_logga/minneskontroll/token_valid/token_uppslag` | service-RPC, enbart `service_role` |
 
 Trigger `kain_token_guard` validerar allowlist mot `zeus_workspaces` så en
@@ -66,3 +66,12 @@ dubblett/idempotens, omstart/offline och att en gammal fence nekas.
 - Edge: `deno check`, `deno test --allow-read supabase/functions/kain-gateway/`,
   `node --experimental-strip-types supabase/functions/kain-gateway/http-test.mjs`.
 - Poller: `python3 -m unittest cloud.kain.test_kain_poller`.
+
+## Global budgetbindning (154)
+
+Nya jobb skapas med `zeus_kain_uppdrag_skapa_v2(..., p_budget_sek, ...)`.
+Skapandet, dashboarduppdraget och den befintliga direkta budgetreservationen sker i
+samma transaktion. Claim och run nekar jobb utan en levande reservation. Migration
+154 måste vara mergad, applicerad och självtestad innan detta räknas som drift.
+En reservation ersätter inte leverantörens egen hårda kostnadsgräns; betalt liveprov
+väntar därför på verifierat PAYG/Extra Usage-läge.
