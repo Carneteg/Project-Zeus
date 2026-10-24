@@ -797,10 +797,30 @@ class Rattigheter(unittest.TestCase):
             self.assertTrue(self._sensitive(name, info[name]), name)
         self.assertTrue(info["zeus_vaxel_read_secret"]["vault"])
 
-    def test_security_definer_functions_not_open_to_public(self):
+    def test_security_definer_functions_not_open_to_browser_roles(self):
         for label, (acl, info) in self._scenarios():
-            open_ = sorted(n for n, meta in info.items() if meta["definer"] and "public" in acl[n])
-            self.assertEqual(open_, [], f"{label}: SECURITY DEFINER-funktion öppen för PUBLIC")
+            open_ = sorted(
+                f"{name}: {sorted(acl[name] & self.BROWSER)}"
+                for name, meta in info.items()
+                if meta["definer"] and acl[name] & self.BROWSER
+            )
+            self.assertEqual(open_, [], f"{label}: SECURITY DEFINER-funktion öppen för webbläsarroll")
+
+    def test_board_trigger_acl_parity_migration_closes_fresh_branch_defaults(self):
+        """152 måste stänga de ACL:er som en ny Supabase-gren gav funktionerna."""
+        names = {
+            "enforce_board_dispatch_cap",
+            "enforce_request_answer",
+            "sync_project_phase",
+        }
+        default_roles = self.BROWSER | {"service_role"}
+        acl = {name: set(default_roles) for name in names}
+        info = {name: {"definer": True, "vault": False} for name in names}
+        self._apply(self.files["152"], acl, info)
+
+        for name in names:
+            self.assertEqual(acl[name] & self.BROWSER, set(), name)
+            self.assertIn("service_role", acl[name], name)
 
 
 class Moduler(unittest.TestCase):
