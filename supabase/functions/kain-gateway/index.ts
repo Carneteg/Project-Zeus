@@ -18,7 +18,7 @@
 // docs/cloud/KAIN-GATEWAY.md.
 import {
   type Action, type KainRequest, bearerToken, felSvar, json, lyckat, oversattFel,
-  redactSecrets, rpcFor, validateRequest, verifieraToken,
+  projekteraClaimJobb, redactSecrets, rpcFor, validateRequest, verifieraToken,
 } from "./core.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -102,8 +102,7 @@ Deno.serve(async (req: Request) => {
     const resultat = await rpc<unknown>(namn, params);
     // claim returnerar en rad eller tom mängd: normalisera till {job}.
     if (anrop.action === "claim") {
-      const rader = (resultat as unknown[]) ?? [];
-      return lyckat({ job: rader[0] ?? null });
+      return lyckat({ job: projekteraClaimJobb(resultat) });
     }
     return lyckat(resultat ?? {});
   } catch (err) {
