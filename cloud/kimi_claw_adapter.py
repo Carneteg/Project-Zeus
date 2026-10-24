@@ -30,6 +30,7 @@ MAX_RESPONSE_BYTES = 64_000
 MAX_PILOT_BUDGET_SEK = 500
 MAX_DNS_RESOLVER_THREADS = 4
 _DNS_RESOLVER_SLOTS = threading.BoundedSemaphore(MAX_DNS_RESOLVER_THREADS)
+_DNS_RESOLVER = socket.getaddrinfo
 RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{5,199}$")
 AGENT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 HOSTNAME_RE = re.compile(
@@ -195,6 +196,9 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
             raise
 
 
+_PINNED_CONNECTION_FACTORY = _PinnedHTTPSConnection
+
+
 class _PinnedResponse:
     def __init__(self, response, connection):
         self._response = response
@@ -216,13 +220,13 @@ class _PinnedResponse:
         return self.status
 
 
-def _open_pinned(request, *, hostname, timeout, resolver=socket.getaddrinfo,
-                 connection_factory=None):
+def _open_pinned(request, *, hostname, timeout):
     """Open without proxies, redirects, or a second DNS lookup."""
     dns_timeout = min(5.0, max(1.0, timeout / 10))
-    addresses = _resolve_global_addresses(hostname, timeout=dns_timeout, resolver=resolver)
-    factory = connection_factory or _PinnedHTTPSConnection
-    connection = factory(hostname, addresses[0], timeout=timeout)
+    addresses = _resolve_global_addresses(
+        hostname, timeout=dns_timeout, resolver=_DNS_RESOLVER)
+    connection = _PINNED_CONNECTION_FACTORY(
+        hostname, addresses[0], timeout=timeout)
     parsed = urllib.parse.urlsplit(request.full_url)
     try:
         connection.request(
@@ -235,6 +239,11 @@ def _open_pinned(request, *, hostname, timeout, resolver=socket.getaddrinfo,
     except Exception:
         connection.close()
         raise
+
+
+# Private test seam. Public callers cannot replace transport components or
+# intercept the Authorization header; tests patch this module-owned boundary.
+_DISPATCH_TRANSPORT = _open_pinned
 
 
 def _hostname(value: str) -> str:
@@ -401,9 +410,6 @@ def dispatch(
     attempt_ordinal: int,
     agent_id: str = "zeus-pilot",
     timeout_seconds: int = 180,
-    opener=None,
-    resolver=socket.getaddrinfo,
-    connection_factory=None,
 ) -> PilotReceipt:
     """Submit one isolated turn and require a settled, successful receipt.
 
@@ -446,18 +452,10 @@ def dispatch(
             "User-Agent": "Project-Zeus-Kimi-Claw-Pilot/1",
         },
     )
-    if opener is None:
-        transport = lambda req, *, timeout: _open_pinned(
-            req,
-            hostname=pinned_hostname,
-            timeout=timeout,
-            resolver=resolver,
-            connection_factory=connection_factory,
-        )
-    else:
-        transport = opener
     try:
-        with transport(request, timeout=timeout_seconds) as response:
+        with _DISPATCH_TRANSPORT(
+                request, hostname=pinned_hostname,
+                timeout=timeout_seconds) as response:
             status = getattr(response, "status", response.getcode())
             raw = response.read(MAX_RESPONSE_BYTES + 1)
     except urllib.error.HTTPError as exc:
