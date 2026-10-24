@@ -316,7 +316,10 @@ export function callerRole(authHeader: string | null): string | null {
 
 /** Standardadressen för leverantörer i OpenAI-format. Mistral följer
  *  inställningen leverantor.mistral.bas_url (EU-endpointen, ADR-001). */
-export const OPENAI_BAS: Record<string, string> = { mistral: "https://api.eu.mistral.ai/v1" };
+export const OPENAI_BAS: Record<string, string> = {
+  mistral: "https://api.eu.mistral.ai/v1",
+  moonshot: "https://api.moonshot.ai/v1",
+};
 
 type Block = Record<string, unknown>;
 const blocks = (c: unknown): Block[] =>
