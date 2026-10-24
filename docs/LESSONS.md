@@ -405,3 +405,7 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 - GitHub-nycklar får inte markeras fungerande bara för att de är sparade. Kontrollera dem serverbundet med läsande `GET /user`, fast GitHub API-version och token endast i Authorization; exponera aldrig token eller providersvar. (2026-10-23)
 
 - 2026-10-23, Codex: En Supabase-koppling ska verifiera en personlig åtkomsttoken mot Management API, inte en publik projekt- eller service_role-nyckel. Använd endast läsande `GET /v1/projects`, skicka token bara i Authorization och spara aldrig projektsvaret.
+
+### 2026-10-24 — Kimi-modell-API genom Växeln
+
+Skilj alltid hostad Kimi Claw från Moonshots modell-API. Modell-API:t ska gå genom den befintliga Växeln och dess reservation/loggning; bygg ingen parallell kostnads- eller exekveringsväg. Pinna tokenbärande Moonshot-anrop till den officiella HTTPS-origin och låt aldrig en databasinställning styra om bearer-token. Påstå inte aktiv Kimi-drift förrän en mergad och deployad main-version har gett en terminal loggrad med provider, modell, tokens och faktisk kostnad.

@@ -316,7 +316,10 @@ export function callerRole(authHeader: string | null): string | null {
 
 /** Standardadressen för leverantörer i OpenAI-format. Mistral följer
  *  inställningen leverantor.mistral.bas_url (EU-endpointen, ADR-001). */
-export const OPENAI_BAS: Record<string, string> = { mistral: "https://api.eu.mistral.ai/v1" };
+export const OPENAI_BAS: Record<string, string> = {
+  mistral: "https://api.eu.mistral.ai/v1",
+  moonshot: "https://api.moonshot.ai/v1",
+};
 
 type Block = Record<string, unknown>;
 const blocks = (c: unknown): Block[] =>
@@ -429,6 +432,9 @@ export function fromOpenAIChat(data: Record<string, unknown>): { content: Block[
 /** Adressen till leverantörens chat completions, ur inställningen
  *  leverantor.<id>.bas_url eller standardadressen. Bara https. */
 export function openAIUrl(provider: string, settings: Record<string, unknown>): string | null {
+  // Moonshots bearer-token får bara lämna funktionen till den officiella,
+  // fasta origin. Databasinställningar får inte styra om nyckeln till annan host.
+  if (provider === "moonshot") return `${OPENAI_BAS.moonshot}/chat/completions`;
   const v = settings[`leverantor.${provider}.bas_url`];
   const bas = typeof v === "string" && v ? v : OPENAI_BAS[provider];
   if (!bas || !bas.startsWith("https://")) return null;

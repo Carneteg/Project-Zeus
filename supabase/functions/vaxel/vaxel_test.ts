@@ -98,6 +98,8 @@ Deno.test("en modell hoppas över i rätt ordning: tillåten, påslagen, abonnem
   assertEquals(skipReason({ ordning: 2, provider: "deepinfra", model: "moonshotai/Kimi-K3" }, all, all,
     { provider: "deepinfra", model: "moonshotai/Kimi-K3", tier: "mellan", aktiv: true, sek_per_mtok_in: 31.35, sek_per_mtok_out: 156.75 }),
     "växeln saknar kod för leverantören än");
+  assertEquals(skipReason({ ordning: 3, provider: "moonshot", model: "kimi-k3" }, all, all,
+    { provider: "moonshot", model: "kimi-k3", tier: "mellan", aktiv: true, sek_per_mtok_in: 33, sek_per_mtok_out: 165 }), null);
   assertEquals(skipReason(route, all, all, undefined), "modellen saknar aktivt pris");
   assertEquals(skipReason(route, all, all, { ...price, aktiv: false }), "modellen saknar aktivt pris");
   assertEquals(skipReason(route, all, all, { ...price, sek_per_mtok_in: null }), "modellen saknar aktivt pris");
@@ -272,6 +274,15 @@ Deno.test("Mistral: EU-endpointen som standard, inställningen gäller, bara htt
   assertEquals(openAIUrl("mistral", { "leverantor.mistral.bas_url": "https://api.mistral.ai/v1/" }), "https://api.mistral.ai/v1/chat/completions");
   assertEquals(openAIUrl("mistral", { "leverantor.mistral.bas_url": "http://evil.example" }), null);
   assertEquals(openAIUrl("okand", {}), null);
+});
+
+Deno.test("Moonshot: officiell endpoint är pinnad och kan inte styras om av inställning", () => {
+  assertEquals(openAIUrl("moonshot", {}), "https://api.moonshot.ai/v1/chat/completions");
+  assertEquals(openAIUrl("moonshot", { "leverantor.moonshot.bas_url": "https://evil.example/v1" }),
+    "https://api.moonshot.ai/v1/chat/completions");
+  assertEquals(toOpenAIChat({ messages: [{ role: "user", content: "Bygg nästa säkra steg." }], max_tokens: 50 }, "kimi-k3"), {
+    body: { model: "kimi-k3", messages: [{ role: "user", content: "Bygg nästa säkra steg." }], max_tokens: 50 },
+  });
 });
 
 Deno.test("Mistral: verktygs-id blir 9 tecken och samma varje gång", () => {
