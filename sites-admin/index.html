@@ -308,7 +308,7 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
   <div class="d2-status" id="d2Status" aria-live="polite"><span><i id="d2AgentPrick" aria-hidden="true"></i><span id="d2Agent">Köragent okänd</span></span><span><i id="d2SyncPrick" aria-hidden="true"></i><span id="d2Sync">Ansluter</span></span></div>
   <h1>ZEUS <span aria-hidden="true">/</span> <span id="headerView">Översikt</span></h1>
   <nav id="vyFlikar" aria-label="Öppna vyer i Zeus"></nav>
-  <nav id="projektFlikar" class="projekt-flikar" aria-label="Öppna projekt"></nav>
+  <nav id="projektFlikar" class="projekt-flikar" aria-label="Välj projekt"></nav>
   <div class="row">
     <span id="who" class="muted"></span><a href="#card-workers" class="emergency-link" aria-label="Nödstopp: gå till stoppknappen för köragenten under Drift">Nödstopp</a>
     <button id="signout" class="hidden">Logga ut</button><span class="d2-avatar" id="d2Avatar" aria-hidden="true" hidden></span>
@@ -832,25 +832,19 @@ header{flex-wrap:wrap}
 #view-archive .muted{color:var(--muted)!important}
 .primary-link,a.primary-link{background:var(--accent)!important;border-color:var(--accent)!important;color:var(--accent-text)!important}
 </style>
-<style id="zeus-projektflikar">/* Projektflikar (js/22-projektflikar.js): en egen rad med blå markering, skild från Zeus
-   gröna vyflikar, så att ett projekt aldrig ser ut som en del av Zeus. */
-.projekt-flikar{display:flex;align-items:flex-end;gap:2px;overflow-x:auto;scrollbar-width:thin;flex-basis:100%;order:3;border-top:1px solid var(--line);padding-top:6px;margin-top:4px}
-.pj-etikett{align-self:center;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ux-kors);padding:0 10px 0 2px;white-space:nowrap}
-.pj-flik{display:flex;align-items:center;gap:2px;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;white-space:nowrap}
-.pj-flik:hover{background:#232830}
-.pj-flik a{color:var(--muted)!important;text-decoration:none;padding:8px 4px 8px 12px;font-size:14px;max-width:280px;overflow:hidden;text-overflow:ellipsis}
-.pj-flik.aktiv{background:var(--ux-kors-bg);border-color:#3A4660;box-shadow:inset 0 2px var(--ux-kors)}
-.pj-flik.aktiv a{color:var(--strong)!important;font-weight:600}
-.pj-flik-stang{background:transparent!important;border:0!important;color:#7D8590!important;min-height:0!important;width:26px;height:26px;padding:0!important;margin-right:4px;border-radius:6px!important;font-size:16px;line-height:1;cursor:pointer}
-.pj-flik-stang:hover{background:#353C46!important;color:var(--strong)!important}
-.pj-flik-meny{position:sticky;right:0;align-self:center;margin-left:4px;padding-left:4px;background:#1A1D22}
-.pj-flik-meny>summary{list-style:none;cursor:pointer;color:#9AA3AF;width:28px;height:28px;display:grid;place-items:center;border-radius:6px}
-.pj-flik-meny>summary::-webkit-details-marker{display:none}
-.pj-flik-meny>summary:hover{background:#2C323B;color:var(--strong)}
-.pj-flik-meny>div{position:fixed;z-index:40;margin-top:6px;min-width:240px;display:flex;flex-direction:column;background:var(--raised);border:1px solid var(--border);border-radius:10px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
-.pj-flik-meny>div a{padding:9px 10px;border-radius:6px;color:var(--text)!important;text-decoration:none;font-size:14px}
-.pj-flik-meny>div a:hover{background:#353C46}
-.pj-tom{align-self:center;font-size:13px;color:var(--muted);padding:6px 4px}
+<style id="zeus-projektflikar">/* En projektväljare: Zeus hålls separat och bara ett affärsprojekt visas åt gången. */
+.projekt-flikar{display:flex;align-items:center;gap:10px;flex-basis:100%;order:3;border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
+.pj-etikett{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ux-kors);white-space:nowrap}
+.pj-projektval{position:relative;min-width:min(320px,70vw)}
+.pj-projektval>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:38px;padding:7px 12px;border:1px solid #3A4660;border-radius:9px;background:var(--ux-kors-bg);color:var(--strong);font-size:14px;font-weight:600}
+.pj-projektval>summary::-webkit-details-marker{display:none}
+.pj-projektval>summary:hover{border-color:var(--ux-kors)}
+.pj-projektval>summary span{color:var(--ux-kors)}
+.pj-projektval>div{position:absolute;z-index:40;top:44px;left:0;right:0;max-height:320px;overflow:auto;display:flex;flex-direction:column;background:var(--raised);border:1px solid var(--border);border-radius:10px;padding:6px;box-shadow:0 12px 28px rgba(0,0,0,.35)}
+.pj-projektval>div a{padding:10px;border-radius:7px;color:var(--text)!important;text-decoration:none;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pj-projektval>div a:hover,.pj-projektval>div a[aria-current=page]{background:var(--ux-kors-bg);color:var(--strong)!important}
+.pj-tom{font-size:13px;color:var(--muted);padding:6px 4px}
+@media(max-width:620px){.projekt-flikar{align-items:stretch;flex-direction:column;gap:5px}.pj-projektval{min-width:100%}}
 
 /* Projektets sida i fliken: samma innehåll som projektdetaljen, i det mörka temat. */
 #view-projekt .project-v2-shell.i-flik{min-height:0;display:block;background:transparent}
@@ -4231,7 +4225,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-23-arkiv-1";
+const SITE_BUILD = "2026-10-24-projektutveckling-2";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -5085,15 +5079,12 @@ async function produktkravSpara(pid){
  // Ett fel i den efterföljande läsningen gör inte en bekräftad sparning till ett fel.
  if(sparad)await loadThin(true);
 }
-// ---------- Projektflikar ----------
-// Tobias 2026-10-20: varje projekt får en egen flik så att Zeus och projekten aldrig blandas.
-// Zeus vyer ligger i #vyFlikar, projekten i en egen rad #projektFlikar med adressen
-// #projekt/<id>. Bara visning: vilka flikar som är öppna sparas i webbläsaren och
-// projektdata läses ur samma portföljtabeller som Projekt-vyn. Inget skrivs till Zeus.
-const PROJEKTFLIK_NYCKEL='zeus_projektflikar_v1';
+// ---------- Projektväljare ----------
+// Zeus har en egen utvecklingsvy. Affärsprojekten delar en enda projektplats:
+// välj ett projekt och visa bara dess data. Det förhindrar en växande flikrad
+// utan att blanda projektdata eller ändra något i Zeus.
 const PROJEKT_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 $('app').append($('view-projekt'));
-let oppnaProjekt=flikLas(PROJEKTFLIK_NYCKEL,[]).filter(id=>typeof id==='string'&&PROJEKT_ID.test(id));
 let projektLast=false;
 function aktivtProjekt(){return resolveView(location.hash).projekt||null;}
 // Två projekt kan ha samma namn (och samma startdag); då numreras flikarna i den ordning
@@ -5109,22 +5100,20 @@ function projektNamn(id){
 function ritaProjektFlikar(){
  const bar=$('projektFlikar');if(!bar)return;
  const aktiv=aktivtProjekt();
- if(aktiv&&!oppnaProjekt.includes(aktiv)){oppnaProjekt.push(aktiv);flikSpara(PROJEKTFLIK_NYCKEL,oppnaProjekt);}
- const stangda=PF.projects.filter(p=>p.status==='aktiv'&&!oppnaProjekt.includes(p.id));
+ const aktiva=PF.projects.filter(p=>p.status==='aktiv');
+ const valt=aktiv&&aktiva.find(p=>p.id===aktiv);
+ const alternativ=aktiva.map(p=>'<a href="#projekt/'+p.id+'"'+(p.id===aktiv?' aria-current="page"':'')+'>'+esc(projektNamn(p.id))+'</a>').join('');
  const html='<span class="pj-etikett">Projekt</span>'
-  +oppnaProjekt.map(id=>'<div class="pj-flik'+(id===aktiv?' aktiv':'')+'"><a href="#projekt/'+id+'"'+(id===aktiv?' aria-current="page"':'')+'>'+esc(projektNamn(id))+'</a><button type="button" class="pj-flik-stang" data-projektflik-stang="'+id+'" aria-label="Stäng projektfliken '+esc(projektNamn(id))+'">×</button></div>').join('')
-  +(stangda.length?'<details class="pj-flik-meny"><summary aria-label="Öppna ett projekt i ny flik" title="Öppna ett projekt">+</summary><div>'+stangda.map(p=>'<a href="#projekt/'+p.id+'">'+esc(projektNamn(p.id))+'</a>').join('')+'</div></details>':'')
-  +(!oppnaProjekt.length&&!stangda.length?'<span class="pj-tom">'+(projektLast?'Inga aktiva projekt':'Öppna ett projekt under Projekt')+'</span>':'');
- // Live-uppdateringen ritar annars om raden var femte sekund och stänger en öppen meny.
+  +(aktiva.length?'<details class="pj-projektval"><summary aria-label="Välj projekt">'+esc(valt?projektNamn(valt.id):'Välj projekt')+'<span aria-hidden="true">⌄</span></summary><div>'+alternativ+'</div></details>'
+   :'<span class="pj-tom">'+(projektLast?'Inga aktiva projekt':'Projekt hämtas från Zeus')+'</span>');
+ // Liveuppdateringen bevarar en öppen väljare.
  if(bar.dataset.ritad===html)return;
- const oppen=!!bar.querySelector('.pj-flik-meny')?.open;
+ const oppen=!!bar.querySelector('.pj-projektval')?.open;
  bar.innerHTML=html;bar.dataset.ritad=html;
- if(oppen){const m=bar.querySelector('.pj-flik-meny');if(m)m.open=true;}
+ if(oppen){const m=bar.querySelector('.pj-projektval');if(m)m.open=true;}
 }
 function stangProjektFlik(id){
- const i=oppnaProjekt.indexOf(id);if(i<0)return;
- oppnaProjekt.splice(i,1);flikSpara(PROJEKTFLIK_NYCKEL,oppnaProjekt);
- if(id===aktivtProjekt())location.hash=oppnaProjekt.length?'#projekt/'+oppnaProjekt[Math.min(i,oppnaProjekt.length-1)]:'#projects';
+ if(id===aktivtProjekt())location.hash='#projects';
  ritaProjektFlikar();
 }
 
@@ -5181,12 +5170,11 @@ const _laddaPortfolj=loadPortfolio;
 loadPortfolio=async function(){const r=await _laddaPortfolj.apply(this,arguments);if(r===true)projektLast=true;ritaProjektFlikar();if(aktivtProjekt())ritaProjektVy();return r;};
 document.addEventListener('click',e=>{
  const t=e.target;if(!t?.closest)return;
- const stang=t.closest('[data-projektflik-stang]');if(stang){e.preventDefault();stangProjektFlik(stang.dataset.projektflikStang);return;}
- const meny=t.closest('.pj-flik-meny a');if(meny)meny.closest('details').open=false;
+ const meny=t.closest('.pj-projektval a');if(meny)meny.closest('details').open=false;
 });
 window.addEventListener('hashchange',()=>{ritaProjektFlikar();ritaProjektVy();});
 ritaProjektFlikar();ritaProjektVy();
-// ---------- End projektflikar ----------
+// ---------- End projektväljare ----------
 // ---------- Arbetsläge ----------
 // 147 (Tobias 2026-10-22): vad som görs, vad som väntar på något och vad som är stoppat tills ägaren
 // beslutar. Raderna synkas från GitHub-PR:erna och docs/arbetslage.json av synkjobbet; sidan läser bara.
@@ -5352,6 +5340,65 @@ function d2Vy(){document.body.classList.toggle('d2-projekt',resolveView(location
 window.addEventListener('hashchange',d2Vy);
 d2Status();d2Vy();
 // ---------- End projektöversikt ----------
+// ---------- Utvecklingsdashboard per projekt ----------
+// Varje projektflik visar samma fyra bevisbaserade lägen som Zeus övergripande
+// utvecklingsvy. Bara uppdrag bundna till projektets board_project_id får visas.
+function projektUtvecklingPoster(project){
+  const poster=(PF.tasks||[])
+    .filter(task=>task.board_project_id===project.id)
+    .map(task=>utvPost('task',task,'projekt'))
+    .sort((a,b)=>new Date(b.datum||0)-new Date(a.datum||0));
+  const harFramdrift=poster.some(post=>post.lage==='pagar'||post.lage==='nasta');
+  if(!harFramdrift&&project.next_action){
+    poster.push({
+      kind:'next',
+      row:{id:'next-'+project.id},
+      scope:'projekt',
+      lage:'nasta',
+      titel:project.next_action,
+      ansvarig:'Zeus plan',
+      kostnad:null,
+      datum:project.updated_at||project.created_at
+    });
+  }
+  return poster;
+}
+function projektUtvecklingLane(lage,poster){
+  const rader=poster.filter(post=>post.lage===lage);
+  return '<section class="pju-lane" data-projekt-utveckling-lage="'+lage+'"><div class="pju-lane-rubrik"><h4>'+esc(UTV_LAGEN[lage])+'</h4><b>'+rader.length+'</b></div>'+(rader.length?rader.map(utvCard).join(''):'<p class="muted">Inget registrerat.</p>')+'</section>';
+}
+function projektUtvecklingHtml(project){
+  const poster=projektUtvecklingPoster(project);
+  const counts={byggt:0,pagar:0,nasta:0,blockerat:0};
+  poster.forEach(post=>counts[post.lage]++);
+  const varning=typeof pfFel!=='undefined'&&pfFel
+    ? '<p class="pj-inaktuell" role="status">Projektets utvecklingsdata kunde inte uppdateras. Senast lyckade data visas och kan vara inaktuella.</p>'
+    : '';
+  return '<section class="d2p pju" aria-label="Projektets utvecklingsdashboard"><div class="utv-sektionshuvud"><div><p class="eyebrow">Projektutveckling</p><h3>Byggt, pågår och nästa</h3></div><span class="muted">Endast verifierade projektuppdrag</span></div>'
+    +varning
+    +'<div class="utv-summary pju-summary">'+Object.keys(counts).map(lage=>'<div class="utv-metric"><span>'+esc(UTV_LAGEN[lage])+'</span><b>'+counts[lage]+'</b></div>').join('')+'</div>'
+    +'<div class="pju-lanes">'+Object.keys(counts).map(lage=>projektUtvecklingLane(lage,poster)).join('')+'</div></section>';
+}
+const projektUtvecklingStyle=document.createElement('style');
+projektUtvecklingStyle.textContent=`
+.pju{margin-top:18px}.pju-lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.pju-lane{min-width:0;border:1px solid var(--border);border-radius:12px;padding:10px;background:var(--bg)}
+.pju-lane-rubrik{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.pju-lane-rubrik h4{margin:0}.pju-lane-rubrik b{min-width:26px;text-align:center;border-radius:999px;padding:2px 7px;background:var(--surface)}
+.pju-lane .utv-card{margin-bottom:8px}.pju-lane .utv-card:last-child{margin-bottom:0}
+@media(max-width:1100px){.pju-lanes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.pju-lanes{grid-template-columns:1fr}}
+`;
+document.head.append(projektUtvecklingStyle);
+
+const projektOversiktUtanUtveckling=projektOversiktHtml;
+projektOversiktHtml=function(project){
+  const html=projektOversiktUtanUtveckling(project);
+  const marker='<div><h3>Körningar</h3>';
+  const dashboard=projektUtvecklingHtml(project);
+  return html.includes(marker)?html.replace(marker,dashboard+marker):html+dashboard;
+};
+// ---------- End utvecklingsdashboard per projekt ----------
 // ---------- Översikt (design v2) ----------
 // Tobias 2026-10-22: Översikten i samma stil som projektsidan. Ordningen blir: det som kräver åtgärd,
 // dina nästa åtgärder, tre nyckeltal, projekten som rader (som körningarna på projektsidan), dina

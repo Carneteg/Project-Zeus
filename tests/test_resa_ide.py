@@ -804,9 +804,9 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
-    def test_every_project_gets_its_own_tab_apart_from_zeus(self):
-        """Tobias 2026-10-20: varje projekt i en egen flik, så att Zeus och projekt inte blandas.
-        Projektflikarna ligger i en egen rad; Zeus flikrad får aldrig en projektflik."""
+    def test_project_selector_keeps_projects_apart_from_zeus(self):
+        """Tobias 2026-10-24: Zeus har en egen vy och affärsprojekten delar en enda väljare.
+        Bara valt projekt visas; projekt läggs aldrig till i Zeus flikrad."""
         p = self.page
         nyheter, bokning = str(uuid.uuid4()), str(uuid.uuid4())
         for pid, namn in ((nyheter, "Lokala AI-nyhetspoddar"), (bokning, "Bokningssida")):
@@ -815,41 +815,42 @@ class ResaIdeFranFil(unittest.TestCase):
         self._logga_in()
         p.goto(HEM + "#projects")
         p.wait_for_selector("#vyFlikar .vy-flik.aktiv a[href='#projects']")
+        p.wait_for_selector("#projektFlikar .pj-projektval", timeout=15000)
         zeus_flikar = p.locator("#vyFlikar .vy-flik").count()
+        self.assertEqual(p.locator("#projektFlikar .pj-projektval").count(), 1)
+
         p.click(f"button[data-proj='{nyheter}']", timeout=15000)
-        # Design v2: produktpanelen ligger under "Mer om projektet", hopfällt tills ägaren öppnar det.
         p.click("#view-projekt .d2p-merbox > summary", timeout=15000)
         p.wait_for_selector("#view-projekt:not([hidden]) #pjPanelRubrik", timeout=15000)
         self.assertEqual(p.evaluate("location.hash"), f"#projekt/{nyheter}")
-        self.assertIn("Lokala AI-nyhetspoddar", p.inner_text("#projektFlikar .pj-flik.aktiv a"))
+        self.assertIn("Lokala AI-nyhetspoddar", p.inner_text("#projektFlikar .pj-projektval > summary"))
         self.assertIn("Lokala AI-nyhetspoddar", p.inner_text("#viewTitle"))
         self.assertIn("Inte live-data", p.inner_text("#view-projekt"))
         self.assertTrue(p.is_hidden("#view-projects"))
-        # Zeus egen flikrad är orörd: ingen projektflik och ingen projektvy att öppna där.
         self.assertEqual(p.locator("#vyFlikar .vy-flik").count(), zeus_flikar)
         self.assertEqual(p.locator("#vyFlikar a[href^='#projekt']").count(), 0)
         self.assertEqual(p.locator("#vyFlikar .vy-flik.aktiv").count(), 0)
+        self.assertEqual(p.locator("#projektFlikar .pj-flik").count(), 0)
 
-        # Ett andra projekt öppnas från projektradens +, utan produktpanel.
-        p.click("#projektFlikar .pj-flik-meny summary")
-        p.click(f"#projektFlikar .pj-flik-meny a[href='#projekt/{bokning}']")
+        p.click("#projektFlikar .pj-projektval > summary")
+        p.click(f"#projektFlikar .pj-projektval a[href='#projekt/{bokning}']")
         p.wait_for_function(f"location.hash === '#projekt/{bokning}'")
-        p.wait_for_selector("#projektFlikar .pj-flik.aktiv a:has-text('Bokningssida')")
-        self.assertEqual(p.locator("#projektFlikar .pj-flik").count(), 2)
+        p.wait_for_selector("#projektFlikar .pj-projektval > summary:has-text('Bokningssida')")
+        self.assertEqual(p.locator("#projektFlikar .pj-projektval").count(), 1)
         self.assertEqual(p.locator("#view-projekt #pjPanelRubrik").count(), 0)
 
-        # Flikarna följer med vid omladdning; att stänga den aktiva öppnar grannen.
         p.reload()
         p.wait_for_selector("#app:not(.hidden)", timeout=15000)
-        p.wait_for_selector("#projektFlikar .pj-flik.aktiv a:has-text('Bokningssida')", timeout=15000)
-        self.assertEqual(p.locator("#projektFlikar .pj-flik").count(), 2)
-        p.click("#projektFlikar .pj-flik.aktiv .pj-flik-stang")
+        p.wait_for_selector("#projektFlikar .pj-projektval > summary:has-text('Bokningssida')", timeout=15000)
+        self.assertEqual(p.locator("#projektFlikar .pj-projektval").count(), 1)
+        p.click("#projektFlikar .pj-projektval > summary")
+        p.click(f"#projektFlikar .pj-projektval a[href='#projekt/{nyheter}']")
         p.wait_for_function(f"location.hash === '#projekt/{nyheter}'")
-        p.click("#projektFlikar .pj-flik.aktiv .pj-flik-stang")
-        p.wait_for_function("location.hash === '#projects'")
-        self.assertEqual(p.locator("#projektFlikar .pj-flik").count(), 0)
+        p.wait_for_selector("#projektFlikar .pj-projektval > summary:has-text('Lokala AI-nyhetspoddar')", timeout=15000)
+        self.assertIn("Lokala AI-nyhetspoddar", p.inner_text("#projektFlikar .pj-projektval > summary"))
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
 
     def test_project_tab_leads_with_the_state_steps_numbers_and_runs(self):
         """Design v2 (Tobias 2026-10-22): projektfliken börjar med läget. Två misslyckade byggen utan

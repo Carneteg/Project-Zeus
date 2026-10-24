@@ -1213,3 +1213,8 @@ provisionering kräver ägarbeslut enligt `docs/cloud/KAIN-GATEWAY.md`.
 ### 2026-10-24 — Codex: Kimi-modell-API via befintlig Växel
 
 Gren `codex/kimi-model-vaxel-20261024` utgår från `main@6a015c4cef9389f1e2ad6140d42ed3be54f05d1f`. Moonshot aktiveras som implementerad OpenAI-kompatibel provider i `vaxel`; endpointen är fast pinnad till `https://api.moonshot.ai/v1/chat/completions` och ignorerar försök att styra om nyckeln via inställning. Kontraktsflaggan och Deno-regressioner uppdateras. Ingen SQL, secretläsning, deployment, budgetändring eller betalt anrop ingår. Faktisk leverantörskostnad: 0 kr. Nästa: full exakt-head CI, oberoende säkerhetsreview, merge, deploy från main och därefter ett litet budgetreserverat liveprov med icke-känsligt innehåll.
+
+
+### 2026-10-24 — Codex: kompakt utvecklingsdashboard installerad från aktuell main
+
+Zeus utvecklingsvy hålls separat från affärsprojekten. Projekten använder en enda väljare och visar ett projekt i taget; varje projekt visar Byggt, Pågår, Nästa och Blockerat med strikt `board_project_id`-isolering. Genererad enkelfil, källmoduler, CSS, layout, regressioner och versionssignal `2026-10-24-projektutveckling-2` är bundna till samma leverans. Mockupdata ingår inte. Ingen SQL, secret, budget, modellkörning eller driftaktivering. Faktisk leverantörskostnad 0 kr; Vercel-preview och full CI/review krävs före produktion.
