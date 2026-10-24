@@ -7,13 +7,23 @@
 
 begin;
 
-revoke usage on schema net from public, anon, authenticated;
-revoke execute on all functions in schema net from public, anon, authenticated;
+do $lockdown$
+begin
+  if to_regnamespace('net') is not null then
+    execute 'revoke usage on schema net from public, anon, authenticated';
+    execute 'revoke execute on all functions in schema net from public, anon, authenticated';
+  end if;
+end
+$lockdown$;
 
 do $selftest$
 declare
   v_proc regprocedure;
 begin
+  if to_regnamespace('net') is null then
+    return;
+  end if;
+
   foreach v_proc in array array[
     to_regprocedure('net.http_get(text,jsonb,jsonb,integer)'),
     to_regprocedure('net.http_post(text,jsonb,jsonb,jsonb,integer)'),
