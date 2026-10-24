@@ -38,4 +38,4 @@ export const IMPLEMENTERADE = ["anthropic", "gemini_vertex_eu", "mistral", "moon
 // Leverantörer som anropas i OpenAI-format (översätts i core.ts). Gemini via
 // Vertex AI (_shared/vertex.ts) använder samma format med egen inloggning och adress.
 // Övriga implementerade använder Anthropics Messages API.
-export const OPENAI_FORMAT = ["mistral"];
+export const OPENAI_FORMAT = ["mistral", "moonshot"];
