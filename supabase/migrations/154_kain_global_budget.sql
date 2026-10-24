@@ -1,1 +1,359 @@
-base64: invalid input
+-- 154: Bind every new Kain job to Zeus's existing direct-task reservation.
+-- No second budget engine is introduced. Legacy unbound rows remain auditable
+-- but are never claimable.
+
+alter table kain_uppdrag
+  add column task_id uuid references agent_tasks (id);
+
+create unique index kain_uppdrag_task_unik
+  on kain_uppdrag (task_id) where task_id is not null;
+
+comment on column kain_uppdrag.task_id is
+  'Direct agent_tasks parent whose existing reservation enforces the shared monthly budget.';
+
+insert into agent_workers (name, version, capabilities)
+select 'kain-gateway', '154', array['kain']::text[]
+where not exists (select 1 from agent_workers where name = 'kain-gateway');
+
+-- The old creator could enqueue an unreserved paid effect. Keep the RPC name
+-- for a clear fail-closed error, but require callers to move to v2.
+create or replace function zeus_kain_uppdrag_skapa(
+  p_workspace_slug text,
+  p_idempotency_key text,
+  p_agent_profile text,
+  p_payload jsonb,
+  p_max_attempts integer default 3,
+  p_priority integer default 100
+) returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  raise exception 'kain_spärr: budgetreservation krävs; använd zeus_kain_uppdrag_skapa_v2';
+end $$;
+
+-- Atomically creates the dashboard task, claims it through the existing
+-- direct-cost path (which creates zeus_uppdrag_reservation), and only then
+-- exposes the Kain job. The advisory transaction lock makes idempotency stable
+-- even for simultaneous retries.
+create or replace function zeus_kain_uppdrag_skapa_v2(
+  p_workspace_slug text,
+  p_idempotency_key text,
+  p_agent_profile text,
+  p_payload jsonb,
+  p_budget_sek numeric,
+  p_max_attempts integer default 3,
+  p_priority integer default 100
+) returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_ws zeus_workspaces%rowtype;
+  v_job kain_uppdrag%rowtype;
+  v_task agent_tasks%rowtype;
+  v_worker uuid;
+  v_goal text;
+begin
+  if not zeus_is_owner_or_sql() then
+    raise exception 'kain_spärr: bara ägaren skapar Kain-uppdrag';
+  end if;
+  if p_payload is null or jsonb_typeof(p_payload) <> 'object' then
+    raise exception 'kain_spärr: payload måste vara ett objekt';
+  end if;
+  if octet_length(p_payload::text) > 65536 then
+    raise exception 'kain_spärr: payload överstiger 64 KiB';
+  end if;
+  if p_budget_sek is null or p_budget_sek <= 0 or p_budget_sek > 500 then
+    raise exception 'kain_spärr: budget måste vara över 0 och högst 500 kr';
+  end if;
+  if p_idempotency_key !~ '^[a-zA-Z0-9._-]{8,128}$'
+     or p_agent_profile !~ '^[a-z0-9][a-z0-9-]{0,39}$'
+     or p_max_attempts not between 1 and 10
+     or p_priority not between 1 and 1000 then
+    raise exception 'kain_spärr: ogiltiga uppdragsparametrar';
+  end if;
+
+  select * into v_ws from zeus_workspaces where slug = p_workspace_slug;
+  if not found or v_ws.status <> 'aktiv' then
+    raise exception 'kain_spärr: okänd eller inaktiv arbetsyta';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_ws.id::text || ':' || p_idempotency_key, 154));
+  select * into v_job from kain_uppdrag
+   where workspace_id = v_ws.id and idempotency_key = p_idempotency_key;
+  if found then
+    if v_job.task_id is null then
+      raise exception 'kain_spärr: idempotensnyckeln tillhör ett äldre uppdrag utan budgetbindning';
+    end if;
+    return jsonb_build_object(
+      'id', v_job.id, 'task_id', v_job.task_id,
+      'status', v_job.status, 'duplicate', true
+    );
+  end if;
+
+  select id into v_worker from agent_workers
+   where name = 'kain-gateway' and enabled order by created_at limit 1;
+  if v_worker is null then
+    raise exception 'kain_spärr: budgetarbetaren är inte aktiv';
+  end if;
+
+  v_goal := left(coalesce(nullif(btrim(p_payload ->> 'goal'), ''),
+                          p_agent_profile || ' / ' || p_idempotency_key), 950);
+  perform set_config('zeus.direkt_fn', '1', true);
+  insert into agent_tasks (
+    goal, status, approval_required, claimed_by, claimed_at,
+    source, workspace_id, budget_sek, kostnadsvag
+  ) values (
+    '[KAIN] ' || v_goal, 'pending', false, null, null,
+    'kain', v_ws.id, round(p_budget_sek, 4), 'direkt'
+  ) returning * into v_task;
+  perform set_config('zeus.direkt_fn', '', true);
+
+  -- Existing trigger zeus_uppdrag_reservation_claim performs the shared,
+  -- serialised global-budget check and creates exactly one reservation.
+  update agent_tasks
+     set status = 'claimed', claimed_by = v_worker, claimed_at = now()
+   where id = v_task.id;
+
+  if not exists (
+    select 1 from zeus_uppdrag_reservation r
+     where r.task_id = v_task.id and r.status = 'reserverad'
+  ) then
+    raise exception 'kain_spärr: budgetreservation saknas efter claim';
+  end if;
+
+  insert into kain_uppdrag (
+    workspace_id, idempotency_key, agent_profile, payload,
+    max_attempts, priority, task_id
+  ) values (
+    v_ws.id, p_idempotency_key, p_agent_profile, p_payload,
+    p_max_attempts, p_priority, v_task.id
+  ) returning * into v_job;
+
+  insert into kain_uppdrag_events (uppdrag_id, event, data)
+  values (v_job.id, 'skapad', jsonb_build_object(
+    'agent_profile', p_agent_profile,
+    'task_id', v_task.id,
+    'budget_sek', round(p_budget_sek, 4)
+  ));
+  return jsonb_build_object(
+    'id', v_job.id, 'task_id', v_task.id,
+    'status', v_job.status, 'duplicate', false
+  );
+end $$;
+
+revoke all on function zeus_kain_uppdrag_skapa_v2(text, text, text, jsonb, numeric, integer, integer)
+  from public, anon, service_role;
+grant execute on function zeus_kain_uppdrag_skapa_v2(text, text, text, jsonb, numeric, integer, integer)
+  to authenticated;
+
+-- Claim only jobs whose central reservation and direct task are still live.
+create or replace function kain_claim(
+  p_token uuid,
+  p_instance text,
+  p_lease_seconds integer default 300
+) returns setof kain_uppdrag language plpgsql security definer set search_path = public as $$
+declare
+  v_token kain_tokens;
+  v_job kain_uppdrag%rowtype;
+  v_event text;
+begin
+  v_token := kain_token_valid(p_token);
+  if coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then
+    raise exception 'kain_spärr: nödstopp';
+  end if;
+  if p_instance !~ '^[a-zA-Z0-9._-]{1,64}$' then
+    raise exception 'kain_spärr: ogiltigt instansnamn';
+  end if;
+  if p_lease_seconds < 60 or p_lease_seconds > 3600 then
+    raise exception 'kain_spärr: lease måste vara 60–3600 sekunder';
+  end if;
+
+  select t.* into v_job
+    from kain_uppdrag t
+    join agent_tasks a on a.id = t.task_id
+    join zeus_uppdrag_reservation r on r.task_id = a.id
+   where t.workspace_id = any (v_token.workspace_ids)
+     and a.workspace_id = t.workspace_id
+     and a.kostnadsvag = 'direkt'
+     and a.status in ('claimed', 'running')
+     and r.status = 'reserverad'
+     and ((t.status = 'pending' and t.run_after <= now())
+       or (t.status in ('claimed', 'running') and t.lease_until < now()))
+   order by t.priority asc, t.created_at asc
+   limit 1 for update of t skip locked;
+  if not found then return; end if;
+
+  if v_job.attempts + 1 > v_job.max_attempts then
+    update kain_uppdrag set status='failed', error='max_attempts', completed_at=now()
+     where id=v_job.id;
+    update agent_tasks set status='cancelled', error='kain_terminal: max_attempts', cost_sek=0
+     where id=v_job.task_id;
+    perform set_config('zeus.uppdrag_fn','1',true);
+    update agent_tasks set status='failed', i_felko=true, felko_at=now(),
+           felko_orsak='Kain nådde max_attempts' where id=v_job.task_id;
+    perform set_config('zeus.uppdrag_fn','',true);
+    perform kain_event_logga(v_job.id, 'fel', '{"orsak":"max_attempts"}'::jsonb);
+    return;
+  end if;
+  if v_job.fence >= 9007199254740991 then
+    raise exception 'kain_spärr: fencing-räknaren är uttömd';
+  end if;
+  v_event := case when v_job.status in ('claimed','running') then 'aterhamtad' else 'claimed' end;
+  update kain_uppdrag set status='claimed', claimed_by=p_instance, claimed_at=now(),
+    lease_until=now()+make_interval(secs=>p_lease_seconds), heartbeat_at=now(),
+    attempts=attempts+1, fence=fence+1, started_at=coalesce(started_at,now()), run_after=now()
+   where id=v_job.id returning * into v_job;
+  perform kain_event_logga(v_job.id, v_event,
+    jsonb_build_object('instance',p_instance,'attempt',v_job.attempts,'fence',v_job.fence));
+  return next v_job;
+end $$;
+
+create or replace function kain_kor(
+  p_token uuid, p_uppdrag_id uuid, p_instance text, p_fence bigint
+) returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_job kain_uppdrag%rowtype;
+begin
+  v_job := kain_minneskontroll(p_token,p_uppdrag_id,p_instance,p_fence);
+  if v_job.status <> 'claimed' then raise exception 'kain_spärr: uppdraget är inte claimat'; end if;
+  if v_job.task_id is null or not exists (
+    select 1 from zeus_uppdrag_reservation where task_id=v_job.task_id and status='reserverad'
+  ) then raise exception 'kain_spärr: aktiv budgetreservation saknas'; end if;
+  update kain_uppdrag set status='running' where id=v_job.id and fence=p_fence;
+  update agent_tasks set status='running', started_at=coalesce(started_at,now()) where id=v_job.task_id;
+  perform kain_event_logga(v_job.id,'running',jsonb_build_object('instance',p_instance,'fence',p_fence));
+  return jsonb_build_object('id',v_job.id,'status','running','fence',p_fence);
+end $$;
+
+create or replace function kain_slutfor(
+  p_token uuid, p_uppdrag_id uuid, p_instance text, p_fence bigint,
+  p_status text, p_result jsonb default null, p_error text default null,
+  p_tokens_in integer default 0, p_tokens_out integer default 0,
+  p_cost_sek numeric default 0
+) returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_job kain_uppdrag%rowtype;
+begin
+  if p_status not in ('completed','failed') then raise exception 'kain_spärr: status måste vara completed eller failed'; end if;
+  if p_result is not null and octet_length(p_result::text)>262144 then raise exception 'kain_spärr: resultat överstiger 256 KiB'; end if;
+  if p_error is not null and char_length(p_error)>2000 then raise exception 'kain_spärr: feltext överstiger 2000 tecken'; end if;
+  if coalesce(p_tokens_in,0)<0 or coalesce(p_tokens_out,0)<0 or coalesce(p_cost_sek,0)<0 then
+    raise exception 'kain_spärr: räknare får inte vara negativa';
+  end if;
+  v_job := kain_minneskontroll(p_token,p_uppdrag_id,p_instance,p_fence);
+  if v_job.task_id is null then raise exception 'kain_spärr: uppdraget saknar budgetbindning'; end if;
+
+  update kain_uppdrag set status=p_status,
+    result=case when p_status='completed' then p_result end,
+    error=case when p_status='failed' then p_error end,
+    tokens_in=p_tokens_in,tokens_out=p_tokens_out,cost_sek=p_cost_sek,
+    completed_at=clock_timestamp()
+   where id=v_job.id and fence=p_fence;
+
+  if p_status='completed' then
+    update agent_tasks set status='completed',result=coalesce(p_result,'{}'::jsonb)::text,
+      error=null,tokens_in=p_tokens_in,tokens_out=p_tokens_out,cost_sek=p_cost_sek,
+      completed_at=clock_timestamp() where id=v_job.task_id;
+  else
+    -- cancelled releases the reservation; actual cost remains counted on the
+    -- direct task. The second update records the truthful terminal failure
+    -- without entering the normal worker's retry loop (Kain owns its retries).
+    update agent_tasks set status='cancelled',error='kain_terminal: '||coalesce(p_error,'okänt fel'),
+      tokens_in=p_tokens_in,tokens_out=p_tokens_out,cost_sek=p_cost_sek,
+      completed_at=clock_timestamp() where id=v_job.task_id;
+    perform set_config('zeus.uppdrag_fn','1',true);
+    update agent_tasks set status='failed',i_felko=true,felko_at=now(),
+      felko_orsak='Kain avslutade uppdraget som failed' where id=v_job.task_id;
+    perform set_config('zeus.uppdrag_fn','',true);
+  end if;
+  perform kain_event_logga(v_job.id,case when p_status='completed' then 'slutford' else 'fel' end,
+    jsonb_build_object('instance',p_instance,'attempt',v_job.attempts,'fence',p_fence,
+      'error',case when p_status='failed' then p_error end),p_cost_sek);
+  return jsonb_build_object('id',v_job.id,'task_id',v_job.task_id,'status',p_status,'fence',p_fence);
+end $$;
+
+create or replace function zeus_kain_uppdrag_stoppa(
+  p_uppdrag_id uuid, p_motivering text default null
+) returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_job kain_uppdrag%rowtype;
+begin
+  if not zeus_is_owner_or_sql() then raise exception 'kain_spärr: bara ägaren stoppar Kain-uppdrag'; end if;
+  select * into v_job from kain_uppdrag where id=p_uppdrag_id for update;
+  if not found then raise exception 'kain_spärr: uppdraget finns inte'; end if;
+  if v_job.status in ('completed','failed','cancelled') then
+    return jsonb_build_object('id',v_job.id,'status',v_job.status,'andrad',false);
+  end if;
+  update kain_uppdrag set status='cancelled',completed_at=now(),
+    error=coalesce(p_motivering,'stoppad av ägaren') where id=v_job.id;
+  if v_job.task_id is not null then
+    update agent_tasks set status='cancelled',error=coalesce(p_motivering,'stoppad av ägaren'),
+      cost_sek=0,completed_at=now() where id=v_job.task_id;
+  end if;
+  insert into kain_uppdrag_events(uppdrag_id,event,data)
+  values(v_job.id,'stoppad',jsonb_build_object('motivering',p_motivering));
+  return jsonb_build_object('id',v_job.id,'task_id',v_job.task_id,'status','cancelled','andrad',true);
+end $$;
+
+-- Ensure only the intended roles retain callable service/owner surfaces.
+revoke all on function kain_claim(uuid,text,integer) from public,anon,authenticated;
+revoke all on function kain_kor(uuid,uuid,text,bigint) from public,anon,authenticated;
+revoke all on function kain_slutfor(uuid,uuid,text,bigint,text,jsonb,text,integer,integer,numeric) from public,anon,authenticated;
+grant execute on function kain_claim(uuid,text,integer) to service_role;
+grant execute on function kain_kor(uuid,uuid,text,bigint) to service_role;
+grant execute on function kain_slutfor(uuid,uuid,text,bigint,text,jsonb,text,integer,integer,numeric) to service_role;
+
+create or replace function zeus_selftest_kain_budget()
+returns table(test text, ok boolean, detalj text)
+language plpgsql security definer set search_path=public as $$
+declare
+  v_key text := 'selftest-154-'||substr(replace(gen_random_uuid()::text,'-',''),1,16);
+  v_first jsonb; v_dup jsonb; v_task uuid; v_msg text;
+begin
+  begin
+    v_first := zeus_kain_uppdrag_skapa_v2('zeus',v_key,'zeus-pilot-agent',
+      jsonb_build_object('goal','selftest 154'),0.01,1,100);
+    v_dup := zeus_kain_uppdrag_skapa_v2('zeus',v_key,'zeus-pilot-agent',
+      jsonb_build_object('goal','selftest 154'),0.01,1,100);
+    v_task := (v_first->>'task_id')::uuid;
+    if (v_first->>'duplicate')::boolean
+       or not (v_dup->>'duplicate')::boolean
+       or v_first->>'id' <> v_dup->>'id'
+       or v_first->>'task_id' <> v_dup->>'task_id' then
+      v_msg := 'idempotens eller task-bindning fel';
+    elsif not exists(select 1 from zeus_uppdrag_reservation where task_id=v_task and status='reserverad' and belopp_sek=0.01) then
+      v_msg := 'central reservation saknas';
+    elsif not exists(select 1 from kain_uppdrag where id=(v_first->>'id')::uuid and task_id=v_task) then
+      v_msg := 'Kain-raden saknar task_id';
+    end if;
+    begin
+      perform zeus_kain_uppdrag_skapa('zeus',v_key||'-legacy','zeus-pilot-agent','{}'::jsonb,1,100);
+      if v_msg is null then v_msg := 'äldre skapare släppte igenom ett jobb'; end if;
+    exception when others then
+      if sqlerrm not like '%budgetreservation krävs%' and v_msg is null then v_msg := sqlerrm; end if;
+    end;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then v_msg := coalesce(v_msg,sqlerrm); end if;
+  end;
+  test := 'Kain v2: central reservation, atomisk idempotens, legacy fail-closed';
+  ok := v_msg is null; detalj := coalesce(v_msg,'ok'); return next;
+end $$;
+
+revoke all on function zeus_selftest_kain_budget() from public,anon,service_role;
+grant execute on function zeus_selftest_kain_budget() to authenticated;
+
+-- 149/151's historical selftest asserted that Kain never touched
+-- agent_tasks. That invariant is deliberately replaced by the central-budget
+-- binding. Keep the canonical selftest entry point meaningful for CI.
+create or replace function zeus_selftest_kain_gateway()
+returns table(test text, ok boolean, detalj text)
+language plpgsql security definer set search_path=public as $$
+begin
+  return query select * from zeus_selftest_kain_budget();
+  test := 'Kain v2: servicefunktioner är inte publikt körbara';
+  ok := not has_function_privilege('anon','kain_claim(uuid,text,integer)','EXECUTE')
+        and not has_function_privilege('authenticated','kain_claim(uuid,text,integer)','EXECUTE')
+        and not has_function_privilege('anon','kain_kor(uuid,uuid,text,bigint)','EXECUTE')
+        and not has_function_privilege('authenticated','kain_slutfor(uuid,uuid,text,bigint,text,jsonb,text,integer,integer,numeric)','EXECUTE');
+  detalj := case when ok then 'ok' else 'en servicefunktion kan köras av fel roll' end;
+  return next;
+end $$;
+
+revoke all on function zeus_selftest_kain_gateway() from public,anon,authenticated,service_role;
+
+comment on function zeus_selftest_kain_gateway() is
+  'Självtest 154: central reservation, atomisk idempotens, legacy fail-closed och service-ACL.';
