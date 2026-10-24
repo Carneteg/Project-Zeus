@@ -429,3 +429,8 @@ En ny Supabase-gren kan återspela en äldre migrationshistorik där driftens se
 ### 2026-10-24 — ACL-paritet får inte försvaga ett senare kontrakt
 
 När en paritetsmigration följer efter en funktionsändring ska mål-ACL:n tas från det nya funktionskontraktet, inte från produktionen före ändringen. Migration 146 gjorde `enforce_budget_caps` trigger-only och revokerade även `service_role`; därför måste en framåtriktad korrigering efter 152 återställa just det striktare läget. Regressionen ska modellera hela ordningen, inte varje ACL-fil isolerat.
+
+
+### 2026-10-24 — Lång produktionsmigration kräver längre verktygsfönster
+
+När Supabase `apply_migration` tar längre än det normala 30-sekundersfönstret kan körningen lämna ett ogiltigt request-state utan att SQL har installerats. Kontrollera då migrationsloggen och ett unikt schemaobjekt innan återförsök. Kör exakt samma låsta fil med ett längre initialt verktygsfönster; gör aldrig ett blint återförsök när utfallet är okänt. Efteråt krävs migrationslogg, självtest, ACL-kontroll och Security Advisor.
