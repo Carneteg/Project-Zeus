@@ -65,3 +65,21 @@ test('an ambiguous loader return is not a successful first read',async()=>{
  const h=harness({ambiguous:true});
  await h.load();assert.equal(h.run('projektLast'),false);assert.doesNotMatch(h.html(),/Projektet finns inte/);
 });
+
+
+test('one project chooser replaces an unbounded row of project tabs',async()=>{
+ const h=harness();
+ h.db.projects=[
+  {id:pid,name:'Kommunradar',status:'aktiv'},
+  {id:'22222222-2222-4222-8222-222222222222',name:'Sponsorflow',status:'aktiv'},
+  {id:'33333333-3333-4333-8333-333333333333',name:'Arkiverat',status:'dödad'}
+ ];
+ await h.load();
+ const chooser=h.$('projektFlikar').innerHTML;
+ assert.match(chooser,/class="pj-projektval"/);
+ assert.match(chooser,/Kommunradar/);
+ assert.match(chooser,/Sponsorflow/);
+ assert.doesNotMatch(chooser,/Arkiverat/);
+ assert.doesNotMatch(chooser,/pj-flik-stang|pj-flik-meny/);
+ assert.equal((chooser.match(/<details/g)||[]).length,1);
+});

@@ -404,3 +404,8 @@ Scope: ny JS-modul, genererad `sites-admin/index.html`, fokuserat klienttest och
 ### 2026-10-24 — Codex: Kimi-modellen kopplas till Växeln
 
 Tobias valde modell-API-vägen i stället för hostad Kimi Claw. På separat gren från `main@6a015c4` får den befintliga Växeln kodstöd för `moonshot`, OpenAI-format och en fast officiell Moonshot-origin. Arbetsytetillåtelse, Vault, pris, reservation, budget och terminal kostnadslogg återanvänds; ingen parallell motor byggs. Kimi Claw PR #181 förblir separat och får inte räknas som driftbevis. Detta pass gör ingen deployment och inget betalt modellanrop. Kostnad 0 kr; CI-plattformskostnad okänd.
+
+
+### 2026-10-24 — Codex: kompakt utvecklingsdashboard installerad från aktuell main
+
+Zeus utvecklingsvy hålls separat från affärsprojekten. Projekten använder en enda väljare och visar ett projekt i taget; varje projekt visar Byggt, Pågår, Nästa och Blockerat med strikt `board_project_id`-isolering. Genererad enkelfil, källmoduler, CSS, layout, regressioner och versionssignal `2026-10-24-projektutveckling-2` är bundna till samma leverans. Mockupdata ingår inte. Ingen SQL, secret, budget, modellkörning eller driftaktivering. Faktisk leverantörskostnad 0 kr; Vercel-preview och full CI/review krävs före produktion.
