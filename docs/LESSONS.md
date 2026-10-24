@@ -409,3 +409,6 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 ### 2026-10-24 — Kimi-modell-API genom Växeln
 
 Skilj alltid hostad Kimi Claw från Moonshots modell-API. Modell-API:t ska gå genom den befintliga Växeln och dess reservation/loggning; bygg ingen parallell kostnads- eller exekveringsväg. Pinna tokenbärande Moonshot-anrop till den officiella HTTPS-origin och låt aldrig en databasinställning styra om bearer-token. Påstå inte aktiv Kimi-drift förrän en mergad och deployad main-version har gett en terminal loggrad med provider, modell, tokens och faktisk kostnad.
+
+
+- 2026-10-24, Codex: Pollerns nekade running-övergång måste stoppa före Popen; prova 409, 401 och transportfel med en i övrigt giltig envelope. Systemd RestartPreventExitStatus=2 3 måste motsvara pollerns permanenta stopp. Installation ska inte aktivera tjänsten; testa med en attrapp av systemctl och bevara env byteexakt. Ett registrerat cost_sek=0 utan usage-kvitto är inte bevis på kostnadsfri modellkörning.
