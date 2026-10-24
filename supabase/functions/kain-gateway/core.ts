@@ -47,6 +47,30 @@ export interface KainFel {
   meddelande: string;
 }
 
+// Databasens kain_uppdrag-rad innehåller även interna driftfält. De får aldrig
+// lämna gatewayns claim-gräns: pollerns envelope är ett separat, explicit
+// kontrakt och nekar med rätta alla okända fält.
+export const CLAIM_JOB_FIELDS = [
+  "id", "workspace_id", "agent_profile", "payload", "status", "attempts",
+  "max_attempts", "lease_until", "priority", "run_after",
+] as const;
+
+export function projekteraClaimJobb(resultat: unknown): Record<string, unknown> | null {
+  if (!Array.isArray(resultat)) throw new Error("claim-svar har fel format");
+  if (resultat.length === 0) return null;
+  if (resultat.length !== 1) throw new Error("claim-svar innehåller flera rader");
+  const rad = resultat[0];
+  if (typeof rad !== "object" || rad === null || Array.isArray(rad)) {
+    throw new Error("claim-raden har fel format");
+  }
+  const kalla = rad as Record<string, unknown>;
+  const jobb: Record<string, unknown> = {};
+  for (const falt of CLAIM_JOB_FIELDS) {
+    if (Object.hasOwn(kalla, falt)) jobb[falt] = kalla[falt];
+  }
+  return jobb;
+}
+
 export const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
