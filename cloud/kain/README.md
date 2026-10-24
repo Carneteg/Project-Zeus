@@ -24,10 +24,11 @@ Supabase-nyckel — bara sin bearer-token.
 ## Installera
 
 ```sh
-sh cloud/kain/install.sh        # skapar ~/.config/kain/kain.env (chmod 600)
+systemctl --user stop kain-poller  # före uppgradering av befintlig installation
+sh cloud/kain/install.sh        # installerar enbart; skapar env vid behov (600)
 # fyll i KAIN_GATEWAY_URL, KAIN_BEARER_TOKEN, KAIN_WORKSPACES,
-# KAIN_AGENT_PROFILES, KAIN_RUNNER — sen:
-systemctl --user start kain-poller
+# KAIN_AGENT_PROFILES, KAIN_RUNNER. Verifiera auth och runner före godkänd start:
+systemctl --user enable --now kain-poller
 journalctl --user -u kain-poller -f
 ```
 
@@ -45,8 +46,14 @@ journalctl --user -u kain-poller -f
 | `KAIN_RUNNER_TIMEOUT_S` | valfri; default 1800 |
 
 Runner-kontraktet: få sökvägen till envelopen (JSON) som sista argv,
-skriv `<envelope>.result.json` bredvid med `{"status": "completed"|"failed",
+skriv `result-<id>.json` i samma katalog som `job-<id>.json` med `{"status": "completed"|"failed",
 "result"|"error", "tokens_in", "tokens_out", "cost_sek"}` och avsluta 0.
+
+En nekad övergång till running får aldrig starta runnern. Exit 2 (konfiguration)
+och exit 3 (nekad token) stoppar tjänsten utan automatisk omstart.
+Verifiera runnern under tjänstens faktiska systemd-skydd: ett lyckat interaktivt
+CLI-prov bevisar inte att agentens sessionsfiler är skrivbara i tjänsten.
+Vid rättighetsfel krävs en snäv, granskad skrivväg; öppna inte hela hemkatalogen.
 
 ## Tester
 
