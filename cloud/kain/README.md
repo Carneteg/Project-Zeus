@@ -54,6 +54,14 @@ och exit 3 (nekad token) stoppar tjänsten utan automatisk omstart.
 Verifiera runnern under tjänstens faktiska systemd-skydd: ett lyckat interaktivt
 CLI-prov bevisar inte att agentens sessionsfiler är skrivbara i tjänsten.
 Vid rättighetsfel krävs en snäv, granskad skrivväg; öppna inte hela hemkatalogen.
+Enheten behåller därför `ProtectHome=read-only` och undantar endast
+`~/.openclaw/agents/kain-main` tillsammans med repot och pollerns spool.
+Ändra aldrig detta till `ProtectHome=false` eller en skrivbar `~/.openclaw`.
+
+Innan tjänsten aktiveras ska samma mount-sandbox provas nätverksfritt med en
+skriv/läs/radera-probe i exakt agentkatalog. Provet får inte läsa tokenfilen,
+anropa gatewayn eller starta en modell. Först därefter får ett separat,
+budgetreserverat liveprov övervägas.
 
 ## Tester
 
