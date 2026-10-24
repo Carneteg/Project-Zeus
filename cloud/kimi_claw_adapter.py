@@ -13,6 +13,7 @@ import hashlib
 import http.client
 import ipaddress
 import json
+import math
 import queue
 import re
 import socket
@@ -25,6 +26,7 @@ import urllib.request
 
 MAX_MESSAGE_BYTES = 24_000
 MAX_RESPONSE_BYTES = 64_000
+MAX_PILOT_BUDGET_SEK = 500
 MAX_DNS_RESOLVER_THREADS = 4
 _DNS_RESOLVER_SLOTS = threading.BoundedSemaphore(MAX_DNS_RESOLVER_THREADS)
 RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{5,199}$")
@@ -58,8 +60,12 @@ class PilotTask:
             raise KimiClawPilotError("empty task goal")
         if not re.fullmatch(r"[0-9a-f]{40}", self.base_sha):
             raise KimiClawPilotError("base_sha must be a full git SHA")
-        if self.budget_sek < 0:
-            raise KimiClawPilotError("budget cannot be negative")
+        if (type(self.budget_sek) not in (int, float) or
+                (isinstance(self.budget_sek, float) and
+                 not math.isfinite(self.budget_sek))):
+            raise KimiClawPilotError("budget must be a finite number")
+        if not 0 <= self.budget_sek <= MAX_PILOT_BUDGET_SEK:
+            raise KimiClawPilotError("budget exceeds the pilot limit")
         if not self.allowed_paths:
             raise KimiClawPilotError("at least one allowed path is required")
         for path in self.allowed_paths:
@@ -258,7 +264,15 @@ def _message(task: PilotTask) -> str:
             "Return a GitHub pull-request URL and exact commit SHA as the result.",
         ],
     }
-    value = json.dumps(envelope, ensure_ascii=False, separators=(",", ":"))
+    try:
+        value = json.dumps(
+            envelope,
+            ensure_ascii=False,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
+    except (TypeError, ValueError):
+        raise KimiClawPilotError("invalid task payload") from None
     if len(value.encode("utf-8")) > MAX_MESSAGE_BYTES:
         raise KimiClawPilotError("task envelope is too large")
     return value
