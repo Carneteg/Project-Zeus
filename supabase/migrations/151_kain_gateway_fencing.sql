@@ -428,6 +428,414 @@ grant execute on function public.kain_framsteg(uuid, uuid, text, bigint, jsonb, 
 grant execute on function public.kain_frigor(uuid, uuid, text, bigint, text, integer)
   to service_role;
 
+-- Keep the repository/nightly Kain self-test aligned with the fenced RPC
+-- signatures. The original migration remains immutable; the latest schema
+-- replaces only the test function after the new functions exist.
+create or replace function zeus_selftest_kain_gateway()
+returns table (test text, ok boolean, detalj text)
+language plpgsql security definer set search_path = public as $$
+declare
+  v_ws_1 uuid;
+  v_ws_2 uuid;
+  v_token_1 uuid;
+  v_token_2 uuid;
+  v_job uuid;
+  v_ret jsonb;
+  v_rad kain_uppdrag%rowtype;
+  v_antal integer;
+  v_tasks_fore bigint;
+  v_msg text;
+begin
+  select id into v_ws_1 from zeus_workspaces where slug = 'zeus';
+
+  -- 1. Allowlist-triggern stoppar okända arbetsytor.
+  v_msg := null;
+  begin
+    insert into zeus_workspaces (slug, name, mandate, is_test)
+    values ('kain-sjalvtest', 'Kain självtest', 'autonom', true)
+    returning id into v_ws_2;
+    insert into kain_tokens (name, token_sha256, workspace_ids)
+    values ('kain-sjalvtest-o', '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+            array['00000000-0000-0000-0000-000000000000'::uuid]);
+    v_msg := 'okänd arbetsyva accepterades i allowlist';
+  exception when others then
+    if sqlerrm not like 'kain_spärr%' then v_msg := 'fel spärr: ' || sqlerrm; end if;
+  end;
+  test := 'allowlist spärrar okänd arbetsyta';
+  ok := v_msg is null; detalj := coalesce(v_msg, 'ok'); return next;
+
+  -- 2. Skapa + idempotens.
+  v_msg := null;
+  begin
+    insert into kain_tokens (name, token_sha256, workspace_ids)
+    values ('kain-sjalvtest-a',
+            encode(extensions.digest('kain-sjalvtest-token-a', 'sha256'), 'hex'),
+            array[v_ws_1])
+    returning id into v_token_1;
+    v_ret := zeus_kain_uppdrag_skapa('zeus', 'sjalvtest-nyckel-1', 'kain-main',
+              '{"uppgift": "testa"}'::jsonb);
+    v_job := (v_ret ->> 'id')::uuid;
+    if (v_ret ->> 'duplicate')::boolean then v_msg := 'första skapa sågs som dubblett'; end if;
+    if v_msg is null then
+      v_ret := zeus_kain_uppdrag_skapa('zeus', 'sjalvtest-nyckel-1', 'kain-main',
+                '{"annan": "payload"}'::jsonb);
+      if not (v_ret ->> 'duplicate')::boolean or (v_ret ->> 'id')::uuid <> v_job then
+        v_msg := 'idempotens gav nytt id';
+      end if;
+    end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then v_msg := sqlerrm; end if;
+  end;
+  test := 'skapa är idempotent per arbetsyta och nyckel';
+  ok := v_msg is null; detalj := coalesce(v_msg, 'ok'); return next;
+
+  -- 3. Icke-ägare kan inte skapa eller stoppa.
+  v_msg := null;
+  begin
+    perform set_config('request.jwt.claims', '{"role":"authenticated"}', true);
+    begin
+      perform zeus_kain_uppdrag_skapa('zeus', 'sjalvtest-nyckel-2', 'kain-main', '{}'::jsonb);
+      v_msg := 'icke-ägare skapade uppdrag';
+    exception when others then
+      if sqlerrm not like 'kain_spärr%' then v_msg := 'fel spärr: ' || sqlerrm; end if;
+    end;
+    if v_msg is null then
+      begin
+        perform zeus_kain_uppdrag_stoppa(v_job, 'test');
+        v_msg := 'icke-ägare stoppade uppdrag';
+      exception when others then
+        if sqlerrm not like 'kain_spärr%' then v_msg := 'fel spärr: ' || sqlerrm; end if;
+      end;
+    end if;
+    perform set_config('request.jwt.claims', '', true);
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then v_msg := sqlerrm; end if;
+  end;
+  test := 'ägar-RPC:er spärrar icke-ägare';
+  ok := v_msg is null; detalj := coalesce(v_msg, 'ok'); return next;
+
+  -- 4. Ogiltig token stoppas; token utan allowlist hittar inget i zeus.
+  v_msg := null;
+  begin
+    insert into kain_tokens (name, token_sha256, workspace_ids)
+    values ('kain-sjalvtest-a',
+            encode(extensions.digest('kain-sjalvtest-token-a', 'sha256'), 'hex'),
+            array[v_ws_1])
+    returning id into v_token_1;
+    insert into zeus_workspaces (slug, name, mandate, is_test)
+    values ('kain-sjalvtest', 'Kain självtest', 'autonom', true)
+    returning id into v_ws_2;
+    insert into kain_tokens (name, token_sha256, workspace_ids)
+    values ('kain-sjalvtest-b',
+            encode(extensions.digest('kain-sjalvtest-token-b', 'sha256'), 'hex'),
+            array[v_ws_2])
+    returning id into v_token_2;
+    v_ret := zeus_kain_uppdrag_skapa('zeus', 'sjalvtest-nyckel-3', 'kain-main', '{}'::jsonb);
+    v_job := (v_ret ->> 'id')::uuid;
+
+    begin
+      select count(*) into v_antal from kain_claim('00000000-0000-0000-0000-000000000000'::uuid, 'kain-a', 300);
+      v_msg := 'ogiltig token claimade';
+    exception when others then
+      if sqlerrm not like 'kain_spärr%' then v_msg := 'fel spärr: ' || sqlerrm; end if;
+    end;
+    if v_msg is null then
+      select count(*) into v_antal from kain_claim(v_token_2, 'kain-b', 300);
+      if v_antal <> 0 then v_msg := 'token utan allowlist claimade zeus-jobb'; end if;
+    end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then v_msg := sqlerrm; end if;
+  end;
+  test := 'fel token nekas; allowlist begränsar scope';
+  ok := v_msg is null; detalj := coalesce(v_msg, 'ok'); return next;
+
+  -- 5. Claim leasar; dubbel claim ger inget; heartbeat förlänger.
+  v_msg := null;
+  begin
+    insert into kain_tokens (name, token_sha256, workspace_ids)
+    values ('kain-sjalvtest-a',
+            encode(extensions.digest('kain-sjalvtest-token-a', 'sha256'), 'hex'),
+            array[v_ws_1])
+    returning id into v_token_1;
+    v_ret := zeus_kain_uppdrag_skapa('zeus', 'sjalvtest-nyckel-4', 'kain-main', '{}'::jsonb);
+    v_job := (v_ret ->> 'id')::uuid;
+    select * into v_rad from kain_claim(v_token_1, 'kain-a', 300);
+    if v_rad.id <> v_job or v_rad.status <> 'claimed' or v_rad.attempts <> 1 then
+      v_msg := 'claim fel: ' || v_rad::text;
+    end if;
+    if v_msg is null then
+      select count(*) into v_antal from kain_claim(v_token_1, 'kain-b', 300);
+      if v_antal <> 0 then v_msg := 'dubbel claim fick ett jobb'; end if;
+    end if;
+    if v_msg is null then
+      v_ret := kain_heartbeat(v_token_1, v_job, 'kain-a', v_rad.fence, 600);
+      if (v_ret ->> 'id')::uuid <> v_job then v_msg := 'heartbeat svarade fel id'; end if;
+    end if;
+    if v_msg is null then
+      begin
+        perform kain_heartbeat(v_token_1, v_job, 'kain-b', v_rad.fence, 300);
+        v_msg := 'annan instans heartbeata';
+      exception when others then
+        if sqlerrm not like 'kain_spärr%' then v_msg := 'fel spärr: ' || sqlerrm; end if;
+      end;
+    end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then v_msg := sqlerrm; end if;
+  end;
+  test := 'claim leasar; dubblett nekas; heartbeat ägs av claimande instans';
+  ok := v_msg is null; detalj := coalesce(v_msg, 'ok'); return next;
+
+  -- 6. Utgången lease återtas av nästa claim.
+  v_msg := null;
+  begin
+    insert into kain_tokens (name, token_sha256, workspace_ids)
+    values ('kain-sjalvtest-a',
+            encode(extensions.digest('kain-sjalvtest-token-a', 'sha256'), 'hex'),
+            array[v_ws_1])
+    returning id into v_token_1;
+    v_ret := zeus_kain_uppdrag_skapa('zeus', 'sjalvtest-nyckel-5', 'kain-main', '{}'::jsonb);
+    v_job := (v_ret ->> 'id')::uuid;
+    select * into v_rad from kain_claim(v_token_1, 'kain-a', 300);
+    update kain_uppdrag set lease_until = now() - interval '1 second' where id = v_job;
+    select * into v_rad from kain_claim(v_token_1, 'kain-c', 300);
+    if v_rad.id <> v_job or v_rad.claimed_by <> 'kain-c' or v_rad.attempts <> 2 then
+      v_msg := 'återtag fel: ' || v_rad::text;
+    end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then v_msg := sqlerrm; end if;
+  end;
+  test := 'utgången lease återtas';
+  ok := v_msg is null; detalj := coalesce(v_msg, 'ok'); return next;
+
+  -- 7. Terminal failed återclaimas inte; complete kräver rätt ägare.
+  v_msg := null;
+  begin
+    insert into kain_tokens (name, token_sha256, workspace_ids)
+    values ('kain-sjalvtest-a',
+            encode(extensions.digest('kain-sjalvtest-token-a', 'sha256'), 'hex'),
+            array[v_ws_1])
+    returning id into v_token_1;
+    v_ret := zeus_kain_uppdrag_skapa('zeus', 'sjalvtest-nyckel-6', 'kain-main', '{}'::jsonb);
+    v_job := (v_ret ->> 'id')::uuid;
+    select * into v_rad from kain_claim(v_token_1, 'kain-a', 300);
+    v_ret := kain_slutfor(v_token_1, v_job, 'kain-a', v_rad.fence, 'failed', null, 'sönder', 0, 0, 0);
+    select * into v_rad from kain_claim(v_token_1, 'kain-a', 300);
+    if found then v_msg := 'failed-jobb återclaimades'; end if;
+    if v_msg is null then
+      begin
+        perform kain_heartbeat(v_token_1, v_job, 'kain-a', v_rad.fence, 300);
+        v_msg := 'heartbeat på terminalt uppdrag';
+      exception when others then
+        if sqlerrm not like 'kain_spärr%' then v_msg := 'fel spärr: ' || sqlerrm; end if;
+      end;
+    end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then v_msg := sqlerrm; end if;
+  end;
+  test := 'failed är terminal och blockerar heartbeat';
+  ok := v_msg is null; detalj := coalesce(v_msg, 'ok'); return next;
+
+  -- 8. Backoff: frigjort jobb claimas inte förrän run_after passerat.
+  v_msg := null;
+  begin
+    insert into kain_tokens (name, token_sha256, workspace_ids)
+    values ('kain-sjalvtest-a',
+            encode(extensions.digest('kain-sjalvtest-token-a', 'sha256'), 'hex'),
+            array[v_ws_1])
+    returning id into v_token_1;
+    v_ret := zeus_kain_uppdrag_skapa('zeus', 'sjalvtest-nyckel-7', 'kain-main', '{}'::jsonb);
+    v_job := (v_ret ->> 'id')::uuid;
+    select * into v_rad from kain_claim(v_token_1, 'kain-a', 300);
+    v_ret := kain_frigor(v_token_1, v_job, 'kain-a', v_rad.fence, 'backoff-test', 600);
+    select count(*) into v_antal from kain_claim(v_token_1, 'kain-a', 300);
+    if v_antal <> 0 then v_msg := 'jobb inom backoff claimades'; end if;
+    if v_msg is null then
+      update kain_uppdrag set run_after = now() - interval '1 second' where id = v_job;
+      select * into v_rad from kain_claim(v_token_1, 'kain-a', 300);
+      if v_rad.id <> v_job then v_msg := 'jobb släpptes inte efter backoff'; end if;
+    end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then v_msg := sqlerrm; end if;
+  end;
+  test := 'frigör sätter backoff; claim väntar ut den';
+  ok := v_msg is null; detalj := coalesce(v_msg, 'ok'); return next;
+
+  -- 9. Uttömda försök ger failed direkt vid claim.
+  v_msg := null;
+  begin
+    insert into kain_tokens (name, token_sha256, workspace_ids)
+    values ('kain-sjalvtest-a',
+            encode(extensions.digest('kain-sjalvtest-token-a', 'sha256'), 'hex'),
+            array[v_ws_1])
+    returning id into v_token_1;
+    v_ret := zeus_kain_uppdrag_skapa('zeus', 'sjalvtest-nyckel-8', 'kain-main', '{}'::jsonb, 1);
+    v_job := (v_ret ->> 'id')::uuid;
+    select * into v_rad from kain_claim(v_token_1, 'kain-a', 300);
+    update kain_uppdrag set lease_until = now() - interval '1 second' where id = v_job;
+    select count(*) into v_antal from kain_claim(v_token_1, 'kain-a', 300);
+    select * into v_rad from kain_uppdrag where id = v_job;
+    if v_antal <> 0 or v_rad.status <> 'failed' or v_rad.error <> 'max_attempts' then
+      v_msg := 'max attempts fel: ' || v_rad::text;
+    end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then v_msg := sqlerrm; end if;
+  end;
+  test := 'max_attempts sätter failed utan ny claim';
+  ok := v_msg is null; detalj := coalesce(v_msg, 'ok'); return next;
+
+  -- 10. Storlekar: payload/resultat-spärrar håller.
+  v_msg := null;
+  begin
+    insert into kain_tokens (name, token_sha256, workspace_ids)
+    values ('kain-sjalvtest-a',
+            encode(extensions.digest('kain-sjalvtest-token-a', 'sha256'), 'hex'),
+            array[v_ws_1])
+    returning id into v_token_1;
+    begin
+      perform zeus_kain_uppdrag_skapa('zeus', 'sjalvtest-nyckel-9', 'kain-main',
+              jsonb_build_object('data', repeat('x', 70000)));
+      v_msg := '70 KiB payload accepterades';
+    exception when others then
+      if sqlerrm not like 'kain_spärr%' then v_msg := 'fel spärr: ' || sqlerrm; end if;
+    end;
+    if v_msg is null then
+      v_ret := zeus_kain_uppdrag_skapa('zeus', 'sjalvtest-nyckel-a', 'kain-main', '{}'::jsonb);
+      v_job := (v_ret ->> 'id')::uuid;
+      select * into v_rad from kain_claim(v_token_1, 'kain-a', 300);
+      begin
+        perform kain_slutfor(v_token_1, v_job, 'kain-a', v_rad.fence, 'completed',
+                jsonb_build_object('data', repeat('y', 262150)));
+        v_msg := 'överstort resultat accepterades';
+      exception when others then
+        if sqlerrm not like 'kain_spärr%' then v_msg := 'fel spärr: ' || sqlerrm; end if;
+      end;
+    end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then v_msg := sqlerrm; end if;
+  end;
+  test := 'payload 64 KiB och resultat 256 KiB spärrar';
+  ok := v_msg is null; detalj := coalesce(v_msg, 'ok'); return next;
+
+  -- 11. Slutför med kostnadsspårning.
+  v_msg := null;
+  begin
+    insert into kain_tokens (name, token_sha256, workspace_ids)
+    values ('kain-sjalvtest-a',
+            encode(extensions.digest('kain-sjalvtest-token-a', 'sha256'), 'hex'),
+            array[v_ws_1])
+    returning id into v_token_1;
+    v_ret := zeus_kain_uppdrag_skapa('zeus', 'sjalvtest-nyckel-b', 'kain-main', '{}'::jsonb);
+    v_job := (v_ret ->> 'id')::uuid;
+    select * into v_rad from kain_claim(v_token_1, 'kain-a', 300);
+    perform kain_framsteg(v_token_1, v_job, 'kain-a', v_rad.fence, '{"steg": 1}'::jsonb, 0.1);
+    v_ret := kain_slutfor(v_token_1, v_job, 'kain-a', v_rad.fence, 'completed',
+              '{"svar": "klart"}'::jsonb, null, 10, 20, 0.5);
+    select * into v_rad from kain_uppdrag where id = v_job;
+    if v_rad.status <> 'completed' or v_rad.tokens_in <> 10 or v_rad.tokens_out <> 20
+       or v_rad.cost_sek <> 0.5 or v_rad.result ->> 'svar' <> 'klart' then
+      v_msg := 'kostnadsspårning fel: ' || v_rad::text;
+    end if;
+    if v_msg is null then
+      select count(*) into v_antal from kain_uppdrag_events where uppdrag_id = v_job;
+      if v_antal < 4 then v_msg := 'händelser saknas (skapad/claimed/framsteg/slutford)'; end if;
+    end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then v_msg := sqlerrm; end if;
+  end;
+  test := 'complete sparar resultat, tokens, kostnad och händelser';
+  ok := v_msg is null; detalj := coalesce(v_msg, 'ok'); return next;
+
+  -- 12. Events är append-only även för service_role (katalogrättigheter).
+  v_msg := null;
+  begin
+    if has_table_privilege('service_role', 'kain_uppdrag_events', 'UPDATE')
+       or has_table_privilege('service_role', 'kain_uppdrag_events', 'DELETE') then
+      v_msg := 'service_role kan ändra events';
+    end if;
+    if v_msg is null then
+      if has_table_privilege('anon', 'kain_uppdrag', 'SELECT') then
+        v_msg := 'anon kan läsa uppdragskön';
+      end if;
+    end if;
+    if v_msg is null and not exists (
+      select 1
+        from pg_class c
+       where c.oid = 'kain_lage'::regclass
+         and 'security_invoker=true' = any(coalesce(c.reloptions, array[]::text[]))
+    ) then
+      v_msg := 'kain_lage saknar security_invoker=true';
+    end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then v_msg := sqlerrm; end if;
+  end;
+  test := 'events append-only; anon utan läsrättigheter';
+  ok := v_msg is null; detalj := coalesce(v_msg, 'ok'); return next;
+
+  -- 13. Ägaren stoppar; terminalt uppdrag rörs inte.
+  v_msg := null;
+  begin
+    v_ret := zeus_kain_uppdrag_skapa('zeus', 'sjalvtest-nyckel-c', 'kain-main', '{}'::jsonb);
+    v_job := (v_ret ->> 'id')::uuid;
+    v_ret := zeus_kain_uppdrag_stoppa(v_job, 'teststopp');
+    if (v_ret ->> 'status') <> 'cancelled' or not (v_ret ->> 'andrad')::boolean then
+      v_msg := 'stopp svarade fel: ' || v_ret::text;
+    end if;
+    if v_msg is null then
+      v_ret := zeus_kain_uppdrag_stoppa(v_job, 'igen');
+      if (v_ret ->> 'andrad')::boolean then v_msg := 'terminalt uppdrag ändrades'; end if;
+    end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then v_msg := sqlerrm; end if;
+  end;
+  test := 'ägaren stoppar; terminalt uppdrag är orört';
+  ok := v_msg is null; detalj := coalesce(v_msg, 'ok'); return next;
+
+  -- 14. Kain-flödet rör aldrig agent_tasks.
+  v_msg := null;
+  begin
+    select count(*) into v_tasks_fore from agent_tasks;
+    insert into kain_tokens (name, token_sha256, workspace_ids)
+    values ('kain-sjalvtest-a',
+            encode(extensions.digest('kain-sjalvtest-token-a', 'sha256'), 'hex'),
+            array[v_ws_1])
+    returning id into v_token_1;
+    v_ret := zeus_kain_uppdrag_skapa('zeus', 'sjalvtest-nyckel-d', 'kain-main', '{}'::jsonb);
+    v_job := (v_ret ->> 'id')::uuid;
+    select * into v_rad from kain_claim(v_token_1, 'kain-a', 300);
+    perform kain_heartbeat(v_token_1, v_job, 'kain-a', v_rad.fence, 300);
+    perform kain_framsteg(v_token_1, v_job, 'kain-a', v_rad.fence, '{}'::jsonb, 0);
+    v_ret := kain_slutfor(v_token_1, v_job, 'kain-a', v_rad.fence, 'completed', '{}'::jsonb);
+    if (select count(*) from agent_tasks) <> v_tasks_fore then
+      v_msg := 'agent_tasks ändrades av Kain-flödet';
+    end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then v_msg := sqlerrm; end if;
+  end;
+  test := 'agent_tasks är orörd av hela Kain-flödet';
+  ok := v_msg is null; detalj := coalesce(v_msg, 'ok'); return next;
+
+  return;
+end $$;
+
+revoke all on function zeus_selftest_kain_gateway() from public, anon, authenticated, service_role;
+
+comment on function zeus_selftest_kain_gateway() is
+  'Självtest 151 (fenced): allowlist, idempotens, ägarspärr, claim/dubblett, lease-återtag, backoff, max attempts, storlekar, kostnad, append-only, worker-isolering. Varje fall rullas tillbaka.';
+
+
 do $selftest$
 begin
   if to_regprocedure('public.kain_minneskontroll(uuid,uuid,text)') is not null
