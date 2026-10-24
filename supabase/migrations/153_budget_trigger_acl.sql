@@ -10,8 +10,7 @@ revoke all on function public.enforce_budget_caps()
 
 do $acl$
 begin
-  if has_function_privilege('public', 'public.enforce_budget_caps()', 'execute')
-     or has_function_privilege('anon', 'public.enforce_budget_caps()', 'execute')
+  if has_function_privilege('anon', 'public.enforce_budget_caps()', 'execute')
      or has_function_privilege('authenticated', 'public.enforce_budget_caps()', 'execute')
      or has_function_privilege('service_role', 'public.enforce_budget_caps()', 'execute')
   then
