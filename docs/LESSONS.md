@@ -439,3 +439,9 @@ När Supabase `apply_migration` tar längre än det normala 30-sekundersfönstre
 ### 2026-10-24 — Värdskrivning ska öppnas smalt och provas utan nät
 
 När en agent fungerar i interaktiv shell men faller med EROFS under systemd ska rättningen ligga i tjänstens sandbox, inte i agentkoden. Behåll `ProtectHome=read-only` och öppna endast den profilkatalog som agenten faktiskt behöver med `ReadWritePaths`. Innan token eller betald modelltrafik återaktiveras ska samma enhet klara ett nätverksfritt skriv–läs–radera-prov; ett shellprov utanför enheten är inte driftbevis.
+
+
+## 2026-10-24 — Separat exekveringskö får inte betyda separat budgetväg
+- Ett jobb som kan utlösa en modell- eller verktygskostnad måste bindas till den befintliga centrala reservationen **före claim**. Efterhandsfält som `cost_sek` är redovisning, inte en kostnadsgrind.
+- Återanvänd `agent_tasks.kostnadsvag='direkt'` och `zeus_uppdrag_reservation`; bygg inte en andra budgetmotor för en ny agentadapter.
+- Historiska obundna köposter kan lämnas läsbara, men nya claims ska filtrera fail-closed på både task-bindning och levande reservation.
