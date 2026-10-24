@@ -14,6 +14,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -26,6 +27,7 @@ LOG = logging.getLogger("kain.poller")
 
 LEASE_SECONDS = 300
 HEARTBEAT_MARGIN_S = 60
+HEARTBEAT_INTERVAL_S = LEASE_SECONDS - HEARTBEAT_MARGIN_S
 RUNNER_TIMEOUT_DEFAULT_S = 1800
 RESULT_MAX_BYTES = 262144
 BACKOFF_BASE_S = 30
@@ -134,6 +136,11 @@ class Poller:
         }, ensure_ascii=False), encoding="utf-8")
         os.chmod(envelope_fil, 0o600)
         resultat_fil = self.config.spool / f"result-{envelope.job_id}.json"
+        process: subprocess.Popen[str] | None = None
+        heartbeat_fel: list[Exception] = []
+        stop_heartbeat = threading.Event()
+        heartbeat_trad: threading.Thread | None = None
+        stderr = ""
         try:
             process = subprocess.Popen(
                 [*self.config.runner, str(envelope_fil)],
@@ -142,13 +149,44 @@ class Poller:
                 shell=False,  # hårt: aldrig någon shell, aldrig uppdragstext som kommando
                 text=True,
             )
+
+            def heartbeat_loop() -> None:
+                while not stop_heartbeat.wait(HEARTBEAT_INTERVAL_S):
+                    try:
+                        self.gateway.heartbeat(envelope.job_id, LEASE_SECONDS)
+                    except (GatewayError, GatewaySparr, GatewayObehorig) as fel:
+                        heartbeat_fel.append(fel)
+                        try:
+                            process.kill()
+                        except OSError:
+                            pass
+                        return
+
+            heartbeat_trad = threading.Thread(
+                target=heartbeat_loop,
+                name=f"kain-heartbeat-{envelope.job_id}",
+                daemon=True,
+            )
+            heartbeat_trad.start()
             _, stderr = process.communicate(timeout=self.config.runner_timeout_s)
         except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
+            if process is not None:
+                process.kill()
+                process.wait()
             raise TimeoutError(f"runner översteg {self.config.runner_timeout_s} s") from None
+        except OSError as fel:
+            raise RuntimeError(f"runner kunde inte startas ({type(fel).__name__})") from None
         finally:
+            stop_heartbeat.set()
+            if heartbeat_trad is not None:
+                heartbeat_trad.join(timeout=5)
             envelope_fil.unlink(missing_ok=True)
+        if heartbeat_fel:
+            raise GatewayError(
+                f"heartbeat misslyckades under körning: {redact(str(heartbeat_fel[0]))}"
+            )
+        if process is None:
+            raise RuntimeError("runner startades inte")
         if process.returncode != 0:
             städ = redact((stderr or "").strip())[-1500:]
             raise RuntimeError(f"runner exit {process.returncode}: {städ}")
