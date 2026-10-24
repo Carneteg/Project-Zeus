@@ -434,3 +434,10 @@ Tobias godkände uttryckligen den destruktiva ordningen. Exakta filer från `mai
 ### 2026-10-24 — Codex: Kain-fix lyft till aktuell main-bas
 
 Den konfliktande draften #196 porterades utan gamla dokumentkonflikter till `codex/kain-finalize-20261024` från `main@5bf6bed7a8b44ca3aa8cac29f61be75f5ac543c8`. Skrivägare i denna leverans: Codex för fem filer under `cloud/kain/` samt dessa tre append-only journalposter. Kodkällan är exakt `#196@b5143a0fb487c578b35536dd486eef51c970264b`; tidigare exakt-head CI var grön men ny head måste provas och granskas självständigt. Ingen token, modellkörning, produktionsinstallation eller leverantörskostnad ingår ännu. Nästa: full CI/review, merge, smal hostinstallation och nätverksfritt systemd-prov.
+
+
+### 2026-10-24 — Kain budgetgrind 154
+- **Skrivägare:** Codex. Bas `e93f0b43e461d8e7c2716391a83de2cc7995293d`; scope migration 154, ett kontraktstest och Kain-dokumentation/loggar.
+- **Nytt bevis:** lokal statisk kontraktsvit 4/4 grön. Ändringen binder nya Kain-jobb till befintlig `agent_tasks`-reservation och nekar claim utan den.
+- **Kostnad:** 0 kr faktisk modell-/driftkostnad; inget Kain-modellanrop och ingen produktionsmigration körd.
+- **Nästa grind:** full GitHub-CI och oberoende review på exakt PR-head; därefter isolerat DB-självtest. Produktion och betalt liveprov är fortsatt blockerade tills dessa bevis finns och extern kostnadsgräns/PAYG-läge är verifierat.
