@@ -120,7 +120,8 @@
     "132",
     "146",
     "148",
-    "151"
+    "151",
+    "152"
   ],
   "driftordning": {
     "148": "Uppdaterad worker_v1_2.py och desktop_agent_v1_2.py ska driftsättas före eller samtidigt med migration 148; annars stoppas bevakningsfynd utan anvandning fail-closed."
