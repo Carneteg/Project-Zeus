@@ -409,3 +409,13 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 ### 2026-10-24 — Kimi-modell-API genom Växeln
 
 Skilj alltid hostad Kimi Claw från Moonshots modell-API. Modell-API:t ska gå genom den befintliga Växeln och dess reservation/loggning; bygg ingen parallell kostnads- eller exekveringsväg. Pinna tokenbärande Moonshot-anrop till den officiella HTTPS-origin och låt aldrig en databasinställning styra om bearer-token. Påstå inte aktiv Kimi-drift förrän en mergad och deployad main-version har gett en terminal loggrad med provider, modell, tokens och faktisk kostnad.
+
+
+### 2026-10-24 — Codex: kompakt utvecklingsdashboard installerad från aktuell main
+
+Zeus utvecklingsvy hålls separat från affärsprojekten. Projekten använder en enda väljare och visar ett projekt i taget; varje projekt visar Byggt, Pågår, Nästa och Blockerat med strikt `board_project_id`-isolering. Genererad enkelfil, källmoduler, CSS, layout, regressioner och versionssignal `2026-10-24-projektutveckling-2` är bundna till samma leverans. Mockupdata ingår inte. Ingen SQL, secret, budget, modellkörning eller driftaktivering. Faktisk leverantörskostnad 0 kr; Vercel-preview och full CI/review krävs före produktion.
+
+
+### 2026-10-24 — Projektstatus får inte göra projekt osynliga
+
+En kompakt projektväljare ska hålla alla registrerade projekt läsbara även när de är pausade eller stoppade. Status styr handlingar och märkning, inte om ägaren kan öppna dashboarden. Sortera aktiva först, statusmärk varje alternativ och prova stoppat projekt i både Node- och Chromium-regression; återstarta eller ändra aldrig projektdata för att göra ett läsprov möjligt.

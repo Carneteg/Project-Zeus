@@ -1,12 +1,9 @@
-// ---------- Projektflikar ----------
-// Tobias 2026-10-20: varje projekt får en egen flik så att Zeus och projekten aldrig blandas.
-// Zeus vyer ligger i #vyFlikar, projekten i en egen rad #projektFlikar med adressen
-// #projekt/<id>. Bara visning: vilka flikar som är öppna sparas i webbläsaren och
-// projektdata läses ur samma portföljtabeller som Projekt-vyn. Inget skrivs till Zeus.
-const PROJEKTFLIK_NYCKEL='zeus_projektflikar_v1';
+// ---------- Projektväljare ----------
+// Zeus har en egen utvecklingsvy. Affärsprojekten delar en enda projektplats:
+// välj ett projekt och visa bara dess data. Aktiva, pausade och stoppade projekt
+// förblir läsbara utan att blandas, återstartas eller skapa en växande flikrad.
 const PROJEKT_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 $('app').append($('view-projekt'));
-let oppnaProjekt=flikLas(PROJEKTFLIK_NYCKEL,[]).filter(id=>typeof id==='string'&&PROJEKT_ID.test(id));
 let projektLast=false;
 function aktivtProjekt(){return resolveView(location.hash).projekt||null;}
 // Två projekt kan ha samma namn (och samma startdag); då numreras flikarna i den ordning
@@ -22,22 +19,22 @@ function projektNamn(id){
 function ritaProjektFlikar(){
  const bar=$('projektFlikar');if(!bar)return;
  const aktiv=aktivtProjekt();
- if(aktiv&&!oppnaProjekt.includes(aktiv)){oppnaProjekt.push(aktiv);flikSpara(PROJEKTFLIK_NYCKEL,oppnaProjekt);}
- const stangda=PF.projects.filter(p=>p.status==='aktiv'&&!oppnaProjekt.includes(p.id));
+ const statusOrdning={aktiv:0,pausad:1,'dödad':2};
+ const projekt=PF.projects.slice().sort((a,b)=>(statusOrdning[a.status]??3)-(statusOrdning[b.status]??3)||projektNamn(a.id).localeCompare(projektNamn(b.id),'sv'));
+ const valt=aktiv&&projekt.find(p=>p.id===aktiv);
+ const status=p=>p.status==='aktiv'?{klass:'aktiv',text:'Aktivt'}:p.status==='pausad'?{klass:'pausad',text:'Pausat'}:p.status==='dödad'?{klass:'stoppad',text:'Stoppat'}:{klass:'ovrig',text:'Övrigt'};
+ const alternativ=projekt.map(p=>{const s=status(p);return '<a href="#projekt/'+p.id+'"'+(p.id===aktiv?' aria-current="page"':'')+'><span>'+esc(projektNamn(p.id))+'</span><small class="pj-projektstatus '+s.klass+'">'+s.text+'</small></a>';}).join('');
  const html='<span class="pj-etikett">Projekt</span>'
-  +oppnaProjekt.map(id=>'<div class="pj-flik'+(id===aktiv?' aktiv':'')+'"><a href="#projekt/'+id+'"'+(id===aktiv?' aria-current="page"':'')+'>'+esc(projektNamn(id))+'</a><button type="button" class="pj-flik-stang" data-projektflik-stang="'+id+'" aria-label="Stäng projektfliken '+esc(projektNamn(id))+'">×</button></div>').join('')
-  +(stangda.length?'<details class="pj-flik-meny"><summary aria-label="Öppna ett projekt i ny flik" title="Öppna ett projekt">+</summary><div>'+stangda.map(p=>'<a href="#projekt/'+p.id+'">'+esc(projektNamn(p.id))+'</a>').join('')+'</div></details>':'')
-  +(!oppnaProjekt.length&&!stangda.length?'<span class="pj-tom">'+(projektLast?'Inga aktiva projekt':'Öppna ett projekt under Projekt')+'</span>':'');
- // Live-uppdateringen ritar annars om raden var femte sekund och stänger en öppen meny.
+  +(projekt.length?'<details class="pj-projektval"><summary aria-label="Välj projekt">'+esc(valt?projektNamn(valt.id):'Välj projekt')+'<span aria-hidden="true">⌄</span></summary><div>'+alternativ+'</div></details>'
+   :'<span class="pj-tom">'+(projektLast?'Inga projekt':'Projekt hämtas från Zeus')+'</span>');
+ // Liveuppdateringen bevarar en öppen väljare.
  if(bar.dataset.ritad===html)return;
- const oppen=!!bar.querySelector('.pj-flik-meny')?.open;
+ const oppen=!!bar.querySelector('.pj-projektval')?.open;
  bar.innerHTML=html;bar.dataset.ritad=html;
- if(oppen){const m=bar.querySelector('.pj-flik-meny');if(m)m.open=true;}
+ if(oppen){const m=bar.querySelector('.pj-projektval');if(m)m.open=true;}
 }
 function stangProjektFlik(id){
- const i=oppnaProjekt.indexOf(id);if(i<0)return;
- oppnaProjekt.splice(i,1);flikSpara(PROJEKTFLIK_NYCKEL,oppnaProjekt);
- if(id===aktivtProjekt())location.hash=oppnaProjekt.length?'#projekt/'+oppnaProjekt[Math.min(i,oppnaProjekt.length-1)]:'#projects';
+ if(id===aktivtProjekt())location.hash='#projects';
  ritaProjektFlikar();
 }
 
@@ -94,9 +91,8 @@ const _laddaPortfolj=loadPortfolio;
 loadPortfolio=async function(){const r=await _laddaPortfolj.apply(this,arguments);if(r===true)projektLast=true;ritaProjektFlikar();if(aktivtProjekt())ritaProjektVy();return r;};
 document.addEventListener('click',e=>{
  const t=e.target;if(!t?.closest)return;
- const stang=t.closest('[data-projektflik-stang]');if(stang){e.preventDefault();stangProjektFlik(stang.dataset.projektflikStang);return;}
- const meny=t.closest('.pj-flik-meny a');if(meny)meny.closest('details').open=false;
+ const meny=t.closest('.pj-projektval a');if(meny)meny.closest('details').open=false;
 });
 window.addEventListener('hashchange',()=>{ritaProjektFlikar();ritaProjektVy();});
 ritaProjektFlikar();ritaProjektVy();
-// ---------- End projektflikar ----------
+// ---------- End projektväljare ----------
