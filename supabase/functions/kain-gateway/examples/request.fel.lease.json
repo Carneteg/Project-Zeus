@@ -1,5 +1,5 @@
 {
-  "contract_version": 1,
+  "contract_version": 2,
   "instance": "kain-prod-1",
   "action": "claim",
   "lease_seconds": 10
