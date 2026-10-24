@@ -36,6 +36,8 @@ class KainBudgetContract(unittest.TestCase):
         self.assertIn("max_attempts frisläppte en okänd kostnad", SQL)
         self.assertIn("cost_sek=null", SQL)
         self.assertIn("status='okand_kostnad'", SQL)
+        self.assertIn("runnerfel utan kostnadskvitto bokfördes som noll", SQL)
+        self.assertIn("p_cost_sek numeric default null", SQL)
 
     def test_service_functions_are_not_public(self):
         for signature in (
