@@ -1228,3 +1228,8 @@ Codex rättar produktionsfyndet att stoppade projekt försvann ur den kompakta v
 ### 2026-10-24 — Till granskare: migration 152 på exakt PR-head
 
 Granska att `152_board_trigger_acl_parity.sql` är idempotent, endast återställer den verifierade produktions-ACL:n för fem Board OS-triggerfunktioner och inte ändrar funktionskroppar eller data. Kontrollera särskilt `anon/authenticated=false`, `service_role=true`, att migrationens egen spärr misslyckas stängt och att kontraktstestet modellerar färska Supabase-standardrättigheter. Isolerat grenprov körde 146 följt av 152: `zeus_selftest_larande_kontroll()` 10/10 och inga riktade Security Advisor-fynd. Ingen produktionskörning ingår; den destruktiva sekvensen kräver separat exakt SQL-godkännande efter grön CI och review.
+
+
+### 2026-10-24 — Till granskare: kontrollera 153 mot 146:s avsikt
+
+Granska på exakt PR-head att migration 153 endast revokerar direkt `EXECUTE` från `enforce_budget_caps`, inklusive `service_role`, och därmed återställer 146:s dokumenterade trigger-only-kontrakt efter 152. Kontrollera att ordningen 146 → 152 → 153 finns i STATUS, att testet skulle falla om 152 eller 153 saknas och att övriga fyra Board OS-triggerfunktioner behåller verifierad produktions-ACL. Ingen historisk migration eller funktionskropp får ändras.
