@@ -242,7 +242,7 @@ export function rpcFor(action: Action, body: KainRequest, tokenId: string): { rp
           p_result: body.status === "completed" ? (body.result ?? null) : null,
           p_error: body.status === "failed" ? (body.error ?? null) : null,
           p_tokens_in: body.tokens_in ?? 0, p_tokens_out: body.tokens_out ?? 0,
-          p_cost_sek: body.cost_sek ?? 0,
+          p_cost_sek: body.cost_sek ?? null,
         },
       };
     case "release":
