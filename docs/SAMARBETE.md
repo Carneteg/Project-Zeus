@@ -429,3 +429,8 @@ Efter merge av #199 upptäcktes att 152 återgav `service_role` direkt `EXECUTE`
 ### 2026-10-24 — Codex: 146 → 152 → 153 installerade i produktion
 
 Tobias godkände uttryckligen den destruktiva ordningen. Exakta filer från `main@25f68493ac1b0eb6f1bd40488f2a5f2fe454bf5c` installerades i Supabase `zxxxmxrhvhxpvgqebqhb`: 146 (blob `151ec43a...`), 152 (`b7dac415...`) och 153 (`f4f052ff...`). Migrationsloggen visar alla tre. `zeus_selftest_larande_kontroll()` gav 10/10, `kostnadsvag` har 0 NULL, research har en Anthropic-webbsökningsroute och inga andra providers, och fem triggerfunktioner saknar `anon/authenticated` EXECUTE; budgettriggern saknar även `service_role`. Security Advisor gav inga riktade fynd. `zeus_driftstatus()` kunde inte läsas via SQL-verktygets postgres-session eftersom funktionen kräver ägar-JWT; detta är ett läsbehörighetshinder, inte ett migrationsfel. Ingen modellkörning eller Vercel-deployment ingick.
+
+
+### 2026-10-24 — Codex: Kain-fix lyft till aktuell main-bas
+
+Den konfliktande draften #196 porterades utan gamla dokumentkonflikter till `codex/kain-finalize-20261024` från `main@5bf6bed7a8b44ca3aa8cac29f61be75f5ac543c8`. Skrivägare i denna leverans: Codex för fem filer under `cloud/kain/` samt dessa tre append-only journalposter. Kodkällan är exakt `#196@b5143a0fb487c578b35536dd486eef51c970264b`; tidigare exakt-head CI var grön men ny head måste provas och granskas självständigt. Ingen token, modellkörning, produktionsinstallation eller leverantörskostnad ingår ännu. Nästa: full CI/review, merge, smal hostinstallation och nätverksfritt systemd-prov.

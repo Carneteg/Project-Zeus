@@ -434,3 +434,8 @@ När en paritetsmigration följer efter en funktionsändring ska mål-ACL:n tas 
 ### 2026-10-24 — Lång produktionsmigration kräver längre verktygsfönster
 
 När Supabase `apply_migration` tar längre än det normala 30-sekundersfönstret kan körningen lämna ett ogiltigt request-state utan att SQL har installerats. Kontrollera då migrationsloggen och ett unikt schemaobjekt innan återförsök. Kör exakt samma låsta fil med ett längre initialt verktygsfönster; gör aldrig ett blint återförsök när utfallet är okänt. Efteråt krävs migrationslogg, självtest, ACL-kontroll och Security Advisor.
+
+
+### 2026-10-24 — Värdskrivning ska öppnas smalt och provas utan nät
+
+När en agent fungerar i interaktiv shell men faller med EROFS under systemd ska rättningen ligga i tjänstens sandbox, inte i agentkoden. Behåll `ProtectHome=read-only` och öppna endast den profilkatalog som agenten faktiskt behöver med `ReadWritePaths`. Innan token eller betald modelltrafik återaktiveras ska samma enhet klara ett nätverksfritt skriv–läs–radera-prov; ett shellprov utanför enheten är inte driftbevis.
