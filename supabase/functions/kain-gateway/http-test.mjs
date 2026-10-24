@@ -85,7 +85,7 @@ assert.equal(rpcAnrop.filter((a) => a.url.includes('kain_token_uppslag')).length
 r = await post({ contract_version: 2, instance: 'kain-prod-1', action: 'claim', lease_seconds: 300 });
 assert.equal(r.status, 200);
 let svar = await r.json();
-assert.equal(svar.contract_version, 1);
+assert.equal(svar.contract_version, 2);
 assert.equal(svar.resultat.job.id, JOBB);
 assert.equal(svar.resultat.job.agent_profile, 'kain-main');
 assert.deepEqual(Object.keys(svar.resultat.job).sort(), [
