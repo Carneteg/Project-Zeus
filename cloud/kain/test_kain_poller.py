@@ -309,7 +309,7 @@ class PollerTest(unittest.TestCase):
              mock.patch.object(poller_modul.subprocess, "Popen", side_effect=fejk_runner):
             poller.hantera_jobb(jobb())
         release.assert_called_once()
-        self.assertNotIn("sk-kimi-HEMLIG12345", release.call_args.args[1])
+        self.assertNotIn("sk-kimi-HEMLIG12345", release.call_args.args[2])
         complete.assert_not_called()
 
     def test_lease_expiry_under_korning_frigors(self):
