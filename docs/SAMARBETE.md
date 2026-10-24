@@ -400,3 +400,8 @@ Scope: ny JS-modul, genererad `sites-admin/index.html`, fokuserat klienttest och
 - Ändring: migration 149 (`kain_tokens`, `kain_uppdrag`, `kain_uppdrag_events`, vy `kain_lage`), Edge Function `kain-gateway` och poller `cloud/kain/`. Kain exponeras inte publikt: utgående HTTPS med bearer-token vars SHA-256 ligger i kontrollplanet; token allowlist per arbetsyta.
 - Avgränsning: ingen deploy, ingen verklig token, ingen ändring av `agent_tasks` (separat kö tar inte det globala exekverarlåset), workflows utöver teststeg, secrets eller befintliga grenar.
 - Kvar: exakt-head CI, oberoende granskning, ägarbeslut om drift (token-provisionering och `--no-verify-jwt`-deploy beskrivs i `docs/cloud/KAIN-GATEWAY.md`).
+
+
+### 2026-10-24 — Codex: utvecklingsdashboard i varje projekt
+
+Varje aktiv projektflik får en egen läsande utvecklingsdashboard med Byggt, Pågår, Nästa och Blockerat. Poster isoleras strikt via `board_project_id`; ansvarig, kostnad, tid och befintligt bevis visas med samma regler som Zeus övergripande utvecklingsvy. Inga SQL-, workflow-, secret-, budget-, mandat- eller driftändringar. Verifieringskälla före merge: fokuserat klientprov, genereringskontroll, full exakt-head CI och oberoende UI-review. Faktisk leverantörskostnad: 0 kr.
