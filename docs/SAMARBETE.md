@@ -400,3 +400,19 @@ Scope: ny JS-modul, genererad `sites-admin/index.html`, fokuserat klienttest och
 - Ändring: migration 149 (`kain_tokens`, `kain_uppdrag`, `kain_uppdrag_events`, vy `kain_lage`), Edge Function `kain-gateway` och poller `cloud/kain/`. Kain exponeras inte publikt: utgående HTTPS med bearer-token vars SHA-256 ligger i kontrollplanet; token allowlist per arbetsyta.
 - Avgränsning: ingen deploy, ingen verklig token, ingen ändring av `agent_tasks` (separat kö tar inte det globala exekverarlåset), workflows utöver teststeg, secrets eller befintliga grenar.
 - Kvar: exakt-head CI, oberoende granskning, ägarbeslut om drift (token-provisionering och `--no-verify-jwt`-deploy beskrivs i `docs/cloud/KAIN-GATEWAY.md`).
+
+## 2026-10-24 — Codex: Kain live-claim hittade envelope-kontraktsfel
+
+V5-auth passerade och `kain-poller.service` var enabled + active. Tobias
+godkände ett enda ofarligt E2E-jobb utan fil-, shell-, nätverks- eller extern
+effekt. Jobb `780c986b-1033-43a3-a19d-80f4cd371c75` claimades av
+`kain-production` men failade före agenten eftersom gatewayn vidarebefordrade
+interna DB-fält som pollerns strikta envelope nekade. Försök 1/1, tokens 0/0,
+kostnad 0 SEK.
+
+Separat branch projekterar claim-svaret till exakt kontraktsfält och lägger
+regression på både ren kärna och hela HTTP-handlern med produktionsradens form.
+Ingen SQL, migration, secret, budget, behörighet eller deployment ändras.
+Exakt-head CI och oberoende Claude-review krävs före merge; driftfix är inte
+verifierad förrän Edge Function är deployad och ett nytt engångsjobb slutförs.
+
