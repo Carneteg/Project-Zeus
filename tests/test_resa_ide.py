@@ -808,16 +808,24 @@ class ResaIdeFranFil(unittest.TestCase):
         """Tobias 2026-10-24: Zeus har en egen vy och affärsprojekten delar en enda väljare.
         Bara valt projekt visas; projekt läggs aldrig till i Zeus flikrad."""
         p = self.page
-        nyheter, bokning = str(uuid.uuid4()), str(uuid.uuid4())
+        nyheter, bokning, stoppat = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
         for pid, namn in ((nyheter, "Lokala AI-nyhetspoddar"), (bokning, "Bokningssida")):
             self.db.projekt.append({"id": pid, "name": namn, "status": "aktiv", "phase": "Idé",
                                     "phase_since": nu(), "created_at": nu(), "thesis": "Testprojekt"})
+        self.db.projekt.append({"id": stoppat, "name": "Beslutsaccelerator", "status": "dödad", "phase": "Stoppat",
+                                "phase_since": nu(), "created_at": nu(), "thesis": "Stoppat testprojekt"})
         self._logga_in()
         p.goto(HEM + "#projects")
         p.wait_for_selector("#vyFlikar .vy-flik.aktiv a[href='#projects']")
         p.wait_for_selector("#projektFlikar .pj-projektval", timeout=15000)
         zeus_flikar = p.locator("#vyFlikar .vy-flik").count()
         self.assertEqual(p.locator("#projektFlikar .pj-projektval").count(), 1)
+        p.click("#projektFlikar .pj-projektval > summary")
+        stoppat_val = f"#projektFlikar .pj-projektval a[href='#projekt/{stoppat}']"
+        p.wait_for_selector(stoppat_val, timeout=15000)
+        self.assertIn("Beslutsaccelerator", p.inner_text(stoppat_val))
+        self.assertIn("Stoppat", p.inner_text(stoppat_val))
+        p.click("#projektFlikar .pj-projektval > summary")
 
         p.click(f"button[data-proj='{nyheter}']", timeout=15000)
         p.click("#view-projekt .d2p-merbox > summary", timeout=15000)

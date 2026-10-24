@@ -1218,3 +1218,8 @@ Gren `codex/kimi-model-vaxel-20261024` utgår från `main@6a015c4cef9389f1e2ad61
 ### 2026-10-24 — Codex: kompakt utvecklingsdashboard installerad från aktuell main
 
 Zeus utvecklingsvy hålls separat från affärsprojekten. Projekten använder en enda väljare och visar ett projekt i taget; varje projekt visar Byggt, Pågår, Nästa och Blockerat med strikt `board_project_id`-isolering. Genererad enkelfil, källmoduler, CSS, layout, regressioner och versionssignal `2026-10-24-projektutveckling-2` är bundna till samma leverans. Mockupdata ingår inte. Ingen SQL, secret, budget, modellkörning eller driftaktivering. Faktisk leverantörskostnad 0 kr; Vercel-preview och full CI/review krävs före produktion.
+
+
+### 2026-10-24 — Till granskare: kontrollera projektväljaren med alla statusar
+
+Codex rättar produktionsfyndet att stoppade projekt försvann ur den kompakta väljaren. Granska att endast visningen ändras: samtliga projekt förblir läsbara, status visas som Aktivt/Pausat/Stoppat, aktiva sorteras först, valt projekt isoleras fortsatt via samma projektroute och `board_project_id`, och ingen återstart eller skrivning sker. Kräv genererad enkelfil, Node-/Chromium-regression och full exakt-head CI före merge.

@@ -1,7 +1,7 @@
 // ---------- Projektväljare ----------
 // Zeus har en egen utvecklingsvy. Affärsprojekten delar en enda projektplats:
-// välj ett projekt och visa bara dess data. Det förhindrar en växande flikrad
-// utan att blanda projektdata eller ändra något i Zeus.
+// välj ett projekt och visa bara dess data. Aktiva, pausade och stoppade projekt
+// förblir läsbara utan att blandas, återstartas eller skapa en växande flikrad.
 const PROJEKT_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 $('app').append($('view-projekt'));
 let projektLast=false;
@@ -19,12 +19,14 @@ function projektNamn(id){
 function ritaProjektFlikar(){
  const bar=$('projektFlikar');if(!bar)return;
  const aktiv=aktivtProjekt();
- const aktiva=PF.projects.filter(p=>p.status==='aktiv');
- const valt=aktiv&&aktiva.find(p=>p.id===aktiv);
- const alternativ=aktiva.map(p=>'<a href="#projekt/'+p.id+'"'+(p.id===aktiv?' aria-current="page"':'')+'>'+esc(projektNamn(p.id))+'</a>').join('');
+ const statusOrdning={aktiv:0,pausad:1,'dödad':2};
+ const projekt=PF.projects.slice().sort((a,b)=>(statusOrdning[a.status]??3)-(statusOrdning[b.status]??3)||projektNamn(a.id).localeCompare(projektNamn(b.id),'sv'));
+ const valt=aktiv&&projekt.find(p=>p.id===aktiv);
+ const status=p=>p.status==='aktiv'?{klass:'aktiv',text:'Aktivt'}:p.status==='pausad'?{klass:'pausad',text:'Pausat'}:p.status==='dödad'?{klass:'stoppad',text:'Stoppat'}:{klass:'ovrig',text:'Övrigt'};
+ const alternativ=projekt.map(p=>{const s=status(p);return '<a href="#projekt/'+p.id+'"'+(p.id===aktiv?' aria-current="page"':'')+'><span>'+esc(projektNamn(p.id))+'</span><small class="pj-projektstatus '+s.klass+'">'+s.text+'</small></a>';}).join('');
  const html='<span class="pj-etikett">Projekt</span>'
-  +(aktiva.length?'<details class="pj-projektval"><summary aria-label="Välj projekt">'+esc(valt?projektNamn(valt.id):'Välj projekt')+'<span aria-hidden="true">⌄</span></summary><div>'+alternativ+'</div></details>'
-   :'<span class="pj-tom">'+(projektLast?'Inga aktiva projekt':'Projekt hämtas från Zeus')+'</span>');
+  +(projekt.length?'<details class="pj-projektval"><summary aria-label="Välj projekt">'+esc(valt?projektNamn(valt.id):'Välj projekt')+'<span aria-hidden="true">⌄</span></summary><div>'+alternativ+'</div></details>'
+   :'<span class="pj-tom">'+(projektLast?'Inga projekt':'Projekt hämtas från Zeus')+'</span>');
  // Liveuppdateringen bevarar en öppen väljare.
  if(bar.dataset.ritad===html)return;
  const oppen=!!bar.querySelector('.pj-projektval')?.open;

@@ -409,3 +409,8 @@ Tobias valde modell-API-vägen i stället för hostad Kimi Claw. På separat gre
 ### 2026-10-24 — Codex: kompakt utvecklingsdashboard installerad från aktuell main
 
 Zeus utvecklingsvy hålls separat från affärsprojekten. Projekten använder en enda väljare och visar ett projekt i taget; varje projekt visar Byggt, Pågår, Nästa och Blockerat med strikt `board_project_id`-isolering. Genererad enkelfil, källmoduler, CSS, layout, regressioner och versionssignal `2026-10-24-projektutveckling-2` är bundna till samma leverans. Mockupdata ingår inte. Ingen SQL, secret, budget, modellkörning eller driftaktivering. Faktisk leverantörskostnad 0 kr; Vercel-preview och full CI/review krävs före produktion.
+
+
+### 2026-10-24 — Codex: stoppade projekt tillbaka i projektväljaren
+
+Produktionsslutprovet av `2026-10-24-projektutveckling-2` visade två stoppade projekt men väljaren sade “Inga aktiva projekt”. Rättningen utgår från `main@f452b28542f309c81fd1496cb83e9e4d43d1b764`: en enda väljare visar nu aktiva, pausade och stoppade projekt med status, aktiva först. Inga projekt återstartas och ingen databas, budget, secret eller integration ändras. Regressioner kräver att ett stoppat projekt är navigerbart; faktisk leverantörskostnad 0 kr. Nästa: exakt-head CI, separat review, merge och autentiserat produktionsprov.
