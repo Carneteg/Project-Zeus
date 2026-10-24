@@ -41,10 +41,6 @@ fi
 sed "s|__REPO__|$REPO|g" "$REPO/cloud/kain/kain-poller.service" > "$SYSTEMD_DIR/kain-poller.service"
 
 systemctl --user daemon-reload
-systemctl --user enable --now kain-poller.service 2>/dev/null || {
-    echo "Tjänsten är aktiverad men startade inte (saknad konfiguration?)"
-    echo "Starta manuellt efter att $ENV_FIL fyllts i:"
-    echo "  systemctl --user start kain-poller"
-    exit 0
-}
-echo "kain-poller körs. Log: journalctl --user -u kain-poller -f"
+echo "Enhetsfil installerad. Installationen startar eller aktiverar inte tjänsten."
+echo "Verifiera konfiguration, auth, runner och godkänd körning före explicit start."
+echo "En redan körande tjänst påverkas inte; stoppa den före uppgradering."
