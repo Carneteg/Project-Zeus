@@ -33,7 +33,7 @@ export type Fel = keyof typeof FEL_HTTP;
 // Leverantörer som den här koden kan anropa (contracts/providers.json,
 // kan_anropas_av_vaxeln). Det är en egenskap hos koden, inte en inställning:
 // övriga leverantörer i routningen hoppas över och loggas (0.8).
-export const IMPLEMENTERADE = ["anthropic", "gemini_vertex_eu", "mistral"];
+export const IMPLEMENTERADE = ["anthropic", "gemini_vertex_eu", "mistral", "moonshot"];
 
 // Leverantörer som anropas i OpenAI-format (översätts i core.ts). Gemini via
 // Vertex AI (_shared/vertex.ts) använder samma format med egen inloggning och adress.
