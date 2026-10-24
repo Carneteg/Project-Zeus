@@ -1,6 +1,7 @@
-# Kain-gateway (149): kontrakt och driftsättning
+# Kain-gateway (149–151): kontrakt och driftsättning
 
-Migration `149_kain_gateway.sql`, Edge Function `supabase/functions/kain-gateway/`
+Migrationerna `149_kain_gateway.sql`, `150_kain_gateway_hotfix.sql` och
+`151_kain_gateway_fencing.sql`, Edge Function `supabase/functions/kain-gateway/`
 och pollern `cloud/kain/`. Kain exponeras aldrig publikt: pollern ringer
 utgående HTTPS till Edge-funktionen med en bearer-token vars SHA-256 lagras
 i kontrollplanet. Det är den enda dörren in.
@@ -10,7 +11,7 @@ i kontrollplanet. Det är den enda dörren in.
 | Objekt | Roll |
 |---|---|
 | `kain_tokens` | token-register: `token_sha256 char(64)` unik, namn, allowlist `workspace_ids uuid[]` |
-| `kain_uppdrag` | separat kö (inte `agent_tasks`): claim/leasing, retry/backoff, terminalstatus |
+| `kain_uppdrag` | separat kö (inte `agent_tasks`): claim/leasing, monoton fence, retry/backoff, terminalstatus |
 | `kain_uppdrag_events` | append-only händelselog (UPDATE/DELETE revokerat från alla roller) |
 | `kain_lage` | ägarvy över läget |
 | `zeus_kain_uppdrag_skapa/stoppa` | ägar-RPC (`zeus_is_owner_or_sql()`), gäller `authenticated` |
@@ -19,7 +20,7 @@ i kontrollplanet. Det är den enda dörren in.
 Trigger `kain_token_guard` validerar allowlist mot `zeus_workspaces` så en
 token inte kan peka ut en arbetsyta som inte finns.
 
-## Token-provisionering (vid riktig drift, ej gjort nu)
+## Token-provisionering
 
 1. Generera 64 slumpmässiga hex-tecken, sätt `zkain_` framför.
 2. Spara bara hashen: `encode(extensions.digest('<token>', 'sha256'), 'hex')`.
@@ -27,9 +28,11 @@ token inte kan peka ut en arbetsyta som inte finns.
 4. Token-delen överlämnas till Kain via hemlighets-kanal och skrivs i
    `~/.config/kain/kain.env` (chmod 600) på Kains maskin. Ingen annan kopia.
 
-Ingen verklig token har skapats i detta arbete.
+En produktionstoken har tidigare funnits för piloten. Alla Kain-token är nu
+`enabled=false` och får inte återaktiveras förrän migration 151, Edge Function
+och poller v2 är deployade och liveproven nedan är gröna.
 
-## Driftsättning av Edge-funktionen (vid riktig drift, ej gjort nu)
+## Driftsättning av Edge-funktionen
 
 ```sh
 supabase functions deploy kain-gateway --no-verify-jwt
@@ -37,7 +40,13 @@ supabase functions deploy kain-gateway --no-verify-jwt
 
 `verify_jwt=false` är avsiktligt: funktionen gör sin egen
 constant-time-verifiering mot `kain_token_uppslag` och tar emot bearer-token
-från en icke-Supabase-klient (pollern). CORS hålls stängd — machine-to-machine.
+från en icke-Supabase-klient (pollern). CORS hålls stängd — machine-to-machine. Kontrakt v2 kräver `fence` på varje
+skrivning efter claim; kontrakt v1 nekas fail-closed.
+
+Driftordning: merge och kör migration 151, deploya Edge Function v2, installera
+poller v2, verifiera fel-token och tom kö, återaktivera exakt en dedikerad token,
+kör ett kostnadsfritt engångsjobb och verifiera claim → heartbeat → complete,
+dubblett/idempotens, omstart/offline och att en gammal fence nekas.
 
 ## Fel- och storlekskontrakt
 
