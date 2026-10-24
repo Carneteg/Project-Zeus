@@ -10,6 +10,9 @@ from __future__ import annotations
 import inspect
 import io
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -189,6 +192,75 @@ class EnvelopeTest(unittest.TestCase):
 
 
 class PollerTest(unittest.TestCase):
+    def test_verklig_runner_skriver_dokumenterad_resultatfil(self):
+        config, spool = self.sattupp(KAIN_RUNNER=sys.executable)
+        runner = spool / "runner.py"
+        runner.write_text(
+            'import json, pathlib, sys\n'
+            'p = pathlib.Path(sys.argv[1])\n'
+            'job = json.loads(p.read_text())\n'
+            'result = p.with_name("result-" + job["id"] + ".json")\n'
+            'result.write_text(json.dumps({"status": "completed", "result": "LOCAL_ONLY"}))\n'
+        )
+        from dataclasses import replace
+        config = replace(config, runner=(sys.executable, str(runner)))
+        poller = Poller(config)
+        with mock.patch.object(poller.gateway, "kor", return_value={}), \
+             mock.patch.object(poller.gateway, "complete") as complete:
+            poller.hantera_jobb(jobb())
+        self.assertEqual(complete.call_args.kwargs["resultat"], "LOCAL_ONLY")
+        self.assertFalse((spool / f"result-{JOBB}.json").exists())
+
+    def test_nekad_running_startar_aldrig_runner(self):
+        for error in (GatewaySparr("lease lost"), GatewayObehorig("revoked"), GatewayError("unavailable")):
+            with self.subTest(error=type(error).__name__):
+                config, _ = self.sattupp()
+                poller = Poller(config)
+                with mock.patch.object(poller.gateway, "kor", side_effect=error), \
+                     mock.patch.object(poller.gateway, "release"), \
+                     mock.patch.object(poller.gateway, "complete") as complete, \
+                     mock.patch.object(poller_modul.subprocess, "Popen", return_value=FejkProcess(1)) as popen:
+                    if isinstance(error, GatewayObehorig):
+                        with self.assertRaises(SystemExit) as stopped:
+                            poller.hantera_jobb(jobb())
+                        self.assertEqual(stopped.exception.code, 3)
+                    else:
+                        poller.hantera_jobb(jobb())
+                popen.assert_not_called()
+                complete.assert_not_called()
+
+    def test_service_stoppar_permanenta_fel(self):
+        unit = Path(__file__).with_name("kain-poller.service").read_text()
+        values = dict(line.split("=", 1) for line in unit.splitlines() if "=" in line and not line.startswith("#"))
+        self.assertEqual(values["Restart"], "on-failure")
+        self.assertEqual(set(values["RestartPreventExitStatus"].split()), {"2", "3"})
+        self.assertEqual(values["ProtectHome"], "read-only")
+        writable = set(values["ReadWritePaths"].split())
+        self.assertIn("%h/.openclaw/agents/kain-main", writable)
+        self.assertNotIn("%h", writable)
+        self.assertNotIn("/root", writable)
+
+    def test_installation_startar_inte_och_bevarar_env(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            conf = home / ".config/kain"
+            conf.mkdir(parents=True)
+            env_file = conf / "kain.env"
+            env_file.write_text("EXISTING=preserved\n")
+            binary = home / "systemctl"
+            binary.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$HOME/calls"\nexit "${SYSTEMCTL_EXIT:-0}"\n')
+            binary.chmod(0o700)
+            env = {**os.environ, "HOME": tmp, "PATH": tmp + os.pathsep + os.defpath}
+            script = Path(__file__).with_name("install.sh")
+            result = subprocess.run(["sh", str(script)], env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((home / "calls").read_text().splitlines(), ["--user daemon-reload"])
+            self.assertEqual(env_file.read_text(), "EXISTING=preserved\n")
+            self.assertEqual(env_file.stat().st_mode & 0o777, 0o600)
+            env["SYSTEMCTL_EXIT"] = "1"
+            result = subprocess.run(["sh", str(script)], env=env, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+
     def sattupp(self, **env_over):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

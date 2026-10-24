@@ -9,12 +9,13 @@ Type=simple
 EnvironmentFile=%h/.config/kain/kain.env
 WorkingDirectory=__REPO__
 ExecStart=/usr/bin/python3 -m cloud.kain.poller
-Restart=always
+Restart=on-failure
+RestartPreventExitStatus=2 3
 RestartSec=10
 # Fail-closed: ingen läsning av andra användares filer, inga kärnPrivilegier.
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=__REPO__ %h/.local/state/kain
+ReadWritePaths=__REPO__ %h/.local/state/kain %h/.openclaw/agents/kain-main
 NoNewPrivileges=true
 PrivateTmp=true
 

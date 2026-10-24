@@ -1238,3 +1238,8 @@ Granska på exakt PR-head att migration 153 endast revokerar direkt `EXECUTE` fr
 ### 2026-10-24 — Driftkvitto 146, 152 och 153
 
 Produktionsprojekt `zxxxmxrhvhxpvgqebqhb` har nu migrationskedjan 146 → 152 → 153 från `main@25f68493ac1b0eb6f1bd40488f2a5f2fe454bf5c`. Efterkontroll: lärandesjälvtest 10/10, 0 NULL i `agent_tasks.kostnadsvag`, endast en giltig Anthropic-route för research, korrekt trigger-ACL och inga riktade Security Advisor-fynd. STATUS-PR:n flyttar 146/152/153 till `i_drift`. Nästa granskare ska kontrollera att endast driftstatus och dokumentationsbevis ändras. Full `zeus_driftstatus()` återstår via autentiserad ägarsession eftersom den korrekt nekar den generiska SQL-sessionen.
+
+
+### 2026-10-24 — Till granskare: Kain fail-closed och smal systemd-rättighet
+
+Granska ersättningsgrenen från `main@5bf6bed7a8b44ca3aa8cac29f61be75f5ac543c8`, med kod exakt porterad från verifierade `#196@b5143a0fb487c578b35536dd486eef51c970264b`. Kontrollera att gateway-status denied/unknown stoppar före `Popen`, att 401 under jobb ger permanent exit 3, att systemd inte startar om exit 2/3, att installationen inte aktiverar tjänsten och att endast `%h/.openclaw/agents/kain-main` är skrivbar under `ProtectHome=read-only`. Kräv pollertester, full exakt-head CI och ett verkligt nätverksfritt prov under installerad systemd-enhet före token- eller modellaktivering. Direkt kostnad hittills: 0 kr.
