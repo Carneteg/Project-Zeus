@@ -119,15 +119,16 @@ def factory_for(metadata=None, files=None, second=None):
 
 class KimiClawGitHubTests(unittest.TestCase):
     def fetch(self, *, factory=None, value=None, **changes):
+        chosen_factory = factory or factory_for()
         arguments = dict(
             task=task() if value is None else value,
             pr_number=PR_NUMBER,
             expected_head_sha=HEAD,
             token=TOKEN,
-            connection_factory=factory or factory_for(),
         )
         arguments.update(changes)
-        return github.fetch_restart_snapshot(**arguments)
+        with mock.patch.object(github, "_CONNECTION_FACTORY", chosen_factory):
+            return github.fetch_restart_snapshot(**arguments)
 
     def test_returns_exact_restart_snapshot(self):
         snapshot = self.fetch()
@@ -285,11 +286,11 @@ class KimiClawGitHubTests(unittest.TestCase):
     def test_retry_wrapper_is_terminal_and_never_dispatches(self):
         factory = factory_for()
         with mock.patch.object(pilot, "dispatch",
-                               side_effect=AssertionError("dispatch called")) as dispatch:
+                               side_effect=AssertionError("dispatch called")) as dispatch, \
+                mock.patch.object(github, "_CONNECTION_FACTORY", factory):
             decision = github.reconcile_restart_from_github(
                 task(), attempt_ordinal=2, pr_number=PR_NUMBER,
                 expected_head_sha=HEAD, token=TOKEN,
-                connection_factory=factory,
             )
         dispatch.assert_not_called()
         self.assertEqual(decision.status, "already_materialized_no_dispatch")
@@ -303,7 +304,6 @@ class KimiClawGitHubTests(unittest.TestCase):
                 github.reconcile_restart_from_github(
                     task(), attempt_ordinal=ordinal, pr_number=PR_NUMBER,
                     expected_head_sha=HEAD, token=TOKEN,
-                    connection_factory=factory,
                 )
             self.assertEqual(factory.requests, [])
 
