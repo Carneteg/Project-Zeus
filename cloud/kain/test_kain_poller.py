@@ -11,6 +11,7 @@ import inspect
 import io
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -240,6 +241,31 @@ class PollerTest(unittest.TestCase):
         self.assertEqual(complete.call_args.args[1], "failed")
         self.assertIn("envelope_invalid", complete.call_args.kwargs["fel"])
         popen.assert_not_called()
+
+    def test_lang_korning_forlangar_leasen_med_heartbeat(self):
+        config, spool = self.sattupp()
+        poller = Poller(config)
+
+        class LangProcess(FejkProcess):
+            def communicate(self, timeout=None):
+                time.sleep(0.05)
+                return "", ""
+
+        def fejk_runner(argv, **_):
+            (spool / f"result-{JOBB}.json").write_text(json.dumps({
+                "status": "completed", "result": {"svar": "klart"},
+            }))
+            return LangProcess(0)
+
+        with mock.patch.object(poller_modul, "HEARTBEAT_INTERVAL_S", 0.01), \
+             mock.patch.object(poller.gateway, "heartbeat", return_value={}) as heartbeat, \
+             mock.patch.object(poller.gateway, "complete"), \
+             mock.patch.object(poller.gateway, "kor", return_value={}), \
+             mock.patch.object(poller_modul.subprocess, "Popen", side_effect=fejk_runner):
+            poller.hantera_jobb(jobb())
+
+        self.assertGreaterEqual(heartbeat.call_count, 1)
+        heartbeat.assert_called_with(JOBB, poller_modul.LEASE_SECONDS)
 
     def test_runner_lyckas_rapporterar_complete(self):
         config, spool = self.sattupp()
