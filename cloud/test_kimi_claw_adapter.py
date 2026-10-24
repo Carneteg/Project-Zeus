@@ -41,6 +41,26 @@ def task(**changes):
     return k.PilotTask(**values)
 
 
+def restart_snapshot(value=None, **changes):
+    value = value or task()
+    values = {
+        "repository": k.GITHUB_REPOSITORY,
+        "task_id": value.task_id,
+        "workspace_id": value.workspace_id,
+        "request_sha256": k.hashlib.sha256(
+            k._request_body(value, "zeus-pilot")
+        ).hexdigest(),
+        "base_sha": value.base_sha,
+        "commit_sha": "b" * 40,
+        "pr_url": "https://github.com/Carneteg/Project-Zeus/pull/999",
+        "draft": True,
+        "unmerged": True,
+        "changed_paths": list(value.allowed_paths),
+    }
+    values.update(changes)
+    return values
+
+
 class KimiClawAdapterTests(unittest.TestCase):
     def success(self, request, timeout):
         self.request = request
@@ -59,7 +79,7 @@ class KimiClawAdapterTests(unittest.TestCase):
     def dispatch(self, **changes):
         values = dict(
             task=task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
-            opener=self.success,
+            attempt_ordinal=1, opener=self.success,
         )
         values.update(changes)
         return k.dispatch(**values)
@@ -126,9 +146,133 @@ class KimiClawAdapterTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             k.dispatch(
                 task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
-                idempotency_key="caller-controlled-key", opener=opener,
+                attempt_ordinal=1, idempotency_key="caller-controlled-key",
+                opener=opener,
             )
         opener.assert_not_called()
+
+    def test_attempt_ordinal_is_mandatory_exact_positive_int(self):
+        invalid = (True, False, 0, -1, 1.0, "1", None)
+        for attempt_ordinal in invalid:
+            opener = mock.Mock()
+            resolver = mock.Mock()
+            connection = mock.Mock()
+            with self.subTest(attempt_ordinal=attempt_ordinal), \
+                    self.assertRaisesRegex(k.KimiClawPilotError, "invalid attempt ordinal"):
+                k.dispatch(
+                    task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
+                    attempt_ordinal=attempt_ordinal, opener=opener,
+                    resolver=resolver, connection_factory=connection,
+                )
+            opener.assert_not_called()
+            resolver.assert_not_called()
+            connection.assert_not_called()
+
+    def test_retry_attempts_never_reach_transport_or_network(self):
+        for attempt_ordinal in (2, 3, 999):
+            opener = mock.Mock()
+            resolver = mock.Mock()
+            connection = mock.Mock()
+            with mock.patch.object(k.socket, "socket") as create_socket, \
+                    self.subTest(attempt_ordinal=attempt_ordinal), \
+                    self.assertRaisesRegex(k.KimiClawPilotError, "dispatch blocked"):
+                k.dispatch(
+                    task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
+                    attempt_ordinal=attempt_ordinal, opener=opener,
+                    resolver=resolver, connection_factory=connection,
+                )
+            opener.assert_not_called()
+            resolver.assert_not_called()
+            connection.assert_not_called()
+            create_socket.assert_not_called()
+
+    def test_exact_restart_snapshot_returns_terminal_no_dispatch(self):
+        value = task()
+        decision = k.reconcile_restart(
+            value, attempt_ordinal=2, snapshot=restart_snapshot(value))
+        self.assertEqual(decision.status, "already_materialized_no_dispatch")
+        self.assertFalse(decision.dispatch_allowed)
+        self.assertEqual(decision.task_id, value.task_id)
+        self.assertEqual(decision.commit_sha, "b" * 40)
+        self.assertRegex(decision.request_sha256, r"^[0-9a-f]{64}$")
+
+    def test_restart_snapshot_every_binding_mismatch_fails_closed(self):
+        value = task()
+        base = restart_snapshot(value)
+        variants = {
+            "repository": "Other/Repo",
+            "task_id": "other-task",
+            "workspace_id": "other-workspace",
+            "request_sha256": "0" * 64,
+            "base_sha": "c" * 40,
+            "commit_sha": value.base_sha,
+            "pr_url": "https://github.com/Carneteg/Project-Zeus/pull/0",
+            "draft": False,
+            "unmerged": False,
+            "changed_paths": ["docs/cloud/other.md"],
+        }
+        for field, replacement in variants.items():
+            snapshot = dict(base)
+            snapshot[field] = replacement
+            with self.subTest(field=field), self.assertRaisesRegex(
+                    k.KimiClawPilotError, "reconciliation mismatch"):
+                k.reconcile_restart(
+                    value, attempt_ordinal=2, snapshot=snapshot)
+
+    def test_restart_snapshot_rejects_unknown_missing_and_wrong_types(self):
+        value = task()
+        bad_snapshots = []
+        unknown = restart_snapshot(value)
+        unknown["authorization"] = "dispatch"
+        bad_snapshots.append(unknown)
+        missing = restart_snapshot(value)
+        missing.pop("request_sha256")
+        bad_snapshots.append(missing)
+        for field, replacement in (
+            ("changed_paths", tuple(value.allowed_paths)),
+            ("draft", 1),
+            ("unmerged", 1),
+            ("commit_sha", 7),
+            ("pr_url", 7),
+        ):
+            snapshot = restart_snapshot(value)
+            snapshot[field] = replacement
+            bad_snapshots.append(snapshot)
+        for snapshot in bad_snapshots:
+            with self.subTest(snapshot=snapshot), self.assertRaisesRegex(
+                    k.KimiClawPilotError, "reconciliation mismatch"):
+                k.reconcile_restart(
+                    value, attempt_ordinal=2, snapshot=snapshot)
+
+    def test_reconciliation_never_authorizes_or_leaks_raw_task_data(self):
+        raw_goal = "raw-goal-must-remain-private"
+        raw_workspace = "raw-workspace-must-remain-private"
+        value = task(goal=raw_goal, workspace_id=raw_workspace)
+        decision = k.reconcile_restart(
+            value, attempt_ordinal=7, snapshot=restart_snapshot(value))
+        encoded = json.dumps(k.asdict(decision), sort_keys=True)
+        self.assertNotIn(raw_goal, encoded)
+        self.assertNotIn(TOKEN, encoded)
+        self.assertFalse(decision.dispatch_allowed)
+
+        mismatch = restart_snapshot(value, request_sha256="0" * 64)
+        with self.assertRaises(k.KimiClawPilotError) as caught:
+            k.reconcile_restart(value, attempt_ordinal=7, snapshot=mismatch)
+        self.assertNotIn(raw_goal, str(caught.exception))
+        self.assertNotIn(raw_workspace, str(caught.exception))
+        self.assertNotIn(TOKEN, str(caught.exception))
+
+    def test_reconciliation_accepts_retry_ordinals_only(self):
+        value = task()
+        for attempt_ordinal in (True, False, -1, 0, 1, 2.0, "2"):
+            with self.subTest(attempt_ordinal=attempt_ordinal), \
+                    self.assertRaisesRegex(
+                        k.KimiClawPilotError, "requires a retry ordinal"):
+                k.reconcile_restart(
+                    value,
+                    attempt_ordinal=attempt_ordinal,
+                    snapshot=restart_snapshot(value),
+                )
 
     def test_default_transport_pins_ip_and_ignores_environment_proxy(self):
         created = []
@@ -165,6 +309,7 @@ class KimiClawAdapterTests(unittest.TestCase):
                                   side_effect=AssertionError("proxy-aware urllib used")):
             k.dispatch(
                 task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
+                attempt_ordinal=1,
                 resolver=resolver, connection_factory=Connection,
             )
         self.assertEqual(len(created), 1)
@@ -267,6 +412,7 @@ class KimiClawAdapterTests(unittest.TestCase):
                 self.assertRaisesRegex(k.KimiClawPilotError, "capacity exhausted"):
             k.dispatch(
                 task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
+                attempt_ordinal=1,
                 resolver=resolver, connection_factory=connection,
             )
         resolver.assert_not_called()
@@ -279,6 +425,7 @@ class KimiClawAdapterTests(unittest.TestCase):
         with self.assertRaisesRegex(k.KimiClawPilotError, "non-global"):
             k.dispatch(
                 task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
+                attempt_ordinal=1,
                 resolver=lambda *_a, **_k: [
                     (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443))
                 ],
@@ -294,6 +441,7 @@ class KimiClawAdapterTests(unittest.TestCase):
         with self.assertRaisesRegex(k.KimiClawPilotError, "transport failed"):
             k.dispatch(
                 task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
+                attempt_ordinal=1,
                 resolver=resolver, connection_factory=connection,
             )
         resolver.assert_called_once()
@@ -377,6 +525,7 @@ class KimiClawAdapterTests(unittest.TestCase):
                     hook_url=URL,
                     pinned_hostname=HOST,
                     hook_token=TOKEN,
+                    attempt_ordinal=1,
                     opener=opener,
                     resolver=resolver,
                     connection_factory=connection,
@@ -404,6 +553,7 @@ class KimiClawAdapterTests(unittest.TestCase):
                 hook_url=URL,
                 pinned_hostname=HOST,
                 hook_token=TOKEN,
+                attempt_ordinal=1,
                 opener=opener,
             )
         opener.assert_not_called()

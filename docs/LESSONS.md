@@ -414,3 +414,5 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 
 - 2026-10-24, Codex builder: Låt inte en webhookanropare välja idempotensnyckel fritt. Härled den från hash av exakt kanonisk request-body så task, scope, bas, budget och agent binds till samma replayidentitet. Samma nyckel efter gateway-restart är ändå inte beständig exakt-en-gång: stäm av GitHub-commit och draft-PR innan ny dispatch.
 
+- 2026-10-24, Codex builder: När en providers replayminne töms vid restart ska retry-ordningen vara obligatorisk och andra försöket stoppas före DNS/transport. Ett GitHub-snapshot får endast bevisa att exakt request redan materialiserats och därmed ge no-dispatch; saknade, extra eller avvikande fält ska blockera och får aldrig auktorisera en ny sändning. En separat betrodd och beständig kontrollplansport krävs fortfarande för verklig återupptagning.
+

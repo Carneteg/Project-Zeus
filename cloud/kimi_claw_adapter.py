@@ -8,6 +8,7 @@ and dedicated hook token from the trusted secret plane.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 import hashlib
 import http.client
@@ -35,6 +36,22 @@ HOSTNAME_RE = re.compile(
     r"^(?=.{1,253}\Z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+"
     r"[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$"
 )
+GITHUB_REPOSITORY = "Carneteg/Project-Zeus"
+GITHUB_PR_URL_RE = re.compile(
+    r"^https://github\.com/Carneteg/Project-Zeus/pull/[1-9][0-9]*$"
+)
+RECONCILIATION_FIELDS = frozenset({
+    "repository",
+    "task_id",
+    "workspace_id",
+    "request_sha256",
+    "base_sha",
+    "commit_sha",
+    "pr_url",
+    "draft",
+    "unmerged",
+    "changed_paths",
+})
 
 
 class KimiClawPilotError(RuntimeError):
@@ -83,6 +100,18 @@ class PilotReceipt:
     reply_disposition: str
     delivered: bool
     request_sha256: str
+
+
+@dataclass(frozen=True)
+class RestartDecision:
+    """A terminal restart outcome that can never authorize a dispatch."""
+
+    status: str
+    task_id: str
+    commit_sha: str
+    pr_url: str
+    request_sha256: str
+    dispatch_allowed: bool = False
 
 
 def _resolve_global_addresses(hostname: str, *, timeout: float,
@@ -277,6 +306,77 @@ def _message(task: PilotTask) -> str:
     return value
 
 
+def _request_body(task: PilotTask, agent_id: str) -> bytes:
+    """Return the exact canonical bytes used for replay identity."""
+    payload = {
+        "message": _message(task),
+        "name": "Project Zeus Kimi Claw pilot",
+        "agentId": agent_id,
+        "deliver": False,
+        "waitForCompletion": True,
+        "sessionMode": "isolated",
+    }
+    return json.dumps(
+        payload,
+        ensure_ascii=False,
+        separators=(",", ":"),
+        allow_nan=False,
+    ).encode("utf-8")
+
+
+def reconcile_restart(
+    task: PilotTask,
+    *,
+    attempt_ordinal: int,
+    snapshot: Mapping[str, object],
+    agent_id: str = "zeus-pilot",
+) -> RestartDecision:
+    """Reconcile a retry without ever granting permission to send it.
+
+    The caller must obtain ``snapshot`` from a separately trusted GitHub
+    reader. An exact snapshot proves only that the requested draft artifact
+    already exists, so the safe outcome is no dispatch. Missing, extra,
+    malformed, or mismatched evidence is blocked. This pure function neither
+    reads GitHub nor provides a path that can authorize a retry.
+    """
+    if type(attempt_ordinal) is not int or attempt_ordinal < 2:
+        raise KimiClawPilotError("restart reconciliation requires a retry ordinal")
+    task.validate()
+    if not AGENT_ID_RE.fullmatch(agent_id):
+        raise KimiClawPilotError("restart reconciliation mismatch")
+    if not isinstance(snapshot, Mapping) or set(snapshot) != RECONCILIATION_FIELDS:
+        raise KimiClawPilotError("restart reconciliation mismatch")
+
+    request_hash = hashlib.sha256(_request_body(task, agent_id)).hexdigest()
+    commit_sha = snapshot.get("commit_sha")
+    pr_url = snapshot.get("pr_url")
+    changed_paths = snapshot.get("changed_paths")
+    if (
+        snapshot.get("repository") != GITHUB_REPOSITORY
+        or snapshot.get("task_id") != task.task_id
+        or snapshot.get("workspace_id") != task.workspace_id
+        or snapshot.get("request_sha256") != request_hash
+        or snapshot.get("base_sha") != task.base_sha
+        or type(commit_sha) is not str
+        or not re.fullmatch(r"[0-9a-f]{40}", commit_sha)
+        or commit_sha == task.base_sha
+        or type(pr_url) is not str
+        or not GITHUB_PR_URL_RE.fullmatch(pr_url)
+        or snapshot.get("draft") is not True
+        or snapshot.get("unmerged") is not True
+        or type(changed_paths) is not list
+        or changed_paths != list(task.allowed_paths)
+    ):
+        raise KimiClawPilotError("restart reconciliation mismatch")
+    return RestartDecision(
+        status="already_materialized_no_dispatch",
+        task_id=task.task_id,
+        commit_sha=commit_sha,
+        pr_url=pr_url,
+        request_sha256=request_hash,
+    )
+
+
 def _safe_error(code: int) -> KimiClawPilotError:
     labels = {
         400: "request rejected",
@@ -298,6 +398,7 @@ def dispatch(
     hook_url: str,
     pinned_hostname: str,
     hook_token: str,
+    attempt_ordinal: int,
     agent_id: str = "zeus-pilot",
     timeout_seconds: int = 180,
     opener=None,
@@ -315,6 +416,10 @@ def dispatch(
     The separate GitHub verifier must still prove the requested artifact and
     commit before Zeus can mark the pilot delivered.
     """
+    if type(attempt_ordinal) is not int or attempt_ordinal < 1:
+        raise KimiClawPilotError("invalid attempt ordinal")
+    if attempt_ordinal != 1:
+        raise KimiClawPilotError("retry requires GitHub reconciliation; dispatch blocked")
     task.validate()
     url = _endpoint(hook_url, pinned_hostname)
     if not hook_token or len(hook_token) < 24 or any(c.isspace() for c in hook_token):
@@ -324,16 +429,7 @@ def dispatch(
     if not 15 <= timeout_seconds <= 900:
         raise KimiClawPilotError("timeout must be between 15 and 900 seconds")
 
-    message = _message(task)
-    payload = {
-        "message": message,
-        "name": "Project Zeus Kimi Claw pilot",
-        "agentId": agent_id,
-        "deliver": False,
-        "waitForCompletion": True,
-        "sessionMode": "isolated",
-    }
-    body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    body = _request_body(task, agent_id)
     request_hash = hashlib.sha256(body).hexdigest()
     # Bind replay identity to the exact canonical request. Callers cannot
     # choose or reuse a key across different tasks, scopes, budgets or agents.
