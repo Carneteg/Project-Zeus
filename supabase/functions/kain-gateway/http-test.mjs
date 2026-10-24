@@ -37,7 +37,12 @@ globalThis.fetch = async (url, options = {}) => {
     claimRaknare += 1;
     return new Response(JSON.stringify(claimRaknare === 1 ? [{
       id: JOBB, workspace_id: '22222222-3333-4444-5555-666666666666', agent_profile: 'kain-main',
-      payload: { uppgift: 'testa' }, status: 'claimed', attempts: 1,
+      payload: { uppgift: 'testa' }, status: 'claimed', attempts: 1, max_attempts: 3,
+      lease_until: '2030-01-01T00:00:00Z', priority: 100, run_after: '2026-10-24T07:00:00Z',
+      claimed_at: '2026-10-24T07:00:01Z', claimed_by: 'kain-production',
+      completed_at: null, cost_sek: '0.0000', created_at: '2026-10-24T07:00:00Z',
+      error: null, heartbeat_at: '2026-10-24T07:00:01Z', idempotency_key: 'test',
+      result: null, started_at: null, tokens_in: 0, tokens_out: 0,
     }] : []));
   }
   if (String(url).includes('/rpc/kain_slutfor')) return new Response(JSON.stringify(slutforSvar));
@@ -76,13 +81,19 @@ r = await post({ contract_version: 1, instance: 'kain-prod-1', action: 'claim' }
 assert.equal(r.status, 401);
 assert.equal(rpcAnrop.filter((a) => a.url.includes('kain_token_uppslag')).length, 1, 'bara fel-token-fallet når uppslaget; saknad token stoppas före');
 
-// 4. Rätt token: claim ger job, andra claimet (dubblett) ger null utan jobbkörsör.
+// 4. Rätt token: claim ger exakt envelope utan interna DB-fält; andra claimet ger null.
 r = await post({ contract_version: 1, instance: 'kain-prod-1', action: 'claim', lease_seconds: 300 });
 assert.equal(r.status, 200);
 let svar = await r.json();
 assert.equal(svar.contract_version, 1);
 assert.equal(svar.resultat.job.id, JOBB);
 assert.equal(svar.resultat.job.agent_profile, 'kain-main');
+assert.deepEqual(Object.keys(svar.resultat.job).sort(), [
+  'agent_profile', 'attempts', 'id', 'lease_until', 'max_attempts',
+  'payload', 'priority', 'run_after', 'status', 'workspace_id',
+]);
+assert.equal('claimed_at' in svar.resultat.job, false, 'interna DB-fält får inte lämna gatewayn');
+assert.equal('idempotency_key' in svar.resultat.job, false, 'idempotensnyckeln hör inte till agent-envelopen');
 r = await post({ contract_version: 1, instance: 'kain-prod-1', action: 'claim' });
 assert.equal((await r.json()).resultat.job, null);
 
