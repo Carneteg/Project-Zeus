@@ -403,3 +403,14 @@ PR #181 behålls som isolerad pilotadapter. Officiellt OpenClaw-kontrakt för te
 
 PR #181:s blockerare från review `5633607791` är rättad i byggarens avgränsade filscope. Bearer-transporten använder nu tidsbegränsad engångsupplösning, kräver att samtliga DNS-svar är global unicast, ansluter direkt till en godkänd numerisk IP och verifierar TLS/SNI mot det pinnade värdnamnet. Standard-`urllib`, miljöproxy, redirect och andra DNS-uppslag ingår inte i transportvägen. Negativa prov täcker blandade svar i båda ordningar, privata/loopback/link-local/ULA/multicast/reserved/scoped-adresser, timeout, ingen TLS vid avslag och numerisk IPv4-socket med värdnamns-SNI. 21/21 fokuserade prov samt py_compile är gröna lokalt. Kostnad 0 kr. Ingen livehook, secret, SQL, workflow, deployment eller slut-ACK; exakt-head-CI och oberoende review återstår.
 
+### 2026-10-24 — Codex builder: Kimi Claw utan publik transportoverride
+
+På PR #189:s exakta head `43469bbd1126b4223adcf0c39f12b1df2473db44`
+reproducerades att en publik `opener`/`resolver`/`connection_factory` kunde
+ersätta standardtransporten efter att Authorization-headern byggts. En separat
+staplad ändring tar bort de tre publika parametrarna och flyttar testinjektion
+till privata modulgränser. `py_compile` och 68/68 relevanta adapter-, GitHub-
+och schemasvitprov är gröna lokalt; faktisk Zeus-providerkostnad 0 kr.
+Exakt-head full CI och oberoende Claude-review krävs. Ingen verklig hook,
+secret, browserautomation, Kimi API, deployment, SQL, statusändring eller merge.
+
