@@ -4,12 +4,17 @@
   "title": "Kain-gatewayns lyckade svar",
   "type": "object",
   "additionalProperties": false,
-  "required": ["contract_version", "resultat"],
+  "required": [
+    "contract_version",
+    "resultat"
+  ],
   "properties": {
-    "contract_version": { "const": 1 },
+    "contract_version": {
+      "const": 2
+    },
     "resultat": {
       "type": "object",
-      "description": "RPC:ens svar. claim: {job: kain_uppdrag-rad eller null}; heartbeat: {id, lease_until}; complete/release/run/progress: {id, status|event}."
+      "description": "RPC-svar. claim: {job} med strikt envelope och monoton fence; alla efterföljande skrivningar måste skicka samma fence."
     }
   }
 }

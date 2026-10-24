@@ -2,11 +2,12 @@
 // och lokalt: deno test --allow-read supabase/functions/kain-gateway/
 // Valideringen prövas mot kontraktets exempel, och felsvaren valideras med
 // Ajv mot samma JSON-scheman som pollern bygger mot.
-import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
+import { assert, assertEquals, assertThrows } from "jsr:@std/assert@1.0.13";
 import { Ajv2020 } from "npm:ajv@8.17.1/dist/2020.js";
 import {
-  bearerToken, GRANSER, oversattFel, redactSecrets, rpcFor, sha256Hex,
-  timingSafeEqualHex, TOKEN_FORMAT, validateRequest, verifieraToken,
+  bearerToken, CLAIM_JOB_FIELDS, GRANSER, oversattFel, projekteraClaimJobb,
+  redactSecrets, rpcFor, sha256Hex, timingSafeEqualHex, TOKEN_FORMAT,
+  validateRequest, verifieraToken,
 } from "./core.ts";
 
 const here = new URL(".", import.meta.url);
@@ -28,24 +29,26 @@ Deno.test("valideringen håller med kontraktet om alla anropsexempel", async () 
 });
 
 Deno.test("okända nycklar, fel version och fel format nekas", () => {
-  const ok = { contract_version: 1, instance: "kain-prod-1", action: "claim" };
+  const ok = { contract_version: 2, instance: "kain-prod-1", action: "claim" };
   assert(validateRequest({ ...ok, hemlighet: "x" }).some((e) => e.includes("okänd nyckel")));
-  assert(validateRequest({ ...ok, contract_version: 2 }).includes("contract_version måste vara 1"));
+  assert(validateRequest({ ...ok, contract_version: 1 }).includes("contract_version måste vara 2"));
   assert(validateRequest({ ...ok, instance: "instans med mellanslag" }).includes("instance saknas eller har fel format"));
-  assert(validateRequest({ ...ok, job_id: "inte-ett-uuid", action: "heartbeat" }).some((e) => e.includes("job_id")));
+  assert(validateRequest({ ...ok, job_id: "inte-ett-uuid", fence: 1, action: "heartbeat" }).some((e) => e.includes("job_id")));
+  assert(validateRequest({ ...ok, job_id: "3f6f8b9a-2c1d-4e5f-8a9b-0c1d2e3f4a5b", action: "heartbeat" }).some((e) => e.includes("fence")));
+  assert(validateRequest({ ...ok, job_id: "3f6f8b9a-2c1d-4e5f-8a9b-0c1d2e3f4a5b", fence: 0, action: "heartbeat" }).some((e) => e.includes("fence")));
   assertEquals(validateRequest(ok), []);
 });
 
 Deno.test("storlekar spärras före RPC", () => {
   const forStortResultat = {
-    contract_version: 1, instance: "kain-prod-1", action: "complete",
-    job_id: "3f6f8b9a-2c1d-4e5f-8a9b-0c1d2e3f4a5b", status: "completed",
+    contract_version: 2, instance: "kain-prod-1", action: "complete",
+    job_id: "3f6f8b9a-2c1d-4e5f-8a9b-0c1d2e3f4a5b", fence: 1, status: "completed",
     result: { data: "x".repeat(GRANSER.result_bytes) },
   };
   assert(validateRequest(forStortResultat).some((e) => e.includes("result överstiger")));
   const forStortData = {
-    contract_version: 1, instance: "kain-prod-1", action: "progress",
-    job_id: "3f6f8b9a-2c1d-4e5f-8a9b-0c1d2e3f4a5b", data: { data: "y".repeat(GRANSER.data_bytes) },
+    contract_version: 2, instance: "kain-prod-1", action: "progress",
+    job_id: "3f6f8b9a-2c1d-4e5f-8a9b-0c1d2e3f4a5b", fence: 1, data: { data: "y".repeat(GRANSER.data_bytes) },
   };
   assert(validateRequest(forStortData).some((e) => e.includes("data överstiger")));
 });
@@ -104,33 +107,70 @@ Deno.test("oversattFel släpper bara egna spärrar, aldrig interna fel", () => {
 });
 
 Deno.test("felsvaren följer kontraktet", async () => {
-  const fel = { contract_version: 1, fel: { kod: "obehorig", meddelande: "obehorig" } };
+  const fel = { contract_version: 2, fel: { kod: "obehorig", meddelande: "obehorig" } };
   assert(errorSchema(fel), "felsvaret måste följa error.schema.json");
   const felKoder = ["ogiltigt_anrop", "obehorig", "sparr", "for_stort", "internt_fel"];
   for (const kod of felKoder) {
-    assert(errorSchema({ contract_version: 1, fel: { kod, meddelande: "x" } }), `kod ${kod} saknas i schemat`);
+    assert(errorSchema({ contract_version: 2, fel: { kod, meddelande: "x" } }), `kod ${kod} saknas i schemat`);
   }
+});
+
+Deno.test("claim projicerar databasraden till exakt envelope-kontrakt", () => {
+  const rad = {
+    id: "3f6f8b9a-2c1d-4e5f-8a9b-0c1d2e3f4a5b",
+    workspace_id: "22222222-3333-4444-5555-666666666666",
+    agent_profile: "kain-main",
+    payload: { uppgift: "testa" },
+    status: "claimed",
+    attempts: 1,
+    max_attempts: 3,
+    fence: 1,
+    lease_until: "2030-01-01T00:00:00Z",
+    priority: 100,
+    run_after: "2026-10-24T07:00:00Z",
+    claimed_at: "2026-10-24T07:00:01Z",
+    claimed_by: "kain-production",
+    completed_at: null,
+    cost_sek: "0.0000",
+    created_at: "2026-10-24T07:00:00Z",
+    error: null,
+    heartbeat_at: "2026-10-24T07:00:01Z",
+    idempotency_key: "test",
+    result: null,
+    started_at: null,
+    tokens_in: 0,
+    tokens_out: 0,
+  };
+  const jobb = projekteraClaimJobb([rad]);
+  assertEquals(Object.keys(jobb!).sort(), [...CLAIM_JOB_FIELDS].sort());
+  assertEquals(jobb!.id, rad.id);
+  assertEquals(jobb!.payload, rad.payload);
+  assertEquals(projekteraClaimJobb([]), null);
+  assertThrows(() => projekteraClaimJobb(rad));
+  assertThrows(() => projekteraClaimJobb([rad, rad]));
+  assertThrows(() => projekteraClaimJobb([null]));
 });
 
 Deno.test("rpcFor mappar actions till rätt RPC och parametrar", () => {
   const token = "11111111-2222-3333-4444-555555555555";
   const jobb = "3f6f8b9a-2c1d-4e5f-8a9b-0c1d2e3f4a5b";
-  const base = { contract_version: 1, instance: "kain-prod-1" };
+  const base = { contract_version: 2, instance: "kain-prod-1" };
 
   const claim = rpcFor("claim", { ...base, action: "claim" }, token);
   assertEquals(claim.rpc, "kain_claim");
   assertEquals(claim.params, { p_token: token, p_instance: "kain-prod-1", p_lease_seconds: 300 });
 
-  const complete = rpcFor("complete", { ...base, action: "complete", job_id: jobb, status: "failed", error: "sönder", result: { ska: "kastas" } }, token);
+  const complete = rpcFor("complete", { ...base, action: "complete", job_id: jobb, fence: 7, status: "failed", error: "sönder", result: { ska: "kastas" } }, token);
   assertEquals(complete.rpc, "kain_slutfor");
   assertEquals(complete.params.p_result, null);
   assertEquals(complete.params.p_error, "sönder");
+  assertEquals(complete.params.p_fence, 7);
 
-  const release = rpcFor("release", { ...base, action: "release", job_id: jobb, reason: "omstart", backoff_seconds: 30 }, token);
+  const release = rpcFor("release", { ...base, action: "release", job_id: jobb, fence: 7, reason: "omstart", backoff_seconds: 30 }, token);
   assertEquals(release.rpc, "kain_frigor");
   assertEquals(release.params.p_backoff_seconds, 30);
 
-  const progress = rpcFor("progress", { ...base, action: "progress", job_id: jobb, data: { steg: 1 }, cost_sek: 0.2 }, token);
+  const progress = rpcFor("progress", { ...base, action: "progress", job_id: jobb, fence: 7, data: { steg: 1 }, cost_sek: 0.2 }, token);
   assertEquals(progress.rpc, "kain_framsteg");
   assertEquals(progress.params.p_cost_sek, 0.2);
 });

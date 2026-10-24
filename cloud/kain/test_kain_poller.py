@@ -40,6 +40,7 @@ def jobb(**over):
         "attempts": 1,
         "max_attempts": 3,
         "lease_until": "2030-01-01T00:00:00+00:00",
+        "fence": 1,
     }
     bas.update(over)
     return bas
@@ -101,7 +102,7 @@ class GatewayTest(unittest.TestCase):
             urlopen.return_value.__enter__ = lambda s: s
             urlopen.return_value.__exit__ = lambda *a: False
             urlopen.return_value.read.return_value = json.dumps(
-                {"contract_version": 1, "resultat": {"job": None}}).encode()
+                {"contract_version": 2, "resultat": {"job": None}}).encode()
             g.claim()
         request = urlopen.call_args.args[0]
         self.assertNotIn(RATT_TOKEN, request.full_url)
@@ -120,7 +121,7 @@ class GatewayTest(unittest.TestCase):
         fel = http_fel(409, {"fel": {"kod": "sparr", "meddelande": "leasen har gått ut"}})
         with mock.patch.object(gateway_modul.urllib.request, "urlopen", side_effect=fel):
             with self.assertRaises(GatewaySparr):
-                g.heartbeat(JOBB)
+                g.heartbeat(JOBB, 1)
 
     def test_500_blir_gateway_error_utan_inämdetaljer(self):
         g = gateway_stub()
@@ -148,6 +149,14 @@ class EnvelopeTest(unittest.TestCase):
         env, fel = validera(jobb(), *self.konfig())
         self.assertIsNone(fel)
         self.assertEqual(env.job_id, JOBB)
+
+    def test_fence_saknas_eller_ar_bool_nekas(self):
+        _, fel = validera(jobb(fence=None), *self.konfig())
+        self.assertIn("fence", fel)
+        _, fel = validera(jobb(fence=True), *self.konfig())
+        self.assertIn("fence", fel)
+        _, fel = validera(jobb(fence=0), *self.konfig())
+        self.assertIn("fence", fel)
 
     def test_scope_utanför_workspaces_nekas(self):
         _, fel = validera(jobb(workspace_id=WS_ANNAN), *self.konfig())
@@ -213,11 +222,12 @@ class PollerTest(unittest.TestCase):
     def test_aterstall_omstart_frigor_gamla_claims(self):
         config, spool = self.sattupp()
         poller = Poller(config)
-        (spool / f"claim-{JOBB}.json").write_text(json.dumps({"job_id": JOBB}))
+        (spool / f"claim-{JOBB}.json").write_text(json.dumps({"job_id": JOBB, "fence": 1}))
         with mock.patch.object(poller.gateway, "release") as release:
             poller.aterstall_omstart()
         release.assert_called_once()
-        self.assertIn("omstart", release.call_args.args[1])
+        self.assertEqual(release.call_args.args[1], 1)
+        self.assertIn("omstart", release.call_args.args[2])
         self.assertFalse((spool / f"claim-{JOBB}.json").exists())
 
     def test_dubbel_claim_kor_inte_runner(self):
@@ -238,7 +248,8 @@ class PollerTest(unittest.TestCase):
              mock.patch.object(poller_modul.subprocess, "Popen") as popen:
             poller.hantera_jobb(jobb(workspace_id=WS_ANNAN))
         complete.assert_called_once()
-        self.assertEqual(complete.call_args.args[1], "failed")
+        self.assertEqual(complete.call_args.args[1], 1)
+        self.assertEqual(complete.call_args.args[2], "failed")
         self.assertIn("envelope_invalid", complete.call_args.kwargs["fel"])
         popen.assert_not_called()
 
@@ -265,7 +276,7 @@ class PollerTest(unittest.TestCase):
             poller.hantera_jobb(jobb())
 
         self.assertGreaterEqual(heartbeat.call_count, 1)
-        heartbeat.assert_called_with(JOBB, poller_modul.LEASE_SECONDS)
+        heartbeat.assert_called_with(JOBB, 1, poller_modul.LEASE_SECONDS)
 
     def test_runner_lyckas_rapporterar_complete(self):
         config, spool = self.sattupp()
@@ -282,7 +293,7 @@ class PollerTest(unittest.TestCase):
              mock.patch.object(poller.gateway, "kor", return_value={}), \
              mock.patch.object(poller_modul.subprocess, "Popen", side_effect=fejk_runner):
             poller.hantera_jobb(jobb())
-        complete.assert_called_once_with(JOBB, "completed", resultat={"svar": "klart"},
+        complete.assert_called_once_with(JOBB, 1, "completed", resultat={"svar": "klart"},
                                          fel=None, tokens_in=10, tokens_out=20, cost_sek=0.5)
 
     def test_runner_med_secret_i_stderr_redigeras(self):
@@ -298,7 +309,7 @@ class PollerTest(unittest.TestCase):
              mock.patch.object(poller_modul.subprocess, "Popen", side_effect=fejk_runner):
             poller.hantera_jobb(jobb())
         release.assert_called_once()
-        self.assertNotIn("sk-kimi-HEMLIG12345", release.call_args.args[1])
+        self.assertNotIn("sk-kimi-HEMLIG12345", release.call_args.args[2])
         complete.assert_not_called()
 
     def test_lease_expiry_under_korning_frigors(self):

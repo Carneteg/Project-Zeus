@@ -1,4 +1,4 @@
-# Kains uppdragspoller (Project Zeus 149)
+# Kains uppdragspoller (Project Zeus 149–151)
 
 Pollern är Kains sida av `kain-gateway`. Den anropar bara utgående HTTPS
 mot Edge-funktionen; Kain exponeras aldrig publikt och behöver ingen
@@ -9,11 +9,14 @@ Supabase-nyckel — bara sin bearer-token.
 - Token finns bara i `~/.config/kain/kain.env` (chmod 600, utanför repot),
   aldrig i kod, logg eller URL. Frågesträng i gateway-URL nekas vid start.
 - Envelopen valideras fail-closed: kända fält, uuid-format, arbetsyta mot
-  `KAIN_WORKSPACES`, agentprofil mot `KAIN_AGENT_PROFILES`, payload ≤ 64 KiB.
+  `KAIN_WORKSPACES`, agentprofil mot `KAIN_AGENT_PROFILES`, payload ≤ 64 KiB och en
+  monoton `fence` från databasen.
   Allt annat permanent-failas (`envelope_invalid`) utan att något körs.
 - Uppdrag körs av en fast runner via `argv` (`shell=False` i koden — ingen
   shell exekveras någonsin, uppdragstext blir aldrig ett kommando).
 - Hemligheter i stderr/resultat redigeras innan de loggas eller skickas.
+- Varje skrivning efter claim skickar samma `fence`; en gammal writer nekas även
+  om nästa claim använder samma instansnamn.
 - Restart är säker: claims från en död process frigörs vid uppstart
   (state-filer i spool), utgången lease ger 409 och jobbet släpps tillbaka
   med backoff.
@@ -51,6 +54,6 @@ skriv `<envelope>.result.json` bredvid med `{"status": "completed"|"failed",
 python3 -m unittest cloud.kain.test_kain_poller -v
 ```
 
-26 tester utan nätverk: fel/rätt token, token i URL, fail-closed config,
+Tester utan nätverk: fel/rätt token, token i URL, fail-closed config,
 restart-återställning, dubbel claim, lease-expiry, scope/size i envelopen,
 secretredigering, och att ingen shell/service_role förekommer i källan.

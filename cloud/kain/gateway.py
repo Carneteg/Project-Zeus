@@ -19,7 +19,7 @@ from .redact import redact
 
 TOKEN_FORMAT_PREFIX = "zkain_"
 TOKEN_FORMAT_REST = "0123456789abcdef"
-CONTRACT_VERSION = 1
+CONTRACT_VERSION = 2
 TIMEOUT_S = 30
 
 
@@ -70,12 +70,18 @@ class Gateway:
         )
         try:
             with urllib.request.urlopen(request, timeout=TIMEOUT_S) as svar:
-                return json.loads(svar.read().decode("utf-8"))
+                parsed = json.loads(svar.read().decode("utf-8"))
+                if not isinstance(parsed, dict) or parsed.get("contract_version") != CONTRACT_VERSION:
+                    raise GatewayError("gateway-svaret har fel kontraktsversion")
+                if not isinstance(parsed.get("resultat"), dict):
+                    raise GatewayError("gateway-svaret saknar resultat")
+                return parsed
         except urllib.error.HTTPError as fel:
             meddelande = f"HTTP {fel.code}"
             try:
                 kropp_svar = json.loads(fel.read().decode("utf-8"))
-                meddelande = str(kropp_svar.get("fel", {}).get("meddelande", meddelande))
+                if isinstance(kropp_svar, dict) and kropp_svar.get("contract_version") == CONTRACT_VERSION:
+                    meddelande = str(kropp_svar.get("fel", {}).get("meddelande", meddelande))
             except (ValueError, UnicodeDecodeError):
                 pass
             meddelande = redact(meddelande)
@@ -97,17 +103,17 @@ class Gateway:
         svar = self._post({"action": "claim", "lease_seconds": lease_seconds})
         return (svar.get("resultat") or {}).get("job")
 
-    def heartbeat(self, job_id: str, lease_seconds: int = 300) -> dict[str, Any]:
-        return self._post({"action": "heartbeat", "job_id": job_id, "lease_seconds": lease_seconds}).get("resultat") or {}
+    def heartbeat(self, job_id: str, fence: int, lease_seconds: int = 300) -> dict[str, Any]:
+        return self._post({"action": "heartbeat", "job_id": job_id, "fence": fence, "lease_seconds": lease_seconds}).get("resultat") or {}
 
-    def kor(self, job_id: str) -> dict[str, Any]:
-        return self._post({"action": "run", "job_id": job_id}).get("resultat") or {}
+    def kor(self, job_id: str, fence: int) -> dict[str, Any]:
+        return self._post({"action": "run", "job_id": job_id, "fence": fence}).get("resultat") or {}
 
-    def complete(self, job_id: str, status: str, resultat: dict[str, Any] | None = None,
+    def complete(self, job_id: str, fence: int, status: str, resultat: dict[str, Any] | None = None,
                  fel: str | None = None, tokens_in: int = 0, tokens_out: int = 0,
                  cost_sek: float = 0.0) -> dict[str, Any]:
         kropp: dict[str, Any] = {
-            "action": "complete", "job_id": job_id, "status": status,
+            "action": "complete", "job_id": job_id, "fence": fence, "status": status,
             "tokens_in": tokens_in, "tokens_out": tokens_out, "cost_sek": cost_sek,
         }
         if status == "completed":
@@ -116,14 +122,14 @@ class Gateway:
             kropp["error"] = (fel or "okänt fel")[:2000]
         return self._post(kropp).get("resultat") or {}
 
-    def release(self, job_id: str, anledning: str, backoff_seconds: int = 120) -> dict[str, Any]:
+    def release(self, job_id: str, fence: int, anledning: str, backoff_seconds: int = 120) -> dict[str, Any]:
         return self._post({
-            "action": "release", "job_id": job_id,
+            "action": "release", "job_id": job_id, "fence": fence,
             "reason": anledning[:500], "backoff_seconds": backoff_seconds,
         }).get("resultat") or {}
 
-    def progress(self, job_id: str, data: dict[str, Any], cost_sek: float | None = None) -> dict[str, Any]:
-        kropp: dict[str, Any] = {"action": "progress", "job_id": job_id, "data": data}
+    def progress(self, job_id: str, fence: int, data: dict[str, Any], cost_sek: float | None = None) -> dict[str, Any]:
+        kropp: dict[str, Any] = {"action": "progress", "job_id": job_id, "fence": fence, "data": data}
         if cost_sek is not None:
             kropp["cost_sek"] = cost_sek
         return self._post(kropp).get("resultat") or {}
