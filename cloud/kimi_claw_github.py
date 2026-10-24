@@ -217,7 +217,16 @@ def _read_files(*, token: str, pr_number: int, changed_files: int,
             if not isinstance(item, Mapping):
                 _fail("GitHub file metadata rejected")
             filename = item.get("filename")
-            if type(filename) is not str or not filename:
+            # The pilot creates one new result artifact. Accepting modified or
+            # renamed would widen that contract, while removed proves the path
+            # is absent from head. previous_filename is therefore ambiguous
+            # even if a malformed response claims status=added.
+            if (
+                type(filename) is not str
+                or not filename
+                or item.get("status") != "added"
+                or "previous_filename" in item
+            ):
                 _fail("GitHub file metadata rejected")
             if filename in paths:
                 _fail("GitHub file metadata rejected")
