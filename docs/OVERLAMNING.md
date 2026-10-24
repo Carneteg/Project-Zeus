@@ -1233,3 +1233,8 @@ Granska att `152_board_trigger_acl_parity.sql` är idempotent, endast återstäl
 ### 2026-10-24 — Till granskare: kontrollera 153 mot 146:s avsikt
 
 Granska på exakt PR-head att migration 153 endast revokerar direkt `EXECUTE` från `enforce_budget_caps`, inklusive `service_role`, och därmed återställer 146:s dokumenterade trigger-only-kontrakt efter 152. Kontrollera att ordningen 146 → 152 → 153 finns i STATUS, att testet skulle falla om 152 eller 153 saknas och att övriga fyra Board OS-triggerfunktioner behåller verifierad produktions-ACL. Ingen historisk migration eller funktionskropp får ändras. Grenbevis: `bipawwnimikrmvkgcyhm` körde 152 → 153 och gav fyra `service_role=true`, budgettrigger `service_role=false`, alla fem `anon/authenticated=false` samt noll riktade advisorfynd; grenen raderades. Basen saknade 143, så använd #199:s separata gröna 146 → 152-prov för lärandesjälvtestet.
+
+
+### 2026-10-24 — Driftkvitto 146, 152 och 153
+
+Produktionsprojekt `zxxxmxrhvhxpvgqebqhb` har nu migrationskedjan 146 → 152 → 153 från `main@25f68493ac1b0eb6f1bd40488f2a5f2fe454bf5c`. Efterkontroll: lärandesjälvtest 10/10, 0 NULL i `agent_tasks.kostnadsvag`, endast en giltig Anthropic-route för research, korrekt trigger-ACL och inga riktade Security Advisor-fynd. STATUS-PR:n flyttar 146/152/153 till `i_drift`. Nästa granskare ska kontrollera att endast driftstatus och dokumentationsbevis ändras. Full `zeus_driftstatus()` återstår via autentiserad ägarsession eftersom den korrekt nekar den generiska SQL-sessionen.
