@@ -405,3 +405,8 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 - GitHub-nycklar får inte markeras fungerande bara för att de är sparade. Kontrollera dem serverbundet med läsande `GET /user`, fast GitHub API-version och token endast i Authorization; exponera aldrig token eller providersvar. (2026-10-23)
 
 - 2026-10-23, Codex: En Supabase-koppling ska verifiera en personlig åtkomsttoken mot Management API, inte en publik projekt- eller service_role-nyckel. Använd endast läsande `GET /v1/projects`, skicka token bara i Authorization och spara aldrig projektsvaret.
+
+
+### 2026-10-24 — Codex: utvecklingsdashboard i varje projekt
+
+Varje aktiv projektflik får en egen läsande utvecklingsdashboard med Byggt, Pågår, Nästa och Blockerat. Poster isoleras strikt via `board_project_id`; ansvarig, kostnad, tid och befintligt bevis visas med samma regler som Zeus övergripande utvecklingsvy. Inga SQL-, workflow-, secret-, budget-, mandat- eller driftändringar. Verifieringskälla före merge: fokuserat klientprov, genereringskontroll, full exakt-head CI och oberoende UI-review. Faktisk leverantörskostnad: 0 kr.
