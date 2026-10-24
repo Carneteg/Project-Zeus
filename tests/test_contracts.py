@@ -809,7 +809,9 @@ class Rattigheter(unittest.TestCase):
     def test_board_trigger_acl_parity_migration_closes_fresh_branch_defaults(self):
         """152 måste stänga de ACL:er som en ny Supabase-gren gav funktionerna."""
         names = {
+            "enforce_active_project_cap",
             "enforce_board_dispatch_cap",
+            "enforce_budget_caps",
             "enforce_request_answer",
             "sync_project_phase",
         }
