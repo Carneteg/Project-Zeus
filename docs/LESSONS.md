@@ -410,3 +410,5 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 
 - 2026-10-23, Codex builder: Värdnamnslikhet är inte DNS-pinning. Lös tokenbärande webhookmål en gång med en ändlig timeout, neka hela A/AAAA-mängden om något svar inte är global unicast, anslut direkt till exakt godkänd numerisk IP och verifiera TLS-certifikat/SNI mot värdnamnet. Använd inte miljöproxy och tillåt inget andra namnuppslag.
 
+- 2026-10-24, Codex builder: Validera budgetvärden som exakta, finita och icke-booleska tal före varje transport. `NaN`, `Infinity` och `bool` kan annars passera enkla jämförelser eller serialiseras till icke-standard-JSON. En lokal pilotgräns på 500 kr ersätter aldrig kontrollplanets atomiska globala reservation; använd även `allow_nan=False` som försvar på djupet.
+
