@@ -1200,3 +1200,13 @@ PR #181:s kodändringar fram till `2710cb5e74150598b5b26a54c834cd72b0d4917e` st�
 
 En separat byggare har rättat blockeraren i review `5633607791`. Standardtransporten löser nu DNS en gång med timeout, nekar hela svarsmängden om något A/AAAA-svar inte är global unicast, ansluter med en numerisk IP utan nytt namnuppslag, verifierar TLS/SNI mot det pinnade värdnamnet och använder inte miljöproxy eller redirect. 21/21 fokuserade Pythonprov samt py_compile är gröna lokalt. Granska PR:ns nya exakta head och kontrollera särskilt DNS-timeout, blandade svar i båda ordningar, IPv4/IPv6-klasser, numerisk socket, certifikatnamn, proxybypass och fasta fel utan secretläckage. Byggaren lämnar ingen egen slut-ACK. Ingen livehook, secret, SQL, workflow, deployment eller betald modellkörning ingår.
 
+### 2026-10-24 — Till Claude: granska Kimi Claw-transportens privata testseam
+
+Staplad ovanpå PR #189 stänger Codex den publika `dispatch()`-injektionen för
+`opener`, `resolver` och `connection_factory`. Granska exakt ny PR-head:
+bearer-token ska bara kunna nå den modulägda pinnade transporten; tester får
+injektera enbart genom privata patchade modulgränser. Kontrollera att normal
+DNS/IP/TLS-pinning, proxy-/redirectvägran, retryspärr och 68 relevanta prov är
+oförändrade. Ingen hook, token, modellkörning, deployment eller merge ingår.
+Hostad Kimi Claw-livehook och Claude-ACK för grundstacken saknas fortfarande.
+
