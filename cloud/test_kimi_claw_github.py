@@ -112,7 +112,7 @@ class Factory:
 
 def factory_for(metadata=None, files=None, second=None):
     metadata = pr_data() if metadata is None else metadata
-    files = [{"filename": ALLOWED[0]}] if files is None else files
+    files = [{"filename": ALLOWED[0], "status": "added"}] if files is None else files
     second = copy.deepcopy(metadata) if second is None else second
     return Factory([Response(metadata), Response(files), Response(second)])
 
@@ -212,12 +212,14 @@ class KimiClawGitHubTests(unittest.TestCase):
 
     def test_exact_paths_no_duplicates_or_extra_files(self):
         cases = (
-            ([{"filename": "README.md"}], task()),
-            ([{"filename": ALLOWED[0]}, {"filename": "README.md"}],
+            ([{"filename": "README.md", "status": "added"}], task()),
+            ([{"filename": ALLOWED[0], "status": "added"},
+              {"filename": "README.md", "status": "added"}],
              task(allowed_paths=(ALLOWED[0], "other.md"))),
-            ([{"filename": ALLOWED[0]}, {"filename": ALLOWED[0]}],
+            ([{"filename": ALLOWED[0], "status": "added"},
+              {"filename": ALLOWED[0], "status": "added"}],
              task(allowed_paths=(ALLOWED[0], "other.md"))),
-            ([{"filename": 7}], task()),
+            ([{"filename": 7, "status": "added"}], task()),
             ([{}], task()),
         )
         for files, value in cases:
@@ -226,11 +228,38 @@ class KimiClawGitHubTests(unittest.TestCase):
                     github.KimiClawGitHubError):
                 self.fetch(value=value, factory=factory_for(metadata=metadata, files=files))
 
+    def test_only_unambiguous_added_files_can_materialize(self):
+        rejected = (
+            {"filename": ALLOWED[0]},
+            {"filename": ALLOWED[0], "status": None},
+            {"filename": ALLOWED[0], "status": 7},
+            {"filename": ALLOWED[0], "status": "removed"},
+            {"filename": ALLOWED[0], "status": "modified"},
+            {"filename": ALLOWED[0], "status": "renamed",
+             "previous_filename": "docs/cloud/old.md"},
+            {"filename": ALLOWED[0], "status": "copied"},
+            {"filename": ALLOWED[0], "status": "added",
+             "previous_filename": "docs/cloud/old.md"},
+        )
+        for item in rejected:
+            factory = factory_for(files=[item])
+            with self.subTest(item=item), mock.patch.object(
+                    github, "_CONNECTION_FACTORY", factory), mock.patch.object(
+                    pilot, "dispatch",
+                    side_effect=AssertionError("dispatch called")) as dispatch, \
+                    self.assertRaisesRegex(
+                        github.KimiClawGitHubError, "file metadata rejected"):
+                github.reconcile_restart_from_github(
+                    task(), attempt_ordinal=2, pr_number=PR_NUMBER,
+                    expected_head_sha=HEAD, token=TOKEN,
+                )
+            dispatch.assert_not_called()
+
     def test_bounded_two_page_pagination(self):
         paths = tuple(f"docs/cloud/result-{index:03d}.md" for index in range(101))
         metadata = pr_data(changed_files=101)
-        first = [{"filename": path} for path in paths[:100]]
-        second_files = [{"filename": paths[100]}]
+        first = [{"filename": path, "status": "added"} for path in paths[:100]]
+        second_files = [{"filename": paths[100], "status": "added"}]
         factory = Factory([
             Response(metadata), Response(first), Response(second_files),
             Response(copy.deepcopy(metadata)),
@@ -247,7 +276,8 @@ class KimiClawGitHubTests(unittest.TestCase):
             self.fetch(
                 value=task(allowed_paths=(ALLOWED[0], "README.md")),
                 factory=Factory([
-                    Response(metadata), Response([{"filename": ALLOWED[0]}]),
+                    Response(metadata),
+                    Response([{"filename": ALLOWED[0], "status": "added"}]),
                 ]),
             )
 
