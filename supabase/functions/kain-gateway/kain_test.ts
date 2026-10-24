@@ -31,7 +31,7 @@ Deno.test("valideringen håller med kontraktet om alla anropsexempel", async () 
 Deno.test("okända nycklar, fel version och fel format nekas", () => {
   const ok = { contract_version: 2, instance: "kain-prod-1", action: "claim" };
   assert(validateRequest({ ...ok, hemlighet: "x" }).some((e) => e.includes("okänd nyckel")));
-  assert(validateRequest({ ...ok, contract_version: 2 }).includes("contract_version måste vara 1"));
+  assert(validateRequest({ ...ok, contract_version: 1 }).includes("contract_version måste vara 2"));
   assert(validateRequest({ ...ok, instance: "instans med mellanslag" }).includes("instance saknas eller har fel format"));
   assert(validateRequest({ ...ok, job_id: "inte-ett-uuid", fence: 1, action: "heartbeat" }).some((e) => e.includes("job_id")));
   assert(validateRequest({ ...ok, job_id: "3f6f8b9a-2c1d-4e5f-8a9b-0c1d2e3f4a5b", action: "heartbeat" }).some((e) => e.includes("fence")));
