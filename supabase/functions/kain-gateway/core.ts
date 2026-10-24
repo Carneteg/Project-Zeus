@@ -10,7 +10,7 @@
 //   * databasfel som inte börjar med 'kain_spärr:' blir generiska
 //     ('internt_fel') så inget internt läcker
 
-export const CONTRACT_VERSION = 1;
+export const CONTRACT_VERSION = 2;
 
 export const GRANSER = {
   payload_bytes: 65536,
@@ -30,6 +30,7 @@ export interface KainRequest {
   instance: string;
   action: Action;
   job_id?: string;
+  fence?: number;
   lease_seconds?: number;
   status?: "completed" | "failed";
   result?: unknown;
@@ -45,6 +46,30 @@ export interface KainRequest {
 export interface KainFel {
   kod: "ogiltigt_anrop" | "obehorig" | "sparr" | "for_stort" | "internt_fel";
   meddelande: string;
+}
+
+// Databasens kain_uppdrag-rad innehåller även interna driftfält. De får aldrig
+// lämna gatewayns claim-gräns: pollerns envelope är ett separat, explicit
+// kontrakt och nekar med rätta alla okända fält.
+export const CLAIM_JOB_FIELDS = [
+  "id", "workspace_id", "agent_profile", "payload", "status", "attempts",
+  "max_attempts", "lease_until", "priority", "run_after", "fence",
+] as const;
+
+export function projekteraClaimJobb(resultat: unknown): Record<string, unknown> | null {
+  if (!Array.isArray(resultat)) throw new Error("claim-svar har fel format");
+  if (resultat.length === 0) return null;
+  if (resultat.length !== 1) throw new Error("claim-svar innehåller flera rader");
+  const rad = resultat[0];
+  if (typeof rad !== "object" || rad === null || Array.isArray(rad)) {
+    throw new Error("claim-raden har fel format");
+  }
+  const kalla = rad as Record<string, unknown>;
+  const jobb: Record<string, unknown> = {};
+  for (const falt of CLAIM_JOB_FIELDS) {
+    if (Object.hasOwn(kalla, falt)) jobb[falt] = kalla[falt];
+  }
+  return jobb;
 }
 
 export const json = (status: number, body: unknown): Response =>
@@ -69,13 +94,13 @@ export function validateRequest(body: unknown): string[] {
   }
   const b = body as Record<string, unknown>;
   const tillatna = new Set([
-    "contract_version", "instance", "action", "job_id", "lease_seconds", "status",
+    "contract_version", "instance", "action", "job_id", "fence", "lease_seconds", "status",
     "result", "error", "data", "tokens_in", "tokens_out", "cost_sek", "reason", "backoff_seconds",
   ]);
   for (const nyckel of Object.keys(b)) {
     if (!tillatna.has(nyckel)) fel.push(`okänd nyckel: ${nyckel}`);
   }
-  if (b.contract_version !== CONTRACT_VERSION) fel.push("contract_version måste vara 1");
+  if (b.contract_version !== CONTRACT_VERSION) fel.push("contract_version måste vara 2");
   if (typeof b.instance !== "string" || !INSTANCE_FORMAT.test(b.instance)) fel.push("instance saknas eller har fel format");
   if (typeof b.action !== "string" || !ACTIONS.includes(b.action as Action)) {
     fel.push("okänd action");
@@ -89,6 +114,11 @@ export function validateRequest(body: unknown): string[] {
     fel.push("job_id har fel format");
   }
   const heltal = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
+  if (b.fence !== undefined && (
+    !heltal(b.fence) || b.fence < 1 || b.fence > Number.MAX_SAFE_INTEGER
+  )) {
+    fel.push("fence måste vara ett säkert heltal >= 1");
+  }
   const leaseLag = GRANSER.lease_sekunder[0];
   const leaseHog = GRANSER.lease_sekunder[1];
   if (b.lease_seconds !== undefined && (!heltal(b.lease_seconds) || b.lease_seconds < leaseLag || b.lease_seconds > leaseHog)) {
@@ -116,6 +146,7 @@ export function validateRequest(body: unknown): string[] {
   if (b.data !== undefined && byteStorlek(b.data) > GRANSER.data_bytes) fel.push("data överstiger 16 KiB");
 
   behover("job_id", action !== "claim");
+  behover("fence", action !== "claim");
   behover("status", action === "complete");
   return fel;
 }
@@ -195,7 +226,7 @@ export function oversattFel(err: unknown): KainFel {
 
 // Bygger RPC-anropets parametrar per action. Bara tillåtna fält följer med.
 export function rpcFor(action: Action, body: KainRequest, tokenId: string): { rpc: string; params: Record<string, unknown> } {
-  const params: Record<string, unknown> = { p_token: tokenId, p_instance: body.instance };
+  const params: Record<string, unknown> = { p_token: tokenId, p_instance: body.instance, p_fence: body.fence };
   switch (action) {
     case "claim":
       return { rpc: "kain_claim", params: { p_token: tokenId, p_instance: body.instance, p_lease_seconds: body.lease_seconds ?? 300 } };
