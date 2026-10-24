@@ -803,7 +803,7 @@ class Rattigheter(unittest.TestCase):
             self.assertEqual(open_, [], f"{label}: SECURITY DEFINER-funktion öppen för PUBLIC")
 
     def test_board_trigger_acl_migrations_close_fresh_branch_defaults(self):
-        """152 stänger browserroller; 153 bevarar 146:s striktare budget-ACL."""
+        """152 stänger/grantar explicit; 153 bevarar 146:s striktare budget-ACL."""
         names = {
             "enforce_active_project_cap",
             "enforce_board_dispatch_cap",
@@ -814,11 +814,20 @@ class Rattigheter(unittest.TestCase):
         default_roles = self.BROWSER | {"service_role"}
         acl = {name: set(default_roles) for name in names}
         info = {name: {"definer": True, "vault": False} for name in names}
-        self._apply(self.files["152"], acl, info)
-        self._apply(self.files["153"], acl, info)
 
+        self._apply(self.files["152"], acl, info)
         for name in names:
-            self.assertEqual(acl[name] & self.BROWSER, set(), name)
+            self.assertEqual(acl[name] & self.BROWSER, set(), f"152 revoke: {name}")
+            self.assertIn("service_role", acl[name], f"152 grant: {name}")
+
+        # Bevisa att 152 innehåller explicita grants, inte bara råkar bevara
+        # Supabase-grenens service_role-standard.
+        no_service_default = {name: set() for name in names}
+        self._apply(self.files["152"], no_service_default, info)
+        for name in names:
+            self.assertIn("service_role", no_service_default[name], f"152 explicit grant: {name}")
+
+        self._apply(self.files["153"], acl, info)
         self.assertNotIn("service_role", acl["enforce_budget_caps"])
         for name in names - {"enforce_budget_caps"}:
             self.assertIn("service_role", acl[name], name)
