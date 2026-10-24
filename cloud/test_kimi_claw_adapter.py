@@ -316,6 +316,55 @@ class KimiClawAdapterTests(unittest.TestCase):
         with self.assertRaises(k.KimiClawPilotError):
             self.dispatch(task=task(budget_sek=-1))
 
+    def test_nonfinite_boolean_and_excessive_budgets_fail_before_transport(self):
+        invalid = (
+            float("nan"), float("inf"), float("-inf"),
+            True, False, k.MAX_PILOT_BUDGET_SEK + 0.0001,
+        )
+        for budget in invalid:
+            opener = mock.Mock()
+            resolver = mock.Mock()
+            connection = mock.Mock()
+            with self.subTest(budget=budget), self.assertRaises(k.KimiClawPilotError):
+                k.dispatch(
+                    task(budget_sek=budget),
+                    hook_url=URL,
+                    pinned_hostname=HOST,
+                    hook_token=TOKEN,
+                    idempotency_key="zeus-task-123-attempt-1",
+                    opener=opener,
+                    resolver=resolver,
+                    connection_factory=connection,
+                )
+            opener.assert_not_called()
+            resolver.assert_not_called()
+            connection.assert_not_called()
+
+    def test_zero_and_pilot_budget_limit_are_accepted(self):
+        for budget in (0, 0.0, k.MAX_PILOT_BUDGET_SEK,
+                       float(k.MAX_PILOT_BUDGET_SEK)):
+            with self.subTest(budget=budget):
+                self.assertEqual(
+                    self.dispatch(task=task(budget_sek=budget)).completion_status,
+                    "ok",
+                )
+
+    def test_json_nonfinite_defense_has_fixed_error_before_transport(self):
+        opener = mock.Mock()
+        unsafe = task(goal="do-not-reflect-this", budget_sek=float("nan"))
+        with mock.patch.object(k.PilotTask, "validate", return_value=None), \
+                self.assertRaisesRegex(k.KimiClawPilotError, "invalid task payload") as caught:
+            k.dispatch(
+                unsafe,
+                hook_url=URL,
+                pinned_hostname=HOST,
+                hook_token=TOKEN,
+                idempotency_key="zeus-task-123-attempt-1",
+                opener=opener,
+            )
+        opener.assert_not_called()
+        self.assertNotIn("do-not-reflect-this", str(caught.exception))
+
     def test_http_errors_are_redacted(self):
         def denied(*_a, **_k):
             raise urllib.error.HTTPError(URL, 401, TOKEN, {}, io.BytesIO(TOKEN.encode()))
