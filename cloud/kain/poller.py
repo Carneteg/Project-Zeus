@@ -236,10 +236,7 @@ class Poller:
             return
         state_fil = self._skriv_state(envelope)
         try:
-            try:
-                self.gateway.kor(envelope.job_id, envelope.fence)
-            except GatewaySparr as fel:
-                LOG.warning("kunde inte sätta running: %s", redact(str(fel)))
+            self.gateway.kor(envelope.job_id, envelope.fence)
             resultat = self._kör_runner(envelope, state_fil)
             resultat = self._validera_resultat(resultat)
             self.gateway.complete(
@@ -253,6 +250,9 @@ class Poller:
                 cost_sek=resultat.get("cost_sek", 0.0),
             )
             LOG.info("jobb %s %s", envelope.job_id, resultat["status"])
+        except GatewayObehorig as fel:
+            LOG.error("token nekas under uppdrag: %s. Avbryter.", redact(str(fel)))
+            raise SystemExit(3) from None
         except GatewaySparr as fel:
             # T.ex. utgången lease: släpp tillbaka med backoff, någon annan tar det.
             LOG.warning("spärr under körning, frigör: %s", redact(str(fel)))
