@@ -1223,3 +1223,8 @@ Zeus utvecklingsvy hålls separat från affärsprojekten. Projekten använder en
 ### 2026-10-24 — Till granskare: kontrollera projektväljaren med alla statusar
 
 Codex rättar produktionsfyndet att stoppade projekt försvann ur den kompakta väljaren. Granska att endast visningen ändras: samtliga projekt förblir läsbara, status visas som Aktivt/Pausat/Stoppat, aktiva sorteras först, valt projekt isoleras fortsatt via samma projektroute och `board_project_id`, och ingen återstart eller skrivning sker. Kräv genererad enkelfil, Node-/Chromium-regression och full exakt-head CI före merge.
+
+
+### 2026-10-24 — Till granskare: migration 152 på exakt PR-head
+
+Granska att `152_board_trigger_acl_parity.sql` är idempotent, endast återställer den verifierade produktions-ACL:n för fem Board OS-triggerfunktioner och inte ändrar funktionskroppar eller data. Kontrollera särskilt `anon/authenticated=false`, `service_role=true`, att migrationens egen spärr misslyckas stängt och att kontraktstestet modellerar färska Supabase-standardrättigheter. Isolerat grenprov körde 146 följt av 152: `zeus_selftest_larande_kontroll()` 10/10 och inga riktade Security Advisor-fynd. Ingen produktionskörning ingår; den destruktiva sekvensen kräver separat exakt SQL-godkännande efter grön CI och review.

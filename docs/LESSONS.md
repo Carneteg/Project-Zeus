@@ -419,3 +419,8 @@ Zeus utvecklingsvy hålls separat från affärsprojekten. Projekten använder en
 ### 2026-10-24 — Projektstatus får inte göra projekt osynliga
 
 En kompakt projektväljare ska hålla alla registrerade projekt läsbara även när de är pausade eller stoppade. Status styr handlingar och märkning, inte om ägaren kan öppna dashboarden. Sortera aktiva först, statusmärk varje alternativ och prova stoppat projekt i både Node- och Chromium-regression; återstarta eller ändra aldrig projektdata för att göra ett läsprov möjligt.
+
+
+### 2026-10-24 — Supabase-grenar måste provas mot explicit ACL-paritet
+
+En ny Supabase-gren kan återspela en äldre migrationshistorik där driftens senare eller manuellt återställda funktions-ACL saknas. Grön produktion är därför inte bevis för en säker färsk installation. Kör Security Advisor på den rena grenen, jämför känsliga `SECURITY DEFINER`-funktioners `proacl` mot drift och lägg rättningen i en ny idempotent migration. Prova sedan den blockerade migrationen följd av ACL-migrationen i filordning; kontrollera både självtest och att `anon`/`authenticated` saknar `EXECUTE`.

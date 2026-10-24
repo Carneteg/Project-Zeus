@@ -414,3 +414,8 @@ Zeus utvecklingsvy hålls separat från affärsprojekten. Projekten använder en
 ### 2026-10-24 — Codex: stoppade projekt tillbaka i projektväljaren
 
 Produktionsslutprovet av `2026-10-24-projektutveckling-2` visade två stoppade projekt men väljaren sade “Inga aktiva projekt”. Rättningen utgår från `main@f452b28542f309c81fd1496cb83e9e4d43d1b764`: en enda väljare visar nu aktiva, pausade och stoppade projekt med status, aktiva först. Inga projekt återstartas och ingen databas, budget, secret eller integration ändras. Regressioner kräver att ett stoppat projekt är navigerbart; faktisk leverantörskostnad 0 kr. Nästa: exakt-head CI, separat review, merge och autentiserat produktionsprov.
+
+
+### 2026-10-24 — Codex: migration 152 återställer Board OS ACL-paritet
+
+Gren `codex/acl-parity-20261024` lägger en separat idempotent migration efter 146; ingen historisk migration ändras. På isolerad Supabase-gren `dvipzzrgbbympoalkxau` gav baslinjen fyra externa Security Advisor-varningar för triggerfunktioner. Ordningen 146 → 152 gav 10/10 gröna lärandesjälvtest, exakt produktions-ACL på fem Board OS-funktioner, `anon=false`, `authenticated=false`, `service_role=true` och noll riktade advisorfynd. Testgrenen raderades direkt. Ingen produktions-SQL, secret eller modellkörning. Direkt leverantörskostnad rapporterades inte av verktyget; ingen betalningsbekräftelse krävdes. Nästa: full exakt-head CI och oberoende review; därefter separat explicit godkännande av den destruktiva produktionssekvensen 146 → 152.
