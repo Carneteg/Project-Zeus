@@ -530,7 +530,7 @@ grant execute on function kain_framsteg(uuid, uuid, text, jsonb, numeric) to ser
 
 -- ------------------------------------------- kostnads- och lägesvy
 
-create or replace view kain_lage as
+create or replace view kain_lage with (security_invoker = true) as
 select w.slug as workspace,
        u.status,
        count(*) as antal,
@@ -541,7 +541,10 @@ select w.slug as workspace,
  group by w.slug, u.status;
 
 comment on view kain_lage is
-  'Kains lägesvy per arbetsyta och status; kostnads- och tokenspårning.';
+  'Kains lägesvy per arbetsyta och status; kostnads- och tokenspårning. SECURITY INVOKER följer anroparens RLS.';
+
+revoke all on table kain_lage from public, anon;
+grant select on table kain_lage to authenticated;
 
 -- ------------------------------------------------------------- självtest
 -- Kör: select * from zeus_selftest_kain_gateway();  Varje fall rullas
@@ -881,6 +884,14 @@ begin
       if has_table_privilege('anon', 'kain_uppdrag', 'SELECT') then
         v_msg := 'anon kan läsa uppdragskön';
       end if;
+    end if;
+    if v_msg is null and not exists (
+      select 1
+        from pg_class c
+       where c.oid = 'kain_lage'::regclass
+         and 'security_invoker=true' = any(coalesce(c.reloptions, array[]::text[]))
+    ) then
+      v_msg := 'kain_lage saknar security_invoker=true';
     end if;
     raise exception 'zeus_selftest_rollback';
   exception when others then
