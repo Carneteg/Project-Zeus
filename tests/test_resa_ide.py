@@ -846,6 +846,7 @@ class ResaIdeFranFil(unittest.TestCase):
         p.click("#projektFlikar .pj-projektval > summary")
         p.click(f"#projektFlikar .pj-projektval a[href='#projekt/{nyheter}']")
         p.wait_for_function(f"location.hash === '#projekt/{nyheter}'")
+        p.wait_for_selector("#projektFlikar .pj-projektval > summary:has-text('Lokala AI-nyhetspoddar')", timeout=15000)
         self.assertIn("Lokala AI-nyhetspoddar", p.inner_text("#projektFlikar .pj-projektval > summary"))
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
