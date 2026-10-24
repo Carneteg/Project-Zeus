@@ -802,8 +802,8 @@ class Rattigheter(unittest.TestCase):
             open_ = sorted(n for n, meta in info.items() if meta["definer"] and "public" in acl[n])
             self.assertEqual(open_, [], f"{label}: SECURITY DEFINER-funktion öppen för PUBLIC")
 
-    def test_board_trigger_acl_parity_migration_closes_fresh_branch_defaults(self):
-        """152 måste stänga de ACL:er som en ny Supabase-gren gav funktionerna."""
+    def test_board_trigger_acl_migrations_close_fresh_branch_defaults(self):
+        """152 stänger browserroller; 153 bevarar 146:s striktare budget-ACL."""
         names = {
             "enforce_active_project_cap",
             "enforce_board_dispatch_cap",
@@ -815,9 +815,12 @@ class Rattigheter(unittest.TestCase):
         acl = {name: set(default_roles) for name in names}
         info = {name: {"definer": True, "vault": False} for name in names}
         self._apply(self.files["152"], acl, info)
+        self._apply(self.files["153"], acl, info)
 
         for name in names:
             self.assertEqual(acl[name] & self.BROWSER, set(), name)
+        self.assertNotIn("service_role", acl["enforce_budget_caps"])
+        for name in names - {"enforce_budget_caps"}:
             self.assertIn("service_role", acl[name], name)
 
 
