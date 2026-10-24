@@ -14,6 +14,7 @@ class KainBudgetContract(unittest.TestCase):
         self.assertIn("'direkt'", SQL)
         self.assertIn("zeus_uppdrag_reservation_claim", SQL)
         self.assertIn("status = 'reserverad'", SQL)
+        self.assertIn("zeus.kain_fn", SQL)
 
     def test_claim_is_fail_closed_without_bound_reservation(self):
         claim = SQL.split("create or replace function kain_claim", 1)[1].split(
@@ -29,6 +30,12 @@ class KainBudgetContract(unittest.TestCase):
         )[0]
         self.assertIn("budgetreservation krävs", legacy)
         self.assertNotIn("insert into kain_uppdrag", legacy)
+
+    def test_possible_provider_effect_never_fabricates_zero_cost(self):
+        self.assertIn("running-stop frisläppte en okänd kostnad", SQL)
+        self.assertIn("max_attempts frisläppte en okänd kostnad", SQL)
+        self.assertIn("cost_sek=null", SQL)
+        self.assertIn("status='okand_kostnad'", SQL)
 
     def test_service_functions_are_not_public(self):
         for signature in (
