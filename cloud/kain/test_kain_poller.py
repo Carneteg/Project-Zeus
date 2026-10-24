@@ -234,6 +234,11 @@ class PollerTest(unittest.TestCase):
         values = dict(line.split("=", 1) for line in unit.splitlines() if "=" in line and not line.startswith("#"))
         self.assertEqual(values["Restart"], "on-failure")
         self.assertEqual(set(values["RestartPreventExitStatus"].split()), {"2", "3"})
+        self.assertEqual(values["ProtectHome"], "read-only")
+        writable = set(values["ReadWritePaths"].split())
+        self.assertIn("%h/.openclaw/agents/kain-main", writable)
+        self.assertNotIn("%h", writable)
+        self.assertNotIn("/root", writable)
 
     def test_installation_startar_inte_och_bevarar_env(self):
         with tempfile.TemporaryDirectory() as tmp:
