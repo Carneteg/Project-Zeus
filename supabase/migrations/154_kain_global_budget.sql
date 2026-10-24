@@ -633,7 +633,7 @@ begin
     end if;
     if v_msg is null then
       begin
-        perform kain_slutfor(v_token_1, v_job, 'kain-a', v_gammal_fence, 'completed', '{}'::jsonb, 0.01);
+        perform kain_slutfor(v_token_1, v_job, 'kain-a', v_gammal_fence, 'completed', '{}'::jsonb);
         v_msg := 'föråldrad fence accepterades efter återtag med samma instans';
       exception when others then
         if sqlerrm not like 'kain_spärr: föråldrad fencing-token%' then v_msg := 'fel fence-spärr: ' || sqlerrm; end if;
@@ -850,7 +850,7 @@ begin
     select * into v_rad from kain_claim(v_token_1, 'kain-a', 300);
     perform kain_heartbeat(v_token_1, v_job, 'kain-a', v_rad.fence, 300);
     perform kain_framsteg(v_token_1, v_job, 'kain-a', v_rad.fence, '{}'::jsonb, 0);
-    v_ret := kain_slutfor(v_token_1, v_job, 'kain-a', v_rad.fence, 'completed', '{}'::jsonb, 0.01);
+    v_ret := kain_slutfor(v_token_1, v_job, 'kain-a', v_rad.fence, 'completed', '{}'::jsonb);
     if (select count(*) from agent_tasks) <> v_tasks_fore + 1 then
       v_msg := 'Kain-flödet skapade inte exakt ett budgetbundet dashboarduppdrag';
     end if;
