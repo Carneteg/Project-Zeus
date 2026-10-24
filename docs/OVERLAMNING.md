@@ -1213,3 +1213,14 @@ provisionering kräver ägarbeslut enligt `docs/cloud/KAIN-GATEWAY.md`.
 ### 2026-10-24 — Codex: Kimi-modell-API via befintlig Växel
 
 Gren `codex/kimi-model-vaxel-20261024` utgår från `main@6a015c4cef9389f1e2ad6140d42ed3be54f05d1f`. Moonshot aktiveras som implementerad OpenAI-kompatibel provider i `vaxel`; endpointen är fast pinnad till `https://api.moonshot.ai/v1/chat/completions` och ignorerar försök att styra om nyckeln via inställning. Kontraktsflaggan och Deno-regressioner uppdateras. Ingen SQL, secretläsning, deployment, budgetändring eller betalt anrop ingår. Faktisk leverantörskostnad: 0 kr. Nästa: full exakt-head CI, oberoende säkerhetsreview, merge, deploy från main och därefter ett litet budgetreserverat liveprov med icke-känsligt innehåll.
+
+
+### 2026-10-24 — Codex: Kain runner stoppgrindar
+
+Bas main `c4d7d488218b4e4b2700f93ca90cd6cdae5bfc21`; gren `codex/kain-fail-closed-runner-20261024`. Codex ensam skrivare i cloud/kain/poller.py, test_kain_poller.py, install.sh, kain-poller.service och README.md. Nekad running stoppar före processstart; authfel avslutar med 3; systemd stoppar permanent vid 2/3; install.sh installerar enbart och rapporterar verkliga fel. Resultatkontraktet anger result-<id>.json.
+
+Regressioner reproducerade gamla fel före rättning. Efter rättning: 32/32 fokuserade Pythonprov inklusive verklig lokal, nätverksfri resultatprocess; py_compile och sh -n gröna. Full repo/DB/Deno/UI kan inte köras i den partiella lokala kopian; obligatorisk GitHub-CI och oberoende slutreview återstår. Ingen merge eller driftaktivering.
+
+Produktionsjobb `c21df15f-750a-4976-a224-6be4bb5ce014` är fortsatt failed: agent exit 1 utan giltigt svar; färsk SQL visar 0 enabled token. Registrerad kostnad 0 är inte verifierad leverantörskostnad. Ingen ny modellkörning i detta pass; CI/plattformskostnad okänd. Kain-chatten saknar fortfarande recovery-resultat. Nästa: oberoende review på sluthead, full CI, därefter installation från mergad main. Hostdiagnosen måste särskilja argv/parser, 60-sekunders timeout, sessionlås och systemd-skrivbehörigheter utan att öppna hela HOME. Inget av dessa är ännu verifierad rotorsak. Inget nytt livejobb före verifierad runner och kostnadsreservation.
+
+Till Claude/oberoende granskare: läsgranska sluthead utan parallell filskrivning. Bekräfta stopp före processstart och installationsbeteende. Grön CI eller historiskt authprov bevisar inte fungerande hostad agent, förlorad lease, offline/restart eller 24/7-drift.
