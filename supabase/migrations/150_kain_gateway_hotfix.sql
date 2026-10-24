@@ -28,7 +28,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public
-as $$
+as $kain$
 begin
   raise exception 'kain_spärr: kontrollplanets tabeller får inte trunkeras';
 end
@@ -62,7 +62,7 @@ returns setof public.kain_uppdrag
 language plpgsql
 security definer
 set search_path = public
-as $$
+as $kain$
 declare
   v_token kain_tokens;
   v_job kain_uppdrag%rowtype;
@@ -135,7 +135,7 @@ begin
 
   return next v_job;
 end
-$$;
+$kain$;
 
 create or replace function public.kain_minneskontroll(
   p_token uuid,
@@ -146,7 +146,7 @@ returns public.kain_uppdrag
 language plpgsql
 security definer
 set search_path = public
-as $$
+as $kain$
 declare
   v_token kain_tokens;
   v_job kain_uppdrag%rowtype;
@@ -180,7 +180,7 @@ begin
 
   return v_job;
 end
-$$;
+$kain$;
 
 -- Re-enabling is a separate, explicit step after fencing and strict-envelope
 -- verification. This makes a deploy fail closed even if stale credentials exist.
@@ -189,7 +189,7 @@ update public.kain_tokens
  where enabled
    and revoked_at is null;
 
-do $$
+do $kain$
 declare
   v_trigger_count integer;
 begin
@@ -266,6 +266,6 @@ begin
       end if;
   end;
 end
-$$;
+$kain$;
 
 commit;
