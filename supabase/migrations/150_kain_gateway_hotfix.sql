@@ -32,7 +32,11 @@ as $$
 begin
   raise exception 'kain_spärr: kontrollplanets tabeller får inte trunkeras';
 end
-$$;
+$;
+
+-- Trigger-only guard: never expose direct EXECUTE through PostgREST roles.
+revoke all on function public.kain_forbid_truncate()
+  from public, anon, authenticated, service_role;
 
 drop trigger if exists kain_tokens_no_truncate on public.kain_tokens;
 create trigger kain_tokens_no_truncate
@@ -196,6 +200,29 @@ begin
      or has_table_privilege('service_role', 'public.kain_uppdrag', 'TRUNCATE')
      or has_table_privilege('service_role', 'public.kain_uppdrag_events', 'TRUNCATE') then
     raise exception 'kain migration self-check: TRUNCATE privilege remains';
+  end if;
+
+  if has_function_privilege(
+       'public',
+       'public.kain_forbid_truncate()',
+       'EXECUTE'
+     )
+     or has_function_privilege(
+       'anon',
+       'public.kain_forbid_truncate()',
+       'EXECUTE'
+     )
+     or has_function_privilege(
+       'authenticated',
+       'public.kain_forbid_truncate()',
+       'EXECUTE'
+     )
+     or has_function_privilege(
+       'service_role',
+       'public.kain_forbid_truncate()',
+       'EXECUTE'
+     ) then
+    raise exception 'kain migration self-check: truncate guard is directly executable';
   end if;
 
   select count(*) into v_trigger_count
