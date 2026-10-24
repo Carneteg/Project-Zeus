@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "kain-gateway/response.schema.json",
+  "title": "Kain-gatewayns lyckade svar",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "resultat"],
+  "properties": {
+    "contract_version": { "const": 1 },
+    "resultat": {
+      "type": "object",
+      "description": "RPC:ens svar. claim: {job: kain_uppdrag-rad eller null}; heartbeat: {id, lease_until}; complete/release/run/progress: {id, status|event}."
+    }
+  }
+}

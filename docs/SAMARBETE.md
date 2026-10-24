@@ -392,3 +392,11 @@ Scope: ny JS-modul, genererad `sites-admin/index.html`, fokuserat klienttest och
 - Ändring: `nyckelkontroll` verifierar Supabase PAT läsande via `GET https://api.supabase.com/v1/projects`; token används endast i Authorization.
 - Avgränsning: inga gamla dubbletter tas bort och ingen secret, SQL, budget eller behörighet ändras.
 - Nästa: exakt-head CI, oberoende review, deployment och verkligt prov av senast sparade Supabase-token.
+
+
+## 2026-10-24 — Kain-gateway (149): separat kö för Kain
+
+- Gren: `feat/kain-supabase-gateway-20261023`, DRAFT-PR (ej mergead).
+- Ändring: migration 149 (`kain_tokens`, `kain_uppdrag`, `kain_uppdrag_events`, vy `kain_lage`), Edge Function `kain-gateway` och poller `cloud/kain/`. Kain exponeras inte publikt: utgående HTTPS med bearer-token vars SHA-256 ligger i kontrollplanet; token allowlist per arbetsyta.
+- Avgränsning: ingen deploy, ingen verklig token, ingen ändring av `agent_tasks` (separat kö tar inte det globala exekverarlåset), workflows utöver teststeg, secrets eller befintliga grenar.
+- Kvar: exakt-head CI, oberoende granskning, ägarbeslut om drift (token-provisionering och `--no-verify-jwt`-deploy beskrivs i `docs/cloud/KAIN-GATEWAY.md`).
