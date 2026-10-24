@@ -400,3 +400,7 @@ Scope: ny JS-modul, genererad `sites-admin/index.html`, fokuserat klienttest och
 - Ändring: migration 149 (`kain_tokens`, `kain_uppdrag`, `kain_uppdrag_events`, vy `kain_lage`), Edge Function `kain-gateway` och poller `cloud/kain/`. Kain exponeras inte publikt: utgående HTTPS med bearer-token vars SHA-256 ligger i kontrollplanet; token allowlist per arbetsyta.
 - Avgränsning: ingen deploy, ingen verklig token, ingen ändring av `agent_tasks` (separat kö tar inte det globala exekverarlåset), workflows utöver teststeg, secrets eller befintliga grenar.
 - Kvar: exakt-head CI, oberoende granskning, ägarbeslut om drift (token-provisionering och `--no-verify-jwt`-deploy beskrivs i `docs/cloud/KAIN-GATEWAY.md`).
+
+### 2026-10-24 — Codex: Kimi-modellen kopplas till Växeln
+
+Tobias valde modell-API-vägen i stället för hostad Kimi Claw. På separat gren från `main@6a015c4` får den befintliga Växeln kodstöd för `moonshot`, OpenAI-format och en fast officiell Moonshot-origin. Arbetsytetillåtelse, Vault, pris, reservation, budget och terminal kostnadslogg återanvänds; ingen parallell motor byggs. Kimi Claw PR #181 förblir separat och får inte räknas som driftbevis. Detta pass gör ingen deployment och inget betalt modellanrop. Kostnad 0 kr; CI-plattformskostnad okänd.
