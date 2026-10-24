@@ -255,7 +255,7 @@ create or replace function kain_slutfor(
   p_token uuid, p_uppdrag_id uuid, p_instance text, p_fence bigint,
   p_status text, p_result jsonb default null, p_error text default null,
   p_tokens_in integer default 0, p_tokens_out integer default 0,
-  p_cost_sek numeric default 0
+  p_cost_sek numeric default null
 ) returns jsonb language plpgsql security definer set search_path = public as $$
 declare v_job kain_uppdrag%rowtype;
 begin
@@ -271,7 +271,7 @@ begin
   update kain_uppdrag set status=p_status,
     result=case when p_status='completed' then p_result end,
     error=case when p_status='failed' then p_error end,
-    tokens_in=p_tokens_in,tokens_out=p_tokens_out,cost_sek=p_cost_sek,
+    tokens_in=p_tokens_in,tokens_out=p_tokens_out,cost_sek=coalesce(p_cost_sek,0),
     completed_at=clock_timestamp()
    where id=v_job.id and fence=p_fence;
 
@@ -279,7 +279,7 @@ begin
     update agent_tasks set status='completed',result=coalesce(p_result,'{}'::jsonb)::text,
       error=null,tokens_in=p_tokens_in,tokens_out=p_tokens_out,cost_sek=p_cost_sek,
       completed_at=clock_timestamp() where id=v_job.task_id;
-  else
+  elsif p_cost_sek is not null then
     -- cancelled releases the reservation; actual cost remains counted on the
     -- direct task. The second update records the truthful terminal failure
     -- without entering the normal worker's retry loop (Kain owns its retries).
@@ -289,6 +289,19 @@ begin
     perform set_config('zeus.uppdrag_fn','1',true);
     update agent_tasks set status='failed',i_felko=true,felko_at=now(),
       felko_orsak='Kain avslutade uppdraget som failed' where id=v_job.task_id;
+    perform set_config('zeus.uppdrag_fn','',true);
+  else
+    -- Runner/provider failure after kain_kor with no trusted cost receipt.
+    -- Never convert missing evidence to zero: keep the full reservation in
+    -- okand_kostnad until an owner reconciliation supplies the actual cost.
+    update agent_tasks set status='pending',claimed_by=null,claimed_at=null
+      where id=v_job.task_id;
+    perform set_config('zeus.uppdrag_fn','1',true);
+    update agent_tasks set status='failed',error='kain_terminal: '||coalesce(p_error,'okänt fel'),
+      tokens_in=p_tokens_in,tokens_out=p_tokens_out,cost_sek=null,
+      i_felko=true,felko_at=now(),
+      felko_orsak='Kain saknar tillförlitligt kostnadskvitto; kostnaden måste stämmas av'
+      where id=v_job.task_id;
     perform set_config('zeus.uppdrag_fn','',true);
   end if;
   perform kain_event_logga(v_job.id,case when p_status='completed' then 'slutford' else 'fel' end,
@@ -343,7 +356,8 @@ returns table(test text, ok boolean, detalj text)
 language plpgsql security definer set search_path=public as $$
 declare
   v_key text := 'selftest-154-'||substr(replace(gen_random_uuid()::text,'-',''),1,16);
-  v_first jsonb; v_dup jsonb; v_second jsonb; v_task uuid; v_token uuid; v_msg text;
+  v_first jsonb; v_dup jsonb; v_second jsonb; v_third jsonb;
+  v_task uuid; v_token uuid; v_claim kain_uppdrag%rowtype; v_msg text;
 begin
   begin
     v_first := zeus_kain_uppdrag_skapa_v2('zeus',v_key,'zeus-pilot-agent',
@@ -382,6 +396,19 @@ begin
     if v_msg is null and not exists(select 1 from zeus_uppdrag_reservation
       where task_id=(v_second->>'task_id')::uuid and status='okand_kostnad') then
       v_msg := 'max_attempts frisläppte en okänd kostnad';
+    end if;
+
+    -- Full state transition: claim -> run -> terminal failure without a
+    -- trusted cost receipt must retain the reservation as unknown.
+    v_third := zeus_kain_uppdrag_skapa_v2('zeus',v_key||'-runner','zeus-pilot-agent',
+      jsonb_build_object('goal','selftest 154 runner'),0.01,1,100);
+    select * into v_claim from kain_claim(v_token,'selftest',300);
+    perform kain_kor(v_token,(v_third->>'id')::uuid,'selftest',v_claim.fence);
+    perform kain_slutfor(v_token,(v_third->>'id')::uuid,'selftest',v_claim.fence,
+      'failed',null,'runnerfel',0,0,null);
+    if v_msg is null and not exists(select 1 from zeus_uppdrag_reservation
+      where task_id=(v_third->>'task_id')::uuid and status='okand_kostnad') then
+      v_msg := 'runnerfel utan kostnadskvitto bokfördes som noll';
     end if;
     begin
       perform zeus_kain_uppdrag_skapa('zeus',v_key||'-legacy','zeus-pilot-agent','{}'::jsonb,1,100);
