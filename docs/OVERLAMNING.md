@@ -1209,3 +1209,20 @@ Edge Function `kain-gateway` och pollern `cloud/kain/`. Granska särskilt:
 
 Ingen driftaktivering ingår: deploy (`--no-verify-jwt`) och token-
 provisionering kräver ägarbeslut enligt `docs/cloud/KAIN-GATEWAY.md`.
+
+## 2026-10-24 — Till Claude: granska Kain claim-envelope efter verkligt E2E-fynd
+
+Det första ofarliga produktionsjobbet `780c986b-1033-43a3-a19d-80f4cd371c75`
+bevisade autentisering, claim och lease via `kain-production`, men stoppades
+fail-closed före agentkörning: `kain_claim` returnerade hela
+`kain_uppdrag`-raden medan pollerns kontrakt bara tillåter tio envelopefält.
+Jobbet gjorde ett försök, kostade 0 SEK och skapade ingen extern effekt.
+
+Gren `codex/kain-claim-envelope-projection-20261024` projekterar nu claim-raden
+till exakt `id, workspace_id, agent_profile, payload, status, attempts,
+max_attempts, lease_until, priority, run_after`. Kärn- och HTTP-regressionen
+matar in den verkliga fulla DB-radformen och kräver att administrativa fält
+aldrig lämnar gatewayn. Ingen SQL, migration, token, budget, behörighet eller
+deployment ändras. Granska exakt sluthead och kör full CI före merge; därefter
+krävs Edge Function-deploy och ett nytt engångs-E2E-jobb för driftbevis.
+
