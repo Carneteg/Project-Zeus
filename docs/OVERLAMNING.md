@@ -1209,3 +1209,8 @@ Edge Function `kain-gateway` och pollern `cloud/kain/`. Granska särskilt:
 
 Ingen driftaktivering ingår: deploy (`--no-verify-jwt`) och token-
 provisionering kräver ägarbeslut enligt `docs/cloud/KAIN-GATEWAY.md`.
+
+
+### 2026-10-24 — Codex: utvecklingsdashboard i varje projekt
+
+Varje aktiv projektflik får en egen läsande utvecklingsdashboard med Byggt, Pågår, Nästa och Blockerat. Poster isoleras strikt via `board_project_id`; ansvarig, kostnad, tid och befintligt bevis visas med samma regler som Zeus övergripande utvecklingsvy. Inga SQL-, workflow-, secret-, budget-, mandat- eller driftändringar. Verifieringskälla före merge: fokuserat klientprov, genereringskontroll, full exakt-head CI och oberoende UI-review. Faktisk leverantörskostnad: 0 kr.
