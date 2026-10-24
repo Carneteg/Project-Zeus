@@ -815,6 +815,7 @@ class ResaIdeFranFil(unittest.TestCase):
         self._logga_in()
         p.goto(HEM + "#projects")
         p.wait_for_selector("#vyFlikar .vy-flik.aktiv a[href='#projects']")
+        p.wait_for_selector("#projektFlikar .pj-projektval", timeout=15000)
         zeus_flikar = p.locator("#vyFlikar .vy-flik").count()
         self.assertEqual(p.locator("#projektFlikar .pj-projektval").count(), 1)
 
