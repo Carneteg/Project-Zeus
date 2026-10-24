@@ -111,11 +111,13 @@ class Gateway:
 
     def complete(self, job_id: str, fence: int, status: str, resultat: dict[str, Any] | None = None,
                  fel: str | None = None, tokens_in: int = 0, tokens_out: int = 0,
-                 cost_sek: float = 0.0) -> dict[str, Any]:
+                 cost_sek: float | None = None) -> dict[str, Any]:
         kropp: dict[str, Any] = {
             "action": "complete", "job_id": job_id, "fence": fence, "status": status,
-            "tokens_in": tokens_in, "tokens_out": tokens_out, "cost_sek": cost_sek,
+            "tokens_in": tokens_in, "tokens_out": tokens_out,
         }
+        if cost_sek is not None:
+            kropp["cost_sek"] = cost_sek
         if status == "completed":
             kropp["result"] = resultat if resultat is not None else {}
         else:
