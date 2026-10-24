@@ -368,6 +368,37 @@ class PollerTest(unittest.TestCase):
         complete.assert_called_once_with(JOBB, 1, "completed", resultat={"svar": "klart"},
                                          fel=None, tokens_in=10, tokens_out=20, cost_sek=0.5)
 
+    def test_runner_utan_kostnadskvitto_rapporterar_null(self):
+        config, spool = self.sattupp()
+        poller = Poller(config)
+
+        def fejk_runner(argv, **_):
+            (spool / f"result-{JOBB}.json").write_text(json.dumps({
+                "status": "completed", "result": {"svar": "klart"},
+            }))
+            return FejkProcess(0)
+
+        with mock.patch.object(poller.gateway, "complete") as complete, \
+             mock.patch.object(poller.gateway, "kor", return_value={}), \
+             mock.patch.object(poller_modul.subprocess, "Popen", side_effect=fejk_runner):
+            poller.hantera_jobb(jobb())
+        self.assertIsNone(complete.call_args.kwargs["cost_sek"])
+
+    def test_runnerfel_sista_forsok_utelamnar_kostnad(self):
+        config, _ = self.sattupp()
+        poller = Poller(config)
+
+        def fejk_runner(argv, **_):
+            return FejkProcess(1, "runnerfel")
+
+        with mock.patch.object(poller.gateway, "complete") as complete, \
+             mock.patch.object(poller.gateway, "kor", return_value={}), \
+             mock.patch.object(poller_modul.subprocess, "Popen", side_effect=fejk_runner):
+            poller.hantera_jobb(jobb(attempts=3, max_attempts=3))
+        complete.assert_called_once()
+        self.assertEqual(complete.call_args.args[:3], (JOBB, 1, "failed"))
+        self.assertNotIn("cost_sek", complete.call_args.kwargs)
+
     def test_runner_med_secret_i_stderr_redigeras(self):
         config, _ = self.sattupp()
         poller = Poller(config)
