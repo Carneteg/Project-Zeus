@@ -404,3 +404,12 @@ Scope: ny JS-modul, genererad `sites-admin/index.html`, fokuserat klienttest och
 ### 2026-10-24 — Codex: Kimi-modellen kopplas till Växeln
 
 Tobias valde modell-API-vägen i stället för hostad Kimi Claw. På separat gren från `main@6a015c4` får den befintliga Växeln kodstöd för `moonshot`, OpenAI-format och en fast officiell Moonshot-origin. Arbetsytetillåtelse, Vault, pris, reservation, budget och terminal kostnadslogg återanvänds; ingen parallell motor byggs. Kimi Claw PR #181 förblir separat och får inte räknas som driftbevis. Detta pass gör ingen deployment och inget betalt modellanrop. Kostnad 0 kr; CI-plattformskostnad okänd.
+
+
+### 2026-10-24 — Codex: Kain runner stoppgrindar
+
+Bas main `c4d7d488218b4e4b2700f93ca90cd6cdae5bfc21`; gren `codex/kain-fail-closed-runner-20261024`. Codex ensam skrivare i cloud/kain/poller.py, test_kain_poller.py, install.sh, kain-poller.service och README.md. Nekad running stoppar före processstart; authfel avslutar med 3; systemd stoppar permanent vid 2/3; install.sh installerar enbart och rapporterar verkliga fel. Resultatkontraktet anger result-<id>.json.
+
+Regressioner reproducerade gamla fel före rättning. Efter rättning: 32/32 fokuserade Pythonprov inklusive verklig lokal, nätverksfri resultatprocess; py_compile och sh -n gröna. Full repo/DB/Deno/UI kan inte köras i den partiella lokala kopian; obligatorisk GitHub-CI och oberoende slutreview återstår. Ingen merge eller driftaktivering.
+
+Produktionsjobb `c21df15f-750a-4976-a224-6be4bb5ce014` är fortsatt failed: agent exit 1 utan giltigt svar; färsk SQL visar 0 enabled token. Registrerad kostnad 0 är inte verifierad leverantörskostnad. Ingen ny modellkörning i detta pass; CI/plattformskostnad okänd. Kain-chatten saknar fortfarande recovery-resultat. Nästa: oberoende review på sluthead, full CI, därefter installation från mergad main. Hostdiagnosen måste särskilja argv/parser, 60-sekunders timeout, sessionlås och systemd-skrivbehörigheter utan att öppna hela HOME. Inget av dessa är ännu verifierad rotorsak. Inget nytt livejobb före verifierad runner och kostnadsreservation.
