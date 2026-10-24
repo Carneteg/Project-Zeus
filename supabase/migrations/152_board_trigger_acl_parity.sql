@@ -3,7 +3,7 @@
 -- Production already has these explicit grants from migration 027. Supabase
 -- preview branches reconstructed from migration history exposed four of the
 -- five functions through browser roles, so keep the correction idempotent and
--- separately deployable before migration 146.
+-- applied after migration 146 in the repository's migration order.
 --
 -- Trigger execution does not require callers to hold EXECUTE on the trigger
 -- function. service_role is retained to match the verified production ACL.
