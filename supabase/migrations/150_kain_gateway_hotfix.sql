@@ -32,7 +32,7 @@ as $kain$
 begin
   raise exception 'kain_spärr: kontrollplanets tabeller får inte trunkeras';
 end
-$;
+$kain$;
 
 -- Trigger-only guard: never expose direct EXECUTE through PostgREST roles.
 revoke all on function public.kain_forbid_truncate()
