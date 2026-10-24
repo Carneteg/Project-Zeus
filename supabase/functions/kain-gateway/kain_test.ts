@@ -165,6 +165,7 @@ Deno.test("rpcFor mappar actions till rätt RPC och parametrar", () => {
   assertEquals(complete.params.p_result, null);
   assertEquals(complete.params.p_error, "sönder");
   assertEquals(complete.params.p_fence, 7);
+  assertEquals(complete.params.p_cost_sek, null);
 
   const release = rpcFor("release", { ...base, action: "release", job_id: jobb, fence: 7, reason: "omstart", backoff_seconds: 30 }, token);
   assertEquals(release.rpc, "kain_frigor");
