@@ -105,7 +105,8 @@ class Poller:
             try:
                 state = json.loads(state_fil.read_text(encoding="utf-8"))
                 job_id = state["job_id"]
-                self.gateway.release(job_id, "omstart: pollern startade om", backoff_seconds=0)
+                fence = state["fence"]
+                self.gateway.release(job_id, fence, "omstart: pollern startade om", backoff_seconds=0)
                 LOG.info("frigjorde %s efter omstart", job_id)
             except (GatewayError, KeyError, ValueError) as fel:
                 LOG.warning("kunde inte frigöra gammal claim %s: %s", state_fil.name, redact(str(fel)))
@@ -119,6 +120,7 @@ class Poller:
             "workspace_id": envelope.workspace_id,
             "agent_profile": envelope.agent_profile,
             "attempts": envelope.attempts,
+            "fence": envelope.fence,
         }, ensure_ascii=False), encoding="utf-8")
         os.chmod(fil, 0o600)
         return fil
@@ -133,6 +135,7 @@ class Poller:
             "payload": envelope.payload,
             "attempts": envelope.attempts,
             "max_attempts": envelope.max_attempts,
+            "fence": envelope.fence,
         }, ensure_ascii=False), encoding="utf-8")
         os.chmod(envelope_fil, 0o600)
         resultat_fil = self.config.spool / f"result-{envelope.job_id}.json"
@@ -153,7 +156,7 @@ class Poller:
             def heartbeat_loop() -> None:
                 while not stop_heartbeat.wait(HEARTBEAT_INTERVAL_S):
                     try:
-                        self.gateway.heartbeat(envelope.job_id, LEASE_SECONDS)
+                        self.gateway.heartbeat(envelope.job_id, envelope.fence, LEASE_SECONDS)
                     except (GatewayError, GatewaySparr, GatewayObehorig) as fel:
                         heartbeat_fel.append(fel)
                         try:
@@ -222,21 +225,26 @@ class Poller:
         envelope, fel = validera(job, self.config.tillatna_workspaces, self.config.tillatna_profiler)
         if envelope is None:
             LOG.warning("avvisar jobb: %s", fel)
-            try:
-                self.gateway.complete(job.get("id", ""), "failed", fel=fel)
-            except GatewayError as e:
-                LOG.error("kunde inte rapportera avvisat jobb: %s", redact(str(e)))
+            fence = job.get("fence") if isinstance(job, dict) else None
+            job_id = job.get("id") if isinstance(job, dict) else None
+            if (isinstance(job_id, str) and isinstance(fence, int)
+                    and not isinstance(fence, bool) and fence >= 1):
+                try:
+                    self.gateway.complete(job_id, fence, "failed", fel=fel)
+                except GatewayError as e:
+                    LOG.error("kunde inte rapportera avvisat jobb: %s", redact(str(e)))
             return
         state_fil = self._skriv_state(envelope)
         try:
             try:
-                self.gateway.kor(envelope.job_id)
+                self.gateway.kor(envelope.job_id, envelope.fence)
             except GatewaySparr as fel:
                 LOG.warning("kunde inte sätta running: %s", redact(str(fel)))
             resultat = self._kör_runner(envelope, state_fil)
             resultat = self._validera_resultat(resultat)
             self.gateway.complete(
                 envelope.job_id,
+                envelope.fence,
                 resultat["status"],
                 resultat=resultat.get("result") if resultat["status"] == "completed" else None,
                 fel=resultat.get("error") if resultat["status"] == "failed" else None,
@@ -252,7 +260,7 @@ class Poller:
         except (GatewayError, TimeoutError, RuntimeError) as fel:
             LOG.warning("jobb misslyckades: %s", redact(str(fel)))
             if envelope.attempts >= envelope.max_attempts:
-                self.gateway.complete(envelope.job_id, "failed", fel=redact(str(fel))[:2000])
+                self.gateway.complete(envelope.job_id, envelope.fence, "failed", fel=redact(str(fel))[:2000])
             else:
                 backoff = min(BACKOFF_BASE_S * (2 ** envelope.attempts), BACKOFF_MAX_S)
                 self._frigör_säkert(envelope, redact(str(fel))[:500], backoff)
@@ -261,7 +269,7 @@ class Poller:
 
     def _frigör_säkert(self, envelope: Envelope, anledning: str, backoff: int = 0) -> None:
         try:
-            self.gateway.release(envelope.job_id, anledning, backoff_seconds=backoff)
+            self.gateway.release(envelope.job_id, envelope.fence, anledning, backoff_seconds=backoff)
         except GatewayError as fel:
             LOG.error("kunde inte frigöra %s: %s", envelope.job_id, redact(str(fel)))
 
