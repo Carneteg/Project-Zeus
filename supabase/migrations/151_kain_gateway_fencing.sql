@@ -324,7 +324,7 @@ begin
   perform kain_event_logga(
     v_job.id,
     'framsteg',
-    p_data || jsonb_build_object('fence', p_fence),
+    coalesce(p_data, '{}'::jsonb) || jsonb_build_object('fence', p_fence),
     p_cost_sek
   );
   return jsonb_build_object('id', v_job.id, 'event', 'framsteg', 'fence', p_fence);
@@ -444,6 +444,7 @@ declare
   v_rad kain_uppdrag%rowtype;
   v_antal integer;
   v_tasks_fore bigint;
+  v_gammal_fence bigint;
   v_msg text;
 begin
   select id into v_ws_1 from zeus_workspaces where slug = 'zeus';
@@ -567,6 +568,24 @@ begin
       v_msg := 'claim fel: ' || v_rad::text;
     end if;
     if v_msg is null then
+      update zeus_installningar set varde = 'true'::jsonb where nyckel = 'nodstopp';
+      begin
+        perform kain_claim(v_token_1, 'kain-a', 300);
+        v_msg := 'nödstopp tillät claim';
+      exception when others then
+        if sqlerrm not like 'kain_spärr: nödstopp%' then v_msg := 'fel claim-spärr: ' || sqlerrm; end if;
+      end;
+      if v_msg is null then
+        begin
+          perform kain_heartbeat(v_token_1, v_job, 'kain-a', v_rad.fence, 300);
+          v_msg := 'nödstopp tillät heartbeat';
+        exception when others then
+          if sqlerrm not like 'kain_spärr: nödstopp%' then v_msg := 'fel skrivspärr: ' || sqlerrm; end if;
+        end;
+      end if;
+      update zeus_installningar set varde = 'false'::jsonb where nyckel = 'nodstopp';
+    end if;
+    if v_msg is null then
       select count(*) into v_antal from kain_claim(v_token_1, 'kain-b', 300);
       if v_antal <> 0 then v_msg := 'dubbel claim fick ett jobb'; end if;
     end if;
@@ -600,10 +619,28 @@ begin
     v_ret := zeus_kain_uppdrag_skapa('zeus', 'sjalvtest-nyckel-5', 'kain-main', '{}'::jsonb);
     v_job := (v_ret ->> 'id')::uuid;
     select * into v_rad from kain_claim(v_token_1, 'kain-a', 300);
+    v_gammal_fence := v_rad.fence;
     update kain_uppdrag set lease_until = now() - interval '1 second' where id = v_job;
-    select * into v_rad from kain_claim(v_token_1, 'kain-c', 300);
-    if v_rad.id <> v_job or v_rad.claimed_by <> 'kain-c' or v_rad.attempts <> 2 then
-      v_msg := 'återtag fel: ' || v_rad::text;
+    begin
+      perform kain_heartbeat(v_token_1, v_job, 'kain-a', v_gammal_fence, 300);
+      v_msg := 'utgången lease tillät skrivning';
+    exception when others then
+      if sqlerrm not like 'kain_spärr: leasen har gått ut%' then v_msg := 'fel lease-spärr: ' || sqlerrm; end if;
+    end;
+    if v_msg is null then
+      select * into v_rad from kain_claim(v_token_1, 'kain-a', 300);
+      if v_rad.id <> v_job or v_rad.claimed_by <> 'kain-a' or v_rad.attempts <> 2
+         or v_rad.fence <> v_gammal_fence + 1 then
+        v_msg := 'återtag/fence fel: ' || v_rad::text;
+      end if;
+    end if;
+    if v_msg is null then
+      begin
+        perform kain_slutfor(v_token_1, v_job, 'kain-a', v_gammal_fence, 'completed', '{}'::jsonb);
+        v_msg := 'föråldrad fence accepterades efter återtag med samma instans';
+      exception when others then
+        if sqlerrm not like 'kain_spärr: föråldrad fencing-token%' then v_msg := 'fel fence-spärr: ' || sqlerrm; end if;
+      end;
     end if;
     raise exception 'zeus_selftest_rollback';
   exception when others then
