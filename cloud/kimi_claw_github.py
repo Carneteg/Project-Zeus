@@ -30,6 +30,7 @@ MAX_FILES = 200
 MAX_PAGES = 2
 MAX_RESPONSE_BYTES = 512_000
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+_CONNECTION_FACTORY = http.client.HTTPSConnection
 
 
 class KimiClawGitHubError(RuntimeError):
@@ -123,16 +124,15 @@ def _decode_response(response, *, expected_container: type) -> object:
 
 
 def _get_json(path: str, *, token: str, timeout_seconds: float,
-              expected_container: type, connection_factory=None) -> object:
+              expected_container: type) -> object:
     if type(path) is not str or not path.startswith(
             "/repos/Carneteg/Project-Zeus/pulls/"):
         _fail("GitHub path rejected")
     if "://" in path or "\\" in path or "#" in path:
         _fail("GitHub path rejected")
-    factory = connection_factory or http.client.HTTPSConnection
     connection = None
     try:
-        connection = factory(
+        connection = _CONNECTION_FACTORY(
             API_HOST, 443, timeout=timeout_seconds,
             context=ssl.create_default_context(),
         )
@@ -200,7 +200,7 @@ def _validated_pr(metadata: Mapping[str, object], *, pr_number: int,
 
 
 def _read_files(*, token: str, pr_number: int, changed_files: int,
-                timeout_seconds: float, connection_factory) -> list[str]:
+                timeout_seconds: float) -> list[str]:
     page_count = (changed_files + PER_PAGE - 1) // PER_PAGE
     if not 1 <= page_count <= MAX_PAGES:
         _fail("GitHub file pagination rejected")
@@ -209,7 +209,6 @@ def _read_files(*, token: str, pr_number: int, changed_files: int,
         data = _get_json(
             _files_path(pr_number, page), token=token,
             timeout_seconds=timeout_seconds, expected_container=list,
-            connection_factory=connection_factory,
         )
         expected_count = min(PER_PAGE, changed_files - len(paths))
         if len(data) != expected_count:
@@ -236,7 +235,6 @@ def fetch_restart_snapshot(
     token: str,
     agent_id: str = "zeus-pilot",
     timeout_seconds: float = 10,
-    connection_factory=None,
 ) -> dict[str, object]:
     """Return only PR #188's strict reconciliation snapshot shape."""
     _validate_inputs(
@@ -255,7 +253,7 @@ def fetch_restart_snapshot(
 
     first = _get_json(
         _pr_path(pr_number), token=token, timeout_seconds=timeout_seconds,
-        expected_container=dict, connection_factory=connection_factory,
+        expected_container=dict,
     )
     first_identity = _validated_pr(
         first, pr_number=pr_number, base_sha=task.base_sha,
@@ -264,14 +262,14 @@ def fetch_restart_snapshot(
     changed_files = first_identity[-1]
     paths = _read_files(
         token=token, pr_number=pr_number, changed_files=changed_files,
-        timeout_seconds=timeout_seconds, connection_factory=connection_factory,
+        timeout_seconds=timeout_seconds,
     )
     if paths != allowed_paths:
         _fail("GitHub changed paths rejected")
 
     second = _get_json(
         _pr_path(pr_number), token=token, timeout_seconds=timeout_seconds,
-        expected_container=dict, connection_factory=connection_factory,
+        expected_container=dict,
     )
     second_identity = _validated_pr(
         second, pr_number=pr_number, base_sha=task.base_sha,
@@ -304,7 +302,6 @@ def reconcile_restart_from_github(
     token: str,
     agent_id: str = "zeus-pilot",
     timeout_seconds: float = 10,
-    connection_factory=None,
 ) -> _pilot.RestartDecision:
     """Authenticate the GitHub snapshot and return terminal no-dispatch only."""
     if type(attempt_ordinal) is not int or attempt_ordinal < 2:
@@ -312,7 +309,6 @@ def reconcile_restart_from_github(
     snapshot = fetch_restart_snapshot(
         task, pr_number=pr_number, expected_head_sha=expected_head_sha,
         token=token, agent_id=agent_id, timeout_seconds=timeout_seconds,
-        connection_factory=connection_factory,
     )
     decision = _pilot.reconcile_restart(
         task, attempt_ordinal=attempt_ordinal, snapshot=snapshot,
