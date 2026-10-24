@@ -18,7 +18,7 @@ UUID_FORMAT = re.compile(
 PROFIL_FORMAT = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 TILLATNA_FALT = {
     "id", "workspace_id", "agent_profile", "payload", "status", "attempts",
-    "max_attempts", "lease_until", "priority", "run_after",
+    "max_attempts", "lease_until", "priority", "run_after", "fence",
 }
 PAYLOAD_MAX_BYTES = 65536
 
@@ -31,6 +31,7 @@ class Envelope:
     payload: dict
     attempts: int
     max_attempts: int
+    fence: int
 
     def till_resultat(self, status: str, resultat: dict | None, fel: str | None,
                       tokens_in: int = 0, tokens_out: int = 0, cost_sek: float = 0.0) -> dict:
@@ -57,7 +58,7 @@ def validera(job: object, tillatna_workspaces: frozenset[str],
     oväntade = set(job) - TILLATNA_FALT
     if oväntade:
         return None, f"envelope_invalid: okända fält {sorted(oväntade)}"
-    for falt in ("id", "workspace_id", "agent_profile", "payload", "attempts", "max_attempts"):
+    for falt in ("id", "workspace_id", "agent_profile", "payload", "attempts", "max_attempts", "fence"):
         if falt not in job:
             return None, f"envelope_invalid: saknas {falt}"
     if not isinstance(job["id"], str) or not UUID_FORMAT.match(job["id"]):
@@ -76,9 +77,11 @@ def validera(job: object, tillatna_workspaces: frozenset[str],
         return None, "envelope_invalid: payload måste vara ett objekt"
     if len(json.dumps(payload, ensure_ascii=False).encode("utf-8")) > PAYLOAD_MAX_BYTES:
         return None, "envelope_invalid: payload överstiger 64 KiB"
-    for falt in ("attempts", "max_attempts"):
+    for falt in ("attempts", "max_attempts", "fence"):
         if not isinstance(job[falt], int) or isinstance(job[falt], bool) or job[falt] < 0:
             return None, f"envelope_invalid: {falt} måste vara ett heltal >= 0"
+    if job["fence"] < 1 or job["fence"] > 9007199254740991:
+        return None, "envelope_invalid: fence måste vara ett säkert heltal >= 1"
     if job.get("status") not in ("claimed", "running"):
         return None, "envelope_invalid: jobbet är inte claimat"
     lease = job.get("lease_until")
@@ -96,4 +99,5 @@ def validera(job: object, tillatna_workspaces: frozenset[str],
         payload=payload,
         attempts=job["attempts"],
         max_attempts=job["max_attempts"],
+        fence=job["fence"],
     ), None
