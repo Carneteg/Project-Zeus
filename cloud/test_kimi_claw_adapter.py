@@ -62,8 +62,9 @@ def restart_snapshot(value=None, **changes):
 
 
 class KimiClawAdapterTests(unittest.TestCase):
-    def success(self, request, timeout):
+    def success(self, request, *, hostname, timeout):
         self.request = request
+        self.hostname = hostname
         self.timeout = timeout
         return Response({
             "ok": True,
@@ -77,12 +78,14 @@ class KimiClawAdapterTests(unittest.TestCase):
         })
 
     def dispatch(self, **changes):
+        transport = changes.pop("opener", self.success)
         values = dict(
             task=task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
-            attempt_ordinal=1, opener=self.success,
+            attempt_ordinal=1,
         )
         values.update(changes)
-        return k.dispatch(**values)
+        with mock.patch.object(k, "_DISPATCH_TRANSPORT", transport):
+            return k.dispatch(**values)
 
     def test_exact_documented_contract_and_no_secret_in_body(self):
         receipt = self.dispatch()
@@ -142,46 +145,61 @@ class KimiClawAdapterTests(unittest.TestCase):
         for raw in (TOKEN, goal, workspace, "task-123"):
             self.assertNotIn(raw, key)
 
-        opener = mock.Mock()
-        with self.assertRaises(TypeError):
+        transport = mock.Mock()
+        with mock.patch.object(k, "_DISPATCH_TRANSPORT", transport), \
+                self.assertRaises(TypeError):
             k.dispatch(
                 task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
                 attempt_ordinal=1, idempotency_key="caller-controlled-key",
-                opener=opener,
             )
-        opener.assert_not_called()
+        transport.assert_not_called()
+
+    def test_public_callers_cannot_replace_secret_bearing_transport(self):
+        for name in ("opener", "resolver", "connection_factory"):
+            injected = mock.Mock()
+            with self.subTest(name=name), self.assertRaises(TypeError):
+                k.dispatch(
+                    task(), hook_url=URL, pinned_hostname=HOST,
+                    hook_token=TOKEN, attempt_ordinal=1,
+                    **{name: injected},
+                )
+            injected.assert_not_called()
 
     def test_attempt_ordinal_is_mandatory_exact_positive_int(self):
         invalid = (True, False, 0, -1, 1.0, "1", None)
         for attempt_ordinal in invalid:
-            opener = mock.Mock()
+            transport = mock.Mock()
             resolver = mock.Mock()
             connection = mock.Mock()
-            with self.subTest(attempt_ordinal=attempt_ordinal), \
+            with mock.patch.object(k, "_DISPATCH_TRANSPORT", transport), \
+                    mock.patch.object(k, "_DNS_RESOLVER", resolver), \
+                    mock.patch.object(k, "_PINNED_CONNECTION_FACTORY", connection), \
+                    self.subTest(attempt_ordinal=attempt_ordinal), \
                     self.assertRaisesRegex(k.KimiClawPilotError, "invalid attempt ordinal"):
                 k.dispatch(
                     task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
-                    attempt_ordinal=attempt_ordinal, opener=opener,
-                    resolver=resolver, connection_factory=connection,
+                    attempt_ordinal=attempt_ordinal,
                 )
-            opener.assert_not_called()
+            transport.assert_not_called()
             resolver.assert_not_called()
             connection.assert_not_called()
 
     def test_retry_attempts_never_reach_transport_or_network(self):
         for attempt_ordinal in (2, 3, 999):
-            opener = mock.Mock()
+            transport = mock.Mock()
             resolver = mock.Mock()
             connection = mock.Mock()
-            with mock.patch.object(k.socket, "socket") as create_socket, \
+            with mock.patch.object(k, "_DISPATCH_TRANSPORT", transport), \
+                    mock.patch.object(k, "_DNS_RESOLVER", resolver), \
+                    mock.patch.object(k, "_PINNED_CONNECTION_FACTORY", connection), \
+                    mock.patch.object(k.socket, "socket") as create_socket, \
                     self.subTest(attempt_ordinal=attempt_ordinal), \
                     self.assertRaisesRegex(k.KimiClawPilotError, "dispatch blocked"):
                 k.dispatch(
                     task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
-                    attempt_ordinal=attempt_ordinal, opener=opener,
-                    resolver=resolver, connection_factory=connection,
+                    attempt_ordinal=attempt_ordinal,
                 )
-            opener.assert_not_called()
+            transport.assert_not_called()
             resolver.assert_not_called()
             connection.assert_not_called()
             create_socket.assert_not_called()
@@ -304,13 +322,14 @@ class KimiClawAdapterTests(unittest.TestCase):
             self.assertEqual((hostname, port, type), (HOST, 443, socket.SOCK_STREAM))
             return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
 
-        with mock.patch.dict(os.environ, {"HTTPS_PROXY": "http://proxy.invalid:8080"}), \
+        with mock.patch.object(k, "_DNS_RESOLVER", resolver), \
+                mock.patch.object(k, "_PINNED_CONNECTION_FACTORY", Connection), \
+                mock.patch.dict(os.environ, {"HTTPS_PROXY": "http://proxy.invalid:8080"}), \
                 mock.patch.object(urllib.request, "build_opener",
                                   side_effect=AssertionError("proxy-aware urllib used")):
             k.dispatch(
                 task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
                 attempt_ordinal=1,
-                resolver=resolver, connection_factory=Connection,
             )
         self.assertEqual(len(created), 1)
         connection = created[0]
@@ -408,12 +427,13 @@ class KimiClawAdapterTests(unittest.TestCase):
         resolver = mock.Mock()
         connection = mock.Mock()
         with mock.patch.object(k, "_DNS_RESOLVER_SLOTS", slots), \
+                mock.patch.object(k, "_DNS_RESOLVER", resolver), \
+                mock.patch.object(k, "_PINNED_CONNECTION_FACTORY", connection), \
                 mock.patch.object(k.socket, "socket") as create_socket, \
                 self.assertRaisesRegex(k.KimiClawPilotError, "capacity exhausted"):
             k.dispatch(
                 task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
                 attempt_ordinal=1,
-                resolver=resolver, connection_factory=connection,
             )
         resolver.assert_not_called()
         connection.assert_not_called()
@@ -422,14 +442,15 @@ class KimiClawAdapterTests(unittest.TestCase):
 
     def test_rejected_dns_creates_no_tls_connection(self):
         connection = mock.Mock()
-        with self.assertRaisesRegex(k.KimiClawPilotError, "non-global"):
+        resolver = lambda *_a, **_k: [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443))
+        ]
+        with mock.patch.object(k, "_DNS_RESOLVER", resolver), \
+                mock.patch.object(k, "_PINNED_CONNECTION_FACTORY", connection), \
+                self.assertRaisesRegex(k.KimiClawPilotError, "non-global"):
             k.dispatch(
                 task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
                 attempt_ordinal=1,
-                resolver=lambda *_a, **_k: [
-                    (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443))
-                ],
-                connection_factory=connection,
             )
         connection.assert_not_called()
 
@@ -438,11 +459,12 @@ class KimiClawAdapterTests(unittest.TestCase):
             (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))
         ])
         connection = mock.Mock(side_effect=OSError("stop before network"))
-        with self.assertRaisesRegex(k.KimiClawPilotError, "transport failed"):
+        with mock.patch.object(k, "_DNS_RESOLVER", resolver), \
+                mock.patch.object(k, "_PINNED_CONNECTION_FACTORY", connection), \
+                self.assertRaisesRegex(k.KimiClawPilotError, "transport failed"):
             k.dispatch(
                 task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
                 attempt_ordinal=1,
-                resolver=resolver, connection_factory=connection,
             )
         resolver.assert_called_once()
         connection.assert_called_once_with(HOST, "93.184.216.34", timeout=180)
@@ -516,21 +538,21 @@ class KimiClawAdapterTests(unittest.TestCase):
             True, False, k.MAX_PILOT_BUDGET_SEK + 0.0001,
         )
         for budget in invalid:
-            opener = mock.Mock()
+            transport = mock.Mock()
             resolver = mock.Mock()
             connection = mock.Mock()
-            with self.subTest(budget=budget), self.assertRaises(k.KimiClawPilotError):
+            with mock.patch.object(k, "_DISPATCH_TRANSPORT", transport), \
+                    mock.patch.object(k, "_DNS_RESOLVER", resolver), \
+                    mock.patch.object(k, "_PINNED_CONNECTION_FACTORY", connection), \
+                    self.subTest(budget=budget), self.assertRaises(k.KimiClawPilotError):
                 k.dispatch(
                     task(budget_sek=budget),
                     hook_url=URL,
                     pinned_hostname=HOST,
                     hook_token=TOKEN,
                     attempt_ordinal=1,
-                    opener=opener,
-                    resolver=resolver,
-                    connection_factory=connection,
                 )
-            opener.assert_not_called()
+            transport.assert_not_called()
             resolver.assert_not_called()
             connection.assert_not_called()
 
@@ -544,9 +566,10 @@ class KimiClawAdapterTests(unittest.TestCase):
                 )
 
     def test_json_nonfinite_defense_has_fixed_error_before_transport(self):
-        opener = mock.Mock()
+        transport = mock.Mock()
         unsafe = task(goal="do-not-reflect-this", budget_sek=float("nan"))
         with mock.patch.object(k.PilotTask, "validate", return_value=None), \
+                mock.patch.object(k, "_DISPATCH_TRANSPORT", transport), \
                 self.assertRaisesRegex(k.KimiClawPilotError, "invalid task payload") as caught:
             k.dispatch(
                 unsafe,
@@ -554,9 +577,8 @@ class KimiClawAdapterTests(unittest.TestCase):
                 pinned_hostname=HOST,
                 hook_token=TOKEN,
                 attempt_ordinal=1,
-                opener=opener,
             )
-        opener.assert_not_called()
+        transport.assert_not_called()
         self.assertNotIn("do-not-reflect-this", str(caught.exception))
 
     def test_http_errors_are_redacted(self):
