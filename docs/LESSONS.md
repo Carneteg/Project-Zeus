@@ -424,3 +424,8 @@ En kompakt projektväljare ska hålla alla registrerade projekt läsbara även n
 ### 2026-10-24 — Supabase-grenar måste provas mot explicit ACL-paritet
 
 En ny Supabase-gren kan återspela en äldre migrationshistorik där driftens senare eller manuellt återställda funktions-ACL saknas. Grön produktion är därför inte bevis för en säker färsk installation. Kör Security Advisor på den rena grenen, jämför känsliga `SECURITY DEFINER`-funktioners `proacl` mot drift och lägg rättningen i en ny idempotent migration. Prova sedan den blockerade migrationen följd av ACL-migrationen i filordning; kontrollera både självtest och att `anon`/`authenticated` saknar `EXECUTE`.
+
+
+### 2026-10-24 — ACL-paritet får inte försvaga ett senare kontrakt
+
+När en paritetsmigration följer efter en funktionsändring ska mål-ACL:n tas från det nya funktionskontraktet, inte från produktionen före ändringen. Migration 146 gjorde `enforce_budget_caps` trigger-only och revokerade även `service_role`; därför måste en framåtriktad korrigering efter 152 återställa just det striktare läget. Regressionen ska modellera hela ordningen, inte varje ACL-fil isolerat.
