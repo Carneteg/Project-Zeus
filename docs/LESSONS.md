@@ -412,3 +412,5 @@ Ny145 i separat PR, ej_i_drift: cron får egen SECURITY INVOKER-körare utan app
 
 - 2026-10-24, Codex builder: Validera budgetvärden som exakta, finita och icke-booleska tal före varje transport. `NaN`, `Infinity` och `bool` kan annars passera enkla jämförelser eller serialiseras till icke-standard-JSON. En lokal pilotgräns på 500 kr ersätter aldrig kontrollplanets atomiska globala reservation; använd även `allow_nan=False` som försvar på djupet.
 
+- 2026-10-24, Codex builder: Låt inte en webhookanropare välja idempotensnyckel fritt. Härled den från hash av exakt kanonisk request-body så task, scope, bas, budget och agent binds till samma replayidentitet. Samma nyckel efter gateway-restart är ändå inte beständig exakt-en-gång: stäm av GitHub-commit och draft-PR innan ny dispatch.
+

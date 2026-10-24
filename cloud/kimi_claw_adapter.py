@@ -30,7 +30,6 @@ MAX_PILOT_BUDGET_SEK = 500
 MAX_DNS_RESOLVER_THREADS = 4
 _DNS_RESOLVER_SLOTS = threading.BoundedSemaphore(MAX_DNS_RESOLVER_THREADS)
 RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{5,199}$")
-IDEMPOTENCY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{7,199}$")
 AGENT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 HOSTNAME_RE = re.compile(
     r"^(?=.{1,253}\Z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+"
@@ -299,7 +298,6 @@ def dispatch(
     hook_url: str,
     pinned_hostname: str,
     hook_token: str,
-    idempotency_key: str,
     agent_id: str = "zeus-pilot",
     timeout_seconds: int = 180,
     opener=None,
@@ -311,6 +309,9 @@ def dispatch(
     Admission-only HTTP 200 is deliberately rejected. The default transport
     resolves once, rejects every non-global answer, pins one approved IP
     through TLS, bypasses environment proxies, and never follows redirects.
+    Its replay key is derived from the exact canonical request body, never
+    supplied by the caller. OpenClaw loses replay state on gateway restart,
+    so this does not replace persistent GitHub reconciliation before retry.
     The separate GitHub verifier must still prove the requested artifact and
     commit before Zeus can mark the pilot delivered.
     """
@@ -318,8 +319,6 @@ def dispatch(
     url = _endpoint(hook_url, pinned_hostname)
     if not hook_token or len(hook_token) < 24 or any(c.isspace() for c in hook_token):
         raise KimiClawPilotError("invalid dedicated hook token")
-    if not IDEMPOTENCY_RE.fullmatch(idempotency_key):
-        raise KimiClawPilotError("invalid idempotency key")
     if not AGENT_ID_RE.fullmatch(agent_id):
         raise KimiClawPilotError("invalid agent id")
     if not 15 <= timeout_seconds <= 900:
@@ -336,6 +335,9 @@ def dispatch(
     }
     body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     request_hash = hashlib.sha256(body).hexdigest()
+    # Bind replay identity to the exact canonical request. Callers cannot
+    # choose or reuse a key across different tasks, scopes, budgets or agents.
+    idempotency_key = f"zeus-{request_hash}"
     request = urllib.request.Request(
         url,
         data=body,

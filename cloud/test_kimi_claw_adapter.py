@@ -59,7 +59,7 @@ class KimiClawAdapterTests(unittest.TestCase):
     def dispatch(self, **changes):
         values = dict(
             task=task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
-            idempotency_key="zeus-task-123-attempt-1", opener=self.success,
+            opener=self.success,
         )
         values.update(changes)
         return k.dispatch(**values)
@@ -71,7 +71,9 @@ class KimiClawAdapterTests(unittest.TestCase):
         self.assertEqual(self.request.method, "POST")
         self.assertEqual(self.request.headers["Authorization"], "Bearer " + TOKEN)
         self.assertNotIn(TOKEN.encode(), self.request.data)
-        self.assertEqual(self.request.headers["Idempotency-key"], "zeus-task-123-attempt-1")
+        expected_hash = k.hashlib.sha256(self.request.data).hexdigest()
+        self.assertEqual(self.request.headers["Idempotency-key"], "zeus-" + expected_hash)
+        self.assertEqual(receipt.request_sha256, expected_hash)
         body = json.loads(self.request.data)
         self.assertTrue(body["waitForCompletion"])
         self.assertFalse(body["deliver"])
@@ -79,6 +81,54 @@ class KimiClawAdapterTests(unittest.TestCase):
         envelope = json.loads(body["message"])
         self.assertEqual(envelope["authority"], "simulation-only")
         self.assertEqual(envelope["task"]["allowed_paths"], ["docs/cloud/pilot-result.md"])
+
+    def test_same_payload_reuses_body_bound_key(self):
+        first = self.dispatch()
+        first_key = self.request.headers["Idempotency-key"]
+        first_body = self.request.data
+        second = self.dispatch()
+        self.assertEqual(self.request.data, first_body)
+        self.assertEqual(self.request.headers["Idempotency-key"], first_key)
+        self.assertEqual(first.request_sha256, second.request_sha256)
+
+    def test_every_authority_relevant_payload_change_gets_a_new_key(self):
+        self.dispatch()
+        baseline = self.request.headers["Idempotency-key"]
+        variants = (
+            {"task": task(task_id="task-124")},
+            {"task": task(workspace_id="zeus-other")},
+            {"task": task(goal="Create a different allowed result.")},
+            {"task": task(base_sha="b" * 40)},
+            {"task": task(allowed_paths=("docs/cloud/other-result.md",))},
+            {"task": task(budget_sek=1)},
+            {"agent_id": "zeus-pilot-other"},
+        )
+        keys = set()
+        for changes in variants:
+            with self.subTest(changes=changes):
+                self.dispatch(**changes)
+                key = self.request.headers["Idempotency-key"]
+                self.assertNotEqual(key, baseline)
+                keys.add(key)
+        self.assertEqual(len(keys), len(variants))
+
+    def test_key_is_opaque_and_legacy_caller_key_cannot_control_it(self):
+        goal = "raw-goal-must-not-appear"
+        workspace = "raw-workspace-must-not-appear"
+        receipt = self.dispatch(task=task(goal=goal, workspace_id=workspace))
+        key = self.request.headers["Idempotency-key"]
+        self.assertRegex(key, r"^zeus-[0-9a-f]{64}$")
+        self.assertEqual(key, "zeus-" + receipt.request_sha256)
+        for raw in (TOKEN, goal, workspace, "task-123"):
+            self.assertNotIn(raw, key)
+
+        opener = mock.Mock()
+        with self.assertRaises(TypeError):
+            k.dispatch(
+                task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
+                idempotency_key="caller-controlled-key", opener=opener,
+            )
+        opener.assert_not_called()
 
     def test_default_transport_pins_ip_and_ignores_environment_proxy(self):
         created = []
@@ -115,7 +165,6 @@ class KimiClawAdapterTests(unittest.TestCase):
                                   side_effect=AssertionError("proxy-aware urllib used")):
             k.dispatch(
                 task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
-                idempotency_key="zeus-task-123-attempt-1",
                 resolver=resolver, connection_factory=Connection,
             )
         self.assertEqual(len(created), 1)
@@ -218,7 +267,6 @@ class KimiClawAdapterTests(unittest.TestCase):
                 self.assertRaisesRegex(k.KimiClawPilotError, "capacity exhausted"):
             k.dispatch(
                 task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
-                idempotency_key="zeus-task-123-attempt-1",
                 resolver=resolver, connection_factory=connection,
             )
         resolver.assert_not_called()
@@ -231,7 +279,6 @@ class KimiClawAdapterTests(unittest.TestCase):
         with self.assertRaisesRegex(k.KimiClawPilotError, "non-global"):
             k.dispatch(
                 task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
-                idempotency_key="zeus-task-123-attempt-1",
                 resolver=lambda *_a, **_k: [
                     (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443))
                 ],
@@ -247,7 +294,6 @@ class KimiClawAdapterTests(unittest.TestCase):
         with self.assertRaisesRegex(k.KimiClawPilotError, "transport failed"):
             k.dispatch(
                 task(), hook_url=URL, pinned_hostname=HOST, hook_token=TOKEN,
-                idempotency_key="zeus-task-123-attempt-1",
                 resolver=resolver, connection_factory=connection,
             )
         resolver.assert_called_once()
@@ -331,7 +377,6 @@ class KimiClawAdapterTests(unittest.TestCase):
                     hook_url=URL,
                     pinned_hostname=HOST,
                     hook_token=TOKEN,
-                    idempotency_key="zeus-task-123-attempt-1",
                     opener=opener,
                     resolver=resolver,
                     connection_factory=connection,
@@ -359,7 +404,6 @@ class KimiClawAdapterTests(unittest.TestCase):
                 hook_url=URL,
                 pinned_hostname=HOST,
                 hook_token=TOKEN,
-                idempotency_key="zeus-task-123-attempt-1",
                 opener=opener,
             )
         opener.assert_not_called()
