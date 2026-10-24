@@ -121,9 +121,12 @@
     "132",
     "146",
     "148",
-    "152"
+    "152",
+    "153"
   ],
   "driftordning": {
-    "148": "Uppdaterad worker_v1_2.py och desktop_agent_v1_2.py ska driftsättas före eller samtidigt med migration 148; annars stoppas bevakningsfynd utan anvandning fail-closed."
+    "148": "Uppdaterad worker_v1_2.py och desktop_agent_v1_2.py ska driftsättas före eller samtidigt med migration 148; annars stoppas bevakningsfynd utan anvandning fail-closed.",
+    "152": "Kör efter migration 146; återställer färsk-gren-ACL för Board OS-triggerfunktionerna.",
+    "153": "Kör direkt efter migration 152; bevarar 146:s striktare trigger-only-ACL för enforce_budget_caps."
   }
 }
