@@ -15,6 +15,32 @@ insert into agent_workers (name, version, capabilities)
 select 'kain-gateway', '154', array['kain']::text[]
 where not exists (select 1 from agent_workers where name = 'kain-gateway');
 
+-- Extend the existing task-budget guard with one narrowly scoped internal
+-- creator flag. The Kain RPC validates owner + amount before setting it.
+create or replace function zeus_uppdrag_budget_guard()
+returns trigger language plpgsql set search_path=public as $$
+declare
+  standard numeric := (zeus_installning('uppdrag.standardbudget_sek') #>> '{}')::numeric;
+begin
+  if tg_op='UPDATE' then
+    if new.budget_sek is distinct from old.budget_sek and not public.is_admin() then
+      raise exception 'zeus_spärr: bara ägaren ändrar ett uppdrags budget';
+    end if;
+    return new;
+  end if;
+  if new.budget_sek is null then
+    new.budget_sek := standard;
+  elsif new.budget_sek <> standard and not public.is_admin()
+        and not (new.bygg_godkannande_id is not null
+                 and coalesce(current_setting('zeus.bygg_fn',true),'')='1')
+        and not (new.projekt_id is not null
+                 and coalesce(current_setting('zeus.projekt_fn',true),'')='1')
+        and coalesce(current_setting('zeus.kain_fn',true),'') <> '1' then
+    raise exception 'zeus_spärr: bara ägaren sätter en egen budget för ett uppdrag';
+  end if;
+  return new;
+end $$;
+
 -- The old creator could enqueue an unreserved paid effect. Keep the RPC name
 -- for a clear fail-closed error, but require callers to move to v2.
 create or replace function zeus_kain_uppdrag_skapa(
@@ -95,6 +121,7 @@ begin
   v_goal := left(coalesce(nullif(btrim(p_payload ->> 'goal'), ''),
                           p_agent_profile || ' / ' || p_idempotency_key), 950);
   perform set_config('zeus.direkt_fn', '1', true);
+  perform set_config('zeus.kain_fn', '1', true);
   insert into agent_tasks (
     goal, status, approval_required, claimed_by, claimed_at,
     source, workspace_id, budget_sek, kostnadsvag
@@ -103,6 +130,7 @@ begin
     'kain', v_ws.id, round(p_budget_sek, 4), 'direkt'
   ) returning * into v_task;
   perform set_config('zeus.direkt_fn', '', true);
+  perform set_config('zeus.kain_fn', '', true);
 
   -- Existing trigger zeus_uppdrag_reservation_claim performs the shared,
   -- serialised global-budget check and creates exactly one reservation.
@@ -182,10 +210,13 @@ begin
   if v_job.attempts + 1 > v_job.max_attempts then
     update kain_uppdrag set status='failed', error='max_attempts', completed_at=now()
      where id=v_job.id;
-    update agent_tasks set status='cancelled', error='kain_terminal: max_attempts', cost_sek=0
+    -- A prior attempt may already have crossed the provider boundary. Move
+    -- through pending so the normal worker retry trigger does not reschedule,
+    -- then terminal-fail with NULL cost: reservation becomes okand_kostnad.
+    update agent_tasks set status='pending', claimed_by=null, claimed_at=null
      where id=v_job.task_id;
     perform set_config('zeus.uppdrag_fn','1',true);
-    update agent_tasks set status='failed', i_felko=true, felko_at=now(),
+    update agent_tasks set status='failed', cost_sek=null, i_felko=true, felko_at=now(),
            felko_orsak='Kain nådde max_attempts' where id=v_job.task_id;
     perform set_config('zeus.uppdrag_fn','',true);
     perform kain_event_logga(v_job.id, 'fel', '{"orsak":"max_attempts"}'::jsonb);
@@ -279,9 +310,20 @@ begin
   end if;
   update kain_uppdrag set status='cancelled',completed_at=now(),
     error=coalesce(p_motivering,'stoppad av ägaren') where id=v_job.id;
-  if v_job.task_id is not null then
+  if v_job.task_id is not null and v_job.attempts=0 then
     update agent_tasks set status='cancelled',error=coalesce(p_motivering,'stoppad av ägaren'),
       cost_sek=0,completed_at=now() where id=v_job.task_id;
+  elsif v_job.task_id is not null then
+    -- After any claim the provider boundary may have been crossed. Preserve
+    -- the reservation as unknown cost until the owner reconciles it.
+    update agent_tasks set status='pending',claimed_by=null,claimed_at=null
+      where id=v_job.task_id;
+    perform set_config('zeus.uppdrag_fn','1',true);
+    update agent_tasks set status='failed',error=coalesce(p_motivering,'stoppad av ägaren'),
+      cost_sek=null,i_felko=true,felko_at=now(),
+      felko_orsak='Kain stoppades efter minst en claim; kostnaden måste stämmas av'
+      where id=v_job.task_id;
+    perform set_config('zeus.uppdrag_fn','',true);
   end if;
   insert into kain_uppdrag_events(uppdrag_id,event,data)
   values(v_job.id,'stoppad',jsonb_build_object('motivering',p_motivering));
@@ -301,7 +343,7 @@ returns table(test text, ok boolean, detalj text)
 language plpgsql security definer set search_path=public as $$
 declare
   v_key text := 'selftest-154-'||substr(replace(gen_random_uuid()::text,'-',''),1,16);
-  v_first jsonb; v_dup jsonb; v_task uuid; v_msg text;
+  v_first jsonb; v_dup jsonb; v_second jsonb; v_task uuid; v_token uuid; v_msg text;
 begin
   begin
     v_first := zeus_kain_uppdrag_skapa_v2('zeus',v_key,'zeus-pilot-agent',
@@ -318,6 +360,28 @@ begin
       v_msg := 'central reservation saknas';
     elsif not exists(select 1 from kain_uppdrag where id=(v_first->>'id')::uuid and task_id=v_task) then
       v_msg := 'Kain-raden saknar task_id';
+    end if;
+
+    update kain_uppdrag set status='running',attempts=1,claimed_by='selftest',
+      lease_until=now()+interval '5 minutes' where id=(v_first->>'id')::uuid;
+    perform zeus_kain_uppdrag_stoppa((v_first->>'id')::uuid,'selftest running stop');
+    if v_msg is null and not exists(select 1 from zeus_uppdrag_reservation
+      where task_id=v_task and status='okand_kostnad') then
+      v_msg := 'running-stop frisläppte en okänd kostnad';
+    end if;
+
+    v_second := zeus_kain_uppdrag_skapa_v2('zeus',v_key||'-max','zeus-pilot-agent',
+      jsonb_build_object('goal','selftest 154 max'),0.01,1,100);
+    insert into kain_tokens(name,token_sha256,workspace_ids)
+    values('selftest-154-'||substr(v_key,14,12),repeat('d',64),
+      array[(select id from zeus_workspaces where slug='zeus')])
+    returning id into v_token;
+    update kain_uppdrag set status='running',attempts=1,claimed_by='selftest',
+      lease_until=now()-interval '1 second' where id=(v_second->>'id')::uuid;
+    perform count(*) from kain_claim(v_token,'selftest',300);
+    if v_msg is null and not exists(select 1 from zeus_uppdrag_reservation
+      where task_id=(v_second->>'task_id')::uuid and status='okand_kostnad') then
+      v_msg := 'max_attempts frisläppte en okänd kostnad';
     end if;
     begin
       perform zeus_kain_uppdrag_skapa('zeus',v_key||'-legacy','zeus-pilot-agent','{}'::jsonb,1,100);
