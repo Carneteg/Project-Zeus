@@ -216,8 +216,8 @@ class Poller:
             värde = resultat.get(räknare, 0)
             if not isinstance(värde, int) or isinstance(värde, bool) or värde < 0:
                 raise RuntimeError(f"{räknare} måste vara ett heltal >= 0")
-        kostnad = resultat.get("cost_sek", 0.0)
-        if not isinstance(kostnad, (int, float)) or isinstance(kostnad, bool) or kostnad < 0:
+        kostnad = resultat.get("cost_sek")
+        if kostnad is not None and (not isinstance(kostnad, (int, float)) or isinstance(kostnad, bool) or kostnad < 0):
             raise RuntimeError("cost_sek måste vara ett tal >= 0")
         return resultat
 
@@ -247,7 +247,7 @@ class Poller:
                 fel=resultat.get("error") if resultat["status"] == "failed" else None,
                 tokens_in=resultat.get("tokens_in", 0),
                 tokens_out=resultat.get("tokens_out", 0),
-                cost_sek=resultat.get("cost_sek", 0.0),
+                cost_sek=resultat.get("cost_sek"),
             )
             LOG.info("jobb %s %s", envelope.job_id, resultat["status"])
         except GatewayObehorig as fel:
