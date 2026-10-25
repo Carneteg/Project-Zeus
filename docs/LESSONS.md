@@ -453,3 +453,8 @@ När en agent fungerar i interaktiv shell men faller med EROFS under systemd ska
 - `cost_sek`, även exakt 0, är inte ett kostnadskvitto. Utan verifierat providerbelopp ska central reservation avslutas som `okand_kostnad`, aldrig som noll.
 - Om terminalrapportering efter leverantörsgränsen inte kan bekräftas ska pollern behålla state/evidens och stanna med en icke-omstartande exitkod för manuell avstämning.
 
+
+
+### 2026-10-25 — Central agentpuls får inte bli en andra exekverings- eller budgetväg
+
+Kain-instansers liveness skrivs i samma databastransaktion som befintligt claim/heartbeat och läses via en separat ägar-RPC. Dashboarden får aldrig läsa tokenidentitet eller tabellen direkt. Online-status är färsk puls, inte bevis på lyckad modellkörning; redundans kräver minst två färska instanser. Okänd kostnad hämtas från den centrala reservationen och visas aldrig som noll. UI:t återanvänder den befintliga refreshrundan och ritar inte om oförändrad status.
