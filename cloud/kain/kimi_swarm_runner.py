@@ -14,7 +14,6 @@ import os
 import stat
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 from .kimi_swarm_contract import PROFILE, sha256_json, validate_payload
@@ -25,12 +24,8 @@ SEK_PER_USD_CEILING = 15.0
 INPUT_USD_PER_MTOK_CEILING = 6.0
 OUTPUT_USD_PER_MTOK_CEILING = 30.0
 SYSTEM_INPUT_TOKEN_RESERVE = 50000
-OPENCLAW_PATH = Path("/usr/local/bin/openclaw")
+OPENCLAW_PATH = Path("/usr/bin/openclaw")
 OPENCLAW_SHA256_PATH = Path("/etc/zeus/openclaw.sha256")
-TOOL_FREE_OVERRIDE = json.dumps({
-    "tools": {"gatewayPolicy": {"allow": []}},
-    "models": {"providers": {"moonshot": {"maxTokens": 2048}}},
-}, separators=(",", ":"))
 
 
 def _reply_text(data: object) -> str:
@@ -123,31 +118,21 @@ def _worst_case_sek(prompt: str, max_output_tokens: int) -> float:
 
 
 def _run_agent(binary: str, prompt: str, timeout_seconds: int) -> tuple[str, float, str]:
-    with tempfile.NamedTemporaryFile(
-        mode="w", encoding="utf-8", suffix=".md", delete=False
-    ) as handle:
-        prompt_path = Path(handle.name)
-        handle.write(prompt)
-    try:
-        completed = subprocess.run(
-            [
-                binary, "agent", "exec",
-                "--message-file", str(prompt_path),
-                "--model", "moonshot/kimi-k3",
-                "--thinking", "low",
-                "--config-override", TOOL_FREE_OVERRIDE,
-                "--timeout", str(timeout_seconds),
-                "--json",
-            ],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            timeout=timeout_seconds + 60,
-            check=False,
-        )
-    finally:
-        prompt_path.unlink(missing_ok=True)
+    completed = subprocess.run(
+        [
+            binary, "agent",
+            "--agent", PROFILE,
+            "--message", prompt,
+            "--timeout", str(timeout_seconds),
+            "--json",
+        ],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        timeout=timeout_seconds + 60,
+        check=False,
+    )
     if completed.returncode != 0:
         raise RuntimeError(
             f"openclaw exit {completed.returncode}: "
