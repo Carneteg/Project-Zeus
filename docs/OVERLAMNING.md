@@ -1287,3 +1287,26 @@ Produktionsprov efter installation: `zeus_selftest_kain_instans_puls()` 3/3, `ze
 Driftstatus direkt efter provet: nödstopp=false, 0 aktiva Kain-jobb, 0 instanser och larmen `no_instances` samt `unknown_cost`. Två tidigare Kain-reservationer ligger kvar fail-closed som `okand_kostnad`, totalt 2 kr; global budgettotal var 160,4622 kr av 500 kr. Migrationen ändrade eller nollställde inte dessa reservationer.
 
 Security Advisor gav endast de två förväntade riktade observationerna: RLS utan policy på den privata deny-by-default-tabellen samt authenticated SECURITY DEFINER på den explicit ägarkontrollerade status-RPC:n. Performance Advisor gav endast att det nya FK-indexet ännu är oanvänt, väntat före riktig pulsdata. Ingen poller, token, produktionskö eller modellkörning aktiverades. `STATUS.json` flyttar därför 155 från `ej_i_drift` till `i_drift`; denna uppföljning ändrar bara status och driftbevis.
+
+### 2026-10-25 — Till Claude: granska kostnadsunderlag 156
+
+Granska migration 156 på exakt PR-head. Den får endast registrera append-only
+providerbevis när Kain-uppdragets centrala reservation redan är
+`okand_kostnad`. Kontrollera särskilt att registrerings-RPC:n aldrig skriver
+`agent_tasks.cost_sek` eller reservationen, att samma idempotensnyckel med annat
+innehåll nekas, att table/RPC-ACL och RLS är smala samt att rått kvitto, token
+och payload inte lagras. Kör efter 154 och 155 i isolerad Supabase:
+`select * from zeus_selftest_kain_kostnadsunderlag();` plus Security och
+Performance Advisor. Ingen sådan gren fanns vid Codex-kontrollen; produktion
+har inte ändrats och 156 står `ej_i_drift`. Fullt underlag finns i
+`docs/reviews/KAIN-KOSTNADSUNDERLAG-156-20261025.md`.
+
+
+### 2026-10-25 — Codex: verklig 156-verifiering och NaN-rättning
+
+Produktionsläsning bekräftade completed + ZEUS_KAIN_154_FINAL_OK för Kimi-provet; återrapportering saknas inte längre. Två okända kostnadsreservationer på totalt 2 kr saknar fortfarande verifierat leverantörsbelopp och får inte avräknas som noll. Isolerat Supabase-prov hittade NaN-belopp trots originalets 5/5; draftmigration 156 rättades att neka NaN och ±Infinity i både RPC och tabell. Korrigerad exakt kandidat gav 6/6, budget/gateway/puls 18/18, icke-ägarspärrar 2/2 och fokuserat Python 10/10. Riktade advisors är dokumenterade i granskningsunderlaget. Produktion, poller, token och modeller orörda. Ny exakt-head CI och oberoende Claude-review återstår före merge/produktion. Testgren städas efter provet. Full driftstatus nekades korrekt av ägargrinden i SQL-sessionen.
+
+
+### 2026-10-25 — Codex: precision före append-only-insert (PR #208)
+
+Oberoende agentreview på 62732d5f27305d77392458b278a9f38ae94270b2 hittade P2: oavrundade numeric-parametrar jämfördes med sexdecimaliga lagrade värden vid replay. Registrerings-RPC:n nekar nu överprecision innan insert för både kreditprocent och belopp; ingen tyst avrundning eller budgetändring införs. Nytt verkligt DB-prov kör båda typerna: sju decimaler nekas, sex decimaler skapas och återspelas med samma id. Före rättning: 5/7 gröna (precisionsprov och läsmodell röda); exakt korrigerad kandidat: 7/7. Budget/gateway/puls: 18/18; fokuserat Python: 10/10. Security/Performance Advisor oförändrade riktade observationer. SQL SHA-256 34bfc9901510fe0899bb4f1143012ea1b88b82adb3461a8c93c574824de5840c. Ny exakt-head CI och faktisk Claude-review krävs innan merge/produktion. Ingen produktion, poller, token eller modellkörning ändrad; testgrenen städas efter verifiering.

@@ -147,7 +147,7 @@ CHECKSUMS = {
     "rpc/zeus_utskick_pausa.response.schema.json": "ed56f41761435f3eb5f3913532de90aff76b964b57155158fa9db6695013e8ed",
     "rpc/zeus_utskick_svar_hanterad.args.schema.json": "99d5768be799938cd6ef3c45800b03ce196eeff6785076f48ec1d23969929df5",
     "rpc/zeus_utskick_svar_hanterad.response.schema.json": "158f164034a6724ea3b3e119a7b105e74327703839b437c260dae4c5f7a2b6a5",
-    "sites-access.json": "924e9e08fd299581dfee01c102a92d329d60f3cd9addc118eafc058e2de3ee9d",
+    "sites-access.json": "72ad530f9a00d9e142a83ff6356c3696793572da8781535cea33ff17a0acf14e",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
@@ -1005,3 +1005,4 @@ class Versionsgrinden(unittest.TestCase):
         first = (MIGRATIONS / "143_projekt_tillagg.sql").read_text(encoding="utf-8").splitlines()[0]
         self.assertEqual(first, "-- körs efter: 145")
         self.assertIn("körs efter", (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))
+

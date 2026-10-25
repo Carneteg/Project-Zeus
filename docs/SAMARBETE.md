@@ -441,3 +441,25 @@ Den konfliktande draften #196 porterades utan gamla dokumentkonflikter till `cod
 - **Nytt bevis:** lokal statisk kontraktsvit 4/4 grön. Ändringen binder nya Kain-jobb till befintlig `agent_tasks`-reservation och nekar claim utan den.
 - **Kostnad:** 0 kr faktisk modell-/driftkostnad; inget Kain-modellanrop och ingen produktionsmigration körd.
 - **Nästa grind:** full GitHub-CI och oberoende review på exakt PR-head; därefter isolerat DB-självtest. Produktion och betalt liveprov är fortsatt blockerade tills dessa bevis finns och extern kostnadsgräns/PAYG-läge är verifierat.
+
+
+### 2026-10-25 — Codex: append-only kostnadsunderlag 156
+
+Codex bygger migration 156 från `main@b9c66f9070ffd7bfb1040f03b16e21b9444160d1`.
+En privat append-only-tabell och två ägar-RPC:er registrerar respektive läser
+typade providerbevis för Kain-reservationer som redan är `okand_kostnad`.
+Ingen funktion avräknar, frisläpper eller sätter `cost_sek`; läsmodellen visar
+fortsatt blockerad avstämning. 10/10 fokuserade kontraktstester är gröna.
+Endast produktionsgrenen fanns i Supabase, så inget DB-självtest eller advisor
+kördes och ingen ny betald gren skapades. 156 står `ej_i_drift`; exakt-head CI,
+isolerat PostgreSQL-prov och Claude-review krävs före merge eller produktion.
+
+
+### 2026-10-25 — Codex: verklig 156-verifiering och NaN-rättning
+
+Produktionsläsning bekräftade completed + ZEUS_KAIN_154_FINAL_OK för Kimi-provet; återrapportering saknas inte längre. Två okända kostnadsreservationer på totalt 2 kr saknar fortfarande verifierat leverantörsbelopp och får inte avräknas som noll. Isolerat Supabase-prov hittade NaN-belopp trots originalets 5/5; draftmigration 156 rättades att neka NaN och ±Infinity i både RPC och tabell. Korrigerad exakt kandidat gav 6/6, budget/gateway/puls 18/18, icke-ägarspärrar 2/2 och fokuserat Python 10/10. Riktade advisors är dokumenterade i granskningsunderlaget. Produktion, poller, token och modeller orörda. Ny exakt-head CI och oberoende Claude-review återstår före merge/produktion. Testgren städas efter provet. Full driftstatus nekades korrekt av ägargrinden i SQL-sessionen.
+
+
+### 2026-10-25 — Codex: precision före append-only-insert (PR #208)
+
+Oberoende agentreview på 62732d5f27305d77392458b278a9f38ae94270b2 hittade P2: oavrundade numeric-parametrar jämfördes med sexdecimaliga lagrade värden vid replay. Registrerings-RPC:n nekar nu överprecision innan insert för både kreditprocent och belopp; ingen tyst avrundning eller budgetändring införs. Nytt verkligt DB-prov kör båda typerna: sju decimaler nekas, sex decimaler skapas och återspelas med samma id. Före rättning: 5/7 gröna (precisionsprov och läsmodell röda); exakt korrigerad kandidat: 7/7. Budget/gateway/puls: 18/18; fokuserat Python: 10/10. Security/Performance Advisor oförändrade riktade observationer. SQL SHA-256 34bfc9901510fe0899bb4f1143012ea1b88b82adb3461a8c93c574824de5840c. Ny exakt-head CI och faktisk Claude-review krävs innan merge/produktion. Ingen produktion, poller, token eller modellkörning ändrad; testgrenen städas efter verifiering.

@@ -458,3 +458,23 @@ När en agent fungerar i interaktiv shell men faller med EROFS under systemd ska
 ### 2026-10-25 — Central agentpuls får inte bli en andra exekverings- eller budgetväg
 
 Kain-instansers liveness skrivs i samma databastransaktion som befintligt claim/heartbeat och läses via en separat ägar-RPC. Dashboarden får aldrig läsa tokenidentitet eller tabellen direkt. Online-status är färsk puls, inte bevis på lyckad modellkörning; redundans kräver minst två färska instanser. Okänd kostnad hämtas från den centrala reservationen och visas aldrig som noll. UI:t återanvänder den befintliga refreshrundan och ritar inte om oförändrad status.
+
+
+### 2026-10-25 — Kostnadsbevis är inte samma sak som avräkning
+
+Ett leverantörskvitto, en kreditprocent eller ett supportsvar får registreras
+som append-only-bevis men får inte i samma väg skriva `cost_sek`, avräkna eller
+frisläppa reservationen. Underlag och bokföringsbeslut är två olika steg. Rått
+providerinnehåll lagras inte i databasen: behåll en icke-hemlig referens och en
+SHA-256, validera typade beloppsfält och låt `okand_kostnad` ligga kvar tills en
+separat granskad avstämningsregel finns. (2026-10-25)
+
+
+### 2026-10-25 — Vänta på grenreplay och pröva icke-finita numeric-värden
+
+En Supabase-gren i CREATING_PROJECT kan visa bara en del av migrationshistoriken; saknade tabeller är då inte bevis på en gammal slutbas. Vänta på färdig replay före basinstallation. PostgreSQL numeric behandlar NaN som större än ändliga tal, så belopp >= 0 räcker inte. Neka NaN och ±Infinity vid RPC-gränsen och i tabellvillkor; bevisa med negativa DB-prov. 156-provet fångade NaN trots fem gröna normalfall.
+
+
+### 2026-10-25 — Validera numeric-precision före append-only-lagring
+
+RPC-parametrar av typen numeric kan bära fler decimaler än numeric(p,6)-kolumner. Om insert avrundar men replay jämför originalparametern faller identiska återförsök som konflikter. Neka överprecision före första skrivning eller använd samma uttryckliga kanonisering för lagring och replay. Bevisa båda typerna (kredit och belopp) med röda/gröna DB-prov, inte bara heltal eller 0,01.
