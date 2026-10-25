@@ -494,6 +494,32 @@ class Vaxeln(unittest.TestCase):
             self.assertEqual(sha(copy), sha(CONTRACTS / rel), f"Edge Functionens kopia av {rel} skiljer sig")
 
 
+
+class ZeusDialogen(unittest.TestCase):
+    def test_contract_copies_env_owner_and_live_origin(self):
+        root = REPO / "supabase" / "functions" / "zeus-dialog"
+        for name in ("request.schema.json", "response.schema.json", "error.schema.json"):
+            self.assertEqual(sha(root / "schemas" / name), sha(CONTRACTS / "zeus-dialog" / name), name)
+        src = (root / "index.ts").read_text(encoding="utf-8")
+        self.assertIn('rpc("is_admin"', src)
+        self.assertIn('if (!owner)', src)
+        self.assertIn('"https://zeus-kommandobrygga.tobias-carneteg.chatgpt.site"', src)
+        self.assertIn('req.method === "OPTIONS"', src)
+        self.assertIn('"/functions/v1/vaxel"', src)
+        allowed = set(load("installningar.json")["infrastruktur_env"]["supabase/functions/zeus-dialog"])
+        used = set(re.findall(r'Deno\.env\.get\("([A-Z_]+)"\)', src))
+        self.assertEqual(used, allowed)
+        self.assertEqual(load("sites-access.json")["functions"]["zeus-dialog"],
+                         "zeus-dialog/request.schema.json")
+
+    def test_dialog_has_no_tools_or_browser_chosen_model(self):
+        src = (REPO / "supabase" / "functions" / "zeus-dialog" / "index.ts").read_text(encoding="utf-8")
+        request = load("zeus-dialog/request.schema.json")
+        self.assertNotIn("model", request["properties"])
+        self.assertNotIn("tools", request["properties"])
+        self.assertNotRegex(src, r'request:\s*\{[^}]*tools', "dialogen får inte skicka verktyg")
+
+
 class Nyckelkontrollen(unittest.TestCase):
     def test_contract_files_exist_and_env_is_infrastructure_only(self):
         reg = load("installningar.json")
@@ -511,7 +537,7 @@ class Nyckelkontrollen(unittest.TestCase):
         self.assertIn('req.method === "OPTIONS"', src)
         self.assertIn("...cors(origin)", src)
         # Kommandobryggan på Vercel (2026-10-15) och den gamla adressen; inget jokertecken.
-        self.assertIn('"https://project-zeus-sites-admin.vercel.app"', src)
+        self.assertIn('"https://project-zeus-sites-admin.vercel.app"', src)\n        self.assertIn('"https://zeus-kommandobrygga.tobias-carneteg.chatgpt.site"', src)
         self.assertNotIn('"Access-Control-Allow-Origin": "*"', src)
         self.assertIn("authorization, x-client-info, apikey, content-type", src)
 
