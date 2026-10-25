@@ -47,6 +47,33 @@ export function injectGovernance(r: VaxelRequest): VaxelRequest {
   return { ...r, request: { ...r.request, system } };
 }
 
+/** Modellers styrvarningar är en separat kontrollsignal, även när rollen
+ * normalt svarar med verktygsdata. Vi söker bara efter markören i början av
+ * en sträng och journalför hela anropet som en eskalering i Växeln. */
+export function governanceFlag(content: unknown): string | null {
+  const visit = (value: unknown): string | null => {
+    if (typeof value === "string") {
+      const text = value.trimStart();
+      return text.startsWith("[GOVERNANCE_FLAG]") ? text.slice(0, 500) : null;
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        const found = visit(item);
+        if (found) return found;
+      }
+      return null;
+    }
+    if (value && typeof value === "object") {
+      for (const item of Object.values(value as Record<string, unknown>)) {
+        const found = visit(item);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+  return visit(content);
+}
+
 /** Kontrollera ett anrop mot contracts/vaxel/request.schema.json. */
 export function validateRequest(body: unknown): string[] {
   const e: string[] = [];
