@@ -473,3 +473,8 @@ separat granskad avstämningsregel finns. (2026-10-25)
 ### 2026-10-25 — Vänta på grenreplay och pröva icke-finita numeric-värden
 
 En Supabase-gren i CREATING_PROJECT kan visa bara en del av migrationshistoriken; saknade tabeller är då inte bevis på en gammal slutbas. Vänta på färdig replay före basinstallation. PostgreSQL numeric behandlar NaN som större än ändliga tal, så belopp >= 0 räcker inte. Neka NaN och ±Infinity vid RPC-gränsen och i tabellvillkor; bevisa med negativa DB-prov. 156-provet fångade NaN trots fem gröna normalfall.
+
+
+### 2026-10-25 — Validera numeric-precision före append-only-lagring
+
+RPC-parametrar av typen numeric kan bära fler decimaler än numeric(p,6)-kolumner. Om insert avrundar men replay jämför originalparametern faller identiska återförsök som konflikter. Neka överprecision före första skrivning eller använd samma uttryckliga kanonisering för lagring och replay. Bevisa båda typerna (kredit och belopp) med röda/gröna DB-prov, inte bara heltal eller 0,01.

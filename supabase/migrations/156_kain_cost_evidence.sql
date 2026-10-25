@@ -111,6 +111,11 @@ begin
     raise exception 'kain_spärr: underlagstyp och beloppsfält stämmer inte';
   end if;
 
+  if (p_kredit_procent is not null and p_kredit_procent<>round(p_kredit_procent,6))
+     or (p_belopp is not null and p_belopp<>round(p_belopp,6)) then
+    raise exception 'kain_spärr: högst sex decimaler tillåts i kostnadsunderlag';
+  end if;
+
   select k.id into v_uppdrag_id
     from kain_uppdrag k
     join agent_tasks a on a.id=k.task_id
@@ -231,6 +236,7 @@ declare
   v_validering_ok boolean:=false; v_lasning_ok boolean:=false;
   v_konflikt_ok boolean:=false; v_acl_ok boolean:=false;
   v_finita_ok boolean:=true; v_special numeric;
+  v_precision_ok boolean:=true; v_kind text; v_receipt_key text;
   v_msg text;
 begin
   v_acl_ok:=(select relrowsecurity from pg_class where oid='kain_kostnadsunderlag'::regclass)
@@ -302,13 +308,47 @@ begin
       end;
     end loop;
 
+    foreach v_kind in array array['currency_receipt','subscription_credit'] loop
+      v_receipt_key:=v_key||'-precision-'||v_kind;
+      begin
+        perform zeus_kain_kostnadsunderlag_registrera(
+          v_task,v_receipt_key,'kimi',v_kind,'kimi.usage.precision',
+          repeat('d',64),
+          case when v_kind='subscription_credit' then 0.1234567::numeric end,
+          case when v_kind='currency_receipt' then 0.1234567::numeric end,
+          case when v_kind='currency_receipt' then 'SEK'::text end,null);
+        v_precision_ok:=false;
+      exception when others then
+        if sqlerrm not like 'kain_spärr: högst sex decimaler%' then
+          v_precision_ok:=false;
+        end if;
+      end;
+
+      v_forsta:=zeus_kain_kostnadsunderlag_registrera(
+        v_task,v_receipt_key||'-valid','kimi',v_kind,'kimi.usage.precision',
+        repeat('e',64),
+        case when v_kind='subscription_credit' then 0.123456::numeric end,
+        case when v_kind='currency_receipt' then 0.123456::numeric end,
+        case when v_kind='currency_receipt' then 'SEK'::text end,null);
+      v_dubblett:=zeus_kain_kostnadsunderlag_registrera(
+        v_task,v_receipt_key||'-valid','kimi',v_kind,'kimi.usage.precision',
+        repeat('e',64),
+        case when v_kind='subscription_credit' then 0.123456::numeric end,
+        case when v_kind='currency_receipt' then 0.123456::numeric end,
+        case when v_kind='currency_receipt' then 'SEK'::text end,null);
+      v_precision_ok:=v_precision_ok
+        and not (v_forsta->>'duplicate')::boolean
+        and (v_dubblett->>'duplicate')::boolean
+        and v_forsta->>'id'=v_dubblett->>'id';
+    end loop;
+
     v_status:=zeus_kain_kostnadsunderlag_lasa();
     v_lasning_ok:=v_status->>'version'='1'
       and exists(select 1 from jsonb_array_elements(v_status->'poster') p
         where p->>'task_id'=v_task::text
           and p->>'blockerare'='underlag_sparat_men_avrakning_saknas'
           and (p->>'avstamning_blockerad')::boolean
-          and (p->>'underlag_antal')::integer=1)
+          and (p->>'underlag_antal')::integer=3)
       and v_status::text not like '%token_sha256%';
     raise exception 'zeus_selftest_rollback';
   exception when others then
@@ -326,6 +366,8 @@ begin
   ok:=v_msg is null and v_lasning_ok;detalj:=coalesce(v_msg,case when v_lasning_ok then 'ok' else 'läsningskontrakt föll' end);return next;
   test:='icke-finita kvittobelopp nekas före lagring';
   ok:=v_msg is null and v_finita_ok;detalj:=coalesce(v_msg,case when v_finita_ok then 'ok' else 'icke-finit belopp accepterades' end);return next;
+  test:='överprecision nekas och sex decimaler återspelas idempotent för båda typer';
+  ok:=v_msg is null and v_precision_ok;detalj:=coalesce(v_msg,case when v_precision_ok then 'ok' else 'precisions- eller replayvillkor föll' end);return next;
   test:='RLS och ACL exponerar bara ägarkontrollerade RPC:er';
   ok:=v_acl_ok;detalj:=case when v_acl_ok then 'ok' else 'RLS eller ACL är för bred' end;return next;
   return;

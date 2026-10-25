@@ -60,3 +60,10 @@ denna ändring.
 - Efter push krävs ny CI på den nya slutheaden och faktisk oberoende Claude-review. En tidigare skickad kommentar är ingen utförd review. Kvitto/leverantörsbelopp för de verkliga reservationerna saknas fortfarande; migration 156 kan lagra bevis men avräknar inte.
 
 Kandidatens SQL SHA-256: `b38189e70182a6a42e168ab76f5a925105706773d64d822a32c4d5488713156d`.
+
+
+### 2026-10-25 — Codex: precision före append-only-insert (PR #208)
+
+Oberoende agentreview på 62732d5f27305d77392458b278a9f38ae94270b2 hittade P2: oavrundade numeric-parametrar jämfördes med sexdecimaliga lagrade värden vid replay. Registrerings-RPC:n nekar nu överprecision innan insert för både kreditprocent och belopp; ingen tyst avrundning eller budgetändring införs. Nytt verkligt DB-prov kör båda typerna: sju decimaler nekas, sex decimaler skapas och återspelas med samma id. Före rättning: 5/7 gröna (precisionsprov och läsmodell röda); exakt korrigerad kandidat: 7/7. Budget/gateway/puls: 18/18; fokuserat Python: 10/10. Security/Performance Advisor oförändrade riktade observationer. SQL SHA-256 34bfc9901510fe0899bb4f1143012ea1b88b82adb3461a8c93c574824de5840c. Ny exakt-head CI och faktisk Claude-review krävs innan merge/produktion. Ingen produktion, poller, token eller modellkörning ändrad; testgrenen städas efter verifiering.
+
+Claude ska särskilt kontrollera att tidigare P2 är stängd och att ogiltig precision nekas före idempotensnyckeln kan bindas till en rad. Oberoende reviewbegäran är inte ett godkännandekvitto.
