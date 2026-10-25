@@ -23,6 +23,8 @@ Om en vald fil saknas, inte kan extraheras, har ändrade bytes eller bryter en g
 
 Projektets detaljsida har flerfilsuppladdning, anteckning, stabila referenser, senaste byggreferens och ett val per fil för om den ska ingå i AI-uppdrag. Inga publika fil-URL:er skapas.
 
+Borttagning är tvåfasig och kan återupptas efter tappade svar: filen avaktiveras först, objektet tas bort med Storage API och metadata raderas först när databasen verifierat att objektet är borta. Ett projekt med kvarvarande filer nekas radering (avsiktlig FK RESTRICT).
+
 ## Rensning 2026-10-25
 
 Produktionsdata återställdes till noll projekt, idéer, projektbyggen, mandat och projektkopplade uppdrag. Historisk kostnads- och revisionsdata behölls men kopplades loss från projekten. Fem äldre objekt i `zeus-ideunderlag` saknar nu metadata; de måste tas bort med Supabase Storage API, aldrig genom SQL mot `storage.objects`.

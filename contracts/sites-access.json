@@ -54,7 +54,9 @@
     "zeus_kain_driftstatus": null,
     "zeus_kain_kostnadsunderlag_lasa": null,
     "zeus_projektfil_registrera": "rpc/zeus_projektfil_registrera.args.schema.json",
-    "zeus_projektfil_anvand": "rpc/zeus_projektfil_anvand.args.schema.json"
+    "zeus_projektfil_anvand": "rpc/zeus_projektfil_anvand.args.schema.json",
+    "zeus_projektfil_borttagning_borja": "rpc/zeus_projektfil_borttagning_borja.args.schema.json",
+    "zeus_projektfil_borttagning_slutfor": "rpc/zeus_projektfil_borttagning_slutfor.args.schema.json"
   },
   "functions": {
     "nyckelkontroll": "nyckelkontroll/request.schema.json",

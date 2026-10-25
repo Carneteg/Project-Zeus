@@ -14,6 +14,7 @@
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
   },
   "uppladdning": {"upsert": false, "contentType": "sätts uttryckligen från filändelsen", "lost_ack": "RPC är idempotent för samma sökväg och sha256; klienten läser tillbaka metadata före eventuell objektborttagning"},
+  "borttagning": "Två faser: markera metadata och avaktivera AI, ta bort objektet med Storage API, slutför metadata först när databasen verifierar att objektet saknas. Projekt-FK är avsiktligt RESTRICT tills alla filer är borta.",
   "ratt": {"agaren": ["insert", "select", "delete"], "exekveraren": ["select"], "andra": []},
   "status": "migration 162"
 }

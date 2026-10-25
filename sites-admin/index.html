@@ -5508,7 +5508,7 @@ async function loadProjektfiler(projectId){
   const rows=files.data||[]; projektfilCache.set(projectId,rows);
   const b=build.data;
   const buildHtml=b?`<div class="pf-build"><b>Aktuellt bygge</b><code>${esc(b.referens)}</code>${safeUrl(b.url)?`<a href="${esc(safeUrl(b.url))}" target="_blank" rel="noopener">Öppna bygget</a>`:''}</div>`:'<p class="muted">Inget bygge är registrerat ännu.</p>';
-  const filesHtml=rows.length?rows.map(row=>`<article class="pf-file"><div><b>${esc(row.filnamn)}</b><code>${esc(row.referens)}</code>${row.anteckning?`<p>${esc(row.anteckning)}</p>`:''}</div><label class="pf-switch"><input type="checkbox" data-projektfil-toggle="${esc(row.id)}" data-project="${esc(projectId)}" ${row.anvand_i_ai?'checked':''}> Använd i AI-uppdrag</label></article>`).join(''):'<p class="muted">Inga projektfiler uppladdade.</p>';
+  const filesHtml=rows.length?rows.map(row=>`<article class="pf-file"><div><b>${esc(row.filnamn)}</b><code>${esc(row.referens)}</code>${row.anteckning?`<p>${esc(row.anteckning)}</p>`:''}</div><div class="pf-actions"><label class="pf-switch"><input type="checkbox" data-projektfil-toggle="${esc(row.id)}" data-project="${esc(projectId)}" ${row.anvand_i_ai?'checked':''} ${row.radering_begard?'disabled':''}> Använd i AI-uppdrag</label><button type="button" class="danger" data-projektfil-delete="${esc(row.id)}" data-project="${esc(projectId)}">${row.radering_begard?'Slutför borttagning':'Ta bort'}</button></div></article>`).join(''):'<p class="muted">Inga projektfiler uppladdade.</p>';
   target.innerHTML=buildHtml+filesHtml;
 }
 
@@ -5565,12 +5565,30 @@ document.addEventListener('change',async event=>{
   else toast(input.checked?'Filen används nu av AI.':'Filen är kvar men används inte av AI.');
   input.disabled=false; await loadProjektfiler(input.dataset.project);
 });
+document.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-projektfil-delete]');
+  if(!button)return;
+  button.disabled=true;
+  const id=button.dataset.projektfilDelete,projectId=button.dataset.project;
+  try{
+    const started=await sb.rpc('zeus_projektfil_borttagning_borja',{p_fil:id});
+    if(started.error)throw started.error;
+    if(!started.data.redan_borta){
+      const removed=await sb.storage.from(PROJEKTFIL_BUCKET).remove([started.data.storage_sokvag]);
+      if(removed.error)throw removed.error;
+    }
+    const finished=await sb.rpc('zeus_projektfil_borttagning_slutfor',{p_fil:id});
+    if(finished.error)throw finished.error;
+    toast('Projektfilen är borttagen.');
+  }catch(error){toast('Borttagningen pausades säkert: '+(error.message||error));}
+  await loadProjektfiler(projectId);
+});
 
 const projektfilerStyle=document.createElement('style');
 projektfilerStyle.textContent=`
 .projektfiler{margin-top:18px}.pf-head,.pf-file,.pf-build{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.pf-head h3{margin-top:0}
 .projektfiler form{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;padding:12px;border:1px solid var(--border);border-radius:12px}.projektfiler label{display:grid;gap:5px}.projektfiler form p{grid-column:1/-1;margin:0}
-.pf-build,.pf-file{margin-top:10px;padding:11px;border:1px solid var(--border);border-radius:10px}.pf-file code,.pf-build code{display:block;margin-top:4px;overflow-wrap:anywhere}.pf-file p{margin:5px 0 0}.pf-switch{display:flex!important;grid-auto-flow:column;white-space:nowrap}
+.pf-build,.pf-file{margin-top:10px;padding:11px;border:1px solid var(--border);border-radius:10px}.pf-file code,.pf-build code{display:block;margin-top:4px;overflow-wrap:anywhere}.pf-file p{margin:5px 0 0}.pf-actions{display:grid;gap:8px;justify-items:end}.pf-switch{display:flex!important;grid-auto-flow:column;white-space:nowrap}
 @media(max-width:720px){.projektfiler form{grid-template-columns:1fr}.pf-head,.pf-file,.pf-build{display:block}.pf-switch{margin-top:10px;white-space:normal}}
 `;
 document.head.append(projektfilerStyle);

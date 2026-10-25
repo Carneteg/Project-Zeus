@@ -36,6 +36,7 @@ def load_project_context(
         .eq("project_id", project_id)
         .eq("anvand_i_ai", True)
         .order("skapad")
+        .order("id")
         .limit(MAX_PROJECT_FILES + 1)
         .execute()
     )
