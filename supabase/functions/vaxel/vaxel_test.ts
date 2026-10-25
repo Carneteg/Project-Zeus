@@ -5,7 +5,7 @@
 import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
 import { Ajv2020 } from "npm:ajv@8.17.1/dist/2020.js";
 import {
-  actualCostSek, budgetSkip, cacheFields, callerRole, keySkipReason, providerUnavailable, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, mapDbError,
+  actualCostSek, budgetSkip, cacheFields, callerRole, keySkipReason, providerUnavailable, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, GOVERNANCE_SHA256, GOVERNANCE_SYSTEM, injectGovernance, mapDbError,
   openAIUrl, planEscalation, planRoutes, responseBody, serviceRoleCaller, settingInt, shouldFallBack, skipReason, toOpenAIChat, useTopp,
   validateRequest, verktygsId, type VaxelRequest,
 } from "./core.ts";
@@ -27,6 +27,23 @@ Deno.test("växelns validering håller med kontraktet om alla anropsexempel", as
     assertEquals(ours, contract, `${entry.name}: växeln=${ours}, kontraktet=${contract}`);
     assertEquals(ours, entry.name.includes(".ok."), `${entry.name} har fel utfall`);
   }
+});
+
+Deno.test("styrkontraktet läggs först utan att inkommande prompt muteras", async () => {
+  const original = await readJson("request.ok.json", examples) as VaxelRequest;
+  original.request.system = [{ type: "text", text: "rollspecifik regel" }];
+  const before = structuredClone(original);
+  const governed = injectGovernance(original);
+  assertEquals(original, before);
+  const system = governed.request.system as { type: string; text: string }[];
+  assertEquals(system[0], { type: "text", text: GOVERNANCE_SYSTEM });
+  assertEquals(system[1], { type: "text", text: "rollspecifik regel" });
+  assert(GOVERNANCE_SYSTEM.includes(GOVERNANCE_SHA256));
+  assert(GOVERNANCE_SYSTEM.includes("godkänd molnexekverare"));
+  assert(GOVERNANCE_SYSTEM.includes("blanda aldrig projektdata"));
+  assert(GOVERNANCE_SYSTEM.includes("två uppdragsförsök"));
+  assert(GOVERNANCE_SYSTEM.includes("[GOVERNANCE_FLAG]"));
+  assert(!GOVERNANCE_SYSTEM.includes("project_id"));
 });
 
 Deno.test("anrop som anger modell eller saknar arbetsyta underkänns", async () => {
