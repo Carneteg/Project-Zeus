@@ -8,11 +8,11 @@ JSON-filen är den maskinläsbara källan och binds med SHA-256 till varje uppdr
 - Zeus exekverar i molnet. En lokal dator är inte en produktionsworker.
 - Varje projekt är isolerat. Endast det aktuella projektets mandat, krav, filer och data får nå en modell.
 - Projektkontrakt får skärpa men aldrig försvaga Zeus grundregler.
-- Högst två försök görs. Därefter eskaleras uppdraget med orsak och underlag.
+- Högst två uppdragsförsök, två leverantörsanrop per växelbegäran och två kvalitetsrevisioner görs. Därefter eskaleras med orsak och underlag.
 - Budgetens planram är mjuk för redan startade AI-uppdrag, men ett separat nödtak är absolut.
 - Uttryckliga tak, Kimi/Kain-profiler och köp får ingen extra marginal.
 - Styr-, budget-, säkerhets- och produktionsändringar kräver oberoende granskning och verifiering.
-- Varje modell får kontraktet och måste redovisa `governance_flags`. Modellen påminner och granskar; databas, CI och workflow verkställer reglerna.
+- Varje modell får kontraktet. Om modellen upptäcker en avvikelse ska den avbryta normal leverans och börja svaret med `[GOVERNANCE_FLAG]`. Modellen påminner och granskar; databas, CI och workflow verkställer reglerna.
 
 ## Budget v1
 
