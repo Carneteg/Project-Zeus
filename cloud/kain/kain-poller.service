@@ -10,7 +10,7 @@ EnvironmentFile=%h/.config/kain/kain.env
 WorkingDirectory=__REPO__
 ExecStart=/usr/bin/python3 -m cloud.kain.poller
 Restart=on-failure
-RestartPreventExitStatus=2 3
+RestartPreventExitStatus=2 3 4
 RestartSec=10
 # Fail-closed: ingen läsning av andra användares filer, inga kärnPrivilegier.
 ProtectSystem=strict

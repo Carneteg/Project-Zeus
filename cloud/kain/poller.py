@@ -2,7 +2,8 @@
 
 Loop: claim → validera envelopen fail-closed → kör konfigurerad agentprofil
 via fast argv (aldrig någon shell, aldrig uppdragstext som kommando) →
-rapportera complete/fail, eller frigör med backoff vid fel/omstart.
+rapportera complete/fail. Efter leverantörsgränsen får ett osäkert utfall
+aldrig frigöras för automatisk omkörning.
 """
 
 from __future__ import annotations
@@ -32,6 +33,10 @@ RUNNER_TIMEOUT_DEFAULT_S = 1800
 RESULT_MAX_BYTES = 262144
 BACKOFF_BASE_S = 30
 BACKOFF_MAX_S = 3600
+STATE_VERSION = 2
+SAFE_RETRY_PHASES = frozenset({"claimed", "run_authorized"})
+UNCERTAIN_COST_PHASES = frozenset({"runner_starting", "provider_boundary", "unknown_cost"})
+BLOCKED_EXIT = 4
 
 
 @dataclass(frozen=True)
@@ -99,30 +104,149 @@ class Poller:
     def _signal(self, *_: object) -> None:
         self._stopp = True
 
+    @property
+    def health_fil(self) -> Path:
+        return self.config.spool.parent / "health.json"
+
+    @staticmethod
+    def _skriv_json_atomiskt(fil: Path, data: dict) -> None:
+        temp = fil.with_suffix(fil.suffix + ".tmp")
+        temp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        os.chmod(temp, 0o600)
+        os.replace(temp, fil)
+
+    def _skriv_health(self, status: str, *, job_id: str | None = None,
+                      felklass: str | None = None, claim_ok: bool = False) -> None:
+        """Skriv en sekretessfri lokal heartbeat som kan övervakas utan token."""
+        try:
+            tidigare: dict = {}
+            if self.health_fil.exists():
+                data = json.loads(self.health_fil.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    tidigare = data
+            nu = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            health = {
+                "schema_version": 1,
+                "status": status,
+                "updated_at": nu,
+                "last_claim_ok_at": nu if claim_ok else tidigare.get("last_claim_ok_at"),
+                "active_job_id": job_id,
+                "consecutive_claim_failures": (
+                    int(tidigare.get("consecutive_claim_failures", 0)) + 1
+                    if status == "degraded" else 0
+                ),
+                "last_error_class": felklass,
+            }
+            self._skriv_json_atomiskt(self.health_fil, health)
+        except (OSError, ValueError, TypeError) as fel:
+            LOG.warning("kunde inte skriva health-status: %s", type(fel).__name__)
+
+    def _las_state(self, state_fil: Path) -> dict:
+        data = json.loads(state_fil.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("state måste vara ett objekt")
+        return data
+
+    def _uppdatera_state(self, state_fil: Path, **andringar: object) -> dict:
+        state = self._las_state(state_fil)
+        state.update(andringar)
+        self._skriv_json_atomiskt(state_fil, state)
+        return state
+
+    def _rapportera_resultat(self, envelope: Envelope, state_fil: Path,
+                             resultat: dict) -> None:
+        state = self._las_state(state_fil)
+        kvitto = resultat.get("cost_receipt")
+        if kvitto is not None and not state.get("receipt_logged"):
+            self.gateway.progress(
+                envelope.job_id,
+                envelope.fence,
+                {"type": "cost_receipt", "receipt": kvitto},
+            )
+            self._uppdatera_state(state_fil, receipt_logged=True)
+        self.gateway.complete(
+            envelope.job_id,
+            envelope.fence,
+            resultat["status"],
+            resultat=resultat.get("result") if resultat["status"] == "completed" else None,
+            fel=resultat.get("error") if resultat["status"] == "failed" else None,
+            tokens_in=resultat.get("tokens_in", 0),
+            tokens_out=resultat.get("tokens_out", 0),
+            cost_sek=resultat.get("cost_sek"),
+        )
+
+    def _slutfor_okand_kostnad(self, job_id: str, fence: int,
+                               anledning: str, state_fil: Path) -> None:
+        self._uppdatera_state(state_fil, phase="unknown_cost")
+        try:
+            self.gateway.complete(
+                job_id, fence, "failed",
+                fel=("okand_kostnad: extern körning kan ha orsakat kostnad; "
+                     + anledning)[:2000],
+            )
+        except (GatewayError, GatewaySparr, GatewayObehorig) as fel:
+            self._skriv_health("blocked", job_id=job_id, felklass=type(fel).__name__)
+            raise SystemExit(BLOCKED_EXIT) from None
+        state_fil.unlink(missing_ok=True)
+
     def aterstall_omstart(self) -> None:
-        """Frigör claims från en tidigare körning som dog (state-filer i spool)."""
+        """Återställ utan att någonsin köra om ett möjligt debiterat anrop."""
         for state_fil in sorted(self.config.spool.glob("claim-*.json")):
+            state: dict = {}
             try:
-                state = json.loads(state_fil.read_text(encoding="utf-8"))
+                state = self._las_state(state_fil)
                 job_id = state["job_id"]
                 fence = state["fence"]
-                self.gateway.release(job_id, fence, "omstart: pollern startade om", backoff_seconds=0)
-                LOG.info("frigjorde %s efter omstart", job_id)
-            except (GatewayError, KeyError, ValueError) as fel:
-                LOG.warning("kunde inte frigöra gammal claim %s: %s", state_fil.name, redact(str(fel)))
-            finally:
-                state_fil.unlink(missing_ok=True)
+                phase = state.get("phase")
+                if phase in SAFE_RETRY_PHASES:
+                    self.gateway.release(
+                        job_id, fence, "omstart före leverantörsgräns", backoff_seconds=0
+                    )
+                    state_fil.unlink(missing_ok=True)
+                    LOG.info("frigjorde %s efter säker omstart", job_id)
+                elif phase == "result_ready":
+                    resultat = self._validera_resultat(state["resultat"])
+                    envelope = Envelope(
+                        job_id=job_id,
+                        workspace_id=state["workspace_id"],
+                        agent_profile=state["agent_profile"],
+                        payload={},
+                        attempts=int(state["attempts"]),
+                        max_attempts=int(state["max_attempts"]),
+                        fence=fence,
+                    )
+                    self._rapportera_resultat(envelope, state_fil, resultat)
+                    state_fil.unlink(missing_ok=True)
+                    LOG.info("återspelade terminalt resultat för %s", job_id)
+                else:
+                    self._slutfor_okand_kostnad(
+                        job_id, fence, "pollern startade om efter oklar körfas", state_fil
+                    )
+                    LOG.warning("slutförde %s som okand_kostnad efter omstart", job_id)
+            except SystemExit:
+                raise
+            except (GatewayError, KeyError, ValueError, TypeError, OSError) as fel:
+                LOG.error("återställning blockerad för %s: %s",
+                          state_fil.name, type(fel).__name__)
+                self._skriv_health(
+                    "blocked",
+                    job_id=state.get("job_id"),
+                    felklass=type(fel).__name__,
+                )
+                raise SystemExit(BLOCKED_EXIT) from None
 
     def _skriv_state(self, envelope: Envelope) -> Path:
         fil = self.config.spool / f"claim-{envelope.job_id}.json"
-        fil.write_text(json.dumps({
+        self._skriv_json_atomiskt(fil, {
+            "state_version": STATE_VERSION,
+            "phase": "claimed",
             "job_id": envelope.job_id,
             "workspace_id": envelope.workspace_id,
             "agent_profile": envelope.agent_profile,
             "attempts": envelope.attempts,
+            "max_attempts": envelope.max_attempts,
             "fence": envelope.fence,
-        }, ensure_ascii=False), encoding="utf-8")
-        os.chmod(fil, 0o600)
+        })
         return fil
 
     def _kör_runner(self, envelope: Envelope, state_fil: Path) -> dict:
@@ -145,6 +269,9 @@ class Poller:
         heartbeat_trad: threading.Thread | None = None
         stderr = ""
         try:
+            # Persist before Popen: a crash after this point is conservatively
+            # treated as a possible provider cost, never as a retryable claim.
+            self._uppdatera_state(state_fil, phase="runner_starting")
             process = subprocess.Popen(
                 [*self.config.runner, str(envelope_fil)],
                 stdout=subprocess.DEVNULL,
@@ -152,6 +279,7 @@ class Poller:
                 shell=False,  # hårt: aldrig någon shell, aldrig uppdragstext som kommando
                 text=True,
             )
+            self._uppdatera_state(state_fil, phase="provider_boundary")
 
             def heartbeat_loop() -> None:
                 while not stop_heartbeat.wait(HEARTBEAT_INTERVAL_S):
@@ -207,6 +335,7 @@ class Poller:
     def _validera_resultat(resultat: object) -> dict:
         if not isinstance(resultat, dict):
             raise RuntimeError("runner-resultatet måste vara ett objekt")
+        resultat = dict(resultat)
         status = resultat.get("status")
         if status not in ("completed", "failed"):
             raise RuntimeError("runner-resultatet saknar status completed|failed")
@@ -217,8 +346,43 @@ class Poller:
             if not isinstance(värde, int) or isinstance(värde, bool) or värde < 0:
                 raise RuntimeError(f"{räknare} måste vara ett heltal >= 0")
         kostnad = resultat.get("cost_sek")
-        if kostnad is not None and (not isinstance(kostnad, (int, float)) or isinstance(kostnad, bool) or kostnad < 0):
+        if kostnad is not None and (
+            not isinstance(kostnad, (int, float))
+            or isinstance(kostnad, bool)
+            or kostnad < 0
+        ):
             raise RuntimeError("cost_sek måste vara ett tal >= 0")
+
+        kvitto = resultat.get("cost_receipt")
+        verifierat: dict | None = None
+        if kostnad is not None and isinstance(kvitto, dict):
+            belopp = kvitto.get("amount_sek")
+            textfalt = ("provider", "receipt_id", "observed_at")
+            if (
+                kvitto.get("status") == "verified"
+                and isinstance(belopp, (int, float))
+                and not isinstance(belopp, bool)
+                and abs(float(belopp) - float(kostnad)) < 0.000001
+                and all(isinstance(kvitto.get(f), str) and 0 < len(kvitto[f]) <= 200
+                        for f in textfalt)
+            ):
+                verifierat = {
+                    "status": "verified",
+                    "provider": kvitto["provider"],
+                    "receipt_id": kvitto["receipt_id"],
+                    "observed_at": kvitto["observed_at"],
+                    "amount_sek": float(belopp),
+                }
+        if kostnad is not None and verifierat is None:
+            # Även explicit 0 är okänd kostnad utan verifierbart kvitto.
+            LOG.warning("kostnad utan verifierat kvitto behandlas som okand_kostnad")
+            resultat["cost_sek"] = None
+            resultat.pop("cost_receipt", None)
+        elif verifierat is not None:
+            resultat["cost_receipt"] = verifierat
+            resultat["cost_sek"] = float(kostnad)
+        else:
+            resultat.pop("cost_receipt", None)
         return resultat
 
     def hantera_jobb(self, job: dict) -> None:
@@ -234,47 +398,76 @@ class Poller:
                 except GatewayError as e:
                     LOG.error("kunde inte rapportera avvisat jobb: %s", redact(str(e)))
             return
+
         state_fil = self._skriv_state(envelope)
+        self._skriv_health("running", job_id=envelope.job_id, claim_ok=True)
         try:
             self.gateway.kor(envelope.job_id, envelope.fence)
-            resultat = self._kör_runner(envelope, state_fil)
-            resultat = self._validera_resultat(resultat)
-            self.gateway.complete(
-                envelope.job_id,
-                envelope.fence,
-                resultat["status"],
-                resultat=resultat.get("result") if resultat["status"] == "completed" else None,
-                fel=resultat.get("error") if resultat["status"] == "failed" else None,
-                tokens_in=resultat.get("tokens_in", 0),
-                tokens_out=resultat.get("tokens_out", 0),
-                cost_sek=resultat.get("cost_sek"),
-            )
+            self._uppdatera_state(state_fil, phase="run_authorized")
+            resultat = self._validera_resultat(self._kör_runner(envelope, state_fil))
+            self._uppdatera_state(state_fil, phase="result_ready", resultat=resultat)
+            self._rapportera_resultat(envelope, state_fil, resultat)
+            state_fil.unlink(missing_ok=True)
             LOG.info("jobb %s %s", envelope.job_id, resultat["status"])
         except GatewayObehorig as fel:
             LOG.error("token nekas under uppdrag: %s. Avbryter.", redact(str(fel)))
+            self._skriv_health("blocked", job_id=envelope.job_id,
+                               felklass=type(fel).__name__)
             raise SystemExit(3) from None
         except GatewaySparr as fel:
-            # T.ex. utgången lease: släpp tillbaka med backoff, någon annan tar det.
-            LOG.warning("spärr under körning, frigör: %s", redact(str(fel)))
-            self._frigör_säkert(envelope, redact(str(fel))[:500])
-        except (GatewayError, TimeoutError, RuntimeError) as fel:
-            LOG.warning("jobb misslyckades: %s", redact(str(fel)))
-            if envelope.attempts >= envelope.max_attempts:
-                self.gateway.complete(envelope.job_id, envelope.fence, "failed", fel=redact(str(fel))[:2000])
+            phase = self._las_state(state_fil).get("phase")
+            if phase in SAFE_RETRY_PHASES:
+                LOG.warning("spärr före leverantörsgräns, frigör: %s", redact(str(fel)))
+                if self._frigör_säkert(envelope, redact(str(fel))[:500]):
+                    state_fil.unlink(missing_ok=True)
             else:
-                backoff = min(BACKOFF_BASE_S * (2 ** envelope.attempts), BACKOFF_MAX_S)
-                self._frigör_säkert(envelope, redact(str(fel))[:500], backoff)
+                LOG.error("spärr efter leverantörsgräns; stoppar för avstämning")
+                self._skriv_health("blocked", job_id=envelope.job_id,
+                                   felklass=type(fel).__name__)
+                raise SystemExit(BLOCKED_EXIT) from None
+        except (GatewayError, TimeoutError, RuntimeError, OSError, ValueError) as fel:
+            phase = self._las_state(state_fil).get("phase")
+            LOG.warning("jobb misslyckades i fas %s: %s", phase, redact(str(fel)))
+            if phase in SAFE_RETRY_PHASES:
+                if envelope.attempts >= envelope.max_attempts:
+                    self.gateway.complete(
+                        envelope.job_id, envelope.fence, "failed",
+                        fel=redact(str(fel))[:2000],
+                    )
+                    state_fil.unlink(missing_ok=True)
+                else:
+                    backoff = min(BACKOFF_BASE_S * (2 ** envelope.attempts), BACKOFF_MAX_S)
+                    if self._frigör_säkert(
+                        envelope, redact(str(fel))[:500], backoff
+                    ):
+                        state_fil.unlink(missing_ok=True)
+            elif phase == "result_ready":
+                self._skriv_health("blocked", job_id=envelope.job_id,
+                                   felklass=type(fel).__name__)
+                raise SystemExit(BLOCKED_EXIT) from None
+            else:
+                self._slutfor_okand_kostnad(
+                    envelope.job_id, envelope.fence, redact(str(fel))[:1500], state_fil
+                )
         finally:
-            state_fil.unlink(missing_ok=True)
+            if not self._stopp and not state_fil.exists():
+                self._skriv_health("idle", claim_ok=True)
 
-    def _frigör_säkert(self, envelope: Envelope, anledning: str, backoff: int = 0) -> None:
+    def _frigör_säkert(self, envelope: Envelope, anledning: str,
+                       backoff: int = 0) -> bool:
         try:
-            self.gateway.release(envelope.job_id, envelope.fence, anledning, backoff_seconds=backoff)
+            self.gateway.release(
+                envelope.job_id, envelope.fence, anledning, backoff_seconds=backoff
+            )
+            return True
         except GatewayError as fel:
             LOG.error("kunde inte frigöra %s: %s", envelope.job_id, redact(str(fel)))
+            return False
 
     def loop(self, varv: int | None = None) -> None:
+        self._skriv_health("starting")
         self.aterstall_omstart()
+        self._skriv_health("idle")
         tom_raknare = 0
         kort = 0
         while not self._stopp and (varv is None or kort < varv):
@@ -286,15 +479,18 @@ class Poller:
                 raise SystemExit(3) from None
             except GatewayError as fel:
                 LOG.warning("claim misslyckades: %s", redact(str(fel)))
+                self._skriv_health("degraded", felklass=type(fel).__name__)
                 time.sleep(min(5 * (tom_raknare + 1), 60))
                 tom_raknare += 1
                 continue
             if job is None:
+                self._skriv_health("idle", claim_ok=True)
                 time.sleep(min(5 * (tom_raknare + 1), 60))
                 tom_raknare += 1
                 continue
             tom_raknare = 0
             self.hantera_jobb(job)
+        self._skriv_health("stopped")
 
 
 def main(argv: list[str] | None = None) -> int:

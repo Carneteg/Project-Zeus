@@ -445,3 +445,11 @@ När en agent fungerar i interaktiv shell men faller med EROFS under systemd ska
 - Ett jobb som kan utlösa en modell- eller verktygskostnad måste bindas till den befintliga centrala reservationen **före claim**. Efterhandsfält som `cost_sek` är redovisning, inte en kostnadsgrind.
 - Återanvänd `agent_tasks.kostnadsvag='direkt'` och `zeus_uppdrag_reservation`; bygg inte en andra budgetmotor för en ny agentadapter.
 - Historiska obundna köposter kan lämnas läsbara, men nya claims ska filtrera fail-closed på både task-bindning och levande reservation.
+
+## 2026-10-25 — Poller-retry måste följa leverantörsgränsen
+
+- Ett claim är säkert att återköra bara så länge pollern kan bevisa att runnern inte har startats. Efter `Popen`-gränsen kan timeout, exitfel, ogiltigt resultat eller förlorad lease dölja en verklig kostnad.
+- Persistenta faser (`claimed`, `run_authorized`, `runner_starting`, `provider_boundary`, `result_ready`) gör omstartsbeslut explicita. Endast de två första får frigöras automatiskt.
+- `cost_sek`, även exakt 0, är inte ett kostnadskvitto. Utan verifierat providerbelopp ska central reservation avslutas som `okand_kostnad`, aldrig som noll.
+- Om terminalrapportering efter leverantörsgränsen inte kan bekräftas ska pollern behålla state/evidens och stanna med en icke-omstartande exitkod för manuell avstämning.
+
