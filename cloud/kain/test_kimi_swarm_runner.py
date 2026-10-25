@@ -11,9 +11,9 @@ from unittest import mock
 from cloud.kain.kimi_swarm_contract import sha256_json, validate_payload
 from cloud.kain.kimi_swarm_runner import (
     TOOL_FREE_OVERRIDE,
-    _openclaw_bin,
     _reply_text,
     _run_agent,
+    _verify_openclaw,
     main,
     run,
 )
@@ -104,12 +104,13 @@ class KimiSwarmContractTest(unittest.TestCase):
             digest = Path(tmp) / "openclaw.sha256"
             digest.write_text(hashlib.sha256(binary.read_bytes()).hexdigest(), encoding="ascii")
             os.chmod(digest, 0o600)
-            with mock.patch("cloud.kain.kimi_swarm_runner.OPENCLAW_PATH", binary):
-                with mock.patch("cloud.kain.kimi_swarm_runner.OPENCLAW_SHA256_PATH", digest):
-                    self.assertEqual(_openclaw_bin(), str(binary))
-                    digest.write_text("0" * 64, encoding="ascii")
-                    with self.assertRaisesRegex(RuntimeError, "matchar inte"):
-                        _openclaw_bin()
+            self.assertEqual(
+                _verify_openclaw(binary, digest, required_uid=os.getuid()),
+                str(binary),
+            )
+            digest.write_text("0" * 64, encoding="ascii")
+            with self.assertRaisesRegex(RuntimeError, "matchar inte"):
+                _verify_openclaw(binary, digest, required_uid=os.getuid())
 
     def test_budgetkontroll_stoppar_fore_forsta_anropet(self):
         data = payload() | {"budget_cap_sek": 0.01}

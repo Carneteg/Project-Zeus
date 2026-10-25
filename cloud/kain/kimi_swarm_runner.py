@@ -86,23 +86,30 @@ def _external_id(data: dict) -> str:
     raise RuntimeError("openclaw saknar maskinläsbart sessionId/runId")
 
 
-def _openclaw_bin() -> str:
-    resolved = OPENCLAW_PATH.resolve(strict=True)
-    if resolved != OPENCLAW_PATH:
+def _verify_openclaw(resolved: Path, hash_path: Path, required_uid: int = 0) -> str:
+    resolved = resolved.resolve(strict=True)
+    if not resolved.is_absolute():
         raise RuntimeError("openclaw-binären måste vara installerad på låst absolut sökväg")
     mode = resolved.stat()
-    if mode.st_uid != 0 or mode.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+    if mode.st_uid != required_uid or mode.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
         raise RuntimeError("openclaw-binären har osäker ägare eller skrivrättighet")
-    hash_mode = OPENCLAW_SHA256_PATH.stat()
-    if hash_mode.st_uid != 0 or hash_mode.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+    hash_mode = hash_path.stat()
+    if hash_mode.st_uid != required_uid or hash_mode.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
         raise RuntimeError("openclaw-hashfilen har osäker ägare eller skrivrättighet")
-    expected = OPENCLAW_SHA256_PATH.read_text(encoding="ascii").strip().lower()
+    expected = hash_path.read_text(encoding="ascii").strip().lower()
     if len(expected) != 64 or any(ch not in "0123456789abcdef" for ch in expected):
         raise RuntimeError("openclaw-hashfilen är ogiltig")
     actual = hashlib.sha256(resolved.read_bytes()).hexdigest()
     if actual != expected:
         raise RuntimeError("openclaw-binärens SHA-256 matchar inte driftattesteringen")
     return str(resolved)
+
+
+def _openclaw_bin() -> str:
+    resolved = OPENCLAW_PATH.resolve(strict=True)
+    if resolved != OPENCLAW_PATH:
+        raise RuntimeError("openclaw-binären måste vara installerad på låst absolut sökväg")
+    return _verify_openclaw(resolved, OPENCLAW_SHA256_PATH)
 
 
 def _worst_case_sek(prompt: str, max_output_tokens: int) -> float:
