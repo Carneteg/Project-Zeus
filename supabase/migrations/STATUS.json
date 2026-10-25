@@ -116,7 +116,8 @@
     "154",
     "155",
     "156",
-    "157"
+    "157",
+    "158"
   ],
   "ej_i_drift": [
     "039",
@@ -126,8 +127,7 @@
     "130",
     "131",
     "132",
-    "148",
-    "158"
+    "148"
   ],
   "driftordning": {
     "131": "Före installation måste även claim_specific_task_ws i migration 158 få samma zeus_uppdrag_projekt_saknas-villkor; annars får 131 inte installeras i drift.",
