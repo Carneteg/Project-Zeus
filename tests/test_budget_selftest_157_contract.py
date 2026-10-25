@@ -43,9 +43,9 @@ class BudgetSelftest157Contract(unittest.TestCase):
         self.assertIn("revoke execute on function zeus_selftest_budget() from public, anon, authenticated;", SQL)
         self.assertIn("not has_function_privilege('authenticated', 'zeus_selftest_kain_budget()', 'execute')", SQL)
 
-    def test_status_is_not_installed(self):
-        self.assertIn("157", STATUS["ej_i_drift"])
-        self.assertNotIn("157", STATUS["i_drift"])
+    def test_status_is_installed(self):
+        self.assertNotIn("157", STATUS["ej_i_drift"])
+        self.assertIn("157", STATUS["i_drift"])
         self.assertIn("zeus_selftest_budget", STATUS["driftordning"]["157"])
 
     def test_historical_migrations_unchanged(self):
