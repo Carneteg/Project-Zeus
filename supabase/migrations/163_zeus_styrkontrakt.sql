@@ -23,7 +23,7 @@ comment on table zeus_styrkontrakt_aktivering is
   'Append-only aktiveringsjournal. Den senaste raden är aktiv; gamla uppdrag behåller sin bindning (163).';
 
 insert into zeus_styrkontrakt(version, sha256, godkand_av) values
-  ('zeus-governance-v1', '24face04e86fc8d635b5eb39823c4c1052612b9cd1c121cfc8942b3a3a03ab1e', 'Tobias');
+  ('zeus-governance-v1', '325ed5694a79d50749afb917eb929594ff152bc91e286f91fb8969a5b3ed5c88', 'Tobias');
 insert into zeus_styrkontrakt_aktivering(version, aktiverad_av) values
   ('zeus-governance-v1', 'Tobias');
 
@@ -80,6 +80,122 @@ alter table zeus_vaxel_log add constraint zeus_vaxel_log_styrkontrakt_fk
   foreign key (styrkontrakt_version, styrkontrakt_sha256)
   references zeus_styrkontrakt(version, sha256);
 
+-- 146:s uppdateringsgrind kompletteras: kontraktsbeviset är lika oföränderligt
+-- som workspace, task, modell och idempotensnyckel. MATCH SIMPLE i FK:n får
+-- därför aldrig utnyttjas genom att PATCHa ett av fälten till NULL.
+create or replace function zeus_vaxel_update_guard()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if tg_op = 'DELETE' then
+    raise exception 'vaxel_spärr: loggen raderas inte';
+  end if;
+  if (new.workspace_id, new.task_id, new.klass, new.provider, new.model, new.steg, new.created_at,
+      new.max_tokens, new.max_uses, new.pris_snapshot, new.idempotency_key,
+      new.styrkontrakt_version, new.styrkontrakt_sha256)
+     is distinct from
+     (old.workspace_id, old.task_id, old.klass, old.provider, old.model, old.steg, old.created_at,
+      old.max_tokens, old.max_uses, old.pris_snapshot, old.idempotency_key,
+      old.styrkontrakt_version, old.styrkontrakt_sha256) then
+    raise exception 'vaxel_spärr: ett loggat anrop kan inte flyttas eller skrivas om';
+  end if;
+  if old.status = 'osaker' then
+    if coalesce(current_setting('zeus.vaxel_avstam_fn', true), '') <> '1' then
+      if (new.status, new.kostnad_sek) is distinct from (old.status, old.kostnad_sek) then
+        raise exception 'zeus_spärr: ett osäkert anrop avslutas bara av zeus_vaxel_avstam';
+      end if;
+    end if;
+  elsif old.status <> 'reserverad' then
+    if (new.status, new.kostnad_sek, new.tokens_in, new.tokens_out, new.latency_ms, new.fel,
+        new.cache_las_tokens, new.cache_skriv_tokens, new.web_search_requests, new.avvikelse)
+       is distinct from
+       (old.status, old.kostnad_sek, old.tokens_in, old.tokens_out, old.latency_ms, old.fel,
+        old.cache_las_tokens, old.cache_skriv_tokens, old.web_search_requests, old.avvikelse) then
+      raise exception 'vaxel_spärr: ett avslutat anrop ändras inte';
+    end if;
+    if old.godkand is not null and new.godkand is distinct from old.godkand then
+      raise exception 'vaxel_spärr: omdömet är redan satt';
+    end if;
+  elsif new.status = 'reserverad' and new.kostnad_sek < old.kostnad_sek then
+    raise exception 'vaxel_spärr: en reservation sänks inte innan anropet är klart';
+  elsif new.status = 'osaker' then
+    if old.klass <> 'research' then
+      raise exception 'vaxel_spärr: bara research har status osaker';
+    end if;
+    if new.kostnad_sek is distinct from old.kostnad_sek then
+      raise exception 'vaxel_spärr: ett osäkert anrop behåller hela reservationen';
+    end if;
+  elsif old.klass = 'research' and new.status = 'klar' then
+    if new.web_search_requests is null then
+      raise exception 'vaxel_spärr: ett klart researchanrop anger web_search_requests';
+    end if;
+    if new.kostnad_sek > old.kostnad_sek then
+      new.avvikelse := 'over_worst';
+      perform zeus_vaxel_research_sparra();
+    else
+      new.avvikelse := null;
+    end if;
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+
+-- Två äldre interna självtester måste skapa giltiga nya loggrader efter 163.
+-- Granskningshjälpen saknar API-körrättighet och binds därför här till v1.
+create or replace function zeus_gr_test_anrop(p_task uuid, p_klass text, p_nr int)
+returns text language plpgsql security definer set search_path = public as $$
+declare
+  ws uuid := (select workspace_id from agent_tasks where id = p_task);
+  tillatna text[] := (select tillatna_leverantorer from zeus_workspaces where id = ws);
+  lev text;
+  pr zeus_model_prices;
+begin
+  select x.provider into lev from (
+    select distinct q.provider from zeus_model_prices q join zeus_providers w on w.id = q.provider and w.aktiv
+    where q.aktiv and q.tier <> 'abonnemang' and q.provider = any (tillatna) order by q.provider) x
+  offset p_nr - 1 limit 1;
+  select p.* into pr from zeus_model_prices p
+  where p.provider = lev and p.aktiv and p.tier <> 'abonnemang' order by p.model limit 1;
+  if pr.provider is null then
+    raise exception 'självtestet hittar ingen leverantör nummer %', p_nr;
+  end if;
+  update zeus_workspaces set monthly_budget_sek = greatest(monthly_budget_sek, 500) where id = ws;
+  insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, steg, status, kostnad_sek,
+                              exekverare, prompt_version, trace_id,
+                              styrkontrakt_version, styrkontrakt_sha256)
+  values (ws, p_task, p_klass, pr.provider, pr.model, 1, 'reserverad', 0.01, 'selftest', 'selftest',
+          'selftest-granskning-' || p_klass || '-' || p_nr || '-' || left(p_task::text, 8),
+          'zeus-governance-v1', '325ed5694a79d50749afb917eb929594ff152bc91e286f91fb8969a5b3ed5c88');
+  return pr.provider;
+end $$;
+
+-- Den pensionerade token-RPC:n används inte av Edge sedan 036. Den behålls
+-- enbart för sitt gamla budgetsjälvtest, binds till v1 och nekar alla andra
+-- exekverarnamn så en gammal worker inte kan återuppliva vägen av misstag.
+create or replace function zeus_vaxel_reserve(
+  p_server_token text, p_workspace text, p_task_id uuid, p_klass text, p_provider text,
+  p_model text, p_steg int, p_kritisk boolean, p_uppskattad_kostnad_sek numeric, p_exekverare text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  wid uuid;
+  lid uuid;
+begin
+  perform zeus_token_check(p_server_token, 'server');
+  if p_exekverare <> 'selftest' or p_task_id is not null or p_workspace <> 'mingle' then
+    raise exception 'vaxel_spärr: zeus_vaxel_reserve är pensionerad; använd Edge-växeln';
+  end if;
+  select id into wid from zeus_workspaces where slug = p_workspace;
+  if wid is null then
+    raise exception 'vaxel_spärr: workspace_id saknas eller är okänd';
+  end if;
+  insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, steg, kritisk,
+                              kostnad_sek, exekverare, styrkontrakt_version, styrkontrakt_sha256)
+  values (wid, p_task_id, p_klass, p_provider, p_model, coalesce(p_steg, 1), coalesce(p_kritisk, false),
+          p_uppskattad_kostnad_sek, p_exekverare, 'zeus-governance-v1',
+          '325ed5694a79d50749afb917eb929594ff152bc91e286f91fb8969a5b3ed5c88')
+  returning id into lid;
+  return lid;
+end $$;
+
 create or replace function zeus_uppdrag_styrkontrakt_guard()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
@@ -111,26 +227,15 @@ create trigger zeus_uppdrag_styrkontrakt_guard
 create or replace function zeus_vaxel_styrkontrakt_guard()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  -- Äldre interna självtester provar historiska logginserts. De får fortsätta
-  -- som databasägaren eller genom två exakt namngivna selftest-fixtures.
-  -- Vanlig Edge/API-trafik måste bevisa exakt version + SHA; en gammal
-  -- service_role-Edge stoppas.
+  -- Äldre interna självtester som kör direkt som databasägaren får prova
+  -- historiska logginserts. Varje API-roll måste däremot bevisa exakt version
+  -- + SHA; inga värden som Edge själv styr ger undantag.
   if new.styrkontrakt_version is null and new.styrkontrakt_sha256 is null
-     and (
-       zeus_request_role() = ''
-       or (
-         new.exekverare = 'selftest'
-         and (
-           new.trace_id like 'selftest-%'
-           or (new.task_id is null and new.workspace_id =
-               (select id from zeus_workspaces where slug = 'mingle'))
-         )
-       )
-     ) then
+     and zeus_request_role() = '' then
     return new;
   end if;
   if (new.styrkontrakt_version, new.styrkontrakt_sha256) is distinct from
-     ('zeus-governance-v1'::text, '24face04e86fc8d635b5eb39823c4c1052612b9cd1c121cfc8942b3a3a03ab1e'::text) then
+     ('zeus-governance-v1'::text, '325ed5694a79d50749afb917eb929594ff152bc91e286f91fb8969a5b3ed5c88'::text) then
     raise exception 'vaxel_spärr: växelns styrkontrakt saknas eller har fel version/hash';
   end if;
   if new.task_id is null then
@@ -155,9 +260,12 @@ create trigger zeus_vaxel_governance_guard
 
 -- "Två försök" betyder två totalt: första körningen + högst ett task-omförsök.
 -- Växelbegäran och kvalitetsrättningar har egna, separata tvågränser.
-update zeus_installningar set varde = '1'::jsonb where nyckel = 'exekverare.omforsok';
-update zeus_installningar set varde = '2'::jsonb where nyckel = 'vaxel.max_forsok';
-update zeus_installningar set varde = '2'::jsonb where nyckel = 'bygge.max_rattningar';
+update zeus_installningar set varde = '1'::jsonb, standard = '1'::jsonb, max = 1
+  where nyckel = 'exekverare.omforsok';
+update zeus_installningar set varde = '2'::jsonb, standard = '2'::jsonb, max = 2
+  where nyckel = 'vaxel.max_forsok';
+update zeus_installningar set varde = '2'::jsonb, standard = '2'::jsonb, max = 2
+  where nyckel = 'bygge.max_rattningar';
 
 -- 042:s självtest följer nu den beslutade policyn: två totala taskförsök.
 create or replace function zeus_selftest_exekverare()
@@ -353,16 +461,25 @@ language plpgsql security definer set search_path = public as $$
 declare
   ws uuid := (select id from zeus_workspaces where slug = 'zeus');
   tid uuid;
+  lid uuid;
   msg text;
 begin
   test := 'aktivt kontrakt har den granskade filens version och SHA';
   select a.version = 'zeus-governance-v1'
-         and a.sha256 = '24face04e86fc8d635b5eb39823c4c1052612b9cd1c121cfc8942b3a3a03ab1e'
+         and a.sha256 = '325ed5694a79d50749afb917eb929594ff152bc91e286f91fb8969a5b3ed5c88'
          and (zeus_installning('exekverare.omforsok') #>> '{}')::int = 1
          and (zeus_installning('vaxel.max_forsok') #>> '{}')::int = 2
          and (zeus_installning('bygge.max_rattningar') #>> '{}')::int = 2,
          a.version || ':' || a.sha256
     into ok, detalj from zeus_styrkontrakt_aktiv() a;
+  return next;
+
+  test := 'försöksgränsernas standard och redigerbara max är låsta till kontraktet';
+  select count(*) = 3, string_agg(nyckel || ':' || standard #>> '{}' || '/' || max, ', ' order by nyckel)
+    into ok, detalj
+    from zeus_installningar
+   where (nyckel = 'exekverare.omforsok' and standard = '1'::jsonb and max = 1)
+      or (nyckel in ('vaxel.max_forsok', 'bygge.max_rattningar') and standard = '2'::jsonb and max = 2);
   return next;
 
   msg := null;
@@ -372,7 +489,7 @@ begin
     if not exists (
       select 1 from agent_tasks where id = tid
        and styrkontrakt_version = 'zeus-governance-v1'
-       and styrkontrakt_sha256 = '24face04e86fc8d635b5eb39823c4c1052612b9cd1c121cfc8942b3a3a03ab1e'
+       and styrkontrakt_sha256 = '325ed5694a79d50749afb917eb929594ff152bc91e286f91fb8969a5b3ed5c88'
     ) then
       msg := 'uppdraget bands inte till aktiv version och SHA';
     end if;
@@ -406,11 +523,52 @@ begin
     exception when others then
       if sqlerrm not like '%styrkontrakt saknas eller har fel%' then msg := sqlerrm; end if;
     end;
+    if msg is null then
+      begin
+        insert into zeus_vaxel_log(
+          workspace_id, task_id, klass, provider, model, steg, status,
+          kostnad_sek, exekverare, prompt_version, trace_id
+        )
+        select ws, tid, 'klassa', p.provider, p.model, 1, 'fel',
+               0, 'selftest', 'selftest', 'selftest-spoof'
+          from zeus_model_prices p where p.aktiv limit 1;
+        msg := 'förfalskade selftest-fält kringgick kontraktsbeviset';
+      exception when others then
+        if sqlerrm not like '%styrkontrakt saknas eller har fel%' then msg := sqlerrm; end if;
+      end;
+    end if;
     raise exception 'zeus_selftest_rollback';
   exception when others then
     if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
   end;
   test := 'gammal Edge utan kontraktsbevis stoppas även som service_role';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  msg := null;
+  begin
+    perform set_config('request.jwt.claims', '', true);
+    insert into agent_tasks(goal, workspace_id, status)
+      values ('selftest-oföränderligt-bevis', ws, 'cancelled') returning id into tid;
+    insert into zeus_vaxel_log(
+      workspace_id, task_id, klass, provider, model, steg, status, kostnad_sek,
+      exekverare, prompt_version, trace_id, styrkontrakt_version, styrkontrakt_sha256
+    )
+    select ws, tid, 'klassa', p.provider, p.model, 1, 'reserverad', 0.01,
+           'selftest', 'selftest', 'selftest-immutable',
+           'zeus-governance-v1', '325ed5694a79d50749afb917eb929594ff152bc91e286f91fb8969a5b3ed5c88'
+      from zeus_model_prices p where p.aktiv limit 1
+    returning id into lid;
+    begin
+      update zeus_vaxel_log set styrkontrakt_sha256 = null where id = lid;
+      msg := 'loggradens kontraktsbevis kunde nollas efter insert';
+    exception when others then
+      if sqlerrm not like '%kan inte flyttas eller skrivas om%' then msg := sqlerrm; end if;
+    end;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  test := 'växelloggens kontraktsbevis är oföränderligt efter insert';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
   test := 'kontraktstabeller och internfunktioner är stängda för API-roller';
