@@ -324,7 +324,7 @@ export function serviceRoleCaller(
   secretKeysJson: string | null,
   serviceRoleKey: string | null,
 ): boolean {
-  const bearer = authHeader?.match(/^Bearer\\s+(.+)$/i)?.[1] ?? null;
+  const bearer = authHeader?.match(/^Bearer\s+(.+)$/i)?.[1] ?? null;
   if (bearer && serviceRoleKey && constantTimeEqual(bearer, serviceRoleKey)) return true;
   if (!(apiKeyHeader ?? "").startsWith("sb_secret_") || !secretKeysJson) return false;
   try {
