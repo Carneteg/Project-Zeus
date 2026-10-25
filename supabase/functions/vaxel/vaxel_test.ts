@@ -214,13 +214,16 @@ Deno.test("bara service_role eller en registrerad secret key får anropa", () =>
   assertEquals(callerRole(jwt("anon")), "anon");
   assertEquals(callerRole(null), null);
   assertEquals(callerRole("Bearer inte-en-jwt"), null);
-  assert(serviceRoleCaller(jwt("service_role"), null, null));
-  assert(serviceRoleCaller(`Bearer ${secret}`, secret, registered));
-  assert(!serviceRoleCaller(jwt("anon"), "sb_publishable_public_key", registered));
-  assert(!serviceRoleCaller(null, "sb_secret_wrong_server_key_123456789", registered));
-  assert(!serviceRoleCaller(null, secret, JSON.stringify({ other: "sb_secret_other_key_123456789" })));
-  assert(!serviceRoleCaller(null, secret, "{inte-json"));
-  assert(!serviceRoleCaller(null, null, registered));
+  const legacyKey = jwt("service_role").slice("Bearer ".length);
+  const forged = `Bearer ${enc({ alg: "none" })}.${enc({ role: "service_role" })}.forged`;
+  assert(serviceRoleCaller(jwt("service_role"), null, null, legacyKey));
+  assert(!serviceRoleCaller(forged, null, null, legacyKey));
+  assert(serviceRoleCaller(`Bearer ${secret}`, secret, registered, null));
+  assert(!serviceRoleCaller(jwt("anon"), "sb_publishable_public_key", registered, legacyKey));
+  assert(!serviceRoleCaller(null, "sb_secret_wrong_server_key_123456789", registered, null));
+  assert(!serviceRoleCaller(null, secret, JSON.stringify({ other: "sb_secret_other_key_123456789" }), null));
+  assert(!serviceRoleCaller(null, secret, "{inte-json", null));
+  assert(!serviceRoleCaller(null, null, registered, null));
 });
 
 // ================================================================ Mistral (OpenAI-formatet)
