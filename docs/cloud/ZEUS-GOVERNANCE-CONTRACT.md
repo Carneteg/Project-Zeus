@@ -22,7 +22,9 @@ JSON-filen är den maskinläsbara källan och binds med SHA-256 till varje uppdr
 | Arbetsyta (standard) | 500 kr | 25 kr | 525 kr |
 | Hela Zeus (standard) | 500 kr | 25 kr | 525 kr |
 
-**Status:** budgetmarginalen är beslutad men `runtime_margin_enforcement_active=false` tills uppföljningsändringen har byggts, granskats och aktiverats. Nuvarande runtime får inte påstå att 10+5/500+25 redan gäller.\n\nMarginalen ska vara ett enda gemensamt utrymme per nivå och får aldrig staplas per anrop.
+**Status:** budgetmarginalen är beslutad men `runtime_margin_enforcement_active=false` tills uppföljningsändringen har byggts, granskats och aktiverats. Nuvarande runtime får inte påstå att 10+5/500+25 redan gäller.
+
+Marginalen ska vara ett enda gemensamt utrymme per nivå och får aldrig staplas per anrop.
 Ett nytt uppdrag ska inte starta när den mjuka arbetsyte- eller globalramen redan är nådd.
 Ett redan startat uppdrag får använda marginalen för att leverera ett användbart svar, men inte för nya kvalitetsloopar.
 
