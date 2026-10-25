@@ -26,7 +26,7 @@ import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock,
   keySkipReason, mapDbError, type Nyckelstatus, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
   serviceRoleCaller, settingInt, shouldFallBack, skipReason,
-  type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
+  injectGovernance, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
 } from "./core.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
 import { parseServiceAccount, VERTEX, vertexModel, vertexRegion, vertexToken, vertexUrl } from "../_shared/vertex.ts";
