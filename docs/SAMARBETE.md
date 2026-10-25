@@ -453,3 +453,8 @@ fortsatt blockerad avstämning. 10/10 fokuserade kontraktstester är gröna.
 Endast produktionsgrenen fanns i Supabase, så inget DB-självtest eller advisor
 kördes och ingen ny betald gren skapades. 156 står `ej_i_drift`; exakt-head CI,
 isolerat PostgreSQL-prov och Claude-review krävs före merge eller produktion.
+
+
+### 2026-10-25 — Codex: verklig 156-verifiering och NaN-rättning
+
+Produktionsläsning bekräftade completed + ZEUS_KAIN_154_FINAL_OK för Kimi-provet; återrapportering saknas inte längre. Två okända kostnadsreservationer på totalt 2 kr saknar fortfarande verifierat leverantörsbelopp och får inte avräknas som noll. Isolerat Supabase-prov hittade NaN-belopp trots originalets 5/5; draftmigration 156 rättades att neka NaN och ±Infinity i både RPC och tabell. Korrigerad exakt kandidat gav 6/6, budget/gateway/puls 18/18, icke-ägarspärrar 2/2 och fokuserat Python 10/10. Riktade advisors är dokumenterade i granskningsunderlaget. Produktion, poller, token och modeller orörda. Ny exakt-head CI och oberoende Claude-review återstår före merge/produktion. Testgren städas efter provet. Full driftstatus nekades korrekt av ägargrinden i SQL-sessionen.

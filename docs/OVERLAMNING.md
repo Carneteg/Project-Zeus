@@ -1300,3 +1300,8 @@ och payload inte lagras. Kör efter 154 och 155 i isolerad Supabase:
 Performance Advisor. Ingen sådan gren fanns vid Codex-kontrollen; produktion
 har inte ändrats och 156 står `ej_i_drift`. Fullt underlag finns i
 `docs/reviews/KAIN-KOSTNADSUNDERLAG-156-20261025.md`.
+
+
+### 2026-10-25 — Codex: verklig 156-verifiering och NaN-rättning
+
+Produktionsläsning bekräftade completed + ZEUS_KAIN_154_FINAL_OK för Kimi-provet; återrapportering saknas inte längre. Två okända kostnadsreservationer på totalt 2 kr saknar fortfarande verifierat leverantörsbelopp och får inte avräknas som noll. Isolerat Supabase-prov hittade NaN-belopp trots originalets 5/5; draftmigration 156 rättades att neka NaN och ±Infinity i både RPC och tabell. Korrigerad exakt kandidat gav 6/6, budget/gateway/puls 18/18, icke-ägarspärrar 2/2 och fokuserat Python 10/10. Riktade advisors är dokumenterade i granskningsunderlaget. Produktion, poller, token och modeller orörda. Ny exakt-head CI och oberoende Claude-review återstår före merge/produktion. Testgren städas efter provet. Full driftstatus nekades korrekt av ägargrinden i SQL-sessionen.

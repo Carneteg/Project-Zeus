@@ -45,3 +45,18 @@ och avräknar eller frisläpper aldrig `zeus_uppdrag_reservation`.
 
 Ingen merge, produktionsmigration, Kain-aktivering eller modellkörning ingår i
 denna ändring.
+
+
+## Ny verifiering 2026-10-25
+
+- Produktion lästes: jobb `e6cbce22-3379-41e9-809f-c3069d1d0ad1` har status `completed` och resultat `ZEUS_KAIN_154_FINAL_OK` (88,5 s).
+- Återrapportering är alltså klar. Två centrala reservationer är fortfarande `okand_kostnad`, totalt 2 kr. Jobbtabellens historiska 0,0000 är inte ett kostnadskvitto.
+- Isolerad Supabase-gren skapades för provet. Vänta på färdig migrationsreplay: under CREATING_PROJECT visar tabeller och migrationslogg ett ofullständigt mellanläge. Ett för tidigt basåterförsök nekades av en dubblett och rullades tillbaka; slutbasen visade hela kedjan till 155.
+- Originalfilen gav 5/5 gröna självtester, men extra negativt prov accepterade `NaN` som kvittobelopp. Rättningen nekar NaN och ±Infinity i RPC och tabellvillkor. Ingen historisk produktionsmigration ändras; 156 är ännu inte i drift.
+- Exakt korrigerad kandidat applicerades om från tom kostnadsunderlagstabell på testgrenen. Nytt självtest: 6/6. Budget 1/1, gateway 14/14 och puls 3/3: totalt 24/24 gröna DB-fall.
+- Separata icke-ägarprov: läsning och registrering nekas båda. Fokuserade Python-kontrakt: 10/10.
+- Security Advisor har tre avsiktliga riktade observationer: deny-by-default RLS utan policy samt två authenticated SECURITY DEFINER-RPC:er med verifierad intern ägarkontroll. Performance Advisor: bara ännu oanvänt nytt index; inget oindexerat FK-fynd på tabellen.
+- Ingen produktion, poller, token eller ny modellkörning ändrades. Full `zeus_driftstatus()` nekas av ägargrinden i den generiska SQL-sessionen; detta är inte verifierad full driftstatus.
+- Efter push krävs ny CI på den nya slutheaden och faktisk oberoende Claude-review. En tidigare skickad kommentar är ingen utförd review. Kvitto/leverantörsbelopp för de verkliga reservationerna saknas fortfarande; migration 156 kan lagra bevis men avräknar inte.
+
+Kandidatens SQL SHA-256: `b38189e70182a6a42e168ab76f5a925105706773d64d822a32c4d5488713156d`.

@@ -23,7 +23,7 @@ create table kain_kostnadsunderlag (
   skapat_at timestamptz not null default clock_timestamp(),
   unique (task_id, idempotency_key),
   check (kredit_procent is null or (kredit_procent >= 0 and kredit_procent <= 100)),
-  check (belopp is null or belopp >= 0),
+  check (belopp is null or (belopp >= 0 and belopp < 'Infinity'::numeric)),
   check (valuta is null or valuta ~ '^[A-Z]{3}$'),
   check (
     (typ='subscription_credit' and kredit_procent is not null and belopp is null and valuta is null)
@@ -104,6 +104,7 @@ begin
         or p_belopp is not null or p_valuta is not null))
      or (p_typ='currency_receipt' and
        (p_kredit_procent is not null or p_belopp is null or p_belopp<0
+        or p_belopp::text in ('NaN','Infinity','-Infinity')
         or p_valuta is null or p_valuta !~ '^[A-Z]{3}$'))
      or (p_typ='support_confirmation' and
        (p_kredit_procent is not null or p_belopp is not null or p_valuta is not null)) then
@@ -229,6 +230,7 @@ declare
   v_flode_ok boolean:=false; v_skydd_ok boolean:=false;
   v_validering_ok boolean:=false; v_lasning_ok boolean:=false;
   v_konflikt_ok boolean:=false; v_acl_ok boolean:=false;
+  v_finita_ok boolean:=true; v_special numeric;
   v_msg text;
 begin
   v_acl_ok:=(select relrowsecurity from pg_class where oid='kain_kostnadsunderlag'::regclass)
@@ -287,6 +289,19 @@ begin
       v_validering_ok:=sqlerrm like 'kain_spärr: underlagstyp%';
     end;
 
+    foreach v_special in array array['NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric] loop
+      begin
+        perform zeus_kain_kostnadsunderlag_registrera(
+          v_task,v_key||'-nonfinite','kimi','currency_receipt','kimi.usage.invalid',
+          repeat('b',64),null,v_special,'SEK',null);
+        v_finita_ok:=false;
+      exception when others then
+        if sqlerrm not like 'kain_spärr: underlagstyp%' then
+          v_finita_ok:=false;
+        end if;
+      end;
+    end loop;
+
     v_status:=zeus_kain_kostnadsunderlag_lasa();
     v_lasning_ok:=v_status->>'version'='1'
       and exists(select 1 from jsonb_array_elements(v_status->'poster') p
@@ -309,6 +324,8 @@ begin
   ok:=v_msg is null and v_validering_ok;detalj:=coalesce(v_msg,case when v_validering_ok then 'ok' else 'valideringsspärr föll' end);return next;
   test:='ägarläsning visar blockerare utan tokenfält';
   ok:=v_msg is null and v_lasning_ok;detalj:=coalesce(v_msg,case when v_lasning_ok then 'ok' else 'läsningskontrakt föll' end);return next;
+  test:='icke-finita kvittobelopp nekas före lagring';
+  ok:=v_msg is null and v_finita_ok;detalj:=coalesce(v_msg,case when v_finita_ok then 'ok' else 'icke-finit belopp accepterades' end);return next;
   test:='RLS och ACL exponerar bara ägarkontrollerade RPC:er';
   ok:=v_acl_ok;detalj:=case when v_acl_ok then 'ok' else 'RLS eller ACL är för bred' end;return next;
   return;

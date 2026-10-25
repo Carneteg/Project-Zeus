@@ -468,3 +468,8 @@ frisläppa reservationen. Underlag och bokföringsbeslut är två olika steg. R�
 providerinnehåll lagras inte i databasen: behåll en icke-hemlig referens och en
 SHA-256, validera typade beloppsfält och låt `okand_kostnad` ligga kvar tills en
 separat granskad avstämningsregel finns. (2026-10-25)
+
+
+### 2026-10-25 — Vänta på grenreplay och pröva icke-finita numeric-värden
+
+En Supabase-gren i CREATING_PROJECT kan visa bara en del av migrationshistoriken; saknade tabeller är då inte bevis på en gammal slutbas. Vänta på färdig replay före basinstallation. PostgreSQL numeric behandlar NaN som större än ändliga tal, så belopp >= 0 räcker inte. Neka NaN och ±Infinity vid RPC-gränsen och i tabellvillkor; bevisa med negativa DB-prov. 156-provet fångade NaN trots fem gröna normalfall.
