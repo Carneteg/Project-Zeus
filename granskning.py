@@ -16,6 +16,7 @@ MAX_FYND = 20
 MAX_KRITERIER = 30
 MAX_TEXT = 1000
 MAX_TOKENS = 4000
+MAX_PROJEKTKONTEXT = 100000
 
 PROMPT = """Du är kvalitetsgrinden i Zeus byggväg. Du får uppdraget med den omfattning som ägaren godkänt, testresultatet, listan över ändrade filer och den verkliga diffen. Du bedömer om ändringen ska levereras. Du skriver eller rättar aldrig kod själv: du ger fynd som byggaren kan åtgärda.
 
@@ -56,10 +57,13 @@ def _lasta_lista(lasta):
     return [str(x).strip() for x in k if str(x).strip()][:MAX_KRITERIER] if isinstance(k, list) else []
 
 
-def underlag(mal, tester, filer, diff, avkortad, typ="bygge", lasta=None):
+def underlag(mal, tester, filer, diff, avkortad, typ="bygge", lasta=None, projektkontext=""):
     """Användarmeddelandet till granskaren: allt som data. lasta (118) är
     ägarens låsta acceptanskriterier och designreferens ur mandatet."""
     tester = tester or {}
+    projektkontext = str(projektkontext or "")
+    if len(projektkontext) > MAX_PROJEKTKONTEXT:
+        raise ValueError("projektkontexten är större än 100 000 tecken")
     vis = tester.get("visuell") if isinstance(tester.get("visuell"), dict) else None
     if typ == "projekt" and vis:
         # 101: röktestet och den visuella granskningen (desktop och mobil) är gröna, annars granskas inget.
@@ -77,6 +81,7 @@ def underlag(mal, tester, filer, diff, avkortad, typ="bygge", lasta=None):
     return ("=== DATA ===\n"
             f"Typ: {typ}\n\n"
             f"Uppdraget och den godkända omfattningen:\n{str(mal or '')[:8000]}\n\n"
+            + (f"Verifierad projektkontext (samma digestbundna block som byggaren fick):\n{projektkontext}\n\n" if projektkontext else "")
             + _lasta_text(lasta)
             + f"Testresultat: {test_rad}\n\n"
             f"Ändrade filer ({len(filer or [])}):\n" + "\n".join(str(f) for f in (filer or [])[:200]) + "\n\n"
@@ -235,11 +240,11 @@ def tolka(text):
             "forslag": forslag, "sammanfattning": sammanfattning, "verifierade_tillagg": ver[:30]}
 
 
-def granska(modell, mal, tester, filer, diff, avkortad, typ="bygge", lasta=None):
+def granska(modell, mal, tester, filer, diff, avkortad, typ="bygge", lasta=None, projektkontext=""):
     """Ett anrop till granskaren (en VaxelClient med klassen granska). Ett
     svar som inte går att tolka får ett nytt försök, en gång. Låsta
     acceptanskriterier (118) och mutationstestet (119) prövas i koden efter svaret."""
-    meddelanden = [{"role": "user", "content": underlag(mal, tester, filer, diff, avkortad, typ, lasta)}]
+    meddelanden = [{"role": "user", "content": underlag(mal, tester, filer, diff, avkortad, typ, lasta, projektkontext)}]
     fel = None
     for _ in range(2):
         svar = modell.messages.create(max_tokens=MAX_TOKENS, system=PROMPT, messages=meddelanden)

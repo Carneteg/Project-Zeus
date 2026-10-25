@@ -1331,7 +1331,7 @@ def make_granskare(client, task, vaxel, typ, projektkontext=""):
                          "tillagg": (lage.get("produktkrav") or {}).get("tillagg") or [],
                          "kravversion": lage.get("uppdragets_kravversion"), "kravhash": lage.get("kravhash")}
         try:
-            utl = granskning.granska(modell, (task.get("goal") or "") + projektkontext, tester, filer, diff, avkortad, typ, lasta)
+            utl = granskning.granska(modell, task.get("goal"), tester, filer, diff, avkortad, typ, lasta, projektkontext)
         finally:
             # Same trace sequence and the cost on the task's own line.
             vaxel.calls = modell.calls

@@ -89,7 +89,7 @@ class ProjectContextTests(unittest.TestCase):
         worker=path.read_text(encoding="utf-8")
         self.assertIn("from cloud.project_context import",worker)
         self.assertIn('"projektkontext_digest": (projekt_underlag or {}).get("digest")',worker)
-        self.assertIn('(task.get("goal") or "") + projektkontext',worker)
+        self.assertIn('lasta, projektkontext)',worker)
         self.assertIn('projekt_block if ar_projekt else ""',worker)
 
 
