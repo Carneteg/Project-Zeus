@@ -1,6 +1,11 @@
 name: Zeus cloud executor (manual takeover test)
 on:
   workflow_dispatch:
+    inputs:
+      task_id:
+        description: Exact Zeus task UUID to run (no FIFO fallback)
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -16,6 +21,14 @@ jobs:
       SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co
       ZEUS_AUTO_UPDATE: '0'
     steps:
+      - name: Validate the exact target before credentials are exposed
+        env:
+          TARGET_TASK_ID: ${{ inputs.task_id }}
+        run: |
+          if [[ ! "$TARGET_TASK_ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ ]]; then
+            echo "Invalid lowercase task UUID" >&2
+            exit 64
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
@@ -32,4 +45,5 @@ jobs:
       - name: Run one task only after review gate is lifted
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ZEUS_TARGET_TASK_ID: ${{ inputs.task_id }}
         run: python cloud_runtime.py

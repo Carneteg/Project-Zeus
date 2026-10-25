@@ -41,9 +41,9 @@ WORKFLOWS = {
         "placements": [("prepare", 2, "ZEUS_PRODUKTER_TOKEN")],
     },
     ".github/workflows/zeus-cloud-run.yml": {
-        "blob": "60eb4f0bc7b00469994cc56339e479c836108c0c",
+        "blob": "a9e137744489e3268ca11897eec55cca54cace1d",
         "jobs": {"run_once": {"SUPABASE_SERVICE_ROLE_KEY"}},
-        "placements": [("run_once", 6, "SUPABASE_SERVICE_ROLE_KEY")],
+        "placements": [("run_once", 7, "SUPABASE_SERVICE_ROLE_KEY")],
     },
 }
 SECRET_WORD = re.compile(r"\bsecrets\b")
