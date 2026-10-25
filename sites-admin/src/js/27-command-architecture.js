@@ -105,16 +105,25 @@ function renderAiWorkDashboard(){
 }
 function renderDialogReadiness(){
  const host=$('dialogReadiness');if(!host)return;
- const rows=[['Zeus-data',thinReady],['Projektdata',commandProjectRows!==null],['Kostnadsdata',!!PF.budget],['Driftdata',!!driftStatusData],['AI-svarskontrakt',false]];
+ const rows=[['Zeus-data',thinReady],['Projektdata',commandProjectRows!==null],['Kostnadsdata',!!PF.budget],['Driftdata',!!driftStatusData],['AI-svarskontrakt',true]];
  host.innerHTML=rows.map(([label,ok])=>`<div><span>${esc(label)}</span><span class="status-pill ${ok?'healthy':'unknown'}">${ok?'Tillgängligt':'Saknas'}</span></div>`).join('');
 }
 function refreshCommandDashboards(){renderExecutiveOverview();renderZeusDevelopment();renderAiWorkDashboard();renderDialogReadiness();}
 
-$('dialogPrepare').onclick=()=>{
- const text=$('zeusDialogInput').value.trim();if(text.length<10){$('dialogMessage').textContent='Skriv minst 10 tecken.';return;}
- const context=[...document.querySelectorAll('[data-dialog-context]:checked')].map(x=>x.parentElement.textContent.trim()).join(', ');
- $('proposalTitle').value='Zeus-dialog · '+text.slice(0,80);$('goal').value=`Analysera frågan mot följande verifierade kontext: ${context}. Skilj fakta, AI-bedömning, prognos och rekommendation. Redovisa saknade data och föreslå ingen åtgärd utanför Tobias mandat.\n\n${text}`;
- location.hash='#tasks';showView('#tasks',true);$('proposalTitle').scrollIntoView({block:'center'});$('dialogMessage').textContent='Beställningen är förberedd för din granskning. Inget har skickats.';
+$('dialogPrepare').onclick=async()=>{
+ const button=$('dialogPrepare'),message=$('dialogMessage'),text=$('zeusDialogInput').value.trim();
+ if(text.length<10){message.textContent='Skriv minst 10 tecken.';return;}
+ const contexts=[...document.querySelectorAll('[data-dialog-context]:checked')].map(x=>x.dataset.dialogContext);
+ if(!contexts.length){message.textContent='Välj minst en kontext.';return;}
+ button.disabled=true;button.textContent='Zeus analyserar…';message.classList.remove('dialog-answer');message.textContent='Hämtar vald kontext och ber Växeln om ett verifierat svar…';
+ try{
+  const {data,error}=await sb.functions.invoke('zeus-dialog',{body:{contract_version:1,question:text,contexts,idempotency_key:'dialog-'+crypto.randomUUID()}});
+  if(error)throw error;if(!data?.answer)throw new Error('Zeus lämnade inget verifierat svar.');
+  const missing=data.missing_contexts?.length?' · saknad kontext: '+data.missing_contexts.join(', '):'';
+  const skipped=data.hoppade?.length?' · reservväg använd: '+data.hoppade.length:'';
+  message.classList.add('dialog-answer');message.textContent=data.answer+'\n\n— '+data.provider+' / '+data.model+' · '+thinMoney(data.cost_sek)+missing+skipped;
+ }catch(error){message.textContent='Zeus kunde inte svara: '+(error?.message||'okänt fel')+'. Ingen åtgärd utfördes.';}
+ finally{button.disabled=false;button.textContent='Fråga Zeus';}
 };
 $('dialogVoice').onclick=()=>{
  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
