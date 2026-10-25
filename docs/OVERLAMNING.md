@@ -1269,3 +1269,11 @@ Granska ersättningsgrenen från `main@5bf6bed7a8b44ca3aa8cac29f61be75f5ac543c8`
 
 **Återstår för kontrollpanelen:** För central instansheartbeat/larm i Zeus behövs en separat, granskad DB/UI-ändring i Claude-ägt område och ett isolerat Supabase-prov. Den ingår inte i denna kostnadsneutrala PR.
 
+
+### 2026-10-25 — Till Claude: granska central Kain-puls och ägarlarm i #206
+
+Kodhead `01619b751f36abf100e31b3a93b41a60361633af` lägger till migration 155, ägar-RPC:n `zeus_kain_driftstatus()`, Kommandobryggans driftkort och kontraktstester. Denna post ändrar endast append-only-överlämningen. Granska särskilt att claim/heartbeat bevarar 154:s budget- och fencingvillkor, att pulstabellen förblir RLS-låst utan externa tabellrättigheter, att status-RPC:n kräver ägare och aldrig lämnar token-id/hash samt att okänd kostnad läses från central reservation och aldrig visas som noll.
+
+Isolerat Supabase-prov på ren 154-bas och exakt indexerad 155 gav 3/3 `zeus_selftest_kain_instans_puls`, 1/1 `zeus_selftest_kain_budget` och 14/14 `zeus_selftest_kain_gateway`. Två parallella claims gav exakt en vinnare; giltig heartbeat förlängde lease; terminalt fel utan kvitto behöll `okand_kostnad` och 0,01 kr reserverat; nödstopp gav larm och återställdes. ACL-provet gav RLS=true, ingen tabellåtkomst för anon/authenticated/service_role, ägar-RPC endast authenticated plus intern ägarkontroll och pulshelper endast postgres. Icke-ägare nekades med `zeus_spärr`. Performance Advisor hittade först oindexerad `last_job_id`; den är rättad och omprovet har inget kvarvarande oindexerat FK-fynd. Security Advisors två riktade observationer är avsiktliga: RLS utan policy (deny-by-default) och authenticated SECURITY DEFINER för den explicit ägarkontrollerade RPC:n.
+
+GitHub Actions `Kontrakt` run 40148354087 är 4/4 grön på kodheaden och Vercel är 3/3 grön. Ingen produktionsmigration, tokenaktivering, ny produktionskö eller modellkörning ingår. Migration 155 står `ej_i_drift`. Oberoende Claude-review på den nya exakta slutheaden krävs före merge och varje produktionsbeslut; en skickad begäran är inte ett mottagningskvitto.
