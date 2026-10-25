@@ -67,11 +67,11 @@ test('an ambiguous loader return is not a successful first read',async()=>{
 });
 
 
-test('one project chooser keeps every project readable and replaces an unbounded tab row',async()=>{
+test('project chooser shows only active work; stopped projects belong in archive',async()=>{
  const h=harness();
  h.db.projects=[
   {id:pid,name:'Kommunradar',status:'aktiv'},
-  {id:'22222222-2222-4222-8222-222222222222',name:'Sponsorflow',status:'aktiv'},
+  {id:'22222222-2222-4222-8222-222222222222',name:'Sponsorflow',status:'pausad'},
   {id:'33333333-3333-4333-8333-333333333333',name:'Arkiverat',status:'dödad'}
  ];
  await h.load();
@@ -79,10 +79,9 @@ test('one project chooser keeps every project readable and replaces an unbounded
  assert.match(chooser,/class="pj-projektval"/);
  assert.match(chooser,/Kommunradar/);
  assert.match(chooser,/Sponsorflow/);
- assert.match(chooser,/Arkiverat/);
- assert.match(chooser,/Stoppat/);
- assert.match(chooser,/pj-projektstatus stoppad/);
- assert(chooser.indexOf('Kommunradar')<chooser.indexOf('Arkiverat'),'aktiva projekt ska stå före stoppade');
+ assert.match(chooser,/Sponsorflow/);
+ assert.match(chooser,/Pausat/);
+ assert.doesNotMatch(chooser,/Arkiverat|Stoppat|pj-projektstatus stoppad/);
  assert.doesNotMatch(chooser,/pj-flik-stang|pj-flik-meny/);
  assert.equal((chooser.match(/<details/g)||[]).length,1);
 });
