@@ -119,6 +119,8 @@ CHECKSUMS = {
     "rpc/zeus_leveranssteg_ny_period.response.schema.json": "c055f1e70a51e8f17810353d83ff453d99e1c7c83eda326d6c241d33cc0d242a",
     "rpc/zeus_leveranssteg_verifiera.args.schema.json": "ed5d8bd27028dc18663950875e32add6e3ec851fd2bb6b69f1b9f38b5c2da1e3",
     "rpc/zeus_leveranssteg_verifiera.response.schema.json": "e66d88771b8c5019ca399905863791d44b5862ed300cf050a17ee0bef7377192",
+    "rpc/zeus_projektfil_anvand.args.schema.json": "895778aa1ab12d4252c33065f959fee84d5e2d2f0d68733c0832ffcd552f8d0c",
+    "rpc/zeus_projektfil_registrera.args.schema.json": "eaf437e03fea27634ed32967416f691a0497fbbd508b18340009422b0396214d",
     "rpc/zeus_projekt_hoj_budget.args.schema.json": "4363e678010a3e7b4dba25c7adc715b7492de576f456155e69ac8cf5bde505b1",
     "rpc/zeus_projekt_hoj_budget.response.schema.json": "126ae7cb4fd88bc16953db5043fe43f05d8a9a5033e46016c22e646dacfeab54",
     "rpc/zeus_projekt_pausa.args.schema.json": "489bf127362541f2720c4c8341ebc23f3d6602139f5c38398d3e5d72e5081b39",
@@ -147,8 +149,9 @@ CHECKSUMS = {
     "rpc/zeus_utskick_pausa.response.schema.json": "ed56f41761435f3eb5f3913532de90aff76b964b57155158fa9db6695013e8ed",
     "rpc/zeus_utskick_svar_hanterad.args.schema.json": "99d5768be799938cd6ef3c45800b03ce196eeff6785076f48ec1d23969929df5",
     "rpc/zeus_utskick_svar_hanterad.response.schema.json": "158f164034a6724ea3b3e119a7b105e74327703839b437c260dae4c5f7a2b6a5",
-    "sites-access.json": "0fe0fd1a819b43392b30a35bb78299430f72e36511cdf962070b8457e1643d59",
+    "sites-access.json": "035e173efbeaafe281e44a4a938b5b9e65845817de1bb4cde6f207d473b16fca",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
+    "storage/zeus-projektfiler.json": "0394f5c471ca2db64b3c0919e03d3d69c1e45b5c8ec0a18f44845169dd53735a",
     "zeus-dialog/error.schema.json": "3f47102ec9b9c0444b8367e36939d8feed891ce46ca327bb546629b55beef2c2",
     "zeus-dialog/request.schema.json": "12c3ab619cbdcbe0bfef8f8cfa43287b36d95947b95010151eee93511749aff2",
     "zeus-dialog/response.schema.json": "fad59bec5709f3130b39dd578884a8a12d1bef2c773bcefcf8b199a95ec5ca1f",
@@ -439,7 +442,7 @@ class Ideunderlaget(unittest.TestCase):
         cls.args = load("rpc/zeus_ide_underlag_skicka.args.schema.json")
 
     def test_bucket_limit_and_types_match_the_migration(self):
-        self.assertEqual(load("sites-access.json")["storage"], {"zeus-ideunderlag": "storage/zeus-ideunderlag.json"})
+        self.assertEqual(load("sites-access.json")["storage"]["zeus-ideunderlag"], "storage/zeus-ideunderlag.json")
         self.assertFalse(self.storage["public"])
         m = re.search(r"values \('zeus-ideunderlag', 'zeus-ideunderlag', false, (\d+),\s*array\[(.*?)\]\)", self.sql, re.S)
         self.assertIsNotNone(m, "bucketen saknas i 110")
