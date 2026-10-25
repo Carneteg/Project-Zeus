@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/zeus-dialog/response.v1.json",
+  "title": "Zeus-dialog: verifierbart svar",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "answer", "provider", "model", "cost_sek", "contexts", "missing_contexts", "hoppade", "trace_id"],
+  "properties": {
+    "contract_version": {"const": 1},
+    "answer": {"type": "string", "minLength": 1, "maxLength": 20000},
+    "provider": {"type": "string"},
+    "model": {"type": "string"},
+    "cost_sek": {"type": "number", "minimum": 0},
+    "contexts": {"type": "array", "items": {"enum": ["zeus", "projects", "costs", "drift"]}},
+    "missing_contexts": {"type": "array", "items": {"enum": ["zeus", "projects", "costs", "drift"]}},
+    "hoppade": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["provider", "model", "orsak"], "properties": {"provider": {"type": "string"}, "model": {"type": "string"}, "orsak": {"type": "string"}}}},
+    "trace_id": {"type": "string"}
+  }
+}
