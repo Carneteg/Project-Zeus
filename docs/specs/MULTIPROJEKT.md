@@ -2,6 +2,8 @@
 
 Beslutad av Tobias 2026-10-11. Bygget följer den nya ordningen: ChatGPT bygger Kommandobryggan och växeln i Sites, Claude Code bygger databasen och workern i `Carneteg/project-zeus`. Överlämning sker i `docs/SAMARBETE.md`.
 
+**Kompletterande beslut 2026-10-25:** rollfördelning mellan modeller, den obligatoriska bygg-/granskningsloopen och gränsen mellan Zeus kärna och isolerade projektceller finns i [`MODELLROLLER-OCH-PROJEKTISOLERING.md`](MODELLROLLER-OCH-PROJEKTISOLERING.md). Säkerhets-, budget-, mandat- och isoleringsreglerna här gäller fortsatt före modellvalet.
+
 ## 0. Spec v4: gäller före allt annat (Tobias, 2026-10-11)
 Avsnitt 0 gäller före avsnitt 1–17. Det som säger emot avsnitt 0 är pausat.
 
