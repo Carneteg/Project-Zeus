@@ -192,6 +192,7 @@ class Poller:
     def aterstall_omstart(self) -> None:
         """Återställ utan att någonsin köra om ett möjligt debiterat anrop."""
         for state_fil in sorted(self.config.spool.glob("claim-*.json")):
+            state: dict = {}
             try:
                 state = self._las_state(state_fil)
                 job_id = state["job_id"]
@@ -229,7 +230,7 @@ class Poller:
                           state_fil.name, type(fel).__name__)
                 self._skriv_health(
                     "blocked",
-                    job_id=state.get("job_id") if "state" in locals() else None,
+                    job_id=state.get("job_id"),
                     felklass=type(fel).__name__,
                 )
                 raise SystemExit(BLOCKED_EXIT) from None
