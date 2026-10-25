@@ -3267,8 +3267,10 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         if lev and final_status == "completed" and avstamd is None:
             ar_projekt = isinstance(lev, projekt.ProjektLeverans)
             leverera = leverera_projekt if ar_projekt else leverera_bygge
+            # 162: the reviewer gets the exact digest-bound block the builder got, for a build
+            # task with projekt_id as well as for a project delivery ("" when there is none).
             granskare = (make_granskare(client, task, vaxel, "projekt" if ar_projekt else "bygge",
-                                       projekt_block if ar_projekt else "")
+                                       projekt_block)
                          if vaxel is not None else None)
             extra_lev = {"worker_id": worker_id, "leverans": leverans_utfall} if ar_projekt else {}
             summary = ((summary or "").rstrip() + "\n\n"

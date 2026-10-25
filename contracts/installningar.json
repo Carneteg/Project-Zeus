@@ -1137,6 +1137,38 @@
       "sites": "att_bygga"
     },
     {
+      "id": "projektfiler.max_filer",
+      "omrade": "projektfiler",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projektfiler.max_filer"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "projektfiler.max_filer"
+      },
+      "angra": true,
+      "status": "migration 162",
+      "sites": "att_bygga",
+      "anmarkning": "Högst antal projektfiler per projekt (aktiva, inaktiva och under borttagning). Prövas vid registrering, aldrig vid upprepad registrering eller borttagning."
+    },
+    {
+      "id": "projektfiler.max_mb",
+      "omrade": "projektfiler",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projektfiler.max_mb"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "projektfiler.max_mb"
+      },
+      "angra": true,
+      "status": "migration 162",
+      "sites": "att_bygga",
+      "anmarkning": "Högst total lagring per projekt i zeus-projektfiler, i MB. Prövas vid registrering."
+    },
+    {
       "id": "rad.max_skills",
       "omrade": "rådet",
       "kalla": {

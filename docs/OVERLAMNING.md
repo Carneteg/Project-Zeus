@@ -1369,3 +1369,12 @@ PR212 mergad som4e5a261 efter Claude-ACK och grön CI40172496214. Exakt SQL inst
 - Produktionsdata är nollställd för projekt, idéer, mandat, byggen och projektkopplade uppgifter; historisk kostnads-/revisionsdata finns kvar utan projektkoppling.
 - Fem äldre fysiska objekt finns kvar i den privata bucketen `zeus-ideunderlag`. De är inte synliga i Zeus men ska tas bort via autentiserat Storage API efter separat kontroll, aldrig via SQL.
 - Migration 162 och tillhörande worker/UI inför privata projektfiler, stabila `zeus://`-referenser och samma AI-kontext före Växeln. PR:n ska granskas innan produktion.
+
+### 2026-10-25 — Claude: rättning av PR227 efter granskningen (på Tobias uppdrag)
+- H1: zeus_selftest_projektfiler raderar inte längre ur storage.objects. Andra fasen av borttagningen prövas med en metadatarad utan objekt. tests/test_projektfiler_162.py spärrar DELETE/UPDATE mot storage.objects i självtestet.
+- M1: den döda kopian cloud/worker_v1_2.py är borttagen; produktion kör rotens worker. cloud/test_project_context.py kräver nu att kopian saknas.
+- M2: sites-admin/test-projektfiler.cjs utgår från __dirname, provar filnamnsfunktionen på riktigt och körs i kontrakt.yml.
+- L1: granskaren får projekt_block för alla leveranser, även bygguppgifter med projekt_id.
+- L2: dolda filer och fel filtyp avvisas före uppladdning; övriga namn saneras till databasens mönster.
+- L3: ägarens tak projektfiler.max_filer (25) och projektfiler.max_mb (200) i zeus_installningar, prövade efter den idempotenta grenen. Självtestet visar taket, återupptagning vid taket och lagringstaket; en mutation utan taket fångas.
+Numrering: #226 måste döpas om till 163 om #227 mergas först. Ingen SQL i drift, ingen merge, ingen publicering.

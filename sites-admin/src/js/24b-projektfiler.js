@@ -28,11 +28,24 @@ async function loadProjektfiler(projectId){
   target.innerHTML=buildHtml+filesHtml;
 }
 
-function projektfilSafeName(name){
-  const cleaned=(name||'fil').normalize('NFKD').replace(/[^A-Za-z0-9._-]+/g,'-').replace(/^-+/, '').slice(-200);
-  return cleaned||'fil.txt';
+// Samma mönster som databasen (162): första tecknet en bokstav eller siffra, högst 200 tecken.
+const PROJEKTFIL_NAMN=/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/;
+// Lagringsnamnet före uppladdning. Dolda filer (namn som börjar med punkt) avvisas, liksom fel
+// filtyp; resten saneras: diakritiska tecken tas bort, otillåtna tecken blir bindestreck och
+// filändelsen behålls.
+function projektfilNamn(name){
+  const raw=String(name||'');
+  if(!raw.trim()||raw.trim().startsWith('.'))throw new Error('Dolda filer (namn som börjar med punkt) laddas inte upp.');
+  const punkt=raw.lastIndexOf('.');
+  const ext=punkt>0?raw.slice(punkt+1).toLowerCase():'';
+  if(!PROJEKTFIL_MIME[ext])throw new Error(`${raw}: tillåtet är txt, md, pdf eller docx.`);
+  let bas=raw.slice(0,punkt).normalize('NFKD').replace(/\p{M}+/gu,'')
+    .replace(/[^A-Za-z0-9._-]+/g,'-').replace(/[._-]{2,}/g,'-')
+    .replace(/^[^A-Za-z0-9]+/,'').slice(0,199-ext.length).replace(/[._-]+$/,'');
+  const namn=`${bas||'fil'}.${ext}`;
+  if(!PROJEKTFIL_NAMN.test(namn))throw new Error(`${raw}: filnamnet kan inte sparas säkert.`);
+  return namn;
 }
-function projektfilTyp(file){return (file.name.split('.').pop()||'').toLowerCase();}
 async function projektfilSha256(file){
   const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
   return [...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,'0')).join('');
@@ -46,10 +59,12 @@ async function uploadProjektfiler(form){
   if(active+files.length>PROJEKTFIL_MAX){toast(`Högst ${PROJEKTFIL_MAX} filer kan användas av AI.`);return;}
   form.querySelector('button').disabled=true;
   try{
+    // Alla filer prövas innan någon laddas upp, så en dold eller otillåten fil inte lämnar halva urvalet uppladdat.
+    for(const file of files)projektfilNamn(file.name);
     for(const file of files){
-      const typ=projektfilTyp(file),mime=PROJEKTFIL_MIME[typ];
-      if(!mime||file.size<1||file.size>10485760)throw new Error(`${file.name}: tillåtet är txt, md, pdf eller docx, högst 10 MB.`);
-      const path=`${projectId}/${crypto.randomUUID()}/${projektfilSafeName(file.name)}`;
+      const namn=projektfilNamn(file.name),typ=namn.split('.').pop(),mime=PROJEKTFIL_MIME[typ];
+      if(file.size<1||file.size>10485760)throw new Error(`${file.name}: högst 10 MB och inte tom.`);
+      const path=`${projectId}/${crypto.randomUUID()}/${namn}`;
       const sha256=await projektfilSha256(file);
       const uploaded=await sb.storage.from(PROJEKTFIL_BUCKET).upload(path,file,{contentType:mime,upsert:false});
       if(uploaded.error)throw uploaded.error;

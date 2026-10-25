@@ -16,6 +16,14 @@ create policy zeus_projektfiler_agare_laser on storage.objects for select to aut
 create policy zeus_projektfiler_agare_tar_bort_objekt on storage.objects for delete to authenticated
   using (bucket_id = 'zeus-projektfiler' and public.is_admin());
 
+-- Ägarens tak per projekt, utöver fem aktiva AI-filer: alla filer (aktiva, inaktiva och de vars
+-- borttagning pågår, eftersom de fortfarande ligger i Storage) och den totala lagringen.
+insert into zeus_installningar (nyckel, varde, standard, typ, min, max, monster, enhet, beskrivning) values
+  ('projektfiler.max_filer', '25', '25', 'heltal', 5, 200, null, 'filer',
+   'Högst antal projektfiler per projekt: aktiva, inaktiva och de vars borttagning pågår (162).'),
+  ('projektfiler.max_mb', '200', '200', 'heltal', 10, 2000, null, 'MB',
+   'Högst total lagring per projekt i zeus-projektfiler, i MB (162).');
+
 create table zeus_projektfiler (
   id uuid primary key default gen_random_uuid(),
   project_id uuid not null references board_projects (id),
@@ -80,6 +88,7 @@ create or replace function zeus_projektfil_registrera(
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   o record; befintlig zeus_projektfiler; v_id uuid; v_filnamn text; v_typ text; v_mime text; v_vantad text; v_storlek bigint;
+  v_antal int; v_bytes bigint; v_max_filer int; v_max_bytes bigint;
 begin
   if not public.is_admin() then
     raise exception 'zeus_spärr: bara ägaren registrerar projektfiler';
@@ -124,6 +133,18 @@ begin
         'anvand_i_ai', befintlig.anvand_i_ai, 'idempotent', true);
     end if;
     raise exception 'zeus_spärr: sökvägen är redan bunden till en annan filversion';
+  end if;
+  -- Ägarens tak (zeus_installningar). Prövas efter den idempotenta grenen, så en upprepad registrering
+  -- av samma fil (återupptagning) aldrig nekas, och under projektets radlås. Borttagning prövas inte.
+  select count(*), coalesce(sum(storlek), 0) into v_antal, v_bytes from zeus_projektfiler where project_id = p_project;
+  v_max_filer := coalesce((zeus_installning('projektfiler.max_filer') #>> '{}')::int, 25);
+  v_max_bytes := coalesce((zeus_installning('projektfiler.max_mb') #>> '{}')::bigint, 200) * 1048576;
+  if v_antal >= v_max_filer then
+    raise exception 'zeus_spärr: högst % projektfiler per projekt; ta bort en fil eller höj projektfiler.max_filer', v_max_filer;
+  end if;
+  if v_bytes + v_storlek > v_max_bytes then
+    raise exception 'zeus_spärr: projektets filer skulle ta % MB av högst % MB; ta bort en fil eller höj projektfiler.max_mb',
+      ceil((v_bytes + v_storlek) / 1048576.0), v_max_bytes / 1048576;
   end if;
   if p_anvand_i_ai and (select count(*) from zeus_projektfiler where project_id = p_project and anvand_i_ai and not radering_begard) >= 5 then
     raise exception 'zeus_spärr: högst fem filer används av AI per projekt';
@@ -207,7 +228,7 @@ returns table (test text, ok boolean, detalj text)
 language plpgsql security definer set search_path = public as $$
 declare
   owner_claims text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
-  pid uuid; fid uuid; first_id uuid; again_id uuid; i int; path text; msg text; frow record;
+  pid uuid; fid uuid; first_id uuid; again_id uuid; i int; path text; msg text;
   limit_blocked boolean := false; restrict_blocked boolean := false;
 begin
   msg := null;
@@ -255,11 +276,50 @@ begin
     exception when others then
       if position('Storage-objektet finns kvar' in sqlerrm)=0 then msg := coalesce(msg,'fel borttagningsspärr'); end if;
     end;
+    -- Andra fasen när objektet redan är borta. Självtestet raderar aldrig ur storage.objects (Storage
+    -- tas bara bort via Storage API): raden har en sökväg utan objekt och läggs in av testet självt.
     perform set_config('request.jwt.claims','',true);
-    delete from storage.objects where bucket_id='zeus-projektfiler' and name=(select storage_sokvag from zeus_projektfiler where id=first_id);
+    perform set_config('zeus.projektfil_fn','1',true);
+    insert into zeus_projektfiler(project_id,storage_sokvag,filnamn,typ,storlek,sha256,anvand_i_ai,radering_begard)
+    values(pid,pid||'/'||gen_random_uuid()||'/borta.txt','borta.txt','txt',10,repeat('b',64),false,true)
+    returning id into fid;
+    perform set_config('zeus.projektfil_fn','',true);
     perform set_config('request.jwt.claims',owner_claims,true);
-    perform zeus_projektfil_borttagning_slutfor(first_id);
-    if exists(select 1 from zeus_projektfiler where id=first_id) then msg:=coalesce(msg,'metadata slutfördes inte'); end if;
+    perform zeus_projektfil_borttagning_slutfor(fid);
+    if exists(select 1 from zeus_projektfiler where id=fid) then msg:=coalesce(msg,'metadata slutfördes inte'); end if;
+    if (zeus_projektfil_borttagning_slutfor(fid)->>'redan_borta') is distinct from 'true' then
+      msg:=coalesce(msg,'en upprepad slutförd borttagning var inte idempotent');
+    end if;
+    -- Ägarens tak: antal filer och total lagring. Samma fil igen (återupptagning) nekas aldrig.
+    perform set_config('request.jwt.claims','',true);
+    update zeus_installningar set varde = '5' where nyckel = 'projektfiler.max_filer';
+    path := pid || '/' || gen_random_uuid() || '/inaktiv.md';
+    insert into storage.objects(bucket_id, name, metadata)
+    values ('zeus-projektfiler', path, jsonb_build_object('mimetype','text/markdown','size',100));
+    perform set_config('request.jwt.claims',owner_claims,true);
+    begin
+      perform zeus_projektfil_registrera(pid,path,repeat('c',64),null,false);
+      msg := coalesce(msg,'filtaket för projektet släppte igenom en sjätte fil');
+    exception when others then
+      if position('projektfiler per projekt' in sqlerrm)=0 then msg := coalesce(msg,'fel spärr för filtaket: '||sqlerrm); end if;
+    end;
+    if (zeus_projektfil_registrera(pid,(select storage_sokvag from zeus_projektfiler where id=first_id),repeat('a',64),'test',true)->>'idempotent')
+       is distinct from 'true' then
+      msg := coalesce(msg,'återupptagen registrering nekades vid taket');
+    end if;
+    perform set_config('request.jwt.claims','',true);
+    update zeus_installningar set varde = '200' where nyckel = 'projektfiler.max_filer';
+    update zeus_installningar set varde = '10' where nyckel = 'projektfiler.max_mb';
+    path := pid || '/' || gen_random_uuid() || '/stor.pdf';
+    insert into storage.objects(bucket_id, name, metadata)
+    values ('zeus-projektfiler', path, jsonb_build_object('mimetype','application/pdf','size',10485760));
+    perform set_config('request.jwt.claims',owner_claims,true);
+    begin
+      perform zeus_projektfil_registrera(pid,path,repeat('d',64),null,false);
+      msg := coalesce(msg,'lagringstaket för projektet släppte igenom filen');
+    exception when others then
+      if position('projektfiler.max_mb' in sqlerrm)=0 then msg := coalesce(msg,'fel spärr för lagringstaket: '||sqlerrm); end if;
+    end;
     perform set_config('request.jwt.claims','',true);
     begin
       delete from board_projects where id=pid;
@@ -268,23 +328,11 @@ begin
       when others then msg:=coalesce(msg,'projekt-radering gav fel spärr');
     end;
     if not restrict_blocked then msg:=coalesce(msg,'projektfiler gav inte avsiktlig RESTRICT'); end if;
-    for frow in select id,storage_sokvag from zeus_projektfiler where project_id=pid loop
-      perform set_config('request.jwt.claims',owner_claims,true);
-      perform zeus_projektfil_borttagning_borja(frow.id);
-      perform set_config('request.jwt.claims','',true);
-      delete from storage.objects where bucket_id='zeus-projektfiler' and name=frow.storage_sokvag;
-      perform set_config('request.jwt.claims',owner_claims,true);
-      perform zeus_projektfil_borttagning_slutfor(frow.id);
-    end loop;
-    perform set_config('request.jwt.claims','',true);
-    delete from storage.objects where bucket_id='zeus-projektfiler' and name like pid::text||'/%';
-    delete from board_projects where id=pid;
-    if exists(select 1 from board_projects where id=pid) then msg:=coalesce(msg,'tomt projekt kunde inte raderas'); end if;
     raise exception 'zeus_selftest_rollback';
   exception when others then
     if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
   end;
-  test := 'projektfiler: idempotent registrering, sha256, femfilsgräns, toggle och guard';
+  test := 'projektfiler: idempotent registrering, femfilsgräns, ägarens tak, toggle, guard och tvåfasborttagning';
   ok := msg is null; detalj := coalesce(msg,'ok'); return next;
 
   test := 'projektfiler: ACL och privata vyer';

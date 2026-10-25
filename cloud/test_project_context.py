@@ -89,12 +89,16 @@ class ProjectContextTests(unittest.TestCase):
 
     def test_production_worker_binds_context_to_agent_reviewer_and_checkpoint(self):
         path=Path(__file__).resolve().parents[1]/"worker_v1_2.py"
-        if not path.exists(): self.skipTest("staged subset has no root worker")
+        self.assertTrue(path.exists(), "the root worker is the only worker; cloud/ has no copy")
+        self.assertFalse((Path(__file__).resolve().parent/"worker_v1_2.py").exists(),
+                         "cloud/worker_v1_2.py is a stale copy; production runs the root worker")
         worker=path.read_text(encoding="utf-8")
         self.assertIn("from cloud.project_context import",worker)
         self.assertIn('"projektkontext_digest": (projekt_underlag or {}).get("digest")',worker)
         self.assertIn('lasta, projektkontext)',worker)
-        self.assertIn('projekt_block if ar_projekt else ""',worker)
+        # The reviewer gets the same block for every delivery type, not only project deliveries.
+        self.assertIn('"projekt" if ar_projekt else "bygge",\n                                       projekt_block)',worker)
+        self.assertNotIn('projekt_block if ar_projekt else ""',worker)
         run=worker.index("def run_task")
         self.assertLess(worker.index("projekt_block = project_context_block",run),worker.index("make_vaxel_client(client, task)",run))
 
