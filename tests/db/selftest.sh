@@ -38,6 +38,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
 done
 if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$uppskjutna" >&2; exit 1; fi
 
+# Regression 159: exercise the real trigger as the same role used by the Edge Function.
+$Q -d "$DB" -f "$DIR/vaxel_budget_trigger_acl_159.sql"
+
 fail=0
 for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                                       where n.nspname = 'public' and proname like 'zeus\_selftest\_%' order by 1"); do

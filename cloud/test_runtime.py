@@ -174,6 +174,17 @@ class RuntimeTests(unittest.TestCase):
         self.assertIn('cloud_checkpoint_saved', [event[0] for event in worker.events])
         self.assertEqual(worker.releases, ['cloud-id'])
 
+    def test_targeted_run_returns_nonzero_when_worker_parks_retryable_error(self):
+        worker, db = self.worker()
+        db.rows['agent_tasks'] = [{
+            'id': 'task-id', 'status': 'pending',
+            'error': 'växeln HTTP 500 internt_fel',
+        }]
+        with patch.dict(os.environ, {'GITHUB_SHA': 'b' * 40}):
+            self.assertEqual(m.run_once(worker, db, self.root), 1)
+        self.assertIn('cloud_checkpoint_saved', [event[0] for event in worker.events])
+        self.assertEqual(worker.releases, ['cloud-id'])
+
     def test_targeted_run_stays_idle_when_the_exact_task_is_not_eligible(self):
         worker, db = self.worker()
         target = '11111111-2222-4333-8444-555555555555'
