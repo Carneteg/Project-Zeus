@@ -1252,3 +1252,20 @@ Granska ersättningsgrenen från `main@5bf6bed7a8b44ca3aa8cac29f61be75f5ac543c8`
 - Verifierat lokalt: `python3 -m unittest discover -s tests -p 'test_*.py' -v` för nya kontraktstestet, 4/4 OK.
 - Ej driftbevis: migration 154 är markerad `ej_i_drift`; ingen produktion ändrad. Nästa steg är CI + oberoende review + DB-självtest på exakt head.
 - Live Kimi Claw-modelljobb förblir spärrat tills Extra Usage/PAYG är verifierat avstängt eller leverantören ger en bevisad hård kostnadsgräns. Tom polling påverkas inte.
+
+## 2026-10-25 — Kain kostnadssäker återställning och lokal hälsostatus
+
+**Gren:** `codex/kain-safety-observability-20261025`
+
+**Ändring:**
+
+- Pollern frigör inte längre jobb efter att runnern kan ha passerat leverantörsgränsen.
+- Färdigt resultat sparas lokalt och återspelas idempotent efter omstart.
+- Kostnad godtas endast med strukturerat verifierat kvitto; saknat kvitto, även vid uppgiven kostnad 0, skickas som okänd kostnad.
+- Exit 4 stoppar systemd utan automatisk omstart när manuell kostnadsavstämning krävs.
+- Sekretessfri lokal `~/.local/state/kain/health.json` visar idle/running/degraded/blocked utan token, URL eller payload.
+
+**Verifiering:** `python3 -m unittest cloud.kain.test_kain_poller tests.test_contracts` — 101/101 OK på isolerad host-worktree. Ingen modell, inget gatewayanrop och ingen betaltjänst användes.
+
+**Återstår för kontrollpanelen:** För central instansheartbeat/larm i Zeus behövs en separat, granskad DB/UI-ändring i Claude-ägt område och ett isolerat Supabase-prov. Den ingår inte i denna kostnadsneutrala PR.
+
