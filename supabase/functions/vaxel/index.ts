@@ -26,7 +26,7 @@ import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock,
   keySkipReason, mapDbError, type Nyckelstatus, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
   serviceRoleCaller, settingInt, shouldFallBack, skipReason,
-  injectGovernance, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
+  GOVERNANCE_SHA256, GOVERNANCE_VERSION, injectGovernance, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
 } from "./core.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
 import { parseServiceAccount, VERTEX, vertexModel, vertexRegion, vertexToken, vertexUrl } from "../_shared/vertex.ts";
@@ -149,7 +149,8 @@ Deno.serve(async (req: Request) => {
     const timeoutMs = settingInt(settings, "vaxel.timeout_s", 120) * 1000;
 
     const base = { workspace_id: wsId, task_id: r.task_id ?? null, klass: r.klass, kritisk: r.kritisk ?? false, topp,
-                   exekverare: r.exekverare, prompt_version: r.prompt_version, trace_id: r.trace_id };
+                   exekverare: r.exekverare, prompt_version: r.prompt_version, trace_id: r.trace_id,
+                   styrkontrakt_version: GOVERNANCE_VERSION, styrkontrakt_sha256: GOVERNANCE_SHA256 };
     const skip = async (route: Route, steg: number, orsak: string) => {
       hoppade.push({ provider: route.provider, model: route.model, orsak });
       await insertLog({ ...base, provider: route.provider, model: route.model, steg, status: "hoppad", kostnad_sek: 0, fel: orsak });
