@@ -6,7 +6,7 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
 import { Ajv2020 } from "npm:ajv@8.17.1/dist/2020.js";
 import {
   actualCostSek, budgetSkip, cacheFields, callerRole, keySkipReason, providerUnavailable, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, mapDbError,
-  openAIUrl, planEscalation, planRoutes, responseBody, settingInt, shouldFallBack, skipReason, toOpenAIChat, useTopp,
+  openAIUrl, planEscalation, planRoutes, responseBody, serviceRoleCaller, settingInt, shouldFallBack, skipReason, toOpenAIChat, useTopp,
   validateRequest, verktygsId, type VaxelRequest,
 } from "./core.ts";
 
@@ -204,13 +204,23 @@ Deno.test("nästa modell prövas när leverantören inte svarar eller inte är t
   assert(shouldFallBack(401));
 });
 
-Deno.test("bara service_role får anropa", () => {
+Deno.test("bara service_role eller en registrerad secret key får anropa", () => {
   const enc = (o: unknown) => btoa(JSON.stringify(o)).replace(/=+$/, "");
   const jwt = (role: string) => `Bearer ${enc({ alg: "HS256" })}.${enc({ role })}.sig`;
+  const secret = "sb_secret_exact_server_key_123456789";
+  const registered = JSON.stringify({ default: secret });
+
   assertEquals(callerRole(jwt("service_role")), "service_role");
   assertEquals(callerRole(jwt("anon")), "anon");
   assertEquals(callerRole(null), null);
   assertEquals(callerRole("Bearer inte-en-jwt"), null);
+  assert(serviceRoleCaller(jwt("service_role"), null, null));
+  assert(serviceRoleCaller(`Bearer ${secret}`, secret, registered));
+  assert(!serviceRoleCaller(jwt("anon"), "sb_publishable_public_key", registered));
+  assert(!serviceRoleCaller(null, "sb_secret_wrong_server_key_123456789", registered));
+  assert(!serviceRoleCaller(null, secret, JSON.stringify({ other: "sb_secret_other_key_123456789" })));
+  assert(!serviceRoleCaller(null, secret, "{inte-json"));
+  assert(!serviceRoleCaller(null, null, registered));
 });
 
 // ================================================================ Mistral (OpenAI-formatet)
