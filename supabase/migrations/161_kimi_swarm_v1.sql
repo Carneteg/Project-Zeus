@@ -257,13 +257,14 @@ begin
       raise exception 'kain_spärr: ogiltigt kimi-swarm-v1 resultatkontrakt';
     end if;
     if exists (
-      select 1 from jsonb_array_elements(new.result -> 'member_reports') report
+      select 1 from jsonb_array_elements(new.result -> 'member_reports') with ordinality r(report,n)
       where jsonb_typeof(report) <> 'object'
          or report - array['role','report']::text[] <> '{}'::jsonb
          or jsonb_typeof(report -> 'role') <> 'string'
          or jsonb_typeof(report -> 'report') <> 'string'
          or char_length(report ->> 'report') not between 1 and 40000
          or not (new.payload -> 'member_roles' ? (report ->> 'role'))
+         or report ->> 'role' <> new.payload -> 'member_roles' ->> (n::integer-1)
     ) then
       raise exception 'kain_spärr: ogiltig specialistredovisning';
     end if;
