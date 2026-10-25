@@ -579,7 +579,10 @@ begin
     and not has_function_privilege('anon', 'zeus_styrkontrakt_aktiv()', 'execute')
     and not has_function_privilege('authenticated', 'zeus_uppdrag_styrkontrakt_guard()', 'execute')
     and not has_function_privilege('service_role', 'zeus_styrkontrakt_guard()', 'execute')
-    and not has_function_privilege('service_role', 'zeus_vaxel_styrkontrakt_guard()', 'execute');
+    and not has_function_privilege('service_role', 'zeus_vaxel_styrkontrakt_guard()', 'execute')
+    and not has_function_privilege('anon', 'zeus_vaxel_reserve(text,text,uuid,text,text,text,int,boolean,numeric,text)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_vaxel_reserve(text,text,uuid,text,text,text,int,boolean,numeric,text)', 'execute')
+    and not has_function_privilege('service_role', 'zeus_vaxel_reserve(text,text,uuid,text,text,text,int,boolean,numeric,text)', 'execute');
   detalj := case when ok then 'ok' else 'en rättighet är öppen' end; return next;
 end $$;
 
@@ -595,4 +598,6 @@ revoke all on function zeus_styrkontrakt_guard() from public, anon, authenticate
 revoke all on function zeus_styrkontrakt_aktiv() from public, anon, authenticated, service_role;
 revoke all on function zeus_uppdrag_styrkontrakt_guard() from public, anon, authenticated, service_role;
 revoke all on function zeus_vaxel_styrkontrakt_guard() from public, anon, authenticated, service_role;
+revoke all on function zeus_vaxel_reserve(text,text,uuid,text,text,text,int,boolean,numeric,text)
+  from public, anon, authenticated, service_role;
 revoke execute on function zeus_selftest_styrkontrakt() from public, anon, authenticated;
