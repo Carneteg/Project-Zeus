@@ -76,6 +76,7 @@ Deno.serve(async (req: Request) => {
     req.headers.get("Authorization"),
     req.headers.get("apikey"),
     SECRET_KEYS,
+    SERVICE_KEY,
   )) {
     return json(401, errorBody("obehorig", "bara exekveraren får anropa växeln"));
   }
