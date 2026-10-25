@@ -537,7 +537,8 @@ class Nyckelkontrollen(unittest.TestCase):
         self.assertIn('req.method === "OPTIONS"', src)
         self.assertIn("...cors(origin)", src)
         # Kommandobryggan på Vercel (2026-10-15) och den gamla adressen; inget jokertecken.
-        self.assertIn('"https://project-zeus-sites-admin.vercel.app"', src)\n        self.assertIn('"https://zeus-kommandobrygga.tobias-carneteg.chatgpt.site"', src)
+        self.assertIn('"https://project-zeus-sites-admin.vercel.app"', src)
+        self.assertIn('"https://zeus-kommandobrygga.tobias-carneteg.chatgpt.site"', src)
         self.assertNotIn('"Access-Control-Allow-Origin": "*"', src)
         self.assertIn("authorization, x-client-info, apikey, content-type", src)
 
