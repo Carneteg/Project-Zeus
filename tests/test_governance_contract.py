@@ -59,6 +59,7 @@ class GovernanceContractTests(unittest.TestCase):
         self.assertFalse(value["budget"]["runtime_margin_enforcement_active"])
         self.assertFalse(value["projects"]["prompt_context_provenance_gate_active"])
         self.assertFalse(value["models"]["kain_database_attestation_active"])
+        self.assertFalse(value["models"]["kain_pinned_system_governance_active"])
         self.assertTrue(value["scope"]["direct_provider_calls_in_scope_forbidden"])
 
 
