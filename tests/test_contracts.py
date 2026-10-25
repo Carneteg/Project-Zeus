@@ -156,7 +156,7 @@ CHECKSUMS = {
     "storage/zeus-projektfiler.json": "df3802be5792fe94066be8d6c6620912bed29bf483df65a9503be02fd0bd8140",
     "zeus-dialog/error.schema.json": "3f47102ec9b9c0444b8367e36939d8feed891ce46ca327bb546629b55beef2c2",
     "zeus-dialog/request.schema.json": "12c3ab619cbdcbe0bfef8f8cfa43287b36d95947b95010151eee93511749aff2",
-    "zeus-dialog/response.schema.json": "fad59bec5709f3130b39dd578884a8a12d1bef2c773bcefcf8b199a95ec5ca1f",
+    "zeus-dialog/response.schema.json": "fad59bec5709f3130b39dd578884a8a12d1bef2c773bcefcf8b199a95ec5ca1f",\n    "zeus/governance.v1.json": "24face04e86fc8d635b5eb39823c4c1052612b9cd1c121cfc8942b3a3a03ab1e",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
     "vaxel/response.schema.json": "36abb4db149f0a01c7a5c8bbaffdd1fadc76434d0d447d407341f26f9c630684",
