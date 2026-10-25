@@ -188,8 +188,10 @@ class RuntimeTests(unittest.TestCase):
     def test_separated_build_never_falls_back_when_target_identity_is_missing(self):
         worker, db = self.worker()
         worker.claim_next_task = Mock(side_effect=AssertionError('queue fallback used'))
-        with patch.dict(os.environ, {'GITHUB_SHA': 'b' * 40, 'ZEUS_TARGET_TASK_ID': ''}), \
-             patch.object(m, 'build_output_dir', return_value=self.root / 'package'):
+        with patch.dict(os.environ, {
+            'GITHUB_SHA': 'b' * 40, 'ZEUS_TARGET_TASK_ID': '',
+            'ZEUS_BYGGE_UT': 'invalid-relative-path',
+        }):
             with self.assertRaisesRegex(ValueError, 'requires a targeted task identity'):
                 m.run_once(worker, db, self.root)
         self.assertEqual(worker.statuses, [])

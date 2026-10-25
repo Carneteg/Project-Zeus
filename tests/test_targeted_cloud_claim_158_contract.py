@@ -43,17 +43,18 @@ class TargetedCloudClaim158Contract(unittest.TestCase):
         helper = RUNTIME[RUNTIME.index('def claim_target_task'):RUNTIME.index('def saved_checkpoints')]
         self.assertIn("r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'", helper)
         self.assertNotIn('claim_next_task', helper)
-        self.assertIn("build_output_dir(root) is not None and not target_id", RUNTIME)
+        self.assertIn("os.environ.get('ZEUS_BYGGE_UT', '').strip() and not target_id", RUNTIME)
 
     def test_manual_build_requires_the_target_and_propagates_it_to_the_agent(self):
         self.assertRegex(WORKFLOW, r'(?ms)^\s+task_id:\n\s+description:.*\n\s+required: true\n')
         self.assertIn('ZEUS_TARGET_TASK_ID: ${{ inputs.task_id }}', WORKFLOW)
         self.assertIn('Exact task gate, before environments or credentials', WORKFLOW)
 
-    def test_runner_worst_case_is_bounded_to_one_hundred_linux_minutes(self):
+    def test_runner_worst_case_including_per_job_rounding_is_one_hundred_minutes(self):
         minutes = [int(value) for value in re.findall(r'^\s*timeout-minutes:\s*(\d+)\s*$', WORKFLOW, re.MULTILINE)]
         self.assertEqual(len(minutes), 6)
-        self.assertLessEqual(sum(minutes), 100)
+        self.assertLessEqual(sum(minutes), 94)
+        self.assertLessEqual(sum(minutes) + len(minutes), 100)
 
 
 if __name__ == '__main__':

@@ -419,7 +419,7 @@ def run_once(w, c, root):
         allowed = claim_workspaces()
         w.CLAIM_WORKSPACES = allowed
         target_id = os.environ.get('ZEUS_TARGET_TASK_ID', '').strip()
-        if build_output_dir(root) is not None and not target_id:
+        if os.environ.get('ZEUS_BYGGE_UT', '').strip() and not target_id:
             raise ValueError('A separated build requires a targeted task identity')
         try:
             task = (claim_target_task(c, wid, allowed, target_id)

@@ -30,7 +30,7 @@ jobs:
   prepare:
     needs: gate
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 7
     environment: zeus-cloud
     outputs:
       zeus_sha: ${{ steps.pack.outputs.zeus_sha }}
@@ -161,7 +161,7 @@ jobs:
   publish:
     needs: [prepare, agent, isolated_test]
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 10
     environment: zeus-cloud
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -202,7 +202,7 @@ jobs:
     needs: [gate, prepare, agent, isolated_test, publish]
     if: always() && needs.gate.result == 'success' && needs.prepare.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 12
     environment: zeus-cloud
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
