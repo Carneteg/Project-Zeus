@@ -260,11 +260,11 @@ create trigger zeus_vaxel_governance_guard
 
 -- "Två försök" betyder två totalt: första körningen + högst ett task-omförsök.
 -- Växelbegäran och kvalitetsrättningar har egna, separata tvågränser.
-update zeus_installningar set varde = '1'::jsonb, standard = '1'::jsonb, max = 1
+update zeus_installningar set varde = '1'::jsonb, standard = '1', max = 1
   where nyckel = 'exekverare.omforsok';
-update zeus_installningar set varde = '2'::jsonb, standard = '2'::jsonb, max = 2
+update zeus_installningar set varde = '2'::jsonb, standard = '2', max = 2
   where nyckel = 'vaxel.max_forsok';
-update zeus_installningar set varde = '2'::jsonb, standard = '2'::jsonb, max = 2
+update zeus_installningar set varde = '2'::jsonb, standard = '2', max = 2
   where nyckel = 'bygge.max_rattningar';
 
 -- 042:s självtest följer nu den beslutade policyn: två totala taskförsök.
@@ -475,11 +475,11 @@ begin
   return next;
 
   test := 'försöksgränsernas standard och redigerbara max är låsta till kontraktet';
-  select count(*) = 3, string_agg(nyckel || ':' || standard #>> '{}' || '/' || max, ', ' order by nyckel)
+  select count(*) = 3, string_agg(nyckel || ':' || standard || '/' || max, ', ' order by nyckel)
     into ok, detalj
     from zeus_installningar
-   where (nyckel = 'exekverare.omforsok' and standard = '1'::jsonb and max = 1)
-      or (nyckel in ('vaxel.max_forsok', 'bygge.max_rattningar') and standard = '2'::jsonb and max = 2);
+   where (nyckel = 'exekverare.omforsok' and standard = '1' and max = 1)
+      or (nyckel in ('vaxel.max_forsok', 'bygge.max_rattningar') and standard = '2' and max = 2);
   return next;
 
   msg := null;
