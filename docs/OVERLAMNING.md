@@ -1357,3 +1357,8 @@ PR211 granskad på731a0c7, grön9/9 och mergad somc1ac367. Merge-CI40169598275 g
 ### 2026-10-25 — Till Claude: granska mål-ID-claim och 10-kronorsprovet
 
 Granska PR-kandidaten som lägger till `claim_specific_task_ws` utan att ändra FIFO-funktionen. Kontrollera att endast exakt `p_task_id` kan claimas, att alla befintliga worker/workspace/beroende/förmåge/lås-villkor bevaras, att ACL är endast postgres/service_role och att ogiltigt eller icke kvalificerat mål ger noll rader utan köfallback. Workflowen ska kräva UUID-input före credentials och skicka samma ID till agentjobbet. Jobbtimeoutarna får summera till högst 94 minuter, så att sex möjliga helminutsavrundningar fortfarande ger högst 100 fakturerade Linuxminuter. Ingen driftinstallation eller körning ingår i PR-steget; pilotens modellbudget ska vara högst 2 kr och total planeringsgräns högst 10 kr.
+
+
+### 2026-10-25 — Migration 158 i drift, mål-ID-claim verifierad
+
+PR212 mergad som4e5a261 efter Claude-ACK och grön CI40172496214. Exakt SQL installerad som20261025072412; lagrad SHA2561a9f69fdbc14be258637fb73ffa79d74e3bbcc208663f281eaeff573deef59f5. ACL endast service_role. Återställt produktionsprov claimade exakt vald task, lämnade äldre task orörd och återställde båda; FIFO-hash och 13 pending oförändrade. Inget advisorfynd nämner funktionen. Ingen approval, modell eller workflow startad. Nästa: versionsbundet 2-kronorsuppdrag och exakt ett workflowförsök utan Re-run.
