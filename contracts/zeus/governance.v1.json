@@ -10,7 +10,9 @@
   "projects": {
     "isolation_required": true,
     "cross_project_context_forbidden": true,
-    "supplements_may_only_strengthen": true
+    "supplements_may_only_strengthen": true,
+    "task_workspace_binding_active": true,
+    "prompt_context_provenance_gate_active": false
   },
   "budget": {
     "currency": "SEK",
@@ -26,7 +28,8 @@
     "no_quality_loop_in_margin": true,
     "explicit_caps_are_absolute": true,
     "purchases_remain_strict": true,
-    "unknown_cost_retains_reservation": true
+    "unknown_cost_retains_reservation": true,
+    "runtime_margin_enforcement_active": false
   },
   "attempts": {
     "task_total_maximum": 2,
@@ -50,6 +53,18 @@
     "must_receive_governance_contract": true,
     "must_flag_detected_violations": true,
     "violation_prefix": "[GOVERNANCE_FLAG]",
-    "may_propose_but_not_activate_rule_changes": true
+    "may_propose_but_not_activate_rule_changes": true,
+    "must_receive_full_governance_contract": true,
+    "kain_database_attestation_active": false
+  },
+  "scope": {
+    "governed_model_calls": [
+      "zeus_control_plane",
+      "project_development_and_operations"
+    ],
+    "excluded_model_calls": [
+      "standalone_product_runtime_features_with_separate_product_contract"
+    ],
+    "direct_provider_calls_in_scope_forbidden": true
   }
 }
