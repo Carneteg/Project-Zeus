@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "governance_version": "zeus-governance-v1",
+  "effective_date": "2026-10-25",
+  "execution": {
+    "cloud_only": true,
+    "local_worker_allowed": false,
+    "production_verification_required": true
+  },
+  "projects": {
+    "isolation_required": true,
+    "cross_project_context_forbidden": true,
+    "supplements_may_only_strengthen": true
+  },
+  "budget": {
+    "currency": "SEK",
+    "task_soft_default": 10,
+    "task_completion_margin": 5,
+    "workspace_soft_default": 500,
+    "workspace_shared_emergency_margin": 25,
+    "global_soft_default": 500,
+    "global_shared_emergency_margin": 25,
+    "no_margin_stacking": true,
+    "explicit_caps_are_absolute": true,
+    "purchases_remain_strict": true,
+    "unknown_cost_retains_reservation": true
+  },
+  "attempts": {
+    "maximum": 2,
+    "after_maximum": "escalate"
+  },
+  "review": {
+    "independent_review_required_for": [
+      "governance",
+      "budget",
+      "security",
+      "production_activation"
+    ],
+    "multi_model_findings_return_to": [
+      "zeus",
+      "tobias"
+    ]
+  },
+  "models": {
+    "must_receive_governance_contract": true,
+    "must_report_governance_flags": true,
+    "may_propose_but_not_activate_rule_changes": true
+  }
+}
