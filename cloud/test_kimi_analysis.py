@@ -97,6 +97,17 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual((result.status, result.known_cost_ore, reply.call_count),
                          ("attempts_exhausted", 150, 2))
 
+    def test_whitespace_answer_is_rejected_and_cost_is_preserved(self):
+        reply = Mock(return_value=SimulatedReply("success", " \n\t ", 10))
+        result = simulate(self.plan, reply)
+        self.assertEqual((result.status, result.known_cost_ore, reply.call_count),
+                         ("attempts_exhausted", 20, 2))
+
+    def test_padded_oversized_answer_returns_accounted_failure(self):
+        reply = Mock(return_value=SimulatedReply("success", "x" + " " * 16000, 10))
+        result = simulate(self.plan, reply)
+        self.assertEqual((result.status, result.known_cost_ore), ("attempts_exhausted", 20))
+
     def test_retry_has_distinct_identity_and_stable_replay(self):
         first = vaxel_request(self.plan, "architect", 1)
         self.assertEqual(first, vaxel_request(self.plan, "architect", 1))

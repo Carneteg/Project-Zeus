@@ -53,6 +53,8 @@ jobs:
           node sites-admin/test-ideas.cjs
           node sites-admin/test-outreach.cjs
           node sites-admin/test-statusbild.cjs
+      - name: Växelns kostnadsgräns vid transportfel utan nätverk
+        run: node --experimental-strip-types --test supabase/functions/vaxel/provider-safety.test.mjs
       - name: Jevs HTTP-tester utan nätverk
         run: node --experimental-strip-types --test supabase/functions/jev-prova/trial.test.mjs supabase/functions/jev-prova/http-test.mjs
       - name: Nyckelkontrollens HTTP-test utan nätverk
@@ -147,3 +149,4 @@ jobs:
           sed "s|__REPO__|$PWD|g" cloud/kain/kain-poller.service > "$rendered"
           ! grep -q "__REPO__" "$rendered"
           grep -F "ReadWritePaths=$PWD %h/.local/state/kain" "$rendered"
+

@@ -29,6 +29,7 @@ import {
   type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
 } from "./core.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
+import { boundedAttempts, knownRejection, moonshotPriceReady, providerPayload, reservationCost, validUsage } from "./provider_safety.ts";
 import { parseServiceAccount, VERTEX, vertexModel, vertexRegion, vertexToken, vertexUrl } from "../_shared/vertex.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -89,6 +90,10 @@ Deno.serve(async (req: Request) => {
     ? (body as Record<string, string>).trace_id : null;
   if (problems.length) return json(400, errorBody("ogiltigt_anrop", problems.join("; "), trace));
   const r = body as VaxelRequest;
+  // Offline plans are not an authorization to use live routing or credentials.
+  if (r.prompt_version.startsWith("kimi-analysis-offline")) {
+    return json(409, errorBody("ingen_modell", "kimi_analysis_requires_verified_server_profile", trace));
+  }
   if (containsSecret(r.request)) {
     return json(400, errorBody("ogiltigt_anrop", "anropet innehåller något som liknar en nyckel; hemligheter får aldrig skickas i en prompt", trace));
   }
@@ -144,7 +149,7 @@ Deno.serve(async (req: Request) => {
     const nyckel = new Map<string, Nyckelstatus>();
     for (const k of nycklar) if (!nyckel.has(k.kind)) nyckel.set(k.kind, k);
     const viloMinuter = settingInt(settings, "vaxel.otillganglig_minuter", 60);
-    const maxForsok = settingInt(settings, "vaxel.max_forsok", 2);
+    const maxForsok = boundedAttempts(settingInt(settings, "vaxel.max_forsok", 2));
     const timeoutMs = settingInt(settings, "vaxel.timeout_s", 120) * 1000;
 
     const base = { workspace_id: wsId, task_id: r.task_id ?? null, klass: r.klass, kritisk: r.kritisk ?? false, topp,
@@ -162,6 +167,9 @@ Deno.serve(async (req: Request) => {
       const price = prices.find((p) => p.provider === route.provider && p.model === route.model);
       const reason = skipReason(route, ws[0].tillatna_leverantorer, active, price);
       if (reason) { await skip(route, steg, reason); continue; }
+      if (route.provider === "moonshot" && !moonshotPriceReady(price!)) {
+        await skip(route, steg, "moonshot_cache_price_unverified"); continue;
+      }
       const nyckelOrsak = keySkipReason(nyckel.get(route.provider), new Date(), viloMinuter);
       if (nyckelOrsak) { await skip(route, steg, nyckelOrsak); continue; }
 
@@ -183,7 +191,7 @@ Deno.serve(async (req: Request) => {
           if (!u) { await skip(route, steg, `leverantor.${route.provider}.bas_url är inte en https-adress`); continue; }
           url = u;
         }
-        payload = t.body;
+        payload = providerPayload(route.provider, t.body);
       }
 
       // Nyckeln läses internt; den lämnar aldrig funktionen. Saknas den
@@ -213,10 +221,14 @@ Deno.serve(async (req: Request) => {
       }
 
       // 6. Reservera. Triggern avgör; ett nej blir kontraktets felkod.
+      const reservedCost = reservationCost(route.provider, route.model, r.request, price!);
+      if (!Number.isFinite(reservedCost) || reservedCost <= 0) {
+        return json(402, errorBody("budget_sparr", "invalid_reservation", trace));
+      }
       try {
         anropId = await insertLog({
           ...base, provider: route.provider, model: route.model, steg,
-          kostnad_sek: estimateCostSek(r.request, r.request.max_tokens, price!),
+          kostnad_sek: reservedCost,
           // Samma nyckel i varje försök: ett misslyckat försök (status fel)
           // räknas inte, så nästa modell kan ta över anropet.
           idempotency_key: r.idempotency_key ?? null,
@@ -232,9 +244,20 @@ Deno.serve(async (req: Request) => {
       forsok++;
       const started = Date.now();
       let status: number | null = null;
+      let observedCost = 0;
+      const uncertain = async () => {
+        // Keep reserverad: the existing unique index excludes osaker.
+        // Best-effort marker: a committed terminal settlement is immutable.
+        try {
+          await finish(anropId!, { status: "reserverad", kostnad_sek: Math.max(reservedCost, observedCost),
+            latency_ms: Date.now() - started, fel: "provider_outcome_unknown" });
+        } catch { /* Reservation or committed settlement remains; never retry the provider. */ }
+        return json(502, errorBody("leverantor_fel", "provider_outcome_unknown", trace, anropId, hoppade));
+      };
       try {
         const res = await fetch(url, {
           method: "POST",
+          redirect: "error",
           signal: AbortSignal.timeout(timeoutMs),
           headers: openai
             ? { Authorization: `Bearer ${key}`, "content-type": "application/json" }
@@ -244,7 +267,8 @@ Deno.serve(async (req: Request) => {
         status = res.status;
         const data = await res.json();
         if (!res.ok) {
-          lastError = `${route.model}: HTTP ${res.status} ${data?.error?.type ?? data?.type ?? ""}`.trim();
+          if (!knownRejection(res.status)) return await uncertain();
+          lastError = `provider_rejected_http_${res.status}`;
           await finish(anropId, { status: "fel", kostnad_sek: 0, latency_ms: Date.now() - started, fel: lastError });
           // Slut på krediter eller avvisad nyckel: nyckelns status sätts, så att
           // resten av anropet och kommande anrop hoppar över leverantören.
@@ -263,11 +287,14 @@ Deno.serve(async (req: Request) => {
           return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
         }
         // 8. Avsluta loggraden med verklig kostnad.
+        if (!validUsage(data, openai)) return await uncertain();
         const svar = openai ? fromOpenAIChat(data)
           : { content: data.content ?? [], stop_reason: data.stop_reason ?? null,
               usage: (data.usage ?? { input_tokens: 0, output_tokens: 0 }) as Usage };
         const usage = svar.usage;
         const cost = actualCostSek(usage, price!);
+        if (!Number.isFinite(cost) || cost < 0) return await uncertain();
+        observedCost = cost;
         await finish(anropId, {
           status: "klar", kostnad_sek: cost, latency_ms: Date.now() - started,
           tokens_in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
@@ -278,11 +305,8 @@ Deno.serve(async (req: Request) => {
           anrop_id: anropId, req: r, provider: route.provider, model: route.model, steg, topp: route.topp === true,
           content: svar.content, stop_reason: svar.stop_reason, usage, kostnad_sek: cost, hoppade,
         }));
-      } catch (e) {
-        lastError = `${route.model}: ${(e as Error).name}`;
-        await finish(anropId, { status: "fel", kostnad_sek: 0, latency_ms: Date.now() - started, fel: lastError });
-        if (shouldFallBack(status)) continue;
-        return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
+      } catch {
+        return await uncertain();
       }
     }
     if (forsok === 0) {
@@ -294,3 +318,4 @@ Deno.serve(async (req: Request) => {
     return json(errorStatus(fel), errorBody(fel, String((e as Error).message), trace, anropId, hoppade));
   }
 });
+

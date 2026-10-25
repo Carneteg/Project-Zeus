@@ -203,7 +203,7 @@ def simulate(plan: Plan, respond: Callable[[dict], SimulatedReply],
                     or not 0 <= reply.cost_ore <= plan.attempt_bound_ore):
                 return done("unknown_cost", True)
             spent += reply.cost_ore
-            if not isinstance(reply.text, str) or not 1 <= len(reply.text) <= 16000:
+            if not isinstance(reply.text, str) or not reply.text.strip() or len(reply.text) > 16000:
                 if attempt == 2:
                     return done("attempts_exhausted")
                 continue

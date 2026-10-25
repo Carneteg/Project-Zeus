@@ -513,3 +513,7 @@ or budget ledger. A request builder plus simulated fixtures is not a live
 connection or an atomic reservation proof. Preserve explicit synthetic status.
 Managed plugin up-to-date does not prove upstream OpenClaw CLI support.
 Verify actual model/token/cache billing semantics before activating paid calls.
+
+
+## 2026-10-25: okänt API-utfall får inte bli gratis retry
+Validera rå usage före normalisering till noll. Timeout och förlorad kvittens kan följa ett debiterat anrop. Bevara reservation eller terminal uppmätt settlement och stoppa fallback. Testfixturer måste modellera verkligt terminalskydd. K3-cache-write kräver pris och separat tokenbokföring; chars/3 är ingen säker övre token-gräns. Se docs/cloud/KIMI-API-HARDENING-20261025.md.

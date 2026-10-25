@@ -451,14 +451,16 @@ export function fromOpenAIChat(data: Record<string, unknown>): { content: Block[
   }
   const u = (data.usage ?? {}) as Record<string, unknown>;
   const cached = Number(((u.prompt_tokens_details ?? {}) as Record<string, unknown>).cached_tokens ?? 0) || 0;
+  const written = Number(((u.prompt_tokens_details ?? {}) as Record<string, unknown>).cache_write_tokens ?? 0) || 0;
   const prompt = Number(u.prompt_tokens ?? 0) || 0;
   const fr = choice.finish_reason as string | undefined;
   return {
     content,
     stop_reason: fr ? (STOP[fr] ?? fr) : null,
     usage: {
-      input_tokens: Math.max(prompt - cached, 0), output_tokens: Number(u.completion_tokens ?? 0) || 0,
+      input_tokens: Math.max(prompt - cached - written, 0), output_tokens: Number(u.completion_tokens ?? 0) || 0,
       ...(cached ? { cache_read_input_tokens: cached } : {}),
+      ...(written ? { cache_creation_input_tokens: written } : {}),
     },
   };
 }
@@ -474,3 +476,4 @@ export function openAIUrl(provider: string, settings: Record<string, unknown>): 
   if (!bas || !bas.startsWith("https://")) return null;
   return `${bas.replace(/\/+$/, "")}/chat/completions`;
 }
+

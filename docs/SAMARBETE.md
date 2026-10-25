@@ -346,3 +346,7 @@ transport, credentials, registration, SQL, activation or paid model test.
 Production remains blocked pending reviewed Vaxeln profile, central atomic
 reservation/intent/fencing, token/pricing verification and external cost limit.
 See docs/cloud/KIMI-API-ANALYS-20261025.md. Kain remains unchanged.
+
+
+## 2026-10-25 ChatGPT — PR226 transportsäkring
+Offlineförberedelsen kompletterad med Växelns fel-/usage-/cachehantering, max2 försök och blockerad offlineprofil.19 Python +16 Node gröna; separat Codex-review ACK efter rättningar. Supabase-ändringar inväntar Claude enligt ägarskap. Ingen drift/pilot eller kostnad. Detaljer: docs/cloud/KIMI-API-HARDENING-20261025.md.
