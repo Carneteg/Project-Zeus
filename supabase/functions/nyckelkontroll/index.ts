@@ -24,8 +24,8 @@ const TIMEOUT_MS = 15_000;
 // avgörs av JWT:n och databasen. Kommandobryggan ligger på Vercel sedan
 // 2026-10-15; den gamla adressen är kvar tills den är nedlagd.
 const ORIGINS = [
-  "https://zeus-kommandobrygga.tobias-carneteg.chatgpt.site",
   "https://zeus-kommandobrygga.superisle32.chatgpt.site",
+  "https://zeus-kommandobrygga.tobias-carneteg.chatgpt.site",
   "https://project-zeus-sites-admin.vercel.app",
 ];
 const cors = (origin: string | null) => ({
