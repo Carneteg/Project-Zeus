@@ -34,5 +34,6 @@ Modeller får föreslå en ändring men aldrig aktivera den. Tobias godkänner e
 
 - Promptkontextens fulla projektproveniens är ännu inte fail-closed (`prompt_context_provenance_gate_active=false`).
 - Kain/Kimi saknar ännu databunden attestering mot aktiv version/SHA (`kain_database_attestation_active=false`).
+- Kain/Kimi saknar ännu pinnad, verifierad systemnivå-konfiguration för kontraktet (`kain_pinned_system_governance_active=false`).
 - Budgetmarginalens runtime är ännu inte aktiv.
 - Kontraktet får därför versionsbindas och granskas, men inte marknadsföras som fullständigt verkställt eller produktionsaktiveras innan dessa flaggor kan sättas till `true` i en ny granskad version.
