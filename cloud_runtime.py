@@ -384,6 +384,24 @@ def run_once(w, c, root):
         if not w.worker_enabled(c, wid):
             return 0
         c.table('agent_workers').update({'capabilities': cloud_capabilities(root)}).eq('id', wid).execute()
+        # The cloud bypasses the PC main loop (and disables auto-update), so
+        # report its own checkout before claim, including an idle invocation.
+        # GITHUB_SHA names the main commit selected by the trusted workflow;
+        # it is not a claim that a newer main commit was fetched or deployed.
+        try:
+            desired = os.environ.get('GITHUB_SHA', '')
+            if not re.fullmatch(r'[0-9a-f]{40}', desired) or not re.fullmatch(r'[0-9a-f]{40}', sha):
+                raise ValueError('Missing workflow commit identity')
+            migrations = w.status_migrationer(root)
+            if migrations is None:
+                raise ValueError('Migration status unavailable')
+            c.rpc('zeus_drift_rapportera', {
+                'p_worker_id': wid, 'p_onskad': desired, 'p_faktisk': sha,
+                'p_migrationer': migrations, 'p_fel': None,
+            }).execute()
+        except Exception:
+            # Never expose raw database/transport errors from a trusted job.
+            w.log_db_event(c, 'cloud_drift_report_failed', {'requires_owner': True}, worker_id=wid)
         limits = checkpoint_limits(c)
         allowed = claim_workspaces()
         w.CLAIM_WORKSPACES = allowed
@@ -530,4 +548,5 @@ if __name__ == '__main__':
         preflight(ROOT)
     else:
         raise SystemExit(main())
+
 

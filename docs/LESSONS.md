@@ -487,3 +487,13 @@ Efter verifierad installation flyttas migrationsnumret och kontraktstestets avsi
 ### 2026-10-25 — Ett självtest ska jämföra samma begrepp som funktionen det prövar
 
 När en visningsfunktion byter definition (146: `board_budget_status` gick från bokförd kostnad till global belastning med reservationer) måste alla självtester som jämför mot den följa med. Ett tomt CI-läge döljer felet, eftersom bokfört och belastning då är lika. Lägg därför alltid en fixtur som gör begreppen olika (här en aktiv och en okänd reservation) och visa att den gamla jämförelsen blir röd.
+
+
+### 2026-10-25 — molnadaptern passerar inte PC-loopens driftkontroll
+
+När cloud_runtime anropar run_once direkt körs varken worker.main:s första drift_rapport eller auto-update-kontrollen. Rapportera därför molnets verifierade checkout och STATUS från den betrodda molnvägen före claim, även utan jobb. GITHUB_SHA är workflowens valda main-version, inte en färsk nätkontroll av senaste main. Skriv aldrig en manuell färsk puls eller rapport för att få driftvyn grön. Omstartsprov med syntetiska RPC/HTTP ger inte bevis för verklig leverantörs- eller produktionsdrift.
+
+
+### 2026-10-25 — budgettest ska skilja belastning från bokförd kostnad
+
+Efter146 inkluderar board_budget_status aktiva och okända centrala reservationer, medan zeus_manad_kostnad visar bokfört. En tom CI-bas dolde gamla jämförelsefelet.157 provar båda reservationstillstånden utan att sänka belastningen. Produktionskvitto:6/6 och ny499/499-logg; historiska röda loggar bevaras. Slå inte ut en ekonomisk reservation för att få ett test grönt. En enstaka grön omkörning av en omritnings-timeout gör inte UI-resan bevisat stabil.

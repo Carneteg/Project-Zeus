@@ -115,7 +115,8 @@
     "153",
     "154",
     "155",
-    "156"
+    "156",
+    "157"
   ],
   "ej_i_drift": [
     "039",
@@ -125,8 +126,7 @@
     "130",
     "131",
     "132",
-    "148",
-    "157"
+    "148"
   ],
   "driftordning": {
     "148": "Uppdaterad worker_v1_2.py och desktop_agent_v1_2.py ska driftsättas före eller samtidigt med migration 148; annars stoppas bevakningsfynd utan anvandning fail-closed.",

@@ -45,9 +45,18 @@ class Query:
 class DB:
     def __init__(self):
         self.calls, self.fail_save = [], False
+        self.rpcs, self.fail_report = [], False
         self.rows = {'agent_workers': [], 'zeus_workspaces': [{'id': 'zeus-id', 'slug': 'zeus', 'status': 'aktiv', 'vaxel_pa': True}], 'zeus_cloud_files': [], 'zeus_installningar': [{'nyckel':'moln.checkpoint_fil_max_kb','varde':200},{'nyckel':'moln.checkpoint_totalt_max_kb','varde':5000},{'nyckel':'exekverare.via_vaxel','varde':True}]}
 
     def table(self, name): return Query(self, name)
+
+    def rpc(self, name, values):
+        self.rpcs.append((name, values))
+        def execute():
+            if self.fail_report:
+                raise RuntimeError('SYNTHETIC-SECRET-DO-NOT-ECHO')
+            return types.SimpleNamespace(data={})
+        return types.SimpleNamespace(execute=execute)
 
 
 class FakeWorker:
@@ -67,6 +76,7 @@ class FakeWorker:
 
     def now_iso(self): return '2026-10-12T10:00:00+00:00'
     def register_worker(self, c, name): self.registered = True; return {'id': 'cloud-id'}
+    def status_migrationer(self, root): return ['156_kain_cost_evidence']
     def worker_enabled(self, *a): return True
     def claim_next_task(self, *a):
         if self.claim_error: raise self.claim_error
@@ -111,6 +121,35 @@ class RuntimeTests(unittest.TestCase):
             m.run_once(worker, db, self.root)
         self.assertFalse(worker.registered)
         self.assertFalse(any(table == 'agent_tasks' for table, *_ in db.calls))
+
+    def test_cloud_reports_pinned_workflow_and_actual_checkout_even_with_empty_queue(self):
+        worker, db = self.worker()
+        worker.task = None
+        with patch.dict(os.environ, {'GITHUB_SHA': 'b' * 40}):
+            m.run_once(worker, db, self.root)
+        self.assertEqual(db.rpcs, [('zeus_drift_rapportera', {
+            'p_worker_id': 'cloud-id', 'p_onskad': 'b' * 40, 'p_faktisk': 'a' * 40,
+            'p_migrationer': ['156_kain_cost_evidence'], 'p_fel': None})])
+        self.assertEqual(worker.statuses, [])
+        self.assertEqual(worker.releases, ['cloud-id'])
+
+    def test_cloud_report_failure_is_visible_without_leaking_error_or_blocking_cleanup(self):
+        worker, db = self.worker()
+        worker.task = None
+        db.fail_report = True
+        with patch.dict(os.environ, {'GITHUB_SHA': 'b' * 40}):
+            m.run_once(worker, db, self.root)
+        self.assertIn('cloud_drift_report_failed', [event[0] for event in worker.events])
+        self.assertNotIn('SYNTHETIC-SECRET', repr(worker.events))
+        self.assertEqual(worker.releases, ['cloud-id'])
+
+    def test_cloud_does_not_invent_desired_commit_without_workflow_identity(self):
+        worker, db = self.worker()
+        worker.task = None
+        with patch.dict(os.environ, {'GITHUB_SHA': ''}):
+            m.run_once(worker, db, self.root)
+        self.assertEqual(db.rpcs, [])
+        self.assertIn('cloud_drift_report_failed', [event[0] for event in worker.events])
 
     def test_cloud_refuses_workspace_without_switchboard_before_claim(self):
         worker, db = self.worker()
@@ -568,3 +607,4 @@ class CloudDependenciesAndCapabilities(unittest.TestCase):
         flow = (REPO / '.github' / 'workflows' / 'zeus-cloud-run.yml').read_text(encoding='utf-8')
         self.assertIn('pip install --require-hashes --no-deps -r requirements-cloud.txt', flow)
         self.assertLess(flow.index('requirements-cloud.txt'), flow.index('python cloud_runtime.py\n'))
+
