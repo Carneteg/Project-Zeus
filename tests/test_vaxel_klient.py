@@ -130,6 +130,7 @@ class Verktygsklass(unittest.TestCase):
         k = worker.verktygsklass
         self.assertEqual(k({"goal": "[RÅD-BOARD] x", "rad_roll": "board"}, "research"), "granska")
         self.assertEqual(k({"goal": "[RÅD-DOMARE] x", "rad_roll": "domare"}, "research"), "granska")
+        self.assertEqual(k({"goal": "[RÅD:butik] x", "rad_roll": "expert"}, "research"), "granska")
         self.assertEqual(k({"goal": "[TEXTLÄGE] [SYSTEMKARTA] x"}, "research"), "skriva")
         self.assertEqual(k({"goal": "[TEXTLÄGE] [IDÉUNDERLAG] x"}, "research"), "skriva")
         self.assertEqual(k({"goal": "x", "source": "ide_underlag"}, "research"), "skriva")
@@ -140,6 +141,7 @@ class Verktygsklass(unittest.TestCase):
         self.assertEqual(k({"goal": "[TEXTLÄGE] x"}, "sammanfatta"), "sammanfatta")
         self.assertEqual(k({"goal": "[KLASS:klassa] [SYSTEMKARTA] x"}, "klassa"), "klassa")
         self.assertEqual(k({"goal": "[KLASS:klassa] x", "rad_roll": "board"}, "klassa"), "klassa")
+        self.assertEqual(k({"goal": "[KLASS:klassa] x", "rad_roll": "expert"}, "klassa"), "klassa")
         self.assertIn("granska", worker.VAXEL_KLASSER)
         self.assertIn("skriva", worker.VAXEL_KLASSER)
 

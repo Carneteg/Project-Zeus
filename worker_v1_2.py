@@ -2151,7 +2151,7 @@ def ide_auto_rond(client, task_id):
 
 def verktygsklass(task, klass):
     """QA 2026-10-19: tasks that must end in a tool call (the board's and the
-    judge's verdict, the system map, the idea from an upload) go to a class
+    council's verdicts, the system map, the idea from an upload) go to a class
     whose first route reliably calls tools. On Gemini Flash (research) they
     stopped with plain text or an empty reply: all 9 failed tasks in a week
     ran only on Gemini, while every run on Sonnet completed. An explicit
@@ -2159,7 +2159,7 @@ def verktygsklass(task, klass):
     goal = task.get("goal") or ""
     if KLASS_MARKER in goal:
         return klass
-    if task.get("rad_roll") in ("board", "domare"):
+    if task.get("rad_roll") in ("expert", "domare", "board"):
         return "granska"
     if SYSTEMKARTA_MARKER in goal or IDEA_UNDERLAG_MARKER in goal or task.get("source") == "ide_underlag":
         return "skriva"
