@@ -1,8 +1,9 @@
 // Växeln (spec v4 avsnitt 0.1–0.2, 0.8–0.10): Supabase Edge Function bredvid Vault.
+// Deploykrav: verify_jwt=false (--no-verify-jwt), eftersom sb_secret inte är en JWT.
+// Funktionen gör i stället en exakt servernyckeljämförelse innan kroppen behandlas.
 //
 // Flöde per anrop:
-//   1. anroparen måste vara exekveraren (service_role-JWT; gatewayn
-//      kontrollerar signaturen, här kontrolleras rollen)
+//   1. anroparen måste vara exekveraren med exakt registrerad servernyckel
 //   2. anropet valideras mot contracts/vaxel/request.schema.json och får
 //      inte innehålla en nyckel
 //   3. inställningarna läses ur databasen (0.10): nödstopp, arbetsytans
