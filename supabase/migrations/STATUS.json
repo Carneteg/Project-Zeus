@@ -126,15 +126,18 @@
     "130",
     "131",
     "132",
-    "148"
+    "148",
+    "158"
   ],
   "driftordning": {
+    "131": "Före installation måste även claim_specific_task_ws i migration 158 få samma zeus_uppdrag_projekt_saknas-villkor; annars får 131 inte installeras i drift.",
     "148": "Uppdaterad worker_v1_2.py och desktop_agent_v1_2.py ska driftsättas före eller samtidigt med migration 148; annars stoppas bevakningsfynd utan anvandning fail-closed.",
     "152": "Kör efter migration 146; återställer färsk-gren-ACL för Board OS-triggerfunktionerna.",
     "153": "Kör direkt efter migration 152; bevarar 146:s striktare trigger-only-ACL för enforce_budget_caps.",
     "154": "Kör efter 146, 152 och 153. Kräver full CI, oberoende review och isolerat zeus_selftest_kain_gateway innan produktion.",
     "155": "Kör efter 154. Kräver Claude-review, full CI, isolerat zeus_selftest_kain_instans_puls och Security Advisor före produktion.",
     "156": "Kör efter 155. Kräver Claude-review, full CI, isolerat zeus_selftest_kain_kostnadsunderlag och Security/Performance Advisor före produktion. Underlag får inte avräkna eller frisläppa reservationer.",
-    "157": "Kör efter 156. Ändrar bara zeus_selftest_budget() (rätt begrepp efter 146) och tar bort authenticated EXECUTE på zeus_selftest_kain_budget(). Kräver Codex-review, full CI och isolerat zeus_selftest_budget() 6/6 före produktion. Budgetmotor, cost_sek och reservationer ändras inte."
+    "157": "Kör efter 156. Ändrar bara zeus_selftest_budget() (rätt begrepp efter 146) och tar bort authenticated EXECUTE på zeus_selftest_kain_budget(). Kräver Codex-review, full CI och isolerat zeus_selftest_budget() 6/6 före produktion. Budgetmotor, cost_sek och reservationer ändras inte.",
+    "158": "Kör efter 157. Lägger endast till service_role-RPC för exakt mål-ID-claim. Kräver Claude-review, full CI, återställt DB-prov och verifierad ACL före produktion; vanlig claim_next_task_ws ändras inte. Om 131 senare installeras måste 158:s riktade claim samtidigt få 131:s projektförmågevillkor."
   }
 }

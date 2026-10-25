@@ -343,6 +343,19 @@ def claim_blocked(exc):
     return 'en annan exekverare' in text or 'another executor' in text
 
 
+def claim_target_task(c, worker_id, workspaces, target_id):
+    """Claim exactly the workflow-selected task; never fall back to the queue."""
+    target_id = str(target_id or '').strip()
+    if not re.fullmatch(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', target_id):
+        raise ValueError('Missing or invalid targeted task identity')
+    rows = (c.rpc('claim_specific_task_ws', {
+        'p_worker_id': worker_id, 'p_workspaces': workspaces, 'p_task_id': target_id,
+    }).execute()).data or []
+    if not isinstance(rows, list) or len(rows) > 1:
+        raise ValueError('Invalid targeted claim response')
+    return rows[0] if rows else None
+
+
 def saved_checkpoints(c):
     rows, last = [], None
     while True:
@@ -405,8 +418,12 @@ def run_once(w, c, root):
         limits = checkpoint_limits(c)
         allowed = claim_workspaces()
         w.CLAIM_WORKSPACES = allowed
+        target_id = os.environ.get('ZEUS_TARGET_TASK_ID', '').strip()
+        if os.environ.get('ZEUS_BYGGE_UT', '').strip() and not target_id:
+            raise ValueError('A separated build requires a targeted task identity')
         try:
-            task = w.claim_next_task(c, wid)
+            task = (claim_target_task(c, wid, allowed, target_id)
+                    if target_id else w.claim_next_task(c, wid))
         except Exception as exc:
             if not claim_blocked(exc):
                 raise
