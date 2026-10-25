@@ -1,0 +1,20 @@
+{
+  "description": "Privat bucket för projektfiler (162). Ägaren laddar upp; workern läser valda filer och ger exakt samma projektkontext till varje modellväg. Ingen publik länk.",
+  "bucket": "zeus-projektfiler",
+  "public": false,
+  "sokvag": "^<project_uuid>/<file_uuid>/<säkert filnamn>\\.(txt|md|pdf|docx)$",
+  "max_bytes": 10485760,
+  "max_aktiva_ai_filer_per_projekt": 5,
+  "max_ai_texttecken_per_uppdrag": 80000,
+  "integritet": "SHA-256 beräknas i webbläsaren, lagras med metadata och verifieras av workern efter hämtning. Avvikelse stoppar före modellanrop.",
+  "typer": {
+    "txt": "text/plain",
+    "md": "text/markdown",
+    "pdf": "application/pdf",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  },
+  "uppladdning": {"upsert": false, "contentType": "sätts uttryckligen från filändelsen", "lost_ack": "RPC är idempotent för samma sökväg och sha256; klienten läser tillbaka metadata före eventuell objektborttagning"},
+  "borttagning": "Två faser: markera metadata och avaktivera AI, ta bort objektet med Storage API, slutför metadata först när databasen verifierar att objektet saknas. Projekt-FK är avsiktligt RESTRICT tills alla filer är borta.",
+  "ratt": {"agaren": ["insert", "select", "delete"], "exekveraren": ["select"], "andra": []},
+  "status": "migration 162"
+}

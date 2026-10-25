@@ -504,3 +504,8 @@ Efter146 inkluderar board_budget_status aktiva och okända centrala reservatione
 Ett manuellt workflow-input räcker inte om databasen fortfarande claimar äldsta kvalificerade köpost. Mål-ID måste ingå i samma låsta SELECT ... FOR UPDATE som claimen, och en miss får aldrig falla tillbaka till FIFO. För kostnadstak ska modellbudgeten och summan av alla jobbtimeoutar räknas tillsammans före start.
 
 Kostnadstak för flerjobbiga workflows måste räkna med faktureringsavrundning per jobb, inte bara summan av timeout-minutes. Ej installerade migrationsvillkor ska bindas explicit i driftordningen när en ny parallell claim speglar den nuvarande produktionsversionen.
+
+
+## 2026-10-25 – Projektfiler måste vara modellneutrala
+
+Projektunderlag får inte läsas olika beroende på vald modell. Workern ska frysa filer och byggreferens före Växeln, märka filinnehåll som data och stoppa före modellanrop vid saknad fil, extraktionsfel eller överskriden gräns. Privata Storage-objekt tas bort med Storage API, aldrig med SQL mot `storage.objects`.

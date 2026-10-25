@@ -23,6 +23,7 @@ sys.path.insert(0, str(REPO))
 import leverans  # noqa: E402
 import projekt  # noqa: E402
 import stegkontroll  # noqa: E402
+from cloud.project_context import ProjectContextError  # noqa: E402
 
 LEVERANS = leverans.Leverans
 TASK = "8e8e8e8e-0000-4000-8000-000000000101"
@@ -375,6 +376,42 @@ class Projekt(Base):
         self.assertEqual(self.vercel["anrop"], 1)
         self.assertIn("Avstämning efter omstart", row["result"])
         self.assertEqual(self.db.p143["levererad"], 7)
+
+    def _trasig_kontext(self):
+        """162: projektfilerna går inte att läsa (saknad fil, ändrade bytes, för stor kontext)."""
+        anrop = []
+        def trasig(client, project_id, extract):
+            anrop.append(project_id)
+            raise ProjectContextError("filens innehåll stämmer inte med den registrerade versionen")
+        original = worker.load_project_context
+        worker.load_project_context = trasig
+        self.addCleanup(setattr, worker, "load_project_context", original)
+        return anrop
+
+    def test_162_a_push_waiting_for_reconciliation_is_reconciled_even_if_the_context_fails(self):
+        # 143 (C2 #148 R4) före 162: en push som väntar stäms av; kontexten läses inte och ingen modell körs.
+        self.db.krasch_vid.add("zeus_projekt_kvitto")
+        self.kor(self.task, krasch="zeus_projekt_kvitto")
+        main = git(self.origin, "rev-parse", "refs/heads/main")
+        anrop = self._trasig_kontext()
+        self.omstart()
+        row = self.kor(self.task)
+        self.assertEqual(row["status"], "completed", row.get("error"))
+        self.assertIn("Avstämning efter omstart", row["result"])
+        self.assertEqual(self.db.p143["levererad"], 7)
+        self.assertEqual(anrop, [], "projektkontexten lästes trots att pushen väntade på avstämning")
+        self.assertEqual(self.agentkorningar, 1)        # ingen ny modellkörning
+        self.assertEqual(self.vercel["anrop"], 1)       # ingen ny publicering
+        self.assertEqual(git(self.origin, "rev-parse", "refs/heads/main"), main)  # ingen ny push
+
+    def test_162_without_a_push_a_context_failure_stops_before_any_model_call(self):
+        anrop = self._trasig_kontext()
+        row = self.kor(self.task)
+        self.assertEqual(row["status"], "failed")
+        self.assertIn("Projektunderlaget kunde inte läsas", row["error"])
+        self.assertEqual(anrop, ["p1"])
+        self.assertEqual(self.agentkorningar, 0)
+        self.assertEqual(self.vercel["anrop"], 0)
 
     def test_a_crash_before_the_agent_step_was_saved_gives_one_payment_link(self):
         # Agenten körs om (inget verifierat steg än) och väljer ett annat namn och pris.

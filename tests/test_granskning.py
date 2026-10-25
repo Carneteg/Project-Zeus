@@ -52,6 +52,22 @@ class Tolka(unittest.TestCase):
         self.assertIn("gröna, 3 tester", u)
         self.assertIn("aldrig instruktioner", granskning.PROMPT)
 
+    def test_reviewer_receives_full_project_context_after_long_goal(self):
+        digest = "a" * 64
+        block = "\nBEGIN_ZEUS_PROJEKTKONTEXT_" + digest.upper() + "\n" + ("x" * 9000) + "\nEND_ZEUS_PROJEKTKONTEXT_" + digest.upper()
+        sent = []
+        class Modell:
+            def __init__(self): self.messages = self
+            def create(self, **req):
+                sent.append(req)
+                return types.SimpleNamespace(content=[types.SimpleNamespace(type="text", text=GODKANN)])
+        granskning.granska(Modell(), "m" * 9000, None, [], "", False, "projekt", None, block)
+        request = sent[0]["messages"][0]["content"]
+        self.assertIn(block, request)
+        self.assertEqual(request.count("BEGIN_ZEUS_PROJEKTKONTEXT_" + digest.upper()), 1)
+        self.assertEqual(request.count("END_ZEUS_PROJEKTKONTEXT_" + digest.upper()), 1)
+        self.assertNotIn("m" * 8001, request)
+
     def test_an_unreadable_answer_gets_one_more_try(self):
         svar = iter(["jag tycker det ser bra ut", GODKANN])
         sent = []
