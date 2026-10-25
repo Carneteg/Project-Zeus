@@ -483,3 +483,8 @@ RPC-parametrar av typen numeric kan bära fler decimaler än numeric(p,6)-kolumn
 ### 2026-10-25 — Driftkvitto skiljer DB-installation från inloggad driftstatus
 
 Efter verifierad installation flyttas migrationsnumret och kontraktstestets avsiktliga driftförväntan tillsammans i en separat PR. Behåll SQL-blobben oförändrad. Ett grönt återställt självtest och identisk lagrad SQL bevisar DB-installationen; det ersätter inte positiv ägarautentisering för zeus_driftstatus eller ett prov på faktisk agentdrift.
+
+
+### 2026-10-25 — molnadaptern passerar inte PC-loopens driftkontroll
+
+När cloud_runtime anropar run_once direkt körs varken worker.main:s första drift_rapport eller auto-update-kontrollen. Rapportera därför molnets verifierade checkout och STATUS från den betrodda molnvägen före claim, även utan jobb. GITHUB_SHA är workflowens valda main-version, inte en färsk nätkontroll av senaste main. Skriv aldrig en manuell färsk puls eller rapport för att få driftvyn grön. Omstartsprov med syntetiska RPC/HTTP ger inte bevis för verklig leverantörs- eller produktionsdrift.

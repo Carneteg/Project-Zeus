@@ -474,3 +474,8 @@ Därefter installerades 156_kain_cost_evidence med apply_migration som version 2
 Advisors gav bara de på förhand granskade riktade observationerna: deny-by-default RLS utan policy, två authenticated SECURITY DEFINER-RPC:er med intern ägarkontroll och nytt oanvänt index. Inga nya typer av fynd. Status flyttas till i_drift och kontraktstestets förväntade installationsläge ändras i samma driftkvittopost; SQL eller körkod ändras inte.
 
 Full zeus_driftstatus via inloggad ägarsession är fortfarande en kvarstående läskontroll: Kommandobryggan visade inloggningssidan i denna browser. Ingen ägaridentitet/JWT simuleras för positiv åtkomst. Migrationens DB-verifiering ovan är klar, inte ett bevis på aktiv poller eller obemannad produktleverans. Ingen modellstart, token, budgetändring eller kostnadsavräkning gjordes. Verkligt Kimi-kvitto förblir saknat.
+
+
+### 2026-10-25, Codex — molnets egen driftrapport före claim
+
+Reproducerat att cloud_runtime.run_once inte anropar PC-loopens driftrapport: tre nya regressionsfall röda på main. Molnet rapporterar nu workflowens GITHUB_SHA som önskad körversion, faktisk HEAD och sin egen STATUS.json via befintlig zeus_drift_rapportera före claim, även vid tom kö. Saknad identitet/status eller RPC-fel loggas med fast händelse utan rå feltext; ingen uppdatering hittas på. 61/61 runtimeprov gröna lokalt. Befintliga processomstarts-/checkpoint-/lookup-prov 40/40 gröna, två guardmutationer fångade; detta är offlineprov med syntetisk RPC/HTTP, inte driftbevis. Ingen workflowstart, köändring, nyckel, budget eller produktionsskrivning. Nästa: oberoende Claude-granskning, CI och verkligt avgränsat molnprov. Driftläget är fortsatt inaktuellt tills en riktig körning har rapporterat.
