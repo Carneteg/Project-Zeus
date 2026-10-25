@@ -1788,6 +1788,20 @@ def avstam_projektleverans(client, task_id, worker_id, lev):
     return " ".join(rader)
 
 
+def projekt_push_vantar(client, task_id, lev):
+    """162 efter 143 (C2 #148 R4): har projektuppdraget redan en push som ska stämmas av? Då läses
+    ingen projektkontext och ingen modell körs; avstam_projektleverans tar hand om uppdraget, även
+    när projektfilerna har ändrats eller inte går att läsa. Går läget inte att läsa är svaret nej:
+    kontexten läses som vanligt, och avstämningen läser samma läge igen och stoppar själv."""
+    if lev is None or not isinstance(lev, projekt.ProjektLeverans) or getattr(lev, "komponent", False):
+        return False
+    try:
+        lage = client.rpc("zeus_projekt_leverans_lage", {"p_task": task_id}).execute().data
+    except Exception:
+        return False
+    return isinstance(lage, dict) and bool(lage.get("push"))
+
+
 def make_projekt_ops(client, task_id, lev=None, worker_id=None, klar=None):
     """Verktyg för ett projektuppdrag (081/083/097). Databasen och Edge
     Functions prövar mandat och budget igen. 143: projekt_lage är en säker
@@ -3121,8 +3135,10 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         else:
             extra["tool_policy"] = make_text_policy(Path(__file__).resolve().parent)
 
-    # 162: freeze and verify the exact same project context before växeln.
-    if task.get("projekt_id"):
+    # 162: freeze and verify the exact same project context before växeln. A push that waits for
+    # 143's reconciliation comes first: no context is read for it, and no model runs.
+    projekt_avstams = bool(task.get("projekt_id")) and projekt_push_vantar(client, task_id, lev)
+    if task.get("projekt_id") and not projekt_avstams:
         try:
             projekt_underlag = load_project_context(client, str(task["projekt_id"]), underlag_text)
             projekt_block = project_context_block(projekt_underlag)
@@ -3219,6 +3235,10 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         avstamd = (avstam_projektleverans(client, task_id, worker_id, lev)
                    if lev is not None and isinstance(lev, projekt.ProjektLeverans)
                    and not getattr(lev, "komponent", False) else None)
+        if projekt_avstams and avstamd is None:
+            # The push was there before the context was skipped; with no context the agent never runs.
+            raise RuntimeError("Projekt: pushen väntade på avstämning men avstämningen hittade ingen. "
+                               "Projektkontexten är inte läst; inget modellanrop gjordes.")
         if steg and avstamd is None:
             cp = steg.hamta("agent", agent_in)
             if cp and lev.atersta(cp.get("sha"), cp.get("base"), cp.get("main")):
