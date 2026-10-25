@@ -5,7 +5,7 @@
 import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
 import { Ajv2020 } from "npm:ajv@8.17.1/dist/2020.js";
 import {
-  actualCostSek, budgetSkip, cacheFields, callerRole, keySkipReason, providerUnavailable, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, GOVERNANCE_SHA256, GOVERNANCE_SYSTEM, injectGovernance, mapDbError,
+  actualCostSek, budgetSkip, cacheFields, callerRole, keySkipReason, providerUnavailable, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, GOVERNANCE_SHA256, GOVERNANCE_SYSTEM, governanceFlag, injectGovernance, mapDbError,
   openAIUrl, planEscalation, planRoutes, responseBody, serviceRoleCaller, settingInt, shouldFallBack, skipReason, toOpenAIChat, useTopp,
   validateRequest, verktygsId, type VaxelRequest,
 } from "./core.ts";
@@ -44,6 +44,18 @@ Deno.test("styrkontraktet läggs först utan att inkommande prompt muteras", asy
   assert(GOVERNANCE_SYSTEM.includes("två uppdragsförsök"));
   assert(GOVERNANCE_SYSTEM.includes("[GOVERNANCE_FLAG]"));
   assert(!GOVERNANCE_SYSTEM.includes("project_id"));
+});
+
+Deno.test("styrvarningar hittas i både text- och verktygssvar", () => {
+  assertEquals(
+    governanceFlag([{ type: "text", text: "  [GOVERNANCE_FLAG] isolering bruten" }]),
+    "[GOVERNANCE_FLAG] isolering bruten",
+  );
+  assertEquals(
+    governanceFlag([{ type: "tool_use", input: { warning: "[GOVERNANCE_FLAG] budgetregel" } }]),
+    "[GOVERNANCE_FLAG] budgetregel",
+  );
+  assertEquals(governanceFlag([{ type: "text", text: "normal leverans" }]), null);
 });
 
 Deno.test("anrop som anger modell eller saknar arbetsyta underkänns", async () => {
