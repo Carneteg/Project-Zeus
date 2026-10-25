@@ -1,6 +1,6 @@
 -- 163: Zeus styrkontrakt v1. Reglerna binds till varje uppdrag med version + SHA-256.
 -- Den maskinläsbara källan är contracts/zeus/governance.v1.json på samma Git-commit.
--- Ingen modell får anropas om workerns fil och uppdragets DB-bindning skiljer sig.
+-- Ingen task-bunden modell får anropas om Växelns kontrakt och DB-bindningen skiljer sig.
 
 create table zeus_styrkontrakt (
   version text primary key check (version ~ '^zeus-governance-v[1-9][0-9]*$'),
@@ -72,6 +72,14 @@ alter table agent_tasks add constraint agent_tasks_styrkontrakt_fk
 alter table agent_tasks add constraint agent_tasks_styrkontrakt_sha
   check (styrkontrakt_sha256 ~ '^[0-9a-f]{64}$');
 
+-- Historiska växelrader saknar kontraktsbevis och lämnas NULL. Varje ny rad
+-- måste däremot bära Edge-kodens version och SHA; triggern nedan nekar NULL.
+alter table zeus_vaxel_log add column styrkontrakt_version text;
+alter table zeus_vaxel_log add column styrkontrakt_sha256 text;
+alter table zeus_vaxel_log add constraint zeus_vaxel_log_styrkontrakt_fk
+  foreign key (styrkontrakt_version, styrkontrakt_sha256)
+  references zeus_styrkontrakt(version, sha256);
+
 create or replace function zeus_uppdrag_styrkontrakt_guard()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
@@ -103,6 +111,10 @@ create trigger zeus_uppdrag_styrkontrakt_guard
 create or replace function zeus_vaxel_styrkontrakt_guard()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
+  if (new.styrkontrakt_version, new.styrkontrakt_sha256) is distinct from
+     ('zeus-governance-v1'::text, '24face04e86fc8d635b5eb39823c4c1052612b9cd1c121cfc8942b3a3a03ab1e'::text) then
+    raise exception 'vaxel_spärr: växelns styrkontrakt saknas eller har fel version/hash';
+  end if;
   if new.task_id is null then
     return new;
   end if;
@@ -111,8 +123,8 @@ begin
     join zeus_styrkontrakt k
       on (k.version, k.sha256) = (t.styrkontrakt_version, t.styrkontrakt_sha256)
     where t.id = new.task_id
-      and k.version = 'zeus-governance-v1'
-      and k.sha256 = '24face04e86fc8d635b5eb39823c4c1052612b9cd1c121cfc8942b3a3a03ab1e'
+      and (t.styrkontrakt_version, t.styrkontrakt_sha256) =
+          (new.styrkontrakt_version, new.styrkontrakt_sha256)
   ) then
     raise exception 'vaxel_spärr: uppdragets styrkontrakt matchar inte växelns version/hash';
   end if;
@@ -128,6 +140,194 @@ create trigger zeus_vaxel_governance_guard
 update zeus_installningar set varde = '1'::jsonb where nyckel = 'exekverare.omforsok';
 update zeus_installningar set varde = '2'::jsonb where nyckel = 'vaxel.max_forsok';
 update zeus_installningar set varde = '2'::jsonb where nyckel = 'bygge.max_rattningar';
+
+-- 042:s självtest följer nu den beslutade policyn: två totala taskförsök.
+create or replace function zeus_selftest_exekverare()
+returns table (test text, ok boolean, detalj text)
+language plpgsql security definer set search_path = public as $$
+declare
+  owner_claims text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
+  msg text; a uuid; b uuid; t uuid; got uuid; r agent_tasks; j jsonb; n int;
+  ws_zeus uuid := (select id from zeus_workspaces where slug = 'zeus');
+begin
+  -- Varje fall stänger av andra exekverare i sin egen transaktion (rullas tillbaka).
+
+  msg := null;
+  begin
+    perform set_config('request.jwt.claims', '', true);
+    update agent_workers set enabled = false where name not like 'selftest%';
+    insert into agent_workers (name) values ('selftest-a') returning id into a;
+    insert into agent_workers (name) values ('selftest-b') returning id into b;
+    if not zeus_exekverare_las_ta(a) then msg := 'A fick inte ett ledigt lås'; end if;
+    if msg is null and zeus_exekverare_las_ta(b) then msg := 'B fick låset medan A höll det'; end if;
+    if msg is null and not zeus_exekverare_hjartslag(a) then msg := 'A kunde inte förnya'; end if;
+    if msg is null then
+      begin
+        perform claim_next_task_ws(b, array['zeus']);
+        msg := 'B fick hämta uppdrag medan A höll låset';
+      exception when others then
+        if sqlerrm not like '%en annan exekverare%' then msg := sqlerrm; end if;
+      end;
+    end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  test := 'låset: en exekverare åt gången, förnyas med hjärtslag, claim kräver låset';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  msg := null;
+  begin
+    perform set_config('request.jwt.claims', '', true);
+    update agent_workers set enabled = false where name not like 'selftest%';
+    insert into agent_workers (name) values ('selftest-a') returning id into a;
+    insert into agent_workers (name) values ('selftest-b') returning id into b;
+    perform zeus_exekverare_las_ta(a);
+    insert into agent_tasks (goal, workspace_id) values ('selftest', ws_zeus) returning id into t;
+    update agent_tasks set status = 'running', claimed_by = a, claimed_at = now() where id = t;
+    update zeus_exekverare_las set giltig_till = now() - interval '1 second' where id;
+    if not zeus_exekverare_las_ta(b) then msg := 'B fick inte ta över ett utgånget lås'; end if;
+    select * into r from agent_tasks where id = t;
+    if msg is null and (r.status <> 'pending' or r.forsok <> 1 or r.claimed_by is not null) then
+      msg := 'A:s övergivna uppdrag blev ' || r.status || ' med ' || r.forsok || ' försök';
+    end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  test := 'låset tappas när exekveraren slutar svara; dess uppdrag går till omförsök';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  msg := null;
+  begin
+    perform set_config('request.jwt.claims', '', true);
+    update agent_workers set enabled = false where name not like 'selftest%';
+    insert into agent_workers (name) values ('selftest-a') returning id into a;
+    insert into agent_tasks (goal, workspace_id) values ('selftest', ws_zeus) returning id into t;
+    update agent_tasks set status = 'running', claimed_by = a where id = t;
+    update agent_tasks set status = 'failed', error = 'APIConnectionError: Connection error.', cost_sek = 2 where id = t;
+    select * into r from agent_tasks where id = t;
+    if r.status <> 'pending' or r.forsok <> 1 or r.nasta_forsok_at < now() + interval '29 seconds'
+       or r.nasta_forsok_at > now() + interval '31 seconds' then
+      msg := 'första omförsöket: ' || r.status || ', ' || r.forsok || ' försök, ' || coalesce((r.nasta_forsok_at - now())::text, 'ingen tid');
+    end if;
+    select id into got from claim_next_task_ws(a, array['zeus']);
+    if msg is null and got = t then msg := 'uppdraget hämtades före väntetiden'; end if;
+    update agent_tasks set status = 'running', claimed_by = a where id = t;
+    update agent_tasks set status = 'failed', error = 'Error code: 529 overloaded', cost_sek = 3 where id = t;
+    select * into r from agent_tasks where id = t;
+    if msg is null and (r.status <> 'failed' or not r.i_felko or r.forsok <> 2) then
+      msg := 'andra misslyckandet hamnade inte i felkön';
+    end if;
+    if msg is null and r.cost_sek <> 5 then msg := 'kostnaden summerades till ' || r.cost_sek || ', väntat 5'; end if;
+    select count(*) into n from zeus_felko where id = t;
+    if msg is null and n <> 1 then msg := 'uppdraget syns inte i zeus_felko'; end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  test := 'tillfälliga fel får två totala försök: 30 s väntan, sedan felkön; kostnaden summeras';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  msg := null;
+  begin
+    perform set_config('request.jwt.claims', '', true);
+    insert into agent_tasks (goal, workspace_id) values ('selftest', ws_zeus) returning id into t;
+    update agent_tasks set status = 'running' where id = t;
+    update agent_tasks set status = 'failed', error = 'zeus_spärr: budget' where id = t;
+    select * into r from agent_tasks where id = t;
+    if not r.i_felko or r.status <> 'failed' then msg := 'en spärr försöktes igen'; end if;
+    insert into agent_tasks (goal, workspace_id) values ('selftest', ws_zeus) returning id into t;
+    update agent_tasks set status = 'running' where id = t;
+    update agent_tasks set status = 'failed', result = 'Maximum 40 steps reached' where id = t;
+    select * into r from agent_tasks where id = t;
+    if msg is null and not r.i_felko then msg := 'ett misslyckat utfall (inget fel) försöktes igen'; end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  test := 'spärrar och misslyckade utfall går direkt till felkön, utan ny kostnad';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  msg := null;
+  begin
+    perform set_config('request.jwt.claims', owner_claims, true);
+    insert into agent_tasks (goal, workspace_id) values ('selftest', ws_zeus) returning id into t;
+    perform set_config('request.jwt.claims', '', true);
+    update agent_tasks set status = 'running' where id = t;
+    update agent_tasks set status = 'failed', error = 'zeus_spärr: x', cost_sek = 4 where id = t;
+    perform set_config('request.jwt.claims', owner_claims, true);
+    update agent_tasks set forsok = 0, i_felko = false where id = t;
+    select * into r from agent_tasks where id = t;
+    if not r.i_felko or r.forsok <> 1 then msg := 'räknaren gick att ändra direkt'; end if;
+    perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+    begin
+      perform zeus_felko_atgard(t, 'kor_igen');
+      if msg is null then msg := 'service_role fick köra igen'; end if;
+    exception when others then null;
+    end;
+    perform set_config('request.jwt.claims', owner_claims, true);
+    perform zeus_felko_atgard(t, 'kor_igen');
+    select * into r from agent_tasks where id = t;
+    if msg is null and (r.status <> 'pending' or r.i_felko or r.forsok <> 0 or r.tidigare_kostnad_sek <> 4) then
+      msg := 'kör igen gav ' || r.status || ', felkö ' || r.i_felko;
+    end if;
+    perform set_config('request.jwt.claims', '', true);
+    update agent_tasks set status = 'running' where id = t;
+    update agent_tasks set status = 'failed', error = 'zeus_spärr: x', cost_sek = 1 where id = t;
+    select * into r from agent_tasks where id = t;
+    if msg is null and r.cost_sek <> 5 then msg := 'kostnaden efter kör igen blev ' || r.cost_sek || ', väntat 5'; end if;
+    perform set_config('request.jwt.claims', owner_claims, true);
+    perform zeus_felko_atgard(t, 'avfarda');
+    select * into r from agent_tasks where id = t;
+    if msg is null and (r.status <> 'cancelled' or r.i_felko) then msg := 'avfärda gav ' || r.status; end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  test := 'felkön: bara ägaren kör igen eller avfärdar; räknaren går inte att ändra direkt';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  msg := null;
+  begin
+    perform set_config('request.jwt.claims', '', true);
+    insert into agent_tasks (goal, workspace_id) values ('selftest', ws_zeus) returning id into t;
+    j := zeus_sidoeffekt_borja('selftest-nyckel-0001', t, 'board_dispatch');
+    if not (j->>'forsta')::boolean then msg := 'första registreringen gav inte forsta'; end if;
+    j := zeus_sidoeffekt_borja('selftest-nyckel-0001', t, 'board_dispatch');
+    if msg is null and ((j->>'forsta')::boolean or j->>'status' <> 'påbörjad') then msg := 'samma nyckel gick att börja två gånger'; end if;
+    perform zeus_sidoeffekt_klar('selftest-nyckel-0001', '{"ok":true}');
+    j := zeus_sidoeffekt_borja('selftest-nyckel-0001', t, 'board_dispatch');
+    if msg is null and (j->>'status' <> 'klar' or j->'resultat' <> '{"ok":true}') then msg := 'det sparade resultatet kom inte tillbaka'; end if;
+    perform zeus_sidoeffekt_borja('selftest-nyckel-0002', t, 'board_request');
+    perform zeus_sidoeffekt_slapp('selftest-nyckel-0002');
+    j := zeus_sidoeffekt_borja('selftest-nyckel-0002', t, 'board_request');
+    if msg is null and not (j->>'forsta')::boolean then msg := 'en släppt nyckel gick inte att göra om'; end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  test := 'sidoeffekter: en nyckel utförs en gång, resultatet sparas, misslyckad start släpps';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  msg := null;
+  begin
+    perform set_config('request.jwt.claims', '', true);
+    insert into agent_tasks (goal, workspace_id) values ('selftest', ws_zeus) returning id into t;
+    update agent_tasks set status = 'running' where id = t;
+    update agent_tasks set status = 'failed', error = 'zeus_spärr: x' where id = t;
+    select count(*) into n from zeus_drift_dygn where dag = (now() at time zone 'Europe/Stockholm')::date and felko_ok;
+    if n <> 0 then msg := 'dygnet räknades som felfritt trots felkön'; end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  test := 'ett dygn med ett uppdrag i felkön är inte stabilt (grind 0)';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  test := 'exekverarens funktioner är stängda för webbläsaren; felkön bara för inloggade';
+  ok := not has_function_privilege('anon', 'zeus_exekverare_hjartslag(uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_exekverare_hjartslag(uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_exekverare_las_ta(uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_sidoeffekt_borja(text,uuid,text)', 'execute')
+    and not has_function_privilege('authenticated', 'claim_next_task_ws(uuid,text[])', 'execute')
+    and not has_function_privilege('anon', 'zeus_felko_atgard(uuid,text)', 'execute')
+    and has_function_privilege('authenticated', 'zeus_felko_atgard(uuid,text)', 'execute');
+  detalj := case when ok then 'ok' else 'en funktion har fel rättigheter' end; return next;
+end $$;
 
 create or replace function zeus_selftest_styrkontrakt()
 returns table(test text, ok boolean, detalj text)
@@ -188,4 +388,9 @@ revoke all on sequence zeus_styrkontrakt_aktivering_id_seq
 revoke all on function zeus_styrkontrakt_guard(), zeus_styrkontrakt_aktiv(),
   zeus_uppdrag_styrkontrakt_guard(), zeus_vaxel_styrkontrakt_guard()
   from public, anon, authenticated, service_role;
+-- Separata satser krävs också av kontraktstestets statiska ACL-tolkning.
+revoke all on function zeus_styrkontrakt_guard() from public, anon, authenticated, service_role;
+revoke all on function zeus_styrkontrakt_aktiv() from public, anon, authenticated, service_role;
+revoke all on function zeus_uppdrag_styrkontrakt_guard() from public, anon, authenticated, service_role;
+revoke all on function zeus_vaxel_styrkontrakt_guard() from public, anon, authenticated, service_role;
 revoke execute on function zeus_selftest_styrkontrakt() from public, anon, authenticated;
