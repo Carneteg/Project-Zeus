@@ -353,7 +353,7 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
   <button id="ideaUploadSend" class="primary" type="submit" disabled>Ladda upp och analysera</button>
   <p id="ideaUploadMessage" role="status" aria-live="polite"></p>
 </form>
-<details id="ideaManual"><summary>Fyll i själv</summary><form id="ideaCreate" class="delivery-form"><label>Titel<input name="titel" minlength="3" maxlength="200" required></label><label>Problem<textarea name="problem" minlength="3" maxlength="2000" rows="2" required></textarea></label><label>Målgrupp<textarea name="malgrupp" minlength="3" maxlength="2000" rows="2" required></textarea></label><label>Intäktsmodell<textarea name="intaktsmodell" minlength="3" maxlength="2000" rows="2" required></textarea></label><fieldset><legend>Belagd efterfrågan</legend><label>Belägg<input name="belagg" minlength="3" maxlength="2000" required></label><label>Källa<input name="kalla" maxlength="300" required></label><label>URL<input name="url" type="url" maxlength="2000" required></label><label>Vad visar belägget?<select name="signal" required><option value="">Välj signaltyp</option><option value="kundproblem">Kundproblem: någon beskriver problemet själv</option><option value="betalningsvilja">Betalningsvilja: någon betalar redan eller säger att de skulle göra det</option><option value="teknik">Teknik: ny teknik, stjärnor eller trend</option></select></label></fieldset><label>Konkurrenter<textarea name="konkurrenter" minlength="3" maxlength="2000" rows="2" required></textarea></label><label>Kostnad<textarea name="kostnad" minlength="3" maxlength="2000" rows="2" required></textarea></label><label>Risker<textarea name="risker" minlength="3" maxlength="2000" rows="2" required></textarea></label><label>Stoppvillkor<textarea name="stoppvillkor" minlength="3" maxlength="2000" rows="2" required></textarea></label><button id="ideaSubmit" type="submit" disabled>Spara</button></form></details></section><section class="idea-upload-history ux-underlag" aria-label="Status för dina underlag"><div class="row" style="justify-content:space-between"><h3>Dina underlag</h3><button id="ideaUploadRefresh" type="button">Uppdatera status</button></div><p class="muted">Här ser du när Zeus tar emot, analyserar och skapar en idé. Statusen uppdateras automatiskt medan du är här. Filen och anteckningen visas inte på sidan.</p><div id="ideaUploadList" aria-live="polite"><p class="muted">Hämtar underlagens status…</p></div></section><p id="ideaMessage" role="status" aria-live="polite"></p><div class="idea-columns"><section aria-label="Idélista" class="ux-idealista"><div id="ideaTabs" role="tablist" aria-label="Idéer efter läge" class="ux-flikar"></div><div id="ideaList" role="tabpanel"></div><button id="ideaRefresh" type="button">Uppdatera listan</button></section><section aria-label="Vald idé"><div id="ideaDetail"></div></section></div></section><section id="view-archive" class="app-view" data-view="archive" hidden><section class="card archive-head"><div class="row" style="justify-content:space-between"><div><h2>Arkiv</h2><p class="muted">Avslagna idéer och stoppade uppdrag finns kvar här med historik och registrerade kostnader.</p></div><button id="archiveRefresh" type="button">Uppdatera arkivet</button></div><p id="archiveMessage" role="status" aria-live="polite">Hämtar arkivet…</p><label for="archiveSearch">Sök i arkivet</label><input id="archiveSearch" type="search" placeholder="Titel, orsak, datum eller text" autocomplete="off"><p id="archiveSearchInfo" class="muted" aria-live="polite"></p></section><section class="card"><h2>Avslagna idéer <span id="archiveIdeaCount" class="muted"></span></h2><div id="archiveIdeas"></div></section><section class="card"><h2>Stoppade beställningar <span id="archiveOrderCount" class="muted"></span></h2><div id="archiveOrders"></div></section><section class="card"><h2>Avbrutna körningar <span id="archiveTaskCount" class="muted"></span></h2><div id="archiveTasks"></div></section></section><section id="view-tasks" class="app-view" data-view="tasks" hidden><div class="card" id="card-command">
+<details id="ideaManual"><summary>Fyll i själv</summary><form id="ideaCreate" class="delivery-form"><label>Titel<input name="titel" minlength="3" maxlength="200" required></label><label>Problem<textarea name="problem" minlength="3" maxlength="2000" rows="2" required></textarea></label><label>Målgrupp<textarea name="malgrupp" minlength="3" maxlength="2000" rows="2" required></textarea></label><label>Intäktsmodell<textarea name="intaktsmodell" minlength="3" maxlength="2000" rows="2" required></textarea></label><fieldset><legend>Belagd efterfrågan</legend><label>Belägg<input name="belagg" minlength="3" maxlength="2000" required></label><label>Källa<input name="kalla" maxlength="300" required></label><label>URL<input name="url" type="url" maxlength="2000" required></label><label>Vad visar belägget?<select name="signal" required><option value="">Välj signaltyp</option><option value="kundproblem">Kundproblem: någon beskriver problemet själv</option><option value="betalningsvilja">Betalningsvilja: någon betalar redan eller säger att de skulle göra det</option><option value="teknik">Teknik: ny teknik, stjärnor eller trend</option></select></label></fieldset><label>Konkurrenter<textarea name="konkurrenter" minlength="3" maxlength="2000" rows="2" required></textarea></label><label>Kostnad<textarea name="kostnad" minlength="3" maxlength="2000" rows="2" required></textarea></label><label>Risker<textarea name="risker" minlength="3" maxlength="2000" rows="2" required></textarea></label><label>Stoppvillkor<textarea name="stoppvillkor" minlength="3" maxlength="2000" rows="2" required></textarea></label><button id="ideaSubmit" type="submit" disabled>Spara</button></form></details></section><section class="idea-upload-history ux-underlag" aria-label="Status för dina underlag"><div class="row" style="justify-content:space-between"><h3>Dina underlag</h3><button id="ideaUploadRefresh" type="button">Uppdatera status</button></div><p class="muted">Här ser du när Zeus tar emot, analyserar och skapar en idé. Statusen uppdateras automatiskt medan du är här. Filen och anteckningen visas inte på sidan.</p><div id="ideaUploadList" aria-live="polite"><p class="muted">Hämtar underlagens status…</p></div></section><p id="ideaMessage" role="status" aria-live="polite"></p><div class="idea-columns"><section aria-label="Idélista" class="ux-idealista"><div id="ideaTabs" role="tablist" aria-label="Idéer efter läge" class="ux-flikar"></div><div id="ideaList" role="tabpanel"></div><button id="ideaRefresh" type="button">Uppdatera listan</button></section><section aria-label="Vald idé"><div id="ideaDetail"></div></section></div></section><section id="view-archive" class="app-view" data-view="archive" hidden><section class="card archive-head"><div class="row" style="justify-content:space-between"><div><h2>Arkiv</h2><p class="muted">Stoppade projekt, avslagna idéer och avbrutet arbete finns kvar här med historik och registrerade kostnader.</p></div><button id="archiveRefresh" type="button">Uppdatera arkivet</button></div><p id="archiveMessage" role="status" aria-live="polite">Hämtar arkivet…</p><label for="archiveSearch">Sök i arkivet</label><input id="archiveSearch" type="search" placeholder="Titel, orsak, datum eller text" autocomplete="off"><p id="archiveSearchInfo" class="muted" aria-live="polite"></p></section><section class="card"><h2>Avslagna idéer <span id="archiveIdeaCount" class="muted"></span></h2><div id="archiveIdeas"></div></section><section class="card"><h2>Stoppade projekt <span id="archiveProjectCount" class="muted"></span></h2><div id="archiveProjects"></div></section><section class="card"><h2>Stoppade beställningar <span id="archiveOrderCount" class="muted"></span></h2><div id="archiveOrders"></div></section><section class="card"><h2>Avbrutna körningar <span id="archiveTaskCount" class="muted"></span></h2><div id="archiveTasks"></div></section></section><section id="view-tasks" class="app-view" data-view="tasks" hidden><div class="card" id="card-command">
     <h2>Lämna förslag</h2>
     <label for="proposalTitle">Titel på beställningen</label><input id="proposalTitle" type="text" maxlength="200" placeholder="Kort namn på leveransen"><label for="goal">Vad vill du få utvärderat?</label>
     <textarea id="goal" rows="3" maxlength="4000" placeholder="Beskriv problemet, vem lösningen är till för och vilket resultat du vill ha."></textarea><section aria-labelledby="reviewSkillsTitle" style="margin-top:18px"><div class="row"><h3 id="reviewSkillsTitle">Välj expertgranskningar</h3><button id="reviewSkillsRefresh" type="button">Uppdatera listan</button></div><p class="muted">Välj expertgranskningar. Domaren sammanfattar ronderna; Styrelsen bedömer slutversionen.</p><p id="proposalBudget" class="muted"></p><div id="reviewSkills">Väntar på inloggning.</div><div id="reviewBoard" class="muted" style="margin-top:12px">Efter Styrelsens slutbedömning godkänner du exakt version och budget. <details><summary>Hur sker överlämningen?</summary><p>Styrelsen granskas manuellt i ditt Claude-projekt. Zeus bygger först efter ditt versionsbundna godkännande.</p></details></div></section>
@@ -3265,9 +3265,8 @@ function renderProjects() {
       </details>
     </div>`;
   };
-  const activeProjects=sorted.filter(p=>p.status==='aktiv'),history=sorted.filter(p=>p.status!=='aktiv');
+  const activeProjects=sorted.filter(p=>p.status==='aktiv'||p.status==='pausad');
   el.innerHTML=activeProjects.map(projectCard).join('')||'<p class="muted">Inga aktiva projekt.</p>';
-  if(history.length)el.innerHTML+='<details data-project-history'+(historyOpen?' open':'')+'><summary>Pausade och avslutade projekt ('+history.length+')</summary>'+history.map(projectCard).join('')+'</details>';
   el.querySelectorAll("button[data-proj]").forEach(b => b.onclick = () => openProject(b.dataset.proj));
 }
 
@@ -4160,7 +4159,7 @@ let archiveGeneration=0,archiveLoading=false,archiveRitat={};
 // Översikten läses om var femte sekund. Listorna ritas bara om när innehållet ändrats,
 // så att en öppen post inte fälls ihop medan ägaren läser den.
 function archiveRita(id,html){if(archiveRitat[id]===html)return;archiveRitat[id]=html;$(id).innerHTML=html;}
-function resetArchive(){++archiveGeneration;archiveLoading=false;archiveRitat={};for(const id of ['archiveIdeas','archiveOrders','archiveTasks'])$(id).textContent='';for(const id of ['archiveIdeaCount','archiveOrderCount','archiveTaskCount'])$(id).textContent='';$('archiveMessage').textContent='Logga in för att hämta arkivet.';}
+function resetArchive(){++archiveGeneration;archiveLoading=false;archiveRitat={};for(const id of ['archiveIdeas','archiveProjects','archiveOrders','archiveTasks'])$(id).textContent='';for(const id of ['archiveIdeaCount','archiveProjectCount','archiveOrderCount','archiveTaskCount'])$(id).textContent='';$('archiveMessage').textContent='Logga in för att hämta arkivet.';}
 async function archiveRows(table,statuses,order){
  const rows=[];
  for(let start=0;;start+=200){
@@ -4175,14 +4174,16 @@ async function loadArchive(){
  if(archiveLoading)return;
  const generation=++archiveGeneration;archiveLoading=true;$('archiveMessage').textContent='Uppdaterar arkivet…';
  try{
-  const [ideas,orders,tasks]=await Promise.all([
+  const [ideas,projects,orders,tasks]=await Promise.all([
    archiveRows('zeus_ide_status',['avslagen'],'created_at'),
+   archiveRows('board_projects',['dödad'],'created_at'),
    archiveRows('zeus_bestallning_status',['stoppad'],'created_at'),
    archiveRows('agent_tasks',['aborted','cancelled'],'created_at')
   ]);
   if(generation!==archiveGeneration)return;
-  $('archiveIdeaCount').textContent='('+ideas.length+')';$('archiveOrderCount').textContent='('+orders.length+')';$('archiveTaskCount').textContent='('+tasks.length+')';
+  $('archiveIdeaCount').textContent='('+ideas.length+')';$('archiveProjectCount').textContent='('+projects.length+')';$('archiveOrderCount').textContent='('+orders.length+')';$('archiveTaskCount').textContent='('+tasks.length+')';
   archiveRita('archiveIdeas',ideas.length?ideas.map(r=>archiveEntry(r.titel,'Avslagen',new Date(r.created_at).toLocaleString('sv-SE')+' · '+(r.kalla==='tobias'?'Din idé':r.kalla==='github'?'GitHub':'Annan källa'),'<p>'+esc(r.kort?.problem||'')+'</p>'+(r.board_utlatande?ideaAssessmentCards(r.board_utlatande,true):'')+(r.board_utlatande?'<h3>Styrelsen</h3><p>'+esc(r.board_utlatande)+'</p>':''),r.created_at,r.board_kod?'Styrelsen rekommenderade '+(typeof UX_KOD!=='undefined'&&UX_KOD[r.board_kod]||r.board_kod):'Utan Styrelsens rekommendation')).join(''):'<p class="muted">Inga avslagna idéer.</p>');
+  archiveRita('archiveProjects',projects.length?projects.map(r=>archiveEntry(r.name||'Projekt','Stoppat',new Date(r.created_at).toLocaleString('sv-SE')+(r.slug?' · '+r.slug:''),'<p>'+esc(r.thesis||'Projektbeskrivning saknas.')+'</p>'+(r.next_action?'<h3>Sista noterade nästa steg</h3><p>'+esc(r.next_action)+'</p>':''),r.closed_at||r.updated_at||r.created_at,r.phase||'Projektet är stoppat')).join(''):'<p class="muted">Inga stoppade projekt.</p>');
   archiveRita('archiveOrders',orders.length?orders.map(r=>archiveEntry(r.titel||'Beställning','Stoppad',new Date(r.created_at).toLocaleString('sv-SE')+' · '+r.ronder+' ronder · förbrukat '+thinMoney(r.forbrukat_sek),'<p>Beställningen har stoppats. Historik och kostnad finns kvar i Zeus.</p>'+(r.branch?'<p>Gren: '+esc(r.branch)+'</p>':''),r.created_at,'förbrukat '+thinMoney(r.forbrukat_sek))).join(''):'<p class="muted">Inga stoppade beställningar.</p>');
   archiveRita('archiveTasks',tasks.length?tasks.map(r=>archiveEntry(typeof taskTitle==='function'?taskTitle(r):recentTaskTitle(r.goal),taskStatusLabel(r.status),new Date(r.created_at).toLocaleString('sv-SE')+' · '+(r.cost_sek==null?'Kostnad saknas':thinMoney(r.cost_sek)),'<h3>Uppdrag</h3><p>'+esc(r.goal||'')+'</p><h3>Resultat eller fel</h3><p>'+esc(r.result||r.error||'Inget resultat registrerat.')+'</p>',r.created_at,r.cost_sek==null?'kostnad saknas':thinMoney(r.cost_sek))).join(''):'<p class="muted">Inga avbrutna körningar.</p>');
   archiveFilter();
@@ -4193,7 +4194,7 @@ async function loadArchive(){
 // Sökning i arkivet: filtrerar bara det som redan visas, läser eller ändrar inget.
 function archiveFilter(){
  const q=String(($('archiveSearch')||{}).value||'').trim().toLowerCase();let visas=0,totalt=0;
- for(const id of ['archiveIdeas','archiveOrders','archiveTasks'])for(const d of $(id).querySelectorAll('.archive-entry')){totalt++;const ok=!q||d.textContent.toLowerCase().includes(q);d.hidden=!ok;if(ok)visas++;}
+ for(const id of ['archiveIdeas','archiveProjects','archiveOrders','archiveTasks'])for(const d of $(id).querySelectorAll('.archive-entry')){totalt++;const ok=!q||d.textContent.toLowerCase().includes(q);d.hidden=!ok;if(ok)visas++;}
  const info=$('archiveSearchInfo');if(info)info.textContent=q?'Visar '+visas+' av '+totalt+' poster.':'';
 }
 $('archiveSearch').oninput=archiveFilter;
@@ -4201,7 +4202,7 @@ $('archiveRefresh').onclick=loadArchive;
 // Keep the flow view discoverable without changing the existing menu markup.
 $('app').append($('view-flow'));
 const VIEW_LABELS={projekt:'Projekt',archive:'Arkiv',outreach:'Utskick',ideas:'Idéer att godkänna',flow:'Så funkar Zeus',overview:'Översikt',tasks:'Uppdrag',projects:'Projekt',costs:'Kostnader',operations:'Drift',settings:'Inställningar'};
-const VIEW_DESCRIPTIONS={projekt:'Projektets egen flik: budget, förlopp och projektets egen panel, skild från Zeus.',archive:'Avslagna idéer och stoppade uppdrag med historik och kostnader.',outreach:'Granska målgrupp och mejl, följ kampanjer och pausa utskick.',ideas:'Läs bedömningarna och besluta om version, budget och mandat.',flow:'Översikten över hur Zeus går från idé till försäljning.',overview:'Beslut, drift och nästa steg.',tasks:'Följ arbetet, besluta och lämna nya förslag.',projects:'Projekt, budget och resultat.',costs:'Exakta registrerade belopp, uppdrag och modellanrop.',operations:'Körstatus, scheman, nödstopp och fel.',settings:'Kopplingar och avancerade inställningar.'};
+const VIEW_DESCRIPTIONS={projekt:'Projektets egen flik: budget, förlopp och projektets egen panel, skild från Zeus.',archive:'Stoppade projekt, avslagna idéer och avbrutet arbete med historik och kostnader.',outreach:'Granska målgrupp och mejl, följ kampanjer och pausa utskick.',ideas:'Läs bedömningarna och besluta om version, budget och mandat.',flow:'Översikten över hur Zeus går från idé till försäljning.',overview:'Beslut, drift och nästa steg.',tasks:'Följ arbetet, besluta och lämna nya förslag.',projects:'Projekt, budget och resultat.',costs:'Exakta registrerade belopp, uppdrag och modellanrop.',operations:'Körstatus, scheman, nödstopp och fel.',settings:'Kopplingar och avancerade inställningar.'};
 // Projektflikar: #projekt/<uuid> är projektets egen vy, aldrig en av Zeus vyer.
 const PROJEKT_HASH=/^projekt\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 function resolveView(hash){
@@ -4228,7 +4229,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-24-projektutveckling-3";
+const SITE_BUILD = "2026-10-25-blank-dashboard-1";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -5135,8 +5136,8 @@ async function produktkravSpara(pid){
 }
 // ---------- Projektväljare ----------
 // Zeus har en egen utvecklingsvy. Affärsprojekten delar en enda projektplats:
-// välj ett projekt och visa bara dess data. Aktiva, pausade och stoppade projekt
-// förblir läsbara utan att blandas, återstartas eller skapa en växande flikrad.
+// välj ett aktivt eller pausat projekt och visa bara dess data. Stoppade projekt
+// ligger i Arkiv och blandas inte med pågående arbete.
 const PROJEKT_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 $('app').append($('view-projekt'));
 let projektLast=false;
@@ -5154,14 +5155,14 @@ function projektNamn(id){
 function ritaProjektFlikar(){
  const bar=$('projektFlikar');if(!bar)return;
  const aktiv=aktivtProjekt();
- const statusOrdning={aktiv:0,pausad:1,'dödad':2};
- const projekt=PF.projects.slice().sort((a,b)=>(statusOrdning[a.status]??3)-(statusOrdning[b.status]??3)||projektNamn(a.id).localeCompare(projektNamn(b.id),'sv'));
+ const statusOrdning={aktiv:0,pausad:1};
+ const projekt=PF.projects.filter(p=>p.status==='aktiv'||p.status==='pausad').sort((a,b)=>(statusOrdning[a.status]??3)-(statusOrdning[b.status]??3)||projektNamn(a.id).localeCompare(projektNamn(b.id),'sv'));
  const valt=aktiv&&projekt.find(p=>p.id===aktiv);
  const status=p=>p.status==='aktiv'?{klass:'aktiv',text:'Aktivt'}:p.status==='pausad'?{klass:'pausad',text:'Pausat'}:p.status==='dödad'?{klass:'stoppad',text:'Stoppat'}:{klass:'ovrig',text:'Övrigt'};
  const alternativ=projekt.map(p=>{const s=status(p);return '<a href="#projekt/'+p.id+'"'+(p.id===aktiv?' aria-current="page"':'')+'><span>'+esc(projektNamn(p.id))+'</span><small class="pj-projektstatus '+s.klass+'">'+s.text+'</small></a>';}).join('');
  const html='<span class="pj-etikett">Projekt</span>'
   +(projekt.length?'<details class="pj-projektval"><summary aria-label="Välj projekt">'+esc(valt?projektNamn(valt.id):'Välj projekt')+'<span aria-hidden="true">⌄</span></summary><div>'+alternativ+'</div></details>'
-   :'<span class="pj-tom">'+(projektLast?'Inga projekt':'Projekt hämtas från Zeus')+'</span>');
+   :'<span class="pj-tom">'+(projektLast?'Inga aktiva projekt':'Projekt hämtas från Zeus')+'</span>');
  // Liveuppdateringen bevarar en öppen väljare.
  if(bar.dataset.ritad===html)return;
  const oppen=!!bar.querySelector('.pj-projektval')?.open;

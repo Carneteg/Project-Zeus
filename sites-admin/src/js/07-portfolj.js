@@ -296,9 +296,8 @@ function renderProjects() {
       </details>
     </div>`;
   };
-  const activeProjects=sorted.filter(p=>p.status==='aktiv'),history=sorted.filter(p=>p.status!=='aktiv');
+  const activeProjects=sorted.filter(p=>p.status==='aktiv'||p.status==='pausad');
   el.innerHTML=activeProjects.map(projectCard).join('')||'<p class="muted">Inga aktiva projekt.</p>';
-  if(history.length)el.innerHTML+='<details data-project-history'+(historyOpen?' open':'')+'><summary>Pausade och avslutade projekt ('+history.length+')</summary>'+history.map(projectCard).join('')+'</details>';
   el.querySelectorAll("button[data-proj]").forEach(b => b.onclick = () => openProject(b.dataset.proj));
 }
 

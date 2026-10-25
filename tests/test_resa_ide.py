@@ -822,9 +822,8 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertEqual(p.locator("#projektFlikar .pj-projektval").count(), 1)
         p.click("#projektFlikar .pj-projektval > summary")
         stoppat_val = f"#projektFlikar .pj-projektval a[href='#projekt/{stoppat}']"
-        p.wait_for_selector(stoppat_val, timeout=15000)
-        self.assertIn("Beslutsaccelerator", p.inner_text(stoppat_val))
-        self.assertIn("Stoppat", p.inner_text(stoppat_val))
+        self.assertEqual(p.locator(stoppat_val).count(), 0)
+        self.assertNotIn("Beslutsaccelerator", p.inner_text("#projektFlikar .pj-projektval"))
         p.click("#projektFlikar .pj-projektval > summary")
 
         p.click(f"button[data-proj='{nyheter}']", timeout=15000)
@@ -856,6 +855,10 @@ class ResaIdeFranFil(unittest.TestCase):
         p.wait_for_function(f"location.hash === '#projekt/{nyheter}'")
         p.wait_for_selector("#projektFlikar .pj-projektval > summary:has-text('Lokala AI-nyhetspoddar')", timeout=15000)
         self.assertIn("Lokala AI-nyhetspoddar", p.inner_text("#projektFlikar .pj-projektval > summary"))
+
+        p.goto(HEM + "#archive")
+        p.wait_for_selector("#archiveProjects .archive-entry", timeout=15000)
+        self.assertIn("Beslutsaccelerator", p.inner_text("#archiveProjects"))
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 

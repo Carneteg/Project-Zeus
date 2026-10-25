@@ -4,7 +4,7 @@ let archiveGeneration=0,archiveLoading=false,archiveRitat={};
 // Översikten läses om var femte sekund. Listorna ritas bara om när innehållet ändrats,
 // så att en öppen post inte fälls ihop medan ägaren läser den.
 function archiveRita(id,html){if(archiveRitat[id]===html)return;archiveRitat[id]=html;$(id).innerHTML=html;}
-function resetArchive(){++archiveGeneration;archiveLoading=false;archiveRitat={};for(const id of ['archiveIdeas','archiveOrders','archiveTasks'])$(id).textContent='';for(const id of ['archiveIdeaCount','archiveOrderCount','archiveTaskCount'])$(id).textContent='';$('archiveMessage').textContent='Logga in för att hämta arkivet.';}
+function resetArchive(){++archiveGeneration;archiveLoading=false;archiveRitat={};for(const id of ['archiveIdeas','archiveProjects','archiveOrders','archiveTasks'])$(id).textContent='';for(const id of ['archiveIdeaCount','archiveProjectCount','archiveOrderCount','archiveTaskCount'])$(id).textContent='';$('archiveMessage').textContent='Logga in för att hämta arkivet.';}
 async function archiveRows(table,statuses,order){
  const rows=[];
  for(let start=0;;start+=200){
@@ -19,14 +19,16 @@ async function loadArchive(){
  if(archiveLoading)return;
  const generation=++archiveGeneration;archiveLoading=true;$('archiveMessage').textContent='Uppdaterar arkivet…';
  try{
-  const [ideas,orders,tasks]=await Promise.all([
+  const [ideas,projects,orders,tasks]=await Promise.all([
    archiveRows('zeus_ide_status',['avslagen'],'created_at'),
+   archiveRows('board_projects',['dödad'],'created_at'),
    archiveRows('zeus_bestallning_status',['stoppad'],'created_at'),
    archiveRows('agent_tasks',['aborted','cancelled'],'created_at')
   ]);
   if(generation!==archiveGeneration)return;
-  $('archiveIdeaCount').textContent='('+ideas.length+')';$('archiveOrderCount').textContent='('+orders.length+')';$('archiveTaskCount').textContent='('+tasks.length+')';
+  $('archiveIdeaCount').textContent='('+ideas.length+')';$('archiveProjectCount').textContent='('+projects.length+')';$('archiveOrderCount').textContent='('+orders.length+')';$('archiveTaskCount').textContent='('+tasks.length+')';
   archiveRita('archiveIdeas',ideas.length?ideas.map(r=>archiveEntry(r.titel,'Avslagen',new Date(r.created_at).toLocaleString('sv-SE')+' · '+(r.kalla==='tobias'?'Din idé':r.kalla==='github'?'GitHub':'Annan källa'),'<p>'+esc(r.kort?.problem||'')+'</p>'+(r.board_utlatande?ideaAssessmentCards(r.board_utlatande,true):'')+(r.board_utlatande?'<h3>Styrelsen</h3><p>'+esc(r.board_utlatande)+'</p>':''),r.created_at,r.board_kod?'Styrelsen rekommenderade '+(typeof UX_KOD!=='undefined'&&UX_KOD[r.board_kod]||r.board_kod):'Utan Styrelsens rekommendation')).join(''):'<p class="muted">Inga avslagna idéer.</p>');
+  archiveRita('archiveProjects',projects.length?projects.map(r=>archiveEntry(r.name||'Projekt','Stoppat',new Date(r.created_at).toLocaleString('sv-SE')+(r.slug?' · '+r.slug:''),'<p>'+esc(r.thesis||'Projektbeskrivning saknas.')+'</p>'+(r.next_action?'<h3>Sista noterade nästa steg</h3><p>'+esc(r.next_action)+'</p>':''),r.closed_at||r.updated_at||r.created_at,r.phase||'Projektet är stoppat')).join(''):'<p class="muted">Inga stoppade projekt.</p>');
   archiveRita('archiveOrders',orders.length?orders.map(r=>archiveEntry(r.titel||'Beställning','Stoppad',new Date(r.created_at).toLocaleString('sv-SE')+' · '+r.ronder+' ronder · förbrukat '+thinMoney(r.forbrukat_sek),'<p>Beställningen har stoppats. Historik och kostnad finns kvar i Zeus.</p>'+(r.branch?'<p>Gren: '+esc(r.branch)+'</p>':''),r.created_at,'förbrukat '+thinMoney(r.forbrukat_sek))).join(''):'<p class="muted">Inga stoppade beställningar.</p>');
   archiveRita('archiveTasks',tasks.length?tasks.map(r=>archiveEntry(typeof taskTitle==='function'?taskTitle(r):recentTaskTitle(r.goal),taskStatusLabel(r.status),new Date(r.created_at).toLocaleString('sv-SE')+' · '+(r.cost_sek==null?'Kostnad saknas':thinMoney(r.cost_sek)),'<h3>Uppdrag</h3><p>'+esc(r.goal||'')+'</p><h3>Resultat eller fel</h3><p>'+esc(r.result||r.error||'Inget resultat registrerat.')+'</p>',r.created_at,r.cost_sek==null?'kostnad saknas':thinMoney(r.cost_sek))).join(''):'<p class="muted">Inga avbrutna körningar.</p>');
   archiveFilter();
@@ -37,7 +39,7 @@ async function loadArchive(){
 // Sökning i arkivet: filtrerar bara det som redan visas, läser eller ändrar inget.
 function archiveFilter(){
  const q=String(($('archiveSearch')||{}).value||'').trim().toLowerCase();let visas=0,totalt=0;
- for(const id of ['archiveIdeas','archiveOrders','archiveTasks'])for(const d of $(id).querySelectorAll('.archive-entry')){totalt++;const ok=!q||d.textContent.toLowerCase().includes(q);d.hidden=!ok;if(ok)visas++;}
+ for(const id of ['archiveIdeas','archiveProjects','archiveOrders','archiveTasks'])for(const d of $(id).querySelectorAll('.archive-entry')){totalt++;const ok=!q||d.textContent.toLowerCase().includes(q);d.hidden=!ok;if(ok)visas++;}
  const info=$('archiveSearchInfo');if(info)info.textContent=q?'Visar '+visas+' av '+totalt+' poster.':'';
 }
 $('archiveSearch').oninput=archiveFilter;
@@ -45,7 +47,7 @@ $('archiveRefresh').onclick=loadArchive;
 // Keep the flow view discoverable without changing the existing menu markup.
 $('app').append($('view-flow'));
 const VIEW_LABELS={projekt:'Projekt',archive:'Arkiv',outreach:'Utskick',ideas:'Idéer att godkänna',flow:'Så funkar Zeus',overview:'Översikt',tasks:'Uppdrag',projects:'Projekt',costs:'Kostnader',operations:'Drift',settings:'Inställningar'};
-const VIEW_DESCRIPTIONS={projekt:'Projektets egen flik: budget, förlopp och projektets egen panel, skild från Zeus.',archive:'Avslagna idéer och stoppade uppdrag med historik och kostnader.',outreach:'Granska målgrupp och mejl, följ kampanjer och pausa utskick.',ideas:'Läs bedömningarna och besluta om version, budget och mandat.',flow:'Översikten över hur Zeus går från idé till försäljning.',overview:'Beslut, drift och nästa steg.',tasks:'Följ arbetet, besluta och lämna nya förslag.',projects:'Projekt, budget och resultat.',costs:'Exakta registrerade belopp, uppdrag och modellanrop.',operations:'Körstatus, scheman, nödstopp och fel.',settings:'Kopplingar och avancerade inställningar.'};
+const VIEW_DESCRIPTIONS={projekt:'Projektets egen flik: budget, förlopp och projektets egen panel, skild från Zeus.',archive:'Stoppade projekt, avslagna idéer och avbrutet arbete med historik och kostnader.',outreach:'Granska målgrupp och mejl, följ kampanjer och pausa utskick.',ideas:'Läs bedömningarna och besluta om version, budget och mandat.',flow:'Översikten över hur Zeus går från idé till försäljning.',overview:'Beslut, drift och nästa steg.',tasks:'Följ arbetet, besluta och lämna nya förslag.',projects:'Projekt, budget och resultat.',costs:'Exakta registrerade belopp, uppdrag och modellanrop.',operations:'Körstatus, scheman, nödstopp och fel.',settings:'Kopplingar och avancerade inställningar.'};
 // Projektflikar: #projekt/<uuid> är projektets egen vy, aldrig en av Zeus vyer.
 const PROJEKT_HASH=/^projekt\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 function resolveView(hash){
@@ -72,7 +74,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-24-projektutveckling-3";
+const SITE_BUILD = "2026-10-25-blank-dashboard-1";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
