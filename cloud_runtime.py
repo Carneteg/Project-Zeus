@@ -418,8 +418,10 @@ def run_once(w, c, root):
         limits = checkpoint_limits(c)
         allowed = claim_workspaces()
         w.CLAIM_WORKSPACES = allowed
+        target_id = os.environ.get('ZEUS_TARGET_TASK_ID', '').strip()
+        if build_output_dir(root) is not None and not target_id:
+            raise ValueError('A separated build requires a targeted task identity')
         try:
-            target_id = os.environ.get('ZEUS_TARGET_TASK_ID', '').strip()
             task = (claim_target_task(c, wid, allowed, target_id)
                     if target_id else w.claim_next_task(c, wid))
         except Exception as exc:

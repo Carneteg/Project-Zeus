@@ -185,6 +185,16 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(worker.statuses, [])
         self.assertEqual(worker.releases, ['cloud-id'])
 
+    def test_separated_build_never_falls_back_when_target_identity_is_missing(self):
+        worker, db = self.worker()
+        worker.claim_next_task = Mock(side_effect=AssertionError('queue fallback used'))
+        with patch.dict(os.environ, {'GITHUB_SHA': 'b' * 40, 'ZEUS_TARGET_TASK_ID': ''}), \
+             patch.object(m, 'build_output_dir', return_value=self.root / 'package'):
+            with self.assertRaisesRegex(ValueError, 'requires a targeted task identity'):
+                m.run_once(worker, db, self.root)
+        self.assertEqual(worker.statuses, [])
+        self.assertEqual(worker.releases, ['cloud-id'])
+
     def test_cloud_refuses_workspace_without_switchboard_before_claim(self):
         worker, db = self.worker()
         db.rows['zeus_workspaces'][0]['vaxel_pa'] = False
@@ -534,7 +544,11 @@ class CloudBuildRun(unittest.TestCase):
         def run_task(c, wid, task, timeout, runner=None):
             seen['bygge'], seen['projekt'] = w.leverera_bygge, w.leverera_projekt
         w.run_task = run_task
-        with patch.object(m, 'build_output_dir', return_value=self.root / 'ut'):
+        target = '11111111-2222-4333-8444-555555555555'
+        w.task = {**w.task, 'id': target}
+        db.rpc_rows['claim_specific_task_ws'] = [w.task]
+        with patch.object(m, 'build_output_dir', return_value=self.root / 'ut'), \
+             patch.dict(os.environ, {'ZEUS_TARGET_TASK_ID': target}):
             self.assertEqual(m.run_once(w, db, self.root), 0)
         self.assertIs(seen['bygge'], seen['projekt'])
         self.assertIsNot(seen['bygge'], original_bygge)

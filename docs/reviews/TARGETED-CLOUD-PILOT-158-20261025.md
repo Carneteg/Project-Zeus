@@ -18,7 +18,7 @@ GitHubs dokumenterade pris för vanlig Linux-runner är 0,006 USD/minut. De sex 
 
 ## Lokal verifiering
 
-`python -m unittest cloud.test_runtime tests.test_targeted_cloud_claim_158_contract -q`: 70/70 gröna. Regressionerna bevisar exakt mål-ID, noll köfallback, idle vid icke kvalificerat mål, UUID-spärr, workflowpropagering, 100-minutersgräns och service_role-only ACL i migrationskontraktet.
+`python -m unittest cloud.test_runtime tests.test_targeted_cloud_claim_158_contract -q`: 71/71 gröna. Regressionerna bevisar exakt mål-ID, noll köfallback, idle vid icke kvalificerat mål, UUID-spärr, workflowpropagering, 100-minutersgräns och service_role-only ACL i migrationskontraktet.
 
 ## Ej driftbevis
 

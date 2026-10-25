@@ -43,6 +43,7 @@ class TargetedCloudClaim158Contract(unittest.TestCase):
         helper = RUNTIME[RUNTIME.index('def claim_target_task'):RUNTIME.index('def saved_checkpoints')]
         self.assertIn("r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'", helper)
         self.assertNotIn('claim_next_task', helper)
+        self.assertIn("build_output_dir(root) is not None and not target_id", RUNTIME)
 
     def test_manual_build_requires_the_target_and_propagates_it_to_the_agent(self):
         self.assertRegex(WORKFLOW, r'(?ms)^\s+task_id:\n\s+description:.*\n\s+required: true\n')
