@@ -39,9 +39,10 @@ Deno.test("styrkontraktet läggs först utan att inkommande prompt muteras", asy
   assertEquals(system[0], { type: "text", text: GOVERNANCE_SYSTEM });
   assertEquals(system[1], { type: "text", text: "rollspecifik regel" });
   assert(GOVERNANCE_SYSTEM.includes(GOVERNANCE_SHA256));
-  assert(GOVERNANCE_SYSTEM.includes("godkänd molnexekverare"));
-  assert(GOVERNANCE_SYSTEM.includes("blanda aldrig projektdata"));
-  assert(GOVERNANCE_SYSTEM.includes("två uppdragsförsök"));
+  assert(GOVERNANCE_SYSTEM.includes('"cloud_only": true'));
+  assert(GOVERNANCE_SYSTEM.includes('"cross_project_context_forbidden": true'));
+  assert(GOVERNANCE_SYSTEM.includes('"task_total_maximum": 2'));
+  assert(GOVERNANCE_SYSTEM.includes('"runtime_margin_enforcement_active": false'));
   assert(GOVERNANCE_SYSTEM.includes("[GOVERNANCE_FLAG]"));
   assert(!GOVERNANCE_SYSTEM.includes("project_id"));
 });
