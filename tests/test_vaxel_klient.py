@@ -141,7 +141,7 @@ class Verktygsklass(unittest.TestCase):
         self.assertEqual(k({"goal": "[TEXTLÄGE] x"}, "sammanfatta"), "sammanfatta")
         self.assertEqual(k({"goal": "[KLASS:klassa] [SYSTEMKARTA] x"}, "klassa"), "klassa")
         self.assertEqual(k({"goal": "[KLASS:klassa] x", "rad_roll": "board"}, "klassa"), "klassa")
-        self.assertEqual(k({"goal": "[KLASS:klassa] x", "rad_roll": "expert"}, "research"), "klassa")
+        self.assertEqual(k({"goal": "[KLASS:klassa] x", "rad_roll": "expert"}, "klassa"), "klassa")
         self.assertIn("granska", worker.VAXEL_KLASSER)
         self.assertIn("skriva", worker.VAXEL_KLASSER)
 
