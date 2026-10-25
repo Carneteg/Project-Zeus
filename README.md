@@ -88,6 +88,7 @@ Skilj alltid mellan kod på `main`, genomförda migrationer, aktiv worker och ve
 - Styrande mål och mandat: `docs/ZEUS-UPPDRAG.md`.
 - Installation av projektbygge, publicering och försäljning: `docs/projekt/INSTALLATION.md`.
 - Projektvyns kontrakt: `docs/specs/PROJEKTVY.md`.
+- Modellroller, bygg-/granskningsloop och isolerade projektceller: [`docs/specs/MODELLROLLER-OCH-PROJEKTISOLERING.md`](docs/specs/MODELLROLLER-OCH-PROJEKTISOLERING.md).
 - Vad Zeus kan, nivå för nivå (beskrivet, kodat, testat lokalt, i drift, verifierat i drift): [`docs/KAPACITETSREGISTER.md`](docs/KAPACITETSREGISTER.md).
 - Förbättringsprogrammet och dess status: [`docs/build-orders/INDEX.md`](docs/build-orders/INDEX.md).
 - Vilka migrationer som är körda i drift: [`supabase/migrations/STATUS.json`](supabase/migrations/STATUS.json).
