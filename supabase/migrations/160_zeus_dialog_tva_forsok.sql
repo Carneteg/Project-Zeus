@@ -1,10 +1,10 @@
--- 159: Zeus-dialogens reservregel: högst två leverantörsförsök.
+-- 160: Idempotent reconciliation av Zeus-dialogens reservregel efter dubbelt 159-prefix.
 update zeus_installningar
    set varde = '2'::jsonb,
        standard = '2'::jsonb,
        min = 1,
        max = 2,
-       beskrivning = 'Högst två betalda leverantörsförsök per Växel-anrop; därefter synligt fel eller ägarbeslut (159).'
+       beskrivning = 'Högst två betalda leverantörsförsök per Växel-anrop; därefter synligt fel eller ägarbeslut (160 reconciliation).'
  where nyckel = 'vaxel.max_forsok';
 
 create or replace function zeus_selftest_dialog_forsok()
