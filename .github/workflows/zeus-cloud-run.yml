@@ -20,7 +20,6 @@ jobs:
     env:
       SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co
       ZEUS_AUTO_UPDATE: '0'
-      ZEUS_TARGET_TASK_ID: ${{ inputs.task_id }}
     steps:
       - name: Validate the exact target before credentials are exposed
         env:
@@ -46,4 +45,5 @@ jobs:
       - name: Run one task only after review gate is lifted
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ZEUS_TARGET_TASK_ID: ${{ inputs.task_id }}
         run: python cloud_runtime.py
