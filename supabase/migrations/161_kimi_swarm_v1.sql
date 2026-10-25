@@ -17,6 +17,7 @@ begin
         agent_profiles is null or (
           cardinality(agent_profiles) between 1 and 10
           and array_position(agent_profiles,null) is null
+          and (not ('kimi-swarm-v1'=any(agent_profiles)) or cardinality(agent_profiles)=1)
         )
       );
   end if;
@@ -69,6 +70,13 @@ begin
      and (
        (v_token.agent_profiles is null and t.agent_profile <> 'kimi-swarm-v1')
        or t.agent_profile=any(coalesce(v_token.agent_profiles,'{}'::text[]))
+     )
+     and (
+       t.agent_profile <> 'kimi-swarm-v1'
+       or (
+         v_token.hard_runtime_cap_sek is not null
+         and v_token.hard_runtime_cap_sek <= (t.payload ->> 'budget_cap_sek')::numeric
+       )
      )
      and a.workspace_id=t.workspace_id
      and a.kostnadsvag='direkt'
@@ -238,6 +246,8 @@ begin
          'observed_cost_usd','sek_per_usd_ceiling','budget_cap_sek'
        ]::text[] <> '{}'::jsonb
        or jsonb_typeof(new.result -> 'usage_evidence' -> 'observed_cost_usd') <> 'number'
+       or jsonb_typeof(new.result -> 'usage_evidence' -> 'sek_per_usd_ceiling') <> 'number'
+       or jsonb_typeof(new.result -> 'usage_evidence' -> 'budget_cap_sek') <> 'number'
        or (new.result #>> '{usage_evidence,observed_cost_usd}')::numeric < 0
        or new.result #>> '{usage_evidence,sek_per_usd_ceiling}' <> '15.0'
        or (new.result #>> '{usage_evidence,budget_cap_sek}')::numeric
@@ -268,15 +278,19 @@ begin
          or pass - array[
            'index','phase','role','external_id','observed_cost_usd','response_sha256'
          ]::text[] <> '{}'::jsonb
+         or jsonb_typeof(pass -> 'index') <> 'number'
          or pass ->> 'index' <> n::text
+         or jsonb_typeof(pass -> 'phase') <> 'string'
          or pass ->> 'phase' not in ('member','synthesis')
          or jsonb_typeof(pass -> 'external_id') <> 'string'
          or char_length(pass ->> 'external_id') not between 1 and 200
          or jsonb_typeof(pass -> 'observed_cost_usd') <> 'number'
          or (pass ->> 'observed_cost_usd')::numeric < 0
+         or jsonb_typeof(pass -> 'response_sha256') <> 'string'
          or pass ->> 'response_sha256' !~ '^[0-9a-f]{64}$'
          or (n <= v_roles and (
            pass ->> 'phase' <> 'member'
+           or jsonb_typeof(pass -> 'role') <> 'string'
            or pass ->> 'role' <> new.payload -> 'member_roles' ->> (n::integer-1)
          ))
          or (n = v_roles + 1 and (
@@ -290,6 +304,23 @@ begin
           from jsonb_array_elements(new.result -> 'passes') pass)
        <> (new.result #>> '{usage_evidence,observed_cost_usd}')::numeric then
       raise exception 'kain_spärr: passkostnad matchar inte kostnadstelemetrin';
+    end if;
+    if (select count(distinct pass ->> 'external_id')
+          from jsonb_array_elements(new.result -> 'passes') pass) <> v_roles + 1 then
+      raise exception 'kain_spärr: varje modellpass måste ha ett unikt externt id';
+    end if;
+    if exists (
+      select 1
+        from jsonb_array_elements(new.result -> 'passes') with ordinality p(pass,n)
+       where encode(extensions.digest(
+         case when n <= v_roles
+           then new.result -> 'member_reports' -> (n::integer-1) ->> 'report'
+           else new.result ->> 'synthesis'
+         end,
+         'sha256'
+       ),'hex') <> pass ->> 'response_sha256'
+    ) then
+      raise exception 'kain_spärr: passets svarshash matchar inte redovisningen';
     end if;
     -- Hasharna är serverberäknade, inte självattesterade av runnern.
     new.result:=jsonb_set(

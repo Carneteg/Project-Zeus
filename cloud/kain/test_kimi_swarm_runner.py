@@ -149,9 +149,16 @@ class KimiSwarmContractTest(unittest.TestCase):
                 ):
                     result = run(path)
             self.assertEqual(call.call_count, 3)
+            for invoked in call.call_args_list:
+                self.assertNotIn("</OWNER_GOAL>", invoked.args[1])
+                self.assertIn("OWNER_GOAL_B64:", invoked.args[1])
             self.assertEqual(result["kind"], "kimi_swarm_result")
             self.assertEqual(len(result["member_reports"]), 2)
             self.assertEqual(len(result["passes"]), 3)
+            self.assertEqual(
+                {item["external_id"] for item in result["passes"]},
+                {"member-a", "member-b", "synthesis"},
+            )
             self.assertEqual(len(result["input_sha256"]), 64)
             self.assertEqual(len(result["output_sha256"]), 64)
 
