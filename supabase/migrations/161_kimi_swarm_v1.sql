@@ -3,10 +3,8 @@
 
 alter table kain_tokens
   add column if not exists agent_profiles text[];
-update kain_tokens set agent_profiles=array['kain-main']::text[]
- where agent_profiles is null;
-alter table kain_tokens alter column agent_profiles set default array['kain-main']::text[];
-alter table kain_tokens alter column agent_profiles set not null;
+alter table kain_tokens
+  add column if not exists hard_runtime_cap_sek numeric;
 do $constraint$
 begin
   if not exists(
@@ -16,9 +14,23 @@ begin
   ) then
     alter table kain_tokens add constraint kain_tokens_agent_profiles_check
       check (
-        cardinality(agent_profiles) between 1 and 10
-        and array_position(agent_profiles,null) is null
+        agent_profiles is null or (
+          cardinality(agent_profiles) between 1 and 10
+          and array_position(agent_profiles,null) is null
+        )
       );
+  end if;
+end $constraint$;
+
+do $constraint$
+begin
+  if not exists(
+    select 1 from pg_constraint
+     where conrelid='kain_tokens'::regclass
+       and conname='kain_tokens_hard_runtime_cap_check'
+  ) then
+    alter table kain_tokens add constraint kain_tokens_hard_runtime_cap_check
+      check (hard_runtime_cap_sek is null or hard_runtime_cap_sek > 0);
   end if;
 end $constraint$;
 
@@ -54,7 +66,10 @@ begin
     join agent_tasks a on a.id=t.task_id
     join zeus_uppdrag_reservation r on r.task_id=a.id
    where t.workspace_id=any(v_token.workspace_ids)
-     and t.agent_profile=any(v_token.agent_profiles)
+     and (
+       (v_token.agent_profiles is null and t.agent_profile <> 'kimi-swarm-v1')
+       or t.agent_profile=any(coalesce(v_token.agent_profiles,'{}'::text[]))
+     )
      and a.workspace_id=t.workspace_id
      and a.kostnadsvag='direkt'
      and a.status in ('claimed','running')
@@ -207,16 +222,28 @@ begin
     if jsonb_typeof(new.result) <> 'object'
        or new.result - array[
          'contract_version','kind','job_id','input_sha256','output_sha256',
-         'member_reports','synthesis','usage_evidence'
+         'member_reports','synthesis','usage_evidence','passes'
        ]::text[] <> '{}'::jsonb
        or new.result ->> 'contract_version' <> '1'
        or new.result ->> 'kind' <> 'kimi_swarm_result'
        or new.result ->> 'job_id' <> new.id::text
        or jsonb_typeof(new.result -> 'member_reports') <> 'array'
        or jsonb_array_length(new.result -> 'member_reports') <> v_roles
+       or jsonb_typeof(new.result -> 'passes') <> 'array'
+       or jsonb_array_length(new.result -> 'passes') <> v_roles + 1
        or jsonb_typeof(new.result -> 'synthesis') <> 'string'
        or char_length(new.result ->> 'synthesis') not between 1 and 6000
-       or jsonb_typeof(new.result -> 'usage_evidence') <> 'object' then
+       or jsonb_typeof(new.result -> 'usage_evidence') <> 'object'
+       or new.result -> 'usage_evidence' - array[
+         'observed_cost_usd','sek_per_usd_ceiling','budget_cap_sek'
+       ]::text[] <> '{}'::jsonb
+       or jsonb_typeof(new.result -> 'usage_evidence' -> 'observed_cost_usd') <> 'number'
+       or (new.result #>> '{usage_evidence,observed_cost_usd}')::numeric < 0
+       or new.result #>> '{usage_evidence,sek_per_usd_ceiling}' <> '15.0'
+       or (new.result #>> '{usage_evidence,budget_cap_sek}')::numeric
+          <> (new.payload ->> 'budget_cap_sek')::numeric
+       or (new.result #>> '{usage_evidence,observed_cost_usd}')::numeric * 15
+          > (new.payload ->> 'budget_cap_sek')::numeric then
       raise exception 'kain_spärr: ogiltigt kimi-swarm-v1 resultatkontrakt';
     end if;
     if exists (
@@ -235,6 +262,35 @@ begin
     if v_roles <> jsonb_array_length(new.payload -> 'member_roles') then
       raise exception 'kain_spärr: varje swarmroll måste redovisas exakt en gång';
     end if;
+    if exists (
+      select 1 from jsonb_array_elements(new.result -> 'passes') with ordinality p(pass,n)
+      where jsonb_typeof(pass) <> 'object'
+         or pass - array[
+           'index','phase','role','external_id','observed_cost_usd','response_sha256'
+         ]::text[] <> '{}'::jsonb
+         or pass ->> 'index' <> n::text
+         or pass ->> 'phase' not in ('member','synthesis')
+         or jsonb_typeof(pass -> 'external_id') <> 'string'
+         or char_length(pass ->> 'external_id') not between 1 and 200
+         or jsonb_typeof(pass -> 'observed_cost_usd') <> 'number'
+         or (pass ->> 'observed_cost_usd')::numeric < 0
+         or pass ->> 'response_sha256' !~ '^[0-9a-f]{64}$'
+         or (n <= v_roles and (
+           pass ->> 'phase' <> 'member'
+           or pass ->> 'role' <> new.payload -> 'member_roles' ->> (n::integer-1)
+         ))
+         or (n = v_roles + 1 and (
+           pass ->> 'phase' <> 'synthesis'
+           or jsonb_typeof(pass -> 'role') <> 'null'
+         ))
+    ) then
+      raise exception 'kain_spärr: ogiltig pass-evidens';
+    end if;
+    if (select round(sum((pass ->> 'observed_cost_usd')::numeric),8)
+          from jsonb_array_elements(new.result -> 'passes') pass)
+       <> (new.result #>> '{usage_evidence,observed_cost_usd}')::numeric then
+      raise exception 'kain_spärr: passkostnad matchar inte kostnadstelemetrin';
+    end if;
     -- Hasharna är serverberäknade, inte självattesterade av runnern.
     new.result:=jsonb_set(
       jsonb_set(
@@ -247,7 +303,8 @@ begin
       to_jsonb(encode(extensions.digest(
         jsonb_build_object(
           'member_reports',new.result->'member_reports',
-          'synthesis',new.result->'synthesis'
+          'synthesis',new.result->'synthesis',
+          'passes',new.result->'passes'
         )::text,
         'sha256'
       ),'hex')),
@@ -279,6 +336,7 @@ set search_path=public
 as $$
 declare
   v_role text;
+  v_workspace uuid;
   v_roles jsonb := '[]'::jsonb;
   v_payload jsonb;
   v_ret jsonb;
@@ -287,13 +345,20 @@ begin
   if not zeus_is_owner_or_sql() then
     raise exception 'kain_spärr: bara ägaren startar Kimi Swarm';
   end if;
+  select id into v_workspace from zeus_workspaces where slug=p_workspace_slug;
+  if v_workspace is null then
+    raise exception 'kain_spärr: okänd workspace';
+  end if;
   if not exists(
     select 1 from kain_tokens
      where enabled and revoked_at is null
        and (expires_at is null or expires_at>now())
        and 'kimi-swarm-v1'=any(agent_profiles)
+       and v_workspace=any(workspace_ids)
+       and hard_runtime_cap_sek is not null
+       and hard_runtime_cap_sek<=p_budget_sek
   ) then
-    raise exception 'kain_spärr: ingen aktiverad, profilbunden Kimi Swarm-instans';
+    raise exception 'kain_spärr: ingen workspace-bunden Kimi-instans med verifierat runtime-tak';
   end if;
   if p_budget_sek is null
      or p_budget_sek::text in ('NaN','Infinity','-Infinity')
@@ -342,7 +407,6 @@ begin
        select 1 from zeus_uppdrag_reservation
         where task_id=v_job.task_id
           and belopp_sek=round(p_budget_sek,4)
-          and status='reserverad'
      ) then
     raise exception 'kain_spärr: idempotensnyckeln är bunden till ett annat swarmunderlag';
   end if;
@@ -393,12 +457,12 @@ declare
   v_first jsonb; v_dup jsonb; v_job kain_uppdrag%rowtype; v_msg text;
 begin
   begin
-    insert into kain_tokens(name,token_sha256,workspace_ids,agent_profiles)
+    insert into kain_tokens(name,token_sha256,workspace_ids,agent_profiles,hard_runtime_cap_sek)
     values(
       'selftest-swarm-'||substr(v_key,16,12),
       encode(extensions.digest(v_key,'sha256'),'hex'),
       array[(select id from zeus_workspaces where slug='zeus')],
-      array['kimi-swarm-v1']
+      array['kimi-swarm-v1'],0.01
     );
     v_first := zeus_kimi_swarm_skapa_v1(
       'zeus',v_key,'Granska arkitekturen och redovisa riskerna.',
@@ -428,12 +492,12 @@ begin
 
   v_msg:=null;
   begin
-    insert into kain_tokens(name,token_sha256,workspace_ids,agent_profiles)
+    insert into kain_tokens(name,token_sha256,workspace_ids,agent_profiles,hard_runtime_cap_sek)
     values(
       'selftest-swarm-'||substr(v_key,16,12),
       encode(extensions.digest(v_key,'sha256'),'hex'),
       array[(select id from zeus_workspaces where slug='zeus')],
-      array['kimi-swarm-v1']
+      array['kimi-swarm-v1'],0.01
     );
     perform zeus_kimi_swarm_skapa_v1(
       'zeus',v_key||'-dyr','Detta uppdrag skall nekas av budgettaket.',
@@ -484,4 +548,4 @@ revoke all on function zeus_selftest_kimi_swarm_v1() from public,anon,service_ro
 revoke all on function zeus_selftest_kimi_swarm_v1() from authenticated;
 
 comment on function zeus_kimi_swarm_skapa_v1(text,text,text,text[],numeric,integer,integer)
-is 'Owner-only Kimi Swarm v1: analysis_only, 2–3 roller, max 39,80 kr, exakt två säkra claim-försök.';
+is 'Owner-only Kimi Swarm v1: analysis_only, 2–3 roller, reservationsgräns 39,80 kr, verifierat externt runtime-tak krävs och exakt två säkra claim-försök.';

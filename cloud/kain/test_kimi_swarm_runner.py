@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import hashlib
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,6 +11,7 @@ from unittest import mock
 from cloud.kain.kimi_swarm_contract import sha256_json, validate_payload
 from cloud.kain.kimi_swarm_runner import (
     TOOL_FREE_OVERRIDE,
+    _openclaw_bin,
     _reply_text,
     _run_agent,
     main,
@@ -52,11 +55,11 @@ class KimiSwarmContractTest(unittest.TestCase):
         response = {
             "ok": True,
             "payloads": [{"text": "Svar"}],
-            "meta": {"agentMeta": {"costUsd": 0.01}},
+            "meta": {"agentMeta": {"costUsd": 0.01, "sessionId": "session-1"}},
         }
         completed = mock.Mock(returncode=0, stdout=json.dumps(response), stderr="")
         with mock.patch("cloud.kain.kimi_swarm_runner.subprocess.run", return_value=completed) as call:
-            text, cost = _run_agent("/usr/bin/openclaw", "Uppdrag", 120)
+            text, cost, external_id = _run_agent("/usr/bin/openclaw", "Uppdrag", 120)
         argv = call.call_args.args[0]
         self.assertEqual(argv[:3], ["/usr/bin/openclaw", "agent", "exec"])
         self.assertNotIn("kain-main", argv)
@@ -65,7 +68,7 @@ class KimiSwarmContractTest(unittest.TestCase):
         self.assertEqual(override, json.loads(TOOL_FREE_OVERRIDE))
         self.assertEqual(override["tools"]["gatewayPolicy"]["allow"], [])
         self.assertEqual(override["models"]["providers"]["moonshot"]["maxTokens"], 2048)
-        self.assertEqual((text, cost), ("Svar", 0.01))
+        self.assertEqual((text, cost, external_id), ("Svar", 0.01, "session-1"))
 
     def test_agent_exec_utan_kostnad_stoppas(self):
         response = {"ok": True, "payloads": [{"text": "Svar"}]}
@@ -73,6 +76,40 @@ class KimiSwarmContractTest(unittest.TestCase):
         with mock.patch("cloud.kain.kimi_swarm_runner.subprocess.run", return_value=completed):
             with self.assertRaisesRegex(RuntimeError, "costUsd"):
                 _run_agent("/usr/bin/openclaw", "Uppdrag", 120)
+
+    def test_riktig_subprocess_mot_lokalt_fake_cli(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cli = Path(tmp) / "openclaw"
+            cli.write_text(
+                "#!/usr/bin/env python3\n"
+                "import json,sys\n"
+                "assert sys.argv[1:3] == ['agent','exec']\n"
+                "override=json.loads(sys.argv[sys.argv.index('--config-override')+1])\n"
+                "assert override['tools']['gatewayPolicy']['allow'] == []\n"
+                "print(json.dumps({'ok':True,'payloads':[{'text':'fake-svar'}],"
+                "'meta':{'agentMeta':{'costUsd':0.02,'sessionId':'fake-session'}}}))\n",
+                encoding="utf-8",
+            )
+            os.chmod(cli, 0o700)
+            self.assertEqual(
+                _run_agent(str(cli), "Uppdrag", 60),
+                ("fake-svar", 0.02, "fake-session"),
+            )
+
+    def test_openclaw_binar_kraver_pinad_hash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / "openclaw"
+            binary.write_bytes(b"pinned-openclaw")
+            os.chmod(binary, 0o700)
+            digest = Path(tmp) / "openclaw.sha256"
+            digest.write_text(hashlib.sha256(binary.read_bytes()).hexdigest(), encoding="ascii")
+            os.chmod(digest, 0o600)
+            with mock.patch("cloud.kain.kimi_swarm_runner.OPENCLAW_PATH", binary):
+                with mock.patch("cloud.kain.kimi_swarm_runner.OPENCLAW_SHA256_PATH", digest):
+                    self.assertEqual(_openclaw_bin(), str(binary))
+                    digest.write_text("0" * 64, encoding="ascii")
+                    with self.assertRaisesRegex(RuntimeError, "matchar inte"):
+                        _openclaw_bin()
 
     def test_budgetkontroll_stoppar_fore_forsta_anropet(self):
         data = payload() | {"budget_cap_sek": 0.01}
@@ -99,7 +136,11 @@ class KimiSwarmContractTest(unittest.TestCase):
             }))
             with mock.patch(
                 "cloud.kain.kimi_swarm_runner._run_agent",
-                side_effect=[("A", 0.01), ("B", 0.01), ("Syntes", 0.01)],
+                side_effect=[
+                    ("A", 0.01, "member-a"),
+                    ("B", 0.01, "member-b"),
+                    ("Syntes", 0.01, "synthesis"),
+                ],
             ) as call:
                 with mock.patch(
                     "cloud.kain.kimi_swarm_runner._openclaw_bin",
@@ -109,6 +150,7 @@ class KimiSwarmContractTest(unittest.TestCase):
             self.assertEqual(call.call_count, 3)
             self.assertEqual(result["kind"], "kimi_swarm_result")
             self.assertEqual(len(result["member_reports"]), 2)
+            self.assertEqual(len(result["passes"]), 3)
             self.assertEqual(len(result["input_sha256"]), 64)
             self.assertEqual(len(result["output_sha256"]), 64)
 
@@ -123,7 +165,11 @@ class KimiSwarmContractTest(unittest.TestCase):
             }))
             with mock.patch(
                 "cloud.kain.kimi_swarm_runner._run_agent",
-                side_effect=[("A", 0.01), ("B", 0.01), ("S", 0.01)],
+                side_effect=[
+                    ("A", 0.01, "member-a"),
+                    ("B", 0.01, "member-b"),
+                    ("S", 0.01, "synthesis"),
+                ],
             ):
                 with mock.patch(
                     "cloud.kain.kimi_swarm_runner._openclaw_bin",
