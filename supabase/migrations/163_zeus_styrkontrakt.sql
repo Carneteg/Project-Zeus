@@ -23,7 +23,7 @@ comment on table zeus_styrkontrakt_aktivering is
   'Append-only aktiveringsjournal. Den senaste raden är aktiv; gamla uppdrag behåller sin bindning (163).';
 
 insert into zeus_styrkontrakt(version, sha256, godkand_av) values
-  ('zeus-governance-v1', '325ed5694a79d50749afb917eb929594ff152bc91e286f91fb8969a5b3ed5c88', 'Tobias');
+  ('zeus-governance-v1', '581503cf8c6d5600f7f4e136f2c574baeca9da7fcb5010022dda5b4c972060eb', 'Tobias');
 insert into zeus_styrkontrakt_aktivering(version, aktiverad_av) values
   ('zeus-governance-v1', 'Tobias');
 
@@ -164,7 +164,7 @@ begin
                               styrkontrakt_version, styrkontrakt_sha256)
   values (ws, p_task, p_klass, pr.provider, pr.model, 1, 'reserverad', 0.01, 'selftest', 'selftest',
           'selftest-granskning-' || p_klass || '-' || p_nr || '-' || left(p_task::text, 8),
-          'zeus-governance-v1', '325ed5694a79d50749afb917eb929594ff152bc91e286f91fb8969a5b3ed5c88');
+          'zeus-governance-v1', '581503cf8c6d5600f7f4e136f2c574baeca9da7fcb5010022dda5b4c972060eb');
   return pr.provider;
 end $$;
 
@@ -191,7 +191,7 @@ begin
                               kostnad_sek, exekverare, styrkontrakt_version, styrkontrakt_sha256)
   values (wid, p_task_id, p_klass, p_provider, p_model, coalesce(p_steg, 1), coalesce(p_kritisk, false),
           p_uppskattad_kostnad_sek, p_exekverare, 'zeus-governance-v1',
-          '325ed5694a79d50749afb917eb929594ff152bc91e286f91fb8969a5b3ed5c88')
+          '581503cf8c6d5600f7f4e136f2c574baeca9da7fcb5010022dda5b4c972060eb')
   returning id into lid;
   return lid;
 end $$;
@@ -235,7 +235,7 @@ begin
     return new;
   end if;
   if (new.styrkontrakt_version, new.styrkontrakt_sha256) is distinct from
-     ('zeus-governance-v1'::text, '325ed5694a79d50749afb917eb929594ff152bc91e286f91fb8969a5b3ed5c88'::text) then
+     ('zeus-governance-v1'::text, '581503cf8c6d5600f7f4e136f2c574baeca9da7fcb5010022dda5b4c972060eb'::text) then
     raise exception 'vaxel_spärr: växelns styrkontrakt saknas eller har fel version/hash';
   end if;
   if new.task_id is null then
@@ -466,7 +466,7 @@ declare
 begin
   test := 'aktivt kontrakt har den granskade filens version och SHA';
   select a.version = 'zeus-governance-v1'
-         and a.sha256 = '325ed5694a79d50749afb917eb929594ff152bc91e286f91fb8969a5b3ed5c88'
+         and a.sha256 = '581503cf8c6d5600f7f4e136f2c574baeca9da7fcb5010022dda5b4c972060eb'
          and (zeus_installning('exekverare.omforsok') #>> '{}')::int = 1
          and (zeus_installning('vaxel.max_forsok') #>> '{}')::int = 2
          and (zeus_installning('bygge.max_rattningar') #>> '{}')::int = 2,
@@ -489,7 +489,7 @@ begin
     if not exists (
       select 1 from agent_tasks where id = tid
        and styrkontrakt_version = 'zeus-governance-v1'
-       and styrkontrakt_sha256 = '325ed5694a79d50749afb917eb929594ff152bc91e286f91fb8969a5b3ed5c88'
+       and styrkontrakt_sha256 = '581503cf8c6d5600f7f4e136f2c574baeca9da7fcb5010022dda5b4c972060eb'
     ) then
       msg := 'uppdraget bands inte till aktiv version och SHA';
     end if;
@@ -556,7 +556,7 @@ begin
     )
     select ws, tid, 'klassa', p.provider, p.model, 1, 'reserverad', 0.01,
            'selftest', 'selftest', 'selftest-immutable',
-           'zeus-governance-v1', '325ed5694a79d50749afb917eb929594ff152bc91e286f91fb8969a5b3ed5c88'
+           'zeus-governance-v1', '581503cf8c6d5600f7f4e136f2c574baeca9da7fcb5010022dda5b4c972060eb'
       from zeus_model_prices p where p.aktiv limit 1
     returning id into lid;
     begin
