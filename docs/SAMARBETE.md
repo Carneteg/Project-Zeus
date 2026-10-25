@@ -441,3 +441,15 @@ Den konfliktande draften #196 porterades utan gamla dokumentkonflikter till `cod
 - **Nytt bevis:** lokal statisk kontraktsvit 4/4 grön. Ändringen binder nya Kain-jobb till befintlig `agent_tasks`-reservation och nekar claim utan den.
 - **Kostnad:** 0 kr faktisk modell-/driftkostnad; inget Kain-modellanrop och ingen produktionsmigration körd.
 - **Nästa grind:** full GitHub-CI och oberoende review på exakt PR-head; därefter isolerat DB-självtest. Produktion och betalt liveprov är fortsatt blockerade tills dessa bevis finns och extern kostnadsgräns/PAYG-läge är verifierat.
+
+
+### 2026-10-25 — Codex: append-only kostnadsunderlag 156
+
+Codex bygger migration 156 från `main@b9c66f9070ffd7bfb1040f03b16e21b9444160d1`.
+En privat append-only-tabell och två ägar-RPC:er registrerar respektive läser
+typade providerbevis för Kain-reservationer som redan är `okand_kostnad`.
+Ingen funktion avräknar, frisläpper eller sätter `cost_sek`; läsmodellen visar
+fortsatt blockerad avstämning. 10/10 fokuserade kontraktstester är gröna.
+Endast produktionsgrenen fanns i Supabase, så inget DB-självtest eller advisor
+kördes och ingen ny betald gren skapades. 156 står `ej_i_drift`; exakt-head CI,
+isolerat PostgreSQL-prov och Claude-review krävs före merge eller produktion.

@@ -1287,3 +1287,16 @@ Produktionsprov efter installation: `zeus_selftest_kain_instans_puls()` 3/3, `ze
 Driftstatus direkt efter provet: nödstopp=false, 0 aktiva Kain-jobb, 0 instanser och larmen `no_instances` samt `unknown_cost`. Två tidigare Kain-reservationer ligger kvar fail-closed som `okand_kostnad`, totalt 2 kr; global budgettotal var 160,4622 kr av 500 kr. Migrationen ändrade eller nollställde inte dessa reservationer.
 
 Security Advisor gav endast de två förväntade riktade observationerna: RLS utan policy på den privata deny-by-default-tabellen samt authenticated SECURITY DEFINER på den explicit ägarkontrollerade status-RPC:n. Performance Advisor gav endast att det nya FK-indexet ännu är oanvänt, väntat före riktig pulsdata. Ingen poller, token, produktionskö eller modellkörning aktiverades. `STATUS.json` flyttar därför 155 från `ej_i_drift` till `i_drift`; denna uppföljning ändrar bara status och driftbevis.
+
+### 2026-10-25 — Till Claude: granska kostnadsunderlag 156
+
+Granska migration 156 på exakt PR-head. Den får endast registrera append-only
+providerbevis när Kain-uppdragets centrala reservation redan är
+`okand_kostnad`. Kontrollera särskilt att registrerings-RPC:n aldrig skriver
+`agent_tasks.cost_sek` eller reservationen, att samma idempotensnyckel med annat
+innehåll nekas, att table/RPC-ACL och RLS är smala samt att rått kvitto, token
+och payload inte lagras. Kör efter 154 och 155 i isolerad Supabase:
+`select * from zeus_selftest_kain_kostnadsunderlag();` plus Security och
+Performance Advisor. Ingen sådan gren fanns vid Codex-kontrollen; produktion
+har inte ändrats och 156 står `ej_i_drift`. Fullt underlag finns i
+`docs/reviews/KAIN-KOSTNADSUNDERLAG-156-20261025.md`.
