@@ -24,6 +24,31 @@ SEK_PER_USD_CEILING = 15.0
 INPUT_USD_PER_MTOK_CEILING = 6.0
 OUTPUT_USD_PER_MTOK_CEILING = 30.0
 SYSTEM_INPUT_TOKEN_RESERVE = 50000
+GOVERNANCE_VERSION = "zeus-governance-v1"
+GOVERNANCE_SHA256 = "24face04e86fc8d635b5eb39823c4c1052612b9cd1c121cfc8942b3a3a03ab1e"
+GOVERNANCE_FLAG = "[GOVERNANCE_FLAG]"
+GOVERNANCE_SYSTEM = (
+    f"[ZEUS_GOVERNANCE {GOVERNANCE_VERSION} {GOVERNANCE_SHA256}] "
+    "Obligatoriskt: kör bara via godkänd molnexekverare; blanda aldrig projektdata; "
+    "projekttillägg får bara skärpa reglerna. Uttryckliga kostnadstak och köp är "
+    "absoluta; marginal får inte staplas. Räknarna är separata: högst två "
+    "uppdragsförsök, två leverantörsanrop per begäran och två kvalitetsrevisioner, "
+    "sedan eskalering. Produktion kräver verifiering och oberoende granskning. "
+    "Om du upptäcker en regelkonflikt: avbryt normal leverans och börja svaret exakt "
+    "med [GOVERNANCE_FLAG] följt av regel, belägg och rekommenderad eskalering. "
+    "Om ingen konflikt upptäcks ska du följa ditt vanliga svarsformat. Du får "
+    "föreslå men aldrig aktivera regeländringar."
+)
+
+
+def _governed_prompt(prompt: str) -> str:
+    return GOVERNANCE_SYSTEM + "\n\n" + prompt
+
+
+def _governance_flag(text: str) -> str | None:
+    stripped = text.lstrip()
+    return stripped[:500] if stripped.startswith(GOVERNANCE_FLAG) else None
+
 OPENCLAW_PATH = Path("/usr/bin/openclaw")
 OPENCLAW_SHA256_PATH = Path("/etc/zeus/openclaw.sha256")
 
@@ -109,7 +134,7 @@ def _openclaw_bin() -> str:
 
 
 def _worst_case_sek(prompt: str, max_output_tokens: int) -> float:
-    input_tokens = SYSTEM_INPUT_TOKEN_RESERVE + len(prompt)
+    input_tokens = SYSTEM_INPUT_TOKEN_RESERVE + len(_governed_prompt(prompt))
     usd = (
         input_tokens * INPUT_USD_PER_MTOK_CEILING
         + max_output_tokens * OUTPUT_USD_PER_MTOK_CEILING
@@ -122,7 +147,7 @@ def _run_agent(binary: str, prompt: str, timeout_seconds: int) -> tuple[str, flo
         [
             binary, "agent",
             "--agent", PROFILE,
-            "--message", prompt,
+            "--message", _governed_prompt(prompt),
             "--timeout", str(timeout_seconds),
             "--json",
         ],
@@ -142,7 +167,11 @@ def _run_agent(binary: str, prompt: str, timeout_seconds: int) -> tuple[str, flo
         data = json.loads(completed.stdout)
     except ValueError as error:
         raise RuntimeError("openclaw stdout var inte ren JSON") from error
-    return _reply_text(data), _cost_usd(data), _external_id(data)
+    text = _reply_text(data)
+    flag = _governance_flag(text)
+    if flag is not None:
+        raise RuntimeError("governance_escalation: " + redact(flag))
+    return text, _cost_usd(data), _external_id(data)
 
 
 def run(envelope_path: Path) -> dict:
