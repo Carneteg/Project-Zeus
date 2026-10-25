@@ -114,7 +114,8 @@
     "152",
     "153",
     "154",
-    "155"
+    "155",
+    "156"
   ],
   "ej_i_drift": [
     "039",
@@ -124,8 +125,7 @@
     "130",
     "131",
     "132",
-    "148",
-    "156"
+    "148"
   ],
   "driftordning": {
     "148": "Uppdaterad worker_v1_2.py och desktop_agent_v1_2.py ska driftsättas före eller samtidigt med migration 148; annars stoppas bevakningsfynd utan anvandning fail-closed.",
@@ -136,4 +136,3 @@
     "156": "Kör efter 155. Kräver Claude-review, full CI, isolerat zeus_selftest_kain_kostnadsunderlag och Security/Performance Advisor före produktion. Underlag får inte avräkna eller frisläppa reservationer."
   }
 }
-

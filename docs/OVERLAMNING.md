@@ -1310,3 +1310,14 @@ Produktionsläsning bekräftade completed + ZEUS_KAIN_154_FINAL_OK för Kimi-pro
 ### 2026-10-25 — Codex: precision före append-only-insert (PR #208)
 
 Oberoende agentreview på 62732d5f27305d77392458b278a9f38ae94270b2 hittade P2: oavrundade numeric-parametrar jämfördes med sexdecimaliga lagrade värden vid replay. Registrerings-RPC:n nekar nu överprecision innan insert för både kreditprocent och belopp; ingen tyst avrundning eller budgetändring införs. Nytt verkligt DB-prov kör båda typerna: sju decimaler nekas, sex decimaler skapas och återspelas med samma id. Före rättning: 5/7 gröna (precisionsprov och läsmodell röda); exakt korrigerad kandidat: 7/7. Budget/gateway/puls: 18/18; fokuserat Python: 10/10. Security/Performance Advisor oförändrade riktade observationer. SQL SHA-256 34bfc9901510fe0899bb4f1143012ea1b88b82adb3461a8c93c574824de5840c. Ny exakt-head CI och faktisk Claude-review krävs innan merge/produktion. Ingen produktion, poller, token eller modellkörning ändrad; testgrenen städas efter verifiering.
+
+
+### 2026-10-25 — Codex: migration 156 installerad efter Claude-ACK och Tobias Kör
+
+Tobias godkände konkret merge/installationsordning. PR #208 mergades som 57a2d593eaa39a779e73d367800ab27fa31aef26; Claude-ACK gäller kodhead 39971282aed1192f371127e2f11eafde936b6546 (kommentar 6394007598). Push-CI på merge-commiten: Kontrakt 40166455155 success. Exakt SQL från merge-commiten (Git-blob d6b8e95ada25232be163ad69c22ae0eb13dcfb26) kördes först i återställd produktions-torrkörning: 25/25, tabell och RPC saknades verifierat efteråt, två okända reservationer om 2 kr oförändrade.
+
+Därefter installerades 156_kain_cost_evidence med apply_migration som version 20261025054353 i Zeus-projektet. Lagrad SQL har exakt SHA-256 34bfc9901510fe0899bb4f1143012ea1b88b82adb3461a8c93c574824de5840c. Efterkontroll: 156 7/7, budget 1/1, gateway 14/14, puls 3/3 (25/25), icke-ägarspärrar läsning/registrering 2/2. RLS=true, anon/authenticated utan tabelläsning, service_role utan insert och RPC-execute. Självtesterna lämnade noll underlagsrader; två verkliga okända reservationer är fortfarande 2 kr.
+
+Advisors gav bara de på förhand granskade riktade observationerna: deny-by-default RLS utan policy, två authenticated SECURITY DEFINER-RPC:er med intern ägarkontroll och nytt oanvänt index. Inga nya typer av fynd. Status flyttas till i_drift och kontraktstestets förväntade installationsläge ändras i samma driftkvittopost; SQL eller körkod ändras inte.
+
+Full zeus_driftstatus via inloggad ägarsession är fortfarande en kvarstående läskontroll: Kommandobryggan visade inloggningssidan i denna browser. Ingen ägaridentitet/JWT simuleras för positiv åtkomst. Migrationens DB-verifiering ovan är klar, inte ett bevis på aktiv poller eller obemannad produktleverans. Ingen modellstart, token, budgetändring eller kostnadsavräkning gjordes. Verkligt Kimi-kvitto förblir saknat.

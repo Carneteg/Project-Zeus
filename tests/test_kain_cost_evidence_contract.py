@@ -68,8 +68,8 @@ class KainCostEvidenceContract(unittest.TestCase):
         self.assertIn("create or replace function zeus_selftest_kain_kostnadsunderlag()", SQL)
         self.assertIn("status='okand_kostnad' and belopp_sek=0.01", SQL)
         self.assertIn("and (select cost_sek is null from agent_tasks", SQL)
-        self.assertIn("156", STATUS["ej_i_drift"])
-        self.assertNotIn("156", STATUS["i_drift"])
+        self.assertIn("156", STATUS["i_drift"])
+        self.assertNotIn("156", STATUS["ej_i_drift"])
         self.assertIn("zeus_selftest_kain_kostnadsunderlag", STATUS["driftordning"]["156"])
 
 
