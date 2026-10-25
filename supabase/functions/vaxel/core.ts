@@ -306,6 +306,38 @@ export function callerRole(authHeader: string | null): string | null {
   }
 }
 
+function constantTimeEqual(left: string, right: string): boolean {
+  const length = Math.max(left.length, right.length);
+  let difference = left.length ^ right.length;
+  for (let i = 0; i < length; i++) {
+    difference |= (left.charCodeAt(i) || 0) ^ (right.charCodeAt(i) || 0);
+  }
+  return difference === 0;
+}
+
+/** Server-till-server-anrop får använda antingen äldre service_role-JWT eller
+ * en av projektets registrerade sb_secret-nycklar. Gatewayn verifierar nyckeln;
+ * den exakta jämförelsen här hindrar publishable och okända nycklar. */
+export function serviceRoleCaller(
+  authHeader: string | null,
+  apiKeyHeader: string | null,
+  secretKeysJson: string | null,
+): boolean {
+  if (callerRole(authHeader) === "service_role") return true;
+  if (!(apiKeyHeader ?? "").startsWith("sb_secret_") || !secretKeysJson) return false;
+  try {
+    const keys = JSON.parse(secretKeysJson);
+    if (typeof keys !== "object" || keys === null || Array.isArray(keys)) return false;
+    return Object.values(keys).some((candidate) =>
+      typeof candidate === "string" &&
+      candidate.startsWith("sb_secret_") &&
+      constantTimeEqual(apiKeyHeader!, candidate)
+    );
+  } catch {
+    return false;
+  }
+}
+
 // ================================================================ OpenAI-formatet (Mistral)
 
 // Kontraktets anrop och svar har Anthropics format (contracts/vaxel/). En
