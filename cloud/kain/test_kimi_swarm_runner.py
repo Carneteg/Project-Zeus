@@ -10,7 +10,6 @@ from unittest import mock
 
 from cloud.kain.kimi_swarm_contract import sha256_json, validate_payload
 from cloud.kain.kimi_swarm_runner import (
-    TOOL_FREE_OVERRIDE,
     _reply_text,
     _run_agent,
     _verify_openclaw,
@@ -51,7 +50,7 @@ class KimiSwarmContractTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "nekade"):
             _reply_text({"ok": False, "error": {"message": "no credit"}})
 
-    def test_agent_exec_ar_verktygsfri_och_modellast(self):
+    def test_agentkorning_anvander_endast_dedikerad_profil(self):
         response = {
             "ok": True,
             "payloads": [{"text": "Svar"}],
@@ -61,13 +60,13 @@ class KimiSwarmContractTest(unittest.TestCase):
         with mock.patch("cloud.kain.kimi_swarm_runner.subprocess.run", return_value=completed) as call:
             text, cost, external_id = _run_agent("/usr/bin/openclaw", "Uppdrag", 120)
         argv = call.call_args.args[0]
-        self.assertEqual(argv[:3], ["/usr/bin/openclaw", "agent", "exec"])
+        self.assertEqual(argv[:2], ["/usr/bin/openclaw", "agent"])
         self.assertNotIn("kain-main", argv)
-        self.assertEqual(argv[argv.index("--model") + 1], "moonshot/kimi-k3")
-        override = json.loads(argv[argv.index("--config-override") + 1])
-        self.assertEqual(override, json.loads(TOOL_FREE_OVERRIDE))
-        self.assertEqual(override["tools"]["gatewayPolicy"]["allow"], [])
-        self.assertEqual(override["models"]["providers"]["moonshot"]["maxTokens"], 2048)
+        self.assertEqual(argv[argv.index("--agent") + 1], "kimi-swarm-v1")
+        self.assertEqual(argv[argv.index("--message") + 1], "Uppdrag")
+        self.assertNotIn("--model", argv)
+        self.assertNotIn("--config-override", argv)
+        self.assertNotIn("--message-file", argv)
         self.assertEqual((text, cost, external_id), ("Svar", 0.01, "session-1"))
 
     def test_agent_exec_utan_kostnad_stoppas(self):
@@ -83,9 +82,9 @@ class KimiSwarmContractTest(unittest.TestCase):
             cli.write_text(
                 "#!/usr/bin/env python3\n"
                 "import json,sys\n"
-                "assert sys.argv[1:3] == ['agent','exec']\n"
-                "override=json.loads(sys.argv[sys.argv.index('--config-override')+1])\n"
-                "assert override['tools']['gatewayPolicy']['allow'] == []\n"
+                "assert sys.argv[1] == 'agent'\n"
+                "assert sys.argv[sys.argv.index('--agent')+1] == 'kimi-swarm-v1'\n"
+                "assert '--model' not in sys.argv and '--config-override' not in sys.argv\n"
                 "print(json.dumps({'ok':True,'payloads':[{'text':'fake-svar'}],"
                 "'meta':{'agentMeta':{'costUsd':0.02,'sessionId':'fake-session'}}}))\n",
                 encoding="utf-8",
