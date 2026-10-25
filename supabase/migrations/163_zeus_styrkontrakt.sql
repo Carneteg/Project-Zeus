@@ -547,6 +547,7 @@ begin
   msg := null;
   begin
     perform set_config('request.jwt.claims', '', true);
+    update zeus_workspaces set monthly_budget_sek = greatest(monthly_budget_sek, 500) where id = ws;
     insert into agent_tasks(goal, workspace_id, status)
       values ('selftest-oföränderligt-bevis', ws, 'cancelled') returning id into tid;
     insert into zeus_vaxel_log(
