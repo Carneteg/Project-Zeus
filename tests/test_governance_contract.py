@@ -1,10 +1,15 @@
+import base64
+import hashlib
 import json
+import re
 from pathlib import Path
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT = ROOT / "contracts" / "zeus" / "governance.v1.json"
+VAXEL = ROOT / "supabase" / "functions" / "vaxel" / "core.ts"
+KIMI = ROOT / "cloud" / "kain" / "kimi_swarm_runner.py"
 
 
 class GovernanceContractTests(unittest.TestCase):
@@ -33,6 +38,28 @@ class GovernanceContractTests(unittest.TestCase):
         self.assertEqual(value["budget"]["task_completion_margin"], 5)
         self.assertEqual(value["budget"]["global_shared_emergency_margin"], 25)
         self.assertEqual(value["models"]["violation_prefix"], "[GOVERNANCE_FLAG]")
+
+
+    def test_runtime_embeddings_are_exact_contract_bytes(self):
+        raw = CONTRACT.read_bytes()
+        expected_sha = hashlib.sha256(raw).hexdigest()
+        expected_b64 = base64.b64encode(raw).decode("ascii")
+        for path in (VAXEL, KIMI):
+            source = path.read_text(encoding="utf-8")
+            sha = re.search(r'GOVERNANCE_SHA256 = "([0-9a-f]{64})"', source)
+            payload = re.search(r'GOVERNANCE_CONTRACT_B64 = "([A-Za-z0-9+/=]+)"', source)
+            self.assertIsNotNone(sha, path)
+            self.assertIsNotNone(payload, path)
+            self.assertEqual(sha.group(1), expected_sha, path)
+            self.assertEqual(payload.group(1), expected_b64, path)
+            self.assertEqual(base64.b64decode(payload.group(1)), raw, path)
+
+    def test_unenforced_gates_are_explicit(self):
+        value = json.loads(CONTRACT.read_text(encoding="utf-8"))
+        self.assertFalse(value["budget"]["runtime_margin_enforcement_active"])
+        self.assertFalse(value["projects"]["prompt_context_provenance_gate_active"])
+        self.assertFalse(value["models"]["kain_database_attestation_active"])
+        self.assertTrue(value["scope"]["direct_provider_calls_in_scope_forbidden"])
 
 
 if __name__ == "__main__":
