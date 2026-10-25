@@ -500,11 +500,16 @@ def run_once(w, c, root):
                 setattr(w, name, parkera)
         try:
             w.run_task(c, wid, task, 180, runner=with_context)
-            states = (c.table('agent_tasks').select('status')
+            states = (c.table('agent_tasks').select('status,error')
                       .eq('id', task['id']).limit(2).execute()).data or []
             if len(states) != 1:
                 raise ValueError('Claimed task status is missing or ambiguous after execution')
-            task_failed = states[0].get('status') == 'failed'
+            state = states[0]
+            # A retryable worker error parks the task as pending. For this
+            # one-shot targeted workflow that is still a failed invocation:
+            # returning zero would falsely report a successful cloud probe.
+            task_failed = (state.get('status') == 'failed'
+                           or (state.get('status') == 'pending' and bool(state.get('error'))))
         except Exception:
             # The worker owns all task status writes; do not overwrite a terminal result.
             w.log_db_event(c, 'cloud_task_adapter_failed', {'requires_owner': True}, task_id=task['id'], worker_id=wid)
