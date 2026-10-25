@@ -246,11 +246,12 @@ Deno.serve(async (req: Request) => {
       let status: number | null = null;
       let observedCost = 0;
       const uncertain = async () => {
-        // Keep reserverad: the existing unique index excludes osaker.
-        // Best-effort marker: a committed terminal settlement is immutable.
+        // 162: osaker i alla klasser. Hela reservationen ligger kvar och nyckeln är låst tills
+        // ägaren stämmer av (zeus_vaxel_avstam). En redan avslutad rad ändras inte (grinden).
+        const observerad = observedCost > 0 ? `; observerad kostnad ${observedCost} kr` : "";
         try {
-          await finish(anropId!, { status: "reserverad", kostnad_sek: Math.max(reservedCost, observedCost),
-            latency_ms: Date.now() - started, fel: "provider_outcome_unknown" });
+          await finish(anropId!, { status: "osaker", latency_ms: Date.now() - started,
+            fel: `provider_outcome_unknown${observerad}` });
         } catch { /* Reservation or committed settlement remains; never retry the provider. */ }
         return json(502, errorBody("leverantor_fel", "provider_outcome_unknown", trace, anropId, hoppade));
       };
@@ -267,7 +268,7 @@ Deno.serve(async (req: Request) => {
         status = res.status;
         const data = await res.json();
         if (!res.ok) {
-          if (!knownRejection(res.status)) return await uncertain();
+          if (!knownRejection(res.status, data)) return await uncertain();
           lastError = `provider_rejected_http_${res.status}`;
           await finish(anropId, { status: "fel", kostnad_sek: 0, latency_ms: Date.now() - started, fel: lastError });
           // Slut på krediter eller avvisad nyckel: nyckelns status sätts, så att

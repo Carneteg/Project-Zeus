@@ -1,7 +1,7 @@
 // Actual Edge handler, simulated HTTP/DB only. No network or real keys.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validUsage, providerPayload, moonshotPriceReady, boundedAttempts, reservationCost } from './provider_safety.ts';
+import { validUsage, providerPayload, moonshotPriceReady, boundedAttempts, reservationCost, knownRejection } from './provider_safety.ts';
 import { fromOpenAIChat, actualCostSek } from './core.ts';
 
 let handler;
@@ -72,16 +72,33 @@ test('valid live-shaped success records measured usage; request rejects redirect
 for (const [name, output] of [
   ['timeout', () => { throw new Error('SECRET prompt'); }],
   ['server error', () => response({ error: { type: 'SECRET' } }, 500)],
-  ['rate limit', () => response({}, 429)],
+  ['rate limit without provider envelope', () => response({}, 429)],
+  ['gateway 400 without provider envelope', () => response({ message: 'bad gateway' }, 400)],
   ['bad JSON', () => new Response('not json')],
   ['missing usage', () => response({ choices: good.choices })],
   ['negative usage', () => response({ ...good, usage: { prompt_tokens: -1, completion_tokens: 5 } })],
 ]) test(`${name} retains reservation and makes no fallback call`, async () => {
   const r = await exercise({ output });
   assert.equal(r.status, 502); assert.equal(r.calls.length, 1);
-  assert.equal(r.rows[0].status, 'reserverad'); assert(r.rows[0].kostnad_sek > 0);
+  assert.equal(r.rows[0].status, 'osaker'); assert(r.rows[0].kostnad_sek > 0);
   assert(!JSON.stringify(r.data).includes('SECRET'));
-  assert(!r.patches.some(p => p.kostnad_sek === 0));
+  assert(!r.patches.some(p => 'kostnad_sek' in p));
+});
+for (const [name, data] of [
+  ['Anthropic-shaped 429', { type: 'error', error: { type: 'rate_limit_error', message: 'slow down' } }],
+  ['OpenAI-shaped 429', { error: { message: 'Rate limit reached', type: 'requests' } }],
+  ['Mistral-shaped 429', { object: 'error', message: 'Requests rate limit exceeded', type: 'rate_limited' }],
+]) test(`${name} is a known rejection: 0 kr, then at most two attempts`, async () => {
+  const r = await exercise({ output: () => response(data, 429) });
+  assert.equal(r.calls.length, 2);
+  assert(r.rows.every(row => row.status === 'fel' && row.kostnad_sek === 0));
+});
+test('known rejection needs the provider envelope, not just the status', () => {
+  assert.equal(knownRejection(429, {}), false);
+  assert.equal(knownRejection(429, { error: 'text' }), false);
+  assert.equal(knownRejection(429, { error: { message: 'x' } }), true);
+  assert.equal(knownRejection(500, { error: { message: 'x' } }), false);
+  assert.equal(knownRejection(402), true);
 });
 test('lost settlement acknowledgement preserves immutable measured settlement', async () => {
   const r = await exercise({ patchFail: true });

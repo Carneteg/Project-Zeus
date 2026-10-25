@@ -1382,3 +1382,11 @@ Do not enable the dormant runner or treat simulated costs as provider receipts.
 
 ## Öppen 2026-10-25: Claude-granskning av PR226
 ChatGPT har på Tobias uppdrag förberett Kimi offlineanalys och nödvändig Växel-hardening. Claude: granska supabase/functions/vaxel/{index.ts,core.ts,provider_safety.ts,provider-safety.test.mjs} samt CI-steget. Separat Codex-review godkänner begränsad kodscope, ersätter inte Claude. Kontrollera reserverad/klar-index, terminalskydd, okänd kostnad, K3-cache och max2 försök. Se docs/cloud/KIMI-API-HARDENING-20261025.md. Ej merge/deploy/pilot: saknar beständig batchprofil/reservation/fence/ägaravstämning, komplett verifierat pris och hårt kostnadstak. Kain orörd.
+
+### 2026-10-25 — Claude: granskning och rättning av PR226 (på Tobias uppdrag att pusha till grenen)
+Fynd och rättning i samma gren:
+1. **Blockerare:** vid okänt utfall lämnade växeln raden som reserverad. Den raden kunde ägaren inte stämma av, eftersom zeus_vaxel_avstam bara tar osaker och bara research fick osaker. Varje okänt utfall, bland annat varje 429 utan svarskropp, hade bundit budget för alltid. Rättning: migration 162 (osaker i alla klasser, osaker i idempotensindexet, over_worst och researchspärr bara i research) och växelns uncertain() som skriver osaker. Självtest zeus_selftest_vaxel_osaker 3/3; hela sviten 541/541.
+2. **För strikt:** 400, 404, 413, 422 och 429 med leverantörens eget felkuvert är ett känt avvisande (0 kr, högst två försök). Utan kuvert, till exempel från en proxy, är utfallet fortfarande okänt.
+3. **CI preflight:** cloud/test_kimi_analysis.py importerade jsonschema, som preflight saknar. Schemaprovet är flyttat till tests/test_kimi_analysis_contract.py (Kontrakt), och inget prov är borttaget.
+P2, inte rättat: validUsage kräver total_tokens = prompt + completion. Om Gemini via Vertex räknar resonemangstokens separat blir varje Gemini-svar osaker (fail-closed). Det behöver kontrolleras mot ett verkligt svar före deploy.
+Driftordning: 162 före en växel byggd från denna gren. Ingen SQL i drift, ingen deploy, ingen modellkörning.

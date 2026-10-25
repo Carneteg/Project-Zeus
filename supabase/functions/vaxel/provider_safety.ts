@@ -57,9 +57,16 @@ export function providerPayload(provider: string, body: Record<string, unknown>)
     prompt_cache_options: { mode: "implicit", ttl: "5m" } };
 }
 
-/** Only explicit authentication/payment rejection is known not to have run. */
-export function knownRejection(status: number): boolean {
-  return status === 401 || status === 402 || status === 403;
+/** Explicit authentication/payment rejection is known not to have run. A request rejected before
+ *  execution (400, 404, 413, 422, 429) counts only with the provider's own error envelope; an empty
+ *  or foreign body (a proxy, a gateway) stays unknown. */
+const REJECTED_WITH_ENVELOPE = [400, 404, 413, 422, 429];
+export function knownRejection(status: number, data?: unknown): boolean {
+  if (status === 401 || status === 402 || status === 403) return true;
+  if (!REJECTED_WITH_ENVELOPE.includes(status) || !object(data)) return false;
+  // Anthropic {type:"error", error:{…}}, OpenAI-format {error:{…}}, Mistral {object:"error", message}.
+  if (object(data.error) && typeof data.error.message === "string") return true;
+  return data.object === "error" && typeof data.message === "string";
 }
 
 export function boundedAttempts(setting: number): number {

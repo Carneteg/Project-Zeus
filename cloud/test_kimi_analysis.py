@@ -51,13 +51,12 @@ class AnalysisTests(unittest.TestCase):
         simulate(other, self.ok)
         self.assertNotIn("project A", json.dumps(self.ok.call_args_list[0].args[0]))
 
-    def test_existing_vaxel_contract(self):
-        import jsonschema
-        schema = json.loads((Path(__file__).parents[1] / "contracts/vaxel/request.schema.json").read_text())
+    # The request schema check lives in tests/test_kimi_analysis_contract.py, where jsonschema is
+    # installed (Kontrakt). The preflight job has no jsonschema.
+    def test_requests_carry_no_model_or_tools(self):
         for role in self.plan.roles:
             for attempt in (1, 2):
                 request = vaxel_request(self.plan, role, attempt)
-                jsonschema.validate(request, schema)
                 self.assertNotIn("model", request)
                 self.assertNotIn("tools", request["request"])
 

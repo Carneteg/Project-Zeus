@@ -15,11 +15,11 @@ Status: förberett i PR226, ej driftsatt. Inga betalda modellanrop, inga produkt
 Separat Codex-agent har granskat slutliga sex kod/testfiler och gett scoped ACK. Detta är inte Claude-granskning.
 
 Produktionsläsning: Växeln version8 matchade main före ändring. K3-katalogen hade input33/output165/cache-read3,3 SEK/MTok men cache-write NULL. Ingen prisändring gjord.
-Idempotencyindex omfattar reserverad och klar, inte osaker. Terminalskyddet förbjuder klar→reserverad; reserverad får inte sänkas. Därför behålls reserverad vid okänt utfall, inte osaker. Månadssumman inkluderar kvarhållen kostnad. Ingen direkt vaxel-cron hittades; inte ett generellt bevis mot indirekta jobb.
+Migration 162 (Claude, DB-ägare) låter alla klasser få osaker och lägger osaker i idempotensindexet. Vid okänt utfall blir raden därför osaker, med hela reservationen kvar och nyckeln låst, och ägaren stämmer av med zeus_vaxel_avstam. Terminalskyddet förbjuder klar→osaker; en redan avslutad rad ändras inte. Månadssumman inkluderar kvarhållen kostnad. Ingen direkt vaxel-cron hittades; inte ett generellt bevis mot indirekta jobb.
 
 ## Återstår före pilot
 1. Claude måste granska ändringar i supabase enligt ägarskapet. Fyra CI-jobb på slutlig commit ska vara gröna före merge.
-2. Beständig analysprofil med auktorisering, atomisk batchreservation, intent/fencing och ägaravstämning av okända reserverade utfall. Befintlig avstam hanterar osaker och räcker inte för dessa rader.
+2. Beständig analysprofil med auktorisering, atomisk batchreservation och intent/fencing. Ägaravstämning av okända utfall finns från 162 (zeus_vaxel_avstam för alla klasser).
 3. Verifierad aktuell SEK-priskatalog inklusive cache-write, valuta/skatt och leverantörens faktiska hårda kostnadsgräns. Mjuk budget/rate limit räcker inte.
 4. Godkänd release och driftbevis; först därefter budgetkontrollerad pilot. run_live är fortsatt spärrad.
 
