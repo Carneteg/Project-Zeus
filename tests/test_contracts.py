@@ -340,7 +340,7 @@ class SitesSidan(unittest.TestCase):
                 continue  # argumenten byggs i en variabel; schemaCheck i sidan prövar dem
             if schema_rel:
                 allowed = set(load(schema_rel)["properties"])
-                sent = set(re.findall(r'(p_[a-z_]+)\s*:', args or ""))
+                sent = set(re.findall(r'(p_[a-z0-9_]+)\s*:', args or ""))
                 self.assertTrue(sent <= allowed, f"{name}: okända argument {sent - allowed}")
                 self.assertTrue(set(load(schema_rel)["required"]) <= sent, f"{name}: argument saknas")
 
