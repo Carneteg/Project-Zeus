@@ -24,7 +24,7 @@
 import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock,
   keySkipReason, mapDbError, type Nyckelstatus, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
-  settingInt, shouldFallBack, skipReason,
+  serviceRoleCaller, settingInt, shouldFallBack, skipReason,
   type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
 } from "./core.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
@@ -32,6 +32,7 @@ import { parseServiceAccount, VERTEX, vertexModel, vertexRegion, vertexToken, ve
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const SECRET_KEYS = Deno.env.get("SUPABASE_SECRET_KEYS") ?? null;
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 
 const json = (status: number, body: unknown) =>
@@ -71,7 +72,11 @@ async function finish(id: string, fields: Record<string, unknown>): Promise<void
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json(405, errorBody("ogiltigt_anrop", "bara POST"));
-  if (callerRole(req.headers.get("Authorization")) !== "service_role") {
+  if (!serviceRoleCaller(
+    req.headers.get("Authorization"),
+    req.headers.get("apikey"),
+    SECRET_KEYS,
+  )) {
     return json(401, errorBody("obehorig", "bara exekveraren får anropa växeln"));
   }
 
