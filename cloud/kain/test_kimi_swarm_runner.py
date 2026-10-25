@@ -66,7 +66,7 @@ class KimiSwarmContractTest(unittest.TestCase):
         self.assertNotIn("kain-main", argv)
         self.assertEqual(argv[argv.index("--agent") + 1], "kimi-swarm-v1")
         governed = argv[argv.index("--message") + 1]
-        self.assertTrue(governed.startswith(GOVERNANCE_SYSTEM + "\\n\\n"))
+        self.assertTrue(governed.startswith(GOVERNANCE_SYSTEM + "\n\n"))
         self.assertTrue(governed.endswith("Uppdrag"))
         self.assertIn(GOVERNANCE_SHA256, governed)
         self.assertNotIn("--model", argv)
