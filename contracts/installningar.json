@@ -1788,7 +1788,8 @@
     ],
     "supabase/functions/vaxel": [
       "SUPABASE_URL",
-      "SUPABASE_SERVICE_ROLE_KEY"
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "SUPABASE_SECRET_KEYS"
     ],
     "supabase/functions/nyckelkontroll": [
       "SUPABASE_URL",

@@ -47,7 +47,7 @@ class DB:
         self.calls, self.fail_save = [], False
         self.rpcs, self.fail_report = [], False
         self.rpc_rows = {}
-        self.rows = {'agent_workers': [], 'zeus_workspaces': [{'id': 'zeus-id', 'slug': 'zeus', 'status': 'aktiv', 'vaxel_pa': True}], 'zeus_cloud_files': [], 'zeus_installningar': [{'nyckel':'moln.checkpoint_fil_max_kb','varde':200},{'nyckel':'moln.checkpoint_totalt_max_kb','varde':5000},{'nyckel':'exekverare.via_vaxel','varde':True}]}
+        self.rows = {'agent_workers': [], 'agent_tasks': [{'id': 'task-id', 'status': 'completed'}], 'zeus_workspaces': [{'id': 'zeus-id', 'slug': 'zeus', 'status': 'aktiv', 'vaxel_pa': True}], 'zeus_cloud_files': [], 'zeus_installningar': [{'nyckel':'moln.checkpoint_fil_max_kb','varde':200},{'nyckel':'moln.checkpoint_totalt_max_kb','varde':5000},{'nyckel':'exekverare.via_vaxel','varde':True}]}
 
     def table(self, name): return Query(self, name)
 
@@ -165,6 +165,14 @@ class RuntimeTests(unittest.TestCase):
             'p_worker_id': 'cloud-id', 'p_workspaces': ['zeus'], 'p_task_id': target,
         }), db.rpcs)
         self.assertEqual(worker.statuses[0], ('running', 'cloud-id'))
+
+    def test_targeted_run_returns_nonzero_when_worker_records_failure(self):
+        worker, db = self.worker()
+        db.rows['agent_tasks'] = [{'id': 'task-id', 'status': 'failed'}]
+        with patch.dict(os.environ, {'GITHUB_SHA': 'b' * 40}):
+            self.assertEqual(m.run_once(worker, db, self.root), 1)
+        self.assertIn('cloud_checkpoint_saved', [event[0] for event in worker.events])
+        self.assertEqual(worker.releases, ['cloud-id'])
 
     def test_targeted_run_stays_idle_when_the_exact_task_is_not_eligible(self):
         worker, db = self.worker()

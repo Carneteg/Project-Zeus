@@ -1,8 +1,9 @@
 // Växeln (spec v4 avsnitt 0.1–0.2, 0.8–0.10): Supabase Edge Function bredvid Vault.
+// Deploykrav: verify_jwt=false (--no-verify-jwt), eftersom sb_secret inte är en JWT.
+// Funktionen gör i stället en exakt servernyckeljämförelse innan kroppen behandlas.
 //
 // Flöde per anrop:
-//   1. anroparen måste vara exekveraren (service_role-JWT; gatewayn
-//      kontrollerar signaturen, här kontrolleras rollen)
+//   1. anroparen måste vara exekveraren med exakt registrerad servernyckel
 //   2. anropet valideras mot contracts/vaxel/request.schema.json och får
 //      inte innehålla en nyckel
 //   3. inställningarna läses ur databasen (0.10): nödstopp, arbetsytans
@@ -24,7 +25,7 @@
 import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock,
   keySkipReason, mapDbError, type Nyckelstatus, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
-  settingInt, shouldFallBack, skipReason,
+  serviceRoleCaller, settingInt, shouldFallBack, skipReason,
   type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
 } from "./core.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
@@ -32,6 +33,7 @@ import { parseServiceAccount, VERTEX, vertexModel, vertexRegion, vertexToken, ve
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const SECRET_KEYS = Deno.env.get("SUPABASE_SECRET_KEYS") ?? null;
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 
 const json = (status: number, body: unknown) =>
@@ -71,7 +73,12 @@ async function finish(id: string, fields: Record<string, unknown>): Promise<void
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json(405, errorBody("ogiltigt_anrop", "bara POST"));
-  if (callerRole(req.headers.get("Authorization")) !== "service_role") {
+  if (!serviceRoleCaller(
+    req.headers.get("Authorization"),
+    req.headers.get("apikey"),
+    SECRET_KEYS,
+    SERVICE_KEY,
+  )) {
     return json(401, errorBody("obehorig", "bara exekveraren får anropa växeln"));
   }
 

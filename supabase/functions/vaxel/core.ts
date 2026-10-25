@@ -292,8 +292,8 @@ export function responseBody(args: {
   };
 }
 
-/** Rollen i anroparens JWT. Gatewayn har redan kontrollerat signaturen
- *  (verify_jwt); här kontrolleras att det är exekveraren (service_role). */
+/** Läser ett rollpåstående ur en JWT utan att verifiera signaturen.
+ *  Endast för diagnostik och tester; får aldrig användas för behörighetsbeslut. */
 export function callerRole(authHeader: string | null): string | null {
   const token = (authHeader ?? "").replace(/^Bearer\s+/i, "");
   const parts = token.split(".");
@@ -303,6 +303,40 @@ export function callerRole(authHeader: string | null): string | null {
     return JSON.parse(json).role ?? null;
   } catch {
     return null;
+  }
+}
+
+function constantTimeEqual(left: string, right: string): boolean {
+  const length = Math.max(left.length, right.length);
+  let difference = left.length ^ right.length;
+  for (let i = 0; i < length; i++) {
+    difference |= (left.charCodeAt(i) || 0) ^ (right.charCodeAt(i) || 0);
+  }
+  return difference === 0;
+}
+
+/** Server-till-server-anrop får använda antingen exakt registrerad service_role-nyckel eller
+ * en av projektets registrerade sb_secret-nycklar. Funktionskoden verifierar
+ * nyckeln exakt och hindrar publishable och okända nycklar. */
+export function serviceRoleCaller(
+  authHeader: string | null,
+  apiKeyHeader: string | null,
+  secretKeysJson: string | null,
+  serviceRoleKey: string | null,
+): boolean {
+  const bearer = authHeader?.match(/^Bearer\s+(.+)$/i)?.[1] ?? null;
+  if (bearer && serviceRoleKey && constantTimeEqual(bearer, serviceRoleKey)) return true;
+  if (!(apiKeyHeader ?? "").startsWith("sb_secret_") || !secretKeysJson) return false;
+  try {
+    const keys = JSON.parse(secretKeysJson);
+    if (typeof keys !== "object" || keys === null || Array.isArray(keys)) return false;
+    return Object.values(keys).some((candidate) =>
+      typeof candidate === "string" &&
+      candidate.startsWith("sb_secret_") &&
+      constantTimeEqual(apiKeyHeader!, candidate)
+    );
+  } catch {
+    return false;
   }
 }
 

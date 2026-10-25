@@ -392,6 +392,7 @@ def run_once(w, c, root):
     row = w.register_worker(c, WORKER_NAME)
     wid = row['id']
     task, thread = None, None
+    task_failed = False
     stop = threading.Event()
     try:
         if not w.worker_enabled(c, wid):
@@ -499,6 +500,11 @@ def run_once(w, c, root):
                 setattr(w, name, parkera)
         try:
             w.run_task(c, wid, task, 180, runner=with_context)
+            states = (c.table('agent_tasks').select('status')
+                      .eq('id', task['id']).limit(2).execute()).data or []
+            if len(states) != 1:
+                raise ValueError('Claimed task status is missing or ambiguous after execution')
+            task_failed = states[0].get('status') == 'failed'
         except Exception:
             # The worker owns all task status writes; do not overwrite a terminal result.
             w.log_db_event(c, 'cloud_task_adapter_failed', {'requires_owner': True}, task_id=task['id'], worker_id=wid)
@@ -524,7 +530,7 @@ def run_once(w, c, root):
         except Exception as exc:
             w.log_db_event(c, 'cloud_checkpoint_failed', {'error_type': type(exc).__name__,
                            'requires_owner': True, 'task_status_unchanged': True}, task_id=task['id'], worker_id=wid)
-        return 0
+        return 1 if task_failed else 0
     finally:
         stop.set()
         try:
