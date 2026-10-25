@@ -292,8 +292,8 @@ export function responseBody(args: {
   };
 }
 
-/** Rollen i anroparens JWT. Gatewayn har redan kontrollerat signaturen
- *  (verify_jwt); här kontrolleras att det är exekveraren (service_role). */
+/** Läser ett rollpåstående ur en JWT utan att verifiera signaturen.
+ *  Endast för diagnostik och tester; får aldrig användas för behörighetsbeslut. */
 export function callerRole(authHeader: string | null): string | null {
   const token = (authHeader ?? "").replace(/^Bearer\s+/i, "");
   const parts = token.split(".");
