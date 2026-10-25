@@ -123,12 +123,14 @@
     "130",
     "131",
     "132",
-    "148"
+    "148",
+    "155"
   ],
   "driftordning": {
     "148": "Uppdaterad worker_v1_2.py och desktop_agent_v1_2.py ska driftsättas före eller samtidigt med migration 148; annars stoppas bevakningsfynd utan anvandning fail-closed.",
     "152": "Kör efter migration 146; återställer färsk-gren-ACL för Board OS-triggerfunktionerna.",
     "153": "Kör direkt efter migration 152; bevarar 146:s striktare trigger-only-ACL för enforce_budget_caps.",
-    "154": "Kör efter 146, 152 och 153. Kräver full CI, oberoende review och isolerat zeus_selftest_kain_gateway innan produktion."
+    "154": "Kör efter 146, 152 och 153. Kräver full CI, oberoende review och isolerat zeus_selftest_kain_gateway innan produktion.",
+    "155": "Kör efter 154. Kräver Claude-review, full CI, isolerat zeus_selftest_kain_instans_puls och Security Advisor före produktion."
   }
 }
