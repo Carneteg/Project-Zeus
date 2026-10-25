@@ -1362,3 +1362,10 @@ Granska PR-kandidaten som lägger till `claim_specific_task_ws` utan att ändra 
 ### 2026-10-25 — Migration 158 i drift, mål-ID-claim verifierad
 
 PR212 mergad som4e5a261 efter Claude-ACK och grön CI40172496214. Exakt SQL installerad som20261025072412; lagrad SHA2561a9f69fdbc14be258637fb73ffa79d74e3bbcc208663f281eaeff573deef59f5. ACL endast service_role. Återställt produktionsprov claimade exakt vald task, lämnade äldre task orörd och återställde båda; FIFO-hash och 13 pending oförändrade. Inget advisorfynd nämner funktionen. Ingen approval, modell eller workflow startad. Nästa: versionsbundet 2-kronorsuppdrag och exakt ett workflowförsök utan Re-run.
+
+
+## 2026-10-25 – blank projektstart och projektfiler
+
+- Produktionsdata är nollställd för projekt, idéer, mandat, byggen och projektkopplade uppgifter; historisk kostnads-/revisionsdata finns kvar utan projektkoppling.
+- Fem äldre fysiska objekt finns kvar i den privata bucketen `zeus-ideunderlag`. De är inte synliga i Zeus men ska tas bort via autentiserat Storage API efter separat kontroll, aldrig via SQL.
+- Migration 162 och tillhörande worker/UI inför privata projektfiler, stabila `zeus://`-referenser och samma AI-kontext före Växeln. PR:n ska granskas innan produktion.

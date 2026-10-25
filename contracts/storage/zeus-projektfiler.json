@@ -1,0 +1,18 @@
+{
+  "description": "Privat bucket för projektfiler (162). Ägaren laddar upp; workern läser valda filer och ger exakt samma projektkontext till varje modellväg. Ingen publik länk.",
+  "bucket": "zeus-projektfiler",
+  "public": false,
+  "sokvag": "^<project_uuid>/<file_uuid>/<säkert filnamn>\\.(txt|md|pdf|docx)$",
+  "max_bytes": 10485760,
+  "max_aktiva_ai_filer_per_projekt": 5,
+  "max_ai_texttecken_per_uppdrag": 80000,
+  "typer": {
+    "txt": "text/plain",
+    "md": "text/markdown",
+    "pdf": "application/pdf",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  },
+  "uppladdning": {"upsert": false, "contentType": "sätts uttryckligen från filändelsen"},
+  "ratt": {"agaren": ["insert", "select", "delete"], "exekveraren": ["select"], "andra": []},
+  "status": "migration 162"
+}
