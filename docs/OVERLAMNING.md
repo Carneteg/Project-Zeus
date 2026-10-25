@@ -1321,3 +1321,24 @@ Därefter installerades 156_kain_cost_evidence med apply_migration som version 2
 Advisors gav bara de på förhand granskade riktade observationerna: deny-by-default RLS utan policy, två authenticated SECURITY DEFINER-RPC:er med intern ägarkontroll och nytt oanvänt index. Inga nya typer av fynd. Status flyttas till i_drift och kontraktstestets förväntade installationsläge ändras i samma driftkvittopost; SQL eller körkod ändras inte.
 
 Full zeus_driftstatus via inloggad ägarsession är fortfarande en kvarstående läskontroll: Kommandobryggan visade inloggningssidan i denna browser. Ingen ägaridentitet/JWT simuleras för positiv åtkomst. Migrationens DB-verifiering ovan är klar, inte ett bevis på aktiv poller eller obemannad produktleverans. Ingen modellstart, token, budgetändring eller kostnadsavräkning gjordes. Verkligt Kimi-kvitto förblir saknat.
+
+### 2026-10-25 — Claude: migration 157, budgetens självtest jämför rätt begrepp (draft-PR)
+
+**Gren:** `claude/157-budget-selftest-begrepp`, bas `main@cf5fdeba1a5c5c1fa05bd5673640c2b90386c127`. Claude skriver som DB-ägare; Codex granskar och sköter eventuell installation.
+
+**Orsak:** 146 gjorde `board_budget_status().total_sek` till den kanoniska globala belastningen `zeus_budget_global_total()` (bokfört plus aktiva och okända centrala reservationer). Första fallet i `zeus_selftest_budget()` (052) jämförde fortfarande mot bokförd kostnad `zeus_manad_kostnad(null)`. I produktion 2026-10-25 skilde exakt de 2 kr `okand_kostnad` (160,4622 mot 158,4622), så fallet är rött; nattens logg 02:15Z visar samma fel. På tom CI-bas finns inga reservationer, så CI var grön.
+
+**Ändring (bara självtest och ACL):**
+
+- Fall 1 jämför styrelsens total mot `zeus_budget_global_total()` och arbetsytans förbrukning mot arbetsytans bokförda kostnad.
+- Nytt fall 5: en aktiv (5 kr) och en okänd (3 kr) central reservation som fixtur, plus kontroll att den gamla jämförelsen är falsk och att bokfört och arbetsytan inte ändras. Allt rullas tillbaka och GUC:erna nollställs.
+- Nytt fall 6 och `revoke all on function zeus_selftest_kain_budget() from public, anon, authenticated, service_role`. 154 gav authenticated EXECUTE; körarna kör som databasägare.
+- Budgetmotor, kostnadsdefinitioner, `cost_sek`, reservationer, inställningar och `zeus_selftest_logg` är orörda. Historiska migrationer är oförändrade.
+
+**Bevis (lokalt, Postgres 16 med Supabase-stubbar):**
+
+- Produktionslik fixtur (2 kr okänd reservation): gamla 052 gav 3/4 (fall 1 rött), nya 157 gav 6/6. Före och efter: 0 uppdrag, 0 reservationer, tomma GUC:er.
+- Mutation `board_budget_status` tillbaka till 051:s total: fall 5 rött på tom bas. Mutation authenticated EXECUTE tillbaka på `zeus_selftest_kain_budget`: fall 6 rött.
+- Hela `tests/db/selftest.sh` och Pythonsviten: se PR:en.
+
+**Kvar:** Codex-review på exakt head, full CI, isolerat prov och Tobias beslut om merge och installation. Ingen produktion är ändrad.
