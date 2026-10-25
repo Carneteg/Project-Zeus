@@ -12,6 +12,10 @@ create table kain_instans_puls (
   primary key (token_id, instance)
 );
 
+create index kain_instans_puls_last_job
+  on kain_instans_puls (last_job_id)
+  where last_job_id is not null;
+
 alter table kain_instans_puls enable row level security;
 revoke all on table kain_instans_puls from public, anon, authenticated, service_role;
 
