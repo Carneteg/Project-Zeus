@@ -315,15 +315,17 @@ function constantTimeEqual(left: string, right: string): boolean {
   return difference === 0;
 }
 
-/** Server-till-server-anrop får använda antingen äldre service_role-JWT eller
+/** Server-till-server-anrop får använda antingen exakt registrerad service_role-nyckel eller
  * en av projektets registrerade sb_secret-nycklar. Gatewayn verifierar nyckeln;
  * den exakta jämförelsen här hindrar publishable och okända nycklar. */
 export function serviceRoleCaller(
   authHeader: string | null,
   apiKeyHeader: string | null,
   secretKeysJson: string | null,
+  serviceRoleKey: string | null,
 ): boolean {
-  if (callerRole(authHeader) === "service_role") return true;
+  const bearer = authHeader?.match(/^Bearer\\s+(.+)$/i)?.[1] ?? null;
+  if (bearer && serviceRoleKey && constantTimeEqual(bearer, serviceRoleKey)) return true;
   if (!(apiKeyHeader ?? "").startsWith("sb_secret_") || !secretKeysJson) return false;
   try {
     const keys = JSON.parse(secretKeysJson);
