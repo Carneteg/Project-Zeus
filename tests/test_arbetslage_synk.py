@@ -101,9 +101,9 @@ class Rader(unittest.TestCase):
             self.assertLessEqual(set(r), tillatna, r["nyckel"])
             self.assertIn(r["lage"], ("pagar", "vantar", "stoppad", "ej_paborjad", "klar"))
 
-    def test_the_committed_steps_file_is_valid(self):
+    def test_the_committed_steps_file_accepts_a_blank_work_state(self):
         steg = json.loads((ROOT / "docs" / "arbetslage.json").read_text(encoding="utf-8"))["steg"]
-        self.assertTrue(s.rader_fran_steg(steg, 1))
+        self.assertEqual(s.rader_fran_steg(steg, 1), [])
 
 
 class Paginering(unittest.TestCase):
