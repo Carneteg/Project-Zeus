@@ -10,6 +10,8 @@ from unittest import mock
 
 from cloud.kain.kimi_swarm_contract import sha256_json, validate_payload
 from cloud.kain.kimi_swarm_runner import (
+    GOVERNANCE_SHA256,
+    GOVERNANCE_SYSTEM,
     _reply_text,
     _run_agent,
     _verify_openclaw,
@@ -63,11 +65,25 @@ class KimiSwarmContractTest(unittest.TestCase):
         self.assertEqual(argv[:2], ["/usr/bin/openclaw", "agent"])
         self.assertNotIn("kain-main", argv)
         self.assertEqual(argv[argv.index("--agent") + 1], "kimi-swarm-v1")
-        self.assertEqual(argv[argv.index("--message") + 1], "Uppdrag")
+        governed = argv[argv.index("--message") + 1]
+        self.assertTrue(governed.startswith(GOVERNANCE_SYSTEM + "\\n\\n"))
+        self.assertTrue(governed.endswith("Uppdrag"))
+        self.assertIn(GOVERNANCE_SHA256, governed)
         self.assertNotIn("--model", argv)
         self.assertNotIn("--config-override", argv)
         self.assertNotIn("--message-file", argv)
         self.assertEqual((text, cost, external_id), ("Svar", 0.01, "session-1"))
+
+    def test_governance_flag_journalfors_som_eskalering(self):
+        response = {
+            "ok": True,
+            "payloads": [{"text": "  [GOVERNANCE_FLAG] projektdata riskerar att blandas"}],
+            "meta": {"agentMeta": {"costUsd": 0.01, "sessionId": "session-flag"}},
+        }
+        completed = mock.Mock(returncode=0, stdout=json.dumps(response), stderr="")
+        with mock.patch("cloud.kain.kimi_swarm_runner.subprocess.run", return_value=completed):
+            with self.assertRaisesRegex(RuntimeError, "governance_escalation"):
+                _run_agent("/usr/bin/openclaw", "Uppdrag", 120)
 
     def test_agent_exec_utan_kostnad_stoppas(self):
         response = {"ok": True, "payloads": [{"text": "Svar"}]}
