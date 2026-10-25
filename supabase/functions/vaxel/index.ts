@@ -88,10 +88,11 @@ Deno.serve(async (req: Request) => {
   const trace = typeof (body as Record<string, unknown>)?.trace_id === "string"
     ? (body as Record<string, string>).trace_id : null;
   if (problems.length) return json(400, errorBody("ogiltigt_anrop", problems.join("; "), trace));
-  const r = body as VaxelRequest;
-  if (containsSecret(r.request)) {
+  const incoming = body as VaxelRequest;
+  if (containsSecret(incoming.request)) {
     return json(400, errorBody("ogiltigt_anrop", "anropet innehåller något som liknar en nyckel; hemligheter får aldrig skickas i en prompt", trace));
   }
+  const r = injectGovernance(incoming);
 
   let anropId: string | null = null;
   const hoppade: Skipped[] = [];
