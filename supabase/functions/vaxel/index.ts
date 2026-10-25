@@ -26,7 +26,7 @@ import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock,
   keySkipReason, mapDbError, type Nyckelstatus, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
   serviceRoleCaller, settingInt, shouldFallBack, skipReason,
-  GOVERNANCE_SHA256, GOVERNANCE_VERSION, injectGovernance, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
+  GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
 } from "./core.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
 import { parseServiceAccount, VERTEX, vertexModel, vertexRegion, vertexToken, vertexUrl } from "../_shared/vertex.ts";
@@ -270,6 +270,18 @@ Deno.serve(async (req: Request) => {
               usage: (data.usage ?? { input_tokens: 0, output_tokens: 0 }) as Usage };
         const usage = svar.usage;
         const cost = actualCostSek(usage, price!);
+        const flag = governanceFlag(svar.content);
+        if (flag) {
+          const escalation = `governance_escalation: ${flag}`;
+          await finish(anropId, {
+            status: "fel", kostnad_sek: cost, latency_ms: Date.now() - started,
+            tokens_in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
+            tokens_out: usage.output_tokens ?? 0,
+            fel: escalation.slice(0, 500),
+            ...cacheFields(usage),
+          });
+          return json(409, errorBody("internt_fel", escalation, trace, anropId, hoppade));
+        }
         await finish(anropId, {
           status: "klar", kostnad_sek: cost, latency_ms: Date.now() - started,
           tokens_in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
