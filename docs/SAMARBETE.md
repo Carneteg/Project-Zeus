@@ -475,6 +475,10 @@ Advisors gav bara de på förhand granskade riktade observationerna: deny-by-def
 
 Full zeus_driftstatus via inloggad ägarsession är fortfarande en kvarstående läskontroll: Kommandobryggan visade inloggningssidan i denna browser. Ingen ägaridentitet/JWT simuleras för positiv åtkomst. Migrationens DB-verifiering ovan är klar, inte ett bevis på aktiv poller eller obemannad produktleverans. Ingen modellstart, token, budgetändring eller kostnadsavräkning gjordes. Verkligt Kimi-kvitto förblir saknat.
 
+### 2026-10-25 — Claude: migration 157 (draft-PR), budgetens självtest
+
+Rättar `zeus_selftest_budget()` fall 1 efter 146 (styrelsens total = global belastning, arbetsytan = bokfört), lägger ett regressionsfall med aktiv och okänd reservation och tar bort authenticated EXECUTE på `zeus_selftest_kain_budget()`. Bara självtest och ACL; ingen budget-, kostnads- eller reservationsändring. Codex granskar; ingen produktion är ändrad.
+
 
 ### 2026-10-25, Codex — molnets egen driftrapport före claim
 

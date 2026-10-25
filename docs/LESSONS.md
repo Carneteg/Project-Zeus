@@ -484,6 +484,10 @@ RPC-parametrar av typen numeric kan bära fler decimaler än numeric(p,6)-kolumn
 
 Efter verifierad installation flyttas migrationsnumret och kontraktstestets avsiktliga driftförväntan tillsammans i en separat PR. Behåll SQL-blobben oförändrad. Ett grönt återställt självtest och identisk lagrad SQL bevisar DB-installationen; det ersätter inte positiv ägarautentisering för zeus_driftstatus eller ett prov på faktisk agentdrift.
 
+### 2026-10-25 — Ett självtest ska jämföra samma begrepp som funktionen det prövar
+
+När en visningsfunktion byter definition (146: `board_budget_status` gick från bokförd kostnad till global belastning med reservationer) måste alla självtester som jämför mot den följa med. Ett tomt CI-läge döljer felet, eftersom bokfört och belastning då är lika. Lägg därför alltid en fixtur som gör begreppen olika (här en aktiv och en okänd reservation) och visa att den gamla jämförelsen blir röd.
+
 
 ### 2026-10-25 — molnadaptern passerar inte PC-loopens driftkontroll
 
