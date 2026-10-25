@@ -378,6 +378,31 @@ begin
   test := 'nya uppdrag binds och bindningen är oföränderlig';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
+  msg := null;
+  begin
+    perform set_config('request.jwt.claims', '', true);
+    insert into agent_tasks(goal, workspace_id, status)
+      values ('selftest-gammal-edge', ws, 'cancelled') returning id into tid;
+    perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+    begin
+      insert into zeus_vaxel_log(
+        workspace_id, task_id, klass, provider, model, steg, status,
+        kostnad_sek, exekverare, prompt_version, trace_id
+      )
+      select ws, tid, 'klassa', p.provider, p.model, 1, 'fel',
+             0, 'selftest', 'stale-edge', 'stale-edge'
+        from zeus_model_prices p where p.aktiv limit 1;
+      msg := 'gammal service_role-Edge fick logga utan version och SHA';
+    exception when others then
+      if sqlerrm not like '%styrkontrakt saknas eller har fel%' then msg := sqlerrm; end if;
+    end;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  test := 'gammal Edge utan kontraktsbevis stoppas även som service_role';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
   test := 'kontraktstabeller och internfunktioner är stängda för API-roller';
   ok := not has_table_privilege('anon', 'zeus_styrkontrakt', 'select')
     and not has_table_privilege('authenticated', 'zeus_styrkontrakt', 'insert')
