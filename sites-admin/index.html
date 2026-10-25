@@ -297,6 +297,8 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
   .project-truth{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 16px}.project-lanes{margin-top:18px}.project-lanes .lane{min-height:120px}.project-lanes .lane-item{background:#f7f9fc}.project-evidence{margin-top:18px}.project-evidence .evidence-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
   @media(max-width:1000px){.lane-grid,.project-evidence .evidence-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.domain-grid,.ai-grid,.lifecycle-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dev-hero,.dialog-shell{grid-template-columns:1fr}}
   @media(max-width:650px){.exception-strip,.lane-grid,.project-evidence .evidence-grid,.domain-grid,.ai-grid,.lifecycle-grid{grid-template-columns:1fr}.section-head{display:block}.portfolio-table{min-width:650px}}
+
+.dialog-answer{white-space:pre-wrap;color:var(--text);line-height:1.65;border-left:3px solid var(--accent);padding:12px 14px;background:color-mix(in srgb,var(--panel) 88%,var(--accent) 12%);border-radius:8px}
 \n</style>\n</head>
 <body>
 <aside class="sidebar"><div class="brand-wrap"><span class="brand-mark" aria-hidden="true">ϟ</span><div><div class="brand">Zeus</div><div class="brand-sub">Kommandobryggan</div></div></div><nav aria-label="Huvudmeny">
@@ -359,8 +361,8 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
   <div id="aiWorkDashboard">Hämtar AI-kapacitet…</div>
 </section>
 <section id="view-dialog" class="app-view" data-view="dialog" hidden>
-  <section class="card"><div class="section-head"><div><h2>Dialog med Zeus</h2><p>Frågor och order förbereds mot vald kontext. Inget körs utan att du granskar beställningen.</p></div><span class="status-pill stage">Säker förhandsgranskning</span></div></section>
-  <div class="dialog-shell"><section class="card dialog-composer"><label for="zeusDialogInput"><b>Vad vill du fråga eller be Zeus göra?</b></label><textarea id="zeusDialogInput" maxlength="4000" placeholder="Till exempel: sammanfatta vad som blockerar Zeus och föreslå nästa säkra steg."></textarea><div class="context-checks"><label><input type="checkbox" data-dialog-context="zeus" checked>Zeus</label><label><input type="checkbox" data-dialog-context="projects" checked>Projekt</label><label><input type="checkbox" data-dialog-context="costs" checked>Kostnader</label><label><input type="checkbox" data-dialog-context="drift" checked>Drift</label></div><div class="row"><button id="dialogVoice" type="button">🎙 Diktera</button><button id="dialogPrepare" class="primary" type="button">Förbered analys</button></div><p id="dialogMessage" class="muted" role="status" aria-live="polite"></p></section><aside class="card"><h2>Kontextkontroll</h2><div id="dialogReadiness" class="readiness-list"></div><p class="contract-note">Direktsvar, Kimi Swarm och Model Council aktiveras först när ett verifierat serverkontrakt kan visa deltagare, quorum, kostnad och saknade svar. Dashboarden låtsas inte att de redan kör.</p></aside></div>
+  <section class="card"><div class="section-head"><div><h2>Dialog med Zeus</h2><p>Zeus hämtar vald, verifierad kontext och svarar via Växeln. En order verkställs aldrig i chatten utan går vidare som förslag till befintlig godkännandegrind.</p></div><span class="status-pill healthy">Serververifierad dialog</span></div></section>
+  <div class="dialog-shell"><section class="card dialog-composer"><label for="zeusDialogInput"><b>Vad vill du fråga eller be Zeus göra?</b></label><textarea id="zeusDialogInput" maxlength="4000" placeholder="Till exempel: sammanfatta vad som blockerar Zeus och föreslå nästa säkra steg."></textarea><div class="context-checks"><label><input type="checkbox" data-dialog-context="zeus" checked>Zeus</label><label><input type="checkbox" data-dialog-context="projects" checked>Projekt</label><label><input type="checkbox" data-dialog-context="costs" checked>Kostnader</label><label><input type="checkbox" data-dialog-context="drift" checked>Drift</label></div><div class="row"><button id="dialogVoice" type="button">🎙 Diktera</button><button id="dialogPrepare" class="primary" type="button">Fråga Zeus</button></div><p id="dialogMessage" class="muted" role="status" aria-live="polite"></p></section><aside class="card"><h2>Kontextkontroll</h2><div id="dialogReadiness" class="readiness-list"></div><p class="contract-note">Direktsvar går genom den ägarstyrda Zeus-dialogen och Växelns budget/fallback. Kimi Swarm och Model Council förblir låsta tills deras egna kontrakt kan visa deltagare, quorum, kostnad och saknade svar.</p></aside></div>
 </section>
 
 <section id="view-ideas" class="app-view" data-view="ideas" hidden><div class="ux-vyrad"><p id="ideaBackend" role="status">–</p><button id="ideaNew" class="primary" type="button" aria-expanded="false" aria-controls="ideaOwnForm">Ny idé</button></div><section id="ideaOwnForm" class="idea-panel ux-ny-ide" aria-label="Ny idé" hidden><h2 tabindex="-1">Ny idé</h2>
@@ -5680,16 +5682,25 @@ function renderAiWorkDashboard(){
 }
 function renderDialogReadiness(){
  const host=$('dialogReadiness');if(!host)return;
- const rows=[['Zeus-data',thinReady],['Projektdata',commandProjectRows!==null],['Kostnadsdata',!!PF.budget],['Driftdata',!!driftStatusData],['AI-svarskontrakt',false]];
+ const rows=[['Zeus-data',thinReady],['Projektdata',commandProjectRows!==null],['Kostnadsdata',!!PF.budget],['Driftdata',!!driftStatusData],['AI-svarskontrakt',true]];
  host.innerHTML=rows.map(([label,ok])=>`<div><span>${esc(label)}</span><span class="status-pill ${ok?'healthy':'unknown'}">${ok?'Tillgängligt':'Saknas'}</span></div>`).join('');
 }
 function refreshCommandDashboards(){renderExecutiveOverview();renderZeusDevelopment();renderAiWorkDashboard();renderDialogReadiness();}
 
-$('dialogPrepare').onclick=()=>{
- const text=$('zeusDialogInput').value.trim();if(text.length<10){$('dialogMessage').textContent='Skriv minst 10 tecken.';return;}
- const context=[...document.querySelectorAll('[data-dialog-context]:checked')].map(x=>x.parentElement.textContent.trim()).join(', ');
- $('proposalTitle').value='Zeus-dialog · '+text.slice(0,80);$('goal').value=`Analysera frågan mot följande verifierade kontext: ${context}. Skilj fakta, AI-bedömning, prognos och rekommendation. Redovisa saknade data och föreslå ingen åtgärd utanför Tobias mandat.\n\n${text}`;
- location.hash='#tasks';showView('#tasks',true);$('proposalTitle').scrollIntoView({block:'center'});$('dialogMessage').textContent='Beställningen är förberedd för din granskning. Inget har skickats.';
+$('dialogPrepare').onclick=async()=>{
+ const button=$('dialogPrepare'),message=$('dialogMessage'),text=$('zeusDialogInput').value.trim();
+ if(text.length<10){message.textContent='Skriv minst 10 tecken.';return;}
+ const contexts=[...document.querySelectorAll('[data-dialog-context]:checked')].map(x=>x.dataset.dialogContext);
+ if(!contexts.length){message.textContent='Välj minst en kontext.';return;}
+ button.disabled=true;button.textContent='Zeus analyserar…';message.classList.remove('dialog-answer');message.textContent='Hämtar vald kontext och ber Växeln om ett verifierat svar…';
+ try{
+  const {data,error}=await sb.functions.invoke('zeus-dialog',{body:{contract_version:1,question:text,contexts,idempotency_key:'dialog-'+crypto.randomUUID()}});
+  if(error)throw error;if(!data?.answer)throw new Error('Zeus lämnade inget verifierat svar.');
+  const missing=data.missing_contexts?.length?' · saknad kontext: '+data.missing_contexts.join(', '):'';
+  const skipped=data.hoppade?.length?' · reservväg använd: '+data.hoppade.length:'';
+  message.classList.add('dialog-answer');message.textContent=data.answer+'\n\n— '+data.provider+' / '+data.model+' · '+thinMoney(data.cost_sek)+missing+skipped;
+ }catch(error){message.textContent='Zeus kunde inte svara: '+(error?.message||'okänt fel')+'. Ingen åtgärd utfördes.';}
+ finally{button.disabled=false;button.textContent='Fråga Zeus';}
 };
 $('dialogVoice').onclick=()=>{
  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
