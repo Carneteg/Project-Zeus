@@ -294,7 +294,9 @@ class PollerTest(unittest.TestCase):
     def test_aterstall_omstart_frigor_gamla_claims(self):
         config, spool = self.sattupp()
         poller = Poller(config)
-        (spool / f"claim-{JOBB}.json").write_text(json.dumps({"job_id": JOBB, "fence": 1}))
+        (spool / f"claim-{JOBB}.json").write_text(json.dumps({
+            "state_version": 2, "phase": "claimed", "job_id": JOBB, "fence": 1,
+        }))
         with mock.patch.object(poller.gateway, "release") as release:
             poller.aterstall_omstart()
         release.assert_called_once()
@@ -358,15 +360,25 @@ class PollerTest(unittest.TestCase):
             (spool / f"result-{JOBB}.json").write_text(json.dumps({
                 "status": "completed", "result": {"svar": "klart"},
                 "tokens_in": 10, "tokens_out": 20, "cost_sek": 0.5,
+                "cost_receipt": {
+                    "status": "verified",
+                    "provider": "kimi",
+                    "receipt_id": "receipt-123",
+                    "observed_at": "2026-10-25T10:00:00Z",
+                    "amount_sek": 0.5,
+                },
             }))
             return FejkProcess(0)
 
         with mock.patch.object(poller.gateway, "complete") as complete, \
+             mock.patch.object(poller.gateway, "progress") as progress, \
              mock.patch.object(poller.gateway, "kor", return_value={}), \
              mock.patch.object(poller_modul.subprocess, "Popen", side_effect=fejk_runner):
             poller.hantera_jobb(jobb())
         complete.assert_called_once_with(JOBB, 1, "completed", resultat={"svar": "klart"},
                                          fel=None, tokens_in=10, tokens_out=20, cost_sek=0.5)
+        progress.assert_called_once()
+        self.assertEqual(progress.call_args.args[2]["type"], "cost_receipt")
 
     def test_runner_utan_kostnadskvitto_rapporterar_null(self):
         config, spool = self.sattupp()
@@ -411,9 +423,12 @@ class PollerTest(unittest.TestCase):
              mock.patch.object(poller.gateway, "kor", return_value={}), \
              mock.patch.object(poller_modul.subprocess, "Popen", side_effect=fejk_runner):
             poller.hantera_jobb(jobb())
-        release.assert_called_once()
-        self.assertNotIn("sk-kimi-HEMLIG12345", release.call_args.args[2])
-        complete.assert_not_called()
+        release.assert_not_called()
+        complete.assert_called_once()
+        self.assertEqual(complete.call_args.args[:3], (JOBB, 1, "failed"))
+        self.assertIn("okand_kostnad", complete.call_args.kwargs["fel"])
+        self.assertNotIn("sk-kimi-HEMLIG12345", complete.call_args.kwargs["fel"])
+        self.assertNotIn("cost_sek", complete.call_args.kwargs)
 
     def test_lease_expiry_under_korning_frigors(self):
         config, spool = self.sattupp()
@@ -426,8 +441,12 @@ class PollerTest(unittest.TestCase):
              mock.patch.object(poller.gateway, "complete", side_effect=GatewaySparr("leasen har gått ut")), \
              mock.patch.object(poller.gateway, "release") as release, \
              mock.patch.object(poller_modul.subprocess, "Popen", side_effect=fejk_runner):
-            poller.hantera_jobb(jobb())
-        release.assert_called_once()
+            with self.assertRaises(SystemExit) as stopped:
+                poller.hantera_jobb(jobb())
+        self.assertEqual(stopped.exception.code, poller_modul.BLOCKED_EXIT)
+        release.assert_not_called()
+        self.assertTrue((spool / f"claim-{JOBB}.json").exists())
+        self.assertEqual(json.loads(poller.health_fil.read_text())["status"], "blocked")
 
     def test_token_nekas_avbryter_med_exit_3(self):
         config, _ = self.sattupp()
@@ -445,6 +464,77 @@ class PollerTest(unittest.TestCase):
             käll = inspect.getsource(modul)
             self.assertNotIn("SUPABASE_SERVICE_ROLE_KEY", käll)
             self.assertNotIn("service_role", käll)
+
+
+    def test_kostnad_utan_verifierat_kvitto_blir_okand(self):
+        config, spool = self.sattupp()
+        poller = Poller(config)
+
+        def fejk_runner(argv, **_):
+            (spool / f"result-{JOBB}.json").write_text(json.dumps({
+                "status": "completed", "result": {"svar": "klart"},
+                "cost_sek": 0,
+            }))
+            return FejkProcess(0)
+
+        with mock.patch.object(poller.gateway, "complete") as complete, \
+             mock.patch.object(poller.gateway, "progress") as progress, \
+             mock.patch.object(poller.gateway, "kor", return_value={}), \
+             mock.patch.object(poller_modul.subprocess, "Popen", side_effect=fejk_runner):
+            poller.hantera_jobb(jobb())
+        self.assertIsNone(complete.call_args.kwargs["cost_sek"])
+        progress.assert_not_called()
+
+    def test_omstart_efter_providergrans_frigor_aldrig(self):
+        config, spool = self.sattupp()
+        poller = Poller(config)
+        state = spool / f"claim-{JOBB}.json"
+        state.write_text(json.dumps({
+            "state_version": 2,
+            "phase": "provider_boundary",
+            "job_id": JOBB,
+            "workspace_id": WS,
+            "agent_profile": "kain-main",
+            "attempts": 1,
+            "max_attempts": 3,
+            "fence": 1,
+        }))
+        with mock.patch.object(poller.gateway, "complete") as complete, \
+             mock.patch.object(poller.gateway, "release") as release:
+            poller.aterstall_omstart()
+        release.assert_not_called()
+        complete.assert_called_once()
+        self.assertIn("okand_kostnad", complete.call_args.kwargs["fel"])
+        self.assertFalse(state.exists())
+
+    def test_completefel_efter_resultat_stoppar_och_bevarar_state(self):
+        config, spool = self.sattupp()
+        poller = Poller(config)
+
+        def fejk_runner(argv, **_):
+            (spool / f"result-{JOBB}.json").write_text(json.dumps({
+                "status": "completed", "result": {"svar": "klart"},
+            }))
+            return FejkProcess(0)
+
+        with mock.patch.object(poller.gateway, "complete", side_effect=GatewayError("nere")), \
+             mock.patch.object(poller.gateway, "kor", return_value={}), \
+             mock.patch.object(poller_modul.subprocess, "Popen", side_effect=fejk_runner):
+            with self.assertRaises(SystemExit) as stopped:
+                poller.hantera_jobb(jobb())
+        self.assertEqual(stopped.exception.code, poller_modul.BLOCKED_EXIT)
+        state = spool / f"claim-{JOBB}.json"
+        self.assertTrue(state.exists())
+        self.assertEqual(json.loads(state.read_text())["phase"], "result_ready")
+
+    def test_healthfil_ar_sekretessfri_och_skyddad(self):
+        config, _ = self.sattupp()
+        poller = Poller(config)
+        poller._skriv_health("idle", claim_ok=True)
+        text = poller.health_fil.read_text()
+        self.assertNotIn(RATT_TOKEN, text)
+        self.assertNotIn("gateway.example", text)
+        self.assertEqual(poller.health_fil.stat().st_mode & 0o777, 0o600)
 
 
 class RedactTest(unittest.TestCase):
