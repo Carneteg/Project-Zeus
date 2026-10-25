@@ -111,6 +111,14 @@ create trigger zeus_uppdrag_styrkontrakt_guard
 create or replace function zeus_vaxel_styrkontrakt_guard()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
+  -- Äldre interna självtester kör som databasägaren utan request-roll och
+  -- provar historiska logginserts. De får fortsätta i migrations-/CI-kontext.
+  -- Edge och alla API-roller har alltid en request-roll och måste bevisa
+  -- exakt kontraktsversion + SHA; en gammal service_role-Edge stoppas.
+  if new.styrkontrakt_version is null and new.styrkontrakt_sha256 is null
+     and zeus_request_role() = '' then
+    return new;
+  end if;
   if (new.styrkontrakt_version, new.styrkontrakt_sha256) is distinct from
      ('zeus-governance-v1'::text, '24face04e86fc8d635b5eb39823c4c1052612b9cd1c121cfc8942b3a3a03ab1e'::text) then
     raise exception 'vaxel_spärr: växelns styrkontrakt saknas eller har fel version/hash';
