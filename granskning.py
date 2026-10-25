@@ -11,12 +11,14 @@ prövas i databasen (zeus_granskning_spara).
 import json
 import re
 
+from cloud.project_context import MAX_PROJECT_CONTEXT_BLOCK_CHARS
+
 UTLATANDEN = ("godkann", "andra", "avsla")
 MAX_FYND = 20
 MAX_KRITERIER = 30
 MAX_TEXT = 1000
 MAX_TOKENS = 4000
-MAX_PROJEKTKONTEXT = 100000
+MAX_PROJEKTKONTEXT = MAX_PROJECT_CONTEXT_BLOCK_CHARS
 
 PROMPT = """Du är kvalitetsgrinden i Zeus byggväg. Du får uppdraget med den omfattning som ägaren godkänt, testresultatet, listan över ändrade filer och den verkliga diffen. Du bedömer om ändringen ska levereras. Du skriver eller rättar aldrig kod själv: du ger fynd som byggaren kan åtgärda.
 

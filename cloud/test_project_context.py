@@ -83,6 +83,10 @@ class ProjectContextTests(unittest.TestCase):
         with self.assertRaises(ProjectContextError):
             load_project_context(client,"p",lambda raw,_kind:raw.decode())
 
+    def test_json_expansion_over_shared_block_limit_fails(self):
+        context={"project_id":"p","digest":"a"*64,"files":[{"reference":"x","name":"x","sha256":"b"*64,"note":"","text":"\\\n"*40000}]}
+        with self.assertRaises(ProjectContextError): project_context_block(context)
+
     def test_production_worker_binds_context_to_agent_reviewer_and_checkpoint(self):
         path=Path(__file__).resolve().parents[1]/"worker_v1_2.py"
         if not path.exists(): self.skipTest("staged subset has no root worker")
@@ -91,6 +95,8 @@ class ProjectContextTests(unittest.TestCase):
         self.assertIn('"projektkontext_digest": (projekt_underlag or {}).get("digest")',worker)
         self.assertIn('lasta, projektkontext)',worker)
         self.assertIn('projekt_block if ar_projekt else ""',worker)
+        run=worker.index("def run_task")
+        self.assertLess(worker.index("projekt_block = project_context_block",run),worker.index("make_vaxel_client(client, task)",run))
 
 
 if __name__ == "__main__": unittest.main()
