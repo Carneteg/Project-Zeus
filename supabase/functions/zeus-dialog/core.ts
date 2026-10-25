@@ -33,7 +33,7 @@ export function contextPath(context: Context, projectSlug?: string | null): stri
   switch (context) {
     case "zeus": return "zeus_arbetslage?select=*&limit=40";
     case "projects": return projectSlug
-      ? "zeus_projekt_drift?projekt=eq." + encodeURIComponent(projectSlug) + "&select=*&limit=20"
+      ? "zeus_projekt_drift?slug=eq." + encodeURIComponent(projectSlug) + "&select=*&limit=20"
       : "zeus_projekt_drift?select=*&limit=40";
     case "costs": return "zeus_vaxel_statistik?select=*&limit=40";
     case "drift": return null;
