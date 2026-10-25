@@ -282,7 +282,7 @@ begin
   begin
     select id into v_ws from zeus_workspaces order by created_at limit 1;
     insert into kain_tokens(name,token_sha256,workspace_ids)
-    values ('kain-puls-sjalvtest-'||replace(gen_random_uuid()::text,'-',''),
+    values ('puls-'||substr(replace(gen_random_uuid()::text,'-',''),1,24),
             encode(extensions.digest(gen_random_uuid()::text,'sha256'),'hex'),array[v_ws])
     returning id into v_token;
     perform kain_instans_puls_spara(v_token,'kain-selftest','claim',null);
