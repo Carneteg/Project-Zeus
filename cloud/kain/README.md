@@ -17,9 +17,13 @@ Supabase-nyckel — bara sin bearer-token.
 - Hemligheter i stderr/resultat redigeras innan de loggas eller skickas.
 - Varje skrivning efter claim skickar samma `fence`; en gammal writer nekas även
   om nästa claim använder samma instansnamn.
-- Restart är säker: claims från en död process frigörs vid uppstart
-  (state-filer i spool), utgången lease ger 409 och jobbet släpps tillbaka
-  med backoff.
+- Restart är kostnadssäker: endast claims som bevisligen inte passerat
+  leverantörsgränsen frigörs. Efter start av runnern terminalmarkeras ett
+  osäkert utfall som `okand_kostnad`; det körs aldrig automatiskt om.
+  Ett färdigt lokalt resultat bevaras och återspelas idempotent efter omstart.
+- Pollern skriver en sekretessfri `~/.local/state/kain/health.json` (chmod 600)
+  med driftstatus, senaste lyckade claim och felklass. Filen innehåller aldrig
+  token, gateway-URL eller uppdragets payload.
 
 ## Installera
 
@@ -47,10 +51,17 @@ journalctl --user -u kain-poller -f
 
 Runner-kontraktet: få sökvägen till envelopen (JSON) som sista argv,
 skriv `result-<id>.json` i samma katalog som `job-<id>.json` med `{"status": "completed"|"failed",
-"result"|"error", "tokens_in", "tokens_out", "cost_sek"}` och avsluta 0.
+"result"|"error", "tokens_in", "tokens_out", "cost_sek", "cost_receipt"}` och avsluta 0.
 
-En nekad övergång till running får aldrig starta runnern. Exit 2 (konfiguration)
-och exit 3 (nekad token) stoppar tjänsten utan automatisk omstart.
+`cost_sek` accepteras endast tillsammans med ett verifierat kvitto:
+`{"status":"verified","provider":"…","receipt_id":"…","observed_at":"…","amount_sek":0.0}`.
+Beloppet måste matcha `cost_sek`. Saknat eller ogiltigt kvitto gör kostnaden
+okänd — även om runnern anger 0 — så reservationen bokförs aldrig felaktigt
+som kostnadsfri.
+
+En nekad övergång till running får aldrig starta runnern. Exit 2 (konfiguration),
+exit 3 (nekad token) och exit 4 (manuell avstämning krävs efter leverantörsgränsen)
+stoppar tjänsten utan automatisk omstart.
 Verifiera runnern under tjänstens faktiska systemd-skydd: ett lyckat interaktivt
 CLI-prov bevisar inte att agentens sessionsfiler är skrivbara i tjänsten.
 Vid rättighetsfel krävs en snäv, granskad skrivväg; öppna inte hela hemkatalogen.
