@@ -14,6 +14,7 @@ import os
 import stat
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from .kimi_swarm_contract import PROFILE, sha256_json, validate_payload
@@ -143,21 +144,27 @@ def _worst_case_sek(prompt: str, max_output_tokens: int) -> float:
 
 
 def _run_agent(binary: str, prompt: str, timeout_seconds: int) -> tuple[str, float, str]:
-    completed = subprocess.run(
-        [
-            binary, "agent",
-            "--agent", PROFILE,
-            "--message", _governed_prompt(prompt),
-            "--timeout", str(timeout_seconds),
-            "--json",
-        ],
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        timeout=timeout_seconds + 60,
-        check=False,
-    )
+    # Prompten får aldrig ligga i process-argv. OpenClaw läser en 0600-fil
+    # i den privata tmp-katalogen; filen försvinner direkt efter processen.
+    with tempfile.TemporaryDirectory(prefix="zeus-openclaw-") as tmp:
+        message_path = Path(tmp) / "message.txt"
+        message_path.write_text(_governed_prompt(prompt), encoding="utf-8")
+        os.chmod(message_path, 0o600)
+        completed = subprocess.run(
+            [
+                binary, "agent",
+                "--agent", PROFILE,
+                "--message-file", str(message_path),
+                "--timeout", str(timeout_seconds),
+                "--json",
+            ],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=timeout_seconds + 60,
+            check=False,
+        )
     if completed.returncode != 0:
         raise RuntimeError(
             f"openclaw exit {completed.returncode}: "
