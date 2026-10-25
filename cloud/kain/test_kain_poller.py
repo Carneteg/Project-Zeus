@@ -233,7 +233,7 @@ class PollerTest(unittest.TestCase):
         unit = Path(__file__).with_name("kain-poller.service").read_text()
         values = dict(line.split("=", 1) for line in unit.splitlines() if "=" in line and not line.startswith("#"))
         self.assertEqual(values["Restart"], "on-failure")
-        self.assertEqual(set(values["RestartPreventExitStatus"].split()), {"2", "3"})
+        self.assertEqual(set(values["RestartPreventExitStatus"].split()), {"2", "3", "4"})
         self.assertEqual(values["ProtectHome"], "read-only")
         writable = set(values["ReadWritePaths"].split())
         self.assertIn("%h/.openclaw/agents/kain-main", writable)
