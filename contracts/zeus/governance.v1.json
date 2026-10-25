@@ -21,12 +21,17 @@
     "global_soft_default": 500,
     "global_shared_emergency_margin": 25,
     "no_margin_stacking": true,
+    "completion_margin_only_for_active_tasks": true,
+    "no_new_task_after_soft_limit": true,
+    "no_quality_loop_in_margin": true,
     "explicit_caps_are_absolute": true,
     "purchases_remain_strict": true,
     "unknown_cost_retains_reservation": true
   },
   "attempts": {
-    "maximum": 2,
+    "task_total_maximum": 2,
+    "provider_calls_per_request_maximum": 2,
+    "quality_revision_maximum": 2,
     "after_maximum": "escalate"
   },
   "review": {
@@ -43,7 +48,8 @@
   },
   "models": {
     "must_receive_governance_contract": true,
-    "must_report_governance_flags": true,
+    "must_flag_detected_violations": true,
+    "violation_prefix": "[GOVERNANCE_FLAG]",
     "may_propose_but_not_activate_rule_changes": true
   }
 }
