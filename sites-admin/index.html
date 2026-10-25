@@ -287,12 +287,27 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
 #view-ideas .sk-fore-beslut{margin:8px 0;padding:8px 12px;border-left:4px solid #c2581b;background:#fff4ec;color:#7a3a0f;font-size:14px}
 #view-ideas .ide-kostnad-matare{height:8px;background:#e3e8ef;border-radius:999px;overflow:hidden;margin:6px 0 10px}#view-ideas .ide-kostnad-matare span{display:block;height:100%;background:#2f5bea}#view-ideas [data-ide-kostnad-nadd="1"]+.ide-kostnad-matare span{background:#c2581b}#view-ideas .ide-kostnad-varning{margin:4px 0 10px;padding:8px 12px;border-left:4px solid #c2581b;background:#fff4ec;color:#7a3a0f;font-size:14px}
 </style>
+<style id="zeus-command-v3">
+  .truth-legend{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}.truth-tag{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:999px;padding:4px 9px;font-size:11px;font-weight:700}.truth-tag::before{content:'';width:7px;height:7px;border-radius:50%;background:#6b7280}.truth-tag.assessment::before{background:#7c3aed}.truth-tag.forecast::before{background:#d97706}.truth-tag.recommendation::before{background:#2563eb}
+  .exception-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.exception-item{border:1px solid var(--border);border-radius:12px;padding:13px;background:#f7f9fc}.exception-item b{display:block;font-size:20px}.exception-item span{font-size:12px;color:var(--muted)}.exception-item.critical{border-color:#e7b2aa;background:#fff3f1}.exception-item.attention{border-color:#e9c993;background:#fff7e9}
+  .portfolio-table{width:100%;min-width:760px}.portfolio-table td:first-child{font-weight:700}.status-pill{display:inline-flex;align-items:center;border-radius:999px;padding:3px 8px;font-size:11px;font-weight:750;border:1px solid var(--border);white-space:nowrap}.status-pill.healthy{background:#e3f3ea;color:#17643b;border-color:#acd6bc}.status-pill.attention{background:#fff1dc;color:#7a4300;border-color:#e8c98d}.status-pill.critical,.status-pill.blocked{background:#fbe4e1;color:#8e2316;border-color:#e7b2aa}.status-pill.paused,.status-pill.stopped,.status-pill.unknown{background:#edf0f4;color:#56657a}.status-pill.stage{background:#eef2fd;color:#1f3fa8;border-color:#b9c9f5}
+  .dev-hero{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,.8fr);gap:18px}.dev-hero .card{margin:0}.dev-title{font-size:28px;margin:4px 0 8px}.dev-sub{color:var(--muted);max-width:760px}.dev-metrics{display:grid;grid-template-columns:1fr 1fr;gap:9px}.dev-metrics div{border:1px solid var(--border);border-radius:10px;padding:12px}.dev-metrics small{display:block;color:var(--muted)}.dev-metrics strong{font-size:18px}
+  .lane-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.lane{border:1px solid var(--border);background:#f7f9fc;border-radius:13px;padding:14px;min-height:155px}.lane h3{display:flex;justify-content:space-between;gap:8px;margin:0 0 12px}.lane h3 span{color:var(--muted);font-size:12px}.lane-item{background:#fff;border:1px solid var(--border);border-radius:9px;padding:10px;margin-top:8px;font-size:12px}.lane-item b{display:block;font-size:13px;margin-bottom:3px}.lane-item small{color:var(--muted)}.lane.blocked{background:#fff8f6}.lane-empty{color:var(--muted);font-size:12px}
+  .domain-grid,.ai-grid,.lifecycle-grid,.evidence-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.domain-card,.ai-card,.lifecycle-card,.evidence-card{border:1px solid var(--border);border-radius:12px;padding:15px;background:#fff}.domain-card h3,.ai-card h3,.lifecycle-card h3,.evidence-card h3{margin:0 0 7px}.domain-card p,.ai-card p,.lifecycle-card p,.evidence-card p{margin:0;color:var(--muted);font-size:12px}.domain-card strong,.ai-card strong{display:block;margin:6px 0}.ai-card .row{margin-top:12px}.evidence-card[data-kind=assessment]{border-left:4px solid #7c3aed}.evidence-card[data-kind=forecast]{border-left:4px solid #d97706}.evidence-card[data-kind=recommendation]{border-left:4px solid #2563eb}
+  .dialog-shell{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(260px,.8fr);gap:18px}.dialog-composer textarea{min-height:150px}.context-checks{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.context-checks label{display:flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:999px;padding:5px 9px;color:var(--text)}.context-checks input{width:auto}.readiness-list{display:grid;gap:9px}.readiness-list div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--border);padding-bottom:8px}.contract-note{border:1px solid #e9c993;background:#fff7e9;border-radius:10px;padding:12px;color:#664c1a;font-size:12px}.section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:15px}.section-head h2{margin:0}.section-head p{margin:4px 0 0;color:var(--muted)}
+  .project-truth{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 16px}.project-lanes{margin-top:18px}.project-lanes .lane{min-height:120px}.project-lanes .lane-item{background:#f7f9fc}.project-evidence{margin-top:18px}.project-evidence .evidence-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  @media(max-width:1000px){.lane-grid,.project-evidence .evidence-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.domain-grid,.ai-grid,.lifecycle-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dev-hero,.dialog-shell{grid-template-columns:1fr}}
+  @media(max-width:650px){.exception-strip,.lane-grid,.project-evidence .evidence-grid,.domain-grid,.ai-grid,.lifecycle-grid{grid-template-columns:1fr}.section-head{display:block}.portfolio-table{min-width:650px}}
+</style>
 </head>
 <body>
 <aside class="sidebar"><div class="brand-wrap"><span class="brand-mark" aria-hidden="true">ϟ</span><div><div class="brand">Zeus</div><div class="brand-sub">Kommandobryggan</div></div></div><nav aria-label="Huvudmeny">
   <a href="#overview" data-view-link="overview" class="active" aria-current="page">Översikt<svg class="d2-ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></a>
+  <a href="#zeus" data-view-link="zeus">Zeus utveckling</a>
   <a href="#ideas" data-view-link="ideas">Idéer<svg class="d2-ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg> <span id="ideaCount" hidden></span></a>
   <a href="#projects" data-view-link="projects">Projekt<svg class="d2-ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg></a>
+  <a href="#ai-work" data-view-link="ai-work">AI-arbete</a>
+  <a href="#dialog" data-view-link="dialog">Chat / röst</a>
   <a href="#tasks" data-view-link="tasks">Uppdrag<svg class="d2-ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/></svg></a>
   <a href="#utveckling" data-view-link="utveckling">Utveckling<svg class="d2-ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><path d="M6 16l4-4 3 3 5-7"/></svg></a>
   <a href="#outreach" data-view-link="outreach">Utskick<svg class="d2-ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg> <span id="outreachCount" hidden></span></a>
@@ -339,7 +354,18 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
   <div class="decision-queues"><div><h3>Projektbeslut</h3><div id="pfQueue"><span class="muted">Laddar…</span></div></div><div class="card" id="card-approvals" data-setting="beslutskon">
     <h3>Godkännanden för uppdrag</h3>
     <div id="approvals"><span class="muted">Inga.</span></div>
-  </div></div></section><section class="card"><h2>Beställning till leverans</h2><div id="overviewGates">Hämtar leveransstatus…</div><p class="muted">Intäkter följs separat under Projekt. Saknad status visas som okänd.</p></section><section class="card"><h2>Senaste resultat</h2><div id="overviewResults">Hämtar avslutade uppdrag…</div></section><details class="card"><summary>Nästa schemalagda körning</summary><div id="overviewNext">Hämtar aktiva scheman…</div></details><details class="card" id="timeLog"><summary>Logga din tid</summary><h2>Din tid</h2><p class="muted">Logga minuter för att följa målet högst fem timmar i veckan.</p><form id="timeLogForm" class="time-form"><label>Minuter<input id="timeMinutes" type="number" min="1" max="1440" step="1" required></label><label>Vad gjorde du?<input id="timeNote" type="text" maxlength="500" placeholder="Till exempel beslut eller uppföljning"></label><button id="timeSave" type="submit">Logga tid</button></form><p id="timeMessage" role="status" aria-live="polite"></p><details><summary>Senaste tidsloggen</summary><button id="timeVerify" type="button">Uppdatera tidsloggen</button><div id="timeEntries"></div></details></details></section><section id="view-ideas" class="app-view" data-view="ideas" hidden><div class="ux-vyrad"><p id="ideaBackend" role="status">–</p><button id="ideaNew" class="primary" type="button" aria-expanded="false" aria-controls="ideaOwnForm">Ny idé</button></div><section id="ideaOwnForm" class="idea-panel ux-ny-ide" aria-label="Ny idé" hidden><h2 tabindex="-1">Ny idé</h2>
+  </div></div></section><section class="card"><h2>Beställning till leverans</h2><div id="overviewGates">Hämtar leveransstatus…</div><p class="muted">Intäkter följs separat under Projekt. Saknad status visas som okänd.</p></section><section class="card"><h2>Senaste resultat</h2><div id="overviewResults">Hämtar avslutade uppdrag…</div></section><details class="card"><summary>Nästa schemalagda körning</summary><div id="overviewNext">Hämtar aktiva scheman…</div></details><details class="card" id="timeLog"><summary>Logga din tid</summary><h2>Din tid</h2><p class="muted">Logga minuter för att följa målet högst fem timmar i veckan.</p><form id="timeLogForm" class="time-form"><label>Minuter<input id="timeMinutes" type="number" min="1" max="1440" step="1" required></label><label>Vad gjorde du?<input id="timeNote" type="text" maxlength="500" placeholder="Till exempel beslut eller uppföljning"></label><button id="timeSave" type="submit">Logga tid</button></form><p id="timeMessage" role="status" aria-live="polite"></p><details><summary>Senaste tidsloggen</summary><button id="timeVerify" type="button">Uppdatera tidsloggen</button><div id="timeEntries"></div></details></details></section><section id="view-zeus" class="app-view" data-view="zeus" hidden>
+  <div id="zeusDevelopment">Hämtar Zeus utvecklingsläge…</div>
+</section>
+<section id="view-ai-work" class="app-view" data-view="ai-work" hidden>
+  <div id="aiWorkDashboard">Hämtar AI-kapacitet…</div>
+</section>
+<section id="view-dialog" class="app-view" data-view="dialog" hidden>
+  <section class="card"><div class="section-head"><div><h2>Dialog med Zeus</h2><p>Frågor och order förbereds mot vald kontext. Inget körs utan att du granskar beställningen.</p></div><span class="status-pill stage">Säker förhandsgranskning</span></div></section>
+  <div class="dialog-shell"><section class="card dialog-composer"><label for="zeusDialogInput"><b>Vad vill du fråga eller be Zeus göra?</b></label><textarea id="zeusDialogInput" maxlength="4000" placeholder="Till exempel: sammanfatta vad som blockerar Zeus och föreslå nästa säkra steg."></textarea><div class="context-checks"><label><input type="checkbox" data-dialog-context="zeus" checked>Zeus</label><label><input type="checkbox" data-dialog-context="projects" checked>Projekt</label><label><input type="checkbox" data-dialog-context="costs" checked>Kostnader</label><label><input type="checkbox" data-dialog-context="drift" checked>Drift</label></div><div class="row"><button id="dialogVoice" type="button">🎙 Diktera</button><button id="dialogPrepare" class="primary" type="button">Förbered analys</button></div><p id="dialogMessage" class="muted" role="status" aria-live="polite"></p></section><aside class="card"><h2>Kontextkontroll</h2><div id="dialogReadiness" class="readiness-list"></div><p class="contract-note">Direktsvar, Kimi Swarm och Model Council aktiveras först när ett verifierat serverkontrakt kan visa deltagare, quorum, kostnad och saknade svar. Dashboarden låtsas inte att de redan kör.</p></aside></div>
+</section>
+
+<section id="view-ideas" class="app-view" data-view="ideas" hidden><div class="ux-vyrad"><p id="ideaBackend" role="status">–</p><button id="ideaNew" class="primary" type="button" aria-expanded="false" aria-controls="ideaOwnForm">Ny idé</button></div><section id="ideaOwnForm" class="idea-panel ux-ny-ide" aria-label="Ny idé" hidden><h2 tabindex="-1">Ny idé</h2>
 <ol class="idea-steps"><li><strong>Välj underlag:</strong> en fil (txt, md, pdf eller docx) eller inklistrad text.</li><li><strong>Ladda upp och analysera.</strong> Zeus läser underlaget och skapar ett idékort.</li><li><strong>Bedömning:</strong> expertgranskningar, Domaren och Styrelsen bedömer idén. Den dyker sedan upp i listan nedan för ditt beslut.</li></ol><p class="muted">Vill du hellre skriva själv? Öppna <em>Fyll i själv</em> längst ned.</p>
 <p id="ideaUploadGate" class="idea-assessment-note" role="status">Kontrollerar om en köragent med filstöd är online…</p>
 <form id="ideaUpload" class="delivery-form">
@@ -1300,6 +1326,7 @@ body.d2-projekt .hero{position:absolute;width:1px;height:1px;overflow:hidden;cli
 <template id="project-settings-contract"><span data-setting="rad.tak_per_ide_sek"></span><span data-setting="projekt.uppdrag_budget_sek"></span><span data-setting="projekt.uppdrag_per_dygn"></span><span data-setting="projekt.marknad_per_vecka"></span><span data-setting="projekt.repo"></span><span data-setting="projekt.vercel_team"></span><span data-setting="projekt.doman"></span><span data-setting="granskning.bygge"></span><span data-setting="granskning.projekt"></span><span data-setting="granskning.annan_leverantor"></span><span data-setting="bygge.max_rattningar"></span><span data-setting="projekt.max_underkanda"></span><span data-setting="stripe.livelage"></span><span data-setting="godkannande.vanta_s"></span><span data-setting="godkannande.giltig_timmar"></span><span data-setting="komponent.per_vecka"></span><span data-setting="komponent.uppdrag_budget_sek"></span><span data-setting="komponent.licenser"></span><span data-setting="komponent.max_kb"></span></template>
 <script type="module">
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { deriveProjectSnapshot, deriveWorkLane, WORK_LANES } from "./dashboard-contracts.js";
 
 const SUPABASE_URL = "https://zxxxmxrhvhxpvgqebqhb.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_N0Whk7UaDZUhO21G96k8yg_PADS2-SX";
@@ -1396,6 +1423,7 @@ function renderKeyOverview(){
   const badge=$("keyOverallBadge");badge.className='key-status-badge '+overall;badge.textContent=overallLabel;
   $("keySummary").innerHTML=`<div class="key-summary-card online"><b>${online}</b><span>Online och verifierade</span></div><div class="key-summary-card missing"><b>${missing}</b><span>Saknar uppgift</span></div><div class="key-summary-card problem"><b>${problem}</b><span>Fel eller okänd status</span></div>`;
   $("keyIntegrationStatus").innerHTML=`<section class="key-status-section"><h4>Kärnkopplingar</h4>${['github','supabase'].map(keyStatusRow).join('')}</section><section class="key-status-section"><h4>Modellalternativ</h4>${KEY_MODEL_PROVIDERS.map(keyStatusRow).join('')}</section><section class="key-status-section"><h4>Övriga tjänster</h4>${KEY_SERVICE_PROVIDERS.filter(p=>!['github','supabase'].includes(p)).map(keyStatusRow).join('')}</section>`;
+  refreshCommandDashboards();
 }
 $("keyIntegrationStatus").onclick=event=>{const check=event.target.closest?.('[data-key-check]');if(check){if(!keyBusy&&!keyChecking)checkKeys(check.dataset.keyCheck);return;}const button=event.target.closest?.('[data-key-add]');if(!button||!keyState)return;const provider=button.dataset.keyAdd;$("keyProvider").value=provider;keyProviderChanged();$("keyProvider").scrollIntoView({behavior:'smooth',block:'center'});$("keyLabel").focus();};
 function clearKeyForm(){$("keyValue").value="";$('keyJson').value="";}
@@ -1927,7 +1955,7 @@ function projectDriftMoney(v){return v===null||v===undefined?'—':thinMoney(v);
 function renderProjectDrift(){
   const data=thinData.zeus_projekt_drift, list=$("projectDriftList"), detail=$("projectDriftDetail");if(!list||!detail)return;
   const rows=data&&!data.error?data.rows||[]:[];
-  commandProjectRows=data&&!data.error?rows:null;updateCommandProject();
+  commandProjectRows=data&&!data.error?rows:null;updateCommandProject();refreshCommandDashboards();
   const link=document.querySelector('[data-view-link="projects"]');if(link){let badge=link.querySelector('[data-project-count]');if(!badge){badge=document.createElement('span');badge.dataset.projectCount='true';badge.className='chip';link.append(' ',badge);}const failed=!data||data.error,active=rows.filter(r=>r.projekt_status==='aktiv').length;badge.textContent=failed?'—':String(active);badge.title=failed?'Status okänd: projektlistan kunde inte hämtas':'';badge.hidden=!failed&&!active;}
   if(typeof renderBlockers==='function')renderBlockers();
   if(!data||data.error){list.innerHTML='<p class="muted">Projektlistan kunde inte hämtas. Projektstatus är okänd. Uppdatera projekt; om felet kvarstår, kontrollera Drift.</p>';detail.hidden=true;return;}
@@ -2793,7 +2821,7 @@ async function boot() {
   $("app").classList.add("hidden");
   $("signout").classList.toggle("hidden", !session);
   $("who").textContent = session?.user.email || "";
-  if (!session) { closeDetail();closeDialog("reportModal");closeDialog("boardModal"); resetKeys(); resetThin(); PF.budget=null;commandApprovalCount=null;commandActiveTasks=null;commandProjectRows=null;$('overviewRun').textContent='Väntar på inloggning';$('syncStatus').textContent='Inte ansluten';updateCommandOverview();updateCommandProject();return; }
+  if (!session) { closeDetail();closeDialog("reportModal");closeDialog("boardModal"); resetKeys(); resetThin(); PF.budget=null;commandApprovalCount=null;commandActiveTasks=null;commandProjectRows=null;commandTaskRows=null;$('overviewRun').textContent='Väntar på inloggning';$('syncStatus').textContent='Inte ansluten';updateCommandOverview();updateCommandProject();return; }
   const access = await sb.rpc("is_admin");
   if (generation !== bootGeneration) return;
   if (access.error) {
@@ -2870,6 +2898,9 @@ $('driftStatusRefresh').onclick=()=>loadDriftStatus();
 async function refreshReadStatus(view){
  if(!thinWorkspace)return false;
  const tables={
+ zeus:['zeus_arbetslage','zeus_felko','zeus_drift_dygn','zeus_selftest_logg','zeus_vaxel_statistik'],
+ 'ai-work':['zeus_rad_status','zeus_rad_katalog','zeus_vaxel_statistik','zeus_vaxel_log'],
+ dialog:['zeus_rad_status'],
  overview:['zeus_rad_status','zeus_bestallning_status','zeus_eskaleringar_oppna','zeus_bygg_status','zeus_agartid_vecka','zeus_tidslogg'],
  tasks:['zeus_rad_status','zeus_bestallning_status','zeus_eskaleringar_oppna','zeus_bygg_status'],
  projects:['zeus_workspace_oversikt'],
@@ -2893,6 +2924,9 @@ async function refreshAll(){
    if(generation!==bootGeneration)return;
    const loaders={
     overview:[loadWorkers,loadApprovals,loadTasks,loadSchedules,loadAttention,loadPortfolio,loadIdeas,loadBlockers],
+    zeus:[loadTasks,loadWorkers,loadDriftStatus,loadPortfolio],
+    'ai-work':[loadKeys,loadTasks],
+    dialog:[loadKeys,loadPortfolio,loadDriftStatus],
     tasks:[loadTasks,loadLive],
     projects:[loadPortfolio,loadReports],
     projekt:[loadPortfolio],
@@ -3024,7 +3058,7 @@ async function loadPortfolio() {
     slotCap: typeof slotCap.data === "number" ? slotCap.data : 3,
     ladderForecast: (ladderFc.data && ladderFc.data[0]) || null,
   };
-  renderSummary(); renderQueue(); renderProjects(); renderFunnel(); renderAccuracy();
+  renderSummary(); renderQueue(); renderProjects(); renderFunnel(); renderAccuracy(); refreshCommandDashboards();
   return true;
 }
 
@@ -3894,7 +3928,8 @@ async function loadTasks() {
   const el = $("tasks");
   const completed=(data||[]).filter(t=>["completed","failed"].includes(t.status)).slice(0,3);
   const resultsEl=$("overviewResults");
-  commandActiveTasks=error?null:(data||[]).filter(t=>['pending','claimed','running'].includes(t.status)).length;updateCommandOverview();if(typeof renderDriftSignaler==='function')renderDriftSignaler();
+  commandTaskRows=error?null:(data||[]);
+  commandActiveTasks=error?null:(data||[]).filter(t=>['pending','claimed','running'].includes(t.status)).length;updateCommandOverview();refreshCommandDashboards();if(typeof renderDriftSignaler==='function')renderDriftSignaler();
   const expanded=new Set([...resultsEl.querySelectorAll('details[open]')].map(d=>d.dataset.taskId));
   resultsEl.innerHTML=error?"Resultat kunde inte hämtas.":renderRecentResults(completed,expanded);
   taskRader=error?null:(data||[]);
@@ -4111,7 +4146,7 @@ $('outreachRepliesRefresh').onclick=()=>loadOutreachReplies(true);
 // ---------- End outreach campaign review ----------
 // The command overview is a presentation layer over existing verified reads.
 // It never makes a decision or triggers a new write.
-let commandApprovalCount=null,commandActiveTasks=null,commandProjectRows=null;
+let commandApprovalCount=null,commandActiveTasks=null,commandProjectRows=null,commandTaskRows=null;
 function installCommandOverview(){
  const view=$('view-overview');if(!view||view.dataset.commandReady)return;
  view.dataset.commandReady='true';
@@ -4199,10 +4234,83 @@ function archiveFilter(){
 }
 $('archiveSearch').oninput=archiveFilter;
 $('archiveRefresh').onclick=loadArchive;
+// ---------- Command architecture: portfolio → Zeus → project ----------
+function dashboardTaskCard(task){
+ const title=recentTaskTitle(task.goal||task.mal||task.titel||'Uppdrag');
+ return `<article class="lane-item"><b>${esc(title)}</b><small>${esc(taskStatusLabel(task.status||'pending'))}${task.cost_sek==null?'':' · '+esc(thinMoney(task.cost_sek))}</small></article>`;
+}
+function renderLaneBoard(tasks){
+ const groups={built:[],now:[],next:[],blocked:[]};for(const task of tasks||[])groups[deriveWorkLane(task)].push(task);
+ return `<div class="lane-grid">${Object.entries(WORK_LANES).map(([key,label])=>`<section class="lane ${key}"><h3>${esc(label)} <span>${groups[key].length}</span></h3>${groups[key].slice(0,5).map(dashboardTaskCard).join('')||'<p class="lane-empty">Inget verifierat i denna kolumn.</p>'}</section>`).join('')}</div>`;
+}
+function ensureExecutiveSections(){
+ const view=$('view-overview');if(!view||$('executiveExceptions'))return;
+ const exceptions=document.createElement('section');exceptions.id='executiveExceptions';exceptions.className='card';
+ const portfolio=document.createElement('section');portfolio.id='executivePortfolio';portfolio.className='card';
+ const ai=document.createElement('section');ai.id='executiveAi';ai.className='card';
+ const attention=$('attention');attention.before(exceptions);attention.after(portfolio,ai);
+}
+function renderExecutiveOverview(){
+ ensureExecutiveSections();if(!$('executiveExceptions'))return;
+ const projects=commandProjectRows||[],tasks=commandTaskRows||[];
+ const snapshots=projects.map(p=>({p,s:deriveProjectSnapshot(p)}));
+ const faults=thinData.zeus_felko&&!thinData.zeus_felko.error?thinData.zeus_felko.rows.length:null;
+ const decisions=(commandApprovalCount??0)+(ideaReady?ideaRows.filter(x=>x.status==='vantar_godkannande').length:0)+(PF.requests?.filter(r=>r.status==='öppen').length||0);
+ const blocked=tasks.filter(t=>deriveWorkLane(t)==='blocked').length;
+ const critical=snapshots.filter(x=>['critical','attention'].includes(x.s.health.key)).length;
+ $('executiveExceptions').innerHTML=`<div class="section-head"><div><h2>Undantag först</h2><p>Det som kräver beslut eller avviker från planen.</p></div><div class="truth-legend"><span class="truth-tag">Verifierade fakta</span></div></div><div class="exception-strip"><div class="exception-item ${decisions?'attention':''}"><b>${decisions}</b><span>Beslut väntar</span></div><div class="exception-item ${blocked?'critical':''}"><b>${blocked}</b><span>Blockerade uppdrag</span></div><div class="exception-item ${critical?'attention':''}"><b>${critical}</b><span>Projekt behöver uppmärksamhet</span></div><div class="exception-item ${faults?'critical':''}"><b>${faults??'—'}</b><span>Poster i felkön</span></div></div>`;
+ $('executivePortfolio').innerHTML=`<div class="section-head"><div><h2>Portfölj</h2><p>Fas, hälsa och nästa faktiska steg är separata värden.</p></div><a href="#projects">Öppna projekten ↗</a></div><div class="table-scroll"><table class="portfolio-table"><thead><tr><th>Projekt</th><th>Fas</th><th>Hälsa</th><th>Budget bygge</th><th>Verifierad intäkt</th><th>Senast</th></tr></thead><tbody>${snapshots.length?snapshots.map(({p,s})=>`<tr><td>${esc(p.projekt)}</td><td><span class="status-pill stage">${esc(s.stage.label)}</span></td><td><span class="status-pill ${esc(s.health.key)}">${esc(s.health.label)}</span><br><small class="muted">${esc(s.health.reason)}</small></td><td>${projectDriftMoney(p.forbrukat_bygge_sek)} / ${projectDriftMoney(p.budget_bygge_sek)}</td><td>${projectDriftMoney(p.intakt_verifierad_sek)}</td><td>${esc(projectDate(p.senaste_uppdrag))}</td></tr>`).join(''):'<tr><td colspan="6" class="muted">Inga godkända projekt i drift. Tabellen är avsiktligt tom.</td></tr>'}</tbody></table></div>`;
+ const councils=thinData.zeus_rad_status&&!thinData.zeus_rad_status.error?thinData.zeus_rad_status.rows:[];
+ const activeCouncils=councils.filter(r=>r.status!=='klar').length;
+ const modelKeys=keyState?.keys?.filter(k=>KEY_MODEL_PROVIDERS.includes(k.provider))||[];
+ const workingModels=modelKeys.filter(k=>k.status==='working').length;
+ $('executiveAi').innerHTML=`<div class="section-head"><div><h2>AI-arbete och kapacitet</h2><p>Pågående råd, modellkopplingar och ofullständiga svar syns utan att döljas.</p></div><a href="#ai-work">Öppna AI-arbete ↗</a></div><div class="overview-metrics"><div><b>Aktiva råd</b><span>${activeCouncils}</span></div><div><b>Verifierade modellkopplingar</b><span>${workingModels}</span></div><div><b>Saknade / fel</b><span>${modelKeys.filter(k=>k.status!=='working').length}</span></div></div>`;
+}
+function renderZeusDevelopment(){
+ const host=$('zeusDevelopment');if(!host)return;
+ const work=thinData.zeus_arbetslage&&!thinData.zeus_arbetslage.error?thinData.zeus_arbetslage.rows:null;
+ const tasks=work?work.map(r=>({goal:r.sak+(r.nasta?' · nästa: '+r.nasta:''),status:r.lage==='klar'?'completed':r.lage==='pagar'?'running':r.lage==='stoppad'?'failed':'pending'})):(commandTaskRows||[]);
+ const active=tasks.filter(t=>['pending','claimed','running'].includes(t.status)).length,done=tasks.filter(t=>['completed','done_test'].includes(t.status)).length;
+ const faults=thinData.zeus_felko&&!thinData.zeus_felko.error?thinData.zeus_felko.rows:[];
+ const systemTasks=[...tasks,...faults.map(f=>({goal:f.mal||f.id,status:'failed',cost_sek:f.cost_sek}))];
+ const budget=PF.budget;
+ const tests=thinData.zeus_selftest_logg&&!thinData.zeus_selftest_logg.error?thinData.zeus_selftest_logg.rows:[];
+ const latestTests=new Map();for(const row of tests)if(!latestTests.has(row.funktion))latestTests.set(row.funktion,row);
+ const testsOk=[...latestTests.values()].every(r=>r.ok===r.totalt);
+ const models=keyState?.keys?.filter(k=>KEY_MODEL_PROVIDERS.includes(k.provider))||[];
+ host.innerHTML=`<div class="dev-hero"><section class="card"><span class="truth-tag">Cell 0 · Zeus</span><h2 class="dev-title">Zeus utveckling</h2><p class="dev-sub">Själva hjärnan hålls separat från projektens arbete. Här syns vad som byggts, vad som kör, vad som väntar och vad som fastnat.</p></section><section class="card"><div class="dev-metrics"><div><small>Pågår / väntar</small><strong>${active}</strong></div><div><small>Klart</small><strong>${done}</strong></div><div><small>Felkö</small><strong>${faults.length}</strong></div><div><small>Modeller online</small><strong>${models.filter(k=>k.status==='working').length}</strong></div></div></section></div><section class="card"><div class="section-head"><div><h2>Utvecklingsflöde</h2><p>${work?'Synkat arbetsläge för Zeus.':'Arbetslägessynken saknas; de senaste uppdragen visas som reserv.'}</p></div><span class="truth-tag">Fakta</span></div>${renderLaneBoard(systemTasks)}</section><section class="card"><div class="section-head"><div><h2>Systemområden</h2><p>Kontrollpunkter för Zeus som produkt.</p></div></div><div class="domain-grid"><article class="domain-card"><h3>Säkerhet</h3><strong>${keyState?'Kopplingar verifierade individuellt':'Status saknas'}</strong><p>Ägargrindar och skrivskydd ligger kvar.</p></article><article class="domain-card"><h3>Release</h3><strong>${driftStatusData?'Driftstatus hämtad':'Ej verifierad i denna session'}</strong><p>Publicering och commit följs under Drift.</p></article><article class="domain-card"><h3>Tester</h3><strong>${tests.length?(testsOk?'Senaste tester gröna':'Röda tester finns'):'Testdata saknas'}</strong><p>${tests.length} testloggrader i den lästa vyn.</p></article><article class="domain-card"><h3>Modellkapacitet</h3><strong>${models.filter(k=>k.status==='working').length} verifierade</strong><p>${models.filter(k=>k.status!=='working').length} saknade eller med fel.</p></article><article class="domain-card"><h3>Ekonomi</h3><strong>${budget?.cap_sek!=null?thinMoney(budget.total_sek)+' / '+thinMoney(budget.cap_sek):'Budgetdata saknas'}</strong><p>Registrerad Zeus-budget denna månad.</p></article><article class="domain-card"><h3>Incidenter och skuld</h3><strong>${faults.length} i felkön</strong><p>Teknisk skuld saknar ännu separat kontrakt och visas därför inte som ett påhittat tal.</p></article></div></section>`;
+}
+function renderAiWorkDashboard(){
+ const host=$('aiWorkDashboard');if(!host)return;
+ const councilRows=thinData.zeus_rad_status&&!thinData.zeus_rad_status.error?thinData.zeus_rad_status.rows:[];
+ const catalog=thinData.zeus_rad_katalog&&!thinData.zeus_rad_katalog.error?thinData.zeus_rad_katalog.rows:[];
+ const providers=KEY_MODEL_PROVIDERS.map(id=>({id,status:keyState?keyStatusFor(id):{state:'pending',label:'Ej hämtad',detail:'Status saknas'}}));
+ host.innerHTML=`<section class="card"><div class="section-head"><div><h2>AI-arbete</h2><p>Varje modell och skill bidrar inom sitt mandat. Delresultat och bortfall ska vara synliga.</p></div><span class="truth-tag">Verifierad kapacitet</span></div><div class="ai-grid">${providers.map(p=>`<article class="ai-card"><h3>${esc(KEY_PROVIDERS[p.id]||p.id)}</h3><span class="status-pill ${p.status.state==='online'?'healthy':p.status.state==='problem'?'critical':'unknown'}">${esc(p.status.label)}</span><p>${esc(p.status.detail)}</p></article>`).join('')}</div></section><section class="card"><div class="section-head"><div><h2>Råd och orkestrering</h2><p>Zeus sammanställer först när deltagare, kostnad och bortfall går att verifiera.</p></div><a href="#tasks">Skapa vanlig analys ↗</a></div><div class="ai-grid"><article class="ai-card"><h3>Expertskills + Domaren</h3><strong>${councilRows.filter(r=>r.status!=='klar').length} aktiva råd</strong><p>${catalog.filter(s=>s.roll==='expert'&&s.aktiv).length} aktiva expertskills. Befintligt och verifierat flöde.</p></article><article class="ai-card"><h3>Model Council</h3><strong>Serverkontrakt återstår</strong><p>Samma uppdrag till alla modeller kräver deltagarlista, quorum, kostnadstak och explicit markering av saknade svar.</p><div class="row"><button disabled>Starta Model Council</button></div></article><article class="ai-card"><h3>Kimi Swarm</h3><strong>Serverkontrakt återstår</strong><p>Kimi-koppling kan verifieras, men swarm-körning aktiveras inte förrän delagenter och kostnad kan följas.</p><div class="row"><button disabled>Starta Kimi Swarm</button></div></article></div></section>`;
+}
+function renderDialogReadiness(){
+ const host=$('dialogReadiness');if(!host)return;
+ const rows=[['Zeus-data',thinReady],['Projektdata',commandProjectRows!==null],['Kostnadsdata',!!PF.budget],['Driftdata',!!driftStatusData],['AI-svarskontrakt',false]];
+ host.innerHTML=rows.map(([label,ok])=>`<div><span>${esc(label)}</span><span class="status-pill ${ok?'healthy':'unknown'}">${ok?'Tillgängligt':'Saknas'}</span></div>`).join('');
+}
+function refreshCommandDashboards(){renderExecutiveOverview();renderZeusDevelopment();renderAiWorkDashboard();renderDialogReadiness();}
+
+$('dialogPrepare').onclick=()=>{
+ const text=$('zeusDialogInput').value.trim();if(text.length<10){$('dialogMessage').textContent='Skriv minst 10 tecken.';return;}
+ const context=[...document.querySelectorAll('[data-dialog-context]:checked')].map(x=>x.parentElement.textContent.trim()).join(', ');
+ $('proposalTitle').value='Zeus-dialog · '+text.slice(0,80);$('goal').value=`Analysera frågan mot följande verifierade kontext: ${context}. Skilj fakta, AI-bedömning, prognos och rekommendation. Redovisa saknade data och föreslå ingen åtgärd utanför Tobias mandat.\n\n${text}`;
+ location.hash='#tasks';showView('#tasks',true);$('proposalTitle').scrollIntoView({block:'center'});$('dialogMessage').textContent='Beställningen är förberedd för din granskning. Inget har skickats.';
+};
+$('dialogVoice').onclick=()=>{
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SpeechRecognition){$('dialogMessage').textContent='Röstinmatning stöds inte i denna webbläsare. Du kan skriva frågan.';return;}
+ const recognition=new SpeechRecognition();recognition.lang='sv-SE';recognition.interimResults=false;$('dialogMessage').textContent='Lyssnar…';
+ recognition.onresult=e=>{$('zeusDialogInput').value=(e.results[0][0].transcript||'').trim();$('dialogMessage').textContent='Texten är infogad. Granska den innan du förbereder analysen.';};
+ recognition.onerror=()=>{$('dialogMessage').textContent='Röstinmatningen kunde inte slutföras.';};recognition.start();
+};
 // Keep the flow view discoverable without changing the existing menu markup.
 $('app').append($('view-flow'));
-const VIEW_LABELS={projekt:'Projekt',archive:'Arkiv',outreach:'Utskick',ideas:'Idéer att godkänna',flow:'Så funkar Zeus',overview:'Översikt',tasks:'Uppdrag',projects:'Projekt',costs:'Kostnader',operations:'Drift',settings:'Inställningar'};
-const VIEW_DESCRIPTIONS={projekt:'Projektets egen flik: budget, förlopp och projektets egen panel, skild från Zeus.',archive:'Stoppade projekt, avslagna idéer och avbrutet arbete med historik och kostnader.',outreach:'Granska målgrupp och mejl, följ kampanjer och pausa utskick.',ideas:'Läs bedömningarna och besluta om version, budget och mandat.',flow:'Översikten över hur Zeus går från idé till försäljning.',overview:'Beslut, drift och nästa steg.',tasks:'Följ arbetet, besluta och lämna nya förslag.',projects:'Projekt, budget och resultat.',costs:'Exakta registrerade belopp, uppdrag och modellanrop.',operations:'Körstatus, scheman, nödstopp och fel.',settings:'Kopplingar och avancerade inställningar.'};
+const VIEW_LABELS={zeus:'Zeus utveckling','ai-work':'AI-arbete',dialog:'Chat / röst',projekt:'Projekt',archive:'Arkiv',outreach:'Utskick',ideas:'Idéer att godkänna',flow:'Så funkar Zeus',overview:'Översikt',tasks:'Uppdrag',projects:'Projekt',costs:'Kostnader',operations:'Drift',settings:'Inställningar'};
+const VIEW_DESCRIPTIONS={zeus:'Cell 0: vad som byggts, pågår, kommer och har problem.','ai-work':'Modellkapacitet, råd, bortfall och orkestrering.',dialog:'Förbered kontextbunden analys med text eller röst.',projekt:'Projektets egen flik: budget, förlopp och projektets egen panel, skild från Zeus.',archive:'Stoppade projekt, avslagna idéer och avbrutet arbete med historik och kostnader.',outreach:'Granska målgrupp och mejl, följ kampanjer och pausa utskick.',ideas:'Läs bedömningarna och besluta om version, budget och mandat.',flow:'Översikten över hur Zeus går från idé till försäljning.',overview:'Beslut, drift och nästa steg.',tasks:'Följ arbetet, besluta och lämna nya förslag.',projects:'Projekt, budget och resultat.',costs:'Exakta registrerade belopp, uppdrag och modellanrop.',operations:'Körstatus, scheman, nödstopp och fel.',settings:'Kopplingar och avancerade inställningar.'};
 // Projektflikar: #projekt/<uuid> är projektets egen vy, aldrig en av Zeus vyer.
 const PROJEKT_HASH=/^projekt\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 function resolveView(hash){
@@ -4225,11 +4333,11 @@ function showView(hash,focus=false){
 }
 window.addEventListener('hashchange',()=>showView(location.hash,true));
 document.addEventListener('click',e=>{const a=e.target.closest?.('a[href^="#"]');if(a&&resolveView(a.getAttribute('href')).target){showView(a.getAttribute('href'),true);}});
-installCommandOverview();showView(location.hash);
+installCommandOverview();refreshCommandDashboards();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-25-blank-dashboard-1";
+const SITE_BUILD = "2026-10-25-command-architecture-v1";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
