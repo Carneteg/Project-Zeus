@@ -55,7 +55,8 @@
     "zeus_kain_kostnadsunderlag_lasa": null
   },
   "functions": {
-    "nyckelkontroll": "nyckelkontroll/request.schema.json"
+    "nyckelkontroll": "nyckelkontroll/request.schema.json",
+    "zeus-dialog": "zeus-dialog/request.schema.json"
   },
   "tables": [
     "agent_approvals",
@@ -185,4 +186,3 @@
     "zeus-ideunderlag": "storage/zeus-ideunderlag.json"
   }
 }
-
