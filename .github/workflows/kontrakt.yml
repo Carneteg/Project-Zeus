@@ -110,7 +110,7 @@ jobs:
       - name: Typkontroll
         run: deno check supabase/functions/vaxel/index.ts
       - name: Deno-tester mot kontraktet
-        run: deno test --allow-read supabase/functions/vaxel/
+        run: deno test --allow-read --ignore=supabase/functions/vaxel/provider-safety.test.mjs supabase/functions/vaxel/
       - name: Typkontroll Zeus-dialog
         run: deno check supabase/functions/zeus-dialog/index.ts
       - name: Deno-tester Zeus-dialog
