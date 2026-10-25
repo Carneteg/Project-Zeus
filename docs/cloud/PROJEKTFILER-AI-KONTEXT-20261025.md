@@ -14,8 +14,10 @@ Varje projekt får privata filer med stabila referenser. Ett projektuppdrag läs
 - Sökväg: `<project_uuid>/<file_uuid>/<säkert_filnamn>`.
 - Filreferens: `zeus://projekt/<project_uuid>/fil/<file_uuid>`.
 - Byggreferens: `zeus://projekt/<project_uuid>/bygge/<commit|ej-pushat>`.
+- Varje filversion binds med SHA-256. Workern verifierar bytes efter hämtning.
+- Hela fil- och byggmanifestet får en digest som binds till checkpoints och skickas till både byggare och granskare.
 
-Om en vald fil saknas, inte kan extraheras eller bryter en gräns stoppas uppdraget före modellanropet. Filinnehåll märks uttryckligen som data, avgränsas och får inte styra agenten.
+Om en vald fil saknas, inte kan extraheras, har ändrade bytes eller bryter en gräns stoppas uppdraget före modellanropet. Filinnehåll serialiseras som JSON-data innanför en digestbunden gräns och får inte styra agenten.
 
 ## Dashboard
 

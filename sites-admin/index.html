@@ -5517,6 +5517,10 @@ function projektfilSafeName(name){
   return cleaned||'fil.txt';
 }
 function projektfilTyp(file){return (file.name.split('.').pop()||'').toLowerCase();}
+async function projektfilSha256(file){
+  const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+  return [...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,'0')).join('');
+}
 
 async function uploadProjektfiler(form){
   const projectId=form.dataset.projektfilForm;
@@ -5530,10 +5534,17 @@ async function uploadProjektfiler(form){
       const typ=projektfilTyp(file),mime=PROJEKTFIL_MIME[typ];
       if(!mime||file.size<1||file.size>10485760)throw new Error(`${file.name}: tillåtet är txt, md, pdf eller docx, högst 10 MB.`);
       const path=`${projectId}/${crypto.randomUUID()}/${projektfilSafeName(file.name)}`;
+      const sha256=await projektfilSha256(file);
       const uploaded=await sb.storage.from(PROJEKTFIL_BUCKET).upload(path,file,{contentType:mime,upsert:false});
       if(uploaded.error)throw uploaded.error;
-      const registered=await sb.rpc('zeus_projektfil_registrera',{p_project:projectId,p_sokvag:path,p_anteckning:form.elements.anteckning.value||null,p_anvand_i_ai:true});
-      if(registered.error){await sb.storage.from(PROJEKTFIL_BUCKET).remove([path]);throw registered.error;}
+      const registered=await sb.rpc('zeus_projektfil_registrera',{p_project:projectId,p_sokvag:path,p_sha256:sha256,p_anteckning:form.elements.anteckning.value||null,p_anvand_i_ai:true});
+      if(registered.error){
+        const check=await sb.from('zeus_projektfil_status').select('id').eq('project_id',projectId).eq('storage_sokvag',path).eq('sha256',sha256).maybeSingle();
+        if(check.data)continue;
+        if(!check.error)await sb.storage.from(PROJEKTFIL_BUCKET).remove([path]);
+        if(check.error)throw new Error('Registreringens svar tappades och kunde inte stämmas av. Filen har inte raderats; försök inte igen innan sidan uppdaterats.');
+        throw registered.error;
+      }
     }
     form.reset(); toast('Projektfilerna är uppladdade och kopplade till AI-underlaget.');
     await loadProjektfiler(projectId);

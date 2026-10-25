@@ -4,10 +4,11 @@
   "title": "Registrera en privat projektfil som AI-underlag (162)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["p_project", "p_sokvag", "p_anvand_i_ai"],
+  "required": ["p_project", "p_sokvag", "p_sha256", "p_anvand_i_ai"],
   "properties": {
     "p_project": {"type": "string", "format": "uuid"},
     "p_sokvag": {"type": "string", "pattern": "^[0-9a-f-]{36}/[0-9a-f-]{36}/[A-Za-z0-9][A-Za-z0-9._-]{0,199}\\.(txt|md|pdf|docx)$"},
+    "p_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "p_anteckning": {"type": ["string", "null"], "maxLength": 500},
     "p_anvand_i_ai": {"type": "boolean"}
   }

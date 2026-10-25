@@ -23,6 +23,7 @@ create table zeus_projektfiler (
   filnamn text not null check (length(filnamn) between 1 and 200),
   typ text not null check (typ in ('txt', 'md', 'pdf', 'docx')),
   storlek bigint not null check (storlek between 1 and 10485760),
+  sha256 text not null check (sha256 ~ '^[0-9a-f]{64}$'),
   anteckning text check (length(anteckning) <= 500),
   anvand_i_ai boolean not null default true,
   skapad timestamptz not null default now(),
@@ -38,9 +39,9 @@ begin
     raise exception 'zeus_spärr: projektfiler ändras bara av databasens funktioner';
   end if;
   if tg_op = 'UPDATE' then
-    if (new.id, new.project_id, new.storage_sokvag, new.filnamn, new.typ, new.storlek, new.skapad)
+    if (new.id, new.project_id, new.storage_sokvag, new.filnamn, new.typ, new.storlek, new.sha256, new.skapad)
        is distinct from
-       (old.id, old.project_id, old.storage_sokvag, old.filnamn, old.typ, old.storlek, old.skapad) then
+       (old.id, old.project_id, old.storage_sokvag, old.filnamn, old.typ, old.storlek, old.sha256, old.skapad) then
       raise exception 'zeus_spärr: en registrerad projektfil är oföränderlig';
     end if;
     new.uppdaterad := now();
@@ -57,7 +58,7 @@ revoke all on zeus_projektfiler from public, anon, authenticated, service_role;
 grant select on zeus_projektfiler to authenticated, service_role;
 
 create view zeus_projektfil_status with (security_invoker = true) as
-select f.id, f.project_id, f.filnamn, f.typ, f.storlek, f.anteckning, f.anvand_i_ai,
+select f.id, f.project_id, f.storage_sokvag, f.filnamn, f.typ, f.storlek, f.sha256, f.anteckning, f.anvand_i_ai,
        f.skapad, f.uppdaterad,
        'zeus://projekt/' || f.project_id || '/fil/' || f.id as referens,
        b.slug as bygge_slug, b.senaste_commit as bygge_commit, b.url as bygge_url
@@ -74,19 +75,23 @@ revoke all on zeus_projektbygge_referens from public, anon;
 grant select on zeus_projektbygge_referens to authenticated;
 
 create or replace function zeus_projektfil_registrera(
-  p_project uuid, p_sokvag text, p_anteckning text default null, p_anvand_i_ai boolean default true)
+  p_project uuid, p_sokvag text, p_sha256 text, p_anteckning text default null, p_anvand_i_ai boolean default true)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
-  o record; v_id uuid; v_filnamn text; v_typ text; v_mime text; v_vantad text; v_storlek bigint;
+  o record; befintlig zeus_projektfiler; v_id uuid; v_filnamn text; v_typ text; v_mime text; v_vantad text; v_storlek bigint;
 begin
   if not public.is_admin() then
     raise exception 'zeus_spärr: bara ägaren registrerar projektfiler';
   end if;
-  if not exists (select 1 from board_projects where id = p_project) then
+  perform 1 from board_projects where id = p_project for update;
+  if not found then
     raise exception 'zeus_spärr: projektet finns inte';
   end if;
   if length(coalesce(p_anteckning, '')) > 500 then
     raise exception 'zeus_spärr: anteckningen är högst 500 tecken';
+  end if;
+  if coalesce(p_sha256, '') !~ '^[0-9a-f]{64}$' then
+    raise exception 'zeus_spärr: filens sha256 saknas eller är ogiltig';
   end if;
   if coalesce(p_sokvag, '') !~ ('^' || p_project::text || '/[0-9a-f-]{36}/[A-Za-z0-9][A-Za-z0-9._-]{0,199}$') then
     raise exception 'zeus_spärr: filens sökväg tillhör inte projektet';
@@ -110,15 +115,21 @@ begin
   if v_storlek < 1 or v_storlek > 10485760 then
     raise exception 'zeus_spärr: filen ska vara 1 byte till 10 MB';
   end if;
-  if exists (select 1 from zeus_projektfiler where storage_sokvag = p_sokvag) then
-    raise exception 'zeus_spärr: filen är redan registrerad';
+  select * into befintlig from zeus_projektfiler where storage_sokvag = p_sokvag;
+  if found then
+    if befintlig.project_id = p_project and befintlig.sha256 = p_sha256 then
+      return jsonb_build_object('id', befintlig.id, 'project_id', p_project,
+        'referens', 'zeus://projekt/' || p_project || '/fil/' || befintlig.id,
+        'anvand_i_ai', befintlig.anvand_i_ai, 'idempotent', true);
+    end if;
+    raise exception 'zeus_spärr: sökvägen är redan bunden till en annan filversion';
   end if;
   if p_anvand_i_ai and (select count(*) from zeus_projektfiler where project_id = p_project and anvand_i_ai) >= 5 then
     raise exception 'zeus_spärr: högst fem filer används av AI per projekt';
   end if;
   perform set_config('zeus.projektfil_fn', '1', true);
-  insert into zeus_projektfiler(project_id, storage_sokvag, filnamn, typ, storlek, anteckning, anvand_i_ai)
-  values (p_project, p_sokvag, v_filnamn, v_typ, v_storlek, nullif(btrim(p_anteckning), ''), p_anvand_i_ai)
+  insert into zeus_projektfiler(project_id, storage_sokvag, filnamn, typ, storlek, sha256, anteckning, anvand_i_ai)
+  values (p_project, p_sokvag, v_filnamn, v_typ, v_storlek, p_sha256, nullif(btrim(p_anteckning), ''), p_anvand_i_ai)
   returning id into v_id;
   perform set_config('zeus.projektfil_fn', '', true);
   return jsonb_build_object('id', v_id, 'project_id', p_project,
@@ -132,6 +143,7 @@ begin
   if not public.is_admin() then raise exception 'zeus_spärr: bara ägaren ändrar AI-underlag'; end if;
   select project_id into v_project from zeus_projektfiler where id = p_fil for update;
   if not found then raise exception 'zeus_spärr: projektfilen finns inte'; end if;
+  perform 1 from board_projects where id = v_project for update;
   if p_anvand_i_ai and (select count(*) from zeus_projektfiler
       where project_id = v_project and anvand_i_ai and id <> p_fil) >= 5 then
     raise exception 'zeus_spärr: högst fem filer används av AI per projekt';
@@ -143,7 +155,69 @@ begin
 end $$;
 
 revoke execute on function zeus_projektfil_guard() from public, anon, authenticated, service_role;
-revoke execute on function zeus_projektfil_registrera(uuid,text,text,boolean) from public, anon, service_role;
-grant execute on function zeus_projektfil_registrera(uuid,text,text,boolean) to authenticated;
+revoke execute on function zeus_projektfil_registrera(uuid,text,text,text,boolean) from public, anon, service_role;
+grant execute on function zeus_projektfil_registrera(uuid,text,text,text,boolean) to authenticated;
 revoke execute on function zeus_projektfil_anvand(uuid,boolean) from public, anon, service_role;
 grant execute on function zeus_projektfil_anvand(uuid,boolean) to authenticated;
+
+-- Körs av CI och rullar tillbaka all testdata.
+create or replace function zeus_selftest_projektfiler()
+returns table (test text, ok boolean, detalj text)
+language plpgsql security definer set search_path = public as $$
+declare
+  owner_claims text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
+  pid uuid; fid uuid; first_id uuid; again_id uuid; i int; path text; msg text;
+begin
+  msg := null;
+  begin
+    perform set_config('request.jwt.claims', '', true);
+    insert into board_projects(name, thesis, status) values ('selftest-162', 'projektfiler', 'aktiv') returning id into pid;
+    for i in 1..6 loop
+      fid := gen_random_uuid(); path := pid || '/' || fid || '/fil' || i || '.txt';
+      insert into storage.objects(bucket_id, name, metadata)
+      values ('zeus-projektfiler', path, jsonb_build_object('mimetype','text/plain','size',100));
+      perform set_config('request.jwt.claims', owner_claims, true);
+      if i <= 5 then
+        if i = 1 then
+          first_id := (zeus_projektfil_registrera(pid,path,repeat('a',64),'test',true)->>'id')::uuid;
+          again_id := (zeus_projektfil_registrera(pid,path,repeat('a',64),'test',true)->>'id')::uuid;
+          if first_id is distinct from again_id then msg := 'idempotent registrering gav nytt id'; end if;
+        else
+          perform zeus_projektfil_registrera(pid,path,repeat(i::text,64),'test',true);
+        end if;
+      else
+        begin
+          perform zeus_projektfil_registrera(pid,path,repeat('f',64),'test',true);
+          msg := coalesce(msg,'sex aktiva filer godtogs');
+        exception when others then null;
+        end;
+      end if;
+      perform set_config('request.jwt.claims', '', true);
+    end loop;
+    perform set_config('request.jwt.claims', owner_claims, true);
+    perform zeus_projektfil_anvand(first_id,false);
+    if (select count(*) from zeus_projektfiler where project_id=pid and anvand_i_ai) <> 4 then
+      msg := coalesce(msg,'toggle ändrade inte aktivt antal');
+    end if;
+    begin
+      insert into zeus_projektfiler(project_id,storage_sokvag,filnamn,typ,storlek,sha256)
+      values(pid,pid||'/'||gen_random_uuid()||'/direkt.txt','direkt.txt','txt',10,repeat('a',64));
+      msg := coalesce(msg,'direkt insert godtogs');
+    exception when others then null;
+    end;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  test := 'projektfiler: idempotent registrering, sha256, femfilsgräns, toggle och guard';
+  ok := msg is null; detalj := coalesce(msg,'ok'); return next;
+
+  test := 'projektfiler: ACL och privata vyer';
+  ok := has_table_privilege('service_role','zeus_projektfiler','select')
+    and not has_table_privilege('service_role','zeus_projektfiler','insert')
+    and has_function_privilege('authenticated','zeus_projektfil_registrera(uuid,text,text,text,boolean)','execute')
+    and not has_function_privilege('service_role','zeus_projektfil_registrera(uuid,text,text,text,boolean)','execute')
+    and not (select public from storage.buckets where id='zeus-projektfiler');
+  detalj := case when ok then 'ok' else 'fel ACL eller publik bucket' end; return next;
+end $$;
+revoke execute on function zeus_selftest_projektfiler() from public, anon, authenticated, service_role;

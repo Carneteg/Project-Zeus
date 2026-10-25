@@ -694,6 +694,7 @@ UNDERLAG_BUCKET = "zeus-ideunderlag"
 UNDERLAG_MAX_BYTES = 10 * 1024 * 1024
 UNDERLAG_MAX_TECKEN = 60000
 UNDERLAG_MAX_SIDOR = 200
+UNDERLAG_EXTRAKTION_MAX_TECKEN = 100000
 UNDERLAG_FALT = ("titel",) + IDEA_CARD_FIELDS
 
 
@@ -723,10 +724,15 @@ def _underlag_docx(data):
     except ET.ParseError:
         raise UnderlagFel("docx-filen gick inte att tolka")
     stycken = []
+    total = 0
     for p in root.iter(ns + "p"):
         delar = [n.text or "" if n.tag == ns + "t" else "\t" if n.tag == ns + "tab" else "\n"
                  for n in p.iter() if n.tag in (ns + "t", ns + "tab", ns + "br")]
-        stycken.append("".join(delar))
+        stycke = "".join(delar)
+        total += len(stycke)
+        stycken.append(stycke)
+        if total > UNDERLAG_EXTRAKTION_MAX_TECKEN:
+            raise UnderlagFel("filens extraherade text är större än 100 000 tecken")
     return "\n".join(stycken)
 
 
@@ -742,7 +748,15 @@ def _underlag_pdf(data):
         reader = pypdf.PdfReader(io.BytesIO(data))
         if reader.is_encrypted:
             raise UnderlagFel("pdf-filen är krypterad")
-        return "\n".join((page.extract_text() or "") for page in reader.pages[:UNDERLAG_MAX_SIDOR])
+        pages = []
+        total = 0
+        for page in reader.pages[:UNDERLAG_MAX_SIDOR]:
+            text = page.extract_text() or ""
+            total += len(text)
+            if total > UNDERLAG_EXTRAKTION_MAX_TECKEN:
+                raise UnderlagFel("filens extraherade text är större än 100 000 tecken")
+            pages.append(text)
+        return "\n".join(pages)
     except UnderlagFel:
         raise
     except Exception:
@@ -1284,7 +1298,7 @@ def kravkontroll(client, task_id, worker_id):
         "p_kravversion": lage.get("uppdragets_kravversion")}).execute().data
 
 
-def make_granskare(client, task, vaxel, typ):
+def make_granskare(client, task, vaxel, typ, projektkontext=""):
     """085: the reviewer is one call through växeln with the class granska,
     charged to the same task, with no tools at all. The database reads the
     reviewer's provider from växeln's log and saves the verdict."""
@@ -1317,7 +1331,7 @@ def make_granskare(client, task, vaxel, typ):
                          "tillagg": (lage.get("produktkrav") or {}).get("tillagg") or [],
                          "kravversion": lage.get("uppdragets_kravversion"), "kravhash": lage.get("kravhash")}
         try:
-            utl = granskning.granska(modell, task.get("goal"), tester, filer, diff, avkortad, typ, lasta)
+            utl = granskning.granska(modell, (task.get("goal") or "") + projektkontext, tester, filer, diff, avkortad, typ, lasta)
         finally:
             # Same trace sequence and the cost on the task's own line.
             vaxel.calls = modell.calls
@@ -2991,6 +3005,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
     underlag = None
     karta_underlag = None
     projekt_underlag = None
+    projekt_block = ""
     if task.get("rad_id"):
         try:
             goal, extra["tool_policy"] = prepare_rad_task(
@@ -3106,13 +3121,11 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         else:
             extra["tool_policy"] = make_text_policy(Path(__file__).resolve().parent)
 
-    # 162: every project task receives one model-neutral snapshot of its
-    # selected files and latest build reference before any model is called.
+    # 162: freeze and verify the exact same project context before växeln.
     if task.get("projekt_id"):
         try:
-            projekt_underlag = load_project_context(
-                client, str(task["projekt_id"]), underlag_text
-            )
+            projekt_underlag = load_project_context(client, str(task["projekt_id"]), underlag_text)
+            projekt_block = project_context_block(projekt_underlag)
         except Exception as e:
             if lev:
                 lev.cleanup()
@@ -3120,8 +3133,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             set_task_status(client, task_id, {
                 "status": "failed", "error": reason[:500], "completed_at": now_iso(),
             }, owner=worker_id)
-            log_db_event(client, "task_failed", {"error": reason[:500]},
-                         task_id=task_id, worker_id=worker_id)
+            log_db_event(client, "task_failed", {"error": reason[:500]}, task_id=task_id, worker_id=worker_id)
             return
 
     # Every run is text-only since the purification. One model for all of
@@ -3187,7 +3199,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
     import contextlib  # local: cloud/test_runtime.py runs run_task in its own scope
     # 101: a build or project task resumes from its last verified step.
     steg = make_stegkontroll(client, worker_id, task_id) if lev else None
-    agent_in = {"goal": goal, "ratt_av": task.get("ratt_av"), "projekt_typ": task.get("projekt_typ")}
+    agent_in = {"goal": goal, "ratt_av": task.get("ratt_av"), "projekt_typ": task.get("projekt_typ"),
+                "projektkontext_digest": (projekt_underlag or {}).get("digest")}
     resumed = None
     # 105: beslutsunderlaget före arbetet, och verifierade lärdomar som data i målet.
     # Utanför agent_in, så att en omstart inte tappar sitt verifierade steg.
@@ -3199,8 +3212,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             run_goal = goal + beslut.lardomar_block(beslut_svar)
     if lev:
         run_goal += felsokning_block(task, lev)
-    if projekt_underlag:
-        run_goal += project_context_block(projekt_underlag)
+    run_goal += projekt_block
     try:
         # 143 (C2 #148 R4): ett projektuppdrag med en redan gjord push stäms av först, utan agent,
         # publicering eller push.
@@ -3255,7 +3267,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         if lev and final_status == "completed" and avstamd is None:
             ar_projekt = isinstance(lev, projekt.ProjektLeverans)
             leverera = leverera_projekt if ar_projekt else leverera_bygge
-            granskare = (make_granskare(client, task, vaxel, "projekt" if ar_projekt else "bygge")
+            granskare = (make_granskare(client, task, vaxel, "projekt" if ar_projekt else "bygge",
+                                       projekt_block if ar_projekt else "")
                          if vaxel is not None else None)
             extra_lev = {"worker_id": worker_id, "leverans": leverans_utfall} if ar_projekt else {}
             summary = ((summary or "").rstrip() + "\n\n"
