@@ -109,6 +109,10 @@ jobs:
         run: deno check supabase/functions/vaxel/index.ts
       - name: Deno-tester mot kontraktet
         run: deno test --allow-read supabase/functions/vaxel/
+      - name: Typkontroll Zeus-dialog
+        run: deno check supabase/functions/zeus-dialog/index.ts
+      - name: Deno-tester Zeus-dialog
+        run: deno test supabase/functions/zeus-dialog/
       - name: Typkontroll nyckelkontroll
         run: deno check supabase/functions/nyckelkontroll/index.ts
       - name: Deno-tester nyckelkontroll
