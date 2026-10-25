@@ -478,3 +478,8 @@ En Supabase-gren i CREATING_PROJECT kan visa bara en del av migrationshistoriken
 ### 2026-10-25 — Validera numeric-precision före append-only-lagring
 
 RPC-parametrar av typen numeric kan bära fler decimaler än numeric(p,6)-kolumner. Om insert avrundar men replay jämför originalparametern faller identiska återförsök som konflikter. Neka överprecision före första skrivning eller använd samma uttryckliga kanonisering för lagring och replay. Bevisa båda typerna (kredit och belopp) med röda/gröna DB-prov, inte bara heltal eller 0,01.
+
+
+### 2026-10-25 — Driftkvitto skiljer DB-installation från inloggad driftstatus
+
+Efter verifierad installation flyttas migrationsnumret och kontraktstestets avsiktliga driftförväntan tillsammans i en separat PR. Behåll SQL-blobben oförändrad. Ett grönt återställt självtest och identisk lagrad SQL bevisar DB-installationen; det ersätter inte positiv ägarautentisering för zeus_driftstatus eller ett prov på faktisk agentdrift.
