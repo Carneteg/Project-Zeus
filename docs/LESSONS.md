@@ -497,3 +497,8 @@ När cloud_runtime anropar run_once direkt körs varken worker.main:s första dr
 ### 2026-10-25 — budgettest ska skilja belastning från bokförd kostnad
 
 Efter146 inkluderar board_budget_status aktiva och okända centrala reservationer, medan zeus_manad_kostnad visar bokfört. En tom CI-bas dolde gamla jämförelsefelet.157 provar båda reservationstillstånden utan att sänka belastningen. Produktionskvitto:6/6 och ny499/499-logg; historiska röda loggar bevaras. Slå inte ut en ekonomisk reservation för att få ett test grönt. En enstaka grön omkörning av en omritnings-timeout gör inte UI-resan bevisat stabil.
+
+
+### 2026-10-25 — Manuellt molnprov måste välja uppdrag atomiskt
+
+Ett manuellt workflow-input räcker inte om databasen fortfarande claimar äldsta kvalificerade köpost. Mål-ID måste ingå i samma låsta SELECT ... FOR UPDATE som claimen, och en miss får aldrig falla tillbaka till FIFO. För kostnadstak ska modellbudgeten och summan av alla jobbtimeoutar räknas tillsammans före start.

@@ -46,6 +46,7 @@ class DB:
     def __init__(self):
         self.calls, self.fail_save = [], False
         self.rpcs, self.fail_report = [], False
+        self.rpc_rows = {}
         self.rows = {'agent_workers': [], 'zeus_workspaces': [{'id': 'zeus-id', 'slug': 'zeus', 'status': 'aktiv', 'vaxel_pa': True}], 'zeus_cloud_files': [], 'zeus_installningar': [{'nyckel':'moln.checkpoint_fil_max_kb','varde':200},{'nyckel':'moln.checkpoint_totalt_max_kb','varde':5000},{'nyckel':'exekverare.via_vaxel','varde':True}]}
 
     def table(self, name): return Query(self, name)
@@ -55,7 +56,7 @@ class DB:
         def execute():
             if self.fail_report:
                 raise RuntimeError('SYNTHETIC-SECRET-DO-NOT-ECHO')
-            return types.SimpleNamespace(data={})
+            return types.SimpleNamespace(data=self.rpc_rows.get(name, {}))
         return types.SimpleNamespace(execute=execute)
 
 
@@ -150,6 +151,39 @@ class RuntimeTests(unittest.TestCase):
             m.run_once(worker, db, self.root)
         self.assertEqual(db.rpcs, [])
         self.assertIn('cloud_drift_report_failed', [event[0] for event in worker.events])
+
+    def test_targeted_run_claims_only_the_exact_task_and_never_uses_queue_fallback(self):
+        worker, db = self.worker()
+        target = '11111111-2222-4333-8444-555555555555'
+        db.rpc_rows['claim_specific_task_ws'] = [{
+            'id': target, 'goal': 'Write a note', 'workspace_id': 'zeus-id',
+        }]
+        worker.claim_next_task = Mock(side_effect=AssertionError('queue fallback used'))
+        with patch.dict(os.environ, {'GITHUB_SHA': 'b' * 40, 'ZEUS_TARGET_TASK_ID': target}):
+            self.assertEqual(m.run_once(worker, db, self.root), 0)
+        self.assertIn(('claim_specific_task_ws', {
+            'p_worker_id': 'cloud-id', 'p_workspaces': ['zeus'], 'p_task_id': target,
+        }), db.rpcs)
+        self.assertEqual(worker.statuses[0], ('running', 'cloud-id'))
+
+    def test_targeted_run_stays_idle_when_the_exact_task_is_not_eligible(self):
+        worker, db = self.worker()
+        target = '11111111-2222-4333-8444-555555555555'
+        db.rpc_rows['claim_specific_task_ws'] = []
+        worker.claim_next_task = Mock(side_effect=AssertionError('queue fallback used'))
+        with patch.dict(os.environ, {'GITHUB_SHA': 'b' * 40, 'ZEUS_TARGET_TASK_ID': target}):
+            self.assertEqual(m.run_once(worker, db, self.root), 0)
+        self.assertEqual(worker.statuses, [])
+        self.assertIn('cloud_idle', [event[0] for event in worker.events])
+
+    def test_targeted_run_rejects_invalid_identity_before_any_queue_claim(self):
+        worker, db = self.worker()
+        worker.claim_next_task = Mock(side_effect=AssertionError('queue fallback used'))
+        with patch.dict(os.environ, {'GITHUB_SHA': 'b' * 40, 'ZEUS_TARGET_TASK_ID': 'not-a-uuid'}):
+            with self.assertRaisesRegex(ValueError, 'targeted task identity'):
+                m.run_once(worker, db, self.root)
+        self.assertEqual(worker.statuses, [])
+        self.assertEqual(worker.releases, ['cloud-id'])
 
     def test_cloud_refuses_workspace_without_switchboard_before_claim(self):
         worker, db = self.worker()
