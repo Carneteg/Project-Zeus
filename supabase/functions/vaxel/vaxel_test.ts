@@ -115,8 +115,8 @@ Deno.test("topp vid kritisk uppgift eller efter tröskeln för underkännanden",
 });
 
 Deno.test("inställningar ur databasen, kodens värde bara som standard", () => {
-  assertEquals(settingInt({ "vaxel.max_forsok": 5 }, "vaxel.max_forsok", 3), 5);
-  assertEquals(settingInt({}, "vaxel.max_forsok", 3), 3);
+  assertEquals(settingInt({ "vaxel.max_forsok": 2 }, "vaxel.max_forsok", 2), 2);
+  assertEquals(settingInt({}, "vaxel.max_forsok", 2), 2);
 });
 
 Deno.test("kostnader: uppskattningen är en övre gräns, cache och långt underlag ur priskatalogen", () => {

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/zeus-dialog/error.v1.json",
+  "title": "Zeus-dialog: säkert felsvar",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "error"],
+  "properties": {
+    "contract_version": {"const": 1},
+    "error": {"enum": ["invalid_request", "unauthorized", "context_unavailable", "model_unavailable", "internal_error"]},
+    "message": {"type": "string", "maxLength": 500},
+    "trace_id": {"type": ["string", "null"]}
+  }
+}

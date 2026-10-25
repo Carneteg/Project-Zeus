@@ -51,7 +51,7 @@ CHECKSUMS = {
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "7fff804969891d0ebbf800b77dbe5201c5839b1ece3800742bcf8dc8a64e9bda",
+    "installningar.json": "238f07ec83c42cffe59648f4b3e1b843e263ed914f46555c107ad21260c6bec4",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -147,8 +147,11 @@ CHECKSUMS = {
     "rpc/zeus_utskick_pausa.response.schema.json": "ed56f41761435f3eb5f3913532de90aff76b964b57155158fa9db6695013e8ed",
     "rpc/zeus_utskick_svar_hanterad.args.schema.json": "99d5768be799938cd6ef3c45800b03ce196eeff6785076f48ec1d23969929df5",
     "rpc/zeus_utskick_svar_hanterad.response.schema.json": "158f164034a6724ea3b3e119a7b105e74327703839b437c260dae4c5f7a2b6a5",
-    "sites-access.json": "72ad530f9a00d9e142a83ff6356c3696793572da8781535cea33ff17a0acf14e",
+    "sites-access.json": "0fe0fd1a819b43392b30a35bb78299430f72e36511cdf962070b8457e1643d59",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
+    "zeus-dialog/error.schema.json": "3f47102ec9b9c0444b8367e36939d8feed891ce46ca327bb546629b55beef2c2",
+    "zeus-dialog/request.schema.json": "12c3ab619cbdcbe0bfef8f8cfa43287b36d95947b95010151eee93511749aff2",
+    "zeus-dialog/response.schema.json": "fad59bec5709f3130b39dd578884a8a12d1bef2c773bcefcf8b199a95ec5ca1f",
     "vaxel/error.schema.json": "27f0eeb6335589a421b701148e3beddd24f551d864dc1d814ad3261706936870",
     "vaxel/request.schema.json": "c02d8b6d5ee7e21610f41cdc7ac56125eebd973e1a92deab055656725ef5220b",
     "vaxel/response.schema.json": "36abb4db149f0a01c7a5c8bbaffdd1fadc76434d0d447d407341f26f9c630684",
@@ -491,6 +494,32 @@ class Vaxeln(unittest.TestCase):
             self.assertEqual(sha(copy), sha(CONTRACTS / rel), f"Edge Functionens kopia av {rel} skiljer sig")
 
 
+
+class ZeusDialogen(unittest.TestCase):
+    def test_contract_copies_env_owner_and_live_origin(self):
+        root = REPO / "supabase" / "functions" / "zeus-dialog"
+        for name in ("request.schema.json", "response.schema.json", "error.schema.json"):
+            self.assertEqual(sha(root / "schemas" / name), sha(CONTRACTS / "zeus-dialog" / name), name)
+        src = (root / "index.ts").read_text(encoding="utf-8")
+        self.assertIn('rpc("is_admin"', src)
+        self.assertIn('if (!owner)', src)
+        self.assertIn('"https://zeus-kommandobrygga.tobias-carneteg.chatgpt.site"', src)
+        self.assertIn('req.method === "OPTIONS"', src)
+        self.assertIn('"/functions/v1/vaxel"', src)
+        allowed = set(load("installningar.json")["infrastruktur_env"]["supabase/functions/zeus-dialog"])
+        used = set(re.findall(r'Deno\.env\.get\("([A-Z_]+)"\)', src))
+        self.assertEqual(used, allowed)
+        self.assertEqual(load("sites-access.json")["functions"]["zeus-dialog"],
+                         "zeus-dialog/request.schema.json")
+
+    def test_dialog_has_no_tools_or_browser_chosen_model(self):
+        src = (REPO / "supabase" / "functions" / "zeus-dialog" / "index.ts").read_text(encoding="utf-8")
+        request = load("zeus-dialog/request.schema.json")
+        self.assertNotIn("model", request["properties"])
+        self.assertNotIn("tools", request["properties"])
+        self.assertNotRegex(src, r'request:\s*\{[^}]*tools', "dialogen får inte skicka verktyg")
+
+
 class Nyckelkontrollen(unittest.TestCase):
     def test_contract_files_exist_and_env_is_infrastructure_only(self):
         reg = load("installningar.json")
@@ -509,6 +538,7 @@ class Nyckelkontrollen(unittest.TestCase):
         self.assertIn("...cors(origin)", src)
         # Kommandobryggan på Vercel (2026-10-15) och den gamla adressen; inget jokertecken.
         self.assertIn('"https://project-zeus-sites-admin.vercel.app"', src)
+        self.assertIn('"https://zeus-kommandobrygga.tobias-carneteg.chatgpt.site"', src)
         self.assertNotIn('"Access-Control-Allow-Origin": "*"', src)
         self.assertIn("authorization, x-client-info, apikey, content-type", src)
 
