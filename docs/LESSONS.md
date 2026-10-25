@@ -504,3 +504,12 @@ Efter146 inkluderar board_budget_status aktiva och okända centrala reservatione
 Ett manuellt workflow-input räcker inte om databasen fortfarande claimar äldsta kvalificerade köpost. Mål-ID måste ingå i samma låsta SELECT ... FOR UPDATE som claimen, och en miss får aldrig falla tillbaka till FIFO. För kostnadstak ska modellbudgeten och summan av alla jobbtimeoutar räknas tillsammans före start.
 
 Kostnadstak för flerjobbiga workflows måste räkna med faktureringsavrundning per jobb, inte bara summan av timeout-minutes. Ej installerade migrationsvillkor ska bindas explicit i driftordningen när en ny parallell claim speglar den nuvarande produktionsversionen.
+
+
+### 2026-10-25 — Kimi analysis is not native Swarm
+
+Use the existing Vaxeln for model-only Kimi analysis; no parallel direct client
+or budget ledger. A request builder plus simulated fixtures is not a live
+connection or an atomic reservation proof. Preserve explicit synthetic status.
+Managed plugin up-to-date does not prove upstream OpenClaw CLI support.
+Verify actual model/token/cache billing semantics before activating paid calls.

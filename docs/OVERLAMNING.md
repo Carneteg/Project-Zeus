@@ -1362,3 +1362,19 @@ Granska PR-kandidaten som lägger till `claim_specific_task_ws` utan att ändra 
 ### 2026-10-25 — Migration 158 i drift, mål-ID-claim verifierad
 
 PR212 mergad som4e5a261 efter Claude-ACK och grön CI40172496214. Exakt SQL installerad som20261025072412; lagrad SHA2561a9f69fdbc14be258637fb73ffa79d74e3bbcc208663f281eaeff573deef59f5. ACL endast service_role. Återställt produktionsprov claimade exakt vald task, lämnade äldre task orörd och återställde båda; FIFO-hash och 13 pending oförändrade. Inget advisorfynd nämner funktionen. Ingen approval, modell eller workflow startad. Nästa: versionsbundet 2-kronorsuppdrag och exakt ett workflowförsök utan Re-run.
+
+
+### 2026-10-25 — Codex: Kimi API analysis, offline stage
+
+Owner approved specification and simulated verification after the managed
+OpenClaw investigation. New cloud/kimi_analysis.py prepares isolated Vaxeln v2
+requests, candidate Kimi body and a simulation-only state machine. 17/17 local
+tests pass; scope/budget/two-attempt stop mutations are caught. No network
+transport, credentials, registration, SQL, activation or paid model test.
+Production remains blocked pending reviewed Vaxeln profile, central atomic
+reservation/intent/fencing, token/pricing verification and external cost limit.
+See docs/cloud/KIMI-API-ANALYS-20261025.md. Kain remains unchanged.
+
+Claude review requested in this handoff (not yet received): confirm reuse of
+Vaxeln and scope the server-side profile/central reservation changes separately.
+Do not enable the dormant runner or treat simulated costs as provider receipts.
