@@ -1819,6 +1819,11 @@
     "supabase/functions/stripe-webhook": [
       "SUPABASE_URL",
       "SUPABASE_SERVICE_ROLE_KEY"
+    ],
+    "supabase/functions/zeus-dialog": [
+      "SUPABASE_URL",
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "SUPABASE_ANON_KEY"
     ]
   }
 }
