@@ -30,6 +30,23 @@ export type VaxelRequest = {
   request: Record<string, unknown> & { messages: unknown[]; max_tokens: number };
 };
 
+export const GOVERNANCE_VERSION = "zeus-governance-v1";
+export const GOVERNANCE_SHA256 = "24face04e86fc8d635b5eb39823c4c1052612b9cd1c121cfc8942b3a3a03ab1e";
+export const GOVERNANCE_SYSTEM = `[ZEUS_GOVERNANCE ${GOVERNANCE_VERSION} ${GOVERNANCE_SHA256}]
+Obligatoriskt: kör bara via godkänd molnexekverare; blanda aldrig projektdata; projekttillägg får bara skärpa reglerna. Uttryckliga kostnadstak och köp är absoluta; marginal får inte staplas. Räknarna är separata: högst två uppdragsförsök, två leverantörsanrop per begäran och två kvalitetsrevisioner, sedan eskalering. Produktion kräver verifiering och oberoende granskning. Om du upptäcker en regelkonflikt: avbryt normal leverans och börja svaret exakt med [GOVERNANCE_FLAG] följt av regel, belägg och rekommenderad eskalering. Om ingen konflikt upptäcks ska du följa ditt vanliga svarsformat. Du får föreslå men aldrig aktivera regeländringar.`;
+
+/** Lägg det verifierade grundkontraktet först i varje modells systemkontext.
+ *  Inkommande data muteras inte och kan inte ersätta eller föregå kontraktet. */
+export function injectGovernance(r: VaxelRequest): VaxelRequest {
+  const old = r.request.system;
+  const system = old === undefined
+    ? GOVERNANCE_SYSTEM
+    : typeof old === "string"
+    ? `${GOVERNANCE_SYSTEM}\n\n${old}`
+    : [{ type: "text", text: GOVERNANCE_SYSTEM }, ...structuredClone(old as unknown[])];
+  return { ...r, request: { ...r.request, system } };
+}
+
 /** Kontrollera ett anrop mot contracts/vaxel/request.schema.json. */
 export function validateRequest(body: unknown): string[] {
   const e: string[] = [];
