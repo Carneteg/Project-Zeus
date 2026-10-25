@@ -144,7 +144,7 @@ Deno.serve(async (req: Request) => {
     const nyckel = new Map<string, Nyckelstatus>();
     for (const k of nycklar) if (!nyckel.has(k.kind)) nyckel.set(k.kind, k);
     const viloMinuter = settingInt(settings, "vaxel.otillganglig_minuter", 60);
-    const maxForsok = settingInt(settings, "vaxel.max_forsok", 3);
+    const maxForsok = settingInt(settings, "vaxel.max_forsok", 2);
     const timeoutMs = settingInt(settings, "vaxel.timeout_s", 120) * 1000;
 
     const base = { workspace_id: wsId, task_id: r.task_id ?? null, klass: r.klass, kritisk: r.kritisk ?? false, topp,
