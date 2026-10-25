@@ -316,8 +316,8 @@ function constantTimeEqual(left: string, right: string): boolean {
 }
 
 /** Server-till-server-anrop får använda antingen exakt registrerad service_role-nyckel eller
- * en av projektets registrerade sb_secret-nycklar. Gatewayn verifierar nyckeln;
- * den exakta jämförelsen här hindrar publishable och okända nycklar. */
+ * en av projektets registrerade sb_secret-nycklar. Funktionskoden verifierar
+ * nyckeln exakt och hindrar publishable och okända nycklar. */
 export function serviceRoleCaller(
   authHeader: string | null,
   apiKeyHeader: string | null,
