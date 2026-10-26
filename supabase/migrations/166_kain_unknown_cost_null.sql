@@ -88,7 +88,7 @@ create or replace function public.kain_unknown_task_guard_166()
 returns trigger language plpgsql security definer set search_path=public as $$
 begin
   if old.cost_sek is null and old.status in ('completed','failed','cancelled')
-     and exists(select 1 from kain_uppdrag k join zeus_uppdrag_reservation r on r.task_id=k.task_id
+     and exists(select 1 from public.kain_uppdrag k join public.zeus_uppdrag_reservation r on r.task_id=k.task_id
        where k.task_id=old.id and k.status in ('completed','failed','cancelled')
          and k.cost_sek is null and r.status='okand_kostnad')
      and (new.status in ('pending','claimed','running','cancelled')
