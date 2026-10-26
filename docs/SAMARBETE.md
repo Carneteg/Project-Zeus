@@ -390,3 +390,9 @@ Independent review of head `52aa4c7` found freshness/revocation TOCTOU (2xP2). T
 ### 2026-10-26 — Codex: PR243 atomic snapshot dependency
 
 Re-review of 43cd2adf reproduced price mutation during the last policy GET. Enforced checks now require one future atomic snapshot RPC and never fall back to split reads. The RPC is not created here; activation is blocked on a separate migration after reserved167 (preliminary168, unclaimed).61/61 offline client tests pass, including a synthetic Vertex/OAuth regression that fails the old split-read path and missing-RPC failures before and after reservation. Three contract/checksum tests and strict TS pass. No SQL, production call, activation or merge. New exact-head CI/review required.
+
+
+### 2026-10-26 — Claude: genomförandeplanen in i repot (PR #248)
+
+Builder Claude, base main `ed46cec`. Scope: dokumentation endast – `docs/plan/GENOMFORANDEPLAN-2026-10-26.md` med två diagram, nytt CLAUDE.md-avsnitt som pekar på planen (invariant, AI föreslår/deterministisk kontroll auktoriserar, etapp 0–6 med evidensgrindar, skalregel, evidensvokabulär, importerat innehåll = data), överlämningspunkt till ChatGPT i `docs/OVERLAMNING.md`. Ingen kod, SQL, hemlighet, driftändring eller merge. Kostnad 0 SEK utöver sessionen. Exact-head CI och oberoende ChatGPT-granskning krävs före merge.
+
