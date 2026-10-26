@@ -1804,8 +1804,18 @@ def run_agent(goal, approval_handler=None, abort_check=None, **kwargs):
                 if abort_check():
                     ABORT.set()
                     return
-            except Exception:
-                pass
+            except Exception as exc:
+                # Cancellation checks are a safety boundary. A database/read
+                # failure must stop the run rather than silently permit more
+                # model calls or tool actions.
+                try:
+                    abort_check.last_reason = (
+                        f"avbrottskontrollen misslyckades: {type(exc).__name__}: {str(exc)[:200]}"
+                    )
+                except Exception:
+                    pass
+                ABORT.set()
+                return
 
     if abort_check:
         threading.Thread(target=watch, name="zeus-avbrott", daemon=True).start()
@@ -1908,16 +1918,44 @@ def _run_agent(
     empty_replies = 0
     text_replies = 0
     last_text = ""
+
+    def abort_requested():
+        if ABORT.is_set():
+            return True
+        if not abort_check:
+            return False
+        try:
+            return bool(abort_check())
+        except Exception as exc:
+            # The cancellation channel is fail-closed. Continuing here can
+            # spend money or write after the owner has stopped the task.
+            try:
+                abort_check.last_reason = (
+                    f"avbrottskontrollen misslyckades: {type(exc).__name__}: {str(exc)[:200]}"
+                )
+            except Exception:
+                pass
+            ABORT.set()
+            return True
+
+    def abort_outcome(step, before=None):
+        task_state["status"] = "aborted"
+        reason = str(getattr(abort_check, "last_reason", "") or "").strip()
+        payload = {"step": step}
+        if before:
+            payload["before"] = before
+        if reason:
+            payload["reason"] = reason[:240]
+        emit("aborted", payload)
+        summary = "Run aborted before completion."
+        if reason:
+            summary = f"Run aborted: {reason[:240]}"
+        print("ABORTED by kill switch / cancel.", reason)
+        return {"status": "aborted", "summary": summary, "task_state": task_state}
+
     for step in range(1, MAX_STEPS + 1):
-        if ABORT.is_set() or (abort_check and abort_check()):
-            task_state["status"] = "aborted"
-            emit("aborted", {"step": step})
-            print("ABORTED by kill switch / cancel.")
-            return {
-                "status": "aborted",
-                "summary": "Run aborted before completion.",
-                "task_state": task_state,
-            }
+        if abort_requested():
+            return abort_outcome(step)
 
         task_state["current_step"] = step
 
@@ -1941,6 +1979,30 @@ def _run_agent(
         print("OBSERVE")
 
         response = ask_agent(goal, history, task_state)
+
+        # A stop can arrive while the paid model call is in flight. Re-check
+        # synchronously before interpreting or executing its answer.
+        if abort_requested():
+            return abort_outcome(step, "model_response")
+
+        stop_reason = str(getattr(response, "stop_reason", "") or "")
+        if stop_reason == "max_tokens":
+            task_state["status"] = "max_tokens"
+            task_state["last_error_type"] = "max_tokens"
+            task_state["recovery_hint"] = (
+                "Minska uppgiften eller höj ett uttryckligen godkänt tokentak; "
+                "fortsätt inte automatiskt."
+            )
+            emit("max_tokens", {"step": step, "stop_reason": stop_reason})
+            print("SAFETY STOP: model response reached max_tokens.")
+            return {
+                "status": "max_tokens",
+                "summary": (
+                    "Modellsvaret stoppades av max_tokens innan ett komplett "
+                    "och verifierbart steg fanns. Ingen automatisk fortsättning gjordes."
+                ),
+                "task_state": task_state,
+            }
 
         calls = [b for b in response.content if b.type == "tool_use"]
 
@@ -2047,13 +2109,27 @@ def _run_agent(
             })
             continue
 
-        if ABORT.is_set():
-            task_state["status"] = "aborted"
-            emit("aborted", {"step": step, "before": call.name})
-            print("ABORTED by kill switch / cancel before", call.name)
+        if abort_requested():
+            return abort_outcome(step, call.name)
+
+        failed_signature = {"action": call.name, "arguments": args}
+        if failed_signature in task_state["do_not_repeat"]:
+            task_state["status"] = "repeated_tool_failure"
+            task_state["loop_detected"] = True
+            task_state["last_error_type"] = "repeated_tool_failure"
+            task_state["recovery_hint"] = (
+                "Samma misslyckade verktygsanrop får inte köras igen. "
+                "Rätta indata eller stoppa."
+            )
+            emit("repeated_tool_failure", {
+                "step": step, "action": call.name, "args": maskera(args)
+            })
             return {
-                "status": "aborted",
-                "summary": "Run aborted before completion.",
+                "status": "repeated_tool_failure",
+                "summary": (
+                    f"Stoppade före ett upprepat misslyckat anrop till {call.name}; "
+                    "inga fler verktygs- eller modellanrop gjordes."
+                ),
                 "task_state": task_state,
             }
 

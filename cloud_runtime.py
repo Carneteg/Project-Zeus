@@ -199,7 +199,8 @@ def task_tool_policy(root, mode, worker_policy):
     in Zeus checkpoints. A Zeus text task keeps the docs/cloud/ scope."""
     def policy(name, args):
         if name == 'run_shell':
-            return SHELL_DENIED
+            return ({**SHELL_DENIED, 'terminal': True}
+                    if mode == 'rad_text' else SHELL_DENIED)
         if mode == 'bygge':
             if name in ('read_file', 'write_file') and worker_policy is None:
                 return {'success': False, 'message': 'The build has no worktree policy; no files are touched.'}
