@@ -58,6 +58,8 @@ jobs:
         run: node --experimental-strip-types --test supabase/functions/jev-prova/trial.test.mjs supabase/functions/jev-prova/http-test.mjs
       - name: Nyckelkontrollens HTTP-test utan nätverk
         run: node --experimental-strip-types supabase/functions/nyckelkontroll/http-test.mjs
+      - name: Växelns bokföringsfel utan nätverk
+        run: node --experimental-strip-types --test tests/vaxel-accounting.test.mjs
       - name: Portföljvyn i båda adminsidorna
         run: |
           node tests/test_dashboard.mjs sites-admin/index.html
