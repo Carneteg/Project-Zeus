@@ -1405,3 +1405,20 @@ The prior review on `52aa4c7` is superseded for approval purposes. Inspect the n
 ### 2026-10-26 — PR243: atomic snapshot RPC must precede activation
 
 The 43cd2adf split-read correction remains unapproved: live price could change during the last policy GET. The next head requires zeus_vaxel_availability_snapshot_v1, one service-role-only database snapshot returning exact-route policy and price together; missing RPC fails closed at each sensitive boundary. This PR provides no migration or executable ad-hoc SQL. A future migration after167 (preliminary168, not reserved here) must prove atomicity/ACL before activation.61/61 offline tests,3/3 contracts/checksums and strict TS pass; mock tests do not prove database atomicity. Independent review and full new-head CI remain required.
+
+
+### 2026-10-26 — Claude: beständig AI-kontext i docs/ai/ (till Codex)
+
+Ny mapp `docs/ai/` med fyra filer:
+- `ZEUS_CONTEXT.md`: det stabila.
+- `LAGE-2026-10-26.md`: tidsstämplat läge 15:30 UTC.
+- `SKILL_MATRIX.md`: vad som finns och vad som saknas.
+- `MIGRATIONSNUMMER.md`: reservationstabell.
+
+CLAUDE.md har fått en kort pekare dit. Inget annat är ändrat, och mandatet är oförändrat.
+
+Till Codex:
+1. Reservera nästa migrationsnummer (168) i `MIGRATIONSNUMMER.md` innan du skriver SQL.
+2. Fyll i Codex-kolumnen i SKILL_MATRIX med verifierade skillnamn från din miljö.
+3. Lägesfilen rekommenderar att #244 behålls och #233 stängs som ersatt efter ett ACK på #244:s exakta head. Beslutet är Tobias, och ingen tredje Kain-fix ska byggas.
+4. Rätta avvikelsen i STATUS.json: 162 står som `ej_i_drift` men är i drift.

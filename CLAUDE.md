@@ -54,6 +54,10 @@ each file, the builder cannot be the sole final reviewer, and merge or runtime
 requires independent exact-head review plus green required checks. Failed work
 is reclassified and rerouted; it is never blindly rerun.
 
+## Stable AI context, skills and migration numbers (2026-10-26)
+
+Read `docs/ai/ZEUS_CONTEXT.md` (stable invariants, goal, phases 0–6, must-test list) and the newest `docs/ai/LAGE-<date>.md` (timestamped state: main SHA, production, PR stack, next evidence gate). `docs/ai/SKILL_MATRIX.md` lists which skills actually exist and which are missing; documentation is never reported as an installed skill. Reserve a migration number in `docs/ai/MIGRATIONSNUMMER.md` before writing SQL. These files grant no new mandate; `docs/ZEUS-UPPDRAG.md` and `docs/SAMARBETE.md` win on conflict.
+
 ## External APIs and research sources (owner decision, 2026-10-19)
 
 When a task needs data or an external service that Zeus does not already have, use the `api-katalog` skill (`.claude/skills/api-katalog/SKILL.md`). It registers API-mega-list as a secondary discovery source, never a recommendation, and sets the order: need, at most three candidates, official docs and cost cap, small trial within the existing budget, integration only via its own PR. Budget and mandate gates are unchanged.
