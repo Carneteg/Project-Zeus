@@ -5422,7 +5422,7 @@ function d2Status(){
  const who=($('who')?.textContent||'').trim(),av=$('d2Avatar');
  if(av){const del=who.split('@')[0].split(/[._-]+/).filter(Boolean);av.textContent=del.length?(del[0][0]+(del[1]?.[0]||'')).toUpperCase():'';av.hidden=!who;av.title=who;}
 }
-for(const id of ['overviewRun','syncStatus','who']){const n=$(id);if(n)new MutationObserver(d2Status).observe(n,{childList:true,characterData:true,subtree:true});}
+for(const id of ['overviewRun','syncStatus','who']){const n=$(id);if(n)new MutationObserver(()=>{d2Status();if(id==='overviewRun'&&typeof aktivtProjekt==='function'&&aktivtProjekt())ritaProjektVy();}).observe(n,{childList:true,characterData:true,subtree:true});}
 function d2Vy(){document.body.classList.toggle('d2-projekt',resolveView(location.hash).view==='projekt');}
 window.addEventListener('hashchange',d2Vy);
 d2Status();d2Vy();
