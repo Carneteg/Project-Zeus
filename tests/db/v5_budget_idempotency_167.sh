@@ -333,4 +333,81 @@ else
   fail=1
 fi
 
+# Saknat, icke-finit och negativt runnerutfall är okänd effekt: kedjan blir
+# sticky men något påhittat belopp eller avstämningstid får inte lagras.
+invalid_runner_case() {
+  SUFFIX=$1
+  VALUE=$2
+  RUN_ID=$3
+  LABEL=$4
+  MARKER="ZEUS_CLOUD_AUTH_V5_209902$SUFFIX"
+  $Q -c "select zeus_v5_test_godkand_pilot('$MARKER')" >/dev/null
+  $Q >/dev/null <<SQL
+select set_config('request.jwt.claims', '$SERVICE', false);
+select zeus_v5_dispatch_reservera('$MARKER', 0.078, 100,
+  'https://docs.github.com/en/billing/reference/actions-minute-multipliers', repeat('f',64), now());
+select zeus_v5_dispatch_bind('$MARKER',
+  (select dispatch_nonce from zeus_v5_piloter where markor='$MARKER'), $RUN_ID, 1);
+select zeus_v5_pilot_slutfor('$MARKER', 'klar', $VALUE);
+SQL
+  INVALID_STATE=$($Q -c "select lage||'|'||reservationslage||'|'||(runner_faktisk_sek is null)||'|'||(runner_avstamd_at is null) from zeus_v5_piloter where markor='$MARKER'")
+  if [ "$INVALID_STATE" != "okand_kostnad|okand_kostnad|true|true" ]; then
+    echo "v5 integration 167: ogiltig runner $LABEL lagrades eller blev inte sticky ($INVALID_STATE)"
+    fail=1
+  elif $Q >/dev/null 2>"$TMP/runner-invalid-$LABEL.err" <<SQL
+select set_config('request.jwt.claims', '$SERVICE', false);
+select zeus_v5_pilot_slutfor('$MARKER', 'klar', 0.5000);
+SQL
+  then
+    echo "v5 integration 167: lägre retry frisläppte ogiltig runner $LABEL"
+    fail=1
+  elif ! grep -q 'får inte frisläppas' "$TMP/runner-invalid-$LABEL.err"; then
+    echo "v5 integration 167: retry efter ogiltig runner $LABEL nekades av fel orsak"
+    cat "$TMP/runner-invalid-$LABEL.err"
+    fail=1
+  fi
+}
+
+invalid_runner_case 06 null 91670006 null
+invalid_runner_case 07 "'NaN'::numeric" 91670007 nan
+invalid_runner_case 08 "'Infinity'::numeric" 91670008 infinity
+invalid_runner_case 09 "-1.0000" 91670009 negativ
+echo "v5 integration 167: null, NaN, Infinity och negativ runner blev sticky utan lagrat belopp: ok"
+
+# Obunden numeric ska även kunna bokföra ett extremt men ändligt belopp utan
+# overflow/rollback till aktiv kedja. Körs sist eftersom det därefter korrekt
+# förbrukar den globala månadsbudgeten.
+$Q -c "select zeus_v5_test_godkand_pilot('ZEUS_CLOUD_AUTH_V5_20990210')" >/dev/null
+$Q >/dev/null <<SQL
+select set_config('request.jwt.claims', '$SERVICE', false);
+select zeus_v5_dispatch_reservera('ZEUS_CLOUD_AUTH_V5_20990210', 0.078, 100,
+  'https://docs.github.com/en/billing/reference/actions-minute-multipliers', repeat('0',64), now());
+select zeus_v5_dispatch_bind('ZEUS_CLOUD_AUTH_V5_20990210',
+  (select dispatch_nonce from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990210'), 91670010, 1);
+SQL
+EXTREME_MONTH_BEFORE=$($Q -c "select zeus_manad_kostnad('$WS')")
+EXTREME_RESERVED_BEFORE=$($Q -c "select zeus_budget_reserverat()")
+$Q >/dev/null <<SQL
+select set_config('request.jwt.claims', '$SERVICE', false);
+select zeus_v5_pilot_slutfor('ZEUS_CLOUD_AUTH_V5_20990210', 'klar', 100000000.0000);
+SQL
+EXTREME_OK=$($Q -c "select lage='okand_kostnad' and reservationslage='okand_kostnad' and runner_faktisk_sek=100000000.0000 and runner_avstamd_at is not null and zeus_manad_kostnad('$WS')-$EXTREME_MONTH_BEFORE=100000000.0000 and zeus_budget_reserverat()=$EXTREME_RESERVED_BEFORE from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990210'")
+if [ "$EXTREME_OK" != "t" ]; then
+  echo "v5 integration 167: extrem ändlig runnerkostnad bokfördes inte sticky och fullständigt"
+  fail=1
+elif $Q >/dev/null 2>"$TMP/runner-extreme-retry.err" <<SQL
+select set_config('request.jwt.claims', '$SERVICE', false);
+select zeus_v5_pilot_slutfor('ZEUS_CLOUD_AUTH_V5_20990210', 'klar', 0.5000);
+SQL
+then
+  echo "v5 integration 167: lägre retry frisläppte extrem runnerkostnad"
+  fail=1
+elif grep -q 'får inte frisläppas' "$TMP/runner-extreme-retry.err"; then
+  echo "v5 integration 167: extrem ändlig runnerkostnad bokfördes fullt, blev sticky och lägre retry nekades: ok"
+else
+  echo "v5 integration 167: retry efter extrem runnerkostnad nekades av fel orsak"
+  cat "$TMP/runner-extreme-retry.err"
+  fail=1
+fi
+
 exit $fail

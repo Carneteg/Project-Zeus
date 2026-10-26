@@ -70,6 +70,10 @@ modellpris via växellogg och settlement till känd slutavräkning, samt bevisar
 att faktisk kostnad över reservationen bokförs men aldrig frisläpper kedjan.
 Ett separat månadsskiftesprov backdaterar pilotens skapandetid och bevisar att
 runnerkostnaden ändå bokförs i den månad då den atomiskt avstäms.
+Regressionen provar dessutom `NULL`, `NaN`, `Infinity` och negativ runnerkostnad
+som sticky okända utan lagrat belopp, samt ett extremt men ändligt belopp över
+`numeric(12,4)`-området som måste bokföras fullständigt utan overflow eller
+möjlighet till lägre retry.
 
 Den globala reservationen ligger avsiktligt kvar i sin helhet medan piloten är
 aktiv. Samtidiga växelreservationer kan därför räknas dubbelt mot 500-kronors-
