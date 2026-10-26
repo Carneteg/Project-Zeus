@@ -33,7 +33,9 @@ ingen produktion har ändrats av denna PR.
   globala 500-kronorsgrinden behåller kostnaden i avstämningsmånaden även om
   piloten skapades månaden före. Saknat, icke-finit, negativt eller högre
   runnerkvitto än 7,80 gör kedjan sticky `okand_kostnad`; ett senare lägre
-  retry kan inte frisläppa reservationen.
+  retry kan inte frisläppa reservationen. Ett ändligt icke-negativt kvitto
+  över 7,80 bokförs ändå i sin helhet och med oföränderlig avstämningstid,
+  samtidigt som hela kedjereservationen ligger kvar.
 - Växelledgern binds först i en `AFTER INSERT`-trigger och följs sedan på varje
   settlement-uppdatering. Det gör kontrollen oberoende av andra BEFORE-
   triggers. Faktisk kostnad över en enskild reservation, eller faktisk plus

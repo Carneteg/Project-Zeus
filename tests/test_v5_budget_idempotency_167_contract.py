@@ -80,8 +80,10 @@ class V5BudgetIdempotency167Contract(unittest.TestCase):
         self.assertIn("m.steg = 'publicerad'", CODE)
         self.assertIn("m.mal_ref ~ '^zeus/b-'", CODE)
         self.assertIn("zeus_moln_bygge_testfel", CODE)
-        self.assertIn("runnerkostnad_okand_ogiltig_eller_over_reservation", CODE)
+        self.assertIn("runnerkostnad_okand_eller_ogiltig", CODE)
+        self.assertIn("runnerkostnad_over_reservation", CODE)
         self.assertIn("p_runner_faktisk_sek > p.runner_reserv_sek", CODE)
+        self.assertIn("runner_faktisk_sek numeric,", CODE)
 
     def test_db_regression_covers_runner_month_boundary_and_sticky_retry(self):
         self.assertIn("RUNNER_MONTH_BEFORE", CONCURRENCY)
@@ -91,7 +93,10 @@ class V5BudgetIdempotency167Contract(unittest.TestCase):
         self.assertIn("zeus_manad_kostnad('$WS') - $RUNNER_MONTH_BEFORE = 0.5000", CONCURRENCY)
         self.assertIn("ZEUS_CLOUD_AUTH_V5_20990205", CONCURRENCY)
         self.assertIn('"klar|frislappt|0.5000|true"', CONCURRENCY)
-        self.assertIn("coalesce(runner_faktisk_sek::text,'')", CONCURRENCY)
+        self.assertIn("RUNNER_OVER_MONTH_BEFORE", CONCURRENCY)
+        self.assertIn("zeus_manad_kostnad('$WS') - $RUNNER_OVER_MONTH_BEFORE = 8.0000", CONCURRENCY)
+        self.assertIn("zeus_budget_reserverat() = $RUNNER_OVER_RESERVED_BEFORE", CONCURRENCY)
+        self.assertIn("okand_kostnad|okand_kostnad|8.0000|true", CONCURRENCY)
         self.assertIn("runner över reservation blev inte sticky", CONCURRENCY)
 
     def test_install_order_is_fail_closed(self):
@@ -135,7 +140,7 @@ class V5BudgetIdempotency167Contract(unittest.TestCase):
             "status='osaker'",
             "styrkontrakt_version, styrkontrakt_sha256",
             "nästa betalsteg",
-            "runner över reservation blev sticky",
+            "runner över reservation bokfördes",
             "runner-lower-retry.err",
         ):
             self.assertIn(fragment, CONCURRENCY)

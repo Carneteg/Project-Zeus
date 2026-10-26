@@ -306,10 +306,16 @@ select zeus_v5_dispatch_reservera('ZEUS_CLOUD_AUTH_V5_20990205', 0.078, 100,
   'https://docs.github.com/en/billing/reference/actions-minute-multipliers', repeat('e',64), now());
 select zeus_v5_dispatch_bind('ZEUS_CLOUD_AUTH_V5_20990205',
   (select dispatch_nonce from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990205'), 91670005, 1);
+SQL
+RUNNER_OVER_MONTH_BEFORE=$($Q -c "select zeus_manad_kostnad('$WS')")
+RUNNER_OVER_RESERVED_BEFORE=$($Q -c "select zeus_budget_reserverat()")
+$Q >/dev/null <<SQL
+select set_config('request.jwt.claims', '$SERVICE', false);
 select zeus_v5_pilot_slutfor('ZEUS_CLOUD_AUTH_V5_20990205', 'klar', 8.0000);
 SQL
-RUNNER_OVER=$($Q -c "select lage||'|'||reservationslage||'|'||coalesce(runner_faktisk_sek::text,'') from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990205'")
-if [ "$RUNNER_OVER" != "okand_kostnad|okand_kostnad|" ]; then
+RUNNER_OVER=$($Q -c "select lage||'|'||reservationslage||'|'||runner_faktisk_sek||'|'||(runner_avstamd_at is not null) from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990205'")
+RUNNER_OVER_ACCOUNTED=$($Q -c "select zeus_manad_kostnad('$WS') - $RUNNER_OVER_MONTH_BEFORE = 8.0000 and zeus_budget_reserverat() = $RUNNER_OVER_RESERVED_BEFORE")
+if [ "$RUNNER_OVER" != "okand_kostnad|okand_kostnad|8.0000|true" ] || [ "$RUNNER_OVER_ACCOUNTED" != "t" ]; then
   echo "v5 integration 167: runner över reservation blev inte sticky okänd ($RUNNER_OVER)"
   fail=1
 elif $Q >/dev/null 2>"$TMP/runner-lower-retry.err" <<SQL
@@ -320,7 +326,7 @@ then
   echo "v5 integration 167: lägre runner-retry frisläppte en okänd kedja"
   fail=1
 elif grep -q 'får inte frisläppas' "$TMP/runner-lower-retry.err"; then
-  echo "v5 integration 167: runner över reservation blev sticky och lägre retry nekades: ok"
+  echo "v5 integration 167: runner över reservation bokfördes, blev sticky och lägre retry nekades: ok"
 else
   echo "v5 integration 167: lägre runner-retry nekades av fel orsak"
   cat "$TMP/runner-lower-retry.err"
