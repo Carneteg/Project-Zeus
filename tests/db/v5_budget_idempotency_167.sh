@@ -198,7 +198,7 @@ select zeus_v5_pilot_slutfor('ZEUS_CLOUD_AUTH_V5_20990202', 'klar', 0.5000);
 SQL
 KNOWN=$($Q -c "select lage||'|'||reservationslage||'|'||runner_faktisk_sek||'|'||(runner_avstamd_at is not null) from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990202'")
 MONTH_OK=$($Q -c "select skapad_at < date_trunc('month', now()) and runner_avstamd_at >= date_trunc('month', now()) and zeus_manad_kostnad('$WS') - $RUNNER_MONTH_BEFORE = 0.5000 from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990202'")
-if [ "$KNOWN" = "klar|frislappt|0.5000|t" ] && [ "$MONTH_OK" = "t" ]; then
+if [ "$KNOWN" = "klar|frislappt|0.5000|true" ] && [ "$MONTH_OK" = "t" ]; then
   echo "v5 integration 167: färskt pris, faktisk settlement och verifierad preview frisläppte känd kedja i avstämningsmånaden: ok"
 else
   echo "v5 integration 167: känd slutavräkning gav $KNOWN (månadstest $MONTH_OK)"
@@ -308,7 +308,7 @@ select zeus_v5_dispatch_bind('ZEUS_CLOUD_AUTH_V5_20990205',
   (select dispatch_nonce from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990205'), 91670005, 1);
 select zeus_v5_pilot_slutfor('ZEUS_CLOUD_AUTH_V5_20990205', 'klar', 8.0000);
 SQL
-RUNNER_OVER=$($Q -c "select lage||'|'||reservationslage||'|'||runner_faktisk_sek from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990205'")
+RUNNER_OVER=$($Q -c "select lage||'|'||reservationslage||'|'||coalesce(runner_faktisk_sek::text,'') from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990205'")
 if [ "$RUNNER_OVER" != "okand_kostnad|okand_kostnad|" ]; then
   echo "v5 integration 167: runner över reservation blev inte sticky okänd ($RUNNER_OVER)"
   fail=1

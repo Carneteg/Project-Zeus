@@ -90,6 +90,8 @@ class V5BudgetIdempotency167Contract(unittest.TestCase):
         self.assertIn("runner_avstamd_at >= date_trunc('month', now())", CONCURRENCY)
         self.assertIn("zeus_manad_kostnad('$WS') - $RUNNER_MONTH_BEFORE = 0.5000", CONCURRENCY)
         self.assertIn("ZEUS_CLOUD_AUTH_V5_20990205", CONCURRENCY)
+        self.assertIn('"klar|frislappt|0.5000|true"', CONCURRENCY)
+        self.assertIn("coalesce(runner_faktisk_sek::text,'')", CONCURRENCY)
         self.assertIn("runner över reservation blev inte sticky", CONCURRENCY)
 
     def test_install_order_is_fail_closed(self):
