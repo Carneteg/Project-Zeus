@@ -916,8 +916,14 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertIn("Ange produkt-repo", p.inner_text("#view-projekt .d2p-knappar"))
         # Ett repo räcker inte: en offline-agent får inte ta emot omkörningen.
         self.db.infra.append({"project_id": pid, "repo": "Carneteg/zeus-produkter",
-                              "slug": "lokala-ai-nyhetspoddar", "status": "klar"})
-        self.db.felko.append({"id": uppdrag_ids[-1], "senaste_fel": fel, "felko_orsak": fel})
+                              "slug": "lokala-ai-nyhetspoddar", "team_id": "team_test", "status": "klar",
+                              "retry_at": nu(), "created_at": nu(), "service": "github", "code": None,
+                              "repo_id": "1", "repo_sha": None, "vercel_project": None,
+                              "checked_at": nu(), "hinder": None, "http_status": None})
+        self.db.felko.append({"id": uppdrag_ids[-1], "arbetsyta": "zeus", "kalla": "test",
+                              "schedule_id": None, "mal": "Bygge · lokala-ai-nyhetspoddar-2",
+                              "forsok": 1, "senaste_fel": fel, "felko_orsak": fel, "cost_sek": 0,
+                              "created_at": nu(), "felko_at": nu()})
         self.db.workers[0]["last_seen_at"] = "2020-01-01T00:00:00+00:00"
         p.reload()
         p.wait_for_selector("#view-projekt [data-d2-kor]", timeout=15000)
