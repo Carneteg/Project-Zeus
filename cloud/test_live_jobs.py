@@ -48,9 +48,21 @@ class WorkflowIsolation(unittest.TestCase):
         self.assertIn('live-build-${{ github.run_id }}-${{ github.run_attempt }}', blocks['publish'])
         self.assertIn('r.EXECUTION_APPROVED and r.SPLIT_BUILD_READY', blocks['gate'])
         rerun_gate = 'if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then'
-        self.assertIn(rerun_gate, blocks['gate'])
-        self.assertLess(blocks['gate'].index(rerun_gate),
-                        blocks['gate'].index('uses: actions/checkout@'))
+        self.assertEqual(text.count(rerun_gate), len(blocks))
+        for job, block in blocks.items():
+            with self.subTest(job=job):
+                steps = block.split('    steps:\n', 1)[1]
+                self.assertTrue(steps.startswith(
+                    '      - name: Reject reruns before checkout, credentials or database access\n'))
+                self.assertLess(block.index(rerun_gate),
+                                block.index('uses: actions/checkout@'))
+                for boundary in ('actions/setup-python@', 'pip install', 'secrets.',
+                                 'python -m cloud.v5_dispatch bind',
+                                 'python -m cloud.agent_job',
+                                 'python -m cloud.live_pipeline',
+                                 'python -m cloud.reconcile_job'):
+                    if boundary in block:
+                        self.assertLess(block.index(rerun_gate), block.index(boundary))
         self.assertLess(text.index(rerun_gate), text.index('environment: zeus-cloud'))
         self.assertLess(text.index(rerun_gate), text.index('secrets.'))
         self.assertLess(text.index(rerun_gate), text.index('pip install'))

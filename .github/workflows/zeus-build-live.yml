@@ -74,6 +74,13 @@ jobs:
       zeus_sha: ${{ steps.pack.outputs.zeus_sha }}
       products_sha: ${{ steps.pack.outputs.products_sha }}
     steps:
+      - name: Reject reruns before checkout, credentials or database access
+        shell: bash
+        run: |
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+            echo "Workflow reruns are forbidden for targeted Zeus builds." >&2
+            exit 64
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
@@ -125,6 +132,13 @@ jobs:
       build_ready: ${{ steps.agent.outputs.build_ready }}
       worker_id: ${{ steps.agent.outputs.worker_id }}
     steps:
+      - name: Reject reruns before checkout, credentials or database access
+        shell: bash
+        run: |
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+            echo "Workflow reruns are forbidden for targeted Zeus builds." >&2
+            exit 64
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
@@ -172,6 +186,13 @@ jobs:
     timeout-minutes: 25
     # No environment or service credentials in this job.
     steps:
+      - name: Reject reruns before checkout, credentials or database access
+        shell: bash
+        run: |
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+            echo "Workflow reruns are forbidden for targeted Zeus builds." >&2
+            exit 64
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
@@ -210,6 +231,13 @@ jobs:
     timeout-minutes: 10
     environment: zeus-cloud
     steps:
+      - name: Reject reruns before checkout, credentials or database access
+        shell: bash
+        run: |
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+            echo "Workflow reruns are forbidden for targeted Zeus builds." >&2
+            exit 64
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
@@ -251,6 +279,13 @@ jobs:
     timeout-minutes: 12
     environment: zeus-cloud
     steps:
+      - name: Reject reruns before checkout, credentials or database access
+        shell: bash
+        run: |
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+            echo "Workflow reruns are forbidden for targeted Zeus builds." >&2
+            exit 64
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
