@@ -151,6 +151,8 @@ class V5BudgetIdempotency167Contract(unittest.TestCase):
             "('165', 'moln_exakt_filpolicy')",
             "('166', 'kain_unknown_cost_null')",
             "m.version = x.version and m.name = x.namn",
+            "m.version ~ '^[0-9]{14}$'",
+            "m.name = x.version || '_' || x.namn",
             "zeus_styrkontrakt_aktiv()",
             "zeus_vaxel_avstam(uuid,numeric)",
             "zeus_vaxel_log_idempotency",
