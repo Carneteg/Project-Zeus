@@ -167,7 +167,7 @@ CHECKSUMS = {
     "views/zeus_drift_dygn.row.schema.json": "0e041c214d7a13125f25c98029e2b98d2b1bdc852f12cc5b7a88f5d2f4588aef",
     "views/zeus_efterfragebevis.row.schema.json": "2258bc3dd2e9b108bc5cbe91584130a907a207250b37b898e99ddea646926ebd",
     "views/zeus_eskaleringar_oppna.row.schema.json": "c1e1790691799cd495d02b22d35847a7bd37df24dafc7842d480e5a38bb9cb45",
-    "views/zeus_felko.row.schema.json": "369f30e882685eaa5e45b52640acd4631b5ac30b32389e57d0e6a9dc927c99f2",
+    "views/zeus_felko.row.schema.json": "503f75e508d0f85fb9d3aac835ec4573b9d8c84056537664d4564908780f6810",
     "views/zeus_ide_kostnad.row.schema.json": "e9db776180e6c82f3ae5c3ac9fdc5d0c1dc0c771d661b7881d0e2f13ec8c1f4c",
     "views/zeus_ide_status.row.schema.json": "6166abb03ab229adcde23618066563dcdeee2654c1bbd4051cd3b6be3fc49bf4",
     "views/zeus_ide_systemkarta.row.schema.json": "bf44c21fa1e83c68047996743f4c85ecf306962f8ae6e7d311e1aaffc810febb",
