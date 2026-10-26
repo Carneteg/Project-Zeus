@@ -79,6 +79,8 @@ class FejkadSupabase:
         self.projekt_fel = False  # board_projects svarar med fel (läsfel i projektfliken)
         self.forlopp = []  # zeus_projekt_forlopp (133): byggförlopp per projekt
         self.projektbyggen = []  # agent_tasks med board_project_id (portföljens uppdrag)
+        self.infra = []  # zeus_projekt_infrastruktur
+        self.felko = []  # zeus_felko
         self.uppladdat = []
         self.raderade_filer = []
         # 121: en worker online som kan läsa filer; utan den är uppladdningen stängd.
@@ -341,6 +343,10 @@ class FejkadSupabase:
             return self._json(route, ws if ett else [ws])
         elif tabell == "zeus_projekt_forlopp":
             rader = list(self.forlopp)
+        elif tabell == "zeus_projekt_infrastruktur":
+            rader = list(self.infra)
+        elif tabell == "zeus_felko":
+            rader = list(self.felko)
         elif tabell == "agent_tasks" and "board_project_id" in q:
             rader = list(self.projektbyggen)
         elif tabell == "agent_workers":
@@ -909,19 +915,18 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertEqual(p.locator("#view-projekt [data-d2-kor]").count(), 0)
         self.assertIn("Ange produkt-repo", p.inner_text("#view-projekt .d2p-knappar"))
         # Ett repo räcker inte: en offline-agent får inte ta emot omkörningen.
-        p.evaluate("""([pid, task]) => {
-            thinData.zeus_projekt_infrastruktur = {rows:[{project_id:pid,repo:'Carneteg/zeus-produkter',slug:'lokala-ai-nyhetspoddar'}],error:false};
-            thinData.zeus_felko = {rows:[{id:task}],error:false};
-            document.getElementById('overviewRun').textContent = 'Köragent offline';
-            ritaProjektVy();
-        }""", [pid, uppdrag_ids[-1]])
+        self.db.infra.append({"project_id": pid, "repo": "Carneteg/zeus-produkter",
+                              "slug": "lokala-ai-nyhetspoddar", "status": "klar"})
+        self.db.felko.append({"id": uppdrag_ids[-1], "senaste_fel": fel, "felko_orsak": fel})
+        self.db.workers[0]["last_seen_at"] = "2020-01-01T00:00:00+00:00"
+        p.reload()
+        p.wait_for_selector("#view-projekt [data-d2-kor]", timeout=15000)
         self.assertTrue(p.is_disabled("#view-projekt [data-d2-kor]"))
         self.assertIn("online", p.get_attribute("#view-projekt [data-d2-kor]", "title"))
         # Först när samma preflight visar online blir omkörningen möjlig.
-        p.evaluate("""() => {
-            document.getElementById('overviewRun').textContent = 'Köragent online';
-            ritaProjektVy();
-        }""")
+        self.db.workers[0]["last_seen_at"] = nu()
+        p.reload()
+        p.wait_for_selector("#view-projekt [data-d2-kor]", timeout=15000)
         self.assertFalse(p.is_disabled("#view-projekt [data-d2-kor]"))
         self.assertIn("Aktivt · väntar på första bygget", p.inner_text("#view-projekt .d2p-namn"))
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
