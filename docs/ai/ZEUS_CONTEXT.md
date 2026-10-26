@@ -23,8 +23,11 @@ Vid konflikt gäller de filerna, och den här texten ska rättas.
 ## Mål och budget
 
 - **Målet** är minst 75 000 kr i verifierad nettovinst per månad före skatt, tre kalendermånader i följd, med högst fem ägartimmar i veckan. Det är ett mål och ingen prognos. Mätbara grindar finns i `docs/PLAN.md`.
+- **Styrbeslutet** är en pilot, inte direkt portföljskala. Första piloten ska vara ett konkret befintligt importerat projekt med verkliga kundsignaler, befintlig intäkt eller en tydligt observerbar betalningsväg.
 - **Modellbudgeten** är ett gemensamt tak på 500 kr i månaden för alla arbetsytor. Den gäller enligt inställningen `budget.manadstak_totalt_sek` från migration 146. Ingen agent får höja den. Bara ägaren ändrar inställningen.
-- **Hosting, CI och abonnemang** redovisas separat. Modellbudgetens tak stoppar dem inte automatiskt.
+- **Den fulla kostnadsramen** omfattar även hosting, CI, betaltjänster, integrationer, support och abonnemang. Modellbudgetens tak stoppar dem inte automatiskt; pilotens totala kostnadsram ska godkännas separat.
+- **Autonomimodellen** är bred men begränsad. Zeus får upprepa tidigare godkända, reversibla åtgärder inom versionshanterad policy. Nya avtal, konton, kanaler, kommersiella åtaganden, bankrörelser, destruktiva åtgärder samt ändringar i kärnsystem, RLS, hemligheter, betalningslogik eller global stopplogik kräver uttryckligt godkännande.
+- **Öppna ägarbeslut** är exakt pilotprojekt, full kostnadsram, namngivna ägare för teknisk acceptans, kommersiell acceptans och slutlig ekonomisk avstämning samt gränserna för etapp 4.
 
 ## Arkitekturens invarianter
 
