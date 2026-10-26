@@ -143,6 +143,16 @@ begin
   raise exception '166 monetary booking mismatch'; end if;
 end $$;
 
+-- Historical job zero is also ambiguous when the task/central reservation
+-- still says unknown. It cannot override that reservation or permit a rerun.
+update kain_uppdrag set cost_sek=0 where id=(select job from kain166_fixture where kind='failed-null');
+select set_config('request.jwt.claims','{"role":"authenticated","email":"tobias.carneteg@gmail.com"}',true);
+select pg_temp.reject166('select zeus_felko_atgard((select task from kain166_fixture where kind=''failed-null''),''kor_igen'')',
+ 'okänd kostnad måste stämmas av');
+select pg_temp.reject166('select zeus_felko_atgard((select task from kain166_fixture where kind=''failed-null''),''avfarda'')',
+ 'okänd kostnad måste stämmas av');
+select set_config('request.jwt.claims','',true);
+
 -- Existing explicit owner reconciliation remains usable, but nonfinite
 -- parameters must roll back both reservation and task atomically.
 select set_config('request.jwt.claims','{"role":"authenticated","email":"tobias.carneteg@gmail.com"}',true);

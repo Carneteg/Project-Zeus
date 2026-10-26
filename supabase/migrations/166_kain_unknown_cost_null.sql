@@ -90,7 +90,7 @@ begin
   if old.cost_sek is null and old.status in ('completed','failed','cancelled')
      and exists(select 1 from public.kain_uppdrag k join public.zeus_uppdrag_reservation r on r.task_id=k.task_id
        where k.task_id=old.id and k.status in ('completed','failed','cancelled')
-         and k.cost_sek is null and r.status='okand_kostnad')
+         and r.status='okand_kostnad')
      and (new.status in ('pending','claimed','running','cancelled')
           or new.cost_sek is distinct from old.cost_sek) then
     raise exception 'kain_spärr: okänd kostnad måste stämmas av före ny körning eller frisläppning';
