@@ -2093,6 +2093,10 @@ def _run_agent(
 
         print("RESULT:", json.dumps(result, ensure_ascii=False)[:2000])
         emit("result", {"step": step, "action": call.name, "result": maskera(result)})
+        if result.get("terminal") and result.get("success") is False:
+            task_state["status"] = "failed"
+            emit("terminal_tool_failure", {"step": step, "action": call.name, "result": maskera(result)})
+            return {"status": "failed", "summary": str(result.get("message") or "Permanent tool failure")[:240], "task_state": task_state}
 
         history.append({
             "step": step,
