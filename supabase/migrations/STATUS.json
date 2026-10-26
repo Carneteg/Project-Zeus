@@ -131,7 +131,8 @@
     "148",
     "160",
     "161",
-    "162"
+    "162",
+    "164"
   ],
   "driftordning": {
     "131": "Före installation måste även claim_specific_task_ws i migration 158 få samma zeus_uppdrag_projekt_saknas-villkor; annars får 131 inte installeras i drift.",
@@ -146,6 +147,7 @@
     "159": "Kör efter 158. Gör endast zeus_vaxel_reserve_guard() till SECURITY DEFINER så service_role-insert via triggern kan nå den privata budgethjälparen; direkt EXECUTE för API-roller förblir återkallad. Kräver full CI, Claude-review, katalogverifiering och återställt nollkostnadsprov före ny pilot.",
     "160": "Kör efter 159 som en explicit idempotent reconciliation. Produktion körde dialogändringen under ett tidsstämplat 159-namn; 160 skapar en separat sann migrationspost utan att skriva om historiken.",
     "161": "Kör efter registrerad 160. Lägger till owner-only kimi-swarm-v1 med verktygsfri analysis_only, 2–3 roller, max 39,80 kr, två säkra claim-försök, profilbundna tokens och serververifierade hashvärden. Kräver full CI, oberoende review, återställt DB-prov, självtest och advisors före produktion. Pollerprofil och betalt liveprov aktiveras separat.",
-    "162": "Kör efter 161. Kräver full CI, oberoende granskning, isolerad migration/självtest och verifiering att worker samt Kommandobryggan är driftsatta tillsammans. Produktionsmigration och Sites-publicering får inte ske före granskning. Lägger till ägarens tak projektfiler.max_filer (25) och projektfiler.max_mb (200). Självtestet raderar aldrig ur storage.objects. Numrering: #226 har också en 162 (vaxel_osaker_alla_klasser); mergas #227 först ska #226:s migration döpas om till 163 före merge, och tvärtom."
+    "162": "Kör efter 161. Kräver full CI, oberoende granskning, isolerad migration/självtest och verifiering att worker samt Kommandobryggan är driftsatta tillsammans. Produktionsmigration och Sites-publicering får inte ske före granskning. Lägger till ägarens tak projektfiler.max_filer (25) och projektfiler.max_mb (200). Självtestet raderar aldrig ur storage.objects. Numrering: #226 har också en 162 (vaxel_osaker_alla_klasser); mergas #227 först ska #226:s migration döpas om till 163 före merge, och tvärtom.",
+    "164": "Kör efter 160-163, eftersom 161 omdefinierar kain_slutfor. Gör Kain-jobbets okända cost_sek NULL för framtida jobb och loggar runner_spawned via uppdaterad poller; driftsätt pollern samordnat. Historiska nollor och reservationer ändras inte. Kräver full CI, oberoende granskning, isolerat DB-prov av completed utan kvitto och Security Advisor före produktion."
   }
 }
