@@ -551,6 +551,9 @@ def run_once(w, c, root):
             if len(states) != 1:
                 raise ValueError('Claimed task status is missing or ambiguous after execution')
             state = states[0]
+            # A retryable worker error parks the task as pending. For this
+            # one-shot targeted workflow that is still a failed invocation:
+            # returning zero would falsely report a successful cloud probe.
             task_failed = (state.get('status') == 'failed'
                            or (state.get('status') == 'pending' and bool(state.get('error'))))
         except Exception:
