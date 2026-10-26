@@ -181,7 +181,13 @@ class PipelineTests(unittest.TestCase):
         for secret in (GIT_TOKEN, DB_TOKEN, VERCEL_TOKEN, 'must-not-escape'):
             self.assertNotIn(secret, repr(out))
 
-    def test_zeus_uses_reviewed_policy_and_never_carries_product_slug(self):
+    def test_zeus_uses_reviewed_probe_pair_and_never_carries_product_slug(self):
+        script = 'scripts/zeus_cloud_probe_20261027_v5.py'
+        test = 'tests/test_zeus_cloud_probe_20261027_v5.py'
+        self.git('reset', '--hard', self.base)
+        self.b, self.manifest, self.result, self.trusted = self.bundle({
+            script: 'print("ok")\n', test: 'x = 1\n',
+        })
         self.result.pop('katalog')
         self.result['kommando'] = 'python -m unittest discover -v -s tests'
         self.typ = 'zeus'
@@ -189,9 +195,12 @@ class PipelineTests(unittest.TestCase):
         self.trusted['typ'] = self.manifest['typ'] = 'zeus'
         del self.trusted['projekt_slug']
         del self.manifest['projekt_slug']
-        self.trusted['allowed_paths'] = ['demo/index.html']
-        self.record['trusted']['typ'] = 'zeus'
-        del self.record['trusted']['projekt_slug']
+        self.trusted['allowed_paths'] = [script, test]
+        self.record['trusted'] = {
+            k: self.trusted[k] for k in ('task_id', 'run_id', 'run_attempt', 'commit_sha', 'typ')
+        }
+        self.record['publication']['commit'] = self.trusted['commit_sha']
+        self.record['binding']['commit'] = self.trusted['commit_sha']
         self.record['publication']['ref'] = self.ref
         self.record['binding']['ref'] = self.ref
         out = self.run_pipeline()
