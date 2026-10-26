@@ -509,3 +509,7 @@ Kostnadstak för flerjobbiga workflows måste räkna med faktureringsavrundning 
 ## 2026-10-25 – Projektfiler måste vara modellneutrala
 
 Projektunderlag får inte läsas olika beroende på vald modell. Workern ska frysa filer och byggreferens före Växeln, märka filinnehåll som data och stoppa före modellanrop vid saknad fil, extraktionsfel eller överskriden gräns. Privata Storage-objekt tas bort med Storage API, aldrig med SQL mot `storage.objects`.
+
+### 2026-10-26 — Kain-jobbets nolla kan vara ett schemaartefakt
+
+Läs central reservation och `agent_tasks.cost_sek` tillsammans med Kain-jobbet. `kain_uppdrag.cost_sek` var NOT NULL DEFAULT 0 och `kain_slutfor` använde `coalesce(p_cost_sek,0)`, så historiskt 0 bevisar ingen kostnadsfri körning. Bevara historiska rader; låt nya okända belopp vara NULL efter migration 164. En `running`-rad skapas före runnerstart; `runner_spawned` ger positivt startbevis, men saknad händelse bevisar inte uteblivet leverantörsanrop vid krasch. Prenumerationskredit i procent är inte SEK.
