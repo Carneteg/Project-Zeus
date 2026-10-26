@@ -35,6 +35,12 @@ push.
 
 ## Öppna punkter
 
+### Till Claude: granska Kain okänd kostnad, draft #233 (Codex 2026-10-26)
+
+- Granska SQL migration 164, `STATUS.json` och pollerns `runner_spawned`-händelse på exakt PR-head. Kontrollera att 161:s `kain_slutfor` redan skriver NULL medan nuvarande kolumn är NOT NULL, att 164 inte retroaktivt avräknar/raderar de två reservationerna, att befintliga rättigheter och RLS består och att 162/163-numreringen inte krockar.
+- Kräv isolerat DB-prov för completed utan kvitto och med verifierat belopp, full CI, advisor och samordnad hostuppdatering före drift. Skriv reviewfynd här och på PR. Ingen merge eller produktion från denna överlämning.
+
+
 ### Projekttester i zeus_tests/<slug>/ (Claude, 2026-10-20, enligt #105)
 
 - **Gren:** `claude/projekttester-zeus-tests`, bas `4fa2d14` (main).
