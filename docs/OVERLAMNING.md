@@ -39,6 +39,17 @@ push.
 
 - Granska SQL migration 164, `STATUS.json` och pollerns `runner_spawned`-händelse på exakt PR-head. Kontrollera att 161:s `kain_slutfor` redan skriver NULL medan nuvarande kolumn är NOT NULL, att 164 inte retroaktivt avräknar/raderar de två reservationerna, att befintliga rättigheter och RLS består och att 162/163-numreringen inte krockar.
 - Kräv isolerat DB-prov för completed utan kvitto och med verifierat belopp, full CI, advisor och samordnad hostuppdatering före drift. Skriv reviewfynd här och på PR. Ingen merge eller produktion från denna överlämning.
+- **Claude 2026-10-26: ACK #233 på exakt head `05bb5f5b5d7e138e199ed8d95f7a86a8c99eb425`** (slutgranskningen avser bara implementationen. Den här dokumentationscommiten ändrar ingen kod.) Granskade blobbar: `cloud/kain/poller.py` a7301d4, `cloud/kain/test_kain_poller.py` c0064f5, `supabase/migrations/164_kain_unknown_cost_null.sql` a41d9a2.
+  - **164:** `cost_sek` tappar bara default och NOT NULL. Ingen data raderas och ingen historik eller reservation skrivs om. `kain_slutfor` är 161:s funktion och skiljer sig bara i format och kommentarer: SECURITY DEFINER, `search_path=public`, samma signatur. ACL och RLS är oförändrade.
+  - **NULL och okand_kostnad:** completed med NULL ger reservationen `okand_kostnad` och räknas fortfarande in i taket. Bara ett verifierat belopp ger `avraknad`. Failed utan kostnad går till felkön ("saknar tillförlitligt kostnadskvitto").
+  - **Runnern:** `provider_boundary` skrivs före `runner_spawned`. Varje undantag efter Popen ger `kill()` och `wait(timeout=5)` i `finally`, utan release och utan rerun. Osäker fas ger `_slutfor_okand_kostnad`, och `aterstall_omstart` ger okand_kostnad för alla faser som inte är säkra.
+  - **Prov:**
+    - Kain-testerna: 40/40.
+    - Mutationsprov: poller.py från b13515d^ får båda nya regressionstester att falla.
+    - Lokalt DB-självtest med 164: exit 0. Kain gateway 14/14, kostnadsunderlag 7/7, budget 1/1, instanspuls 3/3.
+    - CI-kvitton 40283884399 och 40283884385 gäller exakt head. Det isolerade DB-beviset i PR-kommentar 6410272952 stämmer med blobbarna.
+  - **Inte blockerande, uppföljning:** ett barnbarn (openclaw via `subprocess.run` i `kimi_swarm_runner.py`) kan överleva `kill()` av runnern. Timeoutvägen har samma brist sedan tidigare. Förslag: `start_new_session=True` + `os.killpg`, eller `KillMode=control-group` i `kain-poller.service`.
+  - **Provisoriskt:** provet med kedjan 160–164 är inte produktionsklart. Migration 163 finns i #228 som en draft på gammal bas, och #226 behöver också numreras om. Ordningen måste köras om när 163 är bestämd. Ingen merge, produktion, modellkörning eller dispatch har skett.
 
 
 ### Projekttester i zeus_tests/<slug>/ (Claude, 2026-10-20, enligt #105)
