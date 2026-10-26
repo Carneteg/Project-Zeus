@@ -116,6 +116,8 @@ class V5BudgetIdempotency167Contract(unittest.TestCase):
         self.assertIn("runnerkostnad_over_reservation", CODE)
         self.assertIn("p_runner_faktisk_sek > p.runner_reserv_sek", CODE)
         self.assertIn("runner_faktisk_sek numeric,", CODE)
+        self.assertIn("v5-piloten är redan slutavräknad och får inte återöppnas", CODE)
+        self.assertIn("'duplicate', true", CODE)
 
     def test_db_regression_covers_runner_month_boundary_and_sticky_retry(self):
         self.assertIn("RUNNER_MONTH_BEFORE", CONCURRENCY)
@@ -161,10 +163,9 @@ class V5BudgetIdempotency167Contract(unittest.TestCase):
             "i.indisunique and i.indisvalid and i.indisready",
             "i.indnkeyatts = 1",
             "pg_get_indexdef(i.indexrelid, 1, true)",
-            "idempotency_key is not null",
-            "like '%reserverad%'",
-            "like '%klar%'",
-            "like '%osaker%'",
+            "regexp_replace(pg_get_expr(i.indpred, i.indrelid)",
+            "[[:space:]]+",
+            "status = any (array[''reserverad''::text, ''klar''::text, ''osaker''::text])",
             "zeus_moln_probe_par_fel(text[])",
             "kain_unknown_task_guard_166()",
             "kain_reservation_cost_guard_166()",
@@ -190,8 +191,15 @@ class V5BudgetIdempotency167Contract(unittest.TestCase):
             'LOG3=$(tail -n 1 "$TMP/log-unknown.out")',
             "create unique index zeus_vaxel_log_idempotency on public.zeus_vaxel_log (id)",
             "create index zeus_vaxel_log_idempotency on public.zeus_vaxel_log (idempotency_key)",
+            "20261026000163",
+            "163_zeus_styrkontrakt",
+            "cli- och management api/mcp-ledger godkändes",
+            "and klass = 'research'",
             "fel indexnyckel accepterades",
             "icke-unikt index accepterades",
+            "smalare partialindex accepterades",
+            "identisk replay var idempotent",
+            "sent okänt kvitto nekades",
             "zeus_v5_pilot_slutfor",
             "actual över reservation",
             "status='osaker'",
