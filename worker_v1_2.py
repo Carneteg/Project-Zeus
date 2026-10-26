@@ -493,20 +493,33 @@ def set_task_status(client, task_id, fields, owner=None):
 
 
 def make_abort_check(client, worker_id, task_id):
-    """Stop the run if the kill switch goes off or the task is cancelled."""
+    """Fail closed if the task cannot be proven active and permitted."""
     def abort_check():
         try:
             if _lock_lost.is_set():
+                abort_check.last_reason = "exekverarlåset förlorades"
                 return True
             if not worker_enabled(client, worker_id):
+                abort_check.last_reason = "workern eller nödstoppet är avstängt"
                 return True
             status = read_task_status(client, task_id)
-            if status in ("cancelled", None):
+            if status not in ("claimed", "running", "waiting_approval"):
+                abort_check.last_reason = (
+                    "uppdraget är inte längre aktivt"
+                    if status is None else f"uppdragets status är {status}"
+                )
                 return True
-        except Exception:
-            # On a transient DB error, don't abort a running task.
-            return False
+        except Exception as exc:
+            # This check controls whether another paid model/tool step may run.
+            # Unknown database state is therefore a stop, not permission.
+            abort_check.last_reason = (
+                f"avbrottskontrollen misslyckades: {type(exc).__name__}: {str(exc)[:200]}"
+            )
+            return True
+        abort_check.last_reason = None
         return False
+
+    abort_check.last_reason = None
     return abort_check
 
 
@@ -1720,6 +1733,11 @@ def agent_fel_orsak(outcome):
                 f"Sista svaret: {summary[:240]}")
     if status == "max_steps":
         return "Agenten nådde stegtaket utan att bli klar."
+    if status == "max_tokens":
+        return ("Modellsvaret nådde max_tokens. Körningen stoppades utan automatisk "
+                "fortsättning; minska uppgiften eller använd ett uttryckligen godkänt tokentak.")
+    if status == "repeated_tool_failure":
+        return summary or "Agenten försökte upprepa ett misslyckat verktygsanrop och stoppades."
     if status == "verification_failed":
         return "Agenten blev inte godkänd i verifieringen" + (f": {summary[:240]}" if summary else ".")
     return f"Agenten slutade med status {status}" + (f": {summary[:240]}" if summary else ".")
