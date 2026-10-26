@@ -17,7 +17,7 @@ Vid konflikt gäller de filerna, och den här texten ska rättas.
   - `zeus_architecture.png`;
   - `zeus_roadmap.png`.
 
-  Filerna ligger oförändrade i `kallor/2026-10-26-ai-innovation/`, med kontrollsummor i den mappens README. Där finns också målbilderna [arkitektur](kallor/2026-10-26-ai-innovation/zeus_architecture.png) och [väg till målet](kallor/2026-10-26-ai-innovation/zeus_roadmap.png). Rapporten sammanfattar specifikationen den 26/10. Dess fyra "specialistspår" kördes inte som externa agenter, och repot och driften granskades inte live. Bilderna visar målbilden, inte vad som är driftsatt. Citaten och länkarna i rapporten har inte verifierats på nytt.
+  Filerna ligger oförändrade i `kallor/2026-10-26-ai-innovation/`, med kontrollsummor i den mappens README. Där finns också målbilderna [arkitektur](kallor/2026-10-26-ai-innovation/zeus_architecture.png) och [väg till målet](kallor/2026-10-26-ai-innovation/zeus_roadmap.png). En läsversion finns som privat artefakt: https://claude.ai/artifact/Vi5RHnQae7gu9ade9gDQpT. Rapporten sammanfattar specifikationen den 26/10. Dess fyra "specialistspår" kördes inte som externa agenter, och repot och driften granskades inte live. Bilderna visar målbilden, inte vad som är driftsatt. Citaten och länkarna i rapporten har inte verifierats på nytt.
 - Historiska testsiffror (till exempel 499/499) är historia. De bevisar ingenting om dagens HEAD.
 
 ## Mål och budget
