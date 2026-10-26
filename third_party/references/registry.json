@@ -29,7 +29,10 @@
         "status": "verified",
         "spdx": "Apache-2.0",
         "scope": "selected source files",
-        "notice": "Preserve the upstream license and applicable notices."
+        "notice": "Preserve the upstream license and applicable notices.",
+        "evidence": [
+          {"kind": "archive_member", "path": "RouteLLM-main/LICENSE", "fingerprint_sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1"}
+        ]
       },
       "decision": {
         "status": "evaluate",
@@ -79,7 +82,10 @@
         "status": "verified",
         "spdx": "MIT",
         "scope": "selected non-enterprise source files",
-        "notice": "Enterprise paths are excluded."
+        "notice": "Enterprise paths are excluded.",
+        "evidence": [
+          {"kind": "archive_member", "path": "litellm-main/LICENSE", "fingerprint_sha256": "b170d6bf8e8835dd357e011681db028f4d51e2fb0ea892058f56e01fb39b8273"}
+        ]
       },
       "decision": {
         "status": "evaluate",
@@ -129,7 +135,10 @@
         "status": "verified",
         "spdx": "MIT",
         "scope": "selected non-EE source files only",
-        "notice": "Enterprise-licensed paths are excluded."
+        "notice": "Enterprise-licensed paths are excluded.",
+        "evidence": [
+          {"kind": "archive_member", "path": "langfuse-main/LICENSE", "fingerprint_sha256": "9ee6ca42e813fb58bcad18bed834438503bcc997da3b452d3f9ad4af4292b6b3"}
+        ]
       },
       "decision": {
         "status": "evaluate",
@@ -179,7 +188,10 @@
         "status": "verified",
         "spdx": "MIT",
         "scope": "selected code files; documentation has separate CC-BY-4.0 terms",
-        "notice": "Use code only unless documentation attribution is handled separately."
+        "notice": "Use code only unless documentation attribution is handled separately.",
+        "evidence": [
+          {"kind": "archive_member", "path": "autogen-main/LICENSE-CODE", "fingerprint_sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"}
+        ]
       },
       "decision": {
         "status": "evaluate",
@@ -229,7 +241,10 @@
         "status": "verified",
         "spdx": "MIT",
         "scope": "selected source files",
-        "notice": "Preserve the upstream license."
+        "notice": "Preserve the upstream license.",
+        "evidence": [
+          {"kind": "archive_member", "path": "crewAI-main/LICENSE", "fingerprint_sha256": "28868731966f4aa37f02879839aabc797137e27ddde4e274ef9cf965f9a71774"}
+        ]
       },
       "decision": {
         "status": "evaluate",
@@ -279,7 +294,10 @@
         "status": "verified",
         "spdx": "MIT",
         "scope": "selected source files",
-        "notice": "Preserve the upstream license."
+        "notice": "Preserve the upstream license.",
+        "evidence": [
+          {"kind": "archive_member", "path": "openclaw-main/LICENSE", "fingerprint_sha256": "9efd316ecf1c4c60f6fd5d26433142fff2b6794d7d328e9bc6179b29bf9c82a4"}
+        ]
       },
       "decision": {
         "status": "evaluate",
@@ -329,7 +347,11 @@
         "status": "verified",
         "spdx": "MIT",
         "scope": "selected core and checkpoint source files",
-        "notice": "Preserve applicable root and checkpoint adapter licenses."
+        "notice": "Preserve applicable root and checkpoint adapter licenses.",
+        "evidence": [
+          {"kind": "archive_member", "path": "langgraph-main/LICENSE", "fingerprint_sha256": "d9bb52f2e3540d60ff50d8f0f5b6ba649b7fd346948c4c3d086c8afb120763c7"},
+          {"kind": "archive_member", "path": "langgraph-main/libs/checkpoint/LICENSE", "fingerprint_sha256": "d9bb52f2e3540d60ff50d8f0f5b6ba649b7fd346948c4c3d086c8afb120763c7"}
+        ]
       },
       "decision": {
         "status": "evaluate",
@@ -379,7 +401,10 @@
         "status": "verified",
         "spdx": "MIT",
         "scope": "selected source files",
-        "notice": "Preserve the upstream license and copyright notices."
+        "notice": "Preserve the upstream license and copyright notices.",
+        "evidence": [
+          {"kind": "archive_member", "path": "temporal-main/LICENSE", "fingerprint_sha256": "6aab9afd99ceb1dcaf6a0d91386b46baef9bce17ae4006044e0f231e31430b69"}
+        ]
       },
       "decision": {
         "status": "evaluate",
@@ -429,7 +454,10 @@
         "status": "verified",
         "spdx": "MIT",
         "scope": "selected evidence-ledger source files",
-        "notice": "The reverse-engineering runtime and its third-party binaries are excluded."
+        "notice": "The reverse-engineering runtime and its third-party binaries are excluded.",
+        "evidence": [
+          {"kind": "archive_member", "path": "rea-main/LICENSE", "fingerprint_sha256": "798f9e4d18e49b30bf2f12696c8ced73dc4e1413da375a333d01281543a1ea8b"}
+        ]
       },
       "decision": {
         "status": "evaluate",
@@ -473,7 +501,10 @@
         "status": "verified",
         "spdx": "Apache-2.0",
         "scope": "selected source and test files",
-        "notice": "Preserve SPDX and upstream notices."
+        "notice": "Preserve SPDX and upstream notices.",
+        "evidence": [
+          {"kind": "archive_member", "path": "vllm-main/LICENSE", "fingerprint_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"}
+        ]
       },
       "decision": {
         "status": "evaluate",
@@ -523,7 +554,10 @@
         "status": "verified",
         "spdx": "MIT",
         "scope": "selected source and migration files",
-        "notice": "Preserve the upstream license."
+        "notice": "Preserve the upstream license.",
+        "evidence": [
+          {"kind": "archive_member", "path": "fastpix-supabase-main/LICENSE", "fingerprint_sha256": "7ecd989fb962a2fd72fc04827b516acf4ab09ee32c7af09da5f68dcdeefa24e8"}
+        ]
       },
       "decision": {
         "status": "evaluate",
@@ -574,7 +608,10 @@
         "status": "verified",
         "spdx": "MIT",
         "scope": "selected source, test, and example files",
-        "notice": "Examples remain references; verify framework-version compatibility per project."
+        "notice": "Examples remain references; verify framework-version compatibility per project.",
+        "evidence": [
+          {"kind": "archive_member", "path": "next.js-canary/license.md", "fingerprint_sha256": "ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224"}
+        ]
       },
       "decision": {
         "status": "evaluate",
@@ -624,7 +661,10 @@
         "status": "verified",
         "spdx": "MIT",
         "scope": "selected documentation examples and tests",
-        "notice": "Use only in a project that already has a justified Python API boundary."
+        "notice": "Use only in a project that already has a justified Python API boundary.",
+        "evidence": [
+          {"kind": "archive_member", "path": "fastapi-master/LICENSE", "fingerprint_sha256": "4ec89ffc81485b97fec584b2d4a961032eeffe834453894fd9c1274906cc744e"}
+        ]
       },
       "decision": {
         "status": "evaluate",
@@ -674,7 +714,10 @@
         "status": "verified",
         "spdx": "CC0-1.0",
         "scope": "awesome.md only; linked projects have independent licenses",
-        "notice": "Never infer a linked project's license from this list."
+        "notice": "Never infer a linked project's license from this list.",
+        "evidence": [
+          {"kind": "archive_member", "path": "awesome-main/license", "fingerprint_sha256": "d06492a8af3ebf435233748dbbc572abc189f2e9abcf0505a0e34a0212c728b3"}
+        ]
       },
       "decision": {
         "status": "evaluate",
@@ -717,7 +760,10 @@
         "status": "verified",
         "spdx": "MIT",
         "scope": "repository source; listed APIs have independent terms",
-        "notice": "No code or catalog data was selected."
+        "notice": "No code or catalog data was selected.",
+        "evidence": [
+          {"kind": "archive_member", "path": "public-apis-master/LICENSE", "fingerprint_sha256": "07704fa08e479d81930b0ad53c7c1d634c766736d27f725044949f982c1c9447"}
+        ]
       },
       "decision": {
         "status": "rejected",
@@ -780,7 +826,9 @@
         "spdx": "MIT",
         "scope": "repository source at the reviewed commit; linked projects keep their own licenses",
         "notice": "Copyright (c) 2025 ashishpatel26; never infer a linked project's license from this catalog.",
-        "evidence_url": "https://github.com/ashishpatel26/500-AI-Agents-Projects/blob/9beeb721c2af551bacaab827a76bddaecaa0ca5e/LICENSE"
+        "evidence": [
+          {"kind": "github_url", "url": "https://github.com/ashishpatel26/500-AI-Agents-Projects/blob/9beeb721c2af551bacaab827a76bddaecaa0ca5e/LICENSE"}
+        ]
       },
       "decision": {
         "status": "evaluate",
@@ -843,7 +891,9 @@
         "spdx": "MIT",
         "scope": "repository source at the reviewed commit",
         "notice": "Copyright (c) 2017 David Sherret; preserve the upstream license.",
-        "evidence_url": "https://github.com/dsherret/ts-morph/blob/f288183ddb496adc6f4c5b6929830b5b73437185/LICENSE"
+        "evidence": [
+          {"kind": "github_url", "url": "https://github.com/dsherret/ts-morph/blob/f288183ddb496adc6f4c5b6929830b5b73437185/LICENSE"}
+        ]
       },
       "decision": {
         "status": "evaluate",
@@ -874,7 +924,9 @@
         "spdx": "MIT",
         "scope": "repository source at the reviewed commit",
         "notice": "Copyright (c) 2022 Herrington Darkholme; preserve the upstream license.",
-        "evidence_url": "https://github.com/ast-grep/ast-grep/blob/14934d690a547abce8576baff9a1856a10ae7da8/LICENSE"
+        "evidence": [
+          {"kind": "github_url", "url": "https://github.com/ast-grep/ast-grep/blob/14934d690a547abce8576baff9a1856a10ae7da8/LICENSE"}
+        ]
       },
       "decision": {
         "status": "evaluate",

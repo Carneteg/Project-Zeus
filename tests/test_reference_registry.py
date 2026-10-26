@@ -78,7 +78,7 @@ SOURCE_KEYS = {
     "snapshot_sha256",
     "assessed_at",
 }
-LICENSE_KEYS = {"status", "spdx", "scope", "notice", "evidence_url"}
+LICENSE_KEYS = {"status", "spdx", "scope", "notice", "evidence"}
 DECISION_KEYS = {"status", "rationale"}
 UNIT_KEYS = {
     "upstream_path",
@@ -217,16 +217,21 @@ def validate_registry(data):
             errors.append(f"{where}.source.assessed_at: invalid date")
         elif updated and assessed > updated:
             errors.append(f"{where}.source.assessed_at: later than registry update")
+        source_kind = source.get("kind")
         commit = source.get("reviewed_commit")
         snapshot = source.get("snapshot_sha256")
+        if source_kind not in {"github_commit", "archive_snapshot"}:
+            errors.append(f"{where}.source.kind: invalid source kind")
         if commit is not None and not COMMIT.fullmatch(commit):
             errors.append(f"{where}.source.reviewed_commit: full commit required")
         if snapshot is not None and not SHA256.fullmatch(snapshot):
             errors.append(f"{where}.source.snapshot_sha256: invalid SHA-256")
-        if not commit and not (
+        if source_kind == "github_commit" and not commit:
+            errors.append(f"{where}.source: github_commit requires reviewed_commit")
+        if source_kind == "archive_snapshot" and not (
             source.get("archive_filename") and snapshot
         ):
-            errors.append(f"{where}.source: commit or locked archive required")
+            errors.append(f"{where}.source: archive_snapshot requires locked archive")
 
         licence = entry.get("license", {})
         errors.extend(unknown_keys(licence, LICENSE_KEYS, f"{where}.license"))
@@ -238,6 +243,41 @@ def validate_registry(data):
         for key in ("scope", "notice"):
             if not isinstance(licence.get(key), str) or not licence[key].strip():
                 errors.append(f"{where}.license.{key}: required")
+        licence_evidence = licence.get("evidence", [])
+        if licence_status in {"verified", "partial"} and not licence_evidence:
+            errors.append(f"{where}.license.evidence: required for {licence_status} licence")
+        if licence_status == "missing" and licence_evidence:
+            errors.append(f"{where}.license.evidence: missing licence cannot have evidence")
+        if not isinstance(licence_evidence, list):
+            errors.append(f"{where}.license.evidence: must be a list")
+            licence_evidence = []
+        for evidence_index, licence_proof in enumerate(licence_evidence):
+            proof_where = f"{where}.license.evidence[{evidence_index}]"
+            proof_kind = licence_proof.get("kind") if isinstance(licence_proof, dict) else None
+            if proof_kind == "github_url":
+                errors.extend(unknown_keys(licence_proof, {"kind", "url"}, proof_where))
+                proof_url = licence_proof.get("url", "")
+                if not commit or f"/blob/{commit}/" not in proof_url:
+                    errors.append(f"{proof_where}: GitHub licence URL must bind reviewed_commit")
+            elif proof_kind == "archive_member":
+                errors.extend(unknown_keys(
+                    licence_proof,
+                    {"kind", "path", "fingerprint_sha256"},
+                    proof_where,
+                ))
+                proof_path = Path(str(licence_proof.get("path", "")))
+                if source_kind != "archive_snapshot" or not snapshot:
+                    errors.append(f"{proof_where}: archive evidence requires archive_snapshot source")
+                if (
+                    not str(proof_path)
+                    or proof_path.is_absolute()
+                    or ".." in proof_path.parts
+                ):
+                    errors.append(f"{proof_where}.path: unsafe archive member")
+                if not SHA256.fullmatch(str(licence_proof.get("fingerprint_sha256", ""))):
+                    errors.append(f"{proof_where}.fingerprint_sha256: invalid SHA-256")
+            else:
+                errors.append(f"{proof_where}.kind: invalid licence evidence kind")
 
         decision = entry.get("decision", {})
         errors.extend(unknown_keys(decision, DECISION_KEYS, f"{where}.decision"))
@@ -263,6 +303,18 @@ def validate_registry(data):
             "verified_runtime",
         }:
             errors.append(f"{where}.integration_status: invalid status")
+        evidence = entry.get("evidence", [])
+        if not isinstance(evidence, list):
+            errors.append(f"{where}.evidence: must be a list")
+            evidence = []
+        if status in PROMOTED and not evidence:
+            errors.append(f"{where}: promoted status requires implementation evidence")
+        if status == "trial" and integration not in {"planned", "prototype_offline"}:
+            errors.append(f"{where}: trial requires planned or prototype_offline status")
+        if status in {"adopted_pattern", "adopted_code"} and integration not in INTEGRATED:
+            errors.append(f"{where}: adopted status requires integrated_main or verified_runtime")
+        if integration in {"prototype_offline", "integrated_main", "verified_runtime"} and not evidence:
+            errors.append(f"{where}: implementation status requires evidence")
 
         units = entry.get("reuse_units")
         if not isinstance(units, list):
@@ -278,12 +330,21 @@ def validate_registry(data):
                     errors.append(f"{unit_where}.{key}: required")
         if status == "rejected" and units:
             errors.append(f"{where}: rejected entry cannot select reuse units")
-        if status == "adopted_code":
+        if status in {"adopted_pattern", "adopted_code"}:
             if not units or any(not unit.get("target_paths") for unit in units):
-                errors.append(f"{where}: adopted_code requires target_paths")
-            evidence = entry.get("evidence", [])
+                errors.append(f"{where}: adopted status requires target_paths")
+            for unit in units:
+                for target in unit.get("target_paths", []):
+                    target_path = Path(target)
+                    if (
+                        target_path.is_absolute()
+                        or ".." in target_path.parts
+                        or not (REPO / target_path).exists()
+                    ):
+                        errors.append(f"{where}: missing or unsafe target path {target!r}")
             if not any(str(item).startswith("tests/") for item in evidence):
-                errors.append(f"{where}: adopted_code requires test evidence")
+                errors.append(f"{where}: adopted status requires test evidence")
+        if status == "adopted_code":
             if not any(str(item).startswith("LICENSES/") for item in evidence):
                 errors.append(f"{where}: adopted_code requires local licence evidence")
 
@@ -311,7 +372,6 @@ def validate_registry(data):
             if not isinstance(economics.get("basis"), str) or not economics["basis"].strip():
                 errors.append(f"{where}.planning_estimate_hours.basis: required")
 
-        evidence = entry.get("evidence", [])
         if integration in INTEGRATED and not evidence:
             errors.append(f"{where}: integrated status requires evidence")
         for item in evidence:
@@ -421,6 +481,41 @@ class ReferenceRegistry(unittest.TestCase):
         self.assert_invalid(
             lambda data: data["entries"][0]["planning_estimate_hours"]["adapt_with_reference"].__setitem__("max", 999),
             "adaptation cannot claim",
+        )
+
+    def test_checks_bind_source_licence_and_implementation_evidence(self):
+        self.assert_invalid(
+            lambda data: data["entries"][0]["source"].__setitem__("kind", "github_commit"),
+            "github_commit requires reviewed_commit",
+        )
+        self.assert_invalid(
+            lambda data: data["entries"][-2]["source"].__setitem__("kind", "archive_snapshot"),
+            "archive_snapshot requires locked archive",
+        )
+        self.assert_invalid(
+            lambda data: data["entries"][0]["license"].__setitem__("evidence", []),
+            "required for verified licence",
+        )
+
+        def falsely_adopt_pattern(data):
+            entry = data["entries"][-2]
+            entry["decision"]["status"] = "adopted_pattern"
+            entry["integration_status"] = "integrated_main"
+
+        self.assert_invalid(falsely_adopt_pattern, "adopted status requires target_paths")
+
+        def unsupported_trial(data):
+            entry = data["entries"][-3]
+            entry["decision"]["status"] = "trial"
+            entry["integration_status"] = "planned"
+
+        self.assert_invalid(unsupported_trial, "promoted status requires implementation evidence")
+
+        self.assert_invalid(
+            lambda data: data["entries"][-3].__setitem__(
+                "integration_status", "prototype_offline"
+            ),
+            "implementation status requires evidence",
         )
 
 

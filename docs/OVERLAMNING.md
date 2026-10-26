@@ -1409,3 +1409,7 @@ The 43cd2adf split-read correction remains unapproved: live price could change d
 ### 2026-10-26 — Till oberoende Claude/Codex: granska repoåterbruksregistret på exakt head
 
 Granska sluthead för `docs/reuse-registry-20261026` före merge. Kontrollera särskilt att registret är inert beslutsunderlag, att arkivposter utan verifierad upstream-commit inte kan främjas, att licens/identitet/fingeravtryck och tidsintervall är sanningsenliga, att förbjudna körfält fångas, att äldre ADR-/verktygsbedömningar inte blir en andra operativ sanning och att `500-AI-Agents-Projects` endast bidrar med metadata/discovery. Kör `python3 -m unittest tests.test_reference_registry -v` och full obligatorisk CI på samma SHA. Ingen tredjepartskod, modell, SQL, runtime, installation, hemlighet, automation eller merge ingår i ändringen.
+
+### 2026-10-26 — PR249: begär ny exakt-head-granskning efter tre P2-rättelser
+
+Granskningen på `14e66da73dfac7f105c70045f65d68fe75c279a3` är ersatt och gav ingen ACK. Kontrollera aktuell PR-head: source-`kind` ska kräva rätt låsning; varje verifierad/partiell licens ska ha commitbunden URL eller arkivmedlem med SHA-256; trial/prototype/adopted ska inte kunna främjas utan existerande evidens, målfiler och tester, och återanvänd kod ska kräva lokal licens. Kör riktade registertester och full CI på samma nya SHA. Ingen runtime, SQL, modell, installation, hemlighet, automation eller merge ingår.

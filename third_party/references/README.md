@@ -55,6 +55,13 @@ Zeus-förmåga är kodad, testad eller i drift.
 något är installerat eller i drift. `integration_status` håller dessa
 sanningsnivåer åtskilda.
 
+`trial` kräver ett planerat eller offline-provat integrationsläge och
+existerande evidens. `adopted_pattern` och `adopted_code` kräver
+existerande målfiler, testbevis och `integrated_main` eller
+`verified_runtime`. Återanvänd kod kräver dessutom lokal licens- och
+källnotis. `prototype_offline`, `integrated_main` och
+`verified_runtime` får aldrig stå utan evidens.
+
 ### Källevidens
 
 - En GitHub-källa låses till en full 40-teckens commit.
@@ -63,6 +70,11 @@ sanningsnivåer åtskilda.
   `evaluate`, `watch` eller `rejected`.
 - Varje utvald fil får en egen SHA-256. Ett namn eller en sökväg är inte
   tillräckligt bevis.
+- `github_commit` kräver full commit. `archive_snapshot` kräver alltid
+  arkivnamn och arkivets SHA-256, även när upstream-commit också har
+  verifierats.
+- `verified` eller `partial` licens kräver commitbunden GitHub-URL eller
+  arkivmedlemmens sökväg och SHA-256. En etikett utan detta är inte bevis.
 - Licensen avgränsas till de valda filerna. Modellvikter, dataset, media,
   undermoduler och enterprise-kataloger antas aldrig omfattas utan eget bevis.
 

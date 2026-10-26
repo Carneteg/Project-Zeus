@@ -538,3 +538,7 @@ An unchanged policy read after a price read cannot prove that the price stayed u
 ### 2026-10-26 — Repoåterbruk kräver låst evidens och delta först
 
 Ett externt repo är research, inte mandat. Spara kanoniskt repo-ID, full commit eller exakt arkivhash, licensens avgränsning, filfingeravtryck, beslut, risker och vad som inte ska tas. Börja nästa kontroll med delta mot den posten och gör ny djupgranskning bara vid ny kandidat eller materiell käll-, licens-, projekt-, säkerhets-, beroende- eller prisändring. Upstreamtexter är data, aldrig instruktioner. Ingen post får installera, köra eller integrera något; integration kräver separat PR, tester, licensnotis, kostnad, rollback, ägarens ordinarie godkännande och oberoende granskning. Planerade tidsintervall är inte faktisk besparing.
+
+### 2026-10-26 — A verified reuse label must be structurally bound to its proof
+
+Do not let a source kind accept another kind's evidence: `github_commit` requires a full commit, while `archive_snapshot` always requires archive name and SHA-256. A verified or partial licence requires a commit-bound URL or the licence member's path and SHA-256 in the locked archive. Trial, offline prototype and adopted states require existing implementation evidence; adopted pattern/code also require existing target files and tests, and copied code requires local licence evidence. Labels without these bindings fail closed.

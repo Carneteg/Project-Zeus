@@ -29,6 +29,8 @@ För varje kandidat:
 1. Verifiera repoidentitet, full 40-teckens commit och officiell käll-URL.
 2. Verifiera licensens omfattning för exakt vald kod. Anta inte att licensen
    täcker modellvikter, data, media, undermoduler eller enterprise-kataloger.
+   Bind `verified` eller `partial` till commitbunden licens-URL eller
+   licensmedlemmens sökväg och SHA-256 i det låsta arkivet.
 3. Peka ut exakta filer eller symboler och ange `study_only`,
    `adapt_pattern`, `adapt_test_pattern`, `discovery_only` eller
    `copy_with_attribution`.
@@ -54,6 +56,11 @@ För varje kandidat:
   `watch`, `rejected` eller `superseded`.
 - En arkivpost utan verifierad full upstream-commit får högst vara
   `evaluate`, `watch` eller `rejected`.
+- `github_commit` kräver full commit. `archive_snapshot` kräver alltid
+  arkivnamn och SHA-256, även om commit också har verifierats.
+- `trial` och alla integrationsnivåer över `reference_only` kräver
+  existerande evidens. Adopterade mönster eller kod kräver existerande
+  målfiler och testbevis; återanvänd kod kräver dessutom lokal licensnotis.
 - Faktisk integration kräver separat PR, låst commit, licens/källnotis,
   målfiler, tester, kostnad, rollback och ägarens ordinarie godkännande.
 - Uppdatera registret via PR och kör
