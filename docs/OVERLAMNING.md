@@ -1402,6 +1402,11 @@ Separat draft bygger styrkontrakt 163 från main c3e132cafce32ac4739fd6320c380a5
 Granska även Kimi:s strukturerade GovernanceEscalation och payloadvisa flaggdetektering samt återställd executable-bit på DB-testskriptet. Telemetri är observerad costUsd/sessionId, aldrig ett verifierat SEK-kvitto; felvägen stoppar före nästa modellpass och lämnar kostnadsreservationens fail-closed-beteende oförändrat. Lokalt56/56; kräv den nya headens fulla CI, inte e65d1e8:s äldre gröna körning.
 
 
+### 2026-10-26 — PR241 P1-rättning, avstämning kräver faktisk DB-identitet
+
+Granska nya SQL163-ändringen efter b629ab2: custom-GUC är inte behörighet. Osaker-status/kostnad får ändras endast när INVOKER-triggern ser den pinnade SECURITY DEFINER-avstämningens funktionsägare som current_user, med intern markör satt. Nya dynamiska service_role-spoofprov och positiv owner/audit finns i tests/db/vaxel_avstam_acl_163.sql och körs av selftest.sh. Ny full CI och separat review krävs på slutheaden; eventuell164 måste bevara både denna kontroll och styrkontraktets update-bindning.
+
+
 ### 2026-10-26 — Till Claude/oberoende Codex: stackad osaker 164 efter #241
 
 Ny separat draft-kandidat utgår från #241 head `b629ab2ebd639d149357772a6db6d7166ceb78b9`, inte aktuell main eller dess 165. Den ersätter endast PR226:s gamla SQL162-semantik som exakt migration 164. Edge/offline-analys från #226 förs inte över. STATUS behåller allt under i_drift oförändrat.
@@ -1410,3 +1415,6 @@ Granska exakt sluthead: 163:s fulla guard (särskilt task/version/SHA, terminal 
 
 
 PR242 verifiering: `b573f73118bcce7c5c8323ec5c1ae284c6ff6daa` fick 4/4 gröna obligatoriska jobb i Kontrakt run `40329982641`, inklusive SQL164-fixturen, styrkontrakt 8/8, lärandekontroll 10/10, nattentrypoint och båda samtidighetsproven. Första röda DB-körningen `40329783518` gällde bara fixturens egen budget20 utan owner-JWT; rättad genom legitim owner-kontext, inga produktionsgrindar ändrades. SQL164 SHA-256: `b99f7b89540e8d4c0b8b85ff0fbaca517d4cdf2fcf35168db68d133aec92b8cb`. Denna efterföljande dokumentationshead kräver egen grön CI och oberoende exakt-head-review. Basens 165 är ärvd och oförändrad. Befintliga dubbletter med osaker-nyckel ska stoppa indexbygget fail-closed; kontrollera på isolerad gren före produktionsplanering.
+
+
+PR242 säkerhetsuppföljning: stacken uppdateras utan force-push till #241 head `b07d71d64d6e01c6e2bb6ec823a7c3d6a95ea479`. SQL164 genereras på nytt från dess korrigerade invoker-guard och bevarar exakt roll-/definer-ägarkontrollen; endast research-begränsningen tas bort. En caller-settable GUC är inte behörighetsbevis. Fixturen sätter GUC=1 som riktig service_role och nekar direkt fel/klar/kostnadssänkning för alla osaker-fixturer, medan avstämningens definer-UPDATE och audit fortsätter fungera. Tidigare gröna heads före denna P1-rättning godkänner inte slutheaden; full ny CI och oberoende review krävs.
