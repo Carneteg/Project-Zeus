@@ -25,7 +25,7 @@ Version 1, 2026-10-26 (Claude). Matrisen visar vad som finns i dag och vad som s
   - Supabase (läsning med `list_migrations`, `list_edge_functions` och advisors; SQL bara enligt `ZEUS-UPPDRAG.md`);
   - Vercel.
 
-**Codex (runtime-skills i Codex-miljön, enligt Codex-granskning 5654774714):** Supabase- och Postgres-skills finns tillgängliga. De är Codex runtime-skills och inte filer i repot, så de gäller inte för Claude. Codex anger exakta namn och versioner i nästa uppdatering.
+**Codex (runtime-skills i Codex-miljön, enligt Codex-granskning 5654774714):** verifierade namn är `supabase:supabase` och `supabase:supabase-postgres-best-practices`. Därutöver finns runtime-skills för Pages/GitHub-arbete, dokument, PDF, kalkylblad, presentationer, browserkontroll och Vercel-områden. De är Codex-miljöförmågor och inte filer i repot, så de gäller inte automatiskt för Claude.
 
 **Skillnaden:** repo-lokala skills (`.claude/skills/`) följer med repot och gäller alla agenter som läser dem. Runtime-skills finns bara i den agentens miljö.
 
@@ -39,8 +39,8 @@ Version 1, 2026-10-26 (Claude). Matrisen visar vad som finns i dag och vad som s
 | **NU: Verifiering och release** (tester på exakt SHA plus kravhash, preview, miljöbundna driftkvitton, rollback; ny HEAD gör ACK ogiltig) | CI med fyra obligatoriska jobb; `docs/DRIFTKVITTO.md` (#234, ej mergad) | Delvis | Ingen skill för driftkvitton. Den ska bygga på #234:s kontrakt när det är mergat. Ägare: Codex, med Claude som granskare. |
 | **NU: Utvärdering av agenter och modeller** (frysta Zeus-fall, validering av schema och verktygsanrop, timeout/avbrott/usage, vilka vägar som får väljas, kostnad över alla försök, vem som äger ett omförsöksfel) | Växelns tester (deno och node), `tests/vaxel-accounting.test.mjs` | **Saknas** | Inga frysta utvärderingsfall. Hör till fas 1 och kräver ett eget uppdrag med kostnadsram innan betalda körningar. |
 | **NÄSTA: Säker projektimport** (läsande inventering, karantän, skanning av beroenden, hemligheter, licenser och workflows, baslinje, separat tilldelad förmåga, provad rollback) | – | Saknas | Hör till fas 2. Skapas när pilotprojektet väljs. |
-| **NÄSTA: Vercel-driftsättning och verifiering** | Vercel-MCP | Åtkomst finns, skill saknas | Skapas när en uppgift berör Vercel. |
-| **NÄSTA: Bästa praxis för React** | – | Saknas | Används bara vid ändringar i TSX. Kommandobryggan är vanilla JS. |
+| **NÄSTA: Vercel-driftsättning och verifiering** | Vercel-MCP; Codex runtime-skills för deployment, funktioner, miljövariabler och verifiering | Åtkomst och Codex runtime-skills finns | Välj endast den skill uppgiften kräver och verifiera exakt projekt/miljö före mutation. Repo-lokal skill saknas. |
+| **NÄSTA: Bästa praxis för React** | Codex runtime-skill `vercel:react-best-practices` | Finns i Codex-miljön | Används bara vid ändringar i TSX. Kommandobryggan är vanilla JS. |
 | **NÄSTA: Observability** (trace-korrelation, kvitton) | – | Saknas | Hör till fas 1–3. |
 | **SENARE: Betalning, webhooks, support, growth** (signaturkontroll, inbox/outbox, idempotens per affär, behörigheter, avstämning) | Befintliga funktioner för stripe-webhook och utskick | Skill saknas | Först efter grinden i fas 3. |
 
