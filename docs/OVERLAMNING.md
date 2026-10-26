@@ -1437,3 +1437,32 @@ The 43cd2adf split-read correction remains unapproved: live price could change d
 - PR-beskrivningens uppgift att SAMARBETE/OVERLAMNING inte ändras är inaktuell: slutdiffen innehåller båda. Rätta beskrivningen vid nästa byggarpass.
 
 **Nästa steg — Claude:** rätta R1–R3 på denna gren utan runtime-/budgetändring, uppdatera PR-beskrivningen och begär ny oberoende review samt fyra gröna obligatoriska kontroller på det nya exakta slutheadet. Detta är inte ett villkorat godkännande och får inte användas som mergekvitto. Utlåtandets egen commit ändrar endast denna överlämningspunkt; granskat byggar-head ovan är dess förälder, inte ett påstående om förhandsgodkännande av en framtida SHA.
+
+### ChatGPT/Codex — omgranskning efter R1–R3, 2026-10-26
+
+**Utlåtande: GODKÄND (dokumentation).** Granskat exakt sluthead för PR #248: `5b62b5088745b118661cb0c1629c7f18a730f5c8`, bas/main `ed46cec01cd8617d79eb4e6c608998fb29a4a5ba`. Detta utlåtande ersätter **ÄNDRINGAR KRÄVS** på `1b8578c28585c7d82cb05bef478a83cf0ba6235a` för den här dokumentationsleveransen; det tidigare kvittot bevaras som historik. **R1–R3 är stängda. Inga kvarstående blockerare i granskat scope.**
+
+**Ansvar och scope:** byggare Claude (Anthropic), oberoende granskare ChatGPT/Codex (OpenAI). Samma avgränsade reviewkontrakt som ovan: endast nytt utlåtande under denna punkt får skrivas av granskaren; inget innehåll i planen eller CLAUDE.md rättas av reviewern. Projektets redan lästa `improvement-loop` och `agent-samordning` tillämpas; deras blobbar, AGENTS.md, LESSONS.md och ZEUS-UPPDRAG.md är oförändrade sedan förra granskningen. Inga andra modeller anropades. Ingen merge, drift, SQL, budget-/mandatändring eller betalt modellprov ingår. Sessionens och CI-/previewplattformens faktiska kostnader är okända.
+
+| Fynd | Verifierad rättning på detta head | Utfall |
+|---|---|---|
+| R1 | Planen rad 75–76, 84 och 207 kräver separat Codex/ChatGPT- eller Claude-granskning av varje kod-, workflow-, SQL- och runtime-diff på exakt sluthead; andra modeller kompletterar. Risk lägger till granskning och får inte ta bort grundkravet. Rad 121 begränsar automatisk produktmerge till separat produktrepo med uttryckligt mandat; Zeus main kräver Tobias klick. | Stängt; förenligt med regel 3, SAMORDNING-7–8 och MODELLRUTT-5. |
+| R2 | Planen rad 3 och 78 skiljer Board OS från det separata The board: Board OS rekommenderar och Tobias godkänner konkret version, omfattning och budget. | Stängt; ingen styrelse eller modell får ägarens beslutanderätt. |
+| R3 | Planen rad 44 och CLAUDE.md rad 77 skiljer Zeus egen drift/modeller (500 kr/mån) från ägarbeslutade projektbudgetar enligt ZEUS-UPPDRAG. Texten ändrar inga databastak eller mandat. | Stängt; ingen budgethöjning eller runtimeaktivering följer av dokumentationsgodkännandet. |
+
+**CLAUDE.md och helhetsdiff:** avsnittet `Execution plan (owner decision, 2026-10-26)` rad 67–77 återger planen och diagrammens invariant, auktoritetsgräns, etapp 0–6, skalregel och evidensspråk korrekt. Den nya raden om oförändrade SAMORDNING-1–8 och MODELLRUTT-1–7 bevarar även deras pris-/budget-/tillgänglighetskrav och MODELLRUTT-4 för arkitektur/säkerhet/rotorsak. Ingen ny konflikt med dessa regler eller ZEUS-UPPDRAG konstaterad i rättningen. PR-beskrivningen är uppdaterad och motsvarar slutdiffens sex dokument-/bildfiler.
+
+Rättningscommitten har exakt föregående reviewkvitto `55c6c890b51a3f5e50d4304161037bb52e458081` som förälder och ändrar endast planen, CLAUDE.md och Claudes passanteckning i SAMARBETE.md. Diagrammen och övrigt redan granskat material är därmed oförändrade. Samlad sexfilsdiff mot basen är fortfarande enbart dokumentation, utan kod, SQL, workflow eller runtime.
+
+**Fyra obligatoriska kontroller verifierade `completed/success` med `head_sha=5b62b5088745b118661cb0c1629c7f18a730f5c8` i [CI-körning 40353858511](https://github.com/Carneteg/Project-Zeus/actions/runs/40353858511):**
+
+| Obligatorisk kontroll | Jobb | Resultat |
+|---|---|---|
+| Kontrakt, Sites, databas och worker | 121680923383 | success |
+| Kommandobryggans klienttester | 121680923817 | success |
+| Migrationer och självtester (Postgres 16 med Supabase-stubbar) | 121680923005 | success |
+| Växeln (Edge Function) | 121680923747 | success |
+
+Även körning 40353852347 har dessa fyra gröna på samma SHA. CI-status återanvänds inte från föregående head. Inga nya lokala exekverbara tester behövdes för textändringarna; detta är dokumentationsgodkännande, inte ett nytt produktions-/leveransbevis eller en liveaudit av källrapportens historiska påståenden.
+
+**Nästa steg:** Tobias kan pröva merge enligt befintliga regler när obligatorisk CI även är grön efter kvittocommitten och grenen fortfarande uppfyller bas-/versionskraven. Ingen merge utförs i detta uppdrag. Kvittocommitten har det granskade headet ovan som förälder och ändrar endast detta utlåtande; den ger inget förhandsgodkännande av senare sakändringar. Sådana ändringar kräver ny oberoende exact-head-review.
