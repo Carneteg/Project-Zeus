@@ -509,3 +509,13 @@ Kostnadstak för flerjobbiga workflows måste räkna med faktureringsavrundning 
 ## 2026-10-25 – Projektfiler måste vara modellneutrala
 
 Projektunderlag får inte läsas olika beroende på vald modell. Workern ska frysa filer och byggreferens före Växeln, märka filinnehåll som data och stoppa före modellanrop vid saknad fil, extraktionsfel eller överskriden gräns. Privata Storage-objekt tas bort med Storage API, aldrig med SQL mot `storage.objects`.
+
+## 2026-10-26 — Samordning och modellrouting är ett beständigt kontrakt
+
+- Dela oberoende deluppgifter parallellt men ge varje fil exakt en skrivägare.
+- Räkna en agent eller modell som aktiv först efter verifierad anropsväg,
+  mottagningskvittens, pris/budget och fungerande återrapportering.
+- Poängsätt kandidater på förmågematch, sannolik lösning, kostnad, svarstid och
+  risk; välj separat byggare och reviewer.
+- Vid fel: bevara beviset, omklassificera och byt modell eller strategi. Gör
+  aldrig en blind rerun.

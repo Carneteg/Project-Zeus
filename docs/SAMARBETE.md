@@ -3,6 +3,42 @@
 *Beslutat av ägaren 2026-10-11. Läs hela filen i början av varje pass.
 Skriv din passanteckning längst ned innan du avslutar.*
 
+## Permanent samordningsloop från 2026-10-26 (Tobias)
+
+Det här avsnittet gäller varje icke-trivial uppgift och alla anslutna agenter.
+Projektledaren äger kön, verifierar bevisen och delar ut nästa uppgift utan att
+vänta på ett nytt rutinbeslut från Tobias. Reglerna ger inga nya rättigheter
+och flyttar inga budget-, säkerhets-, behörighets- eller driftgrindar.
+
+| ID | Bindande regel |
+|---|---|
+| **SAMORDNING-1** | Dela upp målet i avgränsade deluppgifter och kör oberoende scopes parallellt när det minskar ledtiden. Beroenden körs i ordning. |
+| **SAMORDNING-2** | Varje fil och sidoeffekt har exakt en namngiven skrivägare åt gången. Övriga agenter läser och granskar tills en kvitterad handoff ändrar ägarskapet. |
+| **SAMORDNING-3** | Varje uppgift registrerar ansvarig agent/modell, bas-SHA, tillåtna filer och effekter, acceptans, budget, beroenden och nästa rapportpunkt före start. |
+| **SAMORDNING-4** | En agent räknas aktiv först efter verifierad mottagningskvittens och faktisk aktivitet. En skickad order, katalogpost eller prenumeration är inte startbevis. |
+| **SAMORDNING-5** | Återrapporten ska ange commit/diff eller annat konkret resultat, körda tester, CI-status, faktisk kostnad, blockerare och rekommenderat nästa steg. Projektledaren verifierar beviset. |
+| **SAMORDNING-6** | När en deluppgift är klar eller blockerad prioriterar och delar projektledaren direkt ut nästa oblockerade uppgift. Oförändrad status får inte skapa tom polling. |
+| **SAMORDNING-7** | Byggaren får aldrig ensam slutgodkänna sin leverans. En oberoende reviewer granskar hela diffen på exakt sluthead; använd helst en annan verifierat tillgänglig agent eller modell. |
+| **SAMORDNING-8** | Merge eller drift kräver gröna obligatoriska kontroller på exakt sluthead, stängda blockerare, rätt versions-/budgetbindning och verifierat reviewkvitto. |
+
+### Kostnads- och förmågebaserad modellrouting
+
+Kandidaturvalet omfattar OpenAI/ChatGPT, Claude, Google Gemini, Mistral,
+Kimi/Moonshot och alla andra verifierat anslutna modeller. Ingen leverantör har
+en automatisk plats i körningen.
+
+| ID | Bindande regel |
+|---|---|
+| **MODELLRUTT-1** | En modell är tillgänglig först när anropsväg, aktuell prissnapshot och budgetreservation samt återrapporteringskanal är verifierade. Saknas något står modellen endast i kön. |
+| **MODELLRUTT-2** | Poängsätt kandidater per uppgift på förmågematch, sannolik lösning, kostnad, svarstid och risk. Spara motiveringen med uppgiften. |
+| **MODELLRUTT-3** | Enkel kontroll eller sökning går till en snabb och billig verifierat tillgänglig modell. Avgränsad kod går till en stark kodmodell. |
+| **MODELLRUTT-4** | Arkitektur, säkerhet och rotorsak går till den starkaste verifierat tillgängliga resonemangsmodellen inom budgeten. Visuell QA går till en visuellt stark modell. |
+| **MODELLRUTT-5** | Välj separat byggare och reviewer. Reviewern ska vara oberoende och helst en annan agent eller modell än byggaren. |
+| **MODELLRUTT-6** | Vid misslyckande: bevara beviset, omklassificera uppgiften och välj om modell eller strategi. Ingen blind rerun och inget nytt betalt försök utan ny kostnadskontroll. |
+| **MODELLRUTT-7** | Välj den lägsta förväntade totalkostnaden som fortfarande klarar acceptansen; pris får aldrig väga upp en otillräcklig förmågematch eller förhöjd säkerhetsrisk. |
+
+Detaljerad arbetsgång finns i `.claude/skills/agent-samordning/SKILL.md`.
+
 
 ## Kommandobryggan från 2026-10-18 (Tobias)
 
