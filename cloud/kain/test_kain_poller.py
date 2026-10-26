@@ -192,6 +192,12 @@ class EnvelopeTest(unittest.TestCase):
 
 
 class PollerTest(unittest.TestCase):
+    def setUp(self):
+        # The boundary event is a gateway call in every spawned-runner test.
+        progress_patch = mock.patch.object(Gateway, "progress", return_value={})
+        progress_patch.start()
+        self.addCleanup(progress_patch.stop)
+
     def test_verklig_runner_skriver_dokumenterad_resultatfil(self):
         config, spool = self.sattupp(KAIN_RUNNER=sys.executable)
         runner = spool / "runner.py"
@@ -377,8 +383,8 @@ class PollerTest(unittest.TestCase):
             poller.hantera_jobb(jobb())
         complete.assert_called_once_with(JOBB, 1, "completed", resultat={"svar": "klart"},
                                          fel=None, tokens_in=10, tokens_out=20, cost_sek=0.5)
-        progress.assert_called_once()
-        self.assertEqual(progress.call_args.args[2]["type"], "cost_receipt")
+        self.assertEqual([call.args[2]["type"] for call in progress.call_args_list],
+                         ["runner_spawned", "cost_receipt"])
 
     def test_runner_utan_kostnadskvitto_rapporterar_null(self):
         config, spool = self.sattupp()
@@ -483,7 +489,22 @@ class PollerTest(unittest.TestCase):
              mock.patch.object(poller_modul.subprocess, "Popen", side_effect=fejk_runner):
             poller.hantera_jobb(jobb())
         self.assertIsNone(complete.call_args.kwargs["cost_sek"])
-        progress.assert_not_called()
+        progress.assert_called_once_with(JOBB, 1, {"type": "runner_spawned"})
+
+    def test_runner_eventfel_bevarar_okand_kostnad(self):
+        config, spool = self.sattupp()
+        poller = Poller(config)
+        with mock.patch.object(poller.gateway, "kor", return_value={}), \
+             mock.patch.object(poller.gateway, "progress",
+                               side_effect=GatewayError("event unavailable")), \
+             mock.patch.object(poller.gateway, "complete") as complete, \
+             mock.patch.object(poller.gateway, "release") as release, \
+             mock.patch.object(poller_modul.subprocess, "Popen",
+                               return_value=FejkProcess(0)):
+            poller.hantera_jobb(jobb(attempts=3, max_attempts=3))
+        release.assert_not_called()
+        complete.assert_called_once()
+        self.assertIn("okand_kostnad", complete.call_args.kwargs["fel"])
 
     def test_omstart_efter_providergrans_frigor_aldrig(self):
         config, spool = self.sattupp()
@@ -549,3 +570,4 @@ class RedactTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
