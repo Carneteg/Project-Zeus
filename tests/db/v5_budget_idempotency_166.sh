@@ -97,6 +97,11 @@ else
   fail=1
 fi
 
+# Återställ bara den isolerade testdatabasens fixturetak innan nästa kedja.
+$Q >/dev/null <<SQL
+update zeus_installningar set varde = '20'::jsonb where nyckel = 'rad.per_dygn';
+SQL
+
 # Godkänd kedja och två samtidiga dispatchreservationer: exakt en ny nonce.
 $Q -c "select zeus_v5_test_godkand_pilot('ZEUS_CLOUD_AUTH_V5_20990202')" >/dev/null
 dispatch() {
