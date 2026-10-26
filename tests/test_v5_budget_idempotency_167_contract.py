@@ -180,6 +180,7 @@ class V5BudgetIdempotency167Contract(unittest.TestCase):
             "budget.manadstak_totalt_sek",
             "zeus_ide_rad_starta",
             "dispatch a 2",
+            "DISPATCH_PRICE_AT",
             "zeus_v5_betalsteg_reservera",
             "update zeus_vaxel_log set status='klar'",
             'LOG=$(tail -n 1 "$TMP/log-known.out")',

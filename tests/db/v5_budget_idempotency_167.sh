@@ -111,6 +111,7 @@ SQL
 
 # Godkänd kedja och två samtidiga dispatchreservationer: exakt en ny nonce.
 $Q -c "select zeus_v5_test_godkand_pilot('ZEUS_CLOUD_AUTH_V5_20990202')" >/dev/null
+DISPATCH_PRICE_AT=$($Q -c "select now()")
 dispatch() {
   $Q 2>"$TMP/dispatch.$1.err" <<SQL | grep -E '^(true|false)\|[0-9a-f-]{36}$'
 begin;
@@ -119,7 +120,8 @@ select (x->>'ny') || '|' || (x->>'dispatch_nonce')
 from (select zeus_v5_dispatch_reservera('ZEUS_CLOUD_AUTH_V5_20990202',
   (select bygg_task_id from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990202'),
   '$GH_REPO', '$GH_WORKFLOW', '$GH_REF', '$GH_SHA', 0.078, 100,
-  'https://docs.github.com/en/billing/reference/actions-minute-multipliers', repeat('c',64), now()) x) q;
+  'https://docs.github.com/en/billing/reference/actions-minute-multipliers', repeat('c',64),
+  '$DISPATCH_PRICE_AT'::timestamptz) x) q;
 select pg_sleep($2);
 commit;
 SQL
