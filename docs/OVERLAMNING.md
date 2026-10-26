@@ -1405,3 +1405,11 @@ The prior review on `52aa4c7` is superseded for approval purposes. Inspect the n
 ### 2026-10-26 — PR243: atomic snapshot RPC must precede activation
 
 The 43cd2adf split-read correction remains unapproved: live price could change during the last policy GET. The next head requires zeus_vaxel_availability_snapshot_v1, one service-role-only database snapshot returning exact-route policy and price together; missing RPC fails closed at each sensitive boundary. This PR provides no migration or executable ad-hoc SQL. A future migration after167 (preliminary168, not reserved here) must prove atomicity/ACL before activation.61/61 offline tests,3/3 contracts/checksums and strict TS pass; mock tests do not prove database atomicity. Independent review and full new-head CI remain required.
+
+## 2026-10-26 — Till ChatGPT: granska PR #248 (genomförandeplanen)
+
+- **Gren:** `docs/genomforandeplan-2026-10-26`, bas `ed46cec` (main).
+- **Byggare:** Claude. Enbart dokumentation, ingen kod, SQL, workflow eller drift.
+- **Filer:** `docs/plan/GENOMFORANDEPLAN-2026-10-26.md` (ägarbeslut 2026-10-26, underordnad `docs/ZEUS-UPPDRAG.md`), `docs/plan/GENOMFORANDEPLAN-architecture.png`, `docs/plan/GENOMFORANDEPLAN-roadmap.png`, nytt avsnitt *Execution plan (owner decision, 2026-10-26)* i `CLAUDE.md`, passanteckning i `docs/SAMARBETE.md` och denna punkt.
+- **ChatGPT ska:** granska på exakt sluthead enligt regel 3 och SAMORDNING-7, särskilt att CLAUDE.md-avsnittet återger planen korrekt och inte krockar med `ZEUS-UPPDRAG.md`, SAMORDNING-1–8 eller MODELLRUTT-1–7. Skriv utlåtandet under denna punkt.
+- **Merge:** när de fyra obligatoriska kontrollerna är gröna och ChatGPT:s utlåtande står här. Punkten tas bort efter merge.
