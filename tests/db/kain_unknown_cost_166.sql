@@ -208,7 +208,7 @@ do $$ declare r record; target text; begin
    perform pg_temp.reject166(format($chain$do $step$ begin
     update agent_tasks set status='waiting_approval' where id=%L;
     update agent_tasks set status='cancelled' where id=%L;
-   end; $step$$chain$,r.task,r.task),'okänd kostnad måste stämmas av');
+   end; $step$ $chain$,r.task,r.task),'okänd kostnad måste stämmas av');
   end if;
  end loop;
 end $$;
