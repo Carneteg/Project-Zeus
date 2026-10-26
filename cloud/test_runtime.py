@@ -473,6 +473,25 @@ class CloudBuildMode(unittest.TestCase):
         self.assertIsNone(text('write_file', {'path': 'docs/cloud/note.md'}))
         self.assertFalse(text('write_file', {'path': 'worker_v1_2.py'})['success'])
 
+    def test_council_cloud_write_and_checkpoint_share_scope(self):
+        folder = 'docs/rad/2026-10-26-21b7955e'
+        def council(name, args):
+            if name == 'write_file' and args.get('path') == folder + '/expert.md':
+                p = self.root / args['path']
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(args['content'], encoding='utf-8')
+                return {'success': True, 'path': args['path']}
+            return {'success': False, 'message': 'Council path denied'}
+        self.assertEqual(m.task_mode({'rad_id': 'r'}, 'zeus'), 'rad_text')
+        policy = m.task_tool_policy(self.root, 'rad_text', council)
+        before = m.snapshot(self.root)
+        self.assertTrue(policy('write_file', {'path': folder + '/expert.md', 'content': 'ok'})['success'])
+        self.assertEqual(m.read_checkpoint(self.root, before, limits=(1024, 1024))[folder + '/expert.md'], 'ok')
+        denied = policy('write_file', {'path': 'docs/cloud/wrong.md', 'content': 'no'})
+        self.assertFalse(denied['success'])
+        self.assertTrue(denied['terminal'])
+        self.assertFalse((self.root / 'docs/cloud/wrong.md').exists())
+
     def test_config_rejects_tokens_in_the_runtime_environment(self):
         clean = {'SUPABASE_URL': 'https://zxxxmxrhvhxpvgqebqhb.supabase.co',
                  'SUPABASE_SERVICE_ROLE_KEY': 'test-server-key',
