@@ -1055,6 +1055,29 @@ class PermanentSamordningskontrakt(unittest.TestCase):
         self.assertIn("exakt sluthead", combined)
         self.assertIn("Ingen blind rerun", combined)
 
+    def test_coordination_semantics_are_explicit(self):
+        required = (
+            "exakt en namngiven skrivägare",
+            "mottagningskvittens och faktisk aktivitet",
+            "Projektledaren verifierar beviset",
+            "delar projektledaren direkt ut nästa oblockerade uppgift",
+            "Codex/ChatGPT eller Claude",
+            "gröna obligatoriska kontroller på exakt sluthead",
+            "Ingen blind rerun",
+        )
+        for phrase in required:
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.policy)
+
+    def test_availability_requires_all_gates_together(self):
+        row = next(line for line in self.policy.splitlines()
+                   if "**MODELLRUTT-1**" in line)
+        for gate in ("anropsväg", "prissnapshot", "budgetreservation",
+                     "0-kostnadsbevis", "återrapporteringskanal", "tillsammans"):
+            with self.subTest(gate=gate):
+                self.assertIn(gate, row)
+        self.assertNotIn(" eller budgetreservation", row)
+
 
 class Versionsgrinden(unittest.TestCase):
     """143 (docs/TILLAGG-KONTRAKT.md 7.3): ingen slutgrind har en överlagring utan p_kravbindning,

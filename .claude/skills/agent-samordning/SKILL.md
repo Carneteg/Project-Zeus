@@ -55,6 +55,9 @@ models.
 
 - The builder cannot be the sole final reviewer. Review the complete diff on
   the exact final head and require green mandatory checks.
+- Every code, workflow, SQL or runtime diff must be code-reviewed by
+  Codex/ChatGPT or Claude, separately from the builder. Other models may add a
+  complementary review but cannot replace this ownership review.
 - On failure, preserve the evidence, reclassify the problem and choose another
   model or strategy. Never blindly rerun.
 - Recheck price and reservation before every new paid attempt. Unknown price,

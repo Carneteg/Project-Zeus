@@ -18,7 +18,7 @@ och flyttar inga budget-, säkerhets-, behörighets- eller driftgrindar.
 | **SAMORDNING-4** | En agent räknas aktiv först efter verifierad mottagningskvittens och faktisk aktivitet. En skickad order, katalogpost eller prenumeration är inte startbevis. |
 | **SAMORDNING-5** | Återrapporten ska ange commit/diff eller annat konkret resultat, körda tester, CI-status, faktisk kostnad, blockerare och rekommenderat nästa steg. Projektledaren verifierar beviset. |
 | **SAMORDNING-6** | När en deluppgift är klar eller blockerad prioriterar och delar projektledaren direkt ut nästa oblockerade uppgift. Oförändrad status får inte skapa tom polling. |
-| **SAMORDNING-7** | Byggaren får aldrig ensam slutgodkänna sin leverans. En oberoende reviewer granskar hela diffen på exakt sluthead; använd helst en annan verifierat tillgänglig agent eller modell. |
+| **SAMORDNING-7** | Byggaren får aldrig ensam slutgodkänna sin leverans. Kod-, workflow-, SQL- och runtime-diffar kodgranskas av Codex/ChatGPT eller Claude, separat från byggaren, på exakt sluthead. Andra modeller får komplettera men inte ersätta denna ägargranskning. |
 | **SAMORDNING-8** | Merge eller drift kräver gröna obligatoriska kontroller på exakt sluthead, stängda blockerare, rätt versions-/budgetbindning och verifierat reviewkvitto. |
 
 ### Kostnads- och förmågebaserad modellrouting
@@ -29,7 +29,7 @@ en automatisk plats i körningen.
 
 | ID | Bindande regel |
 |---|---|
-| **MODELLRUTT-1** | En modell är tillgänglig först när anropsväg, aktuell prissnapshot och budgetreservation samt återrapporteringskanal är verifierade. Saknas något står modellen endast i kön. |
+| **MODELLRUTT-1** | En modell är tillgänglig först när anropsväg, aktuell prissnapshot, budgetreservation (eller verifierat 0-kostnadsbevis) och återrapporteringskanal är verifierade tillsammans. Saknas något står modellen endast i kön. |
 | **MODELLRUTT-2** | Poängsätt kandidater per uppgift på förmågematch, sannolik lösning, kostnad, svarstid och risk. Spara motiveringen med uppgiften. |
 | **MODELLRUTT-3** | Enkel kontroll eller sökning går till en snabb och billig verifierat tillgänglig modell. Avgränsad kod går till en stark kodmodell. |
 | **MODELLRUTT-4** | Arkitektur, säkerhet och rotorsak går till den starkaste verifierat tillgängliga resonemangsmodellen inom budgeten. Visuell QA går till en visuellt stark modell. |
