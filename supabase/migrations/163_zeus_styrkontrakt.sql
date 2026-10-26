@@ -93,11 +93,27 @@ create index agent_tasks_styrkontrakt_idx
 create index zeus_vaxel_log_styrkontrakt_idx
   on zeus_vaxel_log (styrkontrakt_version, styrkontrakt_sha256);
 
+-- Endast avstämningsfunktionen skapar denna engångsbehörighet. Varken en
+-- caller-settable GUC eller en delad SECURITY DEFINER-ägare är en capability.
+-- Verklig backend/transaction + exakt rad/status/kostnad binds, och triggern
+-- konsumerar raden före övergången. Inga API-grants eller RLS-policyer.
+create table public.zeus_vaxel_avstam_context (
+  anrop_id uuid primary key,
+  backend_pid integer not null,
+  transaction_id bigint not null,
+  target_status text not null check (target_status in ('klar', 'fel')),
+  target_cost numeric not null
+);
+alter table public.zeus_vaxel_avstam_context enable row level security;
+revoke all on table public.zeus_vaxel_avstam_context from public, anon, authenticated, service_role;
+comment on table public.zeus_vaxel_avstam_context is
+  'Privat engångsbehörighet för avstämning; skapas och konsumeras i samma funktionsanrop. Aldrig API-data (163).';
+
 -- 146:s uppdateringsgrind kompletteras: kontraktsbeviset är lika oföränderligt
 -- som workspace, task, modell och idempotensnyckel. MATCH SIMPLE i FK:n får
 -- därför aldrig utnyttjas genom att PATCHa ett av fälten till NULL.
 create or replace function zeus_vaxel_update_guard()
-returns trigger language plpgsql security invoker set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if tg_op = 'DELETE' then
     raise exception 'vaxel_spärr: loggen raderas inte';
@@ -112,20 +128,13 @@ begin
     raise exception 'vaxel_spärr: ett loggat anrop kan inte flyttas eller skrivas om';
   end if;
   if old.status = 'osaker' then
-    -- GUC:er kan sättas av anroparen och är aldrig en behörighet. Den här
-    -- triggern måste förbli INVOKER: avstämningens UPDATE kör som den pinnade
-    -- SECURITY DEFINER-funktionens ägare, medan en direkt API-UPDATE gör det
-    -- som service_role. GUC:n är bara ett extra internt sammanhangsvillkor.
-    if coalesce(current_setting('zeus.vaxel_avstam_fn', true), '') <> '1'
-       or not exists (
-         select 1 from pg_catalog.pg_proc p
-          where p.oid = 'public.zeus_vaxel_avstam(uuid,numeric)'::regprocedure
-            and p.prosecdef
-            and p.proconfig @> array['search_path=public']::text[]
-            and p.proowner = (select r.oid from pg_catalog.pg_roles r
-                              where r.rolname = current_user)
-       ) then
-      if (new.status, new.kostnad_sek) is distinct from (old.status, old.kostnad_sek) then
+    if (new.status, new.kostnad_sek) is distinct from (old.status, old.kostnad_sek) then
+      delete from public.zeus_vaxel_avstam_context
+       where anrop_id = old.id
+         and backend_pid = pg_catalog.pg_backend_pid()
+         and transaction_id = pg_catalog.txid_current()
+         and target_status = new.status and target_cost = new.kostnad_sek;
+      if not found then
         raise exception 'zeus_spärr: ett osäkert anrop avslutas bara av zeus_vaxel_avstam';
       end if;
     end if;
@@ -163,6 +172,49 @@ begin
   new.updated_at := now();
   return new;
 end $$;
+
+revoke all on function public.zeus_vaxel_update_guard() from public, anon, authenticated, service_role;
+
+-- Samma ägargrind, kostnadsregel och audit som 146. Endast capabilityn ändras.
+-- UPDATE + audit är atomiska: fel rullar tillbaka även engångsbehörigheten.
+create or replace function public.zeus_vaxel_avstam(p_anrop_id uuid, p_kostnad_sek numeric)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  l public.zeus_vaxel_log;
+  target text := case when coalesce(p_kostnad_sek, 0) = 0 then 'fel' else 'klar' end;
+begin
+  if not public.zeus_is_owner_or_sql() then
+    raise exception 'zeus_spärr: bara ägaren stämmer av ett osäkert anrop';
+  end if;
+  select * into l from public.zeus_vaxel_log where id = p_anrop_id for update;
+  if not found or l.status <> 'osaker' then
+    raise exception 'zeus_spärr: anropet är inte osäkert';
+  end if;
+  if p_kostnad_sek is not null and p_kostnad_sek < 0 then
+    raise exception 'zeus_spärr: kostnaden är 0 eller mer';
+  end if;
+  insert into public.zeus_vaxel_avstam_context
+    (anrop_id, backend_pid, transaction_id, target_status, target_cost)
+  values (p_anrop_id, pg_catalog.pg_backend_pid(), pg_catalog.txid_current(), target,
+          coalesce(p_kostnad_sek, 0));
+  update public.zeus_vaxel_log
+     set status = target, kostnad_sek = coalesce(p_kostnad_sek, 0),
+         avvikelse = case when coalesce(p_kostnad_sek, 0) > l.kostnad_sek then 'over_worst' end,
+         fel = left(coalesce(l.fel || '; ', '') || 'avstämd av ägaren ' || now()::date, 500)
+   where id = p_anrop_id;
+  if exists (select 1 from public.zeus_vaxel_avstam_context where anrop_id = p_anrop_id) then
+    raise exception 'zeus_spärr: avstämningens engångsbehörighet förbrukades inte';
+  end if;
+  if coalesce(p_kostnad_sek, 0) > l.kostnad_sek then
+    perform public.zeus_vaxel_research_sparra();
+  end if;
+  insert into public.agent_events (task_id, event_type, data)
+  values (l.task_id, 'vaxel_avstamd', jsonb_build_object('anrop_id', p_anrop_id,
+    'kostnad_sek', coalesce(p_kostnad_sek, 0), 'reservation_sek', l.kostnad_sek));
+  return jsonb_build_object('anrop_id', p_anrop_id, 'status', target,
+                            'kostnad_sek', coalesce(p_kostnad_sek, 0));
+end $$;
+revoke all on function public.zeus_vaxel_avstam(uuid,numeric) from public, anon, authenticated, service_role;
 
 -- Två äldre interna självtester måste skapa giltiga nya loggrader efter 163.
 -- Granskningshjälpen saknar API-körrättighet och binds därför här till v1.

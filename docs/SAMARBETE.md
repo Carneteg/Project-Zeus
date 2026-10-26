@@ -390,3 +390,18 @@ Byggägare repair_pr228 porterar det avgränsade styrkontraktet från e12be8d p�
 ### 2026-10-26, Codex — PR241 avstämningsspärr mot GUC-spoof
 
 Stackreview fann att gamla 146/163 litade på caller-settable zeus.vaxel_avstam_fn. 163:s update-trigger är nu explicit SECURITY INVOKER och kräver current_user lika med den exakta pinnade SECURITY DEFINER-avstämningens ägare, utöver markören. Nya tests/db/vaxel_avstam_acl_163.sql provar verkligt research/lärandeflöde, service_role-spoof av status/kostnad, fortsatt metadatauppdatering och ägarens auditförda avstämning. Alla fixturer rullas tillbaka. 164 måste bevara kontrollen. Ingen produktion/apply, merge eller modellkörning. Ny exakt-head DB-/full-CI och oberoende review krävs.
+
+
+### 2026-10-26 — PR241: nested SECURITY DEFINER ärver samma ägare
+
+Rättningen b07d71d med current_user/avstam-owner var otillräcklig och
+ersätts av denna rättning: legacy zeus_vaxel_finish har samma ägare.
+163 använder nu privat RLS-tabell utan API-grants, engångsbehörighet bunden
+till log-id/backend/txid/målstatus/kostnad. Endast avstam skapar markören;
+revokerad definer-trigger konsumerar den. Regresstester prövar giltig
+syntetisk token + nested finish/GUC-spoof, privilegier/rollmedlemskap,
+audit-fel/rollback samt positiv exakt-en-audit. Gemensam funktionsägare eller
+caller-settable GUC är aldrig unik capability. Se
+docs/reviews/GOVERNANCE-163-REPAIR-20261026.md för writer-inventering.
+164 måste bevara markerprotokollet; ny exact-head CI och oberoende review
+krävs. Ingen merge/apply eller modellkörning.

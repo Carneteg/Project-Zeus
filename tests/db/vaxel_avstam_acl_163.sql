@@ -5,6 +5,14 @@ begin;
 select set_config('request.jwt.claims', '', true);
 create temp table avstam_fixture (log_id uuid, task_id uuid, reservation numeric);
 grant select on avstam_fixture to service_role;
+select set_config('request.jwt.claims',
+ '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', true);
+-- A valid, local-only token ensures finish reaches the actual UPDATE guard.
+-- It never leaves this rolled-back transaction and is never printed.
+create temp table avstam_server_fixture as
+ select zeus_token_issue('selftest-163-server', 'server', array['zeus']) as token;
+grant select on avstam_server_fixture to service_role;
+select set_config('request.jwt.claims', '', true);
 
 do $$
 declare pid uuid; tid uuid; wid uuid; lid uuid; ws uuid; key text;
@@ -35,7 +43,7 @@ begin
     select id, task_id, kostnad_sek from zeus_vaxel_log where id=lid;
 
   if not exists (select 1 from pg_proc where oid='public.zeus_vaxel_update_guard()'::regprocedure
-                 and not prosecdef and proconfig @> array['search_path=public']::text[])
+                 and prosecdef and proconfig @> array['search_path=public']::text[])
      or not exists (select 1 from pg_proc p
        where p.oid='public.zeus_vaxel_avstam(uuid,numeric)'::regprocedure
          and p.prosecdef and p.proconfig @> array['search_path=public']::text[]
@@ -45,6 +53,17 @@ begin
      or has_function_privilege('authenticated', 'public.zeus_vaxel_avstam(uuid,numeric)', 'execute')
      or has_function_privilege('service_role', 'public.zeus_vaxel_avstam(uuid,numeric)', 'execute') then
     raise exception 'reconciliation owner, security mode, pinned path or ACL changed';
+  end if;
+  if not exists (select 1 from pg_class
+       where oid='public.zeus_vaxel_avstam_context'::regclass and relrowsecurity)
+     or exists (select 1 from pg_policy where polrelid='public.zeus_vaxel_avstam_context'::regclass)
+     or exists (select 1 from pg_roles r cross join pg_class c
+       where r.rolname in ('anon','authenticated','service_role')
+         and c.oid='public.zeus_vaxel_avstam_context'::regclass
+         and (has_table_privilege(r.oid,c.oid,'select,insert,update,delete,truncate,references,trigger')
+           or pg_has_role(r.oid,c.relowner,'MEMBER')
+           or has_function_privilege(r.oid,'public.zeus_vaxel_update_guard()','execute'))) then
+    raise exception 'private capability RLS, policy, privilege or owner-membership violation';
   end if;
 end $$;
 
@@ -79,10 +98,60 @@ begin
     raise exception 'service_role called owner reconciliation';
   exception when insufficient_privilege then null;
   end;
+  foreach target in array array['klar','fel'] loop
+    begin
+      perform public.zeus_vaxel_finish((select token from avstam_server_fixture),
+        lid, target, 0, 0, 0, 0, 'spoofed owner via nested definer');
+      raise exception 'same-owner finish authorized status %', target;
+    exception when raise_exception then
+      if sqlerrm <> 'zeus_spärr: ett osäkert anrop avslutas bara av zeus_vaxel_avstam' then raise; end if;
+    end;
+  end loop;
+  begin
+    insert into public.zeus_vaxel_avstam_context values
+      (lid, pg_backend_pid(), txid_current(), 'fel', 0);
+    raise exception 'service_role forged private capability';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform * from public.zeus_vaxel_avstam_context;
+    raise exception 'service_role read private capability';
+  exception when insufficient_privilege then null;
+  end;
   -- Metadata-only reporting remains possible while cost/status stay frozen.
   update public.zeus_vaxel_log set fel='selftest: waiting for owner' where id=lid;
 end $$;
 reset role;
+
+-- Force a failure AFTER the guarded UPDATE, at audit insertion. The complete
+-- settlement must roll back, including the consumed authorization row.
+create function pg_temp.fail_avstam_audit() returns trigger language plpgsql as $$
+begin
+  if new.event_type='vaxel_avstamd' then raise exception 'selftest audit failure'; end if;
+  return new;
+end $$;
+create trigger selftest_avstam_audit before insert on public.agent_events
+  for each row execute function pg_temp.fail_avstam_audit();
+do $$
+declare f avstam_fixture;
+begin
+  select * into strict f from avstam_fixture;
+  perform set_config('request.jwt.claims', '', true);
+  begin
+    perform public.zeus_vaxel_avstam(f.log_id, 0.02);
+    raise exception 'failed audit unexpectedly accepted';
+  exception when raise_exception then
+    if sqlerrm <> 'selftest audit failure' then raise; end if;
+  end;
+  if exists (select 1 from public.zeus_vaxel_avstam_context)
+     or not exists (select 1 from public.zeus_vaxel_log where id=f.log_id
+       and status='osaker' and kostnad_sek=f.reservation)
+     or exists (select 1 from public.agent_events where event_type='vaxel_avstamd'
+       and data->>'anrop_id'=f.log_id::text) then
+    raise exception 'failed audit left settlement, capability or event behind';
+  end if;
+end $$;
+drop trigger selftest_avstam_audit on public.agent_events;
 
 do $$
 declare f avstam_fixture; result jsonb;
@@ -109,7 +178,7 @@ begin
        and event_type='vaxel_avstamd' and data->>'anrop_id'=f.log_id::text
        and (data->>'kostnad_sek')::numeric=0.02
        and (data->>'reservation_sek')::numeric=f.reservation) <> 1
-     or coalesce(current_setting('zeus.vaxel_avstam_fn', true),'') <> '' then
+     or exists (select 1 from public.zeus_vaxel_avstam_context) then
     raise exception 'owner reconciliation or exactly-once audit failed';
   end if;
   begin

@@ -68,24 +68,53 @@ poller56/56 efter rättning. SQL och fyra inaktiva flaggor är oförändrade.
 Full CI och oberoende review måste gälla nya slutheaden.
 
 
-## P1: caller-settable GUC gav avstämningsbypass
+## P1: avstämning kräver privat engångsbehörighet
 
-Den ärvda 146-grinden litade endast på `zeus.vaxel_avstam_fn=1`, trots att
-service_role har direkt UPDATE och kan sätta custom-GUC. 163 kräver nu även
-`current_user` lika med funktionsägaren för exakt
-`public.zeus_vaxel_avstam(uuid,numeric)`, `prosecdef=true` och pinnad
-`search_path=public`. Triggern anges uttryckligen SECURITY INVOKER, så en
-direkt service_role-UPDATE inte ärver avstämningens ägaridentitet. GUC:n
-är endast ett ytterligare sammanhangsvillkor, aldrig ensam behörighet.
+Den ärvda146-grinden litade på caller-settable `zeus.vaxel_avstam_fn=1`.
+Den första rättningen (`b07d71d`) jämförde också `current_user` med avstam-
+ägarens identitet. Oberoende review visade att den inte räckte: den äldre
+service_role-RPC:n `zeus_vaxel_finish` är också SECURITY DEFINER med samma
+ägare och kunde avsluta en osäker rad utan avstämningens audit.
 
-`tests/db/vaxel_avstam_acl_163.sql` bygger ett verkligt research-anrop via
-lärandeförsök och normal reservation. Under riktig service_role sätts GUC:n
-till1; fyra statusbyten, separat kostnadsändring, separat statusändring och
-direkt RPC ska nekas. Metadata-only förblir tillåtet. Därefter måste ägarens
-SQL-only-avstämning ändra kostnad/status, behålla governance-bindningen och
-skapa exakt ett `vaxel_avstamd`-event med ursprunglig reservation. Omprov på
-terminal rad nekas. Katalogkontroll låser security modes, ägare, search_path
-och RPC-ACL. Allt rullas tillbaka. Detta är CI-bevis, inte produktionsdrift.
+Slutimplementationen använder i stället `public.zeus_vaxel_avstam_context`:
+RLS på, inga policyer och alla tabellrättigheter återkallade från PUBLIC,
+anon, authenticated och service_role. Endast den SQL-only, revokerade
+`zeus_vaxel_avstam` skapar en rad efter befintlig ägargrind och radlås.
+Raden binds till logg-id, verklig `pg_backend_pid()`, `txid_current()` och
+exakt målstatus/kostnad. Update-triggern konsumerar den atomiskt en gång.
+Triggern är SECURITY DEFINER för att läsa/radera den privata markören,
+med pinnad search_path och återkallad EXECUTE; inga API-grants tillkommer.
+En GUC eller gemensam funktionsägare ger aldrig avstämningsbehörighet.
 
-Ingen ändring görs i historiska146 eller i grants. 164 måste bevara denna
-behörighetskontroll när update-guard ändras igen.
+Avstam behåller146:s ägargrind, NULL/0-regel, over-worst-spärr och audit.
+En lyckad övergång lämnar ingen markör; misslyckad UPDATE eller audit rullar
+tillbaka hela anropet. Markören binds även till målbeloppet så att en annan
+skrivväg inte kan konsumera den för ett annat resultat. Ingen roll skapas
+eller ärvs. API-rollernas eventuella medlemskap i tabellägarrollen nekas av
+katalogregressionen; produktionsroller måste verifieras separat före drift.
+
+`tests/db/vaxel_avstam_acl_163.sql` använder verklig research-reservation och
+riktig service_role. Spoofad GUC + direkt status/kostnads-UPDATE nekas, liksom
+`zeus_vaxel_finish` med giltig syntetisk servertoken för både klar och fel.
+Direkt markör-INSERT/SELECT och avstam-RPC nekas. Katalogprov kontrollerar
+RLS, policyer, effektiva ACL, rollmedlemskap och funktionernas security/path.
+Ett injicerat audit-fel efter UPDATE måste lämna ursprunglig reservation,
+inget audit-event och ingen markör. Positiv ägaravstämning ska ge exakt ett
+audit-event, bevara governance-bindningen och konsumera markören. Omprov på
+terminal rad nekas. Hela fixturen rullas tillbaka.
+
+Writer-inventering: samtliga162 migrationsfiler på main c3e132c kontrollerades
+mot GitHub-tree/blob-SHA. Andra loggskrivare är `zeus_vaxel_finish`,
+`zeus_vaxel_feedback` (endast godkand), samt fasta självtestfunktioner.
+Dynamisk SQL i `zeus_installning_angra` har en fast tabellallowlist som inte
+innehåller markören/loggen; självtestorkestrering väljer fasta katalogfunktioner,
+och driftstatus läser endast migrationsmetadata. Inga befintliga writer paths
+skriver den nya markören. Ingen SET ROLE-grant eller ny roll införs. Godtycklig
+SQL som databasägare är redan administrativ behörighet, utanför API-gränsen.
+
+Historiska146 ändras inte. 164 måste bevara det nya markerprotokollet när
+update-guard ändras igen. Fyra inaktiva governance-flaggor och kontrakts-SHA
+är oförändrade. Lokal governance3/3 + accounting12/12 passerar; full DB/Deno
+kräver GitHub CI eftersom de verktygen inte finns lokalt. Ny exakt head måste
+ha full CI och oberoende Codex/Claude-review före merge; ingen driftinstallation
+eller betald modellkörning har gjorts.
