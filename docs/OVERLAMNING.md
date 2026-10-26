@@ -1400,3 +1400,8 @@ Review the exact final head of the provider-availability draft branch before mer
 ### 2026-10-26 — PR243: request a new exact-head review after 2xP2 correction
 
 The prior review on `52aa4c7` is superseded for approval purposes. Inspect the new generation/fingerprint-bound revalidation before secret, OAuth, reservation and transport, including confirmed-only cleanup of a definitely-unsent reservation. 52/52 offline tests cover deterministic 24h−50ms/+100ms expiry at receipt/reservation, revocation during secret read, generation edits, current read failures and changed price. Three focused contract/checksum tests and strict TypeScript checks pass. No activation/SQL/merge; full new-head CI and independent review remain mandatory.
+
+
+### 2026-10-26 — PR243: atomic snapshot RPC must precede activation
+
+The 43cd2adf split-read correction remains unapproved: live price could change during the last policy GET. The next head requires zeus_vaxel_availability_snapshot_v1, one service-role-only database snapshot returning exact-route policy and price together; missing RPC fails closed at each sensitive boundary. This PR provides no migration or executable ad-hoc SQL. A future migration after167 (preliminary168, not reserved here) must prove atomicity/ACL before activation.61/61 offline tests,3/3 contracts/checksums and strict TS pass; mock tests do not prove database atomicity. Independent review and full new-head CI remain required.

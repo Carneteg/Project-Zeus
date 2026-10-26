@@ -29,7 +29,7 @@ import {
   type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
 } from "./core.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
-import { AVAILABILITY_SETTING, availabilityMode, freshPriceSnapshot, policyFingerprint, providerAvailability, routeAttestation, verifiedReceipt } from "./availability.ts";
+import { AVAILABILITY_SETTING, AVAILABILITY_SNAPSHOT_RPC, availabilityMode, freshPriceSnapshot, policyFingerprint, providerAvailability, routeAttestation, verifiedReceipt } from "./availability.ts";
 import { parseServiceAccount, VERTEX, vertexModel, vertexRegion, vertexToken, vertexUrl } from "../_shared/vertex.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -184,21 +184,21 @@ Deno.serve(async (req: Request) => {
           await skip(route, steg, "modellens livekvitto kunde inte verifieras"); continue;
         }
       }
-      // Re-read current price and policy after every awaited boundary before a
-      // sensitive step. The policy is read last, then checked synchronously:
-      // neither a newer generation nor same-generation edits can reuse this
-      // request's immutable decision. No await is inserted between a passing
-      // check and secret/reservation/transport invocation.
+      // Policy and current price must come from ONE server-side database
+      // snapshot. Separate GETs cannot establish a coherent decision epoch.
+      // Enforced mode stops if the future service_role-only RPC is absent.
       const currentDecision = async (): Promise<boolean> => {
         if (mode !== "enforce") return true;
         try {
-          const currentPrices = await db(`zeus_model_prices_idag?provider=eq.${encodeURIComponent(route.provider)}&model=eq.${encodeURIComponent(route.model)}&select=*`) as Price[];
-          const policyRows = await db(`zeus_installningar?nyckel=eq.${AVAILABILITY_SETTING}&select=nyckel,varde`) as { nyckel: string; varde: unknown }[];
-          if (policyRows.length !== 1 || policyRows[0].nyckel !== AVAILABILITY_SETTING ||
-              decision === null || policyFingerprint(policyRows[0].varde) !== decision || currentPrices.length !== 1) return false;
-          const current = routeAttestation(policyRows[0].varde, r.workspace, route);
+          const snapshot = await db(`rpc/${AVAILABILITY_SNAPSHOT_RPC}`, {
+            method: "POST", body: JSON.stringify({ p_workspace: r.workspace, p_provider: route.provider, p_model: route.model }),
+          }) as { contract_version?: unknown; workspace?: unknown; provider?: unknown; model?: unknown; policy?: unknown; prices?: unknown } | null;
+          if (!snapshot || snapshot.contract_version !== 1 || snapshot.workspace !== r.workspace ||
+              snapshot.provider !== route.provider || snapshot.model !== route.model || decision === null ||
+              policyFingerprint(snapshot.policy) !== decision || !Array.isArray(snapshot.prices) || snapshot.prices.length !== 1) return false;
+          const current = routeAttestation(snapshot.policy, r.workspace, route);
           const now = new Date();
-          return current !== null && freshPriceSnapshot(current.price_snapshot, currentPrices[0], now) &&
+          return current !== null && freshPriceSnapshot(current.price_snapshot, snapshot.prices[0] as Price, now) &&
             freshPriceSnapshot(current.price_snapshot, price!, now);
         } catch { return false; }
       };

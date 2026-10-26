@@ -3,6 +3,9 @@ import { IMPLEMENTERADE } from "./contract.ts";
 import type { Price, Route } from "./core.ts";
 
 export const AVAILABILITY_SETTING = "vaxel.availability.v1";
+// Future service_role-only RPC: no migration or production activation in this PR.
+// One database snapshot must contain policy and exact current price together.
+export const AVAILABILITY_SNAPSHOT_RPC = "zeus_vaxel_availability_snapshot_v1";
 export const AVAILABILITY_REVISION = "vaxel-availability-1";
 export const PRICE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const CATALOGUED = ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot", "deepinfra", "nebius", "mistral", "jev"];

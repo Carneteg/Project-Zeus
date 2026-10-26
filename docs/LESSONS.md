@@ -529,3 +529,8 @@ Keep catalogued, implemented, locally tested and live_verified separate. A subsc
 ### 2026-10-26 — Revalidate availability after awaited boundaries
 
 A fresh price or live attestation checked before I/O may expire or be revoked while that I/O runs. Bind an immutable policy generation/fingerprint, re-read current price and policy immediately before secret, reservation and provider transport, and compare after reads. Test 24h−50ms plus a deterministic 100ms advance at receipt/reservation, and revoke during secret read. After reservation, release only a confirmed definitively-unsent stop; failed accounting keeps the reservation.
+
+
+### 2026-10-26 — Separate policy and price GETs are not an atomic snapshot
+
+An unchanged policy read after a price read cannot prove that the price stayed unchanged during the second await. Require one service-role-only server RPC to return policy and current price in one database snapshot, and fail closed when it is absent. A mock proves only the client contract; keep enforcement blocked until a separately reviewed migration proves SQL snapshot consistency and ACL.

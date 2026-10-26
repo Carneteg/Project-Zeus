@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { AVAILABILITY_REVISION, availabilityMode, freshPriceSnapshot, policyFingerprint, providerAvailability, routeAttestation, verifiedReceipt } from "./availability.ts";
+import { AVAILABILITY_REVISION, AVAILABILITY_SNAPSHOT_RPC, availabilityMode, freshPriceSnapshot, policyFingerprint, providerAvailability, routeAttestation, verifiedReceipt } from "./availability.ts";
 
 const now = new Date("2026-10-26T12:00:00.000Z");
 const route = { ordning: 1, provider: "anthropic", model: "test-model" };
@@ -14,6 +14,8 @@ const receipt = { id: receiptId, workspace_id: "ws", provider: route.provider, m
 
 Deno.test("classification: catalog, adapters, tests, live proof and separate runners", async () => {
   const catalog = JSON.parse(await Deno.readTextFile(new URL("../../../contracts/providers.json", import.meta.url)));
+  assert.equal(catalog.availability_policy.atomic_snapshot_rpc, AVAILABILITY_SNAPSHOT_RPC);
+  assert.equal(catalog.availability_policy.snapshot_rpc_installed_by_this_change, false);
   for (const p of catalog.leverantorer) {
     const a = providerAvailability(p.id);
     assert.deepEqual(a, Object.fromEntries(Object.entries(p.availability).filter(([key]) => key !== "live_evidence")));

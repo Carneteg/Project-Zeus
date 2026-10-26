@@ -228,7 +228,9 @@
     "default_runtime_mode": "shadow",
     "activation": "Separat granskad atomisk installation av attestations och mode=enforce; ingen aktivering i denna ändring.",
     "price_max_age_hours": 24,
-    "requires_generation": true
+    "requires_generation": true,
+    "atomic_snapshot_rpc": "zeus_vaxel_availability_snapshot_v1",
+    "snapshot_rpc_installed_by_this_change": false
   },
   "non_provider_executors": [
     {

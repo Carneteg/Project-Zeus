@@ -385,3 +385,8 @@ Builder provider_truthful_availability, base main c3e132cafce32ac4739fd6320c380a
 ### 2026-10-26 — Codex: PR243 review corrections
 
 Independent review of head `52aa4c7` found freshness/revocation TOCTOU (2xP2). The revision binds an immutable generation/fingerprint and re-reads current price+policy before secret/OAuth/reservation/transport. Deterministic expiry and revocation regressions fail the original implementation; 52/52 pass after correction, plus 3 focused contract/checksum tests and strict TypeScript checks. A definitively-unsent post-reservation stop must finish successfully to release cost; otherwise reservation remains. New exact-head CI/review required; no activation, SQL, live call or merge.
+
+
+### 2026-10-26 — Codex: PR243 atomic snapshot dependency
+
+Re-review of 43cd2adf reproduced price mutation during the last policy GET. Enforced checks now require one future atomic snapshot RPC and never fall back to split reads. The RPC is not created here; activation is blocked on a separate migration after reserved167 (preliminary168, unclaimed).61/61 offline client tests pass, including a synthetic Vertex/OAuth regression that fails the old split-read path and missing-RPC failures before and after reservation. Three contract/checksum tests and strict TS pass. No SQL, production call, activation or merge. New exact-head CI/review required.
