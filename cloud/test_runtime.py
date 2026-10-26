@@ -444,7 +444,7 @@ class CloudBuildMode(unittest.TestCase):
         self.assertEqual(m.task_mode({'bygg_godkannande_id': 'g'}, 'zeus'), 'bygge')
         self.assertEqual(m.task_mode({'projekt_id': 'p'}, 'projekt'), 'bygge')
         self.assertEqual(m.task_mode({'projekt_id': 'p', 'rad_id': 'r'}, 'projekt'), 'projekt_text')
-        self.assertEqual(m.task_mode({'bygg_godkannande_id': 'g', 'rad_id': 'r'}, 'zeus'), 'text')
+        self.assertEqual(m.task_mode({'bygg_godkannande_id': 'g', 'rad_id': 'r'}, 'zeus'), 'rad_text')
         self.assertEqual(m.task_mode({}, 'projekt'), 'projekt_text')
         self.assertEqual(m.task_mode({}, 'zeus'), 'text')
 
