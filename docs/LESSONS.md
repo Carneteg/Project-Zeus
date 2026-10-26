@@ -527,3 +527,8 @@ Vid filewise-rebase ska nya kostnads-/usage-grindar på main bevaras före gover
 
 
 - 2026-10-26, Codex: Governance-eskalering efter ett betalt svar får inte kasta bort observerad costUsd eller sessionId/runId. Bevara dem i ett strukturerat fel före avbrott, skilj observation från verifierat kostnadskvitto och sök markören i varje payload före textkonkatenering. Bevara även Git-filmoder vid API-baserad tree-rebase.
+
+
+### 2026-10-26 — Osäker kostnad efter governance 163
+
+Återapplicera osaker-kontraktet som migration 164 från den granskade 163-grenen, aldrig genom att ersätta update_guard med 146:s äldre definition. Bevisa varje immutable version/SHA-/taskfält och terminal usage med riktiga SQL-mutationer, alla sju andra klasser, låsta idempotensnycklar, ägaravstämning samt oförändrad researchspärr. Neka PostgreSQL numeric NaN och Infinity före avstämning. En stackad draft är inte driftgodkännande.

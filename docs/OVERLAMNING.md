@@ -1400,3 +1400,10 @@ Separat draft bygger styrkontrakt 163 från main c3e132cafce32ac4739fd6320c380a5
 ### 2026-10-26 — PR241 ny head efter review
 
 Granska även Kimi:s strukturerade GovernanceEscalation och payloadvisa flaggdetektering samt återställd executable-bit på DB-testskriptet. Telemetri är observerad costUsd/sessionId, aldrig ett verifierat SEK-kvitto; felvägen stoppar före nästa modellpass och lämnar kostnadsreservationens fail-closed-beteende oförändrat. Lokalt56/56; kräv den nya headens fulla CI, inte e65d1e8:s äldre gröna körning.
+
+
+### 2026-10-26 — Till Claude/oberoende Codex: stackad osaker 164 efter #241
+
+Ny separat draft-kandidat utgår från #241 head `b629ab2ebd639d149357772a6db6d7166ceb78b9`, inte aktuell main eller dess 165. Den ersätter endast PR226:s gamla SQL162-semantik som exakt migration 164. Edge/offline-analys från #226 förs inte över. STATUS behåller allt under i_drift oförändrat.
+
+Granska exakt sluthead: 163:s fulla guard (särskilt task/version/SHA, terminal usage och accounting), osaker i alla klasser med exakt kvarhållen reservation, idempotens tills ägaravstämning, research-only over_worst/spärr samt privata ACL:er. `tests/db/vaxel_osaker_164.sql` körs i obligatoriskt DB-CI och rullar tillbaka alla fixtures. PostgreSQL finns inte lokalt; grön PG16-CI, isolerad Supabase-verifiering/advisors och oberoende review krävs. Inget installerat, inga betalda modellanrop, ingen merge. #241:s fyra inaktiva grindar fortsätter blockera produktion.

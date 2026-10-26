@@ -133,7 +133,8 @@
     "161",
     "162",
     "163",
-    "165"
+    "165",
+    "164"
   ],
   "driftordning": {
     "131": "Före installation måste även claim_specific_task_ws i migration 158 få samma zeus_uppdrag_projekt_saknas-villkor; annars får 131 inte installeras i drift.",
@@ -149,6 +150,7 @@
     "160": "Kör efter 159 som en explicit idempotent reconciliation. Produktion körde dialogändringen under ett tidsstämplat 159-namn; 160 skapar en separat sann migrationspost utan att skriva om historiken.",
     "161": "Kör efter registrerad 160. Lägger till owner-only kimi-swarm-v1 med verktygsfri analysis_only, 2–3 roller, max 39,80 kr, två säkra claim-försök, profilbundna tokens och serververifierade hashvärden. Kräver full CI, oberoende review, återställt DB-prov, självtest och advisors före produktion. Pollerprofil och betalt liveprov aktiveras separat.",
     "162": "Kör efter 161. Kräver full CI, oberoende granskning, isolerad migration/självtest och verifiering att worker samt Kommandobryggan är driftsatta tillsammans. Produktionsmigration och Sites-publicering får inte ske före granskning. Lägger till ägarens tak projektfiler.max_filer (25) och projektfiler.max_mb (200). Självtestet raderar aldrig ur storage.objects. Numrering: #226 ska använda 164; 163 reserveras av styrkontraktet.",
+    "164": "Kör efter exakt granskad 163 och före en Edge som skriver osaker för alla klasser. Bevarar 163:s hela update guard inklusive version/SHA, terminal usage och accounting; utökar osaker med oförändrad reservation och låst idempotensnyckel. Over_worst/spärr gäller bara research. Kräver full exakt-head CI, oberoende Codex/Claude-review och isolerade återställda SQL-prov/advisors. Ej installerad; inga produktionsändringar eller modellkörningar ingår.",
     "163": "Kör efter 162 och före 164. Binder uppdrag och Växellogg till version/SHA med oföränderliga bevis. Kräver full exakt-head CI, oberoende Codex/Claude-review, isolerade självtester och Security/Performance Advisor. Produktion är blockerad tills budgetmarginal, full promptproveniens, Kain DB-attestering och pinnad systemkonfiguration har implementerats i en separat granskad kontraktsversion; därefter krävs samordnat nödstopp, migration/Edge och efterkontroll. #226 ska använda 164 och bevara 163:s update guard."
   }
 }
