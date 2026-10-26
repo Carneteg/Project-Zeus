@@ -519,3 +519,8 @@ Projektunderlag får inte läsas olika beroende på vald modell. Workern ska fry
   risk; välj separat byggare och reviewer.
 - Vid fel: bevara beviset, omklassificera och byt modell eller strategi. Gör
   aldrig en blind rerun.
+
+
+### 2026-10-26 — Provider availability is evidence, not catalog metadata
+
+Keep catalogued, implemented, locally tested and live_verified separate. A subscription, saved key, heartbeat or adapter flag is not a terminal provider receipt. Stage a new enforcing availability policy in shadow until exact workspace/provider/model receipts and current price snapshots can be installed atomically; configured unknown policy versions fail closed before secrets or reservations. A price effective date is not its verification timestamp.

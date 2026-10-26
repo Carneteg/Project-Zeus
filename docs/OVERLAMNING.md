@@ -1390,3 +1390,8 @@ verifierad aktivitet/återrapportering, förmåge- och kostnadsbaserat modellval
 separat byggare/reviewer, exakt-head-granskning och förbud mot blind rerun.
 Granska hela slutdiffen och CI på exakt PR-head före merge. Ingen modell,
 workflow, SQL, drift eller betalt prov startas av denna dokumentationsändring.
+
+
+### 2026-10-26 — Till oberoende Codex/Claude: truthful provider availability
+
+Review the exact final head of the provider-availability draft branch before merge. Check catalog/implementation/test/live distinctions, enforcement before secret/reservation, valid shadow preserving existing operation, precise receipt/workspace/provider/model binding, exact price-field matching and expiry during authentication, and unchanged budget/unknown-cost behavior. No provider activation or SQL is included. A separate owner decision and atomic setting/attestation installation is required to activate enforcement; migrations 163–166 are untouched. Local 41/41 offline tests + 2/2 focused contract tests and strict TypeScript checks pass; full CI and independent final-head review are pending. See docs/reviews/PROVIDER-AVAILABILITY-20261026.md.

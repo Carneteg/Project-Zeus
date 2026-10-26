@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { AVAILABILITY_REVISION, AVAILABILITY_SETTING } from '../supabase/functions/vaxel/availability.ts';
 let handler;
 globalThis.Deno = {env:{get:k=>({SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-only'})[k]},serve:h=>handler=h};
 await import('../supabase/functions/vaxel/index.ts');
@@ -53,6 +55,91 @@ for (const mode of ['ok','accounting','provider-accounting','transport','json','
       } else assert.ok(!patches.some(p=>p.kostnad_sek===0));
       if(['accounting','provider-accounting'].includes(mode)) assert.equal(patches.length,2);
       if(mode==='metadata'){assert.equal(patches.length,1);assert.ok(!('status' in patches[0]));}
+    }
+  });
+}
+
+// Run the pure policy checks in both Node's offline HTTP job and Deno's suite.
+globalThis.Deno.test = test;
+globalThis.Deno.readTextFile = path => readFile(path, 'utf8');
+await import('../supabase/functions/vaxel/availability_test.ts');
+
+for (const scenario of ['legacy', 'shadow', 'enforce-ok', 'budget-denied', 'missing', 'invalid-version',
+  'old-revision', 'wrong-workspace', 'wrong-model', 'duplicate', 'bad-receipt', 'receipt-read-fails',
+  'stale-price', 'changed-price', 'nonfinite-price', 'anthropic', 'gemini_vertex_eu', 'mistral', 'moonshot',
+  'expires-during-auth', 'openai', 'gemini_aistudio', 'deepinfra', 'nebius', 'jev', 'kain', 'openclaw']) {
+  test(`availability HTTP: ${scenario}`, async () => {
+    const provider = ['anthropic', 'gemini_vertex_eu', 'mistral', 'moonshot', 'openai', 'gemini_aistudio',
+      'deepinfra', 'nebius', 'jev', 'kain', 'openclaw'].includes(scenario) ? scenario : 'anthropic';
+    const route = {ordning:1, provider, model:'test-model'};
+    const price = {provider, model:route.model, tier:'standard', aktiv:true, sek_per_mtok_in:10, sek_per_mtok_out:30};
+    const receiptId = '00000000-0000-0000-0000-000000000001';
+    const a = {workspace:'zeus', provider, model:route.model, receipt_id:receiptId,
+      price_snapshot:{checked_at:new Date().toISOString(), source_ref:'https://example.invalid/pricing', price:{...price}}};
+    const policy = {policy_version:1, adapter_revision:AVAILABILITY_REVISION, mode:'enforce', attestations:[a]};
+    if (scenario==='shadow') {policy.mode='shadow'; policy.attestations=[];}
+    if (['missing', 'anthropic', 'gemini_vertex_eu', 'mistral', 'moonshot'].includes(scenario)) policy.attestations=[];
+    if (scenario==='invalid-version') policy.policy_version=2;
+    if (scenario==='old-revision') policy.adapter_revision='old';
+    if (scenario==='wrong-workspace') a.workspace='elsewhere';
+    if (scenario==='wrong-model') a.model='other';
+    if (scenario==='duplicate') policy.attestations.push(a);
+    if (scenario==='stale-price') a.price_snapshot.checked_at=new Date(Date.now()-24*60*60*1000).toISOString();
+    if (scenario==='changed-price') a.price_snapshot.price.sek_per_mtok_in=11;
+    if (scenario==='nonfinite-price') {price.sek_per_mtok_in='NaN';a.price_snapshot.price.sek_per_mtok_in='NaN';}
+    let keys=0, reserves=0, providers=0, receiptReads=0; const events=[];
+    const NativeDate=Date;
+    globalThis.fetch = async (url, init={}) => {
+      if (!String(url).startsWith('https://db.invalid')) {
+        providers++;events.push('provider');assert.equal(reserves,1);assert.equal(keys,1);
+        return Response.json({content:[{type:'text',text:'OK'}],stop_reason:'end_turn',usage:{input_tokens:10,output_tokens:2}});
+      }
+      const path=new URL(url).pathname.split('/').pop();
+      if(path==='zeus_edge_read_secret') {
+        keys++;events.push('key');
+        if(scenario==='expires-during-auth') globalThis.Date=class extends NativeDate {
+          constructor(...args) {super(...(args.length?args:[NativeDate.now()+24*60*60*1000]));}
+        };
+        return Response.json('fake-only');
+      }
+      if(path==='zeus_vaxel_log' && !init.method) {
+        receiptReads++;events.push('receipt');assert.equal(keys,0);assert.equal(reserves,0);
+        if(scenario==='receipt-read-fails') return Response.json({message:'unavailable'}, {status:503});
+        return Response.json([{id:receiptId, workspace_id:'ws', provider, model:route.model,
+          status:scenario==='bad-receipt'?'reserverad':'klar', tokens_in:10,tokens_out:2,kostnad_sek:0.0002,
+          created_at:new Date(Date.now()-1000).toISOString(),fel:null}]);
+      }
+      if(path==='zeus_vaxel_log' && init.method==='POST') {
+        const row=JSON.parse(init.body);
+        if(row.status!=='hoppad') {
+          reserves++;events.push('reservation');
+          if(scenario==='budget-denied') return Response.json({message:'budget_spärr'}, {status:400});
+        }
+        return Response.json([{id:'log-id'}]);
+      }
+      if(init.method==='PATCH') return new Response(null,{status:204});
+      const data={
+        zeus_installningar:scenario==='legacy'?[]:[{nyckel:AVAILABILITY_SETTING,varde:policy}],
+        zeus_workspaces:[{id:'ws',status:'aktiv',vaxel_pa:true,tillatna_leverantorer:[provider]}],
+        zeus_klasser:[{max_tokens_tak:1000,aktiv:true}],zeus_routing:[route],zeus_model_locks:[],
+        zeus_model_prices_idag:[price],zeus_providers:[{id:provider}],zeus_secrets:[],
+      };
+      assert.ok(path in data,path);return Response.json(data[path]);
+    };
+    let res;
+    try { res=await handler(new Request('https://edge.invalid',{method:'POST',headers:{Authorization:'Bearer test-only'},
+      body:JSON.stringify({contract_version:2,workspace:'zeus',klass:'granska',trace_id:'test-trace',prompt_version:'test',
+        exekverare:'test',request:{max_tokens:100,messages:[{role:'user',content:'OK'}]}})}));
+    } finally {globalThis.Date=NativeDate;}
+    const body=await res.text();
+    if(['legacy','shadow','enforce-ok'].includes(scenario)) {
+      assert.equal(res.status,200,body);assert.equal(providers,1);assert.equal(reserves,1);
+      assert.deepEqual(events,scenario==='enforce-ok'?['receipt','key','reservation','provider']:['key','reservation','provider']);
+    } else if(scenario==='budget-denied') {
+      assert.equal(res.status,402,body);assert.equal(providers,0);assert.equal(reserves,1);assert.equal(receiptReads,1);
+    } else {
+      assert.equal(res.status,409,body);assert.equal(keys,scenario==='expires-during-auth'?1:0);assert.equal(reserves,0);assert.equal(providers,0);
+      assert.equal(receiptReads,['bad-receipt','receipt-read-fails','expires-during-auth'].includes(scenario)?1:0);
     }
   });
 }

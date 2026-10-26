@@ -375,3 +375,8 @@ PR212 mergad som4e5a261 efter Claude-ACK och grön CI40172496214. Exakt SQL inst
 ## Projektfiler (162)
 
 Ändringar i `supabase/`, `contracts/`, worker och Kommandobryggan samlas i samma PR men produktionsmigration och publicering väntar på oberoende Claude-granskning. Verifiera särskilt RLS, privata Storage-regler, modellneutral kontext och att inget modellanrop sker när projektunderlaget är ofullständigt.
+
+
+### 2026-10-26 — Codex: truthful provider availability, draft only
+
+Builder provider_truthful_availability, base main c3e132cafce32ac4739fd6320c380a5b798e21dc. Scope: providers contract, opt-in Växeln policy, offline report and focused tests; no SQL 163–166, secrets, live calls, production apply or merge. Catalog/implemented/tested/live_verified are separate; no provider is called live verified from this repository evidence. Runtime stays shadow until a separately reviewed atomic activation. Enforced mode verifies exact terminal receipt and matching <24h price snapshot before secret/reservation, preserving central budget and accounting. Local 41/41 offline policy/HTTP/accounting + 2/2 focused contract tests and strict TypeScript checks pass. External provider cost 0 SEK. Full exact-head CI and independent Codex/Claude review remain mandatory. Details and activation blocker: docs/reviews/PROVIDER-AVAILABILITY-20261026.md.

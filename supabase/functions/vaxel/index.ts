@@ -29,6 +29,7 @@ import {
   type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
 } from "./core.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
+import { AVAILABILITY_SETTING, availabilityMode, freshPriceSnapshot, providerAvailability, routeAttestation, verifiedReceipt } from "./availability.ts";
 import { parseServiceAccount, VERTEX, vertexModel, vertexRegion, vertexToken, vertexUrl } from "../_shared/vertex.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -162,6 +163,26 @@ Deno.serve(async (req: Request) => {
       const price = prices.find((p) => p.provider === route.provider && p.model === route.model);
       const reason = skipReason(route, ws[0].tillatna_leverantorer, active, price);
       if (reason) { await skip(route, steg, reason); continue; }
+      // Policy v1 is opt-in until attestations and activation are installed
+      // atomically. Neither a catalog flag nor a saved key is a live receipt.
+      const availability = settings[AVAILABILITY_SETTING];
+      const mode = availabilityMode(availability);
+      if (mode === "invalid") { await skip(route, steg, "ogiltig tillgänglighetspolicy"); continue; }
+      if (mode === "enforce") {
+        const attestation = routeAttestation(availability, r.workspace, route);
+        if (!attestation) { await skip(route, steg, "modellen saknar versionsbundet livekvitto"); continue; }
+        if (!freshPriceSnapshot(attestation.price_snapshot, price!, new Date())) {
+          await skip(route, steg, "modellen saknar aktuell verifierad prissnapshot"); continue;
+        }
+        let receipt: unknown;
+        try {
+          const receipts = await db(`zeus_vaxel_log?id=eq.${attestation.receipt_id}&workspace_id=eq.${wsId}&select=id,workspace_id,provider,model,status,tokens_in,tokens_out,kostnad_sek,fel,created_at`) as unknown[];
+          receipt = receipts.length === 1 ? receipts[0] : null;
+        } catch { receipt = null; }
+        if (!providerAvailability(route.provider, verifiedReceipt(receipt, attestation, wsId, new Date()), true).callable) {
+          await skip(route, steg, "modellens livekvitto kunde inte verifieras"); continue;
+        }
+      }
       const nyckelOrsak = keySkipReason(nyckel.get(route.provider), new Date(), viloMinuter);
       if (nyckelOrsak) { await skip(route, steg, nyckelOrsak); continue; }
 
@@ -213,6 +234,11 @@ Deno.serve(async (req: Request) => {
       }
 
       // 6. Reservera. Triggern avgör; ett nej blir kontraktets felkod.
+      // Authentication (especially Vertex OAuth) may cross the snapshot expiry.
+      if (mode === "enforce" && !freshPriceSnapshot(
+        routeAttestation(availability, r.workspace, route)?.price_snapshot, price!, new Date())) {
+        await skip(route, steg, "modellens prissnapshot löpte ut före reservation"); continue;
+      }
       try {
         anropId = await insertLog({
           ...base, provider: route.provider, model: route.model, steg,
