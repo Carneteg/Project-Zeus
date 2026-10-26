@@ -17,7 +17,7 @@ WORKER_NAME = 'zeus-cloud'
 # True since the Claude review 2026-10-19 (M1-M3 fixed, 121 live): the workflow
 # is still manual-only, one task per run, behind the protected zeus-cloud environment.
 EXECUTION_APPROVED = True
-PREFIXES = ('docs/cloud/',)
+PREFIXES = ('docs/cloud/', 'docs/rad/')
 SUFFIXES = {'.md', '.txt', '.json', '.csv', '.html', '.css', '.js', '.mjs', '.ts', '.tsx', '.py', '.svg', '.yaml', '.yml', '.toml', '.sql'}
 DENIED = ('.env', 'secret', 'credential', 'password', 'token', 'private_key', 'id_rsa', 'node_modules', '__pycache__', '.git')
 CONTEXT_FILE = 'docs/cloud/KONTEXT.md'
@@ -187,6 +187,8 @@ def task_mode(task, slug):
     'text' for a Zeus text task (docs/cloud/ only)."""
     if not task.get('rad_id') and (task.get('bygg_godkannande_id') or task.get('projekt_id')):
         return 'bygge'
+    if task.get('rad_id') and slug == 'zeus':
+        return 'rad_text'
     return 'text' if slug == 'zeus' else 'projekt_text'
 
 
@@ -202,6 +204,15 @@ def task_tool_policy(root, mode, worker_policy):
             if name in ('read_file', 'write_file') and worker_policy is None:
                 return {'success': False, 'message': 'The build has no worktree policy; no files are touched.'}
         else:
+            if mode == 'rad_text' and name == 'write_file':
+                if worker_policy is None:
+                    return {'success': False, 'terminal': True, 'message': 'Council write policy is missing.'}
+                result = worker_policy(name, args)
+                if result is None:
+                    return {'success': False, 'terminal': True, 'message': 'Council write was not explicitly authorized.'}
+                return {**result, 'terminal': True} if result.get('success') is False else result
+            if mode == 'text' and name == 'write_file' and not str(args.get('path', '')).startswith('docs/cloud/'):
+                return {'success': False, 'message': 'Zeus text writes stay in docs/cloud/.'}
             if mode == 'projekt_text' and name == 'write_file':
                 return {'success': False, 'message': 'A project text task writes no files in the cloud.'}
             denied = tool_policy(root, name, args)
