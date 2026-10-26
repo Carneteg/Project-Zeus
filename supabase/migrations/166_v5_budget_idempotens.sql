@@ -124,25 +124,67 @@ create trigger zeus_v5_pilot_guard before insert or update or delete on public.z
 create trigger zeus_v5_betalsteg_guard before insert or update or delete on public.zeus_v5_betalsteg
   for each row execute function public.zeus_v5_tabell_guard();
 
--- Serienummerlås + ny kontroll i INSERT-ögonblicket gör dygnstaket race-säkert
--- även när två äldre ägar-RPC:er har hunnit göra sin första count samtidigt.
-create or replace function public.zeus_v5_rad_dygnstak_guard()
-returns trigger language plpgsql security definer set search_path = public as $$
+-- De två ordinarie rådsstarterna tar samma transaktionslås före count+insert.
+-- Därmed serialiseras ägarens manuella råd och schemaråd per arbetsyta/dag,
+-- utan att en generell tabelltrigger ändrar SQL-självtesternas fixtures.
+create or replace function public.zeus_rad_starta(p_fraga text, p_skills text[])
+returns jsonb language plpgsql security definer set search_path = public as $$
 declare
+  ws public.zeus_workspaces;
+  v_fraga text := btrim(coalesce(p_fraga, ''));
+  max_skills int := (zeus_installning('rad.max_skills') #>> '{}')::int;
+  per_dygn int := (zeus_installning('rad.per_dygn') #>> '{}')::int;
   v_dag date := (now() at time zone 'Europe/Stockholm')::date;
-  v_tak integer := (zeus_installning('rad.per_dygn') #>> '{}')::integer;
 begin
-  perform pg_advisory_xact_lock(hashtextextended(new.workspace_id::text || ':' || v_dag::text, 166));
-  if (select count(*) from public.zeus_rad r
-      where r.workspace_id = new.workspace_id
-        and (r.created_at at time zone 'Europe/Stockholm')::date = v_dag) >= v_tak then
-    raise exception 'zeus_spärr: dagens tak för råd (%) är nått (rad.per_dygn)', v_tak;
+  if not public.is_admin() then
+    raise exception 'zeus_spärr: bara ägaren startar ett råd';
   end if;
-  return new;
+  select * into ws from public.zeus_workspaces where slug = 'zeus';
+  if not found then raise exception 'zeus_spärr: arbetsytan zeus saknas'; end if;
+  if length(v_fraga) < 10 or length(v_fraga) > 4000 then
+    raise exception 'zeus_spärr: frågan ska vara 10–4000 tecken';
+  end if;
+  if v_fraga ~ '\[(RÅD|STYRELSE|TEXTLÄGE)' then
+    raise exception 'zeus_spärr: frågan får inte innehålla uppdragsmärkningar';
+  end if;
+  if p_skills is not null and cardinality(p_skills) > max_skills then
+    raise exception 'zeus_spärr: högst % skills i ett råd (rad.max_skills)', max_skills;
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(ws.id::text || ':' || v_dag::text, 166));
+  if (select count(*) from public.zeus_rad
+      where workspace_id = ws.id
+        and (created_at at time zone 'Europe/Stockholm')::date = v_dag) >= per_dygn then
+    raise exception 'zeus_spärr: dagens tak för råd (%) är nått (rad.per_dygn)', per_dygn;
+  end if;
+  return public.zeus_rad_skapa(ws.id, v_fraga, p_skills, null);
 end $$;
 
-create trigger zeus_v5_rad_dygnstak_guard before insert on public.zeus_rad
-  for each row execute function public.zeus_v5_rad_dygnstak_guard();
+create or replace function public.zeus_rad_infor_schema(p_schedule uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  sch public.agent_schedules;
+  per_dygn int := (zeus_installning('rad.per_dygn') #>> '{}')::int;
+  v_dag date := (now() at time zone 'Europe/Stockholm')::date;
+begin
+  if not public.is_admin() then
+    raise exception 'zeus_spärr: bara ägaren startar ett råd';
+  end if;
+  select * into sch from public.agent_schedules where id = p_schedule;
+  if not found then raise exception 'zeus_spärr: schemat finns inte'; end if;
+  if sch.rad_skills is null then
+    raise exception 'zeus_spärr: schemat har inga skills för rådet (fältet schema.rad)';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(sch.workspace_id::text || ':' || v_dag::text, 166));
+  if (select count(*) from public.zeus_rad
+      where workspace_id = sch.workspace_id
+        and (created_at at time zone 'Europe/Stockholm')::date = v_dag) >= per_dygn then
+    raise exception 'zeus_spärr: dagens tak för råd (%) är nått (rad.per_dygn)', per_dygn;
+  end if;
+  return public.zeus_rad_skapa(sch.workspace_id,
+    'Inför "' || sch.name || '": vad är portföljens viktigaste nästa åtgärd, och vad ska styrelsen väga in, sett från din roll? '
+    || 'Portföljens läge följer nedan. Projektens egna regler går före din rolls (till exempel används Refraim AB inte i elprisprojektet).',
+    sch.rad_skills, sch.id);
+end $$;
 
 -- Hela pilotreservationen ligger kvar medan kedjan är aktiv. Det är avsiktligt
 -- konservativt (dubbelräkning mot växelns enskilda reservationer kan blockera
@@ -558,7 +600,7 @@ revoke all on function public.zeus_v5_pilot_slutfor(text, text, numeric)
   from public, anon, authenticated;
 grant execute on function public.zeus_v5_pilot_slutfor(text, text, numeric) to service_role;
 
-revoke all on function public.zeus_v5_tabell_guard(), public.zeus_v5_rad_dygnstak_guard(),
+revoke all on function public.zeus_v5_tabell_guard(),
   public.zeus_v5_vaxel_guard(), public.zeus_v5_moln_bygglagen_guard()
   from public, anon, authenticated, service_role;
 
@@ -571,6 +613,7 @@ declare
   b jsonb;
   p public.zeus_v5_piloter%rowtype;
   v_task uuid;
+  v_nonce uuid;
   v_fore numeric;
 begin
   -- 1. Skapandet är idempotent och reserverar exakt 39,80 globalt.
@@ -633,6 +676,7 @@ begin
     perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
     a := public.zeus_v5_dispatch_reservera(p.markor, 0.078, 100,
       'https://docs.github.com/en/billing/reference/actions-minute-multipliers', repeat('a', 64), now());
+    v_nonce := (a ->> 'dispatch_nonce')::uuid;
     b := public.zeus_v5_dispatch_reservera(p.markor, 0.078, 100,
       'https://docs.github.com/en/billing/reference/actions-minute-multipliers', repeat('a', 64), now());
     if not (a ->> 'ny')::boolean or (b ->> 'ny')::boolean
@@ -641,15 +685,15 @@ begin
     end if;
     if v_msg is null then
       begin
-        perform public.zeus_v5_dispatch_bind(p.markor, (a ->> 'dispatch_nonce')::uuid, 9000001, 2);
+        perform public.zeus_v5_dispatch_bind(p.markor, v_nonce, 9000001, 2);
         v_msg := 'run_attempt=2 accepterades';
       exception when others then
         if sqlerrm not like 'zeus_spärr: v5 tillåter endast%' then v_msg := sqlerrm; end if;
       end;
     end if;
     if v_msg is null then
-      a := public.zeus_v5_dispatch_bind(p.markor, (a ->> 'dispatch_nonce')::uuid, 9000001, 1);
-      b := public.zeus_v5_dispatch_bind(p.markor, (a ->> 'dispatch_nonce')::uuid, 9000001, 1);
+      a := public.zeus_v5_dispatch_bind(p.markor, v_nonce, 9000001, 1);
+      b := public.zeus_v5_dispatch_bind(p.markor, v_nonce, 9000001, 1);
       if (a ->> 'duplicate')::boolean or not (b ->> 'duplicate')::boolean then
         v_msg := 'bind-replay är inte idempotent';
       end if;

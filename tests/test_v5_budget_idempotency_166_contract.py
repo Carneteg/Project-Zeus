@@ -16,8 +16,10 @@ class V5BudgetIdempotency166Contract(unittest.TestCase):
             "bestallning_id uuid not null unique",
             "rad_id uuid not null unique",
             "pg_advisory_xact_lock(hashtextextended('zeus:v5:' || p_markor, 166))",
-            "create trigger zeus_v5_rad_dygnstak_guard before insert on public.zeus_rad",
-            "pg_advisory_xact_lock(hashtextextended(new.workspace_id::text || ':' || v_dag::text, 166))",
+            "create or replace function public.zeus_rad_starta",
+            "pg_advisory_xact_lock(hashtextextended(ws.id::text || ':' || v_dag::text, 166))",
+            "create or replace function public.zeus_rad_infor_schema",
+            "pg_advisory_xact_lock(hashtextextended(sch.workspace_id::text || ':' || v_dag::text, 166))",
         ):
             self.assertIn(fragment, CODE)
 

@@ -9,8 +9,9 @@ ingen produktion har ändrats av denna PR.
 - En pilotmarkör kan bindas till exakt en beställning och ett råd. Skapandet
   tar ett transaktionslås och replay godtas bara med samma titel, frågehash och
   exakt expertskill `zeus-digital-product-storefront`.
-- Rådets dygnstak låses och kontrolleras på nytt i `zeus_rad`-insertens trigger.
-  Det stänger count-then-insert-racet även för äldre rådsingångar.
+- Rådets två ordinarie start-RPC:er tar samma arbetsyta/dag-lås före count +
+  insert. Det stänger count-then-insert-racet utan att ändra direkta SQL-
+  fixtures i självtesterna.
 - Kedjan reserverar konservativt exakt 39,80 SEK under samma globala lås som
   det befintliga 500-kronorstaket. Delramarna är 20,00 för expert + domare,
   11,00 för bygget och 7,80 för runnern; 1,00 SEK blir marginal.
