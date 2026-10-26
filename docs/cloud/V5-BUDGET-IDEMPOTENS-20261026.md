@@ -35,7 +35,9 @@ ingen produktion har ändrats av denna PR.
   Körningen binds en gång och endast med `run_attempt=1`. Pilotens rad i
   `zeus_moln_bygglagen` måste matcha samma task, run/attempt och bas-SHA.
 - Okänd kostnad behåller hela 39,80-reservationen. Den kan inte bokas som noll
-  eller frisläppas genom den kända slutvägen. Känd runnerkostnad förs in i
+  eller frisläppas genom den kända slutvägen. En redan frisläppt pilot accepterar
+  endast en byteidentisk replay av sitt kända slutkvitto; ett sent okänt kvitto
+  nekas och kan inte återöppna terminalt tillstånd. Känd runnerkostnad förs in i
   `zeus_manad_kostnad` efter sin oföränderliga `runner_avstamd_at`, så den
   globala 500-kronorsgrinden behåller kostnaden i avstämningsmånaden även om
   piloten skapades månaden före. Saknat, icke-finit, negativt eller högre
@@ -72,9 +74,13 @@ när migrationsledgern saknas; det finns ingen tidig retur. `STATUS.json`
 anger samma ordning.
 
 164-indexet verifieras mot exakt `public.zeus_vaxel_log`, som giltigt och
-unikt med enda nyckeln `idempotency_key`; predikatet måste både kräva en
-icke-NULL nyckel och omfatta `reserverad`, `klar` och `osaker`. Isolerade
-rollbackprov visar att fel nyckel och ett icke-unikt namndublettindex nekas.
+unikt med enda nyckeln `idempotency_key`; det kanoniska predikatet måste vara
+exakt `idempotency_key IS NOT NULL` och statusmängden `reserverad`, `klar`,
+`osaker` utan ytterligare klassbegränsning. Isolerade rollbackprov visar att
+fel nyckel, ett icke-unikt namndublettindex och ett smalare partialindex nekas.
+DB-regressionen skapar dessutom båda verkliga ledgerformaten och kör
+installationsgrinden mot CLI-paren respektive Management API/MCP:s
+tidsstämplade versioner.
 
 DB-regressionen kör två verkliga Postgres-sessioner för samma pilotmarkör,
 rådets dygnstak och dispatch-CAS. Den kör också hela kostnadsvägen från dagens
