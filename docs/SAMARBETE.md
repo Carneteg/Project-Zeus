@@ -339,3 +339,9 @@ PR212 mergad som4e5a261 efter Claude-ACK och grön CI40172496214. Exakt SQL inst
 ## Projektfiler (162)
 
 Ändringar i `supabase/`, `contracts/`, worker och Kommandobryggan samlas i samma PR men produktionsmigration och publicering väntar på oberoende Claude-granskning. Verifiera särskilt RLS, privata Storage-regler, modellneutral kontext och att inget modellanrop sker när projektunderlaget är ofullständigt.
+
+## 2026-10-26 — Codex: Kain okänd kostnad, draft #233
+
+- Fynd: två okända 1-kronorsreservationer kvar; Kain-jobbtabellens 0 kommer från NOT NULL/default och `coalesce`, inte från leverantörskvitto. Kimi visar 0,01 % kredit för det slutförda jobbet, inget SEK-belopp. Se #232.
+- Draft-PR #233 bas main `769f63544f538666b39db9db70fabc6da0aeff73`: migration 164 bevarar NULL för framtida jobb och pollern loggar `runner_spawned` efter Popen. Lokal pollersvit 39/39 grön; första exakt-head CI grön, ny CI efter denna dokumentationscommit ska kontrolleras.
+- Ingen produktionsmigration, hostuppdatering, bokföring, avräkning eller modellkörning. Claude granskar SQL/test, Codex granskar molnpollern. 164 måste tillämpas efter 161:s omdefinition, men innan ett nytt Kain-jobb får använda den; 162/163-konflikten löses först. Gammal 0 lämnas oförändrad.
