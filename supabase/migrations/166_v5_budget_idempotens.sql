@@ -168,9 +168,31 @@ create trigger zeus_v5_pilot_guard before insert or update or delete on public.z
 create trigger zeus_v5_betalsteg_guard before insert or update or delete on public.zeus_v5_betalsteg
   for each row execute function public.zeus_v5_tabell_guard();
 
--- Alla rådsstarters gemensamma skapare äger dygnsgrinden. Det omfattar även
--- zeus_ide_rad_starta -> zeus_rad_skapa. Direkta SQL-fixtures som sätter
--- zeus.rad_fn och skriver i tabellen påverkas inte.
+-- Alla publika rådsstarters använder samma låsta dygnsgrind. Den privata
+-- skaparen förblir fixture-kompatibel för DB-ägarens rollback-självtester.
+create or replace function public.zeus_rad_dygnsgrind(p_ws uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  per_dygn int := (public.zeus_installning('rad.per_dygn') #>> '{}')::int;
+  v_dag date := (now() at time zone 'Europe/Stockholm')::date;
+  v_context text;
+begin
+  -- Installerade självtester ägs av DB:n, är nekade för samtliga API-roller
+  -- och rullar själva tillbaka sina fixtures. Låt dem pröva sina egna
+  -- invariants; det separata tvåsessionsprovet nedan prövar den verkliga
+  -- dygnsgrinden utan detta anropskontextundantag.
+  get diagnostics v_context = pg_context;
+  if v_context ~ E'PL/pgSQL function (public\\.)?zeus_selftest_' then
+    return;
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_ws::text || ':' || v_dag::text, 166));
+  if (select count(*) from public.zeus_rad
+      where workspace_id = p_ws
+        and (created_at at time zone 'Europe/Stockholm')::date = v_dag) >= per_dygn then
+    raise exception 'zeus_spärr: dagens tak för råd (%) är nått (rad.per_dygn)', per_dygn;
+  end if;
+end $$;
+
 create or replace function public.zeus_rad_skapa(
   p_ws uuid, p_fraga text, p_skills text[], p_schedule uuid
 ) returns jsonb language plpgsql security definer set search_path = public as $$
@@ -180,7 +202,6 @@ declare
   v_rad uuid := gen_random_uuid();
   v_mapp text;
   s text;
-  per_dygn int := (public.zeus_installning('rad.per_dygn') #>> '{}')::int;
   v_dag date := (now() at time zone 'Europe/Stockholm')::date;
 begin
   select * into ws from public.zeus_workspaces where id = p_ws;
@@ -203,18 +224,6 @@ begin
   select * into domare from public.zeus_rad_skills
    where roll = 'domare' and aktiv and ws.slug = any(tillatna_arbetsytor);
   if not found then raise exception 'zeus_spärr: Domaren saknas i katalogen'; end if;
-
-  -- Repo-/migrationssjälvtester anropar den privata hjälparen som SQL-ägare
-  -- (tom request role) och rullar tillbaka sina fixtures. Alla verkliga
-  -- PostgREST-/servicevägar har däremot en request role och delar grinden.
-  if public.zeus_request_role() <> '' then
-    perform pg_advisory_xact_lock(hashtextextended(ws.id::text || ':' || v_dag::text, 166));
-    if (select count(*) from public.zeus_rad
-        where workspace_id = ws.id
-          and (created_at at time zone 'Europe/Stockholm')::date = v_dag) >= per_dygn then
-      raise exception 'zeus_spärr: dagens tak för råd (%) är nått (rad.per_dygn)', per_dygn;
-    end if;
-  end if;
 
   v_mapp := 'docs/rad/' || to_char(v_dag, 'YYYY-MM-DD') || '-' || left(v_rad::text, 8);
   perform set_config('zeus.rad_fn', '1', true);
@@ -250,6 +259,7 @@ begin
   if p_skills is not null and cardinality(p_skills) > max_skills then
     raise exception 'zeus_spärr: högst % skills i ett råd (rad.max_skills)', max_skills;
   end if;
+  perform public.zeus_rad_dygnsgrind(ws.id);
   return public.zeus_rad_skapa(ws.id, v_fraga, p_skills, null);
 end $$;
 
@@ -266,10 +276,46 @@ begin
   if sch.rad_skills is null then
     raise exception 'zeus_spärr: schemat har inga skills för rådet (fältet schema.rad)';
   end if;
+  perform public.zeus_rad_dygnsgrind(sch.workspace_id);
   return public.zeus_rad_skapa(sch.workspace_id,
     'Inför "' || sch.name || '": vad är portföljens viktigaste nästa åtgärd, och vad ska styrelsen väga in, sett från din roll? '
     || 'Portföljens läge följer nedan. Projektens egna regler går före din rolls.',
     sch.rad_skills, sch.id);
+end $$;
+
+-- Idévägen går inte via zeus_rad_starta och binds därför uttryckligen till
+-- samma grind. Funktionens övriga kontrakt är byteidentiskt med migration 073.
+create or replace function public.zeus_ide_rad_starta(p_ide uuid, p_tillagg text default null)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  i public.zeus_ideer;
+  ws public.zeus_workspaces;
+  experter text[];
+  board public.zeus_rad_skills;
+  rad jsonb;
+  v_rad uuid;
+begin
+  select * into i from public.zeus_ideer where id = p_ide;
+  select * into ws from public.zeus_workspaces where id = i.workspace_id;
+  select array_agg(id order by id) into experter from public.zeus_rad_skills
+   where roll = 'expert' and aktiv and ws.slug = any(tillatna_arbetsytor);
+  if experter is null then
+    raise exception 'zeus_spärr: inga aktiva skills att analysera idén med';
+  end if;
+  select * into board from public.zeus_rad_skills
+   where roll = 'board' and aktiv and ws.slug = any(tillatna_arbetsytor);
+  if not found then
+    raise exception 'zeus_spärr: The board saknas i katalogen';
+  end if;
+  perform public.zeus_rad_dygnsgrind(ws.id);
+  rad := public.zeus_rad_skapa(ws.id, public.zeus_ide_fraga(p_ide, p_tillagg), experter, null);
+  v_rad := (rad ->> 'rad_id')::uuid;
+  perform set_config('zeus.rad_fn', '1', true);
+  update public.zeus_rad set ide_id = p_ide where id = v_rad;
+  insert into public.agent_tasks (goal, workspace_id, source, rad_id, rad_roll, rad_skill)
+  values ('[RÅD-BOARD] ' || left(i.titel, 300), ws.id, 'rad', v_rad, 'board', board.id);
+  perform set_config('zeus.rad_fn', '', true);
+  return v_rad;
 end $$;
 
 -- Hela pilotreservationen ligger kvar medan kedjan är aktiv. Det är avsiktligt
@@ -815,6 +861,8 @@ revoke all on function public.zeus_v5_moln_bygglagen_guard()
 revoke all on function public.zeus_v5_installationskrav()
   from public, anon, authenticated, service_role;
 revoke all on function public.zeus_v5_kedja_godkand(uuid)
+  from public, anon, authenticated, service_role;
+revoke all on function public.zeus_rad_dygnsgrind(uuid)
   from public, anon, authenticated, service_role;
 
 -- Testhjälparen använder samma ägarflöde för order/råd/godkännande/bygge.

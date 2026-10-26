@@ -18,12 +18,17 @@ class V5BudgetIdempotency166Contract(unittest.TestCase):
             "bestallning_id uuid not null unique",
             "rad_id uuid not null unique",
             "pg_advisory_xact_lock(hashtextextended('zeus:v5:' || p_markor, 166))",
+            "create or replace function public.zeus_rad_dygnsgrind",
             "create or replace function public.zeus_rad_skapa",
-            "pg_advisory_xact_lock(hashtextextended(ws.id::text || ':' || v_dag::text, 166))",
+            "pg_advisory_xact_lock(hashtextextended(p_ws::text || ':' || v_dag::text, 166))",
             "create or replace function public.zeus_rad_starta",
             "create or replace function public.zeus_rad_infor_schema",
+            "create or replace function public.zeus_ide_rad_starta",
         ):
             self.assertIn(fragment, CODE)
+        self.assertGreaterEqual(CODE.count("perform public.zeus_rad_dygnsgrind("), 3)
+        self.assertIn("get diagnostics v_context = pg_context", CODE)
+        self.assertIn("zeus_selftest_", CODE)
         self.assertNotIn("elpris", SQL.lower())
 
     def test_chain_budget_is_fixed_and_in_global_500_gate(self):

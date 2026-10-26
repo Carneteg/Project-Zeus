@@ -9,11 +9,14 @@ ingen produktion har ändrats av denna PR.
 - En pilotmarkör kan bindas till exakt en beställning och ett råd. Skapandet
   tar ett transaktionslås och replay godtas bara med samma titel, frågehash och
   exakt expertskill `zeus-digital-product-storefront`.
-- Rådets gemensamma skapare `zeus_rad_skapa` tar arbetsyta/dag-låset före
-  count + insert. Därmed omfattas manuell start, schemaråd, beställningar och
-  `zeus_ide_rad_starta`; interna rollback-fixtures med tom request role
-  påverkas inte. Samtidighetsregressionen kör båda verkliga vägarna med
-  ägaridentitet och kan därför inte passera via fixture-undantaget.
+- Den privata grinden `zeus_rad_dygnsgrind` tar arbetsyta/dag-låset före count
+  + insert och anropas av manuell start, schemaråd, beställningar (via
+  `zeus_rad_starta`) och `zeus_ide_rad_starta`. Den privata skaparen
+  `zeus_rad_skapa` förblir direkt anropbar bara för DB-ägarens rollback-
+  fixtures; API-roller har ingen EXECUTE-rätt till vare sig grind eller skapare.
+  Installerade `zeus_selftest_*`-anropsstackar undantas uttryckligen eftersom
+  de är API-nekade och rullar tillbaka fixtures; det separata tvåsessionsprovet
+  går genom ägar-RPC:erna och verifierar därför den verkliga grinden.
 - Kedjan reserverar konservativt exakt 39,80 SEK under samma globala lås som
   det befintliga 500-kronorstaket. Delramarna är 20,00 för expert + domare,
   11,00 för bygget och 7,80 för runnern; 1,00 SEK blir marginal.
