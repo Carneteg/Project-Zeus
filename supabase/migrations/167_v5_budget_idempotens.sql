@@ -55,8 +55,12 @@ begin
   if to_regclass('public.zeus_vaxel_avstam_context') is null
      or to_regprocedure('public.zeus_vaxel_avstam(uuid,numeric)') is null
      or not exists (
-       select 1 from pg_index i join pg_class c on c.oid = i.indexrelid
-       where c.relname = 'zeus_vaxel_log_idempotency'
+       select 1 from pg_index i
+       join pg_class c on c.oid = i.indexrelid
+       join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public'
+         and c.relname = 'zeus_vaxel_log_idempotency'
+         and i.indrelid = 'public.zeus_vaxel_log'::regclass
          and pg_get_expr(i.indpred, i.indrelid) like '%osaker%'
      ) then
     raise exception '167 kräver migration 164 (alla klasser behåller okänd kostnad)';
@@ -86,7 +90,7 @@ select public.zeus_v5_installationskrav();
 
 create table public.zeus_v5_piloter (
   id uuid primary key default gen_random_uuid(),
-  markor text not null unique check (markor ~ '^ZEUS_CLOUD_AUTH_V[0-9]+_[0-9]{8}$'),
+  markor text not null unique check (markor ~ '^ZEUS_CLOUD_AUTH_V5_[0-9]{8}$'),
   titel text not null check (length(btrim(titel)) between 3 and 200),
   fraga_sha256 text not null check (fraga_sha256 ~ '^[0-9a-f]{64}$'),
   skill text not null,
@@ -449,7 +453,7 @@ begin
   if not zeus_is_owner_or_sql() then
     raise exception 'zeus_spärr: bara ägaren skapar v5-piloten';
   end if;
-  if p_markor !~ '^ZEUS_CLOUD_AUTH_V[0-9]+_[0-9]{8}$'
+  if p_markor !~ '^ZEUS_CLOUD_AUTH_V5_[0-9]{8}$'
      or p_skill is distinct from 'zeus-digital-product-storefront' then
     raise exception 'zeus_spärr: v5-piloten kräver giltig markör och exakt Digital produktbutik';
   end if;
@@ -1031,11 +1035,29 @@ begin
     exception when others then
       if sqlerrm not like 'zeus_spärr: pilotmarkören%' then v_msg := sqlerrm; end if;
     end;
+    if v_msg is null then
+      begin
+        perform public.zeus_v5_pilot_skapa('ZEUS_CLOUD_AUTH_V4_20990102', 'Fel version v4',
+          'Självtest: en v4-markör får aldrig öppna v5-kedjan.', 'zeus-digital-product-storefront');
+        v_msg := 'v4-markör accepterades av v5-porten';
+      exception when others then
+        if sqlerrm not like 'zeus_spärr: v5-piloten kräver giltig markör%' then v_msg := sqlerrm; end if;
+      end;
+    end if;
+    if v_msg is null then
+      begin
+        perform public.zeus_v5_pilot_skapa('ZEUS_CLOUD_AUTH_V6_20990102', 'Fel version v6',
+          'Självtest: en v6-markör får aldrig öppna v5-kedjan.', 'zeus-digital-product-storefront');
+        v_msg := 'v6-markör accepterades av v5-porten';
+      exception when others then
+        if sqlerrm not like 'zeus_spärr: v5-piloten kräver giltig markör%' then v_msg := sqlerrm; end if;
+      end;
+    end if;
     raise exception 'zeus_selftest_rollback';
   exception when others then
     if sqlerrm <> 'zeus_selftest_rollback' then v_msg := sqlerrm; end if;
   end;
-  test := 'markörreplay kräver byteidentiskt innehåll';
+  test := 'v5-markör och replay kräver exakt version och byteidentiskt innehåll';
   ok := v_msg is null; detalj := coalesce(v_msg, 'ok'); return next;
 
   -- 3. Dispatch-CAS lämnar bara en ny reservation och attempt 1.

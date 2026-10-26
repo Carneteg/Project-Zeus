@@ -17,6 +17,7 @@ class V5BudgetIdempotency167Contract(unittest.TestCase):
     def test_unique_chain_identity_and_race_safe_council_cap(self):
         for fragment in (
             "markor text not null unique",
+            "^zeus_cloud_auth_v5_[0-9]{8}$",
             "bestallning_id uuid not null unique",
             "rad_id uuid not null unique",
             "pg_advisory_xact_lock(hashtextextended('zeus:v5:' || p_markor, 167))",
@@ -32,6 +33,9 @@ class V5BudgetIdempotency167Contract(unittest.TestCase):
         self.assertIn("get diagnostics v_context = pg_context", CODE)
         self.assertIn("zeus_selftest_", CODE)
         self.assertIn("zeus_selftest_rad\\\\(", CODE)
+        self.assertIn("zeus_cloud_auth_v4_20990102", CODE)
+        self.assertIn("zeus_cloud_auth_v6_20990102", CODE)
+        self.assertNotIn("^zeus_cloud_auth_v[0-9]+_", CODE)
         self.assertNotIn("elpris", SQL.lower())
 
     def test_chain_budget_is_fixed_and_in_global_500_gate(self):
@@ -122,6 +126,8 @@ class V5BudgetIdempotency167Contract(unittest.TestCase):
             "zeus_styrkontrakt_aktiv()",
             "zeus_vaxel_avstam(uuid,numeric)",
             "zeus_vaxel_log_idempotency",
+            "n.nspname = 'public'",
+            "i.indrelid = 'public.zeus_vaxel_log'::regclass",
             "zeus_moln_probe_par_fel(text[])",
             "kain_unknown_task_guard_166()",
             "kain_reservation_cost_guard_166()",

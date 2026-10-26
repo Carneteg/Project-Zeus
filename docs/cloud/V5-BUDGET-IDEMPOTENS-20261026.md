@@ -6,7 +6,9 @@ ingen produktion har ändrats av denna PR.
 
 ## Det databasen tvingar
 
-- En pilotmarkör kan bindas till exakt en beställning och ett råd. Skapandet
+- Endast en markör i exakt format `ZEUS_CLOUD_AUTH_V5_YYYYMMDD` godtas; v4/v6
+  och andra versioner nekas av både tabellkontraktet och skaparporten. En
+  pilotmarkör kan bindas till exakt en beställning och ett råd. Skapandet
   tar ett transaktionslås och replay godtas bara med samma titel, frågehash och
   exakt expertskill `zeus-digital-product-storefront`.
 - Den privata grinden `zeus_rad_dygnsgrind` tar arbetsyta/dag-låset före count
