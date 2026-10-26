@@ -257,8 +257,15 @@ def validate_registry(data):
             if proof_kind == "github_url":
                 errors.extend(unknown_keys(licence_proof, {"kind", "url"}, proof_where))
                 proof_url = licence_proof.get("url", "")
-                if not commit or f"/blob/{commit}/" not in proof_url:
-                    errors.append(f"{proof_where}: GitHub licence URL must bind reviewed_commit")
+                expected_prefix = (
+                    f"https://github.com/{full_name}/blob/{commit}/"
+                    if full_name and commit
+                    else None
+                )
+                if not expected_prefix or not proof_url.startswith(expected_prefix):
+                    errors.append(
+                        f"{proof_where}: GitHub licence URL must bind repository and reviewed_commit"
+                    )
             elif proof_kind == "archive_member":
                 errors.extend(unknown_keys(
                     licence_proof,
@@ -339,13 +346,25 @@ def validate_registry(data):
                     if (
                         target_path.is_absolute()
                         or ".." in target_path.parts
-                        or not (REPO / target_path).exists()
+                        or not (REPO / target_path).is_file()
                     ):
-                        errors.append(f"{where}: missing or unsafe target path {target!r}")
-            if not any(str(item).startswith("tests/") for item in evidence):
+                        errors.append(f"{where}: missing, unsafe or non-file target path {target!r}")
+            if not any(
+                Path(item).parts
+                and Path(item).parts[0] == "tests"
+                and (REPO / item).is_file()
+                for item in evidence
+                if isinstance(item, str) and not re.match(r"^https://", item)
+            ):
                 errors.append(f"{where}: adopted status requires test evidence")
         if status == "adopted_code":
-            if not any(str(item).startswith("LICENSES/") for item in evidence):
+            if not any(
+                Path(item).parts
+                and Path(item).parts[0] == "LICENSES"
+                and (REPO / item).is_file()
+                for item in evidence
+                if isinstance(item, str) and not re.match(r"^https://", item)
+            ):
                 errors.append(f"{where}: adopted_code requires local licence evidence")
 
         risks = entry.get("risks")
@@ -375,10 +394,13 @@ def validate_registry(data):
         if integration in INTEGRATED and not evidence:
             errors.append(f"{where}: integrated status requires evidence")
         for item in evidence:
+            if not isinstance(item, str):
+                errors.append(f"{where}.evidence: entries must be strings")
+                continue
             if re.match(r"^https://", item):
                 continue
-            if Path(item).is_absolute() or ".." in Path(item).parts or not (REPO / item).exists():
-                errors.append(f"{where}.evidence: missing or unsafe path {item!r}")
+            if Path(item).is_absolute() or ".." in Path(item).parts or not (REPO / item).is_file():
+                errors.append(f"{where}.evidence: missing, unsafe or non-file path {item!r}")
 
         next_review = entry.get("next_review_on")
         if next_review is not None:
@@ -496,6 +518,13 @@ class ReferenceRegistry(unittest.TestCase):
             lambda data: data["entries"][0]["license"].__setitem__("evidence", []),
             "required for verified licence",
         )
+        self.assert_invalid(
+            lambda data: data["entries"][-3]["license"]["evidence"][0].__setitem__(
+                "url",
+                "https://github.com/evil/example/blob/9beeb721c2af551bacaab827a76bddaecaa0ca5e/LICENSE",
+            ),
+            "bind repository and reviewed_commit",
+        )
 
         def falsely_adopt_pattern(data):
             entry = data["entries"][-2]
@@ -516,6 +545,43 @@ class ReferenceRegistry(unittest.TestCase):
                 "integration_status", "prototype_offline"
             ),
             "implementation status requires evidence",
+        )
+
+    def test_directories_are_not_implementation_evidence(self):
+        def adopted_with_test_directory(data):
+            entry = data["entries"][-2]
+            entry["decision"]["status"] = "adopted_pattern"
+            entry["integration_status"] = "integrated_main"
+            entry["reuse_units"] = [{
+                "upstream_path": "src/example.ts",
+                "fingerprint_sha256": "0" * 64,
+                "mode": "adapt_pattern",
+                "intended_value": "negative test",
+                "target_paths": ["third_party/references/README.md"],
+            }]
+            entry["evidence"] = ["tests/"]
+
+        self.assert_invalid(adopted_with_test_directory, "requires test evidence")
+
+        def adopted_code_with_licence_directory(data):
+            entry = data["entries"][-2]
+            entry["decision"]["status"] = "adopted_code"
+            entry["integration_status"] = "integrated_main"
+            entry["reuse_units"] = [{
+                "upstream_path": "src/example.ts",
+                "fingerprint_sha256": "0" * 64,
+                "mode": "copy_with_attribution",
+                "intended_value": "negative test",
+                "target_paths": ["third_party/references/README.md"],
+            }]
+            entry["evidence"] = [
+                "tests/test_reference_registry.py",
+                "LICENSES/",
+            ]
+
+        self.assert_invalid(
+            adopted_code_with_licence_directory,
+            "requires local licence evidence",
         )
 
 

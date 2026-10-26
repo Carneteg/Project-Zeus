@@ -73,8 +73,12 @@ källnotis. `prototype_offline`, `integrated_main` och
 - `github_commit` kräver full commit. `archive_snapshot` kräver alltid
   arkivnamn och arkivets SHA-256, även när upstream-commit också har
   verifierats.
-- `verified` eller `partial` licens kräver commitbunden GitHub-URL eller
-  arkivmedlemmens sökväg och SHA-256. En etikett utan detta är inte bevis.
+- `verified` eller `partial` licens kräver GitHub-URL bunden till både
+  samma repo och commit, eller arkivmedlemmens sökväg och SHA-256. En etikett
+  utan detta är inte bevis.
+- Implementations-, test-, mål- och lokala licensbevis måste vara konkreta,
+  existerande filer. En katalog som `tests/` eller `LICENSES/` är inget
+  bevis.
 - Licensen avgränsas till de valda filerna. Modellvikter, dataset, media,
   undermoduler och enterprise-kataloger antas aldrig omfattas utan eget bevis.
 

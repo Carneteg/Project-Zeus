@@ -542,3 +542,7 @@ Ett externt repo är research, inte mandat. Spara kanoniskt repo-ID, full commit
 ### 2026-10-26 — A verified reuse label must be structurally bound to its proof
 
 Do not let a source kind accept another kind's evidence: `github_commit` requires a full commit, while `archive_snapshot` always requires archive name and SHA-256. A verified or partial licence requires a commit-bound URL or the licence member's path and SHA-256 in the locked archive. Trial, offline prototype and adopted states require existing implementation evidence; adopted pattern/code also require existing target files and tests, and copied code requires local licence evidence. Labels without these bindings fail closed.
+
+### 2026-10-26 — Evidence URLs and paths need exact object identity
+
+A commit in a GitHub licence URL is insufficient when the URL may point at another repository; bind owner/repo and commit together. Likewise, an existing directory is not implementation, test or licence evidence. Require concrete existing files for targets and local evidence, and add negative tests for correct-commit/wrong-repo URLs plus directory-only claims.

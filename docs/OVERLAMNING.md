@@ -1413,3 +1413,7 @@ Granska sluthead för `docs/reuse-registry-20261026` före merge. Kontrollera s�
 ### 2026-10-26 — PR249: begär ny exakt-head-granskning efter tre P2-rättelser
 
 Granskningen på `14e66da73dfac7f105c70045f65d68fe75c279a3` är ersatt och gav ingen ACK. Kontrollera aktuell PR-head: source-`kind` ska kräva rätt låsning; varje verifierad/partiell licens ska ha commitbunden URL eller arkivmedlem med SHA-256; trial/prototype/adopted ska inte kunna främjas utan existerande evidens, målfiler och tester, och återanvänd kod ska kräva lokal licens. Kör riktade registertester och full CI på samma nya SHA. Ingen runtime, SQL, modell, installation, hemlighet, automation eller merge ingår.
+
+### 2026-10-26 — PR249: tredje exakt-head-granskningen efter två återstående P2
+
+Reviewn på `e008ea2852ba60a31ae2adb1a8da051bee5d8dae` är ersatt och gav ingen ACK. Kontrollera aktuell PR-head: GitHub-licensbevis måste ha exakt `https://github.com/{repository.full_name}/blob/{reviewed_commit}/`; lokala target-, test-, implementations- och licensbevis måste vara konkreta filer, aldrig kataloger. Kör 7 riktade registertester och full CI på samma SHA. Ingen runtime, SQL, modell, installation, hemlighet, automation eller merge ingår.

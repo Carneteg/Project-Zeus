@@ -398,3 +398,7 @@ Re-review of 43cd2adf reproduced price mutation during the last policy GET. Enfo
 ### 2026-10-26 — Codex: PR249 P2-rättelser efter oberoende granskning
 
 Granskningen av head `14e66da73dfac7f105c70045f65d68fe75c279a3` gav ingen ACK och tre P2. Alla tre rättas i samma avgränsade PR: källtyp binds till rätt bevis, verifierad/partiell licens binds till commit-URL eller arkivmedlem+SHA-256, och trial/prototyp/adopterad status kräver existerande implementationsbevis, mål och tester enligt nivå. Ny full CI och ny oberoende exakt-head-granskning krävs; den tidigare granskningen är ersatt.
+
+### 2026-10-26 — Codex: PR249 andra P2-rättelsen
+
+Reviewn på `e008ea2852ba60a31ae2adb1a8da051bee5d8dae` gav ingen ACK och två återstående P2. Licens-URL binds nu till både exakt repo och commit. Implementations-, test-, mål- och lokal licensevidens måste vara konkreta existerande filer; katalogerna `tests/` och `LICENSES/` nekas uttryckligen i negativa tester. Ny full CI och ny exakt-head-review krävs; båda tidigare reviewbesluten är ersatta.
