@@ -49,7 +49,8 @@ revoke all on function zeus_moln_zeus_sokvagar_for_uppdrag(uuid,uuid) from publi
 grant execute on function zeus_moln_zeus_sokvagar_for_uppdrag(uuid,uuid) to service_role;
 
 create function zeus_selftest_moln_filpolicy_165()
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns table(test text, ok boolean, detalj text)
+language plpgsql security definer set search_path = public as $$
 declare fel text[] := array[]::text[];
 begin
   if zeus_moln_sokvag_fel('tests/test_zeus_cloud_probe_20261027_v5.py') is not null then
@@ -64,7 +65,10 @@ begin
      or zeus_moln_sokvag_fel('../x.py') is null then
     fel := array_append(fel, 'ett tidigare skydd försvagades');
   end if;
-  return jsonb_build_object('ok', cardinality(fel) = 0, 'fel', to_jsonb(fel));
+  test := 'molnets exakta filpolicy';
+  ok := cardinality(fel) = 0;
+  detalj := case when ok then 'ok' else array_to_string(fel, '; ') end;
+  return next;
 end $$;
 
 revoke all on function zeus_selftest_moln_filpolicy_165() from public, anon, authenticated, service_role;
