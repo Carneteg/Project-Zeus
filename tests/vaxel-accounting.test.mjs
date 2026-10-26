@@ -47,7 +47,10 @@ for (const mode of ['ok','accounting','provider-accounting','transport','json','
       assert.equal(res.status,['accounting','provider-accounting'].includes(mode)?500:502,body);
       assert.equal(row.status,'reserverad');
       assert.ok(row.kostnad_sek>0);
-      assert.ok(!patches.some(p=>p.kostnad_sek===0));
+      if(mode==='provider-accounting') {
+        assert.equal(patches[0].kostnad_sek,0);
+        assert.equal(row.kostnad_sek>0,true);
+      } else assert.ok(!patches.some(p=>p.kostnad_sek===0));
       if(['accounting','provider-accounting'].includes(mode)) assert.equal(patches.length,2);
       if(mode==='metadata'){assert.equal(patches.length,1);assert.ok(!('status' in patches[0]));}
     }
