@@ -10,6 +10,7 @@ import subprocess
 import threading
 import time
 from datetime import datetime, timezone
+import sokvagar
 
 ROOT = Path(__file__).resolve().parent
 WORKER_NAME = 'zeus-cloud'
@@ -199,9 +200,7 @@ def trusted_build_paths(client, task, worker_id):
     }).execute().data
     if (not isinstance(data, dict) or data.get('task_id') != task['id']
             or data.get('godkannande_id') != task.get('bygg_godkannande_id')
-            or not isinstance(data.get('sokvagar'), list) or not data['sokvagar']
-            or any(not isinstance(path, str) or not path for path in data['sokvagar'])
-            or len(set(data['sokvagar'])) != len(data['sokvagar'])):
+            or sokvagar.moln_probe_par(data.get('sokvagar')) is None):
         raise ValueError('The frozen cloud build path policy is missing or invalid')
     return data['sokvagar']
 
@@ -423,6 +422,7 @@ def run_once(w, c, root):
     row = w.register_worker(c, WORKER_NAME)
     wid = row['id']
     task, thread = None, None
+    task_failed = False
     stop = threading.Event()
     try:
         if not w.worker_enabled(c, wid):
@@ -546,6 +546,13 @@ def run_once(w, c, root):
                 bound_delivery.bind_moln_sokvagar(task['id'], build_paths)
         try:
             w.run_task(c, wid, task, 180, runner=with_context)
+            states = (c.table('agent_tasks').select('status,error')
+                      .eq('id', task['id']).limit(2).execute()).data or []
+            if len(states) != 1:
+                raise ValueError('Claimed task status is missing or ambiguous after execution')
+            state = states[0]
+            task_failed = (state.get('status') == 'failed'
+                           or (state.get('status') == 'pending' and bool(state.get('error'))))
         except Exception:
             # The worker owns all task status writes; do not overwrite a terminal result.
             w.log_db_event(c, 'cloud_task_adapter_failed', {'requires_owner': True}, task_id=task['id'], worker_id=wid)
@@ -573,7 +580,7 @@ def run_once(w, c, root):
         except Exception as exc:
             w.log_db_event(c, 'cloud_checkpoint_failed', {'error_type': type(exc).__name__,
                            'requires_owner': True, 'task_status_unchanged': True}, task_id=task['id'], worker_id=wid)
-        return 0
+        return 1 if task_failed else 0
     finally:
         stop.set()
         try:

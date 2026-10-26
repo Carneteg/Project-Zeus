@@ -13,8 +13,25 @@ begin
      or p ~ '^(cloud|supabase)/' then
     return 'sökvägen är skyddad och kan aldrig publiceras av molnbygget';
   end if;
-  if p ~ '^tests/' and p !~ '^tests/test_[A-Za-z0-9_]{1,100}\.py$' then
-    return 'bara en uttryckligen godkänd ny test_*.py-fil direkt under tests/ får publiceras';
+  if p ~ '^tests/' and p !~ '^tests/test_zeus_cloud_probe_[0-9]{8}_v[1-9][0-9]*\.py$' then
+    return 'bara den versionsbundna molnprobens nya testfil får publiceras';
+  end if;
+  return null;
+end $$;
+
+create function zeus_moln_probe_par_fel(p text[])
+returns text language plpgsql immutable set search_path = public as $$
+declare s text; t text;
+begin
+  if p is null or cardinality(p) <> 2 or array_position(p, null) is not null then
+    return 'molnproben kräver exakt två filer';
+  end if;
+  select x into s from unnest(p) x
+   where x ~ '^scripts/zeus_cloud_probe_[0-9]{8}_v[1-9][0-9]*\.py$';
+  select x into t from unnest(p) x
+   where x ~ '^tests/test_zeus_cloud_probe_[0-9]{8}_v[1-9][0-9]*\.py$';
+  if s is null or t is null or t <> 'tests/test_' || split_part(s, '/', 2) then
+    return 'molnproben kräver matchande script och test med samma datum och version';
   end if;
   return null;
 end $$;
@@ -41,12 +58,16 @@ begin
   if v_sok is null or cardinality(v_sok) = 0 then
     raise exception 'zeus_spärr: den frysta exakta fillistan saknas';
   end if;
+  if zeus_moln_probe_par_fel(v_sok) is not null then
+    raise exception 'zeus_spärr: %', zeus_moln_probe_par_fel(v_sok);
+  end if;
   return jsonb_build_object('task_id', t.id, 'godkannande_id', t.bygg_godkannande_id,
                             'sokvagar', to_jsonb(v_sok));
 end $$;
 
 revoke all on function zeus_moln_zeus_sokvagar_for_uppdrag(uuid,uuid) from public, anon, authenticated;
 grant execute on function zeus_moln_zeus_sokvagar_for_uppdrag(uuid,uuid) to service_role;
+revoke all on function zeus_moln_probe_par_fel(text[]) from public, anon, authenticated, service_role;
 
 create function zeus_selftest_moln_filpolicy_165()
 returns table(test text, ok boolean, detalj text)
@@ -55,6 +76,16 @@ declare fel text[] := array[]::text[];
 begin
   if zeus_moln_sokvag_fel('tests/test_zeus_cloud_probe_20261027_v5.py') is not null then
     fel := array_append(fel, 'den exakta nya v5-testfilen nekades');
+  end if;
+  if zeus_moln_probe_par_fel(array[
+       'scripts/zeus_cloud_probe_20261027_v5.py',
+       'tests/test_zeus_cloud_probe_20261027_v5.py']) is not null
+     or zeus_moln_probe_par_fel(array[
+       'scripts/zeus_cloud_probe_20261027_v5.py']) is null
+     or zeus_moln_probe_par_fel(array[
+       'scripts/zeus_cloud_probe_20261027_v5.py',
+       'tests/test_zeus_cloud_probe_20261028_v5.py']) is null then
+    fel := array_append(fel, 'det exakta matchande tvåfilsparet upprätthölls inte');
   end if;
   if zeus_moln_sokvag_fel('tests/helper.py') is null
      or zeus_moln_sokvag_fel('tests/sub/test_x.py') is null then

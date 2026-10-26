@@ -37,6 +37,9 @@ class NewTestPublicationTests(unittest.TestCase):
             path = self.repo / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
+        return self.package()
+
+    def package(self):
         self.git("add", ".")
         self.git("commit", "-qm", "candidate")
         commit = self.git("rev-parse", "HEAD")
@@ -65,16 +68,44 @@ class NewTestPublicationTests(unittest.TestCase):
         self.git("add", ".")
         self.git("commit", "-qm", "existing test")
         self.base = self.git("rev-parse", "HEAD")
-        with self.assertRaisesRegex(policy.PublicationRejected, "new test"):
+        with self.assertRaisesRegex(policy.PublicationRejected, "create-only"):
             policy.validate_publication(self.repo, *self.values({SCRIPT: "print('ok')\n", TEST: "changed\n"}))
 
-    def test_unapproved_or_non_test_file_under_tests_is_rejected(self):
-        for path in ("tests/helper.py", "tests/sub/test_x.py"):
+    def test_an_existing_script_remains_protected(self):
+        old = self.repo / SCRIPT
+        old.parent.mkdir(parents=True)
+        old.write_text("old\n", encoding="utf-8")
+        self.git("add", ".")
+        self.git("commit", "-qm", "existing script")
+        self.base = self.git("rev-parse", "HEAD")
+        with self.assertRaisesRegex(policy.PublicationRejected, "create-only"):
+            policy.validate_publication(
+                self.repo, *self.values({SCRIPT: "changed\n", TEST: "x=1\n"}))
+
+    def test_missing_pair_and_third_file_are_rejected(self):
+        for changes in ({SCRIPT: "print('ok')\n"},
+                        {SCRIPT: "print('ok')\n", TEST: "x=1\n", "third.py": "x=1\n"}):
+            with self.subTest(changes=tuple(changes)):
+                self.tearDown()
+                self.setUp()
+                with self.assertRaises(policy.PublicationRejected):
+                    policy.validate_publication(self.repo, *self.values(changes))
+
+    def test_symlink_and_hidden_file_are_rejected(self):
+        for path in (SCRIPT, ".hidden.py"):
             with self.subTest(path=path):
                 self.tearDown()
                 self.setUp()
-                values = self.values({SCRIPT: "print('ok')\n", path: "x=1\n"})
-                values[3]["allowed_paths"] = [SCRIPT, path]
+                if path == SCRIPT:
+                    target = self.repo / SCRIPT
+                    target.parent.mkdir(parents=True)
+                    target.symlink_to("../README.md")
+                    (self.repo / TEST).parent.mkdir(parents=True)
+                    (self.repo / TEST).write_text("x=1\n", encoding="utf-8")
+                    values = self.package()
+                else:
+                    values = self.values({SCRIPT: "print('ok')\n", TEST: "x=1\n",
+                                          path: "hidden\n"})
                 with self.assertRaises(policy.PublicationRejected):
                     policy.validate_publication(self.repo, *values)
 

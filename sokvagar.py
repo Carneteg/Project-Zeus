@@ -8,10 +8,32 @@ symlänkar, .git och andra filer som brukar innehålla nycklar. Omskrivet i
 Python för Zeus.
 """
 from pathlib import Path
+import re
 
 # Filnamn (gemener) som aldrig läses eller skrivs av ett bygge.
 HEMLIGA_NAMN = ("id_rsa", "id_ed25519", "credentials", "credentials.json", ".npmrc", ".pypirc", ".netrc")
 HEMLIGA_SLUT = (".pem", ".key", ".p12", ".pfx")
+MOLN_PROBE_SCRIPT = re.compile(
+    r"^scripts/zeus_cloud_probe_(\d{8})_v([1-9][0-9]*)\.py$")
+MOLN_PROBE_TEST = re.compile(
+    r"^tests/test_zeus_cloud_probe_(\d{8})_v([1-9][0-9]*)\.py$")
+
+
+def moln_probe_par(paths):
+    """Det exakta create-only-paret för en versionsbunden molnprobe."""
+    if (not isinstance(paths, (list, tuple, set, frozenset))
+            or len(paths) != 2 or any(not isinstance(path, str) for path in paths)):
+        return None
+    paths = frozenset(paths)
+    if len(paths) != 2:
+        return None
+    scripts = [MOLN_PROBE_SCRIPT.fullmatch(path) for path in paths]
+    tests = [MOLN_PROBE_TEST.fullmatch(path) for path in paths]
+    script = next((match for match in scripts if match), None)
+    test = next((match for match in tests if match), None)
+    if script is None or test is None or script.groups() != test.groups():
+        return None
+    return paths
 
 
 def ar_hemlig(path):

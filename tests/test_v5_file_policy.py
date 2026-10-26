@@ -43,6 +43,29 @@ class ExactBuildPolicyTests(unittest.TestCase):
         self.assertFalse(denied["success"])
         self.assertIn("befintlig", denied["message"])
 
+    def test_an_existing_script_cannot_be_modified(self):
+        path = self.root / SCRIPT
+        path.parent.mkdir(parents=True)
+        path.write_text("existing", encoding="utf-8")
+        denied = self.lev.build_policy()("write_file", {"path": SCRIPT, "content": "changed"})
+        self.assertFalse(denied["success"])
+        self.assertIn("befintlig", denied["message"])
+
+    def test_symlink_and_hidden_path_are_denied(self):
+        link = self.root / SCRIPT
+        link.parent.mkdir(parents=True)
+        link.symlink_to(self.root / "target.py")
+        policy = self.lev.build_policy()
+        self.assertFalse(policy("write_file", {"path": SCRIPT, "content": "x"})["success"])
+        self.assertFalse(policy("write_file", {"path": ".hidden.py", "content": "x"})["success"])
+
+    def test_only_a_matching_two_file_pair_can_be_bound(self):
+        leverans.clear_moln_sokvagar(TASK)
+        for paths in ([SCRIPT], [SCRIPT, "tests/test_zeus_cloud_probe_20261028_v5.py"],
+                      [SCRIPT, TEST, "third.py"]):
+            with self.subTest(paths=paths), self.assertRaises(ValueError):
+                leverans.bind_moln_sokvagar(TASK, paths)
+
     def test_new_exact_test_is_allowed(self):
         self.assertIsNone(self.lev.build_policy()("write_file", {"path": TEST, "content": "new"}))
 
@@ -85,7 +108,9 @@ class TrustedPolicyReadTests(unittest.TestCase):
                 return SimpleNamespace(execute=lambda: SimpleNamespace(data=self.data))
         task = {"id": TASK, "bygg_godkannande_id": "g1"}
         for data in ({}, {"task_id": "other", "godkannande_id": "g1", "sokvagar": [SCRIPT]},
-                     {"task_id": TASK, "godkannande_id": "g1", "sokvagar": []}):
+                     {"task_id": TASK, "godkannande_id": "g1", "sokvagar": []},
+                     {"task_id": TASK, "godkannande_id": "g1",
+                      "sokvagar": [SCRIPT, "tests/test_zeus_cloud_probe_20261028_v5.py"]}):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 cloud_runtime.trusted_build_paths(DB(data), task, "w1")
 

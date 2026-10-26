@@ -43,11 +43,10 @@ PROJEKT_TESTFIL = re.compile(r"^test_[a-z0-9_]{1,60}\.py$")
 
 def bind_moln_sokvagar(task_id, paths):
     """Bind en betrodd, fryst fillista till nästa molnbygge för uppdraget."""
-    if (not isinstance(paths, (list, tuple)) or not paths
-            or any(not isinstance(path, str) or not path for path in paths)
-            or len(set(paths)) != len(paths)):
+    pair = sokvagar.moln_probe_par(paths)
+    if pair is None:
         raise ValueError("Molnbyggets frysta sökvägspolicy är ogiltig")
-    _MOLN_SOKVAGAR[str(task_id)] = frozenset(paths)
+    _MOLN_SOKVAGAR[str(task_id)] = pair
 
 
 def clear_moln_sokvagar(task_id):
@@ -248,9 +247,9 @@ class Leverans:
                 if rel not in allowed:
                     return {"success": False,
                             "message": "B8: filen finns inte i molnbyggets frysta exakta fillista."}
-                if rel.startswith("tests/") and (root / rel).exists():
+                if (root / rel).exists():
                     return {"success": False,
-                            "message": "B8: molnbygget får bara lägga till en uttryckligen godkänd ny testfil, aldrig ändra en befintlig."}
+                            "message": "B8: molnproben får bara skapa sitt uttryckligen godkända filpar, aldrig ändra en befintlig fil."}
             return None
 
         return policy
