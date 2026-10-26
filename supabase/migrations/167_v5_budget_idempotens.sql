@@ -119,6 +119,10 @@ create table public.zeus_v5_piloter (
   runner_pris_kalla text,
   runner_pris_sha256 text,
   runner_pris_kontrollerad_at timestamptz,
+  github_repository text,
+  github_workflow text,
+  github_ref text,
+  github_sha text,
   github_run_id bigint unique,
   github_run_attempt integer,
   runner_faktisk_sek numeric,
@@ -133,6 +137,14 @@ create table public.zeus_v5_piloter (
          (runner_pris_sek_per_minut::text not in ('NaN', 'Infinity', '-Infinity') and runner_pris_sek_per_minut > 0)),
   check (runner_max_minuter is null or runner_max_minuter = 100),
   check (runner_pris_sha256 is null or runner_pris_sha256 ~ '^[0-9a-f]{64}$'),
+  check (github_repository is null or github_repository = 'Carneteg/Project-Zeus'),
+  check (github_workflow is null or github_workflow = '.github/workflows/zeus-build-live.yml'),
+  check (github_ref is null or github_ref = 'refs/heads/main'),
+  check (github_sha is null or github_sha ~ '^[0-9a-f]{40}$'),
+  check ((dispatch_nonce is null) = (github_repository is null)),
+  check ((dispatch_nonce is null) = (github_workflow is null)),
+  check ((dispatch_nonce is null) = (github_ref is null)),
+  check ((dispatch_nonce is null) = (github_sha is null)),
   check (github_run_attempt is null or github_run_attempt = 1),
   check ((github_run_id is null) = (github_run_attempt is null)),
   check (runner_faktisk_sek is null or
@@ -187,6 +199,18 @@ begin
     end if;
     if old.bygg_task_id is not null and new.bygg_task_id is distinct from old.bygg_task_id then
       raise exception 'zeus_spärr: v5-pilotens bygguppdrag ändras aldrig';
+    end if;
+    if old.dispatch_nonce is not null and
+       (new.dispatch_nonce, new.dispatch_reserverad_at,
+        new.runner_pris_sek_per_minut, new.runner_max_minuter,
+        new.runner_pris_kalla, new.runner_pris_sha256, new.runner_pris_kontrollerad_at,
+        new.github_repository, new.github_workflow, new.github_ref, new.github_sha)
+       is distinct from
+       (old.dispatch_nonce, old.dispatch_reserverad_at,
+        old.runner_pris_sek_per_minut, old.runner_max_minuter,
+        old.runner_pris_kalla, old.runner_pris_sha256, old.runner_pris_kontrollerad_at,
+        old.github_repository, old.github_workflow, old.github_ref, old.github_sha) then
+      raise exception 'zeus_spärr: v5-pilotens dispatchidentitet och prisbevis ändras aldrig';
     end if;
     if old.github_run_id is not null and
        (new.github_run_id, new.github_run_attempt) is distinct from
@@ -698,7 +722,9 @@ create trigger zeus_v5_pilot_vaxel_guard after insert or update of status, kostn
   for each row execute function public.zeus_v5_vaxel_guard();
 
 create or replace function public.zeus_v5_dispatch_reservera(
-  p_markor text, p_pris_sek_per_minut numeric, p_max_minuter integer,
+  p_markor text, p_bygg_task_id uuid,
+  p_github_repository text, p_github_workflow text, p_github_ref text, p_github_sha text,
+  p_pris_sek_per_minut numeric, p_max_minuter integer,
   p_pris_kalla text, p_pris_sha256 text, p_pris_kontrollerad_at timestamptz
 ) returns jsonb language plpgsql security definer set search_path = public as $$
 declare
@@ -715,9 +741,12 @@ begin
   if not public.zeus_v5_kedja_godkand(p.id) then
     raise exception 'zeus_spärr: dispatch kräver KÖR, giltigt ägargodkännande och rätt byggstatus';
   end if;
-  if p.dispatch_nonce is not null then
-    return jsonb_build_object('pilot_id', p.id, 'dispatch_nonce', p.dispatch_nonce,
-                              'ny', false, 'lage', p.lage);
+  if p.bygg_task_id is distinct from p_bygg_task_id
+     or p_github_repository is distinct from 'Carneteg/Project-Zeus'
+     or p_github_workflow is distinct from '.github/workflows/zeus-build-live.yml'
+     or p_github_ref is distinct from 'refs/heads/main'
+     or coalesce(p_github_sha, '') !~ '^[0-9a-f]{40}$' then
+    raise exception 'zeus_spärr: dispatch kräver pilotens exakta task, repository, workflow, main-ref och SHA';
   end if;
   if p_pris_sek_per_minut is null or p_pris_sek_per_minut::text in ('NaN', 'Infinity', '-Infinity')
      or p_pris_sek_per_minut <= 0 or p_max_minuter is distinct from 100
@@ -729,6 +758,23 @@ begin
      or p_pris_kontrollerad_at < now() - interval '6 hours' then
     raise exception 'zeus_spärr: runnerpriset är okänt, gammalt eller överskrider 7,80 kr';
   end if;
+  if p.dispatch_nonce is not null then
+    if (p.github_repository, p.github_workflow, p.github_ref, p.github_sha,
+        p.runner_pris_sek_per_minut, p.runner_max_minuter,
+        p.runner_pris_kalla, p.runner_pris_sha256, p.runner_pris_kontrollerad_at)
+       is distinct from
+       (p_github_repository, p_github_workflow, p_github_ref, p_github_sha,
+        p_pris_sek_per_minut, p_max_minuter,
+        p_pris_kalla, p_pris_sha256, p_pris_kontrollerad_at) then
+      raise exception 'zeus_spärr: dispatchreservationens identitet eller prisbevis matchar inte replay';
+    end if;
+    return jsonb_build_object('pilot_id', p.id, 'task_id', p.bygg_task_id,
+                              'dispatch_nonce', p.dispatch_nonce,
+                              'github_repository', p.github_repository,
+                              'github_workflow', p.github_workflow,
+                              'github_ref', p.github_ref, 'github_sha', p.github_sha,
+                              'ny', false, 'lage', p.lage);
+  end if;
   v_nonce := gen_random_uuid();
   perform set_config('zeus.v5_fn', '1', true);
   update public.zeus_v5_piloter set
@@ -737,15 +783,23 @@ begin
     runner_max_minuter = p_max_minuter, runner_pris_kalla = p_pris_kalla,
     runner_pris_sha256 = p_pris_sha256,
     runner_pris_kontrollerad_at = p_pris_kontrollerad_at,
+    github_repository = p_github_repository, github_workflow = p_github_workflow,
+    github_ref = p_github_ref, github_sha = p_github_sha,
     lage = 'dispatch_reserverad'
   where id = p.id;
   perform set_config('zeus.v5_fn', '', true);
-  return jsonb_build_object('pilot_id', p.id, 'dispatch_nonce', v_nonce,
+  return jsonb_build_object('pilot_id', p.id, 'task_id', p.bygg_task_id,
+                            'dispatch_nonce', v_nonce,
+                            'github_repository', p_github_repository,
+                            'github_workflow', p_github_workflow,
+                            'github_ref', p_github_ref, 'github_sha', p_github_sha,
                             'ny', true, 'lage', 'dispatch_reserverad');
 end $$;
 
 create or replace function public.zeus_v5_dispatch_bind(
-  p_markor text, p_dispatch_nonce uuid, p_run_id bigint, p_run_attempt integer
+  p_markor text, p_dispatch_nonce uuid, p_bygg_task_id uuid,
+  p_github_repository text, p_github_workflow text, p_github_ref text, p_github_sha text,
+  p_run_id bigint, p_run_attempt integer
 ) returns jsonb language plpgsql security definer set search_path = public as $$
 declare p public.zeus_v5_piloter%rowtype;
 begin
@@ -759,6 +813,12 @@ begin
   if not found or p.dispatch_nonce is distinct from p_dispatch_nonce then
     raise exception 'zeus_spärr: dispatchreservationen saknas eller har fel nonce';
   end if;
+  if p.bygg_task_id is distinct from p_bygg_task_id
+     or (p.github_repository, p.github_workflow, p.github_ref, p.github_sha)
+        is distinct from
+        (p_github_repository, p_github_workflow, p_github_ref, p_github_sha) then
+    raise exception 'zeus_spärr: dispatchbindningens task/repository/workflow/ref/SHA matchar inte reservationen';
+  end if;
   if p.reservationslage <> 'aktiv'
      or p.lage not in ('dispatch_reserverad', 'dispatch_bunden')
      or not public.zeus_v5_kedja_godkand(p.id) then
@@ -768,13 +828,21 @@ begin
     if (p.github_run_id, p.github_run_attempt) is distinct from (p_run_id, p_run_attempt) then
       raise exception 'zeus_spärr: v5-piloten är redan bunden till en annan workflow-körning';
     end if;
-    return jsonb_build_object('pilot_id', p.id, 'run_id', p_run_id, 'run_attempt', 1, 'duplicate', true);
+    return jsonb_build_object('pilot_id', p.id, 'task_id', p.bygg_task_id,
+                              'github_repository', p.github_repository,
+                              'github_workflow', p.github_workflow,
+                              'github_ref', p.github_ref, 'github_sha', p.github_sha,
+                              'run_id', p_run_id, 'run_attempt', 1, 'duplicate', true);
   end if;
   perform set_config('zeus.v5_fn', '1', true);
   update public.zeus_v5_piloter set github_run_id = p_run_id, github_run_attempt = 1,
     lage = 'dispatch_bunden' where id = p.id;
   perform set_config('zeus.v5_fn', '', true);
-  return jsonb_build_object('pilot_id', p.id, 'run_id', p_run_id, 'run_attempt', 1, 'duplicate', false);
+  return jsonb_build_object('pilot_id', p.id, 'task_id', p.bygg_task_id,
+                            'github_repository', p.github_repository,
+                            'github_workflow', p.github_workflow,
+                            'github_ref', p.github_ref, 'github_sha', p.github_sha,
+                            'run_id', p_run_id, 'run_attempt', 1, 'duplicate', false);
 end $$;
 
 -- För v5-bygget accepteras ingen databasregistrering från en Re-run.
@@ -786,8 +854,9 @@ begin
   if not found then return new; end if;
   if new.github_run_attempt <> 1 or p.github_run_id is null
      or (new.github_run_id, new.github_run_attempt) is distinct from
-        (p.github_run_id, p.github_run_attempt) then
-    raise exception 'zeus_spärr: v5-bygget kräver sin enda bundna run med attempt=1';
+        (p.github_run_id, p.github_run_attempt)
+     or new.bas_sha is distinct from p.github_sha then
+    raise exception 'zeus_spärr: v5-bygget kräver sin enda bundna run, bas-SHA och attempt=1';
   end if;
   return new;
 end $$;
@@ -929,13 +998,14 @@ revoke all on function public.zeus_v5_betalsteg_reservera(text, uuid, text, text
   from public, anon, authenticated;
 grant execute on function public.zeus_v5_betalsteg_reservera(text, uuid, text, text, text, text, numeric)
   to service_role;
-revoke all on function public.zeus_v5_dispatch_reservera(text, numeric, integer, text, text, timestamptz)
+revoke all on function public.zeus_v5_dispatch_reservera(text, uuid, text, text, text, text, numeric, integer, text, text, timestamptz)
   from public, anon, authenticated;
-grant execute on function public.zeus_v5_dispatch_reservera(text, numeric, integer, text, text, timestamptz)
+grant execute on function public.zeus_v5_dispatch_reservera(text, uuid, text, text, text, text, numeric, integer, text, text, timestamptz)
   to service_role;
-revoke all on function public.zeus_v5_dispatch_bind(text, uuid, bigint, integer)
+revoke all on function public.zeus_v5_dispatch_bind(text, uuid, uuid, text, text, text, text, bigint, integer)
   from public, anon, authenticated;
-grant execute on function public.zeus_v5_dispatch_bind(text, uuid, bigint, integer) to service_role;
+grant execute on function public.zeus_v5_dispatch_bind(text, uuid, uuid, text, text, text, text, bigint, integer)
+  to service_role;
 revoke all on function public.zeus_v5_pilot_slutfor(text, text, numeric)
   from public, anon, authenticated;
 grant execute on function public.zeus_v5_pilot_slutfor(text, text, numeric) to service_role;
@@ -1073,35 +1143,109 @@ begin
     select * into p from public.zeus_v5_piloter where id = (a ->> 'pilot_id')::uuid;
     v_task := (a ->> 'task_id')::uuid;
     perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
-    a := public.zeus_v5_dispatch_reservera(p.markor, 0.078, 100,
+    begin
+      perform public.zeus_v5_dispatch_reservera(p.markor, v_task,
+        'Carneteg/Project-Zeus', '.github/workflows/fel.yml', 'refs/heads/main', repeat('d', 40),
+        0.078, 100,
+        'https://docs.github.com/en/billing/reference/actions-minute-multipliers', repeat('a', 64), now());
+      v_msg := 'fel workflow accepterades av reservationen';
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: dispatch kräver pilotens exakta%' then v_msg := sqlerrm; end if;
+    end;
+    a := public.zeus_v5_dispatch_reservera(p.markor, v_task,
+      'Carneteg/Project-Zeus', '.github/workflows/zeus-build-live.yml',
+      'refs/heads/main', repeat('d', 40), 0.078, 100,
       'https://docs.github.com/en/billing/reference/actions-minute-multipliers', repeat('a', 64), now());
     v_nonce := (a ->> 'dispatch_nonce')::uuid;
-    b := public.zeus_v5_dispatch_reservera(p.markor, 0.078, 100,
+    b := public.zeus_v5_dispatch_reservera(p.markor, v_task,
+      'Carneteg/Project-Zeus', '.github/workflows/zeus-build-live.yml',
+      'refs/heads/main', repeat('d', 40), 0.078, 100,
       'https://docs.github.com/en/billing/reference/actions-minute-multipliers', repeat('a', 64), now());
     if not (a ->> 'ny')::boolean or (b ->> 'ny')::boolean
-       or (a ->> 'dispatch_nonce') is distinct from (b ->> 'dispatch_nonce') then
+       or (a ->> 'dispatch_nonce') is distinct from (b ->> 'dispatch_nonce')
+       or (a ->> 'task_id')::uuid is distinct from v_task
+       or a ->> 'github_repository' <> 'Carneteg/Project-Zeus'
+       or a ->> 'github_workflow' <> '.github/workflows/zeus-build-live.yml'
+       or a ->> 'github_ref' <> 'refs/heads/main'
+       or a ->> 'github_sha' <> repeat('d', 40) then
       v_msg := 'dispatchreservationen var inte exakt-en';
     end if;
     if v_msg is null then
       begin
-        perform public.zeus_v5_dispatch_bind(p.markor, v_nonce, 9000001, 2);
+        perform public.zeus_v5_dispatch_bind(p.markor, v_nonce, v_task,
+          'Carneteg/Project-Zeus', '.github/workflows/zeus-build-live.yml',
+          'refs/heads/main', repeat('d', 40), 9000001, 2);
         v_msg := 'run_attempt=2 accepterades';
       exception when others then
         if sqlerrm not like 'zeus_spärr: v5 tillåter endast%' then v_msg := sqlerrm; end if;
       end;
     end if;
     if v_msg is null then
-      a := public.zeus_v5_dispatch_bind(p.markor, v_nonce, 9000001, 1);
-      b := public.zeus_v5_dispatch_bind(p.markor, v_nonce, 9000001, 1);
+      begin
+        perform public.zeus_v5_dispatch_bind(p.markor, v_nonce, gen_random_uuid(),
+          'Carneteg/Project-Zeus', '.github/workflows/zeus-build-live.yml',
+          'refs/heads/main', repeat('d', 40), 9000001, 1);
+        v_msg := 'fel bygg-task accepterades av bindningen';
+      exception when others then
+        if sqlerrm not like 'zeus_spärr: dispatchbindningens task/repository/workflow/ref/SHA%' then v_msg := sqlerrm; end if;
+      end;
+    end if;
+    if v_msg is null then
+      begin
+        perform public.zeus_v5_dispatch_bind(p.markor, v_nonce, v_task,
+          'Carneteg/Project-Zeus', '.github/workflows/fel.yml',
+          'refs/heads/main', repeat('d', 40), 9000001, 1);
+        v_msg := 'fel workflow accepterades av bindningen';
+      exception when others then
+        if sqlerrm not like 'zeus_spärr: dispatchbindningens task/repository/workflow/ref/SHA%' then v_msg := sqlerrm; end if;
+      end;
+    end if;
+    if v_msg is null then
+      begin
+        perform public.zeus_v5_dispatch_bind(p.markor, v_nonce, v_task,
+          'Carneteg/Project-Zeus', '.github/workflows/zeus-build-live.yml',
+          'refs/heads/fel', repeat('d', 40), 9000001, 1);
+        v_msg := 'fel ref accepterades av bindningen';
+      exception when others then
+        if sqlerrm not like 'zeus_spärr: dispatchbindningens task/repository/workflow/ref/SHA%' then v_msg := sqlerrm; end if;
+      end;
+    end if;
+    if v_msg is null then
+      begin
+        perform public.zeus_v5_dispatch_bind(p.markor, v_nonce, v_task,
+          'Carneteg/Project-Zeus', '.github/workflows/zeus-build-live.yml',
+          'refs/heads/main', repeat('e', 40), 9000001, 1);
+        v_msg := 'fel SHA accepterades av bindningen';
+      exception when others then
+        if sqlerrm not like 'zeus_spärr: dispatchbindningens task/repository/workflow/ref/SHA%' then v_msg := sqlerrm; end if;
+      end;
+    end if;
+    if v_msg is null then
+      a := public.zeus_v5_dispatch_bind(p.markor, v_nonce, v_task,
+        'Carneteg/Project-Zeus', '.github/workflows/zeus-build-live.yml',
+        'refs/heads/main', repeat('d', 40), 9000001, 1);
+      b := public.zeus_v5_dispatch_bind(p.markor, v_nonce, v_task,
+        'Carneteg/Project-Zeus', '.github/workflows/zeus-build-live.yml',
+        'refs/heads/main', repeat('d', 40), 9000001, 1);
       if (a ->> 'duplicate')::boolean or not (b ->> 'duplicate')::boolean then
         v_msg := 'bind-replay är inte idempotent';
       end if;
+    end if;
+    if v_msg is null then
+      begin
+        perform public.zeus_v5_dispatch_bind(p.markor, v_nonce, v_task,
+          'Carneteg/Project-Zeus', '.github/workflows/zeus-build-live.yml',
+          'refs/heads/main', repeat('d', 40), 9000009, 1);
+        v_msg := 'annat run-ID accepterades efter bindning';
+      exception when others then
+        if sqlerrm not like 'zeus_spärr: v5-piloten är redan bunden%' then v_msg := sqlerrm; end if;
+      end;
     end if;
     raise exception 'zeus_selftest_rollback';
   exception when others then
     if sqlerrm <> 'zeus_selftest_rollback' then v_msg := sqlerrm; end if;
   end;
-  test := 'dispatch-CAS och run_attempt=1';
+  test := 'dispatch-CAS binder task/workflow/ref/SHA/run och run_attempt=1';
   ok := v_msg is null; detalj := coalesce(v_msg, 'ok'); return next;
 
   -- 4. Okänd runnerkostnad behåller hela reservationen.
@@ -1110,9 +1254,14 @@ begin
     a := public.zeus_v5_test_godkand_pilot('ZEUS_CLOUD_AUTH_V5_20990104');
     select * into p from public.zeus_v5_piloter where id = (a ->> 'pilot_id')::uuid;
     perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
-    a := public.zeus_v5_dispatch_reservera(p.markor, 0.078, 100,
+    v_task := (a ->> 'task_id')::uuid;
+    a := public.zeus_v5_dispatch_reservera(p.markor, v_task,
+      'Carneteg/Project-Zeus', '.github/workflows/zeus-build-live.yml',
+      'refs/heads/main', repeat('e', 40), 0.078, 100,
       'https://docs.github.com/en/billing/reference/actions-minute-multipliers', repeat('b', 64), now());
-    perform public.zeus_v5_dispatch_bind(p.markor, (a ->> 'dispatch_nonce')::uuid, 9000002, 1);
+    perform public.zeus_v5_dispatch_bind(p.markor, (a ->> 'dispatch_nonce')::uuid, v_task,
+      'Carneteg/Project-Zeus', '.github/workflows/zeus-build-live.yml',
+      'refs/heads/main', repeat('e', 40), 9000002, 1);
     perform public.zeus_v5_pilot_slutfor(p.markor, 'okand_kostnad', null);
     select * into p from public.zeus_v5_piloter where id = p.id;
     if p.reservationslage <> 'okand_kostnad' or p.max_total_sek <> 39.8000 then
@@ -1131,8 +1280,14 @@ begin
     and not has_table_privilege('service_role', 'public.zeus_v5_piloter', 'SELECT')
     and has_function_privilege('authenticated', 'public.zeus_v5_pilot_skapa(text,text,text,text)', 'EXECUTE')
     and not has_function_privilege('service_role', 'public.zeus_v5_pilot_skapa(text,text,text,text)', 'EXECUTE')
-    and has_function_privilege('service_role', 'public.zeus_v5_dispatch_bind(text,uuid,bigint,integer)', 'EXECUTE')
-    and not has_function_privilege('authenticated', 'public.zeus_v5_dispatch_bind(text,uuid,bigint,integer)', 'EXECUTE');
+    and has_function_privilege('service_role',
+      'public.zeus_v5_dispatch_reservera(text,uuid,text,text,text,text,numeric,integer,text,text,timestamptz)', 'EXECUTE')
+    and not has_function_privilege('authenticated',
+      'public.zeus_v5_dispatch_reservera(text,uuid,text,text,text,text,numeric,integer,text,text,timestamptz)', 'EXECUTE')
+    and has_function_privilege('service_role',
+      'public.zeus_v5_dispatch_bind(text,uuid,uuid,text,text,text,text,bigint,integer)', 'EXECUTE')
+    and not has_function_privilege('authenticated',
+      'public.zeus_v5_dispatch_bind(text,uuid,uuid,text,text,text,text,bigint,integer)', 'EXECUTE');
   detalj := case when ok then 'ok' else 'fel ACL/RLS' end; return next;
 end $$;
 

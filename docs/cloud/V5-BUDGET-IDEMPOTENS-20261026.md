@@ -27,8 +27,13 @@ ingen produktion har ändrats av denna PR.
   modellpris och ett kostnadstak före insert i `zeus_vaxel_log`. Reservationen
   konsumeras atomiskt av exakt den loggraden.
 - Dispatch får en enda CAS-reservation. Bara anropet som får `ny=true` får
-  lämna databasen. Körningen binds en gång och endast med `run_attempt=1`.
-  Pilotens rad i `zeus_moln_bygglagen` måste matcha samma run/attempt.
+  lämna databasen. Reservationen binder pilotens oföränderliga `bygg_task_id`
+  till exakt repository `Carneteg/Project-Zeus`, workflow
+  `.github/workflows/zeus-build-live.yml`, ref `refs/heads/main` och en
+  gemen 40-teckens commit-SHA. Bindningen måste återge exakt samma identitet,
+  nonce och en ny run-ID; samma bindning är idempotent men annan run-ID nekas.
+  Körningen binds en gång och endast med `run_attempt=1`. Pilotens rad i
+  `zeus_moln_bygglagen` måste matcha samma task, run/attempt och bas-SHA.
 - Okänd kostnad behåller hela 39,80-reservationen. Den kan inte bokas som noll
   eller frisläppas genom den kända slutvägen. Känd runnerkostnad förs in i
   `zeus_manad_kostnad` efter sin oföränderliga `runner_avstamd_at`, så den
@@ -99,6 +104,20 @@ beräknade taket ryms inom 7,80 SEK.
 
 Officiell prisreferens:
 https://docs.github.com/en/billing/reference/actions-minute-multipliers
+
+## Adapterkontraktets exakta RPC-signaturer
+
+Reservationen ändras från
+`zeus_v5_dispatch_reservera(text,numeric,integer,text,text,timestamptz)` till
+`zeus_v5_dispatch_reservera(text,uuid,text,text,text,text,numeric,integer,text,text,timestamptz)`.
+De sex första värdena är markör, auktoritativ `bygg_task_id`, repository,
+workflow, ref och commit-SHA; därefter följer runnerprisets tidigare fem fält.
+
+Bindningen ändras från `zeus_v5_dispatch_bind(text,uuid,bigint,integer)` till
+`zeus_v5_dispatch_bind(text,uuid,uuid,text,text,text,text,bigint,integer)`:
+markör, nonce, samma `bygg_task_id`, repository, workflow, ref, SHA, run-ID och
+run-attempt. Adaptern måste använda identiteten som reservationen returnerar,
+inte rekonstruera eller normalisera den efteråt.
 
 ## Kvar i adaptern — obligatoriskt fail-closed
 

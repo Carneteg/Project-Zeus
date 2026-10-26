@@ -6,10 +6,14 @@ DB=${ZEUS_TEST_DB:-zeus_selftest}
 Q="psql -X -A -t -q -v ON_ERROR_STOP=1 -d $DB"
 OWNER='{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}'
 SERVICE='{"role":"service_role"}'
+GH_REPO='Carneteg/Project-Zeus'
+GH_WORKFLOW='.github/workflows/zeus-build-live.yml'
+GH_REF='refs/heads/main'
+GH_SHA='1111111111111111111111111111111111111111'
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
-FINNS=$($Q -c "select to_regprocedure('zeus_v5_dispatch_reservera(text,numeric,integer,text,text,timestamptz)') is not null")
+FINNS=$($Q -c "select to_regprocedure('zeus_v5_dispatch_reservera(text,uuid,text,text,text,text,numeric,integer,text,text,timestamptz)') is not null")
 if [ "$FINNS" = f ]; then
   echo "v5 samtidighet 167: migrationen saknas; provet hoppas över"
   exit 0
@@ -112,7 +116,9 @@ dispatch() {
 begin;
 select set_config('request.jwt.claims', '$SERVICE', true);
 select (x->>'ny') || '|' || (x->>'dispatch_nonce')
-from (select zeus_v5_dispatch_reservera('ZEUS_CLOUD_AUTH_V5_20990202', 0.078, 100,
+from (select zeus_v5_dispatch_reservera('ZEUS_CLOUD_AUTH_V5_20990202',
+  (select bygg_task_id from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990202'),
+  '$GH_REPO', '$GH_WORKFLOW', '$GH_REF', '$GH_SHA', 0.078, 100,
   'https://docs.github.com/en/billing/reference/actions-minute-multipliers', repeat('c',64), now()) x) q;
 select pg_sleep($2);
 commit;
@@ -134,7 +140,9 @@ else
 fi
 $Q >/dev/null <<SQL
 select set_config('request.jwt.claims', '$SERVICE', false);
-select zeus_v5_dispatch_bind('ZEUS_CLOUD_AUTH_V5_20990202', '$N1', 91670002, 1);
+select zeus_v5_dispatch_bind('ZEUS_CLOUD_AUTH_V5_20990202', '$N1',
+  (select bygg_task_id from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990202'),
+  '$GH_REPO', '$GH_WORKFLOW', '$GH_REF', '$GH_SHA', 91670002, 1);
 SQL
 
 # Färskt pris -> reservation -> verklig växellogg -> känd kostnad -> grönt
@@ -169,7 +177,7 @@ select set_config('zeus.moln_bygge_fn', '1', false);
 insert into zeus_moln_bygglagen
   (task_id, steg, paket_sha256, bas_sha, commit_sha, github_run_id, github_run_attempt,
    agent_worker, utgar_at)
-values ('$TASK', 'parkerad', repeat('a',64), repeat('b',40), repeat('c',40), 91670002, 1,
+values ('$TASK', 'parkerad', repeat('a',64), '$GH_SHA', repeat('c',40), 91670002, 1,
         '16700000-0000-4000-8000-000000000002', now()+interval '1 hour');
 update zeus_moln_bygglagen set steg='publicerar', publicerar_worker=agent_worker, publicerar_at=now()
  where task_id='$TASK' and github_run_id=91670002;
@@ -210,10 +218,14 @@ fi
 $Q -c "select zeus_v5_test_godkand_pilot('ZEUS_CLOUD_AUTH_V5_20990203')" >/dev/null
 $Q >/dev/null <<SQL
 select set_config('request.jwt.claims', '$SERVICE', false);
-select zeus_v5_dispatch_reservera('ZEUS_CLOUD_AUTH_V5_20990203', 0.078, 100,
+select zeus_v5_dispatch_reservera('ZEUS_CLOUD_AUTH_V5_20990203',
+  (select bygg_task_id from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990203'),
+  '$GH_REPO', '$GH_WORKFLOW', '$GH_REF', '$GH_SHA', 0.078, 100,
   'https://docs.github.com/en/billing/reference/actions-minute-multipliers', repeat('d',64), now());
 select zeus_v5_dispatch_bind('ZEUS_CLOUD_AUTH_V5_20990203',
-  (select dispatch_nonce from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990203'), 91670003, 1);
+  (select dispatch_nonce from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990203'),
+  (select bygg_task_id from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990203'),
+  '$GH_REPO', '$GH_WORKFLOW', '$GH_REF', '$GH_SHA', 91670003, 1);
 SQL
 TASK2=$($Q -c "select bygg_task_id from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990203'")
 $Q >/dev/null <<SQL
@@ -302,10 +314,14 @@ fi
 $Q -c "select zeus_v5_test_godkand_pilot('ZEUS_CLOUD_AUTH_V5_20990205')" >/dev/null
 $Q >/dev/null <<SQL
 select set_config('request.jwt.claims', '$SERVICE', false);
-select zeus_v5_dispatch_reservera('ZEUS_CLOUD_AUTH_V5_20990205', 0.078, 100,
+select zeus_v5_dispatch_reservera('ZEUS_CLOUD_AUTH_V5_20990205',
+  (select bygg_task_id from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990205'),
+  '$GH_REPO', '$GH_WORKFLOW', '$GH_REF', '$GH_SHA', 0.078, 100,
   'https://docs.github.com/en/billing/reference/actions-minute-multipliers', repeat('e',64), now());
 select zeus_v5_dispatch_bind('ZEUS_CLOUD_AUTH_V5_20990205',
-  (select dispatch_nonce from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990205'), 91670005, 1);
+  (select dispatch_nonce from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990205'),
+  (select bygg_task_id from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990205'),
+  '$GH_REPO', '$GH_WORKFLOW', '$GH_REF', '$GH_SHA', 91670005, 1);
 SQL
 RUNNER_OVER_MONTH_BEFORE=$($Q -c "select zeus_manad_kostnad('$WS')")
 RUNNER_OVER_RESERVED_BEFORE=$($Q -c "select zeus_budget_reserverat()")
@@ -344,10 +360,14 @@ invalid_runner_case() {
   $Q -c "select zeus_v5_test_godkand_pilot('$MARKER')" >/dev/null
   $Q >/dev/null <<SQL
 select set_config('request.jwt.claims', '$SERVICE', false);
-select zeus_v5_dispatch_reservera('$MARKER', 0.078, 100,
+select zeus_v5_dispatch_reservera('$MARKER',
+  (select bygg_task_id from zeus_v5_piloter where markor='$MARKER'),
+  '$GH_REPO', '$GH_WORKFLOW', '$GH_REF', '$GH_SHA', 0.078, 100,
   'https://docs.github.com/en/billing/reference/actions-minute-multipliers', repeat('f',64), now());
 select zeus_v5_dispatch_bind('$MARKER',
-  (select dispatch_nonce from zeus_v5_piloter where markor='$MARKER'), $RUN_ID, 1);
+  (select dispatch_nonce from zeus_v5_piloter where markor='$MARKER'),
+  (select bygg_task_id from zeus_v5_piloter where markor='$MARKER'),
+  '$GH_REPO', '$GH_WORKFLOW', '$GH_REF', '$GH_SHA', $RUN_ID, 1);
 select zeus_v5_pilot_slutfor('$MARKER', 'klar', $VALUE);
 SQL
   INVALID_STATE=$($Q -c "select lage||'|'||reservationslage||'|'||(runner_faktisk_sek is null)||'|'||(runner_avstamd_at is null) from zeus_v5_piloter where markor='$MARKER'")
@@ -381,10 +401,14 @@ if $Q >/dev/null 2>"$TMP/runner-extreme.err" <<SQL
 begin;
 select zeus_v5_test_godkand_pilot('ZEUS_CLOUD_AUTH_V5_20990210');
 select set_config('request.jwt.claims', '$SERVICE', true);
-select zeus_v5_dispatch_reservera('ZEUS_CLOUD_AUTH_V5_20990210', 0.078, 100,
+select zeus_v5_dispatch_reservera('ZEUS_CLOUD_AUTH_V5_20990210',
+  (select bygg_task_id from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990210'),
+  '$GH_REPO', '$GH_WORKFLOW', '$GH_REF', '$GH_SHA', 0.078, 100,
   'https://docs.github.com/en/billing/reference/actions-minute-multipliers', repeat('0',64), now());
 select zeus_v5_dispatch_bind('ZEUS_CLOUD_AUTH_V5_20990210',
-  (select dispatch_nonce from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990210'), 91670010, 1);
+  (select dispatch_nonce from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990210'),
+  (select bygg_task_id from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990210'),
+  '$GH_REPO', '$GH_WORKFLOW', '$GH_REF', '$GH_SHA', 91670010, 1);
 create temporary table zeus_v5_extreme_before on commit drop as
 select zeus_manad_kostnad('$WS') manad, zeus_budget_reserverat() reserverat;
 select zeus_v5_pilot_slutfor('ZEUS_CLOUD_AUTH_V5_20990210', 'klar', 100000000.0000);

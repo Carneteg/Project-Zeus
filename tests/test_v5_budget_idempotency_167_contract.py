@@ -73,6 +73,34 @@ class V5BudgetIdempotency167Contract(unittest.TestCase):
         self.assertIn("p.reservationslage <> 'aktiv' or p.lage <> 'rad'", CODE)
 
     def test_dispatch_is_one_shot_attempt_one_and_unknown_stays_reserved(self):
+        for fragment in (
+            "github_repository text",
+            "github_workflow text",
+            "github_ref text",
+            "github_sha text",
+            "github_repository is null or github_repository = 'carneteg/project-zeus'",
+            "github_workflow is null or github_workflow = '.github/workflows/zeus-build-live.yml'",
+            "github_ref is null or github_ref = 'refs/heads/main'",
+            "github_sha is null or github_sha ~ '^[0-9a-f]{40}$'",
+            "dispatchidentitet och prisbevis ändras aldrig",
+            "p.bygg_task_id is distinct from p_bygg_task_id",
+            "dispatchbindningens task/repository/workflow/ref/sha",
+            "new.bas_sha is distinct from p.github_sha",
+            "annat run-id accepterades efter bindning",
+            "fel bygg-task accepterades av bindningen",
+            "fel workflow accepterades av bindningen",
+            "fel ref accepterades av bindningen",
+            "fel sha accepterades av bindningen",
+        ):
+            self.assertIn(fragment, CODE)
+        self.assertIn(
+            "zeus_v5_dispatch_reservera(text, uuid, text, text, text, text, numeric, integer, text, text, timestamptz)",
+            SQL,
+        )
+        self.assertIn(
+            "zeus_v5_dispatch_bind(text, uuid, uuid, text, text, text, text, bigint, integer)",
+            SQL,
+        )
         self.assertIn("github_run_attempt integer", CODE)
         self.assertIn("check (github_run_attempt is null or github_run_attempt = 1)", CODE)
         self.assertIn("p_run_attempt is distinct from 1", CODE)
@@ -181,6 +209,8 @@ class V5BudgetIdempotency167Contract(unittest.TestCase):
         self.assertIn("enable row level security", CODE)
         self.assertIn("from public, anon, authenticated, service_role", CODE)
         self.assertIn("grant execute on function public.zeus_v5_dispatch_bind", CODE)
+        self.assertIn("revoke all on function public.zeus_v5_dispatch_reservera", CODE)
+        self.assertIn("revoke all on function public.zeus_v5_dispatch_bind", CODE)
         self.assertIn("to service_role", CODE)
         self.assertIn("create or replace function public.zeus_selftest_v5_budget_idempotens()", CODE)
 
