@@ -25,7 +25,9 @@ Version 1, 2026-10-26 (Claude). Matrisen visar vad som finns i dag och vad som s
   - Supabase (läsning med `list_migrations`, `list_edge_functions` och advisors; SQL bara enligt `ZEUS-UPPDRAG.md`);
   - Vercel.
 
-**Codex/ChatGPT:** ChatGPT:s skillkatalog är inte inventerad härifrån. Att en skill finns i katalogen betyder inte att den är installerad hos Codex. Codex fyller i sin egen kolumn med verifierade namn.
+**Codex (runtime-skills i Codex-miljön, enligt Codex-granskning 5654774714):** Supabase- och Postgres-skills finns tillgängliga. De är Codex runtime-skills och inte filer i repot, så de gäller inte för Claude. Codex anger exakta namn och versioner i nästa uppdatering.
+
+**Skillnaden:** repo-lokala skills (`.claude/skills/`) följer med repot och gäller alla agenter som läser dem. Runtime-skills finns bara i den agentens miljö.
 
 ## Matris
 
@@ -33,7 +35,7 @@ Version 1, 2026-10-26 (Claude). Matrisen visar vad som finns i dag och vad som s
 |---|---|---|---|
 | **NU: Granskning av repo och PR på exakt HEAD** | `code-review`, `security-review` (Claude), `agent-samordning` | Finns | Ingen egen Zeus-skill för ACK bundet till SHA och kravhash. Regeln står i `SAMORDNING-7`/`-8` och i `ZEUS_CONTEXT.md`. Räcker tills vidare. |
 | **NU: Systematisk felsökning** | `felsokning` | Finns | – |
-| **NU: Supabase/Postgres** (beroendegraf för migrationer, RLS, SECURITY DEFINER/search_path, atomiska reservationer, CAS, lås, idempotens, lease fencing, negativa behörighetstester) | Supabase-MCP för läsning; `tests/db/selftest.sh` med PG16-stubbar; självtester per migration | **Skill saknas** | Kunskapen finns spridd i `docs/LESSONS.md` och i självtesterna. Nästa steg: skillen `.claude/skills/supabase-migration/SKILL.md`. Den ska täcka nummerreservation, ordning, ACL-paritet, rollback-prov, advisor-diff och de negativa testerna. Ägare: Claude (DB-ägare). Skillen granskas separat av Codex. |
+| **NU: Supabase/Postgres** (beroendegraf för migrationer, RLS, SECURITY DEFINER/search_path, atomiska reservationer, CAS, lås, idempotens, lease fencing, negativa behörighetstester) | Claude: Supabase-MCP för läsning; `tests/db/selftest.sh` med PG16-stubbar; självtester per migration. Codex: runtime-skills för Supabase och Postgres. | **Repo-lokal skill saknas** (Codex har runtime-skills) | Kunskapen finns spridd i `docs/LESSONS.md` och i självtesterna. Nästa steg: skillen `.claude/skills/supabase-migration/SKILL.md`. Den ska täcka nummerreservation, ordning, ACL-paritet, rollback-prov, advisor-diff och de negativa testerna. Ägare: Claude (DB-ägare). Skillen granskas separat av Codex. |
 | **NU: Verifiering och release** (tester på exakt SHA plus kravhash, preview, miljöbundna driftkvitton, rollback; ny HEAD gör ACK ogiltig) | CI med fyra obligatoriska jobb; `docs/DRIFTKVITTO.md` (#234, ej mergad) | Delvis | Ingen skill för driftkvitton. Den ska bygga på #234:s kontrakt när det är mergat. Ägare: Codex, med Claude som granskare. |
 | **NU: Utvärdering av agenter och modeller** (frysta Zeus-fall, validering av schema och verktygsanrop, timeout/avbrott/usage, vilka vägar som får väljas, kostnad över alla försök, vem som äger ett omförsöksfel) | Växelns tester (deno och node), `tests/vaxel-accounting.test.mjs` | **Saknas** | Inga frysta utvärderingsfall. Hör till fas 1 och kräver ett eget uppdrag med kostnadsram innan betalda körningar. |
 | **NÄSTA: Säker projektimport** (läsande inventering, karantän, skanning av beroenden, hemligheter, licenser och workflows, baslinje, separat tilldelad förmåga, provad rollback) | – | Saknas | Hör till fas 2. Skapas när pilotprojektet väljs. |
