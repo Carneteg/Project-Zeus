@@ -1,0 +1,122 @@
+\set ON_ERROR_STOP on
+-- Real role regression: a caller-set GUC cannot authorize reconciliation.
+-- CI/local only; the complete task, price, reservation and audit fixture rolls back.
+begin;
+select set_config('request.jwt.claims', '', true);
+create temp table avstam_fixture (log_id uuid, task_id uuid, reservation numeric);
+grant select on avstam_fixture to service_role;
+
+do $$
+declare pid uuid; tid uuid; wid uuid; lid uuid; ws uuid; key text;
+begin
+  -- Use the existing production-shaped learning fixture: no disabled triggers
+  -- or fabricated osaker row bypass the normal reservation path.
+  select o_projekt, o_task, o_worker into pid, tid, wid
+    from zeus_lk_test_uppdrag('avstam163');
+  select workspace_id into ws from agent_tasks where id=tid;
+  key := tid || ':research:' || repeat('c', 64) || ':1';
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform zeus_larande_forsok_borja(tid, 'research', key, 1::smallint,
+    0, null, repeat('a', 64), wid, 1, 1, 0);
+  perform set_config('request.jwt.claims', '', true);
+  update zeus_model_prices set sek_per_mtok_in=0.5, sek_per_mtok_out=2.5,
+    lang_kontext_troskel=100000, lang_kontext_faktor=5, kontext_tak_tokens=100001
+    where provider='anthropic' and model='claude-haiku-5-5';
+  update zeus_installningar set varde='"0.1"' where nyckel='vaxel.websok_sek_per_sokning';
+  insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model,
+    steg, status, kostnad_sek, exekverare, idempotency_key, max_tokens, max_uses,
+    styrkontrakt_version, styrkontrakt_sha256)
+  values (ws, tid, 'research', 'anthropic', 'claude-haiku-5-5',
+    1, 'reserverad', 0, 'selftest', 'larande:' || key || ':research:1', 1000, 1,
+    'zeus-governance-v1', '581503cf8c6d5600f7f4e136f2c574baeca9da7fcb5010022dda5b4c972060eb')
+    returning id into lid;
+  update zeus_vaxel_log set status='osaker' where id=lid;
+  insert into avstam_fixture
+    select id, task_id, kostnad_sek from zeus_vaxel_log where id=lid;
+
+  if not exists (select 1 from pg_proc where oid='public.zeus_vaxel_update_guard()'::regprocedure
+                 and not prosecdef and proconfig @> array['search_path=public']::text[])
+     or not exists (select 1 from pg_proc p
+       where p.oid='public.zeus_vaxel_avstam(uuid,numeric)'::regprocedure
+         and p.prosecdef and p.proconfig @> array['search_path=public']::text[]
+         and p.proowner=(select relowner from pg_class where oid='public.zeus_vaxel_log'::regclass)
+         and p.proowner not in (select oid from pg_roles where rolname in ('anon','authenticated','service_role')))
+     or has_function_privilege('anon', 'public.zeus_vaxel_avstam(uuid,numeric)', 'execute')
+     or has_function_privilege('authenticated', 'public.zeus_vaxel_avstam(uuid,numeric)', 'execute')
+     or has_function_privilege('service_role', 'public.zeus_vaxel_avstam(uuid,numeric)', 'execute') then
+    raise exception 'reconciliation owner, security mode, pinned path or ACL changed';
+  end if;
+end $$;
+
+set local role service_role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+select set_config('zeus.vaxel_avstam_fn', '1', true);
+do $$
+declare lid uuid := (select log_id from avstam_fixture); target text;
+begin
+  foreach target in array array['klar','fel','reserverad','hoppad'] loop
+    begin
+      update public.zeus_vaxel_log set status=target, kostnad_sek=0 where id=lid;
+      raise exception 'spoofed GUC authorized status %', target;
+    exception when raise_exception then
+      if sqlerrm <> 'zeus_spärr: ett osäkert anrop avslutas bara av zeus_vaxel_avstam' then raise; end if;
+    end;
+  end loop;
+  begin
+    update public.zeus_vaxel_log set kostnad_sek=0 where id=lid;
+    raise exception 'spoofed GUC authorized cost-only update';
+  exception when raise_exception then
+    if sqlerrm <> 'zeus_spärr: ett osäkert anrop avslutas bara av zeus_vaxel_avstam' then raise; end if;
+  end;
+  begin
+    update public.zeus_vaxel_log set status='klar' where id=lid;
+    raise exception 'spoofed GUC authorized status-only update';
+  exception when raise_exception then
+    if sqlerrm <> 'zeus_spärr: ett osäkert anrop avslutas bara av zeus_vaxel_avstam' then raise; end if;
+  end;
+  begin
+    perform public.zeus_vaxel_avstam(lid, 0);
+    raise exception 'service_role called owner reconciliation';
+  exception when insufficient_privilege then null;
+  end;
+  -- Metadata-only reporting remains possible while cost/status stay frozen.
+  update public.zeus_vaxel_log set fel='selftest: waiting for owner' where id=lid;
+end $$;
+reset role;
+
+do $$
+declare f avstam_fixture; result jsonb;
+begin
+  select * into strict f from avstam_fixture;
+  if not exists (select 1 from zeus_vaxel_log where id=f.log_id
+                 and status='osaker' and kostnad_sek=f.reservation)
+     or exists (select 1 from agent_events where event_type='vaxel_avstamd'
+                and data->>'anrop_id'=f.log_id::text) then
+    raise exception 'spoof changed reservation or audit';
+  end if;
+  -- Owner uses the existing SQL-only SECURITY DEFINER entrypoint. It must
+  -- create the audit event; no direct UPDATE substitutes for this path.
+  perform set_config('zeus.vaxel_avstam_fn', '', true);
+  perform set_config('request.jwt.claims',
+    '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', true);
+  result := public.zeus_vaxel_avstam(f.log_id, 0.02);
+  if result->>'status' is distinct from 'klar'
+     or not exists (select 1 from zeus_vaxel_log where id=f.log_id
+       and status='klar' and kostnad_sek=0.02 and fel like '%avstämd av ägaren%'
+       and styrkontrakt_version='zeus-governance-v1'
+       and styrkontrakt_sha256='581503cf8c6d5600f7f4e136f2c574baeca9da7fcb5010022dda5b4c972060eb')
+     or (select count(*) from agent_events where task_id=f.task_id
+       and event_type='vaxel_avstamd' and data->>'anrop_id'=f.log_id::text
+       and (data->>'kostnad_sek')::numeric=0.02
+       and (data->>'reservation_sek')::numeric=f.reservation) <> 1
+     or coalesce(current_setting('zeus.vaxel_avstam_fn', true),'') <> '' then
+    raise exception 'owner reconciliation or exactly-once audit failed';
+  end if;
+  begin
+    perform public.zeus_vaxel_avstam(f.log_id, 0);
+    raise exception 'terminal call was reconciled twice';
+  exception when raise_exception then
+    if sqlerrm <> 'zeus_spärr: anropet är inte osäkert' then raise; end if;
+  end;
+end $$;
+rollback;

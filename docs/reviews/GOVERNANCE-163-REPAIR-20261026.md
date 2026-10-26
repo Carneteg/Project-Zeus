@@ -66,3 +66,26 @@ aldrig noll eller ett verifierat kvitto. Inget nästa pass eller completed-
 resultat produceras. Nya regressioner var röda på e65d1e8; governance/Kimi/
 poller56/56 efter rättning. SQL och fyra inaktiva flaggor är oförändrade.
 Full CI och oberoende review måste gälla nya slutheaden.
+
+
+## P1: caller-settable GUC gav avstämningsbypass
+
+Den ärvda 146-grinden litade endast på `zeus.vaxel_avstam_fn=1`, trots att
+service_role har direkt UPDATE och kan sätta custom-GUC. 163 kräver nu även
+`current_user` lika med funktionsägaren för exakt
+`public.zeus_vaxel_avstam(uuid,numeric)`, `prosecdef=true` och pinnad
+`search_path=public`. Triggern anges uttryckligen SECURITY INVOKER, så en
+direkt service_role-UPDATE inte ärver avstämningens ägaridentitet. GUC:n
+är endast ett ytterligare sammanhangsvillkor, aldrig ensam behörighet.
+
+`tests/db/vaxel_avstam_acl_163.sql` bygger ett verkligt research-anrop via
+lärandeförsök och normal reservation. Under riktig service_role sätts GUC:n
+till1; fyra statusbyten, separat kostnadsändring, separat statusändring och
+direkt RPC ska nekas. Metadata-only förblir tillåtet. Därefter måste ägarens
+SQL-only-avstämning ändra kostnad/status, behålla governance-bindningen och
+skapa exakt ett `vaxel_avstamd`-event med ursprunglig reservation. Omprov på
+terminal rad nekas. Katalogkontroll låser security modes, ägare, search_path
+och RPC-ACL. Allt rullas tillbaka. Detta är CI-bevis, inte produktionsdrift.
+
+Ingen ändring görs i historiska146 eller i grants. 164 måste bevara denna
+behörighetskontroll när update-guard ändras igen.

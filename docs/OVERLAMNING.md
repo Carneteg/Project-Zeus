@@ -1400,3 +1400,8 @@ Separat draft bygger styrkontrakt 163 från main c3e132cafce32ac4739fd6320c380a5
 ### 2026-10-26 — PR241 ny head efter review
 
 Granska även Kimi:s strukturerade GovernanceEscalation och payloadvisa flaggdetektering samt återställd executable-bit på DB-testskriptet. Telemetri är observerad costUsd/sessionId, aldrig ett verifierat SEK-kvitto; felvägen stoppar före nästa modellpass och lämnar kostnadsreservationens fail-closed-beteende oförändrat. Lokalt56/56; kräv den nya headens fulla CI, inte e65d1e8:s äldre gröna körning.
+
+
+### 2026-10-26 — PR241 P1-rättning, avstämning kräver faktisk DB-identitet
+
+Granska nya SQL163-ändringen efter b629ab2: custom-GUC är inte behörighet. Osaker-status/kostnad får ändras endast när INVOKER-triggern ser den pinnade SECURITY DEFINER-avstämningens funktionsägare som current_user, med intern markör satt. Nya dynamiska service_role-spoofprov och positiv owner/audit finns i tests/db/vaxel_avstam_acl_163.sql och körs av selftest.sh. Ny full CI och separat review krävs på slutheaden; eventuell164 måste bevara både denna kontroll och styrkontraktets update-bindning.

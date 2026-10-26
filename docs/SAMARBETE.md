@@ -385,3 +385,8 @@ Byggägare repair_pr228 porterar det avgränsade styrkontraktet från e12be8d p�
 ### 2026-10-26, Codex — PR241 reviewrättning
 
 Återställer tests/db/selftest.sh till Git-mode100755. Kimi eskalerar nu per payload (inklusive senare/nästlade payloads), bevarar observerad costUsd/sessionId i strukturerat fel och stoppar utan nästa pass eller verifierat kostnadskvitto. Nya regressioner reproducerade originalets fel; 56 governance/Kimi/poller-prov gröna lokalt. Full CI och oberoende review krävs på den nya headen. SQL oförändrad; inga produktions-/modellåtgärder.
+
+
+### 2026-10-26, Codex — PR241 avstämningsspärr mot GUC-spoof
+
+Stackreview fann att gamla 146/163 litade på caller-settable zeus.vaxel_avstam_fn. 163:s update-trigger är nu explicit SECURITY INVOKER och kräver current_user lika med den exakta pinnade SECURITY DEFINER-avstämningens ägare, utöver markören. Nya tests/db/vaxel_avstam_acl_163.sql provar verkligt research/lärandeflöde, service_role-spoof av status/kostnad, fortsatt metadatauppdatering och ägarens auditförda avstämning. Alla fixturer rullas tillbaka. 164 måste bevara kontrollen. Ingen produktion/apply, merge eller modellkörning. Ny exakt-head DB-/full-CI och oberoende review krävs.
