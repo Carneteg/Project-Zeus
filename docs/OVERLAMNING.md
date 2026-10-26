@@ -1409,9 +1409,12 @@ Ny separat draft-kandidat utgår från #241 head `b629ab2ebd639d149357772a6db6d7
 Granska exakt sluthead: 163:s fulla guard (särskilt task/version/SHA, terminal usage och accounting), osaker i alla klasser med exakt kvarhållen reservation, idempotens tills ägaravstämning, research-only over_worst/spärr samt privata ACL:er. `tests/db/vaxel_osaker_164.sql` körs i obligatoriskt DB-CI och rullar tillbaka alla fixtures. PostgreSQL finns inte lokalt; grön PG16-CI, isolerad Supabase-verifiering/advisors och oberoende review krävs. Inget installerat, inga betalda modellanrop, ingen merge. #241:s fyra inaktiva grindar fortsätter blockera produktion.
 
 
+PR242 verifiering: `b573f73118bcce7c5c8323ec5c1ae284c6ff6daa` fick 4/4 gröna obligatoriska jobb i Kontrakt run `40329982641`, inklusive SQL164-fixturen, styrkontrakt 8/8, lärandekontroll 10/10, nattentrypoint och båda samtidighetsproven. Första röda DB-körningen `40329783518` gällde bara fixturens egen budget20 utan owner-JWT; rättad genom legitim owner-kontext, inga produktionsgrindar ändrades. SQL164 SHA-256: `b99f7b89540e8d4c0b8b85ff0fbaca517d4cdf2fcf35168db68d133aec92b8cb`. Denna efterföljande dokumentationshead kräver egen grön CI och oberoende exakt-head-review. Basens 165 är ärvd och oförändrad. Befintliga dubbletter med osaker-nyckel ska stoppa indexbygget fail-closed; kontrollera på isolerad gren före produktionsplanering.
+
+
 ## 2026-10-26 — Codex: stackad Kain166 ovanpå PR242
 
-Bas PR242 `b573f73118bcce7c5c8323ec5c1ae284c6ff6daa`; ersätter bara gamla PR233:s Kain/poller-del. Migration166 bevarar163/164:s governance/accounting och main165:s filpolicy. Känt belopp bokförs, completed/failed med NULL behåller central reservation och kan inte frigöras, reclaimas eller köras igen genom felkön. Historiska nollor skrivs inte om.
+Bas PR242 `b3fa74c52049d2a3b2748df98a81176a29e56049`; ersätter bara gamla PR233:s Kain/poller-del. Migration166 bevarar163/164:s governance/accounting och main165:s filpolicy. Känt belopp bokförs, completed/failed med NULL behåller central reservation och kan inte frigöras, reclaimas eller köras igen genom felkön. Historiska nollor skrivs inte om.
 
 Pollern skriver hållbart runner_starting före Popen och exakt ett runner_spawned-försök efter start. State/event-fel stoppar/wait:ar barnet utan release eller ny Popen; kill/wait-fel eller fortsatt statefel blockerar pollern med exit4 och lämnar state för manuell avstämning. Saknat startevent efter krasch är aldrig nollkostnadsbevis. Lokala syntetiska prov omfattar en verklig subprocess-krasch mellan spawn och event; inga provideranrop görs.
 

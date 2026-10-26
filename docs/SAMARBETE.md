@@ -395,9 +395,12 @@ Byggägare repair_pr228 porterar det avgränsade styrkontraktet från e12be8d p�
 - Faktisk leverantörskostnad 0 kr. Separat oberoende Codex/Claude-slutreview krävs; byggaren godkänner inte sin egen leverans. Fyra inaktiva governance-grindar från #241 förblir blockerare för produktion.
 
 
+- PR242 verifieringskvitto: head `b573f73118bcce7c5c8323ec5c1ae284c6ff6daa`, Kontrakt `40329982641`, alla fyra jobb gröna. PG16 körde den nya dynamiska fixturen och alla självtester, nattentrypoint samt raceprov099/146. SQL164 oförändrad efter första commit; första röda fixtursetupen rättades med owner-JWT för egen taskbudget20. Oberoende exakt-sluthead-review/isolering/advisors kvarstår; ingen drift verifieras eller ändras av CI.
+
+
 ## 2026-10-26 — Codex: stackad Kain166 ovanpå PR242
 
-Bas PR242 `b573f73118bcce7c5c8323ec5c1ae284c6ff6daa`; ersätter bara gamla PR233:s Kain/poller-del. Migration166 bevarar163/164:s governance/accounting och main165:s filpolicy. Känt belopp bokförs, completed/failed med NULL behåller central reservation och kan inte frigöras, reclaimas eller köras igen genom felkön. Historiska nollor skrivs inte om.
+Bas PR242 `b3fa74c52049d2a3b2748df98a81176a29e56049`; ersätter bara gamla PR233:s Kain/poller-del. Migration166 bevarar163/164:s governance/accounting och main165:s filpolicy. Känt belopp bokförs, completed/failed med NULL behåller central reservation och kan inte frigöras, reclaimas eller köras igen genom felkön. Historiska nollor skrivs inte om.
 
 Pollern skriver hållbart runner_starting före Popen och exakt ett runner_spawned-försök efter start. State/event-fel stoppar/wait:ar barnet utan release eller ny Popen; kill/wait-fel eller fortsatt statefel blockerar pollern med exit4 och lämnar state för manuell avstämning. Saknat startevent efter krasch är aldrig nollkostnadsbevis. Lokala syntetiska prov omfattar en verklig subprocess-krasch mellan spawn och event; inga provideranrop görs.
 
