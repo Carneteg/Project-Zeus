@@ -354,7 +354,7 @@ def validate_registry(data):
                 and Path(item).parts[0] == "tests"
                 and (REPO / item).is_file()
                 for item in evidence
-                if isinstance(item, str) and not re.match(r"^https://", item)
+                if isinstance(item, str)
             ):
                 errors.append(f"{where}: adopted status requires test evidence")
         if status == "adopted_code":
@@ -363,7 +363,7 @@ def validate_registry(data):
                 and Path(item).parts[0] == "LICENSES"
                 and (REPO / item).is_file()
                 for item in evidence
-                if isinstance(item, str) and not re.match(r"^https://", item)
+                if isinstance(item, str)
             ):
                 errors.append(f"{where}: adopted_code requires local licence evidence")
 
@@ -396,8 +396,6 @@ def validate_registry(data):
         for item in evidence:
             if not isinstance(item, str):
                 errors.append(f"{where}.evidence: entries must be strings")
-                continue
-            if re.match(r"^https://", item):
                 continue
             if Path(item).is_absolute() or ".." in Path(item).parts or not (REPO / item).is_file():
                 errors.append(f"{where}.evidence: missing, unsafe or non-file path {item!r}")
@@ -546,6 +544,21 @@ class ReferenceRegistry(unittest.TestCase):
             ),
             "implementation status requires evidence",
         )
+
+        def url_only_trial(data):
+            entry = data["entries"][-3]
+            entry["decision"]["status"] = "trial"
+            entry["integration_status"] = "planned"
+            entry["evidence"] = ["https://example.invalid/not-an-existing-file"]
+
+        self.assert_invalid(url_only_trial, "missing, unsafe or non-file path")
+
+        def url_only_prototype(data):
+            entry = data["entries"][-3]
+            entry["integration_status"] = "prototype_offline"
+            entry["evidence"] = ["https://example.invalid/not-an-existing-file"]
+
+        self.assert_invalid(url_only_prototype, "missing, unsafe or non-file path")
 
     def test_directories_are_not_implementation_evidence(self):
         def adopted_with_test_directory(data):

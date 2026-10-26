@@ -402,3 +402,7 @@ Granskningen av head `14e66da73dfac7f105c70045f65d68fe75c279a3` gav ingen ACK oc
 ### 2026-10-26 — Codex: PR249 andra P2-rättelsen
 
 Reviewn på `e008ea2852ba60a31ae2adb1a8da051bee5d8dae` gav ingen ACK och två återstående P2. Licens-URL binds nu till både exakt repo och commit. Implementations-, test-, mål- och lokal licensevidens måste vara konkreta existerande filer; katalogerna `tests/` och `LICENSES/` nekas uttryckligen i negativa tester. Ny full CI och ny exakt-head-review krävs; båda tidigare reviewbesluten är ersatta.
+
+### 2026-10-26 — Codex: PR249 sista P2-rättelsen
+
+Reviewn på `48b0b6208592e10fb5855b5a3793d1b90f831966` gav ingen ACK och en P2: godtycklig HTTPS-URL kunde räknas som implementationsbevis. `evidence` begränsas nu till säkra repo-relativa existerande filer i schema och validator; externa licens-URL:er ligger separat i `license.evidence`. Negativa tester täcker URL-only för både trial och prototype_offline. Ny full CI och ny exakt-head-review krävs; alla tidigare reviews är ersatta.

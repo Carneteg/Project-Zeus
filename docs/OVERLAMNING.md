@@ -1417,3 +1417,7 @@ Granskningen på `14e66da73dfac7f105c70045f65d68fe75c279a3` är ersatt och gav i
 ### 2026-10-26 — PR249: tredje exakt-head-granskningen efter två återstående P2
 
 Reviewn på `e008ea2852ba60a31ae2adb1a8da051bee5d8dae` är ersatt och gav ingen ACK. Kontrollera aktuell PR-head: GitHub-licensbevis måste ha exakt `https://github.com/{repository.full_name}/blob/{reviewed_commit}/`; lokala target-, test-, implementations- och licensbevis måste vara konkreta filer, aldrig kataloger. Kör 7 riktade registertester och full CI på samma SHA. Ingen runtime, SQL, modell, installation, hemlighet, automation eller merge ingår.
+
+### 2026-10-26 — PR249: slutlig exakt-head-granskning efter URL-evidensrättelse
+
+Reviewn på `48b0b6208592e10fb5855b5a3793d1b90f831966` är ersatt och gav ingen ACK. Kontrollera aktuell PR-head: `evidence` för trial/prototype/adopted ska endast acceptera säkra repo-relativa `is_file()`-filer; godtyckliga HTTPS-URL:er ska nekas. Externa licens-URL:er ska fortsatt fungera endast i `license.evidence` med exakt repo+commit. Kör riktade registertester och full CI på samma SHA. Ingen runtime, SQL, modell, installation, hemlighet, automation eller merge ingår.

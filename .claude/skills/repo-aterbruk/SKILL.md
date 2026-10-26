@@ -61,7 +61,8 @@ För varje kandidat:
 - `trial` och alla integrationsnivåer över `reference_only` kräver
   existerande evidens. Adopterade mönster eller kod kräver existerande
   målfiler och testbevis; återanvänd kod kräver dessutom lokal licensnotis.
-  Bevis måste vara konkreta filer; kataloger räknas inte.
+  Bevis måste vara konkreta repo-relativa filer; kataloger och externa URL:er
+  räknas inte. Extern licens-URL hör endast hemma i licensbeviset.
 - Faktisk integration kräver separat PR, låst commit, licens/källnotis,
   målfiler, tester, kostnad, rollback och ägarens ordinarie godkännande.
 - Uppdatera registret via PR och kör

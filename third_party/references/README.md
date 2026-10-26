@@ -79,6 +79,9 @@ källnotis. `prototype_offline`, `integrated_main` och
 - Implementations-, test-, mål- och lokala licensbevis måste vara konkreta,
   existerande filer. En katalog som `tests/` eller `LICENSES/` är inget
   bevis.
+- `evidence` för implementation är alltid en säker repo-relativ fil, aldrig
+  en extern URL. Externa licensbevis hör endast hemma i `license.evidence`
+  och följer dess repo-/commitbindning.
 - Licensen avgränsas till de valda filerna. Modellvikter, dataset, media,
   undermoduler och enterprise-kataloger antas aldrig omfattas utan eget bevis.
 

@@ -546,3 +546,7 @@ Do not let a source kind accept another kind's evidence: `github_commit` require
 ### 2026-10-26 — Evidence URLs and paths need exact object identity
 
 A commit in a GitHub licence URL is insufficient when the URL may point at another repository; bind owner/repo and commit together. Likewise, an existing directory is not implementation, test or licence evidence. Require concrete existing files for targets and local evidence, and add negative tests for correct-commit/wrong-repo URLs plus directory-only claims.
+
+### 2026-10-26 — External URLs are not local implementation evidence
+
+Keep source/licence evidence and implementation evidence as separate types. A commit-bound external URL can prove an upstream licence, but a trial, prototype or adopted implementation needs a safe repo-relative file that exists on the reviewed head. Never let an arbitrary HTTPS value satisfy local build, test, target or licence proof.
