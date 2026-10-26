@@ -78,6 +78,7 @@ SQL
 rad_ide() {
   if $Q >/dev/null 2>"$TMP/rad.ide.err" <<SQL
 begin;
+select set_config('request.jwt.claims', '$OWNER', true);
 select zeus_ide_rad_starta('16600000-0000-4000-8000-000000000001', null);
 commit;
 SQL

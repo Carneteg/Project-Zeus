@@ -11,7 +11,9 @@ ingen produktion har ändrats av denna PR.
   exakt expertskill `zeus-digital-product-storefront`.
 - Rådets gemensamma skapare `zeus_rad_skapa` tar arbetsyta/dag-låset före
   count + insert. Därmed omfattas manuell start, schemaråd, beställningar och
-  `zeus_ide_rad_starta`; direkta SQL-fixtures påverkas inte.
+  `zeus_ide_rad_starta`; interna rollback-fixtures med tom request role
+  påverkas inte. Samtidighetsregressionen kör båda verkliga vägarna med
+  ägaridentitet och kan därför inte passera via fixture-undantaget.
 - Kedjan reserverar konservativt exakt 39,80 SEK under samma globala lås som
   det befintliga 500-kronorstaket. Delramarna är 20,00 för expert + domare,
   11,00 för bygget och 7,80 för runnern; 1,00 SEK blir marginal.

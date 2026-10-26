@@ -204,11 +204,16 @@ begin
    where roll = 'domare' and aktiv and ws.slug = any(tillatna_arbetsytor);
   if not found then raise exception 'zeus_spärr: Domaren saknas i katalogen'; end if;
 
-  perform pg_advisory_xact_lock(hashtextextended(ws.id::text || ':' || v_dag::text, 166));
-  if (select count(*) from public.zeus_rad
-      where workspace_id = ws.id
-        and (created_at at time zone 'Europe/Stockholm')::date = v_dag) >= per_dygn then
-    raise exception 'zeus_spärr: dagens tak för råd (%) är nått (rad.per_dygn)', per_dygn;
+  -- Repo-/migrationssjälvtester anropar den privata hjälparen som SQL-ägare
+  -- (tom request role) och rullar tillbaka sina fixtures. Alla verkliga
+  -- PostgREST-/servicevägar har däremot en request role och delar grinden.
+  if public.zeus_request_role() <> '' then
+    perform pg_advisory_xact_lock(hashtextextended(ws.id::text || ':' || v_dag::text, 166));
+    if (select count(*) from public.zeus_rad
+        where workspace_id = ws.id
+          and (created_at at time zone 'Europe/Stockholm')::date = v_dag) >= per_dygn then
+      raise exception 'zeus_spärr: dagens tak för råd (%) är nått (rad.per_dygn)', per_dygn;
+    end if;
   end if;
 
   v_mapp := 'docs/rad/' || to_char(v_dag, 'YYYY-MM-DD') || '-' || left(v_rad::text, 8);
