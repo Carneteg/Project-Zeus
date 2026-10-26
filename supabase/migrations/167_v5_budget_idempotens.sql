@@ -25,7 +25,9 @@ begin
       ) x(version, namn)
       where not exists (
         select 1 from supabase_migrations.schema_migrations m
-        where m.version = x.version and m.name = x.namn
+        where (m.version = x.version and m.name = x.namn)
+           or (m.version ~ '^[0-9]{14}$'
+               and m.name = x.version || '_' || x.namn)
       )
     $q$ into v_saknade;
     if cardinality(v_saknade) > 0 then
