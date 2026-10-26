@@ -1407,3 +1407,12 @@ Granska även Kimi:s strukturerade GovernanceEscalation och payloadvisa flaggdet
 Ny separat draft-kandidat utgår från #241 head `b629ab2ebd639d149357772a6db6d7166ceb78b9`, inte aktuell main eller dess 165. Den ersätter endast PR226:s gamla SQL162-semantik som exakt migration 164. Edge/offline-analys från #226 förs inte över. STATUS behåller allt under i_drift oförändrat.
 
 Granska exakt sluthead: 163:s fulla guard (särskilt task/version/SHA, terminal usage och accounting), osaker i alla klasser med exakt kvarhållen reservation, idempotens tills ägaravstämning, research-only over_worst/spärr samt privata ACL:er. `tests/db/vaxel_osaker_164.sql` körs i obligatoriskt DB-CI och rullar tillbaka alla fixtures. PostgreSQL finns inte lokalt; grön PG16-CI, isolerad Supabase-verifiering/advisors och oberoende review krävs. Inget installerat, inga betalda modellanrop, ingen merge. #241:s fyra inaktiva grindar fortsätter blockera produktion.
+
+
+## 2026-10-26 — Codex: stackad Kain166 ovanpå PR242
+
+Bas PR242 `b573f73118bcce7c5c8323ec5c1ae284c6ff6daa`; ersätter bara gamla PR233:s Kain/poller-del. Migration166 bevarar163/164:s governance/accounting och main165:s filpolicy. Känt belopp bokförs, completed/failed med NULL behåller central reservation och kan inte frigöras, reclaimas eller köras igen genom felkön. Historiska nollor skrivs inte om.
+
+Pollern skriver hållbart runner_starting före Popen och exakt ett runner_spawned-försök efter start. State/event-fel stoppar/wait:ar barnet utan release eller ny Popen; kill/wait-fel eller fortsatt statefel blockerar pollern med exit4 och lämnar state för manuell avstämning. Saknat startevent efter krasch är aldrig nollkostnadsbevis. Lokala syntetiska prov omfattar en verklig subprocess-krasch mellan spawn och event; inga provideranrop görs.
+
+71 fokuserade Pythonprov gröna (Kain, governance och165-filpolicy). Ny återställd SQL-fixtur kör166 två gånger efter165, bevisar känd/NULL-kostnad för completed och failed, avvisar negativa/NaN/Inf, provar felkö/release/claim/idempotens och jämför proacl/owner/search_path samt oförändrade governance/accounting-funktioner. Kopplad till obligatorisk Postgres16-CI; lokal PostgreSQL saknas och exakt-head CI återstår. Oberoende Codex/Claude-review krävs på sluthead. Ingen produktion, Supabase-apply, hostuppdatering, modellkörning, dispatch eller merge; faktisk providerkostnad0 kr. Governance163:s fyra inaktiva grindar blockerar fortsatt drift.

@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import os
 import signal
 import subprocess
@@ -111,9 +112,17 @@ class Poller:
     @staticmethod
     def _skriv_json_atomiskt(fil: Path, data: dict) -> None:
         temp = fil.with_suffix(fil.suffix + ".tmp")
-        temp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-        os.chmod(temp, 0o600)
+        with temp.open("w", encoding="utf-8") as stream:
+            os.chmod(temp, 0o600)
+            json.dump(data, stream, ensure_ascii=False, allow_nan=False)
+            stream.flush()
+            os.fsync(stream.fileno())
         os.replace(temp, fil)
+        directory = os.open(fil.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
 
     def _skriv_health(self, status: str, *, job_id: str | None = None,
                       felklass: str | None = None, claim_ok: bool = False) -> None:
@@ -177,14 +186,14 @@ class Poller:
 
     def _slutfor_okand_kostnad(self, job_id: str, fence: int,
                                anledning: str, state_fil: Path) -> None:
-        self._uppdatera_state(state_fil, phase="unknown_cost")
         try:
+            self._uppdatera_state(state_fil, phase="unknown_cost")
             self.gateway.complete(
                 job_id, fence, "failed",
                 fel=("okand_kostnad: extern körning kan ha orsakat kostnad; "
                      + anledning)[:2000],
             )
-        except (GatewayError, GatewaySparr, GatewayObehorig) as fel:
+        except (GatewayError, OSError, ValueError) as fel:
             self._skriv_health("blocked", job_id=job_id, felklass=type(fel).__name__)
             raise SystemExit(BLOCKED_EXIT) from None
         state_fil.unlink(missing_ok=True)
@@ -280,6 +289,9 @@ class Poller:
                 text=True,
             )
             self._uppdatera_state(state_fil, phase="provider_boundary")
+            # Positive start evidence only. An absent event after a crash is
+            # never proof that Popen or a provider call did not occur.
+            self.gateway.progress(envelope.job_id, envelope.fence, {"type": "runner_spawned"})
 
             def heartbeat_loop() -> None:
                 while not stop_heartbeat.wait(HEARTBEAT_INTERVAL_S):
@@ -300,17 +312,33 @@ class Poller:
             )
             heartbeat_trad.start()
             _, stderr = process.communicate(timeout=self.config.runner_timeout_s)
+            if heartbeat_fel:
+                raise GatewayError("heartbeat misslyckades under körning")
         except subprocess.TimeoutExpired:
-            if process is not None:
-                process.kill()
-                process.wait()
             raise TimeoutError(f"runner översteg {self.config.runner_timeout_s} s") from None
         except OSError as fel:
-            raise RuntimeError(f"runner kunde inte startas ({type(fel).__name__})") from None
+            stage = "runner kunde inte startas" if process is None else "lokalt fel efter runnerstart"
+            raise RuntimeError(f"{stage} ({type(fel).__name__})") from None
         finally:
             stop_heartbeat.set()
             if heartbeat_trad is not None:
                 heartbeat_trad.join(timeout=5)
+            if sys.exc_info()[0] is not None and process is not None:
+                # Attempt both operations even if kill fails. A failed cleanup
+                # leaves uncertain state and stops this poller permanently.
+                cleanup_failed = False
+                try:
+                    process.kill()
+                except OSError:
+                    cleanup_failed = True
+                try:
+                    process.wait(timeout=5)
+                except (OSError, subprocess.TimeoutExpired):
+                    cleanup_failed = True
+                if cleanup_failed:
+                    self._skriv_health("blocked", job_id=envelope.job_id,
+                                       felklass="RunnerCleanupError")
+                    raise SystemExit(BLOCKED_EXIT) from None
             envelope_fil.unlink(missing_ok=True)
         if heartbeat_fel:
             raise GatewayError(
@@ -349,6 +377,7 @@ class Poller:
         if kostnad is not None and (
             not isinstance(kostnad, (int, float))
             or isinstance(kostnad, bool)
+            or (isinstance(kostnad, float) and not math.isfinite(kostnad))
             or kostnad < 0
         ):
             raise RuntimeError("cost_sek måste vara ett tal >= 0")
@@ -362,6 +391,7 @@ class Poller:
                 kvitto.get("status") == "verified"
                 and isinstance(belopp, (int, float))
                 and not isinstance(belopp, bool)
+                and math.isfinite(belopp) and belopp >= 0
                 and abs(float(belopp) - float(kostnad)) < 0.000001
                 and all(isinstance(kvitto.get(f), str) and 0 < len(kvitto[f]) <= 200
                         for f in textfalt)
@@ -513,3 +543,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+

@@ -28,6 +28,9 @@ uppskjutna=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
+  if [ "$(basename "$f")" = "166_kain_unknown_cost_null.sql" ]; then
+    $Q -d "$DB" -f "$DIR/kain_unknown_cost_166.sql"
+  fi
   applicera "$f"
   nr=$(basename "$f" | cut -c1-3)
   kvar=""

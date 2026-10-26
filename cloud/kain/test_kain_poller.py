@@ -68,15 +68,17 @@ class FejkProcess:
     def __init__(self, returncode: int, stderr: str = ""):
         self.returncode = returncode
         self.stderr = stderr
+        self.killed = False
+        self.waited = False
 
     def communicate(self, timeout=None):
         return "", self.stderr
 
     def kill(self):
-        pass
+        self.killed = True
 
-    def wait(self):
-        pass
+    def wait(self, timeout=None):
+        self.waited = True
 
 
 class GatewayTest(unittest.TestCase):
@@ -192,6 +194,11 @@ class EnvelopeTest(unittest.TestCase):
 
 
 class PollerTest(unittest.TestCase):
+    def setUp(self):
+        progress_patch = mock.patch.object(Gateway, "progress", return_value={})
+        progress_patch.start()
+        self.addCleanup(progress_patch.stop)
+
     def test_verklig_runner_skriver_dokumenterad_resultatfil(self):
         config, spool = self.sattupp(KAIN_RUNNER=sys.executable)
         runner = spool / "runner.py"
@@ -377,8 +384,8 @@ class PollerTest(unittest.TestCase):
             poller.hantera_jobb(jobb())
         complete.assert_called_once_with(JOBB, 1, "completed", resultat={"svar": "klart"},
                                          fel=None, tokens_in=10, tokens_out=20, cost_sek=0.5)
-        progress.assert_called_once()
-        self.assertEqual(progress.call_args.args[2]["type"], "cost_receipt")
+        self.assertEqual([call.args[2]["type"] for call in progress.call_args_list],
+                         ["runner_spawned", "cost_receipt"])
 
     def test_runner_utan_kostnadskvitto_rapporterar_null(self):
         config, spool = self.sattupp()
@@ -483,7 +490,104 @@ class PollerTest(unittest.TestCase):
              mock.patch.object(poller_modul.subprocess, "Popen", side_effect=fejk_runner):
             poller.hantera_jobb(jobb())
         self.assertIsNone(complete.call_args.kwargs["cost_sek"])
+        progress.assert_called_once_with(JOBB, 1, {"type": "runner_spawned"})
+
+    def test_post_spawn_faults_never_release_retry_or_spawn_twice(self):
+        for fault in ("event", "state", "persistent-state", "kill", "wait"):
+            with self.subTest(fault=fault):
+                config, spool = self.sattupp()
+                poller = Poller(config)
+                process = mock.Mock(spec=FejkProcess)
+                process.returncode = 0
+                process.communicate.return_value = ("", "")
+                if fault == "kill":
+                    process.kill.side_effect = OSError("kill failed")
+                if fault == "wait":
+                    process.wait.side_effect = subprocess.TimeoutExpired("runner", 5)
+                update = poller._uppdatera_state
+                def state_fault(path, **changes):
+                    if fault in ("state", "persistent-state") and (
+                        changes.get("phase") == "provider_boundary"
+                        or (fault == "persistent-state" and changes.get("phase") == "unknown_cost")
+                    ):
+                        raise OSError("state failed")
+                    return update(path, **changes)
+                with mock.patch.object(poller, "_uppdatera_state", side_effect=state_fault), \
+                     mock.patch.object(poller.gateway, "kor", return_value={}), \
+                     mock.patch.object(poller.gateway, "progress", side_effect=GatewayError("event failed")) as progress, \
+                     mock.patch.object(poller.gateway, "complete") as complete, \
+                     mock.patch.object(poller.gateway, "release") as release, \
+                     mock.patch.object(poller_modul.subprocess, "Popen", return_value=process) as popen:
+                    if fault in ("kill", "wait", "persistent-state"):
+                        with self.assertRaises(SystemExit) as stopped:
+                            poller.hantera_jobb(jobb())
+                        self.assertEqual(stopped.exception.code, poller_modul.BLOCKED_EXIT)
+                        self.assertTrue((spool / f"claim-{JOBB}.json").exists())
+                        complete.assert_not_called()
+                    else:
+                        poller.hantera_jobb(jobb())
+                        complete.assert_called_once()
+                        self.assertIn("okand_kostnad", complete.call_args.kwargs["fel"])
+                        self.assertIsNone(complete.call_args.kwargs.get("cost_sek"))
+                    process.kill.assert_called_once()
+                    process.wait.assert_called_once_with(timeout=5)
+                    process.communicate.assert_not_called()
+                    popen.assert_called_once()
+                    release.assert_not_called()
+                    self.assertEqual(progress.call_count, 0 if fault in ("state", "persistent-state") else 1)
+
+    def test_process_crash_after_popen_before_event_cannot_rerun(self):
+        config, spool = self.sattupp()
+        runner = spool / "local-runner.py"
+        runner.write_text("# synthetic local child, no provider or network\n")
+        script = """
+import os, sys
+from pathlib import Path
+from unittest import mock
+from cloud.kain.poller import Poller
+from cloud.kain import poller as module
+from cloud.kain.test_kain_poller import jobb
+from cloud.kain.poller import load_config
+config=load_config({
+ 'KAIN_GATEWAY_URL':'https://gateway.example/kain-gateway',
+ 'KAIN_BEARER_TOKEN':'zkain_'+'ab'*32, 'KAIN_INSTANCE':'crash-test',
+ 'KAIN_WORKSPACES':'11111111-2222-3333-4444-555555555555',
+ 'KAIN_AGENT_PROFILES':'kain-main',
+ 'KAIN_RUNNER':sys.executable+' '+sys.argv[2], 'KAIN_SPOOL':sys.argv[1]})
+poller=Poller(config)
+real_popen=module.subprocess.Popen
+def crash_after_spawn(*args, **kwargs):
+ child=real_popen(*args, **kwargs)
+ child.wait(timeout=5)
+ Path(sys.argv[1], 'spawn-proof').write_text('one local child')
+ os._exit(77)
+with mock.patch.object(poller.gateway,'kor',return_value={}), mock.patch.object(module.subprocess,'Popen',side_effect=crash_after_spawn):
+ poller.hantera_jobb(jobb())
+"""
+        result = subprocess.run([sys.executable, "-c", script, str(spool), str(runner)],
+                                cwd=Path(__file__).resolve().parents[2], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 77, result.stderr)
+        self.assertTrue((spool / "spawn-proof").exists())
+        state = json.loads((spool / f"claim-{JOBB}.json").read_text())
+        self.assertEqual(state["phase"], "runner_starting")
+        # A fresh object sees only disk state and no persisted start event.
+        poller = Poller(config)
+        with mock.patch.object(poller.gateway, "complete") as complete, \
+             mock.patch.object(poller.gateway, "progress") as progress, \
+             mock.patch.object(poller.gateway, "release") as release, \
+             mock.patch.object(poller_modul.subprocess, "Popen") as popen:
+            poller.aterstall_omstart()
+        complete.assert_called_once()
+        self.assertIn("okand_kostnad", complete.call_args.kwargs["fel"])
+        self.assertIsNone(complete.call_args.kwargs.get("cost_sek"))
         progress.assert_not_called()
+        release.assert_not_called()
+        popen.assert_not_called()
+
+    def test_nonfinite_or_negative_cost_is_rejected_before_reporting(self):
+        for value in (-1, float("nan"), float("inf"), -float("inf")):
+            with self.subTest(value=value), self.assertRaises(RuntimeError):
+                Poller._validera_resultat({"status": "completed", "cost_sek": value})
 
     def test_omstart_efter_providergrans_frigor_aldrig(self):
         config, spool = self.sattupp()
@@ -549,3 +653,4 @@ class RedactTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
