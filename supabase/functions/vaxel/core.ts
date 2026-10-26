@@ -94,6 +94,7 @@ export type Price = {
   sek_per_mtok_in: number | string | null; sek_per_mtok_out: number | string | null;
   sek_per_mtok_cache_las?: number | string | null; sek_per_mtok_cache_skriv?: number | string | null;
   lang_kontext_troskel?: number | null; lang_kontext_faktor?: number | string | null;
+  giltig_fran?: string | null;
 };
 
 const num = (v: unknown): number | null => (v === null || v === undefined || v === "" ? null : Number(v));
