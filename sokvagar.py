@@ -38,3 +38,24 @@ def inom(root, raw):
     if ".git" in rel.parts or ar_hemlig(raw) or ar_hemlig(resolved):
         return None
     return resolved
+
+
+def relativ(root, raw):
+    """Kanonisk POSIX-sökväg relativt arbetskopian, eller None.
+
+    `./fil`, `fil` och en absolut sökväg inne i arbetskopian beskriver samma
+    fil och måste därför prövas mot exakt samma frysta policy. Själva
+    säkerhetskontrollen ägs fortsatt av `inom`.
+    """
+    raw_path = Path(str(raw or ""))
+    # A canonical equivalent may use ``./`` or an absolute in-tree path, but
+    # explicit parent traversal is never needed and is denied even when it
+    # would resolve back inside the worktree.
+    if ".." in raw_path.parts:
+        return None
+    root = Path(root).resolve()
+    resolved = inom(root, raw)
+    if resolved is None:
+        return None
+    return resolved.relative_to(root).as_posix()
+

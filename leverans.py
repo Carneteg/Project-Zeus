@@ -27,6 +27,8 @@ import mutation
 import sokvagar
 from safety_v2 import minimal_miljo
 
+_MOLN_SOKVAGAR = {}
+
 BRANCH_PREFIX = "zeus/b-"
 GIT_TIMEOUT_S = 180
 TEST_TIMEOUT_S = 900
@@ -37,6 +39,19 @@ TEST_COMMAND = ("-m", "unittest", "discover", "-v", "-s", "tests")
 PROJEKT_TESTROT = "zeus_tests"
 PROJEKT_SLUG = re.compile(r"^[a-z0-9]([a-z0-9-]{1,28}[a-z0-9])$")
 PROJEKT_TESTFIL = re.compile(r"^test_[a-z0-9_]{1,60}\.py$")
+
+
+def bind_moln_sokvagar(task_id, paths):
+    """Bind en betrodd, fryst fillista till nästa molnbygge för uppdraget."""
+    if (not isinstance(paths, (list, tuple)) or not paths
+            or any(not isinstance(path, str) or not path for path in paths)
+            or len(set(paths)) != len(paths)):
+        raise ValueError("Molnbyggets frysta sökvägspolicy är ogiltig")
+    _MOLN_SOKVAGAR[str(task_id)] = frozenset(paths)
+
+
+def clear_moln_sokvagar(task_id):
+    _MOLN_SOKVAGAR.pop(str(task_id), None)
 
 
 def projekt_testkatalog(slug):
@@ -219,14 +234,23 @@ class Leverans:
         through a symlink or into a secret file. Other tools are left to the
         normal safety gate (run_shell needs the owner)."""
         root = self.dir.resolve()
+        allowed = _MOLN_SOKVAGAR.get(self.task_id)
 
         def policy(name, args):
             if name not in ("write_file", "read_file"):
                 return None
-            if sokvagar.inom(root, args.get("path")) is None:
+            rel = sokvagar.relativ(root, args.get("path"))
+            if rel is None:
                 return {"success": False,
                         "message": f"B8: ett bygge läser och skriver bara i sin arbetskopia ({self.branch}), "
                                    "aldrig i .git eller hemliga filer."}
+            if name == "write_file" and allowed is not None:
+                if rel not in allowed:
+                    return {"success": False,
+                            "message": "B8: filen finns inte i molnbyggets frysta exakta fillista."}
+                if rel.startswith("tests/") and (root / rel).exists():
+                    return {"success": False,
+                            "message": "B8: molnbygget får bara lägga till en uttryckligen godkänd ny testfil, aldrig ändra en befintlig."}
             return None
 
         return policy
@@ -337,3 +361,4 @@ class Leverans:
             self.git("worktree", "remove", "--force", str(self.dir), cwd=self.repo)
         except Exception:
             pass
+

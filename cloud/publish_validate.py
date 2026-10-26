@@ -23,6 +23,7 @@ MAX_FILE = 5_000_000
 MAX_FILES = 5000
 EXTENSIONS = {'.html', '.css', '.js', '.json', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.ico', '.txt', '.xml'}
 PROTECTED = {'cloud_runtime.py', 'safety_v2.py', 'sokvagar.py', 'worker_v1_2.py', 'desktop_agent_v1_2.py'}
+ZEUS_NEW_TEST = re.compile(r'^tests/test_[A-Za-z0-9_]{1,100}\.py$')
 IDENTITY = ('task_id', 'run_id', 'run_attempt', 'bas_sha', 'commit_sha', 'paket_sha256', 'typ')
 SECRET = re.compile(rb'github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|(?:SUPABASE_SERVICE_ROLE_KEY|ZEUS_PRODUKTER_TOKEN)\s*[=:]\s*[\"\x27]?[A-Za-z0-9_.-]{20,}')
 SERVICE_SECRET = re.compile(rb'sb_secret_[A-Za-z0-9_-]{20,}|(?:sk|rk)_live_[A-Za-z0-9]{20,}|whsec_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}')
@@ -234,12 +235,19 @@ def validate_publication(repo, bundle, manifest, test_result, trusted):
         changed = [_path(p) for p in _git(db, 'diff', '--no-renames', '--name-only', '-z', trusted['bas_sha'], trusted['commit_sha'], limit=metadata_limit).split(b'\0') if p]
         if not changed:
             _reject('Empty publication')
+        zeus_tests = [path for path in changed if path.startswith('tests/')]
+        existing_tests = set(_path(p) for p in _git(
+            db, 'ls-tree', '-r', '--name-only', '-z', trusted['bas_sha'], '--',
+            *zeus_tests, limit=metadata_limit).split(b'\0') if p) if zeus_tests else set()
         for path in changed:
             if trusted['typ'] == 'projekt':
                 if not _product_path(path, trusted['projekt_slug']):
                     _reject('Change outside allowed product files')
-            elif path not in trusted.get('allowed_paths', ()) or path in PROTECTED or path.startswith(('cloud/', 'supabase/', 'tests/')):
+            elif (path not in trusted.get('allowed_paths', ()) or path in PROTECTED
+                  or path.startswith(('cloud/', 'supabase/'))):
                 _reject('Zeus change outside explicitly reviewed policy')
+            elif path.startswith('tests/') and (not ZEUS_NEW_TEST.fullmatch(path) or path in existing_tests):
+                _reject('Zeus may only add an explicitly reviewed new test file')
         scope = [trusted['projekt_slug'] + '/', 'zeus_tests/' + trusted['projekt_slug'] + '/'] if trusted['typ'] == 'projekt' else changed
         entries = _git(db, 'ls-tree', '-r', '-l', '-z', trusted['commit_sha'], '--', *scope, limit=metadata_limit).split(b'\0')
         tree = {}
@@ -266,4 +274,5 @@ def validate_publication(repo, bundle, manifest, test_result, trusted):
     ref = ('zeus/p-' + trusted['projekt_slug'] if trusted['typ'] == 'projekt' else 'zeus/b-' + trusted['task_id'][:8]) + '-' + str(trusted['run_id'])
     return {'schema': 1, **{k: trusted[k] for k in IDENTITY}, 'mal_ref': ref,
             'changed_paths': changed, 'tree_bytes': total, 'validated': True}
+
 

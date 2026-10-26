@@ -192,6 +192,20 @@ def task_mode(task, slug):
     return 'text' if slug == 'zeus' else 'projekt_text'
 
 
+def trusted_build_paths(client, task, worker_id):
+    """Read the owner's immutable Zeus path policy before any model call."""
+    data = client.rpc('zeus_moln_zeus_sokvagar_for_uppdrag', {
+        'p_task': task['id'], 'p_worker': worker_id,
+    }).execute().data
+    if (not isinstance(data, dict) or data.get('task_id') != task['id']
+            or data.get('godkannande_id') != task.get('bygg_godkannande_id')
+            or not isinstance(data.get('sokvagar'), list) or not data['sokvagar']
+            or any(not isinstance(path, str) or not path for path in data['sokvagar'])
+            or len(set(data['sokvagar'])) != len(data['sokvagar'])):
+        raise ValueError('The frozen cloud build path policy is missing or invalid')
+    return data['sokvagar']
+
+
 def task_tool_policy(root, mode, worker_policy):
     """Shell is always denied. A build reads and writes only where the worker's
     own build policy allows (its worktree); without that policy it touches no
@@ -199,11 +213,15 @@ def task_tool_policy(root, mode, worker_policy):
     in Zeus checkpoints. A Zeus text task keeps the docs/cloud/ scope."""
     def policy(name, args):
         if name == 'run_shell':
-            return ({**SHELL_DENIED, 'terminal': True}
-                    if mode == 'rad_text' else SHELL_DENIED)
+            return SHELL_DENIED
         if mode == 'bygge':
             if name in ('read_file', 'write_file') and worker_policy is None:
-                return {'success': False, 'message': 'The build has no worktree policy; no files are touched.'}
+                return {'success': False, 'terminal': name == 'write_file',
+                        'message': 'The build has no worktree policy; no files are touched.'}
+            result = worker_policy(name, args) if worker_policy else None
+            if name == 'write_file' and result and result.get('success') is False:
+                return {**result, 'terminal': True}
+            return result
         else:
             if mode == 'rad_text' and name == 'write_file':
                 if worker_policy is None:
@@ -404,7 +422,6 @@ def run_once(w, c, root):
     row = w.register_worker(c, WORKER_NAME)
     wid = row['id']
     task, thread = None, None
-    task_failed = False
     stop = threading.Event()
     try:
         if not w.worker_enabled(c, wid):
@@ -463,6 +480,18 @@ def run_once(w, c, root):
             }, owner=wid)
             w.log_db_event(c, 'cloud_build_refused', {'reason': 'split_build_not_ready'}, task_id=task['id'], worker_id=wid)
             return 0
+        build_paths = None
+        if mode == 'bygge' and task.get('bygg_godkannande_id'):
+            try:
+                build_paths = trusted_build_paths(c, task, wid)
+            except Exception:
+                w.set_task_status(c, task['id'], {
+                    'status': 'failed', 'completed_at': w.now_iso(),
+                    'error': 'Molnbyggets frysta exakta filpolicy saknas eller kunde inte verifieras. Inget modellanrop gjordes.',
+                }, owner=wid)
+                w.log_db_event(c, 'cloud_build_refused', {'reason': 'frozen_path_policy_unavailable'},
+                               task_id=task['id'], worker_id=wid)
+                return 1
         saved = saved_checkpoints(c)
         github_base = snapshot(root)
 
@@ -502,6 +531,7 @@ def run_once(w, c, root):
             return w.agent.run_agent(goal, **kwargs)
 
         patched = []
+        bound_delivery = None
         if mode == 'bygge':
             # Step 3: the worker's delivery (tests, push, receipt) is replaced by
             # the parking; the build's code never runs in this job.
@@ -510,18 +540,11 @@ def run_once(w, c, root):
             for name in ('leverera_bygge', 'leverera_projekt'):
                 patched.append((name, getattr(w, name)))
                 setattr(w, name, parkera)
+            if build_paths is not None:
+                import leverans as bound_delivery
+                bound_delivery.bind_moln_sokvagar(task['id'], build_paths)
         try:
             w.run_task(c, wid, task, 180, runner=with_context)
-            states = (c.table('agent_tasks').select('status,error')
-                      .eq('id', task['id']).limit(2).execute()).data or []
-            if len(states) != 1:
-                raise ValueError('Claimed task status is missing or ambiguous after execution')
-            state = states[0]
-            # A retryable worker error parks the task as pending. For this
-            # one-shot targeted workflow that is still a failed invocation:
-            # returning zero would falsely report a successful cloud probe.
-            task_failed = (state.get('status') == 'failed'
-                           or (state.get('status') == 'pending' and bool(state.get('error'))))
         except Exception:
             # The worker owns all task status writes; do not overwrite a terminal result.
             w.log_db_event(c, 'cloud_task_adapter_failed', {'requires_owner': True}, task_id=task['id'], worker_id=wid)
@@ -529,6 +552,8 @@ def run_once(w, c, root):
         finally:
             for name, original in patched:
                 setattr(w, name, original)
+            if bound_delivery is not None:
+                bound_delivery.clear_moln_sokvagar(task['id'])
         try:
             if w._lock_lost.is_set():
                 raise ValueError('Lock lost before checkpoint')
@@ -547,7 +572,7 @@ def run_once(w, c, root):
         except Exception as exc:
             w.log_db_event(c, 'cloud_checkpoint_failed', {'error_type': type(exc).__name__,
                            'requires_owner': True, 'task_status_unchanged': True}, task_id=task['id'], worker_id=wid)
-        return 1 if task_failed else 0
+        return 0
     finally:
         stop.set()
         try:

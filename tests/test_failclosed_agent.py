@@ -142,6 +142,26 @@ class AgentFailClosedTests(unittest.TestCase):
         self.assertFalse(result["success"])
         self.assertTrue(result["terminal"])
 
+    def test_build_write_policy_denial_is_terminal_before_second_model_call(self):
+        denied = {
+            "success": False,
+            "message": "path is not in the frozen build allowlist",
+        }
+        policy = cloud_runtime.task_tool_policy(
+            Path.cwd(), "bygge", lambda name, args: denied,
+        )
+        with mock.patch.object(
+            agent, "ask_agent",
+            return_value=response(args={"path": "third.py", "content": "no"}),
+        ) as ask, mock.patch.object(agent, "execute_tool") as execute:
+            outcome = agent._run_agent(
+                "test", abort_check=lambda: False, tool_policy=policy,
+            )
+        self.assertEqual(outcome["status"], "failed")
+        self.assertIn("frozen build allowlist", outcome["summary"])
+        self.assertEqual(ask.call_count, 1)
+        execute.assert_not_called()
+
     def test_owner_facing_reason_preserves_max_tokens_and_repeat(self):
         self.assertIn("max_tokens", worker.agent_fel_orsak({
             "status": "max_tokens", "summary": "max_tokens",

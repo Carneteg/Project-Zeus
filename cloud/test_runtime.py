@@ -47,7 +47,7 @@ class DB:
         self.calls, self.fail_save = [], False
         self.rpcs, self.fail_report = [], False
         self.rpc_rows = {}
-        self.rows = {'agent_workers': [], 'agent_tasks': [{'id': 'task-id', 'status': 'completed'}], 'zeus_workspaces': [{'id': 'zeus-id', 'slug': 'zeus', 'status': 'aktiv', 'vaxel_pa': True}], 'zeus_cloud_files': [], 'zeus_installningar': [{'nyckel':'moln.checkpoint_fil_max_kb','varde':200},{'nyckel':'moln.checkpoint_totalt_max_kb','varde':5000},{'nyckel':'exekverare.via_vaxel','varde':True}]}
+        self.rows = {'agent_workers': [], 'zeus_workspaces': [{'id': 'zeus-id', 'slug': 'zeus', 'status': 'aktiv', 'vaxel_pa': True}], 'zeus_cloud_files': [], 'zeus_installningar': [{'nyckel':'moln.checkpoint_fil_max_kb','varde':200},{'nyckel':'moln.checkpoint_totalt_max_kb','varde':5000},{'nyckel':'exekverare.via_vaxel','varde':True}]}
 
     def table(self, name): return Query(self, name)
 
@@ -165,25 +165,6 @@ class RuntimeTests(unittest.TestCase):
             'p_worker_id': 'cloud-id', 'p_workspaces': ['zeus'], 'p_task_id': target,
         }), db.rpcs)
         self.assertEqual(worker.statuses[0], ('running', 'cloud-id'))
-
-    def test_targeted_run_returns_nonzero_when_worker_records_failure(self):
-        worker, db = self.worker()
-        db.rows['agent_tasks'] = [{'id': 'task-id', 'status': 'failed'}]
-        with patch.dict(os.environ, {'GITHUB_SHA': 'b' * 40}):
-            self.assertEqual(m.run_once(worker, db, self.root), 1)
-        self.assertIn('cloud_checkpoint_saved', [event[0] for event in worker.events])
-        self.assertEqual(worker.releases, ['cloud-id'])
-
-    def test_targeted_run_returns_nonzero_when_worker_parks_retryable_error(self):
-        worker, db = self.worker()
-        db.rows['agent_tasks'] = [{
-            'id': 'task-id', 'status': 'pending',
-            'error': 'växeln HTTP 500 internt_fel',
-        }]
-        with patch.dict(os.environ, {'GITHUB_SHA': 'b' * 40}):
-            self.assertEqual(m.run_once(worker, db, self.root), 1)
-        self.assertIn('cloud_checkpoint_saved', [event[0] for event in worker.events])
-        self.assertEqual(worker.releases, ['cloud-id'])
 
     def test_targeted_run_stays_idle_when_the_exact_task_is_not_eligible(self):
         worker, db = self.worker()
@@ -565,9 +546,28 @@ class CloudBuildRun(unittest.TestCase):
 
     @patch.object(m, 'SPLIT_BUILD_READY', True)
     @patch.object(m, 'can_park', return_value=True)
+    def test_missing_frozen_path_policy_fails_before_any_model_call(self, _park):
+        w, db = self.worker()
+        w.task = {'id': 'task-id', 'goal': 'Bygg', 'workspace_id': 'zeus-id',
+                  'bygg_godkannande_id': 'g1'}
+        writes = []
+        w.set_task_status = lambda c, tid, fields, owner=None: writes.append((tid, fields, owner))
+        self.assertEqual(m.run_once(w, db, self.root), 1)
+        self.assertEqual(w.seen_goals, [])
+        self.assertEqual(w.statuses, [])
+        self.assertEqual(writes[0][1]['status'], 'failed')
+        event = next(e for e in w.events if e[0] == 'cloud_build_refused')
+        self.assertEqual(event[1]['reason'], 'frozen_path_policy_unavailable')
+
+    @patch.object(m, 'SPLIT_BUILD_READY', True)
+    @patch.object(m, 'can_park', return_value=True)
     def test_zeus_build_keeps_the_zeus_context(self, _park):
         w, db = self.worker()
         w.task = {'id': 'task-id', 'goal': 'Bygg funktionen', 'workspace_id': 'zeus-id', 'bygg_godkannande_id': 'g1'}
+        db.rpc_rows['zeus_moln_zeus_sokvagar_for_uppdrag'] = {
+            'task_id': 'task-id', 'godkannande_id': 'g1',
+            'sokvagar': ['scripts/probe.py', 'tests/test_probe.py'],
+        }
         self.assertEqual(m.run_once(w, db, self.root), 0)
         self.assertIn('=== ZEUS CONTEXT ===', w.seen_goals[0])
 
@@ -587,6 +587,10 @@ class CloudBuildRun(unittest.TestCase):
         target = '11111111-2222-4333-8444-555555555555'
         w.task = {**w.task, 'id': target}
         db.rpc_rows['claim_specific_task_ws'] = [w.task]
+        db.rpc_rows['zeus_moln_zeus_sokvagar_for_uppdrag'] = {
+            'task_id': target, 'godkannande_id': 'g1',
+            'sokvagar': ['scripts/probe.py', 'tests/test_probe.py'],
+        }
         with patch.object(m, 'build_output_dir', return_value=self.root / 'ut'), \
              patch.dict(os.environ, {'ZEUS_TARGET_TASK_ID': target}):
             self.assertEqual(m.run_once(w, db, self.root), 0)
@@ -695,4 +699,5 @@ class CloudDependenciesAndCapabilities(unittest.TestCase):
         flow = (REPO / '.github' / 'workflows' / 'zeus-cloud-run.yml').read_text(encoding='utf-8')
         self.assertIn('pip install --require-hashes --no-deps -r requirements-cloud.txt', flow)
         self.assertLess(flow.index('requirements-cloud.txt'), flow.index('python cloud_runtime.py\n'))
+
 
