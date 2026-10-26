@@ -65,26 +65,8 @@ jobs:
         env:
           ZEUS_TARGET_TASK_ID: ${{ inputs.task_id }}
         run: python -c 'import os,re; raise SystemExit(0 if re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", os.environ.get("ZEUS_TARGET_TASK_ID", "")) else 1)'
-  bind_dispatch:
-    needs: gate
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment: zeus-cloud
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: Bind this exact first-attempt workflow to the database nonce
-        env:
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          ZEUS_TARGET_TASK_ID: ${{ inputs.task_id }}
-          ZEUS_V5_MARKER: ${{ inputs.v5_marker }}
-          ZEUS_V5_DISPATCH_NONCE: ${{ inputs.v5_dispatch_nonce }}
-          ZEUS_V5_SHA: ${{ inputs.v5_sha }}
-        run: python -m cloud.v5_dispatch bind
   prepare:
-    needs: bind_dispatch
+    needs: gate
     runs-on: ubuntu-latest
     timeout-minutes: 7
     environment: zeus-cloud
@@ -97,6 +79,14 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Bind this exact first-attempt workflow to the database nonce
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ZEUS_TARGET_TASK_ID: ${{ inputs.task_id }}
+          ZEUS_V5_MARKER: ${{ inputs.v5_marker }}
+          ZEUS_V5_DISPATCH_NONCE: ${{ inputs.v5_dispatch_nonce }}
+          ZEUS_V5_SHA: ${{ inputs.v5_sha }}
+        run: python -m cloud.v5_dispatch bind
       - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
         with:
           python-version: '3.12'

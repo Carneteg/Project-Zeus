@@ -34,10 +34,13 @@ class WorkflowIsolation(unittest.TestCase):
         self.assertIn('python -m cloud.test_job', isolated)
         self.assertIn("if: needs.agent.outputs.build_ready == 'true'", isolated)
         self.assertIn('run: python -m cloud.agent_job', blocks['agent'])
-        self.assertEqual(blocks['prepare'].splitlines()[0].strip(), 'needs: bind_dispatch')
-        self.assertIn('needs: gate', blocks['bind_dispatch'])
-        self.assertIn('python -m cloud.v5_dispatch bind', blocks['bind_dispatch'])
-        self.assertIn('SUPABASE_SERVICE_ROLE_KEY:', blocks['bind_dispatch'])
+        self.assertEqual(blocks['prepare'].splitlines()[0].strip(), 'needs: gate')
+        self.assertIn('python -m cloud.v5_dispatch bind', blocks['prepare'])
+        self.assertIn('SUPABASE_SERVICE_ROLE_KEY:', blocks['prepare'])
+        self.assertLess(blocks['prepare'].index('python -m cloud.v5_dispatch bind'),
+                        blocks['prepare'].index('actions/setup-python@'))
+        self.assertLess(blocks['prepare'].index('python -m cloud.v5_dispatch bind'),
+                        blocks['prepare'].index('ZEUS_PRODUKTER_TOKEN'))
         for value in ('GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT', 'GITHUB_WORKFLOW_REF',
                       'GITHUB_REF', 'GITHUB_SHA'):
             self.assertIn(value, Path(__file__).with_name('v5_dispatch.py').read_text())
