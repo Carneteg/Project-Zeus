@@ -60,12 +60,12 @@ ingen produktion har ändrats av denna PR.
 
 167 får i drift installeras först efter 163 (styrkontrakt), 164 (okänd
 Växelkostnad i alla klasser), 165 (exakt molnfilpolicy) och 166 (okänd
-Kain-kostnad som NULL). En Supabase-installation kräver ledgerparen
-`version=163, name=zeus_styrkontrakt`, `version=164,
-name=vaxel_osaker_alla_klasser`, `version=165,
-name=moln_exakt_filpolicy` och `version=166,
-name=kain_unknown_cost_null`. Därutöver verifieras alltid de funktionella
-objekten: governance-bindningen och dess oföränderliga Växelfält, 164:s
+Kain-kostnad som NULL). Installationsgrinden godtar båda Supabase-formaten: CLI-filer ger ledgerparet
+`version=163, name=zeus_styrkontrakt`, medan Management API/MCP ger en
+14-siffrig tidsstämpel som version och namnet `163_zeus_styrkontrakt`.
+Samma regel gäller 164–166. Namnet måste fortfarande bära exakt reserverat
+migrationsnummer och förväntat migrationsnamn. Därutöver verifieras alltid de
+funktionella objekten: governance-bindningen och dess oföränderliga Växelfält, 164:s
 privata avstämningskontext och `osaker`-index, 165:s filpolicy samt 166:s
 nullable/finita Kain-kostnad och spärrtriggers. Objektkontrollerna körs även
 när migrationsledgern saknas; det finns ingen tidig retur. `STATUS.json`
