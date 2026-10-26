@@ -1392,6 +1392,21 @@ Granska hela slutdiffen och CI på exakt PR-head före merge. Ingen modell,
 workflow, SQL, drift eller betalt prov startas av denna dokumentationsändring.
 
 
+### 2026-10-26 — Till oberoende Codex/Claude: truthful provider availability
+
+Review the exact final head of the provider-availability draft branch before merge. Check catalog/implementation/test/live distinctions, enforcement before secret/reservation, valid shadow preserving existing operation, precise receipt/workspace/provider/model binding, exact price-field matching and expiry during authentication, and unchanged budget/unknown-cost behavior. No provider activation or SQL is included. A separate owner decision and atomic setting/attestation installation is required to activate enforcement; migrations 163–166 are untouched. Local 41/41 offline tests + 2/2 focused contract tests and strict TypeScript checks pass; full CI and independent final-head review are pending. See docs/reviews/PROVIDER-AVAILABILITY-20261026.md.
+
+
+### 2026-10-26 — PR243: request a new exact-head review after 2xP2 correction
+
+The prior review on `52aa4c7` is superseded for approval purposes. Inspect the new generation/fingerprint-bound revalidation before secret, OAuth, reservation and transport, including confirmed-only cleanup of a definitely-unsent reservation. 52/52 offline tests cover deterministic 24h−50ms/+100ms expiry at receipt/reservation, revocation during secret read, generation edits, current read failures and changed price. Three focused contract/checksum tests and strict TypeScript checks pass. No activation/SQL/merge; full new-head CI and independent review remain mandatory.
+
+
+### 2026-10-26 — PR243: atomic snapshot RPC must precede activation
+
+The 43cd2adf split-read correction remains unapproved: live price could change during the last policy GET. The next head requires zeus_vaxel_availability_snapshot_v1, one service-role-only database snapshot returning exact-route policy and price together; missing RPC fails closed at each sensitive boundary. This PR provides no migration or executable ad-hoc SQL. A future migration after167 (preliminary168, not reserved here) must prove atomicity/ACL before activation.61/61 offline tests,3/3 contracts/checksums and strict TS pass; mock tests do not prove database atomicity. Independent review and full new-head CI remain required.
+
+
 ### 2026-10-26 — Granska ersättaren till draft PR228
 
 Separat draft bygger styrkontrakt 163 från main c3e132cafce32ac4739fd6320c380a5b798e21dc; gamla PR228 lämnas orörd. Granska exakt sluthead: version/SHA, append-only- och update-guards, deny-by-default RLS och FK-index samt governance-eskalering ovanpå main:s striktare bokföringsväg. 161:s två authenticated SECURITY DEFINER-API:er är baseline; inga behörigheter ändras och tests/db/governance_acl_163.sql ska bevisa ägargrinden med riktiga roller i en återrullad CI-fixtur. Kräv full grön CI, oberoende review och isolerad Supabase Advisor-kontroll. Produktion förblir blockerad av de fyra false-flaggorna; #226 ska använda 164 och bevara 163:s update guard. Ingen merge/install eller modellstart auktoriseras av denna handoff.

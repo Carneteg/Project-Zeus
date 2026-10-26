@@ -29,6 +29,7 @@ import {
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
 } from "./core.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
+import { AVAILABILITY_SETTING, AVAILABILITY_SNAPSHOT_RPC, availabilityMode, freshPriceSnapshot, policyFingerprint, providerAvailability, routeAttestation, verifiedReceipt } from "./availability.ts";
 import { parseServiceAccount, VERTEX, vertexModel, vertexRegion, vertexToken, vertexUrl } from "../_shared/vertex.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -164,6 +165,45 @@ Deno.serve(async (req: Request) => {
       const price = prices.find((p) => p.provider === route.provider && p.model === route.model);
       const reason = skipReason(route, ws[0].tillatna_leverantorer, active, price);
       if (reason) { await skip(route, steg, reason); continue; }
+      // Policy v1 is opt-in until attestations and activation are installed
+      // atomically. Neither a catalog flag nor a saved key is a live receipt.
+      const availability = settings[AVAILABILITY_SETTING];
+      const mode = availabilityMode(availability);
+      const decision = policyFingerprint(availability);
+      if (mode === "invalid") { await skip(route, steg, "ogiltig tillgänglighetspolicy"); continue; }
+      if (mode === "enforce") {
+        const attestation = routeAttestation(availability, r.workspace, route);
+        if (!attestation) { await skip(route, steg, "modellen saknar versionsbundet livekvitto"); continue; }
+        if (!freshPriceSnapshot(attestation.price_snapshot, price!, new Date())) {
+          await skip(route, steg, "modellen saknar aktuell verifierad prissnapshot"); continue;
+        }
+        let receipt: unknown;
+        try {
+          const receipts = await db(`zeus_vaxel_log?id=eq.${attestation.receipt_id}&workspace_id=eq.${wsId}&select=id,workspace_id,provider,model,status,tokens_in,tokens_out,kostnad_sek,fel,created_at`) as unknown[];
+          receipt = receipts.length === 1 ? receipts[0] : null;
+        } catch { receipt = null; }
+        if (!providerAvailability(route.provider, verifiedReceipt(receipt, attestation, wsId, new Date()), true).callable) {
+          await skip(route, steg, "modellens livekvitto kunde inte verifieras"); continue;
+        }
+      }
+      // Policy and current price must come from ONE server-side database
+      // snapshot. Separate GETs cannot establish a coherent decision epoch.
+      // Enforced mode stops if the future service_role-only RPC is absent.
+      const currentDecision = async (): Promise<boolean> => {
+        if (mode !== "enforce") return true;
+        try {
+          const snapshot = await db(`rpc/${AVAILABILITY_SNAPSHOT_RPC}`, {
+            method: "POST", body: JSON.stringify({ p_workspace: r.workspace, p_provider: route.provider, p_model: route.model }),
+          }) as { contract_version?: unknown; workspace?: unknown; provider?: unknown; model?: unknown; policy?: unknown; prices?: unknown } | null;
+          if (!snapshot || snapshot.contract_version !== 1 || snapshot.workspace !== r.workspace ||
+              snapshot.provider !== route.provider || snapshot.model !== route.model || decision === null ||
+              policyFingerprint(snapshot.policy) !== decision || !Array.isArray(snapshot.prices) || snapshot.prices.length !== 1) return false;
+          const current = routeAttestation(snapshot.policy, r.workspace, route);
+          const now = new Date();
+          return current !== null && freshPriceSnapshot(current.price_snapshot, snapshot.prices[0] as Price, now) &&
+            freshPriceSnapshot(current.price_snapshot, price!, now);
+        } catch { return false; }
+      };
       const nyckelOrsak = keySkipReason(nyckel.get(route.provider), new Date(), viloMinuter);
       if (nyckelOrsak) { await skip(route, steg, nyckelOrsak); continue; }
 
@@ -190,6 +230,9 @@ Deno.serve(async (req: Request) => {
 
       // Nyckeln läses internt; den lämnar aldrig funktionen. Saknas den
       // hoppas modellen över (0.8).
+      if (!await currentDecision()) {
+        await skip(route, steg, "tillgänglighetsbeslutet återkallades eller löpte ut före nyckelläsning"); continue;
+      }
       let key: string;
       try {
         key = await db("rpc/zeus_edge_read_secret", {
@@ -205,6 +248,9 @@ Deno.serve(async (req: Request) => {
       if (vertex) {
         const sa = parseServiceAccount(key);
         if ("orsak" in sa) { await skip(route, steg, sa.orsak); continue; }
+        if (!await currentDecision()) {
+          await skip(route, steg, "tillgänglighetsbeslutet återkallades eller löpte ut före OAuth"); continue;
+        }
         try {
           key = await vertexToken(sa);
         } catch (e) {
@@ -215,6 +261,9 @@ Deno.serve(async (req: Request) => {
       }
 
       // 6. Reservera. Triggern avgör; ett nej blir kontraktets felkod.
+      if (!await currentDecision()) {
+        await skip(route, steg, "tillgänglighetsbeslutet återkallades eller löpte ut före reservation"); continue;
+      }
       try {
         anropId = await insertLog({
           ...base, provider: route.provider, model: route.model, steg,
@@ -231,6 +280,16 @@ Deno.serve(async (req: Request) => {
       }
 
       // 7. Leverantören.
+      if (!await currentDecision()) {
+        // The provider has definitely not been called. Only a confirmed finish
+        // may release this unsent reservation; failure leaves it fail-closed.
+        try {
+          await finish(anropId, { status: "fel", kostnad_sek: 0, fel: "availability_stopped_before_transport" });
+        } catch {
+          return json(500, errorBody("internt_fel", "den osända reservationen kunde inte avslutas", trace, anropId, hoppade));
+        }
+        return json(409, errorBody("ingen_modell", "tillgänglighetsbeslutet återkallades eller löpte ut före transport", trace, anropId, hoppade));
+      }
       forsok++;
       const started = Date.now();
       let status: number | null = null;

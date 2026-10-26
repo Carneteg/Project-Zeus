@@ -62,7 +62,7 @@ CHECKSUMS = {
     "moln/korning.schema.json": "e357f089200a98019ae7537e4810ef452c7ac00a440148b1294c6fe5954fc4a0",
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
-    "providers.json": "7f7078f2df8fcae7e7c2fae27410b0aca3879b688c90e8c460df323904308ada",
+    "providers.json": "e983a41bec7a87a648550f5849cbe659bb7f019d53aa0e2cacbe8ed01905c6a8",
     "rad/skill.schema.json": "cd6ca2e349049970518f938f8182f55a240f6fa04e24ad5c96a18df370d8fa61",
     "rad/skills/domaren.json": "0b80beb617beecd2206a7bd88e26091439d2d95b393164c042b22247fd607bdc",
     "rad/skills/refraim-trust-transparency.json": "0a5c56887aed29abde445caf7669af54a3987a9272dec3b1327b42ece0c44d2a",
@@ -647,6 +647,27 @@ class Leverantorer(unittest.TestCase):
         self.assertIsNotNone(m, "contract.ts saknar IMPLEMENTERADE")
         self.assertEqual(re.findall(r'"([a-z_]+)"', m.group(1)),
                          [p["id"] for p in self.prov["leverantorer"] if p["kan_anropas_av_vaxeln"]])
+
+    def test_provider_availability_does_not_turn_catalog_or_tests_into_live_proof(self):
+        self.assertEqual(self.prov["availability_policy"]["version"], 1)
+        self.assertEqual(self.prov["availability_policy"]["default_runtime_mode"], "shadow")
+        self.assertTrue(self.prov["availability_policy"]["requires_generation"])
+        self.assertFalse(self.prov["availability_policy"]["snapshot_rpc_installed_by_this_change"])
+        implemented = {"anthropic", "gemini_vertex_eu", "moonshot", "mistral"}
+        for provider in self.prov["leverantorer"]:
+            state = provider["availability"]
+            self.assertTrue(state["catalogued"])
+            self.assertEqual(state["implemented"], provider["id"] in implemented)
+            self.assertEqual(state["tested"], state["implemented"])
+            self.assertEqual(state["implemented"], provider["kan_anropas_av_vaxeln"])
+            self.assertFalse(state["live_verified"])
+            self.assertFalse(state["callable"])
+            self.assertIsNone(state["live_evidence"])
+        runner = self.prov["non_provider_executors"][0]
+        self.assertEqual(runner["id"], "kain")
+        self.assertEqual(runner["aliases"], ["openclaw"])
+        self.assertFalse(runner["model_provider"])
+        self.assertFalse(runner["live_verified"])
 
     def test_default_allow_lists_match_the_migration(self):
         for slug, expected in self.prov["standard_tillatna"].items():
