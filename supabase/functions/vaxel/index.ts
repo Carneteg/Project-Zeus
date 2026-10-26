@@ -232,6 +232,7 @@ Deno.serve(async (req: Request) => {
       forsok++;
       const started = Date.now();
       let status: number | null = null;
+      let phase = "transport";
       try {
         const res = await fetch(url, {
           method: "POST",
@@ -242,9 +243,11 @@ Deno.serve(async (req: Request) => {
           body: JSON.stringify(payload),
         });
         status = res.status;
+        phase = "response";
         const data = await res.json();
         if (!res.ok) {
           lastError = `${route.model}: HTTP ${res.status} ${data?.error?.type ?? data?.type ?? ""}`.trim();
+          phase = "accounting";
           await finish(anropId, { status: "fel", kostnad_sek: 0, latency_ms: Date.now() - started, fel: lastError });
           // Slut på krediter eller avvisad nyckel: nyckelns status sätts, så att
           // resten av anropet och kommande anrop hoppar över leverantören.
@@ -263,11 +266,19 @@ Deno.serve(async (req: Request) => {
           return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
         }
         // 8. Avsluta loggraden med verklig kostnad.
+        const rawUsage = data.usage;
+        const requiredUsage = openai ? ["prompt_tokens", "completion_tokens"] : ["input_tokens", "output_tokens"];
+        if (!rawUsage || requiredUsage.some((k) =>
+          typeof rawUsage[k] !== "number" || !Number.isFinite(rawUsage[k]) || rawUsage[k] < 0)) {
+          throw new Error("usage_missing");
+        }
         const svar = openai ? fromOpenAIChat(data)
           : { content: data.content ?? [], stop_reason: data.stop_reason ?? null,
               usage: (data.usage ?? { input_tokens: 0, output_tokens: 0 }) as Usage };
         const usage = svar.usage;
         const cost = actualCostSek(usage, price!);
+        if (!Number.isFinite(cost) || cost < 0) throw new Error("cost_invalid");
+        phase = "accounting";
         await finish(anropId, {
           status: "klar", kostnad_sek: cost, latency_ms: Date.now() - started,
           tokens_in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
@@ -279,10 +290,15 @@ Deno.serve(async (req: Request) => {
           content: svar.content, stop_reason: svar.stop_reason, usage, kostnad_sek: cost, hoppade,
         }));
       } catch (e) {
-        lastError = `${route.model}: ${(e as Error).name}`;
-        await finish(anropId, { status: "fel", kostnad_sek: 0, latency_ms: Date.now() - started, fel: lastError });
-        if (shouldFallBack(status)) continue;
-        return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
+        // The provider may already have billed this request. Preserve the
+        // reservation and never retry a different model on uncertain usage.
+        // Do not expose raw exceptions: they may contain credentials or prompts.
+        const accounting = phase === "accounting";
+        lastError = `${route.model}: ${accounting ? "bokforing_misslyckades" : "leverantorssvar_osakert"}; reservation behålls; HTTP ${status ?? "okänd"}`;
+        try {
+          await finish(anropId, { latency_ms: Date.now() - started, fel: lastError });
+        } catch { /* Original reservation remains durable even if metadata fails. */ }
+        return json(accounting ? 500 : 502, errorBody(accounting ? "internt_fel" : "leverantor_fel", lastError, trace, anropId, hoppade));
       }
     }
     if (forsok === 0) {
@@ -294,3 +310,4 @@ Deno.serve(async (req: Request) => {
     return json(errorStatus(fel), errorBody(fel, String((e as Error).message), trace, anropId, hoppade));
   }
 });
+
