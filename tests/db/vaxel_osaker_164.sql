@@ -28,8 +28,11 @@ grant select on osaker_fixture to service_role, authenticated;
 create temp table osaker_baseline as select zeus_budget_global_total() as exposure;
 
 -- Task-bound records exercise 163's immutable task/version/SHA binding.
+select set_config('request.jwt.claims',
+ '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', true);
 insert into agent_tasks(goal, workspace_id, budget_sek, status)
  select 'selftest-164', id, 20, 'cancelled' from zeus_workspaces where slug = 'zeus';
+select set_config('request.jwt.claims', '', true);
 
 do $$
 declare k text; purpose text; lid uuid;
