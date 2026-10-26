@@ -524,3 +524,6 @@ Projektunderlag får inte läsas olika beroende på vald modell. Workern ska fry
 ### 2026-10-26 — Governance-bindning kräver ACL, RLS och FK-index
 
 Vid filewise-rebase ska nya kostnads-/usage-grindar på main bevaras före governance-eskalering. ACL-revoke ersätter inte RLS på privata tabeller; index behövs på refererande FK-kolumner, även för en sammansatt version/SHA-nyckel. Skilj befintliga owner-only SECURITY DEFINER-API:er från nya advisorregressioner och bevisa både icke-ägarnekande och positiv ägaråtkomst med verkliga SQL-roller i en återrullad CI-fixtur. Ett mockprov är inte Supabase Advisor- eller produktionsbevis.
+
+
+- 2026-10-26, Codex: Governance-eskalering efter ett betalt svar får inte kasta bort observerad costUsd eller sessionId/runId. Bevara dem i ett strukturerat fel före avbrott, skilj observation från verifierat kostnadskvitto och sök markören i varje payload före textkonkatenering. Bevara även Git-filmoder vid API-baserad tree-rebase.

@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import hashlib
 import base64
+import math
 import os
 import stat
 import subprocess
@@ -45,9 +46,43 @@ def _governed_prompt(prompt: str) -> str:
     return GOVERNANCE_SYSTEM + "\n\n" + prompt
 
 
-def _governance_flag(text: str) -> str | None:
-    stripped = text.lstrip()
-    return stripped[:500] if stripped.startswith(GOVERNANCE_FLAG) else None
+def _governance_flag(value: object) -> str | None:
+    # Inspect each payload value before joining text. A normal first payload
+    # must not hide an escalation in a later text or tool-shaped payload.
+    pending = [value]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, str):
+            stripped = item.lstrip()
+            if stripped.startswith(GOVERNANCE_FLAG):
+                return stripped[:500]
+        elif isinstance(item, list):
+            pending.extend(reversed(item))
+        elif isinstance(item, dict):
+            pending.extend(reversed(list(item.values())))
+    return None
+
+
+class GovernanceEscalation(RuntimeError):
+    """Observed telemetry for a blocked response; never a verified receipt."""
+
+    def __init__(self, flag: str, data: dict):
+        try:
+            self.observed_cost_usd = _cost_usd(data)
+        except RuntimeError:
+            self.observed_cost_usd = None
+        try:
+            self.external_id = _external_id(data)
+        except RuntimeError:
+            self.external_id = None
+        # main and the poller already retain redacted stderr after a failed
+        # runner. Keep this bounded so telemetry survives that existing path.
+        super().__init__(json.dumps({
+            "kind": "governance_escalation",
+            "observed_cost_usd": self.observed_cost_usd,
+            "external_id": redact(self.external_id) if self.external_id else None,
+            "flag": redact(flag),
+        }, ensure_ascii=False))
 
 OPENCLAW_PATH = Path("/usr/bin/openclaw")
 OPENCLAW_SHA256_PATH = Path("/etc/zeus/openclaw.sha256")
@@ -86,7 +121,8 @@ def _cost_usd(data: dict) -> float:
         value: object = data
         for key in path:
             value = value.get(key) if isinstance(value, dict) else None
-        if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0:
+        if (isinstance(value, (int, float)) and not isinstance(value, bool)
+                and value >= 0 and math.isfinite(value)):
             return float(value)
     raise RuntimeError("openclaw saknar maskinläsbar costUsd; nästa pass stoppas")
 
@@ -173,10 +209,14 @@ def _run_agent(binary: str, prompt: str, timeout_seconds: int) -> tuple[str, flo
         data = json.loads(completed.stdout)
     except ValueError as error:
         raise RuntimeError("openclaw stdout var inte ren JSON") from error
+    if isinstance(data, dict):
+        nested = data.get("result")
+        flag = _governance_flag(data.get("payloads")) or _governance_flag(
+            nested.get("payloads") if isinstance(nested, dict) else None
+        )
+        if flag is not None:
+            raise GovernanceEscalation(flag, data)
     text = _reply_text(data)
-    flag = _governance_flag(text)
-    if flag is not None:
-        raise RuntimeError("governance_escalation: " + redact(flag))
     return text, _cost_usd(data), _external_id(data)
 
 

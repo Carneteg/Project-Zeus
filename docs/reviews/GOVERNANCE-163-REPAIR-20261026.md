@@ -54,3 +54,15 @@ ersätter inte det produktionsvillkoret.
 - Budgetmarginal, full promptproveniens, Kain DB-attestering och pinnad
   systemkonfiguration står fortsatt `false`. Produktionsaktivering är
   blockerad tills separat granskad kontraktsversion implementerar dem.
+
+
+## Reviewrättning på efterföljande head
+
+`tests/db/selftest.sh` återfår mode `100755`. Kimi granskar varje payload
+före textkonkatenering, även nested/toolform och båda stödda omslag.
+`GovernanceEscalation` bär tillgänglig observerad costUsd och sessionId/runId
+till befintlig redigerad stderr-väg; saknad/icke-finit kostnad blir null,
+aldrig noll eller ett verifierat kvitto. Inget nästa pass eller completed-
+resultat produceras. Nya regressioner var röda på e65d1e8; governance/Kimi/
+poller56/56 efter rättning. SQL och fyra inaktiva flaggor är oförändrade.
+Full CI och oberoende review måste gälla nya slutheaden.

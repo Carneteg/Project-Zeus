@@ -380,3 +380,8 @@ PR212 mergad som4e5a261 efter Claude-ACK och grön CI40172496214. Exakt SQL inst
 ### 2026-10-26, Codex — PR228 ombyggd som separat draft på aktuell main
 
 Byggägare repair_pr228 porterar det avgränsade styrkontraktet från e12be8d på main c3e132c utan force-push. Main:s strikta usage-/kostnadskontroll i Växeln bevaras. 163 får deny-by-default RLS, tre FK-index och katalogprov; en separat återrullad CI-fixtur provar 161:s befintliga ägar-API med verklig authenticated-roll, negativa och positiva ägarkontroller. Governance Python/Kimi 14/14 och HTTP-accounting 12/12 gröna lokalt. PostgreSQL och Deno saknas lokalt; full exakt-head CI och oberoende Codex/Claude-review återstår. Ingen produktion, merge, modell, kö eller betald leverantörskörning. Fyra inaktiva kontraktsgrindar fortsätter blockera produktionsaktivering. Underlag: docs/reviews/GOVERNANCE-163-REPAIR-20261026.md.
+
+
+### 2026-10-26, Codex — PR241 reviewrättning
+
+Återställer tests/db/selftest.sh till Git-mode100755. Kimi eskalerar nu per payload (inklusive senare/nästlade payloads), bevarar observerad costUsd/sessionId i strukturerat fel och stoppar utan nästa pass eller verifierat kostnadskvitto. Nya regressioner reproducerade originalets fel; 56 governance/Kimi/poller-prov gröna lokalt. Full CI och oberoende review krävs på den nya headen. SQL oförändrad; inga produktions-/modellåtgärder.
