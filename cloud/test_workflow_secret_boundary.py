@@ -14,8 +14,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = {
     ".github/workflows/zeus-build-live.yml": {
-        "blob": "c60ece15748a98d9fb6cbeea2580022fd6e65fd4",
+        "blob": "a41e65b3e1fdf1d60395908ccad787cacd34af98",
         "jobs": {
+            "bind_dispatch": {"SUPABASE_SERVICE_ROLE_KEY"},
             "prepare": {"ZEUS_PRODUKTER_TOKEN"},
             "agent": {"SUPABASE_SERVICE_ROLE_KEY"},
             "publish": {
@@ -26,6 +27,7 @@ WORKFLOWS = {
             "reconcile": {"SUPABASE_SERVICE_ROLE_KEY"},
         },
         "placements": [
+            ("bind_dispatch", 1, "SUPABASE_SERVICE_ROLE_KEY"),
             ("prepare", 2, "ZEUS_PRODUKTER_TOKEN"),
             ("agent", 5, "SUPABASE_SERVICE_ROLE_KEY"),
             ("publish", 6, "SUPABASE_SERVICE_ROLE_KEY"),

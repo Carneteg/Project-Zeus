@@ -19,6 +19,8 @@ class WorkflowIsolation(unittest.TestCase):
         text = path.read_text()
         header = text.split('jobs:', 1)[0]
         self.assertIn('workflow_dispatch:', header)
+        for name in ('task_id:', 'v5_marker:', 'v5_dispatch_nonce:', 'v5_sha:'):
+            self.assertIn(name, header)
         self.assertNotIn('schedule:', header)
         self.assertNotIn('pull_request_target', text)
         self.assertIn('group: zeus-cloud-executor', header)
@@ -32,6 +34,13 @@ class WorkflowIsolation(unittest.TestCase):
         self.assertIn('python -m cloud.test_job', isolated)
         self.assertIn("if: needs.agent.outputs.build_ready == 'true'", isolated)
         self.assertIn('run: python -m cloud.agent_job', blocks['agent'])
+        self.assertEqual(blocks['prepare'].splitlines()[0].strip(), 'needs: bind_dispatch')
+        self.assertIn('needs: gate', blocks['bind_dispatch'])
+        self.assertIn('python -m cloud.v5_dispatch bind', blocks['bind_dispatch'])
+        self.assertIn('SUPABASE_SERVICE_ROLE_KEY:', blocks['bind_dispatch'])
+        for value in ('GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT', 'GITHUB_WORKFLOW_REF',
+                      'GITHUB_REF', 'GITHUB_SHA'):
+            self.assertIn(value, Path(__file__).with_name('v5_dispatch.py').read_text())
         self.assertIn('needs.prepare.outputs.products_sha', isolated)
         self.assertIn('live-build-${{ github.run_id }}-${{ github.run_attempt }}', blocks['publish'])
         self.assertIn('r.EXECUTION_APPROVED and r.SPLIT_BUILD_READY', blocks['gate'])
@@ -42,6 +51,8 @@ class WorkflowIsolation(unittest.TestCase):
         self.assertLess(text.index(rerun_gate), text.index('environment: zeus-cloud'))
         self.assertLess(text.index(rerun_gate), text.index('secrets.'))
         self.assertLess(text.index(rerun_gate), text.index('pip install'))
+        self.assertLess(text.index(rerun_gate), text.index('environment: zeus-cloud'))
+        self.assertLess(text.index(rerun_gate), text.index('python -m cloud.v5_dispatch bind'))
         self.assertNotIn('secrets.', blocks['gate'])
         self.assertIn("if: github.ref == 'refs/heads/main'", blocks['gate'])
         self.assertIn("if: always() && needs.gate.result == 'success' && needs.prepare.result == 'success'",
@@ -50,6 +61,8 @@ class WorkflowIsolation(unittest.TestCase):
                       blocks['reconcile'])
         self.assertEqual(text.count('uses: actions/checkout@'), text.count('persist-credentials: false'))
         self.assertNotIn('VERCEL_TOKEN', text)
+        self.assertIn("raise PublicationRejected('Targeted build produced no parked build')",
+                      Path(__file__).with_name('agent_job.py').read_text())
         actions = re.findall(r'uses: ([^\s]+)', text)
         self.assertTrue(actions)
         self.assertTrue(all(re.fullmatch(r'actions/[a-z-]+@[0-9a-f]{40}', a) for a in actions))
