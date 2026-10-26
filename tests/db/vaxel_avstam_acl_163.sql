@@ -56,6 +56,10 @@ begin
   end if;
   if not exists (select 1 from pg_class
        where oid='public.zeus_vaxel_avstam_context'::regclass and relrowsecurity)
+     or not exists (select 1 from pg_attribute c join pg_attribute l
+       on c.atttypid=l.atttypid and c.atttypmod=l.atttypmod
+       where c.attrelid='public.zeus_vaxel_avstam_context'::regclass and c.attname='target_cost'
+         and l.attrelid='public.zeus_vaxel_log'::regclass and l.attname='kostnad_sek')
      or exists (select 1 from pg_policy where polrelid='public.zeus_vaxel_avstam_context'::regclass)
      or exists (select 1 from pg_roles r cross join pg_class c
        where r.rolname in ('anon','authenticated','service_role')
@@ -168,15 +172,18 @@ begin
   perform set_config('zeus.vaxel_avstam_fn', '', true);
   perform set_config('request.jwt.claims',
     '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', true);
-  result := public.zeus_vaxel_avstam(f.log_id, 0.02);
+  -- Preserve the existing numeric(12,4) log rounding while audit/return retain
+  -- the supplied amount. The capability must match the actual stored cost.
+  result := public.zeus_vaxel_avstam(f.log_id, 0.020001);
   if result->>'status' is distinct from 'klar'
+     or (result->>'kostnad_sek')::numeric is distinct from 0.020001
      or not exists (select 1 from zeus_vaxel_log where id=f.log_id
        and status='klar' and kostnad_sek=0.02 and fel like '%avstämd av ägaren%'
        and styrkontrakt_version='zeus-governance-v1'
        and styrkontrakt_sha256='581503cf8c6d5600f7f4e136f2c574baeca9da7fcb5010022dda5b4c972060eb')
      or (select count(*) from agent_events where task_id=f.task_id
        and event_type='vaxel_avstamd' and data->>'anrop_id'=f.log_id::text
-       and (data->>'kostnad_sek')::numeric=0.02
+       and (data->>'kostnad_sek')::numeric=0.020001
        and (data->>'reservation_sek')::numeric=f.reservation) <> 1
      or exists (select 1 from public.zeus_vaxel_avstam_context) then
     raise exception 'owner reconciliation or exactly-once audit failed';

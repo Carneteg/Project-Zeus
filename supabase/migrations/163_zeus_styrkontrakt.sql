@@ -102,7 +102,8 @@ create table public.zeus_vaxel_avstam_context (
   backend_pid integer not null,
   transaction_id bigint not null,
   target_status text not null check (target_status in ('klar', 'fel')),
-  target_cost numeric not null
+  -- Samma precision som zeus_vaxel_log.kostnad_sek: jämför lagrat belopp.
+  target_cost numeric(12,4) not null
 );
 alter table public.zeus_vaxel_avstam_context enable row level security;
 revoke all on table public.zeus_vaxel_avstam_context from public, anon, authenticated, service_role;

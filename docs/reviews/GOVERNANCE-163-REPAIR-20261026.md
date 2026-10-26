@@ -103,6 +103,10 @@ inget audit-event och ingen markör. Positiv ägaravstämning ska ge exakt ett
 audit-event, bevara governance-bindningen och konsumera markören. Omprov på
 terminal rad nekas. Hela fixturen rullas tillbaka.
 
+Markörens målbelopp har samma numeric(12,4)-precision som loggen. Ett positivt
+prov med fler decimaler låser tidigare avrundningsbeteende och oförändrat
+audit-/returbelopp; katalogprovet kräver att kolumnernas typer förblir lika.
+
 Writer-inventering: samtliga162 migrationsfiler på main c3e132c kontrollerades
 mot GitHub-tree/blob-SHA. Andra loggskrivare är `zeus_vaxel_finish`,
 `zeus_vaxel_feedback` (endast godkand), samt fasta självtestfunktioner.
