@@ -36,6 +36,31 @@ do $$ declare tok uuid; j jsonb; c kain_uppdrag; begin
   raise exception '166 invalid historical fixture'; end if;
  insert into kain166_legacy values(c.id,c.task_id,tok,c.fence);
 end $$;
+-- States actually admitted by the pre166 RPC/trigger chain. Six fixtures
+-- span terminal completed/failed and nonterminal waiting_approval with NULL/0.
+create temp table kain166_state_matrix(task uuid,job uuid,initial_status text,artifact_zero boolean);
+grant select on kain166_state_matrix to service_role;
+do $$ declare tok uuid; j jsonb; c kain_uppdrag; st text; artifact boolean; begin
+ insert into kain_tokens(name,token_sha256,workspace_ids,agent_profiles)
+ select 'matrix-166',repeat('c',64),array[id],array['matrix-166'] from zeus_workspaces where slug='zeus'
+ returning id into tok;
+ foreach st in array array['failed','completed','waiting_approval'] loop
+  foreach artifact in array array[false,true] loop
+   j:=zeus_kain_uppdrag_skapa_v2('zeus','matrix-166-'||st||'-'||artifact,'matrix-166','{}',1,3,100);
+   select * into strict c from kain_claim(tok,'matrix-166',300);
+   perform kain_kor(tok,c.id,'matrix-166',c.fence);
+   perform kain_slutfor(tok,c.id,'matrix-166',c.fence,'failed',null,'unknown receipt',0,0,null);
+   if st<>'failed' then update agent_tasks set status=st where id=c.task_id; end if;
+   if artifact then
+    update agent_tasks set cost_sek=0 where id=c.task_id;
+    update kain_uppdrag set cost_sek=0 where id=c.id;
+   end if;
+   if not exists(select 1 from zeus_uppdrag_reservation where task_id=c.task_id and status='okand_kostnad') then
+    raise exception '166 invalid pre166 matrix state %/%',st,artifact; end if;
+   insert into kain166_state_matrix values(c.task_id,c.id,st,artifact);
+  end loop;
+ end loop;
+end $$;
 \ir ../../supabase/migrations/166_kain_unknown_cost_null.sql
 \ir ../../supabase/migrations/166_kain_unknown_cost_null.sql
 
@@ -160,6 +185,43 @@ begin
   raise exception '166 exposure must retain two NULL and two running reservations plus known cost'; end if;
  if zeus_manad_kostnad() is distinct from (select booked+1 from kain166_baseline) then
   raise exception '166 monetary booking mismatch'; end if;
+end $$;
+
+-- Real service_role can UPDATE tasks through its existing privileges; the
+-- trigger, rather than a fixture-only ACL denial, must reject every state edge.
+create temp table kain166_matrix_before as select zeus_budget_global_total() as exposure,zeus_manad_kostnad() as booked;
+set local role service_role;
+select set_config('request.jwt.claims','{"role":"service_role"}',true);
+do $$ declare r record; target text; begin
+ for r in select * from kain166_state_matrix loop
+  foreach target in array array['pending','claimed','running','waiting_approval','completed','failed','cancelled','done_test'] loop
+   if target=r.initial_status then
+    update agent_tasks set status=target where id=r.task; -- identity update is harmless
+   else
+    perform pg_temp.reject166(format('update agent_tasks set status=%L where id=%L',target,r.task),
+     'okänd kostnad måste stämmas av');
+   end if;
+  end loop;
+  perform pg_temp.reject166(format('update agent_tasks set cost_sek=%s where id=%L',
+    case when r.artifact_zero then 'null' else '0' end,r.task),'okänd kostnad måste stämmas av');
+  if r.initial_status in ('failed','completed') then
+   perform pg_temp.reject166(format($chain$do $step$ begin
+    update agent_tasks set status='waiting_approval' where id=%L;
+    update agent_tasks set status='cancelled' where id=%L;
+   end; $step$$chain$,r.task,r.task),'okänd kostnad måste stämmas av');
+  end if;
+ end loop;
+end $$;
+reset role;
+select set_config('request.jwt.claims','',true);
+do $$ begin
+ if exists(select 1 from kain166_state_matrix f join agent_tasks a on a.id=f.task
+   join zeus_uppdrag_reservation r on r.task_id=a.id where a.status<>f.initial_status
+    or a.cost_sek is distinct from case when f.artifact_zero then 0::numeric else null::numeric end
+    or r.status<>'okand_kostnad' or r.belopp_sek<>1)
+  or zeus_budget_global_total() is distinct from (select exposure from kain166_matrix_before)
+  or zeus_manad_kostnad() is distinct from (select booked from kain166_matrix_before) then
+  raise exception '166 state bypass changed reservation, cost or exposure'; end if;
 end $$;
 
 -- Both legacy zeroes must survive166 verbatim, but never override unknown.

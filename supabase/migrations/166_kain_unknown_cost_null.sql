@@ -81,17 +81,16 @@ begin
 end $$;
 
 -- Keep 146's accounting/reconciliation and 163's immutable governance intact.
--- A terminal NULL Kain result cannot become a queue item, cancellation or
--- fabricated zero. The existing explicit owner reconciliation changes the
+-- Central unknown cost forbids every status/cost change, independently of
+-- historical task/job state or zeroes. No intermediate status may reopen the
+-- shared146 terminal accounting trigger. Explicit owner reconciliation changes the
 -- reservation first, so a verified settlement can still book its amount.
 create or replace function public.kain_unknown_task_guard_166()
 returns trigger language plpgsql security definer set search_path=public as $$
 begin
-  if old.status in ('completed','failed','cancelled')
-     and exists(select 1 from public.kain_uppdrag k join public.zeus_uppdrag_reservation r on r.task_id=k.task_id
-       where k.task_id=old.id and k.status in ('completed','failed','cancelled')
-         and r.status='okand_kostnad')
-     and (new.status in ('pending','claimed','running','cancelled')
+  if exists(select 1 from public.kain_uppdrag k join public.zeus_uppdrag_reservation r on r.task_id=k.task_id
+       where k.task_id=old.id and r.status='okand_kostnad')
+     and (new.status is distinct from old.status
           or new.cost_sek is distinct from old.cost_sek) then
     raise exception 'kain_spärr: okänd kostnad måste stämmas av före ny körning eller frisläppning';
   end if;

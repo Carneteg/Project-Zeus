@@ -560,6 +560,33 @@ class PollerTest(unittest.TestCase):
                 mkdir.assert_not_called()
                 popen.assert_not_called()
 
+    def test_normal_null_result_reporting_denials_block_with_result_ready_state(self):
+        for error_type in (GatewayObehorig, GatewaySparr):
+            with self.subTest(error=error_type.__name__):
+                config, spool = self.sattupp()
+                poller = Poller(config)
+                def runner(*_, **__):
+                    (spool / f"result-{JOBB}.json").write_text(json.dumps({
+                        "status": "completed", "result": "synthetic", "cost_sek": None}))
+                    return FejkProcess(0)
+                with mock.patch.object(poller.gateway, "kor", return_value={}), \
+                     mock.patch.object(poller.gateway, "progress") as progress, \
+                     mock.patch.object(poller.gateway, "complete", side_effect=error_type("denied")) as complete, \
+                     mock.patch.object(poller.gateway, "release") as release, \
+                     mock.patch.object(poller_modul.subprocess, "Popen", side_effect=runner) as popen:
+                    with self.assertRaises(SystemExit) as stopped:
+                        poller.hantera_jobb(jobb())
+                self.assertEqual(stopped.exception.code, poller_modul.BLOCKED_EXIT)
+                self.assertEqual(json.loads(poller.health_fil.read_text())["status"], "blocked")
+                state = json.loads((spool / f"claim-{JOBB}.json").read_text())
+                self.assertEqual(state["phase"], "result_ready")
+                self.assertIsNone(state["resultat"]["cost_sek"])
+                complete.assert_called_once()
+                self.assertIsNone(complete.call_args.kwargs["cost_sek"])
+                progress.assert_called_once_with(JOBB, 1, {"type": "runner_spawned"})
+                release.assert_not_called()
+                popen.assert_called_once()
+
     def test_unknown_cost_reporting_denials_keep_state_and_exit_blocked(self):
         for error_type in (GatewaySparr, GatewayObehorig):
             with self.subTest(error=error_type.__name__):

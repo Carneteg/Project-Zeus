@@ -465,9 +465,13 @@ class Poller:
             LOG.info("jobb %s %s", envelope.job_id, resultat["status"])
         except GatewayObehorig as fel:
             LOG.error("token nekas under uppdrag: %s. Avbryter.", redact(str(fel)))
+            try:
+                before_provider = self._las_state(state_fil).get("phase") in SAFE_RETRY_PHASES
+            except (OSError, ValueError):
+                before_provider = False
             self._skriv_health("blocked", job_id=envelope.job_id,
                                felklass=type(fel).__name__)
-            raise SystemExit(3) from None
+            raise SystemExit(3 if before_provider else BLOCKED_EXIT) from None
         except GatewaySparr as fel:
             phase = self._las_state(state_fil).get("phase")
             if phase in SAFE_RETRY_PHASES:
