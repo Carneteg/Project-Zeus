@@ -15,8 +15,9 @@ ingen produktion har ändrats av denna PR.
   `zeus_rad_skapa` förblir direkt anropbar bara för DB-ägarens rollback-
   fixtures; API-roller har ingen EXECUTE-rätt till vare sig grind eller skapare.
   Installerade `zeus_selftest_*`-anropsstackar undantas uttryckligen eftersom
-  de är API-nekade och rullar tillbaka fixtures; det separata tvåsessionsprovet
-  går genom ägar-RPC:erna och verifierar därför den verkliga grinden.
+  de är API-nekade och rullar tillbaka fixtures, med undantag för
+  `zeus_selftest_rad` som själv verifierar dygnstaket. Det separata
+  tvåsessionsprovet går genom ägar-RPC:erna och verifierar den verkliga grinden.
 - Kedjan reserverar konservativt exakt 39,80 SEK under samma globala lås som
   det befintliga 500-kronorstaket. Delramarna är 20,00 för expert + domare,
   11,00 för bygget och 7,80 för runnern; 1,00 SEK blir marginal.

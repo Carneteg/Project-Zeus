@@ -182,7 +182,8 @@ begin
   -- invariants; det separata tvåsessionsprovet nedan prövar den verkliga
   -- dygnsgrinden utan detta anropskontextundantag.
   get diagnostics v_context = pg_context;
-  if v_context ~ E'PL/pgSQL function (public\\.)?zeus_selftest_' then
+  if v_context ~ E'PL/pgSQL function (public\\.)?zeus_selftest_'
+     and v_context !~ E'PL/pgSQL function (public\\.)?zeus_selftest_rad\\(' then
     return;
   end if;
   perform pg_advisory_xact_lock(hashtextextended(p_ws::text || ':' || v_dag::text, 166));

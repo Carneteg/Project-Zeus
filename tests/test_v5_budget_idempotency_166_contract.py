@@ -29,6 +29,7 @@ class V5BudgetIdempotency166Contract(unittest.TestCase):
         self.assertGreaterEqual(CODE.count("perform public.zeus_rad_dygnsgrind("), 3)
         self.assertIn("get diagnostics v_context = pg_context", CODE)
         self.assertIn("zeus_selftest_", CODE)
+        self.assertIn("zeus_selftest_rad\\\\(", CODE)
         self.assertNotIn("elpris", SQL.lower())
 
     def test_chain_budget_is_fixed_and_in_global_500_gate(self):
