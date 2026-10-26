@@ -227,7 +227,8 @@
     "adapter_revision": "vaxel-availability-1",
     "default_runtime_mode": "shadow",
     "activation": "Separat granskad atomisk installation av attestations och mode=enforce; ingen aktivering i denna ändring.",
-    "price_max_age_hours": 24
+    "price_max_age_hours": 24,
+    "requires_generation": true
   },
   "non_provider_executors": [
     {

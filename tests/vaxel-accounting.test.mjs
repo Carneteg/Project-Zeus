@@ -67,7 +67,9 @@ await import('../supabase/functions/vaxel/availability_test.ts');
 for (const scenario of ['legacy', 'shadow', 'enforce-ok', 'budget-denied', 'missing', 'invalid-version',
   'old-revision', 'wrong-workspace', 'wrong-model', 'duplicate', 'bad-receipt', 'receipt-read-fails',
   'stale-price', 'changed-price', 'nonfinite-price', 'anthropic', 'gemini_vertex_eu', 'mistral', 'moonshot',
-  'expires-during-auth', 'openai', 'gemini_aistudio', 'deepinfra', 'nebius', 'jev', 'kain', 'openclaw']) {
+  'expires-during-auth', 'expires-at-receipt', 'expires-at-reservation', 'revoke-at-receipt',
+  'revoke-during-secret', 'revoke-at-reservation', 'generation-during-secret', 'same-generation-edit-during-secret',
+  'policy-read-fails', 'price-changes-during-secret', 'cancel-finish-fails', 'openai', 'gemini_aistudio', 'deepinfra', 'nebius', 'jev', 'kain', 'openclaw']) {
   test(`availability HTTP: ${scenario}`, async () => {
     const provider = ['anthropic', 'gemini_vertex_eu', 'mistral', 'moonshot', 'openai', 'gemini_aistudio',
       'deepinfra', 'nebius', 'jev', 'kain', 'openclaw'].includes(scenario) ? scenario : 'anthropic';
@@ -76,7 +78,7 @@ for (const scenario of ['legacy', 'shadow', 'enforce-ok', 'budget-denied', 'miss
     const receiptId = '00000000-0000-0000-0000-000000000001';
     const a = {workspace:'zeus', provider, model:route.model, receipt_id:receiptId,
       price_snapshot:{checked_at:new Date().toISOString(), source_ref:'https://example.invalid/pricing', price:{...price}}};
-    const policy = {policy_version:1, adapter_revision:AVAILABILITY_REVISION, mode:'enforce', attestations:[a]};
+    const policy = {policy_version:1, generation:1, adapter_revision:AVAILABILITY_REVISION, mode:'enforce', attestations:[a]};
     if (scenario==='shadow') {policy.mode='shadow'; policy.attestations=[];}
     if (['missing', 'anthropic', 'gemini_vertex_eu', 'mistral', 'moonshot'].includes(scenario)) policy.attestations=[];
     if (scenario==='invalid-version') policy.policy_version=2;
@@ -87,8 +89,18 @@ for (const scenario of ['legacy', 'shadow', 'enforce-ok', 'budget-denied', 'miss
     if (scenario==='stale-price') a.price_snapshot.checked_at=new Date(Date.now()-24*60*60*1000).toISOString();
     if (scenario==='changed-price') a.price_snapshot.price.sek_per_mtok_in=11;
     if (scenario==='nonfinite-price') {price.sek_per_mtok_in='NaN';a.price_snapshot.price.sek_per_mtok_in='NaN';}
-    let keys=0, reserves=0, providers=0, receiptReads=0; const events=[];
+    let keys=0, reserves=0, providers=0, receiptReads=0, policyReads=0; const events=[];
     const NativeDate=Date;
+    let clock=NativeDate.parse('2026-10-26T12:00:00.000Z');
+    const expiring=['expires-at-receipt','expires-at-reservation','cancel-finish-fails'].includes(scenario);
+    let reservedRow;
+    if(expiring) {
+      a.price_snapshot.checked_at=new NativeDate(clock-24*60*60*1000+50).toISOString();
+      globalThis.Date=class extends NativeDate {
+        constructor(...args) {super(...(args.length?args:[clock]));}
+        static now() {return clock;}
+      };
+    }
     globalThis.fetch = async (url, init={}) => {
       if (!String(url).startsWith('https://db.invalid')) {
         providers++;events.push('provider');assert.equal(reserves,1);assert.equal(keys,1);
@@ -97,6 +109,10 @@ for (const scenario of ['legacy', 'shadow', 'enforce-ok', 'budget-denied', 'miss
       const path=new URL(url).pathname.split('/').pop();
       if(path==='zeus_edge_read_secret') {
         keys++;events.push('key');
+        if(scenario==='revoke-during-secret') policy.attestations=[];
+        if(scenario==='generation-during-secret') policy.generation++;
+        if(scenario==='same-generation-edit-during-secret') a.price_snapshot.source_ref='https://example.invalid/changed';
+        if(scenario==='price-changes-during-secret') price.sek_per_mtok_in=20;
         if(scenario==='expires-during-auth') globalThis.Date=class extends NativeDate {
           constructor(...args) {super(...(args.length?args:[NativeDate.now()+24*60*60*1000]));}
         };
@@ -104,6 +120,8 @@ for (const scenario of ['legacy', 'shadow', 'enforce-ok', 'budget-denied', 'miss
       }
       if(path==='zeus_vaxel_log' && !init.method) {
         receiptReads++;events.push('receipt');assert.equal(keys,0);assert.equal(reserves,0);
+        if(scenario==='expires-at-receipt') clock+=100;
+        if(scenario==='revoke-at-receipt') policy.attestations=[];
         if(scenario==='receipt-read-fails') return Response.json({message:'unavailable'}, {status:503});
         return Response.json([{id:receiptId, workspace_id:'ws', provider, model:route.model,
           status:scenario==='bad-receipt'?'reserverad':'klar', tokens_in:10,tokens_out:2,kostnad_sek:0.0002,
@@ -112,12 +130,22 @@ for (const scenario of ['legacy', 'shadow', 'enforce-ok', 'budget-denied', 'miss
       if(path==='zeus_vaxel_log' && init.method==='POST') {
         const row=JSON.parse(init.body);
         if(row.status!=='hoppad') {
-          reserves++;events.push('reservation');
+          reserves++;events.push('reservation');reservedRow={status:'reserverad',...row};
+          if(['expires-at-reservation','cancel-finish-fails'].includes(scenario)) clock+=100;
+          if(scenario==='revoke-at-reservation') policy.attestations=[];
           if(scenario==='budget-denied') return Response.json({message:'budget_spärr'}, {status:400});
         }
         return Response.json([{id:'log-id'}]);
       }
-      if(init.method==='PATCH') return new Response(null,{status:204});
+      if(init.method==='PATCH') {
+        if(scenario==='cancel-finish-fails') return Response.json({message:'cannot finish'}, {status:503});
+        if(reservedRow) Object.assign(reservedRow,JSON.parse(init.body));
+        return new Response(null,{status:204});
+      }
+      if(path==='zeus_installningar' && new URL(url).searchParams.has('nyckel')) {
+        policyReads++;
+        if(scenario==='policy-read-fails') return Response.json({message:'unavailable'}, {status:503});
+      }
       const data={
         zeus_installningar:scenario==='legacy'?[]:[{nyckel:AVAILABILITY_SETTING,varde:policy}],
         zeus_workspaces:[{id:'ws',status:'aktiv',vaxel_pa:true,tillatna_leverantorer:[provider]}],
@@ -135,11 +163,19 @@ for (const scenario of ['legacy', 'shadow', 'enforce-ok', 'budget-denied', 'miss
     if(['legacy','shadow','enforce-ok'].includes(scenario)) {
       assert.equal(res.status,200,body);assert.equal(providers,1);assert.equal(reserves,1);
       assert.deepEqual(events,scenario==='enforce-ok'?['receipt','key','reservation','provider']:['key','reservation','provider']);
+      assert.equal(policyReads,scenario==='enforce-ok'?3:0);
     } else if(scenario==='budget-denied') {
       assert.equal(res.status,402,body);assert.equal(providers,0);assert.equal(reserves,1);assert.equal(receiptReads,1);
+    } else if(['expires-at-reservation','revoke-at-reservation','cancel-finish-fails'].includes(scenario)) {
+      assert.equal(res.status,scenario==='cancel-finish-fails'?500:409,body);
+      assert.equal(keys,1);assert.equal(reserves,1);assert.equal(providers,0);assert.equal(policyReads,3);
+      assert.equal(reservedRow.status,scenario==='cancel-finish-fails'?'reserverad':'fel');
+      assert.equal(scenario==='cancel-finish-fails'?reservedRow.kostnad_sek>0:reservedRow.kostnad_sek===0,true);
     } else {
-      assert.equal(res.status,409,body);assert.equal(keys,scenario==='expires-during-auth'?1:0);assert.equal(reserves,0);assert.equal(providers,0);
-      assert.equal(receiptReads,['bad-receipt','receipt-read-fails','expires-during-auth'].includes(scenario)?1:0);
+      const afterKey=['expires-during-auth','revoke-during-secret','generation-during-secret',
+        'same-generation-edit-during-secret','price-changes-during-secret'].includes(scenario);
+      assert.equal(res.status,409,body);assert.equal(keys,afterKey?1:0);assert.equal(reserves,0);assert.equal(providers,0);
+      assert.equal(receiptReads,afterKey||['bad-receipt','receipt-read-fails','expires-at-receipt','revoke-at-receipt','policy-read-fails'].includes(scenario)?1:0);
     }
   });
 }

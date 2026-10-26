@@ -29,7 +29,7 @@ import {
   type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
 } from "./core.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
-import { AVAILABILITY_SETTING, availabilityMode, freshPriceSnapshot, providerAvailability, routeAttestation, verifiedReceipt } from "./availability.ts";
+import { AVAILABILITY_SETTING, availabilityMode, freshPriceSnapshot, policyFingerprint, providerAvailability, routeAttestation, verifiedReceipt } from "./availability.ts";
 import { parseServiceAccount, VERTEX, vertexModel, vertexRegion, vertexToken, vertexUrl } from "../_shared/vertex.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -167,6 +167,7 @@ Deno.serve(async (req: Request) => {
       // atomically. Neither a catalog flag nor a saved key is a live receipt.
       const availability = settings[AVAILABILITY_SETTING];
       const mode = availabilityMode(availability);
+      const decision = policyFingerprint(availability);
       if (mode === "invalid") { await skip(route, steg, "ogiltig tillgänglighetspolicy"); continue; }
       if (mode === "enforce") {
         const attestation = routeAttestation(availability, r.workspace, route);
@@ -183,6 +184,24 @@ Deno.serve(async (req: Request) => {
           await skip(route, steg, "modellens livekvitto kunde inte verifieras"); continue;
         }
       }
+      // Re-read current price and policy after every awaited boundary before a
+      // sensitive step. The policy is read last, then checked synchronously:
+      // neither a newer generation nor same-generation edits can reuse this
+      // request's immutable decision. No await is inserted between a passing
+      // check and secret/reservation/transport invocation.
+      const currentDecision = async (): Promise<boolean> => {
+        if (mode !== "enforce") return true;
+        try {
+          const currentPrices = await db(`zeus_model_prices_idag?provider=eq.${encodeURIComponent(route.provider)}&model=eq.${encodeURIComponent(route.model)}&select=*`) as Price[];
+          const policyRows = await db(`zeus_installningar?nyckel=eq.${AVAILABILITY_SETTING}&select=nyckel,varde`) as { nyckel: string; varde: unknown }[];
+          if (policyRows.length !== 1 || policyRows[0].nyckel !== AVAILABILITY_SETTING ||
+              decision === null || policyFingerprint(policyRows[0].varde) !== decision || currentPrices.length !== 1) return false;
+          const current = routeAttestation(policyRows[0].varde, r.workspace, route);
+          const now = new Date();
+          return current !== null && freshPriceSnapshot(current.price_snapshot, currentPrices[0], now) &&
+            freshPriceSnapshot(current.price_snapshot, price!, now);
+        } catch { return false; }
+      };
       const nyckelOrsak = keySkipReason(nyckel.get(route.provider), new Date(), viloMinuter);
       if (nyckelOrsak) { await skip(route, steg, nyckelOrsak); continue; }
 
@@ -209,6 +228,9 @@ Deno.serve(async (req: Request) => {
 
       // Nyckeln läses internt; den lämnar aldrig funktionen. Saknas den
       // hoppas modellen över (0.8).
+      if (!await currentDecision()) {
+        await skip(route, steg, "tillgänglighetsbeslutet återkallades eller löpte ut före nyckelläsning"); continue;
+      }
       let key: string;
       try {
         key = await db("rpc/zeus_edge_read_secret", {
@@ -224,6 +246,9 @@ Deno.serve(async (req: Request) => {
       if (vertex) {
         const sa = parseServiceAccount(key);
         if ("orsak" in sa) { await skip(route, steg, sa.orsak); continue; }
+        if (!await currentDecision()) {
+          await skip(route, steg, "tillgänglighetsbeslutet återkallades eller löpte ut före OAuth"); continue;
+        }
         try {
           key = await vertexToken(sa);
         } catch (e) {
@@ -234,10 +259,8 @@ Deno.serve(async (req: Request) => {
       }
 
       // 6. Reservera. Triggern avgör; ett nej blir kontraktets felkod.
-      // Authentication (especially Vertex OAuth) may cross the snapshot expiry.
-      if (mode === "enforce" && !freshPriceSnapshot(
-        routeAttestation(availability, r.workspace, route)?.price_snapshot, price!, new Date())) {
-        await skip(route, steg, "modellens prissnapshot löpte ut före reservation"); continue;
+      if (!await currentDecision()) {
+        await skip(route, steg, "tillgänglighetsbeslutet återkallades eller löpte ut före reservation"); continue;
       }
       try {
         anropId = await insertLog({
@@ -255,6 +278,16 @@ Deno.serve(async (req: Request) => {
       }
 
       // 7. Leverantören.
+      if (!await currentDecision()) {
+        // The provider has definitely not been called. Only a confirmed finish
+        // may release this unsent reservation; failure leaves it fail-closed.
+        try {
+          await finish(anropId, { status: "fel", kostnad_sek: 0, fel: "availability_stopped_before_transport" });
+        } catch {
+          return json(500, errorBody("internt_fel", "den osända reservationen kunde inte avslutas", trace, anropId, hoppade));
+        }
+        return json(409, errorBody("ingen_modell", "tillgänglighetsbeslutet återkallades eller löpte ut före transport", trace, anropId, hoppade));
+      }
       forsok++;
       const started = Date.now();
       let status: number | null = null;

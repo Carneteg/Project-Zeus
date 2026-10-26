@@ -524,3 +524,8 @@ Projektunderlag får inte läsas olika beroende på vald modell. Workern ska fry
 ### 2026-10-26 — Provider availability is evidence, not catalog metadata
 
 Keep catalogued, implemented, locally tested and live_verified separate. A subscription, saved key, heartbeat or adapter flag is not a terminal provider receipt. Stage a new enforcing availability policy in shadow until exact workspace/provider/model receipts and current price snapshots can be installed atomically; configured unknown policy versions fail closed before secrets or reservations. A price effective date is not its verification timestamp.
+
+
+### 2026-10-26 — Revalidate availability after awaited boundaries
+
+A fresh price or live attestation checked before I/O may expire or be revoked while that I/O runs. Bind an immutable policy generation/fingerprint, re-read current price and policy immediately before secret, reservation and provider transport, and compare after reads. Test 24h−50ms plus a deterministic 100ms advance at receipt/reservation, and revoke during secret read. After reservation, release only a confirmed definitively-unsent stop; failed accounting keeps the reservation.

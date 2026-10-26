@@ -34,7 +34,18 @@ export function availabilityMode(value: unknown): "shadow" | "enforce" | "invali
   const p = object(value);
   if (!p || p.policy_version !== 1 || p.adapter_revision !== AVAILABILITY_REVISION ||
       !Array.isArray(p.attestations)) return "invalid";
+  if (p.mode === "enforce" && !(Number.isSafeInteger(p.generation) && Number(p.generation) > 0)) return "invalid";
   return p.mode === "shadow" || p.mode === "enforce" ? p.mode : "invalid";
+}
+
+// An immutable decision epoch. Canonical JSON also catches edits made without
+// incrementing generation; object key order has no policy significance.
+export function policyFingerprint(value: unknown): string | null {
+  if (availabilityMode(value) !== "enforce") return null;
+  const canonical = (v: unknown): unknown => Array.isArray(v) ? v.map(canonical) :
+    object(v) ? Object.fromEntries(Object.entries(v as Record<string, unknown>)
+      .sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, canonical(x)])) : v;
+  try { return JSON.stringify(canonical(value)); } catch { return null; }
 }
 
 export function routeAttestation(value: unknown, workspace: string, route: Route): Attestation | null {

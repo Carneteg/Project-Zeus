@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { AVAILABILITY_REVISION, availabilityMode, freshPriceSnapshot, providerAvailability, routeAttestation, verifiedReceipt } from "./availability.ts";
+import { AVAILABILITY_REVISION, availabilityMode, freshPriceSnapshot, policyFingerprint, providerAvailability, routeAttestation, verifiedReceipt } from "./availability.ts";
 
 const now = new Date("2026-10-26T12:00:00.000Z");
 const route = { ordning: 1, provider: "anthropic", model: "test-model" };
@@ -8,7 +8,7 @@ const price = { provider: route.provider, model: route.model, tier: "standard", 
 const receiptId = "00000000-0000-0000-0000-000000000001";
 const attestation = { workspace: "zeus", provider: route.provider, model: route.model, receipt_id: receiptId,
   price_snapshot: { checked_at: now.toISOString(), source_ref: "https://example.invalid/pricing", price } };
-const policy = { policy_version: 1, adapter_revision: AVAILABILITY_REVISION, mode: "enforce", attestations: [attestation] };
+const policy = { policy_version: 1, generation: 1, adapter_revision: AVAILABILITY_REVISION, mode: "enforce", attestations: [attestation] };
 const receipt = { id: receiptId, workspace_id: "ws", provider: route.provider, model: route.model, status: "klar",
   tokens_in: 10, tokens_out: 2, kostnad_sek: 0.0002, fel: null, created_at: now.toISOString() };
 
@@ -46,6 +46,25 @@ Deno.test("activation: absent/shadow preserve flow, unknown policies close and a
   }
   assert.equal(routeAttestation(policy, "other", route), null);
   assert.equal(routeAttestation(policy, "zeus", { ...route, model: "other" }), null);
+});
+
+Deno.test("decision epoch is immutable and detects generation changes, revocation and edits", () => {
+  const copy = JSON.parse(JSON.stringify(policy));
+  const stamp = policyFingerprint(copy);
+  assert.equal(typeof stamp, "string");
+  assert.equal(policyFingerprint(Object.fromEntries(Object.entries(copy).reverse())), stamp);
+  copy.generation++;
+  assert.notEqual(policyFingerprint(copy), stamp);
+  copy.generation--;
+  copy.attestations[0].price_snapshot.source_ref = "https://example.invalid/rechecked";
+  assert.notEqual(policyFingerprint(copy), stamp);
+  copy.attestations = [];
+  assert.notEqual(policyFingerprint(copy), stamp);
+  assert.equal(policyFingerprint(undefined), null);
+  assert.equal(policyFingerprint({ ...policy, mode: "shadow" }), null);
+  for (const generation of [undefined, null, 0, -1, 1.5, "1", NaN, Infinity]) {
+    assert.equal(availabilityMode({ ...policy, generation }), "invalid");
+  }
 });
 
 Deno.test("price snapshots expire and bind all accounting fields without using effective date as freshness", () => {
