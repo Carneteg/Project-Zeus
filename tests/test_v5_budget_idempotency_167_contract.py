@@ -102,6 +102,8 @@ class V5BudgetIdempotency167Contract(unittest.TestCase):
     def test_real_concurrency_and_settlement_regression_is_wired(self):
         for fragment in (
             "markor_start a 2",
+            "monthly_budget_sek = 500",
+            "budget.manadstak_totalt_sek",
             "zeus_ide_rad_starta",
             "dispatch a 2",
             "zeus_v5_betalsteg_reservera",

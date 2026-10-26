@@ -21,6 +21,9 @@ fail=0
 $Q >/dev/null <<SQL
 select set_config('request.jwt.claims', '$OWNER', false);
 update zeus_installningar set varde = '20'::jsonb where nyckel = 'rad.per_dygn';
+update zeus_workspaces set monthly_budget_sek = 500 where slug = 'zeus';
+update zeus_installningar set varde = '500'::jsonb
+ where nyckel = 'budget.manadstak_totalt_sek';
 SQL
 
 markor_start() {
