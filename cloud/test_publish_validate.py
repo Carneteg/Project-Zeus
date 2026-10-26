@@ -185,16 +185,14 @@ class PublicationTests(unittest.TestCase):
         with self.assertRaises(p.PublicationRejected):
             self.validate((b, raw, r, t))
 
-    def test_zeus_requires_explicit_reviewed_probe_pair(self):
-        script = 'scripts/zeus_cloud_probe_20261027_v5.py'
-        test = 'tests/test_zeus_cloud_probe_20261027_v5.py'
-        b, m, r, t = self.bundle({script: 'print("ok")\n', test: 'x = 1\n'})
+    def test_zeus_requires_explicit_reviewed_paths(self):
+        b, m, r, t = self.bundle({'docs/example.txt': 'reviewed'})
         del m['projekt_slug']; del t['projekt_slug']
         m['typ'] = t['typ'] = 'zeus'
         r.pop('katalog'); r['kommando'] = 'python -m unittest discover -v -s tests'
         with self.assertRaises(p.PublicationRejected):
             self.validate((b, m, r, t))
-        t['allowed_paths'] = [script, test]
+        t['allowed_paths'] = ['docs/example.txt']
         self.assertEqual(self.validate((b, m, r, t))['mal_ref'], 'zeus/b-11111111-123')
 
     def seed_other_product(self):

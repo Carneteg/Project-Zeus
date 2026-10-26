@@ -200,7 +200,7 @@ def trusted_build_paths(client, task, worker_id):
     }).execute().data
     if (not isinstance(data, dict) or data.get('task_id') != task['id']
             or data.get('godkannande_id') != task.get('bygg_godkannande_id')
-            or sokvagar.moln_probe_par(data.get('sokvagar')) is None):
+            or sokvagar.moln_byggsokvagar(data.get('sokvagar')) is None):
         raise ValueError('The frozen cloud build path policy is missing or invalid')
     return data['sokvagar']
 

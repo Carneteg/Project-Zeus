@@ -43,10 +43,10 @@ PROJEKT_TESTFIL = re.compile(r"^test_[a-z0-9_]{1,60}\.py$")
 
 def bind_moln_sokvagar(task_id, paths):
     """Bind en betrodd, fryst fillista till nästa molnbygge för uppdraget."""
-    pair = sokvagar.moln_probe_par(paths)
-    if pair is None:
+    allowed = sokvagar.moln_byggsokvagar(paths)
+    if allowed is None:
         raise ValueError("Molnbyggets frysta sökvägspolicy är ogiltig")
-    _MOLN_SOKVAGAR[str(task_id)] = pair
+    _MOLN_SOKVAGAR[str(task_id)] = allowed
 
 
 def clear_moln_sokvagar(task_id):
@@ -234,6 +234,7 @@ class Leverans:
         normal safety gate (run_shell needs the owner)."""
         root = self.dir.resolve()
         allowed = _MOLN_SOKVAGAR.get(self.task_id)
+        create_only = sokvagar.moln_probe_par(allowed) is not None
 
         def policy(name, args):
             if name not in ("write_file", "read_file"):
@@ -247,7 +248,7 @@ class Leverans:
                 if rel not in allowed:
                     return {"success": False,
                             "message": "B8: filen finns inte i molnbyggets frysta exakta fillista."}
-                if (root / rel).exists():
+                if create_only and (root / rel).exists():
                     return {"success": False,
                             "message": "B8: molnproben får bara skapa sitt uttryckligen godkända filpar, aldrig ändra en befintlig fil."}
             return None

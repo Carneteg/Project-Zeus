@@ -59,12 +59,23 @@ class ExactBuildPolicyTests(unittest.TestCase):
         self.assertFalse(policy("write_file", {"path": SCRIPT, "content": "x"})["success"])
         self.assertFalse(policy("write_file", {"path": ".hidden.py", "content": "x"})["success"])
 
-    def test_only_a_matching_two_file_pair_can_be_bound(self):
+    def test_tests_scope_requires_a_matching_two_file_pair(self):
         leverans.clear_moln_sokvagar(TASK)
-        for paths in ([SCRIPT], [SCRIPT, "tests/test_zeus_cloud_probe_20261028_v5.py"],
+        for paths in ([TEST], [SCRIPT, "tests/test_zeus_cloud_probe_20261028_v5.py"],
                       [SCRIPT, TEST, "third.py"]):
             with self.subTest(paths=paths), self.assertRaises(ValueError):
                 leverans.bind_moln_sokvagar(TASK, paths)
+
+    def test_ordinary_reviewed_path_without_tests_keeps_existing_behavior(self):
+        leverans.clear_moln_sokvagar(TASK)
+        path = "docs/reviewed.txt"
+        target = self.root / path
+        target.parent.mkdir(parents=True)
+        target.write_text("old", encoding="utf-8")
+        leverans.bind_moln_sokvagar(TASK, [path])
+        policy = self.lev.build_policy()
+        self.assertIsNone(policy("write_file", {"path": path, "content": "new"}))
+        self.assertFalse(policy("write_file", {"path": "docs/other.txt", "content": "x"})["success"])
 
     def test_new_exact_test_is_allowed(self):
         self.assertIsNone(self.lev.build_policy()("write_file", {"path": TEST, "content": "new"}))
@@ -109,6 +120,7 @@ class TrustedPolicyReadTests(unittest.TestCase):
         task = {"id": TASK, "bygg_godkannande_id": "g1"}
         for data in ({}, {"task_id": "other", "godkannande_id": "g1", "sokvagar": [SCRIPT]},
                      {"task_id": TASK, "godkannande_id": "g1", "sokvagar": []},
+                     {"task_id": TASK, "godkannande_id": "g1", "sokvagar": [TEST]},
                      {"task_id": TASK, "godkannande_id": "g1",
                       "sokvagar": [SCRIPT, "tests/test_zeus_cloud_probe_20261028_v5.py"]}):
             with self.subTest(data=data), self.assertRaises(ValueError):

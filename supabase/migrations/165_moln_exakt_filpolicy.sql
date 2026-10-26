@@ -58,7 +58,8 @@ begin
   if v_sok is null or cardinality(v_sok) = 0 then
     raise exception 'zeus_spärr: den frysta exakta fillistan saknas';
   end if;
-  if zeus_moln_probe_par_fel(v_sok) is not null then
+  if exists (select 1 from unnest(v_sok) x where x ~ '^tests/')
+     and zeus_moln_probe_par_fel(v_sok) is not null then
     raise exception 'zeus_spärr: %', zeus_moln_probe_par_fel(v_sok);
   end if;
   return jsonb_build_object('task_id', t.id, 'godkannande_id', t.bygg_godkannande_id,

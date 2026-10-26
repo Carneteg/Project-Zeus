@@ -61,6 +61,20 @@ class NewTestPublicationTests(unittest.TestCase):
         result = policy.validate_publication(self.repo, *values)
         self.assertEqual(result["changed_paths"], [SCRIPT, TEST])
 
+    def test_ordinary_reviewed_zeus_path_without_tests_is_publishable(self):
+        path = "docs/reviewed.txt"
+        values = self.values({path: "reviewed\n"})
+        values[3]["allowed_paths"] = [path]
+        result = policy.validate_publication(self.repo, *values)
+        self.assertEqual(result["changed_paths"], [path])
+
+    def test_ordinary_allowlist_cannot_open_a_generic_test(self):
+        path = "tests/test_generic.py"
+        values = self.values({"docs/reviewed.txt": "ok\n", path: "x=1\n"})
+        values[3]["allowed_paths"] = ["docs/reviewed.txt", path]
+        with self.assertRaisesRegex(policy.PublicationRejected, "script and test pair"):
+            policy.validate_publication(self.repo, *values)
+
     def test_an_existing_test_remains_protected(self):
         old = self.repo / TEST
         old.parent.mkdir(parents=True)

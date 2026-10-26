@@ -249,7 +249,10 @@ def validate_publication(repo, bundle, manifest, test_result, trusted):
         if not changed:
             _reject('Empty publication')
         probe_pair = None
-        if trusted['typ'] == 'zeus':
+        allowed_paths = trusted.get('allowed_paths')
+        if (trusted['typ'] == 'zeus' and isinstance(allowed_paths, (list, tuple))
+                and any(isinstance(path, str) and path.startswith('tests/')
+                        for path in allowed_paths)):
             probe_pair = _zeus_probe_pair(trusted.get('allowed_paths'))
             if probe_pair is None or set(changed) != probe_pair or len(changed) != 2:
                 _reject('Zeus probe must change exactly its frozen script and test pair')

@@ -7,7 +7,7 @@ hamna utanför den, och .env-filer nekas oavsett var de ligger. Här även
 symlänkar, .git och andra filer som brukar innehålla nycklar. Omskrivet i
 Python för Zeus.
 """
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 
 # Filnamn (gemener) som aldrig läses eller skrivs av ett bygge.
@@ -34,6 +34,24 @@ def moln_probe_par(paths):
     if script is None or test is None or script.groups() != test.groups():
         return None
     return paths
+
+
+def moln_byggsokvagar(paths):
+    """Fryst explicit allowlist; tests/ öppnar endast det exakta probe-paret."""
+    if (not isinstance(paths, (list, tuple, set, frozenset)) or not paths
+            or len(paths) > 200 or any(not isinstance(path, str) or not path for path in paths)):
+        return None
+    allowed = frozenset(paths)
+    if len(allowed) != len(paths):
+        return None
+    for path in allowed:
+        parsed = PurePosixPath(path)
+        if (parsed.is_absolute() or ".." in parsed.parts or "\\" in path
+                or any(part.startswith(".") for part in parsed.parts)):
+            return None
+    if any(path.startswith("tests/") for path in allowed):
+        return moln_probe_par(allowed)
+    return allowed
 
 
 def ar_hemlig(path):
