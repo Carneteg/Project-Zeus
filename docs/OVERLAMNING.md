@@ -1390,3 +1390,8 @@ verifierad aktivitet/återrapportering, förmåge- och kostnadsbaserat modellval
 separat byggare/reviewer, exakt-head-granskning och förbud mot blind rerun.
 Granska hela slutdiffen och CI på exakt PR-head före merge. Ingen modell,
 workflow, SQL, drift eller betalt prov startas av denna dokumentationsändring.
+
+
+### 2026-10-26 — Granska ersättaren till draft PR228
+
+Separat draft bygger styrkontrakt 163 från main c3e132cafce32ac4739fd6320c380a5b798e21dc; gamla PR228 lämnas orörd. Granska exakt sluthead: version/SHA, append-only- och update-guards, deny-by-default RLS och FK-index samt governance-eskalering ovanpå main:s striktare bokföringsväg. 161:s två authenticated SECURITY DEFINER-API:er är baseline; inga behörigheter ändras och tests/db/governance_acl_163.sql ska bevisa ägargrinden med riktiga roller i en återrullad CI-fixtur. Kräv full grön CI, oberoende review och isolerad Supabase Advisor-kontroll. Produktion förblir blockerad av de fyra false-flaggorna; #226 ska använda 164 och bevara 163:s update guard. Ingen merge/install eller modellstart auktoriseras av denna handoff.

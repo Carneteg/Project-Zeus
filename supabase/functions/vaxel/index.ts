@@ -26,7 +26,7 @@ import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock,
   keySkipReason, mapDbError, type Nyckelstatus, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
   serviceRoleCaller, settingInt, shouldFallBack, skipReason,
-  type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
+  GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
 } from "./core.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
 import { parseServiceAccount, VERTEX, vertexModel, vertexRegion, vertexToken, vertexUrl } from "../_shared/vertex.ts";
@@ -88,10 +88,11 @@ Deno.serve(async (req: Request) => {
   const trace = typeof (body as Record<string, unknown>)?.trace_id === "string"
     ? (body as Record<string, string>).trace_id : null;
   if (problems.length) return json(400, errorBody("ogiltigt_anrop", problems.join("; "), trace));
-  const r = body as VaxelRequest;
-  if (containsSecret(r.request)) {
+  const incoming = body as VaxelRequest;
+  if (containsSecret(incoming.request)) {
     return json(400, errorBody("ogiltigt_anrop", "anropet innehåller något som liknar en nyckel; hemligheter får aldrig skickas i en prompt", trace));
   }
+  const r = injectGovernance(incoming);
 
   let anropId: string | null = null;
   const hoppade: Skipped[] = [];
@@ -148,7 +149,8 @@ Deno.serve(async (req: Request) => {
     const timeoutMs = settingInt(settings, "vaxel.timeout_s", 120) * 1000;
 
     const base = { workspace_id: wsId, task_id: r.task_id ?? null, klass: r.klass, kritisk: r.kritisk ?? false, topp,
-                   exekverare: r.exekverare, prompt_version: r.prompt_version, trace_id: r.trace_id };
+                   exekverare: r.exekverare, prompt_version: r.prompt_version, trace_id: r.trace_id,
+                   styrkontrakt_version: GOVERNANCE_VERSION, styrkontrakt_sha256: GOVERNANCE_SHA256 };
     const skip = async (route: Route, steg: number, orsak: string) => {
       hoppade.push({ provider: route.provider, model: route.model, orsak });
       await insertLog({ ...base, provider: route.provider, model: route.model, steg, status: "hoppad", kostnad_sek: 0, fel: orsak });
@@ -301,6 +303,18 @@ Deno.serve(async (req: Request) => {
         const cost = actualCostSek(usage, price!);
         if (!Number.isFinite(cost) || cost < 0) throw new Error("cost_invalid");
         phase = "accounting";
+        const flag = governanceFlag(svar.content);
+        if (flag) {
+          const escalation = `governance_escalation: ${flag}`;
+          await finish(anropId, {
+            status: "fel", kostnad_sek: cost, latency_ms: Date.now() - started,
+            tokens_in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
+            tokens_out: usage.output_tokens ?? 0,
+            fel: escalation.slice(0, 500),
+            ...cacheFields(usage),
+          });
+          return json(409, errorBody("internt_fel", escalation, trace, anropId, hoppade));
+        }
         await finish(anropId, {
           status: "klar", kostnad_sek: cost, latency_ms: Date.now() - started,
           tokens_in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),

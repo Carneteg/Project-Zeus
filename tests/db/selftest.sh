@@ -40,6 +40,7 @@ if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$upp
 
 # Regression 159: exercise the real trigger as the same role used by the Edge Function.
 $Q -d "$DB" -f "$DIR/vaxel_budget_trigger_acl_159.sql"
+$Q -d "$DB" -f "$DIR/governance_acl_163.sql"
 
 fail=0
 for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
