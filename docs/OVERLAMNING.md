@@ -1379,3 +1379,14 @@ PR212 mergad som4e5a261 efter Claude-ACK och grön CI40172496214. Exakt SQL inst
 - L3: ägarens tak projektfiler.max_filer (25) och projektfiler.max_mb (200) i zeus_installningar, prövade efter den idempotenta grenen. Självtestet visar taket, återupptagning vid taket och lagringstaket; en mutation utan taket fångas.
 Numrering: #226 måste döpas om till 163 om #227 mergas först. Ingen SQL i drift, ingen merge, ingen publicering.
 - MEDIUM-1 (fristående granskning av 080689e): ett projektuppdrag med en push som väntar på avstämning (143, C2 #148 R4) kunde bli failed av en trasig projektkontext innan avstam_projektleverans körde. Rättning: projekt_push_vantar läser leveransläget före kontexten. Väntar en push läses ingen kontext och ingen modell körs, och avstämningen sker som förut. Hittar avstämningen ändå ingenting stoppas uppdraget utan modellanrop. Regressionstest i tests/test_aterupptagning.py: kontexten kastar fel medan pushen väntar, och uppdraget stäms ändå av utan ny push, publicering eller modellkörning. Testet faller på 080689e.
+
+### 2026-10-26 — permanent samordningskontrakt, granskningsöverlämning
+
+Ägarbeslutet om ständig fleragentsamordning är infört på
+`codex/permanent-agent-coordination-20261026`. Normtexten ligger i
+`docs/SAMARBETE.md`; `AGENTS.md`, `CLAUDE.md` och skillen pekar på samma
+SAMORDNING- och MODELLRUTT-regler. Kontraktstest kräver en skrivägare,
+verifierad aktivitet/återrapportering, förmåge- och kostnadsbaserat modellval,
+separat byggare/reviewer, exakt-head-granskning och förbud mot blind rerun.
+Granska hela slutdiffen och CI på exakt PR-head före merge. Ingen modell,
+workflow, SQL, drift eller betalt prov startas av denna dokumentationsändring.

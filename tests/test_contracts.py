@@ -1015,6 +1015,70 @@ class Instruktionsfilerna(unittest.TestCase):
             self.assertEqual(hits, [], f"{rel} nämner ett annat projekt; flytta det till archive/andra-projekt/")
 
 
+class PermanentSamordningskontrakt(unittest.TestCase):
+    """Ägarbeslut 2026-10-26: alla agenter använder samma testade arbetsloop."""
+
+    SAMORDNING = tuple(f"SAMORDNING-{nr}" for nr in range(1, 9))
+    MODELLRUTT = tuple(f"MODELLRUTT-{nr}" for nr in range(1, 8))
+
+    @classmethod
+    def setUpClass(cls):
+        cls.agents = (REPO / "AGENTS.md").read_text(encoding="utf-8")
+        cls.claude = (REPO / "CLAUDE.md").read_text(encoding="utf-8")
+        cls.policy = (REPO / "docs" / "SAMARBETE.md").read_text(encoding="utf-8")
+        cls.skill = (REPO / ".claude" / "skills" / "agent-samordning" / "SKILL.md").read_text(encoding="utf-8")
+
+    def test_every_entrypoint_binds_the_shared_contract(self):
+        for name, text in (("AGENTS", self.agents), ("CLAUDE", self.claude),
+                           ("skill", self.skill)):
+            with self.subTest(name=name):
+                self.assertIn("docs/SAMARBETE.md", text)
+                self.assertIn("SAMORDNING-1", text)
+                self.assertIn("MODELLRUTT-1", text)
+
+    def test_all_coordination_and_routing_rules_are_present_once(self):
+        for rule in self.SAMORDNING + self.MODELLRUTT:
+            with self.subTest(rule=rule):
+                self.assertEqual(self.policy.count(f"**{rule}**"), 1)
+
+    def test_model_pool_and_selection_factors_are_explicit(self):
+        for provider in ("OpenAI/ChatGPT", "Claude", "Google Gemini", "Mistral", "Kimi/Moonshot"):
+            self.assertIn(provider, self.policy)
+        for factor in ("förmågematch", "sannolik lösning", "kostnad", "svarstid", "risk"):
+            self.assertIn(factor, self.policy)
+        for gate in ("anropsväg", "prissnapshot", "budgetreservation", "återrapporteringskanal"):
+            self.assertIn(gate, self.policy)
+
+    def test_builder_reviewer_and_failure_rules_are_fail_closed(self):
+        combined = self.policy + "\n" + self.skill
+        self.assertIn("separat byggare och reviewer", combined)
+        self.assertIn("exakt sluthead", combined)
+        self.assertIn("Ingen blind rerun", combined)
+
+    def test_coordination_semantics_are_explicit(self):
+        required = (
+            "exakt en namngiven skrivägare",
+            "mottagningskvittens och faktisk aktivitet",
+            "Projektledaren verifierar beviset",
+            "delar projektledaren direkt ut nästa oblockerade uppgift",
+            "Codex/ChatGPT eller Claude",
+            "gröna obligatoriska kontroller på exakt sluthead",
+            "Ingen blind rerun",
+        )
+        for phrase in required:
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.policy)
+
+    def test_availability_requires_all_gates_together(self):
+        row = next(line for line in self.policy.splitlines()
+                   if "**MODELLRUTT-1**" in line)
+        for gate in ("anropsväg", "prissnapshot", "budgetreservation",
+                     "0-kostnadsbevis", "återrapporteringskanal", "tillsammans"):
+            with self.subTest(gate=gate):
+                self.assertIn(gate, row)
+        self.assertNotIn(" eller budgetreservation", row)
+
+
 class Versionsgrinden(unittest.TestCase):
     """143 (docs/TILLAGG-KONTRAKT.md 7.3): ingen slutgrind har en överlagring utan p_kravbindning,
     och de versionsfria PC-signaturerna tas bort i 143."""
