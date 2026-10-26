@@ -66,6 +66,11 @@ nullable/finita Kain-kostnad och spärrtriggers. Objektkontrollerna körs även
 när migrationsledgern saknas; det finns ingen tidig retur. `STATUS.json`
 anger samma ordning.
 
+164-indexet verifieras mot exakt `public.zeus_vaxel_log`, som giltigt och
+unikt med enda nyckeln `idempotency_key`; predikatet måste både kräva en
+icke-NULL nyckel och omfatta `reserverad`, `klar` och `osaker`. Isolerade
+rollbackprov visar att fel nyckel och ett icke-unikt namndublettindex nekas.
+
 DB-regressionen kör två verkliga Postgres-sessioner för samma pilotmarkör,
 rådets dygnstak och dispatch-CAS. Den kör också hela kostnadsvägen från dagens
 modellpris via växellogg och settlement till känd slutavräkning, samt bevisar

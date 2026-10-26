@@ -424,4 +424,50 @@ else
   fail=1
 fi
 
+# Installationskravet får inte godta ett index som bara har rätt namn och
+# predikat. Prova isolerat både fel nyckel och avsaknad av UNIQUE.
+if $Q >/dev/null 2>"$TMP/index-contract.err" <<SQL
+begin;
+drop index public.zeus_vaxel_log_idempotency;
+create unique index zeus_vaxel_log_idempotency on public.zeus_vaxel_log (id)
+  where idempotency_key is not null and status in ('reserverad', 'klar', 'osaker');
+do \$wrong_key\$
+begin
+  begin
+    perform public.zeus_v5_installationskrav();
+    raise exception 'fel indexnyckel accepterades';
+  exception when others then
+    if sqlerrm = 'fel indexnyckel accepterades'
+       or sqlerrm not like '167 kräver migration 164%' then
+      raise;
+    end if;
+  end;
+end \$wrong_key\$;
+rollback;
+begin;
+drop index public.zeus_vaxel_log_idempotency;
+create index zeus_vaxel_log_idempotency on public.zeus_vaxel_log (idempotency_key)
+  where idempotency_key is not null and status in ('reserverad', 'klar', 'osaker');
+do \$not_unique\$
+begin
+  begin
+    perform public.zeus_v5_installationskrav();
+    raise exception 'icke-unikt index accepterades';
+  exception when others then
+    if sqlerrm = 'icke-unikt index accepterades'
+       or sqlerrm not like '167 kräver migration 164%' then
+      raise;
+    end if;
+  end;
+end \$not_unique\$;
+rollback;
+SQL
+then
+  echo "v5 integration 167: 164-index med fel nyckel eller utan UNIQUE nekades: ok"
+else
+  echo "v5 integration 167: negativt 164-indexprov misslyckades"
+  cat "$TMP/index-contract.err"
+  fail=1
+fi
+
 exit $fail

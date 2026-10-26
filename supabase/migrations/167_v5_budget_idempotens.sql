@@ -61,7 +61,13 @@ begin
        where n.nspname = 'public'
          and c.relname = 'zeus_vaxel_log_idempotency'
          and i.indrelid = 'public.zeus_vaxel_log'::regclass
-         and pg_get_expr(i.indpred, i.indrelid) like '%osaker%'
+         and i.indisunique and i.indisvalid and i.indisready
+         and i.indnkeyatts = 1
+         and lower(pg_get_indexdef(i.indexrelid, 1, true)) = 'idempotency_key'
+         and lower(pg_get_expr(i.indpred, i.indrelid)) like '%idempotency_key is not null%'
+         and lower(pg_get_expr(i.indpred, i.indrelid)) like '%reserverad%'
+         and lower(pg_get_expr(i.indpred, i.indrelid)) like '%klar%'
+         and lower(pg_get_expr(i.indpred, i.indrelid)) like '%osaker%'
      ) then
     raise exception '167 kräver migration 164 (alla klasser behåller okänd kostnad)';
   end if;
