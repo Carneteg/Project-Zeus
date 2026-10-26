@@ -894,7 +894,7 @@ begin
     end if;
     raise exception 'zeus_spärr: v5-piloten är redan slutavräknad och får inte återöppnas';
   elsif p.reservationslage = 'okand_kostnad' then
-    raise exception 'zeus_spärr: v5-piloten har sticky okänd kostnad och får inte återöppnas';
+    raise exception 'zeus_spärr: v5-piloten har sticky okänd kostnad och får inte frisläppas eller återöppnas';
   end if;
   if p_utfall = 'okand_kostnad' then
     if p_runner_faktisk_sek is not null then
