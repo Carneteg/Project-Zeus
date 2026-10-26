@@ -1,6 +1,8 @@
 \set ON_ERROR_STOP on
 -- Local/CI only. Real trigger/roles, synthetic fixtures, no provider calls.
--- Every fixture, budget change and accounting event is rolled back.
+-- Every fixture, private marker, budget change and accounting event is rolled back.
+-- The preceding 163 ACL fixture runs against this installed 164 overlay and covers
+-- nested finish, transaction rollback, precision and exactly-once audit.
 begin;
 select set_config('request.jwt.claims', '', true);
 
@@ -32,9 +34,13 @@ select set_config('request.jwt.claims',
  '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', true);
 insert into agent_tasks(goal, workspace_id, budget_sek, status)
  select 'selftest-164', id, 20, 'cancelled' from zeus_workspaces where slug = 'zeus';
+-- Local-only synthetic server token; never printed or sent to a provider.
+create temp table osaker_server_fixture as
+ select zeus_token_issue('selftest-164-server','server',array['zeus']) as token;
+grant select on osaker_server_fixture to service_role;
 select set_config('request.jwt.claims', '', true);
 
-do $$
+do $
 declare k text; purpose text; lid uuid;
 begin
   foreach k in array array['klassa','sammanfatta','skriva','koda-liten','koda-stor','granska','bild/media'] loop
@@ -69,6 +75,8 @@ do $$
 declare r record; assignment text; lid uuid := (select id from osaker_fixture where kind='guard');
         t uuid := (select id from osaker_fixture where kind='terminal');
 begin
+  perform pg_temp.reject('select 1 from public.zeus_vaxel_avstam_context', 'permission denied');
+  perform pg_temp.reject('insert into public.zeus_vaxel_avstam_context default values', 'permission denied');
   -- Every immutable field from 163 is tested independently, including both FK halves.
   foreach assignment in array array[
     'workspace_id=gen_random_uuid()', 'task_id=null', 'klass=''granska''',
@@ -102,7 +110,7 @@ begin
       'avslutas bara av zeus_vaxel_avstam');
     perform pg_temp.reject(format('select zeus_vaxel_avstam(%L,0)',r.id), 'permission denied');
     -- A custom GUC is caller-controlled, never proof of executing the definer RPC.
-    -- The invoker trigger must still see service_role, not the RPC's owner.
+    -- Neither a caller-set GUC nor a shared SECURITY DEFINER owner is a capability.
     perform set_config('zeus.vaxel_avstam_fn','1',true);
     perform pg_temp.reject(format('update zeus_vaxel_log set status=''fel'',kostnad_sek=0 where id=%L',r.id),
       'avslutas bara av zeus_vaxel_avstam');
@@ -110,6 +118,15 @@ begin
       'avslutas bara av zeus_vaxel_avstam');
     perform pg_temp.reject(format('update zeus_vaxel_log set kostnad_sek=0 where id=%L',r.id),
       'avslutas bara av zeus_vaxel_avstam');
+    -- A legacy same-owner SECURITY DEFINER writer may not borrow the capability.
+    perform pg_temp.reject(format('select zeus_vaxel_finish(%L,%L,''fel'',0,0,0,0,''spoof'')',
+      (select token from osaker_server_fixture),r.id), 'avslutas bara av zeus_vaxel_avstam');
+    perform pg_temp.reject(format('select zeus_vaxel_finish(%L,%L,''klar'',0,0,0.5,0,null)',
+      (select token from osaker_server_fixture),r.id), 'avslutas bara av zeus_vaxel_avstam');
+    if not exists(select 1 from zeus_vaxel_log where id=r.id and status='osaker'
+      and kostnad_sek=r.initial_cost) then raise exception '164 spoof changed unknown reservation'; end if;
+    if exists(select 1 from agent_events where event_type='vaxel_avstamd'
+      and data->>'anrop_id'=r.id::text) then raise exception '164 spoof produced a settlement audit'; end if;
     perform set_config('zeus.vaxel_avstam_fn','',true);
   end loop;
 
@@ -157,6 +174,8 @@ begin
     select count(*) into event_count from agent_events where event_type='vaxel_avstamd'
       and data->>'anrop_id'=r.id::text;
     perform zeus_vaxel_avstam(r.id,0.75);
+    if exists(select 1 from public.zeus_vaxel_avstam_context) then
+      raise exception '164 settlement left an authorization marker'; end if;
     if not exists(select 1 from zeus_vaxel_log where id=r.id and status='klar'
       and kostnad_sek=0.75 and avvikelse is null) then raise exception '164 bad settlement for %',r.klass; end if;
     if (zeus_installning('vaxel.research_sparrad')#>>'{}')::boolean then
@@ -197,9 +216,16 @@ begin
       'zeus_vaxel_avstam(uuid,numeric)'::regprocedure] loop
       if has_function_privilege(role_name,f,'execute') then raise exception '164 exposed % to %',f,role_name; end if;
     end loop;
+    if has_table_privilege(role_name,'public.zeus_vaxel_avstam_context',
+         'select,insert,update,delete,truncate,references,trigger') then
+      raise exception '164 exposed settlement authorization to %',role_name; end if;
   end loop;
   if not exists(select 1 from pg_proc where oid='zeus_vaxel_update_guard()'::regprocedure
-      and not prosecdef and 'search_path=public'=any(proconfig))
+      and prosecdef and 'search_path=public'=any(proconfig))
+    or not exists(select 1 from pg_attribute c join pg_attribute l
+      on c.atttypid=l.atttypid and c.atttypmod=l.atttypmod
+      where c.attrelid='public.zeus_vaxel_avstam_context'::regclass and c.attname='target_cost'
+        and l.attrelid='public.zeus_vaxel_log'::regclass and l.attname='kostnad_sek')
     or not exists(select 1 from pg_proc where oid='zeus_vaxel_avstam(uuid,numeric)'::regprocedure
       and prosecdef and 'search_path=public'=any(proconfig)) then raise exception '164 function security contract changed'; end if;
 end $$;

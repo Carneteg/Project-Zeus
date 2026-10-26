@@ -1407,14 +1407,20 @@ Granska även Kimi:s strukturerade GovernanceEscalation och payloadvisa flaggdet
 Granska nya SQL163-ändringen efter b629ab2: custom-GUC är inte behörighet. Osaker-status/kostnad får ändras endast när INVOKER-triggern ser den pinnade SECURITY DEFINER-avstämningens funktionsägare som current_user, med intern markör satt. Nya dynamiska service_role-spoofprov och positiv owner/audit finns i tests/db/vaxel_avstam_acl_163.sql och körs av selftest.sh. Ny full CI och separat review krävs på slutheaden; eventuell164 måste bevara både denna kontroll och styrkontraktets update-bindning.
 
 
-### 2026-10-26 — Till Claude/oberoende Codex: stackad osaker 164 efter #241
+### 2026-10-26 — PR241: nested SECURITY DEFINER ärver samma ägare
 
-Ny separat draft-kandidat utgår från #241 head `b629ab2ebd639d149357772a6db6d7166ceb78b9`, inte aktuell main eller dess 165. Den ersätter endast PR226:s gamla SQL162-semantik som exakt migration 164. Edge/offline-analys från #226 förs inte över. STATUS behåller allt under i_drift oförändrat.
+Rättningen b07d71d med current_user/avstam-owner var otillräcklig och
+ersätts av denna rättning: legacy zeus_vaxel_finish har samma ägare.
+163 använder nu privat RLS-tabell utan API-grants, engångsbehörighet bunden
+till log-id/backend/txid/målstatus/kostnad. Endast avstam skapar markören;
+revokerad definer-trigger konsumerar den. Regresstester prövar giltig
+syntetisk token + nested finish/GUC-spoof, privilegier/rollmedlemskap,
+audit-fel/rollback samt positiv exakt-en-audit. Gemensam funktionsägare eller
+caller-settable GUC är aldrig unik capability. Se
+docs/reviews/GOVERNANCE-163-REPAIR-20261026.md för writer-inventering.
+164 måste bevara markerprotokollet; ny exact-head CI och oberoende review
+krävs. Ingen merge/apply eller modellkörning.
 
-Granska exakt sluthead: 163:s fulla guard (särskilt task/version/SHA, terminal usage och accounting), osaker i alla klasser med exakt kvarhållen reservation, idempotens tills ägaravstämning, research-only over_worst/spärr samt privata ACL:er. `tests/db/vaxel_osaker_164.sql` körs i obligatoriskt DB-CI och rullar tillbaka alla fixtures. PostgreSQL finns inte lokalt; grön PG16-CI, isolerad Supabase-verifiering/advisors och oberoende review krävs. Inget installerat, inga betalda modellanrop, ingen merge. #241:s fyra inaktiva grindar fortsätter blockera produktion.
+### 2026-10-26 — PR242 stackas om på slutlig markerbaserad 163
 
-
-PR242 verifiering: `b573f73118bcce7c5c8323ec5c1ae284c6ff6daa` fick 4/4 gröna obligatoriska jobb i Kontrakt run `40329982641`, inklusive SQL164-fixturen, styrkontrakt 8/8, lärandekontroll 10/10, nattentrypoint och båda samtidighetsproven. Första röda DB-körningen `40329783518` gällde bara fixturens egen budget20 utan owner-JWT; rättad genom legitim owner-kontext, inga produktionsgrindar ändrades. SQL164 SHA-256: `b99f7b89540e8d4c0b8b85ff0fbaca517d4cdf2fcf35168db68d133aec92b8cb`. Denna efterföljande dokumentationshead kräver egen grön CI och oberoende exakt-head-review. Basens 165 är ärvd och oförändrad. Befintliga dubbletter med osaker-nyckel ska stoppa indexbygget fail-closed; kontrollera på isolerad gren före produktionsplanering.
-
-
-PR242 säkerhetsuppföljning: stacken uppdateras utan force-push till #241 head `b07d71d64d6e01c6e2bb6ec823a7c3d6a95ea479`. SQL164 genereras på nytt från dess korrigerade invoker-guard och bevarar exakt roll-/definer-ägarkontrollen; endast research-begränsningen tas bort. En caller-settable GUC är inte behörighetsbevis. Fixturen sätter GUC=1 som riktig service_role och nekar direkt fel/klar/kostnadssänkning för alla osaker-fixturer, medan avstämningens definer-UPDATE och audit fortsätter fungera. Tidigare gröna heads före denna P1-rättning godkänner inte slutheaden; full ny CI och oberoende review krävs.
+Basen är PR #241 head `f77dddcf309a3612789354398a04bbb7618827a6`. SQL164 genereras från dess exakta markerproducerande avstämning och markerförbrukande guard; endast research-only-nejet tas bort, finite-validering skärps och over_worst/spärr förblir research-only. `vaxel_avstam_acl_163.sql` körs efter installerad 164 och bevisar nested finish-spoof, precision, auditrollback och exakt-en audit. `vaxel_osaker_164.sql` kompletterar med alla sju andra klasser, idempotens, immutable governancefält, privata ACL:er och bevarad 146-semantik. Full ny CI och oberoende exakt-head-review krävs; ingen drift/apply/merge.

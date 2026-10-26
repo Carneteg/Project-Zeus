@@ -529,9 +529,22 @@ Vid filewise-rebase ska nya kostnads-/usage-grindar på main bevaras före gover
 - 2026-10-26, Codex: Governance-eskalering efter ett betalt svar får inte kasta bort observerad costUsd eller sessionId/runId. Bevara dem i ett strukturerat fel före avbrott, skilj observation från verifierat kostnadskvitto och sök markören i varje payload före textkonkatenering. Bevara även Git-filmoder vid API-baserad tree-rebase.
 
 
-- 2026-10-26, Codex: En custom PostgreSQL-GUC kan sättas av anroparen och får aldrig vara en capability. En INVOKER-trigger som tillåter en privilegierad avstämnings-UPDATE ska verifiera current_user mot den exakta SECURITY DEFINER-funktionens ägare och pinnade konfiguration; intern GUC får bara vara ytterligare sammanhang. Prova service_role + set_config mot verklig osaker-reservation och positiv avstämning med audit, även när RPC:ns EXECUTE redan är revokerad.
 
 
-### 2026-10-26 — Osäker kostnad efter governance 163
+### 2026-10-26 — PR241: nested SECURITY DEFINER ärver samma ägare
 
-Återapplicera osaker-kontraktet som migration 164 från den granskade 163-grenen, aldrig genom att ersätta update_guard med 146:s äldre definition. Bevisa varje immutable version/SHA-/taskfält och terminal usage med riktiga SQL-mutationer, alla sju andra klasser, låsta idempotensnycklar, ägaravstämning samt oförändrad researchspärr. Neka PostgreSQL numeric NaN och Infinity före avstämning. En stackad draft är inte driftgodkännande.
+Rättningen b07d71d med current_user/avstam-owner var otillräcklig och
+ersätts av denna rättning: legacy zeus_vaxel_finish har samma ägare.
+163 använder nu privat RLS-tabell utan API-grants, engångsbehörighet bunden
+till log-id/backend/txid/målstatus/kostnad. Endast avstam skapar markören;
+revokerad definer-trigger konsumerar den. Regresstester prövar giltig
+syntetisk token + nested finish/GUC-spoof, privilegier/rollmedlemskap,
+audit-fel/rollback samt positiv exakt-en-audit. Gemensam funktionsägare eller
+caller-settable GUC är aldrig unik capability. Se
+docs/reviews/GOVERNANCE-163-REPAIR-20261026.md för writer-inventering.
+164 måste bevara markerprotokollet; ny exact-head CI och oberoende review
+krävs. Ingen merge/apply eller modellkörning.
+
+### 2026-10-26 — Osäker kostnad efter markerbaserad governance 163
+
+Migration 164 ska genereras från exakt granskad 163 och bevara den privata, transaktionsbundna engångsmarkören för avstämning. Enda guard-diffen är att reserverad→osaker tillåts för alla klasser med oförändrad reservation; överdrag spärrar fortsatt bara research. Prova verklig service_role, GUC-spoof, nested legacy-finish, marker-ACL/precision, auditrollback och positiv exakt-en-audit. Tidigare gröna heads före markerprotokollet är inte slutbevis.

@@ -42,7 +42,6 @@ if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$upp
 $Q -d "$DB" -f "$DIR/vaxel_budget_trigger_acl_159.sql"
 $Q -d "$DB" -f "$DIR/governance_acl_163.sql"
 $Q -d "$DB" -f "$DIR/vaxel_avstam_acl_163.sql"
-
 $Q -d "$DB" -f "$DIR/vaxel_osaker_164.sql"
 
 fail=0

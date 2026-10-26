@@ -392,15 +392,23 @@ Byggägare repair_pr228 porterar det avgränsade styrkontraktet från e12be8d p�
 Stackreview fann att gamla 146/163 litade på caller-settable zeus.vaxel_avstam_fn. 163:s update-trigger är nu explicit SECURITY INVOKER och kräver current_user lika med den exakta pinnade SECURITY DEFINER-avstämningens ägare, utöver markören. Nya tests/db/vaxel_avstam_acl_163.sql provar verkligt research/lärandeflöde, service_role-spoof av status/kostnad, fortsatt metadatauppdatering och ägarens auditförda avstämning. Alla fixturer rullas tillbaka. 164 måste bevara kontrollen. Ingen produktion/apply, merge eller modellkörning. Ny exakt-head DB-/full-CI och oberoende review krävs.
 
 
-### 2026-10-26 — Codex: avgränsad osaker-kandidat 164 ovanpå #241
+### 2026-10-26 — PR241: nested SECURITY DEFINER ärver samma ägare
 
-- Skrivägare: Codex `rebuild_migration164`; bas PR #241 `b629ab2ebd639d149357772a6db6d7166ceb78b9`. Scope: ny SQL164, dynamisk SQL-fixtur + befintlig DB-runner, STATUS och append-only dokumentation. Ingen main-165, Edge, produktion, betald modellkörning eller merge.
-- PR226:s SQL-semantik återappliceras filvis; 163:s hela guard bevaras utom att reserverad→osaker fungerar för alla klasser med oförändrad kostnad. Avstämning över uppskattning i andra klasser spärrar inte research; indexet håller osaker-nyckeln låst. Ändliga, icke-negativa avstämningsbelopp krävs.
-- SQL-fixturen prövar verklig service_role, alla sju andra klasser, full 163-immutability och terminal usage, reservationsbelopp, idempotens, ägargräns, audit, ACL samt befintliga 163/146-dynamiska självtester. PostgreSQL saknas lokalt; full exakt-head CI och isolerad Supabase/advisors återstår.
-- Faktisk leverantörskostnad 0 kr. Separat oberoende Codex/Claude-slutreview krävs; byggaren godkänner inte sin egen leverans. Fyra inaktiva governance-grindar från #241 förblir blockerare för produktion.
+Rättningen b07d71d med current_user/avstam-owner var otillräcklig och
+ersätts av denna rättning: legacy zeus_vaxel_finish har samma ägare.
+163 använder nu privat RLS-tabell utan API-grants, engångsbehörighet bunden
+till log-id/backend/txid/målstatus/kostnad. Endast avstam skapar markören;
+revokerad definer-trigger konsumerar den. Regresstester prövar giltig
+syntetisk token + nested finish/GUC-spoof, privilegier/rollmedlemskap,
+audit-fel/rollback samt positiv exakt-en-audit. Gemensam funktionsägare eller
+caller-settable GUC är aldrig unik capability. Se
+docs/reviews/GOVERNANCE-163-REPAIR-20261026.md för writer-inventering.
+164 måste bevara markerprotokollet; ny exact-head CI och oberoende review
+krävs. Ingen merge/apply eller modellkörning.
 
+### 2026-10-26 — Codex: PR242 på markerbaserad 163
 
-- PR242 verifieringskvitto: head `b573f73118bcce7c5c8323ec5c1ae284c6ff6daa`, Kontrakt `40329982641`, alla fyra jobb gröna. PG16 körde den nya dynamiska fixturen och alla självtester, nattentrypoint samt raceprov099/146. SQL164 oförändrad efter första commit; första röda fixtursetupen rättades med owner-JWT för egen taskbudget20. Oberoende exakt-sluthead-review/isolering/advisors kvarstår; ingen drift verifieras eller ändras av CI.
-
-
-- PR242 efter P1-review: bevara #241:s korrigerade 163-guard från `b07d71d64d6e01c6e2bb6ec823a7c3d6a95ea479` i 164; GUC=1 ensam får inte avsluta en osaker-rad. Ny verklig service_role-regression omfattar direkt fel/klar/beloppsändring med förfalskad GUC och positiv avstämning/audit. Stacken uppdateras med mergecommit utan force; tidigare gröna CI-kvitton ersätter inte nya slutheadens CI/review.
+- Byggbas: PR #241 `f77dddcf309a3612789354398a04bbb7618827a6`; PR242 uppdateras utan force-push.
+- 164 bevarar privat context-tabell, backend/txid/log/status/cost-bindning, atomisk konsumtion, auditrollback och API-revokes. Enda update-guard-diffen är all-class `osaker` med oförändrad reservation.
+- Separata DB-fixturer provar service_role, caller-GUC, nested `zeus_vaxel_finish`, numeric(12,4)-precision, alla sju nonresearchklasser, idempotens, finite costs, 163/146-regression och exakt audit.
+- Inga Edge-, produktions-, modell- eller mergeåtgärder. Ny exact-head CI och separat reviewer krävs.
