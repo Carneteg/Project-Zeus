@@ -393,3 +393,6 @@ Byggägare repair_pr228 porterar det avgränsade styrkontraktet från e12be8d p�
 - PR226:s SQL-semantik återappliceras filvis; 163:s hela guard bevaras utom att reserverad→osaker fungerar för alla klasser med oförändrad kostnad. Avstämning över uppskattning i andra klasser spärrar inte research; indexet håller osaker-nyckeln låst. Ändliga, icke-negativa avstämningsbelopp krävs.
 - SQL-fixturen prövar verklig service_role, alla sju andra klasser, full 163-immutability och terminal usage, reservationsbelopp, idempotens, ägargräns, audit, ACL samt befintliga 163/146-dynamiska självtester. PostgreSQL saknas lokalt; full exakt-head CI och isolerad Supabase/advisors återstår.
 - Faktisk leverantörskostnad 0 kr. Separat oberoende Codex/Claude-slutreview krävs; byggaren godkänner inte sin egen leverans. Fyra inaktiva governance-grindar från #241 förblir blockerare för produktion.
+
+
+- PR242 verifieringskvitto: head `b573f73118bcce7c5c8323ec5c1ae284c6ff6daa`, Kontrakt `40329982641`, alla fyra jobb gröna. PG16 körde den nya dynamiska fixturen och alla självtester, nattentrypoint samt raceprov099/146. SQL164 oförändrad efter första commit; första röda fixtursetupen rättades med owner-JWT för egen taskbudget20. Oberoende exakt-sluthead-review/isolering/advisors kvarstår; ingen drift verifieras eller ändras av CI.
