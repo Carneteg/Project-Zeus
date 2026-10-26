@@ -387,6 +387,11 @@ Byggägare repair_pr228 porterar det avgränsade styrkontraktet från e12be8d p�
 Återställer tests/db/selftest.sh till Git-mode100755. Kimi eskalerar nu per payload (inklusive senare/nästlade payloads), bevarar observerad costUsd/sessionId i strukturerat fel och stoppar utan nästa pass eller verifierat kostnadskvitto. Nya regressioner reproducerade originalets fel; 56 governance/Kimi/poller-prov gröna lokalt. Full CI och oberoende review krävs på den nya headen. SQL oförändrad; inga produktions-/modellåtgärder.
 
 
+### 2026-10-26, Codex — PR241 avstämningsspärr mot GUC-spoof
+
+Stackreview fann att gamla 146/163 litade på caller-settable zeus.vaxel_avstam_fn. 163:s update-trigger är nu explicit SECURITY INVOKER och kräver current_user lika med den exakta pinnade SECURITY DEFINER-avstämningens ägare, utöver markören. Nya tests/db/vaxel_avstam_acl_163.sql provar verkligt research/lärandeflöde, service_role-spoof av status/kostnad, fortsatt metadatauppdatering och ägarens auditförda avstämning. Alla fixturer rullas tillbaka. 164 måste bevara kontrollen. Ingen produktion/apply, merge eller modellkörning. Ny exakt-head DB-/full-CI och oberoende review krävs.
+
+
 ### 2026-10-26 — Codex: avgränsad osaker-kandidat 164 ovanpå #241
 
 - Skrivägare: Codex `rebuild_migration164`; bas PR #241 `b629ab2ebd639d149357772a6db6d7166ceb78b9`. Scope: ny SQL164, dynamisk SQL-fixtur + befintlig DB-runner, STATUS och append-only dokumentation. Ingen main-165, Edge, produktion, betald modellkörning eller merge.
@@ -398,9 +403,12 @@ Byggägare repair_pr228 porterar det avgränsade styrkontraktet från e12be8d p�
 - PR242 verifieringskvitto: head `b573f73118bcce7c5c8323ec5c1ae284c6ff6daa`, Kontrakt `40329982641`, alla fyra jobb gröna. PG16 körde den nya dynamiska fixturen och alla självtester, nattentrypoint samt raceprov099/146. SQL164 oförändrad efter första commit; första röda fixtursetupen rättades med owner-JWT för egen taskbudget20. Oberoende exakt-sluthead-review/isolering/advisors kvarstår; ingen drift verifieras eller ändras av CI.
 
 
+- PR242 efter P1-review: bevara #241:s korrigerade 163-guard från `b07d71d64d6e01c6e2bb6ec823a7c3d6a95ea479` i 164; GUC=1 ensam får inte avsluta en osaker-rad. Ny verklig service_role-regression omfattar direkt fel/klar/beloppsändring med förfalskad GUC och positiv avstämning/audit. Stacken uppdateras med mergecommit utan force; tidigare gröna CI-kvitton ersätter inte nya slutheadens CI/review.
+
+
 ## 2026-10-26 — Codex: stackad Kain166 ovanpå PR242
 
-Bas PR242 `b3fa74c52049d2a3b2748df98a81176a29e56049`; ersätter bara gamla PR233:s Kain/poller-del. Migration166 bevarar163/164:s governance/accounting och main165:s filpolicy. Känt belopp bokförs, completed/failed med NULL behåller central reservation och kan inte frigöras, reclaimas eller köras igen genom felkön. Historiska nollor skrivs inte om.
+Bas PR242 `9e93d4866d6236bcd423bab51b81d1f1187b9312`; ersätter bara gamla PR233:s Kain/poller-del. Migration166 bevarar163/164:s governance/accounting och main165:s filpolicy. Känt belopp bokförs, completed/failed med NULL behåller central reservation och kan inte frigöras, reclaimas eller köras igen genom felkön. Historiska nollor skrivs inte om.
 
 Pollern skriver hållbart runner_starting före Popen och exakt ett runner_spawned-försök efter start. State/event-fel stoppar/wait:ar barnet utan release eller ny Popen; kill/wait-fel eller fortsatt statefel blockerar pollern med exit4 och lämnar state för manuell avstämning. Saknat startevent efter krasch är aldrig nollkostnadsbevis. Lokala syntetiska prov omfattar en verklig subprocess-krasch mellan spawn och event; inga provideranrop görs.
 

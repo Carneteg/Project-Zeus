@@ -97,7 +97,7 @@ create index zeus_vaxel_log_styrkontrakt_idx
 -- som workspace, task, modell och idempotensnyckel. MATCH SIMPLE i FK:n får
 -- därför aldrig utnyttjas genom att PATCHa ett av fälten till NULL.
 create or replace function zeus_vaxel_update_guard()
-returns trigger language plpgsql set search_path = public as $$
+returns trigger language plpgsql security invoker set search_path = public as $$
 begin
   if tg_op = 'DELETE' then
     raise exception 'vaxel_spärr: loggen raderas inte';
@@ -112,7 +112,19 @@ begin
     raise exception 'vaxel_spärr: ett loggat anrop kan inte flyttas eller skrivas om';
   end if;
   if old.status = 'osaker' then
-    if coalesce(current_setting('zeus.vaxel_avstam_fn', true), '') <> '1' then
+    -- GUC:er kan sättas av anroparen och är aldrig en behörighet. Den här
+    -- triggern måste förbli INVOKER: avstämningens UPDATE kör som den pinnade
+    -- SECURITY DEFINER-funktionens ägare, medan en direkt API-UPDATE gör det
+    -- som service_role. GUC:n är bara ett extra internt sammanhangsvillkor.
+    if coalesce(current_setting('zeus.vaxel_avstam_fn', true), '') <> '1'
+       or not exists (
+         select 1 from pg_catalog.pg_proc p
+          where p.oid = 'public.zeus_vaxel_avstam(uuid,numeric)'::regprocedure
+            and p.prosecdef
+            and p.proconfig @> array['search_path=public']::text[]
+            and p.proowner = (select r.oid from pg_catalog.pg_roles r
+                              where r.rolname = current_user)
+       ) then
       if (new.status, new.kostnad_sek) is distinct from (old.status, old.kostnad_sek) then
         raise exception 'zeus_spärr: ett osäkert anrop avslutas bara av zeus_vaxel_avstam';
       end if;

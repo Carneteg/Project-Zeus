@@ -1,5 +1,5 @@
 -- 164: Okänd leverantörskostnad hålls kvar i alla Växelklasser (#226, efter 163).
--- Bas: PR #241 b629ab2ebd639d149357772a6db6d7166ceb78b9. Ingen Edge-/providerändring.
+-- Bas: PR #241 b07d71d64d6e01c6e2bb6ec823a7c3d6a95ea479. Ingen Edge-/providerändring.
 -- 163:s hela update guard behålls; enda beteendediff där är att alla klasser
 -- får reserverad -> osaker med exakt oförändrad reservation. Avstämningens
 -- over_worst/researchspärr gäller fortsatt bara research; andra klasser har
@@ -8,7 +8,7 @@
 -- Kräver 163 före 164. Ska granskas och testas isolerat före produktion.
 
 create or replace function zeus_vaxel_update_guard()
-returns trigger language plpgsql set search_path = public as $$
+returns trigger language plpgsql security invoker set search_path = public as $$
 begin
   if tg_op = 'DELETE' then
     raise exception 'vaxel_spärr: loggen raderas inte';
@@ -23,7 +23,19 @@ begin
     raise exception 'vaxel_spärr: ett loggat anrop kan inte flyttas eller skrivas om';
   end if;
   if old.status = 'osaker' then
-    if coalesce(current_setting('zeus.vaxel_avstam_fn', true), '') <> '1' then
+    -- GUC:er kan sättas av anroparen och är aldrig en behörighet. Den här
+    -- triggern måste förbli INVOKER: avstämningens UPDATE kör som den pinnade
+    -- SECURITY DEFINER-funktionens ägare, medan en direkt API-UPDATE gör det
+    -- som service_role. GUC:n är bara ett extra internt sammanhangsvillkor.
+    if coalesce(current_setting('zeus.vaxel_avstam_fn', true), '') <> '1'
+       or not exists (
+         select 1 from pg_catalog.pg_proc p
+          where p.oid = 'public.zeus_vaxel_avstam(uuid,numeric)'::regprocedure
+            and p.prosecdef
+            and p.proconfig @> array['search_path=public']::text[]
+            and p.proowner = (select r.oid from pg_catalog.pg_roles r
+                              where r.rolname = current_user)
+       ) then
       if (new.status, new.kostnad_sek) is distinct from (old.status, old.kostnad_sek) then
         raise exception 'zeus_spärr: ett osäkert anrop avslutas bara av zeus_vaxel_avstam';
       end if;

@@ -101,6 +101,16 @@ begin
     perform pg_temp.reject(format('update zeus_vaxel_log set kostnad_sek=0 where id=%L',r.id),
       'avslutas bara av zeus_vaxel_avstam');
     perform pg_temp.reject(format('select zeus_vaxel_avstam(%L,0)',r.id), 'permission denied');
+    -- A custom GUC is caller-controlled, never proof of executing the definer RPC.
+    -- The invoker trigger must still see service_role, not the RPC's owner.
+    perform set_config('zeus.vaxel_avstam_fn','1',true);
+    perform pg_temp.reject(format('update zeus_vaxel_log set status=''fel'',kostnad_sek=0 where id=%L',r.id),
+      'avslutas bara av zeus_vaxel_avstam');
+    perform pg_temp.reject(format('update zeus_vaxel_log set status=''klar'' where id=%L',r.id),
+      'avslutas bara av zeus_vaxel_avstam');
+    perform pg_temp.reject(format('update zeus_vaxel_log set kostnad_sek=0 where id=%L',r.id),
+      'avslutas bara av zeus_vaxel_avstam');
+    perform set_config('zeus.vaxel_avstam_fn','',true);
   end loop;
 
   -- Unique keys must remain locked for all three protected states.
