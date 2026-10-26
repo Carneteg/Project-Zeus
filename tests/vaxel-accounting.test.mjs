@@ -3,15 +3,19 @@ import assert from 'node:assert/strict';
 let handler;
 globalThis.Deno = {env:{get:k=>({SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-only'})[k]},serve:h=>handler=h};
 await import('../supabase/functions/vaxel/index.ts');
-for (const mode of ['ok','accounting','transport','json','usage','metadata']) {
+for (const mode of ['ok','accounting','transport','json','usage','metadata','cache-negative','cache-fraction','openai-cache-over-prompt']) {
   test(mode, async()=>{
     let calls=0; let row; const patches=[];
+    const openai=mode==='openai-cache-over-prompt';
+    const provider=openai?'mistral':'anthropic';
     globalThis.fetch=async(url,init={})=>{
-      if(url==='https://api.anthropic.com/v1/messages') {
+      if(!String(url).startsWith('https://db.invalid')) {
         calls++;
         if(mode==='transport'||mode==='metadata') throw new Error('secret-do-not-leak');
         if(mode==='json') return new Response('bad');
-        return Response.json({content:[{type:'text',text:'OK'}],stop_reason:'end_turn',...(mode==='usage'?{}:{usage:{input_tokens:10,output_tokens:2,cache_read_input_tokens:0,cache_creation_input_tokens:0}})});
+        if(openai) return Response.json({choices:[{message:{content:'OK'},finish_reason:'stop'}],usage:{prompt_tokens:10,completion_tokens:2,prompt_tokens_details:{cached_tokens:11}}});
+        const usage={input_tokens:10,output_tokens:2,cache_read_input_tokens:mode==='cache-negative'?-1:0,cache_creation_input_tokens:mode==='cache-fraction'?1.5:0};
+        return Response.json({content:[{type:'text',text:'OK'}],stop_reason:'end_turn',...(mode==='usage'?{}:{usage})});
       }
       const path=new URL(url).pathname.split('/').pop();
       if(init.method==='PATCH') {
@@ -23,12 +27,12 @@ for (const mode of ['ok','accounting','transport','json','usage','metadata']) {
       if(path==='zeus_vaxel_log') {row={status:'reserverad',...JSON.parse(init.body),id:'log-id'};return Response.json([row]);}
       const data={
         zeus_installningar:[],
-        zeus_workspaces:[{id:'ws',status:'aktiv',vaxel_pa:true,tillatna_leverantorer:['anthropic']}],
+        zeus_workspaces:[{id:'ws',status:'aktiv',vaxel_pa:true,tillatna_leverantorer:[provider]}],
         zeus_klasser:[{max_tokens_tak:1000,aktiv:true}],
-        zeus_routing:[{ordning:1,provider:'anthropic',model:'test-model'},{ordning:2,provider:'anthropic',model:'test-model'}],
+        zeus_routing:[{ordning:1,provider,model:'test-model'},{ordning:2,provider,model:'test-model'}],
         zeus_model_locks:[],
-        zeus_model_prices_idag:[{provider:'anthropic',model:'test-model',tier:'standard',aktiv:true,sek_per_mtok_in:10,sek_per_mtok_out:30,sek_per_mtok_cache_las:1,sek_per_mtok_cache_skriv:12}],
-        zeus_providers:[{id:'anthropic'}],zeus_secrets:[],zeus_edge_read_secret:'fake-only'
+        zeus_model_prices_idag:[{provider,model:'test-model',tier:'standard',aktiv:true,sek_per_mtok_in:10,sek_per_mtok_out:30,sek_per_mtok_cache_las:1,sek_per_mtok_cache_skriv:12}],
+        zeus_providers:[{id:provider}],zeus_secrets:[],zeus_edge_read_secret:'fake-only'
       };
       assert.ok(path in data,path);return Response.json(data[path]);
     };

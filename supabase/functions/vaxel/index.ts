@@ -267,15 +267,37 @@ Deno.serve(async (req: Request) => {
         }
         // 8. Avsluta loggraden med verklig kostnad.
         const rawUsage = data.usage;
+        const token = (v: unknown) =>
+          typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+        const raw = rawUsage && typeof rawUsage === "object"
+          ? rawUsage as Record<string, unknown> : null;
         const requiredUsage = openai ? ["prompt_tokens", "completion_tokens"] : ["input_tokens", "output_tokens"];
-        if (!rawUsage || requiredUsage.some((k) =>
-          typeof rawUsage[k] !== "number" || !Number.isFinite(rawUsage[k]) || rawUsage[k] < 0)) {
+        if (!raw || requiredUsage.some((k) => !token(raw[k]))) {
           throw new Error("usage_missing");
+        }
+        if (openai) {
+          const details = raw.prompt_tokens_details;
+          const cached = details === undefined
+            ? 0
+            : details && typeof details === "object"
+            ? ((details as Record<string, unknown>).cached_tokens ?? 0)
+            : null;
+          if (!token(cached) || (cached as number) > (raw.prompt_tokens as number)) {
+            throw new Error("usage_missing");
+          }
+        } else {
+          for (const k of ["cache_read_input_tokens", "cache_creation_input_tokens"]) {
+            if (raw[k] !== undefined && !token(raw[k])) throw new Error("usage_missing");
+          }
         }
         const svar = openai ? fromOpenAIChat(data)
           : { content: data.content ?? [], stop_reason: data.stop_reason ?? null,
-              usage: (data.usage ?? { input_tokens: 0, output_tokens: 0 }) as Usage };
+              usage: raw as Usage };
         const usage = svar.usage;
+        if (![usage.input_tokens, usage.output_tokens, usage.cache_read_input_tokens ?? 0,
+              usage.cache_creation_input_tokens ?? 0].every(token)) {
+          throw new Error("usage_missing");
+        }
         const cost = actualCostSek(usage, price!);
         if (!Number.isFinite(cost) || cost < 0) throw new Error("cost_invalid");
         phase = "accounting";
