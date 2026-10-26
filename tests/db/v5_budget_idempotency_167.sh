@@ -215,6 +215,26 @@ else
   fail=1
 fi
 
+# Identisk terminal replay är läs-idempotent; motstridigt sent kvitto nekas.
+REPLAY=$($Q -c "select zeus_v5_pilot_slutfor('ZEUS_CLOUD_AUTH_V5_20990202', 'klar', 0.5000)->>'duplicate'")
+if [ "$REPLAY" != "true" ]; then
+  echo "v5 integration 167: identisk slutavräkningsreplay var inte idempotent ($REPLAY)"
+  fail=1
+elif $Q >/dev/null 2>"$TMP/final-late-unknown.err" -c \
+  "select zeus_v5_pilot_slutfor('ZEUS_CLOUD_AUTH_V5_20990202', 'okand_kostnad', null)"; then
+  echo "v5 integration 167: sent okänt kvitto återöppnade en frisläppt pilot"
+  fail=1
+elif ! grep -q 'redan slutavräknad' "$TMP/final-late-unknown.err"; then
+  echo "v5 integration 167: sent okänt kvitto nekades av fel orsak"
+  cat "$TMP/final-late-unknown.err"
+  fail=1
+elif [ "$($Q -c "select lage||'|'||reservationslage||'|'||runner_faktisk_sek from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990202'")" = "klar|frislappt|0.5000" ]; then
+  echo "v5 integration 167: identisk replay var idempotent och sent okänt kvitto nekades: ok"
+else
+  echo "v5 integration 167: terminalt tillstånd ändrades efter nekad replay"
+  fail=1
+fi
+
 # Verklig kostnad över den enskilda reservationen bokförs men gör kedjan
 # fail-closed och behåller hela 39,80-reservationen.
 $Q -c "select zeus_v5_test_godkand_pilot('ZEUS_CLOUD_AUTH_V5_20990203')" >/dev/null
@@ -450,6 +470,37 @@ else
   fail=1
 fi
 
+# Installationsgrinden provas mot båda ledgerformaten som förekommer i drift:
+# Supabase CLI:s nummer/namn-par och Management API/MCP:s tidsstämplade version.
+if $Q >/dev/null 2>"$TMP/ledger-format.err" <<SQL
+begin;
+create schema if not exists supabase_migrations;
+create table supabase_migrations.schema_migrations (version text primary key, name text not null);
+insert into supabase_migrations.schema_migrations(version, name) values
+  ('163', 'zeus_styrkontrakt'), ('164', 'vaxel_osaker_alla_klasser'),
+  ('165', 'moln_exakt_filpolicy'), ('166', 'kain_unknown_cost_null');
+select public.zeus_v5_installationskrav();
+rollback;
+
+begin;
+create schema if not exists supabase_migrations;
+create table supabase_migrations.schema_migrations (version text primary key, name text not null);
+insert into supabase_migrations.schema_migrations(version, name) values
+  ('20261026000163', '163_zeus_styrkontrakt'),
+  ('20261026000164', '164_vaxel_osaker_alla_klasser'),
+  ('20261026000165', '165_moln_exakt_filpolicy'),
+  ('20261026000166', '166_kain_unknown_cost_null');
+select public.zeus_v5_installationskrav();
+rollback;
+SQL
+then
+  echo "v5 integration 167: CLI- och Management API/MCP-ledger godkändes: ok"
+else
+  echo "v5 integration 167: ledgerformatprovet misslyckades"
+  cat "$TMP/ledger-format.err"
+  fail=1
+fi
+
 # Installationskravet får inte godta ett index som bara har rätt namn och
 # predikat. Prova isolerat både fel nyckel och avsaknad av UNIQUE.
 if $Q >/dev/null 2>"$TMP/index-contract.err" <<SQL
@@ -487,9 +538,26 @@ begin
   end;
 end \$not_unique\$;
 rollback;
+begin;
+drop index public.zeus_vaxel_log_idempotency;
+create unique index zeus_vaxel_log_idempotency on public.zeus_vaxel_log (idempotency_key)
+  where idempotency_key is not null
+    and status in ('reserverad', 'klar', 'osaker')
+    and klass = 'research';
+do \$narrow_predicate\$
+begin
+  begin
+    perform public.zeus_v5_installationskrav();
+    raise exception 'smalare partialindex accepterades';
+  exception when others then
+    if sqlerrm = 'smalare partialindex accepterades'
+       or sqlerrm not like '167 kräver migration 164%' then raise; end if;
+  end;
+end \$narrow_predicate\$;
+rollback;
 SQL
 then
-  echo "v5 integration 167: 164-index med fel nyckel eller utan UNIQUE nekades: ok"
+  echo "v5 integration 167: 164-index med fel nyckel, utan UNIQUE eller med smalare predikat nekades: ok"
 else
   echo "v5 integration 167: negativt 164-indexprov misslyckades"
   cat "$TMP/index-contract.err"
