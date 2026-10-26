@@ -13,6 +13,28 @@ create temp table kain166_unchanged as
 create temp table kain166_table_security as
  select oid,relacl,relowner,relrowsecurity from pg_class
  where oid in ('kain_uppdrag'::regclass,'agent_tasks'::regclass,'zeus_uppdrag_reservation'::regclass);
+update zeus_workspaces set monthly_budget_sek=greatest(monthly_budget_sek,500) where slug='zeus';
+update zeus_installningar set varde=to_jsonb(ceil(zeus_budget_global_total())+100)
+ where nyckel='budget.manadstak_totalt_sek';
+update zeus_installningar set varde='false' where nyckel='nodstopp';
+-- Synthesize the historical zero artifact BEFORE166, in both ledgers.
+-- The central reservation remains authoritative and unknown.
+create temp table kain166_legacy(job uuid,task uuid,token uuid,fence bigint);
+grant select on kain166_legacy to authenticated,service_role;
+do $$ declare tok uuid; j jsonb; c kain_uppdrag; begin
+ insert into kain_tokens(name,token_sha256,workspace_ids,agent_profiles)
+ select 'legacy-166',repeat('b',64),array[id],array['legacy-166'] from zeus_workspaces where slug='zeus'
+ returning id into tok;
+ j:=zeus_kain_uppdrag_skapa_v2('zeus','legacy-166-artifact','legacy-166','{}',1,3,100);
+ select * into strict c from kain_claim(tok,'legacy-166',300);
+ perform kain_kor(tok,c.id,'legacy-166',c.fence);
+ perform kain_slutfor(tok,c.id,'legacy-166',c.fence,'failed',null,'unknown receipt',0,0,null);
+ update agent_tasks set cost_sek=0 where id=c.task_id;
+ update kain_uppdrag set cost_sek=0 where id=c.id;
+ if not exists(select 1 from zeus_uppdrag_reservation where task_id=c.task_id and status='okand_kostnad') then
+  raise exception '166 invalid historical fixture'; end if;
+ insert into kain166_legacy values(c.id,c.task_id,tok,c.fence);
+end $$;
 \ir ../../supabase/migrations/166_kain_unknown_cost_null.sql
 \ir ../../supabase/migrations/166_kain_unknown_cost_null.sql
 
@@ -42,10 +64,6 @@ begin
  end;
  if not rejected then raise exception '166 expected rejection %: %',p_message,p_sql; end if;
 end $$;
-update zeus_workspaces set monthly_budget_sek=greatest(monthly_budget_sek,500) where slug='zeus';
-update zeus_installningar set varde=to_jsonb(ceil(zeus_budget_global_total())+100)
- where nyckel='budget.manadstak_totalt_sek';
-update zeus_installningar set varde='false' where nyckel='nodstopp';
 create temp table kain166_fixture(kind text,job uuid,task uuid,token uuid,fence bigint);
 grant select on kain166_fixture to service_role,authenticated;
 create temp table kain166_baseline as select zeus_budget_global_total() as exposure,zeus_manad_kostnad() as booked;
@@ -143,14 +161,28 @@ begin
   raise exception '166 monetary booking mismatch'; end if;
 end $$;
 
--- Historical job zero is also ambiguous when the task/central reservation
--- still says unknown. It cannot override that reservation or permit a rerun.
-update kain_uppdrag set cost_sek=0 where id=(select job from kain166_fixture where kind='failed-null');
+-- Both legacy zeroes must survive166 verbatim, but never override unknown.
 select set_config('request.jwt.claims','{"role":"authenticated","email":"tobias.carneteg@gmail.com"}',true);
-select pg_temp.reject166('select zeus_felko_atgard((select task from kain166_fixture where kind=''failed-null''),''kor_igen'')',
- 'okänd kostnad måste stämmas av');
-select pg_temp.reject166('select zeus_felko_atgard((select task from kain166_fixture where kind=''failed-null''),''avfarda'')',
- 'okänd kostnad måste stämmas av');
+do $$ declare r kain166_legacy; bad numeric; begin
+ select * into strict r from kain166_legacy;
+ if (select cost_sek from kain_uppdrag where id=r.job)<>0
+   or (select cost_sek from agent_tasks where id=r.task)<>0 then
+  raise exception '166 rewrote historical zeros'; end if;
+ perform pg_temp.reject166(format('select zeus_felko_atgard(%L,''kor_igen'')',r.task),'okänd kostnad måste stämmas av');
+ perform pg_temp.reject166(format('select zeus_felko_atgard(%L,''avfarda'')',r.task),'okänd kostnad måste stämmas av');
+ perform pg_temp.reject166(format('update agent_tasks set status=''claimed'' where id=%L',r.task),'okänd kostnad måste stämmas av');
+ perform pg_temp.reject166(format('select kain_frigor(%L,%L,''legacy-166'',%s,''no release'',0)',r.token,r.job,r.fence),'uppdraget är redan');
+ if exists(select 1 from kain_claim(r.token,'legacy-166',300)) then raise exception '166 reclaimed historical unknown'; end if;
+ foreach bad in array array[-1::numeric,'NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric,null::numeric] loop
+  perform pg_temp.reject166(format('select zeus_uppdrag_reservation_avstam(%L,%L::numeric)',r.task,bad),'');
+  if not exists(select 1 from zeus_uppdrag_reservation where task_id=r.task and status='okand_kostnad' and belopp_sek=1) then
+   raise exception '166 historical bad settlement partially wrote'; end if;
+ end loop;
+ -- Explicit owner-provided zero is a reconciliation decision, unlike artifact0.
+ perform zeus_uppdrag_reservation_avstam(r.task,0);
+ if not exists(select 1 from zeus_uppdrag_reservation where task_id=r.task and status='frislappt') then
+  raise exception '166 explicit owner reconciliation failed'; end if;
+end $$;
 select set_config('request.jwt.claims','',true);
 
 -- Existing explicit owner reconciliation remains usable, but nonfinite
@@ -179,7 +211,8 @@ do $$ declare r record; role_name text; begin
   if r.ok is not true then raise exception '166 accounting: % %',r.test,r.detalj; end if;
  end loop;
  foreach role_name in array array['anon','authenticated','service_role'] loop
-  if has_function_privilege(role_name,'kain_unknown_task_guard_166()','execute') then
+  if has_function_privilege(role_name,'kain_unknown_task_guard_166()','execute')
+    or has_function_privilege(role_name,'kain_reservation_cost_guard_166()','execute') then
    raise exception '166 exposed internal guard to %',role_name; end if;
  end loop;
  if has_function_privilege('anon','kain_slutfor(uuid,uuid,text,bigint,text,jsonb,text,integer,integer,numeric)','execute')

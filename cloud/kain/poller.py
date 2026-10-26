@@ -193,7 +193,7 @@ class Poller:
                 fel=("okand_kostnad: extern körning kan ha orsakat kostnad; "
                      + anledning)[:2000],
             )
-        except (GatewayError, OSError, ValueError) as fel:
+        except (GatewayError, GatewaySparr, GatewayObehorig, OSError, ValueError) as fel:
             self._skriv_health("blocked", job_id=job_id, felklass=type(fel).__name__)
             raise SystemExit(BLOCKED_EXIT) from None
         state_fil.unlink(missing_ok=True)
@@ -258,6 +258,34 @@ class Poller:
         })
         return fil
 
+    @staticmethod
+    def _stoppa_processgrupp(process: subprocess.Popen[str]) -> bool:
+        """Bounded cleanup of the isolated POSIX session, including descendants."""
+        failed = False
+        for sig, timeout in ((signal.SIGTERM, 2), (signal.SIGKILL, 3)):
+            try:
+                os.killpg(process.pid, sig)
+            except ProcessLookupError:
+                pass  # The entire group already exited.
+            except OSError:
+                failed = True
+            try:
+                process.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                if sig == signal.SIGKILL:
+                    failed = True
+            except OSError:
+                failed = True
+        # SIGKILL is sent even if the leader exited on TERM: descendants may
+        # still hold provider connections or inherited stderr pipes open.
+        stream = getattr(process, "stderr", None)
+        if callable(getattr(stream, "close", None)):
+            try:
+                stream.close()
+            except OSError:
+                failed = True
+        return not failed
+
     def _kör_runner(self, envelope: Envelope, state_fil: Path) -> dict:
         """Kör agentprofilen via fast argv. Ingen shell, uppdraget som fil."""
         envelope_fil = self.config.spool / f"job-{envelope.job_id}.json"
@@ -287,6 +315,7 @@ class Poller:
                 stderr=subprocess.PIPE,
                 shell=False,  # hårt: aldrig någon shell, aldrig uppdragstext som kommando
                 text=True,
+                start_new_session=True,
             )
             self._uppdatera_state(state_fil, phase="provider_boundary")
             # Positive start evidence only. An absent event after a crash is
@@ -300,7 +329,7 @@ class Poller:
                     except (GatewayError, GatewaySparr, GatewayObehorig) as fel:
                         heartbeat_fel.append(fel)
                         try:
-                            process.kill()
+                            os.killpg(process.pid, signal.SIGKILL)
                         except OSError:
                             pass
                         return
@@ -323,22 +352,10 @@ class Poller:
             stop_heartbeat.set()
             if heartbeat_trad is not None:
                 heartbeat_trad.join(timeout=5)
-            if sys.exc_info()[0] is not None and process is not None:
-                # Attempt both operations even if kill fails. A failed cleanup
-                # leaves uncertain state and stops this poller permanently.
-                cleanup_failed = False
-                try:
-                    process.kill()
-                except OSError:
-                    cleanup_failed = True
-                try:
-                    process.wait(timeout=5)
-                except (OSError, subprocess.TimeoutExpired):
-                    cleanup_failed = True
-                if cleanup_failed:
-                    self._skriv_health("blocked", job_id=envelope.job_id,
-                                       felklass="RunnerCleanupError")
-                    raise SystemExit(BLOCKED_EXIT) from None
+            if process is not None and not self._stoppa_processgrupp(process):
+                self._skriv_health("blocked", job_id=envelope.job_id,
+                                   felklass="RunnerCleanupError")
+                raise SystemExit(BLOCKED_EXIT) from None
             envelope_fil.unlink(missing_ok=True)
         if heartbeat_fel:
             raise GatewayError(

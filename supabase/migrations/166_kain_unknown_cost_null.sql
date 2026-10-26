@@ -87,7 +87,7 @@ end $$;
 create or replace function public.kain_unknown_task_guard_166()
 returns trigger language plpgsql security definer set search_path=public as $$
 begin
-  if old.cost_sek is null and old.status in ('completed','failed','cancelled')
+  if old.status in ('completed','failed','cancelled')
      and exists(select 1 from public.kain_uppdrag k join public.zeus_uppdrag_reservation r on r.task_id=k.task_id
        where k.task_id=old.id and k.status in ('completed','failed','cancelled')
          and r.status='okand_kostnad')
@@ -103,5 +103,27 @@ do $$ begin
     and tgname='zz_kain_unknown_task_guard_166' and not tgisinternal) then
     create trigger zz_kain_unknown_task_guard_166 before update on public.agent_tasks
       for each row execute function public.kain_unknown_task_guard_166();
+  end if;
+end $$;
+
+-- The older reconciliation helper can receive NaN even when a legacy task
+-- already contains zero and therefore does not update task.cost_sek. Protect
+-- the Kain reservation write without replacing the shared146 helper.
+create or replace function public.kain_reservation_cost_guard_166()
+returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  if new.avvikelse_sek is not null
+    and (new.avvikelse_sek < 0 or new.avvikelse_sek::text in ('NaN','Infinity','-Infinity'))
+    and exists(select 1 from public.kain_uppdrag where task_id=new.task_id) then
+    raise exception 'kain_spärr: avstämd kostnad måste vara ett ändligt belopp >= 0';
+  end if;
+  return new;
+end $$;
+revoke all on function public.kain_reservation_cost_guard_166() from public,anon,authenticated,service_role;
+do $$ begin
+  if not exists(select 1 from pg_trigger where tgrelid='public.zeus_uppdrag_reservation'::regclass
+    and tgname='zz_kain_reservation_cost_guard_166' and not tgisinternal) then
+    create trigger zz_kain_reservation_cost_guard_166 before insert or update on public.zeus_uppdrag_reservation
+      for each row execute function public.kain_reservation_cost_guard_166();
   end if;
 end $$;

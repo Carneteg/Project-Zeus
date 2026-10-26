@@ -11,6 +11,7 @@ import inspect
 import io
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -67,6 +68,7 @@ def http_fel(code: int, kropp: dict) -> gateway_modul.urllib.error.HTTPError:
 class FejkProcess:
     def __init__(self, returncode: int, stderr: str = ""):
         self.returncode = returncode
+        self.pid = 987654321
         self.stderr = stderr
         self.killed = False
         self.waited = False
@@ -195,6 +197,10 @@ class EnvelopeTest(unittest.TestCase):
 
 class PollerTest(unittest.TestCase):
     def setUp(self):
+        self.real_killpg = os.killpg
+        group_patch = mock.patch.object(poller_modul.os, "killpg")
+        self.group_signal = group_patch.start()
+        self.addCleanup(group_patch.stop)
         progress_patch = mock.patch.object(Gateway, "progress", return_value={})
         progress_patch.start()
         self.addCleanup(progress_patch.stop)
@@ -499,9 +505,11 @@ class PollerTest(unittest.TestCase):
                 poller = Poller(config)
                 process = mock.Mock(spec=FejkProcess)
                 process.returncode = 0
+                process.pid = 987654321
+                self.group_signal.reset_mock(side_effect=True)
                 process.communicate.return_value = ("", "")
                 if fault == "kill":
-                    process.kill.side_effect = OSError("kill failed")
+                    self.group_signal.side_effect = OSError("kill failed")
                 if fault == "wait":
                     process.wait.side_effect = subprocess.TimeoutExpired("runner", 5)
                 update = poller._uppdatera_state
@@ -529,12 +537,100 @@ class PollerTest(unittest.TestCase):
                         complete.assert_called_once()
                         self.assertIn("okand_kostnad", complete.call_args.kwargs["fel"])
                         self.assertIsNone(complete.call_args.kwargs.get("cost_sek"))
-                    process.kill.assert_called_once()
-                    process.wait.assert_called_once_with(timeout=5)
+                    process.kill.assert_not_called()
+                    self.assertEqual(self.group_signal.call_args_list,
+                        [mock.call(process.pid, signal.SIGTERM), mock.call(process.pid, signal.SIGKILL)])
+                    self.assertEqual(process.wait.call_args_list,
+                        [mock.call(timeout=2), mock.call(timeout=3)])
                     process.communicate.assert_not_called()
                     popen.assert_called_once()
                     release.assert_not_called()
                     self.assertEqual(progress.call_count, 0 if fault in ("state", "persistent-state") else 1)
+
+    def test_unknown_cost_reporting_denials_keep_state_and_exit_blocked(self):
+        for error_type in (GatewaySparr, GatewayObehorig):
+            with self.subTest(error=error_type.__name__):
+                config, spool = self.sattupp()
+                poller = Poller(config)
+                with mock.patch.object(poller.gateway, "kor", return_value={}), \
+                     mock.patch.object(poller.gateway, "progress", side_effect=GatewayError("event failed")), \
+                     mock.patch.object(poller.gateway, "complete", side_effect=error_type("denied")) as complete, \
+                     mock.patch.object(poller.gateway, "release") as release, \
+                     mock.patch.object(poller_modul.subprocess, "Popen", return_value=FejkProcess(0)) as popen:
+                    with self.assertRaises(SystemExit) as stopped:
+                        poller.hantera_jobb(jobb())
+                self.assertEqual(stopped.exception.code, poller_modul.BLOCKED_EXIT)
+                self.assertEqual(json.loads(poller.health_fil.read_text())["status"], "blocked")
+                self.assertEqual(json.loads((spool / f"claim-{JOBB}.json").read_text())["phase"], "unknown_cost")
+                complete.assert_called_once()
+                release.assert_not_called()
+                popen.assert_called_once()
+
+    def test_real_runner_and_term_resistant_grandchild_stop_together(self):
+        from dataclasses import replace
+        config, spool = self.sattupp()
+        sentinel = spool / "grandchild-heartbeat"
+        pids = spool / "process-pids.json"
+        grandchild = spool / "grandchild.py"
+        grandchild.write_text(
+            "import pathlib,signal,sys,time\n"
+            "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+            "p=pathlib.Path(sys.argv[1])\n"
+            "while True:\n"
+            " with p.open('a') as f: f.write('alive\\n'); f.flush()\n"
+            " time.sleep(0.02)\n")
+        runner = spool / "runner-tree.py"
+        runner.write_text(
+            "import json,os,pathlib,subprocess,sys,time\n"
+            f"child=subprocess.Popen([sys.executable,{str(grandchild)!r},{str(sentinel)!r}])\n"
+            f"pathlib.Path({str(pids)!r}).write_text(json.dumps([os.getpid(),child.pid]))\n"
+            "while True: time.sleep(0.05)\n")
+        poller = Poller(replace(config, runner=(sys.executable, str(runner))))
+        def fail_after_descendant_started(*_):
+            until = time.monotonic() + 5
+            while time.monotonic() < until:
+                if pids.exists() and sentinel.exists() and sentinel.stat().st_size:
+                    raise GatewayError("synthetic event failure after descendant start")
+                time.sleep(0.01)
+            self.fail("synthetic process tree did not start")
+        real_popen = poller_modul.subprocess.Popen
+        self.group_signal.side_effect = self.real_killpg
+        try:
+            with mock.patch.object(poller.gateway, "kor", return_value={}), \
+                 mock.patch.object(poller.gateway, "progress", side_effect=fail_after_descendant_started) as progress, \
+                 mock.patch.object(poller.gateway, "complete") as complete, \
+                 mock.patch.object(poller.gateway, "release") as release, \
+                 mock.patch.object(poller_modul.subprocess, "Popen", wraps=real_popen) as popen:
+                started = time.monotonic()
+                poller.hantera_jobb(jobb())
+                self.assertLess(time.monotonic() - started, 8)
+            popen.assert_called_once()
+            self.assertTrue(popen.call_args.kwargs["start_new_session"])
+            progress.assert_called_once_with(JOBB, 1, {"type": "runner_spawned"})
+            release.assert_not_called()
+            complete.assert_called_once()
+            self.assertIn("okand_kostnad", complete.call_args.kwargs["fel"])
+            leader, descendant = json.loads(pids.read_text())
+            def stopped(pid):
+                try:
+                    return Path(f"/proc/{pid}/stat").read_text().split()[2] == "Z"
+                except FileNotFoundError:
+                    return True
+            until = time.monotonic() + 3
+            while time.monotonic() < until and not (stopped(leader) and stopped(descendant)):
+                time.sleep(0.01)
+            self.assertTrue(stopped(leader), "runner is still live")
+            self.assertTrue(stopped(descendant), "provider grandchild is still live")
+            size = sentinel.stat().st_size
+            time.sleep(0.1)
+            self.assertEqual(sentinel.stat().st_size, size)
+        finally:
+            if pids.exists():
+                try:
+                    self.real_killpg(json.loads(pids.read_text())[0], signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            self.group_signal.side_effect = None
 
     def test_process_crash_after_popen_before_event_cannot_rerun(self):
         config, spool = self.sattupp()
