@@ -600,8 +600,11 @@ revoke all on function public.zeus_v5_pilot_slutfor(text, text, numeric)
   from public, anon, authenticated;
 grant execute on function public.zeus_v5_pilot_slutfor(text, text, numeric) to service_role;
 
-revoke all on function public.zeus_v5_tabell_guard(),
-  public.zeus_v5_vaxel_guard(), public.zeus_v5_moln_bygglagen_guard()
+revoke all on function public.zeus_v5_tabell_guard()
+  from public, anon, authenticated, service_role;
+revoke all on function public.zeus_v5_vaxel_guard()
+  from public, anon, authenticated, service_role;
+revoke all on function public.zeus_v5_moln_bygglagen_guard()
   from public, anon, authenticated, service_role;
 
 create or replace function public.zeus_selftest_v5_budget_idempotens()
