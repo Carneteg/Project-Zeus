@@ -43,6 +43,17 @@ Before starting ANY task in this repo, invoke the `improvement-loop` skill (`.cl
 2. Check `.claude/skills/` for a skill matching the task type and follow it.
 3. After finishing: append new lessons to `docs/LESSONS.md`, improve/create skills for recurring task types, and commit so the memory persists.
 
+## Permanent agent coordination (owner decision, 2026-10-26)
+
+For every non-trivial task, invoke `.claude/skills/agent-samordning/SKILL.md`
+and follow the shared contracts `SAMORDNING-1`–`SAMORDNING-8` and
+`MODELLRUTT-1`–`MODELLRUTT-7` in `docs/SAMARBETE.md`. Claude is active only
+after a verified acknowledgement and actual commit, review or result. A queued
+request, model name or subscription is not execution evidence. One writer owns
+each file, the builder cannot be the sole final reviewer, and merge or runtime
+requires independent exact-head review plus green required checks. Failed work
+is reclassified and rerouted; it is never blindly rerun.
+
 ## External APIs and research sources (owner decision, 2026-10-19)
 
 When a task needs data or an external service that Zeus does not already have, use the `api-katalog` skill (`.claude/skills/api-katalog/SKILL.md`). It registers API-mega-list as a secondary discovery source, never a recommendation, and sets the order: need, at most three candidates, official docs and cost cap, small trial within the existing budget, integration only via its own PR. Budget and mandate gates are unchanged.

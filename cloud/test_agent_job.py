@@ -90,6 +90,51 @@ class AgentJobTests(unittest.TestCase):
             with self.assertRaises(PublicationRejected):
                 write_outputs(output, values)
 
+
+    def invoke_main(self, *, attempt='1', create_artifact=False):
+        if create_artifact:
+            self.package()
+        output = self.root / 'output'
+        env = dict(GITHUB_REPOSITORY='Carneteg/Project-Zeus',
+            GITHUB_REF='refs/heads/main', GITHUB_RUN_ID='123',
+            GITHUB_RUN_ATTEMPT=attempt, GITHUB_OUTPUT=str(output))
+        runtime = types.SimpleNamespace(EXECUTION_APPROVED=True,
+            SPLIT_BUILD_READY=True, build_output_dir=Mock(return_value=self.root),
+            main=Mock(return_value=0), control_client=Mock(), WORKER_NAME='zeus-cloud')
+        rows = (runtime.control_client.return_value.table.return_value.select
+                .return_value.eq.return_value.execute.return_value)
+        rows.data = [{'id':WORKER}]
+        live_pipeline = types.ModuleType('cloud.live_pipeline')
+        live_pipeline.workflow_identity = Mock(return_value=(123, int(attempt)))
+        with patch.dict('sys.modules', {'cloud_runtime':runtime,
+                                        'cloud.live_pipeline':live_pipeline}), \
+             patch.dict('os.environ', env, clear=True), patch('builtins.print'), \
+             patch('cloud.rpc_http.CloudRPC', return_value=self.rpc):
+            result = main()
+        return result, runtime, output
+
+    def test_rerun_attempt_two_stops_before_model_or_database(self):
+        result, runtime, output = self.invoke_main(attempt='2')
+        self.assertEqual(result, 1)
+        runtime.build_output_dir.assert_not_called()
+        runtime.main.assert_not_called()
+        runtime.control_client.assert_not_called()
+        self.assertFalse(output.exists())
+
+    def test_attempt_one_without_parked_build_fails_the_targeted_job(self):
+        result, runtime, output = self.invoke_main(attempt='1')
+        self.assertEqual(result, 1)
+        runtime.main.assert_called_once_with()
+        runtime.control_client.assert_called_once_with()
+        self.assertEqual(output.read_text(), 'build_ready=false\n')
+
+    def test_attempt_one_with_parked_build_succeeds(self):
+        result, runtime, output = self.invoke_main(attempt='1', create_artifact=True)
+        self.assertEqual(result, 0)
+        runtime.main.assert_called_once_with()
+        self.assertEqual(output.read_text(),
+                         'build_ready=true\nworker_id=' + WORKER + '\n')
+
     def test_activation_gate_before_worker_import_or_database(self):
         env = dict(GITHUB_REPOSITORY='Carneteg/Project-Zeus',
             GITHUB_REF='refs/heads/main', GITHUB_RUN_ID='123', GITHUB_RUN_ATTEMPT='1',
@@ -115,3 +160,4 @@ class AgentJobTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+

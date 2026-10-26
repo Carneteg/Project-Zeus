@@ -518,3 +518,27 @@ Läs central reservation och `agent_tasks.cost_sek` tillsammans med Kain-jobbet.
 ### 2026-10-26 — Fel efter Popen måste stoppa och skörda barnet
 
 En bevarad okänd kostnad räcker inte om runnerprocessen fortsätter efter att kontrollplanet terminalmarkerat jobbet. Varje undantagsväg efter lyckad Popen — även lokal state-I/O och serverloggning av runner_spawned — ska terminera och wait:a barnet, men får fortfarande inte behandla utfallet som nollkostnad eller släppa reservationen. Regressionen ska bevisa både kill och wait för varje sådan gräns.
+## 2026-10-26 — Samordning och modellrouting är ett beständigt kontrakt
+
+- Dela oberoende deluppgifter parallellt men ge varje fil exakt en skrivägare.
+- Räkna en agent eller modell som aktiv först efter verifierad anropsväg,
+  mottagningskvittens, pris/budget och fungerande återrapportering.
+- Poängsätt kandidater på förmågematch, sannolik lösning, kostnad, svarstid och
+  risk; välj separat byggare och reviewer.
+- Vid fel: bevara beviset, omklassificera och byt modell eller strategi. Gör
+  aldrig en blind rerun.
+
+
+### 2026-10-26 — Provider availability is evidence, not catalog metadata
+
+Keep catalogued, implemented, locally tested and live_verified separate. A subscription, saved key, heartbeat or adapter flag is not a terminal provider receipt. Stage a new enforcing availability policy in shadow until exact workspace/provider/model receipts and current price snapshots can be installed atomically; configured unknown policy versions fail closed before secrets or reservations. A price effective date is not its verification timestamp.
+
+
+### 2026-10-26 — Revalidate availability after awaited boundaries
+
+A fresh price or live attestation checked before I/O may expire or be revoked while that I/O runs. Bind an immutable policy generation/fingerprint, re-read current price and policy immediately before secret, reservation and provider transport, and compare after reads. Test 24h−50ms plus a deterministic 100ms advance at receipt/reservation, and revoke during secret read. After reservation, release only a confirmed definitively-unsent stop; failed accounting keeps the reservation.
+
+
+### 2026-10-26 — Separate policy and price GETs are not an atomic snapshot
+
+An unchanged policy read after a price read cannot prove that the price stayed unchanged during the second await. Require one service-role-only server RPC to return policy and current price in one database snapshot, and fail closed when it is absent. A mock proves only the client contract; keep enforcement blocked until a separately reviewed migration proves SQL snapshot consistency and ACL.

@@ -1404,3 +1404,33 @@ Numrering: #226 måste döpas om till 163 om #227 mergas först. Ingen SQL i dri
 - Regressionerna täcker fel i provider_boundary-state och runner_spawned-event. Lokal pollersvit 40/40; exakt-head workflow 40282968618 fyra gröna jobb och preflight 40282968617 grön.
 - Ny isolerad preview royoctpvgeotkyndlmwo: migration 164 från oförändrad blob a41d9a2e47d04a1727208bdff8773d719b5faab6, Kain 14/14, okänd kostnad NULL/okand_kostnad och verifierad 0,50/avraknad, korrekt ACL och inga nya advisorfynd. Previewn raderad; produktionen orörd.
 - Till Claude: gör oberoende slutreview av SQL/tests och den oförändrade kodblobben efter denna dokumentationscommit. PR:n förblir draft; 160–164 provas som fryst slutkedja först när 163 är fastställd. Ingen merge eller drift.
+### 2026-10-26 — permanent samordningskontrakt, granskningsöverlämning
+
+Ägarbeslutet om ständig fleragentsamordning är infört på
+`codex/permanent-agent-coordination-20261026`. Normtexten ligger i
+`docs/SAMARBETE.md`; `AGENTS.md`, `CLAUDE.md` och skillen pekar på samma
+SAMORDNING- och MODELLRUTT-regler. Kontraktstest kräver en skrivägare,
+verifierad aktivitet/återrapportering, förmåge- och kostnadsbaserat modellval,
+separat byggare/reviewer, exakt-head-granskning och förbud mot blind rerun.
+Granska hela slutdiffen och CI på exakt PR-head före merge. Ingen modell,
+workflow, SQL, drift eller betalt prov startas av denna dokumentationsändring.
+
+
+### 2026-10-26 — Till oberoende Codex/Claude: truthful provider availability
+
+Review the exact final head of the provider-availability draft branch before merge. Check catalog/implementation/test/live distinctions, enforcement before secret/reservation, valid shadow preserving existing operation, precise receipt/workspace/provider/model binding, exact price-field matching and expiry during authentication, and unchanged budget/unknown-cost behavior. No provider activation or SQL is included. A separate owner decision and atomic setting/attestation installation is required to activate enforcement; migrations 163–166 are untouched. Local 41/41 offline tests + 2/2 focused contract tests and strict TypeScript checks pass; full CI and independent final-head review are pending. See docs/reviews/PROVIDER-AVAILABILITY-20261026.md.
+
+
+### 2026-10-26 — PR243: request a new exact-head review after 2xP2 correction
+
+The prior review on `52aa4c7` is superseded for approval purposes. Inspect the new generation/fingerprint-bound revalidation before secret, OAuth, reservation and transport, including confirmed-only cleanup of a definitely-unsent reservation. 52/52 offline tests cover deterministic 24h−50ms/+100ms expiry at receipt/reservation, revocation during secret read, generation edits, current read failures and changed price. Three focused contract/checksum tests and strict TypeScript checks pass. No activation/SQL/merge; full new-head CI and independent review remain mandatory.
+
+
+### 2026-10-26 — PR243: atomic snapshot RPC must precede activation
+
+The 43cd2adf split-read correction remains unapproved: live price could change during the last policy GET. The next head requires zeus_vaxel_availability_snapshot_v1, one service-role-only database snapshot returning exact-route policy and price together; missing RPC fails closed at each sensitive boundary. This PR provides no migration or executable ad-hoc SQL. A future migration after167 (preliminary168, not reserved here) must prove atomicity/ACL before activation.61/61 offline tests,3/3 contracts/checksums and strict TS pass; mock tests do not prove database atomicity. Independent review and full new-head CI remain required.
+
+
+### 2026-10-26 — Claude: #233:s migration omnumrerad 164 → 166 (Tobias beslut)
+
+#242 lägger till `164_vaxel_osaker_alla_klasser.sql` ovanpå #241, och main har `165_moln_exakt_filpolicy.sql`. Därför heter Kain-migrationen nu `166_kain_unknown_cost_null.sql`. SQL-innehållet är oförändrat utöver första kommentarsraden, och STATUS har uppdaterats (`ej_i_drift` och `driftordning`). Main är inmergad i grenen (merge commit, ingen rebase). ACK:en på `05bb5f5` gäller implementationen, men den nya headen kräver egen grön CI. Kedjeprovet ska köras om i ordningen 160 → 166 när 163/164 är frysta. Ingen merge, produktion eller modellkörning.

@@ -23,6 +23,8 @@ MAX_FILE = 5_000_000
 MAX_FILES = 5000
 EXTENSIONS = {'.html', '.css', '.js', '.json', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.ico', '.txt', '.xml'}
 PROTECTED = {'cloud_runtime.py', 'safety_v2.py', 'sokvagar.py', 'worker_v1_2.py', 'desktop_agent_v1_2.py'}
+ZEUS_PROBE_SCRIPT = re.compile(r'^scripts/zeus_cloud_probe_(\d{8})_v([1-9][0-9]*)\.py$')
+ZEUS_PROBE_TEST = re.compile(r'^tests/test_zeus_cloud_probe_(\d{8})_v([1-9][0-9]*)\.py$')
 IDENTITY = ('task_id', 'run_id', 'run_attempt', 'bas_sha', 'commit_sha', 'paket_sha256', 'typ')
 SECRET = re.compile(rb'github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|(?:SUPABASE_SERVICE_ROLE_KEY|ZEUS_PRODUKTER_TOKEN)\s*[=:]\s*[\"\x27]?[A-Za-z0-9_.-]{20,}')
 SERVICE_SECRET = re.compile(rb'sb_secret_[A-Za-z0-9_-]{20,}|(?:sk|rk)_live_[A-Za-z0-9]{20,}|whsec_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}')
@@ -47,6 +49,18 @@ def contains_credential(content):
 
 class PublicationRejected(ValueError):
     pass
+
+
+def _zeus_probe_pair(paths):
+    if (not isinstance(paths, (list, tuple)) or len(paths) != 2
+            or any(not isinstance(path, str) for path in paths)
+            or len(set(paths)) != 2):
+        return None
+    script = next((match for path in paths
+                   if (match := ZEUS_PROBE_SCRIPT.fullmatch(path))), None)
+    test = next((match for path in paths
+                 if (match := ZEUS_PROBE_TEST.fullmatch(path))), None)
+    return set(paths) if script and test and script.groups() == test.groups() else None
 
 
 def _reject(message):
@@ -234,11 +248,25 @@ def validate_publication(repo, bundle, manifest, test_result, trusted):
         changed = [_path(p) for p in _git(db, 'diff', '--no-renames', '--name-only', '-z', trusted['bas_sha'], trusted['commit_sha'], limit=metadata_limit).split(b'\0') if p]
         if not changed:
             _reject('Empty publication')
+        probe_pair = None
+        allowed_paths = trusted.get('allowed_paths')
+        if (trusted['typ'] == 'zeus' and isinstance(allowed_paths, (list, tuple))
+                and any(isinstance(path, str) and path.startswith('tests/')
+                        for path in allowed_paths)):
+            probe_pair = _zeus_probe_pair(trusted.get('allowed_paths'))
+            if probe_pair is None or set(changed) != probe_pair or len(changed) != 2:
+                _reject('Zeus probe must change exactly its frozen script and test pair')
+        existing_allowed = set(_path(p) for p in _git(
+            db, 'ls-tree', '-r', '--name-only', '-z', trusted['bas_sha'], '--',
+            *probe_pair, limit=metadata_limit).split(b'\0') if p) if probe_pair else set()
+        if existing_allowed:
+            _reject('Zeus probe files are create-only')
         for path in changed:
             if trusted['typ'] == 'projekt':
                 if not _product_path(path, trusted['projekt_slug']):
                     _reject('Change outside allowed product files')
-            elif path not in trusted.get('allowed_paths', ()) or path in PROTECTED or path.startswith(('cloud/', 'supabase/', 'tests/')):
+            elif (path not in trusted.get('allowed_paths', ()) or path in PROTECTED
+                  or path.startswith(('cloud/', 'supabase/'))):
                 _reject('Zeus change outside explicitly reviewed policy')
         scope = [trusted['projekt_slug'] + '/', 'zeus_tests/' + trusted['projekt_slug'] + '/'] if trusted['typ'] == 'projekt' else changed
         entries = _git(db, 'ls-tree', '-r', '-l', '-z', trusted['commit_sha'], '--', *scope, limit=metadata_limit).split(b'\0')
@@ -266,4 +294,5 @@ def validate_publication(repo, bundle, manifest, test_result, trusted):
     ref = ('zeus/p-' + trusted['projekt_slug'] if trusted['typ'] == 'projekt' else 'zeus/b-' + trusted['task_id'][:8]) + '-' + str(trusted['run_id'])
     return {'schema': 1, **{k: trusted[k] for k in IDENTITY}, 'mal_ref': ref,
             'changed_paths': changed, 'tree_bytes': total, 'validated': True}
+
 

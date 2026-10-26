@@ -3,6 +3,42 @@
 *Beslutat av ägaren 2026-10-11. Läs hela filen i början av varje pass.
 Skriv din passanteckning längst ned innan du avslutar.*
 
+## Permanent samordningsloop från 2026-10-26 (Tobias)
+
+Det här avsnittet gäller varje icke-trivial uppgift och alla anslutna agenter.
+Projektledaren äger kön, verifierar bevisen och delar ut nästa uppgift utan att
+vänta på ett nytt rutinbeslut från Tobias. Reglerna ger inga nya rättigheter
+och flyttar inga budget-, säkerhets-, behörighets- eller driftgrindar.
+
+| ID | Bindande regel |
+|---|---|
+| **SAMORDNING-1** | Dela upp målet i avgränsade deluppgifter och kör oberoende scopes parallellt när det minskar ledtiden. Beroenden körs i ordning. |
+| **SAMORDNING-2** | Varje fil och sidoeffekt har exakt en namngiven skrivägare åt gången. Övriga agenter läser och granskar tills en kvitterad handoff ändrar ägarskapet. |
+| **SAMORDNING-3** | Varje uppgift registrerar ansvarig agent/modell, bas-SHA, tillåtna filer och effekter, acceptans, budget, beroenden och nästa rapportpunkt före start. |
+| **SAMORDNING-4** | En agent räknas aktiv först efter verifierad mottagningskvittens och faktisk aktivitet. En skickad order, katalogpost eller prenumeration är inte startbevis. |
+| **SAMORDNING-5** | Återrapporten ska ange commit/diff eller annat konkret resultat, körda tester, CI-status, faktisk kostnad, blockerare och rekommenderat nästa steg. Projektledaren verifierar beviset. |
+| **SAMORDNING-6** | När en deluppgift är klar eller blockerad prioriterar och delar projektledaren direkt ut nästa oblockerade uppgift. Oförändrad status får inte skapa tom polling. |
+| **SAMORDNING-7** | Byggaren får aldrig ensam slutgodkänna sin leverans. Kod-, workflow-, SQL- och runtime-diffar kodgranskas av Codex/ChatGPT eller Claude, separat från byggaren, på exakt sluthead. Andra modeller får komplettera men inte ersätta denna ägargranskning. |
+| **SAMORDNING-8** | Merge eller drift kräver gröna obligatoriska kontroller på exakt sluthead, stängda blockerare, rätt versions-/budgetbindning och verifierat reviewkvitto. |
+
+### Kostnads- och förmågebaserad modellrouting
+
+Kandidaturvalet omfattar OpenAI/ChatGPT, Claude, Google Gemini, Mistral,
+Kimi/Moonshot och alla andra verifierat anslutna modeller. Ingen leverantör har
+en automatisk plats i körningen.
+
+| ID | Bindande regel |
+|---|---|
+| **MODELLRUTT-1** | En modell är tillgänglig först när anropsväg, aktuell prissnapshot, budgetreservation (eller verifierat 0-kostnadsbevis) och återrapporteringskanal är verifierade tillsammans. Saknas något står modellen endast i kön. |
+| **MODELLRUTT-2** | Poängsätt kandidater per uppgift på förmågematch, sannolik lösning, kostnad, svarstid och risk. Spara motiveringen med uppgiften. |
+| **MODELLRUTT-3** | Enkel kontroll eller sökning går till en snabb och billig verifierat tillgänglig modell. Avgränsad kod går till en stark kodmodell. |
+| **MODELLRUTT-4** | Arkitektur, säkerhet och rotorsak går till den starkaste verifierat tillgängliga resonemangsmodellen inom budgeten. Visuell QA går till en visuellt stark modell. |
+| **MODELLRUTT-5** | Välj separat byggare och reviewer. Reviewern ska vara oberoende och helst en annan agent eller modell än byggaren. |
+| **MODELLRUTT-6** | Vid misslyckande: bevara beviset, omklassificera uppgiften och välj om modell eller strategi. Ingen blind rerun och inget nytt betalt försök utan ny kostnadskontroll. |
+| **MODELLRUTT-7** | Välj den lägsta förväntade totalkostnaden som fortfarande klarar acceptansen; pris får aldrig väga upp en otillräcklig förmågematch eller förhöjd säkerhetsrisk. |
+
+Detaljerad arbetsgång finns i `.claude/skills/agent-samordning/SKILL.md`.
+
 
 ## Kommandobryggan från 2026-10-18 (Tobias)
 
@@ -350,3 +386,17 @@ PR212 mergad som4e5a261 efter Claude-ACK och grön CI40172496214. Exakt SQL inst
 ### 2026-10-26 — Codex: PR #233 stoppar övergiven runner efter processstart
 
 På head b13515ddb0eb85af07a0decaba2272a450403d80 rättades reviewfyndet där state- eller runner_spawned-fel efter Popen kunde lämna barnet levande. Pollern terminerar och skördar nu processen på varje undantagsväg efter start, medan okänd kostnad och reservation bevaras. Pollersviten är 40/40, exakt-head workflow 40282968618 har fyra gröna jobb och preflight 40282968617 är grön. Isolerad preview royoctpvgeotkyndlmwo gav Kain 14/14, NULL/okand_kostnad utan kvitto, 0,50/avraknad med kvitto och oförändrad ACL; previewn raderades. Ingen produktion, modellkörning eller merge. Oberoende Claude-review och fryst ordning 160–164 återstår.
+
+### 2026-10-26 — Codex: truthful provider availability, draft only
+
+Builder provider_truthful_availability, base main c3e132cafce32ac4739fd6320c380a5b798e21dc. Scope: providers contract, opt-in Växeln policy, offline report and focused tests; no SQL 163–166, secrets, live calls, production apply or merge. Catalog/implemented/tested/live_verified are separate; no provider is called live verified from this repository evidence. Runtime stays shadow until a separately reviewed atomic activation. Enforced mode verifies exact terminal receipt and matching <24h price snapshot before secret/reservation, preserving central budget and accounting. Local 41/41 offline policy/HTTP/accounting + 2/2 focused contract tests and strict TypeScript checks pass. External provider cost 0 SEK. Full exact-head CI and independent Codex/Claude review remain mandatory. Details and activation blocker: docs/reviews/PROVIDER-AVAILABILITY-20261026.md.
+
+
+### 2026-10-26 — Codex: PR243 review corrections
+
+Independent review of head `52aa4c7` found freshness/revocation TOCTOU (2xP2). The revision binds an immutable generation/fingerprint and re-reads current price+policy before secret/OAuth/reservation/transport. Deterministic expiry and revocation regressions fail the original implementation; 52/52 pass after correction, plus 3 focused contract/checksum tests and strict TypeScript checks. A definitively-unsent post-reservation stop must finish successfully to release cost; otherwise reservation remains. New exact-head CI/review required; no activation, SQL, live call or merge.
+
+
+### 2026-10-26 — Codex: PR243 atomic snapshot dependency
+
+Re-review of 43cd2adf reproduced price mutation during the last policy GET. Enforced checks now require one future atomic snapshot RPC and never fall back to split reads. The RPC is not created here; activation is blocked on a separate migration after reserved167 (preliminary168, unclaimed).61/61 offline client tests pass, including a synthetic Vertex/OAuth regression that fails the old split-read path and missing-RPC failures before and after reservation. Three contract/checksum tests and strict TS pass. No SQL, production call, activation or merge. New exact-head CI/review required.

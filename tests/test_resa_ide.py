@@ -79,6 +79,8 @@ class FejkadSupabase:
         self.projekt_fel = False  # board_projects svarar med fel (läsfel i projektfliken)
         self.forlopp = []  # zeus_projekt_forlopp (133): byggförlopp per projekt
         self.projektbyggen = []  # agent_tasks med board_project_id (portföljens uppdrag)
+        self.infra = []  # zeus_projekt_infrastruktur
+        self.felko = []  # zeus_felko
         self.uppladdat = []
         self.raderade_filer = []
         # 121: en worker online som kan läsa filer; utan den är uppladdningen stängd.
@@ -191,6 +193,9 @@ class FejkadSupabase:
         args = json.loads(req.post_data or "{}")
         if namn == "is_admin":
             return self._json(route, True)
+        if namn == "zeus_contract_version":
+            return self._json(route, {"nycklar": 2, "arbetsytor": 2, "vaxel": 2,
+                                      "installningar": 2, "datum": "2026-10-26"})
         if namn == "zeus_ide_underlag_skicka":
             sokvag = args["p_sokvag"]
             uid, task = str(uuid.uuid4()), str(uuid.uuid4())
@@ -341,6 +346,10 @@ class FejkadSupabase:
             return self._json(route, ws if ett else [ws])
         elif tabell == "zeus_projekt_forlopp":
             rader = list(self.forlopp)
+        elif tabell == "zeus_projekt_infrastruktur":
+            rader = list(self.infra)
+        elif tabell == "zeus_felko":
+            rader = list(self.felko)
         elif tabell == "agent_tasks" and "board_project_id" in q:
             rader = list(self.projektbyggen)
         elif tabell == "agent_workers":
@@ -866,7 +875,8 @@ class ResaIdeFranFil(unittest.TestCase):
     def test_project_tab_leads_with_the_state_steps_numbers_and_runs(self):
         """Design v2 (Tobias 2026-10-22): projektfliken börjar med läget. Två misslyckade byggen utan
         produkt-repo ger en felruta, stegen visar Bygge och leverans som blockerat, nyckeltalen och
-        körningarna kommer från förloppet och portföljen. Utan rad i felkön kan bygget inte köras igen."""
+        körningarna kommer från förloppet och portföljen. Saknat repo leder till inställningen; även med repo
+        är omkörning blockerad tills köragenten är online."""
         p = self.page
         pid = str(uuid.uuid4())
         self.db.projekt.append({"id": pid, "name": "Lokala AI-nyhetspoddar", "status": "aktiv", "phase": "Bygg",
@@ -881,8 +891,10 @@ class ResaIdeFranFil(unittest.TestCase):
                                 "uppdrag_kvar_uppskattning": 1, "kostnad_per_uppdrag_uppskattning": 10,
                                 "budget_kvar_sek": 250, "trolig_total_sek": 10, "kraver_atgard": None, "kravversion": 1,
                                 "levererad_kravversion": None, "tillagg_vantar": 0, "vantar_pa": None})
+        uppdrag_ids = []
         for i, namn in enumerate(("Bygge · lokala-ai-nyhetspoddar", "Bygge · lokala-ai-nyhetspoddar-2")):
-            self.db.projektbyggen.append({"id": str(uuid.uuid4()), "goal": namn, "status": "failed", "cost_sek": 0,
+            uppdrag_ids.append(str(uuid.uuid4()))
+            self.db.projektbyggen.append({"id": uppdrag_ids[-1], "goal": namn, "status": "failed", "cost_sek": 0,
                                           "created_at": f"2026-10-2{1 + i}T07:15:00+00:00", "board_project_id": pid,
                                           "source": "projekt"})
         self._logga_in()
@@ -903,7 +915,28 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertIn("lokala-ai-nyhetspoddar-2", korningar.nth(0).inner_text())
         self.assertIn("saknar produkt-repo", korningar.nth(0).inner_text())
         self.assertIn("Misslyckad", korningar.nth(1).inner_text())
+        self.assertEqual(p.locator("#view-projekt [data-d2-kor]").count(), 0)
+        self.assertIn("Ange produkt-repo", p.inner_text("#view-projekt .d2p-knappar"))
+        # Ett repo räcker inte: en offline-agent får inte ta emot omkörningen.
+        self.db.infra.append({"project_id": pid, "repo": "Carneteg/zeus-produkter",
+                              "slug": "lokala-ai-nyhetspoddar", "team_id": "team_test", "status": "klar",
+                              "retry_at": nu(), "created_at": nu(), "service": "github", "code": None,
+                              "repo_id": "1", "repo_sha": None, "vercel_project": None,
+                              "checked_at": nu(), "hinder": None, "http_status": None})
+        self.db.felko.append({"id": uppdrag_ids[-1], "arbetsyta": "zeus", "kalla": "test",
+                              "schedule_id": None, "mal": "Bygge · lokala-ai-nyhetspoddar-2",
+                              "forsok": 1, "senaste_fel": fel, "felko_orsak": fel, "cost_sek": 0,
+                              "created_at": nu(), "felko_at": nu()})
+        self.db.workers[0]["last_seen_at"] = "2020-01-01T00:00:00+00:00"
+        p.reload()
+        p.wait_for_selector("#view-projekt [data-d2-kor]", timeout=15000)
         self.assertTrue(p.is_disabled("#view-projekt [data-d2-kor]"))
+        self.assertIn("online", p.get_attribute("#view-projekt [data-d2-kor]", "title"))
+        # Först när samma preflight visar online blir omkörningen möjlig.
+        self.db.workers[0]["last_seen_at"] = nu()
+        p.reload()
+        p.wait_for_selector("#view-projekt [data-d2-kor]", timeout=15000)
+        self.assertFalse(p.is_disabled("#view-projekt [data-d2-kor]"))
         self.assertIn("Aktivt · väntar på första bygget", p.inner_text("#view-projekt .d2p-namn"))
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")

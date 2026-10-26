@@ -1,4 +1,4 @@
--- 164: Preserve unknown Kain cost as NULL in the job ledger.
+-- 166 (tidigare 164, omnumrerad 2026-10-26): Preserve unknown Kain cost as NULL in the job ledger.
 -- This is a representation fix; it never reconciles existing reservations.
 -- Run only after migrations 160-163, which can redefine kain_slutfor.
 

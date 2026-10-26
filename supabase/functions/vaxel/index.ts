@@ -29,6 +29,7 @@ import {
   type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
 } from "./core.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
+import { AVAILABILITY_SETTING, AVAILABILITY_SNAPSHOT_RPC, availabilityMode, freshPriceSnapshot, policyFingerprint, providerAvailability, routeAttestation, verifiedReceipt } from "./availability.ts";
 import { parseServiceAccount, VERTEX, vertexModel, vertexRegion, vertexToken, vertexUrl } from "../_shared/vertex.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -162,6 +163,45 @@ Deno.serve(async (req: Request) => {
       const price = prices.find((p) => p.provider === route.provider && p.model === route.model);
       const reason = skipReason(route, ws[0].tillatna_leverantorer, active, price);
       if (reason) { await skip(route, steg, reason); continue; }
+      // Policy v1 is opt-in until attestations and activation are installed
+      // atomically. Neither a catalog flag nor a saved key is a live receipt.
+      const availability = settings[AVAILABILITY_SETTING];
+      const mode = availabilityMode(availability);
+      const decision = policyFingerprint(availability);
+      if (mode === "invalid") { await skip(route, steg, "ogiltig tillgänglighetspolicy"); continue; }
+      if (mode === "enforce") {
+        const attestation = routeAttestation(availability, r.workspace, route);
+        if (!attestation) { await skip(route, steg, "modellen saknar versionsbundet livekvitto"); continue; }
+        if (!freshPriceSnapshot(attestation.price_snapshot, price!, new Date())) {
+          await skip(route, steg, "modellen saknar aktuell verifierad prissnapshot"); continue;
+        }
+        let receipt: unknown;
+        try {
+          const receipts = await db(`zeus_vaxel_log?id=eq.${attestation.receipt_id}&workspace_id=eq.${wsId}&select=id,workspace_id,provider,model,status,tokens_in,tokens_out,kostnad_sek,fel,created_at`) as unknown[];
+          receipt = receipts.length === 1 ? receipts[0] : null;
+        } catch { receipt = null; }
+        if (!providerAvailability(route.provider, verifiedReceipt(receipt, attestation, wsId, new Date()), true).callable) {
+          await skip(route, steg, "modellens livekvitto kunde inte verifieras"); continue;
+        }
+      }
+      // Policy and current price must come from ONE server-side database
+      // snapshot. Separate GETs cannot establish a coherent decision epoch.
+      // Enforced mode stops if the future service_role-only RPC is absent.
+      const currentDecision = async (): Promise<boolean> => {
+        if (mode !== "enforce") return true;
+        try {
+          const snapshot = await db(`rpc/${AVAILABILITY_SNAPSHOT_RPC}`, {
+            method: "POST", body: JSON.stringify({ p_workspace: r.workspace, p_provider: route.provider, p_model: route.model }),
+          }) as { contract_version?: unknown; workspace?: unknown; provider?: unknown; model?: unknown; policy?: unknown; prices?: unknown } | null;
+          if (!snapshot || snapshot.contract_version !== 1 || snapshot.workspace !== r.workspace ||
+              snapshot.provider !== route.provider || snapshot.model !== route.model || decision === null ||
+              policyFingerprint(snapshot.policy) !== decision || !Array.isArray(snapshot.prices) || snapshot.prices.length !== 1) return false;
+          const current = routeAttestation(snapshot.policy, r.workspace, route);
+          const now = new Date();
+          return current !== null && freshPriceSnapshot(current.price_snapshot, snapshot.prices[0] as Price, now) &&
+            freshPriceSnapshot(current.price_snapshot, price!, now);
+        } catch { return false; }
+      };
       const nyckelOrsak = keySkipReason(nyckel.get(route.provider), new Date(), viloMinuter);
       if (nyckelOrsak) { await skip(route, steg, nyckelOrsak); continue; }
 
@@ -188,6 +228,9 @@ Deno.serve(async (req: Request) => {
 
       // Nyckeln läses internt; den lämnar aldrig funktionen. Saknas den
       // hoppas modellen över (0.8).
+      if (!await currentDecision()) {
+        await skip(route, steg, "tillgänglighetsbeslutet återkallades eller löpte ut före nyckelläsning"); continue;
+      }
       let key: string;
       try {
         key = await db("rpc/zeus_edge_read_secret", {
@@ -203,6 +246,9 @@ Deno.serve(async (req: Request) => {
       if (vertex) {
         const sa = parseServiceAccount(key);
         if ("orsak" in sa) { await skip(route, steg, sa.orsak); continue; }
+        if (!await currentDecision()) {
+          await skip(route, steg, "tillgänglighetsbeslutet återkallades eller löpte ut före OAuth"); continue;
+        }
         try {
           key = await vertexToken(sa);
         } catch (e) {
@@ -213,6 +259,9 @@ Deno.serve(async (req: Request) => {
       }
 
       // 6. Reservera. Triggern avgör; ett nej blir kontraktets felkod.
+      if (!await currentDecision()) {
+        await skip(route, steg, "tillgänglighetsbeslutet återkallades eller löpte ut före reservation"); continue;
+      }
       try {
         anropId = await insertLog({
           ...base, provider: route.provider, model: route.model, steg,
@@ -229,9 +278,20 @@ Deno.serve(async (req: Request) => {
       }
 
       // 7. Leverantören.
+      if (!await currentDecision()) {
+        // The provider has definitely not been called. Only a confirmed finish
+        // may release this unsent reservation; failure leaves it fail-closed.
+        try {
+          await finish(anropId, { status: "fel", kostnad_sek: 0, fel: "availability_stopped_before_transport" });
+        } catch {
+          return json(500, errorBody("internt_fel", "den osända reservationen kunde inte avslutas", trace, anropId, hoppade));
+        }
+        return json(409, errorBody("ingen_modell", "tillgänglighetsbeslutet återkallades eller löpte ut före transport", trace, anropId, hoppade));
+      }
       forsok++;
       const started = Date.now();
       let status: number | null = null;
+      let phase = "transport";
       try {
         const res = await fetch(url, {
           method: "POST",
@@ -242,9 +302,11 @@ Deno.serve(async (req: Request) => {
           body: JSON.stringify(payload),
         });
         status = res.status;
+        phase = "response";
         const data = await res.json();
         if (!res.ok) {
           lastError = `${route.model}: HTTP ${res.status} ${data?.error?.type ?? data?.type ?? ""}`.trim();
+          phase = "accounting";
           await finish(anropId, { status: "fel", kostnad_sek: 0, latency_ms: Date.now() - started, fel: lastError });
           // Slut på krediter eller avvisad nyckel: nyckelns status sätts, så att
           // resten av anropet och kommande anrop hoppar över leverantören.
@@ -263,11 +325,41 @@ Deno.serve(async (req: Request) => {
           return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
         }
         // 8. Avsluta loggraden med verklig kostnad.
+        const rawUsage = data.usage;
+        const token = (v: unknown) =>
+          typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+        const raw = rawUsage && typeof rawUsage === "object"
+          ? rawUsage as Record<string, unknown> : null;
+        const requiredUsage = openai ? ["prompt_tokens", "completion_tokens"] : ["input_tokens", "output_tokens"];
+        if (!raw || requiredUsage.some((k) => !token(raw[k]))) {
+          throw new Error("usage_missing");
+        }
+        if (openai) {
+          const details = raw.prompt_tokens_details;
+          const cached = details === undefined
+            ? 0
+            : details && typeof details === "object"
+            ? ((details as Record<string, unknown>).cached_tokens ?? 0)
+            : null;
+          if (!token(cached) || (cached as number) > (raw.prompt_tokens as number)) {
+            throw new Error("usage_missing");
+          }
+        } else {
+          for (const k of ["cache_read_input_tokens", "cache_creation_input_tokens"]) {
+            if (raw[k] !== undefined && !token(raw[k])) throw new Error("usage_missing");
+          }
+        }
         const svar = openai ? fromOpenAIChat(data)
           : { content: data.content ?? [], stop_reason: data.stop_reason ?? null,
-              usage: (data.usage ?? { input_tokens: 0, output_tokens: 0 }) as Usage };
+              usage: raw as Usage };
         const usage = svar.usage;
+        if (![usage.input_tokens, usage.output_tokens, usage.cache_read_input_tokens ?? 0,
+              usage.cache_creation_input_tokens ?? 0].every(token)) {
+          throw new Error("usage_missing");
+        }
         const cost = actualCostSek(usage, price!);
+        if (!Number.isFinite(cost) || cost < 0) throw new Error("cost_invalid");
+        phase = "accounting";
         await finish(anropId, {
           status: "klar", kostnad_sek: cost, latency_ms: Date.now() - started,
           tokens_in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
@@ -279,10 +371,15 @@ Deno.serve(async (req: Request) => {
           content: svar.content, stop_reason: svar.stop_reason, usage, kostnad_sek: cost, hoppade,
         }));
       } catch (e) {
-        lastError = `${route.model}: ${(e as Error).name}`;
-        await finish(anropId, { status: "fel", kostnad_sek: 0, latency_ms: Date.now() - started, fel: lastError });
-        if (shouldFallBack(status)) continue;
-        return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
+        // The provider may already have billed this request. Preserve the
+        // reservation and never retry a different model on uncertain usage.
+        // Do not expose raw exceptions: they may contain credentials or prompts.
+        const accounting = phase === "accounting";
+        lastError = `${route.model}: ${accounting ? "bokforing_misslyckades" : "leverantorssvar_osakert"}; reservation behålls; HTTP ${status ?? "okänd"}`;
+        try {
+          await finish(anropId, { latency_ms: Date.now() - started, fel: lastError });
+        } catch { /* Original reservation remains durable even if metadata fails. */ }
+        return json(accounting ? 500 : 502, errorBody(accounting ? "internt_fel" : "leverantor_fel", lastError, trace, anropId, hoppade));
       }
     }
     if (forsok === 0) {
@@ -294,3 +391,4 @@ Deno.serve(async (req: Request) => {
     return json(errorStatus(fel), errorBody(fel, String((e as Error).message), trace, anropId, hoppade));
   }
 });
+

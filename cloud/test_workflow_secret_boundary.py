@@ -14,7 +14,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = {
     ".github/workflows/zeus-build-live.yml": {
-        "blob": "1321f3bf1b548d44788d010a57c291df851f0efa",
+        "blob": "c60ece15748a98d9fb6cbeea2580022fd6e65fd4",
         "jobs": {
             "prepare": {"ZEUS_PRODUKTER_TOKEN"},
             "agent": {"SUPABASE_SERVICE_ROLE_KEY"},
@@ -321,3 +321,4 @@ class WorkflowCredentialBoundary(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

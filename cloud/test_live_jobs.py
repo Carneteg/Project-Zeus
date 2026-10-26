@@ -31,9 +31,17 @@ class WorkflowIsolation(unittest.TestCase):
                          msg='test job must not use protected environment')
         self.assertIn('python -m cloud.test_job', isolated)
         self.assertIn("if: needs.agent.outputs.build_ready == 'true'", isolated)
+        self.assertIn('run: python -m cloud.agent_job', blocks['agent'])
         self.assertIn('needs.prepare.outputs.products_sha', isolated)
         self.assertIn('live-build-${{ github.run_id }}-${{ github.run_attempt }}', blocks['publish'])
         self.assertIn('r.EXECUTION_APPROVED and r.SPLIT_BUILD_READY', blocks['gate'])
+        rerun_gate = 'if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then'
+        self.assertIn(rerun_gate, blocks['gate'])
+        self.assertLess(blocks['gate'].index(rerun_gate),
+                        blocks['gate'].index('uses: actions/checkout@'))
+        self.assertLess(text.index(rerun_gate), text.index('environment: zeus-cloud'))
+        self.assertLess(text.index(rerun_gate), text.index('secrets.'))
+        self.assertLess(text.index(rerun_gate), text.index('pip install'))
         self.assertNotIn('secrets.', blocks['gate'])
         self.assertIn("if: github.ref == 'refs/heads/main'", blocks['gate'])
         self.assertIn("if: always() && needs.gate.result == 'success' && needs.prepare.result == 'success'",
@@ -139,4 +147,5 @@ class RecoveryIdentity(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
 
