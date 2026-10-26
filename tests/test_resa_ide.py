@@ -193,6 +193,9 @@ class FejkadSupabase:
         args = json.loads(req.post_data or "{}")
         if namn == "is_admin":
             return self._json(route, True)
+        if namn == "zeus_contract_version":
+            return self._json(route, {"nycklar": 2, "arbetsytor": 2, "vaxel": 2,
+                                      "installningar": 2, "datum": "2026-10-26"})
         if namn == "zeus_ide_underlag_skicka":
             sokvag = args["p_sokvag"]
             uid, task = str(uuid.uuid4()), str(uuid.uuid4())
