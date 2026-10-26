@@ -396,3 +396,5 @@ Re-review of 43cd2adf reproduced price mutation during the last policy GET. Enfo
 
 Builder Claude, base main `ed46cec`. Scope: dokumentation endast – `docs/plan/GENOMFORANDEPLAN-2026-10-26.md` med två diagram, nytt CLAUDE.md-avsnitt som pekar på planen (invariant, AI föreslår/deterministisk kontroll auktoriserar, etapp 0–6 med evidensgrindar, skalregel, evidensvokabulär, importerat innehåll = data), överlämningspunkt till ChatGPT i `docs/OVERLAMNING.md`. Ingen kod, SQL, hemlighet, driftändring eller merge. Kostnad 0 SEK utöver sessionen. Exact-head CI och oberoende ChatGPT-granskning krävs före merge.
 
+Rättning efter ChatGPT/Codex-granskning av `1b8578c` (R1–R3): planen och CLAUDE.md anger nu obligatorisk separat exact-head-granskning och Tobias merge-klick för Zeus main (R1), att Board OS rekommenderar och Tobias beslutar (R2), och att projektbudgetar sätts utöver Zeus driftstak på 500 kr enligt ZEUS-UPPDRAG (R3). Ingen runtime-, budget- eller databasändring. Ny oberoende granskning och fyra gröna kontroller krävs på nytt sluthead.
+
