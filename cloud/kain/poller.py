@@ -40,6 +40,11 @@ UNCERTAIN_COST_PHASES = frozenset({"runner_starting", "provider_boundary", "unkn
 BLOCKED_EXIT = 4
 
 
+def _krav_linux() -> None:
+    if os.name != "posix" or sys.platform != "linux":
+        raise ValueError("Kain kräver Linux/POSIX med isolerade processgrupper och fsync")
+
+
 @dataclass(frozen=True)
 class PollerConfig:
     gateway: Gateway
@@ -50,6 +55,7 @@ class PollerConfig:
     runner_timeout_s: int = RUNNER_TIMEOUT_DEFAULT_S
 
     def __post_init__(self) -> None:
+        _krav_linux()
         if not self.runner:
             raise ValueError("runner måste vara konfigurerad")
         if not self.tillatna_workspaces:
@@ -62,6 +68,7 @@ class PollerConfig:
 
 def load_config(env: dict[str, str] | None = None) -> PollerConfig:
     """Fail-closed: saknad/ogiltig konfiguration kastar ValueError."""
+    _krav_linux()
     env = os.environ if env is None else env
     url = env.get("KAIN_GATEWAY_URL", "").strip()
     token = env.get("KAIN_BEARER_TOKEN", "").strip()

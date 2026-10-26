@@ -547,6 +547,19 @@ class PollerTest(unittest.TestCase):
                     release.assert_not_called()
                     self.assertEqual(progress.call_count, 0 if fault in ("state", "persistent-state") else 1)
 
+    def test_unsupported_platform_fails_before_spool_or_process_creation(self):
+        for platform in ("win32", "darwin"):
+            with self.subTest(platform=platform), \
+                 mock.patch.object(poller_modul.sys, "platform", platform), \
+                 mock.patch.object(poller_modul.os, "uname") as uname, \
+                 mock.patch.object(Path, "mkdir") as mkdir, \
+                 mock.patch.object(poller_modul.subprocess, "Popen") as popen:
+                with self.assertRaisesRegex(ValueError, "Linux/POSIX"):
+                    load_config({})
+                uname.assert_not_called()
+                mkdir.assert_not_called()
+                popen.assert_not_called()
+
     def test_unknown_cost_reporting_denials_keep_state_and_exit_blocked(self):
         for error_type in (GatewaySparr, GatewayObehorig):
             with self.subTest(error=error_type.__name__):

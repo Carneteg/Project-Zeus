@@ -127,3 +127,41 @@ do $$ begin
       for each row execute function public.kain_reservation_cost_guard_166();
   end if;
 end $$;
+
+-- Forward-only repair of146's existing owner reconciliation. Keep its exact
+-- signature, owner, proacl, security and search_path; other direct tasks retain
+-- their established positive/NULL update rule. Never infer this owner decision
+-- from a terminal Kain cost or an absent runner event.
+create or replace function zeus_uppdrag_reservation_avstam(p_task uuid, p_kostnad_sek numeric)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  r zeus_uppdrag_reservation;
+begin
+  if not public.is_admin() then
+    raise exception 'zeus_spärr: bara ägaren stämmer av en reservation';
+  end if;
+  select * into r from zeus_uppdrag_reservation where task_id = p_task for update;
+  if not found or r.status <> 'okand_kostnad' then
+    raise exception 'zeus_spärr: uppdraget har ingen reservation med okänd kostnad';
+  end if;
+  if p_kostnad_sek is null or p_kostnad_sek < 0
+     or p_kostnad_sek::text in ('NaN','Infinity','-Infinity') then
+    raise exception 'zeus_spärr: ange den verkliga kostnaden (0 eller mer)';
+  end if;
+  perform set_config('zeus.reservation_fn', '1', true);
+  update zeus_uppdrag_reservation
+     set status = case when p_kostnad_sek = 0 then 'frislappt' else 'avraknad' end,
+         avvikelse_sek = case when p_kostnad_sek > r.belopp_sek then p_kostnad_sek - r.belopp_sek end
+   where task_id = p_task;
+  perform set_config('zeus.reservation_fn', '', true);
+  -- Kostnaden bokförs i uppdraget, så att zeus_manad_kostnad räknar den (cost_sek för direkta uppdrag).
+  if exists(select 1 from public.kain_uppdrag where task_id=p_task) then
+    -- The locked old reservation was unknown. This explicit owner decision
+    -- is authoritative even when an older ledger contains artifact0.
+    update agent_tasks set cost_sek=p_kostnad_sek where id=p_task;
+  elsif p_kostnad_sek > 0 then
+    update agent_tasks set cost_sek = p_kostnad_sek where id = p_task and cost_sek is null;
+  end if;
+  return jsonb_build_object('task_id', p_task, 'kostnad_sek', p_kostnad_sek);
+end $$;
+

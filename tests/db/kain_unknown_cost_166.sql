@@ -5,7 +5,8 @@ begin;
 select set_config('request.jwt.claims','',true);
 create temp table kain166_security as
  select oid,proacl,proowner,proconfig,prosecdef,provolatile from pg_proc
- where oid='kain_slutfor(uuid,uuid,text,bigint,text,jsonb,text,integer,integer,numeric)'::regprocedure;
+ where oid in ('kain_slutfor(uuid,uuid,text,bigint,text,jsonb,text,integer,integer,numeric)'::regprocedure,
+ 'zeus_uppdrag_reservation_avstam(uuid,numeric)'::regprocedure);
 create temp table kain166_unchanged as
  select oid,pg_get_functiondef(oid) as definition from pg_proc where oid in (
   'zeus_vaxel_update_guard()'::regprocedure,'zeus_vaxel_avstam(uuid,numeric)'::regprocedure,
@@ -163,7 +164,7 @@ end $$;
 
 -- Both legacy zeroes must survive166 verbatim, but never override unknown.
 select set_config('request.jwt.claims','{"role":"authenticated","email":"tobias.carneteg@gmail.com"}',true);
-do $$ declare r kain166_legacy; bad numeric; begin
+do $$ declare r kain166_legacy; bad numeric; booked numeric; begin
  select * into strict r from kain166_legacy;
  if (select cost_sek from kain_uppdrag where id=r.job)<>0
    or (select cost_sek from agent_tasks where id=r.task)<>0 then
@@ -178,10 +179,17 @@ do $$ declare r kain166_legacy; bad numeric; begin
   if not exists(select 1 from zeus_uppdrag_reservation where task_id=r.task and status='okand_kostnad' and belopp_sek=1) then
    raise exception '166 historical bad settlement partially wrote'; end if;
  end loop;
- -- Explicit owner-provided zero is a reconciliation decision, unlike artifact0.
- perform zeus_uppdrag_reservation_avstam(r.task,0);
- if not exists(select 1 from zeus_uppdrag_reservation where task_id=r.task and status='frislappt') then
-  raise exception '166 explicit owner reconciliation failed'; end if;
+ -- Positive explicit owner settlement must replace BOTH0 artifact accounting.
+ booked:=zeus_manad_kostnad();
+ perform zeus_uppdrag_reservation_avstam(r.task,0.25);
+ if not exists(select 1 from zeus_uppdrag_reservation res join agent_tasks a on a.id=res.task_id
+   where res.task_id=r.task and res.status='avraknad' and a.cost_sek=0.25)
+   or zeus_manad_kostnad() is distinct from booked+0.25 then
+  raise exception '166 historical positive owner settlement was not booked'; end if;
+ perform zeus_felko_atgard(r.task,'avfarda');
+ if not exists(select 1 from agent_tasks where id=r.task and status='cancelled' and cost_sek=0.25)
+   or zeus_manad_kostnad() is distinct from booked+0.25 then
+  raise exception '166 post-reconciliation action lost actual cost'; end if;
 end $$;
 select set_config('request.jwt.claims','',true);
 
