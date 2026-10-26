@@ -181,13 +181,27 @@ update zeus_moln_bygglagen set steg='publicerad',
  kvitto=jsonb_build_object('commit',repeat('c',40),'ref','zeus/b-selftest-v5-167'), klar_at=now()
  where task_id='$TASK' and github_run_id=91670002;
 select set_config('zeus.moln_bygge_fn', '', false);
+SQL
+
+# Runnerkostnaden hör till avstämningsmånaden, inte pilotens skapandemånad.
+# Backdateringen sker bara i den isolerade CI-databasen och går förbi den
+# oföränderliga produktionsgrinden med Postgres replikeringsläge.
+RUNNER_MONTH_BEFORE=$($Q -c "select zeus_manad_kostnad('$WS')")
+$Q >/dev/null <<SQL
+set session_replication_role = replica;
+update zeus_v5_piloter
+   set skapad_at = date_trunc('month', now()) - interval '1 day'
+ where markor = 'ZEUS_CLOUD_AUTH_V5_20990202';
+set session_replication_role = origin;
+select set_config('request.jwt.claims', '$SERVICE', false);
 select zeus_v5_pilot_slutfor('ZEUS_CLOUD_AUTH_V5_20990202', 'klar', 0.5000);
 SQL
-KNOWN=$($Q -c "select lage||'|'||reservationslage||'|'||runner_faktisk_sek from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990202'")
-if [ "$KNOWN" = "klar|frislappt|0.5000" ]; then
-  echo "v5 integration 167: färskt pris, faktisk settlement och verifierad preview frisläppte känd kedja: ok"
+KNOWN=$($Q -c "select lage||'|'||reservationslage||'|'||runner_faktisk_sek||'|'||(runner_avstamd_at is not null) from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990202'")
+MONTH_OK=$($Q -c "select skapad_at < date_trunc('month', now()) and runner_avstamd_at >= date_trunc('month', now()) and zeus_manad_kostnad('$WS') - $RUNNER_MONTH_BEFORE = 0.5000 from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990202'")
+if [ "$KNOWN" = "klar|frislappt|0.5000|t" ] && [ "$MONTH_OK" = "t" ]; then
+  echo "v5 integration 167: färskt pris, faktisk settlement och verifierad preview frisläppte känd kedja i avstämningsmånaden: ok"
 else
-  echo "v5 integration 167: känd slutavräkning gav $KNOWN"
+  echo "v5 integration 167: känd slutavräkning gav $KNOWN (månadstest $MONTH_OK)"
   fail=1
 fi
 
@@ -280,6 +294,36 @@ elif grep -q 'stängd reservation' "$TMP/osaker-next.err"; then
 else
   echo "v5 integration 167: nästa betalsteg nekades av fel orsak"
   cat "$TMP/osaker-next.err"
+  fail=1
+fi
+
+# Runnerutfall över reservationen blir sticky okänd kostnad. Ett senare lägre
+# belopp får aldrig kunna återöppna den kända frisläppningsvägen.
+$Q -c "select zeus_v5_test_godkand_pilot('ZEUS_CLOUD_AUTH_V5_20990205')" >/dev/null
+$Q >/dev/null <<SQL
+select set_config('request.jwt.claims', '$SERVICE', false);
+select zeus_v5_dispatch_reservera('ZEUS_CLOUD_AUTH_V5_20990205', 0.078, 100,
+  'https://docs.github.com/en/billing/reference/actions-minute-multipliers', repeat('e',64), now());
+select zeus_v5_dispatch_bind('ZEUS_CLOUD_AUTH_V5_20990205',
+  (select dispatch_nonce from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990205'), 91670005, 1);
+select zeus_v5_pilot_slutfor('ZEUS_CLOUD_AUTH_V5_20990205', 'klar', 8.0000);
+SQL
+RUNNER_OVER=$($Q -c "select lage||'|'||reservationslage||'|'||runner_faktisk_sek from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990205'")
+if [ "$RUNNER_OVER" != "okand_kostnad|okand_kostnad|" ]; then
+  echo "v5 integration 167: runner över reservation blev inte sticky okänd ($RUNNER_OVER)"
+  fail=1
+elif $Q >/dev/null 2>"$TMP/runner-lower-retry.err" <<SQL
+select set_config('request.jwt.claims', '$SERVICE', false);
+select zeus_v5_pilot_slutfor('ZEUS_CLOUD_AUTH_V5_20990205', 'klar', 0.5000);
+SQL
+then
+  echo "v5 integration 167: lägre runner-retry frisläppte en okänd kedja"
+  fail=1
+elif grep -q 'får inte frisläppas' "$TMP/runner-lower-retry.err"; then
+  echo "v5 integration 167: runner över reservation blev sticky och lägre retry nekades: ok"
+else
+  echo "v5 integration 167: lägre runner-retry nekades av fel orsak"
+  cat "$TMP/runner-lower-retry.err"
   fail=1
 fi
 

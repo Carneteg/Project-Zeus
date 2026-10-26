@@ -49,6 +49,12 @@ class V5BudgetIdempotency167Contract(unittest.TestCase):
         monthly = monthly.split("create or replace function", 1)[0]
         self.assertIn("sum(p.runner_faktisk_sek)", monthly)
         self.assertIn("p.runner_faktisk_sek is not null", monthly)
+        self.assertIn("p.runner_avstamd_at >= m.start", monthly)
+        self.assertNotIn("p.skapad_at >= m.start", monthly)
+        self.assertIn("runner_avstamd_at timestamptz", CODE)
+        self.assertIn("(runner_faktisk_sek is null) = (runner_avstamd_at is null)", CODE)
+        self.assertIn("old.runner_avstamd_at is not null", CODE)
+        self.assertIn("runner_faktisk_sek = round(p_runner_faktisk_sek, 4), runner_avstamd_at = now()", CODE)
 
     def test_paid_steps_require_current_price_and_exact_reservation(self):
         self.assertIn("v_datum is distinct from (now() at time zone 'europe/stockholm')::date", CODE)
@@ -74,6 +80,17 @@ class V5BudgetIdempotency167Contract(unittest.TestCase):
         self.assertIn("m.steg = 'publicerad'", CODE)
         self.assertIn("m.mal_ref ~ '^zeus/b-'", CODE)
         self.assertIn("zeus_moln_bygge_testfel", CODE)
+        self.assertIn("runnerkostnad_okand_ogiltig_eller_over_reservation", CODE)
+        self.assertIn("p_runner_faktisk_sek > p.runner_reserv_sek", CODE)
+
+    def test_db_regression_covers_runner_month_boundary_and_sticky_retry(self):
+        self.assertIn("RUNNER_MONTH_BEFORE", CONCURRENCY)
+        self.assertIn("set session_replication_role = replica", CONCURRENCY)
+        self.assertIn("date_trunc('month', now()) - interval '1 day'", CONCURRENCY)
+        self.assertIn("runner_avstamd_at >= date_trunc('month', now())", CONCURRENCY)
+        self.assertIn("zeus_manad_kostnad('$WS') - $RUNNER_MONTH_BEFORE = 0.5000", CONCURRENCY)
+        self.assertIn("ZEUS_CLOUD_AUTH_V5_20990205", CONCURRENCY)
+        self.assertIn("runner över reservation blev inte sticky", CONCURRENCY)
 
     def test_install_order_is_fail_closed(self):
         for fragment in (
@@ -116,6 +133,8 @@ class V5BudgetIdempotency167Contract(unittest.TestCase):
             "status='osaker'",
             "styrkontrakt_version, styrkontrakt_sha256",
             "nästa betalsteg",
+            "runner över reservation blev sticky",
+            "runner-lower-retry.err",
         ):
             self.assertIn(fragment, CONCURRENCY)
         self.assertIn('sh "$DIR/v5_budget_idempotency_167.sh"', SELFTEST)

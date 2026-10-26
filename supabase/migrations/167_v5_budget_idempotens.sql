@@ -112,6 +112,7 @@ create table public.zeus_v5_piloter (
   github_run_id bigint unique,
   github_run_attempt integer,
   runner_faktisk_sek numeric(12,4),
+  runner_avstamd_at timestamptz,
   skapad_at timestamptz not null default now(),
   andrad_at timestamptz not null default now(),
   check (max_total_sek::text not in ('NaN', 'Infinity', '-Infinity') and max_total_sek = 39.8000),
@@ -126,7 +127,8 @@ create table public.zeus_v5_piloter (
   check ((github_run_id is null) = (github_run_attempt is null)),
   check (runner_faktisk_sek is null or
          (runner_faktisk_sek::text not in ('NaN', 'Infinity', '-Infinity')
-          and runner_faktisk_sek between 0 and runner_reserv_sek))
+          and runner_faktisk_sek between 0 and runner_reserv_sek)),
+  check ((runner_faktisk_sek is null) = (runner_avstamd_at is null))
 );
 
 comment on table public.zeus_v5_piloter is
@@ -180,6 +182,11 @@ begin
        (new.github_run_id, new.github_run_attempt) is distinct from
        (old.github_run_id, old.github_run_attempt) then
       raise exception 'zeus_spärr: v5-pilotens workflow-körning ändras aldrig';
+    end if;
+    if old.runner_avstamd_at is not null and
+       (new.runner_faktisk_sek, new.runner_avstamd_at) is distinct from
+       (old.runner_faktisk_sek, old.runner_avstamd_at) then
+      raise exception 'zeus_spärr: v5-pilotens runneravstämning ändras aldrig';
     end if;
     new.andrad_at := now();
   elsif tg_op = 'UPDATE' and tg_table_name = 'zeus_v5_betalsteg' then
@@ -398,7 +405,7 @@ returns numeric language sql stable security definer set search_path = public as
               from public.zeus_v5_piloter p
               join public.zeus_bestallningar b on b.id = p.bestallning_id, m
               where p.runner_faktisk_sek is not null
-                and p.skapad_at >= m.start
+                and p.runner_avstamd_at >= m.start
                 and (p_workspace is null or b.workspace_id = p_workspace)), 0)
 $$;
 
@@ -807,7 +814,16 @@ begin
     end if;
     if p_runner_faktisk_sek is null or p_runner_faktisk_sek::text in ('NaN', 'Infinity', '-Infinity')
        or p_runner_faktisk_sek < 0 or p_runner_faktisk_sek > p.runner_reserv_sek then
-      raise exception 'zeus_spärr: känd runnerkostnad måste ligga inom reservationen';
+      -- När runnern redan kan ha haft effekt får ett ogiltigt, okänt eller
+      -- för högt kvitto aldrig lämna kedjan aktiv för ett senare lägre retry.
+      perform set_config('zeus.v5_fn', '1', true);
+      update public.zeus_v5_piloter
+         set lage = 'okand_kostnad', reservationslage = 'okand_kostnad'
+       where id = p.id;
+      perform set_config('zeus.v5_fn', '', true);
+      return jsonb_build_object('pilot_id', p.id, 'lage', 'okand_kostnad',
+                                'reservation', 'behallen', 'slutford', false,
+                                'orsak', 'runnerkostnad_okand_ogiltig_eller_over_reservation');
     end if;
     if exists (
       select 1 from public.zeus_v5_betalsteg s
@@ -840,7 +856,8 @@ begin
       perform set_config('zeus.v5_fn', '1', true);
       update public.zeus_v5_piloter
          set lage = 'okand_kostnad', reservationslage = 'okand_kostnad',
-             runner_faktisk_sek = round(p_runner_faktisk_sek, 4)
+             runner_faktisk_sek = round(p_runner_faktisk_sek, 4),
+             runner_avstamd_at = now()
        where id = p.id;
       perform set_config('zeus.v5_fn', '', true);
       return jsonb_build_object('pilot_id', p.id, 'lage', 'okand_kostnad',
@@ -862,7 +879,8 @@ begin
     end if;
     perform set_config('zeus.v5_fn', '1', true);
     update public.zeus_v5_piloter set lage = p_utfall, reservationslage = 'frislappt',
-      runner_faktisk_sek = round(p_runner_faktisk_sek, 4) where id = p.id;
+      runner_faktisk_sek = round(p_runner_faktisk_sek, 4), runner_avstamd_at = now()
+      where id = p.id;
     perform set_config('zeus.v5_fn', '', true);
   else
     raise exception 'zeus_spärr: utfallet är klar, misslyckad eller okand_kostnad';

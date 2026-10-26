@@ -29,8 +29,11 @@ ingen produktion har ändrats av denna PR.
   Pilotens rad i `zeus_moln_bygglagen` måste matcha samma run/attempt.
 - Okänd kostnad behåller hela 39,80-reservationen. Den kan inte bokas som noll
   eller frisläppas genom den kända slutvägen. Känd runnerkostnad förs in i
-  `zeus_manad_kostnad`, så den globala 500-kronorsgrinden behåller kostnaden
-  när kedjereservationen väl frisläpps.
+  `zeus_manad_kostnad` efter sin oföränderliga `runner_avstamd_at`, så den
+  globala 500-kronorsgrinden behåller kostnaden i avstämningsmånaden även om
+  piloten skapades månaden före. Saknat, icke-finit, negativt eller högre
+  runnerkvitto än 7,80 gör kedjan sticky `okand_kostnad`; ett senare lägre
+  retry kan inte frisläppa reservationen.
 - Växelledgern binds först i en `AFTER INSERT`-trigger och följs sedan på varje
   settlement-uppdatering. Det gör kontrollen oberoende av andra BEFORE-
   triggers. Faktisk kostnad över en enskild reservation, eller faktisk plus
@@ -63,6 +66,8 @@ DB-regressionen kör två verkliga Postgres-sessioner för samma pilotmarkör,
 rådets dygnstak och dispatch-CAS. Den kör också hela kostnadsvägen från dagens
 modellpris via växellogg och settlement till känd slutavräkning, samt bevisar
 att faktisk kostnad över reservationen bokförs men aldrig frisläpper kedjan.
+Ett separat månadsskiftesprov backdaterar pilotens skapandetid och bevisar att
+runnerkostnaden ändå bokförs i den månad då den atomiskt avstäms.
 
 Den globala reservationen ligger avsiktligt kvar i sin helhet medan piloten är
 aktiv. Samtidiga växelreservationer kan därför räknas dubbelt mot 500-kronors-
