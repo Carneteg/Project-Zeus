@@ -565,9 +565,29 @@ class CloudBuildRun(unittest.TestCase):
 
     @patch.object(m, 'SPLIT_BUILD_READY', True)
     @patch.object(m, 'can_park', return_value=True)
+    def test_missing_frozen_path_policy_fails_before_any_model_call(self, _park):
+        w, db = self.worker()
+        w.task = {'id': 'task-id', 'goal': 'Bygg', 'workspace_id': 'zeus-id',
+                  'bygg_godkannande_id': 'g1'}
+        writes = []
+        w.set_task_status = lambda c, tid, fields, owner=None: writes.append((tid, fields, owner))
+        self.assertEqual(m.run_once(w, db, self.root), 1)
+        self.assertEqual(w.seen_goals, [])
+        self.assertEqual(w.statuses, [])
+        self.assertEqual(writes[0][1]['status'], 'failed')
+        event = next(e for e in w.events if e[0] == 'cloud_build_refused')
+        self.assertEqual(event[1]['reason'], 'frozen_path_policy_unavailable')
+
+    @patch.object(m, 'SPLIT_BUILD_READY', True)
+    @patch.object(m, 'can_park', return_value=True)
     def test_zeus_build_keeps_the_zeus_context(self, _park):
         w, db = self.worker()
         w.task = {'id': 'task-id', 'goal': 'Bygg funktionen', 'workspace_id': 'zeus-id', 'bygg_godkannande_id': 'g1'}
+        db.rpc_rows['zeus_moln_zeus_sokvagar_for_uppdrag'] = {
+            'task_id': 'task-id', 'godkannande_id': 'g1',
+            'sokvagar': ['scripts/zeus_cloud_probe_20261027_v5.py',
+                         'tests/test_zeus_cloud_probe_20261027_v5.py'],
+        }
         self.assertEqual(m.run_once(w, db, self.root), 0)
         self.assertIn('=== ZEUS CONTEXT ===', w.seen_goals[0])
 
@@ -587,6 +607,11 @@ class CloudBuildRun(unittest.TestCase):
         target = '11111111-2222-4333-8444-555555555555'
         w.task = {**w.task, 'id': target}
         db.rpc_rows['claim_specific_task_ws'] = [w.task]
+        db.rpc_rows['zeus_moln_zeus_sokvagar_for_uppdrag'] = {
+            'task_id': target, 'godkannande_id': 'g1',
+            'sokvagar': ['scripts/zeus_cloud_probe_20261027_v5.py',
+                         'tests/test_zeus_cloud_probe_20261027_v5.py'],
+        }
         with patch.object(m, 'build_output_dir', return_value=self.root / 'ut'), \
              patch.dict(os.environ, {'ZEUS_TARGET_TASK_ID': target}):
             self.assertEqual(m.run_once(w, db, self.root), 0)
@@ -695,4 +720,5 @@ class CloudDependenciesAndCapabilities(unittest.TestCase):
         flow = (REPO / '.github' / 'workflows' / 'zeus-cloud-run.yml').read_text(encoding='utf-8')
         self.assertIn('pip install --require-hashes --no-deps -r requirements-cloud.txt', flow)
         self.assertLess(flow.index('requirements-cloud.txt'), flow.index('python cloud_runtime.py\n'))
+
 

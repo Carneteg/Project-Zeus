@@ -6,6 +6,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SQL = (ROOT / "supabase/migrations/166_v5_budget_idempotens.sql").read_text(encoding="utf-8")
 DOC = (ROOT / "docs/cloud/V5-BUDGET-IDEMPOTENS-20261026.md").read_text(encoding="utf-8")
+CONCURRENCY = (ROOT / "tests/db/v5_budget_idempotency_166.sh").read_text(encoding="utf-8")
+SELFTEST = (ROOT / "tests/db/selftest.sh").read_text(encoding="utf-8")
 CODE = re.sub(r"--[^\n]*", "", SQL).lower()
 
 
@@ -16,12 +18,13 @@ class V5BudgetIdempotency166Contract(unittest.TestCase):
             "bestallning_id uuid not null unique",
             "rad_id uuid not null unique",
             "pg_advisory_xact_lock(hashtextextended('zeus:v5:' || p_markor, 166))",
-            "create or replace function public.zeus_rad_starta",
+            "create or replace function public.zeus_rad_skapa",
             "pg_advisory_xact_lock(hashtextextended(ws.id::text || ':' || v_dag::text, 166))",
+            "create or replace function public.zeus_rad_starta",
             "create or replace function public.zeus_rad_infor_schema",
-            "pg_advisory_xact_lock(hashtextextended(sch.workspace_id::text || ':' || v_dag::text, 166))",
         ):
             self.assertIn(fragment, CODE)
+        self.assertNotIn("elpris", SQL.lower())
 
     def test_chain_budget_is_fixed_and_in_global_500_gate(self):
         self.assertIn("max_total_sek numeric(12,4) not null default 39.8000", CODE)
@@ -43,8 +46,10 @@ class V5BudgetIdempotency166Contract(unittest.TestCase):
         self.assertIn("v_datum is distinct from (now() at time zone 'europe/stockholm')::date", CODE)
         self.assertIn("pris_kontrollerad_at < now() - interval '6 hours'", CODE)
         self.assertIn("new.idempotency_key is null", CODE)
-        self.assertIn("s.kostnadstak_sek < new.kostnad_sek", CODE)
-        self.assertIn("create trigger zeus_v5_pilot_vaxel_guard before insert on public.zeus_vaxel_log", CODE)
+        self.assertIn("v.kostnad_sek > x.kostnadstak_sek", CODE)
+        self.assertIn("faktisk_kostnad_over_reservation_eller_39_80", CODE)
+        self.assertIn("create trigger zeus_v5_pilot_vaxel_guard after insert or update of status, kostnad_sek", CODE)
+        self.assertIn("reservationslage = 'okand_kostnad'", CODE)
 
     def test_dispatch_is_one_shot_attempt_one_and_unknown_stays_reserved(self):
         self.assertIn("github_run_attempt integer", CODE)
@@ -53,6 +58,38 @@ class V5BudgetIdempotency166Contract(unittest.TestCase):
         self.assertIn("'ny', false", CODE)
         self.assertIn("reservationslage = 'okand_kostnad'", CODE)
         self.assertIn("create trigger zeus_v5_moln_bygglagen_guard", CODE)
+        self.assertIn("zeus_v5_kedja_godkand", CODE)
+        self.assertIn("dispatchbindning kräver aktiv, kör-godkänd kedja", CODE)
+        self.assertIn("m.steg = 'publicerad'", CODE)
+        self.assertIn("m.mal_ref ~ '^zeus/b-'", CODE)
+        self.assertIn("zeus_moln_bygge_testfel", CODE)
+
+    def test_install_order_is_fail_closed(self):
+        for fragment in (
+            "166 kräver migration 163",
+            "166 kräver migration 164",
+            "166 kräver migration 165",
+            "163_zeus_styrkontrakt",
+            "164_kain_unknown_cost_null",
+            "165_moln_exakt_filpolicy",
+            "zeus_styrkontrakt_aktiv()",
+            "zeus_moln_probe_par_fel(text[])",
+            "is_nullable = 'YES'",
+        ):
+            self.assertIn(fragment.lower(), CODE)
+
+    def test_real_concurrency_and_settlement_regression_is_wired(self):
+        for fragment in (
+            "markor_start a 2",
+            "zeus_ide_rad_starta",
+            "dispatch a 2",
+            "zeus_v5_betalsteg_reservera",
+            "update zeus_vaxel_log set status='klar'",
+            "zeus_v5_pilot_slutfor",
+            "actual över reservation",
+        ):
+            self.assertIn(fragment, CONCURRENCY)
+        self.assertIn('sh "$DIR/v5_budget_idempotency_166.sh"', SELFTEST)
 
     def test_acl_is_private_and_selftest_is_present(self):
         self.assertIn("enable row level security", CODE)

@@ -66,9 +66,9 @@ class CloudStartupTests(unittest.TestCase):
         run.assert_called_once_with(self.worker, self.db, self.root)
         self.worker.get_client.assert_not_called()
 
-    def test_agent_receipt_uses_database_client_without_pc_key_check(self):
+    def test_agent_no_build_fails_after_database_receipt_without_pc_key_check(self):
         with patch.object(runtime, 'main', return_value=0), patch.object(runtime, 'build_output_dir', return_value=self.root):
-            self.assertEqual(agent_job.main(), 0)
+            self.assertEqual(agent_job.main(), 1)
         self.assertEqual((self.root / 'output').read_text(), 'build_ready=false\n')
         self.factory.assert_called_once()
         self.worker.get_client.assert_not_called()

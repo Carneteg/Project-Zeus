@@ -9,9 +9,9 @@ ingen produktion har ändrats av denna PR.
 - En pilotmarkör kan bindas till exakt en beställning och ett råd. Skapandet
   tar ett transaktionslås och replay godtas bara med samma titel, frågehash och
   exakt expertskill `zeus-digital-product-storefront`.
-- Rådets två ordinarie start-RPC:er tar samma arbetsyta/dag-lås före count +
-  insert. Det stänger count-then-insert-racet utan att ändra direkta SQL-
-  fixtures i självtesterna.
+- Rådets gemensamma skapare `zeus_rad_skapa` tar arbetsyta/dag-låset före
+  count + insert. Därmed omfattas manuell start, schemaråd, beställningar och
+  `zeus_ide_rad_starta`; direkta SQL-fixtures påverkas inte.
 - Kedjan reserverar konservativt exakt 39,80 SEK under samma globala lås som
   det befintliga 500-kronorstaket. Delramarna är 20,00 för expert + domare,
   11,00 för bygget och 7,80 för runnern; 1,00 SEK blir marginal.
@@ -25,6 +25,32 @@ ingen produktion har ändrats av denna PR.
   eller frisläppas genom den kända slutvägen. Känd runnerkostnad förs in i
   `zeus_manad_kostnad`, så den globala 500-kronorsgrinden behåller kostnaden
   när kedjereservationen väl frisläpps.
+- Växelledgern binds först i en `AFTER INSERT`-trigger och följs sedan på varje
+  settlement-uppdatering. Det gör kontrollen oberoende av andra BEFORE-
+  triggers. Faktisk kostnad över en enskild reservation, eller faktisk plus
+  okänd/reserverad kostnad över 39,80, flyttar piloten till
+  `okand_kostnad`; hela reservationen ligger kvar.
+- Dispatch kräver samma rådsrad med fryst `KÖR`, ett giltigt
+  bygggodkännande och rätt beställningsstatus. Känd slutavräkning kräver
+  dessutom exakt den bundna körningens terminala molnrad, DB-validerat grönt
+  testresultat och ett fjärrkvitto för en `zeus/b-*` preview-branch. Main
+  berörs inte.
+
+## Installationsordning och verifiering
+
+166 får i drift installeras först efter 163 (styrkontrakt), 164 (okänd
+Kain-kostnad som NULL) och 165 (exakt molnfilpolicy). En Supabase-installation
+kräver både ledgerposterna `163_zeus_styrkontrakt`,
+`164_kain_unknown_cost_null`, `165_moln_exakt_filpolicy` och deras funktionella
+objekt, och vägrar fail-closed om någon förutsättning saknas. `STATUS.json`
+anger samma ordning. Repo-CI saknar
+Supabase migrationsledger och verifierar därför SQL-filerna i en stackad
+integrationsgren.
+
+DB-regressionen kör två verkliga Postgres-sessioner för samma pilotmarkör,
+rådets dygnstak och dispatch-CAS. Den kör också hela kostnadsvägen från dagens
+modellpris via växellogg och settlement till känd slutavräkning, samt bevisar
+att faktisk kostnad över reservationen bokförs men aldrig frisläpper kedjan.
 
 Den globala reservationen ligger avsiktligt kvar i sin helhet medan piloten är
 aktiv. Samtidiga växelreservationer kan därför räknas dubbelt mot 500-kronors-

@@ -1,10 +1,6 @@
 #!/bin/sh
 # Kör alla migrationer mot en tom Postgres med stubbar för Supabase och kör
-# sedan varje självtest (zeus_selftest_*). Används i GitHub Actions
-# (kontrakt.yml, jobbet databas) och lokalt:
-#   PGHOST=... PGPORT=... PGUSER=postgres sh tests/db/selftest.sh
-# Ersätter inte en Supabase-branch (spec 0.7) men stoppar en trasig migration
-# innan den når en branch eller drift.
+# sedan varje självtest (zeus_selftest_*). Används i GitHub Actions.
 set -eu
 DIR=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$DIR/../.." && pwd)
@@ -18,12 +14,9 @@ exception when duplicate_object then null; end \$\$"
 $Q -d "$DB" -f "$DIR/supabase_stubs.sql"
 
 applicera() {
-  # pg_cron finns inte i en vanlig Postgres; stubben i supabase_stubs.sql räcker.
   sed 's/^create extension if not exists pg_cron;/-- pg_cron (stubb)/' "$1" | $Q -d "$DB" -f - >/dev/null
   echo "migration ok: $(basename "$1")"
 }
-# Samma ordning som i drift: en migration vars första rad är "-- körs efter: NNN" körs direkt efter
-# migration NNN (143 kom efter 145, som redan låg i drift). Övriga i nummerordning.
 uppskjutna=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
@@ -38,7 +31,6 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
 done
 if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$uppskjutna" >&2; exit 1; fi
 
-# Regression 159: exercise the real trigger as the same role used by the Edge Function.
 $Q -d "$DB" -f "$DIR/vaxel_budget_trigger_acl_159.sql"
 
 fail=0
@@ -49,6 +41,9 @@ for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_name
   echo "$t: $res"
   if [ -n "$bad" ]; then echo "$bad"; fail=1; fi
 done
-# Exercise the actual cron entrypoint, including role switching and a populated portfolio.
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
+
+# 166 behöver flera verkliga databassessioner och körs sist så dess beständiga
+# testfixturer inte påverkar nattens rollback-självtester.
+if ! sh "$DIR/v5_budget_idempotency_166.sh"; then fail=1; fi
 exit $fail

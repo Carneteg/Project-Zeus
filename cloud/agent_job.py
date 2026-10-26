@@ -47,6 +47,8 @@ def main():
         import cloud_runtime as runtime
         from cloud.live_pipeline import workflow_identity
         run, attempt = workflow_identity(os.environ)
+        if attempt != 1:
+            raise PublicationRejected('Workflow reruns are forbidden')
         # Before database access or importing the credential-bearing worker.
         if not runtime.EXECUTION_APPROVED or not runtime.SPLIT_BUILD_READY:
             raise PublicationRejected('Split build activation remains disabled')
@@ -65,7 +67,9 @@ def main():
         values = receipt(artifact=artifact, worker_rows=rows, run_id=run,
             run_attempt=attempt, rpc=CloudRPC(api_key=os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')))
         write_outputs(output, values)
-        print('Agent job checked; build_ready=' + values['build_ready'])
+        if values['build_ready'] != 'true':
+            raise PublicationRejected('Targeted build produced no parked build')
+        print('Agent job checked; build_ready=true')
         return 0
     except Exception:
         print('Agent job blocked: activation, identity or parked-build evidence unavailable')
@@ -74,4 +78,5 @@ def main():
 
 if __name__ == '__main__':
     raise SystemExit(main())
+
 
