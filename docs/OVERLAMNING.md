@@ -1405,3 +1405,19 @@ The prior review on `52aa4c7` is superseded for approval purposes. Inspect the n
 ### 2026-10-26 — PR243: atomic snapshot RPC must precede activation
 
 The 43cd2adf split-read correction remains unapproved: live price could change during the last policy GET. The next head requires zeus_vaxel_availability_snapshot_v1, one service-role-only database snapshot returning exact-route policy and price together; missing RPC fails closed at each sensitive boundary. This PR provides no migration or executable ad-hoc SQL. A future migration after167 (preliminary168, not reserved here) must prove atomicity/ACL before activation.61/61 offline tests,3/3 contracts/checksums and strict TS pass; mock tests do not prove database atomicity. Independent review and full new-head CI remain required.
+
+### 2026-10-26 — Till oberoende Claude/Codex: granska repoåterbruksregistret på exakt head
+
+Granska sluthead för `docs/reuse-registry-20261026` före merge. Kontrollera särskilt att registret är inert beslutsunderlag, att arkivposter utan verifierad upstream-commit inte kan främjas, att licens/identitet/fingeravtryck och tidsintervall är sanningsenliga, att förbjudna körfält fångas, att äldre ADR-/verktygsbedömningar inte blir en andra operativ sanning och att `500-AI-Agents-Projects` endast bidrar med metadata/discovery. Kör `python3 -m unittest tests.test_reference_registry -v` och full obligatorisk CI på samma SHA. Ingen tredjepartskod, modell, SQL, runtime, installation, hemlighet, automation eller merge ingår i ändringen.
+
+### 2026-10-26 — PR249: begär ny exakt-head-granskning efter tre P2-rättelser
+
+Granskningen på `14e66da73dfac7f105c70045f65d68fe75c279a3` är ersatt och gav ingen ACK. Kontrollera aktuell PR-head: source-`kind` ska kräva rätt låsning; varje verifierad/partiell licens ska ha commitbunden URL eller arkivmedlem med SHA-256; trial/prototype/adopted ska inte kunna främjas utan existerande evidens, målfiler och tester, och återanvänd kod ska kräva lokal licens. Kör riktade registertester och full CI på samma nya SHA. Ingen runtime, SQL, modell, installation, hemlighet, automation eller merge ingår.
+
+### 2026-10-26 — PR249: tredje exakt-head-granskningen efter två återstående P2
+
+Reviewn på `e008ea2852ba60a31ae2adb1a8da051bee5d8dae` är ersatt och gav ingen ACK. Kontrollera aktuell PR-head: GitHub-licensbevis måste ha exakt `https://github.com/{repository.full_name}/blob/{reviewed_commit}/`; lokala target-, test-, implementations- och licensbevis måste vara konkreta filer, aldrig kataloger. Kör 7 riktade registertester och full CI på samma SHA. Ingen runtime, SQL, modell, installation, hemlighet, automation eller merge ingår.
+
+### 2026-10-26 — PR249: slutlig exakt-head-granskning efter URL-evidensrättelse
+
+Reviewn på `48b0b6208592e10fb5855b5a3793d1b90f831966` är ersatt och gav ingen ACK. Kontrollera aktuell PR-head: `evidence` för trial/prototype/adopted ska endast acceptera säkra repo-relativa `is_file()`-filer; godtyckliga HTTPS-URL:er ska nekas. Externa licens-URL:er ska fortsatt fungera endast i `license.evidence` med exakt repo+commit. Kör riktade registertester och full CI på samma SHA. Ingen runtime, SQL, modell, installation, hemlighet, automation eller merge ingår.
