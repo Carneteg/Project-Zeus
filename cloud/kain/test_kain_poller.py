@@ -587,6 +587,33 @@ class PollerTest(unittest.TestCase):
                 release.assert_not_called()
                 popen.assert_called_once()
 
+    def test_recovery_null_result_reporting_denials_stop_restart_loop(self):
+        for error_type in (GatewayObehorig, GatewaySparr):
+            with self.subTest(error=error_type.__name__):
+                config, spool = self.sattupp()
+                poller = Poller(config)
+                envelope, error = validera(jobb(), config.tillatna_workspaces, config.tillatna_profiler)
+                self.assertIsNone(error)
+                state_path = poller._skriv_state(envelope)
+                poller._uppdatera_state(state_path, phase="result_ready", resultat={
+                    "status": "completed", "result": "synthetic", "cost_sek": None})
+                with mock.patch.object(poller.gateway, "complete", side_effect=error_type("denied")) as complete, \
+                     mock.patch.object(poller.gateway, "progress") as progress, \
+                     mock.patch.object(poller.gateway, "release") as release, \
+                     mock.patch.object(poller_modul.subprocess, "Popen") as popen:
+                    with self.assertRaises(SystemExit) as stopped:
+                        poller.aterstall_omstart()
+                self.assertEqual(stopped.exception.code, poller_modul.BLOCKED_EXIT)
+                self.assertEqual(json.loads(poller.health_fil.read_text())["status"], "blocked")
+                state = json.loads(state_path.read_text())
+                self.assertEqual(state["phase"], "result_ready")
+                self.assertIsNone(state["resultat"]["cost_sek"])
+                complete.assert_called_once()
+                self.assertIsNone(complete.call_args.kwargs["cost_sek"])
+                progress.assert_not_called()
+                release.assert_not_called()
+                popen.assert_not_called()
+
     def test_unknown_cost_reporting_denials_keep_state_and_exit_blocked(self):
         for error_type in (GatewaySparr, GatewayObehorig):
             with self.subTest(error=error_type.__name__):

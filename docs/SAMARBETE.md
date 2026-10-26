@@ -445,3 +445,6 @@ Rereview0b649 fann kvarvarande P1: explicit positiv Kain-avstämning måste ers�
 
 
 Finalreview6443 REQUEST_CHANGES fångade statusvägar genom waiting_approval och completed/failed som kunde nå146:s avräkning.166:s invariant gäller nu varje kopplat Kain-uppdrag med central okand_kostnad oberoende task/jobstatus: alla faktiska status- och kostnadsbyten stoppas tills explicit ägaravstämning ändrar reservationen. Pre166-matrisen skapar failed/completed/waiting_approval×NULL/0 genom riktiga RPC/triggerövergångar och prövar alla8statusvärden, terminalbyten och waiting_approval→cancelled som service_role utan förändrad reservation, exposure eller bokföring. Normal result_ready/NULL med complete401/409 behåller state/blocked och ger exit4, Popen1/progress1/complete1/release0.85 fokuserade Pythonprov gröna; ny exakt-head SQL/CI och oberoende rereview krävs.
+
+
+Rereview28978 fann även P2 i återstartsvägen: result_ready med NULL och complete401/409 kunde bubbla till exit1 och systemd-restart. Recovery fångar nu båda GatewayObehorig/GatewaySparr med state kvar, blockerad health och SystemExit4. Regression för båda statuskoderna kräver Popen0/release0/progress0/complete1.86 fokuserade Pythonprov gröna; ny exakt-headCI/rereview krävs. SQL166 och dess verifierade statusmatris är oförändrade.

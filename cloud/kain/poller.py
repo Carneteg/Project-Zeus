@@ -241,7 +241,7 @@ class Poller:
                     LOG.warning("slutförde %s som okand_kostnad efter omstart", job_id)
             except SystemExit:
                 raise
-            except (GatewayError, KeyError, ValueError, TypeError, OSError) as fel:
+            except (GatewayError, GatewaySparr, GatewayObehorig, KeyError, ValueError, TypeError, OSError) as fel:
                 LOG.error("återställning blockerad för %s: %s",
                           state_fil.name, type(fel).__name__)
                 self._skriv_health(
