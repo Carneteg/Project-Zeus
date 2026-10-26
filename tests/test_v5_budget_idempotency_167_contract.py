@@ -193,7 +193,7 @@ class V5BudgetIdempotency167Contract(unittest.TestCase):
             "create index zeus_vaxel_log_idempotency on public.zeus_vaxel_log (idempotency_key)",
             "20261026000163",
             "163_zeus_styrkontrakt",
-            "cli- och management api/mcp-ledger godkändes",
+            "CLI- och Management API/MCP-ledger godkändes",
             "and klass = 'research'",
             "fel indexnyckel accepterades",
             "icke-unikt index accepterades",
