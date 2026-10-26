@@ -1,0 +1,263 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Carneteg/Project-Zeus/blob/main/third_party/references/registry.schema.json",
+  "title": "Zeus external repository reuse registry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "updated_at", "policy", "entries"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "updated_at": {"type": "string", "format": "date"},
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "purpose",
+        "coverage",
+        "never_auto_execute",
+        "requires_separate_pr_for_integration",
+        "requires_owner_approval_for_install_or_runtime_change",
+        "external_content_is_untrusted_data",
+        "deep_review_trigger"
+      ],
+      "properties": {
+        "purpose": {"const": "knowledge_and_decision_support_only"},
+        "coverage": {"const": "seeded_not_exhaustive"},
+        "never_auto_execute": {"const": true},
+        "requires_separate_pr_for_integration": {"const": true},
+        "requires_owner_approval_for_install_or_runtime_change": {"const": true},
+        "external_content_is_untrusted_data": {"const": true},
+        "deep_review_trigger": {
+          "const": "new_candidate_or_source_project_or_license_delta"
+        }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/entry"}
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "hours": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min", "max"],
+      "properties": {
+        "min": {"type": "number", "minimum": 0},
+        "max": {"type": "number", "minimum": 0}
+      }
+    },
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["full_name", "url", "identity_status"],
+      "properties": {
+        "full_name": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+            },
+            {"type": "null"}
+          ]
+        },
+        "url": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+            },
+            {"type": "null"}
+          ]
+        },
+        "github_id": {"type": "integer", "minimum": 1},
+        "identity_status": {
+          "enum": [
+            "verified_github",
+            "verified_from_archive_metadata",
+            "unverified"
+          ]
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "assessed_at"],
+      "properties": {
+        "kind": {"enum": ["github_commit", "archive_snapshot"]},
+        "reviewed_commit": {"$ref": "#/$defs/commit"},
+        "archive_filename": {"type": "string", "minLength": 1},
+        "snapshot_sha256": {"$ref": "#/$defs/sha256"},
+        "assessed_at": {"type": "string", "format": "date"}
+      },
+      "anyOf": [
+        {"required": ["reviewed_commit"]},
+        {"required": ["archive_filename", "snapshot_sha256"]}
+      ]
+    },
+    "license": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "spdx", "scope", "notice"],
+      "properties": {
+        "status": {"enum": ["verified", "partial", "missing"]},
+        "spdx": {
+          "oneOf": [
+            {"type": "string", "minLength": 1},
+            {"type": "null"}
+          ]
+        },
+        "scope": {"type": "string", "minLength": 1},
+        "notice": {"type": "string", "minLength": 1},
+        "evidence_url": {
+          "type": "string",
+          "pattern": "^https://github\\.com/"
+        }
+      }
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "rationale"],
+      "properties": {
+        "status": {
+          "enum": [
+            "evaluate",
+            "trial",
+            "adopted_pattern",
+            "adopted_code",
+            "watch",
+            "rejected",
+            "superseded"
+          ]
+        },
+        "rationale": {"type": "string", "minLength": 1}
+      }
+    },
+    "reuse_unit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "upstream_path",
+        "fingerprint_sha256",
+        "mode",
+        "intended_value"
+      ],
+      "properties": {
+        "upstream_path": {"type": "string", "minLength": 1},
+        "fingerprint_sha256": {"$ref": "#/$defs/sha256"},
+        "mode": {
+          "enum": [
+            "adapt_pattern",
+            "adapt_test_pattern",
+            "study_only",
+            "discovery_only",
+            "copy_with_attribution"
+          ]
+        },
+        "intended_value": {"type": "string", "minLength": 1},
+        "target_paths": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "economics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "build_without_reference",
+        "adapt_with_reference",
+        "confidence",
+        "basis"
+      ],
+      "properties": {
+        "build_without_reference": {"$ref": "#/$defs/hours"},
+        "adapt_with_reference": {"$ref": "#/$defs/hours"},
+        "confidence": {"enum": ["low", "medium", "high"]},
+        "basis": {"type": "string", "minLength": 1}
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "project_scopes",
+        "repository",
+        "source",
+        "license",
+        "decision",
+        "integration_status",
+        "reuse_units",
+        "risks"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "project_scopes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          }
+        },
+        "repository": {"$ref": "#/$defs/repository"},
+        "source": {"$ref": "#/$defs/source"},
+        "license": {"$ref": "#/$defs/license"},
+        "decision": {"$ref": "#/$defs/decision"},
+        "integration_status": {
+          "enum": [
+            "reference_only",
+            "prototype_offline",
+            "planned",
+            "integrated_main",
+            "verified_runtime"
+          ]
+        },
+        "reuse_units": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/reuse_unit"}
+        },
+        "risks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "overlap": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "do_not_take": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "planning_estimate_hours": {"$ref": "#/$defs/economics"},
+        "evidence": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "next_review_on": {"type": "string", "format": "date"}
+      }
+    }
+  }
+}

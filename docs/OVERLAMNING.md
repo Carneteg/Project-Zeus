@@ -1405,3 +1405,7 @@ The prior review on `52aa4c7` is superseded for approval purposes. Inspect the n
 ### 2026-10-26 — PR243: atomic snapshot RPC must precede activation
 
 The 43cd2adf split-read correction remains unapproved: live price could change during the last policy GET. The next head requires zeus_vaxel_availability_snapshot_v1, one service-role-only database snapshot returning exact-route policy and price together; missing RPC fails closed at each sensitive boundary. This PR provides no migration or executable ad-hoc SQL. A future migration after167 (preliminary168, not reserved here) must prove atomicity/ACL before activation.61/61 offline tests,3/3 contracts/checksums and strict TS pass; mock tests do not prove database atomicity. Independent review and full new-head CI remain required.
+
+### 2026-10-26 — Till oberoende Claude/Codex: granska repoåterbruksregistret på exakt head
+
+Granska sluthead för `docs/reuse-registry-20261026` före merge. Kontrollera särskilt att registret är inert beslutsunderlag, att arkivposter utan verifierad upstream-commit inte kan främjas, att licens/identitet/fingeravtryck och tidsintervall är sanningsenliga, att förbjudna körfält fångas, att äldre ADR-/verktygsbedömningar inte blir en andra operativ sanning och att `500-AI-Agents-Projects` endast bidrar med metadata/discovery. Kör `python3 -m unittest tests.test_reference_registry -v` och full obligatorisk CI på samma SHA. Ingen tredjepartskod, modell, SQL, runtime, installation, hemlighet, automation eller merge ingår i ändringen.
