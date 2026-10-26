@@ -513,3 +513,8 @@ Projektunderlag får inte läsas olika beroende på vald modell. Workern ska fry
 ### 2026-10-26 — Kain-jobbets nolla kan vara ett schemaartefakt
 
 Läs central reservation och `agent_tasks.cost_sek` tillsammans med Kain-jobbet. `kain_uppdrag.cost_sek` var NOT NULL DEFAULT 0 och `kain_slutfor` använde `coalesce(p_cost_sek,0)`, så historiskt 0 bevisar ingen kostnadsfri körning. Bevara historiska rader; låt nya okända belopp vara NULL efter migration 164. En `running`-rad skapas före runnerstart; `runner_spawned` ger positivt startbevis, men saknad händelse bevisar inte uteblivet leverantörsanrop vid krasch. Prenumerationskredit i procent är inte SEK.
+
+
+### 2026-10-26 — Fel efter Popen måste stoppa och skörda barnet
+
+En bevarad okänd kostnad räcker inte om runnerprocessen fortsätter efter att kontrollplanet terminalmarkerat jobbet. Varje undantagsväg efter lyckad Popen — även lokal state-I/O och serverloggning av runner_spawned — ska terminera och wait:a barnet, men får fortfarande inte behandla utfallet som nollkostnad eller släppa reservationen. Regressionen ska bevisa både kill och wait för varje sådan gräns.

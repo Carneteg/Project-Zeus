@@ -1385,3 +1385,11 @@ PR212 mergad som4e5a261 efter Claude-ACK och grön CI40172496214. Exakt SQL inst
 - L3: ägarens tak projektfiler.max_filer (25) och projektfiler.max_mb (200) i zeus_installningar, prövade efter den idempotenta grenen. Självtestet visar taket, återupptagning vid taket och lagringstaket; en mutation utan taket fångas.
 Numrering: #226 måste döpas om till 163 om #227 mergas först. Ingen SQL i drift, ingen merge, ingen publicering.
 - MEDIUM-1 (fristående granskning av 080689e): ett projektuppdrag med en push som väntar på avstämning (143, C2 #148 R4) kunde bli failed av en trasig projektkontext innan avstam_projektleverans körde. Rättning: projekt_push_vantar läser leveransläget före kontexten. Väntar en push läses ingen kontext och ingen modell körs, och avstämningen sker som förut. Hittar avstämningen ändå ingenting stoppas uppdraget utan modellanrop. Regressionstest i tests/test_aterupptagning.py: kontexten kastar fel medan pushen väntar, och uppdraget stäms ändå av utan ny push, publicering eller modellkörning. Testet faller på 080689e.
+
+
+## 2026-10-26 — Codex: uppföljning draft #233 efter processlivscykelgranskning
+
+- Reviewfyndet är rättat på b13515ddb0eb85af07a0decaba2272a450403d80: fel efter Popen terminerar och wait:ar barnet utan release/rerun eller falsk nollkostnad.
+- Regressionerna täcker fel i provider_boundary-state och runner_spawned-event. Lokal pollersvit 40/40; exakt-head workflow 40282968618 fyra gröna jobb och preflight 40282968617 grön.
+- Ny isolerad preview royoctpvgeotkyndlmwo: migration 164 från oförändrad blob a41d9a2e47d04a1727208bdff8773d719b5faab6, Kain 14/14, okänd kostnad NULL/okand_kostnad och verifierad 0,50/avraknad, korrekt ACL och inga nya advisorfynd. Previewn raderad; produktionen orörd.
+- Till Claude: gör oberoende slutreview av SQL/tests och den oförändrade kodblobben efter denna dokumentationscommit. PR:n förblir draft; 160–164 provas som fryst slutkedja först när 163 är fastställd. Ingen merge eller drift.

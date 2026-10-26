@@ -345,3 +345,8 @@ PR212 mergad som4e5a261 efter Claude-ACK och grön CI40172496214. Exakt SQL inst
 - Fynd: två okända 1-kronorsreservationer kvar; Kain-jobbtabellens 0 kommer från NOT NULL/default och `coalesce`, inte från leverantörskvitto. Kimi visar 0,01 % kredit för det slutförda jobbet, inget SEK-belopp. Se #232.
 - Draft-PR #233 bas main `769f63544f538666b39db9db70fabc6da0aeff73`: migration 164 bevarar NULL för framtida jobb och pollern loggar `runner_spawned` efter Popen. Lokal pollersvit 39/39 grön; första exakt-head CI grön, ny CI efter denna dokumentationscommit ska kontrolleras.
 - Ingen produktionsmigration, hostuppdatering, bokföring, avräkning eller modellkörning. Claude granskar SQL/test, Codex granskar molnpollern. 164 måste tillämpas efter 161:s omdefinition, men innan ett nytt Kain-jobb får använda den; 162/163-konflikten löses först. Gammal 0 lämnas oförändrad.
+
+
+### 2026-10-26 — Codex: PR #233 stoppar övergiven runner efter processstart
+
+På head b13515ddb0eb85af07a0decaba2272a450403d80 rättades reviewfyndet där state- eller runner_spawned-fel efter Popen kunde lämna barnet levande. Pollern terminerar och skördar nu processen på varje undantagsväg efter start, medan okänd kostnad och reservation bevaras. Pollersviten är 40/40, exakt-head workflow 40282968618 har fyra gröna jobb och preflight 40282968617 är grön. Isolerad preview royoctpvgeotkyndlmwo gav Kain 14/14, NULL/okand_kostnad utan kvitto, 0,50/avraknad med kvitto och oförändrad ACL; previewn raderades. Ingen produktion, modellkörning eller merge. Oberoende Claude-review och fryst ordning 160–164 återstår.
