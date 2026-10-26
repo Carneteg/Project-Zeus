@@ -9,6 +9,7 @@ function d2Kr(v){return Number.isFinite(Number(v))?Math.round(Number(v)).toLocal
 function d2KortFel(fel){const f=String(fel||'');if(/ZEUS_PRODUKTER_REPO/.test(f))return 'saknar produkt-repo';return f.length>70?f.slice(0,67)+'…':f;}
 const D2_UPPDRAG={failed:['Misslyckad','fel'],completed:['Klar','klar'],running:['Pågår','pagar'],claimed:['Pågår','pagar'],pending:['Väntar',''],queued:['Väntar',''],aborted:['Avbruten',''],cancelled:['Avbruten','']};
 function d2Felko(){const d=typeof thinData==='object'&&thinData?thinData.zeus_felko:null;return d&&!d.error?d.rows:null;}
+function d2AgentKorbar(){const a=String(($('overviewRun')||{}).textContent||'').trim().toLowerCase();return a==='köragent online';}
 // Senaste misslyckade uppdraget för projektet som ligger i felkön; bara det kan köras igen härifrån.
 function d2OmkorbartBygge(pid){
  const felko=d2Felko();if(!felko)return null;
@@ -52,8 +53,11 @@ function projektOversiktHtml(p){
  const namn=typeof projektNamn==='function'?projektNamn(pid):(p.name||'Projekt');
  const infra=typeof projektInfraRad==='function'?projektInfraRad(pid):null;
  const repo=infra&&infra.repo==='Carneteg/zeus-produkter'&&infra.slug?'https://github.com/Carneteg/zeus-produkter/tree/main/'+encodeURIComponent(infra.slug):null;
- const omkor=d2OmkorbartBygge(pid),kanKora=!!omkor&&typeof thinReady!=='undefined'&&thinReady;
- const korTitel=kanKora?'Köa det senaste misslyckade bygget igen':d2Felko()===null?'Felkön är inte hämtad än':'Inget misslyckat bygge för projektet ligger i felkön';
+ const omkor=d2OmkorbartBygge(pid),byggLage=typeof projektByggLage==='function'?projektByggLage(r):null;
+ const saknarRepo=!!(byggLage&&byggLage.pc&&!repo),agentKorbar=d2AgentKorbar();
+ const kanKora=!!omkor&&typeof thinReady!=='undefined'&&thinReady&&!saknarRepo&&agentKorbar;
+ const korTitel=kanKora?'Köa det senaste misslyckade bygget igen':saknarRepo?'Ange produkt-repo före ett nytt bygge':!agentKorbar?'Köragenten måste vara online':d2Felko()===null?'Felkön är inte hämtad än':'Inget misslyckat bygge för projektet ligger i felkön';
+ const korKontroll=saknarRepo?'<a class="primary" href="#settings" title="'+esc(korTitel)+'">Ange produkt-repo</a>':'<button type="button" class="primary" data-d2-kor="'+esc(pid)+'"'+(kanKora?'':' disabled')+' title="'+esc(korTitel)+'">Kör bygget igen</button>';
  const [byggEtikett,byggKlass]=d2Byggsteg(r);
  const steg=[['Förslag','Klar','klar'],['Expertgranskning','Klar','klar'],['Styrelsen','Klar','klar'],['Ditt godkännande','Klar','klar'],['Bygge och leverans',byggEtikett,byggKlass]];
  const e=typeof projectEconomy==='function'?projectEconomy(pid):{verifieradTotal:0,kostnadTotal:0};
@@ -71,7 +75,7 @@ function projektOversiktHtml(p){
   +'<a class="d2p-tillbaka" href="#projects">← Projekt</a>'
   +'<div class="d2p-topp"><span class="d2p-logo" aria-hidden="true">'+esc((namn.trim()[0]||'P').toUpperCase())+'</span><div class="d2p-namn"><h2>'+esc(namn)+'</h2><p>'+esc(d2Lagetext(p,r))+'</p></div>'
   +'<div class="d2p-knappar">'+(repo?'<a href="'+esc(repo)+'" target="_blank" rel="noopener noreferrer">Öppna repo</a>':'')
-  +'<button type="button" class="primary" data-d2-kor="'+esc(pid)+'"'+(kanKora?'':' disabled')+' title="'+esc(korTitel)+'">Kör bygget igen</button></div></div>'
+  +korKontroll+'</div></div>'
   +'<p id="d2KorMeddelande" class="muted" role="status" aria-live="polite" hidden></p>'
   +d2Larm(r)
   +'<div><h3>Från idé till leverans</h3><ol class="d2p-steg">'+steg.map(s=>'<li class="'+s[2]+'"><small>'+esc(s[1])+'</small><b>'+esc(s[0])+'</b></li>').join('')+'</ol></div>'
