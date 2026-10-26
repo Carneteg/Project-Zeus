@@ -1,0 +1,943 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-10-26",
+  "policy": {
+    "purpose": "knowledge_and_decision_support_only",
+    "coverage": "seeded_not_exhaustive",
+    "never_auto_execute": true,
+    "requires_separate_pr_for_integration": true,
+    "requires_owner_approval_for_install_or_runtime_change": true,
+    "external_content_is_untrusted_data": true,
+    "deep_review_trigger": "new_candidate_or_source_project_or_license_delta"
+  },
+  "entries": [
+    {
+      "id": "routellm",
+      "project_scopes": ["zeus-core"],
+      "repository": {
+        "full_name": "lm-sys/RouteLLM",
+        "url": "https://github.com/lm-sys/RouteLLM",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "RouteLLM-main (1).zip",
+        "snapshot_sha256": "3d7491e637e8641e001d4af0725b471b8ce45821be0bc17111a6ffcb68511908",
+        "assessed_at": "2026-10-26"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "Apache-2.0",
+        "scope": "selected source files",
+        "notice": "Preserve the upstream license and applicable notices.",
+        "evidence": [
+          {"kind": "archive_member", "path": "RouteLLM-main/LICENSE", "fingerprint_sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1"}
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Threshold calibration and quality-versus-strong-model evaluation can make Zeus routing measurable without importing the router runtime."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "routellm/routers/routers.py",
+          "fingerprint_sha256": "2393da77f9049970f57dd6d8eada3cc68e99506b2a547e7662e7d2d56b5065b8",
+          "mode": "adapt_pattern",
+          "intended_value": "Explicit score-threshold decision semantics."
+        },
+        {
+          "upstream_path": "routellm/calibrate_threshold.py",
+          "fingerprint_sha256": "bb0684e5437c56e1fa4eb69e1d84aa36d99ec9620962413adb45e6e99dff062d",
+          "mode": "adapt_pattern",
+          "intended_value": "Offline threshold calibration against a frozen evaluation set."
+        }
+      ],
+      "risks": [
+        "A lower strong-model share is not a saving unless total cost and comparable quality are measured.",
+        "Routing and embedding overhead must be included in total cost."
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {"min": 40, "max": 80},
+        "adapt_with_reference": {"min": 12, "max": 24},
+        "confidence": "low",
+        "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
+      }
+    },
+    {
+      "id": "litellm",
+      "project_scopes": ["zeus-core"],
+      "repository": {
+        "full_name": "BerriAI/litellm",
+        "url": "https://github.com/BerriAI/litellm",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "litellm-main(1).zip",
+        "snapshot_sha256": "16916483bb2435767abb205cec46352c4c09f191a9599da787bbb3da1015cdff",
+        "assessed_at": "2026-10-26"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "selected non-enterprise source files",
+        "notice": "Enterprise paths are excluded.",
+        "evidence": [
+          {"kind": "archive_member", "path": "litellm-main/LICENSE", "fingerprint_sha256": "b170d6bf8e8835dd357e011681db028f4d51e2fb0ea892058f56e01fb39b8273"}
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "The stall detector and usage-cost evidence patterns strengthen bounded execution and cost receipts without introducing a second proxy."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "litellm/router_strategy/complexity_router/stall_detector.py",
+          "fingerprint_sha256": "8bec53a975d722a5ad7d64e5a68972c3f6c1e07b3536017c40cef5d31753f0f7",
+          "mode": "adapt_pattern",
+          "intended_value": "Detect repeated non-progress while preserving unknown outcomes."
+        },
+        {
+          "upstream_path": "litellm/litellm_core_utils/llm_cost_calc/usage_object_transformation.py",
+          "fingerprint_sha256": "35cba11bfb8585b1fadefd6540691442bc13a89116abe791b26c8aac730930b4",
+          "mode": "adapt_pattern",
+          "intended_value": "Normalize usage evidence before cost calculation."
+        }
+      ],
+      "risks": [
+        "Do not install the proxy or allow fallback outside Zeus budget and mandate controls.",
+        "A repeated event can be legitimate; diagnostics must precede blocking policy."
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {"min": 32, "max": 64},
+        "adapt_with_reference": {"min": 10, "max": 20},
+        "confidence": "low",
+        "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
+      }
+    },
+    {
+      "id": "langfuse",
+      "project_scopes": ["zeus-core"],
+      "repository": {
+        "full_name": "langfuse/langfuse",
+        "url": "https://github.com/langfuse/langfuse",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "langfuse-main (1).zip",
+        "snapshot_sha256": "a480838855bc65276ed9cf1ff17a238311e5e4f7ce129f372189f754e1fdf190",
+        "assessed_at": "2026-10-26"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "selected non-EE source files only",
+        "notice": "Enterprise-licensed paths are excluded.",
+        "evidence": [
+          {"kind": "archive_member", "path": "langfuse-main/LICENSE", "fingerprint_sha256": "9ee6ca42e813fb58bcad18bed834438503bcc997da3b452d3f9ad4af4292b6b3"}
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Deterministic evaluation identifiers and dataset-run contracts can improve reproducibility without deploying the observability stack."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "packages/shared/src/server/evals/evalScoreIds.ts",
+          "fingerprint_sha256": "b34b9b38fa629f89e9e7a37ed3cc26eab0d1319bbe2f1404b84aa64fb88ca795",
+          "mode": "adapt_pattern",
+          "intended_value": "Stable identifiers for comparable evaluation evidence."
+        },
+        {
+          "upstream_path": "packages/shared/src/domain/dataset-run-items.ts",
+          "fingerprint_sha256": "52155031c366fcd00b4c12aeb7ca974ec05b339bb1dc763530efbcd09610672f",
+          "mode": "adapt_pattern",
+          "intended_value": "Explicit dataset-run item state."
+        }
+      ],
+      "risks": [
+        "Do not treat current price tables as immutable historical receipts.",
+        "Do not deploy a duplicate observability/control stack."
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {"min": 24, "max": 48},
+        "adapt_with_reference": {"min": 8, "max": 16},
+        "confidence": "low",
+        "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
+      }
+    },
+    {
+      "id": "autogen",
+      "project_scopes": ["zeus-core"],
+      "repository": {
+        "full_name": "microsoft/autogen",
+        "url": "https://github.com/microsoft/autogen",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "autogen-main(1).zip",
+        "snapshot_sha256": "40f69adbf1190d46c5eab0dc3bdc4910e8715bf21c7186ed46f41849e1667532",
+        "assessed_at": "2026-10-26"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "selected code files; documentation has separate CC-BY-4.0 terms",
+        "notice": "Use code only unless documentation attribution is handled separately.",
+        "evidence": [
+          {"kind": "archive_member", "path": "autogen-main/LICENSE-CODE", "fingerprint_sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"}
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Termination and handoff contracts are useful as small patterns; the archived framework is not adopted."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "python/packages/autogen-agentchat/src/autogen_agentchat/conditions/_terminations.py",
+          "fingerprint_sha256": "cd9c0da75906da1728432fc96ae0566591dfb180524d3fb585bfdb8ff0260f5d",
+          "mode": "adapt_pattern",
+          "intended_value": "Composable bounded-stop reasons."
+        },
+        {
+          "upstream_path": "python/packages/autogen-agentchat/src/autogen_agentchat/base/_handoff.py",
+          "fingerprint_sha256": "7120cf1523bdaf82ffe00837666334dd382bb1d02ef4465b54be6204723cdbba",
+          "mode": "adapt_pattern",
+          "intended_value": "Typed handoff payload boundaries."
+        }
+      ],
+      "risks": [
+        "The upstream repository is archived; no framework dependency should be introduced.",
+        "Local reset must not reset persistent budget, attempts, or mandate."
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {"min": 16, "max": 32},
+        "adapt_with_reference": {"min": 6, "max": 12},
+        "confidence": "low",
+        "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
+      }
+    },
+    {
+      "id": "crewai",
+      "project_scopes": ["zeus-core"],
+      "repository": {
+        "full_name": "crewAIInc/crewAI",
+        "url": "https://github.com/crewAIInc/crewAI",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "crewAI-main(1).zip",
+        "snapshot_sha256": "856e26538290131e5be341557a52bc610f4b09084fbfb0386167d9f569c174a2",
+        "assessed_at": "2026-10-26"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "selected source files",
+        "notice": "Preserve the upstream license.",
+        "evidence": [
+          {"kind": "archive_member", "path": "crewAI-main/LICENSE", "fingerprint_sha256": "28868731966f4aa37f02879839aabc797137e27ddde4e274ef9cf965f9a71774"}
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Structured outputs, guardrail results, and checkpoint persistence are valuable patterns without adding another agent control plane."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "lib/crewai/src/crewai/tasks/task_output.py",
+          "fingerprint_sha256": "c1a494a6be7f73ee1e96ee58731700ad79ddef2f48fb66d491c744a341a8fb50",
+          "mode": "adapt_pattern",
+          "intended_value": "Typed task-output envelope."
+        },
+        {
+          "upstream_path": "lib/crewai/src/crewai/utilities/guardrail.py",
+          "fingerprint_sha256": "c045e51da1aea35d2fa6932d14d685d283d7faf2dfccbbd650bf4877ff469359",
+          "mode": "adapt_pattern",
+          "intended_value": "Explicit validation result and bounded retry metadata."
+        }
+      ],
+      "risks": [
+        "Fail-open hooks are not acceptable for Zeus effects.",
+        "SQLite persistence is a reference only; Zeus authority remains in its existing database."
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {"min": 24, "max": 48},
+        "adapt_with_reference": {"min": 8, "max": 16},
+        "confidence": "low",
+        "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
+      }
+    },
+    {
+      "id": "openclaw",
+      "project_scopes": ["zeus-core"],
+      "repository": {
+        "full_name": "openclaw/openclaw",
+        "url": "https://github.com/openclaw/openclaw",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "openclaw-main.zip",
+        "snapshot_sha256": "e64787405cbb1e23098f0992f67b98aeaa37fb1225c090b93cc11079a3e732ba",
+        "assessed_at": "2026-10-26"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "selected source files",
+        "notice": "Preserve the upstream license.",
+        "evidence": [
+          {"kind": "archive_member", "path": "openclaw-main/LICENSE", "fingerprint_sha256": "9efd316ecf1c4c60f6fd5d26433142fff2b6794d7d328e9bc6179b29bf9c82a4"}
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Action binding and approval-policy snapshots can help detect drift between approval and effect without adopting the platform."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "src/infra/system-run-approval-binding.ts",
+          "fingerprint_sha256": "72e599d019e4f360816ccbeeba9b4195aeb001991f544f062f256f4d342d05ce",
+          "mode": "adapt_pattern",
+          "intended_value": "Bind approval to an exact proposed action."
+        },
+        {
+          "upstream_path": "src/infra/exec-approval-policy-snapshot.ts",
+          "fingerprint_sha256": "bfd750ccb821326ca53fda8f1e202a73a25cc6c51fe13a52ab2ea23943d0113f",
+          "mode": "adapt_pattern",
+          "intended_value": "Compare policy state before an effect."
+        }
+      ],
+      "risks": [
+        "A snapshot is not authorization; Zeus database approval must still be checked immediately before an effect.",
+        "Do not import the whole platform or its execution surface."
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {"min": 16, "max": 32},
+        "adapt_with_reference": {"min": 6, "max": 12},
+        "confidence": "low",
+        "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
+      }
+    },
+    {
+      "id": "langgraph",
+      "project_scopes": ["zeus-core"],
+      "repository": {
+        "full_name": "langchain-ai/langgraph",
+        "url": "https://github.com/langchain-ai/langgraph",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "langgraph-main.zip",
+        "snapshot_sha256": "91d3d2053eb964fb05c7a6c9f4331f226c34c9e75c49fb151777212e74b195bd",
+        "assessed_at": "2026-10-26"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "selected core and checkpoint source files",
+        "notice": "Preserve applicable root and checkpoint adapter licenses.",
+        "evidence": [
+          {"kind": "archive_member", "path": "langgraph-main/LICENSE", "fingerprint_sha256": "d9bb52f2e3540d60ff50d8f0f5b6ba649b7fd346948c4c3d086c8afb120763c7"},
+          {"kind": "archive_member", "path": "langgraph-main/libs/checkpoint/LICENSE", "fingerprint_sha256": "d9bb52f2e3540d60ff50d8f0f5b6ba649b7fd346948c4c3d086c8afb120763c7"}
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Checkpoint, resume, and conformance-test patterns can harden Zeus restart behavior without adding a second workflow engine."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "libs/checkpoint/langgraph/checkpoint/base/__init__.py",
+          "fingerprint_sha256": "e1b412fb541b47cf9ab0657f5c160c955c71ce929d8ac786f0bcc94d356481e9",
+          "mode": "adapt_pattern",
+          "intended_value": "Explicit checkpoint identity and write contracts."
+        },
+        {
+          "upstream_path": "libs/checkpoint-conformance/langgraph/checkpoint/conformance/spec/test_put_writes.py",
+          "fingerprint_sha256": "598b9032a5b0bfe3286166d6b95ada1646746183b9c3d854d8e205a3e428b781",
+          "mode": "adapt_test_pattern",
+          "intended_value": "Conformance cases for interrupted and repeated writes."
+        }
+      ],
+      "risks": [
+        "A breakpoint is control flow, not authorization.",
+        "Do not introduce a parallel workflow state authority."
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {"min": 24, "max": 48},
+        "adapt_with_reference": {"min": 8, "max": 16},
+        "confidence": "low",
+        "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
+      }
+    },
+    {
+      "id": "temporal",
+      "project_scopes": ["zeus-core"],
+      "repository": {
+        "full_name": "temporalio/temporal",
+        "url": "https://github.com/temporalio/temporal",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "temporal-main.zip",
+        "snapshot_sha256": "508e863099395d5cdb2b14df233d2458f2c7f3a665d1c258005249b5da82600c",
+        "assessed_at": "2026-10-26"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "selected source files",
+        "notice": "Preserve the upstream license and copyright notices.",
+        "evidence": [
+          {"kind": "archive_member", "path": "temporal-main/LICENSE", "fingerprint_sha256": "6aab9afd99ceb1dcaf6a0d91386b46baef9bce17ae4006044e0f231e31430b69"}
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Retry windows and deduplication principles are useful, while the server would add unjustified operational weight."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "common/backoff/retrypolicy.go",
+          "fingerprint_sha256": "14aecfd2e87e28b6c75593b4c31cbc9700ee6b8be2729723552281d5ecce7fa6",
+          "mode": "adapt_pattern",
+          "intended_value": "Bounded exponential retry calculation."
+        },
+        {
+          "upstream_path": "common/definition/resource_dedup.go",
+          "fingerprint_sha256": "146487a611a08ae6ad9dc281df3620faddd6577234e410d21f6ca70511fc534b",
+          "mode": "adapt_pattern",
+          "intended_value": "Explicit deduplication identity."
+        }
+      ],
+      "risks": [
+        "Retry after an uncertain external effect can duplicate that effect.",
+        "Do not deploy the Temporal server without measured benefit and budget."
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {"min": 16, "max": 32},
+        "adapt_with_reference": {"min": 6, "max": 12},
+        "confidence": "low",
+        "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
+      }
+    },
+    {
+      "id": "rea",
+      "project_scopes": ["zeus-core"],
+      "repository": {
+        "full_name": "morluto/rea",
+        "url": "https://github.com/morluto/rea",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "rea-main (1).zip",
+        "snapshot_sha256": "075b3c3efffc3500b25a1589a3a77ef4ac8284b0d4086e5953d278f2cab9232d",
+        "assessed_at": "2026-10-26"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "selected evidence-ledger source files",
+        "notice": "The reverse-engineering runtime and its third-party binaries are excluded.",
+        "evidence": [
+          {"kind": "archive_member", "path": "rea-main/LICENSE", "fingerprint_sha256": "798f9e4d18e49b30bf2f12696c8ced73dc4e1413da375a333d01281543a1ea8b"}
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "The evidence ledger provides a compact requirement-evidence-status model; the reverse-engineering runtime is not relevant."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "src/domain/evidenceCompletionLedger.ts",
+          "fingerprint_sha256": "3844e788c6ed7032627450abdd5e24b9d2a3b90c03db7e53338c1567dc51685f",
+          "mode": "adapt_pattern",
+          "intended_value": "Separate required evidence, submitted evidence, and verified completion."
+        }
+      ],
+      "risks": [
+        "Do not import reverse-engineering capabilities or third-party binaries.",
+        "Reported pass status must remain distinct from verified delivery."
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {"min": 12, "max": 24},
+        "adapt_with_reference": {"min": 4, "max": 8},
+        "confidence": "low",
+        "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
+      }
+    },
+    {
+      "id": "vllm",
+      "project_scopes": ["zeus-core"],
+      "repository": {
+        "full_name": "vllm-project/vllm",
+        "url": "https://github.com/vllm-project/vllm",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "vllm-main.zip",
+        "snapshot_sha256": "d3c38941185228af94b221eae98c7977f61def215624eb008231fa1b9f498352",
+        "assessed_at": "2026-10-26"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "Apache-2.0",
+        "scope": "selected source and test files",
+        "notice": "Preserve SPDX and upstream notices.",
+        "evidence": [
+          {"kind": "archive_member", "path": "vllm-main/LICENSE", "fingerprint_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"}
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Bounded structured-output validation is useful independently of the GPU inference server."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "vllm/sampling_params.py",
+          "fingerprint_sha256": "deebc01732f3f7c14b9912dbed0190570015f5e0635c802c8293a508c36e4848",
+          "mode": "adapt_pattern",
+          "intended_value": "Reject structurally excessive JSON before expensive processing."
+        },
+        {
+          "upstream_path": "tests/v1/structured_output/test_validation.py",
+          "fingerprint_sha256": "703b83082bbd962f0dacd2cce16795a099394bf4fa839eeb2754fa075ad874c5",
+          "mode": "adapt_test_pattern",
+          "intended_value": "Boundary cases for structured-output validation."
+        }
+      ],
+      "risks": [
+        "Do not install the GPU server or model runtime for this use.",
+        "Lexical depth checks do not replace strict parsing and node limits."
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {"min": 12, "max": 24},
+        "adapt_with_reference": {"min": 4, "max": 8},
+        "confidence": "low",
+        "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
+      }
+    },
+    {
+      "id": "fastpix-supabase",
+      "project_scopes": ["zeus-core"],
+      "repository": {
+        "full_name": "FastPix/fastpix-supabase",
+        "url": "https://github.com/FastPix/fastpix-supabase",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "fastpix-supabase-main.zip",
+        "snapshot_sha256": "837d5d9d006a855a77bad71515d1b70ba69df6d9298eae8671cac4faf6ccc1b4",
+        "assessed_at": "2026-10-26"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "selected source and migration files",
+        "notice": "Preserve the upstream license.",
+        "evidence": [
+          {"kind": "archive_member", "path": "fastpix-supabase-main/LICENSE", "fingerprint_sha256": "7ecd989fb962a2fd72fc04827b516acf4ab09ee32c7af09da5f68dcdeefa24e8"}
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Webhook inbox, queue worker, and reconciliation topology are useful references, but the handlers are not safe to copy unchanged."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "src/deno/webhook.ts",
+          "fingerprint_sha256": "d5c1228c8a481df09f5b32fc68ca74e265546d03cf917b42407d4bd2f1a7fa96",
+          "mode": "study_only",
+          "intended_value": "Inbox and deduplication topology."
+        },
+        {
+          "upstream_path": "src/deno/worker.ts",
+          "fingerprint_sha256": "0cc22330f76a32e98903e76b1e37178919897205565f884633dc059ce2f718b7",
+          "mode": "study_only",
+          "intended_value": "Queue claim, retry, and archive topology."
+        }
+      ],
+      "risks": [
+        "Insert and enqueue are not atomic in the reviewed snapshot.",
+        "A 30-second visibility window can expire while a sequential batch is still running.",
+        "Crash after external effect and before delete can duplicate the effect."
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {"min": 20, "max": 40},
+        "adapt_with_reference": {"min": 8, "max": 16},
+        "confidence": "low",
+        "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
+      }
+    },
+    {
+      "id": "nextjs",
+      "project_scopes": ["zeus-core", "future-web-projects"],
+      "repository": {
+        "full_name": "vercel/next.js",
+        "url": "https://github.com/vercel/next.js",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "next.js-canary.zip",
+        "snapshot_sha256": "d49e18de0d9d7b373d5cb6c194c7d09b2aec67b01afd9fa2b773836a0189ddf2",
+        "assessed_at": "2026-10-26"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "selected source, test, and example files",
+        "notice": "Examples remain references; verify framework-version compatibility per project.",
+        "evidence": [
+          {"kind": "archive_member", "path": "next.js-canary/license.md", "fingerprint_sha256": "ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224"}
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Origin checking and Supabase session examples provide focused test ideas for web projects without a framework migration."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "packages/next/src/server/app-render/csrf-protection.ts",
+          "fingerprint_sha256": "516e24c84730113cb4f56e5f990c5fa864649eb36a181708d49d524dd302f1e4",
+          "mode": "adapt_test_pattern",
+          "intended_value": "Origin and host comparison cases."
+        },
+        {
+          "upstream_path": "examples/with-supabase/lib/supabase/proxy.ts",
+          "fingerprint_sha256": "fe0fcebdd992bf462d05161a1a1e0c969a0a20edeeaba4064ab92679f0079a77",
+          "mode": "study_only",
+          "intended_value": "Session refresh boundary reference for compatible projects."
+        }
+      ],
+      "risks": [
+        "Do not change framework or adopt canary code solely because it appears here.",
+        "Security behavior must be tested against the exact project version."
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {"min": 12, "max": 24},
+        "adapt_with_reference": {"min": 4, "max": 8},
+        "confidence": "low",
+        "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
+      }
+    },
+    {
+      "id": "fastapi",
+      "project_scopes": ["future-python-api-projects"],
+      "repository": {
+        "full_name": "fastapi/fastapi",
+        "url": "https://github.com/fastapi/fastapi",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "fastapi-master.zip",
+        "snapshot_sha256": "c34e9821b281fd9fcd976b995f38aa9c186cdfbbbe5bdd8385b2dac0d3ddc8b1",
+        "assessed_at": "2026-10-26"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "selected documentation examples and tests",
+        "notice": "Use only in a project that already has a justified Python API boundary.",
+        "evidence": [
+          {"kind": "archive_member", "path": "fastapi-master/LICENSE", "fingerprint_sha256": "4ec89ffc81485b97fec584b2d4a961032eeffe834453894fd9c1274906cc744e"}
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Authentication dependency and lifespan-test patterns are useful for future Python APIs; Zeus does not need another server now."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "docs_src/security/tutorial005_an_py310.py",
+          "fingerprint_sha256": "c92250c94e43ed6925be98f1cbe61c8207e67cf11ffefb78fb845c5280272396",
+          "mode": "study_only",
+          "intended_value": "Authentication dependency boundary reference."
+        },
+        {
+          "upstream_path": "tests/test_tutorial/test_events/test_tutorial003.py",
+          "fingerprint_sha256": "30a3aa7b90c193983230b823e838c26d1a995059597c34e9753ac3ab6545a140",
+          "mode": "adapt_test_pattern",
+          "intended_value": "Lifespan setup and cleanup test cases."
+        }
+      ],
+      "risks": [
+        "No new Zeus API server is justified by this entry.",
+        "Tutorial examples require project-specific security hardening."
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {"min": 12, "max": 24},
+        "adapt_with_reference": {"min": 4, "max": 8},
+        "confidence": "low",
+        "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
+      }
+    },
+    {
+      "id": "awesome",
+      "project_scopes": ["zeus-core", "all-approved-projects"],
+      "repository": {
+        "full_name": "sindresorhus/awesome",
+        "url": "https://github.com/sindresorhus/awesome",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "awesome-main.zip",
+        "snapshot_sha256": "2fc587fd7c9d98923ec1759a6bbb0b06efefd8d0f0a999b59ed77bbd26314f4f",
+        "assessed_at": "2026-10-26"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "CC0-1.0",
+        "scope": "awesome.md only; linked projects have independent licenses",
+        "notice": "Never infer a linked project's license from this list.",
+        "evidence": [
+          {"kind": "archive_member", "path": "awesome-main/license", "fingerprint_sha256": "d06492a8af3ebf435233748dbbc572abc189f2e9abcf0505a0e34a0212c728b3"}
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "The selection principles improve candidate quality; the list is discovery input, not software or approval."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "awesome.md",
+          "fingerprint_sha256": "6d7a52fadc61c35a7ec138963829b0bb70b9fd17a0a04e3d0ac47315d39d9849",
+          "mode": "discovery_only",
+          "intended_value": "Require concrete utility and maintenance signals for curated candidates."
+        }
+      ],
+      "risks": [
+        "A curated link is not evidence that the linked project is safe, licensed, current, or useful."
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {"min": 4, "max": 8},
+        "adapt_with_reference": {"min": 1, "max": 2},
+        "confidence": "low",
+        "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
+      }
+    },
+    {
+      "id": "public-apis",
+      "project_scopes": ["all-approved-projects"],
+      "repository": {
+        "full_name": "public-apis/public-apis",
+        "url": "https://github.com/public-apis/public-apis",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "public-apis-master.zip",
+        "snapshot_sha256": "477e3a4d01e120eac770938a7fc33fc2c699feb93c433b3244c3f0f34accbfb5",
+        "assessed_at": "2026-10-26"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "repository source; listed APIs have independent terms",
+        "notice": "No code or catalog data was selected.",
+        "evidence": [
+          {"kind": "archive_member", "path": "public-apis-master/LICENSE", "fingerprint_sha256": "07704fa08e479d81930b0ad53c7c1d634c766736d27f725044949f982c1c9447"}
+        ]
+      },
+      "decision": {
+        "status": "rejected",
+        "rationale": "The reviewed snapshot lacked the expected usable catalog, and maintenance scripts do not prove API quality or terms."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [],
+      "risks": [
+        "Listed services can change price, terms, authentication, and availability independently."
+      ]
+    },
+    {
+      "id": "awesome-openrouter",
+      "project_scopes": ["zeus-core"],
+      "repository": {
+        "full_name": null,
+        "url": null,
+        "identity_status": "unverified"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "awesome-openrouter-main.zip",
+        "snapshot_sha256": "bfd29cd7e00ed2a22589a3ac054b2d1b6dada2e5116637d6a705f9eb855c3fcb",
+        "assessed_at": "2026-10-26"
+      },
+      "license": {
+        "status": "missing",
+        "spdx": null,
+        "scope": "no project-level license found in the reviewed snapshot",
+        "notice": "No code or catalog data may be copied."
+      },
+      "decision": {
+        "status": "rejected",
+        "rationale": "It is an application directory rather than a routing implementation, source identity is unverified, and no project license was found."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [],
+      "risks": [
+        "Directory entries are not evidence of model availability, price, quality, or permission."
+      ]
+    },
+    {
+      "id": "500-ai-agents-projects",
+      "project_scopes": ["zeus-development", "all-approved-projects"],
+      "repository": {
+        "full_name": "ashishpatel26/500-AI-Agents-Projects",
+        "url": "https://github.com/ashishpatel26/500-AI-Agents-Projects",
+        "github_id": 906251482,
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "reviewed_commit": "9beeb721c2af551bacaab827a76bddaecaa0ca5e",
+        "archive_filename": "500-AI-Agents-Projects-main.zip",
+        "snapshot_sha256": "a7ea128f91e36ed572a6169198b93907420de7cb376df7a34e51210286b8cdf2",
+        "assessed_at": "2026-10-26"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "repository source at the reviewed commit; linked projects keep their own licenses",
+        "notice": "Copyright (c) 2025 ashishpatel26; never infer a linked project's license from this catalog.",
+        "evidence": [
+          {"kind": "github_url", "url": "https://github.com/ashishpatel26/500-AI-Agents-Projects/blob/9beeb721c2af551bacaab827a76bddaecaa0ca5e/LICENSE"}
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Adds a compact agent metadata taxonomy and a broad discovery index, but its 21 small examples are tutorial code and should not be integrated into Zeus."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "CONTRIBUTION.md",
+          "fingerprint_sha256": "2f04edcdd3653b2d9885b505c5334055b234be87b5fe0f6cda0d3871aaa333a2",
+          "mode": "discovery_only",
+          "intended_value": "Reference fields for classifying candidate agents by framework, industry, difficulty, model, entry point, and dependency manifest."
+        },
+        {
+          "upstream_path": "agents/README.md",
+          "fingerprint_sha256": "b78432bf7ec78cff7fa8decfd155feb2af13f8b0040a1a4e58713c9a9c2e08c2",
+          "mode": "discovery_only",
+          "intended_value": "Small use-case index for future project-specific scouting."
+        }
+      ],
+      "risks": [
+        "The title says 500+, while the reviewed archive contains 21 runnable agent directories; most remaining value is outbound links.",
+        "The examples hard-code external frameworks and OpenAI model calls, bypassing Zeus routing, budget, evidence, and approval controls.",
+        "The repository contains no tests for the 25 Python files in the reviewed snapshot.",
+        "The PII example sends raw sensitive text to a third-party API and must not be adopted.",
+        "Several examples produce conclusions without source evidence or present simulated escalation as if it were operational."
+      ],
+      "overlap": [
+        "Zeus already has model routing, independent review, project workflows, GitHub access, and a daily repository radar."
+      ],
+      "do_not_take": [
+        "Agent runtimes and framework dependencies",
+        "Hard-coded ChatOpenAI calls",
+        "The TrustBoost PII client",
+        "Model-generated Python execution",
+        "Simulated customer escalation and ungrounded competitive reports"
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {"min": 4, "max": 8},
+        "adapt_with_reference": {"min": 2, "max": 4},
+        "confidence": "low",
+        "basis": "Only the metadata taxonomy and discovery indexing are candidates; no runtime code is selected."
+      }
+    },
+    {
+      "id": "ts-morph",
+      "project_scopes": ["zeus-development"],
+      "repository": {
+        "full_name": "dsherret/ts-morph",
+        "url": "https://github.com/dsherret/ts-morph",
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "github_commit",
+        "reviewed_commit": "f288183ddb496adc6f4c5b6929830b5b73437185",
+        "assessed_at": "2026-10-17"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "repository source at the reviewed commit",
+        "notice": "Copyright (c) 2017 David Sherret; preserve the upstream license.",
+        "evidence": [
+          {"kind": "github_url", "url": "https://github.com/dsherret/ts-morph/blob/f288183ddb496adc6f4c5b6929830b5b73437185/LICENSE"}
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Potentially useful for precise TypeScript changes through the compiler API; no integration has been approved."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [],
+      "risks": [
+        "A future trial must compare value and dependency cost in an isolated development environment."
+      ],
+      "evidence": ["third_party/references/README.md"]
+    },
+    {
+      "id": "ast-grep",
+      "project_scopes": ["zeus-development"],
+      "repository": {
+        "full_name": "ast-grep/ast-grep",
+        "url": "https://github.com/ast-grep/ast-grep",
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "github_commit",
+        "reviewed_commit": "14934d690a547abce8576baff9a1856a10ae7da8",
+        "assessed_at": "2026-10-17"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "repository source at the reviewed commit",
+        "notice": "Copyright (c) 2022 Herrington Darkholme; preserve the upstream license.",
+        "evidence": [
+          {"kind": "github_url", "url": "https://github.com/ast-grep/ast-grep/blob/14934d690a547abce8576baff9a1856a10ae7da8/LICENSE"}
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Potentially useful for structural search and rewrite rules; no integration has been approved."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [],
+      "risks": [
+        "A future trial must prove that structural rules are safer and cheaper than existing repository tooling."
+      ],
+      "evidence": ["third_party/references/README.md"]
+    }
+  ]
+}

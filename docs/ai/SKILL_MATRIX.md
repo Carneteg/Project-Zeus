@@ -16,7 +16,8 @@ Version 1, 2026-10-26 (Claude). Matrisen visar vad som finns i dag och vad som s
 - `agent-samordning` (obligatorisk för icke-triviala uppgifter);
 - `felsokning`;
 - `contract-ui-review`;
-- `api-katalog`.
+- `api-katalog`;
+- `repo-aterbruk` (tillkom med #249, mergad 19:19 UTC): återbruk av externa repon via det inerta registret `third_party/references/registry.json`.
 
 **I Claudes molnsession:**
 - inbyggda skills: `code-review`, `security-review`, `simplify`, `claude-api`, `run` och `deep-research`;

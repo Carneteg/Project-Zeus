@@ -401,3 +401,18 @@ Re-review of 43cd2adf reproduced price mutation during the last policy GET. Enfo
 - Kostnad: 0 kr.
 - Nästa: oberoende granskning på exakt head av stacken #241 → #245.
 
+### 2026-10-26 — Codex: beständigt repoåterbruksregister
+
+Ägare: Codex/ChatGPT. Bas: `ed46cec01cd8617d79eb4e6c608998fb29a4a5ba`. Gren: `docs/reuse-registry-20261026`. Omfattning: inert maskinläsbart register och schema i `third_party/references/`, nätverksfria fail-closed tester, uppdaterad referensdokumentation och projektskillen `repo-aterbruk`. Första seedningen innehåller de 16 tidigare ZIP-granskningarna, de två befintliga låsta referenserna och `ashishpatel26/500-AI-Agents-Projects` låst till commit `9beeb721c2af551bacaab827a76bddaecaa0ca5e`/arkivhash `a7ea128f...`. Det sistnämnda används endast för metadata-taxonomi och discovery; ingen agentkod tas. Ingen runtime, SQL, hemlighet, modell, installation, automation eller drift ändras. Acceptans: valideraren nekar okända/exekverbara fält, dubbletter, olåsta främjanden, osäker licens, falska integrationsnivåer och inverterade tidsestimat. Kostnad: 0 kr i externa tjänster. Full CI och separat exakt-head-granskning krävs före merge.
+
+### 2026-10-26 — Codex: PR249 P2-rättelser efter oberoende granskning
+
+Granskningen av head `14e66da73dfac7f105c70045f65d68fe75c279a3` gav ingen ACK och tre P2. Alla tre rättas i samma avgränsade PR: källtyp binds till rätt bevis, verifierad/partiell licens binds till commit-URL eller arkivmedlem+SHA-256, och trial/prototyp/adopterad status kräver existerande implementationsbevis, mål och tester enligt nivå. Ny full CI och ny oberoende exakt-head-granskning krävs; den tidigare granskningen är ersatt.
+
+### 2026-10-26 — Codex: PR249 andra P2-rättelsen
+
+Reviewn på `e008ea2852ba60a31ae2adb1a8da051bee5d8dae` gav ingen ACK och två återstående P2. Licens-URL binds nu till både exakt repo och commit. Implementations-, test-, mål- och lokal licensevidens måste vara konkreta existerande filer; katalogerna `tests/` och `LICENSES/` nekas uttryckligen i negativa tester. Ny full CI och ny exakt-head-review krävs; båda tidigare reviewbesluten är ersatta.
+
+### 2026-10-26 — Codex: PR249 sista P2-rättelsen
+
+Reviewn på `48b0b6208592e10fb5855b5a3793d1b90f831966` gav ingen ACK och en P2: godtycklig HTTPS-URL kunde räknas som implementationsbevis. `evidence` begränsas nu till säkra repo-relativa existerande filer i schema och validator; externa licens-URL:er ligger separat i `license.evidence`. Negativa tester täcker URL-only för både trial och prototype_offline. Ny full CI och ny exakt-head-review krävs; alla tidigare reviews är ersatta.
