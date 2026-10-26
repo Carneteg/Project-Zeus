@@ -66,10 +66,9 @@ begin
          and i.indisunique and i.indisvalid and i.indisready
          and i.indnkeyatts = 1
          and lower(pg_get_indexdef(i.indexrelid, 1, true)) = 'idempotency_key'
-         and lower(pg_get_expr(i.indpred, i.indrelid)) like '%idempotency_key is not null%'
-         and lower(pg_get_expr(i.indpred, i.indrelid)) like '%reserverad%'
-         and lower(pg_get_expr(i.indpred, i.indrelid)) like '%klar%'
-         and lower(pg_get_expr(i.indpred, i.indrelid)) like '%osaker%'
+         and lower(regexp_replace(pg_get_expr(i.indpred, i.indrelid),
+                                  '[[:space:]]+', ' ', 'g')) =
+             '((idempotency_key is not null) and (status = any (array[''reserverad''::text, ''klar''::text, ''osaker''::text])))'
      ) then
     raise exception '167 kräver migration 164 (alla klasser behåller okänd kostnad)';
   end if;
@@ -881,6 +880,21 @@ begin
   select * into p from public.zeus_v5_piloter where markor = p_markor for update;
   if not found or p.github_run_attempt is distinct from 1 then
     raise exception 'zeus_spärr: v5-piloten saknar sin bundna förstagångskörning';
+  end if;
+  if p.reservationslage = 'frislappt' then
+    if p_utfall in ('klar', 'misslyckad')
+       and p.lage = p_utfall
+       and p_runner_faktisk_sek is not null
+       and p_runner_faktisk_sek::text not in ('NaN', 'Infinity', '-Infinity')
+       and p_runner_faktisk_sek >= 0
+       and p.runner_faktisk_sek = round(p_runner_faktisk_sek, 4) then
+      return jsonb_build_object('pilot_id', p.id, 'lage', p.lage,
+                                'reservation', 'frislappt', 'slutford', true,
+                                'duplicate', true);
+    end if;
+    raise exception 'zeus_spärr: v5-piloten är redan slutavräknad och får inte återöppnas';
+  elsif p.reservationslage = 'okand_kostnad' then
+    raise exception 'zeus_spärr: v5-piloten har sticky okänd kostnad och får inte återöppnas';
   end if;
   if p_utfall = 'okand_kostnad' then
     if p_runner_faktisk_sek is not null then
