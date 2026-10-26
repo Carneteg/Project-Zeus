@@ -1,5 +1,5 @@
 -- 164: Okänd leverantörskostnad hålls kvar i alla Växelklasser (#226, efter 163).
--- Bas: PR #241 f77dddcf309a3612789354398a04bbb7618827a6. Ingen Edge-/providerändring.
+-- Bas: PR #241 98f7c04f0064451af122a96e7d36a3cbadbc824a (markerprotokoll f77dddcf; main ed46cec). Ingen Edge-/providerändring.
 -- 163:s privata, transaktionsbundna engångsbehörighet behålls exakt. Enda
 -- beteendediffen i update-guarden är att alla klasser får reserverad -> osaker
 -- med oförändrad reservation. Avstämningens over_worst/researchspärr gäller

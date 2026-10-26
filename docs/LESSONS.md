@@ -521,6 +521,21 @@ Projektunderlag får inte läsas olika beroende på vald modell. Workern ska fry
   aldrig en blind rerun.
 
 
+### 2026-10-26 — Provider availability is evidence, not catalog metadata
+
+Keep catalogued, implemented, locally tested and live_verified separate. A subscription, saved key, heartbeat or adapter flag is not a terminal provider receipt. Stage a new enforcing availability policy in shadow until exact workspace/provider/model receipts and current price snapshots can be installed atomically; configured unknown policy versions fail closed before secrets or reservations. A price effective date is not its verification timestamp.
+
+
+### 2026-10-26 — Revalidate availability after awaited boundaries
+
+A fresh price or live attestation checked before I/O may expire or be revoked while that I/O runs. Bind an immutable policy generation/fingerprint, re-read current price and policy immediately before secret, reservation and provider transport, and compare after reads. Test 24h−50ms plus a deterministic 100ms advance at receipt/reservation, and revoke during secret read. After reservation, release only a confirmed definitively-unsent stop; failed accounting keeps the reservation.
+
+
+### 2026-10-26 — Separate policy and price GETs are not an atomic snapshot
+
+An unchanged policy read after a price read cannot prove that the price stayed unchanged during the second await. Require one service-role-only server RPC to return policy and current price in one database snapshot, and fail closed when it is absent. A mock proves only the client contract; keep enforcement blocked until a separately reviewed migration proves SQL snapshot consistency and ACL.
+
+
 ### 2026-10-26 — Governance-bindning kräver ACL, RLS och FK-index
 
 Vid filewise-rebase ska nya kostnads-/usage-grindar på main bevaras före governance-eskalering. ACL-revoke ersätter inte RLS på privata tabeller; index behövs på refererande FK-kolumner, även för en sammansatt version/SHA-nyckel. Skilj befintliga owner-only SECURITY DEFINER-API:er från nya advisorregressioner och bevisa både icke-ägarnekande och positiv ägaråtkomst med verkliga SQL-roller i en återrullad CI-fixtur. Ett mockprov är inte Supabase Advisor- eller produktionsbevis.

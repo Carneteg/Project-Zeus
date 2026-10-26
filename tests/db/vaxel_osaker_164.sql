@@ -40,7 +40,7 @@ create temp table osaker_server_fixture as
 grant select on osaker_server_fixture to service_role;
 select set_config('request.jwt.claims', '', true);
 
-do $
+do $$
 declare k text; purpose text; lid uuid;
 begin
   foreach k in array array['klassa','sammanfatta','skriva','koda-liten','koda-stor','granska','bild/media'] loop

@@ -1,5 +1,5 @@
 {
-  "description": "Leverantörer i växeln (spec 0.8). Samma id:n i zeus_providers (migration 038, mistral i 046), i nyckelsidans kontrakt och i routningen. kan_anropas_av_vaxeln = det finns kod för leverantören i Edge Functionen; övriga hoppas över och loggas.",
+  "description": "Leverantörskatalog. kan_anropas_av_vaxeln är en äldre flagga för implementerad adapter, aldrig live-tillgänglighet. availability skiljer katalog, implementation, lokala test och verifierad drift. Saknat livebevis är false; aktiva nycklar, puls och abonnemang räknas inte som bevis.",
   "leverantorer": [
     {
       "id": "anthropic",
@@ -8,7 +8,16 @@
       "region": "us",
       "nyckelformat": "api_nyckel",
       "personuppgifter_ok": true,
-      "kan_anropas_av_vaxeln": true
+      "kan_anropas_av_vaxeln": true,
+      "availability": {
+        "catalogued": true,
+        "implemented": true,
+        "tested": true,
+        "live_verified": false,
+        "callable": false,
+        "execution_path": "vaxel",
+        "live_evidence": null
+      }
     },
     {
       "id": "openai",
@@ -17,7 +26,16 @@
       "region": "us",
       "nyckelformat": "api_nyckel",
       "personuppgifter_ok": true,
-      "kan_anropas_av_vaxeln": false
+      "kan_anropas_av_vaxeln": false,
+      "availability": {
+        "catalogued": true,
+        "implemented": false,
+        "tested": false,
+        "live_verified": false,
+        "callable": false,
+        "execution_path": "catalogue_only",
+        "live_evidence": null
+      }
     },
     {
       "id": "gemini_aistudio",
@@ -26,7 +44,16 @@
       "region": "global",
       "nyckelformat": "api_nyckel",
       "personuppgifter_ok": false,
-      "kan_anropas_av_vaxeln": false
+      "kan_anropas_av_vaxeln": false,
+      "availability": {
+        "catalogued": true,
+        "implemented": false,
+        "tested": false,
+        "live_verified": false,
+        "callable": false,
+        "execution_path": "catalogue_only",
+        "live_evidence": null
+      }
     },
     {
       "id": "gemini_vertex_eu",
@@ -35,7 +62,16 @@
       "region": "eu",
       "nyckelformat": "servicekonto_json",
       "personuppgifter_ok": true,
-      "kan_anropas_av_vaxeln": true
+      "kan_anropas_av_vaxeln": true,
+      "availability": {
+        "catalogued": true,
+        "implemented": true,
+        "tested": true,
+        "live_verified": false,
+        "callable": false,
+        "execution_path": "vaxel",
+        "live_evidence": null
+      }
     },
     {
       "id": "moonshot",
@@ -44,7 +80,16 @@
       "region": "cn",
       "nyckelformat": "api_nyckel",
       "personuppgifter_ok": false,
-      "kan_anropas_av_vaxeln": true
+      "kan_anropas_av_vaxeln": true,
+      "availability": {
+        "catalogued": true,
+        "implemented": true,
+        "tested": true,
+        "live_verified": false,
+        "callable": false,
+        "execution_path": "vaxel",
+        "live_evidence": null
+      }
     },
     {
       "id": "deepinfra",
@@ -53,7 +98,16 @@
       "region": "us",
       "nyckelformat": "api_nyckel",
       "personuppgifter_ok": false,
-      "kan_anropas_av_vaxeln": false
+      "kan_anropas_av_vaxeln": false,
+      "availability": {
+        "catalogued": true,
+        "implemented": false,
+        "tested": false,
+        "live_verified": false,
+        "callable": false,
+        "execution_path": "catalogue_only",
+        "live_evidence": null
+      }
     },
     {
       "id": "nebius",
@@ -62,7 +116,16 @@
       "region": "eu",
       "nyckelformat": "api_nyckel",
       "personuppgifter_ok": false,
-      "kan_anropas_av_vaxeln": false
+      "kan_anropas_av_vaxeln": false,
+      "availability": {
+        "catalogued": true,
+        "implemented": false,
+        "tested": false,
+        "live_verified": false,
+        "callable": false,
+        "execution_path": "catalogue_only",
+        "live_evidence": null
+      }
     },
     {
       "id": "mistral",
@@ -71,7 +134,16 @@
       "region": "eu",
       "nyckelformat": "api_nyckel",
       "personuppgifter_ok": false,
-      "kan_anropas_av_vaxeln": true
+      "kan_anropas_av_vaxeln": true,
+      "availability": {
+        "catalogued": true,
+        "implemented": true,
+        "tested": true,
+        "live_verified": false,
+        "callable": false,
+        "execution_path": "vaxel",
+        "live_evidence": null
+      }
     },
     {
       "id": "jev",
@@ -80,7 +152,16 @@
       "region": "okand",
       "nyckelformat": "api_nyckel",
       "personuppgifter_ok": false,
-      "kan_anropas_av_vaxeln": false
+      "kan_anropas_av_vaxeln": false,
+      "availability": {
+        "catalogued": true,
+        "implemented": false,
+        "tested": false,
+        "live_verified": false,
+        "callable": false,
+        "execution_path": "owner_trial_only",
+        "live_evidence": null
+      }
     }
   ],
   "ovriga_nyckeltyper": [
@@ -139,5 +220,28 @@
       "deepinfra",
       "nebius"
     ]
-  }
+  },
+  "availability_policy": {
+    "version": 1,
+    "runtime_setting": "vaxel.availability.v1",
+    "adapter_revision": "vaxel-availability-1",
+    "default_runtime_mode": "shadow",
+    "activation": "Separat granskad atomisk installation av attestations och mode=enforce; ingen aktivering i denna ändring.",
+    "price_max_age_hours": 24,
+    "requires_generation": true,
+    "atomic_snapshot_rpc": "zeus_vaxel_availability_snapshot_v1",
+    "snapshot_rpc_installed_by_this_change": false
+  },
+  "non_provider_executors": [
+    {
+      "id": "kain",
+      "aliases": [
+        "openclaw"
+      ],
+      "execution_path": "separate_runner",
+      "model_provider": false,
+      "live_verified": false,
+      "note": "Gateway/poller och puls är inte modell-API eller terminalt providerkvitto. Central budgetreservation gäller separat."
+    }
+  ]
 }

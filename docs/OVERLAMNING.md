@@ -1392,6 +1392,21 @@ Granska hela slutdiffen och CI på exakt PR-head före merge. Ingen modell,
 workflow, SQL, drift eller betalt prov startas av denna dokumentationsändring.
 
 
+### 2026-10-26 — Till oberoende Codex/Claude: truthful provider availability
+
+Review the exact final head of the provider-availability draft branch before merge. Check catalog/implementation/test/live distinctions, enforcement before secret/reservation, valid shadow preserving existing operation, precise receipt/workspace/provider/model binding, exact price-field matching and expiry during authentication, and unchanged budget/unknown-cost behavior. No provider activation or SQL is included. A separate owner decision and atomic setting/attestation installation is required to activate enforcement; migrations 163–166 are untouched. Local 41/41 offline tests + 2/2 focused contract tests and strict TypeScript checks pass; full CI and independent final-head review are pending. See docs/reviews/PROVIDER-AVAILABILITY-20261026.md.
+
+
+### 2026-10-26 — PR243: request a new exact-head review after 2xP2 correction
+
+The prior review on `52aa4c7` is superseded for approval purposes. Inspect the new generation/fingerprint-bound revalidation before secret, OAuth, reservation and transport, including confirmed-only cleanup of a definitely-unsent reservation. 52/52 offline tests cover deterministic 24h−50ms/+100ms expiry at receipt/reservation, revocation during secret read, generation edits, current read failures and changed price. Three focused contract/checksum tests and strict TypeScript checks pass. No activation/SQL/merge; full new-head CI and independent review remain mandatory.
+
+
+### 2026-10-26 — PR243: atomic snapshot RPC must precede activation
+
+The 43cd2adf split-read correction remains unapproved: live price could change during the last policy GET. The next head requires zeus_vaxel_availability_snapshot_v1, one service-role-only database snapshot returning exact-route policy and price together; missing RPC fails closed at each sensitive boundary. This PR provides no migration or executable ad-hoc SQL. A future migration after167 (preliminary168, not reserved here) must prove atomicity/ACL before activation.61/61 offline tests,3/3 contracts/checksums and strict TS pass; mock tests do not prove database atomicity. Independent review and full new-head CI remain required.
+
+
 ### 2026-10-26 — Granska ersättaren till draft PR228
 
 Separat draft bygger styrkontrakt 163 från main c3e132cafce32ac4739fd6320c380a5b798e21dc; gamla PR228 lämnas orörd. Granska exakt sluthead: version/SHA, append-only- och update-guards, deny-by-default RLS och FK-index samt governance-eskalering ovanpå main:s striktare bokföringsväg. 161:s två authenticated SECURITY DEFINER-API:er är baseline; inga behörigheter ändras och tests/db/governance_acl_163.sql ska bevisa ägargrinden med riktiga roller i en återrullad CI-fixtur. Kräv full grön CI, oberoende review och isolerad Supabase Advisor-kontroll. Produktion förblir blockerad av de fyra false-flaggorna; #226 ska använda 164 och bevara 163:s update guard. Ingen merge/install eller modellstart auktoriseras av denna handoff.
@@ -1421,14 +1436,14 @@ docs/reviews/GOVERNANCE-163-REPAIR-20261026.md för writer-inventering.
 164 måste bevara markerprotokollet; ny exact-head CI och oberoende review
 krävs. Ingen merge/apply eller modellkörning.
 
-### 2026-10-26 — PR242 stackas om på slutlig markerbaserad 163
+### 2026-10-26 — PR242 på integrerad governance/provider-bas
 
-Basen är PR #241 head `f77dddcf309a3612789354398a04bbb7618827a6`. SQL164 genereras från dess exakta markerproducerande avstämning och markerförbrukande guard; endast research-only-nejet tas bort, finite-validering skärps och over_worst/spärr förblir research-only. `vaxel_avstam_acl_163.sql` körs efter installerad 164 och bevisar nested finish-spoof, precision, auditrollback och exakt-en audit. `vaxel_osaker_164.sql` kompletterar med alla sju andra klasser, idempotens, immutable governancefält, privata ACL:er och bevarad 146-semantik. Full ny CI och oberoende exakt-head-review krävs; ingen drift/apply/merge.
+Slutbasen är PR #241 head `98f7c04f0064451af122a96e7d36a3cbadbc824a`, som förenar markerprotokollet från `f77dddcf` med main `ed46cec` utan att skriva över provider-availability-filer. SQL164 genereras från dess markerproducerande avstämning och markerförbrukande guard; endast research-only-nejet tas bort, finite-validering skärps och over_worst/spärr förblir research-only. `vaxel_avstam_acl_163.sql` körs efter installerad 164 och bevisar nested finish-spoof, numeric(12,4)-precision, auditrollback och exakt-en audit. `vaxel_osaker_164.sql` kompletterar med alla sju andra klasser, idempotens, immutable governancefält, privata ACL:er och bevarad 146-semantik. Full ny CI och oberoende exakt-head-review krävs; ingen drift/apply/merge.
 
 
 ## 2026-10-26 — Codex: stackad Kain166 ovanpå PR242
 
-Bas PR242 `4c7245b767b6b40530b5839794d64a22458f5658`; ersätter bara gamla PR233:s Kain/poller-del. Migration166 bevarar163/164:s governance/accounting och main165:s filpolicy. Känt belopp bokförs, completed/failed med NULL behåller central reservation och kan inte frigöras, reclaimas eller köras igen genom felkön. Historiska nollor skrivs inte om.
+Bas PR242 `ffa4d96e58227bdcf1f965dccc3fb59796692ab2`; ersätter bara gamla PR233:s Kain/poller-del. Migration166 bevarar163/164:s governance/accounting och main165:s filpolicy. Känt belopp bokförs, completed/failed med NULL behåller central reservation och kan inte frigöras, reclaimas eller köras igen genom felkön. Historiska nollor skrivs inte om.
 
 Pollern skriver hållbart runner_starting före Popen och exakt ett runner_spawned-försök efter start. State/event-fel stoppar/wait:ar barnet utan release eller ny Popen; kill/wait-fel eller fortsatt statefel blockerar pollern med exit4 och lämnar state för manuell avstämning. Saknat startevent efter krasch är aldrig nollkostnadsbevis. Lokala syntetiska prov omfattar en verklig subprocess-krasch mellan spawn och event; inga provideranrop görs.
 
