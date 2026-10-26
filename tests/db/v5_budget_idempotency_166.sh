@@ -151,7 +151,7 @@ insert into zeus_vaxel_log
   (workspace_id, task_id, klass, provider, model, steg, status, kostnad_sek,
    exekverare, idempotency_key, max_tokens, max_uses)
 values ('$WS', '$TASK', 'koda-liten', 'anthropic', 'claude-haiku-5-5', 1,
-        'reserverad', 1.0000, 'selftest-166', 'v5:166:known:1', 1000, 1)
+        'reserverad', 1.0000, 'selftest-166', 'v5:166:known:1', 1000, 0)
 returning id;
 SQL
 )
@@ -207,7 +207,7 @@ insert into zeus_vaxel_log
   (workspace_id, task_id, klass, provider, model, steg, status, kostnad_sek,
    exekverare, idempotency_key, max_tokens, max_uses)
 values ('$WS', '$TASK2', 'koda-liten', 'anthropic', 'claude-haiku-5-5', 1,
-        'reserverad', 1.0000, 'selftest-166', 'v5:166:over:1', 1000, 1)
+        'reserverad', 1.0000, 'selftest-166', 'v5:166:over:1', 1000, 0)
 returning id;
 SQL
 )
