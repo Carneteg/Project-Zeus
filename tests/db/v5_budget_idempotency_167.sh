@@ -375,38 +375,52 @@ invalid_runner_case 09 "-1.0000" 91670009 negativ
 echo "v5 integration 167: null, NaN, Infinity och negativ runner blev sticky utan lagrat belopp: ok"
 
 # Obunden numeric ska även kunna bokföra ett extremt men ändligt belopp utan
-# overflow/rollback till aktiv kedja. Körs sist eftersom det därefter korrekt
-# förbrukar den globala månadsbudgeten.
-$Q -c "select zeus_v5_test_godkand_pilot('ZEUS_CLOUD_AUTH_V5_20990210')" >/dev/null
-$Q >/dev/null <<SQL
-select set_config('request.jwt.claims', '$SERVICE', false);
+# overflow/rollback till aktiv kedja. Hela provet rullas tillbaka först efter
+# assertionerna så att det extrema beloppet inte förgiftar senare DB-sviter.
+if $Q >/dev/null 2>"$TMP/runner-extreme.err" <<SQL
+begin;
+select zeus_v5_test_godkand_pilot('ZEUS_CLOUD_AUTH_V5_20990210');
+select set_config('request.jwt.claims', '$SERVICE', true);
 select zeus_v5_dispatch_reservera('ZEUS_CLOUD_AUTH_V5_20990210', 0.078, 100,
   'https://docs.github.com/en/billing/reference/actions-minute-multipliers', repeat('0',64), now());
 select zeus_v5_dispatch_bind('ZEUS_CLOUD_AUTH_V5_20990210',
   (select dispatch_nonce from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990210'), 91670010, 1);
-SQL
-EXTREME_MONTH_BEFORE=$($Q -c "select zeus_manad_kostnad('$WS')")
-EXTREME_RESERVED_BEFORE=$($Q -c "select zeus_budget_reserverat()")
-$Q >/dev/null <<SQL
-select set_config('request.jwt.claims', '$SERVICE', false);
+create temporary table zeus_v5_extreme_before on commit drop as
+select zeus_manad_kostnad('$WS') manad, zeus_budget_reserverat() reserverat;
 select zeus_v5_pilot_slutfor('ZEUS_CLOUD_AUTH_V5_20990210', 'klar', 100000000.0000);
-SQL
-EXTREME_OK=$($Q -c "select lage='okand_kostnad' and reservationslage='okand_kostnad' and runner_faktisk_sek=100000000.0000 and runner_avstamd_at is not null and zeus_manad_kostnad('$WS')-$EXTREME_MONTH_BEFORE=100000000.0000 and zeus_budget_reserverat()=$EXTREME_RESERVED_BEFORE from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990210'")
-if [ "$EXTREME_OK" != "t" ]; then
-  echo "v5 integration 167: extrem ändlig runnerkostnad bokfördes inte sticky och fullständigt"
-  fail=1
-elif $Q >/dev/null 2>"$TMP/runner-extreme-retry.err" <<SQL
-select set_config('request.jwt.claims', '$SERVICE', false);
-select zeus_v5_pilot_slutfor('ZEUS_CLOUD_AUTH_V5_20990210', 'klar', 0.5000);
+do \$extreme\$
+declare
+  v_ok boolean;
+begin
+  select p.lage='okand_kostnad'
+         and p.reservationslage='okand_kostnad'
+         and p.runner_faktisk_sek=100000000.0000
+         and p.runner_avstamd_at is not null
+         and public.zeus_manad_kostnad('$WS')-b.manad=100000000.0000
+         and public.zeus_budget_reserverat()=b.reserverat
+    into v_ok
+    from public.zeus_v5_piloter p cross join zeus_v5_extreme_before b
+    where p.markor='ZEUS_CLOUD_AUTH_V5_20990210';
+  if not coalesce(v_ok, false) then
+    raise exception 'extrem ändlig runnerkostnad bokfördes inte sticky och fullständigt';
+  end if;
+  begin
+    perform public.zeus_v5_pilot_slutfor('ZEUS_CLOUD_AUTH_V5_20990210', 'klar', 0.5000);
+    raise exception 'lägre retry frisläppte extrem runnerkostnad';
+  exception when others then
+    if sqlerrm = 'lägre retry frisläppte extrem runnerkostnad'
+       or sqlerrm not like '%får inte frisläppas%' then
+      raise;
+    end if;
+  end;
+end \$extreme\$;
+rollback;
 SQL
 then
-  echo "v5 integration 167: lägre retry frisläppte extrem runnerkostnad"
-  fail=1
-elif grep -q 'får inte frisläppas' "$TMP/runner-extreme-retry.err"; then
   echo "v5 integration 167: extrem ändlig runnerkostnad bokfördes fullt, blev sticky och lägre retry nekades: ok"
 else
-  echo "v5 integration 167: retry efter extrem runnerkostnad nekades av fel orsak"
-  cat "$TMP/runner-extreme-retry.err"
+  echo "v5 integration 167: isolerat extremprov misslyckades"
+  cat "$TMP/runner-extreme.err"
   fail=1
 fi
 

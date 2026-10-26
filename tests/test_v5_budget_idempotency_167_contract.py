@@ -103,8 +103,10 @@ class V5BudgetIdempotency167Contract(unittest.TestCase):
         self.assertIn("invalid_runner_case 08 \"'Infinity'::numeric\"", CONCURRENCY)
         self.assertIn("invalid_runner_case 09 \"-1.0000\"", CONCURRENCY)
         self.assertIn("runner_faktisk_sek=100000000.0000", CONCURRENCY)
-        self.assertIn("zeus_manad_kostnad('$WS')-$EXTREME_MONTH_BEFORE=100000000.0000", CONCURRENCY)
-        self.assertIn("runner-extreme-retry.err", CONCURRENCY)
+        self.assertIn("zeus_manad_kostnad('$WS')-b.manad=100000000.0000", CONCURRENCY)
+        self.assertIn("zeus_budget_reserverat()=b.reserverat", CONCURRENCY)
+        self.assertIn("runner-extreme.err", CONCURRENCY)
+        self.assertIn("rollback;", CONCURRENCY)
 
     def test_install_order_is_fail_closed(self):
         for fragment in (
