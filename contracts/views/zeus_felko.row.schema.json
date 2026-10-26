@@ -42,7 +42,7 @@
     },
     "forsok": {
       "type": "integer",
-      "minimum": 1
+      "minimum": 0
     },
     "felko_orsak": {
       "type": "string"
