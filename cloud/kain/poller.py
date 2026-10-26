@@ -313,11 +313,31 @@ class Poller:
                 process.wait()
             raise TimeoutError(f"runner översteg {self.config.runner_timeout_s} s") from None
         except OSError as fel:
-            raise RuntimeError(f"runner kunde inte startas ({type(fel).__name__})") from None
+            if process is None:
+                raise RuntimeError(
+                    f"runner kunde inte startas ({type(fel).__name__})"
+                ) from None
+            raise RuntimeError(
+                f"lokalt fel efter runnerstart ({type(fel).__name__})"
+            ) from None
         finally:
             stop_heartbeat.set()
             if heartbeat_trad is not None:
                 heartbeat_trad.join(timeout=5)
+            # Popen may already have crossed the provider boundary when a
+            # local state write or the durable runner_spawned event fails.
+            # Never leave that child running after the job is terminally
+            # parked as unknown cost.  Killing it cannot prove zero cost, so
+            # the persisted uncertain phase and reservation remain unchanged.
+            if sys.exc_info()[0] is not None and process is not None:
+                try:
+                    process.kill()
+                except OSError:
+                    pass
+                try:
+                    process.wait(timeout=5)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
             envelope_fil.unlink(missing_ok=True)
         if heartbeat_fel:
             raise GatewayError(

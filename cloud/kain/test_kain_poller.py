@@ -68,15 +68,17 @@ class FejkProcess:
     def __init__(self, returncode: int, stderr: str = ""):
         self.returncode = returncode
         self.stderr = stderr
+        self.killed = False
+        self.waited = False
 
     def communicate(self, timeout=None):
         return "", self.stderr
 
     def kill(self):
-        pass
+        self.killed = True
 
-    def wait(self):
-        pass
+    def wait(self, timeout=None):
+        self.waited = True
 
 
 class GatewayTest(unittest.TestCase):
@@ -494,17 +496,44 @@ class PollerTest(unittest.TestCase):
     def test_runner_eventfel_bevarar_okand_kostnad(self):
         config, spool = self.sattupp()
         poller = Poller(config)
+        process = FejkProcess(0)
         with mock.patch.object(poller.gateway, "kor", return_value={}), \
              mock.patch.object(poller.gateway, "progress",
                                side_effect=GatewayError("event unavailable")), \
              mock.patch.object(poller.gateway, "complete") as complete, \
              mock.patch.object(poller.gateway, "release") as release, \
              mock.patch.object(poller_modul.subprocess, "Popen",
-                               return_value=FejkProcess(0)):
+                               return_value=process):
             poller.hantera_jobb(jobb(attempts=3, max_attempts=3))
         release.assert_not_called()
         complete.assert_called_once()
         self.assertIn("okand_kostnad", complete.call_args.kwargs["fel"])
+        self.assertTrue(process.killed)
+        self.assertTrue(process.waited)
+
+    def test_statefel_efter_popen_stoppar_runner_och_bevarar_okand_kostnad(self):
+        config, spool = self.sattupp()
+        poller = Poller(config)
+        process = FejkProcess(0)
+        uppdatera_state = poller._uppdatera_state
+
+        def statefel(state_fil, **andringar):
+            if andringar.get("phase") == "provider_boundary":
+                raise OSError("state unavailable")
+            return uppdatera_state(state_fil, **andringar)
+
+        with mock.patch.object(poller, "_uppdatera_state", side_effect=statefel), \
+             mock.patch.object(poller.gateway, "kor", return_value={}), \
+             mock.patch.object(poller.gateway, "complete") as complete, \
+             mock.patch.object(poller.gateway, "release") as release, \
+             mock.patch.object(poller_modul.subprocess, "Popen",
+                               return_value=process):
+            poller.hantera_jobb(jobb(attempts=3, max_attempts=3))
+        release.assert_not_called()
+        complete.assert_called_once()
+        self.assertIn("okand_kostnad", complete.call_args.kwargs["fel"])
+        self.assertTrue(process.killed)
+        self.assertTrue(process.waited)
 
     def test_omstart_efter_providergrans_frigor_aldrig(self):
         config, spool = self.sattupp()
