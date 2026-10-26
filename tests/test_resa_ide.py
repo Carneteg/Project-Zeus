@@ -866,7 +866,8 @@ class ResaIdeFranFil(unittest.TestCase):
     def test_project_tab_leads_with_the_state_steps_numbers_and_runs(self):
         """Design v2 (Tobias 2026-10-22): projektfliken börjar med läget. Två misslyckade byggen utan
         produkt-repo ger en felruta, stegen visar Bygge och leverans som blockerat, nyckeltalen och
-        körningarna kommer från förloppet och portföljen. Utan rad i felkön kan bygget inte köras igen."""
+        körningarna kommer från förloppet och portföljen. Saknat repo leder till inställningen; även med repo
+        är omkörning blockerad tills köragenten är online."""
         p = self.page
         pid = str(uuid.uuid4())
         self.db.projekt.append({"id": pid, "name": "Lokala AI-nyhetspoddar", "status": "aktiv", "phase": "Bygg",
@@ -881,8 +882,10 @@ class ResaIdeFranFil(unittest.TestCase):
                                 "uppdrag_kvar_uppskattning": 1, "kostnad_per_uppdrag_uppskattning": 10,
                                 "budget_kvar_sek": 250, "trolig_total_sek": 10, "kraver_atgard": None, "kravversion": 1,
                                 "levererad_kravversion": None, "tillagg_vantar": 0, "vantar_pa": None})
+        uppdrag_ids = []
         for i, namn in enumerate(("Bygge · lokala-ai-nyhetspoddar", "Bygge · lokala-ai-nyhetspoddar-2")):
-            self.db.projektbyggen.append({"id": str(uuid.uuid4()), "goal": namn, "status": "failed", "cost_sek": 0,
+            uppdrag_ids.append(str(uuid.uuid4()))
+            self.db.projektbyggen.append({"id": uppdrag_ids[-1], "goal": namn, "status": "failed", "cost_sek": 0,
                                           "created_at": f"2026-10-2{1 + i}T07:15:00+00:00", "board_project_id": pid,
                                           "source": "projekt"})
         self._logga_in()
@@ -903,7 +906,23 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertIn("lokala-ai-nyhetspoddar-2", korningar.nth(0).inner_text())
         self.assertIn("saknar produkt-repo", korningar.nth(0).inner_text())
         self.assertIn("Misslyckad", korningar.nth(1).inner_text())
+        self.assertEqual(p.locator("#view-projekt [data-d2-kor]").count(), 0)
+        self.assertIn("Ange produkt-repo", p.inner_text("#view-projekt .d2p-knappar"))
+        # Ett repo räcker inte: en offline-agent får inte ta emot omkörningen.
+        p.evaluate("""([pid, task]) => {
+            thinData.zeus_projekt_infrastruktur = {rows:[{project_id:pid,repo:'Carneteg/zeus-produkter',slug:'lokala-ai-nyhetspoddar'}],error:false};
+            thinData.zeus_felko = {rows:[{id:task}],error:false};
+            document.getElementById('overviewRun').textContent = 'Köragent offline';
+            ritaProjektVy();
+        }""", [pid, uppdrag_ids[-1]])
         self.assertTrue(p.is_disabled("#view-projekt [data-d2-kor]"))
+        self.assertIn("online", p.get_attribute("#view-projekt [data-d2-kor]", "title"))
+        # Först när samma preflight visar online blir omkörningen möjlig.
+        p.evaluate("""() => {
+            document.getElementById('overviewRun').textContent = 'Köragent online';
+            ritaProjektVy();
+        }""")
+        self.assertFalse(p.is_disabled("#view-projekt [data-d2-kor]"))
         self.assertIn("Aktivt · väntar på första bygget", p.inner_text("#view-projekt .d2p-namn"))
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
