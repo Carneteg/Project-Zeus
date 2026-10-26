@@ -46,12 +46,13 @@ ingen produktion har ändrats av denna PR.
 
 166 får i drift installeras först efter 163 (styrkontrakt), 164 (okänd
 Kain-kostnad som NULL) och 165 (exakt molnfilpolicy). En Supabase-installation
-kräver både ledgerposterna `163_zeus_styrkontrakt`,
-`164_kain_unknown_cost_null`, `165_moln_exakt_filpolicy` och deras funktionella
-objekt, och vägrar fail-closed om någon förutsättning saknas. `STATUS.json`
-anger samma ordning. Repo-CI saknar
-Supabase migrationsledger och verifierar därför SQL-filerna i en stackad
-integrationsgren.
+kräver ledgerparen `version=163, name=zeus_styrkontrakt`, `version=164,
+name=kain_unknown_cost_null`, `version=165, name=moln_exakt_filpolicy` och
+deras funktionella objekt. Objektkontrollerna körs även när migrationsledgern
+saknas; det finns ingen tidig retur. `STATUS.json` anger samma ordning.
+Aktuell main saknar fortfarande 163 och 164, så PR:ns fulla DB-CI ska förbli
+fail-closed tills de har mergats och grenen rebats, eller tills exakt samma
+head verifieras i en stackad integrationsgren med båda migrationsfilerna.
 
 DB-regressionen kör två verkliga Postgres-sessioner för samma pilotmarkör,
 rådets dygnstak och dispatch-CAS. Den kör också hela kostnadsvägen från dagens

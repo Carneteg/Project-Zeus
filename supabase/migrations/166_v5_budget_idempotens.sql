@@ -13,23 +13,23 @@ returns void language plpgsql security definer set search_path = public as $$
 declare
   v_saknade text[];
 begin
-  if to_regclass('supabase_migrations.schema_migrations') is null then
-    return;
-  end if;
-  execute $q$
-    select array_agg(x.namn order by x.namn)
-    from unnest(array[
-      '163_zeus_styrkontrakt',
-      '164_kain_unknown_cost_null',
-      '165_moln_exakt_filpolicy'
-    ]) x(namn)
-    where not exists (
-      select 1 from supabase_migrations.schema_migrations m where m.name = x.namn
-    )
-  $q$ into v_saknade;
-  if cardinality(v_saknade) > 0 then
-    raise exception '166 kräver installerade migrationer 163, 164 och 165; saknas: %',
-      array_to_string(v_saknade, ', ');
+  if to_regclass('supabase_migrations.schema_migrations') is not null then
+    execute $q$
+      select array_agg(x.version || '_' || x.namn order by x.version)
+      from (values
+        ('163', 'zeus_styrkontrakt'),
+        ('164', 'kain_unknown_cost_null'),
+        ('165', 'moln_exakt_filpolicy')
+      ) x(version, namn)
+      where not exists (
+        select 1 from supabase_migrations.schema_migrations m
+        where m.version = x.version and m.name = x.namn
+      )
+    $q$ into v_saknade;
+    if cardinality(v_saknade) > 0 then
+      raise exception '166 kräver installerade migrationer 163, 164 och 165; saknas: %',
+        array_to_string(v_saknade, ', ');
+    end if;
   end if;
   if to_regclass('public.zeus_styrkontrakt') is null
      or to_regprocedure('public.zeus_styrkontrakt_aktiv()') is null then

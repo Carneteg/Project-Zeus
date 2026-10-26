@@ -145,16 +145,16 @@ select set_config('request.jwt.claims', '$SERVICE', false);
 select zeus_v5_betalsteg_reservera('ZEUS_CLOUD_AUTH_V5_20990202', '$TASK', 'bygge',
   'v5:166:known:1', 'anthropic', 'claude-haiku-5-5', 1.0000);
 SQL
-LOG=$($Q <<SQL | tail -n 1
+$Q >"$TMP/log-known.out" <<SQL
 select set_config('request.jwt.claims', '$SERVICE', false);
 insert into zeus_vaxel_log
   (workspace_id, task_id, klass, provider, model, steg, status, kostnad_sek,
-   exekverare, idempotency_key, max_tokens, max_uses)
+   exekverare, idempotency_key, max_tokens)
 values ('$WS', '$TASK', 'koda-liten', 'anthropic', 'claude-haiku-5-5', 1,
-        'reserverad', 1.0000, 'selftest-166', 'v5:166:known:1', 1000, 0)
+        'reserverad', 1.0000, 'selftest-166', 'v5:166:known:1', 1000)
 returning id;
 SQL
-)
+LOG=$(tail -n 1 "$TMP/log-known.out")
 $Q >/dev/null <<SQL
 select set_config('request.jwt.claims', '$SERVICE', false);
 update zeus_vaxel_log set status='klar', kostnad_sek=0.8000, tokens_in=10, tokens_out=10 where id='$LOG';
@@ -201,16 +201,16 @@ select set_config('request.jwt.claims', '$SERVICE', false);
 select zeus_v5_betalsteg_reservera('ZEUS_CLOUD_AUTH_V5_20990203', '$TASK2', 'bygge',
   'v5:166:over:1', 'anthropic', 'claude-haiku-5-5', 1.0000);
 SQL
-LOG2=$($Q <<SQL | tail -n 1
+$Q >"$TMP/log-over.out" <<SQL
 select set_config('request.jwt.claims', '$SERVICE', false);
 insert into zeus_vaxel_log
   (workspace_id, task_id, klass, provider, model, steg, status, kostnad_sek,
-   exekverare, idempotency_key, max_tokens, max_uses)
+   exekverare, idempotency_key, max_tokens)
 values ('$WS', '$TASK2', 'koda-liten', 'anthropic', 'claude-haiku-5-5', 1,
-        'reserverad', 1.0000, 'selftest-166', 'v5:166:over:1', 1000, 0)
+        'reserverad', 1.0000, 'selftest-166', 'v5:166:over:1', 1000)
 returning id;
 SQL
-)
+LOG2=$(tail -n 1 "$TMP/log-over.out")
 $Q >/dev/null <<SQL
 select set_config('request.jwt.claims', '$SERVICE', false);
 update zeus_vaxel_log set status='klar', kostnad_sek=2.0000, tokens_in=10, tokens_out=10 where id='$LOG2';

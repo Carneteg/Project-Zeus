@@ -75,14 +75,18 @@ class V5BudgetIdempotency166Contract(unittest.TestCase):
             "166 kräver migration 163",
             "166 kräver migration 164",
             "166 kräver migration 165",
-            "163_zeus_styrkontrakt",
-            "164_kain_unknown_cost_null",
-            "165_moln_exakt_filpolicy",
+            "('163', 'zeus_styrkontrakt')",
+            "('164', 'kain_unknown_cost_null')",
+            "('165', 'moln_exakt_filpolicy')",
+            "m.version = x.version and m.name = x.namn",
             "zeus_styrkontrakt_aktiv()",
             "zeus_moln_probe_par_fel(text[])",
             "is_nullable = 'YES'",
         ):
             self.assertIn(fragment.lower(), CODE)
+        install = CODE.split("create or replace function public.zeus_v5_installationskrav()", 1)[1]
+        install = install.split("select public.zeus_v5_installationskrav()", 1)[0]
+        self.assertNotIn("return;", install)
 
     def test_real_concurrency_and_settlement_regression_is_wired(self):
         for fragment in (
@@ -91,6 +95,8 @@ class V5BudgetIdempotency166Contract(unittest.TestCase):
             "dispatch a 2",
             "zeus_v5_betalsteg_reservera",
             "update zeus_vaxel_log set status='klar'",
+            'LOG=$(tail -n 1 "$TMP/log-known.out")',
+            'LOG2=$(tail -n 1 "$TMP/log-over.out")',
             "zeus_v5_pilot_slutfor",
             "actual över reservation",
         ):
