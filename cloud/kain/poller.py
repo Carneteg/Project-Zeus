@@ -280,6 +280,13 @@ class Poller:
                 text=True,
             )
             self._uppdatera_state(state_fil, phase="provider_boundary")
+            # A running job alone does not prove that the runner was spawned.
+            # Record this boundary durably before waiting for the process; a
+            # failed event write keeps the job in the uncertain-cost phase.
+            self.gateway.progress(
+                envelope.job_id, envelope.fence,
+                {"type": "runner_spawned"},
+            )
 
             def heartbeat_loop() -> None:
                 while not stop_heartbeat.wait(HEARTBEAT_INTERVAL_S):
@@ -513,3 +520,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
