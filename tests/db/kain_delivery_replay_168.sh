@@ -18,6 +18,7 @@ fail=0
 fixture() {
   $Q -c "select kain_delivery_test_fixture_168('$1','$2')->>'replay_id'"
 }
+read_field() { $Q -c "select $2 from kain_delivery_replay where id='$1'"; }
 expect_blocked() {
   replay=$1
   mode=$2
@@ -47,6 +48,40 @@ if [ "$($Q -c "select state from kain_delivery_replay where id='$MALFORMED'")" !
   fail=1
 fi
 
+# Reservation locks the central task and budget hold before relying on them.
+# A concurrent lifecycle mutation must make reservation fail immediately; once
+# the lock is gone, the exact retry remains read-idempotent.
+MALFORMED_TASK=$(read_field "$MALFORMED" task_id)
+lock_task() {
+  $Q >"$TMP/task-lock.out" 2>"$TMP/task-lock.err" <<SQL
+begin;
+select 1 from agent_tasks where id='$MALFORMED_TASK' for update;
+select pg_sleep(2);
+commit;
+SQL
+}
+lock_task &
+LOCK_PID=$!
+sleep 0.5
+if $Q >/dev/null 2>"$TMP/task-lock-reserve.err" -c \
+  "select kain_delivery_test_reserve_again_168('$MALFORMED')"; then
+  echo "Kain replay 168: reservation passerade parallellt tasklås"
+  fail=1
+elif grep -q 'could not obtain lock' "$TMP/task-lock-reserve.err"; then
+  echo "Kain replay 168: parallellt taskavslut stoppade reservationen fail-closed: ok"
+else
+  echo "Kain replay 168: tasklåset stoppade reservationen av fel orsak"
+  cat "$TMP/task-lock-reserve.err"
+  fail=1
+fi
+wait "$LOCK_PID"
+if [ "$($Q -c "select kain_delivery_test_reserve_again_168('$MALFORMED')->>'duplicate'")" = true ]; then
+  echo "Kain replay 168: exakt retry efter centralt lås var idempotent: ok"
+else
+  echo "Kain replay 168: exakt retry efter centralt lås avvek"
+  fail=1
+fi
+
 # One receipt cannot move to another job even when both jobs use the same
 # instance, workspace, fence number and attempt number.
 CROSS_A=$(fixture crossa klar)
@@ -66,7 +101,6 @@ fi
 
 # After a replay reservation exists, the legacy completion path is closed for
 # that exact job/fence/attempt.
-read_field() { $Q -c "select $2 from kain_delivery_replay where id='$1'"; }
 TOKEN=$(read_field "$CROSS_B" token_id)
 JOB=$(read_field "$CROSS_B" job_id)
 FENCE=$(read_field "$CROSS_B" fence)
