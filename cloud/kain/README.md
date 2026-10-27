@@ -119,3 +119,16 @@ python3 -m unittest cloud.kain.test_delivery_verifier -v
 Tester utan nätverk: fel/rätt token, token i URL, fail-closed config,
 restart-återställning, dubbel claim, lease-expiry, scope/size i envelopen,
 secretredigering, och att ingen shell/service_role förekommer i källan.
+
+
+### Isolerad launcher (paket B, offlinekandidat)
+
+`isolated_launcher.py` skapar ett unikt råmaterialiserat Git-worktree, döljer
+Git-metadata från modellen, ger RW bara till exakta allowlistfiler och kräver
+en delegerad cgroup-v2-domän för full TERM→KILL→wait. Verifieraren körs därefter
+i en separat read-only bubblewrap-sandbox utan nät och med ren miljö.
+
+Det finns ingen svag fallback och kandidaten är inte kopplad till runner,
+poller eller replayledger. Den får inte ge `completed` eller installeras innan
+verkligt hostprov, full CI och oberoende exakt-head-review. Se
+`docs/cloud/KAIN-ISOLATED-LAUNCHER-20261027.md`.
