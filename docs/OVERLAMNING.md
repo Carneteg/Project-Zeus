@@ -1577,3 +1577,20 @@ migration 169 spärrar vid kvarvarande arbete, arkiverar privat revisionspayload
 Detta är repo- och databaskandidaten, inte bevis på hostavinstallation eller
 Edge-undeploy. Merge/drift kräver grön exakt-head CI, oberoende review och
 ägarens destruktiva SQL-godkännande enligt mandatet.
+
+## 2026-10-27 — Repoåterbruk paket C: Växelns providerkonformitet
+
+Efter Kain-beslutet återupplivas inte paket B. Paket C använder endast
+beteendekrav från OpenBot som studieunderlag och kopierar ingen licensbegränsad
+kod. Ny ren Växel-normalisering skiljer `per_call` från `cumulative`, binder
+kumulativ återupptagning till exakt session/checkpoint och nekar saknad/fel
+session, räknarregression och ogiltig usage fail-closed. Befintliga adaptrar
+väljer uttryckligen `per_call`. HTTP-regressionen visar ett providerförsök,
+ingen fallback och bevarad reservation efter osäker transport.
+
+Lokalt Node-prov: 61/61 gröna samt separat rent räknarprov grönt. Deno saknas
+lokalt; exakt-head CI måste köra hela sviten. Granska hela diffen, särskilt
+kumulativ delta-/sessionslogik, att nuvarande bokföring är oförändrad och att
+OpenBot-registret inte påstår kodåterbruk eller driftverifiering. Ingen SQL,
+Edge-deploy, secret, routing, modelltrafik eller produktion; extern kostnad 0 kr.
+

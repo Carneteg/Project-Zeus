@@ -24,7 +24,7 @@
 //   8. loggraden avslutas med verkliga tokens och kostnad
 import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock,
-  keySkipReason, mapDbError, type Nyckelstatus, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
+  keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
   serviceRoleCaller, settingInt, shouldFallBack, skipReason,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
 } from "./core.ts";
@@ -354,11 +354,12 @@ Deno.serve(async (req: Request) => {
         const svar = openai ? fromOpenAIChat(data)
           : { content: data.content ?? [], stop_reason: data.stop_reason ?? null,
               usage: raw as Usage };
-        const usage = svar.usage;
-        if (![usage.input_tokens, usage.output_tokens, usage.cache_read_input_tokens ?? 0,
-              usage.cache_creation_input_tokens ?? 0].every(token)) {
-          throw new Error("usage_missing");
-        }
+        // Nuvarande HTTP-adaptrar rapporterar per anrop. Stateful adapters får
+        // inte läggas till utan att välja kumulativt läge och binda en verifierad
+        // sessionscheckpoint; annars kan återupptagning dubbel- eller underbokföras.
+        const normalized = normalizeProviderUsage(svar.usage, "per_call");
+        if (!normalized.ok) throw new Error(normalized.error);
+        const usage = normalized.usage;
         const cost = actualCostSek(usage, price!);
         if (!Number.isFinite(cost) || cost < 0) throw new Error("cost_invalid");
         phase = "accounting";
@@ -405,4 +406,5 @@ Deno.serve(async (req: Request) => {
     return json(errorStatus(fel), errorBody(fel, String((e as Error).message), trace, anropId, hoppade));
   }
 });
+
 

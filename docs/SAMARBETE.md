@@ -526,3 +526,15 @@ Reviewern fann en inkompatibel legacyändring mot installerad OpenClaw. De två 
   hosttjänsten avinstalleras inte i denna repo-PR. Extern providerkostnad 0 kr.
 - **Grind:** separat exakt-head-review och fyra gröna obligatoriska kontroller
   före merge; destruktiv produktions-SQL kräver nytt uttryckligt ägarbeslut.
+
+### 2026-10-27 — Codex: repoåterbruk paket C, Växel-konformitet
+
+- **Skrivägare:** Codex/root; bas `main@aae58ed7998317e8c5eedb7f2d7dede4556a8f34`.
+- **Scope:** Växelns usage-normalisering/tester, OpenBot-registerpost och
+  append-only dokumentation. Ingen extern kod kopieras.
+- **Acceptans:** per-anrop/kumulativ semantik, start/resume, saknad/fel session,
+  regression, okänd usage och osäker transport fail-closed; exakt-head CI och
+  separat Codex/Claude-review före merge.
+- **Effekter/budget:** endast GitHub-PR; ingen SQL, deploy, secret, routing eller
+  modelltrafik. Extern providerkostnad 0 kr; CI-kostnad okänd.
+

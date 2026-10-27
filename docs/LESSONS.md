@@ -636,3 +636,12 @@ före DROP, stoppa icke-terminalt arbete och behåll central `okand_kostnad`.
 Normalisera bara ett äldre artefaktbelopp till `NULL`, aldrig till noll, så att
 den generiska ägaravstämningen senare kan bokföra ett verifierat belopp. Skilj
 repoavveckling från hostavinstallation och Edge-undeploy.
+
+### 2026-10-27 — Bind provider-räknare till uttrycklig semantik och session
+
+Anta aldrig att tokenräknare är per anrop. En stateful adapter måste ange
+`per_call` eller `cumulative`; kumulativ återupptagning kräver samma verifierade
+session och en tidigare checkpoint. Saknad/fel session, minskande eller
+felaktiga räknare och osäker transport ska behålla reservationen och stoppa
+utan automatisk fallback.
+
