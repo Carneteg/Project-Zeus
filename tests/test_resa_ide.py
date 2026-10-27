@@ -364,7 +364,7 @@ class FejkadSupabase:
             # Projektsidans läsning: board_project_id.eq.<id>,projekt_id.eq.<id> (båda kopplingarna).
             if self.projekt_uppdrag_fel:
                 return self._json(route, {"message": "testfel: uppdragen nekades"}, 500)
-            ids = set(re.findall(r"(?:board_project_id|projekt_id)\.eq\.([0-9a-f-]{36})", q["or"][0]))
+            ids = set(re.findall(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", q["or"][0]))
             rader = [t for t in self.projektbyggen if t.get("board_project_id") in ids or t.get("projekt_id") in ids]
         elif tabell == "agent_tasks" and "board_project_id" in q:
             rader = [t for t in self.projektbyggen if t.get("board_project_id")]
@@ -1013,6 +1013,9 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertNotIn("Styrelsens bedömning", p.inner_text("#view-projekt .pjo"), "styrning är inget område")
         self.assertNotIn("Misslyckat sms-bygge", pagar, "ett misslyckat uppdrag är inte pågående")
         self.assertIn("1 uppdrag i området misslyckades", p.inner_text("#view-projekt .pjo"))
+        # Codex efter-merge (#268): Körningar visar projektkedjans uppdrag (bara projekt_id), så hänvisningen stämmer.
+        self.assertIn("Misslyckat sms-bygge", p.inner_text("#view-projekt .d2p-korningar"))
+        self.assertIn("Bygg betalflöde", p.inner_text("#view-projekt .d2p-korningar"))
         # Tangentbord: pil höger flyttar valet och fokus till nästa flik; End går till sista.
         p.focus("#view-projekt [data-pj-omrade=produkt]")
         p.keyboard.press("ArrowRight")
@@ -1028,6 +1031,66 @@ class ResaIdeFranFil(unittest.TestCase):
         p.click("#view-projekt [data-pj-omrade=support]")
         p.wait_for_function("document.querySelector('#view-projekt .pjo').innerText.includes('Support är ej igång')")
         self.assertEqual(p.locator("#view-projekt .pjo [data-pj-kolumn]").count(), 0)
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    def test_portfolio_table_shows_one_row_per_project_and_opens_the_project(self):
+        """Mockup B (Tobias 2026-10-27): fliken Projekt visar portföljen som en tabell med fas, status, arbete per
+        område, verifierad intäkt och nästa steg. Det som väntar på ägaren står överst; en rad öppnar projektsidan."""
+        p = self.page
+        pid, pausad = str(uuid.uuid4()), str(uuid.uuid4())
+        self.db.projekt += [
+            {"id": pid, "name": "Bokningssida", "status": "aktiv", "phase": "Bygge",
+             "phase_since": "2026-10-12T08:00:00+00:00", "goal_metric": None, "goal_deadline": None,
+             "waiting_on_owner": False, "created_at": nu(), "thesis": "Bokning för frisörer", "budget_sek": 300},
+            {"id": pausad, "name": "Elpris", "status": "pausad", "phase": "Pausat",
+             "phase_since": "2026-10-20T08:00:00+00:00", "goal_metric": None, "goal_deadline": None,
+             "waiting_on_owner": False, "created_at": nu(), "thesis": "Jämförelse", "budget_sek": 100}]
+        self.db.forlopp.append({"project_id": pid, "projekt": "Bokningssida", "bygg_status": None, "url": None,
+                                "budget_bygge_sek": 300, "hojningar_sek": 0, "forbrukat_bygge_sek": 120, "bygg_uppdrag": 1,
+                                "bygg_klara": 0, "bygg_misslyckade": 0, "pagaende": 1, "snitt_per_bygg_sek": 40,
+                                "senast": nu(), "karta_ritad_at": nu(), "komponenter_finns": 1, "komponenter_delvis": 0,
+                                "komponenter_saknas": 1, "kvar": [], "uppdrag_tak_sek": 25, "utanfor_scope": [],
+                                "scope_instruktion": None, "senaste_fel": None, "stoppad_av_kostnad": False,
+                                "uppdrag_kvar_uppskattning": 3, "kostnad_per_uppdrag_uppskattning": 40,
+                                "budget_kvar_sek": 180, "trolig_total_sek": 260, "kraver_atgard": "Godkänn produktkraven",
+                                "kravversion": 1, "levererad_kravversion": None, "tillagg_vantar": 0, "vantar_pa": None})
+        # Projektkedjans uppdrag (081) har bara projekt_id; portföljen ska räkna det.
+        self.db.projektbyggen.append(
+            {"id": str(uuid.uuid4()), "goal": "Lanseringsinlägg", "status": "running", "cost_sek": 0,
+             "created_at": nu(), "projekt_id": pid, "source": "projekt", "projekt_typ": "marknad"})
+        self.db.kartor.append({"project_id": pid, "projekt": "Bokningssida", "version": 1, "ritad_at": nu(),
+                               "uppdrag_status": "completed", "uppdrag_skapat": nu(),
+                               "karta": {"sammanfattning": "Bokningssida; sms saknas.", "kanter": [],
+                                         "komponenter": [
+                                             {"id": "sida", "namn": "Bokningssida", "lager": "gransnitt",
+                                              "status": "finns", "kalla": "plattform.publicering", "utforande": "automatiskt"},
+                                             {"id": "sms", "namn": "Sms-påminnelser", "lager": "extern",
+                                              "status": "saknas", "atgard": "Välj sms-leverantör", "utforande": "blockerat"}]}})
+        self._logga_in()
+        p.goto(HEM + "#projects")
+        p.wait_for_function("document.querySelector('#pfTabell tr[data-pft-projekt] [aria-label^=\"Produkt: 1 byggt\"]')"
+                            " && document.querySelector('#pfTabell .pft-dig')", timeout=15000)
+        tabell = p.inner_text("#pfTabell")
+        self.assertIn("Aktiva · 1", tabell)
+        self.assertIn("Pausade · 1", tabell)
+        self.assertIn("Väntar på dig · 1", tabell)
+        self.assertIn("Bokningssida: Godkänn produktkraven", tabell)
+        self.assertNotIn("Elpris", tabell, "standardfiltret visar bara aktiva projekt")
+        rad = p.locator(f"#pfTabell tr[data-pft-projekt='{pid}']")
+        self.assertIn("Bygge", rad.inner_text())
+        self.assertIn("Väntar på dig: Godkänn produktkraven", rad.inner_text())
+        self.assertEqual(rad.locator("[aria-label^='Marknadsföring: 0 byggt, 1 pågår']").count(), 1)
+        self.assertIn("ej igång", rad.inner_text())
+        # Tangentbord: filterknappen behåller fokus efter omritningen.
+        p.focus("#pfTabell [data-pft-filter=pausad]")
+        p.keyboard.press("Enter")
+        p.wait_for_function("document.querySelector('#pfTabell').innerText.includes('Elpris')")
+        p.wait_for_function("document.activeElement?.dataset?.pftFilter==='pausad' && document.activeElement.getAttribute('aria-pressed')==='true'")
+        p.click("#pfTabell [data-pft-filter=aktiv]")
+        p.locator(f"#pfTabell tr[data-pft-projekt='{pid}'] td").nth(1).click()
+        p.wait_for_function(f"location.hash==='#projekt/{pid}'", timeout=15000)
+        p.wait_for_function("document.querySelector('#view-projekt .pjh')?.innerText.includes('Fas: Bygge')", timeout=15000)
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
