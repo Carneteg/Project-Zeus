@@ -627,3 +627,14 @@ JavaScript `String.replace` tolkar `$$` i en ersättningssträng som en ensam do
 ### 2026-10-27 — Porta inte legacy-runnern in i en ersättningsarkitektur
 
 När en stack byggdes före beslutet att ersätta OpenClaw kan dess övriga migrations- och pollerändringar fortfarande vara giltiga, men runnerändringen måste omprövas mot aktuell main. Återställ legacy-runnern oförändrad och bind nya governanceprov till den faktiska Växelvägen; att förbättra eller testa ett inkompatibelt OpenClaw-CLI skapar falsk driftberedskap.
+
+
+### 2026-10-27 — Git-checkout och processgrupp är inte isoleringsbevis
+
+En modell-launcher ska inte checkouta genom repots filter, attributes eller hooks.
+Inspektera och neka exekverbara Git-konfigurationsvägar, flytta objekten till en
+ny kontrollägd common-dir och materialisera endast råa vanliga blobbar. Begränsa
+modellskrivning med filspecifika bind mounts och dölj .git. En processgrupp fångar
+inte setsid/double-fork; kräv delegerad cgroup v2, TERM→KILL→tom domän utan svag
+fallback. Kör verifieraren separat med read-only workspace/Git, avstängt nät och
+ren miljö. Mockad cgroup och sandbox-argv är regressioner, aldrig hostbevis.
