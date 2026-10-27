@@ -423,6 +423,46 @@ class RuntimeTests(unittest.TestCase):
         self.assertFalse(thread.is_alive()); self.assertTrue(lost.is_set()); self.assertTrue(scope['make_abort_check'](None, 'wid', 'tid')())
         scope['release_lock'](RpcClient(), 'wid'); self.assertEqual(calls, ['zeus_exekverare_hjartslag', 'zeus_exekverare_las_slapp'])
 
+    def test_cloud_heartbeat_recovers_once_but_two_errors_fail_closed(self):
+        source = ast.parse((REPO / 'worker_v1_2.py').read_text())
+        functions = [x for x in source.body if isinstance(x, ast.FunctionDef)
+                     and x.name in ('heartbeat_lock', 'start_heartbeat_thread')]
+        stop, lost, calls = threading.Event(), threading.Event(), []
+
+        class FlakyClient:
+            def rpc(self, name, args):
+                def execute():
+                    calls.append(name)
+                    if len(calls) == 1:
+                        raise RuntimeError('transient')
+                    stop.set()
+                    return types.SimpleNamespace(data=True)
+                return types.SimpleNamespace(execute=execute)
+
+        scope = {'threading': threading, 'os': os, '_lock_lost': lost,
+                 'HEARTBEAT_SECONDS': .01, 'create_client': lambda *a: FlakyClient()}
+        exec(compile(ast.Module(body=functions, type_ignores=[]), '<worker>', 'exec'), scope)
+        thread = scope['start_heartbeat_thread']('wid', stop_event=stop)
+        thread.join(timeout=1)
+        self.assertFalse(thread.is_alive())
+        self.assertFalse(lost.is_set())
+        self.assertEqual(calls, ['zeus_exekverare_hjartslag'] * 2)
+
+        stop, lost, calls = threading.Event(), threading.Event(), []
+        class BrokenClient:
+            def rpc(self, name, args):
+                calls.append(name)
+                return types.SimpleNamespace(execute=lambda: (_ for _ in ()).throw(RuntimeError('down')))
+
+        scope = {'threading': threading, 'os': os, '_lock_lost': lost,
+                 'HEARTBEAT_SECONDS': .01, 'create_client': lambda *a: BrokenClient()}
+        exec(compile(ast.Module(body=functions, type_ignores=[]), '<worker>', 'exec'), scope)
+        thread = scope['start_heartbeat_thread']('wid', stop_event=stop)
+        thread.join(timeout=1)
+        self.assertFalse(thread.is_alive())
+        self.assertTrue(lost.is_set())
+        self.assertEqual(calls, ['zeus_exekverare_hjartslag'] * 2)
+
     def test_real_worker_status_is_fenced_for_injected_runner(self):
         source = ast.parse((REPO / 'worker_v1_2.py').read_text())
         fn = next(x for x in source.body if isinstance(x, ast.FunctionDef) and x.name == 'run_task')
