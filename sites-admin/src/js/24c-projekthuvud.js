@@ -82,6 +82,19 @@ function projektArbetarNu(pid,uppdrag){
   return {lage:'inget'};
 }
 
+// Mätbart mål (171): mål, enhet och aktuellt värde ur vyn zeus_projekt_mal. Utan källa är värdet okänt,
+// aldrig 0. Stripe räknar betalda Checkout-köp (brutto). Ingen rad eller inget tal ger null: sidhuvudet
+// visar då fritexten i goal_metric som förut.
+const PROJEKT_MAL_ENHET={betalda_kop:'betalda köp',anvandare:'användare',besokare:'besökare',annat:''};
+function projektMalTal(n){return Number(n).toLocaleString('sv-SE');}
+function projektMalText(rad){
+  if(!rad||rad.mal==null||!Number.isFinite(Number(rad.mal)))return null;
+  const enhet=PROJEKT_MAL_ENHET[rad.enhet]??'';
+  const kant=rad.varde!=null&&Number.isFinite(Number(rad.varde));
+  return {tal:(kant?projektMalTal(rad.varde):'okänt')+' / '+projektMalTal(rad.mal)+(enhet?' '+enhet:''),
+    kalla:kant&&rad.verifierad&&rad.kalla==='stripe'?'verifierat via Stripe':'mätvärde saknas',okand:!kant};
+}
+
 // ---------- Projekthuvud DOM ----------
 const projektOmradeVal=new Map();
 const projektKartor={},projektKartaLaddar=new Set();
@@ -144,7 +157,10 @@ function projektRitaOmBevaraFokus(){
 const projektHuvudStil=document.createElement('style');
 projektHuvudStil.textContent=`
 .pjh{display:grid;gap:10px}
-.pjh-meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--muted)}.pjh-meta b{color:var(--text);font-weight:600}
+.pjh-meta{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;font-size:14px;color:var(--muted)}.pjh-meta b{color:var(--text);font-weight:600}
+.pjh-meta b.pjh-okand{color:var(--amber)}.pjh-meta small{font-size:12px}
+#app .pjh .pjh-mal{padding:2px 10px!important;font-size:12px!important;border-radius:999px!important}
+.pjh-malsvar{margin:0;font-size:13px;color:var(--muted)}
 .pjh-dig{border:1px solid color-mix(in srgb,var(--amber) 45%,transparent);background:color-mix(in srgb,var(--amber) 12%,transparent);border-radius:10px;padding:9px 13px}
 .pjh-dig h3{margin:0 0 4px;font-size:15px;color:var(--amber)}.pjh-dig ul{margin:0;padding-left:18px}
 .pjh-nu{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:10px;padding:9px 13px;font-size:14px}
@@ -171,7 +187,10 @@ function projektHuvudHtml(p){
   const pid=p.id,r=typeof forloppRad==='function'?forloppRad(pid):undefined;
   const meta=[];
   if(p.phase)meta.push('<span>Fas: <b>'+esc(p.phase)+'</b>'+(p.phase_since?' sedan '+esc(projektDatum(p.phase_since)):'')+'</span>');
-  if(p.goal_metric)meta.push('<span>Mål: <b>'+esc(p.goal_metric)+'</b>'+(p.goal_deadline?' före '+esc(projektDatum(p.goal_deadline)):'')+'</span>');
+  const malLas=typeof projektMalLas==='function'?projektMalLas(pid):null,mal=malLas&&!malLas.fel?projektMalText(malLas.rad):null;
+  if(mal)meta.push('<span>Mål: <b'+(mal.okand?' class="pjh-okand"':'')+'>'+esc(mal.tal)+'</b>'+(p.goal_deadline?' före '+esc(projektDatum(p.goal_deadline)):'')+' <small>'+esc(mal.kalla)+'</small></span>');
+  else if(p.goal_metric)meta.push('<span>Mål: <b>'+esc(p.goal_metric)+'</b>'+(p.goal_deadline?' före '+esc(projektDatum(p.goal_deadline)):'')+'</span>');
+  if(malLas&&!malLas.fel&&malLas.rad)meta.push('<button type="button" class="pjh-mal" data-pj-mal="'+esc(pid)+'">'+(mal?'Ändra mål':'Sätt mätbart mål')+'</button>');
   if(r&&Number.isFinite(Number(r.trolig_total_sek)))meta.push('<span>Trolig total: <b>'+esc(Math.round(Number(r.trolig_total_sek)).toLocaleString('sv-SE'))+' kr</b></span>');
   const dig=projektVantarPaDig(p,r);
   const nu=projektArbetarNu(pid,projektUppdrag(pid));
@@ -188,6 +207,7 @@ function projektHuvudHtml(p){
     :'<div class="pjh-nu"><b>Zeus arbetar inte med projektet just nu</b><small>Inget uppdrag körs eller väntar i kön.</small></div>';
   return '<div class="pjh" aria-label="Projektets läge i korthet">'
     +(meta.length?'<p class="pjh-meta">'+meta.join('')+'</p>':'')
+    +(typeof projektMalMeddelande==='object'&&projektMalMeddelande&&projektMalMeddelande.pid===pid&&projektMalMeddelande.text?'<p class="pjh-malsvar" role="status">'+esc(projektMalMeddelande.text)+'</p>':'')
     +(dig.length?'<div class="pjh-dig" role="status"><h3>Väntar på dig · '+dig.length+'</h3><ul>'+dig.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')
     +nuHtml+'</div>';
 }
