@@ -40,7 +40,7 @@ function oversiktZeusRadHtml(){
   const n=byggloggRakna(byggloggPoster(rader,karna,felko));
   const okanda=byggloggOkanda(!!al.error||arbetslageGammalt,karnaFel,felkoFel);
   const dig=n.dig>0||okanda.has('dig');
-  const länktext=arbetslageGammalt?'Synken är äldre än tre timmar →':'Zeus bygglogg →';
+  const länktext=!arbetslageGammalt?'Zeus bygglogg →':!rader.length?'Arbetsläget är inte synkat än →':!senast?'Synktiden är okänd →':'Synken är äldre än tre timmar →';
   return '<a href="#zeus" data-oversikt-rad="zeus"><b>Zeus</b><span'+(dig?' class="dig"':'')+'>'+esc(oversiktZeusTal(n,okanda))+'</span><small>'+länktext+'</small></a>';
 }
 function oversiktProjektRadHtml(){
