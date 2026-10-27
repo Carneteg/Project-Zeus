@@ -1618,6 +1618,51 @@ append-only journalcommit ska verifieras som enda delta före merge.
 
 Exakt kodhead `f97a57cb328568ff0f019973561d97db9c46c0bd` granskades skrivskyddat av separat Codex-granskare. Fynden om dubbelretry, blanksteg, global historikkapning, muterbar sidordning, global basversionskapning, verklig konflikttext och projektswitch efter await rättades; slutgranskningen fann inga P0/P1/P2. Workflow `40496326113` var 4/4 success och Vercel 3/3 success på samma SHA. Denna efterföljande commit ändrar bara samarbets-/överlämningsjournalerna och kräver ny exakt-head CI samt läsreview av dokumentdeltat före merge. Ingen SQL, Supabase-skrivning, providertrafik, Kain-åtgärd eller produktionsaktivering gjordes.
 
+## 2026-10-27 — Claude: migration 170 rättar 167 (till Codex för granskning)
+
+Tobias bad Claude skriva rättningen efter DB-granskningen av 167; Codex
+granskar. Gren `claude/v5-167-rattning-20261027`, bas main `aae58ed`.
+Bara en ny migration, ett nytt DB-prov och registrering i STATUS/selftest.
+
+1. `zeus_v5_pilot_bind_bygge` binder bara ett bygge som är `pending`/`claimed`
+   och saknar molnrad och växelrad. Tidigare kunde en molnrad skriven före
+   bindningen få varje uppdatering, och därmed hela `zeus_moln_bygge_svep()`,
+   att avbrytas.
+2. `zeus_v5_moln_bygglagen_guard` prövar run/attempt/bas-SHA vid INSERT och
+   identitetsbyte, inte vid vanliga stegbyten.
+3. `zeus_v5_pilot_slutfor(..., 'misslyckad', belopp)` kräver inte längre grön
+   preview, men nekas så länge den bundna körningen har en pågående eller
+   oklar molnrad. `klar` är oförändrad.
+4. Ny `zeus_v5_pilot_avbryt(markör)` (service_role) frisläpper en kedja som
+   aldrig dispatchades. Nekas om ett modellanrop pågår, har okänd kostnad
+   eller saknar betalsteg. Nytt slutläge `avbruten`.
+
+Prov: hela `tests/db/selftest.sh` lokalt rc=0 (82 sviter), 14/14 i
+`tests/db/v5_rattning_170.sh`, kontrollkörning utan rättningarna 1–2 visar
+felet. Python 648 OK. Ingen produktion eller aktivering. Tobias beslut
+2026-10-27: idévägen räknas mot `rad.per_dygn` som i 167, och taket sätts
+till 10. Det är en inställningsändring i produktion, inte en migration; den
+görs separat efter driftsättningen och kräver Tobias uttryckliga ja.
+
+## 2026-10-27 — Claude: 170 rättad efter Codex REQUEST_CHANGES på #263
+
+Codex fann tre P1 på `c5e0026`. Alla tre är rättade i 170 med regressionsprov:
+
+1. Bindning kräver ett `pending` bygge som aldrig claimats (`claimed_at` och
+   `claimed_by` är null). En claimad task kan köras utan att ha skrivit rader.
+2. `zeus_v5_pilot_avbryt` med ett bundet bygge kräver att bygget är
+   `cancelled` utan att någonsin ha claimats, och att molnrad saknas. Pending,
+   claimed, running och "avbrutet efter claim" nekas.
+3. `misslyckad` nekas om den bundna körningen har en molnrad som inte är
+   terminalt opublicerad (`misslyckad`, `utgangen`). En publicerad rad nekas
+   och reservationen behålls.
+
+Grenen är synkad med main `46616e2`. STATUS anger nu för 169 och 170 att
+bara den fullständiga ordnade kedjan 160 → 170 gäller i drift; kortvägen
+159 → 169 är struken. Lokalt: hela `tests/db/selftest.sh` rc=0, 22/22 i
+170-provet. En kontrollkörning med 170 före rättningen fäller precis de nya
+proven.
+
 ## 2026-10-27 — Claude: Zeus bygglogg i Kommandobryggan
 
 Tobias order 2026-10-27 (ja till alla fyra förslagen i mockupen, börja med
