@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from unittest import mock
 
 from cloud.kain.isolated_launcher import (
     CgroupDomain,
@@ -107,6 +108,16 @@ class LauncherTests(unittest.TestCase):
         subprocess.run(("git", "-C", str(self.repo), "config", "include.path", str(outside)), check=True)
         with self.assertRaisesRegex(IsolationBlocked, "config contains"):
             IsolatedLauncher(self.policy()).prepare()
+
+    def test_worktree_config_is_rejected_and_failed_prepare_is_cleaned(self) -> None:
+        subprocess.run(("git", "-C", str(self.repo), "config", "extensions.worktreeConfig", "true"), check=True)
+        subprocess.run(("git", "-C", str(self.repo), "config", "--worktree", "core.hooksPath", "/bin/false"), check=True)
+        before = tuple(self.run_root.iterdir())
+        launcher = IsolatedLauncher(self.policy())
+        with self.assertRaisesRegex(IsolationBlocked, "worktree Git config"):
+            launcher.prepare()
+        self.assertEqual(tuple(self.run_root.iterdir()), before)
+        self.assertIsNone(launcher._run_dir)
 
     def test_poisoned_filter_and_textconv_config_are_rejected(self) -> None:
         for key in (
@@ -286,6 +297,23 @@ class CgroupTerminationTests(unittest.TestCase):
             domain = Residual(root, [], [404], [])
             with self.assertRaisesRegex(IsolationBlocked, "residual process"):
                 domain.terminate(0.01)
+
+    def test_pidfd_identity_is_rechecked_before_signal(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            path = root / "run"
+            path.mkdir()
+            (path / "cgroup.procs").write_text("", encoding="ascii")
+            domain = CgroupDomain(root, "run")
+            with (
+                mock.patch.object(os, "pidfd_open", return_value=9, create=True) as opened,
+                mock.patch.object(signal, "pidfd_send_signal", create=True) as sent,
+                mock.patch.object(os, "close") as closed,
+            ):
+                domain._signal_member(123, signal.SIGTERM)
+            opened.assert_called_once_with(123)
+            sent.assert_not_called()
+            closed.assert_called_once_with(9)
 
 
 if __name__ == "__main__":
