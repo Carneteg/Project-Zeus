@@ -32,6 +32,17 @@ export function kontrollFor(kind: string, key: string, basUrl?: string | null): 
       return { url: "https://generativelanguage.googleapis.com/v1beta/models", headers: { "x-goog-api-key": key } };
     case "jev":
       return { url: "https://api.typesafe.ai/v1/models", headers: bearer };
+    case "composio":
+      // Composio: läs verktygskatalogen med projektets API-nyckel.
+      // Endast ett objekt begärs; nyckeln finns bara i x-api-key.
+      return {
+        url: "https://backend.composio.dev/api/v3.1/tools?limit=1",
+        headers: {
+          "x-api-key": key,
+          Accept: "application/json",
+          "User-Agent": "Project-Zeus-nyckelkontroll",
+        },
+      };
     case "instantly":
       // Utskick (079): kontolistan kostar inget och kräver en giltig nyckel.
       return { url: "https://api.instantly.ai/api/v2/accounts?limit=1", headers: bearer };
