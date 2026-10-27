@@ -1161,6 +1161,8 @@ class ResaIdeFranFil(unittest.TestCase):
         projekt = p.inner_text("#view-overview [data-oversikt-rad=projekt]")
         self.assertIn("2 pågår · 1 väntar på dig", zeus)
         self.assertIn("1 aktivt · 1 väntar på dig", projekt)
+        genvag = p.inner_text("#view-overview .command-shortcut[href='#nextActionsTitle'] .label")
+        self.assertEqual(genvag.strip(), "Beslut som väntar", "beslutskortet heter inte väntar på dig")
         self.assertEqual(p.evaluate("document.querySelector('#view-overview').firstElementChild.className"), "d2o-lage",
                          "raderna står överst i Översikten")
         p.click("#view-overview [data-oversikt-rad=projekt]")
