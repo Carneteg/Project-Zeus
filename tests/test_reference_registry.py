@@ -464,6 +464,13 @@ class ReferenceRegistry(unittest.TestCase):
             "ts-morph",
             "ast-grep",
             "500-ai-agents-projects",
+            "ecc",
+            "agent-tincan",
+            "andrej-karpathy-skills",
+            "ever-teams",
+            "ever-works",
+            "last30days-skill",
+            "openbot",
         }
         self.assertEqual(set(by_id), expected)
         self.assertTrue(
