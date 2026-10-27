@@ -1543,3 +1543,10 @@ Oberoende exakt-head-review fann att NaN/±Infinity-regressionen kördes först 
 ### 2026-10-27 — PR #253: legacy OpenClaw-diff borttagen efter review
 
 Exakt-head-review verifierade att installerad OpenClaw 2026.4.14 saknar det `--message-file` som den gamla stackens Kimi-runner använde. Eftersom #252 ersätter OpenClaw återställs `kimi_swarm_runner.py` och dess test byteidentiskt till aktuell main i #253. Governance-kontraktets exakta bytes testas fortsatt i Växelns Edge-kärna, och ett nytt kontraktstest kräver att Kains aktuella runner är `vaxel_runner.py` utan `OPENCLAW_PATH` eller `--message-file`. Ny exakt-head CI/review krävs.
+
+
+### 2026-10-27 — Oberoende exakt-head-ACK för PR #253
+
+En separat read-only Codex-granskare slutgranskade hela PR #253 på exakt `02ec6dfc2a6940ed4bd500f80403e7152154b1f8` mot `main@b6e054b6470c576207606ffefd265cb11bf315a7` och rapporterade **ACK utan P0/P1/P2**. Granskaren verifierade särskilt att legacy-OpenClaw-filerna är byteidentiska med main, att Kains aktuella governanceväg går genom den OpenClaw-fria Växel-runnern/Edge, att #250–#252 bevaras, att NaN/±Infinity nekas före skrivning och provas både direkt efter 163 samt efter hela 163→164→165→166-stacken, samt att ACL, reservation, fencing och okänd kostnad hålls fail-closed.
+
+Exakt-head-bevis: Kontrakt-run `40462327130` 4/4 success, preflight `40462327177` success och Vercel 3/3 success. Provider-/modellkostnad 0 kr. Kvittot godkänner merge av exakt kodhead; det är uttryckligen inte godkännande för SQL-installation, Edge-deploy, hostinstallation, tjänstestart eller liveprov. Denna append-only journalcommit ska verifieras som enda delta före merge.
