@@ -528,14 +528,23 @@ begin
   detalj:=case when ok then 'ok' else 'osäker search_path' end; return next;
 end $$;
 
-revoke all on function public.zeus_kain_delivery_installationskrav_168(),
-  public.kain_delivery_replay_guard_168(), public.kain_delivery_audit_guard_168(),
-  public.kain_delivery_audit_append_168(uuid,text,text),
-  public.kain_delivery_vaxel_binding_168(public.zeus_vaxel_log),
-  public.kain_delivery_completion_guard_168(),
-  public.kain_delivery_test_fixture_168(text,text),
-  public.kain_delivery_test_complete_168(uuid,text,uuid),
-  public.zeus_selftest_kain_delivery_replay_168()
+revoke all on function public.zeus_kain_delivery_installationskrav_168()
+  from public,anon,authenticated,service_role;
+revoke all on function public.kain_delivery_replay_guard_168()
+  from public,anon,authenticated,service_role;
+revoke all on function public.kain_delivery_audit_guard_168()
+  from public,anon,authenticated,service_role;
+revoke all on function public.kain_delivery_audit_append_168(uuid,text,text)
+  from public,anon,authenticated,service_role;
+revoke all on function public.kain_delivery_vaxel_binding_168(public.zeus_vaxel_log)
+  from public,anon,authenticated,service_role;
+revoke all on function public.kain_delivery_completion_guard_168()
+  from public,anon,authenticated,service_role;
+revoke all on function public.kain_delivery_test_fixture_168(text,text)
+  from public,anon,authenticated,service_role;
+revoke all on function public.kain_delivery_test_complete_168(uuid,text,uuid)
+  from public,anon,authenticated,service_role;
+revoke all on function public.zeus_selftest_kain_delivery_replay_168()
   from public,anon,authenticated,service_role;
 
 revoke all on function public.kain_delivery_reservera_168(uuid,uuid,text,bigint,integer,text,text,text,uuid,text,text,text,text)
