@@ -1,7 +1,6 @@
 name: Zeus arbetsläge sync
 
 on:
-  workflow_dispatch:
   schedule:
     - cron: '41 * * * *'
 

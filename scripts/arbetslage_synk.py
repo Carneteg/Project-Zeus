@@ -18,8 +18,8 @@ Källor:
 Skriver en ögonblicksbild med zeus_arbetslage_synk (service_role). Körs av ett schemalagt jobb med
 GitHubs egen token (GITHUB_TOKEN) och SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY. Inga värden skrivs ut.
 Alla öppna PR:er hämtas sida för sida, och stängda tills sjudygnsgränsen passerats. Blir bilden större
-än 200 rader skrivs ingenting (fail-closed). Workflowen `.github/workflows/zeus-arbetslage-synk.yml` kör synken varje timme från main
-och kan även startas manuellt därifrån; båda vägarna använder samma granskade script och skyddade environment.
+än 200 rader skrivs ingenting (fail-closed). Workflowen `.github/workflows/zeus-arbetslage-synk.yml`
+kör synken varje timme från standardgrenen med samma granskade script och skyddade environment.
 
   python3 scripts/arbetslage_synk.py --torr   # visar bilden, skriver inget
 """

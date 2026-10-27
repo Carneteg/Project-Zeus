@@ -14,8 +14,8 @@ class ArbetslageWorkflow(unittest.TestCase):
         cls.text = WORKFLOW.read_text(encoding="utf-8")
         cls.header, cls.jobs = cls.text.split("jobs:", 1)
 
-    def test_only_main_can_run_the_hourly_or_manual_sync(self):
-        self.assertIn("workflow_dispatch:", self.header)
+    def test_only_default_branch_can_run_the_hourly_sync(self):
+        self.assertNotIn("workflow_dispatch:", self.header)
         self.assertIn("schedule:", self.header)
         self.assertRegex(self.header, r"cron: ['\"]41 \* \* \* \*['\"]")
         self.assertNotIn("pull_request_target", self.text)
