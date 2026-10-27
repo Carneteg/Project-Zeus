@@ -59,7 +59,7 @@ function projektOversiktHtml(p){
  const omkor=d2OmkorbartBygge(pid),byggLage=typeof projektByggLage==='function'?projektByggLage(r):null;
  const saknarRepo=!!(byggLage&&byggLage.pc&&!repo),agentKorbar=d2AgentKorbar();
  const kanKora=!!omkor&&typeof thinReady!=='undefined'&&thinReady&&!saknarRepo&&agentKorbar;
- const korTitel=kanKora?'Köa det senaste misslyckade bygget igen':saknarRepo?'Ange produkt-repo före ett nytt bygge':!agentKorbar?'Köragenten måste vara online':d2Felko()===null?'Felkön är inte hämtad än':'Inget misslyckat bygge för projektet ligger i felkön';
+ const korTitel=kanKora?'Köa det senaste misslyckade bygget igen':saknarRepo?'Ange produkt-repo före ett nytt bygge':!agentKorbar?'Köragenten måste vara online':d2Felko()===null?'Felkön är inte hämtad än':!d2ProjektUppdrag(pid)?'Körningarna hämtas…':d2ProjektUppdrag(pid).fel?'Körningarna kunde inte läsas':'Inget misslyckat bygge för projektet ligger i felkön';
  const korKontroll=saknarRepo?'<a class="primary" href="#settings" title="'+esc(korTitel)+'">Ange produkt-repo</a>':'<button type="button" class="primary" data-d2-kor="'+esc(pid)+'"'+(kanKora?'':' disabled')+' title="'+esc(korTitel)+'">Kör bygget igen</button>';
  const [byggEtikett,byggKlass]=d2Byggsteg(r);
  const steg=[['Förslag','Klar','klar'],['Expertgranskning','Klar','klar'],['Styrelsen','Klar','klar'],['Ditt godkännande','Klar','klar'],['Bygge och leverans',byggEtikett,byggKlass]];
