@@ -1001,6 +1001,62 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
+    def test_portfolio_table_shows_one_row_per_project_and_opens_the_project(self):
+        """Mockup B (Tobias 2026-10-27): fliken Projekt visar portföljen som en tabell med fas, status, arbete per
+        område, verifierad intäkt och nästa steg. Det som väntar på ägaren står överst; en rad öppnar projektsidan."""
+        p = self.page
+        pid, pausad = str(uuid.uuid4()), str(uuid.uuid4())
+        self.db.projekt += [
+            {"id": pid, "name": "Bokningssida", "status": "aktiv", "phase": "Bygge",
+             "phase_since": "2026-10-12T08:00:00+00:00", "goal_metric": None, "goal_deadline": None,
+             "waiting_on_owner": False, "created_at": nu(), "thesis": "Bokning för frisörer", "budget_sek": 300},
+            {"id": pausad, "name": "Elpris", "status": "pausad", "phase": "Pausat",
+             "phase_since": "2026-10-20T08:00:00+00:00", "goal_metric": None, "goal_deadline": None,
+             "waiting_on_owner": False, "created_at": nu(), "thesis": "Jämförelse", "budget_sek": 100}]
+        self.db.forlopp.append({"project_id": pid, "projekt": "Bokningssida", "bygg_status": None, "url": None,
+                                "budget_bygge_sek": 300, "hojningar_sek": 0, "forbrukat_bygge_sek": 120, "bygg_uppdrag": 1,
+                                "bygg_klara": 0, "bygg_misslyckade": 0, "pagaende": 1, "snitt_per_bygg_sek": 40,
+                                "senast": nu(), "karta_ritad_at": nu(), "komponenter_finns": 1, "komponenter_delvis": 0,
+                                "komponenter_saknas": 1, "kvar": [], "uppdrag_tak_sek": 25, "utanfor_scope": [],
+                                "scope_instruktion": None, "senaste_fel": None, "stoppad_av_kostnad": False,
+                                "uppdrag_kvar_uppskattning": 3, "kostnad_per_uppdrag_uppskattning": 40,
+                                "budget_kvar_sek": 180, "trolig_total_sek": 260, "kraver_atgard": "Godkänn produktkraven",
+                                "kravversion": 1, "levererad_kravversion": None, "tillagg_vantar": 0, "vantar_pa": None})
+        self.db.projektbyggen.append(
+            {"id": str(uuid.uuid4()), "goal": "Lanseringsinlägg", "status": "running", "cost_sek": 0,
+             "created_at": nu(), "board_project_id": pid, "source": "projekt", "projekt_typ": "marknad"})
+        self.db.kartor.append({"project_id": pid, "projekt": "Bokningssida", "version": 1, "ritad_at": nu(),
+                               "uppdrag_status": "completed", "uppdrag_skapat": nu(),
+                               "karta": {"sammanfattning": "Bokningssida; sms saknas.", "kanter": [],
+                                         "komponenter": [
+                                             {"id": "sida", "namn": "Bokningssida", "lager": "gransnitt",
+                                              "status": "finns", "kalla": "plattform.publicering", "utforande": "automatiskt"},
+                                             {"id": "sms", "namn": "Sms-påminnelser", "lager": "extern",
+                                              "status": "saknas", "atgard": "Välj sms-leverantör", "utforande": "blockerat"}]}})
+        self._logga_in()
+        p.goto(HEM + "#projects")
+        p.wait_for_function("document.querySelector('#pfTabell tr[data-pft-projekt] [aria-label^=\"Produkt: 1 byggt\"]')"
+                            " && document.querySelector('#pfTabell .pft-dig')", timeout=15000)
+        tabell = p.inner_text("#pfTabell")
+        self.assertIn("Aktiva · 1", tabell)
+        self.assertIn("Pausade · 1", tabell)
+        self.assertIn("Väntar på dig · 1", tabell)
+        self.assertIn("Bokningssida: Godkänn produktkraven", tabell)
+        self.assertNotIn("Elpris", tabell, "standardfiltret visar bara aktiva projekt")
+        rad = p.locator(f"#pfTabell tr[data-pft-projekt='{pid}']")
+        self.assertIn("Bygge", rad.inner_text())
+        self.assertIn("Väntar på dig: Godkänn produktkraven", rad.inner_text())
+        self.assertEqual(rad.locator("[aria-label^='Marknadsföring: 0 byggt, 1 pågår']").count(), 1)
+        self.assertIn("ej igång", rad.inner_text())
+        p.click("#pfTabell [data-pft-filter=pausad]")
+        p.wait_for_function("document.querySelector('#pfTabell').innerText.includes('Elpris')")
+        p.click("#pfTabell [data-pft-filter=aktiv]")
+        p.locator(f"#pfTabell tr[data-pft-projekt='{pid}'] td").nth(1).click()
+        p.wait_for_function(f"location.hash==='#projekt/{pid}'", timeout=15000)
+        p.wait_for_function("document.querySelector('#view-projekt .pjh')?.innerText.includes('Fas: Bygge')", timeout=15000)
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
     def test_overview_lists_projects_as_rows_and_folds_the_rest(self):
         """Design v2 (Tobias 2026-10-22): Översikten visar projekten som rader som leder till projektfliken,
         och systemrutan, beställningen, schemat och tidsloggen ligger under "Mer i översikten"."""

@@ -1689,3 +1689,29 @@ Tobias order 2026-10-27 (steg 2 i dashboardordern, mockup C). Orderkvitto i
   - Styrning (board, råd, idéunderlag) räknas inte till något område.
 - Portföljen läser nu också `agent_tasks.projekt_typ`. Inga skrivningar,
   ingen SQL. Läsfel för systemkartan och tilläggen visas som okända.
+## 2026-10-27 — Claude: portföljtabellen i fliken Projekt
+
+Tobias order 2026-10-27, steg 3 i dashboardordern (mockup B). Bygger på #268.
+Ny modul: `sites-admin/src/js/24d-portfoljtabell.js`, som ritar kortet
+"Projektportfölj" överst i fliken Projekt.
+
+- En rad per projekt, med kolumnerna:
+  - fas, med fasstegen och antal dagar i fasen;
+  - status;
+  - Produkt, Marknad och Försäljning, var och en med antal byggt, pågår och
+    backlogg;
+  - Support, som visas som "ej igång";
+  - verifierad intäkt;
+  - nästa steg.
+- Områdena räknas med samma regler som projektsidan (24c). Systemkartorna
+  läses i en enda omgång för hela portföljen och delar projektsidans cache.
+- Filter för Aktiva, Pausade och Avvecklade, med antal.
+- "Väntar på dig" står överst och i raden. Källan är förloppets
+  `kraver_atgard`, annars `waiting_on_owner`.
+- Raden och namnet öppnar projektsidan.
+- Läsfel visas som okänt:
+  - en karta eller tillägg som inte gick att läsa ger "okänt" i Produkt;
+  - ett förlopp med läsfel ger en notis;
+  - en misslyckad första portföljläsning visas som okänd, inte som "Laddar…".
+- Inga skrivningar och ingen SQL. Driftlistan och de gamla korten ligger kvar
+  under tabellen tills vidare.
