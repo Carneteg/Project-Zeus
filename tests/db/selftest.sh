@@ -64,4 +64,7 @@ $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
 # 167 behöver flera verkliga databassessioner och körs sist så dess beständiga
 # testfixturer inte påverkar nattens rollback-självtester.
 if ! sh "$DIR/v5_budget_idempotency_167.sh"; then fail=1; fi
+# 168 bygger vidare på 167 och behöver verkliga konkurrerande sessioner.
+if ! sh "$DIR/kain_delivery_replay_168.sh"; then fail=1; fi
 exit $fail
+
