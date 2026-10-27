@@ -1783,3 +1783,20 @@ Codex fann tre kvarvarande fel efter mergen av #268 (`main@c5ffb1c`). Alla tre �
 - **Körningar och omkörning** (`24-projektoversikt.js`) använder nu projektsidans uppdragsläsning via båda kopplingarna, i stället för `PF.tasks.board_project_id`. Ett 081-uppdrag syns under Körningar och kan köras om. Medan uppdragen läses visas "Hämtar körningar…", och vid läsfel visas "okänt, inte tomt".
 - **Partiell lista:** en lista som når taket och saknar aktiva rader ger `okand` i `projektArbetarNu`, inte "arbetar inte". Antalet misslyckade visas då som "minst N".
 - **Fokus:** asynkrona lässvar (karta och uppdrag) ritar om via `projektRitaOmBevaraFokus`, som lägger tillbaka fokus på samma kontroll.
+
+## 2026-10-27 — Claude: Översiktens lägesrader
+
+Tobias order 2026-10-27, steg 4 i dashboardordern, enligt placeringsförslaget.
+Bygger på #268. Ny modul: `sites-admin/src/js/26c-oversikt-rader.js`, som
+lägger två klickbara rader överst i Översikten:
+
+- **Zeus:** "N pågår · N väntar på dig", plus "· N blockerat" när något är
+  blockerat. Raden leder till Zeus bygglogg. Talen räknas med byggloggens
+  regler (26b) ur arbetsläget, byggkedjan och felkön.
+- **Projekt:** "N aktiva · N väntar på dig". Raden leder till portföljen.
+  Talen räknas med projektsidans regler (24c): förloppets `kraver_atgard`,
+  annars `waiting_on_owner`. Avvecklade projekt räknas inte.
+- **Läsfel:**
+  - en källa med läsfel ger "okänt" eller "minst N", aldrig 0;
+  - en misslyckad portföljläsning sägs ut.
+- Inga nya läsningar och inga skrivningar.

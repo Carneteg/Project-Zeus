@@ -1138,6 +1138,40 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
+    def test_overview_rows_lead_to_zeus_bygglogg_and_the_portfolio(self):
+        """Placeringsförslaget steg 4 (Tobias 2026-10-27): Översikten har två klickbara rader överst, Zeus och
+        Projekt, med pågår och väntar på dig. Talen räknas som i vyerna de leder till."""
+        p = self.page
+        pid = str(uuid.uuid4())
+        self.db.projekt.append({"id": pid, "name": "Bokningssida", "status": "aktiv", "phase": "Bygge",
+                                "phase_since": nu(), "created_at": nu(), "thesis": "Testprojekt", "waiting_on_owner": True})
+        def rad(nyckel, lage, sak, ansvarig, ordning):
+            return {"nyckel": nyckel, "typ": "steg", "lage": lage, "sak": sak, "ansvarig": ansvarig, "omrade": "Drift",
+                    "vantar_pa": None, "nasta": None, "pr": None, "pr_lage": None, "ci": None, "head_sha": None, "lank": None,
+                    "ordning": ordning, "kalla": "github", "andrad_at": None, "synkad_at": nu()}
+        self.db.arbetslage = [rad("drift", "vantar", "Ja till drift", "tobias", 1), rad("pr", "pagar", "Rättning", "claude", 2),
+                              rad("pr2", "pagar", "Bygglogg", "codex", 3)]
+        self.db.zeus_yta = True
+        self._logga_in()
+        p.goto(HEM + "#overview")
+        p.wait_for_function("document.querySelector('#view-overview > .d2o-lage [data-oversikt-rad=zeus]')?.innerText.includes('2 pågår')"
+                            " && document.querySelector('#view-overview > .d2o-lage [data-oversikt-rad=projekt]')?.innerText.includes('1 aktivt')", timeout=15000)
+        zeus = p.inner_text("#view-overview [data-oversikt-rad=zeus]")
+        projekt = p.inner_text("#view-overview [data-oversikt-rad=projekt]")
+        self.assertIn("2 pågår · 1 väntar på dig", zeus)
+        self.assertIn("1 aktivt · 1 väntar på dig", projekt)
+        self.assertEqual(p.evaluate("document.querySelector('#view-overview').firstElementChild.className"), "d2o-lage",
+                         "raderna står överst i Översikten")
+        p.click("#view-overview [data-oversikt-rad=projekt]")
+        p.wait_for_function("location.hash === '#projects'")
+        p.goto(HEM + "#overview")
+        p.wait_for_selector("#view-overview [data-oversikt-rad=zeus]", timeout=15000)
+        p.click("#view-overview [data-oversikt-rad=zeus]")
+        p.wait_for_function("location.hash === '#zeus'")
+        p.wait_for_selector("#view-zeus:not([hidden]) #zeusDevelopment", timeout=15000)
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
     def test_zeus_bygglogg_shows_built_running_waiting_and_backlog(self):
         """Zeus bygglogg (Tobias 2026-10-27): byggt, pågår, väntar på dig och prioriterad backlogg i en vy.
         Utveckling och AI-arbete är inte egna menyval; gamla länkar landar här. Läsfel är okänt, inte tomt."""
