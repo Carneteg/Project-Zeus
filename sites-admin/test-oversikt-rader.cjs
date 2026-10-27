@@ -20,12 +20,13 @@ assert.equal(ctx.oversiktProjektTal([{status:'aktiv'}],0,false),'1 aktivt · 0 v
 assert.equal(ctx.oversiktProjektTal(P,1,true),'3 aktiva · minst 1 väntar på dig','ett förlopp med läsfel gör väntar-talet till minst N');
 
 // Hela raderna i vm: arbetsläget, byggkedjan, felkön och portföljen.
-function rita({alFel=false,pfLoaded=true,pfFel=null,forloppFel=false}={}){
+function rita({alFel=false,alStale=false,pfLoaded=true,pfFel=null,forloppFel=false}={}){
+  const synkad=alStale?'2000-01-01T00:00:00Z':new Date().toISOString();
   const box={dataset:{},innerHTML:'',set className(v){},setAttribute(){}};
   const vy={querySelector:()=>box.lagd?box:null,prepend(b){b.lagd=true;}};
   const dom={$:id=>id==='view-overview'?vy:null,esc:x=>String(x??''),document:{createElement:t=>t==='nav'?box:{},head:{append(){}},addEventListener(){}},
     loadPortfolio:async()=>true,renderThin:()=>{},utvCorePosts:()=>[{titel:'Eskalerad',lage:'blockerat',ansvarig:'Zeus byggkedja'}],
-    thinData:{zeus_arbetslage:alFel?{rows:[],error:true}:{rows:[{nyckel:'a',lage:'pagar',ansvarig:'claude',sak:'PR',ordning:1},{nyckel:'b',lage:'vantar',ansvarig:'tobias',sak:'Ja till drift',ordning:2},{nyckel:'c',lage:'ej_paborjad',ansvarig:'claude',sak:'Sen',ordning:3}],error:false},
+    thinData:{zeus_arbetslage:alFel?{rows:[],error:true}:{rows:[{nyckel:'a',lage:'pagar',ansvarig:'claude',sak:'PR',ordning:1,synkad_at:synkad},{nyckel:'b',lage:'vantar',ansvarig:'tobias',sak:'Ja till drift',ordning:2,synkad_at:synkad},{nyckel:'c',lage:'ej_paborjad',ansvarig:'claude',sak:'Sen',ordning:3,synkad_at:synkad}],error:false},
       zeus_bestallning_status:{rows:[],error:false},zeus_bygguppdrag:{rows:[],error:false},zeus_felko:{rows:[],error:false},
       zeus_projekt_forlopp:forloppFel?{rows:[],error:true}:{rows:[{project_id:'p1',kraver_atgard:'Godkänn krav'}],error:false}},
     pfFel,PF:{loaded:pfLoaded,tasks:[],projects:[{id:'p1',status:'aktiv'},{id:'p2',status:'aktiv',waiting_on_owner:true},{id:'p3',status:'dödad',waiting_on_owner:true}]}};
@@ -42,8 +43,12 @@ function rita({alFel=false,pfLoaded=true,pfFel=null,forloppFel=false}={}){
   assert(html.indexOf('data-oversikt-rad="zeus"')<html.indexOf('data-oversikt-rad="projekt"'));
 }
 assert(rita({alFel:true}).includes('okänt pågår · okänt väntar på dig'),'arbetsläget med läsfel ger okänt');
+const gammalt=rita({alStale:true});
+assert(gammalt.includes('minst 1 pågår · minst 1 väntar på dig'),'ett arbetsläge äldre än tre timmar ger minst N');
+assert(gammalt.includes('Synken är äldre än tre timmar'),'en gammal synk märks ut');
 assert(rita({forloppFel:true}).includes('2 aktiva · minst 1 väntar på dig'),'förloppet med läsfel ger minst N');
 assert(rita({pfLoaded:false,pfFel:'nätverksfel'}).includes('Projekten kunde inte hämtas; läget är okänt.'),'en misslyckad portföljläsning sägs ut');
+assert(rita({pfLoaded:true,pfFel:'nätverksfel'}).includes('Projekten kunde inte hämtas; läget är okänt.'),'gammal portföljdata visas inte som aktuell efter läsfel');
 assert(rita({pfLoaded:false}).includes('Hämtar projekten…'));
 assert(!/service_role|SUPABASE_SERVICE|\.rpc\(|\.insert\(|\.update\(|\.delete\(|sb\.from/.test(source),'raderna läser inget nytt och skriver inget');
 
