@@ -4,7 +4,7 @@ const vm=require('node:vm');
 const source=fs.readFileSync(__dirname+'/src/js/26b-bygglogg.js','utf8');
 const helper=source.slice(0,source.indexOf('// ---------- Bygglogg DOM ----------'));
 const ctx={};vm.createContext(ctx);
-vm.runInContext(helper+';this.byggloggPoster=byggloggPoster;this.byggloggRakna=byggloggRakna;this.byggloggOmraden=byggloggOmraden;this.byggloggSortera=byggloggSortera;this.byggloggKolumnArbetslage=byggloggKolumnArbetslage;this.byggloggOkanda=byggloggOkanda;this.byggloggTal=byggloggTal;',ctx);
+vm.runInContext(helper+';this.byggloggPoster=byggloggPoster;this.byggloggRakna=byggloggRakna;this.byggloggOmraden=byggloggOmraden;this.byggloggSortera=byggloggSortera;this.byggloggKolumnArbetslage=byggloggKolumnArbetslage;this.byggloggOkanda=byggloggOkanda;this.byggloggTal=byggloggTal;this.byggloggLevererat=byggloggLevererat;',ctx);
 
 const k=ctx.byggloggKolumnArbetslage;
 assert.equal(k({lage:'klar',ansvarig:'codex'}),'byggt');
@@ -66,7 +66,38 @@ assert(source.includes("esc(p.sak)")&&source.includes("esc(p.lank)"),'all text f
   assert(html.includes('<h3>Blockerat · minst 1</h3>'),'blockerad-rubriken visar minst 1');
   assert(!/Blockerat · 1</.test(html)&&!html.includes('<small>Blockerat</small><b>1</b>'),'inget exakt tal när en källa är okänd');
   assert(html.includes('Felkön kunde inte läsas'));
+  assert(html.includes('<h3>Levererat senaste 7 dagarna · 0</h3>')&&html.includes('Inget levererat de senaste 7 dagarna.'),'tidslinjen säger ut ett tomt fönster');
 }
+// Byggkedjan okänd: tidslinjen visar okänt, aldrig en verifierad nolla.
+{
+  const host={innerHTML:''};
+  const dom={$:id=>id==='zeusDevelopment'?host:null,esc:x=>String(x),blockerDate:()=>'idag',utvDatum:()=>'idag',
+    ARBETSLAGE_ANSVARIG:{},ARBETSLAGE_CI:{},ARBETSLAGE_PR:{},VIEW_LABELS:{},VIEW_DESCRIPTIONS:{},ZEUS_VYER:[],oppnaFlikar:['overview'],
+    flikSpara(){},FLIK_NYCKEL:'k',loadThin:async()=>{},location:{hash:''},window:{addEventListener(){}},
+    document:{createElement:()=>({}),head:{append(){}},addEventListener(){}},
+    thinData:{zeus_arbetslage:{rows:[],error:false},zeus_bestallning_status:{rows:[],error:true},zeus_bygguppdrag:{rows:[],error:false},zeus_felko:{rows:[],error:false}},
+    utvCorePosts:()=>[]};
+  vm.createContext(dom);vm.runInContext(source+';this.renderBygglogg=renderBygglogg;',dom);
+  dom.renderBygglogg();
+  assert(host.innerHTML.includes('<h3>Levererat senaste 7 dagarna · okänt</h3>'),'okänd byggkedja ger okänt i tidslinjen');
+  assert(host.innerHTML.includes('Okänt: underlaget för det byggda kunde inte läsas.'));
+}
+// Levererat senaste 7 dagarna: bara byggt med läsbart datum inom fönstret, senaste först.
+{
+  const NU=Date.parse('2026-10-27T12:00:00Z');
+  const lev=ctx.byggloggLevererat([
+    {kolumn:'byggt',sak:'Igår',datum:'2026-10-26T10:00:00Z'},
+    {kolumn:'byggt',sak:'Idag',datum:'2026-10-27T09:00:00Z'},
+    {kolumn:'byggt',sak:'Tio dagar',datum:'2026-10-17T09:00:00Z'},
+    {kolumn:'byggt',sak:'Utan datum',datum:null},
+    {kolumn:'byggt',sak:'Skräpdatum',datum:'inte ett datum'},
+    {kolumn:'pagar',sak:'Pågår',datum:'2026-10-27T09:00:00Z'}],NU,7);
+  assert.deepEqual([...lev.inom.map(p=>p.sak)],['Idag','Igår'],'bara byggt inom sju dagar, senaste först');
+  assert.equal(lev.utanDatum,2,'poster utan läsbart datum räknas separat');
+  assert.equal(ctx.byggloggLevererat([{kolumn:'byggt',sak:'Gräns',datum:'2026-10-20T12:00:00Z'}],NU,7).inom.length,1,'exakt sju dagar räknas med');
+}
+assert(!source.includes('var(--blue)'),'bygglogg använder bara temats färgtoken (--blue finns inte)');
+assert(source.includes('#app #zeusDevelopment .bl-filter button[aria-pressed="true"]'),'det valda filtret syns trots temats knappregler');
 const layout=fs.readFileSync(__dirname+'/src/layout.html','utf8');
 assert(layout.includes('data-view-link="zeus">Zeus bygglogg<'),'Zeus bygglogg finns i sidomenyn');
 assert(!layout.includes('data-view-link="utveckling"')&&!layout.includes('data-view-link="ai-work"'),'Utveckling och AI-arbete är inte egna menyval');

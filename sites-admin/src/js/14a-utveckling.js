@@ -105,7 +105,7 @@ utvStyle.textContent=`
 .utv-card{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface)}
 .utv-card h4{margin:7px 0}.utv-card p{margin:5px 0}.utv-pill{display:inline-block;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:700}
 .utv-pill-byggt{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}
-.utv-pill-pagar{background:color-mix(in srgb,var(--blue) 18%,transparent);color:var(--blue)}
+.utv-pill-pagar{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
 .utv-pill-nasta{background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber)}
 .utv-pill-blockerat{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}
 .utv-proof{font-size:12px;color:var(--muted)}.utv-duplicate{border-left:3px solid var(--amber);padding:8px 10px;margin:8px 0}
