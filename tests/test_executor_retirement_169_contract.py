@@ -7,8 +7,9 @@ SQL = (ROOT / "supabase/migrations/169_retire_kain.sql").read_text(encoding="utf
 
 
 class ExecutorRetirement169ContractTests(unittest.TestCase):
-    def test_work_is_stopped_and_audit_payload_is_preserved(self):
-        self.assertIn("zeus_kain_uppdrag_stoppa", SQL)
+    def test_nonterminal_work_blocks_and_audit_payload_is_preserved(self):
+        self.assertNotIn("perform public.zeus_kain_uppdrag_stoppa", SQL)
+        self.assertIn("stoppa värdtjänsten", SQL)
         self.assertIn("zeus_executor_retirement_archive", SQL)
         self.assertIn("to_jsonb(t)", SQL)
         self.assertIn("task_id uuid references public.agent_tasks", SQL)

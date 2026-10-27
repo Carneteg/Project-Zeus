@@ -19,8 +19,9 @@ integrationskostnaden. Paket B stängdes utan merge och får inte installeras.
 - historiska migrationer 149–168, eftersom applicerad databashistorik aldrig
   skrivs om. Migration 169 avvecklar objekten framåt.
 
-Migration 169 stoppar först ej terminala jobb och arkiverar Kains privata
-tabellpayload i den generiska, ägarspärrade
+Migration 169 vägrar köras om Kain har icke-terminalt arbete, eftersom SQL inte
+kan bevisa att en redan startad värdprocess har stoppats. Efter verifierat
+värdstopp och avslutade/avstämda jobb arkiveras Kains privata tabellpayload i den generiska, ägarspärrade
 `zeus_executor_retirement_archive`. Därefter tas Kain-tabeller och RPC:er bort.
 En central reservation med okänd kostnad förblir `okand_kostnad`; ett äldre
 artefaktvärde på noll normaliseras till `NULL` och kan senare stämmas av genom

@@ -5,23 +5,12 @@
 -- cost, removes the runtime/database surface, and restores generic Zeus rules.
 
 do $retire$
-declare
-  v_job record;
 begin
   if to_regclass('public.kain_uppdrag') is null then
     return;
   end if;
-
-  for v_job in
-    select id from public.kain_uppdrag
-     where status not in ('completed', 'failed', 'cancelled')
-     order by created_at, id
-  loop
-    perform public.zeus_kain_uppdrag_stoppa(
-      v_job.id, 'Kain avvecklad genom ägarbeslut 2026-10-27'
-    );
-  end loop;
-
+  -- SQL cannot prove that a claimed host process has stopped. Never convert a
+  -- live/uncertain provider boundary into a cancelled database row here.
   if exists (
     select 1 from public.kain_uppdrag
      where status not in ('completed', 'failed', 'cancelled')
@@ -29,7 +18,7 @@ begin
     select 1 from public.agent_tasks
      where source = 'kain' and status not in ('completed', 'failed', 'cancelled')
   ) then
-    raise exception '169 spärr: Kain har fortfarande icke-terminalt arbete';
+    raise exception '169 spärr: stoppa värdtjänsten och avsluta eller stäm av allt Kain-arbete före avveckling';
   end if;
 end
 $retire$;

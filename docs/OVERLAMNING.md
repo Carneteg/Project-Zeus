@@ -1571,8 +1571,8 @@ Oberoende läsgranskning av exakt `1e141b78230eef47c302d725d72e5307238004f1` gav
 (PR #260) stängdes utan merge. Gren `codex/decommission-kain-20261027`
 tar bort hostruntime, Edge-gateway, UI, provider-/governancekopplingar och
 Kain-specifika tester. Applicerade migrationer 149–168 lämnas oförändrade;
-migration 169 arkiverar privat revisionspayload ägarspärrat, stoppar kvarvarande
-arbete, bevarar central `okand_kostnad` och tar sedan bort Kain-objekten.
+migration 169 spärrar vid kvarvarande arbete, arkiverar privat revisionspayload
+ägarspärrat, bevarar central `okand_kostnad` och tar sedan bort Kain-objekten.
 
 Detta är repo- och databaskandidaten, inte bevis på hostavinstallation eller
 Edge-undeploy. Merge/drift kräver grön exakt-head CI, oberoende review och

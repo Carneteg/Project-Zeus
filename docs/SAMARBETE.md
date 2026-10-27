@@ -520,7 +520,7 @@ Reviewern fann en inkompatibel legacyändring mot installerad OpenClaw. De två 
 
 - **Skrivägare:** Codex/root; bas `main@cec3387aefd832079dbc29476622874dd8e41364`; gren `codex/decommission-kain-20261027`.
 - **Beslut:** ägaren pensionerar Kain helt; paket B/#260 är stängd utan merge.
-- **Dataskydd:** 149–168 skrivs inte om. 169 arkiverar privata rader i en
+- **Dataskydd:** 149–168 skrivs inte om. 169 kräver verifierat värdstopp/terminalt arbete och arkiverar privata rader i en
   generisk owner-only tabell och lämnar okänd central kostnad okänd.
 - **Effekter:** ingen migration installeras, Edge Function avpubliceras inte och
   hosttjänsten avinstalleras inte i denna repo-PR. Extern providerkostnad 0 kr.
