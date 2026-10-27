@@ -560,3 +560,23 @@ Prova även den katalog där OpenClaw skapar atomiska approvals-temporärfiler, 
 ### 2026-10-27 — Läs den faktiska hostadaptern före generisk statusfix
 
 Pollerns exit0-kontroll är inte samma sak som leveransacceptans: i detta fall producerade hostrunnern completed från textsvar. Versionsbind den observerade adaptern och stäng den grenen utan textsvartlista eller modellens egen verified-flagga. Failed-resultatets råa text vidarebefordras inte av nuvarande poller och dess lokala state städas efter kvittering; påstå inte beständig rapportlagring. En approvalsbärande fil är inte en ofarlig cache även om en leverantör skriver den som runtime-state. Reproducera smalt med samma systemd-sandbox och lämna arbetet blockerat om enda kända åtgärden skulle öppna egen säkerhetspolicy.
+
+
+### 2026-10-27 — Flyttbar state är inte en separat approvals-gräns
+
+En leverantörsvariabel som flyttar hela statekatalogen löser inte kravet på en
+snäv skrivväg för exec-approvals. Granska den faktiskt installerade versionens
+skrivmönster och senaste stödda format var för sig. Om policy, credentials,
+sessioner och runtime-state delar förälder eller databas ska tjänsten förbli
+stoppad tills modellen isolerats från den ytan; öppna inte hela statekatalogen,
+symlänka inte policyn och kalla inte en lokal vendorpatch för stödd drift.
+
+
+### 2026-10-27 — Verifierarkod skapar inte en betrodd verifierare
+
+Ett strukturerat, hashbundet kvitto är ändå förfalskbart om modellen kan skriva
+samma spool eller lämna barnprocesser som gör det efteråt. Separera modell och
+kontrollplan med OS-skydd, terminera hela modellens processdomän, frys arbetsytan
+och håll Git-metadata, tester, secrets, nätverk och kvittokanal utanför modellen.
+Först därefter får exakt jobb/fence/attempt/payload/acceptans/bas/träd och
+testresultat valideras till `completed`; annars ska utfallet vara fail-closed.

@@ -1437,3 +1437,32 @@ Värddiagnostiken är faktiskt mottagen av Kimi/Kain via den autentiserade sessi
 Root nådde Kimis officiella Terminal och verifierade stoppet direkt; centrala pulsen stannade04:29:18Z. Befintlig runner.py har SHA2563f4df13be9c413afe0a4d3ac02421cf9163b621355644fb5658db343394849bc och satte completed på exit0+finalAssistant-text utan acceptans. Ny cloud/kain/host_runner.py bevarar observerad adapter men returnerar failed/delivery_unverified för detta utfall. Ingen heuristik på fri text, kostnadNone kvar. Fyra nya tester inklusive Poller-restart utan Popen/release ger61/61. Separat Codex-blobbreview utan blockerare; ny oberoende exakt-head-review/fullCI krävs efter utökningen.
 
 Värdprovet f4f956853f1f4a6d90cf20af26a35f3b under samma mount-sandbox visade agent_state=true men exec_approvals_parent=false/errno30, nätverksfritt. Installerad OpenClaw låser approvals till ~/.openclaw/exec-approvals.json och skriver den ovillkorligt; ingen separat säker driftväg verifierad. Hela katalogen öppnas inte, inga policy/secrets/vendorversioner ändras. Kandidatens statusrättning är inte driftaktivering och bevarar inte nya råa textsvar beständigt efter terminal failed. Tjänsten lämnas inactive tills stödd värdväg, framtida betrodd uppdragsverifierare, granskad mergad version och budgetgrindar är verifierade. Full rapport i docs/cloud/KAIN-RECOVERY-20261027.md.
+
+
+### 2026-10-27 — Kain: överlämning av offline verifierarkandidat
+
+Utgångsbas är merge `438f3a585eb25ffa9c9d34dad3d65944d3ced3df`.
+Ny verifierarkod är medvetet frikopplad från hostrunner och poller. Den kräver
+exakt jobb-/fence-/attempt-/payload-/acceptans-/Git-bas-/trädbindning, en
+betrodd profil med hashade exekverare/assets och sju positiva runtimebevis.
+Den nekar modellens egna verifieringspåståenden, fria kommandon, osäkra vägar,
+filtyper, ignored/index/rename/conflict, testfel, timeout, mutation,
+cross-job-replay och
+kvittomanipulation.
+
+P0-blockeraren är tillitsdomänen: modellen och kontrollplanet delar i dag
+skrivbar spool under samma UID. Ett bytekorrekt kvitto där är inte autentiskt.
+OpenClaw 2026.4.14 behöver dessutom skriva approvals i policyföräldern; 2026.10.7
+använder delad SQLite-state, inte en separat approvals-store. Ingen av dessa
+öppnas eller uppgraderas i kandidaten. Hosten har ingen verifierad
+container-runtime och sandbox är inte konfigurerad. Tjänsten ska därför förbli
+`disabled`/`inactive` och blockera före claim.
+
+Nästa ägare ska först bygga och bevisa separat OS-skyddad launcher,
+modellterminering, fryst arbetsyta/read-only `.git`, nätverks-/secretsfri
+verifiering och en kontrollägd replay-säker kanal. Därefter krävs en separat
+integrations-PR; samordna pollerfilerna med #244. Full exakt-head CI och
+oberoende review krävs för nuvarande kandidat. Ingen merge, installation,
+tjänstestart, gateway, modell, SQL, Supabase-gren eller budgetändring ingår;
+extern providerkostnad 0 SEK och CI-kostnad okänd. Full design:
+`docs/cloud/KAIN-TRUSTED-DELIVERY-20261027.md`.
