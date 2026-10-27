@@ -58,6 +58,7 @@ create table public.kain_delivery_replay (
   verifier_receipt jsonb check (verifier_receipt is null or octet_length(verifier_receipt::text) <= 262144),
   reserved_at timestamptz not null default clock_timestamp(),
   completed_at timestamptz,
+  unique(job_id),
   unique(job_id, fence, attempt),
   check (
     (state='reserved' and result_manifest_sha256 is null
@@ -245,17 +246,20 @@ begin
   end if;
   v_payload_sha := encode(sha256(convert_to(v_job.payload::text,'UTF8')),'hex');
   v_vaxel_sha := public.kain_delivery_vaxel_binding_168(v_log);
-  perform pg_advisory_xact_lock(hashtextextended(
-    p_job_id::text || ':' || p_fence::text || ':' || p_attempt::text,168));
+  -- A delivery effect is sticky for the whole job, not only for one lease.
+  -- Serialize reservation by job so a reclaim can never open a second effect.
+  perform pg_advisory_xact_lock(hashtextextended(p_job_id::text,168));
   select * into v_row from public.kain_delivery_replay
-   where job_id=p_job_id and fence=p_fence and attempt=p_attempt for update;
+   where job_id=p_job_id for update;
   if found then
-    if (v_row.workspace_id,v_row.task_id,v_row.token_id,v_row.claimed_by,
+    if (v_row.fence,v_row.attempt,
+        v_row.workspace_id,v_row.task_id,v_row.token_id,v_row.claimed_by,
         v_row.agent_profile,v_row.payload_sha256,v_row.acceptance_sha256,
         v_row.base_commit,v_row.base_tree,v_row.vaxel_log_id,v_row.vaxel_binding_sha256,
         v_row.verifier_id,v_row.verifier_sha256,v_row.verifier_profile,v_row.verifier_profile_sha256)
        is distinct from
-       (v_job.workspace_id,v_job.task_id,p_token,p_instance,
+       (p_fence,p_attempt,
+        v_job.workspace_id,v_job.task_id,p_token,p_instance,
         v_job.agent_profile,v_payload_sha,p_acceptance_sha256,
         p_base_commit,p_base_tree,p_vaxel_log_id,v_vaxel_sha,
         p_verifier_id,p_verifier_sha256,p_verifier_profile,p_verifier_profile_sha256) then
@@ -281,21 +285,34 @@ begin
     'payload_sha256',v_row.payload_sha256,'attempt',v_row.attempt,'fence',v_row.fence);
 end $$;
 
--- Once a replay row exists, the legacy completion RPC cannot bypass it. The
--- launcher package can therefore adopt the ledger without changing unrelated
--- historical/non-delivery Kain jobs in this schema-only package.
+-- Once a replay row exists, its delivery boundary remains sticky across lease
+-- expiry, release and reclaim. Heartbeats and claimed -> running remain legal;
+-- every terminal/reclaim transition requires the private atomic capability.
 create or replace function public.kain_delivery_completion_guard_168()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare v_context public.kain_delivery_complete_context;
 begin
-  if old.status is distinct from 'completed' and new.status='completed'
-     and exists (select 1 from public.kain_delivery_replay r
-                  where r.job_id=new.id and r.fence=new.fence and r.attempt=new.attempts) then
-    delete from public.kain_delivery_complete_context c
+  if not exists (select 1 from public.kain_delivery_replay r where r.job_id=new.id) then
+    return new;
+  end if;
+  if (new.fence,new.attempts,new.task_id,new.workspace_id,new.claimed_by,
+      new.agent_profile,new.payload)
+     is distinct from
+     (old.fence,old.attempts,old.task_id,old.workspace_id,old.claimed_by,
+      old.agent_profile,old.payload) then
+    raise exception 'kain_spärr: en reserverad leverans får inte byta lease, försök eller bindning';
+  end if;
+  if new.status is not distinct from old.status then
+    return new;
+  end if;
+  if old.status='claimed' and new.status='running' then
+    return new;
+  end if;
+  if new.status='completed' then
+    select * into v_context from public.kain_delivery_complete_context c
      where c.job_id=new.id and c.fence=new.fence and c.attempt=new.attempts
        and c.backend_pid=pg_catalog.pg_backend_pid()
-       and c.transaction_id=pg_catalog.txid_current()
-    returning * into v_context;
+       and c.transaction_id=pg_catalog.txid_current();
     if v_context.replay_id is null or not exists (
       select 1 from public.kain_delivery_replay r
        where r.id=v_context.replay_id and r.state='completed'
@@ -303,13 +320,71 @@ begin
     ) then
       raise exception 'kain_spärr: leveransen måste konsumera replaykvittot atomiskt';
     end if;
+    return new;
+  end if;
+  raise exception 'kain_spärr: reserverad leverans måste stämmas av före release, reclaim eller terminal status';
+end $$;
+
+create trigger zz_kain_delivery_completion_guard_168
+before update on public.kain_uppdrag
+for each row execute function public.kain_delivery_completion_guard_168();
+
+-- Protect the centrally bound task as well. The completion capability is
+-- transaction- and backend-bound and is consumed here, after the Kain row has
+-- accepted the same atomic completion but before central accounting changes.
+create or replace function public.kain_delivery_task_guard_168()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare v_context public.kain_delivery_complete_context;
+begin
+  if not exists (select 1 from public.kain_delivery_replay r where r.task_id=old.id) then
+    return new;
+  end if;
+  if (new.status,new.cost_sek,new.tokens_in,new.tokens_out,new.result,new.error,new.completed_at)
+     is not distinct from
+     (old.status,old.cost_sek,old.tokens_in,old.tokens_out,old.result,old.error,old.completed_at) then
+    return new;
+  end if;
+  delete from public.kain_delivery_complete_context c
+   using public.kain_delivery_replay r
+   where c.replay_id=r.id and r.task_id=old.id and r.state='completed'
+     and c.backend_pid=pg_catalog.pg_backend_pid()
+     and c.transaction_id=pg_catalog.txid_current()
+     and new.status='completed' and new.cost_sek=0
+   returning c.* into v_context;
+  if v_context.replay_id is null then
+    raise exception 'kain_spärr: leveransens centrala uppdrag ändras bara av atomisk kvittokonsumtion';
   end if;
   return new;
 end $$;
 
-create trigger zz_kain_delivery_completion_guard_168
-before update of status on public.kain_uppdrag
-for each row execute function public.kain_delivery_completion_guard_168();
+create trigger zz_kain_delivery_task_guard_168
+before update on public.agent_tasks
+for each row execute function public.kain_delivery_task_guard_168();
+
+-- A direct reservation is part of the same control boundary. It may move only
+-- after the replay row has completed; unknown/reserved delivery keeps the hold.
+create or replace function public.kain_delivery_reservation_guard_168()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op='DELETE' then
+    if exists (select 1 from public.kain_delivery_replay r
+                where r.task_id=old.task_id and r.state='reserved') then
+      raise exception 'kain_spärr: leveransens budgetreservation får inte tas bort';
+    end if;
+    return old;
+  end if;
+  if exists (select 1 from public.kain_delivery_replay r
+              where r.task_id=new.task_id and r.state='reserved')
+     and (new.status,new.belopp_sek,new.avvikelse_sek)
+         is distinct from (old.status,old.belopp_sek,old.avvikelse_sek) then
+    raise exception 'kain_spärr: leveransens budgetreservation hålls tills kvittot är konsumerat';
+  end if;
+  return new;
+end $$;
+
+create trigger zz_kain_delivery_reservation_guard_168
+before update or delete on public.zeus_uppdrag_reservation
+for each row execute function public.kain_delivery_reservation_guard_168();
 
 create or replace function public.kain_delivery_slutfor_168(
   p_token uuid, p_replay_id uuid, p_job_id uuid, p_instance text,
@@ -548,6 +623,10 @@ revoke all on function public.kain_delivery_audit_append_168(uuid,text,text)
 revoke all on function public.kain_delivery_vaxel_binding_168(public.zeus_vaxel_log)
   from public,anon,authenticated,service_role;
 revoke all on function public.kain_delivery_completion_guard_168()
+  from public,anon,authenticated,service_role;
+revoke all on function public.kain_delivery_task_guard_168()
+  from public,anon,authenticated,service_role;
+revoke all on function public.kain_delivery_reservation_guard_168()
   from public,anon,authenticated,service_role;
 revoke all on function public.kain_delivery_test_fixture_168(text,text)
   from public,anon,authenticated,service_role;
