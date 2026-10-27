@@ -74,7 +74,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-25-zeus-dialog-v1";
+const SITE_BUILD = "2026-10-27-zeus-bygglogg-v1";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;

@@ -81,6 +81,8 @@ class FejkadSupabase:
         self.projektbyggen = []  # agent_tasks med board_project_id (portföljens uppdrag)
         self.infra = []  # zeus_projekt_infrastruktur
         self.felko = []  # zeus_felko
+        self.arbetslage = None  # zeus_arbetslage (147); None = tabellen svarar med fel
+        self.zeus_yta = False  # zeus_workspaces svarar även utan förlopp (Zeus bygglogg)
         self.uppladdat = []
         self.raderade_filer = []
         # 121: en worker online som kan läsa filer; utan den är uppladdningen stängd.
@@ -338,7 +340,7 @@ class FejkadSupabase:
             if self.projekt_fel:
                 return self._json(route, {"message": "testfel: läsningen nekades"}, 500)
             rader = list(self.projekt)
-        elif tabell == "zeus_workspaces" and self.forlopp:
+        elif tabell == "zeus_workspaces" and (self.forlopp or self.zeus_yta):
             # Förloppet läses i samma omgång som arbetsytan (02-thin-ui); bara när testet har ett förlopp.
             ws = {"id": "5a5a5a5a-1111-4222-8333-444455556666", "slug": "zeus", "name": "Zeus", "status": "aktiv",
                   "budget_sek": 500, "created_at": nu()}
@@ -350,6 +352,10 @@ class FejkadSupabase:
             rader = list(self.infra)
         elif tabell == "zeus_felko":
             rader = list(self.felko)
+        elif tabell == "zeus_arbetslage":
+            if self.arbetslage is None:
+                return self._json(route, {"message": "testfel: arbetsläget saknas"}, 404)
+            rader = list(self.arbetslage)
         elif tabell == "agent_tasks" and "board_project_id" in q:
             rader = list(self.projektbyggen)
         elif tabell == "agent_workers":
@@ -964,6 +970,54 @@ class ResaIdeFranFil(unittest.TestCase):
         p.wait_for_selector("#view-projekt .d2p-namn h2:has-text('Bokningssida')", timeout=15000)
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    def test_zeus_bygglogg_shows_built_running_waiting_and_backlog(self):
+        """Zeus bygglogg (Tobias 2026-10-27): byggt, pågår, väntar på dig och prioriterad backlogg i en vy.
+        Utveckling och AI-arbete är inte egna menyval; gamla länkar landar här. Läsfel är okänt, inte tomt."""
+        p = self.page
+        def rad(nyckel, lage, sak, ansvarig, ordning, **extra):
+            return {"nyckel": nyckel, "typ": "steg", "lage": lage, "sak": sak, "ansvarig": ansvarig, "omrade": extra.pop("omrade", "Drift"),
+                    "vantar_pa": extra.pop("vantar_pa", None), "nasta": extra.pop("nasta", None), "pr": None, "pr_lage": None,
+                    "ci": None, "head_sha": None, "lank": None, "ordning": ordning, "kalla": "github", "andrad_at": None, "synkad_at": nu(), **extra}
+        self.db.arbetslage = [
+            rad("drift", "stoppad", "Samlad drift 160–170", "tobias", 1, vantar_pa="Ditt ja"),
+            rad("pr-263", "pagar", "Rättning av 167", "claude", 2, omrade="Databas"),
+            rad("b2", "ej_paborjad", "Andra i backloggen", "claude", 4, omrade="Kommandobryggan"),
+            rad("b1", "ej_paborjad", "Först i backloggen", "claude", 3, omrade="Kommandobryggan"),
+            rad("klar", "klar", "Mergad igår", "codex", 5, omrade="Databas", nasta="Mergad"),
+        ]
+        self.db.zeus_yta = True
+        self._logga_in()
+        p.goto(HEM + "#zeus")
+        p.wait_for_function("document.querySelector('#zeusDevelopment .bl-dig')?.innerText.includes('Väntar på dig · 1')", timeout=15000)
+        self.assertEqual(p.locator("nav a[data-view-link='utveckling'], nav a[data-view-link='ai-work']").count(), 0)
+        self.assertIn("Zeus bygglogg", p.inner_text("a[data-view-link='zeus']"))
+        dig = p.inner_text("#zeusDevelopment .bl-dig")
+        self.assertIn("Väntar på dig · 1", dig)
+        self.assertIn("Samlad drift 160–170", dig)
+        banor = p.locator("#zeusDevelopment .bl-bana")
+        self.assertIn("Mergad igår", banor.nth(0).inner_text())
+        self.assertIn("Rättning av 167", banor.nth(1).inner_text())
+        backlogg = banor.nth(2).inner_text()
+        self.assertLess(backlogg.index("Först i backloggen"), backlogg.index("Andra i backloggen"), "backloggen följer prioriteten")
+        p.click("#zeusDevelopment [data-bl-omrade='Databas']")
+        self.assertNotIn("Först i backloggen", p.inner_text("#zeusDevelopment .bl-banor"))
+        self.assertIn("Rättning av 167", p.inner_text("#zeusDevelopment .bl-banor"))
+        for gammal in ("#utveckling", "#ai-work"):
+            p.goto(HEM + gammal)
+            p.wait_for_function("!document.getElementById('view-zeus').hidden")
+        self.assertTrue(p.is_visible("#aiWorkDashboard"), "AI-arbete öppnas i bygglogg från en gammal länk")
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    def test_zeus_bygglogg_read_error_is_unknown_not_empty(self):
+        p = self.page
+        self.db.zeus_yta = True
+        self._logga_in()
+        p.goto(HEM + "#zeus")
+        p.wait_for_selector("#zeusDevelopment .bl-banor", timeout=15000)
+        p.wait_for_function("document.querySelector('#zeusDevelopment').innerText.includes('okända, inte tomma')")
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
 
     def test_tasks_view_counts_filter_and_folds_the_proposal(self):
         """Design v2 (Tobias 2026-10-22): Uppdrag visar fyra nyckeltal som filtrerar listan, uppdragen som

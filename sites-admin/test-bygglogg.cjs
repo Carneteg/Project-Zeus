@@ -1,0 +1,58 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const source=fs.readFileSync(__dirname+'/src/js/26b-bygglogg.js','utf8');
+const helper=source.slice(0,source.indexOf('// ---------- Bygglogg DOM ----------'));
+const ctx={};vm.createContext(ctx);
+vm.runInContext(helper+';this.byggloggPoster=byggloggPoster;this.byggloggRakna=byggloggRakna;this.byggloggOmraden=byggloggOmraden;this.byggloggSortera=byggloggSortera;this.byggloggKolumnArbetslage=byggloggKolumnArbetslage;',ctx);
+
+const k=ctx.byggloggKolumnArbetslage;
+assert.equal(k({lage:'klar',ansvarig:'codex'}),'byggt');
+assert.equal(k({lage:'pagar',ansvarig:'claude'}),'pagar');
+assert.equal(k({lage:'vantar',ansvarig:'codex'}),'pagar','väntar på en agent är pågående arbete');
+assert.equal(k({lage:'stoppad',ansvarig:'claude'}),'dig','stoppat väntar alltid på ägarens beslut');
+assert.equal(k({lage:'vantar',ansvarig:'tobias'}),'dig','det som Tobias ansvarar för syns under Väntar på dig');
+assert.equal(k({lage:'ej_paborjad',ansvarig:'claude'}),'backlogg');
+assert.equal(k({lage:'ej_paborjad',ansvarig:'tobias'}),'dig');
+assert.equal(k({lage:'klar',ansvarig:'tobias'}),'byggt','klart är byggt även när ägaren stod som ansvarig');
+
+const arbetslage=[
+ {sak:'B3',lage:'ej_paborjad',ansvarig:'claude',omrade:'UI',ordning:30},
+ {sak:'B1',lage:'ej_paborjad',ansvarig:'claude',omrade:'UI',ordning:10},
+ {sak:'Merge',lage:'vantar',ansvarig:'tobias',omrade:'Drift',ordning:1},
+ {sak:'PR',lage:'pagar',ansvarig:'codex',omrade:'Databas',ordning:2},
+ {sak:'Gammal',lage:'klar',ansvarig:'codex',omrade:'Databas',ordning:3,andrad_at:'2026-10-20T10:00:00Z'},
+ {sak:'Ny',lage:'klar',ansvarig:'claude',omrade:'UI',ordning:4,andrad_at:'2026-10-26T10:00:00Z'}
+];
+const karna=[{titel:'Levererad',lage:'byggt',ansvarig:'Zeus byggkedja',datum:'2026-10-25T10:00:00Z'},{titel:'Eskalerad',lage:'blockerat',ansvarig:'Zeus byggkedja'},{titel:'Ärende',lage:'nasta',ansvarig:'claude'}];
+const felko=[{mal:'Uppdrag X',felko_at:'2026-10-27T08:00:00Z'}];
+const poster=ctx.byggloggPoster(arbetslage,karna,felko);
+assert.deepEqual({...ctx.byggloggRakna(poster)},{byggt:3,pagar:1,dig:1,backlogg:3,blockerat:2});
+assert.deepEqual([...ctx.byggloggSortera('backlogg',poster.filter(p=>p.kalla==='arbetslage')).map(p=>p.sak)],['B1','B3'],'backloggen följer ordningen i docs/arbetslage.json');
+assert.deepEqual([...ctx.byggloggSortera('byggt',poster).map(p=>p.sak)],['Ny','Levererad','Gammal'],'det senast byggda står först');
+assert.deepEqual([...ctx.byggloggOmraden(poster)],['Byggkedjan','Databas','Drift','UI']);
+assert.deepEqual({...ctx.byggloggRakna(ctx.byggloggPoster([],[],[]))},{byggt:0,pagar:0,dig:0,backlogg:0,blockerat:0});
+
+assert(source.includes('thinData.zeus_arbetslage')&&source.includes('utvCorePosts')&&source.includes('zeus_felko'),'bygglogg läser arbetsläget, byggkedjan och felkön');
+assert(source.includes('okända, inte tomma')&&source.includes('okänd, inte tom'),'läsfel visas som okänt, aldrig som tomt');
+assert(source.includes('Synkjobbet har inte skrivit något arbetsläge än'),'en tom synk sägs ut');
+assert(!/service_role|SUPABASE_SERVICE|\.rpc\(|\.insert\(|\.update\(|\.delete\(/.test(source),'bygglogg läser bara och har ingen servernyckel');
+assert(source.includes("esc(p.sak)")&&source.includes("esc(p.lank)"),'all text från databasen escapas');
+
+const layout=fs.readFileSync(__dirname+'/src/layout.html','utf8');
+assert(layout.includes('data-view-link="zeus">Zeus bygglogg<'),'Zeus bygglogg finns i sidomenyn');
+assert(!layout.includes('data-view-link="utveckling"')&&!layout.includes('data-view-link="ai-work"'),'Utveckling och AI-arbete är inte egna menyval');
+assert(layout.includes('<span id="utveckling" hidden></span>')&&layout.includes('<div id="ai-work">'),'gamla länkar #utveckling och #ai-work landar i bygglogg');
+assert(layout.includes('id="zeusSystemHealth"')&&layout.includes('id="aiWorkDashboard"'),'AI-arbete och systemhälsa ligger kvar i vyn');
+assert(!layout.includes('data-view="ai-work"'),'den separata AI-vyn är borttagen');
+
+const arch=fs.readFileSync(__dirname+'/src/js/27-command-architecture.js','utf8');
+assert(arch.includes("zeus:'Zeus bygglogg'")&&!arch.includes("'ai-work':'AI-arbete'"),'vyns namn är Zeus bygglogg');
+assert(arch.includes('renderBygglogg();'),'Zeus-vyn ritas av bygglogg');
+
+const navigation=fs.readFileSync(__dirname+'/src/js/14-navigation.js','utf8');
+const version=JSON.parse(fs.readFileSync(__dirname+'/version.json','utf8'));
+assert(navigation.includes('const SITE_BUILD = "'+version.version+'"'),'versionssignalen matchar version.json');
+const built=fs.readFileSync(__dirname+'/index.html','utf8');
+assert(built.includes(source),'den byggda enkelfilen innehåller bygglogg');
+console.log('PASS Zeus bygglogg: byggt, pågår, väntar på dig, backlogg och blockerat, fail-closed och nåbar från gamla länkar');

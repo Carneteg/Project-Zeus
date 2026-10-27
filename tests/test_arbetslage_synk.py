@@ -101,9 +101,13 @@ class Rader(unittest.TestCase):
             self.assertLessEqual(set(r), tillatna, r["nyckel"])
             self.assertIn(r["lage"], ("pagar", "vantar", "stoppad", "ej_paborjad", "klar"))
 
-    def test_the_committed_steps_file_accepts_a_blank_work_state(self):
+    def test_the_committed_steps_file_is_a_valid_backlog(self):
+        # Tobias 2026-10-27: docs/arbetslage.json är Zeus prioriterade backlogg (Zeus bygglogg).
         steg = json.loads((ROOT / "docs" / "arbetslage.json").read_text(encoding="utf-8"))["steg"]
-        self.assertEqual(s.rader_fran_steg(steg, 1), [])
+        rader = s.rader_fran_steg(steg, 1)
+        nycklar = [r["nyckel"] for r in rader]
+        self.assertEqual(len(nycklar), len(set(nycklar)), "varje steg har en egen nyckel")
+        self.assertEqual([r["ordning"] for r in rader], list(range(1, len(rader) + 1)), "listans ordning är prioriteten")
 
 
 class Paginering(unittest.TestCase):

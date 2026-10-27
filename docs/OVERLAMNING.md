@@ -1610,3 +1610,24 @@ normaliseringsgränsprov. ACK gäller kodmerge, inte stateful providerintegratio
 eller drift. Extern providerkostnad 0 kr; CI-/plattformskostnad okänd. Denna
 append-only journalcommit ska verifieras som enda delta före merge.
 
+
+## 2026-10-27 — Claude: Zeus bygglogg i Kommandobryggan
+
+Tobias order 2026-10-27 (ja till alla fyra förslagen i mockupen, börja med
+bygglogg). Orderkvitto i #143. Fliken "Zeus bygglogg" ersätter "Zeus
+utveckling", "Utveckling" och "AI-arbete" som separata menyval:
+
+- Ny modul `sites-admin/src/js/26b-bygglogg.js`. Den visar rutan "Väntar på
+  dig", räknare för byggt, pågår, väntar, backlogg och blockerat, filter per
+  område och tre kolumner. Den läser bara arbetsläget (147), byggkedjan
+  (`utvCorePosts` från 14a) och felkön. Läsfel visas som okänt, inte tomt.
+- AI-arbete och systemhälsa ligger som hopfällda kort i samma vy. Gamla
+  länkar `#utveckling` och `#ai-work` landar där.
+- `docs/arbetslage.json` är nu Zeus prioriterade backlogg enligt Tobias
+  beslut. Listans ordning är prioriteten. Provet som låste filen tom ersätts
+  av ett prov på giltighet och ordning.
+- Rättat: en bokstavlig `\n` i sidhuvudet (sedan #221) syntes som text högst
+  upp på sidan.
+
+Beroende: `scripts/arbetslage_synk.py` körs ännu inte schemalagt (Codex
+scope). Tills dess säger bygglogg att synken saknas.
