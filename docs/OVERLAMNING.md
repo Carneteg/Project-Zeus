@@ -1727,3 +1727,17 @@ Tobias order 2026-10-27 (steg 2 i dashboardordern, mockup C). Orderkvitto i
   - pilar, Home och End;
   - `aria-controls` och `tabpanel`;
   - fokus återställs efter omritning.
+
+
+## 2026-10-27 — Codex: återaktivering av arbetslägessynkens schema
+
+Efter merge av #266 passerade två schematillfällen utan att GitHub skapade en
+enda run för `.github/workflows/zeus-arbetslage-synk.yml`. Workflowfilen låg
+på default branch och inga jobb, miljögodkännanden eller loggar fanns att läsa.
+
+Aktiveringsrättningen flyttar cron-minuten från 41 till 7 för att registrera om
+schemat och lägger till en snäv push-trigger som bara gäller `main` och bara
+när workflowfilen själv ändras. Det ger ett direkt engångsbevis efter merge
+utan att återinföra `workflow_dispatch` eller öppna hemligheter för
+godtyckliga gren-refar. Jobbets befintliga main-villkor, minimala rättigheter,
+skyddade miljö, hash-pinnade actions och femminutersgräns är oförändrade.
