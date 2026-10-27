@@ -941,6 +941,66 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
+    def test_project_page_shows_phase_waiting_now_and_work_per_area(self):
+        """Mockup C (Tobias 2026-10-27): sidhuvudet visar fas, mål, vad som väntar på ägaren och vad Zeus gör
+        nu; områdesflikarna visar byggt, pågår/ska byggas och backlogg per område. Support är ej igång."""
+        p = self.page
+        pid = str(uuid.uuid4())
+        self.db.projekt.append({"id": pid, "name": "Bokningssida", "status": "aktiv", "phase": "Bygge",
+                                "phase_since": "2026-10-12T08:00:00+00:00", "goal_metric": "100 betalande kunder",
+                                "goal_deadline": "2026-11-30", "waiting_on_owner": False, "created_at": nu(),
+                                "thesis": "Testprojekt", "budget_sek": 300})
+        self.db.forlopp.append({"project_id": pid, "projekt": "Bokningssida", "bygg_status": None, "url": None,
+                                "budget_bygge_sek": 300, "hojningar_sek": 0, "forbrukat_bygge_sek": 120, "bygg_uppdrag": 3,
+                                "bygg_klara": 2, "bygg_misslyckade": 0, "pagaende": 1, "snitt_per_bygg_sek": 40,
+                                "senast": nu(), "karta_ritad_at": nu(), "komponenter_finns": 1, "komponenter_delvis": 0,
+                                "komponenter_saknas": 1, "kvar": [], "uppdrag_tak_sek": 25, "utanfor_scope": [],
+                                "scope_instruktion": None, "senaste_fel": None, "stoppad_av_kostnad": False,
+                                "uppdrag_kvar_uppskattning": 3, "kostnad_per_uppdrag_uppskattning": 40,
+                                "budget_kvar_sek": 180, "trolig_total_sek": 260, "kraver_atgard": "Godkänn produktkraven",
+                                "kravversion": 1, "levererad_kravversion": None, "tillagg_vantar": 0, "vantar_pa": None})
+        self.db.projektbyggen += [
+            {"id": str(uuid.uuid4()), "goal": "Bygg betalflöde", "status": "running", "cost_sek": 0,
+             "created_at": "2026-10-27T10:12:00+00:00", "board_project_id": pid, "source": "projekt", "projekt_typ": "bygg"},
+            {"id": str(uuid.uuid4()), "goal": "Lanseringsinlägg på LinkedIn", "status": "completed", "cost_sek": 1,
+             "created_at": "2026-10-26T09:00:00+00:00", "board_project_id": pid, "source": "projekt", "projekt_typ": "marknad"},
+            {"id": str(uuid.uuid4()), "goal": "Styrelsens bedömning", "status": "completed", "cost_sek": 1,
+             "created_at": "2026-10-20T09:00:00+00:00", "board_project_id": pid, "source": "board"},
+        ]
+        self.db.kartor.append({"project_id": pid, "projekt": "Bokningssida", "version": 1, "ritad_at": nu(),
+                               "uppdrag_status": "completed", "uppdrag_skapat": nu(),
+                               "karta": {"sammanfattning": "Bokningssida; sms saknas.", "kanter": [],
+                                         "komponenter": [
+                                             {"id": "sida", "namn": "Bokningssida", "lager": "gransnitt",
+                                              "status": "finns", "kalla": "plattform.publicering", "utforande": "automatiskt"},
+                                             {"id": "sms", "namn": "Sms-påminnelser", "lager": "extern",
+                                              "status": "saknas", "atgard": "Välj sms-leverantör", "utforande": "blockerat"}]}})
+        self._logga_in()
+        p.goto(HEM + f"#projekt/{pid}")
+        p.wait_for_function("document.querySelector('#view-projekt .pjo')?.innerText.includes('Sms-påminnelser')", timeout=15000)
+        huvud = p.inner_text("#view-projekt .pjh")
+        self.assertIn("Fas: Bygge", huvud)
+        self.assertIn("Mål: 100 betalande kunder", huvud)
+        self.assertIn("Trolig total: 260 kr", huvud)
+        self.assertIn("Väntar på dig · 1", huvud)
+        self.assertIn("Godkänn produktkraven", huvud)
+        self.assertIn("Zeus arbetar nu med", huvud)
+        self.assertIn("Bygg betalflöde", huvud)
+        byggt = p.inner_text("#view-projekt .pjo [data-pj-kolumn=byggt]")
+        pagar = p.inner_text("#view-projekt .pjo [data-pj-kolumn=pagar]")
+        self.assertIn("Bokningssida", byggt)
+        self.assertIn("Sms-påminnelser", pagar)
+        self.assertIn("Bygg betalflöde", pagar)
+        self.assertNotIn("Styrelsens bedömning", p.inner_text("#view-projekt .pjo"), "styrning är inget område")
+        p.click("#view-projekt [data-pj-omrade=marknad]")
+        p.wait_for_function("document.querySelector('#view-projekt [data-pj-omrade=marknad]').getAttribute('aria-selected')==='true'")
+        self.assertIn("Lanseringsinlägg på LinkedIn", p.inner_text("#view-projekt .pjo [data-pj-kolumn=byggt]"))
+        p.click("#view-projekt [data-pj-omrade=support]")
+        p.wait_for_function("document.querySelector('#view-projekt .pjo').innerText.includes('Support är ej igång')")
+        self.assertEqual(p.locator("#view-projekt .pjo [data-pj-kolumn]").count(), 0)
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
     def test_overview_lists_projects_as_rows_and_folds_the_rest(self):
         """Design v2 (Tobias 2026-10-22): Översikten visar projekten som rader som leder till projektfliken,
         och systemrutan, beställningen, schemat och tidsloggen ligger under "Mer i översikten"."""

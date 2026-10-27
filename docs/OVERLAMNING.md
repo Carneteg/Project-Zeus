@@ -1662,3 +1662,22 @@ bara den fullständiga ordnade kedjan 160 → 170 gäller i drift; kortvägen
 159 → 169 är struken. Lokalt: hela `tests/db/selftest.sh` rc=0, 22/22 i
 170-provet. En kontrollkörning med 170 före rättningen fäller precis de nya
 proven.
+
+## 2026-10-27 — Claude: projektsidans sidhuvud och områdesflikar
+
+Tobias order 2026-10-27 (steg 2 i dashboardordern, mockup C). Orderkvitto i
+#143. Ny modul `sites-admin/src/js/24c-projekthuvud.js`:
+
+- Sidhuvud: fas och sedan när, mål och deadline, trolig total, "Väntar på
+  dig" (förloppets `kraver_atgard`, annars `waiting_on_owner`) och "Zeus
+  arbetar nu med" (projektets körande uppdrag, annars nästa i kön).
+- "Arbete per område" ersätter banpanelen från 24a på samma plats. Flikarna
+  är Produkt, Marknadsföring, Försäljning och Support, var och en med byggt,
+  pågår/ska byggas och backlogg.
+  - Produkt: systemkartans komponenter, tilläggen och bygguppdragen.
+  - Marknadsföring: uppdrag med `projekt_typ = marknad`.
+  - Försäljning: uppdrag med källan `stripe:*`.
+  - Support: ej igång, eftersom ingen källa finns.
+  - Styrning (board, råd, idéunderlag) räknas inte till något område.
+- Portföljen läser nu också `agent_tasks.projekt_typ`. Inga skrivningar,
+  ingen SQL. Läsfel för systemkartan och tilläggen visas som okända.
