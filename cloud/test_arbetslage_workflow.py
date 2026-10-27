@@ -17,10 +17,17 @@ class ArbetslageWorkflow(unittest.TestCase):
     def test_only_default_branch_can_run_the_hourly_sync(self):
         self.assertNotIn("workflow_dispatch:", self.header)
         self.assertIn("schedule:", self.header)
-        self.assertRegex(self.header, r"cron: ['\"]41 \* \* \* \*['\"]")
+        self.assertRegex(self.header, r"cron: ['\"]7 \* \* \* \*['\"]")
         self.assertNotIn("pull_request_target", self.text)
         self.assertNotIn("\n  pull_request:", self.header)
-        self.assertNotIn("\n  push:", self.header)
+        self.assertIn(
+            "\n  push:\n"
+            "    branches:\n"
+            "      - main\n"
+            "    paths:\n"
+            "      - '.github/workflows/zeus-arbetslage-synk.yml'\n",
+            self.header,
+        )
         self.assertIn("if: github.ref == 'refs/heads/main'", self.jobs)
 
     def test_permissions_and_credentials_are_minimal(self):
