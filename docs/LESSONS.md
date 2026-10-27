@@ -580,3 +580,50 @@ kontrollplan med OS-skydd, terminera hela modellens processdomän, frys arbetsyt
 och håll Git-metadata, tester, secrets, nätverk och kvittokanal utanför modellen.
 Först därefter får exakt jobb/fence/attempt/payload/acceptans/bas/träd och
 testresultat valideras till `completed`; annars ska utfallet vara fail-closed.
+
+
+### 2026-10-26 — Governance-bindning kräver ACL, RLS och FK-index
+
+Vid filewise-rebase ska nya kostnads-/usage-grindar på main bevaras före governance-eskalering. ACL-revoke ersätter inte RLS på privata tabeller; index behövs på refererande FK-kolumner, även för en sammansatt version/SHA-nyckel. Skilj befintliga owner-only SECURITY DEFINER-API:er från nya advisorregressioner och bevisa både icke-ägarnekande och positiv ägaråtkomst med verkliga SQL-roller i en återrullad CI-fixtur. Ett mockprov är inte Supabase Advisor- eller produktionsbevis.
+
+
+- 2026-10-26, Codex: Governance-eskalering efter ett betalt svar får inte kasta bort observerad costUsd eller sessionId/runId. Bevara dem i ett strukturerat fel före avbrott, skilj observation från verifierat kostnadskvitto och sök markören i varje payload före textkonkatenering. Bevara även Git-filmoder vid API-baserad tree-rebase.
+
+
+
+
+### 2026-10-26 — PR241: nested SECURITY DEFINER ärver samma ägare
+
+Rättningen b07d71d med current_user/avstam-owner var otillräcklig och
+ersätts av denna rättning: legacy zeus_vaxel_finish har samma ägare.
+163 använder nu privat RLS-tabell utan API-grants, engångsbehörighet bunden
+till log-id/backend/txid/målstatus/kostnad. Endast avstam skapar markören;
+revokerad definer-trigger konsumerar den. Regresstester prövar giltig
+syntetisk token + nested finish/GUC-spoof, privilegier/rollmedlemskap,
+audit-fel/rollback samt positiv exakt-en-audit. Gemensam funktionsägare eller
+caller-settable GUC är aldrig unik capability. Se
+docs/reviews/GOVERNANCE-163-REPAIR-20261026.md för writer-inventering.
+164 måste bevara markerprotokollet; ny exact-head CI och oberoende review
+krävs. Ingen merge/apply eller modellkörning.
+
+### 2026-10-26 — Osäker kostnad efter markerbaserad governance 163
+
+Migration 164 ska genereras från exakt granskad 163 och bevara den privata, transaktionsbundna engångsmarkören för avstämning. Enda guard-diffen är att reserverad→osaker tillåts för alla klasser med oförändrad reservation; överdrag spärrar fortsatt bara research. Prova verklig service_role, GUC-spoof, nested legacy-finish, marker-ACL/precision, auditrollback och positiv exakt-en-audit. Tidigare gröna heads före markerprotokollet är inte slutbevis.
+
+
+- 2026-10-26, Codex: Bevisa NULL-kostnad genom hela felkö- och reservationslivscykeln. En korrekt kain_slutfor räcker inte om avfarda eller kor_igen senare kan nollställa/releasa samma reservation. Persistenta runnerfaser ska fsync:as före spawn; krasch före startevent, och separata kill-/wait-fel, kräver syntetiska regressioner med ingen andra Popen och ingen release.
+
+
+### 2026-10-27 — Varje migration i en stack måste vara säker även om nästa omdefinierar funktionen
+
+En senare migration som nekar NaN/±Infinity reparerar inte att en tidigare migration tillfälligt accepterar värdet. Samordnad installation minskar fönstret men ersätter inte ett säkert mellanläge. Prova därför varje migrationsgräns separat och lägg regressionsprovet i den första migration som introducerar funktionen.
+
+
+### 2026-10-27 — Verifiera dollar-quoting efter programmatisk GitHub-redigering
+
+JavaScript `String.replace` tolkar `$$` i en ersättningssträng som en ensam dollarteckenliteral. När PostgreSQL-block skapas programmässigt ska ersättningen därför vara en funktion, och den nya Git-blobben ska jämföras mot den gamla innan refen flyttas. Läs dessutom den publicerade filen eller låt syntaxprovet verifiera exakt head; en skapad commit kan vara tom.
+
+
+### 2026-10-27 — Porta inte legacy-runnern in i en ersättningsarkitektur
+
+När en stack byggdes före beslutet att ersätta OpenClaw kan dess övriga migrations- och pollerändringar fortfarande vara giltiga, men runnerändringen måste omprövas mot aktuell main. Återställ legacy-runnern oförändrad och bind nya governanceprov till den faktiska Växelvägen; att förbättra eller testa ett inkompatibelt OpenClaw-CLI skapar falsk driftberedskap.

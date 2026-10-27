@@ -1466,3 +1466,87 @@ oberoende review krävs för nuvarande kandidat. Ingen merge, installation,
 tjänstestart, gateway, modell, SQL, Supabase-gren eller budgetändring ingår;
 extern providerkostnad 0 SEK och CI-kostnad okänd. Full design:
 `docs/cloud/KAIN-TRUSTED-DELIVERY-20261027.md`.
+
+
+### 2026-10-26 — Granska ersättaren till draft PR228
+
+Separat draft bygger styrkontrakt 163 från main c3e132cafce32ac4739fd6320c380a5b798e21dc; gamla PR228 lämnas orörd. Granska exakt sluthead: version/SHA, append-only- och update-guards, deny-by-default RLS och FK-index samt governance-eskalering ovanpå main:s striktare bokföringsväg. 161:s två authenticated SECURITY DEFINER-API:er är baseline; inga behörigheter ändras och tests/db/governance_acl_163.sql ska bevisa ägargrinden med riktiga roller i en återrullad CI-fixtur. Kräv full grön CI, oberoende review och isolerad Supabase Advisor-kontroll. Produktion förblir blockerad av de fyra false-flaggorna; #226 ska använda 164 och bevara 163:s update guard. Ingen merge/install eller modellstart auktoriseras av denna handoff.
+
+
+### 2026-10-26 — PR241 ny head efter review
+
+Granska även Kimi:s strukturerade GovernanceEscalation och payloadvisa flaggdetektering samt återställd executable-bit på DB-testskriptet. Telemetri är observerad costUsd/sessionId, aldrig ett verifierat SEK-kvitto; felvägen stoppar före nästa modellpass och lämnar kostnadsreservationens fail-closed-beteende oförändrat. Lokalt56/56; kräv den nya headens fulla CI, inte e65d1e8:s äldre gröna körning.
+
+
+### 2026-10-26 — PR241 P1-rättning, avstämning kräver faktisk DB-identitet
+
+Granska nya SQL163-ändringen efter b629ab2: custom-GUC är inte behörighet. Osaker-status/kostnad får ändras endast när INVOKER-triggern ser den pinnade SECURITY DEFINER-avstämningens funktionsägare som current_user, med intern markör satt. Nya dynamiska service_role-spoofprov och positiv owner/audit finns i tests/db/vaxel_avstam_acl_163.sql och körs av selftest.sh. Ny full CI och separat review krävs på slutheaden; eventuell164 måste bevara både denna kontroll och styrkontraktets update-bindning.
+
+
+### 2026-10-26 — PR241: nested SECURITY DEFINER ärver samma ägare
+
+Rättningen b07d71d med current_user/avstam-owner var otillräcklig och
+ersätts av denna rättning: legacy zeus_vaxel_finish har samma ägare.
+163 använder nu privat RLS-tabell utan API-grants, engångsbehörighet bunden
+till log-id/backend/txid/målstatus/kostnad. Endast avstam skapar markören;
+revokerad definer-trigger konsumerar den. Regresstester prövar giltig
+syntetisk token + nested finish/GUC-spoof, privilegier/rollmedlemskap,
+audit-fel/rollback samt positiv exakt-en-audit. Gemensam funktionsägare eller
+caller-settable GUC är aldrig unik capability. Se
+docs/reviews/GOVERNANCE-163-REPAIR-20261026.md för writer-inventering.
+164 måste bevara markerprotokollet; ny exact-head CI och oberoende review
+krävs. Ingen merge/apply eller modellkörning.
+
+### 2026-10-26 — PR242 på integrerad governance/provider-bas
+
+Slutbasen är PR #241 head `98f7c04f0064451af122a96e7d36a3cbadbc824a`, som förenar markerprotokollet från `f77dddcf` med main `ed46cec` utan att skriva över provider-availability-filer. SQL164 genereras från dess markerproducerande avstämning och markerförbrukande guard; endast research-only-nejet tas bort, finite-validering skärps och over_worst/spärr förblir research-only. `vaxel_avstam_acl_163.sql` körs efter installerad 164 och bevisar nested finish-spoof, numeric(12,4)-precision, auditrollback och exakt-en audit. `vaxel_osaker_164.sql` kompletterar med alla sju andra klasser, idempotens, immutable governancefält, privata ACL:er och bevarad 146-semantik. Full ny CI och oberoende exakt-head-review krävs; ingen drift/apply/merge.
+
+
+## 2026-10-26 — Codex: stackad Kain166 ovanpå PR242
+
+Bas PR242 `ffa4d96e58227bdcf1f965dccc3fb59796692ab2`; ersätter bara gamla PR233:s Kain/poller-del. Migration166 bevarar163/164:s governance/accounting och main165:s filpolicy. Känt belopp bokförs, completed/failed med NULL behåller central reservation och kan inte frigöras, reclaimas eller köras igen genom felkön. Historiska nollor skrivs inte om.
+
+Pollern skriver hållbart runner_starting före Popen och exakt ett runner_spawned-försök efter start. State/event-fel stoppar/wait:ar barnet utan release eller ny Popen; kill/wait-fel eller fortsatt statefel blockerar pollern med exit4 och lämnar state för manuell avstämning. Saknat startevent efter krasch är aldrig nollkostnadsbevis. Lokala syntetiska prov omfattar en verklig subprocess-krasch mellan spawn och event; inga provideranrop görs.
+
+71 fokuserade Pythonprov gröna (Kain, governance och165-filpolicy). Ny återställd SQL-fixtur kör166 två gånger efter165, bevisar känd/NULL-kostnad för completed och failed, avvisar negativa/NaN/Inf, provar felkö/release/claim/idempotens och jämför proacl/owner/search_path samt oförändrade governance/accounting-funktioner. Kopplad till obligatorisk Postgres16-CI; lokal PostgreSQL saknas och exakt-head CI återstår. Oberoende Codex/Claude-review krävs på sluthead. Ingen produktion, Supabase-apply, hostuppdatering, modellkörning, dispatch eller merge; faktisk providerkostnad0 kr. Governance163:s fyra inaktiva grindar blockerar fortsatt drift.
+
+
+Oberoende review av 3c66aad fann två P1 och ett P2: central okand_kostnad ska dominera även task/job0, barnbarn måste stoppas och nekad terminalrapportering ska ge blockerad health/exit4. Rättningen tar bort NULL-förvillkoret, bevisar båda historiska nollorna före166 utan omskrivning, blockerar felkö/claim/release tills explicit owner-avstämning och nekar NaN även i legacy-avstämning. Runnern får egen POSIX-session; bounded TERM→KILL når hela processgruppen och stänger stderr. Ett riktigt child→SIGTERM-resistent grandchild-prov visar att båda stannar utan ny Popen/release. GatewaySparr/GatewayObehorig vid okänd-kostnadsrapport bevarar state med exit4. Lokalt83 fokuserade Pythonprov gröna även med ResourceWarning som fel; ny exakt-head CI och oberoende slutreview krävs.
+
+
+Rereview0b649 fann kvarvarande P1: explicit positiv Kain-avstämning måste ersätta äldre task0 och bokföras i månadskostnaden.166 behåller146-hjälparens signatur/proacl/owner/search_path och övriga direkta tasks, men skriver ägarens verifierade Kain-belopp från den låsta okända reservationen även över artifact0. Fixtur: BOTH0 före166 → owner0.25 → task0.25/reservationavraknad/månadskostnad+0.25 → avfarda utan tappad kostnad. Plattformskrav Linux/POSIX kontrolleras före spool, uname eller Popen;84 fokuserade Pythonprov gröna. Ny SQL/exakt-headCI och oberoende review krävs.
+
+
+Finalreview6443 REQUEST_CHANGES fångade statusvägar genom waiting_approval och completed/failed som kunde nå146:s avräkning.166:s invariant gäller nu varje kopplat Kain-uppdrag med central okand_kostnad oberoende task/jobstatus: alla faktiska status- och kostnadsbyten stoppas tills explicit ägaravstämning ändrar reservationen. Pre166-matrisen skapar failed/completed/waiting_approval×NULL/0 genom riktiga RPC/triggerövergångar och prövar alla8statusvärden, terminalbyten och waiting_approval→cancelled som service_role utan förändrad reservation, exposure eller bokföring. Normal result_ready/NULL med complete401/409 behåller state/blocked och ger exit4, Popen1/progress1/complete1/release0.85 fokuserade Pythonprov gröna; ny exakt-head SQL/CI och oberoende rereview krävs.
+
+
+Rereview28978 fann även P2 i återstartsvägen: result_ready med NULL och complete401/409 kunde bubbla till exit1 och systemd-restart. Recovery fångar nu båda GatewayObehorig/GatewaySparr med state kvar, blockerad health och SystemExit4. Regression för båda statuskoderna kräver Popen0/release0/progress0/complete1.86 fokuserade Pythonprov gröna; ny exakt-headCI/rereview krävs. SQL166 och dess verifierade statusmatris är oförändrade.
+
+
+### 2026-10-27 — Till oberoende reviewer: konsoliderad Kain-stack på aktuell main
+
+Integrationsgrenen `codex/kain-governance-runtime-stack-20261027` utgår exakt från `main@b6e054b6470c576207606ffefd265cb11bf315a7` och för över den tidigare granskade stacken 163–166 från `046f52e9aafeaae7117a0d3bab6fcfdfbb6dde89` utan att ersätta de mergade OpenClaw-fria leveranserna #250–#252. Skrivägare är Codex/root. Omfattning: governance/Kimi/Växel/poller, migrationerna 163, 164 och 166, deras tester samt append-only journaler. Migration 165 finns redan på main. Ingen merge, SQL-installation, Edge-deploy, hostinstallation, tjänstestart, secret, routingändring eller modellkörning ingår. Extern providerkostnad 0 kr.
+
+Granska hela diffen på exakt sluthead, särskilt pollerfencing/okänd kostnad efter spawn, att #250–#252 finns kvar bytekorrekt, migrationsordningen 163→164→165→166, governance-ACL och att de fyra uttryckligen inaktiva governancegrindarna fortfarande blockerar produktion. Kräv fyra gröna obligatoriska CI-jobb och rapportera P0/P1/P2 innan merge.
+
+
+### 2026-10-27 — PR #253: P1 i migration 163 rättad före review
+
+Oberoende läsgranskning av den gamla #241-headen hittade att ägaravstämningen i 163 endast nekade negativa belopp; PostgreSQL `numeric NaN` kunde passera. Den konsoliderade grenen rättar 163 med samma explicit ändlighetskontroll som 164 och ett återrullat prov för `NaN`, `Infinity` och `-Infinity` som kräver oförändrad logg, tom capability-tabell och ingen audit. Det gamla reviewdokumentet märks superseded. Ingen produktion, SQL, Edge, host, secret, routing, tjänst eller modell ändras. Ny exakt-head CI och oberoende review krävs.
+
+
+### 2026-10-27 — PR #253: separat 163-migrationsgräns efter P2-review
+
+Oberoende exakt-head-review fann att NaN/±Infinity-regressionen kördes först efter 164 och därför provade 164:s omdefinierade funktion, inte 163:s mellanläge. DB-köraren anropar nu samma rollback-fixtur direkt efter applicerad 163 och behåller slutstackprovet efter 166. Ny full CI och ny exakt-head-review krävs; inget tidigare grönt head gäller.
+
+
+### 2026-10-27 — PR #253: legacy OpenClaw-diff borttagen efter review
+
+Exakt-head-review verifierade att installerad OpenClaw 2026.4.14 saknar det `--message-file` som den gamla stackens Kimi-runner använde. Eftersom #252 ersätter OpenClaw återställs `kimi_swarm_runner.py` och dess test byteidentiskt till aktuell main i #253. Governance-kontraktets exakta bytes testas fortsatt i Växelns Edge-kärna, och ett nytt kontraktstest kräver att Kains aktuella runner är `vaxel_runner.py` utan `OPENCLAW_PATH` eller `--message-file`. Ny exakt-head CI/review krävs.
+
+
+### 2026-10-27 — Oberoende exakt-head-ACK för PR #253
+
+En separat read-only Codex-granskare slutgranskade hela PR #253 på exakt `02ec6dfc2a6940ed4bd500f80403e7152154b1f8` mot `main@b6e054b6470c576207606ffefd265cb11bf315a7` och rapporterade **ACK utan P0/P1/P2**. Granskaren verifierade särskilt att legacy-OpenClaw-filerna är byteidentiska med main, att Kains aktuella governanceväg går genom den OpenClaw-fria Växel-runnern/Edge, att #250–#252 bevaras, att NaN/±Infinity nekas före skrivning och provas både direkt efter 163 samt efter hela 163→164→165→166-stacken, samt att ACL, reservation, fencing och okänd kostnad hålls fail-closed.
+
+Exakt-head-bevis: Kontrakt-run `40462327130` 4/4 success, preflight `40462327177` success och Vercel 3/3 success. Provider-/modellkostnad 0 kr. Kvittot godkänner merge av exakt kodhead; det är uttryckligen inte godkännande för SQL-installation, Edge-deploy, hostinstallation, tjänstestart eller liveprov. Denna append-only journalcommit ska verifieras som enda delta före merge.

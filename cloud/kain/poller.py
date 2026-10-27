@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import os
 import signal
 import subprocess
@@ -39,6 +40,11 @@ UNCERTAIN_COST_PHASES = frozenset({"runner_starting", "provider_boundary", "unkn
 BLOCKED_EXIT = 4
 
 
+def _krav_linux() -> None:
+    if os.name != "posix" or sys.platform != "linux":
+        raise ValueError("Kain kräver Linux/POSIX med isolerade processgrupper och fsync")
+
+
 @dataclass(frozen=True)
 class PollerConfig:
     gateway: Gateway
@@ -49,6 +55,7 @@ class PollerConfig:
     runner_timeout_s: int = RUNNER_TIMEOUT_DEFAULT_S
 
     def __post_init__(self) -> None:
+        _krav_linux()
         if not self.runner:
             raise ValueError("runner måste vara konfigurerad")
         if not self.tillatna_workspaces:
@@ -61,6 +68,7 @@ class PollerConfig:
 
 def load_config(env: dict[str, str] | None = None) -> PollerConfig:
     """Fail-closed: saknad/ogiltig konfiguration kastar ValueError."""
+    _krav_linux()
     env = os.environ if env is None else env
     url = env.get("KAIN_GATEWAY_URL", "").strip()
     token = env.get("KAIN_BEARER_TOKEN", "").strip()
@@ -111,9 +119,17 @@ class Poller:
     @staticmethod
     def _skriv_json_atomiskt(fil: Path, data: dict) -> None:
         temp = fil.with_suffix(fil.suffix + ".tmp")
-        temp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-        os.chmod(temp, 0o600)
+        with temp.open("w", encoding="utf-8") as stream:
+            os.chmod(temp, 0o600)
+            json.dump(data, stream, ensure_ascii=False, allow_nan=False)
+            stream.flush()
+            os.fsync(stream.fileno())
         os.replace(temp, fil)
+        directory = os.open(fil.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
 
     def _skriv_health(self, status: str, *, job_id: str | None = None,
                       felklass: str | None = None, claim_ok: bool = False) -> None:
@@ -177,14 +193,14 @@ class Poller:
 
     def _slutfor_okand_kostnad(self, job_id: str, fence: int,
                                anledning: str, state_fil: Path) -> None:
-        self._uppdatera_state(state_fil, phase="unknown_cost")
         try:
+            self._uppdatera_state(state_fil, phase="unknown_cost")
             self.gateway.complete(
                 job_id, fence, "failed",
                 fel=("okand_kostnad: extern körning kan ha orsakat kostnad; "
                      + anledning)[:2000],
             )
-        except (GatewayError, GatewaySparr, GatewayObehorig) as fel:
+        except (GatewayError, GatewaySparr, GatewayObehorig, OSError, ValueError) as fel:
             self._skriv_health("blocked", job_id=job_id, felklass=type(fel).__name__)
             raise SystemExit(BLOCKED_EXIT) from None
         state_fil.unlink(missing_ok=True)
@@ -225,7 +241,7 @@ class Poller:
                     LOG.warning("slutförde %s som okand_kostnad efter omstart", job_id)
             except SystemExit:
                 raise
-            except (GatewayError, KeyError, ValueError, TypeError, OSError) as fel:
+            except (GatewayError, GatewaySparr, GatewayObehorig, KeyError, ValueError, TypeError, OSError) as fel:
                 LOG.error("återställning blockerad för %s: %s",
                           state_fil.name, type(fel).__name__)
                 self._skriv_health(
@@ -248,6 +264,34 @@ class Poller:
             "fence": envelope.fence,
         })
         return fil
+
+    @staticmethod
+    def _stoppa_processgrupp(process: subprocess.Popen[str]) -> bool:
+        """Bounded cleanup of the isolated POSIX session, including descendants."""
+        failed = False
+        for sig, timeout in ((signal.SIGTERM, 2), (signal.SIGKILL, 3)):
+            try:
+                os.killpg(process.pid, sig)
+            except ProcessLookupError:
+                pass  # The entire group already exited.
+            except OSError:
+                failed = True
+            try:
+                process.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                if sig == signal.SIGKILL:
+                    failed = True
+            except OSError:
+                failed = True
+        # SIGKILL is sent even if the leader exited on TERM: descendants may
+        # still hold provider connections or inherited stderr pipes open.
+        stream = getattr(process, "stderr", None)
+        if callable(getattr(stream, "close", None)):
+            try:
+                stream.close()
+            except OSError:
+                failed = True
+        return not failed
 
     def _kör_runner(self, envelope: Envelope, state_fil: Path) -> dict:
         """Kör agentprofilen via fast argv. Ingen shell, uppdraget som fil."""
@@ -278,8 +322,12 @@ class Poller:
                 stderr=subprocess.PIPE,
                 shell=False,  # hårt: aldrig någon shell, aldrig uppdragstext som kommando
                 text=True,
+                start_new_session=True,
             )
             self._uppdatera_state(state_fil, phase="provider_boundary")
+            # Positive start evidence only. An absent event after a crash is
+            # never proof that Popen or a provider call did not occur.
+            self.gateway.progress(envelope.job_id, envelope.fence, {"type": "runner_spawned"})
 
             def heartbeat_loop() -> None:
                 while not stop_heartbeat.wait(HEARTBEAT_INTERVAL_S):
@@ -288,7 +336,7 @@ class Poller:
                     except (GatewayError, GatewaySparr, GatewayObehorig) as fel:
                         heartbeat_fel.append(fel)
                         try:
-                            process.kill()
+                            os.killpg(process.pid, signal.SIGKILL)
                         except OSError:
                             pass
                         return
@@ -300,17 +348,21 @@ class Poller:
             )
             heartbeat_trad.start()
             _, stderr = process.communicate(timeout=self.config.runner_timeout_s)
+            if heartbeat_fel:
+                raise GatewayError("heartbeat misslyckades under körning")
         except subprocess.TimeoutExpired:
-            if process is not None:
-                process.kill()
-                process.wait()
             raise TimeoutError(f"runner översteg {self.config.runner_timeout_s} s") from None
         except OSError as fel:
-            raise RuntimeError(f"runner kunde inte startas ({type(fel).__name__})") from None
+            stage = "runner kunde inte startas" if process is None else "lokalt fel efter runnerstart"
+            raise RuntimeError(f"{stage} ({type(fel).__name__})") from None
         finally:
             stop_heartbeat.set()
             if heartbeat_trad is not None:
                 heartbeat_trad.join(timeout=5)
+            if process is not None and not self._stoppa_processgrupp(process):
+                self._skriv_health("blocked", job_id=envelope.job_id,
+                                   felklass="RunnerCleanupError")
+                raise SystemExit(BLOCKED_EXIT) from None
             envelope_fil.unlink(missing_ok=True)
         if heartbeat_fel:
             raise GatewayError(
@@ -349,6 +401,7 @@ class Poller:
         if kostnad is not None and (
             not isinstance(kostnad, (int, float))
             or isinstance(kostnad, bool)
+            or (isinstance(kostnad, float) and not math.isfinite(kostnad))
             or kostnad < 0
         ):
             raise RuntimeError("cost_sek måste vara ett tal >= 0")
@@ -362,6 +415,7 @@ class Poller:
                 kvitto.get("status") == "verified"
                 and isinstance(belopp, (int, float))
                 and not isinstance(belopp, bool)
+                and math.isfinite(belopp) and belopp >= 0
                 and abs(float(belopp) - float(kostnad)) < 0.000001
                 and all(isinstance(kvitto.get(f), str) and 0 < len(kvitto[f]) <= 200
                         for f in textfalt)
@@ -411,9 +465,13 @@ class Poller:
             LOG.info("jobb %s %s", envelope.job_id, resultat["status"])
         except GatewayObehorig as fel:
             LOG.error("token nekas under uppdrag: %s. Avbryter.", redact(str(fel)))
+            try:
+                before_provider = self._las_state(state_fil).get("phase") in SAFE_RETRY_PHASES
+            except (OSError, ValueError):
+                before_provider = False
             self._skriv_health("blocked", job_id=envelope.job_id,
                                felklass=type(fel).__name__)
-            raise SystemExit(3) from None
+            raise SystemExit(3 if before_provider else BLOCKED_EXIT) from None
         except GatewaySparr as fel:
             phase = self._las_state(state_fil).get("phase")
             if phase in SAFE_RETRY_PHASES:
@@ -513,3 +571,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+

@@ -28,7 +28,14 @@ uppskjutna=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
+  if [ "$(basename "$f")" = "166_kain_unknown_cost_null.sql" ]; then
+    $Q -d "$DB" -f "$DIR/kain_unknown_cost_166.sql"
+  fi
   applicera "$f"
+  if [ "$(basename "$f")" = "163_zeus_styrkontrakt.sql" ]; then
+    # Bevisa 163:s egen mellanversion före 164:s CREATE OR REPLACE.
+    $Q -d "$DB" -f "$DIR/vaxel_avstam_acl_163.sql"
+  fi
   nr=$(basename "$f" | cut -c1-3)
   kvar=""
   for u in $uppskjutna; do
@@ -40,6 +47,9 @@ if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$upp
 
 # Regression 159: exercise the real trigger as the same role used by the Edge Function.
 $Q -d "$DB" -f "$DIR/vaxel_budget_trigger_acl_159.sql"
+$Q -d "$DB" -f "$DIR/governance_acl_163.sql"
+$Q -d "$DB" -f "$DIR/vaxel_avstam_acl_163.sql"
+$Q -d "$DB" -f "$DIR/vaxel_osaker_164.sql"
 
 fail=0
 for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
