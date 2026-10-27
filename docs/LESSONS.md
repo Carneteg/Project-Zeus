@@ -550,3 +550,8 @@ A commit in a GitHub licence URL is insufficient when the URL may point at anoth
 ### 2026-10-26 — External URLs are not local implementation evidence
 
 Keep source/licence evidence and implementation evidence as separate types. A commit-bound external URL can prove an upstream licence, but a trial, prototype or adopted implementation needs a safe repo-relative file that exists on the reviewed head. Never let an arbitrary HTTPS value satisfy local build, test, target or licence proof.
+
+
+### 2026-10-27 — Approvals-parent och leveransstatus är separata kontroller
+
+Prova även den katalog där OpenClaw skapar atomiska approvals-temporärfiler, inte bara agentprofilen. Ge aldrig hela `.openclaw` skrivrättighet för att få provet grönt. En förkontroll ska bara röra create-only slumpfiler och stoppa före claim; `ExecCondition` med exit 2 undviker omstartsflapp som `ExecStartPre` inte skyddas mot av RestartPreventExitStatus. Ett modellsvar eller runnerns completed är inte uppdragsacceptans; granska den verkliga hostrunnern och kräv betrodd separat verifiering. Behåll okänd kostnad och historik, ingen blind rerun. Oberoende review hittade att vanlig rename kunde skriva över en konkurrerande provmålfil; använd atomisk no-replace och pröva kollisionen.

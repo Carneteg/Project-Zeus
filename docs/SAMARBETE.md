@@ -406,3 +406,8 @@ Reviewn på `e008ea2852ba60a31ae2adb1a8da051bee5d8dae` gav ingen ACK och två å
 ### 2026-10-26 — Codex: PR249 sista P2-rättelsen
 
 Reviewn på `48b0b6208592e10fb5855b5a3793d1b90f831966` gav ingen ACK och en P2: godtycklig HTTPS-URL kunde räknas som implementationsbevis. `evidence` begränsas nu till säkra repo-relativa existerande filer i schema och validator; externa licens-URL:er ligger separat i `license.evidence`. Negativa tester täcker URL-only för både trial och prototype_offline. Ny full CI och ny exakt-head-review krävs; alla tidigare reviews är ersatta.
+
+
+### 2026-10-27 — Codex: Kain-förkontroll, ingen rättad drift påstås
+
+Tobias beställde rättning av Kains EROFS och falska completed. Bas main9c99ce7. Root äger ny preflight/test, servicevillkor, README och ny KAIN-RECOVERY-rapport; poller.py/testfilen i #244 rörs inte. En separat faktiskt anropad Codex-läsgranskare reproducerade resultatsvagheten, hittade P2 i probens rename och omgranskade no-replace-rättningen utan blockerare.57/57 fokuserade prov + compile gröna. Kimi/Kain har faktiskt kvitterat värddiagnostik och påbörjat stopp; verifierat slutkvitto inväntas. Inga nya Zeus-provideranrop, SQL-skrivningar, kostnadsavräkningar, permissionbreddningar, paketinstallationer eller omkörningar. Extern utvecklings-/CI-/chattkostnad okänd. Kandidaten detekterar saknad skrivförmåga men reparerar varken approvals-lagring eller historisk leveransstatus; full sluthead-CI/review och värdprov kvarstår.

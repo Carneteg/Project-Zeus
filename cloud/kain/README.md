@@ -69,8 +69,29 @@ Enheten behåller därför `ProtectHome=read-only` och undantar endast
 `~/.openclaw/agents/kain-main` tillsammans med repot och pollerns spool.
 Ändra aldrig detta till `ProtectHome=false` eller en skrivbar `~/.openclaw`.
 
+### Förkontroll före claim (2026-10-27)
+
+`ExecCondition` kör `python3 -m cloud.kain.preflight` före pollern, under
+samma systemd-skydd. Provet skapar endast slumpnamngivna privata provfiler,
+verifierar skrivning/läsning/fsync/atomiskt namnbyte och städar sina egna filer.
+Inga konfigurations-, approvals- eller tokenfiler öppnas. Ingen gateway,
+OpenClaw-process eller modell anropas. Ett fel ger en fast kontrollkod och
+exit 2: tjänsten förblir inaktiv utan automatisk omstart för detta utfall.
+
+Förkontrollen omfattar repo, pollerns state, `kain-main`-profilen **och den
+överordnade `~/.openclaw`-katalogen**. Det sista fångar det observerade felet
+med `.exec-approvals.<pid>.<uuid>.tmp`, som ett prov i endast profilkatalogen
+missade. Den nuvarande snäva enheten förväntas därför blockera den installerade
+OpenClaw-versionen vid `exec_approvals_parent`. Det är ett upptäckt hinder,
+inte en reparerad skrivväg eller ett skäl att öppna katalogen.
+
+Godkänd förkontroll bevisar bara filsystemsförmåga vid provtillfället, aldrig
+utfört uppdrag eller verifierad leverans. Den här profilen och standardvägen
+är uttryckliga; annan OpenClaw-state/profil kräver en separat granskad ändring.
+Se `docs/cloud/KAIN-RECOVERY-20261027.md` för status- och införandegrindar.
+
 Innan tjänsten aktiveras ska samma mount-sandbox provas nätverksfritt med en
-skriv/läs/radera-probe i exakt agentkatalog. Provet får inte läsa tokenfilen,
+skriv/läs/radera-probe i samtliga förkontrollens kataloger. Provet får inte läsa tokenfilen,
 anropa gatewayn eller starta en modell. Först därefter får ett separat,
 budgetreserverat liveprov övervägas.
 

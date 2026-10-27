@@ -1421,3 +1421,12 @@ Reviewn på `e008ea2852ba60a31ae2adb1a8da051bee5d8dae` är ersatt och gav ingen 
 ### 2026-10-26 — PR249: slutlig exakt-head-granskning efter URL-evidensrättelse
 
 Reviewn på `48b0b6208592e10fb5855b5a3793d1b90f831966` är ersatt och gav ingen ACK. Kontrollera aktuell PR-head: `evidence` för trial/prototype/adopted ska endast acceptera säkra repo-relativa `is_file()`-filer; godtyckliga HTTPS-URL:er ska nekas. Externa licens-URL:er ska fortsatt fungera endast i `license.evidence` med exakt repo+commit. Kör riktade registertester och full CI på samma SHA. Ingen runtime, SQL, modell, installation, hemlighet, automation eller merge ingår.
+
+
+### 2026-10-27 — KAIN-RECOVERY: förkontroll före claim, separat runnerdiagnostik
+
+Tobias beställde rättning efter nattstatusen. Job567bea98-7ecb-4900-adf9-9faeea7596b6/taskf7cf491d-346b-4260-93a0-15382d239f95 är completed men resultatet säger STOPP/EROFS och ingen fil/testleverans. Central kostnad är okänd och historiken lämnas orörd. Instansens färska claim-puls är inte arbetsförmåga.
+
+Granska exakt sluthead för `codex/kain-preflight-20261027`: endast nätverksfri guard och prov, ExecCondition före start samt dokumentation. Den skriver bara egna slumpfiler; renameat2(RENAME_NOREPLACE) skyddar befintliga filer. Ingen sandbox breddas. Nuvarande version förväntas blockera vid exec_approvals_parent under den befintliga snäva enheten, inte påstå reparation.57/57 lokala Kainprov och separat Codex-blobbreview utan blockerare efter P2-rättning. Full CI och ny exakt-head-review krävs.
+
+Värddiagnostiken är faktiskt mottagen av Kimi/Kain via den autentiserade sessionen: stoppa endast pollern, redovisa installerad kod/enhet och läs faktisk hostrunner utan secrets, inga nya claims/modellprov/policyändringar. Slutresultat inväntas. Pollern tolkar inte exit0 som completed själv; hostrunnern producerar statusen. Resultaträttningen måste baseras på betrodd uppdragsacceptans, inte STOPP-text eller modellens verified-flagga. `poller.py`/test ägs redan av #244 och får inte parallelländras; kvitterad handoff eller avslutad integration krävs. Se docs/cloud/KAIN-RECOVERY-20261027.md.
