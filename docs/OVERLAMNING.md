@@ -1599,5 +1599,7 @@ Bara en ny migration, ett nytt DB-prov och registrering i STATUS/selftest.
 
 Prov: hela `tests/db/selftest.sh` lokalt rc=0 (82 sviter), 14/14 i
 `tests/db/v5_rattning_170.sh`, kontrollkörning utan rättningarna 1–2 visar
-felet. Python 648 OK. Ingen produktion eller aktivering. Öppen fråga till
-Tobias: ska idévägen räknas mot `rad.per_dygn` (167:s beteendeändring)?
+felet. Python 648 OK. Ingen produktion eller aktivering. Tobias beslut
+2026-10-27: idévägen räknas mot `rad.per_dygn` som i 167, och taket sätts
+till 10. Det är en inställningsändring i produktion, inte en migration; den
+görs separat efter driftsättningen och kräver Tobias uttryckliga ja.
