@@ -1554,3 +1554,13 @@ Exakt-head-bevis: Kontrakt-run `40462327130` 4/4 success, preflight `40462327177
 ### 2026-10-27 — Repoåterbruk: exakt-head-review för #254
 
 Oberoende läsgranskning av exakt `1e141b78230eef47c302d725d72e5307238004f1` gav ACK utan P0/P1/P2. Granskaren verifierade samtliga åtta synliga ZIP-hashar (sju unika snapshots), sju licensbevis, tolv utvalda filfingeravtryck, repoidentiteter, reference-only-status och den stabila ID-baserade registerregressionen. Kontrakt `40464895415` är 4/4 grönt och Vercel 3/3 grönt på samma head. Ändringen kör, installerar, importerar eller adopterar ingen upstreamkod och ger inget driftmandat; OpenClaw återinförs inte. Extern Zeus-providerkostnad: 0 kr.
+
+
+## 2026-10-27 — Oberoende review: Kain paket A / PR #259
+
+- **Reviewer:** GPT-6 Astra, separat skrivskyddad granskningsroll (inte byggaren).
+- **Granskad kod-head:** `e15e4ce6a3af9d3c9df5b25597c7381c5b2ef03d` mot `58127e26df8e02bb12902d19fa17157fd8fb75ad`.
+- **Utfall:** slutlig merge-ACK; inga kvarvarande P0/P1/P2.
+- **CI:** run `40475585654` completed/success, 4/4 obligatoriska jobb. PostgreSQL-jobb `122092891468`: migration 168, 88 sviter och 563/563 tester, inklusive pre-insert-låsning, sticky job/task/reservation-livscykel, GUC-spoof, tvåsessionskonsumtion, lost ACK, enkel kostnadsbokföring och append-only audit.
+- **Rättat under review:** försök/fence-bypass efter okänd effekt; legacy-terminalvägar; task-/reservationsbypass; claimed→running-regression; pre-insert-race mot central task/reservation.
+- **Avgränsning:** ACK gäller merge av schema/testkod. Ingen installation, produktionsaktivering, modelltrafik eller drift-ACK.
