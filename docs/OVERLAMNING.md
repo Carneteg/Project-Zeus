@@ -1554,3 +1554,21 @@ Exakt-head-bevis: Kontrakt-run `40462327130` 4/4 success, preflight `40462327177
 ### 2026-10-27 — Repoåterbruk: exakt-head-review för #254
 
 Oberoende läsgranskning av exakt `1e141b78230eef47c302d725d72e5307238004f1` gav ACK utan P0/P1/P2. Granskaren verifierade samtliga åtta synliga ZIP-hashar (sju unika snapshots), sju licensbevis, tolv utvalda filfingeravtryck, repoidentiteter, reference-only-status och den stabila ID-baserade registerregressionen. Kontrakt `40464895415` är 4/4 grönt och Vercel 3/3 grönt på samma head. Ändringen kör, installerar, importerar eller adopterar ingen upstreamkod och ger inget driftmandat; OpenClaw återinförs inte. Extern Zeus-providerkostnad: 0 kr.
+
+
+### 2026-10-27 — Till oberoende reviewer: paket B isolerad Kain-launcher
+
+Granska hela diffen för `codex/kain-isolated-launcher-20261027` mot paket A
+`9e16eacf34004789c6e7a2db3381beb8f86e7225`. Kontrollera särskilt att lokal
+Git-konfiguration/attributes inte kan köra filter, textconv eller hooks; att
+.git/common-dir är unik och dold/read-only; att modellen endast kan skriva
+allowlistens exakta filer; att cgroupmedlemskap, inte processgrupp, bär
+TERM→KILL→wait över setsid/double-fork; samt att verifierarfasen är read-only,
+nätverkslös och secretsfri. Kräv full CI på exakt sluthead.
+
+14/14 fokuserade offlineprov och py_compile är gröna. Kernel-hostacceptansen är
+fortsatt blockerad och får inte godkännas från mockbevis: denna miljö saknar
+skrivbar delegerad cgroup och nekar bubblewraps nätverksnamespace. Kandidaten är
+inte kopplad till runner/poller/verifierare/replayledger och kan inte ge
+completed. Ingen merge, installation, tjänstestart, modelltrafik, SQL eller
+produktion; extern providerkostnad 0 kr och CI-kostnad okänd.
