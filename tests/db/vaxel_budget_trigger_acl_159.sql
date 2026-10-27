@@ -52,7 +52,7 @@ insert into public.zeus_vaxel_log (
 select
   workspace_id, task_id, 'klassa', provider, model, 1, 'reserverad', 0.01,
   'selftest', 'selftest-159', 'selftest-159-service-role',
-  'zeus-governance-v1', '581503cf8c6d5600f7f4e136f2c574baeca9da7fcb5010022dda5b4c972060eb'
+  'zeus-governance-v2', '9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd'
 from zeus_acl_fixture;
 
 reset role;

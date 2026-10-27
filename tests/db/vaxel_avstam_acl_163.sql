@@ -36,7 +36,7 @@ begin
     styrkontrakt_version, styrkontrakt_sha256)
   values (ws, tid, 'research', 'anthropic', 'claude-haiku-5-5',
     1, 'reserverad', 0, 'selftest', 'larande:' || key || ':research:1', 1000, 1,
-    'zeus-governance-v1', '581503cf8c6d5600f7f4e136f2c574baeca9da7fcb5010022dda5b4c972060eb')
+    'zeus-governance-v2', '9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd')
     returning id into lid;
   update zeus_vaxel_log set status='osaker' where id=lid;
   insert into avstam_fixture
@@ -202,8 +202,8 @@ begin
      or (result->>'kostnad_sek')::numeric is distinct from 0.020001
      or not exists (select 1 from zeus_vaxel_log where id=f.log_id
        and status='klar' and kostnad_sek=0.02 and fel like '%avstämd av ägaren%'
-       and styrkontrakt_version='zeus-governance-v1'
-       and styrkontrakt_sha256='581503cf8c6d5600f7f4e136f2c574baeca9da7fcb5010022dda5b4c972060eb')
+       and styrkontrakt_version='zeus-governance-v2'
+       and styrkontrakt_sha256='9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd')
      or (select count(*) from agent_events where task_id=f.task_id
        and event_type='vaxel_avstamd' and data->>'anrop_id'=f.log_id::text
        and (data->>'kostnad_sek')::numeric=0.020001

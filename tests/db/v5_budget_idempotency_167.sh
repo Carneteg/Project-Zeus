@@ -515,7 +515,7 @@ begin
     raise exception 'fel indexnyckel accepterades';
   exception when others then
     if sqlerrm = 'fel indexnyckel accepterades'
-       or sqlerrm not like '167 kräver migration 164%' then
+       or sqlerrm not like '169 kräver migration 164%' then
       raise;
     end if;
   end;
@@ -532,7 +532,7 @@ begin
     raise exception 'icke-unikt index accepterades';
   exception when others then
     if sqlerrm = 'icke-unikt index accepterades'
-       or sqlerrm not like '167 kräver migration 164%' then
+       or sqlerrm not like '169 kräver migration 164%' then
       raise;
     end if;
   end;
@@ -551,7 +551,7 @@ begin
     raise exception 'smalare partialindex accepterades';
   exception when others then
     if sqlerrm = 'smalare partialindex accepterades'
-       or sqlerrm not like '167 kräver migration 164%' then raise; end if;
+       or sqlerrm not like '169 kräver migration 164%' then raise; end if;
   end;
 end \$narrow_predicate\$;
 rollback;
