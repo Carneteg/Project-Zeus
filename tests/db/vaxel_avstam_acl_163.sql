@@ -157,7 +157,7 @@ begin
 end $$;
 drop trigger selftest_avstam_audit on public.agent_events;
 
-do $
+do $$
 declare f avstam_fixture; bad numeric;
 begin
   select * into strict f from avstam_fixture;
@@ -178,9 +178,9 @@ begin
        and data->>'anrop_id'=f.log_id::text) then
     raise exception 'non-finite settlement changed log, capability or audit';
   end if;
-end $;
+end $$;
 
-do $
+do $$
 declare f avstam_fixture; result jsonb;
 begin
   select * into strict f from avstam_fixture;
