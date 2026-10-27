@@ -617,3 +617,8 @@ Migration 164 ska genereras från exakt granskad 163 och bevara den privata, tra
 ### 2026-10-27 — Varje migration i en stack måste vara säker även om nästa omdefinierar funktionen
 
 En senare migration som nekar NaN/±Infinity reparerar inte att en tidigare migration tillfälligt accepterar värdet. Samordnad installation minskar fönstret men ersätter inte ett säkert mellanläge. Prova därför varje migrationsgräns separat och lägg regressionsprovet i den första migration som introducerar funktionen.
+
+
+### 2026-10-27 — Verifiera dollar-quoting efter programmatisk GitHub-redigering
+
+JavaScript `String.replace` tolkar `$$` i en ersättningssträng som en ensam dollarteckenliteral. När PostgreSQL-block skapas programmässigt ska ersättningen därför vara en funktion, och den nya Git-blobben ska jämföras mot den gamla innan refen flyttas. Läs dessutom den publicerade filen eller låt syntaxprovet verifiera exakt head; en skapad commit kan vara tom.
