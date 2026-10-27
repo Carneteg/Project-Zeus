@@ -1533,3 +1533,8 @@ Granska hela diffen på exakt sluthead, särskilt pollerfencing/okänd kostnad e
 ### 2026-10-27 — PR #253: P1 i migration 163 rättad före review
 
 Oberoende läsgranskning av den gamla #241-headen hittade att ägaravstämningen i 163 endast nekade negativa belopp; PostgreSQL `numeric NaN` kunde passera. Den konsoliderade grenen rättar 163 med samma explicit ändlighetskontroll som 164 och ett återrullat prov för `NaN`, `Infinity` och `-Infinity` som kräver oförändrad logg, tom capability-tabell och ingen audit. Det gamla reviewdokumentet märks superseded. Ingen produktion, SQL, Edge, host, secret, routing, tjänst eller modell ändras. Ny exakt-head CI och oberoende review krävs.
+
+
+### 2026-10-27 — PR #253: separat 163-migrationsgräns efter P2-review
+
+Oberoende exakt-head-review fann att NaN/±Infinity-regressionen kördes först efter 164 och därför provade 164:s omdefinierade funktion, inte 163:s mellanläge. DB-köraren anropar nu samma rollback-fixtur direkt efter applicerad 163 och behåller slutstackprovet efter 166. Ny full CI och ny exakt-head-review krävs; inget tidigare grönt head gäller.

@@ -505,3 +505,8 @@ Rereview28978 fann även P2 i återstartsvägen: result_ready med NULL och compl
 ### 2026-10-27 — Codex: P1-rättning på integrationsgren #253
 
 Review av den ersatta #241-headen visade en icke-finit kostnadslucka i migration 163. Skrivägare Codex/root rättar endast 163, dess rollback-fixtur och append-only bevis: `NaN` och `±Infinity` nekas före context/logg/audit. Acceptans är grön full CI och ny oberoende review på exakt ny #253-head. Ingen drift- eller leverantörseffekt; 0 kr extern kostnad.
+
+
+### 2026-10-27 — Codex: P2 rättad, 163 provas före 164
+
+Reviewern fann att slutstackens regression inte bevisade den enskilda 163-gränsen. `tests/db/selftest.sh` kör nu 163:s avstämnings-/ACL-fixtur omedelbart efter 163 och igen efter hela 163→164→165→166-stackens installation. Ingen drift- eller leverantörseffekt; ny exakt-head CI/review krävs.

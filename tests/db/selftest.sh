@@ -32,6 +32,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
     $Q -d "$DB" -f "$DIR/kain_unknown_cost_166.sql"
   fi
   applicera "$f"
+  if [ "$(basename "$f")" = "163_zeus_styrkontrakt.sql" ]; then
+    # Bevisa 163:s egen mellanversion före 164:s CREATE OR REPLACE.
+    $Q -d "$DB" -f "$DIR/vaxel_avstam_acl_163.sql"
+  fi
   nr=$(basename "$f" | cut -c1-3)
   kvar=""
   for u in $uppskjutna; do
