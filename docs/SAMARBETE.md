@@ -515,3 +515,14 @@ Reviewern fann att slutstackens regression inte bevisade den enskilda 163-gräns
 ### 2026-10-27 — Codex: #253 följer OpenClaw-fri runtime
 
 Reviewern fann en inkompatibel legacyändring mot installerad OpenClaw. De två legacy-runnerfilerna återställs byteidentiskt till `main@b6e054b6470c576207606ffefd265cb11bf315a7`; styrkontraktstestet binds till Edge-Växeln och verifierar att Kains aktuella runner saknar OpenClaw-sökväg/message-file. Ingen drift, secret, modell eller kostnad. Ny exact-head CI/review krävs.
+
+### 2026-10-27 — Codex: framåtriktad avveckling av Kain
+
+- **Skrivägare:** Codex/root; bas `main@cec3387aefd832079dbc29476622874dd8e41364`; gren `codex/decommission-kain-20261027`.
+- **Beslut:** ägaren pensionerar Kain helt; paket B/#260 är stängd utan merge.
+- **Dataskydd:** 149–168 skrivs inte om. 169 kräver verifierat värdstopp/terminalt arbete och arkiverar privata rader i en
+  generisk owner-only tabell och lämnar okänd central kostnad okänd.
+- **Effekter:** ingen migration installeras, Edge Function avpubliceras inte och
+  hosttjänsten avinstalleras inte i denna repo-PR. Extern providerkostnad 0 kr.
+- **Grind:** separat exakt-head-review och fyra gröna obligatoriska kontroller
+  före merge; destruktiv produktions-SQL kräver nytt uttryckligt ägarbeslut.

@@ -26,13 +26,11 @@ Deno.test("classification: catalog, adapters, tests, live proof and separate run
     assert.equal(providerAvailability(id).implemented, true, id);
     assert.equal(providerAvailability(id, true, true).callable, true, id);
   }
-  for (const id of ["openai", "gemini_aistudio", "deepinfra", "nebius", "jev", "kain", "openclaw", "unknown"]) {
+  for (const id of ["openai", "gemini_aistudio", "deepinfra", "nebius", "jev", "unknown"]) {
     assert.equal(providerAvailability(id).implemented, false, id);
     assert.equal(providerAvailability(id, true, true).callable, false, id);
   }
   assert.equal(providerAvailability("jev").execution_path, "owner_trial_only");
-  assert.equal(providerAvailability("kain").execution_path, "separate_runner");
-  assert.equal(providerAvailability("openclaw").execution_path, "separate_runner");
 });
 
 Deno.test("activation: absent/shadow preserve flow, unknown policies close and attestations bind exact route", () => {

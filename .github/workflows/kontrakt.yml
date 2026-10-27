@@ -26,9 +26,6 @@ jobs:
         run: |
           python3 -m unittest discover -s cloud -v
           python3 cloud_runtime.py --preflight
-      - name: Kain-pollerns lease, omstart och säkerhetskontrakt (149)
-        run: python3 -m unittest cloud.kain.test_kain_poller -v
-
   sites:
     name: Kommandobryggans klienttester
     runs-on: ubuntu-latest
@@ -138,15 +135,3 @@ jobs:
         run: deno check supabase/functions/marknadsdata/index.ts
       - name: Deno-tester marknadsdata (117)
         run: deno test --allow-read supabase/functions/marknadsdata/
-      - name: Typkontroll Kain-gateway (149)
-        run: deno check supabase/functions/kain-gateway/index.ts
-      - name: Deno-tester Kain-gateway (149)
-        run: deno test --allow-read supabase/functions/kain-gateway/
-      - name: Kain-gateway HTTP-kontrakt utan nätverk (149)
-        run: node --experimental-strip-types supabase/functions/kain-gateway/http-test.mjs
-      - name: Renderad Kain-systemd får skriva endast i repo och spool
-        run: |
-          rendered="$(mktemp)"
-          sed "s|__REPO__|$PWD|g" cloud/kain/kain-poller.service > "$rendered"
-          ! grep -q "__REPO__" "$rendered"
-          grep -F "ReadWritePaths=$PWD %h/.local/state/kain" "$rendered"

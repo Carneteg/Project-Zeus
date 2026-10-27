@@ -109,6 +109,6 @@ export function providerAvailability(provider: string, liveVerified = false, pri
   const live_verified = implemented && tested && liveVerified === true;
   return { catalogued, implemented, tested, live_verified,
     callable: catalogued && implemented && tested && live_verified && priceFresh === true,
-    execution_path: provider === "kain" || provider === "openclaw" ? "separate_runner" :
-      provider === "jev" ? "owner_trial_only" : implemented ? "vaxel" : "catalogue_only" };
+    execution_path: provider === "jev" ? "owner_trial_only" :
+      implemented ? "vaxel" : "catalogue_only" };
 }

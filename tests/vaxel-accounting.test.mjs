@@ -139,10 +139,10 @@ for (const scenario of ['legacy', 'shadow', 'enforce-ok', 'budget-denied', 'miss
   'expires-during-auth', 'expires-at-receipt', 'expires-at-reservation', 'revoke-at-receipt',
   'revoke-during-secret', 'revoke-at-reservation', 'generation-during-secret', 'same-generation-edit-during-secret',
   'snapshot-read-fails', 'snapshot-missing', 'snapshot-invalid-version', 'snapshot-wrong-route',
-  'snapshot-duplicate-prices', 'snapshot-missing-price', 'snapshot-price-mismatch', 'price-changes-during-secret', 'cancel-finish-fails', 'openai', 'gemini_aistudio', 'deepinfra', 'nebius', 'jev', 'kain', 'openclaw']) {
+  'snapshot-duplicate-prices', 'snapshot-missing-price', 'snapshot-price-mismatch', 'price-changes-during-secret', 'cancel-finish-fails', 'openai', 'gemini_aistudio', 'deepinfra', 'nebius', 'jev']) {
   test(`availability HTTP: ${scenario}`, async () => {
     const provider = ['anthropic', 'gemini_vertex_eu', 'mistral', 'moonshot', 'openai', 'gemini_aistudio',
-      'deepinfra', 'nebius', 'jev', 'kain', 'openclaw'].includes(scenario) ? scenario : 'anthropic';
+      'deepinfra', 'nebius', 'jev'].includes(scenario) ? scenario : 'anthropic';
     const route = {ordning:1, provider, model:'test-model'};
     const price = {provider, model:route.model, tier:'standard', aktiv:true, sek_per_mtok_in:10, sek_per_mtok_out:30};
     const receiptId = '00000000-0000-0000-0000-000000000001';

@@ -627,3 +627,12 @@ JavaScript `String.replace` tolkar `$$` i en ersättningssträng som en ensam do
 ### 2026-10-27 — Porta inte legacy-runnern in i en ersättningsarkitektur
 
 När en stack byggdes före beslutet att ersätta OpenClaw kan dess övriga migrations- och pollerändringar fortfarande vara giltiga, men runnerändringen måste omprövas mot aktuell main. Återställ legacy-runnern oförändrad och bind nya governanceprov till den faktiska Växelvägen; att förbättra eller testa ett inkompatibelt OpenClaw-CLI skapar falsk driftberedskap.
+
+### 2026-10-27 — Pensionera en exekverare utan att radera ekonomiskt bevis
+
+Ta bort runtime, kö-API och privata tabeller framåtriktat; skriv aldrig om
+applicerade migrationer. Arkivera tabellpayload i en generisk owner-only yta
+före DROP, stoppa icke-terminalt arbete och behåll central `okand_kostnad`.
+Normalisera bara ett äldre artefaktbelopp till `NULL`, aldrig till noll, så att
+den generiska ägaravstämningen senare kan bokföra ett verifierat belopp. Skilj
+repoavveckling från hostavinstallation och Edge-undeploy.
