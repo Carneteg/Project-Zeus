@@ -1710,6 +1710,24 @@ Tobias order 2026-10-27 (steg 2 i dashboardordern, mockup C). Orderkvitto i
   - Styrning (board, råd, idéunderlag) räknas inte till något område.
 - Portföljen läser nu också `agent_tasks.projekt_typ`. Inga skrivningar,
   ingen SQL. Läsfel för systemkartan och tilläggen visas som okända.
+## 2026-10-27 — Claude: projektsidan rättad efter Codex REQUEST_CHANGES (#268)
+
+- **P1, uppdrag via `projekt_id`:** projektsidan läser projektets uppdrag
+  själv. Läsningen omfattar både `board_project_id` och `projekt_id` (081),
+  har ett tak på 500 och visar minimivärden när taket nås. Portföljens
+  globala lista används inte längre här.
+- **P1, okänt underlag:** okändhet bärs per område och kolumn. Det gäller
+  uppdrag, karta och tillägg. Fliksiffror och kolumner visar då "okänt" eller
+  "minst N". Ett klart uppdrag ersätter aldrig en okänd karta som
+  verifierat byggt.
+- **P2, misslyckade uppdrag:** de räknas inte längre som pågående. De visas
+  som en felrad i området med hänvisning till Körningar.
+- **P2, flikarna:** de följer nu hela flikmönstret:
+  - en tabbstopp;
+  - pilar, Home och End;
+  - `aria-controls` och `tabpanel`;
+  - fokus återställs efter omritning.
+
 ## 2026-10-27 — Claude: Översiktens lägesrader
 
 Tobias order 2026-10-27, steg 4 i dashboardordern, enligt placeringsförslaget.
