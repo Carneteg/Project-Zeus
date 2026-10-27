@@ -15,7 +15,7 @@ class GovernanceContractTests(unittest.TestCase):
     def test_required_invariants(self):
         value = json.loads(CONTRACT.read_text(encoding="utf-8"))
         self.assertEqual(value["schema_version"], 1)
-        self.assertEqual(value["governance_version"], "zeus-governance-v1")
+        self.assertEqual(value["governance_version"], "zeus-governance-v2")
         self.assertEqual(value["execution"], {
             "cloud_only": True,
             "local_worker_allowed": False,

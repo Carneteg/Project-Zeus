@@ -151,7 +151,12 @@ begin
 end $$;
 
 -- V5 is generic Zeus infrastructure. Migration 167 originally coupled its
--- install check to Kain 166; after retirement it depends only on 163–165.
+-- install check to Kain 166. Replace it only where V5 is already installed;
+-- production may retire Kain directly from 159 without installing 160–168.
+do $replace_v5$
+begin
+  if to_regprocedure('public.zeus_v5_installationskrav()') is not null then
+    execute $definition$
 create or replace function public.zeus_v5_installationskrav()
 returns void language plpgsql security definer set search_path = public as $$
 declare
@@ -206,6 +211,41 @@ begin
     raise exception '169 kräver migration 165 (exakt molnfilpolicy)';
   end if;
 end $$;
+$definition$;
+  end if;
+end
+$replace_v5$;
+
+-- Removing two inactive Kain-specific gates changes the governance bytes.
+-- Existing tasks retain v1; installations with governance 163 get an
+-- append-only v2 activation that matches the Edge embedding exactly.
+do $governance_v2$
+declare
+  v_sha constant text := '9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd';
+begin
+  if to_regclass('public.zeus_styrkontrakt') is not null then
+    if exists (
+      select 1 from public.zeus_styrkontrakt
+       where version = 'zeus-governance-v2' and sha256 <> v_sha
+    ) then
+      raise exception '169 spärr: governance v2 finns med annan SHA';
+    end if;
+    insert into public.zeus_styrkontrakt(version, sha256, godkand_av)
+    select 'zeus-governance-v2', v_sha, 'Tobias'
+     where not exists (
+       select 1 from public.zeus_styrkontrakt
+        where version = 'zeus-governance-v2'
+     );
+    if not exists (
+      select 1 from public.zeus_styrkontrakt_aktiv()
+       where version = 'zeus-governance-v2' and sha256 = v_sha
+    ) then
+      insert into public.zeus_styrkontrakt_aktivering(version, aktiverad_av)
+      values ('zeus-governance-v2', 'Tobias');
+    end if;
+  end if;
+end
+$governance_v2$;
 
 alter table public.agent_tasks
   drop constraint if exists agent_tasks_kain_cost_finite_166;
@@ -300,9 +340,19 @@ begin
   end if;
   if pg_get_functiondef('public.zeus_uppdrag_budget_guard()'::regprocedure)
        like '%zeus.kain_fn%'
-     or lower(pg_get_functiondef('public.zeus_v5_installationskrav()'::regprocedure))
-       like '%kain%' then
+     or (to_regprocedure('public.zeus_v5_installationskrav()') is not null
+         and lower(pg_get_functiondef(
+           to_regprocedure('public.zeus_v5_installationskrav()')
+         )) like '%kain%') then
     raise exception '169 självkontroll: generisk Zeus-kod är fortfarande Kain-kopplad';
+  end if;
+  if to_regclass('public.zeus_styrkontrakt') is not null
+     and not exists (
+       select 1 from public.zeus_styrkontrakt_aktiv()
+        where version = 'zeus-governance-v2'
+          and sha256 = '9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd'
+     ) then
+    raise exception '169 självkontroll: governance v2 är inte aktivt';
   end if;
 end
 $verify$;

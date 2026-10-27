@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "governance_version": "zeus-governance-v1",
-  "effective_date": "2026-10-25",
+  "governance_version": "zeus-governance-v2",
+  "effective_date": "2026-10-27",
   "execution": {
     "cloud_only": true,
     "local_worker_allowed": false,

@@ -26,10 +26,16 @@ class ExecutorRetirement169ContractTests(unittest.TestCase):
         budget = budget.split("create or replace function public.zeus_uppdrag_reservation_avstam", 1)[0]
         self.assertNotIn("zeus.kain_fn", budget)
         v5 = SQL.split("create or replace function public.zeus_v5_installationskrav()", 1)[1]
-        v5 = v5.split("alter table public.agent_tasks", 1)[0].lower()
+        v5 = v5.split("$definition$;", 1)[0].lower()
         self.assertNotIn("kain", v5)
         self.assertIn("('163', 'zeus_styrkontrakt')", v5)
         self.assertIn("('165', 'moln_exakt_filpolicy')", v5)
+
+    def test_governance_v2_is_append_only_and_hash_bound(self):
+        self.assertIn("version = 'zeus-governance-v2' and sha256 <> v_sha", SQL)
+        self.assertIn("insert into public.zeus_styrkontrakt(version, sha256, godkand_av)", SQL)
+        self.assertIn("insert into public.zeus_styrkontrakt_aktivering", SQL)
+        self.assertIn("9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd", SQL)
 
     def test_runtime_surface_is_dropped_and_worker_disabled(self):
         for table in (

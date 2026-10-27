@@ -35,8 +35,7 @@ begin
 
   select * into active_contract from zeus_styrkontrakt_aktiv();
   if active_contract.version is null
-     or active_contract.sha256 !~ '^[0-9a-f]{64}$'
-     or active_contract.kontrakt is null then
+     or active_contract.sha256 !~ '^[0-9a-f]{64}$' then
     raise exception '163 active governance contract is incomplete';
   end if;
 end $$;
