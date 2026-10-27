@@ -49,6 +49,24 @@ assert(source.includes('Synkjobbet har inte skrivit något arbetsläge än'),'en
 assert(!/service_role|SUPABASE_SERVICE|\.rpc\(|\.insert\(|\.update\(|\.delete\(/.test(source),'bygglogg läser bara och har ingen servernyckel');
 assert(source.includes("esc(p.sak)")&&source.includes("esc(p.lank)"),'all text från databasen escapas');
 
+// Codex P2 (#267): en känd blockerad post och en okänd blockeringskälla ger "minst N" både i räknaren
+// och i blockerad-rubriken, aldrig ett exakt N.
+{
+  const host={innerHTML:''};
+  const dom={$:id=>id==='zeusDevelopment'?host:null,esc:x=>String(x),blockerDate:()=>'idag',utvDatum:()=>'idag',
+    ARBETSLAGE_ANSVARIG:{},ARBETSLAGE_CI:{},ARBETSLAGE_PR:{},VIEW_LABELS:{},VIEW_DESCRIPTIONS:{},ZEUS_VYER:[],oppnaFlikar:['overview'],
+    flikSpara(){},FLIK_NYCKEL:'k',loadThin:async()=>{},location:{hash:''},window:{addEventListener(){}},
+    document:{createElement:()=>({}),head:{append(){}},addEventListener(){}},
+    thinData:{zeus_arbetslage:{rows:[],error:false},zeus_bestallning_status:{rows:[],error:false},zeus_bygguppdrag:{rows:[],error:false},zeus_felko:{rows:[],error:true}},
+    utvCorePosts:()=>[{titel:'Eskalerad beställning',lage:'blockerat',ansvarig:'Zeus byggkedja',datum:'2026-10-27T10:00:00Z'}]};
+  vm.createContext(dom);vm.runInContext(source+';this.renderBygglogg=renderBygglogg;',dom);
+  dom.renderBygglogg();
+  const html=host.innerHTML;
+  assert(html.includes('<small>Blockerat</small><b>minst 1</b>'),'räknaren visar minst 1');
+  assert(html.includes('<h3>Blockerat · minst 1</h3>'),'blockerad-rubriken visar minst 1');
+  assert(!/Blockerat · 1</.test(html)&&!html.includes('<small>Blockerat</small><b>1</b>'),'inget exakt tal när en källa är okänd');
+  assert(html.includes('Felkön kunde inte läsas'));
+}
 const layout=fs.readFileSync(__dirname+'/src/layout.html','utf8');
 assert(layout.includes('data-view-link="zeus">Zeus bygglogg<'),'Zeus bygglogg finns i sidomenyn');
 assert(!layout.includes('data-view-link="utveckling"')&&!layout.includes('data-view-link="ai-work"'),'Utveckling och AI-arbete är inte egna menyval');
