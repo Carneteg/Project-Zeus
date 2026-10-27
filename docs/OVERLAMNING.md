@@ -1710,3 +1710,19 @@ Tobias order 2026-10-27 (steg 2 i dashboardordern, mockup C). Orderkvitto i
   - Styrning (board, råd, idéunderlag) räknas inte till något område.
 - Portföljen läser nu också `agent_tasks.projekt_typ`. Inga skrivningar,
   ingen SQL. Läsfel för systemkartan och tilläggen visas som okända.
+## 2026-10-27 — Claude: Översiktens lägesrader
+
+Tobias order 2026-10-27, steg 4 i dashboardordern, enligt placeringsförslaget.
+Bygger på #268. Ny modul: `sites-admin/src/js/26c-oversikt-rader.js`, som
+lägger två klickbara rader överst i Översikten:
+
+- **Zeus:** "N pågår · N väntar på dig", plus "· N blockerat" när något är
+  blockerat. Raden leder till Zeus bygglogg. Talen räknas med byggloggens
+  regler (26b) ur arbetsläget, byggkedjan och felkön.
+- **Projekt:** "N aktiva · N väntar på dig". Raden leder till portföljen.
+  Talen räknas med projektsidans regler (24c): förloppets `kraver_atgard`,
+  annars `waiting_on_owner`. Avvecklade projekt räknas inte.
+- **Läsfel:**
+  - en källa med läsfel ger "okänt" eller "minst N", aldrig 0;
+  - en misslyckad portföljläsning sägs ut.
+- Inga nya läsningar och inga skrivningar.
