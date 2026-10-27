@@ -56,7 +56,7 @@ def workflow_identity(env):
         if not raw_run.isdigit() or not raw_attempt.isdigit():
             raise ValueError()
         run, attempt = int(raw_run), int(raw_attempt)
-        if run <= 0 or not 1 <= attempt <= 100:
+        if run <= 0 or attempt != 1:
             raise ValueError()
         return run, attempt
     except ValueError:

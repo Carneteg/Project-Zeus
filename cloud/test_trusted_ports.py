@@ -76,6 +76,10 @@ class PortTests(unittest.TestCase):
         env = {'GITHUB_REPOSITORY':'Carneteg/Project-Zeus', 'GITHUB_REF':'refs/heads/main',
                'GITHUB_RUN_ID':'123', 'GITHUB_RUN_ATTEMPT':'1'}
         self.assertEqual(workflow_identity(env), (123,1))
+        env['GITHUB_RUN_ATTEMPT'] = '2'
+        with self.assertRaises(PublicationRejected):
+            workflow_identity(env)
+        env['GITHUB_RUN_ATTEMPT'] = '1'
         env['GITHUB_REF'] = 'refs/pull/80/merge'
         with self.assertRaises(PublicationRejected):
             workflow_identity(env)

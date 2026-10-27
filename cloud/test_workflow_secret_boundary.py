@@ -14,9 +14,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = {
     ".github/workflows/zeus-build-live.yml": {
-        "blob": "c60ece15748a98d9fb6cbeea2580022fd6e65fd4",
+        "blob": "b8e2baebc04d22ad172a82fb2c1720802920a8bc",
         "jobs": {
-            "prepare": {"ZEUS_PRODUKTER_TOKEN"},
+            "prepare": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_PRODUKTER_TOKEN"},
             "agent": {"SUPABASE_SERVICE_ROLE_KEY"},
             "publish": {
                 "SUPABASE_SERVICE_ROLE_KEY",
@@ -26,13 +26,14 @@ WORKFLOWS = {
             "reconcile": {"SUPABASE_SERVICE_ROLE_KEY"},
         },
         "placements": [
-            ("prepare", 2, "ZEUS_PRODUKTER_TOKEN"),
-            ("agent", 5, "SUPABASE_SERVICE_ROLE_KEY"),
-            ("publish", 6, "SUPABASE_SERVICE_ROLE_KEY"),
-            ("publish", 6, "ZEUS_PRODUKTER_TOKEN"),
-            ("publish", 6, "ZEUS_PUBLISH_GIT_TOKEN"),
-            ("reconcile", 3, "SUPABASE_SERVICE_ROLE_KEY"),
+            ("prepare", 2, "SUPABASE_SERVICE_ROLE_KEY"),
+            ("prepare", 4, "ZEUS_PRODUKTER_TOKEN"),
+            ("agent", 6, "SUPABASE_SERVICE_ROLE_KEY"),
+            ("publish", 7, "SUPABASE_SERVICE_ROLE_KEY"),
+            ("publish", 7, "ZEUS_PRODUKTER_TOKEN"),
+            ("publish", 7, "ZEUS_PUBLISH_GIT_TOKEN"),
             ("reconcile", 4, "SUPABASE_SERVICE_ROLE_KEY"),
+            ("reconcile", 5, "SUPABASE_SERVICE_ROLE_KEY"),
         ],
     },
     ".github/workflows/zeus-build-base.yml": {

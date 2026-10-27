@@ -13,6 +13,13 @@ HOST = 'zxxxmxrhvhxpvgqebqhb.supabase.co'
 COMMON = {'p_task', 'p_worker', 'p_run_id', 'p_run_attempt'}
 CHECKPOINT = COMMON | {'p_bygge', 'p_owner_run_id', 'p_owner_attempt'}
 METHODS = {
+    'zeus_v5_dispatch_reservera': ({'p_markor', 'p_bygg_task_id',
+        'p_github_repository', 'p_github_workflow', 'p_github_ref', 'p_github_sha',
+        'p_pris_sek_per_minut', 'p_max_minuter', 'p_pris_kalla',
+        'p_pris_sha256', 'p_pris_kontrollerad_at'}, set()),
+    'zeus_v5_dispatch_bind': ({'p_markor', 'p_dispatch_nonce', 'p_bygg_task_id',
+        'p_github_repository', 'p_github_workflow', 'p_github_ref', 'p_github_sha',
+        'p_run_id', 'p_run_attempt'}, set()),
     'zeus_moln_vercel_nyckel_publicera': (CHECKPOINT | {'p_fence'}, set()),
     'zeus_moln_vercel_nyckel_verifiera': ({'p_preview', 'p_task', 'p_worker', 'p_run_id'}, set()),
     'zeus_projekt_infra_ta': ({'p_run_id'}, set()),
@@ -53,7 +60,8 @@ class CloudRPC:
             raise PublicationRejected('Only approved infrastructure credentials are available')
         if not required <= args.keys() or not args.keys() <= required | optional:
             raise PublicationRejected('Cloud RPC arguments invalid')
-        for key in ('p_task', 'p_worker', 'p_preview', 'p_bygge', 'p_project', 'p_lease'):
+        for key in ('p_task', 'p_worker', 'p_preview', 'p_bygge', 'p_project', 'p_lease',
+                    'p_bygg_task_id', 'p_dispatch_nonce'):
             if key in args and not _uuid(args[key]):
                 raise PublicationRejected('Cloud RPC identity invalid')
         for key in ('p_run_id', 'p_run_attempt', 'p_owner_run_id', 'p_owner_attempt', 'p_fence'):
@@ -61,6 +69,8 @@ class CloudRPC:
                 raise PublicationRejected('Cloud RPC run identity invalid')
         if 'p_owner_attempt' in args and args['p_owner_attempt'] > 100:
             raise PublicationRejected('Cloud RPC owner attempt invalid')
+        if name == 'zeus_v5_dispatch_bind' and args['p_run_attempt'] != 1:
+            raise PublicationRejected('V5 workflow reruns are forbidden')
         if 'p_antal' in args and (type(args['p_antal']) is not int or args['p_antal'] != 1):
             raise PublicationRejected('Cloud RPC lease count invalid')
         if 'p_ok' in args and type(args['p_ok']) is not bool:
@@ -94,4 +104,5 @@ class CloudRPC:
         except Exception:
             # Request may have committed; reconciliation/idempotency belongs to DB.
             raise PublicationPending('Cloud RPC outcome unavailable; reconcile before retry') from None
+
 

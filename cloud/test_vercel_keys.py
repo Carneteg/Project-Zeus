@@ -87,7 +87,7 @@ class CredentialTests(unittest.TestCase):
     def test_live_cli_supplies_lazy_ports_without_vercel_environment_secret(self):
         from cloud import live_pipeline
         env = dict(GITHUB_REPOSITORY='Carneteg/Project-Zeus', GITHUB_REF='refs/heads/main',
-            GITHUB_RUN_ID='901', GITHUB_RUN_ATTEMPT='2', ZEUS_WORKER_ID=WORKER,
+            GITHUB_RUN_ID='901', GITHUB_RUN_ATTEMPT='1', ZEUS_WORKER_ID=WORKER,
             SUPABASE_SERVICE_ROLE_KEY='synthetic-db-only')
         runtime = types.SimpleNamespace(EXECUTION_APPROVED=True, SPLIT_BUILD_READY=True)
         for operation, target, port in (('publish','publish_live','deployment'),
@@ -104,8 +104,30 @@ class CredentialTests(unittest.TestCase):
                 self.assertEqual(live_pipeline.main(argv), 0)
                 self.assertIs(execute.call_args.kwargs['vercel_token'], getattr(keys.return_value,port))
                 keys.assert_called_once_with(rpc=rpc.return_value, worker_id=WORKER,
-                                             owner_run_id=901, owner_attempt=2)
+                                             owner_run_id=901, owner_attempt=1)
                 getattr(keys.return_value,port).assert_not_called()
+
+    def test_live_cli_attempt_two_stops_before_ports_database_or_vercel(self):
+        from cloud import live_pipeline
+        env = dict(GITHUB_REPOSITORY='Carneteg/Project-Zeus', GITHUB_REF='refs/heads/main',
+            GITHUB_RUN_ID='901', GITHUB_RUN_ATTEMPT='2', ZEUS_WORKER_ID=WORKER,
+            SUPABASE_SERVICE_ROLE_KEY='synthetic-db-only')
+        runtime = types.SimpleNamespace(EXECUTION_APPROVED=True, SPLIT_BUILD_READY=True)
+        for operation, target in (('publish','publish_live'),
+                ('recover','recover_one'), ('verify','verify_live')):
+            with self.subTest(operation=operation), patch.dict('os.environ', env, clear=True), \
+                 patch.dict('sys.modules', {'cloud_runtime':runtime}), \
+                 patch('cloud.live_pipeline.CloudRPC') as rpc, \
+                 patch('cloud.live_pipeline.VercelKeys') as keys, \
+                 patch('cloud.live_pipeline.'+target) as execute, \
+                 patch('builtins.print'):
+                argv = [operation]
+                if operation == 'publish':
+                    argv += ['--artifact','a','--results','b','--zeus-repo','z']
+                self.assertEqual(live_pipeline.main(argv), 1)
+                rpc.assert_not_called()
+                keys.assert_not_called()
+                execute.assert_not_called()
 
 
 class LazyCompositionTests(unittest.TestCase):

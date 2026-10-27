@@ -8,6 +8,7 @@ from cloud.publish_validate import PublicationRejected
 
 WORKER = '22222222-2222-4222-8222-222222222222'
 TASK = '11111111-1111-4111-8111-111111111111'
+NONCE = '33333333-3333-4333-8333-333333333333'
 COMMON = {'p_task': TASK, 'p_worker': WORKER, 'p_run_id': 123, 'p_run_attempt': 1}
 
 
@@ -65,6 +66,31 @@ class RPCTests(unittest.TestCase):
             self.client()('zeus_moln_preview_resultat', {
                 'p_preview': TASK, 'p_worker': WORKER, 'p_run_id': 123,
                 'p_ok': 1, 'p_bevis': None, 'p_orsak': None})
+        self.assertFalse(self.calls)
+
+    def test_v5_dispatch_ports_are_exact_and_attempt_one_only(self):
+        reserve = {'p_markor':'ZEUS_CLOUD_AUTH_V5_20261026',
+            'p_bygg_task_id':TASK, 'p_github_repository':'Carneteg/Project-Zeus',
+            'p_github_workflow':'.github/workflows/zeus-build-live.yml',
+            'p_github_ref':'refs/heads/main', 'p_github_sha':'a'*40,
+            'p_pris_sek_per_minut':0.078, 'p_max_minuter':100,
+            'p_pris_kalla':'https://docs.github.com/billing',
+            'p_pris_sha256':'b'*64, 'p_pris_kontrollerad_at':'2026-10-26T12:00:00Z'}
+        self.client()('zeus_v5_dispatch_reservera', reserve)
+        bind = {'p_markor':'ZEUS_CLOUD_AUTH_V5_20261026',
+            'p_dispatch_nonce':NONCE, 'p_bygg_task_id':TASK,
+            'p_github_repository':'Carneteg/Project-Zeus',
+            'p_github_workflow':'.github/workflows/zeus-build-live.yml',
+            'p_github_ref':'refs/heads/main', 'p_github_sha':'a'*40,
+            'p_run_id':123, 'p_run_attempt':1}
+        self.client()('zeus_v5_dispatch_bind', bind)
+        self.assertEqual([call[5] for call in self.calls], [reserve, bind])
+        self.calls.clear()
+        for bad in ({**bind, 'p_run_attempt':2}, {**bind, 'p_dispatch_nonce':'bad'},
+                    {**reserve, 'extra':'x'}):
+            with self.assertRaises(PublicationRejected):
+                self.client()('zeus_v5_dispatch_bind' if 'p_dispatch_nonce' in bad else
+                              'zeus_v5_dispatch_reservera', bad)
         self.assertFalse(self.calls)
 
     def test_zeus_gate_is_hard_failure_without_raw_message(self):
