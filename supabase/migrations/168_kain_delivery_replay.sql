@@ -207,6 +207,8 @@ create or replace function public.kain_delivery_reservera_168(
 ) returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_job public.kain_uppdrag;
+  v_task public.agent_tasks;
+  v_reservation public.zeus_uppdrag_reservation;
   v_log public.zeus_vaxel_log;
   v_row public.kain_delivery_replay;
   v_payload_sha text;
@@ -221,6 +223,21 @@ begin
   end if;
   if v_job.task_id is null then
     raise exception 'kain_spärr: leveransen saknar central task-bindning';
+  end if;
+  -- Lock the complete central lifecycle before the replay row becomes visible.
+  -- NOWAIT keeps an inverted or unexpected external lock order fail-closed
+  -- instead of allowing an unbounded coordination wait.
+  select * into v_task from public.agent_tasks
+   where id=v_job.task_id for update nowait;
+  if not found or v_task.workspace_id is distinct from v_job.workspace_id
+     or v_task.status not in ('claimed','running')
+     or v_task.kostnadsvag is distinct from 'direkt' then
+    raise exception 'kain_spärr: centralt uppdrag är inte aktivt eller korrekt bundet';
+  end if;
+  select * into v_reservation from public.zeus_uppdrag_reservation
+   where task_id=v_job.task_id for update nowait;
+  if not found or v_reservation.status <> 'reserverad' then
+    raise exception 'kain_spärr: central budgetreservation är inte aktiv';
   end if;
   if p_base_commit !~ '^[0-9a-f]{40}$' or p_base_tree !~ '^[0-9a-f]{40}$'
      or p_acceptance_sha256 !~ '^[0-9a-f]{64}$'
@@ -237,11 +254,8 @@ begin
         ('kain-delivery:'||v_job.id::text||':'||p_fence::text||':'||p_attempt::text) then
     raise exception 'kain_spärr: Växelreservationen saknas eller har fel jobb/fence/attempt';
   end if;
-  if not exists (
-    select 1 from public.agent_tasks t where t.id=v_job.task_id
-      and (t.styrkontrakt_version,t.styrkontrakt_sha256)
-          is not distinct from (v_log.styrkontrakt_version,v_log.styrkontrakt_sha256)
-  ) then
+  if (v_task.styrkontrakt_version,v_task.styrkontrakt_sha256)
+     is distinct from (v_log.styrkontrakt_version,v_log.styrkontrakt_sha256) then
     raise exception 'kain_spärr: Växelkvitto och uppdrag har olika styrkontrakt';
   end if;
   v_payload_sha := encode(sha256(convert_to(v_job.payload::text,'UTF8')),'hex');
@@ -590,6 +604,18 @@ begin
     v_receipt,v_pre_text,jsonb_build_object('ok',true));
 end $$;
 
+create or replace function public.kain_delivery_test_reserve_again_168(p_replay_id uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare r public.kain_delivery_replay;
+begin
+  select * into r from public.kain_delivery_replay where id=p_replay_id;
+  if not found then raise exception 'missing fixture'; end if;
+  return public.kain_delivery_reservera_168(
+    r.token_id,r.job_id,r.claimed_by,r.fence,r.attempt,
+    r.base_commit,r.base_tree,r.acceptance_sha256,r.vaxel_log_id,
+    r.verifier_id,r.verifier_sha256,r.verifier_profile,r.verifier_profile_sha256);
+end $$;
+
 create or replace function public.zeus_selftest_kain_delivery_replay_168()
 returns table(test text,ok boolean,detalj text)
 language plpgsql security definer set search_path = public as $$
@@ -637,6 +663,8 @@ revoke all on function public.kain_delivery_reservation_guard_168()
 revoke all on function public.kain_delivery_test_fixture_168(text,text)
   from public,anon,authenticated,service_role;
 revoke all on function public.kain_delivery_test_complete_168(uuid,text,uuid)
+  from public,anon,authenticated,service_role;
+revoke all on function public.kain_delivery_test_reserve_again_168(uuid)
   from public,anon,authenticated,service_role;
 revoke all on function public.zeus_selftest_kain_delivery_replay_168()
   from public,anon,authenticated,service_role;
