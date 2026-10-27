@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-10-26",
+  "updated_at": "2026-10-27",
   "policy": {
     "purpose": "knowledge_and_decision_support_only",
     "coverage": "seeded_not_exhaustive",
@@ -938,6 +938,519 @@
         "A future trial must prove that structural rules are safer and cheaper than existing repository tooling."
       ],
       "evidence": ["third_party/references/README.md"]
+    },
+    {
+      "id": "ecc",
+      "project_scopes": [
+        "zeus-core"
+      ],
+      "repository": {
+        "full_name": "affaan-m/ECC",
+        "url": "https://github.com/affaan-m/ECC",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "ECC-main (2).zip",
+        "snapshot_sha256": "a0193dbaef2fa9a097c58c6e7a8d1328a06e2035676cbd36c87a4d2c147680a1",
+        "assessed_at": "2026-10-27"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "selected skill documents",
+        "notice": "Preserve the upstream MIT licence if text is copied.",
+        "evidence": [
+          {
+            "kind": "archive_member",
+            "path": "ECC-main/LICENSE",
+            "fingerprint_sha256": "326146379f01bb137c0a5d3c54770c1aa31076705c8b88a7f6b26a460f6221b2"
+          }
+        ]
+      },
+      "decision": {
+        "status": "watch",
+        "rationale": "Change-impact and context-separation checklists are useful references, but Zeus already has stricter project-specific review and handoff rules."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": ".agents/skills/change-impact/SKILL.md",
+          "fingerprint_sha256": "b8d8a11417af8b84e93983a8eb682e3b9a16d04f926778eb635c96e90019bf18",
+          "mode": "adapt_pattern",
+          "intended_value": "Compare code, data, contracts, tests, release and rollback impact before and after high-risk changes."
+        },
+        {
+          "upstream_path": ".agents/skills/context-and-decisions/SKILL.md",
+          "fingerprint_sha256": "5158283621d6d15288dab50fc2e884cf114b8d91137e45e619bf3dff4740f3e0",
+          "mode": "study_only",
+          "intended_value": "Keep stable domain language separate from decisions and execution status."
+        }
+      ],
+      "risks": [
+        "Installing the full harness would duplicate Zeus governance and increase instruction conflicts.",
+        "Generic document hierarchies can drift from Zeus's existing sources of truth."
+      ],
+      "overlap": [
+        "Zeus already requires impact-aware review, exact-head CI, independent review and durable handoff records."
+      ],
+      "do_not_take": [
+        "Full agent operating system",
+        "Hooks or automatic orchestration",
+        "A parallel ADR or documentation hierarchy"
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {
+          "min": 8,
+          "max": 16
+        },
+        "adapt_with_reference": {
+          "min": 2,
+          "max": 4
+        },
+        "confidence": "low",
+        "basis": "Planning estimate for selectively reconciling two checklists with existing Zeus rules; not measured savings."
+      }
+    },
+    {
+      "id": "agent-tincan",
+      "project_scopes": [
+        "zeus-core"
+      ],
+      "repository": {
+        "full_name": "mvanhorn/agent-tincan",
+        "url": "https://github.com/mvanhorn/agent-tincan",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "agent-tincan-main.zip",
+        "snapshot_sha256": "900bfe9a68421c213f7653402f7962f2e93c7bea63c14362f3b290544a653d09",
+        "assessed_at": "2026-10-27"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "selected audit and trust-model files",
+        "notice": "Preserve the upstream MIT licence and copyright if code is copied.",
+        "evidence": [
+          {
+            "kind": "archive_member",
+            "path": "agent-tincan-main/LICENSE",
+            "fingerprint_sha256": "be567392323b5023cb95cedbe384f23549efea46ad3acefaba5cc8285632c802"
+          }
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Identity-bound messages, bounded chains and a hash-chained audit log can inform Kain's central receipt ledger without adopting a relay."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "internal/store/audit.go",
+          "fingerprint_sha256": "77026504d411e21d650e857a52bcc073ead83e45ffcee05d267363687f5a942a",
+          "mode": "adapt_pattern",
+          "intended_value": "Append-only hash chaining and deterministic verification of control-plane events."
+        },
+        {
+          "upstream_path": "docs/trust-model.md",
+          "fingerprint_sha256": "ff6a844d92587bbb1807ed397b4f0cfef2889690654252535f778c9c5a8eaa62",
+          "mode": "study_only",
+          "intended_value": "Explicit identity, browser, wake-payload and bounded-chain trust assumptions."
+        }
+      ],
+      "risks": [
+        "A hash chain detects rewriting but does not prevent forged writes by a shared principal.",
+        "Tailscale identity and a relay would add a new control plane and operational dependency."
+      ],
+      "overlap": [
+        "Zeus already has database audit events, scoped workspaces and bounded retries, but Kain lacks the final trusted replay ledger."
+      ],
+      "do_not_take": [
+        "Tailscale relay",
+        "Self-upgrade path",
+        "Public or browser gateway",
+        "Parallel agent authority"
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {
+          "min": 24,
+          "max": 48
+        },
+        "adapt_with_reference": {
+          "min": 8,
+          "max": 16
+        },
+        "confidence": "low",
+        "basis": "Planning estimate for a Zeus-native ledger and trust tests, not for installing Tincan."
+      }
+    },
+    {
+      "id": "andrej-karpathy-skills",
+      "project_scopes": [
+        "zeus-core"
+      ],
+      "repository": {
+        "full_name": "forrestchang/andrej-karpathy-skills",
+        "url": "https://github.com/forrestchang/andrej-karpathy-skills",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "andrej-karpathy-skills-main.zip",
+        "snapshot_sha256": "384f310b37e89242dc00c4b58e1d84abf6454eeb3d24c0f9412c56e251573cd7",
+        "assessed_at": "2026-10-27"
+      },
+      "license": {
+        "status": "partial",
+        "spdx": "MIT",
+        "scope": "selected skill metadata only",
+        "notice": "The selected file declares MIT, but the archive contains no full licence text; do not copy until upstream terms are verified.",
+        "evidence": [
+          {
+            "kind": "archive_member",
+            "path": "andrej-karpathy-skills-main/skills/karpathy-guidelines/SKILL.md",
+            "fingerprint_sha256": "6e22cc54cb02a5e98ae42d06d9d7292db0c1b43894831b32879beb0166b2aea7"
+          }
+        ]
+      },
+      "decision": {
+        "status": "watch",
+        "rationale": "Surgical diffs and verifiable success criteria reinforce current Zeus practice but add little beyond existing instructions."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "skills/karpathy-guidelines/SKILL.md",
+          "fingerprint_sha256": "6e22cc54cb02a5e98ae42d06d9d7292db0c1b43894831b32879beb0166b2aea7",
+          "mode": "study_only",
+          "intended_value": "A concise review lens for assumptions, minimal scope and evidence-backed completion."
+        }
+      ],
+      "risks": [
+        "The archive lacks a full licence file.",
+        "Adding another near-duplicate skill would increase instruction noise rather than capability."
+      ],
+      "overlap": [
+        "AGENTS.md and Zeus skills already require scoped changes, explicit assumptions and proportional verification."
+      ],
+      "do_not_take": [
+        "A duplicate installed skill",
+        "Verbatim text until licence terms are verified"
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {
+          "min": 4,
+          "max": 8
+        },
+        "adapt_with_reference": {
+          "min": 1,
+          "max": 2
+        },
+        "confidence": "low",
+        "basis": "Planning estimate for comparing the checklist with existing rules; not measured savings."
+      }
+    },
+    {
+      "id": "ever-teams",
+      "project_scopes": [
+        "zeus-core"
+      ],
+      "repository": {
+        "full_name": "ever-co/ever-teams",
+        "url": "https://github.com/ever-co/ever-teams",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "ever-teams-develop.zip",
+        "snapshot_sha256": "8d747e6008ecbdb99a0ff4403c8b695eecf78eaeceb4f92622b4ce7b9334db82",
+        "assessed_at": "2026-10-27"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "AGPL-3.0-only",
+        "scope": "selected first-party source and tests",
+        "notice": "Do not copy AGPL code into Zeus without a separate licence and distribution decision.",
+        "evidence": [
+          {
+            "kind": "archive_member",
+            "path": "ever-teams-develop/LICENSE",
+            "fingerprint_sha256": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef"
+          }
+        ]
+      },
+      "decision": {
+        "status": "watch",
+        "rationale": "Server-owned project scoping and explicit metadata ownership validate Zeus's current project-isolation direction, but the product stack is not needed before go-live."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "apps/web/core/services/server/team-project-scope.ts",
+          "fingerprint_sha256": "09afe198f58157d03025ff81899a8edb70a2bbc69e8e01e446f8269e69de0d81",
+          "mode": "study_only",
+          "intended_value": "Server-side project scope as the authoritative boundary for UI reads."
+        },
+        {
+          "upstream_path": "apps/web/test/architecture/shell-timer-metadata-ownership.test.ts",
+          "fingerprint_sha256": "c0540eb9cdf6ab18eba62c453ce079bb008588350c139070845b9cebcf25b11d",
+          "mode": "adapt_test_pattern",
+          "intended_value": "Architecture tests that enforce a single owner for shared UI metadata."
+        }
+      ],
+      "risks": [
+        "AGPL obligations are incompatible with casual code copying into Zeus.",
+        "The PM/ERP data model and Gauzy dependencies would duplicate Zeus project control."
+      ],
+      "overlap": [
+        "Zeus already isolates projects by board_project_id and has its own project development view."
+      ],
+      "do_not_take": [
+        "Full PM/ERP stack",
+        "Gauzy integration",
+        "Timesheet and employee surveillance features",
+        "AGPL source code"
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {
+          "min": 16,
+          "max": 32
+        },
+        "adapt_with_reference": {
+          "min": 4,
+          "max": 8
+        },
+        "confidence": "low",
+        "basis": "Planning estimate for isolated UI architecture tests only; not a platform migration."
+      }
+    },
+    {
+      "id": "ever-works",
+      "project_scopes": [
+        "zeus-core"
+      ],
+      "repository": {
+        "full_name": "ever-works/ever-works",
+        "url": "https://github.com/ever-works/ever-works",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "ever-works-develop.zip",
+        "snapshot_sha256": "d1ffa649c09a1811d0c34254b0b03885ee20ef05cba9015ebd1fb40844b01cdb",
+        "assessed_at": "2026-10-27"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "AGPL-3.0-only",
+        "scope": "selected first-party source and tests",
+        "notice": "Use only as a pattern reference unless a separate AGPL decision and attribution path is approved.",
+        "evidence": [
+          {
+            "kind": "archive_member",
+            "path": "ever-works-develop/LICENSE",
+            "fingerprint_sha256": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef"
+          }
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Negative worktree tests directly address Kain's writable-Git threat, while scoped budget tests offer additional boundary cases."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "apps/node/src/core/workspaces/fleet-task-workspace.git-hardening.spec.ts",
+          "fingerprint_sha256": "d6d09e410f50c0f3e92e699bd7a53440b8b4220c3af2ff9b76be46f24b3d6ba4",
+          "mode": "adapt_test_pattern",
+          "intended_value": "Reject redirected .git pointers and neutralize attacker-planted Git filter execution before workspace reuse."
+        },
+        {
+          "upstream_path": "packages/agent/src/budgets/budget.service.spec.ts",
+          "fingerprint_sha256": "1cc308ab07e3ca874c0bc1249346a4dd853e9a553b49e977502692ad9fce5d5c",
+          "mode": "study_only",
+          "intended_value": "Boundary cases for zero caps, currency scope and owner/plugin budget aggregation."
+        }
+      ],
+      "risks": [
+        "AGPL code must not be copied without an explicit licence decision.",
+        "Application-side budget guards cannot replace Zeus database authority.",
+        "The pre-release platform and Temporal path add unjustified operational weight."
+      ],
+      "overlap": [
+        "Zeus already has database budget caps and Kain worktree requirements, but the trusted launcher and poisoned-Git negative tests remain unimplemented."
+      ],
+      "do_not_take": [
+        "Temporal runtime",
+        "Full autonomous business platform",
+        "Application-side budget authority",
+        "AGPL code"
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {
+          "min": 32,
+          "max": 64
+        },
+        "adapt_with_reference": {
+          "min": 10,
+          "max": 20
+        },
+        "confidence": "low",
+        "basis": "Planning estimate for original Zeus tests and launcher hardening informed by selected patterns."
+      }
+    },
+    {
+      "id": "last30days-skill",
+      "project_scopes": [
+        "zeus-core"
+      ],
+      "repository": {
+        "full_name": "mvanhorn/last30days-skill",
+        "url": "https://github.com/mvanhorn/last30days-skill",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "last30days-skill-main.zip",
+        "snapshot_sha256": "2884c5256aa07ba5161fc133fcb762d1d6c1d35b8dec2f451aead8be023cb665",
+        "assessed_at": "2026-10-27"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "selected Go engine files",
+        "notice": "Preserve the upstream MIT licence and review vendored subcomponents separately if any code is copied.",
+        "evidence": [
+          {
+            "kind": "archive_member",
+            "path": "last30days-skill-main/LICENSE",
+            "fingerprint_sha256": "31803213a789825dc419de43542381e1d570b4408cf2bcf2e8a9947a6d3fd2ab"
+          }
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Bounded subprocess cleanup and locked atomic staging are useful Kain launcher references; the research product itself is not adopted."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "mcp/internal/engine/run.go",
+          "fingerprint_sha256": "769faf6776508f5d98dce0b887416439567e3f159580bcd84881af50a136f57b",
+          "mode": "adapt_test_pattern",
+          "intended_value": "Timeout, TERM/KILL escalation and bounded pipe-drain cases for launcher tests."
+        },
+        {
+          "upstream_path": "mcp/internal/engine/cache_staging.go",
+          "fingerprint_sha256": "6a26722c9ad4d86f95a39e7088793901c3264d3081e26059a1c9d12efe07cbc5",
+          "mode": "adapt_pattern",
+          "intended_value": "Lock-owned staging and atomic publication with abandoned-stage reclamation."
+        }
+      ],
+      "risks": [
+        "Process groups do not contain descendants that create a new session; Kain requires cgroups or an equivalent kernel boundary.",
+        "The research skill can use browser cookies, paid APIs and provider credentials that are outside this intake.",
+        "Vendored search clients require separate licence and supply-chain review."
+      ],
+      "overlap": [
+        "Zeus already has scheduled idea research and bounded attempts; Kain still needs a trusted launcher and atomic artifact handoff."
+      ],
+      "do_not_take": [
+        "Research engine installation",
+        "Browser-cookie access",
+        "Provider credentials or paid credits",
+        "Vendored social-search clients"
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {
+          "min": 24,
+          "max": 48
+        },
+        "adapt_with_reference": {
+          "min": 8,
+          "max": 16
+        },
+        "confidence": "low",
+        "basis": "Planning estimate for original Kain launcher patterns and tests, not for installing the skill."
+      }
+    },
+    {
+      "id": "openbot",
+      "project_scopes": [
+        "zeus-core"
+      ],
+      "repository": {
+        "full_name": "nightly-labs/openbot",
+        "url": "https://github.com/nightly-labs/openbot",
+        "identity_status": "verified_from_archive_metadata"
+      },
+      "source": {
+        "kind": "archive_snapshot",
+        "archive_filename": "openbot-main.zip",
+        "snapshot_sha256": "cff9c41d780ae15be1eefe61e459e596d7bbff6dfee64d61c9d28eee34981c32",
+        "assessed_at": "2026-10-27"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "PolyForm-Noncommercial-1.0.0",
+        "scope": "selected source, tests and skill documents",
+        "notice": "Commercial use is restricted; study only and do not copy code into Zeus's commercial project path.",
+        "evidence": [
+          {
+            "kind": "archive_member",
+            "path": "openbot-main/LICENSE",
+            "fingerprint_sha256": "ffe034ecf735f296ca53cbd856c944849f0c80c7e1490ce162038a99ad89c728"
+          }
+        ]
+      },
+      "decision": {
+        "status": "watch",
+        "rationale": "Provider conformance and usage-counter semantics are valuable requirements, but the noncommercial licence bars casual code reuse for Zeus's commercial goals."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "scripts/provider-conformance-e2e.ts",
+          "fingerprint_sha256": "6f368bf19dd3838771a922238402c66958ba5b16de1e7f0234590a912f683120",
+          "mode": "study_only",
+          "intended_value": "Conformance cases for model listing, turns, switching, cancellation, resume and missing sessions."
+        },
+        {
+          "upstream_path": "src/backend/agent/usage-collection.ts",
+          "fingerprint_sha256": "6ce873cddbc926806226ef7478fdfbab5a6c900d32626b0506a388d62af967f5",
+          "mode": "study_only",
+          "intended_value": "Differentiate cumulative, per-turn and baseline token counters without trusting malformed provider values."
+        }
+      ],
+      "risks": [
+        "PolyForm Noncommercial conflicts with Zeus's intended revenue-generating projects.",
+        "A desktop multi-agent platform would duplicate Zeus and expand the attack surface.",
+        "Provider-reported usage still needs central Växel evidence before it affects budget."
+      ],
+      "overlap": [
+        "Zeus already owns model routing, cost reservation and provider normalization in Växeln, but its provider conformance matrix can be expanded."
+      ],
+      "do_not_take": [
+        "Source code",
+        "Desktop runtime",
+        "Account and messaging stack",
+        "Automatic updater",
+        "A second agent control plane"
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {
+          "min": 32,
+          "max": 64
+        },
+        "adapt_with_reference": {
+          "min": 10,
+          "max": 20
+        },
+        "confidence": "low",
+        "basis": "Planning estimate for a clean-room Zeus conformance suite; not measured savings and not code reuse."
+      }
     }
   ]
 }
