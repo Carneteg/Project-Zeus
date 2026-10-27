@@ -344,6 +344,12 @@ begin
      (old.status,old.cost_sek,old.tokens_in,old.tokens_out,old.result,old.error,old.completed_at) then
     return new;
   end if;
+  if old.status='claimed' and new.status='running'
+     and (new.cost_sek,new.tokens_in,new.tokens_out,new.result,new.error,new.completed_at)
+         is not distinct from
+         (old.cost_sek,old.tokens_in,old.tokens_out,old.result,old.error,old.completed_at) then
+    return new;
+  end if;
   delete from public.kain_delivery_complete_context c
    using public.kain_delivery_replay r
    where c.replay_id=r.id and r.task_id=old.id and r.state='completed'
