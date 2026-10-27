@@ -1643,3 +1643,22 @@ felet. Python 648 OK. Ingen produktion eller aktivering. Tobias beslut
 2026-10-27: idévägen räknas mot `rad.per_dygn` som i 167, och taket sätts
 till 10. Det är en inställningsändring i produktion, inte en migration; den
 görs separat efter driftsättningen och kräver Tobias uttryckliga ja.
+
+## 2026-10-27 — Claude: 170 rättad efter Codex REQUEST_CHANGES på #263
+
+Codex fann tre P1 på `c5e0026`. Alla tre är rättade i 170 med regressionsprov:
+
+1. Bindning kräver ett `pending` bygge som aldrig claimats (`claimed_at` och
+   `claimed_by` är null). En claimad task kan köras utan att ha skrivit rader.
+2. `zeus_v5_pilot_avbryt` med ett bundet bygge kräver att bygget är
+   `cancelled` utan att någonsin ha claimats, och att molnrad saknas. Pending,
+   claimed, running och "avbrutet efter claim" nekas.
+3. `misslyckad` nekas om den bundna körningen har en molnrad som inte är
+   terminalt opublicerad (`misslyckad`, `utgangen`). En publicerad rad nekas
+   och reservationen behålls.
+
+Grenen är synkad med main `46616e2`. STATUS anger nu för 169 och 170 att
+bara den fullständiga ordnade kedjan 160 → 170 gäller i drift; kortvägen
+159 → 169 är struken. Lokalt: hela `tests/db/selftest.sh` rc=0, 22/22 i
+170-provet. En kontrollkörning med 170 före rättningen fäller precis de nya
+proven.

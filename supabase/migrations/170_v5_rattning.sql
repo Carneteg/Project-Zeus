@@ -1,18 +1,21 @@
 -- 170: Rättning av 167 efter Claudes DB-granskning 2026-10-27 (main 58127e2).
 --
--- 1. zeus_v5_pilot_bind_bygge binder bara ett bygguppdrag som ännu inte har
---    någon molnrad eller växelrad. Rader som skrevs före bindningen kunde
+-- 1. zeus_v5_pilot_bind_bygge binder bara ett bygguppdrag som är pending,
+--    aldrig har claimats och ännu inte har någon molnrad eller växelrad. Rader som skrevs före bindningen kunde
 --    annars aldrig stämmas av (växel) eller uppdateras (molnbygget), och en
 --    enda sådan molnrad stoppade hela zeus_moln_bygge_svep() för alla byggen.
 -- 2. Molnguarden prövar run, attempt och bas-SHA när en rad skapas eller när
 --    dess identitet ändras. Vanliga stegbyten (parkerad -> utgangen m.fl.) på
 --    en redan prövad rad nekas inte längre, så svepet kan aldrig fastna.
 -- 3. zeus_v5_pilot_slutfor kan boka utfallet misslyckad med känt runnerbelopp
---    när den bundna körningen saknar pågående eller oklar molnrad. Utfallet
---    klar kräver fortfarande grön publicerad preview.
+--    när den bundna körningen saknar molnrad eller bara har terminalt
+--    opublicerade rader (misslyckad, utgangen). En publicerad rad nekas.
+--    Utfallet klar kräver fortfarande grön publicerad preview.
 -- 4. Ny zeus_v5_pilot_avbryt frisläpper en kedja som aldrig dispatchades
---    (rådet sa nej eller ägaren stoppade). Den kräver att ingen växelrad är
---    reserverad, osäker eller saknar betalsteg; annars behålls reservationen.
+--    (rådet sa nej eller ägaren stoppade). Ett bundet bygge måste vara
+--    avbrutet utan att någonsin ha claimats och sakna molnrad. Ingen växelrad
+--    får vara reserverad, osäker eller sakna betalsteg; annars behålls
+--    reservationen.
 --
 -- Ingen produktion, ingen aktivering. Kräver 167 (oinstallerad i drift).
 
@@ -36,9 +39,10 @@ alter table public.zeus_v5_piloter add constraint zeus_v5_piloter_lage_check
   check (lage in ('rad', 'bygge', 'dispatch_reserverad', 'dispatch_bunden',
                   'klar', 'misslyckad', 'okand_kostnad', 'avbruten'));
 
--- 1. Bindningen kräver ett orört bygguppdrag. Radlåset (FOR UPDATE) på
---    agent_tasks serialiserar mot nya molnrader och växelrader, eftersom
---    deras främmande nycklar tar KEY SHARE på samma rad.
+-- 1. Bindningen kräver ett orört bygguppdrag: pending och aldrig claimat. En
+--    claimad task kan redan köras utan att ha skrivit någon rad, så frånvaro
+--    av rader bevisar inget där. Radlåset (FOR UPDATE) på agent_tasks
+--    serialiserar mot claim och mot nya molnrader och växelrader.
 create or replace function public.zeus_v5_pilot_bind_bygge(p_markor text, p_task uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
@@ -73,7 +77,7 @@ begin
         not in ('bygge', 'levererad') then
     raise exception 'zeus_spärr: bygguppdraget saknar pilotens KÖR-godkännande, orderbindning eller 11-kronorstak';
   end if;
-  if t.status not in ('pending', 'claimed')
+  if t.status <> 'pending' or t.claimed_at is not null or t.claimed_by is not null
      or exists (select 1 from public.zeus_moln_bygglagen m where m.task_id = t.id)
      or exists (select 1 from public.zeus_vaxel_log v where v.task_id = t.id) then
     raise exception 'zeus_spärr: v5-bygget binds bara innan uppdraget har körts, parkerats eller anropat en modell';
@@ -232,9 +236,9 @@ begin
       if exists (
         select 1 from public.zeus_moln_bygglagen m
         where m.task_id = p.bygg_task_id
-          and m.steg in ('parkerad', 'publicerar', 'pushar', 'oklar')
+          and m.steg not in ('misslyckad', 'utgangen')
       ) then
-        raise exception 'zeus_spärr: misslyckad kräver att den bundna körningen saknar pågående eller oklar molnrad';
+        raise exception 'zeus_spärr: misslyckad kräver att den bundna körningen saknar molnrad som pågår, är oklar eller har publicerats';
       end if;
     end if;
     perform set_config('zeus.v5_fn', '1', true);
@@ -277,6 +281,16 @@ begin
   end if;
   if p.dispatch_nonce is not null then
     raise exception 'zeus_spärr: en dispatchad v5-kedja avslutas med zeus_v5_pilot_slutfor';
+  end if;
+  -- Ett bundet bygge kan redan köras utan att ha skrivit någon rad. Avbrott
+  -- kräver därför att uppdraget är stoppat innan det någonsin claimades.
+  if p.bygg_task_id is not null and not exists (
+    select 1 from public.agent_tasks t
+    where t.id = p.bygg_task_id and t.status = 'cancelled'
+      and t.claimed_at is null and t.claimed_by is null
+    for update
+  ) or exists (select 1 from public.zeus_moln_bygglagen m where m.task_id = p.bygg_task_id) then
+    raise exception 'zeus_spärr: det bundna bygget måste vara avbrutet innan det claimades; annars stäms kostnaden av';
   end if;
   if exists (
     select 1 from public.zeus_vaxel_log v

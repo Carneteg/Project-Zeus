@@ -138,6 +138,18 @@ R=$(obunden ZEUS_CLOUD_AUTH_V5_20990303); TASK_C=${R#*|}
 BIND=$($Q -c "select set_config('request.jwt.claims', '$OWNER', false); select zeus_v5_pilot_bind_bygge('ZEUS_CLOUD_AUTH_V5_20990303', '$TASK_C')->>'duplicate'" | tail -n 1)
 if [ "$BIND" = false ]; then ok "orört bygge binds"; else nej "orört bygge bands inte ($BIND)"; fi
 
+# 1d. Ett claimat bygge binds inte: det kan redan köras utan att ha skrivit
+#     någon rad (Codex P1-1).
+R=$(obunden ZEUS_CLOUD_AUTH_V5_20990309); TASK_H=${R#*|}
+$Q >/dev/null <<SQL
+set session_replication_role = replica;
+update agent_tasks set status = 'claimed', claimed_by = '$WORKER', claimed_at = now() where id = '$TASK_H';
+set session_replication_role = origin;
+SQL
+expect_error "bindning av claimat bygge nekades" 'binds bara innan' "
+select set_config('request.jwt.claims', '$OWNER', false);
+select zeus_v5_pilot_bind_bygge('ZEUS_CLOUD_AUTH_V5_20990309', '$TASK_H');"
+
 # 2. Svepet fastnar inte på en v5-rad. Återskapa 167:s felläge (molnrad före
 #    bindning) i den isolerade databasen genom att binda förbi portarna, och
 #    låt en vanlig utgången rad för ett annat uppdrag ligga bakom den.
@@ -185,7 +197,7 @@ nytt_dygn; $Q -c "select zeus_v5_test_godkand_pilot('ZEUS_CLOUD_AUTH_V5_20990306
 dispatcha ZEUS_CLOUD_AUTH_V5_20990306 91700006
 TASK_F=$($Q -c "select bygg_task_id from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990306'")
 molnrad "$TASK_F" 91700006 parkerad "now()+interval '1 hour'"
-expect_error "misslyckad med pågående molnrad nekades" 'saknar pågående eller oklar molnrad' "
+expect_error "misslyckad med pågående molnrad nekades" 'saknar molnrad som pågår' "
 select set_config('request.jwt.claims', '$SERVICE', false);
 select zeus_v5_pilot_slutfor('ZEUS_CLOUD_AUTH_V5_20990306', 'misslyckad', 1.0000);"
 
@@ -193,6 +205,27 @@ select zeus_v5_pilot_slutfor('ZEUS_CLOUD_AUTH_V5_20990306', 'misslyckad', 1.0000
 expect_error "klar utan grön preview nekades" 'gröna tester' "
 select set_config('request.jwt.claims', '$SERVICE', false);
 select zeus_v5_pilot_slutfor('ZEUS_CLOUD_AUTH_V5_20990306', 'klar', 1.0000);"
+
+# 3d. Misslyckad nekas när bygget redan har publicerats (Codex P1-3). Den
+#     publicerade raden läggs in förbi 134:s kvittogrind i testdatabasen.
+nytt_dygn; $Q -c "select zeus_v5_test_godkand_pilot('ZEUS_CLOUD_AUTH_V5_20990310')" >/dev/null
+dispatcha ZEUS_CLOUD_AUTH_V5_20990310 91700010
+TASK_P=$($Q -c "select bygg_task_id from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990310'")
+$Q >/dev/null <<SQL
+set session_replication_role = replica;
+insert into zeus_moln_bygglagen
+  (task_id, steg, paket_sha256, bas_sha, commit_sha, github_run_id, github_run_attempt, agent_worker, utgar_at)
+values ('$TASK_P', 'publicerad', repeat('a',64), '$GH_SHA', repeat('c',40), 91700010, 1, '$WORKER', now()+interval '1 hour');
+set session_replication_role = origin;
+SQL
+expect_error "misslyckad efter publicering nekades" 'har publicerats' "
+select set_config('request.jwt.claims', '$SERVICE', false);
+select zeus_v5_pilot_slutfor('ZEUS_CLOUD_AUTH_V5_20990310', 'misslyckad', 1.0000);"
+if [ "$($Q -c "select reservationslage from zeus_v5_piloter where markor='ZEUS_CLOUD_AUTH_V5_20990310'")" = aktiv ]; then
+  ok "publicerat bygge behöll reservationen"
+else
+  nej "publicerat bygge frisläpptes"
+fi
 
 # 4a. Avbrott före dispatch frisläpper hela reservationen; modellkostnaden
 #     ligger kvar i växelloggen och nästa betalsteg nekas.
@@ -248,6 +281,39 @@ dispatcha ZEUS_CLOUD_AUTH_V5_20990308 91700008
 expect_error "avbrott efter dispatch nekades" 'avslutas med zeus_v5_pilot_slutfor' "
 select set_config('request.jwt.claims', '$SERVICE', false);
 select zeus_v5_pilot_avbryt('ZEUS_CLOUD_AUTH_V5_20990308');"
+
+# 4d. Avbrott med ett bundet bygge kräver att bygget stoppades innan det
+#     claimades (Codex P1-2). Claimat, körande eller bara pending nekas.
+R=$(obunden ZEUS_CLOUD_AUTH_V5_20990311); TASK_K=${R#*|}
+$Q >/dev/null -c "select set_config('request.jwt.claims', '$OWNER', false); select zeus_v5_pilot_bind_bygge('ZEUS_CLOUD_AUTH_V5_20990311', '$TASK_K')"
+for LAGE in pending claimed running; do
+  $Q >/dev/null <<SQL
+set session_replication_role = replica;
+update agent_tasks set status = '$LAGE',
+  claimed_by = case when '$LAGE' = 'pending' then null else '$WORKER'::uuid end,
+  claimed_at = case when '$LAGE' = 'pending' then null else now() end
+ where id = '$TASK_K';
+set session_replication_role = origin;
+SQL
+  expect_error "avbrott med bundet bygge i läget $LAGE nekades" 'avbrutet innan det claimades' "
+select set_config('request.jwt.claims', '$SERVICE', false);
+select zeus_v5_pilot_avbryt('ZEUS_CLOUD_AUTH_V5_20990311');"
+done
+$Q >/dev/null <<SQL
+set session_replication_role = replica;
+update agent_tasks set status = 'cancelled', claimed_by = '$WORKER', claimed_at = now() where id = '$TASK_K';
+set session_replication_role = origin;
+SQL
+expect_error "avbrott med ett avbrutet men tidigare claimat bygge nekades" 'avbrutet innan det claimades' "
+select set_config('request.jwt.claims', '$SERVICE', false);
+select zeus_v5_pilot_avbryt('ZEUS_CLOUD_AUTH_V5_20990311');"
+$Q >/dev/null <<SQL
+set session_replication_role = replica;
+update agent_tasks set status = 'cancelled', claimed_by = null, claimed_at = null where id = '$TASK_K';
+set session_replication_role = origin;
+SQL
+AVB=$($Q -c "select set_config('request.jwt.claims', '$SERVICE', false); select zeus_v5_pilot_avbryt('ZEUS_CLOUD_AUTH_V5_20990311')->>'lage'" | tail -n 1)
+if [ "$AVB" = avbruten ]; then ok "bygge som stoppades före claim kan avbrytas"; else nej "avbrott av stoppat bygge gav $AVB"; fi
 
 # 4c. Webbläsarens roller kan inte avbryta.
 expect_error "avbrott som authenticated nekades" 'permission denied' "
