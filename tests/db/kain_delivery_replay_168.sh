@@ -18,6 +18,7 @@ fail=0
 fixture() {
   $Q -c "select kain_delivery_test_fixture_168('$1','$2')->>'replay_id'"
 }
+read_field() { $Q -c "select $2 from kain_delivery_replay where id='$1'"; }
 expect_blocked() {
   replay=$1
   mode=$2
@@ -47,6 +48,47 @@ if [ "$($Q -c "select state from kain_delivery_replay where id='$MALFORMED'")" !
   fail=1
 fi
 
+# Reservation locks the central task and budget hold before the first replay
+# insert. A concurrent lifecycle mutation must make reservation fail
+# immediately; once the lock is gone, the first reservation and exact retry
+# remain safe and read-idempotent.
+PRE=$($Q -F '|' -c "with f as (select kain_delivery_test_fixture_168('preinsert','reserverad',false) j) select j->>'token_id',j->>'job_id',j->>'task_id',j->>'vaxel_log_id',j->>'fence',j->>'attempt' from f")
+IFS='|' read -r PRE_TOKEN PRE_JOB PRE_TASK PRE_LOG PRE_FENCE PRE_ATTEMPT <<EOF
+$PRE
+EOF
+lock_task() {
+  $Q >"$TMP/task-lock.out" 2>"$TMP/task-lock.err" <<SQL
+begin;
+select 1 from agent_tasks where id='$PRE_TASK' for update;
+select pg_sleep(2);
+commit;
+SQL
+}
+lock_task &
+LOCK_PID=$!
+sleep 0.5
+if $Q >/dev/null 2>"$TMP/task-lock-reserve.err" -c \
+  "select kain_delivery_reservera_168('$PRE_TOKEN','$PRE_JOB','selftest-168',$PRE_FENCE,$PRE_ATTEMPT,repeat('a',40),repeat('b',40),repeat('c',64),'$PRE_LOG','kain-delivery-verifier-v1',repeat('d',64),'zeus-code-v1',repeat('e',64))"; then
+  echo "Kain replay 168: reservation passerade parallellt tasklås"
+  fail=1
+elif grep -q 'could not obtain lock' "$TMP/task-lock-reserve.err"; then
+  echo "Kain replay 168: parallellt taskavslut stoppade reservationen fail-closed: ok"
+else
+  echo "Kain replay 168: tasklåset stoppade reservationen av fel orsak"
+  cat "$TMP/task-lock-reserve.err"
+  fail=1
+fi
+wait "$LOCK_PID"
+FIRST=$($Q -c "select kain_delivery_reservera_168('$PRE_TOKEN','$PRE_JOB','selftest-168',$PRE_FENCE,$PRE_ATTEMPT,repeat('a',40),repeat('b',40),repeat('c',64),'$PRE_LOG','kain-delivery-verifier-v1',repeat('d',64),'zeus-code-v1',repeat('e',64))->>'duplicate'")
+PRE_REPLAY=$($Q -c "select id from kain_delivery_replay where job_id='$PRE_JOB'")
+SECOND=$($Q -c "select kain_delivery_test_reserve_again_168('$PRE_REPLAY')->>'duplicate'")
+if [ "$FIRST|$SECOND" = 'false|true' ]; then
+  echo "Kain replay 168: första reservation och exakt retry efter centralt lås var säkra: ok"
+else
+  echo "Kain replay 168: reservation/retry efter centralt lås avvek ($FIRST|$SECOND)"
+  fail=1
+fi
+
 # One receipt cannot move to another job even when both jobs use the same
 # instance, workspace, fence number and attempt number.
 CROSS_A=$(fixture crossa klar)
@@ -66,7 +108,6 @@ fi
 
 # After a replay reservation exists, the legacy completion path is closed for
 # that exact job/fence/attempt.
-read_field() { $Q -c "select $2 from kain_delivery_replay where id='$1'"; }
 TOKEN=$(read_field "$CROSS_B" token_id)
 JOB=$(read_field "$CROSS_B" job_id)
 FENCE=$(read_field "$CROSS_B" fence)
@@ -96,6 +137,89 @@ else
   echo "Kain replay 168: okänd effekt ändrade tillstånd ($UNKNOWN_STATE)"
   fail=1
 fi
+
+# The delivery boundary is sticky for the whole job. Unknown or merely
+# unconsumed effects must not be released, reclaimed, terminally failed, or
+# detached from the central task/reservation by a legacy/GUC-spoofed path.
+UNKNOWN_TOKEN=$(read_field "$UNKNOWN" token_id)
+UNKNOWN_JOB=$(read_field "$UNKNOWN" job_id)
+UNKNOWN_TASK=$(read_field "$UNKNOWN" task_id)
+UNKNOWN_FENCE=$(read_field "$UNKNOWN" fence)
+if $Q >/dev/null 2>"$TMP/unknown-release.err" <<SQL
+select set_config('request.jwt.claims','$SERVICE',false);
+select kain_frigor('$UNKNOWN_TOKEN','$UNKNOWN_JOB','selftest-168',$UNKNOWN_FENCE,'retry',0);
+SQL
+then
+  echo "Kain replay 168: okänd leverans kunde frisläppas"
+  fail=1
+elif grep -Eq 'får inte byta lease|måste stämmas av' "$TMP/unknown-release.err"; then
+  echo "Kain replay 168: release efter okänd effekt nekades: ok"
+else
+  echo "Kain replay 168: release stoppades av fel orsak"
+  cat "$TMP/unknown-release.err"
+  fail=1
+fi
+if $Q >/dev/null 2>"$TMP/unknown-failed.err" <<SQL
+select set_config('request.jwt.claims','$SERVICE',false);
+select set_config('zeus.kain_delivery_fn','1',false);
+select kain_slutfor('$UNKNOWN_TOKEN','$UNKNOWN_JOB','selftest-168',$UNKNOWN_FENCE,'failed',null,'legacy',0,0,0);
+SQL
+then
+  echo "Kain replay 168: legacy failed avräknade okänd leverans"
+  fail=1
+elif grep -q 'måste stämmas av' "$TMP/unknown-failed.err"; then
+  echo "Kain replay 168: legacy failed och GUC-spoof nekades: ok"
+else
+  echo "Kain replay 168: legacy failed stoppades av fel orsak"
+  cat "$TMP/unknown-failed.err"
+  fail=1
+fi
+if $Q >/dev/null 2>"$TMP/unknown-task.err" <<SQL
+select set_config('zeus.uppdrag_fn','1',false);
+update agent_tasks set status='failed',cost_sek=0 where id='$UNKNOWN_TASK';
+SQL
+then
+  echo "Kain replay 168: centralt uppdrag kunde ändras förbi replayledgern"
+  fail=1
+elif grep -q 'centrala uppdrag' "$TMP/unknown-task.err"; then
+  echo "Kain replay 168: central task-bypass nekades: ok"
+else
+  echo "Kain replay 168: central task-bypass stoppades av fel orsak"
+  cat "$TMP/unknown-task.err"
+  fail=1
+fi
+if $Q >/dev/null 2>"$TMP/unknown-reservation.err" <<SQL
+select set_config('zeus.reservation_fn','1',false);
+update zeus_uppdrag_reservation set status='frislappt' where task_id='$UNKNOWN_TASK';
+SQL
+then
+  echo "Kain replay 168: central reservation kunde frisläppas"
+  fail=1
+elif grep -q 'budgetreservation hålls' "$TMP/unknown-reservation.err"; then
+  echo "Kain replay 168: reservationsbypass nekades: ok"
+else
+  echo "Kain replay 168: reservationsbypass stoppades av fel orsak"
+  cat "$TMP/unknown-reservation.err"
+  fail=1
+fi
+$Q -c "update kain_uppdrag set lease_until=clock_timestamp()-interval '1 second' where id='$UNKNOWN_JOB'"
+if $Q >/dev/null 2>"$TMP/unknown-reclaim.err" <<SQL
+select set_config('request.jwt.claims','$SERVICE',false);
+select id from kain_claim('$UNKNOWN_TOKEN','selftest-reclaim',300);
+SQL
+then
+  echo "Kain replay 168: utgången lease kunde skapa nytt fence/attempt"
+  fail=1
+elif grep -q 'får inte byta lease, försök eller bindning' "$TMP/unknown-reclaim.err"; then
+  echo "Kain replay 168: reclaim efter okänd effekt nekades: ok"
+else
+  echo "Kain replay 168: reclaim stoppades av fel orsak"
+  cat "$TMP/unknown-reclaim.err"
+  fail=1
+fi
+# Keep the intentionally unresolved fixture leased so later FIFO claims test
+# their own jobs rather than repeatedly selecting this blocked candidate.
+$Q -c "update kain_uppdrag set lease_until=clock_timestamp()+interval '300 seconds' where id='$UNKNOWN_JOB'"
 
 # Two real sessions race for the same row. The first transaction keeps the
 # row lock while sleeping; the second must wake only to see it consumed.
