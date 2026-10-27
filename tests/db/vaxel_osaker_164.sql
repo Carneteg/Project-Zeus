@@ -83,7 +83,7 @@ begin
     'provider=''other''', 'model=''other''', 'steg=2', 'created_at=now()-interval ''1 day''',
     'max_tokens=1', 'max_uses=1', 'pris_snapshot=''{}''::jsonb', 'idempotency_key=''other''',
     'styrkontrakt_version=null', 'styrkontrakt_sha256=null',
-    'styrkontrakt_version=''zeus-governance-v2''', 'styrkontrakt_sha256=repeat(''0'',64)'
+    'styrkontrakt_version=''zeus-governance-v1''', 'styrkontrakt_sha256=repeat(''0'',64)'
   ] loop
     perform pg_temp.reject(format('update zeus_vaxel_log set %s where id=%L', assignment,lid),
       'kan inte flyttas eller skrivas om');
