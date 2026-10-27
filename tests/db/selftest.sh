@@ -61,6 +61,8 @@ $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
 # 167 behöver flera verkliga databassessioner och körs sist så dess beständiga
 # testfixturer inte påverkar nattens rollback-självtester.
 if ! sh "$DIR/v5_budget_idempotency_167.sh"; then fail=1; fi
+# 170 rättar 167 (bindning före körning, svep, misslyckad, avbrott före dispatch).
+if ! sh "$DIR/v5_rattning_170.sh"; then fail=1; fi
 # Produktionsdriften ligger på 159. Bevisa separat att 169 inte råkar kräva
 # någon av de ännu ej installerade migrationerna 160--168.
 if ! sh "$DIR/retire_kain_159.sh"; then fail=1; fi
