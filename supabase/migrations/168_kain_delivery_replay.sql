@@ -471,7 +471,8 @@ begin
     'kain-delivery-verifier-v1',repeat('d',64),'zeus-code-v1',repeat('e',64));
   perform public.kain_kor(v_token,v_claim.id,'selftest-168',v_claim.fence);
   update public.zeus_vaxel_log set status=p_vaxel_status,
-    tokens_in=10,tokens_out=20,kostnad_sek=0.0080,
+    tokens_in=10,tokens_out=20,
+    kostnad_sek=case when p_vaxel_status='osaker' then 0.0100 else 0.0080 end,
     fel=case when p_vaxel_status='osaker' then 'provider_outcome_unknown' end
    where id=v_log;
   return jsonb_build_object('replay_id',v_reserved->>'replay_id','job_id',v_claim.id,
