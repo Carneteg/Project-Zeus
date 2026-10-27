@@ -146,6 +146,13 @@ else
   cat "$TMP/repeat.err"
   fail=1
 fi
+ACCOUNTING=$($Q -c "select t.cost_sek=0 and v.kostnad_sek=0.0080 from kain_delivery_replay r join agent_tasks t on t.id=r.task_id join zeus_vaxel_log v on v.id=r.vaxel_log_id where r.id='$RACE'")
+if [ "$ACCOUNTING" = t ]; then
+  echo "Kain replay 168: faktisk kostnad bokfördes en gång i Växeln: ok"
+else
+  echo "Kain replay 168: kostnaden dubblerades eller saknades"
+  fail=1
+fi
 
 # The audit is append-only and its global chain links every row. It is evidence,
 # never the gate that authorized the completion above.
