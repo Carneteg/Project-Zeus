@@ -1,8 +1,13 @@
 name: Zeus arbetsläge sync
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/zeus-arbetslage-synk.yml'
   schedule:
-    - cron: '41 * * * *'
+    - cron: '7 * * * *'
 
 permissions:
   contents: read

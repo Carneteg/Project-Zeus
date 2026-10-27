@@ -47,7 +47,7 @@ WORKFLOWS = {
         "placements": [("run_once", 7, "SUPABASE_SERVICE_ROLE_KEY")],
     },
     ".github/workflows/zeus-arbetslage-synk.yml": {
-        "blob": "2cfb856977a404de9adf33387eeec7bff8b5ca96",
+        "blob": "051c59cdc073d44e8fd7b689c2b6e70b3c9d7817",
         "jobs": {"sync": {"SUPABASE_SERVICE_ROLE_KEY"}},
         "placements": [("sync", 2, "SUPABASE_SERVICE_ROLE_KEY")],
     },
