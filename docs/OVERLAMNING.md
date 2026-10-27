@@ -1578,6 +1578,46 @@ Detta är repo- och databaskandidaten, inte bevis på hostavinstallation eller
 Edge-undeploy. Merge/drift kräver grön exakt-head CI, oberoende review och
 ägarens destruktiva SQL-godkännande enligt mandatet.
 
+## 2026-10-27 — Repoåterbruk paket C: Växelns providerkonformitet
+
+Efter Kain-beslutet återupplivas inte paket B. Paket C använder endast
+beteendekrav från OpenBot som studieunderlag och kopierar ingen licensbegränsad
+kod. Ny ren Växel-normalisering skiljer `per_call` från `cumulative`, binder
+kumulativ återupptagning till exakt session/checkpoint och nekar saknad/fel
+session, räknarregression och ogiltig usage fail-closed. Befintliga adaptrar
+väljer uttryckligen `per_call`. HTTP-regressionen visar ett providerförsök,
+ingen fallback och bevarad reservation efter osäker transport.
+
+Lokalt Node-prov: 61/61 gröna samt separat rent räknarprov grönt. Deno saknas
+lokalt; exakt-head CI måste köra hela sviten. Granska hela diffen, särskilt
+kumulativ delta-/sessionslogik, att nuvarande bokföring är oförändrad och att
+OpenBot-registret inte påstår kodåterbruk eller driftverifiering. Ingen SQL,
+Edge-deploy, secret, routing, modelltrafik eller produktion; extern kostnad 0 kr.
+
+## 2026-10-27 — Oberoende exakt-head-ACK för PR #262
+
+Separat skrivskyddad Codex-granskare slutgranskade hela diffen på exakt
+`dd3a45faef698213d5931e5294706c170f5cfdb1` mot
+`aae58ed7998317e8c5eedb7f2d7dede4556a8f34` och gav merge-ACK utan
+P0/P1/P2. Granskaren verifierade per-anrop/kumulativ usage, sessionsbindning,
+räknarregression, fail-closed okänd usage, ett enda providerförsök efter osäker
+transport, OpenBots fortsatta `watch/reference_only`-status samt ordagrann
+arkivering av samtliga åtta passblock från 2026-10-21.
+
+Kontrakt-run `40491703999` är 4/4 grön på samma head, inklusive Växelns
+Deno-svit 43/43; Vercel är 3/3 grön. Reviewer körde även HTTP 61/61 och rena
+normaliseringsgränsprov. ACK gäller kodmerge, inte stateful providerintegration
+eller drift. Extern providerkostnad 0 kr; CI-/plattformskostnad okänd. Denna
+append-only journalcommit ska verifieras som enda delta före merge.
+
+
+
+### 2026-10-27 — Codex: versionsbundna projekttillägg i Kommandobryggan (#264)
+
+Ägarfunktionen i #120 är färdigkopplad ovanpå den redan driftsatta migration 143. På projektets egen flik kan ägaren skicka ett avgränsat tillägg med aktuell projektunik kravversion och beständig request-id samt läsa mottaget, inplanerat, pågår, verifierat, hinder och ersatt. Osäkra nätfel återanvänder samma identitet; nyare utkast, utloggning, klient-/projektbyte och verklig versionskonflikt är regressionsprovade. Tilläggshistorik pagineras på oföränderligt stigande id och stannar som okänd vid fel eller säker maxgräns.
+
+Exakt kodhead `f97a57cb328568ff0f019973561d97db9c46c0bd` granskades skrivskyddat av separat Codex-granskare. Fynden om dubbelretry, blanksteg, global historikkapning, muterbar sidordning, global basversionskapning, verklig konflikttext och projektswitch efter await rättades; slutgranskningen fann inga P0/P1/P2. Workflow `40496326113` var 4/4 success och Vercel 3/3 success på samma SHA. Denna efterföljande commit ändrar bara samarbets-/överlämningsjournalerna och kräver ny exakt-head CI samt läsreview av dokumentdeltat före merge. Ingen SQL, Supabase-skrivning, providertrafik, Kain-åtgärd eller produktionsaktivering gjordes.
+
 ## 2026-10-27 — Claude: migration 170 rättar 167 (till Codex för granskning)
 
 Tobias bad Claude skriva rättningen efter DB-granskningen av 167; Codex

@@ -1407,7 +1407,7 @@
       },
       "decision": {
         "status": "watch",
-        "rationale": "Provider conformance and usage-counter semantics are valuable requirements, but the noncommercial licence bars casual code reuse for Zeus's commercial goals."
+        "rationale": "Zeus independently implements provider-conformance requirements for session-bound resume, explicit counter semantics and fail-closed unknown usage, but OpenBot remains reference-only because the archive has no verified upstream commit and its noncommercial source code is not reused."
       },
       "integration_status": "reference_only",
       "reuse_units": [
@@ -1415,13 +1415,21 @@
           "upstream_path": "scripts/provider-conformance-e2e.ts",
           "fingerprint_sha256": "6f368bf19dd3838771a922238402c66958ba5b16de1e7f0234590a912f683120",
           "mode": "study_only",
-          "intended_value": "Conformance cases for model listing, turns, switching, cancellation, resume and missing sessions."
+          "intended_value": "Conformance cases for model listing, turns, switching, cancellation, resume and missing sessions.",
+          "target_paths": [
+            "supabase/functions/vaxel/vaxel_test.ts",
+            "tests/vaxel-accounting.test.mjs"
+          ]
         },
         {
           "upstream_path": "src/backend/agent/usage-collection.ts",
           "fingerprint_sha256": "6ce873cddbc926806226ef7478fdfbab5a6c900d32626b0506a388d62af967f5",
           "mode": "study_only",
-          "intended_value": "Differentiate cumulative, per-turn and baseline token counters without trusting malformed provider values."
+          "intended_value": "Differentiate cumulative, per-turn and baseline token counters without trusting malformed provider values.",
+          "target_paths": [
+            "supabase/functions/vaxel/core.ts",
+            "supabase/functions/vaxel/vaxel_test.ts"
+          ]
         }
       ],
       "risks": [
@@ -1439,6 +1447,12 @@
         "Automatic updater",
         "A second agent control plane"
       ],
+      "evidence": [
+        "supabase/functions/vaxel/core.ts",
+        "supabase/functions/vaxel/vaxel_test.ts",
+        "tests/vaxel-accounting.test.mjs",
+        "docs/reviews/VAXEL-PROVIDER-CONFORMANCE-20261027.md"
+      ],
       "planning_estimate_hours": {
         "build_without_reference": {
           "min": 32,
@@ -1454,3 +1468,4 @@
     }
   ]
 }
+

@@ -85,6 +85,7 @@ function ritaProjektVy(){
  const mer=(panel?panel.rita(p):'')+projectDetailHtml(id,true);
  const html=typeof projektOversiktHtml==='function'?varning+projektOversiktHtml(p)+'<details class="d2p-merbox" data-d2-mer="'+id+'"'+(d2MerOppen.has(id)?' open':'')+'><summary>Mer om projektet</summary>'+mer+'</details>':varning+mer;
  if(vy.dataset.ritad!==html){vy.innerHTML=html;vy.dataset.ritad=html;}
+ if(typeof renderProjektTillagg==='function')renderProjektTillagg(id);
 }
 const _laddaPortfolj=loadPortfolio;
 // Bara en lyckad läsning gör att ett saknat projekt kan visas som borttaget.

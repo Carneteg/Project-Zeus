@@ -165,6 +165,83 @@ export type Usage = {
   cache_read_input_tokens?: number; cache_creation_input_tokens?: number;
 };
 
+export type ProviderCounterMode = "per_call" | "cumulative";
+export type ProviderUsageCheckpoint = { session_id: string | null; counters: Usage };
+export type ProviderUsageError = "usage_missing" | "session_missing" | "session_mismatch" | "usage_regressed";
+export type ProviderUsageResult =
+  | { ok: true; usage: Usage; checkpoint: ProviderUsageCheckpoint }
+  | { ok: false; error: ProviderUsageError };
+
+const PROVIDER_SESSION = /^[A-Za-z0-9._:-]{1,256}$/;
+const USAGE_FIELDS = ["input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"] as const;
+
+function strictUsage(value: unknown): Usage | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  if (!(Number.isSafeInteger(raw.input_tokens) && (raw.input_tokens as number) >= 0 &&
+        Number.isSafeInteger(raw.output_tokens) && (raw.output_tokens as number) >= 0)) return null;
+  for (const key of ["cache_read_input_tokens", "cache_creation_input_tokens"] as const) {
+    if (raw[key] !== undefined && !(Number.isSafeInteger(raw[key]) && (raw[key] as number) >= 0)) return null;
+  }
+  return {
+    input_tokens: raw.input_tokens as number,
+    output_tokens: raw.output_tokens as number,
+    ...(raw.cache_read_input_tokens !== undefined
+      ? { cache_read_input_tokens: raw.cache_read_input_tokens as number } : {}),
+    ...(raw.cache_creation_input_tokens !== undefined
+      ? { cache_creation_input_tokens: raw.cache_creation_input_tokens as number } : {}),
+  };
+}
+
+/** Normalize a provider turn without trusting its counter semantics.
+ *
+ * Stateless/current adapters use `per_call`. A future stateful adapter may use
+ * `cumulative`, but then the provider must return a stable session id and the
+ * previous verified checkpoint. Missing/wrong sessions and decreasing
+ * counters fail closed, so a malformed resume can never understate cost. */
+export function normalizeProviderUsage(
+  value: unknown,
+  mode: ProviderCounterMode,
+  sessionId: unknown = null,
+  previous: ProviderUsageCheckpoint | null = null,
+): ProviderUsageResult {
+  const current = strictUsage(value);
+  if (!current) return { ok: false, error: "usage_missing" };
+
+  const session = sessionId === null || sessionId === undefined ? null
+    : typeof sessionId === "string" && PROVIDER_SESSION.test(sessionId) ? sessionId : "";
+  if (session === "") return { ok: false, error: "session_mismatch" };
+
+  let prior: Usage | null = null;
+  if (previous) {
+    prior = strictUsage(previous.counters);
+    if (!prior) return { ok: false, error: "usage_missing" };
+    if (!previous.session_id || !session) return { ok: false, error: "session_missing" };
+    if (previous.session_id !== session) return { ok: false, error: "session_mismatch" };
+  } else if (mode === "cumulative" && !session) {
+    return { ok: false, error: "session_missing" };
+  }
+
+  if (mode === "per_call" || !prior) {
+    return { ok: true, usage: current, checkpoint: { session_id: session, counters: current } };
+  }
+
+  const delta: Record<string, number> = {};
+  for (const field of USAGE_FIELDS) {
+    const before = prior[field] ?? 0;
+    const after = current[field] ?? 0;
+    if (after < before) return { ok: false, error: "usage_regressed" };
+    if (field === "input_tokens" || field === "output_tokens" || current[field] !== undefined || prior[field] !== undefined) {
+      delta[field] = after - before;
+    }
+  }
+  return {
+    ok: true,
+    usage: delta as Usage,
+    checkpoint: { session_id: session, counters: current },
+  };
+}
+
 /** Verklig kostnad med priskatalogens cachepriser. Saknas ett cachepris
  *  räknas de tokens till fullt inpris (övre gräns). */
 export function actualCostSek(u: Usage, p: Price): number {
@@ -521,3 +598,4 @@ export function openAIUrl(provider: string, settings: Record<string, unknown>): 
   if (!bas || !bas.startsWith("https://")) return null;
   return `${bas.replace(/\/+$/, "")}/chat/completions`;
 }
+
