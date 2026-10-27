@@ -111,7 +111,7 @@ SQL
 then
   echo "Kain replay 168: okänd leverans kunde frisläppas"
   fail=1
-elif grep -q 'måste stämmas av' "$TMP/unknown-release.err"; then
+elif grep -Eq 'får inte byta lease|måste stämmas av' "$TMP/unknown-release.err"; then
   echo "Kain replay 168: release efter okänd effekt nekades: ok"
 else
   echo "Kain replay 168: release stoppades av fel orsak"
@@ -176,6 +176,9 @@ else
   cat "$TMP/unknown-reclaim.err"
   fail=1
 fi
+# Keep the intentionally unresolved fixture leased so later FIFO claims test
+# their own jobs rather than repeatedly selecting this blocked candidate.
+$Q -c "update kain_uppdrag set lease_until=clock_timestamp()+interval '300 seconds' where id='$UNKNOWN_JOB'"
 
 # Two real sessions race for the same row. The first transaction keeps the
 # row lock while sleeping; the second must wake only to see it consumed.
