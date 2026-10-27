@@ -531,14 +531,14 @@ end $$;
 -- Private test helpers build real Kain/Växel rows in the isolated CI database.
 -- They have no API grants and do not form part of the runtime interface.
 create or replace function public.kain_delivery_test_fixture_168(
-  p_suffix text, p_vaxel_status text default 'klar'
+  p_suffix text, p_vaxel_status text default 'klar', p_create_replay boolean default true
 ) returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_ws uuid; v_token uuid; v_created jsonb; v_claim public.kain_uppdrag;
   v_log uuid; v_reserved jsonb; v_price public.zeus_model_prices;
   v_key text := 'selftest-168-'||p_suffix||'-'||left(replace(gen_random_uuid()::text,'-',''),12);
 begin
-  if p_vaxel_status not in ('klar','osaker') then raise exception 'bad fixture status'; end if;
+  if p_vaxel_status not in ('reserverad','klar','osaker') then raise exception 'bad fixture status'; end if;
   select id into v_ws from public.zeus_workspaces where slug='zeus';
   update public.zeus_workspaces set monthly_budget_sek=greatest(monthly_budget_sek,500) where id=v_ws;
   perform set_config('request.jwt.claims',
@@ -561,17 +561,22 @@ begin
          1000,t.styrkontrakt_version,t.styrkontrakt_sha256
     from public.agent_tasks t where t.id=v_claim.task_id
   returning id into v_log;
-  v_reserved := public.kain_delivery_reservera_168(v_token,v_claim.id,'selftest-168',
-    v_claim.fence,v_claim.attempts,repeat('a',40),repeat('b',40),repeat('c',64),v_log,
-    'kain-delivery-verifier-v1',repeat('d',64),'zeus-code-v1',repeat('e',64));
+  if p_create_replay then
+    v_reserved := public.kain_delivery_reservera_168(v_token,v_claim.id,'selftest-168',
+      v_claim.fence,v_claim.attempts,repeat('a',40),repeat('b',40),repeat('c',64),v_log,
+      'kain-delivery-verifier-v1',repeat('d',64),'zeus-code-v1',repeat('e',64));
+  end if;
   perform public.kain_kor(v_token,v_claim.id,'selftest-168',v_claim.fence);
-  update public.zeus_vaxel_log set status=p_vaxel_status,
-    tokens_in=10,tokens_out=20,
-    kostnad_sek=case when p_vaxel_status='osaker' then 0.0100 else 0.0080 end,
-    fel=case when p_vaxel_status='osaker' then 'provider_outcome_unknown' end
-   where id=v_log;
+  if p_vaxel_status <> 'reserverad' then
+    update public.zeus_vaxel_log set status=p_vaxel_status,
+      tokens_in=10,tokens_out=20,
+      kostnad_sek=case when p_vaxel_status='osaker' then 0.0100 else 0.0080 end,
+      fel=case when p_vaxel_status='osaker' then 'provider_outcome_unknown' end
+     where id=v_log;
+  end if;
   return jsonb_build_object('replay_id',v_reserved->>'replay_id','job_id',v_claim.id,
-    'token_id',v_token,'fence',v_claim.fence,'attempt',v_claim.attempts);
+    'task_id',v_claim.task_id,'token_id',v_token,'vaxel_log_id',v_log,
+    'fence',v_claim.fence,'attempt',v_claim.attempts);
 end $$;
 
 create or replace function public.kain_delivery_test_complete_168(
@@ -632,7 +637,7 @@ begin
     and has_function_privilege('service_role',
       'public.kain_delivery_status_168(uuid,uuid)','execute')
     and not has_function_privilege('service_role','public.kain_delivery_audit_append_168(uuid,text,text)','execute')
-    and not has_function_privilege('service_role','public.kain_delivery_test_fixture_168(text,text)','execute');
+    and not has_function_privilege('service_role','public.kain_delivery_test_fixture_168(text,text,boolean)','execute');
   detalj:=case when ok then 'ok' else 'RLS/ACL-avvikelse' end; return next;
 
   test:='replayledger: SECURITY DEFINER har låst search_path';
@@ -660,7 +665,7 @@ revoke all on function public.kain_delivery_task_guard_168()
   from public,anon,authenticated,service_role;
 revoke all on function public.kain_delivery_reservation_guard_168()
   from public,anon,authenticated,service_role;
-revoke all on function public.kain_delivery_test_fixture_168(text,text)
+revoke all on function public.kain_delivery_test_fixture_168(text,text,boolean)
   from public,anon,authenticated,service_role;
 revoke all on function public.kain_delivery_test_complete_168(uuid,text,uuid)
   from public,anon,authenticated,service_role;
