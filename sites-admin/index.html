@@ -4268,7 +4268,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-27-projektsida-omraden-v1";
+const SITE_BUILD = "2026-10-27-projektsida-omraden-v2";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -5784,12 +5784,12 @@ projektHuvudStil.textContent=`
 .pjh-meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--muted)}.pjh-meta b{color:var(--text);font-weight:600}
 .pjh-dig{border:1px solid color-mix(in srgb,var(--amber) 45%,transparent);background:color-mix(in srgb,var(--amber) 12%,transparent);border-radius:10px;padding:9px 13px}
 .pjh-dig h3{margin:0 0 4px;font-size:15px;color:var(--amber)}.pjh-dig ul{margin:0;padding-left:18px}
-.pjh-nu{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;background:color-mix(in srgb,var(--blue) 12%,transparent);border-radius:10px;padding:9px 13px;font-size:14px}
-.pjh-nu b{color:var(--blue)}.pjh-nu small{color:var(--muted)}
+.pjh-nu{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:10px;padding:9px 13px;font-size:14px}
+.pjh-nu b{color:var(--accent)}.pjh-nu small{color:var(--muted)}
 .pjo{margin-top:18px;display:grid;gap:10px}
 .pjo-flikar{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--border)}
 .pjo .pjo-flikar button{border:0;box-shadow:none;border-bottom:2px solid transparent;border-radius:0;background:none;padding:8px 14px;margin-bottom:-1px;color:var(--muted);font-weight:500;display:inline-flex;gap:8px;align-items:center}
-.pjo .pjo-flikar button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--blue);font-weight:600}
+.pjo .pjo-flikar button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
 .pjo-flikar small{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:400}
 .pjo-banor{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .pjo-bana{min-width:0;border:1px solid var(--border);border-radius:12px;padding:10px;background:var(--bg);display:grid;gap:8px;align-content:start}
