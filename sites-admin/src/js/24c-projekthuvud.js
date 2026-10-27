@@ -91,8 +91,9 @@ projektHuvudStil.textContent=`
 .pjh-nu b{color:var(--accent)}.pjh-nu small{color:var(--muted)}
 .pjo{margin-top:18px;display:grid;gap:10px}
 .pjo-flikar{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--border)}
-.pjo .pjo-flikar button{border:0;box-shadow:none;border-bottom:2px solid transparent;border-radius:0;background:none;padding:8px 14px;margin-bottom:-1px;color:var(--muted);font-weight:500;display:inline-flex;gap:8px;align-items:center}
-.pjo .pjo-flikar button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+/* Temat sätter alla knappar med !important (09-dimmig-mork, 10-projektflikar); flikarna ska se ut som flikar. */
+#app .pjo .pjo-flikar button{border:0!important;box-shadow:none!important;border-bottom:2px solid transparent!important;border-radius:0!important;background:none!important;padding:8px 14px!important;margin-bottom:-1px;color:var(--muted)!important;font-weight:500;display:inline-flex;gap:8px;align-items:center}
+#app .pjo .pjo-flikar button[aria-selected="true"]{color:var(--text)!important;border-bottom-color:var(--accent)!important;font-weight:600}
 .pjo-flikar small{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:400}
 .pjo-banor{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .pjo-bana{min-width:0;border:1px solid var(--border);border-radius:12px;padding:10px;background:var(--bg);display:grid;gap:8px;align-content:start}

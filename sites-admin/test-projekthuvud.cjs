@@ -56,4 +56,5 @@ const version=JSON.parse(fs.readFileSync(__dirname+'/version.json','utf8'));
 assert(navigation.includes('const SITE_BUILD = "'+version.version+'"'),'versionssignalen matchar version.json');
 assert(fs.readFileSync(__dirname+'/index.html','utf8').includes(source),'den byggda enkelfilen innehåller projektsidans huvud');
 assert(!source.includes('var(--blue)'),'bara färgtoken som finns i Kommandobryggan (--blue är inte definierad)');
+assert(source.includes('#app .pjo .pjo-flikar button[aria-selected="true"]{color:var(--text)!important;border-bottom-color:var(--accent)!important'),'den valda fliken syns trots temats knappregler');
 console.log('PASS projektsidan: fas, mål, väntar på dig, Zeus nu och arbete per område, projektisolerat och fail-closed');
