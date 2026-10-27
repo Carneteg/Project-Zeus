@@ -83,6 +83,7 @@ class FejkadSupabase:
         self.felko = []  # zeus_felko
         self.arbetslage = None  # zeus_arbetslage (147); None = tabellen svarar med fel
         self.zeus_yta = False  # zeus_workspaces svarar även utan förlopp (Zeus bygglogg)
+        self.felko_fel = False  # zeus_felko svarar med läsfel
         self.uppladdat = []
         self.raderade_filer = []
         # 121: en worker online som kan läsa filer; utan den är uppladdningen stängd.
@@ -351,6 +352,8 @@ class FejkadSupabase:
         elif tabell == "zeus_projekt_infrastruktur":
             rader = list(self.infra)
         elif tabell == "zeus_felko":
+            if self.felko_fel:
+                return self._json(route, {"message": "testfel: felkön nekades"}, 500)
             rader = list(self.felko)
         elif tabell == "zeus_arbetslage":
             if self.arbetslage is None:
@@ -1017,6 +1020,40 @@ class ResaIdeFranFil(unittest.TestCase):
         p.goto(HEM + "#zeus")
         p.wait_for_selector("#zeusDevelopment .bl-banor", timeout=15000)
         p.wait_for_function("document.querySelector('#zeusDevelopment').innerText.includes('okända, inte tomma')")
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+
+    def test_zeus_bygglogg_felko_read_error_is_never_a_verified_zero(self):
+        """Codex P1 (#267): felköns läsfel visas som okänt i bygglogg och systemhälsa, aldrig som 0."""
+        p = self.page
+        self.db.zeus_yta = True
+        self.db.arbetslage = []
+        self.db.felko_fel = True
+        self._logga_in()
+        p.goto(HEM + "#zeus")
+        p.wait_for_function("document.querySelector('#zeusDevelopment').innerText.includes('Felkön kunde inte läsas')", timeout=15000)
+        tal = p.inner_text("#zeusDevelopment .bl-c-blockerat")
+        self.assertIn("okänt", tal)
+        self.assertNotRegex(tal, r"\n0$")
+        halsa = p.text_content("#zeusSystemHealth")
+        self.assertIn("Status okänd (läsfel)", halsa)
+        self.assertNotIn("0 i felkön", halsa)
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+
+    def test_zeus_bygglogg_fresh_direct_links_land_in_the_right_place(self):
+        """Codex P2 (#267): ett bokmärke eller en extern länk till #ai-work eller #utveckling."""
+        self.db.zeus_yta = True
+        self.db.arbetslage = []
+        self._logga_in()
+        for gammal, ai_oppen in (("#ai-work", True), ("#utveckling", False)):
+            p = self.ctx.new_page()
+            p.on("pageerror", lambda e: self.fel.append(str(e)))
+            p.goto(HEM + gammal)
+            p.wait_for_selector("#app:not(.hidden)", timeout=15000)
+            p.wait_for_function("!document.getElementById('view-zeus').hidden", timeout=15000)
+            self.assertTrue(p.is_hidden("#view-utveckling"), gammal)
+            if ai_oppen:
+                self.assertTrue(p.is_visible("#aiWorkDashboard"), "AI-kortet är öppet vid färsk laddning av #ai-work")
+            p.close()
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
 
     def test_tasks_view_counts_filter_and_folds_the_proposal(self):

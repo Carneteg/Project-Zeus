@@ -4,7 +4,7 @@ const vm=require('node:vm');
 const source=fs.readFileSync(__dirname+'/src/js/26b-bygglogg.js','utf8');
 const helper=source.slice(0,source.indexOf('// ---------- Bygglogg DOM ----------'));
 const ctx={};vm.createContext(ctx);
-vm.runInContext(helper+';this.byggloggPoster=byggloggPoster;this.byggloggRakna=byggloggRakna;this.byggloggOmraden=byggloggOmraden;this.byggloggSortera=byggloggSortera;this.byggloggKolumnArbetslage=byggloggKolumnArbetslage;',ctx);
+vm.runInContext(helper+';this.byggloggPoster=byggloggPoster;this.byggloggRakna=byggloggRakna;this.byggloggOmraden=byggloggOmraden;this.byggloggSortera=byggloggSortera;this.byggloggKolumnArbetslage=byggloggKolumnArbetslage;this.byggloggOkanda=byggloggOkanda;this.byggloggTal=byggloggTal;',ctx);
 
 const k=ctx.byggloggKolumnArbetslage;
 assert.equal(k({lage:'klar',ansvarig:'codex'}),'byggt');
@@ -33,6 +33,16 @@ assert.deepEqual([...ctx.byggloggSortera('byggt',poster).map(p=>p.sak)],['Ny','L
 assert.deepEqual([...ctx.byggloggOmraden(poster)],['Byggkedjan','Databas','Drift','UI']);
 assert.deepEqual({...ctx.byggloggRakna(ctx.byggloggPoster([],[],[]))},{byggt:0,pagar:0,dig:0,backlogg:0,blockerat:0});
 
+// Codex P1: ett läsfel får aldrig visas som en verifierad nolla.
+assert.deepEqual([...ctx.byggloggOkanda(false,false,true)],['blockerat'],'felkön med läsfel gör Blockerat okänt');
+assert.deepEqual([...ctx.byggloggOkanda(false,true,false)].sort(),['backlogg','blockerat','byggt','pagar'],'byggkedjan okänd påverkar sina kolumner');
+assert.deepEqual([...ctx.byggloggOkanda(true,false,false)].sort(),['backlogg','byggt','dig','pagar'],'arbetsläget okänt påverkar sina kolumner');
+assert.equal(ctx.byggloggOkanda(false,false,false).size,0);
+assert.equal(ctx.byggloggTal(0,true),'okänt');assert.equal(ctx.byggloggTal(3,true),'minst 3');assert.equal(ctx.byggloggTal(0,false),'0');
+assert(source.includes("felkoFel=!thinData?.zeus_felko||!!thinData.zeus_felko.error"),'felkön som saknas eller har läsfel är okänd');
+assert(source.includes("k=>!thinData?.[k]||thinData[k].error"),'byggkedjan som ännu inte hämtats är okänd');
+assert(source.includes('Felkön kunde inte läsas och är okänd, inte tom.'));
+assert(source.includes("location.hash!=='#ai-work'")&&source.includes('kort.open=true')&&source.includes('byggloggOppnaAlias();'),'en färsk direktlänk till #ai-work öppnar AI-kortet');
 assert(source.includes('thinData.zeus_arbetslage')&&source.includes('utvCorePosts')&&source.includes('zeus_felko'),'bygglogg läser arbetsläget, byggkedjan och felkön');
 assert(source.includes('okända, inte tomma')&&source.includes('okänd, inte tom'),'läsfel visas som okänt, aldrig som tomt');
 assert(source.includes('Synkjobbet har inte skrivit något arbetsläge än'),'en tom synk sägs ut');
@@ -49,6 +59,7 @@ assert(!layout.includes('data-view="ai-work"'),'den separata AI-vyn är borttage
 const arch=fs.readFileSync(__dirname+'/src/js/27-command-architecture.js','utf8');
 assert(arch.includes("zeus:'Zeus bygglogg'")&&!arch.includes("'ai-work':'AI-arbete'"),'vyns namn är Zeus bygglogg');
 assert(arch.includes('renderBygglogg();'),'Zeus-vyn ritas av bygglogg');
+assert(arch.includes("faultsOkand?'Status okänd (läsfel)'")&&arch.includes("testsOkand?'Status okänd (läsfel)'"),'systemhälsan visar läsfel som okänt, inte som 0 i felkön eller saknad data');
 
 const navigation=fs.readFileSync(__dirname+'/src/js/14-navigation.js','utf8');
 const version=JSON.parse(fs.readFileSync(__dirname+'/version.json','utf8'));

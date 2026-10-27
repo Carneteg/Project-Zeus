@@ -86,13 +86,15 @@ function renderExecutiveOverview(){
 function renderZeusDevelopment(){
  renderBygglogg();
  const host=$('zeusSystemHealth');if(!host)return;
- const faults=thinData.zeus_felko&&!thinData.zeus_felko.error?thinData.zeus_felko.rows:[];
+ const faultsOkand=!thinData.zeus_felko||!!thinData.zeus_felko.error;
+ const faults=faultsOkand?[]:thinData.zeus_felko.rows;
  const budget=PF.budget;
- const tests=thinData.zeus_selftest_logg&&!thinData.zeus_selftest_logg.error?thinData.zeus_selftest_logg.rows:[];
+ const testsOkand=!thinData.zeus_selftest_logg||!!thinData.zeus_selftest_logg.error;
+ const tests=testsOkand?[]:thinData.zeus_selftest_logg.rows;
  const latestTests=new Map();for(const row of tests)if(!latestTests.has(row.funktion))latestTests.set(row.funktion,row);
  const testsOk=[...latestTests.values()].every(r=>r.ok===r.totalt);
  const models=keyState?.keys?.filter(k=>KEY_MODEL_PROVIDERS.includes(k.provider))||[];
- host.innerHTML=`<div class="domain-grid"><article class="domain-card"><h3>Säkerhet</h3><strong>${keyState?'Kopplingar verifierade individuellt':'Status saknas'}</strong><p>Ägargrindar och skrivskydd ligger kvar.</p></article><article class="domain-card"><h3>Release</h3><strong>${driftStatusData?'Driftstatus hämtad':'Ej verifierad i denna session'}</strong><p>Publicering och commit följs under Drift.</p></article><article class="domain-card"><h3>Tester</h3><strong>${tests.length?(testsOk?'Senaste tester gröna':'Röda tester finns'):'Testdata saknas'}</strong><p>${tests.length} testloggrader i den lästa vyn.</p></article><article class="domain-card"><h3>Modellkapacitet</h3><strong>${models.filter(k=>k.status==='working').length} verifierade</strong><p>${models.filter(k=>k.status!=='working').length} saknade eller med fel.</p></article><article class="domain-card"><h3>Ekonomi</h3><strong>${budget?.cap_sek!=null?thinMoney(budget.total_sek)+' / '+thinMoney(budget.cap_sek):'Budgetdata saknas'}</strong><p>Registrerad Zeus-budget denna månad.</p></article><article class="domain-card"><h3>Incidenter och skuld</h3><strong>${faults.length} i felkön</strong><p>Teknisk skuld saknar ännu separat kontrakt och visas därför inte som ett påhittat tal.</p></article></div>`;
+ host.innerHTML=`<div class="domain-grid"><article class="domain-card"><h3>Säkerhet</h3><strong>${keyState?'Kopplingar verifierade individuellt':'Status saknas'}</strong><p>Ägargrindar och skrivskydd ligger kvar.</p></article><article class="domain-card"><h3>Release</h3><strong>${driftStatusData?'Driftstatus hämtad':'Ej verifierad i denna session'}</strong><p>Publicering och commit följs under Drift.</p></article><article class="domain-card"><h3>Tester</h3><strong>${testsOkand?'Status okänd (läsfel)':tests.length?(testsOk?'Senaste tester gröna':'Röda tester finns'):'Testdata saknas'}</strong><p>${testsOkand?'Testloggen kunde inte läsas.':tests.length+' testloggrader i den lästa vyn.'}</p></article><article class="domain-card"><h3>Modellkapacitet</h3><strong>${models.filter(k=>k.status==='working').length} verifierade</strong><p>${models.filter(k=>k.status!=='working').length} saknade eller med fel.</p></article><article class="domain-card"><h3>Ekonomi</h3><strong>${budget?.cap_sek!=null?thinMoney(budget.total_sek)+' / '+thinMoney(budget.cap_sek):'Budgetdata saknas'}</strong><p>Registrerad Zeus-budget denna månad.</p></article><article class="domain-card"><h3>Incidenter och skuld</h3><strong>${faultsOkand?'Status okänd (läsfel)':faults.length+' i felkön'}</strong><p>Teknisk skuld saknar ännu separat kontrakt och visas därför inte som ett påhittat tal.</p></article></div>`;
 }
 function renderAiWorkDashboard(){
  const host=$('aiWorkDashboard');if(!host)return;

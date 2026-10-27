@@ -4269,7 +4269,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-27-zeus-bygglogg-v1";
+const SITE_BUILD = "2026-10-27-zeus-bygglogg-v2";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -5822,6 +5822,19 @@ function byggloggRakna(poster){
 function byggloggOmraden(poster){
   return [...new Set(poster.map(p=>p.omrade).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'sv'));
 }
+// Kolumner vars tal inte är verifierade: arbetsläget, byggkedjan eller felkön
+// saknas eller gav läsfel. De visas som okända, aldrig som en verifierad nolla.
+function byggloggOkanda(arbetslageOkant,karnaOkand,felkoOkand){
+  const ut=new Set();
+  if(arbetslageOkant)for(const k of ['byggt','pagar','dig','backlogg'])ut.add(k);
+  if(karnaOkand)for(const k of ['byggt','pagar','backlogg','blockerat'])ut.add(k);
+  if(felkoOkand)ut.add('blockerat');
+  return ut;
+}
+function byggloggTal(n,okand){
+  if(!okand)return String(n);
+  return n?'minst '+n:'okänt';
+}
 function byggloggSortera(kolumn,poster){
   const lista=poster.filter(p=>p.kolumn===kolumn);
   if(kolumn==='byggt'||kolumn==='blockerat')return lista.sort((a,b)=>String(b.datum||'').localeCompare(String(a.datum||'')));
@@ -5868,22 +5881,23 @@ function byggloggKort(p,prio){
   const rad=(etikett,v)=>v?'<div class="bl-rad"><span>'+esc(etikett)+':</span> '+esc(v)+'</div>':'';
   return '<article class="bl-kort"><b>'+(prio?'<span class="bl-prio">'+prio+'</span>':'')+esc(p.sak)+'</b><div class="bl-meta">'+[esc(p.omrade),ansvarig,pr,ci,datum].filter(Boolean).join(' · ')+'</div>'+rad('Väntar på',p.vantar_pa)+rad(p.kolumn==='byggt'?'Utfall':'Nästa',p.nasta)+'</article>';
 }
-function byggloggBana(kolumn,poster,tomText){
+function byggloggBana(kolumn,poster,tomText,okand){
   const lista=byggloggSortera(kolumn,poster),prio=kolumn==='backlogg';
   const kort=(p,i)=>byggloggKort(p,prio?i+1:0);
   const forsta=lista.slice(0,BYGGLOGG_VISA).map(kort).join(''),resten=lista.slice(BYGGLOGG_VISA);
-  return '<section class="bl-bana" aria-label="'+esc(BYGGLOGG_KOLUMNER[kolumn])+'"><h3><span>'+esc(BYGGLOGG_KOLUMNER[kolumn])+'</span><span>'+lista.length+'</span></h3>'+
-    (lista.length?forsta+(resten.length?'<details class="bl-mer"><summary>Visa alla '+lista.length+'</summary><div>'+resten.map((p,i)=>kort(p,i+BYGGLOGG_VISA)).join('')+'</div></details>':''):'<p class="bl-tom">'+esc(tomText)+'</p>')+'</section>';
+  return '<section class="bl-bana" aria-label="'+esc(BYGGLOGG_KOLUMNER[kolumn])+'"><h3><span>'+esc(BYGGLOGG_KOLUMNER[kolumn])+'</span><span>'+esc(byggloggTal(lista.length,okand))+'</span></h3>'+
+    (lista.length?forsta+(resten.length?'<details class="bl-mer"><summary>Visa alla '+lista.length+'</summary><div>'+resten.map((p,i)=>kort(p,i+BYGGLOGG_VISA)).join('')+'</div></details>':''):'<p class="bl-tom">'+esc(okand?'Okänt: underlaget kunde inte läsas.':tomText)+'</p>')+'</section>';
 }
 function byggloggData(){
   const al=typeof thinData==='object'&&thinData?thinData.zeus_arbetslage:null;
-  const karnaFel=['zeus_bestallning_status','zeus_bygguppdrag'].some(k=>thinData?.[k]?.error);
-  const felko=thinData?.zeus_felko&&!thinData.zeus_felko.error?thinData.zeus_felko.rows.filter(r=>r.arbetsyta==='zeus'):[];
-  return {al,karnaFel,felko,karna:typeof utvCorePosts==='function'?utvCorePosts():[]};
+  const karnaFel=['zeus_bestallning_status','zeus_bygguppdrag'].some(k=>!thinData?.[k]||thinData[k].error);
+  const felkoFel=!thinData?.zeus_felko||!!thinData.zeus_felko.error;
+  const felko=felkoFel?[]:(thinData.zeus_felko.rows||[]).filter(r=>r.arbetsyta==='zeus');
+  return {al,karnaFel,felkoFel,felko,karna:typeof utvCorePosts==='function'?utvCorePosts():[]};
 }
 function renderBygglogg(){
   const host=$('zeusDevelopment');if(!host)return;
-  const {al,karnaFel,felko,karna}=byggloggData();
+  const {al,karnaFel,felkoFel,felko,karna}=byggloggData();
   const rader=al&&!al.error?al.rows||[]:[];
   const alla=byggloggPoster(rader,karna,felko);
   const omraden=byggloggOmraden(alla);
@@ -5900,13 +5914,15 @@ function renderBygglogg(){
     notiser.push('Synkat '+blockerDate(senast)+'.'+(alder>3?' Synken är äldre än tre timmar; läget kan ha ändrats.':''));
   }
   if(karnaFel)notiser.push('Zeus byggkedja kunde inte läsas och är okänd, inte tom.');
+  if(felkoFel)notiser.push('Felkön kunde inte läsas och är okänd, inte tom.');
+  const okanda=byggloggOkanda(!al||!!al.error,karnaFel,felkoFel);
   const dig=byggloggSortera('dig',poster);
   const blockerat=byggloggSortera('blockerat',poster);
   host.innerHTML='<section class="card bl-logg"><p class="muted" aria-live="polite">'+esc(notiser.join(' '))+'</p>'+
-    '<div class="bl-dig"><h3>Väntar på dig · '+dig.length+'</h3>'+(dig.length?'<ul>'+dig.map(p=>'<li><b>'+esc(p.sak)+'</b>'+(p.vantar_pa||p.nasta?' – '+esc(p.vantar_pa||p.nasta):'')+'</li>').join('')+'</ul>':'<p class="bl-tomt">Inget väntar på dig just nu.</p>')+'</div>'+
-    '<div class="bl-tal">'+Object.keys(BYGGLOGG_KOLUMNER).map(k=>'<div class="bl-c-'+k+'"><small>'+esc(BYGGLOGG_KOLUMNER[k])+'</small><b>'+n[k]+'</b></div>').join('')+'</div>'+
+    '<div class="bl-dig"><h3>Väntar på dig · '+esc(byggloggTal(dig.length,okanda.has('dig')))+'</h3>'+(dig.length?'<ul>'+dig.map(p=>'<li><b>'+esc(p.sak)+'</b>'+(p.vantar_pa||p.nasta?' – '+esc(p.vantar_pa||p.nasta):'')+'</li>').join('')+'</ul>':'<p class="bl-tomt">'+(okanda.has('dig')?'Okänt: arbetsläget kunde inte läsas.':'Inget väntar på dig just nu.')+'</p>')+'</div>'+
+    '<div class="bl-tal">'+Object.keys(BYGGLOGG_KOLUMNER).map(k=>'<div class="bl-c-'+k+'"><small>'+esc(BYGGLOGG_KOLUMNER[k])+'</small><b>'+esc(byggloggTal(n[k],okanda.has(k)))+'</b></div>').join('')+'</div>'+
     (omraden.length>1?'<div class="bl-filter" role="group" aria-label="Filtrera på område">'+['alla',...omraden].map(o=>'<button type="button" data-bl-omrade="'+esc(o)+'" aria-pressed="'+(o===byggloggOmrade)+'">'+esc(o==='alla'?'Alla':o)+'</button>').join('')+'</div>':'')+
-    '<div class="bl-banor">'+byggloggBana('byggt',poster,'Inget mergat eller levererat den senaste veckan.')+byggloggBana('pagar',poster,'Inget pågår just nu.')+byggloggBana('backlogg',poster,'Backloggen är tom. Lägg till steg i docs/arbetslage.json.')+'</div>'+
+    '<div class="bl-banor">'+byggloggBana('byggt',poster,'Inget mergat eller levererat den senaste veckan.',okanda.has('byggt'))+byggloggBana('pagar',poster,'Inget pågår just nu.',okanda.has('pagar'))+byggloggBana('backlogg',poster,'Backloggen är tom. Lägg till steg i docs/arbetslage.json.',okanda.has('backlogg'))+'</div>'+
     (blockerat.length?'<div class="bl-blockerat"><h3>Blockerat · '+blockerat.length+'</h3><div class="bl-banor">'+blockerat.slice(0,BYGGLOGG_VISA).map(p=>byggloggKort(p,0)).join('')+'</div></div>':'')+
     '</section>';
 }
@@ -5914,6 +5930,15 @@ document.addEventListener('click',e=>{
   const b=e.target?.closest?.('[data-bl-omrade]');if(!b)return;
   byggloggOmrade=b.dataset.blOmrade;renderBygglogg();
 });
+// En färsk direktlänk (bokmärke, extern länk) till #ai-work öppnar AI-kortet.
+// Vid en hashändring i samma dokument öppnar showView det redan.
+function byggloggOppnaAlias(){
+  if(location.hash!=='#ai-work')return;
+  const mal=$('ai-work'),kort=mal?.closest?.('details');
+  if(kort)kort.open=true;
+  mal?.scrollIntoView?.({block:'start'});
+}
+window.addEventListener('hashchange',byggloggOppnaAlias);
 // Arbetsläget och byggkedjan kommer med den tunna läsningen; rita om när den är klar.
 const byggloggLoadThin=loadThin;
 loadThin=async function(){const result=await byggloggLoadThin.apply(this,arguments);renderBygglogg();return result;};
@@ -5921,6 +5946,7 @@ loadThin=async function(){const result=await byggloggLoadThin.apply(this,argumen
 delete VIEW_LABELS.utveckling;delete VIEW_DESCRIPTIONS.utveckling;
 for(const v of ['utveckling','ai-work']){const i=ZEUS_VYER.indexOf(v);if(i>=0)ZEUS_VYER.splice(i,1);}
 if(oppnaFlikar.some(v=>!ZEUS_VYER.includes(v))){oppnaFlikar=oppnaFlikar.filter(v=>ZEUS_VYER.includes(v));if(!oppnaFlikar.length)oppnaFlikar=['overview'];flikSpara(FLIK_NYCKEL,oppnaFlikar);}
+byggloggOppnaAlias();
 // ---------- End Zeus bygglogg ----------
 const PROJECT_STAGES = Object.freeze({
   vantar: "Väntar på bygge",
@@ -6010,13 +6036,15 @@ function renderExecutiveOverview(){
 function renderZeusDevelopment(){
  renderBygglogg();
  const host=$('zeusSystemHealth');if(!host)return;
- const faults=thinData.zeus_felko&&!thinData.zeus_felko.error?thinData.zeus_felko.rows:[];
+ const faultsOkand=!thinData.zeus_felko||!!thinData.zeus_felko.error;
+ const faults=faultsOkand?[]:thinData.zeus_felko.rows;
  const budget=PF.budget;
- const tests=thinData.zeus_selftest_logg&&!thinData.zeus_selftest_logg.error?thinData.zeus_selftest_logg.rows:[];
+ const testsOkand=!thinData.zeus_selftest_logg||!!thinData.zeus_selftest_logg.error;
+ const tests=testsOkand?[]:thinData.zeus_selftest_logg.rows;
  const latestTests=new Map();for(const row of tests)if(!latestTests.has(row.funktion))latestTests.set(row.funktion,row);
  const testsOk=[...latestTests.values()].every(r=>r.ok===r.totalt);
  const models=keyState?.keys?.filter(k=>KEY_MODEL_PROVIDERS.includes(k.provider))||[];
- host.innerHTML=`<div class="domain-grid"><article class="domain-card"><h3>Säkerhet</h3><strong>${keyState?'Kopplingar verifierade individuellt':'Status saknas'}</strong><p>Ägargrindar och skrivskydd ligger kvar.</p></article><article class="domain-card"><h3>Release</h3><strong>${driftStatusData?'Driftstatus hämtad':'Ej verifierad i denna session'}</strong><p>Publicering och commit följs under Drift.</p></article><article class="domain-card"><h3>Tester</h3><strong>${tests.length?(testsOk?'Senaste tester gröna':'Röda tester finns'):'Testdata saknas'}</strong><p>${tests.length} testloggrader i den lästa vyn.</p></article><article class="domain-card"><h3>Modellkapacitet</h3><strong>${models.filter(k=>k.status==='working').length} verifierade</strong><p>${models.filter(k=>k.status!=='working').length} saknade eller med fel.</p></article><article class="domain-card"><h3>Ekonomi</h3><strong>${budget?.cap_sek!=null?thinMoney(budget.total_sek)+' / '+thinMoney(budget.cap_sek):'Budgetdata saknas'}</strong><p>Registrerad Zeus-budget denna månad.</p></article><article class="domain-card"><h3>Incidenter och skuld</h3><strong>${faults.length} i felkön</strong><p>Teknisk skuld saknar ännu separat kontrakt och visas därför inte som ett påhittat tal.</p></article></div>`;
+ host.innerHTML=`<div class="domain-grid"><article class="domain-card"><h3>Säkerhet</h3><strong>${keyState?'Kopplingar verifierade individuellt':'Status saknas'}</strong><p>Ägargrindar och skrivskydd ligger kvar.</p></article><article class="domain-card"><h3>Release</h3><strong>${driftStatusData?'Driftstatus hämtad':'Ej verifierad i denna session'}</strong><p>Publicering och commit följs under Drift.</p></article><article class="domain-card"><h3>Tester</h3><strong>${testsOkand?'Status okänd (läsfel)':tests.length?(testsOk?'Senaste tester gröna':'Röda tester finns'):'Testdata saknas'}</strong><p>${testsOkand?'Testloggen kunde inte läsas.':tests.length+' testloggrader i den lästa vyn.'}</p></article><article class="domain-card"><h3>Modellkapacitet</h3><strong>${models.filter(k=>k.status==='working').length} verifierade</strong><p>${models.filter(k=>k.status!=='working').length} saknade eller med fel.</p></article><article class="domain-card"><h3>Ekonomi</h3><strong>${budget?.cap_sek!=null?thinMoney(budget.total_sek)+' / '+thinMoney(budget.cap_sek):'Budgetdata saknas'}</strong><p>Registrerad Zeus-budget denna månad.</p></article><article class="domain-card"><h3>Incidenter och skuld</h3><strong>${faultsOkand?'Status okänd (läsfel)':faults.length+' i felkön'}</strong><p>Teknisk skuld saknar ännu separat kontrakt och visas därför inte som ett påhittat tal.</p></article></div>`;
 }
 function renderAiWorkDashboard(){
  const host=$('aiWorkDashboard');if(!host)return;
