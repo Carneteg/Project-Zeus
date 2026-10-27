@@ -136,7 +136,8 @@
     "164",
     "165",
     "166",
-    "167"
+    "167",
+    "168"
   ],
   "driftordning": {
     "131": "Före installation måste även claim_specific_task_ws i migration 158 få samma zeus_uppdrag_projekt_saknas-villkor; annars får 131 inte installeras i drift.",
@@ -155,6 +156,8 @@
     "163": "Kör efter 162 och före 164. Binder uppdrag och Växellogg till version/SHA med oföränderliga bevis. Kräver full exakt-head CI, oberoende Codex/Claude-review, isolerade självtester och Security/Performance Advisor. Produktion är blockerad tills budgetmarginal, full promptproveniens, Kain DB-attestering och pinnad systemkonfiguration har implementerats i en separat granskad kontraktsversion; därefter krävs samordnat nödstopp, migration/Edge och efterkontroll. #226 ska använda 164 och bevara 163:s update guard.",
     "164": "Kör efter exakt granskad 163 och före 165. Bevarar 163:s markerbaserade, transaktionsbundna avstämningsprotokoll, version/SHA, terminal usage och accounting; utökar osaker med oförändrad reservation och låst idempotensnyckel. Over_worst/spärr gäller bara research. Kräver full exakt-head CI, oberoende Codex/Claude-review och isolerade återställda SQL-prov/advisors. Ej installerad; inga produktionsändringar eller modellkörningar ingår.",
     "166": "Kör efter fryst och granskad kedja 163/164/165; ersätter gamla #233:s164. Bevarar NULL och central okand_kostnad, bokför känt belopp och stoppar terminal NULL från release/reclaim/rerun. Pollern kräver samma samordnade version: runner_spawned efter Popen, permanent stopp vid cleanup/statefel. Kräver full exakt-head CI, oberoende Codex/Claude-review och isolerat återställt DB-prov med ACL/proacl/owner/search_path-paritet samt advisors före produktion. Ej installerad; ingen aktivering eller betald körning.",
-    "167": "Kör efter exakt granskad kedja 163/164/165/166. Kräver full CI, oberoende review, verkliga samtidighetsprov för pilot/råd/dispatch och integrationsprov för känd, överskriden och okänd faktisk kostnad samt verifierad preview. Ingen installation, pilotstart eller workflow-dispatch före fail-closed adaptergranskning."
+    "167": "Kör efter exakt granskad kedja 163/164/165/166. Kräver full CI, oberoende review, verkliga samtidighetsprov för pilot/råd/dispatch och integrationsprov för känd, överskriden och okänd faktisk kostnad samt verifierad preview. Ingen installation, pilotstart eller workflow-dispatch före fail-closed adaptergranskning.",
+    "168": "Kör efter exakt granskad 163/164/165/166/167. Inför PostgreSQL-ägd replayledger för Kain-leveranser; ingen launcher eller produktion aktiveras. Kräver full exakt-head CI, oberoende review, verkliga samtidighetsprov, cross-job/cross-attempt, lost ACK, fel hash/profil/bas, RLS/ACL/search_path, append-only audit och okänd effekt fail-closed före installation."
   }
 }
+
