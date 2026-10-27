@@ -4,6 +4,8 @@
 begin;
 select set_config('request.jwt.claims', '', true);
 create temp table avstam_fixture (log_id uuid, task_id uuid, reservation numeric);
+create temp table avstam_governance_fixture as
+  select version, sha256 from public.zeus_styrkontrakt_aktiv();
 grant select on avstam_fixture to service_role;
 select set_config('request.jwt.claims',
  '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', true);
@@ -36,7 +38,8 @@ begin
     styrkontrakt_version, styrkontrakt_sha256)
   values (ws, tid, 'research', 'anthropic', 'claude-haiku-5-5',
     1, 'reserverad', 0, 'selftest', 'larande:' || key || ':research:1', 1000, 1,
-    'zeus-governance-v2', '9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd')
+    (select version from avstam_governance_fixture),
+    (select sha256 from avstam_governance_fixture))
     returning id into lid;
   update zeus_vaxel_log set status='osaker' where id=lid;
   insert into avstam_fixture
@@ -202,8 +205,8 @@ begin
      or (result->>'kostnad_sek')::numeric is distinct from 0.020001
      or not exists (select 1 from zeus_vaxel_log where id=f.log_id
        and status='klar' and kostnad_sek=0.02 and fel like '%avstämd av ägaren%'
-       and styrkontrakt_version='zeus-governance-v2'
-       and styrkontrakt_sha256='9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd')
+       and (styrkontrakt_version, styrkontrakt_sha256) =
+           (select version, sha256 from avstam_governance_fixture))
      or (select count(*) from agent_events where task_id=f.task_id
        and event_type='vaxel_avstamd' and data->>'anrop_id'=f.log_id::text
        and (data->>'kostnad_sek')::numeric=0.020001
