@@ -61,4 +61,7 @@ for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_name
 done
 # Exercise the actual cron entrypoint, including role switching and a populated portfolio.
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
+# 167 behöver flera verkliga databassessioner och körs sist så dess beständiga
+# testfixturer inte påverkar nattens rollback-självtester.
+if ! sh "$DIR/v5_budget_idempotency_167.sh"; then fail=1; fi
 exit $fail
