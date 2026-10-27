@@ -52,7 +52,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
  assert(tabsSource.includes("if(typeof renderProjektTillagg==='function')renderProjektTillagg(id);"),'rutan monteras på projektets egen flik');
  assert(!thinSource.includes("renderProjektTillagg(row.project_id)"),'den äldre projektdetaljen skapar inte ett andra formulär med dubbla id:n');
  assert(thinSource.includes("VIEW_SCHEMAS.zeus_projekt_tillagg_status")&&thinSource.includes("sb.from('zeus_projekt_tillagg_status')"),'statusvyn valideras och läses');
- assert(thinSource.includes("async function thinReadProjektTillagg()")&&thinSource.includes(".order('tillagg_id',{ascending:false}).range(start,start+199)")&&!thinSource.includes("zeus_projekt_tillagg_status')q=q.order('uppdaterad_at',{ascending:false}).limit(200)"),'tilläggshistoriken pagineras stabilt och får inte kapas globalt');
+ assert(thinSource.includes("async function thinReadProjektTillagg()")&&thinSource.includes(".order('tillagg_id',{ascending:true}).range(start,start+199)")&&!thinSource.includes("zeus_projekt_tillagg_status')q=q.order('uppdaterad_at',{ascending:false}).limit(200)"),'tilläggshistoriken pagineras på oföränderligt stigande id och får inte kapas globalt');
  assert(thinSource.includes("resetProjektTillagg()")&&navSource.includes("projektTillaggHarUtkast()"),'utloggning rensar och omladdning skyddar utkast');
  console.log('PASS projekttillägg renderas projektisolerat, escapad och fail-closed vid okänd läsning');
 }

@@ -83,7 +83,7 @@ function rowScope(table,row){if(['zeus_felko','zeus_rad_status'].includes(table)
 async function thinReadProjektTillagg(){
   const rows=[];
   for(let start=0;start<5000;start+=200){
-    const {data,error}=await THIN_TABLES.zeus_projekt_tillagg_status().select('*').order('uppdaterad_at',{ascending:false}).order('tillagg_id',{ascending:false}).range(start,start+199);
+    const {data,error}=await THIN_TABLES.zeus_projekt_tillagg_status().select('*').order('tillagg_id',{ascending:true}).range(start,start+199);
     if(error||!Array.isArray(data)||data.some(row=>!schemaCheck(VIEW_SCHEMAS.zeus_projekt_tillagg_status,row)))return {rows:[],error:true};
     rows.push(...data.filter(r=>rowScope('zeus_projekt_tillagg_status',r)));
     if(data.length<200)return {rows,error:false};
