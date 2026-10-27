@@ -21,6 +21,21 @@ och flyttar inga budget-, säkerhets-, behörighets- eller driftgrindar.
 | **SAMORDNING-7** | Byggaren får aldrig ensam slutgodkänna sin leverans. Kod-, workflow-, SQL- och runtime-diffar kodgranskas av Codex/ChatGPT eller Claude, separat från byggaren, på exakt sluthead. Andra modeller får komplettera men inte ersätta denna ägargranskning. |
 | **SAMORDNING-8** | Merge eller drift kräver gröna obligatoriska kontroller på exakt sluthead, stängda blockerare, rätt versions-/budgetbindning och verifierat reviewkvitto. |
 
+### Växlande order från Tobias (från 2026-10-27)
+
+Tobias ger order omväxlande till Claude och Codex. En order gäller den agent
+som fick den. Den andra agenten får veta om ordern via #143, inte genom att
+Tobias upprepar den.
+
+| ID | Bindande regel |
+|---|---|
+| **ORDER-1** | Den agent som tar emot en order från Tobias äger den. Före första filändringen eller sidoeffekten postar ägaren ett kvitto i #143: `Order från Tobias (datum, tid UTC): <kort mål>. Ägare: <agent>. Bas-SHA, gren/PR, filer och effekter som ska ändras. Nästa rapportpunkt.` |
+| **ORDER-2** | Före kvittot läser ägaren de senaste orderkvittona i #143 och listan över öppna PR:er. Om ordern överlappar en annan agents öppna order eller filer startar ägaren inte. Ägaren frågar Tobias vem som ska äga överlappet och nämner den andra agentens kvitto. |
+| **ORDER-3** | En agent som inte äger ordern ändrar inte dess filer, grenar eller sidoeffekter. Agenten granskar bara när ägaren eller Tobias ber om det (SAMORDNING-2 och -7). Fynd lämnas som granskning, inte som en egen fix i ägarens scope. |
+| **ORDER-4** | När ordern är klar, blockerad eller lämnas över postar ägaren ett avslutskvitto i #143: commit/PR och SHA, CI, vad som återstår och vem som har nästa steg. En ny order från Tobias till den andra agenten tar över först efter det kvittot eller efter Tobias uttryckliga ord. |
+| **ORDER-5** | Önskemål mellan agenterna i #143 är information, inte order. Bara Tobias order och de stående rollerna nedan startar nytt arbete. Merge, produktion, SQL, flaggor och betalda körningar kräver fortfarande Tobias uttryckliga ja. |
+| **ORDER-6** | Stående roller gäller oförändrat: Claude är DB-ägare, granskare och ägare av Kommandobryggan (`sites-admin/`), och Codex samordnar kön i #143. En order från Tobias kan flytta en sådan roll, men bara uttryckligen och bara för den ordern. |
+
 ### Kostnads- och förmågebaserad modellrouting
 
 Kandidaturvalet omfattar OpenAI/ChatGPT, Claude, Google Gemini, Mistral,
