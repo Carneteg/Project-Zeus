@@ -26,7 +26,9 @@ värdstopp och avslutade/avstämda jobb arkiveras Kains privata tabellpayload i 
 På installationer med styrkontrakt 163 måste även den generiska uppdragskön vara
 tömd under bytet till governance v2. Terminal v1-historik ändras inte; nya
 uppdrag binds till v2, och interna hjälpfunktioner/självtester binds om till exakt
-samma granskade version och SHA.
+samma granskade version och SHA. Hela kontroll-, arkiv- och borttagningsförloppet
+körs i en transaktion med skrivlås på producenttabellerna. Ett terminalt v1-uppdrag
+kan avfärdas men inte återöppnas under v2.
 En central reservation med okänd kostnad förblir `okand_kostnad`; ett äldre
 artefaktvärde på noll normaliseras till `NULL` och kan senare stämmas av genom
 Zeus generiska ägar-RPC. Arkivets taskbindning gör att ett senare verifierat

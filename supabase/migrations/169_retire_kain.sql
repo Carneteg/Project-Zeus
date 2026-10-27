@@ -4,6 +4,36 @@
 -- work, archives the retired executor's audit payload without changing unknown
 -- cost, removes the runtime/database surface, and restores generic Zeus rules.
 
+begin;
+
+-- Freeze every producer boundary for the complete check/archive/drop sequence.
+-- The explicit transaction matters in psql as well as in Supabase migrations:
+-- without it a LOCK taken in a DO block would be released before the archive.
+lock table public.agent_tasks, public.agent_workers, public.zeus_vaxel_log
+  in access exclusive mode;
+do $freeze_kain_tables$
+declare
+  r record;
+begin
+  for r in
+    select c.oid::regclass as relation
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public'
+       and c.relkind in ('r', 'p')
+       and c.relname in (
+         'kain_tokens', 'kain_uppdrag', 'kain_uppdrag_events',
+         'kain_instans_puls', 'kain_kostnadsunderlag',
+         'kain_delivery_replay', 'kain_delivery_replay_audit',
+         'kain_delivery_complete_context'
+       )
+     order by c.oid
+  loop
+    execute format('lock table %s in access exclusive mode', r.relation);
+  end loop;
+end
+$freeze_kain_tables$;
+
 do $retire$
 begin
   if to_regclass('public.kain_uppdrag') is null then
@@ -364,6 +394,45 @@ begin
 end
 $repair_budget_selftest$;
 
+-- Terminal v1 tasks remain immutable history. They may be dismissed in the
+-- error queue, but must never be reopened and sent through a v2 Edge. New v2
+-- tasks (including self-tests) can still follow the normal retry path.
+do $historical_governance_guard$
+begin
+  if to_regclass('public.zeus_styrkontrakt') is not null
+     and to_regprocedure('public.zeus_styrkontrakt_aktiv()') is not null then
+    execute $definition$
+create or replace function public.zeus_historical_governance_task_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_version text;
+  v_sha text;
+begin
+  if old.status in ('completed', 'failed', 'cancelled')
+     and new.status not in ('completed', 'failed', 'cancelled') then
+    select a.version, a.sha256 into v_version, v_sha
+      from public.zeus_styrkontrakt_aktiv() a;
+    if (old.styrkontrakt_version, old.styrkontrakt_sha256)
+       is distinct from (v_version, v_sha) then
+      raise exception 'zeus_spärr: ett historiskt uppdrag återöppnas inte under ett nyare styrkontrakt';
+    end if;
+  end if;
+  return new;
+end $$;
+$definition$;
+    execute $acl$
+      revoke all on function public.zeus_historical_governance_task_guard()
+        from public, anon, authenticated, service_role
+    $acl$;
+    drop trigger if exists zz_zeus_historical_governance_task_guard
+      on public.agent_tasks;
+    create trigger zz_zeus_historical_governance_task_guard
+      before update of status on public.agent_tasks
+      for each row execute function public.zeus_historical_governance_task_guard();
+  end if;
+end
+$historical_governance_guard$;
+
 alter table public.agent_tasks
   drop constraint if exists agent_tasks_kain_cost_finite_166;
 
@@ -522,6 +591,18 @@ begin
      ) not like '%zeus-governance-v2%9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd%' then
     raise exception '169 självkontroll: Växelns governance-guard är inte v2-bunden';
   end if;
+  if to_regclass('public.zeus_styrkontrakt') is not null
+     and (
+       to_regprocedure('public.zeus_historical_governance_task_guard()') is null
+       or not exists (
+         select 1 from pg_trigger
+          where tgrelid = 'public.agent_tasks'::regclass
+            and tgname = 'zz_zeus_historical_governance_task_guard'
+            and not tgisinternal
+       )
+     ) then
+    raise exception '169 självkontroll: historiska styrkontraktsuppdrag kan återöppnas';
+  end if;
   if exists (
     select 1
       from pg_proc p
@@ -539,4 +620,6 @@ begin
   end if;
 end
 $verify$;
+
+commit;
 

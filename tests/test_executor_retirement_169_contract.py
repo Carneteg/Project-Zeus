@@ -15,6 +15,10 @@ class ExecutorRetirement169ContractTests(unittest.TestCase):
         self.assertIn("task_id uuid references public.agent_tasks", SQL)
         self.assertIn("alter table public.zeus_executor_retirement_archive enable row level security", SQL)
         self.assertIn("töm hela uppdragskön före byte till governance v2", SQL)
+        self.assertIn("begin;", SQL)
+        self.assertIn("lock table public.agent_tasks, public.agent_workers, public.zeus_vaxel_log", SQL)
+        self.assertIn("$freeze_kain_tables$", SQL)
+        self.assertTrue(SQL.rstrip().endswith("commit;"))
 
     def test_unknown_cost_stays_unknown_without_legacy_artifact_zero(self):
         self.assertIn("r.status = 'okand_kostnad'", SQL)
@@ -50,6 +54,10 @@ class ExecutorRetirement169ContractTests(unittest.TestCase):
             "revoke all on function public.zeus_vaxel_styrkontrakt_guard()",
             SQL,
         )
+        self.assertIn(
+            "revoke all on function public.zeus_historical_governance_task_guard()",
+            SQL,
+        )
 
     def test_governance_v2_is_append_only_and_hash_bound(self):
         self.assertIn("version = 'zeus-governance-v2' and sha256 <> v_sha", SQL)
@@ -60,6 +68,8 @@ class ExecutorRetirement169ContractTests(unittest.TestCase):
         self.assertIn("9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd", SQL)
         self.assertIn("$rebind_governance_v2$", SQL)
         self.assertIn("en aktiv funktion är fortfarande bunden till governance v1", SQL)
+        self.assertIn("zeus_historical_governance_task_guard", SQL)
+        self.assertIn("ett historiskt uppdrag återöppnas inte", SQL)
 
     def test_retired_selftest_dependency_is_removed(self):
         self.assertIn("$repair_budget_selftest$", SQL)
