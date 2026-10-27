@@ -1663,6 +1663,14 @@ bara den fullständiga ordnade kedjan 160 → 170 gäller i drift; kortvägen
 170-provet. En kontrollkörning med 170 före rättningen fäller precis de nya
 proven.
 
+## 2026-10-27 — Claude: orderprotokollet ORDER-1–7 (#265)
+
+Tobias order: han ger order omväxlande till Claude och Codex, utan
+dubbelarbete eller tappad samordning. Regeln finns i `docs/SAMARBETE.md` under
+"Växlande order från Tobias". Codex granskade `6487010` (REQUEST_CHANGES:
+ägarskapet var globalt seriellt, ORDER-5 omdefinierade godkännandegrindar och
+journalposter saknades). Alla tre är rättade. Endast dokumentation.
+
 ## 2026-10-27 — Claude: Zeus bygglogg i Kommandobryggan
 
 Tobias order 2026-10-27 (ja till alla fyra förslagen i mockupen, börja med
