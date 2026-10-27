@@ -98,6 +98,8 @@ assert(source.includes("esc(p.sak)")&&source.includes("esc(p.lank)"),'all text f
 }
 assert(!source.includes('var(--blue)'),'bygglogg använder bara temats färgtoken (--blue finns inte)');
 assert(source.includes('#app #zeusDevelopment .bl-filter button[aria-pressed="true"]'),'det valda filtret syns trots temats knappregler');
+const arkCss=fs.readFileSync(__dirname+'/src/css/27-command-architecture.css','utf8');
+for(const k of ['\\.exception-item','\\.lane','\\.lane-item'])assert(!new RegExp(k+'[^{]*\\{[^}]*background:#').test(arkCss),k+' följer temat, inga fasta ljusa bakgrunder i mörkt tema');
 const layout=fs.readFileSync(__dirname+'/src/layout.html','utf8');
 assert(layout.includes('data-view-link="zeus">Zeus bygglogg<'),'Zeus bygglogg finns i sidomenyn');
 assert(!layout.includes('data-view-link="utveckling"')&&!layout.includes('data-view-link="ai-work"'),'Utveckling och AI-arbete är inte egna menyval');
