@@ -6,7 +6,7 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
 import { Ajv2020 } from "npm:ajv@8.17.1/dist/2020.js";
 import {
   actualCostSek, budgetSkip, cacheFields, callerRole, keySkipReason, providerUnavailable, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, GOVERNANCE_SHA256, GOVERNANCE_SYSTEM, governanceFlag, injectGovernance, mapDbError,
-  openAIUrl, planEscalation, planRoutes, responseBody, serviceRoleCaller, settingInt, shouldFallBack, skipReason, toOpenAIChat, useTopp,
+  normalizeProviderUsage, openAIUrl, planEscalation, planRoutes, responseBody, serviceRoleCaller, settingInt, shouldFallBack, skipReason, toOpenAIChat, useTopp,
   validateRequest, verktygsId, type VaxelRequest,
 } from "./core.ts";
 
@@ -379,3 +379,59 @@ Deno.test("129: cachetokens går till loggraden för sig, bara när leverantöre
                              usage: { prompt_tokens: 1200, completion_tokens: 80, prompt_tokens_details: { cached_tokens: 1000 } } });
   assertEquals(cacheFields(s.usage), { cache_las_tokens: 1000 });
 });
+
+Deno.test("providerkonformitet: start med per-anrop-räknare kräver ingen session", () => {
+  assertEquals(normalizeProviderUsage({ input_tokens: 12, output_tokens: 3 }, "per_call"), {
+    ok: true,
+    usage: { input_tokens: 12, output_tokens: 3 },
+    checkpoint: { session_id: null, counters: { input_tokens: 12, output_tokens: 3 } },
+  });
+});
+
+Deno.test("providerkonformitet: kumulativ start och återupptagning ger bara turens delta", () => {
+  const start = normalizeProviderUsage({
+    input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 40,
+  }, "cumulative", "session-1");
+  assert(start.ok);
+  const resumed = normalizeProviderUsage({
+    input_tokens: 145, output_tokens: 29, cache_read_input_tokens: 55,
+  }, "cumulative", "session-1", start.checkpoint);
+  assertEquals(resumed, {
+    ok: true,
+    usage: { input_tokens: 45, output_tokens: 9, cache_read_input_tokens: 15 },
+    checkpoint: {
+      session_id: "session-1",
+      counters: { input_tokens: 145, output_tokens: 29, cache_read_input_tokens: 55 },
+    },
+  });
+  const perCall = normalizeProviderUsage({ input_tokens: 145, output_tokens: 29 }, "per_call");
+  assert(perCall.ok);
+  assertEquals(perCall.usage, { input_tokens: 145, output_tokens: 29 });
+});
+
+Deno.test("providerkonformitet: saknad eller fel session stoppar återupptagning", () => {
+  const checkpoint = { session_id: "session-1", counters: { input_tokens: 100, output_tokens: 20 } };
+  assertEquals(normalizeProviderUsage({ input_tokens: 120, output_tokens: 25 }, "cumulative", null, checkpoint),
+    { ok: false, error: "session_missing" });
+  assertEquals(normalizeProviderUsage({ input_tokens: 120, output_tokens: 25 }, "cumulative", "session-2", checkpoint),
+    { ok: false, error: "session_mismatch" });
+  assertEquals(normalizeProviderUsage({ input_tokens: 1, output_tokens: 1 }, "cumulative"),
+    { ok: false, error: "session_missing" });
+});
+
+Deno.test("providerkonformitet: räknarregression och okänd usage fail-closed", () => {
+  const checkpoint = { session_id: "session-1", counters: { input_tokens: 100, output_tokens: 20 } };
+  assertEquals(normalizeProviderUsage({ input_tokens: 99, output_tokens: 21 }, "cumulative", "session-1", checkpoint),
+    { ok: false, error: "usage_regressed" });
+  for (const usage of [
+    null,
+    { input_tokens: 1 },
+    { input_tokens: -1, output_tokens: 1 },
+    { input_tokens: 1.5, output_tokens: 1 },
+    { input_tokens: 1, output_tokens: Number.NaN },
+    { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: -1 },
+  ]) {
+    assertEquals(normalizeProviderUsage(usage, "per_call"), { ok: false, error: "usage_missing" });
+  }
+});
+

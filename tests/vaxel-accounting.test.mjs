@@ -7,7 +7,7 @@ let handler;
 globalThis.Deno = {env:{get:k=>({SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-only'})[k]},serve:h=>handler=h};
 await import('../supabase/functions/vaxel/index.ts');
 for (const mode of ['governance','governance-accounting','ok','accounting','provider-accounting','transport','json','usage','metadata','cache-negative','cache-fraction','openai-cache-over-prompt']) {
-  test(mode, async()=>{
+  test(mode==='transport' ? 'provider conformance: uncertain transport never retries another route' : mode, async()=>{
     let calls=0; let row; const patches=[];
     const openai=mode==='openai-cache-over-prompt';
     const provider=openai?'mistral':'anthropic';
@@ -57,6 +57,11 @@ for (const mode of ['governance','governance-accounting','ok','accounting','prov
       } else assert.ok(!patches.some(p=>p.kostnad_sek===0));
       if(['accounting','provider-accounting','governance-accounting'].includes(mode)) assert.equal(patches.length,2);
       if(mode==='metadata'){assert.equal(patches.length,1);assert.ok(!('status' in patches[0]));}
+      if(mode==='transport') {
+        assert.equal(calls,1,'an uncertain provider call must not fall through to the second route');
+        assert.equal(row.status,'reserverad');
+        assert.ok(row.kostnad_sek>0,'unknown effect must retain the reservation');
+      }
     }
   });
 }
@@ -261,3 +266,4 @@ for (const scenario of ['legacy', 'shadow', 'enforce-ok', 'budget-denied', 'miss
     }
   });
 }
+
