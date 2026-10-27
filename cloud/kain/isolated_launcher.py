@@ -449,11 +449,18 @@ class IsolatedLauncher:
 
     def _mounts(self) -> list[str]:
         mounts: list[str] = []
-        for path in ("/usr", "/bin", "/lib", "/lib64", "/etc"):
+        for path in ("/usr", "/bin", "/lib", "/lib64"):
             source = Path(path)
             if source.is_symlink():
                 mounts.extend(("--symlink", os.readlink(source), path))
             elif source.exists():
+                mounts.extend(("--ro-bind", path, path))
+        mounts.extend(("--dir", "/etc", "--dir", "/etc/ssl"))
+        for path in (
+            "/etc/ssl/certs", "/etc/resolv.conf", "/etc/hosts", "/etc/nsswitch.conf",
+            "/etc/gai.conf", "/etc/ld.so.cache", "/etc/ca-certificates.conf", "/etc/localtime",
+        ):
+            if Path(path).exists():
                 mounts.extend(("--ro-bind", path, path))
         mounts.extend(("--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"))
         return mounts
@@ -466,7 +473,7 @@ class IsolatedLauncher:
             argv.append("--unshare-net")
         argv.extend(self._mounts())
         for path in (Path(self.policy.model.argv[0]), *(Path(item[0]) for item in self.policy.model.assets_sha256)):
-            if not any(path == Path(root) or Path(root) in path.parents for root in ("/usr", "/bin", "/lib", "/lib64", "/etc")):
+            if not any(path == Path(root) or Path(root) in path.parents for root in ("/usr", "/bin", "/lib", "/lib64")):
                 argv.extend(("--ro-bind", str(path), str(path)))
         argv.extend(("--ro-bind", str(self._worktree), str(self._worktree), "--ro-bind", "/dev/null", str(self._worktree / ".git")))
         for path in self.policy.writable_paths:
@@ -502,7 +509,7 @@ class IsolatedLauncher:
         ]
         argv.extend(self._mounts())
         for path in (Path(self.policy.verifier.argv[0]), *(Path(item[0]) for item in self.policy.verifier.assets_sha256)):
-            if not any(path == Path(root) or Path(root) in path.parents for root in ("/usr", "/bin", "/lib", "/lib64", "/etc")):
+            if not any(path == Path(root) or Path(root) in path.parents for root in ("/usr", "/bin", "/lib", "/lib64")):
                 argv.extend(("--ro-bind", str(path), str(path)))
         argv.extend(("--ro-bind", str(self._run_dir), str(self._run_dir), "--chdir", str(self._worktree), "--", *self.policy.verifier.argv))
         return tuple(argv)
