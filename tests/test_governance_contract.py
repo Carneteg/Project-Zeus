@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT = ROOT / "contracts" / "zeus" / "governance.v1.json"
 VAXEL = ROOT / "supabase" / "functions" / "vaxel" / "core.ts"
-KIMI = ROOT / "cloud" / "kain" / "kimi_swarm_runner.py"
+KAIN_VAXEL = ROOT / "cloud" / "kain" / "vaxel_runner.py"
 
 
 class GovernanceContractTests(unittest.TestCase):
@@ -44,7 +44,7 @@ class GovernanceContractTests(unittest.TestCase):
         raw = CONTRACT.read_bytes()
         expected_sha = hashlib.sha256(raw).hexdigest()
         expected_b64 = base64.b64encode(raw).decode("ascii")
-        for path in (VAXEL, KIMI):
+        for path in (VAXEL,):
             source = path.read_text(encoding="utf-8")
             sha = re.search(r'GOVERNANCE_SHA256 = "([0-9a-f]{64})"', source)
             payload = re.search(r'GOVERNANCE_CONTRACT_B64 = "([A-Za-z0-9+/=]+)"', source)
@@ -53,6 +53,13 @@ class GovernanceContractTests(unittest.TestCase):
             self.assertEqual(sha.group(1), expected_sha, path)
             self.assertEqual(payload.group(1), expected_b64, path)
             self.assertEqual(base64.b64decode(payload.group(1)), raw, path)
+
+    def test_kain_uses_the_openclaw_free_vaxel_path(self):
+        source = KAIN_VAXEL.read_text(encoding="utf-8")
+        self.assertIn("class VaxelClient", source)
+        self.assertIn("kain-vaxel-runner-v1", source)
+        self.assertNotIn("OPENCLAW_PATH", source)
+        self.assertNotIn("--message-file", source)
 
     def test_unenforced_gates_are_explicit(self):
         value = json.loads(CONTRACT.read_text(encoding="utf-8"))

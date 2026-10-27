@@ -622,3 +622,8 @@ En senare migration som nekar NaN/±Infinity reparerar inte att en tidigare migr
 ### 2026-10-27 — Verifiera dollar-quoting efter programmatisk GitHub-redigering
 
 JavaScript `String.replace` tolkar `$$` i en ersättningssträng som en ensam dollarteckenliteral. När PostgreSQL-block skapas programmässigt ska ersättningen därför vara en funktion, och den nya Git-blobben ska jämföras mot den gamla innan refen flyttas. Läs dessutom den publicerade filen eller låt syntaxprovet verifiera exakt head; en skapad commit kan vara tom.
+
+
+### 2026-10-27 — Porta inte legacy-runnern in i en ersättningsarkitektur
+
+När en stack byggdes före beslutet att ersätta OpenClaw kan dess övriga migrations- och pollerändringar fortfarande vara giltiga, men runnerändringen måste omprövas mot aktuell main. Återställ legacy-runnern oförändrad och bind nya governanceprov till den faktiska Växelvägen; att förbättra eller testa ett inkompatibelt OpenClaw-CLI skapar falsk driftberedskap.

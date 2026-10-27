@@ -1538,3 +1538,8 @@ Oberoende läsgranskning av den gamla #241-headen hittade att ägaravstämningen
 ### 2026-10-27 — PR #253: separat 163-migrationsgräns efter P2-review
 
 Oberoende exakt-head-review fann att NaN/±Infinity-regressionen kördes först efter 164 och därför provade 164:s omdefinierade funktion, inte 163:s mellanläge. DB-köraren anropar nu samma rollback-fixtur direkt efter applicerad 163 och behåller slutstackprovet efter 166. Ny full CI och ny exakt-head-review krävs; inget tidigare grönt head gäller.
+
+
+### 2026-10-27 — PR #253: legacy OpenClaw-diff borttagen efter review
+
+Exakt-head-review verifierade att installerad OpenClaw 2026.4.14 saknar det `--message-file` som den gamla stackens Kimi-runner använde. Eftersom #252 ersätter OpenClaw återställs `kimi_swarm_runner.py` och dess test byteidentiskt till aktuell main i #253. Governance-kontraktets exakta bytes testas fortsatt i Växelns Edge-kärna, och ett nytt kontraktstest kräver att Kains aktuella runner är `vaxel_runner.py` utan `OPENCLAW_PATH` eller `--message-file`. Ny exakt-head CI/review krävs.

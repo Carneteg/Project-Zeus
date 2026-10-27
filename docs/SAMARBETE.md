@@ -510,3 +510,8 @@ Review av den ersatta #241-headen visade en icke-finit kostnadslucka i migration
 ### 2026-10-27 — Codex: P2 rättad, 163 provas före 164
 
 Reviewern fann att slutstackens regression inte bevisade den enskilda 163-gränsen. `tests/db/selftest.sh` kör nu 163:s avstämnings-/ACL-fixtur omedelbart efter 163 och igen efter hela 163→164→165→166-stackens installation. Ingen drift- eller leverantörseffekt; ny exakt-head CI/review krävs.
+
+
+### 2026-10-27 — Codex: #253 följer OpenClaw-fri runtime
+
+Reviewern fann en inkompatibel legacyändring mot installerad OpenClaw. De två legacy-runnerfilerna återställs byteidentiskt till `main@b6e054b6470c576207606ffefd265cb11bf315a7`; styrkontraktstestet binds till Edge-Växeln och verifierar att Kains aktuella runner saknar OpenClaw-sökväg/message-file. Ingen drift, secret, modell eller kostnad. Ny exact-head CI/review krävs.
