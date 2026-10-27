@@ -515,3 +515,13 @@ Reviewern fann att slutstackens regression inte bevisade den enskilda 163-gräns
 ### 2026-10-27 — Codex: #253 följer OpenClaw-fri runtime
 
 Reviewern fann en inkompatibel legacyändring mot installerad OpenClaw. De två legacy-runnerfilerna återställs byteidentiskt till `main@b6e054b6470c576207606ffefd265cb11bf315a7`; styrkontraktstestet binds till Edge-Växeln och verifierar att Kains aktuella runner saknar OpenClaw-sökväg/message-file. Ingen drift, secret, modell eller kostnad. Ny exact-head CI/review krävs.
+
+
+### 2026-10-27 — Codex: paket B, isolerad Kain-launcher som draft
+
+- **Skrivägare/bas:** Codex/root, branch `codex/kain-isolated-launcher-20261027`, bas paket A `9e16eacf34004789c6e7a2db3381beb8f86e7225`.
+- **Scope:** ny `cloud/kain/isolated_launcher.py`, dess test, README och bevisdokument samt append-only journaler. Ingen poller-, hostrunner-, verifierar- eller SQL-integration.
+- **Acceptans i kandidaten:** unikt kontrollägt worktree/common-dir, rå blobmaterialisering utan filter/hooks, exakt filallowlist, hashpinnade kommandon/assets, cgroup TERM→KILL→wait, fryst read-only Git/workspace och nät-/secretsfri verifierarsandbox. Förgiftad config/attributes, omdirigerad .git, symlink/hardlink, loader-env, timeout/outputtak och residualprocess blockeras.
+- **Prov:** 14/14 fokuserade unittest och py_compile gröna. Verkligt bubblewrap+cgroup-hostprov är blockerat i denna miljö: bubblewraps nätverksnamespace nekas och cgroup-roten är inte delegerad skrivbar. Detta redovisas som blockerare, inte godkänt driftbevis.
+- **Budget/effekt:** 0 kr extern providerkostnad; CI-plattformskostnad okänd. Ingen modell, gateway, Supabase, hostinstallation, tjänstestart, merge eller produktion.
+- **Nästa:** draft-PR, full exakt-head-CI och oberoende Codex/Claude-review. Därefter separat nätverksfritt värdprov med verklig setsid/double-fork och residual, sedan en egen integrations-PR mot verifieraren och paket A:s replayledger.
