@@ -8,7 +8,7 @@ const read = async (rel: string) => JSON.parse(await Deno.readTextFile(new URL(r
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 
 Deno.test("varje leverantör med automatisk kontroll prövas mot modellistan, nyckeln bara i en header", () => {
-  for (const kind of ["anthropic", "openai", "deepinfra", "nebius", "mistral", "moonshot", "gemini_aistudio", "instantly", "vercel", "supabase", "github", "stripe", "glasser"]) {
+  for (const kind of ["anthropic", "openai", "deepinfra", "nebius", "mistral", "moonshot", "gemini_aistudio", "composio", "instantly", "vercel", "supabase", "github", "stripe", "glasser"]) {
     const k = kontrollFor(kind, "NYCKEL-123");
     assert(k, kind);
     assert(k!.url.startsWith("https://"), kind);
@@ -17,6 +17,12 @@ Deno.test("varje leverantör med automatisk kontroll prövas mot modellistan, ny
   }
   assertEquals(kontrollFor("gemini_vertex_eu", "x"), null);
   assertEquals(kontrollFor("jev", "x")!.url, "https://api.typesafe.ai/v1/models");
+  const composio = kontrollFor("composio", "COMPOSIO-TOKEN")!;
+  assertEquals(composio.url, "https://backend.composio.dev/api/v3.1/tools?limit=1");
+  assertEquals(composio.headers["x-api-key"], "COMPOSIO-TOKEN");
+  assertEquals(composio.headers.Accept, "application/json");
+  assertEquals(composio.headers["User-Agent"], "Project-Zeus-nyckelkontroll");
+  assert(!composio.url.includes("COMPOSIO-TOKEN"));
   const supabase = kontrollFor("supabase", "SUPABASE-TOKEN")!;
   assertEquals(supabase.url, "https://api.supabase.com/v1/projects");
   assertEquals(supabase.headers.Accept, "application/json");
