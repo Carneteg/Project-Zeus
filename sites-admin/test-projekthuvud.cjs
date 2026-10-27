@@ -76,6 +76,9 @@ nu=ctx.projektArbetarNu(P,U);assert.equal(nu.lage,'kor');assert.equal(nu.uppdrag
 nu=ctx.projektArbetarNu(P,{rader:tasks.filter(x=>x.status!=='running')});assert.equal(nu.lage,'ko');assert.equal(nu.uppdrag.goal,'Återbetalning');
 nu=ctx.projektArbetarNu('tomt',U);assert.equal(nu.lage,'inget');
 assert.equal(ctx.projektArbetarNu(P,undefined).lage,'okand','okända uppdrag är aldrig "arbetar inte"');
+// Codex efter-merge (#268): en ofullständig lista utan aktiva rader är okänd, inte "arbetar inte".
+assert.equal(ctx.projektArbetarNu(P,{rader:[{board_project_id:P,status:'completed'}],partiell:true}).lage,'okand','partiell lista utan aktiv rad är okänd');
+assert.equal(ctx.projektArbetarNu(P,{rader:[{board_project_id:P,status:'running',goal:'Kör',created_at:'x'}],partiell:true}).lage,'kor','en aktiv rad i en partiell lista räcker');
 
 assert(source.includes('Support är ej igång'),'support visas ärligt som ej igång');
 assert(source.includes("produktens komponenter är okända, inte tomma")&&source.includes('Tilläggen kunde inte läsas och är okända.'),'läsfel visas som okänt');
@@ -92,4 +95,30 @@ assert(!source.includes('var(--blue)'),'bara färgtoken som finns i Kommandobryg
 assert(source.includes('#app .pjo .pjo-flikar button[aria-selected="true"]{color:var(--text)!important;border-bottom-color:var(--accent)!important'),'den valda fliken syns trots temats knappregler');
 assert(source.includes(".or('board_project_id.eq.'+pid+',projekt_id.eq.'+pid)"),'projektets uppdrag läses via båda kopplingarna');
 assert(source.includes('role="tabpanel"')&&source.includes('aria-controls=')&&source.includes("tabindex=\"'+(k===val?0:-1)+'\"")&&source.includes("ArrowRight:")&&source.includes("Home:")&&source.includes("End:"),'flikarna följer flikmönstret med tangentbord');
+assert(source.includes("const fel=poster[val].misslyckad.length,felTal=projektTal(fel,!!uppdrag?.partiell);"),'antalet misslyckade är minst N när listan är ofullständig');
+// Codex efter-merge (#268): ett asynkront lässvar ritar om vyn utan att tappa fokus som sattes innan svaret kom.
+{
+  let fokus=null,ritningar=0,svara;
+  const el=(id,data={})=>({id,dataset:data,tagName:'BUTTON',focus(){fokus=this;}});
+  let flik=el('pjo-flik-P-marknad',{pjOmrade:'marknad'});
+  const vy={contains:x=>x===flik||x===flikNy,querySelector:s=>s==='#pjo-flik-P-marknad'?flikNy:null};
+  let flikNy=el('pjo-flik-P-marknad',{pjOmrade:'marknad'});
+  const dom={$:id=>id==='projektVy'?vy:null,esc:x=>String(x),document:{createElement:()=>({}),head:{append(){}},addEventListener(){},get activeElement(){return fokus;},body:{}},
+    CSS:{escape:x=>x},aktivtProjekt:()=>'00000000-0000-4000-8000-000000000001',ritaProjektVy:()=>{ritningar++;fokus=null;},
+    schemaCheck:()=>true,SYSTEMKARTA_SCHEMAS:{row:{}},projektOversiktHtml:()=>'',projektUtvecklingHtml:()=>'',
+    sb:{from:()=>({select:()=>({or:()=>({order:()=>({limit:()=>new Promise(r=>{svara=r;})})})})})}};
+  vm.createContext(dom);
+  vm.runInContext(source+';this.projektUppdragLas=projektUppdragLas;',dom);
+  const pid='00000000-0000-4000-8000-000000000001';
+  assert.equal(dom.projektUppdragLas(pid),null,'läsningen pågår');
+  const fore=ritningar;
+  fokus=flik; // användaren fokuserar en flik innan svaret kommer
+  svara({data:[],error:null});
+
+  setTimeout(()=>{
+    assert.equal(ritningar,fore+1,'svaret ritar om projektvyn');
+    assert.equal(fokus,flikNy,'fokus läggs tillbaka på samma flik efter den asynkrona omritningen');
+    console.log('PASS asynkron omritning bevarar fokus');
+  },20);
+}
 console.log('PASS projektsidan: fas, mål, väntar på dig, Zeus nu och arbete per område, projektisolerat och fail-closed');

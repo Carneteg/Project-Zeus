@@ -1741,3 +1741,45 @@ när workflowfilen själv ändras. Det ger ett direkt engångsbevis efter merge
 utan att återinföra `workflow_dispatch` eller öppna hemligheter för
 godtyckliga gren-refar. Jobbets befintliga main-villkor, minimala rättigheter,
 skyddade miljö, hash-pinnade actions och femminutersgräns är oförändrade.
+
+## 2026-10-27 — Claude: portföljtabellen i fliken Projekt
+
+Tobias order 2026-10-27, steg 3 i dashboardordern (mockup B). Bygger på #268.
+Ny modul: `sites-admin/src/js/24d-portfoljtabell.js`, som ritar kortet
+"Projektportfölj" överst i fliken Projekt.
+
+- En rad per projekt, med kolumnerna:
+  - fas, med fasstegen och antal dagar i fasen;
+  - status;
+  - Produkt, Marknad och Försäljning, var och en med antal byggt, pågår och
+    backlogg;
+  - Support, som visas som "ej igång";
+  - verifierad intäkt;
+  - nästa steg.
+- Områdena räknas med samma regler som projektsidan (24c). Systemkartorna
+  läses i en enda omgång för hela portföljen och delar projektsidans cache.
+- Filter för Aktiva, Pausade och Avvecklade, med antal.
+- "Väntar på dig" står överst och i raden. Källan är förloppets
+  `kraver_atgard`, annars `waiting_on_owner`.
+- Raden och namnet öppnar projektsidan.
+- Läsfel visas som okänt:
+  - en karta eller tillägg som inte gick att läsa ger "okänt" i Produkt;
+  - ett förlopp med läsfel ger en notis;
+  - en misslyckad första portföljläsning visas som okänd, inte som "Laddar…".
+- Inga skrivningar och ingen SQL. Driftlistan och de gamla korten ligger kvar
+  under tabellen tills vidare.
+## 2026-10-27 — Claude: portföljtabellen rättad efter Codex REQUEST_CHANGES (#269)
+
+- **P1, trunkerade globala listor:**
+  - Områdestalen räknas nu ur en samlad uppdragsläsning för portföljens projekt via båda kopplingarna. Taket är 1000, och när det nås visas minimivärden.
+  - Verifierad intäkt läses ur `board_revenue` med exakt antal rader. Den visas som "minst" när underlaget är större än svaret, och som "okänt" vid läsfel eller innan den är läst.
+- **P2, sortering:** samma "väntar på dig" som i raden styr ordningen, alltså förloppets `kraver_atgard` eller `waiting_on_owner`.
+- **P2, avvecklade projekt:** kartor, uppdrag och intäkt läses även för avvecklade projekt.
+- **P2, fokus:** tabellen ritas bara om när den ändras. Fokus återställs till filterknappen eller radlänken.
+## 2026-10-27 — Claude: efterkontrollen av #268 rättad i #269
+
+Codex fann tre kvarvarande fel efter mergen av #268 (`main@c5ffb1c`). Alla tre är rättade i #269:
+
+- **Körningar och omkörning** (`24-projektoversikt.js`) använder nu projektsidans uppdragsläsning via båda kopplingarna, i stället för `PF.tasks.board_project_id`. Ett 081-uppdrag syns under Körningar och kan köras om. Medan uppdragen läses visas "Hämtar körningar…", och vid läsfel visas "okänt, inte tomt".
+- **Partiell lista:** en lista som når taket och saknar aktiva rader ger `okand` i `projektArbetarNu`, inte "arbetar inte". Antalet misslyckade visas då som "minst N".
+- **Fokus:** asynkrona lässvar (karta och uppdrag) ritar om via `projektRitaOmBevaraFokus`, som lägger tillbaka fokus på samma kontroll.
