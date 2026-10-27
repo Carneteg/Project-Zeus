@@ -290,6 +290,7 @@ def run_host_proof(args: argparse.Namespace) -> int:
     proof_root.chmod(0o700)
     run_root = proof_root / "runs"
     run_root.mkdir(mode=0o700)
+    payload: dict[str, object] | None = None
     try:
         _prove_real_cgroup_reaping(cgroup_root, proof_root)
         success = _policy(
@@ -310,13 +311,24 @@ def run_host_proof(args: argparse.Namespace) -> int:
             cgroup_root=cgroup_root, bubblewrap=bubblewrap, python=python,
             mode="_noisy", max_output_bytes=1024,
         )
+        noisy_launcher = IsolatedLauncher(noisy)
+        noisy_launcher.prepare()
+        noisy_domain = CgroupDomain(
+            cgroup_root, f"kain-output-proof-{os.getpid()}"
+        )
         try:
-            IsolatedLauncher(noisy).run()
+            noisy_result = noisy_launcher._execute(
+                noisy_launcher.model_argv(),
+                noisy.model_timeout_s,
+                noisy_domain,
+                extra_env=noisy_launcher.model_environment(None),
+            )
         except IsolationBlocked as exc:
-            if "output exceeded" not in str(exc) and "model phase failed" not in str(exc):
+            if str(exc) != "isolated phase output exceeded limit":
                 raise IsolationBlocked(f"output cap blocked for the wrong reason: {exc}") from exc
         else:
-            raise IsolationBlocked("output cap was not enforced")
+            if noisy_result.exit_code == 0 or noisy_result.output_bytes != noisy.max_output_bytes:
+                raise IsolationBlocked("output cap was not enforced at the configured byte limit")
 
         timeout = _policy(
             source_repo=source_repo, commit=commit, run_root=run_root,
@@ -346,11 +358,13 @@ def run_host_proof(args: argparse.Namespace) -> int:
                 "output_cap", "timeout", "residual_cleanup",
             ],
         }
-        print(json.dumps(payload, sort_keys=True, separators=(",", ":")))
-        return 0
     finally:
         _make_writable(proof_root)
         shutil.rmtree(proof_root, ignore_errors=False)
+    if payload is None:
+        raise IsolationBlocked("host proof did not produce a result")
+    print(json.dumps(payload, sort_keys=True, separators=(",", ":")))
+    return 0
 
 
 def _parser() -> argparse.ArgumentParser:
