@@ -11,9 +11,12 @@ const D2_UPPDRAG={failed:['Misslyckad','fel'],completed:['Klar','klar'],running:
 function d2Felko(){const d=typeof thinData==='object'&&thinData?thinData.zeus_felko:null;return d&&!d.error?d.rows:null;}
 function d2AgentKorbar(){const a=String(($('overviewRun')||{}).textContent||'').trim().toLowerCase();return a==='köragent online';}
 // Senaste misslyckade uppdraget för projektet som ligger i felkön; bara det kan köras igen härifrån.
+// Projektets uppdrag läses via båda kopplingarna (board_project_id och projekt_id, 081) av 24c; null medan de hämtas.
+function d2ProjektUppdrag(pid){return typeof projektUppdragLas==='function'?projektUppdragLas(pid):null;}
 function d2OmkorbartBygge(pid){
  const felko=d2Felko();if(!felko)return null;
- const mina=PF.tasks.filter(t=>t.board_project_id===pid&&t.status==='failed').sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
+ const u=d2ProjektUppdrag(pid);if(!u||u.fel)return null;
+ const mina=u.rader.filter(t=>t.status==='failed').sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
  for(const t of mina){const rad=felko.find(f=>f.id===t.id);if(rad)return {task:t,rad};}
  return null;
 }
@@ -64,13 +67,14 @@ function projektOversiktHtml(p){
  const budget=r?Number(r.budget_bygge_sek):Number(p.budget_sek||0),spent=r?Number(r.forbrukat_bygge_sek||0):Number(e.kostnadTotal||0);
  const pct=budget>0?Math.min(100,Math.round(spent/budget*100)):0;
  const byggen=r?Number(r.bygg_klara)+' / '+Number(r.bygg_uppdrag):'–';
- const uppdrag=PF.tasks.filter(t=>t.board_project_id===pid).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).slice(0,8);
+ const uppdragLage=d2ProjektUppdrag(pid);
+ const uppdrag=uppdragLage&&!uppdragLage.fel?[...uppdragLage.rader].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).slice(0,8):[];
  const felko=d2Felko()||[];
  const korningar=uppdrag.length?'<ul class="d2p-korningar">'+uppdrag.map(t=>{
   const [lage,klass]=D2_UPPDRAG[t.status]||[String(t.status||'Okänd'),''];
   const f=felko.find(x=>x.id===t.id),orsak=t.status==='failed'?d2KortFel(f?.senaste_fel||f?.felko_orsak||(r&&uppdrag[0]===t?r.senaste_fel:'')):'';
   return '<li><div><b>'+esc(t.goal||'Uppdrag utan beskrivning')+'</b><small>'+esc(d2Tid(t.created_at))+(orsak?' · '+esc(orsak):'')+'</small></div><span class="d2p-chip '+klass+'">'+esc(lage)+'</span></li>';
- }).join('')+'</ul>':'<div class="d2p-korningar"><p class="d2p-tom">Inga körningar ännu.</p></div>';
+ }).join('')+'</ul>':'<div class="d2p-korningar"><p class="d2p-tom">'+(!uppdragLage?'Hämtar körningar…':uppdragLage.fel?'Körningarna kunde inte läsas; läget är okänt, inte tomt.':'Inga körningar ännu.')+'</p></div>';
  return '<section class="d2p" aria-label="Projektets läge">'
   +'<a class="d2p-tillbaka" href="#projects">← Projekt</a>'
   +'<div class="d2p-topp"><span class="d2p-logo" aria-hidden="true">'+esc((namn.trim()[0]||'P').toUpperCase())+'</span><div class="d2p-namn"><h2>'+esc(namn)+'</h2><p>'+esc(d2Lagetext(p,r))+'</p></div>'

@@ -1762,3 +1762,10 @@ Ny modul: `sites-admin/src/js/24d-portfoljtabell.js`, som ritar kortet
 - **P2, sortering:** samma "väntar på dig" som i raden styr ordningen, alltså förloppets `kraver_atgard` eller `waiting_on_owner`.
 - **P2, avvecklade projekt:** kartor, uppdrag och intäkt läses även för avvecklade projekt.
 - **P2, fokus:** tabellen ritas bara om när den ändras. Fokus återställs till filterknappen eller radlänken.
+## 2026-10-27 — Claude: efterkontrollen av #268 rättad i #269
+
+Codex fann tre kvarvarande fel efter mergen av #268 (`main@c5ffb1c`). Alla tre är rättade i #269:
+
+- **Körningar och omkörning** (`24-projektoversikt.js`) använder nu projektsidans uppdragsläsning via båda kopplingarna, i stället för `PF.tasks.board_project_id`. Ett 081-uppdrag syns under Körningar och kan köras om. Medan uppdragen läses visas "Hämtar körningar…", och vid läsfel visas "okänt, inte tomt".
+- **Partiell lista:** en lista som når taket och saknar aktiva rader ger `okand` i `projektArbetarNu`, inte "arbetar inte". Antalet misslyckade visas då som "minst N".
+- **Fokus:** asynkrona lässvar (karta och uppdrag) ritar om via `projektRitaOmBevaraFokus`, som lägger tillbaka fokus på samma kontroll.

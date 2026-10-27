@@ -4269,7 +4269,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-27-portfolj-tabell-v3";
+const SITE_BUILD = "2026-10-27-portfolj-tabell-v4";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -5397,9 +5397,12 @@ const D2_UPPDRAG={failed:['Misslyckad','fel'],completed:['Klar','klar'],running:
 function d2Felko(){const d=typeof thinData==='object'&&thinData?thinData.zeus_felko:null;return d&&!d.error?d.rows:null;}
 function d2AgentKorbar(){const a=String(($('overviewRun')||{}).textContent||'').trim().toLowerCase();return a==='köragent online';}
 // Senaste misslyckade uppdraget för projektet som ligger i felkön; bara det kan köras igen härifrån.
+// Projektets uppdrag läses via båda kopplingarna (board_project_id och projekt_id, 081) av 24c; null medan de hämtas.
+function d2ProjektUppdrag(pid){return typeof projektUppdragLas==='function'?projektUppdragLas(pid):null;}
 function d2OmkorbartBygge(pid){
  const felko=d2Felko();if(!felko)return null;
- const mina=PF.tasks.filter(t=>t.board_project_id===pid&&t.status==='failed').sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
+ const u=d2ProjektUppdrag(pid);if(!u||u.fel)return null;
+ const mina=u.rader.filter(t=>t.status==='failed').sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
  for(const t of mina){const rad=felko.find(f=>f.id===t.id);if(rad)return {task:t,rad};}
  return null;
 }
@@ -5450,13 +5453,14 @@ function projektOversiktHtml(p){
  const budget=r?Number(r.budget_bygge_sek):Number(p.budget_sek||0),spent=r?Number(r.forbrukat_bygge_sek||0):Number(e.kostnadTotal||0);
  const pct=budget>0?Math.min(100,Math.round(spent/budget*100)):0;
  const byggen=r?Number(r.bygg_klara)+' / '+Number(r.bygg_uppdrag):'–';
- const uppdrag=PF.tasks.filter(t=>t.board_project_id===pid).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).slice(0,8);
+ const uppdragLage=d2ProjektUppdrag(pid);
+ const uppdrag=uppdragLage&&!uppdragLage.fel?[...uppdragLage.rader].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).slice(0,8):[];
  const felko=d2Felko()||[];
  const korningar=uppdrag.length?'<ul class="d2p-korningar">'+uppdrag.map(t=>{
   const [lage,klass]=D2_UPPDRAG[t.status]||[String(t.status||'Okänd'),''];
   const f=felko.find(x=>x.id===t.id),orsak=t.status==='failed'?d2KortFel(f?.senaste_fel||f?.felko_orsak||(r&&uppdrag[0]===t?r.senaste_fel:'')):'';
   return '<li><div><b>'+esc(t.goal||'Uppdrag utan beskrivning')+'</b><small>'+esc(d2Tid(t.created_at))+(orsak?' · '+esc(orsak):'')+'</small></div><span class="d2p-chip '+klass+'">'+esc(lage)+'</span></li>';
- }).join('')+'</ul>':'<div class="d2p-korningar"><p class="d2p-tom">Inga körningar ännu.</p></div>';
+ }).join('')+'</ul>':'<div class="d2p-korningar"><p class="d2p-tom">'+(!uppdragLage?'Hämtar körningar…':uppdragLage.fel?'Körningarna kunde inte läsas; läget är okänt, inte tomt.':'Inga körningar ännu.')+'</p></div>';
  return '<section class="d2p" aria-label="Projektets läge">'
   +'<a class="d2p-tillbaka" href="#projects">← Projekt</a>'
   +'<div class="d2p-topp"><span class="d2p-logo" aria-hidden="true">'+esc((namn.trim()[0]||'P').toUpperCase())+'</span><div class="d2p-namn"><h2>'+esc(namn)+'</h2><p>'+esc(d2Lagetext(p,r))+'</p></div>'
@@ -5775,6 +5779,8 @@ function projektArbetarNu(pid,uppdrag){
   if(kor.length)return {lage:'kor',uppdrag:kor[0],fler:kor.length-1};
   const ko=mina.filter(t=>['pending','queued'].includes(t.status)).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));
   if(ko.length)return {lage:'ko',uppdrag:ko[0],fler:ko.length-1};
+  // En ofullständig lista utan aktiva rader bevisar inte att inget körs; aktiviteten kan ligga utanför urvalet.
+  if(uppdrag.partiell)return {lage:'okand',partiell:true};
   return {lage:'inget'};
 }
 
@@ -5793,7 +5799,7 @@ function projektKarta(pid){
         if(r.error||!Array.isArray(r.data)||r.data.some(x=>!schemaCheck(SYSTEMKARTA_SCHEMAS.row,x)))throw Error('karta');
         projektKartor[pid]={at:Date.now(),komponenter:r.data[0]?.karta?.komponenter||null};
       }catch{projektKartor[pid]={at:Date.now(),fel:true};}
-      finally{projektKartaLaddar.delete(pid);if(typeof aktivtProjekt==='function'&&aktivtProjekt()===pid)ritaProjektVy();}
+      finally{projektKartaLaddar.delete(pid);if(typeof aktivtProjekt==='function'&&aktivtProjekt()===pid)projektRitaOmBevaraFokus();}
     })();
   }
   return c||null;
@@ -5814,12 +5820,29 @@ function projektUppdragLas(pid){
         if(r.error||!Array.isArray(r.data))throw Error('uppdrag');
         projektUppdragCache[pid]={at:Date.now(),rader:r.data,partiell:r.data.length>=PROJEKT_UPPDRAG_MAX};
       }catch{projektUppdragCache[pid]={at:Date.now(),fel:true};}
-      finally{projektUppdragLaddar.delete(pid);if(typeof aktivtProjekt==='function'&&aktivtProjekt()===pid)ritaProjektVy();}
+      finally{projektUppdragLaddar.delete(pid);if(typeof aktivtProjekt==='function'&&aktivtProjekt()===pid)projektRitaOmBevaraFokus();}
     })();
   }
   return c||null;
 }
 function projektUppdrag(pid){const c=projektUppdragLas(pid);return c&&!c.fel?c:undefined;}
+// Ett asynkront lässvar ritar om projektvyn. Fokus inne i vyn läggs tillbaka på samma kontroll (id,
+// annars första data-attributet eller länkens adress), så att tangentbordet inte tappar platsen.
+function projektFokusNyckel(el){
+  if(!el||el===document.body)return null;
+  if(el.id)return '#'+(typeof CSS!=='undefined'&&CSS.escape?CSS.escape(el.id):el.id);
+  const d=Object.keys(el.dataset||{})[0];
+  if(d){const attr='data-'+d.replace(/[A-Z]/g,m=>'-'+m.toLowerCase());return '['+attr+'="'+String(el.dataset[d]).replace(/"/g,'\\"')+'"]';}
+  if(el.tagName==='A'&&el.getAttribute('href'))return 'a[href="'+el.getAttribute('href').replace(/"/g,'\\"')+'"]';
+  return null;
+}
+function projektRitaOmBevaraFokus(){
+  if(typeof ritaProjektVy!=='function')return;
+  const vy=$('projektVy'),aktiv=document.activeElement;
+  const nyckel=vy&&aktiv&&vy.contains(aktiv)?projektFokusNyckel(aktiv):null;
+  ritaProjektVy();
+  if(nyckel&&document.activeElement!==aktiv)vy.querySelector(nyckel)?.focus();
+}
 const projektHuvudStil=document.createElement('style');
 projektHuvudStil.textContent=`
 .pjh{display:grid;gap:10px}
@@ -5855,7 +5878,9 @@ function projektHuvudHtml(p){
   const dig=projektVantarPaDig(p,r);
   const nu=projektArbetarNu(pid,projektUppdrag(pid));
   const nuHtml=nu.lage==='okand'
-    ?(projektUppdragLas(pid)?.fel
+    ?(nu.partiell
+      ?'<div class="pjh-nu"><b>Okänt vad Zeus arbetar med</b><small>Projektet har fler än '+PROJEKT_UPPDRAG_MAX+' uppdrag och inget aktivt fanns bland de senaste.</small></div>'
+      :projektUppdragLas(pid)?.fel
       ?'<div class="pjh-nu"><b>Okänt vad Zeus arbetar med</b><small>Projektets uppdrag kunde inte läsas.</small></div>'
       :'<div class="pjh-nu"><b>Hämtar vad Zeus arbetar med…</b></div>')
     :nu.lage==='kor'
@@ -5900,8 +5925,8 @@ function projektOmradenHtml(p){
     const tomt={byggt:val==='produkt'?'Inget verifierat byggt ännu.':'Inget klart ännu.',pagar:'Inget pågår eller väntar på att byggas.',backlogg:val==='produkt'?'Inga tillägg väntar.':'Ingen backlogg registrerad för området.'};
     const okandTom='Okänt: underlaget kunde inte läsas eller hämtas fortfarande.';
     innehall='<div class="pjo-banor">'+Object.keys(PROJEKT_KOLUMNER).map(c=>'<section class="pjo-bana" data-pj-kolumn="'+c+'"><h4><span>'+esc(PROJEKT_KOLUMNER[c])+'</span><span>'+esc(tal(val,c))+'</span></h4>'+(poster[val][c].length?poster[val][c].map(projektPostHtml).join(''):'<p class="pjo-tom">'+esc(poster.okanda.has(val+'.'+c)?okandTom:tomt[c])+'</p>')+'</section>').join('')+'</div>';
-    const fel=poster[val].misslyckad.length;
-    if(fel)innehall+='<p class="pjo-not pjo-fel" role="status" data-pj-misslyckade="'+fel+'">'+fel+' uppdrag i området misslyckades och räknas inte som pågående. Felet och omkörningen finns under Körningar.</p>';
+    const fel=poster[val].misslyckad.length,felTal=projektTal(fel,!!uppdrag?.partiell);
+    if(fel)innehall+='<p class="pjo-not pjo-fel" role="status" data-pj-misslyckade="'+fel+'">'+esc(felTal)+' uppdrag i området misslyckades och räknas inte som pågående. Felet och omkörningen finns under Körningar.</p>';
   }
   return '<section class="d2p pjo" aria-label="Projektets arbete per område"><h3>Arbete per område</h3>'+flikar
     +(noter.length?'<p class="pjo-not" role="status">'+esc(noter.join(' '))+'</p>':'')

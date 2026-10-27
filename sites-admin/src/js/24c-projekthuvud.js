@@ -77,6 +77,8 @@ function projektArbetarNu(pid,uppdrag){
   if(kor.length)return {lage:'kor',uppdrag:kor[0],fler:kor.length-1};
   const ko=mina.filter(t=>['pending','queued'].includes(t.status)).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));
   if(ko.length)return {lage:'ko',uppdrag:ko[0],fler:ko.length-1};
+  // En ofullständig lista utan aktiva rader bevisar inte att inget körs; aktiviteten kan ligga utanför urvalet.
+  if(uppdrag.partiell)return {lage:'okand',partiell:true};
   return {lage:'inget'};
 }
 
@@ -95,7 +97,7 @@ function projektKarta(pid){
         if(r.error||!Array.isArray(r.data)||r.data.some(x=>!schemaCheck(SYSTEMKARTA_SCHEMAS.row,x)))throw Error('karta');
         projektKartor[pid]={at:Date.now(),komponenter:r.data[0]?.karta?.komponenter||null};
       }catch{projektKartor[pid]={at:Date.now(),fel:true};}
-      finally{projektKartaLaddar.delete(pid);if(typeof aktivtProjekt==='function'&&aktivtProjekt()===pid)ritaProjektVy();}
+      finally{projektKartaLaddar.delete(pid);if(typeof aktivtProjekt==='function'&&aktivtProjekt()===pid)projektRitaOmBevaraFokus();}
     })();
   }
   return c||null;
@@ -116,12 +118,29 @@ function projektUppdragLas(pid){
         if(r.error||!Array.isArray(r.data))throw Error('uppdrag');
         projektUppdragCache[pid]={at:Date.now(),rader:r.data,partiell:r.data.length>=PROJEKT_UPPDRAG_MAX};
       }catch{projektUppdragCache[pid]={at:Date.now(),fel:true};}
-      finally{projektUppdragLaddar.delete(pid);if(typeof aktivtProjekt==='function'&&aktivtProjekt()===pid)ritaProjektVy();}
+      finally{projektUppdragLaddar.delete(pid);if(typeof aktivtProjekt==='function'&&aktivtProjekt()===pid)projektRitaOmBevaraFokus();}
     })();
   }
   return c||null;
 }
 function projektUppdrag(pid){const c=projektUppdragLas(pid);return c&&!c.fel?c:undefined;}
+// Ett asynkront lässvar ritar om projektvyn. Fokus inne i vyn läggs tillbaka på samma kontroll (id,
+// annars första data-attributet eller länkens adress), så att tangentbordet inte tappar platsen.
+function projektFokusNyckel(el){
+  if(!el||el===document.body)return null;
+  if(el.id)return '#'+(typeof CSS!=='undefined'&&CSS.escape?CSS.escape(el.id):el.id);
+  const d=Object.keys(el.dataset||{})[0];
+  if(d){const attr='data-'+d.replace(/[A-Z]/g,m=>'-'+m.toLowerCase());return '['+attr+'="'+String(el.dataset[d]).replace(/"/g,'\\"')+'"]';}
+  if(el.tagName==='A'&&el.getAttribute('href'))return 'a[href="'+el.getAttribute('href').replace(/"/g,'\\"')+'"]';
+  return null;
+}
+function projektRitaOmBevaraFokus(){
+  if(typeof ritaProjektVy!=='function')return;
+  const vy=$('projektVy'),aktiv=document.activeElement;
+  const nyckel=vy&&aktiv&&vy.contains(aktiv)?projektFokusNyckel(aktiv):null;
+  ritaProjektVy();
+  if(nyckel&&document.activeElement!==aktiv)vy.querySelector(nyckel)?.focus();
+}
 const projektHuvudStil=document.createElement('style');
 projektHuvudStil.textContent=`
 .pjh{display:grid;gap:10px}
@@ -157,7 +176,9 @@ function projektHuvudHtml(p){
   const dig=projektVantarPaDig(p,r);
   const nu=projektArbetarNu(pid,projektUppdrag(pid));
   const nuHtml=nu.lage==='okand'
-    ?(projektUppdragLas(pid)?.fel
+    ?(nu.partiell
+      ?'<div class="pjh-nu"><b>Okänt vad Zeus arbetar med</b><small>Projektet har fler än '+PROJEKT_UPPDRAG_MAX+' uppdrag och inget aktivt fanns bland de senaste.</small></div>'
+      :projektUppdragLas(pid)?.fel
       ?'<div class="pjh-nu"><b>Okänt vad Zeus arbetar med</b><small>Projektets uppdrag kunde inte läsas.</small></div>'
       :'<div class="pjh-nu"><b>Hämtar vad Zeus arbetar med…</b></div>')
     :nu.lage==='kor'
@@ -202,8 +223,8 @@ function projektOmradenHtml(p){
     const tomt={byggt:val==='produkt'?'Inget verifierat byggt ännu.':'Inget klart ännu.',pagar:'Inget pågår eller väntar på att byggas.',backlogg:val==='produkt'?'Inga tillägg väntar.':'Ingen backlogg registrerad för området.'};
     const okandTom='Okänt: underlaget kunde inte läsas eller hämtas fortfarande.';
     innehall='<div class="pjo-banor">'+Object.keys(PROJEKT_KOLUMNER).map(c=>'<section class="pjo-bana" data-pj-kolumn="'+c+'"><h4><span>'+esc(PROJEKT_KOLUMNER[c])+'</span><span>'+esc(tal(val,c))+'</span></h4>'+(poster[val][c].length?poster[val][c].map(projektPostHtml).join(''):'<p class="pjo-tom">'+esc(poster.okanda.has(val+'.'+c)?okandTom:tomt[c])+'</p>')+'</section>').join('')+'</div>';
-    const fel=poster[val].misslyckad.length;
-    if(fel)innehall+='<p class="pjo-not pjo-fel" role="status" data-pj-misslyckade="'+fel+'">'+fel+' uppdrag i området misslyckades och räknas inte som pågående. Felet och omkörningen finns under Körningar.</p>';
+    const fel=poster[val].misslyckad.length,felTal=projektTal(fel,!!uppdrag?.partiell);
+    if(fel)innehall+='<p class="pjo-not pjo-fel" role="status" data-pj-misslyckade="'+fel+'">'+esc(felTal)+' uppdrag i området misslyckades och räknas inte som pågående. Felet och omkörningen finns under Körningar.</p>';
   }
   return '<section class="d2p pjo" aria-label="Projektets arbete per område"><h3>Arbete per område</h3>'+flikar
     +(noter.length?'<p class="pjo-not" role="status">'+esc(noter.join(' '))+'</p>':'')

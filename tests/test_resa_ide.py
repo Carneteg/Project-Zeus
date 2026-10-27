@@ -1013,6 +1013,9 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertNotIn("Styrelsens bedömning", p.inner_text("#view-projekt .pjo"), "styrning är inget område")
         self.assertNotIn("Misslyckat sms-bygge", pagar, "ett misslyckat uppdrag är inte pågående")
         self.assertIn("1 uppdrag i området misslyckades", p.inner_text("#view-projekt .pjo"))
+        # Codex efter-merge (#268): Körningar visar projektkedjans uppdrag (bara projekt_id), så hänvisningen stämmer.
+        self.assertIn("Misslyckat sms-bygge", p.inner_text("#view-projekt .d2p-korningar"))
+        self.assertIn("Bygg betalflöde", p.inner_text("#view-projekt .d2p-korningar"))
         # Tangentbord: pil höger flyttar valet och fokus till nästa flik; End går till sista.
         p.focus("#view-projekt [data-pj-omrade=produkt]")
         p.keyboard.press("ArrowRight")
