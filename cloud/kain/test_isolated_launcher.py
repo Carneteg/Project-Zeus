@@ -165,6 +165,9 @@ class LauncherTests(unittest.TestCase):
         ])
         self.assertNotIn("--unshare-net", argv)
         self.assertNotIn("--clearenv", argv)
+        self.assertNotIn(("/etc", "/etc"), [
+            argv[index + 1:index + 3] for index, item in enumerate(argv) if item == "--ro-bind"
+        ])
 
     def test_model_secrets_are_environment_only_and_loader_injection_is_rejected(self) -> None:
         launcher = IsolatedLauncher(self.policy())
