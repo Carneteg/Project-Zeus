@@ -1,0 +1,30 @@
+{
+  "contract_version": 2,
+  "workspace": "zeus",
+  "task_id": "4fad967d-224a-4412-ab52-3026730f14f1",
+  "klass": "research",
+  "kritisk": false,
+  "underkannanden": 0,
+  "trace_id": "task-4fad967d.steg-3",
+  "prompt_version": "agent-v1.2",
+  "idempotency_key": "larande:4fad967d-224a-4412-ab52-3026730f14f1:research:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc:1:research:1",
+  "exekverare": "tobias-pc-1",
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Vilka svenska bokningsverktyg för frisörer finns, med källor?"
+      }
+    ],
+    "max_tokens": 2000,
+    "tools": [
+      {
+        "type": "web_search_20250305",
+        "name": "web_search",
+        "allowed_domains": [
+          "example.se"
+        ]
+      }
+    ]
+  }
+}

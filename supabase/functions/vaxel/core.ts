@@ -123,9 +123,173 @@ export function validateRequest(body: unknown): string[] {
       }
       if ("system" in r && !(typeof r.system === "string" || Array.isArray(r.system))) e.push("ogiltig system");
       if ("tools" in r && !Array.isArray(r.tools)) e.push("tools ska vara en lista");
+      else if (Array.isArray(r.tools)) for (const t of r.tools as Record<string, unknown>[]) {
+        const fel = toolShapeError(t);
+        if (fel) { e.push(fel); break; }
+      }
     }
   }
   return e;
+}
+
+// ================================================================ webbsökning (C1 §7.2d, 146)
+
+export const WEBSOK_TYP = "web_search_20250305";
+const WEBSOK_FALT = ["type", "name", "max_uses", "allowed_domains", "blocked_domains"];
+
+const strList = (v: unknown) => Array.isArray(v) && v.length <= 50 &&
+  v.every((x) => typeof x === "string" && x.length >= 1 && x.length <= 253);
+
+/** Ett verktyg är antingen eget (name och input_schema, utan type eller med
+ *  type custom) eller Anthropics webbsökning web_search_20250305 med bara de
+ *  fält kontraktet tillåter. Webbsökningen prövas alltid mot sin allowlist,
+ *  även om den också har name och input_schema (C2 #157 F1). */
+function toolShapeError(t: Record<string, unknown>): string | null {
+  if (typeof t !== "object" || t === null || Array.isArray(t)) return "ett verktyg ska vara ett objekt";
+  if (t.type !== WEBSOK_TYP) {
+    if (!("name" in t && "input_schema" in t)) return "ett verktyg kräver name och input_schema, eller är web_search_20250305";
+    if ("type" in t && t.type !== "custom") return "ett eget verktyg har ingen type eller type custom";
+    return null;
+  }
+  for (const k of Object.keys(t)) if (!WEBSOK_FALT.includes(k)) return `okänt fält i webbsökningen: ${k}`;
+  if (t.name !== "web_search") return "webbsökningens name ska vara web_search";
+  if (!(Number.isInteger(t.max_uses) && (t.max_uses as number) >= 1 && (t.max_uses as number) <= 10)) {
+    return "webbsökningen kräver max_uses 1–10";
+  }
+  if ("allowed_domains" in t && !strList(t.allowed_domains)) return "ogiltig allowed_domains";
+  if ("blocked_domains" in t && !strList(t.blocked_domains)) return "ogiltig blocked_domains";
+  return null;
+}
+
+const serverTool = (t: Record<string, unknown>) => typeof t.type === "string" && t.type !== "custom";
+
+/** Klassens regler för webbsökning, före allt annat (C1 §7.2d). Klassen
+ *  research har exakt verktyget web_search_20250305 och inget annat, max_uses
+ *  högst vaxel.websok_max_per_anrop, och ingen prompt-cache. Andra klasser får
+ *  aldrig webbsökning eller webbhämtning. Ett fel nekas före reservation. */
+export function webSearchCheck(request: Record<string, unknown>, klass: string, maxPerAnrop: number):
+  { max_uses: number | null } | { fel: string } {
+  const tools = (Array.isArray(request.tools) ? request.tools : []) as Record<string, unknown>[];
+  if (klass !== "research") {
+    if (tools.some((t) => serverTool(t) && /^web_(search|fetch)/.test(String(t.type)))) {
+      return { fel: "webbsökning finns bara i klassen research" };
+    }
+    return { max_uses: null };
+  }
+  if (tools.length !== 1 || tools[0].type !== WEBSOK_TYP) {
+    return { fel: `klassen research kräver exakt verktyget ${WEBSOK_TYP} och inga andra verktyg` };
+  }
+  const t = tools[0];
+  const fel = toolShapeError(t);
+  if (fel) return { fel };
+  if (!(maxPerAnrop >= 1)) return { fel: "zeus_spärr: research otillgänglig: vaxel.websok_max_per_anrop saknas" };
+  if ((t.max_uses as number) > maxPerAnrop) return { fel: `max_uses ${t.max_uses} är över vaxel.websok_max_per_anrop ${maxPerAnrop}` };
+  if ("allowed_domains" in t && "blocked_domains" in t) return { fel: "ange allowed_domains eller blocked_domains, inte båda" };
+  if (JSON.stringify(request).includes('"cache_control"')) return { fel: "prompt-cache används inte i klassen research" };
+  return { max_uses: t.max_uses as number };
+}
+
+/** Prisvärdena som reservationen sparade (zeus_vaxel_log.pris_snapshot, 146).
+ *  Avräkningen räknar med dem, aldrig med dagens pris. */
+export type PrisSnapshot = {
+  sek_per_mtok_in: number | string; sek_per_mtok_out: number | string;
+  lang_kontext_troskel?: number | string | null; faktor_f?: number | string | null; faktor_m?: number | string | null;
+  websok_sek_per_sokning: number | string;
+};
+
+export type ResearchUsage = Usage & { server_tool_use?: { web_search_requests?: unknown } };
+
+const heltalOk = (v: unknown) => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+
+/** Är usage tolkbar för avräkning (C1 §7.2d, C2 #157 F2)? input_tokens och
+ *  output_tokens krävs; cachefälten och sökräknaren får saknas (0), men ett
+ *  närvarande värde måste vara ett ändligt icke-negativt heltal. Annars är
+ *  anropet osäkert, aldrig en normalisering till 0. */
+export function usageTolkbar(u: unknown): boolean {
+  if (typeof u !== "object" || u === null || Array.isArray(u)) return false;
+  const x = u as Record<string, unknown>;
+  if (!heltalOk(x.input_tokens) || !heltalOk(x.output_tokens)) return false;
+  // Ett fält som finns, även med null, måste ha ett giltigt värde (C2 #157 F2, omgranskning).
+  for (const k of ["cache_read_input_tokens", "cache_creation_input_tokens"]) {
+    if (k in x && !heltalOk(x[k])) return false;
+  }
+  if ("server_tool_use" in x) {
+    const s = x.server_tool_use;
+    if (typeof s !== "object" || s === null || Array.isArray(s)) return false;
+    const st = s as Record<string, unknown>;
+    if ("web_search_requests" in st && !heltalOk(st.web_search_requests)) return false;
+  }
+  return true;
+}
+
+/** Antalet webbsökningar som leverantören räknade (usage.server_tool_use).
+ *  Saknas räknaren är den 0; ett otolkbart värde kastar, eftersom anropet då
+ *  ska avräknas som osäkert (usageTolkbar prövas före). */
+export function webSearchRequests(u: ResearchUsage): number {
+  const n = u.server_tool_use === undefined || !("web_search_requests" in u.server_tool_use)
+    ? 0 : u.server_tool_use.web_search_requests;
+  if (!heltalOk(n)) throw new Error("otolkbar web_search_requests");
+  return n as number;
+}
+
+/** Verklig kostnad för ett researchanrop (C1 §7.2d, R9/R10): tokens med de
+ *  sparade priserna, där faktorn för långt underlag gäller hela tokenkostnaden
+ *  när verkliga inputtokens passerar tröskeln, plus sökavgift bara för räknade
+ *  sökningar. Svaret har bara faktorn f om tröskeln passerades. */
+export function researchCostSek(u: ResearchUsage, s: PrisSnapshot): number {
+  const inTok = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
+  const troskel = num(s.lang_kontext_troskel);
+  const f = troskel !== null && inTok > troskel ? (num(s.faktor_f) ?? 1) : 1;
+  const m = num(s.faktor_m) ?? 1;
+  const tokens = (inTok * Number(s.sek_per_mtok_in) + (u.output_tokens ?? 0) * Number(s.sek_per_mtok_out)) * f * m / 1e6;
+  return Math.round((tokens + webSearchRequests(u) * Number(s.websok_sek_per_sokning)) * 10000) / 10000;
+}
+
+const AVVISAT_FORE_KORNING = [400, 401, 403, 404, 413, 429];
+
+/** Anthropics felkuvert: {type: "error", error: {type: "<icke-tom sträng>", ...}}.
+ *  C2 #157 F3: null, array, tomt objekt eller ett error utan typ är inte ett
+ *  validerat avvisande. */
+export function arFelkuvert(data: unknown): boolean {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) return false;
+  const d = data as { type?: unknown; error?: unknown };
+  if (d.type !== "error") return false;
+  if (typeof d.error !== "object" || d.error === null || Array.isArray(d.error)) return false;
+  const typ = (d.error as { type?: unknown }).type;
+  return typeof typ === "string" && typ.length > 0;
+}
+
+/** Hur ett researchanrop avräknas (C1 §7.2d, R9): HTTP 200 med tolkbar usage
+ *  blir klar; 4xx med validerat felkuvert är avvisat före körning och kostar
+ *  0 kr; allt annat (transportfel, timeout, 5xx/529, svar utan usage, otolkbar
+ *  felkropp) är osäkert och hela reservationen ligger kvar tills ägaren stämt av. */
+export function researchUtfall(status: number | null, data: unknown): "klar" | "fel" | "osaker" {
+  if (status === null) return "osaker";
+  const d = (data ?? {}) as { usage?: Record<string, unknown> };
+  if (status === 200) {
+    return usageTolkbar(d.usage) ? "klar" : "osaker";
+  }
+  if (AVVISAT_FORE_KORNING.includes(status) && arFelkuvert(data)) return "fel";
+  return "osaker";
+}
+
+/** Det som skrivs till loggraden vid avräkningen. Bara klar och fel har en
+ *  kostnad; osaker saknar kostnad_sek så att reservationen ligger kvar. */
+export type ResearchAvrakning =
+  | { status: "klar"; kostnad_sek: number; web_search_requests: number; tokens_in: number; tokens_out: number }
+  | { status: "fel"; kostnad_sek: 0 }
+  | { status: "osaker" };
+
+export function researchAvrakning(status: number | null, data: unknown, snapshot: PrisSnapshot): ResearchAvrakning {
+  const utfall = researchUtfall(status, data);
+  if (utfall === "fel") return { status: "fel", kostnad_sek: 0 };
+  if (utfall === "osaker") return { status: "osaker" };
+  const usage = (data as { usage: ResearchUsage }).usage;
+  return {
+    status: "klar", kostnad_sek: researchCostSek(usage, snapshot), web_search_requests: webSearchRequests(usage),
+    tokens_in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
+    tokens_out: usage.output_tokens ?? 0,
+  };
 }
 
 export function containsSecret(value: unknown): boolean {
@@ -323,6 +487,10 @@ export type Skipped = { provider: string; model: string; orsak: string };
 /** Databasens spärrar (triggers) blir kontraktets felkoder. */
 export function mapDbError(message: string): Fel {
   if (/budget_spärr/.test(message)) return "budget_sparr";
+  // 146: researchens spärrar (C1 §7.2d).
+  if (/research otillgänglig|research är spärrad/.test(message)) return "ingen_modell";
+  if (/osäkert researchanrop/.test(message)) return "redan_kort";
+  if (/research kräver|webbsökning finns bara/.test(message)) return "ogiltigt_anrop";
   if (/isolering/.test(message)) return "isolering";
   if (/låst/.test(message)) return "modell_last";
   if (/zeus_vaxel_log_idempotency|duplicate key/.test(message)) return "redan_kort";
