@@ -122,3 +122,8 @@ update-guard ändras igen. Fyra inaktiva governance-flaggor och kontrakts-SHA
 kräver GitHub CI eftersom de verktygen inte finns lokalt. Ny exakt head måste
 ha full CI och oberoende Codex/Claude-review före merge; ingen driftinstallation
 eller betald modellkörning har gjorts.
+
+
+## Addendum 2026-10-27 — superseded head
+
+This report applies only to the old head `98f7c04f0064451af122a96e7d36a3cbadbc824a`. A later exact-head review found that migration 163 accepted PostgreSQL non-finite `numeric` values in owner reconciliation. The consolidated PR #253 fixes migration 163 to reject `NaN` and `±Infinity` before any context, log or audit write and adds a rolled-back regression. This old report is not approval for #253; new exact-head CI and independent review are mandatory.

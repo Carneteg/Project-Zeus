@@ -612,3 +612,8 @@ Migration 164 ska genereras från exakt granskad 163 och bevara den privata, tra
 
 
 - 2026-10-26, Codex: Bevisa NULL-kostnad genom hela felkö- och reservationslivscykeln. En korrekt kain_slutfor räcker inte om avfarda eller kor_igen senare kan nollställa/releasa samma reservation. Persistenta runnerfaser ska fsync:as före spawn; krasch före startevent, och separata kill-/wait-fel, kräver syntetiska regressioner med ingen andra Popen och ingen release.
+
+
+### 2026-10-27 — Varje migration i en stack måste vara säker även om nästa omdefinierar funktionen
+
+En senare migration som nekar NaN/±Infinity reparerar inte att en tidigare migration tillfälligt accepterar värdet. Samordnad installation minskar fönstret men ersätter inte ett säkert mellanläge. Prova därför varje migrationsgräns separat och lägg regressionsprovet i den första migration som introducerar funktionen.

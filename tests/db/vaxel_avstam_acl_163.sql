@@ -157,7 +157,30 @@ begin
 end $$;
 drop trigger selftest_avstam_audit on public.agent_events;
 
-do $$
+do $
+declare f avstam_fixture; bad numeric;
+begin
+  select * into strict f from avstam_fixture;
+  perform set_config('request.jwt.claims',
+    '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', true);
+  foreach bad in array array['NaN'::numeric, 'Infinity'::numeric, '-Infinity'::numeric] loop
+    begin
+      perform public.zeus_vaxel_avstam(f.log_id, bad);
+      raise exception 'non-finite settlement unexpectedly accepted: %', bad;
+    exception when raise_exception then
+      if sqlerrm <> 'zeus_spärr: kostnaden är ett ändligt belopp på 0 eller mer' then raise; end if;
+    end;
+  end loop;
+  if exists (select 1 from public.zeus_vaxel_avstam_context)
+     or not exists (select 1 from public.zeus_vaxel_log where id=f.log_id
+       and status='osaker' and kostnad_sek=f.reservation)
+     or exists (select 1 from public.agent_events where event_type='vaxel_avstamd'
+       and data->>'anrop_id'=f.log_id::text) then
+    raise exception 'non-finite settlement changed log, capability or audit';
+  end if;
+end $;
+
+do $
 declare f avstam_fixture; result jsonb;
 begin
   select * into strict f from avstam_fixture;

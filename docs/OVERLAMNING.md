@@ -1528,3 +1528,8 @@ Rereview28978 fann även P2 i återstartsvägen: result_ready med NULL och compl
 Integrationsgrenen `codex/kain-governance-runtime-stack-20261027` utgår exakt från `main@b6e054b6470c576207606ffefd265cb11bf315a7` och för över den tidigare granskade stacken 163–166 från `046f52e9aafeaae7117a0d3bab6fcfdfbb6dde89` utan att ersätta de mergade OpenClaw-fria leveranserna #250–#252. Skrivägare är Codex/root. Omfattning: governance/Kimi/Växel/poller, migrationerna 163, 164 och 166, deras tester samt append-only journaler. Migration 165 finns redan på main. Ingen merge, SQL-installation, Edge-deploy, hostinstallation, tjänstestart, secret, routingändring eller modellkörning ingår. Extern providerkostnad 0 kr.
 
 Granska hela diffen på exakt sluthead, särskilt pollerfencing/okänd kostnad efter spawn, att #250–#252 finns kvar bytekorrekt, migrationsordningen 163→164→165→166, governance-ACL och att de fyra uttryckligen inaktiva governancegrindarna fortfarande blockerar produktion. Kräv fyra gröna obligatoriska CI-jobb och rapportera P0/P1/P2 innan merge.
+
+
+### 2026-10-27 — PR #253: P1 i migration 163 rättad före review
+
+Oberoende läsgranskning av den gamla #241-headen hittade att ägaravstämningen i 163 endast nekade negativa belopp; PostgreSQL `numeric NaN` kunde passera. Den konsoliderade grenen rättar 163 med samma explicit ändlighetskontroll som 164 och ett återrullat prov för `NaN`, `Infinity` och `-Infinity` som kräver oförändrad logg, tom capability-tabell och ingen audit. Det gamla reviewdokumentet märks superseded. Ingen produktion, SQL, Edge, host, secret, routing, tjänst eller modell ändras. Ny exakt-head CI och oberoende review krävs.

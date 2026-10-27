@@ -191,8 +191,9 @@ begin
   if not found or l.status <> 'osaker' then
     raise exception 'zeus_spärr: anropet är inte osäkert';
   end if;
-  if p_kostnad_sek is not null and p_kostnad_sek < 0 then
-    raise exception 'zeus_spärr: kostnaden är 0 eller mer';
+  if p_kostnad_sek is not null and (p_kostnad_sek < 0
+      or p_kostnad_sek::text in ('NaN', 'Infinity', '-Infinity')) then
+    raise exception 'zeus_spärr: kostnaden är ett ändligt belopp på 0 eller mer';
   end if;
   insert into public.zeus_vaxel_avstam_context
     (anrop_id, backend_pid, transaction_id, target_status, target_cost)

@@ -500,3 +500,8 @@ Rereview28978 fann även P2 i återstartsvägen: result_ready med NULL och compl
 - **Effekter:** endast ny GitHub-gren/PR. Ingen merge, produktion, SQL, Edge, host, secret, routing, tjänstestart eller modelltrafik.
 - **Acceptans:** full diffgranskning på exakt head, fyra gröna CI-jobb, inga P0/P1/P2, samt bevisad byteparitet för #250–#252 innan merge. De fyra inaktiva governancegrindarna och runtimeisoleringen förblir driftblockerare.
 - **Budget:** 0 kr extern providerkostnad; CI-plattformskostnad okänd.
+
+
+### 2026-10-27 — Codex: P1-rättning på integrationsgren #253
+
+Review av den ersatta #241-headen visade en icke-finit kostnadslucka i migration 163. Skrivägare Codex/root rättar endast 163, dess rollback-fixtur och append-only bevis: `NaN` och `±Infinity` nekas före context/logg/audit. Acceptans är grön full CI och ny oberoende review på exakt ny #253-head. Ingen drift- eller leverantörseffekt; 0 kr extern kostnad.
