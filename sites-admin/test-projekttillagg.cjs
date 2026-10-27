@@ -32,6 +32,7 @@ function miljo(){
   esc,schemaCheck,$:id=>els[id],document:{createElement:()=>({dataset:{},innerHTML:'',className:'',id:'',addEventListener(){},remove(){delete els[this.id];}})},
   crypto:{randomUUID:()=>`00000000-0000-4000-8000-${String(++uuidNr).padStart(12,'0')}`},thinGeneration:1,
   sb:m.client,thinMessage:t=>m.msgs.push(t),loadThin:async()=>{m.loads++;}};
+ c.activeProjekt=P;c.aktivtProjekt=()=>c.activeProjekt;
  vm.createContext(c);vm.runInContext(source,c);m.c=c;m.busy=()=>vm.runInContext('projektTillaggBusy',c);return m;
 }
 const svar=(args,ny=true)=>({data:{tillagg_id:7,project_id:args.p_projekt,request_id:args.p_request_id,kravversion:5,bas_version:args.p_bas_version,status:'mottagen',ny},error:null});
@@ -118,6 +119,13 @@ const tick=()=>new Promise(r=>setImmediate(r));
  assert.strictEqual(m.loads,1);assert.strictEqual(m.c.projektTillaggBas(P),5);assert(m.msgs.some(x=>x.includes('uppdaterar basversionen')));
  k=m.c.projektTillaggSkicka(P);await tick();assert.strictEqual(m.calls[1][1].p_bas_version,5);assert.strictEqual(m.calls[1][1].p_request_id,stale.p_request_id);
  m.pending[1].res(svar(m.calls[1][1]));await k;
+
+ // Ett sent versionsfel för P får uppdatera data men aldrig rita P över den nu aktiva Q-fliken.
+ m=miljo();m.c.loadThin=async()=>{m.loads++;m.c.thinData.zeus_projekt_forlopp.rows[0].kravversion=5;};
+ k=m.c.projektTillaggSkicka(P);await tick();m.c.activeProjekt=Q;m.els.projektTillagg.dataset.pid=Q;
+ m.pending[0].res({data:null,error:{message:'zeus_konflikt: kraven har ändrats sedan du läste dem (version 5)'}});await k;
+ assert.strictEqual(m.els.projektTillagg.dataset.pid,Q,'P ritas inte över Q efter konflikt-refresh');
+ assert(m.msgs.some(x=>x.includes('tidigare projektet'))&&!m.msgs.some(x=>x.includes('uppdaterar basversionen')),'meddelandet binds också till aktivt projekt');
 
  // Omskrivning/refresh tappar inte oskickad text; reload-grinden ser den.
  m=miljo();m.c.projektTillaggSparaUtkast(P);assert(m.c.projektTillaggHarUtkast());

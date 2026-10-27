@@ -102,8 +102,11 @@ async function projektTillaggSkicka(pid){
   }
   if(sparad)await loadThin(true);
   if(konflikt){
-    thinMessage('Projektkraven ändrades. Zeus uppdaterar basversionen; ditt utkast finns kvar.');
-    renderProjektTillagg(pid);
-    try{await loadThin(true);}finally{renderProjektTillagg(pid);}
+    const aktuell=()=>generation===thinGeneration&&client===sb&&typeof aktivtProjekt==='function'&&aktivtProjekt()===pid;
+    if(aktuell()){
+      thinMessage('Projektkraven ändrades. Zeus uppdaterar basversionen; ditt utkast finns kvar.');
+      renderProjektTillagg(pid);
+    }
+    try{await loadThin(true);}finally{if(aktuell())renderProjektTillagg(pid);}
   }
 }
