@@ -174,9 +174,11 @@ def _inspect_source_config(repo: Path, env: Mapping[str, str]) -> None:
             raise IsolationBlocked("source Git config is not UTF-8") from None
         if key not in _SAFE_CONFIG_KEYS and not _SAFE_CONFIG_KEY_PATTERN.fullmatch(key):
             raise IsolationBlocked("source Git config contains a non-allowlisted key")
-    for candidate in (git_dir / "config.worktree", git_dir / "hooks"):
-        if candidate.is_symlink():
-            raise IsolationBlocked("source Git metadata contains a symlink")
+    worktree_config = git_dir / "config.worktree"
+    if worktree_config.exists() or worktree_config.is_symlink():
+        raise IsolationBlocked("source worktree Git config is unsupported")
+    if (git_dir / "hooks").is_symlink():
+        raise IsolationBlocked("source Git metadata contains a symlink")
     hooks = git_dir / "hooks"
     if hooks.exists() and any(
         entry.is_file() and not entry.name.endswith(".sample") and os.access(entry, os.X_OK)
@@ -257,12 +259,12 @@ class CgroupDomain:
     """A delegated cgroup-v2 process domain.  Absence is a hard blocker."""
 
     def __init__(self, root: Path, name: str,
-                 *, kill_fn: Callable[[int, int], None] = os.kill,
+                 *, kill_fn: Callable[[int, int], None] | None = None,
                  monotonic: Callable[[], float] = time.monotonic,
                  pause: Callable[[float], None] = time.sleep):
         self.root = root
         self.path = root / name
-        self._kill = kill_fn
+        self._kill_override = kill_fn
         self._monotonic = monotonic
         self._pause = pause
 
@@ -306,12 +308,36 @@ class CgroupDomain:
                 pass
         return bool(self.pids())
 
+    def _signal_member(self, pid: int, sig: int) -> None:
+        if self._kill_override is not None:
+            self._kill_override(pid, sig)
+            return
+        if not hasattr(os, "pidfd_open") or not hasattr(signal, "pidfd_send_signal"):
+            raise IsolationBlocked("pidfd process identity is unavailable")
+        try:
+            pidfd = os.pidfd_open(pid)
+        except ProcessLookupError:
+            return
+        except OSError as exc:
+            raise IsolationBlocked("cannot open stable process identity") from exc
+        try:
+            # Opening a pidfd after reading cgroup.procs is not enough: the PID
+            # could have been recycled in between. Recheck membership while the
+            # pidfd pins the identity, then signal that identity rather than the
+            # reusable numeric PID.
+            if pid not in self.pids():
+                return
+            signal.pidfd_send_signal(pidfd, sig)
+        except ProcessLookupError:
+            pass
+        except OSError as exc:
+            raise IsolationBlocked("cannot signal cgroup member") from exc
+        finally:
+            os.close(pidfd)
+
     def terminate(self, grace_s: float) -> None:
         for pid in self.pids():
-            try:
-                self._kill(pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
+            self._signal_member(pid, signal.SIGTERM)
         deadline = self._monotonic() + grace_s
         while self.populated() and self._monotonic() < deadline:
             self._pause(0.02)
@@ -324,10 +350,7 @@ class CgroupDomain:
                     raise IsolationBlocked("cgroup.kill failed") from exc
             else:
                 for pid in self.pids():
-                    try:
-                        self._kill(pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
+                    self._signal_member(pid, signal.SIGKILL)
         deadline = self._monotonic() + max(grace_s, 1.0)
         while self.populated() and self._monotonic() < deadline:
             self._pause(0.02)
@@ -391,58 +414,65 @@ class IsolatedLauncher:
             raise AssertionError("generated run id is unsafe")
         run_dir = self.policy.run_root / run_id
         run_dir.mkdir(mode=0o700)
-        home = run_dir / "home"
-        home.mkdir(mode=0o700)
-        control_git = run_dir / "control.git"
-        worktree = run_dir / "worktree"
-        env = _git_env(home)
-        _inspect_source_config(self.policy.source_repo, env)
-        _run(("/usr/bin/git", "init", "--bare", str(control_git)), env=env)
-        _run((
-            "/usr/bin/git", "-c", "protocol.file.allow=always",
-            "-c", "core.hooksPath=/dev/null", "-c", "transfer.fsckObjects=true",
-            "--git-dir", str(control_git), "fetch", "--no-tags", "--force",
-            "--no-write-fetch-head", f"file://{self.policy.source_repo}",
-            f"{self.policy.base_commit}:refs/kain/base",
-        ), env=env, timeout=120)
-        fetched = _run(("/usr/bin/git", "--git-dir", str(control_git), "rev-parse", "refs/kain/base"), env=env).decode().strip()
-        if fetched != self.policy.base_commit:
-            raise IsolationBlocked("fetched commit differs from bound base")
-        _run((
-            "/usr/bin/git", "-c", "core.hooksPath=/dev/null", "--git-dir", str(control_git),
-            "worktree", "add", "--detach", "--no-checkout", str(worktree), self.policy.base_commit,
-        ), env=env)
-        pointer = worktree / ".git"
-        if pointer.is_symlink() or not pointer.is_file():
-            raise IsolationBlocked("worktree .git pointer is not a regular file")
-        pointer_text = pointer.read_text(encoding="utf-8").strip()
-        if not pointer_text.startswith("gitdir: "):
-            raise IsolationBlocked("worktree .git pointer is malformed")
-        git_dir = Path(pointer_text[8:])
-        if not git_dir.is_absolute() or git_dir.is_symlink() or git_dir.resolve(strict=True).parent.parent != control_git:
-            raise IsolationBlocked("worktree .git pointer leaves the isolated common-dir")
-        common = _run(("/usr/bin/git", "-C", str(worktree), "rev-parse", "--git-common-dir"), env=env).decode().strip()
-        if Path(common).resolve(strict=True) != control_git.resolve(strict=True):
-            raise IsolationBlocked("worktree common-dir mismatch")
-        raw_tree = _run((
-            "/usr/bin/git", "--git-dir", str(control_git), "ls-tree", "-r", "-z", "--full-tree",
-            self.policy.base_commit,
-        ), env=env)
-        entries = _parse_ls_tree(raw_tree)
-        for mode, object_id, path in entries:
-            data = _run(("/usr/bin/git", "--git-dir", str(control_git), "cat-file", "blob", object_id), env=env)
-            _validate_attributes(path, data)
-            _write_blob(worktree, path, mode, data)
-        _run(("/usr/bin/git", "-C", str(worktree), "read-tree", self.policy.base_commit), env=env)
-        for path in self.policy.writable_paths:
-            target = worktree / path
-            target.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
-            if not target.exists():
-                fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-                os.close(fd)
-            info = target.lstat()
-            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-                raise IsolationBlocked("writable allowlist target is not a single-link regular file")
+        try:
+            home = run_dir / "home"
+            home.mkdir(mode=0o700)
+            control_git = run_dir / "control.git"
+            worktree = run_dir / "worktree"
+            env = _git_env(home)
+            _inspect_source_config(self.policy.source_repo, env)
+            _run(("/usr/bin/git", "init", "--bare", str(control_git)), env=env)
+            _run((
+                "/usr/bin/git", "-c", "protocol.file.allow=always",
+                "-c", "core.hooksPath=/dev/null", "-c", "transfer.fsckObjects=true",
+                "--git-dir", str(control_git), "fetch", "--no-tags", "--force",
+                "--no-write-fetch-head", f"file://{self.policy.source_repo}",
+                f"{self.policy.base_commit}:refs/kain/base",
+            ), env=env, timeout=120)
+            fetched = _run(("/usr/bin/git", "--git-dir", str(control_git), "rev-parse", "refs/kain/base"), env=env).decode().strip()
+            if fetched != self.policy.base_commit:
+                raise IsolationBlocked("fetched commit differs from bound base")
+            _run((
+                "/usr/bin/git", "-c", "core.hooksPath=/dev/null", "--git-dir", str(control_git),
+                "worktree", "add", "--detach", "--no-checkout", str(worktree), self.policy.base_commit,
+            ), env=env)
+            pointer = worktree / ".git"
+            if pointer.is_symlink() or not pointer.is_file():
+                raise IsolationBlocked("worktree .git pointer is not a regular file")
+            pointer_text = pointer.read_text(encoding="utf-8").strip()
+            if not pointer_text.startswith("gitdir: "):
+                raise IsolationBlocked("worktree .git pointer is malformed")
+            git_dir = Path(pointer_text[8:])
+            if not git_dir.is_absolute() or git_dir.is_symlink() or git_dir.resolve(strict=True).parent.parent != control_git:
+                raise IsolationBlocked("worktree .git pointer leaves the isolated common-dir")
+            common = _run(("/usr/bin/git", "-C", str(worktree), "rev-parse", "--git-common-dir"), env=env).decode().strip()
+            if Path(common).resolve(strict=True) != control_git.resolve(strict=True):
+                raise IsolationBlocked("worktree common-dir mismatch")
+            raw_tree = _run((
+                "/usr/bin/git", "--git-dir", str(control_git), "ls-tree", "-r", "-z", "--full-tree",
+                self.policy.base_commit,
+            ), env=env)
+            entries = _parse_ls_tree(raw_tree)
+            for mode, object_id, path in entries:
+                data = _run(("/usr/bin/git", "--git-dir", str(control_git), "cat-file", "blob", object_id), env=env)
+                _validate_attributes(path, data)
+                _write_blob(worktree, path, mode, data)
+            _run(("/usr/bin/git", "-C", str(worktree), "read-tree", self.policy.base_commit), env=env)
+            for path in self.policy.writable_paths:
+                target = worktree / path
+                target.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+                if not target.exists():
+                    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+                    os.close(fd)
+                info = target.lstat()
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                    raise IsolationBlocked("writable allowlist target is not a single-link regular file")
+        except Exception:
+            try:
+                shutil.rmtree(run_dir)
+            except OSError as exc:
+                raise IsolationBlocked("preparation cleanup failed") from exc
+            raise
         self._run_dir, self._worktree, self._control_git, self._home = run_dir, worktree, control_git, home
         return worktree
 
