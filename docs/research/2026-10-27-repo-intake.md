@@ -23,14 +23,15 @@ integration påstås.
 | last30days-skill | Bunden subprocess-timeout, processgruppsstopp, output-dränering och låst atomisk cachepublicering | **Evaluate först** | Researchmotorn, cookie-/browseråtkomst, leverantörsnycklar eller credits |
 | agent-tincan | Hashkedjad revisionslogg, identitetsbunden avsändare, hopplimit och minimerade wake-payloads | **Evaluate först** | Tailscale-relay, självuuppgradering, webbgateway eller en ny parallell kontrollplan |
 
-Den mest värdefulla nästa implementationen är en separat Kain-launcher-PR som
-lägger till negativa prov för förgiftad Git-konfiguration och omdirigerad
-`.git`, unika worktrees och oföränderlig Git-metadata. Last30days processgrupp
-är endast referens: Kains hotmodell kräver cgroup/PID-domän, eftersom ett
-fientligt barn kan skapa en ny session och lämna en vanlig processgrupp.
-Tincans hashkedja kan komplettera den centrala ledgern för
-manipulationsdetektering, men får inte ersätta transaktionell replaykontroll
-eller databasbehörighet.
+Genomförandeordningen är entydig: först den centrala, atomiska
+replayledgern och consume/complete-transaktionen; därefter en separat isolerad
+Kain-launcher med negativa prov för förgiftad Git-konfiguration, omdirigerad
+`.git`, unika worktrees och oföränderlig Git-metadata. Båda behövs före
+pollerintegration. Last30days processgrupp är endast referens: Kains hotmodell
+kräver cgroup/PID-domän, eftersom ett fientligt barn kan skapa en ny session och
+lämna en vanlig processgrupp. Tincans hashkedja kan komplettera den centrala
+ledgern för manipulationsdetektering, men får inte ersätta transaktionell
+replaykontroll eller databasbehörighet.
 
 ### 2. Modellväxel, providerbevis och användningsmätning
 
