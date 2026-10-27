@@ -90,6 +90,13 @@ utfört uppdrag eller verifierad leverans. Den här profilen och standardvägen
 är uttryckliga; annan OpenClaw-state/profil kräver en separat granskad ändring.
 Se `docs/cloud/KAIN-RECOVERY-20261027.md` för status- och införandegrindar.
 
+Kandidaten `host_runner.py` versionsbinder den tidigare hostlokala
+`kain-main`-adaptern och stänger automatisk completed på enbart textsvar.
+Utan betrodd uppdragsverifierare blir svaret `failed/delivery_unverified`,
+med okänd kostnad kvar. Den får inte installeras/aktiveras som en fungerande
+byggare enbart för att förkontrollen blivit grön; säker värdväg, verifierare,
+granskad main-version och ordinarie budgetgrindar krävs tillsammans.
+
 Innan tjänsten aktiveras ska samma mount-sandbox provas nätverksfritt med en
 skriv/läs/radera-probe i samtliga förkontrollens kataloger. Provet får inte läsa tokenfilen,
 anropa gatewayn eller starta en modell. Först därefter får ett separat,

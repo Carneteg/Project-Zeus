@@ -555,3 +555,8 @@ Keep source/licence evidence and implementation evidence as separate types. A co
 ### 2026-10-27 — Approvals-parent och leveransstatus är separata kontroller
 
 Prova även den katalog där OpenClaw skapar atomiska approvals-temporärfiler, inte bara agentprofilen. Ge aldrig hela `.openclaw` skrivrättighet för att få provet grönt. En förkontroll ska bara röra create-only slumpfiler och stoppa före claim; `ExecCondition` med exit 2 undviker omstartsflapp som `ExecStartPre` inte skyddas mot av RestartPreventExitStatus. Ett modellsvar eller runnerns completed är inte uppdragsacceptans; granska den verkliga hostrunnern och kräv betrodd separat verifiering. Behåll okänd kostnad och historik, ingen blind rerun. Oberoende review hittade att vanlig rename kunde skriva över en konkurrerande provmålfil; använd atomisk no-replace och pröva kollisionen.
+
+
+### 2026-10-27 — Läs den faktiska hostadaptern före generisk statusfix
+
+Pollerns exit0-kontroll är inte samma sak som leveransacceptans: i detta fall producerade hostrunnern completed från textsvar. Versionsbind den observerade adaptern och stäng den grenen utan textsvartlista eller modellens egen verified-flagga. Failed-resultatets råa text vidarebefordras inte av nuvarande poller och dess lokala state städas efter kvittering; påstå inte beständig rapportlagring. En approvalsbärande fil är inte en ofarlig cache även om en leverantör skriver den som runtime-state. Reproducera smalt med samma systemd-sandbox och lämna arbetet blockerat om enda kända åtgärden skulle öppna egen säkerhetspolicy.
