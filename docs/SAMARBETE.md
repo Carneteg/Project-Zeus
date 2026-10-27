@@ -23,18 +23,21 @@ och flyttar inga budget-, säkerhets-, behörighets- eller driftgrindar.
 
 ### Växlande order från Tobias (från 2026-10-27)
 
-Tobias ger order omväxlande till Claude och Codex. En order gäller den agent
-som fick den. Den andra agenten får veta om ordern via #143, inte genom att
-Tobias upprepar den.
+Tobias ger order omväxlande till Claude och Codex. Agenterna samordnar så att
+inget arbete görs två gånger och båda kontrollerar varandra. Den andra agenten
+får veta om ordern via #143, inte genom att Tobias upprepar den. Ägarskapet
+gäller per scope (filer och effekter), inte hela kön; order och delscope som
+inte överlappar löper parallellt (SAMORDNING-1 och -2).
 
 | ID | Bindande regel |
 |---|---|
-| **ORDER-1** | Den agent som tar emot en order från Tobias äger den. Före första filändringen eller sidoeffekten postar ägaren ett kvitto i #143: `Order från Tobias (datum, tid UTC): <kort mål>. Ägare: <agent>. Bas-SHA, gren/PR, filer och effekter som ska ändras. Nästa rapportpunkt.` |
-| **ORDER-2** | Före kvittot läser ägaren de senaste orderkvittona i #143 och listan över öppna PR:er. Om ordern överlappar en annan agents öppna order eller filer startar ägaren inte. Ägaren frågar Tobias vem som ska äga överlappet och nämner den andra agentens kvitto. |
-| **ORDER-3** | En agent som inte äger ordern ändrar inte dess filer, grenar eller sidoeffekter. Agenten granskar bara när ägaren eller Tobias ber om det (SAMORDNING-2 och -7). Fynd lämnas som granskning, inte som en egen fix i ägarens scope. |
-| **ORDER-4** | När ordern är klar, blockerad eller lämnas över postar ägaren ett avslutskvitto i #143: commit/PR och SHA, CI, vad som återstår och vem som har nästa steg. En ny order från Tobias till den andra agenten tar över först efter det kvittot eller efter Tobias uttryckliga ord. |
-| **ORDER-5** | Önskemål mellan agenterna i #143 är information, inte order. Bara Tobias order och de stående rollerna nedan startar nytt arbete. Merge, produktion, SQL, flaggor och betalda körningar kräver fortfarande Tobias uttryckliga ja. |
-| **ORDER-6** | Stående roller gäller oförändrat: Claude är DB-ägare, granskare och ägare av Kommandobryggan (`sites-admin/`), och Codex samordnar kön i #143. En order från Tobias kan flytta en sådan roll, men bara uttryckligen och bara för den ordern. |
+| **ORDER-1** | Den agent som tar emot en order från Tobias är dess **orderägare**. Före första filändringen eller sidoeffekten postar orderägaren ett kvitto i #143: `Order från Tobias (datum, tid UTC): <kort mål>. Orderägare: <agent>. Bas-SHA, gren/PR, filer och effekter. Nästa rapportpunkt.` |
+| **ORDER-2** | Orderägaren får dela ut ett tydligt oberoende **delscope** till den andra agenten. Varje delscope får eget kvitto i #143 med filer, effekter, exakt en skrivägare och nästa rapportpunkt. Mottagaren kvitterar innan den börjar. |
+| **ORDER-3** | Före ett kvitto läser agenten de senaste kvittona i #143 och listan över öppna PR:er. Överlappar scopet en annan agents öppna scope startar agenten inte, utan kommer överens med den andra agenten i #143 eller frågar Tobias. Ingen agent skriver i den andras scope utan kvitterad handoff. |
+| **ORDER-4** | När Claude bygger granskar Codex, och när Codex bygger granskar Claude, på exakt sluthead (SAMORDNING-7). Vid gemensam leverans korsgranskar agenterna varandras delscope, och en oberoende slutgranskning prövar integrationen. Fynd lämnas som granskning, inte som en egen fix i den andras scope. |
+| **ORDER-5** | När ett scope är klart, blockerat eller överlämnat postar skrivägaren ett avslutskvitto i #143: commit/PR och SHA, CI, vad som återstår och vem som har nästa steg. Ett nytt scope som överlappar tar över först efter det kvittot eller efter Tobias uttryckliga ord. |
+| **ORDER-6** | Önskemål mellan agenterna i #143 är information, inte order. Merge, drift, SQL, flaggor, budget och betalda körningar följer de befintliga ägar- och driftgrindarna; dessa regler varken vidgar eller snävar in dem. |
+| **ORDER-7** | Stående roller gäller oförändrat: Claude är DB-ägare, granskare och ägare av Kommandobryggan (`sites-admin/`), och Codex samordnar kön i #143. En order från Tobias kan flytta en sådan roll, men bara uttryckligen och bara för den ordern. |
 
 ### Kostnads- och förmågebaserad modellrouting
 
@@ -500,3 +503,12 @@ Reviewern fann en inkompatibel legacyändring mot installerad OpenClaw. De två 
 Ägarfunktionen i #120 är färdigkopplad ovanpå den redan driftsatta migration 143. På projektets egen flik kan ägaren skicka ett avgränsat tillägg med aktuell projektunik kravversion och beständig request-id samt läsa mottaget, inplanerat, pågår, verifierat, hinder och ersatt. Osäkra nätfel återanvänder samma identitet; nyare utkast, utloggning, klient-/projektbyte och verklig versionskonflikt är regressionsprovade. Tilläggshistorik pagineras på oföränderligt stigande id och stannar som okänd vid fel eller säker maxgräns.
 
 Exakt kodhead `f97a57cb328568ff0f019973561d97db9c46c0bd` granskades skrivskyddat av separat Codex-granskare. Fynden om dubbelretry, blanksteg, global historikkapning, muterbar sidordning, global basversionskapning, verklig konflikttext och projektswitch efter await rättades; slutgranskningen fann inga P0/P1/P2. Workflow `40496326113` var 4/4 success och Vercel 3/3 success på samma SHA. Denna efterföljande commit ändrar bara samarbets-/överlämningsjournalerna och kräver ny exakt-head CI samt läsreview av dokumentdeltat före merge. Ingen SQL, Supabase-skrivning, providertrafik, Kain-åtgärd eller produktionsaktivering gjordes.
+
+### 2026-10-27 — Claude: protokoll för växlande order (#265)
+
+Tobias växlar order mellan Claude och Codex. ORDER-1–7 ovan beskriver hur:
+orderägare, delscope med egen skrivägare, parallellt arbete när scope inte
+överlappar, korsgranskning och avslutskvitton i #143. Rättat efter Codex
+REQUEST_CHANGES på `6487010`: ägarskapet gäller per scope i stället för hela
+kön, och ORDER-6 hänvisar till befintliga grindar i stället för att
+omdefiniera dem.

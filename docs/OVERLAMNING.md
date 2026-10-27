@@ -1617,3 +1617,12 @@ append-only journalcommit ska verifieras som enda delta före merge.
 Ägarfunktionen i #120 är färdigkopplad ovanpå den redan driftsatta migration 143. På projektets egen flik kan ägaren skicka ett avgränsat tillägg med aktuell projektunik kravversion och beständig request-id samt läsa mottaget, inplanerat, pågår, verifierat, hinder och ersatt. Osäkra nätfel återanvänder samma identitet; nyare utkast, utloggning, klient-/projektbyte och verklig versionskonflikt är regressionsprovade. Tilläggshistorik pagineras på oföränderligt stigande id och stannar som okänd vid fel eller säker maxgräns.
 
 Exakt kodhead `f97a57cb328568ff0f019973561d97db9c46c0bd` granskades skrivskyddat av separat Codex-granskare. Fynden om dubbelretry, blanksteg, global historikkapning, muterbar sidordning, global basversionskapning, verklig konflikttext och projektswitch efter await rättades; slutgranskningen fann inga P0/P1/P2. Workflow `40496326113` var 4/4 success och Vercel 3/3 success på samma SHA. Denna efterföljande commit ändrar bara samarbets-/överlämningsjournalerna och kräver ny exakt-head CI samt läsreview av dokumentdeltat före merge. Ingen SQL, Supabase-skrivning, providertrafik, Kain-åtgärd eller produktionsaktivering gjordes.
+
+## 2026-10-27 — Claude: orderprotokollet ORDER-1–7 (#265)
+
+Tobias order: han ger order omväxlande till Claude och Codex, utan
+dubbelarbete eller tappad samordning. Regeln finns i `docs/SAMARBETE.md` under
+"Växlande order från Tobias". Codex granskade `6487010` (REQUEST_CHANGES:
+ägarskapet var globalt seriellt, ORDER-5 omdefinierade godkännandegrindar och
+journalposter saknades). Alla tre är rättade. Endast dokumentation.
+
