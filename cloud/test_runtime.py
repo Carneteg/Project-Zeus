@@ -77,7 +77,7 @@ class FakeWorker:
 
     def now_iso(self): return '2026-10-12T10:00:00+00:00'
     def register_worker(self, c, name): self.registered = True; return {'id': 'cloud-id'}
-    def status_migrationer(self, root): return ['156_kain_cost_evidence']
+    def status_migrationer(self, root): return ['165_moln_exakt_filpolicy']
     def worker_enabled(self, *a): return True
     def claim_next_task(self, *a):
         if self.claim_error: raise self.claim_error
@@ -130,7 +130,7 @@ class RuntimeTests(unittest.TestCase):
             m.run_once(worker, db, self.root)
         self.assertEqual(db.rpcs, [('zeus_drift_rapportera', {
             'p_worker_id': 'cloud-id', 'p_onskad': 'b' * 40, 'p_faktisk': 'a' * 40,
-            'p_migrationer': ['156_kain_cost_evidence'], 'p_fel': None})])
+            'p_migrationer': ['165_moln_exakt_filpolicy'], 'p_fel': None})])
         self.assertEqual(worker.statuses, [])
         self.assertEqual(worker.releases, ['cloud-id'])
 

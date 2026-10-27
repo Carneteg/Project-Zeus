@@ -28,9 +28,6 @@ uppskjutna=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
-  if [ "$(basename "$f")" = "166_kain_unknown_cost_null.sql" ]; then
-    $Q -d "$DB" -f "$DIR/kain_unknown_cost_166.sql"
-  fi
   applicera "$f"
   if [ "$(basename "$f")" = "163_zeus_styrkontrakt.sql" ]; then
     # Bevisa 163:s egen mellanversion före 164:s CREATE OR REPLACE.
@@ -64,7 +61,5 @@ $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
 # 167 behöver flera verkliga databassessioner och körs sist så dess beständiga
 # testfixturer inte påverkar nattens rollback-självtester.
 if ! sh "$DIR/v5_budget_idempotency_167.sh"; then fail=1; fi
-# 168 bygger vidare på 167 och behöver verkliga konkurrerande sessioner.
-if ! sh "$DIR/kain_delivery_replay_168.sh"; then fail=1; fi
 exit $fail
 

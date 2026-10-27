@@ -9,7 +9,6 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT = ROOT / "contracts" / "zeus" / "governance.v1.json"
 VAXEL = ROOT / "supabase" / "functions" / "vaxel" / "core.ts"
-KAIN_VAXEL = ROOT / "cloud" / "kain" / "vaxel_runner.py"
 
 
 class GovernanceContractTests(unittest.TestCase):
@@ -54,19 +53,10 @@ class GovernanceContractTests(unittest.TestCase):
             self.assertEqual(payload.group(1), expected_b64, path)
             self.assertEqual(base64.b64decode(payload.group(1)), raw, path)
 
-    def test_kain_uses_the_openclaw_free_vaxel_path(self):
-        source = KAIN_VAXEL.read_text(encoding="utf-8")
-        self.assertIn("class VaxelClient", source)
-        self.assertIn("kain-vaxel-runner-v1", source)
-        self.assertNotIn("OPENCLAW_PATH", source)
-        self.assertNotIn("--message-file", source)
-
     def test_unenforced_gates_are_explicit(self):
         value = json.loads(CONTRACT.read_text(encoding="utf-8"))
         self.assertFalse(value["budget"]["runtime_margin_enforcement_active"])
         self.assertFalse(value["projects"]["prompt_context_provenance_gate_active"])
-        self.assertFalse(value["models"]["kain_database_attestation_active"])
-        self.assertFalse(value["models"]["kain_pinned_system_governance_active"])
         self.assertTrue(value["scope"]["direct_provider_calls_in_scope_forbidden"])
 
 

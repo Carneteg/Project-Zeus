@@ -663,11 +663,7 @@ class Leverantorer(unittest.TestCase):
             self.assertFalse(state["live_verified"])
             self.assertFalse(state["callable"])
             self.assertIsNone(state["live_evidence"])
-        runner = self.prov["non_provider_executors"][0]
-        self.assertEqual(runner["id"], "kain")
-        self.assertEqual(runner["aliases"], ["openclaw"])
-        self.assertFalse(runner["model_provider"])
-        self.assertFalse(runner["live_verified"])
+        self.assertEqual(self.prov["non_provider_executors"], [])
 
     def test_default_allow_lists_match_the_migration(self):
         for slug, expected in self.prov["standard_tillatna"].items():

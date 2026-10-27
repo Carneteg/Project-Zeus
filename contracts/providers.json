@@ -232,16 +232,5 @@
     "atomic_snapshot_rpc": "zeus_vaxel_availability_snapshot_v1",
     "snapshot_rpc_installed_by_this_change": false
   },
-  "non_provider_executors": [
-    {
-      "id": "kain",
-      "aliases": [
-        "openclaw"
-      ],
-      "execution_path": "separate_runner",
-      "model_provider": false,
-      "live_verified": false,
-      "note": "Gateway/poller och puls är inte modell-API eller terminalt providerkvitto. Central budgetreservation gäller separat."
-    }
-  ]
+  "non_provider_executors": []
 }

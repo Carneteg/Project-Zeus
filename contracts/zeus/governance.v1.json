@@ -54,9 +54,7 @@
     "must_flag_detected_violations": true,
     "violation_prefix": "[GOVERNANCE_FLAG]",
     "may_propose_but_not_activate_rule_changes": true,
-    "must_receive_full_governance_contract": true,
-    "kain_database_attestation_active": false,
-    "kain_pinned_system_governance_active": false
+    "must_receive_full_governance_contract": true
   },
   "scope": {
     "governed_model_calls": [

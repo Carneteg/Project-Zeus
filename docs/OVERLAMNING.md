@@ -1564,3 +1564,16 @@ Oberoende läsgranskning av exakt `1e141b78230eef47c302d725d72e5307238004f1` gav
 - **CI:** run `40475585654` completed/success, 4/4 obligatoriska jobb. PostgreSQL-jobb `122092891468`: migration 168, 88 sviter och 563/563 tester, inklusive pre-insert-låsning, sticky job/task/reservation-livscykel, GUC-spoof, tvåsessionskonsumtion, lost ACK, enkel kostnadsbokföring och append-only audit.
 - **Rättat under review:** försök/fence-bypass efter okänd effekt; legacy-terminalvägar; task-/reservationsbypass; claimed→running-regression; pre-insert-race mot central task/reservation.
 - **Avgränsning:** ACK gäller merge av schema/testkod. Ingen installation, produktionsaktivering, modelltrafik eller drift-ACK.
+
+## 2026-10-27 — Kain avvecklas framåtriktat
+
+Ägarbeslut: Kain ger inte tillräckligt värde och orsakar driftproblem. Paket B
+(PR #260) stängdes utan merge. Gren `codex/decommission-kain-20261027`
+tar bort hostruntime, Edge-gateway, UI, provider-/governancekopplingar och
+Kain-specifika tester. Applicerade migrationer 149–168 lämnas oförändrade;
+migration 169 arkiverar privat revisionspayload ägarspärrat, stoppar kvarvarande
+arbete, bevarar central `okand_kostnad` och tar sedan bort Kain-objekten.
+
+Detta är repo- och databaskandidaten, inte bevis på hostavinstallation eller
+Edge-undeploy. Merge/drift kräver grön exakt-head CI, oberoende review och
+ägarens destruktiva SQL-godkännande enligt mandatet.
