@@ -78,7 +78,8 @@ class FejkadSupabase:
         self.projekt = []  # board_projects: projekten som får egna flikar
         self.projekt_fel = False  # board_projects svarar med fel (läsfel i projektfliken)
         self.forlopp = []  # zeus_projekt_forlopp (133): byggförlopp per projekt
-        self.projektbyggen = []  # agent_tasks med board_project_id (portföljens uppdrag)
+        self.projektbyggen = []  # agent_tasks med board_project_id (portföljens uppdrag) eller bara projekt_id (081)
+        self.projekt_uppdrag_fel = False  # projektsidans egen uppdragsläsning svarar med fel
         self.infra = []  # zeus_projekt_infrastruktur
         self.felko = []  # zeus_felko
         self.arbetslage = None  # zeus_arbetslage (147); None = tabellen svarar med fel
@@ -359,8 +360,14 @@ class FejkadSupabase:
             if self.arbetslage is None:
                 return self._json(route, {"message": "testfel: arbetsläget saknas"}, 404)
             rader = list(self.arbetslage)
+        elif tabell == "agent_tasks" and "or" in q:
+            # Projektsidans läsning: board_project_id.eq.<id>,projekt_id.eq.<id> (båda kopplingarna).
+            if self.projekt_uppdrag_fel:
+                return self._json(route, {"message": "testfel: uppdragen nekades"}, 500)
+            ids = set(re.findall(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", q["or"][0]))
+            rader = [t for t in self.projektbyggen if t.get("board_project_id") in ids or t.get("projekt_id") in ids]
         elif tabell == "agent_tasks" and "board_project_id" in q:
-            rader = list(self.projektbyggen)
+            rader = [t for t in self.projektbyggen if t.get("board_project_id")]
         elif tabell == "agent_workers":
             rader = list(self.workers)
         elif tabell == "agent_tasks" and "projekt_id" in q:
@@ -969,8 +976,11 @@ class ResaIdeFranFil(unittest.TestCase):
                                 "budget_kvar_sek": 180, "trolig_total_sek": 260, "kraver_atgard": "Godkänn produktkraven",
                                 "kravversion": 1, "levererad_kravversion": None, "tillagg_vantar": 0, "vantar_pa": None})
         self.db.projektbyggen += [
+            # Projektkedjans uppdrag (081) har bara projekt_id och projekt_typ, inget board_project_id.
             {"id": str(uuid.uuid4()), "goal": "Bygg betalflöde", "status": "running", "cost_sek": 0,
-             "created_at": "2026-10-27T10:12:00+00:00", "board_project_id": pid, "source": "projekt", "projekt_typ": "bygg"},
+             "created_at": "2026-10-27T10:12:00+00:00", "projekt_id": pid, "source": "projekt", "projekt_typ": "bygg"},
+            {"id": str(uuid.uuid4()), "goal": "Misslyckat sms-bygge", "status": "failed", "cost_sek": 0,
+             "created_at": "2026-10-25T10:12:00+00:00", "projekt_id": pid, "source": "projekt", "projekt_typ": "bygg"},
             {"id": str(uuid.uuid4()), "goal": "Lanseringsinlägg på LinkedIn", "status": "completed", "cost_sek": 1,
              "created_at": "2026-10-26T09:00:00+00:00", "board_project_id": pid, "source": "projekt", "projekt_typ": "marknad"},
             {"id": str(uuid.uuid4()), "goal": "Styrelsens bedömning", "status": "completed", "cost_sek": 1,
@@ -1001,6 +1011,17 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertIn("Sms-påminnelser", pagar)
         self.assertIn("Bygg betalflöde", pagar)
         self.assertNotIn("Styrelsens bedömning", p.inner_text("#view-projekt .pjo"), "styrning är inget område")
+        self.assertNotIn("Misslyckat sms-bygge", pagar, "ett misslyckat uppdrag är inte pågående")
+        self.assertIn("1 uppdrag i området misslyckades", p.inner_text("#view-projekt .pjo"))
+        # Tangentbord: pil höger flyttar valet och fokus till nästa flik; End går till sista.
+        p.focus("#view-projekt [data-pj-omrade=produkt]")
+        p.keyboard.press("ArrowRight")
+        p.wait_for_function("document.activeElement?.dataset?.pjOmrade==='marknad' && document.activeElement.getAttribute('aria-selected')==='true'")
+        self.assertEqual(p.get_attribute("#view-projekt [data-pj-omrade=produkt]", "tabindex"), "-1")
+        p.keyboard.press("End")
+        p.wait_for_function("document.activeElement?.dataset?.pjOmrade==='support'")
+        p.keyboard.press("Home")
+        p.wait_for_function("document.activeElement?.dataset?.pjOmrade==='produkt'")
         p.click("#view-projekt [data-pj-omrade=marknad]")
         p.wait_for_function("document.querySelector('#view-projekt [data-pj-omrade=marknad]').getAttribute('aria-selected')==='true'")
         self.assertIn("Lanseringsinlägg på LinkedIn", p.inner_text("#view-projekt .pjo [data-pj-kolumn=byggt]"))
@@ -1031,9 +1052,10 @@ class ResaIdeFranFil(unittest.TestCase):
                                 "uppdrag_kvar_uppskattning": 3, "kostnad_per_uppdrag_uppskattning": 40,
                                 "budget_kvar_sek": 180, "trolig_total_sek": 260, "kraver_atgard": "Godkänn produktkraven",
                                 "kravversion": 1, "levererad_kravversion": None, "tillagg_vantar": 0, "vantar_pa": None})
+        # Projektkedjans uppdrag (081) har bara projekt_id; portföljen ska räkna det.
         self.db.projektbyggen.append(
             {"id": str(uuid.uuid4()), "goal": "Lanseringsinlägg", "status": "running", "cost_sek": 0,
-             "created_at": nu(), "board_project_id": pid, "source": "projekt", "projekt_typ": "marknad"})
+             "created_at": nu(), "projekt_id": pid, "source": "projekt", "projekt_typ": "marknad"})
         self.db.kartor.append({"project_id": pid, "projekt": "Bokningssida", "version": 1, "ritad_at": nu(),
                                "uppdrag_status": "completed", "uppdrag_skapat": nu(),
                                "karta": {"sammanfattning": "Bokningssida; sms saknas.", "kanter": [],
@@ -1057,14 +1079,37 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertIn("Väntar på dig: Godkänn produktkraven", rad.inner_text())
         self.assertEqual(rad.locator("[aria-label^='Marknadsföring: 0 byggt, 1 pågår']").count(), 1)
         self.assertIn("ej igång", rad.inner_text())
-        p.click("#pfTabell [data-pft-filter=pausad]")
+        # Tangentbord: filterknappen behåller fokus efter omritningen.
+        p.focus("#pfTabell [data-pft-filter=pausad]")
+        p.keyboard.press("Enter")
         p.wait_for_function("document.querySelector('#pfTabell').innerText.includes('Elpris')")
+        p.wait_for_function("document.activeElement?.dataset?.pftFilter==='pausad' && document.activeElement.getAttribute('aria-pressed')==='true'")
         p.click("#pfTabell [data-pft-filter=aktiv]")
         p.locator(f"#pfTabell tr[data-pft-projekt='{pid}'] td").nth(1).click()
         p.wait_for_function(f"location.hash==='#projekt/{pid}'", timeout=15000)
         p.wait_for_function("document.querySelector('#view-projekt .pjh')?.innerText.includes('Fas: Bygge')", timeout=15000)
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    def test_project_page_with_unreadable_tasks_shows_unknown_not_zero(self):
+        """Codex P1 (#268): när projektets uppdrag inte kan läsas säger sidhuvudet okänt, inte "arbetar inte",
+        och områdesflikarna visar okänt i stället för exakta nollor."""
+        p = self.page
+        pid = str(uuid.uuid4())
+        self.db.projekt.append({"id": pid, "name": "Felprojekt", "status": "aktiv", "phase": "Bygge",
+                                "phase_since": nu(), "created_at": nu(), "thesis": "Testprojekt", "waiting_on_owner": False})
+        self.db.projekt_uppdrag_fel = True
+        self._logga_in()
+        p.goto(HEM + f"#projekt/{pid}")
+        p.wait_for_function("document.querySelector('#view-projekt .pjh')?.innerText.includes('Okänt vad Zeus arbetar med')", timeout=15000)
+        self.assertNotIn("arbetar inte med projektet", p.inner_text("#view-projekt .pjh"))
+        p.click("#view-projekt [data-pj-omrade=marknad]")
+        p.wait_for_function("document.querySelector('#view-projekt [data-pj-omrade=marknad]').getAttribute('aria-selected')==='true'")
+        flik = p.inner_text("#view-projekt [data-pj-omrade=marknad]")
+        self.assertIn("okänt · okänt", flik)
+        self.assertIn("Okänt: underlaget", p.inner_text("#view-projekt .pjo [data-pj-kolumn=pagar]"))
+        self.assertIn("kunde inte läsas; pågående och klart arbete är okänt", p.inner_text("#view-projekt .pjo"))
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
 
     def test_overview_lists_projects_as_rows_and_folds_the_rest(self):
         """Design v2 (Tobias 2026-10-22): Översikten visar projekten som rader som leder till projektfliken,

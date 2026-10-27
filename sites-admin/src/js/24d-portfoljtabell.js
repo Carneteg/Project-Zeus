@@ -2,45 +2,67 @@
 // Tobias 2026-10-27 (mockup B): fliken Projekt visar portföljen som en tabell, ett projekt per rad:
 // fas, status, arbete per område (byggt, pågår, backlogg), verifierad intäkt och nästa steg. Det som
 // väntar på ägaren står överst och i raden. Ett klick på raden öppnar projektsidan. Områdena räknas
-// med samma regler som projektsidan (24c); läsfel visas som okänt, aldrig som tomt.
+// med samma regler som projektsidan (24c). Uppdrag, systemkartor och verifierad intäkt läses i egna
+// samlade läsningar för portföljens projekt; ett ofullständigt eller oläsbart underlag visas som
+// "minst N" eller "okänt", aldrig som ett exakt tal.
 const PORTFOLJ_FASER=['Idé','Validering','Bygge','Lansering','Intäkt','Skala'];
 const PORTFOLJ_FILTER={aktiv:'Aktiva',pausad:'Pausade',dödad:'Avvecklade'};
 const PORTFOLJ_STATUS={aktiv:'aktiv',pausad:'pausad',dödad:'avvecklad'};
 
 // Fasstegen: index för nuvarande fas, eller -1 när projektet står utanför stegen (Pausat, Avvecklat).
 function portfoljFasIndex(fas){return PORTFOLJ_FASER.indexOf(String(fas||''));}
-// Antal per kolumn i ett område. null betyder att området inte är igång (inget registrerat).
+// Antal per kolumn i ett område, med okändhet per kolumn från projektOmradePoster (24c). null betyder
+// att området inte är igång: inget registrerat och inget okänt underlag.
 function portfoljOmradeAntal(poster,omrade){
   if(omrade==='support')return null;
   const p=poster&&poster[omrade];if(!p)return null;
-  const n={byggt:p.byggt.length,pagar:p.pagar.length,backlogg:p.backlogg.length};
-  return n.byggt+n.pagar+n.backlogg?n:null;
+  const okand=c=>!!poster.okanda?.has(omrade+'.'+c);
+  const n={byggt:p.byggt.length,pagar:p.pagar.length,backlogg:p.backlogg.length,okand:{byggt:okand('byggt'),pagar:okand('pagar'),backlogg:okand('backlogg')}};
+  return n.byggt+n.pagar+n.backlogg||n.okand.byggt||n.okand.pagar||n.okand.backlogg?n:null;
 }
+// Det som väntar på ägaren, med samma regel som projektsidan: förloppets kraver_atgard, annars waiting_on_owner.
+function portfoljVantar(p,r){return typeof projektVantarPaDig==='function'?projektVantarPaDig(p,r):[];}
 // Nästa steg i raden: det som väntar på ägaren går först, sedan det Zeus gör, sedan projektets eget nästa steg.
-function portfoljNastaSteg(p,r,tasks){
-  const dig=typeof projektVantarPaDig==='function'?projektVantarPaDig(p,r):[];
+function portfoljNastaSteg(p,r,uppdrag){
+  const dig=portfoljVantar(p,r);
   if(dig.length)return {du:true,text:'Väntar på dig: '+dig[0]};
   if(p.status==='dödad')return {du:false,text:'Avvecklat'};
-  const nu=typeof projektArbetarNu==='function'?projektArbetarNu(p.id,tasks):{lage:'inget'};
+  const nu=typeof projektArbetarNu==='function'?projektArbetarNu(p.id,uppdrag):{lage:'okand'};
   if(nu.lage==='kor')return {du:false,text:'Zeus: '+(nu.uppdrag.goal||'uppdrag utan beskrivning')};
   if(p.next_action)return {du:false,text:String(p.next_action)};
   if(nu.lage==='ko')return {du:false,text:'I kön: '+(nu.uppdrag.goal||'uppdrag utan beskrivning')};
+  if(nu.lage==='okand')return {du:false,text:'Okänt vad Zeus gör (uppdragen kunde inte läsas)'};
   return {du:false,text:'Inget nästa steg registrerat'};
+}
+// Verifierad intäkt: exakt bara när hela underlaget är läst; annars "minst" eller "okänt".
+function portfoljIntaktText(intakt,pid,krFn){
+  if(!intakt||intakt.fel)return 'okänt';
+  const v=intakt.summa[pid]||0;
+  return intakt.partiell?'minst '+krFn(v):krFn(v);
 }
 function portfoljAntalPerFilter(projects){
   const n={aktiv:0,pausad:0,dödad:0};
   for(const p of projects||[])if(p.status in n)n[p.status]++;
   return n;
 }
+// Ordning i tabellen: det som väntar på ägaren först, sedan namn.
+function portfoljSortera(projekt,radFor){
+  const vantar=p=>portfoljVantar(p,radFor(p.id)).length>0;
+  return [...projekt].sort((a,b)=>(vantar(b)-vantar(a))||String(a.name||'').localeCompare(String(b.name||''),'sv'));
+}
 
 // ---------- Portföljtabell DOM ----------
 let portfoljFilter='aktiv';
-let portfoljKartorLaddar=false;
-// Systemkartorna för alla projekt i portföljen läses i en omgång och delas med projektsidans cache (24c).
+let portfoljKartorLaddar=false,portfoljUppdragLaddar=false,portfoljIntaktLaddar=false;
+const PORTFOLJ_UPPDRAG_MAX=1000,PORTFOLJ_INTAKT_MAX=1000;
+let portfoljIntakt=null;
+const portfoljUuid=id=>/^[0-9a-f-]{36}$/i.test(String(id));
+const portfoljFarsk=(c,nu)=>c&&nu-c.at<60000;
+// Systemkartorna för alla projekt i portföljen (även avvecklade) läses i en omgång och delas med projektsidans cache (24c).
 function portfoljLasKartor(ids){
   if(portfoljKartorLaddar||!ids.length||typeof sb==='undefined'||!sb||typeof projektKartor!=='object')return;
   const nu=Date.now();
-  if(ids.every(id=>projektKartor[id]&&nu-projektKartor[id].at<60000))return;
+  if(ids.every(id=>portfoljFarsk(projektKartor[id],nu)))return;
   portfoljKartorLaddar=true;
   (async()=>{
     let rader=null;
@@ -55,6 +77,48 @@ function portfoljLasKartor(ids){
       projektKartor[id]={at,komponenter:rad?.karta?.komponenter||null};
     }
     portfoljKartorLaddar=false;
+    renderPortfoljTabell();
+  })();
+}
+// Uppdragen för portföljens projekt via båda kopplingarna (board_project_id och projekt_id), i en omgång.
+// Svaret delas med projektsidans cache (24c). Når svaret taket är alla områdestal minimivärden.
+function portfoljLasUppdrag(ids){
+  ids=ids.filter(portfoljUuid);
+  if(portfoljUppdragLaddar||!ids.length||typeof sb==='undefined'||!sb||typeof projektUppdragCache!=='object')return;
+  const nu=Date.now();
+  if(ids.every(id=>portfoljFarsk(projektUppdragCache[id],nu)))return;
+  portfoljUppdragLaddar=true;
+  (async()=>{
+    let rader=null;
+    try{
+      const lista=ids.join(',');
+      const r=await sb.from('agent_tasks').select('id,goal,status,cost_sek,created_at,board_project_id,projekt_id,source,projekt_typ')
+        .or('board_project_id.in.('+lista+'),projekt_id.in.('+lista+')').order('created_at',{ascending:false}).limit(PORTFOLJ_UPPDRAG_MAX);
+      if(!r.error&&Array.isArray(r.data))rader=r.data;
+    }catch{}
+    const at=Date.now(),partiell=!!rader&&rader.length>=PORTFOLJ_UPPDRAG_MAX;
+    for(const id of ids)projektUppdragCache[id]=rader?{at,rader:rader.filter(t=>projektUppdragProjekt(t)===id),partiell}:{at,fel:true};
+    portfoljUppdragLaddar=false;
+    renderPortfoljTabell();
+  })();
+}
+// Verifierad intäkt per projekt ur board_revenue, med exakt antal rader; fler rader än svaret gör summan till "minst".
+function portfoljLasIntakt(ids){
+  ids=ids.filter(portfoljUuid);
+  if(portfoljIntaktLaddar||!ids.length||typeof sb==='undefined'||!sb)return;
+  if(portfoljFarsk(portfoljIntakt,Date.now())&&ids.every(id=>portfoljIntakt.ids.has(id)))return;
+  portfoljIntaktLaddar=true;
+  (async()=>{
+    let ut={at:Date.now(),fel:true,ids:new Set(ids)};
+    try{
+      const r=await sb.from('board_revenue').select('project_id,amount_sek,kind',{count:'exact'}).in('project_id',ids).eq('kind','verifierad').limit(PORTFOLJ_INTAKT_MAX);
+      if(!r.error&&Array.isArray(r.data)){
+        const summa={};
+        for(const x of r.data)summa[x.project_id]=(summa[x.project_id]||0)+Number(x.amount_sek||0);
+        ut={at:Date.now(),summa,ids:new Set(ids),partiell:typeof r.count!=='number'||r.count>r.data.length};
+      }
+    }catch{}
+    portfoljIntakt=ut;portfoljIntaktLaddar=false;
     renderPortfoljTabell();
   })();
 }
@@ -91,53 +155,55 @@ portfoljStil.textContent=`
 `;
 document.head.append(portfoljStil);
 
-function portfoljOmradeHtml(poster,omrade,okant,namn){
+function portfoljOmradeHtml(poster,omrade,namn){
   if(omrade==='support')return '<span class="pft-ingen">ej igång</span>';
-  if(okant)return '<span class="pft-okant" title="Underlaget kunde inte läsas">okänt</span>';
+  if(!poster)return '<span class="pft-okant" title="Underlaget hämtas eller kunde inte läsas">okänt</span>';
   const n=portfoljOmradeAntal(poster,omrade);
   if(!n)return '<span class="pft-ingen" aria-label="'+esc(namn)+': ej igång">—</span>';
-  return '<span class="pft-omr" aria-label="'+esc(namn+': '+n.byggt+' byggt, '+n.pagar+' pågår, '+n.backlogg+' backlogg')+'"><span class="b">'+n.byggt+'</span><span class="p">'+n.pagar+'</span><span class="k">'+n.backlogg+'</span></span>';
+  const t=c=>projektTal(n[c],n.okand[c]);
+  return '<span class="pft-omr" aria-label="'+esc(namn+': '+t('byggt')+' byggt, '+t('pagar')+' pågår, '+t('backlogg')+' backlogg')+'"><span class="b">'+esc(t('byggt'))+'</span><span class="p">'+esc(t('pagar'))+'</span><span class="k">'+esc(t('backlogg'))+'</span></span>';
 }
 function portfoljRadHtml(p){
   const r=typeof forloppRad==='function'?forloppRad(p.id):undefined;
-  const e=projectEconomy(p.id);
-  const karta=typeof projektKarta==='function'&&typeof projektKartor==='object'?projektKartor[p.id]:undefined;
+  const karta=typeof projektKartor==='object'?projektKartor[p.id]:undefined;
+  const uppdragLage=typeof projektUppdragCache==='object'?projektUppdragCache[p.id]:undefined;
+  const uppdrag=uppdragLage&&!uppdragLage.fel?uppdragLage:undefined;
   const tillagg=typeof projektTillaggRader==='function'?projektTillaggRader(p.id):undefined;
-  const komponenter=karta&&!karta.fel?karta.komponenter:null;
-  const poster=typeof projektOmradePoster==='function'?projektOmradePoster(p.id,PF.tasks,komponenter,tillagg):null;
-  // Produkten är okänd tills kartan är läst, eller när kartan eller tilläggen inte kunde läsas.
-  const produktOkand=!poster||!karta||!!karta.fel||tillagg===undefined;
-  const ovrigaOkanda=!poster||!!pfFel;
+  const komponenter=karta&&!karta.fel?karta.komponenter:undefined;
+  const poster=typeof projektOmradePoster==='function'?projektOmradePoster(p.id,uppdrag,komponenter,tillagg):null;
   const fi=portfoljFasIndex(p.phase);
   const steg=PORTFOLJ_FASER.map((f,i)=>'<i class="'+(fi<0?'':i<fi?'klar':i===fi?'nu':'')+'" title="'+esc(f)+'"></i>').join('');
   const dagar=p.phase_since?daysBetween(new Date(p.phase_since),new Date()):null;
-  const nasta=portfoljNastaSteg(p,r,PF.tasks);
+  const nasta=portfoljNastaSteg(p,r,uppdrag);
   const ljus=trafficLight(p);
   return '<tr data-pft-projekt="'+esc(p.id)+'">'
     +'<td class="pft-namn"><a href="#projekt/'+esc(p.id)+'">'+esc(p.name||'Projekt')+'</a><small>'+esc(p.thesis||'Projektbeskrivning saknas.')+'</small></td>'
     +'<td><div class="pft-fas" aria-hidden="true">'+steg+'</div><span class="pft-fas-text"><b>'+esc(p.phase||'Fas okänd')+'</b>'+(dagar!==null&&Number.isFinite(dagar)?' i '+dagar+' '+(dagar===1?'dag':'dagar'):'')+'</span></td>'
     +'<td><span class="pft-status '+esc(p.status)+'">'+esc(PORTFOLJ_STATUS[p.status]||p.status||'okänd')+'</span>'+(ljus.cls==='red'||ljus.cls==='amber'?'<span class="pft-varning">'+esc(ljus.text)+'</span>':'')+'</td>'
-    +'<td>'+portfoljOmradeHtml(poster,'produkt',produktOkand,'Produkt')+'</td>'
-    +'<td>'+portfoljOmradeHtml(poster,'marknad',ovrigaOkanda,'Marknadsföring')+'</td>'
-    +'<td>'+portfoljOmradeHtml(poster,'forsaljning',ovrigaOkanda,'Försäljning')+'</td>'
-    +'<td>'+portfoljOmradeHtml(poster,'support',false,'Support')+'</td>'
-    +'<td class="pft-kr" title="Verifierad intäkt totalt">'+esc(kr(e.verifieradTotal))+'</td>'
+    +'<td>'+portfoljOmradeHtml(poster,'produkt','Produkt')+'</td>'
+    +'<td>'+portfoljOmradeHtml(poster,'marknad','Marknadsföring')+'</td>'
+    +'<td>'+portfoljOmradeHtml(poster,'forsaljning','Försäljning')+'</td>'
+    +'<td>'+portfoljOmradeHtml(poster,'support','Support')+'</td>'
+    +'<td class="pft-kr" title="Verifierad intäkt totalt">'+esc(portfoljIntaktText(portfoljIntakt,p.id,kr))+'</td>'
     +'<td class="pft-nasta'+(nasta.du?' du':'')+'">'+esc(nasta.text)+(p.keep_alive_reason?'<span class="pft-varning">Lever vidare trots missat mål: '+esc(p.keep_alive_reason)+'</span>':'')+'</td>'
     +'</tr>';
 }
 function renderPortfoljTabell(){
   const el=$('pfTabell');if(!el)return;
   if(!PF.loaded){
-    if(pfFel)el.innerHTML='<p class="muted" role="status">Portföljen kunde inte hämtas: '+esc(pfFel)+'. Projektläget är okänt, inte tomt. Ett nytt försök görs vid nästa uppdatering.</p>';
+    if(pfFel){delete el.dataset.ritad;el.innerHTML='<p class="muted" role="status">Portföljen kunde inte hämtas: '+esc(pfFel)+'. Projektläget är okänt, inte tomt. Ett nytt försök görs vid nästa uppdatering.</p>';}
     return;
   }
   if(!PF.projects.length){
+    delete el.dataset.ritad;
     el.innerHTML='<div class="ux-tomt"><h4>Inga projekt ännu</h4><p>Ett projekt skapas först när du godkänner en idé med budget och mandat. Då ritar Zeus också projektets systemkarta: vad som redan finns, vad som saknas och vad som behöver göras.</p><ol class="ux-tomt-steg"><li>Lämna eller ladda upp en idé</li><li>Expertgranskningar, Domaren och Styrelsen bedömer</li><li>Du godkänner en version med budget och mandat</li><li>Projektet och systemkartan visas här</li></ol><a class="button-link primary-link" href="#ideas">Gå till Idéer</a></div>';
     return;
   }
   const antal=portfoljAntalPerFilter(PF.projects);
-  const urval=[...PF.projects].filter(p=>p.status===portfoljFilter).sort((a,b)=>(b.waiting_on_owner===true)-(a.waiting_on_owner===true)||String(a.name||'').localeCompare(String(b.name||''),'sv'));
-  portfoljLasKartor(PF.projects.filter(p=>p.status!=='dödad').map(p=>p.id));
+  const radFor=id=>typeof forloppRad==='function'?forloppRad(id):undefined;
+  const urval=portfoljSortera(PF.projects.filter(p=>p.status===portfoljFilter),radFor);
+  const allaId=PF.projects.map(p=>p.id);
+  portfoljLasKartor(allaId);portfoljLasUppdrag(allaId);portfoljLasIntakt(allaId);
   const dig=PF.projects.filter(p=>p.status!=='dödad').flatMap(p=>{
     const r=typeof forloppRad==='function'?forloppRad(p.id):undefined;
     return (typeof projektVantarPaDig==='function'?projektVantarPaDig(p,r):[]).map(x=>({p,x}));
@@ -147,13 +213,24 @@ function renderPortfoljTabell(){
   const noter=[];
   if(pfFel)noter.push('Portföljen kunde inte uppdateras; senast lyckade data visas.');
   if(typeof thinData==='object'&&thinData?.zeus_projekt_forlopp?.error)noter.push('Förloppet kunde inte läsas, så det som väntar på dig kan vara ofullständigt.');
+  if(urval.some(p=>projektUppdragCache?.[p.id]?.partiell))noter.push('Portföljen har fler än '+PORTFOLJ_UPPDRAG_MAX+' uppdrag; områdestalen är minimivärden.');
+  if(urval.some(p=>projektUppdragCache?.[p.id]?.fel))noter.push('Projektens uppdrag kunde inte läsas; pågående arbete är okänt, inte tomt.');
+  if(portfoljIntakt?.fel)noter.push('Intäkterna kunde inte läsas och är okända.');
+  else if(portfoljIntakt?.partiell)noter.push('Intäktsunderlaget är större än det som lästes; summorna är minimivärden.');
   const tabell=urval.length
     ?'<div class="pft-box"><table><thead><tr><th scope="col">Projekt</th><th scope="col">Fas</th><th scope="col">Status</th><th scope="col">Produkt</th><th scope="col">Marknad</th><th scope="col">Försäljning</th><th scope="col">Support</th><th scope="col">Intäkt, verifierad</th><th scope="col">Nästa steg</th></tr></thead><tbody>'+urval.map(portfoljRadHtml).join('')+'</tbody></table></div>'
     :'<p class="muted">Inga '+PORTFOLJ_FILTER[portfoljFilter].toLowerCase()+' projekt.</p>';
-  el.innerHTML='<section class="pft" aria-label="Projektportfölj">'+filter+digHtml
+  const html='<section class="pft" aria-label="Projektportfölj">'+filter+digHtml
     +(noter.length?'<p class="pft-legend" role="status">'+esc(noter.join(' '))+'</p>':'')
     +'<p class="pft-legend"><span><span class="pft-omr"><span class="b">byggt</span><span class="p">pågår</span><span class="k">backlogg</span></span></span><span>— ej igång</span><span>Klicka på en rad för att öppna projektet.</span></p>'
     +tabell+'</section>';
+  // Rita bara om vid ändring, och lämna tillbaka fokus till samma kontroll så att tangentbordet inte tappar platsen.
+  if(el.dataset.ritad===html)return;
+  const fokus=el.contains(document.activeElement)?document.activeElement:null;
+  const fokusFilter=fokus?.dataset?.pftFilter,fokusLank=fokus?.closest?.('tr[data-pft-projekt]')?.dataset?.pftProjekt;
+  el.innerHTML=html;el.dataset.ritad=html;
+  if(fokusFilter)el.querySelector('[data-pft-filter="'+fokusFilter+'"]')?.focus();
+  else if(fokusLank)el.querySelector('tr[data-pft-projekt="'+fokusLank+'"] a')?.focus();
 }
 document.addEventListener('click',e=>{
   const f=e.target?.closest?.('[data-pft-filter]');

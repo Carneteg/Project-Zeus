@@ -1710,6 +1710,24 @@ Tobias order 2026-10-27 (steg 2 i dashboardordern, mockup C). Orderkvitto i
   - Styrning (board, råd, idéunderlag) räknas inte till något område.
 - Portföljen läser nu också `agent_tasks.projekt_typ`. Inga skrivningar,
   ingen SQL. Läsfel för systemkartan och tilläggen visas som okända.
+## 2026-10-27 — Claude: projektsidan rättad efter Codex REQUEST_CHANGES (#268)
+
+- **P1, uppdrag via `projekt_id`:** projektsidan läser projektets uppdrag
+  själv. Läsningen omfattar både `board_project_id` och `projekt_id` (081),
+  har ett tak på 500 och visar minimivärden när taket nås. Portföljens
+  globala lista används inte längre här.
+- **P1, okänt underlag:** okändhet bärs per område och kolumn. Det gäller
+  uppdrag, karta och tillägg. Fliksiffror och kolumner visar då "okänt" eller
+  "minst N". Ett klart uppdrag ersätter aldrig en okänd karta som
+  verifierat byggt.
+- **P2, misslyckade uppdrag:** de räknas inte längre som pågående. De visas
+  som en felrad i området med hänvisning till Körningar.
+- **P2, flikarna:** de följer nu hela flikmönstret:
+  - en tabbstopp;
+  - pilar, Home och End;
+  - `aria-controls` och `tabpanel`;
+  - fokus återställs efter omritning.
+
 ## 2026-10-27 — Claude: portföljtabellen i fliken Projekt
 
 Tobias order 2026-10-27, steg 3 i dashboardordern (mockup B). Bygger på #268.
@@ -1736,3 +1754,11 @@ Ny modul: `sites-admin/src/js/24d-portfoljtabell.js`, som ritar kortet
   - en misslyckad första portföljläsning visas som okänd, inte som "Laddar…".
 - Inga skrivningar och ingen SQL. Driftlistan och de gamla korten ligger kvar
   under tabellen tills vidare.
+## 2026-10-27 — Claude: portföljtabellen rättad efter Codex REQUEST_CHANGES (#269)
+
+- **P1, trunkerade globala listor:**
+  - Områdestalen räknas nu ur en samlad uppdragsläsning för portföljens projekt via båda kopplingarna. Taket är 1000, och när det nås visas minimivärden.
+  - Verifierad intäkt läses ur `board_revenue` med exakt antal rader. Den visas som "minst" när underlaget är större än svaret, och som "okänt" vid läsfel eller innan den är läst.
+- **P2, sortering:** samma "väntar på dig" som i raden styr ordningen, alltså förloppets `kraver_atgard` eller `waiting_on_owner`.
+- **P2, avvecklade projekt:** kartor, uppdrag och intäkt läses även för avvecklade projekt.
+- **P2, fokus:** tabellen ritas bara om när den ändras. Fokus återställs till filterknappen eller radlänken.

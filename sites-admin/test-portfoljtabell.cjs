@@ -6,39 +6,58 @@ const huvud=fs.readFileSync(__dirname+'/src/js/24c-projekthuvud.js','utf8');
 const helper=source.slice(0,source.indexOf('// ---------- Portföljtabell DOM ----------'));
 const ctx={};vm.createContext(ctx);
 vm.runInContext(huvud.slice(0,huvud.indexOf('// ---------- Projekthuvud DOM ----------'))+helper
-  +';this.portfoljFasIndex=portfoljFasIndex;this.portfoljOmradeAntal=portfoljOmradeAntal;this.portfoljNastaSteg=portfoljNastaSteg;this.portfoljAntalPerFilter=portfoljAntalPerFilter;this.projektOmradePoster=projektOmradePoster;',ctx);
+  +';this.portfoljFasIndex=portfoljFasIndex;this.portfoljOmradeAntal=portfoljOmradeAntal;this.portfoljNastaSteg=portfoljNastaSteg;this.portfoljAntalPerFilter=portfoljAntalPerFilter;'
+  +'this.projektOmradePoster=projektOmradePoster;this.portfoljIntaktText=portfoljIntaktText;this.portfoljSortera=portfoljSortera;',ctx);
 
 assert.equal(ctx.portfoljFasIndex('Idé'),0);
 assert.equal(ctx.portfoljFasIndex('Lansering'),3);
 assert.equal(ctx.portfoljFasIndex('Pausat'),-1,'pausat står utanför fasstegen');
-const poster=ctx.projektOmradePoster('p',[{board_project_id:'p',source:'projekt',projekt_typ:'marknad',status:'completed',goal:'Inlägg'}],[{namn:'Sida',status:'finns'},{namn:'Sms',status:'saknas'}],[{text:'Sök',status:'mottagen'}]);
-assert.deepEqual({...ctx.portfoljOmradeAntal(poster,'produkt')},{byggt:1,pagar:1,backlogg:1});
-assert.deepEqual({...ctx.portfoljOmradeAntal(poster,'marknad')},{byggt:1,pagar:0,backlogg:0});
+const U={rader:[{projekt_id:'p',source:'projekt',projekt_typ:'marknad',status:'completed',goal:'Inlägg'}]};
+const poster=ctx.projektOmradePoster('p',U,[{namn:'Sida',status:'finns'},{namn:'Sms',status:'saknas'}],[{text:'Sök',status:'mottagen'}]);
+const antal=(o)=>{const n=ctx.portfoljOmradeAntal(poster,o);return n&&{byggt:n.byggt,pagar:n.pagar,backlogg:n.backlogg};};
+assert.deepEqual(antal('produkt'),{byggt:1,pagar:1,backlogg:1});
+assert.deepEqual(antal('marknad'),{byggt:1,pagar:0,backlogg:0},'ett 081-uppdrag med bara projekt_id räknas');
 assert.equal(ctx.portfoljOmradeAntal(poster,'forsaljning'),null,'inget registrerat är ej igång, inte 0 · 0 · 0');
 assert.equal(ctx.portfoljOmradeAntal(poster,'support'),null,'support har ingen källa ännu');
+const okandaPoster=ctx.projektOmradePoster('p',{rader:[],partiell:true},null,[]);
+const fors=ctx.portfoljOmradeAntal(okandaPoster,'forsaljning');
+assert(fors&&fors.okand.byggt&&fors.okand.pagar,'en ofullständig uppdragslista gör området okänt, aldrig ej igång');
 
 const n=ctx.portfoljNastaSteg;
-assert.deepEqual({...n({id:'p',status:'aktiv',next_action:'Tre samtal'},{kraver_atgard:'Godkänn krav'},[])},{du:true,text:'Väntar på dig: Godkänn krav'},'det som väntar på ägaren går först');
-assert.deepEqual({...n({id:'p',status:'aktiv',next_action:'Tre samtal'},null,[{board_project_id:'p',status:'running',goal:'Bygg sök',created_at:'2026-10-27T10:00:00Z'}])},{du:false,text:'Zeus: Bygg sök'});
-assert.deepEqual({...n({id:'p',status:'aktiv',next_action:'Tre samtal'},null,[])},{du:false,text:'Tre samtal'});
-assert.deepEqual({...n({id:'p',status:'aktiv'},null,[])},{du:false,text:'Inget nästa steg registrerat'});
-assert.deepEqual({...n({id:'p',status:'dödad'},null,[])},{du:false,text:'Avvecklat'});
+const X=(o)=>({...o});
+assert.deepEqual(X(n({id:'p',status:'aktiv',next_action:'Tre samtal'},{kraver_atgard:'Godkänn krav'},{rader:[]})),{du:true,text:'Väntar på dig: Godkänn krav'},'det som väntar på ägaren går först');
+assert.deepEqual(X(n({id:'p',status:'aktiv',next_action:'Tre samtal'},null,{rader:[{projekt_id:'p',status:'running',goal:'Bygg sök',created_at:'2026-10-27T10:00:00Z'}]})),{du:false,text:'Zeus: Bygg sök'});
+assert.deepEqual(X(n({id:'p',status:'aktiv',next_action:'Tre samtal'},null,{rader:[]})),{du:false,text:'Tre samtal'});
+assert.deepEqual(X(n({id:'p',status:'aktiv'},null,{rader:[]})),{du:false,text:'Inget nästa steg registrerat'});
+assert.deepEqual(X(n({id:'p',status:'aktiv'},null,undefined)),{du:false,text:'Okänt vad Zeus gör (uppdragen kunde inte läsas)'},'okända uppdrag är aldrig "inget nästa steg"');
+assert.deepEqual(X(n({id:'p',status:'dödad'},null,{rader:[]})),{du:false,text:'Avvecklat'});
 assert.deepEqual({...ctx.portfoljAntalPerFilter([{status:'aktiv'},{status:'aktiv'},{status:'pausad'},{status:'dödad'}])},{aktiv:2,pausad:1,dödad:1});
 
-// Hela tabellen: ett aktivt projekt med karta, ett där kartan inte kunde läsas, ett pausat och ett avvecklat.
-function rita({kartaFel=false,filter=null,forloppFel=false,olast=false}={}){
-  const host={innerHTML:''},lyssnare=[];
+// Codex P1 (#269): intäkten är exakt bara när hela underlaget är läst.
+const krFn=v=>v+' kr';
+assert.equal(ctx.portfoljIntaktText({summa:{p:1200},partiell:false},'p',krFn),'1200 kr');
+assert.equal(ctx.portfoljIntaktText({summa:{p:1200},partiell:true},'p',krFn),'minst 1200 kr','fler rader än svaret ger minst');
+assert.equal(ctx.portfoljIntaktText({fel:true},'p',krFn),'okänt');
+assert.equal(ctx.portfoljIntaktText(null,'p',krFn),'okänt','intäkten som inte är läst än är okänd');
+
+// Codex P2 (#269): sorteringen följer samma "väntar på dig" som raden, även när det kommer från förloppet.
+const sorterade=ctx.portfoljSortera([{id:'1',name:'Alfa'},{id:'2',name:'Beta'},{id:'3',name:'Gamma',waiting_on_owner:true}],id=>id==='2'?{kraver_atgard:'Godkänn'}:null);
+assert.deepEqual([...sorterade.map(p=>p.name)],['Beta','Gamma','Alfa'],'kraver_atgard och waiting_on_owner sorteras före övriga');
+
+// Hela tabellen: ett aktivt projekt med karta, ett där förloppet väntar på ägaren, ett pausat och ett avvecklat.
+function rita({kartaFel=false,filter=null,forloppFel=false,olast=false,uppdragFel=false,intakt={summa:{a:1200},partiell:false}}={}){
+  const host={innerHTML:'',dataset:{},contains:()=>false,querySelector:()=>null},lyssnare=[];
   const dom={$:id=>id==='pfTabell'?host:null,esc:x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
     document:{createElement:()=>({}),head:{append(){}},addEventListener:(t,f)=>lyssnare.push(f)},
     daysBetween:(a,b)=>Math.floor((b-a)/86400000),kr:v=>Math.round(v).toLocaleString('sv-SE')+' kr',
     trafficLight:p=>p.goal_deadline==='passerad'?{cls:'red',text:'Deadline passerad för 3 dagar sedan'}:{cls:'green',text:''},
-    projectEconomy:id=>({verifieradTotal:id==='a'?1200:0}),projektOversiktHtml:()=>'',projektUtvecklingHtml:()=>'',renderProjects:()=>{},openProject:id=>{dom.oppnat=id;},
+    projektOversiktHtml:()=>'',projektUtvecklingHtml:()=>'',renderProjects:()=>{},openProject:id=>{dom.oppnat=id;},
     pfFel:olast?'nätverksfel':null,sb:null,loadPortfolio:async()=>false,schemaCheck:()=>true,SYSTEMKARTA_SCHEMAS:{row:{}},loadThin:async()=>{},
-    thinData:{zeus_projekt_forlopp:forloppFel?{rows:[],error:true}:{rows:[{project_id:'a',kraver_atgard:'Godkänn produktkraven'}],error:false},zeus_projekt_tillagg_status:{rows:[],error:false}},
-    PF:{loaded:!olast,tasks:[{board_project_id:'a',source:'projekt',projekt_typ:'marknad',status:'running',goal:'Annonstest',created_at:'2026-10-27T09:00:00Z'}],
+    thinData:{zeus_projekt_forlopp:forloppFel?{rows:[],error:true}:{rows:[{project_id:'b',kraver_atgard:'Godkänn produktkraven'}],error:false},zeus_projekt_tillagg_status:{rows:[],error:false}},
+    PF:{loaded:!olast,tasks:[],
       projects:[
-        {id:'a',name:'Bokningssida',status:'aktiv',phase:'Bygge',phase_since:new Date(Date.now()-5*86400000).toISOString(),thesis:'Bokning för frisörer',waiting_on_owner:false},
-        {id:'b',name:'Elpris',status:'aktiv',phase:'Validering',phase_since:new Date().toISOString(),thesis:null,next_action:'Tre pilotsamtal',goal_deadline:'passerad',keep_alive_reason:'Två piloter'},
+        {id:'a',name:'Alfa bokning',status:'aktiv',phase:'Bygge',phase_since:new Date(Date.now()-5*86400000).toISOString(),thesis:'Bokning för frisörer',waiting_on_owner:false},
+        {id:'b',name:'Beta elpris',status:'aktiv',phase:'Validering',phase_since:new Date().toISOString(),thesis:null,next_action:'Tre pilotsamtal',goal_deadline:'passerad',keep_alive_reason:'Två piloter'},
         {id:'c',name:'Pausad sak',status:'pausad',phase:'Pausat',phase_since:new Date().toISOString()},
         {id:'d',name:'Gammal',status:'dödad',phase:'Avvecklat',phase_since:new Date().toISOString()}]}};
   // forloppRad som i 19-projektforlopp.js: undefined vid läsfel, null när projektet saknar rad.
@@ -46,41 +65,60 @@ function rita({kartaFel=false,filter=null,forloppFel=false,olast=false}={}){
   dom.projektTillaggRader=pid=>{const d=dom.thinData.zeus_projekt_tillagg_status;return d.error?undefined:d.rows.filter(r=>r.project_id===pid);};
   vm.createContext(dom);
   vm.runInContext(huvud+'\n'+source.replace('let portfoljFilter=\'aktiv\';','let portfoljFilter='+JSON.stringify(filter||'aktiv')+';')
-    +';this.renderPortfoljTabell=renderPortfoljTabell;this.projektKartor=projektKartor;',dom);
-  dom.projektKartor.a=kartaFel?{at:Date.now(),fel:true}:{at:Date.now(),komponenter:[{namn:'Sida',status:'finns'},{namn:'Sms',status:'saknas'}]};
-  dom.projektKartor.b={at:Date.now(),komponenter:null};
-  dom.projektKartor.c={at:Date.now(),komponenter:null};
+    +';this.renderPortfoljTabell=renderPortfoljTabell;this.projektKartor=projektKartor;this.projektUppdragCache=projektUppdragCache;this.satt=v=>{portfoljIntakt=v;};',dom);
+  const at=Date.now();
+  dom.projektKartor.a=kartaFel?{at,fel:true}:{at,komponenter:[{namn:'Sida',status:'finns'},{namn:'Sms',status:'saknas'}]};
+  for(const id of ['b','c','d'])dom.projektKartor[id]={at,komponenter:null};
+  // Ett 081-uppdrag (bara projekt_id) för a och ett misslyckat för b.
+  const rader={a:[{projekt_id:'a',source:'projekt',projekt_typ:'marknad',status:'running',goal:'Annonstest',created_at:'2026-10-27T09:00:00Z'}],b:[{board_project_id:'b',source:'projekt',status:'failed',goal:'Föll'}],c:[],d:[]};
+  for(const id of Object.keys(rader))dom.projektUppdragCache[id]=uppdragFel?{at,fel:true}:{at,rader:rader[id],partiell:false};
+  if(intakt)dom.satt({at,ids:new Set(['a','b','c','d']),...intakt});
   dom.renderPortfoljTabell();
   return {html:host.innerHTML,dom,lyssnare};
 }
+const radAv=(html,id)=>html.slice(html.indexOf('data-pft-projekt="'+id+'"'),html.indexOf('</tr>',html.indexOf('data-pft-projekt="'+id+'"')));
 {
   const {html,dom,lyssnare}=rita();
-  const rad=id=>html.slice(html.indexOf('data-pft-projekt="'+id+'"'),html.indexOf('</tr>',html.indexOf('data-pft-projekt="'+id+'"')));
   assert(html.includes('aria-pressed="true">Aktiva · 2<')&&html.includes('Pausade · 1')&&html.includes('Avvecklade · 1'),'filtret räknar projekten per status');
   assert(!html.includes('Pausad sak')&&!html.includes('Gammal'),'standardfiltret visar bara aktiva');
-  assert(html.includes('<h3>Väntar på dig · 1</h3>')&&html.includes('<b>Bokningssida:</b> Godkänn produktkraven'),'det som väntar på dig står överst');
-  assert(html.indexOf('Bokningssida')<html.indexOf('Elpris'));
-  const a=rad('a');
+  assert(html.includes('<h3>Väntar på dig · 1</h3>')&&html.includes('<b>Beta elpris:</b> Godkänn produktkraven'),'det som väntar på dig står överst');
+  assert(html.indexOf('data-pft-projekt="b"')<html.indexOf('data-pft-projekt="a"'),'projektet som väntar på dig via förloppet sorteras först');
+  const a=radAv(html,'a');
   assert(a.includes('<b>Bygge</b> i 5 dagar'),'fas och dagar i fasen');
   assert(a.includes('class="klar"')&&a.includes('class="nu"'),'fasstegen visar klara och nuvarande fas');
   assert(a.includes('aria-label="Produkt: 1 byggt, 1 pågår, 0 backlogg"'),'produkten räknas från systemkartan');
-  assert(a.includes('aria-label="Marknadsföring: 0 byggt, 1 pågår, 0 backlogg"'),'marknadsföringen räknas från uppdragen');
+  assert(a.includes('aria-label="Marknadsföring: 0 byggt, 1 pågår, 0 backlogg"'),'ett 081-uppdrag med bara projekt_id räknas i marknadsföring');
   assert(a.includes('aria-label="Försäljning: ej igång"')&&a.includes('ej igång</span>'),'försäljning och support är ej igång');
-  assert(/1\s200 kr/.test(a),'verifierad intäkt');
-  assert(a.includes('pft-nasta du')&&a.includes('Väntar på dig: Godkänn produktkraven'));
-  const b=rad('b');
-  assert(b.includes('Tre pilotsamtal')&&b.includes('Lever vidare trots missat mål: Två piloter')&&b.includes('Deadline passerad'),'nästa steg, varning och deadline syns i raden');
+  assert(/1\s200 kr/.test(a),'verifierad intäkt ur den egna intäktsläsningen');
+  assert(a.includes('Zeus: Annonstest'));
+  assert(a.includes('<a href="#projekt/a">Alfa bokning</a>'),'namnet är en länk till projektsidan');
+  const b=radAv(html,'b');
+  assert(b.includes('pft-nasta du')&&b.includes('Väntar på dig: Godkänn produktkraven'));
+  assert(b.includes('Lever vidare trots missat mål: Två piloter')&&b.includes('Deadline passerad'),'varning och deadline syns i raden');
   assert(b.includes('Projektbeskrivning saknas.'),'tomt är tomt, inget påhittat');
+  assert(b.includes('aria-label="Produkt: ej igång"'),'ett misslyckat uppdrag räknas inte som pågående');
   // Ett klick på raden öppnar projektsidan.
   const tr={dataset:{pftProjekt:'a'}};
   lyssnare.forEach(f=>f({target:{closest:s=>s==='tr[data-pft-projekt]'?tr:null}}));
-  assert(a.includes('<a href="#projekt/a">Bokningssida</a>'),'namnet är en länk till projektsidan');
   assert.equal(dom.oppnat,'a');
 }
 {
   const {html}=rita({kartaFel:true});
-  const a=html.slice(html.indexOf('data-pft-projekt="a"'));
-  assert(a.slice(0,a.indexOf('</tr>')).includes('pft-okant'),'en oläsbar systemkarta gör produkten okänd, inte tom');
+  assert(radAv(html,'a').includes('aria-label="Produkt: okänt byggt, okänt pågår'),'en oläsbar systemkarta gör produkten okänd, inte tom');
+}
+{
+  const {html}=rita({uppdragFel:true});
+  assert(radAv(html,'a').includes('Marknadsföring: okänt byggt, okänt pågår'),'oläsbara uppdrag gör områdena okända, inte ej igång');
+  assert(html.includes('Projektens uppdrag kunde inte läsas'));
+}
+{
+  let r=rita({intakt:{summa:{a:1200},partiell:true}});
+  assert(/minst 1\s200 kr/.test(radAv(r.html,'a')),'ett intäktsunderlag över taket ger minst');
+  assert(r.html.includes('summorna är minimivärden'));
+  r=rita({intakt:{fel:true}});
+  assert(radAv(r.html,'a').includes('>okänt<')&&r.html.includes('Intäkterna kunde inte läsas'),'en oläsbar intäkt är okänd');
+  r=rita({intakt:null});
+  assert(radAv(r.html,'a').includes('>okänt<'),'en intäkt som inte är läst än är okänd, inte 0 kr');
 }
 {
   const {html}=rita({forloppFel:true});
@@ -94,8 +132,17 @@ function rita({kartaFel=false,filter=null,forloppFel=false,olast=false}={}){
 }
 {
   const {html}=rita({filter:'pausad'});
-  assert(html.includes('Pausad sak')&&!html.includes('Bokningssida</button>'),'filtret byter urval');
+  assert(html.includes('Pausad sak')&&!html.includes('Alfa bokning</a>'),'filtret byter urval');
 }
+{
+  // Codex P2 (#269): avvecklade projekt får sin karta läst och visas inte som okänd produkt.
+  const {html}=rita({filter:'dödad'});
+  assert(!radAv(html,'d').includes('pft-okant'),'ett avvecklat projekt med läst karta är inte okänt');
+}
+assert(source.includes("portfoljLasKartor(allaId);portfoljLasUppdrag(allaId);portfoljLasIntakt(allaId);"),'kartor, uppdrag och intäkt läses för alla projekt, även avvecklade');
+assert(source.includes(".or('board_project_id.in.('+lista+'),projekt_id.in.('+lista+')')"),'portföljens uppdrag läses via båda kopplingarna');
+assert(source.includes("select('project_id,amount_sek,kind',{count:'exact'})"),'intäkten läses med exakt antal rader');
+assert(source.includes("if(fokusFilter)el.querySelector('[data-pft-filter=\"'+fokusFilter+'\"]')?.focus();"),'fokus läggs tillbaka på filterknappen efter omritning');
 assert(!source.includes('var(--blue)'),'bara färgtoken som finns i Kommandobryggan');
 assert(!/service_role|SUPABASE_SERVICE|\.rpc\(|\.insert\(|\.update\(|\.delete\(/.test(source),'portföljtabellen läser bara');
 assert(source.includes("renderProjects=function(){portfoljRenderProjects.apply(this,arguments);renderPortfoljTabell();};"),'tabellen ritas om när portföljen har lästs');
@@ -105,4 +152,4 @@ const navigation=fs.readFileSync(__dirname+'/src/js/14-navigation.js','utf8');
 const version=JSON.parse(fs.readFileSync(__dirname+'/version.json','utf8'));
 assert(navigation.includes('const SITE_BUILD = "'+version.version+'"'),'versionssignalen matchar version.json');
 assert(fs.readFileSync(__dirname+'/index.html','utf8').includes(source),'den byggda enkelfilen innehåller portföljtabellen');
-console.log('PASS portföljtabell: fas, status, områden, intäkt och nästa steg per projekt, fail-closed');
+console.log('PASS portföljtabell: fas, status, områden, intäkt och nästa steg per projekt, fullständigt eller okänt, fail-closed');
