@@ -35,13 +35,16 @@ function oversiktZeusRadHtml(){
   const {al,karnaFel,felkoFel,felko,karna}=byggloggData();
   if(!al)return '<a href="#zeus" data-oversikt-rad="zeus"><b>Zeus</b><small>Hämtar arbetsläget…</small></a>';
   const rader=!al.error?al.rows||[]:[];
+  const senast=rader.reduce((m,r)=>String(r.synkad_at||'')>m?String(r.synkad_at):m,'');
+  const arbetslageGammalt=!al.error&&(!rader.length||!senast||(Date.now()-new Date(senast).getTime())/36e5>3);
   const n=byggloggRakna(byggloggPoster(rader,karna,felko));
-  const okanda=byggloggOkanda(!!al.error,karnaFel,felkoFel);
+  const okanda=byggloggOkanda(!!al.error||arbetslageGammalt,karnaFel,felkoFel);
   const dig=n.dig>0||okanda.has('dig');
-  return '<a href="#zeus" data-oversikt-rad="zeus"><b>Zeus</b><span'+(dig?' class="dig"':'')+'>'+esc(oversiktZeusTal(n,okanda))+'</span><small>Zeus bygglogg →</small></a>';
+  const länktext=arbetslageGammalt?'Synken är äldre än tre timmar →':'Zeus bygglogg →';
+  return '<a href="#zeus" data-oversikt-rad="zeus"><b>Zeus</b><span'+(dig?' class="dig"':'')+'>'+esc(oversiktZeusTal(n,okanda))+'</span><small>'+länktext+'</small></a>';
 }
 function oversiktProjektRadHtml(){
-  if(typeof PF!=='object'||!PF.loaded)
+  if(typeof PF!=='object'||!PF.loaded||pfFel)
     return '<a href="#projects" data-oversikt-rad="projekt"><b>Projekt</b><small>'+(pfFel?'Projekten kunde inte hämtas; läget är okänt.':'Hämtar projekten…')+'</small></a>';
   const forloppOkant=!thinData?.zeus_projekt_forlopp||!!thinData.zeus_projekt_forlopp.error;
   const vantar=PF.projects.filter(p=>p.status!=='dödad').reduce((s,p)=>s+(typeof projektVantarPaDig==='function'?projektVantarPaDig(p,typeof forloppRad==='function'?forloppRad(p.id):undefined).length:0),0);
