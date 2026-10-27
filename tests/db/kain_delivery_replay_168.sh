@@ -48,14 +48,18 @@ if [ "$($Q -c "select state from kain_delivery_replay where id='$MALFORMED'")" !
   fail=1
 fi
 
-# Reservation locks the central task and budget hold before relying on them.
-# A concurrent lifecycle mutation must make reservation fail immediately; once
-# the lock is gone, the exact retry remains read-idempotent.
-MALFORMED_TASK=$(read_field "$MALFORMED" task_id)
+# Reservation locks the central task and budget hold before the first replay
+# insert. A concurrent lifecycle mutation must make reservation fail
+# immediately; once the lock is gone, the first reservation and exact retry
+# remain safe and read-idempotent.
+PRE=$($Q -F '|' -c "with f as (select kain_delivery_test_fixture_168('preinsert','reserverad',false) j) select j->>'token_id',j->>'job_id',j->>'task_id',j->>'vaxel_log_id',j->>'fence',j->>'attempt' from f")
+IFS='|' read -r PRE_TOKEN PRE_JOB PRE_TASK PRE_LOG PRE_FENCE PRE_ATTEMPT <<EOF
+$PRE
+EOF
 lock_task() {
   $Q >"$TMP/task-lock.out" 2>"$TMP/task-lock.err" <<SQL
 begin;
-select 1 from agent_tasks where id='$MALFORMED_TASK' for update;
+select 1 from agent_tasks where id='$PRE_TASK' for update;
 select pg_sleep(2);
 commit;
 SQL
@@ -64,7 +68,7 @@ lock_task &
 LOCK_PID=$!
 sleep 0.5
 if $Q >/dev/null 2>"$TMP/task-lock-reserve.err" -c \
-  "select kain_delivery_test_reserve_again_168('$MALFORMED')"; then
+  "select kain_delivery_reservera_168('$PRE_TOKEN','$PRE_JOB','selftest-168',$PRE_FENCE,$PRE_ATTEMPT,repeat('a',40),repeat('b',40),repeat('c',64),'$PRE_LOG','kain-delivery-verifier-v1',repeat('d',64),'zeus-code-v1',repeat('e',64))"; then
   echo "Kain replay 168: reservation passerade parallellt tasklås"
   fail=1
 elif grep -q 'could not obtain lock' "$TMP/task-lock-reserve.err"; then
@@ -75,10 +79,13 @@ else
   fail=1
 fi
 wait "$LOCK_PID"
-if [ "$($Q -c "select kain_delivery_test_reserve_again_168('$MALFORMED')->>'duplicate'")" = true ]; then
-  echo "Kain replay 168: exakt retry efter centralt lås var idempotent: ok"
+FIRST=$($Q -c "select kain_delivery_reservera_168('$PRE_TOKEN','$PRE_JOB','selftest-168',$PRE_FENCE,$PRE_ATTEMPT,repeat('a',40),repeat('b',40),repeat('c',64),'$PRE_LOG','kain-delivery-verifier-v1',repeat('d',64),'zeus-code-v1',repeat('e',64))->>'duplicate'")
+PRE_REPLAY=$($Q -c "select id from kain_delivery_replay where job_id='$PRE_JOB'")
+SECOND=$($Q -c "select kain_delivery_test_reserve_again_168('$PRE_REPLAY')->>'duplicate'")
+if [ "$FIRST|$SECOND" = 'false|true' ]; then
+  echo "Kain replay 168: första reservation och exakt retry efter centralt lås var säkra: ok"
 else
-  echo "Kain replay 168: exakt retry efter centralt lås avvek"
+  echo "Kain replay 168: reservation/retry efter centralt lås avvek ($FIRST|$SECOND)"
   fail=1
 fi
 
