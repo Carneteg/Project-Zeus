@@ -48,6 +48,7 @@ jobs:
           node sites-admin/test-process.cjs
           node sites-admin/test-projektforlopp.cjs
           node sites-admin/test-projekttillagg.cjs
+          node sites-admin/test-projekthuvud.cjs
           node sites-admin/test-ideas.cjs
           node sites-admin/test-outreach.cjs
           node sites-admin/test-statusbild.cjs

@@ -32,7 +32,7 @@ async function loadPortfolio() {
     sb.from("board_requests").select("*").order("created_at", { ascending: false }).limit(60),
     sb.from("board_revenue").select("*").limit(500),
     sb.from("board_ledger").select("*").limit(500),
-    sb.from("agent_tasks").select("id, goal, status, cost_sek, created_at, board_project_id, source").not("board_project_id", "is", null).order("created_at", { ascending: false }).limit(200),
+    sb.from("agent_tasks").select("id, goal, status, cost_sek, created_at, board_project_id, source, projekt_typ").not("board_project_id", "is", null).order("created_at", { ascending: false }).limit(200),
     sb.from("board_decisions").select("*").order("created_at", { ascending: false }).limit(100),
     sb.from("board_phase_log").select("*").order("created_at", { ascending: false }).limit(200),
     sb.from("board_ideas").select("*").order("score", { ascending: false }).limit(50),

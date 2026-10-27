@@ -1691,3 +1691,39 @@ utveckling", "Utveckling" och "AI-arbete" som separata menyval:
 
 Beroende: `scripts/arbetslage_synk.py` körs ännu inte schemalagt (Codex
 scope). Tills dess säger bygglogg att synken saknas.
+
+## 2026-10-27 — Claude: projektsidans sidhuvud och områdesflikar
+
+Tobias order 2026-10-27 (steg 2 i dashboardordern, mockup C). Orderkvitto i
+#143. Ny modul `sites-admin/src/js/24c-projekthuvud.js`:
+
+- Sidhuvud: fas och sedan när, mål och deadline, trolig total, "Väntar på
+  dig" (förloppets `kraver_atgard`, annars `waiting_on_owner`) och "Zeus
+  arbetar nu med" (projektets körande uppdrag, annars nästa i kön).
+- "Arbete per område" ersätter banpanelen från 24a på samma plats. Flikarna
+  är Produkt, Marknadsföring, Försäljning och Support, var och en med byggt,
+  pågår/ska byggas och backlogg.
+  - Produkt: systemkartans komponenter, tilläggen och bygguppdragen.
+  - Marknadsföring: uppdrag med `projekt_typ = marknad`.
+  - Försäljning: uppdrag med källan `stripe:*`.
+  - Support: ej igång, eftersom ingen källa finns.
+  - Styrning (board, råd, idéunderlag) räknas inte till något område.
+- Portföljen läser nu också `agent_tasks.projekt_typ`. Inga skrivningar,
+  ingen SQL. Läsfel för systemkartan och tilläggen visas som okända.
+## 2026-10-27 — Claude: projektsidan rättad efter Codex REQUEST_CHANGES (#268)
+
+- **P1, uppdrag via `projekt_id`:** projektsidan läser projektets uppdrag
+  själv. Läsningen omfattar både `board_project_id` och `projekt_id` (081),
+  har ett tak på 500 och visar minimivärden när taket nås. Portföljens
+  globala lista används inte längre här.
+- **P1, okänt underlag:** okändhet bärs per område och kolumn. Det gäller
+  uppdrag, karta och tillägg. Fliksiffror och kolumner visar då "okänt" eller
+  "minst N". Ett klart uppdrag ersätter aldrig en okänd karta som
+  verifierat byggt.
+- **P2, misslyckade uppdrag:** de räknas inte längre som pågående. De visas
+  som en felrad i området med hänvisning till Körningar.
+- **P2, flikarna:** de följer nu hela flikmönstret:
+  - en tabbstopp;
+  - pilar, Home och End;
+  - `aria-controls` och `tabpanel`;
+  - fokus återställs efter omritning.
