@@ -133,8 +133,11 @@ else
   cat "$TMP/unknown-failed.err"
   fail=1
 fi
-if $Q >/dev/null 2>"$TMP/unknown-task.err" -c \
-  "update agent_tasks set status='failed',cost_sek=0 where id='$UNKNOWN_TASK'"; then
+if $Q >/dev/null 2>"$TMP/unknown-task.err" <<SQL
+select set_config('zeus.uppdrag_fn','1',false);
+update agent_tasks set status='failed',cost_sek=0 where id='$UNKNOWN_TASK';
+SQL
+then
   echo "Kain replay 168: centralt uppdrag kunde ändras förbi replayledgern"
   fail=1
 elif grep -q 'centrala uppdrag' "$TMP/unknown-task.err"; then
