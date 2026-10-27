@@ -28,9 +28,9 @@ function miljo(){
  let uuidNr=0;
  const m={els,calls:[],pending:[],msgs:[],loads:0};
  m.client={rpc:(name,args)=>{m.calls.push([name,args]);return new Promise((res,rej)=>m.pending.push({res,rej}));}};
- const c={RPC_SCHEMAS:{},thinData:{zeus_projekt_tillagg_status:{rows:[],error:false}},KEY_UUID:/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+ const c={RPC_SCHEMAS:{},thinData:{zeus_projekt_tillagg_status:{rows:[],error:false},zeus_projekt_forlopp:{rows:[{project_id:P,kravversion:4}],error:false}},KEY_UUID:/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
   esc,schemaCheck,$:id=>els[id],document:{createElement:()=>({dataset:{},innerHTML:'',className:'',id:'',addEventListener(){},remove(){delete els[this.id];}})},
-  crypto:{randomUUID:()=>`00000000-0000-4000-8000-${String(++uuidNr).padStart(12,'0')}`},produktkravRad:()=>({version:4}),thinGeneration:1,
+  crypto:{randomUUID:()=>`00000000-0000-4000-8000-${String(++uuidNr).padStart(12,'0')}`},thinGeneration:1,
   sb:m.client,thinMessage:t=>m.msgs.push(t),loadThin:async()=>{m.loads++;}};
  vm.createContext(c);vm.runInContext(source,c);m.c=c;m.busy=()=>vm.runInContext('projektTillaggBusy',c);return m;
 }
@@ -45,6 +45,8 @@ const tick=()=>new Promise(r=>setImmediate(r));
   {project_id:Q,text:'Annat projekt',status:'verifierad',kravversion:2,mottagen_at:'2026-10-27T09:00:00Z'}];
  c.thinData.zeus_projekt_tillagg_status={rows,error:false};
  const own=c.projektTillaggRader(P),html=c.projektTillaggHtml(P,own,4,{});
+ assert.strictEqual(c.projektTillaggBas(P),4,'basversionen kommer från den projektunika förloppsraden, inte ett globalt kravutsnitt');
+ assert.strictEqual(c.projektTillaggBas(Q),undefined,'saknad projektunik rad är okänd, aldrig bas 0');
  assert.strictEqual(own.length,1);assert(html.includes('Hinder')&&html.includes('Kravversion 5')&&html.includes('Budgeten räcker inte'));
  assert(!html.includes('<img onerror')&&!html.includes('Annat projekt'));
  assert(html.includes('Utgår från kravversion 4')&&html.includes('Inget bygge direktstartas'));

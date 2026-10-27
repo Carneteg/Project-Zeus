@@ -13,8 +13,10 @@ function projektTillaggRader(pid){
   return d.rows.filter(r=>r.project_id===pid).sort((a,b)=>new Date(b.uppdaterad_at||b.mottagen_at||0)-new Date(a.uppdaterad_at||a.mottagen_at||0));
 }
 function projektTillaggBas(pid){
-  const r=typeof produktkravRad==='function'?produktkravRad(pid):undefined;
-  return r===undefined?undefined:r===null?0:r.version;
+  const d=typeof thinData==='object'&&thinData?thinData.zeus_projekt_forlopp:null;
+  if(!d||d.error)return undefined;
+  const r=d.rows.find(row=>row.project_id===pid);
+  return r?r.kravversion??0:undefined;
 }
 function projektTillaggStatusHtml(r){
   const vant=r.vantar_pa_forklaring||PROJEKT_TILLAGG_VANTAR[r.vantar_pa]||r.hinder||'';
