@@ -23,6 +23,10 @@ Migration 169 vägrar köras om Kain har icke-terminalt arbete, eftersom SQL int
 kan bevisa att en redan startad värdprocess har stoppats. Efter verifierat
 värdstopp och avslutade/avstämda jobb arkiveras Kains privata tabellpayload i den generiska, ägarspärrade
 `zeus_executor_retirement_archive`. Därefter tas Kain-tabeller och RPC:er bort.
+På installationer med styrkontrakt 163 måste även den generiska uppdragskön vara
+tömd under bytet till governance v2. Terminal v1-historik ändras inte; nya
+uppdrag binds till v2, och interna hjälpfunktioner/självtester binds om till exakt
+samma granskade version och SHA.
 En central reservation med okänd kostnad förblir `okand_kostnad`; ett äldre
 artefaktvärde på noll normaliseras till `NULL` och kan senare stämmas av genom
 Zeus generiska ägar-RPC. Arkivets taskbindning gör att ett senare verifierat
