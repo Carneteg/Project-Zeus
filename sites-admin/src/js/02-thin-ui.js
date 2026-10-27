@@ -37,6 +37,7 @@ VIEW_SCHEMAS.zeus_modul_anrop=@contract("views/zeus_modul_anrop.row.schema.json"
 VIEW_SCHEMAS.zeus_projekt_forlopp=@contract("views/zeus_projekt_forlopp.row.schema.json");
 VIEW_SCHEMAS.zeus_projekt_infrastruktur=@contract("views/zeus_projekt_infrastruktur.row.schema.json");
 VIEW_SCHEMAS.zeus_projekt_produktkrav=@contract("views/zeus_projekt_produktkrav.row.schema.json");
+VIEW_SCHEMAS.zeus_projekt_tillagg_status=@contract("views/zeus_projekt_tillagg_status.row.schema.json");
 VIEW_SCHEMAS.zeus_uppdrag_blockerade=@contract("views/zeus_uppdrag_blockerade.row.schema.json");
 VIEW_SCHEMAS.zeus_arbetslage=@contract("views/zeus_arbetslage.row.schema.json");
 const THIN_TABLES={
@@ -50,6 +51,7 @@ const THIN_TABLES={
   zeus_projekt_forlopp:()=>sb.from("zeus_projekt_forlopp"),
   zeus_projekt_infrastruktur:()=>sb.from('zeus_projekt_infrastruktur'),
   zeus_projekt_produktkrav:()=>sb.from('zeus_projekt_produktkrav'),
+  zeus_projekt_tillagg_status:()=>sb.from('zeus_projekt_tillagg_status'),
   zeus_workspaces:()=>sb.from("zeus_workspaces"),zeus_workspace_oversikt:()=>sb.from("zeus_workspace_oversikt"),
   zeus_providers:()=>sb.from("zeus_providers"),zeus_routing:()=>sb.from("zeus_routing"),
   zeus_model_locks:()=>sb.from("zeus_model_locks"),zeus_model_prices:()=>sb.from("zeus_model_prices"),
@@ -72,13 +74,24 @@ const driftBusy=new Set(),driftUncertain=new Set();
 const thinActions=new Map();let thinActionId=0;
 function thinMessage(s){($("projectDriftMessage")||$("thinMessage")).textContent=s;}
 function thinAction(fn,label,disabled=false){const id=String(++thinActionId);thinActions.set(id,fn);return `<button type="button" data-thin-action="${id}" ${disabled?'disabled':''}>${esc(label)}</button>`;}
-function resetThin(){resetDriftStatus();if(typeof resetOutreach==='function')resetOutreach();if(typeof resetIdeas==='function')resetIdeas();if(typeof resetArchive==='function')resetArchive();if(typeof resetCosts==='function')resetCosts();if(typeof resetProduktkrav==='function')resetProduktkrav();++thinGeneration;reviewSelection.clear();proposalBusy=false;proposalUncertain=false;deliveryBusy.clear();$('proposalTitle').value='';$('proposalMessage').textContent='';$('proposalReset').hidden=true;$('enqueue').disabled=true;timeBusy=false;timeUncertain=false;$('timeMinutes').value='';$('timeNote').value='';$('timeMessage').textContent='';$('timeEntries').innerHTML='';$('timeSave').disabled=true;driftBusy.clear();driftUncertain.clear();$('driftFelko').innerHTML='';$('driftMessage').textContent='';thinReady=false;thinLoaded=false;thinDirty=false;thinWorkspace=null;thinData={};projectDriftReport=null;projectDriftReportLoaded=false;projectDriftReportLoading=false;thinActions.clear();buildPending=null;ZEUS_WORKSPACE_ID=null;$('buildSend').disabled=true;['thinStats','thinCalls','thinRecommendations','thinAudit','thinApproved','thinPricesToday','buildList','overviewGates','deliveryStatus','deliveryMessage','overviewTime','overviewBudget','overviewStability','overviewSelftests','reviewSkills','proposalCouncils'].forEach(id=>$(id).innerHTML='');document.querySelectorAll('.setting-body').forEach(n=>{n.innerHTML='Väntar på inloggning.';});}
+function resetThin(){resetDriftStatus();if(typeof resetOutreach==='function')resetOutreach();if(typeof resetIdeas==='function')resetIdeas();if(typeof resetArchive==='function')resetArchive();if(typeof resetCosts==='function')resetCosts();if(typeof resetProduktkrav==='function')resetProduktkrav();if(typeof resetProjektTillagg==='function')resetProjektTillagg();++thinGeneration;reviewSelection.clear();proposalBusy=false;proposalUncertain=false;deliveryBusy.clear();$('proposalTitle').value='';$('proposalMessage').textContent='';$('proposalReset').hidden=true;$('enqueue').disabled=true;timeBusy=false;timeUncertain=false;$('timeMinutes').value='';$('timeNote').value='';$('timeMessage').textContent='';$('timeEntries').innerHTML='';$('timeSave').disabled=true;driftBusy.clear();driftUncertain.clear();$('driftFelko').innerHTML='';$('driftMessage').textContent='';thinReady=false;thinLoaded=false;thinDirty=false;thinWorkspace=null;thinData={};projectDriftReport=null;projectDriftReportLoaded=false;projectDriftReportLoading=false;thinActions.clear();buildPending=null;ZEUS_WORKSPACE_ID=null;$('buildSend').disabled=true;['thinStats','thinCalls','thinRecommendations','thinAudit','thinApproved','thinPricesToday','buildList','overviewGates','deliveryStatus','deliveryMessage','overviewTime','overviewBudget','overviewStability','overviewSelftests','reviewSkills','proposalCouncils'].forEach(id=>$(id).innerHTML='');document.querySelectorAll('.setting-body').forEach(n=>{n.innerHTML='Väntar på inloggning.';});}
 function thinTable(headers,rows){return rows.length?'<div class="table-scroll"><table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="muted">Inga registrerade data.</p>';}
 function thinMoney(v){return v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('sv-SE',{minimumFractionDigits:2,maximumFractionDigits:4})+' kr';}
 // 131: projektuppdrag ligger i arbetsytan projekt (081); deras blockerare ska synas bredvid Zeus egna.
 const BLOCKERADE_ARBETSYTOR=['zeus','projekt'];
 function rowScope(table,row){if(['zeus_felko','zeus_rad_status'].includes(table))return row.arbetsyta==='zeus';if(table==='zeus_uppdrag_blockerade')return BLOCKERADE_ARBETSYTOR.includes(row.arbetsyta);return table==='zeus_workspaces'||table==='zeus_workspace_oversikt'?row.id===thinWorkspace?.id:['zeus_model_locks','agent_schedules','zeus_vaxel_statistik','zeus_vaxel_log'].includes(table)?row.workspace_id===thinWorkspace?.id:true;}
+async function thinReadProjektTillagg(){
+  const rows=[];
+  for(let start=0;start<5000;start+=200){
+    const {data,error}=await THIN_TABLES.zeus_projekt_tillagg_status().select('*').order('tillagg_id',{ascending:true}).range(start,start+199);
+    if(error||!Array.isArray(data)||data.some(row=>!schemaCheck(VIEW_SCHEMAS.zeus_projekt_tillagg_status,row)))return {rows:[],error:true};
+    rows.push(...data.filter(r=>rowScope('zeus_projekt_tillagg_status',r)));
+    if(data.length<200)return {rows,error:false};
+  }
+  return {rows:[],error:true};
+}
 async function thinRead(table){
+  if(table==='zeus_projekt_tillagg_status')return thinReadProjektTillagg();
   let q=THIN_TABLES[table]().select('*');
   if(table==='zeus_tidslogg')q=q.order('created_at',{ascending:false}).limit(20);
   if(table==='zeus_drift_dygn')q=q.order('dag',{ascending:false}).limit(14);
