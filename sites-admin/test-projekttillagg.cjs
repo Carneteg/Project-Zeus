@@ -111,6 +111,14 @@ const tick=()=>new Promise(r=>setImmediate(r));
  m=miljo();k=m.c.projektTillaggSkicka(P);await tick();const a=m.calls[0][1];m.pending[0].res({data:{...svar(a).data,project_id:Q}});await k;
  assert.strictEqual(m.loads,0);assert(m.els.projektTillaggMessage.textContent.includes('kunde inte bekräftas'));
 
+ // Migration 143:s verkliga konflikttext spärrar den gamla basen, uppdaterar och återanvänder samma request-id mot den nya basen.
+ m=miljo();m.c.loadThin=async()=>{m.loads++;m.c.thinData.zeus_projekt_forlopp.rows[0].kravversion=5;};
+ k=m.c.projektTillaggSkicka(P);await tick();const stale={...m.calls[0][1]};
+ m.pending[0].res({data:null,error:{message:'zeus_konflikt: kraven har ändrats sedan du läste dem (version 5)'}});await k;
+ assert.strictEqual(m.loads,1);assert.strictEqual(m.c.projektTillaggBas(P),5);assert(m.msgs.some(x=>x.includes('uppdaterar basversionen')));
+ k=m.c.projektTillaggSkicka(P);await tick();assert.strictEqual(m.calls[1][1].p_bas_version,5);assert.strictEqual(m.calls[1][1].p_request_id,stale.p_request_id);
+ m.pending[1].res(svar(m.calls[1][1]));await k;
+
  // Omskrivning/refresh tappar inte oskickad text; reload-grinden ser den.
  m=miljo();m.c.projektTillaggSparaUtkast(P);assert(m.c.projektTillaggHarUtkast());
  m.els.projektTillagg.innerHTML='orörd';m.c.renderProjektTillagg(P);const firstHtml=m.els.projektTillagg.innerHTML;

@@ -5140,7 +5140,12 @@ function projektTillaggBas(pid){
   const d=typeof thinData==='object'&&thinData?thinData.zeus_projekt_forlopp:null;
   if(!d||d.error)return undefined;
   const r=d.rows.find(row=>row.project_id===pid);
-  return r?r.kravversion??0:undefined;
+  const bas=r?r.kravversion??0:undefined,u=projektTillaggUtkast[pid];
+  if(u?.konflikt_bas_version!==undefined){
+    if(bas===u.konflikt_bas_version)return undefined;
+    if(bas!==undefined)delete u.konflikt_bas_version;
+  }
+  return bas;
 }
 function projektTillaggStatusHtml(r){
   const vant=r.vantar_pa_forklaring||PROJEKT_TILLAGG_VANTAR[r.vantar_pa]||r.hinder||'';
@@ -5199,7 +5204,7 @@ async function projektTillaggSkicka(pid){
   if(generation!==thinGeneration||client!==sb){if(generation===thinGeneration)projektTillaggBusy=false;return;}
   projektTillaggBusy=false;
   const visas=$('projektTillagg')?.dataset.pid===pid;
-  let sparad=false;
+  let sparad=false,konflikt=false;
   try{
     if(r?.error)throw r.error;
     const svar=r?.data;
@@ -5212,11 +5217,19 @@ async function projektTillaggSkicka(pid){
     thinMessage(svar.ny?'Tillägget är mottaget som kravversion '+svar.kravversion+'.':'Samma tillägg var redan mottaget som kravversion '+svar.kravversion+'.');
   }catch(err){
     const text=String(err?.message||'').replace(/^.*(?:zeus_spärr|zeus_konflikt):\s*/,'')||'Tillägget kunde inte bekräftas.';
-    if(/inaktuell|senaste version/i.test(text)&&projektTillaggUtkast[pid])delete projektTillaggUtkast[pid].bas_version;
+    const u=projektTillaggUtkast[pid];
+    if(/kraven har ändrats|inaktuell|senaste version/i.test(text)&&u&&u.request_id===args.p_request_id&&String(u.text||'').trim()===args.p_text){
+      delete u.bas_version;u.konflikt_bas_version=args.p_bas_version;konflikt=true;
+    }
     const status=$('projektTillaggMessage');
     if(visas&&status)status.textContent=text;else thinMessage('Tillägget för det tidigare projektet kunde inte bekräftas: '+text);
   }
   if(sparad)await loadThin(true);
+  if(konflikt){
+    thinMessage('Projektkraven ändrades. Zeus uppdaterar basversionen; ditt utkast finns kvar.');
+    renderProjektTillagg(pid);
+    try{await loadThin(true);}finally{renderProjektTillagg(pid);}
+  }
 }
 // ---------- Projektväljare ----------
 // Zeus har en egen utvecklingsvy. Affärsprojekten delar en enda projektplats:
