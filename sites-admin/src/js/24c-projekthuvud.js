@@ -89,10 +89,11 @@ const PROJEKT_MAL_ENHET={betalda_kop:'betalda köp',anvandare:'användare',besok
 function projektMalTal(n){return Number(n).toLocaleString('sv-SE');}
 function projektMalText(rad){
   if(!rad||rad.mal==null||!Number.isFinite(Number(rad.mal)))return null;
-  const enhet=PROJEKT_MAL_ENHET[rad.enhet]??'';
+  // Besöksräknaren räknar besök (unika per dag) i 30 dagar, inte unika besökare.
+  const enhet=rad.kalla==='besok'?'besök (30 dagar)':PROJEKT_MAL_ENHET[rad.enhet]??'';
   const kant=rad.varde!=null&&Number.isFinite(Number(rad.varde));
-  return {tal:(kant?projektMalTal(rad.varde):'okänt')+' / '+projektMalTal(rad.mal)+(enhet?' '+enhet:''),
-    kalla:kant&&rad.verifierad&&rad.kalla==='stripe'?'verifierat via Stripe':'mätvärde saknas',okand:!kant};
+  const kalla=!kant||!rad.verifierad?'mätvärde saknas':rad.kalla==='stripe'?'verifierat via Stripe':rad.kalla==='besok'?'mätt av besöksräknaren':'mätvärde saknas';
+  return {tal:(kant?projektMalTal(rad.varde):'okänt')+' / '+projektMalTal(rad.mal)+(enhet?' '+enhet:''),kalla,okand:!kant||kalla==='mätvärde saknas'};
 }
 
 // ---------- Projekthuvud DOM ----------

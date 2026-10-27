@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/views/zeus_projekt_mal.row.v1.json",
   "title": "Vy zeus_projekt_mal: projektets mätbara mål med aktuellt värde (171)",
-  "description": "Bara ägaren (security_invoker och RLS). En rad per projekt som inte är avslutat. mal och enhet sätts av ägaren via zeus_projektmal_satt. Med kalla stripe är varde antalet betalda Checkout-köp (brutto, återbetalningar dras inte av) och verifierad true. Utan källa är varde null: okänt, aldrig 0.",
+  "description": "Bara ägaren (security_invoker och RLS). En rad per projekt som inte är avslutat. mal och enhet sätts av ägaren via zeus_projektmal_satt. Med kalla stripe är varde antalet betalda Checkout-köp (brutto, återbetalningar dras inte av). Med kalla besok är varde besök unika per dag de senaste 30 dagarna (besöksräknaren 091), och null om projektet aldrig fått ett besök. verifierad är true när varde är mätt. Utan källa är varde null: okänt, aldrig 0.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -58,6 +58,7 @@
     "kalla": {
       "enum": [
         "stripe",
+        "besok",
         null
       ]
     },

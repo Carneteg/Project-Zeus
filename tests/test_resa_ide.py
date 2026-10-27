@@ -305,8 +305,10 @@ class FejkadSupabase:
             return self._json(route, {"steg_id": s["steg_id"], "status": s["status"], "period": s["period"], "avblockerade": avbl})
         if namn == "zeus_projektmal_satt":
             rad = next(r for r in self.projektmal if r["project_id"] == args["p_projekt"])
+            # Stripe räknar betalda köp; besöksräknaren räknar besök de senaste 30 dagarna (null om aldrig besökt).
+            varde = rad.get("_kop") if args["p_kalla"] == "stripe" else rad.get("_besok") if args["p_kalla"] == "besok" else None
             rad.update(mal=args["p_mal"], enhet=args["p_enhet"], kalla=args["p_kalla"],
-                       verifierad=args["p_kalla"] == "stripe", varde=rad["varde"] if args["p_kalla"] == "stripe" else None)
+                       verifierad=varde is not None, varde=varde)
             return self._json(route, {"project_id": args["p_projekt"], "mal": args["p_mal"],
                                       "enhet": args["p_enhet"], "kalla": args["p_kalla"]})
         if namn == "zeus_ide_besluta":
@@ -327,7 +329,7 @@ class FejkadSupabase:
             rader = list(self.kartor)
         elif tabell == "zeus_projekt_mal":
             pid = q.get("project_id", [""])[0].removeprefix("eq.")
-            rader = [r for r in self.projektmal if r["project_id"] == pid]
+            rader = [{k: v for k, v in r.items() if not k.startswith("_")} for r in self.projektmal if r["project_id"] == pid]
         elif tabell == "zeus_ide_systemkarta":
             iid = q.get("ide_id", [""])[0].removeprefix("eq.")
             rader = [k for k in self.idekartor if k["ide_id"] == iid]
@@ -1048,8 +1050,9 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
     def test_project_header_shows_the_measurable_goal_from_stripe(self):
-        """171 (Tobias 2026-10-27, börja med Stripe): sidhuvudet visar målet som tal med aktuellt värde,
-        verifierat via Stripe; utan källa är värdet okänt, aldrig 0. Ägaren ändrar målet i sidhuvudet."""
+        """171 (Tobias 2026-10-27, börja med Stripe, sedan besöksräknaren): sidhuvudet visar målet som tal med
+        aktuellt värde, verifierat via Stripe eller mätt av besöksräknaren; utan källa är värdet okänt, aldrig 0.
+        Ägaren väljer källa och ändrar målet i sidhuvudet."""
         p = self.page
         pid, utan = str(uuid.uuid4()), str(uuid.uuid4())
         for i, namn in ((pid, "Bokningssida"), (utan, "Elpris")):
@@ -1060,16 +1063,16 @@ class ResaIdeFranFil(unittest.TestCase):
         bas = {"mal_text": "100 betalda köp", "deadline": "2026-11-30", "senaste": nu(), "matt_at": nu()}
         self.db.projektmal += [
             {"project_id": pid, "projekt": "Bokningssida", "mal": 100, "enhet": "betalda_kop", "kalla": "stripe",
-             "varde": 2, "verifierad": True, **bas},
+             "varde": 2, "verifierad": True, "_kop": 2, **bas},
             {"project_id": utan, "projekt": "Elpris", "mal": 100, "enhet": "anvandare", "kalla": None,
-             "varde": None, "verifierad": False, **bas, "senaste": None}]
+             "varde": None, "verifierad": False, "_besok": 37, **bas, "senaste": None}]
         self._logga_in()
         p.goto(HEM + f"#projekt/{pid}")
         p.wait_for_function("document.querySelector('#view-projekt .pjh-meta')?.innerText.includes('2 / 100 betalda köp')", timeout=15000)
         meta = p.inner_text("#view-projekt .pjh-meta")
         self.assertIn("verifierat via Stripe", meta)
         self.assertIn("före 30 nov", meta)
-        self.dialogsvar.append("250")
+        self.dialogsvar += ["1", "250"]
         p.click("#view-projekt [data-pj-mal]")
         p.wait_for_function("document.querySelector('#view-projekt .pjh-meta')?.innerText.includes('2 / 250 betalda köp')", timeout=15000)
         self.assertIn(("POST", "/rest/v1/rpc/zeus_projektmal_satt"), self.db.anrop)
@@ -1079,6 +1082,12 @@ class ResaIdeFranFil(unittest.TestCase):
         meta = p.inner_text("#view-projekt .pjh-meta")
         self.assertIn("mätvärde saknas", meta)
         self.assertNotIn("0 / 100", meta, "ett mål utan källa visas aldrig som 0")
+        # Andra källan: besöksräknaren (091), besök de senaste 30 dagarna.
+        self.dialogsvar += ["2", "500"]
+        p.click("#view-projekt [data-pj-mal]")
+        p.wait_for_function("document.querySelector('#view-projekt .pjh-meta')?.innerText.includes('37 / 500 besök (30 dagar)')", timeout=15000)
+        self.assertIn("mätt av besöksräknaren", p.inner_text("#view-projekt .pjh-meta"))
+        self.assertEqual(self.db.projektmal[-1]["kalla"], "besok")
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 

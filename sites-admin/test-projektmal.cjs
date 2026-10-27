@@ -13,6 +13,11 @@ assert.deepEqual(t({mal:100,enhet:'betalda_kop',kalla:'stripe',varde:0,verifiera
 assert.deepEqual(t({mal:100,enhet:'anvandare',kalla:null,varde:null,verifierad:false}),{tal:'okänt / 100 användare',kalla:'mätvärde saknas',okand:true},'utan källa är värdet okänt');
 assert.equal(t({mal:250000,enhet:'besokare',kalla:null,varde:null}).tal,'okänt / '+(250000).toLocaleString('sv-SE')+' besökare');
 assert.equal(t({mal:5,enhet:'annat',kalla:null,varde:null}).tal,'okänt / 5','enheten annat har ingen etikett');
+// Besöksräknaren (091): besök unika per dag de senaste 30 dagarna. Aldrig besökt ger null, alltså okänt.
+assert.deepEqual(t({mal:500,enhet:'besokare',kalla:'besok',varde:37,verifierad:true}),{tal:'37 / 500 besök (30 dagar)',kalla:'mätt av besöksräknaren',okand:false});
+assert.deepEqual(t({mal:500,enhet:'besokare',kalla:'besok',varde:0,verifierad:true}),{tal:'0 / 500 besök (30 dagar)',kalla:'mätt av besöksräknaren',okand:false},'besökt förut men inte på 30 dagar är ett mätt 0');
+assert.deepEqual(t({mal:500,enhet:'besokare',kalla:'besok',varde:null,verifierad:false}),{tal:'okänt / 500 besök (30 dagar)',kalla:'mätvärde saknas',okand:true},'aldrig besökt är okänt, inte 0');
+assert.equal(t({mal:500,enhet:'besokare',kalla:'besok',varde:3,verifierad:false}).kalla,'mätvärde saknas','overifierat värde märks inte som mätt');
 assert.equal(ctx.projektMalText(null),null,'ingen rad: sidhuvudet visar fritexten');
 assert.equal(ctx.projektMalText({mal:null,enhet:null}),null,'inget mätbart mål: sidhuvudet visar fritexten');
 assert.equal(ctx.projektMalText(undefined),null);
@@ -21,7 +26,8 @@ assert.equal(ctx.projektMalText(undefined),null);
 assert(source.includes("sb.from('zeus_projekt_mal')")&&source.includes('schemaCheck(PROJEKT_MAL_SCHEMA,x)'),'vyn kontrolleras mot kontraktet');
 assert(source.includes("schemaCheck(RPC_SCHEMAS['zeus_projektmal_satt.args.schema'],args)"),'argumenten kontrolleras före anropet');
 assert.deepEqual(source.match(/sb\.rpc\('([a-z_]+)'/g),["sb.rpc('zeus_projektmal_satt'"],'bara zeus_projektmal_satt anropas');
-assert(source.includes("p_enhet:'betalda_kop',p_kalla:'stripe'"),'första versionen sätter mål i betalda köp via Stripe');
+assert(source.includes("'1':{enhet:'betalda_kop',kalla:'stripe'")&&source.includes("'2':{enhet:'besokare',kalla:'besok'"),'två källor: betalda köp via Stripe och besök via besöksräknaren');
+assert(source.includes('p_enhet:typ.enhet,p_kalla:typ.kalla'),'enhet och källa följer valet, aldrig en blandning');
 assert(!/service_role|SUPABASE_SERVICE|\)\.(insert|update|upsert|delete)\(/.test(source),'ingen servernyckel och ingen direkt skrivning');
 assert(source.includes('var projektMalCache')&&source.includes('if(!projektMalCache)return null;'),'sidhuvudet kan ritas innan modulen har laddats');
 assert(huvud.includes("typeof projektMalLas==='function'?projektMalLas(pid):null"),'sidhuvudet klarar sig utan 24e');
@@ -31,4 +37,4 @@ const navigation=fs.readFileSync(__dirname+'/src/js/14-navigation.js','utf8');
 const version=JSON.parse(fs.readFileSync(__dirname+'/version.json','utf8'));
 assert(navigation.includes('const SITE_BUILD = "'+version.version+'"'),'versionssignalen matchar version.json');
 assert(fs.readFileSync(__dirname+'/index.html','utf8').includes("sb.from('zeus_projekt_mal')"),'den byggda enkelfilen innehåller målet');
-console.log('PASS projektets mätbara mål: tal och aktuellt värde, verifierat via Stripe, okänt utan källa');
+console.log('PASS projektets mätbara mål: tal och aktuellt värde, verifierat via Stripe, mätt av besöksräknaren, okänt utan källa');
