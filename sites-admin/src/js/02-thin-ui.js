@@ -319,7 +319,6 @@ function renderProjectDrift(){
   if(!projectDriftReportLoaded)loadProjectDriftReport();
   if(typeof renderProjektForlopp==='function')renderProjektForlopp(row.project_id);
   if(typeof renderProjektProduktkrav==='function')renderProjektProduktkrav(row.project_id);
-  if(typeof renderProjektTillagg==='function')renderProjektTillagg(row.project_id);
 }
 async function loadProjectDriftReport(){
   if(projectDriftReportLoading)return;projectDriftReportLoading=true;const generation=thinGeneration;

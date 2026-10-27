@@ -47,8 +47,8 @@ function projektTillaggArgs(pid){
 }
 function projektTillaggUtkastSamma(u,args){return !!u&&String(u.text||'').trim()===args.p_text&&u.request_id===args.p_request_id&&u.bas_version===args.p_bas_version;}
 function renderProjektTillagg(pid){
-  const detail=$('projectDriftDetail');if(!detail||!pid)return;
-  let box=$('projektTillagg');if(!box){box=document.createElement('section');box.id='projektTillagg';box.className='project-forlopp';detail.append(box);}
+  const detail=$('projektVy');if(!detail||!pid)return;
+  let box=$('projektTillagg');if(!box){box=document.createElement('section');box.id='projektTillagg';box.className='project-forlopp';(detail.querySelector?.('.project-v2-main')||detail).append(box);}
   const rader=projektTillaggRader(pid),bas=projektTillaggBas(pid),u=projektTillaggUtkast[pid]||(projektTillaggUtkast[pid]={});
   const sig=JSON.stringify([pid,rader===undefined?'okänt':rader,bas===undefined?'okänt':bas,projektTillaggBusy]);
   if(box.dataset.sig===sig)return;

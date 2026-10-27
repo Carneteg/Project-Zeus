@@ -20,7 +20,7 @@ function schemaCheck(s,v){
  return false;
 }
 function miljo(){
- const els={projektTillaggText:{value:'Lägg till en sida för sponsorer'},projektTillaggMessage:{textContent:''},projectDriftDetail:{append(n){els[n.id]=n;}}};
+ const els={projektTillaggText:{value:'Lägg till en sida för sponsorer'},projektTillaggMessage:{textContent:''},projektVy:{querySelector(){return null;},append(n){els[n.id]=n;}}};
  els.projektTillagg={dataset:{pid:P},innerHTML:'',addEventListener(){},remove(){delete els.projektTillagg;}};
  let uuidNr=0;
  const m={els,calls:[],pending:[],msgs:[],loads:0};
