@@ -27,7 +27,7 @@ assert(!/service_role|SUPABASE_SERVICE/.test(source),'dashboarden innehåller in
 const layout=fs.readFileSync(__dirname+'/src/layout.html','utf8');
 const navigation=fs.readFileSync(__dirname+'/src/js/14-navigation.js','utf8');
 const version=JSON.parse(fs.readFileSync(__dirname+'/version.json','utf8'));
-assert(layout.includes('data-view-link="utveckling"'),'Utveckling kan nås från sidomenyn');
+assert(layout.includes('<span id="utveckling" hidden></span>'),'gamla länkar till Utveckling landar i Zeus bygglogg');
 // Versionen räknas upp vid varje publicering; provet låser att de två signalerna följs åt.
 assert(navigation.includes('const SITE_BUILD = "'+version.version+'"'),'versionssignalen matchar version.json');
 assert(!source.includes('class="utv-head"'),'vyn har inte ett duplicerat sidhuvud');

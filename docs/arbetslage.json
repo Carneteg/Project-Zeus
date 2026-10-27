@@ -1,4 +1,27 @@
 {
-  "beskrivning": "Zeus aktiva arbetsläge. Nollställt 2026-10-25 på ägarens begäran; äldre poster finns kvar i Git-historiken.",
-  "steg": []
+  "beskrivning": "Zeus backlogg och steg som inte är PR:er (147, scripts/arbetslage_synk.py). Tobias beslut 2026-10-27: detta är den prioriterade backloggen; ordningen i listan är prioriteten. Ändras i en PR. Läge: pågår, väntar, stoppad, ej påbörjad eller klar. Ansvarig: claude, codex eller tobias. Visas i Kommandobryggan under Zeus bygglogg.",
+  "steg": [
+    {"nyckel": "drift-160-170", "lage": "stoppad", "sak": "Samlad drift av migrationerna 160–170 med ny växel", "omrade": "Drift", "ansvarig": "tobias",
+     "vantar_pa": "#263 granskad och mergad, rättad driftordning för 169, tömd uppdragskö och ditt ja", "nasta": "Torrkörning i isolerad databas, sedan ett samordnat driftfönster"},
+    {"nyckel": "okand-kostnad-2kr", "lage": "stoppad", "sak": "Stämma av 2 kr okänd kostnad från Kain", "omrade": "Budget", "ansvarig": "tobias",
+     "vantar_pa": "Ditt belopp: 0 kr eller den verkliga kostnaden", "nasta": "Ägaravstämning av reservationen"},
+    {"nyckel": "g0-kontrakt", "lage": "stoppad", "sak": "G0-kontrakt: autonomi och capabilities", "omrade": "Styrning", "ansvarig": "tobias",
+     "vantar_pa": "Ditt ja att starta", "nasta": "Egen draft-PR med docs/cloud/AUTONOMY-CAPABILITY-CONTRACT.md"},
+    {"nyckel": "arbetslage-synk", "lage": "väntar", "sak": "Schemalagd synk av arbetsläget", "omrade": "Workflow", "ansvarig": "codex",
+     "vantar_pa": "Codex workflow-scope", "nasta": "Kör scripts/arbetslage_synk.py schemalagt så att bygglogg visar aktuellt läge"},
+    {"nyckel": "dash-projektsida", "lage": "ej påbörjad", "sak": "Projektsidans sidhuvud och områdesflikar", "omrade": "Kommandobryggan", "ansvarig": "claude",
+     "nasta": "Fas, mål, budget, Zeus arbetar nu med, samt Produkt, Marknadsföring, Försäljning och Support"},
+    {"nyckel": "dash-portfolj", "lage": "ej påbörjad", "sak": "Projektportfölj med områden per projekt", "omrade": "Kommandobryggan", "ansvarig": "claude",
+     "nasta": "Tabell med fas, status, områdesprickar, intäkt och nästa steg"},
+    {"nyckel": "dash-oversikt", "lage": "ej påbörjad", "sak": "Ingångsrader för Zeus och projekt på Översikt", "omrade": "Kommandobryggan", "ansvarig": "claude",
+     "nasta": "Klickbara rader till Zeus bygglogg och Projekt"},
+    {"nyckel": "rad-per-dygn-10", "lage": "ej påbörjad", "sak": "Sätta rad.per_dygn till 10", "omrade": "Drift", "ansvarig": "claude",
+     "vantar_pa": "Drift av 160–170 och ditt ja", "nasta": "Inställningsändring i produktion; idévägen räknas mot samma tak"},
+    {"nyckel": "support-omrade", "lage": "ej påbörjad", "sak": "Supportområde i databasen", "omrade": "Databas", "ansvarig": "claude",
+     "nasta": "Förslag på område för uppdrag så att support kan visas per projekt"},
+    {"nyckel": "rost-idekort", "lage": "ej påbörjad", "sak": "Röst till idékort", "omrade": "Idéer", "ansvarig": "claude",
+     "nasta": "Transkribering via växelns befintliga leverantörer, sedan en brief för godkännande"},
+    {"nyckel": "rapportmall", "lage": "ej påbörjad", "sak": "Rapportmall med resultat, åtgärd och ansvar", "omrade": "Rapporter", "ansvarig": "claude",
+     "nasta": "Utöka leveransrapporten med föreslagen åtgärd och ansvarig"}
+  ]
 }
