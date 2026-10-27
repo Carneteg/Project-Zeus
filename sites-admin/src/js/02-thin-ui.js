@@ -37,6 +37,7 @@ VIEW_SCHEMAS.zeus_modul_anrop=@contract("views/zeus_modul_anrop.row.schema.json"
 VIEW_SCHEMAS.zeus_projekt_forlopp=@contract("views/zeus_projekt_forlopp.row.schema.json");
 VIEW_SCHEMAS.zeus_projekt_infrastruktur=@contract("views/zeus_projekt_infrastruktur.row.schema.json");
 VIEW_SCHEMAS.zeus_projekt_produktkrav=@contract("views/zeus_projekt_produktkrav.row.schema.json");
+VIEW_SCHEMAS.zeus_projekt_tillagg_status=@contract("views/zeus_projekt_tillagg_status.row.schema.json");
 VIEW_SCHEMAS.zeus_uppdrag_blockerade=@contract("views/zeus_uppdrag_blockerade.row.schema.json");
 VIEW_SCHEMAS.zeus_arbetslage=@contract("views/zeus_arbetslage.row.schema.json");
 const THIN_TABLES={
@@ -50,6 +51,7 @@ const THIN_TABLES={
   zeus_projekt_forlopp:()=>sb.from("zeus_projekt_forlopp"),
   zeus_projekt_infrastruktur:()=>sb.from('zeus_projekt_infrastruktur'),
   zeus_projekt_produktkrav:()=>sb.from('zeus_projekt_produktkrav'),
+  zeus_projekt_tillagg_status:()=>sb.from('zeus_projekt_tillagg_status'),
   zeus_workspaces:()=>sb.from("zeus_workspaces"),zeus_workspace_oversikt:()=>sb.from("zeus_workspace_oversikt"),
   zeus_providers:()=>sb.from("zeus_providers"),zeus_routing:()=>sb.from("zeus_routing"),
   zeus_model_locks:()=>sb.from("zeus_model_locks"),zeus_model_prices:()=>sb.from("zeus_model_prices"),
@@ -72,7 +74,7 @@ const driftBusy=new Set(),driftUncertain=new Set();
 const thinActions=new Map();let thinActionId=0;
 function thinMessage(s){($("projectDriftMessage")||$("thinMessage")).textContent=s;}
 function thinAction(fn,label,disabled=false){const id=String(++thinActionId);thinActions.set(id,fn);return `<button type="button" data-thin-action="${id}" ${disabled?'disabled':''}>${esc(label)}</button>`;}
-function resetThin(){resetDriftStatus();if(typeof resetOutreach==='function')resetOutreach();if(typeof resetIdeas==='function')resetIdeas();if(typeof resetArchive==='function')resetArchive();if(typeof resetCosts==='function')resetCosts();if(typeof resetProduktkrav==='function')resetProduktkrav();++thinGeneration;reviewSelection.clear();proposalBusy=false;proposalUncertain=false;deliveryBusy.clear();$('proposalTitle').value='';$('proposalMessage').textContent='';$('proposalReset').hidden=true;$('enqueue').disabled=true;timeBusy=false;timeUncertain=false;$('timeMinutes').value='';$('timeNote').value='';$('timeMessage').textContent='';$('timeEntries').innerHTML='';$('timeSave').disabled=true;driftBusy.clear();driftUncertain.clear();$('driftFelko').innerHTML='';$('driftMessage').textContent='';thinReady=false;thinLoaded=false;thinDirty=false;thinWorkspace=null;thinData={};projectDriftReport=null;projectDriftReportLoaded=false;projectDriftReportLoading=false;thinActions.clear();buildPending=null;ZEUS_WORKSPACE_ID=null;$('buildSend').disabled=true;['thinStats','thinCalls','thinRecommendations','thinAudit','thinApproved','thinPricesToday','buildList','overviewGates','deliveryStatus','deliveryMessage','overviewTime','overviewBudget','overviewStability','overviewSelftests','reviewSkills','proposalCouncils'].forEach(id=>$(id).innerHTML='');document.querySelectorAll('.setting-body').forEach(n=>{n.innerHTML='Väntar på inloggning.';});}
+function resetThin(){resetDriftStatus();if(typeof resetOutreach==='function')resetOutreach();if(typeof resetIdeas==='function')resetIdeas();if(typeof resetArchive==='function')resetArchive();if(typeof resetCosts==='function')resetCosts();if(typeof resetProduktkrav==='function')resetProduktkrav();if(typeof resetProjektTillagg==='function')resetProjektTillagg();++thinGeneration;reviewSelection.clear();proposalBusy=false;proposalUncertain=false;deliveryBusy.clear();$('proposalTitle').value='';$('proposalMessage').textContent='';$('proposalReset').hidden=true;$('enqueue').disabled=true;timeBusy=false;timeUncertain=false;$('timeMinutes').value='';$('timeNote').value='';$('timeMessage').textContent='';$('timeEntries').innerHTML='';$('timeSave').disabled=true;driftBusy.clear();driftUncertain.clear();$('driftFelko').innerHTML='';$('driftMessage').textContent='';thinReady=false;thinLoaded=false;thinDirty=false;thinWorkspace=null;thinData={};projectDriftReport=null;projectDriftReportLoaded=false;projectDriftReportLoading=false;thinActions.clear();buildPending=null;ZEUS_WORKSPACE_ID=null;$('buildSend').disabled=true;['thinStats','thinCalls','thinRecommendations','thinAudit','thinApproved','thinPricesToday','buildList','overviewGates','deliveryStatus','deliveryMessage','overviewTime','overviewBudget','overviewStability','overviewSelftests','reviewSkills','proposalCouncils'].forEach(id=>$(id).innerHTML='');document.querySelectorAll('.setting-body').forEach(n=>{n.innerHTML='Väntar på inloggning.';});}
 function thinTable(headers,rows){return rows.length?'<div class="table-scroll"><table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="muted">Inga registrerade data.</p>';}
 function thinMoney(v){return v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('sv-SE',{minimumFractionDigits:2,maximumFractionDigits:4})+' kr';}
 // 131: projektuppdrag ligger i arbetsytan projekt (081); deras blockerare ska synas bredvid Zeus egna.
@@ -86,6 +88,7 @@ async function thinRead(table){
   if(table==='zeus_selftest_logg')q=q.order('kord_at',{ascending:false}).limit(200);
   if(table==='zeus_projekt_drift')q=q.order('godkand_at',{ascending:false});
   if(table==='zeus_projekt_produktkrav')q=q.order('version',{ascending:false}).limit(200);
+  if(table==='zeus_projekt_tillagg_status')q=q.order('uppdaterad_at',{ascending:false}).limit(200);
   if(table==='zeus_rad_status')q=q.eq('arbetsyta','zeus').order('created_at',{ascending:false});
   if(table==='zeus_felko')q=q.eq('arbetsyta','zeus').order('felko_at',{ascending:false}).limit(100);
   if(table==='zeus_uppdrag_blockerade')q=q.in('arbetsyta',BLOCKERADE_ARBETSYTOR).order('created_at',{ascending:true}).limit(50);
@@ -316,6 +319,7 @@ function renderProjectDrift(){
   if(!projectDriftReportLoaded)loadProjectDriftReport();
   if(typeof renderProjektForlopp==='function')renderProjektForlopp(row.project_id);
   if(typeof renderProjektProduktkrav==='function')renderProjektProduktkrav(row.project_id);
+  if(typeof renderProjektTillagg==='function')renderProjektTillagg(row.project_id);
 }
 async function loadProjectDriftReport(){
   if(projectDriftReportLoading)return;projectDriftReportLoading=true;const generation=thinGeneration;

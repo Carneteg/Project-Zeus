@@ -74,7 +74,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-25-zeus-dialog-v1";
+const SITE_BUILD = "2026-10-27-projekttillagg-v1";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -84,7 +84,7 @@ setInterval(async () => {
   } catch { /* Data connection has its own visible status. */ }
 }, 60000);
 $("reloadSite").onclick = () => {
-  const dirty = ideaEditing || ideaBusy || ideaUploadBusy || $('ideaText').value.trim() || $('ideaNote').value.trim() || $('ideaFile').files.length || [...$("ideaCreate").elements].some(t=>t.value?.trim()) || thinDirty || [...document.querySelectorAll("#proposalTitle,#goal,#buildTitle,#buildDescription,#schName,#schGoal,#liveNudge,#keyValue,#keyJson,#keyLabel,#timeNote,#irrText")].some(t => t.value.trim());
+  const dirty = ideaEditing || ideaBusy || ideaUploadBusy || $('ideaText').value.trim() || $('ideaNote').value.trim() || $('ideaFile').files.length || [...$("ideaCreate").elements].some(t=>t.value?.trim()) || thinDirty || (typeof projektTillaggHarUtkast==='function'&&projektTillaggHarUtkast()) || [...document.querySelectorAll("#proposalTitle,#goal,#buildTitle,#buildDescription,#schName,#schGoal,#liveNudge,#keyValue,#keyJson,#keyLabel,#timeNote,#irrText")].some(t => t.value.trim());
   if (!dirty || confirm("Du har oskickad text. Ladda om och ta bort den?")) location.reload();
 };
 window.addEventListener("offline", () => {$("syncStatus").textContent = "Offline — data kan vara gamla";updateCommandOverview();});

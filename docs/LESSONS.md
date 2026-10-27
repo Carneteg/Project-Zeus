@@ -645,3 +645,8 @@ session och en tidigare checkpoint. Saknad/fel session, minskande eller
 felaktiga räknare och osäker transport ska behålla reservationen och stoppa
 utan automatisk fallback.
 
+
+
+### 2026-10-27 — Idempotensnyckeln följer det skickade utkastet
+
+När ägaren skickar ett projekttillägg ska samma text behålla request-id och basversion över ett osäkert nätfel, så att ett nytt försök inte skapar en dubblett. Om ägaren skriver ny text medan det första anropet väntar är den texten ett nytt utkast med ny idempotensnyckel och får inte raderas av det äldre kvittot. Bind sena svar till session, klient och projekt; behandla läsfel som okänt och låt databasen ensam äga kravversion, mandat och budget.
