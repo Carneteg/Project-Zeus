@@ -109,7 +109,10 @@ class LauncherTests(unittest.TestCase):
             IsolatedLauncher(self.policy()).prepare()
 
     def test_poisoned_filter_and_textconv_config_are_rejected(self) -> None:
-        for key in ("filter.evil.clean", "diff.evil.textconv", "core.hooksPath"):
+        for key in (
+            "filter.evil.clean", "diff.evil.textconv", "core.hooksPath",
+            "uploadpack.packObjectsHook", "core.alternateRefsCommand", "protocol.ext.allow",
+        ):
             with self.subTest(key=key):
                 subprocess.run(("git", "-C", str(self.repo), "config", key, "/bin/true"), check=True)
                 with self.assertRaisesRegex(IsolationBlocked, "config contains"):
@@ -128,7 +131,10 @@ class LauncherTests(unittest.TestCase):
                 ).strip()
                 with self.assertRaisesRegex(IsolationBlocked, "attributes"):
                     IsolatedLauncher(self.policy()).prepare()
-                subprocess.run(("git", "-C", str(self.repo), "rm", "-q", ".gitattributes"), check=True)
+                subprocess.run(
+                    ("git", "-C", str(self.repo), "rm", "-q", ".gitattributes"),
+                    check=True, stderr=subprocess.DEVNULL,
+                )
                 subprocess.run(("git", "-C", str(self.repo), "commit", "-q", "-m", f"attributes-clean-{index}"), check=True)
                 self.base = subprocess.check_output(
                     ("git", "-C", str(self.repo), "rev-parse", "HEAD"), text=True
