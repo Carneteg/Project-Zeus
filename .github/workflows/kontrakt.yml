@@ -68,13 +68,14 @@ jobs:
         run: |
           node tests/test_dashboard.mjs sites-admin/index.html
           node tests/test_dashboard.mjs admin/index.html
-      - name: Chromium för användarresan
+      - name: Playwright för användarresan
         run: |
           python3 -m pip install --quiet "playwright==1.56.0"
-          python3 -m playwright install --with-deps chromium
+          google-chrome --version
       - name: Användarresa i webbläsare, idé från fil (Supabase fejkad)
         env:
           ZEUS_KRAV_WEBBLASARE: "1"
+          ZEUS_WEBBLASARKANAL: "chrome"
         run: python3 -m unittest tests.test_resa_ide -v
 
   databas:
