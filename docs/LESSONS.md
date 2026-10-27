@@ -650,3 +650,8 @@ utan automatisk fallback.
 ### 2026-10-27 — Idempotensnyckeln följer det skickade utkastet
 
 När ägaren skickar ett projekttillägg ska samma text behålla request-id och basversion över ett osäkert nätfel, så att ett nytt försök inte skapar en dubblett. Om ägaren skriver ny text medan det första anropet väntar är den texten ett nytt utkast med ny idempotensnyckel och får inte raderas av det äldre kvittot. Bind sena svar till session, klient och projekt; behandla läsfel som okänt och låt databasen ensam äga kravversion, mandat och budget.
+
+
+### 2026-10-27 — En global listgräns får inte bli falsk tomhistorik
+
+När en owner-vy läses för flera projekt får en global `limit` inte följas av klientfiltrering och sedan visas som "inga poster". Paginerad läsning ska antingen nå den efterfrågade projektraden eller stanna i uttryckligt okänt läge vid fel eller säker maxgräns; ett ofullständigt utsnitt är aldrig bevis på tom historik.

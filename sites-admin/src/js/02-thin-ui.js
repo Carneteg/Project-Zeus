@@ -80,7 +80,18 @@ function thinMoney(v){return v===null||v===undefined||!Number.isFinite(Number(v)
 // 131: projektuppdrag ligger i arbetsytan projekt (081); deras blockerare ska synas bredvid Zeus egna.
 const BLOCKERADE_ARBETSYTOR=['zeus','projekt'];
 function rowScope(table,row){if(['zeus_felko','zeus_rad_status'].includes(table))return row.arbetsyta==='zeus';if(table==='zeus_uppdrag_blockerade')return BLOCKERADE_ARBETSYTOR.includes(row.arbetsyta);return table==='zeus_workspaces'||table==='zeus_workspace_oversikt'?row.id===thinWorkspace?.id:['zeus_model_locks','agent_schedules','zeus_vaxel_statistik','zeus_vaxel_log'].includes(table)?row.workspace_id===thinWorkspace?.id:true;}
+async function thinReadProjektTillagg(){
+  const rows=[];
+  for(let start=0;start<5000;start+=200){
+    const {data,error}=await THIN_TABLES.zeus_projekt_tillagg_status().select('*').order('uppdaterad_at',{ascending:false}).range(start,start+199);
+    if(error||!Array.isArray(data)||data.some(row=>!schemaCheck(VIEW_SCHEMAS.zeus_projekt_tillagg_status,row)))return {rows:[],error:true};
+    rows.push(...data.filter(r=>rowScope('zeus_projekt_tillagg_status',r)));
+    if(data.length<200)return {rows,error:false};
+  }
+  return {rows:[],error:true};
+}
 async function thinRead(table){
+  if(table==='zeus_projekt_tillagg_status')return thinReadProjektTillagg();
   let q=THIN_TABLES[table]().select('*');
   if(table==='zeus_tidslogg')q=q.order('created_at',{ascending:false}).limit(20);
   if(table==='zeus_drift_dygn')q=q.order('dag',{ascending:false}).limit(14);
@@ -88,7 +99,6 @@ async function thinRead(table){
   if(table==='zeus_selftest_logg')q=q.order('kord_at',{ascending:false}).limit(200);
   if(table==='zeus_projekt_drift')q=q.order('godkand_at',{ascending:false});
   if(table==='zeus_projekt_produktkrav')q=q.order('version',{ascending:false}).limit(200);
-  if(table==='zeus_projekt_tillagg_status')q=q.order('uppdaterad_at',{ascending:false}).limit(200);
   if(table==='zeus_rad_status')q=q.eq('arbetsyta','zeus').order('created_at',{ascending:false});
   if(table==='zeus_felko')q=q.eq('arbetsyta','zeus').order('felko_at',{ascending:false}).limit(100);
   if(table==='zeus_uppdrag_blockerade')q=q.in('arbetsyta',BLOCKERADE_ARBETSYTOR).order('created_at',{ascending:true}).limit(50);

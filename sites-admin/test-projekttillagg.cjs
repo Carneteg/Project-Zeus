@@ -52,11 +52,21 @@ const tick=()=>new Promise(r=>setImmediate(r));
  assert(tabsSource.includes("if(typeof renderProjektTillagg==='function')renderProjektTillagg(id);"),'rutan monteras på projektets egen flik');
  assert(!thinSource.includes("renderProjektTillagg(row.project_id)"),'den äldre projektdetaljen skapar inte ett andra formulär med dubbla id:n');
  assert(thinSource.includes("VIEW_SCHEMAS.zeus_projekt_tillagg_status")&&thinSource.includes("sb.from('zeus_projekt_tillagg_status')"),'statusvyn valideras och läses');
+ assert(thinSource.includes("async function thinReadProjektTillagg()")&&thinSource.includes(".range(start,start+199)")&&!thinSource.includes("zeus_projekt_tillagg_status')q=q.order('uppdaterad_at',{ascending:false}).limit(200)"),'tilläggshistoriken pagineras och får inte kapas globalt');
  assert(thinSource.includes("resetProjektTillagg()")&&navSource.includes("projektTillaggHarUtkast()"),'utloggning rensar och omladdning skyddar utkast');
  console.log('PASS projekttillägg renderas projektisolerat, escapad och fail-closed vid okänd läsning');
 }
 
 (async()=>{
+ // En annan projekthistorik får fylla första sidan utan att äldre projektrader försvinner.
+ const p0=thinSource.indexOf('async function thinReadProjektTillagg()'),p1=thinSource.indexOf('async function thinRead(table)',p0);
+ assert(p0>0&&p1>p0,'den paginerade läsaren finns som egen funktion');
+ const pages=[Array.from({length:200},(_,i)=>({project_id:Q,tillagg_id:i+1})),[{project_id:P,tillagg_id:201}]];
+ const pctx={THIN_TABLES:{zeus_projekt_tillagg_status:()=>({select(){return this;},order(){return this;},range(start){return {data:pages[start/200]||[],error:null};}})},
+  VIEW_SCHEMAS:{zeus_projekt_tillagg_status:{}},schemaCheck:()=>true,rowScope:()=>true};
+ vm.createContext(pctx);vm.runInContext(thinSource.slice(p0,p1),pctx);
+ const all=await pctx.thinReadProjektTillagg();assert.strictEqual(all.error,false);assert.strictEqual(all.rows.length,201);assert(all.rows.some(r=>r.project_id===P),'andra sidan läses in');
+
  // Normal väg och dubbelklick: exakt ett RPC, kontrakterade argument och ny läsning.
  let m=miljo(),k=m.c.projektTillaggSkicka(P);await tick();
  assert(m.busy());m.c.projektTillaggSkicka(P);assert.strictEqual(m.calls.length,1);
