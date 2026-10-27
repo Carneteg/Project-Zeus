@@ -13,9 +13,7 @@
   "entries": [
     {
       "id": "routellm",
-      "project_scopes": [
-        "zeus-core"
-      ],
+      "project_scopes": ["zeus-core"],
       "repository": {
         "full_name": "lm-sys/RouteLLM",
         "url": "https://github.com/lm-sys/RouteLLM",
@@ -33,11 +31,7 @@
         "scope": "selected source files",
         "notice": "Preserve the upstream license and applicable notices.",
         "evidence": [
-          {
-            "kind": "archive_member",
-            "path": "RouteLLM-main/LICENSE",
-            "fingerprint_sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1"
-          }
+          {"kind": "archive_member", "path": "RouteLLM-main/LICENSE", "fingerprint_sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1"}
         ]
       },
       "decision": {
@@ -64,23 +58,15 @@
         "Routing and embedding overhead must be included in total cost."
       ],
       "planning_estimate_hours": {
-        "build_without_reference": {
-          "min": 40,
-          "max": 80
-        },
-        "adapt_with_reference": {
-          "min": 12,
-          "max": 24
-        },
+        "build_without_reference": {"min": 40, "max": 80},
+        "adapt_with_reference": {"min": 12, "max": 24},
         "confidence": "low",
         "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
       }
     },
     {
       "id": "litellm",
-      "project_scopes": [
-        "zeus-core"
-      ],
+      "project_scopes": ["zeus-core"],
       "repository": {
         "full_name": "BerriAI/litellm",
         "url": "https://github.com/BerriAI/litellm",
@@ -98,11 +84,7 @@
         "scope": "selected non-enterprise source files",
         "notice": "Enterprise paths are excluded.",
         "evidence": [
-          {
-            "kind": "archive_member",
-            "path": "litellm-main/LICENSE",
-            "fingerprint_sha256": "b170d6bf8e8835dd357e011681db028f4d51e2fb0ea892058f56e01fb39b8273"
-          }
+          {"kind": "archive_member", "path": "litellm-main/LICENSE", "fingerprint_sha256": "b170d6bf8e8835dd357e011681db028f4d51e2fb0ea892058f56e01fb39b8273"}
         ]
       },
       "decision": {
@@ -129,23 +111,15 @@
         "A repeated event can be legitimate; diagnostics must precede blocking policy."
       ],
       "planning_estimate_hours": {
-        "build_without_reference": {
-          "min": 32,
-          "max": 64
-        },
-        "adapt_with_reference": {
-          "min": 10,
-          "max": 20
-        },
+        "build_without_reference": {"min": 32, "max": 64},
+        "adapt_with_reference": {"min": 10, "max": 20},
         "confidence": "low",
         "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
       }
     },
     {
       "id": "langfuse",
-      "project_scopes": [
-        "zeus-core"
-      ],
+      "project_scopes": ["zeus-core"],
       "repository": {
         "full_name": "langfuse/langfuse",
         "url": "https://github.com/langfuse/langfuse",
@@ -163,11 +137,7 @@
         "scope": "selected non-EE source files only",
         "notice": "Enterprise-licensed paths are excluded.",
         "evidence": [
-          {
-            "kind": "archive_member",
-            "path": "langfuse-main/LICENSE",
-            "fingerprint_sha256": "9ee6ca42e813fb58bcad18bed834438503bcc997da3b452d3f9ad4af4292b6b3"
-          }
+          {"kind": "archive_member", "path": "langfuse-main/LICENSE", "fingerprint_sha256": "9ee6ca42e813fb58bcad18bed834438503bcc997da3b452d3f9ad4af4292b6b3"}
         ]
       },
       "decision": {
@@ -194,23 +164,15 @@
         "Do not deploy a duplicate observability/control stack."
       ],
       "planning_estimate_hours": {
-        "build_without_reference": {
-          "min": 24,
-          "max": 48
-        },
-        "adapt_with_reference": {
-          "min": 8,
-          "max": 16
-        },
+        "build_without_reference": {"min": 24, "max": 48},
+        "adapt_with_reference": {"min": 8, "max": 16},
         "confidence": "low",
         "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
       }
     },
     {
       "id": "autogen",
-      "project_scopes": [
-        "zeus-core"
-      ],
+      "project_scopes": ["zeus-core"],
       "repository": {
         "full_name": "microsoft/autogen",
         "url": "https://github.com/microsoft/autogen",
@@ -228,11 +190,7 @@
         "scope": "selected code files; documentation has separate CC-BY-4.0 terms",
         "notice": "Use code only unless documentation attribution is handled separately.",
         "evidence": [
-          {
-            "kind": "archive_member",
-            "path": "autogen-main/LICENSE-CODE",
-            "fingerprint_sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
-          }
+          {"kind": "archive_member", "path": "autogen-main/LICENSE-CODE", "fingerprint_sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"}
         ]
       },
       "decision": {
@@ -259,23 +217,15 @@
         "Local reset must not reset persistent budget, attempts, or mandate."
       ],
       "planning_estimate_hours": {
-        "build_without_reference": {
-          "min": 16,
-          "max": 32
-        },
-        "adapt_with_reference": {
-          "min": 6,
-          "max": 12
-        },
+        "build_without_reference": {"min": 16, "max": 32},
+        "adapt_with_reference": {"min": 6, "max": 12},
         "confidence": "low",
         "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
       }
     },
     {
       "id": "crewai",
-      "project_scopes": [
-        "zeus-core"
-      ],
+      "project_scopes": ["zeus-core"],
       "repository": {
         "full_name": "crewAIInc/crewAI",
         "url": "https://github.com/crewAIInc/crewAI",
@@ -293,11 +243,7 @@
         "scope": "selected source files",
         "notice": "Preserve the upstream license.",
         "evidence": [
-          {
-            "kind": "archive_member",
-            "path": "crewAI-main/LICENSE",
-            "fingerprint_sha256": "28868731966f4aa37f02879839aabc797137e27ddde4e274ef9cf965f9a71774"
-          }
+          {"kind": "archive_member", "path": "crewAI-main/LICENSE", "fingerprint_sha256": "28868731966f4aa37f02879839aabc797137e27ddde4e274ef9cf965f9a71774"}
         ]
       },
       "decision": {
@@ -324,23 +270,15 @@
         "SQLite persistence is a reference only; Zeus authority remains in its existing database."
       ],
       "planning_estimate_hours": {
-        "build_without_reference": {
-          "min": 24,
-          "max": 48
-        },
-        "adapt_with_reference": {
-          "min": 8,
-          "max": 16
-        },
+        "build_without_reference": {"min": 24, "max": 48},
+        "adapt_with_reference": {"min": 8, "max": 16},
         "confidence": "low",
         "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
       }
     },
     {
       "id": "openclaw",
-      "project_scopes": [
-        "zeus-core"
-      ],
+      "project_scopes": ["zeus-core"],
       "repository": {
         "full_name": "openclaw/openclaw",
         "url": "https://github.com/openclaw/openclaw",
@@ -358,11 +296,7 @@
         "scope": "selected source files",
         "notice": "Preserve the upstream license.",
         "evidence": [
-          {
-            "kind": "archive_member",
-            "path": "openclaw-main/LICENSE",
-            "fingerprint_sha256": "9efd316ecf1c4c60f6fd5d26433142fff2b6794d7d328e9bc6179b29bf9c82a4"
-          }
+          {"kind": "archive_member", "path": "openclaw-main/LICENSE", "fingerprint_sha256": "9efd316ecf1c4c60f6fd5d26433142fff2b6794d7d328e9bc6179b29bf9c82a4"}
         ]
       },
       "decision": {
@@ -389,23 +323,15 @@
         "Do not import the whole platform or its execution surface."
       ],
       "planning_estimate_hours": {
-        "build_without_reference": {
-          "min": 16,
-          "max": 32
-        },
-        "adapt_with_reference": {
-          "min": 6,
-          "max": 12
-        },
+        "build_without_reference": {"min": 16, "max": 32},
+        "adapt_with_reference": {"min": 6, "max": 12},
         "confidence": "low",
         "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
       }
     },
     {
       "id": "langgraph",
-      "project_scopes": [
-        "zeus-core"
-      ],
+      "project_scopes": ["zeus-core"],
       "repository": {
         "full_name": "langchain-ai/langgraph",
         "url": "https://github.com/langchain-ai/langgraph",
@@ -423,16 +349,8 @@
         "scope": "selected core and checkpoint source files",
         "notice": "Preserve applicable root and checkpoint adapter licenses.",
         "evidence": [
-          {
-            "kind": "archive_member",
-            "path": "langgraph-main/LICENSE",
-            "fingerprint_sha256": "d9bb52f2e3540d60ff50d8f0f5b6ba649b7fd346948c4c3d086c8afb120763c7"
-          },
-          {
-            "kind": "archive_member",
-            "path": "langgraph-main/libs/checkpoint/LICENSE",
-            "fingerprint_sha256": "d9bb52f2e3540d60ff50d8f0f5b6ba649b7fd346948c4c3d086c8afb120763c7"
-          }
+          {"kind": "archive_member", "path": "langgraph-main/LICENSE", "fingerprint_sha256": "d9bb52f2e3540d60ff50d8f0f5b6ba649b7fd346948c4c3d086c8afb120763c7"},
+          {"kind": "archive_member", "path": "langgraph-main/libs/checkpoint/LICENSE", "fingerprint_sha256": "d9bb52f2e3540d60ff50d8f0f5b6ba649b7fd346948c4c3d086c8afb120763c7"}
         ]
       },
       "decision": {
@@ -459,23 +377,15 @@
         "Do not introduce a parallel workflow state authority."
       ],
       "planning_estimate_hours": {
-        "build_without_reference": {
-          "min": 24,
-          "max": 48
-        },
-        "adapt_with_reference": {
-          "min": 8,
-          "max": 16
-        },
+        "build_without_reference": {"min": 24, "max": 48},
+        "adapt_with_reference": {"min": 8, "max": 16},
         "confidence": "low",
         "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
       }
     },
     {
       "id": "temporal",
-      "project_scopes": [
-        "zeus-core"
-      ],
+      "project_scopes": ["zeus-core"],
       "repository": {
         "full_name": "temporalio/temporal",
         "url": "https://github.com/temporalio/temporal",
@@ -493,11 +403,7 @@
         "scope": "selected source files",
         "notice": "Preserve the upstream license and copyright notices.",
         "evidence": [
-          {
-            "kind": "archive_member",
-            "path": "temporal-main/LICENSE",
-            "fingerprint_sha256": "6aab9afd99ceb1dcaf6a0d91386b46baef9bce17ae4006044e0f231e31430b69"
-          }
+          {"kind": "archive_member", "path": "temporal-main/LICENSE", "fingerprint_sha256": "6aab9afd99ceb1dcaf6a0d91386b46baef9bce17ae4006044e0f231e31430b69"}
         ]
       },
       "decision": {
@@ -524,23 +430,15 @@
         "Do not deploy the Temporal server without measured benefit and budget."
       ],
       "planning_estimate_hours": {
-        "build_without_reference": {
-          "min": 16,
-          "max": 32
-        },
-        "adapt_with_reference": {
-          "min": 6,
-          "max": 12
-        },
+        "build_without_reference": {"min": 16, "max": 32},
+        "adapt_with_reference": {"min": 6, "max": 12},
         "confidence": "low",
         "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
       }
     },
     {
       "id": "rea",
-      "project_scopes": [
-        "zeus-core"
-      ],
+      "project_scopes": ["zeus-core"],
       "repository": {
         "full_name": "morluto/rea",
         "url": "https://github.com/morluto/rea",
@@ -558,11 +456,7 @@
         "scope": "selected evidence-ledger source files",
         "notice": "The reverse-engineering runtime and its third-party binaries are excluded.",
         "evidence": [
-          {
-            "kind": "archive_member",
-            "path": "rea-main/LICENSE",
-            "fingerprint_sha256": "798f9e4d18e49b30bf2f12696c8ced73dc4e1413da375a333d01281543a1ea8b"
-          }
+          {"kind": "archive_member", "path": "rea-main/LICENSE", "fingerprint_sha256": "798f9e4d18e49b30bf2f12696c8ced73dc4e1413da375a333d01281543a1ea8b"}
         ]
       },
       "decision": {
@@ -583,23 +477,15 @@
         "Reported pass status must remain distinct from verified delivery."
       ],
       "planning_estimate_hours": {
-        "build_without_reference": {
-          "min": 12,
-          "max": 24
-        },
-        "adapt_with_reference": {
-          "min": 4,
-          "max": 8
-        },
+        "build_without_reference": {"min": 12, "max": 24},
+        "adapt_with_reference": {"min": 4, "max": 8},
         "confidence": "low",
         "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
       }
     },
     {
       "id": "vllm",
-      "project_scopes": [
-        "zeus-core"
-      ],
+      "project_scopes": ["zeus-core"],
       "repository": {
         "full_name": "vllm-project/vllm",
         "url": "https://github.com/vllm-project/vllm",
@@ -617,11 +503,7 @@
         "scope": "selected source and test files",
         "notice": "Preserve SPDX and upstream notices.",
         "evidence": [
-          {
-            "kind": "archive_member",
-            "path": "vllm-main/LICENSE",
-            "fingerprint_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
-          }
+          {"kind": "archive_member", "path": "vllm-main/LICENSE", "fingerprint_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"}
         ]
       },
       "decision": {
@@ -648,23 +530,15 @@
         "Lexical depth checks do not replace strict parsing and node limits."
       ],
       "planning_estimate_hours": {
-        "build_without_reference": {
-          "min": 12,
-          "max": 24
-        },
-        "adapt_with_reference": {
-          "min": 4,
-          "max": 8
-        },
+        "build_without_reference": {"min": 12, "max": 24},
+        "adapt_with_reference": {"min": 4, "max": 8},
         "confidence": "low",
         "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
       }
     },
     {
       "id": "fastpix-supabase",
-      "project_scopes": [
-        "zeus-core"
-      ],
+      "project_scopes": ["zeus-core"],
       "repository": {
         "full_name": "FastPix/fastpix-supabase",
         "url": "https://github.com/FastPix/fastpix-supabase",
@@ -682,11 +556,7 @@
         "scope": "selected source and migration files",
         "notice": "Preserve the upstream license.",
         "evidence": [
-          {
-            "kind": "archive_member",
-            "path": "fastpix-supabase-main/LICENSE",
-            "fingerprint_sha256": "7ecd989fb962a2fd72fc04827b516acf4ab09ee32c7af09da5f68dcdeefa24e8"
-          }
+          {"kind": "archive_member", "path": "fastpix-supabase-main/LICENSE", "fingerprint_sha256": "7ecd989fb962a2fd72fc04827b516acf4ab09ee32c7af09da5f68dcdeefa24e8"}
         ]
       },
       "decision": {
@@ -714,24 +584,15 @@
         "Crash after external effect and before delete can duplicate the effect."
       ],
       "planning_estimate_hours": {
-        "build_without_reference": {
-          "min": 20,
-          "max": 40
-        },
-        "adapt_with_reference": {
-          "min": 8,
-          "max": 16
-        },
+        "build_without_reference": {"min": 20, "max": 40},
+        "adapt_with_reference": {"min": 8, "max": 16},
         "confidence": "low",
         "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
       }
     },
     {
       "id": "nextjs",
-      "project_scopes": [
-        "zeus-core",
-        "future-web-projects"
-      ],
+      "project_scopes": ["zeus-core", "future-web-projects"],
       "repository": {
         "full_name": "vercel/next.js",
         "url": "https://github.com/vercel/next.js",
@@ -749,11 +610,7 @@
         "scope": "selected source, test, and example files",
         "notice": "Examples remain references; verify framework-version compatibility per project.",
         "evidence": [
-          {
-            "kind": "archive_member",
-            "path": "next.js-canary/license.md",
-            "fingerprint_sha256": "ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224"
-          }
+          {"kind": "archive_member", "path": "next.js-canary/license.md", "fingerprint_sha256": "ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224"}
         ]
       },
       "decision": {
@@ -780,23 +637,15 @@
         "Security behavior must be tested against the exact project version."
       ],
       "planning_estimate_hours": {
-        "build_without_reference": {
-          "min": 12,
-          "max": 24
-        },
-        "adapt_with_reference": {
-          "min": 4,
-          "max": 8
-        },
+        "build_without_reference": {"min": 12, "max": 24},
+        "adapt_with_reference": {"min": 4, "max": 8},
         "confidence": "low",
         "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
       }
     },
     {
       "id": "fastapi",
-      "project_scopes": [
-        "future-python-api-projects"
-      ],
+      "project_scopes": ["future-python-api-projects"],
       "repository": {
         "full_name": "fastapi/fastapi",
         "url": "https://github.com/fastapi/fastapi",
@@ -814,11 +663,7 @@
         "scope": "selected documentation examples and tests",
         "notice": "Use only in a project that already has a justified Python API boundary.",
         "evidence": [
-          {
-            "kind": "archive_member",
-            "path": "fastapi-master/LICENSE",
-            "fingerprint_sha256": "4ec89ffc81485b97fec584b2d4a961032eeffe834453894fd9c1274906cc744e"
-          }
+          {"kind": "archive_member", "path": "fastapi-master/LICENSE", "fingerprint_sha256": "4ec89ffc81485b97fec584b2d4a961032eeffe834453894fd9c1274906cc744e"}
         ]
       },
       "decision": {
@@ -845,24 +690,15 @@
         "Tutorial examples require project-specific security hardening."
       ],
       "planning_estimate_hours": {
-        "build_without_reference": {
-          "min": 12,
-          "max": 24
-        },
-        "adapt_with_reference": {
-          "min": 4,
-          "max": 8
-        },
+        "build_without_reference": {"min": 12, "max": 24},
+        "adapt_with_reference": {"min": 4, "max": 8},
         "confidence": "low",
         "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
       }
     },
     {
       "id": "awesome",
-      "project_scopes": [
-        "zeus-core",
-        "all-approved-projects"
-      ],
+      "project_scopes": ["zeus-core", "all-approved-projects"],
       "repository": {
         "full_name": "sindresorhus/awesome",
         "url": "https://github.com/sindresorhus/awesome",
@@ -880,11 +716,7 @@
         "scope": "awesome.md only; linked projects have independent licenses",
         "notice": "Never infer a linked project's license from this list.",
         "evidence": [
-          {
-            "kind": "archive_member",
-            "path": "awesome-main/license",
-            "fingerprint_sha256": "d06492a8af3ebf435233748dbbc572abc189f2e9abcf0505a0e34a0212c728b3"
-          }
+          {"kind": "archive_member", "path": "awesome-main/license", "fingerprint_sha256": "d06492a8af3ebf435233748dbbc572abc189f2e9abcf0505a0e34a0212c728b3"}
         ]
       },
       "decision": {
@@ -904,23 +736,15 @@
         "A curated link is not evidence that the linked project is safe, licensed, current, or useful."
       ],
       "planning_estimate_hours": {
-        "build_without_reference": {
-          "min": 4,
-          "max": 8
-        },
-        "adapt_with_reference": {
-          "min": 1,
-          "max": 2
-        },
+        "build_without_reference": {"min": 4, "max": 8},
+        "adapt_with_reference": {"min": 1, "max": 2},
         "confidence": "low",
         "basis": "Planning estimate for adapting the selected reference patterns; not a measured Zeus outcome."
       }
     },
     {
       "id": "public-apis",
-      "project_scopes": [
-        "all-approved-projects"
-      ],
+      "project_scopes": ["all-approved-projects"],
       "repository": {
         "full_name": "public-apis/public-apis",
         "url": "https://github.com/public-apis/public-apis",
@@ -938,11 +762,7 @@
         "scope": "repository source; listed APIs have independent terms",
         "notice": "No code or catalog data was selected.",
         "evidence": [
-          {
-            "kind": "archive_member",
-            "path": "public-apis-master/LICENSE",
-            "fingerprint_sha256": "07704fa08e479d81930b0ad53c7c1d634c766736d27f725044949f982c1c9447"
-          }
+          {"kind": "archive_member", "path": "public-apis-master/LICENSE", "fingerprint_sha256": "07704fa08e479d81930b0ad53c7c1d634c766736d27f725044949f982c1c9447"}
         ]
       },
       "decision": {
@@ -957,9 +777,7 @@
     },
     {
       "id": "awesome-openrouter",
-      "project_scopes": [
-        "zeus-core"
-      ],
+      "project_scopes": ["zeus-core"],
       "repository": {
         "full_name": null,
         "url": null,
@@ -989,10 +807,7 @@
     },
     {
       "id": "500-ai-agents-projects",
-      "project_scopes": [
-        "zeus-development",
-        "all-approved-projects"
-      ],
+      "project_scopes": ["zeus-development", "all-approved-projects"],
       "repository": {
         "full_name": "ashishpatel26/500-AI-Agents-Projects",
         "url": "https://github.com/ashishpatel26/500-AI-Agents-Projects",
@@ -1012,10 +827,7 @@
         "scope": "repository source at the reviewed commit; linked projects keep their own licenses",
         "notice": "Copyright (c) 2025 ashishpatel26; never infer a linked project's license from this catalog.",
         "evidence": [
-          {
-            "kind": "github_url",
-            "url": "https://github.com/ashishpatel26/500-AI-Agents-Projects/blob/9beeb721c2af551bacaab827a76bddaecaa0ca5e/LICENSE"
-          }
+          {"kind": "github_url", "url": "https://github.com/ashishpatel26/500-AI-Agents-Projects/blob/9beeb721c2af551bacaab827a76bddaecaa0ca5e/LICENSE"}
         ]
       },
       "decision": {
@@ -1055,23 +867,15 @@
         "Simulated customer escalation and ungrounded competitive reports"
       ],
       "planning_estimate_hours": {
-        "build_without_reference": {
-          "min": 4,
-          "max": 8
-        },
-        "adapt_with_reference": {
-          "min": 2,
-          "max": 4
-        },
+        "build_without_reference": {"min": 4, "max": 8},
+        "adapt_with_reference": {"min": 2, "max": 4},
         "confidence": "low",
         "basis": "Only the metadata taxonomy and discovery indexing are candidates; no runtime code is selected."
       }
     },
     {
       "id": "ts-morph",
-      "project_scopes": [
-        "zeus-development"
-      ],
+      "project_scopes": ["zeus-development"],
       "repository": {
         "full_name": "dsherret/ts-morph",
         "url": "https://github.com/dsherret/ts-morph",
@@ -1088,10 +892,7 @@
         "scope": "repository source at the reviewed commit",
         "notice": "Copyright (c) 2017 David Sherret; preserve the upstream license.",
         "evidence": [
-          {
-            "kind": "github_url",
-            "url": "https://github.com/dsherret/ts-morph/blob/f288183ddb496adc6f4c5b6929830b5b73437185/LICENSE"
-          }
+          {"kind": "github_url", "url": "https://github.com/dsherret/ts-morph/blob/f288183ddb496adc6f4c5b6929830b5b73437185/LICENSE"}
         ]
       },
       "decision": {
@@ -1103,15 +904,11 @@
       "risks": [
         "A future trial must compare value and dependency cost in an isolated development environment."
       ],
-      "evidence": [
-        "third_party/references/README.md"
-      ]
+      "evidence": ["third_party/references/README.md"]
     },
     {
       "id": "ast-grep",
-      "project_scopes": [
-        "zeus-development"
-      ],
+      "project_scopes": ["zeus-development"],
       "repository": {
         "full_name": "ast-grep/ast-grep",
         "url": "https://github.com/ast-grep/ast-grep",
@@ -1128,10 +925,7 @@
         "scope": "repository source at the reviewed commit",
         "notice": "Copyright (c) 2022 Herrington Darkholme; preserve the upstream license.",
         "evidence": [
-          {
-            "kind": "github_url",
-            "url": "https://github.com/ast-grep/ast-grep/blob/14934d690a547abce8576baff9a1856a10ae7da8/LICENSE"
-          }
+          {"kind": "github_url", "url": "https://github.com/ast-grep/ast-grep/blob/14934d690a547abce8576baff9a1856a10ae7da8/LICENSE"}
         ]
       },
       "decision": {
@@ -1143,9 +937,7 @@
       "risks": [
         "A future trial must prove that structural rules are safer and cheaper than existing repository tooling."
       ],
-      "evidence": [
-        "third_party/references/README.md"
-      ]
+      "evidence": ["third_party/references/README.md"]
     },
     {
       "id": "ecc",
