@@ -5,6 +5,9 @@ let source=fs.readFileSync(path.join(__dirname,'src/js/21a-projekttillagg.js'),'
 source=source.replace(/@contract\("([^"]+)"\)/g,(_,rel)=>JSON.stringify(JSON.parse(fs.readFileSync(path.join(root,'contracts',rel),'utf8'))));
 const P='11111111-1111-4111-8111-111111111111',Q='22222222-2222-4222-8222-222222222222';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const thinSource=fs.readFileSync(path.join(__dirname,'src/js/02-thin-ui.js'),'utf8');
+const tabsSource=fs.readFileSync(path.join(__dirname,'src/js/22-projektflikar.js'),'utf8');
+const navSource=fs.readFileSync(path.join(__dirname,'src/js/14-navigation.js'),'utf8');
 function schemaCheck(s,v){
  if(s.type==='object'){
   if(!v||typeof v!=='object'||Array.isArray(v))return false;
@@ -46,6 +49,10 @@ const tick=()=>new Promise(r=>setImmediate(r));
  assert(!html.includes('<img onerror')&&!html.includes('Annat projekt'));
  assert(html.includes('Utgår från kravversion 4')&&html.includes('Inget bygge direktstartas'));
  assert(!/request\.jwt|claims|service_role/.test(source));
+ assert(tabsSource.includes("if(typeof renderProjektTillagg==='function')renderProjektTillagg(id);"),'rutan monteras på projektets egen flik');
+ assert(!thinSource.includes("renderProjektTillagg(row.project_id)"),'den äldre projektdetaljen skapar inte ett andra formulär med dubbla id:n');
+ assert(thinSource.includes("VIEW_SCHEMAS.zeus_projekt_tillagg_status")&&thinSource.includes("sb.from('zeus_projekt_tillagg_status')"),'statusvyn valideras och läses');
+ assert(thinSource.includes("resetProjektTillagg()")&&navSource.includes("projektTillaggHarUtkast()"),'utloggning rensar och omladdning skyddar utkast');
  console.log('PASS projekttillägg renderas projektisolerat, escapad och fail-closed vid okänd läsning');
 }
 
@@ -58,11 +65,18 @@ const tick=()=>new Promise(r=>setImmediate(r));
  m.pending[0].res(svar(args));await k;
  assert.deepStrictEqual([m.loads,m.msgs.length,m.busy()],[1,1,false]);assert(m.msgs[0].includes('kravversion 5'));
  assert.strictEqual(vm.runInContext(`projektTillaggUtkast['${P}']`,m.c),undefined);
+ assert.strictEqual(m.els.projektTillaggText.value,'','bekräftad text rensas innan omläsningen kan släppa fram ett nytt klick');
 
  // Osäkert nätfel behåller både request-id och basversion; ett försök till återanvänder exakt samma identitet.
  m=miljo();k=m.c.projektTillaggSkicka(P);await tick();const first={...m.calls[0][1]};m.pending[0].rej(Error('nätverk'));await k;
  assert(!m.busy());k=m.c.projektTillaggSkicka(P);await tick();assert.strictEqual(JSON.stringify(m.calls[1][1]),JSON.stringify(first));m.pending[1].res(svar(first,false));await k;
  assert(m.msgs[0].includes('redan mottaget'));
+
+ // En ren blankstegsändring är samma semantiska text och får inte rotera request-id efter osäkert utfall.
+ m=miljo();k=m.c.projektTillaggSkicka(P);await tick();const canonical={...m.calls[0][1]};m.pending[0].rej(Error('nätverk'));await k;
+ m.els.projektTillaggText.value='  '+canonical.p_text+'   ';m.c.projektTillaggSparaUtkast(P);
+ k=m.c.projektTillaggSkicka(P);await tick();assert.strictEqual(m.calls[1][1].p_request_id,canonical.p_request_id);assert.strictEqual(m.calls[1][1].p_bas_version,canonical.p_bas_version);
+ m.pending[1].res(svar(canonical,false));await k;
 
  // Nyare text medan A väntar får ny idempotensnyckel och raderas inte av A:s kvitto.
  m=miljo();k=m.c.projektTillaggSkicka(P);await tick();const sent=m.calls[0][1];m.els.projektTillaggText.value='Lägg även till en tydlig kontaktsida';m.c.projektTillaggSparaUtkast(P);

@@ -5149,7 +5149,8 @@ function projektTillaggSparaUtkast(pid){
   if(!pid)return;
   const el=$('projektTillaggText'),u=projektTillaggUtkast[pid]||(projektTillaggUtkast[pid]={});
   const text=el?el.value:u.text||'';
-  if(text!==u.text){u.text=text;delete u.request_id;delete u.bas_version;}
+  if(String(text).trim()!==String(u.text||'').trim()){delete u.request_id;delete u.bas_version;}
+  u.text=text;
 }
 function projektTillaggHarUtkast(){return Object.values(projektTillaggUtkast).some(u=>String(u?.text||'').trim());}
 function projektTillaggArgs(pid){
@@ -5191,7 +5192,10 @@ async function projektTillaggSkicka(pid){
     if(r?.error)throw r.error;
     const svar=r?.data;
     if(!schemaCheck(RPC_SCHEMAS['zeus_projekt_lagg_till.response.schema'],svar)||svar.project_id!==pid||svar.request_id!==args.p_request_id||svar.bas_version!==args.p_bas_version)throw Error('Svaret kunde inte bekräftas.');
-    if(projektTillaggUtkastSamma(projektTillaggUtkast[pid],args))delete projektTillaggUtkast[pid];
+    if(projektTillaggUtkastSamma(projektTillaggUtkast[pid],args)){
+      delete projektTillaggUtkast[pid];
+      const falt=$('projektTillaggText');if(visas&&falt)falt.value='';
+    }
     sparad=true;
     thinMessage(svar.ny?'Tillägget är mottaget som kravversion '+svar.kravversion+'.':'Samma tillägg var redan mottaget som kravversion '+svar.kravversion+'.');
   }catch(err){
