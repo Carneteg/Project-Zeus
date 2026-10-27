@@ -404,7 +404,9 @@ class ResaIdeFranFil(unittest.TestCase):
         cls.html = SIDA.read_text(encoding="utf-8")
         cls.pw = sync_playwright().start()
         try:
-            cls.browser = cls.pw.chromium.launch(headless=True)
+            channel = os.environ.get("ZEUS_WEBBLASARKANAL", "").strip()
+            launch = {"headless": True, **({"channel": channel} if channel else {})}
+            cls.browser = cls.pw.chromium.launch(**launch)
         except Exception as e:  # Chromium saknas
             cls.pw.stop()
             if KRAV:

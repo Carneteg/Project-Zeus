@@ -519,9 +519,43 @@ def run_once(w, c, root):
             original_abort = kwargs.get('abort_check')
 
             def abort():
-                return (time.monotonic() >= deadline or w._lock_lost.is_set()
-                        or not w.worker_enabled(c, wid) or bool(original_abort and original_abort()))
+                if time.monotonic() >= deadline:
+                    abort.last_reason = 'molnkörningens tidsgräns nåddes'
+                    return True
+                if w._lock_lost.is_set():
+                    abort.last_reason = 'exekverarlåset förlorades'
+                    return True
 
+                # A single transport/read failure is not evidence that the owner
+                # stopped the task. Confirm it immediately, without allowing
+                # another model or tool step. Two failures still stop fail-closed.
+                for attempt in range(2):
+                    try:
+                        if not w.worker_enabled(c, wid):
+                            abort.last_reason = 'workern eller nödstoppet är avstängt'
+                            return True
+                        if original_abort and original_abort():
+                            reason = str(getattr(original_abort, 'last_reason', '') or '').strip()
+                            if (attempt == 0
+                                    and reason.startswith('avbrottskontrollen misslyckades:')):
+                                continue
+                            abort.last_reason = reason or 'uppdragets avbrottskontroll stoppade körningen'
+                            return True
+                        abort.last_reason = None
+                        return False
+                    except Exception as exc:
+                        if attempt == 0:
+                            continue
+                        abort.last_reason = (
+                            'molnets avbrottskontroll misslyckades två gånger '
+                            f'({type(exc).__name__})'
+                        )
+                        return True
+
+                abort.last_reason = 'molnets avbrottskontroll kunde inte bekräftas'
+                return True
+
+            abort.last_reason = None
             kwargs['abort_check'] = abort
             # The worker's own policy (B7 text-only, the council's, or the
             # build's worktree) still applies after the cloud adapter's.
