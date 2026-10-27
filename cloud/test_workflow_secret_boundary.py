@@ -46,6 +46,11 @@ WORKFLOWS = {
         "jobs": {"run_once": {"SUPABASE_SERVICE_ROLE_KEY"}},
         "placements": [("run_once", 7, "SUPABASE_SERVICE_ROLE_KEY")],
     },
+    ".github/workflows/zeus-arbetslage-synk.yml": {
+        "blob": "2cfb856977a404de9adf33387eeec7bff8b5ca96",
+        "jobs": {"sync": {"SUPABASE_SERVICE_ROLE_KEY"}},
+        "placements": [("sync", 2, "SUPABASE_SERVICE_ROLE_KEY")],
+    },
 }
 SECRET_WORD = re.compile(r"\bsecrets\b")
 SECRET_REFERENCE = re.compile(
