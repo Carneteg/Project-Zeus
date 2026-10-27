@@ -97,6 +97,13 @@ med okänd kostnad kvar. Den får inte installeras/aktiveras som en fungerande
 byggare enbart för att förkontrollen blivit grön; säker värdväg, verifierare,
 granskad main-version och ordinarie budgetgrindar krävs tillsammans.
 
+`delivery_verifier.py` är en fristående offlinekandidat för ett strikt
+`git_patch_v1`-kontrakt. Den är inte inkopplad i runnern eller pollern. Den kan
+först integreras när en separat betrodd launcher bevisar att modellen är
+terminerad, arbetsytan är fryst, `.git` är read-only och resultatkanalen inte
+kan skrivas av modellen. Den nuvarande gemensamt skrivbara spoolen uppfyller
+inte detta. Se `docs/cloud/KAIN-TRUSTED-DELIVERY-20261027.md`.
+
 Innan tjänsten aktiveras ska samma mount-sandbox provas nätverksfritt med en
 skriv/läs/radera-probe i samtliga förkontrollens kataloger. Provet får inte läsa tokenfilen,
 anropa gatewayn eller starta en modell. Först därefter får ett separat,
@@ -106,6 +113,7 @@ budgetreserverat liveprov övervägas.
 
 ```sh
 python3 -m unittest cloud.kain.test_kain_poller -v
+python3 -m unittest cloud.kain.test_delivery_verifier -v
 ```
 
 Tester utan nätverk: fel/rätt token, token i URL, fail-closed config,

@@ -416,3 +416,20 @@ Tobias beställde rättning av Kains EROFS och falska completed. Bas main9c99ce7
 ### 2026-10-27 — Codex: direkt hostbevis och versionsbunden resultaträttning
 
 PR250 utökas med den faktiskt observerade hostrunnern och fyra syntetiska regressioner; pollerfilerna i #244 förblir orörda. Root har direkt via Kimis officiella Terminal verifierat inactive/dead/MainPID0 och oförändrad sandbox. Verkligt transient systemd-prov f4f956853f1f4a6d90cf20af26a35f3b gav skrivbar agentprofil men EROFS30 i approvals-parent, utan EnvFile, gateway eller modell. Installerad OpenClaw har fast policybärande approvalsfil och ovillkorlig save; ingen separat säker väg verifierad. Ingen skyddsbreddning görs. Hostrunnerns originalhash3f4df13b…49bc är verifierad; svarstext ger nu failed/delivery_unverified i kandidaten, aldrig automatiskt completed. Separat Codex jämförde full originaldiff och körde61/61 utan blockerare för denna avgränsade rättning, inte aktivering. Det nya modellsvaret sparas inte beständigt av pollern vid failed. Tjänsten förblir stoppad; stödd skrivväg och framtida betrodd acceptansverifierare krävs före live. Ny full CI/sluthead-review följer; tidigare57/57 och grönCI avser första9150179-headen.
+
+
+### 2026-10-27 — Codex: offline verifierarkandidat, ingen integration
+
+Builder är root/Codex från `main@438f3a585eb25ffa9c9d34dad3d65944d3ced3df`.
+Scope är nya `delivery_verifier.py`, dess test och dokumentation; `poller.py`
+och dess test i öppna #244 rörs inte. Kandidaten binder jobb, fence, attempt,
+payload, acceptans, bascommit+träd, filmanifest, betrodd testprofil och
+verifierarhash. Sju runtimebevis krävs fail-closed. Hotgranskning fann P0 att
+nuvarande modell/runner kan skriva samma spool som pollern; därför är koden
+avsiktligt ointegrerad och kan inte ge `completed`. Installerad OpenClaw
+2026.4.14 saknar separat approvals-väg; senaste granskade 2026.10.7 flyttar
+approvals i delad state och hosten saknar verifierad sandbox/container-runtime.
+Ingen permission, vendorversion, tjänst, gateway, modell, SQL eller budget
+ändras. Extern providerkostnad 0 SEK; CI/plattform okänd. Oberoende review och
+full CI krävs på exakt sluthead. Se
+`docs/cloud/KAIN-TRUSTED-DELIVERY-20261027.md`.
