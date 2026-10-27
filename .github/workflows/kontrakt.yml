@@ -1,9 +1,11 @@
 # Kontraktstester mot båda sidor av gränssnittet (spec v4 avsnitt 0.3).
-# Körs vid varje push och pull request. Ägare: Claude Code.
+# Körs på main-pushar och varje pull request. Ägare: Claude Code.
+# Feature-brancher får samma kontroll via pull_request utan en blockerande dubblett.
 name: Kontrakt
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
