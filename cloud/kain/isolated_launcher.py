@@ -30,15 +30,14 @@ _SAFE_NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,99}$")
 _SAFE_ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]{0,99}$")
 _FORBIDDEN_MODEL_ENV = frozenset({"BASH_ENV", "ENV", "HOME", "IFS", "PATH", "SHELL", "SHELLOPTS"})
 _FORBIDDEN_MODEL_ENV_PREFIXES = ("BWRAP_", "DYLD_", "GIT_", "LD_", "PYTHON")
-_FORBIDDEN_CONFIG_PREFIXES = (
-    "alias.", "credential.", "diff.", "filter.", "http.", "include.",
-    "includeif.", "url.",
-)
-_FORBIDDEN_CONFIG_KEYS = frozenset({
-    "core.attributesfile", "core.editor", "core.fsmonitor", "core.hookspath",
-    "core.pager", "core.sshcommand", "core.worktree", "gpg.program",
-    "interactive.difffilter", "sequence.editor",
+_SAFE_CONFIG_KEYS = frozenset({
+    "core.bare", "core.filemode", "core.ignorecase", "core.logallrefupdates",
+    "core.precomposeunicode", "core.repositoryformatversion", "extensions.objectformat",
+    "extensions.worktreeconfig", "gc.auto", "maintenance.auto", "user.email", "user.name",
 })
+_SAFE_CONFIG_KEY_PATTERN = re.compile(
+    r"^(?:remote\.[a-z0-9._-]+\.(?:url|fetch)|branch\.[a-z0-9._/-]+\.(?:remote|merge))$"
+)
 _FORBIDDEN_ATTRIBUTE_WORDS = re.compile(
     rb"(?:^|[\t ])(?:!?filter|!?diff|!?merge|!?text|!?eol|!?ident|"
     rb"working-tree-encoding|export-subst)(?:[=\t ]|$)",
@@ -173,8 +172,8 @@ def _inspect_source_config(repo: Path, env: Mapping[str, str]) -> None:
             key = item.decode("utf-8", errors="strict").lower()
         except UnicodeDecodeError:
             raise IsolationBlocked("source Git config is not UTF-8") from None
-        if key in _FORBIDDEN_CONFIG_KEYS or key.startswith(_FORBIDDEN_CONFIG_PREFIXES):
-            raise IsolationBlocked("source Git config contains an executable or redirecting key")
+        if key not in _SAFE_CONFIG_KEYS and not _SAFE_CONFIG_KEY_PATTERN.fullmatch(key):
+            raise IsolationBlocked("source Git config contains a non-allowlisted key")
     for candidate in (git_dir / "config.worktree", git_dir / "hooks"):
         if candidate.is_symlink():
             raise IsolationBlocked("source Git metadata contains a symlink")
