@@ -2208,7 +2208,8 @@ def verktygsklass(task, klass):
         return klass
     if task.get("rad_roll") in ("expert", "domare", "board"):
         return "granska"
-    if SYSTEMKARTA_MARKER in goal or IDEA_UNDERLAG_MARKER in goal or task.get("source") == "ide_underlag":
+    if (SYSTEMKARTA_MARKER in goal or IDEA_UNDERLAG_MARKER in goal
+            or IDEA_SCOUT_MARKER in goal or task.get("source") == "ide_underlag"):
         return "skriva"
     return klass
 
