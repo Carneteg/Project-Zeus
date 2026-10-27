@@ -416,6 +416,10 @@ class ReferenceRegistry(unittest.TestCase):
     def setUp(self):
         self.registry = load_json(REGISTRY_PATH)
 
+    @staticmethod
+    def entry(data, entry_id):
+        return next(entry for entry in data["entries"] if entry["id"] == entry_id)
+
     def assert_invalid(self, mutate, needle):
         broken = copy.deepcopy(self.registry)
         mutate(broken)
@@ -502,7 +506,7 @@ class ReferenceRegistry(unittest.TestCase):
             "requires reviewed_commit",
         )
         self.assert_invalid(
-            lambda data: data["entries"][-3]["decision"].__setitem__("status", "adopted_code"),
+            lambda data: self.entry(data, "500-ai-agents-projects")["decision"].__setitem__("status", "adopted_code"),
             "requires target_paths",
         )
         self.assert_invalid(
@@ -516,7 +520,7 @@ class ReferenceRegistry(unittest.TestCase):
             "github_commit requires reviewed_commit",
         )
         self.assert_invalid(
-            lambda data: data["entries"][-2]["source"].__setitem__("kind", "archive_snapshot"),
+            lambda data: self.entry(data, "ts-morph")["source"].__setitem__("kind", "archive_snapshot"),
             "archive_snapshot requires locked archive",
         )
         self.assert_invalid(
@@ -524,7 +528,7 @@ class ReferenceRegistry(unittest.TestCase):
             "required for verified licence",
         )
         self.assert_invalid(
-            lambda data: data["entries"][-3]["license"]["evidence"][0].__setitem__(
+            lambda data: self.entry(data, "500-ai-agents-projects")["license"]["evidence"][0].__setitem__(
                 "url",
                 "https://github.com/evil/example/blob/9beeb721c2af551bacaab827a76bddaecaa0ca5e/LICENSE",
             ),
@@ -532,28 +536,28 @@ class ReferenceRegistry(unittest.TestCase):
         )
 
         def falsely_adopt_pattern(data):
-            entry = data["entries"][-2]
+            entry = self.entry(data, "ts-morph")
             entry["decision"]["status"] = "adopted_pattern"
             entry["integration_status"] = "integrated_main"
 
         self.assert_invalid(falsely_adopt_pattern, "adopted status requires target_paths")
 
         def unsupported_trial(data):
-            entry = data["entries"][-3]
+            entry = self.entry(data, "500-ai-agents-projects")
             entry["decision"]["status"] = "trial"
             entry["integration_status"] = "planned"
 
         self.assert_invalid(unsupported_trial, "promoted status requires implementation evidence")
 
         self.assert_invalid(
-            lambda data: data["entries"][-3].__setitem__(
+            lambda data: self.entry(data, "500-ai-agents-projects").__setitem__(
                 "integration_status", "prototype_offline"
             ),
             "implementation status requires evidence",
         )
 
         def url_only_trial(data):
-            entry = data["entries"][-3]
+            entry = self.entry(data, "500-ai-agents-projects")
             entry["decision"]["status"] = "trial"
             entry["integration_status"] = "planned"
             entry["evidence"] = ["https://example.invalid/not-an-existing-file"]
@@ -561,7 +565,7 @@ class ReferenceRegistry(unittest.TestCase):
         self.assert_invalid(url_only_trial, "missing, unsafe or non-file path")
 
         def url_only_prototype(data):
-            entry = data["entries"][-3]
+            entry = self.entry(data, "500-ai-agents-projects")
             entry["integration_status"] = "prototype_offline"
             entry["evidence"] = ["https://example.invalid/not-an-existing-file"]
 
@@ -569,7 +573,7 @@ class ReferenceRegistry(unittest.TestCase):
 
     def test_directories_are_not_implementation_evidence(self):
         def adopted_with_test_directory(data):
-            entry = data["entries"][-2]
+            entry = self.entry(data, "ts-morph")
             entry["decision"]["status"] = "adopted_pattern"
             entry["integration_status"] = "integrated_main"
             entry["reuse_units"] = [{
@@ -584,7 +588,7 @@ class ReferenceRegistry(unittest.TestCase):
         self.assert_invalid(adopted_with_test_directory, "requires test evidence")
 
         def adopted_code_with_licence_directory(data):
-            entry = data["entries"][-2]
+            entry = self.entry(data, "ts-morph")
             entry["decision"]["status"] = "adopted_code"
             entry["integration_status"] = "integrated_main"
             entry["reuse_units"] = [{
