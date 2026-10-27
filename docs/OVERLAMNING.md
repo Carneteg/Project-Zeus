@@ -1594,3 +1594,19 @@ kumulativ delta-/sessionslogik, att nuvarande bokföring är oförändrad och at
 OpenBot-registret inte påstår kodåterbruk eller driftverifiering. Ingen SQL,
 Edge-deploy, secret, routing, modelltrafik eller produktion; extern kostnad 0 kr.
 
+## 2026-10-27 — Oberoende exakt-head-ACK för PR #262
+
+Separat skrivskyddad Codex-granskare slutgranskade hela diffen på exakt
+`dd3a45faef698213d5931e5294706c170f5cfdb1` mot
+`aae58ed7998317e8c5eedb7f2d7dede4556a8f34` och gav merge-ACK utan
+P0/P1/P2. Granskaren verifierade per-anrop/kumulativ usage, sessionsbindning,
+räknarregression, fail-closed okänd usage, ett enda providerförsök efter osäker
+transport, OpenBots fortsatta `watch/reference_only`-status samt ordagrann
+arkivering av samtliga åtta passblock från 2026-10-21.
+
+Kontrakt-run `40491703999` är 4/4 grön på samma head, inklusive Växelns
+Deno-svit 43/43; Vercel är 3/3 grön. Reviewer körde även HTTP 61/61 och rena
+normaliseringsgränsprov. ACK gäller kodmerge, inte stateful providerintegration
+eller drift. Extern providerkostnad 0 kr; CI-/plattformskostnad okänd. Denna
+append-only journalcommit ska verifieras som enda delta före merge.
+
