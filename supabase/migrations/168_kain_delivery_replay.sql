@@ -230,9 +230,11 @@ begin
     raise exception 'kain_spärr: leveransens bas, acceptans eller verifierarprofil är ogiltig';
   end if;
   select * into v_log from public.zeus_vaxel_log where id=p_vaxel_log_id for update;
-  if not found or v_log.status <> 'reserverad' or v_log.idempotency_key is null
-     or (v_log.workspace_id,v_log.task_id) is distinct from (v_job.workspace_id,v_job.task_id) then
-    raise exception 'kain_spärr: Växelreservationen saknas eller gäller ett annat uppdrag';
+  if not found or v_log.status <> 'reserverad' or v_log.task_id is not null
+     or v_log.workspace_id is distinct from v_job.workspace_id
+     or v_log.idempotency_key is distinct from
+        ('kain-delivery:'||v_job.id::text||':'||p_fence::text||':'||p_attempt::text) then
+    raise exception 'kain_spärr: Växelreservationen saknas eller har fel jobb/fence/attempt';
   end if;
   if not exists (
     select 1 from public.agent_tasks t where t.id=v_job.task_id
@@ -398,8 +400,12 @@ begin
     (replay_id,job_id,fence,attempt,backend_pid,transaction_id)
   values (v_row.id,v_row.job_id,v_row.fence,v_row.attempt,
           pg_catalog.pg_backend_pid(),pg_catalog.txid_current());
+  -- Kain's direct reservation is only the pre-flight hold for this delivery.
+  -- The known actual cost now lives in the immutable Växel receipt; write zero
+  -- to the direct task so zeus_manad_kostnad never counts the same effect twice.
   v_answer := public.kain_slutfor(p_token,p_job_id,p_instance,p_fence,'completed',
-    p_result,null,v_log.tokens_in::integer,v_log.tokens_out::integer,v_log.kostnad_sek);
+    p_result||jsonb_build_object('vaxel_log_id',v_log.id,'actual_cost_source','zeus_vaxel_log'),
+    null,v_log.tokens_in::integer,v_log.tokens_out::integer,0);
   if exists (select 1 from public.kain_delivery_complete_context where replay_id=v_row.id) then
     raise exception 'kain_spärr: slutförandet konsumerade inte den transaktionsbundna markören';
   end if;
@@ -454,8 +460,10 @@ begin
   insert into public.zeus_vaxel_log
     (workspace_id,task_id,klass,provider,model,steg,status,kostnad_sek,exekverare,
      idempotency_key,max_tokens,styrkontrakt_version,styrkontrakt_sha256)
-  select v_ws,v_claim.task_id,'koda-liten',v_price.provider,v_price.model,1,'reserverad',0.0100,
-         'selftest-168',v_key||':vaxel',1000,t.styrkontrakt_version,t.styrkontrakt_sha256
+  select v_ws,null,'koda-liten',v_price.provider,v_price.model,1,'reserverad',0.0100,
+         'selftest-168',
+         'kain-delivery:'||v_claim.id::text||':'||v_claim.fence::text||':'||v_claim.attempts::text,
+         1000,t.styrkontrakt_version,t.styrkontrakt_sha256
     from public.agent_tasks t where t.id=v_claim.task_id
   returning id into v_log;
   v_reserved := public.kain_delivery_reservera_168(v_token,v_claim.id,'selftest-168',
