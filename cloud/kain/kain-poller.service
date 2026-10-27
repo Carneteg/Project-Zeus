@@ -8,6 +8,7 @@ Wants=network-online.target
 Type=simple
 EnvironmentFile=%h/.config/kain/kain.env
 WorkingDirectory=__REPO__
+ExecCondition=/usr/bin/python3 -m cloud.kain.preflight
 ExecStart=/usr/bin/python3 -m cloud.kain.poller
 Restart=on-failure
 RestartPreventExitStatus=2 3 4

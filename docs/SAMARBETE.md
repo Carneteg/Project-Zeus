@@ -406,3 +406,13 @@ Reviewn på `e008ea2852ba60a31ae2adb1a8da051bee5d8dae` gav ingen ACK och två å
 ### 2026-10-26 — Codex: PR249 sista P2-rättelsen
 
 Reviewn på `48b0b6208592e10fb5855b5a3793d1b90f831966` gav ingen ACK och en P2: godtycklig HTTPS-URL kunde räknas som implementationsbevis. `evidence` begränsas nu till säkra repo-relativa existerande filer i schema och validator; externa licens-URL:er ligger separat i `license.evidence`. Negativa tester täcker URL-only för både trial och prototype_offline. Ny full CI och ny exakt-head-review krävs; alla tidigare reviews är ersatta.
+
+
+### 2026-10-27 — Codex: Kain-förkontroll, ingen rättad drift påstås
+
+Tobias beställde rättning av Kains EROFS och falska completed. Bas main9c99ce7. Root äger ny preflight/test, servicevillkor, README och ny KAIN-RECOVERY-rapport; poller.py/testfilen i #244 rörs inte. En separat faktiskt anropad Codex-läsgranskare reproducerade resultatsvagheten, hittade P2 i probens rename och omgranskade no-replace-rättningen utan blockerare.57/57 fokuserade prov + compile gröna. Kimi/Kain har faktiskt kvitterat värddiagnostik och påbörjat stopp; verifierat slutkvitto inväntas. Inga nya Zeus-provideranrop, SQL-skrivningar, kostnadsavräkningar, permissionbreddningar, paketinstallationer eller omkörningar. Extern utvecklings-/CI-/chattkostnad okänd. Kandidaten detekterar saknad skrivförmåga men reparerar varken approvals-lagring eller historisk leveransstatus; full sluthead-CI/review och värdprov kvarstår.
+
+
+### 2026-10-27 — Codex: direkt hostbevis och versionsbunden resultaträttning
+
+PR250 utökas med den faktiskt observerade hostrunnern och fyra syntetiska regressioner; pollerfilerna i #244 förblir orörda. Root har direkt via Kimis officiella Terminal verifierat inactive/dead/MainPID0 och oförändrad sandbox. Verkligt transient systemd-prov f4f956853f1f4a6d90cf20af26a35f3b gav skrivbar agentprofil men EROFS30 i approvals-parent, utan EnvFile, gateway eller modell. Installerad OpenClaw har fast policybärande approvalsfil och ovillkorlig save; ingen separat säker väg verifierad. Ingen skyddsbreddning görs. Hostrunnerns originalhash3f4df13b…49bc är verifierad; svarstext ger nu failed/delivery_unverified i kandidaten, aldrig automatiskt completed. Separat Codex jämförde full originaldiff och körde61/61 utan blockerare för denna avgränsade rättning, inte aktivering. Det nya modellsvaret sparas inte beständigt av pollern vid failed. Tjänsten förblir stoppad; stödd skrivväg och framtida betrodd acceptansverifierare krävs före live. Ny full CI/sluthead-review följer; tidigare57/57 och grönCI avser första9150179-headen.
