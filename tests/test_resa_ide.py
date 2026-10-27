@@ -951,7 +951,8 @@ class ResaIdeFranFil(unittest.TestCase):
         # Först när samma preflight visar online blir omkörningen möjlig.
         self.db.workers[0]["last_seen_at"] = nu()
         p.reload()
-        p.wait_for_selector("#view-projekt [data-d2-kor]", timeout=15000)
+        # Knappen ritas avstängd medan projektets körningar hämtas; vänta på att läsningen blir klar.
+        p.wait_for_function("document.querySelector('#view-projekt [data-d2-kor]')?.disabled===false", timeout=15000)
         self.assertFalse(p.is_disabled("#view-projekt [data-d2-kor]"))
         self.assertIn("Aktivt · väntar på första bygget", p.inner_text("#view-projekt .d2p-namn"))
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
