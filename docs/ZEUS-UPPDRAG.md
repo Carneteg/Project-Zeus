@@ -1,9 +1,53 @@
 # Zeus — styrande uppdrag
-Version: 2.0
+Version: 2.1
 Beslutad av: Tobias Carneteg
 Gäller från: 2026-10-16, Europe/Stockholm
 Status: v2.0 ersätter avsnitt A i v1.3 där de krockar. v1.3 och dess ändringslista (B1–B12) står kvar nedan som historik och gäller där v2.0 inte säger annat. SQL-villkoret gäller oförändrat. Från 2026-10-19 får mergade migrationer som inte är destruktiva installeras utan nytt ja (se "Driftsättning av mergade migrationer").
 Källa: Tobias förtydligande i Claude-chatten 2026-10-16.
+
+## v2.1 — Sanningskällor, kostnadsosäkerhet och arbetsmandat
+
+Beslutad av: Tobias Carneteg  
+Gäller från: 2026-10-26, Europe/Stockholm  
+Status: Detta avsnitt ersätter äldre text där reglerna krockar. Historiska ögonblicksbilder är inte körinstruktioner.
+
+### Normativ regel och faktisk drift är olika saker
+
+- `main` beskriver avsedd, granskad version. Produktionens verifierade databas- och deploybevis beskriver vad som faktiskt kör.
+- En start kräver att dessa två stämmer med varandra. Vid oklarhet eller driftavvikelse stoppas den berörda kedjan; inget antas vara installerat bara för att det står i ett dokument.
+- `supabase/migrations/STATUS.json` är en del av redovisningen men får inte ensam vara bevis för drift. Ett driftkvitto ska innehålla main-commit, migrationsliggare, edge-funktionens versions-/bundle-id och verifieringstid.
+- Daterade statusavsnitt flyttas till en genererad driftstatus eller ändringslogg. Styrdokumentet ska i första hand innehålla långlivade regler.
+
+### Fail-closed kostnadsredovisning och modellväxling
+
+Alla kostnadsbärande tokenfält, inklusive cacheläsning och cacheskrivning, måste vara icke-negativa safe integers. För OpenAI-format får cached tokens inte överstiga prompt tokens.
+
+| Tillstånd | Obligatorisk åtgärd |
+|---|---|
+| Avvisat före leverantörsanrop | Får nollavräknas och falla vidare först när nollavräkningen är varaktigt sparad. |
+| Leverantör kan ha påbörjat arbete, timeout eller tvetydigt svar | Behåll reservationen, stoppa och gör ingen fallback. |
+| Bokföring eller metadatauppdatering misslyckas efter leverantörsanrop | Behåll reservationen, returnera fel och gör ingen fallback. Databasfelet får inte döljas som framgång eller nollkostnad. |
+| Explicit leverantörssvar som bevisar att inget debiterbart arbete utförts | Fallback får ske först efter lyckad nollavräkning och endast när leverantörens kontrakt stödjer slutsatsen. |
+| Lokal eller global budgetspärr | Stoppa hela kedjan; välj inte en annan modell. |
+| `stop_reason=max_tokens` | Markera ofullständig leverans, stoppa automatisk fortsättning och kräv riktad uppföljning. |
+
+Okänd kostnad är aldrig noll. Ett omförsök eller modellbyte får aldrig ske om det kan skapa dubbeldebitering.
+
+### Ägarskap och oberoende granskning
+
+Ägarskap knyts till filområde, kapabilitet och ändringens risk — inte till ett permanent agentnamn. Den som skriver en säkerhets-, budget-, databas- eller exekveringsändring får inte ensam slutgranska den. En oberoende granskare ska kontrollera exakt commit och redovisa blockerande respektive icke-blockerande fynd.
+
+### Stående arbetsmandat
+
+Följande får genomföras utan en ny fråga: läsning, felsökning, tester utan externa sidoeffekter, arbete på separat branch, draft-PR, dokumentation och reversibla kodändringar inom ett redan beställt uppdrag. Mergade icke-destruktiva migrationer följer det särskilda driftsättningsvillkoret nedan.
+
+Följande förblir hårda ägargrindar: merge till `main`, destruktiva produktionsändringar, ny eller höjd budget, nya konton/avtal/hemligheter, extern kommunikation utanför befintligt mandat samt aktivering som skapar en ny löpande kostnad.
+
+### Kommandobryggans statuskontrakt
+
+Gränssnittet ska visa projektstatus, körbarhet och senaste körningsresultat separat. Om agenten är offline, repo saknas eller preflight fallerar ska omkörning vara blockerad och primär åtgärd leda till rotorsaken. Kostnad visas som 0 endast när det finns bevis för att inget debiterbart leverantörsanrop skedde; annars visas reserverad eller okänd kostnad.
+
+---
 
 ## v2.0 — Målet: från idé till försäljning
 
