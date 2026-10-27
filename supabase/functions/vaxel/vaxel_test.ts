@@ -2,12 +2,13 @@
 //   deno test --allow-read supabase/functions/vaxel/
 // Växelns egen validering prövas mot kontraktets exempel, och dess svar och
 // fel valideras med Ajv mot samma JSON-scheman som Sites bygger mot.
-import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
+import { assert, assertEquals, assertThrows } from "jsr:@std/assert@1.0.13";
 import { Ajv2020 } from "npm:ajv@8.17.1/dist/2020.js";
 import {
   actualCostSek, budgetSkip, cacheFields, callerRole, keySkipReason, providerUnavailable, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, GOVERNANCE_SHA256, GOVERNANCE_SYSTEM, governanceFlag, injectGovernance, mapDbError,
   normalizeProviderUsage, openAIUrl, planEscalation, planRoutes, responseBody, serviceRoleCaller, settingInt, shouldFallBack, skipReason, toOpenAIChat, useTopp,
-  validateRequest, verktygsId, type VaxelRequest,
+  validateRequest, verktygsId, type VaxelRequest, webSearchCheck, researchCostSek, researchUtfall, webSearchRequests,
+  arFelkuvert, researchAvrakning,
 } from "./core.ts";
 
 const here = new URL(".", import.meta.url);
@@ -435,3 +436,154 @@ Deno.test("providerkonformitet: räknarregression och okänd usage fail-closed",
   }
 });
 
+
+// ================================================================ 146: webbsökning i klassen research (C1 §7.2d)
+
+const websok = (extra: Record<string, unknown> = {}) => ({ type: "web_search_20250305", name: "web_search", max_uses: 2, ...extra });
+const fraga = { messages: [{ role: "user", content: "Vilka bokningsverktyg finns?" }], max_tokens: 2000 };
+const bas = { contract_version: 2, workspace: "zeus", task_id: "4fad967d-224a-4412-ab52-3026730f14f1", klass: "research",
+              kritisk: false, underkannanden: 0, trace_id: "task-4fad967d.steg-3", prompt_version: "agent-v1.2",
+              idempotency_key: "4fad967d-224a-4412-ab52-3026730f14f1:steg:3", exekverare: "tobias-pc-1" };
+
+Deno.test("146: research har exakt webbsökningen med max_uses inom taket; andra klasser får ingen", () => {
+  assertEquals(webSearchCheck({ ...fraga, tools: [websok()] }, "research", 3), { max_uses: 2 });
+  const nej = (req: Record<string, unknown>, klass: string, tak = 3) => "fel" in webSearchCheck(req, klass, tak);
+  assert(nej({ ...fraga, tools: [websok()] }, "skriva"), "webbsökning i en annan klass");
+  assert(nej({ ...fraga, tools: [{ type: "web_fetch_20250910", name: "web_fetch" }] }, "granska"), "webbhämtning");
+  assert(nej(fraga, "research"), "research utan verktyg");
+  assert(nej({ ...fraga, tools: [websok({ max_uses: 4 })] }, "research"), "max_uses över taket");
+  assert(nej({ ...fraga, tools: [websok()] }, "research", 0), "taket saknas");
+  assert(nej({ ...fraga, tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 1 }] }, "research"), "annan verktygsversion");
+  assert(nej({ ...fraga, tools: [websok({ user_location: { country: "SE" } })] }, "research"), "okänt verktygsfält");
+  // C2 #157 F1: webbsökningen får inte maskeras som eget verktyg med name och input_schema.
+  const schema = { type: "object" };
+  assert(nej({ ...fraga, tools: [websok({ input_schema: schema, user_location: { country: "SE" } })] }, "research"),
+         "web_search + input_schema + user_location");
+  assert(nej({ ...fraga, tools: [websok({ name: "x", input_schema: schema })] }, "research"), "web_search + input_schema + fel name");
+  assert(validateRequest({ ...bas, request: { ...fraga, tools: [websok({ input_schema: schema, user_location: {} })] } })
+           .some((e) => e.startsWith("okänt fält i webbsökningen")), "valideringen nekar den maskerade formen");
+  assert(validateRequest({ ...bas, request: { ...fraga, tools: [{ type: "web_fetch_20250910", name: "f", input_schema: schema }] } })
+           .length > 0, "ett eget verktyg får inte bära en servertype");
+  assertEquals(validateRequest({ ...bas, request: { ...fraga, tools: [{ type: "custom", name: "f", input_schema: schema }] } }), []);
+  assert(nej({ ...fraga, tools: [websok({ allowed_domains: ["a.se"], blocked_domains: ["b.se"] })] }, "research"), "båda domänlistorna");
+  assert(nej({ ...fraga, tools: [websok(), { name: "x", input_schema: { type: "object" } }] }, "research"), "fler verktyg");
+  assert(nej({ ...fraga, system: [{ type: "text", text: "x", cache_control: { type: "ephemeral" } }], tools: [websok()] }, "research"), "prompt-cache");
+  assertEquals(webSearchCheck({ ...fraga, tools: [{ name: "x", input_schema: { type: "object" } }] }, "skriva", 0), { max_uses: null });
+  const utanTak = webSearchCheck({ ...fraga, tools: [websok()] }, "research", 0);
+  assert("fel" in utanTak && utanTak.fel.startsWith("zeus_spärr"));
+});
+
+Deno.test("146: kontraktets verktygsform prövas av växelns validering", async () => {
+  const ok = await readJson("request.ok.research-websok.json", examples);
+  assertEquals(validateRequest(ok), []);
+  const utan = structuredClone(ok);
+  delete utan.request.tools[0].max_uses;
+  assert(validateRequest(utan).some((e) => e.includes("max_uses")));
+  const okand = structuredClone(ok);
+  okand.request.tools[0].user_location = { country: "SE" };
+  assert(validateRequest(okand).some((e) => e.includes("user_location")));
+});
+
+const snapshot = { sek_per_mtok_in: 0.5, sek_per_mtok_out: 2.5, lang_kontext_troskel: 100000, faktor_f: 5, faktor_m: 1,
+                   websok_sek_per_sokning: 0.1 };
+const worstOf = (s: typeof snapshot, kontext: number, maxTokens: number, maxUses: number) => {
+  const f = kontext > s.lang_kontext_troskel ? s.faktor_f : 1;
+  return Math.ceil(((kontext * s.sek_per_mtok_in * f + maxTokens * s.sek_per_mtok_out * f) / 1e6 + maxUses * s.websok_sek_per_sokning) * 10000) / 10000;
+};
+
+Deno.test("146: avräkningen med sparade priser (R10-exemplet) och aldrig över värsta fallet för samma prisrad", () => {
+  // §7.2d: 100 001 in, 64 000 ut, en sökning ger (0,05 + 0,16) × 5 + 0,1 ≈ 1,15 kr.
+  assertEquals(researchCostSek({ input_tokens: 100001, output_tokens: 64000, server_tool_use: { web_search_requests: 1 } }, snapshot), 1.15);
+  assertEquals(worstOf(snapshot, 100001, 64000, 1), 1.1501);
+  // Under tröskeln gäller ingen faktor; sökavgift bara för räknade sökningar.
+  assertEquals(researchCostSek({ input_tokens: 1000, output_tokens: 1000 }, snapshot), 0.003);
+  assertEquals(researchCostSek({ input_tokens: 1000, output_tokens: 1000, server_tool_use: { web_search_requests: 2 } }, snapshot), 0.203);
+  for (const [tin, tout, n] of [[100001, 64000, 1], [99999, 64000, 1], [50000, 10, 0], [100001, 1, 1], [1, 64000, 1]]) {
+    assert(researchCostSek({ input_tokens: tin, output_tokens: tout, server_tool_use: { web_search_requests: n } }, snapshot)
+             <= worstOf(snapshot, 100001, 64000, 1), `${tin}/${tout}/${n}`);
+  }
+  assertEquals(webSearchRequests({ input_tokens: 1, output_tokens: 1 }), 0);
+  assertThrows(() => webSearchRequests({ input_tokens: 1, output_tokens: 1, server_tool_use: { web_search_requests: -1 } }));
+  assertThrows(() => webSearchRequests({ input_tokens: 1, output_tokens: 1, server_tool_use: { web_search_requests: null } }));
+  assertEquals(webSearchRequests({ input_tokens: 1, output_tokens: 1, server_tool_use: {} }), 0);
+});
+
+Deno.test("146: utfallet för ett researchanrop: klar, fel för 0 kr, annars osaker", () => {
+  const usage = { input_tokens: 10, output_tokens: 5 };
+  assertEquals(researchUtfall(200, { content: [], usage }), "klar");
+  // R9: ett web_search_tool_result_error i ett 200-svar debiterar ändå tokens.
+  assertEquals(researchUtfall(200, { content: [{ type: "web_search_tool_result", content: { type: "web_search_tool_result_error" } }], usage }), "klar");
+  assertEquals(researchUtfall(200, { content: [] }), "osaker");
+  // C2 #157 F2: en närvarande men otolkbar räknare eller tokenfält blir osaker, aldrig klar med 0.
+  for (const bad of [{ server_tool_use: { web_search_requests: "not-a-number" } }, { server_tool_use: { web_search_requests: -1 } },
+                     { server_tool_use: { web_search_requests: 1.5 } }, { server_tool_use: "x" },
+                     { cache_read_input_tokens: -1 }, { cache_creation_input_tokens: "10" }, { cache_read_input_tokens: Infinity },
+                     { input_tokens: 1.5 },
+                     // Omgranskningen: ett närvarande fält med null är inte ett saknat fält.
+                     { cache_read_input_tokens: null }, { cache_creation_input_tokens: null }, { server_tool_use: null },
+                     { server_tool_use: { web_search_requests: null } }]) {
+    assertEquals(researchUtfall(200, { content: [], usage: { ...usage, ...bad } }), "osaker", JSON.stringify(bad));
+  }
+  assertEquals(researchUtfall(200, { content: [], usage: { ...usage, server_tool_use: { web_search_requests: 2 }, cache_read_input_tokens: 0 } }), "klar");
+  for (const s of [400, 401, 403, 404, 413, 429]) {
+    assertEquals(researchUtfall(s, { type: "error", error: { type: "x" } }), "fel", String(s));
+  }
+  assertEquals(researchUtfall(429, "inte json"), "osaker");
+  for (const s of [500, 502, 503, 529]) assertEquals(researchUtfall(s, { type: "error", error: {} }), "osaker", String(s));
+  assertEquals(researchUtfall(null, null), "osaker");
+});
+
+// C2 #157 F3: bara ett validerat felkuvert släpper reservationen för 0 kr.
+const AVVISAT = [400, 401, 403, 404, 413, 429];
+const OTOLKBARA_FELKROPPAR: unknown[] = [{ error: null }, { error: [] }, { error: {} }];
+const VALIDA_FELKUVERT = [
+  { type: "error", error: { type: "invalid_request_error", message: "x" } },
+  { type: "error", error: { type: "authentication_error" } },
+  { type: "error", error: { type: "permission_error", message: "x" } },
+  { type: "error", error: { type: "not_found_error", message: "x" } },
+  { type: "error", error: { type: "request_too_large", message: "x" } },
+  { type: "error", error: { type: "rate_limit_error", message: "x" } },
+];
+
+Deno.test("146 F3: otolkbar felkropp vid 4xx blir osaker, aldrig fel för 0 kr", () => {
+  // De 18 fallen från granskningen 5638617214.
+  for (const s of AVVISAT) {
+    for (const b of OTOLKBARA_FELKROPPAR) {
+      assertEquals(researchUtfall(s, b), "osaker", `${s} ${JSON.stringify(b)}`);
+    }
+  }
+  // Fler former som inte är ett validerat kuvert.
+  for (const b of [{ type: "error" }, { type: "error", error: null }, { type: "error", error: [] }, { type: "error", error: {} },
+                   { type: "error", error: { type: "" } }, { type: "error", error: { type: 1 } }, { type: "x", error: { type: "y" } },
+                   { error: { type: "rate_limit_error" } }, [], null, "fel"]) {
+    assertEquals(researchUtfall(429, b), "osaker", JSON.stringify(b));
+  }
+  AVVISAT.forEach((s, i) => assertEquals(researchUtfall(s, VALIDA_FELKUVERT[i]), "fel", String(s)));
+  for (const s of [500, 529]) assertEquals(researchUtfall(s, VALIDA_FELKUVERT[0]), "osaker", String(s));
+  assertEquals(arFelkuvert(VALIDA_FELKUVERT[0]), true);
+  assertEquals(arFelkuvert({ type: "error", error: {} }), false);
+});
+
+Deno.test("146 F3: avräkningen skriver ingen kostnad när kroppen är otolkbar", () => {
+  for (const s of AVVISAT) {
+    for (const b of OTOLKBARA_FELKROPPAR) {
+      const a = researchAvrakning(s, b, snapshot);
+      assertEquals(a, { status: "osaker" }, `${s} ${JSON.stringify(b)}`);
+      assertEquals("kostnad_sek" in a, false);
+    }
+  }
+  AVVISAT.forEach((s, i) => assertEquals(researchAvrakning(s, VALIDA_FELKUVERT[i], snapshot), { status: "fel", kostnad_sek: 0 }));
+  assertEquals(researchAvrakning(500, { type: "error", error: { type: "api_error" } }, snapshot), { status: "osaker" });
+  assertEquals(researchAvrakning(null, null, snapshot), { status: "osaker" });
+  assertEquals(researchAvrakning(200, { content: [] }, snapshot), { status: "osaker" });
+  assertEquals(researchAvrakning(200, { content: [], usage: { input_tokens: 1000, output_tokens: 1000, server_tool_use: { web_search_requests: 2 } } }, snapshot),
+               { status: "klar", kostnad_sek: 0.203, web_search_requests: 2, tokens_in: 1000, tokens_out: 1000 });
+});
+
+Deno.test("146: researchens databasspärrar blir kontraktets felkoder", () => {
+  assertEquals(mapDbError("zeus_spärr: research otillgänglig: kontext_tak_tokens saknas"), "ingen_modell");
+  assertEquals(mapDbError("zeus_spärr: research är spärrad efter en avvikelse; ägaren häver spärren"), "ingen_modell");
+  assertEquals(mapDbError("zeus_spärr: ett osäkert researchanrop i försöket väntar på ägarens avstämning"), "redan_kort");
+  assertEquals(mapDbError("vaxel_spärr: research kräver ett pågående researchförsök för uppdraget"), "ogiltigt_anrop");
+  assertEquals(mapDbError("budget_spärr: gemensamt månadstak 500 kr"), "budget_sparr");
+});

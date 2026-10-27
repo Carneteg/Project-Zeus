@@ -22,11 +22,19 @@
 //      svarar den inte, saknar krediter eller avvisar nyckeln prövas nästa
 //      modell; de två sista sätter nyckelns status (zeus_edge_report_check)
 //   8. loggraden avslutas med verkliga tokens och kostnad
+//
+// Klassen research (C1 §7.2d, 146) är webbsökning i lärandeloopen: exakt
+// verktyget web_search_20250305, bara Anthropic, ett enda HTTP-anrop utan
+// reserv eller fortsättning. Databasen räknar reservationen (värsta fallet) och
+// sparar prisvärdena; avräkningen använder dem. Ett svar utan tolkbar usage,
+// ett transportfel eller 5xx blir osaker: reservationen ligger kvar tills
+// ägaren stämt av (zeus_vaxel_avstam).
 import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock,
   keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
   serviceRoleCaller, settingInt, shouldFallBack, skipReason,
-  GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest,
+  GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, planRoutes, researchAvrakning,
+  type ResearchUsage, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
 } from "./core.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
 import { AVAILABILITY_SETTING, AVAILABILITY_SNAPSHOT_RPC, availabilityMode, freshPriceSnapshot, policyFingerprint, providerAvailability, routeAttestation, verifiedReceipt } from "./availability.ts";
@@ -61,15 +69,47 @@ async function db(path: string, init: RequestInit = {}): Promise<unknown> {
   return text ? JSON.parse(text) : null;
 }
 
-async function insertLog(row: Record<string, unknown>): Promise<string> {
+async function insertLogRow(row: Record<string, unknown>): Promise<Record<string, unknown> & { id: string }> {
   const rows = await db("zeus_vaxel_log", {
     method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(row),
-  }) as { id: string }[];
-  return rows[0].id;
+  }) as (Record<string, unknown> & { id: string })[];
+  return rows[0];
+}
+
+async function insertLog(row: Record<string, unknown>): Promise<string> {
+  return (await insertLogRow(row)).id;
 }
 
 async function finish(id: string, fields: Record<string, unknown>): Promise<void> {
   await db(`zeus_vaxel_log?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(fields) });
+}
+
+/** Avräkningen av ett researchanrop (C1 §7.2d, R9): klar med sparade priser
+ *  och räknade sökningar, fel för 0 kr när Anthropic avvisade anropet före
+ *  körning, annars osaker med hela reservationen kvar. Aldrig ett nytt försök. */
+async function settleResearch(anropId: string, route: Route, steg: number, status: number, data: Record<string, unknown>,
+                              snapshot: PrisSnapshot, started: number, r: VaxelRequest, hoppade: Skipped[],
+                              trace: string | null): Promise<Response> {
+  const avrakning = researchAvrakning(status, data, snapshot);
+  const latency_ms = Date.now() - started;
+  if (avrakning.status === "fel") {
+    const fel = `${route.model}: HTTP ${status} ${(data?.error as { type?: string })?.type ?? ""}`.trim();
+    await finish(anropId, { ...avrakning, latency_ms, fel });
+    return json(502, errorBody("leverantor_fel", fel, trace, anropId, hoppade));
+  }
+  if (avrakning.status === "osaker") {
+    const fel = `${route.model}: HTTP ${status} utan tolkbar usage eller felkuvert`;
+    await finish(anropId, { ...avrakning, latency_ms, fel });
+    return json(502, errorBody("leverantor_fel", `osäkert: ${fel}; reservationen ligger kvar tills ägaren stämt av`,
+                               trace, anropId, hoppade));
+  }
+  // pause_turn fortsätts inte: det som kom bokförs som ett avslutat anrop.
+  await finish(anropId, { ...avrakning, latency_ms });
+  return json(200, responseBody({
+    anrop_id: anropId, req: r, provider: route.provider, model: route.model, steg, topp: false,
+    content: (data.content ?? []) as unknown[], stop_reason: (data.stop_reason ?? null) as string | null,
+    usage: data.usage as ResearchUsage, kostnad_sek: avrakning.kostnad_sek, hoppade,
+  }));
 }
 
 Deno.serve(async (req: Request) => {
@@ -104,6 +144,26 @@ Deno.serve(async (req: Request) => {
     if (settings["nodstopp"] === true) {
       return json(503, errorBody("nodstopp", "nödstoppet är på i Kommandobryggan", trace));
     }
+    // 146 (C1 §7.2d): webbsökningens regler prövas före allt annat, och research
+    // kräver lärandeförsökets nyckel, ett känt sökpris och att spärren är av.
+    const research = r.klass === "research";
+    const websok = webSearchCheck(r.request, r.klass, settingInt(settings, "vaxel.websok_max_per_anrop", 0));
+    if ("fel" in websok) {
+      const otillganglig = websok.fel.startsWith("zeus_spärr");
+      return json(otillganglig ? 409 : 400, errorBody(otillganglig ? "ingen_modell" : "ogiltigt_anrop", websok.fel, trace));
+    }
+    if (research) {
+      if (!r.task_id || !r.idempotency_key) {
+        return json(400, errorBody("ogiltigt_anrop", "research kräver task_id och lärandeförsökets idempotency_key", trace));
+      }
+      if (settings["vaxel.research_sparrad"] === true) {
+        return json(409, errorBody("ingen_modell", "zeus_spärr: research är spärrad efter en avvikelse; ägaren häver spärren", trace));
+      }
+      const sok = settings["vaxel.websok_sek_per_sokning"];
+      if (sok === null || sok === undefined || sok === "" || !Number.isFinite(Number(sok))) {
+        return json(409, errorBody("ingen_modell", "zeus_spärr: research otillgänglig: sökpriset (vaxel.websok_sek_per_sokning) är okänt", trace));
+      }
+    }
     const ws = await db(`zeus_workspaces?slug=eq.${encodeURIComponent(r.workspace)}&select=id,status,vaxel_pa,tillatna_leverantorer`) as
       { id: string; status: string; vaxel_pa: boolean; tillatna_leverantorer: string[] }[];
     if (!ws.length) return json(403, errorBody("workspace_ej_tillaten", "okänd arbetsyta", trace));
@@ -122,7 +182,8 @@ Deno.serve(async (req: Request) => {
     }
 
     // 4. Modellerna i ordning.
-    const topp = useTopp(r, settingInt(settings, "kaskad.underkannanden_fore_topp", 2));
+    // Research trappar aldrig upp: toppmodellerna kan vara andra leverantörer.
+    const topp = !research && useTopp(r, settingInt(settings, "kaskad.underkannanden_fore_topp", 2));
     const routing = (klass: string) =>
       db(`zeus_routing?klass=eq.${encodeURIComponent(klass)}&select=ordning,provider,model,verktyg&order=ordning`) as Promise<Route[]>;
     const routes = await routing(r.klass);
@@ -131,7 +192,13 @@ Deno.serve(async (req: Request) => {
     const locks = await db(`zeus_model_locks?workspace_id=eq.${wsId}&giltig_till=gt.${now}&select=klass,provider,model`) as
       (Lock & { klass: string | null })[];
     const lock = locks.find((l) => l.klass === r.klass) ?? locks.find((l) => l.klass === null) ?? null;
-    const order = planEscalation(toppRoutes, routes, lock, r.underkannanden ?? 0, topp);
+    // Research: bara Anthropic, ingen reservleverantör (en annan skulle tyst tappa sökningen).
+    const order = research
+      ? planRoutes(routes, lock, 0, false).filter((x) => x.provider === "anthropic")
+      : planEscalation(toppRoutes, routes, lock, r.underkannanden ?? 0, topp);
+    if (research && !order.length) {
+      return json(409, errorBody("ingen_modell", "zeus_spärr: research otillgänglig: ingen Anthropic-modell i routningen", trace));
+    }
     if (!order.length) return json(500, errorBody("internt_fel", `ingen modell i routningen för klassen ${r.klass}`, trace));
     const prices = await db("zeus_model_prices_idag?select=*") as Price[];
     const active = (await db("zeus_providers?aktiv=is.true&select=id") as { id: string }[]).map((p) => p.id);
@@ -146,7 +213,8 @@ Deno.serve(async (req: Request) => {
     const nyckel = new Map<string, Nyckelstatus>();
     for (const k of nycklar) if (!nyckel.has(k.kind)) nyckel.set(k.kind, k);
     const viloMinuter = settingInt(settings, "vaxel.otillganglig_minuter", 60);
-    const maxForsok = settingInt(settings, "vaxel.max_forsok", 2);
+    // Research gör exakt ett HTTP-anrop (C1 §7.2d); annars högst två försök (#222).
+    const maxForsok = research ? 1 : settingInt(settings, "vaxel.max_forsok", 2);
     const timeoutMs = settingInt(settings, "vaxel.timeout_s", 120) * 1000;
 
     const base = { workspace_id: wsId, task_id: r.task_id ?? null, klass: r.klass, kritisk: r.kritisk ?? false, topp,
@@ -260,23 +328,31 @@ Deno.serve(async (req: Request) => {
         url = vertexUrl(region!, sa.project_id);
       }
 
-      // 6. Reservera. Triggern avgör; ett nej blir kontraktets felkod.
+      // 6. Reservera. Triggern avgör; ett nej blir kontraktets felkod. För
+      // research räknar databasen värsta fallet och sparar prisvärdena.
       if (!await currentDecision()) {
         await skip(route, steg, "tillgänglighetsbeslutet återkallades eller löpte ut före reservation"); continue;
       }
+      let snapshot: PrisSnapshot | null = null;
       try {
-        anropId = await insertLog({
+        const rad = await insertLogRow({
           ...base, provider: route.provider, model: route.model, steg,
-          kostnad_sek: estimateCostSek(r.request, r.request.max_tokens, price!),
+          kostnad_sek: research ? 0 : estimateCostSek(r.request, r.request.max_tokens, price!),
           // Samma nyckel i varje försök: ett misslyckat försök (status fel)
           // räknas inte, så nästa modell kan ta över anropet.
           idempotency_key: r.idempotency_key ?? null,
+          ...(research ? { max_tokens: r.request.max_tokens, max_uses: websok.max_uses } : {}),
         });
+        anropId = rad.id;
+        if (research) {
+          snapshot = rad.pris_snapshot as PrisSnapshot | null;
+          if (!snapshot) throw new DbError("zeus_spärr: research otillgänglig: reservationen saknar prisvärden");
+        }
       } catch (e) {
         const fel = mapDbError(String((e as Error).message));
-        const orsak = budgetSkip(fel, route);
+        const orsak = research ? null : budgetSkip(fel, route);
         if (orsak) { await skip(route, steg, orsak); continue; }
-        return json(errorStatus(fel), errorBody(fel, String((e as Error).message), trace, null, hoppade));
+        return json(errorStatus(fel), errorBody(fel, String((e as Error).message), trace, anropId, hoppade));
       }
 
       // 7. Leverantören.
@@ -306,6 +382,9 @@ Deno.serve(async (req: Request) => {
         status = res.status;
         phase = "response";
         const data = await res.json();
+        if (research) {
+          return await settleResearch(anropId, route, steg, status, data, snapshot!, started, r, hoppade, trace);
+        }
         if (!res.ok) {
           lastError = `${route.model}: HTTP ${res.status} ${data?.error?.type ?? data?.type ?? ""}`.trim();
           phase = "accounting";
@@ -392,7 +471,8 @@ Deno.serve(async (req: Request) => {
         const accounting = phase === "accounting";
         lastError = `${route.model}: ${accounting ? "bokforing_misslyckades" : "leverantorssvar_osakert"}; reservation behålls; HTTP ${status ?? "okänd"}`;
         try {
-          await finish(anropId, { latency_ms: Date.now() - started, fel: lastError });
+          // Research (146): mark uncertain explicitly so zeus_vaxel_avstam finds the row.
+          await finish(anropId, { ...(research ? { status: "osaker" } : {}), latency_ms: Date.now() - started, fel: lastError });
         } catch { /* Original reservation remains durable even if metadata fails. */ }
         return json(accounting ? 500 : 502, errorBody(accounting ? "internt_fel" : "leverantor_fel", lastError, trace, anropId, hoppade));
       }
