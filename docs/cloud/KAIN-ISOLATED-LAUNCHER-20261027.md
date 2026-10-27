@@ -55,13 +55,14 @@ python3 -m unittest cloud.kain.test_isolated_launcher -v
 python3 -m py_compile cloud/kain/isolated_launcher.py cloud/kain/test_isolated_launcher.py
 ```
 
-Resultat: 14/14 gröna och compile grön.
+Resultat: 16/16 gröna och compile grön.
 
 Negativa fall omfattar lokal Git-include, filter, textconv, hooksPath,
 filter/diff/working-tree-encoding i attributes, omdirigerad `.git`, symlinkad
-källrot, tracked symlink, hardlink/symlink efter modellfas, loader-injekterande
-miljö, fel exekverar-/assethash, timeout, outputgräns, TERM→cgroup.kill och
-kvarvarande process.
+källrot, separat worktree-konfiguration, städning efter avvisad preparation,
+tracked symlink, hardlink/symlink efter modellfas, loader-injekterande miljö,
+fel exekverar-/assethash, timeout, outputgräns, pidfd-identitet,
+TERM→cgroup.kill och kvarvarande process.
 
 ## Vad proven inte bevisar
 
