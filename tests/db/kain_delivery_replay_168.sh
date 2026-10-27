@@ -127,9 +127,12 @@ fi
 # retrying completion is denied and cannot add another audit completion.
 RACE_TOKEN=$(read_field "$RACE" token_id)
 STATUS=$($Q <<SQL
-select set_config('request.jwt.claims','$SERVICE',false);
+with role_set as materialized (
+  select set_config('request.jwt.claims','$SERVICE',false)
+)
 select (kain_delivery_status_168('$RACE_TOKEN','$RACE')->>'state')||'|'||
-       (kain_delivery_status_168('$RACE_TOKEN','$RACE')->>'receipt_sha256' is not null);
+       (kain_delivery_status_168('$RACE_TOKEN','$RACE')->>'receipt_sha256' is not null)
+  from role_set;
 SQL
 )
 if [ "$STATUS" != 'completed|true' ]; then
