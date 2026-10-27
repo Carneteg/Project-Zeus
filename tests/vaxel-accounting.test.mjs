@@ -6,7 +6,7 @@ import { clearTokenCache, GOOGLE_TOKEN_URL } from '../supabase/functions/_shared
 let handler;
 globalThis.Deno = {env:{get:k=>({SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-only'})[k]},serve:h=>handler=h};
 await import('../supabase/functions/vaxel/index.ts');
-for (const mode of ['ok','accounting','provider-accounting','transport','json','usage','metadata','cache-negative','cache-fraction','openai-cache-over-prompt']) {
+for (const mode of ['governance','governance-accounting','ok','accounting','provider-accounting','transport','json','usage','metadata','cache-negative','cache-fraction','openai-cache-over-prompt']) {
   test(mode, async()=>{
     let calls=0; let row; const patches=[];
     const openai=mode==='openai-cache-over-prompt';
@@ -19,13 +19,13 @@ for (const mode of ['ok','accounting','provider-accounting','transport','json','
         if(mode==='provider-accounting') return Response.json({error:{type:'overloaded'}},{status:503});
         if(openai) return Response.json({choices:[{message:{content:'OK'},finish_reason:'stop'}],usage:{prompt_tokens:10,completion_tokens:2,prompt_tokens_details:{cached_tokens:11}}});
         const usage={input_tokens:10,output_tokens:2,cache_read_input_tokens:mode==='cache-negative'?-1:0,cache_creation_input_tokens:mode==='cache-fraction'?1.5:0};
-        return Response.json({content:[{type:'text',text:'OK'}],stop_reason:'end_turn',...(mode==='usage'?{}:{usage})});
+        return Response.json({content:[{type:'text',text:mode.startsWith('governance')?'[GOVERNANCE_FLAG] budgetregel':'OK'}],stop_reason:'end_turn',...(mode==='usage'?{}:{usage})});
       }
       const path=new URL(url).pathname.split('/').pop();
       if(init.method==='PATCH') {
         const patch=JSON.parse(init.body);patches.push(patch);
         if(mode==='accounting'&&patch.status==='klar') return Response.json({message:'secret-do-not-leak'},{status:400});
-        if(mode==='provider-accounting'&&patch.status==='fel') return Response.json({message:'secret-do-not-leak'},{status:400});
+        if(['provider-accounting','governance-accounting'].includes(mode)&&patch.status==='fel') return Response.json({message:'secret-do-not-leak'},{status:400});
         if(mode==='metadata') return Response.json({message:'secret-do-not-leak'},{status:400});
         Object.assign(row,patch);return new Response(null,{status:204});
       }
@@ -46,15 +46,16 @@ for (const mode of ['ok','accounting','provider-accounting','transport','json','
     assert.equal(calls,1);
     assert.ok(!body.includes('secret-do-not-leak'));
     if(mode==='ok'){assert.equal(res.status,200,body);assert.equal(row.status,'klar');assert.equal(row.cache_las_tokens,0);}
+    else if(mode==='governance'){assert.equal(res.status,409,body);assert.equal(row.status,'fel');assert.ok(row.kostnad_sek>0);assert.match(row.fel,/governance_escalation/);}
     else {
-      assert.equal(res.status,['accounting','provider-accounting'].includes(mode)?500:502,body);
+      assert.equal(res.status,['accounting','provider-accounting','governance-accounting'].includes(mode)?500:502,body);
       assert.equal(row.status,'reserverad');
       assert.ok(row.kostnad_sek>0);
       if(mode==='provider-accounting') {
         assert.equal(patches[0].kostnad_sek,0);
         assert.equal(row.kostnad_sek>0,true);
       } else assert.ok(!patches.some(p=>p.kostnad_sek===0));
-      if(['accounting','provider-accounting'].includes(mode)) assert.equal(patches.length,2);
+      if(['accounting','provider-accounting','governance-accounting'].includes(mode)) assert.equal(patches.length,2);
       if(mode==='metadata'){assert.equal(patches.length,1);assert.ok(!('status' in patches[0]));}
     }
   });

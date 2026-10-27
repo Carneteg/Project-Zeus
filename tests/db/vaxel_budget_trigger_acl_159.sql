@@ -47,11 +47,12 @@ set local role service_role;
 
 insert into public.zeus_vaxel_log (
   workspace_id, task_id, klass, provider, model, steg, status, kostnad_sek,
-  exekverare, prompt_version, trace_id
+  exekverare, prompt_version, trace_id, styrkontrakt_version, styrkontrakt_sha256
 )
 select
   workspace_id, task_id, 'klassa', provider, model, 1, 'reserverad', 0.01,
-  'selftest', 'selftest-159', 'selftest-159-service-role'
+  'selftest', 'selftest-159', 'selftest-159-service-role',
+  'zeus-governance-v1', '581503cf8c6d5600f7f4e136f2c574baeca9da7fcb5010022dda5b4c972060eb'
 from zeus_acl_fixture;
 
 reset role;

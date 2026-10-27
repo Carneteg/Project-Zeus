@@ -30,6 +30,52 @@ export type VaxelRequest = {
   request: Record<string, unknown> & { messages: unknown[]; max_tokens: number };
 };
 
+export const GOVERNANCE_VERSION = "zeus-governance-v1";
+export const GOVERNANCE_SHA256 = "581503cf8c6d5600f7f4e136f2c574baeca9da7fcb5010022dda5b4c972060eb";
+export const GOVERNANCE_CONTRACT_B64 = "ewogICJzY2hlbWFfdmVyc2lvbiI6IDEsCiAgImdvdmVybmFuY2VfdmVyc2lvbiI6ICJ6ZXVzLWdvdmVybmFuY2UtdjEiLAogICJlZmZlY3RpdmVfZGF0ZSI6ICIyMDI2LTEwLTI1IiwKICAiZXhlY3V0aW9uIjogewogICAgImNsb3VkX29ubHkiOiB0cnVlLAogICAgImxvY2FsX3dvcmtlcl9hbGxvd2VkIjogZmFsc2UsCiAgICAicHJvZHVjdGlvbl92ZXJpZmljYXRpb25fcmVxdWlyZWQiOiB0cnVlCiAgfSwKICAicHJvamVjdHMiOiB7CiAgICAiaXNvbGF0aW9uX3JlcXVpcmVkIjogdHJ1ZSwKICAgICJjcm9zc19wcm9qZWN0X2NvbnRleHRfZm9yYmlkZGVuIjogdHJ1ZSwKICAgICJzdXBwbGVtZW50c19tYXlfb25seV9zdHJlbmd0aGVuIjogdHJ1ZSwKICAgICJ0YXNrX3dvcmtzcGFjZV9iaW5kaW5nX2FjdGl2ZSI6IHRydWUsCiAgICAicHJvbXB0X2NvbnRleHRfcHJvdmVuYW5jZV9nYXRlX2FjdGl2ZSI6IGZhbHNlCiAgfSwKICAiYnVkZ2V0IjogewogICAgImN1cnJlbmN5IjogIlNFSyIsCiAgICAidGFza19zb2Z0X2RlZmF1bHQiOiAxMCwKICAgICJ0YXNrX2NvbXBsZXRpb25fbWFyZ2luIjogNSwKICAgICJ3b3Jrc3BhY2Vfc29mdF9kZWZhdWx0IjogNTAwLAogICAgIndvcmtzcGFjZV9zaGFyZWRfZW1lcmdlbmN5X21hcmdpbiI6IDI1LAogICAgImdsb2JhbF9zb2Z0X2RlZmF1bHQiOiA1MDAsCiAgICAiZ2xvYmFsX3NoYXJlZF9lbWVyZ2VuY3lfbWFyZ2luIjogMjUsCiAgICAibm9fbWFyZ2luX3N0YWNraW5nIjogdHJ1ZSwKICAgICJjb21wbGV0aW9uX21hcmdpbl9vbmx5X2Zvcl9hY3RpdmVfdGFza3MiOiB0cnVlLAogICAgIm5vX25ld190YXNrX2FmdGVyX3NvZnRfbGltaXQiOiB0cnVlLAogICAgIm5vX3F1YWxpdHlfbG9vcF9pbl9tYXJnaW4iOiB0cnVlLAogICAgImV4cGxpY2l0X2NhcHNfYXJlX2Fic29sdXRlIjogdHJ1ZSwKICAgICJwdXJjaGFzZXNfcmVtYWluX3N0cmljdCI6IHRydWUsCiAgICAidW5rbm93bl9jb3N0X3JldGFpbnNfcmVzZXJ2YXRpb24iOiB0cnVlLAogICAgInJ1bnRpbWVfbWFyZ2luX2VuZm9yY2VtZW50X2FjdGl2ZSI6IGZhbHNlCiAgfSwKICAiYXR0ZW1wdHMiOiB7CiAgICAidGFza190b3RhbF9tYXhpbXVtIjogMiwKICAgICJwcm92aWRlcl9jYWxsc19wZXJfcmVxdWVzdF9tYXhpbXVtIjogMiwKICAgICJxdWFsaXR5X3JldmlzaW9uX21heGltdW0iOiAyLAogICAgImFmdGVyX21heGltdW0iOiAiZXNjYWxhdGUiCiAgfSwKICAicmV2aWV3IjogewogICAgImluZGVwZW5kZW50X3Jldmlld19yZXF1aXJlZF9mb3IiOiBbCiAgICAgICJnb3Zlcm5hbmNlIiwKICAgICAgImJ1ZGdldCIsCiAgICAgICJzZWN1cml0eSIsCiAgICAgICJwcm9kdWN0aW9uX2FjdGl2YXRpb24iCiAgICBdLAogICAgIm11bHRpX21vZGVsX2ZpbmRpbmdzX3JldHVybl90byI6IFsKICAgICAgInpldXMiLAogICAgICAidG9iaWFzIgogICAgXQogIH0sCiAgIm1vZGVscyI6IHsKICAgICJtdXN0X3JlY2VpdmVfZ292ZXJuYW5jZV9jb250cmFjdCI6IHRydWUsCiAgICAibXVzdF9mbGFnX2RldGVjdGVkX3Zpb2xhdGlvbnMiOiB0cnVlLAogICAgInZpb2xhdGlvbl9wcmVmaXgiOiAiW0dPVkVSTkFOQ0VfRkxBR10iLAogICAgIm1heV9wcm9wb3NlX2J1dF9ub3RfYWN0aXZhdGVfcnVsZV9jaGFuZ2VzIjogdHJ1ZSwKICAgICJtdXN0X3JlY2VpdmVfZnVsbF9nb3Zlcm5hbmNlX2NvbnRyYWN0IjogdHJ1ZSwKICAgICJrYWluX2RhdGFiYXNlX2F0dGVzdGF0aW9uX2FjdGl2ZSI6IGZhbHNlLAogICAgImthaW5fcGlubmVkX3N5c3RlbV9nb3Zlcm5hbmNlX2FjdGl2ZSI6IGZhbHNlCiAgfSwKICAic2NvcGUiOiB7CiAgICAiZ292ZXJuZWRfbW9kZWxfY2FsbHMiOiBbCiAgICAgICJ6ZXVzX2NvbnRyb2xfcGxhbmUiLAogICAgICAicHJvamVjdF9kZXZlbG9wbWVudF9hbmRfb3BlcmF0aW9ucyIKICAgIF0sCiAgICAiZXhjbHVkZWRfbW9kZWxfY2FsbHMiOiBbCiAgICAgICJzdGFuZGFsb25lX3Byb2R1Y3RfcnVudGltZV9mZWF0dXJlc193aXRoX3NlcGFyYXRlX3Byb2R1Y3RfY29udHJhY3QiCiAgICBdLAogICAgImRpcmVjdF9wcm92aWRlcl9jYWxsc19pbl9zY29wZV9mb3JiaWRkZW4iOiB0cnVlCiAgfQp9Cg==";
+export const GOVERNANCE_SYSTEM = `[ZEUS_GOVERNANCE ${GOVERNANCE_VERSION} ${GOVERNANCE_SHA256}]
+Detta är det fullständiga, versionsbundna Zeus-kontraktet. Följ hela JSON-innehållet. Om du upptäcker en regelkonflikt: avbryt normal leverans och börja svaret exakt med [GOVERNANCE_FLAG] följt av regel, belägg och rekommenderad eskalering. Regler med runtime_*_active=false är beslutade men ännu inte tekniskt verkställda; påstå aldrig att de är aktiva. Du får föreslå men aldrig aktivera regeländringar.
+${atob(GOVERNANCE_CONTRACT_B64)}`;
+
+/** Lägg det verifierade grundkontraktet först i varje modells systemkontext.
+ *  Inkommande data muteras inte och kan inte ersätta eller föregå kontraktet. */
+export function injectGovernance(r: VaxelRequest): VaxelRequest {
+  const old = r.request.system;
+  const system = old === undefined
+    ? GOVERNANCE_SYSTEM
+    : typeof old === "string"
+    ? `${GOVERNANCE_SYSTEM}\n\n${old}`
+    : [{ type: "text", text: GOVERNANCE_SYSTEM }, ...structuredClone(old as unknown[])];
+  return { ...r, request: { ...r.request, system } };
+}
+
+/** Modellers styrvarningar är en separat kontrollsignal, även när rollen
+ * normalt svarar med verktygsdata. Vi söker bara efter markören i början av
+ * en sträng och journalför hela anropet som en eskalering i Växeln. */
+export function governanceFlag(content: unknown): string | null {
+  const visit = (value: unknown): string | null => {
+    if (typeof value === "string") {
+      const text = value.trimStart();
+      return text.startsWith("[GOVERNANCE_FLAG]") ? text.slice(0, 500) : null;
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        const found = visit(item);
+        if (found) return found;
+      }
+      return null;
+    }
+    if (value && typeof value === "object") {
+      for (const item of Object.values(value as Record<string, unknown>)) {
+        const found = visit(item);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+  return visit(content);
+}
+
 /** Kontrollera ett anrop mot contracts/vaxel/request.schema.json. */
 export function validateRequest(body: unknown): string[] {
   const e: string[] = [];
