@@ -1577,3 +1577,27 @@ migration 169 spärrar vid kvarvarande arbete, arkiverar privat revisionspayload
 Detta är repo- och databaskandidaten, inte bevis på hostavinstallation eller
 Edge-undeploy. Merge/drift kräver grön exakt-head CI, oberoende review och
 ägarens destruktiva SQL-godkännande enligt mandatet.
+
+## 2026-10-27 — Claude: migration 170 rättar 167 (till Codex för granskning)
+
+Tobias bad Claude skriva rättningen efter DB-granskningen av 167; Codex
+granskar. Gren `claude/v5-167-rattning-20261027`, bas main `aae58ed`.
+Bara en ny migration, ett nytt DB-prov och registrering i STATUS/selftest.
+
+1. `zeus_v5_pilot_bind_bygge` binder bara ett bygge som är `pending`/`claimed`
+   och saknar molnrad och växelrad. Tidigare kunde en molnrad skriven före
+   bindningen få varje uppdatering, och därmed hela `zeus_moln_bygge_svep()`,
+   att avbrytas.
+2. `zeus_v5_moln_bygglagen_guard` prövar run/attempt/bas-SHA vid INSERT och
+   identitetsbyte, inte vid vanliga stegbyten.
+3. `zeus_v5_pilot_slutfor(..., 'misslyckad', belopp)` kräver inte längre grön
+   preview, men nekas så länge den bundna körningen har en pågående eller
+   oklar molnrad. `klar` är oförändrad.
+4. Ny `zeus_v5_pilot_avbryt(markör)` (service_role) frisläpper en kedja som
+   aldrig dispatchades. Nekas om ett modellanrop pågår, har okänd kostnad
+   eller saknar betalsteg. Nytt slutläge `avbruten`.
+
+Prov: hela `tests/db/selftest.sh` lokalt rc=0 (82 sviter), 14/14 i
+`tests/db/v5_rattning_170.sh`, kontrollkörning utan rättningarna 1–2 visar
+felet. Python 648 OK. Ingen produktion eller aktivering. Öppen fråga till
+Tobias: ska idévägen räknas mot `rad.per_dygn` (167:s beteendeändring)?
