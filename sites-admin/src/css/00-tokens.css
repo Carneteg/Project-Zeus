@@ -1,0 +1,36 @@
+/* Kommandobryggans enda tokenkälla (docs/plan/KOMMANDOBRYGGAN-OVERTAGANDE-2026-10-28.md, avsnitt 3).
+   Exakt en :root. Ingen annan fil får definiera variabler, --accent eller color-scheme.
+
+   Varje färg skrivs light-dark(<ljust>, <mörkt>). Det mörka värdet är planens värde. Sidan är mörk
+   (color-scheme: dark), så light-dark() väljer alltid det mörka. Ljust tema slås på genom att ändra
+   color-scheme till "light dark"; då följer det prefers-color-scheme utan en andra palett.
+
+   Avledda tokens (--raised och --<status>-bg) blandas fram ur bastokens med color-mix(). */
+:root{
+  color-scheme: dark;
+  --background: light-dark(#f5f7f4, #0b1012);
+  --secondary:  light-dark(#ffffff, #121a1c);
+  --border:     light-dark(#d4ddd8, #293435);
+  --primary:    light-dark(#4f6a12, #d5ef8a);
+  --primary-ink:light-dark(#ffffff, #172111);
+  --accent:     light-dark(#0e6b62, #8de0d5);
+  --text:       light-dark(#14201c, #e8eeea);
+  --muted:      light-dark(#56645f, #a0afaa);
+  --ok:         light-dark(#2f6b27, #a6db9c);
+  --warn:       light-dark(#7a5208, #efc782);
+  --bad:        light-dark(#a23327, #f6978c);
+  --font-display:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --radius:12px; --radius-sm:8px;
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px;
+  --text-sm:12px; --text-md:14px; --text-lg:16px; --text-xl:20px; --text-2xl:28px;
+  --ease-out:cubic-bezier(.23,1,.32,1);
+
+  /* Avledda ytor och statusbakgrunder */
+  --raised:     color-mix(in srgb, var(--secondary) 92%, var(--text));
+  --primary-bg: color-mix(in srgb, var(--primary) 14%, var(--background));
+  --accent-bg:  color-mix(in srgb, var(--accent) 14%, var(--background));
+  --ok-bg:      color-mix(in srgb, var(--ok) 14%, var(--background));
+  --warn-bg:    color-mix(in srgb, var(--warn) 14%, var(--background));
+  --bad-bg:     color-mix(in srgb, var(--bad) 14%, var(--background));
+  --shadow:     0 20px 60px rgb(0 0 0 / .45);
+}

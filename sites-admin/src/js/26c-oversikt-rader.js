@@ -21,11 +21,11 @@ function oversiktProjektTal(projects,vantar,forloppOkant){
 const oversiktRaderStil=document.createElement('style');
 oversiktRaderStil.textContent=`
 .d2o-lage{display:grid;gap:8px;margin:0 0 14px}
-.d2o-lage a{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:space-between;border:1px solid var(--border);border-radius:10px;padding:10px 14px;background:var(--panel);color:var(--text);text-decoration:none}
-.d2o-lage a:hover{border-color:var(--accent)}
-.d2o-lage a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.d2o-lage a{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:space-between;border:1px solid var(--border);border-radius:10px;padding:10px 14px;background:var(--secondary);color:var(--text);text-decoration:none}
+.d2o-lage a:hover{border-color:var(--primary)}
+.d2o-lage a:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .d2o-lage b{font-weight:600}.d2o-lage span{font-variant-numeric:tabular-nums}
-.d2o-lage .dig{color:var(--amber);font-weight:600}
+.d2o-lage .dig{color:var(--warn);font-weight:600}
 .d2o-lage small{color:var(--muted);font-size:12px}
 `;
 document.head.append(oversiktRaderStil);

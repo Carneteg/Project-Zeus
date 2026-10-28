@@ -92,7 +92,7 @@ const version=JSON.parse(fs.readFileSync(__dirname+'/version.json','utf8'));
 assert(navigation.includes('const SITE_BUILD = "'+version.version+'"'),'versionssignalen matchar version.json');
 assert(fs.readFileSync(__dirname+'/index.html','utf8').includes(source),'den byggda enkelfilen innehåller projektsidans huvud');
 assert(!source.includes('var(--blue)'),'bara färgtoken som finns i Kommandobryggan (--blue är inte definierad)');
-assert(source.includes('#app .pjo .pjo-flikar button[aria-selected="true"]{color:var(--text)!important;border-bottom-color:var(--accent)!important'),'den valda fliken syns trots temats knappregler');
+assert(source.includes('#app .pjo .pjo-flikar button[aria-selected="true"]{color:var(--text)!important;border-bottom-color:var(--primary)!important'),'den valda fliken syns trots temats knappregler');
 assert(source.includes(".or('board_project_id.eq.'+pid+',projekt_id.eq.'+pid)"),'projektets uppdrag läses via båda kopplingarna');
 assert(source.includes('role="tabpanel"')&&source.includes('aria-controls=')&&source.includes("tabindex=\"'+(k===val?0:-1)+'\"")&&source.includes("ArrowRight:")&&source.includes("Home:")&&source.includes("End:"),'flikarna följer flikmönstret med tangentbord');
 assert(source.includes("const fel=poster[val].misslyckad.length,felTal=projektTal(fel,!!uppdrag?.partiell);"),'antalet misslyckade är minst N när listan är ofullständig');

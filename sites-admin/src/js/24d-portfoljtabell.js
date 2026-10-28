@@ -128,30 +128,30 @@ portfoljStil.textContent=`
 .pft-filter{display:flex;flex-wrap:wrap;gap:6px}
 .pft .pft-filter button{border-radius:999px;padding:4px 12px;font-size:13px}
 /* 12-design-v2 sätter #app button:not(...) med !important (specificitet 1,5,1); två id krävs för att vinna. */
-#app #pfTabell .pft-filter button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 22%,transparent)!important;color:var(--text)!important;border-color:var(--accent)!important;font-weight:600}
-.pft-dig{border:1px solid color-mix(in srgb,var(--amber) 45%,transparent);background:color-mix(in srgb,var(--amber) 12%,transparent);border-radius:10px;padding:9px 13px}
-.pft-dig h3{margin:0 0 4px;font-size:15px;color:var(--amber)}.pft-dig ul{margin:0;padding-left:18px}
+#app #pfTabell .pft-filter button[aria-pressed="true"]{background:color-mix(in srgb,var(--primary) 22%,transparent)!important;color:var(--text)!important;border-color:var(--primary)!important;font-weight:600}
+.pft-dig{border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);background:color-mix(in srgb,var(--warn) 12%,transparent);border-radius:10px;padding:9px 13px}
+.pft-dig h3{margin:0 0 4px;font-size:15px;color:var(--warn)}.pft-dig ul{margin:0;padding-left:18px}
 .pft-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin:0}
 .pft-box{overflow-x:auto;border:1px solid var(--border);border-radius:10px}
 .pft table{border-collapse:collapse;width:100%;min-width:900px;font-size:14px}
 .pft th,.pft td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--border);vertical-align:middle}
-.pft th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;background:var(--bg)}
-.pft tbody tr{cursor:pointer}.pft tbody tr:hover{background:var(--bg)}.pft tbody tr:last-child td{border-bottom:0}
+.pft th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;background:var(--background)}
+.pft tbody tr{cursor:pointer}.pft tbody tr:hover{background:var(--background)}.pft tbody tr:last-child td{border-bottom:0}
 .pft-namn a{font-weight:600;color:var(--text);text-decoration:none}.pft-namn a:hover{text-decoration:underline}
-.pft-namn a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.pft-namn a:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:4px}
 .pft-namn small{display:block;color:var(--muted);font-size:12px;max-width:26ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pft-fas{display:flex;gap:3px;align-items:center}.pft-fas i{width:12px;height:6px;border-radius:2px;background:var(--border)}
-.pft-fas i.klar{background:var(--green)}.pft-fas i.nu{background:var(--accent)}
+.pft-fas i.klar{background:var(--ok)}.pft-fas i.nu{background:var(--primary)}
 .pft-fas-text{display:block;font-size:12px;color:var(--muted);margin-top:3px}.pft-fas-text b{color:var(--text);font-weight:600}
-.pft-status{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--border)}
-.pft-status.aktiv{color:var(--accent)}.pft-status.pausad{color:var(--muted)}.pft-status.dödad{color:var(--muted);text-decoration:line-through}
+.pft-status{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;background:var(--background);border:1px solid var(--border)}
+.pft-status.aktiv{color:var(--primary)}.pft-status.pausad{color:var(--muted)}.pft-status.dödad{color:var(--muted);text-decoration:line-through}
 .pft-omr{display:inline-flex;gap:8px;font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}
 .pft-omr span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:1px}
-.pft-omr .b::before{background:var(--green)}.pft-omr .p::before{background:var(--accent)}.pft-omr .k::before{box-shadow:inset 0 0 0 1.5px var(--muted)}
-.pft-ingen{color:var(--muted);font-size:12px}.pft-okant{color:var(--amber);font-size:12px}
+.pft-omr .b::before{background:var(--ok)}.pft-omr .p::before{background:var(--primary)}.pft-omr .k::before{box-shadow:inset 0 0 0 1.5px var(--muted)}
+.pft-ingen{color:var(--muted);font-size:12px}.pft-okant{color:var(--warn);font-size:12px}
 .pft-kr{font-variant-numeric:tabular-nums;white-space:nowrap}
-.pft-nasta{font-size:13px;max-width:30ch}.pft-nasta.du{color:var(--amber);font-weight:600}
-.pft-varning{display:block;color:var(--amber);font-size:12px;margin-top:2px}
+.pft-nasta{font-size:13px;max-width:30ch}.pft-nasta.du{color:var(--warn);font-weight:600}
+.pft-varning{display:block;color:var(--warn);font-size:12px;margin-top:2px}
 `;
 document.head.append(portfoljStil);
 
