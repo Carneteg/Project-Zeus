@@ -85,6 +85,7 @@ class FejkadSupabase:
         self.arbetslage = None  # zeus_arbetslage (147); None = tabellen svarar med fel
         self.zeus_yta = False  # zeus_workspaces svarar även utan förlopp (Zeus bygglogg)
         self.felko_fel = False  # zeus_felko svarar med läsfel
+        self.projektmal = []  # zeus_projekt_mal (171): mätbart mål per projekt
         self.uppladdat = []
         self.raderade_filer = []
         # 121: en worker online som kan läsa filer; utan den är uppladdningen stängd.
@@ -302,6 +303,14 @@ class FejkadSupabase:
             self._steg_redo()
             avbl = [x["steg_id"] for x in self.steg if forst and s["steg_id"] in x["vantar_pa"] and x["redo"]]
             return self._json(route, {"steg_id": s["steg_id"], "status": s["status"], "period": s["period"], "avblockerade": avbl})
+        if namn == "zeus_projektmal_satt":
+            rad = next(r for r in self.projektmal if r["project_id"] == args["p_projekt"])
+            # Stripe räknar betalda köp; besöksräknaren räknar besök de senaste 30 dagarna (null om aldrig besökt).
+            varde = rad.get("_kop") if args["p_kalla"] == "stripe" else rad.get("_besok") if args["p_kalla"] == "besok" else None
+            rad.update(mal=args["p_mal"], enhet=args["p_enhet"], kalla=args["p_kalla"],
+                       verifierad=varde is not None, varde=varde)
+            return self._json(route, {"project_id": args["p_projekt"], "mal": args["p_mal"],
+                                      "enhet": args["p_enhet"], "kalla": args["p_kalla"]})
         if namn == "zeus_ide_besluta":
             ide = next(i for i in self.ideer if i["ide_id"] == args["p_ide"])
             if args["p_beslut"] == "avslagen":
@@ -318,6 +327,9 @@ class FejkadSupabase:
             rader = [{k: v for k, v in u.items() if not k.startswith("_")} for u in self.underlag]
         elif tabell == "zeus_systemkarta_status":
             rader = list(self.kartor)
+        elif tabell == "zeus_projekt_mal":
+            pid = q.get("project_id", [""])[0].removeprefix("eq.")
+            rader = [{k: v for k, v in r.items() if not k.startswith("_")} for r in self.projektmal if r["project_id"] == pid]
         elif tabell == "zeus_ide_systemkarta":
             iid = q.get("ide_id", [""])[0].removeprefix("eq.")
             rader = [k for k in self.idekartor if k["ide_id"] == iid]
@@ -1034,6 +1046,54 @@ class ResaIdeFranFil(unittest.TestCase):
         p.click("#view-projekt [data-pj-omrade=support]")
         p.wait_for_function("document.querySelector('#view-projekt .pjo').innerText.includes('Support är ej igång')")
         self.assertEqual(p.locator("#view-projekt .pjo [data-pj-kolumn]").count(), 0)
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    def test_project_header_shows_the_measurable_goal_from_stripe(self):
+        """171 (Tobias 2026-10-27, börja med Stripe, sedan besöksräknaren): sidhuvudet visar målet som tal med
+        aktuellt värde, verifierat via Stripe eller mätt av besöksräknaren; utan källa är värdet okänt, aldrig 0.
+        Ägaren väljer källa och ändrar målet i sidhuvudet."""
+        p = self.page
+        pid, utan = str(uuid.uuid4()), str(uuid.uuid4())
+        for i, namn in ((pid, "Bokningssida"), (utan, "Elpris")):
+            self.db.projekt.append({"id": i, "name": namn, "status": "aktiv", "phase": "Lansering",
+                                    "phase_since": "2026-10-21T08:00:00+00:00", "goal_metric": "100 betalda köp",
+                                    "goal_deadline": "2026-11-30", "waiting_on_owner": False, "created_at": nu(),
+                                    "thesis": namn, "budget_sek": 300})
+        bas = {"mal_text": "100 betalda köp", "deadline": "2026-11-30", "senaste": nu(), "matt_at": nu()}
+        self.db.projektmal += [
+            {"project_id": pid, "projekt": "Bokningssida", "mal": 100, "enhet": "betalda_kop", "kalla": "stripe",
+             "varde": 2, "verifierad": True, "_kop": 2, **bas},
+            {"project_id": utan, "projekt": "Elpris", "mal": 100, "enhet": "anvandare", "kalla": None,
+             "varde": None, "verifierad": False, "_besok": 37, **bas, "senaste": None}]
+        self._logga_in()
+        p.goto(HEM + f"#projekt/{pid}")
+        p.wait_for_function("document.querySelector('#view-projekt .pjh-meta')?.innerText.includes('2 / 100 betalda köp')", timeout=15000)
+        meta = p.inner_text("#view-projekt .pjh-meta")
+        self.assertIn("verifierat via Stripe", meta)
+        self.assertIn("före 30 nov", meta)
+        self.dialogsvar += ["1", "250"]
+        p.click("#view-projekt [data-pj-mal]")
+        p.wait_for_function("document.querySelector('#view-projekt .pjh-meta')?.innerText.includes('2 / 250 betalda köp')", timeout=15000)
+        self.assertIn(("POST", "/rest/v1/rpc/zeus_projektmal_satt"), self.db.anrop)
+        self.assertIn("Målet är sparat.", p.inner_text("#view-projekt .pjh-malsvar"))
+        p.goto(HEM + f"#projekt/{utan}")
+        p.wait_for_function("document.querySelector('#view-projekt .pjh-meta')?.innerText.includes('okänt / 100 användare')", timeout=15000)
+        meta = p.inner_text("#view-projekt .pjh-meta")
+        self.assertIn("mätvärde saknas", meta)
+        self.assertNotIn("0 / 100", meta, "ett mål utan källa visas aldrig som 0")
+        # Andra källan: besöksräknaren (091), besök de senaste 30 dagarna.
+        self.dialogsvar += ["2", "500"]
+        p.click("#view-projekt [data-pj-mal]")
+        p.wait_for_function("document.querySelector('#view-projekt .pjh-meta')?.innerText.includes('37 / 500 besök (30 dagar)')", timeout=15000)
+        self.assertIn("mätt av besöksräknaren", p.inner_text("#view-projekt .pjh-meta"))
+        self.assertEqual(self.db.projektmal[-1]["kalla"], "besok")
+        # Ett befintligt mål kan tas bort (0); fritexten finns kvar och inget tal visas.
+        self.dialogsvar += ["0"]
+        p.click("#view-projekt [data-pj-mal]")
+        p.wait_for_function("document.querySelector('#view-projekt .pjh-malsvar')?.innerText.includes('Det mätbara målet är borttaget.')", timeout=15000)
+        self.assertIsNone(self.db.projektmal[-1]["mal"])
+        self.assertNotIn("/ 500", p.inner_text("#view-projekt .pjh-meta"))
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 

@@ -4269,7 +4269,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-27-omkorning-vantan-v1";
+const SITE_BUILD = "2026-10-28-projektmal-besok-v3";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -5784,6 +5784,20 @@ function projektArbetarNu(pid,uppdrag){
   return {lage:'inget'};
 }
 
+// Mätbart mål (171): mål, enhet och aktuellt värde ur vyn zeus_projekt_mal. Utan källa är värdet okänt,
+// aldrig 0. Stripe räknar betalda Checkout-köp (brutto). Ingen rad eller inget tal ger null: sidhuvudet
+// visar då fritexten i goal_metric som förut.
+const PROJEKT_MAL_ENHET={betalda_kop:'betalda köp',anvandare:'användare',besokare:'besökare',annat:''};
+function projektMalTal(n){return Number(n).toLocaleString('sv-SE');}
+function projektMalText(rad){
+  if(!rad||rad.mal==null||!Number.isFinite(Number(rad.mal)))return null;
+  // Besöksräknaren räknar besök (unika per dag) i 30 dagar, inte unika besökare.
+  const enhet=rad.kalla==='besok'?'besök (30 dagar)':PROJEKT_MAL_ENHET[rad.enhet]??'';
+  const kant=rad.varde!=null&&Number.isFinite(Number(rad.varde));
+  const kalla=!kant||!rad.verifierad?'mätvärde saknas':rad.kalla==='stripe'?'verifierat via Stripe':rad.kalla==='besok'?'mätt av besöksräknaren':'mätvärde saknas';
+  return {tal:(kant?projektMalTal(rad.varde):'okänt')+' / '+projektMalTal(rad.mal)+(enhet?' '+enhet:''),kalla,okand:!kant||kalla==='mätvärde saknas'};
+}
+
 // ---------- Projekthuvud DOM ----------
 const projektOmradeVal=new Map();
 const projektKartor={},projektKartaLaddar=new Set();
@@ -5846,7 +5860,10 @@ function projektRitaOmBevaraFokus(){
 const projektHuvudStil=document.createElement('style');
 projektHuvudStil.textContent=`
 .pjh{display:grid;gap:10px}
-.pjh-meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--muted)}.pjh-meta b{color:var(--text);font-weight:600}
+.pjh-meta{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;font-size:14px;color:var(--muted)}.pjh-meta b{color:var(--text);font-weight:600}
+.pjh-meta b.pjh-okand{color:var(--amber)}.pjh-meta small{font-size:12px}
+#app .pjh .pjh-mal{padding:2px 10px!important;font-size:12px!important;border-radius:999px!important}
+.pjh-malsvar{margin:0;font-size:13px;color:var(--muted)}
 .pjh-dig{border:1px solid color-mix(in srgb,var(--amber) 45%,transparent);background:color-mix(in srgb,var(--amber) 12%,transparent);border-radius:10px;padding:9px 13px}
 .pjh-dig h3{margin:0 0 4px;font-size:15px;color:var(--amber)}.pjh-dig ul{margin:0;padding-left:18px}
 .pjh-nu{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:10px;padding:9px 13px;font-size:14px}
@@ -5873,7 +5890,10 @@ function projektHuvudHtml(p){
   const pid=p.id,r=typeof forloppRad==='function'?forloppRad(pid):undefined;
   const meta=[];
   if(p.phase)meta.push('<span>Fas: <b>'+esc(p.phase)+'</b>'+(p.phase_since?' sedan '+esc(projektDatum(p.phase_since)):'')+'</span>');
-  if(p.goal_metric)meta.push('<span>Mål: <b>'+esc(p.goal_metric)+'</b>'+(p.goal_deadline?' före '+esc(projektDatum(p.goal_deadline)):'')+'</span>');
+  const malLas=typeof projektMalLas==='function'?projektMalLas(pid):null,mal=malLas&&!malLas.fel?projektMalText(malLas.rad):null;
+  if(mal)meta.push('<span>Mål: <b'+(mal.okand?' class="pjh-okand"':'')+'>'+esc(mal.tal)+'</b>'+(p.goal_deadline?' före '+esc(projektDatum(p.goal_deadline)):'')+' <small>'+esc(mal.kalla)+'</small></span>');
+  else if(p.goal_metric)meta.push('<span>Mål: <b>'+esc(p.goal_metric)+'</b>'+(p.goal_deadline?' före '+esc(projektDatum(p.goal_deadline)):'')+'</span>');
+  if(malLas&&!malLas.fel&&malLas.rad)meta.push('<button type="button" class="pjh-mal" data-pj-mal="'+esc(pid)+'">'+(mal?'Ändra mål':'Sätt mätbart mål')+'</button>');
   if(r&&Number.isFinite(Number(r.trolig_total_sek)))meta.push('<span>Trolig total: <b>'+esc(Math.round(Number(r.trolig_total_sek)).toLocaleString('sv-SE'))+' kr</b></span>');
   const dig=projektVantarPaDig(p,r);
   const nu=projektArbetarNu(pid,projektUppdrag(pid));
@@ -5890,6 +5910,7 @@ function projektHuvudHtml(p){
     :'<div class="pjh-nu"><b>Zeus arbetar inte med projektet just nu</b><small>Inget uppdrag körs eller väntar i kön.</small></div>';
   return '<div class="pjh" aria-label="Projektets läge i korthet">'
     +(meta.length?'<p class="pjh-meta">'+meta.join('')+'</p>':'')
+    +(typeof projektMalMeddelande==='object'&&projektMalMeddelande&&projektMalMeddelande.pid===pid&&projektMalMeddelande.text?'<p class="pjh-malsvar" role="status">'+esc(projektMalMeddelande.text)+'</p>':'')
     +(dig.length?'<div class="pjh-dig" role="status"><h3>Väntar på dig · '+dig.length+'</h3><ul>'+dig.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')
     +nuHtml+'</div>';
 }
@@ -6211,6 +6232,72 @@ const portfoljLoadThin=loadThin;
 loadThin=async function(){const result=await portfoljLoadThin.apply(this,arguments);if(PF.loaded)renderPortfoljTabell();return result;};
 if(PF.loaded)renderPortfoljTabell();
 // ---------- End portföljtabell ----------
+// ---------- Projektets mätbara mål ----------
+// Tobias 2026-10-27: ett mätbart mål i projektets sidhuvud, med Stripe som första källa (migration 171).
+// Läser vyn zeus_projekt_mal och sätter målet med zeus_projektmal_satt (bara ägaren). Sidhuvudet (24c)
+// ritar texten med projektMalText och läser bara; skrivningen ligger här.
+RPC_SCHEMAS['zeus_projektmal_satt.args.schema']={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projektmal_satt.args.v1.json","title":"RPC zeus_projektmal_satt(): ägaren sätter eller tar bort projektets mätbara mål (171)","description":"Bara ägaren. p_mal null tar bort det mätbara målet (då är p_enhet och p_kalla också null); fritexten goal_metric rörs inte. Stripe är källa bara för enheten betalda_kop och besöksräknaren (besok) bara för besokare. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_projekt","p_mal","p_enhet","p_kalla"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_mal":{"type":["number","null"],"exclusiveMinimum":0,"maximum":100000000},"p_enhet":{"enum":["betalda_kop","anvandare","besokare","annat",null]},"p_kalla":{"enum":["stripe","besok",null]}}};
+const PROJEKT_MAL_SCHEMA={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projekt_mal.row.v1.json","title":"Vy zeus_projekt_mal: projektets mätbara mål med aktuellt värde (171)","description":"Bara ägaren (security_invoker och RLS). En rad per projekt som inte är avslutat. mal och enhet sätts av ägaren via zeus_projektmal_satt. Med kalla stripe är varde antalet betalda Checkout-köp (brutto, återbetalningar dras inte av). Med kalla besok är varde besök unika per dag de senaste 30 dagarna (besöksräknaren 091), och null om projektet aldrig fått ett besök. verifierad är true när varde är mätt. Utan källa är varde null: okänt, aldrig 0.","type":"object","additionalProperties":false,"required":["project_id","projekt","mal_text","deadline","mal","enhet","kalla","varde","verifierad","senaste","matt_at"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"projekt":{"type":"string"},"mal_text":{"type":["string","null"]},"deadline":{"type":["string","null"],"format":"date"},"mal":{"type":["number","null"],"exclusiveMinimum":0},"enhet":{"enum":["betalda_kop","anvandare","besokare","annat",null]},"kalla":{"enum":["stripe","besok",null]},"varde":{"type":["integer","null"],"minimum":0},"verifierad":{"type":"boolean"},"senaste":{"type":["string","null"]},"matt_at":{"type":"string"}}};
+const PROJEKT_MAL_TYPER={
+  '1':{enhet:'betalda_kop',kalla:'stripe',fraga:'Hur många betalda köp via Stripe är målet för projektet?'},
+  '2':{enhet:'besokare',kalla:'besok',fraga:'Hur många besök på 30 dagar är målet för projektet?'}};
+// var, inte const/let: sidhuvudet kan ritas medan skriptet laddas, innan den här modulen har körts.
+var projektMalCache={},projektMalLaddar=new Set(),projektMalSparar=new Set(),projektMalMeddelande={pid:null,text:''};
+// Målet läses per projekt och sparas en minut. Saknas vyn (171 inte i drift) eller svaret inte följer
+// kontraktet visar sidhuvudet bara fritexten, utan något tal.
+function projektMalLas(pid){
+  if(!projektMalCache)return null;
+  const c=projektMalCache[pid];
+  if(c&&Date.now()-c.at<60000)return c;
+  if(!projektMalLaddar.has(pid)&&typeof sb!=='undefined'&&sb){
+    projektMalLaddar.add(pid);
+    (async()=>{
+      try{
+        const r=await sb.from('zeus_projekt_mal').select('*').eq('project_id',pid).limit(1);
+        if(r.error||!Array.isArray(r.data)||r.data.some(x=>!schemaCheck(PROJEKT_MAL_SCHEMA,x)))throw Error('mal');
+        projektMalCache[pid]={at:Date.now(),rad:r.data[0]||null};
+      }catch{projektMalCache[pid]={at:Date.now(),fel:true};}
+      finally{projektMalLaddar.delete(pid);if(typeof aktivtProjekt==='function'&&aktivtProjekt()===pid)projektRitaOmBevaraFokus();}
+    })();
+  }
+  return c||null;
+}
+async function projektMalSatt(pid){
+  // En ändring i taget per projekt: annars kan ett långsamt anrop bli klart efter ett senare och skriva över det.
+  if(projektMalSparar.has(pid)){projektMalMeddelande={pid,text:'Målet sparas, vänta tills det är klart.'};projektRitaOmBevaraFokus();return;}
+  const nu=projektMalLas(pid)?.rad;
+  // Två mätbara källor: betalda köp via Stripe eller besök via besöksräknaren. Finns ett mål kan det
+  // också tas bort (0); då anropas funktionen med p_mal null och fritexten finns kvar.
+  const harMal=nu?.mal!=null;
+  const val=prompt('Vad ska målet mäta? Skriv 1 för betalda köp (Stripe) eller 2 för besök (besöksräknaren, 30 dagar).'+(harMal?' Skriv 0 för att ta bort det mätbara målet.':''),nu?.kalla==='besok'?'2':'1');
+  if(val==null||!val.trim())return;
+  let args;
+  if(harMal&&val.trim()==='0'){
+    if(!confirm('Ta bort det mätbara målet? Fritexten i målet finns kvar.'))return;
+    args={p_projekt:pid,p_mal:null,p_enhet:null,p_kalla:null};
+  }else{
+    const typ=PROJEKT_MAL_TYPER[val.trim()];
+    if(!typ){projektMalMeddelande={pid,text:harMal?'Skriv 0, 1 eller 2.':'Skriv 1 eller 2.'};projektRitaOmBevaraFokus();return;}
+    const svar=prompt(typ.fraga,harMal&&nu.kalla===typ.kalla?String(nu.mal):'');
+    if(svar==null||!svar.trim())return;
+    args={p_projekt:pid,p_mal:Number(svar.trim().replace(/\s/g,'').replace(',','.')),p_enhet:typ.enhet,p_kalla:typ.kalla};
+    if(args.p_mal==null||!schemaCheck(RPC_SCHEMAS['zeus_projektmal_satt.args.schema'],args)){projektMalMeddelande={pid,text:'Ange ett tal större än 0.'};projektRitaOmBevaraFokus();return;}
+  }
+  if(!schemaCheck(RPC_SCHEMAS['zeus_projektmal_satt.args.schema'],args)){projektMalMeddelande={pid,text:'Målet sparades inte: ogiltiga uppgifter.'};projektRitaOmBevaraFokus();return;}
+  projektMalSparar.add(pid);
+  try{
+    const r=await sb.rpc('zeus_projektmal_satt',{p_projekt:args.p_projekt,p_mal:args.p_mal,p_enhet:args.p_enhet,p_kalla:args.p_kalla});
+    if(r.error)throw r.error;
+    projektMalMeddelande={pid,text:args.p_mal==null?'Det mätbara målet är borttaget.':'Målet är sparat.'};
+  }catch(e){projektMalMeddelande={pid,text:'Målet sparades inte: '+String(e?.message||'okänt fel').replace(/^.*zeus_spärr:\s*/,'').slice(0,200)};}
+  finally{projektMalSparar.delete(pid);}
+  delete projektMalCache[pid];projektRitaOmBevaraFokus();
+}
+document.addEventListener('click',e=>{
+  const b=e.target?.closest?.('[data-pj-mal]');if(!b)return;
+  projektMalSatt(b.dataset.pjMal);
+});
+// ---------- End projektets mätbara mål ----------
 // ---------- Översikt (design v2) ----------
 // Tobias 2026-10-22: Översikten i samma stil som projektsidan. Ordningen blir: det som kräver åtgärd,
 // dina nästa åtgärder, tre nyckeltal, projekten som rader (som körningarna på projektsidan), dina
