@@ -59,7 +59,7 @@ CHECKSUMS = {
     "moduler/epost.json": "1a7d8d393328c918dadbd21c15ce761e21314a0d20441adc8f66b29cbadc109d",
     "moduler/modul.schema.json": "e9c887d94f1c95b3fc16ab8068fabac7d9576d2835023f77064ca1a3605b5237",
     "moduler/notiser.json": "83b5d6dee486ee724655c3ead971651ba3c206398893ec0a3eb9b9784ddd040e",
-    "moln/korning.schema.json": "d9858913642852138eaa855d10a09af12e815dfed71112614aa1a75cbd70923d",
+    "moln/korning.schema.json": "0ba18d9b527b502f06a9a3fb7e97ce619d9b6ae5a5eda3f505e829aa31a73317",
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
     "providers.json": "0144b35a65d7028dbbc0a9e51f75f1d1229afa980c2c447182be27eb471a3b0d",

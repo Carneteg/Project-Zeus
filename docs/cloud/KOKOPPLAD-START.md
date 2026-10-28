@@ -16,7 +16,14 @@ förslaget från 18/10:
   `begard`, så att Tobias kan starta flödet för hand.
 - **Uppdragsval:** `zeus_moln_nasta_uppdrag()` använder samma villkor som
   `claim_specific_task_ws` (158) för `zeus-cloud` i arbetsytan zeus. Det tar inte uppdrag i
-  felkön, och inte ett uppdrag som redan har en körning för samma `forsok`.
+  felkön. Ett uppdrag som redan har en körning för samma `forsok` hoppas över, med två undantag:
+  - den förra körningen tog aldrig uppdraget (`start_uteblev`, `stoppad_fore_start:*`,
+    `ej_claimad` eller `hangd_fore_claim`, se `zeus_moln_omforsokbar`);
+  - uppdraget parkerades för godkännande och ägaren har svarat (`zeus_parkerat_klart`).
+
+  Då får uppdraget en ny körning med samma försök. Det är en återupptagning, inte en dubblett.
+  Ordningen 131/172: om 131 är i drift när 172 installeras, eller installeras efter 172, ska
+  urvalet också få 131:s `zeus_uppdrag_projekt_saknas`.
 - **Fler villkor:** ingen annan exekverare får vara påslagen, och högst tre uteblivna starter per
   timme. En begäran som inte startat inom 15 minuter avslutas som `start_uteblev` utan kostnad.
 - **Svar på frågorna nedan:** en körning tar ett uppdrag. Tidsgränsen är 30 minuter, samma som
@@ -42,7 +49,8 @@ förslaget från 18/10:
      ägaren har svarat (`zeus_parkerat_klart`) begär svepet en ny körning med samma försök, inom en
      minut.
    - **Ett uppdrag i en hängd körning** går den vanliga felvägen i 042, det vill säga omförsök eller
-     felkön.
+     felkön. Hann körningen inte claima uppdraget (det står kvar som `pending`) blir orsaken
+     `hangd_fore_claim`, och uppdraget begärs igen med samma försök.
 2. **Tobias:**
    - slår på pg_net;
    - lägger en finkornig GitHub-token med bara *Actions: write* på Carneteg/Project-Zeus i Vault
