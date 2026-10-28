@@ -1800,3 +1800,56 @@ lägger två klickbara rader överst i Översikten:
   - en källa med läsfel ger "okänt" eller "minst N", aldrig 0;
   - en misslyckad portföljläsning sägs ut.
 - Inga nya läsningar och inga skrivningar.
+
+## 2026-10-28 — Codex: pilotens URL- och verifieringsrättning
+
+Pilotuppdraget på exakt `main@d6208ef3c00ea2439e564af93ebe0669dafb051d`
+stoppades av 10-kronorstaket efter 8,7408 kr och 30 godkända Växel-anrop. Loggen
+visade tre kodfel: olika sökfrågor på samma domän kollapsade till en
+engångsnyckel, en okodad svensk sök-URL nådde HTTP-lagret som icke-ASCII, och
+körningen fortsatte efter en användbar `finish_task`-sammanfattning när
+verifieraren nekade.
+
+Gren `fix/pilot-budget-url-handling` rättar endast dessa vägar:
+
+- sididentiteten behåller alla innehållsbärande query-parametrar och ignorerar
+  bara fragment och rena analysetiketter;
+- webbhämtaren IDNA-/procentkodar Unicode precis före anslutningen, med
+  oförändrad DNS-, redirect- och privatadresskontroll;
+- budgeterade Växel-körningar får ett verifieringsförsök och sparar den redan
+  skapade slutsummeringen även om verifierarens eget anrop nekas av budgeten.
+
+Regressioner täcker olika Bing-sökningar, svensk sökväg/query, första nekade
+verifiering och HTTP 402 under verifieringen. Ingen budgethöjning, SQL,
+migration, deploy, merge, pilotomkörning eller annan extern effekt har gjorts.
+Extern modellkostnad för rättningen är 0 kr; CI-kostnad är okänd. PR:n kräver
+fyra gröna kontroller och oberoende Claude/Codex-granskning av exakt sluthead
+före merge. En ny betald pilot kräver ny kostnadsbekräftelse.
+
+### Reviewrättning på ny main-bas
+
+Oberoende review av `dfe1a8725005ee9595230fddbe4f1c5c27f76eaf`
+fann inga P0/P1 men två P2: trailing slash kollapsades trots möjlig
+innehållsskillnad och Unicodeprovet gick inte genom agentens verkliga
+`Request`-gren. Slutkandidaten är ombaserad på
+`main@68b52fdefaa9361cd23581d6589725f102bc1a12`, bevarar trailing slash,
+använder samma IDNA-/procentkanonisering för engångsnyckel och skickad URL samt
+provar `Request` med bevarad User-Agent. Den tidigare gröna CI:n gäller inte
+längre; ny exakt-head CI och ny oberoende review krävs.
+
+### Oberoende slutreview
+
+Separat skrivskyddad rereview av exakt
+`e4d528ae9f1245a7018d077a33cbec7284c9c588` mot
+`main@68b52fdefaa9361cd23581d6589725f102bc1a12` godkände hela diffen utan
+P0/P1/P2. Den bekräftade trailing-slash-separation, gemensam
+IDNA-/procentkanonisering, verklig `Request`-gren med bevarad User-Agent,
+oförändrat fail-closed SSRF/DNS/redirect-skydd samt att verifieringsfel sparar
+summary som misslyckat utfall. Preflight, fyra obligatoriska CI-jobb och Vercel
+Preview Comments var gröna på samma SHA; grenen var noll commits bakom main.
+Extern providerkostnad för review: 0 kr.
+
+Den här efterföljande committen ändrar endast detta append-only reviewkvitto.
+Den kräver ny exakt-head CI och en separat läsreview av dokumentdeltat före
+merge; den ändrar ingen kod, drift eller budget.
+
