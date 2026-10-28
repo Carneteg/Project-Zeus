@@ -52,6 +52,17 @@ assert(rita({pfLoaded:true,pfFel:'nätverksfel'}).includes('Projekten kunde inte
 assert(rita({pfLoaded:false}).includes('Hämtar projekten…'));
 assert(!/service_role|SUPABASE_SERVICE|\.rpc\(|\.insert\(|\.update\(|\.delete\(|sb\.from/.test(source),'raderna läser inget nytt och skriver inget');
 
+// Tobias 2026-10-27: Översiktens gamla kort räknar bara beslut. De heter därför "Beslut som väntar", så att
+// "väntar på dig" bara betyder lägesradernas tal. Driftkorten säger "driftmandat" i stället för "godkända projekt".
+{
+  const las=f=>fs.readFileSync(__dirname+'/src/js/'+f,'utf8');
+  const gamla=['01a-process.js','02-thin-ui.js','07-portfolj.js','13-outreach.js','27-command-architecture.js'].map(las).join('\n');
+  assert(!gamla.includes('Inget väntar på dig')&&!gamla.includes('<span class="label">Väntar på dig</span>'),'beslutskorten kallar sig inte "väntar på dig"');
+  assert(las('13-outreach.js').includes('<span class="label">Beslut som väntar</span>')&&las('13-outreach.js').includes("'Inga beslut väntar'"));
+  assert(las('01a-process.js').includes('Inga beslut väntar just nu.')&&las('07-portfolj.js').includes('Inga projektbeslut väntar just nu.'));
+  assert(!gamla.includes('Inga godkända projekt i drift'),'driftkorten säger driftmandat, inte godkända projekt');
+  assert(las('02-thin-ui.js').includes('Inga projekt med driftmandat ännu.')&&las('27-command-architecture.js').includes('Inga projekt med driftmandat ännu.'));
+}
 const navigation=fs.readFileSync(__dirname+'/src/js/14-navigation.js','utf8');
 const version=JSON.parse(fs.readFileSync(__dirname+'/version.json','utf8'));
 assert(navigation.includes('const SITE_BUILD = "'+version.version+'"'),'versionssignalen matchar version.json');

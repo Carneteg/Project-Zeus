@@ -1631,7 +1631,7 @@ function renderNastaAtgarder(){
  const host=$('nextActions');if(!host)return;
  const s=beslutSammanfattning();
  let html=s.poster.length?'<ul class="ux-atgarder">'+s.poster.map(p=>'<li><a href="'+esc(p.href)+'">'+uxChip(p.lage,p.lage==='blockerad'?'Blockerat':'Kräver beslut')+'<span class="ux-atgard-text">'+esc(p.text)+'</span><span class="ux-pil" aria-hidden="true">→</span></a></li>').join('')+'</ul>'
-  :(s.okanda.length?'':'<p class="ux-lugnt">'+uxIkon('klar')+' Inget väntar på dig just nu. Zeus säger till här när något behöver ditt beslut.</p>');
+  :(s.okanda.length?'':'<p class="ux-lugnt">'+uxIkon('klar')+' Inga beslut väntar just nu. Zeus säger till här när något behöver ditt beslut.</p>');
  if(s.okanda.length)html+='<p class="muted">Kunde inte kontrollera '+esc(s.okanda.join(', '))+'. Okänt räknas inte som att inget väntar.</p>';
  host.innerHTML=html;
  const nav=$('ideaCount');if(nav&&s.ideer!==null){nav.textContent=String(s.ideer);nav.hidden=s.ideer===0;}
@@ -1972,7 +1972,7 @@ function renderProjectDrift(){
   if(typeof renderBlockers==='function')renderBlockers();
   if(!data||data.error){list.innerHTML='<p class="muted">Projektlistan kunde inte hämtas. Projektstatus är okänd. Uppdatera projekt; om felet kvarstår, kontrollera Drift.</p>';detail.hidden=true;return;}
   if(!rows.some(r=>r.project_id===projectDriftSelected))projectDriftSelected=rows[0]?.project_id||null;
-  list.innerHTML=rows.length?`<div class="project-drift-list">${rows.map(r=>`<button type="button" class="project-drift-card" data-project-drift-id="${esc(r.project_id)}" aria-pressed="${r.project_id===projectDriftSelected}"><span><strong>${esc(r.projekt)}</strong><small>${esc(projectDriftStatus(r))} · ${esc(projectDriftBuild(r))}</small></span>${r.url&&r.url.startsWith('https://')?'<span class="project-drift-link">Öppna</span>':''}</button>`).join('')}</div>`:'<p class="muted">Inga godkända projekt i drift ännu.</p>';
+  list.innerHTML=rows.length?`<div class="project-drift-list">${rows.map(r=>`<button type="button" class="project-drift-card" data-project-drift-id="${esc(r.project_id)}" aria-pressed="${r.project_id===projectDriftSelected}"><span><strong>${esc(r.projekt)}</strong><small>${esc(projectDriftStatus(r))} · ${esc(projectDriftBuild(r))}</small></span>${r.url&&r.url.startsWith('https://')?'<span class="project-drift-link">Öppna</span>':''}</button>`).join('')}</div>`:'<p class="muted">Inga projekt med driftmandat ännu.</p>';
   const row=rows.find(r=>r.project_id===projectDriftSelected);if(!row){detail.hidden=true;return;}detail.hidden=false;
   const mandate=(row.mandat||[]).map(x=>`<li>${esc(IDEA_MANDAT[x]||x)}</li>`).join('')||'<li>Inget mandat registrerat.</li>';
   const url=row.url&&row.url.startsWith('https://')?`<a href="${esc(row.url)}" target="_blank" rel="noopener noreferrer">${esc(row.url)}</a>`:'Ingen publicerad adress ännu.';
@@ -3170,7 +3170,7 @@ function renderQueue() {
   if (typeof renderNastaAtgarder === 'function') setTimeout(renderNastaAtgarder, 0);
   const el = $("pfQueue");
   const open = PF.requests.filter(r => r.status === "öppen" || r.status === "frågad");
-  if (!open.length) { el.innerHTML = `<span class="muted">Inget väntar på dig just nu.</span>`; return; }
+  if (!open.length) { el.innerHTML = `<span class="muted">Inga projektbeslut väntar just nu.</span>`; return; }
   open.sort((a, b) => { const [d1, v1] = queueRank(a), [d2, v2] = queueRank(b); return d1 - d2 || v1 - v2; });
   notifyNewRequests(open);
   const byId = Object.fromEntries(PF.projects.map(p => [p.id, p]));
@@ -4159,7 +4159,7 @@ function installCommandOverview(){
  const status=document.createElement('section');status.className='command-status';status.dataset.state='unknown';status.setAttribute('aria-label','Verifierad systemöversikt');
  status.innerHTML='<div><span class="command-kicker">Systemöversikt</span><h3 id="commandSystemTitle">Kontrollerar Zeus…</h3><p id="commandSystemDesc">Driftläget visas först efter en lyckad kontroll.</p></div><div class="command-signals"><div><small>Köragent</small><strong id="commandRun">Kontrollerar…</strong></div><div><small>Datakontakt</small><strong id="commandSync">Kontrollerar…</strong></div><div><small>Zeus budget</small><strong id="commandBudget">Kontrollerar…</strong></div><div><small>Din tid</small><strong id="commandTime">Kontrollerar…</strong></div></div>';
  const shortcuts=document.createElement('nav');shortcuts.className='command-shortcuts';shortcuts.setAttribute('aria-label','Snabböversikt');
- shortcuts.innerHTML='<a class="command-shortcut" href="#nextActionsTitle"><span class="label">Väntar på dig</span><span class="arrow" aria-hidden="true">↗</span><strong id="commandDecisionNumber">Kontrollerar…</strong><span class="hint" id="commandDecisionHint">Beslutsköer och driftvarningar</span></a><a class="command-shortcut" href="#card-tasks"><span class="label">Pågående arbete</span><span class="arrow" aria-hidden="true">↗</span><strong id="commandWorkNumber">Kontrollerar…</strong><span class="hint">Aktiva bland de 50 senaste uppdragen</span></a><a class="command-shortcut" href="#costs"><span class="label">Budget denna månad</span><span class="arrow" aria-hidden="true">↗</span><strong id="commandBudgetNumber">Kontrollerar…</strong><span class="hint" id="commandBudgetHint">Zeus budget · se exakta poster</span></a>';
+ shortcuts.innerHTML='<a class="command-shortcut" href="#nextActionsTitle"><span class="label">Beslut som väntar</span><span class="arrow" aria-hidden="true">↗</span><strong id="commandDecisionNumber">Kontrollerar…</strong><span class="hint" id="commandDecisionHint">Beslutsköer och driftvarningar</span></a><a class="command-shortcut" href="#card-tasks"><span class="label">Pågående arbete</span><span class="arrow" aria-hidden="true">↗</span><strong id="commandWorkNumber">Kontrollerar…</strong><span class="hint">Aktiva bland de 50 senaste uppdragen</span></a><a class="command-shortcut" href="#costs"><span class="label">Budget denna månad</span><span class="arrow" aria-hidden="true">↗</span><strong id="commandBudgetNumber">Kontrollerar…</strong><span class="hint" id="commandBudgetHint">Zeus budget · se exakta poster</span></a>';
  const heading=document.createElement('div');heading.className='command-heading';heading.innerHTML='<h3>Arbetet just nu</h3><a href="#projects">Alla projekt ↗</a>';
  const project=document.createElement('section');project.className='command-project';project.setAttribute('aria-label','Projektöversikt');project.innerHTML='<div id="commandProjectContent" class="command-muted">Hämtar verifierad projektstatus…</div><a href="#projects">Öppna projekt ↗</a>';
  const work=document.createElement('div');work.className='command-work-grid';work.append(project,$('overviewResults').closest('.card'));
@@ -4180,7 +4180,7 @@ function updateCommandOverview(){
  $('commandSystemDesc').textContent=error?'Några uppgifter kunde inte verifieras. Se Drift innan du drar slutsatser.':offline?'Exekveraren kör inte som förväntat. Öppna Drift för orsak och åtgärd.':online?'Exekveraren svarar och datakontakten är verifierad. Beslut och externa åtgärder kräver fortsatt ditt godkännande.':'En sparad status är inte bevis på att arbetet kör just nu.';
  const pendingIdeas=ideaReady?ideaRows.filter(x=>x.status==='vantar_godkannande').length:null;
  const sammanf=beslutSammanfattning();$('commandDecisionNumber').textContent=sammanf.okanda.length&&!sammanf.total?'Okänt':sammanf.total+(sammanf.total===1?' beslut':' beslut');
- $('commandDecisionHint').textContent=sammanf.okanda.length?'Kunde inte kontrollera '+sammanf.okanda.join(', '):sammanf.total?'Se Dina nästa åtgärder överst':'Inget väntar på dig';renderNastaAtgarder();
+ $('commandDecisionHint').textContent=sammanf.okanda.length?'Kunde inte kontrollera '+sammanf.okanda.join(', '):sammanf.total?'Se Dina nästa åtgärder överst':'Inga beslut väntar';renderNastaAtgarder();
  $('commandWorkNumber').textContent=commandActiveTasks==null?'Okänt':String(commandActiveTasks);
  const globalBudget=typeof PF==='undefined'?null:PF.budget;
  if(globalBudget&&globalBudget.cap_sek!=null&&Number.isFinite(Number(globalBudget.total_sek))&&Number.isFinite(Number(globalBudget.cap_sek))){$('commandBudgetNumber').textContent=thinMoney(globalBudget.total_sek);$('commandBudgetHint').textContent='Av '+thinMoney(globalBudget.cap_sek)+' · Zeus budget denna månad';}
@@ -4190,7 +4190,7 @@ function updateCommandProject(){
  const host=$('commandProjectContent');if(!host)return;
  if(commandProjectRows===null){host.textContent='Projektstatus kan inte verifieras ännu.';return;}
  const row=commandProjectRows.find(r=>r.projekt_status==='aktiv')||commandProjectRows[0];
- if(!row){host.textContent='Inga godkända projekt i drift ännu.';return;}
+ if(!row){host.textContent='Inga projekt med driftmandat ännu.';return;}
  host.innerHTML='<h3>'+esc(row.projekt)+'</h3><p>'+esc(projectDriftStatus(row))+' · '+esc(projectDriftBuild(row))+' · bygge '+projectDriftMoney(row.forbrukat_bygge_sek)+' av '+projectDriftMoney(row.budget_bygge_sek)+'</p>';
 }
 // ---------- Focused navigation ----------
@@ -4269,7 +4269,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-28-projektmal-besok-v3";
+const SITE_BUILD = "2026-10-28-oversikt-beslut-v2";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -6696,7 +6696,7 @@ function renderExecutiveOverview(){
  const blocked=tasks.filter(t=>deriveWorkLane(t)==='blocked').length;
  const critical=snapshots.filter(x=>['critical','attention'].includes(x.s.health.key)).length;
  $('executiveExceptions').innerHTML=`<div class="section-head"><div><h2>Undantag först</h2><p>Det som kräver beslut eller avviker från planen.</p></div><div class="truth-legend"><span class="truth-tag">Verifierade fakta</span></div></div><div class="exception-strip"><div class="exception-item ${decisions?'attention':''}"><b>${decisions}</b><span>Beslut väntar</span></div><div class="exception-item ${blocked?'critical':''}"><b>${blocked}</b><span>Blockerade uppdrag</span></div><div class="exception-item ${critical?'attention':''}"><b>${critical}</b><span>Projekt behöver uppmärksamhet</span></div><div class="exception-item ${faults?'critical':''}"><b>${faults??'—'}</b><span>Poster i felkön</span></div></div>`;
- $('executivePortfolio').innerHTML=`<div class="section-head"><div><h2>Portfölj</h2><p>Fas, hälsa och nästa faktiska steg är separata värden.</p></div><a href="#projects">Öppna projekten ↗</a></div><div class="table-scroll"><table class="portfolio-table"><thead><tr><th>Projekt</th><th>Fas</th><th>Hälsa</th><th>Budget bygge</th><th>Verifierad intäkt</th><th>Senast</th></tr></thead><tbody>${snapshots.length?snapshots.map(({p,s})=>`<tr><td>${esc(p.projekt)}</td><td><span class="status-pill stage">${esc(s.stage.label)}</span></td><td><span class="status-pill ${esc(s.health.key)}">${esc(s.health.label)}</span><br><small class="muted">${esc(s.health.reason)}</small></td><td>${projectDriftMoney(p.forbrukat_bygge_sek)} / ${projectDriftMoney(p.budget_bygge_sek)}</td><td>${projectDriftMoney(p.intakt_verifierad_sek)}</td><td>${esc(projectDate(p.senaste_uppdrag))}</td></tr>`).join(''):'<tr><td colspan="6" class="muted">Inga godkända projekt i drift. Tabellen är avsiktligt tom.</td></tr>'}</tbody></table></div>`;
+ $('executivePortfolio').innerHTML=`<div class="section-head"><div><h2>Portfölj</h2><p>Fas, hälsa och nästa faktiska steg är separata värden.</p></div><a href="#projects">Öppna projekten ↗</a></div><div class="table-scroll"><table class="portfolio-table"><thead><tr><th>Projekt</th><th>Fas</th><th>Hälsa</th><th>Budget bygge</th><th>Verifierad intäkt</th><th>Senast</th></tr></thead><tbody>${snapshots.length?snapshots.map(({p,s})=>`<tr><td>${esc(p.projekt)}</td><td><span class="status-pill stage">${esc(s.stage.label)}</span></td><td><span class="status-pill ${esc(s.health.key)}">${esc(s.health.label)}</span><br><small class="muted">${esc(s.health.reason)}</small></td><td>${projectDriftMoney(p.forbrukat_bygge_sek)} / ${projectDriftMoney(p.budget_bygge_sek)}</td><td>${projectDriftMoney(p.intakt_verifierad_sek)}</td><td>${esc(projectDate(p.senaste_uppdrag))}</td></tr>`).join(''):'<tr><td colspan="6" class="muted">Inga projekt med driftmandat ännu. Tabellen är avsiktligt tom.</td></tr>'}</tbody></table></div>`;
  const councils=thinData.zeus_rad_status&&!thinData.zeus_rad_status.error?thinData.zeus_rad_status.rows:[];
  const activeCouncils=councils.filter(r=>r.status!=='klar').length;
  const modelKeys=keyState?.keys?.filter(k=>KEY_MODEL_PROVIDERS.includes(k.provider))||[];

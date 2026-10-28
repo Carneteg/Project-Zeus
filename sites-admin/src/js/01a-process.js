@@ -85,7 +85,7 @@ function renderNastaAtgarder(){
  const host=$('nextActions');if(!host)return;
  const s=beslutSammanfattning();
  let html=s.poster.length?'<ul class="ux-atgarder">'+s.poster.map(p=>'<li><a href="'+esc(p.href)+'">'+uxChip(p.lage,p.lage==='blockerad'?'Blockerat':'Kräver beslut')+'<span class="ux-atgard-text">'+esc(p.text)+'</span><span class="ux-pil" aria-hidden="true">→</span></a></li>').join('')+'</ul>'
-  :(s.okanda.length?'':'<p class="ux-lugnt">'+uxIkon('klar')+' Inget väntar på dig just nu. Zeus säger till här när något behöver ditt beslut.</p>');
+  :(s.okanda.length?'':'<p class="ux-lugnt">'+uxIkon('klar')+' Inga beslut väntar just nu. Zeus säger till här när något behöver ditt beslut.</p>');
  if(s.okanda.length)html+='<p class="muted">Kunde inte kontrollera '+esc(s.okanda.join(', '))+'. Okänt räknas inte som att inget väntar.</p>';
  host.innerHTML=html;
  const nav=$('ideaCount');if(nav&&s.ideer!==null){nav.textContent=String(s.ideer);nav.hidden=s.ideer===0;}
