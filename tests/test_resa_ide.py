@@ -1170,7 +1170,7 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertIn("Bygge", rad.inner_text())
         self.assertIn("Väntar på dig: Godkänn produktkraven", rad.inner_text())
         # Slice 5: Hälsa och Budget bygge i stället för områdenas tal (de står i projektets flikar).
-        self.assertEqual([t.strip() for t in p.locator("#pfTabell thead th").all_inner_texts()],
+        self.assertEqual([t.strip().casefold() for t in p.locator("#pfTabell thead th").all_inner_texts()],
                          ["PROJEKT", "FAS", "HÄLSA", "BUDGET BYGGE", "INTÄKT", "NÄSTA STEG"])
         self.assertEqual(rad.locator(".statuschip").inner_text().strip(), "Behöver dig")
         self.assertRegex(rad.inner_text(), r"120\s*kr av 300\s*kr")
