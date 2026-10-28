@@ -84,8 +84,6 @@ function utvPost(kind,row,scope){
 }
 
 // ---------- Dashboard DOM ----------
-VIEW_LABELS.utveckling='Utveckling';
-VIEW_DESCRIPTIONS.utveckling='Vad som är byggt, pågår, står näst och är blockerat — för Zeus och varje projekt.';
 
 const utvView=document.createElement('section');
 utvView.id='view-utveckling';
@@ -163,4 +161,4 @@ if(typeof resetThin==='function'){
   resetThin=function(){const result=utvResetThin.apply(this,arguments);renderUtveckling();return result;};
 }
 renderUtveckling();
-showView(location.hash);
+// Första showView körs i 15-nav.js, när vyerna är definierade.

@@ -1261,7 +1261,10 @@ class ResaIdeFranFil(unittest.TestCase):
         p.goto(HEM + "#zeus")
         p.wait_for_function("document.querySelector('#zeusDevelopment .bl-dig')?.innerText.includes('Väntar på dig · 1')", timeout=15000)
         self.assertEqual(p.locator("nav a[data-view-link='utveckling'], nav a[data-view-link='ai-work']").count(), 0)
-        self.assertIn("Zeus bygglogg", p.inner_text("a[data-view-link='zeus']"))
+        # Slice 3: bygglogg hör till menyposten System och har ingen egen menypost.
+        self.assertEqual(p.locator("nav a[data-view-link='zeus']").count(), 0)
+        self.assertEqual(p.get_attribute("nav a[data-view-link='system']", "aria-current"), "page")
+        self.assertEqual(p.inner_text("#viewTitle"), "Zeus bygglogg")
         dig = p.inner_text("#zeusDevelopment .bl-dig")
         self.assertIn("Väntar på dig · 1", dig)
         self.assertIn("Samlad drift 160–170", dig)
@@ -1408,9 +1411,9 @@ class ResaIdeFranFil(unittest.TestCase):
         self._logga_in()
         p.wait_for_selector("#vyFlikar .vy-flik.aktiv a[href='#overview']")
         p.click("#vyFlikar .vy-flik-meny summary")
-        p.click("#vyFlikar .vy-flik-meny a[href='#costs']")
+        p.click("#vyFlikar .vy-flik-meny a[href='#pengar']")
         p.wait_for_selector("#view-costs:not([hidden])")
-        self.assertIn("Kostnader", p.inner_text("#vyFlikar .vy-flik.aktiv a"))
+        self.assertIn("Pengar", p.inner_text("#vyFlikar .vy-flik.aktiv a"))
         self.assertEqual(p.locator("#vyFlikar .vy-flik").count(), 2)
 
         # Minimera kortet i Kostnader; reglagen göms men rubriken står kvar.
@@ -1435,16 +1438,18 @@ class ResaIdeFranFil(unittest.TestCase):
         p.reload()
         p.wait_for_selector("#app:not(.hidden)", timeout=15000)
         self.assertEqual(p.locator("#vyFlikar .vy-flik").count(), 3)
+        # Den gamla adressen #costs leder till Pengar, och adressen byts.
         p.goto(HEM + "#costs")
+        p.wait_for_function("location.hash === '#pengar'")
         p.wait_for_selector(kort + ".minimerad > .fall-knapp[aria-expanded=false]")
         p.click("#view-costs [data-fall-alla='0']")
         self.assertTrue(p.is_visible("#costMonth"))
 
         # Stäng den aktiva fliken: grannfliken öppnas. Sista fliken kan inte stängas.
         p.click("#vyFlikar .vy-flik.aktiv .vy-flik-stang")
-        p.wait_for_function("location.hash !== '#costs' && document.querySelectorAll('#vyFlikar .vy-flik').length === 2")
-        self.assertFalse(p.locator("#vyFlikar .vy-flik a[href='#costs']").count())
-        self.assertTrue(p.locator(".vy-flik-meny a[href='#costs']").count(), "stängd vy går att öppna igen via +")
+        p.wait_for_function("location.hash !== '#pengar' && document.querySelectorAll('#vyFlikar .vy-flik').length === 2")
+        self.assertFalse(p.locator("#vyFlikar .vy-flik a[href='#pengar']").count())
+        self.assertTrue(p.locator(".vy-flik-meny a[href='#pengar']").count(), "stängd vy går att öppna igen via +")
         p.click("#vyFlikar .vy-flik-stang >> nth=0")
         p.wait_for_function("document.querySelectorAll('#vyFlikar .vy-flik').length === 1")
         self.assertEqual(p.locator("#vyFlikar .vy-flik-stang").count(), 0)

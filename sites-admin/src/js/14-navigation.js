@@ -46,8 +46,7 @@ $('archiveSearch').oninput=archiveFilter;
 $('archiveRefresh').onclick=loadArchive;
 // Keep the flow view discoverable without changing the existing menu markup.
 $('app').append($('view-flow'));
-const VIEW_LABELS={projekt:'Projekt',archive:'Arkiv',outreach:'Utskick',ideas:'Idéer att godkänna',flow:'Så funkar Zeus',overview:'Översikt',tasks:'Uppdrag',projects:'Projekt',costs:'Kostnader',operations:'Drift',settings:'Inställningar'};
-const VIEW_DESCRIPTIONS={projekt:'Projektets egen flik: budget, förlopp och projektets egen panel, skild från Zeus.',archive:'Stoppade projekt, avslagna idéer och avbrutet arbete med historik och kostnader.',outreach:'Granska målgrupp och mejl, följ kampanjer och pausa utskick.',ideas:'Läs bedömningarna och besluta om version, budget och mandat.',flow:'Översikten över hur Zeus går från idé till försäljning.',overview:'Beslut, drift och nästa steg.',tasks:'Följ arbetet, besluta och lämna nya förslag.',projects:'Projekt, budget och resultat.',costs:'Exakta registrerade belopp, uppdrag och modellanrop.',operations:'Körstatus, scheman, nödstopp och fel.',settings:'Kopplingar och avancerade inställningar.'};
+// Vyer, etiketter och menyposter definieras i 15-nav.js.
 // Projektflikar: #projekt/<uuid> är projektets egen vy, aldrig en av Zeus vyer.
 const PROJEKT_HASH=/^projekt\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 function resolveView(hash){
@@ -56,25 +55,26 @@ function resolveView(hash){
   if(projekt)return {view:'projekt',target:null,projekt:projekt[1]};
   if(id==='projekt')return {view:'projects',target:null};
   if(Object.hasOwn(VIEW_LABELS,id))return {view:id,target:null};
+  if(Object.hasOwn(GAMLA_VYER,id))return {view:GAMLA_VYER[id],target:null,gammal:id};
   const target=document.getElementById(id),panel=target?.closest('[data-view]');
   return {view:panel?.dataset.view||'overview',target};
 }
 function showView(hash,focus=false){
-  const {view,target}=resolveView(hash);
+  const {view,target,gammal}=resolveView(hash);
+  if(gammal&&location.hash==='#'+gammal)history.replaceState?.(null,'','#'+view);
   document.querySelectorAll('[data-view]').forEach(el=>{el.hidden=el.dataset.view!==view;});
   if(view!=='projects' && typeof closeProjectDetail==='function') closeProjectDetail();
-  document.querySelectorAll('[data-view-link]').forEach(el=>{const active=el.dataset.viewLink===view;el.classList.toggle('active',active);if(active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
-  $('viewTitle').textContent=VIEW_LABELS[view];$('viewDescription').textContent=VIEW_DESCRIPTIONS[view];$('headerView').textContent=VIEW_LABELS[view];
+  document.querySelectorAll('[data-view-link]').forEach(el=>{const active=el.dataset.viewLink===navPost(view);el.classList.toggle('active',active);if(active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
+  $('viewTitle').textContent=VIEW_LABELS[view];$('viewDescription').textContent=VIEW_DESCRIPTIONS[view];$('headerView').textContent=VIEW_LABELS[view];navRelaterade(view);
   if(focus&&!$('app').classList.contains('hidden')){if(refreshing)setTimeout(()=>refreshAll(),250);else refreshAll();}
   if(focus){if(target){for(let n=target.parentElement;n;n=n.parentElement)if(n.tagName==='DETAILS')n.open=true;target.scrollIntoView?.({block:'start'});}else $('viewTitle').focus?.();}
 }
 window.addEventListener('hashchange',()=>showView(location.hash,true));
 document.addEventListener('click',e=>{const a=e.target.closest?.('a[href^="#"]');if(a&&resolveView(a.getAttribute('href')).target){showView(a.getAttribute('href'),true);}});
-installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-28-kommandobryggan-tokens-v1";
+const SITE_BUILD = "2026-10-28-kommandobryggan-nav-v1";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
