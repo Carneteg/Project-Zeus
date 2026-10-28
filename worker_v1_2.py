@@ -321,9 +321,11 @@ def start_heartbeat_thread(worker_id, stop_event=None):
     stop = stop_event if stop_event is not None else threading.Event()
 
     def beat():
+        missed = 0
         while not stop.is_set():
             try:
                 if heartbeat_lock(client, worker_id):
+                    missed = 0
                     if stop_event is None:
                         _lock_lost.clear()
                 elif not _lock_lost.is_set():
@@ -334,8 +336,14 @@ def start_heartbeat_thread(worker_id, stop_event=None):
                     return
             except Exception:
                 if stop_event is not None:
-                    _lock_lost.set()
-                    return
+                    missed += 1
+                    if missed >= 2:
+                        _lock_lost.set()
+                        print("[varning] Två hjärtslag i rad misslyckades; "
+                              "pågående uppdrag avbryts.")
+                        return
+                    print("[varning] Ett hjärtslag misslyckades; försöker igen "
+                          "inom lånets giltighetstid.")
             stop.wait(HEARTBEAT_SECONDS)
 
     thread = threading.Thread(target=beat, name="zeus-hjartslag", daemon=True)

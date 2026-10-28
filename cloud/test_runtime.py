@@ -340,6 +340,50 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(w.statuses[-1][0], 'aborted'); self.assertEqual(w.releases, ['cloud-id'])
         self.assertFalse(any(c[1] == 'upsert' for c in db.calls))
 
+    def test_one_transient_cloud_abort_read_is_confirmed_immediately(self):
+        w, db = self.worker()
+        w.worker_enabled = Mock(side_effect=[True, RuntimeError('transient'), True])
+        self.assertEqual(m.run_once(w, db, self.root), 0)
+        self.assertEqual(w.statuses[-1][0], 'completed')
+        self.assertEqual(w.worker_enabled.call_count, 3)
+
+    def test_two_cloud_abort_read_errors_stop_with_a_safe_reason(self):
+        w, db = self.worker()
+        seen = {}
+        def agent_run(goal, **kw):
+            seen['stopped'] = kw['abort_check']()
+            seen['reason'] = kw['abort_check'].last_reason
+            return {'status': 'aborted' if seen['stopped'] else 'completed'}
+        w.agent.run_agent = agent_run
+        w.worker_enabled = Mock(side_effect=[
+            True, RuntimeError('SYNTHETIC-SECRET-ONE'), RuntimeError('SYNTHETIC-SECRET-TWO')
+        ])
+        self.assertEqual(m.run_once(w, db, self.root), 0)
+        self.assertTrue(seen['stopped'])
+        self.assertEqual(seen['reason'],
+                         'molnets avbrottskontroll misslyckades två gånger (RuntimeError)')
+        self.assertNotIn('SYNTHETIC-SECRET', seen['reason'])
+        self.assertEqual(w.statuses[-1][0], 'aborted')
+
+    def test_worker_abort_read_error_is_retried_before_another_step(self):
+        w, db = self.worker()
+        def run_task(c, wid, task, timeout, runner=None):
+            checks = [True, False]
+            def original_abort():
+                stopped = checks.pop(0)
+                original_abort.last_reason = (
+                    'avbrottskontrollen misslyckades: RuntimeError: transient'
+                    if stopped else None
+                )
+                return stopped
+            original_abort.last_reason = None
+            w.statuses.append(('running', wid))
+            result = runner(task['goal'], abort_check=original_abort)
+            w.statuses.append((result['status'], wid))
+        w.run_task = run_task
+        self.assertEqual(m.run_once(w, db, self.root), 0)
+        self.assertEqual(w.statuses[-1][0], 'completed')
+
     def test_successful_claim_clears_old_lock_alarm(self):
         w, db = self.worker(); w._lock_lost.set(); m.run_once(w, db, self.root)
         self.assertEqual(w.statuses[-1][0], 'completed')
@@ -422,6 +466,46 @@ class RuntimeTests(unittest.TestCase):
         stop = threading.Event(); thread = scope['start_heartbeat_thread']('wid', stop_event=stop); thread.join(timeout=1)
         self.assertFalse(thread.is_alive()); self.assertTrue(lost.is_set()); self.assertTrue(scope['make_abort_check'](None, 'wid', 'tid')())
         scope['release_lock'](RpcClient(), 'wid'); self.assertEqual(calls, ['zeus_exekverare_hjartslag', 'zeus_exekverare_las_slapp'])
+
+    def test_cloud_heartbeat_recovers_once_but_two_errors_fail_closed(self):
+        source = ast.parse((REPO / 'worker_v1_2.py').read_text())
+        functions = [x for x in source.body if isinstance(x, ast.FunctionDef)
+                     and x.name in ('heartbeat_lock', 'start_heartbeat_thread')]
+        stop, lost, calls = threading.Event(), threading.Event(), []
+
+        class FlakyClient:
+            def rpc(self, name, args):
+                def execute():
+                    calls.append(name)
+                    if len(calls) == 1:
+                        raise RuntimeError('transient')
+                    stop.set()
+                    return types.SimpleNamespace(data=True)
+                return types.SimpleNamespace(execute=execute)
+
+        scope = {'threading': threading, 'os': os, '_lock_lost': lost,
+                 'HEARTBEAT_SECONDS': .01, 'create_client': lambda *a: FlakyClient()}
+        exec(compile(ast.Module(body=functions, type_ignores=[]), '<worker>', 'exec'), scope)
+        thread = scope['start_heartbeat_thread']('wid', stop_event=stop)
+        thread.join(timeout=1)
+        self.assertFalse(thread.is_alive())
+        self.assertFalse(lost.is_set())
+        self.assertEqual(calls, ['zeus_exekverare_hjartslag'] * 2)
+
+        stop, lost, calls = threading.Event(), threading.Event(), []
+        class BrokenClient:
+            def rpc(self, name, args):
+                calls.append(name)
+                return types.SimpleNamespace(execute=lambda: (_ for _ in ()).throw(RuntimeError('down')))
+
+        scope = {'threading': threading, 'os': os, '_lock_lost': lost,
+                 'HEARTBEAT_SECONDS': .01, 'create_client': lambda *a: BrokenClient()}
+        exec(compile(ast.Module(body=functions, type_ignores=[]), '<worker>', 'exec'), scope)
+        thread = scope['start_heartbeat_thread']('wid', stop_event=stop)
+        thread.join(timeout=1)
+        self.assertFalse(thread.is_alive())
+        self.assertTrue(lost.is_set())
+        self.assertEqual(calls, ['zeus_exekverare_hjartslag'] * 2)
 
     def test_real_worker_status_is_fenced_for_injected_runner(self):
         source = ast.parse((REPO / 'worker_v1_2.py').read_text())
