@@ -1357,10 +1357,13 @@ class ResaIdeFranFil(unittest.TestCase):
         backlogg = banor.nth(2).inner_text()
         self.assertLess(backlogg.index("Först i backloggen"), backlogg.index("Andra i backloggen"), "backloggen följer prioriteten")
         p.click("#zeusDevelopment [data-bl-omrade='Databas']")
-        bakgrund = "b => getComputedStyle(b).backgroundColor"
-        self.assertNotEqual(p.eval_on_selector("#zeusDevelopment [data-bl-omrade='Databas']", bakgrund),
-                            p.eval_on_selector("#zeusDevelopment [data-bl-omrade='alla']", bakgrund),
-                            "det valda filtret syns trots temats knappregler")
+        # Filterraden ritas om vid klick och vid den automatiska uppdateringen; läs färgerna i ett och samma
+        # anrop när det valda filtret är på plats, så att ingen knapp hinner bytas ut mellan läsningarna.
+        p.wait_for_selector("#zeusDevelopment [data-bl-omrade='Databas'][aria-pressed='true']", timeout=15000)
+        farger = p.evaluate("""() => ['Databas', 'alla'].map(o => getComputedStyle(
+            document.querySelector(`#zeusDevelopment [data-bl-omrade='${o}']`)).backgroundColor)""")
+        self.assertTrue(all(farger), f"båda filterknapparna har en bakgrund: {farger}")
+        self.assertNotEqual(farger[0], farger[1], "det valda filtret syns trots temats knappregler")
         self.assertNotIn("Först i backloggen", p.inner_text("#zeusDevelopment .bl-banor"))
         self.assertIn("Rättning av 167", p.inner_text("#zeusDevelopment .bl-banor"))
         for gammal in ("#utveckling", "#ai-work"):
