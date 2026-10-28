@@ -531,3 +531,15 @@ omdefiniera dem.
   migration, deploy, budgethöjning eller pilotomkörning. Extern
   modellkostnad 0 kr; CI-kostnad okänd.
 
+#### Reviewrättning och ombasering
+
+Skrivskyddad review av `dfe1a8725005ee9595230fddbe4f1c5c27f76eaf`
+gav REQUEST_CHANGES med två P2 och inga P0/P1. Rättningen skiljer
+`/produkt` från `/produkt/`, kanoniserar Unicode/IDNA/procentsekvenser med
+samma funktion i one-shot-nyckel och HTTP-request samt provar verklig
+`urllib.request.Request` och User-Agent. Grenen är ombaserad utan konflikt på
+`main@68b52fdefaa9361cd23581d6589725f102bc1a12`. Alla äldre CI- och
+reviewbevis är ogiltiga för den nya headen; ny full CI och separat slutreview
+krävs. Effekter och kostnad är oförändrade: endast GitHub-PR, 0 kr extern
+modellkostnad.
+
