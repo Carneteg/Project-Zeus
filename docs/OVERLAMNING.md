@@ -1800,3 +1800,29 @@ lägger två klickbara rader överst i Översikten:
   - en källa med läsfel ger "okänt" eller "minst N", aldrig 0;
   - en misslyckad portföljläsning sägs ut.
 - Inga nya läsningar och inga skrivningar.
+
+## 2026-10-28 — Codex: pilotens URL- och verifieringsrättning
+
+Pilotuppdraget på exakt `main@d6208ef3c00ea2439e564af93ebe0669dafb051d`
+stoppades av 10-kronorstaket efter 8,7408 kr och 30 godkända Växel-anrop. Loggen
+visade tre kodfel: olika sökfrågor på samma domän kollapsade till en
+engångsnyckel, en okodad svensk sök-URL nådde HTTP-lagret som icke-ASCII, och
+körningen fortsatte efter en användbar `finish_task`-sammanfattning när
+verifieraren nekade.
+
+Gren `fix/pilot-budget-url-handling` rättar endast dessa vägar:
+
+- sididentiteten behåller alla innehållsbärande query-parametrar och ignorerar
+  bara fragment och rena analysetiketter;
+- webbhämtaren IDNA-/procentkodar Unicode precis före anslutningen, med
+  oförändrad DNS-, redirect- och privatadresskontroll;
+- budgeterade Växel-körningar får ett verifieringsförsök och sparar den redan
+  skapade slutsummeringen även om verifierarens eget anrop nekas av budgeten.
+
+Regressioner täcker olika Bing-sökningar, svensk sökväg/query, första nekade
+verifiering och HTTP 402 under verifieringen. Ingen budgethöjning, SQL,
+migration, deploy, merge, pilotomkörning eller annan extern effekt har gjorts.
+Extern modellkostnad för rättningen är 0 kr; CI-kostnad är okänd. PR:n kräver
+fyra gröna kontroller och oberoende Claude/Codex-granskning av exakt sluthead
+före merge. En ny betald pilot kräver ny kostnadsbekräftelse.
+

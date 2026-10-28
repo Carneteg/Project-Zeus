@@ -512,3 +512,22 @@ orderägare, delscope med egen skrivägare, parallellt arbete när scope inte
 REQUEST_CHANGES på `6487010`: ägarskapet gäller per scope i stället för hela
 kön, och ORDER-6 hänvisar till befintliga grindar i stället för att
 omdefiniera dem.
+
+### 2026-10-28 — Codex: pilotens budget-, URL- och Unicode-rättning
+
+- **Skrivägare:** Codex/root; bas
+  `d6208ef3c00ea2439e564af93ebe0669dafb051d`; gren
+  `fix/pilot-budget-url-handling`.
+- **Scope:** `desktop_agent_v1_2.py`, `nathamtning.py`,
+  `worker_v1_2.py`, riktade regressioner och append-only journaler.
+- **Bevisad orsak:** queryn kastades ur engångsnyckeln, Unicode nådde
+  `http.client` okodad och budgeterade verifieringsavslag kunde starta ett
+  nytt modellvarv efter att slutsummeringen redan fanns.
+- **Acceptans:** olika sökfrågor förblir olika, svensk URL når servern
+  percentkodad, första verifieringsavslag avslutar budgeterad körning med
+  sammanfattningen kvar, verifierarens 402 gör detsamma; full exakt-head CI och
+  separat Claude/Codex-review utan öppna P0/P1/P2.
+- **Effekter/budget:** endast GitHub-gren/PR. Ingen merge, drift, SQL,
+  migration, deploy, budgethöjning eller pilotomkörning. Extern
+  modellkostnad 0 kr; CI-kostnad okänd.
+

@@ -94,9 +94,11 @@ class Miljo(unittest.TestCase):
 
 class _Server(http.server.BaseHTTPRequestHandler):
     traffar = []
+    user_agents = []
 
     def do_GET(self):
         _Server.traffar.append(self.path)
+        _Server.user_agents.append(self.headers.get("User-Agent"))
         if self.path == "/vidare":
             self.send_response(302)
             self.send_header("Location", "http://10.0.0.5/admin")
@@ -140,6 +142,7 @@ class Hamtning(unittest.TestCase):
 
     def setUp(self):
         _Server.traffar = []
+        _Server.user_agents = []
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Server)
         self.port = self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -176,6 +179,48 @@ class Hamtning(unittest.TestCase):
             s.ip_tillaten = saved
         self.assertIn("omdirigeringen nekades", str(e.exception))
         self.assertEqual(_Server.traffar, ["/", "/vidare"])
+
+    def test_unicode_request_is_encoded_and_preserves_headers(self):
+        self.lura_dns()
+        saved = s.ip_tillaten
+        s.ip_tillaten = lambda ip: ip == "127.0.0.1"  # bara i testet: servern räknas som publik
+        request = urllib.request.Request(
+            f"http://publik.example:{self.port}/sök?q=små företag",
+            headers={"User-Agent": "Mozilla/5.0 (Zeus)"},
+        )
+        try:
+            with nathamtning.urlopen(request, timeout=5) as response:
+                self.assertEqual(response.read(), b"ok")
+        finally:
+            s.ip_tillaten = saved
+        self.assertEqual(
+            _Server.traffar,
+            ["/s%C3%B6k?q=sm%C3%A5%20f%C3%B6retag"],
+        )
+        self.assertEqual(_Server.user_agents, ["Mozilla/5.0 (Zeus)"])
+
+    def test_search_queries_get_distinct_one_shot_keys(self):
+        first = agent._normalize_url(
+            "https://www.bing.com/search?q=svenska+småföretag&utm_source=test"
+        )
+        second = agent._normalize_url(
+            "https://www.bing.com/search?q=betalningspåminnelse"
+        )
+        decorated = agent._normalize_url(
+            "https://www.bing.com/search?q=svenska+småföretag#resultat"
+        )
+        self.assertNotEqual(first, second)
+        self.assertEqual(first, decorated)
+        self.assertNotEqual(
+            agent._normalize_url("https://example.com/produkt"),
+            agent._normalize_url("https://example.com/produkt/"),
+        )
+        self.assertEqual(
+            agent._normalize_url("https://räksmörgås.se/sök?q=små"),
+            agent._normalize_url(
+                "https://xn--rksmrgs-5wao1o.se/s%C3%B6k?q=sm%C3%A5"
+            ),
+        )
 
     def test_the_agent_uses_the_checked_fetch(self):
         self.assertIn("nathamtning.urlopen(req", (REPO / "desktop_agent_v1_2.py").read_text(encoding="utf-8"))
