@@ -34,6 +34,22 @@ function portfoljNastaSteg(p,r,uppdrag){
   if(nu.lage==='okand')return {du:false,text:'Okänt vad Zeus gör (uppdragen kunde inte läsas)'};
   return {du:false,text:'Inget nästa steg registrerat'};
 }
+// Slice 5: hälsan i ett ord med statuschip (Klart, Pågår, Behöver dig, Fastnat, Avslagen) och en kort orsak.
+function portfoljHalsa(p,r,ljus,dig){
+  if(p.status==='dödad')return {lage:'avslagen',text:'Avvecklat',orsak:''};
+  if(p.status==='pausad')return {lage:'avslagen',text:'Pausat',orsak:'Inget arbete körs'};
+  const bygg=typeof projektByggLage==='function'?projektByggLage(r):null;
+  if(bygg)return {lage:'fastnat',text:'Fastnat',orsak:'Bygget misslyckades'};
+  if(ljus&&ljus.cls==='red')return {lage:'fastnat',text:'Fastnat',orsak:ljus.text};
+  if(dig&&dig.length)return {lage:'behover-dig',text:'Behöver dig',orsak:dig[0]};
+  if(ljus&&ljus.cls==='amber')return {lage:'behover-dig',text:'Behöver dig',orsak:ljus.text};
+  return {lage:'pagar',text:'Pågår',orsak:''};
+}
+// Budget bygge ur förloppet (133): förbrukat av budget. Utan förlopp är budgeten okänd, inte 0.
+function portfoljBudgetText(r,krFn){
+  if(!r||!Number.isFinite(Number(r.budget_bygge_sek)))return 'okänt';
+  return krFn(Number(r.forbrukat_bygge_sek||0))+' av '+krFn(Number(r.budget_bygge_sek));
+}
 // Verifierad intäkt: exakt bara när hela underlaget är läst; annars "minst" eller "okänt".
 function portfoljIntaktText(intakt,pid,krFn){
   if(!intakt||intakt.fel)return 'okänt';
@@ -176,14 +192,12 @@ function portfoljRadHtml(p){
   const dagar=p.phase_since?daysBetween(new Date(p.phase_since),new Date()):null;
   const nasta=portfoljNastaSteg(p,r,uppdrag);
   const ljus=trafficLight(p);
+  const halsa=portfoljHalsa(p,r,ljus,typeof projektVantarPaDig==='function'?projektVantarPaDig(p,r):[]);
   return '<tr data-pft-projekt="'+esc(p.id)+'">'
     +'<td class="pft-namn"><a href="#projekt/'+esc(p.id)+'">'+esc(p.name||'Projekt')+'</a><small>'+esc(p.thesis||'Projektbeskrivning saknas.')+'</small></td>'
     +'<td><div class="pft-fas" aria-hidden="true">'+steg+'</div><span class="pft-fas-text"><b>'+esc(p.phase||'Fas okänd')+'</b>'+(dagar!==null&&Number.isFinite(dagar)?' i '+dagar+' '+(dagar===1?'dag':'dagar'):'')+'</span></td>'
-    +'<td><span class="pft-status '+esc(p.status)+'">'+esc(PORTFOLJ_STATUS[p.status]||p.status||'okänd')+'</span>'+(ljus.cls==='red'||ljus.cls==='amber'?'<span class="pft-varning">'+esc(ljus.text)+'</span>':'')+'</td>'
-    +'<td>'+portfoljOmradeHtml(poster,'produkt','Produkt')+'</td>'
-    +'<td>'+portfoljOmradeHtml(poster,'marknad','Marknadsföring')+'</td>'
-    +'<td>'+portfoljOmradeHtml(poster,'forsaljning','Försäljning')+'</td>'
-    +'<td>'+portfoljOmradeHtml(poster,'support','Support')+'</td>'
+    +'<td><span class="statuschip '+esc(halsa.lage)+'">'+esc(halsa.text)+'</span>'+(halsa.orsak?'<span class="pft-varning">'+esc(halsa.orsak)+'</span>':'')+'</td>'
+    +'<td class="pft-kr">'+esc(portfoljBudgetText(r,kr))+'</td>'
     +'<td class="pft-kr" title="Verifierad intäkt totalt">'+esc(portfoljIntaktText(portfoljIntakt,p.id,kr))+'</td>'
     +'<td class="pft-nasta'+(nasta.du?' du':'')+'">'+esc(nasta.text)+(p.keep_alive_reason?'<span class="pft-varning">Lever vidare trots missat mål: '+esc(p.keep_alive_reason)+'</span>':'')+'</td>'
     +'</tr>';
@@ -218,11 +232,11 @@ function renderPortfoljTabell(){
   if(portfoljIntakt?.fel)noter.push('Intäkterna kunde inte läsas och är okända.');
   else if(portfoljIntakt?.partiell)noter.push('Intäktsunderlaget är större än det som lästes; summorna är minimivärden.');
   const tabell=urval.length
-    ?'<div class="pft-box"><table><thead><tr><th scope="col">Projekt</th><th scope="col">Fas</th><th scope="col">Status</th><th scope="col">Produkt</th><th scope="col">Marknad</th><th scope="col">Försäljning</th><th scope="col">Support</th><th scope="col">Intäkt, verifierad</th><th scope="col">Nästa steg</th></tr></thead><tbody>'+urval.map(portfoljRadHtml).join('')+'</tbody></table></div>'
+    ?'<div class="pft-box"><table><thead><tr><th scope="col">Projekt</th><th scope="col">Fas</th><th scope="col">Hälsa</th><th scope="col">Budget bygge</th><th scope="col">Intäkt</th><th scope="col">Nästa steg</th></tr></thead><tbody>'+urval.map(portfoljRadHtml).join('')+'</tbody></table></div>'
     :'<p class="muted">Inga '+PORTFOLJ_FILTER[portfoljFilter].toLowerCase()+' projekt.</p>';
   const html='<section class="pft" aria-label="Projektportfölj">'+filter+digHtml
     +(noter.length?'<p class="pft-legend" role="status">'+esc(noter.join(' '))+'</p>':'')
-    +'<p class="pft-legend"><span><span class="pft-omr"><span class="b">byggt</span><span class="p">pågår</span><span class="k">backlogg</span></span></span><span>— ej igång</span><span>Klicka på en rad för att öppna projektet.</span></p>'
+    +'<p class="pft-legend"><span>Klicka på en rad för att öppna projektet. Byggt, pågår och backlogg per område finns i projektets flikar.</span></p>'
     +tabell+'</section>';
   // Rita bara om vid ändring, och lämna tillbaka fokus till samma kontroll så att tangentbordet inte tappar platsen.
   if(el.dataset.ritad===html)return;
