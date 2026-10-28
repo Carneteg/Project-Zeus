@@ -42,7 +42,8 @@ WORKFLOWS = {
         "placements": [("prepare", 2, "ZEUS_PRODUKTER_TOKEN")],
     },
     ".github/workflows/zeus-cloud-run.yml": {
-        "blob": "a9e137744489e3268ca11897eec55cca54cace1d",
+        # 172 (#287): korning_id in, cloud/v172_dispatch.py runs; same single secret in the same last step.
+        "blob": "4dce36e10cf2dbd016cf14465ae5d2be42273841",
         "jobs": {"run_once": {"SUPABASE_SERVICE_ROLE_KEY"}},
         "placements": [("run_once", 7, "SUPABASE_SERVICE_ROLE_KEY")],
     },

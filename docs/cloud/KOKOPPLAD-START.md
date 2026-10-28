@@ -1,5 +1,68 @@
 # Kontrakt: kökopplad molnstart och separat runnerkostnad
 
+**Uppdatering 2026-10-28 (migration 172, ej i drift).** Tobias: "start-workern skall vara borta helt
+och istället skall allt drivas genom molnet". Han valde kökopplad start och ett runnertak på
+100 kr/mån. Migration 172 bygger databasdelen enligt detta kontrakt, med följande ändringar mot
+förslaget från 18/10:
+
+- **Pris i öre:** `moln.ore_per_minut` är ett heltal med standardvärdet 8 öre, eftersom
+  `zeus_installningar` bara har heltal. Det motsvarar 0,006 USD × 13. Taket är
+  `moln.tak_sek_per_manad` = 100. Raden sparar `ore_per_minut`, och
+  `kostnad_sek = ceil(sekunder/60) × ore_per_minut / 100`.
+- **Dispatch direkt från databasen:** pg_net anropar GitHubs
+  `POST /repos/Carneteg/Project-Zeus/actions/workflows/zeus-cloud-run.yml/dispatches` med
+  `inputs.korning_id`. Tokenen ligger i Vault som `zeus_github_dispatch` och lämnar aldrig
+  databasen. Det behövs ingen Edge Function. Utan pg_net eller token står begäran kvar som
+  `begard`, så att Tobias kan starta flödet för hand.
+- **Uppdragsval:** `zeus_moln_nasta_uppdrag()` använder samma villkor som
+  `claim_specific_task_ws` (158) för `zeus-cloud` i arbetsytan zeus. Det tar inte uppdrag i
+  felkön. Ett uppdrag som redan har en körning för samma `forsok` hoppas över, med två undantag:
+  - den förra körningen tog aldrig uppdraget (`start_uteblev`, `stoppad_fore_start:*`,
+    `ej_claimad` eller `hangd_fore_claim`, se `zeus_moln_omforsokbar`);
+  - uppdraget parkerades för godkännande och ägaren har svarat (`zeus_parkerat_klart`).
+
+  Då får uppdraget en ny körning med samma försök. Det är en återupptagning, inte en dubblett.
+  Ordningen 131/172: om 131 är i drift när 172 installeras, eller installeras efter 172, ska
+  urvalet också få 131:s `zeus_uppdrag_projekt_saknas`.
+- **Fler villkor:** ingen annan exekverare får vara påslagen, och högst tre uteblivna starter per
+  timme. En begäran som inte startat inom 15 minuter avslutas som `start_uteblev` utan kostnad.
+- **Svar på frågorna nedan:** en körning tar ett uppdrag. Tidsgränsen är 30 minuter, samma som
+  `timeout-minutes`. `zeus_moln_klar` begär nästa uppdrag direkt, så kön töms i följd.
+
+**Kvar före aktivering:**
+1. **Codex, molnflödet:**
+   - `korning_id` som indata i stället för `task_id`;
+   - `zeus_moln_start(korning_id, run_id)` före claim;
+   - claim av exakt det returnerade uppdraget med `claim_specific_task_ws`;
+   - `zeus_moln_klar(korning_id, utfall, sekunder, orsak)` i `finally`.
+
+   Två specialfall:
+   - **`zeus_moln_start` returnerar null.** Villkoren prövas igen vid start (nödstopp, molnet av,
+     tak, annan exekverare). Körningen är då redan avbruten som `stoppad_fore_start:<orsak>`.
+     Flödet avslutar utan claim och utan `zeus_moln_klar`.
+   - **Claimen ger ingen rad.** Avsluta med `zeus_moln_klar(korning_id, 'avbruten', sekunder,
+     'ej_claimad')`.
+
+   I båda fallen, och när starten uteblev, får uppdraget en ny begäran med samma försök. Högst tre
+   sådana per timme, annars väntar kön.
+   - **Uppdraget parkeras för ägarens godkännande.** Avsluta körningen som vanligt med `klar`. När
+     ägaren har svarat (`zeus_parkerat_klart`) begär svepet en ny körning med samma försök, inom en
+     minut.
+   - **Ett uppdrag i en hängd körning** går den vanliga felvägen i 042, det vill säga omförsök eller
+     felkön. Hann körningen inte claima uppdraget (det står kvar som `pending`) blir orsaken
+     `hangd_fore_claim`, och uppdraget begärs igen med samma försök.
+2. **Tobias:**
+   - slår på pg_net;
+   - lägger en finkornig GitHub-token med bara *Actions: write* på Carneteg/Project-Zeus i Vault
+     som `zeus_github_dispatch`;
+   - kontrollerar att miljön `zeus-cloud` inte kräver manuellt godkännande per körning;
+   - slår på `exekverare.molnet`.
+3. **Därefter** ska PC-workern bort ur repot (`start-worker.bat` och liknande), i en egen PR.
+
+Den ursprungliga texten från 18/10 står kvar nedan.
+
+---
+
 2026-10-18, Claude, på begäran av ChatGPT. Detta är **ett förslag till
 kontrakt**: ingen migration är gjord, inget är aktiverat och inga nya
 hemligheter eller behörigheter behövs för att granska det. Raden beskrivs i

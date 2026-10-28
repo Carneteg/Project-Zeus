@@ -761,6 +761,54 @@
       "anmarkning": "På: workerns modellanrop går genom växeln (budgetspärr, routning, loggning i zeus_vaxel_log). Inget faller tillbaka till ett direktanrop."
     },
     {
+      "id": "exekverare.molnet",
+      "omrade": "exekveraren",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "exekverare.molnet"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "exekverare.molnet"
+      },
+      "angra": true,
+      "status": "migration 172",
+      "sites": "att_bygga",
+      "anmarkning": "På: ett väntande uppdrag i arbetsytan zeus begär en molnkörning och databasen skickar workflow_dispatch (172). Av från start."
+    },
+    {
+      "id": "moln.ore_per_minut",
+      "omrade": "exekveraren",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "moln.ore_per_minut"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "moln.ore_per_minut"
+      },
+      "angra": true,
+      "status": "migration 172",
+      "sites": "att_bygga",
+      "anmarkning": "Beräknat pris per påbörjad Actions-minut i öre. Beloppet i zeus_moln_korningar är beräknat, inte fakturerat."
+    },
+    {
+      "id": "moln.tak_sek_per_manad",
+      "omrade": "exekveraren",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "moln.tak_sek_per_manad"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "moln.tak_sek_per_manad"
+      },
+      "angra": true,
+      "status": "migration 172",
+      "sites": "att_bygga",
+      "anmarkning": "Högsta beräknade runnerkostnad per Stockholmsmånad. Tobias 2026-10-28: 100 kr."
+    },
+    {
       "id": "exekverare.standardklass",
       "omrade": "exekveraren",
       "kalla": {
