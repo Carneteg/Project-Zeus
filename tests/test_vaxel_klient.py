@@ -478,10 +478,12 @@ class AgentLoop(unittest.TestCase):
         )
         self.assertEqual(out["status"], "completed", out)
         self.assertEqual(reads, [1, 3])
-        self.assertIn('"count": 1', json.dumps(self.sent[0], ensure_ascii=False))
-        verifier_request = json.dumps(self.sent[1], ensure_ascii=False)
-        self.assertIn("AUTHORITATIVE EXTERNAL EVIDENCE", verifier_request)
-        self.assertIn('"count": 3', verifier_request)
+        first_content = self.sent[0]["request"]["messages"][0]["content"]
+        first_text = "\n".join(x.get("text", "") for x in first_content)
+        self.assertIn('"count": 1', first_text)
+        verifier_text = self.sent[1]["request"]["messages"][0]["content"]
+        self.assertIn("AUTHORITATIVE EXTERNAL EVIDENCE", verifier_text)
+        self.assertIn('"count": 3', verifier_text)
 
     def test_budgeted_run_stops_after_first_rejected_verification(self):
         self.replies[:] = [
