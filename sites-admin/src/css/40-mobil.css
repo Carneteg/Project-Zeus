@@ -29,6 +29,9 @@
   .sidebar nav a>span[id]{position:absolute;margin:0;transform:translate(14px,-14px)}
   .sidebar nav a{position:relative}
   body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+  /* Statusraden bryts i stället för att trycka ut sidan när typsnittet är bredare (CI har DejaVu Sans). */
+  .d2-status{min-width:0;max-width:100%}
+  .d2-status span{white-space:normal;min-width:0;overflow-wrap:anywhere}
 }
 
 /* Under 1100 px står sidhuvudets rubrik och knappar i en kolumn; rubriken börjar till vänster. */
