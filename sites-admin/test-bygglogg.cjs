@@ -86,15 +86,25 @@ assert(source.includes("esc(p.sak)")&&source.includes("esc(p.lank)"),'all text f
 {
   const NU=Date.parse('2026-10-27T12:00:00Z');
   const lev=ctx.byggloggLevererat([
-    {kolumn:'byggt',sak:'Igår',datum:'2026-10-26T10:00:00Z'},
-    {kolumn:'byggt',sak:'Idag',datum:'2026-10-27T09:00:00Z'},
-    {kolumn:'byggt',sak:'Tio dagar',datum:'2026-10-17T09:00:00Z'},
-    {kolumn:'byggt',sak:'Utan datum',datum:null},
-    {kolumn:'byggt',sak:'Skräpdatum',datum:'inte ett datum'},
-    {kolumn:'pagar',sak:'Pågår',datum:'2026-10-27T09:00:00Z'}],NU,7);
+    {kolumn:'byggt',sak:'Igår',levererad:'2026-10-26T10:00:00Z'},
+    {kolumn:'byggt',sak:'Idag',levererad:'2026-10-27T09:00:00Z'},
+    {kolumn:'byggt',sak:'Tio dagar',levererad:'2026-10-17T09:00:00Z'},
+    {kolumn:'byggt',sak:'Utan datum',levererad:null},
+    {kolumn:'byggt',sak:'Skräpdatum',levererad:'inte ett datum'},
+    {kolumn:'pagar',sak:'Pågår',levererad:'2026-10-27T09:00:00Z'}],NU,7);
   assert.deepEqual([...lev.inom.map(p=>p.sak)],['Idag','Igår'],'bara byggt inom sju dagar, senaste först');
   assert.equal(lev.utanDatum,2,'poster utan läsbart datum räknas separat');
-  assert.equal(ctx.byggloggLevererat([{kolumn:'byggt',sak:'Gräns',datum:'2026-10-20T12:00:00Z'}],NU,7).inom.length,1,'exakt sju dagar räknas med');
+  assert.equal(ctx.byggloggLevererat([{kolumn:'byggt',sak:'Gräns',levererad:'2026-10-20T12:00:00Z'}],NU,7).inom.length,1,'exakt sju dagar räknas med');
+  // Codex P2 (#276): synktiden är ingen leveranstid. En klar arbetslägesrad utan andrad_at, men med en färsk
+  // synkad_at, får inte räknas som levererad nyss; den räknas bland posterna utan datum.
+  const poster=ctx.byggloggPoster([
+    {sak:'Klar utan tid',lage:'klar',ordning:1,andrad_at:null,synkad_at:'2026-10-27T11:00:00Z'},
+    {sak:'Klar med tid',lage:'klar',ordning:2,andrad_at:'2026-10-27T08:00:00Z',synkad_at:'2026-10-27T11:00:00Z'}],[],[]);
+  const lev2=ctx.byggloggLevererat(poster,NU,7);
+  assert.deepEqual([...lev2.inom.map(p=>p.sak)],['Klar med tid'],'bara verklig leveranstid räknas');
+  assert.equal(lev2.utanDatum,1,'synkad_at räknas inte som leverans');
+  // Byggkedjans datum är en verklig händelsetid och räknas.
+  assert.equal(ctx.byggloggLevererat(ctx.byggloggPoster([],[{titel:'Kedja',lage:'byggt',datum:'2026-10-27T10:00:00Z'}],[]),NU,7).inom.length,1,'byggkedjans datum är en verklig leveranstid');
 }
 assert(!source.includes('var(--blue)'),'bygglogg använder bara temats färgtoken (--blue finns inte)');
 assert(source.includes('#app #zeusDevelopment .bl-filter button[aria-pressed="true"]'),'det valda filtret syns trots temats knappregler');

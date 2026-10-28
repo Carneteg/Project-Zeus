@@ -4269,7 +4269,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-28-bygglogg-levererat-v2";
+const SITE_BUILD = "2026-10-28-bygglogg-levererat-v3";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -6413,8 +6413,8 @@ function byggloggKolumnKarna(lage){
 }
 function byggloggPoster(arbetslage,karna,felko){
   const ut=[];
-  for(const r of arbetslage||[])ut.push({kalla:'arbetslage',kolumn:byggloggKolumnArbetslage(r),sak:r.sak,omrade:r.omrade||'Övrigt',ansvarig:r.ansvarig,vantar_pa:r.vantar_pa,nasta:r.nasta,pr:r.pr,pr_lage:r.pr_lage,lank:r.lank,ci:r.ci,ordning:Number(r.ordning)||0,datum:r.andrad_at||r.synkad_at||null});
-  for(const p of karna||[])ut.push({kalla:'karna',kolumn:byggloggKolumnKarna(p.lage),sak:p.titel,omrade:'Byggkedjan',ansvarig:null,utforare:p.ansvarig,vantar_pa:null,nasta:null,ordning:0,datum:p.datum||null});
+  for(const r of arbetslage||[])ut.push({kalla:'arbetslage',kolumn:byggloggKolumnArbetslage(r),sak:r.sak,omrade:r.omrade||'Övrigt',ansvarig:r.ansvarig,vantar_pa:r.vantar_pa,nasta:r.nasta,pr:r.pr,pr_lage:r.pr_lage,lank:r.lank,ci:r.ci,ordning:Number(r.ordning)||0,datum:r.andrad_at||r.synkad_at||null,levererad:r.andrad_at||null});
+  for(const p of karna||[])ut.push({kalla:'karna',kolumn:byggloggKolumnKarna(p.lage),sak:p.titel,omrade:'Byggkedjan',ansvarig:null,utforare:p.ansvarig,vantar_pa:null,nasta:null,ordning:0,datum:p.datum||null,levererad:p.datum||null});
   for(const f of felko||[])ut.push({kalla:'felko',kolumn:'blockerat',sak:f.mal||'Uppdrag i felkön',omrade:'Drift',ansvarig:null,vantar_pa:f.felko_orsak||null,nasta:null,ordning:0,datum:f.felko_at||null});
   return ut;
 }
@@ -6444,17 +6444,18 @@ function byggloggSortera(kolumn,poster){
   if(kolumn==='byggt'||kolumn==='blockerat')return lista.sort((a,b)=>String(b.datum||'').localeCompare(String(a.datum||'')));
   return lista.sort((a,b)=>a.ordning-b.ordning);
 }
-// Levererat senaste dagarna (mockupens vy A): byggda poster med ett läsbart datum inom fönstret,
-// senaste först. Poster utan datum räknas separat så att vyn kan säga att de inte syns här.
+// Levererat senaste dagarna (mockupens vy A): byggda poster med en verklig leveranstid inom fönstret,
+// senaste först. Synktiden (synkad_at) förnyas varje timme och är ingen leveranstid; en klar rad utan
+// andrad_at räknas därför bland posterna utan datum, inte som levererad nyss.
 function byggloggLevererat(poster,nu,dagar){
   const grans=nu-dagar*864e5,inom=[];let utanDatum=0;
   for(const p of poster){
     if(p.kolumn!=='byggt')continue;
-    const t=p.datum?new Date(p.datum).getTime():NaN;
+    const t=p.levererad?new Date(p.levererad).getTime():NaN;
     if(Number.isNaN(t)){utanDatum++;continue;}
     if(t>=grans&&t<=nu+36e5)inom.push(p);
   }
-  inom.sort((a,b)=>new Date(b.datum).getTime()-new Date(a.datum).getTime());
+  inom.sort((a,b)=>new Date(b.levererad).getTime()-new Date(a.levererad).getTime());
   return {inom,utanDatum};
 }
 
@@ -6543,7 +6544,7 @@ function renderBygglogg(){
   const blockerat=byggloggSortera('blockerat',poster);
   const lev=byggloggLevererat(poster,Date.now(),BYGGLOGG_LEVERERAT_DAGAR);
   const levOkand=okanda.has('byggt');
-  const levPost=p=>'<li><time datetime="'+esc(p.datum)+'">'+esc(utvDatum(p.datum))+'</time><span>'+(p.pr&&/^https:\/\/github\.com\//.test(p.lank||'')?'<a href="'+esc(p.lank)+'" target="_blank" rel="noopener noreferrer">#'+esc(p.pr)+'</a> ':'')+esc(p.sak)+'</span></li>';
+  const levPost=p=>'<li><time datetime="'+esc(p.levererad)+'">'+esc(utvDatum(p.levererad))+'</time><span>'+(p.pr&&/^https:\/\/github\.com\//.test(p.lank||'')?'<a href="'+esc(p.lank)+'" target="_blank" rel="noopener noreferrer">#'+esc(p.pr)+'</a> ':'')+esc(p.sak)+'</span></li>';
   const levererat='<section class="bl-levererat" aria-label="Levererat senaste '+BYGGLOGG_LEVERERAT_DAGAR+' dagarna"><h3>Levererat senaste '+BYGGLOGG_LEVERERAT_DAGAR+' dagarna · '+esc(byggloggTal(lev.inom.length,levOkand))+'</h3>'+
     (lev.inom.length?'<ol class="bl-tidslinje">'+lev.inom.slice(0,BYGGLOGG_LEVERERAT_VISA).map(levPost).join('')+'</ol>'+(lev.inom.length>BYGGLOGG_LEVERERAT_VISA?'<details class="bl-mer"><summary>Visa alla '+lev.inom.length+'</summary><ol class="bl-tidslinje">'+lev.inom.slice(BYGGLOGG_LEVERERAT_VISA).map(levPost).join('')+'</ol></details>':'')
       :'<p class="bl-tom">'+(levOkand?'Okänt: underlaget för det byggda kunde inte läsas.':'Inget levererat de senaste '+BYGGLOGG_LEVERERAT_DAGAR+' dagarna.')+'</p>')+
