@@ -355,7 +355,13 @@ begin
    where id = p_korning
   returning * into k;
   perform set_config('zeus.moln_korning_fn', '', true);
-  perform zeus_moln_begar_intern();
+  -- Nästa begäran är bästa möjliga: ett fel där (till exempel i dispatch) får aldrig rulla tillbaka avslutet.
+  begin
+    perform zeus_moln_begar_intern();
+  exception when others then
+    insert into agent_events (task_id, event_type, data)
+    values (k.task_id, 'moln_begaran_fel', jsonb_build_object('sqlstate', sqlstate, 'efter', 'zeus_moln_klar'));
+  end;
   return jsonb_build_object('status', k.status, 'kostnad_sek', k.kostnad_sek);
 end $$;
 
@@ -364,14 +370,27 @@ create or replace function zeus_moln_svep()
 returns void language plpgsql security definer set search_path = public as $$
 declare
   v_ore int := coalesce((zeus_installning('moln.ore_per_minut') #>> '{}')::int, 0);
+  v_moln uuid := (select id from agent_workers where name = 'zeus-cloud' limit 1);
+  h record;
 begin
   perform set_config('zeus.moln_korning_fn', '1', true);
-  -- Startad längre än tidsgränsen plus 5 minuter: kostnaden bokförs på tidsgränsen. Uppdraget går
-  -- den vanliga vägen via 042 (låset löper ut och felkön tar över); det rörs inte här.
-  update zeus_moln_korningar
-     set status = 'avbruten', klar_at = now(), sekunder = zeus_moln_timeout_min() * 60, ore_per_minut = v_ore,
-         kostnad_sek = zeus_moln_timeout_min() * v_ore / 100.0, orsak = 'hangd'
-   where status = 'startad' and startad_at < now() - make_interval(mins => zeus_moln_timeout_min() + 5);
+  -- Startad längre än tidsgränsen plus 5 minuter: GitHub har stoppat jobbet. Kostnaden bokförs på
+  -- tidsgränsen, och uppdraget som molnet hade tagit går den vanliga felvägen i 042 (omförsök eller
+  -- felkön). recover_interrupted_tasks tar det aldrig, eftersom zeus-cloud alltid har samma worker-id.
+  for h in
+    update zeus_moln_korningar
+       set status = 'avbruten', klar_at = now(), sekunder = zeus_moln_timeout_min() * 60, ore_per_minut = v_ore,
+           kostnad_sek = zeus_moln_timeout_min() * v_ore / 100.0, orsak = 'hangd'
+     where status = 'startad' and startad_at < now() - make_interval(mins => zeus_moln_timeout_min() + 5)
+    returning id, task_id
+  loop
+    update agent_tasks
+       set status = 'failed', completed_at = now(),
+           error = 'timeout: molnkörningen stoppades vid tidsgränsen (' || zeus_moln_timeout_min() || ' min)'
+     where id = h.task_id and status in ('claimed', 'running') and claimed_by is not distinct from v_moln;
+    insert into agent_events (task_id, worker_id, event_type, data)
+    values (h.task_id, v_moln, 'moln_hangd', jsonb_build_object('korning_id', h.id));
+  end loop;
   -- Begärd men aldrig startad inom 15 minuter: ingen runner kördes, ingen kostnad.
   update zeus_moln_korningar
      set status = 'avbruten', klar_at = now(), sekunder = 0, ore_per_minut = v_ore, kostnad_sek = 0,
@@ -614,6 +633,8 @@ begin
   perform set_config('request.jwt.claims', agent_claims, true);
   perform zeus_moln_start(v_k2, 3003);
   perform set_config('request.jwt.claims', '', true);
+  -- Molnet tar uppdraget (som claim_specific_task_ws) och hänger sedan.
+  update agent_tasks set status = 'claimed', claimed_by = v_moln, claimed_at = now() where id = v_task2;
   perform set_config('zeus.moln_korning_fn', '1', true);
   alter table zeus_moln_korningar disable trigger zeus_moln_korningar_guard;
   update zeus_moln_korningar set startad_at = now() - interval '40 minutes' where id = v_k2;
@@ -624,6 +645,12 @@ begin
   select * into k from zeus_moln_korningar where id = v_k2;
   if k.status <> 'avbruten' or k.orsak <> 'hangd' or k.sekunder <> 1800 or k.kostnad_sek <> 2.40 then
     msg := coalesce(msg || '; ', '') || 'en hängd körning blev ' || k.status || '/' || coalesce(k.orsak, '') || ' ' || coalesce(k.kostnad_sek::text, '');
+  end if;
+  -- Det hängda uppdraget är inte längre claimat: omförsök (pending, försök 1) eller felkön.
+  if not exists (select 1 from agent_tasks where id = v_task2 and claimed_by is null and forsok = 1
+                   and ((status = 'pending' and nasta_forsok_at is not null) or i_felko)) then
+    msg := coalesce(msg || '; ', '') || 'det hängda uppdraget blev kvar som '
+           || (select status || ' forsok ' || forsok from agent_tasks where id = v_task2);
   end if;
   test := 'svepet: utebliven start utan kostnad och nytt försök, hängd körning på tidsgränsen (30 min × 8 öre)'; ok := msg is null; detalj := msg; return next;
 
