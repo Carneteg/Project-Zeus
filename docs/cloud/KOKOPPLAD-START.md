@@ -38,6 +38,11 @@ förslaget från 18/10:
 
    I båda fallen, och när starten uteblev, får uppdraget en ny begäran med samma försök. Högst tre
    sådana per timme, annars väntar kön.
+   - **Uppdraget parkeras för ägarens godkännande.** Avsluta körningen som vanligt med `klar`. När
+     ägaren har svarat (`zeus_parkerat_klart`) begär svepet en ny körning med samma försök, inom en
+     minut.
+   - **Ett uppdrag i en hängd körning** går den vanliga felvägen i 042, det vill säga omförsök eller
+     felkön.
 2. **Tobias:**
    - slår på pg_net;
    - lägger en finkornig GitHub-token med bara *Actions: write* på Carneteg/Project-Zeus i Vault

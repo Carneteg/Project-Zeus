@@ -63,12 +63,13 @@ create table zeus_moln_korningar (
   orsak          text check (orsak is null or orsak ~ '^[a-z0-9_:]{1,80}$')
 );
 -- En körning som aldrig tog uppdraget (starten uteblev, stoppades före start eller fick inget uppdrag)
--- hindrar inte en ny begäran för samma försök. Alla andra körningar: högst en per uppdrag och försök.
+-- hindrar inte en ny begäran för samma försök. Ett uppdrag som parkerades för ägarens godkännande och
+-- nu är besvarat (zeus_parkerat_klart) får också en ny körning för samma försök. I övrigt begärs ett
+-- uppdrag högst en gång per försök (zeus_moln_nasta_uppdrag); högst en körning är aktiv åt gången.
 create or replace function zeus_moln_omforsokbar(p_orsak text) returns boolean language sql immutable as $$
   select coalesce(p_orsak in ('start_uteblev', 'ej_claimad') or p_orsak like 'stoppad_fore_start%', false)
 $$;
-create unique index zeus_moln_korningar_per_forsok on zeus_moln_korningar (task_id, forsok)
-  where not zeus_moln_omforsokbar(orsak);
+create index zeus_moln_korningar_per_forsok on zeus_moln_korningar (task_id, forsok);
 -- Högst en aktiv körning i hela systemet.
 create unique index zeus_moln_korningar_en_aktiv on zeus_moln_korningar ((true))
   where status in ('begard', 'startad');
@@ -177,8 +178,9 @@ returns uuid language sql stable security definer set search_path = public as $$
     and not (t.rad_roll is not distinct from 'board' and zeus_rad_board_vantar(t.rad_id))
     and not (t.vantar_pa is not null and zeus_uppdrag_vantar(t.id))
     and not zeus_uppdrag_formaga_saknas(t.source, t.bygg_godkannande_id is not null or t.projekt_id is not null, x.id)
-    and not exists (select 1 from zeus_moln_korningar k
-                     where k.task_id = t.id and k.forsok = t.forsok and not zeus_moln_omforsokbar(k.orsak))
+    and (zeus_parkerat_klart(t.id)
+         or not exists (select 1 from zeus_moln_korningar k
+                         where k.task_id = t.id and k.forsok = t.forsok and not zeus_moln_omforsokbar(k.orsak)))
   order by t.created_at
   limit 1
 $$;
@@ -397,7 +399,13 @@ begin
          orsak = 'start_uteblev'
    where status = 'begard' and begard_at < now() - interval '15 minutes';
   perform set_config('zeus.moln_korning_fn', '', true);
-  perform zeus_moln_begar_intern();
+  -- Bästa möjliga, som i zeus_moln_klar: ett fel i nästa begäran får inte rulla tillbaka svepet ovan.
+  begin
+    perform zeus_moln_begar_intern();
+  exception when others then
+    insert into agent_events (event_type, data)
+    values ('moln_begaran_fel', jsonb_build_object('sqlstate', sqlstate, 'efter', 'zeus_moln_svep'));
+  end;
 end $$;
 
 -- Ett uppdrag som blir pending begär en körning. Ett fel här stoppar aldrig själva uppdraget.
@@ -703,6 +711,31 @@ begin
     msg := coalesce(msg || '; ', '') || 'uppdraget som stoppades före start begärdes inte igen';
   end if;
   test := 'triggern fungerar för en inloggad ägare; start prövar nödstoppet igen och uppdraget begärs om'; ok := msg is null; detalj := msg; return next;
+
+  -- 8c. Ett uppdrag som parkerades för ägarens godkännande och nu är besvarat får en ny körning för
+  -- samma försök (zeus_parkerat_klart), fast dess förra körning är klar.
+  msg := null;
+  perform set_config('request.jwt.claims', agent_claims, true);
+  perform zeus_moln_start(v_k2, 5005);
+  perform zeus_moln_klar(v_k2, 'klar', 30);           -- uppdraget v_ut (d) har nu en klar körning
+  perform set_config('request.jwt.claims', '', true);
+  select * into k from zeus_moln_korningar where status = 'begard';
+  if k.task_id is distinct from v_task3 then msg := 'nästa begäran gällde inte uppdrag e'; end if;
+  perform set_config('request.jwt.claims', agent_claims, true);
+  perform zeus_moln_start(k.id, 6006);
+  perform set_config('request.jwt.claims', '', true);
+  -- Workern parkerar uppdraget (095): waiting_approval utan claimed_by, inget obesvarat godkännande.
+  update agent_tasks set status = 'waiting_approval', claimed_by = null, claimed_at = null where id = v_task3;
+  perform set_config('request.jwt.claims', agent_claims, true);
+  perform zeus_moln_klar(k.id, 'klar', 30);
+  perform set_config('request.jwt.claims', '', true);
+  if not exists (select 1 from zeus_moln_korningar where task_id = v_task3 and status = 'begard' and id <> k.id) then
+    msg := coalesce(msg || '; ', '') || 'det besvarade parkerade uppdraget begärdes inte igen';
+  end if;
+  if exists (select 1 from zeus_moln_korningar where task_id = v_ut and status = 'begard') then
+    msg := coalesce(msg || '; ', '') || 'ett uppdrag med en klar körning begärdes igen';
+  end if;
+  test := 'ett besvarat parkerat uppdrag får en ny körning; ett klart gör det inte'; ok := msg is null; detalj := msg; return next;
 
   -- 9. Kostnadsvyn och RLS: bara ägaren ser körningarna.
   msg := null;
