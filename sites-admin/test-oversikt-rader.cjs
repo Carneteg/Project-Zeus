@@ -48,7 +48,7 @@ assert(gammalt.includes('minst 1 pågår · minst 1 väntar på dig'),'ett arbet
 assert(gammalt.includes('Synken är äldre än tre timmar'),'en gammal synk märks ut');
 {
   const tom=rita({alTom:true});
-  assert(tom.includes('Arbetsläget är inte synkat än')&&!tom.includes('äldre än tre timmar'),'ett arbetsläge som aldrig synkats påstås inte vara gammalt');
+  assert(tom.includes('Arbetsläget har inga rader; synktiden är okänd')&&!tom.includes('äldre än tre timmar')&&!tom.includes('inte synkat'),'ett tomt arbetsläge påstås varken vara gammalt eller aldrig synkat (en lyckad synk kan vara tom)');
   assert(tom.includes('okänt pågår · okänt väntar på dig'),'ett osynkat arbetsläge är okänt, aldrig 0');
   const utanTid=rita({alUtanTid:true});
   assert(utanTid.includes('Synktiden är okänd')&&!utanTid.includes('äldre än tre timmar'),'rader utan synktid sägs ut som okänd synktid');
