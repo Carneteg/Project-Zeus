@@ -33,6 +33,26 @@ Tobias körde filen i Project Zeus SQL-editor. Den innehöll samma fil som provk
 
 `list_migrations` visar posten.
 
+## Kontroll efteråt
+
+Kontrollen gjordes 2026-10-28 06:04:08–06:04:30 UTC och följer `docs/ZEUS-UPPDRAG.md`, punkt 5.
+
+- **Lagrad SQL-text:** `schema_migrations.statements[1]` har 1 sats. Den är lagrad med CRLF och har en inledande CRLF, eftersom SQL-editorn sparar i det formatet.
+  - Rå sha256 är `b882332b98a9004c56d5f8f1b17f8b1b78e374602978e326aeb314f3546ee54f`.
+  - Utan den inledande CRLF och med `\r\n` ersatt av `\n` blir sha256 `ec28770b33c68a26377ee02754355b665c99d335c2c7e7ebf88313546e1bdaf2`. Det är exakt filens hash.
+  - Det finns inga ensamma `\r`.
+- **Funktionskroppar:** de tre funktionerna (`zeus_projektmal_satt`, `zeus_projektmal_guard` och `zeus_selftest_projektmal`) innehåller också CRLF.
+  - I PL/pgSQL är CR bara blanktecken, och självtestet gav 6/6.
+  - Nästa gång en migration rör funktionerna skrivs de om med LF.
+- **Inget kvar efter provkörningen:** inga projekt har `thesis = 'selftest 171'`, och 0 projekt har mål satta.
+- **Rättigheter:** vyn `zeus_projekt_mal` finns.
+  - `anon` får inte anropa `zeus_projektmal_satt`.
+  - `authenticated` får anropa den, men funktionen släpper bara igenom ägaren (`is_admin()`).
+- **Säkerhetsrapport (security advisors, 06:04:09 UTC):** ingen ny typ av fynd.
+  - `zeus_projektmal_satt` är nytt i den befintliga kategorin `authenticated_security_definer_function_executable`, som har 90 fynd. Den har ägarvakt och ger därför inget stopp.
+  - Övriga fynd fanns redan före 171: `rls_enabled_no_policy` 12, och `auth_leaked_password_protection`.
+- **Edge-funktioner:** 171 ändrar ingen edge-funktion, så något bundle-id behöver inte anges.
+
 ## Självtest i drift
 
 `select * from zeus_selftest_projektmal()` gav 6/6 true:
