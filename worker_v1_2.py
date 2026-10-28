@@ -2253,12 +2253,18 @@ def verktygsklass(task, klass):
     and outreach go to a class whose first route reliably calls tools. On Gemini Flash (research) they
     stopped with plain text or an empty reply: all 9 failed tasks in a week
     ran only on Gemini, while every run on Sonnet completed. An explicit
-    [KLASS:...] in the goal still wins."""
+    [KLASS:...] in the goal still wins.
+
+    The council's roles go to skriva, not granska: both start on the same
+    Sonnet route, but granska is capped at 4000 output tokens and the board
+    writes its whole memo in one write_file call. On granska the board and
+    the experts stopped at max_tokens (cloud run 40699463236, 2026-10-28);
+    on research (8000) the board's longest memo was 7152 tokens."""
     goal = task.get("goal") or ""
     if KLASS_MARKER in goal:
         return klass
     if task.get("rad_roll") in ("expert", "domare", "board"):
-        return "granska"
+        return "skriva"
     if (SYSTEMKARTA_MARKER in goal or IDEA_UNDERLAG_MARKER in goal
             or IDEA_SCOUT_MARKER in goal or UTSKICK_MARKER in goal
             or task.get("source") == "ide_underlag"):
