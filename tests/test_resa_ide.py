@@ -1088,6 +1088,12 @@ class ResaIdeFranFil(unittest.TestCase):
         p.wait_for_function("document.querySelector('#view-projekt .pjh-meta')?.innerText.includes('37 / 500 besök (30 dagar)')", timeout=15000)
         self.assertIn("mätt av besöksräknaren", p.inner_text("#view-projekt .pjh-meta"))
         self.assertEqual(self.db.projektmal[-1]["kalla"], "besok")
+        # Ett befintligt mål kan tas bort (0); fritexten finns kvar och inget tal visas.
+        self.dialogsvar += ["0"]
+        p.click("#view-projekt [data-pj-mal]")
+        p.wait_for_function("document.querySelector('#view-projekt .pjh-malsvar')?.innerText.includes('Det mätbara målet är borttaget.')", timeout=15000)
+        self.assertIsNone(self.db.projektmal[-1]["mal"])
+        self.assertNotIn("/ 500", p.inner_text("#view-projekt .pjh-meta"))
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 

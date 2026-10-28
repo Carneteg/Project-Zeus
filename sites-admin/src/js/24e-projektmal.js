@@ -30,19 +30,28 @@ function projektMalLas(pid){
 }
 async function projektMalSatt(pid){
   const nu=projektMalLas(pid)?.rad;
-  // Två mätbara källor: betalda köp via Stripe eller besök via besöksräknaren.
-  const val=prompt('Vad ska målet mäta? Skriv 1 för betalda köp (Stripe) eller 2 för besök (besöksräknaren, 30 dagar).',nu?.kalla==='besok'?'2':'1');
+  // Två mätbara källor: betalda köp via Stripe eller besök via besöksräknaren. Finns ett mål kan det
+  // också tas bort (0); då anropas funktionen med p_mal null och fritexten finns kvar.
+  const harMal=nu?.mal!=null;
+  const val=prompt('Vad ska målet mäta? Skriv 1 för betalda köp (Stripe) eller 2 för besök (besöksräknaren, 30 dagar).'+(harMal?' Skriv 0 för att ta bort det mätbara målet.':''),nu?.kalla==='besok'?'2':'1');
   if(val==null||!val.trim())return;
-  const typ=PROJEKT_MAL_TYPER[val.trim()];
-  if(!typ){projektMalMeddelande={pid,text:'Skriv 1 eller 2.'};projektRitaOmBevaraFokus();return;}
-  const svar=prompt(typ.fraga,nu?.mal!=null&&nu.kalla===typ.kalla?String(nu.mal):'');
-  if(svar==null||!svar.trim())return;
-  const args={p_projekt:pid,p_mal:Number(svar.trim().replace(/\s/g,'').replace(',','.')),p_enhet:typ.enhet,p_kalla:typ.kalla};
-  if(!schemaCheck(RPC_SCHEMAS['zeus_projektmal_satt.args.schema'],args)){projektMalMeddelande={pid,text:'Ange ett tal större än 0.'};projektRitaOmBevaraFokus();return;}
+  let args;
+  if(harMal&&val.trim()==='0'){
+    if(!confirm('Ta bort det mätbara målet? Fritexten i målet finns kvar.'))return;
+    args={p_projekt:pid,p_mal:null,p_enhet:null,p_kalla:null};
+  }else{
+    const typ=PROJEKT_MAL_TYPER[val.trim()];
+    if(!typ){projektMalMeddelande={pid,text:harMal?'Skriv 0, 1 eller 2.':'Skriv 1 eller 2.'};projektRitaOmBevaraFokus();return;}
+    const svar=prompt(typ.fraga,harMal&&nu.kalla===typ.kalla?String(nu.mal):'');
+    if(svar==null||!svar.trim())return;
+    args={p_projekt:pid,p_mal:Number(svar.trim().replace(/\s/g,'').replace(',','.')),p_enhet:typ.enhet,p_kalla:typ.kalla};
+    if(args.p_mal==null||!schemaCheck(RPC_SCHEMAS['zeus_projektmal_satt.args.schema'],args)){projektMalMeddelande={pid,text:'Ange ett tal större än 0.'};projektRitaOmBevaraFokus();return;}
+  }
+  if(!schemaCheck(RPC_SCHEMAS['zeus_projektmal_satt.args.schema'],args)){projektMalMeddelande={pid,text:'Målet sparades inte: ogiltiga uppgifter.'};projektRitaOmBevaraFokus();return;}
   try{
     const r=await sb.rpc('zeus_projektmal_satt',{p_projekt:args.p_projekt,p_mal:args.p_mal,p_enhet:args.p_enhet,p_kalla:args.p_kalla});
     if(r.error)throw r.error;
-    projektMalMeddelande={pid,text:'Målet är sparat.'};
+    projektMalMeddelande={pid,text:args.p_mal==null?'Det mätbara målet är borttaget.':'Målet är sparat.'};
   }catch(e){projektMalMeddelande={pid,text:'Målet sparades inte: '+String(e?.message||'okänt fel').replace(/^.*zeus_spärr:\s*/,'').slice(0,200)};}
   delete projektMalCache[pid];projektRitaOmBevaraFokus();
 }

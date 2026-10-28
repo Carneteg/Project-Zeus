@@ -28,6 +28,7 @@ assert(source.includes("schemaCheck(RPC_SCHEMAS['zeus_projektmal_satt.args.schem
 assert.deepEqual(source.match(/sb\.rpc\('([a-z_]+)'/g),["sb.rpc('zeus_projektmal_satt'"],'bara zeus_projektmal_satt anropas');
 assert(source.includes("'1':{enhet:'betalda_kop',kalla:'stripe'")&&source.includes("'2':{enhet:'besokare',kalla:'besok'"),'två källor: betalda köp via Stripe och besök via besöksräknaren');
 assert(source.includes('p_enhet:typ.enhet,p_kalla:typ.kalla'),'enhet och källa följer valet, aldrig en blandning');
+assert(source.includes('args={p_projekt:pid,p_mal:null,p_enhet:null,p_kalla:null}')&&source.includes("harMal&&val.trim()==='0'"),'ett befintligt mål kan tas bort (p_mal null), bara när det finns ett');
 assert(!/service_role|SUPABASE_SERVICE|\)\.(insert|update|upsert|delete)\(/.test(source),'ingen servernyckel och ingen direkt skrivning');
 assert(source.includes('var projektMalCache')&&source.includes('if(!projektMalCache)return null;'),'sidhuvudet kan ritas innan modulen har laddats');
 assert(huvud.includes("typeof projektMalLas==='function'?projektMalLas(pid):null"),'sidhuvudet klarar sig utan 24e');
