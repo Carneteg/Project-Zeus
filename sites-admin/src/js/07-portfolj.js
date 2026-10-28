@@ -161,7 +161,7 @@ function renderQueue() {
   if (typeof renderNastaAtgarder === 'function') setTimeout(renderNastaAtgarder, 0);
   const el = $("pfQueue");
   const open = PF.requests.filter(r => r.status === "öppen" || r.status === "frågad");
-  if (!open.length) { el.innerHTML = `<span class="muted">Inget väntar på dig just nu.</span>`; return; }
+  if (!open.length) { el.innerHTML = `<span class="muted">Inga projektbeslut väntar just nu.</span>`; return; }
   open.sort((a, b) => { const [d1, v1] = queueRank(a), [d2, v2] = queueRank(b); return d1 - d2 || v1 - v2; });
   notifyNewRequests(open);
   const byId = Object.fromEntries(PF.projects.map(p => [p.id, p]));
