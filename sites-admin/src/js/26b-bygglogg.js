@@ -18,11 +18,13 @@ function byggloggKolumnArbetslage(row){
 function byggloggKolumnKarna(lage){
   return {byggt:'byggt',pagar:'pagar',nasta:'backlogg',blockerat:'blockerat'}[lage]||'backlogg';
 }
+// Områden skrivs av agenterna i arbetsläget; ägaren ser sina egna ord (slice 6).
+const BL_OMRADE_ORD={Drift:'Kör'};
 function byggloggPoster(arbetslage,karna,felko){
   const ut=[];
-  for(const r of arbetslage||[])ut.push({kalla:'arbetslage',kolumn:byggloggKolumnArbetslage(r),sak:r.sak,omrade:r.omrade||'Övrigt',ansvarig:r.ansvarig,vantar_pa:r.vantar_pa,nasta:r.nasta,pr:r.pr,pr_lage:r.pr_lage,lank:r.lank,ci:r.ci,ordning:Number(r.ordning)||0,datum:r.andrad_at||r.synkad_at||null,levererad:r.andrad_at||null});
+  for(const r of arbetslage||[])ut.push({kalla:'arbetslage',kolumn:byggloggKolumnArbetslage(r),sak:r.sak,omrade:BL_OMRADE_ORD[r.omrade]||r.omrade||'Övrigt',ansvarig:r.ansvarig,vantar_pa:r.vantar_pa,nasta:r.nasta,pr:r.pr,pr_lage:r.pr_lage,lank:r.lank,ci:r.ci,ordning:Number(r.ordning)||0,datum:r.andrad_at||r.synkad_at||null,levererad:r.andrad_at||null});
   for(const p of karna||[])ut.push({kalla:'karna',kolumn:byggloggKolumnKarna(p.lage),sak:p.titel,omrade:'Byggkedjan',ansvarig:null,utforare:p.ansvarig,vantar_pa:null,nasta:null,ordning:0,datum:p.datum||null,levererad:p.datum||null});
-  for(const f of felko||[])ut.push({kalla:'felko',kolumn:'blockerat',sak:f.mal||'Uppdrag i felkön',omrade:'Drift',ansvarig:null,vantar_pa:f.felko_orsak||null,nasta:null,ordning:0,datum:f.felko_at||null});
+  for(const f of felko||[])ut.push({kalla:'felko',kolumn:'blockerat',sak:f.mal||'Fastnat uppdrag',omrade:'Kör',ansvarig:null,vantar_pa:f.felko_orsak||null,nasta:null,ordning:0,datum:f.felko_at||null});
   return ut;
 }
 function byggloggRakna(poster){
@@ -145,7 +147,7 @@ function renderBygglogg(){
     notiser.push('Synkat '+blockerDate(senast)+'.'+(alder>3?' Synken är äldre än tre timmar; läget kan ha ändrats.':''));
   }
   if(karnaFel)notiser.push('Zeus byggkedja kunde inte läsas och är okänd, inte tom.');
-  if(felkoFel)notiser.push('Felkön kunde inte läsas och är okänd, inte tom.');
+  if(felkoFel)notiser.push('Fastnade uppdrag kunde inte läsas och är okända, inte noll.');
   const okanda=byggloggOkanda(!al||!!al.error,karnaFel,felkoFel);
   const dig=byggloggSortera('dig',poster);
   const blockerat=byggloggSortera('blockerat',poster);

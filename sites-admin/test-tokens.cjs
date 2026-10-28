@@ -37,9 +37,11 @@ for (const [f, s] of Object.entries(css)) {
   assert(!/color-scheme\s*:/.test(s), `${f} sätter inte color-scheme`);
   assert(!/prefers-color-scheme/.test(s), `${f} har inget eget ljust eller mörkt tema`);
 }
-// I JS får bara komponentlokala variabler sättas (bygglogg: --bl-c), aldrig temats.
+// I JS får bara komponentlokala variabler sättas (bygglogg: --bl-c), aldrig temats. Inga hårdkodade färger (slice 6).
 for (const [f, s] of Object.entries(js)) {
   assert(!/color-scheme\s*:/.test(s), `${f} sätter inte color-scheme`);
+  const hex = (s.match(/(?:fill|stroke|color|background|border)[^;"'`]*?(?<![\w-])#[0-9a-fA-F]{3,8}\b/g) || []);
+  assert.deepEqual(hex, [], `${f} har hårdkodade färger: ${hex.slice(0, 3).join(' ')}`);
   for (const m of s.matchAll(/(--[a-z0-9-]+)\s*:/g)) assert(!definierade.has(m[1]), `${f} skriver inte över token ${m[1]}`);
 }
 
@@ -56,6 +58,12 @@ for (const [f, s] of Object.entries(css)) {
   if (f === '00-tokens.css') continue;
   const hex = s.match(/(?<![\w-])#[0-9a-fA-F]{3,8}\b(?![\w-])/g) || [];
   assert.deepEqual(hex, [], `${f} har hårdkodade färger: ${hex.slice(0, 5).join(' ')}`);
+}
+// Inte heller färgnamn (background:white gav vit yta med ljus text i Utskick; Codex på #297).
+const FARGNAMN = /(?:^|[{;\s])(?:color|background(?:-color)?|border(?:-[a-z]+)?|outline(?:-color)?|fill|stroke|box-shadow|text-shadow|accent-color|caret-color)\s*:[^;}]*?\b(white|black|red|green|blue|gray|grey|silver|yellow|orange|purple|navy|teal|maroon|lime|aqua|fuchsia|olive|pink|brown|gold)\b/g;
+for (const [f, s] of [...Object.entries(css).filter(([f]) => f !== '00-tokens.css'), ...Object.entries(js)]) {
+  const namn = [...s.matchAll(FARGNAMN)].map((m) => m[1]);
+  assert.deepEqual(namn, [], `${f} har färgnamn: ${namn.slice(0, 5).join(' ')}`);
 }
 
 // layout.html: inga stilattribut för färg, avstånd eller layout.

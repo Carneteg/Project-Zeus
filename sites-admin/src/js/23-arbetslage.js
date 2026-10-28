@@ -5,7 +5,7 @@
 const ARBETSLAGE_FILER=[
  {lage:'pagar',rubrik:'Pågår nu',not:'Arbete som rör sig just nu.'},
  {lage:'vantar',rubrik:'Väntar på något',not:'Klart från utförarens sida tills det som står under Väntar på har hänt.'},
- {lage:'stoppad',rubrik:'Stoppat tills du beslutar',not:'Drift och aktivering sker aldrig utan ditt uttryckliga ja.'},
+ {lage:'stoppad',rubrik:'Stoppat tills du beslutar',not:'Körning och aktivering sker aldrig utan ditt uttryckliga ja.'},
  {lage:'ej_paborjad',rubrik:'Ej påbörjat',not:'Nästa steg i tur och ordning.'},
  {lage:'klar',rubrik:'Klart senaste veckan',not:'Mergat.'}
 ];
@@ -38,7 +38,7 @@ function renderArbetslage(){
  const sum=$('arbetslageSammanfattning');
  const data=typeof thinData==='object'&&thinData?thinData.zeus_arbetslage:null;
  if(!data){sum.textContent='Hämtar arbetsläget…';el.innerHTML='';return;}
- if(data.error){sum.textContent='Arbetsläget kunde inte hämtas. Det kräver migration 147 i drift och synkjobbet. Okänt betyder inte att inget pågår.';el.innerHTML='';return;}
+ if(data.error){sum.textContent='Arbetsläget kunde inte hämtas. Det kräver migration 147 i bruk och synkjobbet. Okänt betyder inte att inget pågår.';el.innerHTML='';return;}
  const rows=[...data.rows].sort((a,b)=>Number(a.ordning)-Number(b.ordning));
  if(!rows.length){sum.textContent='Synkjobbet har inte skrivit något arbetsläge än.';el.innerHTML='';return;}
  const senast=rows.reduce((m,r)=>String(r.synkad_at||'')>m?String(r.synkad_at):m,'');

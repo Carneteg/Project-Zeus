@@ -136,7 +136,7 @@ function renderCosts(){
  const detail=r=>'<tr><td>'+esc(new Date(r.date).toLocaleString('sv-SE',{timeZone:'Europe/Stockholm'}))+'</td><td>'+esc(costTitle(r))+'<br><span class="muted">'+esc(COST_NAMES[r.kind])+'</span></td><td>'+esc(r.project)+'<br><span class="muted">'+esc(r.workspace)+'</span></td><td>'+esc(r.model)+'<br><span class="muted">'+esc(r.tokens)+'</span></td><td class="cost-amount">'+costMoney(r.spent+r.reserved+r.committed)+'</td><td>'+esc(statusNames[r.status])+'</td></tr>';
  if(!filtered.length){$('costRows').innerHTML='<p class="muted">Inga poster för valt filter.</p>';return;}
  if($('costMode').value==='entries'){
- $('costRows').innerHTML='<div class="table-scroll"><table><thead><tr><th>Tid</th><th>Vad</th><th>Projekt / arbetsyta</th><th>Modell / leverantör</th><th>Belopp</th><th>Status</th></tr></thead><tbody>'+filtered.map(detail).join('')+'</tbody></table></div>';
+ $('costRows').innerHTML='<div class="table-scroll" tabindex="0" role="region" aria-label="Tabell"><table><thead><tr><th>Tid</th><th>Vad</th><th>Projekt / arbetsyta</th><th>Modell / leverantör</th><th>Belopp</th><th>Status</th></tr></thead><tbody>'+filtered.map(detail).join('')+'</tbody></table></div>';
  }else{
  const expanded=new Set([...$('costRows').querySelectorAll('details[open]')].map(n=>n.dataset.costGroup));
  const groups=new Map();
@@ -146,7 +146,7 @@ function renderCosts(){
  for(const r of filtered){const key=perProjekt?'projekt:'+grupp(r):(r.taskId||r.key);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
  $('costRows').innerHTML=[...groups].map(([key,items])=>{
  const title=items[0].goal||items[0].label,sum=items.reduce((s,r)=>s+r.spent+r.reserved+r.committed,0n);
- return '<article class="task-card"><div class="recent-result-head"><b>'+esc(perProjekt?grupp(items[0]):costTitle(items[0]))+'</b><span class="cost-amount" title="Exakt: '+esc(costMoney(sum))+'">'+costMoney2(sum)+'</span></div><p class="muted">'+esc(perProjekt?items[0].workspace:items[0].project)+' · '+items.length+' kostnadsposter</p><details data-cost-group="'+esc(key)+'"'+(expanded.has(key)?' open':'')+'><summary>Visa exakta poster och hela uppdraget</summary><p class="full-text">'+esc(title)+'</p><div class="table-scroll"><table><thead><tr><th>Tid</th><th>Vad</th><th>Projekt / arbetsyta</th><th>Modell / leverantör</th><th>Belopp</th><th>Status</th></tr></thead><tbody>'+items.map(detail).join('')+'</tbody></table></div></details></article>';
+ return '<article class="task-card"><div class="recent-result-head"><b>'+esc(perProjekt?grupp(items[0]):costTitle(items[0]))+'</b><span class="cost-amount" title="Exakt: '+esc(costMoney(sum))+'">'+costMoney2(sum)+'</span></div><p class="muted">'+esc(perProjekt?items[0].workspace:items[0].project)+' · '+items.length+' kostnadsposter</p><details data-cost-group="'+esc(key)+'"'+(expanded.has(key)?' open':'')+'><summary>Visa exakta poster och hela uppdraget</summary><p class="full-text">'+esc(title)+'</p><div class="table-scroll" tabindex="0" role="region" aria-label="Tabell"><table><thead><tr><th>Tid</th><th>Vad</th><th>Projekt / arbetsyta</th><th>Modell / leverantör</th><th>Belopp</th><th>Status</th></tr></thead><tbody>'+items.map(detail).join('')+'</tbody></table></div></details></article>';
  }).join('');
  }
 }

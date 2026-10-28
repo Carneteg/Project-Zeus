@@ -7,7 +7,7 @@
 function d2Tid(s){const d=new Date(s);return Number.isFinite(d.getTime())?d.toLocaleString('sv-SE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Stockholm'}):'';}
 function d2Kr(v){return Number.isFinite(Number(v))?Math.round(Number(v)).toLocaleString('sv-SE')+' kr':'–';}
 function d2KortFel(fel){const f=String(fel||'');if(/ZEUS_PRODUKTER_REPO/.test(f))return 'saknar produkt-repo';return f.length>70?f.slice(0,67)+'…':f;}
-const D2_UPPDRAG={failed:['Misslyckad','fel'],completed:['Klar','klar'],running:['Pågår','pagar'],claimed:['Pågår','pagar'],pending:['Väntar',''],queued:['Väntar',''],aborted:['Avbruten',''],cancelled:['Avbruten','']};
+const D2_UPPDRAG={failed:['Fastnat','fel'],completed:['Klart','klar'],running:['Pågår','pagar'],claimed:['Pågår','pagar'],pending:['Pågår (i kö)',''],queued:['Pågår (i kö)',''],aborted:['Avbrutet',''],cancelled:['Avbrutet','']};
 function d2Felko(){const d=typeof thinData==='object'&&thinData?thinData.zeus_felko:null;return d&&!d.error?d.rows:null;}
 function d2AgentKorbar(){const a=String(($('overviewRun')||{}).textContent||'').trim().toLowerCase();return a==='köragent online';}
 // Senaste misslyckade uppdraget för projektet som ligger i felkön; bara det kan köras igen härifrån.
@@ -45,7 +45,7 @@ function d2Larm(r){
  const n=Number(r.bygg_misslyckade)||1;
  const rubrik=n===1?'Det senaste bygget misslyckades':n===2?'De två senaste byggena misslyckades':'De '+n+' senaste byggena misslyckades';
  const text=l.pc?'Köragenten vet inte vilket repo projektet ska byggas i (inställningen ZEUS_PRODUKTER_REPO saknas på datorn). Ange produkt-repo och kör igen. Inga modellanrop gjordes, så inget kostade pengar.':l.orsak;
- const lank=l.pc?'<a href="#system">Öppna inställningar</a>':'<a href="#card-drift">Öppna felkön</a>';
+ const lank=l.pc?'<a href="#system">Öppna inställningar</a>':'<a href="#card-drift">Öppna fastnade uppdrag</a>';
  return '<div class="d2p-larm" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6"/><path d="M12 16.5h.01"/></svg><div><strong>'+esc(rubrik)+'</strong><p>'+esc(text)+'</p></div>'+lank+'</div>';
 }
 // Vilka projekt som har "Mer om projektet" utfällt; ritas in i html:en så att en omritning inte fäller ihop den.
@@ -59,7 +59,7 @@ function projektOversiktHtml(p){
  const omkor=d2OmkorbartBygge(pid),byggLage=typeof projektByggLage==='function'?projektByggLage(r):null;
  const saknarRepo=!!(byggLage&&byggLage.pc&&!repo),agentKorbar=d2AgentKorbar();
  const kanKora=!!omkor&&typeof thinReady!=='undefined'&&thinReady&&!saknarRepo&&agentKorbar;
- const korTitel=kanKora?'Köa det senaste misslyckade bygget igen':saknarRepo?'Ange produkt-repo före ett nytt bygge':!agentKorbar?'Köragenten måste vara online':d2Felko()===null?'Felkön är inte hämtad än':!d2ProjektUppdrag(pid)?'Körningarna hämtas…':d2ProjektUppdrag(pid).fel?'Körningarna kunde inte läsas':'Inget misslyckat bygge för projektet ligger i felkön';
+ const korTitel=kanKora?'Köa det senaste misslyckade bygget igen':saknarRepo?'Ange produkt-repo före ett nytt bygge':!agentKorbar?'Köragenten måste vara online':d2Felko()===null?'Fastnade uppdrag är inte hämtade än':!d2ProjektUppdrag(pid)?'Körningarna hämtas…':d2ProjektUppdrag(pid).fel?'Körningarna kunde inte läsas':'Inget misslyckat bygge för projektet har fastnat';
  const korKontroll=saknarRepo?'<a class="primary" href="#system" title="'+esc(korTitel)+'">Ange produkt-repo</a>':'<button type="button" class="primary" data-d2-kor="'+esc(pid)+'"'+(kanKora?'':' disabled')+' title="'+esc(korTitel)+'">Kör bygget igen</button>';
  const [byggEtikett,byggKlass]=d2Byggsteg(r);
  const steg=[['Förslag','Klar','klar'],['Expertgranskning','Klar','klar'],['Styrelsen','Klar','klar'],['Ditt godkännande','Klar','klar'],['Bygge och leverans',byggEtikett,byggKlass]];
