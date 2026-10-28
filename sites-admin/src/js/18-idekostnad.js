@@ -6,14 +6,14 @@ const IDE_KOSTNAD_SCHEMAS={"row":@contract("views/zeus_ide_kostnad.row.schema.js
 let ideKostnadBusy=false,ideKostnadGeneration=0;
 // Ren funktion (testas i test-idekostnad.cjs).
 function ideKostnadHtml(row){
- if(!row)return '<p class="muted">Analysens kostnad kunde inte hämtas. Migration 128 kan saknas i drift.</p>';
+ if(!row)return '<p class="muted">Analysens kostnad kunde inte hämtas. Migration 128 kan saknas i databasen.</p>';
  const kostnad=Number(row.kostnad_sek)||0,tak=Number(row.tak_sek)||0,nadd=kostnad>=tak;
  const andel=tak>0?Math.min(100,Math.round(kostnad/tak*100)):100;
  const id=esc(row.ide_id),dis=ideKostnadBusy?' disabled':'';
  return '<p class="ide-kostnad-rad" data-ide-kostnad-nadd="'+(nadd?'1':'0')+'">Analysens kostnad i den här ronden: <strong>'+thinMoney(kostnad)+'</strong> av '+thinMoney(tak)
   +(row.eget_tak?' <span class="muted">(eget tak för idén'+(row.motivering?': '+esc(row.motivering):'')+')</span>':' <span class="muted">(standardtaket)</span>')+'</p>'
   +'<div class="ide-kostnad-matare" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+andel+'" aria-label="Andel av taket"><span style="width:'+andel+'%"></span></div>'
-  +(nadd?'<p class="ide-kostnad-varning" role="note">Taket är nått. Växeln gör inga fler anrop i den här ronden förrän du höjer taket eller startar en ny rond.</p>':'')
+  +(nadd?'<p class="ide-kostnad-varning" role="note">Taket är nått. Modellvalet gör inga fler anrop i den här ronden förrän du höjer taket eller startar en ny rond.</p>':'')
   +'<details class="ide-kostnad-hoj"'+(nadd?' open':'')+'><summary>Ändra taket för den här idén</summary><form data-ide-tak-form="'+id+'" class="delivery-form">'
   +'<label>Nytt tak (kr)<input name="tak" type="number" min="0" max="500" step="1" required value="'+esc(String(Math.min(500,Math.max(tak,Math.ceil(kostnad)+10))))+'"></label>'
   +'<label>Motivering<input name="motivering" minlength="3" maxlength="500" required placeholder="Till exempel: analysen behöver en skill till"></label>'

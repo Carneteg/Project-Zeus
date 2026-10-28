@@ -28,7 +28,7 @@ function taskSek(v){return v==null?'Kostnad saknas':Number(v).toLocaleString('sv
 function taskDatum(v){if(!v)return 'okänt datum';const d=new Date(v);return isNaN(d)?'okänt datum':d.toLocaleString('sv-SE',{dateStyle:'medium',timeStyle:'short'});}
 function renderRecentResults(tasks,expanded=new Set()){
   if(!tasks.length)return 'Inga avslutade uppdrag bland de senaste 50. <a href="#card-tasks">Visa uppdragen</a>';
-  const labels={completed:'Klart',failed:'Misslyckat',aborted:'Avbrutet',cancelled:'Avbrutet'};
+  const labels={completed:'Klart',failed:'Fastnat',aborted:'Avbrutet',cancelled:'Avbrutet'};
   return '<div class="recent-results">'+tasks.map(t=>{
     const result=String(t.result||t.error||'Inget resultat registrerat');
     const preview=t.status==='failed'?'Körningen misslyckades. Visa detaljer för felmeddelandet.':result;
@@ -36,13 +36,14 @@ function renderRecentResults(tasks,expanded=new Set()){
     return '<article class="recent-result"><div class="recent-result-head"><b>'+esc(taskTitle(t))+'</b><span class="chip '+(t.status==='completed'?'ok':t.status==='failed'?'bad':'')+'">'+esc(status)+'</span></div><p class="recent-result-preview">'+esc(preview)+'</p><details data-task-id="'+esc(t.id)+'"'+(expanded.has(String(t.id))?' open':'')+'><summary>Tekniska detaljer</summary><div class="recent-result-detail"><h4>Uppdrag</h4><p>'+esc(t.goal)+'</p><h4>Resultat / fel</h4><p>'+esc(result)+'</p></div></details></article>';
   }).join('')+'</div>';
 }
-function taskStatusLabel(status){return ({pending:'I kö',claimed:'Startar',running:'Pågår',waiting_approval:'Väntar ditt beslut',completed:'Klart',failed:'Misslyckat',aborted:'Avbrutet',cancelled:'Avbrutet',done_test:'Test slutfört'})[status]||'Okänd status';}
+// Tre statusvärden (Klart, Pågår, Behöver dig) plus undantaget Fastnat; detaljen står inom parentes (slice 6).
+function taskStatusLabel(status){return ({pending:'Pågår (i kö)',claimed:'Pågår (startar)',running:'Pågår',waiting_approval:'Behöver dig',completed:'Klart',failed:'Fastnat',aborted:'Avbrutet',cancelled:'Avbrutet',done_test:'Klart (test)'})[status]||'Okänd status';}
 function renderTaskCards(tasks,expanded=new Set()){
   if(!tasks.length)return '<p class="muted">Inga uppdrag matchar filtret eller sökningen.</p>';
   return '<div class="task-cards">'+tasks.map(t=>{
     const cancelable=['pending','claimed','running','waiting_approval'].includes(t.status);
     const fel=t.status==='failed';
-    const preview=fel?'Körningen misslyckades'+(t.i_felko?' och ligger i felkön under Drift.':'.')+' Felmeddelandet finns under Tekniska detaljer.':String(t.result||(cancelable?'Arbete återstår.':'Inget resultat registrerat.'));
+    const preview=fel?'Körningen misslyckades'+(t.i_felko?' och har fastnat (se Kör).':'.')+' Felmeddelandet finns under Tekniska detaljer.':String(t.result||(cancelable?'Arbete återstår.':'Inget resultat registrerat.'));
     const kort=Array.from(preview);const visa=kort.length>220?kort.slice(0,219).join('')+'…':preview;
     return '<article class="task-card" data-task-status="'+esc(t.status)+'"><div class="recent-result-head"><b>'+esc(taskTitle(t))+'</b>'+uxChip(TASK_LAGE[t.status]||'okand',taskStatusLabel(t.status))+'</div><p class="recent-result-preview">'+esc(visa)+'</p><p class="ux-diskret">'+esc(taskDatum(t.created_at))+' · '+esc(taskSek(t.cost_sek))+'</p><div class="task-actions"><button data-detail="'+esc(t.id)+'" data-goal="'+esc(t.goal)+'">Följ arbetet</button>'+(cancelable?'<button data-cancel="'+esc(t.id)+'" class="danger">Avbryt</button>':'')+'</div><details data-task-id="'+esc(t.id)+'"'+(expanded.has(String(t.id))?' open':'')+'><summary>Tekniska detaljer</summary><dl class="ux-teknik"><dt>Uppdrags-id</dt><dd><code>'+esc(t.id)+'</code></dd><dt>Instruktion till agenten</dt><dd class="full-text">'+esc(t.goal)+'</dd><dt>'+(fel?'Fel':'Resultat')+'</dt><dd class="full-text">'+esc(t.result||t.error||'–')+'</dd></dl></details></article>';
   }).join('')+'</div>';

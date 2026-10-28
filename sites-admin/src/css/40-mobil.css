@@ -1,0 +1,38 @@
+/* Slice 6 (docs/plan/KOMMANDOBRYGGAN-OVERTAGANDE-2026-10-28.md): mobil och tryckytor. Laddas sist så att
+   reglerna gäller över vyernas äldre regler. Bara tokens, inga egna färger.
+   - Under 700 px blir menyn en fast menyrad längst ned med de fem posterna.
+   - Under 900 px, och på pekskärm, är varje tryckyta minst 44 px hög (WCAG 2.5.5).
+   - Sidan scrollar aldrig i sidled; prövas i tests/test_resa_ide.py på 320, 768 och 1280 px. */
+
+@media (max-width:900px), (pointer:coarse){
+  /* Äldre vyregler krymper knappar med !important och id-väljare. body:not(#kb-tryckyta) och #kb-tryckyta i
+     :is() ger regeln två id i specificitet, och filen laddas sist, så 44 px vinner utan att vyreglerna skrivs om. */
+  body:not(#kb-tryckyta) :is(button,summary,select,.button-link,.primary-link,.emergency-link,
+    input:not([type]),input[type=text],input[type=email],input[type=password],input[type=number],input[type=search],input[type=url],input[type=date],input[type=month],#kb-tryckyta){min-height:44px!important}
+  body:not(#kb-tryckyta) :is(button,.button-link,.emergency-link,#kb-tryckyta){min-width:44px!important}
+  body:not(#kb-tryckyta) :is(.fall-knapp,.vy-flik-stang,.pj-flik-stang,#kb-tryckyta){width:44px!important;height:44px!important}
+  summary{display:flex;align-items:center}
+  .vy-relaterade:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--space-3)}
+  input[type=checkbox],input[type=radio]{width:24px;height:24px}
+  label:has(> input[type=checkbox]),label:has(> input[type=radio]){min-height:44px;display:inline-flex;align-items:center;gap:var(--space-2)}
+  .button-link,.primary-link,.emergency-link{display:inline-flex;align-items:center}
+  body:not(#kb-tryckyta) :is(:is(div,section,header,article,nav,aside)>a[href],.sidebar nav a,.vy-relaterade a,.overview-links a,.oversikt-nu a,.beslut-atgard,#vyFlikar a,.projekt-flikar a,#kb-tryckyta){display:inline-flex;align-items:center;min-height:44px!important}
+  body:not(#kb-tryckyta) :is(.vy-relaterade a,.vy-flik-meny>summary,#vyFlikar a,.projekt-flikar a,#kb-tryckyta){min-width:44px!important;justify-content:center}
+}
+
+@media (max-width:700px){
+  .sidebar nav{position:fixed!important;left:0;right:0;bottom:0;z-index:40;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:0!important;margin:0!important;padding:4px 4px calc(4px + env(safe-area-inset-bottom))!important;background:var(--background);border-top:1px solid var(--border);overflow:visible!important}
+  .sidebar nav .d2-nav-fot{display:contents!important}
+  .sidebar nav a{flex-direction:column!important;justify-content:center!important;gap:2px!important;min-height:56px;padding:6px 2px!important;font-size:11px!important;line-height:1.2;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:var(--radius-sm)!important}
+  .sidebar nav .d2-nav-fot a{font-size:11px!important}
+  .sidebar nav a .d2-ikon{order:-1;width:22px;height:22px}
+  .sidebar nav a>span[id]{position:absolute;margin:0;transform:translate(14px,-14px)}
+  .sidebar nav a{position:relative}
+  body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+}
+
+/* Under 1100 px står sidhuvudets rubrik och knappar i en kolumn; rubriken börjar till vänster. */
+@media (max-width:1100px){
+  .hero{align-items:stretch!important}
+  .hero .sync-tools{align-self:flex-end}
+}

@@ -10,7 +10,7 @@ const NAV_POSTER=[
  {id:'system',etikett:'System'}
 ];
 const VYER={
- overview:{etikett:'Översikt',beskrivning:'Beslut, drift och nästa steg.',post:'overview'},
+ overview:{etikett:'Översikt',beskrivning:'Beslut, körning och nästa steg.',post:'overview'},
  tasks:{etikett:'Uppdrag',beskrivning:'Följ arbetet, besluta och lämna nya förslag.',post:'overview'},
  dialog:{etikett:'Chat / röst',beskrivning:'Förbered kontextbunden analys med text eller röst.',post:'overview'},
  ideas:{etikett:'Idéer att godkänna',beskrivning:'Läs bedömningarna och besluta om version, budget och mandat.',post:'ideas'},
@@ -20,7 +20,7 @@ const VYER={
  outreach:{etikett:'Kunder',beskrivning:'Utskick till kunder: granska målgrupp och mejl, följ kampanjer, pausa utskick och hantera svar.',post:'projects'},
  pengar:{etikett:'Pengar',beskrivning:'Exakta registrerade belopp, uppdrag och modellanrop.',post:'pengar'},
  system:{etikett:'System',beskrivning:'Kopplingar och avancerade inställningar.',post:'system'},
- operations:{etikett:'Drift',beskrivning:'Körstatus, scheman, nödstopp och fel.',post:'system'},
+ operations:{etikett:'Kör',beskrivning:'Körstatus, scheman, nödstopp och fel.',post:'system'},
  zeus:{etikett:'Zeus bygglogg',beskrivning:'Vad som är byggt, pågår, väntar på dig och ligger i backloggen, plus AI-arbete och systemhälsa.',post:'system'},
  flow:{etikett:'Så funkar Zeus',beskrivning:'Översikten över hur Zeus går från idé till försäljning.',post:'system'}
 };

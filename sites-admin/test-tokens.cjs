@@ -37,9 +37,11 @@ for (const [f, s] of Object.entries(css)) {
   assert(!/color-scheme\s*:/.test(s), `${f} sätter inte color-scheme`);
   assert(!/prefers-color-scheme/.test(s), `${f} har inget eget ljust eller mörkt tema`);
 }
-// I JS får bara komponentlokala variabler sättas (bygglogg: --bl-c), aldrig temats.
+// I JS får bara komponentlokala variabler sättas (bygglogg: --bl-c), aldrig temats. Inga hårdkodade färger (slice 6).
 for (const [f, s] of Object.entries(js)) {
   assert(!/color-scheme\s*:/.test(s), `${f} sätter inte color-scheme`);
+  const hex = (s.match(/(?:fill|stroke|color|background|border)[^;"'`]*?(?<![\w-])#[0-9a-fA-F]{3,8}\b/g) || []);
+  assert.deepEqual(hex, [], `${f} har hårdkodade färger: ${hex.slice(0, 3).join(' ')}`);
   for (const m of s.matchAll(/(--[a-z0-9-]+)\s*:/g)) assert(!definierade.has(m[1]), `${f} skriver inte över token ${m[1]}`);
 }
 

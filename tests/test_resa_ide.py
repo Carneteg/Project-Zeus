@@ -953,7 +953,7 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertEqual(korningar.count(), 2)
         self.assertIn("lokala-ai-nyhetspoddar-2", korningar.nth(0).inner_text())
         self.assertIn("saknar produkt-repo", korningar.nth(0).inner_text())
-        self.assertIn("Misslyckad", korningar.nth(1).inner_text())
+        self.assertIn("Fastnat", korningar.nth(1).inner_text())
         self.assertEqual(p.locator("#view-projekt [data-d2-kor]").count(), 0)
         self.assertIn("Ange produkt-repo", p.inner_text("#view-projekt .d2p-knappar"))
         # Ett repo räcker inte: en offline-agent får inte ta emot omkörningen.
@@ -1387,7 +1387,7 @@ class ResaIdeFranFil(unittest.TestCase):
         self.db.felko_fel = True
         self._logga_in()
         p.goto(HEM + "#zeus")
-        p.wait_for_function("document.querySelector('#zeusDevelopment').innerText.includes('Felkön kunde inte läsas')", timeout=15000)
+        p.wait_for_function("document.querySelector('#zeusDevelopment').innerText.includes('Fastnade uppdrag kunde inte läsas')", timeout=15000)
         tal = p.inner_text("#zeusDevelopment .bl-c-blockerat")
         self.assertIn("okänt", tal)
         self.assertNotRegex(tal, r"\n0$")
@@ -1529,6 +1529,79 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertEqual(p.locator("#vyFlikar .vy-flik-stang").count(), 0)
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    SANERING_VYER = ["overview", "ideas", "projects", "pengar", "system", "tasks", "outreach", "archive",
+                     "operations", "zeus", "flow", "dialog"]
+    # Systemets ord som inte ska synas för ägaren (slice 6). Filnamnet start-worker.bat är ett verkligt namn.
+    SYSTEMORD = re.compile(r"\b(Drift|drift|Felkö\w*|felkö\w*|Växel\w*|växel\w*|Exekverare\w*|exekverare\w*|RPC)\b")
+    # Små tryckytor: knappar, fält, summary och länkar som inte står i löptext (WCAG 2.5.8 undantar länkar i text).
+    SMA_TRYCKYTOR = """() => [...document.querySelectorAll('button,a[href],input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea,summary')]
+        .filter(e => e.checkVisibility() && !(e.tagName === 'A' && getComputedStyle(e).display === 'inline'))
+        .map(e => [e, e.getBoundingClientRect()]).filter(([e, r]) => r.width && (r.height < 44 || r.width < 44))
+        .map(([e, r]) => (e.id || e.className || e.tagName) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height))"""
+
+    def test_slice6_every_view_fits_320_768_1280_with_44px_targets_and_owner_words(self):
+        """Slice 6 (docs/plan/KOMMANDOBRYGGAN-OVERTAGANDE-2026-10-28.md): ingen vy scrollar i sidled på 320, 768
+        eller 1280 px. Under 700 px är menyn en fast menyrad med de fem posterna, och på 320 och 768 px är varje
+        knapp, fält och fristående länk minst 44 px. Ingen vy visar systemets ord (drift, felkö, växeln)."""
+        p = self.page
+        self.db.lagg_till_ide("Bokningsbot för frisörer", "vantar_godkannande")
+        self.db.lagg_till_ide("Avslagen idé", "rejected")
+        self._logga_in()
+        for bredd in (320, 768, 1280):
+            p.set_viewport_size({"width": bredd, "height": 800})
+            for vy in self.SANERING_VYER:
+                p.goto(HEM + "#" + vy)
+                p.wait_for_function(f"!document.getElementById('view-{vy}')?.hidden || !!document.querySelector('[data-view=\"{vy}\"]:not([hidden])')",
+                                    timeout=15000)
+                p.wait_for_timeout(300)
+                with self.subTest(bredd=bredd, vy=vy):
+                    self.assertEqual(p.evaluate("document.documentElement.scrollWidth - innerWidth"), 0, "sidan scrollar i sidled")
+                    if bredd < 1000:
+                        self.assertEqual(p.evaluate(self.SMA_TRYCKYTOR), [], "tryckytor under 44 px")
+                    if bredd == 1280:
+                        text = p.evaluate("""() => { document.querySelectorAll('details').forEach(d => d.open = true);
+                            return document.body.innerText + '\\n' + [...document.querySelectorAll('[aria-label],[title]')]
+                              .filter(e => e.checkVisibility()).map(e => (e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('title') || '')).join('\\n'); }""")
+                        ord_ = sorted({m.group(0) for m in self.SYSTEMORD.finditer(text.replace("start-worker.bat", ""))})
+                        self.assertEqual(ord_, [], "systemets ord syns för ägaren")
+            if bredd == 320:
+                meny = p.evaluate("""[...document.querySelectorAll('.sidebar nav a[data-view-link]')].map(a => {
+                    const r = a.getBoundingClientRect(); return [a.dataset.viewLink, Math.round(r.height), Math.round(innerHeight - r.bottom) <= 8]; })""")
+                self.assertEqual([m[0] for m in meny], ["overview", "ideas", "projects", "pengar", "system"])
+                self.assertTrue(all(h >= 44 and nere for _, h, nere in meny), f"menyraden ligger längst ned med 44 px poster: {meny}")
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    def test_slice6_keyboard_reaches_the_menu_with_visible_focus_and_motion_can_be_reduced(self):
+        """Slice 6: tangentbordet når de fem menyposterna i ordning och fokus syns alltid. Med reduced motion är
+        övergångarna avstängda. (Escape i dialogerna prövas i test-keys.cjs och i projektets Pausa ovan.)"""
+        p = self.page
+        self._logga_in()
+        p.goto(HEM + "#overview")
+        p.wait_for_selector("#vantarPaDig", timeout=15000)
+        p.evaluate("document.activeElement.blur(); window.scrollTo(0, 0)")
+        nadda, utan_fokus = [], []
+        for _ in range(60):
+            p.keyboard.press("Tab")
+            info = p.evaluate("""() => { const e = document.activeElement; if (!e || e === document.body) return null;
+                const s = getComputedStyle(e);
+                const syns = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || (s.boxShadow && s.boxShadow !== 'none');
+                return [e.dataset.viewLink || '', syns, (e.id || e.className || e.tagName) + ''] }""")
+            if not info:
+                continue
+            if info[0] and info[0] not in nadda:
+                nadda.append(info[0])
+            if not info[1]:
+                utan_fokus.append(info[2])
+        self.assertEqual(nadda[:5], ["overview", "ideas", "projects", "pengar", "system"], "menyn nås i ordning med Tab")
+        self.assertEqual(utan_fokus, [], "element med Tab-fokus utan synlig fokusmarkering")
+        # Reduced motion: med inställningen på är övergångarna i praktiken avstängda.
+        langd = "parseFloat(getComputedStyle(document.getElementById('signout')).transitionDuration)"
+        self.assertGreater(p.evaluate(langd), 0.1, "knappen har en övergång utan reduced motion")
+        p.emulate_media(reduced_motion="reduce")
+        self.assertLessEqual(p.evaluate(langd), 0.001, "reduced motion stänger av övergångar")
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
 
 
 if __name__ == "__main__":

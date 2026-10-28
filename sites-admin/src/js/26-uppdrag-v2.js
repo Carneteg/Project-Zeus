@@ -41,7 +41,7 @@ renderTaskCards=function(tasks,expanded=new Set()){
  if(!tasks.length)return '<p class="d2p-tom">Inga uppdrag matchar filtret eller sökningen.</p>';
  return '<ul class="d2p-korningar d2u-rader">'+tasks.map(t=>{
   const avbrytbar=['pending','claimed','running','waiting_approval'].includes(t.status),fel=t.status==='failed';
-  const text=fel?'Misslyckades'+(t.i_felko?', ligger i felkön under Drift':'')+'. Felet finns under Tekniska detaljer.':String(t.result||(avbrytbar?'Arbete återstår.':'Inget resultat registrerat.'));
+  const text=fel?'Misslyckades'+(t.i_felko?', har fastnat (se Kör)':'')+'. Felet finns under Tekniska detaljer.':String(t.result||(avbrytbar?'Arbete återstår.':'Inget resultat registrerat.'));
   const tecken=Array.from(text),kort=tecken.length>160?tecken.slice(0,159).join('')+'…':text;
   const chip={klar:'klar',blockerad:'fel',kors:'pagar',koad:'pagar',vantar_dig:'beslut'}[TASK_LAGE[t.status]]||'';
   return '<li class="task-card" data-task-status="'+esc(t.status)+'"><div><b>'+esc(taskTitle(t))+'</b><small>'+esc(taskDatum(t.created_at))+' · '+esc(taskSek(t.cost_sek))+'</small><p class="d2u-text">'+esc(kort)+'</p>'

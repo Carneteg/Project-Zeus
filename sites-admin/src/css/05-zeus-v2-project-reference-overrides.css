@@ -1,5 +1,5 @@
-#projectDetailPage{position:relative;z-index:30;margin:0;max-width:none;padding:0;border-radius:0;background:var(--accent);color:var(--primary-bg);min-height:100vh;font-family:'IBM Plex Sans',system-ui,sans-serif}
-.project-v2-shell{min-height:100vh;display:flex;background:var(--accent)}
+#projectDetailPage{position:relative;z-index:30;margin:0;max-width:none;padding:0;border-radius:0;background:var(--accent-bg);color:var(--text);min-height:100vh;font-family:'IBM Plex Sans',system-ui,sans-serif}
+.project-v2-shell{min-height:100vh;display:flex;background:var(--accent-bg)}
 .project-v2-nav{width:232px;box-sizing:border-box;padding:28px 18px;background:var(--primary-bg);color:var(--accent);display:flex;flex-direction:column;gap:6px;flex-shrink:0}
 .project-v2-brand{font-family:'Space Grotesk',system-ui,sans-serif;font-size:22px;font-weight:700;color:var(--text);padding:0 10px 20px}
 .project-v2-nav a{color:var(--accent);text-decoration:none;padding:12px 10px;border-radius:8px;font-size:15px}
@@ -7,40 +7,40 @@
 .project-v2-main{flex:1;min-width:0;box-sizing:border-box;padding:32px 40px;display:flex;flex-direction:column;gap:22px}
 .project-v2-main .project-detail-top{margin:0}
 .project-v2-main .project-detail-title{display:flex;gap:10px;align-items:flex-start}
-.project-v2-main .project-detail-title h2{font-family:'Space Grotesk',system-ui,sans-serif;font-size:34px;line-height:1.15;margin:8px 0 0;color:var(--primary-bg)}
+.project-v2-main .project-detail-title h2{font-family:'Space Grotesk',system-ui,sans-serif;font-size:34px;line-height:1.15;margin:8px 0 0;color:var(--text)}
 .project-v2-main .project-detail-title p{order:0;margin:0;color:var(--muted);font-size:13px}
 .project-v2-main .project-detail-actions{align-self:flex-end}
-.project-v2-main .project-detail-actions button{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--accent);background:var(--text);color:var(--primary-bg);font:600 14px 'IBM Plex Sans',sans-serif}
+.project-v2-main .project-detail-actions button{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--border);background:var(--secondary);color:var(--text);font:600 14px 'IBM Plex Sans',sans-serif}
 .project-v2-main .project-detail-actions button.danger{border:0;background:color-mix(in srgb,var(--bad) 45%,var(--background));color:var(--text)}
 .project-v2-main .project-detail-actions button[data-project-back]{display:none}
-.project-v2-main .project-status{font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--ok);color:var(--ok-bg)}
+.project-v2-main .project-status{font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--ok-bg);color:var(--ok)}
 .project-v2-main .project-metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0}
-.project-v2-main .project-metric{background:var(--text);border:1px solid var(--accent);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.project-v2-main .project-metric{background:var(--secondary);border:1px solid var(--border);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px}
 .project-v2-main .project-metric h3{font-size:13px;font-weight:600;color:var(--muted)!important;margin:0;text-transform:none;letter-spacing:0}
 .project-v2-main .project-metric strong{font-family:'Space Grotesk',system-ui,sans-serif;font-size:24px}
 .project-v2-main .project-metric p{font-size:13px;color:var(--muted);margin:0}
 .project-v2-main .metric-bar{height:8px;border-radius:4px;background:var(--accent);margin:0}
 .project-v2-main .metric-bar span{height:8px;background:var(--primary)}
 .project-v2-main .project-detail-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;flex:1;min-height:0}
-.project-v2-main .project-panel{grid-column:span 2;background:var(--text);border:1px solid var(--accent);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:14px}
+.project-v2-main .project-panel{grid-column:span 2;background:var(--secondary);border:1px solid var(--border);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:14px}
 .project-v2-main .project-panel h3{font-family:'Space Grotesk',system-ui,sans-serif;font-size:20px;margin:0}
 .project-v2-main .project-timeline{display:flex;flex-direction:column}
 .project-v2-main .project-event{display:flex;gap:14px;padding:12px 0;border-bottom:1px solid var(--accent)}
 .project-v2-main .project-event-dot{display:none}
 .project-v2-main .project-event>div{display:flex;gap:14px;align-items:baseline}
 .project-v2-main .project-event strong{font-size:15px}
-.project-v2-main .project-event p{font-size:15px;color:var(--primary-bg);margin:0}
+.project-v2-main .project-event p{font-size:15px;color:var(--text);margin:0}
 .project-v2-main .project-event time{width:92px;order:-1;flex-shrink:0;font-size:13px;color:var(--muted);margin:0}
 .project-v2-main .project-detail-grid>aside{display:flex;flex-direction:column;gap:18px}
 .project-v2-main .project-detail-grid aside .project-panel{grid-column:auto;padding:20px;display:flex}
 .project-v2-main .mandate-list{gap:8px;font-size:15px}
 .project-v2-main .mandate-row{border:0;padding:0}
-.project-v2-main .mandate-state.yes{color:var(--ok-bg)}
-.project-v2-main .mandate-state.no{color:color-mix(in srgb,var(--bad) 45%,var(--background))}
-.project-v2-main .weekly-report{margin:0;border:2px solid var(--bad);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:10px;flex:1;background:var(--warn)}
-.project-v2-main .weekly-report h3{font-family:'Space Grotesk',system-ui,sans-serif;font-size:18px;color:var(--primary-bg)!important}
-.project-v2-main .weekly-report p{font-size:14px;color:color-mix(in srgb,var(--warn) 45%,var(--background))}
-.project-v2-main .weekly-report button{margin-top:auto;min-height:44px;border-radius:10px;border:1px solid color-mix(in srgb,var(--warn) 45%,var(--background));background:var(--text);color:color-mix(in srgb,var(--bad) 45%,var(--background));font:600 14px 'IBM Plex Sans',sans-serif}
+.project-v2-main .mandate-state.yes{color:var(--ok)}
+.project-v2-main .mandate-state.no{color:var(--bad)}
+.project-v2-main .weekly-report{margin:0;border:2px solid var(--bad);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:10px;flex:1;background:var(--warn-bg)}
+.project-v2-main .weekly-report h3{font-family:'Space Grotesk',system-ui,sans-serif;font-size:18px;color:var(--text)!important}
+.project-v2-main .weekly-report p{font-size:14px;color:var(--warn)}
+.project-v2-main .weekly-report button{margin-top:auto;min-height:44px;border-radius:10px;border:1px solid color-mix(in srgb,var(--warn) 45%,var(--background));background:var(--secondary);color:var(--bad);font:600 14px 'IBM Plex Sans',sans-serif}
 .project-v2-main .weekly-report .muted{display:none}
 body:has(#projectDetailPage:not([hidden])) #app,body:has(#projectDetailPage:not([hidden])) header,body:has(#projectDetailPage:not([hidden])) .sidebar{display:none!important}
 @media(max-width:1000px){
