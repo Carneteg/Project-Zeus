@@ -1,9 +1,11 @@
 # Kontraktstester mot båda sidor av gränssnittet (spec v4 avsnitt 0.3).
-# Körs vid varje push och pull request. Ägare: Claude Code.
+# Körs på main-pushar och varje pull request. Ägare: Claude Code.
+# Feature-brancher får samma kontroll via pull_request utan en blockerande dubblett.
 name: Kontrakt
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -51,6 +53,7 @@ jobs:
           node sites-admin/test-projekthuvud.cjs
           node sites-admin/test-portfoljtabell.cjs
           node sites-admin/test-oversikt-rader.cjs
+          node sites-admin/test-projektmal.cjs
           node sites-admin/test-ideas.cjs
           node sites-admin/test-outreach.cjs
           node sites-admin/test-statusbild.cjs
@@ -66,13 +69,14 @@ jobs:
         run: |
           node tests/test_dashboard.mjs sites-admin/index.html
           node tests/test_dashboard.mjs admin/index.html
-      - name: Chromium för användarresan
+      - name: Playwright för användarresan
         run: |
           python3 -m pip install --quiet "playwright==1.56.0"
-          python3 -m playwright install --with-deps chromium
+          google-chrome --version
       - name: Användarresa i webbläsare, idé från fil (Supabase fejkad)
         env:
           ZEUS_KRAV_WEBBLASARE: "1"
+          ZEUS_WEBBLASARKANAL: "chrome"
         run: python3 -m unittest tests.test_resa_ide -v
 
   databas:

@@ -321,9 +321,11 @@ def start_heartbeat_thread(worker_id, stop_event=None):
     stop = stop_event if stop_event is not None else threading.Event()
 
     def beat():
+        missed = 0
         while not stop.is_set():
             try:
                 if heartbeat_lock(client, worker_id):
+                    missed = 0
                     if stop_event is None:
                         _lock_lost.clear()
                 elif not _lock_lost.is_set():
@@ -334,8 +336,14 @@ def start_heartbeat_thread(worker_id, stop_event=None):
                     return
             except Exception:
                 if stop_event is not None:
-                    _lock_lost.set()
-                    return
+                    missed += 1
+                    if missed >= 2:
+                        _lock_lost.set()
+                        print("[varning] Två hjärtslag i rad misslyckades; "
+                              "pågående uppdrag avbryts.")
+                        return
+                    print("[varning] Ett hjärtslag misslyckades; försöker igen "
+                          "inom lånets giltighetstid.")
             stop.wait(HEARTBEAT_SECONDS)
 
     thread = threading.Thread(target=beat, name="zeus-hjartslag", daemon=True)
@@ -2197,9 +2205,9 @@ def ide_auto_rond(client, task_id):
 
 
 def verktygsklass(task, klass):
-    """QA 2026-10-19: tasks that must end in a tool call (the board's and the
-    council's verdicts, the system map, the idea from an upload) go to a class
-    whose first route reliably calls tools. On Gemini Flash (research) they
+    """Tasks that must end in a custom tool call (the board's and the
+    council's verdicts, system maps, uploaded ideas and scheduled idea scouting)
+    go to a class whose first route reliably calls tools. On Gemini Flash (research) they
     stopped with plain text or an empty reply: all 9 failed tasks in a week
     ran only on Gemini, while every run on Sonnet completed. An explicit
     [KLASS:...] in the goal still wins."""
@@ -2208,7 +2216,8 @@ def verktygsklass(task, klass):
         return klass
     if task.get("rad_roll") in ("expert", "domare", "board"):
         return "granska"
-    if SYSTEMKARTA_MARKER in goal or IDEA_UNDERLAG_MARKER in goal or task.get("source") == "ide_underlag":
+    if (SYSTEMKARTA_MARKER in goal or IDEA_UNDERLAG_MARKER in goal
+            or IDEA_SCOUT_MARKER in goal or task.get("source") == "ide_underlag"):
         return "skriva"
     return klass
 
@@ -3205,6 +3214,10 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         return
     if vaxel is not None:
         extra["model_client"] = vaxel
+        # A finish attempt already spends one independent verifier call. A
+        # rejected verifier must end a budgeted run with its summary preserved,
+        # not start another expensive research loop inside the same cap.
+        extra["max_verify_attempts"] = 1
         if vaxel.underkannanden:
             log_db_event(client, "task_escalated", {"underkannanden": vaxel.underkannanden},
                          task_id=task_id, worker_id=worker_id)

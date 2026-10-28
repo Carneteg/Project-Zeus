@@ -133,6 +133,7 @@ class Verktygsklass(unittest.TestCase):
         self.assertEqual(k({"goal": "[RÅD:butik] x", "rad_roll": "expert"}, "research"), "granska")
         self.assertEqual(k({"goal": "[TEXTLÄGE] [SYSTEMKARTA] x"}, "research"), "skriva")
         self.assertEqual(k({"goal": "[TEXTLÄGE] [IDÉUNDERLAG] x"}, "research"), "skriva")
+        self.assertEqual(k({"goal": "[TEXTLÄGE] [IDÉBEVAKNING] [GITHUB] x"}, "research"), "skriva")
         self.assertEqual(k({"goal": "x", "source": "ide_underlag"}, "research"), "skriva")
 
     def test_everything_else_and_an_explicit_marker_are_unchanged(self):
@@ -423,7 +424,7 @@ class AgentLoop(unittest.TestCase):
     def setUp(self):
         self._urlopen = worker.urllib.request.urlopen
         self.sent = []
-        replies = [
+        self.replies = [
             {"content": [{"type": "tool_use", "id": "toolu_1", "name": "finish_task",
                           "input": {"summary": "En budgetspärr stoppar anrop när taket är nått."}}],
              "stop_reason": "tool_use", "usage": {"input_tokens": 10, "output_tokens": 5}, "kostnad_sek": 0.01},
@@ -433,7 +434,10 @@ class AgentLoop(unittest.TestCase):
 
         def urlopen(req, timeout=None):
             self.sent.append(json.loads(req.data.decode("utf-8")))
-            return FakeResponse(replies.pop(0))
+            reply = self.replies.pop(0)
+            if isinstance(reply, Exception):
+                raise reply
+            return FakeResponse(reply)
         worker.urllib.request.urlopen = urlopen
 
     def tearDown(self):
@@ -450,6 +454,41 @@ class AgentLoop(unittest.TestCase):
         for body in self.sent:
             self.assertNotIn("model", body["request"])
             self.assertLessEqual(body["request"]["max_tokens"], 1000)
+
+    def test_budgeted_run_stops_after_first_rejected_verification(self):
+        self.replies[:] = [
+            {"content": [{"type": "tool_use", "id": "toolu_1", "name": "finish_task",
+                          "input": {"summary": "En användbar men ofullständig slutsummering."}}],
+             "stop_reason": "tool_use", "usage": {"input_tokens": 10, "output_tokens": 5}, "kostnad_sek": 0.01},
+            {"content": [{"type": "text", "text": "FAILED: två idéer saknas"}],
+             "stop_reason": "end_turn",
+             "usage": {"input_tokens": 10, "output_tokens": 3}, "kostnad_sek": 0.002},
+        ]
+        c = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 1000)
+        out = agent.run_agent(
+            "[TEXTLÄGE] hitta tre idéer", model_client=c,
+            model="claude-haiku-5-5", max_verify_attempts=1
+        )
+        self.assertEqual(out["status"], "verification_failed", out)
+        self.assertEqual(out["summary"], "En användbar men ofullständig slutsummering.")
+        self.assertEqual(out["task_state"]["verification_attempts"], 1)
+        self.assertEqual(len(self.sent), 2)
+
+    def test_a_verifier_budget_refusal_preserves_the_agent_summary(self):
+        self.replies[:] = [
+            {"content": [{"type": "tool_use", "id": "toolu_1", "name": "finish_task",
+                          "input": {"summary": "Slutsummeringen finns redan."}}],
+             "stop_reason": "tool_use", "usage": {"input_tokens": 10, "output_tokens": 5}, "kostnad_sek": 0.01},
+            RuntimeError("växeln HTTP 402 budget_sparr"),
+        ]
+        c = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 1000)
+        out = agent.run_agent(
+            "[TEXTLÄGE] sammanfatta", model_client=c, model="claude-haiku-5-5"
+        )
+        self.assertEqual(out["status"], "verification_failed", out)
+        self.assertEqual(out["summary"], "Slutsummeringen finns redan.")
+        self.assertIn("402 budget_sparr", out["feedback"])
+        self.assertEqual(len(self.sent), 2)
 
 
 class Agent(unittest.TestCase):

@@ -9,7 +9,9 @@ Varje omdirigering prövas på samma sätt, och miljöns proxy används inte, s�
 att ingen mellanhand på det lokala nätet kan väljas.
 """
 import http.client
+import re
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import safety_v2
@@ -55,6 +57,67 @@ class _HTTPSHandler(urllib.request.HTTPSHandler):
         return self.do_open(_HTTPS, req, context=self._context)
 
 
+_PATH_SAFE = "/%:@!$&'()*+,;=-._~"
+_QUERY_SAFE = "=&?/%:+,;@!$'()*-._~"
+_UNRESERVED = frozenset(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
+)
+_PERCENT_ESCAPE = re.compile(r"%([0-9A-Fa-f]{2})")
+
+
+def _koda_del(value, safe):
+    quoted = urllib.parse.quote(value, safe=safe)
+
+    def canonical(match):
+        char = chr(int(match.group(1), 16))
+        return char if char in _UNRESERVED else "%" + match.group(1).upper()
+
+    return _PERCENT_ESCAPE.sub(canonical, quoted)
+
+
+def koda_url(url):
+    """Return the canonical ASCII URL used as the actual request target."""
+    delar = urllib.parse.urlsplit(str(url))
+    vard = delar.hostname
+    if vard:
+        vard = vard.encode("idna").decode("ascii").lower()
+        if ":" in vard:
+            vard = f"[{vard}]"
+        anvandare = ""
+        if delar.username is not None:
+            anvandare = urllib.parse.quote(delar.username, safe="")
+            if delar.password is not None:
+                anvandare += ":" + urllib.parse.quote(delar.password, safe="")
+            anvandare += "@"
+        port = f":{delar.port}" if delar.port is not None else ""
+        natplats = anvandare + vard + port
+    else:
+        natplats = delar.netloc
+    return urllib.parse.urlunsplit((
+        delar.scheme,
+        natplats,
+        _koda_del(delar.path, _PATH_SAFE),
+        _koda_del(delar.query, _QUERY_SAFE),
+        _koda_del(delar.fragment, _QUERY_SAFE),
+    ))
+
+
+def _koda_begaran(req):
+    if not isinstance(req, urllib.request.Request):
+        return koda_url(req)
+    kodad = koda_url(req.full_url)
+    if kodad == req.full_url:
+        return req
+    return urllib.request.Request(
+        kodad,
+        data=req.data,
+        headers=dict(req.header_items()),
+        origin_req_host=req.origin_req_host,
+        unverifiable=req.unverifiable,
+        method=req.get_method(),
+    )
+
+
 class _Omdirigering(urllib.request.HTTPRedirectHandler):
     max_redirections = MAX_OMDIRIGERINGAR
 
@@ -62,7 +125,9 @@ class _Omdirigering(urllib.request.HTTPRedirectHandler):
         orsak = safety_v2.url_blockerad(newurl)
         if orsak:
             raise AdressNekad(f"omdirigeringen nekades: {orsak}")
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        return super().redirect_request(
+            req, fp, code, msg, headers, koda_url(newurl)
+        )
 
 
 def oppnare():
@@ -75,4 +140,4 @@ def urlopen(req, timeout=20):
     orsak = safety_v2.url_blockerad(url)
     if orsak:
         raise AdressNekad(orsak)
-    return oppnare().open(req, timeout=timeout)
+    return oppnare().open(_koda_begaran(req), timeout=timeout)
