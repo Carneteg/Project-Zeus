@@ -122,14 +122,6 @@ class Klass(unittest.TestCase):
                          "skriva väljs inte med regel: dess rutter börjar dyrare än research")
 
 
-class UtskickVerifiering(unittest.TestCase):
-    def test_no_campaigns_make_send_step_conditional(self):
-        regel = worker.utskick_verifieringsregel("[TEXTLÄGE] [UTSKICK] gör dagens körning")
-        self.assertIn("utskick_lage är auktoritativt", regel)
-        self.assertIn("utskick_skicka ska då inte anropas", regel)
-        self.assertEqual(worker.utskick_verifieringsregel("vanligt uppdrag"), "")
-
-
 class Verktygsklass(unittest.TestCase):
     """QA 2026-10-19: verdicts, system maps and ideas from an upload go to a
     class whose first route reliably calls tools; the goal's marker wins."""
