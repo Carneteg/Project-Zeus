@@ -60,9 +60,15 @@ create table zeus_moln_korningar (
   sekunder       int check (sekunder is null or sekunder between 0 and 86400),
   ore_per_minut  int check (ore_per_minut is null or ore_per_minut between 0 and 100),
   kostnad_sek    numeric(10, 2) check (kostnad_sek is null or kostnad_sek >= 0),
-  orsak          text check (orsak is null or orsak ~ '^[a-z0-9_:]{1,80}$'),
-  unique (task_id, forsok)
+  orsak          text check (orsak is null or orsak ~ '^[a-z0-9_:]{1,80}$')
 );
+-- En körning som aldrig tog uppdraget (starten uteblev, stoppades före start eller fick inget uppdrag)
+-- hindrar inte en ny begäran för samma försök. Alla andra körningar: högst en per uppdrag och försök.
+create or replace function zeus_moln_omforsokbar(p_orsak text) returns boolean language sql immutable as $$
+  select coalesce(p_orsak in ('start_uteblev', 'ej_claimad') or p_orsak like 'stoppad_fore_start%', false)
+$$;
+create unique index zeus_moln_korningar_per_forsok on zeus_moln_korningar (task_id, forsok)
+  where not zeus_moln_omforsokbar(orsak);
 -- Högst en aktiv körning i hela systemet.
 create unique index zeus_moln_korningar_en_aktiv on zeus_moln_korningar ((true))
   where status in ('begard', 'startad');
@@ -117,7 +123,7 @@ create trigger zeus_moln_korningar_guard before insert or update or delete on ze
 -- ================================================================ villkor och val
 
 -- Varför en ny körning inte får begäras just nu, eller null.
-create or replace function zeus_moln_hinder()
+create or replace function zeus_moln_hinder(p_egen uuid default null)
 returns text language plpgsql stable security definer set search_path = public as $$
 declare
   v_tak numeric := coalesce((zeus_installning('moln.tak_sek_per_manad') #>> '{}')::numeric, 0);
@@ -139,11 +145,11 @@ begin
   if exists (select 1 from agent_workers where name <> 'zeus-cloud' and enabled) then
     return 'annan_exekverare_pa';
   end if;
-  if exists (select 1 from zeus_moln_korningar where status in ('begard', 'startad')) then
+  if exists (select 1 from zeus_moln_korningar where status in ('begard', 'startad') and id is distinct from p_egen) then
     return 'korning_pagar';
   end if;
   if (select count(*) from zeus_moln_korningar
-       where orsak = 'start_uteblev' and klar_at > now() - interval '1 hour') >= 3 then
+       where zeus_moln_omforsokbar(orsak) and klar_at > now() - interval '1 hour') >= 3 then
     return 'starter_uteblir';
   end if;
   select coalesce(sum(kostnad_sek), 0) into v_manad from zeus_moln_korningar
@@ -171,7 +177,8 @@ returns uuid language sql stable security definer set search_path = public as $$
     and not (t.rad_roll is not distinct from 'board' and zeus_rad_board_vantar(t.rad_id))
     and not (t.vantar_pa is not null and zeus_uppdrag_vantar(t.id))
     and not zeus_uppdrag_formaga_saknas(t.source, t.bygg_godkannande_id is not null or t.projekt_id is not null, x.id)
-    and not exists (select 1 from zeus_moln_korningar k where k.task_id = t.id and k.forsok = t.forsok)
+    and not exists (select 1 from zeus_moln_korningar k
+                     where k.task_id = t.id and k.forsok = t.forsok and not zeus_moln_omforsokbar(k.orsak))
   order by t.created_at
   limit 1
 $$;
@@ -195,6 +202,10 @@ declare
   v_token text;
   v_req bigint;
 begin
+  -- Självtestet stänger av dispatch i sin egen transaktion: inget riktigt anrop till GitHub från ett prov.
+  if coalesce(current_setting('zeus.moln_dispatch_av', true), '') = '1' then
+    return false;
+  end if;
   if to_regprocedure('net.http_post(text,jsonb,jsonb,jsonb,integer)') is null then
     perform zeus_moln_logga('moln_dispatch_saknas', jsonb_build_object('orsak', 'pg_net saknas'));
     return false;
@@ -222,16 +233,15 @@ end $$;
 
 -- ================================================================ begäran, start, avslut
 
-create or replace function zeus_moln_begar()
+-- Den interna begäran: anropas av triggern, avslutet och svepet. Ingen API-roll når den direkt, så
+-- triggern fungerar även när en inloggad ägare skapar uppdraget (JWT-rollen authenticated).
+create or replace function zeus_moln_begar_intern()
 returns uuid language plpgsql security definer set search_path = public as $$
 declare
   v_hinder text;
   v_task agent_tasks;
   v_id uuid;
 begin
-  if zeus_request_role() not in ('service_role', '') then
-    raise exception 'zeus_spärr: bara databasen och molnflödet begär molnkörningar';
-  end if;
   -- Ett lås per transaktion: två samtidiga begäranden ger aldrig två rader.
   perform pg_advisory_xact_lock(hashtext('zeus_moln_begar'));
   select * into v_task from agent_tasks where id = zeus_moln_nasta_uppdrag();
@@ -254,11 +264,25 @@ begin
   return v_id;
 end $$;
 
+-- Molnflödet (service_role) kan också begära, till exempel efter en manuell körning.
+create or replace function zeus_moln_begar()
+returns uuid language plpgsql security definer set search_path = public as $$
+begin
+  if zeus_request_role() not in ('service_role', '') then
+    raise exception 'zeus_spärr: bara databasen och molnflödet begär molnkörningar';
+  end if;
+  return zeus_moln_begar_intern();
+end $$;
+
 -- Molnflödet, före claim. Returnerar uppdragets id; en andra start eller ett annat run_id nekas.
+-- Villkoren prövas igen här: har ägaren slagit på nödstoppet, stängt av molnet, sänkt taket eller slagit
+-- på en annan exekverare sedan begäran, blir körningen avbruten (stoppad_fore_start:<orsak>) och
+-- funktionen returnerar null. Molnflödet ska då avsluta utan claim och utan zeus_moln_klar.
 create or replace function zeus_moln_start(p_korning uuid, p_github_run_id bigint)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare
   k zeus_moln_korningar;
+  v_hinder text;
 begin
   if zeus_request_role() <> 'service_role' then
     raise exception 'zeus_spärr: bara molnflödet startar en molnkörning';
@@ -276,8 +300,17 @@ begin
   if k.status <> 'begard' then
     raise exception 'zeus_spärr: molnkörningen är redan %', k.status;
   end if;
-  if not exists (select 1 from agent_workers where name = 'zeus-cloud' and enabled) then
-    raise exception 'zeus_spärr: molnexekveraren är avstängd';
+  v_hinder := zeus_moln_hinder(p_korning);
+  if v_hinder is not null then
+    perform set_config('zeus.moln_korning_fn', '1', true);
+    update zeus_moln_korningar
+       set status = 'avbruten', klar_at = now(), sekunder = 0, ore_per_minut = 0, kostnad_sek = 0,
+           orsak = 'stoppad_fore_start:' || v_hinder
+     where id = p_korning;
+    perform set_config('zeus.moln_korning_fn', '', true);
+    insert into agent_events (task_id, event_type, data)
+    values (k.task_id, 'moln_stoppad_fore_start', jsonb_build_object('korning_id', p_korning, 'orsak', v_hinder));
+    return null;
   end if;
   perform set_config('zeus.moln_korning_fn', '1', true);
   update zeus_moln_korningar set status = 'startad', github_run_id = p_github_run_id, startad_at = now()
@@ -322,7 +355,7 @@ begin
    where id = p_korning
   returning * into k;
   perform set_config('zeus.moln_korning_fn', '', true);
-  perform zeus_moln_begar();
+  perform zeus_moln_begar_intern();
   return jsonb_build_object('status', k.status, 'kostnad_sek', k.kostnad_sek);
 end $$;
 
@@ -345,7 +378,7 @@ begin
          orsak = 'start_uteblev'
    where status = 'begard' and begard_at < now() - interval '15 minutes';
   perform set_config('zeus.moln_korning_fn', '', true);
-  perform zeus_moln_begar();
+  perform zeus_moln_begar_intern();
 end $$;
 
 -- Ett uppdrag som blir pending begär en körning. Ett fel här stoppar aldrig själva uppdraget.
@@ -353,7 +386,7 @@ create or replace function zeus_moln_uppdrag_vantar()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   begin
-    perform zeus_moln_begar();
+    perform zeus_moln_begar_intern();
   exception when others then
     insert into agent_events (task_id, event_type, data)
     values (new.id, 'moln_begaran_fel', jsonb_build_object('sqlstate', sqlstate));
@@ -397,7 +430,9 @@ grant select on zeus_moln_kostnad_manad to authenticated;
 
 revoke all on function zeus_moln_timeout_min() from public, anon, authenticated;
 revoke all on function zeus_moln_korningar_guard() from public, anon, authenticated, service_role;
-revoke all on function zeus_moln_hinder() from public, anon, authenticated, service_role;
+revoke all on function zeus_moln_hinder(uuid) from public, anon, authenticated, service_role;
+revoke all on function zeus_moln_omforsokbar(text) from public, anon, authenticated;
+revoke all on function zeus_moln_begar_intern() from public, anon, authenticated, service_role;
 revoke all on function zeus_moln_nasta_uppdrag() from public, anon, authenticated, service_role;
 revoke all on function zeus_moln_logga(text, jsonb) from public, anon, authenticated, service_role;
 revoke all on function zeus_moln_dispatch(uuid) from public, anon, authenticated, service_role;
@@ -436,6 +471,8 @@ declare
   n int;
 begin
   -- Utgångsläge: alla exekverare av, molnexekveraren på, ett äldsta uppdrag i arbetsytan zeus.
+  -- Inget riktigt anrop till GitHub från provet, även när tokenen finns i Vault (nattens körning).
+  perform set_config('zeus.moln_dispatch_av', '1', true);
   perform set_config('request.jwt.claims', '', true);
   update agent_workers set enabled = false where enabled;
   select id into v_moln from agent_workers where name = 'zeus-cloud';
@@ -462,11 +499,11 @@ begin
         and (select varde from zeus_installningar where nyckel = 'exekverare.molnet') = 'false'::jsonb;
   detalj := null; return next;
 
-  -- 2. På: det äldsta uppdraget får en begäran; utan pg_net/token står den kvar som begärd.
+  -- 2. På: det äldsta uppdraget får en begäran; utan dispatch står den kvar som begärd.
   update zeus_installningar set varde = 'true' where nyckel = 'exekverare.molnet';
   v_k := zeus_moln_begar();
   select * into k from zeus_moln_korningar where id = v_k;
-  test := 'molnet på: äldsta uppdraget begärs, dispatch utan token lämnar begäran kvar';
+  test := 'molnet på: äldsta uppdraget begärs, utan dispatch står begäran kvar';
   ok := k.task_id = v_task and k.status = 'begard' and k.forsok = 0 and k.dispatchad_at is null
         and exists (select 1 from agent_events where task_id = v_task and event_type = 'moln_begard');
   detalj := case when ok then null else 'fick ' || coalesce(k.task_id::text, 'ingen rad') || ' ' || coalesce(k.status, '') end;
@@ -568,13 +605,11 @@ begin
     msg := 'en utebliven start blev ' || k.status || '/' || coalesce(k.orsak, '');
   end if;
   update zeus_installningar set varde = 'true' where nyckel = 'exekverare.molnet';
-  -- Ett nytt uppdrag (forsok sätts bara av 042). Triggern begär körningen direkt när det blir pending,
-  -- och uppdraget med en avslutad körning för samma försök begärs inte igen.
-  insert into agent_tasks (goal, workspace_id, created_at) values ('[TEXTLÄGE] självtest 172 c', v_ws, '2000-01-03')
-  returning id into v_task3;
-  select id into v_k2 from zeus_moln_korningar where status = 'begard';
-  if (select task_id from zeus_moln_korningar where id = v_k2) is distinct from v_task3 then
-    msg := coalesce(msg || '; ', '') || 'ett uppdrag med en avslutad körning för samma försök begärdes igen';
+  -- Ett uppdrag vars start uteblev begärs igen med samma försök (ingen runner tog det). Uppdraget med
+  -- en klar körning för samma försök (v_task) begärs inte igen, fast det är äldre.
+  v_k2 := zeus_moln_begar();
+  if (select task_id from zeus_moln_korningar where id = v_k2) is distinct from v_task2 then
+    msg := coalesce(msg || '; ', '') || 'uppdraget med utebliven start begärdes inte igen (eller ett klart begärdes)';
   end if;
   perform set_config('request.jwt.claims', agent_claims, true);
   perform zeus_moln_start(v_k2, 3003);
@@ -590,7 +625,7 @@ begin
   if k.status <> 'avbruten' or k.orsak <> 'hangd' or k.sekunder <> 1800 or k.kostnad_sek <> 2.40 then
     msg := coalesce(msg || '; ', '') || 'en hängd körning blev ' || k.status || '/' || coalesce(k.orsak, '') || ' ' || coalesce(k.kostnad_sek::text, '');
   end if;
-  test := 'svepet: utebliven start utan kostnad, hängd körning på tidsgränsen (30 min × 8 öre)'; ok := msg is null; detalj := msg; return next;
+  test := 'svepet: utebliven start utan kostnad och nytt försök, hängd körning på tidsgränsen (30 min × 8 öre)'; ok := msg is null; detalj := msg; return next;
 
   -- 8. Villkoren: en annan exekverare, nödstoppet och månadstaket stoppar en ny begäran.
   insert into agent_tasks (goal, workspace_id, created_at) values ('[TEXTLÄGE] självtest 172 d', v_ws, '2000-01-04');
@@ -613,6 +648,35 @@ begin
   if n < 3 then msg := coalesce(msg || '; ', '') || 'orsakerna loggades inte (' || n || ')'; end if;
   test := 'en annan exekverare, nödstoppet, månadstaket och avstängt moln stoppar och loggas'; ok := msg is null; detalj := msg; return next;
 
+  -- 8b. Triggern begär även när en inloggad ägare skapar uppdraget, och starten prövar villkoren igen:
+  -- nödstopp efter begäran ger ingen start, och uppdraget begärs igen när nödstoppet är av.
+  msg := null;
+  perform set_config('request.jwt.claims', owner_claims, true);
+  insert into agent_tasks (goal, workspace_id, created_at) values ('[TEXTLÄGE] självtest 172 e', v_ws, '2000-01-05')
+  returning id into v_task3;
+  perform set_config('request.jwt.claims', '', true);
+  select * into k from zeus_moln_korningar where status = 'begard';
+  if k.id is null then msg := 'triggern begärde ingen körning när en inloggad skapade uppdraget'; end if;
+  if exists (select 1 from agent_events where event_type = 'moln_begaran_fel' and task_id = v_task3) then
+    msg := coalesce(msg || '; ', '') || 'triggern loggade moln_begaran_fel för en inloggad ägare';
+  end if;
+  v_k := k.id;
+  v_ut := k.task_id;
+  update zeus_installningar set varde = 'true' where nyckel = 'nodstopp';
+  perform set_config('request.jwt.claims', agent_claims, true);
+  if zeus_moln_start(v_k, 4004) is not null then msg := coalesce(msg || '; ', '') || 'start gick igenom trots nödstopp'; end if;
+  perform set_config('request.jwt.claims', '', true);
+  select * into k from zeus_moln_korningar where id = v_k;
+  if k.status is distinct from 'avbruten' or k.orsak is distinct from 'stoppad_fore_start:nodstopp' or k.kostnad_sek <> 0 then
+    msg := coalesce(msg || '; ', '') || 'körningen stoppad före start blev ' || coalesce(k.status, '') || '/' || coalesce(k.orsak, '');
+  end if;
+  update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
+  v_k2 := zeus_moln_begar();
+  if (select task_id from zeus_moln_korningar where id = v_k2) is distinct from v_ut then
+    msg := coalesce(msg || '; ', '') || 'uppdraget som stoppades före start begärdes inte igen';
+  end if;
+  test := 'triggern fungerar för en inloggad ägare; start prövar nödstoppet igen och uppdraget begärs om'; ok := msg is null; detalj := msg; return next;
+
   -- 9. Kostnadsvyn och RLS: bara ägaren ser körningarna.
   msg := null;
   begin
@@ -623,7 +687,7 @@ begin
     if n <> 0 then msg := 'en annan användare såg ' || n || ' körningar'; end if;
     perform set_config('request.jwt.claims', owner_claims, true);
     execute 'set local role authenticated';
-    select count(*) into n from zeus_moln_korningar where task_id in (v_task, v_task2, v_task3);
+    select count(*) into n from zeus_moln_korningar where task_id in (v_task, v_task2);
     execute 'reset role';
     if n <> 3 then msg := coalesce(msg || '; ', '') || 'ägaren såg ' || n || ' av 3 körningar'; end if;
   exception when others then
@@ -647,7 +711,9 @@ begin
     and not has_function_privilege('authenticated', 'zeus_moln_begar()', 'execute')
     and not has_function_privilege('service_role', 'zeus_moln_dispatch(uuid)', 'execute')
     and not has_function_privilege('service_role', 'zeus_moln_svep()', 'execute')
-    and not has_function_privilege('authenticated', 'zeus_moln_hinder()', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_moln_hinder(uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_moln_begar_intern()', 'execute')
+    and not has_function_privilege('service_role', 'zeus_moln_begar_intern()', 'execute')
     and not has_table_privilege('anon', 'zeus_moln_korningar', 'select')
     and not has_table_privilege('service_role', 'zeus_moln_korningar', 'insert')
     and not has_table_privilege('authenticated', 'zeus_moln_korningar', 'update')

@@ -23,9 +23,21 @@ förslaget från 18/10:
   `timeout-minutes`. `zeus_moln_klar` begär nästa uppdrag direkt, så kön töms i följd.
 
 **Kvar före aktivering:**
-1. **Codex, molnflödet:** `korning_id` som indata i stället för `task_id`,
-   `zeus_moln_start(korning_id, run_id)` före claim, claim av exakt det returnerade uppdraget med
-   `claim_specific_task_ws`, och `zeus_moln_klar(korning_id, utfall, sekunder, orsak)` i `finally`.
+1. **Codex, molnflödet:**
+   - `korning_id` som indata i stället för `task_id`;
+   - `zeus_moln_start(korning_id, run_id)` före claim;
+   - claim av exakt det returnerade uppdraget med `claim_specific_task_ws`;
+   - `zeus_moln_klar(korning_id, utfall, sekunder, orsak)` i `finally`.
+
+   Två specialfall:
+   - **`zeus_moln_start` returnerar null.** Villkoren prövas igen vid start (nödstopp, molnet av,
+     tak, annan exekverare). Körningen är då redan avbruten som `stoppad_fore_start:<orsak>`.
+     Flödet avslutar utan claim och utan `zeus_moln_klar`.
+   - **Claimen ger ingen rad.** Avsluta med `zeus_moln_klar(korning_id, 'avbruten', sekunder,
+     'ej_claimad')`.
+
+   I båda fallen, och när starten uteblev, får uppdraget en ny begäran med samma försök. Högst tre
+   sådana per timme, annars väntar kön.
 2. **Tobias:**
    - slår på pg_net;
    - lägger en finkornig GitHub-token med bara *Actions: write* på Carneteg/Project-Zeus i Vault
