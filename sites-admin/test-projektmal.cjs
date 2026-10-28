@@ -29,6 +29,18 @@ assert.deepEqual(source.match(/sb\.rpc\('([a-z_]+)'/g),["sb.rpc('zeus_projektmal
 assert(source.includes("'1':{enhet:'betalda_kop',kalla:'stripe'")&&source.includes("'2':{enhet:'besokare',kalla:'besok'"),'två källor: betalda köp via Stripe och besök via besöksräknaren');
 assert(source.includes('p_enhet:typ.enhet,p_kalla:typ.kalla'),'enhet och källa följer valet, aldrig en blandning');
 assert(source.includes('args={p_projekt:pid,p_mal:null,p_enhet:null,p_kalla:null}')&&source.includes("harMal&&val.trim()==='0'"),'ett befintligt mål kan tas bort (p_mal null), bara när det finns ett');
+// En ändring i taget per projekt: ett andra klick medan anropet pågår startar inget nytt anrop.
+{
+  const c2={sb:null,schemaCheck:()=>true,RPC_SCHEMAS:{},projektRitaOmBevaraFokus(){},prompt:()=>{c2.fragor++;return null;},confirm:()=>true,fragor:0,
+    document:{addEventListener(){}}};
+  vm.createContext(c2);
+  vm.runInContext(source.replace(/@contract\([^)]*\)/g,'{}')+';this.satt=projektMalSatt;this.sparar=projektMalSparar;this.medd=()=>projektMalMeddelande;',c2);
+  c2.sparar.add('p1');
+  c2.satt('p1');
+  assert.equal(c2.fragor,0,'ingen ny fråga medan ett anrop pågår');
+  assert.match(c2.medd().text,/sparas/);
+  assert(source.includes('finally{projektMalSparar.delete(pid);}'),'spärren släpps även när anropet misslyckas');
+}
 assert(!/service_role|SUPABASE_SERVICE|\)\.(insert|update|upsert|delete)\(/.test(source),'ingen servernyckel och ingen direkt skrivning');
 assert(source.includes('var projektMalCache')&&source.includes('if(!projektMalCache)return null;'),'sidhuvudet kan ritas innan modulen har laddats');
 assert(huvud.includes("typeof projektMalLas==='function'?projektMalLas(pid):null"),'sidhuvudet klarar sig utan 24e');
