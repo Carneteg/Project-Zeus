@@ -141,7 +141,8 @@
     "168",
     "169",
     "170",
-    "172"
+    "172",
+    "173"
   ],
   "driftordning": {
     "131": "Före installation måste även claim_specific_task_ws i migration 158 få samma zeus_uppdrag_projekt_saknas-villkor; annars får 131 inte installeras i drift. Om 172 är installerad ska även zeus_moln_nasta_uppdrag få samma villkor, annars begärs och betalas molnkörningar för uppdrag som inte kan claimas.",
@@ -164,6 +165,7 @@
     "168": "Kör efter exakt granskad 163/164/165/166/167. Inför PostgreSQL-ägd replayledger för Kain-leveranser; ingen launcher eller produktion aktiveras. Kräver full exakt-head CI, oberoende review, verkliga samtidighetsprov, cross-job/cross-attempt, lost ACK, fel hash/profil/bas, RLS/ACL/search_path, append-only audit och okänd effekt fail-closed före installation.",
     "169": "Ägarbeslut att avveckla Kain. Installeras bara i den fullständiga ordnade kedjan 160 → 170 i ett samordnat fönster med Växeln på governance v2; aldrig som kortväg direkt efter 159 (Claude-granskning av #261: då kan 161, 166, 167 och 170 inte installeras senare och 163 aktiverar v1 medan Växeln skickar v2). Pensionerar Kain-ytorna från 149–168. Arkiverar Kain-payload owner-only, bevarar central okand_kostnad och tar bort tabeller/RPC:er. DROP/normalisering kräver exakt SQL, återställd dry run, full CI, oberoende review, Security/Performance Advisor och nytt uttryckligt ägargodkännande före produktion. Edge-undeploy och hostavinstallation verifieras separat.",
     "170": "Kör sist i den fullständiga ordnade kedjan 160 → 170 (efter 169). Rättar Claudes DB-granskning av 167 och Codex P1 på #263 (2026-10-27): bindning bara av ett pending bygge som aldrig claimats, molnguarden prövar identitet vid INSERT/identitetsbyte så zeus_moln_bygge_svep inte kan fastna, misslyckad kan bokas utan grön preview bara när körningen saknar molnrad eller har terminalt opublicerade rader, och zeus_v5_pilot_avbryt frisläpper en kedja som aldrig dispatchades och vars bundna bygge stoppades före claim. Kräver full CI, oberoende Codex-granskning på exakt head och isolerat prov före produktion. Ingen aktivering.",
-    "172": "Kör efter 171. Ingenting slås på: exekverare.molnet är av. Före aktivering: Codex del i molnflödet (korning_id som indata, zeus_moln_start före claim, zeus_moln_klar i finally), pg_net påslaget och GitHub-token zeus_github_dispatch i Vault (Tobias), samt att miljön zeus-cloud inte kräver manuellt godkännande per körning. Om 131 redan är i drift måste zeus_moln_nasta_uppdrag få 131:s zeus_uppdrag_projekt_saknas-villkor i samma installation; annars får 172 inte installeras i drift."
+    "172": "Kör efter 171. Ingenting slås på: exekverare.molnet är av. Före aktivering: Codex del i molnflödet (korning_id som indata, zeus_moln_start före claim, zeus_moln_klar i finally), pg_net påslaget och GitHub-token zeus_github_dispatch i Vault (Tobias), samt att miljön zeus-cloud inte kräver manuellt godkännande per körning. Om 131 redan är i drift måste zeus_moln_nasta_uppdrag få 131:s zeus_uppdrag_projekt_saknas-villkor i samma installation; annars får 172 inte installeras i drift.",
+    "173": "Kör efter 172. Lägger bara till docs/rad i sökvägsregeln zeus_cloud_files_path_check (047), så att molnet kan spara Rådets analyser (cloud_runtime.py PREFIXES sedan 3604b72). Självtest zeus_selftest_moln_rad_filer 3/3. Inga data ändras."
   }
 }
