@@ -90,6 +90,7 @@ class FejkadSupabase:
         self.raderade_filer = []
         # 121: en worker online som kan läsa filer; utan den är uppladdningen stängd.
         self.uppgifter = []
+        self.godkannanden = []  # agent_approvals: godkännanden för uppdrag (slice 4 beslutar dem i Översikten)
         self.workers = [{"name": "tobias-pc-1", "enabled": True, "last_seen_at": nu(),
                          "capabilities": ["board", "nudge", "ide_underlag"]}]
 
@@ -321,9 +322,17 @@ class FejkadSupabase:
     def _tabell(self, route, tabell, q, req):
         if req.method == "OPTIONS":
             return self._cors(route)
+        if tabell == "agent_approvals" and req.method == "PATCH":
+            ident = q.get("id", [""])[0].removeprefix("eq.")
+            for g in self.godkannanden:
+                if g["id"] == ident:
+                    g.update(json.loads(req.post_data or "{}"))
+            return self._json(route, [], 200)
         if req.method != "GET" and req.method != "HEAD":
             return self._json(route, [], 201)
-        if tabell == "zeus_ide_underlag_status":
+        if tabell == "agent_approvals":
+            rader = [g for g in self.godkannanden if "status" not in q or g["status"] == q["status"][0].removeprefix("eq.")]
+        elif tabell == "zeus_ide_underlag_status":
             rader = [{k: v for k, v in u.items() if not k.startswith("_")} for u in self.underlag]
         elif tabell == "zeus_systemkarta_status":
             rader = list(self.kartor)
@@ -1186,18 +1195,59 @@ class ResaIdeFranFil(unittest.TestCase):
                                 "phase_since": nu(), "created_at": nu(), "thesis": "Testprojekt"})
         self._logga_in()
         p.goto(HEM + "#overview")
-        p.wait_for_selector(f"#view-overview .d2o-rad[href='#projekt/{pid}']", timeout=15000)
-        self.assertIn("Bokningssida", p.inner_text("#view-overview .d2o-projektlista"))
         mer = "#view-overview > details.d2o-mer"
+        p.wait_for_selector(mer + f" .d2o-rad[href='#projekt/{pid}']", state="attached", timeout=15000)
+        self.assertIn("Bokningssida", p.text_content("#view-overview .d2o-projektlista"))
         self.assertEqual(p.locator(mer + " #timeLog").count(), 1)
         self.assertEqual(p.locator(mer + " .command-status").count(), 1)
         self.assertEqual(p.locator(mer + " #overviewGates").count(), 1)
+        self.assertEqual(p.locator(mer + " .d2o-projekt").count(), 1, "projektraderna ligger under Mer i översikten (slice 4)")
         self.assertTrue(p.is_hidden("#timeLog"))
         p.click(mer + " > summary")
         self.assertTrue(p.is_visible("#timeLog"))
         p.click(f"#view-overview .d2o-rad[href='#projekt/{pid}']")
         p.wait_for_function(f"location.hash === '#projekt/{pid}'")
         p.wait_for_selector("#view-projekt .d2p-namn h2:has-text('Bokningssida')", timeout=15000)
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    def test_overview_leads_with_decisions_now_and_three_numbers(self):
+        """Slice 4 (docs/plan/KOMMANDOBRYGGAN-OVERTAGANDE-2026-10-28.md): Översikten börjar med Vad väntar på dig,
+        en rad per beslut med statuschip och en primär åtgärd. Ett godkännande fattas utan att lämna vyn.
+        Vad händer nu har högst tre rader, vyn visar exakt tre siffror och inga uppdateringsknappar."""
+        p = self.page
+        self.db.lagg_till_ide("Bokningsbot för frisörer", "vantar_godkannande", board_kod="KÖR", board_version=1,
+                              board_utlatande="KÖR.", board_sha="b" * 64)
+        self.db.godkannanden.append({"id": str(uuid.uuid4()), "task_id": None, "status": "pending", "created_at": nu(),
+                                     "action": "Skicka mejl till tio kunder", "description": "Utskicket kräver ditt godkännande."})
+        self._logga_in()
+        p.goto(HEM + "#overview")
+        p.wait_for_selector("#vantarPaDig .beslut-rad:has-text('Bokningsbot för frisörer')", timeout=15000)
+        self.assertEqual(p.evaluate("document.querySelector('#view-overview').firstElementChild.id"), "vantarPaDig")
+        rad = p.locator("#vantarPaDig .beslut-rad:has-text('Bokningsbot för frisörer')")
+        self.assertEqual(rad.locator(".statuschip").inner_text().strip(), "Behöver dig")
+        self.assertIn("rekommenderar: Kör", rad.inner_text())
+        self.assertEqual(rad.locator(".beslut-atgard").get_attribute("href"), "#ideas")
+        # Godkännandet fattas på plats, i Översikten.
+        p.wait_for_selector("#vantarPaDig [data-approve]", timeout=15000)
+        self.assertIn("Skicka mejl till tio kunder", p.inner_text("#vantarPaDig"))
+        p.click("#vantarPaDig [data-approve]")
+        p.wait_for_function("!document.querySelector('#vantarPaDig [data-approve]')", timeout=15000)
+        self.assertEqual(self.db.godkannanden[0]["status"], "approved")
+        self.assertEqual(p.evaluate("location.hash"), "#overview", "beslutet fattades utan att lämna vyn")
+        # Vad händer nu: tre rader. Tre siffror, okänt aldrig som 0.
+        self.assertEqual(p.locator("#handerNu > li").count(), 3)
+        self.assertEqual([t.strip() for t in p.locator("#treSiffror h3").all_inner_texts()], ["Kör", "Budget denna månad", "Verifierad intäkt"])
+        self.assertEqual(p.locator("#treSiffror strong").nth(1).inner_text().strip(), "Okänt", "budgeten som inte kunde läsas är okänd, inte 0")
+        synliga = p.evaluate("""[...document.querySelectorAll('#view-overview strong, #view-overview .command-shortcut')]
+            .filter(e => e.checkVisibility() && !e.closest('#vantarPaDig')).map(e => e.closest('[id]').id + ':' + e.textContent.trim().slice(0, 30))""")
+        synliga = len(synliga) if len(synliga) == 3 else "; ".join(synliga)
+        self.assertEqual(synliga, 3, "Översikten visar högst tre siffror (resten ligger hopfällt)")
+        # Inga manuella uppdateringsknappar; vyn säger när den uppdaterades.
+        knappar = p.evaluate("""[...document.querySelectorAll('button')].filter(b => b.checkVisibility()
+            && /Uppdatera/.test(b.textContent)).map(b => b.textContent.trim())""")
+        self.assertEqual(knappar, [], "inga synliga Uppdatera-knappar i Översikten")
+        p.wait_for_function("/^Uppdaterad \\d{2}:\\d{2}$/.test(document.getElementById('oversiktUppdaterad').textContent)", timeout=15000)
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
@@ -1217,20 +1267,24 @@ class ResaIdeFranFil(unittest.TestCase):
         self.db.zeus_yta = True
         self._logga_in()
         p.goto(HEM + "#overview")
-        p.wait_for_function("document.querySelector('#view-overview > .d2o-lage [data-oversikt-rad=zeus]')?.innerText.includes('2 pågår')"
-                            " && document.querySelector('#view-overview > .d2o-lage [data-oversikt-rad=projekt]')?.innerText.includes('1 aktivt')", timeout=15000)
-        zeus = p.inner_text("#view-overview [data-oversikt-rad=zeus]")
-        projekt = p.inner_text("#view-overview [data-oversikt-rad=projekt]")
+        # Slice 4: raderna ligger först under "Mer i översikten"; överst står Vad väntar på dig.
+        p.wait_for_function("document.querySelector('#view-overview > .d2o-mer .d2o-lage [data-oversikt-rad=zeus]')?.textContent.includes('2 pågår')"
+                            " && document.querySelector('#view-overview > .d2o-mer .d2o-lage [data-oversikt-rad=projekt]')?.textContent.includes('1 aktivt')", timeout=15000)
+        zeus = p.text_content("#view-overview [data-oversikt-rad=zeus]")
+        projekt = p.text_content("#view-overview [data-oversikt-rad=projekt]")
         self.assertIn("2 pågår · 1 väntar på dig", zeus)
         self.assertIn("1 aktivt · 1 väntar på dig", projekt)
-        genvag = p.inner_text("#view-overview .command-shortcut[href='#nextActionsTitle'] .label")
-        self.assertEqual(genvag.strip(), "Beslut som väntar", "beslutskortet heter inte väntar på dig")
-        self.assertEqual(p.evaluate("document.querySelector('#view-overview').firstElementChild.className"), "d2o-lage",
-                         "raderna står överst i Översikten")
+        self.assertEqual(p.evaluate("document.querySelector('#view-overview').firstElementChild.id"), "vantarPaDig",
+                         "Vad väntar på dig står överst i Översikten")
+        self.assertEqual(p.evaluate("document.querySelector('#view-overview > .d2o-mer > summary').nextElementSibling.className"), "d2o-lage",
+                         "raderna står först under Mer i översikten")
+        p.click("#view-overview > .d2o-mer > summary")
         p.click("#view-overview [data-oversikt-rad=projekt]")
         p.wait_for_function("location.hash === '#projects'")
         p.goto(HEM + "#overview")
-        p.wait_for_selector("#view-overview [data-oversikt-rad=zeus]", timeout=15000)
+        p.wait_for_selector("#view-overview [data-oversikt-rad=zeus]", state="attached", timeout=15000)
+        if not p.evaluate("document.querySelector('#view-overview > .d2o-mer').open"):
+            p.click("#view-overview > .d2o-mer > summary")
         p.click("#view-overview [data-oversikt-rad=zeus]")
         p.wait_for_function("location.hash === '#zeus'")
         p.wait_for_selector("#view-zeus:not([hidden]) #zeusDevelopment", timeout=15000)

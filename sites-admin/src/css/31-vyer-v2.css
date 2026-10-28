@@ -257,3 +257,33 @@ body.d2-projekt .hero{position:absolute;width:1px;height:1px;overflow:hidden;cli
 .vy-relaterade{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-3);margin:var(--space-2) 0 0;font-size:var(--text-md);color:var(--muted)}
 .vy-relaterade a{color:var(--accent);text-decoration:none}
 .vy-relaterade a:hover{text-decoration:underline}
+/* Slice 4: Översikten. Vad väntar på dig, vad händer nu och tre siffror (js/25-oversikt-v2.js). */
+.oversikt-beslut h2,.oversikt-nu h2{font-size:var(--text-lg);font-weight:600;color:var(--text);text-transform:none;letter-spacing:0;margin:0 0 var(--space-3)}
+.beslut-lista,.nu-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.beslut-rad{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-3) 0;border-top:1px solid var(--border)}
+.beslut-rad:first-child{border-top:0;padding-top:0}
+.beslut-rad>div{flex:1;min-width:0}
+.beslut-rad b{display:block;font-weight:600;overflow-wrap:anywhere}
+.beslut-rad small{display:block;color:var(--muted);font-size:var(--text-sm);margin-top:2px}
+.beslut-atgard{flex:none;display:inline-flex;align-items:center;min-height:36px;padding:0 var(--space-4);border-radius:var(--radius-sm);background:var(--primary);color:var(--primary-ink)!important;font-weight:650;text-decoration:none}
+.beslut-atgard:hover{background:color-mix(in srgb,var(--primary) 88%,var(--text))}
+.beslut-plats{display:flex;flex-direction:column;gap:var(--space-3);margin-top:var(--space-3)}
+.beslut-plats .beslut-grupp h3{font-size:var(--text-sm);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 var(--space-2)}
+#vantarPaDig #card-approvals{padding:0;border:0;background:transparent}
+#vantarPaDig #card-approvals>.fall-knapp{display:none}
+.nu-lista li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding:var(--space-2) 0;border-top:1px solid var(--border)}
+.nu-lista li:first-child{border-top:0}
+.nu-rubrik{color:var(--muted);font-size:var(--text-md)}
+.nu-lista a{color:var(--text);text-decoration:none}
+.oversikt-siffror{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-4);margin:0 0 var(--space-3)}
+.oversikt-siffror article{padding:var(--space-5);border-radius:var(--radius);background:var(--secondary);border:1px solid var(--border);min-width:0}
+.oversikt-siffror h3{margin:0 0 var(--space-2);font-size:var(--text-md);font-weight:500;color:var(--muted)}
+.oversikt-siffror strong{display:block;font-size:var(--text-2xl);font-weight:700;line-height:1.15;color:var(--text);font-variant-numeric:tabular-nums}
+.oversikt-siffror p{margin:var(--space-2) 0 0;font-size:var(--text-sm);color:var(--muted)}
+.siffra-stapel{height:6px;border-radius:999px;background:var(--border);margin-top:var(--space-3);overflow:hidden}
+.siffra-stapel span{display:block;height:100%;border-radius:999px;background:var(--primary)}
+.oversikt-uppdaterad{margin:0 0 var(--space-5);font-size:var(--text-sm)}
+/* Inga manuella uppdateringsknappar i Översikten; vyn läses om automatiskt. */
+body:has(#view-overview:not([hidden])) #syncRetry,#view-overview #overviewRefresh,#view-overview #timeVerify{display:none!important}
+@media(max-width:900px){.oversikt-siffror{grid-template-columns:1fr}}
+@media(max-width:700px){.beslut-rad{flex-wrap:wrap}.beslut-atgard{width:100%;justify-content:center;min-height:44px}}
