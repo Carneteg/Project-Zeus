@@ -685,6 +685,49 @@ def make_utskick_ops(client, task_id):
             "utskick_skicka": utskick_skicka}
 
 
+def idea_verification_evidence(client, task_id):
+    """Compact, authoritative state for resumed scouting-task verification.
+
+    The verifier must count durable rows for this exact task, not only tool
+    calls that happen to remain in the current attempt's short history.
+    """
+    rows = (client.table("zeus_ideer")
+            .select("id,titel,status,kort,created_at")
+            .eq("bevakning_task_id", task_id)
+            .execute().data or [])
+    ideas = []
+    for row in sorted(rows, key=lambda x: str(x.get("created_at") or "")):
+        kort = row.get("kort") if isinstance(row.get("kort"), dict) else {}
+        demand = []
+        for item in (kort.get("efterfragan") or []):
+            if not isinstance(item, dict):
+                continue
+            demand.append({
+                "signal": item.get("signal"),
+                "kalla": str(item.get("kalla") or "")[:160],
+                "url": str(item.get("url") or "")[:300],
+                "belagg": str(item.get("belagg") or "")[:300],
+            })
+        ideas.append({
+            "id": row.get("id"),
+            "titel": row.get("titel"),
+            "status": row.get("status"),
+            "created_at": row.get("created_at"),
+            "validated_by": "zeus_ide_skapa",
+            "required_fields_present": {
+                field: bool(kort.get(field))
+                for field in IDEA_CARD_FIELDS if field != "github"
+            },
+            "demand_evidence": demand,
+        })
+    return {
+        "source": "zeus_ideer",
+        "task_id": task_id,
+        "count": len(ideas),
+        "ideas": ideas,
+    }
+
+
 def make_idea_ops(client, task_id):
     """{"idea_submit": fn} for a scouting task. The card is checked again by
     zeus_ide_skapa; a refusal is an answer for the agent, not a crash."""
@@ -3222,6 +3265,12 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             log_db_event(client, "task_escalated", {"underkannanden": vaxel.underkannanden},
                          task_id=task_id, worker_id=worker_id)
             print(f"  {vaxel.underkannanden} underkända försök före detta: växeln trappar upp inom budgeten.")
+
+    if (IDEA_SCOUT_MARKER in goal and task.get("schedule_id")
+            and not task.get("rad_id")):
+        extra["verification_evidence"] = (
+            lambda: idea_verification_evidence(client, task_id)
+        )
 
     set_task_status(client, task_id, {
         "status": "running", "started_at": now_iso()

@@ -107,6 +107,42 @@ class IdeaScouting(unittest.TestCase):
     def tearDown(self):
         worker.idempotent = self.saved
 
+    def test_resumed_scout_evidence_counts_durable_ideas_for_the_task(self):
+        rows = [
+            {"id": "i1", "titel": "Första", "status": "analys", "created_at": "1",
+             "kort": {"problem": "p", "malgrupp": "m",
+                      "efterfragan": [{"signal": "kundproblem", "kalla": "K", "url": "https://x",
+                                       "belagg": "Ett belägg"}]}},
+            {"id": "i2", "titel": "Andra", "status": "analys", "created_at": "2",
+             "kort": {"problem": "p2", "efterfragan": []}},
+        ]
+
+        class Query:
+            def select(self, columns):
+                self.columns = columns
+                return self
+            def eq(self, column, value):
+                self.filter = (column, value)
+                return self
+            def execute(self):
+                return Res(rows)
+
+        class DB:
+            def table(self, name):
+                self.name = name
+                self.query = Query()
+                return self.query
+
+        db = DB()
+        evidence = worker.idea_verification_evidence(db, "t1")
+        self.assertEqual(db.name, "zeus_ideer")
+        self.assertEqual(db.query.filter, ("bevakning_task_id", "t1"))
+        self.assertEqual(evidence["task_id"], "t1")
+        self.assertEqual(evidence["count"], 2)
+        self.assertEqual([x["id"] for x in evidence["ideas"]], ["i1", "i2"])
+        self.assertTrue(evidence["ideas"][0]["required_fields_present"]["problem"])
+        self.assertEqual(evidence["ideas"][0]["demand_evidence"][0]["signal"], "kundproblem")
+
     def test_idea_submit_sends_the_card_with_the_scouting_task(self):
         calls = []
 
