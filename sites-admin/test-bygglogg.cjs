@@ -111,14 +111,15 @@ assert(source.includes('#app #zeusDevelopment .bl-filter button[aria-pressed="tr
 const arkCss=fs.readFileSync(__dirname+'/src/css/27-command-architecture.css','utf8');
 for(const k of ['\\.exception-item','\\.lane','\\.lane-item'])assert(!new RegExp(k+'[^{]*\\{[^}]*background:#').test(arkCss),k+' följer temat, inga fasta ljusa bakgrunder i mörkt tema');
 const layout=fs.readFileSync(__dirname+'/src/layout.html','utf8');
-assert(layout.includes('data-view-link="zeus">Zeus bygglogg<'),'Zeus bygglogg finns i sidomenyn');
+const navKalla=fs.readFileSync(__dirname+'/src/js/15-nav.js','utf8');
+assert(navKalla.includes("zeus:{etikett:'Zeus bygglogg'")&&/zeus:\{[^}]*post:'system'\}/.test(navKalla),'Zeus bygglogg nås från menyposten System');
 assert(!layout.includes('data-view-link="utveckling"')&&!layout.includes('data-view-link="ai-work"'),'Utveckling och AI-arbete är inte egna menyval');
 assert(layout.includes('<span id="utveckling" hidden></span>')&&layout.includes('<div id="ai-work">'),'gamla länkar #utveckling och #ai-work landar i bygglogg');
 assert(layout.includes('id="zeusSystemHealth"')&&layout.includes('id="aiWorkDashboard"'),'AI-arbete och systemhälsa ligger kvar i vyn');
 assert(!layout.includes('data-view="ai-work"'),'den separata AI-vyn är borttagen');
 
 const arch=fs.readFileSync(__dirname+'/src/js/27-command-architecture.js','utf8');
-assert(arch.includes("zeus:'Zeus bygglogg'")&&!arch.includes("'ai-work':'AI-arbete'"),'vyns namn är Zeus bygglogg');
+assert(navKalla.includes("zeus:{etikett:'Zeus bygglogg'")&&!navKalla.includes("'ai-work'"),'vyns namn är Zeus bygglogg');
 assert(arch.includes('renderBygglogg();'),'Zeus-vyn ritas av bygglogg');
 assert(arch.includes("faultsOkand?'Status okänd (läsfel)'")&&arch.includes("testsOkand?'Status okänd (läsfel)'"),'systemhälsan visar läsfel som okänt, inte som 0 i felkön eller saknad data');
 

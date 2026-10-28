@@ -90,6 +90,7 @@ class FejkadSupabase:
         self.raderade_filer = []
         # 121: en worker online som kan läsa filer; utan den är uppladdningen stängd.
         self.uppgifter = []
+        self.godkannanden = []  # agent_approvals: godkännanden för uppdrag (slice 4 beslutar dem i Översikten)
         self.workers = [{"name": "tobias-pc-1", "enabled": True, "last_seen_at": nu(),
                          "capabilities": ["board", "nudge", "ide_underlag"]}]
 
@@ -321,9 +322,17 @@ class FejkadSupabase:
     def _tabell(self, route, tabell, q, req):
         if req.method == "OPTIONS":
             return self._cors(route)
+        if tabell == "agent_approvals" and req.method == "PATCH":
+            ident = q.get("id", [""])[0].removeprefix("eq.")
+            for g in self.godkannanden:
+                if g["id"] == ident:
+                    g.update(json.loads(req.post_data or "{}"))
+            return self._json(route, [], 200)
         if req.method != "GET" and req.method != "HEAD":
             return self._json(route, [], 201)
-        if tabell == "zeus_ide_underlag_status":
+        if tabell == "agent_approvals":
+            rader = [g for g in self.godkannanden if "status" not in q or g["status"] == q["status"][0].removeprefix("eq.")]
+        elif tabell == "zeus_ide_underlag_status":
             rader = [{k: v for k, v in u.items() if not k.startswith("_")} for u in self.underlag]
         elif tabell == "zeus_systemkarta_status":
             rader = list(self.kartor)
@@ -1011,15 +1020,20 @@ class ResaIdeFranFil(unittest.TestCase):
                                               "status": "saknas", "atgard": "Välj sms-leverantör", "utforande": "blockerat"}]}})
         self._logga_in()
         p.goto(HEM + f"#projekt/{pid}")
-        p.wait_for_function("document.querySelector('#view-projekt .pjo')?.innerText.includes('Sms-påminnelser')", timeout=15000)
+        # Slice 5: fliken Plan är förvald och visar fas, mål och det som väntar på dig; sidhuvudet visar vad Zeus gör nu.
+        p.wait_for_function("document.querySelector('#view-projekt .pjo')?.innerText.includes('Väntar på dig · 1')", timeout=15000)
+        self.assertEqual([t.split()[0] for t in p.locator("#view-projekt .pjo-flikar [role=tab]").all_inner_texts()],
+                         ["Plan", "Bygge", "Marknad", "Försäljning", "Support"])
+        plan = p.inner_text("#view-projekt .pjo")
+        self.assertIn("Fas: Bygge", plan)
+        self.assertIn("Mål: 100 betalande kunder", plan)
+        self.assertIn("Trolig total: 260 kr", plan)
+        self.assertIn("Godkänn produktkraven", plan)
+        p.wait_for_function("document.querySelector('#view-projekt .pjh')?.innerText.includes('Zeus arbetar nu med')", timeout=15000)
         huvud = p.inner_text("#view-projekt .pjh")
-        self.assertIn("Fas: Bygge", huvud)
-        self.assertIn("Mål: 100 betalande kunder", huvud)
-        self.assertIn("Trolig total: 260 kr", huvud)
-        self.assertIn("Väntar på dig · 1", huvud)
-        self.assertIn("Godkänn produktkraven", huvud)
-        self.assertIn("Zeus arbetar nu med", huvud)
         self.assertIn("Bygg betalflöde", huvud)
+        p.click("#view-projekt [data-pj-omrade=produkt]")
+        p.wait_for_function("document.querySelector('#view-projekt .pjo')?.innerText.includes('Sms-påminnelser')", timeout=15000)
         byggt = p.inner_text("#view-projekt .pjo [data-pj-kolumn=byggt]")
         pagar = p.inner_text("#view-projekt .pjo [data-pj-kolumn=pagar]")
         self.assertIn("Bokningssida", byggt)
@@ -1039,13 +1053,25 @@ class ResaIdeFranFil(unittest.TestCase):
         p.keyboard.press("End")
         p.wait_for_function("document.activeElement?.dataset?.pjOmrade==='support'")
         p.keyboard.press("Home")
-        p.wait_for_function("document.activeElement?.dataset?.pjOmrade==='produkt'")
+        p.wait_for_function("document.activeElement?.dataset?.pjOmrade==='plan'")
         p.click("#view-projekt [data-pj-omrade=marknad]")
         p.wait_for_function("document.querySelector('#view-projekt [data-pj-omrade=marknad]').getAttribute('aria-selected')==='true'")
         self.assertIn("Lanseringsinlägg på LinkedIn", p.inner_text("#view-projekt .pjo [data-pj-kolumn=byggt]"))
         p.click("#view-projekt [data-pj-omrade=support]")
         p.wait_for_function("document.querySelector('#view-projekt .pjo').innerText.includes('Support är ej igång')")
+        self.assertIn("Ingen support är kopplad än", p.inner_text("#view-projekt .pjo"))
         self.assertEqual(p.locator("#view-projekt .pjo [data-pj-kolumn]").count(), 0)
+        # Försäljning utan något registrerat förklarar varför, och leder till Kunder.
+        p.click("#view-projekt [data-pj-omrade=forsaljning]")
+        p.wait_for_function("document.querySelector('#view-projekt .pjo').innerText.includes('Ingen betallänk än')")
+        self.assertEqual(p.get_attribute("#view-projekt .pjo-kunder-lank", "href"), "#outreach")
+        # Pausa: en bekräftelsemodal; Escape stänger utan att något skickas.
+        p.click("#view-projekt [data-pj-paus]")
+        p.wait_for_selector("dialog.pj-paus-dialog[open]")
+        self.assertIn("Pausa projektet?", p.inner_text("dialog.pj-paus-dialog"))
+        p.keyboard.press("Escape")
+        p.wait_for_selector("dialog.pj-paus-dialog:not([open])", state="attached")
+        self.assertNotIn("zeus_projekt_pausa", [x[1].rsplit("/", 1)[-1] for x in self.db.anrop], "Escape pausar inte")
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
@@ -1132,7 +1158,7 @@ class ResaIdeFranFil(unittest.TestCase):
                                               "status": "saknas", "atgard": "Välj sms-leverantör", "utforande": "blockerat"}]}})
         self._logga_in()
         p.goto(HEM + "#projects")
-        p.wait_for_function("document.querySelector('#pfTabell tr[data-pft-projekt] [aria-label^=\"Produkt: 1 byggt\"]')"
+        p.wait_for_function("document.querySelector('#pfTabell tr[data-pft-projekt] .statuschip')"
                             " && document.querySelector('#pfTabell .pft-dig')", timeout=15000)
         tabell = p.inner_text("#pfTabell")
         self.assertIn("Aktiva · 1", tabell)
@@ -1143,8 +1169,11 @@ class ResaIdeFranFil(unittest.TestCase):
         rad = p.locator(f"#pfTabell tr[data-pft-projekt='{pid}']")
         self.assertIn("Bygge", rad.inner_text())
         self.assertIn("Väntar på dig: Godkänn produktkraven", rad.inner_text())
-        self.assertEqual(rad.locator("[aria-label^='Marknadsföring: 0 byggt, 1 pågår']").count(), 1)
-        self.assertIn("ej igång", rad.inner_text())
+        # Slice 5: Hälsa och Budget bygge i stället för områdenas tal (de står i projektets flikar).
+        self.assertEqual([t.strip() for t in p.locator("#pfTabell thead th").all_inner_texts()],
+                         ["PROJEKT", "FAS", "HÄLSA", "BUDGET BYGGE", "INTÄKT", "NÄSTA STEG"])
+        self.assertEqual(rad.locator(".statuschip").inner_text().strip(), "Behöver dig")
+        self.assertRegex(rad.inner_text(), r"120\s*kr av 300\s*kr")
         # Tangentbord: filterknappen behåller fokus efter omritningen.
         p.focus("#pfTabell [data-pft-filter=pausad]")
         p.keyboard.press("Enter")
@@ -1153,7 +1182,7 @@ class ResaIdeFranFil(unittest.TestCase):
         p.click("#pfTabell [data-pft-filter=aktiv]")
         p.locator(f"#pfTabell tr[data-pft-projekt='{pid}'] td").nth(1).click()
         p.wait_for_function(f"location.hash==='#projekt/{pid}'", timeout=15000)
-        p.wait_for_function("document.querySelector('#view-projekt .pjh')?.innerText.includes('Fas: Bygge')", timeout=15000)
+        p.wait_for_function("document.querySelector('#view-projekt .pjo')?.innerText.includes('Fas: Bygge')", timeout=15000)
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
@@ -1186,18 +1215,59 @@ class ResaIdeFranFil(unittest.TestCase):
                                 "phase_since": nu(), "created_at": nu(), "thesis": "Testprojekt"})
         self._logga_in()
         p.goto(HEM + "#overview")
-        p.wait_for_selector(f"#view-overview .d2o-rad[href='#projekt/{pid}']", timeout=15000)
-        self.assertIn("Bokningssida", p.inner_text("#view-overview .d2o-projektlista"))
         mer = "#view-overview > details.d2o-mer"
+        p.wait_for_selector(mer + f" .d2o-rad[href='#projekt/{pid}']", state="attached", timeout=15000)
+        self.assertIn("Bokningssida", p.text_content("#view-overview .d2o-projektlista"))
         self.assertEqual(p.locator(mer + " #timeLog").count(), 1)
         self.assertEqual(p.locator(mer + " .command-status").count(), 1)
         self.assertEqual(p.locator(mer + " #overviewGates").count(), 1)
+        self.assertEqual(p.locator(mer + " .d2o-projekt").count(), 1, "projektraderna ligger under Mer i översikten (slice 4)")
         self.assertTrue(p.is_hidden("#timeLog"))
         p.click(mer + " > summary")
         self.assertTrue(p.is_visible("#timeLog"))
         p.click(f"#view-overview .d2o-rad[href='#projekt/{pid}']")
         p.wait_for_function(f"location.hash === '#projekt/{pid}'")
         p.wait_for_selector("#view-projekt .d2p-namn h2:has-text('Bokningssida')", timeout=15000)
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    def test_overview_leads_with_decisions_now_and_three_numbers(self):
+        """Slice 4 (docs/plan/KOMMANDOBRYGGAN-OVERTAGANDE-2026-10-28.md): Översikten börjar med Vad väntar på dig,
+        en rad per beslut med statuschip och en primär åtgärd. Ett godkännande fattas utan att lämna vyn.
+        Vad händer nu har högst tre rader, vyn visar exakt tre siffror och inga uppdateringsknappar."""
+        p = self.page
+        self.db.lagg_till_ide("Bokningsbot för frisörer", "vantar_godkannande", board_kod="KÖR", board_version=1,
+                              board_utlatande="KÖR.", board_sha="b" * 64)
+        self.db.godkannanden.append({"id": str(uuid.uuid4()), "task_id": None, "status": "pending", "created_at": nu(),
+                                     "action": "Skicka mejl till tio kunder", "description": "Utskicket kräver ditt godkännande."})
+        self._logga_in()
+        p.goto(HEM + "#overview")
+        p.wait_for_selector("#vantarPaDig .beslut-rad:has-text('Bokningsbot för frisörer')", timeout=15000)
+        self.assertEqual(p.evaluate("document.querySelector('#view-overview').firstElementChild.id"), "vantarPaDig")
+        rad = p.locator("#vantarPaDig .beslut-rad:has-text('Bokningsbot för frisörer')")
+        self.assertEqual(rad.locator(".statuschip").inner_text().strip(), "Behöver dig")
+        self.assertIn("rekommenderar: Kör", rad.inner_text())
+        self.assertEqual(rad.locator(".beslut-atgard").get_attribute("href"), "#ideas")
+        # Godkännandet fattas på plats, i Översikten.
+        p.wait_for_selector("#vantarPaDig [data-approve]", timeout=15000)
+        self.assertIn("Skicka mejl till tio kunder", p.inner_text("#vantarPaDig"))
+        p.click("#vantarPaDig [data-approve]")
+        p.wait_for_function("!document.querySelector('#vantarPaDig [data-approve]')", timeout=15000)
+        self.assertEqual(self.db.godkannanden[0]["status"], "approved")
+        self.assertEqual(p.evaluate("location.hash"), "#overview", "beslutet fattades utan att lämna vyn")
+        # Vad händer nu: tre rader. Tre siffror, okänt aldrig som 0.
+        self.assertEqual(p.locator("#handerNu > li").count(), 3)
+        self.assertEqual([t.strip() for t in p.locator("#treSiffror h3").all_inner_texts()], ["Kör", "Budget denna månad", "Verifierad intäkt"])
+        self.assertEqual(p.locator("#treSiffror strong").nth(1).inner_text().strip(), "Okänt", "budgeten som inte kunde läsas är okänd, inte 0")
+        synliga = p.evaluate("""[...document.querySelectorAll('#view-overview strong, #view-overview .command-shortcut')]
+            .filter(e => e.checkVisibility() && !e.closest('#vantarPaDig')).map(e => e.closest('[id]').id + ':' + e.textContent.trim().slice(0, 30))""")
+        synliga = len(synliga) if len(synliga) == 3 else "; ".join(synliga)
+        self.assertEqual(synliga, 3, "Översikten visar högst tre siffror (resten ligger hopfällt)")
+        # Inga manuella uppdateringsknappar; vyn säger när den uppdaterades.
+        knappar = p.evaluate("""[...document.querySelectorAll('button')].filter(b => b.checkVisibility()
+            && /Uppdatera/.test(b.textContent)).map(b => b.textContent.trim())""")
+        self.assertEqual(knappar, [], "inga synliga Uppdatera-knappar i Översikten")
+        p.wait_for_function("/^Uppdaterad \\d{2}:\\d{2}$/.test(document.getElementById('oversiktUppdaterad').textContent)", timeout=15000)
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
@@ -1217,20 +1287,24 @@ class ResaIdeFranFil(unittest.TestCase):
         self.db.zeus_yta = True
         self._logga_in()
         p.goto(HEM + "#overview")
-        p.wait_for_function("document.querySelector('#view-overview > .d2o-lage [data-oversikt-rad=zeus]')?.innerText.includes('2 pågår')"
-                            " && document.querySelector('#view-overview > .d2o-lage [data-oversikt-rad=projekt]')?.innerText.includes('1 aktivt')", timeout=15000)
-        zeus = p.inner_text("#view-overview [data-oversikt-rad=zeus]")
-        projekt = p.inner_text("#view-overview [data-oversikt-rad=projekt]")
+        # Slice 4: raderna ligger först under "Mer i översikten"; överst står Vad väntar på dig.
+        p.wait_for_function("document.querySelector('#view-overview > .d2o-mer .d2o-lage [data-oversikt-rad=zeus]')?.textContent.includes('2 pågår')"
+                            " && document.querySelector('#view-overview > .d2o-mer .d2o-lage [data-oversikt-rad=projekt]')?.textContent.includes('1 aktivt')", timeout=15000)
+        zeus = p.text_content("#view-overview [data-oversikt-rad=zeus]")
+        projekt = p.text_content("#view-overview [data-oversikt-rad=projekt]")
         self.assertIn("2 pågår · 1 väntar på dig", zeus)
         self.assertIn("1 aktivt · 1 väntar på dig", projekt)
-        genvag = p.inner_text("#view-overview .command-shortcut[href='#nextActionsTitle'] .label")
-        self.assertEqual(genvag.strip(), "Beslut som väntar", "beslutskortet heter inte väntar på dig")
-        self.assertEqual(p.evaluate("document.querySelector('#view-overview').firstElementChild.className"), "d2o-lage",
-                         "raderna står överst i Översikten")
+        self.assertEqual(p.evaluate("document.querySelector('#view-overview').firstElementChild.id"), "vantarPaDig",
+                         "Vad väntar på dig står överst i Översikten")
+        self.assertEqual(p.evaluate("document.querySelector('#view-overview > .d2o-mer > summary').nextElementSibling.className"), "d2o-lage",
+                         "raderna står först under Mer i översikten")
+        p.click("#view-overview > .d2o-mer > summary")
         p.click("#view-overview [data-oversikt-rad=projekt]")
         p.wait_for_function("location.hash === '#projects'")
         p.goto(HEM + "#overview")
-        p.wait_for_selector("#view-overview [data-oversikt-rad=zeus]", timeout=15000)
+        p.wait_for_selector("#view-overview [data-oversikt-rad=zeus]", state="attached", timeout=15000)
+        if not p.evaluate("document.querySelector('#view-overview > .d2o-mer').open"):
+            p.click("#view-overview > .d2o-mer > summary")
         p.click("#view-overview [data-oversikt-rad=zeus]")
         p.wait_for_function("location.hash === '#zeus'")
         p.wait_for_selector("#view-zeus:not([hidden]) #zeusDevelopment", timeout=15000)
@@ -1261,7 +1335,10 @@ class ResaIdeFranFil(unittest.TestCase):
         p.goto(HEM + "#zeus")
         p.wait_for_function("document.querySelector('#zeusDevelopment .bl-dig')?.innerText.includes('Väntar på dig · 1')", timeout=15000)
         self.assertEqual(p.locator("nav a[data-view-link='utveckling'], nav a[data-view-link='ai-work']").count(), 0)
-        self.assertIn("Zeus bygglogg", p.inner_text("a[data-view-link='zeus']"))
+        # Slice 3: bygglogg hör till menyposten System och har ingen egen menypost.
+        self.assertEqual(p.locator("nav a[data-view-link='zeus']").count(), 0)
+        self.assertEqual(p.get_attribute("nav a[data-view-link='system']", "aria-current"), "page")
+        self.assertEqual(p.inner_text("#viewTitle"), "Zeus bygglogg")
         dig = p.inner_text("#zeusDevelopment .bl-dig")
         self.assertIn("Väntar på dig · 1", dig)
         self.assertIn("Samlad drift 160–170", dig)
@@ -1408,9 +1485,9 @@ class ResaIdeFranFil(unittest.TestCase):
         self._logga_in()
         p.wait_for_selector("#vyFlikar .vy-flik.aktiv a[href='#overview']")
         p.click("#vyFlikar .vy-flik-meny summary")
-        p.click("#vyFlikar .vy-flik-meny a[href='#costs']")
+        p.click("#vyFlikar .vy-flik-meny a[href='#pengar']")
         p.wait_for_selector("#view-costs:not([hidden])")
-        self.assertIn("Kostnader", p.inner_text("#vyFlikar .vy-flik.aktiv a"))
+        self.assertIn("Pengar", p.inner_text("#vyFlikar .vy-flik.aktiv a"))
         self.assertEqual(p.locator("#vyFlikar .vy-flik").count(), 2)
 
         # Minimera kortet i Kostnader; reglagen göms men rubriken står kvar.
@@ -1435,16 +1512,18 @@ class ResaIdeFranFil(unittest.TestCase):
         p.reload()
         p.wait_for_selector("#app:not(.hidden)", timeout=15000)
         self.assertEqual(p.locator("#vyFlikar .vy-flik").count(), 3)
+        # Den gamla adressen #costs leder till Pengar, och adressen byts.
         p.goto(HEM + "#costs")
+        p.wait_for_function("location.hash === '#pengar'")
         p.wait_for_selector(kort + ".minimerad > .fall-knapp[aria-expanded=false]")
         p.click("#view-costs [data-fall-alla='0']")
         self.assertTrue(p.is_visible("#costMonth"))
 
         # Stäng den aktiva fliken: grannfliken öppnas. Sista fliken kan inte stängas.
         p.click("#vyFlikar .vy-flik.aktiv .vy-flik-stang")
-        p.wait_for_function("location.hash !== '#costs' && document.querySelectorAll('#vyFlikar .vy-flik').length === 2")
-        self.assertFalse(p.locator("#vyFlikar .vy-flik a[href='#costs']").count())
-        self.assertTrue(p.locator(".vy-flik-meny a[href='#costs']").count(), "stängd vy går att öppna igen via +")
+        p.wait_for_function("location.hash !== '#pengar' && document.querySelectorAll('#vyFlikar .vy-flik').length === 2")
+        self.assertFalse(p.locator("#vyFlikar .vy-flik a[href='#pengar']").count())
+        self.assertTrue(p.locator(".vy-flik-meny a[href='#pengar']").count(), "stängd vy går att öppna igen via +")
         p.click("#vyFlikar .vy-flik-stang >> nth=0")
         p.wait_for_function("document.querySelectorAll('#vyFlikar .vy-flik').length === 1")
         self.assertEqual(p.locator("#vyFlikar .vy-flik-stang").count(), 0)

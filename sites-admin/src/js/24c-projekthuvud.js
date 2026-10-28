@@ -5,6 +5,8 @@
 // som redan finns: portföljen (board_projects), projektets uppdrag (agent_tasks via board_project_id eller
 // projekt_id), förloppet (133), systemkartan (123) och tilläggen (143). Support har ingen källa ännu och visas som ej igång. Läsfel visas som okänt.
 const PROJEKT_OMRADEN={produkt:'Produkt',marknad:'Marknadsföring',forsaljning:'Försäljning',support:'Support'};
+// Slice 5: projektets flikar. Plan först; områdena behåller sina nycklar men heter som i designen.
+const PROJEKT_FLIKAR={plan:'Plan',produkt:'Bygge',marknad:'Marknad',forsaljning:'Försäljning',support:'Support'};
 const PROJEKT_KOLUMNER={byggt:'Byggt',pagar:'Pågår och ska byggas',backlogg:'Backlogg'};
 const PROJEKT_KOMPONENT={finns:'Finns',delvis:'Delvis',saknas:'Saknas'};
 
@@ -159,41 +161,46 @@ const projektHuvudStil=document.createElement('style');
 projektHuvudStil.textContent=`
 .pjh{display:grid;gap:10px}
 .pjh-meta{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;font-size:14px;color:var(--muted)}.pjh-meta b{color:var(--text);font-weight:600}
-.pjh-meta b.pjh-okand{color:var(--amber)}.pjh-meta small{font-size:12px}
+.pjh-meta b.pjh-okand{color:var(--warn)}.pjh-meta small{font-size:12px}
 #app .pjh .pjh-mal{padding:2px 10px!important;font-size:12px!important;border-radius:999px!important}
 .pjh-malsvar{margin:0;font-size:13px;color:var(--muted)}
-.pjh-dig{border:1px solid color-mix(in srgb,var(--amber) 45%,transparent);background:color-mix(in srgb,var(--amber) 12%,transparent);border-radius:10px;padding:9px 13px}
-.pjh-dig h3{margin:0 0 4px;font-size:15px;color:var(--amber)}.pjh-dig ul{margin:0;padding-left:18px}
-.pjh-nu{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:10px;padding:9px 13px;font-size:14px}
-.pjh-nu b{color:var(--accent)}.pjh-nu small{color:var(--muted)}
+.pjh-dig{border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);background:color-mix(in srgb,var(--warn) 12%,transparent);border-radius:10px;padding:9px 13px}
+.pjh-dig h3{margin:0 0 4px;font-size:15px;color:var(--warn)}.pjh-dig ul{margin:0;padding-left:18px}
+.pjh-nu{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;background:color-mix(in srgb,var(--primary) 12%,transparent);border-radius:10px;padding:9px 13px;font-size:14px}
+.pjh-nu b{color:var(--primary)}.pjh-nu small{color:var(--muted)}
 .pjo{margin-top:18px;display:grid;gap:10px}
 .pjo-flikar{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--border)}
 /* Temat sätter alla knappar med !important (09-dimmig-mork, 10-projektflikar); flikarna ska se ut som flikar. */
 #app .pjo .pjo-flikar button{border:0!important;box-shadow:none!important;border-bottom:2px solid transparent!important;border-radius:0!important;background:none!important;padding:8px 14px!important;margin-bottom:-1px;color:var(--muted)!important;font-weight:500;display:inline-flex;gap:8px;align-items:center}
-#app .pjo .pjo-flikar button[aria-selected="true"]{color:var(--text)!important;border-bottom-color:var(--accent)!important;font-weight:600}
+#app .pjo .pjo-flikar button[aria-selected="true"]{color:var(--text)!important;border-bottom-color:var(--primary)!important;font-weight:600}
 .pjo-flikar small{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:400}
 .pjo-banor{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.pjo-bana{min-width:0;border:1px solid var(--border);border-radius:12px;padding:10px;background:var(--bg);display:grid;gap:8px;align-content:start}
+.pjo-bana{min-width:0;border:1px solid var(--border);border-radius:12px;padding:10px;background:var(--background);display:grid;gap:8px;align-content:start}
 .pjo-bana h4{margin:0;display:flex;justify-content:space-between;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
-.pjo-post{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:8px 10px;display:grid;gap:3px;min-width:0}
+.pjo-post{background:var(--secondary);border:1px solid var(--border);border-radius:8px;padding:8px 10px;display:grid;gap:3px;min-width:0}
 .pjo-post b{font-weight:600;overflow-wrap:anywhere}.pjo-post small{color:var(--muted);font-size:12px}
-.pjo-tom{color:var(--muted);font-size:13px;margin:0}.pjo-not{color:var(--muted);font-size:13px;margin:0}.pjo-fel{color:var(--red)}
-.pjo-panel{display:grid;gap:10px}.pjo-panel:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+.pjo-tom{color:var(--muted);font-size:13px;margin:0}.pjo-not{color:var(--muted);font-size:13px;margin:0}.pjo-fel{color:var(--bad)}
+.pjo-plan{display:grid;gap:12px}.pjo-plan .pjh-dig h4{margin:0 0 6px;font-size:14px}.pjo-nasta{margin:0}
+.pjo-kunder{border-top:1px solid var(--border);padding-top:12px;display:grid;gap:6px}.pjo-kunder h4{margin:0;font-size:14px}.pjo-kunder-lank{color:var(--accent)}
+.pjo-panel{display:grid;gap:10px}.pjo-panel:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:8px}
 @media(max-width:900px){.pjo-banor{grid-template-columns:minmax(0,1fr)}}
 `;
 document.head.append(projektHuvudStil);
 
 function projektDatum(v){const d=new Date(v);return Number.isFinite(d.getTime())?d.toLocaleDateString('sv-SE',{day:'numeric',month:'short',timeZone:'Europe/Stockholm'}):'';}
-function projektHuvudHtml(p){
-  const pid=p.id,r=typeof forloppRad==='function'?forloppRad(pid):undefined;
-  const meta=[];
+function projektMetaHtml(p,r){
+  const pid=p.id,meta=[];
   if(p.phase)meta.push('<span>Fas: <b>'+esc(p.phase)+'</b>'+(p.phase_since?' sedan '+esc(projektDatum(p.phase_since)):'')+'</span>');
   const malLas=typeof projektMalLas==='function'?projektMalLas(pid):null,mal=malLas&&!malLas.fel?projektMalText(malLas.rad):null;
   if(mal)meta.push('<span>Mål: <b'+(mal.okand?' class="pjh-okand"':'')+'>'+esc(mal.tal)+'</b>'+(p.goal_deadline?' före '+esc(projektDatum(p.goal_deadline)):'')+' <small>'+esc(mal.kalla)+'</small></span>');
   else if(p.goal_metric)meta.push('<span>Mål: <b>'+esc(p.goal_metric)+'</b>'+(p.goal_deadline?' före '+esc(projektDatum(p.goal_deadline)):'')+'</span>');
   if(malLas&&!malLas.fel&&malLas.rad)meta.push('<button type="button" class="pjh-mal" data-pj-mal="'+esc(pid)+'">'+(mal?'Ändra mål':'Sätt mätbart mål')+'</button>');
   if(r&&Number.isFinite(Number(r.trolig_total_sek)))meta.push('<span>Trolig total: <b>'+esc(Math.round(Number(r.trolig_total_sek)).toLocaleString('sv-SE'))+' kr</b></span>');
-  const dig=projektVantarPaDig(p,r);
+  return meta;
+}
+// Sidhuvudet visar bara vad Zeus gör nu; fas, mål och det som väntar på dig står under fliken Plan.
+function projektHuvudHtml(p){
+  const pid=p.id;
   const nu=projektArbetarNu(pid,projektUppdrag(pid));
   const nuHtml=nu.lage==='okand'
     ?(nu.partiell
@@ -207,10 +214,19 @@ function projektHuvudHtml(p){
     ?'<div class="pjh-nu"><b>Nästa i kön</b><span>'+esc(nu.uppdrag.goal||'Uppdrag utan beskrivning')+'</span><small>'+(nu.fler>0?nu.fler+' till väntar':'väntar på en ledig körning')+'</small></div>'
     :'<div class="pjh-nu"><b>Zeus arbetar inte med projektet just nu</b><small>Inget uppdrag körs eller väntar i kön.</small></div>';
   return '<div class="pjh" aria-label="Projektets läge i korthet">'
-    +(meta.length?'<p class="pjh-meta">'+meta.join('')+'</p>':'')
     +(typeof projektMalMeddelande==='object'&&projektMalMeddelande&&projektMalMeddelande.pid===pid&&projektMalMeddelande.text?'<p class="pjh-malsvar" role="status">'+esc(projektMalMeddelande.text)+'</p>':'')
-    +(dig.length?'<div class="pjh-dig" role="status"><h3>Väntar på dig · '+dig.length+'</h3><ul>'+dig.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')
     +nuHtml+'</div>';
+}
+// Planfliken: fas och mål, det som väntar på dig och nästa steg. Okänt sägs ut.
+function projektPlanHtml(p){
+  const pid=p.id,r=typeof forloppRad==='function'?forloppRad(pid):undefined;
+  const meta=projektMetaHtml(p,r),dig=projektVantarPaDig(p,r);
+  const nasta=typeof portfoljNastaSteg==='function'?portfoljNastaSteg(p,r,projektUppdragLas(pid)&&!projektUppdragLas(pid).fel?projektUppdragLas(pid):undefined):null;
+  return '<div class="pjo-plan">'
+    +(meta.length?'<p class="pjh-meta">'+meta.join('')+'</p>':'<p class="pjo-tom">Ingen fas eller mål är satt för projektet än.</p>')
+    +(dig.length?'<div class="pjh-dig" role="status"><h4>Väntar på dig · '+dig.length+'</h4><ul>'+dig.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'<p class="pjo-tom">Inget i projektet väntar på dig just nu.</p>')
+    +(nasta?'<p class="pjo-nasta"><b>Nästa steg:</b> '+esc(nasta.text)+'</p>':'')
+    +'</div>';
 }
 function projektPostHtml(x){
   const etikett=x.kalla==='uppdrag'?(typeof D2_UPPDRAG==='object'&&D2_UPPDRAG[x.etikett]?D2_UPPDRAG[x.etikett][0]:x.etikett)
@@ -219,7 +235,7 @@ function projektPostHtml(x){
   return '<article class="pjo-post"><b>'+esc(x.titel)+'</b><small>'+esc([kalla,etikett,x.datum?projektDatum(x.datum):''].filter(Boolean).join(' · '))+'</small></article>';
 }
 function projektOmradenHtml(p){
-  const pid=p.id,val=projektOmradeVal.get(pid)||'produkt';
+  const pid=p.id,val=projektOmradeVal.get(pid)||'plan';
   const karta=projektKarta(pid),tillagg=typeof projektTillaggRader==='function'?projektTillaggRader(pid):undefined;
   const komponenter=karta&&!karta.fel?karta.komponenter:undefined;
   const uppdragLage=projektUppdragLas(pid),uppdrag=uppdragLage&&!uppdragLage.fel?uppdragLage:undefined;
@@ -233,23 +249,37 @@ function projektOmradenHtml(p){
   else if(uppdragLage.fel)noter.push('Projektets uppdrag kunde inte läsas; pågående och klart arbete är okänt, inte tomt.');
   else if(uppdragLage.partiell)noter.push('Projektet har fler än '+PROJEKT_UPPDRAG_MAX+' uppdrag; talen för uppdrag är minimivärden.');
   const tal=(k,c)=>projektTal(poster[k][c].length,poster.okanda.has(k+'.'+c));
-  const antal=k=>k==='support'?'–':['byggt','pagar','backlogg'].map(c=>tal(k,c)).join(' · ');
+  const antal=k=>k==='plan'?(()=>{const n=projektVantarPaDig(p,typeof forloppRad==='function'?forloppRad(pid):undefined).length;return n?n+' väntar':'';})():k==='support'?'':['byggt','pagar','backlogg'].map(c=>tal(k,c)).join(' · ');
+  // Ett område där allt är känt och tomt har inte startat; det sägs med ord, inte som nollor.
+  const tomtOmrade=k=>!['byggt','pagar','backlogg','misslyckad'].some(c=>poster[k][c].length)&&!['byggt','pagar','backlogg'].some(c=>poster.okanda.has(k+'.'+c));
   const flikId=k=>'pjo-flik-'+pid+'-'+k,panelId='pjo-panel-'+pid;
   // Flikmönstret: en tabbstopp (den valda fliken), pilar, Home och End flyttar valet (se tangenthanteraren nedan).
-  const flikar='<div class="pjo-flikar" role="tablist" aria-label="Område">'+Object.keys(PROJEKT_OMRADEN).map(k=>'<button type="button" role="tab" id="'+esc(flikId(k))+'" aria-controls="'+esc(panelId)+'" tabindex="'+(k===val?0:-1)+'" data-pj-omrade="'+k+'" data-pj-projekt="'+esc(pid)+'" aria-selected="'+(k===val)+'">'+esc(PROJEKT_OMRADEN[k])+' <small>'+esc(antal(k))+'</small></button>').join('')+'</div>';
+  const flikar='<div class="pjo-flikar" role="tablist" aria-label="Projektets flikar">'+Object.keys(PROJEKT_FLIKAR).map(k=>{const a=antal(k);return '<button type="button" role="tab" id="'+esc(flikId(k))+'" aria-controls="'+esc(panelId)+'" tabindex="'+(k===val?0:-1)+'" data-pj-omrade="'+k+'" data-pj-projekt="'+esc(pid)+'" aria-selected="'+(k===val)+'">'+esc(PROJEKT_FLIKAR[k])+(a?' <small>'+esc(a)+'</small>':'')+'</button>';}).join('')+'</div>';
   let innehall;
-  if(val==='support'){
-    innehall='<p class="pjo-not">Support är ej igång. Zeus har ännu inget supportområde för projekt; det läggs till som ett eget beslut för databasen.</p>';
+  if(val==='plan'){
+    innehall=projektPlanHtml(p);
+  }else if(val==='support'){
+    innehall='<p class="tomt">Ingen support är kopplad än. Support är ej igång: Zeus har ännu inget supportområde för projekt, och det läggs till som ett eget beslut för databasen.</p>';
+  }else if(val==='marknad'&&tomtOmrade('marknad')){
+    innehall='<p class="tomt">Ingen marknad har startat. Marknadsföringen börjar när bygget är levererat och projektet har mandat att publicera.</p>';
+  }else if(val==='forsaljning'&&tomtOmrade('forsaljning')){
+    innehall='<p class="tomt">Ingen betallänk än. Försäljningen startar när projektet har en betallänk och mandat att ta betalt.</p>'+projektKunderHtml();
   }else{
     const tomt={byggt:val==='produkt'?'Inget verifierat byggt ännu.':'Inget klart ännu.',pagar:'Inget pågår eller väntar på att byggas.',backlogg:val==='produkt'?'Inga tillägg väntar.':'Ingen backlogg registrerad för området.'};
     const okandTom='Okänt: underlaget kunde inte läsas eller hämtas fortfarande.';
     innehall='<div class="pjo-banor">'+Object.keys(PROJEKT_KOLUMNER).map(c=>'<section class="pjo-bana" data-pj-kolumn="'+c+'"><h4><span>'+esc(PROJEKT_KOLUMNER[c])+'</span><span>'+esc(tal(val,c))+'</span></h4>'+(poster[val][c].length?poster[val][c].map(projektPostHtml).join(''):'<p class="pjo-tom">'+esc(poster.okanda.has(val+'.'+c)?okandTom:tomt[c])+'</p>')+'</section>').join('')+'</div>';
     const fel=poster[val].misslyckad.length,felTal=projektTal(fel,!!uppdrag?.partiell);
     if(fel)innehall+='<p class="pjo-not pjo-fel" role="status" data-pj-misslyckade="'+fel+'">'+esc(felTal)+' uppdrag i området misslyckades och räknas inte som pågående. Felet och omkörningen finns under Körningar.</p>';
+    if(val==='forsaljning')innehall+=projektKunderHtml();
   }
-  return '<section class="d2p pjo" aria-label="Projektets arbete per område"><h3>Arbete per område</h3>'+flikar
-    +(noter.length?'<p class="pjo-not" role="status">'+esc(noter.join(' '))+'</p>':'')
+  return '<section class="d2p pjo" aria-label="Projektets flikar">'+flikar
+    +(noter.length&&val!=='plan'?'<p class="pjo-not" role="status">'+esc(noter.join(' '))+'</p>':'')
     +'<div class="pjo-panel" role="tabpanel" id="'+esc(panelId)+'" aria-labelledby="'+esc(flikId(val))+'" tabindex="0">'+innehall+'</div></section>';
+}
+// Kunder: utskicken (målgrupp, mejl, kampanjer och svar) hör till försäljningen. De läses för hela Zeus,
+// inte per projekt, så fliken leder till vyn Kunder i stället för att visa en del av den.
+function projektKunderHtml(){
+  return '<section class="pjo-kunder"><h4>Kunder</h4><p class="pjo-not">Målgrupp, mejl, kampanjer och svar finns under Kunder.</p><a class="pjo-kunder-lank" href="#outreach">Öppna Kunder →</a></section>';
 }
 // Valet ritar om projektvyn; fokus läggs tillbaka på den valda fliken så att tangentbordet inte tappar platsen.
 function projektValjOmrade(pid,k){
@@ -263,7 +293,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{
   const b=e.target?.closest?.('[data-pj-omrade]');if(!b)return;
-  const ordning=Object.keys(PROJEKT_OMRADEN),i=ordning.indexOf(b.dataset.pjOmrade);
+  const ordning=Object.keys(PROJEKT_FLIKAR),i=ordning.indexOf(b.dataset.pjOmrade);
   const nasta={ArrowRight:ordning[(i+1)%ordning.length],ArrowLeft:ordning[(i-1+ordning.length)%ordning.length],Home:ordning[0],End:ordning[ordning.length-1]}[e.key];
   if(!nasta)return;
   e.preventDefault();

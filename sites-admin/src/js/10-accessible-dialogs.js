@@ -147,7 +147,7 @@ async function loadApprovals() {
   if (error) { el.innerHTML = `<span class="muted">${esc(error.message)}</span>`; return; }
   if (!data.length) { el.innerHTML = `<span class="muted">Inga väntande godkännanden.</span>`; return; }
   el.innerHTML = data.map(a => `
-    <div class="card" style="margin:0 0 10px; background:var(--bg)">
+    <div class="card" style="margin:0 0 10px; background:var(--background)">
       <div><b>${esc(a.action)}</b></div>
       <div class="muted" style="margin:6px 0">${esc(a.description)}</div>
       <div class="row">

@@ -45,7 +45,7 @@ function d2Larm(r){
  const n=Number(r.bygg_misslyckade)||1;
  const rubrik=n===1?'Det senaste bygget misslyckades':n===2?'De två senaste byggena misslyckades':'De '+n+' senaste byggena misslyckades';
  const text=l.pc?'Köragenten vet inte vilket repo projektet ska byggas i (inställningen ZEUS_PRODUKTER_REPO saknas på datorn). Ange produkt-repo och kör igen. Inga modellanrop gjordes, så inget kostade pengar.':l.orsak;
- const lank=l.pc?'<a href="#settings">Öppna inställningar</a>':'<a href="#card-drift">Öppna felkön</a>';
+ const lank=l.pc?'<a href="#system">Öppna inställningar</a>':'<a href="#card-drift">Öppna felkön</a>';
  return '<div class="d2p-larm" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6"/><path d="M12 16.5h.01"/></svg><div><strong>'+esc(rubrik)+'</strong><p>'+esc(text)+'</p></div>'+lank+'</div>';
 }
 // Vilka projekt som har "Mer om projektet" utfällt; ritas in i html:en så att en omritning inte fäller ihop den.
@@ -60,7 +60,7 @@ function projektOversiktHtml(p){
  const saknarRepo=!!(byggLage&&byggLage.pc&&!repo),agentKorbar=d2AgentKorbar();
  const kanKora=!!omkor&&typeof thinReady!=='undefined'&&thinReady&&!saknarRepo&&agentKorbar;
  const korTitel=kanKora?'Köa det senaste misslyckade bygget igen':saknarRepo?'Ange produkt-repo före ett nytt bygge':!agentKorbar?'Köragenten måste vara online':d2Felko()===null?'Felkön är inte hämtad än':!d2ProjektUppdrag(pid)?'Körningarna hämtas…':d2ProjektUppdrag(pid).fel?'Körningarna kunde inte läsas':'Inget misslyckat bygge för projektet ligger i felkön';
- const korKontroll=saknarRepo?'<a class="primary" href="#settings" title="'+esc(korTitel)+'">Ange produkt-repo</a>':'<button type="button" class="primary" data-d2-kor="'+esc(pid)+'"'+(kanKora?'':' disabled')+' title="'+esc(korTitel)+'">Kör bygget igen</button>';
+ const korKontroll=saknarRepo?'<a class="primary" href="#system" title="'+esc(korTitel)+'">Ange produkt-repo</a>':'<button type="button" class="primary" data-d2-kor="'+esc(pid)+'"'+(kanKora?'':' disabled')+' title="'+esc(korTitel)+'">Kör bygget igen</button>';
  const [byggEtikett,byggKlass]=d2Byggsteg(r);
  const steg=[['Förslag','Klar','klar'],['Expertgranskning','Klar','klar'],['Styrelsen','Klar','klar'],['Ditt godkännande','Klar','klar'],['Bygge och leverans',byggEtikett,byggKlass]];
  const e=typeof projectEconomy==='function'?projectEconomy(pid):{verifieradTotal:0,kostnadTotal:0};
@@ -80,6 +80,8 @@ function projektOversiktHtml(p){
   +'<div class="d2p-topp"><span class="d2p-logo" aria-hidden="true">'+esc((namn.trim()[0]||'P').toUpperCase())+'</span><div class="d2p-namn"><h2>'+esc(namn)+'</h2><p>'+esc(d2Lagetext(p,r))+'</p></div>'
   +'<div class="d2p-knappar">'+(repo?'<a href="'+esc(repo)+'" target="_blank" rel="noopener noreferrer">Öppna repo</a>':'')
   +korKontroll+'</div></div>'
+  // Slice 5: en knapp som inte går att använda säger varför, synligt och inte bara i en tooltip.
+  +(!kanKora&&!saknarRepo?'<p class="d2p-varfor muted">Kör bygget igen: '+esc(korTitel)+'.</p>':'')
   +'<p id="d2KorMeddelande" class="muted" role="status" aria-live="polite" hidden></p>'
   +d2Larm(r)
   +'<div><h3>Från idé till leverans</h3><ol class="d2p-steg">'+steg.map(s=>'<li class="'+s[2]+'"><small>'+esc(s[1])+'</small><b>'+esc(s[0])+'</b></li>').join('')+'</ol></div>'

@@ -143,7 +143,7 @@ async function renderDetail() {
     if (pre && pre.length > 800) {
       LONG_TEXTS.set(ev.id, { title: t, text: pre });
       body = `<pre>${esc(pre.slice(0, 700))}…</pre>
-        <button data-longtext="${ev.id}" class="link" style="padding:0; margin-top:6px; font-size:13px; color:var(--accent)">Läs hela texten i läsvyn →</button>`;
+        <button data-longtext="${ev.id}" class="link" style="padding:0; margin-top:6px; font-size:13px; color:var(--primary)">Läs hela texten i läsvyn →</button>`;
     }
     return `<div class="ev">
       <div class="ev-ico">${ico}</div>
