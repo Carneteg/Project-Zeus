@@ -1826,3 +1826,14 @@ Extern modellkostnad för rättningen är 0 kr; CI-kostnad är okänd. PR:n krä
 fyra gröna kontroller och oberoende Claude/Codex-granskning av exakt sluthead
 före merge. En ny betald pilot kräver ny kostnadsbekräftelse.
 
+### Reviewrättning på ny main-bas
+
+Oberoende review av `dfe1a8725005ee9595230fddbe4f1c5c27f76eaf`
+fann inga P0/P1 men två P2: trailing slash kollapsades trots möjlig
+innehållsskillnad och Unicodeprovet gick inte genom agentens verkliga
+`Request`-gren. Slutkandidaten är ombaserad på
+`main@68b52fdefaa9361cd23581d6589725f102bc1a12`, bevarar trailing slash,
+använder samma IDNA-/procentkanonisering för engångsnyckel och skickad URL samt
+provar `Request` med bevarad User-Agent. Den tidigare gröna CI:n gäller inte
+längre; ny exakt-head CI och ny oberoende review krävs.
+
