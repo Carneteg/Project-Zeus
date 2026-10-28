@@ -287,3 +287,10 @@ body.d2-projekt .hero{position:absolute;width:1px;height:1px;overflow:hidden;cli
 body:has(#view-overview:not([hidden])) #syncRetry,#view-overview #overviewRefresh,#view-overview #timeVerify{display:none!important}
 @media(max-width:900px){.oversikt-siffror{grid-template-columns:1fr}}
 @media(max-width:700px){.beslut-rad{flex-wrap:wrap}.beslut-atgard{width:100%;justify-content:center;min-height:44px}}
+/* Slice 5: projektets flikar, tomma lägen och pausdialogen. */
+.d2p-varfor{margin:-12px 0 0;font-size:var(--text-sm)}
+.pj-paus-dialog{max-width:440px;color:var(--text)}
+.pj-paus-dialog::backdrop{background:rgb(0 0 0 / .55)}
+.pj-paus-dialog h2{font-size:var(--text-lg);text-transform:none;letter-spacing:0;color:var(--text);margin:0 0 var(--space-2)}
+.pj-paus-dialog p{color:var(--muted);margin:0 0 var(--space-4)}
+.pjo .tomt{margin:0}

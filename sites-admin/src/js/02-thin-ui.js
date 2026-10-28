@@ -181,7 +181,7 @@ function renderSettings(){
     if(['nycklar','beslutskon'].includes(item.id))continue;
     const el=document.getElementById('setting-'+item.id);if(!el)continue;
     const table=item.kalla.tabell,result=thinData[table];
-    if(!result||result.error){el.innerHTML='<p class="muted">Väntar på kontrakt v2 / databaskoppling. Kan inte redigeras.</p>';continue;}
+    if(!result||result.error){el.innerHTML='<p class="muted">Inställningen kunde inte läsas från databasen och kan därför inte ändras just nu. Sidan försöker igen vid nästa uppdatering.</p>';continue;}
     const rows=result.rows.filter(r=>!item.kalla.nyckel||r.nyckel===item.kalla.nyckel);
     el.innerHTML=rows.map(r=>settingForm(item,r)).join('')||'<p class="muted">Ingen inställning registrerad.</p>';
     if(['zeus_model_locks','zeus_routing','zeus_model_price_schedule','agent_schedules'].includes(table)){
@@ -335,9 +335,9 @@ async function loadProjectDriftReport(){
   try{const r=await sb.from('agent_reports').select('id,path,title,content,updated_at').like('path','docs/rapporter/projekt-%').order('updated_at',{ascending:false}).limit(1);if(generation!==thinGeneration)return;projectDriftReport=r.error||!r.data?.length?null:r.data[0];}
   catch{if(generation===thinGeneration)projectDriftReport=null;}finally{if(generation===thinGeneration){projectDriftReportLoading=false;projectDriftReportLoaded=true;renderProjectDrift();}}
 }
-async function projectPause(id,pause){
+async function projectPause(id,pause,bekraftat=false){
   if(!thinReady||projectDriftBusy||!KEY_UUID.test(id))return;const args={p_projekt:id,p_pausa:pause};if(!schemaCheck(RPC_SCHEMAS['zeus_projekt_pausa.args.schema'],args))return;
-  if(!confirm(pause?'Allt arbete i projektet stoppas: bygge, marknadsföring, utskick och annonser.':'Projektet återstartas och får ta emot nya uppdrag inom sitt mandat.'))return;
+  if(!bekraftat&&!confirm(pause?'Allt arbete i projektet stoppas: bygge, marknadsföring, utskick och annonser.':'Projektet återstartas och får ta emot nya uppdrag inom sitt mandat.'))return;
   projectDriftBusy=true;thinMessage(pause?'Pausar projekt…':'Återstartar projekt…');
   try{const r=await sb.rpc("zeus_projekt_pausa",{p_projekt:args.p_projekt,p_pausa:args.p_pausa});if(r.error){const msg=String(r.error.message||'').replace(/^.*zeus_spärr:\s*/,'');throw Error(msg||'Åtgärden kunde inte bekräftas.');}if(!schemaCheck(RPC_SCHEMAS['zeus_projekt_pausa.response.schema'],r.data)||r.data.project_id!==id||r.data.status!==(pause?'pausad':'aktiv'))throw Error('Åtgärden kunde inte bekräftas.');thinMessage(pause?'Projektet är pausat.':'Projektet är återstartat.');await loadThin(true);}catch(e){thinMessage(e.message||'Åtgärden kunde inte bekräftas. Uppdatera projektvyn.');}finally{projectDriftBusy=false;}
 }
@@ -351,7 +351,7 @@ function renderThin(readOnly=false){
   const calls=thinData.zeus_vaxel_log;
   $("thinCalls").innerHTML=calls.error?'Anropslogg v2 väntar på migration / anslutning.':thinTable(['Tid','Klass / modell','Tokens in / ut','Kostnad','Resultat','Promptversion','Trace-id'],calls.rows.map(r=>[esc(r.created_at),esc(r.klass+' / '+r.provider+' / '+r.model),esc((r.tokens_in??'—')+' / '+(r.tokens_out??'—')),thinMoney(r.kostnad_sek),esc(r.status)+' · '+esc(r.godkand===null?'ej bedömd':r.godkand?'godkänd':'underkänd')+(r.fel?'<br>'+esc(r.fel):''),esc(r.prompt_version||'—'),esc(r.trace_id||'—')]));
   const rec=thinData.zeus_vaxel_rekommendation;
-  $("thinRecommendations").innerHTML=rec.error?'Rekommendationer väntar på kontrakt v2.':rec.rows.length?thinTable(['Klass','Nuvarande','Rekommenderad','Kr / godkänt','Underlag','Ditt val'],rec.rows.map(r=>[esc(r.klass),esc(r.nuvarande_model)+'<br>'+thinMoney(r.nuvarande_kostnad_per_godkant_sek),esc(r.rekommenderad_provider+' / '+r.rekommenderad_model),thinMoney(r.rekommenderad_kostnad_per_godkant_sek),esc(r.underlag_godkanda)+' godkända',thinAction(()=>applyRecommendation(r),'Använd billigare godkänd modell',!thinReady||!thinWorkspace.tillatna_leverantorer?.includes(r.rekommenderad_provider)||r.underlag_godkanda<1)])):'Inga billigare godkända modeller med tillräckligt underlag. Ingen modell utses till gratis för att den saknar godkända resultat.';
+  $("thinRecommendations").innerHTML=rec.error?'Rekommendationerna kunde inte läsas; inga visas.':rec.rows.length?thinTable(['Klass','Nuvarande','Rekommenderad','Kr / godkänt','Underlag','Ditt val'],rec.rows.map(r=>[esc(r.klass),esc(r.nuvarande_model)+'<br>'+thinMoney(r.nuvarande_kostnad_per_godkant_sek),esc(r.rekommenderad_provider+' / '+r.rekommenderad_model),thinMoney(r.rekommenderad_kostnad_per_godkant_sek),esc(r.underlag_godkanda)+' godkända',thinAction(()=>applyRecommendation(r),'Använd billigare godkänd modell',!thinReady||!thinWorkspace.tillatna_leverantorer?.includes(r.rekommenderad_provider)||r.underlag_godkanda<1)])):'Inga billigare godkända modeller med tillräckligt underlag. Ingen modell utses till gratis för att den saknar godkända resultat.';
   $("thinApproved").innerHTML=thinData.zeus_modell_godkannande.error?'Godkännanden kunde inte hämtas.':thinTable(['Klass','Modell','Godkänd'],thinData.zeus_modell_godkannande.rows.map(r=>[esc(r.klass),esc(r.provider+' / '+r.model),esc(r.godkand?'Ja':'Nej')]));
   $("thinPricesToday").innerHTML=thinData.zeus_model_prices_idag.error?'Dagens priser kunde inte hämtas.':thinTable(['Modell','In / ut per miljon tokens'],thinData.zeus_model_prices_idag.rows.map(r=>[esc(r.provider+' / '+r.model),thinMoney(r.sek_per_mtok_in)+' / '+thinMoney(r.sek_per_mtok_out)]));
   if(!readOnly){renderSettings();renderThinAudit();}renderProjectDrift();renderBuildList();renderFelko();renderOverview();
