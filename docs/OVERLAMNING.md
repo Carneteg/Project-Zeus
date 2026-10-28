@@ -1837,3 +1837,19 @@ använder samma IDNA-/procentkanonisering för engångsnyckel och skickad URL sa
 provar `Request` med bevarad User-Agent. Den tidigare gröna CI:n gäller inte
 längre; ny exakt-head CI och ny oberoende review krävs.
 
+### Oberoende slutreview
+
+Separat skrivskyddad rereview av exakt
+`e4d528ae9f1245a7018d077a33cbec7284c9c588` mot
+`main@68b52fdefaa9361cd23581d6589725f102bc1a12` godkände hela diffen utan
+P0/P1/P2. Den bekräftade trailing-slash-separation, gemensam
+IDNA-/procentkanonisering, verklig `Request`-gren med bevarad User-Agent,
+oförändrat fail-closed SSRF/DNS/redirect-skydd samt att verifieringsfel sparar
+summary som misslyckat utfall. Preflight, fyra obligatoriska CI-jobb och Vercel
+Preview Comments var gröna på samma SHA; grenen var noll commits bakom main.
+Extern providerkostnad för review: 0 kr.
+
+Den här efterföljande committen ändrar endast detta append-only reviewkvitto.
+Den kräver ny exakt-head CI och en separat läsreview av dokumentdeltat före
+merge; den ändrar ingen kod, drift eller budget.
+
