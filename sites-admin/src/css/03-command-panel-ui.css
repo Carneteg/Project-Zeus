@@ -222,8 +222,8 @@ button.primary{background:var(--primary)}
 #view-archive .archive-body{margin:14px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 #view-archive .muted{color:var(--muted)}
 #view-archive{background:var(--accent-bg);color:var(--text);border-radius:16px;padding:20px}
-#view-archive .card{background:var(--text);border-color:var(--accent);color:var(--text)}
-#view-archive button{background:var(--text);color:var(--primary);border-color:var(--accent)}
+#view-archive .card{background:var(--secondary);border-color:var(--accent);color:var(--text)}
+#view-archive button{background:var(--secondary);color:var(--primary);border-color:var(--accent)}
 #view-ideas .idea-steps{margin:4px 0 12px;padding-left:20px;line-height:1.5}
 #view-ideas .idea-steps li{margin:2px 0}
 #view-ideas .idea-owner-panel{border:1px solid var(--warn);background:var(--warn-bg);border-radius:8px;padding:12px;margin:12px 0}
@@ -240,9 +240,9 @@ button.primary{background:var(--primary)}
 #view-ideas .systemkarta-svg .sk-delvis rect{fill:var(--warn);stroke:color-mix(in srgb,var(--warn) 45%,var(--background))}
 #view-ideas .systemkarta-svg .sk-saknas rect{fill:var(--bad);stroke:color-mix(in srgb,var(--bad) 45%,var(--background));stroke-dasharray:4 3}
 #view-ideas .sk-chip{display:inline-block;border-radius:999px;padding:2px 8px;margin-right:6px;font-size:12px}
-#view-ideas .sk-chip.sk-finns{background:var(--ok);color:var(--ok)}
-#view-ideas .sk-chip.sk-delvis{background:var(--warn);color:var(--warn)}
-#view-ideas .sk-chip.sk-saknas{background:var(--bad);color:var(--bad)}
+#view-ideas .sk-chip.sk-finns{background:var(--ok-bg);color:var(--ok)}
+#view-ideas .sk-chip.sk-delvis{background:var(--warn-bg);color:var(--warn)}
+#view-ideas .sk-chip.sk-saknas{background:var(--bad-bg);color:var(--bad)}
 #view-ideas .sk-lista{padding-left:18px;line-height:1.5}
 #view-ideas .leveranssteg{margin-top:14px;border-top:1px solid var(--text);padding-top:10px}
 #view-ideas .lev-lista{padding-left:20px;line-height:1.5}
@@ -251,9 +251,9 @@ button.primary{background:var(--primary)}
 #view-ideas .lev-forslag{margin:6px 0;padding:6px 10px;border-left:3px solid color-mix(in srgb,var(--warn) 45%,var(--background));background:var(--warn-bg)}
 #view-ideas .lev-komplettera form{display:grid;gap:6px;max-width:520px;margin-top:6px}
 #view-ideas .lev-komplettera label{display:grid;gap:2px;font-size:13px}
-#view-ideas .sk-chip.lev-automatiskt{background:var(--ok);color:var(--ok)}
-#view-ideas .sk-chip.lev-manuellt_godkant{background:var(--warn);color:var(--warn)}
-#view-ideas .sk-chip.lev-blockerat{background:var(--bad);color:var(--bad)}
+#view-ideas .sk-chip.lev-automatiskt{background:var(--ok-bg);color:var(--ok)}
+#view-ideas .sk-chip.lev-manuellt_godkant{background:var(--warn-bg);color:var(--warn)}
+#view-ideas .sk-chip.lev-blockerat{background:var(--bad-bg);color:var(--bad)}
 #view-ideas .sk-fore-beslut{margin:8px 0;padding:8px 12px;border-left:4px solid var(--bad);background:var(--warn-bg);color:var(--warn);font-size:14px}
 #view-ideas .ide-kostnad-matare{height:8px;background:var(--accent);border-radius:999px;overflow:hidden;margin:6px 0 10px}
 #view-ideas .ide-kostnad-matare span{display:block;height:100%;background:var(--primary)}

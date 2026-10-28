@@ -29,10 +29,10 @@
 .flow-tags span{font-size:13px;padding:8px 10px;border-radius:8px;background:var(--accent-bg);color:var(--text)}
 .flow-verdicts{margin-top:auto;display:flex;gap:6px;flex-wrap:wrap}
 .flow-verdicts span{font-size:13px;font-weight:600;padding:6px 10px;border-radius:999px}
-.flow-verdicts .go{background:var(--ok);color:var(--ok)}
-.flow-verdicts .change{background:var(--warn);color:var(--warn)}
-.flow-verdicts .wait{background:var(--accent);color:var(--text)}
-.flow-verdicts .stop{background:var(--bad);color:var(--bad)}
+.flow-verdicts .go{background:var(--ok-bg);color:var(--ok)}
+.flow-verdicts .change{background:var(--warn-bg);color:var(--warn)}
+.flow-verdicts .wait{background:var(--accent-bg);color:var(--text)}
+.flow-verdicts .stop{background:var(--bad-bg);color:var(--bad)}
 .flow-seats{margin-top:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;font-size:12px;font-weight:600;letter-spacing:.04em}
 .flow-seats span{padding:6px 8px;border:1px solid color-mix(in srgb,var(--primary) 45%,var(--background));border-radius:6px}
 .flow-bottom-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}

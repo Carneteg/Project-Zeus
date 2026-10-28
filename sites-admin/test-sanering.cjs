@@ -43,6 +43,24 @@ for (const tema of ['mörkt', 'ljust'])
   }
 assert.deepEqual(svaga, [], 'textfärger under WCAG AA 4,5:1');
 
+// Varje regel som sätter både bakgrund och textfärg med tokens klarar AA i båda teman. Fångar regler där en
+// ljus yta fått ljus text (eller samma token på båda), även i vyer som inte syns i webbläsarproven.
+const TOKENS_FARG = new Set(['--background','--secondary','--raised','--border','--primary','--primary-ink','--accent','--text','--muted','--ok','--warn','--bad','--primary-bg','--accent-bg','--ok-bg','--warn-bg','--bad-bg']);
+const reglar = [];
+for (const fil of fs.readdirSync(path.join(SRC, 'css')).filter((x) => x.endsWith('.css') && x !== '00-tokens.css')) {
+  const text = read('css/' + fil).replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const m of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const bg = m[2].match(/background(?:-color)?:\s*var\((--[a-z-]+)\)\s*(?:!important)?\s*(?:;|$)/);
+    const fg = m[2].match(/(?<![-\w])color:\s*var\((--[a-z-]+)\)/);
+    if (!bg || !fg || !TOKENS_FARG.has(bg[1]) || !TOKENS_FARG.has(fg[1]) || bg[1] === '--border') continue;
+    for (const tema of ['mörkt', 'ljust']) {
+      const k = kontrast(farg(fg[1], tema), farg(bg[1], tema));
+      if (k < 4.5) reglar.push(`${fil} ${m[1].trim().slice(0, 60)} (${tema}): ${fg[1]} på ${bg[1]} ${k.toFixed(2)}:1`);
+    }
+  }
+}
+assert.deepEqual(reglar, [], 'CSS-regler med text och yta under WCAG AA');
+
 // ---------- ägarens ord i synlig text
 // Bara text i strängliteraler och textnoder; id, klasser, nycklar och kontraktskopior (SETTING_REGISTRY,
 // PROVIDER_CONTRACT) är inte synlig text. Filnamnet start-worker.bat är ett verkligt namn.
