@@ -12,6 +12,18 @@
 
 Båda svaren kom från Tobias 2026-10-28.
 
+## Ägarundantag (Tobias 2026-10-28)
+
+Installationen följde inte `docs/ZEUS-UPPDRAG.md` på två punkter, och de stoppvillkor som gäller utlöstes:
+
+1. **Installationsverktyg.** Regeln kräver `apply_migration`, men 171 installerades i SQL-editorn. Anropen till `create_branch`, `execute_sql` och `apply_migration` stannade alla på Supabase egen bekräftelsefråga, som gick ut efter 60 sekunder utan att nå Tobias. Tobias körde därför själv samma fil i SQL-editorn, tillsammans med posten i migrationsliggaren.
+2. **Lagrad SQL-text.** Texten skiljer sig byte för byte från filen. Rå sha256 är `b882332b…` och filens är `ec28770b…`. Skillnaden är bara radsluten: editorn sparade CRLF och lade en inledande CRLF. Efter normalisering är sha256 exakt filens, och det finns inga andra skillnader (se Kontroll efteråt).
+
+Codex flaggade båda punkterna på #283. Tobias fick frågan om stopp och svarade 2026-10-28: **"Undantag, dokumentera"**. Ett uttryckligt ägarundantag gäller alltså för just 171. Det innebär:
+
+- Ingen omskrivning i produktion.
+- Undantaget gäller bara 171 och ändrar inte regeln för kommande migrationer.
+
 ## Provkörning
 
 En Supabase-gren speglade inte produktionen, eftersom den stannade vid migration 061. Grenen togs därför bort, och Tobias valde en provkörning i produktionen som rullades tillbaka.
