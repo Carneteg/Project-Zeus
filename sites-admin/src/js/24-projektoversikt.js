@@ -80,6 +80,8 @@ function projektOversiktHtml(p){
   +'<div class="d2p-topp"><span class="d2p-logo" aria-hidden="true">'+esc((namn.trim()[0]||'P').toUpperCase())+'</span><div class="d2p-namn"><h2>'+esc(namn)+'</h2><p>'+esc(d2Lagetext(p,r))+'</p></div>'
   +'<div class="d2p-knappar">'+(repo?'<a href="'+esc(repo)+'" target="_blank" rel="noopener noreferrer">Öppna repo</a>':'')
   +korKontroll+'</div></div>'
+  // Slice 5: en knapp som inte går att använda säger varför, synligt och inte bara i en tooltip.
+  +(!kanKora&&!saknarRepo?'<p class="d2p-varfor muted">Kör bygget igen: '+esc(korTitel)+'.</p>':'')
   +'<p id="d2KorMeddelande" class="muted" role="status" aria-live="polite" hidden></p>'
   +d2Larm(r)
   +'<div><h3>Från idé till leverans</h3><ol class="d2p-steg">'+steg.map(s=>'<li class="'+s[2]+'"><small>'+esc(s[1])+'</small><b>'+esc(s[0])+'</b></li>').join('')+'</ol></div>'
