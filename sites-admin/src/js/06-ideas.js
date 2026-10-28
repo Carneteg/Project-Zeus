@@ -421,7 +421,7 @@ async function loadAttention() {
 
     // What needs a decision from the owner.
     const needs = [];
-    if (approvals) needs.push(`<a href="#card-approvals" style="color:var(--accent)"><b>${approvals}</b> godkännande${approvals > 1 ? "n" : ""}</a>`);
+    if (approvals) needs.push(`<a href="#card-approvals" style="color:var(--primary)"><b>${approvals}</b> godkännande${approvals > 1 ? "n" : ""}</a>`);
     if (needs.length) {
       rows.push(`<div style="margin-top:${rows.length ? "8px" : "0"}">👉 Väntar på dig: ${needs.join(" · ")}</div>`);
     }

@@ -159,26 +159,26 @@ const projektHuvudStil=document.createElement('style');
 projektHuvudStil.textContent=`
 .pjh{display:grid;gap:10px}
 .pjh-meta{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;font-size:14px;color:var(--muted)}.pjh-meta b{color:var(--text);font-weight:600}
-.pjh-meta b.pjh-okand{color:var(--amber)}.pjh-meta small{font-size:12px}
+.pjh-meta b.pjh-okand{color:var(--warn)}.pjh-meta small{font-size:12px}
 #app .pjh .pjh-mal{padding:2px 10px!important;font-size:12px!important;border-radius:999px!important}
 .pjh-malsvar{margin:0;font-size:13px;color:var(--muted)}
-.pjh-dig{border:1px solid color-mix(in srgb,var(--amber) 45%,transparent);background:color-mix(in srgb,var(--amber) 12%,transparent);border-radius:10px;padding:9px 13px}
-.pjh-dig h3{margin:0 0 4px;font-size:15px;color:var(--amber)}.pjh-dig ul{margin:0;padding-left:18px}
-.pjh-nu{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:10px;padding:9px 13px;font-size:14px}
-.pjh-nu b{color:var(--accent)}.pjh-nu small{color:var(--muted)}
+.pjh-dig{border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);background:color-mix(in srgb,var(--warn) 12%,transparent);border-radius:10px;padding:9px 13px}
+.pjh-dig h3{margin:0 0 4px;font-size:15px;color:var(--warn)}.pjh-dig ul{margin:0;padding-left:18px}
+.pjh-nu{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;background:color-mix(in srgb,var(--primary) 12%,transparent);border-radius:10px;padding:9px 13px;font-size:14px}
+.pjh-nu b{color:var(--primary)}.pjh-nu small{color:var(--muted)}
 .pjo{margin-top:18px;display:grid;gap:10px}
 .pjo-flikar{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--border)}
 /* Temat sätter alla knappar med !important (09-dimmig-mork, 10-projektflikar); flikarna ska se ut som flikar. */
 #app .pjo .pjo-flikar button{border:0!important;box-shadow:none!important;border-bottom:2px solid transparent!important;border-radius:0!important;background:none!important;padding:8px 14px!important;margin-bottom:-1px;color:var(--muted)!important;font-weight:500;display:inline-flex;gap:8px;align-items:center}
-#app .pjo .pjo-flikar button[aria-selected="true"]{color:var(--text)!important;border-bottom-color:var(--accent)!important;font-weight:600}
+#app .pjo .pjo-flikar button[aria-selected="true"]{color:var(--text)!important;border-bottom-color:var(--primary)!important;font-weight:600}
 .pjo-flikar small{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:400}
 .pjo-banor{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.pjo-bana{min-width:0;border:1px solid var(--border);border-radius:12px;padding:10px;background:var(--bg);display:grid;gap:8px;align-content:start}
+.pjo-bana{min-width:0;border:1px solid var(--border);border-radius:12px;padding:10px;background:var(--background);display:grid;gap:8px;align-content:start}
 .pjo-bana h4{margin:0;display:flex;justify-content:space-between;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
-.pjo-post{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:8px 10px;display:grid;gap:3px;min-width:0}
+.pjo-post{background:var(--secondary);border:1px solid var(--border);border-radius:8px;padding:8px 10px;display:grid;gap:3px;min-width:0}
 .pjo-post b{font-weight:600;overflow-wrap:anywhere}.pjo-post small{color:var(--muted);font-size:12px}
-.pjo-tom{color:var(--muted);font-size:13px;margin:0}.pjo-not{color:var(--muted);font-size:13px;margin:0}.pjo-fel{color:var(--red)}
-.pjo-panel{display:grid;gap:10px}.pjo-panel:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+.pjo-tom{color:var(--muted);font-size:13px;margin:0}.pjo-not{color:var(--muted);font-size:13px;margin:0}.pjo-fel{color:var(--bad)}
+.pjo-panel{display:grid;gap:10px}.pjo-panel:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:8px}
 @media(max-width:900px){.pjo-banor{grid-template-columns:minmax(0,1fr)}}
 `;
 document.head.append(projektHuvudStil);

@@ -98,17 +98,17 @@ $('app').append(utvView);
 const utvStyle=document.createElement('style');
 utvStyle.textContent=`
 .utv-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 18px}
-.utv-metric{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface)}
+.utv-metric{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--secondary)}
 .utv-metric b{display:block;font-size:24px;margin-top:4px}.utv-section{margin:0 0 18px}
 .utv-sektionshuvud{display:flex;justify-content:space-between;gap:12px;align-items:flex-end;margin-bottom:8px}
 .utv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
-.utv-card{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface)}
+.utv-card{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--secondary)}
 .utv-card h4{margin:7px 0}.utv-card p{margin:5px 0}.utv-pill{display:inline-block;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:700}
-.utv-pill-byggt{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}
-.utv-pill-pagar{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
-.utv-pill-nasta{background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber)}
-.utv-pill-blockerat{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}
-.utv-proof{font-size:12px;color:var(--muted)}.utv-duplicate{border-left:3px solid var(--amber);padding:8px 10px;margin:8px 0}
+.utv-pill-byggt{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.utv-pill-pagar{background:color-mix(in srgb,var(--primary) 18%,transparent);color:var(--primary)}
+.utv-pill-nasta{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.utv-pill-blockerat{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+.utv-proof{font-size:12px;color:var(--muted)}.utv-duplicate{border-left:3px solid var(--warn);padding:8px 10px;margin:8px 0}
 @media(max-width:700px){.utv-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.utv-sektionshuvud{align-items:flex-start;flex-direction:column}}
 `;
 document.head.append(utvStyle);
