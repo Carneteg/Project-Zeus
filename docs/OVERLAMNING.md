@@ -1853,3 +1853,15 @@ Den här efterföljande committen ändrar endast detta append-only reviewkvitto.
 Den kräver ny exakt-head CI och en separat läsreview av dokumentdeltat före
 merge; den ändrar ingen kod, drift eller budget.
 
+---
+
+## 2026-10-28: Kommandobryggan, design godkänd och bygget överlämnat
+
+Tobias godkände designprototypen och valde att bygga **hela Kommandobryggan med alla fem vyer** i `sites-admin/`. Designen ligger på Design-ytan (id `1efa7bf99be3de0b`, version 2); Claude och Codex kan inte öppna den, så hela specen finns fristående i `docs/plan/KOMMANDOBRYGGAN-OVERTAGANDE-2026-10-28.md`: navigation, tokens, slices, acceptanskriterier, filer och grindar.
+
+- **Claude:** bygger `sites-admin/` och dess tester, slice 2 till 6, på egen gren.
+- **Codex:** oberoende granskning på exakt sluthead och kvitton i #143.
+- **Grindar:** ingen direkt push till `main`; fyra gröna kontroller på exakt head; ingen backend, migration eller kontrakt i den här featuren; `sites-admin/index.html` byggs från `src/`.
+- **Nästa steg:** Claude öppnar grenen och börjar med tokens och primitives (slice 2). Codex kvitterar och granskar slice 2 före slice 4.
+- **Kostnad:** 0 kr extern providerkostnad för designen; CI-kostnad okänd. Inget är pushat eller driftsatt än.
+
