@@ -153,8 +153,9 @@ begin
        where zeus_moln_omforsokbar(orsak) and klar_at > now() - interval '1 hour') >= 3 then
     return 'starter_uteblir';
   end if;
+  -- Månaden är den då körningen avslutades (en körning över midnatt räknas till den nya månaden).
   select coalesce(sum(kostnad_sek), 0) into v_manad from zeus_moln_korningar
-   where date_trunc('month', begard_at at time zone 'Europe/Stockholm')
+   where date_trunc('month', coalesce(klar_at, begard_at) at time zone 'Europe/Stockholm')
        = date_trunc('month', now() at time zone 'Europe/Stockholm');
   if v_tak <= 0 or v_manad + zeus_moln_timeout_min() * v_ore / 100 > v_tak then
     return 'manadstak';
@@ -163,6 +164,7 @@ begin
 end $$;
 
 -- Det äldsta uppdrag som molnexekveraren kan ta, med samma villkor som claim_specific_task_ws (158).
+-- När 131 installeras ska zeus_uppdrag_projekt_saknas läggas till här, samtidigt som i 158 (STATUS.json).
 create or replace function zeus_moln_nasta_uppdrag()
 returns uuid language sql stable security definer set search_path = public as $$
   select t.id
@@ -435,7 +437,7 @@ end $$;
 -- ================================================================ ägarens vy
 
 create view zeus_moln_kostnad_manad with (security_invoker = true) as
-select to_char(date_trunc('month', begard_at at time zone 'Europe/Stockholm'), 'YYYY-MM') as manad,
+select to_char(date_trunc('month', coalesce(klar_at, begard_at) at time zone 'Europe/Stockholm'), 'YYYY-MM') as manad,
        count(*) filter (where status in ('klar', 'misslyckad', 'avbruten') and sekunder > 0) as korningar,
        count(*) filter (where orsak = 'start_uteblev') as uteblivna_starter,
        coalesce(sum(ceil(sekunder / 60.0)), 0)::int as minuter,
@@ -755,9 +757,20 @@ begin
     msg := 'oväntat fel: ' || sqlerrm;
   end;
   perform set_config('request.jwt.claims', '', true);
+  -- En körning begärd förra månaden men avslutad nu räknas till den här månaden.
+  perform set_config('zeus.moln_korning_fn', '1', true);
+  alter table zeus_moln_korningar disable trigger zeus_moln_korningar_guard;
+  update zeus_moln_korningar set begard_at = now() - interval '40 days'
+   where id = (select id from zeus_moln_korningar where task_id = v_task and status = 'klar' limit 1);
+  alter table zeus_moln_korningar enable trigger zeus_moln_korningar_guard;
+  perform set_config('zeus.moln_korning_fn', '', true);
   if not exists (select 1 from zeus_moln_kostnad_manad
                   where manad = to_char(now() at time zone 'Europe/Stockholm', 'YYYY-MM')
-                    and kostnad_sek >= 2.56 and uteblivna_starter >= 1 and tak_sek = 100) then
+                    and kostnad_sek = (select sum(kostnad_sek) from zeus_moln_korningar
+                                       where date_trunc('month', coalesce(klar_at, begard_at) at time zone 'Europe/Stockholm')
+                                           = date_trunc('month', now() at time zone 'Europe/Stockholm'))
+                    and kostnad_sek >= 2.56
+                    and uteblivna_starter >= 1 and tak_sek = 100) then
     msg := coalesce(msg || '; ', '') || 'kostnadsvyn visar inte månadens körningar';
   end if;
   test := 'bara ägaren ser körningarna; kostnadsvyn summerar per Stockholmsmånad'; ok := msg is null; detalj := msg; return next;
