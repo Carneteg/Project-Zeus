@@ -289,13 +289,13 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
 </style>
 <style id="zeus-command-v3">
 .truth-legend{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}.truth-tag{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:999px;padding:4px 9px;font-size:11px;font-weight:700}.truth-tag::before{content:'';width:7px;height:7px;border-radius:50%;background:#6b7280}.truth-tag.assessment::before{background:#7c3aed}.truth-tag.forecast::before{background:#d97706}.truth-tag.recommendation::before{background:#2563eb}
-  .exception-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.exception-item{border:1px solid var(--border);border-radius:12px;padding:13px;background:#f7f9fc}.exception-item b{display:block;font-size:20px}.exception-item span{font-size:12px;color:var(--muted)}.exception-item.critical{border-color:#e7b2aa;background:#fff3f1}.exception-item.attention{border-color:#e9c993;background:#fff7e9}
+  .exception-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.exception-item{border:1px solid var(--border);border-radius:12px;padding:13px;background:var(--panel);color:var(--text)}.exception-item b{display:block;font-size:20px}.exception-item span{font-size:12px;color:var(--muted)}.exception-item.critical{border-color:color-mix(in srgb,var(--red) 55%,transparent);background:color-mix(in srgb,var(--red) 10%,var(--panel))}.exception-item.attention{border-color:color-mix(in srgb,var(--amber) 55%,transparent);background:color-mix(in srgb,var(--amber) 10%,var(--panel))}
   .portfolio-table{width:100%;min-width:760px}.portfolio-table td:first-child{font-weight:700}.status-pill{display:inline-flex;align-items:center;border-radius:999px;padding:3px 8px;font-size:11px;font-weight:750;border:1px solid var(--border);white-space:nowrap}.status-pill.healthy{background:#e3f3ea;color:#17643b;border-color:#acd6bc}.status-pill.attention{background:#fff1dc;color:#7a4300;border-color:#e8c98d}.status-pill.critical,.status-pill.blocked{background:#fbe4e1;color:#8e2316;border-color:#e7b2aa}.status-pill.paused,.status-pill.stopped,.status-pill.unknown{background:#edf0f4;color:#56657a}.status-pill.stage{background:#eef2fd;color:#1f3fa8;border-color:#b9c9f5}
   .dev-hero{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,.8fr);gap:18px}.dev-hero .card{margin:0}.dev-title{font-size:28px;margin:4px 0 8px}.dev-sub{color:var(--muted);max-width:760px}.dev-metrics{display:grid;grid-template-columns:1fr 1fr;gap:9px}.dev-metrics div{border:1px solid var(--border);border-radius:10px;padding:12px}.dev-metrics small{display:block;color:var(--muted)}.dev-metrics strong{font-size:18px}
-  .lane-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.lane{border:1px solid var(--border);background:#f7f9fc;border-radius:13px;padding:14px;min-height:155px}.lane h3{display:flex;justify-content:space-between;gap:8px;margin:0 0 12px}.lane h3 span{color:var(--muted);font-size:12px}.lane-item{background:#fff;border:1px solid var(--border);border-radius:9px;padding:10px;margin-top:8px;font-size:12px}.lane-item b{display:block;font-size:13px;margin-bottom:3px}.lane-item small{color:var(--muted)}.lane.blocked{background:#fff8f6}.lane-empty{color:var(--muted);font-size:12px}
+  .lane-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.lane{border:1px solid var(--border);background:color-mix(in srgb,var(--border) 35%,transparent);border-radius:13px;padding:14px;min-height:155px}.lane h3{display:flex;justify-content:space-between;gap:8px;margin:0 0 12px}.lane h3 span{color:var(--muted);font-size:12px}.lane-item{background:var(--panel);border:1px solid var(--border);border-radius:9px;padding:10px;margin-top:8px;font-size:12px}.lane-item b{display:block;font-size:13px;margin-bottom:3px}.lane-item small{color:var(--muted)}.lane.blocked{background:color-mix(in srgb,var(--red) 8%,var(--panel))}.lane-empty{color:var(--muted);font-size:12px}
   .domain-grid,.ai-grid,.lifecycle-grid,.evidence-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.domain-card,.ai-card,.lifecycle-card,.evidence-card{border:1px solid var(--border);border-radius:12px;padding:15px;background:#fff}.domain-card h3,.ai-card h3,.lifecycle-card h3,.evidence-card h3{margin:0 0 7px}.domain-card p,.ai-card p,.lifecycle-card p,.evidence-card p{margin:0;color:var(--muted);font-size:12px}.domain-card strong,.ai-card strong{display:block;margin:6px 0}.ai-card .row{margin-top:12px}.evidence-card[data-kind=assessment]{border-left:4px solid #7c3aed}.evidence-card[data-kind=forecast]{border-left:4px solid #d97706}.evidence-card[data-kind=recommendation]{border-left:4px solid #2563eb}
   .dialog-shell{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(260px,.8fr);gap:18px}.dialog-composer textarea{min-height:150px}.context-checks{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.context-checks label{display:flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:999px;padding:5px 9px;color:var(--text)}.context-checks input{width:auto}.readiness-list{display:grid;gap:9px}.readiness-list div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--border);padding-bottom:8px}.contract-note{border:1px solid #e9c993;background:#fff7e9;border-radius:10px;padding:12px;color:#664c1a;font-size:12px}.section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:15px}.section-head h2{margin:0}.section-head p{margin:4px 0 0;color:var(--muted)}
-  .project-truth{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 16px}.project-lanes{margin-top:18px}.project-lanes .lane{min-height:120px}.project-lanes .lane-item{background:#f7f9fc}.project-evidence{margin-top:18px}.project-evidence .evidence-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .project-truth{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 16px}.project-lanes{margin-top:18px}.project-lanes .lane{min-height:120px}.project-lanes .lane-item{background:var(--panel)}.project-evidence{margin-top:18px}.project-evidence .evidence-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
   @media(max-width:1000px){.lane-grid,.project-evidence .evidence-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.domain-grid,.ai-grid,.lifecycle-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dev-hero,.dialog-shell{grid-template-columns:1fr}}
   @media(max-width:650px){.exception-strip,.lane-grid,.project-evidence .evidence-grid,.domain-grid,.ai-grid,.lifecycle-grid{grid-template-columns:1fr}.section-head{display:block}.portfolio-table{min-width:650px}}
 
@@ -1631,7 +1631,7 @@ function renderNastaAtgarder(){
  const host=$('nextActions');if(!host)return;
  const s=beslutSammanfattning();
  let html=s.poster.length?'<ul class="ux-atgarder">'+s.poster.map(p=>'<li><a href="'+esc(p.href)+'">'+uxChip(p.lage,p.lage==='blockerad'?'Blockerat':'Kräver beslut')+'<span class="ux-atgard-text">'+esc(p.text)+'</span><span class="ux-pil" aria-hidden="true">→</span></a></li>').join('')+'</ul>'
-  :(s.okanda.length?'':'<p class="ux-lugnt">'+uxIkon('klar')+' Inget väntar på dig just nu. Zeus säger till här när något behöver ditt beslut.</p>');
+  :(s.okanda.length?'':'<p class="ux-lugnt">'+uxIkon('klar')+' Inga beslut väntar just nu. Zeus säger till här när något behöver ditt beslut.</p>');
  if(s.okanda.length)html+='<p class="muted">Kunde inte kontrollera '+esc(s.okanda.join(', '))+'. Okänt räknas inte som att inget väntar.</p>';
  host.innerHTML=html;
  const nav=$('ideaCount');if(nav&&s.ideer!==null){nav.textContent=String(s.ideer);nav.hidden=s.ideer===0;}
@@ -1972,7 +1972,7 @@ function renderProjectDrift(){
   if(typeof renderBlockers==='function')renderBlockers();
   if(!data||data.error){list.innerHTML='<p class="muted">Projektlistan kunde inte hämtas. Projektstatus är okänd. Uppdatera projekt; om felet kvarstår, kontrollera Drift.</p>';detail.hidden=true;return;}
   if(!rows.some(r=>r.project_id===projectDriftSelected))projectDriftSelected=rows[0]?.project_id||null;
-  list.innerHTML=rows.length?`<div class="project-drift-list">${rows.map(r=>`<button type="button" class="project-drift-card" data-project-drift-id="${esc(r.project_id)}" aria-pressed="${r.project_id===projectDriftSelected}"><span><strong>${esc(r.projekt)}</strong><small>${esc(projectDriftStatus(r))} · ${esc(projectDriftBuild(r))}</small></span>${r.url&&r.url.startsWith('https://')?'<span class="project-drift-link">Öppna</span>':''}</button>`).join('')}</div>`:'<p class="muted">Inga godkända projekt i drift ännu.</p>';
+  list.innerHTML=rows.length?`<div class="project-drift-list">${rows.map(r=>`<button type="button" class="project-drift-card" data-project-drift-id="${esc(r.project_id)}" aria-pressed="${r.project_id===projectDriftSelected}"><span><strong>${esc(r.projekt)}</strong><small>${esc(projectDriftStatus(r))} · ${esc(projectDriftBuild(r))}</small></span>${r.url&&r.url.startsWith('https://')?'<span class="project-drift-link">Öppna</span>':''}</button>`).join('')}</div>`:'<p class="muted">Inga projekt med driftmandat ännu.</p>';
   const row=rows.find(r=>r.project_id===projectDriftSelected);if(!row){detail.hidden=true;return;}detail.hidden=false;
   const mandate=(row.mandat||[]).map(x=>`<li>${esc(IDEA_MANDAT[x]||x)}</li>`).join('')||'<li>Inget mandat registrerat.</li>';
   const url=row.url&&row.url.startsWith('https://')?`<a href="${esc(row.url)}" target="_blank" rel="noopener noreferrer">${esc(row.url)}</a>`:'Ingen publicerad adress ännu.';
@@ -3170,7 +3170,7 @@ function renderQueue() {
   if (typeof renderNastaAtgarder === 'function') setTimeout(renderNastaAtgarder, 0);
   const el = $("pfQueue");
   const open = PF.requests.filter(r => r.status === "öppen" || r.status === "frågad");
-  if (!open.length) { el.innerHTML = `<span class="muted">Inget väntar på dig just nu.</span>`; return; }
+  if (!open.length) { el.innerHTML = `<span class="muted">Inga projektbeslut väntar just nu.</span>`; return; }
   open.sort((a, b) => { const [d1, v1] = queueRank(a), [d2, v2] = queueRank(b); return d1 - d2 || v1 - v2; });
   notifyNewRequests(open);
   const byId = Object.fromEntries(PF.projects.map(p => [p.id, p]));
@@ -4159,7 +4159,7 @@ function installCommandOverview(){
  const status=document.createElement('section');status.className='command-status';status.dataset.state='unknown';status.setAttribute('aria-label','Verifierad systemöversikt');
  status.innerHTML='<div><span class="command-kicker">Systemöversikt</span><h3 id="commandSystemTitle">Kontrollerar Zeus…</h3><p id="commandSystemDesc">Driftläget visas först efter en lyckad kontroll.</p></div><div class="command-signals"><div><small>Köragent</small><strong id="commandRun">Kontrollerar…</strong></div><div><small>Datakontakt</small><strong id="commandSync">Kontrollerar…</strong></div><div><small>Zeus budget</small><strong id="commandBudget">Kontrollerar…</strong></div><div><small>Din tid</small><strong id="commandTime">Kontrollerar…</strong></div></div>';
  const shortcuts=document.createElement('nav');shortcuts.className='command-shortcuts';shortcuts.setAttribute('aria-label','Snabböversikt');
- shortcuts.innerHTML='<a class="command-shortcut" href="#nextActionsTitle"><span class="label">Väntar på dig</span><span class="arrow" aria-hidden="true">↗</span><strong id="commandDecisionNumber">Kontrollerar…</strong><span class="hint" id="commandDecisionHint">Beslutsköer och driftvarningar</span></a><a class="command-shortcut" href="#card-tasks"><span class="label">Pågående arbete</span><span class="arrow" aria-hidden="true">↗</span><strong id="commandWorkNumber">Kontrollerar…</strong><span class="hint">Aktiva bland de 50 senaste uppdragen</span></a><a class="command-shortcut" href="#costs"><span class="label">Budget denna månad</span><span class="arrow" aria-hidden="true">↗</span><strong id="commandBudgetNumber">Kontrollerar…</strong><span class="hint" id="commandBudgetHint">Zeus budget · se exakta poster</span></a>';
+ shortcuts.innerHTML='<a class="command-shortcut" href="#nextActionsTitle"><span class="label">Beslut som väntar</span><span class="arrow" aria-hidden="true">↗</span><strong id="commandDecisionNumber">Kontrollerar…</strong><span class="hint" id="commandDecisionHint">Beslutsköer och driftvarningar</span></a><a class="command-shortcut" href="#card-tasks"><span class="label">Pågående arbete</span><span class="arrow" aria-hidden="true">↗</span><strong id="commandWorkNumber">Kontrollerar…</strong><span class="hint">Aktiva bland de 50 senaste uppdragen</span></a><a class="command-shortcut" href="#costs"><span class="label">Budget denna månad</span><span class="arrow" aria-hidden="true">↗</span><strong id="commandBudgetNumber">Kontrollerar…</strong><span class="hint" id="commandBudgetHint">Zeus budget · se exakta poster</span></a>';
  const heading=document.createElement('div');heading.className='command-heading';heading.innerHTML='<h3>Arbetet just nu</h3><a href="#projects">Alla projekt ↗</a>';
  const project=document.createElement('section');project.className='command-project';project.setAttribute('aria-label','Projektöversikt');project.innerHTML='<div id="commandProjectContent" class="command-muted">Hämtar verifierad projektstatus…</div><a href="#projects">Öppna projekt ↗</a>';
  const work=document.createElement('div');work.className='command-work-grid';work.append(project,$('overviewResults').closest('.card'));
@@ -4180,7 +4180,7 @@ function updateCommandOverview(){
  $('commandSystemDesc').textContent=error?'Några uppgifter kunde inte verifieras. Se Drift innan du drar slutsatser.':offline?'Exekveraren kör inte som förväntat. Öppna Drift för orsak och åtgärd.':online?'Exekveraren svarar och datakontakten är verifierad. Beslut och externa åtgärder kräver fortsatt ditt godkännande.':'En sparad status är inte bevis på att arbetet kör just nu.';
  const pendingIdeas=ideaReady?ideaRows.filter(x=>x.status==='vantar_godkannande').length:null;
  const sammanf=beslutSammanfattning();$('commandDecisionNumber').textContent=sammanf.okanda.length&&!sammanf.total?'Okänt':sammanf.total+(sammanf.total===1?' beslut':' beslut');
- $('commandDecisionHint').textContent=sammanf.okanda.length?'Kunde inte kontrollera '+sammanf.okanda.join(', '):sammanf.total?'Se Dina nästa åtgärder överst':'Inget väntar på dig';renderNastaAtgarder();
+ $('commandDecisionHint').textContent=sammanf.okanda.length?'Kunde inte kontrollera '+sammanf.okanda.join(', '):sammanf.total?'Se Dina nästa åtgärder överst':'Inga beslut väntar';renderNastaAtgarder();
  $('commandWorkNumber').textContent=commandActiveTasks==null?'Okänt':String(commandActiveTasks);
  const globalBudget=typeof PF==='undefined'?null:PF.budget;
  if(globalBudget&&globalBudget.cap_sek!=null&&Number.isFinite(Number(globalBudget.total_sek))&&Number.isFinite(Number(globalBudget.cap_sek))){$('commandBudgetNumber').textContent=thinMoney(globalBudget.total_sek);$('commandBudgetHint').textContent='Av '+thinMoney(globalBudget.cap_sek)+' · Zeus budget denna månad';}
@@ -4190,7 +4190,7 @@ function updateCommandProject(){
  const host=$('commandProjectContent');if(!host)return;
  if(commandProjectRows===null){host.textContent='Projektstatus kan inte verifieras ännu.';return;}
  const row=commandProjectRows.find(r=>r.projekt_status==='aktiv')||commandProjectRows[0];
- if(!row){host.textContent='Inga godkända projekt i drift ännu.';return;}
+ if(!row){host.textContent='Inga projekt med driftmandat ännu.';return;}
  host.innerHTML='<h3>'+esc(row.projekt)+'</h3><p>'+esc(projectDriftStatus(row))+' · '+esc(projectDriftBuild(row))+' · bygge '+projectDriftMoney(row.forbrukat_bygge_sek)+' av '+projectDriftMoney(row.budget_bygge_sek)+'</p>';
 }
 // ---------- Focused navigation ----------
@@ -4269,7 +4269,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-27-oversikt-ej-synkad-v1";
+const SITE_BUILD = "2026-10-28-oversikt-ej-synkad-v2";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -4390,7 +4390,7 @@ utvStyle.textContent=`
 .utv-card{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface)}
 .utv-card h4{margin:7px 0}.utv-card p{margin:5px 0}.utv-pill{display:inline-block;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:700}
 .utv-pill-byggt{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}
-.utv-pill-pagar{background:color-mix(in srgb,var(--blue) 18%,transparent);color:var(--blue)}
+.utv-pill-pagar{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
 .utv-pill-nasta{background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber)}
 .utv-pill-blockerat{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}
 .utv-proof{font-size:12px;color:var(--muted)}.utv-duplicate{border-left:3px solid var(--amber);padding:8px 10px;margin:8px 0}
@@ -5784,6 +5784,20 @@ function projektArbetarNu(pid,uppdrag){
   return {lage:'inget'};
 }
 
+// Mätbart mål (171): mål, enhet och aktuellt värde ur vyn zeus_projekt_mal. Utan källa är värdet okänt,
+// aldrig 0. Stripe räknar betalda Checkout-köp (brutto). Ingen rad eller inget tal ger null: sidhuvudet
+// visar då fritexten i goal_metric som förut.
+const PROJEKT_MAL_ENHET={betalda_kop:'betalda köp',anvandare:'användare',besokare:'besökare',annat:''};
+function projektMalTal(n){return Number(n).toLocaleString('sv-SE');}
+function projektMalText(rad){
+  if(!rad||rad.mal==null||!Number.isFinite(Number(rad.mal)))return null;
+  // Besöksräknaren räknar besök (unika per dag) i 30 dagar, inte unika besökare.
+  const enhet=rad.kalla==='besok'?'besök (30 dagar)':PROJEKT_MAL_ENHET[rad.enhet]??'';
+  const kant=rad.varde!=null&&Number.isFinite(Number(rad.varde));
+  const kalla=!kant||!rad.verifierad?'mätvärde saknas':rad.kalla==='stripe'?'verifierat via Stripe':rad.kalla==='besok'?'mätt av besöksräknaren':'mätvärde saknas';
+  return {tal:(kant?projektMalTal(rad.varde):'okänt')+' / '+projektMalTal(rad.mal)+(enhet?' '+enhet:''),kalla,okand:!kant||kalla==='mätvärde saknas'};
+}
+
 // ---------- Projekthuvud DOM ----------
 const projektOmradeVal=new Map();
 const projektKartor={},projektKartaLaddar=new Set();
@@ -5846,7 +5860,10 @@ function projektRitaOmBevaraFokus(){
 const projektHuvudStil=document.createElement('style');
 projektHuvudStil.textContent=`
 .pjh{display:grid;gap:10px}
-.pjh-meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--muted)}.pjh-meta b{color:var(--text);font-weight:600}
+.pjh-meta{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;font-size:14px;color:var(--muted)}.pjh-meta b{color:var(--text);font-weight:600}
+.pjh-meta b.pjh-okand{color:var(--amber)}.pjh-meta small{font-size:12px}
+#app .pjh .pjh-mal{padding:2px 10px!important;font-size:12px!important;border-radius:999px!important}
+.pjh-malsvar{margin:0;font-size:13px;color:var(--muted)}
 .pjh-dig{border:1px solid color-mix(in srgb,var(--amber) 45%,transparent);background:color-mix(in srgb,var(--amber) 12%,transparent);border-radius:10px;padding:9px 13px}
 .pjh-dig h3{margin:0 0 4px;font-size:15px;color:var(--amber)}.pjh-dig ul{margin:0;padding-left:18px}
 .pjh-nu{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:10px;padding:9px 13px;font-size:14px}
@@ -5873,7 +5890,10 @@ function projektHuvudHtml(p){
   const pid=p.id,r=typeof forloppRad==='function'?forloppRad(pid):undefined;
   const meta=[];
   if(p.phase)meta.push('<span>Fas: <b>'+esc(p.phase)+'</b>'+(p.phase_since?' sedan '+esc(projektDatum(p.phase_since)):'')+'</span>');
-  if(p.goal_metric)meta.push('<span>Mål: <b>'+esc(p.goal_metric)+'</b>'+(p.goal_deadline?' före '+esc(projektDatum(p.goal_deadline)):'')+'</span>');
+  const malLas=typeof projektMalLas==='function'?projektMalLas(pid):null,mal=malLas&&!malLas.fel?projektMalText(malLas.rad):null;
+  if(mal)meta.push('<span>Mål: <b'+(mal.okand?' class="pjh-okand"':'')+'>'+esc(mal.tal)+'</b>'+(p.goal_deadline?' före '+esc(projektDatum(p.goal_deadline)):'')+' <small>'+esc(mal.kalla)+'</small></span>');
+  else if(p.goal_metric)meta.push('<span>Mål: <b>'+esc(p.goal_metric)+'</b>'+(p.goal_deadline?' före '+esc(projektDatum(p.goal_deadline)):'')+'</span>');
+  if(malLas&&!malLas.fel&&malLas.rad)meta.push('<button type="button" class="pjh-mal" data-pj-mal="'+esc(pid)+'">'+(mal?'Ändra mål':'Sätt mätbart mål')+'</button>');
   if(r&&Number.isFinite(Number(r.trolig_total_sek)))meta.push('<span>Trolig total: <b>'+esc(Math.round(Number(r.trolig_total_sek)).toLocaleString('sv-SE'))+' kr</b></span>');
   const dig=projektVantarPaDig(p,r);
   const nu=projektArbetarNu(pid,projektUppdrag(pid));
@@ -5890,6 +5910,7 @@ function projektHuvudHtml(p){
     :'<div class="pjh-nu"><b>Zeus arbetar inte med projektet just nu</b><small>Inget uppdrag körs eller väntar i kön.</small></div>';
   return '<div class="pjh" aria-label="Projektets läge i korthet">'
     +(meta.length?'<p class="pjh-meta">'+meta.join('')+'</p>':'')
+    +(typeof projektMalMeddelande==='object'&&projektMalMeddelande&&projektMalMeddelande.pid===pid&&projektMalMeddelande.text?'<p class="pjh-malsvar" role="status">'+esc(projektMalMeddelande.text)+'</p>':'')
     +(dig.length?'<div class="pjh-dig" role="status"><h3>Väntar på dig · '+dig.length+'</h3><ul>'+dig.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')
     +nuHtml+'</div>';
 }
@@ -6211,6 +6232,72 @@ const portfoljLoadThin=loadThin;
 loadThin=async function(){const result=await portfoljLoadThin.apply(this,arguments);if(PF.loaded)renderPortfoljTabell();return result;};
 if(PF.loaded)renderPortfoljTabell();
 // ---------- End portföljtabell ----------
+// ---------- Projektets mätbara mål ----------
+// Tobias 2026-10-27: ett mätbart mål i projektets sidhuvud, med Stripe som första källa (migration 171).
+// Läser vyn zeus_projekt_mal och sätter målet med zeus_projektmal_satt (bara ägaren). Sidhuvudet (24c)
+// ritar texten med projektMalText och läser bara; skrivningen ligger här.
+RPC_SCHEMAS['zeus_projektmal_satt.args.schema']={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projektmal_satt.args.v1.json","title":"RPC zeus_projektmal_satt(): ägaren sätter eller tar bort projektets mätbara mål (171)","description":"Bara ägaren. p_mal null tar bort det mätbara målet (då är p_enhet och p_kalla också null); fritexten goal_metric rörs inte. Stripe är källa bara för enheten betalda_kop och besöksräknaren (besok) bara för besokare. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_projekt","p_mal","p_enhet","p_kalla"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_mal":{"type":["number","null"],"exclusiveMinimum":0,"maximum":100000000},"p_enhet":{"enum":["betalda_kop","anvandare","besokare","annat",null]},"p_kalla":{"enum":["stripe","besok",null]}}};
+const PROJEKT_MAL_SCHEMA={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projekt_mal.row.v1.json","title":"Vy zeus_projekt_mal: projektets mätbara mål med aktuellt värde (171)","description":"Bara ägaren (security_invoker och RLS). En rad per projekt som inte är avslutat. mal och enhet sätts av ägaren via zeus_projektmal_satt. Med kalla stripe är varde antalet betalda Checkout-köp (brutto, återbetalningar dras inte av). Med kalla besok är varde besök unika per dag de senaste 30 dagarna (besöksräknaren 091), och null om projektet aldrig fått ett besök. verifierad är true när varde är mätt. Utan källa är varde null: okänt, aldrig 0.","type":"object","additionalProperties":false,"required":["project_id","projekt","mal_text","deadline","mal","enhet","kalla","varde","verifierad","senaste","matt_at"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"projekt":{"type":"string"},"mal_text":{"type":["string","null"]},"deadline":{"type":["string","null"],"format":"date"},"mal":{"type":["number","null"],"exclusiveMinimum":0},"enhet":{"enum":["betalda_kop","anvandare","besokare","annat",null]},"kalla":{"enum":["stripe","besok",null]},"varde":{"type":["integer","null"],"minimum":0},"verifierad":{"type":"boolean"},"senaste":{"type":["string","null"]},"matt_at":{"type":"string"}}};
+const PROJEKT_MAL_TYPER={
+  '1':{enhet:'betalda_kop',kalla:'stripe',fraga:'Hur många betalda köp via Stripe är målet för projektet?'},
+  '2':{enhet:'besokare',kalla:'besok',fraga:'Hur många besök på 30 dagar är målet för projektet?'}};
+// var, inte const/let: sidhuvudet kan ritas medan skriptet laddas, innan den här modulen har körts.
+var projektMalCache={},projektMalLaddar=new Set(),projektMalSparar=new Set(),projektMalMeddelande={pid:null,text:''};
+// Målet läses per projekt och sparas en minut. Saknas vyn (171 inte i drift) eller svaret inte följer
+// kontraktet visar sidhuvudet bara fritexten, utan något tal.
+function projektMalLas(pid){
+  if(!projektMalCache)return null;
+  const c=projektMalCache[pid];
+  if(c&&Date.now()-c.at<60000)return c;
+  if(!projektMalLaddar.has(pid)&&typeof sb!=='undefined'&&sb){
+    projektMalLaddar.add(pid);
+    (async()=>{
+      try{
+        const r=await sb.from('zeus_projekt_mal').select('*').eq('project_id',pid).limit(1);
+        if(r.error||!Array.isArray(r.data)||r.data.some(x=>!schemaCheck(PROJEKT_MAL_SCHEMA,x)))throw Error('mal');
+        projektMalCache[pid]={at:Date.now(),rad:r.data[0]||null};
+      }catch{projektMalCache[pid]={at:Date.now(),fel:true};}
+      finally{projektMalLaddar.delete(pid);if(typeof aktivtProjekt==='function'&&aktivtProjekt()===pid)projektRitaOmBevaraFokus();}
+    })();
+  }
+  return c||null;
+}
+async function projektMalSatt(pid){
+  // En ändring i taget per projekt: annars kan ett långsamt anrop bli klart efter ett senare och skriva över det.
+  if(projektMalSparar.has(pid)){projektMalMeddelande={pid,text:'Målet sparas, vänta tills det är klart.'};projektRitaOmBevaraFokus();return;}
+  const nu=projektMalLas(pid)?.rad;
+  // Två mätbara källor: betalda köp via Stripe eller besök via besöksräknaren. Finns ett mål kan det
+  // också tas bort (0); då anropas funktionen med p_mal null och fritexten finns kvar.
+  const harMal=nu?.mal!=null;
+  const val=prompt('Vad ska målet mäta? Skriv 1 för betalda köp (Stripe) eller 2 för besök (besöksräknaren, 30 dagar).'+(harMal?' Skriv 0 för att ta bort det mätbara målet.':''),nu?.kalla==='besok'?'2':'1');
+  if(val==null||!val.trim())return;
+  let args;
+  if(harMal&&val.trim()==='0'){
+    if(!confirm('Ta bort det mätbara målet? Fritexten i målet finns kvar.'))return;
+    args={p_projekt:pid,p_mal:null,p_enhet:null,p_kalla:null};
+  }else{
+    const typ=PROJEKT_MAL_TYPER[val.trim()];
+    if(!typ){projektMalMeddelande={pid,text:harMal?'Skriv 0, 1 eller 2.':'Skriv 1 eller 2.'};projektRitaOmBevaraFokus();return;}
+    const svar=prompt(typ.fraga,harMal&&nu.kalla===typ.kalla?String(nu.mal):'');
+    if(svar==null||!svar.trim())return;
+    args={p_projekt:pid,p_mal:Number(svar.trim().replace(/\s/g,'').replace(',','.')),p_enhet:typ.enhet,p_kalla:typ.kalla};
+    if(args.p_mal==null||!schemaCheck(RPC_SCHEMAS['zeus_projektmal_satt.args.schema'],args)){projektMalMeddelande={pid,text:'Ange ett tal större än 0.'};projektRitaOmBevaraFokus();return;}
+  }
+  if(!schemaCheck(RPC_SCHEMAS['zeus_projektmal_satt.args.schema'],args)){projektMalMeddelande={pid,text:'Målet sparades inte: ogiltiga uppgifter.'};projektRitaOmBevaraFokus();return;}
+  projektMalSparar.add(pid);
+  try{
+    const r=await sb.rpc('zeus_projektmal_satt',{p_projekt:args.p_projekt,p_mal:args.p_mal,p_enhet:args.p_enhet,p_kalla:args.p_kalla});
+    if(r.error)throw r.error;
+    projektMalMeddelande={pid,text:args.p_mal==null?'Det mätbara målet är borttaget.':'Målet är sparat.'};
+  }catch(e){projektMalMeddelande={pid,text:'Målet sparades inte: '+String(e?.message||'okänt fel').replace(/^.*zeus_spärr:\s*/,'').slice(0,200)};}
+  finally{projektMalSparar.delete(pid);}
+  delete projektMalCache[pid];projektRitaOmBevaraFokus();
+}
+document.addEventListener('click',e=>{
+  const b=e.target?.closest?.('[data-pj-mal]');if(!b)return;
+  projektMalSatt(b.dataset.pjMal);
+});
+// ---------- End projektets mätbara mål ----------
 // ---------- Översikt (design v2) ----------
 // Tobias 2026-10-22: Översikten i samma stil som projektsidan. Ordningen blir: det som kräver åtgärd,
 // dina nästa åtgärder, tre nyckeltal, projekten som rader (som körningarna på projektsidan), dina
@@ -6311,6 +6398,8 @@ d2UppdragOrdna();
 // docs/arbetslage.json i den ordning de står där. Läsfel visas som okänt, aldrig som tomt.
 const BYGGLOGG_KOLUMNER={byggt:'Byggt',pagar:'Pågår',dig:'Väntar på dig',backlogg:'Backlogg',blockerat:'Blockerat'};
 const BYGGLOGG_VISA=6;
+const BYGGLOGG_LEVERERAT_DAGAR=7;
+const BYGGLOGG_LEVERERAT_VISA=12;
 
 function byggloggKolumnArbetslage(row){
   const lage=String(row?.lage||'');
@@ -6324,8 +6413,8 @@ function byggloggKolumnKarna(lage){
 }
 function byggloggPoster(arbetslage,karna,felko){
   const ut=[];
-  for(const r of arbetslage||[])ut.push({kalla:'arbetslage',kolumn:byggloggKolumnArbetslage(r),sak:r.sak,omrade:r.omrade||'Övrigt',ansvarig:r.ansvarig,vantar_pa:r.vantar_pa,nasta:r.nasta,pr:r.pr,pr_lage:r.pr_lage,lank:r.lank,ci:r.ci,ordning:Number(r.ordning)||0,datum:r.andrad_at||r.synkad_at||null});
-  for(const p of karna||[])ut.push({kalla:'karna',kolumn:byggloggKolumnKarna(p.lage),sak:p.titel,omrade:'Byggkedjan',ansvarig:null,utforare:p.ansvarig,vantar_pa:null,nasta:null,ordning:0,datum:p.datum||null});
+  for(const r of arbetslage||[])ut.push({kalla:'arbetslage',kolumn:byggloggKolumnArbetslage(r),sak:r.sak,omrade:r.omrade||'Övrigt',ansvarig:r.ansvarig,vantar_pa:r.vantar_pa,nasta:r.nasta,pr:r.pr,pr_lage:r.pr_lage,lank:r.lank,ci:r.ci,ordning:Number(r.ordning)||0,datum:r.andrad_at||r.synkad_at||null,levererad:r.andrad_at||null});
+  for(const p of karna||[])ut.push({kalla:'karna',kolumn:byggloggKolumnKarna(p.lage),sak:p.titel,omrade:'Byggkedjan',ansvarig:null,utforare:p.ansvarig,vantar_pa:null,nasta:null,ordning:0,datum:p.datum||null,levererad:p.datum||null});
   for(const f of felko||[])ut.push({kalla:'felko',kolumn:'blockerat',sak:f.mal||'Uppdrag i felkön',omrade:'Drift',ansvarig:null,vantar_pa:f.felko_orsak||null,nasta:null,ordning:0,datum:f.felko_at||null});
   return ut;
 }
@@ -6355,6 +6444,20 @@ function byggloggSortera(kolumn,poster){
   if(kolumn==='byggt'||kolumn==='blockerat')return lista.sort((a,b)=>String(b.datum||'').localeCompare(String(a.datum||'')));
   return lista.sort((a,b)=>a.ordning-b.ordning);
 }
+// Levererat senaste dagarna (mockupens vy A): byggda poster med en verklig leveranstid inom fönstret,
+// senaste först. Synktiden (synkad_at) förnyas varje timme och är ingen leveranstid; en klar rad utan
+// andrad_at räknas därför bland posterna utan datum, inte som levererad nyss.
+function byggloggLevererat(poster,nu,dagar){
+  const grans=nu-dagar*864e5,inom=[];let utanDatum=0;
+  for(const p of poster){
+    if(p.kolumn!=='byggt')continue;
+    const t=p.levererad?new Date(p.levererad).getTime():NaN;
+    if(Number.isNaN(t)){utanDatum++;continue;}
+    if(t>=grans&&t<=nu+36e5)inom.push(p);
+  }
+  inom.sort((a,b)=>new Date(b.levererad).getTime()-new Date(a.levererad).getTime());
+  return {inom,utanDatum};
+}
 
 // ---------- Bygglogg DOM ----------
 let byggloggOmrade='alla';
@@ -6367,10 +6470,10 @@ byggloggStil.textContent=`
 .bl-tal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 14px}
 .bl-tal div{border:1px solid var(--border);border-top:3px solid var(--bl-c,var(--border));border-radius:10px;padding:10px 12px;background:var(--panel)}
 .bl-tal small{display:block;color:var(--muted)}.bl-tal b{font-size:24px;font-variant-numeric:tabular-nums}
-.bl-c-byggt{--bl-c:var(--green)}.bl-c-pagar{--bl-c:var(--blue)}.bl-c-dig{--bl-c:var(--amber)}.bl-c-backlogg{--bl-c:var(--muted)}.bl-c-blockerat{--bl-c:var(--red)}
+.bl-c-byggt{--bl-c:var(--green)}.bl-c-pagar{--bl-c:var(--accent)}.bl-c-dig{--bl-c:var(--amber)}.bl-c-backlogg{--bl-c:var(--muted)}.bl-c-blockerat{--bl-c:var(--red)}
 .bl-filter{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .bl-filter button{border-radius:999px;padding:4px 12px;font-size:13px}
-.bl-filter button[aria-pressed="true"]{background:color-mix(in srgb,var(--blue) 16%,transparent);border-color:transparent;color:var(--blue);font-weight:600}
+#app #zeusDevelopment .bl-filter button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 22%,transparent)!important;color:var(--text)!important;border-color:var(--accent)!important;font-weight:600}
 .bl-banor{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .bl-bana{background:color-mix(in srgb,var(--border) 35%,transparent);border-radius:10px;padding:10px;display:grid;gap:8px;align-content:start;min-width:0}
 .bl-bana h3{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);display:flex;justify-content:space-between}
@@ -6378,11 +6481,17 @@ byggloggStil.textContent=`
 .bl-kort b{font-weight:600;overflow-wrap:anywhere}.bl-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--muted)}
 .bl-meta .bl-du{color:var(--amber);font-weight:600}.bl-rad{font-size:13px}.bl-rad span{color:var(--muted)}
 .bl-prio{font-variant-numeric:tabular-nums;color:var(--muted);margin-right:6px}
-.bl-ci-gron{color:var(--green)}.bl-ci-rod{color:var(--red)}.bl-ci-kor{color:var(--blue)}
-.bl-mer summary{cursor:pointer;color:var(--blue);font-size:13px}.bl-mer[open] summary{margin-bottom:8px}.bl-mer>div{display:grid;gap:8px}
+.bl-ci-gron{color:var(--green)}.bl-ci-rod{color:var(--red)}.bl-ci-kor{color:var(--accent)}
+.bl-mer summary{cursor:pointer;color:var(--accent);font-size:13px}.bl-mer[open] summary{margin-bottom:8px}.bl-mer>div{display:grid;gap:8px}
 .bl-blockerat{margin-top:12px;border-left:3px solid var(--red);padding:4px 0 4px 12px}
 .bl-blockerat h3{margin:0 0 8px;font-size:15px}
 .bl-tom{color:var(--muted);font-size:13px;margin:0}
+.bl-levererat{margin-top:14px;display:grid;gap:8px}.bl-levererat h3{margin:0;font-size:15px}
+.bl-tidslinje{list-style:none;margin:0 0 0 6px;padding:0;border-left:2px solid var(--border)}
+.bl-tidslinje li{position:relative;padding:3px 0 7px 16px;display:flex;flex-wrap:wrap;gap:2px 10px;font-size:14px}
+.bl-tidslinje li::before{content:"";position:absolute;left:-6px;top:9px;width:10px;height:10px;border-radius:50%;background:var(--panel);border:2px solid var(--green)}
+.bl-tidslinje time{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;min-width:9ch}
+.bl-tidslinje span{overflow-wrap:anywhere}
 @media(max-width:900px){.bl-banor{grid-template-columns:minmax(0,1fr)}.bl-tal{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:520px){.bl-tal{grid-template-columns:repeat(2,minmax(0,1fr))}}
 `;
@@ -6433,11 +6542,19 @@ function renderBygglogg(){
   const okanda=byggloggOkanda(!al||!!al.error,karnaFel,felkoFel);
   const dig=byggloggSortera('dig',poster);
   const blockerat=byggloggSortera('blockerat',poster);
+  const lev=byggloggLevererat(poster,Date.now(),BYGGLOGG_LEVERERAT_DAGAR);
+  const levOkand=okanda.has('byggt');
+  const levPost=p=>'<li><time datetime="'+esc(p.levererad)+'">'+esc(utvDatum(p.levererad))+'</time><span>'+(p.pr&&/^https:\/\/github\.com\//.test(p.lank||'')?'<a href="'+esc(p.lank)+'" target="_blank" rel="noopener noreferrer">#'+esc(p.pr)+'</a> ':'')+esc(p.sak)+'</span></li>';
+  const levererat='<section class="bl-levererat" aria-label="Levererat senaste '+BYGGLOGG_LEVERERAT_DAGAR+' dagarna"><h3>Levererat senaste '+BYGGLOGG_LEVERERAT_DAGAR+' dagarna · '+esc(byggloggTal(lev.inom.length,levOkand))+'</h3>'+
+    (lev.inom.length?'<ol class="bl-tidslinje">'+lev.inom.slice(0,BYGGLOGG_LEVERERAT_VISA).map(levPost).join('')+'</ol>'+(lev.inom.length>BYGGLOGG_LEVERERAT_VISA?'<details class="bl-mer"><summary>Visa alla '+lev.inom.length+'</summary><ol class="bl-tidslinje">'+lev.inom.slice(BYGGLOGG_LEVERERAT_VISA).map(levPost).join('')+'</ol></details>':'')
+      :'<p class="bl-tom">'+(levOkand?'Okänt: underlaget för det byggda kunde inte läsas.':'Inget levererat de senaste '+BYGGLOGG_LEVERERAT_DAGAR+' dagarna.')+'</p>')+
+    (lev.utanDatum?'<p class="bl-tom">'+lev.utanDatum+' byggda poster saknar datum och visas inte i tidslinjen.</p>':'')+'</section>';
   host.innerHTML='<section class="card bl-logg"><p class="muted" aria-live="polite">'+esc(notiser.join(' '))+'</p>'+
     '<div class="bl-dig"><h3>Väntar på dig · '+esc(byggloggTal(dig.length,okanda.has('dig')))+'</h3>'+(dig.length?'<ul>'+dig.map(p=>'<li><b>'+esc(p.sak)+'</b>'+(p.vantar_pa||p.nasta?' – '+esc(p.vantar_pa||p.nasta):'')+'</li>').join('')+'</ul>':'<p class="bl-tomt">'+(okanda.has('dig')?'Okänt: arbetsläget kunde inte läsas.':'Inget väntar på dig just nu.')+'</p>')+'</div>'+
     '<div class="bl-tal">'+Object.keys(BYGGLOGG_KOLUMNER).map(k=>'<div class="bl-c-'+k+'"><small>'+esc(BYGGLOGG_KOLUMNER[k])+'</small><b>'+esc(byggloggTal(n[k],okanda.has(k)))+'</b></div>').join('')+'</div>'+
     (omraden.length>1?'<div class="bl-filter" role="group" aria-label="Filtrera på område">'+['alla',...omraden].map(o=>'<button type="button" data-bl-omrade="'+esc(o)+'" aria-pressed="'+(o===byggloggOmrade)+'">'+esc(o==='alla'?'Alla':o)+'</button>').join('')+'</div>':'')+
     '<div class="bl-banor">'+byggloggBana('byggt',poster,'Inget mergat eller levererat den senaste veckan.',okanda.has('byggt'))+byggloggBana('pagar',poster,'Inget pågår just nu.',okanda.has('pagar'))+byggloggBana('backlogg',poster,'Backloggen är tom. Lägg till steg i docs/arbetslage.json.',okanda.has('backlogg'))+'</div>'+
+    levererat+
     (blockerat.length?'<div class="bl-blockerat"><h3>Blockerat · '+esc(byggloggTal(blockerat.length,okanda.has('blockerat')))+'</h3><div class="bl-banor">'+blockerat.slice(0,BYGGLOGG_VISA).map(p=>byggloggKort(p,0)).join('')+'</div></div>':'')+
     '</section>';
 }
@@ -6609,7 +6726,7 @@ function renderExecutiveOverview(){
  const blocked=tasks.filter(t=>deriveWorkLane(t)==='blocked').length;
  const critical=snapshots.filter(x=>['critical','attention'].includes(x.s.health.key)).length;
  $('executiveExceptions').innerHTML=`<div class="section-head"><div><h2>Undantag först</h2><p>Det som kräver beslut eller avviker från planen.</p></div><div class="truth-legend"><span class="truth-tag">Verifierade fakta</span></div></div><div class="exception-strip"><div class="exception-item ${decisions?'attention':''}"><b>${decisions}</b><span>Beslut väntar</span></div><div class="exception-item ${blocked?'critical':''}"><b>${blocked}</b><span>Blockerade uppdrag</span></div><div class="exception-item ${critical?'attention':''}"><b>${critical}</b><span>Projekt behöver uppmärksamhet</span></div><div class="exception-item ${faults?'critical':''}"><b>${faults??'—'}</b><span>Poster i felkön</span></div></div>`;
- $('executivePortfolio').innerHTML=`<div class="section-head"><div><h2>Portfölj</h2><p>Fas, hälsa och nästa faktiska steg är separata värden.</p></div><a href="#projects">Öppna projekten ↗</a></div><div class="table-scroll"><table class="portfolio-table"><thead><tr><th>Projekt</th><th>Fas</th><th>Hälsa</th><th>Budget bygge</th><th>Verifierad intäkt</th><th>Senast</th></tr></thead><tbody>${snapshots.length?snapshots.map(({p,s})=>`<tr><td>${esc(p.projekt)}</td><td><span class="status-pill stage">${esc(s.stage.label)}</span></td><td><span class="status-pill ${esc(s.health.key)}">${esc(s.health.label)}</span><br><small class="muted">${esc(s.health.reason)}</small></td><td>${projectDriftMoney(p.forbrukat_bygge_sek)} / ${projectDriftMoney(p.budget_bygge_sek)}</td><td>${projectDriftMoney(p.intakt_verifierad_sek)}</td><td>${esc(projectDate(p.senaste_uppdrag))}</td></tr>`).join(''):'<tr><td colspan="6" class="muted">Inga godkända projekt i drift. Tabellen är avsiktligt tom.</td></tr>'}</tbody></table></div>`;
+ $('executivePortfolio').innerHTML=`<div class="section-head"><div><h2>Portfölj</h2><p>Fas, hälsa och nästa faktiska steg är separata värden.</p></div><a href="#projects">Öppna projekten ↗</a></div><div class="table-scroll"><table class="portfolio-table"><thead><tr><th>Projekt</th><th>Fas</th><th>Hälsa</th><th>Budget bygge</th><th>Verifierad intäkt</th><th>Senast</th></tr></thead><tbody>${snapshots.length?snapshots.map(({p,s})=>`<tr><td>${esc(p.projekt)}</td><td><span class="status-pill stage">${esc(s.stage.label)}</span></td><td><span class="status-pill ${esc(s.health.key)}">${esc(s.health.label)}</span><br><small class="muted">${esc(s.health.reason)}</small></td><td>${projectDriftMoney(p.forbrukat_bygge_sek)} / ${projectDriftMoney(p.budget_bygge_sek)}</td><td>${projectDriftMoney(p.intakt_verifierad_sek)}</td><td>${esc(projectDate(p.senaste_uppdrag))}</td></tr>`).join(''):'<tr><td colspan="6" class="muted">Inga projekt med driftmandat ännu. Tabellen är avsiktligt tom.</td></tr>'}</tbody></table></div>`;
  const councils=thinData.zeus_rad_status&&!thinData.zeus_rad_status.error?thinData.zeus_rad_status.rows:[];
  const activeCouncils=councils.filter(r=>r.status!=='klar').length;
  const modelKeys=keyState?.keys?.filter(k=>KEY_MODEL_PROVIDERS.includes(k.provider))||[];

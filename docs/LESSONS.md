@@ -655,3 +655,15 @@ När ägaren skickar ett projekttillägg ska samma text behålla request-id och 
 ### 2026-10-27 — En global listgräns får inte bli falsk tomhistorik
 
 När en owner-vy läses för flera projekt får en global `limit` inte följas av klientfiltrering och sedan visas som "inga poster". Paginerad läsning ska antingen nå den efterfrågade projektraden eller stanna i uttryckligt okänt läge vid fel eller säker maxgräns; ett ofullständigt utsnitt är aldrig bevis på tom historik.
+
+### 2026-10-28 — Behåll sökfrågan i engångsnyckeln och rädda slutsummeringen vid budgetstopp
+
+En engångsspärr för webbläsning ska ignorera fragment och rena analysetiketter men
+måste behålla alla andra query-parametrar; annars blir olika sökningar på samma
+domän falskt samma sida. Koda Unicode i värd, sökväg och query till ASCII precis
+före HTTP-anropet, utan att dubbelkoda befintliga procentsekvenser. För en
+budgeterad Växel-körning: tillåt bara ett oberoende verifieringsförsök och
+bevara agentens redan skapade slutsummering om verifieraren nekar eller inte kan
+reservera nästa anrop. Höj aldrig budgeten eller gör en blind omkörning för att
+dölja en sådan loop.
+

@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_projektmal_satt.args.v1.json",
+  "title": "RPC zeus_projektmal_satt(): ägaren sätter eller tar bort projektets mätbara mål (171)",
+  "description": "Bara ägaren. p_mal null tar bort det mätbara målet (då är p_enhet och p_kalla också null); fritexten goal_metric rörs inte. Stripe är källa bara för enheten betalda_kop och besöksräknaren (besok) bara för besokare. Fel kommer som zeus_spärr.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_projekt",
+    "p_mal",
+    "p_enhet",
+    "p_kalla"
+  ],
+  "properties": {
+    "p_projekt": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_mal": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "exclusiveMinimum": 0,
+      "maximum": 100000000
+    },
+    "p_enhet": {
+      "enum": [
+        "betalda_kop",
+        "anvandare",
+        "besokare",
+        "annat",
+        null
+      ]
+    },
+    "p_kalla": {
+      "enum": [
+        "stripe",
+        "besok",
+        null
+      ]
+    }
+  }
+}

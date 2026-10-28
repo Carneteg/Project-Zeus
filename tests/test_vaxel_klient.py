@@ -134,6 +134,7 @@ class Verktygsklass(unittest.TestCase):
         self.assertEqual(k({"goal": "[TEXTLÄGE] [SYSTEMKARTA] x"}, "research"), "skriva")
         self.assertEqual(k({"goal": "[TEXTLÄGE] [IDÉUNDERLAG] x"}, "research"), "skriva")
         self.assertEqual(k({"goal": "[TEXTLÄGE] [IDÉBEVAKNING] [GITHUB] x"}, "research"), "skriva")
+        self.assertEqual(k({"goal": "[TEXTLÄGE] [UTSKICK] föreslå tre mejl"}, "research"), "skriva")
         self.assertEqual(k({"goal": "x", "source": "ide_underlag"}, "research"), "skriva")
 
     def test_everything_else_and_an_explicit_marker_are_unchanged(self):
@@ -145,6 +146,16 @@ class Verktygsklass(unittest.TestCase):
         self.assertEqual(k({"goal": "[KLASS:klassa] x", "rad_roll": "expert"}, "klassa"), "klassa")
         self.assertIn("granska", worker.VAXEL_KLASSER)
         self.assertIn("skriva", worker.VAXEL_KLASSER)
+
+
+class Agentklass(unittest.TestCase):
+    """Run 40644685388: växeln refuses research unless the request has exactly
+    web_search_20250305 (146/164), and the agent loop always has its own tools."""
+
+    def test_research_becomes_skriva(self):
+        self.assertEqual(worker.agentklass("research"), "skriva")
+        for k in ("klassa", "sammanfatta", "skriva", "koda-liten", "granska"):
+            self.assertEqual(worker.agentklass(k), k)
 
 
 class Factory(unittest.TestCase):
@@ -181,6 +192,15 @@ class Factory(unittest.TestCase):
         self.db.rows["zeus_klasser"].append({"klass": "granska", "max_tokens_tak": 4000})
         c = worker.make_vaxel_client(self.db, {"id": TASK, "workspace_id": WS, "goal": "[RÅD-BOARD] x", "rad_roll": "board"})
         self.assertEqual((c.klass, c.max_tokens_tak), ("granska", 4000))
+
+    def test_the_agent_never_asks_for_research(self):
+        # Standardklassen research (054) och en uttrycklig [KLASS:research] går båda till skriva.
+        self.db.rows["zeus_installningar"][1]["varde"] = "research"
+        self.db.rows["zeus_klasser"].append({"klass": "skriva", "max_tokens_tak": 6000})
+        for goal in ("[TEXTLÄGE] [UTSKICK] Läs läget", "[KLASS:research] x"):
+            c = worker.make_vaxel_client(self.db, {"id": TASK, "workspace_id": WS, "goal": goal})
+            self.assertEqual((c.klass, c.max_tokens_tak), ("skriva", 6000), goal)
+            self.assertEqual(c.body({"messages": []})["klass"], "skriva")
 
     def test_on_without_key_or_workspace_raises(self):
         os.environ["SUPABASE_SERVICE_ROLE_KEY"] = ""
@@ -424,7 +444,7 @@ class AgentLoop(unittest.TestCase):
     def setUp(self):
         self._urlopen = worker.urllib.request.urlopen
         self.sent = []
-        replies = [
+        self.replies = [
             {"content": [{"type": "tool_use", "id": "toolu_1", "name": "finish_task",
                           "input": {"summary": "En budgetspärr stoppar anrop när taket är nått."}}],
              "stop_reason": "tool_use", "usage": {"input_tokens": 10, "output_tokens": 5}, "kostnad_sek": 0.01},
@@ -434,7 +454,10 @@ class AgentLoop(unittest.TestCase):
 
         def urlopen(req, timeout=None):
             self.sent.append(json.loads(req.data.decode("utf-8")))
-            return FakeResponse(replies.pop(0))
+            reply = self.replies.pop(0)
+            if isinstance(reply, Exception):
+                raise reply
+            return FakeResponse(reply)
         worker.urllib.request.urlopen = urlopen
 
     def tearDown(self):
@@ -451,6 +474,71 @@ class AgentLoop(unittest.TestCase):
         for body in self.sent:
             self.assertNotIn("model", body["request"])
             self.assertLessEqual(body["request"]["max_tokens"], 1000)
+
+    def test_authoritative_evidence_is_refreshed_for_the_verifier(self):
+        self.replies[:] = [
+            {"content": [{"type": "tool_use", "id": "toolu_1", "name": "finish_task",
+                          "input": {"summary": "Tre idéer finns för uppdraget."}}],
+             "stop_reason": "tool_use", "usage": {"input_tokens": 10, "output_tokens": 5}, "kostnad_sek": 0.01},
+            {"content": [{"type": "text", "text": "VERIFIED"}], "stop_reason": "end_turn",
+             "usage": {"input_tokens": 10, "output_tokens": 1}, "kostnad_sek": 0.002},
+        ]
+        reads = []
+
+        def evidence():
+            count = 1 if not reads else 3
+            reads.append(count)
+            return {"source": "zeus_ideer", "task_id": TASK, "count": count}
+
+        c = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 1000)
+        out = agent.run_agent(
+            "[TEXTLÄGE] hitta 3–5 idéer", model_client=c,
+            model="claude-haiku-5-5", max_verify_attempts=1,
+            verification_evidence=evidence,
+        )
+        self.assertEqual(out["status"], "completed", out)
+        self.assertEqual(reads, [1, 3])
+        first_content = self.sent[0]["request"]["messages"][0]["content"]
+        first_text = "\n".join(x.get("text", "") for x in first_content)
+        self.assertIn('"count": 1', first_text)
+        verifier_text = self.sent[1]["request"]["messages"][0]["content"]
+        self.assertIn("AUTHORITATIVE EXTERNAL EVIDENCE", verifier_text)
+        self.assertIn('"count": 3', verifier_text)
+
+    def test_budgeted_run_stops_after_first_rejected_verification(self):
+        self.replies[:] = [
+            {"content": [{"type": "tool_use", "id": "toolu_1", "name": "finish_task",
+                          "input": {"summary": "En användbar men ofullständig slutsummering."}}],
+             "stop_reason": "tool_use", "usage": {"input_tokens": 10, "output_tokens": 5}, "kostnad_sek": 0.01},
+            {"content": [{"type": "text", "text": "FAILED: två idéer saknas"}],
+             "stop_reason": "end_turn",
+             "usage": {"input_tokens": 10, "output_tokens": 3}, "kostnad_sek": 0.002},
+        ]
+        c = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 1000)
+        out = agent.run_agent(
+            "[TEXTLÄGE] hitta tre idéer", model_client=c,
+            model="claude-haiku-5-5", max_verify_attempts=1
+        )
+        self.assertEqual(out["status"], "verification_failed", out)
+        self.assertEqual(out["summary"], "En användbar men ofullständig slutsummering.")
+        self.assertEqual(out["task_state"]["verification_attempts"], 1)
+        self.assertEqual(len(self.sent), 2)
+
+    def test_a_verifier_budget_refusal_preserves_the_agent_summary(self):
+        self.replies[:] = [
+            {"content": [{"type": "tool_use", "id": "toolu_1", "name": "finish_task",
+                          "input": {"summary": "Slutsummeringen finns redan."}}],
+             "stop_reason": "tool_use", "usage": {"input_tokens": 10, "output_tokens": 5}, "kostnad_sek": 0.01},
+            RuntimeError("växeln HTTP 402 budget_sparr"),
+        ]
+        c = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 1000)
+        out = agent.run_agent(
+            "[TEXTLÄGE] sammanfatta", model_client=c, model="claude-haiku-5-5"
+        )
+        self.assertEqual(out["status"], "verification_failed", out)
+        self.assertEqual(out["summary"], "Slutsummeringen finns redan.")
+        self.assertIn("402 budget_sparr", out["feedback"])
+        self.assertEqual(len(self.sent), 2)
 
 
 class Agent(unittest.TestCase):

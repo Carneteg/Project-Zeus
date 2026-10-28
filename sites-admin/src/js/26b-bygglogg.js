@@ -5,6 +5,8 @@
 // docs/arbetslage.json i den ordning de står där. Läsfel visas som okänt, aldrig som tomt.
 const BYGGLOGG_KOLUMNER={byggt:'Byggt',pagar:'Pågår',dig:'Väntar på dig',backlogg:'Backlogg',blockerat:'Blockerat'};
 const BYGGLOGG_VISA=6;
+const BYGGLOGG_LEVERERAT_DAGAR=7;
+const BYGGLOGG_LEVERERAT_VISA=12;
 
 function byggloggKolumnArbetslage(row){
   const lage=String(row?.lage||'');
@@ -18,8 +20,8 @@ function byggloggKolumnKarna(lage){
 }
 function byggloggPoster(arbetslage,karna,felko){
   const ut=[];
-  for(const r of arbetslage||[])ut.push({kalla:'arbetslage',kolumn:byggloggKolumnArbetslage(r),sak:r.sak,omrade:r.omrade||'Övrigt',ansvarig:r.ansvarig,vantar_pa:r.vantar_pa,nasta:r.nasta,pr:r.pr,pr_lage:r.pr_lage,lank:r.lank,ci:r.ci,ordning:Number(r.ordning)||0,datum:r.andrad_at||r.synkad_at||null});
-  for(const p of karna||[])ut.push({kalla:'karna',kolumn:byggloggKolumnKarna(p.lage),sak:p.titel,omrade:'Byggkedjan',ansvarig:null,utforare:p.ansvarig,vantar_pa:null,nasta:null,ordning:0,datum:p.datum||null});
+  for(const r of arbetslage||[])ut.push({kalla:'arbetslage',kolumn:byggloggKolumnArbetslage(r),sak:r.sak,omrade:r.omrade||'Övrigt',ansvarig:r.ansvarig,vantar_pa:r.vantar_pa,nasta:r.nasta,pr:r.pr,pr_lage:r.pr_lage,lank:r.lank,ci:r.ci,ordning:Number(r.ordning)||0,datum:r.andrad_at||r.synkad_at||null,levererad:r.andrad_at||null});
+  for(const p of karna||[])ut.push({kalla:'karna',kolumn:byggloggKolumnKarna(p.lage),sak:p.titel,omrade:'Byggkedjan',ansvarig:null,utforare:p.ansvarig,vantar_pa:null,nasta:null,ordning:0,datum:p.datum||null,levererad:p.datum||null});
   for(const f of felko||[])ut.push({kalla:'felko',kolumn:'blockerat',sak:f.mal||'Uppdrag i felkön',omrade:'Drift',ansvarig:null,vantar_pa:f.felko_orsak||null,nasta:null,ordning:0,datum:f.felko_at||null});
   return ut;
 }
@@ -49,6 +51,20 @@ function byggloggSortera(kolumn,poster){
   if(kolumn==='byggt'||kolumn==='blockerat')return lista.sort((a,b)=>String(b.datum||'').localeCompare(String(a.datum||'')));
   return lista.sort((a,b)=>a.ordning-b.ordning);
 }
+// Levererat senaste dagarna (mockupens vy A): byggda poster med en verklig leveranstid inom fönstret,
+// senaste först. Synktiden (synkad_at) förnyas varje timme och är ingen leveranstid; en klar rad utan
+// andrad_at räknas därför bland posterna utan datum, inte som levererad nyss.
+function byggloggLevererat(poster,nu,dagar){
+  const grans=nu-dagar*864e5,inom=[];let utanDatum=0;
+  for(const p of poster){
+    if(p.kolumn!=='byggt')continue;
+    const t=p.levererad?new Date(p.levererad).getTime():NaN;
+    if(Number.isNaN(t)){utanDatum++;continue;}
+    if(t>=grans&&t<=nu+36e5)inom.push(p);
+  }
+  inom.sort((a,b)=>new Date(b.levererad).getTime()-new Date(a.levererad).getTime());
+  return {inom,utanDatum};
+}
 
 // ---------- Bygglogg DOM ----------
 let byggloggOmrade='alla';
@@ -61,10 +77,10 @@ byggloggStil.textContent=`
 .bl-tal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 14px}
 .bl-tal div{border:1px solid var(--border);border-top:3px solid var(--bl-c,var(--border));border-radius:10px;padding:10px 12px;background:var(--panel)}
 .bl-tal small{display:block;color:var(--muted)}.bl-tal b{font-size:24px;font-variant-numeric:tabular-nums}
-.bl-c-byggt{--bl-c:var(--green)}.bl-c-pagar{--bl-c:var(--blue)}.bl-c-dig{--bl-c:var(--amber)}.bl-c-backlogg{--bl-c:var(--muted)}.bl-c-blockerat{--bl-c:var(--red)}
+.bl-c-byggt{--bl-c:var(--green)}.bl-c-pagar{--bl-c:var(--accent)}.bl-c-dig{--bl-c:var(--amber)}.bl-c-backlogg{--bl-c:var(--muted)}.bl-c-blockerat{--bl-c:var(--red)}
 .bl-filter{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .bl-filter button{border-radius:999px;padding:4px 12px;font-size:13px}
-.bl-filter button[aria-pressed="true"]{background:color-mix(in srgb,var(--blue) 16%,transparent);border-color:transparent;color:var(--blue);font-weight:600}
+#app #zeusDevelopment .bl-filter button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 22%,transparent)!important;color:var(--text)!important;border-color:var(--accent)!important;font-weight:600}
 .bl-banor{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .bl-bana{background:color-mix(in srgb,var(--border) 35%,transparent);border-radius:10px;padding:10px;display:grid;gap:8px;align-content:start;min-width:0}
 .bl-bana h3{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);display:flex;justify-content:space-between}
@@ -72,11 +88,17 @@ byggloggStil.textContent=`
 .bl-kort b{font-weight:600;overflow-wrap:anywhere}.bl-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--muted)}
 .bl-meta .bl-du{color:var(--amber);font-weight:600}.bl-rad{font-size:13px}.bl-rad span{color:var(--muted)}
 .bl-prio{font-variant-numeric:tabular-nums;color:var(--muted);margin-right:6px}
-.bl-ci-gron{color:var(--green)}.bl-ci-rod{color:var(--red)}.bl-ci-kor{color:var(--blue)}
-.bl-mer summary{cursor:pointer;color:var(--blue);font-size:13px}.bl-mer[open] summary{margin-bottom:8px}.bl-mer>div{display:grid;gap:8px}
+.bl-ci-gron{color:var(--green)}.bl-ci-rod{color:var(--red)}.bl-ci-kor{color:var(--accent)}
+.bl-mer summary{cursor:pointer;color:var(--accent);font-size:13px}.bl-mer[open] summary{margin-bottom:8px}.bl-mer>div{display:grid;gap:8px}
 .bl-blockerat{margin-top:12px;border-left:3px solid var(--red);padding:4px 0 4px 12px}
 .bl-blockerat h3{margin:0 0 8px;font-size:15px}
 .bl-tom{color:var(--muted);font-size:13px;margin:0}
+.bl-levererat{margin-top:14px;display:grid;gap:8px}.bl-levererat h3{margin:0;font-size:15px}
+.bl-tidslinje{list-style:none;margin:0 0 0 6px;padding:0;border-left:2px solid var(--border)}
+.bl-tidslinje li{position:relative;padding:3px 0 7px 16px;display:flex;flex-wrap:wrap;gap:2px 10px;font-size:14px}
+.bl-tidslinje li::before{content:"";position:absolute;left:-6px;top:9px;width:10px;height:10px;border-radius:50%;background:var(--panel);border:2px solid var(--green)}
+.bl-tidslinje time{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;min-width:9ch}
+.bl-tidslinje span{overflow-wrap:anywhere}
 @media(max-width:900px){.bl-banor{grid-template-columns:minmax(0,1fr)}.bl-tal{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:520px){.bl-tal{grid-template-columns:repeat(2,minmax(0,1fr))}}
 `;
@@ -127,11 +149,19 @@ function renderBygglogg(){
   const okanda=byggloggOkanda(!al||!!al.error,karnaFel,felkoFel);
   const dig=byggloggSortera('dig',poster);
   const blockerat=byggloggSortera('blockerat',poster);
+  const lev=byggloggLevererat(poster,Date.now(),BYGGLOGG_LEVERERAT_DAGAR);
+  const levOkand=okanda.has('byggt');
+  const levPost=p=>'<li><time datetime="'+esc(p.levererad)+'">'+esc(utvDatum(p.levererad))+'</time><span>'+(p.pr&&/^https:\/\/github\.com\//.test(p.lank||'')?'<a href="'+esc(p.lank)+'" target="_blank" rel="noopener noreferrer">#'+esc(p.pr)+'</a> ':'')+esc(p.sak)+'</span></li>';
+  const levererat='<section class="bl-levererat" aria-label="Levererat senaste '+BYGGLOGG_LEVERERAT_DAGAR+' dagarna"><h3>Levererat senaste '+BYGGLOGG_LEVERERAT_DAGAR+' dagarna · '+esc(byggloggTal(lev.inom.length,levOkand))+'</h3>'+
+    (lev.inom.length?'<ol class="bl-tidslinje">'+lev.inom.slice(0,BYGGLOGG_LEVERERAT_VISA).map(levPost).join('')+'</ol>'+(lev.inom.length>BYGGLOGG_LEVERERAT_VISA?'<details class="bl-mer"><summary>Visa alla '+lev.inom.length+'</summary><ol class="bl-tidslinje">'+lev.inom.slice(BYGGLOGG_LEVERERAT_VISA).map(levPost).join('')+'</ol></details>':'')
+      :'<p class="bl-tom">'+(levOkand?'Okänt: underlaget för det byggda kunde inte läsas.':'Inget levererat de senaste '+BYGGLOGG_LEVERERAT_DAGAR+' dagarna.')+'</p>')+
+    (lev.utanDatum?'<p class="bl-tom">'+lev.utanDatum+' byggda poster saknar datum och visas inte i tidslinjen.</p>':'')+'</section>';
   host.innerHTML='<section class="card bl-logg"><p class="muted" aria-live="polite">'+esc(notiser.join(' '))+'</p>'+
     '<div class="bl-dig"><h3>Väntar på dig · '+esc(byggloggTal(dig.length,okanda.has('dig')))+'</h3>'+(dig.length?'<ul>'+dig.map(p=>'<li><b>'+esc(p.sak)+'</b>'+(p.vantar_pa||p.nasta?' – '+esc(p.vantar_pa||p.nasta):'')+'</li>').join('')+'</ul>':'<p class="bl-tomt">'+(okanda.has('dig')?'Okänt: arbetsläget kunde inte läsas.':'Inget väntar på dig just nu.')+'</p>')+'</div>'+
     '<div class="bl-tal">'+Object.keys(BYGGLOGG_KOLUMNER).map(k=>'<div class="bl-c-'+k+'"><small>'+esc(BYGGLOGG_KOLUMNER[k])+'</small><b>'+esc(byggloggTal(n[k],okanda.has(k)))+'</b></div>').join('')+'</div>'+
     (omraden.length>1?'<div class="bl-filter" role="group" aria-label="Filtrera på område">'+['alla',...omraden].map(o=>'<button type="button" data-bl-omrade="'+esc(o)+'" aria-pressed="'+(o===byggloggOmrade)+'">'+esc(o==='alla'?'Alla':o)+'</button>').join('')+'</div>':'')+
     '<div class="bl-banor">'+byggloggBana('byggt',poster,'Inget mergat eller levererat den senaste veckan.',okanda.has('byggt'))+byggloggBana('pagar',poster,'Inget pågår just nu.',okanda.has('pagar'))+byggloggBana('backlogg',poster,'Backloggen är tom. Lägg till steg i docs/arbetslage.json.',okanda.has('backlogg'))+'</div>'+
+    levererat+
     (blockerat.length?'<div class="bl-blockerat"><h3>Blockerat · '+esc(byggloggTal(blockerat.length,okanda.has('blockerat')))+'</h3><div class="bl-banor">'+blockerat.slice(0,BYGGLOGG_VISA).map(p=>byggloggKort(p,0)).join('')+'</div></div>':'')+
     '</section>';
 }

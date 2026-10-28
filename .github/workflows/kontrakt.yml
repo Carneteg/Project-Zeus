@@ -53,6 +53,7 @@ jobs:
           node sites-admin/test-projekthuvud.cjs
           node sites-admin/test-portfoljtabell.cjs
           node sites-admin/test-oversikt-rader.cjs
+          node sites-admin/test-projektmal.cjs
           node sites-admin/test-ideas.cjs
           node sites-admin/test-outreach.cjs
           node sites-admin/test-statusbild.cjs
