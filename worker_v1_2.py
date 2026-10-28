@@ -2249,8 +2249,8 @@ def ide_auto_rond(client, task_id):
 
 def verktygsklass(task, klass):
     """Tasks that must end in a custom tool call (the board's and the
-    council's verdicts, system maps, uploaded ideas and scheduled idea scouting)
-    go to a class whose first route reliably calls tools. On Gemini Flash (research) they
+    council's verdicts, system maps, uploaded ideas, scheduled idea scouting
+    and outreach go to a class whose first route reliably calls tools. On Gemini Flash (research) they
     stopped with plain text or an empty reply: all 9 failed tasks in a week
     ran only on Gemini, while every run on Sonnet completed. An explicit
     [KLASS:...] in the goal still wins."""
@@ -2260,9 +2260,21 @@ def verktygsklass(task, klass):
     if task.get("rad_roll") in ("expert", "domare", "board"):
         return "granska"
     if (SYSTEMKARTA_MARKER in goal or IDEA_UNDERLAG_MARKER in goal
-            or IDEA_SCOUT_MARKER in goal or task.get("source") == "ide_underlag"):
+            or IDEA_SCOUT_MARKER in goal or UTSKICK_MARKER in goal
+            or task.get("source") == "ide_underlag"):
         return "skriva"
     return klass
+
+
+def agentklass(klass):
+    """Since 146/164 växeln keeps the class research for Anthropic's web
+    search alone: exactly web_search_20250305 and no other tool. The agent
+    loop always offers its own tools, so a run in research was refused
+    before the first step (HTTP 400, run 40644685388). The agent therefore
+    never asks for research, whether it came from the setting
+    exekverare.standardklass or from [KLASS:research]; it goes to skriva,
+    the class idea scouting already uses for tool calls."""
+    return "skriva" if klass == "research" else klass
 
 
 KOSTNADSVAGAR = ("vaxel", "direkt")
@@ -2301,7 +2313,7 @@ def make_vaxel_client(client, task, exekverare=None):
                .eq("id", task.get("workspace_id")).execute()).data or []
     if not ws_rows:
         raise RuntimeError("växeln: uppdragets arbetsyta hittades inte")
-    klass = verktygsklass(task, task_klass(task.get("goal") or "", str(settings.get("exekverare.standardklass") or "research")))
+    klass = agentklass(verktygsklass(task, task_klass(task.get("goal") or "", str(settings.get("exekverare.standardklass") or "research"))))
     tak = (client.table("zeus_klasser").select("max_tokens_tak")
            .eq("klass", klass).execute()).data or []
     name = (exekverare or os.environ.get("WORKER_NAME", DEFAULT_WORKER_NAME)).strip().lower()
