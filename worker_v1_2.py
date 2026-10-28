@@ -2266,6 +2266,17 @@ def verktygsklass(task, klass):
     return klass
 
 
+def agentklass(klass):
+    """Since 146/164 växeln keeps the class research for Anthropic's web
+    search alone: exactly web_search_20250305 and no other tool. The agent
+    loop always offers its own tools, so a run in research was refused
+    before the first step (HTTP 400, run 40644685388). The agent therefore
+    never asks for research, whether it came from the setting
+    exekverare.standardklass or from [KLASS:research]; it goes to skriva,
+    the class idea scouting already uses for tool calls."""
+    return "skriva" if klass == "research" else klass
+
+
 KOSTNADSVAGAR = ("vaxel", "direkt")
 
 
@@ -2302,7 +2313,7 @@ def make_vaxel_client(client, task, exekverare=None):
                .eq("id", task.get("workspace_id")).execute()).data or []
     if not ws_rows:
         raise RuntimeError("växeln: uppdragets arbetsyta hittades inte")
-    klass = verktygsklass(task, task_klass(task.get("goal") or "", str(settings.get("exekverare.standardklass") or "research")))
+    klass = agentklass(verktygsklass(task, task_klass(task.get("goal") or "", str(settings.get("exekverare.standardklass") or "research"))))
     tak = (client.table("zeus_klasser").select("max_tokens_tak")
            .eq("klass", klass).execute()).data or []
     name = (exekverare or os.environ.get("WORKER_NAME", DEFAULT_WORKER_NAME)).strip().lower()
