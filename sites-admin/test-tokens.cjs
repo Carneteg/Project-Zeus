@@ -59,6 +59,12 @@ for (const [f, s] of Object.entries(css)) {
   const hex = s.match(/(?<![\w-])#[0-9a-fA-F]{3,8}\b(?![\w-])/g) || [];
   assert.deepEqual(hex, [], `${f} har hårdkodade färger: ${hex.slice(0, 5).join(' ')}`);
 }
+// Inte heller färgnamn (background:white gav vit yta med ljus text i Utskick; Codex på #297).
+const FARGNAMN = /(?:^|[{;\s])(?:color|background(?:-color)?|border(?:-[a-z]+)?|outline(?:-color)?|fill|stroke|box-shadow|text-shadow|accent-color|caret-color)\s*:[^;}]*?\b(white|black|red|green|blue|gray|grey|silver|yellow|orange|purple|navy|teal|maroon|lime|aqua|fuchsia|olive|pink|brown|gold)\b/g;
+for (const [f, s] of [...Object.entries(css).filter(([f]) => f !== '00-tokens.css'), ...Object.entries(js)]) {
+  const namn = [...s.matchAll(FARGNAMN)].map((m) => m[1]);
+  assert.deepEqual(namn, [], `${f} har färgnamn: ${namn.slice(0, 5).join(' ')}`);
+}
 
 // layout.html: inga stilattribut för färg, avstånd eller layout.
 const stilar = [...layout.matchAll(/\sstyle="([^"]*)"/g)].map((m) => m[1]);
