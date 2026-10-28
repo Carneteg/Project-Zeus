@@ -103,8 +103,8 @@ function renderOverview(){
   $('overviewTime').textContent=time?.error?'Tidsdata saknas':weekRow?weekRow.minuter+' / 300 min denna vecka':'Ingen tid loggad denna vecka';
   updateCommandOverview();
   renderDeliveryProgress();
-  const days=thinData.zeus_drift_dygn,checks={sjalvtester_ok:'Självtester',exekverare_ok:'Köragent',vaxel_ok:'Modellanrop',budget_ok:'Budget',felko_ok:'Felkö'};
-  $('overviewStability').innerHTML=!days||days.error?'<p class="muted">Driftdata saknas. Stabilitet är inte verifierad.</p>':thinTable(['Datum','Stabilt dygn','Villkor som återstår'],days.rows.map(r=>[esc(r.dag),r.stabil?'Ja':'Nej',Object.entries(checks).filter(([k])=>r[k]!==true).map(([k,label])=>esc(label)+(r[k]==null?' (saknar värde)':'')).join(', ')||'Alla uppfyllda']));
+  const days=thinData.zeus_drift_dygn,checks={sjalvtester_ok:'Självtester',exekverare_ok:'Köragent',vaxel_ok:'Modellanrop',budget_ok:'Budget',felko_ok:'Fastnade uppdrag'};
+  $('overviewStability').innerHTML=!days||days.error?'<p class="muted">Kördata saknas. Stabilitet är inte verifierad.</p>':thinTable(['Datum','Stabilt dygn','Villkor som återstår'],days.rows.map(r=>[esc(r.dag),r.stabil?'Ja':'Nej',Object.entries(checks).filter(([k])=>r[k]!==true).map(([k,label])=>esc(label)+(r[k]==null?' (saknar värde)':'')).join(', ')||'Alla uppfyllda']));
   const tests=thinData.zeus_selftest_logg,latest=new Map();
   if(tests&&!tests.error)for(const r of tests.rows)if(!latest.has(r.funktion))latest.set(r.funktion,r);
   $('overviewSelftests').innerHTML=!tests||tests.error?'Självtestdata saknas.':thinTable(['Kontroll','Godkända','Senast körd','Fel'],[...latest.values()].map(r=>[esc(r.funktion),esc(r.ok)+' / '+esc(r.totalt),esc(r.kord_at),esc(JSON.stringify(r.fel))]));

@@ -204,33 +204,33 @@ button.primary{background:var(--primary)}
 .idea-upload-row .idea-state{display:inline-block;margin-top:9px;font-weight:700;color:var(--primary)}
 .idea-upload-row p{margin-top:7px;line-height:1.5}
 .idea-upload-row button{margin-top:9px}
-.idea-upload-row .idea-state[data-upload-state=failed],.idea-upload-row .idea-state[data-upload-state=misslyckad]{color:color-mix(in srgb,var(--bad) 45%,var(--background))}
-.idea-upload-row .idea-state[data-upload-state=ofullstandigt]{color:color-mix(in srgb,var(--warn) 45%,var(--background))}
+.idea-upload-row .idea-state[data-upload-state=failed],.idea-upload-row .idea-state[data-upload-state=misslyckad]{color:var(--bad)}
+.idea-upload-row .idea-state[data-upload-state=ofullstandigt]{color:var(--warn)}
 #view-ideas .idea-assessment,#view-archive .idea-assessment{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
-#view-ideas .idea-assessment-card,#view-archive .idea-assessment-card{background:var(--accent);border:1px solid var(--accent);border-radius:12px;padding:14px;min-width:0}
+#view-ideas .idea-assessment-card,#view-archive .idea-assessment-card{background:var(--accent-bg);border:1px solid var(--border);border-radius:12px;padding:14px;min-width:0}
 #view-ideas .idea-assessment-card span,#view-archive .idea-assessment-card span{display:block;color:var(--muted);font-size:12px;font-weight:700}
-#view-ideas .idea-assessment-card strong,#view-archive .idea-assessment-card strong{display:block;color:var(--primary-bg);font-size:20px;line-height:1.25;margin:5px 0;text-transform:capitalize}
+#view-ideas .idea-assessment-card strong,#view-archive .idea-assessment-card strong{display:block;color:var(--text);font-size:20px;line-height:1.25;margin:5px 0;text-transform:capitalize}
 #view-ideas .idea-assessment-card p,#view-archive .idea-assessment-card p{margin:0;color:var(--muted);font-size:12px;line-height:1.4;overflow-wrap:anywhere}
-#view-ideas .idea-assessment-note,#view-archive .idea-assessment-note{font-size:12px;color:color-mix(in srgb,var(--warn) 45%,var(--background));margin:0 0 14px}
+#view-ideas .idea-assessment-note,#view-archive .idea-assessment-note{font-size:12px;color:var(--warn);margin:0 0 14px}
 @media(max-width:750px){
   #view-ideas .idea-assessment,#view-archive .idea-assessment{grid-template-columns:1fr}
 }
 .archive-head p{margin:4px 0 0}
 #view-archive .card{margin-bottom:16px}
-#view-archive details.archive-entry{background:var(--text);color:var(--primary-bg);border:1px solid var(--accent);border-radius:12px;padding:15px;margin:10px 0}
+#view-archive details.archive-entry{background:var(--secondary);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:15px;margin:10px 0}
 #view-archive details.archive-entry>summary{cursor:pointer;display:flex;justify-content:space-between;gap:12px;font-weight:650}
 #view-archive .archive-body{margin:14px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 #view-archive .muted{color:var(--muted)}
-#view-archive{background:var(--accent);color:var(--primary-bg);border-radius:16px;padding:20px}
-#view-archive .card{background:var(--text);border-color:var(--accent);color:var(--primary-bg)}
-#view-archive button{background:var(--text);color:var(--primary);border-color:var(--accent)}
+#view-archive{background:var(--accent-bg);color:var(--text);border-radius:16px;padding:20px}
+#view-archive .card{background:var(--secondary);border-color:var(--accent);color:var(--text)}
+#view-archive button{background:var(--secondary);color:var(--primary);border-color:var(--accent)}
 #view-ideas .idea-steps{margin:4px 0 12px;padding-left:20px;line-height:1.5}
 #view-ideas .idea-steps li{margin:2px 0}
-#view-ideas .idea-owner-panel{border:1px solid var(--warn);background:var(--warn);border-radius:8px;padding:12px;margin:12px 0}
+#view-ideas .idea-owner-panel{border:1px solid var(--warn);background:var(--warn-bg);border-radius:8px;padding:12px;margin:12px 0}
 #view-ideas .idea-owner-panel h4{margin:0 0 6px}
-#view-ideas .idea-danger{background:color-mix(in srgb,var(--bad) 45%,var(--background));color:var(--text);border-color:color-mix(in srgb,var(--bad) 45%,var(--background))}
+#view-ideas .idea-danger{background:color-mix(in srgb,var(--bad) 45%,var(--background));color:var(--text);border-color:var(--bad)}
 #view-ideas .systemkarta{margin-top:14px;border-top:1px solid var(--text);padding-top:10px}
-#view-ideas .systemkarta-scroll{overflow-x:auto;max-width:100%;border:1px solid var(--text);border-radius:8px;background:var(--text);padding:6px}
+#view-ideas .systemkarta-scroll{overflow-x:auto;max-width:100%;border:1px solid var(--text);border-radius:8px;background:var(--secondary);padding:6px}
 #view-ideas .systemkarta-svg text{font:12px system-ui,sans-serif;fill:var(--raised)}
 #view-ideas .systemkarta-svg .sk-lager{font-weight:600;fill:var(--muted)}
 #view-ideas .systemkarta-svg .sk-status{font-size:11px;fill:var(--muted)}
@@ -240,22 +240,22 @@ button.primary{background:var(--primary)}
 #view-ideas .systemkarta-svg .sk-delvis rect{fill:var(--warn);stroke:color-mix(in srgb,var(--warn) 45%,var(--background))}
 #view-ideas .systemkarta-svg .sk-saknas rect{fill:var(--bad);stroke:color-mix(in srgb,var(--bad) 45%,var(--background));stroke-dasharray:4 3}
 #view-ideas .sk-chip{display:inline-block;border-radius:999px;padding:2px 8px;margin-right:6px;font-size:12px}
-#view-ideas .sk-chip.sk-finns{background:var(--ok);color:color-mix(in srgb,var(--ok) 45%,var(--background))}
-#view-ideas .sk-chip.sk-delvis{background:var(--warn);color:color-mix(in srgb,var(--warn) 45%,var(--background))}
-#view-ideas .sk-chip.sk-saknas{background:var(--bad);color:color-mix(in srgb,var(--bad) 45%,var(--background))}
+#view-ideas .sk-chip.sk-finns{background:var(--ok-bg);color:var(--ok)}
+#view-ideas .sk-chip.sk-delvis{background:var(--warn-bg);color:var(--warn)}
+#view-ideas .sk-chip.sk-saknas{background:var(--bad-bg);color:var(--bad)}
 #view-ideas .sk-lista{padding-left:18px;line-height:1.5}
 #view-ideas .leveranssteg{margin-top:14px;border-top:1px solid var(--text);padding-top:10px}
 #view-ideas .lev-lista{padding-left:20px;line-height:1.5}
 #view-ideas .lev-lista>li{margin-bottom:10px}
 #view-ideas .lev-knappar button{margin:4px 6px 0 0}
-#view-ideas .lev-forslag{margin:6px 0;padding:6px 10px;border-left:3px solid color-mix(in srgb,var(--warn) 45%,var(--background));background:var(--warn)}
+#view-ideas .lev-forslag{margin:6px 0;padding:6px 10px;border-left:3px solid color-mix(in srgb,var(--warn) 45%,var(--background));background:var(--warn-bg)}
 #view-ideas .lev-komplettera form{display:grid;gap:6px;max-width:520px;margin-top:6px}
 #view-ideas .lev-komplettera label{display:grid;gap:2px;font-size:13px}
-#view-ideas .sk-chip.lev-automatiskt{background:var(--ok);color:color-mix(in srgb,var(--ok) 45%,var(--background))}
-#view-ideas .sk-chip.lev-manuellt_godkant{background:var(--warn);color:color-mix(in srgb,var(--warn) 45%,var(--background))}
-#view-ideas .sk-chip.lev-blockerat{background:var(--bad);color:color-mix(in srgb,var(--bad) 45%,var(--background))}
-#view-ideas .sk-fore-beslut{margin:8px 0;padding:8px 12px;border-left:4px solid var(--bad);background:var(--warn);color:color-mix(in srgb,var(--warn) 45%,var(--background));font-size:14px}
+#view-ideas .sk-chip.lev-automatiskt{background:var(--ok-bg);color:var(--ok)}
+#view-ideas .sk-chip.lev-manuellt_godkant{background:var(--warn-bg);color:var(--warn)}
+#view-ideas .sk-chip.lev-blockerat{background:var(--bad-bg);color:var(--bad)}
+#view-ideas .sk-fore-beslut{margin:8px 0;padding:8px 12px;border-left:4px solid var(--bad);background:var(--warn-bg);color:var(--warn);font-size:14px}
 #view-ideas .ide-kostnad-matare{height:8px;background:var(--accent);border-radius:999px;overflow:hidden;margin:6px 0 10px}
 #view-ideas .ide-kostnad-matare span{display:block;height:100%;background:var(--primary)}
 #view-ideas [data-ide-kostnad-nadd="1"]+.ide-kostnad-matare span{background:var(--bad)}
-#view-ideas .ide-kostnad-varning{margin:4px 0 10px;padding:8px 12px;border-left:4px solid var(--bad);background:var(--warn);color:color-mix(in srgb,var(--warn) 45%,var(--background));font-size:14px}
+#view-ideas .ide-kostnad-varning{margin:4px 0 10px;padding:8px 12px;border-left:4px solid var(--bad);background:var(--warn-bg);color:var(--warn);font-size:14px}

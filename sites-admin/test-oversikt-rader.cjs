@@ -70,7 +70,7 @@ assert(!/service_role|SUPABASE_SERVICE|\.rpc\(|\.insert\(|\.update\(|\.delete\(|
   assert(las('13-outreach.js').includes('<span class="label">Beslut som väntar</span>')&&las('13-outreach.js').includes("'Inga beslut väntar'"));
   assert(las('01a-process.js').includes('Inga beslut väntar just nu.')&&las('07-portfolj.js').includes('Inga projektbeslut väntar just nu.'));
   assert(!gamla.includes('Inga godkända projekt i drift'),'driftkorten säger driftmandat, inte godkända projekt');
-  assert(las('02-thin-ui.js').includes('Inga projekt med driftmandat ännu.')&&las('27-command-architecture.js').includes('Inga projekt med driftmandat ännu.'));
+  assert(las('02-thin-ui.js').includes('Inga projekt med körmandat ännu.')&&las('27-command-architecture.js').includes('Inga projekt med körmandat ännu.'));
 }
 const navigation=fs.readFileSync(__dirname+'/src/js/14-navigation.js','utf8');
 const version=JSON.parse(fs.readFileSync(__dirname+'/version.json','utf8'));

@@ -87,7 +87,7 @@ function ideaCard(row){
  out+='<div class="ux-idea-huvud"><p class="ux-overrad">'+esc(row.kalla==='tobias'?'Din idé':row.kalla==='github'?'Från GitHub':'Från bevakningen')+' · rond '+esc(row.ronder)+' av högst '+esc(max??'–')+'</p><h2>'+esc(row.titel)+'</h2><div class="ux-chips">'+uxChip(p.lage,p.rubrik)+(rek?'<span class="ux-rek ux-rek-'+esc(String(rek.kod).normalize('NFD').replace(/[^A-Za-z]/g,''))+'">Rekommendation från '+esc(rek.kalla)+': <strong>'+esc(rek.text)+'</strong></span>':'')+'</div>'+ideaStegHtml(p);
  out+='<dl class="ux-nu"><div><dt>Aktuellt steg</dt><dd>'+esc(p.rubrik+(p.detalj||''))+(p.orsak?'<br><span class="ux-orsak">'+esc(p.orsak)+'</span>':'')+'</dd></div><div><dt>Senaste händelse</dt><dd>'+esc(senast||'okänt')+'</dd></div><div><dt>Nästa åtgärd</dt><dd>'+esc(p.nasta||'–')+'</dd></div></dl></div>';
  out+='<p class="idea-lead">'+esc(row.kort.problem)+'</p>';
- if(row.status==='analys'&&p.lage==='blockerad')out+='<section class="idea-owner-panel" aria-label="Hantera hindret"><h3>'+(p.roll==='board'?'Styrelsen kunde inte bedöma idén':'Analysen har stannat')+'</h3><p>'+esc(p.orsak||'')+' Välj hur du vill gå vidare.</p><div class="row idea-action-row">'+(row.board_uppdrag_i_felko&&row.board_uppdrag_status==='failed'&&p.roll==='board'?'<button class="primary" data-idea-action="board-retry"'+disabled+'>Kör Styrelsen igen</button>':'')+(row.domare_utlatande&&p.roll==='board'?'<button data-idea-action="override-open"'+disabled+'>Gå vidare utan Styrelsen</button>':'')+(p.roll!=='board'?'<a class="button-link" href="#operations">Öppna felkön under Drift</a>':'')+'<button data-idea-action="reject"'+disabled+'>Avslå idén</button></div><div data-idea-override hidden><label>Varför går du vidare utan Styrelsen? (20–2 000 tecken)<textarea data-idea-motivering minlength="20" maxlength="2000" rows="3"></textarea></label><p class="muted">Motiveringen sparas som ditt beslut i stället för Styrelsens utlåtande. Sedan godkänner du som vanligt med budget och acceptanskriterier.</p><button class="primary" data-idea-action="override"'+disabled+'>Spara mitt beslut</button></div></section>';
+ if(row.status==='analys'&&p.lage==='blockerad')out+='<section class="idea-owner-panel" aria-label="Hantera hindret"><h3>'+(p.roll==='board'?'Styrelsen kunde inte bedöma idén':'Analysen har stannat')+'</h3><p>'+esc(p.orsak||'')+' Välj hur du vill gå vidare.</p><div class="row idea-action-row">'+(row.board_uppdrag_i_felko&&row.board_uppdrag_status==='failed'&&p.roll==='board'?'<button class="primary" data-idea-action="board-retry"'+disabled+'>Kör Styrelsen igen</button>':'')+(row.domare_utlatande&&p.roll==='board'?'<button data-idea-action="override-open"'+disabled+'>Gå vidare utan Styrelsen</button>':'')+(p.roll!=='board'?'<a class="button-link" href="#operations">Öppna fastnade uppdrag under Kör</a>':'')+'<button data-idea-action="reject"'+disabled+'>Avslå idén</button></div><div data-idea-override hidden><label>Varför går du vidare utan Styrelsen? (20–2 000 tecken)<textarea data-idea-motivering minlength="20" maxlength="2000" rows="3"></textarea></label><p class="muted">Motiveringen sparas som ditt beslut i stället för Styrelsens utlåtande. Sedan godkänner du som vanligt med budget och acceptanskriterier.</p><button class="primary" data-idea-action="override"'+disabled+'>Spara mitt beslut</button></div></section>';
  else if(row.status==='analys')out+='<section class="idea-quiet"><p>'+esc(p.lage==='kors'?'Analysen pågår. Du behöver inte göra något nu.':'Analysen väntar i kö. Inget körs just nu.')+'</p><button data-idea-action="reject"'+disabled+'>Avslå idén</button></section>';
  if(row.board_utlatande)out+='<section class="ux-sektion"><h3>Styrelsens bedömning'+(row.board_sakerhet?' <span class="ux-diskret">· Bedömningens säkerhet: '+esc(row.board_sakerhet)+'</span>':'')+'</h3>'+ideaAssessmentCards(row.board_utlatande)+'</section>';
  if(row.status==='vantar_godkannande'){
@@ -153,7 +153,7 @@ async function loadIdeas(manual=false,force=false){
   if(manual){ideaEditing=false;if(ideaUncertain&&confirm('Listan är nu hämtad. Har du kontrollerat om den tidigare åtgärden redan genomförts? Gör inget nytt försök om statusen fortfarande är oklar.'))ideaUncertain=false;}
   $('ideaUploadSend').disabled=!ideaUploadOpen()||ideaUploadBusy||ideaUploadUncertain;loadIdeaUploads();$('ideaBackend').textContent=rows.filter(x=>x.status==='vantar_godkannande').length+' idé(er) väntar på ditt beslut. Idéer som analyseras kan avslås direkt. Expertgranskningar, Domaren och sist Styrelsen bedömer varje idé.';
   renderIdeas(manual);return true;
- }catch{if(generation===ideaGeneration){ideaReady=false;renderIdeaAttention();$('ideaBackend').textContent='Idéflödet kunde inte hämtas. Migration 073/074 kan saknas i drift, eller anslutningen är bruten. Inga beslut kan skickas.';renderIdeas(manual);}return false;}
+ }catch{if(generation===ideaGeneration){ideaReady=false;renderIdeaAttention();$('ideaBackend').textContent='Idéflödet kunde inte hämtas. Migration 073/074 kan saknas i databasen, eller anslutningen är bruten. Inga beslut kan skickas.';renderIdeas(manual);}return false;}
  finally{if(generation===ideaGeneration)ideaLoading=false;}
 }
 function ideaCreateArgs(){
@@ -320,7 +320,7 @@ function driftValues(r){
 function renderDriftStatus(){
  if(typeof renderDriftSignaler==='function')renderDriftSignaler();
  $('driftStatusRefresh').disabled=driftStatusLoading;
- $('driftStatusMessage').textContent=driftStatusError||(driftStatusLoading?'Hämtar driftstatus…':driftStatusData?'Rapport genererad '+driftTime(driftStatusData.genererad_at)+' (Stockholm).':'Väntar på inloggning.');
+ $('driftStatusMessage').textContent=driftStatusError||(driftStatusLoading?'Hämtar körstatus…':driftStatusData?'Rapport genererad '+driftTime(driftStatusData.genererad_at)+' (Stockholm).':'Väntar på inloggning.');
  $('driftStatusMessage').classList.toggle('drift-stale',!!driftStatusError);
  $('driftStatusSummary').innerHTML=driftStatusData?Object.entries(DRIFT_STATES).map(([k,label])=>'<span class="drift-badge drift-'+k+'">'+esc(label)+': '+driftStatusData.sammanfattning[k]+'</span>').join(''):'';
  $('driftStatusTable').innerHTML=driftStatusData?thinTable(['Del','Läge','Senast kontrollerad','Resultat'],driftStatusData.delar.map(r=>['<b>'+esc(DRIFT_PARTS[r.del])+'</b>','<span class="drift-badge drift-'+r.lage+'">'+esc(DRIFT_STATES[r.lage])+'</span>',esc(driftTime(r.kontrollerad_at)),'<div class="drift-detail">'+esc(r.detalj)+driftValues(r)+'<small class="muted">Källa: '+esc(r.kalla)+'</small></div>'])):'';
@@ -331,7 +331,7 @@ async function loadDriftStatus(){
  const epoch=driftStatusEpoch;driftStatusLoading=true;renderDriftStatus();
  try{const {data,error}=await sb.rpc('zeus_driftstatus');if(epoch!==driftStatusEpoch)return;
   if(error||!validDriftStatus(data))throw new Error();driftStatusData=data;driftStatusError='';
- }catch{if(epoch===driftStatusEpoch)driftStatusError='Driftstatus kunde inte verifieras. Kontrollera anslutning och ägarbehörighet.'+(driftStatusData?' Tabellen visar föregående rapport och kan vara inaktuell.':' Ingen status visas som OK.');
+ }catch{if(epoch===driftStatusEpoch)driftStatusError='Körstatus kunde inte verifieras. Kontrollera anslutning och ägarbehörighet.'+(driftStatusData?' Tabellen visar föregående rapport och kan vara inaktuell.':' Ingen status visas som OK.');
  }finally{if(epoch===driftStatusEpoch){driftStatusLoading=false;renderDriftStatus();}}
 }
 $('driftStatusRefresh').onclick=()=>loadDriftStatus();
@@ -375,7 +375,7 @@ async function refreshAll(){
    const [loadResults,statusOk]=await Promise.all([Promise.allSettled(loaders.map(fn=>fn())),refreshReadStatus(view)]);
    if(generation!==bootGeneration||resolveView(location.hash).view!==view)return;
    const checked=!health.error&&statusOk&&loadResults.every(r=>r.status==='fulfilled');
-   $('syncStatus').textContent=(checked?'Kontakt med Zeus ':'Delvis uppdaterad · kontrollera Drift · ')+new Date().toLocaleTimeString('sv-SE',{timeZone:'Europe/Stockholm'});
+   $('syncStatus').textContent=(checked?'Kontakt med Zeus ':'Delvis uppdaterad · kontrollera Kör · ')+new Date().toLocaleTimeString('sv-SE',{timeZone:'Europe/Stockholm'});
    updateCommandOverview();
  }catch{
    if(generation===bootGeneration)$('syncStatus').textContent='Uppdateringen avbröts — data kan vara gamla';
@@ -408,7 +408,7 @@ async function loadAttention() {
         rows.push(`<div>🛑 <b>Nödstoppen är PÅ</b> — inget körs förrän du aktiverar workern igen.</div>`);
       } else if (!online) {
         const ago = secs === null ? "okänt hur länge" : secs > 7200 ? Math.round(secs / 3600) + " tim" : Math.round(secs / 60) + " min";
-        rows.push(`<div>⚠️ <b>Köragenten är offline</b> (${esc(String(ago))})${pendingTasks ? ` — <b>${pendingTasks}</b> uppdrag väntar i kön` : ""}. Kontrollera datorn och köragenten under Drift. Köade uppdrag körs när förutsättningarna är uppfyllda.</div>`);
+        rows.push(`<div>⚠️ <b>Köragenten är offline</b> (${esc(String(ago))})${pendingTasks ? ` — <b>${pendingTasks}</b> uppdrag väntar i kön` : ""}. Kontrollera datorn och köragenten under Kör. Köade uppdrag körs när förutsättningarna är uppfyllda.</div>`);
       }
     }
 

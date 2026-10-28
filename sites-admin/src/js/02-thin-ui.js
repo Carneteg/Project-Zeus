@@ -66,7 +66,7 @@ const THIN_TABLES={
   zeus_bygg_status:()=>sb.from("zeus_bygg_status")
 };
 const THIN_PK={zeus_workspaces:['id'],zeus_providers:['id'],zeus_routing:['id'],zeus_model_locks:['id'],zeus_model_prices:['provider','model'],zeus_model_price_schedule:['provider','model','giltig_fran'],zeus_klasser:['klass'],zeus_installningar:['nyckel'],agent_schedules:['id']};
-const FIELD_LABELS={name:'Namn',purpose:'Syfte',phase:'Fas',repo_url:'GitHub-adress',database_ref:'Databasreferens',site_url:'Webbadress',rules:'Regler',mandate:'Mandat',status:'Status',is_test:'Testarbetsyta',monthly_budget_sek:'Månadsbudget (kr)',tillatna_leverantorer:'Tillåtna leverantörer',vaxel_pa:'Växeln aktiverad',aktiv:'Aktiv',personuppgifter_ok:'Personuppgifter tillåtna',namn:'Namn',anteckning:'Anteckning',klass:'Uppgiftsklass',ordning:'Ordning',provider:'Leverantör',model:'Modell-id',verktyg:'Tillåtna verktyg',orsak:'Orsak till lås',giltig_till:'Gäller till (datum och tid)',tier:'Nivå',sek_per_mtok_in:'Inmatning: kr / miljon tokens',sek_per_mtok_out:'Svar: kr / miljon tokens',sek_per_mtok_cache_las:'Cacheläsning: kr / miljon tokens',sek_per_mtok_cache_skriv:'Cacheskrivning: kr / miljon tokens',lang_kontext_troskel:'Tröskel för långt underlag',lang_kontext_faktor:'Prisfaktor för långt underlag',kalla:'Priskälla',kontrollerad_den:'Pris kontrollerat datum',giltig_fran:'Gäller från (datum och tid)',beskrivning:'Beskrivning',max_tokens_tak:'Token-tak',varde:'Värde',goal:'Uppdrag',run_at:'Tid (Europe/Stockholm)',run_dow:'Veckodag (0–6, tomt = varje dag)',run_dom:'Dag i månaden (1–31, tomt = varje dag)',enabled:'Aktivt',budget_gated:'Budgetvillkor',requires_capability:'Krävd köragentförmåga',workspace_id:'Arbetsyta'};
+const FIELD_LABELS={name:'Namn',purpose:'Syfte',phase:'Fas',repo_url:'GitHub-adress',database_ref:'Databasreferens',site_url:'Webbadress',rules:'Regler',mandate:'Mandat',status:'Status',is_test:'Testarbetsyta',monthly_budget_sek:'Månadsbudget (kr)',tillatna_leverantorer:'Tillåtna leverantörer',vaxel_pa:'Modellvalet aktiverat',aktiv:'Aktiv',personuppgifter_ok:'Personuppgifter tillåtna',namn:'Namn',anteckning:'Anteckning',klass:'Uppgiftsklass',ordning:'Ordning',provider:'Leverantör',model:'Modell-id',verktyg:'Tillåtna verktyg',orsak:'Orsak till lås',giltig_till:'Gäller till (datum och tid)',tier:'Nivå',sek_per_mtok_in:'Inmatning: kr / miljon tokens',sek_per_mtok_out:'Svar: kr / miljon tokens',sek_per_mtok_cache_las:'Cacheläsning: kr / miljon tokens',sek_per_mtok_cache_skriv:'Cacheskrivning: kr / miljon tokens',lang_kontext_troskel:'Tröskel för långt underlag',lang_kontext_faktor:'Prisfaktor för långt underlag',kalla:'Priskälla',kontrollerad_den:'Pris kontrollerat datum',giltig_fran:'Gäller från (datum och tid)',beskrivning:'Beskrivning',max_tokens_tak:'Token-tak',varde:'Värde',goal:'Uppdrag',run_at:'Tid (Europe/Stockholm)',run_dow:'Veckodag (0–6, tomt = varje dag)',run_dom:'Dag i månaden (1–31, tomt = varje dag)',enabled:'Aktivt',budget_gated:'Budgetvillkor',requires_capability:'Krävd köragentförmåga',workspace_id:'Arbetsyta'};
 const SCHEDULE_FIELDS={name:{type:'string'},goal:{type:'string'},run_at:{type:'string'},run_dow:{type:['integer','null']},run_dom:{type:['integer','null']},enabled:{type:'boolean'},budget_gated:{type:'boolean'},requires_capability:{type:['string','null']},workspace_id:{type:'string'}};
 let thinReady=false,thinLoading=false,thinGeneration=0,thinLoaded=false,thinDirty=false,thinData={},thinWorkspace=null,buildPending=null;
 const UNDO_MIGRATION_READY=false; // Keep off until 039 is verified in deployment status.
@@ -75,7 +75,7 @@ const thinActions=new Map();let thinActionId=0;
 function thinMessage(s){($("projectDriftMessage")||$("thinMessage")).textContent=s;}
 function thinAction(fn,label,disabled=false){const id=String(++thinActionId);thinActions.set(id,fn);return `<button type="button" data-thin-action="${id}" ${disabled?'disabled':''}>${esc(label)}</button>`;}
 function resetThin(){resetDriftStatus();if(typeof resetOutreach==='function')resetOutreach();if(typeof resetIdeas==='function')resetIdeas();if(typeof resetArchive==='function')resetArchive();if(typeof resetCosts==='function')resetCosts();if(typeof resetProduktkrav==='function')resetProduktkrav();if(typeof resetProjektTillagg==='function')resetProjektTillagg();++thinGeneration;reviewSelection.clear();proposalBusy=false;proposalUncertain=false;deliveryBusy.clear();$('proposalTitle').value='';$('proposalMessage').textContent='';$('proposalReset').hidden=true;$('enqueue').disabled=true;timeBusy=false;timeUncertain=false;$('timeMinutes').value='';$('timeNote').value='';$('timeMessage').textContent='';$('timeEntries').innerHTML='';$('timeSave').disabled=true;driftBusy.clear();driftUncertain.clear();$('driftFelko').innerHTML='';$('driftMessage').textContent='';thinReady=false;thinLoaded=false;thinDirty=false;thinWorkspace=null;thinData={};projectDriftReport=null;projectDriftReportLoaded=false;projectDriftReportLoading=false;thinActions.clear();buildPending=null;ZEUS_WORKSPACE_ID=null;$('buildSend').disabled=true;['thinStats','thinCalls','thinRecommendations','thinAudit','thinApproved','thinPricesToday','buildList','overviewGates','deliveryStatus','deliveryMessage','overviewTime','overviewBudget','overviewStability','overviewSelftests','reviewSkills','proposalCouncils'].forEach(id=>$(id).innerHTML='');document.querySelectorAll('.setting-body').forEach(n=>{n.innerHTML='Väntar på inloggning.';});}
-function thinTable(headers,rows){return rows.length?'<div class="table-scroll"><table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="muted">Inga registrerade data.</p>';}
+function thinTable(headers,rows){return rows.length?'<div class="table-scroll" tabindex="0" role="region" aria-label="Tabell"><table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="muted">Inga registrerade data.</p>';}
 function thinMoney(v){return v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('sv-SE',{minimumFractionDigits:2,maximumFractionDigits:4})+' kr';}
 // 131: projektuppdrag ligger i arbetsytan projekt (081); deras blockerare ska synas bredvid Zeus egna.
 const BLOCKERADE_ARBETSYTOR=['zeus','projekt'];
@@ -130,14 +130,14 @@ async function loadThin(force=false){
     thinData=Object.fromEntries(result);thinData.zeus_workspaces={rows:[thinWorkspace],error:thinReady&&!schemaCheck(VIEW_SCHEMAS.zeus_workspaces,thinWorkspace)};
     thinLoaded=true;thinDirty=false;thinActions.clear();
     ensureProjectDriftUi();
-    ($("projectDriftBackend")||$("thinBackend")).textContent=thinReady?'Ansluten. Dina ändringar loggas.'+(UNDO_MIGRATION_READY?'':' Ångra är tills vidare avstängd.'):'Väntar på godkänd driftsättning av migration 036/038. Tillgängliga data visas; redigering, bygguppdrag och Ångra är avstängda.';
+    ($("projectDriftBackend")||$("thinBackend")).textContent=thinReady?'Ansluten. Dina ändringar loggas.'+(UNDO_MIGRATION_READY?'':' Ångra är tills vidare avstängd.'):'Väntar på godkänd aktivering av migration 036/038. Tillgängliga data visas; redigering, bygguppdrag och Ångra är avstängda.';
     $("buildSend").disabled=!thinReady;
     if(!thinData.zeus_felko.error)driftUncertain.clear();
     renderThin();
   }catch(e){
     if(generation!==thinGeneration)return;
     console.error('Zeus settings refresh failed:',e?.stack||e?.message);
-    thinReady=false;$("buildSend").disabled=true;updateProposalActionState();($("projectDriftBackend")||$("thinBackend")).textContent='Vyn kunde inte färdigställas. Uppdatera och kontrollera Drift. Inget sparande är aktiverat.';
+    thinReady=false;$("buildSend").disabled=true;updateProposalActionState();($("projectDriftBackend")||$("thinBackend")).textContent='Vyn kunde inte färdigställas. Uppdatera och kontrollera Kör. Inget sparande är aktiverat.';
   }finally{thinLoading=false;}
 }
 function fieldSchema(table,column,row){
@@ -303,7 +303,7 @@ function ensureProjectDriftUi(){
   card.dataset.projectDriftReady='true';
   const workspaceLabels={'arbetsyta.mandat':'Mandat','arbetsyta.status':'Arbetsytans status','arbetsyta.budget':'Arbetsytans budget','arbetsyta.beskrivning':'Beskrivning och kopplingar','arbetsyta.regler':'Projektregler','arbetsyta.test':'Testarbetsyta'};
   const workspaceSettings=SETTING_REGISTRY.filter(item=>Object.hasOwn(workspaceLabels,item.id));
-  card.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Projekt</h2><button id="projectDriftRefresh" type="button">Uppdatera projekt</button></div><p id="projectDriftBackend" role="status" aria-live="polite">Kontrollerar kontraktet…</p><p class="muted">Projekt hämtas från den verifierade driftvyn. Zeus bygger, publicerar och marknadsför inom ditt godkända mandat; här kan du följa och pausa.</p><div id="projectDriftList"></div><section id="projectDriftDetail" class="project-panel" hidden></section><p id="projectDriftMessage" role="status" aria-live="polite"></p><details class="advanced"><summary>Projektinställningar</summary><p class="muted">Ändringar loggas och börjar gälla för kommande projektuppdrag.</p>${workspaceSettings.map(item=>`<details class="setting-group" data-setting="${esc(item.id)}"><summary>${esc(workspaceLabels[item.id])}</summary><div id="setting-${esc(item.id)}" class="setting-body">Väntar på verifierade data.</div></details>`).join('')}${EXTRA_PROJECT_SETTINGS.map(item=>`<details class="setting-group" data-setting="${esc(item.id)}"><summary>${esc(item.anmarkning||item.id)}</summary><div id="setting-${esc(item.id)}" class="setting-body">Väntar på verifierade data.</div></details>`).join('')}</details>`;
+  card.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Projekt</h2><button id="projectDriftRefresh" type="button">Uppdatera projekt</button></div><p id="projectDriftBackend" role="status" aria-live="polite">Kontrollerar kontraktet…</p><p class="muted">Projekt hämtas från den verifierade körvyn. Zeus bygger, publicerar och marknadsför inom ditt godkända mandat; här kan du följa och pausa.</p><div id="projectDriftList"></div><section id="projectDriftDetail" class="project-panel" hidden></section><p id="projectDriftMessage" role="status" aria-live="polite"></p><details class="advanced"><summary>Projektinställningar</summary><p class="muted">Ändringar loggas och börjar gälla för kommande projektuppdrag.</p>${workspaceSettings.map(item=>`<details class="setting-group" data-setting="${esc(item.id)}"><summary>${esc(workspaceLabels[item.id])}</summary><div id="setting-${esc(item.id)}" class="setting-body">Väntar på verifierade data.</div></details>`).join('')}${EXTRA_PROJECT_SETTINGS.map(item=>`<details class="setting-group" data-setting="${esc(item.id)}"><summary>${esc(item.anmarkning||item.id)}</summary><div id="setting-${esc(item.id)}" class="setting-body">Väntar på verifierade data.</div></details>`).join('')}</details>`;
   $("card-portfolio")?.setAttribute('hidden','');
   $("projectDriftRefresh").onclick=()=>loadThin(true);
   card.addEventListener('click',e=>{const select=e.target.closest('[data-project-drift-id]');if(select){projectDriftSelected=select.dataset.projectDriftId;renderProjectDrift();return;}const pause=e.target.closest('[data-project-pause]');if(pause)projectPause(pause.dataset.projectPause,pause.dataset.projectPauseAction==='pause');});
@@ -317,9 +317,9 @@ function renderProjectDrift(){
   commandProjectRows=data&&!data.error?rows:null;updateCommandProject();
   const link=document.querySelector('[data-view-link="projects"]');if(link){let badge=link.querySelector('[data-project-count]');if(!badge){badge=document.createElement('span');badge.dataset.projectCount='true';badge.className='chip';link.append(' ',badge);}const failed=!data||data.error,active=rows.filter(r=>r.projekt_status==='aktiv').length;badge.textContent=failed?'—':String(active);badge.title=failed?'Status okänd: projektlistan kunde inte hämtas':'';badge.hidden=!failed&&!active;}
   if(typeof renderBlockers==='function')renderBlockers();
-  if(!data||data.error){list.innerHTML='<p class="muted">Projektlistan kunde inte hämtas. Projektstatus är okänd. Uppdatera projekt; om felet kvarstår, kontrollera Drift.</p>';detail.hidden=true;return;}
+  if(!data||data.error){list.innerHTML='<p class="muted">Projektlistan kunde inte hämtas. Projektstatus är okänd. Uppdatera projekt; om felet kvarstår, kontrollera Kör.</p>';detail.hidden=true;return;}
   if(!rows.some(r=>r.project_id===projectDriftSelected))projectDriftSelected=rows[0]?.project_id||null;
-  list.innerHTML=rows.length?`<div class="project-drift-list">${rows.map(r=>`<button type="button" class="project-drift-card" data-project-drift-id="${esc(r.project_id)}" aria-pressed="${r.project_id===projectDriftSelected}"><span><strong>${esc(r.projekt)}</strong><small>${esc(projectDriftStatus(r))} · ${esc(projectDriftBuild(r))}</small></span>${r.url&&r.url.startsWith('https://')?'<span class="project-drift-link">Öppna</span>':''}</button>`).join('')}</div>`:'<p class="muted">Inga projekt med driftmandat ännu.</p>';
+  list.innerHTML=rows.length?`<div class="project-drift-list">${rows.map(r=>`<button type="button" class="project-drift-card" data-project-drift-id="${esc(r.project_id)}" aria-pressed="${r.project_id===projectDriftSelected}"><span><strong>${esc(r.projekt)}</strong><small>${esc(projectDriftStatus(r))} · ${esc(projectDriftBuild(r))}</small></span>${r.url&&r.url.startsWith('https://')?'<span class="project-drift-link">Öppna</span>':''}</button>`).join('')}</div>`:'<p class="muted">Inga projekt med körmandat ännu.</p>';
   const row=rows.find(r=>r.project_id===projectDriftSelected);if(!row){detail.hidden=true;return;}detail.hidden=false;
   const mandate=(row.mandat||[]).map(x=>`<li>${esc(IDEA_MANDAT[x]||x)}</li>`).join('')||'<li>Inget mandat registrerat.</li>';
   const url=row.url&&row.url.startsWith('https://')?`<a href="${esc(row.url)}" target="_blank" rel="noopener noreferrer">${esc(row.url)}</a>`:'Ingen publicerad adress ännu.';
@@ -382,12 +382,12 @@ function renderThinAudit(){
 }
 function renderFelko(){
   const data=thinData.zeus_felko;
-  if(!data||data.error){$('driftFelko').innerHTML='<p class="muted">Felkön kunde inte verifieras. Inga åtgärder är aktiverade.</p>';return;}
+  if(!data||data.error){$('driftFelko').innerHTML='<p class="muted">Fastnade uppdrag kunde inte verifieras. Inga åtgärder är aktiverade.</p>';return;}
   const rows=data.rows.filter(r=>rowScope('zeus_felko',r));
-  $('driftFelko').innerHTML=rows.length?thinTable(['Uppdrag','Försök / kostnad','Senaste fel','I felkön sedan','Åtgärd'],rows.map(r=>[
+  $('driftFelko').innerHTML=rows.length?thinTable(['Uppdrag','Försök / kostnad','Senaste fel','Fastnat sedan','Åtgärd'],rows.map(r=>[
     esc(r.mal||r.id),esc(r.forsok)+' / '+thinMoney(r.cost_sek),esc(r.felko_orsak)+(r.senaste_fel?'<br>'+esc(r.senaste_fel):''),esc(r.felko_at),
     thinAction(()=>felkoAtgard(r.id,'kor_igen'),'Kör igen',!thinReady||driftBusy.has(r.id)||driftUncertain.has(r.id))+' '+thinAction(()=>felkoAtgard(r.id,'avfarda'),'Avfärda',!thinReady||driftBusy.has(r.id)||driftUncertain.has(r.id))
-  ])):'<p class="muted">Felkön är tom.</p>';
+  ])):'<p class="muted">Inga uppdrag har fastnat.</p>';
 }
 async function refreshFelko(generation=thinGeneration){
   const data=await thinRead('zeus_felko');if(generation!==thinGeneration)return;
@@ -397,7 +397,7 @@ async function felkoAtgard(id,action){
   const row=thinData.zeus_felko?.rows.find(r=>r.id===id&&rowScope('zeus_felko',r));
   const args={p_task_id:id,p_atgard:action};
   if(!thinReady||!row||driftBusy.has(id)||driftUncertain.has(id)||!schemaCheck(RPC_SCHEMAS['zeus_felko_atgard.args.schema'],args))return;
-  if(!confirm(action==='kor_igen'?'Köa uppdraget igen? Kontrollera först tidigare resultat och eventuella sidoeffekter. Tidigare kostnad ligger kvar.':'Avfärda uppdraget från felkön? Det avbryts och körs inte igen.'))return;
+  if(!confirm(action==='kor_igen'?'Köa uppdraget igen? Kontrollera först tidigare resultat och eventuella sidoeffekter. Tidigare kostnad ligger kvar.':'Avfärda det fastnade uppdraget? Det avbryts och körs inte igen.'))return;
   const generation=thinGeneration;driftBusy.add(id);renderFelko();$('driftMessage').textContent='Skickar din åtgärd…';
   try{
     const {data,error}=await sb.rpc('zeus_felko_atgard',args);
@@ -407,7 +407,7 @@ async function felkoAtgard(id,action){
     await refreshFelko(generation);
   }catch{
     if(generation!==thinGeneration)return;
-    driftUncertain.add(id);$('driftMessage').textContent='Åtgärden kunde inte bekräftas. Uppdatera drift och kontrollera uppdraget före nytt försök.';
+    driftUncertain.add(id);$('driftMessage').textContent='Åtgärden kunde inte bekräftas. Uppdatera körstatus och kontrollera uppdraget före nytt försök.';
   }finally{
     if(generation===thinGeneration){driftBusy.delete(id);renderFelko();}
   }

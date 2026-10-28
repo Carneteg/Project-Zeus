@@ -40,7 +40,7 @@
 .project-forlopp ul.plain input[type="checkbox"]{width:18px;height:18px;margin-top:2px;flex:none}
 .project-forlopp ul.plain small{display:block;color:var(--muted);margin-top:2px;line-height:1.45}
 .project-forlopp .forlopp-pill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700;margin-left:4px}
-.project-forlopp .forlopp-saknas{background:var(--bad);color:color-mix(in srgb,var(--bad) 45%,var(--background))}
-.project-forlopp .forlopp-delvis{background:var(--warn);color:color-mix(in srgb,var(--warn) 45%,var(--background))}
+.project-forlopp .forlopp-saknas{background:var(--bad-bg);color:var(--bad)}
+.project-forlopp .forlopp-delvis{background:var(--warn-bg);color:var(--warn)}
 .project-forlopp .forlopp-panel label{font-weight:600;font-size:14px}
 .project-forlopp .forlopp-panel label > textarea{display:block;margin-top:.25rem;font-weight:400}

@@ -70,7 +70,7 @@ function leveransstegKnappar(s){
  return '<p class="lev-knappar">'+ut.join('')+'</p>';
 }
 function leveransstegHtml(steg,utf,tid,uppdrag){
- if(!Array.isArray(steg))return '<p class="muted">Leveransstegen kunde inte hämtas. Migration 124 kan saknas i drift.</p>';
+ if(!Array.isArray(steg))return '<p class="muted">Leveransstegen kunde inte hämtas. Migration 124 kan saknas i databasen.</p>';
  if(!steg.length)return '<p class="muted">Inga leveranssteg ännu. Zeus föreslår steg när projektet planeras.</p>';
  const A=leveransstegAndelar(steg,utf),titel=Object.fromEntries(steg.map(s=>[s.steg_id,s.titel]));
  let out='<p class="sk-summa" aria-label="Utförandelägen"><span class="sk-chip sk-auto">'+A.automatiskt+' av '+A.total+' automatiskt</span><span class="sk-chip sk-manuellt">'+A.manuellt_godkant+' manuellt godkänt</span><span class="sk-chip sk-blockerat">'+A.blockerat+' blockerat</span></p>'
