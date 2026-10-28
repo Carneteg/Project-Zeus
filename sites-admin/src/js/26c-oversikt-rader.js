@@ -53,10 +53,12 @@ function oversiktProjektRadHtml(){
 }
 function oversiktRaderRita(){
   const vy=$('view-overview');if(!vy)return;
-  let box=vy.querySelector(':scope > .d2o-lage');
+  let box=vy.querySelector('.d2o-lage');
   if(!box){
     box=document.createElement('nav');box.className='d2o-lage';box.setAttribute('aria-label','Läget i korthet');
-    vy.prepend(box);
+    // Slice 4: raderna ligger under "Mer i översikten"; före ordningen hamnar de överst och flyttas sedan dit.
+    const mer=vy.querySelector(':scope > details.d2o-mer');
+    if(mer)mer.querySelector(':scope > summary').after(box);else vy.prepend(box);
   }
   const html=oversiktZeusRadHtml()+oversiktProjektRadHtml();
   if(box.dataset.ritad!==html){box.innerHTML=html;box.dataset.ritad=html;}
