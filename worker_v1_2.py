@@ -3314,6 +3314,14 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
     # Utanför agent_in, så att en omstart inte tappar sitt verifierade steg.
     run_goal = goal + (underlag_block(underlag) if underlag else "") + (systemkarta_block(karta_underlag)
                                                                         if karta_underlag else "")
+    if UTSKICK_MARKER in goal:
+        run_goal += (
+            "\n\nVERIFIERINGSREGEL FÖR UTSKICK: utskick_lage är auktoritativt. "
+            "Om både forslag och aktiva är tomma finns inget arbete denna körning; "
+            "utskick_skicka ska då inte anropas och uppdraget är ändå komplett. "
+            "Om någon kampanj finns ska målets övriga steg följas och utskick_skicka "
+            "anropas sist.\n"
+        )
     if lev or task.get("rad_id"):
         beslut_svar = beslut.registrera(client, task, vaxel.underkannanden if vaxel is not None else 0)
         if lev:
