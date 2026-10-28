@@ -147,6 +147,16 @@ class Verktygsklass(unittest.TestCase):
         self.assertIn("skriva", worker.VAXEL_KLASSER)
 
 
+class Agentklass(unittest.TestCase):
+    """Run 40644685388: växeln refuses research unless the request has exactly
+    web_search_20250305 (146/164), and the agent loop always has its own tools."""
+
+    def test_research_becomes_skriva(self):
+        self.assertEqual(worker.agentklass("research"), "skriva")
+        for k in ("klassa", "sammanfatta", "skriva", "koda-liten", "granska"):
+            self.assertEqual(worker.agentklass(k), k)
+
+
 class Factory(unittest.TestCase):
     def setUp(self):
         self.db = FakeDB()
@@ -181,6 +191,15 @@ class Factory(unittest.TestCase):
         self.db.rows["zeus_klasser"].append({"klass": "granska", "max_tokens_tak": 4000})
         c = worker.make_vaxel_client(self.db, {"id": TASK, "workspace_id": WS, "goal": "[RÅD-BOARD] x", "rad_roll": "board"})
         self.assertEqual((c.klass, c.max_tokens_tak), ("granska", 4000))
+
+    def test_the_agent_never_asks_for_research(self):
+        # Standardklassen research (054) och en uttrycklig [KLASS:research] går båda till skriva.
+        self.db.rows["zeus_installningar"][1]["varde"] = "research"
+        self.db.rows["zeus_klasser"].append({"klass": "skriva", "max_tokens_tak": 6000})
+        for goal in ("[TEXTLÄGE] [UTSKICK] Läs läget", "[KLASS:research] x"):
+            c = worker.make_vaxel_client(self.db, {"id": TASK, "workspace_id": WS, "goal": goal})
+            self.assertEqual((c.klass, c.max_tokens_tak), ("skriva", 6000), goal)
+            self.assertEqual(c.body({"messages": []})["klass"], "skriva")
 
     def test_on_without_key_or_workspace_raises(self):
         os.environ["SUPABASE_SERVICE_ROLE_KEY"] = ""
