@@ -6,7 +6,7 @@ function flikLas(k,std){try{const v=JSON.parse(localStorage.getItem(k)||'null');
 function flikSpara(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{}}
 // Projektvyn har egna flikar (22-projektflikar.js) och blandas aldrig in bland Zeus vyer.
 const ZEUS_VYER=Object.keys(VIEW_LABELS).filter(v=>v!=='projekt');
-let oppnaFlikar=flikLas(FLIK_NYCKEL,['overview']).filter(v=>ZEUS_VYER.includes(v));
+let oppnaFlikar=[...new Set(flikLas(FLIK_NYCKEL,['overview']).map(v=>GAMLA_VYER[v]||v))].filter(v=>ZEUS_VYER.includes(v));
 const minimerade=new Set(flikLas(FALL_NYCKEL,[])),doldaTabeller=new Set(flikLas(TABELL_NYCKEL,[]));
 function flikAktiv(){return resolveView(location.hash).view;}
 function ritaFlikar(){

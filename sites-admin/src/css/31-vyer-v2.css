@@ -253,3 +253,7 @@ body.d2-projekt .hero{position:absolute;width:1px;height:1px;overflow:hidden;cli
   .d2p-larm a{align-self:flex-start;margin-left:34px}
   .d2p-namn h2{font-size:24px}
 }
+/* Slice 3: raden med de andra vyerna under samma menypost (15-nav.js). */
+.vy-relaterade{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-3);margin:var(--space-2) 0 0;font-size:var(--text-md);color:var(--muted)}
+.vy-relaterade a{color:var(--accent);text-decoration:none}
+.vy-relaterade a:hover{text-decoration:underline}

@@ -181,9 +181,6 @@ window.addEventListener('hashchange',byggloggOppnaAlias);
 // Arbetsläget och byggkedjan kommer med den tunna läsningen; rita om när den är klar.
 const byggloggLoadThin=loadThin;
 loadThin=async function(){const result=await byggloggLoadThin.apply(this,arguments);renderBygglogg();return result;};
-// "Utveckling" och "AI-arbete" är inte längre egna menyval. Gamla länkar landar i bygglogg.
-delete VIEW_LABELS.utveckling;delete VIEW_DESCRIPTIONS.utveckling;
-for(const v of ['utveckling','ai-work']){const i=ZEUS_VYER.indexOf(v);if(i>=0)ZEUS_VYER.splice(i,1);}
-if(oppnaFlikar.some(v=>!ZEUS_VYER.includes(v))){oppnaFlikar=oppnaFlikar.filter(v=>ZEUS_VYER.includes(v));if(!oppnaFlikar.length)oppnaFlikar=['overview'];flikSpara(FLIK_NYCKEL,oppnaFlikar);}
+// "Utveckling" och "AI-arbete" är inte egna vyer (15-nav.js). Gamla länkar landar i bygglogg.
 byggloggOppnaAlias();
 // ---------- End Zeus bygglogg ----------
