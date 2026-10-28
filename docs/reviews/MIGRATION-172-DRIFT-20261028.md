@@ -8,7 +8,7 @@
 
 **Ja:** Tobias svarade 2026-10-28: "ja för 287 och ja för 172". Det ja:et gäller merge av #287 och drift av 172, och det gäller exakt den version som Codex godkände.
 
-**Ingen aktivering:** `exekverare.molnet` är `false`. Ingen inställning, flagga eller exekverare har ändrats.
+**Ingen aktivering vid installationen:** `exekverare.molnet` var `false`, och ingen inställning, flagga eller exekverare ändrades. Tobias gav senare ett separat ja, och molnet slogs på 13:43:36 UTC (se Aktivering).
 
 ## Driftordning
 
@@ -65,13 +65,32 @@ Migrationen installerades med `apply_migration` och samma text som filen:
   - Främmande nyckeln `task_id` täcks av indexet `zeus_moln_korningar_per_forsok`.
 - **Edge-funktioner:** 172 ändrar ingen edge-funktion.
 
-## Kvar före aktivering (Tobias)
+Läget ovan gäller installationen (13:17–13:18 UTC). Aktiveringen kom senare och beskrivs nedan.
 
-- GitHub-token `zeus_github_dispatch` i Vault. pg_net är påslaget.
-- Att miljön `zeus-cloud` inte kräver manuellt godkännande per körning.
-- Därefter slår Tobias på `exekverare.molnet`.
+## Aktivering (2026-10-28 13:43 UTC)
 
-Ingenting av detta görs i den här PR:en.
+**Ja:** Tobias svarade 2026-10-28 på listan över återstående steg (1 token, 2 miljön, 3 `exekverare.molnet`): "kör 2 o 3" och "1 skall va löst". Ja:et gäller kontrollen av miljön och påslaget av `exekverare.molnet`.
+
+**Kontroller före påslaget:**
+- **Token:** `vault.decrypted_secrets` har 1 post `zeus_github_dispatch`, skapad 2026-10-28 09:11:58 UTC, med längd ≥ 20. Värdet visades inte.
+- **Miljön `zeus-cloud`:** körning 21 av `zeus-cloud-run.yml` (40655519073) skapades 08:15:44 och jobbet startade 08:15:48. Det gav ingen väntan på godkännande. Workflowen på main (`3e6262f`) har ingen annan spärr.
+- **Inga hinder:** `zeus_moln_hinder()` gav null.
+- **Kön:** 12 väntande uppdrag i arbetsytan zeus.
+
+**Påslag:** `update zeus_installningar set varde = 'true' where nyckel = 'exekverare.molnet'` kördes 13:43:36 UTC. Ändringen loggas i `zeus_installning_logg` med aktör `sql`. Inga andra inställningar ändrades.
+
+**Första körningarna:**
+
+| Körning | Begärd | Startad (GitHub run) | Avslut | Uppdrag |
+|---|---|---|---|---|
+| `315e38b6…` | 13:44:00, dispatch HTTP 204 | 13:44:41 (40699142106) | `klar` 13:46:03, 81 s, 0,16 kr | `completed` |
+| `4b732919…` | 13:46:03, direkt efter avslutet | 13:46:40 (40699463236) | pågår vid kontrollen 13:46:57 | `running` |
+
+Hela kedjan fungerar alltså i drift: begäran, dispatch, `zeus_moln_start`, claim, körning, `zeus_moln_klar` och nästa begäran.
+
+**Att följa upp:** körning `315e38b6…` loggade `cloud_checkpoint_failed` (`APIError`, `requires_owner: true`, `task_status_unchanged: true`) efter att uppdraget var klart. Uppdragets status påverkades inte. Orsaken utreds separat.
+
+**Stoppa:** sätt `exekverare.molnet` till `false` eller slå på nödstoppet. Båda stoppar nya starter, och en körning som redan är begärd avbryts vid start (`stoppad_fore_start`).
 
 ## Avvikelse som noterades
 
