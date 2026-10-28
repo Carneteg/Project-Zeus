@@ -1170,7 +1170,9 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertIn("Bygge", rad.inner_text())
         self.assertIn("Väntar på dig: Godkänn produktkraven", rad.inner_text())
         # Slice 5: Hälsa och Budget bygge i stället för områdenas tal (de står i projektets flikar).
-        self.assertEqual([t.strip().casefold() for t in p.locator("#pfTabell thead th").all_inner_texts()],
+        # text_content, inte inner_text: versalerna kommer från CSS (th, 10-primitives), och inner_text
+        # gav ibland texten utan versaler när tabellen ritades om samtidigt (CI på #302, 2026-10-28).
+        self.assertEqual([t.strip().upper() for t in p.locator("#pfTabell thead th").all_text_contents()],
                          ["PROJEKT", "FAS", "HÄLSA", "BUDGET BYGGE", "INTÄKT", "NÄSTA STEG"])
         self.assertEqual(rad.locator(".statuschip").inner_text().strip(), "Behöver dig")
         self.assertRegex(rad.inner_text(), r"120\s*kr av 300\s*kr")
