@@ -585,21 +585,6 @@ IDEA_CARD_FIELDS = ("anvandning", "problem", "malgrupp", "efterfragan", "konkurr
 UTSKICK_MARKER = "[UTSKICK]"
 
 
-def utskick_verifieringsregel(goal):
-    """A no-op outreach day is complete when the control-plane read shows no
-    campaigns. The unconditional send step must not make the verifier reject
-    a run that had no work to send."""
-    if UTSKICK_MARKER not in (goal or ""):
-        return ""
-    return (
-        "\n\nVERIFIERINGSREGEL FÖR UTSKICK: utskick_lage är auktoritativt. "
-        "Om både forslag och aktiva är tomma finns inget arbete denna körning; "
-        "utskick_skicka ska då inte anropas och uppdraget är ändå komplett. "
-        "Om någon kampanj finns ska målets övriga steg följas och utskick_skicka "
-        "anropas sist.\n"
-    )
-
-
 def make_utskick_ops(client, task_id):
     """Outreach tools for an [UTSKICK] task (migrations 077 and 079). The
     database checks the task, the campaign, every recipient and every mail
@@ -3316,8 +3301,16 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
     resumed = None
     # 105: beslutsunderlaget före arbetet, och verifierade lärdomar som data i målet.
     # Utanför agent_in, så att en omstart inte tappar sitt verifierade steg.
-    run_goal = goal + utskick_verifieringsregel(goal) + (underlag_block(underlag) if underlag else "") + (systemkarta_block(karta_underlag)
+    run_goal = goal + (underlag_block(underlag) if underlag else "") + (systemkarta_block(karta_underlag)
                                                                         if karta_underlag else "")
+    if UTSKICK_MARKER in goal:
+        run_goal += (
+            "\n\nVERIFIERINGSREGEL FÖR UTSKICK: utskick_lage är auktoritativt. "
+            "Om både forslag och aktiva är tomma finns inget arbete denna körning; "
+            "utskick_skicka ska då inte anropas och uppdraget är ändå komplett. "
+            "Om någon kampanj finns ska målets övriga steg följas och utskick_skicka "
+            "anropas sist.\n"
+        )
     if lev or task.get("rad_id"):
         beslut_svar = beslut.registrera(client, task, vaxel.underkannanden if vaxel is not None else 0)
         if lev:
