@@ -1250,7 +1250,11 @@ class ResaIdeFranFil(unittest.TestCase):
             rad("pr-263", "pagar", "Rättning av 167", "claude", 2, omrade="Databas"),
             rad("b2", "ej_paborjad", "Andra i backloggen", "claude", 4, omrade="Kommandobryggan"),
             rad("b1", "ej_paborjad", "Först i backloggen", "claude", 3, omrade="Kommandobryggan"),
-            rad("klar", "klar", "Mergad igår", "codex", 5, omrade="Databas", nasta="Mergad"),
+            rad("klar", "klar", "Mergad igår", "codex", 5, omrade="Databas", nasta="Mergad",
+                andrad_at=time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(time.time() - 86400))),
+            rad("utan-tid", "klar", "Klar utan leveranstid", "codex", 7, omrade="Databas"),
+            rad("gammal", "klar", "Mergad för tio dagar sedan", "codex", 6, omrade="Databas",
+                andrad_at=time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(time.time() - 10 * 86400))),
         ]
         self.db.zeus_yta = True
         self._logga_in()
@@ -1264,9 +1268,22 @@ class ResaIdeFranFil(unittest.TestCase):
         banor = p.locator("#zeusDevelopment .bl-bana")
         self.assertIn("Mergad igår", banor.nth(0).inner_text())
         self.assertIn("Rättning av 167", banor.nth(1).inner_text())
+        # Levererat senaste 7 dagarna (mockupens vy A): bara det som byggts inom fönstret.
+        levererat = p.inner_text("#zeusDevelopment .bl-levererat")
+        self.assertIn("Levererat senaste 7 dagarna · 1", levererat)
+        self.assertIn("Mergad igår", levererat)
+        self.assertNotIn("Mergad för tio dagar sedan", levererat)
+        # Synktiden förnyas varje timme och är ingen leveranstid (Codex P2 på #276).
+        self.assertNotIn("Klar utan leveranstid", levererat)
+        self.assertIn("1 byggda poster saknar datum", levererat)
+        self.assertIn("Mergad för tio dagar sedan", banor.nth(0).inner_text(), "äldre byggt ligger kvar i banan Byggt")
         backlogg = banor.nth(2).inner_text()
         self.assertLess(backlogg.index("Först i backloggen"), backlogg.index("Andra i backloggen"), "backloggen följer prioriteten")
         p.click("#zeusDevelopment [data-bl-omrade='Databas']")
+        bakgrund = "b => getComputedStyle(b).backgroundColor"
+        self.assertNotEqual(p.eval_on_selector("#zeusDevelopment [data-bl-omrade='Databas']", bakgrund),
+                            p.eval_on_selector("#zeusDevelopment [data-bl-omrade='alla']", bakgrund),
+                            "det valda filtret syns trots temats knappregler")
         self.assertNotIn("Först i backloggen", p.inner_text("#zeusDevelopment .bl-banor"))
         self.assertIn("Rättning av 167", p.inner_text("#zeusDevelopment .bl-banor"))
         for gammal in ("#utveckling", "#ai-work"):
