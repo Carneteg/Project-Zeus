@@ -289,13 +289,13 @@ header{margin-left:230px;padding:18px 38px;z-index:15;background:#0b1012ed;backd
 </style>
 <style id="zeus-command-v3">
 .truth-legend{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}.truth-tag{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:999px;padding:4px 9px;font-size:11px;font-weight:700}.truth-tag::before{content:'';width:7px;height:7px;border-radius:50%;background:#6b7280}.truth-tag.assessment::before{background:#7c3aed}.truth-tag.forecast::before{background:#d97706}.truth-tag.recommendation::before{background:#2563eb}
-  .exception-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.exception-item{border:1px solid var(--border);border-radius:12px;padding:13px;background:#f7f9fc}.exception-item b{display:block;font-size:20px}.exception-item span{font-size:12px;color:var(--muted)}.exception-item.critical{border-color:#e7b2aa;background:#fff3f1}.exception-item.attention{border-color:#e9c993;background:#fff7e9}
+  .exception-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.exception-item{border:1px solid var(--border);border-radius:12px;padding:13px;background:var(--panel);color:var(--text)}.exception-item b{display:block;font-size:20px}.exception-item span{font-size:12px;color:var(--muted)}.exception-item.critical{border-color:color-mix(in srgb,var(--red) 55%,transparent);background:color-mix(in srgb,var(--red) 10%,var(--panel))}.exception-item.attention{border-color:color-mix(in srgb,var(--amber) 55%,transparent);background:color-mix(in srgb,var(--amber) 10%,var(--panel))}
   .portfolio-table{width:100%;min-width:760px}.portfolio-table td:first-child{font-weight:700}.status-pill{display:inline-flex;align-items:center;border-radius:999px;padding:3px 8px;font-size:11px;font-weight:750;border:1px solid var(--border);white-space:nowrap}.status-pill.healthy{background:#e3f3ea;color:#17643b;border-color:#acd6bc}.status-pill.attention{background:#fff1dc;color:#7a4300;border-color:#e8c98d}.status-pill.critical,.status-pill.blocked{background:#fbe4e1;color:#8e2316;border-color:#e7b2aa}.status-pill.paused,.status-pill.stopped,.status-pill.unknown{background:#edf0f4;color:#56657a}.status-pill.stage{background:#eef2fd;color:#1f3fa8;border-color:#b9c9f5}
   .dev-hero{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,.8fr);gap:18px}.dev-hero .card{margin:0}.dev-title{font-size:28px;margin:4px 0 8px}.dev-sub{color:var(--muted);max-width:760px}.dev-metrics{display:grid;grid-template-columns:1fr 1fr;gap:9px}.dev-metrics div{border:1px solid var(--border);border-radius:10px;padding:12px}.dev-metrics small{display:block;color:var(--muted)}.dev-metrics strong{font-size:18px}
-  .lane-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.lane{border:1px solid var(--border);background:#f7f9fc;border-radius:13px;padding:14px;min-height:155px}.lane h3{display:flex;justify-content:space-between;gap:8px;margin:0 0 12px}.lane h3 span{color:var(--muted);font-size:12px}.lane-item{background:#fff;border:1px solid var(--border);border-radius:9px;padding:10px;margin-top:8px;font-size:12px}.lane-item b{display:block;font-size:13px;margin-bottom:3px}.lane-item small{color:var(--muted)}.lane.blocked{background:#fff8f6}.lane-empty{color:var(--muted);font-size:12px}
+  .lane-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.lane{border:1px solid var(--border);background:color-mix(in srgb,var(--border) 35%,transparent);border-radius:13px;padding:14px;min-height:155px}.lane h3{display:flex;justify-content:space-between;gap:8px;margin:0 0 12px}.lane h3 span{color:var(--muted);font-size:12px}.lane-item{background:var(--panel);border:1px solid var(--border);border-radius:9px;padding:10px;margin-top:8px;font-size:12px}.lane-item b{display:block;font-size:13px;margin-bottom:3px}.lane-item small{color:var(--muted)}.lane.blocked{background:color-mix(in srgb,var(--red) 8%,var(--panel))}.lane-empty{color:var(--muted);font-size:12px}
   .domain-grid,.ai-grid,.lifecycle-grid,.evidence-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.domain-card,.ai-card,.lifecycle-card,.evidence-card{border:1px solid var(--border);border-radius:12px;padding:15px;background:#fff}.domain-card h3,.ai-card h3,.lifecycle-card h3,.evidence-card h3{margin:0 0 7px}.domain-card p,.ai-card p,.lifecycle-card p,.evidence-card p{margin:0;color:var(--muted);font-size:12px}.domain-card strong,.ai-card strong{display:block;margin:6px 0}.ai-card .row{margin-top:12px}.evidence-card[data-kind=assessment]{border-left:4px solid #7c3aed}.evidence-card[data-kind=forecast]{border-left:4px solid #d97706}.evidence-card[data-kind=recommendation]{border-left:4px solid #2563eb}
   .dialog-shell{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(260px,.8fr);gap:18px}.dialog-composer textarea{min-height:150px}.context-checks{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.context-checks label{display:flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:999px;padding:5px 9px;color:var(--text)}.context-checks input{width:auto}.readiness-list{display:grid;gap:9px}.readiness-list div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--border);padding-bottom:8px}.contract-note{border:1px solid #e9c993;background:#fff7e9;border-radius:10px;padding:12px;color:#664c1a;font-size:12px}.section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:15px}.section-head h2{margin:0}.section-head p{margin:4px 0 0;color:var(--muted)}
-  .project-truth{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 16px}.project-lanes{margin-top:18px}.project-lanes .lane{min-height:120px}.project-lanes .lane-item{background:#f7f9fc}.project-evidence{margin-top:18px}.project-evidence .evidence-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .project-truth{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 16px}.project-lanes{margin-top:18px}.project-lanes .lane{min-height:120px}.project-lanes .lane-item{background:var(--panel)}.project-evidence{margin-top:18px}.project-evidence .evidence-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
   @media(max-width:1000px){.lane-grid,.project-evidence .evidence-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.domain-grid,.ai-grid,.lifecycle-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dev-hero,.dialog-shell{grid-template-columns:1fr}}
   @media(max-width:650px){.exception-strip,.lane-grid,.project-evidence .evidence-grid,.domain-grid,.ai-grid,.lifecycle-grid{grid-template-columns:1fr}.section-head{display:block}.portfolio-table{min-width:650px}}
 
@@ -4269,7 +4269,7 @@ installCommandOverview();showView(location.hash);
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-28-oversikt-beslut-v2";
+const SITE_BUILD = "2026-10-28-bygglogg-levererat-v3";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -4390,7 +4390,7 @@ utvStyle.textContent=`
 .utv-card{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface)}
 .utv-card h4{margin:7px 0}.utv-card p{margin:5px 0}.utv-pill{display:inline-block;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:700}
 .utv-pill-byggt{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}
-.utv-pill-pagar{background:color-mix(in srgb,var(--blue) 18%,transparent);color:var(--blue)}
+.utv-pill-pagar{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
 .utv-pill-nasta{background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber)}
 .utv-pill-blockerat{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}
 .utv-proof{font-size:12px;color:var(--muted)}.utv-duplicate{border-left:3px solid var(--amber);padding:8px 10px;margin:8px 0}
@@ -6398,6 +6398,8 @@ d2UppdragOrdna();
 // docs/arbetslage.json i den ordning de står där. Läsfel visas som okänt, aldrig som tomt.
 const BYGGLOGG_KOLUMNER={byggt:'Byggt',pagar:'Pågår',dig:'Väntar på dig',backlogg:'Backlogg',blockerat:'Blockerat'};
 const BYGGLOGG_VISA=6;
+const BYGGLOGG_LEVERERAT_DAGAR=7;
+const BYGGLOGG_LEVERERAT_VISA=12;
 
 function byggloggKolumnArbetslage(row){
   const lage=String(row?.lage||'');
@@ -6411,8 +6413,8 @@ function byggloggKolumnKarna(lage){
 }
 function byggloggPoster(arbetslage,karna,felko){
   const ut=[];
-  for(const r of arbetslage||[])ut.push({kalla:'arbetslage',kolumn:byggloggKolumnArbetslage(r),sak:r.sak,omrade:r.omrade||'Övrigt',ansvarig:r.ansvarig,vantar_pa:r.vantar_pa,nasta:r.nasta,pr:r.pr,pr_lage:r.pr_lage,lank:r.lank,ci:r.ci,ordning:Number(r.ordning)||0,datum:r.andrad_at||r.synkad_at||null});
-  for(const p of karna||[])ut.push({kalla:'karna',kolumn:byggloggKolumnKarna(p.lage),sak:p.titel,omrade:'Byggkedjan',ansvarig:null,utforare:p.ansvarig,vantar_pa:null,nasta:null,ordning:0,datum:p.datum||null});
+  for(const r of arbetslage||[])ut.push({kalla:'arbetslage',kolumn:byggloggKolumnArbetslage(r),sak:r.sak,omrade:r.omrade||'Övrigt',ansvarig:r.ansvarig,vantar_pa:r.vantar_pa,nasta:r.nasta,pr:r.pr,pr_lage:r.pr_lage,lank:r.lank,ci:r.ci,ordning:Number(r.ordning)||0,datum:r.andrad_at||r.synkad_at||null,levererad:r.andrad_at||null});
+  for(const p of karna||[])ut.push({kalla:'karna',kolumn:byggloggKolumnKarna(p.lage),sak:p.titel,omrade:'Byggkedjan',ansvarig:null,utforare:p.ansvarig,vantar_pa:null,nasta:null,ordning:0,datum:p.datum||null,levererad:p.datum||null});
   for(const f of felko||[])ut.push({kalla:'felko',kolumn:'blockerat',sak:f.mal||'Uppdrag i felkön',omrade:'Drift',ansvarig:null,vantar_pa:f.felko_orsak||null,nasta:null,ordning:0,datum:f.felko_at||null});
   return ut;
 }
@@ -6442,6 +6444,20 @@ function byggloggSortera(kolumn,poster){
   if(kolumn==='byggt'||kolumn==='blockerat')return lista.sort((a,b)=>String(b.datum||'').localeCompare(String(a.datum||'')));
   return lista.sort((a,b)=>a.ordning-b.ordning);
 }
+// Levererat senaste dagarna (mockupens vy A): byggda poster med en verklig leveranstid inom fönstret,
+// senaste först. Synktiden (synkad_at) förnyas varje timme och är ingen leveranstid; en klar rad utan
+// andrad_at räknas därför bland posterna utan datum, inte som levererad nyss.
+function byggloggLevererat(poster,nu,dagar){
+  const grans=nu-dagar*864e5,inom=[];let utanDatum=0;
+  for(const p of poster){
+    if(p.kolumn!=='byggt')continue;
+    const t=p.levererad?new Date(p.levererad).getTime():NaN;
+    if(Number.isNaN(t)){utanDatum++;continue;}
+    if(t>=grans&&t<=nu+36e5)inom.push(p);
+  }
+  inom.sort((a,b)=>new Date(b.levererad).getTime()-new Date(a.levererad).getTime());
+  return {inom,utanDatum};
+}
 
 // ---------- Bygglogg DOM ----------
 let byggloggOmrade='alla';
@@ -6454,10 +6470,10 @@ byggloggStil.textContent=`
 .bl-tal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 14px}
 .bl-tal div{border:1px solid var(--border);border-top:3px solid var(--bl-c,var(--border));border-radius:10px;padding:10px 12px;background:var(--panel)}
 .bl-tal small{display:block;color:var(--muted)}.bl-tal b{font-size:24px;font-variant-numeric:tabular-nums}
-.bl-c-byggt{--bl-c:var(--green)}.bl-c-pagar{--bl-c:var(--blue)}.bl-c-dig{--bl-c:var(--amber)}.bl-c-backlogg{--bl-c:var(--muted)}.bl-c-blockerat{--bl-c:var(--red)}
+.bl-c-byggt{--bl-c:var(--green)}.bl-c-pagar{--bl-c:var(--accent)}.bl-c-dig{--bl-c:var(--amber)}.bl-c-backlogg{--bl-c:var(--muted)}.bl-c-blockerat{--bl-c:var(--red)}
 .bl-filter{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .bl-filter button{border-radius:999px;padding:4px 12px;font-size:13px}
-.bl-filter button[aria-pressed="true"]{background:color-mix(in srgb,var(--blue) 16%,transparent);border-color:transparent;color:var(--blue);font-weight:600}
+#app #zeusDevelopment .bl-filter button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 22%,transparent)!important;color:var(--text)!important;border-color:var(--accent)!important;font-weight:600}
 .bl-banor{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .bl-bana{background:color-mix(in srgb,var(--border) 35%,transparent);border-radius:10px;padding:10px;display:grid;gap:8px;align-content:start;min-width:0}
 .bl-bana h3{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);display:flex;justify-content:space-between}
@@ -6465,11 +6481,17 @@ byggloggStil.textContent=`
 .bl-kort b{font-weight:600;overflow-wrap:anywhere}.bl-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--muted)}
 .bl-meta .bl-du{color:var(--amber);font-weight:600}.bl-rad{font-size:13px}.bl-rad span{color:var(--muted)}
 .bl-prio{font-variant-numeric:tabular-nums;color:var(--muted);margin-right:6px}
-.bl-ci-gron{color:var(--green)}.bl-ci-rod{color:var(--red)}.bl-ci-kor{color:var(--blue)}
-.bl-mer summary{cursor:pointer;color:var(--blue);font-size:13px}.bl-mer[open] summary{margin-bottom:8px}.bl-mer>div{display:grid;gap:8px}
+.bl-ci-gron{color:var(--green)}.bl-ci-rod{color:var(--red)}.bl-ci-kor{color:var(--accent)}
+.bl-mer summary{cursor:pointer;color:var(--accent);font-size:13px}.bl-mer[open] summary{margin-bottom:8px}.bl-mer>div{display:grid;gap:8px}
 .bl-blockerat{margin-top:12px;border-left:3px solid var(--red);padding:4px 0 4px 12px}
 .bl-blockerat h3{margin:0 0 8px;font-size:15px}
 .bl-tom{color:var(--muted);font-size:13px;margin:0}
+.bl-levererat{margin-top:14px;display:grid;gap:8px}.bl-levererat h3{margin:0;font-size:15px}
+.bl-tidslinje{list-style:none;margin:0 0 0 6px;padding:0;border-left:2px solid var(--border)}
+.bl-tidslinje li{position:relative;padding:3px 0 7px 16px;display:flex;flex-wrap:wrap;gap:2px 10px;font-size:14px}
+.bl-tidslinje li::before{content:"";position:absolute;left:-6px;top:9px;width:10px;height:10px;border-radius:50%;background:var(--panel);border:2px solid var(--green)}
+.bl-tidslinje time{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;min-width:9ch}
+.bl-tidslinje span{overflow-wrap:anywhere}
 @media(max-width:900px){.bl-banor{grid-template-columns:minmax(0,1fr)}.bl-tal{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:520px){.bl-tal{grid-template-columns:repeat(2,minmax(0,1fr))}}
 `;
@@ -6520,11 +6542,19 @@ function renderBygglogg(){
   const okanda=byggloggOkanda(!al||!!al.error,karnaFel,felkoFel);
   const dig=byggloggSortera('dig',poster);
   const blockerat=byggloggSortera('blockerat',poster);
+  const lev=byggloggLevererat(poster,Date.now(),BYGGLOGG_LEVERERAT_DAGAR);
+  const levOkand=okanda.has('byggt');
+  const levPost=p=>'<li><time datetime="'+esc(p.levererad)+'">'+esc(utvDatum(p.levererad))+'</time><span>'+(p.pr&&/^https:\/\/github\.com\//.test(p.lank||'')?'<a href="'+esc(p.lank)+'" target="_blank" rel="noopener noreferrer">#'+esc(p.pr)+'</a> ':'')+esc(p.sak)+'</span></li>';
+  const levererat='<section class="bl-levererat" aria-label="Levererat senaste '+BYGGLOGG_LEVERERAT_DAGAR+' dagarna"><h3>Levererat senaste '+BYGGLOGG_LEVERERAT_DAGAR+' dagarna · '+esc(byggloggTal(lev.inom.length,levOkand))+'</h3>'+
+    (lev.inom.length?'<ol class="bl-tidslinje">'+lev.inom.slice(0,BYGGLOGG_LEVERERAT_VISA).map(levPost).join('')+'</ol>'+(lev.inom.length>BYGGLOGG_LEVERERAT_VISA?'<details class="bl-mer"><summary>Visa alla '+lev.inom.length+'</summary><ol class="bl-tidslinje">'+lev.inom.slice(BYGGLOGG_LEVERERAT_VISA).map(levPost).join('')+'</ol></details>':'')
+      :'<p class="bl-tom">'+(levOkand?'Okänt: underlaget för det byggda kunde inte läsas.':'Inget levererat de senaste '+BYGGLOGG_LEVERERAT_DAGAR+' dagarna.')+'</p>')+
+    (lev.utanDatum?'<p class="bl-tom">'+lev.utanDatum+' byggda poster saknar datum och visas inte i tidslinjen.</p>':'')+'</section>';
   host.innerHTML='<section class="card bl-logg"><p class="muted" aria-live="polite">'+esc(notiser.join(' '))+'</p>'+
     '<div class="bl-dig"><h3>Väntar på dig · '+esc(byggloggTal(dig.length,okanda.has('dig')))+'</h3>'+(dig.length?'<ul>'+dig.map(p=>'<li><b>'+esc(p.sak)+'</b>'+(p.vantar_pa||p.nasta?' – '+esc(p.vantar_pa||p.nasta):'')+'</li>').join('')+'</ul>':'<p class="bl-tomt">'+(okanda.has('dig')?'Okänt: arbetsläget kunde inte läsas.':'Inget väntar på dig just nu.')+'</p>')+'</div>'+
     '<div class="bl-tal">'+Object.keys(BYGGLOGG_KOLUMNER).map(k=>'<div class="bl-c-'+k+'"><small>'+esc(BYGGLOGG_KOLUMNER[k])+'</small><b>'+esc(byggloggTal(n[k],okanda.has(k)))+'</b></div>').join('')+'</div>'+
     (omraden.length>1?'<div class="bl-filter" role="group" aria-label="Filtrera på område">'+['alla',...omraden].map(o=>'<button type="button" data-bl-omrade="'+esc(o)+'" aria-pressed="'+(o===byggloggOmrade)+'">'+esc(o==='alla'?'Alla':o)+'</button>').join('')+'</div>':'')+
     '<div class="bl-banor">'+byggloggBana('byggt',poster,'Inget mergat eller levererat den senaste veckan.',okanda.has('byggt'))+byggloggBana('pagar',poster,'Inget pågår just nu.',okanda.has('pagar'))+byggloggBana('backlogg',poster,'Backloggen är tom. Lägg till steg i docs/arbetslage.json.',okanda.has('backlogg'))+'</div>'+
+    levererat+
     (blockerat.length?'<div class="bl-blockerat"><h3>Blockerat · '+esc(byggloggTal(blockerat.length,okanda.has('blockerat')))+'</h3><div class="bl-banor">'+blockerat.slice(0,BYGGLOGG_VISA).map(p=>byggloggKort(p,0)).join('')+'</div></div>':'')+
     '</section>';
 }
