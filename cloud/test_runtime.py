@@ -803,6 +803,6 @@ class CloudDependenciesAndCapabilities(unittest.TestCase):
     def test_run_workflow_installs_only_the_locked_list(self):
         flow = (REPO / '.github' / 'workflows' / 'zeus-cloud-run.yml').read_text(encoding='utf-8')
         self.assertIn('pip install --require-hashes --no-deps -r requirements-cloud.txt', flow)
-        self.assertLess(flow.index('requirements-cloud.txt'), flow.index('python cloud_runtime.py\n'))
+        self.assertLess(flow.index('requirements-cloud.txt'), flow.index('python cloud/v172_dispatch.py\n'))
 
 
