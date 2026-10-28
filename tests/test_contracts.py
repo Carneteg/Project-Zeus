@@ -51,7 +51,7 @@ CHECKSUMS = {
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "1a1c80ed3602b5a7033d6e9f63bfab9ececef935f54efaca23b3c19d6286f586",
+    "installningar.json": "759e717af0603ac55c6b16b493a8a5f18859128e85bb8c6d5ecf0a3dd10ee94e",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -59,7 +59,7 @@ CHECKSUMS = {
     "moduler/epost.json": "1a7d8d393328c918dadbd21c15ce761e21314a0d20441adc8f66b29cbadc109d",
     "moduler/modul.schema.json": "e9c887d94f1c95b3fc16ab8068fabac7d9576d2835023f77064ca1a3605b5237",
     "moduler/notiser.json": "83b5d6dee486ee724655c3ead971651ba3c206398893ec0a3eb9b9784ddd040e",
-    "moln/korning.schema.json": "e357f089200a98019ae7537e4810ef452c7ac00a440148b1294c6fe5954fc4a0",
+    "moln/korning.schema.json": "d9858913642852138eaa855d10a09af12e815dfed71112614aa1a75cbd70923d",
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
     "providers.json": "0144b35a65d7028dbbc0a9e51f75f1d1229afa980c2c447182be27eb471a3b0d",
@@ -709,7 +709,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/moln/korning.v1.json",
-  "title": "Molnkörning: en körning av molnexekveraren (förslag, ej i drift)",
-  "description": "En rad i zeus_moln_korningar (kommande migration). Databasen skapar en begäran när ett pågående uppdrag väntar i arbetsytan zeus och ingen körning är begard eller startad. Molnflödet byter begard till startad med zeus_moln_start före claim och avslutar med zeus_moln_klar. Kostnaden är beräknad (påbörjade minuter × moln.sek_per_minut), inte fakturerad, och bokförs här, aldrig i zeus_vaxel_log. Se docs/cloud/KOKOPPLAD-START.md.",
+  "title": "Molnkörning: en körning av molnexekveraren (migration 172, ej i drift)",
+  "description": "En rad i zeus_moln_korningar (172). Databasen skapar en begäran när ett uppdrag i arbetsytan zeus väntar, exekverare.molnet är på och ingen körning är begard eller startad, och skickar workflow_dispatch med korning_id via pg_net och Vault-tokenen zeus_github_dispatch. Molnflödet byter begard till startad med zeus_moln_start(korning_id, run_id) före claim av exakt det uppdraget och avslutar alltid med zeus_moln_klar. Kostnaden är beräknad (påbörjade minuter × moln.ore_per_minut / 100 kr), inte fakturerad, och bokförs här, aldrig i zeus_vaxel_log. Se docs/cloud/KOKOPPLAD-START.md.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -23,7 +23,7 @@
     },
     "forsok": {
       "type": "integer",
-      "minimum": 1,
+      "minimum": 0,
       "description": "agent_tasks.forsok när begäran skapades; (task_id, forsok) är unikt."
     },
     "status": {
@@ -42,8 +42,22 @@
       ],
       "minimum": 1
     },
+    "dispatch_id": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "pg_net:s request-id för workflow_dispatch; null om ingen dispatch skickades (pg_net eller token saknas)."
+    },
     "begard_at": {
       "type": "string",
+      "format": "date-time"
+    },
+    "dispatchad_at": {
+      "type": [
+        "string",
+        "null"
+      ],
       "format": "date-time"
     },
     "startad_at": {
@@ -66,15 +80,17 @@
         "null"
       ],
       "minimum": 0,
-      "description": "Runnerns väggklocktid, rapporterad av molnflödet vid avslut."
+      "description": "Runnerns väggklocktid, rapporterad av molnflödet vid avslut.",
+      "maximum": 86400
     },
-    "sek_per_minut": {
+    "ore_per_minut": {
       "type": [
-        "number",
+        "integer",
         "null"
       ],
       "minimum": 0,
-      "description": "moln.sek_per_minut vid avslut, sparad på raden."
+      "maximum": 100,
+      "description": "moln.ore_per_minut vid avslut, sparad på raden."
     },
     "kostnad_sek": {
       "type": [
@@ -82,15 +98,15 @@
         "null"
       ],
       "minimum": 0,
-      "description": "ceil(sekunder/60) × sek_per_minut. Beräknad, inte fakturerad."
+      "description": "ceil(sekunder/60) × ore_per_minut / 100. Beräknad, inte fakturerad."
     },
     "orsak": {
       "type": [
         "string",
         "null"
       ],
-      "maxLength": 300,
-      "description": "Fast orsak vid misslyckad eller avbruten, aldrig rå logg."
+      "pattern": "^[a-z0-9_:]{1,80}$",
+      "description": "Fast kod, aldrig rå logg. Svepet sätter hangd eller start_uteblev."
     }
   }
 }
