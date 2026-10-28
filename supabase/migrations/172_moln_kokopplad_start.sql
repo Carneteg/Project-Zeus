@@ -63,11 +63,12 @@ create table zeus_moln_korningar (
   orsak          text check (orsak is null or orsak ~ '^[a-z0-9_:]{1,80}$')
 );
 -- En körning som aldrig tog uppdraget (starten uteblev, stoppades före start eller fick inget uppdrag)
--- hindrar inte en ny begäran för samma försök. Ett uppdrag som parkerades för ägarens godkännande och
+-- hindrar inte en ny begäran för samma försök. Det gäller också en körning som hängde innan den
+-- hann claima uppdraget (hangd_fore_claim). Ett uppdrag som parkerades för ägarens godkännande och
 -- nu är besvarat (zeus_parkerat_klart) får också en ny körning för samma försök. I övrigt begärs ett
 -- uppdrag högst en gång per försök (zeus_moln_nasta_uppdrag); högst en körning är aktiv åt gången.
 create or replace function zeus_moln_omforsokbar(p_orsak text) returns boolean language sql immutable as $$
-  select coalesce(p_orsak in ('start_uteblev', 'ej_claimad') or p_orsak like 'stoppad_fore_start%', false)
+  select coalesce(p_orsak in ('start_uteblev', 'ej_claimad', 'hangd_fore_claim') or p_orsak like 'stoppad_fore_start%', false)
 $$;
 create index zeus_moln_korningar_per_forsok on zeus_moln_korningar (task_id, forsok);
 -- Högst en aktiv körning i hela systemet.
@@ -382,9 +383,13 @@ begin
   -- tidsgränsen, och uppdraget som molnet hade tagit går den vanliga felvägen i 042 (omförsök eller
   -- felkön). recover_interrupted_tasks tar det aldrig, eftersom zeus-cloud alltid har samma worker-id.
   for h in
-    update zeus_moln_korningar
+    update zeus_moln_korningar k
        set status = 'avbruten', klar_at = now(), sekunder = zeus_moln_timeout_min() * 60, ore_per_minut = v_ore,
-           kostnad_sek = zeus_moln_timeout_min() * v_ore / 100.0, orsak = 'hangd'
+           kostnad_sek = zeus_moln_timeout_min() * v_ore / 100.0,
+           -- Hann körningen inte claima uppdraget kan det begäras igen med samma försök.
+           orsak = case when exists (select 1 from agent_tasks t where t.id = k.task_id
+                                        and t.status in ('claimed', 'running') and t.claimed_by is not distinct from v_moln)
+                        then 'hangd' else 'hangd_fore_claim' end
      where status = 'startad' and startad_at < now() - make_interval(mins => zeus_moln_timeout_min() + 5)
     returning id, task_id
   loop
@@ -491,6 +496,7 @@ declare
   v_task uuid;
   v_task2 uuid;
   v_task3 uuid;
+  v_task4 uuid;
   v_k uuid;
   v_k2 uuid;
   k zeus_moln_korningar;
@@ -738,6 +744,45 @@ begin
     msg := coalesce(msg || '; ', '') || 'ett uppdrag med en klar körning begärdes igen';
   end if;
   test := 'ett besvarat parkerat uppdrag får en ny körning; ett klart gör det inte'; ok := msg is null; detalj := msg; return next;
+
+  -- 8d. En körning som hänger innan den hann claima uppdraget (uppdraget står kvar som pending) blir
+  -- hangd_fore_claim, och uppdraget begärs igen. Tidigare omförsök i testet flyttas bakåt så att
+  -- spärren starter_uteblir inte slår till, och pågående körningar avslutas.
+  msg := null;
+  perform set_config('zeus.moln_korning_fn', '1', true);
+  alter table zeus_moln_korningar disable trigger zeus_moln_korningar_guard;
+  update zeus_moln_korningar set klar_at = now() - interval '61 minutes' where zeus_moln_omforsokbar(orsak);
+  update zeus_moln_korningar set status = 'avbruten', klar_at = now() - interval '61 minutes', orsak = 'test'
+   where status in ('begard', 'startad');
+  alter table zeus_moln_korningar enable trigger zeus_moln_korningar_guard;
+  perform set_config('zeus.moln_korning_fn', '', true);
+  -- Ett nytt pending-uppdrag som är äldst i kön, så att det är det som begärs (inte ett parkerat).
+  insert into agent_tasks (goal, workspace_id, created_at) values ('[TEXTLÄGE] självtest 172 f', v_ws, '1999-01-01')
+  returning id into v_task4;
+  select * into k from zeus_moln_korningar where status = 'begard' and task_id = v_task4;
+  if k.id is null then
+    msg := 'inget uppdrag begärdes (hinder ' || coalesce(zeus_moln_hinder(), 'inget') || ')';
+    test := 'en körning som hänger före claim låser inte uppdraget'; ok := false; detalj := msg; return next;
+    raise exception 'zeus_selftest_rollback';
+  end if;
+  perform set_config('request.jwt.claims', agent_claims, true);
+  perform zeus_moln_start(k.id, 7007);
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('zeus.moln_korning_fn', '1', true);
+  alter table zeus_moln_korningar disable trigger zeus_moln_korningar_guard;
+  update zeus_moln_korningar set startad_at = now() - interval '40 minutes' where id = k.id;
+  alter table zeus_moln_korningar enable trigger zeus_moln_korningar_guard;
+  perform set_config('zeus.moln_korning_fn', '', true);
+  perform zeus_moln_svep();
+  if (select orsak from zeus_moln_korningar where id = k.id) is distinct from 'hangd_fore_claim' then
+    msg := coalesce(msg || '; ', '') || 'en körning som hängde före claim fick orsak '
+           || coalesce((select orsak from zeus_moln_korningar where id = k.id), 'null');
+  end if;
+  if not exists (select 1 from zeus_moln_korningar where task_id = v_task4 and status = 'begard') then
+    msg := coalesce(msg || '; ', '') || 'uppdraget begärdes inte igen efter en hängning före claim (hinder '
+           || coalesce(zeus_moln_hinder(), 'inget') || ')';
+  end if;
+  test := 'en körning som hänger före claim låser inte uppdraget'; ok := msg is null; detalj := msg; return next;
 
   -- 9. Kostnadsvyn och RLS: bara ägaren ser körningarna.
   msg := null;
