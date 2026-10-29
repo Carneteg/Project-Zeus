@@ -852,6 +852,24 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
+    def test_build_map_is_reachable_from_projects(self):
+        """Byggkartan (2026-10-29) nås från fliken Projekt och visar aktiva projekt, inte stoppade."""
+        p = self.page
+        aktivt, stoppat = str(uuid.uuid4()), str(uuid.uuid4())
+        self.db.projekt.append({"id": aktivt, "name": "Bokningssida", "status": "aktiv", "phase": "Idé",
+                                "phase_since": nu(), "created_at": nu(), "thesis": "Testprojekt"})
+        self.db.projekt.append({"id": stoppat, "name": "Beslutsaccelerator", "status": "dödad", "phase": "Stoppat",
+                                "phase_since": nu(), "created_at": nu(), "thesis": "Stoppat testprojekt"})
+        self._logga_in()
+        p.goto(HEM + "#projects")
+        p.click("#byggkartaLank", timeout=15000)
+        p.wait_for_function("location.hash === '#byggkarta'")
+        p.wait_for_selector("#view-byggkarta:not([hidden]) [data-byggkarta-lage='byggt']", timeout=15000)
+        self.assertTrue(p.is_hidden("#view-projects"))
+        self.assertIn("Byggkarta", p.inner_text("#viewTitle"))
+        p.wait_for_selector("#byggkartaMessage:has-text('Aktiva projekt: 1')", timeout=15000)
+        self.assertNotIn("Beslutsaccelerator", p.inner_text("#view-byggkarta"))
+
     def test_project_selector_keeps_projects_apart_from_zeus(self):
         """Tobias 2026-10-24: Zeus har en egen vy och affärsprojekten delar en enda väljare.
         Bara valt projekt visas; projekt läggs aldrig till i Zeus flikrad."""
