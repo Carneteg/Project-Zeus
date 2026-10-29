@@ -959,7 +959,7 @@ button.primary{background:var(--primary)}
   <div class="decision-queues"><div><h3>Projektbeslut</h3><div id="pfQueue"><span class="muted">Laddar…</span></div></div><div class="card" id="card-approvals" data-setting="beslutskon">
     <h3>Godkännanden för uppdrag</h3>
     <div id="approvals"><span class="muted">Inga.</span></div>
-  </div></div></section><section class="card"><h2>Beställning till leverans</h2><div id="overviewGates">Hämtar leveransstatus…</div><p class="muted">Intäkter följs separat under Projekt. Saknad status visas som okänd.</p></section><section class="card"><h2>Senaste resultat</h2><div id="overviewResults">Hämtar avslutade uppdrag…</div></section><details class="card"><summary>Nästa schemalagda körning</summary><div id="overviewNext">Hämtar aktiva scheman…</div></details><details class="card" id="timeLog"><summary>Logga din tid</summary><h2>Din tid</h2><p class="muted">Logga minuter för att följa målet högst fem timmar i veckan.</p><form id="timeLogForm" class="time-form"><label>Minuter<input id="timeMinutes" type="number" min="1" max="1440" step="1" required></label><label>Vad gjorde du?<input id="timeNote" type="text" maxlength="500" placeholder="Till exempel beslut eller uppföljning"></label><button id="timeSave" type="submit">Logga tid</button></form><p id="timeMessage" role="status" aria-live="polite"></p><details><summary>Senaste tidsloggen</summary><button id="timeVerify" type="button">Uppdatera tidsloggen</button><div id="timeEntries"></div></details></details></section><section id="view-zeus" class="app-view" data-view="zeus" hidden>
+  </div></div></section><section class="card"><h2>Beställning till leverans</h2><div id="overviewGates">Hämtar leveransstatus…</div><p class="muted">Intäkter följs separat under Projekt. Saknad status visas som okänd.</p></section><section class="card"><h2>Senaste resultat</h2><div id="overviewResults">Hämtar avslutade uppdrag…</div></section><details class="card"><summary>Nästa schemalagda körning</summary><div id="overviewNext">Hämtar aktiva scheman…</div></details><details class="card" id="timeLog"><summary>Logga din tid</summary><h2>Din tid</h2><p class="muted">Logga minuter för att följa målet högst fem timmar i veckan.</p><form id="timeLogForm" class="time-form"><label>Minuter<input id="timeMinutes" type="number" min="1" max="1440" step="1" required></label><label>Vad gjorde du?<input id="timeNote" type="text" maxlength="500" placeholder="Till exempel beslut eller uppföljning"></label><button id="timeSave" type="submit">Logga tid</button></form><p id="timeMessage" role="status" aria-live="polite"></p><details><summary>Senaste tidsloggen</summary><button id="timeVerify" type="button">Uppdatera tidsloggen</button><div id="timeEntries"></div></details></details></section><section id="view-byggkarta" class="app-view" data-view="byggkarta" hidden><div id="byggkartaMessage" class="muted" aria-live="polite"></div><div id="byggkartaSummary" class="utv-summary"></div><div id="byggkartaBody"></div></section><section id="view-zeus" class="app-view" data-view="zeus" hidden>
   <span id="utveckling" hidden></span>
   <div id="zeusDevelopment">Hämtar Zeus bygglogg…</div>
   <details class="card"><summary>AI-arbete och modellkapacitet</summary><div id="ai-work"><div id="aiWorkDashboard">Hämtar AI-kapacitet…</div></div></details>
@@ -5095,7 +5095,7 @@ document.addEventListener('click',e=>{const a=e.target.closest?.('a[href^="#"]')
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-29-kommandobryggan-avslaget-v1";
+const SITE_BUILD = "2026-10-29-kommandobryggan-byggkarta-v1";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -5292,6 +5292,7 @@ const VYER={
  archive:{etikett:'Arkiv',beskrivning:'Stoppade projekt, avslagna idéer och avbrutet arbete med historik och kostnader.',post:'ideas'},
  projects:{etikett:'Projekt',beskrivning:'Projekt, budget och resultat.',post:'projects'},
  projekt:{etikett:'Projekt',beskrivning:'Projektets egen flik: budget, förlopp och projektets egen panel, skild från Zeus.',post:'projects'},
+ byggkarta:{etikett:'Byggkarta',beskrivning:'Alla aktiva projekt och vad som byggs, i fyra lägen.',post:'projects'},
  outreach:{etikett:'Kunder',beskrivning:'Utskick till kunder: granska målgrupp och mejl, följ kampanjer, pausa utskick och hantera svar.',post:'projects'},
  pengar:{etikett:'Pengar',beskrivning:'Exakta registrerade belopp, uppdrag och modellanrop.',post:'pengar'},
  system:{etikett:'System',beskrivning:'Kopplingar och avancerade inställningar.',post:'system'},
@@ -7858,6 +7859,64 @@ loadPortfolio=async function(...args){const out=await dashboardLoadPortfolio(...
 const dashboardRefreshAll=refreshAll;
 refreshAll=async function(...args){const out=await dashboardRefreshAll(...args),view=resolveView(location.hash).view;if(bootedUserId){if(view==='zeus')await Promise.allSettled([loadTasks(),loadWorkers(),loadDriftStatus(),loadPortfolio(),loadKeys(),refreshReadStatus('zeus')]);if(view==='dialog')await Promise.allSettled([loadKeys(),loadPortfolio(),loadDriftStatus()]);}refreshCommandDashboards();return out;};
 refreshCommandDashboards();showView(location.hash);ritaFlikar();
+// ---------- Byggkarta: alla aktiva projekt och vad som byggs ----------
+// En global canvas över projektens egna utvecklingsdashboard. Den återanvänder
+// utvPost/utvCard och projektUtvecklingPoster, läser samma data som projektens
+// dashboard och skriver ingenting. Ingen ny datakälla och ingen sidologik för
+// grindar.
+
+function bkProjektNamn(project){
+  return project?.name||project?.title||project?.slug||'Namnlöst projekt';
+}
+function bkPoster(){
+  const projekt=(PF.projects||[]).filter(utvAktivtProjekt);
+  const poster=[];
+  for(const project of projekt){
+    for(const post of projektUtvecklingPoster(project)) poster.push({post,project});
+  }
+  return poster;
+}
+function bkKort(post,project){
+  return '<div class="bk-kort"><span class="bk-projekt">'+esc(bkProjektNamn(project))+'</span>'+utvCard(post)+'</div>';
+}
+function bkLane(lage,rader){
+  return '<section class="bk-lane" data-byggkarta-lage="'+lage+'"><div class="bk-lane-rubrik"><h4>'+esc(UTV_LAGEN[lage])+'</h4><b>'+rader.length+'</b></div>'+(rader.length?rader.map(({post,project})=>bkKort(post,project)).join(''):'<p class="muted">Inget registrerat.</p>')+'</section>';
+}
+function renderByggkarta(){
+  const host=$('byggkartaBody');
+  if(!host)return;
+  const projekt=(PF.projects||[]).filter(utvAktivtProjekt);
+  const poster=bkPoster();
+  const counts={byggt:0,pagar:0,nasta:0,blockerat:0};
+  poster.forEach(({post})=>counts[post.lage]++);
+  const varning=typeof pfFel!=='undefined'&&pfFel
+    ? '<p class="pj-inaktuell" role="status">Projektdata kunde inte uppdateras. Senast lyckade data visas och kan vara inaktuella.</p>'
+    : '';
+  $('byggkartaMessage').textContent=projekt.length
+    ? 'Aktiva projekt: '+projekt.length+' · senast sammanställd '+new Date().toLocaleString('sv-SE')+'.'
+    : (pfFel?'Projektstatus är okänd på grund av läsfel.':'Inga aktiva projekt är registrerade.');
+  $('byggkartaSummary').innerHTML=Object.keys(counts).map(lage=>'<div class="utv-metric"><span>'+esc(UTV_LAGEN[lage])+'</span><b>'+counts[lage]+'</b></div>').join('');
+  host.innerHTML=varning+'<div class="bk-lanes">'+Object.keys(counts).map(lage=>bkLane(lage,poster.filter(({post})=>post.lage===lage))).join('')+'</div>';
+}
+
+const bkStyle=document.createElement('style');
+bkStyle.textContent=`
+.bk-lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.bk-lane{min-width:0;border:1px solid var(--border);border-radius:12px;padding:10px;background:var(--background)}
+.bk-lane-rubrik{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.bk-lane-rubrik h4{margin:0}.bk-lane-rubrik b{min-width:26px;text-align:center;border-radius:999px;padding:2px 7px;background:var(--secondary)}
+.bk-kort{margin-bottom:8px}.bk-kort:last-child{margin-bottom:0}
+.bk-projekt{display:inline-block;margin-bottom:4px;font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:color-mix(in srgb,var(--primary) 14%,transparent);color:var(--primary)}
+@media(max-width:1100px){.bk-lanes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.bk-lanes{grid-template-columns:1fr}}
+`;
+document.head.append(bkStyle);
+
+const bkLoadPortfolio=loadPortfolio;
+loadPortfolio=async function(){const result=await bkLoadPortfolio.apply(this,arguments);renderByggkarta();return result;};
+const bkLoadThin=loadThin;
+loadThin=async function(){const result=await bkLoadThin.apply(this,arguments);renderByggkarta();return result;};
+renderByggkarta();
 </script>
 </body>
 </html>
