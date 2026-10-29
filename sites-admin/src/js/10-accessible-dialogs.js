@@ -110,13 +110,7 @@ async function loadWorkers() {
     ? "Inte aktiverad"
     : `${cloud.enabled ? "Aktiverad" : "Stoppad"} · senaste kontakt ${cloud.last_seen_at ? new Date(cloud.last_seen_at).toLocaleString() : "saknas"} · kod ${cloud.version || "okänd"}. Se workerstatus nedan; heartbeat är inte bevis på ett slutfört uppdrag.`;
   if(typeof renderBlockers==="function")renderBlockers();
-  $("updateState").textContent = data.filter(w => w.name !== "zeus-cloud").some(w => (w.capabilities || []).includes("auto_update")) ? "Automatisk kodkontroll aktiverad. Kontrollerar main var femte minut mellan uppdrag; startar om vid kompatibel uppdatering." : "Väntar på första aktiveringen. Starta om via start-worker.bat en gång efter att arbetet är klart.";
-  const updateLog = await sb.from("agent_events").select("event_type,data,created_at").in("event_type", ["code_update_blocked", "code_update_applied"]).order("created_at", {ascending:false}).limit(1);
-  const update = updateLog.data?.[0];
-  if (update) {
-    const reasons = {local_changes:"Lokala kodändringar behöver hanteras", dependencies_changed:"Nya beroenden kräver uppdatering via start-worker.bat", wrong_repository_or_branch:"Kontrollera Zeus-repo och main-gren", validation_or_git_failed:"Git-kontroll misslyckades; försöker igen"};
-    $("updateState").textContent += " Senaste händelse: " + (update.event_type === "code_update_applied" ? "Uppdaterad till " + update.data.to : reasons[update.data.reason] || "Uppdateringen stoppades") + " (" + new Date(update.created_at).toLocaleString("sv-SE") + ").";
-  }
+  $("updateState").textContent = "Molnet kör alltid den senaste koden på main. Det finns ingen lokal köragent att uppdatera.";
   el.innerHTML = data.map(w => {
     const last = w.last_seen_at ? new Date(w.last_seen_at) : null;
     const secs = last ? Math.round((Date.now() - last.getTime())/1000) : null;

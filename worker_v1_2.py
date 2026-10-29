@@ -58,7 +58,7 @@ def load_dotenv(env_path=None, announce=True):
     if not env_path.exists():
         if announce:
             print(f"[.env] HITTADES INTE: {env_path}")
-            print("       Filen ska ligga i SAMMA mapp som start-worker.bat.")
+            print("       Filen ska ligga i samma mapp som worker_v1_2.py.")
             print("       Heter den .env.txt? Slå på Filnamnstillägg i "
                   "Utforskaren och byt namn till .env")
         return names
@@ -3691,25 +3691,6 @@ def _byggmapp():
     return Path(__file__).resolve().parent.parent / "zeus-bygg"
 
 
-def _tjanst_status():
-    """State of the Windows task from install-tjanst.bat, read-only."""
-    if os.name != "nt":
-        return None
-    import subprocess
-    try:
-        out = subprocess.run(
-            ["schtasks", "/query", "/tn", "Project Zeus worker", "/fo", "csv", "/nh"],
-            capture_output=True, text=True, timeout=15,
-        )
-    except Exception as e:
-        return f"okänt ({type(e).__name__})"
-    if out.returncode != 0:
-        return "saknas"
-    rad = (out.stdout.strip().splitlines() or [""])[-1]
-    falt = [f.strip('"') for f in rad.split('","')]
-    return falt[-1] if falt and falt[-1] else rad[:200]
-
-
 def drift_status(client, worker_id):
     """What Claude needs to see without Tobias at the PC. Names and counts
     only: never a key value, and console lines are redacted."""
@@ -3723,7 +3704,6 @@ def drift_status(client, worker_id):
         pass
     andrade = _git_ut("status", "--porcelain", "--untracked-files=no")
     return {
-        "tjanst": _tjanst_status(),
         "konsollogg_finns": KONSOL_LOGG.exists(),
         "version": _git_ut("rev-parse", "--short", "HEAD"),
         "pid": os.getpid(),
