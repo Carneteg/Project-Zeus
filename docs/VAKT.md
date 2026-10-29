@@ -12,7 +12,7 @@ commit) ligger utanför repot. Reglerna finns i `docs/SAMARBETE.md` (VAKT-1–6)
 
 - Ingen ännu.
 
-## Kö (exakt en aktiv i taget)
+## Kö (exakt en aktiv per byggpunkt; oberoende delscopen parallellt)
 
 | Prio | Punkt | Ägare | Status |
 |---|---|---|---|
@@ -28,4 +28,4 @@ commit) ligger utanför repot. Reglerna finns i `docs/SAMARBETE.md` (VAKT-1–6)
 
 | Datum | Beslut | Av |
 |---|---|---|
-| 2026-10-29 | Vakt med merge-rätt vid fem gröna kontroller; motpartsgranskning kvar obligatorisk; händelsestyrt; minne i repot; inget dygnstak; ingen pilotvecka. | Tobias |
+| 2026-10-29 | Vakt med merge-rätt när fem villkor håller, varav de fyra obligatoriska kontrollerna är ett; motpartsgranskning kvar obligatorisk; händelsestyrt; minne i repot; inget dygnstak; ingen pilotvecka. | Tobias |

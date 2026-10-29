@@ -40,8 +40,9 @@ push.
 - **Gren:** `zeus/vakt-2026-10-29`, PR #308, bas `main@d15581c`.
 - **Vad:** VAKT-1–6 i `docs/SAMARBETE.md`, `docs/VAKT.md` och en hänvisning i
   `AGENTS.md`.
-- **Varför:** ägarbeslut 2026-10-29 om en händelsestyrd vakt som får merga vid
-  fem gröna kontroller. Motpartsgranskningen är kvar obligatorisk.
+- **Varför:** ägarbeslut 2026-10-29 om en händelsestyrd vakt som får merga när
+  fem villkor håller, varav de fyra obligatoriska kontrollerna är ett.
+  Motpartsgranskningen är kvar obligatorisk.
 - **Vad som behövs:** granskning på exakt head och, om grönt, merge. Vakten får
   inte merga sin egen befogenhets-PR.
 - **Effekter:** endast dokumentation. Ingen kod, SQL, workflow eller drift.
