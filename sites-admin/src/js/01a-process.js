@@ -28,7 +28,7 @@ function ideaProcess(row){
  const senast=t&&t.length?t.map(x=>x.andrad).filter(Boolean).sort().pop():null;
  if(!t){
   // Utan rondens uppdrag (äldre vy) räcker bara Styrelsens uppdrag som belägg.
-  if(UX_FEL.includes(row.board_uppdrag_status))return {fas:'styrelsen',lage:'blockerad',rubrik:'Analysen blockerad',orsak:'Styrelsens uppdrag '+(row.board_uppdrag_status==='failed'?'misslyckades':'avbröts')+(row.board_uppdrag_i_felko?' och har fastnat utan automatiskt omförsök.':'.'),nasta:'Kör Styrelsen igen eller gå vidare utan Styrelsen.',roll:'board'};
+  if(UX_FEL.includes(row.board_uppdrag_status))return {fas:'styrelsen',lage:'blockerad',rubrik:'Analysen blockerad',orsak:'Styrelsens uppdrag '+(row.board_uppdrag_status==='failed'?'misslyckades':'avslogs')+(row.board_uppdrag_i_felko?' och har fastnat utan automatiskt omförsök.':'.'),nasta:'Kör Styrelsen igen eller gå vidare utan Styrelsen.',roll:'board'};
   if(UX_KOR.includes(row.board_uppdrag_status))return {fas:'styrelsen',lage:'kors',rubrik:'Styrelsen arbetar',nasta:'Inget att göra nu.'};
   return {fas:null,lage:'okand',rubrik:'Analysläget kunde inte verifieras',nasta:'Uppdatera sidan. Okänt räknas inte som pågående.'};
  }
@@ -39,7 +39,7 @@ function ideaProcess(row){
  if(fel){
   const r=fel.roll||'board',namn=UX_ROLL[r]||'Ett uppdrag';
   return {fas:fasFor(r),lage:'blockerad',roll:r,senast,rubrik:'Analysen blockerad',
-   orsak:namn+(r==='expert'?': en granskning':'')+' '+(fel.status==='failed'?'misslyckades':'avbröts')+(fel.i_felko?' och har fastnat utan automatiskt omförsök.':'.'),
+   orsak:namn+(r==='expert'?': en granskning':'')+' '+(fel.status==='failed'?'misslyckades':'avslogs')+(fel.i_felko?' och har fastnat utan automatiskt omförsök.':'.'),
    nasta:r==='board'?'Kör Styrelsen igen eller gå vidare utan Styrelsen.':'Kör om uppdraget under Fastnade uppdrag i Kör, eller avslå idén.'};
  }
  const pagar=t.find(x=>UX_KOR.includes(x.status));
@@ -61,7 +61,7 @@ function uploadOutcome(x){
  if(x.lage==='ide_skapad')return {lage:'klar',text:'Idékort skapat'};
  if(x.lage==='ofullstandigt')return {lage:'vantar_dig',text:'Analys klar – behöver kompletteras'};
  if(x.lage==='utan_ide')return {lage:'vantar_dig',text:'Analys klar – inget idékort skapades'};
- if(x.lage==='misslyckad'||UX_FEL.includes(x.uppdrag_status))return {lage:'blockerad',text:x.uppdrag_status==='cancelled'||x.uppdrag_status==='aborted'?'Analysen avbröts':'Analysen misslyckades'};
+ if(x.lage==='misslyckad'||UX_FEL.includes(x.uppdrag_status))return {lage:'blockerad',text:x.uppdrag_status==='cancelled'||x.uppdrag_status==='aborted'?'Analysen avslogs':'Analysen misslyckades'};
  if(UX_KOR.includes(x.uppdrag_status))return {lage:'kors',text:'Analys pågår'};
  return {lage:'koad',text:'Mottaget – väntar i kö'};
 }

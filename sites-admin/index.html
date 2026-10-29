@@ -2399,7 +2399,7 @@ function ideaProcess(row){
  const senast=t&&t.length?t.map(x=>x.andrad).filter(Boolean).sort().pop():null;
  if(!t){
   // Utan rondens uppdrag (äldre vy) räcker bara Styrelsens uppdrag som belägg.
-  if(UX_FEL.includes(row.board_uppdrag_status))return {fas:'styrelsen',lage:'blockerad',rubrik:'Analysen blockerad',orsak:'Styrelsens uppdrag '+(row.board_uppdrag_status==='failed'?'misslyckades':'avbröts')+(row.board_uppdrag_i_felko?' och har fastnat utan automatiskt omförsök.':'.'),nasta:'Kör Styrelsen igen eller gå vidare utan Styrelsen.',roll:'board'};
+  if(UX_FEL.includes(row.board_uppdrag_status))return {fas:'styrelsen',lage:'blockerad',rubrik:'Analysen blockerad',orsak:'Styrelsens uppdrag '+(row.board_uppdrag_status==='failed'?'misslyckades':'avslogs')+(row.board_uppdrag_i_felko?' och har fastnat utan automatiskt omförsök.':'.'),nasta:'Kör Styrelsen igen eller gå vidare utan Styrelsen.',roll:'board'};
   if(UX_KOR.includes(row.board_uppdrag_status))return {fas:'styrelsen',lage:'kors',rubrik:'Styrelsen arbetar',nasta:'Inget att göra nu.'};
   return {fas:null,lage:'okand',rubrik:'Analysläget kunde inte verifieras',nasta:'Uppdatera sidan. Okänt räknas inte som pågående.'};
  }
@@ -2410,7 +2410,7 @@ function ideaProcess(row){
  if(fel){
   const r=fel.roll||'board',namn=UX_ROLL[r]||'Ett uppdrag';
   return {fas:fasFor(r),lage:'blockerad',roll:r,senast,rubrik:'Analysen blockerad',
-   orsak:namn+(r==='expert'?': en granskning':'')+' '+(fel.status==='failed'?'misslyckades':'avbröts')+(fel.i_felko?' och har fastnat utan automatiskt omförsök.':'.'),
+   orsak:namn+(r==='expert'?': en granskning':'')+' '+(fel.status==='failed'?'misslyckades':'avslogs')+(fel.i_felko?' och har fastnat utan automatiskt omförsök.':'.'),
    nasta:r==='board'?'Kör Styrelsen igen eller gå vidare utan Styrelsen.':'Kör om uppdraget under Fastnade uppdrag i Kör, eller avslå idén.'};
  }
  const pagar=t.find(x=>UX_KOR.includes(x.status));
@@ -2432,7 +2432,7 @@ function uploadOutcome(x){
  if(x.lage==='ide_skapad')return {lage:'klar',text:'Idékort skapat'};
  if(x.lage==='ofullstandigt')return {lage:'vantar_dig',text:'Analys klar – behöver kompletteras'};
  if(x.lage==='utan_ide')return {lage:'vantar_dig',text:'Analys klar – inget idékort skapades'};
- if(x.lage==='misslyckad'||UX_FEL.includes(x.uppdrag_status))return {lage:'blockerad',text:x.uppdrag_status==='cancelled'||x.uppdrag_status==='aborted'?'Analysen avbröts':'Analysen misslyckades'};
+ if(x.lage==='misslyckad'||UX_FEL.includes(x.uppdrag_status))return {lage:'blockerad',text:x.uppdrag_status==='cancelled'||x.uppdrag_status==='aborted'?'Analysen avslogs':'Analysen misslyckades'};
  if(UX_KOR.includes(x.uppdrag_status))return {lage:'kors',text:'Analys pågår'};
  return {lage:'koad',text:'Mottaget – väntar i kö'};
 }
@@ -3310,7 +3310,7 @@ function ideaUploadFilename(name){
 function ideaUploadRowValid(x){return x&&/^[0-9a-f-]{36}$/.test(x.underlag_id)&&typeof x.filnamn==='string'&&Object.hasOwn(IDEA_UPLOAD_TYPES,x.typ)&&Number.isInteger(x.storlek)&&x.storlek>0&&x.storlek<=IDEA_UPLOAD_MAX&&Object.hasOwn(IDEA_UPLOAD_STATES,x.lage)&&typeof x.created_at==='string'&&(x.saknas==null||Array.isArray(x.saknas));}
 let ideaUploadLoading=false,ideaUploadCheckedAt=0;
 function ideaUploadExplanation(x){
- if(x.lage==='analyseras'&&['failed','cancelled','aborted'].includes(x.uppdrag_status))return x.uppdrag_status==='failed'?'Analysuppdraget misslyckades. Öppna Uppdrag för felmeddelandet. Filen är redan mottagen; ladda inte upp den igen innan felet är utrett.':'Analysuppdraget avbröts. Kontrollera Arkiv och skicka ett nytt underlag bara om du vill försöka igen.';
+ if(x.lage==='analyseras'&&['failed','cancelled','aborted'].includes(x.uppdrag_status))return x.uppdrag_status==='failed'?'Analysuppdraget misslyckades. Öppna Uppdrag för felmeddelandet. Filen är redan mottagen; ladda inte upp den igen innan felet är utrett.':'Analysuppdraget avslogs. Kontrollera Arkiv och skicka ett nytt underlag bara om du vill försöka igen.';
  if(x.lage==='analyseras')return x.uppdrag_status==='pending'?'Mottaget. Zeus har köat uppdraget och väntar på att köragenten hämtar filen. Du behöver inte skicka den igen.':(['claimed','running'].includes(x.uppdrag_status)?'Zeus arbetar med analysen. När ett idékort har skapats granskar skills och Domaren det i ronder, sedan ger Styrelsen sin bedömning inför ditt beslut.':'Analysen är ännu inte färdig. Nästa steg är att Zeus läser underlaget och skapar ett idékort.');
  if(x.lage==='ide_skapad')return 'Idékortet är skapat. Öppna idén för att följa expertgranskningar, ronder, Domaren och Styrelsen innan du tar beslut.';
  if(x.lage==='ofullstandigt')return 'Zeus behöver mer information. Komplettera underlaget och ladda upp en ny fil.'+(x.saknas?.length?' Saknas: '+x.saknas.join(', '):'');
@@ -4729,7 +4729,7 @@ function taskSek(v){return v==null?'Kostnad saknas':Number(v).toLocaleString('sv
 function taskDatum(v){if(!v)return 'okänt datum';const d=new Date(v);return isNaN(d)?'okänt datum':d.toLocaleString('sv-SE',{dateStyle:'medium',timeStyle:'short'});}
 function renderRecentResults(tasks,expanded=new Set()){
   if(!tasks.length)return 'Inga avslutade uppdrag bland de senaste 50. <a href="#card-tasks">Visa uppdragen</a>';
-  const labels={completed:'Klart',failed:'Fastnat',aborted:'Avbrutet',cancelled:'Avbrutet'};
+  const labels={completed:'Klart',failed:'Fastnat',aborted:'Avslaget',cancelled:'Avslaget'};
   return '<div class="recent-results">'+tasks.map(t=>{
     const result=String(t.result||t.error||'Inget resultat registrerat');
     const preview=t.status==='failed'?'Körningen misslyckades. Visa detaljer för felmeddelandet.':result;
@@ -4738,7 +4738,7 @@ function renderRecentResults(tasks,expanded=new Set()){
   }).join('')+'</div>';
 }
 // Tre statusvärden (Klart, Pågår, Behöver dig) plus undantaget Fastnat; detaljen står inom parentes (slice 6).
-function taskStatusLabel(status){return ({pending:'Pågår (i kö)',claimed:'Pågår (startar)',running:'Pågår',waiting_approval:'Behöver dig',completed:'Klart',failed:'Fastnat',aborted:'Avbrutet',cancelled:'Avbrutet',done_test:'Klart (test)'})[status]||'Okänd status';}
+function taskStatusLabel(status){return ({pending:'Pågår (i kö)',claimed:'Pågår (startar)',running:'Pågår',waiting_approval:'Behöver dig',completed:'Klart',failed:'Fastnat',aborted:'Avslaget',cancelled:'Avslaget',done_test:'Klart (test)'})[status]||'Okänd status';}
 function renderTaskCards(tasks,expanded=new Set()){
   if(!tasks.length)return '<p class="muted">Inga uppdrag matchar filtret eller sökningen.</p>';
   return '<div class="task-cards">'+tasks.map(t=>{
@@ -4813,7 +4813,7 @@ function evText(ev) {
     case "agent_completed": return { t: "Klar", pre: d.summary };
     case "agent_no_action": return { t: `Steg ${d.step ?? "?"} · inget verktyg valdes`, pre: d.text };
     case "agent_bad_arguments": return { t: `Steg ${d.step ?? "?"} · felaktiga argument`, pre: d.error };
-    case "agent_aborted": return { t: `Avbruten (steg ${d.step ?? "?"})`, pre: null };
+    case "agent_aborted": return { t: `Avslaget (steg ${d.step ?? "?"})`, pre: null };
     case "agent_verification_failed": return { t: "Verifiering underkänd — försöker igen", pre: d.feedback };
     case "agent_verification_exhausted": return { t: "Verifiering gav upp", pre: JSON.stringify(d) };
     case "approval_requested": return { t: `Väntar godkännande: ${d.action ?? ""}`, pre: d.reason };
@@ -5095,7 +5095,7 @@ document.addEventListener('click',e=>{const a=e.target.closest?.('a[href^="#"]')
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-28-kommandobryggan-sanering-v1";
+const SITE_BUILD = "2026-10-29-kommandobryggan-avslaget-v1";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -6259,7 +6259,7 @@ function renderArbetslage(){
 function d2Tid(s){const d=new Date(s);return Number.isFinite(d.getTime())?d.toLocaleString('sv-SE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Stockholm'}):'';}
 function d2Kr(v){return Number.isFinite(Number(v))?Math.round(Number(v)).toLocaleString('sv-SE')+' kr':'–';}
 function d2KortFel(fel){const f=String(fel||'');if(/ZEUS_PRODUKTER_REPO/.test(f))return 'saknar produkt-repo';return f.length>70?f.slice(0,67)+'…':f;}
-const D2_UPPDRAG={failed:['Fastnat','fel'],completed:['Klart','klar'],running:['Pågår','pagar'],claimed:['Pågår','pagar'],pending:['Pågår (i kö)',''],queued:['Pågår (i kö)',''],aborted:['Avbrutet',''],cancelled:['Avbrutet','']};
+const D2_UPPDRAG={failed:['Fastnat','fel'],completed:['Klart','klar'],running:['Pågår','pagar'],claimed:['Pågår','pagar'],pending:['Pågår (i kö)',''],queued:['Pågår (i kö)',''],aborted:['Avslaget',''],cancelled:['Avslaget','']};
 function d2Felko(){const d=typeof thinData==='object'&&thinData?thinData.zeus_felko:null;return d&&!d.error?d.rows:null;}
 function d2AgentKorbar(){const a=String(($('overviewRun')||{}).textContent||'').trim().toLowerCase();return a==='köragent online';}
 // Senaste misslyckade uppdraget för projektet som ligger i felkön; bara det kan köras igen härifrån.
