@@ -74,6 +74,10 @@ declare
   msg text;
 begin
   -- Utgångsläge: bara självtestets uppdrag kan väljas (äldst), molnexekveraren finns och är på.
+  -- Som i 172: inget anrop till GitHub, och exekverare.molnet av i transaktionen, så att triggern
+  -- zeus_moln_uppdrag_vantar inte beställer en körning för självtestets uppdrag (urvalet prövas direkt).
+  perform set_config('zeus.moln_dispatch_av', '1', true);
+  update zeus_installningar set varde = 'false' where nyckel = 'exekverare.molnet';
   perform set_config('request.jwt.claims', '', true);
   select id into v_moln from agent_workers where name = 'zeus-cloud';
   if v_moln is null then
