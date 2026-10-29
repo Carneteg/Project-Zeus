@@ -7,7 +7,7 @@
 function d2Tid(s){const d=new Date(s);return Number.isFinite(d.getTime())?d.toLocaleString('sv-SE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Stockholm'}):'';}
 function d2Kr(v){return Number.isFinite(Number(v))?Math.round(Number(v)).toLocaleString('sv-SE')+' kr':'–';}
 function d2KortFel(fel){const f=String(fel||'');if(/ZEUS_PRODUKTER_REPO/.test(f))return 'saknar produkt-repo';return f.length>70?f.slice(0,67)+'…':f;}
-const D2_UPPDRAG={failed:['Fastnat','fel'],completed:['Klart','klar'],running:['Pågår','pagar'],claimed:['Pågår','pagar'],pending:['Pågår (i kö)',''],queued:['Pågår (i kö)',''],aborted:['Avbrutet',''],cancelled:['Avbrutet','']};
+const D2_UPPDRAG={failed:['Fastnat','fel'],completed:['Klart','klar'],running:['Pågår','pagar'],claimed:['Pågår','pagar'],pending:['Pågår (i kö)',''],queued:['Pågår (i kö)',''],aborted:['Avslaget',''],cancelled:['Avslaget','']};
 function d2Felko(){const d=typeof thinData==='object'&&thinData?thinData.zeus_felko:null;return d&&!d.error?d.rows:null;}
 function d2AgentKorbar(){const a=String(($('overviewRun')||{}).textContent||'').trim().toLowerCase();return a==='köragent online';}
 // Senaste misslyckade uppdraget för projektet som ligger i felkön; bara det kan köras igen härifrån.
