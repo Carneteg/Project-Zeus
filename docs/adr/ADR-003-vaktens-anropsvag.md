@@ -22,7 +22,7 @@ Kan Zeus-vakten starta Claude Code och Codex själv — utan att bryta MODELLRUT
 - **Anthropic och OpenAI är registrerade leverantörer** i Växeln (migration 038) med API-format `anthropic_messages` respektive `openai_chat`.
 - **Växeln är en proxy för enskilda anrop.** Den reserverar kostnad, läser prissnapshot och avräknar — men den kör ingen agentloop och kan därför inte driva Claude Code eller Codex.
 - **Priserna finns i `zeus_model_prices`** (SEK per miljon tokens, med kontroll-datum). CLI:nas modellnamn måste mappas till rätt prisrad innan en körning kan budgeteras.
-- **De föreslagna VAKT-1–6** (PR #308, ännu inte mergad) säger att vakten inte får fatta ägarreserverade beslut. En anropsväg får aldrig kringgå budgettaket.
+- **VAKT-1–6** (införda i main via PR #308, `94f6104`) säger att vakten inte får fatta ägarreserverade beslut. En anropsväg får aldrig kringgå budgettaket.
 
 ## Erfarenhet från de två lokala granskningarna samma dag
 
