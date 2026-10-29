@@ -34,7 +34,7 @@ function ideaUploadExplanation(x){
  if(x.lage==='ofullstandigt')return 'Zeus behöver mer information. Komplettera underlaget och ladda upp en ny fil.'+(x.saknas?.length?' Saknas: '+x.saknas.join(', '):'');
  if(x.lage==='misslyckad'&&x.failureKind==='max_steps')return 'Analysagenten nådde gränsen 32 steg utan att skapa en idé: köragenten som körde den saknade filstöd och fick aldrig filens text. Filen ligger kvar privat; ladda inte upp den igen. '+(x.taskId&&ideaUploadOpen()?'Klicka Analysera igen för att köra samma fil med filstöd.':'Den kan analyseras igen när en köragent med filstöd är online.');
  if(x.lage==='misslyckad'&&x.failureKind==='file_read')return 'Köragenten kunde inte läsa filen. Öppna Uppdrag för den exakta orsaken och kontrollera filformatet innan du försöker igen.';
- if(x.lage==='misslyckad')return 'Analysuppdraget misslyckades. Filen är mottagen men ingen idé skapades. Öppna Uppdrag eller felkön för orsaken; ladda inte upp samma fil igen innan felet är utrett.';
+ if(x.lage==='misslyckad')return 'Analysuppdraget misslyckades. Filen är mottagen men ingen idé skapades. Öppna Uppdrag eller fastnade uppdrag för orsaken; ladda inte upp samma fil igen innan felet är utrett.';
  return 'Analysen skapade ingen idé. Granska underlaget och ladda upp en tydligare beskrivning om du vill försöka igen.';
 }
 function renderIdeaUploads(){

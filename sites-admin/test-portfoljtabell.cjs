@@ -86,17 +86,20 @@ const radAv=(html,id)=>html.slice(html.indexOf('data-pft-projekt="'+id+'"'),html
   const a=radAv(html,'a');
   assert(a.includes('<b>Bygge</b> i 5 dagar'),'fas och dagar i fasen');
   assert(a.includes('class="klar"')&&a.includes('class="nu"'),'fasstegen visar klara och nuvarande fas');
-  assert(a.includes('aria-label="Produkt: 1 byggt, 1 pågår, 0 backlogg"'),'produkten räknas från systemkartan');
-  assert(a.includes('aria-label="Marknadsföring: 0 byggt, 1 pågår, 0 backlogg"'),'ett 081-uppdrag med bara projekt_id räknas i marknadsföring');
-  assert(a.includes('aria-label="Försäljning: ej igång"')&&a.includes('ej igång</span>'),'försäljning och support är ej igång');
+  // Slice 5: kolumnerna Projekt, Fas, Hälsa, Budget bygge, Intäkt och Nästa steg. Områdena står i projektets flikar.
+  assert(html.includes('<th scope="col">Projekt</th><th scope="col">Fas</th><th scope="col">Hälsa</th><th scope="col">Budget bygge</th><th scope="col">Intäkt</th><th scope="col">Nästa steg</th></tr>'),'portföljens sex kolumner');
+  assert(!a.includes('aria-label="Produkt:'),'områdenas tal står i projektets flikar, inte i portföljen');
+  assert(a.includes('<span class="statuschip pagar">Pågår</span>'),'ett friskt aktivt projekt har hälsan Pågår');
+  assert(a.includes('>okänt</td>'),'budget bygge utan förlopp är okänd, inte 0');
   assert(/1\s200 kr/.test(a),'verifierad intäkt ur den egna intäktsläsningen');
   assert(a.includes('Zeus: Annonstest'));
   assert(a.includes('<a href="#projekt/a">Alfa bokning</a>'),'namnet är en länk till projektsidan');
   const b=radAv(html,'b');
   assert(b.includes('pft-nasta du')&&b.includes('Väntar på dig: Godkänn produktkraven'));
   assert(b.includes('Lever vidare trots missat mål: Två piloter')&&b.includes('Deadline passerad'),'varning och deadline syns i raden');
+  assert(b.includes('<span class="statuschip fastnat">Fastnat</span>'),'en passerad deadline ger hälsan Fastnat, med orsaken i raden');
   assert(b.includes('Projektbeskrivning saknas.'),'tomt är tomt, inget påhittat');
-  assert(b.includes('aria-label="Produkt: ej igång"'),'ett misslyckat uppdrag räknas inte som pågående');
+
   // Ett klick på raden öppnar projektsidan.
   const tr={dataset:{pftProjekt:'a'}};
   lyssnare.forEach(f=>f({target:{closest:s=>s==='tr[data-pft-projekt]'?tr:null}}));
@@ -104,11 +107,11 @@ const radAv=(html,id)=>html.slice(html.indexOf('data-pft-projekt="'+id+'"'),html
 }
 {
   const {html}=rita({kartaFel:true});
-  assert(radAv(html,'a').includes('aria-label="Produkt: okänt byggt, okänt pågår'),'en oläsbar systemkarta gör produkten okänd, inte tom');
+  assert(!radAv(html,'a').includes('Produkt:'),'en oläsbar systemkarta syns i projektets flik Bygge, inte i portföljen');
 }
 {
   const {html}=rita({uppdragFel:true});
-  assert(radAv(html,'a').includes('Marknadsföring: okänt byggt, okänt pågår'),'oläsbara uppdrag gör områdena okända, inte ej igång');
+  assert(radAv(html,'a').includes('Okänt vad Zeus gör'),'oläsbara uppdrag gör nästa steg okänt, inte tomt');
   assert(html.includes('Projektens uppdrag kunde inte läsas'));
 }
 {
@@ -137,7 +140,7 @@ const radAv=(html,id)=>html.slice(html.indexOf('data-pft-projekt="'+id+'"'),html
 {
   // Codex P2 (#269): avvecklade projekt får sin karta läst och visas inte som okänd produkt.
   const {html}=rita({filter:'dödad'});
-  assert(!radAv(html,'d').includes('pft-okant'),'ett avvecklat projekt med läst karta är inte okänt');
+  assert(radAv(html,'d').includes('<span class="statuschip avslagen">Avvecklat</span>'),'ett avvecklat projekt har hälsan Avvecklat');
 }
 assert(source.includes("portfoljLasKartor(allaId);portfoljLasUppdrag(allaId);portfoljLasIntakt(allaId);"),'kartor, uppdrag och intäkt läses för alla projekt, även avvecklade');
 assert(source.includes(".or('board_project_id.in.('+lista+'),projekt_id.in.('+lista+')')"),'portföljens uppdrag läses via båda kopplingarna');
@@ -146,6 +149,14 @@ assert(source.includes("if(fokusFilter)el.querySelector('[data-pft-filter=\"'+fo
 assert(!source.includes('var(--blue)'),'bara färgtoken som finns i Kommandobryggan');
 assert(!/service_role|SUPABASE_SERVICE|\.rpc\(|\.insert\(|\.update\(|\.delete\(/.test(source),'portföljtabellen läser bara');
 assert(source.includes("renderProjects=function(){portfoljRenderProjects.apply(this,arguments);renderPortfoljTabell();};"),'tabellen ritas om när portföljen har lästs');
+// Hälsan och budgeten som rena funktioner.
+vm.runInContext('this.portfoljHalsa=portfoljHalsa;this.portfoljBudgetText=portfoljBudgetText;',ctx);
+const H=(p,r,ljus,dig)=>({...ctx.portfoljHalsa(p,r,ljus,dig)});
+assert.deepEqual(H({status:'pausad'},null,null,[]),{lage:'avslagen',text:'Pausat',orsak:'Inget arbete körs'});
+assert.equal(H({status:'aktiv'},null,{cls:'green'},['Godkänn krav']).lage,'behover-dig','det som väntar på ägaren ger Behöver dig');
+assert.equal(H({status:'aktiv'},null,{cls:'amber',text:'5 dagar kvar'},[]).text,'Behöver dig');
+assert.equal(ctx.portfoljBudgetText(undefined,krFn),'okänt','budget utan förlopp är okänd');
+assert.equal(ctx.portfoljBudgetText({budget_bygge_sek:500,forbrukat_bygge_sek:120},krFn),'120 kr av 500 kr');
 assert(fs.readFileSync(__dirname+'/src/layout.html','utf8').includes('data-view="projects" hidden><section class="card" id="card-portfolj-tabell"><h2>Projektportfölj</h2><div id="pfTabell">'),'portföljtabellen står överst i fliken Projekt');
 
 const navigation=fs.readFileSync(__dirname+'/src/js/14-navigation.js','utf8');

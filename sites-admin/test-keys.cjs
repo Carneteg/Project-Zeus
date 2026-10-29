@@ -67,7 +67,7 @@ async function main(){
  const fk={id:kid,arbetsyta:'zeus',mal:'<script>bad</script>',forsok:3,felko_orsak:'fel',senaste_fel:'<img onerror=bad>',created_at:'2026-10-12',felko_at:'2026-10-12',cost_sek:1.25};
  a=setup({tableRows:{zeus_felko:[fk,{...fk,id:wid,arbetsyta:'mingle',mal:'FOREIGN'}]}});await a.run('loadThin()');assert(a.node('driftFelko').innerHTML.includes('Kör igen'));assert(!a.node('driftFelko').innerHTML.includes('FOREIGN'));assert(!a.node('driftFelko').innerHTML.includes('<script>'));assert(!a.node('driftFelko').innerHTML.includes('<img'));assert(a.tables.find(t=>t.table==='zeus_felko').filters.some(([k,v])=>k==='arbetsyta'&&v==='zeus'));
  console.log('PASS felko reads only Zeus and escapes task/error text');
- for(const action of ['kor_igen','avfarda']){let current=[fk];a=setup({tableRows:{zeus_felko:current},rpc:async(name,args)=>{if(name==='zeus_felko_atgard'){current.length=0;return {data:args.p_atgard};}}});await a.run('loadThin()');await a.run('felkoAtgard("'+kid+'","'+action+'")');assert.deepEqual(a.calls.find(c=>c[0]==='zeus_felko_atgard')[1],{p_task_id:kid,p_atgard:action});assert(a.node('driftFelko').innerHTML.includes('tom'));assert(a.node('driftMessage').textContent.includes(action==='kor_igen'?'köat':'avfärdat'));}
+ for(const action of ['kor_igen','avfarda']){let current=[fk];a=setup({tableRows:{zeus_felko:current},rpc:async(name,args)=>{if(name==='zeus_felko_atgard'){current.length=0;return {data:args.p_atgard};}}});await a.run('loadThin()');await a.run('felkoAtgard("'+kid+'","'+action+'")');assert.deepEqual(a.calls.find(c=>c[0]==='zeus_felko_atgard')[1],{p_task_id:kid,p_atgard:action});assert(a.node('driftFelko').innerHTML.includes('Inga uppdrag har fastnat'));assert(a.node('driftMessage').textContent.includes(action==='kor_igen'?'köat':'avfärdat'));}
  console.log('PASS exact retry/dismiss RPC and confirmed refresh');
  let finishAction;const actionPending=new Promise(r=>finishAction=r);a=setup({tableRows:{zeus_felko:[fk]},rpc:async name=>name==='zeus_felko_atgard'?actionPending:undefined});await a.run('loadThin()');const action1=a.run('felkoAtgard("'+kid+'","kor_igen")'),action2=a.run('felkoAtgard("'+kid+'","avfarda")');assert.equal(a.calls.filter(c=>c[0]==='zeus_felko_atgard').length,1);assert(a.node('driftFelko').innerHTML.includes('disabled'));finishAction({data:'kor_igen'});await Promise.all([action1,action2]);
  console.log('PASS felko double clicks and concurrent actions send once');
@@ -164,17 +164,40 @@ async function main(){
 
  const source=html.split('<script type="module">')[1].split('</script>')[0];new vm.Script(source.replace(/^import .*;$/gm,''));assert(source.includes('const SITE_BUILD = "'+JSON.parse(fs.readFileSync(__dirname+'/version.json')).version+'"'));
  console.log('PASS paused provider hidden, whole module parses and build version matches release');
- const navSource=source.split('// ---------- Focused navigation ----------')[1].split('// ---------- End focused navigation ----------')[0];
+ const navSource=source.split('// ---------- Focused navigation ----------')[1].split('// ---------- End focused navigation ----------')[0]+source.split('// ---------- Navigation: vyer, etiketter och menyn ----------')[1].split('// ---------- End navigation ----------')[0];
+ // Slice 3: fem menyposter; varje vy hör till en post och nås därifrån.
  const menu=[...html.matchAll(/<a href="(#[a-z]+)" data-view-link="([a-z]+)"[^>]*>([^<]*)/g)].map(m=>({href:m[1],view:m[2],text:m[3].trim()}));
- assert(menu.length>=8,'menyn läses ur sidan');
- const panels=menu.map(m=>({dataset:{view:m.view},hidden:false}));
+ assert.deepEqual(menu.map(m=>m.text),['Översikt','Idéer','Projekt','Pengar','System'],'menyn har fem poster');
+ assert.deepEqual(menu.map(m=>m.href),['#overview','#ideas','#projects','#pengar','#system']);
+ const vyer=[...html.matchAll(/data-view="([a-z]+)"/g)].map(m=>m[1]);
+ const panels=[...new Set(vyer)].map(v=>({dataset:{view:v},hidden:false}));
  const navElement=tag=>({tagName:tag.toUpperCase(),dataset:{},classList:{toggle(){}},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}});
  const links=menu.map(m=>Object.assign(navElement('a'),{dataset:{viewLink:m.view},href:m.href,textContent:m.text}));
- const sidebarNav={insertBefore(element,before){const i=links.indexOf(before);assert(i>=0,'Flow link has an observed insertion target');links.splice(i,0,element);}};
- const navNodes={viewTitle:{textContent:'',focus(){}},viewDescription:{textContent:''},'card-workers':{dataset:{},closest:()=>panels.find(p=>p.dataset.view==='operations')},'app':{hidden:true,append(){},appendChild(){},querySelector(){return null;}}};
- const nav={document:{getElementById:id=>navNodes[id]||null,createElement:navElement,querySelector:s=>s==='.sidebar nav'?sidebarNav:s==='[data-view-link="ideas"]'?links.find(l=>l.dataset.viewLink==='ideas'):null,querySelectorAll:s=>s==='[data-view]'?panels:links,addEventListener(){}},window:{addEventListener(){}},installCommandOverview(){},location:{hash:'#overview'},$:id=>navNodes[id]||(navNodes[id]=Object.assign(navElement('div'),{id,hidden:false,textContent:'',innerHTML:'',addEventListener(){},append(){},appendChild(){},querySelector(){return null;},querySelectorAll(){return [];}}))};vm.createContext(nav);vm.runInContext(navSource,nav);vm.runInContext('showView("#tasks")',nav);assert.deepEqual(panels.filter(p=>!p.hidden).map(p=>p.dataset.view),['tasks']);assert.equal(links.find(l=>l.dataset.viewLink==='tasks')['aria-current'],'page');vm.runInContext('showView("#card-workers")',nav);assert(!panels.find(p=>p.dataset.view==='operations').hidden);vm.runInContext('showView("#unknown")',nav);assert(!panels[0].hidden);assert(navNodes.app.hidden);
- const flowLink=links.find(l=>l.dataset.viewLink==='flow');assert(flowLink,'Dynamic flow navigation is tested instead of skipped');assert.equal(flowLink.href,'#flow');assert.equal(flowLink.textContent,'Så funkar Zeus');vm.runInContext('showView("#flow")',nav);assert.deepEqual(panels.filter(p=>!p.hidden).map(p=>p.dataset.view),['flow']);assert.equal(flowLink['aria-current'],'page');assert(navNodes.app.hidden);
- console.log('PASS dynamic flow link is created before ideas and opens only the flow panel without bypassing login');
+ const ersatt=[];
+ const navNodes={viewTitle:{textContent:'',focus(){}},viewDescription:{textContent:''},vyRelaterade:{hidden:true,textContent:'',innerHTML:''},'card-workers':{dataset:{},closest:()=>panels.find(p=>p.dataset.view==='operations')},'app':{hidden:true,append(){},appendChild(){},querySelector(){return null;}}};
+ const nav={esc:a.ctx.esc,document:{getElementById:id=>navNodes[id]||null,createElement:navElement,querySelector:()=>null,querySelectorAll:s=>s==='[data-view]'?panels:links,addEventListener(){}},window:{addEventListener(){}},history:{replaceState(_,__,h){ersatt.push(h);nav.location.hash=h;}},installCommandOverview(){},location:{hash:'#overview'},$:id=>navNodes[id]||(navNodes[id]=Object.assign(navElement('div'),{id,hidden:false,textContent:'',innerHTML:'',addEventListener(){},append(){},appendChild(){},querySelector(){return null;},querySelectorAll(){return [];}}))};
+ vm.createContext(nav);vm.runInContext(navSource,nav);
+ const visas=()=>panels.filter(p=>!p.hidden).map(p=>p.dataset.view),aktiv=()=>links.filter(l=>l['aria-current']==='page').map(l=>l.dataset.viewLink);
+ const vyNamn=vm.runInContext('Object.keys(VYER)',nav),poster=vm.runInContext('NAV_POSTER.map(p=>p.id)',nav);
+ assert.deepEqual(poster,menu.map(m=>m.view),'menyposterna kommer från 15-nav.js');
+ for(const v of vyNamn){
+  if(v==='projekt')continue;
+  assert(vyer.includes(v),'vyn '+v+' finns i sidan');
+  vm.runInContext('showView("#'+v+'")',nav);
+  assert.deepEqual(visas(),[v],'#'+v+' visar bara sin vy, aldrig Översikt i stället');
+  const post=vm.runInContext('navPost("'+v+'")',nav);
+  assert.deepEqual(aktiv(),[post],'#'+v+' markerar menyposten '+post);
+  if(v!==post)assert(navNodes.vyRelaterade.innerHTML.includes('href="#'+v+'"')===false&&!navNodes.vyRelaterade.hidden,'#'+v+' visar syskonvyerna');
+  if(v===post){const syskon=vyNamn.filter(x=>x!==v&&x!=='projekt'&&vm.runInContext('navPost("'+x+'")',nav)===post);for(const x of syskon)assert(navNodes.vyRelaterade.innerHTML.includes('href="#'+x+'"'),x+' nås från menyposten '+post);}
+ }
+ for(const [gammal,ny] of [['costs','pengar'],['settings','system']]){
+  nav.location.hash='#'+gammal;ersatt.length=0;vm.runInContext('showView("#'+gammal+'")',nav);
+  assert.deepEqual(visas(),[ny],'#'+gammal+' leder till '+ny);assert.deepEqual(ersatt,['#'+ny],'adressen byts till #'+ny);
+ }
+ vm.runInContext('showView("#card-workers")',nav);assert.deepEqual(visas(),['operations']);assert.deepEqual(aktiv(),['system']);
+ vm.runInContext('showView("#unknown")',nav);assert.deepEqual(visas(),['overview']);assert(navNodes.app.hidden);
+ assert(!/VIEW_LABELS\s*(\.|\[)\w*\s*=|Object\.assign\(VIEW_|delete VIEW_/.test(source),'etiketterna ändras inte utanför 15-nav.js');
+ assert.equal((source.match(/const VIEW_LABELS=/g)||[]).length,1,'VIEW_LABELS definieras på ett ställe');
  console.log('PASS navigation selects one view, supports old links and never bypasses login');
  a=setup();a.ctx.rows=[{name:'<img>Active',enabled:true,run_at:'23:59',run_dom:null,run_dow:null},{name:'Paused',enabled:false,run_at:'00:01'}];a.run('renderNextSchedule(rows,null)');assert(!a.node('overviewNext').innerHTML.includes('<img>'));assert(a.node('overviewNext').innerHTML.includes('Active'));assert(!a.node('overviewNext').innerHTML.includes('Paused'));a.run('renderNextSchedule([],null)');assert(a.node('overviewNext').textContent==='');assert(a.node('overviewNext').innerHTML.includes('Inga kommande'));a.run('renderNextSchedule([],true)');assert(a.node('overviewNext').textContent.includes('kunde inte'));
  console.log('PASS next schedule excludes paused rows, escapes names and distinguishes fetch failure');
@@ -192,12 +215,12 @@ async function main(){
  assert(resultHtml.includes('Bolånejämförelse · Research'));assert(resultHtml.includes('Klart'));assert(!resultHtml.includes('<script>'));assert(resultHtml.includes('Tekniska detaljer'));assert(!resultHtml.includes(' open'));
  assert(resultHtml.indexOf('Lång instruktion')>resultHtml.indexOf('<details'));
  assert(vm.runInContext('renderRecentResults([task],new Set([task.id]))',recent).includes(' open'));
- recent.task.status='failed';assert(vm.runInContext('renderRecentResults([task])',recent).includes('Misslyckat'));
+ recent.task.status='failed';assert(vm.runInContext('renderRecentResults([task])',recent).includes('Fastnat'));
  assert(vm.runInContext('renderRecentResults([])',recent).includes('Inga avslutade'));
  assert(vm.runInContext('recentTaskTitle("x".repeat(200))',recent).length<=90);
  recent.ideaRows=[{titel:'AgentSync',board_uppdrag_id:'b1',rond_uppdrag:[{id:'e1',roll:'expert',status:'completed'}]}];assert.equal(vm.runInContext("taskTitle({id:'b1',goal:'[RÅD-BOARD] x'})",recent),'AgentSync – Styrelsens bedömning');assert.equal(vm.runInContext("taskTitle({id:'e1',rad_roll:'expert',goal:'[RÅD] y'})",recent),'AgentSync – Expertgranskning');assert.equal(vm.runInContext('taskSek(12.5)',recent).replace(/\s/g,' '),'12,50 kr');
  console.log('PASS compact results: short title, Swedish status, escaped full details, preserved expansion and empty state');
- recent.task.status='pending';const taskCard=vm.runInContext('renderTaskCards([task])',recent);assert(taskCard.includes('I kö'));assert(taskCard.includes('Följ arbetet'));const visibleTaskCard=taskCard.replace(/data-goal="[^"]*"/g,'');assert(visibleTaskCard.indexOf('Lång instruktion')>visibleTaskCard.indexOf('<details'));assert(!taskCard.includes('<script>'));assert(vm.runInContext('renderTaskCards([])',recent).includes('Inga uppdrag'));
+ recent.task.status='pending';const taskCard=vm.runInContext('renderTaskCards([task])',recent);assert(taskCard.includes('Pågår (i kö)'));assert(taskCard.includes('Följ arbetet'));const visibleTaskCard=taskCard.replace(/data-goal="[^"]*"/g,'');assert(visibleTaskCard.indexOf('Lång instruktion')>visibleTaskCard.indexOf('<details'));assert(!taskCard.includes('<script>'));assert(vm.runInContext('renderTaskCards([])',recent).includes('Inga uppdrag'));
  assert(html.indexOf('id="goal"')<html.indexOf('id="reviewSkills"'));assert(html.indexOf('id="card-schedules"')>html.indexOf('id="view-operations"'));assert(!source.includes('insert({ goal, workspace_id:'));
  console.log('PASS compact task cards, proposal-first layout and schedules under operations');
 

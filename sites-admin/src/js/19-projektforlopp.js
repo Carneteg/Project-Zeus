@@ -15,9 +15,9 @@ function projektByggLage(r){
  const fel=String(r.senaste_fel||''),pc=/ZEUS_PRODUKTER_REPO/.test(fel);
  return {etikett:'Bygget misslyckades',pc,
   orsak:pc?'Datorns köragent saknar inställningen ZEUS_PRODUKTER_REPO, alltså vilket repo projekten byggs i. Inget modellanrop gjordes.'
-   :fel?'Senaste fel: '+fel:'Felorsaken finns inte i förloppet; se felkön under Drift.',
-  moln:MOLNBYGGE_DRIFTSATT?'':'Molnbygget kan inte ta över: det är inte driftsatt än och slås på först när kedjan är granskad och testad.',
-  nasta:'Ingen körning pågår, och det misslyckade uppdraget startas inte om. Schemat skapar ett nytt bygguppdrag nästa morgon (07:15 UTC) om budgeten räcker, och det misslyckas på samma sätt tills en exekverare kan bygga.'};
+   :fel?'Senaste fel: '+fel:'Felorsaken finns inte i förloppet; se Fastnade uppdrag under Kör.',
+  moln:MOLNBYGGE_DRIFTSATT?'':'Molnbygget kan inte ta över: det är inte i bruk än och slås på först när kedjan är granskad och testad.',
+  nasta:'Ingen körning pågår, och det misslyckade uppdraget startas inte om. Schemat skapar ett nytt bygguppdrag nästa morgon (07:15 UTC) om budgeten räcker, och det misslyckas på samma sätt tills en köragent kan bygga.'};
 }
 function projektByggLageHtml(l){return l?`<div class="notice warn" role="alert"><strong>${esc(l.etikett)}.</strong> ${esc(l.orsak)}${l.moln?'<br>'+esc(l.moln):''}<br><small>${esc(l.nasta)}</small></div>`:'';}
 function projektInfraRad(pid){const d=typeof thinData==='object'&&thinData?thinData.zeus_projekt_infrastruktur:null;return d&&!d.error?d.rows.find(x=>x.project_id===pid)||null:undefined;}
@@ -61,7 +61,7 @@ function forloppHtml(r,u={}){
   ${utanfor?`<p>Utanför scope nu:</p><ul>${utanfor}</ul>`:''}
   <label>Instruktion till agenten <textarea id="forloppInstruktion" maxlength="1000" rows="2" placeholder="Till exempel: bara landningssidan och betalningen">${esc(u.instruktion??r.scope_instruktion??'')}</textarea></label>
   <button type="button" class="primary" data-forlopp-scope="${esc(r.project_id)}">Spara scope</button></details>
- <h4>Förhandsvisning</h4>${url?`<p><button type="button" data-forlopp-vy="dator" aria-pressed="${forloppVy==='dator'}">Dator</button> <button type="button" data-forlopp-vy="mobil" aria-pressed="${forloppVy==='mobil'}">Mobil</button> <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Öppna i ny flik</a></p><iframe class="project-preview" title="Förhandsvisning av ${esc(r.projekt)}" src="${esc(url)}" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer" style="width:${forloppVy==='mobil'?'390px':'100%'};max-width:100%;height:520px;border:1px solid var(--line,#ccc);border-radius:8px"></iframe>`:'<p class="muted">Ingen publicerad adress ännu. Förhandsvisningen visas efter första lyckade bygget.</p>'}
+ <h4>Förhandsvisning</h4>${url?`<p><button type="button" data-forlopp-vy="dator" aria-pressed="${forloppVy==='dator'}">Dator</button> <button type="button" data-forlopp-vy="mobil" aria-pressed="${forloppVy==='mobil'}">Mobil</button> <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Öppna i ny flik</a></p><iframe class="project-preview" title="Förhandsvisning av ${esc(r.projekt)}" src="${esc(url)}" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer" style="width:${forloppVy==='mobil'?'390px':'100%'};max-width:100%;height:520px;border:1px solid var(--border);border-radius:8px"></iframe>`:'<p class="muted">Ingen publicerad adress ännu. Förhandsvisningen visas efter första lyckade bygget.</p>'}
  <p id="forloppMessage" role="status" aria-live="polite"></p>`;
 }
 function renderProjektForlopp(pid){

@@ -33,7 +33,7 @@ function keyMessage(text){$("keyMessage").textContent=text;}
 function keyStatusFor(provider){
   const rows=(keyState?.keys||[]).filter(k=>k.provider===provider);
   if(!rows.length)return {state:'missing',label:'Saknas',detail:'Ingen nyckel eller hemlighet är sparad.'};
-  if(provider==='jev'&&rows.some(k=>k.status==='working'))return {state:'verified',label:'Nyckel verifierad',detail:'Modellistan är verifierad. Jev är en separat beslutstjänst; detta visar inte att den är aktiv i växeln.'};
+  if(provider==='jev'&&rows.some(k=>k.status==='working'))return {state:'verified',label:'Nyckel verifierad',detail:'Modellistan är verifierad. Jev är en separat beslutstjänst; detta visar inte att den är aktiv i modellvalet.'};
   if(rows.some(k=>k.status==='working'))return {state:'online',label:'Online',detail:'Verifierad av Zeus'+(rows.length>1?' · '+rows.length+' kopplingar':'')+'.'};
   const row=rows.find(k=>k.status&&k.status!=='checking')||rows[0];
   const state=row.status==='checking'?'pending':'problem';
@@ -127,7 +127,7 @@ async function loadKeys(force=false){
   }catch{
     if(generation!==keyGeneration)return;
     keyState=null;clearKeyForm();keyLocked(true);$("keyOverview").hidden=true;
-    $("keyBackend").textContent='Väntar på kontrakt v2 i drift (migration 036/038). Sparandet är avstängt. Uppdatera status efter den godkända driftsättningen.';
+    $("keyBackend").textContent='Nyckelregistret kunde inte läsas från databasen, så nycklar kan inte sparas här just nu. Inget har ändrats; sidan försöker igen vid nästa uppdatering.';
     $("keyList").innerHTML='Nyckelstatus för v2 kan inte hämtas.';$("keyAudit").innerHTML='';
   }finally{keyLoading=false;keyLoadedAt=Date.now();}
 }

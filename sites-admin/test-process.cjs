@@ -9,7 +9,7 @@ vm.createContext(ctx);vm.runInContext(source,ctx);
 const P=r=>ctx.ideaProcess(r);
 // Rapportens fall: Styrelsens uppdrag i felkön visas som blockerat, inte som arbetande.
 let p=P({status:'analys',domare_kod:'STOPPA',rond_uppdrag:[{roll:'expert',status:'completed'},{roll:'domare',status:'completed'},{roll:'board',status:'failed',i_felko:true}]});
-assert.strictEqual(p.lage,'blockerad');assert.strictEqual(p.fas,'styrelsen');assert(p.orsak.includes('felkön'));assert(p.nasta.includes('Kör Styrelsen igen'));
+assert.strictEqual(p.lage,'blockerad');assert.strictEqual(p.fas,'styrelsen');assert(p.orsak.includes('har fastnat'));assert(p.nasta.includes('Kör Styrelsen igen'));
 // Rekommendationen är ett eget fält: Domarens STOPPA är inte ett tekniskt stopp.
 const rek=ctx.ideaRecommendation({status:'analys',domare_kod:'STOPPA'});assert.strictEqual(rek.kalla,'Domaren');assert.strictEqual(rek.text,'Stoppa');
 // Köad är inte pågående; pågående kräver claimed/running.

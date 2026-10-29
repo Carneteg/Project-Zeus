@@ -96,7 +96,7 @@ function renderLadder() {
   const dist = l.distance_sek == null ? null : Number(l.distance_sek);
   const fc = PF.ladderForecast;
   const warn = l.below_since
-    ? `<div style="color:var(--amber); font-size:13px; margin-top:4px">⚠ Historiskt mått under steget sedan ${esc(l.below_since)} — en månad till och nivån ändras.</div>`
+    ? `<div style="color:var(--warn); font-size:13px; margin-top:4px">⚠ Historiskt mått under steget sedan ${esc(l.below_since)} — en månad till och nivån ändras.</div>`
     : "";
   return `<div style="border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:14px">
     <div class="row" style="justify-content:space-between; align-items:baseline; flex-wrap:wrap">
@@ -138,14 +138,14 @@ function renderSummary() {
       <div><div class="muted" style="font-size:12px">Verifierad intäkt</div><b style="font-size:18px">${kr(vT)}</b>
         <div class="muted" style="font-size:12px">antagen: ${kr(aT)} (räknas inte)</div></div>
       <div><div class="muted" style="font-size:12px">Kostnad</div><b style="font-size:18px">${kr(cT)}</b></div>
-      <div><div class="muted" style="font-size:12px">Netto</div><b style="font-size:18px; color:${net >= 0 ? "var(--green)" : "var(--red)"}">${kr(net)}</b></div>
+      <div><div class="muted" style="font-size:12px">Netto</div><b style="font-size:18px; color:${net >= 0 ? "var(--ok)" : "var(--bad)"}">${kr(net)}</b></div>
       <div><div class="muted" style="font-size:12px">Aktiva projekt</div><b style="font-size:18px">${active} / ${slotCap}</b>
         <div class="muted" style="font-size:12px">${slotCap < 10 ? `${10 - slotCap} platser låsta — en öppnas per projekt med första verifierade intäkten` : "alla 10 platser öppna"}</div></div>
     </div>
     <div style="margin-top:12px">
-      <div class="muted" style="font-size:12px">Budget hela Zeus denna månad: ${cap === null ? "Budgetdata saknas" : `${kr(used)} av ${kr(cap)}`}${b && b.blocked ? " — <b style='color:var(--red)'>TAKET NÅTT, allt stoppat till nästa månad</b>" : ""}</div>
-      <div style="height:8px; background:var(--bg); border:1px solid var(--border); border-radius:99px; margin-top:4px; overflow:hidden">
-        <div style="height:100%; width:${pct}%; background:${pct >= 100 ? "var(--red)" : pct >= 75 ? "var(--amber)" : "var(--accent)"}"></div>
+      <div class="muted" style="font-size:12px">Budget hela Zeus denna månad: ${cap === null ? "Budgetdata saknas" : `${kr(used)} av ${kr(cap)}`}${b && b.blocked ? " — <b style='color:var(--bad)'>TAKET NÅTT, allt stoppat till nästa månad</b>" : ""}</div>
+      <div style="height:8px; background:var(--background); border:1px solid var(--border); border-radius:99px; margin-top:4px; overflow:hidden">
+        <div style="height:100%; width:${pct}%; background:${pct >= 100 ? "var(--bad)" : pct >= 75 ? "var(--warn)" : "var(--primary)"}"></div>
       </div>
       ${b ? `<div class="muted" style="font-size:12px; margin-top:3px">API-kostnad ${kr(b.api_sek)} · godkända köp ${kr(b.purchases_sek)}</div>` : ""}
     </div>`;
@@ -172,14 +172,14 @@ function renderQueue() {
       ? `<span class="chip st-waiting_approval">STÖD — behöver något från dig</span>`
       : `<span class="chip st-pending">BESLUT — du måste välja</span>`;
     const led = r.ledger_id ? PF.ledger.find(l => l.id === r.ledger_id) : null;
-    return `<div class="card" style="margin:0 0 10px; background:var(--bg); ${overdue ? "border-color:var(--red)" : ""}">
+    return `<div class="card" style="margin:0 0 10px; background:var(--background); ${overdue ? "border-color:var(--bad)" : ""}">
       <div class="row" style="justify-content:space-between; align-items:flex-start; gap:10px">
         <div style="min-width:0">
           ${kindChip} ${proj ? `<span class="muted" style="font-size:12px">${esc(proj.name)}</span>` : ""}
           <div style="margin-top:4px"><b>${esc(r.title)}</b></div>
         </div>
         <div style="flex:0 0 auto; text-align:right">
-          ${r.deadline ? `<span class="muted" style="font-size:12px; ${overdue ? "color:var(--red)" : ""}">${overdue ? "FÖRSENAD sedan " : "senast "}${esc(r.deadline)}</span>` : ""}
+          ${r.deadline ? `<span class="muted" style="font-size:12px; ${overdue ? "color:var(--bad)" : ""}">${overdue ? "FÖRSENAD sedan " : "senast "}${esc(r.deadline)}</span>` : ""}
           ${r.value_sek != null ? `<div class="muted" style="font-size:12px">värde ${kr(r.value_sek)}</div>` : ""}
         </div>
       </div>
@@ -269,7 +269,7 @@ function renderProjects() {
     const dec = latestDecision(p.id);
     const days = daysBetween(new Date(p.phase_since), new Date());
     const net = e.verifieradTotal - e.kostnadTotal;
-    return `<div class="card" style="margin:0 0 10px; background:var(--bg); ${p.waiting_on_owner ? "border-color:var(--accent)" : ""}">
+    return `<div class="card" style="margin:0 0 10px; background:var(--background); ${p.waiting_on_owner ? "border-color:var(--primary)" : ""}">
       <div class="row" style="justify-content:space-between; align-items:flex-start; gap:10px">
         <div style="min-width:0">
           <b>${esc(p.name)}</b>
@@ -285,12 +285,12 @@ function renderProjects() {
         Kostnad ${kr(e.kostnadManad)} i mån / ${kr(e.kostnadTotal)} totalt ·
         Intäkt ${kr(e.verifieradManad)} i mån / ${kr(e.verifieradTotal)} totalt (VERIFIERAD)
         ${e.antagenTotal ? ` · antagen ${kr(e.antagenTotal)}` : ""} ·
-        Netto <b style="color:${net >= 0 ? "var(--green)" : "var(--red)"}">${kr(net)}</b>
+        Netto <b style="color:${net >= 0 ? "var(--ok)" : "var(--bad)"}">${kr(net)}</b>
       </div>
       <details><summary>Mål och tidigare beslut</summary><div class="muted" style="font-size:13px">Historiskt bidrag till trappan denna månad: <b>${kr(ladderContribution(p.id))}</b></div>
       ${p.goal_metric ? `<div style="font-size:13px; margin-top:4px"><b>Mål:</b> ${esc(p.goal_metric)}${p.goal_deadline ? ` (${esc(p.goal_deadline)})` : ""}</div>` : ""}
       ${p.stop_criteria ? `<div class="muted" style="font-size:13px"><b>Stoppkriterium:</b> ${esc(p.stop_criteria)}</div>` : ""}
-      ${p.keep_alive_reason ? `<div style="font-size:13px; margin-top:4px; color:var(--amber)">⚠ Lever vidare trots missat mål: ${esc(p.keep_alive_reason)}</div>` : ""}
+      ${p.keep_alive_reason ? `<div style="font-size:13px; margin-top:4px; color:var(--warn)">⚠ Lever vidare trots missat mål: ${esc(p.keep_alive_reason)}</div>` : ""}
       ${dec ? `<div class="muted" style="font-size:13px; margin-top:4px"><b>Senaste styrelsebeslut:</b> ${esc(dec.decision)}${dec.chairman ? " — " + esc(dec.chairman.slice(0, 160)) : ""}</div>` : ""}
       ${p.next_action ? `<div style="font-size:13px; margin-top:4px"><b>Nästa steg:</b> ${esc(p.next_action)}</div>` : ""}
       </details>
@@ -361,7 +361,7 @@ function renderAccuracy() {
   const seatRows = Object.entries(seats).sort((a, b) => (b[1].right / b[1].total) - (a[1].right / a[1].total));
   el.innerHTML = `
     <div style="font-size:13px">Mål i tid: <b>${met}</b> nådda · <b>${missed}</b> missade.</div>
-    <div style="font-size:13px; margin-top:4px">Intäktsprognos mot utfall: ${avgDev === null ? "<span class='muted'>ingen prognos med utfall än</span>" : `<b style="color:${avgDev < -25 ? "var(--red)" : "var(--text)"}">${avgDev > 0 ? "+" : ""}${avgDev} %</b> i snitt (negativt = styrelsen lovade för mycket)`}</div>
+    <div style="font-size:13px; margin-top:4px">Intäktsprognos mot utfall: ${avgDev === null ? "<span class='muted'>ingen prognos med utfall än</span>" : `<b style="color:${avgDev < -25 ? "var(--bad)" : "var(--text)"}">${avgDev > 0 ? "+" : ""}${avgDev} %</b> i snitt (negativt = styrelsen lovade för mycket)`}</div>
     ${seatRows.length ? `<div style="margin-top:8px; font-size:13px"><b>Platser som oftast hade rätt</b> (heuristik: rösten mot projektets utfall)<br>${seatRows.map(([s, r]) => `${esc(s)}: ${r.right}/${r.total}`).join(" · ")}</div>` : ""}
     <div class="muted" style="font-size:12px; margin-top:8px">Underlaget är litet och heuristiskt — läs det som en riktning, inte ett betyg. Syftet är att du ska kunna avgöra om styrelsen förtjänar mer mandat.</div>`;
 }
@@ -398,7 +398,7 @@ function projectDetailHtml(id, iFlik) {
     ...spend.map(s => ({ date: s.created_at, title: "Kostnad registrerad", text: `${kr(s.amount_sek)} · ${s.purpose || "Syfte saknas"}` })),
   ].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
   const stop = p.stop_criteria || "Stoppkriterium saknas i projektdata.";
-  return `<div class="project-v2-shell${iFlik ? " i-flik" : ""}">${iFlik ? "" : `<nav class="project-v2-nav" aria-label="Kommandobryggan"><div class="project-v2-brand">Zeus</div><a href="#overview">Översikt</a><a href="#ideas">Idéer att godkänna</a><a href="#projects" aria-current="page" class="active">Projekt</a><a href="#costs">Budget</a><a href="#settings">Nycklar</a><a href="#operations">Drift</a></nav>`}<main class="project-v2-main">
+  return `<div class="project-v2-shell${iFlik ? " i-flik" : ""}">${iFlik ? "" : `<nav class="project-v2-nav" aria-label="Kommandobryggan"><div class="project-v2-brand">Zeus</div><a href="#overview">Översikt</a><a href="#ideas">Idéer att godkänna</a><a href="#projects" aria-current="page" class="active">Projekt</a><a href="#pengar">Budget</a><a href="#system">Nycklar</a><a href="#operations">Drift</a></nav>`}<main class="project-v2-main">
     <div class="project-detail-top"><div class="project-detail-title"><div><span class="project-status status-${statusKlass}">${esc(statusLabel)}</span><p>Godkänt av Tobias · mot Styrelsens version ${esc(projectValue(p, ["board_version", "version"]) || "1")}</p><h2>${esc(p.name || "Projekt")}</h2></div></div><div class="project-detail-actions">${iFlik ? "" : `<button type="button" data-project-back>← Alla projekt</button>`}<button type="button" disabled>Pausa</button><button type="button" class="danger" disabled>Nödstopp</button></div></div>
     <div class="project-metrics">
       <article class="project-metric"><h3>Bygge</h3><strong>${buildBudget ? `${kr(e.kostnadTotal)} av ${kr(buildBudget)}` : `${kr(e.kostnadTotal)} av –`}</strong><div class="metric-bar"><span style="width:${buildPct}%"></span></div><p>${buildBudget ? `${buildPct}% av godkänd byggebudget` : "Ingen byggebudget registrerad"}</p></article>

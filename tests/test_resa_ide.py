@@ -90,6 +90,7 @@ class FejkadSupabase:
         self.raderade_filer = []
         # 121: en worker online som kan läsa filer; utan den är uppladdningen stängd.
         self.uppgifter = []
+        self.godkannanden = []  # agent_approvals: godkännanden för uppdrag (slice 4 beslutar dem i Översikten)
         self.workers = [{"name": "tobias-pc-1", "enabled": True, "last_seen_at": nu(),
                          "capabilities": ["board", "nudge", "ide_underlag"]}]
 
@@ -321,9 +322,17 @@ class FejkadSupabase:
     def _tabell(self, route, tabell, q, req):
         if req.method == "OPTIONS":
             return self._cors(route)
+        if tabell == "agent_approvals" and req.method == "PATCH":
+            ident = q.get("id", [""])[0].removeprefix("eq.")
+            for g in self.godkannanden:
+                if g["id"] == ident:
+                    g.update(json.loads(req.post_data or "{}"))
+            return self._json(route, [], 200)
         if req.method != "GET" and req.method != "HEAD":
             return self._json(route, [], 201)
-        if tabell == "zeus_ide_underlag_status":
+        if tabell == "agent_approvals":
+            rader = [g for g in self.godkannanden if "status" not in q or g["status"] == q["status"][0].removeprefix("eq.")]
+        elif tabell == "zeus_ide_underlag_status":
             rader = [{k: v for k, v in u.items() if not k.startswith("_")} for u in self.underlag]
         elif tabell == "zeus_systemkarta_status":
             rader = list(self.kartor)
@@ -944,7 +953,7 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertEqual(korningar.count(), 2)
         self.assertIn("lokala-ai-nyhetspoddar-2", korningar.nth(0).inner_text())
         self.assertIn("saknar produkt-repo", korningar.nth(0).inner_text())
-        self.assertIn("Misslyckad", korningar.nth(1).inner_text())
+        self.assertIn("Fastnat", korningar.nth(1).inner_text())
         self.assertEqual(p.locator("#view-projekt [data-d2-kor]").count(), 0)
         self.assertIn("Ange produkt-repo", p.inner_text("#view-projekt .d2p-knappar"))
         # Ett repo räcker inte: en offline-agent får inte ta emot omkörningen.
@@ -1011,15 +1020,20 @@ class ResaIdeFranFil(unittest.TestCase):
                                               "status": "saknas", "atgard": "Välj sms-leverantör", "utforande": "blockerat"}]}})
         self._logga_in()
         p.goto(HEM + f"#projekt/{pid}")
-        p.wait_for_function("document.querySelector('#view-projekt .pjo')?.innerText.includes('Sms-påminnelser')", timeout=15000)
+        # Slice 5: fliken Plan är förvald och visar fas, mål och det som väntar på dig; sidhuvudet visar vad Zeus gör nu.
+        p.wait_for_function("document.querySelector('#view-projekt .pjo')?.innerText.includes('Väntar på dig · 1')", timeout=15000)
+        self.assertEqual([t.split()[0] for t in p.locator("#view-projekt .pjo-flikar [role=tab]").all_inner_texts()],
+                         ["Plan", "Bygge", "Marknad", "Försäljning", "Support"])
+        plan = p.inner_text("#view-projekt .pjo")
+        self.assertIn("Fas: Bygge", plan)
+        self.assertIn("Mål: 100 betalande kunder", plan)
+        self.assertIn("Trolig total: 260 kr", plan)
+        self.assertIn("Godkänn produktkraven", plan)
+        p.wait_for_function("document.querySelector('#view-projekt .pjh')?.innerText.includes('Zeus arbetar nu med')", timeout=15000)
         huvud = p.inner_text("#view-projekt .pjh")
-        self.assertIn("Fas: Bygge", huvud)
-        self.assertIn("Mål: 100 betalande kunder", huvud)
-        self.assertIn("Trolig total: 260 kr", huvud)
-        self.assertIn("Väntar på dig · 1", huvud)
-        self.assertIn("Godkänn produktkraven", huvud)
-        self.assertIn("Zeus arbetar nu med", huvud)
         self.assertIn("Bygg betalflöde", huvud)
+        p.click("#view-projekt [data-pj-omrade=produkt]")
+        p.wait_for_function("document.querySelector('#view-projekt .pjo')?.innerText.includes('Sms-påminnelser')", timeout=15000)
         byggt = p.inner_text("#view-projekt .pjo [data-pj-kolumn=byggt]")
         pagar = p.inner_text("#view-projekt .pjo [data-pj-kolumn=pagar]")
         self.assertIn("Bokningssida", byggt)
@@ -1039,13 +1053,25 @@ class ResaIdeFranFil(unittest.TestCase):
         p.keyboard.press("End")
         p.wait_for_function("document.activeElement?.dataset?.pjOmrade==='support'")
         p.keyboard.press("Home")
-        p.wait_for_function("document.activeElement?.dataset?.pjOmrade==='produkt'")
+        p.wait_for_function("document.activeElement?.dataset?.pjOmrade==='plan'")
         p.click("#view-projekt [data-pj-omrade=marknad]")
         p.wait_for_function("document.querySelector('#view-projekt [data-pj-omrade=marknad]').getAttribute('aria-selected')==='true'")
         self.assertIn("Lanseringsinlägg på LinkedIn", p.inner_text("#view-projekt .pjo [data-pj-kolumn=byggt]"))
         p.click("#view-projekt [data-pj-omrade=support]")
         p.wait_for_function("document.querySelector('#view-projekt .pjo').innerText.includes('Support är ej igång')")
+        self.assertIn("Ingen support är kopplad än", p.inner_text("#view-projekt .pjo"))
         self.assertEqual(p.locator("#view-projekt .pjo [data-pj-kolumn]").count(), 0)
+        # Försäljning utan något registrerat förklarar varför, och leder till Kunder.
+        p.click("#view-projekt [data-pj-omrade=forsaljning]")
+        p.wait_for_function("document.querySelector('#view-projekt .pjo').innerText.includes('Ingen betallänk än')")
+        self.assertEqual(p.get_attribute("#view-projekt .pjo-kunder-lank", "href"), "#outreach")
+        # Pausa: en bekräftelsemodal; Escape stänger utan att något skickas.
+        p.click("#view-projekt [data-pj-paus]")
+        p.wait_for_selector("dialog.pj-paus-dialog[open]")
+        self.assertIn("Pausa projektet?", p.inner_text("dialog.pj-paus-dialog"))
+        p.keyboard.press("Escape")
+        p.wait_for_selector("dialog.pj-paus-dialog:not([open])", state="attached")
+        self.assertNotIn("zeus_projekt_pausa", [x[1].rsplit("/", 1)[-1] for x in self.db.anrop], "Escape pausar inte")
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
@@ -1132,7 +1158,7 @@ class ResaIdeFranFil(unittest.TestCase):
                                               "status": "saknas", "atgard": "Välj sms-leverantör", "utforande": "blockerat"}]}})
         self._logga_in()
         p.goto(HEM + "#projects")
-        p.wait_for_function("document.querySelector('#pfTabell tr[data-pft-projekt] [aria-label^=\"Produkt: 1 byggt\"]')"
+        p.wait_for_function("document.querySelector('#pfTabell tr[data-pft-projekt] .statuschip')"
                             " && document.querySelector('#pfTabell .pft-dig')", timeout=15000)
         tabell = p.inner_text("#pfTabell")
         self.assertIn("Aktiva · 1", tabell)
@@ -1143,8 +1169,13 @@ class ResaIdeFranFil(unittest.TestCase):
         rad = p.locator(f"#pfTabell tr[data-pft-projekt='{pid}']")
         self.assertIn("Bygge", rad.inner_text())
         self.assertIn("Väntar på dig: Godkänn produktkraven", rad.inner_text())
-        self.assertEqual(rad.locator("[aria-label^='Marknadsföring: 0 byggt, 1 pågår']").count(), 1)
-        self.assertIn("ej igång", rad.inner_text())
+        # Slice 5: Hälsa och Budget bygge i stället för områdenas tal (de står i projektets flikar).
+        # text_content, inte inner_text: versalerna kommer från CSS (th, 10-primitives), och inner_text
+        # gav ibland texten utan versaler när tabellen ritades om samtidigt (CI på #302, 2026-10-28).
+        self.assertEqual([t.strip().upper() for t in p.locator("#pfTabell thead th").all_text_contents()],
+                         ["PROJEKT", "FAS", "HÄLSA", "BUDGET BYGGE", "INTÄKT", "NÄSTA STEG"])
+        self.assertEqual(rad.locator(".statuschip").inner_text().strip(), "Behöver dig")
+        self.assertRegex(rad.inner_text(), r"120\s*kr av 300\s*kr")
         # Tangentbord: filterknappen behåller fokus efter omritningen.
         p.focus("#pfTabell [data-pft-filter=pausad]")
         p.keyboard.press("Enter")
@@ -1153,7 +1184,7 @@ class ResaIdeFranFil(unittest.TestCase):
         p.click("#pfTabell [data-pft-filter=aktiv]")
         p.locator(f"#pfTabell tr[data-pft-projekt='{pid}'] td").nth(1).click()
         p.wait_for_function(f"location.hash==='#projekt/{pid}'", timeout=15000)
-        p.wait_for_function("document.querySelector('#view-projekt .pjh')?.innerText.includes('Fas: Bygge')", timeout=15000)
+        p.wait_for_function("document.querySelector('#view-projekt .pjo')?.innerText.includes('Fas: Bygge')", timeout=15000)
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
@@ -1186,18 +1217,59 @@ class ResaIdeFranFil(unittest.TestCase):
                                 "phase_since": nu(), "created_at": nu(), "thesis": "Testprojekt"})
         self._logga_in()
         p.goto(HEM + "#overview")
-        p.wait_for_selector(f"#view-overview .d2o-rad[href='#projekt/{pid}']", timeout=15000)
-        self.assertIn("Bokningssida", p.inner_text("#view-overview .d2o-projektlista"))
         mer = "#view-overview > details.d2o-mer"
+        p.wait_for_selector(mer + f" .d2o-rad[href='#projekt/{pid}']", state="attached", timeout=15000)
+        self.assertIn("Bokningssida", p.text_content("#view-overview .d2o-projektlista"))
         self.assertEqual(p.locator(mer + " #timeLog").count(), 1)
         self.assertEqual(p.locator(mer + " .command-status").count(), 1)
         self.assertEqual(p.locator(mer + " #overviewGates").count(), 1)
+        self.assertEqual(p.locator(mer + " .d2o-projekt").count(), 1, "projektraderna ligger under Mer i översikten (slice 4)")
         self.assertTrue(p.is_hidden("#timeLog"))
         p.click(mer + " > summary")
         self.assertTrue(p.is_visible("#timeLog"))
         p.click(f"#view-overview .d2o-rad[href='#projekt/{pid}']")
         p.wait_for_function(f"location.hash === '#projekt/{pid}'")
         p.wait_for_selector("#view-projekt .d2p-namn h2:has-text('Bokningssida')", timeout=15000)
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    def test_overview_leads_with_decisions_now_and_three_numbers(self):
+        """Slice 4 (docs/plan/KOMMANDOBRYGGAN-OVERTAGANDE-2026-10-28.md): Översikten börjar med Vad väntar på dig,
+        en rad per beslut med statuschip och en primär åtgärd. Ett godkännande fattas utan att lämna vyn.
+        Vad händer nu har högst tre rader, vyn visar exakt tre siffror och inga uppdateringsknappar."""
+        p = self.page
+        self.db.lagg_till_ide("Bokningsbot för frisörer", "vantar_godkannande", board_kod="KÖR", board_version=1,
+                              board_utlatande="KÖR.", board_sha="b" * 64)
+        self.db.godkannanden.append({"id": str(uuid.uuid4()), "task_id": None, "status": "pending", "created_at": nu(),
+                                     "action": "Skicka mejl till tio kunder", "description": "Utskicket kräver ditt godkännande."})
+        self._logga_in()
+        p.goto(HEM + "#overview")
+        p.wait_for_selector("#vantarPaDig .beslut-rad:has-text('Bokningsbot för frisörer')", timeout=15000)
+        self.assertEqual(p.evaluate("document.querySelector('#view-overview').firstElementChild.id"), "vantarPaDig")
+        rad = p.locator("#vantarPaDig .beslut-rad:has-text('Bokningsbot för frisörer')")
+        self.assertEqual(rad.locator(".statuschip").inner_text().strip(), "Behöver dig")
+        self.assertIn("rekommenderar: Kör", rad.inner_text())
+        self.assertEqual(rad.locator(".beslut-atgard").get_attribute("href"), "#ideas")
+        # Godkännandet fattas på plats, i Översikten.
+        p.wait_for_selector("#vantarPaDig [data-approve]", timeout=15000)
+        self.assertIn("Skicka mejl till tio kunder", p.inner_text("#vantarPaDig"))
+        p.click("#vantarPaDig [data-approve]")
+        p.wait_for_function("!document.querySelector('#vantarPaDig [data-approve]')", timeout=15000)
+        self.assertEqual(self.db.godkannanden[0]["status"], "approved")
+        self.assertEqual(p.evaluate("location.hash"), "#overview", "beslutet fattades utan att lämna vyn")
+        # Vad händer nu: tre rader. Tre siffror, okänt aldrig som 0.
+        self.assertEqual(p.locator("#handerNu > li").count(), 3)
+        self.assertEqual([t.strip() for t in p.locator("#treSiffror h3").all_inner_texts()], ["Kör", "Budget denna månad", "Verifierad intäkt"])
+        self.assertEqual(p.locator("#treSiffror strong").nth(1).inner_text().strip(), "Okänt", "budgeten som inte kunde läsas är okänd, inte 0")
+        synliga = p.evaluate("""[...document.querySelectorAll('#view-overview strong, #view-overview .command-shortcut')]
+            .filter(e => e.checkVisibility() && !e.closest('#vantarPaDig')).map(e => e.closest('[id]').id + ':' + e.textContent.trim().slice(0, 30))""")
+        synliga = len(synliga) if len(synliga) == 3 else "; ".join(synliga)
+        self.assertEqual(synliga, 3, "Översikten visar högst tre siffror (resten ligger hopfällt)")
+        # Inga manuella uppdateringsknappar; vyn säger när den uppdaterades.
+        knappar = p.evaluate("""[...document.querySelectorAll('button')].filter(b => b.checkVisibility()
+            && /Uppdatera/.test(b.textContent)).map(b => b.textContent.trim())""")
+        self.assertEqual(knappar, [], "inga synliga Uppdatera-knappar i Översikten")
+        p.wait_for_function("/^Uppdaterad \\d{2}:\\d{2}$/.test(document.getElementById('oversiktUppdaterad').textContent)", timeout=15000)
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
@@ -1217,20 +1289,24 @@ class ResaIdeFranFil(unittest.TestCase):
         self.db.zeus_yta = True
         self._logga_in()
         p.goto(HEM + "#overview")
-        p.wait_for_function("document.querySelector('#view-overview > .d2o-lage [data-oversikt-rad=zeus]')?.innerText.includes('2 pågår')"
-                            " && document.querySelector('#view-overview > .d2o-lage [data-oversikt-rad=projekt]')?.innerText.includes('1 aktivt')", timeout=15000)
-        zeus = p.inner_text("#view-overview [data-oversikt-rad=zeus]")
-        projekt = p.inner_text("#view-overview [data-oversikt-rad=projekt]")
+        # Slice 4: raderna ligger först under "Mer i översikten"; överst står Vad väntar på dig.
+        p.wait_for_function("document.querySelector('#view-overview > .d2o-mer .d2o-lage [data-oversikt-rad=zeus]')?.textContent.includes('2 pågår')"
+                            " && document.querySelector('#view-overview > .d2o-mer .d2o-lage [data-oversikt-rad=projekt]')?.textContent.includes('1 aktivt')", timeout=15000)
+        zeus = p.text_content("#view-overview [data-oversikt-rad=zeus]")
+        projekt = p.text_content("#view-overview [data-oversikt-rad=projekt]")
         self.assertIn("2 pågår · 1 väntar på dig", zeus)
         self.assertIn("1 aktivt · 1 väntar på dig", projekt)
-        genvag = p.inner_text("#view-overview .command-shortcut[href='#nextActionsTitle'] .label")
-        self.assertEqual(genvag.strip(), "Beslut som väntar", "beslutskortet heter inte väntar på dig")
-        self.assertEqual(p.evaluate("document.querySelector('#view-overview').firstElementChild.className"), "d2o-lage",
-                         "raderna står överst i Översikten")
+        self.assertEqual(p.evaluate("document.querySelector('#view-overview').firstElementChild.id"), "vantarPaDig",
+                         "Vad väntar på dig står överst i Översikten")
+        self.assertEqual(p.evaluate("document.querySelector('#view-overview > .d2o-mer > summary').nextElementSibling.className"), "d2o-lage",
+                         "raderna står först under Mer i översikten")
+        p.click("#view-overview > .d2o-mer > summary")
         p.click("#view-overview [data-oversikt-rad=projekt]")
         p.wait_for_function("location.hash === '#projects'")
         p.goto(HEM + "#overview")
-        p.wait_for_selector("#view-overview [data-oversikt-rad=zeus]", timeout=15000)
+        p.wait_for_selector("#view-overview [data-oversikt-rad=zeus]", state="attached", timeout=15000)
+        if not p.evaluate("document.querySelector('#view-overview > .d2o-mer').open"):
+            p.click("#view-overview > .d2o-mer > summary")
         p.click("#view-overview [data-oversikt-rad=zeus]")
         p.wait_for_function("location.hash === '#zeus'")
         p.wait_for_selector("#view-zeus:not([hidden]) #zeusDevelopment", timeout=15000)
@@ -1261,7 +1337,10 @@ class ResaIdeFranFil(unittest.TestCase):
         p.goto(HEM + "#zeus")
         p.wait_for_function("document.querySelector('#zeusDevelopment .bl-dig')?.innerText.includes('Väntar på dig · 1')", timeout=15000)
         self.assertEqual(p.locator("nav a[data-view-link='utveckling'], nav a[data-view-link='ai-work']").count(), 0)
-        self.assertIn("Zeus bygglogg", p.inner_text("a[data-view-link='zeus']"))
+        # Slice 3: bygglogg hör till menyposten System och har ingen egen menypost.
+        self.assertEqual(p.locator("nav a[data-view-link='zeus']").count(), 0)
+        self.assertEqual(p.get_attribute("nav a[data-view-link='system']", "aria-current"), "page")
+        self.assertEqual(p.inner_text("#viewTitle"), "Zeus bygglogg")
         dig = p.inner_text("#zeusDevelopment .bl-dig")
         self.assertIn("Väntar på dig · 1", dig)
         self.assertIn("Samlad drift 160–170", dig)
@@ -1280,10 +1359,13 @@ class ResaIdeFranFil(unittest.TestCase):
         backlogg = banor.nth(2).inner_text()
         self.assertLess(backlogg.index("Först i backloggen"), backlogg.index("Andra i backloggen"), "backloggen följer prioriteten")
         p.click("#zeusDevelopment [data-bl-omrade='Databas']")
-        bakgrund = "b => getComputedStyle(b).backgroundColor"
-        self.assertNotEqual(p.eval_on_selector("#zeusDevelopment [data-bl-omrade='Databas']", bakgrund),
-                            p.eval_on_selector("#zeusDevelopment [data-bl-omrade='alla']", bakgrund),
-                            "det valda filtret syns trots temats knappregler")
+        # Filterraden ritas om vid klick och vid den automatiska uppdateringen; läs färgerna i ett och samma
+        # anrop när det valda filtret är på plats, så att ingen knapp hinner bytas ut mellan läsningarna.
+        p.wait_for_selector("#zeusDevelopment [data-bl-omrade='Databas'][aria-pressed='true']", timeout=15000)
+        farger = p.evaluate("""() => ['Databas', 'alla'].map(o => getComputedStyle(
+            document.querySelector(`#zeusDevelopment [data-bl-omrade='${o}']`)).backgroundColor)""")
+        self.assertTrue(all(farger), f"båda filterknapparna har en bakgrund: {farger}")
+        self.assertNotEqual(farger[0], farger[1], "det valda filtret syns trots temats knappregler")
         self.assertNotIn("Först i backloggen", p.inner_text("#zeusDevelopment .bl-banor"))
         self.assertIn("Rättning av 167", p.inner_text("#zeusDevelopment .bl-banor"))
         for gammal in ("#utveckling", "#ai-work"):
@@ -1310,7 +1392,7 @@ class ResaIdeFranFil(unittest.TestCase):
         self.db.felko_fel = True
         self._logga_in()
         p.goto(HEM + "#zeus")
-        p.wait_for_function("document.querySelector('#zeusDevelopment').innerText.includes('Felkön kunde inte läsas')", timeout=15000)
+        p.wait_for_function("document.querySelector('#zeusDevelopment').innerText.includes('Fastnade uppdrag kunde inte läsas')", timeout=15000)
         tal = p.inner_text("#zeusDevelopment .bl-c-blockerat")
         self.assertIn("okänt", tal)
         self.assertNotRegex(tal, r"\n0$")
@@ -1408,9 +1490,9 @@ class ResaIdeFranFil(unittest.TestCase):
         self._logga_in()
         p.wait_for_selector("#vyFlikar .vy-flik.aktiv a[href='#overview']")
         p.click("#vyFlikar .vy-flik-meny summary")
-        p.click("#vyFlikar .vy-flik-meny a[href='#costs']")
+        p.click("#vyFlikar .vy-flik-meny a[href='#pengar']")
         p.wait_for_selector("#view-costs:not([hidden])")
-        self.assertIn("Kostnader", p.inner_text("#vyFlikar .vy-flik.aktiv a"))
+        self.assertIn("Pengar", p.inner_text("#vyFlikar .vy-flik.aktiv a"))
         self.assertEqual(p.locator("#vyFlikar .vy-flik").count(), 2)
 
         # Minimera kortet i Kostnader; reglagen göms men rubriken står kvar.
@@ -1435,21 +1517,96 @@ class ResaIdeFranFil(unittest.TestCase):
         p.reload()
         p.wait_for_selector("#app:not(.hidden)", timeout=15000)
         self.assertEqual(p.locator("#vyFlikar .vy-flik").count(), 3)
+        # Den gamla adressen #costs leder till Pengar, och adressen byts.
         p.goto(HEM + "#costs")
+        p.wait_for_function("location.hash === '#pengar'")
         p.wait_for_selector(kort + ".minimerad > .fall-knapp[aria-expanded=false]")
         p.click("#view-costs [data-fall-alla='0']")
         self.assertTrue(p.is_visible("#costMonth"))
 
         # Stäng den aktiva fliken: grannfliken öppnas. Sista fliken kan inte stängas.
         p.click("#vyFlikar .vy-flik.aktiv .vy-flik-stang")
-        p.wait_for_function("location.hash !== '#costs' && document.querySelectorAll('#vyFlikar .vy-flik').length === 2")
-        self.assertFalse(p.locator("#vyFlikar .vy-flik a[href='#costs']").count())
-        self.assertTrue(p.locator(".vy-flik-meny a[href='#costs']").count(), "stängd vy går att öppna igen via +")
+        p.wait_for_function("location.hash !== '#pengar' && document.querySelectorAll('#vyFlikar .vy-flik').length === 2")
+        self.assertFalse(p.locator("#vyFlikar .vy-flik a[href='#pengar']").count())
+        self.assertTrue(p.locator(".vy-flik-meny a[href='#pengar']").count(), "stängd vy går att öppna igen via +")
         p.click("#vyFlikar .vy-flik-stang >> nth=0")
         p.wait_for_function("document.querySelectorAll('#vyFlikar .vy-flik').length === 1")
         self.assertEqual(p.locator("#vyFlikar .vy-flik-stang").count(), 0)
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    SANERING_VYER = ["overview", "ideas", "projects", "pengar", "system", "tasks", "outreach", "archive",
+                     "operations", "zeus", "flow", "dialog"]
+    # Systemets ord som inte ska synas för ägaren (slice 6). Filnamnet start-worker.bat är ett verkligt namn.
+    SYSTEMORD = re.compile(r"\b(Drift|drift|Felkö\w*|felkö\w*|Växel\w*|växel\w*|Exekverare\w*|exekverare\w*|RPC)\b")
+    # Små tryckytor: knappar, fält, summary och länkar som inte står i löptext (WCAG 2.5.8 undantar länkar i text).
+    SMA_TRYCKYTOR = """() => [...document.querySelectorAll('button,a[href],input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea,summary')]
+        .filter(e => e.checkVisibility() && !(e.tagName === 'A' && getComputedStyle(e).display === 'inline'))
+        .map(e => [e, e.getBoundingClientRect()]).filter(([e, r]) => r.width && (r.height < 44 || r.width < 44))
+        .map(([e, r]) => (e.id || e.className || e.tagName) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height))"""
+
+    def test_slice6_every_view_fits_320_768_1280_with_44px_targets_and_owner_words(self):
+        """Slice 6 (docs/plan/KOMMANDOBRYGGAN-OVERTAGANDE-2026-10-28.md): ingen vy scrollar i sidled på 320, 768
+        eller 1280 px. Under 700 px är menyn en fast menyrad med de fem posterna, och på 320 och 768 px är varje
+        knapp, fält och fristående länk minst 44 px. Ingen vy visar systemets ord (drift, felkö, växeln)."""
+        p = self.page
+        self.db.lagg_till_ide("Bokningsbot för frisörer", "vantar_godkannande")
+        self.db.lagg_till_ide("Avslagen idé", "rejected")
+        self._logga_in()
+        for bredd in (320, 768, 1280):
+            p.set_viewport_size({"width": bredd, "height": 800})
+            for vy in self.SANERING_VYER:
+                p.goto(HEM + "#" + vy)
+                p.wait_for_function(f"!document.getElementById('view-{vy}')?.hidden || !!document.querySelector('[data-view=\"{vy}\"]:not([hidden])')",
+                                    timeout=15000)
+                p.wait_for_timeout(300)
+                with self.subTest(bredd=bredd, vy=vy):
+                    self.assertEqual(p.evaluate("document.documentElement.scrollWidth - innerWidth"), 0, "sidan scrollar i sidled")
+                    if bredd < 1000:
+                        self.assertEqual(p.evaluate(self.SMA_TRYCKYTOR), [], "tryckytor under 44 px")
+                    if bredd == 1280:
+                        text = p.evaluate("""() => { document.querySelectorAll('details').forEach(d => d.open = true);
+                            return document.body.innerText + '\\n' + [...document.querySelectorAll('[aria-label],[title]')]
+                              .filter(e => e.checkVisibility()).map(e => (e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('title') || '')).join('\\n'); }""")
+                        ord_ = sorted({m.group(0) for m in self.SYSTEMORD.finditer(text.replace("start-worker.bat", ""))})
+                        self.assertEqual(ord_, [], "systemets ord syns för ägaren")
+            if bredd == 320:
+                meny = p.evaluate("""[...document.querySelectorAll('.sidebar nav a[data-view-link]')].map(a => {
+                    const r = a.getBoundingClientRect(); return [a.dataset.viewLink, Math.round(r.height), Math.round(innerHeight - r.bottom) <= 8]; })""")
+                self.assertEqual([m[0] for m in meny], ["overview", "ideas", "projects", "pengar", "system"])
+                self.assertTrue(all(h >= 44 and nere for _, h, nere in meny), f"menyraden ligger längst ned med 44 px poster: {meny}")
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    def test_slice6_keyboard_reaches_the_menu_with_visible_focus_and_motion_can_be_reduced(self):
+        """Slice 6: tangentbordet når de fem menyposterna i ordning och fokus syns alltid. Med reduced motion är
+        övergångarna avstängda. (Escape i dialogerna prövas i test-keys.cjs och i projektets Pausa ovan.)"""
+        p = self.page
+        self._logga_in()
+        p.goto(HEM + "#overview")
+        p.wait_for_selector("#vantarPaDig", timeout=15000)
+        p.evaluate("document.activeElement.blur(); window.scrollTo(0, 0)")
+        nadda, utan_fokus = [], []
+        for _ in range(60):
+            p.keyboard.press("Tab")
+            info = p.evaluate("""() => { const e = document.activeElement; if (!e || e === document.body) return null;
+                const s = getComputedStyle(e);
+                const syns = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || (s.boxShadow && s.boxShadow !== 'none');
+                return [e.dataset.viewLink || '', syns, (e.id || e.className || e.tagName) + ''] }""")
+            if not info:
+                continue
+            if info[0] and info[0] not in nadda:
+                nadda.append(info[0])
+            if not info[1]:
+                utan_fokus.append(info[2])
+        self.assertEqual(nadda[:5], ["overview", "ideas", "projects", "pengar", "system"], "menyn nås i ordning med Tab")
+        self.assertEqual(utan_fokus, [], "element med Tab-fokus utan synlig fokusmarkering")
+        # Reduced motion: med inställningen på är övergångarna i praktiken avstängda.
+        langd = "parseFloat(getComputedStyle(document.getElementById('signout')).transitionDuration)"
+        self.assertGreater(p.evaluate(langd), 0.1, "knappen har en övergång utan reduced motion")
+        p.emulate_media(reduced_motion="reduce")
+        self.assertLessEqual(p.evaluate(langd), 0.001, "reduced motion stänger av övergångar")
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
 
 
 if __name__ == "__main__":

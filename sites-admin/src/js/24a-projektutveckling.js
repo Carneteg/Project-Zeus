@@ -40,9 +40,9 @@ function projektUtvecklingHtml(project){
 const projektUtvecklingStyle=document.createElement('style');
 projektUtvecklingStyle.textContent=`
 .pju{margin-top:18px}.pju-lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.pju-lane{min-width:0;border:1px solid var(--border);border-radius:12px;padding:10px;background:var(--bg)}
+.pju-lane{min-width:0;border:1px solid var(--border);border-radius:12px;padding:10px;background:var(--background)}
 .pju-lane-rubrik{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
-.pju-lane-rubrik h4{margin:0}.pju-lane-rubrik b{min-width:26px;text-align:center;border-radius:999px;padding:2px 7px;background:var(--surface)}
+.pju-lane-rubrik h4{margin:0}.pju-lane-rubrik b{min-width:26px;text-align:center;border-radius:999px;padding:2px 7px;background:var(--secondary)}
 .pju-lane .utv-card{margin-bottom:8px}.pju-lane .utv-card:last-child{margin-bottom:0}
 @media(max-width:1100px){.pju-lanes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.pju-lanes{grid-template-columns:1fr}}

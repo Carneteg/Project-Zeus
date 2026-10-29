@@ -128,9 +128,11 @@ class Verktygsklass(unittest.TestCase):
 
     def test_tool_bound_tasks_leave_research(self):
         k = worker.verktygsklass
-        self.assertEqual(k({"goal": "[RÅD-BOARD] x", "rad_roll": "board"}, "research"), "granska")
-        self.assertEqual(k({"goal": "[RÅD-DOMARE] x", "rad_roll": "domare"}, "research"), "granska")
-        self.assertEqual(k({"goal": "[RÅD:butik] x", "rad_roll": "expert"}, "research"), "granska")
+        # Rådet går till skriva (samma Sonnet-väg som granska men tak 8000): The boards memo
+        # nådde granskas tak 4000 i ett enda write_file-anrop (molnkörning 40699463236).
+        self.assertEqual(k({"goal": "[RÅD-BOARD] x", "rad_roll": "board"}, "research"), "skriva")
+        self.assertEqual(k({"goal": "[RÅD-DOMARE] x", "rad_roll": "domare"}, "research"), "skriva")
+        self.assertEqual(k({"goal": "[RÅD:butik] x", "rad_roll": "expert"}, "research"), "skriva")
         self.assertEqual(k({"goal": "[TEXTLÄGE] [SYSTEMKARTA] x"}, "research"), "skriva")
         self.assertEqual(k({"goal": "[TEXTLÄGE] [IDÉUNDERLAG] x"}, "research"), "skriva")
         self.assertEqual(k({"goal": "[TEXTLÄGE] [IDÉBEVAKNING] [GITHUB] x"}, "research"), "skriva")
@@ -146,6 +148,16 @@ class Verktygsklass(unittest.TestCase):
         self.assertEqual(k({"goal": "[KLASS:klassa] x", "rad_roll": "expert"}, "klassa"), "klassa")
         self.assertIn("granska", worker.VAXEL_KLASSER)
         self.assertIn("skriva", worker.VAXEL_KLASSER)
+
+
+class Agentklass(unittest.TestCase):
+    """Run 40644685388: växeln refuses research unless the request has exactly
+    web_search_20250305 (146/164), and the agent loop always has its own tools."""
+
+    def test_research_becomes_skriva(self):
+        self.assertEqual(worker.agentklass("research"), "skriva")
+        for k in ("klassa", "sammanfatta", "skriva", "koda-liten", "granska"):
+            self.assertEqual(worker.agentklass(k), k)
 
 
 class Factory(unittest.TestCase):
@@ -179,9 +191,19 @@ class Factory(unittest.TestCase):
                          ("zeus", "sammanfatta", 4000, "tobias-pc-1"))
         c = worker.make_vaxel_client(self.db, {"id": TASK, "workspace_id": WS, "goal": "[KLASS:klassa] x"})
         self.assertEqual((c.klass, c.max_tokens_tak), ("klassa", 1000))
-        self.db.rows["zeus_klasser"].append({"klass": "granska", "max_tokens_tak": 4000})
+        self.db.rows["zeus_klasser"] += [{"klass": "granska", "max_tokens_tak": 4000},
+                                         {"klass": "skriva", "max_tokens_tak": 8000}]
         c = worker.make_vaxel_client(self.db, {"id": TASK, "workspace_id": WS, "goal": "[RÅD-BOARD] x", "rad_roll": "board"})
-        self.assertEqual((c.klass, c.max_tokens_tak), ("granska", 4000))
+        self.assertEqual((c.klass, c.max_tokens_tak), ("skriva", 8000))
+
+    def test_the_agent_never_asks_for_research(self):
+        # Standardklassen research (054) och en uttrycklig [KLASS:research] går båda till skriva.
+        self.db.rows["zeus_installningar"][1]["varde"] = "research"
+        self.db.rows["zeus_klasser"].append({"klass": "skriva", "max_tokens_tak": 6000})
+        for goal in ("[TEXTLÄGE] [UTSKICK] Läs läget", "[KLASS:research] x"):
+            c = worker.make_vaxel_client(self.db, {"id": TASK, "workspace_id": WS, "goal": goal})
+            self.assertEqual((c.klass, c.max_tokens_tak), ("skriva", 6000), goal)
+            self.assertEqual(c.body({"messages": []})["klass"], "skriva")
 
     def test_on_without_key_or_workspace_raises(self):
         os.environ["SUPABASE_SERVICE_ROLE_KEY"] = ""

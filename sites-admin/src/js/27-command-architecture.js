@@ -1,7 +1,7 @@
 const PROJECT_STAGES = Object.freeze({
   vantar: "Väntar på bygge",
   bygger: "Byggs",
-  klar: "I drift",
+  klar: "I bruk",
   unknown: "Okänd fas",
 });
 
@@ -74,8 +74,8 @@ function renderExecutiveOverview(){
  const decisions=(commandApprovalCount??0)+(ideaReady?ideaRows.filter(x=>x.status==='vantar_godkannande').length:0)+(PF.requests?.filter(r=>r.status==='öppen').length||0);
  const blocked=tasks.filter(t=>deriveWorkLane(t)==='blocked').length;
  const critical=snapshots.filter(x=>['critical','attention'].includes(x.s.health.key)).length;
- $('executiveExceptions').innerHTML=`<div class="section-head"><div><h2>Undantag först</h2><p>Det som kräver beslut eller avviker från planen.</p></div><div class="truth-legend"><span class="truth-tag">Verifierade fakta</span></div></div><div class="exception-strip"><div class="exception-item ${decisions?'attention':''}"><b>${decisions}</b><span>Beslut väntar</span></div><div class="exception-item ${blocked?'critical':''}"><b>${blocked}</b><span>Blockerade uppdrag</span></div><div class="exception-item ${critical?'attention':''}"><b>${critical}</b><span>Projekt behöver uppmärksamhet</span></div><div class="exception-item ${faults?'critical':''}"><b>${faults??'—'}</b><span>Poster i felkön</span></div></div>`;
- $('executivePortfolio').innerHTML=`<div class="section-head"><div><h2>Portfölj</h2><p>Fas, hälsa och nästa faktiska steg är separata värden.</p></div><a href="#projects">Öppna projekten ↗</a></div><div class="table-scroll"><table class="portfolio-table"><thead><tr><th>Projekt</th><th>Fas</th><th>Hälsa</th><th>Budget bygge</th><th>Verifierad intäkt</th><th>Senast</th></tr></thead><tbody>${snapshots.length?snapshots.map(({p,s})=>`<tr><td>${esc(p.projekt)}</td><td><span class="status-pill stage">${esc(s.stage.label)}</span></td><td><span class="status-pill ${esc(s.health.key)}">${esc(s.health.label)}</span><br><small class="muted">${esc(s.health.reason)}</small></td><td>${projectDriftMoney(p.forbrukat_bygge_sek)} / ${projectDriftMoney(p.budget_bygge_sek)}</td><td>${projectDriftMoney(p.intakt_verifierad_sek)}</td><td>${esc(projectDate(p.senaste_uppdrag))}</td></tr>`).join(''):'<tr><td colspan="6" class="muted">Inga projekt med driftmandat ännu. Tabellen är avsiktligt tom.</td></tr>'}</tbody></table></div>`;
+ $('executiveExceptions').innerHTML=`<div class="section-head"><div><h2>Undantag först</h2><p>Det som kräver beslut eller avviker från planen.</p></div><div class="truth-legend"><span class="truth-tag">Verifierade fakta</span></div></div><div class="exception-strip"><div class="exception-item ${decisions?'attention':''}"><b>${decisions}</b><span>Beslut väntar</span></div><div class="exception-item ${blocked?'critical':''}"><b>${blocked}</b><span>Blockerade uppdrag</span></div><div class="exception-item ${critical?'attention':''}"><b>${critical}</b><span>Projekt behöver uppmärksamhet</span></div><div class="exception-item ${faults?'critical':''}"><b>${faults??'—'}</b><span>Fastnade uppdrag</span></div></div>`;
+ $('executivePortfolio').innerHTML=`<div class="section-head"><div><h2>Portfölj</h2><p>Fas, hälsa och nästa faktiska steg är separata värden.</p></div><a href="#projects">Öppna projekten ↗</a></div><div class="table-scroll" tabindex="0" role="region" aria-label="Tabell"><table class="portfolio-table"><thead><tr><th>Projekt</th><th>Fas</th><th>Hälsa</th><th>Budget bygge</th><th>Verifierad intäkt</th><th>Senast</th></tr></thead><tbody>${snapshots.length?snapshots.map(({p,s})=>`<tr><td>${esc(p.projekt)}</td><td><span class="status-pill stage">${esc(s.stage.label)}</span></td><td><span class="status-pill ${esc(s.health.key)}">${esc(s.health.label)}</span><br><small class="muted">${esc(s.health.reason)}</small></td><td>${projectDriftMoney(p.forbrukat_bygge_sek)} / ${projectDriftMoney(p.budget_bygge_sek)}</td><td>${projectDriftMoney(p.intakt_verifierad_sek)}</td><td>${esc(projectDate(p.senaste_uppdrag))}</td></tr>`).join(''):'<tr><td colspan="6" class="muted">Inga projekt med körmandat ännu. Tabellen är avsiktligt tom.</td></tr>'}</tbody></table></div>`;
  const councils=thinData.zeus_rad_status&&!thinData.zeus_rad_status.error?thinData.zeus_rad_status.rows:[];
  const activeCouncils=councils.filter(r=>r.status!=='klar').length;
  const modelKeys=keyState?.keys?.filter(k=>KEY_MODEL_PROVIDERS.includes(k.provider))||[];
@@ -94,7 +94,7 @@ function renderZeusDevelopment(){
  const latestTests=new Map();for(const row of tests)if(!latestTests.has(row.funktion))latestTests.set(row.funktion,row);
  const testsOk=[...latestTests.values()].every(r=>r.ok===r.totalt);
  const models=keyState?.keys?.filter(k=>KEY_MODEL_PROVIDERS.includes(k.provider))||[];
- host.innerHTML=`<div class="domain-grid"><article class="domain-card"><h3>Säkerhet</h3><strong>${keyState?'Kopplingar verifierade individuellt':'Status saknas'}</strong><p>Ägargrindar och skrivskydd ligger kvar.</p></article><article class="domain-card"><h3>Release</h3><strong>${driftStatusData?'Driftstatus hämtad':'Ej verifierad i denna session'}</strong><p>Publicering och commit följs under Drift.</p></article><article class="domain-card"><h3>Tester</h3><strong>${testsOkand?'Status okänd (läsfel)':tests.length?(testsOk?'Senaste tester gröna':'Röda tester finns'):'Testdata saknas'}</strong><p>${testsOkand?'Testloggen kunde inte läsas.':tests.length+' testloggrader i den lästa vyn.'}</p></article><article class="domain-card"><h3>Modellkapacitet</h3><strong>${models.filter(k=>k.status==='working').length} verifierade</strong><p>${models.filter(k=>k.status!=='working').length} saknade eller med fel.</p></article><article class="domain-card"><h3>Ekonomi</h3><strong>${budget?.cap_sek!=null?thinMoney(budget.total_sek)+' / '+thinMoney(budget.cap_sek):'Budgetdata saknas'}</strong><p>Registrerad Zeus-budget denna månad.</p></article><article class="domain-card"><h3>Incidenter och skuld</h3><strong>${faultsOkand?'Status okänd (läsfel)':faults.length+' i felkön'}</strong><p>Teknisk skuld saknar ännu separat kontrakt och visas därför inte som ett påhittat tal.</p></article></div>`;
+ host.innerHTML=`<div class="domain-grid"><article class="domain-card"><h3>Säkerhet</h3><strong>${keyState?'Kopplingar verifierade individuellt':'Status saknas'}</strong><p>Ägargrindar och skrivskydd ligger kvar.</p></article><article class="domain-card"><h3>Release</h3><strong>${driftStatusData?'Driftstatus hämtad':'Ej verifierad i denna session'}</strong><p>Publicering och commit följs under Kör.</p></article><article class="domain-card"><h3>Tester</h3><strong>${testsOkand?'Status okänd (läsfel)':tests.length?(testsOk?'Senaste tester gröna':'Röda tester finns'):'Testdata saknas'}</strong><p>${testsOkand?'Testloggen kunde inte läsas.':tests.length+' testloggrader i den lästa vyn.'}</p></article><article class="domain-card"><h3>Modellkapacitet</h3><strong>${models.filter(k=>k.status==='working').length} verifierade</strong><p>${models.filter(k=>k.status!=='working').length} saknade eller med fel.</p></article><article class="domain-card"><h3>Ekonomi</h3><strong>${budget?.cap_sek!=null?thinMoney(budget.total_sek)+' / '+thinMoney(budget.cap_sek):'Budgetdata saknas'}</strong><p>Registrerad Zeus-budget denna månad.</p></article><article class="domain-card"><h3>Incidenter och skuld</h3><strong>${faultsOkand?'Status okänd (läsfel)':faults.length+' i felkön'}</strong><p>Teknisk skuld saknar ännu separat kontrakt och visas därför inte som ett påhittat tal.</p></article></div>`;
 }
 function renderAiWorkDashboard(){
  const host=$('aiWorkDashboard');if(!host)return;
@@ -105,7 +105,7 @@ function renderAiWorkDashboard(){
 }
 function renderDialogReadiness(){
  const host=$('dialogReadiness');if(!host)return;
- const rows=[['Zeus-data',thinReady],['Projektdata',commandProjectRows!==null],['Kostnadsdata',!!PF.budget],['Driftdata',!!driftStatusData],['AI-svarskontrakt',true]];
+ const rows=[['Zeus-data',thinReady],['Projektdata',commandProjectRows!==null],['Kostnadsdata',!!PF.budget],['Kördata',!!driftStatusData],['AI-svarskontrakt',true]];
  host.innerHTML=rows.map(([label,ok])=>`<div><span>${esc(label)}</span><span class="status-pill ${ok?'healthy':'unknown'}">${ok?'Tillgängligt':'Saknas'}</span></div>`).join('');
 }
 function refreshCommandDashboards(){renderExecutiveOverview();renderZeusDevelopment();renderAiWorkDashboard();renderDialogReadiness();}
@@ -115,7 +115,7 @@ $('dialogPrepare').onclick=async()=>{
  if(text.length<10){message.textContent='Skriv minst 10 tecken.';return;}
  const contexts=[...document.querySelectorAll('[data-dialog-context]:checked')].map(x=>x.dataset.dialogContext);
  if(!contexts.length){message.textContent='Välj minst en kontext.';return;}
- button.disabled=true;button.textContent='Zeus analyserar…';message.classList.remove('dialog-answer');message.textContent='Hämtar vald kontext och ber Växeln om ett verifierat svar…';
+ button.disabled=true;button.textContent='Zeus analyserar…';message.classList.remove('dialog-answer');message.textContent='Hämtar vald kontext och ber Modellvalet om ett verifierat svar…';
  try{
   const {data,error}=await sb.functions.invoke('zeus-dialog',{body:{contract_version:1,question:text,contexts,idempotency_key:'dialog-'+crypto.randomUUID()}});
   if(error)throw error;if(!data?.answer)throw new Error('Zeus lämnade inget verifierat svar.');
@@ -142,9 +142,6 @@ const dashboardRenderKeyOverview=renderKeyOverview;
 renderKeyOverview=function(...args){const out=dashboardRenderKeyOverview(...args);refreshCommandDashboards();return out;};
 const dashboardLoadPortfolio=loadPortfolio;
 loadPortfolio=async function(...args){const out=await dashboardLoadPortfolio(...args);refreshCommandDashboards();return out;};
-Object.assign(VIEW_LABELS,{zeus:'Zeus bygglogg',dialog:'Chat / röst'});
-Object.assign(VIEW_DESCRIPTIONS,{zeus:'Vad som är byggt, pågår, väntar på dig och ligger i backloggen, plus AI-arbete och systemhälsa.',dialog:'Förbered kontextbunden analys med text eller röst.'});
-for(const view of ['zeus','dialog'])if(!ZEUS_VYER.includes(view))ZEUS_VYER.push(view);
 const dashboardRefreshAll=refreshAll;
 refreshAll=async function(...args){const out=await dashboardRefreshAll(...args),view=resolveView(location.hash).view;if(bootedUserId){if(view==='zeus')await Promise.allSettled([loadTasks(),loadWorkers(),loadDriftStatus(),loadPortfolio(),loadKeys(),refreshReadStatus('zeus')]);if(view==='dialog')await Promise.allSettled([loadKeys(),loadPortfolio(),loadDriftStatus()]);}refreshCommandDashboards();return out;};
 refreshCommandDashboards();showView(location.hash);ritaFlikar();

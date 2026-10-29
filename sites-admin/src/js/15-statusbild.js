@@ -7,7 +7,7 @@ function ensureBlockerCard(){
  const anchor=$('attentionBody'),host=anchor&&(anchor.closest('section.card')||anchor.parentElement);
  if(!host||!host.parentElement)return null;
  const card=document.createElement('section');card.className='card';card.id='card-blockers';
- card.innerHTML='<h2>Kräver åtgärd</h2><div id="blockerBody" aria-live="polite"><span class="muted">Kontrollerar drift…</span></div>';
+ card.innerHTML='<h2>Kräver åtgärd</h2><div id="blockerBody" aria-live="polite"><span class="muted">Kontrollerar körningen…</span></div>';
  host.parentElement.insertBefore(card,host);
  return $('blockerBody');
 }
@@ -26,11 +26,11 @@ function blockerAktivtProjekt(projectId){
 function statusBlockers(){
  const current=[],history=[],unknown=[];
  const data=typeof thinData==='object'&&thinData?thinData:{};
- if(typeof thinLoaded==='undefined'||!thinLoaded)unknown.push('felkön, självtesterna och projekten');
+ if(typeof thinLoaded==='undefined'||!thinLoaded)unknown.push('fastnade uppdrag, självtesterna och projekten');
  else{
   const felko=data.zeus_felko;
-  if(!felko||felko.error)unknown.push('felkön');
-  else{const n=felko.rows.filter(r=>rowScope('zeus_felko',r)).length;if(n)current.push({text:n+(n===1?' uppdrag':' uppdrag')+' i felkön väntar på Kör igen eller Avfärda.',href:'#card-drift'});}
+  if(!felko||felko.error)unknown.push('fastnade uppdrag');
+  else{const n=felko.rows.filter(r=>rowScope('zeus_felko',r)).length;if(n)current.push({text:n+(n===1?' fastnat uppdrag väntar':' fastnade uppdrag väntar')+' på Kör igen eller Avfärda.',href:'#card-drift'});}
   // 133: ett projekt där budgeten inte räcker eller kostnadstaket stoppade ett bygge.
   const forlopp=data.zeus_projekt_forlopp;
   if(forlopp&&!forlopp.error)for(const r of forlopp.rows.filter(r=>r.kraver_atgard&&blockerAktivtProjekt(r.project_id)))current.push({text:'Projekt '+r.projekt+': '+r.kraver_atgard+' Höj budgeten eller minska scope.',href:'#card-project-v2'});
@@ -62,7 +62,7 @@ function renderBlockers(){
  if(current.length)html+='<h3>Aktuellt</h3><ul class="blockers">'+current.map(item).join('')+'</ul>';
  if(history.length)html+='<h3>Historiskt</h3><ul class="blockers">'+history.map(item).join('')+'</ul>';
  if(unknown.length)html+='<p class="muted">Inte kontrollerat ännu: '+esc(unknown.join(', '))+'. Okänt räknas inte som friskt.</p>';
- el.innerHTML=html||'<p>Inga aktuella blockerare i felkön, kön, projekten, filanalyserna eller nattens självtester.</p>';
+ el.innerHTML=html||'<p>Inga aktuella blockerare bland fastnade uppdrag, kön, projekten, filanalyserna eller nattens självtester.</p>';
 }
 async function loadBlockers(){
  renderBlockers();

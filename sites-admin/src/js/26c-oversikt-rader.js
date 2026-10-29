@@ -21,11 +21,11 @@ function oversiktProjektTal(projects,vantar,forloppOkant){
 const oversiktRaderStil=document.createElement('style');
 oversiktRaderStil.textContent=`
 .d2o-lage{display:grid;gap:8px;margin:0 0 14px}
-.d2o-lage a{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:space-between;border:1px solid var(--border);border-radius:10px;padding:10px 14px;background:var(--panel);color:var(--text);text-decoration:none}
-.d2o-lage a:hover{border-color:var(--accent)}
-.d2o-lage a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.d2o-lage a{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:space-between;border:1px solid var(--border);border-radius:10px;padding:10px 14px;background:var(--secondary);color:var(--text);text-decoration:none}
+.d2o-lage a:hover{border-color:var(--primary)}
+.d2o-lage a:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .d2o-lage b{font-weight:600}.d2o-lage span{font-variant-numeric:tabular-nums}
-.d2o-lage .dig{color:var(--amber);font-weight:600}
+.d2o-lage .dig{color:var(--warn);font-weight:600}
 .d2o-lage small{color:var(--muted);font-size:12px}
 `;
 document.head.append(oversiktRaderStil);
@@ -40,7 +40,7 @@ function oversiktZeusRadHtml(){
   const n=byggloggRakna(byggloggPoster(rader,karna,felko));
   const okanda=byggloggOkanda(!!al.error||arbetslageGammalt,karnaFel,felkoFel);
   const dig=n.dig>0||okanda.has('dig');
-  const länktext=arbetslageGammalt?'Synken är äldre än tre timmar →':'Zeus bygglogg →';
+  const länktext=!arbetslageGammalt?'Zeus bygglogg →':!rader.length?'Arbetsläget har inga rader; synktiden är okänd →':!senast?'Synktiden är okänd →':'Synken är äldre än tre timmar →';
   return '<a href="#zeus" data-oversikt-rad="zeus"><b>Zeus</b><span'+(dig?' class="dig"':'')+'>'+esc(oversiktZeusTal(n,okanda))+'</span><small>'+länktext+'</small></a>';
 }
 function oversiktProjektRadHtml(){
@@ -53,10 +53,12 @@ function oversiktProjektRadHtml(){
 }
 function oversiktRaderRita(){
   const vy=$('view-overview');if(!vy)return;
-  let box=vy.querySelector(':scope > .d2o-lage');
+  let box=vy.querySelector('.d2o-lage');
   if(!box){
     box=document.createElement('nav');box.className='d2o-lage';box.setAttribute('aria-label','Läget i korthet');
-    vy.prepend(box);
+    // Slice 4: raderna ligger under "Mer i översikten"; före ordningen hamnar de överst och flyttas sedan dit.
+    const mer=vy.querySelector(':scope > details.d2o-mer');
+    if(mer)mer.querySelector(':scope > summary').after(box);else vy.prepend(box);
   }
   const html=oversiktZeusRadHtml()+oversiktProjektRadHtml();
   if(box.dataset.ritad!==html){box.innerHTML=html;box.dataset.ritad=html;}
