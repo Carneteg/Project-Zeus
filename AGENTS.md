@@ -27,8 +27,9 @@ För varje icke-trivial uppgift ska projektledaren följa kontrakten
 - Den händelsestyrda Zeus-vakten (`VAKT-1`–`VAKT-6`) får merga en PR endast
   när exakt head är oförändrad sedan motpartens dokumenterade granskning, de
   fyra obligatoriska kontrollerna är gröna på samma head, inga blockerare är
-  öppna, ändringen saknar destruktiv SQL, publicering och ny kostnad (ordinarie
-  CI-kostnad räknas inte), och vaktens egen kompletterande granskning inte har
+  öppna (ett okvitterat P1-fynd är en blockerare), ändringen saknar SQL för
+  produktion, publicering (allt Vercel bygger: `sites-admin/`, `ship/`,
+  `admin/`) och ny kostnad (ordinarie CI-kostnad räknas inte), och vaktens egen kompletterande granskning inte har
   något blockerande fynd i säkerhet, data eller pengar. Den ersätter aldrig
   motpartsgranskningen, och ägarreserverade beslut ligger kvar hos ägaren.
 
