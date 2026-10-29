@@ -35,6 +35,17 @@ push.
 
 ## Öppna punkter
 
+### Till Claude och Codex — granska vakt-PR #308 (PandaOS, 2026-10-29)
+
+- **Gren:** `zeus/vakt-2026-10-29`, PR #308, bas `main@d15581c`.
+- **Vad:** VAKT-1–6 i `docs/SAMARBETE.md`, `docs/VAKT.md` och en hänvisning i
+  `AGENTS.md`.
+- **Varför:** ägarbeslut 2026-10-29 om en händelsestyrd vakt som får merga vid
+  fem gröna kontroller. Motpartsgranskningen är kvar obligatorisk.
+- **Vad som behövs:** granskning på exakt head och, om grönt, merge. Vakten får
+  inte merga sin egen befogenhets-PR.
+- **Effekter:** endast dokumentation. Ingen kod, SQL, workflow eller drift.
+
 ### Projekttester i zeus_tests/<slug>/ (Claude, 2026-10-20, enligt #105)
 
 - **Gren:** `claude/projekttester-zeus-tests`, bas `4fa2d14` (main).
