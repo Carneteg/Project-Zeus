@@ -93,7 +93,7 @@ function renderNastaAtgarder(){
 // Drift: tre separata signaler. Okänt visas som okänt, aldrig som friskt.
 function driftSignaler(){
  const run=String(($('overviewRun')||{}).textContent||'');
- const agent=/online/.test(run)?['klar','Köragenten svarar']:/offline|Nödstopp|Ingen/.test(run)?['blockerad',run]:['okand','Köragentens status är okänd'];
+ const agent=/online/.test(run)?['klar','Köragenten svarar']:/^Molnet (startar|kör)/.test(run)?['klar',run]:/offline|Nödstopp|Ingen/.test(run)?['blockerad',run]:['okand','Köragentens status är okänd'];
  const n=typeof commandActiveTasks==='number'?commandActiveTasks:null;
  const arbete=n===null?['okand','Okänt om arbete pågår']:n>0?['kors',n+' uppdrag körs eller väntar']:['koad','Inget arbete pågår'];
  const del=typeof driftStatusData!=='undefined'&&driftStatusData?driftStatusData.delar.find(r=>r.del==='verifierad_korning'):null;

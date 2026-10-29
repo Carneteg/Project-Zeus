@@ -153,7 +153,7 @@ CHECKSUMS = {
     "rpc/zeus_utskick_svar_hanterad.response.schema.json": "158f164034a6724ea3b3e119a7b105e74327703839b437c260dae4c5f7a2b6a5",
     "rpc/zeus_projektmal_satt.args.schema.json": "8a3227301709f6a9be91e0b3ae427a8b22e0d805d17a181bf56d53378e0737bc",
     "views/zeus_projekt_mal.row.schema.json": "b4a9ba94195e5dc1d4514a6f98df8f381f44acdc9777d2d639a05d1bccb4a2c3",
-    "sites-access.json": "b52a99e8fca36b2d41adc53b505ca277671cdde1fb01a010d735f22413630056",
+    "sites-access.json": "b080648022f59fcdf8d50c568497f79ec9d19c082cf9f9b6a713bfee9db70314",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
     "storage/zeus-projektfiler.json": "df3802be5792fe94066be8d6c6620912bed29bf483df65a9503be02fd0bd8140",
     "zeus-dialog/error.schema.json": "3f47102ec9b9c0444b8367e36939d8feed891ce46ca327bb546629b55beef2c2",
