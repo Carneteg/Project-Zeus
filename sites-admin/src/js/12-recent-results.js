@@ -28,7 +28,7 @@ function taskSek(v){return v==null?'Kostnad saknas':Number(v).toLocaleString('sv
 function taskDatum(v){if(!v)return 'okänt datum';const d=new Date(v);return isNaN(d)?'okänt datum':d.toLocaleString('sv-SE',{dateStyle:'medium',timeStyle:'short'});}
 function renderRecentResults(tasks,expanded=new Set()){
   if(!tasks.length)return 'Inga avslutade uppdrag bland de senaste 50. <a href="#card-tasks">Visa uppdragen</a>';
-  const labels={completed:'Klart',failed:'Fastnat',aborted:'Avbrutet',cancelled:'Avbrutet'};
+  const labels={completed:'Klart',failed:'Fastnat',aborted:'Avslaget',cancelled:'Avslaget'};
   return '<div class="recent-results">'+tasks.map(t=>{
     const result=String(t.result||t.error||'Inget resultat registrerat');
     const preview=t.status==='failed'?'Körningen misslyckades. Visa detaljer för felmeddelandet.':result;
@@ -37,7 +37,7 @@ function renderRecentResults(tasks,expanded=new Set()){
   }).join('')+'</div>';
 }
 // Tre statusvärden (Klart, Pågår, Behöver dig) plus undantaget Fastnat; detaljen står inom parentes (slice 6).
-function taskStatusLabel(status){return ({pending:'Pågår (i kö)',claimed:'Pågår (startar)',running:'Pågår',waiting_approval:'Behöver dig',completed:'Klart',failed:'Fastnat',aborted:'Avbrutet',cancelled:'Avbrutet',done_test:'Klart (test)'})[status]||'Okänd status';}
+function taskStatusLabel(status){return ({pending:'Pågår (i kö)',claimed:'Pågår (startar)',running:'Pågår',waiting_approval:'Behöver dig',completed:'Klart',failed:'Fastnat',aborted:'Avslaget',cancelled:'Avslaget',done_test:'Klart (test)'})[status]||'Okänd status';}
 function renderTaskCards(tasks,expanded=new Set()){
   if(!tasks.length)return '<p class="muted">Inga uppdrag matchar filtret eller sökningen.</p>';
   return '<div class="task-cards">'+tasks.map(t=>{
@@ -112,7 +112,7 @@ function evText(ev) {
     case "agent_completed": return { t: "Klar", pre: d.summary };
     case "agent_no_action": return { t: `Steg ${d.step ?? "?"} · inget verktyg valdes`, pre: d.text };
     case "agent_bad_arguments": return { t: `Steg ${d.step ?? "?"} · felaktiga argument`, pre: d.error };
-    case "agent_aborted": return { t: `Avbruten (steg ${d.step ?? "?"})`, pre: null };
+    case "agent_aborted": return { t: `Avslaget (steg ${d.step ?? "?"})`, pre: null };
     case "agent_verification_failed": return { t: "Verifiering underkänd — försöker igen", pre: d.feedback };
     case "agent_verification_exhausted": return { t: "Verifiering gav upp", pre: JSON.stringify(d) };
     case "approval_requested": return { t: `Väntar godkännande: ${d.action ?? ""}`, pre: d.reason };
