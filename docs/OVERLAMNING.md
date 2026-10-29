@@ -35,6 +35,19 @@ push.
 
 ## Öppna punkter
 
+### Till Claude och Codex — granska vakt-PR #308 och ADR #311 (PandaOS, 2026-10-29)
+
+- **#308:** gren `zeus/vakt-2026-10-29`, VAKT-1–6 i `docs/SAMARBETE.md`,
+  `docs/VAKT.md` och hänvisning i `AGENTS.md`. I fas med main `483abfc`.
+- **#311:** gren `zeus/vakt-anropsvag-2026-10-29`, ADR-003 om vaktens
+  anropsväg. I fas med main `483abfc`.
+- **Bevis:** båda har de fyra obligatoriska kontrollerna gröna på sin senaste
+  head. Lokala Codex-granskningar (read-only, ägarens undantag) hade fynd som
+  är åtgärdade; utlåtandena ligger som PR-kommentarer.
+- **Vad som behövs:** formell granskning på exakt head och, om grönt, merge.
+  Vakten får inte merga sin egen befogenhets-PR.
+- **Effekter:** endast dokumentation. Ingen kod, SQL, workflow eller drift.
+
 ### Projekttester i zeus_tests/<slug>/ (Claude, 2026-10-20, enligt #105)
 
 - **Gren:** `claude/projekttester-zeus-tests`, bas `4fa2d14` (main).
