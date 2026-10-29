@@ -20,7 +20,7 @@ const tasks=[
  {board_project_id:P,source:'projekt',projekt_typ:'marknad',status:'completed',goal:'Inlägg'},
  {board_project_id:P,source:'stripe:aterbetalning:1',status:'pending',goal:'Återbetalning'},
  {board_project_id:P,source:'board',status:'completed',goal:'Styrelsen'},
- {board_project_id:P,source:'projekt',status:'cancelled',goal:'Avbrutet'},
+ {board_project_id:P,source:'projekt',status:'cancelled',goal:'Avslaget'},
  {board_project_id:'annat',source:'projekt',status:'running',goal:'Får inte läcka'}];
 const karta=[{namn:'Sida',status:'finns'},{namn:'Sms',status:'saknas'},{namn:'Betalning',status:'delvis'}];
 const tillagg=[{text:'Sök',status:'mottagen'},{text:'Mobil',status:'byggs'},{text:'Inloggning',status:'verifierad'},{text:'Gammalt',status:'ersatt'}];
@@ -33,7 +33,7 @@ assert.equal(t('produkt','backlogg'),'Sök');
 assert.equal(t('marknad','byggt'),'Inlägg');
 assert.equal(t('forsaljning','pagar'),'Återbetalning');
 assert.equal(u.support.byggt.length+u.support.pagar.length+u.support.backlogg.length,0);
-assert(!JSON.stringify(u).includes('Får inte läcka')&&!JSON.stringify(u).includes('Styrelsen')&&!JSON.stringify(u).includes('Avbrutet'));
+assert(!JSON.stringify(u).includes('Får inte läcka')&&!JSON.stringify(u).includes('Styrelsen')&&!JSON.stringify(u).includes('Avslaget'));
 u=ctx.projektOmradePoster(P,U,null,[]);
 assert.equal(t('produkt','byggt'),'Gammalt bygge','utan systemkarta (känt) räknas klara bygguppdrag som byggt');
 assert.equal(u.okanda.size,0,'allt underlag känt ger inga okända kolumner');

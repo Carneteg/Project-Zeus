@@ -24,6 +24,12 @@ assert.strictEqual(ctx.uploadOutcome({lage:'ofullstandigt',uppdrag_status:'compl
 assert.strictEqual(ctx.uploadOutcome({lage:'utan_ide',uppdrag_status:'completed'}).lage,'vantar_dig');
 assert.strictEqual(ctx.uploadOutcome({lage:'ide_skapad'}).lage,'klar');
 assert.strictEqual(ctx.uploadOutcome({lage:'analyseras',uppdrag_status:'pending'}).lage,'koad');
+// Tobias 2026-10-29: cancelled och aborted heter Avslaget (som avslagen i 105), skilt från misslyckat.
+assert.strictEqual(ctx.uploadOutcome({lage:'analyseras',uppdrag_status:'cancelled'}).text,'Analysen avslogs');
+assert.strictEqual(ctx.uploadOutcome({lage:'analyseras',uppdrag_status:'aborted'}).text,'Analysen avslogs');
+assert.strictEqual(ctx.uploadOutcome({lage:'analyseras',uppdrag_status:'failed'}).text,'Analysen misslyckades');
+p=P({status:'analys',rond_uppdrag:[{roll:'expert',status:'cancelled'}]});assert.strictEqual(p.lage,'blockerad');assert(p.orsak.includes('avslogs'),p.orsak);
+p=P({status:'analys',board_uppdrag_status:'aborted'});assert(p.orsak.includes('Styrelsens uppdrag avslogs'),p.orsak);
 // En sammanfattning: idéer, blockerade analyser och uppdragsgodkännanden räknas ihop, okänt redovisas.
 vm.runInContext("var ideaReady=true,ideaRows=[{status:'vantar_godkannande',titel:'Nordic JobMatch'},{status:'analys',rond_uppdrag:[{roll:'board',status:'failed',i_felko:true}]}],commandApprovalCount=0,PF={loaded:true,requests:[]},ideaUploadCheckedAt=1,ideaUploadRows=[]",ctx);
 let s=ctx.beslutSammanfattning();
