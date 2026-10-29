@@ -143,7 +143,8 @@
     "167",
     "168",
     "169",
-    "170"
+    "170",
+    "175"
   ],
   "driftordning": {
     "131": "Före installation måste även claim_specific_task_ws i migration 158 få samma zeus_uppdrag_projekt_saknas-villkor; annars får 131 inte installeras i drift. Om 172 är installerad ska även zeus_moln_nasta_uppdrag få samma villkor, annars begärs och betalas molnkörningar för uppdrag som inte kan claimas.",
@@ -168,6 +169,7 @@
     "170": "Kör sist i den fullständiga ordnade kedjan 160 → 170 (efter 169). Rättar Claudes DB-granskning av 167 och Codex P1 på #263 (2026-10-27): bindning bara av ett pending bygge som aldrig claimats, molnguarden prövar identitet vid INSERT/identitetsbyte så zeus_moln_bygge_svep inte kan fastna, misslyckad kan bokas utan grön preview bara när körningen saknar molnrad eller har terminalt opublicerade rader, och zeus_v5_pilot_avbryt frisläpper en kedja som aldrig dispatchades och vars bundna bygge stoppades före claim. Kräver full CI, oberoende Codex-granskning på exakt head och isolerat prov före produktion. Ingen aktivering.",
     "172": "Kör efter 171. Ingenting slås på: exekverare.molnet är av. Före aktivering: Codex del i molnflödet (korning_id som indata, zeus_moln_start före claim, zeus_moln_klar i finally), pg_net påslaget och GitHub-token zeus_github_dispatch i Vault (Tobias), samt att miljön zeus-cloud inte kräver manuellt godkännande per körning. Om 131 redan är i drift måste zeus_moln_nasta_uppdrag få 131:s zeus_uppdrag_projekt_saknas-villkor i samma installation; annars får 172 inte installeras i drift.",
     "173": "Kör efter 172. Lägger bara till docs/rad i sökvägsregeln zeus_cloud_files_path_check (047), så att molnet kan spara Rådets analyser (cloud_runtime.py PREFIXES sedan 3604b72). Självtest zeus_selftest_moln_rad_filer 3/3. Inga data ändras.",
-    "174": "Kör efter 172. Rättar zeus_moln_nasta_uppdrag: en molnkörning som begärdes före ägarens senaste Kör igen (agent_events felko_kor_igen, 042) spärrar inte längre uppdraget, eftersom Kör igen nollställer forsok. Delindex agent_events_felko_kor_igen. Självtest zeus_selftest_moln_kor_igen 4/4. Inga data ändras. Om 131 installeras senare ska 131:s zeus_uppdrag_projekt_saknas-villkor in i denna definition (se 131)."
+    "174": "Kör efter 172. Rättar zeus_moln_nasta_uppdrag: en molnkörning som begärdes före ägarens senaste Kör igen (agent_events felko_kor_igen, 042) spärrar inte längre uppdraget, eftersom Kör igen nollställer forsok. Delindex agent_events_felko_kor_igen. Självtest zeus_selftest_moln_kor_igen 4/4. Inga data ändras. Om 131 installeras senare ska 131:s zeus_uppdrag_projekt_saknas-villkor in i denna definition (se 131).",
+    "175": "Kör efter 174. Höjer bara zeus_klasser.max_tokens_tak för skriva från 8000 till 16000 (Tobias 2026-10-29), så att The boards memo inte stoppas vid max_tokens. Routning och budgettak oförändrade. Loggas i zeus_installning_logg och kan ångras. Självtest zeus_selftest_skriva_tak 2/2."
   }
 }
