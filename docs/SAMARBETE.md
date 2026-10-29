@@ -511,10 +511,10 @@ modellkostnad.
 - **Skrivägare:** PandaOS; bas `main@d15581c`; gren `zeus/vakt-2026-10-29`.
 - **Scope:** `docs/SAMARBETE.md`, `docs/VAKT.md` och `AGENTS.md`. Ingen kod,
   SQL, workflow eller drift.
-- **Ägarbeslut 2026-10-29:** händelsestyrd vakt med merge-rätt vid fem gröna
-  kontroller; motpartsgranskningen är kvar obligatorisk; minne i repot; inget
-  dygnstak för merges; ingen pilotvecka. Anropsvägen för Claude/Codex utreds
-  separat som beslutsunderlag.
+- **Ägarbeslut 2026-10-29:** händelsestyrd vakt med merge-rätt när fem villkor
+  håller, varav de fyra obligatoriska kontrollerna är ett; motpartsgranskningen
+  är kvar obligatorisk; minne i repot; inget dygnstak för merges; ingen
+  pilotvecka. Anropsvägen för Claude/Codex utreds separat som beslutsunderlag.
 - **Acceptans:** VAKT-1–6 införda, `docs/VAKT.md` skapad, ingen befintlig
   grind försvagad. PR:en kräver granskning av Claude eller Codex före merge;
   vakten får inte ge sig själv befogenhet.
