@@ -48,6 +48,7 @@ jobs:
           node sites-admin/test-oversikt-beslut.cjs
           node sites-admin/test-sanering.cjs
           node sites-admin/test-systemkarta.cjs
+          node sites-admin/test-mandat-research.cjs
           node sites-admin/test-leveranssteg.cjs
           node sites-admin/test-idekostnad.cjs
           node sites-admin/test-process.cjs
