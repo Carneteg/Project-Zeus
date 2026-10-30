@@ -1,6 +1,6 @@
 # Fördelaren: AI som föreslår kostnadsfördelningen (design, 2026-10-30)
 
-**Status:** design för Tobias granskning. Inget är byggt eller installerat.
+**Status:** godkänd av Tobias 2026-10-30. Migration 180 är i drift (skuggläge till 2026-11-27). Leverans 3 finns i workern; den körs först när ett `[FORDELNING]`-uppdrag läggs, vilket kräver Tobias ja.
 
 ## Tobias beslut 2026-10-30
 
@@ -90,11 +90,23 @@ Det är ingen modellträning. Fördelaren lär sig av sina egna utfall genom att
 
 ## Leveranser i ordning
 
-1. Detta dokument (PR, bara text).
-2. Migration 180 (tabeller, funktioner, inställningar och självtest), kontrakt och CHECKSUMS.
-3. Agentprompter för fördelaren och erbjudandestrategen, och workerns steg i skuggläge.
+1. Detta dokument (#337, klar).
+2. Migration 180 (tabeller, funktioner, inställningar och självtest), kontrakt och CHECKSUMS (#338, klar).
+3. Agentprompter för fördelaren och erbjudandestrategen, och workerns steg i skuggläge (se nedan).
 4. Rutor i Kommandobryggan.
-5. Drift av 180 med Tobias ja. Skuggperioden startar samma dag.
+5. Drift av 180 med Tobias ja (#339, klar 2026-10-30). Skuggperioden startade samma dag.
+
+## Leverans 3: agenterna och workerns steg
+
+- **Prompterna** finns i `contracts/fordelning/agenter/`: `fordelaren.json` (sex roller med riskveto) och `erbjudandestrategen.json` (sex punkter med Stark, Oklar eller Svag). Workern vägrar en text vars kontrollsumma inte stämmer.
+- **Ett `[FORDELNING]`-uppdrag** gör så här:
+  1. Workern läser läget (`zeus_fordelning_lage`) och taket (`zeus_boardos_tal`). Är fördelaren avstängd, eller går något inte att läsa, misslyckas uppdraget utan modellanrop.
+  2. Den läser öppna projekt (`board_projects`), godkända och bokförda inköp per månad (`board_ledger`), verifierade intäkter per månad (`board_revenue`) och de senaste förslagen, boardbesluten och utfallen.
+  3. Agenten får båda texterna och underlaget som data efter målet, och bara ett verktyg: `fordelning_spara`.
+  4. Databasen prövar taket, projekten och formen. I skuggläge flyttar förslaget inga pengar.
+- **Erbjudandestrategen** körs som steg 4 i samma uppdrag, inte som ett eget modellanrop. Ett eget anrop kan läggas till senare om utfallen visar att det behövs.
+- **Start:** inget schema är skapat. Ett uppdrag med målet `[TEXTLÄGE] [FORDELNING] Föreslå månadens fördelning.` läggs först när Tobias säger ja. Ett skriv-uppdrag kostar några kronor och räknas mot taket som vanligt.
+- **Kvar:** boardens beslut i ett eget steg (`zeus_fordelning_besluta`), mätning av utfall (`zeus_fordelning_utfall_spara`) och rutorna i Kommandobryggan.
 
 ## Utanför
 
