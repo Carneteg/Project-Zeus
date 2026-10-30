@@ -2464,7 +2464,7 @@ function renderNastaAtgarder(){
 // Drift: tre separata signaler. Okänt visas som okänt, aldrig som friskt.
 function driftSignaler(){
  const run=String(($('overviewRun')||{}).textContent||'');
- const agent=/online/.test(run)?['klar','Köragenten svarar']:/offline|Nödstopp|Ingen/.test(run)?['blockerad',run]:['okand','Köragentens status är okänd'];
+ const agent=/online/.test(run)?['klar','Köragenten svarar']:/^Molnet (startar|kör)/.test(run)?['klar',run]:/offline|Nödstopp|Ingen/.test(run)?['blockerad',run]:['okand','Köragentens status är okänd'];
  const n=typeof commandActiveTasks==='number'?commandActiveTasks:null;
  const arbete=n===null?['okand','Okänt om arbete pågår']:n>0?['kors',n+' uppdrag körs eller väntar']:['koad','Inget arbete pågår'];
  const del=typeof driftStatusData!=='undefined'&&driftStatusData?driftStatusData.delar.find(r=>r.del==='verifierad_korning'):null;
@@ -4484,6 +4484,28 @@ $("schCreate").onclick = async () => {
   toast("Schema skapat och pausat. Aktivera först efter att du granskat uppdraget."); loadSchedules();
 };
 
+// Molnagenten startar per uppdrag och nollställer last_seen_at till 1970 efter varje körning
+// (cloud_runtime.py), så att PC:n inte spärras. Dess läge läses därför ur senaste molnkörningen
+// (zeus_moln_korningar, 172), inte ur hjärtslaget.
+const KOR_MOLN_VILAR="Molnet startar vid behov",KOR_MOLN_KOR="Molnet kör ett uppdrag";
+function molnSenast(t){const d=t?new Date(t):null;return d&&d.getTime()>86400000?d:null;}
+function molnLage(cloud,korning){
+  if(!cloud)return {redo:false,text:"Inte aktiverad"};
+  if(!cloud.enabled)return {redo:false,text:"Stoppad · kod "+(cloud.version||"okänd")};
+  const aktiv=korning&&(korning.status==="begard"||korning.status==="startad");
+  const tid=korning?molnSenast(korning.klar_at||korning.startad_at||korning.begard_at):null;
+  const senast=!korning?"inga molnkörningar än":"senaste körning "+(tid?tid.toLocaleString("sv-SE"):"okänd tid")+" ("+({begard:"begärd",startad:"startad",klar:"klar",misslyckad:"misslyckad",avbruten:"avbruten"}[korning.status]||korning.status)+")";
+  return {redo:true,aktiv:!!aktiv,text:(aktiv?"Kör ett uppdrag nu":"Aktiverad, startar vid behov")+" · "+senast+" · kod "+(cloud.version||"okänd")+". En körning är inte bevis på ett slutfört uppdrag."};
+}
+function korLageText(rows,korning,now=Date.now()){
+  const active=(rows||[]).filter(w=>w.enabled);
+  if(!(rows||[]).length)return "Ingen köragent registrerad";
+  if(!active.length)return "Nödstopp aktiverat";
+  if(active.some(w=>w.name!=="zeus-cloud"&&molnSenast(w.last_seen_at)&&(now-molnSenast(w.last_seen_at).getTime())<90000))return "Köragent online";
+  const m=molnLage((rows||[]).find(w=>w.name==="zeus-cloud"),korning);
+  return m.redo?(m.aktiv?KOR_MOLN_KOR:KOR_MOLN_VILAR):"Köragent offline";
+}
+
 // En avstängd köragent som inte är molnet är en rest (ersatt PC-worker, pensionerad Kain,
 // engångsprov). Den visas hopfälld och utan startknapp: ett klick skulle annars väcka en andra
 // exekverare. Molnet visas alltid med sin nödstoppsknapp.
@@ -4498,30 +4520,31 @@ function koragentPension(w) {
 
 async function loadWorkers() {
   const generation=bootGeneration;
-  const { data, error } = await sb.from("agent_workers").select("*").order("name");
+  const [{ data, error }, moln] = await Promise.all([sb.from("agent_workers").select("*").order("name"),
+    sb.from("zeus_moln_korningar").select("status,begard_at,startad_at,klar_at").order("begard_at",{ascending:false}).limit(1)]);
   if(generation!==bootGeneration)return;
+  const korning=moln&&!moln.error?(moln.data||[])[0]||null:null;
   const el = $("workers");
   const active=(data||[]).filter(w=>w.enabled);
-  $("overviewRun").textContent=error?"Status kunde inte hämtas":!(data||[]).length?"Ingen köragent registrerad":!active.length?"Nödstopp aktiverat":active.some(w=>w.last_seen_at&&(Date.now()-new Date(w.last_seen_at).getTime())<90000)?"Köragent online":"Köragent offline";
+  $("overviewRun").textContent=error?"Status kunde inte hämtas":korLageText(data,korning);
   updateCommandOverview();if(typeof renderDriftSignaler==="function")renderDriftSignaler();
   if (error) { el.innerHTML = `<span class="muted">Åtkomst nekad eller fel: ${esc(error.message)}</span>`; return; }
   if (!data.length) { el.innerHTML = `<span class="muted">Inga köragenter registrerade än.</span>`; return; }
   const cloud = data.find(w => w.name === "zeus-cloud");
-  $("cloudState").textContent = !cloud
-    ? "Inte aktiverad"
-    : `${cloud.enabled ? "Aktiverad" : "Stoppad"} · senaste kontakt ${cloud.last_seen_at ? new Date(cloud.last_seen_at).toLocaleString() : "saknas"} · kod ${cloud.version || "okänd"}. Se workerstatus nedan; heartbeat är inte bevis på ett slutfört uppdrag.`;
+  $("cloudState").textContent = molnLage(cloud,korning).text;
   if(typeof renderBlockers==="function")renderBlockers();
   $("updateState").textContent = "Molnet kör alltid den senaste koden på main. Det finns ingen lokal köragent att uppdatera.";
   const pensionerade = data.filter(w => koragentPension(w));
   const kvar = data.filter(w => !koragentPension(w));
   el.innerHTML = kvar.map(w => {
-    const last = w.last_seen_at ? new Date(w.last_seen_at) : null;
+    const last = molnSenast(w.last_seen_at);
     const secs = last ? Math.round((Date.now() - last.getTime())/1000) : null;
     const alive = secs !== null && secs < 90;
+    const molnet = w.name === "zeus-cloud" && w.enabled && !alive;
     return `<div class="row" style="justify-content:space-between; padding:6px 0">
       <div>
         <b>${esc(w.name)}</b>
-        <span class="muted"> · ${alive ? "🟢 online" : "⚪ offline"}${secs!==null?` (${secs}s sedan)`:""}${w.version ? ` · kod <code>${esc(w.version)}</code>` : ""}</span><br>
+        <span class="muted"> · ${alive ? "🟢 online" : molnet ? "☁️ startar vid behov" : "⚪ offline"}${secs!==null?` (${secs}s sedan)`:""}${w.version ? ` · kod <code>${esc(w.version)}</code>` : ""}</span><br>
         <span class="switch ${w.enabled?"on":"off"}">${w.enabled?"AKTIV":"NÖDSTOPPAD"}</span>
       </div>
       <button data-worker="${w.id}" data-enabled="${w.enabled}" class="${w.enabled?"danger":"primary"}">
@@ -5012,7 +5035,7 @@ function updateCommandOverview(){
  if(!$('commandSystemTitle'))return;
  const run=$('overviewRun').textContent.trim(),sync=$('syncStatus').textContent.trim(),budget=$('overviewBudget').textContent.trim(),time=$('overviewTime').textContent.trim();
  $('commandRun').textContent=run||'Status saknas';$('commandSync').textContent=sync||'Kontroll väntar';$('commandBudget').textContent=budget||'Budgetdata saknas';$('commandTime').textContent=time||'Tidsdata saknas';
- const online=run==='Köragent online'&&sync.startsWith('Kontakt med Zeus '),offline=run==='Köragent offline'||run==='Nödstopp aktiverat',error=sync.startsWith('Delvis uppdaterad')||sync.startsWith('Uppdateringen avbröts')||sync.startsWith('Anslutningsfel')||sync.startsWith('Viss status kunde inte')||sync.startsWith('Kunde inte')||sync.startsWith('Offline')||run==='Status kunde inte hämtas';
+ const online=(run==='Köragent online'||run==='Molnet startar vid behov'||run==='Molnet kör ett uppdrag')&&sync.startsWith('Kontakt med Zeus '),offline=run==='Köragent offline'||run==='Nödstopp aktiverat',error=sync.startsWith('Delvis uppdaterad')||sync.startsWith('Uppdateringen avbröts')||sync.startsWith('Anslutningsfel')||sync.startsWith('Viss status kunde inte')||sync.startsWith('Kunde inte')||sync.startsWith('Offline')||run==='Status kunde inte hämtas';
  const box=document.querySelector('.command-status');box.dataset.state=error?'error':offline?'offline':online?'online':'unknown';
  $('commandSystemTitle').textContent=error?'Kontrollen är ofullständig.':offline?'Zeus behöver uppmärksamhet.':online?'Zeus har kontakt.':'Körläget kontrolleras.';
  $('commandSystemDesc').textContent=error?'Några uppgifter kunde inte verifieras. Se Kör innan du drar slutsatser.':offline?'Köragenten kör inte som förväntat. Öppna Kör för orsak och åtgärd.':online?'Köragenten svarar och datakontakten är verifierad. Beslut och externa åtgärder kräver fortsatt ditt godkännande.':'En sparad status är inte bevis på att arbetet kör just nu.';
@@ -5107,7 +5130,7 @@ document.addEventListener('click',e=>{const a=e.target.closest?.('a[href^="#"]')
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-30-kommandobryggan-molnet-v2";
+const SITE_BUILD = "2026-10-30-kommandobryggan-molnstatus-v2";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -6273,7 +6296,7 @@ function d2Kr(v){return Number.isFinite(Number(v))?Math.round(Number(v)).toLocal
 function d2KortFel(fel){const f=String(fel||'');if(/ZEUS_PRODUKTER_REPO/.test(f))return 'saknar produkt-repo';return f.length>70?f.slice(0,67)+'…':f;}
 const D2_UPPDRAG={failed:['Fastnat','fel'],completed:['Klart','klar'],running:['Pågår','pagar'],claimed:['Pågår','pagar'],pending:['Pågår (i kö)',''],queued:['Pågår (i kö)',''],aborted:['Avslaget',''],cancelled:['Avslaget','']};
 function d2Felko(){const d=typeof thinData==='object'&&thinData?thinData.zeus_felko:null;return d&&!d.error?d.rows:null;}
-function d2AgentKorbar(){const a=String(($('overviewRun')||{}).textContent||'').trim().toLowerCase();return a==='köragent online';}
+function d2AgentKorbar(){const a=String(($('overviewRun')||{}).textContent||'').trim().toLowerCase();return a==='köragent online'||a==='molnet startar vid behov'||a==='molnet kör ett uppdrag';}
 // Senaste misslyckade uppdraget för projektet som ligger i felkön; bara det kan köras igen härifrån.
 // Projektets uppdrag läses via båda kopplingarna (board_project_id och projekt_id, 081) av 24c; null medan de hämtas.
 function d2ProjektUppdrag(pid){return typeof projektUppdragLas==='function'?projektUppdragLas(pid):null;}
@@ -6374,7 +6397,7 @@ function d2Status(){
  const agent=($('overviewRun')?.textContent||'').trim(),sync=($('syncStatus')?.textContent||'').trim();
  const a=$('d2Agent'),ap=$('d2AgentPrick'),s=$('d2Sync'),sp=$('d2SyncPrick');if(!a||!s)return;
  a.textContent=agent||'Köragent okänd';
- ap.className=/online/i.test(agent)?'ok':/offline|nödstopp|nekad|kunde inte/i.test(agent)?'fel':'varn';
+ ap.className=/online|^Molnet (startar|kör)/i.test(agent)?'ok':/offline|nödstopp|nekad|kunde inte/i.test(agent)?'fel':'varn';
  const tid=sync.match(/(\d{1,2}:\d{2})(:\d{2})?\s*$/);
  const ok=tid&&/^Kontakt med Zeus/.test(sync);
  s.textContent=ok?'Synkad '+tid[1]:(sync||'Ansluter');
@@ -7320,7 +7343,7 @@ function oversiktHanderNu(){
 // Tre siffror. Värdet är text; okänt skrivs "Okänt", aldrig 0.
 function oversiktSiffror(){
  const run=String(($('overviewRun')||{}).textContent||'').trim();
- const kor=run==='Köragent online'?{varde:'Ja',text:'Köragenten svarar'}:run==='Nödstopp aktiverat'?{varde:'Nej',text:'Nödstoppet är på'}:run==='Köragent offline'||run==='Ingen köragent registrerad'?{varde:'Nej',text:run}:{varde:'Okänt',text:run||'Kontrollerar köragenten…'};
+ const kor=run==='Köragent online'?{varde:'Ja',text:'Köragenten svarar'}:run==='Molnet startar vid behov'||run==='Molnet kör ett uppdrag'?{varde:'Ja',text:run}:run==='Nödstopp aktiverat'?{varde:'Nej',text:'Nödstoppet är på'}:run==='Köragent offline'||run==='Ingen köragent registrerad'?{varde:'Nej',text:run}:{varde:'Okänt',text:run||'Kontrollerar köragenten…'};
  const b=typeof PF==='undefined'?null:PF.budget;
  const harBudget=b&&b.cap_sek!=null&&Number.isFinite(Number(b.total_sek))&&Number.isFinite(Number(b.cap_sek))&&Number(b.cap_sek)>0;
  const budget=harBudget?{varde:thinMoney(b.total_sek),text:'av '+thinMoney(b.cap_sek),andel:Math.min(1,Number(b.total_sek)/Number(b.cap_sek))}:{varde:'Okänt',text:'Budgeten kunde inte verifieras',andel:null};
