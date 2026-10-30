@@ -138,6 +138,22 @@
       "anmarkning": "Budget för uppdrag utan egen budget (Tobias 2026-10-12: 10 kr). 0 = inga modellanrop utan egen budget."
     },
     {
+      "id": "uppdrag.idebevakning_budget_sek",
+      "omrade": "budgetar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "uppdrag.idebevakning_budget_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Budget",
+        "falt": "uppdrag.idebevakning_budget_sek"
+      },
+      "angra": true,
+      "status": "migration 178",
+      "sites": "att_bygga",
+      "anmarkning": "Budget för idébevakningsuppdrag från schema med [IDÉBEVAKNING] (Tobias 2026-10-30, förslag 25 kr). Övriga uppdrag får standardbudgeten."
+    },
+    {
       "id": "uppdrag.budget",
       "omrade": "budgetar",
       "kalla": {

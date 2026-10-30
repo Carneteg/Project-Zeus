@@ -145,7 +145,8 @@
     "167",
     "168",
     "169",
-    "170"
+    "170",
+    "178"
   ],
   "driftordning": {
     "131": "Före installation måste även claim_specific_task_ws i migration 158 få samma zeus_uppdrag_projekt_saknas-villkor; annars får 131 inte installeras i drift. Om 172 är installerad ska även zeus_moln_nasta_uppdrag få samma villkor, annars begärs och betalas molnkörningar för uppdrag som inte kan claimas.",
@@ -172,6 +173,7 @@
     "173": "Kör efter 172. Lägger bara till docs/rad i sökvägsregeln zeus_cloud_files_path_check (047), så att molnet kan spara Rådets analyser (cloud_runtime.py PREFIXES sedan 3604b72). Självtest zeus_selftest_moln_rad_filer 3/3. Inga data ändras.",
     "174": "Kör efter 172. Rättar zeus_moln_nasta_uppdrag: en molnkörning som begärdes före ägarens senaste Kör igen (agent_events felko_kor_igen, 042) spärrar inte längre uppdraget, eftersom Kör igen nollställer forsok. Delindex agent_events_felko_kor_igen. Självtest zeus_selftest_moln_kor_igen 4/4. Inga data ändras. Om 131 installeras senare ska 131:s zeus_uppdrag_projekt_saknas-villkor in i denna definition (se 131).",
     "175": "Kör efter 174. Höjer bara zeus_klasser.max_tokens_tak för skriva från 8000 till 16000 (Tobias 2026-10-29), så att The boards memo inte stoppas vid max_tokens. Routning och budgettak oförändrade. Loggas i zeus_installning_logg och kan ångras. Självtest zeus_selftest_skriva_tak 2/2.",
-    "177": "Kör efter 175. Höjer budget.manadstak_totalt_sek 500 → 2500 och arbetsytorna zeus (≥ 1500) och projekt (≥ 1000) (Tobias 2026-10-29). Höjer bara, sänker aldrig. Standardbudgeten per uppdrag är oförändrad. Loggas och kan ångras. Självtest zeus_selftest_budget_2500 3/3."
+    "177": "Kör efter 175. Höjer budget.manadstak_totalt_sek 500 → 2500 och arbetsytorna zeus (≥ 1500) och projekt (≥ 1000) (Tobias 2026-10-29). Höjer bara, sänker aldrig. Standardbudgeten per uppdrag är oförändrad. Loggas och kan ångras. Självtest zeus_selftest_budget_2500 3/3.",
+    "178": "Kör efter 177. Ny inställning uppdrag.idebevakning_budget_sek (25 kr) och en trigger som körs efter zeus_uppdrag_budget_guard: bara uppdrag från ett schema med [IDÉBEVAKNING] och samma mål får den budgeten. Standardbudgeten och vakten ändras inte. Självtest zeus_selftest_idebevakning_budget 4/4."
   }
 }
