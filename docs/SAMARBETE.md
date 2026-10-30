@@ -146,7 +146,7 @@ båda sidorna.
    bara igenom ägarkontot. Service role finns bara där exekveraren kör: PC:ns
    `.env` i dag, molnagentens hemliga variabler sedan.
 5. **Taken och grindarna ligger kvar som databastriggers.** 500 kr per köp,
-   500 kr per månad för hela Zeus, 10 aktiva projekt, 12 uppdrag per dygn från styrelsen,
+   2 500 kr per månad för hela Zeus (Tobias 2026-10-29, migration 177), 10 aktiva projekt, 12 uppdrag per dygn från styrelsen,
    att styrelsen inte kan godkänna sina egna förslag och att verifierad
    intäkt kräver en namngiven källa. Ingen sida och ingen agent får flytta en
    spärr till sidlogik eller kod.
