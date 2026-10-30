@@ -609,6 +609,45 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertNotIn("köragent", p.inner_text("#ideaUploadGate").lower())
         self.assertEqual(self.fel, [])
 
+    def test_an_incomplete_upload_is_completed_by_writing_directly_on_the_page(self):
+        """Tobias 2026-10-30: Komplettera öppnar en textruta med de saknade rubrikerna på raden.
+        Svaren laddas upp som ett nytt underlag som pekar på det gamla, så att molnet läser om helheten."""
+        orig = str(uuid.uuid4())
+        self.db.underlag.insert(0, {"underlag_id": orig, "filnamn": "polymorphic_spec.md", "typ": "md", "storlek": 6000,
+                                    "status": "ofullstandigt", "saknas": ["malgrupp", "efterfragan"], "ide_id": None,
+                                    "uppdrag_status": "completed", "lage": "ofullstandigt",
+                                    "created_at": "2026-10-30T17:44:23Z", "updated_at": None})
+        p = self.page
+        self._logga_in()
+        p.goto(HEM + "#ideas")
+        p.wait_for_selector("#ideaNew", timeout=15000)
+        if p.is_hidden("#ideaOwnForm"):
+            p.click("#ideaNew")
+        p.wait_for_selector("[data-upload-komplettera]", timeout=15000)
+        self.assertIn("Saknas: målgrupp, efterfrågan.", p.inner_text("#ideaUploadList"))
+        p.click("[data-upload-komplettera]")
+        mall = p.input_value("[data-komplettera-text]")
+        self.assertIn("## Målgrupp – vem köper?", mall)
+        self.assertIn("## Efterfrågan", mall)
+        self.assertNotIn("Intäktsmodell", mall)
+        # Den automatiska statuskontrollen ritar inte om raden medan Tobias skriver.
+        p.click("#ideaUploadRefresh")
+        p.wait_for_load_state("networkidle")
+        self.assertEqual(p.input_value("[data-komplettera-text]"), mall)
+        p.click("[data-komplettera-form] button[type=submit]")
+        self.assertIn("Skriv svaren", p.inner_text("#ideaUploadMessage"))
+        self.assertEqual(self.db.uppladdat, [])
+        p.fill("[data-komplettera-text]", mall.replace("vem köper?\n", "vem köper?\nByråer med 5–20 utvecklare.\n")
+               .replace("länk)\n", "länk)\nTre byråer har frågat efter det (mejl 2026-10).\n"))
+        p.click("[data-komplettera-form] button[type=submit]")
+        p.wait_for_function("document.querySelector('#ideaUploadList').textContent.includes('Kompletterat')", timeout=15000)
+        nyckel, data = self.db.uppladdat[-1]
+        self.assertTrue(nyckel.endswith("/komplettering-polymorphic_spec.md"))
+        self.assertIn("Byråer med 5–20 utvecklare.", data.decode("utf-8"))
+        self.assertEqual(self.db.underlag[0]["_anteckning"], "[KOMPLETTERAR:" + orig + "]")
+        self.assertEqual(p.locator("[data-upload-komplettera]").count(), 0)  # det gamla raden kan inte kompletteras två gånger
+        self.assertEqual(self.fel, [])
+
     def test_without_file_support_the_upload_still_opens_and_waits_in_the_queue(self):
         """122: uppladdningen är alltid öppen och knappen säger vad den gör. Utan en
         worker med filstöd väntar uppdraget i kön (121) i stället för att köras blint."""

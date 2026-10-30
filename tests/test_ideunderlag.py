@@ -184,6 +184,60 @@ class Uppdraget(unittest.TestCase):
         self.assertTrue(out["success"])
         self.assertEqual(calls[-1], ("zeus_ide_underlag_ofullstandigt", {"p_task": "u1", "p_saknas": ["efterfragan", "kostnad"]}))
 
+    def _komplettering(self, original_status="ofullstandigt"):
+        orig = "9f0c0000-0000-4000-8000-0000000000aa"
+        self.db.rows["zeus_ide_underlag"] = [
+            {"id": orig, "task_id": "u0", "sokvag": "a/spec.md", "filnamn": "spec.md", "typ": "md",
+             "anteckning": "Första versionen", "status": original_status},
+            {"id": "un1", "task_id": "u1", "sokvag": "b/komplettering-spec.md", "filnamn": "komplettering-spec.md",
+             "typ": "md", "anteckning": "[KOMPLETTERAR:" + orig + "] Svar på det som saknades", "status": "vantar"}]
+        filer = {"a/spec.md": "Spec: polymorf motor med egen DSL.".encode("utf-8"),
+                 "b/komplettering-spec.md": "Målgrupp: byråer med 5-20 utvecklare.".encode("utf-8")}
+
+        class Filer(Storage):
+            def from_(s, bucket):
+                return types.SimpleNamespace(download=lambda path: s.hamtat.append((bucket, path)) or filer[path])
+        self.db.storage = Filer()
+
+    def test_a_completion_reads_the_earlier_upload_and_asks_for_one_reading(self):
+        """Tobias 2026-10-30: kompletteringen skrivs i Kommandobryggan och Zeus tolkar om helheten."""
+        self._komplettering()
+        seen = {}
+
+        def run_agent(goal, **kw):
+            seen["goal"] = goal
+            return {"status": "completed", "summary": "Idén är lagd."}
+        row = self.kor(run_agent)
+        g = seen["goal"]
+        self.assertIn("Läs alla delar som ett enda underlag", g)
+        self.assertLess(g.index("TIDIGARE UNDERLAG 1 (fil: spec.md"), g.index("KOMPLETTERING (fil: komplettering-spec.md"))
+        self.assertIn("polymorf motor", g)
+        self.assertIn("byråer med 5-20", g)
+        self.assertIn("Tobias anteckning: Svar på det som saknades", g)
+        self.assertNotIn("[KOMPLETTERAR:", g)
+        self.assertEqual(g.count("UNDERLAG>>>"), 2)
+        self.assertEqual(row["status"], "completed")
+
+    def test_a_completion_of_an_upload_that_was_not_incomplete_is_refused(self):
+        self._komplettering(original_status="ide_skapad")
+        row = self.kor(lambda *a, **k: self.fail("modellen anropades"))
+        self.assertEqual(row["status"], "failed")
+        self.assertIn("inte på ett ofullständigt underlag", row["error"])
+
+    def test_the_completion_keeps_its_text_when_the_whole_is_too_long(self):
+        self._komplettering()
+        u = worker.las_underlag(self.db, "u1")
+        self.assertEqual([t["filnamn"] for t in u["tidigare"]], ["spec.md"])
+        saved = worker.UNDERLAG_MAX_TECKEN
+        worker.UNDERLAG_MAX_TECKEN = 40
+        try:
+            u = worker.las_underlag(self.db, "u1")
+        finally:
+            worker.UNDERLAG_MAX_TECKEN = saved
+        self.assertEqual(u["text"], "Målgrupp: byråer med 5-20 utvecklare.")
+        self.assertTrue(u["tidigare"][0]["kapad"])
+        self.assertLessEqual(len(u["text"]) + len(u["tidigare"][0]["text"]), 40)
+
     def test_the_agent_routes_both_tools_and_the_marker_matches_the_migration(self):
         names = [t["name"] for t in agent.TOOLS]
         self.assertIn("idea_incomplete", names)
