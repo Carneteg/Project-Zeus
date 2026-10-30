@@ -13,7 +13,7 @@ aldrig behöver röra PowerShell.
 | **Supabase** (projekt **Project Zeus**, ref `zxxxmxrhvhxpvgqebqhb`, Stockholm) | Databasen: uppdrag, händelser, godkännanden, schemaläggning, styrelsens portfölj, budgetliggare, intäktstrappa, Stripe-register, nödstoppet | Claude lägger migrationer. Du loggar bara in |
 | **ChatGPT Sites** ("Zeus · Kommandobryggan") | **Adminytan och platsen för beslut**, källa i `sites-admin/` | ChatGPT (se `docs/SAMARBETE.md`) |
 | **Vercel** (`project-zeus-admin`, `project-zeus-ship`) | Den gamla adminsidan (låses när Kommandobryggan klarar allt), och kajen där färdiga produkter blir publika | Auto-deploy vid varje push |
-| **Din Windows-PC** | **Workern**: kör agenten som arbetar med filer, terminal, webbläsare och webben | Du: dubbelklicka `start-worker.bat` |
+| **GitHub Actions** (`zeus-cloud-run.yml`) | **Molnexekveraren**: kör agenten för ett uppdrag i taget, alltid med koden på `main` | Svepet i databasen begär körningarna (172). Ingen dator behöver vara på |
 
 **Zeus rör bara ett Supabase-projekt.** Ditt Supabase-konto har flera andra
 projekt som inte har med Zeus att göra. Workern vägrar starta om
@@ -21,28 +21,11 @@ projekt som inte har med Zeus att göra. Workern vägrar starta om
 konstanten `ZEUS_SUPABASE_REF`), och ett test kontrollerar att inget annat
 projekt-id förekommer i repot.
 
-Det enda som måste ske lokalt är att **starta workern**: något måste köra på
-din dator för att nå filer, terminal och webbläsare. Allt annat — kod,
-databas, hosting — sköter Claude från molnet.
-
-## Köra workern, utan kommandon
-
-1. **En gång:** dubbelklicka `setup-once.bat` (installerar beroenden, skapar `.env`).
-2. **En gång:** öppna `.env` i Anteckningar, fyll i raderna och spara:
-   - `SUPABASE_URL` (redan ifylld — ändra den inte)
-   - `SUPABASE_SERVICE_ROLE_KEY` — Supabase → Project Settings → API Keys.
-     Den är hemlig: klistra aldrig in den i en chatt eller på GitHub
-   - `ANTHROPIC_API_KEY` — console.anthropic.com → API keys
-   - `STRIPE_KEY_REFRAIM_MAIN` — läsnyckeln för Refraim (se `docs/BOARD_OS.md`)
-3. **Varje gång du vill att agenten ska arbeta:** dubbelklicka `start-worker.bat`.
-
-**Hands-off (rekommenderas):** dubbelklicka `install-tjanst.bat` en gång.
-- Windows frågar om administratörsbehörighet och ditt Windows-lösenord, i sin egen dialog. Lösenordet lagras bara av Aktivitetsschemaläggaren.
-- Därefter körs workern som uppgiften "Project Zeus worker". Den startar när datorn startar, även innan någon loggat in.
-- Den startas om när den dör: loopen efter 60 s, uppgiften efter 1 minut, och en vakt var 5:e minut. Det blir aldrig två (IgnoreNew + `worker.lock`).
-- Konsolutskriften hamnar i `logs/worker-konsol.log`.
-- Ångra med `uninstall-tjanst.bat`.
-- Den ersätter `install-autostart.bat`, som bara gällde vid inloggning. Datorn måste vara på och vaken.
+Ingenting behöver ske lokalt. Sedan 2026-10-28 kör Zeus i molnet: svepet i
+databasen begär en GitHub Actions-körning för nästa uppdrag (migration 172).
+PC-workern och dess startfiler (`start-worker.bat`, `install-tjanst.bat` med
+flera) togs bort ur repot 2026-10-29. Nycklarna ligger i Supabase Vault och i
+GitHub-miljön `zeus-cloud`, aldrig i repot.
 
 **Självgående drift (migration 066):** Claude sköter driften utan att du behöver agera.
 - Claude anropar `zeus_drift(...)` direkt i databasen och kan:
@@ -52,12 +35,6 @@ databas, hosting — sköter Claude från molnet.
   - skicka driftkommandon till workern: `status`, `stada_arbetskopior`, `hamta_kod`, `starta_om`.
 - Allt loggas i `zeus_drift_logg`.
 - Godkännanden och nya pengar är fortfarande ditt klick i Kommandobryggan. Claude kan inte godkänna, ändra budget eller svara på ett godkännande.
-
-När workern startar skriver den vilken `.env` den läste och vilka variabel*namn*
-filen innehöll (aldrig värden), sin kodversion och raden `Förmågor: …`. Saknas
-den raden kör du gammal kod — kör `update.bat` och starta om.
-
-`.env` är git-ignorerad: nycklarna stannar på din PC och committas aldrig.
 
 ## Kommandobryggan
 

@@ -45,17 +45,17 @@ nycklar.** Inget innehåll härifrån får hamna i ett publikt repo.
 | `tests/` | `python -m unittest discover tests` |
 | `archive/v1.0-v1.1/` | Frysta kontrollpunkter (v0.19, v1.0-agenten, `safety.py`, v1.1-workern, v1.1-handoffen). Historik — körs inte |
 
-## Köra (Windows)
+## Köra
 
-Första gången: dubbelklicka `setup-once.bat`, lägg nycklarna i `.env`.
-Sedan: **dubbelklicka `start-worker.bat`** — den hämtar ny kod själv.
+Zeus kör i molnet sedan 2026-10-28 (migration 172): svepet i databasen begär en
+GitHub Actions-körning (`zeus-cloud-run.yml`) för nästa uppdrag, och körningen
+använder alltid koden på `main`. Ingen dator behöver vara på. PC-workerns
+startfiler (`start-worker.bat` och liknande) togs bort 2026-10-29.
 
-Workern skriver vid start vilken `.env` den läste och vilka variabel*namn*
-den innehöll (aldrig värden), sin kodversion, och sina förmågor. Saknas
-raden `Förmågor: …` kör du gammal kod.
+Nödstopp: slå av `exekverare.molnet` eller använd nödstoppet i Kommandobryggan.
 
-Nödstopp, även mitt i ett uppdrag: slå av workern i admin, eller
-`update agent_workers set enabled = false where name = 'tobias-pc-1';`
+För utveckling kan workern köras lokalt med `python worker_v1_2.py` och en `.env`
+bredvid filen (aldrig mot drift samtidigt som molnet är på: en exekverare åt gången).
 
 Full genomgång: `OPERATIONS.md`.
 
