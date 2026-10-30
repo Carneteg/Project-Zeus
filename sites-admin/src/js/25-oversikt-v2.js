@@ -56,7 +56,7 @@ function oversiktHanderNu(){
 // Tre siffror. Värdet är text; okänt skrivs "Okänt", aldrig 0.
 function oversiktSiffror(){
  const run=String(($('overviewRun')||{}).textContent||'').trim();
- const kor=run==='Köragent online'?{varde:'Ja',text:'Köragenten svarar'}:run==='Nödstopp aktiverat'?{varde:'Nej',text:'Nödstoppet är på'}:run==='Köragent offline'||run==='Ingen köragent registrerad'?{varde:'Nej',text:run}:{varde:'Okänt',text:run||'Kontrollerar köragenten…'};
+ const kor=run==='Köragent online'?{varde:'Ja',text:'Köragenten svarar'}:run==='Molnet startar vid behov'||run==='Molnet kör ett uppdrag'?{varde:'Ja',text:run}:run==='Nödstopp aktiverat'?{varde:'Nej',text:'Nödstoppet är på'}:run==='Köragent offline'||run==='Ingen köragent registrerad'?{varde:'Nej',text:run}:{varde:'Okänt',text:run||'Kontrollerar köragenten…'};
  const b=typeof PF==='undefined'?null:PF.budget;
  const harBudget=b&&b.cap_sek!=null&&Number.isFinite(Number(b.total_sek))&&Number.isFinite(Number(b.cap_sek))&&Number(b.cap_sek)>0;
  const budget=harBudget?{varde:thinMoney(b.total_sek),text:'av '+thinMoney(b.cap_sek),andel:Math.min(1,Number(b.total_sek)/Number(b.cap_sek))}:{varde:'Okänt',text:'Budgeten kunde inte verifieras',andel:null};

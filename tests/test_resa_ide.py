@@ -1555,7 +1555,7 @@ class ResaIdeFranFil(unittest.TestCase):
 
     SANERING_VYER = ["overview", "ideas", "projects", "pengar", "system", "tasks", "outreach", "archive",
                      "operations", "zeus", "flow", "dialog"]
-    # Systemets ord som inte ska synas för ägaren (slice 6). Filnamnet start-worker.bat är ett verkligt namn.
+    # Systemets ord som inte ska synas för ägaren (slice 6).
     SYSTEMORD = re.compile(r"\b(Drift|drift|Felkö\w*|felkö\w*|Växel\w*|växel\w*|Exekverare\w*|exekverare\w*|RPC)\b")
     # Små tryckytor: knappar, fält, summary och länkar som inte står i löptext (WCAG 2.5.8 undantar länkar i text).
     SMA_TRYCKYTOR = """() => [...document.querySelectorAll('button,a[href],input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea,summary')]
@@ -1586,7 +1586,7 @@ class ResaIdeFranFil(unittest.TestCase):
                         text = p.evaluate("""() => { document.querySelectorAll('details').forEach(d => d.open = true);
                             return document.body.innerText + '\\n' + [...document.querySelectorAll('[aria-label],[title]')]
                               .filter(e => e.checkVisibility()).map(e => (e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('title') || '')).join('\\n'); }""")
-                        ord_ = sorted({m.group(0) for m in self.SYSTEMORD.finditer(text.replace("start-worker.bat", ""))})
+                        ord_ = sorted({m.group(0) for m in self.SYSTEMORD.finditer(text)})
                         self.assertEqual(ord_, [], "systemets ord syns för ägaren")
             if bredd == 320:
                 meny = p.evaluate("""[...document.querySelectorAll('.sidebar nav a[data-view-link]')].map(a => {
