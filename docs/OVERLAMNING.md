@@ -41,11 +41,19 @@ som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
 
 | Punkt | Läge |
 |---|---|
-| PR #308 — vaktens anropsväg | väntar på granskning av exakt head |
-| PR #311 — vaktens byggloop | väntar på granskning av exakt head |
-| PR #331 — skillen för idébevakning | fyra kontroller gröna, väntar på granskning |
-| PR #334 — arbetssättet och README som statusplats | fyra kontroller gröna, väntar på granskning |
+| Fördelaren (180, #337–#342) | i drift i skuggläge till 2026-11-27; scheman: fördelning och boardens beslut den 1:a, utfall måndagar. Ger 0 kr tills ett projekt är öppet |
 | Städning som tar bort innehåll | kräver ägarens ja per post; listan står i `README.md` |
+
+## Beslut 2026-10-30
+
+- **Kains okända kostnader är avstämda** (Tobias: "ta förslagen"). Avstämningen gjordes med `zeus_uppdrag_reservation_avstam` som ägaren:
+  - `69b3bab6`: 0 kr, eftersom provet stoppades före modellanropet. Uppdraget är avfärdat ur felkön.
+  - `7f1a466a`: 1 kr.
+  - `f7cf491d`: 10 kr.
+
+  Inga reservationer med okänd kostnad finns kvar, och felkön är tom.
+- **Budgetvaktens Kain-undantag från 154 byggs inte** (Tobias: "stryk Kain-villkoret"). Kain pensionerades 2026-10-27 och lägger inga nya uppdrag. Fyndet i `docs/reviews/MIGRATION-178-DRIFT-20261030.md` är därmed stängt. Kommer Kain tillbaka tas det upp på nytt.
+- PR #308, #311, #331 och #334 är mergade och har tagits bort ur tabellen ovan.
 
 ## Historik
 
