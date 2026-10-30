@@ -1,9 +1,13 @@
 name: Zeus ägarbeslut (verkställ ja)
 
 # Beslutskön (183): mergar en PR när Tobias svarat ja i Kommandobryggan och CI är grön.
-# Startas av databasen när ett ja kommer (workflow_dispatch) och på schema som reserv.
+# Startas av databasen när ett ja kommer (workflow_dispatch), när CI-workflowet Kontrakt blir klart
+# (svaret kom ofta medan CI körde; 2026-10-30 väntade #352 annars på schemat) och på schema som reserv.
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Kontrakt']
+    types: [completed]
   schedule:
     - cron: '*/15 * * * *'
 
