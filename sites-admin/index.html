@@ -3317,13 +3317,13 @@ function ideaUploadFilename(name){
  const stem=name.slice(0,-ext.length-1).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9._-]/g,'_').replace(/^[^A-Za-z0-9]+/,'').slice(0,195);
  return (stem||'ide')+'.'+ext;
 }
-function ideaUploadRowValid(x){return x&&/^[0-9a-f-]{36}$/.test(x.underlag_id)&&typeof x.filnamn==='string'&&Object.hasOwn(IDEA_UPLOAD_TYPES,x.typ)&&Number.isInteger(x.storlek)&&x.storlek>0&&x.storlek<=IDEA_UPLOAD_MAX&&Object.hasOwn(IDEA_UPLOAD_STATES,x.lage)&&typeof x.created_at==='string'&&(x.saknas==null||Array.isArray(x.saknas));}
+function ideaUploadRowValid(x){return x&&/^[0-9a-f-]{36}$/.test(x.underlag_id)&&typeof x.filnamn==='string'&&Object.hasOwn(IDEA_UPLOAD_TYPES,x.typ)&&Number.isInteger(x.storlek)&&x.storlek>0&&x.storlek<=IDEA_UPLOAD_MAX&&Object.hasOwn(IDEA_UPLOAD_STATES,x.lage)&&typeof x.created_at==='string'&&(x.saknas==null||Array.isArray(x.saknas))&&(x.utkast==null||(typeof x.utkast==='object'&&!Array.isArray(x.utkast)));}
 let ideaUploadLoading=false,ideaUploadCheckedAt=0;
 function ideaUploadExplanation(x){
  if(x.lage==='analyseras'&&['failed','cancelled','aborted'].includes(x.uppdrag_status))return x.uppdrag_status==='failed'?'Analysuppdraget misslyckades. Öppna Uppdrag för felmeddelandet. Filen är redan mottagen; ladda inte upp den igen innan felet är utrett.':'Analysuppdraget avslogs. Kontrollera Arkiv och skicka ett nytt underlag bara om du vill försöka igen.';
  if(x.lage==='analyseras')return x.uppdrag_status==='pending'?'Mottaget. Zeus har köat uppdraget och väntar på att molnet startar och hämtar filen. Du behöver inte skicka den igen.':(['claimed','running'].includes(x.uppdrag_status)?'Zeus arbetar med analysen. När ett idékort har skapats granskar skills och Domaren det i ronder, sedan ger Styrelsen sin bedömning inför ditt beslut.':'Analysen är ännu inte färdig. Nästa steg är att Zeus läser underlaget och skapar ett idékort.');
  if(x.lage==='ide_skapad')return 'Idékortet är skapat. Öppna idén för att följa expertgranskningar, ronder, Domaren och Styrelsen innan du tar beslut.';
- if(x.lage==='ofullstandigt')return ideaKompletteringAv(x)?'Kompletterat. Zeus läser om underlaget tillsammans med dina svar i '+ideaKompletteringAv(x).filnamn+'.':'Zeus behöver mer information.'+(x.saknas?.length?' Saknas: '+x.saknas.map(f=>IDEA_FALT_KORT[f]||f).join(', ')+'.':'')+' Klicka Komplettera och skriv svaren här; Zeus läser då om hela underlaget tillsammans med dem.';
+ if(x.lage==='ofullstandigt')return ideaKompletteringAv(x)?'Kompletterat. Zeus läser om underlaget tillsammans med dina svar i '+ideaKompletteringAv(x).filnamn+'.':'Zeus behöver mer information.'+(x.saknas?.length?' Saknas: '+x.saknas.map(f=>IDEA_FALT_KORT[f]||f).join(', ')+'.':'')+(Object.keys(ideaUtkast(x)).length?' Zeus har skrivit förslag på '+Object.keys(ideaUtkast(x)).length+' av dem. Klicka Komplettera, rätta förslagen och skicka; Zeus läser då om hela underlaget tillsammans med dem.':' Klicka Komplettera och skriv svaren här; Zeus läser då om hela underlaget tillsammans med dem.');
  if(x.lage==='misslyckad'&&x.failureKind==='max_steps')return 'Analysagenten nådde gränsen 32 steg utan att skapa en idé: körningen saknade filstöd och fick aldrig filens text. Filen ligger kvar privat; ladda inte upp den igen. '+(x.taskId&&ideaUploadOpen()?'Klicka Analysera igen för att köra samma fil i molnet.':'Den kan analyseras igen när molnet är igång.');
  if(x.lage==='misslyckad'&&x.failureKind==='file_read')return 'Molnet kunde inte läsa filen. Öppna Uppdrag för den exakta orsaken och kontrollera filformatet innan du försöker igen.';
  if(x.lage==='misslyckad')return 'Analysuppdraget misslyckades. Filen är mottagen men ingen idé skapades. Öppna Uppdrag eller fastnade uppdrag för orsaken; ladda inte upp samma fil igen innan felet är utrett.';
@@ -3337,8 +3337,10 @@ const IDEA_FALT_FRAGA={titel:'Titel',anvandning:'Användning – hur används l�
 let ideaKomplettera=null,ideaKompletteraText='';
 function ideaKompletteringNamn(x){return 'komplettering-'+x.filnamn.replace(/\.[A-Za-z0-9]+$/,'').replace(/[^A-Za-z0-9._-]/g,'_').slice(0,180)+'.md';}
 function ideaKompletteringAv(x){const namn=ideaKompletteringNamn(x);return ideaUploadRows.find(r=>r.filnamn===namn&&r.created_at>x.created_at)||null;}
-function ideaKompletteraMall(x){return (x.saknas?.length?x.saknas:['malgrupp','efterfragan','intaktsmodell','kostnad','stoppvillkor']).map(f=>'## '+(IDEA_FALT_FRAGA[f]||f)+'\n\n').join('\n');}
-function ideaKompletteraHtml(x){return '<form class="idea-komplettera delivery-form" data-komplettera-form="'+esc(x.underlag_id)+'"><label>Komplettering till '+esc(x.filnamn)+'<textarea data-komplettera-text rows="12">'+esc(ideaKompletteraText)+'</textarea></label><p class="muted">Skriv under varje rubrik. Zeus läser originalet och dina svar som ett underlag och gör om analysen.</p><div class="idea-komplettera-knappar"><button type="submit" class="primary"'+(ideaUploadBusy||ideaUploadUncertain?' disabled':'')+'>Skicka komplettering</button><button type="button" data-komplettera-avbryt>Avbryt</button></div></form>';}
+// 182: Zeus utkast per saknat fält står under rubriken; Tobias rättar och skickar.
+function ideaUtkast(x){const u=x.utkast&&typeof x.utkast==='object'&&!Array.isArray(x.utkast)?x.utkast:{};return Object.fromEntries(Object.entries(u).filter(([f,t])=>(x.saknas||[]).includes(f)&&typeof t==='string'&&t.trim()));}
+function ideaKompletteraMall(x){const u=ideaUtkast(x);return (x.saknas?.length?x.saknas:['malgrupp','efterfragan','intaktsmodell','kostnad','stoppvillkor']).map(f=>'## '+(IDEA_FALT_FRAGA[f]||f)+'\n'+(typeof u[f]==='string'&&u[f].trim()?u[f].trim()+'\n':'\n')).join('\n');}
+function ideaKompletteraHtml(x){return '<form class="idea-komplettera delivery-form" data-komplettera-form="'+esc(x.underlag_id)+'"><label>Komplettering till '+esc(x.filnamn)+'<textarea data-komplettera-text rows="12">'+esc(ideaKompletteraText)+'</textarea></label><p class="muted">'+(Object.keys(ideaUtkast(x)).length?'Texten under rubrikerna är Zeus förslag, inte belägg. Rätta, stryk det som inte stämmer och fyll i det som saknas.':'Skriv under varje rubrik.')+' Zeus läser originalet och dina svar som ett underlag och gör om analysen.</p><div class="idea-komplettera-knappar"><button type="submit" class="primary"'+(ideaUploadBusy||ideaUploadUncertain?' disabled':'')+'>Skicka komplettering</button><button type="button" data-komplettera-avbryt>Avbryt</button></div></form>';}
 function ideaUploadsPending(){return ideaUploadRows.filter(x=>x.lage==='analyseras'&&!['failed','cancelled','aborted'].includes(x.uppdrag_status));}
 function renderIdeaUploads(force=false){
  if(ideaKomplettera&&!force)return; // skriver Tobias en komplettering ritas raden inte om under tiden
@@ -5174,7 +5176,7 @@ document.addEventListener('click',e=>{const a=e.target.closest?.('a[href^="#"]')
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-30-kommandobryggan-komplettera-v1";
+const SITE_BUILD = "2026-10-30-kommandobryggan-utkast-v1";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;

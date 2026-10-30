@@ -34,7 +34,13 @@ ladda upp en fil och så görs analysen".
      `kalla = tobias`, räknas inte mot `ide.per_vecka` och kopplas till
      underlaget.
    - Hittar den inte belägg anropar den `idea_incomplete` med fältnamnen som
-     saknas. Inget innehåll sparas.
+     saknas och (sedan 182) ett utkast per saknat fält: det den fann, med
+     källa, och gissningar märkta ANTAGANDE. Utkasten syns bara för ägaren
+     och är aldrig belägg.
+   - Tobias klickar **Komplettera** på underlaget (2026-10-30). Rutan har en
+     rubrik per saknat fält med Zeus utkast under. Svaren blir ett nytt
+     underlag med anteckningen `[KOMPLETTERAR:<id>]`, och agenten läser då
+     originalet och kompletteringen som ett underlag och gör om analysen.
 5. **Analysen.** Idén går samma väg som alla andra: rådets skills, Domaren,
    The board och Tobias beslut.
    - Kortkravet (`zeus_ide_kort_fel`) är oförändrat. Det blir ingen idé utan

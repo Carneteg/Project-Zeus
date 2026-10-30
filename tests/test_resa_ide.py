@@ -615,6 +615,8 @@ class ResaIdeFranFil(unittest.TestCase):
         orig = str(uuid.uuid4())
         self.db.underlag.insert(0, {"underlag_id": orig, "filnamn": "polymorphic_spec.md", "typ": "md", "storlek": 6000,
                                     "status": "ofullstandigt", "saknas": ["malgrupp", "efterfragan"], "ide_id": None,
+                                    "utkast": {"malgrupp": "Byråer med 5–20 utvecklare (ANTAGANDE).",
+                                               "konkurrenter": "släpps: fältet saknas inte"},
                                     "uppdrag_status": "completed", "lage": "ofullstandigt",
                                     "created_at": "2026-10-30T17:44:23Z", "updated_at": None})
         p = self.page
@@ -625,15 +627,21 @@ class ResaIdeFranFil(unittest.TestCase):
             p.click("#ideaNew")
         p.wait_for_selector("[data-upload-komplettera]", timeout=15000)
         self.assertIn("Saknas: målgrupp, efterfrågan.", p.inner_text("#ideaUploadList"))
+        self.assertIn("förslag på 1 av dem", p.inner_text("#ideaUploadList"))
         p.click("[data-upload-komplettera]")
         mall = p.input_value("[data-komplettera-text]")
         self.assertIn("## Målgrupp – vem köper?", mall)
         self.assertIn("## Efterfrågan", mall)
         self.assertNotIn("Intäktsmodell", mall)
+        # 182: Zeus förslag står under rubriken och sägs vara förslag, inte belägg.
+        self.assertIn("## Målgrupp – vem köper?\nByråer med 5–20 utvecklare (ANTAGANDE).\n", mall)
+        self.assertNotIn("släpps", mall)
+        self.assertIn("Zeus förslag, inte belägg", p.inner_text("[data-komplettera-form]"))
         # Den automatiska statuskontrollen ritar inte om raden medan Tobias skriver.
         p.click("#ideaUploadRefresh")
         p.wait_for_load_state("networkidle")
         self.assertEqual(p.input_value("[data-komplettera-text]"), mall)
+        p.fill("[data-komplettera-text]", "## Målgrupp – vem köper?\n\n## Efterfrågan\n")
         p.click("[data-komplettera-form] button[type=submit]")
         self.assertIn("Skriv svaren", p.inner_text("#ideaUploadMessage"))
         self.assertEqual(self.db.uppladdat, [])

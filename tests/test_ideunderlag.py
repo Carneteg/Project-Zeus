@@ -184,6 +184,49 @@ class Uppdraget(unittest.TestCase):
         self.assertTrue(out["success"])
         self.assertEqual(calls[-1], ("zeus_ide_underlag_ofullstandigt", {"p_task": "u1", "p_saknas": ["efterfragan", "kostnad"]}))
 
+    def test_idea_incomplete_sends_drafts_for_missing_fields_only(self):
+        """182: utkast per saknat fält, som text, högst 2 000 tecken; andra fält släpps."""
+        calls = []
+
+        class DB(FakeDB):
+            def rpc(self, name, args):
+                if name.startswith("zeus_sidoeffekt_"):
+                    return super().rpc(name, args)
+                calls.append((name, args))
+                return types.SimpleNamespace(execute=lambda: Res({"status": "ofullstandigt"}))
+        ops = worker.make_underlag_ops(DB(), "u1")
+        out = ops["idea_incomplete"]({"saknas": ["malgrupp", "kostnad"],
+                                      "utkast": {"malgrupp": "  Byråer (ANTAGANDE) ", "kostnad": "x" * 3000,
+                                                 "risker": "inte saknad", "efterfragan": 5}})
+        self.assertTrue(out["success"])
+        self.assertIn("utkast", out["message"])
+        namn, args = calls[-1]
+        self.assertEqual(namn, "zeus_ide_underlag_ofullstandigt")
+        self.assertEqual(args["p_utkast"], {"malgrupp": "Byråer (ANTAGANDE)", "kostnad": "x" * 2000})
+
+    def test_without_migration_182_the_upload_is_still_marked_incomplete(self):
+        calls = []
+
+        class DB(FakeDB):
+            def rpc(self, name, args):
+                if name.startswith("zeus_sidoeffekt_"):
+                    return super().rpc(name, args)
+                calls.append(args)
+                if "p_utkast" in args:
+                    def fel():
+                        raise RuntimeError("Could not find the function public.zeus_ide_underlag_ofullstandigt(p_saknas, p_task, p_utkast)")
+                    return types.SimpleNamespace(execute=fel)
+                return types.SimpleNamespace(execute=lambda: Res({"status": "ofullstandigt"}))
+        out = worker.make_underlag_ops(DB(), "u1")["idea_incomplete"]({"saknas": ["kostnad"], "utkast": {"kostnad": "300 kr"}})
+        self.assertTrue(out["success"])
+        self.assertIn("kunde inte", out["message"])
+        self.assertEqual(calls[-1], {"p_task": "u1", "p_saknas": ["kostnad"]})
+
+    def test_the_block_asks_for_drafts_outside_the_fences(self):
+        block = worker.underlag_block({"filnamn": "ide.md", "anteckning": "", "kapad": False, "text": "Idé om frisörer."})
+        self.assertLess(block.index("idea_incomplete"), block.index("<<<UNDERLAG"))
+        self.assertIn("ANTAGANDE", block)
+
     def _komplettering(self, original_status="ofullstandigt"):
         orig = "9f0c0000-0000-4000-8000-0000000000aa"
         self.db.rows["zeus_ide_underlag"] = [

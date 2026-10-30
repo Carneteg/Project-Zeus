@@ -525,8 +525,10 @@ TOOLS = [
             "Only in a task with Tobias' uploaded material ([IDÉUNDERLAG]): "
             "report that the idea card cannot be filled because the material "
             "and your own research give no real evidence for some fields. "
-            "List the field names only; never the material's content. Use it "
-            "instead of idea_submit, never to skip research you could do.",
+            "List the missing field names, and in utkast give a draft answer "
+            "per missing field that Tobias will correct: what you found, with "
+            "sources, and guesses marked ANTAGANDE. Use it instead of "
+            "idea_submit, never to skip research you could do.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -535,6 +537,11 @@ TOOLS = [
                     "items": {"enum": ["titel", "problem", "malgrupp", "efterfragan", "konkurrenter",
                                        "intaktsmodell", "kostnad", "risker", "stoppvillkor"]},
                     "minItems": 1
+                },
+                "utkast": {
+                    "type": "object",
+                    "description": "Draft per missing field, {field: text}, at most 2000 characters each.",
+                    "additionalProperties": {"type": "string", "maxLength": 2000}
                 }
             },
             "required": ["saknas"],
