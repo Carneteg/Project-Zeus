@@ -19,3 +19,8 @@ products/**/review-queue.csv
 
 # The single-worker lock (worker_v1_2.take_instance_lock)
 worker.lock
+
+# Local tooling state, not part of the repo (Tobias 2026-10-30)
+.pandaos/
+.claude/rules/
+
