@@ -55,7 +55,10 @@
     "zeus_projektfil_anvand": "rpc/zeus_projektfil_anvand.args.schema.json",
     "zeus_projektfil_borttagning_borja": "rpc/zeus_projektfil_borttagning_borja.args.schema.json",
     "zeus_projektfil_borttagning_slutfor": "rpc/zeus_projektfil_borttagning_slutfor.args.schema.json",
-    "zeus_projektmal_satt": "rpc/zeus_projektmal_satt.args.schema.json"
+    "zeus_projektmal_satt": "rpc/zeus_projektmal_satt.args.schema.json",
+    "zeus_budget_besluta": "rpc/zeus_budget_besluta.args.schema.json",
+    "zeus_budget_sank": "rpc/zeus_budget_sank.args.schema.json",
+    "zeus_fordelning_lage": null
   },
   "functions": {
     "nyckelkontroll": "nyckelkontroll/request.schema.json",
@@ -135,7 +138,11 @@
     "zeus_projektfil_status",
     "zeus_projektbygge_referens",
     "zeus_projekt_mal",
-    "zeus_moln_korningar"
+    "zeus_moln_korningar",
+    "zeus_budgetbegaran",
+    "zeus_fordelning_forslag",
+    "zeus_fordelning_beslut",
+    "zeus_fordelning_utfall"
   ],
   "forbidden": [
     "zeus_secrets",

@@ -294,3 +294,8 @@ body:has(#view-overview:not([hidden])) #syncRetry,#view-overview #overviewRefres
 .pj-paus-dialog h2{font-size:var(--text-lg);text-transform:none;letter-spacing:0;color:var(--text);margin:0 0 var(--space-2)}
 .pj-paus-dialog p{color:var(--muted);margin:0 0 var(--space-4)}
 .pjo .tomt{margin:0}
+/* 180: fördelning och mer pengar i Pengar. */
+.fd-begaran,.fd-forslag{padding:var(--space-4);border:1px solid var(--border);border-radius:var(--radius);margin:0 0 var(--space-3);min-width:0}
+.fd-begaran h4,.fd-forslag h4{margin:0}
+.fd-text{white-space:pre-wrap}
+#card-fordelning table{width:100%;display:block;overflow-x:auto}
