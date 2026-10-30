@@ -4,9 +4,13 @@
 // ändras under Inställningar (rad.tak_per_ide_sek).
 const IDE_KOSTNAD_SCHEMAS={"row":@contract("views/zeus_ide_kostnad.row.schema.json"),"satt_tak.args":@contract("rpc/zeus_ide_satt_tak.args.schema.json"),"satt_tak.response":@contract("rpc/zeus_ide_satt_tak.response.schema.json")};
 let ideKostnadBusy=false,ideKostnadGeneration=0;
+// 128 är inte installerad i drift (2026-10-30): vyn zeus_ide_kostnad och zeus_ide_satt_tak saknas.
+// En saknad vy är då ett känt läge, inte ett läsfel, och kortet säger vilket tak som gäller i stället.
+function ideKostnadSaknas(err){const t=String((err&&(err.code+' '+err.message))||'');return /PGRST205|42P01|does not exist|Could not find the table/i.test(t);}
 // Ren funktion (testas i test-idekostnad.cjs).
-function ideKostnadHtml(row){
- if(!row)return '<p class="muted">Analysens kostnad kunde inte hämtas. Migration 128 kan saknas i databasen.</p>';
+function ideKostnadHtml(row,lage){
+ if(!row&&lage==='ej_installerad')return '<p class="muted" data-ide-kostnad-lage="ej_installerad">Tak per idé är inte installerat än (migration 128). Rådets uppdrag begränsas i stället av budgeten per uppdrag.</p>';
+ if(!row)return '<p class="muted">Analysens kostnad kunde inte hämtas. Kostnaden är okänd.</p>';
  const kostnad=Number(row.kostnad_sek)||0,tak=Number(row.tak_sek)||0,nadd=kostnad>=tak;
  const andel=tak>0?Math.min(100,Math.round(kostnad/tak*100)):100;
  const id=esc(row.ide_id),dis=ideKostnadBusy?' disabled':'';
@@ -25,6 +29,7 @@ async function loadIdeKostnad(ideId){
  try{
   const r=await sb.from('zeus_ide_kostnad').select('*').eq('ide_id',ideId).limit(1);
   if(generation!==ideKostnadGeneration)return;
+  if(r.error&&ideKostnadSaknas(r.error)){host.innerHTML=ideKostnadHtml(null,'ej_installerad');return;}
   if(r.error||!Array.isArray(r.data)||r.data.some(x=>!schemaCheck(IDE_KOSTNAD_SCHEMAS.row,x)))throw Error('unavailable');
   host.innerHTML=ideKostnadHtml(r.data[0]||null);
  }catch{if(generation===ideKostnadGeneration)host.innerHTML=ideKostnadHtml(null);}

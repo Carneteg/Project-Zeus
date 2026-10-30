@@ -667,3 +667,13 @@ bevara agentens redan skapade slutsummering om verifieraren nekar eller inte kan
 reservera nästa anrop. Höj aldrig budgeten eller gör en blind omkörning för att
 dölja en sådan loop.
 
+### 2026-10-30 — En statusfil som ingen äger blir 1 800 rader och slutar vara sann
+
+`docs/OVERLAMNING.md` sade uttryckligen "det är ingen logg", men blev en logg på
+över 1 800 rader, och `docs/PLAN.md` beskrev läget från 2026-10-12 medan arbetet
+fortsatte dagligen. Status skrivs inte av den som råkar ha tid: den har en
+namngiven plats (`README.md`, *Läget just nu*), en ägare och ett krav att
+uppdateras i samma PR som ändringen. Historik flyttas till arkiv, aldrig
+kvarlämnad som "öppna punkter".
+
+
