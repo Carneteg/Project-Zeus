@@ -154,6 +154,54 @@
       "anmarkning": "Budget för idébevakningsuppdrag från schema med [IDÉBEVAKNING] (Tobias 2026-10-30, förslag 25 kr). Övriga uppdrag får standardbudgeten."
     },
     {
+      "id": "fordelning.lage",
+      "omrade": "budgetar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "fordelning.lage"
+      },
+      "kommandobryggan": {
+        "vy": "Budget",
+        "falt": "fordelning.lage"
+      },
+      "angra": true,
+      "status": "migration 180",
+      "sites": "att_bygga",
+      "anmarkning": "Fördelarens läge: av, skugga eller skarp (Tobias 2026-10-30). Skarp gäller först efter fordelning.skugga_till. Bara ägaren ändrar."
+    },
+    {
+      "id": "fordelning.skugga_till",
+      "omrade": "budgetar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "fordelning.skugga_till"
+      },
+      "kommandobryggan": {
+        "vy": "Budget",
+        "falt": "fordelning.skugga_till"
+      },
+      "angra": true,
+      "status": "migration 180",
+      "sites": "att_bygga",
+      "anmarkning": "Skuggperiodens slut, 28 dagar efter installationen av 180 (Tobias 2026-10-30: skuggläge i 4 veckor)."
+    },
+    {
+      "id": "fordelning.begaran_max_sek",
+      "omrade": "budgetar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "fordelning.begaran_max_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Budget",
+        "falt": "fordelning.begaran_max_sek"
+      },
+      "angra": true,
+      "status": "migration 180",
+      "sites": "att_bygga",
+      "anmarkning": "Högsta belopp i boardens begäran om mer pengar. Tobias beviljar högst det begärda; beviljat gäller bara månaden."
+    },
+    {
       "id": "uppdrag.budget",
       "omrade": "budgetar",
       "kalla": {
