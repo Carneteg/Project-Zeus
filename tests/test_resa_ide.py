@@ -852,6 +852,24 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 
+    def test_build_map_is_reachable_from_projects(self):
+        """Byggkartan (2026-10-29) nås från fliken Projekt och visar aktiva projekt, inte stoppade."""
+        p = self.page
+        aktivt, stoppat = str(uuid.uuid4()), str(uuid.uuid4())
+        self.db.projekt.append({"id": aktivt, "name": "Bokningssida", "status": "aktiv", "phase": "Idé",
+                                "phase_since": nu(), "created_at": nu(), "thesis": "Testprojekt"})
+        self.db.projekt.append({"id": stoppat, "name": "Beslutsaccelerator", "status": "dödad", "phase": "Stoppat",
+                                "phase_since": nu(), "created_at": nu(), "thesis": "Stoppat testprojekt"})
+        self._logga_in()
+        p.goto(HEM + "#projects")
+        p.click("#byggkartaLank", timeout=15000)
+        p.wait_for_function("location.hash === '#byggkarta'")
+        p.wait_for_selector("#view-byggkarta:not([hidden]) [data-byggkarta-lage='byggt']", timeout=15000)
+        self.assertTrue(p.is_hidden("#view-projects"))
+        self.assertIn("Byggkarta", p.inner_text("#viewTitle"))
+        p.wait_for_selector("#byggkartaMessage:has-text('Aktiva projekt: 1')", timeout=15000)
+        self.assertNotIn("Beslutsaccelerator", p.inner_text("#view-byggkarta"))
+
     def test_project_selector_keeps_projects_apart_from_zeus(self):
         """Tobias 2026-10-24: Zeus har en egen vy och affärsprojekten delar en enda väljare.
         Bara valt projekt visas; projekt läggs aldrig till i Zeus flikrad."""
@@ -1537,7 +1555,7 @@ class ResaIdeFranFil(unittest.TestCase):
 
     SANERING_VYER = ["overview", "ideas", "projects", "pengar", "system", "tasks", "outreach", "archive",
                      "operations", "zeus", "flow", "dialog"]
-    # Systemets ord som inte ska synas för ägaren (slice 6). Filnamnet start-worker.bat är ett verkligt namn.
+    # Systemets ord som inte ska synas för ägaren (slice 6).
     SYSTEMORD = re.compile(r"\b(Drift|drift|Felkö\w*|felkö\w*|Växel\w*|växel\w*|Exekverare\w*|exekverare\w*|RPC)\b")
     # Små tryckytor: knappar, fält, summary och länkar som inte står i löptext (WCAG 2.5.8 undantar länkar i text).
     SMA_TRYCKYTOR = """() => [...document.querySelectorAll('button,a[href],input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea,summary')]
@@ -1568,7 +1586,7 @@ class ResaIdeFranFil(unittest.TestCase):
                         text = p.evaluate("""() => { document.querySelectorAll('details').forEach(d => d.open = true);
                             return document.body.innerText + '\\n' + [...document.querySelectorAll('[aria-label],[title]')]
                               .filter(e => e.checkVisibility()).map(e => (e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('title') || '')).join('\\n'); }""")
-                        ord_ = sorted({m.group(0) for m in self.SYSTEMORD.finditer(text.replace("start-worker.bat", ""))})
+                        ord_ = sorted({m.group(0) for m in self.SYSTEMORD.finditer(text)})
                         self.assertEqual(ord_, [], "systemets ord syns för ägaren")
             if bredd == 320:
                 meny = p.evaluate("""[...document.querySelectorAll('.sidebar nav a[data-view-link]')].map(a => {

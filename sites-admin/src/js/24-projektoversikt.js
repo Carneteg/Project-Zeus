@@ -9,7 +9,7 @@ function d2Kr(v){return Number.isFinite(Number(v))?Math.round(Number(v)).toLocal
 function d2KortFel(fel){const f=String(fel||'');if(/ZEUS_PRODUKTER_REPO/.test(f))return 'saknar produkt-repo';return f.length>70?f.slice(0,67)+'…':f;}
 const D2_UPPDRAG={failed:['Fastnat','fel'],completed:['Klart','klar'],running:['Pågår','pagar'],claimed:['Pågår','pagar'],pending:['Pågår (i kö)',''],queued:['Pågår (i kö)',''],aborted:['Avslaget',''],cancelled:['Avslaget','']};
 function d2Felko(){const d=typeof thinData==='object'&&thinData?thinData.zeus_felko:null;return d&&!d.error?d.rows:null;}
-function d2AgentKorbar(){const a=String(($('overviewRun')||{}).textContent||'').trim().toLowerCase();return a==='köragent online';}
+function d2AgentKorbar(){const a=String(($('overviewRun')||{}).textContent||'').trim().toLowerCase();return a==='köragent online'||a==='molnet startar vid behov'||a==='molnet kör ett uppdrag';}
 // Senaste misslyckade uppdraget för projektet som ligger i felkön; bara det kan köras igen härifrån.
 // Projektets uppdrag läses via båda kopplingarna (board_project_id och projekt_id, 081) av 24c; null medan de hämtas.
 function d2ProjektUppdrag(pid){return typeof projektUppdragLas==='function'?projektUppdragLas(pid):null;}
@@ -110,7 +110,7 @@ function d2Status(){
  const agent=($('overviewRun')?.textContent||'').trim(),sync=($('syncStatus')?.textContent||'').trim();
  const a=$('d2Agent'),ap=$('d2AgentPrick'),s=$('d2Sync'),sp=$('d2SyncPrick');if(!a||!s)return;
  a.textContent=agent||'Köragent okänd';
- ap.className=/online/i.test(agent)?'ok':/offline|nödstopp|nekad|kunde inte/i.test(agent)?'fel':'varn';
+ ap.className=/online|^Molnet (startar|kör)/i.test(agent)?'ok':/offline|nödstopp|nekad|kunde inte/i.test(agent)?'fel':'varn';
  const tid=sync.match(/(\d{1,2}:\d{2})(:\d{2})?\s*$/);
  const ok=tid&&/^Kontakt med Zeus/.test(sync);
  s.textContent=ok?'Synkad '+tid[1]:(sync||'Ansluter');

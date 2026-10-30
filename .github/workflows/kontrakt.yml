@@ -48,8 +48,10 @@ jobs:
           node sites-admin/test-oversikt-beslut.cjs
           node sites-admin/test-sanering.cjs
           node sites-admin/test-systemkarta.cjs
+          node sites-admin/test-mandat-research.cjs
           node sites-admin/test-leveranssteg.cjs
           node sites-admin/test-idekostnad.cjs
+          node sites-admin/test-koragenter.cjs
           node sites-admin/test-process.cjs
           node sites-admin/test-projektforlopp.cjs
           node sites-admin/test-projekttillagg.cjs
@@ -60,8 +62,10 @@ jobs:
           node sites-admin/test-ideas.cjs
           node sites-admin/test-outreach.cjs
           node sites-admin/test-statusbild.cjs
+          node sites-admin/test-byggkarta.cjs
           node sites-admin/test-projektfiler.cjs
           node sites-admin/test-bygglogg.cjs
+          node sites-admin/test-molnstatus.cjs
       - name: Jevs HTTP-tester utan nätverk
         run: node --experimental-strip-types --test supabase/functions/jev-prova/trial.test.mjs supabase/functions/jev-prova/http-test.mjs
       - name: Nyckelkontrollens HTTP-test utan nätverk
