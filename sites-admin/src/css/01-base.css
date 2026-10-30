@@ -412,3 +412,6 @@ select,textarea{max-width:100%}
 #view-ideas .idea-signaler{margin:12px 0 4px;font-size:14px;color:var(--text)}
 #view-ideas .idea-signal-saknas{margin:4px 0 12px;padding:8px 12px;border-left:4px solid var(--bad);background:var(--warn-bg);color:var(--warn);font-size:14px}
 #view-ideas select{background:var(--secondary);color:var(--text);border:1px solid var(--accent);min-height:44px}
+.idea-komplettera{margin-top:12px}
+.idea-komplettera textarea{width:100%;font-family:inherit}
+.idea-komplettera-knappar{display:flex;gap:10px;flex-wrap:wrap}
