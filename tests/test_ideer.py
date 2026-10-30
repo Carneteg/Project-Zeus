@@ -203,7 +203,7 @@ class IdeaScouting(unittest.TestCase):
         names = [t["name"] for t in agent.TOOLS]
         self.assertIn("idea_submit", names)
         src = Path(agent.__file__).read_text(encoding="utf-8")
-        self.assertIn('name.startswith("board_") or name in ("idea_submit", "idea_incomplete", "systemkarta_spara", "leveranssteg_foresla") or name.startswith(("utskick_", "projekt_"))', src)
+        self.assertIn('name.startswith("board_") or name in ("idea_submit", "idea_incomplete", "systemkarta_spara", "leveranssteg_foresla", "fordelning_spara") or name.startswith(("utskick_", "projekt_"))', src)
 
     def test_only_a_scheduled_scouting_task_gets_the_tool(self):
         src = Path(worker.__file__).read_text(encoding="utf-8")

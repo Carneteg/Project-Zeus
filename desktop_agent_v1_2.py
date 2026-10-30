@@ -648,6 +648,42 @@ TOOLS = [
     },
     {
         "type": "function",
+        "name": "fordelning_spara",
+        "description":
+            "Only in a [FORDELNING] task (migration 180): save Fördelaren's "
+            "proposal for this month, once. poster lists the projects that get "
+            "money (project_id from the data, belopp_sek, motivering with the "
+            "condition, the stop rule and, for amounts above 0, the offer "
+            "assessment); each project at most once. The sum may not exceed the "
+            "cap in the data. risk_beslut is the risk officer's verdict: godkand, "
+            "revidera or avvisad. sammanfattning is the chief's summary. In shadow "
+            "mode the proposal moves no money. If the database refuses, fix what "
+            "it names and save again.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "poster": {
+                    "type": "array", "maxItems": 40,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "project_id": {"type": "string"},
+                            "belopp_sek": {"type": "number", "minimum": 0},
+                            "motivering": {"type": "string", "minLength": 10, "maxLength": 2000}
+                        },
+                        "required": ["project_id", "belopp_sek", "motivering"],
+                        "additionalProperties": False
+                    }
+                },
+                "risk_beslut": {"enum": ["godkand", "revidera", "avvisad"]},
+                "sammanfattning": {"type": "string", "minLength": 20, "maxLength": 8000}
+            },
+            "required": ["poster", "risk_beslut", "sammanfattning"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
         "name": "utskick_lage",
         "description":
             "Daily outreach task only (migrations 077 and 079): forslag lists "
@@ -1319,7 +1355,7 @@ def execute_tool(name, args, approval_handler):
     if name == "note":
         return _record_note((args or {}).get("text"))
 
-    if name.startswith("board_") or name in ("idea_submit", "idea_incomplete", "systemkarta_spara", "leveranssteg_foresla") or name.startswith(("utskick_", "projekt_")):
+    if name.startswith("board_") or name in ("idea_submit", "idea_incomplete", "systemkarta_spara", "leveranssteg_foresla", "fordelning_spara") or name.startswith(("utskick_", "projekt_")):
         op = BOARD_OPS.get(name)
         if not op:
             return {

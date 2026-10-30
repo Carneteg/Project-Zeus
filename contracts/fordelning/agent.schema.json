@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/fordelning/agent.v1.json",
+  "title": "En agent i fördelaren (180)",
+  "description": "Fördelaren föreslår månadens fördelning och sparar den med zeus_fordelning_spara_forslag; Erbjudandestrategen är dess rådgivare och körs i samma uppdrag. Workern läser texten härifrån i ett [FORDELNING]-uppdrag. Bara texten används. tests/test_fordelaren.py kontrollerar kontrollsumman och reglerna.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "namn",
+    "roll",
+    "beskrivning",
+    "text",
+    "sha",
+    "kalla"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,40}$"
+    },
+    "namn": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "roll": {
+      "enum": [
+        "fordelare",
+        "erbjudandestrateg"
+      ]
+    },
+    "beskrivning": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "sha256 över text (UTF-8)."
+    },
+    "kalla": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    }
+  }
+}
