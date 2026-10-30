@@ -153,6 +153,12 @@ båda sidorna.
 6. **Uppdrag hämtas bara via `claim_next_task`.** Molnagenten tar uppdrag med
    samma RPC som workern, rapporterar `capabilities` i `agent_workers` och
    följer nödstoppet mellan varje steg.
+7. **Bara Vercel-teamets konton (Tobias 2026-10-29).** Pusha aldrig, och
+   committa aldrig till en PR, med ett GitHub-konto eller en commit-identitet
+   (`git config user.email`) som inte är medlem i Vercel-teamet utan att först
+   fråga Tobias. Vercel bygger inte för andra konton, så PR:en kan inte få gröna
+   kontroller. Commits med `carneteg@hotmail.com` kopplas till kontot
+   Carneteg-blip och stoppade därför #319.
 
 ## Passlogg
 
