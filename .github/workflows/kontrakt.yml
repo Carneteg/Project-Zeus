@@ -51,6 +51,7 @@ jobs:
           node sites-admin/test-mandat-research.cjs
           node sites-admin/test-leveranssteg.cjs
           node sites-admin/test-idekostnad.cjs
+          node sites-admin/test-koragenter.cjs
           node sites-admin/test-process.cjs
           node sites-admin/test-projektforlopp.cjs
           node sites-admin/test-projekttillagg.cjs
