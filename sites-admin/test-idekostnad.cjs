@@ -18,4 +18,12 @@ assert(nadd.includes('Taket är nått')&&nadd.includes('data-ide-kostnad-nadd="1
 assert(nadd.includes('eget tak för idén')&&!nadd.includes('<b>'),'motiveringen escapas');
 assert(nadd.includes('value="35"'),'förslaget är kostnaden plus 10 kr');
 assert(ctx.ideKostnadHtml(null).includes('kunde inte hämtas'),'okänt visas som okänt');
+// 128 saknas i drift: känt läge, inget formulär och ingen uppmaning att sätta ett tak.
+const ej=ctx.ideKostnadHtml(null,'ej_installerad');
+assert(ej.includes('inte installerat än')&&ej.includes('data-ide-kostnad-lage="ej_installerad"')&&!ej.includes('data-ide-tak-form'),'ej installerat visas som känt läge utan formulär');
+assert(!ctx.ideKostnadHtml(null).includes('Migration 128 kan saknas'),'läsfel gissar inte längre på orsaken');
+assert(ctx.ideKostnadSaknas({code:'PGRST205',message:"Could not find the table 'public.zeus_ide_kostnad'"}),'PostgREST: tabell saknas');
+assert(ctx.ideKostnadSaknas({code:'42P01',message:'relation does not exist'}),'Postgres: relation saknas');
+assert(!ctx.ideKostnadSaknas({code:'42501',message:'permission denied'}),'behörighetsfel är inte ej installerat');
+assert(!ctx.ideKostnadSaknas(null),'inget fel är inte ej installerat');
 console.log('PASS 128: kostnad mot tak, varning när taket är nått, ägaren ändrar taket, escapad motivering');
