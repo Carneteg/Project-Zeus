@@ -31,6 +31,9 @@ MAX_FILES = 1000
 TEXT_DEADLINE_S = 1200
 BUILD_DEADLINE_S = 1200
 WORKFLOW_CLEANUP_MARGIN_S = 600
+# Pauses before re-reading a failed abort check: three reads at most, about
+# 2.5 s in all, and no model or tool step runs while they are pending.
+ABORT_READ_BACKOFF_S = (0.5, 2.0)
 # Builds and project builds stay off until the separated design in
 # docs/cloud/MOLNBYGGE.md exists: generated tests must never run in the job
 # that holds the Supabase server key or a write token. Only a code change
@@ -518,36 +521,48 @@ def run_once(w, c, root):
         def with_context(goal, **kwargs):
             original_abort = kwargs.get('abort_check')
 
-            def abort():
+            def local_stop():
                 if time.monotonic() >= deadline:
                     abort.last_reason = 'molnkörningens tidsgräns nåddes'
                     return True
                 if w._lock_lost.is_set():
                     abort.last_reason = 'exekverarlåset förlorades'
                     return True
+                return False
 
-                # A single transport/read failure is not evidence that the owner
-                # stopped the task. Confirm it immediately, without allowing
-                # another model or tool step. Two failures still stop fail-closed.
-                for attempt in range(2):
+            def abort():
+                # A transport/read failure is not evidence that the owner stopped
+                # the task. Confirm it before another model or tool step, after a
+                # short pause: an immediate retry tends to hit the same dropped
+                # connection (RemoteProtocolError, 2026-10-30). Three failures in
+                # a row still stop fail-closed. The lock and the deadline are
+                # re-checked after every pause: either can end during the wait.
+                last = len(ABORT_READ_BACKOFF_S)
+                for attempt in range(last + 1):
+                    if local_stop():
+                        return True
                     try:
                         if not w.worker_enabled(c, wid):
                             abort.last_reason = 'workern eller nödstoppet är avstängt'
                             return True
                         if original_abort and original_abort():
                             reason = str(getattr(original_abort, 'last_reason', '') or '').strip()
-                            if (attempt == 0
+                            if (attempt < last
                                     and reason.startswith('avbrottskontrollen misslyckades:')):
+                                time.sleep(ABORT_READ_BACKOFF_S[attempt])
                                 continue
                             abort.last_reason = reason or 'uppdragets avbrottskontroll stoppade körningen'
+                            return True
+                        if local_stop():
                             return True
                         abort.last_reason = None
                         return False
                     except Exception as exc:
-                        if attempt == 0:
+                        if attempt < last:
+                            time.sleep(ABORT_READ_BACKOFF_S[attempt])
                             continue
                         abort.last_reason = (
-                            'molnets avbrottskontroll misslyckades två gånger '
+                            f'molnets avbrottskontroll misslyckades {last + 1} gånger i rad '
                             f'({type(exc).__name__})'
                         )
                         return True
