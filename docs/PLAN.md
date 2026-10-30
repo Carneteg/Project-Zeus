@@ -3,7 +3,9 @@
 > **Underordnat `docs/ZEUS-UPPDRAG.md` (2026-10-14, B11).** Zeus är ett leveranssystem: uppdrag som Tobias beställt, idéer får föreslås och utredas inom budget, men inga egna projekt- eller byggstarter. Ett bygge kräver rådets utlåtande och Tobias uttryckliga godkännande. Hela Zeus har ett tak på 500 kr/mån. Där texten nedan säger annat är den historik och gäller inte.
 
 **Levande färdplan.** Ägare: Claude Code. Beslut: Tobias.
-Senast uppdaterad: 2026-10-12 (läget och arbetsplanen).
+Läget i tabellen nedan är från 2026-10-12 och är historik. Aktuellt läge står i
+`README.md`, avsnittet *Läget just nu*, och uppdateras i samma PR som ändringen
+(Tobias 2026-10-30).
 
 Planen uppdateras en gång i månaden, med läget mot grindarna och ett granskningsunderlag (se [Månadsrutin](#månadsrutin)). Specen är `docs/specs/MULTIPROJEKT.md`. Säger planen och specen emot varandra gäller specen, och då ändras planen.
 
@@ -30,6 +32,8 @@ Målet om 75 000 kr/mån och intäktstrappan nedan står kvar som långsiktiga m
 - **Verifierad** betyder att intäkten finns i `board_revenue` med `kind = 'verifierad'` och en källa (kvitto, utbetalning eller order-id). Databasen kräver redan källan.
 
 ## Läget nu
+
+> **Historik (2026-10-12).** Tabellen nedan är vad läget var då. Det som gäller i dag står i `README.md`, avsnittet *Läget just nu*. Uppdatera den, inte den här tabellen.
 
 | Område | Läge 2026-10-12 |
 |---|---|

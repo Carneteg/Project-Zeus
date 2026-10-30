@@ -1,6 +1,6 @@
 # Project Zeus — agentinstruktioner
 
-Läs `CLAUDE.md`, `docs/SAMARBETE.md`, `docs/OVERLAMNING.md` och
+Läs `README.md`, `CLAUDE.md`, `docs/SAMARBETE.md`, `docs/OVERLAMNING.md` och
 `docs/LESSONS.md` före varje uppgift. GitHub `main` och Supabase-projektet som
 anges där är enda källan till aktuell status.
 
@@ -17,11 +17,11 @@ För varje icke-trivial uppgift ska projektledaren följa kontrakten
 - Räkna inte en modell som tillgänglig förrän anropsväg, aktuell prissnapshot,
   budgetreservation (eller verifierat 0-kostnadsbevis) och
   återrapporteringskanal är verifierade tillsammans.
-- Merge eller drift kräver oberoende granskning av exakt sluthead, gröna
-  obligatoriska kontroller och inga öppna blockerare.
-- Kod-, workflow-, SQL- och runtime-diffar ska kodgranskas av Codex/ChatGPT
-  eller Claude, separat från byggaren. Andra modeller får komplettera men inte
-  ersätta den granskningen.
+- Merge eller drift kräver granskning av exakt head av den som inte byggde,
+  gröna obligatoriska kontroller och inga öppna blockerare.
+- Kod-, workflow-, SQL- och runtime-diffar ska granskas separat från byggaren.
+  Koordinatorn i ägarens PandaOS-chatt är granskare sedan 2026-10-30; Codex och
+  ChatGPT tar inga pass längre.
 - Om ett försök misslyckas ska uppgiften omklassificeras och modell eller
   strategi väljas om. Gör aldrig en blind rerun.
 - Den händelsestyrda Zeus-vakten (`VAKT-1`–`VAKT-6`) får merga en PR endast

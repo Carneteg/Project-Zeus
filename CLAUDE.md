@@ -20,20 +20,22 @@ The only crossing is a narrow, manual, one-way lock:
 
 - **The Kommandobrygga is the owner's admin surface and the place for decisions** ("Zeus · Kommandobryggan", source in `sites-admin/`). Owner decision 2026-10-18: it runs standalone on Vercel from main at `https://project-zeus-sites-admin.vercel.app` (Vercel login on `*.vercel.app`, then Supabase login; data protected by RLS). Tobias confirmed the Vercel address on 2026-10-18; the ChatGPT Sites copy is retired and nothing more is published there.
 - **The Vercel admin (`admin/`) is locked once the Kommandobrygga can do everything it can.** Until then both run on the same Supabase data and RLS; keep them functionally in step and test both (`tests/test_dashboard_render.py`, `tests/test_board_os.py`).
-- **ChatGPT and Claude build Zeus together.** Since 2026-10-18 Claude also owns the admin surface (`sites-admin/` and its tests), next to code, tests, migrations and contracts; ChatGPT owns the cloud adapter (`cloud_runtime.py`, `cloud/`, the cloud workflows) and reviews and advises on the rest; Board OS proposes and the owner approves. Roles, rules and the pass log: `docs/SAMARBETE.md`. Read it at the start of every session and write your pass entry there before you finish.
+- **Claude builds Zeus alone, and the owner's assistant coordinates and reviews (owner decision, 2026-10-30).** Claude owns everything that is built and shipped: code, tests, migrations, contracts, the admin surface (`sites-admin/`) and the cloud adapter (`cloud_runtime.py`, `cloud/`, the cloud workflows). Codex and ChatGPT no longer take build or review passes. The assistant in the owner's PandaOS chat plans, splits, checks and gives the verdict on each exact head before merge, and Claude may bounce questions off it. Board OS proposes and the owner approves. Roles, rules and the pass log: `docs/SAMARBETE.md`. Read it at the start of every session and write your pass entry there before you finish.
 - **GitHub `main` and Supabase `zxxxmxrhvhxpvgqebqhb` are the only source of truth.** Nothing in a chat, a Site or a local copy overrides them.
 - **One executor only.** The cloud executor (172) is the only executor; the PC worker and its launchers were removed on 2026-10-29. Never run a local worker against production while `exekverare.molnet` is on. Two executors on one queue is the failure c7d65f2 fixed for one machine.
 - **No service_role in any web page.** Caps and gates stay database triggers, never page logic.
 
-## Handoffs with ChatGPT (owner decision, 2026-10-18)
+## Handoffs and review (owner decision, 2026-10-18, revised 2026-10-30)
 
-Read `docs/OVERLAMNING.md` at the start of every session and after every push, and act on the items addressed to Claude. Its five rules bind both assistants:
+**Read `README.md` first, every session, and update it in the same PR as any change that alters what runs, what exists or how to start it (owner decision, 2026-10-30).** A change that leaves the README describing something that no longer exists is not finished.
+
+Read `docs/OVERLAMNING.md` at the start of every session and after every push, and act on the items addressed to Claude. Its five rules bind every assistant working here:
 
 1. **What runs is what is on main.** The Kommandobrygga is published only from main, the worker runs main, and migrations in production are listed in `STATUS.json`.
 2. **Handoffs are written in `docs/OVERLAMNING.md`**, not only in chat. A handoff that exists only as text for Tobias to paste does not count.
-3. **A change in the other side's area goes through a PR** that the owner of that area reviews, with the review recorded in `OVERLAMNING.md`.
+3. **A change the coordinator has asked for, or that the coordinator owns, is recorded in `docs/OVERLAMNING.md` or on the PR**, with the coordinator's answer before merge. There is one builder: Claude. The coordinator reviews and does not write the files Claude is writing in the same pass.
 4. **Before reporting "done", check `zeus_driftstatus()`**, including the worker's actual commit and the migrations. A delivery the running worker cannot execute is not done. The cloud run installs `requirements-cloud.txt` (pinned with hashes) on every run, so a new dependency must be added there with its hash; it needs no action from Tobias.
-5. **main is protected (2026-10-18).** Every change goes through a PR from a branch. The branch must be up to date and four CI checks must pass. There are no admin bypasses and no force pushes. No GitHub approval is required, because both assistants use the owner's account, so the other side's review is recorded in `OVERLAMNING.md`. Never push directly to main.
+5. **main is protected (2026-10-18).** Every change goes through a PR from a branch. The branch must be up to date and four CI checks must pass. There are no admin bypasses and no force pushes. No GitHub approval is required, because both assistants use the owner's account, so the coordinator's review is recorded in `OVERLAMNING.md` or on the PR. Never push directly to main.
 
 ## Mandatory improvement loop
 
@@ -51,8 +53,10 @@ and follow the shared contracts `SAMORDNING-1`–`SAMORDNING-8` and
 after a verified acknowledgement and actual commit, review or result. A queued
 request, model name or subscription is not execution evidence. One writer owns
 each file, the builder cannot be the sole final reviewer, and merge or runtime
-requires independent exact-head review plus green required checks. Failed work
-is reclassified and rerouted; it is never blindly rerun.
+requires the coordinator's review of the exact head plus green required checks.
+Codex and ChatGPT no longer take passes (2026-10-30); the coordinator in the
+owner's PandaOS chat is the reviewer. Failed work is reclassified and rerouted;
+it is never blindly rerun.
 
 ## External APIs and research sources (owner decision, 2026-10-19)
 

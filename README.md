@@ -4,6 +4,14 @@
 
 Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning efter Tobias godkännande. Systemet får själv hitta och utreda idéer, men startar inget projekt eller bygge före analys och ägarbeslut.
 
+## Läget just nu
+
+**Uppdaterad 2026-10-30.** Det här är den enda platsen som säger vad som gäller nu. Sektionen uppdateras i samma PR som ändringen och får aldrig beskriva något som inte längre finns.
+
+- **I drift:** Supabase-kontrollplanet, workern på PC:n och Kommandobryggan på Vercel. Inget projekt är live och ingen intäkt är verifierad.
+- **Byggs nu:** vaktens anropsväg och skillen för idébevakning.
+- **Väntar på ägaren:** merge av de öppna PR:erna, och arbetssättet där Claude bygger ensam och koordinatorn i PandaOS granskar (`docs/SAMARBETE.md`, 2026-10-30).
+
 ## Från idé till försäljning
 
 1. **Idéer:** veckovis idébevakning, daglig GitHub-bevakning och Tobias egna förslag. Underlaget ska beskriva problem, målgrupp, belagd efterfrågan, konkurrens, intäktsmodell, kostnad, risker och stoppvillkor.
