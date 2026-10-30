@@ -180,7 +180,7 @@ CHECKSUMS = {
     "views/zeus_ide_kostnad.row.schema.json": "e9db776180e6c82f3ae5c3ac9fdc5d0c1dc0c771d661b7881d0e2f13ec8c1f4c",
     "views/zeus_ide_status.row.schema.json": "4620a783a08f8a2f14e5b2f05ce531b367b99ce28b382900ccd6bb9bfbc80cc0",
     "views/zeus_ide_systemkarta.row.schema.json": "bf44c21fa1e83c68047996743f4c85ecf306962f8ae6e7d311e1aaffc810febb",
-    "views/zeus_ide_underlag_status.row.schema.json": "9114f58fcfe82ec86daea89223888c4cb35aa14e60c0851e462869e0a5600730",
+    "views/zeus_ide_underlag_status.row.schema.json": "0b9bf20ebb1170ebb12b0033d1d17263691947b6023decaf4279750a4bcda098",
     "views/zeus_installning_logg.row.schema.json": "267094daba9fb83d855268697596d24e82df30cc0f9cb9deaf0cce3f29b71086",
     "views/zeus_installningar.row.schema.json": "24ad05def1b50877a1dd0109138a4eac2f16edbcb91d8d7e8198962c5cbc89ac",
     "views/zeus_klasser.row.schema.json": "7c1ac9d815002edc43f164e7269d9c7b4ae1a51f375e320366a9ffa280aa5126",

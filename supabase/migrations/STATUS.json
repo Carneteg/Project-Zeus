@@ -149,7 +149,8 @@
     "167",
     "168",
     "169",
-    "170"
+    "170",
+    "182"
   ],
   "driftordning": {
     "131": "Före installation måste även claim_specific_task_ws i migration 158 få samma zeus_uppdrag_projekt_saknas-villkor; annars får 131 inte installeras i drift. Om 172 är installerad ska även zeus_moln_nasta_uppdrag få samma villkor, annars begärs och betalas molnkörningar för uppdrag som inte kan claimas.",
@@ -179,6 +180,7 @@
     "177": "Kör efter 175. Höjer budget.manadstak_totalt_sek 500 → 2500 och arbetsytorna zeus (≥ 1500) och projekt (≥ 1000) (Tobias 2026-10-29). Höjer bara, sänker aldrig. Standardbudgeten per uppdrag är oförändrad. Loggas och kan ångras. Självtest zeus_selftest_budget_2500 3/3.",
     "178": "Kör efter 177. Ny inställning uppdrag.idebevakning_budget_sek (25 kr) och en trigger som körs efter zeus_uppdrag_budget_guard: bara uppdrag från ett schema med [IDÉBEVAKNING] och samma mål får den budgeten. Standardbudgeten och vakten ändras inte. Självtest zeus_selftest_idebevakning_budget 4/4.",
     "179": "Kör efter 178. Ersätter bara zeus_selftest_moln (048): fallet för totalgränsen sätter gränsen till det som redan är sparat plus 100 kB, så att testet inte slår falskt rött när Rådet har sparat filer. Gränserna och vakten ändras inte.",
+    "182": "Kör efter 181. Utkast per saknat fält på ett ofullständigt underlag (zeus_ide_underlag.utkast, ny form av zeus_ide_underlag_ofullstandigt med p_utkast, kolumnen utkast sist i zeus_ide_underlag_status). Den gamla formen finns kvar, så workern fungerar före och efter. Självtest zeus_selftest_underlag_utkast.",
     "180": "Kör efter 179. Fördelaren (design #337): förslag, boardbeslut, begäran om mer pengar och utfall; zeus_boardos_tal ger boardens tak plus månadens beviljade belopp. Skuggläge i 28 dagar från installationen. Självtest zeus_selftest_fordelning."
   }
 }

@@ -929,9 +929,21 @@ def _underlag_stycke(rubrik, u):
             + "\n<<<UNDERLAG\n" + text + "\nUNDERLAG>>>")
 
 
+UTKAST_INSTRUKTION = (
+    "\n\nOM NÅGOT SAKNAS: anropa idea_incomplete med fälten som saknas och ett utkast per fält i utkast "
+    "({fält: text}). Utkastet är ditt bästa förslag som Tobias rättar innan han skickar det: skriv vad du fann "
+    "i underlaget eller i din sökning med källa (url), märk gissningar som ANTAGANDE och skriv aldrig en siffra "
+    "eller ett kundbelägg som fakta utan källa. Högst 2 000 tecken per fält.")
+
+
 def underlag_block(u):
     """The upload as data after the goal, inside fixed fences. A completion
-    shows the earlier uploads first and asks for one reading of the whole."""
+    shows the earlier uploads first and asks for one reading of the whole.
+    The draft instruction comes first, outside the fences."""
+    return UTKAST_INSTRUKTION + _underlag_data(u)
+
+
+def _underlag_data(u):
     tidigare = u.get("tidigare") or []
     if not tidigare:
         return ("\n\nUNDERLAG FRÅN TOBIAS (fil: " + u["filnamn"] + ", " + str(len(u["text"])) + " tecken"
@@ -964,19 +976,40 @@ def felsokning_block(task, lev):
     return FELSOKNING_BLOCK if lev and task.get("ratt_av") else ""
 
 
+UTKAST_MAX_TECKEN = 2000
+
+
 def make_underlag_ops(client, task_id):
     """idea_submit (the database makes it kalla tobias) and idea_incomplete,
-    which reports field names only."""
+    which reports the missing field names and, since 182, a draft answer per
+    missing field that Tobias corrects in Kommandobryggan before he sends it."""
     def idea_incomplete(args):
         saknas = [f for f in (args.get("saknas") or []) if f in UNDERLAG_FALT]
         if not saknas:
             return {"success": False, "message": "Ange de fält som saknas: " + ", ".join(UNDERLAG_FALT) + "."}
+        utkast = {}
+        if isinstance(args.get("utkast"), dict):
+            for falt, text in args["utkast"].items():
+                if falt in saknas and isinstance(text, str) and text.strip():
+                    utkast[falt] = text.strip()[:UTKAST_MAX_TECKEN]
+        params = {"p_task": task_id, "p_saknas": saknas}
+        if utkast:
+            params["p_utkast"] = utkast
         try:
-            client.rpc("zeus_ide_underlag_ofullstandigt", {"p_task": task_id, "p_saknas": saknas}).execute()
+            client.rpc("zeus_ide_underlag_ofullstandigt", params).execute()
         except Exception as e:
-            return {"success": False, "message": f"Rapporten nekades: {e}"}
+            # Före 182 finns bara formen utan utkast; markeringen får inte gå förlorad för det.
+            if not utkast or "zeus_spärr" in str(e) or "zeus_ide_underlag_ofullstandigt" not in str(e):
+                return {"success": False, "message": f"Rapporten nekades: {e}"}
+            try:
+                client.rpc("zeus_ide_underlag_ofullstandigt", {"p_task": task_id, "p_saknas": saknas}).execute()
+            except Exception as e2:
+                return {"success": False, "message": f"Rapporten nekades: {e2}"}
+            return {"success": True, "message": "Underlaget är markerat ofullständigt. Utkasten kunde inte "
+                                                "sparas (databasen saknar stöd för dem); Tobias ser fälten som saknas."}
         return {"success": True,
-                "message": "Underlaget är markerat ofullständigt. Tobias ser vilka fält som saknas."}
+                "message": "Underlaget är markerat ofullständigt. Tobias ser vilka fält som saknas"
+                           + (" och dina utkast för " + ", ".join(sorted(utkast)) if utkast else "") + "."}
     return {**make_idea_ops(client, task_id),
             "idea_incomplete": idempotent(client, task_id, "idea_incomplete", idea_incomplete, per_uppdrag=True)}
 
