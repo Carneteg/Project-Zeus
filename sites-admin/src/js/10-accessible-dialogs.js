@@ -95,6 +95,28 @@ $("schCreate").onclick = async () => {
   toast("Schema skapat och pausat. Aktivera först efter att du granskat uppdraget."); loadSchedules();
 };
 
+// Molnagenten startar per uppdrag och nollställer last_seen_at till 1970 efter varje körning
+// (cloud_runtime.py), så att PC:n inte spärras. Dess läge läses därför ur senaste molnkörningen
+// (zeus_moln_korningar, 172), inte ur hjärtslaget.
+const KOR_MOLN_VILAR="Molnet startar vid behov",KOR_MOLN_KOR="Molnet kör ett uppdrag";
+function molnSenast(t){const d=t?new Date(t):null;return d&&d.getTime()>86400000?d:null;}
+function molnLage(cloud,korning){
+  if(!cloud)return {redo:false,text:"Inte aktiverad"};
+  if(!cloud.enabled)return {redo:false,text:"Stoppad · kod "+(cloud.version||"okänd")};
+  const aktiv=korning&&(korning.status==="begard"||korning.status==="startad");
+  const tid=korning?molnSenast(korning.klar_at||korning.startad_at||korning.begard_at):null;
+  const senast=!korning?"inga molnkörningar än":"senaste körning "+(tid?tid.toLocaleString("sv-SE"):"okänd tid")+" ("+({begard:"begärd",startad:"startad",klar:"klar",misslyckad:"misslyckad",avbruten:"avbruten"}[korning.status]||korning.status)+")";
+  return {redo:true,aktiv:!!aktiv,text:(aktiv?"Kör ett uppdrag nu":"Aktiverad, startar vid behov")+" · "+senast+" · kod "+(cloud.version||"okänd")+". En körning är inte bevis på ett slutfört uppdrag."};
+}
+function korLageText(rows,korning,now=Date.now()){
+  const active=(rows||[]).filter(w=>w.enabled);
+  if(!(rows||[]).length)return "Ingen köragent registrerad";
+  if(!active.length)return "Nödstopp aktiverat";
+  if(active.some(w=>w.name!=="zeus-cloud"&&molnSenast(w.last_seen_at)&&(now-molnSenast(w.last_seen_at).getTime())<90000))return "Köragent online";
+  const m=molnLage((rows||[]).find(w=>w.name==="zeus-cloud"),korning);
+  return m.redo?(m.aktiv?KOR_MOLN_KOR:KOR_MOLN_VILAR):"Köragent offline";
+}
+
 // En avstängd köragent som inte är molnet är en rest (ersatt PC-worker, pensionerad Kain,
 // engångsprov). Den visas hopfälld och utan startknapp: ett klick skulle annars väcka en andra
 // exekverare. Molnet visas alltid med sin nödstoppsknapp.
@@ -109,36 +131,31 @@ function koragentPension(w) {
 
 async function loadWorkers() {
   const generation=bootGeneration;
-  const { data, error } = await sb.from("agent_workers").select("*").order("name");
+  const [{ data, error }, moln] = await Promise.all([sb.from("agent_workers").select("*").order("name"),
+    sb.from("zeus_moln_korningar").select("status,begard_at,startad_at,klar_at").order("begard_at",{ascending:false}).limit(1)]);
   if(generation!==bootGeneration)return;
+  const korning=moln&&!moln.error?(moln.data||[])[0]||null:null;
   const el = $("workers");
   const active=(data||[]).filter(w=>w.enabled);
-  $("overviewRun").textContent=error?"Status kunde inte hämtas":!(data||[]).length?"Ingen köragent registrerad":!active.length?"Nödstopp aktiverat":active.some(w=>w.last_seen_at&&(Date.now()-new Date(w.last_seen_at).getTime())<90000)?"Köragent online":"Köragent offline";
+  $("overviewRun").textContent=error?"Status kunde inte hämtas":korLageText(data,korning);
   updateCommandOverview();if(typeof renderDriftSignaler==="function")renderDriftSignaler();
   if (error) { el.innerHTML = `<span class="muted">Åtkomst nekad eller fel: ${esc(error.message)}</span>`; return; }
   if (!data.length) { el.innerHTML = `<span class="muted">Inga köragenter registrerade än.</span>`; return; }
   const cloud = data.find(w => w.name === "zeus-cloud");
-  $("cloudState").textContent = !cloud
-    ? "Inte aktiverad"
-    : `${cloud.enabled ? "Aktiverad" : "Stoppad"} · senaste kontakt ${cloud.last_seen_at ? new Date(cloud.last_seen_at).toLocaleString() : "saknas"} · kod ${cloud.version || "okänd"}. Se workerstatus nedan; heartbeat är inte bevis på ett slutfört uppdrag.`;
+  $("cloudState").textContent = molnLage(cloud,korning).text;
   if(typeof renderBlockers==="function")renderBlockers();
-  $("updateState").textContent = data.filter(w => w.name !== "zeus-cloud").some(w => (w.capabilities || []).includes("auto_update")) ? "Automatisk kodkontroll aktiverad. Kontrollerar main var femte minut mellan uppdrag; startar om vid kompatibel uppdatering." : "Väntar på första aktiveringen. Starta om via start-worker.bat en gång efter att arbetet är klart.";
-  const updateLog = await sb.from("agent_events").select("event_type,data,created_at").in("event_type", ["code_update_blocked", "code_update_applied"]).order("created_at", {ascending:false}).limit(1);
-  const update = updateLog.data?.[0];
-  if (update) {
-    const reasons = {local_changes:"Lokala kodändringar behöver hanteras", dependencies_changed:"Nya beroenden kräver uppdatering via start-worker.bat", wrong_repository_or_branch:"Kontrollera Zeus-repo och main-gren", validation_or_git_failed:"Git-kontroll misslyckades; försöker igen"};
-    $("updateState").textContent += " Senaste händelse: " + (update.event_type === "code_update_applied" ? "Uppdaterad till " + update.data.to : reasons[update.data.reason] || "Uppdateringen stoppades") + " (" + new Date(update.created_at).toLocaleString("sv-SE") + ").";
-  }
+  $("updateState").textContent = "Molnet kör alltid den senaste koden på main. Det finns ingen lokal köragent att uppdatera.";
   const pensionerade = data.filter(w => koragentPension(w));
   const kvar = data.filter(w => !koragentPension(w));
   el.innerHTML = kvar.map(w => {
-    const last = w.last_seen_at ? new Date(w.last_seen_at) : null;
+    const last = molnSenast(w.last_seen_at);
     const secs = last ? Math.round((Date.now() - last.getTime())/1000) : null;
     const alive = secs !== null && secs < 90;
+    const molnet = w.name === "zeus-cloud" && w.enabled && !alive;
     return `<div class="row" style="justify-content:space-between; padding:6px 0">
       <div>
         <b>${esc(w.name)}</b>
-        <span class="muted"> · ${alive ? "🟢 online" : "⚪ offline"}${secs!==null?` (${secs}s sedan)`:""}${w.version ? ` · kod <code>${esc(w.version)}</code>` : ""}</span><br>
+        <span class="muted"> · ${alive ? "🟢 online" : molnet ? "☁️ startar vid behov" : "⚪ offline"}${secs!==null?` (${secs}s sedan)`:""}${w.version ? ` · kod <code>${esc(w.version)}</code>` : ""}</span><br>
         <span class="switch ${w.enabled?"on":"off"}">${w.enabled?"AKTIV":"NÖDSTOPPAD"}</span>
       </div>
       <button data-worker="${w.id}" data-enabled="${w.enabled}" class="${w.enabled?"danger":"primary"}">

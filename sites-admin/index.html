@@ -959,7 +959,7 @@ button.primary{background:var(--primary)}
   <div class="decision-queues"><div><h3>Projektbeslut</h3><div id="pfQueue"><span class="muted">Laddar…</span></div></div><div class="card" id="card-approvals" data-setting="beslutskon">
     <h3>Godkännanden för uppdrag</h3>
     <div id="approvals"><span class="muted">Inga.</span></div>
-  </div></div></section><section class="card"><h2>Beställning till leverans</h2><div id="overviewGates">Hämtar leveransstatus…</div><p class="muted">Intäkter följs separat under Projekt. Saknad status visas som okänd.</p></section><section class="card"><h2>Senaste resultat</h2><div id="overviewResults">Hämtar avslutade uppdrag…</div></section><details class="card"><summary>Nästa schemalagda körning</summary><div id="overviewNext">Hämtar aktiva scheman…</div></details><details class="card" id="timeLog"><summary>Logga din tid</summary><h2>Din tid</h2><p class="muted">Logga minuter för att följa målet högst fem timmar i veckan.</p><form id="timeLogForm" class="time-form"><label>Minuter<input id="timeMinutes" type="number" min="1" max="1440" step="1" required></label><label>Vad gjorde du?<input id="timeNote" type="text" maxlength="500" placeholder="Till exempel beslut eller uppföljning"></label><button id="timeSave" type="submit">Logga tid</button></form><p id="timeMessage" role="status" aria-live="polite"></p><details><summary>Senaste tidsloggen</summary><button id="timeVerify" type="button">Uppdatera tidsloggen</button><div id="timeEntries"></div></details></details></section><section id="view-zeus" class="app-view" data-view="zeus" hidden>
+  </div></div></section><section class="card"><h2>Beställning till leverans</h2><div id="overviewGates">Hämtar leveransstatus…</div><p class="muted">Intäkter följs separat under Projekt. Saknad status visas som okänd.</p></section><section class="card"><h2>Senaste resultat</h2><div id="overviewResults">Hämtar avslutade uppdrag…</div></section><details class="card"><summary>Nästa schemalagda körning</summary><div id="overviewNext">Hämtar aktiva scheman…</div></details><details class="card" id="timeLog"><summary>Logga din tid</summary><h2>Din tid</h2><p class="muted">Logga minuter för att följa målet högst fem timmar i veckan.</p><form id="timeLogForm" class="time-form"><label>Minuter<input id="timeMinutes" type="number" min="1" max="1440" step="1" required></label><label>Vad gjorde du?<input id="timeNote" type="text" maxlength="500" placeholder="Till exempel beslut eller uppföljning"></label><button id="timeSave" type="submit">Logga tid</button></form><p id="timeMessage" role="status" aria-live="polite"></p><details><summary>Senaste tidsloggen</summary><button id="timeVerify" type="button">Uppdatera tidsloggen</button><div id="timeEntries"></div></details></details></section><section id="view-byggkarta" class="app-view" data-view="byggkarta" hidden><div id="byggkartaMessage" class="muted" aria-live="polite"></div><div id="byggkartaSummary" class="utv-summary"></div><div id="byggkartaBody"></div></section><section id="view-zeus" class="app-view" data-view="zeus" hidden>
   <span id="utveckling" hidden></span>
   <div id="zeusDevelopment">Hämtar Zeus bygglogg…</div>
   <details class="card"><summary>AI-arbete och modellkapacitet</summary><div id="ai-work"><div id="aiWorkDashboard">Hämtar AI-kapacitet…</div></div></details>
@@ -1011,7 +1011,7 @@ button.primary{background:var(--primary)}
       <button id="refresh">Uppdatera</button>
     </div>
     <div id="tasks"><span class="muted">Laddar…</span></div>
-  </div></section><section id="view-projects" class="app-view" data-view="projects" hidden><section class="card" id="card-portfolj-tabell"><h2>Projektportfölj</h2><div id="pfTabell"><span class="muted">Laddar…</span></div></section><section class="card" id="card-project-v2"><div class="row"><h2>Projekt och budget</h2><button id="thinRefresh">Uppdatera vyerna</button></div><p id="thinBackend" role="status" aria-live="polite">Kontrollerar kontraktet…</p><p class="muted">Här följer du projekt, budget och leveranser. Övriga arbetsytor öppnas efter verifierad stabil körning.</p><div id="thinProjectSummary"></div><details class="setting-group" data-setting="arbetsyta.mandat"><summary>Mandat</summary><div id="setting-arbetsyta.mandat" class="setting-body"><span class="laddar">Hämtar inställningen…</span></div></details><details class="setting-group" data-setting="arbetsyta.status"><summary>Status / paus</summary><div id="setting-arbetsyta.status" class="setting-body"><span class="laddar">Hämtar inställningen…</span></div></details><details class="setting-group" data-setting="arbetsyta.budget"><summary>Arbetsytans budget (kr)</summary><div id="setting-arbetsyta.budget" class="setting-body"><span class="laddar">Hämtar inställningen…</span></div></details><p id="thinMessage" role="status" aria-live="polite"></p><details class="advanced"><summary>Avancerade projektinställningar</summary><details class="setting-group" data-setting="arbetsyta.beskrivning"><summary>Beskrivning och kopplingar</summary><div id="setting-arbetsyta.beskrivning" class="setting-body"><span class="laddar">Hämtar inställningen…</span></div></details><details class="setting-group" data-setting="arbetsyta.regler"><summary>Projektregler</summary><div id="setting-arbetsyta.regler" class="setting-body"><span class="laddar">Hämtar inställningen…</span></div></details><details class="setting-group" data-setting="arbetsyta.test"><summary>Testarbetsyta</summary><div id="setting-arbetsyta.test" class="setting-body"><span class="laddar">Hämtar inställningen…</span></div></details><details class="setting-group" data-setting="nodstopp"><summary>Globalt nödstopp</summary><div id="setting-nodstopp" class="setting-body"><span class="laddar">Hämtar inställningen…</span></div></details></details></section><div class="card kant-primary" id="card-portfolio">
+  </div></section><section id="view-projects" class="app-view" data-view="projects" hidden><section class="card" id="card-portfolj-tabell"><h2>Projektportfölj</h2><div id="pfTabell"><span class="muted">Laddar…</span></div><p><a href="#byggkarta" id="byggkartaLank">Byggkarta: vad som byggs i alla aktiva projekt</a></p></section><section class="card" id="card-project-v2"><div class="row"><h2>Projekt och budget</h2><button id="thinRefresh">Uppdatera vyerna</button></div><p id="thinBackend" role="status" aria-live="polite">Kontrollerar kontraktet…</p><p class="muted">Här följer du projekt, budget och leveranser. Övriga arbetsytor öppnas efter verifierad stabil körning.</p><div id="thinProjectSummary"></div><details class="setting-group" data-setting="arbetsyta.mandat"><summary>Mandat</summary><div id="setting-arbetsyta.mandat" class="setting-body"><span class="laddar">Hämtar inställningen…</span></div></details><details class="setting-group" data-setting="arbetsyta.status"><summary>Status / paus</summary><div id="setting-arbetsyta.status" class="setting-body"><span class="laddar">Hämtar inställningen…</span></div></details><details class="setting-group" data-setting="arbetsyta.budget"><summary>Arbetsytans budget (kr)</summary><div id="setting-arbetsyta.budget" class="setting-body"><span class="laddar">Hämtar inställningen…</span></div></details><p id="thinMessage" role="status" aria-live="polite"></p><details class="advanced"><summary>Avancerade projektinställningar</summary><details class="setting-group" data-setting="arbetsyta.beskrivning"><summary>Beskrivning och kopplingar</summary><div id="setting-arbetsyta.beskrivning" class="setting-body"><span class="laddar">Hämtar inställningen…</span></div></details><details class="setting-group" data-setting="arbetsyta.regler"><summary>Projektregler</summary><div id="setting-arbetsyta.regler" class="setting-body"><span class="laddar">Hämtar inställningen…</span></div></details><details class="setting-group" data-setting="arbetsyta.test"><summary>Testarbetsyta</summary><div id="setting-arbetsyta.test" class="setting-body"><span class="laddar">Hämtar inställningen…</span></div></details><details class="setting-group" data-setting="nodstopp"><summary>Globalt nödstopp</summary><div id="setting-nodstopp" class="setting-body"><span class="laddar">Hämtar inställningen…</span></div></details></details></section><div class="card kant-primary" id="card-portfolio">
     <h2>Projekt och ekonomi</h2>
     <div id="pfSummary"></div>
 
@@ -1076,7 +1076,7 @@ button.primary{background:var(--primary)}
       </div>
     </details>
     <p class="muted mt-3">Aktiva scheman köar arbete vid vald tid. Pausade scheman körs inte. Nya scheman skapas pausade och kräver ditt aktiveringsbeslut.</p>
-  </div><section class="card" id="card-updates"><h2>Version och uppdateringar</h2><div class="status-grid"><div><b>Live-data</b>Live-status i den öppna vyn hämtas var femte sekund. Pågående arbete följs varannan sekund under Uppdrag. Inställningar bevaras tills du uppdaterar dem.</div><div><b>Molnagent</b><span id="cloudState">Kontrollerar molnstatus…</span></div><div><b>Köragentens kod</b><span id="updateState">Kontrollerar köragentens förmågor…</span></div><div><b>Webbplatsen</b><span id="siteVersion"></span>En ny publicerad version ger en omladdningsknapp. Du får en varning om osparade ändringar.<br><button id="reloadSite" class="hidden mt-3">Ny version — ladda om</button></div></div><p class="muted">Datorn måste vara på för att Zeus ska arbeta. Befintliga scheman ligger i Supabase och köar uppdrag även när sidan är stängd. Ändringar av själva webbplatsen görs via Sites i ChatGPT.</p><details><summary>Hjälp · starta och uppdatera den lokala köragenten</summary><p>Vänta tills pågående uppdrag är klart. Stäng det gamla köragentfönstret (Project Zeus worker) och dubbelklicka start-worker.bat en gång. Därefter hämtar den nya köragenten uppdateringar från Zeus main-gren mellan uppdrag. Lokala kodändringar och ändrade beroenden stoppar uppdateringen i stället för att skrivas över. Ditt nödstopp pausar också uppdateringen.</p></details></section></section><section id="view-settings" class="app-view" data-view="system" hidden><section class="card"><details id="buildZeusForm" class="advanced legacy-history"><summary>Avancerat · utveckla Zeus</summary><p class="muted">För utveckling av själva Zeus, enligt ditt särskilda undantag. Förslag till andra lösningar går genom rådet.</p><label for="buildOwner">Ansvarig</label><select id="buildOwner"><option value="claude-code">Claude Code</option><option value="chatgpt">ChatGPT</option></select><label for="buildTitle">Titel</label><input id="buildTitle" maxlength="160"><label for="buildDescription">Beskrivning</label><textarea id="buildDescription" rows="4" maxlength="12000"></textarea><button id="buildSend" disabled>Skapa Zeus-utvecklingsuppdrag</button><p id="buildMessage" role="status" aria-live="polite"></p><div id="buildList"></div></details></section><section class="card" id="card-keys" data-setting="nycklar"><h2>Nycklar och kopplingar</h2>
+  </div><section class="card" id="card-updates"><h2>Version och uppdateringar</h2><div class="status-grid"><div><b>Live-data</b>Live-status i den öppna vyn hämtas var femte sekund. Pågående arbete följs varannan sekund under Uppdrag. Inställningar bevaras tills du uppdaterar dem.</div><div><b>Molnagent</b><span id="cloudState">Kontrollerar molnstatus…</span></div><div><b>Köragentens kod</b><span id="updateState">Molnet kör alltid den senaste koden på main.</span></div><div><b>Webbplatsen</b><span id="siteVersion"></span>En ny publicerad version ger en omladdningsknapp. Du får en varning om osparade ändringar.<br><button id="reloadSite" class="hidden mt-3">Ny version — ladda om</button></div></div><p class="muted">Zeus arbetar i molnet, så datorn behöver inte vara på. Scheman ligger i Supabase och köar uppdrag även när sidan är stängd.</p></section></section><section id="view-settings" class="app-view" data-view="system" hidden><section class="card"><details id="buildZeusForm" class="advanced legacy-history"><summary>Avancerat · utveckla Zeus</summary><p class="muted">För utveckling av själva Zeus, enligt ditt särskilda undantag. Förslag till andra lösningar går genom rådet.</p><label for="buildOwner">Ansvarig</label><select id="buildOwner"><option value="claude-code">Claude Code</option><option value="chatgpt">ChatGPT</option></select><label for="buildTitle">Titel</label><input id="buildTitle" maxlength="160"><label for="buildDescription">Beskrivning</label><textarea id="buildDescription" rows="4" maxlength="12000"></textarea><button id="buildSend" disabled>Skapa Zeus-utvecklingsuppdrag</button><p id="buildMessage" role="status" aria-live="polite"></p><div id="buildList"></div></details></section><section class="card" id="card-keys" data-setting="nycklar"><h2>Nycklar och kopplingar</h2>
 <p class="muted">Klistra in, välj arbetsyta och spara. Sparade nycklar kan inte läsas tillbaka här.</p>
 <p id="keyBackend" role="status" aria-live="polite">Kontrollerar Vault-kopplingen…</p>
 <section id="keyOverview" class="key-overview" aria-labelledby="keyOverviewTitle" hidden>
@@ -2464,7 +2464,7 @@ function renderNastaAtgarder(){
 // Drift: tre separata signaler. Okänt visas som okänt, aldrig som friskt.
 function driftSignaler(){
  const run=String(($('overviewRun')||{}).textContent||'');
- const agent=/online/.test(run)?['klar','Köragenten svarar']:/offline|Nödstopp|Ingen/.test(run)?['blockerad',run]:['okand','Köragentens status är okänd'];
+ const agent=/online/.test(run)?['klar','Köragenten svarar']:/^Molnet (startar|kör)/.test(run)?['klar',run]:/offline|Nödstopp|Ingen/.test(run)?['blockerad',run]:['okand','Köragentens status är okänd'];
  const n=typeof commandActiveTasks==='number'?commandActiveTasks:null;
  const arbete=n===null?['okand','Okänt om arbete pågår']:n>0?['kors',n+' uppdrag körs eller väntar']:['koad','Inget arbete pågår'];
  const del=typeof driftStatusData!=='undefined'&&driftStatusData?driftStatusData.delar.find(r=>r.del==='verifierad_korning'):null;
@@ -4484,6 +4484,28 @@ $("schCreate").onclick = async () => {
   toast("Schema skapat och pausat. Aktivera först efter att du granskat uppdraget."); loadSchedules();
 };
 
+// Molnagenten startar per uppdrag och nollställer last_seen_at till 1970 efter varje körning
+// (cloud_runtime.py), så att PC:n inte spärras. Dess läge läses därför ur senaste molnkörningen
+// (zeus_moln_korningar, 172), inte ur hjärtslaget.
+const KOR_MOLN_VILAR="Molnet startar vid behov",KOR_MOLN_KOR="Molnet kör ett uppdrag";
+function molnSenast(t){const d=t?new Date(t):null;return d&&d.getTime()>86400000?d:null;}
+function molnLage(cloud,korning){
+  if(!cloud)return {redo:false,text:"Inte aktiverad"};
+  if(!cloud.enabled)return {redo:false,text:"Stoppad · kod "+(cloud.version||"okänd")};
+  const aktiv=korning&&(korning.status==="begard"||korning.status==="startad");
+  const tid=korning?molnSenast(korning.klar_at||korning.startad_at||korning.begard_at):null;
+  const senast=!korning?"inga molnkörningar än":"senaste körning "+(tid?tid.toLocaleString("sv-SE"):"okänd tid")+" ("+({begard:"begärd",startad:"startad",klar:"klar",misslyckad:"misslyckad",avbruten:"avbruten"}[korning.status]||korning.status)+")";
+  return {redo:true,aktiv:!!aktiv,text:(aktiv?"Kör ett uppdrag nu":"Aktiverad, startar vid behov")+" · "+senast+" · kod "+(cloud.version||"okänd")+". En körning är inte bevis på ett slutfört uppdrag."};
+}
+function korLageText(rows,korning,now=Date.now()){
+  const active=(rows||[]).filter(w=>w.enabled);
+  if(!(rows||[]).length)return "Ingen köragent registrerad";
+  if(!active.length)return "Nödstopp aktiverat";
+  if(active.some(w=>w.name!=="zeus-cloud"&&molnSenast(w.last_seen_at)&&(now-molnSenast(w.last_seen_at).getTime())<90000))return "Köragent online";
+  const m=molnLage((rows||[]).find(w=>w.name==="zeus-cloud"),korning);
+  return m.redo?(m.aktiv?KOR_MOLN_KOR:KOR_MOLN_VILAR):"Köragent offline";
+}
+
 // En avstängd köragent som inte är molnet är en rest (ersatt PC-worker, pensionerad Kain,
 // engångsprov). Den visas hopfälld och utan startknapp: ett klick skulle annars väcka en andra
 // exekverare. Molnet visas alltid med sin nödstoppsknapp.
@@ -4498,36 +4520,31 @@ function koragentPension(w) {
 
 async function loadWorkers() {
   const generation=bootGeneration;
-  const { data, error } = await sb.from("agent_workers").select("*").order("name");
+  const [{ data, error }, moln] = await Promise.all([sb.from("agent_workers").select("*").order("name"),
+    sb.from("zeus_moln_korningar").select("status,begard_at,startad_at,klar_at").order("begard_at",{ascending:false}).limit(1)]);
   if(generation!==bootGeneration)return;
+  const korning=moln&&!moln.error?(moln.data||[])[0]||null:null;
   const el = $("workers");
   const active=(data||[]).filter(w=>w.enabled);
-  $("overviewRun").textContent=error?"Status kunde inte hämtas":!(data||[]).length?"Ingen köragent registrerad":!active.length?"Nödstopp aktiverat":active.some(w=>w.last_seen_at&&(Date.now()-new Date(w.last_seen_at).getTime())<90000)?"Köragent online":"Köragent offline";
+  $("overviewRun").textContent=error?"Status kunde inte hämtas":korLageText(data,korning);
   updateCommandOverview();if(typeof renderDriftSignaler==="function")renderDriftSignaler();
   if (error) { el.innerHTML = `<span class="muted">Åtkomst nekad eller fel: ${esc(error.message)}</span>`; return; }
   if (!data.length) { el.innerHTML = `<span class="muted">Inga köragenter registrerade än.</span>`; return; }
   const cloud = data.find(w => w.name === "zeus-cloud");
-  $("cloudState").textContent = !cloud
-    ? "Inte aktiverad"
-    : `${cloud.enabled ? "Aktiverad" : "Stoppad"} · senaste kontakt ${cloud.last_seen_at ? new Date(cloud.last_seen_at).toLocaleString() : "saknas"} · kod ${cloud.version || "okänd"}. Se workerstatus nedan; heartbeat är inte bevis på ett slutfört uppdrag.`;
+  $("cloudState").textContent = molnLage(cloud,korning).text;
   if(typeof renderBlockers==="function")renderBlockers();
-  $("updateState").textContent = data.filter(w => w.name !== "zeus-cloud").some(w => (w.capabilities || []).includes("auto_update")) ? "Automatisk kodkontroll aktiverad. Kontrollerar main var femte minut mellan uppdrag; startar om vid kompatibel uppdatering." : "Väntar på första aktiveringen. Starta om via start-worker.bat en gång efter att arbetet är klart.";
-  const updateLog = await sb.from("agent_events").select("event_type,data,created_at").in("event_type", ["code_update_blocked", "code_update_applied"]).order("created_at", {ascending:false}).limit(1);
-  const update = updateLog.data?.[0];
-  if (update) {
-    const reasons = {local_changes:"Lokala kodändringar behöver hanteras", dependencies_changed:"Nya beroenden kräver uppdatering via start-worker.bat", wrong_repository_or_branch:"Kontrollera Zeus-repo och main-gren", validation_or_git_failed:"Git-kontroll misslyckades; försöker igen"};
-    $("updateState").textContent += " Senaste händelse: " + (update.event_type === "code_update_applied" ? "Uppdaterad till " + update.data.to : reasons[update.data.reason] || "Uppdateringen stoppades") + " (" + new Date(update.created_at).toLocaleString("sv-SE") + ").";
-  }
+  $("updateState").textContent = "Molnet kör alltid den senaste koden på main. Det finns ingen lokal köragent att uppdatera.";
   const pensionerade = data.filter(w => koragentPension(w));
   const kvar = data.filter(w => !koragentPension(w));
   el.innerHTML = kvar.map(w => {
-    const last = w.last_seen_at ? new Date(w.last_seen_at) : null;
+    const last = molnSenast(w.last_seen_at);
     const secs = last ? Math.round((Date.now() - last.getTime())/1000) : null;
     const alive = secs !== null && secs < 90;
+    const molnet = w.name === "zeus-cloud" && w.enabled && !alive;
     return `<div class="row" style="justify-content:space-between; padding:6px 0">
       <div>
         <b>${esc(w.name)}</b>
-        <span class="muted"> · ${alive ? "🟢 online" : "⚪ offline"}${secs!==null?` (${secs}s sedan)`:""}${w.version ? ` · kod <code>${esc(w.version)}</code>` : ""}</span><br>
+        <span class="muted"> · ${alive ? "🟢 online" : molnet ? "☁️ startar vid behov" : "⚪ offline"}${secs!==null?` (${secs}s sedan)`:""}${w.version ? ` · kod <code>${esc(w.version)}</code>` : ""}</span><br>
         <span class="switch ${w.enabled?"on":"off"}">${w.enabled?"AKTIV":"NÖDSTOPPAD"}</span>
       </div>
       <button data-worker="${w.id}" data-enabled="${w.enabled}" class="${w.enabled?"danger":"primary"}">
@@ -5018,7 +5035,7 @@ function updateCommandOverview(){
  if(!$('commandSystemTitle'))return;
  const run=$('overviewRun').textContent.trim(),sync=$('syncStatus').textContent.trim(),budget=$('overviewBudget').textContent.trim(),time=$('overviewTime').textContent.trim();
  $('commandRun').textContent=run||'Status saknas';$('commandSync').textContent=sync||'Kontroll väntar';$('commandBudget').textContent=budget||'Budgetdata saknas';$('commandTime').textContent=time||'Tidsdata saknas';
- const online=run==='Köragent online'&&sync.startsWith('Kontakt med Zeus '),offline=run==='Köragent offline'||run==='Nödstopp aktiverat',error=sync.startsWith('Delvis uppdaterad')||sync.startsWith('Uppdateringen avbröts')||sync.startsWith('Anslutningsfel')||sync.startsWith('Viss status kunde inte')||sync.startsWith('Kunde inte')||sync.startsWith('Offline')||run==='Status kunde inte hämtas';
+ const online=(run==='Köragent online'||run==='Molnet startar vid behov'||run==='Molnet kör ett uppdrag')&&sync.startsWith('Kontakt med Zeus '),offline=run==='Köragent offline'||run==='Nödstopp aktiverat',error=sync.startsWith('Delvis uppdaterad')||sync.startsWith('Uppdateringen avbröts')||sync.startsWith('Anslutningsfel')||sync.startsWith('Viss status kunde inte')||sync.startsWith('Kunde inte')||sync.startsWith('Offline')||run==='Status kunde inte hämtas';
  const box=document.querySelector('.command-status');box.dataset.state=error?'error':offline?'offline':online?'online':'unknown';
  $('commandSystemTitle').textContent=error?'Kontrollen är ofullständig.':offline?'Zeus behöver uppmärksamhet.':online?'Zeus har kontakt.':'Körläget kontrolleras.';
  $('commandSystemDesc').textContent=error?'Några uppgifter kunde inte verifieras. Se Kör innan du drar slutsatser.':offline?'Köragenten kör inte som förväntat. Öppna Kör för orsak och åtgärd.':online?'Köragenten svarar och datakontakten är verifierad. Beslut och externa åtgärder kräver fortsatt ditt godkännande.':'En sparad status är inte bevis på att arbetet kör just nu.';
@@ -5113,7 +5130,7 @@ document.addEventListener('click',e=>{const a=e.target.closest?.('a[href^="#"]')
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-30-kommandobryggan-koragenter-v2";
+const SITE_BUILD = "2026-10-30-kommandobryggan-byggkarta-v3";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -5310,6 +5327,7 @@ const VYER={
  archive:{etikett:'Arkiv',beskrivning:'Stoppade projekt, avslagna idéer och avbrutet arbete med historik och kostnader.',post:'ideas'},
  projects:{etikett:'Projekt',beskrivning:'Projekt, budget och resultat.',post:'projects'},
  projekt:{etikett:'Projekt',beskrivning:'Projektets egen flik: budget, förlopp och projektets egen panel, skild från Zeus.',post:'projects'},
+ byggkarta:{etikett:'Byggkarta',beskrivning:'Alla aktiva projekt och vad som byggs, i fyra lägen.',post:'projects'},
  outreach:{etikett:'Kunder',beskrivning:'Utskick till kunder: granska målgrupp och mejl, följ kampanjer, pausa utskick och hantera svar.',post:'projects'},
  pengar:{etikett:'Pengar',beskrivning:'Exakta registrerade belopp, uppdrag och modellanrop.',post:'pengar'},
  system:{etikett:'System',beskrivning:'Kopplingar och avancerade inställningar.',post:'system'},
@@ -5676,9 +5694,13 @@ document.addEventListener('click',async e=>{
 // ändras under Inställningar (rad.tak_per_ide_sek).
 const IDE_KOSTNAD_SCHEMAS={"row":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_ide_kostnad.row.v1.json","title":"Vy zeus_ide_kostnad: analysens kostnad mot taket per idé (128)","description":"Bara ägaren (security_invoker och RLS). En rad per idé: den senaste rondens kostnad i växeln (alla rådets uppdrag, också omförsök) mot taket. Taket är ägarens eget för idén (eget_tak) eller standardtaket rad.tak_per_ide_sek. Över taket nekar växeln nya anrop i ronden.","type":"object","required":["ide_id","kostnad_sek","tak_sek","eget_tak"],"properties":{"ide_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"rad_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"kostnad_sek":{"type":"number","minimum":0},"tak_sek":{"type":"number","minimum":0,"maximum":500},"eget_tak":{"type":"boolean"},"motivering":{"type":["string","null"]}}},"satt_tak.args":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_ide_satt_tak.args.v1.json","title":"RPC zeus_ide_satt_tak(): ägaren sätter en idés kostnadstak per rond (128)","description":"Bara ägaren. Höjer eller sänker taket för analysen av en idé. Varje ändring sparas med motivering; den senaste gäller direkt.","type":"object","additionalProperties":false,"required":["p_ide","p_tak_sek","p_motivering"],"properties":{"p_ide":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_tak_sek":{"type":"number","minimum":0,"maximum":500},"p_motivering":{"type":"string","minLength":3,"maxLength":500}}},"satt_tak.response":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_ide_satt_tak.response.v1.json","title":"RPC zeus_ide_satt_tak(): svar","description":"Taket som nu gäller och rondens kostnad.","type":"object","additionalProperties":false,"required":["ide_id","tak_sek","kostnad_sek"],"properties":{"ide_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"tak_sek":{"type":"number","minimum":0,"maximum":500},"kostnad_sek":{"type":"number","minimum":0}}}};
 let ideKostnadBusy=false,ideKostnadGeneration=0;
+// 128 är inte installerad i drift (2026-10-30): vyn zeus_ide_kostnad och zeus_ide_satt_tak saknas.
+// En saknad vy är då ett känt läge, inte ett läsfel, och kortet säger vilket tak som gäller i stället.
+function ideKostnadSaknas(err){const t=String((err&&(err.code+' '+err.message))||'');return /PGRST205|42P01|does not exist|Could not find the table/i.test(t);}
 // Ren funktion (testas i test-idekostnad.cjs).
-function ideKostnadHtml(row){
- if(!row)return '<p class="muted">Analysens kostnad kunde inte hämtas. Migration 128 kan saknas i databasen.</p>';
+function ideKostnadHtml(row,lage){
+ if(!row&&lage==='ej_installerad')return '<p class="muted" data-ide-kostnad-lage="ej_installerad">Tak per idé är inte installerat än (migration 128). Rådets uppdrag begränsas i stället av budgeten per uppdrag.</p>';
+ if(!row)return '<p class="muted">Analysens kostnad kunde inte hämtas. Kostnaden är okänd.</p>';
  const kostnad=Number(row.kostnad_sek)||0,tak=Number(row.tak_sek)||0,nadd=kostnad>=tak;
  const andel=tak>0?Math.min(100,Math.round(kostnad/tak*100)):100;
  const id=esc(row.ide_id),dis=ideKostnadBusy?' disabled':'';
@@ -5697,6 +5719,7 @@ async function loadIdeKostnad(ideId){
  try{
   const r=await sb.from('zeus_ide_kostnad').select('*').eq('ide_id',ideId).limit(1);
   if(generation!==ideKostnadGeneration)return;
+  if(r.error&&ideKostnadSaknas(r.error)){host.innerHTML=ideKostnadHtml(null,'ej_installerad');return;}
   if(r.error||!Array.isArray(r.data)||r.data.some(x=>!schemaCheck(IDE_KOSTNAD_SCHEMAS.row,x)))throw Error('unavailable');
   host.innerHTML=ideKostnadHtml(r.data[0]||null);
  }catch{if(generation===ideKostnadGeneration)host.innerHTML=ideKostnadHtml(null);}
@@ -6279,7 +6302,7 @@ function d2Kr(v){return Number.isFinite(Number(v))?Math.round(Number(v)).toLocal
 function d2KortFel(fel){const f=String(fel||'');if(/ZEUS_PRODUKTER_REPO/.test(f))return 'saknar produkt-repo';return f.length>70?f.slice(0,67)+'…':f;}
 const D2_UPPDRAG={failed:['Fastnat','fel'],completed:['Klart','klar'],running:['Pågår','pagar'],claimed:['Pågår','pagar'],pending:['Pågår (i kö)',''],queued:['Pågår (i kö)',''],aborted:['Avslaget',''],cancelled:['Avslaget','']};
 function d2Felko(){const d=typeof thinData==='object'&&thinData?thinData.zeus_felko:null;return d&&!d.error?d.rows:null;}
-function d2AgentKorbar(){const a=String(($('overviewRun')||{}).textContent||'').trim().toLowerCase();return a==='köragent online';}
+function d2AgentKorbar(){const a=String(($('overviewRun')||{}).textContent||'').trim().toLowerCase();return a==='köragent online'||a==='molnet startar vid behov'||a==='molnet kör ett uppdrag';}
 // Senaste misslyckade uppdraget för projektet som ligger i felkön; bara det kan köras igen härifrån.
 // Projektets uppdrag läses via båda kopplingarna (board_project_id och projekt_id, 081) av 24c; null medan de hämtas.
 function d2ProjektUppdrag(pid){return typeof projektUppdragLas==='function'?projektUppdragLas(pid):null;}
@@ -6380,7 +6403,7 @@ function d2Status(){
  const agent=($('overviewRun')?.textContent||'').trim(),sync=($('syncStatus')?.textContent||'').trim();
  const a=$('d2Agent'),ap=$('d2AgentPrick'),s=$('d2Sync'),sp=$('d2SyncPrick');if(!a||!s)return;
  a.textContent=agent||'Köragent okänd';
- ap.className=/online/i.test(agent)?'ok':/offline|nödstopp|nekad|kunde inte/i.test(agent)?'fel':'varn';
+ ap.className=/online|^Molnet (startar|kör)/i.test(agent)?'ok':/offline|nödstopp|nekad|kunde inte/i.test(agent)?'fel':'varn';
  const tid=sync.match(/(\d{1,2}:\d{2})(:\d{2})?\s*$/);
  const ok=tid&&/^Kontakt med Zeus/.test(sync);
  s.textContent=ok?'Synkad '+tid[1]:(sync||'Ansluter');
@@ -7326,7 +7349,7 @@ function oversiktHanderNu(){
 // Tre siffror. Värdet är text; okänt skrivs "Okänt", aldrig 0.
 function oversiktSiffror(){
  const run=String(($('overviewRun')||{}).textContent||'').trim();
- const kor=run==='Köragent online'?{varde:'Ja',text:'Köragenten svarar'}:run==='Nödstopp aktiverat'?{varde:'Nej',text:'Nödstoppet är på'}:run==='Köragent offline'||run==='Ingen köragent registrerad'?{varde:'Nej',text:run}:{varde:'Okänt',text:run||'Kontrollerar köragenten…'};
+ const kor=run==='Köragent online'?{varde:'Ja',text:'Köragenten svarar'}:run==='Molnet startar vid behov'||run==='Molnet kör ett uppdrag'?{varde:'Ja',text:run}:run==='Nödstopp aktiverat'?{varde:'Nej',text:'Nödstoppet är på'}:run==='Köragent offline'||run==='Ingen köragent registrerad'?{varde:'Nej',text:run}:{varde:'Okänt',text:run||'Kontrollerar köragenten…'};
  const b=typeof PF==='undefined'?null:PF.budget;
  const harBudget=b&&b.cap_sek!=null&&Number.isFinite(Number(b.total_sek))&&Number.isFinite(Number(b.cap_sek))&&Number(b.cap_sek)>0;
  const budget=harBudget?{varde:thinMoney(b.total_sek),text:'av '+thinMoney(b.cap_sek),andel:Math.min(1,Number(b.total_sek)/Number(b.cap_sek))}:{varde:'Okänt',text:'Budgeten kunde inte verifieras',andel:null};
@@ -7876,6 +7899,56 @@ loadPortfolio=async function(...args){const out=await dashboardLoadPortfolio(...
 const dashboardRefreshAll=refreshAll;
 refreshAll=async function(...args){const out=await dashboardRefreshAll(...args),view=resolveView(location.hash).view;if(bootedUserId){if(view==='zeus')await Promise.allSettled([loadTasks(),loadWorkers(),loadDriftStatus(),loadPortfolio(),loadKeys(),refreshReadStatus('zeus')]);if(view==='dialog')await Promise.allSettled([loadKeys(),loadPortfolio(),loadDriftStatus()]);}refreshCommandDashboards();return out;};
 refreshCommandDashboards();showView(location.hash);ritaFlikar();
+// ---------- Byggkarta: alla aktiva projekt och vad som byggs ----------
+// En global canvas över projektens egna utvecklingsdashboard. Den återanvänder
+// utvCard, utvProjektNamn och projektUtvecklingPoster, läser samma data som projektens
+// dashboard och skriver ingenting. Ingen ny datakälla och ingen sidologik för
+// grindar.
+
+function bkPoster(){
+  const projekt=(PF.projects||[]).filter(utvAktivtProjekt);
+  const poster=[];
+  for(const project of projekt){
+    for(const post of projektUtvecklingPoster(project)) poster.push({post,project});
+  }
+  return poster;
+}
+function bkKort(post,project){
+  return '<div class="bk-kort"><span class="bk-projekt">'+esc(utvProjektNamn(project))+'</span>'+utvCard(post)+'</div>';
+}
+// Fälten använder projektflikens stil (pju-lane i 24a), så att karta och flik ser likadana ut.
+function bkLane(lage,rader){
+  return '<section class="pju-lane" data-byggkarta-lage="'+lage+'"><div class="pju-lane-rubrik"><h4>'+esc(UTV_LAGEN[lage])+'</h4><b>'+rader.length+'</b></div>'+(rader.length?rader.map(({post,project})=>bkKort(post,project)).join(''):'<p class="muted">Inget registrerat.</p>')+'</section>';
+}
+function renderByggkarta(){
+  const host=$('byggkartaBody');
+  if(!host)return;
+  const projekt=(PF.projects||[]).filter(utvAktivtProjekt);
+  const poster=bkPoster();
+  const counts={byggt:0,pagar:0,nasta:0,blockerat:0};
+  poster.forEach(({post})=>counts[post.lage]++);
+  const varning=typeof pfFel!=='undefined'&&pfFel
+    ? '<p class="pj-inaktuell" role="status">Projektdata kunde inte uppdateras. Senast lyckade data visas och kan vara inaktuella.</p>'
+    : '';
+  $('byggkartaMessage').textContent=projekt.length
+    ? 'Aktiva projekt: '+projekt.length+' · senast sammanställd '+new Date().toLocaleString('sv-SE')+'.'
+    : (pfFel?'Projektstatus är okänd på grund av läsfel.':'Inga aktiva projekt är registrerade.');
+  $('byggkartaSummary').innerHTML=Object.keys(counts).map(lage=>'<div class="utv-metric"><span>'+esc(UTV_LAGEN[lage])+'</span><b>'+counts[lage]+'</b></div>').join('');
+  host.innerHTML=varning+'<div class="pju-lanes">'+Object.keys(counts).map(lage=>bkLane(lage,poster.filter(({post})=>post.lage===lage))).join('')+'</div>';
+}
+
+const bkStyle=document.createElement('style');
+bkStyle.textContent=`
+.bk-kort{margin-bottom:8px}.bk-kort:last-child{margin-bottom:0}.bk-kort .utv-card{margin-bottom:0}
+.bk-projekt{display:inline-block;margin-bottom:4px;font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:color-mix(in srgb,var(--primary) 14%,transparent);color:var(--primary)}
+`;
+document.head.append(bkStyle);
+
+const bkLoadPortfolio=loadPortfolio;
+loadPortfolio=async function(){const result=await bkLoadPortfolio.apply(this,arguments);renderByggkarta();return result;};
+const bkLoadThin=loadThin;
+loadThin=async function(){const result=await bkLoadThin.apply(this,arguments);renderByggkarta();return result;};
+renderByggkarta();
 </script>
 </body>
 </html>
