@@ -83,6 +83,7 @@ class FejkadSupabase:
         self.infra = []  # zeus_projekt_infrastruktur
         self.felko = []  # zeus_felko
         self.arbetslage = None  # zeus_arbetslage (147); None = tabellen svarar med fel
+        self.agarbeslut = []  # zeus_agarbeslut (183)
         self.zeus_yta = False  # zeus_workspaces svarar även utan förlopp (Zeus bygglogg)
         self.felko_fel = False  # zeus_felko svarar med läsfel
         self.projektmal = []  # zeus_projekt_mal (171): mätbart mål per projekt
@@ -202,6 +203,12 @@ class FejkadSupabase:
         if namn == "zeus_contract_version":
             return self._json(route, {"nycklar": 2, "arbetsytor": 2, "vaxel": 2,
                                       "installningar": 2, "datum": "2026-10-26"})
+        if namn == "zeus_agarbeslut_svara":
+            b = next(x for x in self.agarbeslut if x["id"] == args["p_id"])
+            if b["status"] != "vantar":
+                return self._json(route, {"message": "zeus_spärr: frågan är redan besvarad"}, 400)
+            b.update(status=args["p_svar"], kommentar=args.get("p_kommentar"), besvarad_at=nu())
+            return self._json(route, {"id": b["id"], "status": b["status"], "startad": True})
         if namn == "zeus_ide_underlag_skicka":
             sokvag = args["p_sokvag"]
             uid, task = str(uuid.uuid4()), str(uuid.uuid4())
@@ -377,6 +384,8 @@ class FejkadSupabase:
             if self.felko_fel:
                 return self._json(route, {"message": "testfel: felkön nekades"}, 500)
             rader = list(self.felko)
+        elif tabell == "zeus_agarbeslut":
+            rader = list(self.agarbeslut)
         elif tabell == "zeus_arbetslage":
             if self.arbetslage is None:
                 return self._json(route, {"message": "testfel: arbetsläget saknas"}, 404)
@@ -1393,6 +1402,39 @@ class ResaIdeFranFil(unittest.TestCase):
         p.click("#view-overview [data-oversikt-rad=zeus]")
         p.wait_for_function("location.hash === '#zeus'")
         p.wait_for_selector("#view-zeus:not([hidden]) #zeusDevelopment", timeout=15000)
+        self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
+        self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    def test_the_owner_answers_a_question_in_zeus_instead_of_on_github(self):
+        """183 (Tobias 2026-10-30): "här vill jag kunna ta beslut i zeus". En fråga från Claude står överst
+        i Vad väntar på dig med vad ja och nej leder till; Ja sparas och frågan visar att den verkställs."""
+        p = self.page
+        fid = str(uuid.uuid4())
+        self.db.agarbeslut = [{"id": fid, "typ": "merge_pr", "rubrik": "Merga beslutskön (#351)",
+                               "forklaring": "Beslutskön i Kommandobryggan och workflowet som mergar efter ditt ja.",
+                               "vid_ja": "PR:en mergas när CI är grön.", "vid_nej": "PR:en lämnas öppen.",
+                               "kostnad_sek": None, "pr_nummer": 351, "migration": None,
+                               "lank": "https://github.com/Carneteg/Project-Zeus/pull/351", "fragat_av": "claude",
+                               "status": "vantar", "kommentar": None, "resultat": None, "skapad_at": nu(),
+                               "besvarad_at": None, "verkstalld_at": None}]
+        self.db.arbetslage = []
+        self.db.zeus_yta = True
+        self._logga_in()
+        p.goto(HEM + "#overview")
+        p.wait_for_selector("#vantarPaDig #card-beslut [data-beslut-form]", timeout=15000)
+        kort = p.inner_text("#card-beslut")
+        self.assertIn("Merga beslutskön (#351)", kort)
+        self.assertIn("Om du säger ja", kort)
+        self.assertIn("PR:en mergas när CI är grön.", kort)
+        p.fill("[data-beslut-form] textarea", "Kör")
+        p.click("[data-beslut-form] button[value=ja]")
+        p.wait_for_function("document.getElementById('beslutMessage').textContent.includes('Ja är sparat')", timeout=15000)
+        self.assertIn(("POST", "/rest/v1/rpc/zeus_agarbeslut_svara"), self.db.anrop)
+        self.assertEqual(self.db.agarbeslut[0]["status"], "ja")
+        self.assertEqual(self.db.agarbeslut[0]["kommentar"], "Kör")
+        p.wait_for_function("document.querySelector('#card-beslut [data-beslut-status=ja]')", timeout=15000)
+        self.assertEqual(p.locator("#card-beslut [data-beslut-form]").count(), 0)
+        self.assertIn("jobbet har startats", p.inner_text("#beslutMessage"))
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
 

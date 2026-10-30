@@ -52,6 +52,12 @@ WORKFLOWS = {
         "jobs": {"sync": {"SUPABASE_SERVICE_ROLE_KEY"}},
         "placements": [("sync", 2, "SUPABASE_SERVICE_ROLE_KEY")],
     },
+    ".github/workflows/zeus-agarbeslut.yml": {
+        # 183: verkställer ägarens ja i beslutskön; samma enda hemlighet i sista steget, som arbetslägessynken.
+        "blob": "197040cbca8484ecd29b18d018dfe507e228cc1f",
+        "jobs": {"verkstall": {"SUPABASE_SERVICE_ROLE_KEY"}},
+        "placements": [("verkstall", 2, "SUPABASE_SERVICE_ROLE_KEY")],
+    },
 }
 SECRET_WORD = re.compile(r"\bsecrets\b")
 SECRET_REFERENCE = re.compile(

@@ -299,3 +299,12 @@ body:has(#view-overview:not([hidden])) #syncRetry,#view-overview #overviewRefres
 .fd-begaran h4,.fd-forslag h4{margin:0}
 .fd-text{white-space:pre-wrap}
 #card-fordelning table{width:100%;display:block;overflow-x:auto}
+/* 183: beslutskön */
+.bs-kort{border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin:12px 0;display:flex;flex-direction:column;gap:8px}
+.bs-kort.bs-vantar{border-color:var(--warn)}
+.bs-rad{display:grid;grid-template-columns:minmax(120px,max-content) 1fr;gap:12px}
+.bs-rad b{font-weight:600;color:var(--muted)}
+.bs-forklaring{white-space:pre-wrap;margin:0}
+.bs-svar textarea{width:100%;font-family:inherit}
+.bs-knappar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+@media (max-width:640px){.bs-rad{grid-template-columns:1fr;gap:2px}}

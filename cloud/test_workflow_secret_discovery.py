@@ -20,6 +20,7 @@ CREDENTIAL_WORKFLOWS = frozenset({
     ".github/workflows/zeus-build-live.yml",
     ".github/workflows/zeus-cloud-run.yml",
     ".github/workflows/zeus-arbetslage-synk.yml",
+    ".github/workflows/zeus-agarbeslut.yml",
     ".github/workflows/zeus-project-infrastructure.yml",
 })
 SECRET_USAGE = re.compile(

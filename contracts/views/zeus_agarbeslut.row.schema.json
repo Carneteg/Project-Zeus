@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_agarbeslut.row.v1.json",
+  "title": "Tabell zeus_agarbeslut: beslutskön (183)",
+  "description": "Bara ägaren läser (RLS). Claude och agenterna ställer frågan med zeus_agarbeslut_skapa; ägaren svarar med zeus_agarbeslut_svara; den som verkställer skriver resultatet. status: vantar, ja, nej, verkstalld, misslyckad eller inaktuell. Sites: order skapad_at desc.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "typ",
+    "rubrik",
+    "forklaring",
+    "vid_ja",
+    "vid_nej",
+    "status",
+    "fragat_av",
+    "skapad_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "typ": {
+      "enum": [
+        "merge_pr",
+        "drift_migration",
+        "ovrigt"
+      ]
+    },
+    "rubrik": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 200
+    },
+    "forklaring": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 4000
+    },
+    "vid_ja": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 1000
+    },
+    "vid_nej": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 1000
+    },
+    "kostnad_sek": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "pr_nummer": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "migration": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9]{3}$"
+    },
+    "lank": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^https://github\\.com/Carneteg/Project-Zeus/"
+    },
+    "fragat_av": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "vantar",
+        "ja",
+        "nej",
+        "verkstalld",
+        "misslyckad",
+        "inaktuell"
+      ]
+    },
+    "kommentar": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 1000
+    },
+    "resultat": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 2000
+    },
+    "skapad_at": {
+      "type": "string"
+    },
+    "besvarad_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "verkstalld_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}
