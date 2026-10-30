@@ -117,6 +117,18 @@ function korLageText(rows,korning,now=Date.now()){
   return m.redo?(m.aktiv?KOR_MOLN_KOR:KOR_MOLN_VILAR):"Köragent offline";
 }
 
+// En avstängd köragent som inte är molnet är en rest (ersatt PC-worker, pensionerad Kain,
+// engångsprov). Den visas hopfälld och utan startknapp: ett klick skulle annars väcka en andra
+// exekverare. Molnet visas alltid med sin nödstoppsknapp.
+function koragentPension(w) {
+  if (!w || w.enabled || w.name === "zeus-cloud") return null;
+  const version = String(w.version || "");
+  if (/^retired-/.test(version)) return "Pensionerad (" + version.replace(/^retired-/, "migration ") + ")";
+  if (/canary|selftest/i.test(String(w.name || ""))) return "Engångsprov, används inte";
+  if (/-pc-/i.test(String(w.name || ""))) return "Ersatt av molnet (#312)";
+  return "Avstängd, ersatt av molnet";
+}
+
 async function loadWorkers() {
   const generation=bootGeneration;
   const [{ data, error }, moln] = await Promise.all([sb.from("agent_workers").select("*").order("name"),
@@ -132,14 +144,10 @@ async function loadWorkers() {
   const cloud = data.find(w => w.name === "zeus-cloud");
   $("cloudState").textContent = molnLage(cloud,korning).text;
   if(typeof renderBlockers==="function")renderBlockers();
-  $("updateState").textContent = data.filter(w => w.name !== "zeus-cloud").some(w => (w.capabilities || []).includes("auto_update")) ? "Automatisk kodkontroll aktiverad. Kontrollerar main var femte minut mellan uppdrag; startar om vid kompatibel uppdatering." : "Väntar på första aktiveringen. Starta om via start-worker.bat en gång efter att arbetet är klart.";
-  const updateLog = await sb.from("agent_events").select("event_type,data,created_at").in("event_type", ["code_update_blocked", "code_update_applied"]).order("created_at", {ascending:false}).limit(1);
-  const update = updateLog.data?.[0];
-  if (update) {
-    const reasons = {local_changes:"Lokala kodändringar behöver hanteras", dependencies_changed:"Nya beroenden kräver uppdatering via start-worker.bat", wrong_repository_or_branch:"Kontrollera Zeus-repo och main-gren", validation_or_git_failed:"Git-kontroll misslyckades; försöker igen"};
-    $("updateState").textContent += " Senaste händelse: " + (update.event_type === "code_update_applied" ? "Uppdaterad till " + update.data.to : reasons[update.data.reason] || "Uppdateringen stoppades") + " (" + new Date(update.created_at).toLocaleString("sv-SE") + ").";
-  }
-  el.innerHTML = data.map(w => {
+  $("updateState").textContent = "Molnet kör alltid den senaste koden på main. Det finns ingen lokal köragent att uppdatera.";
+  const pensionerade = data.filter(w => koragentPension(w));
+  const kvar = data.filter(w => !koragentPension(w));
+  el.innerHTML = kvar.map(w => {
     const last = molnSenast(w.last_seen_at);
     const secs = last ? Math.round((Date.now() - last.getTime())/1000) : null;
     const alive = secs !== null && secs < 90;
@@ -154,7 +162,11 @@ async function loadWorkers() {
         ${w.enabled ? "Nödstopp: stoppa köragenten" : "Starta köragenten igen"}
       </button>
     </div>`;
-  }).join("");
+  }).join("") + (pensionerade.length ? `<details class="koragent-pension" data-koragent-pension="${pensionerade.length}">
+      <summary>Pensionerade köragenter (${pensionerade.length})</summary>
+      <p class="muted">De kör inte och kan inte startas härifrån. Raderna ligger kvar eftersom gamla uppdrag pekar på dem.</p>
+      ${pensionerade.map(w => `<div class="koragent-rest" style="padding:4px 0"><b>${esc(w.name)}</b> <span class="muted">· ${esc(koragentPension(w))}</span></div>`).join("")}
+    </details>` : "");
   el.querySelectorAll("button[data-worker]").forEach(b => b.onclick = async () => {
     const enable = b.dataset.enabled !== "true";
     const { error } = await sb.from("agent_workers").update({ enabled: enable }).eq("id", b.dataset.worker);
