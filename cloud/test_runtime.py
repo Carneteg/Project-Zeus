@@ -381,6 +381,39 @@ class RuntimeTests(unittest.TestCase):
         self.assertNotIn('SYNTHETIC-SECRET', seen['reason'])
         self.assertEqual(w.statuses[-1][0], 'aborted')
 
+    def test_lock_lost_during_the_pause_stops_the_task(self):
+        w, db = self.worker()
+        w.worker_enabled = Mock(side_effect=[True, RuntimeError('Server disconnected'), True])
+        seen = {}
+        def agent_run(goal, **kw):
+            seen['stopped'] = kw['abort_check']()
+            seen['reason'] = kw['abort_check'].last_reason
+            return {'status': 'aborted' if seen['stopped'] else 'completed'}
+        w.agent.run_agent = agent_run
+        with patch.object(m.time, 'sleep', side_effect=lambda s: w._lock_lost.set()):
+            m.run_once(w, db, self.root)
+        self.assertTrue(seen['stopped'])
+        self.assertEqual(seen['reason'], 'exekverarlåset förlorades')
+        self.assertEqual(w.worker_enabled.call_count, 2)
+
+    def test_deadline_passed_during_the_pause_stops_the_task(self):
+        w, db = self.worker()
+        w.worker_enabled = Mock(side_effect=[True, RuntimeError('Server disconnected'), True])
+        clock = [0.0]
+        seen = {}
+        def agent_run(goal, **kw):
+            seen['stopped'] = kw['abort_check']()
+            seen['reason'] = kw['abort_check'].last_reason
+            return {'status': 'aborted' if seen['stopped'] else 'completed'}
+        w.agent.run_agent = agent_run
+        def sleep(s):
+            clock[0] += m.TEXT_DEADLINE_S
+        with patch.object(m.time, 'monotonic', side_effect=lambda: clock[0]), \
+             patch.object(m.time, 'sleep', side_effect=sleep):
+            m.run_once(w, db, self.root)
+        self.assertTrue(seen['stopped'])
+        self.assertEqual(seen['reason'], 'molnkörningens tidsgräns nåddes')
+
     def test_a_real_stop_is_not_delayed_by_the_retry(self):
         w, db = self.worker()
         w.worker_enabled = Mock(side_effect=[True, False])

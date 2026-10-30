@@ -521,21 +521,26 @@ def run_once(w, c, root):
         def with_context(goal, **kwargs):
             original_abort = kwargs.get('abort_check')
 
-            def abort():
+            def local_stop():
                 if time.monotonic() >= deadline:
                     abort.last_reason = 'molnkörningens tidsgräns nåddes'
                     return True
                 if w._lock_lost.is_set():
                     abort.last_reason = 'exekverarlåset förlorades'
                     return True
+                return False
 
+            def abort():
                 # A transport/read failure is not evidence that the owner stopped
                 # the task. Confirm it before another model or tool step, after a
                 # short pause: an immediate retry tends to hit the same dropped
                 # connection (RemoteProtocolError, 2026-10-30). Three failures in
-                # a row still stop fail-closed.
+                # a row still stop fail-closed. The lock and the deadline are
+                # re-checked after every pause: either can end during the wait.
                 last = len(ABORT_READ_BACKOFF_S)
                 for attempt in range(last + 1):
+                    if local_stop():
+                        return True
                     try:
                         if not w.worker_enabled(c, wid):
                             abort.last_reason = 'workern eller nödstoppet är avstängt'
@@ -547,6 +552,8 @@ def run_once(w, c, root):
                                 time.sleep(ABORT_READ_BACKOFF_S[attempt])
                                 continue
                             abort.last_reason = reason or 'uppdragets avbrottskontroll stoppade körningen'
+                            return True
+                        if local_stop():
                             return True
                         abort.last_reason = None
                         return False
