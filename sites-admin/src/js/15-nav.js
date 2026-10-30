@@ -17,6 +17,7 @@ const VYER={
  archive:{etikett:'Arkiv',beskrivning:'Stoppade projekt, avslagna idéer och avbrutet arbete med historik och kostnader.',post:'ideas'},
  projects:{etikett:'Projekt',beskrivning:'Projekt, budget och resultat.',post:'projects'},
  projekt:{etikett:'Projekt',beskrivning:'Projektets egen flik: budget, förlopp och projektets egen panel, skild från Zeus.',post:'projects'},
+ byggkarta:{etikett:'Byggkarta',beskrivning:'Alla aktiva projekt och vad som byggs, i fyra lägen.',post:'projects'},
  outreach:{etikett:'Kunder',beskrivning:'Utskick till kunder: granska målgrupp och mejl, följ kampanjer, pausa utskick och hantera svar.',post:'projects'},
  pengar:{etikett:'Pengar',beskrivning:'Exakta registrerade belopp, uppdrag och modellanrop.',post:'pengar'},
  system:{etikett:'System',beskrivning:'Kopplingar och avancerade inställningar.',post:'system'},

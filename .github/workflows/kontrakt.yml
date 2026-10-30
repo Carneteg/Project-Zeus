@@ -62,6 +62,7 @@ jobs:
           node sites-admin/test-ideas.cjs
           node sites-admin/test-outreach.cjs
           node sites-admin/test-statusbild.cjs
+          node sites-admin/test-byggkarta.cjs
           node sites-admin/test-projektfiler.cjs
           node sites-admin/test-bygglogg.cjs
           node sites-admin/test-molnstatus.cjs
