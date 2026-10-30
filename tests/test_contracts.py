@@ -36,6 +36,7 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # Ändrar du ett kontrakt måste du ändra raden här i samma commit. Det är
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
+    "rpc/zeus_agarbeslut_svara.args.schema.json": "e44a63ad25fff91bd66dc44596241b646f5bd547641402d78a3461099d5d057a",
     "rpc/zeus_budget_besluta.args.schema.json": "818dde92278144021132f938f5527a273e58e572a8fe7924986eea17100ceb6d",
     "rpc/zeus_budget_sank.args.schema.json": "d00e08abccb363a1b94f24402b93da468fbde43505d8ed94b280ef07bf164c57",
     "rpc/zeus_projekt_lagg_till.args.schema.json": "2acb31d26b8c9fb987299a2d383fa4c7814798e93782d1830751ab8fb2f19fbe",
@@ -48,6 +49,7 @@ CHECKSUMS = {
     "rpc/zeus_projekt_sammanslagning_godkann.response.schema.json": "589abe2a12424138c4f0c8e03fb701b6e8a9044454eeab3d43ce1866ad69fb98",
     "views/zeus_projekt_tillagg_status.row.schema.json": "7446404b31c35a225f14d5f90440d0b1e433588a20efa752e8daed83bece67c2",
     "views/zeus_projekt_produktkrav.row.schema.json": "13e1c45ec570e827e5d600b998861494ca44ae75cb86caa91b8442b4ed1f2ea6",
+    "views/zeus_agarbeslut.row.schema.json": "18bfc72712a725fe1cc04a8e4cff192eb94e7b696e6a31371cddb88d7fa8c379",
     "views/zeus_arbetslage.row.schema.json": "84169a1897f5e7d5b6ff19dd3f4674d379fa11984062cab0ada2719f8c6ad3c1",
     "views/zeus_projekt_infrastruktur.row.schema.json": "a67f4388bff216aa840c0b972fe7077af6ec4a0bf168a8f322aac195d899ff4a",
     "VERSION": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
@@ -159,7 +161,7 @@ CHECKSUMS = {
     "rpc/zeus_utskick_svar_hanterad.response.schema.json": "158f164034a6724ea3b3e119a7b105e74327703839b437c260dae4c5f7a2b6a5",
     "rpc/zeus_projektmal_satt.args.schema.json": "8a3227301709f6a9be91e0b3ae427a8b22e0d805d17a181bf56d53378e0737bc",
     "views/zeus_projekt_mal.row.schema.json": "b4a9ba94195e5dc1d4514a6f98df8f381f44acdc9777d2d639a05d1bccb4a2c3",
-    "sites-access.json": "f2818961f7d5f910d83b60c5f0cacabe14d9eae23cd07b6c493a54988c5de683",
+    "sites-access.json": "2185820377a50b8d15976a94225f4352efcb21a46bb99fd224f6969752bf0723",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
     "storage/zeus-projektfiler.json": "df3802be5792fe94066be8d6c6620912bed29bf483df65a9503be02fd0bd8140",
     "zeus-dialog/error.schema.json": "3f47102ec9b9c0444b8367e36939d8feed891ce46ca327bb546629b55beef2c2",

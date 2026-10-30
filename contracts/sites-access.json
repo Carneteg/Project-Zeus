@@ -58,7 +58,8 @@
     "zeus_projektmal_satt": "rpc/zeus_projektmal_satt.args.schema.json",
     "zeus_budget_besluta": "rpc/zeus_budget_besluta.args.schema.json",
     "zeus_budget_sank": "rpc/zeus_budget_sank.args.schema.json",
-    "zeus_fordelning_lage": null
+    "zeus_fordelning_lage": null,
+    "zeus_agarbeslut_svara": "rpc/zeus_agarbeslut_svara.args.schema.json"
   },
   "functions": {
     "nyckelkontroll": "nyckelkontroll/request.schema.json",
@@ -142,7 +143,8 @@
     "zeus_budgetbegaran",
     "zeus_fordelning_forslag",
     "zeus_fordelning_beslut",
-    "zeus_fordelning_utfall"
+    "zeus_fordelning_utfall",
+    "zeus_agarbeslut"
   ],
   "forbidden": [
     "zeus_secrets",
