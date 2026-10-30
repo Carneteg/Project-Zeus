@@ -366,6 +366,7 @@ select,textarea{max-width:100%}
 .idea-decision button[data-idea-action=approve]{background:color-mix(in srgb,var(--warn) 45%,var(--background))!important;color:var(--text)!important}
 .idea-budgets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .idea-list-card{display:flex;flex-direction:column;gap:10px;width:100%;text-align:left;border-radius:14px;padding:16px;margin:14px 0}
+.idea-list-upload{border:1px dashed var(--border)}
 .idea-list-card.selected{border:2px solid var(--primary)!important}
 .idea-list-top{display:flex;justify-content:space-between;gap:10px;width:100%;font-size:12px;color:var(--muted)}
 .idea-list-card strong{font-size:17px;color:var(--text)}
@@ -3325,6 +3326,7 @@ function ideaUploadExplanation(x){
  if(x.lage==='misslyckad')return 'Analysuppdraget misslyckades. Filen är mottagen men ingen idé skapades. Öppna Uppdrag eller fastnade uppdrag för orsaken; ladda inte upp samma fil igen innan felet är utrett.';
  return 'Analysen skapade ingen idé. Granska underlaget och ladda upp en tydligare beskrivning om du vill försöka igen.';
 }
+function ideaUploadsPending(){return ideaUploadRows.filter(x=>x.lage==='analyseras'&&!['failed','cancelled','aborted'].includes(x.uppdrag_status));}
 function renderIdeaUploads(){
  const attention=ideaUploadRows.filter(x=>x.lage==='analyseras'||['misslyckad','ofullstandigt'].includes(x.lage)),shown=attention.length?attention.slice(0,3):ideaUploadRows.slice(0,3);
  const olderOpen=!!$('ideaUploadList').querySelector('details[open]');
@@ -3340,6 +3342,7 @@ async function loadIdeaUploads(){
   ideaFileWorker=w.error?null:ideaFileWorkerFrom(w.data);ideaUploadGate();
   if(r.error||!Array.isArray(r.data)||r.data.some(x=>!ideaUploadRowValid(x)))throw new Error('status unavailable');
   ideaUploadRows=r.data;
+  if(ideaReady)renderIdeas();
   const failed=ideaUploadRows.filter(x=>x.lage==='misslyckad');
   if(failed.length){
    // The owner can read agent_tasks, but the status view intentionally omits task details.
@@ -3517,17 +3520,21 @@ function renderIdeas(force=false){
  if(typeof renderNastaAtgarder==='function')renderNastaAtgarder();
  if(ideaEditing&&!force)return;
  const per={};IDEA_TABS.forEach(([k])=>per[k]=[]);ideaRows.forEach(r=>per[ideaTabOf(r)].push(r));
+ // Ett underlag som analyseras har inget idékort än; det visas och räknas under Analyseras tills kortet finns.
+ const underlag=ideaUploadsPending(),antal=k=>per[k].length+(k==='analys'?underlag.length:0);
  const valdRad=ideaRows.find(x=>x.ide_id===ideaSelected);
- if(!ideaTabValdAvAnvandaren||!ideaTab)ideaTab=valdRad&&ideaTabValdAvAnvandaren?ideaTabOf(valdRad):(['vantar','blockerad','analys','godkand','avslagen'].find(k=>per[k].length)||'vantar');
+ if(!ideaTabValdAvAnvandaren||!ideaTab)ideaTab=valdRad&&ideaTabValdAvAnvandaren?ideaTabOf(valdRad):(['vantar','blockerad','analys','godkand','avslagen'].find(k=>antal(k))||'vantar');
  const lista=per[ideaTab];
  if(!lista.some(x=>x.ide_id===ideaSelected))ideaSelected=lista[0]?.ide_id||null;
  const previousCard=$('ideaDetail').querySelector('[data-idea-id]'),sameCard=previousCard?.dataset.ideaId===ideaSelected;
  const verdictOpen=sameCard&&!!previousCard.querySelector('.idea-full-verdicts[open]'),contextOpen=sameCard&&!!previousCard.querySelector('.idea-context[open]');
- $('ideaTabs').innerHTML=IDEA_TABS.map(([k,l])=>'<button type="button" role="tab" id="ideaTab-'+k+'" data-idea-tab="'+k+'" aria-selected="'+(k===ideaTab)+'" aria-controls="ideaList" tabindex="'+(k===ideaTab?'0':'-1')+'">'+esc(l)+' <span class="ux-antal'+(k==='vantar'&&per[k].length?' ux-antal-viktig':k==='blockerad'&&per[k].length?' ux-antal-fel':'')+'">'+per[k].length+'</span></button>').join('');
+ $('ideaTabs').innerHTML=IDEA_TABS.map(([k,l])=>'<button type="button" role="tab" id="ideaTab-'+k+'" data-idea-tab="'+k+'" aria-selected="'+(k===ideaTab)+'" aria-controls="ideaList" tabindex="'+(k===ideaTab?'0':'-1')+'">'+esc(l)+' <span class="ux-antal'+(k==='vantar'&&antal(k)?' ux-antal-viktig':k==='blockerad'&&antal(k)?' ux-antal-fel':'')+'">'+antal(k)+'</span></button>').join('');
  $('ideaList').setAttribute('aria-labelledby','ideaTab-'+ideaTab);
  const listCard=row=>{const p=ideaProcess(row),rek=ideaRecommendation(row);return '<button class="idea-list-card '+(row.ide_id===ideaSelected?'selected':'')+'" data-idea-select="'+esc(row.ide_id)+'" data-idea-status="'+esc(row.status)+'" aria-pressed="'+(row.ide_id===ideaSelected)+'"><span class="ux-diskret">'+esc(row.kalla==='tobias'?'Din idé':row.kalla==='github'?'Från GitHub':'Från bevakningen')+'</span><strong>'+esc(row.titel)+'</strong>'+uxChip(p.lage,p.rubrik)+(rek?'<span class="ux-diskret">Rekommendation ('+esc(rek.kalla)+'): '+esc(rek.text)+'</span>':'')+'</button>';};
  const tom={vantar:'Inga idéer väntar på ditt beslut.',analys:'Inga idéer analyseras just nu.',blockerad:'Inga blockerade analyser.',godkand:'Inga godkända idéer ännu.',avslagen:'Inga avslagna idéer.'};
- $('ideaList').innerHTML=lista.length?lista.map(listCard).join(''):'<p class="muted">'+(ideaReady?esc(tom[ideaTab]):'Idéerna kunde inte hämtas.')+'</p>';
+ const underlagKort=x=>'<article class="idea-list-card idea-list-upload" data-idea-upload-pending="'+esc(x.underlag_id)+'"><span class="ux-diskret">Ditt underlag</span><strong>'+esc(x.filnamn)+'</strong>'+uxChip('kors','Underlag analyseras – idékort skapas')+'<span class="ux-diskret">Kortet dyker upp här när analysen är klar. Följ den under Dina underlag.</span></article>';
+ const extra=ideaTab==='analys'?underlag.map(underlagKort).join(''):'';
+ $('ideaList').innerHTML=lista.length||extra?extra+lista.map(listCard).join(''):'<p class="muted">'+(ideaReady?esc(tom[ideaTab]):'Idéerna kunde inte hämtas.')+'</p>';
  const selected=ideaRows.find(x=>x.ide_id===ideaSelected);$('ideaDetail').innerHTML=selected?ideaCard(selected):'<p class="muted">Välj en idé i listan.</p>';
  const card=$('ideaDetail').querySelector('[data-idea-id]');if(card&&selected?.status==='vantar_godkannande')ideaUpdateSummary(card,selected);
  if(verdictOpen)$('ideaDetail').querySelector('.idea-full-verdicts').open=true;
@@ -5136,7 +5143,7 @@ document.addEventListener('click',e=>{const a=e.target.closest?.('a[href^="#"]')
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-30-kommandobryggan-molnet-v1";
+const SITE_BUILD = "2026-10-30-kommandobryggan-molnet-v2";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;

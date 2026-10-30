@@ -115,17 +115,21 @@ function renderIdeas(force=false){
  if(typeof renderNastaAtgarder==='function')renderNastaAtgarder();
  if(ideaEditing&&!force)return;
  const per={};IDEA_TABS.forEach(([k])=>per[k]=[]);ideaRows.forEach(r=>per[ideaTabOf(r)].push(r));
+ // Ett underlag som analyseras har inget idékort än; det visas och räknas under Analyseras tills kortet finns.
+ const underlag=ideaUploadsPending(),antal=k=>per[k].length+(k==='analys'?underlag.length:0);
  const valdRad=ideaRows.find(x=>x.ide_id===ideaSelected);
- if(!ideaTabValdAvAnvandaren||!ideaTab)ideaTab=valdRad&&ideaTabValdAvAnvandaren?ideaTabOf(valdRad):(['vantar','blockerad','analys','godkand','avslagen'].find(k=>per[k].length)||'vantar');
+ if(!ideaTabValdAvAnvandaren||!ideaTab)ideaTab=valdRad&&ideaTabValdAvAnvandaren?ideaTabOf(valdRad):(['vantar','blockerad','analys','godkand','avslagen'].find(k=>antal(k))||'vantar');
  const lista=per[ideaTab];
  if(!lista.some(x=>x.ide_id===ideaSelected))ideaSelected=lista[0]?.ide_id||null;
  const previousCard=$('ideaDetail').querySelector('[data-idea-id]'),sameCard=previousCard?.dataset.ideaId===ideaSelected;
  const verdictOpen=sameCard&&!!previousCard.querySelector('.idea-full-verdicts[open]'),contextOpen=sameCard&&!!previousCard.querySelector('.idea-context[open]');
- $('ideaTabs').innerHTML=IDEA_TABS.map(([k,l])=>'<button type="button" role="tab" id="ideaTab-'+k+'" data-idea-tab="'+k+'" aria-selected="'+(k===ideaTab)+'" aria-controls="ideaList" tabindex="'+(k===ideaTab?'0':'-1')+'">'+esc(l)+' <span class="ux-antal'+(k==='vantar'&&per[k].length?' ux-antal-viktig':k==='blockerad'&&per[k].length?' ux-antal-fel':'')+'">'+per[k].length+'</span></button>').join('');
+ $('ideaTabs').innerHTML=IDEA_TABS.map(([k,l])=>'<button type="button" role="tab" id="ideaTab-'+k+'" data-idea-tab="'+k+'" aria-selected="'+(k===ideaTab)+'" aria-controls="ideaList" tabindex="'+(k===ideaTab?'0':'-1')+'">'+esc(l)+' <span class="ux-antal'+(k==='vantar'&&antal(k)?' ux-antal-viktig':k==='blockerad'&&antal(k)?' ux-antal-fel':'')+'">'+antal(k)+'</span></button>').join('');
  $('ideaList').setAttribute('aria-labelledby','ideaTab-'+ideaTab);
  const listCard=row=>{const p=ideaProcess(row),rek=ideaRecommendation(row);return '<button class="idea-list-card '+(row.ide_id===ideaSelected?'selected':'')+'" data-idea-select="'+esc(row.ide_id)+'" data-idea-status="'+esc(row.status)+'" aria-pressed="'+(row.ide_id===ideaSelected)+'"><span class="ux-diskret">'+esc(row.kalla==='tobias'?'Din idé':row.kalla==='github'?'Från GitHub':'Från bevakningen')+'</span><strong>'+esc(row.titel)+'</strong>'+uxChip(p.lage,p.rubrik)+(rek?'<span class="ux-diskret">Rekommendation ('+esc(rek.kalla)+'): '+esc(rek.text)+'</span>':'')+'</button>';};
  const tom={vantar:'Inga idéer väntar på ditt beslut.',analys:'Inga idéer analyseras just nu.',blockerad:'Inga blockerade analyser.',godkand:'Inga godkända idéer ännu.',avslagen:'Inga avslagna idéer.'};
- $('ideaList').innerHTML=lista.length?lista.map(listCard).join(''):'<p class="muted">'+(ideaReady?esc(tom[ideaTab]):'Idéerna kunde inte hämtas.')+'</p>';
+ const underlagKort=x=>'<article class="idea-list-card idea-list-upload" data-idea-upload-pending="'+esc(x.underlag_id)+'"><span class="ux-diskret">Ditt underlag</span><strong>'+esc(x.filnamn)+'</strong>'+uxChip('kors','Underlag analyseras – idékort skapas')+'<span class="ux-diskret">Kortet dyker upp här när analysen är klar. Följ den under Dina underlag.</span></article>';
+ const extra=ideaTab==='analys'?underlag.map(underlagKort).join(''):'';
+ $('ideaList').innerHTML=lista.length||extra?extra+lista.map(listCard).join(''):'<p class="muted">'+(ideaReady?esc(tom[ideaTab]):'Idéerna kunde inte hämtas.')+'</p>';
  const selected=ideaRows.find(x=>x.ide_id===ideaSelected);$('ideaDetail').innerHTML=selected?ideaCard(selected):'<p class="muted">Välj en idé i listan.</p>';
  const card=$('ideaDetail').querySelector('[data-idea-id]');if(card&&selected?.status==='vantar_godkannande')ideaUpdateSummary(card,selected);
  if(verdictOpen)$('ideaDetail').querySelector('.idea-full-verdicts').open=true;

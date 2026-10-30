@@ -517,6 +517,10 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertTrue(self.db.uppladdat[0][0].startswith("zeus-ideunderlag/"))
         self.assertIn(("POST", "/rest/v1/rpc/zeus_ide_underlag_skicka"), self.db.anrop)
         self.assertIn("väntar i kö", p.inner_text("#ideaUploadList"))
+        # Underlaget har inget idékort än men syns och räknas under Analyseras (Tobias 2026-10-30).
+        p.wait_for_selector("#ideaList [data-idea-upload-pending]", timeout=15000)
+        self.assertIn("Underlag analyseras", p.inner_text("#ideaList"))
+        self.assertIn("1", p.inner_text("#ideaTab-analys"))
 
         # Workern läser underlaget och skapar idékortet; rådet och Styrelsen bedömer.
         self.db.zeus_skapar_ide(self.db.underlag[0]["underlag_id"], "Bokningssida för frisörer")

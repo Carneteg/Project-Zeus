@@ -38,6 +38,7 @@ function ideaUploadExplanation(x){
  if(x.lage==='misslyckad')return 'Analysuppdraget misslyckades. Filen är mottagen men ingen idé skapades. Öppna Uppdrag eller fastnade uppdrag för orsaken; ladda inte upp samma fil igen innan felet är utrett.';
  return 'Analysen skapade ingen idé. Granska underlaget och ladda upp en tydligare beskrivning om du vill försöka igen.';
 }
+function ideaUploadsPending(){return ideaUploadRows.filter(x=>x.lage==='analyseras'&&!['failed','cancelled','aborted'].includes(x.uppdrag_status));}
 function renderIdeaUploads(){
  const attention=ideaUploadRows.filter(x=>x.lage==='analyseras'||['misslyckad','ofullstandigt'].includes(x.lage)),shown=attention.length?attention.slice(0,3):ideaUploadRows.slice(0,3);
  const olderOpen=!!$('ideaUploadList').querySelector('details[open]');
@@ -53,6 +54,7 @@ async function loadIdeaUploads(){
   ideaFileWorker=w.error?null:ideaFileWorkerFrom(w.data);ideaUploadGate();
   if(r.error||!Array.isArray(r.data)||r.data.some(x=>!ideaUploadRowValid(x)))throw new Error('status unavailable');
   ideaUploadRows=r.data;
+  if(ideaReady)renderIdeas();
   const failed=ideaUploadRows.filter(x=>x.lage==='misslyckad');
   if(failed.length){
    // The owner can read agent_tasks, but the status view intentionally omits task details.
