@@ -32,6 +32,9 @@ För varje icke-trivial uppgift ska projektledaren följa kontrakten
   `admin/`) och ny kostnad (ordinarie CI-kostnad räknas inte), och vaktens egen kompletterande granskning inte har
   något blockerande fynd i säkerhet, data eller pengar. Den ersätter aldrig
   motpartsgranskningen, och ägarreserverade beslut ligger kvar hos ägaren.
+- Pusha eller committa aldrig med ett GitHub-konto eller en commit-identitet
+  (`git config user.email`) som inte är medlem i Vercel-teamet utan att först
+  fråga Tobias (`docs/SAMARBETE.md`, Regler 7).
 
 `docs/SAMARBETE.md` är den auktoritativa fulltexten. Den här filen får inte
 användas för att försvaga budget-, säkerhets-, behörighets- eller driftgrindar.

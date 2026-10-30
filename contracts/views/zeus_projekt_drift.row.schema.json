@@ -84,7 +84,8 @@
           "organiskt",
           "annonser",
           "salja",
-          "utskick"
+          "utskick",
+          "research"
         ]
       }
     },
@@ -101,7 +102,11 @@
       "type": "number"
     },
     "forbrukat_bygge_sek": {
-      "type": "number"
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Null när projektet inte har några byggkostnader (till exempel ett stoppat canaryprojekt)."
     },
     "forbrukat_utskick_sek": {
       "type": "number"
