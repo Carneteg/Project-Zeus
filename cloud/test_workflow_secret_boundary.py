@@ -54,7 +54,7 @@ WORKFLOWS = {
     },
     ".github/workflows/zeus-agarbeslut.yml": {
         # 183: verkställer ägarens ja i beslutskön; samma enda hemlighet i sista steget, som arbetslägessynken.
-        "blob": "197040cbca8484ecd29b18d018dfe507e228cc1f",
+        "blob": "9fbd4a07f923c8a12f8c00b6e5ac85f69fd6b1a6",
         "jobs": {"verkstall": {"SUPABASE_SERVICE_ROLE_KEY"}},
         "placements": [("verkstall", 2, "SUPABASE_SERVICE_ROLE_KEY")],
     },

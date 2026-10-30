@@ -26,7 +26,8 @@ Tobias svarar Ja eller Nej med en valfri kommentar i Kommandobryggan, överst i 
 (`zeus_agarbeslut_svara`, bara ägaren, en gång).
 
 - **merge_pr:** ett ja startar `.github/workflows/zeus-agarbeslut.yml` direkt (pg_net och Vault-token
-  `zeus_github_dispatch`, samma som molnstarten 172) och på schema var 15:e minut som reserv.
+  `zeus_github_dispatch`, samma som molnstarten 172), igen när CI-workflowet Kontrakt blir klart, och på
+  schema var 15:e minut som reserv.
   `scripts/agarbeslut_verkstall.py` squash-mergar med exakt head när alla check runs är gröna och PR:en är clean.
   En gren som ligger efter main uppdateras av Claude (en push med workflowets token startar inte CI).
   Konflikt eller 72 timmar utan grön CI ger `misslyckad`.

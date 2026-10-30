@@ -120,6 +120,9 @@ class Verkstall(unittest.TestCase):
         self.assertIn("environment: zeus-cloud", wf)
         self.assertIn("persist-credentials: false", wf)
         self.assertIn("python3 scripts/agarbeslut_verkstall.py", wf)
+        # Ett ja som kommer medan CI kör verkställs när CI blir klar, inte först vid schemat.
+        self.assertIn("workflow_run:", wf)
+        self.assertIn("workflows: ['Kontrakt']", wf)
         sql = (REPO / "supabase" / "migrations" / "183_agarbeslut.sql").read_text(encoding="utf-8")
         self.assertIn("workflows/zeus-agarbeslut.yml/dispatches", sql)
 
