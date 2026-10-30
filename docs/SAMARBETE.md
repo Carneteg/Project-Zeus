@@ -3,6 +3,26 @@
 *Beslutat av ägaren 2026-10-11. Läs hela filen i början av varje pass.
 Skriv din passanteckning längst ned innan du avslutar.*
 
+## Ägarordning från 2026-10-30 (Tobias): en byggare, en koordinator
+
+Det här avsnittet står före och ersätter tidigare rollfördelning där den
+förutsätter två byggare.
+
+- **En byggare: Claude.** Claude äger allt som byggs och levereras: kod, tester,
+  migrationer, kontrakt, `sites-admin/` och molnadaptern. Codex och ChatGPT tar
+  inga pass längre — varken bygge, granskning eller order.
+- **Koordinatorn** är assistenten i ägarens PandaOS-chatt. Den planerar, delar
+  upp, verifierar bevisen och ger utlåtandet på exakt head före merge. Claude
+  får bolla frågor med koordinatorn.
+- Koordinatorn skriver inte i de filer Claude arbetar i samma pass. En skrivägare
+  per fil gäller oförändrat.
+- Det som ändras är vem som granskar (`SAMORDNING-7` och `ORDER`-reglerna).
+  `SAMORDNING-1`–`6` och `-8` gäller oförändrat, liksom varje budget-,
+  säkerhets-, behörighets- och driftgrind. `MODELLRUTT` gäller för modellval i
+  Zeus, inte som krav på en andra granskande agent.
+- `main`-skyddet och de fyra obligatoriska kontrollerna är oförändrade.
+  Granskningskvittot skrivs i `docs/OVERLAMNING.md` eller på PR:en.
+
 ## Permanent samordningsloop från 2026-10-26 (Tobias)
 
 Det här avsnittet gäller varje icke-trivial uppgift och alla anslutna agenter.

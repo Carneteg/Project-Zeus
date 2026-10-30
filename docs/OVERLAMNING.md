@@ -1,9 +1,17 @@
-# Överlämningar mellan Claude och ChatGPT
+# Överlämningar: öppna punkter
 
-Det här är öppna punkter som den andra parten måste göra något åt. Det är
+Det här är öppna punkter som någon måste göra något åt. Det är
 ingen logg: en punkt tas bort när den är klar, och historiken finns i git.
-Claude och ChatGPT läser filen i början av varje pass och efter varje
-push.
+
+**Rollerna ändrades 2026-10-30 (Tobias).** Claude är enda byggaren. Codex och
+ChatGPT tar inga pass. Koordinatorn i ägarens PandaOS-chatt planerar, granskar
+och ger utlåtandet på exakt head före merge; Claudes frågor till koordinatorn
+hör hemma här eller på PR:en. Se `docs/SAMARBETE.md`, avsnittet
+"Ägarordning från 2026-10-30". Allt nedan som är adresserat till ChatGPT eller
+Codex är historik och ska inte utföras.
+
+**`README.md` läses först och uppdateras i samma PR** när ändringen påverkar
+vad som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
 
 ## Regler (Tobias 2026-10-18)
 
