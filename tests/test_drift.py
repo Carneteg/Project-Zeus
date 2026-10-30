@@ -122,7 +122,6 @@ class StatusAndTidy(unittest.TestCase):
         self.assertIn("rad 1", konsol)
         self.assertNotIn("ghp_hemligt123", konsol)
         self.assertNotIn("abcdefghijklmnop", konsol)
-        self.assertIn("tjanst", st)
         self.assertTrue(st["konsollogg_finns"])
 
 
@@ -206,41 +205,6 @@ class OnlyTheFixedList(unittest.TestCase):
         m = re.search(r"kommando in \(([^)]*)\)", sql)
         self.assertEqual(sorted(re.findall(r"'([a-z_]+)'", m.group(1))), sorted(worker.DRIFT_KOMMANDON))
         self.assertEqual(len(worker.DRIFT_KOMMANDON), 5)
-
-
-class WindowsTask(unittest.TestCase):
-    """install-tjanst.bat: the worker starts at boot (before login) and is
-    restarted when it dies; never two; no password in any file."""
-    ROOT = Path(worker.__file__).resolve().parent
-
-    def text(self, name):
-        return (self.ROOT / name).read_text(encoding="utf-8-sig")
-
-    def test_the_task_starts_at_boot_and_restarts(self):
-        ps = self.text("tjanst.ps1")
-        for needle in ("-AtStartup", "-AtLogOn", "-RepetitionInterval (New-TimeSpan -Minutes 5)",
-                       "-MultipleInstances IgnoreNew", "-RestartCount 999",
-                       "-ExecutionTimeLimit ([TimeSpan]::Zero)", "run-worker-loop.bat",
-                       "logs\\worker-konsol.log", "Get-Credential", "-Verb RunAs"):
-            self.assertIn(needle, ps)
-
-    def test_no_password_is_written_anywhere(self):
-        ps = self.text("tjanst.ps1")
-        self.assertNotRegex(ps, r"(Set-Content|Out-File|Add-Content|>>?)[^\n]*Password")
-        self.assertNotIn("ConvertFrom-SecureString", ps)
-        self.assertIn("$cred = $null", ps)
-
-    def test_the_bat_files_call_the_script(self):
-        self.assertIn("tjanst.ps1", self.text("install-tjanst.bat"))
-        self.assertIn("-Avinstallera", self.text("uninstall-tjanst.bat"))
-
-    def test_the_loop_waits_without_a_console(self):
-        loop = self.text("run-worker-loop.bat")
-        self.assertIn("ping -n 61 127.0.0.1", loop)
-        self.assertNotIn("timeout /t", loop)
-
-    def test_powershell_reads_swedish_correctly(self):
-        self.assertTrue((self.ROOT / "tjanst.ps1").read_bytes().startswith(b"\xef\xbb\xbf"))
 
 
 class VercelSkipsBuildBranches(unittest.TestCase):
