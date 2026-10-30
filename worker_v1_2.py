@@ -1057,6 +1057,10 @@ def _rad_one(client, table, column, value, fields="*"):
     return rows[0]
 
 
+# The expert's finish_task summary limit, in the goal and checked by the agent.
+RAD_EXPERT_SUMMARY_LINES = 15
+
+
 def build_rad_goal(rad, skill, experts=None, names=None, lage=None, domare=None):
     """The goal for one council task. experts is None for an expert, and
     the list of expert task rows (rad_skill, status, result, error) for the
@@ -1081,7 +1085,7 @@ def build_rad_goal(rad, skill, experts=None, names=None, lage=None, domare=None)
             f"efteråt. Märk vad som är VERIFIERAT (med källa) och vad som är "
             f"ANTAGANDE.\n\nLEVERANS: skriv hela analysen med write_file till "
             f"{mapp}/{skill['id']}.md. Avsluta med finish_task där summary är "
-            f"din slutsats i högst 15 rader: rekommendation, de viktigaste "
+            f"din slutsats i högst {RAD_EXPERT_SUMMARY_LINES} rader: rekommendation, de viktigaste "
             f"skälen och vad som är verifierat och antaget."
         )
     else:
@@ -3113,6 +3117,10 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             goal, extra["tool_policy"] = prepare_rad_task(
                 client, task,
                 snapshot=lambda: make_board_ops(client, worker_id, task_id)["board_state"]({}))
+            if task.get("rad_roll") == "expert":
+                # build_rad_goal asks an expert for a summary in at most
+                # RAD_EXPERT_SUMMARY_LINES lines; the agent checks it in code.
+                extra["max_summary_lines"] = RAD_EXPERT_SUMMARY_LINES
         except Exception as e:
             set_task_status(client, task_id, {
                 "status": "failed", "error": str(e)[:500], "completed_at": now_iso(),

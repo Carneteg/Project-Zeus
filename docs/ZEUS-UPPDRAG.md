@@ -102,6 +102,7 @@ Claude och ChatGPT/Codex får installera en migration i produktion utan att frå
 - Intäkter tillhör Tobias. Zeus flyttar aldrig pengar från kontot. Utbetalningar och återbetalningar över en gräns går via Tobias.
 - Ändringar i Zeus egen kod och regler kräver Tobias klick. Produktens egen kod publicerar Zeus inom mandatet.
 - Zeus egen drift (bevakning, analyser, modeller) har taket 500 kr per månad. Projektbudgetarna sätts utöver det av Tobias, per idé.
+- **Tobias 2026-10-29 (migration 177):** det samlade månadstaket är 2 500 kr, varav arbetsytan zeus 1 500 kr och arbetsytan projekt 1 000 kr. Där texten nedan anger 500 kr i månaden gäller 2 500 kr.
 - Nödstopp, budgettak som databastriggers, SQL-villkoret och hemligheter i Vault gäller som förut.
 
 ### Vad som ändras i v1.3

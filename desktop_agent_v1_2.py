@@ -108,6 +108,12 @@ TEXT_REPLY_RETRIES = 2
 # it can't independently prove) loops until MAX_STEPS, spending a model
 # vision+verifier call on every step. Failing fast protects the API budget.
 MAX_VERIFY_ATTEMPTS = 3
+# A summary longer than the run's line limit is sent back to the agent this
+# many times before the verifier is called; after that it is cut to the limit.
+# The check is plain code: it costs no model call and no verify attempt
+# (expert 634a9c72, 2026-10-28, lost its finished analysis to the felkö
+# because its summary had 29 lines where 15 were asked for).
+SUMMARY_LINE_RETRIES = 2
 
 ALLOWED_APPS = {
     "notepad": "notepad.exe",
@@ -1865,7 +1871,8 @@ def _run_agent(
     tool_policy=None,
     model_client=None,
     max_verify_attempts=None,
-    verification_evidence=None
+    verification_evidence=None,
+    max_summary_lines=None
 ):
     """Run one task.
 
@@ -1890,6 +1897,10 @@ def _run_agent(
         Optional value or zero-argument callable supplied by the trusted
         worker. It is read once for the agent's initial task state and again
         immediately before independent verification.
+    max_summary_lines:
+        Optional limit on non-blank lines in the finish_task summary, set by
+        the worker when the goal asks for one. Checked in code before the
+        verifier; see SUMMARY_LINE_RETRIES.
     """
 
     if approval_handler is None:
@@ -1910,6 +1921,10 @@ def _run_agent(
     except (TypeError, ValueError):
         verify_limit = MAX_VERIFY_ATTEMPTS
     verify_limit = max(1, min(verify_limit, MAX_VERIFY_ATTEMPTS))
+    try:
+        summary_line_limit = int(max_summary_lines) if max_summary_lines else 0
+    except (TypeError, ValueError):
+        summary_line_limit = 0
 
     def emit(kind, payload):
         if on_event:
@@ -1938,6 +1953,7 @@ def _run_agent(
         "repeated_action_count": 0,
         "loop_detected": False,
         "verification_attempts": 0,
+        "summary_line_rejections": 0,
         # Durable working memory. History gets compacted after two steps,
         # so anything read from a page is gone unless it is noted here —
         # task state is sent in full on every step and never trimmed.
@@ -2114,6 +2130,25 @@ def _run_agent(
         emit("decision", {"step": step, "action": call.name, "args": maskera(args)})
 
         if call.name == "finish_task":
+            lines = [x for x in str(args.get("summary") or "").splitlines() if x.strip()]
+            if summary_line_limit and len(lines) > summary_line_limit:
+                if task_state["summary_line_rejections"] < SUMMARY_LINE_RETRIES:
+                    task_state["summary_line_rejections"] += 1
+                    message = (
+                        f"Sammanfattningen har {len(lines)} rader men får ha högst "
+                        f"{summary_line_limit}. Kör finish_task igen med samma slutsats "
+                        f"i högst {summary_line_limit} rader. Inget annat behöver göras om."
+                    )
+                    emit("summary_too_long", {"lines": len(lines), "limit": summary_line_limit})
+                    history.append({
+                        "step": step,
+                        "action": "finish_task",
+                        "arguments": args,
+                        "execution_result": {"success": False, "message": message}
+                    })
+                    continue
+                args = dict(args, summary="\n".join(lines[:summary_line_limit]))
+                emit("summary_truncated", {"lines": len(lines), "limit": summary_line_limit})
             try:
                 verification = verify_completion(
                     goal, args["summary"], history, task_state,

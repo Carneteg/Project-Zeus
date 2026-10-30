@@ -527,6 +527,76 @@ class AgentLoop(unittest.TestCase):
         self.assertEqual(out["task_state"]["verification_attempts"], 1)
         self.assertEqual(len(self.sent), 2)
 
+    def _finish(self, summary):
+        return {"content": [{"type": "tool_use", "id": "toolu_1", "name": "finish_task",
+                             "input": {"summary": summary}}],
+                "stop_reason": "tool_use", "usage": {"input_tokens": 10, "output_tokens": 5},
+                "kostnad_sek": 0.01}
+
+    _VERIFIED = {"content": [{"type": "text", "text": "VERIFIED"}], "stop_reason": "end_turn",
+                 "usage": {"input_tokens": 10, "output_tokens": 1}, "kostnad_sek": 0.002}
+
+    def test_a_too_long_summary_is_sent_back_without_a_verifier_call(self):
+        # Expert 634a9c72: 29 lines where 15 were asked for went straight to the
+        # felkö on the run's only verify attempt. The agent now gets it back first.
+        long = "\n".join(f"rad {i}" for i in range(29))
+        short = "\n".join(f"rad {i}" for i in range(15))
+        self.replies[:] = [self._finish(long), self._finish(short), self._VERIFIED]
+        c = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 1000)
+        events = []
+        out = agent.run_agent(
+            "[TEXTLÄGE] svara", model_client=c, model="claude-haiku-5-5",
+            max_verify_attempts=1, max_summary_lines=15,
+            on_event=lambda k, p: events.append((k, p)),
+        )
+        self.assertEqual(out["status"], "completed", out)
+        self.assertEqual(out["summary"], short)
+        self.assertEqual(out["task_state"]["verification_attempts"], 0)
+        self.assertEqual(out["task_state"]["summary_line_rejections"], 1)
+        self.assertIn(("summary_too_long", {"lines": 29, "limit": 15}), events)
+        self.assertEqual(len(self.sent), 3)
+        second = json.dumps(self.sent[1]["request"]["messages"], ensure_ascii=False)
+        self.assertIn("har 29 rader men får ha högst 15", second)
+
+    def test_blank_lines_do_not_count_toward_the_summary_limit(self):
+        spaced = "\n\n".join(f"rad {i}" for i in range(15))
+        self.replies[:] = [self._finish(spaced), self._VERIFIED]
+        c = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 1000)
+        out = agent.run_agent(
+            "[TEXTLÄGE] svara", model_client=c, model="claude-haiku-5-5",
+            max_verify_attempts=1, max_summary_lines=15,
+        )
+        self.assertEqual(out["status"], "completed", out)
+        self.assertEqual(out["summary"], spaced)
+        self.assertEqual(len(self.sent), 2)
+
+    def test_a_summary_still_too_long_is_cut_to_the_limit_and_verified(self):
+        long = "\n".join(f"rad {i}" for i in range(20))
+        self.replies[:] = [self._finish(long)] * (agent.SUMMARY_LINE_RETRIES + 1) + [self._VERIFIED]
+        c = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 1000)
+        events = []
+        out = agent.run_agent(
+            "[TEXTLÄGE] svara", model_client=c, model="claude-haiku-5-5",
+            max_verify_attempts=1, max_summary_lines=15,
+            on_event=lambda k, p: events.append((k, p)),
+        )
+        self.assertEqual(out["status"], "completed", out)
+        self.assertEqual(out["summary"].splitlines(), [f"rad {i}" for i in range(15)])
+        self.assertIn(("summary_truncated", {"lines": 20, "limit": 15}), events)
+        self.assertEqual(len(self.sent), agent.SUMMARY_LINE_RETRIES + 2)
+        verifier_text = self.sent[-1]["request"]["messages"][0]["content"]
+        submitted = verifier_text.split("AGENT SUMMARY:\n", 1)[1].split("\n\nACTION HISTORY:", 1)[0]
+        self.assertEqual(submitted, out["summary"])
+
+    def test_without_a_limit_a_long_summary_goes_straight_to_the_verifier(self):
+        long = "\n".join(f"rad {i}" for i in range(40))
+        self.replies[:] = [self._finish(long), self._VERIFIED]
+        c = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 1000)
+        out = agent.run_agent("[TEXTLÄGE] svara", model_client=c, model="claude-haiku-5-5")
+        self.assertEqual(out["status"], "completed", out)
+        self.assertEqual(out["summary"], long)
+        self.assertEqual(len(self.sent), 2)
+
     def test_a_verifier_budget_refusal_preserves_the_agent_summary(self):
         self.replies[:] = [
             {"content": [{"type": "tool_use", "id": "toolu_1", "name": "finish_task",
