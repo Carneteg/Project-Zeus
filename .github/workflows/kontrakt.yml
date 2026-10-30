@@ -64,6 +64,7 @@ jobs:
           node sites-admin/test-statusbild.cjs
           node sites-admin/test-projektfiler.cjs
           node sites-admin/test-bygglogg.cjs
+          node sites-admin/test-molnstatus.cjs
       - name: Jevs HTTP-tester utan nätverk
         run: node --experimental-strip-types --test supabase/functions/jev-prova/trial.test.mjs supabase/functions/jev-prova/http-test.mjs
       - name: Nyckelkontrollens HTTP-test utan nätverk
