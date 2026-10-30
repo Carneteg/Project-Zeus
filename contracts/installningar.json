@@ -149,7 +149,7 @@
         "falt": "uppdrag.idebevakning_budget_sek"
       },
       "angra": true,
-      "status": "migration 178",
+      "status": "i_drift",
       "sites": "att_bygga",
       "anmarkning": "Budget för idébevakningsuppdrag från schema med [IDÉBEVAKNING] (Tobias 2026-10-30, förslag 25 kr). Övriga uppdrag får standardbudgeten."
     },
