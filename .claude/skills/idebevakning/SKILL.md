@@ -30,6 +30,7 @@ Inte för: kodändringar, driftsättning, migrationer eller granskning av PR:er.
 
 ## Kostnadstak
 
+- Riktmärket är 3–5 idékort per veckokörning, enligt `docs/ZEUS-UPPDRAG.md`.
 - Högst 25 kr per körning, inklusive sökningar och eventuella modellanrop.
 - När taket är nått: leverera färre kort, med lägre confidence. Aldrig fyll
   ut med gissningar för att nå 3–5 kort.
@@ -74,6 +75,8 @@ Ett kort per idé, med exakt dessa fält och i den här ordningen:
 - Skillen startar aldrig ett bygge, en kampanj, ett utskick eller ett köp.
   Ett idékort är ett underlag, inte ett godkännande.
 - Lägg inget i beslutsqueuen och fatta inga beslut. Bara Tobias godkänner.
+- Kortet går vidare till rådets skills, Domaren och The board. Deras
+  rekommendation är aldrig ett godkännande.
 - Ändra inte scheman, databasen eller produktionsdata härifrån.
 - Hitta inte på konkurrenter, priser eller länkar. Hellre färre kort.
 - Följ `api-katalog` om en idé kräver ett externt API, och `repo-aterbruk`
