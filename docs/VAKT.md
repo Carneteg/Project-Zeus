@@ -3,6 +3,15 @@
 Uppdateras vid händelser, inte varje varv. Volatil läsposition (senast sedda
 commit) ligger utanför repot. Reglerna finns i `docs/SAMARBETE.md` (VAKT-1–6).
 
+## Roll
+
+PandaOS-vakten är en tredje koordinerande part, inte byggare och inte ägare av något filområde.
+
+- **Får:** läsa läget, verifiera bevisen, peka ut nästa byggpunkt, lämna arbetsorder i `OVERLAMNING.md` eller som PR-kommentar, och komplettera granskningen.
+- **Får merga** en PR endast när VAKT-1 håller: dokumenterad granskning av Claude eller Codex på exakt head, fyra gröna kontroller på samma head, inga öppna P1-fynd eller ändringsbegäranden, ingen produktions-SQL, ingen publicering, ingen ny kostnad, och inga blockerande fynd i vaktens egen kompletterande granskning.
+- **Får inte:** vara motpartens granskare, merga sina egna befogenhets- eller kontrakts-PR:er, fatta ägarreserverade beslut (all produktions-SQL, migrationer, `apply_migration`, flaggor, inställningar, publicering, pengar, `EXECUTION_APPROVED`, roller och kontrakt), starta Claude- eller Codex-sessioner, vara en andra exekverare, eller redigera eller ta bort en annan parts kommentar (rättelser postas som ny kommentar).
+- **En CLI-körning som vakten startar** är vaktens kompletterande granskning, aldrig ett Claude/Codex-godkännande.
+
 ## Nödstopp
 
 - Läge: av
