@@ -684,6 +684,58 @@ TOOLS = [
     },
     {
         "type": "function",
+        "name": "fordelning_besluta",
+        "description":
+            "Only in a [FORDELNING-BESLUT] task (migration 180): the board's one decision "
+            "on Fördelaren's proposal shown in the task. beslut is godkand (keep it), "
+            "andrad (give the whole new list of poster, each project at most once, sum "
+            "within the cap) or avslagen (say what the next proposal must change). If the "
+            "risk check did not approve the proposal, only avslagen is accepted. "
+            "motivering explains the decision. If the database refuses, fix what it names "
+            "and decide again.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "beslut": {"enum": ["godkand", "andrad", "avslagen"]},
+                "poster": {
+                    "type": "array", "maxItems": 40,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "project_id": {"type": "string"},
+                            "belopp_sek": {"type": "number", "minimum": 0},
+                            "motivering": {"type": "string", "minLength": 10, "maxLength": 2000}
+                        },
+                        "required": ["project_id", "belopp_sek", "motivering"],
+                        "additionalProperties": False
+                    }
+                },
+                "motivering": {"type": "string", "minLength": 10, "maxLength": 4000}
+            },
+            "required": ["beslut", "motivering"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
+        "name": "budget_begar",
+        "description":
+            "Only in a [FORDELNING-BESLUT] task: ask Tobias once for more money this "
+            "month, tied to the proposal. Say what the money should achieve and how it is "
+            "measured (at least 40 characters). Tobias grants at most the amount asked and "
+            "can lower it; nothing is spent until he decides.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "belopp_sek": {"type": "number", "exclusiveMinimum": 0, "maximum": 10000},
+                "motivering": {"type": "string", "minLength": 40, "maxLength": 4000}
+            },
+            "required": ["belopp_sek", "motivering"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
         "name": "utskick_lage",
         "description":
             "Daily outreach task only (migrations 077 and 079): forslag lists "
@@ -1355,7 +1407,7 @@ def execute_tool(name, args, approval_handler):
     if name == "note":
         return _record_note((args or {}).get("text"))
 
-    if name.startswith("board_") or name in ("idea_submit", "idea_incomplete", "systemkarta_spara", "leveranssteg_foresla", "fordelning_spara") or name.startswith(("utskick_", "projekt_")):
+    if name.startswith("board_") or name in ("idea_submit", "idea_incomplete", "systemkarta_spara", "leveranssteg_foresla", "fordelning_spara", "fordelning_besluta", "budget_begar") or name.startswith(("utskick_", "projekt_")):
         op = BOARD_OPS.get(name)
         if not op:
             return {

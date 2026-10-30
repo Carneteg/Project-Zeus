@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/fordelning/agent.v1.json",
   "title": "En agent i fördelaren (180)",
-  "description": "Fördelaren föreslår månadens fördelning och sparar den med zeus_fordelning_spara_forslag; Erbjudandestrategen är dess rådgivare och körs i samma uppdrag. Workern läser texten härifrån i ett [FORDELNING]-uppdrag. Bara texten används. tests/test_fordelaren.py kontrollerar kontrollsumman och reglerna.",
+  "description": "Fördelaren föreslår månadens fördelning och sparar den med zeus_fordelning_spara_forslag; Erbjudandestrategen är dess rådgivare och körs i samma uppdrag. Boarden beslutar om förslaget med zeus_fordelning_besluta i ett [FORDELNING-BESLUT]-uppdrag. Workern läser texten härifrån. Bara texten används. tests/test_fordelaren.py kontrollerar kontrollsumman och reglerna.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -27,7 +27,8 @@
     "roll": {
       "enum": [
         "fordelare",
-        "erbjudandestrateg"
+        "erbjudandestrateg",
+        "board"
       ]
     },
     "beskrivning": {

@@ -106,7 +106,25 @@ Det är ingen modellträning. Fördelaren lär sig av sina egna utfall genom att
   4. Databasen prövar taket, projekten och formen. I skuggläge flyttar förslaget inga pengar.
 - **Erbjudandestrategen** körs som steg 4 i samma uppdrag, inte som ett eget modellanrop. Ett eget anrop kan läggas till senare om utfallen visar att det behövs.
 - **Start:** inget schema är skapat. Ett uppdrag med målet `[TEXTLÄGE] [FORDELNING] Föreslå månadens fördelning.` läggs först när Tobias säger ja. Ett skriv-uppdrag kostar några kronor och räknas mot taket som vanligt.
-- **Kvar:** boardens beslut i ett eget steg (`zeus_fordelning_besluta`), mätning av utfall (`zeus_fordelning_utfall_spara`) och rutorna i Kommandobryggan.
+- Rutorna i Kommandobryggan finns i vyn Pengar (#341).
+
+## Boardens beslut och utfallsmätning
+
+- **`[FORDELNING-BESLUT]`:**
+  - Workern väljer det senaste förslaget som saknar boardens beslut. Finns inget sådant misslyckas uppdraget utan modellanrop.
+  - Boarden (`contracts/fordelning/agenter/boarden.json`) får förslaget och underlaget som data, och två verktyg som båda är bundna till förslaget:
+    - `fordelning_besluta`: godkand, andrad (hela den nya listan, inom taket) eller avslagen;
+    - `budget_begar`: en begäran om mer pengar till Tobias, med motivering.
+  - Riskvetot och taket prövas i databasen.
+- **`[FORDELNING-UTFALL]`** körs helt i kod och anropar ingen modell.
+  - Mätningen gäller den här och förra kalendermånadens förslag (UTC).
+  - Den mäter varje projekt i förslaget och varje öppet projekt utanför det:
+    - förbrukat: AI-anrop från projektets uppdrag plus godkända och bokförda inköp;
+    - verifierad intäkt;
+    - antal avslutade uppdrag.
+  - Raderna sparas med `zeus_fordelning_utfall_spara`. En ny mätning skriver över den förra.
+  - Mätningen läser de senaste 2 000 uppdragen och 5 000 modellanropen. Det räcker för en månad i dag.
+- **Schema:** inget är skapat. Förslaget är fördelning den 1:a, beslut samma dag och utfall varje måndag, men det kräver Tobias ja.
 
 ## Utanför
 
