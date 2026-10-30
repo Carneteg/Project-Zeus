@@ -340,14 +340,28 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(w.statuses[-1][0], 'aborted'); self.assertEqual(w.releases, ['cloud-id'])
         self.assertFalse(any(c[1] == 'upsert' for c in db.calls))
 
-    def test_one_transient_cloud_abort_read_is_confirmed_immediately(self):
+    def test_one_transient_cloud_abort_read_is_confirmed_after_a_pause(self):
         w, db = self.worker()
         w.worker_enabled = Mock(side_effect=[True, RuntimeError('transient'), True])
-        self.assertEqual(m.run_once(w, db, self.root), 0)
+        with patch.object(m.time, 'sleep') as sleep:
+            self.assertEqual(m.run_once(w, db, self.root), 0)
         self.assertEqual(w.statuses[-1][0], 'completed')
         self.assertEqual(w.worker_enabled.call_count, 3)
+        sleep.assert_called_once_with(m.ABORT_READ_BACKOFF_S[0])
 
-    def test_two_cloud_abort_read_errors_stop_with_a_safe_reason(self):
+    def test_two_dropped_connections_in_a_row_do_not_cancel_the_task(self):
+        # 2026-10-30: a council expert and the judge were cancelled because the
+        # immediate re-read hit the same dropped connection.
+        w, db = self.worker()
+        w.worker_enabled = Mock(side_effect=[
+            True, RuntimeError('Server disconnected'), RuntimeError('Server disconnected'), True
+        ])
+        with patch.object(m.time, 'sleep') as sleep:
+            self.assertEqual(m.run_once(w, db, self.root), 0)
+        self.assertEqual(w.statuses[-1][0], 'completed')
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], list(m.ABORT_READ_BACKOFF_S))
+
+    def test_three_cloud_abort_read_errors_stop_with_a_safe_reason(self):
         w, db = self.worker()
         seen = {}
         def agent_run(goal, **kw):
@@ -356,19 +370,74 @@ class RuntimeTests(unittest.TestCase):
             return {'status': 'aborted' if seen['stopped'] else 'completed'}
         w.agent.run_agent = agent_run
         w.worker_enabled = Mock(side_effect=[
-            True, RuntimeError('SYNTHETIC-SECRET-ONE'), RuntimeError('SYNTHETIC-SECRET-TWO')
+            True, RuntimeError('SYNTHETIC-SECRET-ONE'), RuntimeError('SYNTHETIC-SECRET-TWO'),
+            RuntimeError('SYNTHETIC-SECRET-THREE')
         ])
-        self.assertEqual(m.run_once(w, db, self.root), 0)
+        with patch.object(m.time, 'sleep'):
+            self.assertEqual(m.run_once(w, db, self.root), 0)
         self.assertTrue(seen['stopped'])
         self.assertEqual(seen['reason'],
-                         'molnets avbrottskontroll misslyckades två gånger (RuntimeError)')
+                         'molnets avbrottskontroll misslyckades 3 gånger i rad (RuntimeError)')
         self.assertNotIn('SYNTHETIC-SECRET', seen['reason'])
         self.assertEqual(w.statuses[-1][0], 'aborted')
 
+    def test_lock_lost_during_the_pause_stops_the_task(self):
+        w, db = self.worker()
+        w.worker_enabled = Mock(side_effect=[True, RuntimeError('Server disconnected'), True])
+        seen = {}
+        def agent_run(goal, **kw):
+            seen['stopped'] = kw['abort_check']()
+            seen['reason'] = kw['abort_check'].last_reason
+            return {'status': 'aborted' if seen['stopped'] else 'completed'}
+        w.agent.run_agent = agent_run
+        with patch.object(m.time, 'sleep', side_effect=lambda s: w._lock_lost.set()):
+            m.run_once(w, db, self.root)
+        self.assertTrue(seen['stopped'])
+        self.assertEqual(seen['reason'], 'exekverarlåset förlorades')
+        self.assertEqual(w.worker_enabled.call_count, 2)
+
+    def test_deadline_passed_during_the_pause_stops_the_task(self):
+        w, db = self.worker()
+        w.worker_enabled = Mock(side_effect=[True, RuntimeError('Server disconnected'), True])
+        clock = [0.0]
+        seen = {}
+        def agent_run(goal, **kw):
+            seen['stopped'] = kw['abort_check']()
+            seen['reason'] = kw['abort_check'].last_reason
+            return {'status': 'aborted' if seen['stopped'] else 'completed'}
+        w.agent.run_agent = agent_run
+        def sleep(s):
+            clock[0] += m.TEXT_DEADLINE_S
+        with patch.object(m.time, 'monotonic', side_effect=lambda: clock[0]), \
+             patch.object(m.time, 'sleep', side_effect=sleep):
+            m.run_once(w, db, self.root)
+        self.assertTrue(seen['stopped'])
+        self.assertEqual(seen['reason'], 'molnkörningens tidsgräns nåddes')
+
+    def test_a_real_stop_is_not_delayed_by_the_retry(self):
+        w, db = self.worker()
+        w.worker_enabled = Mock(side_effect=[True, False])
+        seen = {}
+        def agent_run(goal, **kw):
+            seen['stopped'] = kw['abort_check']()
+            seen['reason'] = kw['abort_check'].last_reason
+            return {'status': 'aborted' if seen['stopped'] else 'completed'}
+        w.agent.run_agent = agent_run
+        with patch.object(m.time, 'sleep') as sleep:
+            m.run_once(w, db, self.root)
+        self.assertTrue(seen['stopped'])
+        self.assertEqual(seen['reason'], 'workern eller nödstoppet är avstängt')
+        sleep.assert_not_called()
+
     def test_worker_abort_read_error_is_retried_before_another_step(self):
+        self._worker_abort_reads([True, True, False], 'completed')
+
+    def test_worker_abort_read_error_three_times_stops(self):
+        self._worker_abort_reads([True, True, True], 'aborted')
+
+    def _worker_abort_reads(self, checks, expected):
         w, db = self.worker()
         def run_task(c, wid, task, timeout, runner=None):
-            checks = [True, False]
             def original_abort():
                 stopped = checks.pop(0)
                 original_abort.last_reason = (
@@ -381,8 +450,9 @@ class RuntimeTests(unittest.TestCase):
             result = runner(task['goal'], abort_check=original_abort)
             w.statuses.append((result['status'], wid))
         w.run_task = run_task
-        self.assertEqual(m.run_once(w, db, self.root), 0)
-        self.assertEqual(w.statuses[-1][0], 'completed')
+        with patch.object(m.time, 'sleep'):
+            self.assertEqual(m.run_once(w, db, self.root), 0)
+        self.assertEqual(w.statuses[-1][0], expected)
 
     def test_successful_claim_clears_old_lock_alarm(self):
         w, db = self.worker(); w._lock_lost.set(); m.run_once(w, db, self.root)

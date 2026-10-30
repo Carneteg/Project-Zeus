@@ -54,6 +54,7 @@ class Council(unittest.TestCase):
         self.assertIn(f"{MAPP}/startup.md", goal)
         self.assertNotIn("EXPERTERNAS SLUTSATSER", goal)
         self.assertIn("ALLTID ägarens beslut", goal)
+        self.assertIn(f"högst {worker.RAD_EXPERT_SUMMARY_LINES} rader", goal)
 
     def test_judge_sees_every_expert_including_the_failed_one(self):
         task = {"id": "d1", "rad_id": "r1", "rad_roll": "domare", "rad_skill": "domaren"}
@@ -106,9 +107,32 @@ class Council(unittest.TestCase):
         self.assertIn(DOMAREN["text"], seen["goal"])
         self.assertIsNone(seen["kw"]["board_ops"])
         self.assertTrue(callable(seen["kw"]["tool_policy"]))
+        self.assertNotIn("max_summary_lines", seen["kw"])
         row = next(r for r in self.db.rows["agent_tasks"] if r["id"] == "d1")
         self.assertEqual(row["status"], "completed")
         self.assertEqual(row["result"], "VÄNTA (medel): bevis saknas.")
+
+    def test_an_expert_run_gets_the_summary_line_limit_from_its_goal(self):
+        # 634a9c72: the limit in the goal is now also checked by the agent in code.
+        seen = {}
+        saved = agent.run_agent, worker.sync_reports, worker.log_db_event
+        worker.sync_reports = lambda *a, **k: None
+        worker.log_db_event = lambda *a, **k: None
+        self.db.rows["agent_tasks"].append(
+            {"id": "e3", "rad_id": "r1", "rad_roll": "expert", "rad_skill": "startup", "status": "claimed",
+             "claimed_by": "w1", "goal": "[RÅD-EXPERT] x"})
+
+        def run_agent(goal, **kw):
+            seen["goal"], seen["kw"] = goal, kw
+            return {"status": "completed", "summary": "KÖR."}
+        agent.run_agent = run_agent
+        try:
+            worker.run_task(self.db, "w1", {"id": "e3", "goal": "[RÅD-EXPERT] x", "rad_id": "r1",
+                                            "rad_roll": "expert", "rad_skill": "startup"}, 5)
+        finally:
+            agent.run_agent, worker.sync_reports, worker.log_db_event = saved
+        self.assertEqual(seen["kw"]["max_summary_lines"], worker.RAD_EXPERT_SUMMARY_LINES)
+        self.assertIn(f"högst {worker.RAD_EXPERT_SUMMARY_LINES} rader", seen["goal"])
 
     def test_missing_council_fails_the_task_without_a_model_call(self):
         saved = agent.run_agent, worker.log_db_event
