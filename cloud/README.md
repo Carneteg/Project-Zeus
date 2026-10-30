@@ -68,7 +68,7 @@ timeout är 30 minuter, större än adaptorns framtida 20-minutersfönster.
 2. Tobias godkänner budget och skyddad GitHub-miljö. Ingen repo-hemlighet används.
 3. Preflight körs utan att registrera en worker eller ta uppdrag.
 4. `tobias-pc-1` får `enabled = false` i databasen **innan** molnet slås på.
-   Tobias stänger PC-workern och kör `uninstall-autostart.bat`.
+   Tobias stänger PC-workern och avinstallerar autostart (gjort; startfilerna togs bort ur repot 2026-10-29).
 5. Ett isolerat testuppdrag och nödstopp verifieras. Transporttest heter
    `done_test`, aldrig `completed`.
 6. Först efter ett godkänt riktigt uppdrag beslutas ett schema. Runnerkostnaden

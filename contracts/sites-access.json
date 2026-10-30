@@ -134,7 +134,8 @@
     "zeus_arbetslage",
     "zeus_projektfil_status",
     "zeus_projektbygge_referens",
-    "zeus_projekt_mal"
+    "zeus_projekt_mal",
+    "zeus_moln_korningar"
   ],
   "forbidden": [
     "zeus_secrets",
