@@ -45,10 +45,10 @@ function ideaProcess(row){
  const pagar=t.find(x=>UX_KOR.includes(x.status));
  const nuvarande=exp.some(x=>!klar(x))?'expert':dom.some(x=>!klar(x))||!dom.length?'domare':'board';
  const extra=exp.length?' ('+expKlara+' av '+exp.length+' expertgranskningar klara)':'';
- if(!t.length)return {fas:'mottaget',lage:'koad',senast,rubrik:'Mottagen – analysen har inte startat',nasta:'Analysen startar när en köragent tar uppdraget.'};
+ if(!t.length)return {fas:'mottaget',lage:'koad',senast,rubrik:'Mottagen – analysen har inte startat',nasta:'Analysen startar när molnet tar uppdraget, oftast inom några minuter.'};
  if(pagar)return {fas:fasFor(pagar.roll||nuvarande),lage:'kors',senast,rubrik:(UX_ROLL[pagar.roll]||'Analysen')+(pagar.roll==='expert'?' pågår':' arbetar'),detalj:extra,nasta:'Inget att göra nu.'};
  if(nuvarande==='board'&&brd.length&&brd.every(klar))return {fas:'styrelsen',lage:'koad',senast,rubrik:'Styrelsen är klar – utlåtandet sparas',nasta:'Uppdatera om en stund.'};
- return {fas:fasFor(nuvarande),lage:'koad',senast,rubrik:'I kö – väntar på en köragent',detalj:extra,nasta:'Ingen körning pågår just nu. Uppdraget startar när en köragent med rätt förmåga är online.'};
+ return {fas:fasFor(nuvarande),lage:'koad',senast,rubrik:'I kö – väntar på att molnet startar',detalj:extra,nasta:'Ingen körning pågår just nu. Molnet startar uppdraget vid behov.'};
 }
 const UX_KOD={'KÖR':'Kör','ÄNDRA':'Ändra','VÄNTA':'Vänta','STOPPA':'Stoppa','OKLAR':'Oklar'};
 function ideaRecommendation(row){

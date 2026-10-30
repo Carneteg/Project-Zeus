@@ -2,17 +2,18 @@
 const IDEA_UPLOAD_BUCKET='zeus-ideunderlag', IDEA_UPLOAD_MAX=10485760;
 const IDEA_UPLOAD_TYPES={txt:'text/plain',md:'text/markdown',pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
 const IDEA_UPLOAD_STATES={analyseras:'Analyseras',ide_skapad:'Idékort skapat',ofullstandigt:'Behöver kompletteras',misslyckad:'Analysen misslyckades',utan_ide:'Analys klar – inget idékort skapades'};
-// Filanalysen är öppen bara när en worker som är online själv rapporterar att den
-// kan läsa filer (förmågan ide_underlag). Databasen (121) lämnar heller aldrig ut
-// ett filuppdrag till en worker utan förmågan; gammal kod väntar i stället.
-const IDEA_FILE_CAPABILITY='ide_underlag',IDEA_FILE_ONLINE_MS=90000;
+// Tobias 2026-10-30: datorns köragent ska aldrig vara aktiv; molnet äger körningen.
+// Molnet startar vid behov och har därför inget hjärtslag att mäta: det räcker att det är
+// aktiverat och har förmågan ide_underlag. Databasen (121) lämnar aldrig ut ett filuppdrag
+// till en exekverare utan förmågan.
+const IDEA_FILE_CAPABILITY='ide_underlag';
 let ideaFileWorker=null,ideaRetryBusy=false,ideaRetryUncertain=false;
-function ideaFileWorkerFrom(rows,now=Date.now()){return (rows||[]).find(w=>w&&w.enabled&&Array.isArray(w.capabilities)&&w.capabilities.includes(IDEA_FILE_CAPABILITY)&&w.last_seen_at&&now-new Date(w.last_seen_at).getTime()<IDEA_FILE_ONLINE_MS)||null;}
+function ideaFileWorkerFrom(rows){return (rows||[]).find(w=>w&&w.name==='zeus-cloud'&&w.enabled&&Array.isArray(w.capabilities)&&w.capabilities.includes(IDEA_FILE_CAPABILITY))||null;}
 // Uppladdningen är alltid öppen (Tobias 2026-10-19: "otydligt hur man laddar upp").
-// Utan en worker med filstöd väntar uppdraget i kön (121) i stället för att köras blint.
+// Är molnet stoppat väntar uppdraget i kön (121) i stället för att köras blint.
 function ideaUploadOpen(){return true;}
 function ideaUploadGate(){
- $('ideaUploadGate').textContent=ideaFileWorker?'Analysen startar direkt: '+ideaFileWorker.name+' är online och kan läsa filen.':'Ingen köragent med filstöd är online just nu. Du kan ladda upp ändå; underlaget väntar i kön och analyseras så snart en köragent eller molnet tar det.';
+ $('ideaUploadGate').textContent=ideaFileWorker?'Molnet analyserar filen. En körning startar när du laddar upp, oftast inom några minuter.':'Molnet är stoppat eller saknar filstöd just nu. Du kan ladda upp ändå; underlaget väntar i kön och analyseras när molnet är igång igen.';
  $('ideaUploadSend').disabled=ideaUploadBusy||ideaUploadUncertain||!ideaReady;
  $('ideaUploadSend').textContent=ideaUploadBusy?'Laddar upp…':'Ladda upp och analysera';
 }
@@ -29,11 +30,11 @@ function ideaUploadRowValid(x){return x&&/^[0-9a-f-]{36}$/.test(x.underlag_id)&&
 let ideaUploadLoading=false,ideaUploadCheckedAt=0;
 function ideaUploadExplanation(x){
  if(x.lage==='analyseras'&&['failed','cancelled','aborted'].includes(x.uppdrag_status))return x.uppdrag_status==='failed'?'Analysuppdraget misslyckades. Öppna Uppdrag för felmeddelandet. Filen är redan mottagen; ladda inte upp den igen innan felet är utrett.':'Analysuppdraget avslogs. Kontrollera Arkiv och skicka ett nytt underlag bara om du vill försöka igen.';
- if(x.lage==='analyseras')return x.uppdrag_status==='pending'?'Mottaget. Zeus har köat uppdraget och väntar på att köragenten hämtar filen. Du behöver inte skicka den igen.':(['claimed','running'].includes(x.uppdrag_status)?'Zeus arbetar med analysen. När ett idékort har skapats granskar skills och Domaren det i ronder, sedan ger Styrelsen sin bedömning inför ditt beslut.':'Analysen är ännu inte färdig. Nästa steg är att Zeus läser underlaget och skapar ett idékort.');
+ if(x.lage==='analyseras')return x.uppdrag_status==='pending'?'Mottaget. Zeus har köat uppdraget och väntar på att molnet startar och hämtar filen. Du behöver inte skicka den igen.':(['claimed','running'].includes(x.uppdrag_status)?'Zeus arbetar med analysen. När ett idékort har skapats granskar skills och Domaren det i ronder, sedan ger Styrelsen sin bedömning inför ditt beslut.':'Analysen är ännu inte färdig. Nästa steg är att Zeus läser underlaget och skapar ett idékort.');
  if(x.lage==='ide_skapad')return 'Idékortet är skapat. Öppna idén för att följa expertgranskningar, ronder, Domaren och Styrelsen innan du tar beslut.';
  if(x.lage==='ofullstandigt')return 'Zeus behöver mer information. Komplettera underlaget och ladda upp en ny fil.'+(x.saknas?.length?' Saknas: '+x.saknas.join(', '):'');
- if(x.lage==='misslyckad'&&x.failureKind==='max_steps')return 'Analysagenten nådde gränsen 32 steg utan att skapa en idé: köragenten som körde den saknade filstöd och fick aldrig filens text. Filen ligger kvar privat; ladda inte upp den igen. '+(x.taskId&&ideaUploadOpen()?'Klicka Analysera igen för att köra samma fil med filstöd.':'Den kan analyseras igen när en köragent med filstöd är online.');
- if(x.lage==='misslyckad'&&x.failureKind==='file_read')return 'Köragenten kunde inte läsa filen. Öppna Uppdrag för den exakta orsaken och kontrollera filformatet innan du försöker igen.';
+ if(x.lage==='misslyckad'&&x.failureKind==='max_steps')return 'Analysagenten nådde gränsen 32 steg utan att skapa en idé: körningen saknade filstöd och fick aldrig filens text. Filen ligger kvar privat; ladda inte upp den igen. '+(x.taskId&&ideaUploadOpen()?'Klicka Analysera igen för att köra samma fil i molnet.':'Den kan analyseras igen när molnet är igång.');
+ if(x.lage==='misslyckad'&&x.failureKind==='file_read')return 'Molnet kunde inte läsa filen. Öppna Uppdrag för den exakta orsaken och kontrollera filformatet innan du försöker igen.';
  if(x.lage==='misslyckad')return 'Analysuppdraget misslyckades. Filen är mottagen men ingen idé skapades. Öppna Uppdrag eller fastnade uppdrag för orsaken; ladda inte upp samma fil igen innan felet är utrett.';
  return 'Analysen skapade ingen idé. Granska underlaget och ladda upp en tydligare beskrivning om du vill försöka igen.';
 }
@@ -74,7 +75,7 @@ $('ideaUpload').addEventListener('change',e=>{if(e.target.name==='source')ideaUp
 async function ideaRetry(taskId){
  const x=ideaUploadRows.find(r=>r.taskId===taskId),args={p_task_id:taskId,p_atgard:'kor_igen'};
  if(!x||!ideaUploadOpen()||ideaRetryBusy||ideaRetryUncertain||!schemaCheck(RPC_SCHEMAS['zeus_felko_atgard.args.schema'],args))return;
- if(!confirm('Analysera '+x.filnamn+' igen?\n\nSamma lagrade fil analyseras av '+ideaFileWorker.name+'. Det är ett nytt debiterat modellanrop inom uppdragets budget.'))return;
+ if(!confirm('Analysera '+x.filnamn+' igen?\n\nSamma lagrade fil analyseras igen i molnet. Det är ett nytt debiterat modellanrop inom uppdragets budget.'))return;
  const generation=ideaUploadGeneration;ideaRetryBusy=true;renderIdeaUploads();$('ideaUploadMessage').textContent='Köar analysen igen…';
  try{const {data,error}=await sb.rpc('zeus_felko_atgard',args);if(generation!==ideaUploadGeneration)return;
   if(error?.message?.includes('zeus_spärr:')){$('ideaUploadMessage').textContent='Nekades: '+error.message.split('zeus_spärr:').slice(1).join('zeus_spärr:').trim().slice(0,300);return;}
