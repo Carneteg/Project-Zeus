@@ -245,6 +245,7 @@ select,textarea{max-width:100%}
 .idea-decision button[data-idea-action=approve]{background:color-mix(in srgb,var(--warn) 45%,var(--background))!important;color:var(--text)!important}
 .idea-budgets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .idea-list-card{display:flex;flex-direction:column;gap:10px;width:100%;text-align:left;border-radius:14px;padding:16px;margin:14px 0}
+.idea-list-upload{border:1px dashed var(--border)}
 .idea-list-card.selected{border:2px solid var(--primary)!important}
 .idea-list-top{display:flex;justify-content:space-between;gap:10px;width:100%;font-size:12px;color:var(--muted)}
 .idea-list-card strong{font-size:17px;color:var(--text)}

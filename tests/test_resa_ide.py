@@ -517,6 +517,10 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertTrue(self.db.uppladdat[0][0].startswith("zeus-ideunderlag/"))
         self.assertIn(("POST", "/rest/v1/rpc/zeus_ide_underlag_skicka"), self.db.anrop)
         self.assertIn("väntar i kö", p.inner_text("#ideaUploadList"))
+        # Underlaget har inget idékort än men syns och räknas under Analyseras (Tobias 2026-10-30).
+        p.wait_for_selector("#ideaList [data-idea-upload-pending]", timeout=15000)
+        self.assertIn("Underlag analyseras", p.inner_text("#ideaList"))
+        self.assertIn("1", p.inner_text("#ideaTab-analys"))
 
         # Workern läser underlaget och skapar idékortet; rådet och Styrelsen bedömer.
         self.db.zeus_skapar_ide(self.db.underlag[0]["underlag_id"], "Bokningssida för frisörer")
@@ -590,6 +594,20 @@ class ResaIdeFranFil(unittest.TestCase):
 
         self.assertEqual(self.fel, [], "JavaScript-fel på sidan")
         self.assertEqual(self.utat, [], "sidan försökte nå något annat än Supabase och esm.sh")
+
+    def test_the_cloud_reads_files_without_a_heartbeat(self):
+        """Tobias 2026-10-30: datorns köragent är aldrig aktiv; molnet startar vid behov och
+        har inget hjärtslag, men aktiverat med filstöd betyder att analysen startar."""
+        self.db.workers[:] = [{"name": "tobias-pc-1", "enabled": False, "capabilities": ["ide_underlag"],
+                               "last_seen_at": "2026-10-25T18:45:01Z"},
+                              {"name": "zeus-cloud", "enabled": True, "capabilities": ["board", "cloud", "ide_underlag"],
+                               "last_seen_at": "1970-01-01T00:00:00Z"}]
+        p = self.page
+        self._logga_in()
+        p.goto(HEM + "#ideas")
+        p.wait_for_function("document.getElementById('ideaUploadGate').textContent.includes('Molnet analyserar filen')", timeout=15000)
+        self.assertNotIn("köragent", p.inner_text("#ideaUploadGate").lower())
+        self.assertEqual(self.fel, [])
 
     def test_without_file_support_the_upload_still_opens_and_waits_in_the_queue(self):
         """122: uppladdningen är alltid öppen och knappen säger vad den gör. Utan en
@@ -988,7 +1006,7 @@ class ResaIdeFranFil(unittest.TestCase):
         p.reload()
         p.wait_for_selector("#view-projekt [data-d2-kor]", timeout=15000)
         self.assertTrue(p.is_disabled("#view-projekt [data-d2-kor]"))
-        self.assertIn("online", p.get_attribute("#view-projekt [data-d2-kor]", "title"))
+        self.assertIn("aktiverat", p.get_attribute("#view-projekt [data-d2-kor]", "title"))
         # Först när samma preflight visar online blir omkörningen möjlig.
         self.db.workers[0]["last_seen_at"] = nu()
         p.reload()
