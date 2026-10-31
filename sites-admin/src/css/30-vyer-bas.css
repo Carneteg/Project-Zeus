@@ -387,3 +387,6 @@ header{flex-wrap:wrap}
   #view-ideas .idea-decision-form .idea-budgets{grid-template-columns:1fr}
 }
 .project-delivery-warning{padding:10px 14px;color:var(--text);line-height:1.5}
+/* Acceptanskriterier sätts automatiskt (2026-10-31). */
+.idea-kriterier-auto{display:grid;gap:6px;margin:4px 0 12px;width:100%;min-width:0}
+.idea-kriterier-rubrik{font-weight:600;color:var(--text);margin:0}

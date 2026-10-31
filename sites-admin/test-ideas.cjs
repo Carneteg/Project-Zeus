@@ -19,6 +19,19 @@ function button(action,{budget=['100','50','0','0'],mandat=['publicera'],read=tr
  return {dataset:{ideaAction:action},closest:()=>card};
 }
 async function main(){
+ {const b=setup();const t='VÄNTA (WAIT). Säkerhet: medel.\nBudget (förslag, Tobias beslutar): Bygge 0 kr.\nStoppvillkor (siffrorna är ANTAGANDEN som Tobias fastställer): färre än 3 av ca 10 intervjuade team beskriver problemet själva; under 15 anmälningar efter ca 300 riktade besök på 4 veckor; kostnad över 500 kr/mån.\nNästa 3 tester: (1) Ca 10 problemintervjuer med team som betalar för Retool. Tobias godkänner varje meddelande, ca 0 kr, ca 1 vecka. (2) Betalsignal: pilot, förbeställning eller betalt paket till angivet pris. (3) Mätdemo och kostnadskalkyl efter separat beslut.';
+  b.ctx.t=t;const f=b.run('ideaKriterieForslag(t)');
+  assert.equal(f[0],'Stoppa om färre än 3 av ca 10 intervjuade team beskriver problemet själva');
+  assert(f.includes('Ca 10 problemintervjuer med team som betalar för Retool. Tobias godkänner varje meddelande, ca 0 kr, ca 1 vecka'));
+  assert(f.includes('Mätdemo och kostnadskalkyl efter separat beslut'));
+  assert(f.every(x=>x.length>=10&&x.length<=300));assert.equal(new Set(f).size,f.length);
+  b.ctx.f=f;assert.deepEqual(b.run('ideaCriteria(f.slice(0,4).join("\\n"))'),f.slice(0,4),'förslagen klarar ideaCriteria');
+  assert.deepEqual(b.run('ideaKriterieForslag("KÖR: rimligt")'),b.run('IDEA_KRITERIE_STANDARD'),'utan tester eller stoppvillkor: bara standardraderna');
+  b.ctx.t=t;const a=b.run('ideaAutoKriterier(t)');
+  assert.deepEqual(a.slice(0,3),['Ca 10 problemintervjuer med team som betalar för Retool. Tobias godkänner varje meddelande, ca 0 kr, ca 1 vecka','Betalsignal: pilot, förbeställning eller betalt paket till angivet pris','Mätdemo och kostnadskalkyl efter separat beslut'],'testerna först');
+  assert.equal(a.length,5);assert(a[3].startsWith('Stoppa om '));b.ctx.a=a;assert.deepEqual(b.run('ideaCriteria(a.join("\\n"))'),a);
+  const s=b.run('ideaAutoKriterier("KÖR: rimligt")');assert.equal(s.length,3);b.ctx.s=s;assert.deepEqual(b.run('ideaCriteria(s.join("\\n"))'),s,'utan förslag: tre standardrader');
+  console.log('PASS acceptance criteria are set automatically from the board verdict and pass validation');}
  let b=setup();await b.run('loadIdeas()');assert(b.run('ideaCanApprove(ideaRows[0])'));assert(b.node('ideaDetail').innerHTML.indexOf('<h3>Domaren</h3>')<b.node('ideaDetail').innerHTML.indexOf('<h3>Styrelsen</h3>'));
  for(const status of ['analys','godkand','avslagen']){b.ctx.r={...row,status};assert(!b.run('ideaCanApprove(r)'));}
  b.ctx.r={...row,domare_utlatande:null};assert(!b.run('ideaCanApprove(r)'));console.log('PASS only completed board + judge permit approval');
