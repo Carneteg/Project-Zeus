@@ -1,7 +1,7 @@
 # Plan: Zeus bygger projekt i molnet (2026-10-31)
 
 **Beställt av:** Tobias 2026-10-31. Han valde: "Zeus får en egen byggväg i molnet. Det är den riktiga lösningen för alla framtida projekt."
-**Första mål:** ett godkänt projekt, den privata prototypen av Polymorphic AI Engine, ska byggas av Zeus i molnet från uppdrag till granskad gren och förhandsvisning. Ingen dator ska behövas och ingen människa ska skriva koden.
+**Första mål:** ett godkänt projekt med ett eget repo, den privata prototypen av Polymorphic AI Engine, ska byggas av Zeus i molnet från uppdrag till granskad gren och förhandsvisning. Ingen dator ska behövas och ingen människa ska skriva koden.
 **Status:** plan. Dokumentet startar ingenting och ändrar ingen budget, inget mandat och ingen flagga. Varje steg nedan kräver ett eget ja.
 **Bygger på:** [UTVECKLING-MOLNBYGGE-2026-10-19](UTVECKLING-MOLNBYGGE-2026-10-19.md) och testplanen i #324 (fas B).
 
@@ -28,6 +28,7 @@ Nästan hela kedjan finns redan och är i drift. Det som saknas är kopplingen m
 3. **Förmågan "bygge"** registreras bara när `ZEUS_BYGGE_UT` finns i körningen (`cloud_runtime.py:360`). Det finns den aldrig i `zeus-cloud-run.yml`, så urvalet tror att molnet inte kan bygga.
 4. **Runnerns kostnad räknas inte** för byggkörningar (ingen rad i `zeus_moln_korningar`), så de syns inte mot månadstaket `moln.tak_sek_per_manad` på 100 kr.
 5. **Ett privat projekt kan inte byggas.** Bygguppdrag skapas bara om mandatet har `publicera`. Polymorphic har tomt mandat, eftersom Tobias beslutade att prototypen är privat.
+6. **Alla projekt delar ett repo.** I dag får varje projekt en mapp i `Carneteg/zeus-produkter`: 139 (inställningen `projekt.repo`), `cloud/provision.py:17` och `cloud/git_remote.py:23`. Tobias bestämde 2026-10-31: "zeus måste kunna bygga projekt repos som inte blandas ihop med zeus". **Varje projekt ska ha ett eget privat repo** som varken delas med Zeus kod (`Project-Zeus`) eller med andra projekt.
 
 `zeus_byggpaket` (0 rader) och PC-workern är **inga** hinder. Byggpaket hör till lärandet (146), och molnet kräver tvärtom att PC-workern är avstängd.
 
@@ -41,6 +42,18 @@ Varje steg är en egen PR med gröna prov. Varje merge och varje drift kräver T
 - Befintliga mandat ändras inte. Polymorphic får sitt första bygguppdrag först när Tobias säger ja till steg 4.
 - Självtest: privat bygge ger uppdrag; utan byggbudget ges inget uppdrag; utan `publicera` nekas publicering.
 - Storlek: liten (~80 rader SQL plus självtest).
+
+### Steg 1b. Ett eget repo per projekt (migration 187 och provisioneringen)
+- Varje projekt får repot `Carneteg/zeus-p-<slug>`. Det är privat och har en egen `main`. Det har ingen koppling till `Project-Zeus` eller till andra projekt.
+- `zeus_projekt_infra.repo` sätts per projekt och kontrolleras mot mönstret `^Carneteg/zeus-p-[a-z0-9-]{1,60}$`. Allt annat nekas, även `Project-Zeus` och `zeus-produkter`.
+- `cloud/provision.py` skapar repot om det saknas (privat, `auto_init`), kopplar ett eget Vercel-projekt till just det repot och skriver tillbaka repo-id. `cloud/git_remote.py` och byggflödet tar repot från projektets infrarad i stället för en fast adress. Pushen går fortfarande bara till `zeus/p-*`, aldrig till `main`.
+- Det delade `zeus-produkter` står kvar orört för V5-piloten. Nya projekt använder det aldrig.
+- Prov: två projekt får två repon. Ett bygge kan inte pusha till ett annat projekts repo. Ett repo utanför mönstret nekas. Om repot försvinner blockeras projektet med en tydlig orsak.
+- **Beslut för Tobias, hur repona skapas:**
+  - (a) **Rekommenderat:** en GitHub App som bara får skapa och skriva till repon med namnet `zeus-p-*`. Zeus skapar repot själv.
+  - (b) En token med rätt att skapa repon. Det är enklast, men tokenen får tillgång till alla dina repon.
+  - (c) Tobias skapar varje repo för hand. Det tar en minut per projekt, men Zeus väntar på dig.
+- Storlek: medel (~60 rader SQL, ~120 rader Python, plus prov).
 
 ### Steg 2. Migration 186: molnet väljer och startar projektbyggen
 - Ny `zeus_moln_nasta_bygge()`. Den väljer det äldsta `projekt`-uppdraget med `projekt_id` som är inom projektets byggbudget och inte har en pågående körning.
@@ -79,6 +92,7 @@ Varje steg är en egen PR med gröna prov. Varje merge och varje drift kräver T
 | Steg | Vem | Ja som krävs | Ungefärlig tid |
 |---|---|---|---|
 | 1. Migration 185 | Claude | merge + drift | ½ dag |
+| 1b. Eget repo per projekt | Claude (+ Tobias: GitHub App eller token) | val av sätt, merge + drift | 1 dag |
 | 2. Migration 186 | Claude | merge + drift | 1 dag |
 | 3. Flödet | Claude | merge | 1 dag |
 | 4. Nycklar och beställning | Tobias | — | 15 min |
