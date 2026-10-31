@@ -536,6 +536,7 @@ select,textarea{max-width:100%}
 .idea-komplettera{margin-top:12px}
 .idea-komplettera textarea{width:100%;font-family:inherit}
 .idea-komplettera-knappar{display:flex;gap:10px;flex-wrap:wrap}
+.idea-komplettera-fel{color:var(--bad);font-weight:600;margin:0}
 .idea-komplettera-lagen{border:0;padding:0;margin:0 0 8px;display:flex;gap:16px;flex-wrap:wrap}
 .idea-komplettera-lagen legend{font-weight:600;margin-bottom:6px}
 .idea-komplettera-val{display:flex;align-items:center;gap:6px;font-weight:normal}
@@ -3327,7 +3328,7 @@ function ideaUploadGate(){
 }
 let ideaUploadBusy=false,ideaUploadUncertain=false,ideaUploadGeneration=0,ideaUploadRows=[];
 const IDEA_UPLOAD_TASK_PREFIX='[TEXTLÄGE] [IDÉUNDERLAG] ';
-function ideaUploadReset(){++ideaUploadGeneration;ideaUploadBusy=false;ideaUploadUncertain=false;ideaFileWorker=null;ideaRetryBusy=false;ideaRetryUncertain=false;ideaUploadRows=[];ideaUploadCheckedAt=0;ideaKomplettera=null;ideaKompletteraText='';ideaKompletteraLage='val';ideaKompletteraNot='';ideaKompletteraVal={};$('ideaUpload').reset();$('ideaFileField').hidden=false;$('ideaTextField').hidden=true;$('ideaText').required=false;$('ideaFile').required=true;$('ideaUploadSend').disabled=true;$('ideaUploadMessage').textContent='';$('ideaUploadList').textContent='';}
+function ideaUploadReset(){++ideaUploadGeneration;ideaUploadBusy=false;ideaUploadUncertain=false;ideaFileWorker=null;ideaRetryBusy=false;ideaRetryUncertain=false;ideaUploadRows=[];ideaUploadCheckedAt=0;ideaKomplettera=null;ideaKompletteraFel='';ideaKompletteraText='';ideaKompletteraLage='val';ideaKompletteraNot='';ideaKompletteraVal={};$('ideaUpload').reset();$('ideaFileField').hidden=false;$('ideaTextField').hidden=true;$('ideaText').required=false;$('ideaFile').required=true;$('ideaUploadSend').disabled=true;$('ideaUploadMessage').textContent='';$('ideaUploadList').textContent='';}
 function ideaUploadMode(){const textMode=$('ideaUpload').elements.source.value==='text';$('ideaFileField').hidden=textMode;$('ideaTextField').hidden=!textMode;$('ideaFile').required=!textMode;$('ideaText').required=textMode;}
 function ideaUploadFilename(name){
  const ext=name.split('.').pop().toLowerCase();if(!Object.hasOwn(IDEA_UPLOAD_TYPES,ext))return null;
@@ -3378,7 +3379,9 @@ function ideaValText(x,val,allaOkanda=false){const u=ideaUtkast(x),falt=x.saknas
  return {text:delar.join('\n'),saknar,korAnda};}
 const IDEA_FALT_KORT={titel:'titel',anvandning:'användning',problem:'problem',malgrupp:'målgrupp',efterfragan:'efterfrågan',konkurrenter:'konkurrenter',intaktsmodell:'intäktsmodell',kostnad:'kostnad',risker:'risker',stoppvillkor:'stoppvillkor'};
 const IDEA_FALT_FRAGA={titel:'Titel',anvandning:'Användning – hur används lösningen?',problem:'Problem – vilket problem har kunden?',malgrupp:'Målgrupp – vem köper?',efterfragan:'Efterfrågan – belägg för att någon vill ha det (källa eller länk)',konkurrenter:'Konkurrenter – vilka finns och vad tar de betalt?',intaktsmodell:'Intäktsmodell – hur och hur mycket betalar kunden?',kostnad:'Kostnad – vad kostar det att bygga och driva?',risker:'Risker',stoppvillkor:'Stoppvillkor – när lägger vi ner?'};
-let ideaKomplettera=null,ideaKompletteraText='',ideaKompletteraLage='val',ideaKompletteraNot='';
+let ideaKomplettera=null,ideaKompletteraText='',ideaKompletteraLage='val',ideaKompletteraNot='',ideaKompletteraFel='';
+// Databasens spärr som klartext. Taket för underlag får en egen förklaring eftersom kompletteringar räknas.
+function ideaSparrText(msg){const t=String(msg||'').split('zeus_spärr:').slice(1).join('zeus_spärr:').trim().slice(0,500);const m=t.match(/^dygnets tak för underlag \((\d+)\) är nått/);return m?'Dygnets tak är nått: högst '+m[1]+' underlag per dygn, och kompletteringar räknas. Dina svar ligger kvar. Försök igen senare eller be Claude höja ide.underlag_per_dygn.':t;}
 const IDEA_KOMPLETTERA_NOT_MAX=440; // anteckningen är högst 500 tecken, varav markeringen tar 52
 function ideaKompletteringNamn(x,ext='md'){return 'komplettering-'+x.filnamn.replace(/\.[A-Za-z0-9]+$/,'').replace(/[^A-Za-z0-9._-]/g,'_').slice(0,180)+'.'+ext;}
 function ideaKompletteringAv(x){const namn=Object.keys(IDEA_UPLOAD_TYPES).map(ext=>ideaKompletteringNamn(x,ext));return ideaUploadRows.find(r=>namn.includes(r.filnamn)&&r.created_at>x.created_at)||null;}
@@ -3396,7 +3399,7 @@ function ideaKompletteraHtml(x){
  return '<form class="idea-komplettera delivery-form" data-komplettera-form="'+esc(x.underlag_id)+'"><fieldset class="idea-komplettera-lagen"><legend>Komplettering till '+esc(x.filnamn)+'</legend>'+val('val','Välj svar')+val('text','Skriv själv')+val('fil','Ladda upp en fil')+'</fieldset>'
   +(ideaKompletteraLage==='val'?ideaValHtml(x):fil?'<label>Fil (.txt, .md, .pdf eller .docx, högst 10 MB)<input type="file" data-komplettera-fil accept=".txt,.md,.pdf,.docx"></label><label>Anteckning till filen (valfri, högst '+IDEA_KOMPLETTERA_NOT_MAX+' tecken)<textarea data-komplettera-not rows="2" maxlength="'+IDEA_KOMPLETTERA_NOT_MAX+'">'+esc(ideaKompletteraNot)+'</textarea></label><p class="muted">Filen ska svara på det som saknas'+(x.saknas?.length?': '+x.saknas.map(f=>IDEA_FALT_KORT[f]||f).join(', '):'')+'. Zeus läser originalet och filen som ett underlag och gör om analysen.</p>'
    :'<label>Dina svar<textarea data-komplettera-text rows="12">'+esc(ideaKompletteraText)+'</textarea></label><p class="muted">'+(Object.keys(ideaUtkast(x)).length?'Texten under rubrikerna är Zeus förslag, inte belägg. Rätta, stryk det som inte stämmer och fyll i det som saknas.':'Skriv under varje rubrik.')+' Zeus läser originalet och dina svar som ett underlag och gör om analysen.</p>')
-  +'<div class="idea-komplettera-knappar"><button type="submit" class="primary"'+(ideaUploadBusy||ideaUploadUncertain?' disabled':'')+'>Skicka komplettering</button><button type="button" data-komplettera-avbryt>Avbryt</button></div></form>';
+  +(ideaKompletteraFel?'<p class="idea-komplettera-fel" role="alert">'+esc(ideaKompletteraFel)+'</p>':'')+'<div class="idea-komplettera-knappar"><button type="submit" class="primary"'+(ideaUploadBusy||ideaUploadUncertain?' disabled':'')+'>Skicka komplettering</button><button type="button" data-komplettera-avbryt>Avbryt</button></div></form>';
 }
 function ideaUploadsPending(){return ideaUploadRows.filter(x=>x.lage==='analyseras'&&!['failed','cancelled','aborted'].includes(x.uppdrag_status));}
 function renderIdeaUploads(force=false){
@@ -3480,10 +3483,10 @@ $('ideaUploadList').addEventListener('submit',async e=>{
  if(await ideaUploadSkicka(file,ideaKompletteringNamn(x),markering))ideaKompletteraText='';
  else{ideaKomplettera=x.underlag_id;renderIdeaUploads(true);}
 });
-$('ideaUploadList').addEventListener('click',async e=>{const komp=e.target.closest('[data-upload-komplettera]')?.dataset.uploadKomplettera;if(komp){const x=ideaUploadRows.find(r=>r.underlag_id===komp);if(!x)return;ideaKomplettera=komp;ideaKompletteraText=ideaKompletteraMall(x);ideaKompletteraLage='val';ideaKompletteraNot='';ideaKompletteraVal={};renderIdeaUploads(true);$('ideaUploadList').querySelector('[data-komplettera-val]')?.focus();return;}
+$('ideaUploadList').addEventListener('click',async e=>{const komp=e.target.closest('[data-upload-komplettera]')?.dataset.uploadKomplettera;if(komp){const x=ideaUploadRows.find(r=>r.underlag_id===komp);if(!x)return;ideaKomplettera=komp;ideaKompletteraFel='';ideaKompletteraText=ideaKompletteraMall(x);ideaKompletteraLage='val';ideaKompletteraNot='';ideaKompletteraVal={};renderIdeaUploads(true);$('ideaUploadList').querySelector('[data-komplettera-val]')?.focus();return;}
  const kor=e.target.closest('[data-upload-kor-anda]')?.dataset.uploadKorAnda;if(kor){const x=ideaUploadRows.find(r=>r.underlag_id===kor);if(!x||ideaUploadBusy||ideaUploadUncertain)return;
   if(!confirm('Kör ändå med '+x.filnamn+'?\n\nZeus skapar idékortet med luckorna märkta'+(x.saknas?.length?' ('+x.saknas.map(f=>IDEA_FALT_KORT[f]||f).join(', ')+')':'')+'. Zeus förslag används som antaganden; resten står som okänt. Styrelsen ser luckorna. Det är ett nytt debiterat modellanrop.'))return;
-  const r=ideaValText(x,{},true);await ideaUploadSkicka(new Blob([r.text],{type:IDEA_UPLOAD_TYPES.md}),ideaKompletteringNamn(x),'[KOMPLETTERAR:'+x.underlag_id+'] [KOR_ANDA]');return;}if(e.target.closest('[data-komplettera-avbryt]')){if((ideaKompletteraText.trim()||ideaKompletteraNot.trim())&&!confirm('Kasta kompletteringen du skrivit?'))return;ideaKomplettera=null;ideaKompletteraText='';ideaKompletteraNot='';ideaKompletteraLage='val';ideaKompletteraVal={};renderIdeaUploads(true);return;}const retry=e.target.closest('[data-upload-retry]')?.dataset.uploadRetry;if(retry){await ideaRetry(retry);return;}const id=e.target.closest('[data-upload-idea]')?.dataset.uploadIdea;if(!id)return;await loadIdeas(false,true);if(!ideaRows.some(x=>x.ide_id===id)){$('ideaUploadMessage').textContent='Idén finns ännu inte i listan. Uppdatera om en stund.';return;}ideaSelected=id;renderIdeas(true);$('ideaDetail').scrollIntoView({block:'start',behavior:'smooth'});});
+  const r=ideaValText(x,{},true);await ideaUploadSkicka(new Blob([r.text],{type:IDEA_UPLOAD_TYPES.md}),ideaKompletteringNamn(x),'[KOMPLETTERAR:'+x.underlag_id+'] [KOR_ANDA]');return;}if(e.target.closest('[data-komplettera-avbryt]')){if((ideaKompletteraText.trim()||ideaKompletteraNot.trim())&&!confirm('Kasta kompletteringen du skrivit?'))return;ideaKomplettera=null;ideaKompletteraFel='';ideaKompletteraText='';ideaKompletteraNot='';ideaKompletteraLage='val';ideaKompletteraVal={};renderIdeaUploads(true);return;}const retry=e.target.closest('[data-upload-retry]')?.dataset.uploadRetry;if(retry){await ideaRetry(retry);return;}const id=e.target.closest('[data-upload-idea]')?.dataset.uploadIdea;if(!id)return;await loadIdeas(false,true);if(!ideaRows.some(x=>x.ide_id===id)){$('ideaUploadMessage').textContent='Idén finns ännu inte i listan. Uppdatera om en stund.';return;}ideaSelected=id;renderIdeas(true);$('ideaDetail').scrollIntoView({block:'start',behavior:'smooth'});});
 $('ideaUploadRefresh').onclick=()=>{ideaRetryUncertain=false;loadIdeaUploads();loadIdeas(false,true);};
 $('ideaUpload').onsubmit=async e=>{
  e.preventDefault();if(!ideaUploadOpen()||ideaUploadBusy||ideaUploadUncertain||!ideaReady)return;
@@ -3510,9 +3513,15 @@ async function ideaUploadSkicka(file,filename,note){
   $('ideaUploadMessage').textContent='Filen är uppladdad. Skapar analysuppdrag…';
   const sent=await sb.rpc('zeus_ide_underlag_skicka',{p_sokvag:path,p_anteckning:note||null});
   if(generation!==ideaUploadGeneration)return;
-  if(sent.error?.message?.includes('zeus_spärr:')){$('ideaUploadMessage').textContent='Filen laddades upp men uppdraget nekades: '+sent.error.message.split('zeus_spärr:').slice(1).join('zeus_spärr:').trim().slice(0,500)+'. Ingen automatisk omsändning. Sökväg: '+path;return;}
+  if(sent.error?.message?.includes('zeus_spärr:')){
+   // Nekat uppdrag: filen pekas inte ut av något underlag, så den tas bort igen (ägarens raderingspolicy, 122).
+   const orsak=ideaSparrText(sent.error.message);let bort=false;
+   try{const rm=await sb.storage.from(IDEA_UPLOAD_BUCKET).remove([path]);bort=!rm.error;}catch{}
+   if(generation!==ideaUploadGeneration)return;
+   ideaKompletteraFel='Nekades: '+orsak;
+   $('ideaUploadMessage').textContent='Uppdraget nekades: '+orsak+(bort?' Den uppladdade filen togs bort igen.':' Den uppladdade filen kunde inte tas bort. Sökväg: '+path)+' Ingen automatisk omsändning.';return;}
   if(sent.error||!sent.data||!/^[0-9a-f-]{36}$/.test(sent.data.underlag_id)||!/^[0-9a-f-]{36}$/.test(sent.data.task_id)||sent.data.status!=='vantar')throw new Error('unconfirmed');
-  $('ideaUploadMessage').textContent='Underlaget är mottaget. Zeus hämtar det från kön, analyserar och skapar ett idékort. Följ varje steg under Efter uppladdningen.';await loadIdeaUploads();return true;
+  ideaKompletteraFel='';$('ideaUploadMessage').textContent='Underlaget är mottaget. Zeus hämtar det från kön, analyserar och skapar ett idékort. Följ varje steg under Efter uppladdningen.';await loadIdeaUploads();return true;
  }catch{if(generation===ideaUploadGeneration){ideaUploadUncertain=true;$('ideaUploadMessage').textContent='Svaret kunde inte bekräftas. Filen kan vara uppladdad och uppdraget kan ha skapats. Uppdatera status innan ett nytt försök. Ingen automatisk omsändning. Sökväg: '+path;}}
  finally{if(generation===ideaUploadGeneration){ideaUploadBusy=false;ideaUploadGate();}}
  return false;
@@ -5257,7 +5266,7 @@ document.addEventListener('click',e=>{const a=e.target.closest?.('a[href^="#"]')
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-31-kommandobryggan-komplettera-val-v1";
+const SITE_BUILD = "2026-10-31-kommandobryggan-takfel-v1";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;

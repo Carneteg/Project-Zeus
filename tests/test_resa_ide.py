@@ -89,6 +89,7 @@ class FejkadSupabase:
         self.projektmal = []  # zeus_projekt_mal (171): mätbart mål per projekt
         self.uppladdat = []
         self.raderade_filer = []
+        self.underlag_tak = None  # satt: zeus_ide_underlag_skicka nekar med dygnets tak (ide.underlag_per_dygn)
         # 121: en worker online som kan läsa filer; utan den är uppladdningen stängd.
         self.uppgifter = []
         self.godkannanden = []  # agent_approvals: godkännanden för uppdrag (slice 4 beslutar dem i Översikten)
@@ -210,6 +211,9 @@ class FejkadSupabase:
             b.update(status=args["p_svar"], kommentar=args.get("p_kommentar"), besvarad_at=nu())
             return self._json(route, {"id": b["id"], "status": b["status"], "startad": True})
         if namn == "zeus_ide_underlag_skicka":
+            if self.underlag_tak is not None:
+                return self._json(route, {"message": "zeus_spärr: dygnets tak för underlag (%d) är nått (ide.underlag_per_dygn)"
+                                          % self.underlag_tak}, 400)
             sokvag = args["p_sokvag"]
             uid, task = str(uuid.uuid4()), str(uuid.uuid4())
             filnamn = sokvag.split("/", 1)[1]
@@ -765,6 +769,32 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertIn("Zeus förslag, ANTAGANDE och inte verifierat: Byråer (ANTAGANDE).", text)
         self.assertIn("## Efterfrågan – belägg för att någon vill ha det (källa eller länk)\nOKÄNT.", text)
         self.assertEqual(self.db.underlag[0]["_anteckning"], "[KOMPLETTERAR:" + orig + "] [KOR_ANDA]")
+        self.assertEqual(self.fel, [])
+
+    def test_a_completion_refused_by_the_daily_cap_says_so_in_the_form_and_removes_the_file(self):
+        """Tobias 2026-10-31: "när sparade så hackade det till och återkom hit med mina svar". Databasen
+        nekade med dygnets tak; formuläret ska säga det vid knappen och den uppladdade filen tas bort igen."""
+        orig, p = self._ofullstandigt()
+        self.db.underlag_tak = 5
+        p.click("[data-upload-komplettera]")
+        p.wait_for_selector("[data-komplettera-val=malgrupp]", timeout=5000)
+        p.select_option("[data-komplettera-val=malgrupp]", "okant")
+        p.select_option("[data-komplettera-val=efterfragan]", "okant")
+        p.click("[data-komplettera-form] button[type=submit]")
+        p.wait_for_selector("[data-komplettera-form] .idea-komplettera-fel", timeout=15000)
+        fel = p.inner_text("[data-komplettera-form] .idea-komplettera-fel")
+        self.assertIn("Dygnets tak är nått: högst 5 underlag per dygn", fel)
+        self.assertIn("Dina svar ligger kvar", fel)
+        self.assertEqual(p.input_value("[data-komplettera-val=efterfragan]"), "okant", "svaren finns kvar")
+        self.assertIn("togs bort igen", p.inner_text("#ideaUploadMessage"))
+        nyckel = self.db.uppladdat[-1][0].split("/", 1)[1]
+        self.assertEqual(self.db.raderade_filer, [nyckel])
+        self.assertFalse(any(u.get("_anteckning") for u in self.db.underlag), "inget uppdrag skapades")
+        # Avbryt och öppna igen: det gamla felet står inte kvar.
+        p.click("[data-komplettera-avbryt]")
+        p.click("[data-upload-komplettera]")
+        p.wait_for_selector("[data-komplettera-val=malgrupp]", timeout=5000)
+        self.assertEqual(p.locator(".idea-komplettera-fel").count(), 0)
         self.assertEqual(self.fel, [])
 
     def test_without_file_support_the_upload_still_opens_and_waits_in_the_queue(self):
