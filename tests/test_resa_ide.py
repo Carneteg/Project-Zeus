@@ -1066,6 +1066,38 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertEqual(self.utat, [])
         self.assertEqual(self.fel, [])
 
+    def test_acceptance_criteria_can_be_picked_from_the_board_suggestions(self):
+        """Tobias 2026-10-31: "kan denna göras enklare? nu är det väldigt oklart vad jag skall skriva här".
+        Styrelsens nästa tester och stoppvillkor blir kryssrutor som fyller rutan; status säger vad som saknas."""
+        p = self.page
+        self._logga_in()
+        self._ladda_upp("En idé med Styrelsens förslag.")
+        uid = self.db.underlag[0]["underlag_id"]
+        self.db.zeus_skapar_ide(uid, "Idé med förslag")
+        ide = self.db.ideer[0]
+        ide.update(status="vantar_godkannande", board_kod="VÄNTA", board_version=1, board_sha=SHA,
+                   domare_utlatande="VÄNTA: rimligt", board_utlatande=(
+                       "VÄNTA. Säkerhet: medel.\nStoppvillkor (ANTAGANDEN): färre än 3 av 10 team känner igen problemet; "
+                       "kostnad över 500 kr/mån.\nNästa 3 tester: (1) Tio problemintervjuer med betalande team. "
+                       "(2) En betalsignal i form av pilot eller förbeställning. (3) Mätdemo efter separat beslut."))
+        p.click("#ideaUploadRefresh")
+        self._visa_ide()
+        p.wait_for_selector("[data-idea-kriterie-forslag]", timeout=15000)
+        self.assertIn("Inga kriterier ännu", p.inner_text("[data-idea-kriterie-status]"))
+        etiketter = p.locator(".idea-kriterie-forslag label").all_inner_texts()
+        self.assertIn("Stoppa om färre än 3 av 10 team känner igen problemet", [e.strip() for e in etiketter])
+        for i in range(3):
+            p.check("[data-idea-kriterie-forslag=\"%d\"]" % i)
+        rader = p.input_value("[data-idea-kriterier]").split("\n")
+        self.assertEqual(len(rader), 3)
+        self.assertEqual(rader[0], "Stoppa om färre än 3 av 10 team känner igen problemet")
+        self.assertIn("3 kriterier, klart att godkänna", p.inner_text("[data-idea-kriterie-status]"))
+        self.assertIn("3 st, låses i mandatet", p.inner_text("[data-idea-summary]"))
+        p.uncheck("[data-idea-kriterie-forslag=\"1\"]")
+        self.assertEqual(len(p.input_value("[data-idea-kriterier]").split("\n")), 2)
+        self.assertIn("2 av minst 3", p.inner_text("[data-idea-kriterie-status]"))
+        self.assertEqual(self.fel, [])
+
     def test_rejected_idea_lands_in_the_archive(self):
         p = self.page
         self._logga_in()
