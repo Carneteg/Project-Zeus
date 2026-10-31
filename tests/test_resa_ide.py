@@ -665,6 +665,42 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertEqual(p.locator("[data-upload-komplettera]").count(), 0)  # det gamla raden kan inte kompletteras två gånger
         self.assertEqual(self.fel, [])
 
+    def test_an_incomplete_upload_can_be_completed_with_a_file(self):
+        """Tobias 2026-10-31: kompletteringen kan också vara en fil. Den laddas upp med samma markering
+        som texten, under ett namn som hör till det gamla underlaget, och får en valfri anteckning."""
+        orig = str(uuid.uuid4())
+        self.db.underlag.insert(0, {"underlag_id": orig, "filnamn": "polymorphic_spec.md", "typ": "md", "storlek": 6000,
+                                    "status": "ofullstandigt", "saknas": ["malgrupp"], "ide_id": None, "utkast": {},
+                                    "uppdrag_status": "completed", "lage": "ofullstandigt",
+                                    "created_at": "2026-10-30T17:44:23Z", "updated_at": None})
+        p = self.page
+        self._logga_in()
+        p.goto(HEM + "#ideas")
+        p.wait_for_selector("#ideaNew", timeout=15000)
+        if p.is_hidden("#ideaOwnForm"):
+            p.click("#ideaNew")
+        p.wait_for_selector("[data-upload-komplettera]", timeout=15000)
+        self.assertIn("ladda upp en fil", p.inner_text("#ideaUploadList"))
+        p.click("[data-upload-komplettera]")
+        p.check("[data-komplettera-lage][value=fil]")
+        p.wait_for_selector("[data-komplettera-fil]", timeout=5000)
+        self.assertEqual(p.locator("[data-komplettera-text]").count(), 0)
+        self.assertIn("målgrupp", p.inner_text("[data-komplettera-form]"))
+        p.click("[data-komplettera-form] button[type=submit]")
+        self.assertIn("Välj en", p.inner_text("#ideaUploadMessage"))
+        self.assertEqual(self.db.uppladdat, [])
+        p.set_input_files("[data-komplettera-fil]", {"name": "Kundintervjuer okt.pdf", "mimeType": "application/pdf",
+                                                    "buffer": b"%PDF-1.4 intervjuer"})
+        p.fill("[data-komplettera-not]", "Tre intervjuer med byråer.")
+        p.click("[data-komplettera-form] button[type=submit]")
+        p.wait_for_function("document.querySelector('#ideaUploadList').textContent.includes('Kompletterat')", timeout=15000)
+        nyckel, data = self.db.uppladdat[-1]
+        self.assertTrue(nyckel.endswith("/komplettering-polymorphic_spec.pdf"), nyckel)
+        self.assertIn(b"%PDF-1.4 intervjuer", data)  # en vald fil skickas som formulär, som i vanliga uppladdningen
+        self.assertEqual(self.db.underlag[0]["_anteckning"], "[KOMPLETTERAR:" + orig + "] Tre intervjuer med byråer.")
+        self.assertEqual(p.locator("[data-upload-komplettera]").count(), 0)
+        self.assertEqual(self.fel, [])
+
     def test_without_file_support_the_upload_still_opens_and_waits_in_the_queue(self):
         """122: uppladdningen är alltid öppen och knappen säger vad den gör. Utan en
         worker med filstöd väntar uppdraget i kön (121) i stället för att köras blint."""
