@@ -368,7 +368,7 @@ class FejkadSupabase:
             rader = [{"ide_id": iid, "rad_id": None, "kostnad_sek": 3.2, "tak_sek": 25, "eget_tak": False, "motivering": None}]
         elif tabell == "zeus_leveranssteg_status":
             pid = q.get("project_id", [""])[0].removeprefix("eq.")
-            rader = [s for s in self.steg if s["project_id"] == pid]
+            rader = [s for s in self.steg if s["project_id"] == pid] if pid else list(self.steg)
         elif tabell == "zeus_projekt_utforande":
             pid = q.get("project_id", [""])[0].removeprefix("eq.")
             mina = [s for s in self.steg if s["project_id"] == pid]
@@ -848,6 +848,26 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertIn(("POST", "/rest/v1/rpc/zeus_ide_board_overstyr"), self.db.anrop)
         self.assertEqual(self.fel, [])
         self.assertEqual(self.utat, [])
+
+    def test_overview_lists_steps_waiting_for_the_owner_and_opens_them(self):
+        """Tobias 2026-10-31: "ja, fixa översikten". Leveranssteg med Zeus förslag står under Vad väntar på
+        dig med Godkänn steg, som öppnar projektets idé vid leveransstegen."""
+        projekt = str(uuid.uuid4())
+        self.db.lagg_till_ide("Testprodukt", "godkand", project_id=projekt, budget_bygge_sek=300,
+                              budget_verktyg_sek=0, budget_annonser_sek=0, budget_utskick_sek=0,
+                              mandat=[], acceptanskriterier=["Sidan säljer"], board_sha=SHA,
+                              board_utlatande=UTLATANDE, board_kod="KÖR", board_version=1)
+        for titel in ("Frågeguiden skrivs", "Pris beslutas"):
+            self.db.lagg_till_steg(projekt, titel, "blockerat", foreslaget_lage="manuellt_godkant", ansvarig="Tobias",
+                                   instruktion=["Gör det"], uppskattad_min=10, verifiering="Det syns")
+        p = self.page
+        self._logga_in()
+        p.wait_for_function("document.getElementById('beslutRader')?.textContent.includes('2 leveranssteg väntar')", timeout=20000)
+        self.assertIn("Testprodukt", p.inner_text("#beslutRader"))
+        p.click("#beslutRader [data-oversikt-steg]")
+        p.wait_for_selector("[data-leveranssteg] [data-lev-godkann-alla]", timeout=15000)
+        self.assertIn("Godkänn Zeus förslag för alla 2 steg", p.inner_text("[data-leveranssteg]"))
+        self.assertEqual(self.fel, [])
 
     def test_owner_decides_manual_work_and_receipt_unblocks_the_next_step(self):
         """124: Zeus föreslår manuellt arbete; ägaren godkänner det, kvitterar och verifierar,

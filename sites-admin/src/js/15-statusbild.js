@@ -37,7 +37,9 @@ function statusBlockers(){
   if(forlopp&&!forlopp.error&&typeof projektByggLage==='function')for(const r of forlopp.rows.filter(r=>blockerAktivtProjekt(r.project_id))){const l=projektByggLage(r);if(l)current.push({text:'Projekt '+r.projekt+': bygget misslyckades och ingen körning pågår. '+l.orsak+(l.moln?' '+l.moln:''),href:'#card-project-v2'});}
   // 131: väntande uppdrag som ingen aktiv worker kan ta, med orsaken från databasen.
   const blocked=data.zeus_uppdrag_blockerade;
-  if(!blocked||blocked.error)unknown.push('väntande uppdrag');
+  // 131 är inte installerad i alla databaser; en saknad vy är ingen okänd kontroll (Tobias 2026-10-31).
+  if(blocked?.saknas){}
+  else if(!blocked||blocked.error)unknown.push('väntande uppdrag');
   else{const groups=new Map();for(const r of blocked.rows.filter(r=>rowScope('zeus_uppdrag_blockerade',r))){groups.set(r.orsak,(groups.get(r.orsak)||0)+1);}
    for(const [orsak,n] of groups)current.push({text:n+(n===1?' uppdrag kan inte starta: ':' uppdrag kan inte starta: ')+orsak,href:'#card-drift'});}
   const projects=data.zeus_projekt_drift;

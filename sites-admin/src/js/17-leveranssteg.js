@@ -152,7 +152,7 @@ async function leveransstegGodkannForslag(projectId,stegLista){
    }catch{fel.push(s.titel+': svaret kunde inte bekräftas');}
   }
   $('ideaMessage').textContent=(ok?ok+' steg godkända enligt Zeus förslag.':'Inget steg godkändes.')+(fel.length?' Inte godkända: '+fel.join('; ')+'. Uppdatera och försök igen.':'');
- }finally{leveransstegBusy=false;await loadLeveranssteg(projectId);}
+ }finally{leveransstegBusy=false;await loadLeveranssteg(projectId);if(typeof loadOversiktSteg==='function')loadOversiktSteg(true);}
 }
 document.addEventListener('click',async e=>{
  const g=e.target.closest('[data-lev-godkann],[data-lev-godkann-alla]');

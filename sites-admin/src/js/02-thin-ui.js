@@ -107,6 +107,8 @@ async function thinRead(table){
   if(['zeus_model_locks','agent_schedules','zeus_vaxel_statistik','zeus_vaxel_log'].includes(table))q=q.eq('workspace_id',thinWorkspace.id);
   if(['zeus_installning_logg','zeus_vaxel_log','zeus_bygguppdrag'].includes(table))q=q.order('created_at',{ascending:false}).limit(100);
   const {data,error}=await q;
+  // En vy som inte finns i databasen (migrationen är inte installerad) är inte ett läsfel: funktionen finns inte än.
+  if(error&&(error.code==='PGRST205'||error.code==='42P01'))return {rows:[],error:true,saknas:true};
   if(error||!Array.isArray(data))return {rows:[],error:true};
   if(VIEW_SCHEMAS[table]&&data.some(row=>!schemaCheck(VIEW_SCHEMAS[table],row)))return {rows:[],error:true};
   return {rows:data.filter(r=>rowScope(table,r)),error:false};

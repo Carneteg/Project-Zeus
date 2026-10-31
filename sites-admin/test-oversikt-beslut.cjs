@@ -38,4 +38,10 @@ assert.equal(s.budget.varde,'25.00 kr');assert.equal(s.budget.andel,0.25);assert
 c=ctx({portfoljIntakt:{fel:true}});assert.equal(c.oversiktSiffror().verifierad.varde,'Okänt','en läsning med fel är okänd, inte 0');
 // Inga uppdateringsknappar i Översikten och ingen egen siffra utanför de tre.
 assert(!/Uppdatera/.test(helper.replace(/\/\/.*$/gm,'')),'Översikten ritar inga Uppdatera-knappar');
+// Leveranssteg som väntar (Tobias 2026-10-31): en rad per projekt med Godkänn steg; läsfel är okänt.
+c=ctx({});vm.runInContext("oversiktSteg=[{project_id:'p1',projekt:'Polymorphic <b>',n:4}]",c);
+let lb=c.oversiktBeslut();assert.equal(lb.rader.length,1);assert.equal(lb.rader[0].atgard,'Godkänn steg');assert.equal(lb.rader[0].steg,'p1');
+let lh=c.oversiktBeslutHtml(lb);assert(lh.includes('data-oversikt-steg="p1"')&&lh.includes('4 leveranssteg väntar')&&!lh.includes('<b>Polymorphic <b>'));
+vm.runInContext('oversiktSteg=null',c);assert(c.oversiktBeslut().okanda.includes('leveranssteg'));
+vm.runInContext('oversiktSteg=undefined',c);assert(!c.oversiktBeslut().okanda.includes('leveranssteg'),'inte läst än är inte ett läsfel');
 console.log('PASS Översikten: en rad per beslut, okänt som okänt, tre rader nu och tre siffror');
