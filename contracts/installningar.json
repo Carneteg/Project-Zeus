@@ -1665,6 +1665,54 @@
       "anmarkning": "Högst så många automatiska rättningar per bygggodkännande innan eskalering."
     },
     {
+      "id": "bygge.modell_min_ordrar",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.modell_min_ordrar"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.modell_min_ordrar"
+      },
+      "angra": true,
+      "status": "migration 187",
+      "sites": "att_bygga",
+      "anmarkning": "Minsta antal avslutade byggordrar innan en modells andel godkända räknas i Zeus modellval (standard 3)."
+    },
+    {
+      "id": "bygge.modell_min_andel",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.modell_min_andel"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.modell_min_andel"
+      },
+      "angra": true,
+      "status": "migration 187",
+      "sites": "att_bygga",
+      "anmarkning": "Minsta andel godkända byggordrar, i procent, för att en modell ska väljas på kostnad (standard 70)."
+    },
+    {
+      "id": "bygge.modell_utforska_procent",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.modell_utforska_procent"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.modell_utforska_procent"
+      },
+      "angra": true,
+      "status": "migration 187",
+      "sites": "att_bygga",
+      "anmarkning": "Ungefär så stor andel av byggordrarna, i procent, går till en annan modell än den billigaste (standard 10)."
+    },
+    {
       "id": "projekt.max_underkanda",
       "omrade": "projekt",
       "kalla": {
