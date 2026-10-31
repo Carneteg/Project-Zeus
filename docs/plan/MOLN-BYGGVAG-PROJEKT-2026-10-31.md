@@ -34,6 +34,37 @@ Nästan hela kedjan finns redan och är i drift. Det som saknas är kopplingen m
 
 `zeus_byggpaket` (0 rader) och PC-workern är **inga** hinder. Byggpaket hör till lärandet (146), och molnet kräver tvärtom att PC-workern är avstängd.
 
+## 2b. Förbättringar (Tobias 2026-10-31)
+
+Tobias beslutade 2026-10-31: "växeln skall vara på alla projekt och värderas utefter effektivitet och kostnad men zeus skall bestämma varje gång". Följande ersätter delar av steg 2–3 nedan.
+
+1. **Hantverkaren är en kodagent i projektrepot.** Byggaren skriver inte längre kod i textläge. En kodagent körs i GitHub Actions **i projektets eget repo** och kan läsa filer, skriva, köra tester och rätta sig själv. Den får Zeus byggorder som enda instruktion (`ORDER.md`).
+2. **All modelltrafik går via växeln, även agentens.** En liten adapter i runnern tar emot agentens anrop i Messages-format och skickar dem till växeln (kontrakt v2: `request` med `system`, `messages` och `tools`). Svaret kommer tillbaka i samma format, oavsett leverantör. Det finns ingen modellnyckel i projektrepot och inget direktanrop till någon leverantör. Växelns tak, nödstopp, isolering och logg (`zeus_vaxel_log`) gäller som för allt annat.
+3. **Zeus väljer modell för varje order.** Ordern anger leverantör och modell. Växeln låser valet för hela orderns körning; låsningen finns redan, `Lock` i `vaxel/core.ts`. Zeus väljer utifrån **effektivitet och kostnad** för just den sortens arbete (`koda-liten`, `koda-stor`, `granska`), mätt på tidigare ordrar:
+   - andel godkända;
+   - antal rättningar;
+   - kostnad per godkänd order;
+   - tid.
+
+   Varje val loggas med sin motivering. Utfallet återkopplas med `zeus_vaxel_feedback` och en ny vy `zeus_modell_effektivitet`. Utan data väljer Zeus enligt växelns routning och provar andra modeller i liten skala, så att jämförelsen blir rättvis.
+4. **Granskaren är en annan modell än byggaren.** Det följer `granskning.annan_leverantor`, och Zeus väljer också granskaren.
+5. **Varje byggorder blir en PR i projektrepot.** Projektrepot har sin egen CI med tester och skyddad förhandsvisning, utan några nycklar från Zeus. Zeus granskar PR:en, och vid godkänt mergar Zeus till projektets `main`. Tobias ser varje order som en PR i efterhand.
+6. **Mall för projektrepon.** Varje nytt repo skapas från en mall med:
+   - CI;
+   - testverktyg och Playwright;
+   - inställningar för förhandsvisning;
+   - `ORDER.md`.
+
+   Byggaren lägger då ingen tid på uppsättning.
+7. **Första ordern bygger ett skelett.** Byggplanens första del är alltid en minsta sida från början till slut: repo, CI och förhandsvisning. Den bevisar kedjan för några kronor.
+8. **Takten styrs av planen.** När byggplanen är godkänd körs ordrarna i följd, en i taget. Följande gäller fortfarande:
+   - planens budget;
+   - ett tak per order;
+   - nödstoppet;
+   - det globala taket.
+
+   Gränsen på 1 uppdrag per dygn gäller inte byggordrar inom en godkänd plan.
+
 ## 3. Stegen
 
 Varje steg är en egen PR med gröna prov. Varje merge och varje drift kräver Tobias ja i beslutskön.
@@ -84,6 +115,24 @@ Zeus är arbetsledaren och byggmodellerna är hantverkarna. Ett bygge startar fr
 - Prov: två projekt får två repon. Ett bygge kan inte pusha till ett annat projekts repo. Ett repo utanför mönstret nekas. Om repot försvinner blockeras projektet med en tydlig orsak.
 - Storlek: medel (~60 rader SQL, ~120 rader Python, plus prov).
 
+### Steg 1c. Zeus väljer modell (migration 188)
+- Byggordern får fälten `leverantor`, `modell` och `valmotivering` för byggaren, och motsvarande för granskaren. Databasen nekar en modell som inte finns i växelns routning eller som arbetsytan inte får använda.
+- Vyn `zeus_modell_effektivitet` visar per modell och klass:
+  - antal ordrar;
+  - andel godkända;
+  - genomsnittligt antal rättningar;
+  - kostnad per godkänd order;
+  - mediantid.
+
+  Vyn läser `zeus_vaxel_log` och byggordrarnas utfall.
+- Zeus valregel: billigast bland modellerna som har tillräckligt hög andel godkända för klassen. En liten andel ordrar används till att prova andra modeller. Regeln och dess gränser ligger i `zeus_installningar`, så att Tobias kan ändra dem.
+- Självtest:
+  - en modell utanför routningen nekas;
+  - valet loggas;
+  - vyn räknar rätt på provdata;
+  - granskaren kan inte vara samma leverantör som byggaren.
+- Storlek: medel.
+
 ### Steg 2. Migration 186: molnet väljer och startar projektbyggen
 - Ny `zeus_moln_nasta_bygge()`. Den väljer det äldsta `projekt`-uppdraget med `projekt_id` som är inom projektets byggbudget och inte har en pågående körning.
 - Dispatchen går till det nya flödet `zeus-project-build.yml` och tar med körningens id. `zeus_moln_start` och `zeus_moln_klar` återanvänds, så runnerns kostnad räknas mot månadstaket.
@@ -91,7 +140,8 @@ Zeus är arbetsledaren och byggmodellerna är hantverkarna. Ett bygge startar fr
 - Självtest: ett projektuppdrag väljs; ett zeus-uppdrag väljs inte här; budget slut ger inget val; nödstopp ger inget val; ett nytt försök kräver ett nytt dygn eller "Kör igen".
 - Storlek: medel (~150 rader SQL plus självtest).
 
-### Steg 3. Flödet `zeus-project-build.yml`
+### Steg 3. Flödet `zeus-project-build.yml` (ändrat enligt 2b)
+Flödet startar kodagenten i projektrepot med ordern och växeladaptern. Därefter läser det PR:ens CI-resultat i stället för att bygga en egen testmaskin. Det som står nedan om jobbseparation gäller fortfarande: agenten har ingen nyckel utom en kortlivad nyckel till växeln för just ordern, och projektets CI kör utan nycklar.
 - Det byggs till största delen som en kopia av `zeus-build-live.yml`. Grind och bindning sker med `zeus_moln_start(körning)` i stället för V5-markören. Ett sista jobb anropar `zeus_moln_klar`.
 - Jobben hålls isär som i dag: **agent** (växeln skriver koden, har nycklar, kör aldrig koden) → **isolerat test** (ingen nyckel, inget nät) → **publicering** (push endast till `zeus/p-<slug>-<run>`, aldrig main) → **avstämning** (kvitto och preview).
 - Inga omkörningar av workflowet (`run_attempt=1`), och bara en exekverare åt gången.
@@ -146,6 +196,7 @@ Zeus är arbetsledaren och byggmodellerna är hantverkarna. Ett bygge startar fr
 |---|---|---|---|
 | 1. Migration 185: byggplan och byggorder | Claude | merge + drift | 1–2 dagar |
 | 1b. Eget repo per projekt (GitHub App i egen organisation) | Claude | merge + drift | 1 dag |
+| 1c. Zeus väljer modell (migration 188) | Claude | merge + drift | 1 dag |
 | 2. Migration 186 | Claude | merge + drift | 1 dag |
 | 3. Flödet | Claude | merge | 1 dag |
 | 3b. Kommandobryggan: byggplan och order | Claude | merge | ½–1 dag |
