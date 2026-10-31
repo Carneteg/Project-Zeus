@@ -5186,7 +5186,7 @@ document.addEventListener('click',e=>{const a=e.target.closest?.('a[href^="#"]')
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-31-kommandobryggan-arbetslage-live-v1";
+const SITE_BUILD = "2026-10-31-kommandobryggan-beslut-v2";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -8235,7 +8235,9 @@ async function loadBeslut(force=false){
  if(generation!==beslutGeneration)return;
  arbetslageBeslut=beslutRader===null?false:beslutRader;_beslutRenderArbetslage(); // arbetsläget visar köns frågor live
  if(el.querySelector('[data-beslut-form] textarea:focus'))return; // skriver Tobias en kommentar ritas inget om
- el.innerHTML=beslutHtml(beslutRader);
+ // 2026-10-31: kön läses om med några sekunders mellanrum. Rita bara om när innehållet ändrats; annars kan
+ // en omritning mitt i ett klick på Ja eller Nej svälja klicket (inget svar skickades för #355 07:39).
+ const html=beslutHtml(beslutRader);if(el.dataset.ritat!==html){el.innerHTML=html;el.dataset.ritat=html;}
 }
 document.addEventListener('submit',async e=>{
  const f=e.target.closest('[data-beslut-form]');if(!f)return;e.preventDefault();if(beslutBusy)return;
@@ -8249,7 +8251,7 @@ document.addEventListener('submit',async e=>{
   msg.textContent=r.error?String(r.error.message||'Svaret kunde inte sparas.').replace(/^.*zeus_spärr:\s*/,'').slice(0,300)
    :svar==='ja'?(b.typ==='merge_pr'?'Ja är sparat. PR:en mergas när CI är grön'+(r.data?.startad?'; jobbet har startats.':'.'):'Ja är sparat. Claude verkställer och skriver resultatet här.'):'Nej är sparat. Inget görs.';
  }catch{msg.textContent='Svaret kunde inte bekräftas. Uppdatera innan ett nytt försök.';}
- finally{beslutBusy=false;await loadBeslut(true);}
+ finally{beslutBusy=false;const body=$('beslutBody');if(body)delete body.dataset.ritat;await loadBeslut(true);} // efter ett svar ritas kortet alltid om
 });
 const _beslutRenderArbetslage=renderArbetslage;
 renderArbetslage=function(){_beslutRenderArbetslage();loadBeslut();};
