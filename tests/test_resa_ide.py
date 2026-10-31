@@ -1462,6 +1462,11 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertIn("Merga beslutskön (#351)", kort)
         self.assertIn("Om du säger ja", kort)
         self.assertIn("PR:en mergas när CI är grön.", kort)
+        # 2026-10-31: en omläsning utan ändring ritar inte om kortet (en omritning mitt i ett klick svalde svaret).
+        p.evaluate("document.querySelector('[data-beslut-form] button[value=ja]').dataset.sammaKnapp='1'")
+        p.click("#beslutRefresh")
+        p.wait_for_load_state("networkidle")
+        self.assertEqual(p.locator("[data-beslut-form] button[value=ja][data-samma-knapp]").count(), 1)
         p.fill("[data-beslut-form] textarea", "Kör")
         p.click("[data-beslut-form] button[value=ja]")
         p.wait_for_function("document.getElementById('beslutMessage').textContent.includes('Ja är sparat')", timeout=15000)

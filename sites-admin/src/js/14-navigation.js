@@ -74,7 +74,7 @@ document.addEventListener('click',e=>{const a=e.target.closest?.('a[href^="#"]')
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-31-kommandobryggan-komplettera-fil-v1";
+const SITE_BUILD = "2026-10-31-kommandobryggan-beslut-v2";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
