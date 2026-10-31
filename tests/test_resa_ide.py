@@ -638,6 +638,7 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertIn("Saknas: målgrupp, efterfrågan.", p.inner_text("#ideaUploadList"))
         self.assertIn("förslag på 1 av dem", p.inner_text("#ideaUploadList"))
         p.click("[data-upload-komplettera]")
+        p.check("[data-komplettera-lage][value=text]")
         mall = p.input_value("[data-komplettera-text]")
         self.assertIn("## Målgrupp – vem köper?", mall)
         self.assertIn("## Efterfrågan", mall)
@@ -680,7 +681,7 @@ class ResaIdeFranFil(unittest.TestCase):
         if p.is_hidden("#ideaOwnForm"):
             p.click("#ideaNew")
         p.wait_for_selector("[data-upload-komplettera]", timeout=15000)
-        self.assertIn("ladda upp en fil", p.inner_text("#ideaUploadList"))
+        self.assertIn("Kör ändå", p.inner_text("#ideaUploadList"))
         p.click("[data-upload-komplettera]")
         p.check("[data-komplettera-lage][value=fil]")
         p.wait_for_selector("[data-komplettera-fil]", timeout=5000)
@@ -699,6 +700,71 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertIn(b"%PDF-1.4 intervjuer", data)  # en vald fil skickas som formulär, som i vanliga uppladdningen
         self.assertEqual(self.db.underlag[0]["_anteckning"], "[KOMPLETTERAR:" + orig + "] Tre intervjuer med byråer.")
         self.assertEqual(p.locator("[data-upload-komplettera]").count(), 0)
+        self.assertEqual(self.fel, [])
+
+    def _ofullstandigt(self, saknas=("malgrupp", "efterfragan"), utkast=None):
+        orig = str(uuid.uuid4())
+        self.db.underlag.insert(0, {"underlag_id": orig, "filnamn": "polymorphic_spec.md", "typ": "md", "storlek": 6000,
+                                    "status": "ofullstandigt", "saknas": list(saknas), "ide_id": None,
+                                    "utkast": utkast or {}, "uppdrag_status": "completed", "lage": "ofullstandigt",
+                                    "created_at": "2026-10-30T17:44:23Z", "updated_at": None})
+        p = self.page
+        self._logga_in()
+        p.goto(HEM + "#ideas")
+        p.wait_for_selector("#ideaNew", timeout=15000)
+        if p.is_hidden("#ideaOwnForm"):
+            p.click("#ideaNew")
+        p.wait_for_selector("[data-upload-komplettera]", timeout=15000)
+        return orig, p
+
+    def test_an_incomplete_upload_is_completed_with_standard_answers(self):
+        """Tobias 2026-10-31: "ge mig drop down standardsvar istället". En rullgardin per saknat fält;
+        alla måste ha ett svar, och Okänt eller Zeus tar fram betyder att Zeus går vidare ([KOR_ANDA])."""
+        orig, p = self._ofullstandigt(utkast={"malgrupp": "Byråer med 5–20 utvecklare (ANTAGANDE)."})
+        p.click("[data-upload-komplettera]")
+        p.wait_for_selector("[data-komplettera-val=malgrupp]", timeout=5000)
+        self.assertEqual(p.locator("[data-komplettera-text]").count(), 0, "Välj svar är förvalt")
+        val = p.locator("[data-komplettera-val=malgrupp] option").all_inner_texts()
+        self.assertEqual(val[1], "Godta Zeus förslag")
+        self.assertIn("Okänt – gå vidare ändå", val)
+        self.assertNotIn("Godta Zeus förslag", p.locator("[data-komplettera-val=efterfragan] option").all_inner_texts())
+        p.select_option("[data-komplettera-val=malgrupp]", "zeus_forslag")
+        p.click("[data-komplettera-form] button[type=submit]")
+        self.assertIn("Välj ett svar för efterfrågan", p.inner_text("#ideaUploadMessage"))
+        self.assertEqual(self.db.uppladdat, [])
+        p.select_option("[data-komplettera-val=efterfragan]", "egen")
+        p.fill("[data-komplettera-egen=efterfragan]", "Tre byråer har frågat efter det.")
+        p.click("[data-komplettera-form] button[type=submit]")
+        p.wait_for_function("document.querySelector('#ideaUploadList').textContent.includes('Kompletterat')", timeout=15000)
+        nyckel, data = self.db.uppladdat[-1]
+        text = data.decode("utf-8")
+        self.assertTrue(nyckel.endswith("/komplettering-polymorphic_spec.md"))
+        self.assertIn("## Målgrupp – vem köper?\nByråer med 5–20 utvecklare (ANTAGANDE).", text)
+        self.assertIn("Tre byråer har frågat efter det.", text)
+        self.assertEqual(self.db.underlag[0]["_anteckning"], "[KOMPLETTERAR:" + orig + "]", "egna svar: ingen kör ändå")
+        self.assertEqual(self.fel, [])
+
+    def test_unknown_answers_and_go_ahead_anyway_mark_the_completion(self):
+        orig, p = self._ofullstandigt()
+        p.click("[data-upload-komplettera]")
+        p.wait_for_selector("[data-komplettera-val=malgrupp]", timeout=5000)
+        p.select_option("[data-komplettera-val=malgrupp]", "std:0")
+        p.select_option("[data-komplettera-val=efterfragan]", "okant")
+        p.click("[data-komplettera-form] button[type=submit]")
+        p.wait_for_function("document.querySelector('#ideaUploadList').textContent.includes('Kompletterat')", timeout=15000)
+        self.assertIn("Småföretagare utan kodkunskap", self.db.uppladdat[-1][1].decode("utf-8"))
+        self.assertEqual(self.db.underlag[0]["_anteckning"], "[KOMPLETTERAR:" + orig + "] [KOR_ANDA]")
+        self.assertEqual(self.fel, [])
+
+    def test_go_ahead_anyway_is_one_click_from_the_row(self):
+        """Tobias 2026-10-31: "alternativt forcera att vi kör ändå"."""
+        orig, p = self._ofullstandigt(utkast={"malgrupp": "Byråer (ANTAGANDE)."})
+        p.click("[data-upload-kor-anda]")
+        p.wait_for_function("document.querySelector('#ideaUploadList').textContent.includes('Kompletterat')", timeout=15000)
+        text = self.db.uppladdat[-1][1].decode("utf-8")
+        self.assertIn("Zeus förslag, ANTAGANDE och inte verifierat: Byråer (ANTAGANDE).", text)
+        self.assertIn("## Efterfrågan – belägg för att någon vill ha det (källa eller länk)\nOKÄNT.", text)
+        self.assertEqual(self.db.underlag[0]["_anteckning"], "[KOMPLETTERAR:" + orig + "] [KOR_ANDA]")
         self.assertEqual(self.fel, [])
 
     def test_without_file_support_the_upload_still_opens_and_waits_in_the_queue(self):

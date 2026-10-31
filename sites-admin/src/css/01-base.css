@@ -418,3 +418,7 @@ select,textarea{max-width:100%}
 .idea-komplettera-lagen{border:0;padding:0;margin:0 0 8px;display:flex;gap:16px;flex-wrap:wrap}
 .idea-komplettera-lagen legend{font-weight:600;margin-bottom:6px}
 .idea-komplettera-val{display:flex;align-items:center;gap:6px;font-weight:normal}
+.idea-val-lista{display:grid;gap:12px;margin-bottom:8px}
+.idea-val label{display:grid;gap:4px}
+.idea-val select,.idea-val input[type=text]{width:100%;max-width:100%}
+.idea-val details{margin-top:4px}

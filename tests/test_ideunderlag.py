@@ -261,6 +261,33 @@ class Uppdraget(unittest.TestCase):
         self.assertEqual(g.count("UNDERLAG>>>"), 2)
         self.assertEqual(row["status"], "completed")
 
+    def test_go_ahead_anyway_files_the_card_with_the_gaps_marked(self):
+        """Tobias 2026-10-31: "forcera att vi kör ändå". [KOR_ANDA] efter markeringen byter
+        instruktionen och spärrar idea_incomplete; utan komplettering betyder markeringen inget."""
+        self._komplettering()
+        rad = self.db.rows["zeus_ide_underlag"][1]
+        rad["anteckning"] = rad["anteckning"].replace("] Svar", "] [KOR_ANDA] Svar")
+        seen = {}
+
+        def run_agent(goal, **kw):
+            seen["goal"], seen["ops"] = goal, kw.get("board_ops") or {}
+            return {"status": "completed", "summary": "Idén är lagd."}
+        self.kor(run_agent)
+        g = seen["goal"]
+        self.assertIn("TOBIAS HAR VALT ATT GÅ VIDARE", g)
+        self.assertLess(g.index("TOBIAS HAR VALT ATT GÅ VIDARE"), g.index("<<<UNDERLAG"))
+        self.assertNotIn("OM NÅGOT SAKNAS", g)
+        self.assertNotIn("[KOR_ANDA]", g)
+        self.assertIn("Tobias anteckning: Svar på det som saknades", g)
+        u = worker.las_underlag(self.db, "u1")
+        self.assertTrue(u["kor_anda"])
+        svar = worker.make_underlag_ops(self.db, "u1", True)["idea_incomplete"]({"saknas": ["malgrupp"]})
+        self.assertFalse(svar["success"])
+        self.assertIn("idea_submit", svar["message"])
+        # Utan komplettering (inget tidigare underlag) betyder markeringen ingenting.
+        self.db.rows["zeus_ide_underlag"] = [dict(rad, anteckning="[KOR_ANDA] egen text")]
+        self.assertFalse(worker.las_underlag(self.db, "u1")["kor_anda"])
+
     def test_a_completion_of_an_upload_that_was_not_incomplete_is_refused(self):
         self._komplettering(original_status="ide_skapad")
         row = self.kor(lambda *a, **k: self.fail("modellen anropades"))
