@@ -30,18 +30,49 @@ Nästan hela kedjan finns redan och är i drift. Det som saknas är kopplingen m
 5. **Ett privat projekt kan inte byggas.** Bygguppdrag skapas bara om mandatet har `publicera`. Polymorphic har tomt mandat, eftersom Tobias beslutade att prototypen är privat.
 6. **Alla projekt delar ett repo.** I dag får varje projekt en mapp i `Carneteg/zeus-produkter`: 139 (inställningen `projekt.repo`), `cloud/provision.py:17` och `cloud/git_remote.py:23`. Tobias bestämde 2026-10-31: "zeus måste kunna bygga projekt repos som inte blandas ihop med zeus". **Varje projekt ska ha ett eget privat repo** som varken delas med Zeus kod (`Project-Zeus`) eller med andra projekt.
 
+7. **Zeus styr inte bygget.** Bygguppdraget har en fast text: "Bygg vidare på projektet … avsluta med projekt_klar när produkten är färdig" (`zeus_projekt_uppdrag`, 133/143). Byggmodellen avgör själv vad som byggs och i vilken ordning. Tobias bestämde 2026-10-31: "zeus behöver ju ha kontroll och kunna ge order för hur bygget sker". Han valde att **godkänna byggplanen en gång**. Därefter ger Zeus order fritt inom budgeten, och Tobias ser varje order i efterhand.
+
 `zeus_byggpaket` (0 rader) och PC-workern är **inga** hinder. Byggpaket hör till lärandet (146), och molnet kräver tvärtom att PC-workern är avstängd.
 
 ## 3. Stegen
 
 Varje steg är en egen PR med gröna prov. Varje merge och varje drift kräver Tobias ja i beslutskön.
 
-### Steg 1. Migration 185: bygge utan publicering
-- Ett mandat med byggbudget över 0 ger projektbygge och bygguppdrag **även utan `publicera`**.
-- `publicera` avgör bara om något får gå till produktion eller en publik adress. Utan `publicera` stannar bygget vid en gren i `zeus-produkter` och en skyddad förhandsvisning.
-- Befintliga mandat ändras inte. Polymorphic får sitt första bygguppdrag först när Tobias säger ja till steg 4.
-- Självtest: privat bygge ger uppdrag; utan byggbudget ges inget uppdrag; utan `publicera` nekas publicering.
-- Storlek: liten (~80 rader SQL plus självtest).
+### Steg 1. Migration 185: byggplan och byggorder (Zeus styr bygget)
+Zeus är arbetsledaren och byggmodellerna är hantverkarna. Ett bygge startar från en **byggplan som Tobias har godkänt**, inte från mandatets `publicera`. Därmed kan också ett privat projekt byggas. `publicera` avgör bara om något får gå till en publik adress.
+
+- **Byggplan** (`zeus_byggplaner`): Zeus föreslår planen med ett textuppdrag via växeln, utifrån projektets låsta krav (143), acceptanskriterier och leveranssteg. Planen delar bygget i **delar**. För varje del anges:
+  - vad som ska byggas;
+  - i vilken ordning;
+  - vad som räknas som klart, i form av prov;
+  - en uppskattad kostnad.
+
+  Planen har version, kravversion och sha256. Summan av delarnas kostnader får inte vara större än byggbudgeten.
+- **Tobias godkänner planen en gång** (`zeus_byggplan_godkann(plan, sha)`, bara ägaren). Ändras planen blir det en ny version, och den kräver ett nytt godkännande. Den gamla versionen markeras som ersatt.
+- **Byggorder** (`zeus_byggorder`): när planen är godkänd ger Zeus order för en del i taget. Ordern innehåller:
+  - mål;
+  - tillåtna sökvägar;
+  - prov som ska gå igenom;
+  - modellklass;
+  - budget för ordern;
+  - vad som inte får röras.
+
+  Bygguppdragets mål **skrivs ut från ordern**, inte från fri text. En order utanför den godkända planen eller över budget nekas av databasen.
+- **Granskning mot ordern**: resultatet granskas mot ordern och dess prov, av en annan leverantör (`granskning.annan_leverantor`).
+  - Godkänt: Zeus ger nästa order.
+  - Underkänt: Zeus ger en rättningsorder, högst `bygge.max_rattningar` (2).
+  - Därefter stoppas delen, och frågan läggs i beslutskön till Tobias.
+- **Spårbart**: varje order, varje utfall, kostnaden och vem som beslutade loggas. Tobias ser allt i efterhand (steg 3b).
+- Befintliga projekt och mandat ändras inte. Inget bygge startar för Polymorphic förrän Tobias har godkänt dess byggplan (steg 4).
+- Självtest:
+  - en plan över budget nekas;
+  - en order utan godkänd plan nekas;
+  - en order utanför planen nekas;
+  - en ny planversion kräver nytt godkännande;
+  - underkänt ger högst 2 rättningar och sedan stopp;
+  - en privat plan ger bygge utan publicering;
+  - utan `publicera` nekas publik adress.
+- Storlek: stor (~350 rader SQL plus självtest).
 
 ### Steg 1b. Ett eget repo per projekt (migration 187 och provisioneringen)
 - **Tobias valde en GitHub App (2026-10-31).** Repona läggs i en **egen GitHub-organisation**, `<org>` (Tobias väljer namnet, till exempel `zeus-projekt`). Appen installeras bara där. Den kan därför varken se eller skriva till `Carneteg/Project-Zeus` eller till Tobias andra repon. Det är också det sätt som GitHub stöder för att en app ska skapa repon: `POST /orgs/{org}/repos` med behörigheten Administration.
@@ -64,8 +95,15 @@ Varje steg är en egen PR med gröna prov. Varje merge och varje drift kräver T
 - Det byggs till största delen som en kopia av `zeus-build-live.yml`. Grind och bindning sker med `zeus_moln_start(körning)` i stället för V5-markören. Ett sista jobb anropar `zeus_moln_klar`.
 - Jobben hålls isär som i dag: **agent** (växeln skriver koden, har nycklar, kör aldrig koden) → **isolerat test** (ingen nyckel, inget nät) → **publicering** (push endast till `zeus/p-<slug>-<run>`, aldrig main) → **avstämning** (kvitto och preview).
 - Inga omkörningar av workflowet (`run_attempt=1`), och bara en exekverare åt gången.
-- Prov: secret boundary-proven, workflowproven och dispatchproven utökas.
+- **Ordern följs i koden, inte bara i texten.** Byggjobbet får ordern från databasen. Publiceringsvalidatorn (`publish_validate.py`) nekar en commit som ändrar filer utanför orderns tillåtna sökvägar. Det isolerade testjobbet kör orderns prov, och kvittot binds till ordern.
+- Prov: secret boundary-proven, workflowproven och dispatchproven utökas. Dessutom: en ändring utanför orderns sökvägar nekas, och ett fallerande orderprov ger "underkänd".
 - Storlek: medel (~300 rader YAML, mest kopierat, plus prov).
+
+### Steg 3b. Kommandobryggan: byggplan och order
+- Under projektet visas byggplanen med delarna och en knapp: **Godkänn byggplanen**. Det är det enda Tobias behöver göra.
+- Därefter visas varje order: mål, status (planerad, byggs, granskas, godkänd, underkänd eller stoppad), kostnad, granskningens motivering och länk till grenen och förhandsvisningen.
+- En stoppad del syns under "Vad väntar på dig" på Översikten.
+- Storlek: medel (UI och prov).
 
 ### Steg 4. Tobias del (ingen kod)
 1. **Skapa en GitHub-organisation**, gratisplanen räcker, till exempel `zeus-projekt`. Den ska bara innehålla projektens repon.
@@ -77,10 +115,19 @@ Varje steg är en egen PR med gröna prov. Varje merge och varje drift kräver T
 3. **Lägg in appens nycklar** i GitHub-miljön `zeus-cloud` i Project-Zeus: `ZEUS_BYGGARE_APP_ID` som variabel och `ZEUS_BYGGARE_APP_KEY` (den privata nyckeln) som hemlighet. Bara namnen står här, och Claude ser aldrig värdena.
 4. **Installera Vercels GitHub-app** på den nya organisationen, så att förhandsvisningar fungerar.
 5. Se till att nyckeln `zeus_github_dispatch` får starta det nya flödet (Actions: write).
-6. Säg ja till Polymorphics byggbeställning. Den skrivs om som en kravtext för projektets bygguppdrag: schema för DNA-grafen, renderare, kontrollerade JSON-ändringar och mätning, utan SurrealDB och utan publicering.
+6. **Godkänn Polymorphics byggplan** i Kommandobryggan. Zeus föreslår den utifrån kraven: schema för DNA-grafen, renderare, kontrollerade JSON-ändringar och mätning, utan SurrealDB och utan publicering.
 
 ### Steg 5. Första riktiga bygget
-- Kedjan körs en gång: uppdrag → molnet väljer det → agenten skriver koden → isolerat test → gren i `zeus-produkter` → kvitto → skyddad förhandsvisning.
+- Kedjan körs del för del:
+  1. godkänd byggplan;
+  2. Zeus ger en order;
+  3. molnet väljer uppdraget;
+  4. byggaren skriver koden inom ordern;
+  5. isolerat test med orderns prov;
+  6. gren i projektets eget repo;
+  7. granskning mot ordern;
+  8. kvitto och skyddad förhandsvisning;
+  9. nästa order.
 - Tak: 25 kr per uppdrag och dygn och högst 500 kr totalt för projektet. Runnern räknas mot 100 kr i månaden.
 - Fallerar en länk stannar kedjan med en tydlig orsak i felkön. Den rättas i en egen PR och körs inte om utan "Kör igen".
 - Kvittot för hela kedjan läggs i `docs/reviews/`. Därefter visas prototypen för Tobias, och stegen för kontakt och intervjuer kan öppnas igen.
@@ -90,17 +137,19 @@ Varje steg är en egen PR med gröna prov. Varje merge och varje drift kräver T
 - **Budget:** byggbudgeten per projekt, 25 kr per uppdrag, 1 uppdrag per dygn, 100 kr per månad för runnern, det globala taket på 2 500 kr och nödstoppet.
 - **Växeln och granskningen:** styrkontraktet (163), och all modelltrafik går via växeln (`exekverare.via_vaxel`). Granskningen ska godkänna exakt den commit som publiceras (`granskning.projekt`).
 - **Nycklar:** genererad kod körs aldrig i ett jobb som har en nyckel. Ingen `service_role` finns i någon webbsida. Pushen är create-only till `zeus/p-*`.
+- **Zeus styr, Tobias godkänner planen:** inget bygge utan en godkänd byggplan, och ingen order utanför planen eller budgeten.
 - **Inget utåt:** ingen publik adress och ingen domän utan `publicera`. Ingen kontaktas.
 
 ## 5. Ordning och tid
 
 | Steg | Vem | Ja som krävs | Ungefärlig tid |
 |---|---|---|---|
-| 1. Migration 185 | Claude | merge + drift | ½ dag |
+| 1. Migration 185: byggplan och byggorder | Claude | merge + drift | 1–2 dagar |
 | 1b. Eget repo per projekt (GitHub App i egen organisation) | Claude | merge + drift | 1 dag |
 | 2. Migration 186 | Claude | merge + drift | 1 dag |
 | 3. Flödet | Claude | merge | 1 dag |
-| 4. Organisation, app, nycklar och beställning | Tobias | — | 20–30 min |
+| 3b. Kommandobryggan: byggplan och order | Claude | merge | ½–1 dag |
+| 4. Organisation, app, nycklar och godkänd byggplan | Tobias | — | 20–30 min |
 | 5. Första bygget | Zeus | start | 1–3 dygn (1 uppdrag per dygn) |
 
 Totalt några dagar. Steg 1 och 2 kan granskas parallellt, men de driftsätts i ordning.
