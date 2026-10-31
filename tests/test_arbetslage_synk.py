@@ -61,10 +61,26 @@ class Rader(unittest.TestCase):
         self.assertEqual((r["nyckel"], r["lage"], r["ansvarig"], r["pr_lage"], r["ci"], r["head_sha"]),
                          ("pr-154", "vantar", "tobias", "utkast", "gron", SHA))
 
-    def test_open_pr_without_block_says_so(self):
-        r = s.rad_fran_pr(pr(160, draft=False), [], 1)
-        self.assertEqual((r["lage"], r["pr_lage"], r["ci"]), ("vantar", "oppen", "okand"))
-        self.assertIn("zeus-läge", r["vantar_pa"])
+    def test_open_pr_without_block_gets_its_state_from_draft_and_ci(self):
+        # Tobias 2026-10-30: "Ingen zeus-läge-rad" säger ingenting; läget härleds i stället.
+        gron, rod = [{"status": "completed", "conclusion": "success"}], [{"status": "completed", "conclusion": "failure"}]
+        kor = [{"status": "in_progress", "conclusion": None}]
+        fall = [(pr(160, draft=False), [], ("vantar", "claude", "CI har inte startat")),
+                (pr(161, draft=False), kor, ("vantar", "claude", "CI körs")),
+                (pr(162, draft=False), rod, ("pagar", "claude", None)),
+                (pr(163, draft=False), gron, ("vantar", "tobias", "Ditt beslut")),
+                (pr(164), gron, ("pagar", "claude", None))]
+        for p, checks, (lage, ansvarig, vantar) in fall:
+            r = s.rad_fran_pr(p, checks, 1)
+            self.assertEqual((r["lage"], r["ansvarig"], r["vantar_pa"] or None), (lage, ansvarig, vantar), p["number"])
+            self.assertNotIn("zeus-läge", r["vantar_pa"] + r["nasta"])
+            self.assertTrue(r["nasta"])
+        self.assertIn("Klart för ditt beslut", s.rad_fran_pr(pr(163, draft=False), gron, 1)["nasta"])
+
+    def test_a_partial_block_keeps_its_fields_and_fills_the_rest(self):
+        r = s.rad_fran_pr(pr(165, draft=False, body="<!-- zeus-läge\nnästa: Driftsätt 184\n-->"),
+                          [{"status": "completed", "conclusion": "success"}], 1)
+        self.assertEqual((r["lage"], r["ansvarig"], r["vantar_pa"], r["nasta"]), ("vantar", "tobias", "Ditt beslut", "Driftsätt 184"))
 
     def test_merged_is_always_done_and_closed_is_left_out(self):
         r = s.rad_fran_pr(pr(148, state="closed", merged_at="2026-10-21T10:00:00Z", body=BLOCK), None, 1)

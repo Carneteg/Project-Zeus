@@ -12,14 +12,17 @@ Källor:
         område: C1 3A agent
         -->
 
-    En mergad PR är alltid klar. En öppen PR utan raden visas som väntar, med orsaken att raden saknas.
+    En mergad PR är alltid klar. En öppen PR utan raden får sitt läge av utkast och CI (Tobias 2026-10-30:
+    "Ingen zeus-läge-rad" säger ingenting): utkast pågår, röd CI rättas av Claude, CI som körs eller inte
+    har startat väntar på CI, och grön CI är klar för ditt beslut.
   - docs/arbetslage.json: steg som inte är PR:er (drift, beslut, kommande arbete), samma fält.
 
-Skriver en ögonblicksbild med zeus_arbetslage_synk (service_role). Körs av ett schemalagt jobb med
+Skriver en ögonblicksbild med zeus_arbetslage_synk (service_role). Körs när CI (Kontrakt) eller
+beslutskön blir klar, alltså efter varje push, PR och merge, och varje timme som reserv, med
 GitHubs egen token (GITHUB_TOKEN) och SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY. Inga värden skrivs ut.
 Alla öppna PR:er hämtas sida för sida, och stängda tills sjudygnsgränsen passerats. Blir bilden större
 än 200 rader skrivs ingenting (fail-closed). Workflowen `.github/workflows/zeus-arbetslage-synk.yml`
-kör synken varje timme från standardgrenen med samma granskade script och skyddade environment.
+kör synken från standardgrenen med samma granskade script och skyddade environment.
 
   python3 scripts/arbetslage_synk.py --torr   # visar bilden, skriver inget
 """
@@ -86,6 +89,20 @@ def ci_lage(check_runs: list[dict]) -> str:
     return "okand"
 
 
+def harlett_lage(pr_lage: str, ci: str) -> dict:
+    """Läget för en öppen PR utan zeus-läge-rad, härlett ur utkast och CI. Visas på svenska för ägaren."""
+    if pr_lage == "utkast":
+        return {"lage": "pagar", "ansvarig": "claude", "vantar_pa": "", "nasta": "Utkast: arbetet pågår"}
+    if ci == "rod":
+        return {"lage": "pagar", "ansvarig": "claude", "vantar_pa": "", "nasta": "CI är röd; Claude rättar"}
+    if ci == "gron":
+        return {"lage": "vantar", "ansvarig": "tobias", "vantar_pa": "Ditt beslut",
+                "nasta": "Klart för ditt beslut: merge när du säger ja"}
+    if ci == "kor":
+        return {"lage": "vantar", "ansvarig": "claude", "vantar_pa": "CI körs", "nasta": "Klart för ditt beslut när CI är grön"}
+    return {"lage": "vantar", "ansvarig": "claude", "vantar_pa": "CI har inte startat", "nasta": "Klart för ditt beslut när CI är grön"}
+
+
 def rad_fran_pr(pr: dict, check_runs: list[dict] | None, ordning: int) -> dict | None:
     """En rad för en PR, eller None för en stängd PR som inte mergades."""
     mergad = bool(pr.get("merged_at"))
@@ -105,10 +122,13 @@ def rad_fran_pr(pr: dict, check_runs: list[dict] | None, ordning: int) -> dict |
     if mergad:
         rad.update(lage="klar", nasta="Mergad")
     else:
-        rad["lage"] = block.get("lage") or "vantar"
-        rad["vantar_pa"] = block.get("vantar_pa") or ("" if block else "Ingen zeus-läge-rad i PR-beskrivningen")
-        rad["nasta"] = block.get("nasta", "")
         rad["ci"] = ci_lage(check_runs or [])
+        harlett = harlett_lage(rad["pr_lage"], rad["ci"])
+        if not block.get("ansvarig"):
+            rad["ansvarig"] = harlett["ansvarig"] if harlett["ansvarig"] == "tobias" else ansvarig
+        rad["lage"] = block.get("lage") or harlett["lage"]
+        rad["vantar_pa"] = block.get("vantar_pa") or ("" if block.get("lage") else harlett["vantar_pa"])
+        rad["nasta"] = block.get("nasta") or ("" if block.get("lage") else harlett["nasta"])
         sha = (pr.get("head") or {}).get("sha") or ""
         if re.fullmatch(r"[0-9a-f]{40}", sha):
             rad["head_sha"] = sha

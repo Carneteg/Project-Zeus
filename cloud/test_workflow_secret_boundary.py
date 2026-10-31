@@ -48,7 +48,8 @@ WORKFLOWS = {
         "placements": [("run_once", 7, "SUPABASE_SERVICE_ROLE_KEY")],
     },
     ".github/workflows/zeus-arbetslage-synk.yml": {
-        "blob": "051c59cdc073d44e8fd7b689c2b6e70b3c9d7817",
+        # Steg 2 (2026-10-30): startar också när Kontrakt eller beslutskön blir klar; samma enda hemlighet.
+        "blob": "5ac82947606c2fcebed393500595ad8686ff8439",
         "jobs": {"sync": {"SUPABASE_SERVICE_ROLE_KEY"}},
         "placements": [("sync", 2, "SUPABASE_SERVICE_ROLE_KEY")],
     },

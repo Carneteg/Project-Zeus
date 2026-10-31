@@ -67,6 +67,7 @@ async function loadBeslut(force=false){
  }catch{if(generation===beslutGeneration)beslutRader=null;}
  finally{if(generation===beslutGeneration)beslutLaddar=false;}
  if(generation!==beslutGeneration)return;
+ arbetslageBeslut=beslutRader===null?false:beslutRader;_beslutRenderArbetslage(); // arbetsläget visar köns frågor live
  if(el.querySelector('[data-beslut-form] textarea:focus'))return; // skriver Tobias en kommentar ritas inget om
  el.innerHTML=beslutHtml(beslutRader);
 }
