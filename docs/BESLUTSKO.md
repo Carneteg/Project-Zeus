@@ -31,7 +31,16 @@ Tobias svarar Ja eller Nej med en valfri kommentar i Kommandobryggan, överst i 
   `scripts/agarbeslut_verkstall.py` squash-mergar med exakt head när alla check runs är gröna och PR:en är clean.
   En gren som ligger efter main uppdateras av Claude (en push med workflowets token startar inte CI).
   Konflikt eller 72 timmar utan grön CI ger `misslyckad`.
-- **drift_migration och ovrigt:** Claude läser frågor med svaret ja, verkställer enligt driftflödet och skriver
-  resultatet med `zeus_agarbeslut_verkstall(id, 'verkstalld' | 'misslyckad', text)`.
+- **drift_migration och ovrigt:** ett schemalagt molnpass (Claude, varje timme) läser frågor med svaret ja och
+  verkställer. En migration körs enligt driftflödet: mergad fil, torrkörning med återställning,
+  `apply_migration` med filens exakta text, självtest, lagrad md5 = filens, advisors och kvitto-PR. Passet
+  skriver resultatet med `zeus_agarbeslut_verkstall(id, 'verkstalld' | 'misslyckad', text)`. Faller ett steg
+  stoppar passet där och skriver `misslyckad` med orsaken; inget körs vidare utan en ny fråga.
+
+## Arbetsläget
+
+Arbetsläget i Kommandobryggan läser kön live: en PR med en väntande fråga står som väntar på dig, ett ja som
+verkställs visas som sådant, och en fråga utan PR (t.ex. en migration) står under Stoppat tills du beslutar.
+Synken av PR:erna (`scripts/arbetslage_synk.py`) körs när Kontrakt eller beslutskön blir klar.
 
 Ett nej verkställs aldrig. En väntande fråga vars PR mergas eller stängs på annat sätt blir `inaktuell`.

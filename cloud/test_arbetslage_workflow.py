@@ -30,6 +30,15 @@ class ArbetslageWorkflow(unittest.TestCase):
         )
         self.assertIn("if: github.ref == 'refs/heads/main'", self.jobs)
 
+    def test_the_sync_follows_ci_and_the_decision_queue(self):
+        self.assertIn("\n  workflow_run:\n"
+                      "    workflows: ['Kontrakt', 'Zeus ägarbeslut (verkställ ja)']\n"
+                      "    types: [completed]\n", self.header)
+        names = {p.name: re.search(r"^name: (.+)$", p.read_text(encoding="utf-8"), re.M).group(1)
+                 for p in (ROOT / ".github" / "workflows").glob("*.yml")}
+        self.assertIn("Kontrakt", names.values())
+        self.assertEqual(names["zeus-agarbeslut.yml"], "Zeus ägarbeslut (verkställ ja)")
+
     def test_permissions_and_credentials_are_minimal(self):
         permissions = self.header.split("permissions:", 1)[1].split("concurrency:", 1)[0]
         self.assertEqual(

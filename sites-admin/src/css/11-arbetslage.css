@@ -21,3 +21,4 @@
 .al-rad{display:grid;grid-template-columns:6rem 1fr;gap:6px;font-size:13px}
 .al-rad b{font-weight:400;color:var(--muted)}
 .al-rad span{overflow-wrap:anywhere}
+.al-beslut{font-weight:600}
