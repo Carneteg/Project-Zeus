@@ -860,7 +860,10 @@ KOMPLETTERAR_RE = re.compile(r"^\[KOMPLETTERAR:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]
 # [KOMPLETTERAR:<id>] [KOR_ANDA] betyder att ägaren går vidare trots luckorna: analysen skapar
 # idékortet med luckorna märkta i stället för att fråga igen. Anteckningen skrivs bara av ägaren.
 KOR_ANDA_RE = re.compile(r"^\[KOR_ANDA\]\s*")
-UNDERLAG_MAX_KEDJA = 3
+# 2026-10-31: polymorphic_spec fick tre kompletteringar; med 3 steg hade en fjärde tappat originalet.
+# Kedjan får vara 8 steg (utrymmet delas ändå inom UNDERLAG_MAX_TECKEN) och en längre kedja nekas
+# hellre än att originalet tyst faller bort.
+UNDERLAG_MAX_KEDJA = 8
 
 
 def _underlag_fil(client, u):
@@ -893,6 +896,9 @@ def _underlag_tidigare(client, anteckning):
         tidigare.insert(0, {"filnamn": t.get("filnamn") or "", "text": _underlag_fil(client, t),
                             "anteckning": KOMPLETTERAR_RE.sub("", t.get("anteckning") or "", count=1)})
         m = KOMPLETTERAR_RE.match(t.get("anteckning") or "")
+    if m and m.group(1) not in sedda:
+        raise UnderlagFel("kedjan av kompletteringar är längre än %d steg; ladda upp ett samlat underlag"
+                          % UNDERLAG_MAX_KEDJA)
     return tidigare
 
 
