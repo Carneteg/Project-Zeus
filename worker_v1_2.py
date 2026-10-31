@@ -856,6 +856,10 @@ def underlag_text(data, typ):
 # workern läser då också de tidigare underlagen i kedjan (högst UNDERLAG_MAX_KEDJA bakåt)
 # så att Zeus tolkar om helheten, inte bara de nya svaren.
 KOMPLETTERAR_RE = re.compile(r"^\[KOMPLETTERAR:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\]\s*")
+# Tobias 2026-10-31: "forcera att vi kör ändå". En komplettering vars anteckning börjar med
+# [KOMPLETTERAR:<id>] [KOR_ANDA] betyder att ägaren går vidare trots luckorna: analysen skapar
+# idékortet med luckorna märkta i stället för att fråga igen. Anteckningen skrivs bara av ägaren.
+KOR_ANDA_RE = re.compile(r"^\[KOR_ANDA\]\s*")
 UNDERLAG_MAX_KEDJA = 3
 
 
@@ -916,9 +920,11 @@ def las_underlag(client, task_id):
         t["kapad"] = len(t["text"]) > rest
         t["text"] = t["text"][:max(rest, 0)]
         rest -= len(t["text"])
+    rest_anteckning = KOMPLETTERAR_RE.sub("", anteckning, count=1)
+    kor_anda = bool(tidigare) and bool(KOR_ANDA_RE.match(rest_anteckning))
     return {"underlag_id": u["id"], "filnamn": u.get("filnamn") or "",
-            "anteckning": KOMPLETTERAR_RE.sub("", anteckning, count=1), "text": text, "kapad": kapad,
-            "tidigare": tidigare}
+            "anteckning": KOR_ANDA_RE.sub("", rest_anteckning, count=1) if kor_anda else rest_anteckning,
+            "text": text, "kapad": kapad, "tidigare": tidigare, "kor_anda": kor_anda}
 
 
 def _underlag_stycke(rubrik, u):
@@ -936,11 +942,20 @@ UTKAST_INSTRUKTION = (
     "eller ett kundbelägg som fakta utan källa. Högst 2 000 tecken per fält.")
 
 
+KOR_ANDA_INSTRUKTION = (
+    "\n\nTOBIAS HAR VALT ATT GÅ VIDARE trots att underlaget har luckor. Anropa inte idea_incomplete. Skapa "
+    "idékortet med idea_submit. Fält där kompletteringen säger OKÄNT fyller du med 'OKÄNT: ' och vad som behövs "
+    "för att veta. Fält där kompletteringen ber Zeus ta fram uppgiften fyller du med det du hittar i din sökning, "
+    "med källa (url); hittar du inget skriver du ANTAGANDE och varför. efterfragan får vara en tom lista om inga "
+    "belägg finns: hitta aldrig på belägg, siffror eller kunder. Styrelsen bedömer kortet med luckorna synliga.")
+
+
 def underlag_block(u):
     """The upload as data after the goal, inside fixed fences. A completion
     shows the earlier uploads first and asks for one reading of the whole.
-    The draft instruction comes first, outside the fences."""
-    return UTKAST_INSTRUKTION + _underlag_data(u)
+    The draft instruction comes first, outside the fences; when Tobias has
+    chosen to go ahead anyway it is replaced by the go-ahead instruction."""
+    return (KOR_ANDA_INSTRUKTION if u.get("kor_anda") else UTKAST_INSTRUKTION) + _underlag_data(u)
 
 
 def _underlag_data(u):
@@ -979,11 +994,15 @@ def felsokning_block(task, lev):
 UTKAST_MAX_TECKEN = 2000
 
 
-def make_underlag_ops(client, task_id):
+def make_underlag_ops(client, task_id, kor_anda=False):
     """idea_submit (the database makes it kalla tobias) and idea_incomplete,
     which reports the missing field names and, since 182, a draft answer per
-    missing field that Tobias corrects in Kommandobryggan before he sends it."""
+    missing field that Tobias corrects in Kommandobryggan before he sends it.
+    When Tobias has chosen to go ahead anyway, idea_incomplete is refused."""
     def idea_incomplete(args):
+        if kor_anda:
+            return {"success": False, "message": "Tobias har valt att gå vidare trots luckorna. Skapa idékortet "
+                                                 "med idea_submit och märk luckorna OKÄNT eller ANTAGANDE."}
         saknas = [f for f in (args.get("saknas") or []) if f in UNDERLAG_FALT]
         if not saknas:
             return {"success": False, "message": "Ange de fält som saknas: " + ", ".join(UNDERLAG_FALT) + "."}
@@ -3723,7 +3742,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                 nudge_check=make_nudge_reader(client, task_id),
                 board_ops=(make_board_ops(client, worker_id, task_id)
                            if BOARD_MODE_MARKER in goal and not task.get("rad_id")
-                           else make_underlag_ops(client, task_id)
+                           else make_underlag_ops(client, task_id, bool(underlag.get("kor_anda")))
                            if underlag and not task.get("rad_id")
                            else make_systemkarta_ops(client, task_id, karta_underlag.get("project_id"))
                            if karta_underlag and not task.get("rad_id")
