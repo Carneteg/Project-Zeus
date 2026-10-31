@@ -105,7 +105,7 @@ Zeus är arbetsledaren och byggmodellerna är hantverkarna. Ett bygge startar fr
   - utan `publicera` nekas publik adress.
 - Storlek: stor (~350 rader SQL plus självtest).
 
-### Steg 1b. Ett eget repo per projekt (migration 187 och provisioneringen)
+### Steg 1b. Ett eget repo per projekt (migration 186 och provisioneringen)
 - **Tobias valde en GitHub App (2026-10-31).** Repona läggs i en **egen GitHub-organisation**, `<org>` (Tobias väljer namnet, till exempel `zeus-projekt`). Appen installeras bara där. Den kan därför varken se eller skriva till `Carneteg/Project-Zeus` eller till Tobias andra repon. Det är också det sätt som GitHub stöder för att en app ska skapa repon: `POST /orgs/{org}/repos` med behörigheten Administration.
 - Varje projekt får repot `<org>/<slug>`. Det är privat och har en egen `main`. Det har ingen koppling till `Project-Zeus` eller till andra projekt.
 - `zeus_projekt_infra.repo` sätts per projekt och kontrolleras mot mönstret `^<org>/[a-z0-9-]{1,60}$`, där organisationen ligger i inställningen `projekt.github_org`. Allt annat nekas, även `Project-Zeus` och `zeus-produkter`.
@@ -115,7 +115,7 @@ Zeus är arbetsledaren och byggmodellerna är hantverkarna. Ett bygge startar fr
 - Prov: två projekt får två repon. Ett bygge kan inte pusha till ett annat projekts repo. Ett repo utanför mönstret nekas. Om repot försvinner blockeras projektet med en tydlig orsak.
 - Storlek: medel (~60 rader SQL, ~120 rader Python, plus prov).
 
-### Steg 1c. Zeus väljer modell (migration 188)
+### Steg 1c. Zeus väljer modell (migration 187)
 - Byggordern får fälten `leverantor`, `modell` och `valmotivering` för byggaren, och motsvarande för granskaren. Databasen nekar en modell som inte finns i växelns routning eller som arbetsytan inte får använda.
 - Vyn `zeus_modell_effektivitet` visar per modell och klass:
   - antal ordrar;
@@ -133,7 +133,7 @@ Zeus är arbetsledaren och byggmodellerna är hantverkarna. Ett bygge startar fr
   - granskaren kan inte vara samma leverantör som byggaren.
 - Storlek: medel.
 
-### Steg 2. Migration 186: molnet väljer och startar projektbyggen
+### Steg 2. Migration 188: molnet väljer och startar projektbyggen
 - Ny `zeus_moln_nasta_bygge()`. Den väljer det äldsta `projekt`-uppdraget med `projekt_id` som är inom projektets byggbudget och inte har en pågående körning.
 - Dispatchen går till det nya flödet `zeus-project-build.yml` och tar med körningens id. `zeus_moln_start` och `zeus_moln_klar` återanvänds, så runnerns kostnad räknas mot månadstaket.
 - Det befintliga urvalet för `zeus` ändras inte.
@@ -196,8 +196,8 @@ Flödet startar kodagenten i projektrepot med ordern och växeladaptern. Däreft
 |---|---|---|---|
 | 1. Migration 185: byggplan och byggorder | Claude | merge + drift | 1–2 dagar |
 | 1b. Eget repo per projekt (GitHub App i egen organisation) | Claude | merge + drift | 1 dag |
-| 1c. Zeus väljer modell (migration 188) | Claude | merge + drift | 1 dag |
-| 2. Migration 186 | Claude | merge + drift | 1 dag |
+| 1c. Zeus väljer modell (migration 187) | Claude | merge + drift | 1 dag |
+| 2. Migration 188 | Claude | merge + drift | 1 dag |
 | 3. Flödet | Claude | merge | 1 dag |
 | 3b. Kommandobryggan: byggplan och order | Claude | merge | ½–1 dag |
 | 4. Organisation, app, nycklar och godkänd byggplan | Tobias | — | 20–30 min |
