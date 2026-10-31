@@ -44,15 +44,13 @@ Varje steg är en egen PR med gröna prov. Varje merge och varje drift kräver T
 - Storlek: liten (~80 rader SQL plus självtest).
 
 ### Steg 1b. Ett eget repo per projekt (migration 187 och provisioneringen)
-- Varje projekt får repot `Carneteg/zeus-p-<slug>`. Det är privat och har en egen `main`. Det har ingen koppling till `Project-Zeus` eller till andra projekt.
-- `zeus_projekt_infra.repo` sätts per projekt och kontrolleras mot mönstret `^Carneteg/zeus-p-[a-z0-9-]{1,60}$`. Allt annat nekas, även `Project-Zeus` och `zeus-produkter`.
+- **Tobias valde en GitHub App (2026-10-31).** Repona läggs i en **egen GitHub-organisation**, `<org>` (Tobias väljer namnet, till exempel `zeus-projekt`). Appen installeras bara där. Den kan därför varken se eller skriva till `Carneteg/Project-Zeus` eller till Tobias andra repon. Det är också det sätt som GitHub stöder för att en app ska skapa repon: `POST /orgs/{org}/repos` med behörigheten Administration.
+- Varje projekt får repot `<org>/<slug>`. Det är privat och har en egen `main`. Det har ingen koppling till `Project-Zeus` eller till andra projekt.
+- `zeus_projekt_infra.repo` sätts per projekt och kontrolleras mot mönstret `^<org>/[a-z0-9-]{1,60}$`, där organisationen ligger i inställningen `projekt.github_org`. Allt annat nekas, även `Project-Zeus` och `zeus-produkter`.
+- Molnet tar fram en kortlivad nyckel från appen i varje körning. Den gäller i högst en timme. Byggjobbet får en nyckel som bara gäller projektets eget repo och bara Contents. Endast provisioneringen får behörigheten Administration för att skapa repot.
 - `cloud/provision.py` skapar repot om det saknas (privat, `auto_init`), kopplar ett eget Vercel-projekt till just det repot och skriver tillbaka repo-id. `cloud/git_remote.py` och byggflödet tar repot från projektets infrarad i stället för en fast adress. Pushen går fortfarande bara till `zeus/p-*`, aldrig till `main`.
 - Det delade `zeus-produkter` står kvar orört för V5-piloten. Nya projekt använder det aldrig.
 - Prov: två projekt får två repon. Ett bygge kan inte pusha till ett annat projekts repo. Ett repo utanför mönstret nekas. Om repot försvinner blockeras projektet med en tydlig orsak.
-- **Beslut för Tobias, hur repona skapas:**
-  - (a) **Rekommenderat:** en GitHub App som bara får skapa och skriva till repon med namnet `zeus-p-*`. Zeus skapar repot själv.
-  - (b) En token med rätt att skapa repon. Det är enklast, men tokenen får tillgång till alla dina repon.
-  - (c) Tobias skapar varje repo för hand. Det tar en minut per projekt, men Zeus väntar på dig.
 - Storlek: medel (~60 rader SQL, ~120 rader Python, plus prov).
 
 ### Steg 2. Migration 186: molnet väljer och startar projektbyggen
@@ -70,9 +68,16 @@ Varje steg är en egen PR med gröna prov. Varje merge och varje drift kräver T
 - Storlek: medel (~300 rader YAML, mest kopierat, plus prov).
 
 ### Steg 4. Tobias del (ingen kod)
-1. Lägg in `ZEUS_PRODUKTER_TOKEN` och `ZEUS_PUBLISH_GIT_TOKEN` i GitHub-miljön `zeus-cloud`. Bara namnen står här, och Claude ser aldrig värdena. Claude kontrollerar först vilka som redan finns, utan att läsa värdena.
-2. Se till att nyckeln `zeus_github_dispatch` får starta det nya flödet (Actions: write).
-3. Säg ja till Polymorphics byggbeställning. Den skrivs om som en kravtext för projektets bygguppdrag: schema för DNA-grafen, renderare, kontrollerade JSON-ändringar och mätning, utan SurrealDB och utan publicering.
+1. **Skapa en GitHub-organisation**, gratisplanen räcker, till exempel `zeus-projekt`. Den ska bara innehålla projektens repon.
+2. **Skapa GitHub-appen** "Zeus byggare" under organisationen. Inställningar:
+   - Behörigheter: **Administration: Read and write** (skapa repon), **Contents: Read and write** (pusha grenar) och **Metadata: Read**. Inget annat.
+   - Webhook: av.
+   - Installation: bara på den nya organisationen, "All repositories".
+   - Claude skriver en steg-för-steg-guide i samband med PR:en för steg 1b.
+3. **Lägg in appens nycklar** i GitHub-miljön `zeus-cloud` i Project-Zeus: `ZEUS_BYGGARE_APP_ID` som variabel och `ZEUS_BYGGARE_APP_KEY` (den privata nyckeln) som hemlighet. Bara namnen står här, och Claude ser aldrig värdena.
+4. **Installera Vercels GitHub-app** på den nya organisationen, så att förhandsvisningar fungerar.
+5. Se till att nyckeln `zeus_github_dispatch` får starta det nya flödet (Actions: write).
+6. Säg ja till Polymorphics byggbeställning. Den skrivs om som en kravtext för projektets bygguppdrag: schema för DNA-grafen, renderare, kontrollerade JSON-ändringar och mätning, utan SurrealDB och utan publicering.
 
 ### Steg 5. Första riktiga bygget
 - Kedjan körs en gång: uppdrag → molnet väljer det → agenten skriver koden → isolerat test → gren i `zeus-produkter` → kvitto → skyddad förhandsvisning.
@@ -92,10 +97,10 @@ Varje steg är en egen PR med gröna prov. Varje merge och varje drift kräver T
 | Steg | Vem | Ja som krävs | Ungefärlig tid |
 |---|---|---|---|
 | 1. Migration 185 | Claude | merge + drift | ½ dag |
-| 1b. Eget repo per projekt | Claude (+ Tobias: GitHub App eller token) | val av sätt, merge + drift | 1 dag |
+| 1b. Eget repo per projekt (GitHub App i egen organisation) | Claude | merge + drift | 1 dag |
 | 2. Migration 186 | Claude | merge + drift | 1 dag |
 | 3. Flödet | Claude | merge | 1 dag |
-| 4. Nycklar och beställning | Tobias | — | 15 min |
+| 4. Organisation, app, nycklar och beställning | Tobias | — | 20–30 min |
 | 5. Första bygget | Zeus | start | 1–3 dygn (1 uppdrag per dygn) |
 
 Totalt några dagar. Steg 1 och 2 kan granskas parallellt, men de driftsätts i ordning.
