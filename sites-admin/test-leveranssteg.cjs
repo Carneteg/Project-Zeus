@@ -56,4 +56,11 @@ assert(kv.includes('data-lev-verifiera=')&&kv.includes('data-ok="0"')&&!kv.inclu
 assert(!ctx.leveransstegAndelar([steg[0]],{sjalvstandig:false}).sjalvstandig,'databasens svar vinner om det säger inte självständigt');
 assert(ctx.leveransstegHtml(null).includes('kunde inte hämtas'),'okänt visas som okänt');
 assert(ctx.leveransstegHtml([]).includes('Inga leveranssteg'));
+// Ett klick: Zeus förslag godkänns utan motivering att skriva (Tobias 2026-10-31).
+assert(out.includes('1 steg väntar på ditt godkännande')&&out.includes('data-lev-godkann-alla')&&out.includes('Godkänn Zeus förslag för alla 1 steg'),'knapp för alla förslag');
+assert(li(out,3).includes('data-lev-godkann="'+id(3)+'"')&&li(out,3).includes('Godkänn Zeus förslag: Manuellt godkänt'),'ett klick per steg');
+assert(li(out,3).includes('<details class="lev-andra"><summary>Ändra läge själv</summary>'),'övriga lägen under Ändra läge själv');
+assert(!li(out,1).includes('data-lev-godkann=')&&!li(out,2).includes('data-lev-godkann='),'inget förslag efter ägarens beslut eller samma läge');
+assert(!ctx.leveransstegHtml([steg[0]],null,null,[]).includes('data-lev-godkann-alla'),'ingen allt-knapp utan förslag');
+assert(ctx.leveransstegAutoMotivering('automatiskt').length>=10,'motiveringen klarar 10 tecken');
 console.log('PASS leveranssteg: andelar, version, separata förslag, komplettering, perioder, koppling och verifiering, escapad text');

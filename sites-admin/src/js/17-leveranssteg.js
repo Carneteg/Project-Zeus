@@ -53,6 +53,11 @@ function leveransstegAutomatiskt(s,uppdrag){
   +val.map(u=>'<option value="'+esc(u.id)+'">'+esc((u.projekt_typ||'uppdrag')+' · '+u.status+' · '+new Date(u.created_at).toLocaleString('sv-SE'))+'</option>').join('')
   +'</select></label>'+b('data-lev-koppla="'+esc(s.steg_id)+'"','Koppla uppdraget')+'</p>';
 }
+// Tobias 2026-10-31: "gör det enklare att godkänna stegen". Zeus förslag godkänns med ett klick, utan
+// motivering att skriva; den sparas automatiskt. Andra lägen ligger under Ändra läge själv.
+let leveransstegRader={};
+function leveransstegHarForslag(s){return !s.agarbeslutat&&!!s.foreslaget_lage&&s.foreslaget_lage!==s.lage&&!['klar','kvitterad'].includes(s.status);}
+function leveransstegAutoMotivering(lage){return 'Tobias godkände Zeus förslag ('+LEVERANSSTEG_LAGE[lage]+') i Kommandobryggan.';}
 function leveransstegKnappar(s){
  const b=(attr,text)=>'<button type="button" '+attr+(leveransstegBusy?' disabled':'')+'>'+esc(text)+'</button>';
  if(s.status==='klar'){
@@ -67,6 +72,10 @@ function leveransstegKnappar(s){
  if(s.lage==='manuellt_godkant'&&s.redo)ut.push(b('data-lev-kvittera="'+esc(s.steg_id)+'"','Kvittera utfört'));
  for(const l of ['manuellt_godkant','automatiskt','blockerat'])if(l!==s.lage)
   ut.push(b('data-lev-besluta="'+esc(s.steg_id)+'" data-lage="'+l+'" data-version="'+esc(s.version)+'"',l==='manuellt_godkant'?'Godkänn manuellt arbete':l==='automatiskt'?'Sätt automatiskt':'Blockera'));
+ if(leveransstegHarForslag(s)){
+  const godkann='<button type="button" class="primary" data-lev-godkann="'+esc(s.steg_id)+'"'+(leveransstegBusy?' disabled':'')+'>Godkänn Zeus förslag: '+esc(LEVERANSSTEG_LAGE[s.foreslaget_lage]||s.foreslaget_lage)+'</button>';
+  return '<p class="lev-knappar">'+godkann+'</p><details class="lev-andra"><summary>Ändra läge själv</summary><p class="lev-knappar">'+ut.join('')+'</p></details>';
+ }
  return '<p class="lev-knappar">'+ut.join('')+'</p>';
 }
 function leveransstegHtml(steg,utf,tid,uppdrag){
@@ -75,6 +84,8 @@ function leveransstegHtml(steg,utf,tid,uppdrag){
  const A=leveransstegAndelar(steg,utf),titel=Object.fromEntries(steg.map(s=>[s.steg_id,s.titel]));
  let out='<p class="sk-summa" aria-label="Utförandelägen"><span class="sk-chip sk-auto">'+A.automatiskt+' av '+A.total+' automatiskt</span><span class="sk-chip sk-manuellt">'+A.manuellt_godkant+' manuellt godkänt</span><span class="sk-chip sk-blockerat">'+A.blockerat+' blockerat</span></p>'
   +'<p class="muted">'+(A.sjalvstandig?'Alla steg är automatiska.':'Projektet är inte självständigt så länge något steg är manuellt eller blockerat.')+' Zeus föreslår; bara du byter läge.</p>';
+ const forslag=steg.filter(leveransstegHarForslag);
+ if(forslag.length)out+='<div class="lev-alla"><p><strong>'+forslag.length+' steg väntar på ditt godkännande.</strong> Zeus förslag står vid varje steg.</p><button type="button" class="primary" data-lev-godkann-alla'+(leveransstegBusy?' disabled':'')+'>Godkänn Zeus förslag för alla '+forslag.length+' steg</button></div>';
  if(tid)out+='<p>Manuellt arbete: '+esc(Number(tid.aterkommande_min_manad||0).toLocaleString('sv-SE'))+' min i månaden återkommande · '+esc(tid.faktisk_min_30d||0)+' min kvitterat senaste 30 dagarna · '+esc(tid.faktisk_min_totalt||0)+' min totalt.</p>';
  out+='<ol class="lev-lista">'+steg.map(s=>{
   const vantar=(s.vantar_pa||[]).map(id=>titel[id]||'ett annat steg');
@@ -101,7 +112,7 @@ async function loadLeveranssteg(projectId){
   const utf=!u.error&&Array.isArray(u.data)&&u.data[0]&&schemaCheck(LEVERANSSTEG_SCHEMAS.utforande,u.data[0])?u.data[0]:null;
   const tid=!t.error&&Array.isArray(t.data)&&t.data[0]&&schemaCheck(LEVERANSSTEG_SCHEMAS.tid,t.data[0])?t.data[0]:null;
   const uppdrag=!q.error&&Array.isArray(q.data)?q.data.filter(x=>typeof x?.id==='string'&&typeof x.status==='string'):[];
-  host.innerHTML=leveransstegHtml(s.data,utf,tid,uppdrag);
+  leveransstegRader[projectId]=s.data;host.innerHTML=leveransstegHtml(s.data,utf,tid,uppdrag);
  }catch{if(generation===leveransstegGeneration)host.innerHTML=leveransstegHtml(null);}
 }
 async function leveransstegAnrop(fn,args,schemaKey,check,projectId,ok){
@@ -127,7 +138,29 @@ document.addEventListener('submit',e=>{
   p_detaljer:{ansvarig:v('ansvarig'),instruktion:v('instruktion').split('\n').map(x=>x.trim()).filter(Boolean),uppskattad_min:Number(v('uppskattad_min')),aterkommande:v('aterkommande'),verifiering:v('verifiering')}};
  return leveransstegBeslut(args,projectId,d=>'Det manuella arbetet är godkänt med ditt underlag (version '+d.version+').');
 });
+// Ett eller alla förslag. Varje steg prövas mot sin version; ett steg som ändrats under tiden hoppas över.
+async function leveransstegGodkannForslag(projectId,stegLista){
+ leveransstegBusy=true;let ok=0;const fel=[];
+ try{
+  for(const s of stegLista){
+   const args={p_steg:s.steg_id,p_lage:s.foreslaget_lage,p_motivering:leveransstegAutoMotivering(s.foreslaget_lage),p_version:Number(s.version)};
+   if(!schemaCheck(LEVERANSSTEG_SCHEMAS['besluta.args'],args)){fel.push(s.titel+': ogiltiga uppgifter');continue;}
+   try{const r=await sb.rpc('zeus_leveranssteg_besluta',args);
+    if(r.error){fel.push(s.titel+': '+String(r.error.message||'gick inte').replace(/^.*zeus_spärr:\s*/,'').slice(0,160));continue;}
+    if(!schemaCheck(LEVERANSSTEG_SCHEMAS['besluta.response'],r.data)||r.data.steg_id!==s.steg_id||r.data.lage!==s.foreslaget_lage){fel.push(s.titel+': svaret kunde inte bekräftas');continue;}
+    ok++;
+   }catch{fel.push(s.titel+': svaret kunde inte bekräftas');}
+  }
+  $('ideaMessage').textContent=(ok?ok+' steg godkända enligt Zeus förslag.':'Inget steg godkändes.')+(fel.length?' Inte godkända: '+fel.join('; ')+'. Uppdatera och försök igen.':'');
+ }finally{leveransstegBusy=false;await loadLeveranssteg(projectId);}
+}
 document.addEventListener('click',async e=>{
+ const g=e.target.closest('[data-lev-godkann],[data-lev-godkann-alla]');
+ if(g){if(leveransstegBusy)return;const projectId=g.closest('[data-leveranssteg]')?.dataset.leveranssteg;if(!projectId)return;
+  const rader=(leveransstegRader[projectId]||[]).filter(leveransstegHarForslag),val=g.dataset.levGodkann?rader.filter(s=>s.steg_id===g.dataset.levGodkann):rader;
+  if(!val.length)return;
+  if(!confirm('Godkänn Zeus förslag?\n\n'+val.map(s=>'• '+s.titel+': '+(LEVERANSSTEG_LAGE[s.foreslaget_lage]||s.foreslaget_lage)).join('\n')+'\n\nAutomatiska steg startar; manuella steg blir dina med Zeus instruktion.'))return;
+  return leveransstegGodkannForslag(projectId,val);}
  const b=e.target.closest('[data-lev-besluta],[data-lev-anta],[data-lev-kvittera],[data-lev-verifiera],[data-lev-period],[data-lev-koppla]');if(!b||leveransstegBusy)return;
  const projectId=b.closest('[data-leveranssteg]')?.dataset.leveranssteg;if(!projectId)return;
  if(b.dataset.levBesluta||b.dataset.levAnta){
