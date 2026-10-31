@@ -885,7 +885,8 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertIn("Godkänn Zeus förslag: Manuellt godkänt", p.inner_text(f"[data-lev-godkann='{stripe['steg_id']}']"))
         p.click(f"[data-lev-godkann='{stripe['steg_id']}']")
         p.wait_for_function("document.getElementById('ideaMessage').textContent.includes('1 steg godkända enligt Zeus förslag')", timeout=15000)
-        self.assertEqual(p.locator("[data-lev-godkann-alla]").count(), 0, "inga förslag kvar")
+        # Listan läses om efter beslutet; vänta på omladdningen i stället för att räkna direkt.
+        p.wait_for_selector("[data-lev-godkann-alla]", state="detached", timeout=15000)
         self.assertEqual((stripe["lage"], stripe["lage_version"], stripe["version"]), ("manuellt_godkant", 2, 2))
 
         # Kvittens och verifiering; steget som väntade kan sedan kvitteras.
