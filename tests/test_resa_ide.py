@@ -878,10 +878,15 @@ class ResaIdeFranFil(unittest.TestCase):
         produkt_sel = f"[data-lev-steg='{produkt['steg_id']}']"
         self.assertEqual(p.locator(produkt_sel + " [data-lev-kvittera]").count(), 0, "ett steg som väntar kan inte kvitteras")
 
-        # Ägaren godkänner det manuella arbetet med en motivering mot den version hon eller han såg.
-        self.dialogsvar = ["Jag skapar kontot själv, det är okej"]
-        p.click(f"[data-lev-besluta='{stripe['steg_id']}'][data-lage=manuellt_godkant]")
-        p.wait_for_function("document.getElementById('ideaMessage').textContent.includes('manuellt godkänt')", timeout=15000)
+        # Tobias 2026-10-31: "gör det enklare att godkänna stegen". Zeus förslag godkänns med ett klick;
+        # motiveringen sparas automatiskt och de andra lägena ligger under Ändra läge själv.
+        self.assertIn("1 steg väntar på ditt godkännande", text)
+        self.assertTrue(p.is_hidden(f"[data-lev-besluta='{stripe['steg_id']}'][data-lage=manuellt_godkant]"))
+        self.assertIn("Godkänn Zeus förslag: Manuellt godkänt", p.inner_text(f"[data-lev-godkann='{stripe['steg_id']}']"))
+        p.click(f"[data-lev-godkann='{stripe['steg_id']}']")
+        p.wait_for_function("document.getElementById('ideaMessage').textContent.includes('1 steg godkända enligt Zeus förslag')", timeout=15000)
+        # Listan läses om efter beslutet; vänta på omladdningen i stället för att räkna direkt.
+        p.wait_for_selector("[data-lev-godkann-alla]", state="detached", timeout=15000)
         self.assertEqual((stripe["lage"], stripe["lage_version"], stripe["version"]), ("manuellt_godkant", 2, 2))
 
         # Kvittens och verifiering; steget som väntade kan sedan kvitteras.
