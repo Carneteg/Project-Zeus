@@ -387,12 +387,6 @@ header{flex-wrap:wrap}
   #view-ideas .idea-decision-form .idea-budgets{grid-template-columns:1fr}
 }
 .project-delivery-warning{padding:10px 14px;color:var(--text);line-height:1.5}
-/* Acceptanskriterier som rullgardiner (2026-10-31). */
-.idea-kriterier-val{display:grid;gap:8px;margin:4px 0 12px;width:100%;min-width:0}
-.idea-kriterie-vald{margin:0;font-size:14px;color:var(--muted);line-height:1.4}
+/* Acceptanskriterier sätts automatiskt (2026-10-31). */
+.idea-kriterier-auto{display:grid;gap:6px;margin:4px 0 12px;width:100%;min-width:0}
 .idea-kriterier-rubrik{font-weight:600;color:var(--text);margin:0}
-.idea-kriterie-rad{display:grid;gap:6px;min-width:0}
-.idea-kriterie-rad label{display:grid!important;gap:4px;width:100%}
-.idea-kriterie-rad select,.idea-kriterie-rad input{width:100%;max-width:100%}
-.idea-kriterie-status{margin:4px 0 0;font-size:14px;color:var(--muted)}
-.idea-kriterie-status[data-ok="1"]{color:var(--ok)}

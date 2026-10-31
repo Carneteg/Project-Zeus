@@ -27,11 +27,11 @@ async function main(){
   assert(f.every(x=>x.length>=10&&x.length<=300));assert.equal(new Set(f).size,f.length);
   b.ctx.f=f;assert.deepEqual(b.run('ideaCriteria(f.slice(0,4).join("\\n"))'),f.slice(0,4),'förslagen klarar ideaCriteria');
   assert.deepEqual(b.run('ideaKriterieForslag("KÖR: rimligt")'),b.run('IDEA_KRITERIE_STANDARD'),'utan tester eller stoppvillkor: bara standardraderna');
-  assert.equal(b.run('ideaKriterieStatus("")'),'Inga kriterier valda ännu. Välj i minst tre rullgardiner.');
-  assert.equal(b.run('ideaKriterieStatus("Minst tio intervjuer\\nkort")'),'Ett eget kriterium är kortare än 10 tecken.');
-  assert.equal(b.run('ideaKriterieStatus("Minst tio intervjuer\\nMinst en betalsignal")'),'2 av minst 3 kriterier. Välj 1 till.');
-  assert.equal(b.run('ideaKriterieStatus("Minst tio intervjuer\\nMinst en betalsignal\\nKostnaden under taket")'),'3 kriterier, klart att godkänna.');
-  console.log('PASS acceptance-criteria suggestions come from the board verdict and pass validation');}
+  b.ctx.t=t;const a=b.run('ideaAutoKriterier(t)');
+  assert.deepEqual(a.slice(0,3),['Ca 10 problemintervjuer med team som betalar för Retool. Tobias godkänner varje meddelande, ca 0 kr, ca 1 vecka','Betalsignal: pilot, förbeställning eller betalt paket till angivet pris','Mätdemo och kostnadskalkyl efter separat beslut'],'testerna först');
+  assert.equal(a.length,5);assert(a[3].startsWith('Stoppa om '));b.ctx.a=a;assert.deepEqual(b.run('ideaCriteria(a.join("\\n"))'),a);
+  const s=b.run('ideaAutoKriterier("KÖR: rimligt")');assert.equal(s.length,3);b.ctx.s=s;assert.deepEqual(b.run('ideaCriteria(s.join("\\n"))'),s,'utan förslag: tre standardrader');
+  console.log('PASS acceptance criteria are set automatically from the board verdict and pass validation');}
  let b=setup();await b.run('loadIdeas()');assert(b.run('ideaCanApprove(ideaRows[0])'));assert(b.node('ideaDetail').innerHTML.indexOf('<h3>Domaren</h3>')<b.node('ideaDetail').innerHTML.indexOf('<h3>Styrelsen</h3>'));
  for(const status of ['analys','godkand','avslagen']){b.ctx.r={...row,status};assert(!b.run('ideaCanApprove(r)'));}
  b.ctx.r={...row,domare_utlatande:null};assert(!b.run('ideaCanApprove(r)'));console.log('PASS only completed board + judge permit approval');

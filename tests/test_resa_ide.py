@@ -54,6 +54,9 @@ KORT = {
     "efterfragan": [{"belagg": "Forumtrådar om missade samtal", "kalla": "Exempelkälla",
                      "url": "https://example.com/belagg"}],
 }
+AUTO_KRITERIER = ["Kostnaden överstiger aldrig den godkända budgeten",
+                  "Inga siffror eller prestandapåståenden publiceras utan källa eller mätning",
+                  "Resultatet redovisas med källor eller mätningar före nästa beslut"]
 KRITERIER = ["Köpknappen leder till Stripe", "Mobilvyn har inga horisontella rullister",
              "Priset syns ovanför vecket på desktop"]
 UTLATANDE = ("KÖR med villkor.\nEFFORT: S — en enkel sida\nTEKNISK SVÅRIGHET: LÅG — statisk sajt\n"
@@ -580,22 +583,17 @@ class ResaIdeFranFil(unittest.TestCase):
             self._fyll(f"[data-idea-budget={post}]", "0")  # fälten börjar tomma; 0 skrivs aktivt
         self.assertIn("max 300", p.inner_text("[data-idea-action=approve]"))
         p.check("[data-idea-mandat=publicera]")
-        p.click("[data-idea-action=approve]")
-        self.assertIn("acceptanskriterier", p.inner_text("[data-idea-field-error]"))  # utan kriterier skickas inget
-        self.assertNotIn(("POST", "/rest/v1/rpc/zeus_ide_godkann_kriterier"), self.db.anrop)
-        # Rullgardiner (Tobias 2026-10-31): tre egna kriterier via Skriv eget.
-        for i, k in enumerate(KRITERIER):
-            p.select_option(f"[data-idea-kriterie-val=\"{i}\"]", "egen")
-            self._fyll(f"[data-idea-kriterie-egen=\"{i}\"]", k)
+        # Acceptanskriterierna sätts automatiskt (Tobias 2026-10-31); inget att fylla i.
+        self.assertEqual(p.locator("#ideaDetail .idea-kriterier-auto li").count(), 3)
         self._fyll("[data-idea-designref]", "https://example.com/referens.png")
         p.click("[data-idea-action=approve]")
         p.wait_for_selector("#ideaDetail [data-idea-status=godkand]", timeout=15000)
         self.assertIn("Godkännandet är sparat", p.inner_text("#ideaMessage"))
         ide = self.db.ideer[0]
         self.assertEqual((ide["status"], ide["budget_bygge_sek"], ide["mandat"]), ("godkand", 300, ["publicera"]))
-        self.assertEqual((ide["acceptanskriterier"], ide["designreferens"]), (KRITERIER, "https://example.com/referens.png"))
+        self.assertEqual((ide["acceptanskriterier"], ide["designreferens"]), (AUTO_KRITERIER, "https://example.com/referens.png"))
         p.wait_for_selector("#ideaDetail .idea-criteria", timeout=15000)
-        self.assertIn(KRITERIER[0], p.inner_text("#ideaDetail .idea-criteria"))
+        self.assertIn(AUTO_KRITERIER[0], p.inner_text("#ideaDetail .idea-criteria"))
 
         # 123: efter godkännandet ritar Zeus systemkartan; den visas i idén och stoppar inte bygget.
         p.wait_for_function("document.querySelector('[data-systemkarta]')?.textContent.includes('Ingen systemkarta')"
@@ -1069,9 +1067,9 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertEqual(self.utat, [])
         self.assertEqual(self.fel, [])
 
-    def test_acceptance_criteria_are_chosen_in_dropdowns(self):
-        """Tobias 2026-10-31: "det blir för rörigt, snarare hellre drop downs". Kriterium 1–5 är rullgardiner
-        med Styrelsens nästa tester och stoppvillkor; Skriv eget öppnar ett fält; status säger vad som saknas."""
+    def test_acceptance_criteria_are_set_automatically(self):
+        """Tobias 2026-10-31: "jag tycker inte jag skall behöva ange acceptanskriterier alls". Kriterierna
+        visas som en lista ur Styrelsens nästa tester och stoppvillkor och skickas med godkännandet."""
         p = self.page
         self._logga_in()
         self._ladda_upp("En idé med Styrelsens förslag.")
@@ -1085,29 +1083,21 @@ class ResaIdeFranFil(unittest.TestCase):
                        "(2) En betalsignal i form av pilot eller förbeställning. (3) Mätdemo efter separat beslut."))
         p.click("#ideaUploadRefresh")
         self._visa_ide()
-        p.wait_for_selector("[data-idea-kriterie-val=\"0\"]", timeout=15000)
-        self.assertEqual(p.locator("[data-idea-kriterie-val]").count(), 5)
+        p.wait_for_selector("#ideaDetail .idea-kriterier-auto li", timeout=15000)
+        self.assertEqual(p.locator("#ideaDetail .idea-kriterier-auto select, #ideaDetail [data-idea-kriterie-val]").count(), 0, "inga rullgardiner")
         self.assertTrue(p.is_hidden("[data-idea-kriterier]"), "ingen fritextruta")
-        self.assertIn("Inga kriterier valda", p.inner_text("[data-idea-kriterie-status]"))
-        val = p.locator("[data-idea-kriterie-val=\"0\"] option").all_inner_texts()
-        self.assertIn("Stoppa om färre än 3 av 10 team känner igen problemet", val)
-        self.assertIn("Tio problemintervjuer med betalande team", val)
-        self.assertEqual(val[-1], "Skriv eget…")
-        p.select_option("[data-idea-kriterie-val=\"0\"]", label="Tio problemintervjuer med betalande team")
-        p.select_option("[data-idea-kriterie-val=\"1\"]", label="Stoppa om färre än 3 av 10 team känner igen problemet")
-        self.assertIn("2 av minst 3", p.inner_text("[data-idea-kriterie-status]"))
-        self.assertTrue(p.is_hidden("[data-idea-kriterie-egen=\"2\"]"))
-        p.select_option("[data-idea-kriterie-val=\"2\"]", "egen")
-        self.assertTrue(p.is_visible("[data-idea-kriterie-egen=\"2\"]"))
-        self._fyll("[data-idea-kriterie-egen=\"2\"]", "Landningssidan har minst 15 anmälningar")
-        self.assertIn("3 kriterier, klart att godkänna", p.inner_text("[data-idea-kriterie-status]"))
-        self.assertIn("3 st, låses i mandatet", p.inner_text("[data-idea-summary]"))
-        self.assertEqual(p.input_value("[data-idea-kriterier]").split("\n"),
-                         ["Tio problemintervjuer med betalande team",
-                          "Stoppa om färre än 3 av 10 team känner igen problemet",
-                          "Landningssidan har minst 15 anmälningar"])
-        p.select_option("[data-idea-kriterie-val=\"3\"]", label="Tio problemintervjuer med betalande team")
-        self.assertIn("valt två gånger", p.inner_text("[data-idea-kriterie-status]"))
+        punkter = p.locator("#ideaDetail .idea-kriterier-auto li").all_inner_texts()
+        self.assertEqual(punkter, ["Tio problemintervjuer med betalande team",
+                                   "En betalsignal i form av pilot eller förbeställning",
+                                   "Mätdemo efter separat beslut",
+                                   "Stoppa om färre än 3 av 10 team känner igen problemet",
+                                   "Stoppa om kostnad över 500 kr/mån"])
+        self.assertIn("5 st, sätts automatiskt", p.inner_text("[data-idea-summary]"))
+        for post in ("bygge", "verktyg", "annonser", "utskick"):
+            self._fyll(f"[data-idea-budget={post}]", "0")
+        p.click("[data-idea-action=approve]")
+        p.wait_for_selector("#ideaDetail [data-idea-status=godkand]", timeout=15000)
+        self.assertEqual(self.db.ideer[0]["acceptanskriterier"], punkter)
         self.assertEqual(self.fel, [])
 
     def test_rejected_idea_lands_in_the_archive(self):
