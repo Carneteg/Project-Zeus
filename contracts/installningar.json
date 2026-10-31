@@ -202,6 +202,22 @@
       "anmarkning": "Högsta belopp i boardens begäran om mer pengar. Tobias beviljar högst det begärda; beviljat gäller bara månaden."
     },
     {
+      "id": "ide.underlag_budget_sek",
+      "omrade": "budgetar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "ide.underlag_budget_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Budget",
+        "falt": "ide.underlag_budget_sek"
+      },
+      "angra": true,
+      "status": "migration 184",
+      "sites": "att_bygga",
+      "anmarkning": "Budget för analysen av ett idéunderlag eller en komplettering ([IDÉUNDERLAG]) (Tobias 2026-10-31, 25 kr). Övriga uppdrag får standardbudgeten."
+    },
+    {
       "id": "uppdrag.budget",
       "omrade": "budgetar",
       "kalla": {
