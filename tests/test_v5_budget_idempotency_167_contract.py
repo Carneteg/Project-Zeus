@@ -211,9 +211,11 @@ class V5BudgetIdempotency167Contract(unittest.TestCase):
             self.assertIn(fragment, CONCURRENCY)
         self.assertIn('sh "$DIR/v5_budget_idempotency_167.sh"', SELFTEST)
 
-    def test_status_keeps_dependency_order_and_marks_167_not_deployed(self):
-        self.assertIn("167", STATUS["ej_i_drift"])
-        self.assertNotIn("167", STATUS["i_drift"])
+    def test_status_keeps_dependency_order_and_marks_167_deployed(self):
+        # 167 installerades 2026-10-27 16:52 UTC utan kvitto; avstämt i
+        # docs/reviews/MIGRATION-162-170-AVSTAMNING-20261031.md (lagrad SQL = filen).
+        self.assertIn("167", STATUS["i_drift"])
+        self.assertNotIn("167", STATUS["ej_i_drift"])
         self.assertIn("163/164/165/166", STATUS["driftordning"]["167"])
 
     def test_acl_is_private_and_selftest_is_present(self):
