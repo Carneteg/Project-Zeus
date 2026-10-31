@@ -27,9 +27,9 @@ async function main(){
   assert(f.every(x=>x.length>=10&&x.length<=300));assert.equal(new Set(f).size,f.length);
   b.ctx.f=f;assert.deepEqual(b.run('ideaCriteria(f.slice(0,4).join("\\n"))'),f.slice(0,4),'förslagen klarar ideaCriteria');
   assert.deepEqual(b.run('ideaKriterieForslag("KÖR: rimligt")'),b.run('IDEA_KRITERIE_STANDARD'),'utan tester eller stoppvillkor: bara standardraderna');
-  assert.equal(b.run('ideaKriterieStatus("")'),'Inga kriterier ännu. Välj 3–5 förslag nedan eller skriv egna, ett per rad.');
-  assert.equal(b.run('ideaKriterieStatus("Minst tio intervjuer\\nkort")'),'Rad 2 är kortare än 10 tecken.');
-  assert.equal(b.run('ideaKriterieStatus("Minst tio intervjuer\\nMinst en betalsignal")'),'2 av minst 3 kriterier. Välj eller skriv 1 till.');
+  assert.equal(b.run('ideaKriterieStatus("")'),'Inga kriterier valda ännu. Välj i minst tre rullgardiner.');
+  assert.equal(b.run('ideaKriterieStatus("Minst tio intervjuer\\nkort")'),'Ett eget kriterium är kortare än 10 tecken.');
+  assert.equal(b.run('ideaKriterieStatus("Minst tio intervjuer\\nMinst en betalsignal")'),'2 av minst 3 kriterier. Välj 1 till.');
   assert.equal(b.run('ideaKriterieStatus("Minst tio intervjuer\\nMinst en betalsignal\\nKostnaden under taket")'),'3 kriterier, klart att godkänna.');
   console.log('PASS acceptance-criteria suggestions come from the board verdict and pass validation');}
  let b=setup();await b.run('loadIdeas()');assert(b.run('ideaCanApprove(ideaRows[0])'));assert(b.node('ideaDetail').innerHTML.indexOf('<h3>Domaren</h3>')<b.node('ideaDetail').innerHTML.indexOf('<h3>Styrelsen</h3>'));

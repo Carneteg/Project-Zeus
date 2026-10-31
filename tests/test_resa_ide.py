@@ -583,7 +583,10 @@ class ResaIdeFranFil(unittest.TestCase):
         p.click("[data-idea-action=approve]")
         self.assertIn("acceptanskriterier", p.inner_text("[data-idea-field-error]"))  # utan kriterier skickas inget
         self.assertNotIn(("POST", "/rest/v1/rpc/zeus_ide_godkann_kriterier"), self.db.anrop)
-        self._fyll("[data-idea-kriterier]", "\n".join(KRITERIER))
+        # Rullgardiner (Tobias 2026-10-31): tre egna kriterier via Skriv eget.
+        for i, k in enumerate(KRITERIER):
+            p.select_option(f"[data-idea-kriterie-val=\"{i}\"]", "egen")
+            self._fyll(f"[data-idea-kriterie-egen=\"{i}\"]", k)
         self._fyll("[data-idea-designref]", "https://example.com/referens.png")
         p.click("[data-idea-action=approve]")
         p.wait_for_selector("#ideaDetail [data-idea-status=godkand]", timeout=15000)
@@ -1066,9 +1069,9 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertEqual(self.utat, [])
         self.assertEqual(self.fel, [])
 
-    def test_acceptance_criteria_can_be_picked_from_the_board_suggestions(self):
-        """Tobias 2026-10-31: "kan denna göras enklare? nu är det väldigt oklart vad jag skall skriva här".
-        Styrelsens nästa tester och stoppvillkor blir kryssrutor som fyller rutan; status säger vad som saknas."""
+    def test_acceptance_criteria_are_chosen_in_dropdowns(self):
+        """Tobias 2026-10-31: "det blir för rörigt, snarare hellre drop downs". Kriterium 1–5 är rullgardiner
+        med Styrelsens nästa tester och stoppvillkor; Skriv eget öppnar ett fält; status säger vad som saknas."""
         p = self.page
         self._logga_in()
         self._ladda_upp("En idé med Styrelsens förslag.")
@@ -1082,20 +1085,29 @@ class ResaIdeFranFil(unittest.TestCase):
                        "(2) En betalsignal i form av pilot eller förbeställning. (3) Mätdemo efter separat beslut."))
         p.click("#ideaUploadRefresh")
         self._visa_ide()
-        p.wait_for_selector("[data-idea-kriterie-forslag]", timeout=15000)
-        self.assertIn("Inga kriterier ännu", p.inner_text("[data-idea-kriterie-status]"))
-        etiketter = p.locator(".idea-kriterie-forslag label").all_inner_texts()
-        self.assertIn("Stoppa om färre än 3 av 10 team känner igen problemet", [e.strip() for e in etiketter])
-        for i in range(3):
-            p.check("[data-idea-kriterie-forslag=\"%d\"]" % i)
-        rader = p.input_value("[data-idea-kriterier]").split("\n")
-        self.assertEqual(len(rader), 3)
-        self.assertEqual(rader[0], "Stoppa om färre än 3 av 10 team känner igen problemet")
+        p.wait_for_selector("[data-idea-kriterie-val=\"0\"]", timeout=15000)
+        self.assertEqual(p.locator("[data-idea-kriterie-val]").count(), 5)
+        self.assertTrue(p.is_hidden("[data-idea-kriterier]"), "ingen fritextruta")
+        self.assertIn("Inga kriterier valda", p.inner_text("[data-idea-kriterie-status]"))
+        val = p.locator("[data-idea-kriterie-val=\"0\"] option").all_inner_texts()
+        self.assertIn("Stoppa om färre än 3 av 10 team känner igen problemet", val)
+        self.assertIn("Tio problemintervjuer med betalande team", val)
+        self.assertEqual(val[-1], "Skriv eget…")
+        p.select_option("[data-idea-kriterie-val=\"0\"]", label="Tio problemintervjuer med betalande team")
+        p.select_option("[data-idea-kriterie-val=\"1\"]", label="Stoppa om färre än 3 av 10 team känner igen problemet")
+        self.assertIn("2 av minst 3", p.inner_text("[data-idea-kriterie-status]"))
+        self.assertTrue(p.is_hidden("[data-idea-kriterie-egen=\"2\"]"))
+        p.select_option("[data-idea-kriterie-val=\"2\"]", "egen")
+        self.assertTrue(p.is_visible("[data-idea-kriterie-egen=\"2\"]"))
+        self._fyll("[data-idea-kriterie-egen=\"2\"]", "Landningssidan har minst 15 anmälningar")
         self.assertIn("3 kriterier, klart att godkänna", p.inner_text("[data-idea-kriterie-status]"))
         self.assertIn("3 st, låses i mandatet", p.inner_text("[data-idea-summary]"))
-        p.uncheck("[data-idea-kriterie-forslag=\"1\"]")
-        self.assertEqual(len(p.input_value("[data-idea-kriterier]").split("\n")), 2)
-        self.assertIn("2 av minst 3", p.inner_text("[data-idea-kriterie-status]"))
+        self.assertEqual(p.input_value("[data-idea-kriterier]").split("\n"),
+                         ["Tio problemintervjuer med betalande team",
+                          "Stoppa om färre än 3 av 10 team känner igen problemet",
+                          "Landningssidan har minst 15 anmälningar"])
+        p.select_option("[data-idea-kriterie-val=\"3\"]", label="Tio problemintervjuer med betalande team")
+        self.assertIn("valt två gånger", p.inner_text("[data-idea-kriterie-status]"))
         self.assertEqual(self.fel, [])
 
     def test_rejected_idea_lands_in_the_archive(self):
