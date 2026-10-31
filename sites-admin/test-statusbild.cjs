@@ -34,6 +34,12 @@ assert(out.includes('Inte kontrollerat ännu'));assert(out.includes('Okänt räk
 t=setup({thinData:{zeus_felko:{rows:[],error:true},zeus_uppdrag_blockerade:ok,zeus_projekt_drift:ok,zeus_selftest_logg:{rows:[],error:true}}});t.run('renderBlockers()');out=t.node('blockerBody').innerHTML;
 assert(out.includes('fastnade uppdrag, självtesterna'));assert(!out.includes('Inga aktuella blockerare'));
 console.log('PASS unread sources are shown as unknown, never as healthy');
+// 131 inte installerad: en saknad vy är ingen okänd kontroll (Tobias 2026-10-31, "fixa översikten").
+t=setup({thinData:{zeus_felko:ok,zeus_uppdrag_blockerade:{rows:[],error:true,saknas:true},zeus_projekt_drift:ok,zeus_selftest_logg:{rows:[tests.rows[0]],error:false}}});
+assert(!t.run('statusBlockers()').unknown.includes('väntande uppdrag'),'saknad vy räknas inte som okänd');
+t=setup({thinData:{zeus_felko:ok,zeus_uppdrag_blockerade:{rows:[],error:true},zeus_projekt_drift:ok,zeus_selftest_logg:{rows:[tests.rows[0]],error:false}}});
+assert(t.run('statusBlockers()').unknown.includes('väntande uppdrag'),'ett verkligt läsfel är fortfarande okänt');
+console.log('PASS a view that is not installed is not reported as an unknown check');
 t=setup({thinData:{zeus_felko:ok,zeus_uppdrag_blockerade:ok,zeus_projekt_drift:ok,zeus_selftest_logg:{rows:[tests.rows[0]],error:false}}});t.node('cloudState').textContent='Aktiverad · senaste kontakt nu';t.run('renderBlockers()');
 assert.equal(t.node('blockerBody').innerHTML,'<p>Inga aktuella blockerare bland fastnade uppdrag, kön, projekten, filanalyserna eller nattens självtester.</p>');
 t=setup({thinData:{zeus_felko:{rows:[{arbetsyta:'zeus',mal:'<script>x</script>'}],error:false},zeus_uppdrag_blockerade:{rows:[{arbetsyta:'zeus',orsak:'<img src=x onerror=1>'}],error:false},zeus_projekt_drift:ok,zeus_selftest_logg:{rows:[{funktion:'<img onerror=1>',ok:0,totalt:1,kord_at:'x'}],error:false}}});t.run('renderBlockers()');

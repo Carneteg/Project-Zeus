@@ -2619,6 +2619,8 @@ async function thinRead(table){
   if(['zeus_model_locks','agent_schedules','zeus_vaxel_statistik','zeus_vaxel_log'].includes(table))q=q.eq('workspace_id',thinWorkspace.id);
   if(['zeus_installning_logg','zeus_vaxel_log','zeus_bygguppdrag'].includes(table))q=q.order('created_at',{ascending:false}).limit(100);
   const {data,error}=await q;
+  // En vy som inte finns i databasen (migrationen är inte installerad) är inte ett läsfel: funktionen finns inte än.
+  if(error&&(error.code==='PGRST205'||error.code==='42P01'))return {rows:[],error:true,saknas:true};
   if(error||!Array.isArray(data))return {rows:[],error:true};
   if(VIEW_SCHEMAS[table]&&data.some(row=>!schemaCheck(VIEW_SCHEMAS[table],row)))return {rows:[],error:true};
   return {rows:data.filter(r=>rowScope(table,r)),error:false};
@@ -5304,7 +5306,7 @@ document.addEventListener('click',e=>{const a=e.target.closest?.('a[href^="#"]')
 $('syncRetry').onclick=()=>refreshAll();
 
 // ---------- End focused navigation ----------
-const SITE_BUILD = "2026-10-31-kommandobryggan-steg-ettklick-v1";
+const SITE_BUILD = "2026-10-31-kommandobryggan-oversikt-steg-v1";
 $("siteVersion").textContent=SITE_BUILD;
 setInterval(async () => {
   if (document.hidden) return;
@@ -5564,7 +5566,9 @@ function statusBlockers(){
   if(forlopp&&!forlopp.error&&typeof projektByggLage==='function')for(const r of forlopp.rows.filter(r=>blockerAktivtProjekt(r.project_id))){const l=projektByggLage(r);if(l)current.push({text:'Projekt '+r.projekt+': bygget misslyckades och ingen körning pågår. '+l.orsak+(l.moln?' '+l.moln:''),href:'#card-project-v2'});}
   // 131: väntande uppdrag som ingen aktiv worker kan ta, med orsaken från databasen.
   const blocked=data.zeus_uppdrag_blockerade;
-  if(!blocked||blocked.error)unknown.push('väntande uppdrag');
+  // 131 är inte installerad i alla databaser; en saknad vy är ingen okänd kontroll (Tobias 2026-10-31).
+  if(blocked?.saknas){}
+  else if(!blocked||blocked.error)unknown.push('väntande uppdrag');
   else{const groups=new Map();for(const r of blocked.rows.filter(r=>rowScope('zeus_uppdrag_blockerade',r))){groups.set(r.orsak,(groups.get(r.orsak)||0)+1);}
    for(const [orsak,n] of groups)current.push({text:n+(n===1?' uppdrag kan inte starta: ':' uppdrag kan inte starta: ')+orsak,href:'#card-drift'});}
   const projects=data.zeus_projekt_drift;
@@ -5853,7 +5857,7 @@ async function leveransstegGodkannForslag(projectId,stegLista){
    }catch{fel.push(s.titel+': svaret kunde inte bekräftas');}
   }
   $('ideaMessage').textContent=(ok?ok+' steg godkända enligt Zeus förslag.':'Inget steg godkändes.')+(fel.length?' Inte godkända: '+fel.join('; ')+'. Uppdatera och försök igen.':'');
- }finally{leveransstegBusy=false;await loadLeveranssteg(projectId);}
+ }finally{leveransstegBusy=false;await loadLeveranssteg(projectId);if(typeof loadOversiktSteg==='function')loadOversiktSteg(true);}
 }
 document.addEventListener('click',async e=>{
  const g=e.target.closest('[data-lev-godkann],[data-lev-godkann-alla]');
@@ -7530,6 +7534,8 @@ projektOversiktHtml=function(project){
 // visar "Uppdaterad HH:MM". Bara visning; inga nya skrivningar.
 
 // En rad per beslut. Varje rad: {lage, chip, text, underlag, href, atgard}. null-källor räknas som okända.
+// undefined = inte läst än, null = läsfel, annars [{project_id, projekt, n}].
+let oversiktSteg,oversiktStegLast=0;
 function oversiktBeslut(){
  const rader=[],okanda=[];
  const ideerKlara=typeof ideaReady!=='undefined'&&ideaReady;
@@ -7548,12 +7554,15 @@ function oversiktBeslut(){
   for(const x of b.current)rader.push({lage:'fastnat',chip:'Fastnat',text:x.text,underlag:'',href:x.href,atgard:'Åtgärda'});
   if(b.unknown.length)okanda.push(...b.unknown);
  }
+ // Leveranssteg som väntar på ägarens godkännande, ett per projekt (Tobias 2026-10-31: "fixa översikten").
+ if(oversiktSteg===null)okanda.push('leveranssteg');
+ else if(Array.isArray(oversiktSteg))for(const g of oversiktSteg)rader.push({lage:'behover-dig',chip:'Behöver dig',text:g.projekt||'Projekt',underlag:g.n+(g.n===1?' leveranssteg väntar':' leveranssteg väntar')+' på ditt godkännande. Zeus har föreslagit hur varje steg ska utföras.',href:'#ideas',atgard:'Godkänn steg',steg:g.project_id});
  if(typeof commandApprovalCount==='undefined'||commandApprovalCount===null)okanda.push('uppdragsgodkännanden');
  if(!(typeof PF!=='undefined'&&PF.loaded===true&&Array.isArray(PF.requests)))okanda.push('projektbeslut');
  return {rader,okanda};
 }
 function oversiktBeslutHtml(b){
- const rad=r=>'<li class="beslut-rad"><span class="statuschip '+esc(r.lage)+'">'+esc(r.chip)+'</span><div><b>'+esc(r.text)+'</b>'+(r.underlag?'<small>'+esc(r.underlag)+'</small>':'')+'</div><a class="beslut-atgard" href="'+esc(r.href)+'">'+esc(r.atgard)+'</a></li>';
+ const rad=r=>'<li class="beslut-rad"><span class="statuschip '+esc(r.lage)+'">'+esc(r.chip)+'</span><div><b>'+esc(r.text)+'</b>'+(r.underlag?'<small>'+esc(r.underlag)+'</small>':'')+'</div><a class="beslut-atgard" href="'+esc(r.href)+'"'+(r.steg?' data-oversikt-steg="'+esc(r.steg)+'"':'')+'>'+esc(r.atgard)+'</a></li>';
  let html=b.rader.length?'<ul class="beslut-lista">'+b.rader.map(rad).join('')+'</ul>':'';
  if(b.okanda.length)html+='<p class="muted">Kunde inte kontrollera '+esc(b.okanda.join(', '))+'. Okänt räknas inte som att inget väntar.</p>';
  return html;
@@ -7588,6 +7597,26 @@ function oversiktSiffror(){
 }
 
 // ---------- Översikt DOM ----------
+async function loadOversiktSteg(force=false){
+ if(!force&&Date.now()-oversiktStegLast<15000)return;oversiktStegLast=Date.now();
+ try{
+  const r=await sb.from('zeus_leveranssteg_status').select('steg_id,project_id,projekt,lage,foreslaget_lage,agarbeslutat,status').limit(500);
+  if(r.error||!Array.isArray(r.data))throw Error('read');
+  const per=new Map();
+  for(const s of r.data){if(typeof s?.project_id!=='string'||s.agarbeslutat!==false||!s.foreslaget_lage||s.foreslaget_lage===s.lage||['klar','kvitterad'].includes(s.status))continue;
+   const g=per.get(s.project_id)||{project_id:s.project_id,projekt:String(s.projekt||''),n:0};g.n++;per.set(s.project_id,g);}
+  oversiktSteg=[...per.values()];
+ }catch{oversiktSteg=null;}
+ oversiktRita();
+}
+// Godkänn steg: öppna projektets godkända idé i Idéer och scrolla till leveransstegen.
+document.addEventListener('click',e=>{
+ const a=e.target.closest?.('[data-oversikt-steg]');if(!a||typeof ideaRows==='undefined')return;
+ const ide=ideaRows.find(x=>x.project_id===a.dataset.oversiktSteg);if(!ide)return;
+ ideaTab='godkand';ideaTabValdAvAnvandaren=true;ideaSelected=ide.ide_id;ideaEditing=false;
+ setTimeout(()=>{renderIdeas(true);let n=0;const t=setInterval(()=>{const el=document.querySelector('[data-leveranssteg] .lev-lista');if(el||++n>40){clearInterval(t);el?.closest('[data-leveranssteg]')?.scrollIntoView({block:'start',behavior:'smooth'});}},250);},0);
+});
+
 function oversiktOrdna(){
  const vy=$('view-overview');if(!vy||vy.dataset.slice4)return;
  const nasta=vy.querySelector(':scope > .ux-nasta'),genvagar=vy.querySelector(':scope > .command-shortcuts'),hinder=$('card-blockers'),attention=$('attention');
@@ -7661,7 +7690,7 @@ renderQueue=function(){const r=_oversiktRenderQueue.apply(this,arguments);oversi
 const _oversiktLoadApprovals=loadApprovals;
 loadApprovals=async function(){const r=await _oversiktLoadApprovals.apply(this,arguments);oversiktRita();return r;};
 const _oversiktRefreshAll=refreshAll;
-refreshAll=async function(){const r=await _oversiktRefreshAll.apply(this,arguments);oversiktUppdaterad();oversiktRita();return r;};
+refreshAll=async function(){const r=await _oversiktRefreshAll.apply(this,arguments);oversiktUppdaterad();oversiktRita();loadOversiktSteg();return r;};
 oversiktOrdna();
 // ---------- End översikt ----------
 // ---------- Uppdrag (design v2) ----------

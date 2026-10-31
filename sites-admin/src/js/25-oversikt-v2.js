@@ -9,6 +9,8 @@
 // visar "Uppdaterad HH:MM". Bara visning; inga nya skrivningar.
 
 // En rad per beslut. Varje rad: {lage, chip, text, underlag, href, atgard}. null-källor räknas som okända.
+// undefined = inte läst än, null = läsfel, annars [{project_id, projekt, n}].
+let oversiktSteg,oversiktStegLast=0;
 function oversiktBeslut(){
  const rader=[],okanda=[];
  const ideerKlara=typeof ideaReady!=='undefined'&&ideaReady;
@@ -27,12 +29,15 @@ function oversiktBeslut(){
   for(const x of b.current)rader.push({lage:'fastnat',chip:'Fastnat',text:x.text,underlag:'',href:x.href,atgard:'Åtgärda'});
   if(b.unknown.length)okanda.push(...b.unknown);
  }
+ // Leveranssteg som väntar på ägarens godkännande, ett per projekt (Tobias 2026-10-31: "fixa översikten").
+ if(oversiktSteg===null)okanda.push('leveranssteg');
+ else if(Array.isArray(oversiktSteg))for(const g of oversiktSteg)rader.push({lage:'behover-dig',chip:'Behöver dig',text:g.projekt||'Projekt',underlag:g.n+(g.n===1?' leveranssteg väntar':' leveranssteg väntar')+' på ditt godkännande. Zeus har föreslagit hur varje steg ska utföras.',href:'#ideas',atgard:'Godkänn steg',steg:g.project_id});
  if(typeof commandApprovalCount==='undefined'||commandApprovalCount===null)okanda.push('uppdragsgodkännanden');
  if(!(typeof PF!=='undefined'&&PF.loaded===true&&Array.isArray(PF.requests)))okanda.push('projektbeslut');
  return {rader,okanda};
 }
 function oversiktBeslutHtml(b){
- const rad=r=>'<li class="beslut-rad"><span class="statuschip '+esc(r.lage)+'">'+esc(r.chip)+'</span><div><b>'+esc(r.text)+'</b>'+(r.underlag?'<small>'+esc(r.underlag)+'</small>':'')+'</div><a class="beslut-atgard" href="'+esc(r.href)+'">'+esc(r.atgard)+'</a></li>';
+ const rad=r=>'<li class="beslut-rad"><span class="statuschip '+esc(r.lage)+'">'+esc(r.chip)+'</span><div><b>'+esc(r.text)+'</b>'+(r.underlag?'<small>'+esc(r.underlag)+'</small>':'')+'</div><a class="beslut-atgard" href="'+esc(r.href)+'"'+(r.steg?' data-oversikt-steg="'+esc(r.steg)+'"':'')+'>'+esc(r.atgard)+'</a></li>';
  let html=b.rader.length?'<ul class="beslut-lista">'+b.rader.map(rad).join('')+'</ul>':'';
  if(b.okanda.length)html+='<p class="muted">Kunde inte kontrollera '+esc(b.okanda.join(', '))+'. Okänt räknas inte som att inget väntar.</p>';
  return html;
@@ -67,6 +72,26 @@ function oversiktSiffror(){
 }
 
 // ---------- Översikt DOM ----------
+async function loadOversiktSteg(force=false){
+ if(!force&&Date.now()-oversiktStegLast<15000)return;oversiktStegLast=Date.now();
+ try{
+  const r=await sb.from('zeus_leveranssteg_status').select('steg_id,project_id,projekt,lage,foreslaget_lage,agarbeslutat,status').limit(500);
+  if(r.error||!Array.isArray(r.data))throw Error('read');
+  const per=new Map();
+  for(const s of r.data){if(typeof s?.project_id!=='string'||s.agarbeslutat!==false||!s.foreslaget_lage||s.foreslaget_lage===s.lage||['klar','kvitterad'].includes(s.status))continue;
+   const g=per.get(s.project_id)||{project_id:s.project_id,projekt:String(s.projekt||''),n:0};g.n++;per.set(s.project_id,g);}
+  oversiktSteg=[...per.values()];
+ }catch{oversiktSteg=null;}
+ oversiktRita();
+}
+// Godkänn steg: öppna projektets godkända idé i Idéer och scrolla till leveransstegen.
+document.addEventListener('click',e=>{
+ const a=e.target.closest?.('[data-oversikt-steg]');if(!a||typeof ideaRows==='undefined')return;
+ const ide=ideaRows.find(x=>x.project_id===a.dataset.oversiktSteg);if(!ide)return;
+ ideaTab='godkand';ideaTabValdAvAnvandaren=true;ideaSelected=ide.ide_id;ideaEditing=false;
+ setTimeout(()=>{renderIdeas(true);let n=0;const t=setInterval(()=>{const el=document.querySelector('[data-leveranssteg] .lev-lista');if(el||++n>40){clearInterval(t);el?.closest('[data-leveranssteg]')?.scrollIntoView({block:'start',behavior:'smooth'});}},250);},0);
+});
+
 function oversiktOrdna(){
  const vy=$('view-overview');if(!vy||vy.dataset.slice4)return;
  const nasta=vy.querySelector(':scope > .ux-nasta'),genvagar=vy.querySelector(':scope > .command-shortcuts'),hinder=$('card-blockers'),attention=$('attention');
@@ -140,6 +165,6 @@ renderQueue=function(){const r=_oversiktRenderQueue.apply(this,arguments);oversi
 const _oversiktLoadApprovals=loadApprovals;
 loadApprovals=async function(){const r=await _oversiktLoadApprovals.apply(this,arguments);oversiktRita();return r;};
 const _oversiktRefreshAll=refreshAll;
-refreshAll=async function(){const r=await _oversiktRefreshAll.apply(this,arguments);oversiktUppdaterad();oversiktRita();return r;};
+refreshAll=async function(){const r=await _oversiktRefreshAll.apply(this,arguments);oversiktUppdaterad();oversiktRita();loadOversiktSteg();return r;};
 oversiktOrdna();
 // ---------- End översikt ----------
