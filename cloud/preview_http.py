@@ -84,8 +84,12 @@ def bounded_request(host, path, headers, maximum, *, method='GET', body=None):
 def bounded_infrastructure_request(host, path, headers, maximum, *, method='GET', body=None):
     """Only bootstrap README PUT and non-force product main ref PATCH are added."""
     if method == 'PUT':
-        if (host != 'api.github.com' or not isinstance(path, str) or not re.fullmatch(
-                r'/repos/Carneteg/zeus-produkter/contents/README\.md', path)):
+        # 186: also the create-only project marker in a project's own repository (never Carneteg).
+        own = isinstance(path, str) and re.fullmatch(
+            r'/repos/([A-Za-z0-9][A-Za-z0-9-]{0,38})/[a-z0-9][a-z0-9-]{1,28}[a-z0-9]/contents/ZEUS-PROJECT\.json', path)
+        if (host != 'api.github.com' or not isinstance(path, str) or not (re.fullmatch(
+                r'/repos/Carneteg/zeus-produkter/contents/README\.md', path)
+                or (own and own.group(1).lower() != 'carneteg'))):
             raise PublicationPending('Infrastructure HTTP operation denied')
         return _bounded_request(host, path, headers, maximum, method=method, body=body,
                                 methods=('PUT',))

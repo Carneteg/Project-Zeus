@@ -1,0 +1,104 @@
+"""Short-lived installation token for the GitHub App "Zeus byggare" (migration 186, step 1b).
+
+The app is installed only in the projects' own organisation, never on Carneteg/Project-Zeus.
+The private key comes from the workflow environment, is written to a 0600 temporary file only
+for the openssl signature and is removed immediately. Neither the key nor any token is logged
+or returned in an error. No third-party action or package is needed: openssl is part of the
+GitHub-hosted runner.
+"""
+import base64
+import json
+import os
+import re
+import subprocess
+import tempfile
+import time
+
+from cloud.preview_http import bounded_request
+
+ORG = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}')
+APP_ID = re.compile(r'[1-9][0-9]{0,15}')
+# Provisioning needs to create the repository; a build later needs only Contents for one repository.
+PROVISION_PERMISSIONS = {'administration': 'write', 'contents': 'write', 'metadata': 'read'}
+
+
+class AppTokenError(Exception):
+    """Carries no provider message, key or token."""
+
+
+def _b64(data):
+    return base64.urlsafe_b64encode(data).rstrip(b'=')
+
+
+def _sign_with_openssl(message, key_pem):
+    fd, path = tempfile.mkstemp(prefix='zeus-app-', suffix='.pem')
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, 'w') as handle:
+            handle.write(key_pem)
+        out = subprocess.run(['openssl', 'dgst', '-sha256', '-sign', path], input=message,
+                             capture_output=True, timeout=10, check=True)
+        return out.stdout
+    except Exception:
+        raise AppTokenError('signature') from None
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+
+def app_jwt(app_id, key_pem, *, now=None, sign=_sign_with_openssl):
+    if not isinstance(app_id, str) or not APP_ID.fullmatch(app_id):
+        raise AppTokenError('app_id')
+    if not isinstance(key_pem, str) or '-----BEGIN' not in key_pem or len(key_pem) > 16384:
+        raise AppTokenError('key')
+    issued = int(time.time() if now is None else now) - 60
+    header = _b64(json.dumps({'alg': 'RS256', 'typ': 'JWT'}, separators=(',', ':')).encode())
+    payload = _b64(json.dumps({'iat': issued, 'exp': issued + 540, 'iss': app_id},
+                              separators=(',', ':')).encode())
+    unsigned = header + b'.' + payload
+    signature = sign(unsigned, key_pem)
+    if not isinstance(signature, bytes) or not 64 <= len(signature) <= 1024:
+        raise AppTokenError('signature')
+    return (unsigned + b'.' + _b64(signature)).decode()
+
+
+def installation_token(org, app_id, key_pem, *, permissions=None, repositories=None,
+                       request=bounded_request, sign=_sign_with_openssl, now=None):
+    """Return a token valid for at most one hour, limited to the given permissions and repositories."""
+    if not isinstance(org, str) or not ORG.fullmatch(org) or org.lower() == 'carneteg':
+        raise AppTokenError('org')
+    perms = dict(permissions or PROVISION_PERMISSIONS)
+    if not perms or any(k not in ('administration', 'contents', 'metadata') or v not in ('read', 'write')
+                        for k, v in perms.items()):
+        raise AppTokenError('permissions')
+    if repositories is not None and (not isinstance(repositories, list) or not 1 <= len(repositories) <= 5
+                                     or not all(isinstance(r, str) and re.fullmatch('[a-z0-9][a-z0-9-]{1,28}[a-z0-9]', r)
+                                                for r in repositories)):
+        raise AppTokenError('repositories')
+    token = app_jwt(app_id, key_pem, now=now, sign=sign)
+    headers = {'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json',
+               'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Zeus-byggare',
+               'Content-Type': 'application/json'}
+    try:
+        status, raw = request('api.github.com', '/orgs/' + org + '/installation', headers, 65536, method='GET')
+        value = json.loads(raw)
+        installation = value.get('id') if isinstance(value, dict) else None
+        account = (value.get('account') or {}).get('login') if isinstance(value, dict) else None
+        if status != 200 or type(installation) is not int or installation <= 0 or account != org:
+            raise ValueError()
+        body = {'permissions': perms}
+        if repositories is not None:
+            body['repositories'] = repositories
+        status, raw = request('api.github.com', '/app/installations/' + str(installation) + '/access_tokens',
+                              headers, 65536, method='POST', body=json.dumps(body).encode())
+        value = json.loads(raw)
+        result = value.get('token') if isinstance(value, dict) else None
+        if status != 201 or not isinstance(result, str) or not 20 <= len(result) <= 512:
+            raise ValueError()
+        return result
+    except AppTokenError:
+        raise
+    except Exception:
+        raise AppTokenError('installation') from None

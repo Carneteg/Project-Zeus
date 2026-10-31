@@ -151,7 +151,8 @@
     "129",
     "130",
     "131",
-    "132"
+    "132",
+    "186"
   ],
   "driftordning": {
     "131": "Före installation måste även claim_specific_task_ws i migration 158 få samma zeus_uppdrag_projekt_saknas-villkor; annars får 131 inte installeras i drift. Om 172 är installerad ska även zeus_moln_nasta_uppdrag få samma villkor, annars begärs och betalas molnkörningar för uppdrag som inte kan claimas.",
@@ -185,6 +186,7 @@
     "182": "Kör efter 181. Utkast per saknat fält på ett ofullständigt underlag (zeus_ide_underlag.utkast, ny form av zeus_ide_underlag_ofullstandigt med p_utkast, kolumnen utkast sist i zeus_ide_underlag_status). Den gamla formen finns kvar, så workern fungerar före och efter. Självtest zeus_selftest_underlag_utkast.",
     "184": "Kör efter 183. Ny inställning ide.underlag_budget_sek (25 kr) och en trigger som körs efter zeus_uppdrag_budget_guard: bara nya [IDÉUNDERLAG]-uppdrag från zeus_ide_underlag_skicka (flaggan zeus.ideunderlag_fn) får den budgeten. Standardbudgeten, vakten och befintliga uppdrag ändras inte. Självtest zeus_selftest_underlag_budget 4/4.",
     "180": "Kör efter 179. Fördelaren (design #337): förslag, boardbeslut, begäran om mer pengar och utfall; zeus_boardos_tal ger boardens tak plus månadens beviljade belopp. Skuggläge i 28 dagar från installationen. Självtest zeus_selftest_fordelning.",
-    "185": "Kör efter 184. Inget beroende i drift: skapar bara tabeller och funktioner för byggplan och byggorder. Inga uppdrag skapas förrän steg 2 (186) finns."
+    "185": "Kör efter 184. Inget beroende i drift: skapar bara tabeller och funktioner för byggplan och byggorder. Inga uppdrag skapas förrän steg 2 (186) finns.",
+    "186": "Kör efter 185. Eget repo per projekt: inställningen projekt.github_org (tom tills organisationen och appen Zeus byggare finns), zeus_projekt_repo_giltigt, zeus_projekt_bygg_tillatet, zeus_byggplan_infra; 139:s zeus_projekt_infra_ta/_kontrollera/_resultat godtar även projekt med godkänd byggplan och eget repo; 185:s zeus_byggplan_godkann lägger byggplatsen. cloud/provision.py och cloud/github_app.py ska vara mergade samtidigt. Självtest zeus_selftest_eget_repo 10/10; 139:s självtest oförändrat 7/7."
   }
 }
