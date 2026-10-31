@@ -1,10 +1,6 @@
 {
   "beskrivning": "Zeus backlogg och steg som inte är PR:er (147, scripts/arbetslage_synk.py). Tobias beslut 2026-10-27: detta är den prioriterade backloggen; ordningen i listan är prioriteten. Ändras i en PR. Läge: pågår, väntar, stoppad, ej påbörjad eller klar. Ansvarig: claude eller tobias (codex finns kvar för äldre rader). Visas i Kommandobryggan under Zeus bygglogg.",
   "steg": [
-    {"nyckel": "drift-160-170", "lage": "stoppad", "sak": "Samlad drift av migrationerna 160–170 med ny växel", "omrade": "Drift", "ansvarig": "tobias",
-     "vantar_pa": "#263 granskad och mergad, rättad driftordning för 169, tömd uppdragskö och ditt ja", "nasta": "Torrkörning i isolerad databas, sedan ett samordnat driftfönster"},
-    {"nyckel": "okand-kostnad-2kr", "lage": "stoppad", "sak": "Stämma av 2 kr okänd kostnad från Kain", "omrade": "Budget", "ansvarig": "tobias",
-     "vantar_pa": "Ditt belopp: 0 kr eller den verkliga kostnaden", "nasta": "Ägaravstämning av reservationen"},
     {"nyckel": "g0-kontrakt", "lage": "stoppad", "sak": "G0-kontrakt: autonomi och capabilities", "omrade": "Styrning", "ansvarig": "tobias",
      "vantar_pa": "Ditt ja att starta", "nasta": "Egen draft-PR med docs/cloud/AUTONOMY-CAPABILITY-CONTRACT.md"},
     {"nyckel": "dash-projektsida", "lage": "ej påbörjad", "sak": "Projektsidans sidhuvud och områdesflikar", "omrade": "Kommandobryggan", "ansvarig": "claude",
