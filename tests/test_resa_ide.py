@@ -339,6 +339,13 @@ class FejkadSupabase:
                 if g["id"] == ident:
                     g.update(json.loads(req.post_data or "{}"))
             return self._json(route, [], 200)
+        if tabell == "agent_tasks" and req.method == "PATCH":
+            ident = q.get("id", [""])[0].removeprefix("eq.")
+            rader = [u for u in self.uppgifter if u["id"] == ident
+                     and ("status" not in q or u["status"] == q["status"][0].removeprefix("eq."))]
+            for u in rader:
+                u.update(json.loads(req.post_data or "{}"))
+            return self._json(route, [{"id": u["id"], "budget_sek": u.get("budget_sek")} for u in rader], 200)
         if req.method != "GET" and req.method != "HEAD":
             return self._json(route, [], 201)
         if tabell == "agent_approvals":
@@ -1030,6 +1037,32 @@ class ResaIdeFranFil(unittest.TestCase):
         p.wait_for_selector("#ideaUploadList [data-upload-state=analyseras]", timeout=15000)
         self.assertIn(("POST", "/rest/v1/rpc/zeus_felko_atgard"), self.db.anrop)
         self.assertEqual(self.db.uppgifter[0]["status"], "pending")
+        self.assertEqual(self.utat, [])
+        self.assertEqual(self.fel, [])
+
+    def test_a_budget_stopped_analysis_raises_the_budget_and_runs_again(self):
+        """Tobias 2026-10-31: "bygg knappen". Analysen av sex filer stoppades av uppdragets budget
+        på 10 kr; ett vanligt omförsök stoppas igen, så raden erbjuder att höja till 25 kr först."""
+        uid, tid = str(uuid.uuid4()), str(uuid.uuid4())
+        self.db.underlag.append({"underlag_id": uid, "filnamn": "komplettering-spec.md", "typ": "md", "storlek": 600,
+                                 "status": "vantar", "saknas": None, "ide_id": None, "uppdrag_status": "failed",
+                                 "lage": "misslyckad", "created_at": nu(), "updated_at": nu(), "_task": tid})
+        self.db.uppgifter.append({"id": tid, "status": "failed", "i_felko": True, "budget_sek": "10.00",
+                                  "goal": "[TEXTLÄGE] [IDÉUNDERLAG] " + uid + " Tobias har lämnat ett underlag.",
+                                  "result": None, "error": "växeln HTTP 402 budget_sparr: budget_spärr: uppdraget har "
+                                  "förbrukat 7.2237 av 10.00 kr; anropet skulle kosta upp till 2.7771 kr"})
+        p = self.page
+        self._logga_in()
+        p.goto(HEM + "#ideas")
+        p.wait_for_selector("#ideaUploadList [data-upload-budget]", timeout=15000)
+        self.assertEqual(p.locator("#ideaUploadList [data-upload-retry]").count(), 0, "samma budget stoppas igen")
+        self.assertIn("stoppades av uppdragets budget (10 kr)", p.inner_text("#ideaUploadList"))
+        p.click("#ideaUploadList [data-upload-budget]")
+        p.wait_for_selector("#ideaUploadList [data-upload-state=analyseras]", timeout=15000)
+        self.assertEqual(self.db.uppgifter[0]["budget_sek"], 25)
+        self.assertEqual(self.db.uppgifter[0]["status"], "pending")
+        anrop = [a for a in self.db.anrop if a[1] in ("/rest/v1/agent_tasks", "/rest/v1/rpc/zeus_felko_atgard") and a[0] not in ("GET", "HEAD")]
+        self.assertEqual(anrop, [("PATCH", "/rest/v1/agent_tasks"), ("POST", "/rest/v1/rpc/zeus_felko_atgard")], "budgeten före omkörningen")
         self.assertEqual(self.utat, [])
         self.assertEqual(self.fel, [])
 
