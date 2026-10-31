@@ -288,6 +288,33 @@ class Uppdraget(unittest.TestCase):
         self.db.rows["zeus_ide_underlag"] = [dict(rad, anteckning="[KOR_ANDA] egen text")]
         self.assertFalse(worker.las_underlag(self.db, "u1")["kor_anda"])
 
+    def test_a_long_chain_keeps_the_original_and_a_too_long_one_is_refused(self):
+        """2026-10-31: polymorphic_spec hade tre kompletteringar; den fjärde får inte tappa originalet."""
+        ids = ["9f0c0000-0000-4000-8000-00000000000" + str(i) for i in range(5)]
+        rader, filer = [], {}
+        for i, uid in enumerate(ids):
+            rader.append({"id": uid, "task_id": "u%d" % i, "sokvag": "p/%d.md" % i, "filnamn": "%d.md" % i,
+                          "typ": "md", "status": "ofullstandigt",
+                          "anteckning": ("[KOMPLETTERAR:" + ids[i - 1] + "] del %d" % i) if i else "original"})
+            filer["p/%d.md" % i] = ("Underlag nummer %d om en polymorf motor. " % i * 3).encode("utf-8")
+        rader[-1]["status"] = "vantar"
+        self.db.rows["zeus_ide_underlag"] = rader
+
+        class Filer(Storage):
+            def from_(s, bucket):
+                return types.SimpleNamespace(download=lambda path: filer[path])
+        self.db.storage = Filer()
+        u = worker.las_underlag(self.db, "u4")
+        self.assertEqual([t["filnamn"] for t in u["tidigare"]], ["0.md", "1.md", "2.md", "3.md"])
+        saved = worker.UNDERLAG_MAX_KEDJA
+        worker.UNDERLAG_MAX_KEDJA = 3
+        try:
+            with self.assertRaises(worker.UnderlagFel) as fel:
+                worker.las_underlag(self.db, "u4")
+        finally:
+            worker.UNDERLAG_MAX_KEDJA = saved
+        self.assertIn("längre än 3 steg", str(fel.exception))
+
     def test_a_completion_of_an_upload_that_was_not_incomplete_is_refused(self):
         self._komplettering(original_status="ide_skapad")
         row = self.kor(lambda *a, **k: self.fail("modellen anropades"))
