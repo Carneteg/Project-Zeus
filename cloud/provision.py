@@ -13,6 +13,7 @@ from cloud.preview_http import bounded_infrastructure_request as bounded_request
 from cloud.preview_flow import _uuid
 from cloud.rpc_http import CloudRPC
 from cloud.publish_validate import _json
+from cloud.github_app import installation_token
 
 REPO = 'Carneteg/zeus-produkter'
 PROVISIONING_APPROVED = True  # owner request 2026-10-20; reviewed infrastructure only
@@ -65,7 +66,8 @@ class API:
 def identity(job):
     if (not isinstance(job, dict) or set(job) != {'project_id','slug','repo','team_id','lease','run_id','existing_project'}
             or not _uuid(job['project_id']) or not _uuid(job['lease'])
-            or job['repo'] != REPO or type(job['run_id']) is not int or job['run_id'] <= 0
+            or not (job['repo'] == REPO or own_repo(job['repo'], job['slug']))
+            or type(job['run_id']) is not int or job['run_id'] <= 0
             or not isinstance(job['slug'], str) or not re.fullmatch('[a-z0-9][a-z0-9-]{1,28}[a-z0-9]', job['slug'])
             or not isinstance(job['team_id'], str) or not re.fullmatch('team_[A-Za-z0-9]+', job['team_id'])):
         raise Blocked('system', 'configuration')
@@ -73,6 +75,13 @@ def identity(job):
             or not re.fullmatch('prj_[A-Za-z0-9]+', job['existing_project'])):
         raise Blocked('system', 'configuration')
     return job
+
+
+def own_repo(repo, slug):
+    """186: a project's own private repository <organisation>/<slug>, never under Carneteg."""
+    match = isinstance(repo, str) and isinstance(slug, str) and re.fullmatch(
+        r'([A-Za-z0-9][A-Za-z0-9-]{0,38})/([a-z0-9][a-z0-9-]{1,28}[a-z0-9])', repo)
+    return bool(match) and match.group(1).lower() != 'carneteg' and match.group(2) == slug
 
 
 def _sha(value):
@@ -159,6 +168,8 @@ def prepare(job, *, rpc, github_token, vercel_token, request=bounded_request):
 
     gate()
     gh = API('github', github_token(job, 'github') if callable(github_token) else github_token, request)
+    if job['repo'] != REPO:
+        return prepare_own(job, gh=gh, gate=gate, vercel_token=vercel_token, request=request)
     path = '/repos/' + REPO
     status, repo = gh.call(path)
     if status == 404:
@@ -222,6 +233,89 @@ def prepare(job, *, rpc, github_token, vercel_token, request=bounded_request):
     return {'status':'klar','repo_id':str(repo['id']),'repo_sha':sha,'vercel_project':project['id']}
 
 
+def prepare_own(job, *, gh, gate, vercel_token, request):
+    """186: the project's own private repository and a Vercel project bound to the whole repository.
+
+    The repository is created in the organisation only when missing. An existing repository is
+    adopted only if its root marker names this project, or if it still holds nothing but the
+    initial commit (a replay after a crash between creation and marker). Nothing is ever forced.
+    """
+    org, name = job['repo'].split('/')
+    path = '/repos/' + job['repo']
+    marker = {'schema': 1, 'project_id': job['project_id'], 'slug': job['slug']}
+    status, repo = gh.call(path)
+    if status == 404:
+        gate()
+        status, created = gh.call('/orgs/' + org + '/repos', method='POST', data={
+            'name': name, 'private': True, 'auto_init': True, 'has_wiki': False,
+            'description': 'Privat källkod för ett projekt som Zeus bygger.'})
+        if status not in (201, 422):
+            gh.denied(status, created)
+        status, repo = gh.call(path)
+    if status != 200:
+        gh.denied(status, repo)
+    if (not isinstance(repo, dict) or repo.get('full_name') != job['repo'] or repo.get('private') is not True
+            or repo.get('archived') or repo.get('disabled') or repo.get('default_branch') != 'main'
+            or type(repo.get('id')) is not int or repo['id'] <= 0):
+        raise Blocked('github', 'configuration')
+    status, content = gh.call(path + '/contents/ZEUS-PROJECT.json?ref=main')
+    if status == 200:
+        try:
+            if content.get('type') != 'file' or _json(base64.b64decode(content['content']), 1024) != marker:
+                raise ValueError()
+        except Exception:
+            raise Blocked('github', 'conflict') from None
+    elif status == 404:
+        status, commits = gh.call(path + '/commits?sha=main&per_page=2')
+        if status != 200 or not isinstance(commits, list) or len(commits) != 1:
+            raise Blocked('github', 'conflict')
+        gate()
+        status, result = gh.call(path + '/contents/ZEUS-PROJECT.json', method='PUT', data={
+            'message': 'Bind repository to approved Zeus project ' + job['slug'],
+            'content': base64.b64encode((json.dumps(marker, sort_keys=True) + '\n').encode()).decode(),
+            'branch': 'main'})
+        if status not in (201, 409, 422):
+            gh.denied(status, result)
+        status, content = gh.call(path + '/contents/ZEUS-PROJECT.json?ref=main')
+        try:
+            if status != 200 or _json(base64.b64decode(content['content']), 1024) != marker:
+                raise ValueError()
+        except Exception:
+            raise Blocked('github', 'conflict') from None
+    else:
+        gh.denied(status, content)
+    status, branch = gh.call(path + '/git/ref/heads/main')
+    head = branch.get('object', {}).get('sha') if isinstance(branch, dict) else None
+    if status != 200 or not _sha(head):
+        gh.denied(status, branch)
+
+    gate()
+    token = vercel_token(job, 'vercel') if callable(vercel_token) else vercel_token
+    vc = API('vercel', token, request)
+    project_name = 'zeus-' + job['slug']
+    query = '?teamId=' + job['team_id']
+    status, project = vc.call('/v9/projects/' + (job['existing_project'] or project_name) + query)
+    if status == 404 and not job['existing_project']:
+        gate()
+        status, result = vc.call('/v11/projects' + query, method='POST', data={
+            'name': project_name, 'framework': None, 'gitRepository': {'type': 'github', 'repo': job['repo']},
+            'publicSource': False})
+        if status not in (200, 201, 409):
+            vc.denied(status, result)
+        status, project = vc.call('/v9/projects/' + project_name + query)
+    if status != 200:
+        vc.denied(status, project)
+    link = project.get('link', {}) if isinstance(project, dict) else {}
+    if (not isinstance(project, dict) or project.get('name') != project_name
+            or project.get('accountId') != job['team_id'] or project.get('rootDirectory') not in (None, '')
+            or link.get('type') != 'github' or link.get('org') != org or link.get('repo') != name
+            or str(link.get('repoId')) != str(repo['id'])
+            or not isinstance(project.get('id'), str) or not re.fullmatch('prj_[A-Za-z0-9]+', project['id'])):
+        raise Blocked('vercel', 'conflict')
+    gate()
+    return {'status': 'klar', 'repo_id': str(repo['id']), 'repo_sha': head, 'vercel_project': project['id']}
+
+
 def run_one(*, run_id, rpc, github_token, vercel_token, request=bounded_request):
     job = rpc('zeus_projekt_infra_ta', {'p_run_id':run_id})
     if job is None:
@@ -250,6 +344,10 @@ def main():
         rpc = CloudRPC(api_key=os.environ.get('SUPABASE_SERVICE_ROLE_KEY',''))
         def token(job, kind):
             try:
+                if kind=='github' and job['repo']!=REPO:
+                    # 186: a short-lived token from the GitHub App, installed only in the projects' organisation.
+                    return installation_token(job['repo'].split('/')[0],
+                        os.environ.get('ZEUS_BYGGARE_APP_ID',''), os.environ.get('ZEUS_BYGGARE_APP_KEY',''))
                 if kind=='github' and os.environ.get('ZEUS_PRODUKTER_TOKEN'):
                     return os.environ['ZEUS_PRODUKTER_TOKEN']
                 return rpc('zeus_projekt_infra_nyckel', {'p_project':job['project_id'],

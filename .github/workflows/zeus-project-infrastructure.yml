@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths:
       - 'cloud/provision.py'
+      - 'cloud/github_app.py'
       - '.github/workflows/zeus-project-infrastructure.yml'
 permissions:
   contents: read
@@ -33,4 +34,7 @@ jobs:
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           ZEUS_PRODUKTER_TOKEN: ${{ secrets.ZEUS_PRODUKTER_TOKEN }}
+          # 186: GitHub App "Zeus byggare", installed only in the projects' own organisation.
+          ZEUS_BYGGARE_APP_ID: ${{ vars.ZEUS_BYGGARE_APP_ID }}
+          ZEUS_BYGGARE_APP_KEY: ${{ secrets.ZEUS_BYGGARE_APP_KEY }}
         run: python -m cloud.provision

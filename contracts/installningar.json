@@ -1553,6 +1553,22 @@
       "anmarkning": "GitHub-repot där projekten byggs, en mapp per projekt (standard Carneteg/zeus-produkter)."
     },
     {
+      "id": "projekt.github_org",
+      "omrade": "projekt",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projekt.github_org"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "projekt.github_org"
+      },
+      "angra": true,
+      "status": "migration 186",
+      "sites": "att_bygga",
+      "anmarkning": "GitHub-organisationen där varje projekt får ett eget privat repo (186). Tom tills organisationen och appen Zeus byggare finns; Carneteg godtas inte."
+    },
+    {
       "id": "projekt.vercel_team",
       "omrade": "projekt",
       "kalla": {
