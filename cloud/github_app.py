@@ -20,6 +20,12 @@ ORG = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}')
 APP_ID = re.compile(r'[1-9][0-9]{0,15}')
 # Provisioning needs to create the repository; a build later needs only Contents for one repository.
 PROVISION_PERMISSIONS = {'administration': 'write', 'contents': 'write', 'metadata': 'read'}
+# Steg 3: byggaren läser repot; publiceringen pushar grenen, öppnar och mergar PR:en och läser
+# projektets CI. Checks och statuses kan bara läsas.
+BUILD_READ_PERMISSIONS = {'contents': 'read', 'metadata': 'read'}
+PUBLISH_PERMISSIONS = {'contents': 'write', 'pull_requests': 'write', 'checks': 'read',
+                       'statuses': 'read', 'metadata': 'read'}
+ALLOWED_PERMISSIONS = ('administration', 'contents', 'metadata', 'pull_requests', 'checks', 'statuses')
 
 
 class AppTokenError(Exception):
@@ -70,7 +76,8 @@ def installation_token(org, app_id, key_pem, *, permissions=None, repositories=N
     if not isinstance(org, str) or not ORG.fullmatch(org) or org.lower() == 'carneteg':
         raise AppTokenError('org')
     perms = dict(permissions or PROVISION_PERMISSIONS)
-    if not perms or any(k not in ('administration', 'contents', 'metadata') or v not in ('read', 'write')
+    if not perms or any(k not in ALLOWED_PERMISSIONS or v not in ('read', 'write')
+                        or (k in ('checks', 'statuses', 'metadata') and v != 'read')
                         for k, v in perms.items()):
         raise AppTokenError('permissions')
     if repositories is not None and (not isinstance(repositories, list) or not 1 <= len(repositories) <= 5

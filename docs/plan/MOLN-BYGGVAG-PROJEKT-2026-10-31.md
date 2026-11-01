@@ -149,6 +149,25 @@ Flödet startar kodagenten i projektrepot med ordern och växeladaptern. Däreft
 - Prov: secret boundary-proven, workflowproven och dispatchproven utökas. Dessutom: en ändring utanför orderns sökvägar nekas, och ett fallerande orderprov ger "underkänd".
 - Storlek: medel (~300 rader YAML, mest kopierat, plus prov).
 
+**Byggt 2026-11-01 (Tobias: "börja steg 3").** Ändrat mot texten ovan efter 2b, där byggaren själv kör tester och rättar sig:
+- `.github/workflows/zeus-project-build.yml` är ett jobb i miljön `zeus-cloud`. Det kräver `main` och `run_attempt == 1`, delar kön `zeus-cloud-executor` med molnkörningen och har tidsgränsen 30 minuter (`zeus_moln_timeout_min`).
+- `cloud/projektbygge.py` är kodagenten. Den är en loop genom växeln med klassen från ordern och orderns uppdrag som `task_id`. Den har verktyg för att lista, läsa, skriva och ta bort filer, köra kommandon, installera beroenden och avsluta med klar.
+  - **Orderns kod körs aldrig på värden.** Varje kommando körs i en container som är fäst med digest, med `--network none`, `--read-only`, `--cap-drop ALL`, `no-new-privileges`, en oprivilegierad användare och bara arbetskatalogen monterad. Containern får inga nycklar.
+  - Bara `npm ci --ignore-scripts` får nät.
+  - Verktygen skriver bara inom orderns sökvägar och följer inga symlänkar. `.git`, `.github/workflows` och `ORDER.md` nekas alltid.
+- `cloud/projektpr.py` sköter kedjan:
+  1. `zeus_moln_bygge_start`;
+  2. kloning med en läsnyckel för just projektrepot;
+  3. bygget;
+  4. ny prövning av alla ändringar mot sökvägarna, där symlänkar och undermoduler nekas;
+  5. push till `zeus/p-<slug>-<run>` med en egen publiceringsnyckel;
+  6. en PR mot `main` och `zeus_byggorder_inlamnad`;
+  7. projektets egen CI (högst 10 min). Röd CI eller ingen CI underkänns utan modellanrop;
+  8. granskaren (klass `granska`) läser ordern, diffen och CI;
+  9. vid godkänt mergas PR:en med squash, därefter `zeus_byggorder_granskad`, uppdraget avslutas och `zeus_moln_klar` anropas.
+- **Växeln följer orderns modellval** (`orderLock` i `vaxel/core.ts`). För ett uppdrag med en order i `byggs` gäller byggarens val för kodklasserna. I `granskas` gäller granskarens val för `granska`. Kräver en ny driftsättning av växeln (eget ja).
+- Ingen migration behövs. 185–189 räcker.
+
 ### Steg 3b. Kommandobryggan: byggplan och order
 - Under projektet visas byggplanen med delarna och en knapp: **Godkänn byggplanen**. Det är det enda Tobias behöver göra.
 - Därefter visas varje order: mål, status (planerad, byggs, granskas, godkänd, underkänd eller stoppad), kostnad, granskningens motivering och länk till grenen och förhandsvisningen.
@@ -158,7 +177,7 @@ Flödet startar kodagenten i projektrepot med ordern och växeladaptern. Däreft
 ### Steg 4. Tobias del (ingen kod)
 1. **Skapa en GitHub-organisation**, gratisplanen räcker, till exempel `zeus-projekt`. Den ska bara innehålla projektens repon.
 2. **Skapa GitHub-appen** "Zeus byggare" under organisationen. Inställningar:
-   - Behörigheter: **Administration: Read and write** (skapa repon), **Contents: Read and write** (pusha grenar) och **Metadata: Read**. Inget annat.
+   - Behörigheter: **Administration: Read and write** (skapa repon), **Contents: Read and write** (pusha grenar), **Pull requests: Read and write** (öppna och merga orderns PR), **Checks: Read** och **Commit statuses: Read** (läsa projektets CI) samt **Metadata: Read**. Inget annat. Byggets nycklar begränsas i varje körning till ett repo och till det steget behöver; Administration används bara av provisioneringen.
    - Webhook: av.
    - Installation: bara på den nya organisationen, "All repositories".
    - Claude skriver en steg-för-steg-guide i samband med PR:en för steg 1b.

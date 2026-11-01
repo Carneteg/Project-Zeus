@@ -8,7 +8,7 @@ import {
   actualCostSek, budgetSkip, cacheFields, callerRole, keySkipReason, providerUnavailable, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, GOVERNANCE_SHA256, GOVERNANCE_SYSTEM, governanceFlag, injectGovernance, mapDbError,
   normalizeProviderUsage, openAIUrl, planEscalation, planRoutes, responseBody, serviceRoleCaller, settingInt, shouldFallBack, skipReason, toOpenAIChat, useTopp,
   validateRequest, verktygsId, type VaxelRequest, webSearchCheck, researchCostSek, researchUtfall, webSearchRequests,
-  arFelkuvert, researchAvrakning,
+  arFelkuvert, researchAvrakning, orderLock,
 } from "./core.ts";
 
 const here = new URL(".", import.meta.url);
@@ -586,4 +586,18 @@ Deno.test("146: researchens databasspärrar blir kontraktets felkoder", () => {
   assertEquals(mapDbError("zeus_spärr: ett osäkert researchanrop i försöket väntar på ägarens avstämning"), "redan_kort");
   assertEquals(mapDbError("vaxel_spärr: research kräver ett pågående researchförsök för uppdraget"), "ogiltigt_anrop");
   assertEquals(mapDbError("budget_spärr: gemensamt månadstak 500 kr"), "budget_sparr");
+});
+
+Deno.test("steg 3: byggorderns modellval låser växeln per fas", () => {
+  const o = { status: "byggs", bygg_leverantor: "anthropic", bygg_modell: "claude-sonnet-5-5",
+              granskare_leverantor: "gemini_vertex_eu", granskare_modell: "gemini-3-pro" };
+  assertEquals(orderLock([o], "koda-liten"), { provider: "anthropic", model: "claude-sonnet-5-5" });
+  assertEquals(orderLock([o], "koda-stor"), { provider: "anthropic", model: "claude-sonnet-5-5" });
+  assertEquals(orderLock([o], "granska"), null);
+  const g = { ...o, status: "granskas" };
+  assertEquals(orderLock([g], "granska"), { provider: "gemini_vertex_eu", model: "gemini-3-pro" });
+  assertEquals(orderLock([g], "koda-liten"), null);
+  assertEquals(orderLock([{ ...o, bygg_modell: null }], "koda-liten"), null);
+  assertEquals(orderLock(null, "koda-liten"), null);
+  assertEquals(orderLock([o], "research"), null);
 });

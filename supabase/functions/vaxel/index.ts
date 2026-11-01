@@ -30,7 +30,7 @@
 // ett transportfel eller 5xx blir osaker: reservationen ligger kvar tills
 // ägaren stämt av (zeus_vaxel_avstam).
 import {
-  actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock,
+  actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock, type Byggorder, orderLock,
   keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
   serviceRoleCaller, settingInt, shouldFallBack, skipReason,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, planRoutes, researchAvrakning,
@@ -191,7 +191,12 @@ Deno.serve(async (req: Request) => {
     const now = encodeURIComponent(new Date().toISOString());
     const locks = await db(`zeus_model_locks?workspace_id=eq.${wsId}&giltig_till=gt.${now}&select=klass,provider,model`) as
       (Lock & { klass: string | null })[];
-    const lock = locks.find((l) => l.klass === r.klass) ?? locks.find((l) => l.klass === null) ?? null;
+    // Steg 3: orderns eget val går före arbetsytans lås (orderLock).
+    const byggordrar = r.task_id && ["koda-liten", "koda-stor", "granska"].includes(r.klass)
+      ? await db(`zeus_byggorder?task_id=eq.${encodeURIComponent(r.task_id)}&status=in.(byggs,granskas)&select=status,bygg_leverantor,bygg_modell,granskare_leverantor,granskare_modell`) as Byggorder[]
+      : null;
+    const lock = orderLock(byggordrar, r.klass)
+      ?? locks.find((l) => l.klass === r.klass) ?? locks.find((l) => l.klass === null) ?? null;
     // Research: bara Anthropic, ingen reservleverantör (en annan skulle tyst tappa sökningen).
     const order = research
       ? planRoutes(routes, lock, 0, false).filter((x) => x.provider === "anthropic")
