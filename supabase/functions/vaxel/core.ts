@@ -427,6 +427,26 @@ export function cacheFields(u: Usage): { cache_las_tokens?: number; cache_skriv_
 export type Route = { ordning: number; provider: string; model: string; verktyg?: string[]; topp?: boolean };
 export type Lock = { provider: string; model: string };
 
+/** Steg 3 (187/188): en byggorder bär Zeus modellval och växeln följer det. Under bygget
+ *  (status byggs) gäller byggarens val för kodklasserna, under granskningen (granskas)
+ *  granskarens för granska. Ordern hittas på uppdraget; utan order eller val gäller
+ *  arbetsytans lås och routningen som förut. */
+export type Byggorder = {
+  status: string; bygg_leverantor: string | null; bygg_modell: string | null;
+  granskare_leverantor: string | null; granskare_modell: string | null;
+};
+export function orderLock(orders: Byggorder[] | null, klass: string): Lock | null {
+  for (const o of orders ?? []) {
+    if ((klass === "koda-liten" || klass === "koda-stor") && o.status === "byggs" && o.bygg_leverantor && o.bygg_modell) {
+      return { provider: o.bygg_leverantor, model: o.bygg_modell };
+    }
+    if (klass === "granska" && o.status === "granskas" && o.granskare_leverantor && o.granskare_modell) {
+      return { provider: o.granskare_leverantor, model: o.granskare_modell };
+    }
+  }
+  return null;
+}
+
 /** Gäller toppmodellerna? Vid kritisk uppgift eller efter tröskeln för
  *  underkännanden (inställningen kaskad.underkannanden_fore_topp). */
 export function useTopp(req: Pick<VaxelRequest, "kritisk" | "underkannanden">, threshold: number): boolean {

@@ -22,6 +22,7 @@ CREDENTIAL_WORKFLOWS = frozenset({
     ".github/workflows/zeus-arbetslage-synk.yml",
     ".github/workflows/zeus-agarbeslut.yml",
     ".github/workflows/zeus-project-infrastructure.yml",
+    ".github/workflows/zeus-project-build.yml",
 })
 SECRET_USAGE = re.compile(
     r"\$\{\{(?:(?!\}\}).)*\bsecrets\b(?:(?!\}\}).)*\}\}",

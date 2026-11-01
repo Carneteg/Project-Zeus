@@ -1,0 +1,249 @@
+"""Prov för steg 3: byggorderns grindar, arbetskatalogen, containern och byggarens loop."""
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from cloud import projektbygge as pb  # noqa: E402
+
+U = '11111111-2222-4333-8444-555555555555'
+
+
+def order(**kw):
+    o = {'korning_id': U, 'task_id': U.replace('1', 'a'), 'order_id': U.replace('2', 'b'), 'project_id': U.replace('3', 'c'),
+         'slug': 'polymorphic', 'repo': 'zeus-projekt/polymorphic', 'del_nr': 1, 'forsok': 1,
+         'titel': 'Skelett', 'mal': 'Minsta sida med CI och förhandsvisning.', 'klart_nar': ['CI grön'],
+         'sokvagar': ['index.html', 'src/*', 'tests/'], 'budget_sek': 5, 'klass': 'koda-liten',
+         'bygg': {'leverantor': 'anthropic', 'modell': 'claude-sonnet-5-5'},
+         'granskare': {'leverantor': 'gemini_vertex_eu', 'modell': 'gemini-3-pro'}}
+    o.update(kw)
+    return o
+
+
+class Ordern(unittest.TestCase):
+    def test_giltig_order(self):
+        self.assertIs(pb.validate_order(order(), 'zeus-projekt')['slug'], 'polymorphic')
+
+    def test_repot_maste_vara_projektets_eget(self):
+        for org, o in (('Carneteg', order(repo='Carneteg/polymorphic')),
+                       ('zeus-projekt', order(repo='zeus-projekt/annat')),
+                       ('zeus-projekt', order(repo='Carneteg/Project-Zeus')),
+                       ('', order())):
+            with self.subTest(org=org, repo=o['repo']), self.assertRaises(pb.ByggFel):
+                pb.validate_order(o, org)
+
+    def test_granskaren_ar_en_annan_leverantor(self):
+        with self.assertRaises(pb.ByggFel):
+            pb.validate_order(order(granskare={'leverantor': 'anthropic', 'modell': 'x'}), 'zeus-projekt')
+
+    def test_ogiltiga_sokvagar_nekas(self):
+        for v in (['../x'], ['/etc/passwd'], ['.github/workflows/x.yml'], ['.git/config'], []):
+            with self.subTest(v=v), self.assertRaises(pb.ByggFel):
+                pb.validate_order(order(sokvagar=v), 'zeus-projekt')
+
+    def test_bara_kodklasser(self):
+        with self.assertRaises(pb.ByggFel):
+            pb.validate_order(order(klass='granska'), 'zeus-projekt')
+
+    def test_sokvagar(self):
+        v = ['index.html', 'src/*', 'tests/']
+        self.assertTrue(pb.path_allowed('index.html', v))
+        self.assertTrue(pb.path_allowed('src/a/b.js', v))
+        self.assertTrue(pb.path_allowed('tests/x.test.js', v))
+        for p in ('package.json', 'ORDER.md', '.github/workflows/ci.yml', '.git/config', 'srcx/a'):
+            self.assertFalse(pb.path_allowed(p, v), p)
+        self.assertFalse(pb.path_allowed('.github/workflows/ci.yml', ['*']))
+
+    def test_order_md_har_mal_klart_och_sokvagar(self):
+        t = pb.order_md(order())
+        self.assertIn('Minsta sida', t)
+        self.assertIn('- CI grön', t)
+        self.assertIn('`src/*`', t)
+
+
+class Katalogen(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.ws = pb.Arbetskatalog(self.root, ['index.html', 'src/*'])
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_skriv_inom_ordern(self):
+        self.ws.write('src/a.js', 'x')
+        self.assertEqual(self.ws.read('src/a.js'), 'x')
+
+    def test_skriv_utanfor_ordern_nekas(self):
+        for p in ('package.json', '../ut.txt', '.git/config', 'ORDER.md'):
+            with self.subTest(p=p), self.assertRaises(pb.ByggFel):
+                self.ws.write(p, 'x')
+        self.assertFalse((self.root.parent / 'ut.txt').exists())
+
+    def test_symlankar_foljs_inte(self):
+        hemlig = self.root.parent / ('hemlig-' + os.urandom(4).hex())
+        hemlig.write_text('nyckel')
+        try:
+            (self.root / 'src').mkdir()
+            os.symlink(hemlig, self.root / 'src' / 'l.js')
+            os.symlink(self.root.parent, self.root / 'upp')
+            for f in (lambda: self.ws.read('src/l.js'), lambda: self.ws.write('src/l.js', 'x'),
+                      lambda: self.ws.read('upp/' + hemlig.name)):
+                with self.assertRaises(pb.ByggFel):
+                    f()
+            self.assertEqual(hemlig.read_text(), 'nyckel')
+        finally:
+            hemlig.unlink()
+
+    def test_lista_utan_git(self):
+        (self.root / '.git').mkdir()
+        (self.root / '.git' / 'x').write_text('1')
+        self.ws.write('index.html', '<p>')
+        self.assertEqual(self.ws.list(), ['index.html'])
+
+
+class Containern(unittest.TestCase):
+    def test_utan_nat_nycklar_och_capabilities(self):
+        cmd = pb.sandbox_command('/tmp/w', 'n', ['sh', '-c', 'npm test'])
+        s = ' '.join(cmd)
+        self.assertEqual(cmd[cmd.index('--network') + 1], 'none')
+        for flag in ('--read-only', '--cap-drop ALL', 'no-new-privileges', '--pids-limit'):
+            self.assertIn(flag, s)
+        self.assertNotIn('KEY', s)
+        self.assertNotIn('TOKEN', s)
+        self.assertNotIn('--privileged', s)
+        self.assertIn('@sha256:', cmd[cmd.index('--workdir') + 2])
+        self.assertEqual([c for c in cmd if c.startswith('type=bind')], [f'type=bind,src={Path("/tmp/w").resolve()},dst=/w'])
+        self.assertNotEqual(cmd[cmd.index('--user') + 1].split(':')[0], '0')
+
+    def test_bara_installationen_far_nat(self):
+        cmd = pb.sandbox_command('/tmp/w', 'n', list(pb.INSTALL), network=True)
+        self.assertEqual(cmd[cmd.index('--network') + 1], 'bridge')
+        self.assertIn('--ignore-scripts', cmd)
+
+    def test_utdata_kortas_och_containern_tas_bort(self):
+        anrop = []
+
+        class R:
+            returncode, stdout, stderr = 1, b'x' * 50000, b''
+
+        def run(cmd, **kw):
+            anrop.append(cmd[:2])
+            return R()
+        code, text = pb.run_in_sandbox('/tmp', ['true'], run=run)
+        self.assertEqual(code, 1)
+        self.assertLess(len(text), pb.MAX_UTDATA + 100)
+        self.assertIn(['docker', 'rm'], anrop)
+
+
+class FakeVaxel:
+    def __init__(self, svar, kostnad=0.1):
+        self.svar, self.kostnad, self.total_sek, self.modeller, self.anrop = list(svar), kostnad, 0.0, {'anthropic/x'}, []
+
+    def create(self, **req):
+        self.anrop.append(req)
+        self.total_sek += self.kostnad
+        return {'content': self.svar.pop(0) if self.svar else [], 'stop_reason': 'tool_use'}
+
+
+def tool(name, i, **inp):
+    return {'type': 'tool_use', 'id': f't{i}', 'name': name, 'input': inp}
+
+
+class Byggaren(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.ws = pb.Arbetskatalog(self.tmp.name, ['index.html'])
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_skriver_kor_och_blir_klar(self):
+        kort = []
+        v = FakeVaxel([[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
+                       [tool('run', 2, kommando='npm test')],
+                       [tool('klar', 3, sammanfattning='Sidan finns, testet gick igenom.')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=lambda root, cmd, **kw: kort.append(cmd) or (0, 'ok'))
+        self.assertTrue(u['klar'])
+        self.assertEqual(u['varv'], 3)
+        self.assertEqual(kort, [['sh', '-c', 'npm test']])
+        self.assertEqual(self.ws.read('index.html'), '<h1>Hej</h1>')
+        # Verktygen och orderns mål skickas till växeln; ingen modell anges av byggaren.
+        self.assertNotIn('model', v.anrop[0])
+        self.assertEqual({t['name'] for t in v.anrop[0]['tools']}, {t['name'] for t in pb.TOOLS})
+        self.assertIn('Minsta sida', v.anrop[0]['messages'][0]['content'])
+
+    def test_nekad_skrivning_blir_ett_svar_inte_ett_avbrott(self):
+        v = FakeVaxel([[tool('write_file', 1, sokvag='package.json', innehall='{}')],
+                       [tool('klar', 2, sammanfattning='klart')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None)
+        self.assertTrue(u['klar'])
+        svar = v.anrop[1]['messages'][2]['content'][0]['content']
+        self.assertIn('nekad', svar)
+
+    def test_budgeten_stoppar(self):
+        v = FakeVaxel([[tool('list_files', i)] for i in range(50)], kostnad=3)
+        u = pb.bygg(order(budget_sek=5), v, self.ws, sandbox=None)
+        self.assertFalse(u['klar'])
+        self.assertIn('budget', u['orsak'])
+        self.assertEqual(len(v.anrop), 2)
+
+    def test_utan_verktyg_tva_ganger_stoppar(self):
+        v = FakeVaxel([[{'type': 'text', 'text': 'hmm'}], [{'type': 'text', 'text': 'hmm'}]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None)
+        self.assertFalse(u['klar'])
+        self.assertEqual(len(v.anrop), 2)
+
+    def test_varven_tar_slut(self):
+        v = FakeVaxel([[tool('list_files', i)] for i in range(10)], kostnad=0)
+        u = pb.bygg(order(), v, self.ws, sandbox=None, max_varv=3)
+        self.assertFalse(u['klar'])
+        self.assertIn('3 varv', u['orsak'])
+
+
+class ForeCommit(unittest.TestCase):
+    def test_utanfor_och_symlank_nekas(self):
+        v = ['src/*']
+        self.assertTrue(pb.check_changes([('A', '100644', 'src/a.js'), ('M', '100644', 'ORDER.md')], v))
+        for e in (('A', '100644', 'package.json'), ('A', '120000', 'src/l'), ('A', '160000', 'src/m'),
+                  ('M', '100644', '.github/workflows/ci.yml')):
+            with self.subTest(e=e), self.assertRaises(pb.ByggFel):
+                pb.check_changes([e], v)
+
+
+class Vaxelanropet(unittest.TestCase):
+    def test_kontrakt_v2_med_orderns_uppdrag(self):
+        v = pb.Vaxel('https://x.supabase.co', 'k', workspace='projekt', task_id=U, klass='koda-liten',
+                     prompt_version='zeus_projektbygge_v1')
+        b = v.body({'system': 's', 'messages': [{'role': 'user', 'content': 'x'}], 'tools': pb.TOOLS,
+                    'max_tokens': 8000})
+        schema = json.loads((ROOT / 'contracts' / 'vaxel' / 'request.schema.json').read_text())
+        self.assertEqual(set(b) - set(schema['properties']), set())
+        self.assertTrue(set(schema['required']) <= set(b))
+        self.assertEqual((b['contract_version'], b['workspace'], b['task_id'], b['exekverare']),
+                         (2, 'projekt', U, 'zeus-cloud'))
+        self.assertNotIn('model', b['request'])
+        self.assertLessEqual(pb.MAX_TOKENS['koda-liten'], 16000)
+        self.assertLessEqual(pb.MAX_TOKENS['koda-stor'], 32000)
+
+    def test_http_fel_ger_byggfel_utan_nyckel(self):
+        import io
+        import urllib.error
+
+        def opener(req, timeout):
+            raise urllib.error.HTTPError(req.full_url, 402, 'x', {}, io.BytesIO(b'{"fel":"budget_sparr","meddelande":"slut"}'))
+        v = pb.Vaxel('https://x.supabase.co', 'hemlig-nyckel', workspace='projekt', task_id=U, klass='koda-liten',
+                     prompt_version='p', opener=opener)
+        with self.assertRaises(pb.ByggFel) as cm:
+            v.create(messages=[], max_tokens=1)
+        self.assertIn('budget_sparr', str(cm.exception))
+        self.assertNotIn('hemlig', str(cm.exception))
+
+
+if __name__ == '__main__':
+    unittest.main()
