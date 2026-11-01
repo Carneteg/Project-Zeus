@@ -48,3 +48,4 @@ input,select,textarea{min-height:44px;width:100%;padding:0 12px;border:1px solid
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:10px}
 
 @media (max-width:720px){.meny{max-width:none;flex-basis:100%;border-right:0;border-bottom:1px solid var(--kant)}}
+.innehall:focus{outline:none}
