@@ -51,7 +51,7 @@ CHECKSUMS = {
     "views/zeus_projekt_produktkrav.row.schema.json": "13e1c45ec570e827e5d600b998861494ca44ae75cb86caa91b8442b4ed1f2ea6",
     "views/zeus_agarbeslut.row.schema.json": "80f9a912f593509751166dbc865fa0493e2cf3d05a9a587b230c61db40d79e84",
     "views/zeus_beslutsko.row.schema.json": "d64a7cb436f0349215481cdee76dd3267f01fc51f482b11342973f5ce9008e6a",
-    "views/zeus_cell_ekonomi.row.schema.json": "0b66e69c898acd8ee18243253e125eea86866caec2354b20173601c38db8a126",
+    "views/zeus_cell_ekonomi.row.schema.json": "6b70b1a5703c6fc8dae09f822dbd934eede13b6e42fcb03d7423bf7bccccda05",
     "views/zeus_handelselogg.row.schema.json": "e4b0da807808dcad83d23fb7f7d8f68ec4f540afcac1d741290a8ede3d2dbdee",
     "views/zeus_kostnadsposter.row.schema.json": "4bc6ccbb76abf3f6805a9830d6311761222021d5eab6818603e7a77d781e30d5",
     "views/zeus_arbetslage.row.schema.json": "84169a1897f5e7d5b6ff19dd3f4674d379fa11984062cab0ada2719f8c6ad3c1",
