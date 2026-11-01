@@ -1729,6 +1729,38 @@
       "anmarkning": "På: molnet väljer och startar Zeus byggordrar, en i taget med samma kö och tak som andra molnkörningar (standard av)."
     },
     {
+      "id": "bygge.modellval_auto",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.modellval_auto"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.modellval_auto"
+      },
+      "angra": true,
+      "status": "migration 189",
+      "sites": "att_bygga",
+      "anmarkning": "På: Zeus väljer byggare och granskare för varje ny byggorder enligt effektivitet och kostnad (standard på)."
+    },
+    {
+      "id": "bygge.planera_auto",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.planera_auto"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.planera_auto"
+      },
+      "angra": true,
+      "status": "migration 189",
+      "sites": "att_bygga",
+      "anmarkning": "På: Zeus föreslår själv en byggplan för aktiva projekt med byggbudget men utan plan; förslaget går till beslutskön (standard av)."
+    },
+    {
       "id": "projekt.max_underkanda",
       "omrade": "projekt",
       "kalla": {
