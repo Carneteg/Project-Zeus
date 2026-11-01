@@ -148,7 +148,9 @@
     "zeus_beslutsko",
     "zeus_cell_ekonomi",
     "zeus_handelselogg",
-    "zeus_kostnadsposter"
+    "zeus_kostnadsposter",
+    "zeus_roadmap",
+    "zeus_audit"
   ],
   "forbidden": [
     "zeus_secrets",
