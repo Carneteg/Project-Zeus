@@ -125,7 +125,7 @@
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "uppdrag.bestallningar",
@@ -315,7 +315,7 @@
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "arkiv.ideer",
@@ -396,7 +396,7 @@
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.forlopp",
@@ -405,7 +405,7 @@
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.hoj-budget",
@@ -414,7 +414,7 @@
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.produktkrav",
@@ -423,7 +423,7 @@
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.mandat",
@@ -432,7 +432,7 @@
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.installningar",
@@ -441,7 +441,7 @@
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.rapporter",
@@ -468,7 +468,7 @@
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.omradesflikar",
@@ -486,7 +486,7 @@
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.filer",
@@ -513,7 +513,7 @@
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.repo",
@@ -864,7 +864,7 @@
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "spec.fasgrind",
@@ -873,7 +873,7 @@
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "spec.handelselogg",
