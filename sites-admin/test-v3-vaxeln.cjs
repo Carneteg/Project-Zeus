@@ -1,0 +1,119 @@
+// Kommandobryggan v3 skiva 2b: Zeus · systemet → Växeln och leverantörer.
+// Nyckellistorna är desamma som i nuvarande sida (01-keys.js); ett nyckelvärde visas aldrig och töms innan
+// anropet väntas in; bara kontrakterade argument skickas; Sätt först gäller bara en visad rekommendation.
+const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
+const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
+const html = read('v3/index.html');
+const nbsp = (s) => s.replace(/ /g, ' ');
+const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastIndexOf('</script>'))
+  .replace(/^import \{ createClient \} from .*$/m, '');
+
+// Samma leverantörer, tjänster och tips som nuvarande sida.
+const gammal = read('src/js/01-keys.js'), ny = read('v3/src/js/45-zeus-vaxeln.js');
+const varde = (src, namn) => vm.runInNewContext('(' + src.match(new RegExp('const ' + namn + '\\s*=\\s*([^\\n]*?);\\n'))[1] + ')');
+assert.deepEqual(varde(ny, 'NYCKEL_LEVERANTORER'), varde(gammal, 'KEY_PROVIDERS'), 'leverantörerna är desamma');
+assert.deepEqual(varde(ny, 'NYCKEL_TJANSTER'), varde(gammal, 'KEY_SERVICE_PROVIDERS'), 'tjänsterna är desamma');
+assert.deepEqual(varde(ny, 'NYCKEL_TIPS'), varde(gammal, 'KEY_SERVICE_HINTS'), 'tipsen är desamma');
+
+// Nyckelkontrollens svar prövas mot samma obligatoriska fält som kontraktet.
+const svarKontrakt = JSON.parse(read('../contracts/nyckelkontroll/response.schema.json'));
+assert.deepEqual(svarKontrakt.required, ['contract_version', 'kontrollerade']);
+assert(/kontrollSvar:\{type:'object',required:\['contract_version','kontrollerade'\],properties:\{contract_version:\{const:2\}/.test(ny) && svarKontrakt.properties.contract_version.const === 2, 'svarsschemat följer kontraktet');
+
+const U = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const T = '2026-11-01T15:00:00+00:00';
+const HEMLIG = 'sk-hemlig-0123456789abcdef';
+const ui = {
+  contract_version: 2, write_only: true,
+  providers: [{ id: 'anthropic', name: 'Anthropic', region: 'us', key_format: 'api_nyckel', personal_data_ok: true, active: true }, { id: 'deepinfra', name: 'DeepInfra', region: 'us', key_format: 'api_nyckel', personal_data_ok: false, active: true }, { id: 'openai', name: 'OpenAI', region: 'us', key_format: 'api_nyckel', personal_data_ok: true, active: false }],
+  workspaces: [{ id: U(1), name: 'zeus', mandate: 'autonom', monthly_budget_sek: 2500, allowed_providers: ['anthropic', 'deepinfra'], vaxel_on: true }, { id: U(2), name: 'projekt', mandate: 'forslag', monthly_budget_sek: 500, allowed_providers: ['anthropic'], vaxel_on: true }],
+  keys: [
+    { id: U(3), workspace_id: U(1), provider: 'anthropic', label: 'Zeus', last4: 'abcd', status: 'working', checked_at: T, rotate_due: false },
+    { id: U(4), workspace_id: U(1), provider: 'deepinfra', label: '<b>Kimi</b>', last4: 'wxyz', status: 'invalid', checked_at: T, rotate_due: false },
+    { id: U(5), workspace_id: U(1), provider: 'github', label: 'GH', last4: '1234', status: 'unknown', checked_at: null, rotate_due: false },
+    { id: U(6), workspace_id: U(2), provider: 'stripe', label: 'Projekt', last4: '9999', status: 'working', checked_at: T, rotate_due: false },
+  ],
+  audit: [{ actor_label: 'Ägaren', created_at: T, action_label: 'Nyckel sparad', workspace_name: 'zeus' }, { actor_label: 'Ägaren', created_at: T, action_label: 'Projektets nyckel', workspace_name: 'projekt' }],
+};
+const vaxel = {
+  zeus_vaxel_rekommendation: [{ klass: 'skriva', nuvarande_provider: 'anthropic', nuvarande_model: 'dyr', rekommenderad_provider: 'deepinfra', rekommenderad_model: 'billig', rekommenderad_kostnad_per_godkant_sek: 0.02, underlag_godkanda: 12 }],
+  zeus_routing: [{ id: U(7), klass: 'skriva', ordning: 1, provider: 'anthropic', model: 'dyr', verktyg: [], updated_at: T }],
+  zeus_modell_godkannande: [{ klass: 'skriva', provider: 'deepinfra', model: 'billig', godkand: true, klarade: 9, totalt: 10, kontrollerad_at: T }],
+  zeus_vaxel_statistik: [{ workspace_id: U(1), klass: 'skriva', provider: 'anthropic', model: 'dyr', anrop: 4, godkanda: 4, underkanda: 0, kostnad_sek: 1.25 }],
+  zeus_model_locks: [], zeus_providers: [{ id: 'anthropic', namn: 'Anthropic', region: 'us', nyckelformat: 'api_nyckel', personuppgifter_ok: true, aktiv: true }],
+  zeus_model_prices_idag: [], zeus_vaxel_log: [], zeus_workspaces: [{ id: U(1) }],
+};
+
+function setup({ sparaFel = false } = {}) {
+  const noder = new Map(), anrop = [];
+  const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', open: false, disabled: false, addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} } }); return noder.get(id); };
+  const fraga = (t) => { const k = { select: () => k, order: () => k, limit: () => k, eq: () => k, maybeSingle: async () => ({ data: (vaxel[t] || [])[0] || null, error: null }), then: (f, r) => Promise.resolve({ data: vaxel[t] || [], error: null }).then(f, r) }; return k; };
+  let vantar = null;
+  const sb = {
+    auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) },
+    from: fraga,
+    functions: { invoke: async (n, o) => { anrop.push(['fn', n, JSON.parse(JSON.stringify(o.body))]); return { data: { contract_version: 2, kontrollerade: 3 }, error: null }; } },
+    rpc: (n, a) => {
+      anrop.push(['rpc', n, a]);
+      if (n === 'zeus_contract_version') return Promise.resolve({ data: { nycklar: 2, arbetsytor: 2, vaxel: 2, installningar: 2 }, error: null });
+      if (n === 'zeus_key_ui_state') return Promise.resolve({ data: ui, error: null });
+      if (n === 'zeus_routing_satt_forst') return Promise.resolve({ data: { klass: a.p_klass, forst: a.p_model }, error: null });
+      if (n === 'zeus_save_workspace_secret') { vantar = { varde: a.p_secret_value }; return Promise.resolve(sparaFel ? { data: null, error: { message: 'nej' } } : { data: { saved: true }, error: null }); }
+      return Promise.resolve({ data: null, error: null });
+    },
+  };
+  const ctx = { createClient: () => sb, crypto: { randomUUID: () => U(99) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: () => true, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
+  vm.createContext(ctx);
+  vm.runInContext(kod + ';this.vyZeusVaxeln=vyZeusVaxeln;this.sparaNyckel=sparaNyckel;this.kontrolleraNycklar=kontrolleraNycklar;this.sattForst=sattForst;', ctx);
+  return { ctx, nod, anrop, vantar: () => vantar };
+}
+const formular = (s, lev, namn, varde, ws = [U(1)]) => {
+  s.nod('nyckelLev').value = lev; s.nod('nyckelNamn').value = namn; s.nod('nyckelVarde').value = varde;
+  s.nod('nyckelForm').querySelectorAll = () => ws.map((value) => ({ value }));
+};
+
+(async () => {
+  let s = setup();
+  await s.ctx.vyZeusVaxeln();
+  let h = nbsp(s.nod('vy').innerHTML);
+  assert(h.includes('Fungerar') && h.includes('Fel nyckel') && h.includes('data-nyckel-kontroll="' + U(5) + '"'), 'nyckelstatus per leverantör');
+  assert(!h.includes('Projektets nyckel') && !h.includes(U(6)), 'bara Zeus arbetsyta visas');
+  assert(h.includes('value="openai" disabled') || h.includes('<option value="openai" disabled'), 'avstängd leverantör kan inte väljas');
+  assert(h.includes('Sätt först') && h.includes('deepinfra / billig') && h.includes('9 av 10'), 'växeln visar rekommendation och godkännande');
+
+  // Spara: kontrakterade argument, fältet töms före svaret, sedan kontroll.
+  formular(s, 'anthropic', 'Ny', HEMLIG);
+  await s.ctx.sparaNyckel();
+  const spar = s.anrop.filter((a) => a[1] === 'zeus_save_workspace_secret');
+  assert.equal(spar.length, 1);
+  assert.equal(s.vantar().varde, HEMLIG, 'nyckeln skickades');
+  assert.equal(spar[0][2].p_secret_value, '', 'argumentet töms efter anropet');
+  assert.equal(s.nod('nyckelVarde').value, '', 'fältet töms');
+  assert.deepEqual(spar[0][2].p_workspace_ids, [U(1)]);
+  assert(s.anrop.some((a) => a[0] === 'fn' && a[1] === 'nyckelkontroll'), 'kontroll efter sparande');
+  assert(!nbsp(s.nod('vy').innerHTML).includes(HEMLIG), 'nyckeln visas aldrig');
+
+  // Stoppas före anropet: för kort, inte tillåten, okänd arbetsyta, trasig Vertex-JSON.
+  s = setup(); await s.ctx.vyZeusVaxeln();
+  for (const [lev, v, ws] of [['anthropic', 'kort', [U(1)]], ['openai', HEMLIG, [U(1)]], ['anthropic', HEMLIG, [U(2)]], ['gemini_vertex_eu', '{"type":"x"}', [U(1)]]]) {
+    formular(s, lev, 'Namn', v, ws); await s.ctx.sparaNyckel();
+  }
+  assert(!s.anrop.some((a) => a[1] === 'zeus_save_workspace_secret'), 'ogiltiga nycklar skickas aldrig');
+
+  // Ett sparande som inte bekräftas visas inte som klart.
+  s = setup({ sparaFel: true }); await s.ctx.vyZeusVaxeln();
+  formular(s, 'anthropic', 'Ny', HEMLIG); await s.ctx.sparaNyckel();
+  assert(s.nod('nyckelSpara').textContent.includes('kunde inte bekräftas') && s.nod('nyckelVarde').value === '');
+
+  // Kontroll av en okänd nyckel skickas inte; en känd får sitt id.
+  s = setup(); await s.ctx.vyZeusVaxeln();
+  assert.equal(await s.ctx.kontrolleraNycklar(U(77)), false);
+  await s.ctx.kontrolleraNycklar(U(5));
+  assert.deepEqual(s.anrop.filter((a) => a[0] === 'fn').map((a) => a[2]), [{ contract_version: 2, secret_id: U(5) }]);
+
+  // Sätt först: bara för en visad rekommendation.
+  await s.ctx.sattForst('skriva', 'anthropic', 'dyr');
+  await s.ctx.sattForst('skriva', 'deepinfra', 'billig');
+  assert.deepEqual(s.anrop.filter((a) => a[1] === 'zeus_routing_satt_forst').map((a) => a[2]), [{ p_klass: 'skriva', p_provider: 'deepinfra', p_model: 'billig' }]);
+  console.log('test-v3-vaxeln: ok');
+})().catch((e) => { console.error(e); process.exit(1); });

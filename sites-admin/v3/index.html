@@ -128,6 +128,16 @@ table.tabell tr.summa td{border-top:2px solid var(--text);font-weight:600}
 .roadmap ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .roadmap li{background:var(--bg);border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 12px;display:flex;flex-direction:column;gap:3px;font-size:14px}
 .roadmap li span{font-size:12px}.roadmap li a{font-size:12px}
+.kort h3{margin:18px 0 6px;font-size:15px}
+button.farlig{background:var(--fel);border-color:var(--fel);color:#fff;font-weight:600}
+.nodstopp-kort{border-top:3px solid var(--zeus)}.nodstopp-kort.pa{border-top-color:var(--fel);background:var(--fel-bg)}
+.rad.agent{padding:8px 0;border-top:1px solid var(--kant)}.rad.agent>button{margin-left:auto}
+.lage-rader{display:grid;gap:8px}.lage-rad{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 14px}
+.formular{display:flex;flex-direction:column;gap:6px;margin-top:10px}.formular textarea{min-height:80px;padding:10px 12px}
+details>summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:600}
+.arbetsytor{border:1px solid var(--kant);border-radius:var(--radie-s);padding:8px 12px;display:flex;flex-direction:column;gap:4px}
+.arbetsytor label{display:flex;gap:8px;align-items:center}.arbetsytor input{width:auto;min-height:0}
+#nyckelVarde{font-family:var(--mono);padding:10px 12px}
 </style>
 </head>
 <body>
@@ -300,13 +310,14 @@ async function visaRutt(hash,fokus=false){
 }
 // Byggda vyer ritas av sin egen funktion; övriga visar paritetslistan. Den öppna vyn läses om
 // var 20:e sekund när fliken syns, så att kön och siffrorna inte blir gamla.
-const BYGGDA={hem:()=>vyHem(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt)};
+const BYGGDA={hem:()=>vyHem(),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt)};
 let aktuellRutt=null;
 async function ritaAktuell(rutt,projekt){aktuellRutt=rutt;if(BYGGDA[rutt.id])await BYGGDA[rutt.id](projekt);else await ritaVy(rutt);}
 setInterval(()=>{
  if(document.hidden||!aktuellRutt||!BYGGDA[aktuellRutt.id]||$('app').hidden)return;
- // Rita inte om medan ägaren skriver en kommentar i kön.
- if(document.activeElement?.tagName==='TEXTAREA')return;
+ // Rita inte om medan ägaren skriver (kommentar i kön, nytt schema) eller har ett formulär uppfällt.
+ if(['TEXTAREA','INPUT','SELECT'].includes(document.activeElement?.tagName))return;
+ if($('vy').querySelector?.('details[open] form'))return;
  BYGGDA[aktuellRutt.id]();
 },20000);
 window.addEventListener('hashchange',()=>visaRutt(location.hash,true));
@@ -528,6 +539,375 @@ async function vyRoadmap(niva,projekt){
   vy.innerHTML=h;
  }catch(e){vy.innerHTML=felRuta(e);}
 }
+// ---------- v3: Zeus · systemet → Läge och drift ----------
+// Nödstopp (globalt och per köragent), läget i korthet, samlad körstatus (zeus_driftstatus),
+// fastnade uppdrag (zeus_felko, båda arbetsytorna), stabil körning, scheman och version.
+// Samma källor och skrivningar som nuvarande sidas Kör och Översikt; varje kort läses för sig så
+// att ett fel i en källa aldrig visas som OK i en annan.
+const DRIFT_DELAR={worker:'Köragent',commit:'Kodversion',migrationer:'Migrationer',verifierad_korning:'Verifierad körning',deployment:'Publicering',sjalvtester:'Nattens självtester'};
+const DRIFT_LAGEN={konfigurerad:['Konfigurerad',''],ok:['OK','projekt'],inaktuell:['Inaktuell','hog'],fel:['Fel','fel'],saknas:['Saknas','hog']};
+const DRIFT_GRANSER={puls_s:120,rapport_min:15,commit_olika_min:15,migrationer_h:24,korning_d:7,deployment_d:7,sjalvtester_h:36};
+const DYGN_KONTROLLER=[['sjalvtester_ok','Självtester'],['exekverare_ok','Köragent'],['vaxel_ok','Modellanrop'],['budget_ok','Budget'],['felko_ok','Felkön']];
+const VECKODAGAR=['söndagar','måndagar','tisdagar','onsdagar','torsdagar','fredagar','lördagar'];
+const DRIFT_V3={
+ felko:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_felko.row.v2.json","title":"Vy zeus_felko: uppdrag som gett upp (0.7)","description":"Bara läsning, bara ägaren (RLS på agent_tasks). Ett uppdrag hamnar här när ett fel inte är tillfälligt, när en körning blev klar utan att lyckas, eller när ett tillfälligt fel kvarstod efter alla omförsök (exekverare.omforsok). Åtgärder via zeus_felko_atgard.","type":"object","required":["id","forsok","felko_orsak","created_at","felko_at"],"properties":{"id":{"type":"string"},"arbetsyta":{"type":["string","null"]},"kalla":{"type":["string","null"]},"schedule_id":{"type":["string","null"]},"mal":{"type":["string","null"],"description":"Uppdragets mål, högst 200 tecken."},"forsok":{"type":"integer","minimum":0},"felko_orsak":{"type":"string"},"senaste_fel":{"type":["string","null"],"description":"Senaste felmeddelandet, högst 300 tecken."},"cost_sek":{"type":["number","null"],"description":"Kostnad för alla försök tillsammans."},"created_at":{"type":"string"},"felko_at":{"type":"string"}}},
+ felkoArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_felko_atgard.args.v2.json","title":"RPC zeus_felko_atgard(): ägarens knappar i felkön (0.7)","description":"Ägarens inloggning krävs. kor_igen lägger uppdraget i kön igen med räknaren nollställd; kostnaden för tidigare försök finns kvar i cost_sek. avfarda avbryter uppdraget (status cancelled). Fungerar bara på uppdrag som syns i zeus_felko.","type":"object","additionalProperties":false,"required":["p_task_id","p_atgard"],"properties":{"p_task_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_atgard":{"enum":["kor_igen","avfarda"]}}},
+ felkoSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_felko_atgard.response.v2.json","title":"RPC zeus_felko_atgard(): svar","description":"Den utförda åtgärden. Fel (inte ägaren, inte i felkön) kommer som zeus_spärr.","enum":["kor_igen","avfarda"]},
+ dygn:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_drift_dygn.row.v3.json","title":"Vy zeus_drift_dygn: stabil drift per dygn (fas 0, 040, 042 och 071)","description":"Bara läsning, bara ägaren. Ett dygn i svensk tid de senaste 60 dagarna. stabil är sant när alla villkor är sanna: nattens självtester gröna, exekveraren sedd varje timme, minst ett lyckat växelanrop för zeus med under 5 % fel, budgeten hållen och inget uppdrag i felkön. Grind 0 kräver 14 stabila dygn i rad. Sites visar de senaste 14 dygnen: order dag desc, limit 14.","type":"object","required":["dag","sjalvtester_ok","exekverare_ok","vaxel_ok","felko_ok","stabil"],"properties":{"dag":{"type":"string","format":"date"},"sjalvtester_ok":{"type":"boolean"},"exekverare_ok":{"type":"boolean"},"vaxel_ok":{"type":"boolean"},"budget_ok":{"type":["boolean","null"]},"felko_ok":{"type":"boolean"},"stabil":{"type":"boolean"}}},
+ sjalvtest:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_selftest_logg.row.v2.json","title":"Tabell zeus_selftest_logg: nattens självtester (040)","description":"Bara läsning, bara ägaren (RLS). pg_cron kör zeus_kor_sjalvtester() 02:15 UTC; en rad per självtestfunktion och körning. ok av totalt; fel listar de test som inte gick igenom (objekt med test och detalj, eller text när självtestet själv kraschade). Sites visar den senaste körningen per funktion.","type":"object","required":["id","kord_at","funktion","ok","totalt","fel"],"properties":{"id":{"type":"string"},"kord_at":{"type":"string"},"funktion":{"type":"string"},"ok":{"type":"integer","minimum":0},"totalt":{"type":"integer","minimum":0},"fel":{"type":"array","items":{"type":["object","string"]}}}},
+ installning:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_installningar.row.v2.json","title":"Tabell zeus_installningar: styrande inställningar (0.10)","description":"Ägaren ändrar bara varde (JSON: tal, sant/falskt eller text). Databasen kontrollerar typ, min, max och mönster. Vilka nycklar som finns står i contracts/installningar.json.","type":"object","required":["nyckel","varde","standard","typ","beskrivning"],"properties":{"nyckel":{"type":"string"},"varde":{},"standard":{},"typ":{"enum":["heltal","bool","text"]},"min":{"type":["number","string","null"]},"max":{"type":["number","string","null"]},"monster":{"type":["string","null"]},"enhet":{"type":["string","null"]},"beskrivning":{"type":"string"},"updated_at":{"type":"string"}}}
+};
+// Köragenter och scheman har inget radkontrakt; formen prövas här innan något visas eller skrivs.
+const arWorker=w=>w&&typeof w.id==='string'&&typeof w.name==='string'&&typeof w.enabled==='boolean';
+const arSchema=s=>s&&typeof s.id==='string'&&typeof s.name==='string'&&typeof s.enabled==='boolean'&&/^\d{2}:\d{2}/.test(String(s.run_at));
+function giltigDriftstatus(d){
+ if(!d||d.version!==1||!Number.isFinite(Date.parse(d.genererad_at))||!d.granser||d.granser.version!==1||!d.sammanfattning||!Array.isArray(d.delar))return false;
+ if(Object.entries(DRIFT_GRANSER).some(([k,v])=>d.granser[k]!==v))return false;
+ if(d.delar.some(r=>!r||!Object.hasOwn(DRIFT_DELAR,r.del)||!Object.hasOwn(DRIFT_LAGEN,r.lage)||typeof r.detalj!=='string'||typeof r.kalla!=='string'||!(r.kontrollerad_at===null||Number.isFinite(Date.parse(r.kontrollerad_at)))))return false;
+ return Object.keys(DRIFT_DELAR).every(k=>d.delar.some(r=>r.del===k));
+}
+// Molnet nollställer last_seen_at efter varje körning; läget läses ur senaste molnkörningen (172).
+function molnTid(t){const d=t?new Date(t):null;return d&&d.getTime()>86400000?d:null;}
+function korlage(workers,korning,nu=Date.now()){
+ const aktiva=workers.filter(w=>w.enabled);
+ if(!workers.length)return {text:'Ingen köragent registrerad',klass:'fel'};
+ if(!aktiva.length)return {text:'Alla köragenter är nödstoppade',klass:'fel'};
+ if(aktiva.some(w=>w.name!=='zeus-cloud'&&molnTid(w.last_seen_at)&&nu-molnTid(w.last_seen_at).getTime()<90000))return {text:'Köragent online',klass:'projekt'};
+ const moln=workers.find(w=>w.name==='zeus-cloud');
+ if(!moln)return {text:'Molnet är inte aktiverat',klass:'hog'};
+ if(!moln.enabled)return {text:'Molnet är stoppat',klass:'fel'};
+ const aktiv=korning&&(korning.status==='begard'||korning.status==='startad');
+ return {text:aktiv?'Molnet kör ett uppdrag':'Molnet startar vid behov',klass:'projekt'};
+}
+// En avstängd köragent som inte är molnet är en rest och får ingen startknapp; ett klick skulle
+// annars väcka en andra exekverare (PC-agenten ska aldrig vara aktiv).
+function pensionerad(w){
+ if(!w||w.enabled||w.name==='zeus-cloud')return null;
+ const v=String(w.version||'');
+ if(/^retired-/.test(v))return 'Pensionerad (migration '+v.replace(/^retired-/,'')+')';
+ if(/canary|selftest/i.test(w.name))return 'Engångsprov, används inte';
+ if(/-pc-/i.test(w.name))return 'Ersatt av molnet';
+ return 'Avstängd, ersatt av molnet';
+}
+function nastaSchema(rader,nu=new Date()){
+ const s=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(nu).replace(',','');
+ const dag=s.slice(0,10),klocka=s.slice(-5),bas=new Date(dag+'T12:00:00Z'),kandidater=[];
+ for(const r of rader){if(!r.enabled)continue;
+  for(let i=0;i<40;i++){const d=new Date(bas);d.setUTCDate(d.getUTCDate()+i);const datum=d.toISOString().slice(0,10),t=String(r.run_at).slice(0,5);
+   if(r.run_dom!=null&&d.getUTCDate()!==Number(r.run_dom)||r.run_dow!=null&&d.getUTCDay()!==Number(r.run_dow)||datum===r.last_run_on||i===0&&t<=klocka)continue;
+   kandidater.push({nar:datum+' '+t,namn:r.name});break;}
+ }
+ return kandidater.sort((a,b)=>a.nar.localeCompare(b.nar))[0]||null;
+}
+async function las(fn){try{return {data:await fn()};}catch(e){return {fel:e.message||'kunde inte läsas'};}}
+async function lasTabell(q,namn){const {data,error}=await q;if(error||!Array.isArray(data))throw new Error(namn+' kunde inte läsas');return data;}
+let driftData=null;
+async function lasDrift(){
+ const [workers,korning,nodstopp,status,felko,dygn,tester,scheman,version]=await Promise.all([
+  las(async()=>{const d=await lasTabell(sb.from('agent_workers').select('*').order('name'),'Köragenterna');if(!d.every(arWorker))throw new Error('Köragenterna har oväntad form');return d;}),
+  las(async()=>(await lasTabell(sb.from('zeus_moln_korningar').select('status,begard_at,startad_at,klar_at').order('begard_at',{ascending:false}).limit(1),'Molnkörningarna'))[0]||null),
+  las(async()=>{const d=await lasTabell(sb.from('zeus_installningar').select('*').eq('nyckel','nodstopp'),'Nödstoppet');if(d.length!==1||!schemaCheck(DRIFT_V3.installning,d[0])||typeof d[0].varde!=='boolean')throw new Error('Nödstoppets läge kunde inte verifieras');return d[0];}),
+  las(async()=>{const {data,error}=await sb.rpc('zeus_driftstatus');if(error||!giltigDriftstatus(data))throw new Error('Körstatus kunde inte verifieras');return data;}),
+  las(()=>lasVy('zeus_felko',DRIFT_V3.felko,q=>q.order('felko_at',{ascending:false}).limit(100))),
+  las(()=>lasVy('zeus_drift_dygn',DRIFT_V3.dygn,q=>q.order('dag',{ascending:false}).limit(7))),
+  las(()=>lasVy('zeus_selftest_logg',DRIFT_V3.sjalvtest,q=>q.order('kord_at',{ascending:false}).limit(300))),
+  las(async()=>{const d=await lasTabell(sb.from('agent_schedules').select('*').order('run_at'),'Scheman');if(!d.every(arSchema))throw new Error('Scheman har oväntad form');return d;}),
+  las(async()=>{const r=await fetch('/version.json',{cache:'no-store'});if(!r.ok)throw new Error('Versionen kunde inte läsas');const v=await r.json();if(typeof v?.version!=='string')throw new Error('Versionen kunde inte läsas');return v.version;})
+ ]);
+ return {workers,korning,nodstopp,status,felko,dygn,tester,scheman,version};
+}
+const kortFel=(rubrik,fel,id)=>'<section class="kort"'+(id?' id="'+id+'"':'')+'><h2>'+esc(rubrik)+'</h2><p class="tom" role="alert">'+esc(fel)+'. Inget visas som OK. Uppdatera sidan och försök igen.</p></section>';
+const jaNej=b=>b?'<span class="chip projekt">✓</span>':'<span class="chip fel">✕</span>';
+function senasteTester(rader){const m=new Map();for(const r of rader)if(!m.has(r.funktion))m.set(r.funktion,r);return [...m.values()];}
+function ritaNodstopp(d){
+ if(d.nodstopp.fel||d.workers.fel)return kortFel('Nödstopp',d.nodstopp.fel||d.workers.fel,'nodstopp');
+ const pa=d.nodstopp.data.varde,ws=d.workers.data,kvar=ws.filter(w=>!pensionerad(w)),rest=ws.filter(w=>pensionerad(w));
+ let h='<section class="kort nodstopp-kort'+(pa?' pa':'')+'" id="nodstopp"><h2>Nödstopp</h2>'
+  +'<div class="rad"><span class="chip '+(pa?'fel':'projekt')+'">'+(pa?'✕ Nödstoppet är PÅ':'✓ Nödstoppet är av')+'</span><span class="dampad">'+(pa?'Växeln vägrar alla anrop och köragenten tar inga uppdrag.':'Zeus kör enligt budget och mandat.')+'</span></div>'
+  +'<div class="rad"><button type="button" class="'+(pa?'primar':'farlig')+'" data-nodstopp="'+(pa?'av':'pa')+'">'+(pa?'Släpp nödstoppet':'Aktivera nödstopp för hela Zeus')+'</button><span class="dampad" role="status" id="nodstoppStatus"></span></div>'
+  +'<h3>Köragenter</h3>';
+ h+=kvar.map(w=>{const t=molnTid(w.last_seen_at),s=t?Math.round((Date.now()-t.getTime())/1000):null,online=s!==null&&s<90;
+   return '<div class="rad agent"><b>'+esc(w.name)+'</b><span class="dampad">'+(online?'online':w.name==='zeus-cloud'&&w.enabled?'startar vid behov':'offline')+(w.version?' · kod <code>'+esc(w.version)+'</code>':'')+'</span>'
+    +'<span class="chip '+(w.enabled?'projekt':'fel')+'">'+(w.enabled?'Aktiv':'Nödstoppad')+'</span>'
+    +'<button type="button" class="'+(w.enabled?'farlig':'')+'" data-worker="'+esc(w.id)+'" data-pa="'+(w.enabled?'nej':'ja')+'">'+(w.enabled?'Stoppa '+esc(w.name):'Starta '+esc(w.name)+' igen')+'</button></div>';}).join('')||'<p class="dampad">Ingen aktiv köragent registrerad.</p>';
+ if(rest.length)h+='<details><summary>Pensionerade köragenter ('+rest.length+')</summary><p class="dampad">De kör inte och kan inte startas härifrån.</p>'+rest.map(w=>'<div class="rad"><b>'+esc(w.name)+'</b><span class="dampad">'+esc(pensionerad(w))+'</span></div>').join('')+'</details>';
+ return h+'</section>';
+}
+function ritaKorthet(d){
+ const rad=(namn,text,klass)=>'<div class="lage-rad"><b>'+esc(namn)+'</b><span class="chip '+klass+'">'+esc(text)+'</span></div>';
+ let h='<section class="kort"><h2>Läget i korthet</h2><div class="lage-rader">';
+ if(d.workers.fel)h+=rad('Molnet och köragenten','Okänt: '+d.workers.fel,'hog');
+ else{const k=korlage(d.workers.data,d.korning.data);h+=rad('Molnet och köragenten',k.text,k.klass);}
+ if(d.tester.fel)h+=rad('Databas och självtester','Okänt: '+d.tester.fel,'hog');
+ else{const t=senasteTester(d.tester.data),roda=t.filter(r=>r.ok<r.totalt);h+=rad('Databas och självtester',t.length?(roda.length?roda.length+' av '+t.length+' röda':t.length+' av '+t.length+' gröna'):'Inga självtester loggade',roda.length?'fel':t.length?'projekt':'hog');}
+ if(d.felko.fel)h+=rad('Fastnade uppdrag','Okänt: '+d.felko.fel,'hog');
+ else h+=rad('Fastnade uppdrag',d.felko.data.length?d.felko.data.length+' väntar på Kör igen eller Avfärda':'Inga',d.felko.data.length?'hog':'projekt');
+ if(d.scheman.fel)h+=rad('Nästa schema','Okänt: '+d.scheman.fel,'hog');
+ else{const n=nastaSchema(d.scheman.data);h+=rad('Nästa schema',n?n.namn+' · '+n.nar+' svensk tid':'Inga kommande aktiva scheman','');}
+ return h+'</div><p class="dampad">Ett schema köar ett uppdrag; körningen beror på kapacitet, budget och godkännanden.</p></section>';
+}
+function ritaKorstatus(d){
+ if(d.status.fel)return kortFel('Samlad körstatus',d.status.fel);
+ const s=d.status.data;
+ return '<section class="kort"><h2>Samlad körstatus</h2><p class="dampad">Rapport '+esc(tid(s.genererad_at))+'. '+Object.entries(DRIFT_LAGEN).map(([k,[t]])=>t+': '+(s.sammanfattning[k]??0)).join(' · ')+'</p>'
+  +'<div class="tabell-rull" tabindex="0" role="region" aria-label="Körstatus"><table class="tabell"><thead><tr><th>Del</th><th>Läge</th><th>Resultat</th><th>Senast · källa</th></tr></thead><tbody>'
+  +s.delar.map(r=>{const [t,k]=DRIFT_LAGEN[r.lage];return '<tr><td>'+esc(DRIFT_DELAR[r.del])+'</td><td><span class="chip '+k+'">'+esc(t)+'</span></td><td>'+esc(r.detalj)+'</td><td class="dampad">'+esc([r.kontrollerad_at?tid(r.kontrollerad_at):'Aldrig kontrollerad',r.kalla].join(' · '))+'</td></tr>';}).join('')
+  +'</tbody></table></div></section>';
+}
+function ritaFelko(d){
+ if(d.felko.fel)return kortFel('Fastnade uppdrag',d.felko.fel,'felko');
+ const r=d.felko.data;
+ return '<section class="kort" id="felko"><h2>Fastnade uppdrag · '+r.length+'</h2><p class="dampad">Båda arbetsytorna. Kör igen köar uppdraget med räknaren nollställd; tidigare kostnad ligger kvar.</p>'
+  +(r.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Fastnade uppdrag"><table class="tabell"><thead><tr><th>Uppdrag</th><th>Försök · kostnad</th><th>Senaste fel</th><th>Fastnade</th><th>Åtgärd</th></tr></thead><tbody>'
+   +r.map(x=>'<tr data-felko-rad="'+esc(x.id)+'"><td><span class="chip '+(x.arbetsyta==='zeus'?'zeus':'projekt')+'">'+esc(x.arbetsyta||'okänd')+'</span> '+esc(x.mal||x.id)+'</td><td class="num">'+esc(x.forsok)+' · '+kr(x.cost_sek)+'</td><td>'+esc(x.felko_orsak)+(x.senaste_fel?'<br><span class="dampad">'+esc(x.senaste_fel)+'</span>':'')+'</td><td class="dampad">'+esc(tid(x.felko_at))+'</td>'
+    +'<td><div class="rad"><button type="button" data-felko="'+esc(x.id)+'" data-atgard="kor_igen">Kör igen</button><button type="button" data-felko="'+esc(x.id)+'" data-atgard="avfarda">Avfärda</button></div></td></tr>').join('')
+   +'</tbody></table></div>':'<p class="dampad">Inga uppdrag har fastnat.</p>')+'<p class="dampad" role="status" id="felkoStatus"></p></section>';
+}
+function ritaStabil(d){
+ let h='<section class="kort"><h2>Stabil körning och självtester</h2>';
+ if(d.dygn.fel)h+='<p class="tom" role="alert">'+esc(d.dygn.fel)+'.</p>';
+ else h+=d.dygn.data.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Senaste dygnen"><table class="tabell"><thead><tr><th>Dygn</th>'+DYGN_KONTROLLER.map(([,t])=>'<th>'+t+'</th>').join('')+'<th>Stabilt</th></tr></thead><tbody>'
+   +d.dygn.data.map(r=>'<tr><td>'+esc(r.dag)+'</td>'+DYGN_KONTROLLER.map(([k])=>'<td>'+(r[k]===null||r[k]===undefined?'–':jaNej(r[k]))+'</td>').join('')+'<td>'+jaNej(r.stabil)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="dampad">Inga dygn loggade.</p>';
+ if(d.tester.fel)h+='<p class="tom" role="alert">'+esc(d.tester.fel)+'.</p>';
+ else{const roda=senasteTester(d.tester.data).filter(r=>r.ok<r.totalt);
+  h+=roda.length?'<h3>Röda självtester</h3><ul>'+roda.map(r=>'<li><b>'+esc(r.funktion)+'</b> <span class="dampad">'+esc(r.ok)+' av '+esc(r.totalt)+' · '+esc(tid(r.kord_at))+'</span></li>').join('')+'</ul>':'<p class="dampad">Inga röda självtester i senaste körningen.</p>';}
+ return h+'</section>';
+}
+function schemaText(s){return String(s.run_at).slice(0,5)+' '+(s.run_dom!=null?'den '+s.run_dom+':e varje månad':s.run_dow==null?'varje dag':VECKODAGAR[s.run_dow]||'?');}
+function ritaScheman(d){
+ if(d.scheman.fel)return kortFel('Scheman',d.scheman.fel,'scheman');
+ const rad=s=>'<div class="rad agent"><b>'+esc(s.name)+'</b><span class="dampad">'+esc(schemaText(s))+(s.last_run_on?' · senast köad '+esc(s.last_run_on):' · aldrig körd')+'</span><button type="button" data-schema="'+esc(s.id)+'" data-pa="'+(s.enabled?'nej':'ja')+'">'+(s.enabled?'Pausa':'Aktivera')+'</button></div>';
+ const aktiva=d.scheman.data.filter(s=>s.enabled),pausade=d.scheman.data.filter(s=>!s.enabled);
+ return '<section class="kort" id="scheman"><h2>Scheman · '+aktiva.length+' aktiva</h2>'+(aktiva.map(rad).join('')||'<p class="dampad">Inga aktiva scheman.</p>')
+  +(pausade.length?'<details><summary>Pausade scheman ('+pausade.length+')</summary>'+pausade.map(rad).join('')+'</details>':'')
+  +'<details><summary>Nytt schema</summary><form id="nyttSchema" class="formular"><label for="schNamn">Namn</label><input id="schNamn" maxlength="120" required>'
+  +'<label for="schTid">Tid (svensk tid, HH:MM)</label><input id="schTid" value="09:00" inputmode="numeric" pattern="([01]?\\d|2[0-3]):[0-5]\\d" required>'
+  +'<label for="schDag">Dag</label><select id="schDag"><option value="">Varje dag</option>'+VECKODAGAR.map((t,i)=>'<option value="'+i+'">'+t+'</option>').join('')+'</select>'
+  +'<label for="schMal">Uppdrag</label><textarea id="schMal" maxlength="2000" required></textarea>'
+  +'<div class="rad"><button type="submit">Skapa pausat schema</button><span class="dampad" role="status" id="schemaStatus">Schemat skapas pausat. Aktivera det när du har granskat uppdraget.</span></div></form></details></section>';
+}
+function ritaVersion(d){
+ const commit=d.status.data?.delar.find(r=>r.del==='commit');
+ return '<section class="kort"><h2>Version och uppdateringar</h2><p>Kommandobryggan: <code>'+esc(d.version.data||'okänd')+'</code>'+(d.version.fel?' <span class="dampad">('+esc(d.version.fel)+')</span>':'')+'</p>'
+  +(commit?'<p>Köragentens kod: '+esc(commit.detalj)+'</p>':'')+'<p class="dampad">Molnet kör alltid den senaste koden på main. Det finns ingen lokal köragent att uppdatera.</p></section>';
+}
+async function vyZeusDrift(){
+ driftData=await lasDrift();
+ const d=driftData;
+ $('vy').innerHTML=ritaNodstopp(d)+ritaKorthet(d)+ritaKorstatus(d)+ritaFelko(d)+ritaStabil(d)+ritaScheman(d)+ritaVersion(d);
+}
+// ---------- skrivningar: alltid efter bekräftelse, aldrig utan verifierat läge ----------
+async function satNodstopp(pa){
+ const rad=driftData?.nodstopp?.data,status=$('nodstoppStatus');
+ if(!rad)return;
+ if(!confirm(pa?'Aktivera nödstopp för hela Zeus? Växeln vägrar alla anrop och inga uppdrag körs förrän du släpper det.':'Släppa nödstoppet? Zeus börjar köra igen enligt budget och mandat.'))return;
+ if(status)status.textContent='Sparar…';
+ let q=sb.from('zeus_installningar').update({varde:pa}).eq('nyckel','nodstopp');
+ if(rad.updated_at)q=q.eq('updated_at',rad.updated_at);
+ const {data,error}=await q.select('*');
+ if(error||!Array.isArray(data)||data.length!==1||data[0].varde!==pa){if(status)status.textContent='Ändringen kunde inte bekräftas. Uppdatera sidan och kontrollera läget före nytt försök.';return;}
+ toast(pa?'Nödstopp aktiverat.':'Nödstoppet är släppt.');await vyZeusDrift();
+}
+async function satWorker(id,pa){
+ const w=driftData?.workers?.data?.find(x=>x.id===id);
+ if(!w||pensionerad(w))return;
+ if(!confirm(pa?'Starta '+w.name+' igen?':'Stoppa '+w.name+'? Den tar inga nya uppdrag förrän du startar den igen.'))return;
+ const {data,error}=await sb.from('agent_workers').update({enabled:pa}).eq('id',id).select('id,enabled');
+ if(error||!Array.isArray(data)||data.length!==1||data[0].enabled!==pa){toast('Ändringen kunde inte bekräftas. Uppdatera sidan.');return;}
+ toast(pa?'Köragenten är startad.':'Köragenten är stoppad.');await vyZeusDrift();
+}
+async function felkoAtgard(id,atgard){
+ const args={p_task_id:id,p_atgard:atgard},status=$('felkoStatus');
+ if(!driftData?.felko?.data?.some(r=>r.id===id)||!schemaCheck(DRIFT_V3.felkoArgs,args))return;
+ if(!confirm(atgard==='kor_igen'?'Köa uppdraget igen? Kontrollera först tidigare resultat och eventuella sidoeffekter.':'Avfärda uppdraget? Det avbryts och körs inte igen.'))return;
+ if(status)status.textContent='Skickar…';
+ const {data,error}=await sb.rpc('zeus_felko_atgard',args);
+ if(error||!schemaCheck(DRIFT_V3.felkoSvar,data)||data!==atgard){if(status)status.textContent='Åtgärden kunde inte bekräftas. Uppdatera sidan och kontrollera uppdraget före nytt försök.';return;}
+ toast(atgard==='kor_igen'?'Uppdraget är köat igen.':'Uppdraget är avfärdat.');await vyZeusDrift();
+}
+async function satSchema(id,pa){
+ const s=driftData?.scheman?.data?.find(x=>x.id===id);if(!s)return;
+ const {data,error}=await sb.from('agent_schedules').update({enabled:pa}).eq('id',id).select('id,enabled');
+ if(error||!Array.isArray(data)||data.length!==1||data[0].enabled!==pa){toast('Ändringen kunde inte bekräftas. Uppdatera sidan.');return;}
+ toast(pa?'Schemat är aktiverat.':'Schemat är pausat.');await vyZeusDrift();
+}
+async function skapaSchema(){
+ const namn=$('schNamn').value.trim(),tidv=$('schTid').value.trim(),mal=$('schMal').value.trim(),dag=$('schDag').value,status=$('schemaStatus');
+ if(!namn||!mal){status.textContent='Namn och uppdrag krävs.';return;}
+ if(!/^([01]?\d|2[0-3]):[0-5]\d$/.test(tidv)){status.textContent='Tiden ska skrivas som HH:MM.';return;}
+ const ws=await zeusWorkspaceId();if(!ws){status.textContent='Zeus arbetsyta kunde inte hittas. Inget skapades.';return;}
+ status.textContent='Sparar…';
+ const {error}=await sb.from('agent_schedules').insert({name:namn,goal:mal,enabled:false,run_at:tidv,run_dow:dag===''?null:Number(dag),workspace_id:ws});
+ if(error){status.textContent='Schemat sparades inte: '+String(error.message||'');return;}
+ toast('Schemat är skapat och pausat.');await vyZeusDrift();
+}
+document.addEventListener('click',e=>{
+ const t=e.target.closest?.('[data-nodstopp],[data-worker],[data-felko],[data-schema]');if(!t)return;
+ if(t.dataset.nodstopp)satNodstopp(t.dataset.nodstopp==='pa');
+ else if(t.dataset.worker)satWorker(t.dataset.worker,t.dataset.pa==='ja');
+ else if(t.dataset.felko)felkoAtgard(t.dataset.felko,t.dataset.atgard);
+ else if(t.dataset.schema)satSchema(t.dataset.schema,t.dataset.pa==='ja');
+});
+document.addEventListener('submit',e=>{if(e.target?.id==='nyttSchema'){e.preventDefault();skapaSchema();}});
+// ---------- v3: Zeus · systemet → Växeln och leverantörer ----------
+// Nycklar och kopplingar (zeus_key_ui_state, nyckelkontroll, zeus_save_workspace_secret) och växelns läge
+// (rekommendationer, routning, godkända modeller, statistik, modellås, leverantörer, dagens priser, logg).
+// Samma kontrakt och regler som nuvarande sida (01-keys.js). Ett nyckelvärde visas aldrig: fältet töms
+// innan anropet väntas in, och bara metadata (namn, sista fyra tecken, status) kommer tillbaka.
+const V3_NYCKEL={
+ ui:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_key_ui_state.response.v2.json","title":"RPC zeus_key_ui_state(): nyckelsidans metadata","description":"Ägarens inloggning krävs. Innehåller aldrig ett nyckelvärde, Vault-id eller tokenhash. providers och allowed_providers styr vilka val nyckelsidan visar; servern kontrollerar samma sak när nyckeln sparas.","type":"object","additionalProperties":false,"required":["contract_version","write_only","providers","workspaces","keys","audit"],"properties":{"contract_version":{"const":2},"write_only":{"const":true},"providers":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","name","region","key_format","personal_data_ok","active"],"properties":{"id":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","mistral","jev"]},"name":{"type":"string"},"region":{"enum":["us","eu","global","cn","okand"]},"key_format":{"enum":["api_nyckel","servicekonto_json"]},"personal_data_ok":{"type":"boolean"},"active":{"type":"boolean"}}}},"workspaces":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","name","mandate","monthly_budget_sek","allowed_providers","vaxel_on"],"properties":{"id":{"type":"string"},"name":{"type":"string"},"mandate":{"enum":["autonom","forslag","drift","godkannande"]},"monthly_budget_sek":{"type":"number","minimum":0},"allowed_providers":{"type":"array","items":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","mistral","jev"]},"uniqueItems":true},"vaxel_on":{"type":"boolean"}}}},"keys":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","workspace_id","provider","label","last4","status","checked_at","rotate_due"],"properties":{"id":{"type":"string"},"workspace_id":{"type":"string"},"provider":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","mistral","jev","composio","stripe","github","supabase","instantly","vercel","glasser","other"]},"label":{"type":"string"},"last4":{"type":"string","minLength":4,"maxLength":4},"status":{"enum":["working","invalid","exhausted","checking","pending_budget","unknown"]},"checked_at":{"type":["string","null"]},"rotate_due":{"type":"boolean"}}}},"audit":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["actor_label","created_at","action_label","workspace_name"],"properties":{"actor_label":{"type":"string"},"created_at":{"type":"string"},"action_label":{"type":"string"},"workspace_name":{"type":["string","null"]}}}}}},
+ spara:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_save_workspace_secret.args.v2.json","title":"RPC zeus_save_workspace_secret(): argument","description":"Ägarens inloggning krävs. Skriver bara till Vault; idempotent per p_request_id. För en leverantör i providers.json måste den vara tillåten i varje vald arbetsyta (servern stoppar annars). gemini_vertex_eu: p_secret_value är servicekontots JSON-fil (providers.json, servicekonto_json).","type":"object","additionalProperties":false,"required":["p_provider","p_label","p_workspace_ids","p_secret_value","p_request_id"],"properties":{"p_provider":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","mistral","jev","composio","stripe","github","supabase","instantly","vercel","glasser","other"]},"p_label":{"type":"string","minLength":1,"maxLength":80},"p_workspace_ids":{"type":"array","minItems":1,"items":{"type":"string"}},"p_secret_value":{"type":"string","minLength":8,"maxLength":8000},"p_request_id":{"type":"string"}}},
+ sparat:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_save_workspace_secret.response.v1.json","title":"RPC zeus_save_workspace_secret(): svar","type":"object","additionalProperties":false,"required":["saved"],"properties":{"saved":{"const":true}}},
+ version:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_contract_version.response.v2.json","title":"RPC zeus_contract_version(): vilka kontraktsversioner databasen har","description":"installningar finns när migration 038 körts.","type":"object","required":["nycklar","arbetsytor","vaxel"],"properties":{"nycklar":{"type":"integer"},"arbetsytor":{"type":"integer"},"vaxel":{"type":"integer"},"installningar":{"type":"integer"},"datum":{"type":"string"}}},
+ kontroll:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/nyckelkontroll/request.v2.json","title":"Edge Function nyckelkontroll: anrop","description":"POST {SUPABASE_URL}/functions/v1/nyckelkontroll. Utan inloggning (bara publik nyckel): kontrollerar okontrollerade nycklar som inte prövats de senaste 10 minuterna. Med ägarens inloggning: secret_id kan anges för att kontrollera en bestämd nyckel igen. Kommandobryggan anropar den direkt efter att en nyckel sparats (spec 9).","type":"object","additionalProperties":false,"required":["contract_version"],"properties":{"contract_version":{"const":2},"secret_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}},
+ // Svaret prövas mot sina obligatoriska fält (contracts/nyckelkontroll/response.schema.json); kontraktets
+ // beskrivning bäddas inte in eftersom sidan aldrig får nämna serverroller.
+ kontrollSvar:{type:'object',required:['contract_version','kontrollerade'],properties:{contract_version:{const:2},kontrollerade:{type:'integer',minimum:0}}}
+};
+const V3_VAXEL={
+ rek:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_vaxel_rekommendation.row.v2.json","title":"Vy zeus_vaxel_rekommendation: billigare godkänd modell per klass (0.9)","description":"En rad per klass där en billigare godkänd modell finns. Tom tills provuppgifterna (0.4) har godkänt modeller och loggen har minst rekommendation.min_godkanda godkända resultat. Visa aldrig kostnad 0 för underlag utan godkända resultat (nuvarande kan vara null). Knappen anropar zeus_routing_satt_forst.","type":"object","required":["klass","nuvarande_provider","nuvarande_model","rekommenderad_provider","rekommenderad_model","rekommenderad_kostnad_per_godkant_sek","underlag_godkanda"],"properties":{"klass":{"type":"string"},"nuvarande_provider":{"type":"string"},"nuvarande_model":{"type":"string"},"nuvarande_kostnad_per_godkant_sek":{"type":["number","string","null"]},"rekommenderad_provider":{"type":"string"},"rekommenderad_model":{"type":"string"},"rekommenderad_kostnad_per_godkant_sek":{"type":["number","string"]},"underlag_godkanda":{"type":"integer","minimum":1}}},
+ routing:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_routing.row.v2.json","title":"Tabell zeus_routing: fast routning per klass (Tobias ändrar i vyn Växeln)","description":"Ordning 1 prövas först, billigast först (0.9). klass topp = toppmodellerna (kritisk uppgift eller efter kaskad.underkannanden_fore_topp underkännanden). provider+model måste finnas i zeus_model_prices. Unik per (klass, ordning): byt plats med zeus_routing_satt_forst.","type":"object","required":["id","klass","ordning","provider","model","verktyg","updated_at"],"properties":{"id":{"type":"string"},"klass":{"enum":["klassa","sammanfatta","skriva","koda-liten","koda-stor","granska","research","bild/media","topp"]},"ordning":{"type":"integer","minimum":1},"provider":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","mistral","jev"]},"model":{"type":"string"},"verktyg":{"type":"array","items":{"enum":["google_sok","anthropic_websok"]}},"updated_at":{"type":"string"}}},
+ godk:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_modell_godkannande.row.v2.json","title":"Tabell zeus_modell_godkannande: modeller som klarar provuppgifterna (0.4, 0.9)","description":"Bara läsning. Fylls av provkörningen. Tom = inga provuppgifter än; då gäller routningens ordning.","type":"object","required":["klass","provider","model","godkand","klarade","totalt","kontrollerad_at"],"properties":{"klass":{"type":"string"},"provider":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","mistral","jev"]},"model":{"type":"string"},"godkand":{"type":"boolean"},"klarade":{"type":"integer","minimum":0},"totalt":{"type":"integer","minimum":1},"promptversion":{"type":["string","null"]},"kontrollerad_at":{"type":"string"}}},
+ stat:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_vaxel_statistik.row.v1.json","title":"Vy zeus_vaxel_statistik: kostnad per klass och modell, senaste 28 dygnen (vyn Växeln)","type":"object","required":["workspace_id","klass","provider","model","anrop","godkanda","underkanda","kostnad_sek"],"properties":{"workspace_id":{"type":"string"},"klass":{"type":"string"},"provider":{"type":"string"},"model":{"type":"string"},"anrop":{"type":"integer"},"godkanda":{"type":"integer"},"underkanda":{"type":"integer"},"kostnad_sek":{"type":["number","string"]},"kostnad_per_godkant_sek":{"type":["number","string","null"]},"snitt_ms":{"type":["number","string","null"]}}},
+ las:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_model_locks.row.v2.json","title":"Tabell zeus_model_locks: modellås (0.9)","description":"Undantag från valregeln, bara av ägaren. klass null = alla klasser. orsak krävs. Låset upphör vid giltig_till, högst modellas.max_dagar fram; förnya genom att sätta giltig_till igen.","type":"object","required":["id","workspace_id","provider","model","orsak","giltig_till"],"properties":{"id":{"type":"string"},"workspace_id":{"type":"string"},"klass":{"enum":["klassa","sammanfatta","skriva","koda-liten","koda-stor","granska","research","bild/media",null]},"provider":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","mistral","jev"]},"model":{"type":"string"},"orsak":{"type":"string","minLength":3},"giltig_till":{"type":"string"},"created_at":{"type":"string"}}},
+ lev:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_providers.row.v2.json","title":"Tabell zeus_providers: leverantörer (0.8)","description":"Ägaren ändrar aktiv, personuppgifter_ok, namn och anteckning. Nya leverantörer kommer bara via en migration.","type":"object","required":["id","namn","region","nyckelformat","personuppgifter_ok","aktiv"],"properties":{"id":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","mistral","jev"]},"namn":{"type":"string"},"api":{"type":"string"},"region":{"enum":["us","eu","global","cn","okand"]},"nyckelformat":{"enum":["api_nyckel","servicekonto_json"]},"personuppgifter_ok":{"type":"boolean"},"aktiv":{"type":"boolean"},"anteckning":{"type":["string","null"]},"updated_at":{"type":"string"}}},
+ pris:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_model_prices_idag.row.v2.json","title":"Vy zeus_model_prices_idag: priset som gäller i dag","description":"giltig_fran = datumet för prisändringen som gäller, null = grundpriset. Bara läsning.","type":"object","required":["provider","model","tier","aktiv"],"properties":{"provider":{"type":"string"},"model":{"type":"string"},"tier":{"type":"string"},"aktiv":{"type":"boolean"},"sek_per_mtok_in":{"type":["number","string","null"]},"sek_per_mtok_out":{"type":["number","string","null"]},"sek_per_mtok_cache_las":{"type":["number","string","null"]},"sek_per_mtok_cache_skriv":{"type":["number","string","null"]},"lang_kontext_troskel":{"type":["integer","null"]},"lang_kontext_faktor":{"type":["number","string","null"]},"giltig_fran":{"type":["string","null"]}}},
+ logg:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_vaxel_log.row.v2.json","title":"Tabell zeus_vaxel_log: ett anrop genom växeln (anropsloggen)","description":"Ägarens inloggning kan bara läsa. status hoppad = modellen hoppades över (fel = orsaken, kostnad 0).","type":"object","required":["id","workspace_id","klass","provider","model","steg","status","kostnad_sek","created_at"],"properties":{"id":{"type":"string"},"workspace_id":{"type":"string"},"task_id":{"type":["string","null"]},"klass":{"type":"string"},"provider":{"type":"string"},"model":{"type":"string"},"tier":{"type":["string","null"]},"steg":{"type":"integer"},"kritisk":{"type":"boolean"},"topp":{"type":"boolean"},"status":{"enum":["reserverad","klar","fel","hoppad"]},"tokens_in":{"type":["integer","null"]},"tokens_out":{"type":["integer","null"]},"kostnad_sek":{"type":["number","string"]},"godkand":{"type":["boolean","null"]},"latency_ms":{"type":["integer","null"]},"fel":{"type":["string","null"]},"exekverare":{"type":["string","null"]},"prompt_version":{"type":["string","null"]},"trace_id":{"type":["string","null"]},"idempotency_key":{"type":["string","null"]},"created_at":{"type":"string"},"updated_at":{"type":["string","null"]},"cache_las_tokens":{"type":["integer","null"],"minimum":0,"description":"129: indatatokens som lästes från leverantörens cache. Ingår i tokens_in."},"cache_skriv_tokens":{"type":["integer","null"],"minimum":0,"description":"129: indatatokens som skrevs till leverantörens cache. Ingår i tokens_in."}}},
+ forstArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_routing_satt_forst.args.v2.json","title":"RPC zeus_routing_satt_forst(): flytta en modell först i en klass","description":"Ägarens inloggning krävs. Knappen för en rekommendation i vyn Växeln (0.9). Övriga modeller behåller sin inbördes ordning. Ångras med zeus_installning_angra.","type":"object","additionalProperties":false,"required":["p_klass","p_provider","p_model"],"properties":{"p_klass":{"enum":["klassa","sammanfatta","skriva","koda-liten","koda-stor","granska","research","bild/media","topp"]},"p_provider":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","mistral","jev"]},"p_model":{"type":"string","minLength":1}}},
+ forstSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_routing_satt_forst.response.v2.json","title":"RPC zeus_routing_satt_forst(): svar","type":"object","additionalProperties":false,"required":["klass","forst"],"properties":{"klass":{"type":"string"},"forst":{"type":"string"}}}
+};
+// Samma listor som 01-keys.js; test-v3-vaxeln kräver att de är lika.
+const NYCKEL_LEVERANTORER={"anthropic":"Anthropic (Claude)","openai":"OpenAI (GPT)","gemini_aistudio":"Google Gemini (AI Studio)","gemini_vertex_eu":"Google Gemini (Vertex AI, EU)","moonshot":"Moonshot (Kimi K3)","deepinfra":"DeepInfra (Kimi K3)","nebius":"Nebius Token Factory (Kimi K3, EU)","mistral":"Mistral (EU)","jev":"Jev (TypeSafe AI)","composio":"Composio","stripe":"Stripe","github":"GitHub-token","supabase":"Supabase","instantly":"Instantly (utskick)","vercel":"Vercel","glasser":"Glasser (marknadsdata)","other":"Annan hemlighet"};
+const NYCKEL_TJANSTER=['github','supabase','vercel','stripe','instantly','composio','glasser'];
+const NYCKEL_TIPS={github:'Kod, issues och leveranser till Zeus-repot.',supabase:'Databas, Vault och Edge Functions.',vercel:'Publicering och projektkopplingar.',stripe:'Betalningar och verifierade intäkter.',instantly:'Utskick och svarshantering.',composio:'Externa verktyg när ett uppdrag kräver dem.',glasser:'Marknadsdata med pris före köp (pilot, 117). Inget köps förrän dygnstaket är satt.'};
+const NYCKEL_MODELLER=V3_NYCKEL.ui.properties.providers.items.properties.id.enum;
+const NYCKEL_UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+let nyckelLage=null,nyckelUpptagen=false,vaxelData=null;
+function rensaNyckellage(data,wid){
+ if(!schemaCheck(V3_NYCKEL.ui,data))throw new Error('Nyckelregistret följer inte kontraktet');
+ if(data.workspaces.some(w=>!NYCKEL_UUID.test(w.id))||data.keys.some(k=>!NYCKEL_UUID.test(k.id)||!data.workspaces.some(w=>w.id===k.workspace_id)))throw new Error('Nyckelregistret har oväntade kopplingar');
+ const ws=data.workspaces.filter(w=>w.id===wid),namn=new Set(ws.map(w=>w.name));
+ return {providers:data.providers,workspaces:ws,keys:data.keys.filter(k=>k.workspace_id===wid),audit:data.audit.filter(a=>namn.has(a.workspace_name))};
+}
+function nyckelStatus(lage,p){
+ const rader=lage.keys.filter(k=>k.provider===p);
+ if(!rader.length)return {state:'saknas',text:'Saknas',klass:''};
+ if(p==='jev'&&rader.some(k=>k.status==='working'))return {state:'ok',text:'Nyckel verifierad',klass:'projekt'};
+ if(rader.some(k=>k.status==='working'))return {state:'ok',text:'Fungerar',klass:'projekt',tid:rader.map(k=>k.checked_at).filter(Boolean).sort().pop()};
+ const r=rader.find(k=>k.status&&k.status!=='checking')||rader[0];
+ return {state:'problem',id:r.id,status:r.status,text:{invalid:'Fel nyckel',exhausted:'Saldo slut',pending_budget:'Väntar på budget',unknown:'Okänd status',checking:'Kontrolleras'}[r.status]||'Åtgärd krävs',klass:r.status==='invalid'||r.status==='exhausted'?'fel':'hog',tid:r.checked_at};
+}
+const tillaten=(lage,p)=>{const x=lage.providers.find(y=>y.id===p);return !NYCKEL_MODELLER.includes(p)||!!x&&x.active&&lage.workspaces.some(w=>w.allowed_providers.includes(p));};
+async function lasNycklar(){
+ const [v,ui,wid]=await Promise.all([sb.rpc('zeus_contract_version'),sb.rpc('zeus_key_ui_state'),zeusWorkspaceId()]);
+ if(v.error||!schemaCheck(V3_NYCKEL.version,v.data)||v.data.nycklar!==2||ui.error||!wid)throw new Error('Nyckelregistret kunde inte läsas');
+ return rensaNyckellage(ui.data,wid);
+}
+function ritaNycklar(lage){
+ const alla=[...NYCKEL_MODELLER,...NYCKEL_TJANSTER],st=Object.fromEntries(alla.map(p=>[p,nyckelStatus(lage,p)]));
+ const n=s=>alla.filter(p=>st[p].state===s).length;
+ const rad=p=>{const s=st[p],kontroll=s.id&&['unknown','checking','pending_budget'].includes(s.status);
+  return '<div class="rad agent"><span><b>'+esc(NYCKEL_LEVERANTORER[p]||p)+'</b><br><span class="dampad">'+esc(NYCKEL_TIPS[p]||'Modellalternativ i växeln.')+'</span></span><span class="chip '+s.klass+'">'+esc(s.text)+'</span>'
+   +(s.tid?'<span class="dampad">kontrollerad '+esc(tid(s.tid))+'</span>':'')
+   +(kontroll?'<button type="button" data-nyckel-kontroll="'+esc(s.id)+'">Kontrollera</button>':s.state!=='ok'&&tillaten(lage,p)?'<button type="button" data-nyckel-lagg="'+esc(p)+'">'+(s.state==='saknas'?'Lägg till':'Ersätt nyckel')+'</button>':'')+'</div>';};
+ let h='<section class="kort" id="nycklar"><h2>Nycklar och kopplingar</h2><section class="rutnat"><div class="siffra"><div class="etikett">Fungerar</div><div class="varde">'+n('ok')+'</div></div><div class="siffra"><div class="etikett">Saknas</div><div class="varde">'+n('saknas')+'</div></div><div class="siffra"><div class="etikett">Fel eller okänd status</div><div class="varde">'+n('problem')+'</div></div></section>'
+  +'<div class="rad"><button type="button" data-nyckel-kontroll="alla">Kontrollera alla nycklar</button><span class="dampad" role="status" id="nyckelStatus">Kontrollen frågar leverantörens kostnadsfria modellista. Den visar åtkomst, inte saldo.</span></div>'
+  +'<h3>Kärnkopplingar</h3>'+['github','supabase'].map(rad).join('')
+  +'<h3>Modellalternativ</h3>'+NYCKEL_MODELLER.map(rad).join('')
+  +'<h3>Övriga tjänster</h3>'+NYCKEL_TJANSTER.filter(p=>!['github','supabase'].includes(p)).map(rad).join('');
+ h+='<details id="nyckelFormular"><summary>Lägg till eller byt en nyckel</summary><form id="nyckelForm" class="formular" autocomplete="off">'
+  +'<label for="nyckelLev">Leverantör</label><select id="nyckelLev">'+Object.entries(NYCKEL_LEVERANTORER).map(([id,t])=>'<option value="'+id+'"'+(tillaten(lage,id)?'':' disabled')+'>'+esc(t)+(tillaten(lage,id)?'':' (inte tillåten)')+'</option>').join('')+'</select>'
+  +'<label for="nyckelNamn">Namn på kopplingen</label><input id="nyckelNamn" maxlength="80" required>'
+  +'<label for="nyckelVarde">Nyckel (visas aldrig igen; för Vertex AI: servicekontots JSON)</label><textarea id="nyckelVarde" rows="2" spellcheck="false" autocomplete="off" required></textarea>'
+  +'<fieldset class="arbetsytor"><legend>Arbetsyta</legend>'+lage.workspaces.map(w=>'<label><input type="checkbox" value="'+esc(w.id)+'" checked> '+esc(w.name)+' · '+esc(w.monthly_budget_sek)+' kr/mån</label>').join('')+'</fieldset>'
+  +'<div class="rad"><button type="submit" class="primar">Spara krypterat</button><span class="dampad" role="status" id="nyckelSpara">Nyckeln sparas i Vault. Bara namn och sista fyra tecknen syns sedan.</span></div></form></details>';
+ h+=lage.audit.length?'<details><summary>Ändringslogg för nycklar ('+lage.audit.length+')</summary><div class="tabell-rull" tabindex="0" role="region" aria-label="Nyckellogg"><table class="tabell"><thead><tr><th>Vem</th><th>När</th><th>Händelse</th></tr></thead><tbody>'+lage.audit.map(a=>'<tr><td>'+esc(a.actor_label)+'</td><td>'+esc(tid(a.created_at))+'</td><td>'+esc(a.action_label)+'</td></tr>').join('')+'</tbody></table></div></details>':'';
+ return h+'</section>';
+}
+async function kontrolleraNycklar(id){
+ const status=$('nyckelStatus');
+ if(nyckelUpptagen||!nyckelLage)return false;
+ if(id!==null&&(!NYCKEL_UUID.test(id)||!nyckelLage.keys.some(k=>k.id===id)))return false;
+ const body={contract_version:2};if(id!==null)body.secret_id=id;
+ if(!schemaCheck(V3_NYCKEL.kontroll,body))return false;
+ nyckelUpptagen=true;if(status)status.textContent='Kontrollerar…';
+ try{const {data,error}=await sb.functions.invoke('nyckelkontroll',{body});
+  if(error||!schemaCheck(V3_NYCKEL.kontrollSvar,data))throw new Error();
+  toast('Kontroll klar: '+data.kontrollerade+' nycklar.');return true;
+ }catch{if(status)status.textContent='Kontrollen kunde inte bekräftas. Försök igen; ingen nyckel sparas på nytt.';return false;}
+ finally{nyckelUpptagen=false;}
+}
+async function sparaNyckel(){
+ const meddela=t=>{const s=$('nyckelSpara');if(s)s.textContent=t;};
+ if(nyckelUpptagen||!nyckelLage)return;
+ const falt=$('nyckelVarde'),lev=$('nyckelLev').value,namn=$('nyckelNamn').value.trim();
+ const ws=[...($('nyckelForm').querySelectorAll('fieldset input:checked')||[])].map(x=>x.value);
+ let varde=String(falt.value||'').trim();
+ const args={p_provider:lev,p_label:namn,p_workspace_ids:ws,p_secret_value:varde,p_request_id:crypto.randomUUID()};
+ if(!tillaten(nyckelLage,lev)||!schemaCheck(V3_NYCKEL.spara,args)||ws.some(id=>!nyckelLage.workspaces.some(w=>w.id===id))){meddela('Välj en tillåten leverantör, ett namn och en arbetsyta. Nyckeln ska vara 8–8000 tecken.');return;}
+ if(lev==='gemini_vertex_eu'){try{const j=JSON.parse(varde);if(j.type!=='service_account'||['project_id','client_email','private_key','private_key_id'].some(k=>typeof j[k]!=='string'||!j[k]))throw new Error();}catch{meddela('Servicekontots JSON måste ha type=service_account, project_id, client_email, private_key och private_key_id.');return;}}
+ nyckelUpptagen=true;falt.value='';meddela('Sparar krypterat…');
+ try{
+  const vantar=sb.rpc('zeus_save_workspace_secret',args);
+  varde='';args.p_secret_value='';
+  const {data,error}=await vantar;
+  if(error||!schemaCheck(V3_NYCKEL.sparat,data))throw new Error();
+  nyckelUpptagen=false;await kontrolleraNycklar(null);toast('Nyckeln är sparad.');await vyZeusVaxeln();
+ }catch{meddela('Sparandet kunde inte bekräftas. Uppdatera sidan och kontrollera listan innan du försöker igen.');}
+ finally{varde='';args.p_secret_value='';nyckelUpptagen=false;}
+}
+// ---------- växeln ----------
+async function lasVaxeln(){
+ const wid=await zeusWorkspaceId();
+ const del=(namn,schema,bygg)=>las(()=>lasVy(namn,schema,bygg));
+ const [rek,routing,godk,stat,lasRader,lev,pris,logg]=await Promise.all([
+  del('zeus_vaxel_rekommendation',V3_VAXEL.rek,q=>q),
+  del('zeus_routing',V3_VAXEL.routing,q=>q.order('klass').order('ordning')),
+  del('zeus_modell_godkannande',V3_VAXEL.godk,q=>q.order('klass')),
+  del('zeus_vaxel_statistik',V3_VAXEL.stat,q=>q.eq('workspace_id',wid)),
+  del('zeus_model_locks',V3_VAXEL.las,q=>q.eq('workspace_id',wid)),
+  del('zeus_providers',V3_VAXEL.lev,q=>q.order('id')),
+  del('zeus_model_prices_idag',V3_VAXEL.pris,q=>q.order('provider')),
+  del('zeus_vaxel_log',V3_VAXEL.logg,q=>q.eq('workspace_id',wid).order('created_at',{ascending:false}).limit(50))
+ ]);
+ return {rek,routing,godk,stat,las:lasRader,lev,pris,logg};
+}
+const tabell=(etikett,huvud,rader)=>'<div class="tabell-rull" tabindex="0" role="region" aria-label="'+esc(etikett)+'"><table class="tabell"><thead><tr>'+huvud.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rader.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+function delkort(rubrik,del,rita,tomText){
+ if(del.fel)return '<h3>'+esc(rubrik)+'</h3><p class="tom" role="alert">'+esc(del.fel)+'.</p>';
+ return '<h3>'+esc(rubrik)+'</h3>'+(del.data.length?rita(del.data):'<p class="dampad">'+esc(tomText)+'</p>');
+}
+function ritaVaxeln(d){
+ let h='<section class="kort" id="vaxeln"><h2>Växeln</h2><p class="dampad">Modellval per uppgiftsklass: billigast godkända först. Ändringar i routning, modellås, leverantörer och priser görs under <a href="#zeus/installningar">Inställningar</a> och loggas där.</p>';
+ h+=delkort('Rekommendationer',d.rek,r=>tabell('Rekommendationer',['Klass','Nu först','Rekommenderad','Kr per godkänt svar','Underlag',''],r.map(x=>[esc(x.klass),esc(x.nuvarande_provider+' / '+x.nuvarande_model),esc(x.rekommenderad_provider+' / '+x.rekommenderad_model),kr(x.rekommenderad_kostnad_per_godkant_sek),esc(x.underlag_godkanda)+' godkända','<button type="button" data-forst="'+esc(JSON.stringify([x.klass,x.rekommenderad_provider,x.rekommenderad_model]))+'">Sätt först</button>'])),'Ingen billigare godkänd modell än.');
+ h+=delkort('Routning',d.routing,r=>tabell('Routning',['Klass','Ordning','Modell','Verktyg'],r.map(x=>[esc(x.klass),esc(x.ordning),esc(x.provider+' / '+x.model),esc((Array.isArray(x.verktyg)?x.verktyg:[]).join(', ')||'–')])),'Ingen routning.');
+ h+=delkort('Godkända modeller per klass',d.godk,r=>tabell('Godkända modeller',['Klass','Modell','Prov','Läge'],r.map(x=>[esc(x.klass),esc(x.provider+' / '+x.model),esc(x.klarade+' av '+x.totalt),'<span class="chip '+(x.godkand?'projekt':'fel')+'">'+(x.godkand?'Godkänd':'Inte godkänd')+'</span>'])),'Inga provuppgifter än; då gäller routningens ordning.');
+ h+=delkort('Statistik',d.stat,r=>tabell('Statistik',['Klass','Modell','Anrop','Godkända','Underkända','Kostnad'],r.map(x=>[esc(x.klass),esc(x.provider+' / '+x.model),esc(x.anrop),esc(x.godkanda),esc(x.underkanda),kr(x.kostnad_sek)])),'Inga anrop än.');
+ h+=delkort('Modellås',d.las,r=>tabell('Modellås',['Modell','Klass','Orsak','Gäller till'],r.map(x=>[esc(x.provider+' / '+x.model),esc(x.klass||'Alla klasser'),esc(x.orsak),esc(tid(x.giltig_till))])),'Inga modellås.');
+ h+=delkort('Leverantörer',d.lev,r=>tabell('Leverantörer',['Leverantör','Region','Personuppgifter','Läge'],r.map(x=>[esc(x.namn),esc(x.region),x.personuppgifter_ok?'Tillåtna':'Nej','<span class="chip '+(x.aktiv?'projekt':'')+'">'+(x.aktiv?'Aktiv':'Avstängd')+'</span>'])),'Inga leverantörer.');
+ h+=delkort('Dagens priser',d.pris,r=>tabell('Priser',['Modell','Nivå','In kr/Mtok','Ut kr/Mtok','Läge'],r.map(x=>[esc(x.provider+' / '+x.model),esc(x.tier),kr(x.sek_per_mtok_in),kr(x.sek_per_mtok_out),x.aktiv?'Aktiv':'Av'])),'Inga priser.');
+ h+=delkort('Senaste anropen',d.logg,r=>tabell('Växelns logg',['När','Klass','Modell','Steg','Läge','Kostnad'],r.map(x=>[esc(tid(x.created_at)),esc(x.klass),esc(x.provider+' / '+x.model),esc(x.steg),esc(x.status)+(x.fel?'<br><span class="dampad">'+esc(x.fel)+'</span>':''),kr(x.kostnad_sek)])),'Inga anrop loggade.');
+ return h+'<p class="dampad" role="status" id="vaxelStatus"></p></section>';
+}
+async function sattForst(klass,provider,model){
+ const args={p_klass:klass,p_provider:provider,p_model:model},s=$('vaxelStatus');
+ if(!vaxelData?.rek?.data?.some(x=>x.klass===klass&&x.rekommenderad_provider===provider&&x.rekommenderad_model===model)||!schemaCheck(V3_VAXEL.forstArgs,args)){if(s)s.textContent='Rekommendationen följer inte kontraktet. Inget ändrades.';return;}
+ if(!confirm('Pröva '+provider+' / '+model+' först i klassen '+klass+'? Ändringen loggas och kan ångras under Inställningar.'))return;
+ const {data,error}=await sb.rpc('zeus_routing_satt_forst',args);
+ if(error||!schemaCheck(V3_VAXEL.forstSvar,data)){if(s)s.textContent='Ändringen kunde inte bekräftas. Uppdatera sidan och kontrollera routningen.';return;}
+ toast('Routningen är ändrad för '+klass+'.');await vyZeusVaxeln();
+}
+async function vyZeusVaxeln(){
+ const [nycklar,vaxel]=await Promise.all([las(lasNycklar),lasVaxeln()]);
+ nyckelLage=nycklar.data||null;vaxelData=vaxel;
+ $('vy').innerHTML=(nycklar.fel?kortFel('Nycklar och kopplingar',nycklar.fel+'; inga nycklar kan sparas härifrån just nu','nycklar'):ritaNycklar(nyckelLage))+ritaVaxeln(vaxel);
+}
+document.addEventListener('click',e=>{
+ const k=e.target.closest?.('[data-nyckel-kontroll]');if(k){kontrolleraNycklar(k.dataset.nyckelKontroll==='alla'?null:k.dataset.nyckelKontroll).then(ok=>{if(ok)vyZeusVaxeln();});return;}
+ const l=e.target.closest?.('[data-nyckel-lagg]');if(l){const f=$('nyckelFormular');if(f)f.open=true;const s=$('nyckelLev');if(s)s.value=l.dataset.nyckelLagg;$('nyckelNamn')?.focus();return;}
+ const f=e.target.closest?.('[data-forst]');if(f){try{const [a,b,c]=JSON.parse(f.dataset.forst);sattForst(a,b,c);}catch{}}
+});
+document.addEventListener('submit',e=>{if(e.target?.id==='nyckelForm'){e.preventDefault();sparaNyckel();}});
 // ---------- v3: start ----------
 starta();
 

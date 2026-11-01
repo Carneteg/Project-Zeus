@@ -1,0 +1,159 @@
+// ---------- v3: Zeus · systemet → Växeln och leverantörer ----------
+// Nycklar och kopplingar (zeus_key_ui_state, nyckelkontroll, zeus_save_workspace_secret) och växelns läge
+// (rekommendationer, routning, godkända modeller, statistik, modellås, leverantörer, dagens priser, logg).
+// Samma kontrakt och regler som nuvarande sida (01-keys.js). Ett nyckelvärde visas aldrig: fältet töms
+// innan anropet väntas in, och bara metadata (namn, sista fyra tecken, status) kommer tillbaka.
+const V3_NYCKEL={
+ ui:@contract("rpc/zeus_key_ui_state.response.schema.json"),
+ spara:@contract("rpc/zeus_save_workspace_secret.args.schema.json"),
+ sparat:@contract("rpc/zeus_save_workspace_secret.response.schema.json"),
+ version:@contract("rpc/zeus_contract_version.response.schema.json"),
+ kontroll:@contract("nyckelkontroll/request.schema.json"),
+ // Svaret prövas mot sina obligatoriska fält (contracts/nyckelkontroll/response.schema.json); kontraktets
+ // beskrivning bäddas inte in eftersom sidan aldrig får nämna serverroller.
+ kontrollSvar:{type:'object',required:['contract_version','kontrollerade'],properties:{contract_version:{const:2},kontrollerade:{type:'integer',minimum:0}}}
+};
+const V3_VAXEL={
+ rek:@contract("views/zeus_vaxel_rekommendation.row.schema.json"),
+ routing:@contract("views/zeus_routing.row.schema.json"),
+ godk:@contract("views/zeus_modell_godkannande.row.schema.json"),
+ stat:@contract("views/zeus_vaxel_statistik.row.schema.json"),
+ las:@contract("views/zeus_model_locks.row.schema.json"),
+ lev:@contract("views/zeus_providers.row.schema.json"),
+ pris:@contract("views/zeus_model_prices_idag.row.schema.json"),
+ logg:@contract("views/zeus_vaxel_log.row.schema.json"),
+ forstArgs:@contract("rpc/zeus_routing_satt_forst.args.schema.json"),
+ forstSvar:@contract("rpc/zeus_routing_satt_forst.response.schema.json")
+};
+// Samma listor som 01-keys.js; test-v3-vaxeln kräver att de är lika.
+const NYCKEL_LEVERANTORER={"anthropic":"Anthropic (Claude)","openai":"OpenAI (GPT)","gemini_aistudio":"Google Gemini (AI Studio)","gemini_vertex_eu":"Google Gemini (Vertex AI, EU)","moonshot":"Moonshot (Kimi K3)","deepinfra":"DeepInfra (Kimi K3)","nebius":"Nebius Token Factory (Kimi K3, EU)","mistral":"Mistral (EU)","jev":"Jev (TypeSafe AI)","composio":"Composio","stripe":"Stripe","github":"GitHub-token","supabase":"Supabase","instantly":"Instantly (utskick)","vercel":"Vercel","glasser":"Glasser (marknadsdata)","other":"Annan hemlighet"};
+const NYCKEL_TJANSTER=['github','supabase','vercel','stripe','instantly','composio','glasser'];
+const NYCKEL_TIPS={github:'Kod, issues och leveranser till Zeus-repot.',supabase:'Databas, Vault och Edge Functions.',vercel:'Publicering och projektkopplingar.',stripe:'Betalningar och verifierade intäkter.',instantly:'Utskick och svarshantering.',composio:'Externa verktyg när ett uppdrag kräver dem.',glasser:'Marknadsdata med pris före köp (pilot, 117). Inget köps förrän dygnstaket är satt.'};
+const NYCKEL_MODELLER=V3_NYCKEL.ui.properties.providers.items.properties.id.enum;
+const NYCKEL_UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+let nyckelLage=null,nyckelUpptagen=false,vaxelData=null;
+function rensaNyckellage(data,wid){
+ if(!schemaCheck(V3_NYCKEL.ui,data))throw new Error('Nyckelregistret följer inte kontraktet');
+ if(data.workspaces.some(w=>!NYCKEL_UUID.test(w.id))||data.keys.some(k=>!NYCKEL_UUID.test(k.id)||!data.workspaces.some(w=>w.id===k.workspace_id)))throw new Error('Nyckelregistret har oväntade kopplingar');
+ const ws=data.workspaces.filter(w=>w.id===wid),namn=new Set(ws.map(w=>w.name));
+ return {providers:data.providers,workspaces:ws,keys:data.keys.filter(k=>k.workspace_id===wid),audit:data.audit.filter(a=>namn.has(a.workspace_name))};
+}
+function nyckelStatus(lage,p){
+ const rader=lage.keys.filter(k=>k.provider===p);
+ if(!rader.length)return {state:'saknas',text:'Saknas',klass:''};
+ if(p==='jev'&&rader.some(k=>k.status==='working'))return {state:'ok',text:'Nyckel verifierad',klass:'projekt'};
+ if(rader.some(k=>k.status==='working'))return {state:'ok',text:'Fungerar',klass:'projekt',tid:rader.map(k=>k.checked_at).filter(Boolean).sort().pop()};
+ const r=rader.find(k=>k.status&&k.status!=='checking')||rader[0];
+ return {state:'problem',id:r.id,status:r.status,text:{invalid:'Fel nyckel',exhausted:'Saldo slut',pending_budget:'Väntar på budget',unknown:'Okänd status',checking:'Kontrolleras'}[r.status]||'Åtgärd krävs',klass:r.status==='invalid'||r.status==='exhausted'?'fel':'hog',tid:r.checked_at};
+}
+const tillaten=(lage,p)=>{const x=lage.providers.find(y=>y.id===p);return !NYCKEL_MODELLER.includes(p)||!!x&&x.active&&lage.workspaces.some(w=>w.allowed_providers.includes(p));};
+async function lasNycklar(){
+ const [v,ui,wid]=await Promise.all([sb.rpc('zeus_contract_version'),sb.rpc('zeus_key_ui_state'),zeusWorkspaceId()]);
+ if(v.error||!schemaCheck(V3_NYCKEL.version,v.data)||v.data.nycklar!==2||ui.error||!wid)throw new Error('Nyckelregistret kunde inte läsas');
+ return rensaNyckellage(ui.data,wid);
+}
+function ritaNycklar(lage){
+ const alla=[...NYCKEL_MODELLER,...NYCKEL_TJANSTER],st=Object.fromEntries(alla.map(p=>[p,nyckelStatus(lage,p)]));
+ const n=s=>alla.filter(p=>st[p].state===s).length;
+ const rad=p=>{const s=st[p],kontroll=s.id&&['unknown','checking','pending_budget'].includes(s.status);
+  return '<div class="rad agent"><span><b>'+esc(NYCKEL_LEVERANTORER[p]||p)+'</b><br><span class="dampad">'+esc(NYCKEL_TIPS[p]||'Modellalternativ i växeln.')+'</span></span><span class="chip '+s.klass+'">'+esc(s.text)+'</span>'
+   +(s.tid?'<span class="dampad">kontrollerad '+esc(tid(s.tid))+'</span>':'')
+   +(kontroll?'<button type="button" data-nyckel-kontroll="'+esc(s.id)+'">Kontrollera</button>':s.state!=='ok'&&tillaten(lage,p)?'<button type="button" data-nyckel-lagg="'+esc(p)+'">'+(s.state==='saknas'?'Lägg till':'Ersätt nyckel')+'</button>':'')+'</div>';};
+ let h='<section class="kort" id="nycklar"><h2>Nycklar och kopplingar</h2><section class="rutnat"><div class="siffra"><div class="etikett">Fungerar</div><div class="varde">'+n('ok')+'</div></div><div class="siffra"><div class="etikett">Saknas</div><div class="varde">'+n('saknas')+'</div></div><div class="siffra"><div class="etikett">Fel eller okänd status</div><div class="varde">'+n('problem')+'</div></div></section>'
+  +'<div class="rad"><button type="button" data-nyckel-kontroll="alla">Kontrollera alla nycklar</button><span class="dampad" role="status" id="nyckelStatus">Kontrollen frågar leverantörens kostnadsfria modellista. Den visar åtkomst, inte saldo.</span></div>'
+  +'<h3>Kärnkopplingar</h3>'+['github','supabase'].map(rad).join('')
+  +'<h3>Modellalternativ</h3>'+NYCKEL_MODELLER.map(rad).join('')
+  +'<h3>Övriga tjänster</h3>'+NYCKEL_TJANSTER.filter(p=>!['github','supabase'].includes(p)).map(rad).join('');
+ h+='<details id="nyckelFormular"><summary>Lägg till eller byt en nyckel</summary><form id="nyckelForm" class="formular" autocomplete="off">'
+  +'<label for="nyckelLev">Leverantör</label><select id="nyckelLev">'+Object.entries(NYCKEL_LEVERANTORER).map(([id,t])=>'<option value="'+id+'"'+(tillaten(lage,id)?'':' disabled')+'>'+esc(t)+(tillaten(lage,id)?'':' (inte tillåten)')+'</option>').join('')+'</select>'
+  +'<label for="nyckelNamn">Namn på kopplingen</label><input id="nyckelNamn" maxlength="80" required>'
+  +'<label for="nyckelVarde">Nyckel (visas aldrig igen; för Vertex AI: servicekontots JSON)</label><textarea id="nyckelVarde" rows="2" spellcheck="false" autocomplete="off" required></textarea>'
+  +'<fieldset class="arbetsytor"><legend>Arbetsyta</legend>'+lage.workspaces.map(w=>'<label><input type="checkbox" value="'+esc(w.id)+'" checked> '+esc(w.name)+' · '+esc(w.monthly_budget_sek)+' kr/mån</label>').join('')+'</fieldset>'
+  +'<div class="rad"><button type="submit" class="primar">Spara krypterat</button><span class="dampad" role="status" id="nyckelSpara">Nyckeln sparas i Vault. Bara namn och sista fyra tecknen syns sedan.</span></div></form></details>';
+ h+=lage.audit.length?'<details><summary>Ändringslogg för nycklar ('+lage.audit.length+')</summary><div class="tabell-rull" tabindex="0" role="region" aria-label="Nyckellogg"><table class="tabell"><thead><tr><th>Vem</th><th>När</th><th>Händelse</th></tr></thead><tbody>'+lage.audit.map(a=>'<tr><td>'+esc(a.actor_label)+'</td><td>'+esc(tid(a.created_at))+'</td><td>'+esc(a.action_label)+'</td></tr>').join('')+'</tbody></table></div></details>':'';
+ return h+'</section>';
+}
+async function kontrolleraNycklar(id){
+ const status=$('nyckelStatus');
+ if(nyckelUpptagen||!nyckelLage)return false;
+ if(id!==null&&(!NYCKEL_UUID.test(id)||!nyckelLage.keys.some(k=>k.id===id)))return false;
+ const body={contract_version:2};if(id!==null)body.secret_id=id;
+ if(!schemaCheck(V3_NYCKEL.kontroll,body))return false;
+ nyckelUpptagen=true;if(status)status.textContent='Kontrollerar…';
+ try{const {data,error}=await sb.functions.invoke('nyckelkontroll',{body});
+  if(error||!schemaCheck(V3_NYCKEL.kontrollSvar,data))throw new Error();
+  toast('Kontroll klar: '+data.kontrollerade+' nycklar.');return true;
+ }catch{if(status)status.textContent='Kontrollen kunde inte bekräftas. Försök igen; ingen nyckel sparas på nytt.';return false;}
+ finally{nyckelUpptagen=false;}
+}
+async function sparaNyckel(){
+ const meddela=t=>{const s=$('nyckelSpara');if(s)s.textContent=t;};
+ if(nyckelUpptagen||!nyckelLage)return;
+ const falt=$('nyckelVarde'),lev=$('nyckelLev').value,namn=$('nyckelNamn').value.trim();
+ const ws=[...($('nyckelForm').querySelectorAll('fieldset input:checked')||[])].map(x=>x.value);
+ let varde=String(falt.value||'').trim();
+ const args={p_provider:lev,p_label:namn,p_workspace_ids:ws,p_secret_value:varde,p_request_id:crypto.randomUUID()};
+ if(!tillaten(nyckelLage,lev)||!schemaCheck(V3_NYCKEL.spara,args)||ws.some(id=>!nyckelLage.workspaces.some(w=>w.id===id))){meddela('Välj en tillåten leverantör, ett namn och en arbetsyta. Nyckeln ska vara 8–8000 tecken.');return;}
+ if(lev==='gemini_vertex_eu'){try{const j=JSON.parse(varde);if(j.type!=='service_account'||['project_id','client_email','private_key','private_key_id'].some(k=>typeof j[k]!=='string'||!j[k]))throw new Error();}catch{meddela('Servicekontots JSON måste ha type=service_account, project_id, client_email, private_key och private_key_id.');return;}}
+ nyckelUpptagen=true;falt.value='';meddela('Sparar krypterat…');
+ try{
+  const vantar=sb.rpc('zeus_save_workspace_secret',args);
+  varde='';args.p_secret_value='';
+  const {data,error}=await vantar;
+  if(error||!schemaCheck(V3_NYCKEL.sparat,data))throw new Error();
+  nyckelUpptagen=false;await kontrolleraNycklar(null);toast('Nyckeln är sparad.');await vyZeusVaxeln();
+ }catch{meddela('Sparandet kunde inte bekräftas. Uppdatera sidan och kontrollera listan innan du försöker igen.');}
+ finally{varde='';args.p_secret_value='';nyckelUpptagen=false;}
+}
+// ---------- växeln ----------
+async function lasVaxeln(){
+ const wid=await zeusWorkspaceId();
+ const del=(namn,schema,bygg)=>las(()=>lasVy(namn,schema,bygg));
+ const [rek,routing,godk,stat,lasRader,lev,pris,logg]=await Promise.all([
+  del('zeus_vaxel_rekommendation',V3_VAXEL.rek,q=>q),
+  del('zeus_routing',V3_VAXEL.routing,q=>q.order('klass').order('ordning')),
+  del('zeus_modell_godkannande',V3_VAXEL.godk,q=>q.order('klass')),
+  del('zeus_vaxel_statistik',V3_VAXEL.stat,q=>q.eq('workspace_id',wid)),
+  del('zeus_model_locks',V3_VAXEL.las,q=>q.eq('workspace_id',wid)),
+  del('zeus_providers',V3_VAXEL.lev,q=>q.order('id')),
+  del('zeus_model_prices_idag',V3_VAXEL.pris,q=>q.order('provider')),
+  del('zeus_vaxel_log',V3_VAXEL.logg,q=>q.eq('workspace_id',wid).order('created_at',{ascending:false}).limit(50))
+ ]);
+ return {rek,routing,godk,stat,las:lasRader,lev,pris,logg};
+}
+const tabell=(etikett,huvud,rader)=>'<div class="tabell-rull" tabindex="0" role="region" aria-label="'+esc(etikett)+'"><table class="tabell"><thead><tr>'+huvud.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rader.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+function delkort(rubrik,del,rita,tomText){
+ if(del.fel)return '<h3>'+esc(rubrik)+'</h3><p class="tom" role="alert">'+esc(del.fel)+'.</p>';
+ return '<h3>'+esc(rubrik)+'</h3>'+(del.data.length?rita(del.data):'<p class="dampad">'+esc(tomText)+'</p>');
+}
+function ritaVaxeln(d){
+ let h='<section class="kort" id="vaxeln"><h2>Växeln</h2><p class="dampad">Modellval per uppgiftsklass: billigast godkända först. Ändringar i routning, modellås, leverantörer och priser görs under <a href="#zeus/installningar">Inställningar</a> och loggas där.</p>';
+ h+=delkort('Rekommendationer',d.rek,r=>tabell('Rekommendationer',['Klass','Nu först','Rekommenderad','Kr per godkänt svar','Underlag',''],r.map(x=>[esc(x.klass),esc(x.nuvarande_provider+' / '+x.nuvarande_model),esc(x.rekommenderad_provider+' / '+x.rekommenderad_model),kr(x.rekommenderad_kostnad_per_godkant_sek),esc(x.underlag_godkanda)+' godkända','<button type="button" data-forst="'+esc(JSON.stringify([x.klass,x.rekommenderad_provider,x.rekommenderad_model]))+'">Sätt först</button>'])),'Ingen billigare godkänd modell än.');
+ h+=delkort('Routning',d.routing,r=>tabell('Routning',['Klass','Ordning','Modell','Verktyg'],r.map(x=>[esc(x.klass),esc(x.ordning),esc(x.provider+' / '+x.model),esc((Array.isArray(x.verktyg)?x.verktyg:[]).join(', ')||'–')])),'Ingen routning.');
+ h+=delkort('Godkända modeller per klass',d.godk,r=>tabell('Godkända modeller',['Klass','Modell','Prov','Läge'],r.map(x=>[esc(x.klass),esc(x.provider+' / '+x.model),esc(x.klarade+' av '+x.totalt),'<span class="chip '+(x.godkand?'projekt':'fel')+'">'+(x.godkand?'Godkänd':'Inte godkänd')+'</span>'])),'Inga provuppgifter än; då gäller routningens ordning.');
+ h+=delkort('Statistik',d.stat,r=>tabell('Statistik',['Klass','Modell','Anrop','Godkända','Underkända','Kostnad'],r.map(x=>[esc(x.klass),esc(x.provider+' / '+x.model),esc(x.anrop),esc(x.godkanda),esc(x.underkanda),kr(x.kostnad_sek)])),'Inga anrop än.');
+ h+=delkort('Modellås',d.las,r=>tabell('Modellås',['Modell','Klass','Orsak','Gäller till'],r.map(x=>[esc(x.provider+' / '+x.model),esc(x.klass||'Alla klasser'),esc(x.orsak),esc(tid(x.giltig_till))])),'Inga modellås.');
+ h+=delkort('Leverantörer',d.lev,r=>tabell('Leverantörer',['Leverantör','Region','Personuppgifter','Läge'],r.map(x=>[esc(x.namn),esc(x.region),x.personuppgifter_ok?'Tillåtna':'Nej','<span class="chip '+(x.aktiv?'projekt':'')+'">'+(x.aktiv?'Aktiv':'Avstängd')+'</span>'])),'Inga leverantörer.');
+ h+=delkort('Dagens priser',d.pris,r=>tabell('Priser',['Modell','Nivå','In kr/Mtok','Ut kr/Mtok','Läge'],r.map(x=>[esc(x.provider+' / '+x.model),esc(x.tier),kr(x.sek_per_mtok_in),kr(x.sek_per_mtok_out),x.aktiv?'Aktiv':'Av'])),'Inga priser.');
+ h+=delkort('Senaste anropen',d.logg,r=>tabell('Växelns logg',['När','Klass','Modell','Steg','Läge','Kostnad'],r.map(x=>[esc(tid(x.created_at)),esc(x.klass),esc(x.provider+' / '+x.model),esc(x.steg),esc(x.status)+(x.fel?'<br><span class="dampad">'+esc(x.fel)+'</span>':''),kr(x.kostnad_sek)])),'Inga anrop loggade.');
+ return h+'<p class="dampad" role="status" id="vaxelStatus"></p></section>';
+}
+async function sattForst(klass,provider,model){
+ const args={p_klass:klass,p_provider:provider,p_model:model},s=$('vaxelStatus');
+ if(!vaxelData?.rek?.data?.some(x=>x.klass===klass&&x.rekommenderad_provider===provider&&x.rekommenderad_model===model)||!schemaCheck(V3_VAXEL.forstArgs,args)){if(s)s.textContent='Rekommendationen följer inte kontraktet. Inget ändrades.';return;}
+ if(!confirm('Pröva '+provider+' / '+model+' först i klassen '+klass+'? Ändringen loggas och kan ångras under Inställningar.'))return;
+ const {data,error}=await sb.rpc('zeus_routing_satt_forst',args);
+ if(error||!schemaCheck(V3_VAXEL.forstSvar,data)){if(s)s.textContent='Ändringen kunde inte bekräftas. Uppdatera sidan och kontrollera routningen.';return;}
+ toast('Routningen är ändrad för '+klass+'.');await vyZeusVaxeln();
+}
+async function vyZeusVaxeln(){
+ const [nycklar,vaxel]=await Promise.all([las(lasNycklar),lasVaxeln()]);
+ nyckelLage=nycklar.data||null;vaxelData=vaxel;
+ $('vy').innerHTML=(nycklar.fel?kortFel('Nycklar och kopplingar',nycklar.fel+'; inga nycklar kan sparas härifrån just nu','nycklar'):ritaNycklar(nyckelLage))+ritaVaxeln(vaxel);
+}
+document.addEventListener('click',e=>{
+ const k=e.target.closest?.('[data-nyckel-kontroll]');if(k){kontrolleraNycklar(k.dataset.nyckelKontroll==='alla'?null:k.dataset.nyckelKontroll).then(ok=>{if(ok)vyZeusVaxeln();});return;}
+ const l=e.target.closest?.('[data-nyckel-lagg]');if(l){const f=$('nyckelFormular');if(f)f.open=true;const s=$('nyckelLev');if(s)s.value=l.dataset.nyckelLagg;$('nyckelNamn')?.focus();return;}
+ const f=e.target.closest?.('[data-forst]');if(f){try{const [a,b,c]=JSON.parse(f.dataset.forst);sattForst(a,b,c);}catch{}}
+});
+document.addEventListener('submit',e=>{if(e.target?.id==='nyckelForm'){e.preventDefault();sparaNyckel();}});

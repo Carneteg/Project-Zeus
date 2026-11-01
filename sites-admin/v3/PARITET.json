@@ -35,7 +35,7 @@
    "ny": "#zeus",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "oversikt.kraver-atgard",
@@ -71,7 +71,7 @@
    "ny": "#zeus",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "oversikt.tidslogg",
@@ -647,7 +647,7 @@
    "ny": "#zeus",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "kor.korlage",
@@ -656,7 +656,7 @@
    "ny": "#zeus",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "kor.felko",
@@ -665,7 +665,7 @@
    "ny": "#zeus",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "kor.koragenter",
@@ -674,7 +674,7 @@
    "ny": "#zeus",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "kor.nodstopp",
@@ -683,7 +683,7 @@
    "ny": "#zeus",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "kor.stabil",
@@ -692,7 +692,7 @@
    "ny": "#zeus",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "kor.scheman",
@@ -701,7 +701,7 @@
    "ny": "#zeus",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "kor.version",
@@ -710,7 +710,7 @@
    "ny": "#zeus",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "kor.godkannanden",
@@ -737,7 +737,7 @@
    "ny": "#zeus/vaxeln",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "system.vaxeln",
