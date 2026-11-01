@@ -1713,6 +1713,22 @@
       "anmarkning": "Ungefär så stor andel av byggordrarna, i procent, går till en annan modell än den billigaste (standard 10)."
     },
     {
+      "id": "bygge.molnet",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.molnet"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.molnet"
+      },
+      "angra": true,
+      "status": "migration 188",
+      "sites": "att_bygga",
+      "anmarkning": "På: molnet väljer och startar Zeus byggordrar, en i taget med samma kö och tak som andra molnkörningar (standard av)."
+    },
+    {
       "id": "projekt.max_underkanda",
       "omrade": "projekt",
       "kalla": {
