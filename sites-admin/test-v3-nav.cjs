@@ -1,7 +1,7 @@
 // Kommandobryggan v3: menyn i tre nivåer, rutterna och inloggningen.
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
 const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
-const ctx = { esc: (s) => String(s), $: () => null, window: { addEventListener() {} } };
+const ctx = { esc: (s) => String(s), $: () => null, window: { addEventListener() {} }, setInterval() {}, document: { addEventListener() {} } };
 vm.createContext(ctx);
 vm.runInContext(read('v3/src/js/10-rutter.js') + ';this.RUTTER=RUTTER;this.tolkaHash=tolkaHash;this.ruttHref=ruttHref;', ctx);
 const { RUTTER, tolkaHash, ruttHref } = ctx;

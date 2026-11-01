@@ -70,7 +70,18 @@ async function visaRutt(hash,fokus=false){
  const n=$('vyNiva');n.textContent=NIVAER[rutt.niva];n.className='vy-niva '+rutt.niva;
  $('vyRubrik').textContent=rutt.etikett;$('vyBeskrivning').textContent=rutt.beskrivning;
  document.title=rutt.etikett+' · Kommandobryggan';
- await ritaVy(rutt);
+ await ritaAktuell(rutt,projekt);
  if(fokus)$('innehall').focus?.();
 }
+// Byggda vyer ritas av sin egen funktion; övriga visar paritetslistan. Den öppna vyn läses om
+// var 20:e sekund när fliken syns, så att kön och siffrorna inte blir gamla.
+const BYGGDA={hem:()=>vyHem(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi()};
+let aktuellRutt=null;
+async function ritaAktuell(rutt,projekt){aktuellRutt=rutt;if(BYGGDA[rutt.id])await BYGGDA[rutt.id](projekt);else await ritaVy(rutt);}
+setInterval(()=>{
+ if(document.hidden||!aktuellRutt||!BYGGDA[aktuellRutt.id]||$('app').hidden)return;
+ // Rita inte om medan ägaren skriver en kommentar i kön.
+ if(document.activeElement?.tagName==='TEXTAREA')return;
+ BYGGDA[aktuellRutt.id]();
+},20000);
 window.addEventListener('hashchange',()=>visaRutt(location.hash,true));

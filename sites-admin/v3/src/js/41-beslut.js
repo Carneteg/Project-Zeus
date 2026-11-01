@@ -1,0 +1,45 @@
+// ---------- v3: Beslutskö ----------
+// Alla köer i en lista (zeus_beslutsko, 192). Ägarbeslut besvaras här med zeus_agarbeslut_svara;
+// övriga köer besvaras tills vidare där de besvaras i dag, och raden länkar dit.
+const KALLA={agarbeslut:'Ägarbeslut',styrelse:'Styrelsen',godkannande:'Agentens godkännande',ide:'Idé att godkänna',leveranssteg:'Leveranssteg',bestallning:'Bygggodkännande',eskalering:'Eskalering',budget:'Budget'};
+const GAMMAL_PLATS={styrelse:'/#projects',godkannande:'/#tasks',ide:'/#ideas',leveranssteg:'/#ideas',bestallning:'/#tasks',eskalering:'/#tasks',budget:'/#pengar'};
+let beslutFilter='alla',beslutRader=[];
+function beslutKort(r){
+ const niva=r.niva==='projekt'?'<span class="chip projekt">Projekt'+(r.projekt?' · '+esc(String(r.projekt).split(':')[0]):'')+'</span>':'<span class="chip zeus">Zeus · systemet</span>';
+ let h='<article class="beslut niva-'+esc(r.niva)+'" data-id="'+esc(r.id)+'"><div class="huvud">'+niva+'<span class="chip">'+esc(KALLA[r.kalla]||r.kalla)+'</span>'
+  +(r.prioritet==='hog'?'<span class="chip hog">Prioritet hög</span>':'')
+  +'<span class="nar">'+esc(tid(r.skapad_at))+(r.forfaller_at?' · förfaller '+esc(tid(r.forfaller_at)):'')+'</span></div><div class="kropp"><h2>'+esc(r.rubrik)+'</h2>'
+  +(r.beskrivning?'<p>'+esc(r.beskrivning)+'</p>':'')+(r.belopp_sek!=null?'<p class="dampad">Belopp: <span class="num">'+kr(r.belopp_sek)+'</span></p>':'');
+ if(r.kalla==='agarbeslut'){
+  h+='<label class="dampad" for="k-'+esc(r.id)+'">Kommentar (valfri)</label><textarea id="k-'+esc(r.id)+'" maxlength="1000"></textarea>'
+   +'<div class="rad"><button type="button" class="ja" data-svar="ja">Ja</button><button type="button" data-svar="nej">Nej</button><span class="dampad" role="status"></span></div>';
+ }else{
+  h+='<div class="rad"><a href="'+GAMMAL_PLATS[r.kalla]+'">Svara i nuvarande sida →</a></div>';
+ }
+ return h+'</div></article>';
+}
+function ritaBeslut(){
+ const rader=sorteraKo(beslutRader).filter(r=>beslutFilter==='alla'||r.niva===beslutFilter);
+ const n=v=>beslutRader.filter(r=>v==='alla'||r.niva===v).length;
+ let h='<div class="filter" role="tablist" aria-label="Filtrera">'+[['alla','Alla'],['projekt','Projekt'],['zeus','Zeus']].map(([v,t])=>'<button type="button" role="tab" data-filter="'+v+'" aria-selected="'+(beslutFilter===v)+'">'+t+' · '+n(v)+'</button>').join('')+'</div>';
+ h+=rader.length?rader.map(beslutKort).join(''):'<div class="tom">Inget '+(beslutFilter==='zeus'?'från Zeus':beslutFilter==='projekt'?'från projekten':'')+' väntar på dig.</div>';
+ $('vy').innerHTML=h;
+ const a=$('beslutAntal');if(a){a.hidden=!beslutRader.length;a.textContent=beslutRader.length;}
+}
+async function vyBeslut(){
+ try{beslutRader=await lasBeslutsko();ritaBeslut();}catch(e){$('vy').innerHTML=felRuta(e);}
+}
+async function svaraBeslut(kort,svar){
+ const id=kort.dataset.id,kommentar=kort.querySelector('textarea')?.value.trim()||null,status=kort.querySelector('[role="status"]');
+ const args={p_id:id,p_svar:svar,p_kommentar:kommentar};
+ if(!schemaCheck(V3_SCHEMAS.svara,args)){status.textContent='Svaret följer inte kontraktet (kommentaren får vara högst 1 000 tecken).';return;}
+ kort.querySelectorAll('button').forEach(b=>b.disabled=true);status.textContent='Sparar…';
+ const {error}=await sb.rpc('zeus_agarbeslut_svara',args);
+ if(error){status.textContent='Svaret sparades inte: '+String(error.message||'').replace(/^zeus_spärr:\s*/,'');kort.querySelectorAll('button').forEach(b=>b.disabled=false);return;}
+ toast(svar==='ja'?'Ja sparat. Zeus verkställer.':'Nej sparat.');
+ await vyBeslut();
+}
+document.addEventListener('click',e=>{
+ const f=e.target.closest?.('[data-filter]');if(f){beslutFilter=f.dataset.filter;ritaBeslut();return;}
+ const s=e.target.closest?.('[data-svar]');if(s){const kort=s.closest('.beslut');if(kort)svaraBeslut(kort,s.dataset.svar);}
+});

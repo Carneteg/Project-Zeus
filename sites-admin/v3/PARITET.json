@@ -8,7 +8,7 @@
    "ny": "#beslut",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "oversikt.vad-hander",
@@ -26,7 +26,7 @@
    "ny": "#hem",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "oversikt.statusrader",
@@ -44,7 +44,7 @@
    "ny": "#beslut",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "oversikt.arbetslage",
@@ -377,7 +377,7 @@
    "ny": "#hem",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.drift",
@@ -602,7 +602,7 @@
    "ny": "#ekonomi",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "pengar.trappa",
@@ -611,7 +611,7 @@
    "ny": "#hem",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "pengar.fordelning",
@@ -638,7 +638,7 @@
    "ny": "#ekonomi",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "kor.driftstatus",
@@ -818,7 +818,7 @@
    "ny": "#beslut",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "flow.sa-funkar",

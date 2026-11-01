@@ -7,7 +7,7 @@ const STATUS = ['ej_byggd', 'byggd', 'flyttad', 'struken'];
 const NIVAER = ['global', 'projekt', 'zeus'];
 
 // Rutterna i v3 läses ur källan, så listan och menyn kan inte glida isär.
-const ctx = { esc: (s) => String(s), $: () => null, window: { addEventListener() {} } };
+const ctx = { esc: (s) => String(s), $: () => null, window: { addEventListener() {} }, setInterval() {}, document: { addEventListener() {} } };
 vm.createContext(ctx);
 vm.runInContext(read('v3/src/js/10-rutter.js') + ';this.RUTT=RUTT;', ctx);
 const rutter = ctx.RUTT;

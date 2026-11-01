@@ -1,0 +1,37 @@
+.rutnat{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}
+.siffra{background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie);padding:16px}
+.siffra .etikett{font-size:13px;color:var(--dampad)}
+.siffra .varde{font-family:var(--mono);font-size:26px;margin-top:6px}
+.siffra .under{font-size:13px;color:var(--dampad);margin-top:4px}
+.siffra.zeus{border-top:3px solid var(--zeus)}.siffra.zeus .etikett{color:var(--zeus);font-weight:600}
+.banner{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:16px;padding:16px 20px;background:var(--varning-bg);border:1px solid var(--kant);border-radius:var(--radie);color:var(--text);text-decoration:none}
+.banner .antal-stort{font-family:var(--mono);font-size:28px;font-weight:600;color:var(--varning)}
+.banner .text{flex:1 1 280px}.banner .lank{font-weight:600;color:var(--varning)}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--yta-2);color:var(--text)}
+.chip.projekt{background:var(--projekt-bg);color:var(--projekt)}.chip.zeus{background:var(--zeus-bg);color:var(--zeus)}
+.chip.hog{background:var(--varning-bg);color:var(--varning)}.chip.fel{background:var(--fel-bg);color:var(--fel)}
+.stapel{height:6px;background:var(--yta-2);border-radius:3px;min-width:80px}.stapel>span{display:block;height:6px;border-radius:3px;background:var(--text)}
+.stapel.projekt>span{background:var(--projekt)}.stapel.zeus>span{background:var(--zeus)}
+.filter{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.filter button{min-height:40px;border-radius:999px}.filter button[aria-selected="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.beslut{background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie);margin-top:12px;overflow:hidden}
+.beslut .huvud{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--kant)}
+.beslut .huvud .nar{margin-left:auto;font-size:13px;color:var(--dampad)}
+.beslut .kropp{padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.beslut h2{margin:0;font-size:18px}.beslut p{margin:0;line-height:1.5}
+.beslut textarea{min-height:60px;padding:10px 12px}
+.beslut .ja{background:var(--projekt);border-color:var(--projekt);color:#fff;font-weight:600}
+.beslut.niva-zeus .ja{background:var(--zeus);border-color:var(--zeus)}
+.tabell-rull{overflow-x:auto}
+table.tabell{width:100%;border-collapse:collapse;font-size:14px;min-width:680px}
+table.tabell th{text-align:left;font-size:12px;color:var(--dampad);font-weight:600;padding:8px}
+table.tabell td{padding:11px 8px;border-top:1px solid var(--kant)}
+table.tabell td.num,table.tabell th.num{text-align:right;font-family:var(--mono)}
+table.tabell tr.summa td{border-top:2px solid var(--text);font-weight:600}
+.projektkort{display:flex;flex-direction:column;gap:12px;background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie);padding:18px;color:var(--text);text-decoration:none}
+.projektkort .namn{font-size:17px;font-weight:600}
+.projektkort .tal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--kant);padding-top:12px;font-size:12px;color:var(--dampad)}
+.projektkort .tal b{display:block;font-family:var(--mono);font-size:16px;font-weight:500;color:var(--text)}
+.handelser{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:14px}
+.handelser li{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline}.handelser .vad{flex:1 1 260px}
+.tom{border:1px dashed var(--kant);border-radius:var(--radie);padding:28px;text-align:center;color:var(--dampad);margin-top:12px}

@@ -82,6 +82,45 @@ input,select,textarea{min-height:44px;width:100%;padding:0 12px;border:1px solid
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:10px}
 
 @media (max-width:720px){.meny{max-width:none;flex-basis:100%;border-right:0;border-bottom:1px solid var(--kant)}}
+.innehall:focus{outline:none}
+</style>
+<style id="v3-komponenter">.rutnat{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}
+.siffra{background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie);padding:16px}
+.siffra .etikett{font-size:13px;color:var(--dampad)}
+.siffra .varde{font-family:var(--mono);font-size:26px;margin-top:6px}
+.siffra .under{font-size:13px;color:var(--dampad);margin-top:4px}
+.siffra.zeus{border-top:3px solid var(--zeus)}.siffra.zeus .etikett{color:var(--zeus);font-weight:600}
+.banner{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:16px;padding:16px 20px;background:var(--varning-bg);border:1px solid var(--kant);border-radius:var(--radie);color:var(--text);text-decoration:none}
+.banner .antal-stort{font-family:var(--mono);font-size:28px;font-weight:600;color:var(--varning)}
+.banner .text{flex:1 1 280px}.banner .lank{font-weight:600;color:var(--varning)}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--yta-2);color:var(--text)}
+.chip.projekt{background:var(--projekt-bg);color:var(--projekt)}.chip.zeus{background:var(--zeus-bg);color:var(--zeus)}
+.chip.hog{background:var(--varning-bg);color:var(--varning)}.chip.fel{background:var(--fel-bg);color:var(--fel)}
+.stapel{height:6px;background:var(--yta-2);border-radius:3px;min-width:80px}.stapel>span{display:block;height:6px;border-radius:3px;background:var(--text)}
+.stapel.projekt>span{background:var(--projekt)}.stapel.zeus>span{background:var(--zeus)}
+.filter{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.filter button{min-height:40px;border-radius:999px}.filter button[aria-selected="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.beslut{background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie);margin-top:12px;overflow:hidden}
+.beslut .huvud{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--kant)}
+.beslut .huvud .nar{margin-left:auto;font-size:13px;color:var(--dampad)}
+.beslut .kropp{padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.beslut h2{margin:0;font-size:18px}.beslut p{margin:0;line-height:1.5}
+.beslut textarea{min-height:60px;padding:10px 12px}
+.beslut .ja{background:var(--projekt);border-color:var(--projekt);color:#fff;font-weight:600}
+.beslut.niva-zeus .ja{background:var(--zeus);border-color:var(--zeus)}
+.tabell-rull{overflow-x:auto}
+table.tabell{width:100%;border-collapse:collapse;font-size:14px;min-width:680px}
+table.tabell th{text-align:left;font-size:12px;color:var(--dampad);font-weight:600;padding:8px}
+table.tabell td{padding:11px 8px;border-top:1px solid var(--kant)}
+table.tabell td.num,table.tabell th.num{text-align:right;font-family:var(--mono)}
+table.tabell tr.summa td{border-top:2px solid var(--text);font-weight:600}
+.projektkort{display:flex;flex-direction:column;gap:12px;background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie);padding:18px;color:var(--text);text-decoration:none}
+.projektkort .namn{font-size:17px;font-weight:600}
+.projektkort .tal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--kant);padding-top:12px;font-size:12px;color:var(--dampad)}
+.projektkort .tal b{display:block;font-family:var(--mono);font-size:16px;font-weight:500;color:var(--text)}
+.handelser{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:14px}
+.handelser li{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline}.handelser .vad{flex:1 1 260px}
+.tom{border:1px dashed var(--kant);border-radius:var(--radie);padding:28px;text-align:center;color:var(--dampad);margin-top:12px}
 </style>
 </head>
 <body>
@@ -158,6 +197,23 @@ function safeUrl(s) { s = (s ?? "").toString().trim(); return /^https?:\/\//i.te
 function stClass(s) { return "st-" + (s || "").replace(/[^a-z_]/gi, ""); }
 
 
+// Kontraktsgrinden, samma funktion som src/js/01-keys.js (test-v3-nav.cjs kräver att de är lika).
+function schemaCheck(s,v) {
+  if (s.const!==undefined && v!==s.const) return false;
+  if (s.enum && !s.enum.includes(v)) return false;
+  if(s.type) {
+    const t=Array.isArray(s.type)?s.type:[s.type];
+    if(!t.some(x=>x==='null'?v===null:x==='array'?Array.isArray(v):x==='object'?v!==null&&typeof v==='object'&&!Array.isArray(v):x==='integer'?Number.isInteger(v):x==='number'?typeof v==='number'&&Number.isFinite(v):typeof v===x))return false;
+  }
+  if(typeof v==='string' && ((s.minLength!==undefined&&[...v].length<s.minLength)||(s.maxLength!==undefined&&[...v].length>s.maxLength)||(s.pattern&&!new RegExp(s.pattern).test(v))))return false;
+  if(typeof v==='number' && ((s.minimum!==undefined&&v<s.minimum)||(s.maximum!==undefined&&v>s.maximum)))return false;
+  if(Array.isArray(v) && ((s.minItems!==undefined&&v.length<s.minItems)||(s.maxItems!==undefined&&v.length>s.maxItems)||(s.uniqueItems&&new Set(v.map(x=>JSON.stringify(x))).size!==v.length)||v.some(x=>s.items&&!schemaCheck(s.items,x))))return false;
+  if(v!==null&&typeof v==='object'&&!Array.isArray(v)) {
+    if((s.required||[]).some(k=>!Object.hasOwn(v,k)))return false;
+    if(Object.entries(v).some(([k,x])=>s.properties?.[k]?!schemaCheck(s.properties[k],x):s.additionalProperties===false))return false;
+  }
+  return true;
+}
 // ---------- v3: rutter och meny i tre nivåer ----------
 // Global gäller båda. Projekt (grön) är cellerna. Zeus · systemet (blålila) är kontrollplanet.
 // Ingen projektvy visar Zeus inställningar och ingen Zeus-vy visar projektdata.
@@ -230,9 +286,20 @@ async function visaRutt(hash,fokus=false){
  const n=$('vyNiva');n.textContent=NIVAER[rutt.niva];n.className='vy-niva '+rutt.niva;
  $('vyRubrik').textContent=rutt.etikett;$('vyBeskrivning').textContent=rutt.beskrivning;
  document.title=rutt.etikett+' · Kommandobryggan';
- await ritaVy(rutt);
+ await ritaAktuell(rutt,projekt);
  if(fokus)$('innehall').focus?.();
 }
+// Byggda vyer ritas av sin egen funktion; övriga visar paritetslistan. Den öppna vyn läses om
+// var 20:e sekund när fliken syns, så att kön och siffrorna inte blir gamla.
+const BYGGDA={hem:()=>vyHem(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi()};
+let aktuellRutt=null;
+async function ritaAktuell(rutt,projekt){aktuellRutt=rutt;if(BYGGDA[rutt.id])await BYGGDA[rutt.id](projekt);else await ritaVy(rutt);}
+setInterval(()=>{
+ if(document.hidden||!aktuellRutt||!BYGGDA[aktuellRutt.id]||$('app').hidden)return;
+ // Rita inte om medan ägaren skriver en kommentar i kön.
+ if(document.activeElement?.tagName==='TEXTAREA')return;
+ BYGGDA[aktuellRutt.id]();
+},20000);
 window.addEventListener('hashchange',()=>visaRutt(location.hash,true));
 // ---------- v3: inloggning och åtkomst ----------
 // Samma Zeus-konto och samma kontroll som nuvarande sida: sessionen och is_admin. Ingen nyckel utöver den publika.
@@ -285,6 +352,137 @@ async function starta(){
  await visaRutt(location.hash);
 }
 sb.auth.onAuthStateChange((handelse)=>{if(handelse==='SIGNED_IN'||handelse==='SIGNED_OUT')starta();});
+// ---------- v3: data ur kontrakterade vyer ----------
+// Varje rad prövas mot sitt kontrakt i contracts/ innan den visas. En rad som inte stämmer
+// visas aldrig som om den vore rätt; vyn säger i stället att läget inte kunde läsas.
+const V3_SCHEMAS={
+ beslutsko:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_beslutsko.row.v1.json","title":"Vy zeus_beslutsko: allt som väntar på ägaren (192)","description":"Bara ägaren (security_invoker och RLS). En rad per väntande beslut ur alla köer. kalla säger vilken kö; svar är den RPC eller tabell som dagens sida redan svarar med. niva: projekt när beslutet hör till ett projekt, annars zeus. Sites: order prioritet, forfaller_at, skapad_at.","type":"object","additionalProperties":false,"required":["kalla","id","niva","rubrik","prioritet","skapad_at","svar"],"properties":{"kalla":{"enum":["agarbeslut","styrelse","godkannande","ide","leveranssteg","bestallning","eskalering","budget"]},"id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"niva":{"enum":["projekt","zeus"]},"project_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"projekt":{"type":["string","null"]},"rubrik":{"type":"string"},"beskrivning":{"type":["string","null"]},"prioritet":{"enum":["hog","normal","lag"]},"forfaller_at":{"type":["string","null"],"format":"date-time"},"belopp_sek":{"type":["number","string","null"]},"skapad_at":{"type":"string","format":"date-time"},"svar":{"enum":["zeus_agarbeslut_svara","board_requests","agent_approvals","zeus_ide_besluta","zeus_leveranssteg_besluta","zeus_bygg_godkann","zeus_eskalering_svara","zeus_budget_besluta"]}}},
+ cell:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_cell_ekonomi.row.v1.json","title":"Vy zeus_cell_ekonomi: ekonomi per projektcell och för Zeus (192)","description":"Bara ägaren. Innevarande månad (Europe/Stockholm). niva projekt: ett aktivt projekt med byggbudget (mandat plus höjningar). zeus: Zeus egen arbetsyta utan projekt, budget = arbetsytans månadsbudget. gemensamt: kostnad utan projekt i andra arbetsytor. totalt: hela månaden mot taket budget.manadstak_totalt_sek. github_manad_sek räknas inte mot taket. netto_sek = verifierad intäkt minus kostnad totalt.","type":"object","additionalProperties":false,"required":["niva","namn","forbrukat_manad_sek","github_manad_sek","forbrukat_totalt_sek","intakt_verifierad_sek","intakt_antagen_sek","netto_sek","manad_start"],"properties":{"niva":{"enum":["projekt","zeus","gemensamt","totalt"]},"project_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"namn":{"type":"string"},"budget_sek":{"type":["number","string","null"]},"forbrukat_manad_sek":{"type":["number","string"]},"github_manad_sek":{"type":["number","string"]},"forbrukat_totalt_sek":{"type":["number","string"]},"intakt_verifierad_sek":{"type":["number","string"]},"intakt_antagen_sek":{"type":["number","string"]},"netto_sek":{"type":["number","string"]},"manad_start":{"type":"string","format":"date-time"}}},
+ handelse:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_handelselogg.row.v1.json","title":"Vy zeus_handelselogg: vem, när, vad och kostnad (192)","description":"Bara ägaren. Befintliga loggar i en ström: ägarens svar och verkställandet i beslutskön, inställningsändringar, styrelseärenden, budgetbeslut, eskaleringar, byggordrar som avslutats och molnkörningar. Läser bara. Sites: order tid desc.","type":"object","additionalProperties":false,"required":["tid","niva","typ","rubrik","aktor","kalla_id"],"properties":{"tid":{"type":"string","format":"date-time"},"niva":{"enum":["projekt","zeus"]},"project_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"typ":{"enum":["beslut","verkstallt","installning","styrelse","budget","eskalering","byggorder","molnkorning"]},"rubrik":{"type":"string"},"detalj":{"type":["string","null"]},"kostnad_sek":{"type":["number","string","null"]},"aktor":{"type":"string"},"kalla_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}},
+ svara:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_agarbeslut_svara.args.v1.json","title":"RPC zeus_agarbeslut_svara(): ägaren svarar ja eller nej på en fråga i beslutskön (183)","description":"Bara ägaren. Gäller en väntande fråga och bara en gång. Ett ja på en merge startar workflowet zeus-agarbeslut; ett nej verkställs aldrig. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_id","p_svar"],"properties":{"p_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_svar":{"enum":["ja","nej"]},"p_kommentar":{"type":["string","null"],"maxLength":1000}}}
+};
+const KR=new Intl.NumberFormat('sv-SE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const KR0=new Intl.NumberFormat('sv-SE',{maximumFractionDigits:0});
+function kr(v){if(v===null||v===undefined||v==='')return '–';const n=Number(v);return Number.isFinite(n)?(n<0?'−':'')+KR.format(Math.abs(n)).replace(/,00$/,'')+' kr':'–';}
+function krHel(v){const n=Number(v);return Number.isFinite(n)?KR0.format(n)+' kr':'–';}
+function tid(v){if(!v)return '';const d=new Date(v);return Number.isNaN(d.getTime())?'':d.toLocaleString('sv-SE',{timeZone:'Europe/Stockholm',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}
+async function lasVy(namn,schema,bygg){
+ const {data,error}=await bygg(sb.from(namn).select('*'));
+ if(error||!Array.isArray(data))throw new Error(namn+': kunde inte läsas');
+ const fel=data.find(r=>!schemaCheck(schema,r));
+ if(fel)throw new Error(namn+': en rad följer inte kontraktet');
+ return data;
+}
+const lasBeslutsko=()=>lasVy('zeus_beslutsko',V3_SCHEMAS.beslutsko,q=>q.order('skapad_at',{ascending:false}).limit(200));
+const lasCeller=()=>lasVy('zeus_cell_ekonomi',V3_SCHEMAS.cell,q=>q);
+const lasHandelser=(n=15)=>lasVy('zeus_handelselogg',V3_SCHEMAS.handelse,q=>q.order('tid',{ascending:false}).limit(n));
+async function lasTrappan(){const {data,error}=await sb.rpc('board_ladder_status');return error||!Array.isArray(data)?null:data[0]||null;}
+function felRuta(e){return '<div class="tom" role="alert">'+esc(e.message||'Läget kunde inte läsas.')+' Uppdatera sidan och försök igen.</div>';}
+// Ordning i kön: hög prioritet först, sedan närmast förfallodatum, sedan äldst.
+const PRIO={hog:0,normal:1,lag:2};
+function sorteraKo(rader){return [...rader].sort((a,b)=>(PRIO[a.prioritet]-PRIO[b.prioritet])||((a.forfaller_at?Date.parse(a.forfaller_at):Infinity)-(b.forfaller_at?Date.parse(b.forfaller_at):Infinity))||(Date.parse(a.skapad_at)-Date.parse(b.skapad_at)));}
+// ---------- v3: Hem ----------
+const TRAPPAN=[5000,25000,50000,75000];
+async function vyHem(){
+ const vy=$('vy');
+ try{
+  const [ko,celler,trappa]=await Promise.all([lasBeslutsko(),lasCeller(),lasTrappan()]);
+  const proj=celler.filter(c=>c.niva==='projekt'),zeus=celler.find(c=>c.niva==='zeus'),tot=celler.find(c=>c.niva==='totalt');
+  const nP=ko.filter(r=>r.niva==='projekt').length,nZ=ko.length-nP;
+  const a=$('beslutAntal');if(a){a.hidden=!ko.length;a.textContent=ko.length;}
+  const projKost=proj.reduce((s,c)=>s+Number(c.forbrukat_manad_sek),0),projIntakt=proj.reduce((s,c)=>s+Number(c.intakt_verifierad_sek),0);
+  const nasta=trappa&&trappa.next_threshold?Number(trappa.next_threshold):null;
+  const andel=nasta?Math.max(0,Math.min(100,Math.round(100*Number(trappa.net_this_month)/nasta))):0;
+  let h='';
+  h+=ko.length?'<a class="banner" href="#beslut"><span class="antal-stort">'+ko.length+'</span><span class="text"><b>'+'beslut väntar'+' på dig</b><br><span class="dampad">'+nP+' från projekten · '+nZ+' från Zeus</span></span><span class="lank">Öppna beslutskön →</span></a>'
+   :'<div class="tom">Inget väntar på dig just nu.</div>';
+  h+='<section class="rutnat" aria-label="Läget i månaden">';
+  h+='<div class="siffra"><div class="etikett">Netto i månaden, projekt</div><div class="varde">'+kr(projIntakt-projKost)+'</div><div class="under">Intäkt '+kr(projIntakt)+' · kostnad '+kr(projKost)+' · <a href="#ekonomi">per cell</a></div></div>';
+  h+='<div class="siffra"><div class="etikett">Nästa milstolpe</div><div class="varde" style="font-family:var(--font);font-size:20px;font-weight:600">'+(nasta?krHel(nasta)+' i månaden':'Första kronan')+'</div><div class="stapel projekt" role="img" aria-label="'+andel+' procent av milstolpen"><span style="width:'+andel+'%"></span></div><div class="under">Trappan: '+TRAPPAN.map(krHel).join(' → ')+'</div></div>';
+  h+='<div class="siffra zeus"><div class="etikett">Zeus eget arbete</div><div class="varde">'+kr(zeus?.forbrukat_manad_sek)+'</div><div class="under">Räknas inte på projekten · hela Zeus '+kr(tot?.forbrukat_manad_sek)+' av taket '+krHel(tot?.budget_sek)+'</div></div>';
+  h+='</section>';
+  h+='<h2 class="meny-rubrik projekt" style="margin:28px 0 8px">Projekt</h2><section class="rutnat" aria-label="Projektceller">';
+  for(const c of proj){
+   h+='<a class="projektkort" href="#projekt/'+esc(c.project_id)+'"><span class="chip projekt">Projektcell</span><span class="namn">'+esc(String(c.namn).split(':')[0])+'</span><span class="dampad">'+esc(String(c.namn).split(':').slice(1).join(':').trim())+'</span>'
+    +'<span class="tal"><span>Budget<b>'+kr(c.budget_sek)+'</b></span><span>Förbrukat<b>'+kr(c.forbrukat_totalt_sek)+'</b></span><span>Intäkt<b>'+kr(c.intakt_verifierad_sek)+'</b></span></span></a>';
+  }
+  h+='<a class="projektkort" href="/#ideas" style="align-items:center;justify-content:center;border-style:dashed;color:var(--dampad)">+ Beställ ett nytt projekt (i nuvarande sida tills Idéer flyttar)</a></section>';
+  vy.innerHTML=h;
+ }catch(e){vy.innerHTML=felRuta(e);}
+}
+// ---------- v3: Beslutskö ----------
+// Alla köer i en lista (zeus_beslutsko, 192). Ägarbeslut besvaras här med zeus_agarbeslut_svara;
+// övriga köer besvaras tills vidare där de besvaras i dag, och raden länkar dit.
+const KALLA={agarbeslut:'Ägarbeslut',styrelse:'Styrelsen',godkannande:'Agentens godkännande',ide:'Idé att godkänna',leveranssteg:'Leveranssteg',bestallning:'Bygggodkännande',eskalering:'Eskalering',budget:'Budget'};
+const GAMMAL_PLATS={styrelse:'/#projects',godkannande:'/#tasks',ide:'/#ideas',leveranssteg:'/#ideas',bestallning:'/#tasks',eskalering:'/#tasks',budget:'/#pengar'};
+let beslutFilter='alla',beslutRader=[];
+function beslutKort(r){
+ const niva=r.niva==='projekt'?'<span class="chip projekt">Projekt'+(r.projekt?' · '+esc(String(r.projekt).split(':')[0]):'')+'</span>':'<span class="chip zeus">Zeus · systemet</span>';
+ let h='<article class="beslut niva-'+esc(r.niva)+'" data-id="'+esc(r.id)+'"><div class="huvud">'+niva+'<span class="chip">'+esc(KALLA[r.kalla]||r.kalla)+'</span>'
+  +(r.prioritet==='hog'?'<span class="chip hog">Prioritet hög</span>':'')
+  +'<span class="nar">'+esc(tid(r.skapad_at))+(r.forfaller_at?' · förfaller '+esc(tid(r.forfaller_at)):'')+'</span></div><div class="kropp"><h2>'+esc(r.rubrik)+'</h2>'
+  +(r.beskrivning?'<p>'+esc(r.beskrivning)+'</p>':'')+(r.belopp_sek!=null?'<p class="dampad">Belopp: <span class="num">'+kr(r.belopp_sek)+'</span></p>':'');
+ if(r.kalla==='agarbeslut'){
+  h+='<label class="dampad" for="k-'+esc(r.id)+'">Kommentar (valfri)</label><textarea id="k-'+esc(r.id)+'" maxlength="1000"></textarea>'
+   +'<div class="rad"><button type="button" class="ja" data-svar="ja">Ja</button><button type="button" data-svar="nej">Nej</button><span class="dampad" role="status"></span></div>';
+ }else{
+  h+='<div class="rad"><a href="'+GAMMAL_PLATS[r.kalla]+'">Svara i nuvarande sida →</a></div>';
+ }
+ return h+'</div></article>';
+}
+function ritaBeslut(){
+ const rader=sorteraKo(beslutRader).filter(r=>beslutFilter==='alla'||r.niva===beslutFilter);
+ const n=v=>beslutRader.filter(r=>v==='alla'||r.niva===v).length;
+ let h='<div class="filter" role="tablist" aria-label="Filtrera">'+[['alla','Alla'],['projekt','Projekt'],['zeus','Zeus']].map(([v,t])=>'<button type="button" role="tab" data-filter="'+v+'" aria-selected="'+(beslutFilter===v)+'">'+t+' · '+n(v)+'</button>').join('')+'</div>';
+ h+=rader.length?rader.map(beslutKort).join(''):'<div class="tom">Inget '+(beslutFilter==='zeus'?'från Zeus':beslutFilter==='projekt'?'från projekten':'')+' väntar på dig.</div>';
+ $('vy').innerHTML=h;
+ const a=$('beslutAntal');if(a){a.hidden=!beslutRader.length;a.textContent=beslutRader.length;}
+}
+async function vyBeslut(){
+ try{beslutRader=await lasBeslutsko();ritaBeslut();}catch(e){$('vy').innerHTML=felRuta(e);}
+}
+async function svaraBeslut(kort,svar){
+ const id=kort.dataset.id,kommentar=kort.querySelector('textarea')?.value.trim()||null,status=kort.querySelector('[role="status"]');
+ const args={p_id:id,p_svar:svar,p_kommentar:kommentar};
+ if(!schemaCheck(V3_SCHEMAS.svara,args)){status.textContent='Svaret följer inte kontraktet (kommentaren får vara högst 1 000 tecken).';return;}
+ kort.querySelectorAll('button').forEach(b=>b.disabled=true);status.textContent='Sparar…';
+ const {error}=await sb.rpc('zeus_agarbeslut_svara',args);
+ if(error){status.textContent='Svaret sparades inte: '+String(error.message||'').replace(/^zeus_spärr:\s*/,'');kort.querySelectorAll('button').forEach(b=>b.disabled=false);return;}
+ toast(svar==='ja'?'Ja sparat. Zeus verkställer.':'Nej sparat.');
+ await vyBeslut();
+}
+document.addEventListener('click',e=>{
+ const f=e.target.closest?.('[data-filter]');if(f){beslutFilter=f.dataset.filter;ritaBeslut();return;}
+ const s=e.target.closest?.('[data-svar]');if(s){const kort=s.closest('.beslut');if(kort)svaraBeslut(kort,s.dataset.svar);}
+});
+// ---------- v3: Ekonomi ----------
+// zeus_cell_ekonomi (192/193): varje projektcell och Zeus för sig, totalen mot taket ur inställningen.
+const CELL_NAMN={projekt:'Projekt',zeus:'Zeus',gemensamt:'Gemensamt',totalt:'Hela Zeus'};
+async function vyEkonomi(){
+ const vy=$('vy');
+ try{
+  const [celler,handelser]=await Promise.all([lasCeller(),lasHandelser(30)]);
+  const tot=celler.find(c=>c.niva==='totalt')||{},kvar=Number(tot.budget_sek)-Number(tot.forbrukat_manad_sek);
+  const ordning={projekt:0,zeus:1,gemensamt:2,totalt:3};
+  const rader=[...celler].sort((a,b)=>ordning[a.niva]-ordning[b.niva]);
+  let h='<section class="rutnat" aria-label="Läget">'
+   +'<div class="siffra"><div class="etikett">Förbrukat i månaden</div><div class="varde">'+kr(tot.forbrukat_manad_sek)+'</div><div class="under">av taket '+krHel(tot.budget_sek)+(Number.isFinite(kvar)?' · '+kr(kvar)+' kvar':'')+'</div></div>'
+   +'<div class="siffra"><div class="etikett">Verifierad intäkt</div><div class="varde">'+kr(tot.intakt_verifierad_sek)+'</div><div class="under">Antagen '+kr(tot.intakt_antagen_sek)+'</div></div>'
+   +'<div class="siffra"><div class="etikett">GitHub-minuter</div><div class="varde">'+kr(tot.github_manad_sek)+'</div><div class="under">Visas för sig, räknas inte mot taket</div></div></section>';
+  h+='<section class="kort"><h2>Per cell</h2><p class="dampad">Netto är verifierad intäkt minus kostnad hittills. Byggkostnader räknas på projektet via byggordern.</p><div class="tabell-rull" tabindex="0" role="region" aria-label="Ekonomi per cell"><table class="tabell"><thead><tr><th>Cell</th><th class="num">Budget</th><th class="num">Förbrukat i månaden</th><th>Av budget</th><th class="num">GitHub</th><th class="num">Intäkt</th><th class="num">Netto</th></tr></thead><tbody>';
+  for(const c of rader){
+   const andel=Number(c.budget_sek)>0?Math.min(100,Math.round(100*Number(c.niva==='projekt'?c.forbrukat_totalt_sek:c.forbrukat_manad_sek)/Number(c.budget_sek))):null;
+   const namn=c.niva==='totalt'?'Hela Zeus':(c.niva==='projekt'?'<span class="chip projekt">Projekt</span> ':c.niva==='zeus'?'<span class="chip zeus">Zeus</span> ':'<span class="chip">Gemensamt</span> ')+esc(String(c.namn).split(':')[0]);
+   h+='<tr'+(c.niva==='totalt'?' class="summa"':'')+'><td>'+namn+'</td><td class="num">'+(c.budget_sek==null?'–':krHel(c.budget_sek))+'</td><td class="num">'+kr(c.forbrukat_manad_sek)+'</td><td>'
+    +(andel===null?'':'<div class="stapel '+(c.niva==='projekt'?'projekt':c.niva==='zeus'?'zeus':'')+'" role="img" aria-label="'+andel+' procent av budgeten"><span style="width:'+Math.max(andel,1)+'%"></span></div>')
+    +'</td><td class="num">'+kr(c.github_manad_sek)+'</td><td class="num">'+(c.niva==='zeus'||c.niva==='gemensamt'?'–':kr(c.intakt_verifierad_sek))+'</td><td class="num">'+kr(c.netto_sek)+'</td></tr>';
+  }
+  h+='</tbody></table></div><p class="dampad">Projektets stapel visar kostnad hittills mot byggbudgeten; Zeus och totalen visar månaden mot månadsbudgeten och taket.</p></section>';
+  const medKostnad=handelser.filter(x=>x.kostnad_sek!=null).slice(0,12);
+  h+='<section class="kort"><h2>Senaste händelser med kostnad</h2>'+(medKostnad.length?'<ul class="handelser">'+medKostnad.map(x=>'<li><span class="num dampad">'+esc(tid(x.tid))+'</span><span class="chip '+esc(x.niva)+'">'+(x.niva==='projekt'?'Projekt':'Zeus')+'</span><span class="vad">'+esc(x.rubrik)+'</span><span class="num">'+kr(x.kostnad_sek)+'</span></li>').join('')+'</ul>':'<p class="dampad">Inga händelser med kostnad ännu.</p>')+'</section>';
+  vy.innerHTML=h;
+ }catch(e){vy.innerHTML=felRuta(e);}
+}
 // ---------- v3: start ----------
 starta();
 
