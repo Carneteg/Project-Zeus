@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_fasgrind_status.row.v1.json",
+  "title": "Vy zeus_fasgrind_status: grindens krav per cell och steg (195)",
+  "description": "Bara ägaren (security_invoker och RLS). En rad per projekt, steg och krav. nasta: kravet gäller nästa steg. Standardkraven (typ milstolpe_satt, efterfragebevis, byggplan_klar, intakt_verifierad, mal_natt, inga_kill) räknas ur befintliga data; manuellt är cellens eget krav med bevis och källa; milstolpe_nadd är en milstolpe som krävs för steget. bevis beskriver läget, kalla var det kommer ifrån.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "till_steg",
+    "nasta",
+    "krav_id",
+    "typ",
+    "rubrik",
+    "obligatorisk",
+    "uppfylld"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "steg": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 5
+    },
+    "till_steg": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "nasta": {
+      "type": "boolean"
+    },
+    "krav_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "typ": {
+      "enum": [
+        "milstolpe_satt",
+        "efterfragebevis",
+        "byggplan_klar",
+        "intakt_verifierad",
+        "mal_natt",
+        "inga_kill",
+        "manuellt",
+        "milstolpe_nadd"
+      ]
+    },
+    "rubrik": {
+      "type": "string"
+    },
+    "obligatorisk": {
+      "type": "boolean"
+    },
+    "uppfylld": {
+      "type": "boolean"
+    },
+    "bevis": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "kalla": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "uppfylld_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    }
+  }
+}

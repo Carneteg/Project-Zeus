@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_steg_begar.response.v1.json",
+  "title": "RPC zeus_steg_begar(): svar",
+  "description": "Begäran och frågan i beslutskön.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "begaran_id",
+    "beslut_id",
+    "project_id",
+    "fran_steg",
+    "till_steg",
+    "status"
+  ],
+  "properties": {
+    "begaran_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "beslut_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "fran_steg": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4
+    },
+    "till_steg": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "status": {
+      "const": "vantar"
+    }
+  }
+}

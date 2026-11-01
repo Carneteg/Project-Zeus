@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_initiativ.row.v1.json",
+  "title": "Tabell zeus_initiativ: cellens initiativ (195)",
+  "description": "Bara ägaren läser (RLS); ingen skriver direkt. Nya initiativ via zeus_initiativ_skapa.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "project_id",
+    "titel",
+    "status"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "titel": {
+      "type": "string"
+    },
+    "hypotes": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "status": {
+      "enum": [
+        "aktivt",
+        "avslutat",
+        "stoppat"
+      ]
+    },
+    "skapad_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_cell_styrning.row.v1.json",
+  "title": "Vy zeus_cell_styrning: cellens steg, grind och senaste begäran (195)",
+  "description": "Bara ägaren (security_invoker och RLS). En rad per projekt som inte är avvecklat. steg är fasen som tal (Idé 0 … Skala 5; null för Pausat och Avvecklat). grind_gron: aktivt projekt under steg 5 där alla obligatoriska krav för nästa steg är uppfyllda. kill_utlosta: utlösta kill-kriterier ur milstolparna och stoppkriterierna i zeus_projekt_status. begaran_*: senaste begäran om steg upp och beslutets läge.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "projekt",
+    "status",
+    "fas",
+    "steg",
+    "krav_antal",
+    "krav_uppfyllda",
+    "grind_gron",
+    "kill_utlosta",
+    "begaran_id",
+    "begaran_status"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "projekt": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "aktiv",
+        "pausad"
+      ]
+    },
+    "fas": {
+      "type": "string"
+    },
+    "steg": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 5
+    },
+    "nasta_steg": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 5
+    },
+    "nasta_fas": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "krav_antal": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "krav_uppfyllda": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "grind_gron": {
+      "type": "boolean"
+    },
+    "kill_utlosta": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "begaran_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "beslut_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "begaran_status": {
+      "enum": [
+        "vantar",
+        "ja",
+        "nej",
+        "verkstalld",
+        "misslyckad",
+        "inaktuell",
+        null
+      ]
+    },
+    "begaran_till_steg": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 5
+    },
+    "begaran_skapad_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "beslut_besvarad_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    }
+  }
+}
