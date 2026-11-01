@@ -49,3 +49,6 @@ button.farlig{background:var(--fel);border-color:var(--fel);color:#fff;font-weig
 .lage-rader{display:grid;gap:8px}.lage-rad{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 14px}
 .formular{display:flex;flex-direction:column;gap:6px;margin-top:10px}.formular textarea{min-height:80px;padding:10px 12px}
 details>summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:600}
+.arbetsytor{border:1px solid var(--kant);border-radius:var(--radie-s);padding:8px 12px;display:flex;flex-direction:column;gap:4px}
+.arbetsytor label{display:flex;gap:8px;align-items:center}.arbetsytor input{width:auto;min-height:0}
+#nyckelVarde{font-family:var(--mono);padding:10px 12px}

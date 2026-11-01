@@ -54,7 +54,8 @@
       "type": "array",
       "items": {
         "enum": [
-          "google_sok"
+          "google_sok",
+          "anthropic_websok"
         ]
       }
     },
