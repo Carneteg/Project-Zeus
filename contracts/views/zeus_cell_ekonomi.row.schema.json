@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/views/zeus_cell_ekonomi.row.v1.json",
   "title": "Vy zeus_cell_ekonomi: ekonomi per projektcell och för Zeus (192)",
-  "description": "Bara ägaren. Innevarande månad (Europe/Stockholm). niva projekt: ett aktivt projekt med byggbudget (mandat plus höjningar). zeus: Zeus egen arbetsyta utan projekt, budget = arbetsytans månadsbudget. gemensamt: kostnad utan projekt i andra arbetsytor. totalt: hela månaden mot taket budget.manadstak_totalt_sek. github_manad_sek räknas inte mot taket. netto_sek = verifierad intäkt minus kostnad totalt.",
+  "description": "Bara ägaren. Innevarande månad (Europe/Stockholm). niva projekt: ett aktivt projekt med byggbudget (mandat plus höjningar, annars den godkända byggplanens total, 193). zeus: Zeus egen arbetsyta utan projekt, budget = arbetsytans månadsbudget. gemensamt: kostnad utan projekt i andra arbetsytor. totalt: hela månaden mot taket budget.manadstak_totalt_sek. github_manad_sek räknas inte mot taket. netto_sek = verifierad intäkt minus kostnad totalt.",
   "type": "object",
   "additionalProperties": false,
   "required": [
