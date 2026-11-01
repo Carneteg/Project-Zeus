@@ -56,6 +56,7 @@ jobs:
           node sites-admin/test-v3-installningar.cjs
           node sites-admin/test-v3-utveckling.cjs
           node sites-admin/test-v3-portfolj.cjs
+          node sites-admin/test-v3-kunder.cjs
           node sites-admin/test-mandat-research.cjs
           node sites-admin/test-leveranssteg.cjs
           node sites-admin/test-idekostnad.cjs

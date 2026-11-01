@@ -549,7 +549,7 @@
    "ny": "#kunder",
    "niva": "projekt",
    "skiva": 3,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "kunder.avsandare",
@@ -558,7 +558,7 @@
    "ny": "#kunder",
    "niva": "projekt",
    "skiva": 3,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "kunder.granska",
@@ -567,7 +567,7 @@
    "ny": "#kunder",
    "niva": "projekt",
    "skiva": 3,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "kunder.pausa",
@@ -576,7 +576,7 @@
    "ny": "#kunder",
    "niva": "projekt",
    "skiva": 3,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "kunder.svar",
@@ -585,7 +585,7 @@
    "ny": "#kunder",
    "niva": "projekt",
    "skiva": 3,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "pengar.kostnader",
