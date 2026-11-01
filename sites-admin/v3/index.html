@@ -176,6 +176,26 @@ pre.inst-json{margin:6px 0;max-width:320px;overflow-x:auto;white-space:pre-wrap;
 .utv-not{flex-basis:100%;font-size:13px}
 .formular>label{display:flex;flex-direction:column;gap:4px}
 .beslut .kropp details{border-top:1px solid var(--kant);padding-top:4px}
+/* Portfölj, Byggkarta och Arkiv (skiva 3a) */
+table.pf-tabell{min-width:860px}table.pf-tabell td{vertical-align:middle}
+table.pf-tabell tbody tr{cursor:pointer}table.pf-tabell tbody tr:hover{background:var(--yta-2)}
+.pf-namn a{font-weight:600;color:var(--text);text-decoration:none}.pf-namn a:hover{text-decoration:underline}
+.pf-namn small{display:block;color:var(--dampad);font-size:12px;max-width:26ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-fas{display:flex;gap:3px;align-items:center}.pf-fas i{width:12px;height:6px;border-radius:2px;background:var(--kant)}
+.pf-fas i.klar{background:var(--projekt)}.pf-fas i.nu{background:var(--lank)}
+.pf-fas-text{display:block;font-size:12px;color:var(--dampad);margin-top:3px;white-space:nowrap}.pf-fas-text b{color:var(--text)}
+.pf-varning{display:block;color:var(--varning);font-size:12px;margin-top:2px}
+.pf-nasta{font-size:13px;max-width:30ch}.pf-nasta.du{color:var(--varning);font-weight:600}
+.pf-not{color:var(--varning);font-size:13px}
+.bk-tal .varde{font-size:22px}
+.bk-karta{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}.roadmap-rubrik.fel{color:var(--fel)}
+.roadmap li .bk-projekt{align-self:flex-start;text-decoration:none;font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ark-huvud{justify-content:space-between}.ark-huvud p{flex:1 1 320px;margin:0}
+.ark-post{border-top:1px solid var(--kant)}.ark-post>summary{justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:6px 0}
+.ark-titel{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}.ark-nar{display:inline-flex;gap:8px;align-items:center}
+.ark-kropp{padding:0 0 14px;font-size:14px;min-width:0;overflow-wrap:anywhere}.ark-kropp p{margin:6px 0}.ark-kropp code{word-break:break-all}
+.ark-bedomning{list-style:none;margin:8px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.ark-bedomning li{border:1px solid var(--kant);border-radius:var(--radie-s);padding:8px 10px;display:flex;flex-direction:column;gap:2px;font-size:13px}
 /* Kunder: utskick per projekt (grön nivå), de tre mejlen och svar att hantera. */
 .kund-oversikt{border-top:3px solid var(--projekt)}.kund-oversikt .rad h2{margin:0}.kund-oversikt .rad button{margin-left:auto}
 .kund-yta{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:0 16px;align-items:start}
@@ -371,7 +391,7 @@ async function visaRutt(hash,fokus=false){
 }
 // Byggda vyer ritas av sin egen funktion; övriga visar paritetslistan. Den öppna vyn läses om
 // var 20:e sekund när fliken syns, så att kön och siffrorna inte blir gamla.
-const BYGGDA={hem:()=>vyHem(),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),kunder:()=>vyKunder(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt)};
+const BYGGDA={hem:()=>vyHem(),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt),portfolj:()=>vyPortfolj(),byggkarta:()=>vyByggkarta(),arkiv:()=>vyArkiv(),kunder:()=>vyKunder()};
 let aktuellRutt=null;
 async function ritaAktuell(rutt,projekt){aktuellRutt=rutt;if(BYGGDA[rutt.id])await BYGGDA[rutt.id](projekt);else await ritaVy(rutt);}
 setInterval(()=>{
@@ -1665,6 +1685,420 @@ function vySaFunkar(){
   +'<div class="flode-kor-rader">'+FLODE_KOR.map(([a,b])=>'<div><strong>'+esc(a)+'</strong><small class="dampad">'+esc(b)+'</small></div>').join('')+'</div></article>'
   +'<article class="kort flode-vecka"><h2>7 · Varje vecka</h2><p>Rapport mot budget och stoppvillkor. Når projektet inte målet föreslår Zeus att stoppa — Tobias bekräftar.</p><p class="dampad">Intäkter tillhör Tobias. Zeus flyttar aldrig pengar.</p></article></section>';
 }
+// ---------- v3: Projekt → Portfölj och Byggkarta ----------
+// Portföljen visar ett projekt per rad: fas, hälsa, budget bygge, verifierad intäkt och nästa steg,
+// med det som väntar på ägaren överst. Byggkartan visar aktiva och pausade projekts uppdrag i fyra
+// lägen. Samma källor och regler som nuvarande sidas 24d-portfoljtabell.js, 07-portfolj.js och
+// 28-byggkarta.js: board_projects, zeus_projekt_forlopp (133), agent_tasks via board_project_id eller
+// projekt_id och board_revenue. Varje källa läses för sig; en källa som inte kan läsas eller har
+// oväntad form visas som okänd, aldrig som tom eller 0. Vyerna läser bara och visar aldrig Zeus
+// egna inställningar eller hälsa.
+const PF_V3={forlopp:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projekt_forlopp.row.v3.json","title":"Vy zeus_projekt_forlopp: förlopp, estimat och vad ägaren behöver göra per projekt (133)","description":"Bara ägaren. Byggen, kostnad per bygge, systemkartans komponenter (utom de ägaren lagt utanför scope), uppskattat antal uppdrag kvar, trolig totalkostnad och kraver_atgard när budgeten inte räcker eller kostnadstaket stoppade ett bygge. Estimatet är en uppskattning. 143: kravversion (senaste), levererad_kravversion, tillagg_vantar och vantar_pa visas skilt från den levererade produkten.","type":"object","required":["project_id","projekt","budget_bygge_sek","uppdrag_kvar_uppskattning","trolig_total_sek"],"properties":{"project_id":{"type":"string"},"projekt":{"type":"string"},"bygg_status":{"type":["string","null"]},"url":{"type":["string","null"]},"budget_bygge_sek":{"type":"number"},"hojningar_sek":{"type":"number"},"forbrukat_bygge_sek":{"type":["number","null"]},"bygg_uppdrag":{"type":"integer"},"bygg_klara":{"type":"integer"},"bygg_misslyckade":{"type":"integer"},"pagaende":{"type":"integer"},"snitt_per_bygg_sek":{"type":["number","null"]},"senast":{"type":["string","null"]},"karta_ritad_at":{"type":["string","null"]},"komponenter_finns":{"type":"integer"},"komponenter_delvis":{"type":"integer"},"komponenter_saknas":{"type":"integer"},"kvar":{"type":"array","items":{"type":"object"}},"uppdrag_tak_sek":{"type":"number"},"utanfor_scope":{"type":"array","items":{"type":"string"}},"scope_instruktion":{"type":["string","null"]},"senaste_fel":{"type":["string","null"]},"stoppad_av_kostnad":{"type":"boolean"},"uppdrag_kvar_uppskattning":{"type":"integer"},"kostnad_per_uppdrag_uppskattning":{"type":"number"},"budget_kvar_sek":{"type":"number"},"trolig_total_sek":{"type":"number"},"kraver_atgard":{"type":["string","null"]},"kravversion":{"type":["integer","null"]},"levererad_kravversion":{"type":["integer","null"]},"tillagg_vantar":{"type":"integer","minimum":0},"vantar_pa":{"type":["string","null"],"enum":["aktivt_uppdrag","nodstopp","mandat","kvot","budget","schema",null]}}}};
+const PF_FASER=['Idé','Validering','Bygge','Lansering','Intäkt','Skala'];
+const PF_FILTER={aktiv:'Aktiva',pausad:'Pausade',dödad:'Avvecklade'};
+const PF_UPPDRAG_MAX=1000,PF_INTAKT_MAX=1000,BK_UPPDRAG_MAX=200;
+const PF_UUID=new RegExp('^'+UUID+'$','i');
+// board_projects och agent_tasks har inget radkontrakt; formen prövas här innan något visas.
+const pfArProjekt=p=>!!p&&typeof p.id==='string'&&PF_UUID.test(p.id)&&typeof p.name==='string'&&Object.hasOwn(PF_FILTER,p.status)
+ &&(p.phase==null||typeof p.phase==='string')&&(p.next_action==null||typeof p.next_action==='string')&&(p.thesis==null||typeof p.thesis==='string');
+const pfArUppdrag=t=>!!t&&typeof t.id==='string'&&typeof t.status==='string'&&(t.goal==null||typeof t.goal==='string');
+const pfArIntakt=r=>!!r&&typeof r.project_id==='string'&&r.kind==='verifierad'&&Number.isFinite(Number(r.amount_sek));
+const pfHref=id=>PF_UUID.test(String(id))?'#projekt/'+String(id).toLowerCase():'#portfolj';
+
+// ---- regler (samma som 24c, 24d, 19 och 07) ----
+function pfFasIndex(fas){return PF_FASER.indexOf(String(fas||''));}
+// Ett uppdrag hör till projektet via board_project_id (portföljen) eller projekt_id (projektkedjan, 081).
+function pfUppdragProjekt(t){return t?.board_project_id||t?.projekt_id||null;}
+// Det ägaren behöver göra: förloppets kraver_atgard, annars waiting_on_owner.
+function pfVantar(p,r){
+ const ut=[];
+ if(r&&r.kraver_atgard)ut.push(String(r.kraver_atgard));
+ if(p&&p.waiting_on_owner===true&&!ut.length)ut.push('Projektet väntar på ditt beslut.');
+ return ut;
+}
+// uppdrag: {rader, partiell} eller undefined. Okända uppdrag ger lage "okand", aldrig "inget".
+function pfArbetarNu(pid,uppdrag){
+ if(!uppdrag)return {lage:'okand'};
+ const mina=(uppdrag.rader||[]).filter(t=>pfUppdragProjekt(t)===pid);
+ const kor=mina.filter(t=>['running','claimed'].includes(t.status)).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
+ if(kor.length)return {lage:'kor',uppdrag:kor[0]};
+ const ko=mina.filter(t=>['pending','queued'].includes(t.status)).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));
+ if(ko.length)return {lage:'ko',uppdrag:ko[0]};
+ if(uppdrag.partiell)return {lage:'okand'};
+ return {lage:'inget'};
+}
+// Ett misslyckat bygge utan pågående eller klara byggen (19 projektByggLage).
+function pfByggetMisslyckades(r){return !!r&&r.bygg_status!=='klar'&&!(Number(r.pagaende)>0)&&!(Number(r.bygg_klara)>0)&&Number(r.bygg_misslyckade)>0;}
+const pfDagar=(a,b)=>Math.floor((b-a)/86400000);
+// Klockan mäts av systemet; om målet nås är styrelsens bedömning (07 trafficLight).
+function pfTrafikljus(p,nu=new Date()){
+ if(p.status!=='aktiv')return {cls:'muted',text:p.phase};
+ if(!p.goal_deadline)return {cls:'muted',text:'Inget mål satt — du kan sätta ett'};
+ const kvar=pfDagar(nu,new Date(p.goal_deadline+'T23:59:59'));
+ if(!Number.isFinite(kvar))return {cls:'muted',text:'Deadline kunde inte läsas'};
+ if(kvar<0)return {cls:'red',text:'Deadline passerad för '+(-kvar)+' dagar sedan — du behöver stoppa eller motivera'};
+ if(kvar<=7)return {cls:'amber',text:kvar+' dagar kvar till deadline'};
+ return {cls:'green',text:kvar+' dagar kvar till deadline'};
+}
+// Nästa steg: det som väntar på ägaren först, sedan det Zeus gör, sedan projektets eget nästa steg.
+function pfNastaSteg(p,r,uppdrag){
+ const dig=pfVantar(p,r);
+ if(dig.length)return {du:true,text:'Väntar på dig: '+dig[0]};
+ if(p.status==='dödad')return {du:false,text:'Avvecklat'};
+ const nu=pfArbetarNu(p.id,uppdrag);
+ if(nu.lage==='kor')return {du:false,text:'Zeus: '+(nu.uppdrag.goal||'uppdrag utan beskrivning')};
+ if(p.next_action)return {du:false,text:String(p.next_action)};
+ if(nu.lage==='ko')return {du:false,text:'I kön: '+(nu.uppdrag.goal||'uppdrag utan beskrivning')};
+ if(nu.lage==='okand')return {du:false,text:'Okänt vad Zeus gör (uppdragen kunde inte läsas)'};
+ return {du:false,text:'Inget nästa steg registrerat'};
+}
+// Hälsan i ett ord (Pågår, Behöver dig, Fastnat, Pausat, Avvecklat) med en kort orsak.
+function pfHalsa(p,r,ljus,dig){
+ if(p.status==='dödad')return {lage:'avslagen',text:'Avvecklat',orsak:''};
+ if(p.status==='pausad')return {lage:'avslagen',text:'Pausat',orsak:'Inget arbete körs'};
+ if(pfByggetMisslyckades(r))return {lage:'fastnat',text:'Fastnat',orsak:'Bygget misslyckades'};
+ if(ljus&&ljus.cls==='red')return {lage:'fastnat',text:'Fastnat',orsak:ljus.text};
+ if(dig&&dig.length)return {lage:'behover-dig',text:'Behöver dig',orsak:dig[0]};
+ if(ljus&&ljus.cls==='amber')return {lage:'behover-dig',text:'Behöver dig',orsak:ljus.text};
+ return {lage:'pagar',text:'Pågår',orsak:''};
+}
+const PF_HALSA_CHIP={avslagen:'',fastnat:'fel','behover-dig':'hog',pagar:'projekt'};
+// Budget bygge ur förloppet: förbrukat av budget. Utan förlopp är budgeten okänd, inte 0.
+function pfBudgetText(r){
+ if(!r||!Number.isFinite(Number(r.budget_bygge_sek)))return 'okänt';
+ return kr(Number(r.forbrukat_bygge_sek||0))+' av '+kr(Number(r.budget_bygge_sek));
+}
+// Verifierad intäkt: exakt bara när hela underlaget är läst; annars "minst" eller "okänt".
+function pfIntaktText(intakt,pid){
+ if(!intakt||intakt.fel||!intakt.data)return 'okänt';
+ const v=intakt.data.summa[pid]||0;
+ return intakt.data.partiell?'minst '+kr(v):kr(v);
+}
+function pfAntalPerFilter(projekt){
+ const n={aktiv:0,pausad:0,dödad:0};
+ for(const p of projekt||[])if(Object.hasOwn(n,p.status))n[p.status]++;
+ return n;
+}
+// Det som väntar på ägaren först, sedan namn.
+function pfSortera(projekt,radFor){
+ const vantar=p=>pfVantar(p,radFor(p.id)).length>0;
+ return [...projekt].sort((a,b)=>(vantar(b)-vantar(a))||String(a.name||'').localeCompare(String(b.name||''),'sv'));
+}
+
+// ---- läsning ----
+const pfLasProjekt=()=>las(async()=>{
+ const d=await lasTabell(sb.from('board_projects').select('*').order('created_at',{ascending:false}),'Projekten');
+ if(!d.every(pfArProjekt))throw new Error('Projekten har oväntad form');
+ return d;
+});
+const pfLasForlopp=()=>las(()=>lasVy('zeus_projekt_forlopp',PF_V3.forlopp,q=>q));
+// Uppdragen för portföljens projekt via båda kopplingarna i en omgång. Når svaret taket är listan ofullständig.
+function pfLasUppdrag(ids){
+ ids=ids.filter(id=>PF_UUID.test(id));
+ if(!ids.length)return Promise.resolve({data:{rader:[],partiell:false}});
+ return las(async()=>{
+  const lista=ids.join(',');
+  const d=await lasTabell(sb.from('agent_tasks').select('id,goal,status,cost_sek,created_at,board_project_id,projekt_id,source,projekt_typ')
+   .or('board_project_id.in.('+lista+'),projekt_id.in.('+lista+')').order('created_at',{ascending:false}).limit(PF_UPPDRAG_MAX),'Projektens uppdrag');
+  if(!d.every(pfArUppdrag))throw new Error('Projektens uppdrag har oväntad form');
+  return {rader:d,partiell:d.length>=PF_UPPDRAG_MAX};
+ });
+}
+// Verifierad intäkt per projekt med exakt antal rader; fler rader än svaret gör summan till "minst".
+function pfLasIntakt(ids){
+ ids=ids.filter(id=>PF_UUID.test(id));
+ if(!ids.length)return Promise.resolve({data:{summa:{},partiell:false}});
+ return las(async()=>{
+  const r=await sb.from('board_revenue').select('project_id,amount_sek,kind',{count:'exact'}).in('project_id',ids).eq('kind','verifierad').limit(PF_INTAKT_MAX);
+  if(r.error||!Array.isArray(r.data))throw new Error('Intäkterna kunde inte läsas');
+  if(!r.data.every(pfArIntakt))throw new Error('Intäkterna har oväntad form');
+  const summa={};
+  for(const x of r.data)summa[x.project_id]=(summa[x.project_id]||0)+Number(x.amount_sek||0);
+  return {summa,partiell:typeof r.count!=='number'||r.count>r.data.length};
+ });
+}
+
+// ---- Portfölj ----
+let pfFilter='aktiv',pfData=null,pfRitad='';
+async function lasPortfolj(){
+ const [projekt,forlopp]=await Promise.all([pfLasProjekt(),pfLasForlopp()]);
+ const ids=projekt.data?projekt.data.map(p=>p.id):[];
+ const [uppdrag,intakt]=projekt.data?await Promise.all([pfLasUppdrag(ids),pfLasIntakt(ids)]):[{fel:'Projekten kunde inte läsas'},{fel:'Projekten kunde inte läsas'}];
+ return {projekt,forlopp,uppdrag,intakt};
+}
+function pfRadFor(d){return id=>d.forlopp.fel?undefined:d.forlopp.data.find(r=>r.project_id===id)||null;}
+function pfRadHtml(p,d){
+ const r=pfRadFor(d)(p.id),uppdrag=d.uppdrag.fel?undefined:d.uppdrag.data;
+ const fi=pfFasIndex(p.phase);
+ const steg=PF_FASER.map((f,i)=>'<i class="'+(fi<0?'':i<fi?'klar':i===fi?'nu':'')+'" title="'+esc(f)+'"></i>').join('');
+ const dagar=p.phase_since?pfDagar(new Date(p.phase_since),new Date()):null;
+ const nasta=pfNastaSteg(p,r,uppdrag),dig=pfVantar(p,r);
+ const halsa=pfHalsa(p,r,pfTrafikljus(p),dig);
+ return '<tr data-pf-projekt="'+esc(p.id)+'">'
+  +'<td class="pf-namn"><a href="'+pfHref(p.id)+'">'+esc(p.name||'Projekt')+'</a><small>'+esc(p.thesis||'Projektbeskrivning saknas.')+'</small></td>'
+  +'<td><span class="pf-fas" aria-hidden="true">'+steg+'</span><span class="pf-fas-text"><b>'+esc(p.phase||'Fas okänd')+'</b>'+(dagar!==null&&Number.isFinite(dagar)?' i '+dagar+' '+(dagar===1?'dag':'dagar'):'')+'</span></td>'
+  +'<td><span class="chip '+PF_HALSA_CHIP[halsa.lage]+'" data-halsa="'+esc(halsa.lage)+'">'+esc(halsa.text)+'</span>'+(halsa.orsak?'<span class="pf-varning">'+esc(halsa.orsak)+'</span>':'')+'</td>'
+  +'<td class="num">'+esc(pfBudgetText(r))+'</td>'
+  +'<td class="num" title="Verifierad intäkt totalt">'+esc(pfIntaktText(d.intakt,p.id))+'</td>'
+  +'<td class="pf-nasta'+(nasta.du?' du':'')+'">'+esc(nasta.text)+(p.keep_alive_reason?'<span class="pf-varning">Lever vidare trots missat mål: '+esc(p.keep_alive_reason)+'</span>':'')+'</td>'
+  +'</tr>';
+}
+function ritaPortfolj(d){
+ if(d.projekt.fel)return kortFel('Portföljen',d.projekt.fel+'; projektläget är okänt, inte tomt');
+ const alla=d.projekt.data;
+ if(!alla.length)return '<section class="kort"><h2>Inga projekt ännu</h2><p>Ett projekt skapas först när du godkänner en idé med budget och mandat. Då ritar Zeus också projektets systemkarta: vad som redan finns, vad som saknas och vad som behöver göras.</p>'
+  +'<ol><li>Lämna eller ladda upp en idé</li><li>Expertgranskningar, Domaren och Styrelsen bedömer</li><li>Du godkänner en version med budget och mandat</li><li>Projektet och systemkartan visas här</li></ol><p><a href="#ideer">Gå till Idéer</a></p></section>';
+ const antal=pfAntalPerFilter(alla),radFor=pfRadFor(d);
+ const urval=pfSortera(alla.filter(p=>p.status===pfFilter),radFor);
+ const dig=alla.filter(p=>p.status!=='dödad').flatMap(p=>pfVantar(p,radFor(p.id)).map(x=>({p,x})));
+ let h='<div class="filter" role="group" aria-label="Visa projekt">'+Object.keys(PF_FILTER).map(k=>'<button type="button" data-pf-filter="'+k+'" aria-pressed="'+(k===pfFilter)+'">'+PF_FILTER[k]+' · '+antal[k]+'</button>').join('')+'</div>';
+ if(dig.length)h+='<section class="kort utv-dig" role="status"><h2>Väntar på dig · '+dig.length+'</h2><ul>'+dig.map(x=>'<li><a href="'+pfHref(x.p.id)+'"><b>'+esc(x.p.name||'Projekt')+':</b></a> '+esc(x.x)+'</li>').join('')+'</ul></section>';
+ const noter=[];
+ if(d.forlopp.fel)noter.push('Förloppet kunde inte läsas, så det som väntar på dig och budgeten kan vara ofullständiga.');
+ if(d.uppdrag.fel)noter.push('Projektens uppdrag kunde inte läsas; pågående arbete är okänt, inte tomt.');
+ else if(d.uppdrag.data.partiell)noter.push('Portföljen har fler än '+PF_UPPDRAG_MAX+' uppdrag; det som körs kan ligga utanför urvalet.');
+ if(d.intakt.fel)noter.push('Intäkterna kunde inte läsas och är okända.');
+ else if(d.intakt.data.partiell)noter.push('Intäktsunderlaget är större än det som lästes; summorna är minimivärden.');
+ h+='<section class="kort" aria-label="Projektportfölj">'+(noter.length?'<p class="pf-not" role="status">'+esc(noter.join(' '))+'</p>':'')
+  +'<p class="dampad">Klicka på en rad för att öppna projektets cell. Byggt, pågår och backlogg per område finns i projektets flikar.</p>'
+  +(urval.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Projekt"><table class="tabell pf-tabell"><thead><tr><th scope="col">Projekt</th><th scope="col">Fas</th><th scope="col">Hälsa</th><th scope="col" class="num">Budget bygge</th><th scope="col" class="num">Intäkt</th><th scope="col">Nästa steg</th></tr></thead><tbody>'
+   +urval.map(p=>pfRadHtml(p,d)).join('')+'</tbody></table></div>'
+   :'<p class="dampad">Inga '+PF_FILTER[pfFilter].toLowerCase()+' projekt.</p>')+'</section>';
+ return h;
+}
+// Rita bara om vid ändring och lämna tillbaka fokus till samma kontroll, så att tangentbordet inte tappar platsen.
+function pfVisa(html){
+ const vy=$('vy');
+ if(pfRitad===html&&vy.querySelector?.('[data-pf-vy]'))return;
+ const fokus=document.activeElement,f=fokus?.dataset?.pfFilter,l=fokus?.closest?.('tr[data-pf-projekt]')?.dataset?.pfProjekt;
+ vy.innerHTML='<div data-pf-vy>'+html+'</div>';pfRitad=html;
+ if(f)vy.querySelector?.('[data-pf-filter="'+f+'"]')?.focus?.();
+ else if(l)vy.querySelector?.('tr[data-pf-projekt="'+l+'"] a')?.focus?.();
+}
+async function vyPortfolj(){
+ pfData=await lasPortfolj();
+ pfVisa(ritaPortfolj(pfData));
+}
+
+// ---- Byggkarta (28, med 14a utvLage och 24a projektUtvecklingPoster) ----
+const BK_LAGEN={byggt:'Byggt',pagar:'Pågår',nasta:'Nästa',blockerat:'Blockerat'};
+const BK_FARG={byggt:'ok',pagar:'lank',nasta:'varning',blockerat:'fel'};
+const bkAktivt=p=>['aktiv','pausad'].includes(String(p?.status||'').toLowerCase());
+function bkLage(t){
+ const s=String(t?.status||'').toLowerCase();
+ if(['success','succeeded','completed','done','klar','levererad'].includes(s))return 'byggt';
+ if(['running','claimed','in_progress','pagar','bygge'].includes(s))return 'pagar';
+ if(['failed','error','blocked','aborted','cancelled','eskalerad','stoppad'].includes(s))return 'blockerat';
+ return 'nasta';
+}
+function bkPosterFor(p,uppdrag){
+ const poster=uppdrag.filter(t=>t.board_project_id===p.id).map(t=>({lage:bkLage(t),titel:t.goal||t.title||'Namnlöst uppdrag',ansvarig:t.source||t.agent||'Ej registrerad',kostnad:t.cost_sek,bevis:'Databasuppdrag '+(String(t.id).length>12?String(t.id).slice(0,8)+'…':String(t.id)),datum:t.updated_at||t.created_at}))
+  .sort((a,b)=>new Date(b.datum||0)-new Date(a.datum||0));
+ if(!poster.some(x=>x.lage==='pagar'||x.lage==='nasta')&&p.next_action)poster.push({lage:'nasta',titel:p.next_action,ansvarig:'Zeus plan',kostnad:null,bevis:'Projektets nästa steg',datum:p.updated_at||p.created_at});
+ return poster;
+}
+function bkPoster(projekt,uppdrag){return projekt.filter(bkAktivt).flatMap(p=>bkPosterFor(p,uppdrag).map(post=>({post,p})));}
+const bkKostnad=v=>v===null||v===undefined||v===''||!Number.isFinite(Number(v))?'Kostnad saknas':kr(v);
+function bkKort({post,p}){
+ return '<li data-bk-lage="'+post.lage+'"><a class="chip projekt bk-projekt" href="'+pfHref(p.id)+'">'+esc(p.name||'Namnlöst projekt')+'</a><b>'+esc(post.titel)+'</b>'
+  +'<span class="dampad">Ansvarig: '+esc(post.ansvarig)+' · '+esc(bkKostnad(post.kostnad))+'</span><span class="dampad">'+esc(post.bevis)+' · '+esc(tid(post.datum)||'Tid saknas')+'</span></li>';
+}
+async function lasByggkarta(){
+ const [projekt,uppdrag]=await Promise.all([pfLasProjekt(),las(async()=>{
+  const d=await lasTabell(sb.from('agent_tasks').select('id,goal,status,cost_sek,created_at,board_project_id,source,projekt_typ').not('board_project_id','is',null).order('created_at',{ascending:false}).limit(BK_UPPDRAG_MAX),'Projektuppdragen');
+  if(!d.every(pfArUppdrag))throw new Error('Projektuppdragen har oväntad form');
+  return d;
+ })]);
+ return {projekt,uppdrag};
+}
+function ritaByggkarta(d){
+ if(d.projekt.fel)return kortFel('Byggkartan',d.projekt.fel+'; projektstatus är okänd');
+ if(d.uppdrag.fel)return kortFel('Byggkartan',d.uppdrag.fel+'; vad som byggs är okänt, inte tomt');
+ const aktiva=d.projekt.data.filter(bkAktivt);
+ if(!aktiva.length)return '<div class="tom">Inga aktiva eller pausade projekt är registrerade. <a href="#portfolj">Öppna Portföljen</a></div>';
+ const poster=bkPoster(d.projekt.data,d.uppdrag.data);
+ const per=Object.fromEntries(Object.keys(BK_LAGEN).map(k=>[k,poster.filter(x=>x.post.lage===k)]));
+ let h='<p class="dampad" role="status">Aktiva projekt: '+aktiva.length+' · senast sammanställd '+esc(tid(new Date().toISOString()))+'.'
+  +(d.uppdrag.data.length>=BK_UPPDRAG_MAX?' Kartan visar de '+BK_UPPDRAG_MAX+' senaste projektuppdragen; äldre uppdrag kan saknas, så talen är minimivärden.':'')+'</p>';
+ h+='<section class="rutnat bk-tal" aria-label="Läget i byggkartan">'+Object.keys(BK_LAGEN).map(k=>'<div class="siffra"><div class="etikett">'+esc(BK_LAGEN[k])+'</div><div class="varde">'+per[k].length+'</div></div>').join('')+'</section>';
+ h+='<section class="kort"><h2>Vad som byggs</h2><div class="roadmap bk-karta">'+Object.keys(BK_LAGEN).map(k=>'<div class="roadmap-kolumn" data-byggkarta-lage="'+k+'"><h3 class="roadmap-rubrik '+BK_FARG[k]+'">'+esc(BK_LAGEN[k])+' · '+per[k].length+'</h3><ul>'
+  +(per[k].length?per[k].map(bkKort).join(''):'<li class="dampad">Inget registrerat.</li>')+'</ul></div>').join('')+'</div></section>';
+ return h;
+}
+async function vyByggkarta(){$('vy').innerHTML=ritaByggkarta(await lasByggkarta());}
+
+document.addEventListener('click',e=>{
+ const f=e.target?.closest?.('[data-pf-filter]');
+ if(f){if(Object.hasOwn(PF_FILTER,f.dataset.pfFilter)&&pfData){pfFilter=f.dataset.pfFilter;pfVisa(ritaPortfolj(pfData));}return;}
+ // Länken i namnet navigerar själv; resten av raden öppnar samma projektcell.
+ if(e.target?.closest?.('a[href]'))return;
+ const rad=e.target?.closest?.('tr[data-pf-projekt]');
+ if(rad&&PF_UUID.test(rad.dataset.pfProjekt||''))location.hash=pfHref(rad.dataset.pfProjekt);
+});
+// ---------- v3: Global → Arkiv ----------
+// Avslagna idéer (zeus_ide_status), stoppade projekt (board_projects), stoppade beställningar
+// (zeus_bestallning_status) och avbrutna uppdrag (agent_tasks), med historik och kostnader. Samma
+// källor och regler som nuvarande sidas arkiv (14-navigation.js): alla sidor läses i omgångar om 200.
+// Varje källa läses för sig och prövas mot sitt kontrakt eller sin form; en källa som inte kan läsas
+// visas som okänd, aldrig som tom. Sökningen filtrerar bara det som redan är läst. Den enda
+// skrivningen är Återuppta idé (zeus_ide_ateruppta, 122), som i 06-ideas.js.
+const ARK_V3={
+ ide:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_ide_status.row.v1.json","title":"Vy zeus_ide_status: idéer att godkänna (073, Zeus v2)","description":"Bara ägaren (security_invoker och RLS). En rad per idé (kalla: bevakning, tobias eller github) med idékortet, rådets senaste utlåtande (Domaren) och The boards senaste utlåtande. Varje idé analyseras alltid av rådets skills, Domaren och The board; Godkänn är möjligt först när status är vantar_godkannande, och då mot board_sha. Efter godkännandet visas budget per post och mandat. Sites: order created_at desc; knapparna är zeus_ide_godkann_kriterier (118) och zeus_ide_besluta. Efter godkännandet visas också de låsta acceptanskriterierna och designreferensen (null för mandat från före 118). 122: board_uppdrag_id, board_uppdrag_status och board_uppdrag_i_felko visar The boards senaste uppdrag, så att sidan kan erbjuda Kör The board igen (zeus_felko_atgard) eller Gå vidare utan The board (zeus_ide_board_overstyr). Avslagna idéer kan återupptas (zeus_ide_ateruppta) eller raderas (zeus_ide_radera). rond_uppdrag listar alla uppdrag i senaste ronden (roll expert, domare eller board, läge, felkö, senaste ändring) så att sidan kan skilja köad, körs, blockerad och klar.","type":"object","required":["ide_id","titel","kalla","status","kort","ronder","created_at"],"properties":{"ide_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"titel":{"type":"string"},"kalla":{"enum":["bevakning","tobias","github"]},"status":{"enum":["analys","vantar_godkannande","godkand","avslagen"]},"kort":{"type":"object","additionalProperties":true,"required":["problem","malgrupp","efterfragan","konkurrenter","intaktsmodell","kostnad","risker","stoppvillkor"],"properties":{"problem":{"type":"string","minLength":3},"malgrupp":{"type":"string","minLength":3},"konkurrenter":{"type":"string","minLength":3},"intaktsmodell":{"type":"string","minLength":3},"kostnad":{"type":"string","minLength":3},"risker":{"type":"string","minLength":3},"stoppvillkor":{"type":"string","minLength":3},"efterfragan":{"type":"array","minItems":1,"items":{"type":"object","required":["belagg","kalla","url"],"properties":{"belagg":{"type":"string","minLength":3},"kalla":{"type":"string"},"url":{"type":"string","pattern":"^https?://"}}}},"github":{"type":"object","description":"Bara när kalla är github (075): repo, licens och trend.","required":["repo","licens","trend"],"properties":{"repo":{"type":"string","pattern":"^https://github\\.com/"},"licens":{"type":"string"},"trend":{"type":"string"}}}}},"project_id":{"type":["string","null"]},"created_at":{"type":"string","format":"date-time"},"updated_at":{"type":"string","format":"date-time"},"ronder":{"type":"integer","minimum":1},"max_ronder":{"type":["integer","null"],"minimum":1,"description":"Inställningen ide.max_ronder: högst så många analysronder per idé. Mer research är inaktiv när ronder har nått max_ronder."},"domare_kod":{"enum":["KÖR","ÄNDRA","VÄNTA","STOPPA","OKLAR",null]},"domare_utlatande":{"type":["string","null"]},"board_version":{"type":["integer","null"]},"board_kod":{"enum":["KÖR","ÄNDRA","VÄNTA","STOPPA","OKLAR",null]},"board_sakerhet":{"enum":["låg","medel","hög",null]},"board_utlatande":{"type":["string","null"]},"board_sha":{"type":["string","null"],"pattern":"^[0-9a-f]{64}$"},"budget_bygge_sek":{"type":["number","null"]},"budget_verktyg_sek":{"type":["number","null"]},"budget_annonser_sek":{"type":["number","null"]},"mandat":{"type":["array","null"],"items":{"enum":["publicera","organiskt","annonser","salja","utskick","research"]}},"budget_utskick_sek":{"type":["number","null"],"description":"077: utskicksbudgeten i mandatet."},"acceptanskriterier":{"type":["array","null"],"items":{"type":"string"},"description":"118: ägarens låsta kriterier; null för äldre mandat och för idéer som inte är godkända."},"designreferens":{"type":["string","null"],"description":"118: valfri https-länk som visar hur det ska se ut."},"board_uppdrag_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"board_uppdrag_status":{"type":["string","null"]},"board_uppdrag_i_felko":{"type":["boolean","null"]},"rond_uppdrag":{"type":["array","null"],"items":{"type":"object","required":["roll","status"],"properties":{"id":{"type":["string","null"]},"roll":{"type":["string","null"]},"status":{"type":"string"},"i_felko":{"type":["boolean","null"]},"andrad":{"type":["string","null"]}}}},"signaler":{"type":["object","null"],"description":"126: antal belägg i efterfrågan per signaltyp. oklassad = belägg utan typ (idéer före 126).","required":["teknik","kundproblem","betalningsvilja","oklassad"],"properties":{"teknik":{"type":"integer","minimum":0},"kundproblem":{"type":"integer","minimum":0},"betalningsvilja":{"type":"integer","minimum":0},"oklassad":{"type":"integer","minimum":0}}}}},
+ bestallning:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_bestallning_status.row.v1.json","title":"Vy zeus_bestallning_status: en beställning från utvärdering till leverans (061, B8)","description":"Bara läsning, bara ägaren, bara metadata. En rad per beställning. status är beställningens läge: utvardering (rådet arbetar), vantar_godkannande (rådets utlåtande är klart; Godkänn med zeus_bygg_godkann och sha, Ändra med zeus_bestallning_andra, Stoppa med zeus_bestallning_stoppa), godkand (starta bygget med zeus_bygg_starta), bygge, levererad (kvitto med commit och gröna tester på grenen branch; sammanslagning till main är ägarens klick i GitHub), eskalerad (öppna frågor i zeus_eskaleringar_oppna) och stoppad. ronder/ronder_max är granskningsronderna. forbrukat_sek är växelns kostnad för beställningens råd och byggen. Visa skillnaden mellan rådets rekommendation (utlatande_kod), bygggodkännandet och leveransen.","type":"object","required":["bestallning_id","titel","status","ronder_max","ronder","bygguppdrag","forbrukat_sek","oppna_eskaleringar","created_at","updated_at"],"properties":{"bestallning_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"titel":{"type":"string"},"status":{"enum":["utvardering","vantar_godkannande","godkand","bygge","levererad","eskalerad","stoppad"]},"ronder_max":{"type":"integer","minimum":1},"ronder":{"type":"integer","minimum":0},"bedomning_id":{"type":["string","null"]},"utlatande_version":{"type":["integer","null"]},"utlatande_kod":{"enum":["KÖR","ÄNDRA","VÄNTA","STOPPA","OKLAR",null]},"sakerhet":{"enum":["låg","medel","hög",null]},"sha":{"type":["string","null"]},"godkannande_id":{"type":["string","null"]},"godkannande_status":{"enum":["giltig","aterkallad",null]},"budget_sek":{"type":["number","string","null"]},"bygguppdrag":{"type":"integer","minimum":0},"forbrukat_sek":{"type":["number","string"]},"branch":{"type":["string","null"]},"commit_sha":{"type":["string","null"]},"tester_ok":{"type":["boolean","null"]},"kvitto_at":{"type":["string","null"]},"oppna_eskaleringar":{"type":"integer","minimum":0},"created_at":{"type":"string"},"updated_at":{"type":"string"}}},
+ aterupptaArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_ide_ateruppta.args.v1.json","title":"RPC zeus_ide_ateruppta(): öppna en avslagen idé igen (122)","description":"Bara ägaren och bara en avslagen idé. Idén går till vantar_godkannande om The board har lämnat ett utlåtande, annars till analys.","type":"object","additionalProperties":false,"required":["p_ide"],"properties":{"p_ide":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}},
+ aterupptaSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_ide_ateruppta.response.v1.json","title":"RPC zeus_ide_ateruppta(): svar","description":"Idéns nya läge.","type":"object","additionalProperties":false,"required":["ide_id","status"],"properties":{"ide_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"enum":["vantar_godkannande","analys"]}}}
+};
+const ARK_SIDA=200;
+const ARK_OSAKER='Svaret kunde inte bekräftas. Åtgärden kan ha genomförts. Uppdatera arkivet och kontrollera idéns status före ett nytt försök. Automatisk omsändning är avstängd.';
+const ARK_KOD={'KÖR':'Kör','ÄNDRA':'Ändra','VÄNTA':'Vänta','STOPPA':'Stoppa','OKLAR':'Oklar'};
+const ARK_KALLA={tobias:'Din idé',github:'GitHub',bevakning:'Bevakningen'};
+const ARK_DELAR=[['ideer','Avslagna idéer','Inga avslagna idéer.'],['projekt','Stoppade projekt','Inga stoppade projekt.'],['bestallningar','Stoppade beställningar','Inga stoppade beställningar.'],['uppdrag','Avbrutna körningar','Inga avbrutna körningar.']];
+let arkData=null,arkSok='',arkUpptagen=false,arkOsaker=false,arkListorRitade='';
+// Alla rader med given status, 200 åt gången, nyast först (14 archiveRows).
+async function arkRader(tabell,statusar,ok,namn){
+ const rader=[];
+ for(let start=0;;start+=ARK_SIDA){
+  const r=await sb.from(tabell).select('*').in('status',statusar).order('created_at',{ascending:false}).range(start,start+ARK_SIDA-1);
+  if(r.error||!Array.isArray(r.data))throw new Error(namn+' kunde inte läsas');
+  if(!r.data.every(x=>ok(x)&&statusar.includes(x.status)))throw new Error(namn+': en rad följer inte kontraktet');
+  rader.push(...r.data);if(r.data.length<ARK_SIDA)break;
+ }
+ return rader;
+}
+async function lasArkiv(){
+ const [ideer,projekt,bestallningar,uppdrag]=await Promise.all([
+  las(()=>arkRader('zeus_ide_status',['avslagen'],x=>schemaCheck(ARK_V3.ide,x),'Avslagna idéer')),
+  las(()=>arkRader('board_projects',['dödad'],pfArProjekt,'Stoppade projekt')),
+  las(()=>arkRader('zeus_bestallning_status',['stoppad'],x=>schemaCheck(ARK_V3.bestallning,x),'Stoppade beställningar')),
+  las(()=>arkRader('agent_tasks',['aborted','cancelled'],pfArUppdrag,'Avbrutna körningar'))
+ ]);
+ return {ideer,projekt,bestallningar,uppdrag,lastAt:new Date().toISOString()};
+}
+// Styrelsens uttryckliga bedömningar i utlåtandet (06 ideaAssessment); inget räknas fram i efterhand.
+function arkBedomning(text){
+ const rader=String(text||'').split(/\r?\n/),falt=[
+  {etikett:'Arbetsinsats',nyckel:'EFFORT',varden:['S','M','L'],ord:{S:'Liten',M:'Medel',L:'Stor'}},
+  {etikett:'Teknisk svårighet',nyckel:'TEKNISK SVÅRIGHET',varden:['LÅG','MEDEL','HÖG']},
+  {etikett:'Affärspotential',nyckel:'AFFÄRSPOTENTIAL',varden:['LÅG','MEDEL','HÖG','OSÄKER']}
+ ];
+ return falt.map(f=>{
+  const rad=rader.find(l=>l.trim().toLocaleUpperCase('sv-SE').startsWith(f.nyckel+':'));
+  const m=rad?.match(/^\s*[^:]+:\s*([^—–-]+?)\s*[—–-]\s*(.+?)\s*$/u);
+  const v=m?.[1].trim().toLocaleUpperCase('sv-SE'),ok=f.varden.includes(v);
+  return {etikett:f.etikett,varde:ok?(f.ord?.[v]||v.toLocaleLowerCase('sv-SE')):null,skal:ok?m[2].trim().slice(0,220):null};
+ });
+}
+function arkBedomningHtml(text){
+ const b=arkBedomning(text);
+ return '<ul class="ark-bedomning">'+b.map(x=>'<li><span class="dampad">'+esc(x.etikett)+'</span><b>'+esc(x.varde||'Saknas')+'</b><span>'+esc(x.skal||'Styrelsen har inte angett en bedömning i detta utlåtande.')+'</span></li>').join('')+'</ul>'
+  +(b.every(x=>x.varde)?'':'<p class="dampad">Äldre utlåtanden saknar ibland dessa bedömningar. Inga nivåer har räknats fram i efterhand.</p>');
+}
+// Läsbar uppdragstitel utan markörer (12 recentTaskTitle).
+function arkUppdragTitel(goal){
+ const text=String(goal||'').replace(/^(\[[^\]]+\]\s*)+/,'').trim();
+ const projekt=text.match(/(?:projektet|projekt)\s+["“]([^"”]+)["”]/i),typ=/\bRESEARCH\b/i.test(text)?'Research':null;
+ const titel=projekt?projekt[1]+(typ?' · '+typ:''):text.split(/\n/)[0]||'Uppdrag';
+ const tecken=Array.from(titel);
+ return tecken.length>90?tecken.slice(0,89).join('')+'…':titel;
+}
+const arkDatum=v=>{if(!v)return '';const d=new Date(v);return Number.isNaN(d.getTime())?'':d.toLocaleDateString('sv-SE',{timeZone:'Europe/Stockholm'});};
+const arkKostnad=v=>v===null||v===undefined||!Number.isFinite(Number(v))?'kostnad saknas':kr(v);
+// En post: titel, orsak, datum och status i raden; meta och innehåll när den fälls ut. text är det sökningen matchar.
+function arkPost(o){
+ const html='<details class="ark-post"'+(o.id?' data-ark-post="'+esc(o.id)+'"':'')+'><summary><span class="ark-titel">'+esc(o.titel)+(o.orsak?'<small class="dampad"> · '+esc(o.orsak)+'</small>':'')+'</span>'
+  +'<span class="ark-nar">'+(o.datum?'<small class="dampad">'+esc(arkDatum(o.datum))+'</small> ':'')+'<span class="chip">'+esc(o.status)+'</span></span></summary>'
+  +'<div class="ark-kropp"><p class="dampad">'+esc(o.meta)+'</p>'+o.kropp+'</div></details>';
+ return {html,text:[o.titel,o.orsak,arkDatum(o.datum),o.status,o.meta,...o.sok].join(' ').toLocaleLowerCase('sv-SE')};
+}
+function arkIdePost(r){
+ const knapp=arkOsaker?'<p class="dampad">Återuppta är avstängt tills du har uppdaterat arkivet och kontrollerat idéns status.</p>'
+  :'<div class="rad"><button type="button" data-ark-ateruppta="'+esc(r.ide_id)+'"'+(arkUpptagen?' disabled':'')+'>Återuppta idén</button><span class="dampad">Idén går tillbaka till Väntar på dig om Styrelsen har lämnat ett utlåtande, annars till analys.</span></div>';
+ return arkPost({id:r.ide_id,titel:r.titel,status:'Avslagen',datum:r.created_at,
+  orsak:r.board_kod?'Styrelsen rekommenderade '+(ARK_KOD[r.board_kod]||r.board_kod):'Utan Styrelsens rekommendation',
+  meta:tid(r.created_at)+' · '+(ARK_KALLA[r.kalla]||'Annan källa'),
+  kropp:'<p>'+esc(r.kort?.problem||'')+'</p>'+(r.board_utlatande?arkBedomningHtml(r.board_utlatande)+'<h3>Styrelsen</h3><p class="utv-text">'+esc(r.board_utlatande)+'</p>':'')+knapp,
+  sok:[r.kort?.problem,r.board_utlatande]});
+}
+function arkProjektPost(r){
+ return arkPost({titel:r.name||'Projekt',status:'Stoppat',datum:r.closed_at||r.updated_at||r.created_at,orsak:r.phase||'Projektet är stoppat',
+  meta:tid(r.created_at)+(r.slug?' · '+r.slug:''),
+  kropp:'<p>'+esc(r.thesis||'Projektbeskrivning saknas.')+'</p>'+(r.next_action?'<h3>Sista noterade nästa steg</h3><p>'+esc(r.next_action)+'</p>':''),
+  sok:[r.thesis,r.next_action]});
+}
+function arkBestallningPost(r){
+ return arkPost({titel:r.titel||'Beställning',status:'Stoppad',datum:r.created_at,orsak:'förbrukat '+arkKostnad(r.forbrukat_sek),
+  meta:tid(r.created_at)+' · '+r.ronder+' ronder · förbrukat '+arkKostnad(r.forbrukat_sek),
+  kropp:'<p>Beställningen har stoppats. Historik och kostnad finns kvar i Zeus.</p>'+(r.branch?'<p>Gren: <code>'+esc(r.branch)+'</code></p>':''),
+  sok:[r.branch]});
+}
+function arkUppdragPost(r){
+ return arkPost({titel:arkUppdragTitel(r.goal),status:'Avslaget',datum:r.created_at,orsak:arkKostnad(r.cost_sek),
+  meta:tid(r.created_at)+' · '+arkKostnad(r.cost_sek),
+  kropp:'<h3>Uppdrag</h3><p class="utv-text">'+esc(r.goal||'')+'</p><h3>Resultat eller fel</h3><p class="utv-text">'+esc(r.result||r.error||'Inget resultat registrerat.')+'</p>',
+  sok:[r.goal,r.result,r.error]});
+}
+const ARK_POST={ideer:arkIdePost,projekt:arkProjektPost,bestallningar:arkBestallningPost,uppdrag:arkUppdragPost};
+function arkListor(d){
+ const q=arkSok.trim().toLocaleLowerCase('sv-SE');let visas=0,totalt=0;
+ const delar=ARK_DELAR.map(([k,rubrik,tom])=>{
+  const del=d[k];
+  if(del.fel)return kortFel(rubrik,del.fel+'; arkivet är okänt här, inte tomt','ark-'+k);
+  const poster=del.data.map(ARK_POST[k]),traff=poster.filter(p=>!q||p.text.includes(q));
+  visas+=traff.length;totalt+=poster.length;
+  return '<section class="kort" id="ark-'+k+'"><h2>'+esc(rubrik)+' · '+(q?traff.length+' av '+poster.length:poster.length)+'</h2>'
+   +(traff.length?traff.map(p=>p.html).join(''):'<p class="dampad">'+esc(q&&poster.length?'Inga träffar för sökningen.':tom)+'</p>')+'</section>';
+ });
+ return {html:delar.join(''),info:q?'Visar '+visas+' av '+totalt+' poster.':''};
+}
+function arkHuvud(d){
+ const fel=ARK_DELAR.filter(([k])=>d[k].fel).length;
+ return '<section class="kort"><div class="rad ark-huvud"><p class="dampad">Stoppade projekt, avslagna idéer och avbrutet arbete finns kvar här med historik och registrerade kostnader. Inget arkiveras eller raderas härifrån.</p><button type="button" data-ark-uppdatera>Uppdatera arkivet</button></div>'
+  +'<p role="status" id="arkStatus">'+(arkOsaker?ARK_OSAKER:fel?esc(fel+' av 4 delar kunde inte läsas. De visas som okända, inte som tomma.'):'Historiken är uppdaterad '+esc(tid(d.lastAt))+'. Kostnaderna ligger kvar i redovisningen.')+'</p>'
+  +'<label for="arkSok">Sök i arkivet</label><input id="arkSok" type="search" placeholder="Titel, orsak, datum eller text" autocomplete="off" maxlength="200" value="'+esc(arkSok)+'">'
+  +'<p class="dampad" id="arkSokInfo" aria-live="polite"></p></section>';
+}
+// Listorna skrivs bara om när innehållet har ändrats, så att en utfälld post inte fälls ihop
+// vid omritningen var 20:e sekund, och sökrutan behåller fokus medan ägaren skriver.
+function arkRita(){
+ const vy=$('vy'),l=arkListor(arkData);
+ if(vy.querySelector?.('#arkListor')){
+  const s=$('arkStatus'),ny=arkHuvud(arkData).match(/id="arkStatus">([\s\S]*?)<\/p>/)[1];
+  if(s&&s.innerHTML!==ny)s.innerHTML=ny;
+  if(arkListorRitade!==l.html){$('arkListor').innerHTML=l.html;arkListorRitade=l.html;}
+ }else{
+  vy.innerHTML=arkHuvud(arkData)+'<div id="arkListor">'+l.html+'</div>';arkListorRitade=l.html;
+ }
+ const info=$('arkSokInfo');if(info)info.textContent=l.info;
+}
+async function vyArkiv(){arkData=await lasArkiv();arkRita();}
+function arkSokOm(v){arkSok=String(v||'').slice(0,200);if(arkData)arkRita();}
+// Återuppta: bara en avslagen idé som visas, efter bekräftelse, med argument som följer kontraktet.
+// Ett svar som inte följer kontraktet räknas inte som klart och skickas aldrig om automatiskt.
+async function arkAteruppta(id){
+ const rad=arkData?.ideer?.data?.find(r=>r.ide_id===id&&r.status==='avslagen');
+ const args={p_ide:id},status=$('arkStatus');
+ if(!rad||arkUpptagen||arkOsaker||!schemaCheck(ARK_V3.aterupptaArgs,args))return false;
+ if(!confirm('Återuppta '+rad.titel+'?\nIdén går tillbaka till Väntar på dig om Styrelsen har lämnat ett utlåtande, annars till analys.'))return false;
+ arkUpptagen=true;if(status)status.textContent='Skickar…';
+ let klar=false;
+ try{
+  const r=await sb.rpc('zeus_ide_ateruppta',args);
+  if(r.error?.message?.includes('zeus_spärr:')){if(status)status.textContent=r.error.message.split('zeus_spärr:').slice(1).join('zeus_spärr:').trim().slice(0,1000);return false;}
+  if(r.error||!schemaCheck(ARK_V3.aterupptaSvar,r.data)||r.data.ide_id!==id||!['vantar_godkannande','analys'].includes(r.data.status))throw new Error('obekräftat');
+  klar=true;
+ }catch{
+  arkOsaker=true;arkListorRitade='';arkRita();
+  if(status)status.textContent=ARK_OSAKER;
+  return false;
+ }finally{arkUpptagen=false;}
+ toast('Idén är återupptagen.');await vyArkiv();
+ return klar;
+}
+document.addEventListener('click',e=>{
+ const a=e.target?.closest?.('[data-ark-ateruppta]');if(a){arkAteruppta(a.dataset.arkAteruppta);return;}
+ if(e.target?.closest?.('[data-ark-uppdatera]')){arkOsaker=false;arkListorRitade='';vyArkiv();}
+});
+document.addEventListener('input',e=>{if(e.target?.id==='arkSok')arkSokOm(e.target.value);});
 // ---------- v3: Projekt → Kunder ----------
 // Utskick per projekt (zeus_utskick_status) och svar att hantera (zeus_utskick_svar_oppna).
 // Samma källor, kontrakt och regler som nuvarande sida (13-outreach.js, test-outreach.cjs):

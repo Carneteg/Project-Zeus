@@ -288,7 +288,7 @@
    "ny": "#arkiv",
    "niva": "global",
    "skiva": 3,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "ideer.radera",
@@ -324,7 +324,7 @@
    "ny": "#arkiv",
    "niva": "global",
    "skiva": 3,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "arkiv.projekt",
@@ -333,7 +333,7 @@
    "ny": "#arkiv",
    "niva": "global",
    "skiva": 3,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "arkiv.bestallningar",
@@ -342,7 +342,7 @@
    "ny": "#arkiv",
    "niva": "global",
    "skiva": 3,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "arkiv.uppdrag",
@@ -351,7 +351,7 @@
    "ny": "#arkiv",
    "niva": "global",
    "skiva": 3,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "arkiv.sok",
@@ -360,7 +360,7 @@
    "ny": "#arkiv",
    "niva": "global",
    "skiva": 3,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.portfoljtabell",
@@ -369,7 +369,7 @@
    "ny": "#portfolj",
    "niva": "projekt",
    "skiva": 3,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.kort",
@@ -540,7 +540,7 @@
    "ny": "#byggkarta",
    "niva": "projekt",
    "skiva": 3,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "kunder.utskick",
