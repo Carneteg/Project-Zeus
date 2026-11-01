@@ -2,6 +2,7 @@
 // Alla köer i en lista (zeus_beslutsko, 192). Ägarbeslut besvaras här med zeus_agarbeslut_svara;
 // övriga köer besvaras tills vidare där de besvaras i dag, och raden länkar dit.
 const KALLA={agarbeslut:'Ägarbeslut',styrelse:'Styrelsen',godkannande:'Agentens godkännande',ide:'Idé att godkänna',leveranssteg:'Leveranssteg',bestallning:'Bygggodkännande',eskalering:'Eskalering',budget:'Budget'};
+const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const GAMMAL_PLATS={styrelse:'/#projects',godkannande:'/#tasks',ide:'#ideer',leveranssteg:'/#ideas',bestallning:'/#tasks',eskalering:'/#tasks',budget:'/#pengar'};
 let beslutFilter='alla',beslutRader=[];
 function beslutKort(r){
@@ -14,7 +15,9 @@ function beslutKort(r){
   h+='<label class="dampad" for="k-'+esc(r.id)+'">Kommentar (valfri)</label><textarea id="k-'+esc(r.id)+'" maxlength="1000"></textarea>'
    +'<div class="rad"><button type="button" class="ja" data-svar="ja">Ja</button><button type="button" data-svar="nej">Nej</button><span class="dampad" role="status"></span></div>';
  }else{
-  h+='<div class="rad"><a href="'+GAMMAL_PLATS[r.kalla]+'">'+(GAMMAL_PLATS[r.kalla].startsWith('/')?'Svara i nuvarande sida':'Öppna idén')+' →</a></div>';
+  const cellStyr=r.kalla==='leveranssteg'&&UUID_RE.test(r.project_id||'');
+  const plats=cellStyr?'#projekt/'+r.project_id+'/styrning':GAMMAL_PLATS[r.kalla];
+  h+='<div class="rad"><a href="'+esc(plats)+'">'+(cellStyr?'Öppna projektets styrning':plats.startsWith('/')?'Svara i nuvarande sida':'Öppna idén')+' →</a></div>';
  }
  return h+'</div></article>';
 }

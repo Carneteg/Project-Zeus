@@ -1,0 +1,164 @@
+// ---------- v3: Projekt → Styrning (cell) ----------
+// Plan, steg, mål, budget och mandat för ett projekt. Samma källor, RPC:er och kontroller som nuvarande
+// sidas 24f (paus), 19 (förlopp, budget, scope, höj budget), 21 (produktkrav), 24e (mål), 17
+// (leveranssteg), 24 (Kör bygget igen), 05 (uppdragets budget) och 02 (projektinställningar, här bara
+// läsvy). Byggplanen och byggordrarna (185) läses med zeus_byggplan_lage; planen godkänns i Beslutskön.
+// Varje källa läses för sig och prövas mot sitt kontrakt (eller en lokal formprövning där kontrakt
+// saknas). En källa som inte kan läsas visas som okänd, aldrig som tom eller 0. Vyn visar aldrig Zeus
+// egna inställningar eller hälsa; inställningarna nedan är de som styr projekten (granskning.*,
+// bygge.*, projekt.*) och visas bara.
+const STYR_V3={
+ infra:@contract("views/zeus_projekt_infrastruktur.row.schema.json"),
+ drift:@contract("views/zeus_projekt_drift.row.schema.json"),
+ mal:@contract("views/zeus_projekt_mal.row.schema.json"),
+ malArgs:@contract("rpc/zeus_projektmal_satt.args.schema.json"),
+ krav:@contract("views/zeus_projekt_produktkrav.row.schema.json"),
+ kravArgs:@contract("rpc/zeus_projekt_satt_produktkrav.args.schema.json"),
+ kravSvar:@contract("rpc/zeus_projekt_satt_produktkrav.response.schema.json"),
+ hojArgs:@contract("rpc/zeus_projekt_hoj_budget.args.schema.json"),
+ hojSvar:@contract("rpc/zeus_projekt_hoj_budget.response.schema.json"),
+ scopeArgs:@contract("rpc/zeus_projekt_satt_scope.args.schema.json"),
+ scopeSvar:@contract("rpc/zeus_projekt_satt_scope.response.schema.json"),
+ pausArgs:@contract("rpc/zeus_projekt_pausa.args.schema.json"),
+ pausSvar:@contract("rpc/zeus_projekt_pausa.response.schema.json"),
+ steg:@contract("views/zeus_leveranssteg_status.row.schema.json"),
+ utf:@contract("views/zeus_projekt_utforande.row.schema.json"),
+ mtid:@contract("views/zeus_manuell_tid.row.schema.json"),
+ beslutaArgs:@contract("rpc/zeus_leveranssteg_besluta.args.schema.json"),
+ beslutaSvar:@contract("rpc/zeus_leveranssteg_besluta.response.schema.json"),
+ kvitteraArgs:@contract("rpc/zeus_leveranssteg_kvittera.args.schema.json"),
+ kvitteraSvar:@contract("rpc/zeus_leveranssteg_kvittera.response.schema.json"),
+ verifieraArgs:@contract("rpc/zeus_leveranssteg_verifiera.args.schema.json"),
+ verifieraSvar:@contract("rpc/zeus_leveranssteg_verifiera.response.schema.json"),
+ periodArgs:@contract("rpc/zeus_leveranssteg_ny_period.args.schema.json"),
+ periodSvar:@contract("rpc/zeus_leveranssteg_ny_period.response.schema.json"),
+ kopplaArgs:@contract("rpc/zeus_leveranssteg_koppla_uppdrag.args.schema.json"),
+ kopplaSvar:@contract("rpc/zeus_leveranssteg_koppla_uppdrag.response.schema.json"),
+ ubudget:@contract("views/zeus_uppdrag_budget.row.schema.json")
+};
+// zeus_projektmal_satt har inget svarskontrakt; funktionen (171) svarar med projektet och det sparade målet.
+const STYR_MAL_SVAR={type:'object',required:['project_id','mal','enhet','kalla'],properties:{project_id:{type:'string'},mal:{type:['number','null']},enhet:{enum:['betalda_kop','anvandare','besokare','annat',null]},kalla:{enum:['stripe','besok',null]}}};
+// Samma två mätbara källor som 24e: betalda köp via Stripe eller besök via besöksräknaren (30 dagar).
+const STYR_MAL_TYPER={stripe:{enhet:'betalda_kop',text:'Betalda köp via Stripe'},besok:{enhet:'besokare',text:'Besök på 30 dagar (besöksräknaren)'}};
+const STYR_MAL_ENHET={betalda_kop:'betalda köp',anvandare:'användare',besokare:'besökare',annat:''};
+const STYR_LAGE={automatiskt:'Automatiskt',manuellt_godkant:'Manuellt godkänt',blockerat:'Blockerat'};
+const STYR_STEG_STATUS={oppen:'Öppet',kvitterad:'Kvitterat, väntar på verifiering',klar:'Klart'};
+const STYR_ATER={engang:'en gång',dagligen:'dagligen',veckovis:'varje vecka',manadsvis:'varje månad',kvartalsvis:'varje kvartal'};
+const STYR_FALT={ansvarig:'Ansvarig',orsak:'Orsak',instruktion:'Instruktion',verifiering:'Verifieras',senast:'Senast',aterkommande:'Hur ofta',uppskattad_min:'Uppskattad tid (min)',konsekvens_blockerad:'Om det förblir blockerat',automation_kostnad_sek:'Automationskostnad (kr)',troskel_min_manad:'Tröskel (min i månaden)'};
+const STYR_MISSLYCKAD=['failed','cancelled','aborted'];
+const STYR_AKTIV=['pending','claimed','running','waiting_approval'];
+const STYR_MANDAT={...IDE_MANDAT,research:'Research'};
+const STYR_PLAN_STATUS={forslag:['Förslag, väntar på ditt ja','hog'],godkand:['Godkänd','projekt'],ersatt:['Ersatt',''],avslagen:['Avslagen','fel']};
+const STYR_ORDER_STATUS={planerad:['Planerad',''],byggs:['Byggs','projekt'],granskas:['Granskas','hog'],godkand:['Godkänd','projekt'],underkand:['Underkänd','fel'],stoppad:['Stoppad','fel']};
+const STYR_INST_PREFIX=['granskning.','bygge.','projekt.'];
+const STYR_UPPDRAG_MAX=500,STYR_UPPDRAG_BUDGET_MAX=500;
+const styrUuid=v=>typeof v==='string'&&PF_UUID.test(v);
+
+// ---- lokal formprövning där kontrakt saknas (agent_tasks, zeus_byggplan_lage) ----
+const styrArUppdrag=t=>!!t&&styrUuid(t.id)&&typeof t.status==='string'&&(t.goal==null||typeof t.goal==='string')
+ &&(t.budget_sek==null||Number.isFinite(Number(t.budget_sek)))&&(t.error==null||typeof t.error==='string')&&(t.i_felko==null||typeof t.i_felko==='boolean')
+ &&(t.board_project_id==null||typeof t.board_project_id==='string')&&(t.projekt_id==null||typeof t.projekt_id==='string');
+const styrStrLista=(a,min,max)=>Array.isArray(a)&&a.length>=min&&a.length<=max&&a.every(x=>typeof x==='string');
+const styrTal=v=>typeof v==='number'&&Number.isFinite(v);
+const styrArDel=d=>!!d&&Number.isInteger(d.nr)&&typeof d.titel==='string'&&typeof d.mal==='string'&&styrStrLista(d.klart_nar,1,10)&&styrStrLista(d.sokvagar,1,20)&&styrTal(d.uppskattad_sek);
+const styrArPlan=p=>!!p&&styrUuid(p.id)&&Number.isInteger(p.version)&&Object.hasOwn(STYR_PLAN_STATUS,p.status)&&Array.isArray(p.delar)&&p.delar.every(styrArDel)
+ &&styrTal(p.total_sek)&&/^[0-9a-f]{64}$/.test(String(p.sha256))&&typeof p.motivering==='string'&&typeof p.created_at==='string'&&(p.beslutad_at==null||typeof p.beslutad_at==='string');
+const styrArOrder=o=>!!o&&styrUuid(o.id)&&styrUuid(o.plan_id)&&Number.isInteger(o.del_nr)&&Number.isInteger(o.forsok)&&typeof o.titel==='string'&&Object.hasOwn(STYR_ORDER_STATUS,o.status)
+ &&styrTal(o.budget_sek)&&(o.kostnad_sek==null||styrTal(o.kostnad_sek))&&(o.utfall==null||typeof o.utfall==='string')&&(o.task_id==null||styrUuid(o.task_id))&&typeof o.created_at==='string';
+function styrArPlanLage(d){
+ return !!d&&typeof d==='object'&&Array.isArray(d.planer)&&Array.isArray(d.ordrar)&&styrTal(d.kvar_sek)&&d.planer.every(styrArPlan)&&d.ordrar.every(styrArOrder);
+}
+
+// ---- regler (samma som 19, 24, 24c, 17 och 05) ----
+// Ett misslyckat bygge utan pågående eller klara byggen (19 projektByggLage). Molnbygget är i drift.
+function styrByggLage(r){
+ if(!r||r.bygg_status==='klar'||Number(r.pagaende)>0||Number(r.bygg_klara)>0||!(Number(r.bygg_misslyckade)>0))return null;
+ const fel=String(r.senaste_fel||''),pc=/ZEUS_PRODUKTER_REPO/.test(fel);
+ return {pc,orsak:pc?'Köragenten saknar inställningen ZEUS_PRODUKTER_REPO, alltså vilket repo projektet byggs i. Inget modellanrop gjordes.'
+  :fel?'Senaste fel: '+fel:'Felorsaken finns inte i förloppet; se Fastnade uppdrag nedan.'};
+}
+// Byggplatsens kontroll räknas som stannad när den inte är klar och inte kvitterats på två timmar (19).
+function styrInfraStale(r,nu=Date.now()){const alder=nu-Date.parse(r&&(r.checked_at||r.created_at));return !!r&&r.status!=='klar'&&Number.isFinite(alder)&&alder>2*60*60*1000;}
+// Kör igen kräver ett produkt-repo när bygget föll på att det saknades (24 saknarRepo).
+function styrSaknarRepo(r,infra){
+ const l=styrByggLage(r);
+ return !!(l&&l.pc&&!(infra&&infra.repo==='Carneteg/zeus-produkter'&&infra.slug));
+}
+// Ett uppdrag som stoppades av sin egen budget (05 failureKind budget). Då kan budgeten höjas före Kör igen.
+function styrBudgetStopp(t,f){return /budget_sp(ä|a)rr/.test(String(t?.error||'')+' '+String(f?.senaste_fel||''));}
+// Projektets fastnade uppdrag oavsett arbetsyta: projektets misslyckade uppdrag (båda kopplingarna) som
+// ligger i felkön. Nuvarande sida letade bara i Zeus arbetsytas felkö (rättat här).
+function styrFastnade(d){
+ if(d.uppdrag.fel||d.felko.fel)return null;
+ const t=new Map(d.uppdrag.data.rader.map(x=>[x.id,x]));
+ return d.felko.data.filter(f=>t.get(f.id)?.status==='failed').map(f=>({f,t:t.get(f.id)}))
+  .sort((a,b)=>String(b.t.created_at||'').localeCompare(String(a.t.created_at||'')));
+}
+// Leveransstegen (17): andelar, förslag att godkänna och Zeus automatiska motivering.
+function styrAndelar(steg,utf){
+ const n={automatiskt:0,manuellt_godkant:0,blockerat:0};
+ for(const s of steg)if(Object.hasOwn(n,s.lage))n[s.lage]++;
+ return {...n,total:steg.length,sjalvstandig:steg.length>0&&n.automatiskt===steg.length&&utf?.sjalvstandig!==false};
+}
+function styrHarForslag(s){return !s.agarbeslutat&&!!s.foreslaget_lage&&s.foreslaget_lage!==s.lage&&!['klar','kvitterad'].includes(s.status);}
+function styrAutoMotivering(lage){return 'Tobias godkände Zeus förslag ('+STYR_LAGE[lage]+') i Kommandobryggan.';}
+// Mätbart mål (24c projektMalText): utan mätvärde är värdet okänt, aldrig 0.
+function styrMalText(rad){
+ if(!rad||rad.mal==null||!Number.isFinite(Number(rad.mal)))return null;
+ const enhet=rad.kalla==='besok'?'besök (30 dagar)':STYR_MAL_ENHET[rad.enhet]??'';
+ const kant=rad.varde!=null&&Number.isFinite(Number(rad.varde));
+ const kalla=!kant||!rad.verifierad?'mätvärde saknas':rad.kalla==='stripe'?'verifierat via Stripe':rad.kalla==='besok'?'mätt av besöksräknaren':'mätvärde saknas';
+ const tal=n=>Number(n).toLocaleString('sv-SE');
+ return {tal:(kant?tal(rad.varde):'okänt')+' / '+tal(rad.mal)+(enhet?' '+enhet:''),kalla,okand:!kant||kalla==='mätvärde saknas'};
+}
+function styrInstVarde(r){
+ const v=r.varde;
+ if(r.typ==='bool')return v===true?'På':v===false?'Av':'okänt';
+ if(v===null||v===undefined||v==='')return '–';
+ return String(typeof v==='object'?JSON.stringify(v):v)+(r.enhet?' '+r.enhet:'');
+}
+const styrRader=text=>String(text??'').split('\n').map(x=>x.trim()).filter(Boolean);
+
+// ---- läsning: varje källa för sig ----
+async function styrLasVy(namn,schema,bygg){
+ const d=await lasVy(namn,schema,bygg);
+ if(d.some(r=>!utvKontraktExtra(schema,r)))throw new Error(namn+': en rad följer inte kontraktet');
+ return d;
+}
+const styrEn=d=>d[0]||null;
+async function lasStyrning(pid){
+ const egen=q=>q.eq('project_id',pid);
+ const [version,projekt,forlopp,infra,drift,mal,krav,steg,utf,mtid,uppdrag,plan,inst]=await Promise.all([
+  las(async()=>{const {data,error}=await sb.rpc('zeus_contract_version');return !error&&schemaCheck(V3_NYCKEL.version,data)&&['nycklar','arbetsytor','vaxel','installningar'].every(k=>data[k]===2);}),
+  las(async()=>{const d=await lasTabell(sb.from('board_projects').select('*').eq('id',pid).limit(1),'Projektet');if(!d.every(pfArProjekt))throw new Error('Projektet har oväntad form');return styrEn(d);}),
+  las(async()=>styrEn(await lasVy('zeus_projekt_forlopp',PF_V3.forlopp,q=>egen(q).limit(1)))),
+  las(async()=>styrEn(await lasVy('zeus_projekt_infrastruktur',STYR_V3.infra,q=>egen(q).limit(1)))),
+  las(async()=>styrEn(await lasVy('zeus_projekt_drift',STYR_V3.drift,q=>egen(q).limit(1)))),
+  las(async()=>styrEn(await styrLasVy('zeus_projekt_mal',STYR_V3.mal,q=>egen(q).limit(1)))),
+  las(async()=>styrEn(await lasVy('zeus_projekt_produktkrav',STYR_V3.krav,q=>egen(q).order('version',{ascending:false}).limit(1)))),
+  las(()=>lasVy('zeus_leveranssteg_status',STYR_V3.steg,q=>egen(q).order('created_at',{ascending:true}).limit(200))),
+  las(async()=>styrEn(await lasVy('zeus_projekt_utforande',STYR_V3.utf,q=>egen(q).limit(1)))),
+  las(async()=>styrEn(await lasVy('zeus_manuell_tid',STYR_V3.mtid,q=>egen(q).limit(1)))),
+  las(async()=>{
+   const d=await lasTabell(sb.from('agent_tasks').select('id,goal,status,cost_sek,budget_sek,error,i_felko,created_at,board_project_id,projekt_id,source,projekt_typ')
+    .or('board_project_id.eq.'+pid+',projekt_id.eq.'+pid).order('created_at',{ascending:false}).limit(STYR_UPPDRAG_MAX),'Projektets uppdrag');
+   if(!d.every(styrArUppdrag))throw new Error('Projektets uppdrag har oväntad form');
+   return {rader:d,partiell:d.length>=STYR_UPPDRAG_MAX};
+  }),
+  las(async()=>{const {data,error}=await sb.rpc('zeus_byggplan_lage',{p_projekt:pid});if(error||!styrArPlanLage(data))throw new Error('Byggplanen kunde inte läsas');return data;}),
+  las(async()=>{
+   const d=await lasTabell(sb.from('zeus_installningar').select('*').or(STYR_INST_PREFIX.map(p=>'nyckel.like.'+p+'*').join(',')).order('nyckel'),'Projektinställningarna');
+   if(d.some(r=>!schemaCheck(DRIFT_V3.installning,r)))throw new Error('Projektinställningarna följer inte kontraktet');
+   return d.filter(r=>STYR_INST_PREFIX.some(p=>r.nyckel.startsWith(p)));
+  })
+ ]);
+ // Felkön och uppdragens budget läses för just projektets uppdrag, i alla arbetsytor.
+ const rader=uppdrag.data?.rader||[];
+ const misslyckade=rader.filter(t=>t.status==='failed').map(t=>t.id).slice(0,100);
+ const felko=uppdrag.fel?{fel:'Projektets uppdrag kunde inte läsas, så fastnade uppdrag är okända'}
+  :misslyckade.length?await las(()=>lasVy('zeus_felko',DRIFT_V3.felko,q=>q.in('id',misslyckade).limit(100))):{data:[]};
+ const budgetIds=rader.filter(t=>STYR_AKTIV.includes(t.status)||t.status==='failed'&&t.i_felko===true).map(t=>t.id).slice(0,100);
+ const ubudget=uppdrag.fel?{fel:'Projektets uppdrag kunde inte läsas, så uppdragens budget är okänd'}
+  :budgetIds.length?await las(()=>lasVy('zeus_uppdrag_budget',STYR_V3.ubudget,q=>q.in('task_id',budgetIds).limit(100))):{data:[]};
+ return {pid,version,projekt,forlopp,infra,drift,mal,krav,steg,utf,mtid,uppdrag,felko,ubudget,plan,inst};
+}

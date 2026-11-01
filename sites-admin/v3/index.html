@@ -268,6 +268,17 @@ table.pf-tabell tbody tr{cursor:pointer}table.pf-tabell tbody tr:hover{backgroun
 .kund-epost{font-size:13px;overflow-wrap:anywhere}.kund-utdrag{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
 .kund-svar .rad button{margin-left:auto}
 @media (max-width:760px){.kund-yta{grid-template-columns:minmax(0,1fr)}}
+/* Styrning: projektets plan, steg, mål, budget och mandat (skiva 4a, grön nivå). */
+.styr-huvud{border-top:3px solid var(--projekt)}.styr-huvud .rad h2{margin:0;overflow-wrap:anywhere}.styr-huvud .rad>button{margin-left:auto}
+.styr-fel{color:var(--fel);font-weight:600}.styr-okand{color:var(--varning)}.styr-not{color:var(--varning);font-size:14px}
+.styr-ruta{border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 14px;margin:10px 0;font-size:14px;overflow-wrap:anywhere}
+.styr-ruta.varn{background:var(--varning-bg)}.styr-ruta.fel{background:var(--fel-bg)}.styr-ruta ul{margin:6px 0;padding-left:18px}
+.styr-post{border-top:1px solid var(--kant);padding:10px 0;min-width:0;overflow-wrap:anywhere}.styr-post p{margin:4px 0}
+.styr-delar,.styr-steg{margin:8px 0;padding-left:20px;display:flex;flex-direction:column;gap:10px;overflow-wrap:anywhere}
+.styr-steg>li{border-top:1px solid var(--kant);padding-top:8px}.styr-steg p{margin:4px 0}
+.styr-delar code{word-break:break-all}
+.styr-form{max-width:560px}.styr-form .arbetsytor label{align-items:flex-start}
+.styr-poster div span{color:var(--dampad)}
 </style>
 </head>
 <body>
@@ -440,7 +451,7 @@ async function visaRutt(hash,fokus=false){
 }
 // Byggda vyer ritas av sin egen funktion; övriga visar paritetslistan. Den öppna vyn läses om
 // var 20:e sekund när fliken syns, så att kön och siffrorna inte blir gamla.
-const BYGGDA={hem:()=>vyHem(),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),ideer:()=>vyIdeer(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt),portfolj:()=>vyPortfolj(),byggkarta:()=>vyByggkarta(),arkiv:()=>vyArkiv(),kunder:()=>vyKunder()};
+const BYGGDA={hem:()=>vyHem(),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),ideer:()=>vyIdeer(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt),'projekt/styrning':(projekt)=>vyStyrning(projekt||valtProjekt),portfolj:()=>vyPortfolj(),byggkarta:()=>vyByggkarta(),arkiv:()=>vyArkiv(),kunder:()=>vyKunder()};
 let aktuellRutt=null;
 async function ritaAktuell(rutt,projekt){aktuellRutt=rutt;if(BYGGDA[rutt.id])await BYGGDA[rutt.id](projekt);else await ritaVy(rutt);}
 setInterval(()=>{
@@ -570,6 +581,7 @@ async function vyHem(){
 // Alla köer i en lista (zeus_beslutsko, 192). Ägarbeslut besvaras här med zeus_agarbeslut_svara;
 // övriga köer besvaras tills vidare där de besvaras i dag, och raden länkar dit.
 const KALLA={agarbeslut:'Ägarbeslut',styrelse:'Styrelsen',godkannande:'Agentens godkännande',ide:'Idé att godkänna',leveranssteg:'Leveranssteg',bestallning:'Bygggodkännande',eskalering:'Eskalering',budget:'Budget'};
+const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const GAMMAL_PLATS={styrelse:'/#projects',godkannande:'/#tasks',ide:'#ideer',leveranssteg:'/#ideas',bestallning:'/#tasks',eskalering:'/#tasks',budget:'/#pengar'};
 let beslutFilter='alla',beslutRader=[];
 function beslutKort(r){
@@ -582,7 +594,9 @@ function beslutKort(r){
   h+='<label class="dampad" for="k-'+esc(r.id)+'">Kommentar (valfri)</label><textarea id="k-'+esc(r.id)+'" maxlength="1000"></textarea>'
    +'<div class="rad"><button type="button" class="ja" data-svar="ja">Ja</button><button type="button" data-svar="nej">Nej</button><span class="dampad" role="status"></span></div>';
  }else{
-  h+='<div class="rad"><a href="'+GAMMAL_PLATS[r.kalla]+'">'+(GAMMAL_PLATS[r.kalla].startsWith('/')?'Svara i nuvarande sida':'Öppna idén')+' →</a></div>';
+  const cellStyr=r.kalla==='leveranssteg'&&UUID_RE.test(r.project_id||'');
+  const plats=cellStyr?'#projekt/'+r.project_id+'/styrning':GAMMAL_PLATS[r.kalla];
+  h+='<div class="rad"><a href="'+esc(plats)+'">'+(cellStyr?'Öppna projektets styrning':plats.startsWith('/')?'Svara i nuvarande sida':'Öppna idén')+' →</a></div>';
  }
  return h+'</div></article>';
 }
@@ -3159,6 +3173,666 @@ document.addEventListener('submit',e=>{
  if(f.dataset.kundForm==='avsandare')kundSkriv('avsandare',{p_kampanj:id,p_namn:val('namn'),p_foretag:val('foretag'),p_adress:val('adress'),p_doman:val('doman')});
  else if(f.dataset.kundForm==='andring')kundSkriv('granska',{p_kampanj:id,p_ok:false,p_kommentar:val('kommentar')});
 });
+// ---------- v3: Projekt → Styrning (cell) ----------
+// Plan, steg, mål, budget och mandat för ett projekt. Samma källor, RPC:er och kontroller som nuvarande
+// sidas 24f (paus), 19 (förlopp, budget, scope, höj budget), 21 (produktkrav), 24e (mål), 17
+// (leveranssteg), 24 (Kör bygget igen), 05 (uppdragets budget) och 02 (projektinställningar, här bara
+// läsvy). Byggplanen och byggordrarna (185) läses med zeus_byggplan_lage; planen godkänns i Beslutskön.
+// Varje källa läses för sig och prövas mot sitt kontrakt (eller en lokal formprövning där kontrakt
+// saknas). En källa som inte kan läsas visas som okänd, aldrig som tom eller 0. Vyn visar aldrig Zeus
+// egna inställningar eller hälsa; inställningarna nedan är de som styr projekten (granskning.*,
+// bygge.*, projekt.*) och visas bara.
+const STYR_V3={
+ infra:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projekt_infrastruktur.row.v1.json","title":"Projektets automatiska GitHub- och Vercelförberedelse (139)","type":"object","required":["project_id","slug","repo","team_id","status","retry_at","created_at","service","code","repo_id","repo_sha","vercel_project","checked_at","hinder","http_status"],"properties":{"project_id":{"type":"string"},"slug":{"type":"string"},"repo":{"type":"string"},"team_id":{"type":"string"},"status":{"type":"string"},"retry_at":{"type":"string"},"created_at":{"type":"string"},"service":{"type":["string","null"]},"code":{"type":["string","null"]},"repo_id":{"type":["string","null"]},"repo_sha":{"type":["string","null"]},"vercel_project":{"type":["string","null"]},"checked_at":{"type":["string","null"]},"hinder":{"type":["string","null"]},"http_status":{"type":["integer","null"]}},"additionalProperties":false},
+ drift:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projekt_drift.row.v1.json","title":"Vy zeus_projekt_drift: godkända projekt i drift (081/083)","description":"Bara ägaren (security_invoker och RLS). En rad per projekt med mandat: bygget (mapp, adress, läge), budget per post och vad som förbrukats, bokade annonser, erbjudanden i Stripe, verifierade intäkter och stoppvillkor. Knappen är zeus_projekt_pausa. Veckorapporten (docs/rapporter/projekt-ÅÅÅÅ-Vvv.md i agent_reports) föreslår stopp. Sites: order godkand_at desc.","type":"object","required":["project_id","projekt","projekt_status","mandat","budget_bygge_sek","forbrukat_bygge_sek","intakt_verifierad_sek","godkand_at"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"projekt":{"type":"string"},"slug":{"type":["string","null"]},"projekt_status":{"enum":["aktiv","pausad","dödad"]},"phase":{"type":["string","null"]},"bygg_status":{"enum":["vantar","bygger","klar",null]},"url":{"type":["string","null"],"pattern":"^https://"},"publicerad_at":{"type":["string","null"],"format":"date-time"},"klar_at":{"type":["string","null"],"format":"date-time"},"sammanfattning":{"type":["string","null"]},"mandat":{"type":"array","items":{"enum":["publicera","organiskt","annonser","salja","utskick","research"]}},"budget_bygge_sek":{"type":"number"},"budget_verktyg_sek":{"type":"number"},"budget_annonser_sek":{"type":"number"},"budget_utskick_sek":{"type":"number"},"forbrukat_bygge_sek":{"type":["number","null"],"description":"Null när projektet inte har några byggkostnader (till exempel ett stoppat canaryprojekt)."},"forbrukat_utskick_sek":{"type":"number"},"intakt_verifierad_sek":{"type":"number"},"stoppvillkor":{"type":["string","null"]},"senaste_uppdrag":{"type":["string","null"],"format":"date-time"},"godkand_at":{"type":"string","format":"date-time"},"bokat_annonser_sek":{"type":"number"},"erbjudanden":{"type":"integer","minimum":0}}},
+ mal:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projekt_mal.row.v1.json","title":"Vy zeus_projekt_mal: projektets mätbara mål med aktuellt värde (171)","description":"Bara ägaren (security_invoker och RLS). En rad per projekt som inte är avslutat. mal och enhet sätts av ägaren via zeus_projektmal_satt. Med kalla stripe är varde antalet betalda Checkout-köp (brutto, återbetalningar dras inte av). Med kalla besok är varde besök unika per dag de senaste 30 dagarna (besöksräknaren 091), och null om projektet aldrig fått ett besök. verifierad är true när varde är mätt. Utan källa är varde null: okänt, aldrig 0.","type":"object","additionalProperties":false,"required":["project_id","projekt","mal_text","deadline","mal","enhet","kalla","varde","verifierad","senaste","matt_at"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"projekt":{"type":"string"},"mal_text":{"type":["string","null"]},"deadline":{"type":["string","null"],"format":"date"},"mal":{"type":["number","null"],"exclusiveMinimum":0},"enhet":{"enum":["betalda_kop","anvandare","besokare","annat",null]},"kalla":{"enum":["stripe","besok",null]},"varde":{"type":["integer","null"],"minimum":0},"verifierad":{"type":"boolean"},"senaste":{"type":["string","null"]},"matt_at":{"type":"string"}}},
+ malArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projektmal_satt.args.v1.json","title":"RPC zeus_projektmal_satt(): ägaren sätter eller tar bort projektets mätbara mål (171)","description":"Bara ägaren. p_mal null tar bort det mätbara målet (då är p_enhet och p_kalla också null); fritexten goal_metric rörs inte. Stripe är källa bara för enheten betalda_kop och besöksräknaren (besok) bara för besokare. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_projekt","p_mal","p_enhet","p_kalla"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_mal":{"type":["number","null"],"exclusiveMinimum":0,"maximum":100000000},"p_enhet":{"enum":["betalda_kop","anvandare","besokare","annat",null]},"p_kalla":{"enum":["stripe","besok",null]}}},
+ krav:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projekt_produktkrav.row.v1.json","title":"Ägarens produktkrav per projekt och version (140)","description":"Bara ägaren läser (RLS). Bara nya rader; den högsta versionen per projekt gäller.","type":"object","required":["id","project_id","version","bestallda","acceptans","forslag","kalla","sha256","created_at"],"properties":{"id":{"type":"integer"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"version":{"type":"integer","minimum":1},"bestallda":{"type":"array","items":{"type":"string"}},"acceptans":{"type":"array","items":{"type":"string"}},"forslag":{"type":"array","items":{"type":"string"}},"kalla":{"type":"string"},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"created_at":{"type":"string"}}},
+ kravArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_satt_produktkrav.args.v1.json","title":"RPC zeus_projekt_satt_produktkrav(): ägaren sparar ett projekts produktkrav (140)","description":"Bara ägaren, ett projekt per anrop. Beställda krav och acceptans ska byggas; förslag är inte beslutade. Samma innehåll igen ger ingen ny version. Mandatets låsta acceptanskriterier ändras inte. Databasen nekar även dubbletter som bara skiljer sig i versaler. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_projekt","p_bestallda","p_acceptans","p_forslag","p_kalla"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_bestallda":{"type":"array","minItems":1,"maxItems":30,"uniqueItems":true,"items":{"type":"string","minLength":10,"maxLength":1000,"pattern":"^\\S(.*\\S)?$"}},"p_acceptans":{"type":"array","minItems":0,"maxItems":30,"uniqueItems":true,"items":{"type":"string","minLength":10,"maxLength":1000,"pattern":"^\\S(.*\\S)?$"}},"p_forslag":{"type":"array","minItems":0,"maxItems":30,"uniqueItems":true,"items":{"type":"string","minLength":10,"maxLength":1000,"pattern":"^\\S(.*\\S)?$"}},"p_kalla":{"type":"string","pattern":"^(agaren|github:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[1-9][0-9]{0,6})$"}}},
+ kravSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_satt_produktkrav.response.v1.json","title":"RPC zeus_projekt_satt_produktkrav(): svar","description":"Versionen som gäller och om den är ny.","type":"object","additionalProperties":false,"required":["project_id","version","ny","sha256"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"version":{"type":"integer","minimum":1},"ny":{"type":"boolean"},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"}}},
+ hojArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_hoj_budget.args.v1.json","title":"RPC zeus_projekt_hoj_budget(): ägaren höjer ett projekts byggbudget (133)","description":"Bara ägaren. Beloppet läggs till mandatets byggbudget som ett eget beslut; mandatet ändras aldrig. Arbetsytan projekt får samma tillskott i månadstaket. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_projekt","p_belopp_sek","p_motivering"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_belopp_sek":{"type":"number","exclusiveMinimum":0,"maximum":5000},"p_motivering":{"type":"string","minLength":3,"maxLength":500}}},
+ hojSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_hoj_budget.response.v1.json","title":"RPC zeus_projekt_hoj_budget(): svar","description":"Höjningen och projektets nya byggbudget.","type":"object","additionalProperties":false,"required":["project_id","belopp_sek","budget_bygge_sek"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"belopp_sek":{"type":"number"},"budget_bygge_sek":{"type":"number"}}},
+ scopeArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_satt_scope.args.v1.json","title":"RPC zeus_projekt_satt_scope(): ägaren minskar eller ändrar ett projekts scope (133)","description":"Bara ägaren. Komponenter ur systemkartan som ligger utanför bygget och en instruktion till agenten. Ett nytt beslut ersätter det förra; inget tas bort. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_projekt","p_utanfor_scope","p_instruktion"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_utanfor_scope":{"type":"array","maxItems":40,"items":{"type":"string","maxLength":120}},"p_instruktion":{"type":["string","null"],"maxLength":1000}}},
+ scopeSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_satt_scope.response.v1.json","title":"RPC zeus_projekt_satt_scope(): svar","description":"Det sparade scopet.","type":"object","additionalProperties":false,"required":["project_id","utanfor_scope","instruktion"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"utanfor_scope":{"type":"array","items":{"type":"string"}},"instruktion":{"type":["string","null"]}}},
+ pausArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_pausa.args.v1.json","title":"RPC zeus_projekt_pausa(): ägaren pausar eller återstartar ett projekt (081)","description":"Bara ägaren. p_pausa true pausar ett aktivt projekt: väntande uppdrag avbryts och inget nytt bygge, ingen marknadsföring, inga utskick eller annonser startar. false återstartar ett pausat projekt. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_projekt","p_pausa"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_pausa":{"type":"boolean"}}},
+ pausSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_pausa.response.v1.json","title":"RPC zeus_projekt_pausa(): svar","description":"Projektets nya läge.","type":"object","additionalProperties":false,"required":["project_id","status"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"enum":["aktiv","pausad"]}}},
+ steg:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_leveranssteg_status.row.v1.json","title":"Vy zeus_leveranssteg_status: leveranssteg per projekt (124)","description":"Bara ägaren (security_invoker och RLS). Ett steg per rad med läge, lägesversion och stegversion (som ägarens beslut ska bära), period, Zeus förslag (efter ägarens första beslut separat i forslag_detaljer och forslag_vantar_pa tills ägaren antar det), instruktion, beroenden (redo när alla har blivit klara minst en gång), periodens projektuppdrag och senaste kvitto.","type":"object","additionalProperties":true,"required":["steg_id","project_id","titel","lage","lage_version","status","redo","vantar_pa","version","period","agarbeslutat","forslag_vantar_pa"],"properties":{"steg_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"projekt":{"type":"string"},"komponent_id":{"type":["string","null"]},"titel":{"type":"string","minLength":3,"maxLength":120},"lage":{"enum":["automatiskt","manuellt_godkant","blockerat"]},"lage_version":{"type":"integer","minimum":1},"status":{"enum":["oppen","kvitterad","klar"]},"foreslaget_lage":{"enum":["automatiskt","manuellt_godkant","blockerat",null]},"forslag_motivering":{"type":["string","null"]},"ansvarig":{"type":["string","null"]},"orsak":{"type":["string","null"]},"instruktion":{"type":"array","items":{"type":"string"}},"verifiering":{"type":["string","null"]},"senast":{"type":["string","null"]},"aterkommande":{"enum":["engang","dagligen","veckovis","manadsvis","kvartalsvis"]},"uppskattad_min":{"type":["integer","null"]},"konsekvens_blockerad":{"type":["string","null"]},"automation_kostnad_sek":{"type":["number","string","null"]},"troskel_min_manad":{"type":["integer","null"]},"uppdrag_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"redo":{"type":"boolean"},"vantar_pa":{"type":"array","items":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}},"senaste_faktisk_min":{"type":["integer","null"]},"senast_kvitterad":{"type":["string","null"]},"senast_verifierad_ok":{"type":["boolean","null"]},"created_at":{"type":"string"},"uppdaterad_at":{"type":"string"},"version":{"type":"integer","minimum":1},"period":{"type":"integer","minimum":1},"forsta_klar_at":{"type":["string","null"]},"forslag_detaljer":{"type":["object","null"]},"forslag_vantar_pa":{"type":"array","items":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}},"agarbeslutat":{"type":"boolean"},"uppdrag_status":{"type":["string","null"]}}},
+ utf:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projekt_utforande.row.v1.json","title":"Vy zeus_projekt_utforande: utförandelägen per projekt (124)","description":"Bara ägaren. Antal och andel steg per läge. sjalvstandig är sann bara när varje steg är automatiskt; ett projekt med manuella eller blockerade steg visas aldrig som självständigt.","type":"object","additionalProperties":true,"required":["project_id","steg","automatiskt","manuellt_godkant","blockerat","sjalvstandig"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"steg":{"type":"integer","minimum":1},"automatiskt":{"type":"integer","minimum":0},"manuellt_godkant":{"type":"integer","minimum":0},"blockerat":{"type":"integer","minimum":0},"andel_automatiskt":{"type":["number","string"]},"andel_manuellt":{"type":["number","string"]},"andel_blockerat":{"type":["number","string"]},"sjalvstandig":{"type":"boolean"}}},
+ mtid:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_manuell_tid.row.v1.json","title":"Vy zeus_manuell_tid: manuell tid per projekt och portfölj (124)","description":"Bara ägaren. En rad per projekt med manuellt godkända steg och en portföljrad (project_id null). Återkommande minuter per månad räknas på faktisk tid i kvitton när de finns, annars på uppskattad tid.","type":"object","additionalProperties":true,"required":["project_id","manuella_steg","aterkommande_min_manad","faktisk_min_30d","faktisk_min_totalt"],"properties":{"project_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"manuella_steg":{"type":"integer","minimum":0},"aterkommande_min_manad":{"type":["number","string"]},"engang_uppskattad_min":{"type":["integer","string"]},"faktisk_min_30d":{"type":["integer","string"]},"faktisk_min_totalt":{"type":["integer","string"]}}},
+ beslutaArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_leveranssteg_besluta.args.v1.json","title":"RPC zeus_leveranssteg_besluta(): ägarens beslut om ett stegs utförandeläge (124)","description":"Bara ägaren. Byter läge, antar Zeus senaste förslag (p_anta_forslag) eller kompletterar underlaget (p_detaljer). Varje beslut är en ny lägesversion och kräver stegets aktuella version (p_version = version); ett förslag som kom efter att ägaren läste steget gör beslutet ogiltigt. manuellt_godkant kräver ansvarig, instruktion, uppskattad tid och verifieringsmetod. Beslutet sparas i lägeshistoriken; inget raderas.","type":"object","additionalProperties":false,"required":["p_steg","p_lage","p_motivering","p_version"],"properties":{"p_steg":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_lage":{"enum":["automatiskt","manuellt_godkant","blockerat"]},"p_motivering":{"type":"string","minLength":10,"maxLength":1000},"p_version":{"type":"integer","minimum":1},"p_detaljer":{"type":"object","additionalProperties":false,"description":"Fält som sätts eller ändras i samma beslut. Tomma värden lämnar fältet orört.","properties":{"ansvarig":{"type":"string","maxLength":80},"orsak":{"type":"string","maxLength":500},"instruktion":{"type":"array","maxItems":20,"items":{"type":"string","minLength":3,"maxLength":300}},"verifiering":{"type":"string","maxLength":300},"senast":{"type":"string","pattern":"^\\d{4}-\\d{2}-\\d{2}$"},"aterkommande":{"enum":["engang","dagligen","veckovis","manadsvis","kvartalsvis"]},"uppskattad_min":{"type":"integer","minimum":1,"maximum":1440},"konsekvens_blockerad":{"type":"string","maxLength":300},"automation_kostnad_sek":{"type":"number","minimum":0},"troskel_min_manad":{"type":"integer","minimum":1,"maximum":10000}}},"p_anta_forslag":{"type":"boolean"}}},
+ beslutaSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_leveranssteg_besluta.response.v1.json","title":"RPC zeus_leveranssteg_besluta(): svar","description":"Det nya läget och dess version.","type":"object","additionalProperties":false,"required":["steg_id","lage","lage_version","version"],"properties":{"steg_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"lage":{"enum":["automatiskt","manuellt_godkant","blockerat"]},"lage_version":{"type":"integer","minimum":2},"version":{"type":"integer","minimum":2}}},
+ kvitteraArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_leveranssteg_kvittera.args.v1.json","title":"RPC zeus_leveranssteg_kvittera(): ägaren kvitterar ett manuellt steg (124)","description":"Bara ägaren och bara ett manuellt godkänt, öppet steg vars beroenden är klara. Tiden förs in i ägartiden (zeus_tidslogg). Steget blir klart först när det verifieras.","type":"object","additionalProperties":false,"required":["p_steg","p_faktisk_min","p_resultat"],"properties":{"p_steg":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_faktisk_min":{"type":"integer","minimum":1,"maximum":1440},"p_resultat":{"type":"string","minLength":3,"maxLength":1000},"p_bevis":{"type":["string","null"],"maxLength":500}}},
+ kvitteraSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_leveranssteg_kvittera.response.v1.json","title":"RPC zeus_leveranssteg_kvittera(): svar","description":"Kvittot; steget väntar på verifiering.","type":"object","additionalProperties":false,"required":["steg_id","kvitto_id","status","period"],"properties":{"steg_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"kvitto_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"const":"kvitterad"},"period":{"type":"integer","minimum":1}}},
+ verifieraArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_leveranssteg_verifiera.args.v1.json","title":"RPC zeus_leveranssteg_verifiera(): verifiera ett steg (124)","description":"Ägaren eller agenten. Ett manuellt steg verifieras mot periodens senaste kvitto; ett automatiskt steg är klart först när projektuppdraget som är kopplat till perioden är slutfört. Underkänt öppnar perioden igen.","type":"object","additionalProperties":false,"required":["p_steg","p_ok","p_hur"],"properties":{"p_steg":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_ok":{"type":"boolean"},"p_hur":{"type":"string","minLength":3,"maxLength":300}}},
+ verifieraSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_leveranssteg_verifiera.response.v1.json","title":"RPC zeus_leveranssteg_verifiera(): svar","description":"Stegets status och de steg som nu kan utföras.","type":"object","additionalProperties":false,"required":["steg_id","status","avblockerade","period"],"properties":{"steg_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"enum":["klar","oppen"]},"avblockerade":{"type":"array","items":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}},"period":{"type":"integer","minimum":1}}},
+ periodArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_leveranssteg_ny_period.args.v1.json","title":"RPC zeus_leveranssteg_ny_period(): nästa period av ett återkommande steg (124)","description":"Ägaren eller workern. Öppnar nästa förekomst när aktuell period är klar. Idempotent: samma period två gånger gör ingenting. Kvitton och beslut från tidigare perioder står kvar, och steg som väntar på steget blockeras inte igen.","type":"object","additionalProperties":false,"required":["p_steg","p_period"],"properties":{"p_steg":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_period":{"type":"integer","minimum":2}}},
+ periodSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_leveranssteg_ny_period.response.v1.json","title":"RPC zeus_leveranssteg_ny_period(): svar","description":"Stegets period och status; ny är falskt när perioden redan var öppnad.","type":"object","additionalProperties":false,"required":["steg_id","period","status","ny"],"properties":{"steg_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"period":{"type":"integer","minimum":2},"status":{"enum":["oppen","kvitterad","klar"]},"ny":{"type":"boolean"}}},
+ kopplaArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_leveranssteg_koppla_uppdrag.args.v1.json","title":"RPC zeus_leveranssteg_koppla_uppdrag(): koppla ett projektuppdrag till ett automatiskt steg (124)","description":"Ägaren eller workern, aldrig ett agentargument. Uppdraget måste vara ett projektuppdrag (som bara databasen skapar inom mandatet) i stegets projekt. Gäller stegets aktuella period; ett nytt uppdrag kan bara ersätta ett som har misslyckats eller avbrutits.","type":"object","additionalProperties":false,"required":["p_steg","p_task"],"properties":{"p_steg":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_task":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}},
+ kopplaSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_leveranssteg_koppla_uppdrag.response.v1.json","title":"RPC zeus_leveranssteg_koppla_uppdrag(): svar","description":"Kopplingen för perioden; ny är falskt när samma uppdrag redan var kopplat.","type":"object","additionalProperties":false,"required":["steg_id","period","task_id","uppdrag_status","ny"],"properties":{"steg_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"period":{"type":"integer","minimum":1},"task_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"uppdrag_status":{"type":"string"},"ny":{"type":"boolean"}}},
+ ubudget:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_uppdrag_budget.row.v1.json","title":"Vy zeus_uppdrag_budget: budget mot förbrukning per uppdrag (055)","description":"Bara läsning, bara ägaren. Bara metadata: inget mål eller resultat. budget_sek är uppdragets budget (standard uppdrag.standardbudget_sek; bara ägaren sätter en egen). forbrukat_sek är växelns faktiska kostnad (klar och fel), reserverat_sek är anrop som pågår, kvar_sek = budget − förbrukat − reserverat. Alla försök (forsok) räknas in. Växeln nekar ett anrop som skulle gå över budgeten (budget_spärr).","type":"object","required":["task_id","status","budget_sek","forbrukat_sek","reserverat_sek","kvar_sek","anrop","forsok","created_at"],"properties":{"task_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"arbetsyta":{"type":["string","null"]},"source":{"type":["string","null"]},"status":{"enum":["pending","claimed","running","waiting_approval","completed","failed","cancelled","done_test"]},"budget_sek":{"type":["number","string"]},"forbrukat_sek":{"type":["number","string"]},"reserverat_sek":{"type":["number","string"]},"kvar_sek":{"type":["number","string"]},"anrop":{"type":"integer","minimum":0},"forsok":{"type":"integer","minimum":0},"created_at":{"type":"string"},"completed_at":{"type":["string","null"]}}}
+};
+// zeus_projektmal_satt har inget svarskontrakt; funktionen (171) svarar med projektet och det sparade målet.
+const STYR_MAL_SVAR={type:'object',required:['project_id','mal','enhet','kalla'],properties:{project_id:{type:'string'},mal:{type:['number','null']},enhet:{enum:['betalda_kop','anvandare','besokare','annat',null]},kalla:{enum:['stripe','besok',null]}}};
+// Samma två mätbara källor som 24e: betalda köp via Stripe eller besök via besöksräknaren (30 dagar).
+const STYR_MAL_TYPER={stripe:{enhet:'betalda_kop',text:'Betalda köp via Stripe'},besok:{enhet:'besokare',text:'Besök på 30 dagar (besöksräknaren)'}};
+const STYR_MAL_ENHET={betalda_kop:'betalda köp',anvandare:'användare',besokare:'besökare',annat:''};
+const STYR_LAGE={automatiskt:'Automatiskt',manuellt_godkant:'Manuellt godkänt',blockerat:'Blockerat'};
+const STYR_STEG_STATUS={oppen:'Öppet',kvitterad:'Kvitterat, väntar på verifiering',klar:'Klart'};
+const STYR_ATER={engang:'en gång',dagligen:'dagligen',veckovis:'varje vecka',manadsvis:'varje månad',kvartalsvis:'varje kvartal'};
+const STYR_FALT={ansvarig:'Ansvarig',orsak:'Orsak',instruktion:'Instruktion',verifiering:'Verifieras',senast:'Senast',aterkommande:'Hur ofta',uppskattad_min:'Uppskattad tid (min)',konsekvens_blockerad:'Om det förblir blockerat',automation_kostnad_sek:'Automationskostnad (kr)',troskel_min_manad:'Tröskel (min i månaden)'};
+const STYR_MISSLYCKAD=['failed','cancelled','aborted'];
+const STYR_AKTIV=['pending','claimed','running','waiting_approval'];
+const STYR_MANDAT={...IDE_MANDAT,research:'Research'};
+const STYR_PLAN_STATUS={forslag:['Förslag, väntar på ditt ja','hog'],godkand:['Godkänd','projekt'],ersatt:['Ersatt',''],avslagen:['Avslagen','fel']};
+const STYR_ORDER_STATUS={planerad:['Planerad',''],byggs:['Byggs','projekt'],granskas:['Granskas','hog'],godkand:['Godkänd','projekt'],underkand:['Underkänd','fel'],stoppad:['Stoppad','fel']};
+const STYR_INST_PREFIX=['granskning.','bygge.','projekt.'];
+const STYR_UPPDRAG_MAX=500,STYR_UPPDRAG_BUDGET_MAX=500;
+const styrUuid=v=>typeof v==='string'&&PF_UUID.test(v);
+
+// ---- lokal formprövning där kontrakt saknas (agent_tasks, zeus_byggplan_lage) ----
+const styrArUppdrag=t=>!!t&&styrUuid(t.id)&&typeof t.status==='string'&&(t.goal==null||typeof t.goal==='string')
+ &&(t.budget_sek==null||Number.isFinite(Number(t.budget_sek)))&&(t.error==null||typeof t.error==='string')&&(t.i_felko==null||typeof t.i_felko==='boolean')
+ &&(t.board_project_id==null||typeof t.board_project_id==='string')&&(t.projekt_id==null||typeof t.projekt_id==='string');
+const styrStrLista=(a,min,max)=>Array.isArray(a)&&a.length>=min&&a.length<=max&&a.every(x=>typeof x==='string');
+const styrTal=v=>typeof v==='number'&&Number.isFinite(v);
+const styrArDel=d=>!!d&&Number.isInteger(d.nr)&&typeof d.titel==='string'&&typeof d.mal==='string'&&styrStrLista(d.klart_nar,1,10)&&styrStrLista(d.sokvagar,1,20)&&styrTal(d.uppskattad_sek);
+const styrArPlan=p=>!!p&&styrUuid(p.id)&&Number.isInteger(p.version)&&Object.hasOwn(STYR_PLAN_STATUS,p.status)&&Array.isArray(p.delar)&&p.delar.every(styrArDel)
+ &&styrTal(p.total_sek)&&/^[0-9a-f]{64}$/.test(String(p.sha256))&&typeof p.motivering==='string'&&typeof p.created_at==='string'&&(p.beslutad_at==null||typeof p.beslutad_at==='string');
+const styrArOrder=o=>!!o&&styrUuid(o.id)&&styrUuid(o.plan_id)&&Number.isInteger(o.del_nr)&&Number.isInteger(o.forsok)&&typeof o.titel==='string'&&Object.hasOwn(STYR_ORDER_STATUS,o.status)
+ &&styrTal(o.budget_sek)&&(o.kostnad_sek==null||styrTal(o.kostnad_sek))&&(o.utfall==null||typeof o.utfall==='string')&&(o.task_id==null||styrUuid(o.task_id))&&typeof o.created_at==='string';
+function styrArPlanLage(d){
+ return !!d&&typeof d==='object'&&Array.isArray(d.planer)&&Array.isArray(d.ordrar)&&styrTal(d.kvar_sek)&&d.planer.every(styrArPlan)&&d.ordrar.every(styrArOrder);
+}
+
+// ---- regler (samma som 19, 24, 24c, 17 och 05) ----
+// Ett misslyckat bygge utan pågående eller klara byggen (19 projektByggLage). Molnbygget är i drift.
+function styrByggLage(r){
+ if(!r||r.bygg_status==='klar'||Number(r.pagaende)>0||Number(r.bygg_klara)>0||!(Number(r.bygg_misslyckade)>0))return null;
+ const fel=String(r.senaste_fel||''),pc=/ZEUS_PRODUKTER_REPO/.test(fel);
+ return {pc,orsak:pc?'Köragenten saknar inställningen ZEUS_PRODUKTER_REPO, alltså vilket repo projektet byggs i. Inget modellanrop gjordes.'
+  :fel?'Senaste fel: '+fel:'Felorsaken finns inte i förloppet; se Fastnade uppdrag nedan.'};
+}
+// Byggplatsens kontroll räknas som stannad när den inte är klar och inte kvitterats på två timmar (19).
+function styrInfraStale(r,nu=Date.now()){const alder=nu-Date.parse(r&&(r.checked_at||r.created_at));return !!r&&r.status!=='klar'&&Number.isFinite(alder)&&alder>2*60*60*1000;}
+// Kör igen kräver ett produkt-repo när bygget föll på att det saknades (24 saknarRepo).
+function styrSaknarRepo(r,infra){
+ const l=styrByggLage(r);
+ return !!(l&&l.pc&&!(infra&&infra.repo==='Carneteg/zeus-produkter'&&infra.slug));
+}
+// Ett uppdrag som stoppades av sin egen budget (05 failureKind budget). Då kan budgeten höjas före Kör igen.
+function styrBudgetStopp(t,f){return /budget_sp(ä|a)rr/.test(String(t?.error||'')+' '+String(f?.senaste_fel||''));}
+// Projektets fastnade uppdrag oavsett arbetsyta: projektets misslyckade uppdrag (båda kopplingarna) som
+// ligger i felkön. Nuvarande sida letade bara i Zeus arbetsytas felkö (rättat här).
+function styrFastnade(d){
+ if(d.uppdrag.fel||d.felko.fel)return null;
+ const t=new Map(d.uppdrag.data.rader.map(x=>[x.id,x]));
+ return d.felko.data.filter(f=>t.get(f.id)?.status==='failed').map(f=>({f,t:t.get(f.id)}))
+  .sort((a,b)=>String(b.t.created_at||'').localeCompare(String(a.t.created_at||'')));
+}
+// Leveransstegen (17): andelar, förslag att godkänna och Zeus automatiska motivering.
+function styrAndelar(steg,utf){
+ const n={automatiskt:0,manuellt_godkant:0,blockerat:0};
+ for(const s of steg)if(Object.hasOwn(n,s.lage))n[s.lage]++;
+ return {...n,total:steg.length,sjalvstandig:steg.length>0&&n.automatiskt===steg.length&&utf?.sjalvstandig!==false};
+}
+function styrHarForslag(s){return !s.agarbeslutat&&!!s.foreslaget_lage&&s.foreslaget_lage!==s.lage&&!['klar','kvitterad'].includes(s.status);}
+function styrAutoMotivering(lage){return 'Tobias godkände Zeus förslag ('+STYR_LAGE[lage]+') i Kommandobryggan.';}
+// Mätbart mål (24c projektMalText): utan mätvärde är värdet okänt, aldrig 0.
+function styrMalText(rad){
+ if(!rad||rad.mal==null||!Number.isFinite(Number(rad.mal)))return null;
+ const enhet=rad.kalla==='besok'?'besök (30 dagar)':STYR_MAL_ENHET[rad.enhet]??'';
+ const kant=rad.varde!=null&&Number.isFinite(Number(rad.varde));
+ const kalla=!kant||!rad.verifierad?'mätvärde saknas':rad.kalla==='stripe'?'verifierat via Stripe':rad.kalla==='besok'?'mätt av besöksräknaren':'mätvärde saknas';
+ const tal=n=>Number(n).toLocaleString('sv-SE');
+ return {tal:(kant?tal(rad.varde):'okänt')+' / '+tal(rad.mal)+(enhet?' '+enhet:''),kalla,okand:!kant||kalla==='mätvärde saknas'};
+}
+function styrInstVarde(r){
+ const v=r.varde;
+ if(r.typ==='bool')return v===true?'På':v===false?'Av':'okänt';
+ if(v===null||v===undefined||v==='')return '–';
+ return String(typeof v==='object'?JSON.stringify(v):v)+(r.enhet?' '+r.enhet:'');
+}
+const styrRader=text=>String(text??'').split('\n').map(x=>x.trim()).filter(Boolean);
+
+// ---- läsning: varje källa för sig ----
+async function styrLasVy(namn,schema,bygg){
+ const d=await lasVy(namn,schema,bygg);
+ if(d.some(r=>!utvKontraktExtra(schema,r)))throw new Error(namn+': en rad följer inte kontraktet');
+ return d;
+}
+const styrEn=d=>d[0]||null;
+async function lasStyrning(pid){
+ const egen=q=>q.eq('project_id',pid);
+ const [version,projekt,forlopp,infra,drift,mal,krav,steg,utf,mtid,uppdrag,plan,inst]=await Promise.all([
+  las(async()=>{const {data,error}=await sb.rpc('zeus_contract_version');return !error&&schemaCheck(V3_NYCKEL.version,data)&&['nycklar','arbetsytor','vaxel','installningar'].every(k=>data[k]===2);}),
+  las(async()=>{const d=await lasTabell(sb.from('board_projects').select('*').eq('id',pid).limit(1),'Projektet');if(!d.every(pfArProjekt))throw new Error('Projektet har oväntad form');return styrEn(d);}),
+  las(async()=>styrEn(await lasVy('zeus_projekt_forlopp',PF_V3.forlopp,q=>egen(q).limit(1)))),
+  las(async()=>styrEn(await lasVy('zeus_projekt_infrastruktur',STYR_V3.infra,q=>egen(q).limit(1)))),
+  las(async()=>styrEn(await lasVy('zeus_projekt_drift',STYR_V3.drift,q=>egen(q).limit(1)))),
+  las(async()=>styrEn(await styrLasVy('zeus_projekt_mal',STYR_V3.mal,q=>egen(q).limit(1)))),
+  las(async()=>styrEn(await lasVy('zeus_projekt_produktkrav',STYR_V3.krav,q=>egen(q).order('version',{ascending:false}).limit(1)))),
+  las(()=>lasVy('zeus_leveranssteg_status',STYR_V3.steg,q=>egen(q).order('created_at',{ascending:true}).limit(200))),
+  las(async()=>styrEn(await lasVy('zeus_projekt_utforande',STYR_V3.utf,q=>egen(q).limit(1)))),
+  las(async()=>styrEn(await lasVy('zeus_manuell_tid',STYR_V3.mtid,q=>egen(q).limit(1)))),
+  las(async()=>{
+   const d=await lasTabell(sb.from('agent_tasks').select('id,goal,status,cost_sek,budget_sek,error,i_felko,created_at,board_project_id,projekt_id,source,projekt_typ')
+    .or('board_project_id.eq.'+pid+',projekt_id.eq.'+pid).order('created_at',{ascending:false}).limit(STYR_UPPDRAG_MAX),'Projektets uppdrag');
+   if(!d.every(styrArUppdrag))throw new Error('Projektets uppdrag har oväntad form');
+   return {rader:d,partiell:d.length>=STYR_UPPDRAG_MAX};
+  }),
+  las(async()=>{const {data,error}=await sb.rpc('zeus_byggplan_lage',{p_projekt:pid});if(error||!styrArPlanLage(data))throw new Error('Byggplanen kunde inte läsas');return data;}),
+  las(async()=>{
+   const d=await lasTabell(sb.from('zeus_installningar').select('*').or(STYR_INST_PREFIX.map(p=>'nyckel.like.'+p+'*').join(',')).order('nyckel'),'Projektinställningarna');
+   if(d.some(r=>!schemaCheck(DRIFT_V3.installning,r)))throw new Error('Projektinställningarna följer inte kontraktet');
+   return d.filter(r=>STYR_INST_PREFIX.some(p=>r.nyckel.startsWith(p)));
+  })
+ ]);
+ // Felkön och uppdragens budget läses för just projektets uppdrag, i alla arbetsytor.
+ const rader=uppdrag.data?.rader||[];
+ const misslyckade=rader.filter(t=>t.status==='failed').map(t=>t.id).slice(0,100);
+ const felko=uppdrag.fel?{fel:'Projektets uppdrag kunde inte läsas, så fastnade uppdrag är okända'}
+  :misslyckade.length?await las(()=>lasVy('zeus_felko',DRIFT_V3.felko,q=>q.in('id',misslyckade).limit(100))):{data:[]};
+ const budgetIds=rader.filter(t=>STYR_AKTIV.includes(t.status)||t.status==='failed'&&t.i_felko===true).map(t=>t.id).slice(0,100);
+ const ubudget=uppdrag.fel?{fel:'Projektets uppdrag kunde inte läsas, så uppdragens budget är okänd'}
+  :budgetIds.length?await las(()=>lasVy('zeus_uppdrag_budget',STYR_V3.ubudget,q=>q.in('task_id',budgetIds).limit(100))):{data:[]};
+ return {pid,version,projekt,forlopp,infra,drift,mal,krav,steg,utf,mtid,uppdrag,felko,ubudget,plan,inst};
+}
+// ---------- v3: Styrning → visning ----------
+// Varje sektion ritas ur sin egen källa. Formulär ligger i <details>, så att omritningen var 20:e
+// sekund väntar medan ägaren skriver. Knappar är avstängda medan ett anrop pågår och efter ett svar
+// som inte kunde bekräftas, tills ägaren har läst om läget.
+let styrData=null,styrUpptagen=false,styrOsaker=false,styrMeddelande='',styrGen=0;
+const styrKan=()=>!!styrData&&!styrUpptagen&&!styrOsaker;
+const styrAv=()=>styrKan()?'':' disabled';
+const styrOkand=(rubrik,fel,id)=>kortFel(rubrik,fel,id);
+function styrKnapp(atgard,text,extra='',klass=''){return '<button type="button"'+(klass?' class="'+klass+'"':'')+' data-styr-atgard="'+atgard+'"'+extra+styrAv()+'>'+esc(text)+'</button>';}
+
+function styrHuvud(d){
+ const p=d.projekt.data;
+ const status=p?{aktiv:['Aktivt','projekt'],pausad:['Pausat','fel'],dödad:['Avvecklat','']}[p.status]:null;
+ let paus='';
+ if(p&&['aktiv','pausad'].includes(p.status)){
+  const pausa=p.status==='aktiv',klar=d.version.data===true;
+  paus='<button type="button" class="'+(pausa?'farlig':'primar')+'" data-styr-atgard="paus" data-pausa="'+pausa+'"'+(klar?styrAv():' disabled')+'>'+(pausa?'Pausa projektet':'Återstarta projektet')+'</button>'
+   +(klar?'':'<span class="dampad">Paus och återstart är avstängda tills Zeus kontraktsversion är verifierad.</span>');
+ }
+ return '<section class="kort styr-huvud"><div class="rad"><h2>'+esc(p?p.name:'Projekt')+'</h2>'+(status?'<span class="chip '+status[1]+'">'+status[0]+'</span>':'')+paus+'</div>'
+  +(d.projekt.fel?'<p class="tom" role="alert">'+esc(d.projekt.fel)+'. Projektets läge är okänt.</p>':!p?'<p class="tom" role="alert">Projektet finns inte i portföljen. <a href="#portfolj">Öppna Portföljen</a></p>':'')
+  +(p&&p.status==='aktiv'?'<p class="dampad">Pausa stoppar allt arbete i projektet: bygge, marknadsföring, utskick och annonser. Inget raderas.</p>':'')
+  +'<p role="status" aria-live="polite" id="styrStatus" class="'+(styrOsaker?'styr-fel':'dampad')+'">'+esc(styrMeddelande)+'</p>'
+  +(styrOsaker?'<div class="rad"><button type="button" data-styr-atgard="kontrollerat">Jag har kontrollerat läget</button><span class="dampad">Uppdatera och kontrollera först om åtgärden redan genomförts. Ingen automatisk omsändning.</span></div>':'')
+  +'</section>';
+}
+
+// ---- mål (24e/24c) ----
+function styrMalHtml(d){
+ if(d.mal.fel)return styrOkand('Mål',d.mal.fel,'styrMal');
+ const p=d.projekt.data,rad=d.mal.data,m=styrMalText(rad);
+ let h='<section class="kort" id="styrMal"><h2>Mål</h2>';
+ if(m)h+='<p><b class="'+(m.okand?'styr-okand':'')+'">'+esc(m.tal)+'</b>'+(rad.deadline?' före '+esc(rad.deadline):'')+' <span class="dampad">'+esc(m.kalla)+'</span></p>';
+ else if(rad?.mal_text||p?.goal_metric)h+='<p>'+esc(rad?.mal_text||p.goal_metric)+(rad?.deadline?' före '+esc(rad.deadline):'')+' <span class="dampad">Inget mätbart mål satt.</span></p>';
+ else h+='<p class="dampad">Inget mål är satt för projektet.</p>';
+ if(!rad)return h+'<p class="dampad">Projektet har ingen målrad (avslutade projekt har inget mål att följa).</p></section>';
+ const nu=rad.kalla&&STYR_MAL_TYPER[rad.kalla]?rad.kalla:'stripe';
+ h+='<details data-styr-details="mal"><summary>'+(m?'Ändra mätbart mål':'Sätt mätbart mål')+'</summary><form class="formular styr-form" data-styr-form="mal">'
+  +'<label>Vad målet mäter<select name="kalla">'+Object.entries(STYR_MAL_TYPER).map(([k,t])=>'<option value="'+k+'"'+(k===nu?' selected':'')+'>'+esc(t.text)+'</option>').join('')+'</select></label>'
+  +'<label>Mål (tal större än 0)<input name="mal" inputmode="decimal" required value="'+esc(rad.mal??'')+'"></label>'
+  +'<div class="rad"><button type="submit" class="primar"'+styrAv()+'>Spara målet</button>'+(m?styrKnapp('malbort','Ta bort det mätbara målet'):'')+'</div>'
+  +'<p class="dampad">Fritexten i målet ändras inte. Bara du sätter målet.</p></form></details>';
+ return h+'</section>';
+}
+
+// ---- förlopp, budget och scope (19) ----
+function styrInfraHtml(d){
+ if(d.infra.fel)return '<p class="styr-not" role="status"><b>Byggplatsens status kunde inte hämtas.</b> Det är okänt om GitHub och Vercel är redo.</p>';
+ const r=d.infra.data;
+ if(!r)return '<p class="styr-not" role="status"><b>Byggplats saknas i förberedelsekön.</b> Ett godkänt projekt med publiceringsmandat ska automatiskt få en byggplats.</p>';
+ const titel={vantar:'Byggplatsen väntar på automatisk förberedelse',forbereder:'Förbereder GitHub och Vercel',klar:'Byggplatsen är förberedd',blockerad:'Byggplatsen är blockerad'}[r.status]||'Byggplatsens status är okänd';
+ const repo=r.repo==='Carneteg/zeus-produkter'?'<a href="'+esc('https://github.com/Carneteg/zeus-produkter/tree/main/'+encodeURIComponent(r.slug))+'" target="_blank" rel="noopener noreferrer">GitHub · '+esc(r.slug)+'/</a>':esc(r.repo||'Repo saknas');
+ const stale=styrInfraStale(r);
+ return '<div class="styr-ruta'+(r.status==='klar'?'':' varn')+'" role="'+(r.status==='blockerad'||stale?'alert':'status')+'"><b>'+esc(titel)+'.</b> '+repo+(r.vercel_project?' · Vercel: '+esc(r.vercel_project):' · Vercel förbereds')
+  +(r.status==='blockerad'?'<br><b>'+esc(r.service||'Systemet')+':</b> '+esc(r.hinder||'Kontrollen behöver göras om.')+(r.http_status?' (HTTP '+esc(r.http_status)+')':''):'')
+  +(r.status==='klar'?'<br><span class="dampad">Repo, isolerad byggmapp och Vercel-mål är kontrollerade. Detta är inte ett färdigt bygge.</span>':'<br><span class="dampad">Förberedelsen körs automatiskt på nästa schemalagda kontroll.'+(r.retry_at?' Tidigaste nya försök: '+esc(tid(r.retry_at))+'.':'')+'</span>')
+  +(stale?'<br><b>Automatiken verkar ha stannat.</b> Ingen aktuell kontroll har kvitterats.':'')+'</div>';
+}
+function styrForloppHtml(d){
+ if(d.forlopp.fel)return styrOkand('Förlopp och budget',d.forlopp.fel+'; förloppet är okänt, inte tomt','styrForlopp');
+ const r=d.forlopp.data;
+ if(!r)return '<section class="kort" id="styrForlopp"><h2>Förlopp och budget</h2>'+styrInfraHtml(d)+'<p class="dampad">Inget förlopp ännu.</p></section>';
+ const spent=Number(r.forbrukat_bygge_sek||0),budget=Number(r.budget_bygge_sek||0),pct=budget>0?Math.min(100,Math.round(spent/budget*100)):0;
+ const l=styrByggLage(r);
+ const utanfor=r.utanfor_scope||[],kvar=(r.kvar||[]).filter(k=>k&&typeof k.namn==='string'&&k.namn&&!utanfor.includes(k.namn));
+ let h='<section class="kort" id="styrForlopp"><h2>Förlopp och budget</h2>'+styrInfraHtml(d)
+  +(l?'<div class="styr-ruta fel" role="alert"><b>Bygget misslyckades.</b> '+esc(l.orsak)+'<br><span class="dampad">Ingen körning pågår, och det misslyckade uppdraget startas inte om av sig självt. Se Fastnade uppdrag nedan.</span></div>':'')
+  +(r.kraver_atgard?'<div class="styr-ruta varn" role="alert"><b>Kräver åtgärd:</b> '+esc(r.kraver_atgard)+' Höj budgeten eller minska scope nedan, annars pausas bygget.'+(r.senaste_fel?'<br><span class="dampad">Senaste fel: '+esc(r.senaste_fel)+'</span>':'')+'</div>':'')
+  +'<p>Byggt: '+esc(r.bygg_klara??0)+' klara, '+esc(r.bygg_misslyckade??0)+' misslyckade'+(Number(r.pagaende)>0?', '+esc(r.pagaende)+' pågår':'')+'. Systemkartan: '+esc(r.komponenter_finns??0)+' finns, '+esc(r.komponenter_delvis??0)+' delvis, '+esc(r.komponenter_saknas??0)+' saknas.</p>'
+  +'<p>Förbrukat <span class="num">'+kr(spent)+'</span> av <span class="num">'+kr(budget)+'</span>'+(Number(r.hojningar_sek)>0?' (varav höjningar '+kr(r.hojningar_sek)+')':'')+' · kvar <span class="num">'+kr(r.budget_kvar_sek)+'</span></p>'
+  +'<div class="stapel projekt" role="meter" aria-label="Förbrukad byggbudget" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><span style="width:'+pct+'%"></span></div>'
+  +'<p>'+(r.bygg_status==='klar'?'Bygget är klart.':'Trolig total: <b class="num">'+kr(r.trolig_total_sek)+'</b> (ungefär '+esc(r.uppdrag_kvar_uppskattning)+' bygguppdrag kvar à '+kr(r.kostnad_per_uppdrag_uppskattning)+'). Uppskattning från systemkartan och snittkostnaden hittills.')+'</p>'
+  +(safeUrl(r.url)&&/^https:/.test(r.url)?'<p><a href="'+esc(safeUrl(r.url))+'" target="_blank" rel="noopener noreferrer">Öppna publicerad adress</a></p>':'<p class="dampad">Ingen publicerad adress ännu.</p>');
+ h+='<details data-styr-details="hoj"'+(r.kraver_atgard?' open':'')+'><summary>Höj byggbudgeten</summary><form class="formular styr-form" data-styr-form="hoj">'
+  +'<p class="dampad">Läggs till som ett eget beslut; mandatet ändras inte. Högst 5 000 kr åt gången.</p>'
+  +'<label>Belopp (kr)<input name="belopp" type="number" min="1" max="5000" step="1" inputmode="numeric" required></label>'
+  +'<label>Varför<input name="motivering" maxlength="500" required placeholder="Till exempel: bygg klart betalningen"></label>'
+  +'<div class="rad"><button type="submit" class="primar"'+styrAv()+'>Höj budgeten</button></div></form></details>';
+ h+='<details data-styr-details="scope"><summary>Minska scope</summary><form class="formular styr-form" data-styr-form="scope">'
+  +'<p class="dampad">Bocka för det som inte ska byggas nu. Agenten läser ditt scope vid nästa uppdrag, och estimatet räknar inte med det.</p>'
+  +(kvar.length||utanfor.length?'<div class="arbetsytor">'+kvar.map(k=>'<label><input type="checkbox" name="scope" value="'+esc(k.namn)+'"> <span><b>'+esc(k.namn)+'</b> <span class="chip '+(k.status==='saknas'?'fel':'hog')+'">'+(k.status==='saknas'?'saknas':'delvis')+'</span>'+(k.atgard?' <span class="dampad">'+esc(k.atgard)+'</span>':'')+'</span></label>').join('')
+   +utanfor.map(n=>'<label><input type="checkbox" name="scope" value="'+esc(n)+'" checked> <span><b>'+esc(n)+'</b> <span class="dampad">utanför scope nu</span></span></label>').join('')+'</div>'
+   :'<p class="dampad">Systemkartan har inget som saknas eller är delvis klart.</p>')
+  +'<label>Instruktion till agenten<textarea name="instruktion" maxlength="1000" rows="2">'+esc(r.scope_instruktion||'')+'</textarea></label>'
+  +'<div class="rad"><button type="submit" class="primar"'+styrAv()+'>Spara scope</button></div></form></details>';
+ return h+'</section>';
+}
+
+// ---- fastnade uppdrag och uppdragens budget (24 Kör bygget igen, 05 höj budget) ----
+function styrFastnadeHtml(d){
+ const lista=styrFastnade(d);
+ if(!lista)return styrOkand('Fastnade uppdrag',d.uppdrag.fel||d.felko.fel,'styrFastnade');
+ const saknarRepo=!d.forlopp.fel&&!d.infra.fel&&styrSaknarRepo(d.forlopp.data,d.infra.data);
+ const bud=new Map((d.ubudget.data||[]).map(b=>[b.task_id,b]));
+ let h='<section class="kort" id="styrFastnade"><h2>Fastnade uppdrag · '+lista.length+'</h2><p class="dampad">Projektets egna uppdrag som har fastnat, oavsett arbetsyta. Kör igen köar uppdraget med räknaren nollställd; tidigare kostnad ligger kvar.</p>'
+  +(d.uppdrag.data.partiell?'<p class="styr-not" role="status">Projektet har fler än '+STYR_UPPDRAG_MAX+' uppdrag; äldre fastnade uppdrag kan ligga utanför urvalet.</p>':'')
+  +(saknarRepo?'<p class="styr-not" role="alert">Kör igen är avstängt: bygget föll på att produkt-repot saknas. Ange produkt-repo under <a href="#zeus/installningar">Zeus · Inställningar</a> först.</p>':'');
+ if(!lista.length)return h+'<p class="dampad">Inga av projektets uppdrag har fastnat.</p></section>';
+ h+=lista.map(({f,t})=>{
+  const budgetStopp=styrBudgetStopp(t,f),b=bud.get(t.id),nu=Number(t.budget_sek);
+  let atgard;
+  if(budgetStopp)atgard='<details data-styr-details="ubudget-'+esc(t.id)+'"><summary>Höj uppdragets budget och kör igen</summary><form class="formular styr-form" data-styr-form="ubudget" data-styr-task="'+esc(t.id)+'">'
+   +'<p class="dampad">Uppdraget stoppades av sin egen budget ('+(Number.isFinite(nu)?kr(nu):'okänd')+'). Det som redan förbrukats räknas in. Högst '+STYR_UPPDRAG_BUDGET_MAX+' kr.</p>'
+   +'<label>Ny budget (kr)<input name="budget" type="number" min="0.01" max="'+STYR_UPPDRAG_BUDGET_MAX+'" step="0.01" inputmode="decimal" required></label>'
+   +'<div class="rad"><button type="submit" class="primar"'+(saknarRepo?' disabled':styrAv())+'>Höj budgeten och kör igen</button></div></form></details>';
+  else atgard='<div class="rad">'+(saknarRepo?'<button type="button" disabled>Kör igen</button>':styrKnapp('korigen','Kör igen',' data-task="'+esc(t.id)+'"','primar'))+'</div>';
+  return '<article class="styr-post" data-styr-fastnat="'+esc(t.id)+'"><div class="rad"><b>'+esc(t.goal||f.mal||'Uppdrag utan beskrivning')+'</b><span class="chip '+(f.arbetsyta==='zeus'?'zeus':'projekt')+'">'+esc(f.arbetsyta||'okänd arbetsyta')+'</span></div>'
+   +'<p class="dampad">'+esc(f.forsok)+' försök · kostnad '+kr(f.cost_sek)+' · budget '+(b?kr(b.budget_sek)+', förbrukat '+kr(b.forbrukat_sek):Number.isFinite(nu)?kr(nu):'okänd')+' · fastnade '+esc(tid(f.felko_at))+'</p>'
+   +'<p>'+esc(f.felko_orsak)+(f.senaste_fel?'<br><span class="dampad">'+esc(f.senaste_fel)+'</span>':'')+'</p>'+atgard+'</article>';
+ }).join('');
+ return h+'</section>';
+}
+function styrUppdragBudgetHtml(d){
+ if(d.ubudget.fel)return styrOkand('Uppdragens budget',d.ubudget.fel,'styrUbudget');
+ const t=new Map((d.uppdrag.data?.rader||[]).map(x=>[x.id,x]));
+ const rader=d.ubudget.data.filter(b=>t.has(b.task_id));
+ return '<section class="kort" id="styrUbudget"><h2>Uppdragens budget</h2><p class="dampad">Budget mot förbrukning för projektets pågående och fastnade uppdrag. Växeln nekar anrop över ett uppdrags budget; bara du höjer den.</p>'
+  +(rader.length?tabell('Uppdragens budget',['Uppdrag','Status','Budget','Förbrukat','Reserverat','Kvar'],rader.map(b=>[esc(t.get(b.task_id).goal||'Uppdrag utan beskrivning'),esc(b.status),'<span class="num">'+kr(b.budget_sek)+'</span>','<span class="num">'+kr(b.forbrukat_sek)+'</span>','<span class="num">'+kr(b.reserverat_sek)+'</span>','<span class="num">'+kr(b.kvar_sek)+'</span>']))
+   :'<p class="dampad">Inga pågående eller fastnade uppdrag i projektet.</p>')+'</section>';
+}
+
+// ---- byggplan och byggordrar (185) ----
+function styrPlanHtml(d){
+ if(d.plan.fel)return styrOkand('Byggplan och byggordrar',d.plan.fel+'; planen är okänd, inte tom','styrPlan');
+ const {planer,ordrar,kvar_sek}=d.plan.data,aktuell=planer.find(p=>p.status==='forslag')||planer.find(p=>p.status==='godkand')||planer[0];
+ let h='<section class="kort" id="styrPlan"><h2>Byggplan och byggordrar</h2><p class="dampad">Zeus föreslår planen i delar; du godkänner den en gång. Därefter ger Zeus en order i taget inom budgeten. Kvar av byggbudgeten: <span class="num">'+kr(kvar_sek)+'</span>.</p>';
+ if(!aktuell)return h+'<p class="dampad">Ingen byggplan ännu. Zeus föreslår en plan när projektet planeras.</p></section>';
+ const [st,klass]=STYR_PLAN_STATUS[aktuell.status];
+ h+='<div class="rad"><b>Version '+esc(aktuell.version)+'</b><span class="chip '+klass+'">'+esc(st)+'</span><span class="dampad">Total <span class="num">'+kr(aktuell.total_sek)+'</span> · '+esc(tid(aktuell.created_at))+'</span></div><p>'+esc(aktuell.motivering)+'</p>'
+  +(aktuell.status==='forslag'?'<p class="styr-not" role="status">Planen godkänns med ditt ja i <a href="#beslut">Beslutskön</a>. Ett ja gäller exakt den här versionen ('+esc(aktuell.sha256.slice(0,12))+'…).</p>':'')
+  +'<ol class="styr-delar">'+aktuell.delar.map(x=>'<li><b>'+esc(x.titel)+'</b> <span class="dampad num">'+kr(x.uppskattad_sek)+'</span><br>'+esc(x.mal)+'<details><summary>Klart när och sökvägar</summary><ul>'+x.klart_nar.map(k=>'<li>'+esc(k)+'</li>').join('')+'</ul><p class="dampad"><code>'+x.sokvagar.map(esc).join('</code> <code>')+'</code></p></details></li>').join('')+'</ol>';
+ const aldre=planer.filter(p=>p!==aktuell);
+ if(aldre.length)h+='<details><summary>Tidigare versioner ('+aldre.length+')</summary><ul>'+aldre.map(p=>'<li>Version '+esc(p.version)+' · '+esc(STYR_PLAN_STATUS[p.status][0])+' · '+kr(p.total_sek)+'</li>').join('')+'</ul></details>';
+ h+='<h3>Byggordrar · '+ordrar.length+'</h3>'+(ordrar.length?tabell('Byggordrar',['Del','Order','Status','Budget','Kostnad','Utfall'],[...ordrar].reverse().map(o=>{const [t,k]=STYR_ORDER_STATUS[o.status];return [esc(o.del_nr)+(o.forsok?' · rättning '+esc(o.forsok):''),esc(o.titel),'<span class="chip '+k+'">'+esc(t)+'</span>','<span class="num">'+kr(o.budget_sek)+'</span>','<span class="num">'+kr(o.kostnad_sek)+'</span>',esc(o.utfall||'–')];}))
+  :'<p class="dampad">Inga ordrar ännu. Den första ordern ges när planen är godkänd.</p>');
+ return h+'</section>';
+}
+
+// ---- leveranssteg (17) ----
+function styrStegForm(typ,s,innehall,knapp){return '<form class="formular styr-form" data-styr-form="'+typ+'" data-styr-steg="'+esc(s.steg_id)+'" data-version="'+esc(s.version)+'">'+innehall+'<div class="rad"><button type="submit"'+styrAv()+'>'+esc(knapp)+'</button></div></form>';}
+const styrMotivering='<label>Varför (10–1000 tecken)<input name="motivering" minlength="10" maxlength="1000" required></label>';
+function styrStegAtgarder(s,titel,uppdrag){
+ const ut=[];
+ if(s.status==='klar'){
+  if(s.aterkommande!=='engang'&&s.lage!=='blockerat')ut.push(styrKnapp('period','Öppna period '+(s.period+1),' data-steg="'+esc(s.steg_id)+'" data-period="'+esc(s.period+1)+'"'));
+  return ut.length?'<div class="rad">'+ut.join('')+'</div>':'';
+ }
+ const verifiera=styrStegForm('verifiera',s,'<label>Utfall<select name="ok"><option value="1">Verifiera: steget är utfört</option><option value="0">Underkänn: steget öppnas igen</option></select></label><label>Hur du kontrollerade (3–300 tecken)<input name="hur" minlength="3" maxlength="300" required></label>','Spara verifieringen');
+ if(s.status==='kvitterad')return '<details data-styr-details="ver-'+esc(s.steg_id)+'"><summary>Verifiera eller underkänn</summary>'+verifiera+'</details>';
+ let h='';
+ if(styrHarForslag(s))h+='<div class="rad">'+styrKnapp('godkann','Godkänn Zeus förslag: '+(STYR_LAGE[s.foreslaget_lage]||s.foreslaget_lage),' data-steg="'+esc(s.steg_id)+'"','primar')+'</div>';
+ // Zeus nya förslag för ett steg du redan beslutat (gäller först när du antar det).
+ const f=s.forslag_detaljer||{},dep=s.forslag_vantar_pa||[];
+ if(s.agarbeslutat&&(Object.keys(f).length||dep.length))h+='<div class="styr-ruta"><b>Zeus nya förslag</b> <span class="dampad">(gäller först när du antar det)</span><ul>'
+  +Object.entries(f).map(([k,v])=>'<li>'+esc(STYR_FALT[k]||k)+': '+esc(Array.isArray(v)?v.join(' · '):k==='aterkommande'?STYR_ATER[v]||v:typeof v==='object'?JSON.stringify(v):v)+'</li>').join('')
+  +(dep.length?'<li>Ska också vänta på: '+esc(dep.map(id=>titel[id]||'ett annat steg').join(', '))+'</li>':'')+'</ul>'
+  +'<details data-styr-details="anta-'+esc(s.steg_id)+'"><summary>Anta Zeus förslag</summary>'+styrStegForm('anta',s,styrMotivering,'Anta förslaget')+'</details></div>';
+ if(s.lage==='automatiskt'){
+  if(s.uppdrag_id){
+   h+='<p class="dampad">Periodens uppdrag: '+esc(s.uppdrag_status||'okänt')+'</p>';
+   if(s.uppdrag_status==='completed')h+='<details data-styr-details="ver-'+esc(s.steg_id)+'"><summary>Verifiera eller underkänn</summary>'+verifiera+'</details>';
+  }
+  if(!s.uppdrag_id||STYR_MISSLYCKAD.includes(s.uppdrag_status)){
+   const val=(uppdrag||[]).filter(u=>!STYR_MISSLYCKAD.includes(u.status));
+   h+=val.length?'<details data-styr-details="koppla-'+esc(s.steg_id)+'"><summary>Koppla ett projektuppdrag</summary>'+styrStegForm('koppla',s,'<label>Projektuppdrag<select name="task">'+val.map(u=>'<option value="'+esc(u.id)+'">'+esc((u.projekt_typ||'uppdrag')+' · '+u.status+' · '+tid(u.created_at))+'</option>').join('')+'</select></label>','Koppla uppdraget')+'</details>'
+    :uppdrag?'<p class="dampad">Inget projektuppdrag att koppla ännu. Projektuppdrag skapas av databasen inom mandatet.</p>':'<p class="dampad">Projektets uppdrag kunde inte läsas; inget kan kopplas just nu.</p>';
+  }
+ }
+ if(s.lage==='manuellt_godkant'&&s.redo)h+='<details data-styr-details="kv-'+esc(s.steg_id)+'"><summary>Kvittera utfört</summary>'+styrStegForm('kvittera',s,'<label>Minuter (1–1440)<input name="min" type="number" min="1" max="1440" step="1" required></label><label>Resultat (3–1000 tecken)<input name="resultat" minlength="3" maxlength="1000" required></label><label>Bevis, till exempel en länk eller ett id (valfritt)<input name="bevis" maxlength="500"></label>','Kvittera')+'</details>';
+ const andra=Object.keys(STYR_LAGE).filter(l=>l!==s.lage);
+ h+='<details data-styr-details="lage-'+esc(s.steg_id)+'"><summary>Ändra läge själv</summary>'+styrStegForm('besluta',s,'<label>Nytt läge<select name="lage">'+andra.map(l=>'<option value="'+l+'">'+esc(STYR_LAGE[l])+'</option>').join('')+'</select></label>'+styrMotivering
+  +'<p class="dampad">Manuellt arbete kräver ansvarig, instruktion, tid och verifiering; saknas något, använd Komplettera.</p>','Byt läge')+'</details>';
+ const opt=Object.entries(STYR_ATER).map(([k,v])=>'<option value="'+k+'"'+(s.aterkommande===k?' selected':'')+'>'+esc(v)+'</option>').join('');
+ h+='<details data-styr-details="komp-'+esc(s.steg_id)+'"><summary>'+(s.lage==='manuellt_godkant'?'Ändra det manuella arbetet':'Komplettera och godkänn manuellt arbete')+'</summary>'+styrStegForm('komplettera',s,
+  '<label>Ansvarig<input name="ansvarig" maxlength="80" required value="'+esc(s.ansvarig||'Tobias')+'"></label>'
+  +'<label>Instruktion, en punkt per rad<textarea name="instruktion" rows="3" required>'+esc((s.instruktion||[]).join('\n'))+'</textarea></label>'
+  +'<label>Uppskattad tid (min)<input name="uppskattad_min" type="number" min="1" max="1440" required value="'+esc(s.uppskattad_min??'')+'"></label>'
+  +'<label>Hur ofta<select name="aterkommande">'+opt+'</select></label>'
+  +'<label>Hur det verifieras<input name="verifiering" maxlength="300" required value="'+esc(s.verifiering||'')+'"></label>'+styrMotivering,'Spara och godkänn manuellt arbete')+'</details>';
+ return h;
+}
+function styrStegHtml(d){
+ if(d.steg.fel)return styrOkand('Leveranssteg',d.steg.fel+'; stegen är okända, inte tomma','styrSteg');
+ const steg=d.steg.data,utf=d.utf.data||null,mtid=d.mtid.data||null;
+ let h='<section class="kort" id="styrSteg"><h2>Leveranssteg</h2>';
+ if(!steg.length)return h+'<p class="dampad">Inga leveranssteg ännu. Zeus föreslår steg när projektet planeras.</p></section>';
+ const A=styrAndelar(steg,utf),titel=Object.fromEntries(steg.map(s=>[s.steg_id,s.titel]));
+ const uppdrag=d.uppdrag.fel?null:d.uppdrag.data.rader.filter(t=>t.projekt_id===d.pid).slice(0,20);
+ h+='<div class="rad"><span class="chip projekt">'+A.automatiskt+' av '+A.total+' automatiskt</span><span class="chip hog">'+A.manuellt_godkant+' manuellt godkänt</span><span class="chip fel">'+A.blockerat+' blockerat</span></div>'
+  +'<p class="dampad">'+(d.utf.fel?'Utförandeläget kunde inte läsas. ':'')+(A.sjalvstandig?'Alla steg är automatiska.':'Projektet är inte självständigt så länge något steg är manuellt eller blockerat.')+' Zeus föreslår; bara du byter läge.</p>';
+ const forslag=steg.filter(styrHarForslag);
+ if(forslag.length)h+='<div class="styr-ruta varn"><b>'+forslag.length+' steg väntar på ditt godkännande.</b> Zeus förslag står vid varje steg.<div class="rad">'+styrKnapp('godkann-alla','Godkänn Zeus förslag för alla '+forslag.length+' steg','','primar')+'</div></div>';
+ if(d.mtid.fel)h+='<p class="dampad">Den manuella tiden kunde inte läsas och är okänd.</p>';
+ else if(mtid)h+='<p>Manuellt arbete: '+esc(Number(mtid.aterkommande_min_manad||0).toLocaleString('sv-SE'))+' min i månaden återkommande · '+esc(mtid.faktisk_min_30d||0)+' min kvitterat senaste 30 dagarna · '+esc(mtid.faktisk_min_totalt||0)+' min totalt.</p>';
+ h+='<ol class="styr-steg">'+steg.map(s=>{
+  const vantar=(s.vantar_pa||[]).map(id=>titel[id]||'ett annat steg'),lk=s.lage==='automatiskt'?'projekt':s.lage==='blockerat'?'fel':'hog';
+  return '<li data-styr-steg-rad="'+esc(s.steg_id)+'"><div class="rad"><b>'+esc(s.titel)+'</b><span class="chip '+lk+'">'+esc(STYR_LAGE[s.lage]||s.lage)+'</span><span class="dampad">'+esc(STYR_STEG_STATUS[s.status]||s.status)+(s.aterkommande!=='engang'?' · period '+esc(s.period):'')+' · version '+esc(s.version)+'</span></div>'
+   +(!s.agarbeslutat&&s.foreslaget_lage&&s.foreslaget_lage!==s.lage?'<p class="dampad">Zeus föreslår: '+esc(STYR_LAGE[s.foreslaget_lage])+(s.forslag_motivering?' – '+esc(s.forslag_motivering):'')+'</p>':'')
+   +(s.lage==='blockerat'&&s.konsekvens_blockerad?'<p class="dampad">Om det förblir blockerat: '+esc(s.konsekvens_blockerad)+'</p>':'')
+   +(vantar.length&&!s.redo?'<p class="dampad">Väntar på: '+esc(vantar.join(', '))+'</p>':'')
+   +(s.instruktion?.length?'<details><summary>Instruktion'+(s.uppskattad_min?' · cirka '+esc(s.uppskattad_min)+' min '+esc(STYR_ATER[s.aterkommande]||''):'')+'</summary><ol>'+s.instruktion.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>'+(s.verifiering?'<p class="dampad">Verifieras: '+esc(s.verifiering)+'</p>':'')+'</details>':'')
+   +styrStegAtgarder(s,titel,uppdrag)+'</li>';
+ }).join('')+'</ol>';
+ return h+'</section>';
+}
+
+// ---- produktkrav (21) ----
+function styrKravHtml(d){
+ if(d.krav.fel)return styrOkand('Produktkrav',d.krav.fel+'; kraven är okända, inte tomma','styrKrav');
+ const r=d.krav.data,lista=a=>a&&a.length?'<ul>'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<p class="dampad">Inga.</p>';
+ return '<section class="kort" id="styrKrav"><h2>Produktkrav</h2><p class="dampad">Beställda krav och acceptans följer med bygget och granskas. Förslag byggs inte utan ett nytt beslut från dig. Mandatets låsta acceptanskriterier ändras inte här.</p>'
+  +(r?'<p class="dampad">Version '+esc(r.version)+' · källa '+esc(r.kalla)+' · sparad '+esc(tid(r.created_at))+'</p><h3>Beställda krav</h3>'+lista(r.bestallda)+'<h3>Acceptans</h3>'+lista(r.acceptans)+'<h3>Förslag, inte beslutade</h3>'+lista(r.forslag)
+   :'<p class="dampad">Inga produktkrav sparade. Bygget följer idékortet, mandatet och de låsta acceptanskriterierna.</p>')
+  +'<details data-styr-details="krav"><summary>'+(r?'Spara en ny version':'Lägg till produktkrav')+'</summary><form class="formular styr-form" data-styr-form="krav">'
+  +'<label>Beställda krav, ett per rad<textarea name="bestallda" rows="5">'+esc((r?.bestallda||[]).join('\n'))+'</textarea></label>'
+  +'<label>Acceptans, en punkt per rad<textarea name="acceptans" rows="4">'+esc((r?.acceptans||[]).join('\n'))+'</textarea></label>'
+  +'<label>Förslag som inte är beslutade, ett per rad<textarea name="forslag" rows="3">'+esc((r?.forslag||[]).join('\n'))+'</textarea></label>'
+  +'<label>Källa<input name="kalla" maxlength="120" value="'+esc(r?.kalla||'agaren')+'" placeholder="agaren eller github:Carneteg/Project-Zeus#86"></label>'
+  +'<div class="rad"><button type="submit" class="primar"'+styrAv()+'>Spara produktkrav</button></div></form></details></section>';
+}
+
+// ---- mandat (02, zeus_projekt_drift) och projektinställningar (läsvy) ----
+function styrMandatHtml(d){
+ if(d.drift.fel)return styrOkand('Mandat och budget per post',d.drift.fel+'; mandatet är okänt','styrMandat');
+ const r=d.drift.data;
+ if(!r)return '<section class="kort" id="styrMandat"><h2>Mandat och budget per post</h2><p class="dampad">Projektet har inget godkänt mandat i drift ännu. Mandat och budget sätts när du godkänner idén.</p></section>';
+ const post=(namn,anvant,budget,ord)=>'<div><span>'+esc(namn)+'</span><b class="num">'+(anvant===undefined?kr(budget):kr(anvant)+' '+ord+' '+kr(budget))+'</b></div>';
+ return '<section class="kort" id="styrMandat"><h2>Mandat och budget per post</h2><p class="dampad">Mandatet låstes när du godkände idén och kan inte ändras i efterhand. Byggbudgeten höjs under Förlopp och budget.</p>'
+  +'<div class="rad">'+(r.mandat.length?r.mandat.map(m=>'<span class="chip projekt">'+esc(STYR_MANDAT[m]||m)+'</span>').join(''):'<span class="dampad">Inget mandat registrerat: Zeus får inga externa handlingar.</span>')+'</div>'
+  +'<div class="kund-tal styr-poster">'+post('Bygge',r.forbrukat_bygge_sek??0,r.budget_bygge_sek,'av')+post('Utskick',r.forbrukat_utskick_sek,r.budget_utskick_sek,'av')+post('Annonser bokade',r.bokat_annonser_sek,r.budget_annonser_sek,'av')+post('Verktyg',undefined,r.budget_verktyg_sek)+'</div>'
+  +'<h3>Stoppvillkor</h3><p>'+esc(r.stoppvillkor||'Inget stoppvillkor registrerat.')+'</p></section>';
+}
+function styrInstHtml(d){
+ if(d.inst.fel)return styrOkand('Projektinställningar',d.inst.fel,'styrInst');
+ return '<section class="kort" id="styrInst"><details><summary>Projektinställningar ('+d.inst.data.length+')</summary><p class="dampad">Granskning, bygge och projektuppdrag. De gäller alla projekt och visas här bara; de ändras och loggas under <a href="#zeus/installningar">Zeus · Inställningar</a>.</p>'
+  +(d.inst.data.length?tabell('Projektinställningar',['Inställning','Värde','Standard','Vad den gör'],d.inst.data.map(r=>['<code>'+esc(r.nyckel)+'</code>','<b>'+esc(styrInstVarde(r))+'</b>',esc(styrInstVarde({...r,varde:r.standard})),esc(r.beskrivning)])):'<p class="dampad">Inga projektinställningar hittades.</p>')
+  +'</details></section>';
+}
+
+function ritaStyrning(d){
+ const h=styrHuvud(d);
+ if(d.projekt.fel||!d.projekt.data)return h;
+ return h+styrMalHtml(d)+'<section id="styrFasgrind"></section>'+styrForloppHtml(d)+styrFastnadeHtml(d)+styrUppdragBudgetHtml(d)+styrPlanHtml(d)+styrStegHtml(d)+styrKravHtml(d)+styrMandatHtml(d)+styrInstHtml(d);
+}
+// Fasgrinden byggs av en annan del (spec.fasgrind); sektionen ritas av den när funktionen finns.
+async function styrRita(){
+ if(!styrData)return;
+ $('vy').innerHTML='<div data-styr-vy>'+ritaStyrning(styrData)+'</div>';
+ if(typeof ritaStyrFasgrind==='function'&&styrData.projekt.data){try{await ritaStyrFasgrind(styrData.pid);}catch{}}
+}
+async function vyStyrning(projekt){
+ const vy=$('vy');
+ if(!styrUuid(projekt)){styrData=null;vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a> för att se dess styrning.</div>';return;}
+ const gen=++styrGen;
+ // Ett obekräftat svar låser vyn även för andra projekt tills ägaren har kontrollerat läget.
+ if(styrData&&styrData.pid!==projekt&&!styrOsaker)styrMeddelande='';
+ const d=await lasStyrning(projekt);
+ // Ett sent svar för ett annat projekt eller en annan vy ritas aldrig.
+ if(gen!==styrGen||aktuellRutt&&aktuellRutt.id!=='projekt/styrning')return;
+ styrData=d;await styrRita();
+}
+// ---------- v3: Styrning → skrivningar ----------
+// Varje skrivning gäller projektet och raden som visas, prövas mot args-kontraktet (med
+// exclusiveMinimum via utvGiltig), kräver confirm() och räknas klar först när svaret följer
+// response-kontraktet och nämner samma projekt, steg eller uppdrag. Databasens spärr (zeus_spärr) visas
+// som den är. Ett svar som inte kan bekräftas låser alla nya försök i vyn tills ägaren har läst om läget;
+// inget skickas om automatiskt.
+const STYR_OBEKRAFTAT='Svaret kunde inte bekräftas. Åtgärden kan ha genomförts. Uppdatera och kontrollera läget före ett nytt försök. Automatisk omsändning är avstängd.';
+const styrSparr=e=>String(e?.message||'').includes('zeus_spärr:');
+const styrSparrText=e=>String(e?.message||'').split('zeus_spärr:').slice(1).join('zeus_spärr:').trim().slice(0,300)||'Åtgärden nekades.';
+const styrFalt=(form,n)=>form.querySelector?.('[name="'+n+'"]');
+const styrVarde=(form,n)=>String(styrFalt(form,n)?.value??'').trim();
+const styrTalVarde=v=>v===''?NaN:Number(String(v).replace(/\s/g,'').replace(',','.'));
+function styrMeddela(t){styrMeddelande=t;const s=$('styrStatus');if(s)s.textContent=t;}
+// Bara det projekt som visas kan ändras, och bara när vyn inte är låst.
+const styrVisat=()=>styrKan()&&styrData.projekt.data&&styrData.projekt.data.id===styrData.pid?styrData.pid:null;
+const styrSteg=id=>styrData?.steg?.data?.find(s=>s.steg_id===id)||null;
+// Ett anrop utan bekräftelsefråga. Returnerar {data} när svaret är bekräftat, {sparr} vid databasens spärr.
+// Kastar när svaret inte kan bekräftas.
+async function styrAnrop(rpc,args,svar){
+ const r=await sb.rpc(rpc,args);
+ if(styrSparr(r.error))return {sparr:styrSparrText(r.error)};
+ if(r.error||!svar(r.data))throw new Error('obekräftat');
+ return {data:r.data};
+}
+async function styrSkriv({rpc,args,argsSchema,svarSchema,kontroll,fraga,klart}){
+ const pid=styrVisat();
+ if(!pid||!utvGiltig(argsSchema,args)||args.p_projekt!==undefined&&args.p_projekt!==pid)return false;
+ if(!confirm(fraga))return false;
+ styrUpptagen=true;styrMeddela('Skickar…');
+ let ok=false;
+ try{
+  const r=await styrAnrop(rpc,args,d=>schemaCheck(svarSchema,d)&&kontroll(d));
+  if(r.sparr){styrMeddela(r.sparr);return false;}
+  styrMeddela(typeof klart==='function'?klart(r.data):klart);toast(styrMeddelande);ok=true;return true;
+ }catch{styrOsaker=true;styrMeddela(STYR_OBEKRAFTAT);return false;}
+ finally{styrUpptagen=false;if(ok)await vyStyrning(pid);else await styrRita();}
+}
+
+// ---- paus och återstart (24f, 02 projectPause) ----
+async function styrPaus(pausa){
+ const p=styrData?.projekt?.data;
+ if(!p||styrData.version.data!==true||p.status!==(pausa?'aktiv':'pausad'))return false;
+ return styrSkriv({rpc:'zeus_projekt_pausa',args:{p_projekt:p.id,p_pausa:pausa},argsSchema:STYR_V3.pausArgs,svarSchema:STYR_V3.pausSvar,
+  kontroll:d=>d.project_id===p.id&&d.status===(pausa?'pausad':'aktiv'),
+  fraga:pausa?'Pausa '+p.name+'?\nAllt arbete i projektet stoppas: bygge, marknadsföring, utskick och annonser. Inget raderas, och du kan återstarta projektet när du vill.'
+   :'Återstarta '+p.name+'?\nProjektet får ta emot nya uppdrag igen, inom sitt mandat och sin budget.',
+  klart:pausa?'Projektet är pausat.':'Projektet är återstartat.'});
+}
+// ---- mål (24e) ----
+async function styrMal(form,taBort=false){
+ const pid=styrVisat(),rad=styrData?.mal?.data;
+ if(!pid||!rad)return false;
+ let args;
+ if(taBort){if(rad.mal==null)return false;args={p_projekt:pid,p_mal:null,p_enhet:null,p_kalla:null};}
+ else{
+  const typ=STYR_MAL_TYPER[styrVarde(form,'kalla')];
+  args={p_projekt:pid,p_mal:styrTalVarde(styrVarde(form,'mal')),p_enhet:typ?.enhet,p_kalla:styrVarde(form,'kalla')};
+  if(!typ||!Number.isFinite(args.p_mal)||!utvGiltig(STYR_V3.malArgs,args)){styrMeddela('Ange ett tal större än 0 och högst 100 000 000.');return false;}
+ }
+ return styrSkriv({rpc:'zeus_projektmal_satt',args,argsSchema:STYR_V3.malArgs,svarSchema:STYR_MAL_SVAR,
+  kontroll:d=>d.project_id===pid&&(d.mal===null?args.p_mal===null:Number(d.mal)===args.p_mal)&&d.enhet===args.p_enhet&&d.kalla===args.p_kalla,
+  fraga:taBort?'Ta bort det mätbara målet? Fritexten i målet finns kvar.':'Sätt målet till '+args.p_mal.toLocaleString('sv-SE')+' '+(args.p_kalla==='besok'?'besök på 30 dagar':'betalda köp via Stripe')+'?',
+  klart:taBort?'Det mätbara målet är borttaget.':'Målet är sparat.'});
+}
+// ---- höj byggbudget och scope (19) ----
+async function styrHoj(form){
+ const pid=styrVisat(),r=styrData?.forlopp?.data;
+ if(!pid||!r)return false;
+ const args={p_projekt:pid,p_belopp_sek:styrTalVarde(styrVarde(form,'belopp')),p_motivering:styrVarde(form,'motivering')};
+ if(!Number.isFinite(args.p_belopp_sek)||!utvGiltig(STYR_V3.hojArgs,args)){styrMeddela('Ange 1–5000 kr och skriv varför (minst 3 tecken).');return false;}
+ const ny=Number(r.budget_bygge_sek||0)+args.p_belopp_sek;
+ return styrSkriv({rpc:'zeus_projekt_hoj_budget',args,argsSchema:STYR_V3.hojArgs,svarSchema:STYR_V3.hojSvar,kontroll:d=>d.project_id===pid,
+  fraga:'Höj byggbudgeten med '+kr(args.p_belopp_sek)+'?\nNy byggbudget blir '+kr(ny)+'. Mandatet ändras inte.\nVarför: '+args.p_motivering,
+  klart:d=>'Byggbudgeten är nu '+kr(d.budget_bygge_sek)+'.'});
+}
+async function styrScope(form){
+ const pid=styrVisat();
+ if(!pid||!styrData.forlopp.data)return false;
+ const utanfor=[...(form.querySelectorAll?.('[name="scope"]:checked')||[])].map(c=>c.value).filter(Boolean),instr=styrVarde(form,'instruktion');
+ const args={p_projekt:pid,p_utanfor_scope:utanfor,p_instruktion:instr||null};
+ if(!utvGiltig(STYR_V3.scopeArgs,args)){styrMeddela('Scopet är för långt: högst 40 komponenter och 1 000 tecken instruktion.');return false;}
+ return styrSkriv({rpc:'zeus_projekt_satt_scope',args,argsSchema:STYR_V3.scopeArgs,svarSchema:STYR_V3.scopeSvar,kontroll:d=>d.project_id===pid,
+  fraga:'Spara scopet?\n'+(utanfor.length?'Utanför bygget nu: '+utanfor.join(', '):'Allt i systemkartan ingår.')+(instr?'\nInstruktion: '+instr:''),
+  klart:'Scopet är sparat. Agenten följer det från nästa uppdrag.'});
+}
+// ---- produktkrav (21) ----
+async function styrKrav(form){
+ const pid=styrVisat();if(!pid)return false;
+ const args={p_projekt:pid,p_bestallda:styrRader(styrFalt(form,'bestallda')?.value),p_acceptans:styrRader(styrFalt(form,'acceptans')?.value),p_forslag:styrRader(styrFalt(form,'forslag')?.value),p_kalla:styrVarde(form,'kalla')};
+ if(!utvGiltig(STYR_V3.kravArgs,args)){styrMeddela('Ange 1–30 beställda krav och högst 30 acceptanspunkter och förslag, 10–1000 tecken per rad och utan dubbletter. Källan är agaren eller github:ägare/repo#nummer.');return false;}
+ return styrSkriv({rpc:'zeus_projekt_satt_produktkrav',args,argsSchema:STYR_V3.kravArgs,svarSchema:STYR_V3.kravSvar,kontroll:d=>d.project_id===pid,
+  fraga:'Spara '+args.p_bestallda.length+' beställda krav, '+args.p_acceptans.length+' acceptanspunkter och '+args.p_forslag.length+' förslag för projektet? Mandatets låsta kriterier ändras inte.',
+  klart:d=>d.ny?'Produktkraven är sparade som version '+d.version+'. De följer med från nästa bygguppdrag.':'Inget ändrades: samma krav finns redan som version '+d.version+'.'});
+}
+// ---- fastnade uppdrag: Kör igen och höj uppdragets budget (24, 05) ----
+function styrFastnat(id){
+ const lista=styrData?styrFastnade(styrData):null;
+ const x=lista?.find(y=>y.t.id===id)||null;
+ if(!x||styrData.forlopp.fel||styrData.infra.fel||styrSaknarRepo(styrData.forlopp.data,styrData.infra.data))return null;
+ return x;
+}
+async function styrKorIgen(id){
+ const x=styrFastnat(id);
+ if(!x||styrBudgetStopp(x.t,x.f))return false;
+ return styrSkriv({rpc:'zeus_felko_atgard',args:{p_task_id:id,p_atgard:'kor_igen'},argsSchema:DRIFT_V3.felkoArgs,svarSchema:DRIFT_V3.felkoSvar,kontroll:d=>d==='kor_igen',
+  fraga:'Köa uppdraget igen?\n'+(x.t.goal||x.f.mal||id)+'\nKontrollera först tidigare resultat och eventuella sidoeffekter. Ett nytt försök kan kosta inom uppdragets budget.',
+  klart:'Uppdraget är köat igen. Köragenten följer budget och mandat.'});
+}
+async function styrUppdragBudget(form){
+ const id=form.dataset.styrTask,x=styrFastnat(id),pid=styrVisat();
+ if(!x||!pid||!styrBudgetStopp(x.t,x.f))return false;
+ const nu=Number(x.t.budget_sek),ny=styrTalVarde(styrVarde(form,'budget')),args={p_task_id:id,p_atgard:'kor_igen'};
+ if(!Number.isFinite(ny)||ny<=0||ny>STYR_UPPDRAG_BUDGET_MAX||Math.abs(ny*100-Math.round(ny*100))>1e-6||Number.isFinite(nu)&&!(ny>nu)){styrMeddela('Ange en ny budget som är högre än '+(Number.isFinite(nu)?kr(nu):'nuvarande')+' och högst '+STYR_UPPDRAG_BUDGET_MAX+' kr, med högst två decimaler.');return false;}
+ if(!schemaCheck(DRIFT_V3.felkoArgs,args))return false;
+ if(!confirm('Höj budgeten för uppdraget från '+(Number.isFinite(nu)?kr(nu):'okänd')+' till '+kr(ny)+' och kör igen?\n'+(x.t.goal||x.f.mal||id)+'\nDet som redan förbrukats räknas in; omförsöket kan kosta upp till mellanskillnaden. Bara det här uppdraget påverkas.'))return false;
+ styrUpptagen=true;styrMeddela('Höjer uppdragets budget…');
+ let ok=false;
+ try{
+  const hb=await sb.from('agent_tasks').update({budget_sek:ny}).eq('id',id).eq('status','failed').select('id,budget_sek');
+  if(styrSparr(hb.error)){styrMeddela('Budgeten nekades: '+styrSparrText(hb.error));return false;}
+  if(hb.error||!Array.isArray(hb.data)||hb.data.length!==1||hb.data[0].id!==id||Number(hb.data[0].budget_sek)!==ny)throw new Error('obekräftat');
+  const r=await styrAnrop('zeus_felko_atgard',args,d=>schemaCheck(DRIFT_V3.felkoSvar,d)&&d==='kor_igen');
+  if(r.sparr){styrMeddela('Budgeten är höjd till '+kr(ny)+', men Kör igen nekades: '+r.sparr);return false;}
+  styrMeddela('Budgeten är höjd till '+kr(ny)+' och uppdraget är köat igen.');toast(styrMeddelande);ok=true;return true;
+ }catch{styrOsaker=true;styrMeddela(STYR_OBEKRAFTAT);return false;}
+ finally{styrUpptagen=false;if(ok)await vyStyrning(pid);else await styrRita();}
+}
+// ---- leveranssteg (17) ----
+function styrBeslutKontroll(args){return d=>d.steg_id===args.p_steg&&d.lage===args.p_lage&&d.version>args.p_version;}
+async function styrStegSkriv(form){
+ const typ=form.dataset.styrForm,s=styrSteg(form.dataset.styrSteg);
+ if(!s||!styrVisat()||s.project_id!==styrData.pid||String(s.version)!==String(form.dataset.version))return false;
+ const v=n=>styrVarde(form,n);
+ if(typ==='besluta'||typ==='anta'){
+  const anta=typ==='anta',lage=anta?s.lage:v('lage');
+  if(anta?!(s.agarbeslutat&&(Object.keys(s.forslag_detaljer||{}).length||(s.forslag_vantar_pa||[]).length)):lage===s.lage||!Object.hasOwn(STYR_LAGE,lage)||s.status==='klar'||s.status==='kvitterad')return false;
+  const args={p_steg:s.steg_id,p_lage:lage,p_motivering:v('motivering'),p_version:s.version};
+  if(anta)args.p_anta_forslag=true;
+  if(!utvGiltig(STYR_V3.beslutaArgs,args)){styrMeddela('Skriv varför med 10–1000 tecken.');return false;}
+  return styrSkriv({rpc:'zeus_leveranssteg_besluta',args,argsSchema:STYR_V3.beslutaArgs,svarSchema:STYR_V3.beslutaSvar,kontroll:styrBeslutKontroll(args),
+   fraga:anta?'Anta Zeus nya förslag för '+s.titel+'?\nVarför: '+args.p_motivering:'Byt läge för '+s.titel+' till '+STYR_LAGE[lage]+'?\nVarför: '+args.p_motivering,
+   klart:d=>anta?'Zeus förslag är antaget (version '+d.version+').':'Steget är nu '+STYR_LAGE[lage].toLocaleLowerCase('sv-SE')+' (version '+d.version+').'});
+ }
+ if(typ==='komplettera'){
+  if(s.status==='klar')return false;
+  const args={p_steg:s.steg_id,p_lage:'manuellt_godkant',p_motivering:v('motivering'),p_version:s.version,
+   p_detaljer:{ansvarig:v('ansvarig'),instruktion:styrRader(styrFalt(form,'instruktion')?.value),uppskattad_min:styrTalVarde(v('uppskattad_min')),aterkommande:v('aterkommande'),verifiering:v('verifiering')}};
+  if(!utvGiltig(STYR_V3.beslutaArgs,args)){styrMeddela('Fyll i ansvarig, instruktion (3–300 tecken per rad), tid 1–1440 min, verifiering och varför (10–1000 tecken).');return false;}
+  return styrSkriv({rpc:'zeus_leveranssteg_besluta',args,argsSchema:STYR_V3.beslutaArgs,svarSchema:STYR_V3.beslutaSvar,kontroll:styrBeslutKontroll(args),
+   fraga:'Godkänn manuellt arbete för '+s.titel+'?\nAnsvarig: '+args.p_detaljer.ansvarig+'\nCirka '+args.p_detaljer.uppskattad_min+' min '+STYR_ATER[args.p_detaljer.aterkommande]+'\nVarför: '+args.p_motivering,
+   klart:d=>'Det manuella arbetet är godkänt med ditt underlag (version '+d.version+').'});
+ }
+ if(typ==='kvittera'){
+  if(!(s.lage==='manuellt_godkant'&&s.redo&&s.status==='oppen'))return false;
+  const args={p_steg:s.steg_id,p_faktisk_min:styrTalVarde(v('min')),p_resultat:v('resultat'),p_bevis:v('bevis')||null};
+  if(!utvGiltig(STYR_V3.kvitteraArgs,args)){styrMeddela('Ange minuter som heltal 1–1440 och ett resultat på 3–1000 tecken.');return false;}
+  return styrSkriv({rpc:'zeus_leveranssteg_kvittera',args,argsSchema:STYR_V3.kvitteraArgs,svarSchema:STYR_V3.kvitteraSvar,kontroll:d=>d.steg_id===s.steg_id,
+   fraga:'Kvittera '+s.titel+' som utfört?\n'+args.p_faktisk_min+' min · '+args.p_resultat,klart:'Kvitterat. Tiden räknas som ägartid; steget blir klart när det verifieras.'});
+ }
+ if(typ==='verifiera'){
+  if(!(s.status==='kvitterad'||s.lage==='automatiskt'&&s.status!=='klar'&&s.uppdrag_id&&s.uppdrag_status==='completed'))return false;
+  const ok=v('ok')==='1',args={p_steg:s.steg_id,p_ok:ok,p_hur:v('hur')};
+  if(!utvGiltig(STYR_V3.verifieraArgs,args)){styrMeddela('Skriv hur du kontrollerade med 3–300 tecken.');return false;}
+  return styrSkriv({rpc:'zeus_leveranssteg_verifiera',args,argsSchema:STYR_V3.verifieraArgs,svarSchema:STYR_V3.verifieraSvar,kontroll:d=>d.steg_id===s.steg_id&&d.status===(ok?'klar':'oppen'),
+   fraga:(ok?'Verifiera att '+s.titel+' är utfört?':'Underkänn '+s.titel+'? Steget öppnas igen.')+'\n'+args.p_hur,
+   klart:d=>ok?'Steget är klart'+(d.avblockerade.length?'; '+d.avblockerade.length+' steg kan nu utföras.':'.'):'Underkänt. Steget är öppet igen.'});
+ }
+ if(typ==='koppla'){
+  const task=v('task'),u=styrData.uppdrag.data?.rader.find(t=>t.id===task&&t.projekt_id===styrData.pid&&!STYR_MISSLYCKAD.includes(t.status));
+  if(!u||s.lage!=='automatiskt'||s.status==='klar'||s.uppdrag_id&&!STYR_MISSLYCKAD.includes(s.uppdrag_status))return false;
+  const args={p_steg:s.steg_id,p_task:task};
+  return styrSkriv({rpc:'zeus_leveranssteg_koppla_uppdrag',args,argsSchema:STYR_V3.kopplaArgs,svarSchema:STYR_V3.kopplaSvar,kontroll:d=>d.steg_id===s.steg_id&&d.task_id===task,
+   fraga:'Koppla uppdraget '+(u.goal||task)+' till '+s.titel+'?',klart:'Uppdraget är kopplat. Steget kan verifieras när uppdraget är slutfört.'});
+ }
+ return false;
+}
+async function styrPeriod(id,period){
+ const s=styrSteg(id);
+ if(!s||s.status!=='klar'||s.aterkommande==='engang'||s.lage==='blockerat'||period!==s.period+1)return false;
+ const args={p_steg:id,p_period:period};
+ return styrSkriv({rpc:'zeus_leveranssteg_ny_period',args,argsSchema:STYR_V3.periodArgs,svarSchema:STYR_V3.periodSvar,kontroll:d=>d.steg_id===id&&d.period===period,
+  fraga:'Öppna period '+period+' av '+s.titel+'? Tidigare kvitton står kvar.',klart:d=>d.ny?'Period '+d.period+' är öppen.':'Period '+d.period+' var redan öppen.'});
+}
+// Ett eller alla förslag med en bekräftelse. Varje steg prövas mot sin version; ett steg som ändrats
+// under tiden nekas av databasen och hoppas över. Ett obekräftat svar stoppar resten och låser vyn.
+async function styrGodkannForslag(id){
+ const pid=styrVisat();if(!pid)return false;
+ const val=(styrData.steg.data||[]).filter(styrHarForslag).filter(s=>!id||s.steg_id===id);
+ if(!val.length)return false;
+ const lista=val.map(s=>({s,args:{p_steg:s.steg_id,p_lage:s.foreslaget_lage,p_motivering:styrAutoMotivering(s.foreslaget_lage),p_version:s.version}}));
+ if(lista.some(x=>!utvGiltig(STYR_V3.beslutaArgs,x.args)))return false;
+ if(!confirm('Godkänn Zeus förslag?\n\n'+val.map(s=>'• '+s.titel+': '+(STYR_LAGE[s.foreslaget_lage]||s.foreslaget_lage)).join('\n')+'\n\nAutomatiska steg startar; manuella steg blir dina med Zeus instruktion.'))return false;
+ styrUpptagen=true;styrMeddela('Godkänner…');
+ let n=0;const fel=[];
+ try{
+  for(const {s,args} of lista){
+   const r=await styrAnrop('zeus_leveranssteg_besluta',args,d=>schemaCheck(STYR_V3.beslutaSvar,d)&&styrBeslutKontroll(args)(d));
+   if(r.sparr)fel.push(s.titel+': '+r.sparr);else n++;
+  }
+  styrMeddela((n?n+' steg godkända enligt Zeus förslag.':'Inget steg godkändes.')+(fel.length?' Inte godkända: '+fel.join('; ')+'.':''));toast(styrMeddelande);
+ }catch{styrOsaker=true;styrMeddela((n?n+' steg godkändes. ':'')+STYR_OBEKRAFTAT);}
+ finally{styrUpptagen=false;if(!styrOsaker)await vyStyrning(pid);else await styrRita();}
+ return !styrOsaker&&n>0;
+}
+// Låset släpps först när läget är omläst och ägaren intygar att den tidigare åtgärden är kontrollerad.
+async function styrKontrollerat(){
+ if(!styrOsaker||!styrData)return;
+ await vyStyrning(styrData.pid);
+ if(confirm('Läget är nu omläst. Har du kontrollerat om den tidigare åtgärden redan genomförts? Gör inget nytt försök om läget fortfarande är oklart.')){styrOsaker=false;styrMeddela('');await styrRita();}
+}
+
+async function styrFormular(form){
+ const typ=form.dataset.styrForm;
+ if(typ==='mal')return styrMal(form);
+ if(typ==='hoj')return styrHoj(form);
+ if(typ==='scope')return styrScope(form);
+ if(typ==='krav')return styrKrav(form);
+ if(typ==='ubudget')return styrUppdragBudget(form);
+ if(['besluta','anta','komplettera','kvittera','verifiera','koppla'].includes(typ))return styrStegSkriv(form);
+ return false;
+}
+async function styrAtgard(t){
+ const d=t.dataset;
+ if(d.styrAtgard==='kontrollerat')return styrKontrollerat();
+ if(!styrKan())return false;
+ if(d.styrAtgard==='paus')return styrPaus(d.pausa==='true');
+ if(d.styrAtgard==='malbort')return styrMal(null,true);
+ if(d.styrAtgard==='korigen')return styrKorIgen(d.task);
+ if(d.styrAtgard==='period')return styrPeriod(d.steg,Number(d.period));
+ if(d.styrAtgard==='godkann')return styrGodkannForslag(d.steg);
+ if(d.styrAtgard==='godkann-alla')return styrGodkannForslag(null);
+ return false;
+}
+document.addEventListener('submit',e=>{const f=e.target?.closest?.('[data-styr-form]');if(!f)return;e.preventDefault();if(styrKan())styrFormular(f);});
+document.addEventListener('click',e=>{const t=e.target?.closest?.('[data-styr-atgard]');if(!t||t.disabled)return;styrAtgard(t);});
 // ---------- v3: start ----------
 starta();
 
