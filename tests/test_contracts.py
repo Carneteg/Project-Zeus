@@ -579,6 +579,21 @@ class Nyckelkontrollen(unittest.TestCase):
             self.assertIn(f'"{s}"', src)
 
 
+
+class VaxelnsLeverantorerIDatabasen(unittest.TestCase):
+    """190: databasens lista över leverantörer som växeln kan anropa är exakt växelns IMPLEMENTERADE."""
+
+    def test_samma_lista(self):
+        import re as _re
+        root = Path(__file__).resolve().parents[1]
+        ts = (root / "supabase/functions/vaxel/contract.ts").read_text(encoding="utf-8")
+        kod = _re.search(r"export const IMPLEMENTERADE = \[([^\]]*)\]", ts).group(1)
+        kod = [x.strip().strip('"') for x in kod.split(",") if x.strip()]
+        sql = (root / "supabase/migrations/190_modellval_anropbar.sql").read_text(encoding="utf-8")
+        db = _re.search(r"create or replace function zeus_vaxel_implementerade\(\).*?array\[([^\]]*)\]", sql, _re.S).group(1)
+        db = [x.strip().strip("'") for x in db.split(",") if x.strip()]
+        self.assertEqual(kod, db)
+
 if __name__ == "__main__":
     unittest.main()
 
