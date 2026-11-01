@@ -747,7 +747,7 @@
    "ny": "#zeus/vaxeln",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "system.utskick",
@@ -756,7 +756,7 @@
    "ny": "#zeus/installningar",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "system.andringslogg",
@@ -765,7 +765,7 @@
    "ny": "#zeus/installningar",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "system.installningsregister",
@@ -774,7 +774,7 @@
    "ny": "#zeus/installningar",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "zeus.bygglogg",
@@ -828,7 +828,7 @@
    "ny": "#zeus/sa-funkar",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "spec.tradar",

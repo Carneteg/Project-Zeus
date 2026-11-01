@@ -53,6 +53,7 @@ jobs:
           node sites-admin/test-v3-vyer.cjs
           node sites-admin/test-v3-drift.cjs
           node sites-admin/test-v3-vaxeln.cjs
+          node sites-admin/test-v3-installningar.cjs
           node sites-admin/test-v3-utveckling.cjs
           node sites-admin/test-mandat-research.cjs
           node sites-admin/test-leveranssteg.cjs
