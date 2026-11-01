@@ -144,7 +144,8 @@
     "184",
     "185",
     "186",
-    "187"
+    "187",
+    "188"
   ],
   "ej_i_drift": [
     "039",
@@ -153,8 +154,7 @@
     "129",
     "130",
     "131",
-    "132",
-    "188"
+    "132"
   ],
   "driftordning": {
     "131": "Före installation måste även claim_specific_task_ws i migration 158 få samma zeus_uppdrag_projekt_saknas-villkor; annars får 131 inte installeras i drift. Om 172 är installerad ska även zeus_moln_nasta_uppdrag få samma villkor, annars begärs och betalas molnkörningar för uppdrag som inte kan claimas.",
