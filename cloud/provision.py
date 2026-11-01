@@ -7,6 +7,7 @@ existing resources and refuse to adopt another project's root or marker.
 import base64
 import json
 import os
+from pathlib import Path
 import re
 
 from cloud.preview_http import bounded_infrastructure_request as bounded_request
@@ -233,6 +234,73 @@ def prepare(job, *, rpc, github_token, vercel_token, request=bounded_request):
     return {'status':'klar','repo_id':str(repo['id']),'repo_sha':sha,'vercel_project':project['id']}
 
 
+MALL = Path(__file__).resolve().parents[1] / 'projektmall'
+MALL_MAX = 48000
+
+
+def template_files(slug, root=MALL):
+    """Projektmallen (projektmall/) som (sökväg, text) med projektets slug insatt. Bara vanliga
+    textfiler; inga symlänkar, och hela mallen ryms i ett enda anrop."""
+    if not isinstance(slug, str) or not re.fullmatch('[a-z0-9][a-z0-9-]{1,28}[a-z0-9]', slug):
+        raise Blocked('github', 'configuration')
+    files, total = [], 0
+    for p in sorted(Path(root).rglob('*')):
+        if p.is_symlink():
+            raise Blocked('system', 'configuration')
+        if not p.is_file():
+            continue
+        rel = p.relative_to(root).as_posix()
+        if rel == 'ZEUS-PROJECT.json' or '..' in rel.split('/'):
+            raise Blocked('system', 'configuration')
+        text = p.read_text(encoding='utf-8').replace('{{slug}}', slug)
+        total += len(text.encode())
+        files.append((rel, text))
+    if not files or total > MALL_MAX or not any(r == '.github/workflows/ci.yml' for r, _ in files):
+        raise Blocked('system', 'configuration')
+    return files
+
+
+def seed_template(gh, path, job, marker, gate):
+    """Steg 3: projektmarkören och projektmallen (CI, prov, ORDER.md) i en commit ovanpå den enda
+    initiala commiten, med en ref-uppdatering utan force. Byggets nycklar kan aldrig ändra CI;
+    bara provisioneringen har behörigheten Workflows."""
+    gate()
+    status, branch = gh.call(path + '/git/ref/heads/main')
+    head = branch.get('object', {}).get('sha') if isinstance(branch, dict) else None
+    if status != 200 or not _sha(head):
+        gh.denied(status, branch)
+    status, commit = gh.call(path + '/git/commits/' + head)
+    base_tree = commit.get('tree', {}).get('sha') if isinstance(commit, dict) else None
+    if status != 200 or not _sha(base_tree):
+        raise Blocked('github', 'transport')
+    entries = [{'path': rel, 'mode': '100644', 'type': 'blob', 'content': text}
+               for rel, text in template_files(job['slug'])]
+    entries.append({'path': 'ZEUS-PROJECT.json', 'mode': '100644', 'type': 'blob',
+                    'content': json.dumps(marker, sort_keys=True) + '\n'})
+    gate()
+    status, tree = gh.call(path + '/git/trees', method='POST', data={'base_tree': base_tree, 'tree': entries})
+    tree_sha = tree.get('sha') if isinstance(tree, dict) else None
+    if status != 201 or not _sha(tree_sha):
+        gh.denied(status, tree)
+    gate()
+    status, candidate = gh.call(path + '/git/commits', method='POST', data={
+        'message': 'Bind repository to approved Zeus project ' + job['slug'] + ' (projektmall 1)',
+        'tree': tree_sha, 'parents': [head]})
+    candidate_sha = candidate.get('sha') if isinstance(candidate, dict) else None
+    if status != 201 or not _sha(candidate_sha):
+        gh.denied(status, candidate)
+    gate()
+    status, result = gh.call(path + '/git/refs/heads/main', method='PATCH',
+                             data={'sha': candidate_sha, 'force': False})
+    if status in (409, 422):
+        raise Blocked('github', 'conflict')
+    if status != 200:
+        gh.denied(status, result)
+    if not isinstance(result, dict) or result.get('object', {}).get('sha') != candidate_sha:
+        raise Blocked('github', 'transport')
+    return candidate_sha
+
+
 def prepare_own(job, *, gh, gate, vercel_token, request):
     """186: the project's own private repository and a Vercel project bound to the whole repository.
 
@@ -269,13 +337,7 @@ def prepare_own(job, *, gh, gate, vercel_token, request):
         status, commits = gh.call(path + '/commits?sha=main&per_page=2')
         if status != 200 or not isinstance(commits, list) or len(commits) != 1:
             raise Blocked('github', 'conflict')
-        gate()
-        status, result = gh.call(path + '/contents/ZEUS-PROJECT.json', method='PUT', data={
-            'message': 'Bind repository to approved Zeus project ' + job['slug'],
-            'content': base64.b64encode((json.dumps(marker, sort_keys=True) + '\n').encode()).decode(),
-            'branch': 'main'})
-        if status not in (201, 409, 422):
-            gh.denied(status, result)
+        seed_template(gh, path, job, marker, gate)
         status, content = gh.call(path + '/contents/ZEUS-PROJECT.json?ref=main')
         try:
             if status != 200 or _json(base64.b64decode(content['content']), 1024) != marker:

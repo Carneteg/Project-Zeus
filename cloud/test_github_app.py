@@ -40,7 +40,7 @@ class GitHubAppTests(unittest.TestCase):
         token = installation_token('zeus-projekt', '12345', KEY, request=self.request, sign=fake_sign, now=1000)
         self.assertTrue(token.startswith('ghs_'))
         body = self.calls[-1][3]
-        self.assertEqual(body['permissions'], {'administration': 'write', 'contents': 'write', 'metadata': 'read'})
+        self.assertEqual(body['permissions'], {'administration': 'write', 'contents': 'write', 'workflows': 'write', 'metadata': 'read'})
         token = installation_token('zeus-projekt', '12345', KEY, permissions={'contents': 'write'},
                                    repositories=['poddar'], request=self.request, sign=fake_sign, now=1000)
         self.assertEqual(self.calls[-1][3], {'permissions': {'contents': 'write'}, 'repositories': ['poddar']})

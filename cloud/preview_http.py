@@ -96,7 +96,10 @@ def bounded_infrastructure_request(host, path, headers, maximum, *, method='GET'
     if method == 'PATCH':
         try:
             payload=_json(body,1024)
-            if (host!='api.github.com' or path!='/repos/Carneteg/zeus-produkter/git/refs/heads/main'
+            # Steg 3: också main i ett projekts eget repo (projektmallen), aldrig Carneteg.
+            own=re.fullmatch(r'/repos/([A-Za-z0-9][A-Za-z0-9-]{0,38})/[a-z0-9][a-z0-9-]{1,28}[a-z0-9]/git/refs/heads/main', path or '')
+            if (host!='api.github.com' or not (path=='/repos/Carneteg/zeus-produkter/git/refs/heads/main'
+                    or (own and own.group(1).lower()!='carneteg'))
                     or set(payload)!={'sha','force'} or payload['force'] is not False
                     or not isinstance(payload['sha'],str) or not re.fullmatch('[0-9a-f]{40}',payload['sha'])):
                 raise ValueError()

@@ -168,6 +168,16 @@ Flödet startar kodagenten i projektrepot med ordern och växeladaptern. Däreft
 - **Växeln följer orderns modellval** (`orderLock` i `vaxel/core.ts`). För ett uppdrag med en order i `byggs` gäller byggarens val för kodklasserna. I `granskas` gäller granskarens val för `granska`. Kräver en ny driftsättning av växeln (eget ja).
 - Ingen migration behövs. 185–189 räcker.
 
+**Projektmallen (2b punkt 6), byggd 2026-11-01.** Mallen ligger i `projektmall/` i Project-Zeus. När provisioneringen skapar ett projektrepo skrivs projektmarkören och hela mallen i en enda commit ovanpå den initiala, med en ref-uppdatering utan force (`seed_template` i `cloud/provision.py`). Mallen innehåller:
+- `.github/workflows/ci.yml`, som kör `npm ci --ignore-scripts` och `npm test` i samma fästa Node-image som byggarens container, med `contents: read` och utan nycklar;
+- `package.json` och `package-lock.json`;
+- `tests/mall.test.js`;
+- `index.html`;
+- `ORDER.md`;
+- `README.md`.
+
+Bara provisioneringens nyckel har behörigheten Workflows. Byggets nycklar har den aldrig, så byggaren kan inte ändra CI.
+
 ### Steg 3b. Kommandobryggan: byggplan och order
 - Under projektet visas byggplanen med delarna och en knapp: **Godkänn byggplanen**. Det är det enda Tobias behöver göra.
 - Därefter visas varje order: mål, status (planerad, byggs, granskas, godkänd, underkänd eller stoppad), kostnad, granskningens motivering och länk till grenen och förhandsvisningen.
@@ -177,7 +187,7 @@ Flödet startar kodagenten i projektrepot med ordern och växeladaptern. Däreft
 ### Steg 4. Tobias del (ingen kod)
 1. **Skapa en GitHub-organisation**, gratisplanen räcker, till exempel `zeus-projekt`. Den ska bara innehålla projektens repon.
 2. **Skapa GitHub-appen** "Zeus byggare" under organisationen. Inställningar:
-   - Behörigheter: **Administration: Read and write** (skapa repon), **Contents: Read and write** (pusha grenar), **Pull requests: Read and write** (öppna och merga orderns PR), **Checks: Read** och **Commit statuses: Read** (läsa projektets CI) samt **Metadata: Read**. Inget annat. Byggets nycklar begränsas i varje körning till ett repo och till det steget behöver; Administration används bara av provisioneringen.
+   - Behörigheter: **Administration: Read and write** (skapa repon), **Contents: Read and write** (pusha grenar), **Pull requests: Read and write** (öppna och merga orderns PR), **Checks: Read** och **Commit statuses: Read** (läsa projektets CI), **Workflows: Read and write** (bara provisioneringen, för projektmallens CI) samt **Metadata: Read**. Inget annat. Byggets nycklar begränsas i varje körning till ett repo och till det steget behöver; Administration används bara av provisioneringen.
    - Webhook: av.
    - Installation: bara på den nya organisationen, "All repositories".
    - Claude skriver en steg-för-steg-guide i samband med PR:en för steg 1b.
