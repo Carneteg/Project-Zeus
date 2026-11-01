@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_roadmap.row.v1.json",
+  "title": "Vy zeus_roadmap: byggt, pågår, väntar och planerat (194)",
+  "description": "Bara ägaren (security_invoker och RLS). kalla post: Zeus egna poster som Claude håller aktuella. kalla byggplan: projektets godkända byggplan del för del, läget ur senaste byggordern. kalla beslut: väntande frågor i beslutskön. Sites: order kolumn, ordning.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "niva",
+    "kolumn",
+    "rubrik",
+    "ordning",
+    "kalla"
+  ],
+  "properties": {
+    "niva": {
+      "enum": [
+        "zeus",
+        "projekt"
+      ]
+    },
+    "project_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "kolumn": {
+      "enum": [
+        "byggt",
+        "pagar",
+        "vantar",
+        "planerat"
+      ]
+    },
+    "rubrik": {
+      "type": "string"
+    },
+    "detalj": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "lank": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ordning": {
+      "type": "integer"
+    },
+    "kalla": {
+      "enum": [
+        "post",
+        "byggplan",
+        "beslut"
+      ]
+    },
+    "tid": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    }
+  }
+}
