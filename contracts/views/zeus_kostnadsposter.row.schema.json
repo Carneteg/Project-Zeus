@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_kostnadsposter.row.v1.json",
+  "title": "Vy zeus_kostnadsposter: kostnadsposter med projekt (192)",
+  "description": "Bara ägaren. Exakt de poster som zeus_manad_kostnad räknar (i_budget true) plus GitHub-minuter för molnkörningar (kalla github, i_budget false, räknas inte mot taket). project_id tas från posten, annars uppdraget, annars byggordern som uppdraget kör.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kalla",
+    "post_id",
+    "tid",
+    "belopp_sek",
+    "i_budget"
+  ],
+  "properties": {
+    "kalla": {
+      "enum": [
+        "ai",
+        "modul",
+        "uppdrag",
+        "kop",
+        "pilot",
+        "github"
+      ]
+    },
+    "post_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "tid": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "belopp_sek": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "workspace_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "project_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "i_budget": {
+      "type": "boolean"
+    }
+  }
+}

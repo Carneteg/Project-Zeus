@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/views/zeus_agarbeslut.row.v1.json",
   "title": "Tabell zeus_agarbeslut: beslutskön (183)",
-  "description": "Bara ägaren läser (RLS). Claude och agenterna ställer frågan med zeus_agarbeslut_skapa; ägaren svarar med zeus_agarbeslut_svara; den som verkställer skriver resultatet. status: vantar, ja, nej, verkstalld, misslyckad eller inaktuell. Sites: order skapad_at desc.",
+  "description": "Bara ägaren läser (RLS). Claude och agenterna ställer frågan med zeus_agarbeslut_skapa; ägaren svarar med zeus_agarbeslut_svara; den som verkställer skriver resultatet. status: vantar, ja, nej, verkstalld, misslyckad eller inaktuell. Sites: order skapad_at desc. 189: byggplan_id (ett ja godkänner byggplanen). 192: project_id (projektet frågan hör till; null = Zeus), forfaller_at och prioritet (hog, normal, lag).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -116,6 +116,34 @@
       "type": [
         "string",
         "null"
+      ]
+    },
+    "byggplan_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "project_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "forfaller_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "prioritet": {
+      "enum": [
+        "hog",
+        "normal",
+        "lag"
       ]
     }
   }

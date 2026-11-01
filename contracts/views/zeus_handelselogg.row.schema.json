@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_handelselogg.row.v1.json",
+  "title": "Vy zeus_handelselogg: vem, när, vad och kostnad (192)",
+  "description": "Bara ägaren. Befintliga loggar i en ström: ägarens svar och verkställandet i beslutskön, inställningsändringar, styrelseärenden, budgetbeslut, eskaleringar, byggordrar som avslutats och molnkörningar. Läser bara. Sites: order tid desc.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "tid",
+    "niva",
+    "typ",
+    "rubrik",
+    "aktor",
+    "kalla_id"
+  ],
+  "properties": {
+    "tid": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "niva": {
+      "enum": [
+        "projekt",
+        "zeus"
+      ]
+    },
+    "project_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "typ": {
+      "enum": [
+        "beslut",
+        "verkstallt",
+        "installning",
+        "styrelse",
+        "budget",
+        "eskalering",
+        "byggorder",
+        "molnkorning"
+      ]
+    },
+    "rubrik": {
+      "type": "string"
+    },
+    "detalj": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "kostnad_sek": {
+      "type": [
+        "number",
+        "string",
+        "null"
+      ]
+    },
+    "aktor": {
+      "type": "string"
+    },
+    "kalla_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+  }
+}
