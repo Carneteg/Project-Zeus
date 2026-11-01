@@ -157,7 +157,8 @@
     "129",
     "130",
     "131",
-    "132"
+    "132",
+    "192"
   ],
   "driftordning": {
     "131": "Före installation måste även claim_specific_task_ws i migration 158 få samma zeus_uppdrag_projekt_saknas-villkor; annars får 131 inte installeras i drift. Om 172 är installerad ska även zeus_moln_nasta_uppdrag få samma villkor, annars begärs och betalas molnkörningar för uppdrag som inte kan claimas.",
@@ -197,6 +198,7 @@
     "188": "Kör efter 187. Molnet väljer och startar byggordrar: zeus_moln_korningar.byggorder_id, zeus_moln_nasta_bygge, zeus_byggorder_uppdrag, zeus_moln_begar_bygge_intern, zeus_moln_bygge_start och triggern zeus_byggorder_folj_uppdrag; 172:s zeus_moln_korningar_guard, zeus_moln_begar_intern och zeus_moln_dispatch ersätts (zeus-uppdrag först som förut, workflow per körning). Inställningen bygge.molnet är av; den slås på först när zeus-project-build.yml finns i main (steg 3) och organisationen med appen finns (steg 4). Självtest zeus_selftest_moln_bygge 10/10; 172:s och 174:s självtest oförändrade.",
     "189": "Kör efter 188. Zeus beslutsloop och lärande: inställningarna bygge.planera_auto (av) och bygge.modellval_auto (på), zeus_agarbeslut.byggplan_id, zeus_byggplan_godkann_intern (185/186:s godkännande utan ägarkontroll, anropas av zeus_byggplan_godkann och av triggern zeus_byggplan_fran_beslutsko), automatiskt modellval för nya byggordrar (zeus_byggorder_valj_auto, triggern zeus_byggorder_ny_valj), återkoppling till zeus_vaxel_log.godkand (zeus_byggorder_aterkoppla), lärdomar i zeus_byggorder_mal och planeringen (zeus_byggplan_planera, pg_cron varje timme, zeus_byggplan_ur_uppdrag). 187:s zeus_byggorder_valj_modell och zeus_selftest_modellval ersätts. Självtest zeus_selftest_beslutsloop.",
     "190": "Kör efter 189. Zeus väljer bara modeller som växeln kan anropa för projekt: zeus_vaxel_implementerade (samma lista som IMPLEMENTERADE i vaxel/contract.ts), zeus_modell_anropbar (kod, aktiv leverantör, aktivt pris utan abonnemang, tillåten i projekt och en fungerande nyckel i arbetsytan projekt), zeus_granskare_valbar och zeus_granskare_kandidater (granskaren även ur andra klassers routning). 187:s zeus_modell_valbar och zeus_modell_forslag, 189:s zeus_byggorder_valj_modell och zeus_byggorder_valj_auto samt 188:s zeus_moln_nasta_bygge ersätts. Nytt omval zeus_byggorder_omval (pg_cron 'zeus-byggorder-omval' 47 * * * * och en gång vid driften). Självtesterna zeus_selftest_byggorder, _modellval, _beslutsloop och _moln_bygge får testnycklar för projekt (zeus_testhjalp_projekt_nycklar) och anropbart urval. Självtest zeus_selftest_modellval_anropbar 8/8.",
-    "191": "Kör efter 190. Fast search_path (tom) för konstantfunktionerna zeus_vaxel_implementerade, zeus_moln_timeout_min och zeus_moln_omforsokbar (advisors function_search_path_mutable). Inga resultat ändras. Självtest zeus_selftest_search_path_konstanter 2/2."
+    "191": "Kör efter 190. Fast search_path (tom) för konstantfunktionerna zeus_vaxel_implementerade, zeus_moln_timeout_min och zeus_moln_omforsokbar (advisors function_search_path_mutable). Inga resultat ändras. Självtest zeus_selftest_search_path_konstanter 2/2.",
+    "192": "Kör efter 191 och efter att PR:en med kontrakten är mergad (Kommandobryggans gamla sida läser zeus_agarbeslut med det nya radkontraktet). Kommandobryggan v3 skiva 1: zeus_agarbeslut.project_id, forfaller_at och prioritet, triggern zeus_agarbeslut_projekt_fran_plan, zeus_agarbeslut_markera (bara agenter) och vyerna zeus_beslutsko, zeus_kostnadsposter, zeus_cell_ekonomi och zeus_handelselogg (security_invoker). Fyller project_id för befintliga frågor om en byggplan; inga värden ändras. Självtest zeus_selftest_beslutsko_ekonomi 5/5."
   }
 }

@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_beslutsko.row.v1.json",
+  "title": "Vy zeus_beslutsko: allt som väntar på ägaren (192)",
+  "description": "Bara ägaren (security_invoker och RLS). En rad per väntande beslut ur alla köer. kalla säger vilken kö; svar är den RPC eller tabell som dagens sida redan svarar med. niva: projekt när beslutet hör till ett projekt, annars zeus. Sites: order prioritet, forfaller_at, skapad_at.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kalla",
+    "id",
+    "niva",
+    "rubrik",
+    "prioritet",
+    "skapad_at",
+    "svar"
+  ],
+  "properties": {
+    "kalla": {
+      "enum": [
+        "agarbeslut",
+        "styrelse",
+        "godkannande",
+        "ide",
+        "leveranssteg",
+        "bestallning",
+        "eskalering",
+        "budget"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "niva": {
+      "enum": [
+        "projekt",
+        "zeus"
+      ]
+    },
+    "project_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "projekt": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "rubrik": {
+      "type": "string"
+    },
+    "beskrivning": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "prioritet": {
+      "enum": [
+        "hog",
+        "normal",
+        "lag"
+      ]
+    },
+    "forfaller_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "belopp_sek": {
+      "type": [
+        "number",
+        "string",
+        "null"
+      ]
+    },
+    "skapad_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "svar": {
+      "enum": [
+        "zeus_agarbeslut_svara",
+        "board_requests",
+        "agent_approvals",
+        "zeus_ide_besluta",
+        "zeus_leveranssteg_besluta",
+        "zeus_bygg_godkann",
+        "zeus_eskalering_svara",
+        "zeus_budget_besluta"
+      ]
+    }
+  }
+}

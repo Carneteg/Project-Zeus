@@ -144,7 +144,11 @@
     "zeus_fordelning_forslag",
     "zeus_fordelning_beslut",
     "zeus_fordelning_utfall",
-    "zeus_agarbeslut"
+    "zeus_agarbeslut",
+    "zeus_beslutsko",
+    "zeus_cell_ekonomi",
+    "zeus_handelselogg",
+    "zeus_kostnadsposter"
   ],
   "forbidden": [
     "zeus_secrets",
