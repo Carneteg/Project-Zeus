@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Zeus · Kommandobryggan</title>
+<meta name="description" content="Kommandobryggan v3: projekten och Zeus på var sitt ställe.">
+<style id="v3-tokens">/*@include css/00-tokens.css*/</style>
+<style id="v3-base">/*@include css/01-base.css*/</style>
+</head>
+<body>
+<a class="hoppa" href="#innehall">Hoppa till innehållet</a>
+
+<header class="topp">
+  <a class="marke" href="#hem"><span aria-hidden="true">ϟ</span> Kommandobryggan</a>
+  <span class="topp-status" id="synk" role="status" aria-live="polite">Inte ansluten</span>
+  <div class="topp-hoger">
+    <a href="#fraga" class="knapp-lank">Fråga Zeus</a>
+    <a href="#zeus" class="nodstopp-lank" aria-label="Nödstopp: körstatus och stoppknapp under Zeus läge och drift">Nödstopp</a>
+    <span id="vem" class="dampad"></span>
+    <button id="loggaUt" type="button" hidden>Logga ut</button>
+  </div>
+</header>
+
+<section id="inloggning" class="inloggning" aria-labelledby="inloggningRubrik" hidden>
+  <h1 id="inloggningRubrik">Logga in i Kommandobryggan</h1>
+  <p class="dampad">Använd ditt befintliga Zeus-konto. Bara ägaren har åtkomst.</p>
+  <label for="epost">E-post</label>
+  <input id="epost" type="email" autocomplete="email" placeholder="din@epost.se" />
+  <label for="losenord">Lösenord</label>
+  <input id="losenord" type="password" autocomplete="current-password" placeholder="Lösenord" />
+  <div class="rad">
+    <button id="loggaIn" type="button" class="primar">Logga in</button>
+    <button id="skickaLank" type="button">Skicka inloggningslänk</button>
+  </div>
+  <p id="inloggningMeddelande" class="dampad" role="status" aria-live="polite"></p>
+</section>
+
+<div id="app" class="app" hidden>
+  <nav id="meny" class="meny" aria-label="Huvudmeny"></nav>
+  <main id="innehall" class="innehall" tabindex="-1">
+    <p class="vy-niva" id="vyNiva"></p>
+    <h1 id="vyRubrik">Hem</h1>
+    <p id="vyBeskrivning" class="dampad"></p>
+    <div id="vy" aria-live="polite"></div>
+  </main>
+</div>
+
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+<script type="module">
+/*@include js*/
+</script>
+</body>
+</html>

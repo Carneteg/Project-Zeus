@@ -1,0 +1,76 @@
+// ---------- v3: rutter och meny i tre nivåer ----------
+// Global gäller båda. Projekt (grön) är cellerna. Zeus · systemet (blålila) är kontrollplanet.
+// Ingen projektvy visar Zeus inställningar och ingen Zeus-vy visar projektdata.
+const NIVAER={global:'Global',projekt:'Projekt',zeus:'Zeus · systemet'};
+const RUTTER=[
+ {id:'hem',niva:'global',etikett:'Hem',beskrivning:'Beställ, se vad som väntar och hur det går för projekten.'},
+ {id:'beslut',niva:'global',etikett:'Beslutskö',beskrivning:'Alla beslut som väntar på dig, från projekten och från Zeus.'},
+ {id:'ekonomi',niva:'global',etikett:'Ekonomi',beskrivning:'Kostnad, budget och netto, uppdelat på projekt och Zeus.'},
+ {id:'arkiv',niva:'global',etikett:'Arkiv',beskrivning:'Avslagna idéer, stoppade projekt och avbrutet arbete.'},
+ {id:'fraga',niva:'global',etikett:'Fråga Zeus',beskrivning:'Fråga med text eller röst.'},
+ {id:'portfolj',niva:'projekt',etikett:'Portfölj',beskrivning:'Alla projekt, deras steg, budget och netto.'},
+ {id:'ideer',niva:'projekt',etikett:'Idéer',beskrivning:'Idétratten från underlag till godkänd version.'},
+ {id:'kunder',niva:'projekt',etikett:'Kunder',beskrivning:'Utskick, målgrupper och svar.'},
+ {id:'byggkarta',niva:'projekt',etikett:'Byggkarta',beskrivning:'Vad som byggs i varje projekt.'},
+ {id:'projekt/arbetsrum',niva:'projekt',etikett:'Arbetsrum',cell:true,beskrivning:'Samtal, agentens arbete och resultat för projektet.'},
+ {id:'projekt/styrning',niva:'projekt',etikett:'Styrning',cell:true,beskrivning:'Plan, steg, mål, budget och mandat för projektet.'},
+ {id:'projekt/agent',niva:'projekt',etikett:'Agent',cell:true,beskrivning:'Modell, instruktioner och verktyg för projektets agent.'},
+ {id:'projekt/underhuven',niva:'projekt',etikett:'Under huven',cell:true,beskrivning:'Filer, versioner, nycklar och rapporter för projektet.'},
+ {id:'projekt/drift',niva:'projekt',etikett:'Drift',cell:true,beskrivning:'Publicering, intäkt, besök och utskick för projektet.'},
+ {id:'zeus',niva:'zeus',etikett:'Läge och drift',beskrivning:'Körstatus, nödstopp, felkö, köragenter och scheman. Bara Zeus egen hälsa.'},
+ {id:'zeus/vaxeln',niva:'zeus',etikett:'Växeln och leverantörer',beskrivning:'Nycklar, modellval, routning och priser.'},
+ {id:'zeus/utveckling',niva:'zeus',etikett:'Utveckling av Zeus',beskrivning:'Bygglogg, förslag, rådet och Zeus egna uppdrag.'},
+ {id:'zeus/installningar',niva:'zeus',etikett:'Inställningar',beskrivning:'Hela inställningsregistret och ändringsloggen.'},
+ {id:'zeus/sa-funkar',niva:'zeus',etikett:'Så funkar Zeus',beskrivning:'Hur Zeus går från idé till försäljning.'}
+];
+const RUTT=Object.fromEntries(RUTTER.map(r=>[r.id,r]));
+const UUID='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const CELL_HASH=new RegExp('^projekt/('+UUID+')(?:/(arbetsrum|styrning|agent|underhuven|drift))?$');
+// Hash -> {rutt, projekt}. Okända adresser leder till Hem.
+function tolkaHash(hash){
+ const id=String(hash||'').replace(/^#/,'');
+ const cell=CELL_HASH.exec(id);
+ if(cell)return {rutt:RUTT['projekt/'+(cell[2]||'arbetsrum')],projekt:cell[1]};
+ if(Object.hasOwn(RUTT,id)&&!RUTT[id].cell)return {rutt:RUTT[id],projekt:null};
+ return {rutt:RUTT.hem,projekt:null};
+}
+let valtProjekt=null;
+function ruttHref(r,projekt){return '#'+(r.cell?(projekt?'projekt/'+projekt+'/'+r.id.split('/')[1]:'portfolj'):r.id);}
+function ritaMeny(aktiv){
+ const delar=[];
+ for(const niva of Object.keys(NIVAER)){
+  if(niva!=='global')delar.push('<p class="meny-rubrik '+niva+'">'+esc(NIVAER[niva])+'</p>');
+  for(const r of RUTTER.filter(x=>x.niva===niva)){
+   if(r.cell&&!valtProjekt)continue;
+   const på=r===aktiv;
+   delar.push('<a class="niva-'+niva+(r.cell?' cell':'')+'" href="'+ruttHref(r,valtProjekt)+'"'+(på?' aria-current="page"':'')+'>'+esc(r.etikett)+(r.id==='beslut'?'<span class="antal num" id="beslutAntal" hidden></span>':'')+'</a>');
+  }
+ }
+ $('meny').innerHTML=delar.join('');
+}
+// Paritetslistan visar på varje vy som inte är byggd än var funktionen finns i dag.
+let PARITET=null;
+async function laddaParitet(){
+ if(PARITET)return PARITET;
+ try{const r=await fetch('/v3/PARITET.json');PARITET=r.ok?(await r.json()).rader:[];}catch{PARITET=[];}
+ return PARITET;
+}
+async function ritaVy(r){
+ const rader=(await laddaParitet()).filter(p=>p.ny==='#'+r.id&&p.status!=='struken');
+ const kvar=rader.filter(p=>p.status==='ej_byggd');
+ $('vy').innerHTML='<section class="kort"><h2>Byggs i skiva '+esc(String(Math.min(...rader.map(p=>p.skiva).concat(9))))+'</h2>'
+  +'<div class="flytt"><p>'+(kvar.length?'Tills vidare finns det här i nuvarande Kommandobryggan:':'Allt här är byggt.')+'</p><ul>'
+  +kvar.map(p=>'<li>'+esc(p.funktion)+(p.idag&&!p.idag.includes('<')?' · <a href="/'+esc(p.idag)+'">öppna i nuvarande sida</a>':p.idag?'':' · nytt i v3')+'</li>').join('')
+  +'</ul></div></section>';
+}
+async function visaRutt(hash,fokus=false){
+ const {rutt,projekt}=tolkaHash(hash);
+ if(projekt)valtProjekt=projekt;
+ ritaMeny(rutt);
+ const n=$('vyNiva');n.textContent=NIVAER[rutt.niva];n.className='vy-niva '+rutt.niva;
+ $('vyRubrik').textContent=rutt.etikett;$('vyBeskrivning').textContent=rutt.beskrivning;
+ document.title=rutt.etikett+' · Kommandobryggan';
+ await ritaVy(rutt);
+ if(fokus)$('innehall').focus?.();
+}
+window.addEventListener('hashchange',()=>visaRutt(location.hash,true));
