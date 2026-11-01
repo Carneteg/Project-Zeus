@@ -136,29 +136,35 @@ class GitHub:
         return v['number'], v.get('html_url')
 
     def ci(self, sha):
-        """('gron'|'rod'|'vantar'|'ingen', [rader]) för alla check runs och statusar på sha."""
+        """('gron'|'rod'|'vantar'|'ingen', [rader]) för projektets egen CI på sha.
+
+        Bara check runs från GitHub Actions (projektmallens ci.yml) avgör. Andra appars check runs och
+        commit-statusar, till exempel Vercels förhandsvisning, redovisas som information men avgör inte:
+        Vercel vägrar bygga commits från appen Zeus byggare eftersom den inte är medlem i teamet, och en
+        förhandsvisning är inte projektets prov.
+        """
         status, runs = self.call('GET', f'/commits/{sha}/check-runs?per_page=100')
         s2, comb = self.call('GET', f'/commits/{sha}/status')
         if status != 200 or s2 != 200 or not isinstance(runs, dict) or not isinstance(comb, dict):
             return 'vantar', ['CI kunde inte läsas']
-        rader, vantar, rod = [], False, False
+        rader, info, vantar, rod, egna = [], [], False, False, 0
         for r in runs.get('check_runs') or []:
             namn, st, slut = str(r.get('name'))[:80], r.get('status'), r.get('conclusion')
+            app = (r.get('app') or {}).get('slug') if isinstance(r.get('app'), dict) else None
+            if app not in (None, 'github-actions'):
+                info.append(f'{namn} ({app}, avgör inte): {slut or st}')
+                continue
+            egna += 1
             rader.append(f'{namn}: {slut or st}')
             if st != 'completed':
                 vantar = True
             elif slut not in ('success', 'neutral', 'skipped'):
                 rod = True
         for s in comb.get('statuses') or []:
-            namn, st = str(s.get('context'))[:80], s.get('state')
-            rader.append(f'{namn}: {st}')
-            if st == 'pending':
-                vantar = True
-            elif st != 'success':
-                rod = True
-        if not rader:
-            return 'ingen', rader
-        return ('vantar' if vantar else 'rod' if rod else 'gron'), rader
+            info.append(f"{str(s.get('context'))[:80]} (status, avgör inte): {s.get('state')}")
+        if not egna:
+            return 'ingen', rader + info
+        return ('vantar' if vantar else 'rod' if rod else 'gron'), rader + info
 
     def merge(self, number, sha, title):
         status, v = self.call('PUT', f'/pulls/{number}/merge',

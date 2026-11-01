@@ -27,6 +27,7 @@ def sh(*cmd, cwd=None):
 class FakeGitHub:
     def __init__(self, ci='success', merge=200):
         self.ci, self.merge_status, self.anrop = ci, merge, []
+        self.andra_runs, self.statuses = [], []
 
     def __call__(self, method, path, headers, body, maximum):
         assert headers['Authorization'].startswith('Bearer tok-'), headers
@@ -34,10 +35,11 @@ class FakeGitHub:
         if method == 'POST' and path.endswith('/pulls'):
             return 201, json.dumps({'number': 7, 'html_url': 'https://github.com/x/pull/7'}).encode()
         if path.endswith('/check-runs?per_page=100'):
-            runs = [] if self.ci is None else [{'name': 'test', 'status': 'completed', 'conclusion': self.ci}]
-            return 200, json.dumps({'check_runs': runs}).encode()
+            runs = [] if self.ci is None else [{'name': 'test', 'status': 'completed', 'conclusion': self.ci,
+                                                'app': {'slug': 'github-actions'}}]
+            return 200, json.dumps({'check_runs': runs + self.andra_runs}).encode()
         if path.endswith('/status'):
-            return 200, b'{"statuses":[]}'
+            return 200, json.dumps({'statuses': self.statuses}).encode()
         if method == 'PUT' and path.endswith('/merge'):
             return self.merge_status, json.dumps({'merged': self.merge_status == 200, 'sha': 'f' * 40}).encode()
         return 404, b'{}'
@@ -128,6 +130,30 @@ class Flodet(unittest.TestCase):
         self.assertEqual(granskare.anrop, [])
         self.assertIn('CI är röd', db.rpcs[-1][1]['p_motivering'])
         self.assertNotIn('PUT', [m for m, _, _ in gh.anrop])
+
+    def test_bara_projektets_egen_ci_avgor(self):
+        # Polymorphic del 1 (2026-11-01): projektets test var grönt men Vercel nekade commits från
+        # zeus-byggare (inte medlem i teamet). Tre försök underkändes för det. Vercel ska inte avgöra.
+        gh = FakeGitHub(ci='success')
+        gh.statuses = [{'context': 'Vercel', 'state': 'failure'}]
+        gh.andra_runs = [{'name': 'Vercel Preview Comments', 'status': 'completed', 'conclusion': 'failure',
+                          'app': {'slug': 'vercel'}}]
+        lage, rader = pp.GitHub('zeus-projekt/polymorphic', 'tok-x', gh).ci('a' * 40)
+        self.assertEqual(lage, 'gron')
+        self.assertIn('test: success', rader)
+        self.assertTrue(any('Vercel' in r and 'avgör inte' in r for r in rader))
+
+    def test_rod_egen_ci_ar_rod_aven_om_andra_ar_grona(self):
+        gh = FakeGitHub(ci='failure')
+        gh.statuses = [{'context': 'Vercel', 'state': 'success'}]
+        self.assertEqual(pp.GitHub('zeus-projekt/polymorphic', 'tok-x', gh).ci('a' * 40)[0], 'rod')
+
+    def test_bara_andras_status_ar_ingen_ci(self):
+        gh = FakeGitHub(ci=None)
+        gh.statuses = [{'context': 'Vercel', 'state': 'success'}]
+        gh.andra_runs = [{'name': 'Vercel Preview Comments', 'status': 'completed', 'conclusion': 'success',
+                          'app': {'slug': 'vercel'}}]
+        self.assertEqual(pp.GitHub('zeus-projekt/polymorphic', 'tok-x', gh).ci('a' * 40)[0], 'ingen')
 
     def test_ingen_ci_underkanns(self):
         clock = iter(range(0, 10000, 100))
