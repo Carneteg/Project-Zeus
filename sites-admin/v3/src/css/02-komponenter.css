@@ -139,3 +139,46 @@ label.ide-kryss,.ide-falt label.ide-kryss{flex-direction:row;align-items:center;
 .ide-karta-svg .sk-finns rect{fill:var(--projekt-bg);stroke:var(--projekt)}
 .ide-karta-svg .sk-delvis rect{fill:var(--varning-bg);stroke:var(--varning)}
 .ide-karta-svg .sk-saknas rect{fill:var(--fel-bg);stroke:var(--fel);stroke-dasharray:4 3}
+/* Portfölj, Byggkarta och Arkiv (skiva 3a) */
+table.pf-tabell{min-width:860px}table.pf-tabell td{vertical-align:middle}
+table.pf-tabell tbody tr{cursor:pointer}table.pf-tabell tbody tr:hover{background:var(--yta-2)}
+.pf-namn a{font-weight:600;color:var(--text);text-decoration:none}.pf-namn a:hover{text-decoration:underline}
+.pf-namn small{display:block;color:var(--dampad);font-size:12px;max-width:26ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-fas{display:flex;gap:3px;align-items:center}.pf-fas i{width:12px;height:6px;border-radius:2px;background:var(--kant)}
+.pf-fas i.klar{background:var(--projekt)}.pf-fas i.nu{background:var(--lank)}
+.pf-fas-text{display:block;font-size:12px;color:var(--dampad);margin-top:3px;white-space:nowrap}.pf-fas-text b{color:var(--text)}
+.pf-varning{display:block;color:var(--varning);font-size:12px;margin-top:2px}
+.pf-nasta{font-size:13px;max-width:30ch}.pf-nasta.du{color:var(--varning);font-weight:600}
+.pf-not{color:var(--varning);font-size:13px}
+.bk-tal .varde{font-size:22px}
+.bk-karta{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}.roadmap-rubrik.fel{color:var(--fel)}
+.roadmap li .bk-projekt{align-self:flex-start;text-decoration:none;font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ark-huvud{justify-content:space-between}.ark-huvud p{flex:1 1 320px;margin:0}
+.ark-post{border-top:1px solid var(--kant)}.ark-post>summary{justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:6px 0}
+.ark-titel{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}.ark-nar{display:inline-flex;gap:8px;align-items:center}
+.ark-kropp{padding:0 0 14px;font-size:14px;min-width:0;overflow-wrap:anywhere}.ark-kropp p{margin:6px 0}.ark-kropp code{word-break:break-all}
+.ark-bedomning{list-style:none;margin:8px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.ark-bedomning li{border:1px solid var(--kant);border-radius:var(--radie-s);padding:8px 10px;display:flex;flex-direction:column;gap:2px;font-size:13px}
+/* Kunder: utskick per projekt (grön nivå), de tre mejlen och svar att hantera. */
+.kund-oversikt{border-top:3px solid var(--projekt)}.kund-oversikt .rad h2{margin:0}.kund-oversikt .rad button{margin-left:auto}
+.kund-yta{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:0 16px;align-items:start}
+.kund-yta>.kort{min-width:0}
+.kund-lista{display:flex;flex-direction:column;gap:8px}
+.kund-kampanj{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:10px 12px;min-width:0;overflow-wrap:anywhere;height:auto}
+.kund-kampanj[aria-pressed="true"]{border-color:var(--projekt);box-shadow:inset 3px 0 0 var(--projekt);background:var(--projekt-bg)}
+.kund-huvud h2{margin:0;overflow-wrap:anywhere}.kund-lank{margin-left:auto;font-size:14px}
+.kund-info{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 16px;overflow-wrap:anywhere}.kund-info p{margin:4px 0}
+.kund-tal{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:14px}
+.kund-tal div{border:1px solid var(--kant);border-radius:var(--radie-s);padding:8px 10px;display:flex;flex-direction:column;gap:2px;font-size:12px}
+.kund-tal b{font-family:var(--mono);font-size:15px;font-weight:500}
+.kund-mejl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kund-mejl>div{background:var(--bg);border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 12px;min-width:0}
+.kund-mejl h4{margin:0 0 6px;font-size:13px;color:var(--dampad)}.kund-amne{margin:0 0 6px;font-weight:600;overflow-wrap:anywhere}
+.kund-mejl pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;font-size:14px}
+.kund-beslut{margin-top:16px;border-top:1px solid var(--kant);padding-top:4px}.kund-beslut p.chip{white-space:normal}
+.kund-form{max-width:520px}
+.kund-svarlista{display:flex;flex-direction:column;gap:10px}
+.kund-svar{background:var(--bg);border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 12px;min-width:0}
+.kund-epost{font-size:13px;overflow-wrap:anywhere}.kund-utdrag{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
+.kund-svar .rad button{margin-left:auto}
+@media (max-width:760px){.kund-yta{grid-template-columns:minmax(0,1fr)}}
