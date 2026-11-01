@@ -90,3 +90,23 @@ pre.inst-json{margin:6px 0;max-width:320px;overflow-x:auto;white-space:pre-wrap;
 .utv-not{flex-basis:100%;font-size:13px}
 .formular>label{display:flex;flex-direction:column;gap:4px}
 .beslut .kropp details{border-top:1px solid var(--kant);padding-top:4px}
+/* Portfölj, Byggkarta och Arkiv (skiva 3a) */
+table.pf-tabell{min-width:860px}table.pf-tabell td{vertical-align:middle}
+table.pf-tabell tbody tr{cursor:pointer}table.pf-tabell tbody tr:hover{background:var(--yta-2)}
+.pf-namn a{font-weight:600;color:var(--text);text-decoration:none}.pf-namn a:hover{text-decoration:underline}
+.pf-namn small{display:block;color:var(--dampad);font-size:12px;max-width:26ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-fas{display:flex;gap:3px;align-items:center}.pf-fas i{width:12px;height:6px;border-radius:2px;background:var(--kant)}
+.pf-fas i.klar{background:var(--projekt)}.pf-fas i.nu{background:var(--lank)}
+.pf-fas-text{display:block;font-size:12px;color:var(--dampad);margin-top:3px;white-space:nowrap}.pf-fas-text b{color:var(--text)}
+.pf-varning{display:block;color:var(--varning);font-size:12px;margin-top:2px}
+.pf-nasta{font-size:13px;max-width:30ch}.pf-nasta.du{color:var(--varning);font-weight:600}
+.pf-not{color:var(--varning);font-size:13px}
+.bk-tal .varde{font-size:22px}
+.bk-karta{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}.roadmap-rubrik.fel{color:var(--fel)}
+.roadmap li .bk-projekt{align-self:flex-start;text-decoration:none;font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ark-huvud{justify-content:space-between}.ark-huvud p{flex:1 1 320px;margin:0}
+.ark-post{border-top:1px solid var(--kant)}.ark-post>summary{justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:6px 0}
+.ark-titel{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}.ark-nar{display:inline-flex;gap:8px;align-items:center}
+.ark-kropp{padding:0 0 14px;font-size:14px;min-width:0;overflow-wrap:anywhere}.ark-kropp p{margin:6px 0}.ark-kropp code{word-break:break-all}
+.ark-bedomning{list-style:none;margin:8px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.ark-bedomning li{border:1px solid var(--kant);border-radius:var(--radie-s);padding:8px 10px;display:flex;flex-direction:column;gap:2px;font-size:13px}
