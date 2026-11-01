@@ -24,6 +24,17 @@ const celler = [
   { niva: 'gemensamt', project_id: null, namn: 'Utan projekt', budget_sek: null, forbrukat_manad_sek: 0, github_manad_sek: 0, forbrukat_totalt_sek: 0, intakt_verifierad_sek: 0, intakt_antagen_sek: 0, netto_sek: 0, manad_start: T },
   { niva: 'totalt', project_id: null, namn: 'Hela Zeus', budget_sek: 2500, forbrukat_manad_sek: 131.3, github_manad_sek: 3.6, forbrukat_totalt_sek: 622.5, intakt_verifierad_sek: 0, intakt_antagen_sek: 0, netto_sek: -622.5, manad_start: T },
 ];
+const roadmap = [
+  { niva: 'zeus', project_id: null, kolumn: 'byggt', rubrik: 'Skiva 0', detalj: 'mergad', ref: '#388', lank: 'https://github.com/Carneteg/Project-Zeus/pull/388', ordning: 1, kalla: 'post', tid: T },
+  { niva: 'zeus', project_id: null, kolumn: 'vantar', rubrik: 'Merga 194', detalj: 'Väntar på ditt svar i beslutskön', ref: '#394', lank: null, ordning: 0, kalla: 'beslut', tid: T },
+  { niva: 'projekt', project_id: U(9), kolumn: 'byggt', rubrik: 'Del 1: Bryggans behörighet', detalj: 'Godkänd · 31.75 kr', ref: 'plan v3', lank: null, ordning: 1, kalla: 'byggplan', tid: T },
+  { niva: 'projekt', project_id: U(9), kolumn: 'planerat', rubrik: 'Del 2: Modelladapter', detalj: 'Planerad', ref: 'plan v3', lank: 'javascript:alert(1)', ordning: 2, kalla: 'byggplan', tid: T },
+];
+const audit = [
+  { niva: 'zeus', project_id: null, kontroll: 'sjalvtester', rubrik: 'Självtester i databasen', lage: 'ok', bevis: '95 av 95 funktioner gröna', kalla: 'zeus_selftest_logg', kontrollerad_at: T },
+  { niva: 'zeus', project_id: null, kontroll: 'stabil_drift', rubrik: 'Stabil drift', lage: 'fel', bevis: '0 av 3 senaste dygnen stabila', kalla: 'zeus_drift_dygn', kontrollerad_at: T },
+  { niva: 'projekt', project_id: U(9), kontroll: 'budget', rubrik: 'Budget', lage: 'ok', bevis: '115.67 av 230 kr (50 %)', kalla: 'zeus_cell_ekonomi', kontrollerad_at: T },
+];
 const handelser = [{ tid: T, niva: 'projekt', project_id: U(9), typ: 'byggorder', rubrik: 'Del 1: Bryggans behörighet', detalj: 'godkand', kostnad_sek: 31.75, aktor: 'zeus', kalla_id: U(5) }];
 
 function setup(data) {
@@ -37,12 +48,12 @@ function setup(data) {
   };
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vyHem=vyHem;this.vyBeslut=vyBeslut;this.vyEkonomi=vyEkonomi;this.svaraBeslut=svaraBeslut;this.sorteraKo=sorteraKo;', ctx);
+  vm.runInContext(kod + ';this.vyHem=vyHem;this.vyBeslut=vyBeslut;this.vyEkonomi=vyEkonomi;this.vyRoadmap=vyRoadmap;this.svaraBeslut=svaraBeslut;this.sorteraKo=sorteraKo;', ctx);
   return { ctx, nod, rpc };
 }
 
 (async () => {
-  const ok = { zeus_beslutsko: ko, zeus_cell_ekonomi: celler, zeus_handelselogg: handelser };
+  const ok = { zeus_beslutsko: ko, zeus_cell_ekonomi: celler, zeus_handelselogg: handelser, zeus_roadmap: roadmap, zeus_audit: audit };
   let s = setup(ok);
   // Beslutskön: hög prioritet först, sedan förfallodatum; HTML i rubriken visas som text.
   assert.deepEqual(s.ctx.sorteraKo(ko).map((r) => r.id), [U(2), U(3), U(1)]);
@@ -76,6 +87,18 @@ function setup(data) {
   assert(h.includes('Zeus eget arbete') && h.includes('15,63 kr') && h.includes('av taket 2 500 kr'), 'Zeus visas för sig');
   assert(h.includes('#projekt/' + U(9)) && h.includes('Polymorphic AI Engine'), 'projektkortet länkar till cellen');
   assert(h.includes('50 000 kr'), 'trappan har 50 000-steget');
+
+  assert(h.includes('href="#zeus/roadmap"') && h.includes('Stabil drift'), 'en röd kontroll syns på Hem');
+
+  // Roadmap och audit: Zeus visar bara Zeus, projektet bara sitt eget; röda kontroller först.
+  await s.ctx.vyRoadmap('zeus', null);
+  h = nbsp(s.nod('vy').innerHTML);
+  assert(h.includes('Skiva 0') && h.includes('Merga 194') && !h.includes('Del 1: Bryggans'), 'Zeus roadmap visar bara Zeus');
+  assert(h.indexOf('Stabil drift') < h.indexOf('Självtester i databasen') && !h.includes('115.67'), 'audit sorterar fel först och visar inte projektets rader');
+  await s.ctx.vyRoadmap('projekt', U(9));
+  h = nbsp(s.nod('vy').innerHTML);
+  assert(h.includes('Del 1: Bryggans') && h.includes('Del 2: Modelladapter') && !h.includes('Skiva 0') && !h.includes('Stabil drift'), 'projektets roadmap och audit visar bara projektet');
+  assert(!h.includes('javascript:'), 'en osäker länk visas aldrig');
 
   // En rad som bryter kontraktet visas aldrig.
   s = setup({ ...ok, zeus_beslutsko: [{ ...ko[0], niva: 'okand' }] });

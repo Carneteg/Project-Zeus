@@ -7,7 +7,7 @@
 .banner{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:16px;padding:16px 20px;background:var(--varning-bg);border:1px solid var(--kant);border-radius:var(--radie);color:var(--text);text-decoration:none}
 .banner .antal-stort{font-family:var(--mono);font-size:28px;font-weight:600;color:var(--varning)}
 .banner .text{flex:1 1 280px}.banner .lank{font-weight:600;color:var(--varning)}
-.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--yta-2);color:var(--text)}
+.chip{display:inline-block;white-space:nowrap;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--yta-2);color:var(--text)}
 .chip.projekt{background:var(--projekt-bg);color:var(--projekt)}.chip.zeus{background:var(--zeus-bg);color:var(--zeus)}
 .chip.hog{background:var(--varning-bg);color:var(--varning)}.chip.fel{background:var(--fel-bg);color:var(--fel)}
 .stapel{height:6px;background:var(--yta-2);border-radius:3px;min-width:80px}.stapel>span{display:block;height:6px;border-radius:3px;background:var(--text)}
@@ -35,3 +35,10 @@ table.tabell tr.summa td{border-top:2px solid var(--text);font-weight:600}
 .handelser{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:14px}
 .handelser li{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline}.handelser .vad{flex:1 1 260px}
 .tom{border:1px dashed var(--kant);border-radius:var(--radie);padding:28px;text-align:center;color:var(--dampad);margin-top:12px}
+.roadmap{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.roadmap-kolumn{flex:1 1 220px;min-width:0}
+.roadmap-rubrik{margin:0 0 8px;font-size:13px;font-weight:600}
+.roadmap-rubrik.ok{color:var(--ok)}.roadmap-rubrik.lank{color:var(--lank)}.roadmap-rubrik.varning{color:var(--varning)}.roadmap-rubrik.dampad{color:var(--dampad)}
+.roadmap ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.roadmap li{background:var(--bg);border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 12px;display:flex;flex-direction:column;gap:3px;font-size:14px}
+.roadmap li span{font-size:12px}.roadmap li a{font-size:12px}
