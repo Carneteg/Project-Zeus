@@ -182,6 +182,17 @@ table.pf-tabell tbody tr{cursor:pointer}table.pf-tabell tbody tr:hover{backgroun
 .kund-epost{font-size:13px;overflow-wrap:anywhere}.kund-utdrag{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
 .kund-svar .rad button{margin-left:auto}
 @media (max-width:760px){.kund-yta{grid-template-columns:minmax(0,1fr)}}
+/* Styrning: steg och fasgrind (195). Projektnivå, grön. */
+#styrFasgrind{border-top:3px solid var(--projekt)}
+.fas-huvud{gap:8px 12px;align-items:center}.fas-huvud b{font-size:16px}
+.fas-kill{margin-top:10px;padding:10px 14px;border-radius:var(--radie-s);background:var(--fel-bg);color:var(--fel)}
+.fas-kill ul{margin:4px 0;padding-left:18px}.fas-kill p{margin:4px 0 0}
+.fas-begaran{margin-top:10px;gap:8px 12px;align-items:center}
+.fas-initiativ{margin-top:10px;padding-top:8px;border-top:1px solid var(--kant);min-width:0}
+.fas-initiativ p,.fas-initiativ li p{margin:4px 0;overflow-wrap:anywhere}
+.fas-details{margin-top:8px}.fas-details>summary{cursor:pointer;font-size:14px;min-height:32px}
+.fas-kalla{overflow-wrap:anywhere;word-break:break-word}
+.fas-fel{color:var(--fel);font-weight:600}
 /* Styrning: projektets plan, steg, mål, budget och mandat (skiva 4a, grön nivå). */
 .styr-huvud{border-top:3px solid var(--projekt)}.styr-huvud .rad h2{margin:0;overflow-wrap:anywhere}.styr-huvud .rad>button{margin-left:auto}
 .styr-fel{color:var(--fel);font-weight:600}.styr-okand{color:var(--varning)}.styr-not{color:var(--varning);font-size:14px}

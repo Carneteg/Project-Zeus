@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_milstolpe_markera.args.v1.json",
+  "title": "RPC zeus_milstolpe_markera(): milstolpen nådd, kill-kriteriet utlöst, stoppad eller öppen igen (195)",
+  "description": "nadd och utlost kräver källa och kan rapporteras av ägaren eller en agent. stoppad och oppen tar bort eller lägger tillbaka ett krav och görs bara av ägaren. Fel kommer som zeus_spärr.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_milstolpe_id",
+    "p_status"
+  ],
+  "properties": {
+    "p_milstolpe_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_status": {
+      "enum": [
+        "nadd",
+        "utlost",
+        "stoppad",
+        "oppen"
+      ]
+    },
+    "p_kalla": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 3,
+      "maxLength": 500
+    },
+    "p_text": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 0,
+      "maxLength": 1000
+    }
+  }
+}

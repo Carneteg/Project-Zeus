@@ -167,7 +167,27 @@ CHECKSUMS = {
     "rpc/zeus_utskick_svar_hanterad.response.schema.json": "158f164034a6724ea3b3e119a7b105e74327703839b437c260dae4c5f7a2b6a5",
     "rpc/zeus_projektmal_satt.args.schema.json": "8a3227301709f6a9be91e0b3ae427a8b22e0d805d17a181bf56d53378e0737bc",
     "views/zeus_projekt_mal.row.schema.json": "b4a9ba94195e5dc1d4514a6f98df8f381f44acdc9777d2d639a05d1bccb4a2c3",
-    "sites-access.json": "f5948fab969994518edc945d19de015a4afa5f8e4a088a9d265d6c3996f764eb",
+    "rpc/zeus_efterfragebevis_lagg_till.args.schema.json": "b0ebfeceb16d064f467b851657799685a4954d0c5c6d059feb743b3384a9db80",
+    "rpc/zeus_efterfragebevis_lagg_till.response.schema.json": "943871f67c2bc5afffd3d0f92116955d9a028e6b649895d975cb05dca1bac13c",
+    "rpc/zeus_fasgrind_krav_lagg_till.args.schema.json": "a93764ba5cbd3c4d8e6dc827a4bd5701078ffd91fbc262e04839a1221384043d",
+    "rpc/zeus_fasgrind_krav_lagg_till.response.schema.json": "aa5ec9b02fb104fb049b1c0a16eb3b89ff4b186979ca4eaadfef23df27791948",
+    "rpc/zeus_fasgrind_krav_uppfyll.args.schema.json": "cbc9f0060401c22834cdc673c30545c8cbbfe19e1cc25fb29c6e832793c606ba",
+    "rpc/zeus_fasgrind_krav_uppfyll.response.schema.json": "166b19b69d582d202d4c1801d1a87a7d4c53479a8a4e5a55daae0a6bbed4c03e",
+    "rpc/zeus_initiativ_skapa.args.schema.json": "65e6d1baaa02692adf8dd825c5d469c4ce2d9ecbe459de93e32068c5160c73fa",
+    "rpc/zeus_initiativ_skapa.response.schema.json": "886102d40ba920ef3e492af802dbaad08896cc3b2f1719e0d626557c5a163f24",
+    "rpc/zeus_milstolpe_markera.args.schema.json": "b5308872e7c3bcf428c6ff385a3c7c012193ef8ef71e11fe39cb572c267e2bec",
+    "rpc/zeus_milstolpe_markera.response.schema.json": "1c2abc7d4507f0ca6679484b19da0f747fbb4c2b0624d8b3af309212f5524e4d",
+    "rpc/zeus_milstolpe_skapa.args.schema.json": "d4a7702441b8e18bb29773e63e68ae41d5a9141bba45f2227cafd747b102523f",
+    "rpc/zeus_milstolpe_skapa.response.schema.json": "bb33dfc38d81980210cfec662db6200a1b6af24ab0666b13b3cd06689c29a48a",
+    "rpc/zeus_steg_begar.args.schema.json": "ae9f514fd31fc9ecaf76ae0e8821b234dee6d280a9984b2c226b6e3ede77c817",
+    "rpc/zeus_steg_begar.response.schema.json": "39e11e93ec1271ce580f7ab8816fdad68af4a5aa618454cdb83f36a05dd09d2b",
+    "rpc/zeus_steg_verkstall.args.schema.json": "cf3bfefc71a5f907d8566c967c46b5d7f668244330e3add24736516059abed1a",
+    "rpc/zeus_steg_verkstall.response.schema.json": "02ec5fc810b55c93a6ea150fcf8a129a3cb08bd7484f9865439e3f94f1c445d5",
+    "views/zeus_cell_styrning.row.schema.json": "15bec5c47aa16a3b6ae407e978e504293fe9171869f8a0c9bf4df8c3189d684e",
+    "views/zeus_fasgrind_status.row.schema.json": "7c2af9bf691b9698656534ad6e41b1e2caaebe2c88b41d1a68aa103aa87453b2",
+    "views/zeus_initiativ.row.schema.json": "6a7d9db9ee8f74e14e4df14ee9ae150977c0e52b5a1511d7cf3d9d5ce390e57a",
+    "views/zeus_milstolpar_status.row.schema.json": "cbfb5f264e25dfe05bb163a2d5e8eba26092ce446864011bb0192ae8667b929b",
+    "sites-access.json": "bff24bcdbc6a441d6634292d62f9b94cfa4ec4a671775aa781bf94e48874e073",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
     "storage/zeus-projektfiler.json": "df3802be5792fe94066be8d6c6620912bed29bf483df65a9503be02fd0bd8140",
     "zeus-dialog/error.schema.json": "3f47102ec9b9c0444b8367e36939d8feed891ce46ca327bb546629b55beef2c2",
@@ -501,7 +521,7 @@ class Tabellerna(unittest.TestCase):
         """Varje tabell eller vy som Sites får läsa finns i migrationerna."""
         sql = "\n".join(p.read_text(encoding="utf-8") for p in sorted(MIGRATIONS.glob("*.sql")))
         missing = [t for t in load("sites-access.json")["tables"]
-                   if not re.search(rf"create\s+(?:or\s+replace\s+)?(?:table|view)\s+(?:public\.)?{t}\b", sql, re.I)]
+                   if not re.search(rf"create\s+(?:or\s+replace\s+)?(?:table|view)\s+(?:if\s+not\s+exists\s+)?(?:public\.)?{t}\b", sql, re.I)]
         self.assertEqual(missing, [], "sites-access.json pekar på något som inte finns i supabase/migrations")
 
 

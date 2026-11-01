@@ -59,7 +59,15 @@
     "zeus_budget_besluta": "rpc/zeus_budget_besluta.args.schema.json",
     "zeus_budget_sank": "rpc/zeus_budget_sank.args.schema.json",
     "zeus_fordelning_lage": null,
-    "zeus_agarbeslut_svara": "rpc/zeus_agarbeslut_svara.args.schema.json"
+    "zeus_agarbeslut_svara": "rpc/zeus_agarbeslut_svara.args.schema.json",
+    "zeus_initiativ_skapa": "rpc/zeus_initiativ_skapa.args.schema.json",
+    "zeus_milstolpe_skapa": "rpc/zeus_milstolpe_skapa.args.schema.json",
+    "zeus_milstolpe_markera": "rpc/zeus_milstolpe_markera.args.schema.json",
+    "zeus_efterfragebevis_lagg_till": "rpc/zeus_efterfragebevis_lagg_till.args.schema.json",
+    "zeus_fasgrind_krav_lagg_till": "rpc/zeus_fasgrind_krav_lagg_till.args.schema.json",
+    "zeus_fasgrind_krav_uppfyll": "rpc/zeus_fasgrind_krav_uppfyll.args.schema.json",
+    "zeus_steg_begar": "rpc/zeus_steg_begar.args.schema.json",
+    "zeus_steg_verkstall": "rpc/zeus_steg_verkstall.args.schema.json"
   },
   "functions": {
     "nyckelkontroll": "nyckelkontroll/request.schema.json",
@@ -150,7 +158,11 @@
     "zeus_handelselogg",
     "zeus_kostnadsposter",
     "zeus_roadmap",
-    "zeus_audit"
+    "zeus_audit",
+    "zeus_cell_styrning",
+    "zeus_fasgrind_status",
+    "zeus_milstolpar_status",
+    "zeus_initiativ"
   ],
   "forbidden": [
     "zeus_secrets",

@@ -268,6 +268,17 @@ table.pf-tabell tbody tr{cursor:pointer}table.pf-tabell tbody tr:hover{backgroun
 .kund-epost{font-size:13px;overflow-wrap:anywhere}.kund-utdrag{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
 .kund-svar .rad button{margin-left:auto}
 @media (max-width:760px){.kund-yta{grid-template-columns:minmax(0,1fr)}}
+/* Styrning: steg och fasgrind (195). Projektnivå, grön. */
+#styrFasgrind{border-top:3px solid var(--projekt)}
+.fas-huvud{gap:8px 12px;align-items:center}.fas-huvud b{font-size:16px}
+.fas-kill{margin-top:10px;padding:10px 14px;border-radius:var(--radie-s);background:var(--fel-bg);color:var(--fel)}
+.fas-kill ul{margin:4px 0;padding-left:18px}.fas-kill p{margin:4px 0 0}
+.fas-begaran{margin-top:10px;gap:8px 12px;align-items:center}
+.fas-initiativ{margin-top:10px;padding-top:8px;border-top:1px solid var(--kant);min-width:0}
+.fas-initiativ p,.fas-initiativ li p{margin:4px 0;overflow-wrap:anywhere}
+.fas-details{margin-top:8px}.fas-details>summary{cursor:pointer;font-size:14px;min-height:32px}
+.fas-kalla{overflow-wrap:anywhere;word-break:break-word}
+.fas-fel{color:var(--fel);font-weight:600}
 /* Styrning: projektets plan, steg, mål, budget och mandat (skiva 4a, grön nivå). */
 .styr-huvud{border-top:3px solid var(--projekt)}.styr-huvud .rad h2{margin:0;overflow-wrap:anywhere}.styr-huvud .rad>button{margin-left:auto}
 .styr-fel{color:var(--fel);font-weight:600}.styr-okand{color:var(--varning)}.styr-not{color:var(--varning);font-size:14px}
@@ -3833,6 +3844,279 @@ async function styrAtgard(t){
 }
 document.addEventListener('submit',e=>{const f=e.target?.closest?.('[data-styr-form]');if(!f)return;e.preventDefault();if(styrKan())styrFormular(f);});
 document.addEventListener('click',e=>{const t=e.target?.closest?.('[data-styr-atgard]');if(!t||t.disabled)return;styrAtgard(t);});
+// ---------- v3: Projekt → cellens Styrning: steg, fasgrind, initiativ och milstolpar (195) ----------
+// ritaStyrFasgrind(projekt) fyller <section id="styrFasgrind"> i Styrning. Varje källa läses för sig och
+// prövas mot sitt kontrakt; en källa som inte kan läsas visas som okänd, aldrig som tom eller OK. Finns
+// vyerna inte i databasen än visas "okänt – migration 195 är inte i drift". Steget höjs aldrig härifrån
+// utan ägarens ja: "Begär steg upp" lägger en fråga i beslutskön och visas bara när grinden är grön;
+// "Höj steget" visas först när frågan är besvarad ja. Varje skrivning gäller en rad som visas, prövas mot
+// args-kontraktet, kräver confirm() och räknas klar först när svaret följer response-kontraktet. Ett
+// obekräftat svar låser alla skrivningar i cellen tills ägaren har läst om och kontrollerat läget.
+const FAS_V3={
+ cell:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_cell_styrning.row.v1.json","title":"Vy zeus_cell_styrning: cellens steg, grind och senaste begäran (195)","description":"Bara ägaren (security_invoker och RLS). En rad per projekt som inte är avvecklat. steg är fasen som tal (Idé 0 … Skala 5; null för Pausat och Avvecklat). grind_gron: aktivt projekt under steg 5 där alla obligatoriska krav för nästa steg är uppfyllda. kill_utlosta: utlösta kill-kriterier ur milstolparna och stoppkriterierna i zeus_projekt_status. begaran_*: senaste begäran om steg upp och beslutets läge.","type":"object","additionalProperties":false,"required":["project_id","projekt","status","fas","steg","krav_antal","krav_uppfyllda","grind_gron","kill_utlosta","begaran_id","begaran_status"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"projekt":{"type":"string"},"status":{"enum":["aktiv","pausad"]},"fas":{"type":"string"},"steg":{"type":["integer","null"],"minimum":0,"maximum":5},"nasta_steg":{"type":["integer","null"],"minimum":1,"maximum":5},"nasta_fas":{"type":["string","null"]},"krav_antal":{"type":"integer","minimum":0},"krav_uppfyllda":{"type":"integer","minimum":0},"grind_gron":{"type":"boolean"},"kill_utlosta":{"type":"array","items":{"type":"string"}},"begaran_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"beslut_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"begaran_status":{"enum":["vantar","ja","nej","verkstalld","misslyckad","inaktuell",null]},"begaran_till_steg":{"type":["integer","null"],"minimum":1,"maximum":5},"begaran_skapad_at":{"type":["string","null"],"format":"date-time"},"beslut_besvarad_at":{"type":["string","null"],"format":"date-time"}}},
+ grind:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_fasgrind_status.row.v1.json","title":"Vy zeus_fasgrind_status: grindens krav per cell och steg (195)","description":"Bara ägaren (security_invoker och RLS). En rad per projekt, steg och krav. nasta: kravet gäller nästa steg. Standardkraven (typ milstolpe_satt, efterfragebevis, byggplan_klar, intakt_verifierad, mal_natt, inga_kill) räknas ur befintliga data; manuellt är cellens eget krav med bevis och källa; milstolpe_nadd är en milstolpe som krävs för steget. bevis beskriver läget, kalla var det kommer ifrån.","type":"object","additionalProperties":false,"required":["project_id","till_steg","nasta","krav_id","typ","rubrik","obligatorisk","uppfylld"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"steg":{"type":["integer","null"],"minimum":0,"maximum":5},"till_steg":{"type":"integer","minimum":1,"maximum":5},"nasta":{"type":"boolean"},"krav_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"typ":{"enum":["milstolpe_satt","efterfragebevis","byggplan_klar","intakt_verifierad","mal_natt","inga_kill","manuellt","milstolpe_nadd"]},"rubrik":{"type":"string"},"obligatorisk":{"type":"boolean"},"uppfylld":{"type":"boolean"},"bevis":{"type":["string","null"]},"kalla":{"type":["string","null"]},"uppfylld_at":{"type":["string","null"],"format":"date-time"}}},
+ milstolpar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_milstolpar_status.row.v1.json","title":"Vy zeus_milstolpar_status: milstolpar med mål och kill-kriterier (195)","description":"Bara ägaren (security_invoker och RLS). kill_utlost: initiativet är aktivt och milstolpen är markerad utlöst eller inte nådd sista datumet (Europe/Stockholm). kill_orsak säger vilket.","type":"object","additionalProperties":false,"required":["milstolpe_id","initiativ_id","initiativ","initiativ_status","project_id","titel","mal","kill_kriterium","status","kill_utlost"],"properties":{"milstolpe_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"initiativ_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"initiativ":{"type":"string"},"initiativ_status":{"enum":["aktivt","avslutat","stoppat"]},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"titel":{"type":"string"},"mal":{"type":"string"},"kill_kriterium":{"type":"string"},"kill_senast":{"type":["string","null"],"pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"till_steg":{"type":["integer","null"],"minimum":1,"maximum":5},"status":{"enum":["oppen","nadd","utlost","stoppad"]},"kill_utlost":{"type":"boolean"},"kill_orsak":{"type":["string","null"]},"bevis_kalla":{"type":["string","null"]},"bevis_text":{"type":["string","null"]},"markerad_at":{"type":["string","null"],"format":"date-time"},"skapad_at":{"type":"string","format":"date-time"}}},
+ initiativ:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_initiativ.row.v1.json","title":"Tabell zeus_initiativ: cellens initiativ (195)","description":"Bara ägaren läser (RLS); ingen skriver direkt. Nya initiativ via zeus_initiativ_skapa.","type":"object","additionalProperties":false,"required":["id","project_id","titel","status"],"properties":{"id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"titel":{"type":"string"},"hypotes":{"type":["string","null"]},"status":{"enum":["aktivt","avslutat","stoppat"]},"skapad_at":{"type":"string","format":"date-time"}}},
+ bevis:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_efterfragebevis.row.v1.json","title":"Tabell zeus_efterfragebevis: efterfrågebevis per projekt (045)","description":"Ägaren läser, lägger till, ändrar och tar bort. Agenter lägger bara till. kalla är tvingande (minst 5 tecken): en länk, ett Stripe-id eller var svaren finns. aktor och created_at sätts av databasen.","type":"object","required":["id","project_id","typ","antal","kalla","aktor","created_at"],"properties":{"id":{"type":"string"},"project_id":{"type":"string"},"typ":{"type":"string","enum":["betalningar","registreringar","svar"]},"antal":{"type":"integer","minimum":1},"kalla":{"type":"string","minLength":5},"beskrivning":{"type":["string","null"]},"aktor":{"type":"string"},"created_at":{"type":"string"}}},
+ begarArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_steg_begar.args.v1.json","title":"RPC zeus_steg_begar(): ägaren begär steg upp för en cell (195)","description":"Bara ägaren, bara för ett aktivt projekt med grön grind (alla obligatoriska krav för nästa steg uppfyllda) och utan öppen begäran. Skapar en fråga i beslutskön (zeus_agarbeslut, typ ovrigt, med projekt, prioritet och förfallodatum). Steget ändras inte här. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_project_id"],"properties":{"p_project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}},
+ begarSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_steg_begar.response.v1.json","title":"RPC zeus_steg_begar(): svar","description":"Begäran och frågan i beslutskön.","type":"object","additionalProperties":false,"required":["begaran_id","beslut_id","project_id","fran_steg","till_steg","status"],"properties":{"begaran_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"beslut_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"fran_steg":{"type":"integer","minimum":0,"maximum":4},"till_steg":{"type":"integer","minimum":1,"maximum":5},"status":{"const":"vantar"}}},
+ verkstallArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_steg_verkstall.args.v1.json","title":"RPC zeus_steg_verkstall(): ägaren höjer steget efter sitt ja (195)","description":"Bara ägaren, bara när beslutet är ja. Grinden prövas igen: verkstalld höjer fasen ett steg och loggar i board_phase_log; inaktuell (projektet står inte längre på samma steg) och misslyckad (grinden är röd eller projektet inte aktivt) ändrar inget och kräver en ny begäran. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_begaran_id"],"properties":{"p_begaran_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}},
+ verkstallSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_steg_verkstall.response.v1.json","title":"RPC zeus_steg_verkstall(): svar","description":"Utfallet och projektets steg efteråt.","type":"object","additionalProperties":false,"required":["begaran_id","project_id","status","steg","fas","resultat"],"properties":{"begaran_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"enum":["verkstalld","inaktuell","misslyckad"]},"steg":{"type":["integer","null"],"minimum":0,"maximum":5},"fas":{"type":"string"},"resultat":{"type":"string"}}},
+ initiativArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_initiativ_skapa.args.v1.json","title":"RPC zeus_initiativ_skapa(): ägaren lägger till ett initiativ i en cell (195)","description":"Bara ägaren. Projektet får inte vara avvecklat. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_project_id","p_titel"],"properties":{"p_project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_titel":{"type":"string","minLength":3,"maxLength":200},"p_hypotes":{"type":["string","null"],"minLength":0,"maxLength":2000}}},
+ initiativSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_initiativ_skapa.response.v1.json","title":"RPC zeus_initiativ_skapa(): svar","description":"Det nya initiativet.","type":"object","additionalProperties":false,"required":["id","project_id","titel","status"],"properties":{"id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"titel":{"type":"string"},"status":{"const":"aktivt"}}},
+ milstolpeArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_milstolpe_skapa.args.v1.json","title":"RPC zeus_milstolpe_skapa(): ägaren lägger till en milstolpe med mål och kill-kriterium (195)","description":"Bara ägaren, i ett aktivt initiativ. Sista datumet (kill_senast) får inte ha passerat; är milstolpen inte nådd då är kill-kriteriet utlöst. Med till_steg krävs milstolpen nådd för det steget. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_initiativ_id","p_titel","p_mal","p_kill_kriterium"],"properties":{"p_initiativ_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_titel":{"type":"string","minLength":3,"maxLength":200},"p_mal":{"type":"string","minLength":3,"maxLength":500},"p_kill_kriterium":{"type":"string","minLength":3,"maxLength":500},"p_kill_senast":{"type":["string","null"],"pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"p_till_steg":{"type":["integer","null"],"minimum":1,"maximum":5}}},
+ milstolpeSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_milstolpe_skapa.response.v1.json","title":"RPC zeus_milstolpe_skapa(): svar","description":"Den nya milstolpen.","type":"object","additionalProperties":false,"required":["id","initiativ_id","project_id","status"],"properties":{"id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"initiativ_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"const":"oppen"}}},
+ markeraArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_milstolpe_markera.args.v1.json","title":"RPC zeus_milstolpe_markera(): milstolpen nådd, kill-kriteriet utlöst, stoppad eller öppen igen (195)","description":"nadd och utlost kräver källa och kan rapporteras av ägaren eller en agent. stoppad och oppen tar bort eller lägger tillbaka ett krav och görs bara av ägaren. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_milstolpe_id","p_status"],"properties":{"p_milstolpe_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_status":{"enum":["nadd","utlost","stoppad","oppen"]},"p_kalla":{"type":["string","null"],"minLength":3,"maxLength":500},"p_text":{"type":["string","null"],"minLength":0,"maxLength":1000}}},
+ markeraSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_milstolpe_markera.response.v1.json","title":"RPC zeus_milstolpe_markera(): svar","description":"Milstolpen och dess nya läge.","type":"object","additionalProperties":false,"required":["id","project_id","status"],"properties":{"id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"enum":["nadd","utlost","stoppad","oppen"]}}},
+ bevisArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_efterfragebevis_lagg_till.args.v1.json","title":"RPC zeus_efterfragebevis_lagg_till(): efterfrågebevis med källa i zeus_efterfragebevis (045) (195)","description":"Ägaren eller en agent. Samma tabell och regler som 045: typ betalningar, registreringar eller svar, antal 1–100 000 och en källa (länk, Stripe-id eller var svaren finns). Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_project_id","p_typ","p_antal","p_kalla"],"properties":{"p_project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_typ":{"enum":["betalningar","registreringar","svar"]},"p_antal":{"type":"integer","minimum":1,"maximum":100000},"p_kalla":{"type":"string","minLength":5,"maxLength":500},"p_beskrivning":{"type":["string","null"],"minLength":0,"maxLength":1000}}},
+ bevisSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_efterfragebevis_lagg_till.response.v1.json","title":"RPC zeus_efterfragebevis_lagg_till(): svar","description":"Det nya beviset.","type":"object","additionalProperties":false,"required":["id","project_id","typ","antal"],"properties":{"id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"typ":{"enum":["betalningar","registreringar","svar"]},"antal":{"type":"integer","minimum":1}}},
+ kravArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_fasgrind_krav_lagg_till.args.v1.json","title":"RPC zeus_fasgrind_krav_lagg_till(): ägaren lägger till ett eget krav i cellens grind (195)","description":"Bara ägaren. Kravet gäller ett steg (1–5) och uppfylls med bevis och källa (zeus_fasgrind_krav_uppfyll). Standardkraven kan inte tas bort. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_project_id","p_till_steg","p_rubrik"],"properties":{"p_project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_till_steg":{"type":"integer","minimum":1,"maximum":5},"p_rubrik":{"type":"string","minLength":3,"maxLength":200},"p_obligatorisk":{"type":["boolean","null"]}}},
+ kravSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_fasgrind_krav_lagg_till.response.v1.json","title":"RPC zeus_fasgrind_krav_lagg_till(): svar","description":"Det nya kravet.","type":"object","additionalProperties":false,"required":["id","project_id","till_steg","obligatorisk"],"properties":{"id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"till_steg":{"type":"integer","minimum":1,"maximum":5},"obligatorisk":{"type":"boolean"}}},
+ uppfyllArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_fasgrind_krav_uppfyll.args.v1.json","title":"RPC zeus_fasgrind_krav_uppfyll(): bevis med källa för ett eget krav i grinden (195)","description":"Ägaren eller en agent. Bara cellens egna krav (typ manuellt) och bara en gång. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_krav_id","p_kalla"],"properties":{"p_krav_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_kalla":{"type":"string","minLength":3,"maxLength":500},"p_text":{"type":["string","null"],"minLength":0,"maxLength":1000}}},
+ uppfyllSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_fasgrind_krav_uppfyll.response.v1.json","title":"RPC zeus_fasgrind_krav_uppfyll(): svar","description":"Kravet som nu har bevis.","type":"object","additionalProperties":false,"required":["id","project_id","uppfylld"],"properties":{"id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"uppfylld":{"const":true}}}
+};
+const FAS_STEGEN=['Idé','Validering','Bygge','Lansering','Intäkt','Skala'];
+const FAS_EJ_DRIFT='Okänt – migration 195 är inte i drift';
+const FAS_BESLUT={vantar:'Väntar på ditt svar i beslutskön',ja:'Du har sagt ja',nej:'Du sa nej',verkstalld:'Steget är höjt',misslyckad:'Höjningen misslyckades',inaktuell:'Beslutet gäller inte längre'};
+const FAS_MILSTOLPE={oppen:['Öppen',''],nadd:['Nådd','projekt'],utlost:['Kill-kriteriet utlöst','fel'],stoppad:['Stoppad','']};
+const FAS_BEVISTYP={betalningar:'Betalningar',registreringar:'Registreringar',svar:'Svar från målgruppen'};
+const FAS_OBEKRAFTAT='Svaret kunde inte bekräftas. Åtgärden kan ha genomförts. Läs om och kontrollera läget innan du försöker igen; inget skickas om automatiskt.';
+let fasData=null,fasProjektId=null,fasUpptagen=false,fasMeddelande='';
+const fasOsaker=new Set();
+// Vyn eller funktionen finns inte i databasen (PostgREST: okänd relation eller funktion).
+function fasSaknas(e){const k=String(e?.code||''),m=String(e?.message||'');return k==='42P01'||k==='42883'||k==='PGRST205'||k==='PGRST202'||/does not exist|schema cache/i.test(m);}
+async function fasLasVy(namn,schema,id,bygg=q=>q){
+ const {data,error}=await bygg(sb.from(namn).select('*').eq('project_id',id));
+ if(error)throw new Error(fasSaknas(error)?FAS_EJ_DRIFT:'Okänt – '+namn+' kunde inte läsas');
+ if(!Array.isArray(data)||data.some(r=>!schemaCheck(schema,r)||r.project_id!==id))throw new Error('Okänt – '+namn+' följer inte kontraktet');
+ return data;
+}
+async function fasLas(id){
+ const [cell,grind,milstolpar,initiativ,bevis]=await Promise.all([
+  las(()=>fasLasVy('zeus_cell_styrning',FAS_V3.cell,id)),
+  las(()=>fasLasVy('zeus_fasgrind_status',FAS_V3.grind,id,q=>q.order('till_steg'))),
+  las(()=>fasLasVy('zeus_milstolpar_status',FAS_V3.milstolpar,id,q=>q.order('skapad_at'))),
+  las(()=>fasLasVy('zeus_initiativ',FAS_V3.initiativ,id,q=>q.order('skapad_at'))),
+  las(()=>fasLasVy('zeus_efterfragebevis',FAS_V3.bevis,id,q=>q.order('created_at',{ascending:false}).limit(100)))
+ ]);
+ if(cell.data&&cell.data.length>1)return {cell:{fel:'Okänt – cellen har mer än en rad'},grind,milstolpar,initiativ,bevis};
+ return {cell,grind,milstolpar,initiativ,bevis};
+}
+const fasNastaKrav=d=>(d.grind.data||[]).filter(r=>r.nasta);
+const fasOppenBegaran=c=>c&&(c.begaran_status==='vantar'||c.begaran_status==='ja');
+// Knappen visas bara när databasen säger grönt OCH varje obligatoriskt krav för nästa steg är uppfyllt här.
+function fasKanBegara(d){
+ const c=d.cell.data?.[0];
+ if(!c||d.grind.fel||!c.grind_gron||c.status!=='aktiv'||c.steg===null||c.steg>=5||fasOppenBegaran(c)||c.kill_utlosta.length)return false;
+ const krav=fasNastaKrav(d).filter(r=>r.obligatorisk);
+ return krav.length>0&&krav.length===c.krav_antal&&krav.every(r=>r.uppfylld&&r.till_steg===c.steg+1);
+}
+const fasKanSkriva=()=>!!fasData&&!fasUpptagen&&!fasOsaker.has(fasProjektId);
+const fasDis=()=>fasKanSkriva()?'':' disabled';
+function fasKalla(t){const u=safeUrl(t);return u?'<a href="'+esc(u)+'" rel="noopener noreferrer" target="_blank">'+esc(t)+'</a>':esc(t||'');}
+function fasStegrad(c){
+ const i=c.steg===null?-1:c.steg;
+ return '<span class="pf-fas" aria-hidden="true">'+FAS_STEGEN.map((f,n)=>'<i class="'+(i<0?'':n<i?'klar':n===i?'nu':'')+'" title="'+esc(f)+'"></i>').join('')+'</span>';
+}
+function fasHuvudHtml(c){
+ return '<div class="rad fas-huvud">'+fasStegrad(c)+'<b>'+(c.steg===null?'Inget steg':'Steg '+esc(c.steg))+' · '+esc(c.fas)+'</b>'
+  +(c.status!=='aktiv'?'<span class="chip hog">Projektet är '+esc(c.status)+'</span>':'')
+  +(c.nasta_steg!==null&&c.nasta_steg!==undefined?'<span class="dampad">Nästa: steg '+esc(c.nasta_steg)+' · '+esc(c.nasta_fas||'')+'</span>':'')+'</div>'
+  +(c.kill_utlosta.length?'<div class="fas-kill" role="alert"><b>Utlösta kill-kriterier ('+c.kill_utlosta.length+')</b><ul>'+c.kill_utlosta.map(k=>'<li>'+esc(k)+'</li>').join('')+'</ul><p class="dampad">Grinden är stängd tills kill-kriteriet är hanterat: stoppa milstolpen eller pausa projektet.</p></div>':'');
+}
+function fasGrindHtml(d,c){
+ if(d.grind.fel)return '<h3>Grinden</h3><p class="tom" role="alert">'+esc(d.grind.fel)+'. Grindens läge visas inte som grönt.</p>';
+ if(c.steg===null)return '<h3>Grinden</h3><p class="dampad">Projektet har inget steg i läget '+esc(c.fas)+'; grinden prövas när det är aktivt igen.</p>';
+ if(c.steg>=5)return '<h3>Grinden</h3><p class="dampad">Projektet står på sista steget.</p>';
+ const krav=fasNastaKrav(d);
+ const rad=r=>'<tr><td>'+(r.uppfylld?'<span class="chip projekt">✓ Uppfyllt</span>':'<span class="chip fel">✕ Saknas</span>')+(r.obligatorisk?'':' <span class="dampad">valfritt</span>')+'</td>'
+  +'<td>'+esc(r.rubrik)+(r.typ==='manuellt'&&!r.uppfylld?fasUppfyllHtml(r):'')+'</td><td>'+esc(r.bevis||'–')+'</td><td class="dampad fas-kalla">'+fasKalla(r.kalla)+(r.uppfylld_at?' · '+esc(tid(r.uppfylld_at)):'')+'</td></tr>';
+ return '<h3>Grinden till steg '+esc(c.nasta_steg)+' · '+esc(c.krav_uppfyllda)+' av '+esc(c.krav_antal)+' krav uppfyllda</h3>'
+  +(krav.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Grindens krav"><table class="tabell"><thead><tr><th>Läge</th><th>Krav</th><th>Bevis</th><th>Källa</th></tr></thead><tbody>'+krav.map(rad).join('')+'</tbody></table></div>'
+   :'<p class="tom" role="alert">Grinden har inga krav för nästa steg. Utan krav kan steget inte begäras.</p>');
+}
+function fasUppfyllHtml(r){
+ return '<details class="fas-details"><summary>Lägg in bevis</summary><form class="formular" data-fas-form="uppfyll" data-krav="'+esc(r.krav_id)+'">'
+  +'<label>Källa (länk eller var beviset finns)<input name="kalla" maxlength="500" required></label><label>Beskrivning<textarea name="text" maxlength="1000"></textarea></label>'
+  +'<div class="rad"><button type="submit"'+fasDis()+'>Spara beviset</button></div></form></details>';
+}
+function fasBegaranHtml(d,c){
+ let h='';
+ if(c.begaran_id){
+  const st=c.begaran_status;
+  h+='<div class="rad fas-begaran"><span class="chip '+(st==='ja'||st==='verkstalld'?'projekt':st==='vantar'?'hog':st==='nej'?'':'fel')+'">'+esc(FAS_BESLUT[st]||'Okänt läge')+'</span>'
+   +'<span class="dampad">Begäran om steg '+esc(c.begaran_till_steg)+(c.begaran_skapad_at?' · '+esc(tid(c.begaran_skapad_at)):'')+(c.beslut_besvarad_at?' · besvarad '+esc(tid(c.beslut_besvarad_at)):'')+'</span>'
+   +(st==='vantar'?'<a href="#beslut">Öppna beslutskön</a>':'')+'</div>';
+  if(st==='ja')h+='<div class="rad"><button type="button" class="primar" data-fas-atgard="verkstall" data-begaran="'+esc(c.begaran_id)+'"'+fasDis()+'>Höj steget till '+esc(c.begaran_till_steg)+'</button><span class="dampad">Grinden prövas igen innan steget höjs.</span></div>';
+ }
+ if(fasKanBegara(d))h+='<div class="rad"><button type="button" class="primar" data-fas-atgard="begar" data-projekt="'+esc(c.project_id)+'"'+fasDis()+'>Begär steg upp</button><span class="dampad">Lägger en fråga i beslutskön. Steget höjs först efter ditt ja.</span></div>';
+ else if(!fasOppenBegaran(c)&&c.steg!==null&&c.steg<5)h+='<p class="dampad">Begär steg upp visas när alla obligatoriska krav är uppfyllda'+(c.kill_utlosta.length?' och inga kill-kriterier är utlösta':'')+'.</p>';
+ return h;
+}
+function fasMilstolparHtml(d,c){
+ if(d.initiativ.fel||d.milstolpar.fel)return '<h3>Initiativ och milstolpar</h3><p class="tom" role="alert">'+esc(d.initiativ.fel||d.milstolpar.fel)+'. Inget visas som tomt.</p>';
+ const ms=d.milstolpar.data,ini=d.initiativ.data;
+ const mrad=m=>{const [t,k]=FAS_MILSTOLPE[m.status]||['Okänt','fel'];
+  return '<li><div class="rad"><b>'+esc(m.titel)+'</b><span class="chip '+k+'">'+esc(t)+'</span>'+(m.till_steg?'<span class="chip projekt">Krävs för steg '+esc(m.till_steg)+'</span>':'')
+   +(m.kill_utlost?'<span class="chip fel">Kill: '+esc(m.kill_orsak||'utlöst')+'</span>':'')+'</div>'
+   +'<p><span class="dampad">Mål:</span> '+esc(m.mal)+'</p><p><span class="dampad">Kill-kriterium:</span> '+esc(m.kill_kriterium)+(m.kill_senast?' <span class="dampad">· sista datum '+esc(m.kill_senast)+'</span>':'')+'</p>'
+   +(m.bevis_kalla?'<p class="dampad fas-kalla">Bevis: '+esc(m.bevis_text||'')+' · '+fasKalla(m.bevis_kalla)+'</p>':'')
+   +(m.status!=='stoppad'?'<details class="fas-details"><summary>Markera milstolpen</summary><form class="formular" data-fas-form="markera" data-milstolpe="'+esc(m.milstolpe_id)+'">'
+     +'<label>Läge<select name="status">'+(m.status!=='nadd'?'<option value="nadd">Nådd</option>':'')+(m.status!=='utlost'?'<option value="utlost">Kill-kriteriet utlöst</option>':'')+'<option value="stoppad">Stoppa milstolpen</option></select></label>'
+     +'<label>Källa (krävs för nådd och utlöst)<input name="kalla" maxlength="500"></label><label>Beskrivning<textarea name="text" maxlength="1000"></textarea></label>'
+     +'<div class="rad"><button type="submit"'+fasDis()+'>Spara</button></div></form></details>':'')+'</li>';};
+ let h='<h3>Initiativ och milstolpar</h3>';
+ h+=ini.length?ini.map(i=>'<div class="fas-initiativ"><div class="rad"><b>'+esc(i.titel)+'</b><span class="chip'+(i.status==='aktivt'?' projekt':'')+'">'+esc(i.status)+'</span></div>'
+   +(i.hypotes?'<p class="dampad">'+esc(i.hypotes)+'</p>':'')
+   +'<ul class="utv-lista">'+(ms.filter(m=>m.initiativ_id===i.id).map(mrad).join('')||'<li class="dampad">Inga milstolpar än.</li>')+'</ul></div>').join('')
+  :'<p class="dampad">Inga initiativ än. Steg 1 kräver ett aktivt initiativ med en milstolpe.</p>';
+ const aktiva=ini.filter(i=>i.status==='aktivt');
+ h+='<details class="fas-details"><summary>Nytt initiativ</summary><form class="formular" data-fas-form="initiativ">'
+  +'<label>Rubrik<input name="titel" maxlength="200" required></label><label>Hypotes<textarea name="hypotes" maxlength="2000"></textarea></label>'
+  +'<div class="rad"><button type="submit"'+fasDis()+'>Lägg till initiativet</button></div></form></details>';
+ h+='<details class="fas-details"><summary>Ny milstolpe</summary>'+(aktiva.length?'<form class="formular" data-fas-form="milstolpe">'
+  +'<label>Initiativ<select name="initiativ">'+aktiva.map(i=>'<option value="'+esc(i.id)+'">'+esc(i.titel)+'</option>').join('')+'</select></label>'
+  +'<label>Rubrik<input name="titel" maxlength="200" required></label><label>Mål (vad som ska vara sant)<textarea name="mal" maxlength="500" required></textarea></label>'
+  +'<label>Kill-kriterium (när initiativet ska stoppas)<textarea name="kill" maxlength="500" required></textarea></label>'
+  +'<label>Sista datum (valfritt)<input name="senast" type="date"></label>'
+  +'<label>Krävs för steg (valfritt)<select name="steg"><option value="">Inget steg</option>'+[1,2,3,4,5].map(n=>'<option value="'+n+'">Steg '+n+' · '+FAS_STEGEN[n]+'</option>').join('')+'</select></label>'
+  +'<div class="rad"><button type="submit"'+fasDis()+'>Lägg till milstolpen</button></div></form>':'<p class="dampad">Lägg till ett aktivt initiativ först.</p>')+'</details>';
+ return h;
+}
+function fasBevisHtml(d,c){
+ if(d.bevis.fel)return '<h3>Efterfrågebevis</h3><p class="tom" role="alert">'+esc(d.bevis.fel)+'. Inget visas som tomt.</p>';
+ const b=d.bevis.data;
+ let h='<h3>Efterfrågebevis · '+b.length+'</h3>';
+ h+=b.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Efterfrågebevis"><table class="tabell"><thead><tr><th>Typ</th><th>Antal</th><th>Källa</th><th>Inlagt</th></tr></thead><tbody>'
+   +b.map(x=>'<tr><td>'+esc(FAS_BEVISTYP[x.typ]||x.typ)+(x.beskrivning?'<br><span class="dampad">'+esc(x.beskrivning)+'</span>':'')+'</td><td class="num">'+esc(x.antal)+'</td><td class="fas-kalla">'+fasKalla(x.kalla)+'</td><td class="dampad">'+esc(x.aktor)+' · '+esc(tid(x.created_at))+'</td></tr>').join('')+'</tbody></table></div>'
+  :'<p class="dampad">Inga efterfrågebevis inlagda.</p>';
+ h+='<details class="fas-details"><summary>Nytt efterfrågebevis</summary><form class="formular" data-fas-form="bevis">'
+  +'<label>Typ<select name="typ">'+Object.entries(FAS_BEVISTYP).map(([k,t])=>'<option value="'+k+'">'+t+'</option>').join('')+'</select></label>'
+  +'<label>Antal<input name="antal" type="number" min="1" max="100000" step="1" required></label>'
+  +'<label>Källa (länk, Stripe-id eller var svaren finns)<input name="kalla" maxlength="500" required></label><label>Beskrivning<textarea name="beskrivning" maxlength="1000"></textarea></label>'
+  +'<div class="rad"><button type="submit"'+fasDis()+'>Lägg in beviset</button></div></form></details>';
+ h+='<details class="fas-details"><summary>Nytt krav i grinden</summary><form class="formular" data-fas-form="krav">'
+  +'<label>Gäller steg<select name="steg">'+[1,2,3,4,5].map(n=>'<option value="'+n+'"'+(n===c.nasta_steg?' selected':'')+'>Steg '+n+' · '+FAS_STEGEN[n]+'</option>').join('')+'</select></label>'
+  +'<label>Krav<input name="rubrik" maxlength="200" required></label><label class="rad"><input name="obligatorisk" type="checkbox" checked> Obligatoriskt</label>'
+  +'<div class="rad"><button type="submit"'+fasDis()+'>Lägg till kravet</button></div></form></details>';
+ return h;
+}
+function fasRita(){
+ const el=document.getElementById('styrFasgrind');if(!el||!fasData)return;
+ const d=fasData,c=d.cell.data?.[0];
+ let h='<h2>Steg och fasgrind</h2>';
+ if(d.cell.fel)h+='<p class="tom" role="alert">'+esc(d.cell.fel)+'. Steget och grinden är okända, inte gröna.</p>';
+ else if(!c)h+='<p class="tom" role="alert">Okänt – projektet finns inte i styrningen (avvecklat eller okänt id).</p>';
+ else h+=fasHuvudHtml(c)+fasGrindHtml(d,c)+fasBegaranHtml(d,c)+fasMilstolparHtml(d,c)+fasBevisHtml(d,c);
+ const osaker=fasOsaker.has(fasProjektId);
+ h+='<p role="status" aria-live="polite" class="'+(osaker?'fas-fel':'dampad')+'" id="fasStatus">'+esc(osaker?FAS_OBEKRAFTAT:fasMeddelande)+'</p>'
+  +(osaker?'<div class="rad"><button type="button" data-fas-atgard="kontrollerat">Läs om och kontrollera</button></div>':'');
+ el.innerHTML=h;
+}
+async function ritaStyrFasgrind(projekt){
+ const id=typeof projekt==='string'?projekt:projekt?.id||projekt?.project_id||null;
+ const el=document.getElementById('styrFasgrind');if(!el)return;
+ if(!id||!new RegExp('^'+UUID+'$').test(id)){el.innerHTML='<h2>Steg och fasgrind</h2><p class="tom" role="alert">Okänt – inget projekt är valt.</p>';return;}
+ if(id!==fasProjektId)fasMeddelande='';
+ fasProjektId=id;
+ const d=await fasLas(id);
+ if(fasProjektId!==id)return;
+ fasData=d;fasRita();
+}
+const fasSparr=e=>String(e?.message||'').includes('zeus_spärr:');
+async function fasSkriv({rpc,args,argsSchema,svarSchema,fraga,kontroll,klart}){
+ if(!fasKanSkriva()||!schemaCheck(argsSchema,args)){if(fasData&&!fasOsaker.has(fasProjektId)&&!fasUpptagen){fasMeddelande='Uppgifterna följer inte kontraktet. Inget skickades.';fasRita();}return null;}
+ if(!confirm(fraga))return null;
+ const id=fasProjektId;
+ fasUpptagen=true;fasMeddelande='Skickar…';fasRita();
+ try{
+  const r=await sb.rpc(rpc,args);
+  if(fasSparr(r.error)){fasMeddelande=String(r.error.message).replace(/^.*zeus_spärr:\s*/,'');return null;}
+  if(r.error&&fasSaknas(r.error)&&!r.data){fasMeddelande=FAS_EJ_DRIFT+'. Inget skickades.';return null;}
+  if(r.error||!schemaCheck(svarSchema,r.data)||!kontroll(r.data))throw new Error('obekräftat');
+  fasMeddelande=typeof klart==='function'?klart(r.data):klart;toast(fasMeddelande);return r.data;
+ }catch{fasOsaker.add(id);fasMeddelande=FAS_OBEKRAFTAT;return null;}
+ finally{fasUpptagen=false;if(fasProjektId===id)fasRita();}
+}
+async function fasEfter(svar){if(svar&&fasProjektId)await ritaStyrFasgrind(fasProjektId);return !!svar;}
+const fasCell=()=>fasData?.cell?.data?.[0]||null;
+async function fasAtgard(atgard,el){
+ const c=fasCell();
+ if(atgard==='kontrollerat'){
+  const id=fasProjektId;if(!id)return false;
+  await ritaStyrFasgrind(id);
+  if(fasOsaker.has(id)&&fasData&&!fasData.cell.fel&&confirm('Läget är nu omläst. Har du kontrollerat om den förra åtgärden redan genomfördes? Gör inget nytt försök om den gjorde det.')){fasOsaker.delete(id);fasMeddelande='Kontrollerat. Du kan fortsätta.';fasRita();}
+  return true;
+ }
+ if(!c)return false;
+ if(atgard==='begar'){
+  if(el?.dataset?.projekt!==c.project_id||!fasKanBegara(fasData))return false;
+  const krav=fasNastaKrav(fasData).filter(r=>r.obligatorisk);
+  return fasEfter(await fasSkriv({rpc:'zeus_steg_begar',args:{p_project_id:c.project_id},argsSchema:FAS_V3.begarArgs,svarSchema:FAS_V3.begarSvar,
+   fraga:'Begär steg upp för '+c.projekt+': steg '+c.steg+' ('+c.fas+') → '+c.nasta_steg+' ('+c.nasta_fas+')?\n\nUppfyllda krav:\n'+krav.map(r=>'✓ '+r.rubrik).join('\n')+'\n\nEn fråga läggs i beslutskön. Steget höjs först efter ditt ja.',
+   kontroll:s=>s.project_id===c.project_id&&s.fran_steg===c.steg&&s.till_steg===c.steg+1,klart:'Begäran ligger i beslutskön. Svara ja där, och höj sedan steget här.'}));
+ }
+ if(atgard==='verkstall'){
+  const b=el?.dataset?.begaran;
+  if(!b||b!==c.begaran_id||c.begaran_status!=='ja')return false;
+  return fasEfter(await fasSkriv({rpc:'zeus_steg_verkstall',args:{p_begaran_id:b},argsSchema:FAS_V3.verkstallArgs,svarSchema:FAS_V3.verkstallSvar,
+   fraga:'Höj '+c.projekt+' till steg '+c.begaran_till_steg+' ('+FAS_STEGEN[c.begaran_till_steg]+')?\nDu har sagt ja i beslutskön. Grinden prövas igen; är den inte grön ändras inget.',
+   kontroll:s=>s.begaran_id===b&&s.project_id===c.project_id&&(s.status!=='verkstalld'||s.steg===c.begaran_till_steg),
+   klart:s=>s.status==='verkstalld'?'Steget är höjt till '+s.steg+' ('+s.fas+').':'Steget höjdes inte: '+s.resultat}));
+ }
+ return false;
+}
+const fasFalt=(form,n)=>form?.querySelector?.('[name="'+n+'"]')||null;
+const fasVarde=(form,n)=>String(fasFalt(form,n)?.value??'').trim();
+const fasTomNull=v=>v===''?null:v;
+async function fasFormular(form){
+ const c=fasCell();if(!c||!form?.dataset)return false;
+ const typ=form.dataset.fasForm;
+ if(typ==='initiativ'){
+  const args={p_project_id:c.project_id,p_titel:fasVarde(form,'titel'),p_hypotes:fasTomNull(fasVarde(form,'hypotes'))};
+  return fasEfter(await fasSkriv({rpc:'zeus_initiativ_skapa',args,argsSchema:FAS_V3.initiativArgs,svarSchema:FAS_V3.initiativSvar,
+   fraga:'Lägg till initiativet "'+args.p_titel+'" i '+c.projekt+'?',kontroll:s=>s.project_id===c.project_id&&s.titel===args.p_titel,klart:'Initiativet är tillagt.'}));
+ }
+ if(typ==='milstolpe'){
+  const ini=fasVarde(form,'initiativ'),steg=fasVarde(form,'steg');
+  if(!(fasData.initiativ.data||[]).some(i=>i.id===ini&&i.status==='aktivt'))return false;
+  const args={p_initiativ_id:ini,p_titel:fasVarde(form,'titel'),p_mal:fasVarde(form,'mal'),p_kill_kriterium:fasVarde(form,'kill'),p_kill_senast:fasTomNull(fasVarde(form,'senast')),p_till_steg:steg===''?null:Number(steg)};
+  return fasEfter(await fasSkriv({rpc:'zeus_milstolpe_skapa',args,argsSchema:FAS_V3.milstolpeArgs,svarSchema:FAS_V3.milstolpeSvar,
+   fraga:'Lägg till milstolpen "'+args.p_titel+'"?\nMål: '+args.p_mal+'\nKill-kriterium: '+args.p_kill_kriterium+(args.p_kill_senast?'\nSista datum: '+args.p_kill_senast:'')+(args.p_till_steg?'\nKrävs för steg '+args.p_till_steg:''),
+   kontroll:s=>s.initiativ_id===ini&&s.project_id===c.project_id,klart:'Milstolpen är tillagd.'}));
+ }
+ if(typ==='markera'){
+  const m=(fasData.milstolpar.data||[]).find(x=>x.milstolpe_id===form.dataset.milstolpe);if(!m)return false;
+  const status=fasVarde(form,'status'),args={p_milstolpe_id:m.milstolpe_id,p_status:status,p_kalla:fasTomNull(fasVarde(form,'kalla')),p_text:fasTomNull(fasVarde(form,'text'))};
+  if((status==='nadd'||status==='utlost')&&!args.p_kalla){fasMeddelande='Ange källan till beviset.';fasRita();return false;}
+  return fasEfter(await fasSkriv({rpc:'zeus_milstolpe_markera',args,argsSchema:FAS_V3.markeraArgs,svarSchema:FAS_V3.markeraSvar,
+   fraga:{nadd:'Markera "'+m.titel+'" som nådd?',utlost:'Markera kill-kriteriet för "'+m.titel+'" som utlöst? Grinden stängs tills det är hanterat.',stoppad:'Stoppa milstolpen "'+m.titel+'"? Den räknas inte längre i grinden.'}[status]||'Spara?',
+   kontroll:s=>s.id===m.milstolpe_id&&s.status===status,klart:'Milstolpen är uppdaterad.'}));
+ }
+ if(typ==='bevis'){
+  const antal=Number(fasVarde(form,'antal'));
+  const args={p_project_id:c.project_id,p_typ:fasVarde(form,'typ'),p_antal:antal,p_kalla:fasVarde(form,'kalla'),p_beskrivning:fasTomNull(fasVarde(form,'beskrivning'))};
+  return fasEfter(await fasSkriv({rpc:'zeus_efterfragebevis_lagg_till',args,argsSchema:FAS_V3.bevisArgs,svarSchema:FAS_V3.bevisSvar,
+   fraga:'Lägg in efterfrågebevis för '+c.projekt+': '+antal+' '+String(FAS_BEVISTYP[args.p_typ]||args.p_typ).toLowerCase()+'?\nKälla: '+args.p_kalla,
+   kontroll:s=>s.project_id===c.project_id&&s.typ===args.p_typ&&s.antal===antal,klart:'Beviset är inlagt.'}));
+ }
+ if(typ==='krav'){
+  const steg=Number(fasVarde(form,'steg')),obl=fasFalt(form,'obligatorisk')?.checked!==false;
+  const args={p_project_id:c.project_id,p_till_steg:steg,p_rubrik:fasVarde(form,'rubrik'),p_obligatorisk:obl};
+  return fasEfter(await fasSkriv({rpc:'zeus_fasgrind_krav_lagg_till',args,argsSchema:FAS_V3.kravArgs,svarSchema:FAS_V3.kravSvar,
+   fraga:'Lägg till kravet "'+args.p_rubrik+'" för steg '+steg+(obl?' (obligatoriskt)':' (valfritt)')+'?',
+   kontroll:s=>s.project_id===c.project_id&&s.till_steg===steg,klart:'Kravet är tillagt i grinden.'}));
+ }
+ if(typ==='uppfyll'){
+  const r=fasNastaKrav(fasData).concat(fasData.grind.data||[]).find(x=>x.krav_id===form.dataset.krav&&x.typ==='manuellt'&&!x.uppfylld);if(!r)return false;
+  const args={p_krav_id:r.krav_id,p_kalla:fasVarde(form,'kalla'),p_text:fasTomNull(fasVarde(form,'text'))};
+  return fasEfter(await fasSkriv({rpc:'zeus_fasgrind_krav_uppfyll',args,argsSchema:FAS_V3.uppfyllArgs,svarSchema:FAS_V3.uppfyllSvar,
+   fraga:'Spara beviset för "'+r.rubrik+'"?\nKälla: '+args.p_kalla,kontroll:s=>s.id===r.krav_id&&s.uppfylld===true,klart:'Beviset är sparat.'}));
+ }
+ return false;
+}
+document.addEventListener('click',e=>{const t=e.target?.closest?.('[data-fas-atgard]');if(t){e.preventDefault?.();fasAtgard(t.dataset.fasAtgard,t);}});
+document.addEventListener('submit',e=>{const f=e.target;if(f?.dataset?.fasForm){e.preventDefault();fasFormular(f);}});
 // ---------- v3: start ----------
 starta();
 

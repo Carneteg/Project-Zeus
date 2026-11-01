@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_milstolpe_skapa.args.v1.json",
+  "title": "RPC zeus_milstolpe_skapa(): ägaren lägger till en milstolpe med mål och kill-kriterium (195)",
+  "description": "Bara ägaren, i ett aktivt initiativ. Sista datumet (kill_senast) får inte ha passerat; är milstolpen inte nådd då är kill-kriteriet utlöst. Med till_steg krävs milstolpen nådd för det steget. Fel kommer som zeus_spärr.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_initiativ_id",
+    "p_titel",
+    "p_mal",
+    "p_kill_kriterium"
+  ],
+  "properties": {
+    "p_initiativ_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_titel": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 200
+    },
+    "p_mal": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 500
+    },
+    "p_kill_kriterium": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 500
+    },
+    "p_kill_senast": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "p_till_steg": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 5
+    }
+  }
+}

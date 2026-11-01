@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_milstolpar_status.row.v1.json",
+  "title": "Vy zeus_milstolpar_status: milstolpar med mål och kill-kriterier (195)",
+  "description": "Bara ägaren (security_invoker och RLS). kill_utlost: initiativet är aktivt och milstolpen är markerad utlöst eller inte nådd sista datumet (Europe/Stockholm). kill_orsak säger vilket.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "milstolpe_id",
+    "initiativ_id",
+    "initiativ",
+    "initiativ_status",
+    "project_id",
+    "titel",
+    "mal",
+    "kill_kriterium",
+    "status",
+    "kill_utlost"
+  ],
+  "properties": {
+    "milstolpe_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "initiativ_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "initiativ": {
+      "type": "string"
+    },
+    "initiativ_status": {
+      "enum": [
+        "aktivt",
+        "avslutat",
+        "stoppat"
+      ]
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "titel": {
+      "type": "string"
+    },
+    "mal": {
+      "type": "string"
+    },
+    "kill_kriterium": {
+      "type": "string"
+    },
+    "kill_senast": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "till_steg": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 5
+    },
+    "status": {
+      "enum": [
+        "oppen",
+        "nadd",
+        "utlost",
+        "stoppad"
+      ]
+    },
+    "kill_utlost": {
+      "type": "boolean"
+    },
+    "kill_orsak": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "bevis_kalla": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "bevis_text": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "markerad_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "skapad_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}
