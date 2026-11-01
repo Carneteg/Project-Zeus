@@ -42,3 +42,10 @@ table.tabell tr.summa td{border-top:2px solid var(--text);font-weight:600}
 .roadmap ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .roadmap li{background:var(--bg);border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 12px;display:flex;flex-direction:column;gap:3px;font-size:14px}
 .roadmap li span{font-size:12px}.roadmap li a{font-size:12px}
+.kort h3{margin:18px 0 6px;font-size:15px}
+button.farlig{background:var(--fel);border-color:var(--fel);color:#fff;font-weight:600}
+.nodstopp-kort{border-top:3px solid var(--zeus)}.nodstopp-kort.pa{border-top-color:var(--fel);background:var(--fel-bg)}
+.rad.agent{padding:8px 0;border-top:1px solid var(--kant)}.rad.agent>button{margin-left:auto}
+.lage-rader{display:grid;gap:8px}.lage-rad{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 14px}
+.formular{display:flex;flex-direction:column;gap:6px;margin-top:10px}.formular textarea{min-height:80px;padding:10px 12px}
+details>summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:600}
