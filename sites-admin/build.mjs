@@ -11,6 +11,7 @@
 //
 // @contract("rpc/x.args.schema.json") i src/js ersätts med kontraktsfilens
 // JSON, så att sidans inbäddade scheman aldrig glider isär från contracts/.
+// @contract("installningar.json#installningar") bäddar bara in den nyckeln.
 //
 // v3 delar kod med den nuvarande sidan utan kopior: raden // @shared("js/00-start.js")
 // i v3/src/js ersätts med filen ur src/js, så klient, nycklar och scheman finns på ett ställe.
@@ -29,10 +30,15 @@ export const TARGETS = [
 
 const read = (p) => readFileSync(p, "utf8");
 
-export function contractJson(rel) {
-  if (rel.includes("..") || !rel.endsWith(".json")) throw new Error(`ogiltigt kontrakt: ${rel}`);
+export function contractJson(ref) {
+  // "fil.json#nyckel" bäddar bara in en toppnivånyckel ur kontraktet, så att delar som inte hör
+  // hemma i sidan (t.ex. registrets lista över serverns miljövariabler) aldrig följer med.
+  const [rel, del] = ref.split("#");
+  if (rel.includes("..") || !rel.endsWith(".json") || (del !== undefined && !/^\w+$/.test(del))) throw new Error(`ogiltigt kontrakt: ${ref}`);
+  const json = JSON.parse(read(join(CONTRACTS, rel)));
+  if (del !== undefined && !Object.hasOwn(json, del)) throw new Error(`kontraktet ${rel} saknar ${del}`);
   // Samma kompakta form som JSON.stringify ger i webbläsaren.
-  return JSON.stringify(JSON.parse(read(join(CONTRACTS, rel))));
+  return JSON.stringify(del === undefined ? json : json[del]);
 }
 
 export function sharedJs(rel) {

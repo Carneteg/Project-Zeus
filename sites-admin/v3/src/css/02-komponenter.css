@@ -52,3 +52,27 @@ details>summary{cursor:pointer;min-height:40px;display:flex;align-items:center;f
 .arbetsytor{border:1px solid var(--kant);border-radius:var(--radie-s);padding:8px 12px;display:flex;flex-direction:column;gap:4px}
 .arbetsytor label{display:flex;gap:8px;align-items:center}.arbetsytor input{width:auto;min-height:0}
 #nyckelVarde{font-family:var(--mono);padding:10px 12px}
+/* Inställningar: en post per inställning, formulär i <details> så att 20-sekundersomritningen väntar. */
+.inst{border-top:1px solid var(--kant)}.inst>summary{flex-wrap:wrap;gap:6px 10px;padding:6px 0}
+.inst-namn{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.inst-varde{font-size:13px;font-weight:500;color:var(--dampad);overflow-wrap:anywhere;max-width:100%}
+.inst-kropp{padding:0 0 14px;font-size:14px;min-width:0}.inst-kropp p{margin:6px 0}
+.inst-kalla{font-size:13px;overflow-wrap:anywhere}.inst-kalla code{font-family:var(--mono)}
+.inst-rad{margin-top:8px;border:1px solid var(--kant);border-radius:var(--radie-s);padding:0 12px}.inst-rad>summary{font-weight:500;overflow-wrap:anywhere}
+.inst-form{max-width:680px}.inst-form label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:500}
+.inst-form textarea{min-height:44px;padding:10px 12px}.inst-form select[multiple]{min-height:0;padding:6px}
+.inst-form .rad{margin-top:6px}
+pre.inst-json{margin:6px 0;max-width:320px;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--mono);font-size:12px;background:var(--yta-2);border-radius:var(--radie-s);padding:8px}
+/* Så funkar Zeus: blålila = Zeus gör, orange = Tobias beslutar. */
+.flode-huvud{border-top:3px solid var(--zeus)}.flode-huvud h2{font-size:22px}
+.flode-etikett{margin:0 0 4px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--zeus)}
+.flode-forklaring{gap:16px;font-size:14px}.flode-forklaring span{display:inline-flex;align-items:center;gap:6px}
+.flode-prick{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--zeus)}.flode-prick.agare{background:var(--varning)}
+.flode-steg{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-top:16px}
+.flode-kort{background:var(--yta);border:1px solid var(--kant);border-top:3px solid var(--zeus);border-radius:var(--radie);padding:16px;min-width:0}
+.flode-kort.agare{border-top-color:var(--varning);background:var(--varning-bg)}
+.flode-kort h3{margin:4px 0 6px;font-size:17px}.flode-kort p{margin:0 0 8px;font-size:14px}
+.flode-nar{font-size:12px;color:var(--dampad)}.flode-not{font-size:13px}.flode-taggar{gap:6px;margin-bottom:8px}.flode-taggar .chip{white-space:normal;overflow-wrap:anywhere}
+.flode-nere{display:flex;flex-wrap:wrap;gap:0 12px}
+.flode-nere .kort{min-width:0}.flode-kor{flex:2 1 420px}.flode-vecka{flex:1 1 240px}.flode-kor-huvud{justify-content:space-between}.flode-kor-huvud h2{margin:0}
+.flode-kor-rader{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:12px}
+.flode-kor-rader div{border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 12px;display:flex;flex-direction:column;gap:2px}
