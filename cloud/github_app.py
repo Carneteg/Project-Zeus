@@ -19,13 +19,13 @@ from cloud.preview_http import bounded_request
 ORG = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}')
 APP_ID = re.compile(r'[1-9][0-9]{0,15}')
 # Provisioning needs to create the repository; a build later needs only Contents for one repository.
-PROVISION_PERMISSIONS = {'administration': 'write', 'contents': 'write', 'metadata': 'read'}
+PROVISION_PERMISSIONS = {'administration': 'write', 'contents': 'write', 'workflows': 'write', 'metadata': 'read'}
 # Steg 3: byggaren läser repot; publiceringen pushar grenen, öppnar och mergar PR:en och läser
 # projektets CI. Checks och statuses kan bara läsas.
 BUILD_READ_PERMISSIONS = {'contents': 'read', 'metadata': 'read'}
 PUBLISH_PERMISSIONS = {'contents': 'write', 'pull_requests': 'write', 'checks': 'read',
                        'statuses': 'read', 'metadata': 'read'}
-ALLOWED_PERMISSIONS = ('administration', 'contents', 'metadata', 'pull_requests', 'checks', 'statuses')
+ALLOWED_PERMISSIONS = ('administration', 'contents', 'metadata', 'pull_requests', 'checks', 'statuses', 'workflows')
 
 
 class AppTokenError(Exception):
@@ -78,7 +78,8 @@ def installation_token(org, app_id, key_pem, *, permissions=None, repositories=N
     perms = dict(permissions or PROVISION_PERMISSIONS)
     if not perms or any(k not in ALLOWED_PERMISSIONS or v not in ('read', 'write')
                         or (k in ('checks', 'statuses', 'metadata') and v != 'read')
-                        for k, v in perms.items()):
+                        for k, v in perms.items()) or ('workflows' in perms and 'administration' not in perms):
+        # Workflows (projektmallens CI) bara tillsammans med provisioneringens Administration.
         raise AppTokenError('permissions')
     if repositories is not None and (not isinstance(repositories, list) or not 1 <= len(repositories) <= 5
                                      or not all(isinstance(r, str) and re.fullmatch('[a-z0-9][a-z0-9-]{1,28}[a-z0-9]', r)

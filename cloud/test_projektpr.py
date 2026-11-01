@@ -202,6 +202,8 @@ class Appnyckeln(unittest.TestCase):
                 github_app.installation_token('zeus-projekt', '1', '-----BEGIN x', permissions=perms,
                                               request=None, sign=None)
         self.assertNotIn('administration', github_app.PUBLISH_PERMISSIONS)
+        self.assertNotIn('workflows', github_app.PUBLISH_PERMISSIONS)
+        self.assertNotIn('workflows', github_app.BUILD_READ_PERMISSIONS)
         self.assertNotIn('administration', github_app.BUILD_READ_PERMISSIONS)
 
 

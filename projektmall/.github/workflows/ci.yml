@@ -1,0 +1,22 @@
+name: CI
+# Projektets egen CI (Zeus projektmall). Körs utan nycklar från Zeus. Zeus byggare kan inte
+# ändra den här filen: byggets nycklar saknar behörigheten Workflows.
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install dependencies without install scripts
+        run: if [ -f package-lock.json ]; then npm ci --ignore-scripts --no-audit --no-fund; fi
+      - name: Tests
+        run: npm test

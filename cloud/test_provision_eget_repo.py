@@ -28,6 +28,9 @@ class OwnRepoTests(unittest.TestCase):
         self.commits = 1
         self.vc = None
         self.revoked = False
+        self.head = 'd' * 40
+        self.tree = None
+        self.patch_status = 200
 
     def rpc(self, name, args):
         if self.revoked:
@@ -52,13 +55,24 @@ class OwnRepoTests(unittest.TestCase):
                 return (200, json.dumps({'type': 'file', 'content': self.marker}).encode()) if self.marker else (404, b'{}')
             if path == '/repos/' + REPO + '/commits?sha=main&per_page=2':
                 return 200, json.dumps([{}] * self.commits).encode()
-            if path == '/repos/' + REPO + '/contents/ZEUS-PROJECT.json':
-                self.assertEqual(method, 'PUT')
-                self.assertNotIn('sha', data)
-                self.marker = data['content']
-                return 201, b'{}'
             if path == '/repos/' + REPO + '/git/ref/heads/main':
-                return 200, json.dumps({'object': {'sha': 'd' * 40}}).encode()
+                return 200, json.dumps({'object': {'sha': self.head}}).encode()
+            if path == '/repos/' + REPO + '/git/commits/' + 'd' * 40:
+                return 200, json.dumps({'tree': {'sha': 'e' * 40}}).encode()
+            if path == '/repos/' + REPO + '/git/trees':
+                self.assertEqual((method, data['base_tree']), ('POST', 'e' * 40))
+                self.tree = {x['path']: x['content'] for x in data['tree']}
+                return 201, json.dumps({'sha': 'f' * 40}).encode()
+            if path == '/repos/' + REPO + '/git/commits':
+                self.assertEqual((method, data['tree'], data['parents']), ('POST', 'f' * 40, ['d' * 40]))
+                return 201, json.dumps({'sha': 'a' * 40}).encode()
+            if path == '/repos/' + REPO + '/git/refs/heads/main':
+                self.assertEqual((method, data), ('PATCH', {'sha': 'a' * 40, 'force': False}))
+                if self.patch_status != 200:
+                    return self.patch_status, b'{}'
+                self.head = 'a' * 40
+                self.marker = base64.b64encode(self.tree['ZEUS-PROJECT.json'].encode()).decode()
+                return 200, json.dumps({'object': {'sha': self.head}}).encode()
         if host == 'api.vercel.com':
             if method == 'POST':
                 self.assertEqual(data['gitRepository'], {'type': 'github', 'repo': REPO})
@@ -77,12 +91,44 @@ class OwnRepoTests(unittest.TestCase):
         return [c for c in self.calls if c[2] != 'GET']
 
     def test_creates_private_repo_marker_and_vercel_on_whole_repo_then_replay_writes_nothing(self):
-        self.assertEqual(self.prepare(), {'status': 'klar', 'repo_id': '77', 'repo_sha': 'd' * 40,
+        self.assertEqual(self.prepare(), {'status': 'klar', 'repo_id': '77', 'repo_sha': 'a' * 40,
                                           'vercel_project': 'prj_own'})
         self.assertEqual(json.loads(base64.b64decode(self.marker)), MARKER)
         before = len(self.writes())
         self.prepare()
         self.assertEqual(len(self.writes()), before)
+
+    def test_template_is_seeded_with_the_marker_in_one_non_force_commit(self):
+        self.prepare()
+        self.assertEqual(json.loads(self.tree['ZEUS-PROJECT.json']), MARKER)
+        for f in ('.github/workflows/ci.yml', 'package.json', 'package-lock.json', 'tests/mall.test.js',
+                  'ORDER.md', 'README.md', 'index.html', '.zeus/mall.json'):
+            self.assertIn(f, self.tree)
+        self.assertEqual(json.loads(self.tree['package.json'])['name'], 'poddar')
+        self.assertNotIn('{{slug}}', ''.join(self.tree.values()))
+        ci = self.tree['.github/workflows/ci.yml']
+        self.assertNotIn('secrets.', ci)
+        self.assertIn('contents: read', ci)
+        for line in ci.splitlines():
+            if 'uses:' in line:
+                self.assertRegex(line, r'@[0-9a-f]{40}$')
+        self.assertIn('@sha256:', ci)
+        self.assertEqual(sum(1 for c in self.calls if c[2] == 'PATCH'), 1)
+
+    def test_a_concurrent_commit_stops_the_seed(self):
+        self.patch_status = 422
+        with self.assertRaises(Blocked) as e:
+            self.prepare()
+        self.assertEqual(e.exception.code, 'conflict')
+        self.assertIsNone(self.marker)
+
+    def test_infrastructure_patch_only_for_main_in_an_own_repo(self):
+        ok = b'{"sha":"' + b'a' * 40 + b'","force":false}'
+        for path, body in (('/repos/Carneteg/poddar/git/refs/heads/main', ok),
+                           ('/repos/zeus-projekt/poddar/git/refs/heads/zeus/x', ok),
+                           ('/repos/zeus-projekt/poddar/git/refs/heads/main', b'{"sha":"' + b'a' * 40 + b'","force":true}')):
+            with self.subTest(path=path), self.assertRaises(PublicationPending):
+                bounded_infrastructure_request('api.github.com', path, {}, 1024, method='PATCH', body=body)
 
     def test_repo_bound_to_another_project_is_never_adopted(self):
         self.repo = {'id': 77, 'full_name': REPO, 'private': True, 'default_branch': 'main'}
