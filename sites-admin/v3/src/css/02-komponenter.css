@@ -182,3 +182,14 @@ table.pf-tabell tbody tr{cursor:pointer}table.pf-tabell tbody tr:hover{backgroun
 .kund-epost{font-size:13px;overflow-wrap:anywhere}.kund-utdrag{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
 .kund-svar .rad button{margin-left:auto}
 @media (max-width:760px){.kund-yta{grid-template-columns:minmax(0,1fr)}}
+/* Styrning: projektets plan, steg, mål, budget och mandat (skiva 4a, grön nivå). */
+.styr-huvud{border-top:3px solid var(--projekt)}.styr-huvud .rad h2{margin:0;overflow-wrap:anywhere}.styr-huvud .rad>button{margin-left:auto}
+.styr-fel{color:var(--fel);font-weight:600}.styr-okand{color:var(--varning)}.styr-not{color:var(--varning);font-size:14px}
+.styr-ruta{border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 14px;margin:10px 0;font-size:14px;overflow-wrap:anywhere}
+.styr-ruta.varn{background:var(--varning-bg)}.styr-ruta.fel{background:var(--fel-bg)}.styr-ruta ul{margin:6px 0;padding-left:18px}
+.styr-post{border-top:1px solid var(--kant);padding:10px 0;min-width:0;overflow-wrap:anywhere}.styr-post p{margin:4px 0}
+.styr-delar,.styr-steg{margin:8px 0;padding-left:20px;display:flex;flex-direction:column;gap:10px;overflow-wrap:anywhere}
+.styr-steg>li{border-top:1px solid var(--kant);padding-top:8px}.styr-steg p{margin:4px 0}
+.styr-delar code{word-break:break-all}
+.styr-form{max-width:560px}.styr-form .arbetsytor label{align-items:flex-start}
+.styr-poster div span{color:var(--dampad)}
