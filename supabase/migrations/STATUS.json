@@ -154,7 +154,8 @@
     "129",
     "130",
     "131",
-    "132"
+    "132",
+    "189"
   ],
   "driftordning": {
     "131": "Före installation måste även claim_specific_task_ws i migration 158 få samma zeus_uppdrag_projekt_saknas-villkor; annars får 131 inte installeras i drift. Om 172 är installerad ska även zeus_moln_nasta_uppdrag få samma villkor, annars begärs och betalas molnkörningar för uppdrag som inte kan claimas.",
@@ -191,6 +192,7 @@
     "185": "Kör efter 184. Inget beroende i drift: skapar bara tabeller och funktioner för byggplan och byggorder. Inga uppdrag skapas förrän steg 2 (186) finns.",
     "186": "Kör efter 185. Eget repo per projekt: inställningen projekt.github_org (tom tills organisationen och appen Zeus byggare finns), zeus_projekt_repo_giltigt, zeus_projekt_bygg_tillatet, zeus_byggplan_infra; 139:s zeus_projekt_infra_ta/_kontrollera/_resultat godtar även projekt med godkänd byggplan och eget repo; 185:s zeus_byggplan_godkann lägger byggplatsen. cloud/provision.py och cloud/github_app.py ska vara mergade samtidigt. Självtest zeus_selftest_eget_repo 10/10; 139:s självtest oförändrat 7/7.",
     "187": "Kör efter 186. Zeus modellval per byggorder: kolumner på zeus_byggorder, zeus_byggorder_valj_modell, vyn zeus_modell_effektivitet, zeus_modell_forslag och tre inställningar (bygge.modell_*). 185:s zeus_byggorder_starta kräver modellval och 185:s självtest väljer modell före start. Självtest zeus_selftest_modellval; 185:s självtest oförändrat 16/16.",
-    "188": "Kör efter 187. Molnet väljer och startar byggordrar: zeus_moln_korningar.byggorder_id, zeus_moln_nasta_bygge, zeus_byggorder_uppdrag, zeus_moln_begar_bygge_intern, zeus_moln_bygge_start och triggern zeus_byggorder_folj_uppdrag; 172:s zeus_moln_korningar_guard, zeus_moln_begar_intern och zeus_moln_dispatch ersätts (zeus-uppdrag först som förut, workflow per körning). Inställningen bygge.molnet är av; den slås på först när zeus-project-build.yml finns i main (steg 3) och organisationen med appen finns (steg 4). Självtest zeus_selftest_moln_bygge 10/10; 172:s och 174:s självtest oförändrade."
+    "188": "Kör efter 187. Molnet väljer och startar byggordrar: zeus_moln_korningar.byggorder_id, zeus_moln_nasta_bygge, zeus_byggorder_uppdrag, zeus_moln_begar_bygge_intern, zeus_moln_bygge_start och triggern zeus_byggorder_folj_uppdrag; 172:s zeus_moln_korningar_guard, zeus_moln_begar_intern och zeus_moln_dispatch ersätts (zeus-uppdrag först som förut, workflow per körning). Inställningen bygge.molnet är av; den slås på först när zeus-project-build.yml finns i main (steg 3) och organisationen med appen finns (steg 4). Självtest zeus_selftest_moln_bygge 10/10; 172:s och 174:s självtest oförändrade.",
+    "189": "Kör efter 188. Zeus beslutsloop och lärande: inställningarna bygge.planera_auto (av) och bygge.modellval_auto (på), zeus_agarbeslut.byggplan_id, zeus_byggplan_godkann_intern (185/186:s godkännande utan ägarkontroll, anropas av zeus_byggplan_godkann och av triggern zeus_byggplan_fran_beslutsko), automatiskt modellval för nya byggordrar (zeus_byggorder_valj_auto, triggern zeus_byggorder_ny_valj), återkoppling till zeus_vaxel_log.godkand (zeus_byggorder_aterkoppla), lärdomar i zeus_byggorder_mal och planeringen (zeus_byggplan_planera, pg_cron varje timme, zeus_byggplan_ur_uppdrag). 187:s zeus_byggorder_valj_modell och zeus_selftest_modellval ersätts. Självtest zeus_selftest_beslutsloop."
   }
 }
