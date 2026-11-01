@@ -519,7 +519,7 @@ async function vyHem(){
    h+='<a class="projektkort" href="#projekt/'+esc(c.project_id)+'"><span class="chip projekt">Projektcell</span><span class="namn">'+esc(String(c.namn).split(':')[0])+'</span><span class="dampad">'+esc(String(c.namn).split(':').slice(1).join(':').trim())+'</span>'
     +'<span class="tal"><span>Budget<b>'+kr(c.budget_sek)+'</b></span><span>Förbrukat<b>'+kr(c.forbrukat_totalt_sek)+'</b></span><span>Intäkt<b>'+kr(c.intakt_verifierad_sek)+'</b></span></span></a>';
   }
-  h+='<a class="projektkort" href="/#ideas" style="align-items:center;justify-content:center;border-style:dashed;color:var(--dampad)">+ Beställ ett nytt projekt (i nuvarande sida tills Idéer flyttar)</a></section>';
+  h+='<a class="projektkort" href="#ideer" style="align-items:center;justify-content:center;border-style:dashed;color:var(--dampad)">+ Beställ ett nytt projekt</a></section>';
   vy.innerHTML=h;
  }catch(e){vy.innerHTML=felRuta(e);}
 }
@@ -527,7 +527,7 @@ async function vyHem(){
 // Alla köer i en lista (zeus_beslutsko, 192). Ägarbeslut besvaras här med zeus_agarbeslut_svara;
 // övriga köer besvaras tills vidare där de besvaras i dag, och raden länkar dit.
 const KALLA={agarbeslut:'Ägarbeslut',styrelse:'Styrelsen',godkannande:'Agentens godkännande',ide:'Idé att godkänna',leveranssteg:'Leveranssteg',bestallning:'Bygggodkännande',eskalering:'Eskalering',budget:'Budget'};
-const GAMMAL_PLATS={styrelse:'/#projects',godkannande:'/#tasks',ide:'/#ideas',leveranssteg:'/#ideas',bestallning:'/#tasks',eskalering:'/#tasks',budget:'/#pengar'};
+const GAMMAL_PLATS={styrelse:'/#projects',godkannande:'/#tasks',ide:'#ideer',leveranssteg:'/#ideas',bestallning:'/#tasks',eskalering:'/#tasks',budget:'/#pengar'};
 let beslutFilter='alla',beslutRader=[];
 function beslutKort(r){
  const niva=r.niva==='projekt'?'<span class="chip projekt">Projekt'+(r.projekt?' · '+esc(String(r.projekt).split(':')[0]):'')+'</span>':'<span class="chip zeus">Zeus · systemet</span>';
@@ -539,7 +539,7 @@ function beslutKort(r){
   h+='<label class="dampad" for="k-'+esc(r.id)+'">Kommentar (valfri)</label><textarea id="k-'+esc(r.id)+'" maxlength="1000"></textarea>'
    +'<div class="rad"><button type="button" class="ja" data-svar="ja">Ja</button><button type="button" data-svar="nej">Nej</button><span class="dampad" role="status"></span></div>';
  }else{
-  h+='<div class="rad"><a href="'+GAMMAL_PLATS[r.kalla]+'">Svara i nuvarande sida →</a></div>';
+  h+='<div class="rad"><a href="'+GAMMAL_PLATS[r.kalla]+'">'+(GAMMAL_PLATS[r.kalla].startsWith('/')?'Svara i nuvarande sida':'Öppna idén')+' →</a></div>';
  }
  return h+'</div></article>';
 }
