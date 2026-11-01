@@ -53,7 +53,7 @@
    "ny": "#zeus/utveckling",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "oversikt.bestallning-till-leverans",
@@ -152,7 +152,7 @@
    "ny": "#zeus/utveckling",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "uppdrag.spara-forslag",
@@ -161,7 +161,8 @@
    "ny": "#zeus/utveckling",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "struken",
+   "motivering": "Knappen hörde till idéinkastet (irrText) och hade aldrig någon handler. Det finns inget RPC eller kontrakt för att spara ett förslag till rådet som utkast; ett förslag blir en beställning via zeus_bestallning_skapa (byggt här) och en idé läggs in via zeus_ide_skapa under Idéer."
   },
   {
    "id": "uppdrag.zeus-uppdrag",
@@ -170,7 +171,7 @@
    "ny": "#zeus/utveckling",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "chat.text",
@@ -728,7 +729,7 @@
    "ny": "#zeus/utveckling",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "system.nycklar",
@@ -782,7 +783,7 @@
    "ny": "#zeus/utveckling",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "zeus.ai-arbete",
@@ -791,7 +792,7 @@
    "ny": "#zeus/utveckling",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "zeus.systemhalsa",
@@ -800,7 +801,7 @@
    "ny": "#zeus/utveckling",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "zeus.rad",
@@ -809,7 +810,7 @@
    "ny": "#zeus/utveckling",
    "niva": "zeus",
    "skiva": 2,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "zeus.agarbeslut",

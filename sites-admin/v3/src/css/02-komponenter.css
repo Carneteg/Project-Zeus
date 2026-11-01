@@ -76,3 +76,17 @@ pre.inst-json{margin:6px 0;max-width:320px;overflow-x:auto;white-space:pre-wrap;
 .flode-nere .kort{min-width:0}.flode-kor{flex:2 1 420px}.flode-vecka{flex:1 1 240px}.flode-kor-huvud{justify-content:space-between}.flode-kor-huvud h2{margin:0}
 .flode-kor-rader{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:12px}
 .flode-kor-rader div{border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+/* Utveckling av Zeus: bygglogg, rådet och Zeus egna uppdrag */
+.utv-dig{border-top:3px solid var(--varning)}.utv-dig ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.utv-du{color:var(--varning);font-weight:600}
+.utv-meta{font-size:12px;overflow-wrap:anywhere}
+.utv-tal{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.utv-tal .varde{font-size:22px}
+.utv-banor{margin-top:16px}.roadmap-kolumn details summary{font-size:13px;min-height:32px}
+.filter button[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.utv-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.utv-lista li{background:var(--bg);border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 12px;display:flex;flex-direction:column;gap:3px;font-size:14px;min-width:0}
+.utv-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+.utv-sha,.beslut code{word-break:break-all}
+.utv-not{flex-basis:100%;font-size:13px}
+.formular>label{display:flex;flex-direction:column;gap:4px}
+.beslut .kropp details{border-top:1px solid var(--kant);padding-top:4px}
