@@ -50,6 +50,7 @@ jobs:
           node sites-admin/test-systemkarta.cjs
           node sites-admin/test-v3-paritet.cjs
           node sites-admin/test-v3-nav.cjs
+          node sites-admin/test-v3-vyer.cjs
           node sites-admin/test-mandat-research.cjs
           node sites-admin/test-leveranssteg.cjs
           node sites-admin/test-idekostnad.cjs
