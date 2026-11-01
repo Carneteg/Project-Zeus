@@ -16,7 +16,7 @@ U = '11111111-2222-4333-8444-555555555555'
 
 def order(**kw):
     o = {'korning_id': U, 'task_id': U.replace('1', 'a'), 'order_id': U.replace('2', 'b'), 'project_id': U.replace('3', 'c'),
-         'slug': 'polymorphic', 'repo': 'zeus-projekt/polymorphic', 'del_nr': 1, 'forsok': 1,
+         'slug': 'polymorphic', 'repo': 'zeus-projekt/polymorphic', 'del_nr': 1, 'forsok': 0,
          'titel': 'Skelett', 'mal': 'Minsta sida med CI och förhandsvisning.', 'klart_nar': ['CI grön'],
          'sokvagar': ['index.html', 'src/*', 'tests/'], 'budget_sek': 5, 'klass': 'koda-liten',
          'bygg': {'leverantor': 'anthropic', 'modell': 'claude-sonnet-5-5'},
@@ -28,6 +28,15 @@ def order(**kw):
 class Ordern(unittest.TestCase):
     def test_giltig_order(self):
         self.assertIs(pb.validate_order(order(), 'zeus-projekt')['slug'], 'polymorphic')
+
+    def test_forsta_forsoket_ar_noll(self):
+        # 185 numrerar försöken från 0; första riktiga bygget (Polymorphic del 1) stoppades på detta.
+        for f in (0, 1, 2):
+            with self.subTest(forsok=f):
+                self.assertEqual(pb.validate_order(order(forsok=f), 'zeus-projekt')['forsok'], f)
+        for k, v in (('forsok', -1), ('forsok', True), ('forsok', '0'), ('del_nr', 0), ('del_nr', 1001)):
+            with self.subTest(k=k, v=v), self.assertRaises(pb.ByggFel):
+                pb.validate_order(order(**{k: v}), 'zeus-projekt')
 
     def test_repot_maste_vara_projektets_eget(self):
         for org, o in (('Carneteg', order(repo='Carneteg/polymorphic')),

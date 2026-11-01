@@ -83,8 +83,9 @@ def validate_order(order, org):
     slug, repo = order.get('slug'), order.get('repo')
     if not isinstance(slug, str) or not SLUG.match(slug) or repo != f'{org}/{slug}':
         raise ByggFel('repot är inte projektets eget repo <org>/<slug>')
-    for k in ('del_nr', 'forsok'):
-        if type(order.get(k)) is not int or not 1 <= order[k] <= 1000:
+    # 185: del_nr börjar på 1, forsok på 0 (första försöket; rättningar får 1 och 2).
+    for k, lagst in (('del_nr', 1), ('forsok', 0)):
+        if type(order.get(k)) is not int or not lagst <= order[k] <= 1000:
             raise ByggFel(f'ordern saknar giltigt {k}')
     if not _text(order.get('titel'), 1, 300) or not _text(order.get('mal'), 10, 20000):
         raise ByggFel('ordern saknar titel eller mål')
