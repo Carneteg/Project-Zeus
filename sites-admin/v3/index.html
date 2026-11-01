@@ -176,6 +176,55 @@ pre.inst-json{margin:6px 0;max-width:320px;overflow-x:auto;white-space:pre-wrap;
 .utv-not{flex-basis:100%;font-size:13px}
 .formular>label{display:flex;flex-direction:column;gap:4px}
 .beslut .kropp details{border-top:1px solid var(--kant);padding-top:4px}
+/* Idéer: idétratten, idékortet, Dina underlag och systemkartan (projektnivå, grön). */
+.ide-topp{border-top:3px solid var(--projekt)}.ide-sammanfattning{flex:1 1 280px;margin:0}
+.ide-tratt{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;margin-top:12px}
+.ide-lista{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.ide-detalj{flex:3 1 520px;min-width:0}.ide-detalj>.kort{margin-top:0}
+.ide-listkort{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;min-height:0;padding:12px 14px;background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie-s);font-size:14px;width:100%;min-width:0;overflow-wrap:anywhere}
+.ide-listkort.vald{border-color:var(--projekt);box-shadow:inset 3px 0 0 var(--projekt)}
+.ide-listkort-underlag{border-style:dashed}
+.ide-kort{border-top:3px solid var(--projekt);min-width:0;overflow-wrap:anywhere}.ide-kort h2{font-size:20px}
+.ide-kort section{margin-top:14px}.ide-kort h4{margin:12px 0 4px;font-size:14px}
+.ide-overrad{margin:0;font-size:13px}.ide-chips{gap:6px}.ide-chips .chip{white-space:normal}
+.ide-lead{font-size:16px;line-height:1.5}
+.ide-steg{list-style:none;margin:12px 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.ide-steg li{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--kant);color:var(--dampad)}
+.ide-steg li::before{content:"○ "}.ide-steg .ide-steg-klar{color:var(--projekt)}.ide-steg .ide-steg-klar::before{content:"✓ "}
+.ide-steg .ide-steg-aktuell,.ide-steg .ide-steg-kors{border-color:var(--projekt);color:var(--projekt);font-weight:600}.ide-steg .ide-steg-kors::before{content:"● "}
+.ide-steg .ide-steg-vantar{border-color:var(--varning);color:var(--varning);font-weight:600}.ide-steg .ide-steg-vantar::before{content:"! "}
+.ide-steg .ide-steg-blockerad{border-color:var(--fel);color:var(--fel);font-weight:600}.ide-steg .ide-steg-blockerad::before{content:"✕ "}
+.ide-nu{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:0}
+.ide-nu div{background:var(--bg);border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 12px;min-width:0}
+.ide-nu dt{font-size:12px;color:var(--dampad)}.ide-nu dd{margin:2px 0 0;font-size:14px}
+.ide-panel{background:var(--bg);border:1px solid var(--kant);border-radius:var(--radie-s);padding:12px 14px}.ide-panel h3{margin-top:0}
+.ide-panel.tyst{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.ide-panel.tyst p{margin:0}
+.ide-bedomning{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.ide-bedomning .siffra{padding:12px}.ide-varde{font-family:var(--font)!important;font-size:18px!important;font-weight:600}
+.ide-not{margin:8px 0;padding:8px 12px;border-left:4px solid var(--varning);background:var(--varning-bg);font-size:14px}
+.ide-fel{color:var(--fel);font-weight:600}
+.ide-falt{border:1px solid var(--kant);border-radius:var(--radie-s);padding:8px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.ide-falt legend{font-weight:600;padding:0 4px}.ide-falt label{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.ide-falt ul{margin:0;padding-left:18px;font-size:14px}.ide-underrubrik{margin:8px 0 0;font-weight:600;font-size:14px}
+label.ide-kryss,.ide-falt label.ide-kryss{flex-direction:row;align-items:center;gap:8px}.ide-kryss input{width:auto;min-height:0}
+.ide-budget{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.ide-kriterier{margin:4px 0;padding-left:20px;font-size:14px}
+.ide-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;background:var(--bg);border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 12px;max-height:420px;overflow-y:auto}
+.ide-fordjupning{border-top:1px solid var(--kant);margin-top:12px}
+.ide-fakta{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 16px}.ide-fakta p{margin:0;font-size:14px}
+.ide-lista-punkt{margin:4px 0;padding-left:18px;display:grid;gap:4px;font-size:14px}
+.stapel.ide-nadd>span{background:var(--fel)}
+.ide-underlagslista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ide-underlag{background:var(--bg);border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 12px;min-width:0;overflow-wrap:anywhere}.ide-underlag p{margin:6px 0;font-size:14px}
+.ide-val{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}.ide-val label{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.ide-ny{border-top:1px solid var(--kant);margin-top:8px}.ide-ny>.formular,.ide-ny form{max-width:720px}
+.ide-karta-rull{overflow-x:auto;max-width:100%;border:1px solid var(--kant);border-radius:var(--radie-s);background:var(--bg);padding:6px;margin:8px 0}
+.ide-karta-svg text{font:12px var(--font);fill:var(--text)}
+.ide-karta-svg .sk-lager{font-weight:600;fill:var(--dampad)}.ide-karta-svg .sk-status{font-size:11px;fill:var(--dampad)}
+.ide-karta-svg .sk-kant{stroke:var(--dampad);stroke-width:1.4}.ide-karta-svg .sk-ruta rect{stroke-width:1.5}
+.ide-karta-svg .sk-finns rect{fill:var(--projekt-bg);stroke:var(--projekt)}
+.ide-karta-svg .sk-delvis rect{fill:var(--varning-bg);stroke:var(--varning)}
+.ide-karta-svg .sk-saknas rect{fill:var(--fel-bg);stroke:var(--fel);stroke-dasharray:4 3}
 /* Portfölj, Byggkarta och Arkiv (skiva 3a) */
 table.pf-tabell{min-width:860px}table.pf-tabell td{vertical-align:middle}
 table.pf-tabell tbody tr{cursor:pointer}table.pf-tabell tbody tr:hover{background:var(--yta-2)}
@@ -391,7 +440,7 @@ async function visaRutt(hash,fokus=false){
 }
 // Byggda vyer ritas av sin egen funktion; övriga visar paritetslistan. Den öppna vyn läses om
 // var 20:e sekund när fliken syns, så att kön och siffrorna inte blir gamla.
-const BYGGDA={hem:()=>vyHem(),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt),portfolj:()=>vyPortfolj(),byggkarta:()=>vyByggkarta(),arkiv:()=>vyArkiv(),kunder:()=>vyKunder()};
+const BYGGDA={hem:()=>vyHem(),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),ideer:()=>vyIdeer(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt),portfolj:()=>vyPortfolj(),byggkarta:()=>vyByggkarta(),arkiv:()=>vyArkiv(),kunder:()=>vyKunder()};
 let aktuellRutt=null;
 async function ritaAktuell(rutt,projekt){aktuellRutt=rutt;if(BYGGDA[rutt.id])await BYGGDA[rutt.id](projekt);else await ritaVy(rutt);}
 setInterval(()=>{
@@ -513,7 +562,7 @@ async function vyHem(){
    h+='<a class="projektkort" href="#projekt/'+esc(c.project_id)+'"><span class="chip projekt">Projektcell</span><span class="namn">'+esc(String(c.namn).split(':')[0])+'</span><span class="dampad">'+esc(String(c.namn).split(':').slice(1).join(':').trim())+'</span>'
     +'<span class="tal"><span>Budget<b>'+kr(c.budget_sek)+'</b></span><span>Förbrukat<b>'+kr(c.forbrukat_totalt_sek)+'</b></span><span>Intäkt<b>'+kr(c.intakt_verifierad_sek)+'</b></span></span></a>';
   }
-  h+='<a class="projektkort" href="/#ideas" style="align-items:center;justify-content:center;border-style:dashed;color:var(--dampad)">+ Beställ ett nytt projekt (i nuvarande sida tills Idéer flyttar)</a></section>';
+  h+='<a class="projektkort" href="#ideer" style="align-items:center;justify-content:center;border-style:dashed;color:var(--dampad)">+ Beställ ett nytt projekt</a></section>';
   vy.innerHTML=h;
  }catch(e){vy.innerHTML=felRuta(e);}
 }
@@ -521,7 +570,7 @@ async function vyHem(){
 // Alla köer i en lista (zeus_beslutsko, 192). Ägarbeslut besvaras här med zeus_agarbeslut_svara;
 // övriga köer besvaras tills vidare där de besvaras i dag, och raden länkar dit.
 const KALLA={agarbeslut:'Ägarbeslut',styrelse:'Styrelsen',godkannande:'Agentens godkännande',ide:'Idé att godkänna',leveranssteg:'Leveranssteg',bestallning:'Bygggodkännande',eskalering:'Eskalering',budget:'Budget'};
-const GAMMAL_PLATS={styrelse:'/#projects',godkannande:'/#tasks',ide:'/#ideas',leveranssteg:'/#ideas',bestallning:'/#tasks',eskalering:'/#tasks',budget:'/#pengar'};
+const GAMMAL_PLATS={styrelse:'/#projects',godkannande:'/#tasks',ide:'#ideer',leveranssteg:'/#ideas',bestallning:'/#tasks',eskalering:'/#tasks',budget:'/#pengar'};
 let beslutFilter='alla',beslutRader=[];
 function beslutKort(r){
  const niva=r.niva==='projekt'?'<span class="chip projekt">Projekt'+(r.projekt?' · '+esc(String(r.projekt).split(':')[0]):'')+'</span>':'<span class="chip zeus">Zeus · systemet</span>';
@@ -533,7 +582,7 @@ function beslutKort(r){
   h+='<label class="dampad" for="k-'+esc(r.id)+'">Kommentar (valfri)</label><textarea id="k-'+esc(r.id)+'" maxlength="1000"></textarea>'
    +'<div class="rad"><button type="button" class="ja" data-svar="ja">Ja</button><button type="button" data-svar="nej">Nej</button><span class="dampad" role="status"></span></div>';
  }else{
-  h+='<div class="rad"><a href="'+GAMMAL_PLATS[r.kalla]+'">Svara i nuvarande sida →</a></div>';
+  h+='<div class="rad"><a href="'+GAMMAL_PLATS[r.kalla]+'">'+(GAMMAL_PLATS[r.kalla].startsWith('/')?'Svara i nuvarande sida':'Öppna idén')+' →</a></div>';
  }
  return h+'</div></article>';
 }
@@ -2099,6 +2148,802 @@ document.addEventListener('click',e=>{
  if(e.target?.closest?.('[data-ark-uppdatera]')){arkOsaker=false;arkListorRitade='';vyArkiv();}
 });
 document.addEventListener('input',e=>{if(e.target?.id==='arkSok')arkSokOm(e.target.value);});
+// ---------- v3: Projekt → Idéer (idétratten) ----------
+// Från underlag till godkänd version: Dina underlag (uppladdning, komplettera, kör igen, höj budget),
+// idétratten i flikar, idékortet med bedömningar, kostnadstak, systemkarta, mer research, Styrelsens
+// överstyrning, godkänn, avslå och radera. Samma källor, RPC:er, kontrakt, lagring och regler som
+// nuvarande sidas 06-ideas.js, 05-idea-files.js, 16-systemkarta.js och 18-idekostnad.js. Varje källa
+// läses för sig; en källa som inte kan läsas visas som okänd, aldrig som tom. Projektnivån visar inte
+// Zeus egen hälsa: molnets läge finns under Zeus · Läge och drift.
+const IDE_V3={
+ rad:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_ide_status.row.v1.json","title":"Vy zeus_ide_status: idéer att godkänna (073, Zeus v2)","description":"Bara ägaren (security_invoker och RLS). En rad per idé (kalla: bevakning, tobias eller github) med idékortet, rådets senaste utlåtande (Domaren) och The boards senaste utlåtande. Varje idé analyseras alltid av rådets skills, Domaren och The board; Godkänn är möjligt först när status är vantar_godkannande, och då mot board_sha. Efter godkännandet visas budget per post och mandat. Sites: order created_at desc; knapparna är zeus_ide_godkann_kriterier (118) och zeus_ide_besluta. Efter godkännandet visas också de låsta acceptanskriterierna och designreferensen (null för mandat från före 118). 122: board_uppdrag_id, board_uppdrag_status och board_uppdrag_i_felko visar The boards senaste uppdrag, så att sidan kan erbjuda Kör The board igen (zeus_felko_atgard) eller Gå vidare utan The board (zeus_ide_board_overstyr). Avslagna idéer kan återupptas (zeus_ide_ateruppta) eller raderas (zeus_ide_radera). rond_uppdrag listar alla uppdrag i senaste ronden (roll expert, domare eller board, läge, felkö, senaste ändring) så att sidan kan skilja köad, körs, blockerad och klar.","type":"object","required":["ide_id","titel","kalla","status","kort","ronder","created_at"],"properties":{"ide_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"titel":{"type":"string"},"kalla":{"enum":["bevakning","tobias","github"]},"status":{"enum":["analys","vantar_godkannande","godkand","avslagen"]},"kort":{"type":"object","additionalProperties":true,"required":["problem","malgrupp","efterfragan","konkurrenter","intaktsmodell","kostnad","risker","stoppvillkor"],"properties":{"problem":{"type":"string","minLength":3},"malgrupp":{"type":"string","minLength":3},"konkurrenter":{"type":"string","minLength":3},"intaktsmodell":{"type":"string","minLength":3},"kostnad":{"type":"string","minLength":3},"risker":{"type":"string","minLength":3},"stoppvillkor":{"type":"string","minLength":3},"efterfragan":{"type":"array","minItems":1,"items":{"type":"object","required":["belagg","kalla","url"],"properties":{"belagg":{"type":"string","minLength":3},"kalla":{"type":"string"},"url":{"type":"string","pattern":"^https?://"}}}},"github":{"type":"object","description":"Bara när kalla är github (075): repo, licens och trend.","required":["repo","licens","trend"],"properties":{"repo":{"type":"string","pattern":"^https://github\\.com/"},"licens":{"type":"string"},"trend":{"type":"string"}}}}},"project_id":{"type":["string","null"]},"created_at":{"type":"string","format":"date-time"},"updated_at":{"type":"string","format":"date-time"},"ronder":{"type":"integer","minimum":1},"max_ronder":{"type":["integer","null"],"minimum":1,"description":"Inställningen ide.max_ronder: högst så många analysronder per idé. Mer research är inaktiv när ronder har nått max_ronder."},"domare_kod":{"enum":["KÖR","ÄNDRA","VÄNTA","STOPPA","OKLAR",null]},"domare_utlatande":{"type":["string","null"]},"board_version":{"type":["integer","null"]},"board_kod":{"enum":["KÖR","ÄNDRA","VÄNTA","STOPPA","OKLAR",null]},"board_sakerhet":{"enum":["låg","medel","hög",null]},"board_utlatande":{"type":["string","null"]},"board_sha":{"type":["string","null"],"pattern":"^[0-9a-f]{64}$"},"budget_bygge_sek":{"type":["number","null"]},"budget_verktyg_sek":{"type":["number","null"]},"budget_annonser_sek":{"type":["number","null"]},"mandat":{"type":["array","null"],"items":{"enum":["publicera","organiskt","annonser","salja","utskick","research"]}},"budget_utskick_sek":{"type":["number","null"],"description":"077: utskicksbudgeten i mandatet."},"acceptanskriterier":{"type":["array","null"],"items":{"type":"string"},"description":"118: ägarens låsta kriterier; null för äldre mandat och för idéer som inte är godkända."},"designreferens":{"type":["string","null"],"description":"118: valfri https-länk som visar hur det ska se ut."},"board_uppdrag_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"board_uppdrag_status":{"type":["string","null"]},"board_uppdrag_i_felko":{"type":["boolean","null"]},"rond_uppdrag":{"type":["array","null"],"items":{"type":"object","required":["roll","status"],"properties":{"id":{"type":["string","null"]},"roll":{"type":["string","null"]},"status":{"type":"string"},"i_felko":{"type":["boolean","null"]},"andrad":{"type":["string","null"]}}}},"signaler":{"type":["object","null"],"description":"126: antal belägg i efterfrågan per signaltyp. oklassad = belägg utan typ (idéer före 126).","required":["teknik","kundproblem","betalningsvilja","oklassad"],"properties":{"teknik":{"type":"integer","minimum":0},"kundproblem":{"type":"integer","minimum":0},"betalningsvilja":{"type":"integer","minimum":0},"oklassad":{"type":"integer","minimum":0}}}}},
+ underlag:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_ide_underlag_status.row.v1.json","title":"Vy zeus_ide_underlag_status: uppladdade idéunderlag (110)","description":"Bara ägaren (security_invoker och RLS). En rad per underlag, bara metadata; filens innehåll och anteckningen visas aldrig här. lage: analyseras (agenten arbetar eller väntar på exekveraren), ide_skapad (idén finns i zeus_ide_status via ide_id), ofullstandigt (saknas listar fälten agenten inte fann belägg för; komplettera på sidan; utkast bär Zeus förslag per saknat fält, 182), misslyckad (filen gick inte att läsa eller uppdraget avbröts), utan_ide (uppdraget avslutades utan idé). Sites: order created_at desc.","type":"object","required":["underlag_id","filnamn","typ","storlek","status","lage","created_at"],"properties":{"underlag_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"filnamn":{"type":"string"},"typ":{"enum":["txt","md","pdf","docx"]},"storlek":{"type":"integer","minimum":1,"maximum":10485760},"status":{"enum":["vantar","ide_skapad","ofullstandigt"]},"saknas":{"type":["array","null"],"items":{"enum":["titel","problem","malgrupp","efterfragan","konkurrenter","intaktsmodell","kostnad","risker","stoppvillkor"]}},"ide_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"uppdrag_status":{"type":["string","null"]},"lage":{"enum":["analyseras","ide_skapad","ofullstandigt","misslyckad","utan_ide"]},"created_at":{"type":"string","format":"date-time"},"updated_at":{"type":"string","format":"date-time"},"utkast":{"type":["object","null"],"description":"182: Zeus utkast per saknat fält {fält: text}, bara för ägaren. Förslag, inte belägg.","propertyNames":{"enum":["titel","problem","malgrupp","efterfragan","konkurrenter","intaktsmodell","kostnad","risker","stoppvillkor"]},"additionalProperties":{"type":"string","maxLength":2000}}}},
+ kostnad:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_ide_kostnad.row.v1.json","title":"Vy zeus_ide_kostnad: analysens kostnad mot taket per idé (128)","description":"Bara ägaren (security_invoker och RLS). En rad per idé: den senaste rondens kostnad i växeln (alla rådets uppdrag, också omförsök) mot taket. Taket är ägarens eget för idén (eget_tak) eller standardtaket rad.tak_per_ide_sek. Över taket nekar växeln nya anrop i ronden.","type":"object","required":["ide_id","kostnad_sek","tak_sek","eget_tak"],"properties":{"ide_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"rad_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"kostnad_sek":{"type":"number","minimum":0},"tak_sek":{"type":"number","minimum":0,"maximum":500},"eget_tak":{"type":"boolean"},"motivering":{"type":["string","null"]}}},
+ karta:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_ide_systemkarta.row.v1.json","title":"Vy zeus_ide_systemkarta: systemkarta per idé före ägarens beslut (127)","description":"Bara ägaren (security_invoker och RLS). En rad per idé som har en karta eller ett kartuppdrag: den senaste kartan (null tills agenten har ritat den) och läget för det senaste kartuppdraget. Kartan ritas när analysen är klar och idén väntar på beslut. Den är information och stoppar inte godkännandet. Knappen Rita om kartan är zeus_systemkarta_rita_om_ide.","type":"object","required":["ide_id","ide","ide_status"],"properties":{"ide_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"ide":{"type":"string"},"ide_status":{"enum":["analys","vantar_godkannande","godkand","avslagen"]},"version":{"type":["integer","null"],"minimum":1},"karta":{"type":["object","null"],"required":["sammanfattning","komponenter"],"additionalProperties":true,"properties":{"sammanfattning":{"type":"string","minLength":10,"maxLength":1000},"komponenter":{"type":"array","minItems":1,"maxItems":40,"items":{"type":"object","required":["id","namn","lager","status"],"additionalProperties":true,"properties":{"id":{"type":"string","pattern":"^[a-z0-9_-]{1,40}$"},"namn":{"type":"string","minLength":2,"maxLength":80},"lager":{"enum":["anvandare","gransnitt","logik","data","betalning","distribution","drift","extern"]},"status":{"enum":["finns","delvis","saknas"]},"behov":{"type":"string","maxLength":300},"kalla":{"type":"string","maxLength":200},"atgard":{"type":"string","maxLength":300},"utforande":{"enum":["automatiskt","manuellt","blockerat"]},"manuellt_varfor":{"type":"string","maxLength":300}}}},"kanter":{"type":"array","maxItems":80,"items":{"type":"object","required":["fran","till"],"additionalProperties":true,"properties":{"fran":{"type":"string"},"till":{"type":"string"},"text":{"type":"string","maxLength":80}}}}}},"ritad_at":{"type":["string","null"]},"uppdrag_status":{"type":["string","null"]},"uppdrag_skapat":{"type":["string","null"]}}},
+ projektKarta:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_systemkarta_status.row.v1.json","title":"Vy zeus_systemkarta_status: systemkarta per godkänt projekt (123)","description":"Bara ägaren (security_invoker och RLS). En rad per projekt med mandat: den senaste systemkartan (null tills agenten har ritat den) och läget för det senaste kartuppdraget. Kartan visar vilka system leveransen kräver, per lager, och om de finns, finns delvis eller saknas. Den stoppar inte bygget. Knappen Rita om kartan är zeus_systemkarta_rita_om.","type":"object","required":["project_id","projekt"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"projekt":{"type":"string"},"version":{"type":["integer","null"],"minimum":1},"karta":{"type":["object","null"],"required":["sammanfattning","komponenter"],"additionalProperties":true,"properties":{"sammanfattning":{"type":"string","minLength":10,"maxLength":1000},"komponenter":{"type":"array","minItems":1,"maxItems":40,"items":{"type":"object","required":["id","namn","lager","status"],"additionalProperties":true,"properties":{"id":{"type":"string","pattern":"^[a-z0-9_-]{1,40}$"},"namn":{"type":"string","minLength":2,"maxLength":80},"lager":{"enum":["anvandare","gransnitt","logik","data","betalning","distribution","drift","extern"]},"status":{"enum":["finns","delvis","saknas"]},"behov":{"type":"string","maxLength":300},"kalla":{"type":"string","maxLength":200},"atgard":{"type":"string","maxLength":300},"utforande":{"enum":["automatiskt","manuellt","blockerat"]},"manuellt_varfor":{"type":"string","maxLength":300}}}},"kanter":{"type":"array","maxItems":80,"items":{"type":"object","required":["fran","till"],"additionalProperties":true,"properties":{"fran":{"type":"string"},"till":{"type":"string"},"text":{"type":"string","maxLength":80}}}}}},"ritad_at":{"type":["string","null"]},"uppdrag_status":{"type":["string","null"]},"uppdrag_skapat":{"type":["string","null"]}}},
+ godkannArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_ide_godkann_kriterier.args.v1.json","title":"RPC zeus_ide_godkann_kriterier(): ägaren godkänner en idé med låsta acceptanskriterier (118)","description":"Bara ägaren. Samma godkännande som zeus_ide_godkann (073, 077): The boards senaste utlåtande (board_sha), budget per post och mandat. 118: 3-5 acceptanskriterier (10-300 tecken, inga dubbletter) krävs och låses i mandatet före bygget; en designreferens (https-länk) är valfri. Byggaren och granskaren får båda via zeus_projekt_lage, och granskningen underkänner ett bygge som inte uppfyller något av kriterierna. Databasen nekar med zeus_spärr som zeus_ide_godkann, och dessutom när kriterierna saknas eller är ogiltiga eller länken inte är https.","type":"object","additionalProperties":false,"required":["p_ide","p_board_sha","p_budget_bygge_sek","p_budget_verktyg_sek","p_budget_annonser_sek","p_budget_utskick_sek","p_mandat","p_acceptanskriterier"],"properties":{"p_ide":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_board_sha":{"type":"string","pattern":"^[0-9a-f]{64}$"},"p_budget_bygge_sek":{"type":"number","minimum":0},"p_budget_verktyg_sek":{"type":"number","minimum":0},"p_budget_annonser_sek":{"type":"number","minimum":0},"p_budget_utskick_sek":{"type":"number","minimum":0,"description":"Budget för kalla utskick till företag. Krävs över 0 när mandatet innehåller utskick."},"p_mandat":{"type":"array","uniqueItems":true,"items":{"enum":["publicera","organiskt","annonser","salja","utskick"]}},"p_acceptanskriterier":{"type":"array","minItems":3,"maxItems":5,"uniqueItems":true,"items":{"type":"string","minLength":10,"maxLength":300},"description":"Kriterier som bygget ska uppfylla, ett per rad i Kommandobryggan. Låses i mandatet."},"p_designreferens":{"type":["string","null"],"pattern":"^https://[^\\s]+$","maxLength":2000,"description":"Valfri länk till en bild eller sida som visar hur det ska se ut."},"p_kommentar":{"type":["string","null"],"maxLength":2000}}},
+ godkannSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_ide_godkann_kriterier.response.v1.json","title":"RPC zeus_ide_godkann_kriterier(): svar","description":"Projektet som skapades. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["ide_id","project_id","status","budget_sek","mandat"],"properties":{"ide_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"const":"godkand"},"budget_sek":{"type":"number","minimum":0},"mandat":{"type":"array","items":{"enum":["publicera","organiskt","annonser","salja","utskick"]}}}},
+ beslutaArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_ide_besluta.args.v1.json","title":"RPC zeus_ide_besluta(): avslå eller mer research (073)","description":"Bara ägaren. avslagen stänger idén. mer_research startar en ny rond (alla skills, Domaren och The board) med ägarens fråga i p_kommentar (minst 10 tecken), bara när The board har bedömt den pågående ronden och under taket ide.max_ronder.","type":"object","additionalProperties":false,"required":["p_ide","p_beslut"],"properties":{"p_ide":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_beslut":{"enum":["avslagen","mer_research"]},"p_kommentar":{"type":["string","null"],"maxLength":1000}}},
+ beslutaSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_ide_besluta.response.v1.json","title":"RPC zeus_ide_besluta(): svar","description":"Idéns nya läge; vid mer_research också den nya rondens råd.","type":"object","additionalProperties":false,"required":["ide_id","status"],"properties":{"ide_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"enum":["avslagen","analys"]},"rad_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"rond":{"type":"integer","minimum":2}}},
+ overstyrArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_ide_board_overstyr.args.v1.json","title":"RPC zeus_ide_board_overstyr(): gå vidare utan The boards utlåtande (122)","description":"Bara ägaren. När The boards uppdrag i idéns senaste rond har misslyckats (failed, cancelled eller aborted), inget i ronden arbetar och Domarens utlåtande finns, sparas ägarens motivering som ett ägarbeslut (kod OKLAR) och idén går till vantar_godkannande. Godkännandet sker sedan som vanligt med zeus_ide_godkann_kriterier mot det nya board_sha.","type":"object","additionalProperties":false,"required":["p_ide","p_motivering"],"properties":{"p_ide":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_motivering":{"type":"string","minLength":20,"maxLength":2000}}},
+ overstyrSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_ide_board_overstyr.response.v1.json","title":"RPC zeus_ide_board_overstyr(): svar","description":"Idén väntar på ägarens godkännande mot ägarbeslutets sha.","type":"object","additionalProperties":false,"required":["ide_id","status","board_sha"],"properties":{"ide_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"const":"vantar_godkannande"},"board_sha":{"type":"string","pattern":"^[0-9a-f]{64}$"}}},
+ raderaArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_ide_radera.args.v1.json","title":"RPC zeus_ide_radera(): radera en avslagen idé (122)","description":"Bara ägaren, bara en avslagen idé utan projekt och utan uppdrag som arbetar. Idén, The boards utlåtanden och underlaget raderas; rådets uppdrag och Domarens utlåtande behålls utan koppling så att kostnaderna stämmer. Sidan tar därefter bort filerna i svaret ur hinken zeus-ideunderlag.","type":"object","additionalProperties":false,"required":["p_ide"],"properties":{"p_ide":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}},
+ raderaSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_ide_radera.response.v1.json","title":"RPC zeus_ide_radera(): svar","description":"Bekräftelse och sökvägarna till underlagets filer i zeus-ideunderlag, som sidan tar bort.","type":"object","additionalProperties":false,"required":["ide_id","raderad","filer"],"properties":{"ide_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"raderad":{"const":true},"filer":{"type":"array","items":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[A-Za-z0-9][A-Za-z0-9._-]{0,199}$"}}}},
+ takArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_ide_satt_tak.args.v1.json","title":"RPC zeus_ide_satt_tak(): ägaren sätter en idés kostnadstak per rond (128)","description":"Bara ägaren. Höjer eller sänker taket för analysen av en idé. Varje ändring sparas med motivering; den senaste gäller direkt.","type":"object","additionalProperties":false,"required":["p_ide","p_tak_sek","p_motivering"],"properties":{"p_ide":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_tak_sek":{"type":"number","minimum":0,"maximum":500},"p_motivering":{"type":"string","minLength":3,"maxLength":500}}},
+ takSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_ide_satt_tak.response.v1.json","title":"RPC zeus_ide_satt_tak(): svar","description":"Taket som nu gäller och rondens kostnad.","type":"object","additionalProperties":false,"required":["ide_id","tak_sek","kostnad_sek"],"properties":{"ide_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"tak_sek":{"type":"number","minimum":0,"maximum":500},"kostnad_sek":{"type":"number","minimum":0}}},
+ skickaArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_ide_underlag_skicka.args.v1.json","title":"RPC zeus_ide_underlag_skicka(): ägaren lämnar en fil som underlag för en egen idé (110)","description":"Bara ägaren. Ladda först upp filen till bucketen zeus-ideunderlag (contracts/storage/zeus-ideunderlag.json) och anropa sedan med samma sökväg. Databasen kontrollerar att filen finns, typen, storleken och dygnets tak (ide.underlag_per_dygn) och skapar ett uppdrag där Zeus agent fyller idékortet; idén analyseras sedan av rådets skills, Domaren och The board. Nekas med zeus_spärr: inte ägaren, nödstopp, fel sökväg, filen saknas, fel typ, för stor, redan lämnad, taket nått.","type":"object","additionalProperties":false,"required":["p_sokvag"],"properties":{"p_sokvag":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[A-Za-z0-9][A-Za-z0-9._-]{0,199}\\.(txt|md|pdf|docx)$","description":"<uuid>/<filnamn>: ett nytt uuid per uppladdning och filnamnet städat till a–z, A–Z, 0–9, punkt, bindestreck och understreck (å, ä, ö och mellanslag ersätts)."},"p_anteckning":{"type":["string","null"],"maxLength":500,"description":"Valfri rad till agenten, till exempel vad Tobias vill att analysen tittar extra på."}}},
+ skickaSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_ide_underlag_skicka.response.v1.json","title":"RPC zeus_ide_underlag_skicka(): svar","description":"Underlaget och uppdraget som läser det. Följ läget i vyn zeus_ide_underlag_status.","type":"object","additionalProperties":false,"required":["underlag_id","task_id","status"],"properties":{"underlag_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"task_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"const":"vantar"}}},
+ ritaIdeArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_systemkarta_rita_om_ide.args.v1.json","title":"RPC zeus_systemkarta_rita_om_ide(): rita om en idés systemkarta före beslut (127)","description":"Bara ägaren. Köar ett nytt kartuppdrag för en idé som väntar på beslut, om inget redan pågår.","type":"object","additionalProperties":false,"required":["p_ide"],"properties":{"p_ide":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}},
+ ritaIdeSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_systemkarta_rita_om_ide.response.v1.json","title":"RPC zeus_systemkarta_rita_om_ide(): svar","description":"Det köade kartuppdraget.","type":"object","additionalProperties":false,"required":["ide_id","task_id","status"],"properties":{"ide_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"task_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"const":"pending"}}},
+ ritaArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_systemkarta_rita_om.args.v1.json","title":"RPC zeus_systemkarta_rita_om(): rita om ett projekts systemkarta (123)","description":"Bara ägaren. Köar ett nytt kartuppdrag för ett projekt med mandat, om inget redan pågår. Kartan jämförs mot det Zeus har just nu.","type":"object","additionalProperties":false,"required":["p_projekt"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}},
+ ritaSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_systemkarta_rita_om.response.v1.json","title":"RPC zeus_systemkarta_rita_om(): svar","description":"Det köade kartuppdraget.","type":"object","additionalProperties":false,"required":["project_id","task_id","status"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"task_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"const":"pending"}}},
+ skapaSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_ide_skapa.response.v1.json","title":"RPC zeus_ide_skapa(): svar","description":"Idén och rådet som analyserar den.","type":"object","additionalProperties":false,"required":["ide_id","rad_id","status"],"properties":{"ide_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"rad_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"const":"analys"}}},
+ // contracts/rpc/zeus_ide_skapa.args.schema.json utan beskrivningar: kontraktets text nämner serverrollen,
+ // som sidan aldrig får innehålla. test-v3-ideer.cjs håller schemat lika med kontraktet.
+ skapaArgs:{title:'RPC zeus_ide_skapa(): ägaren lägger en idé (073)',type:'object',additionalProperties:false,required:['p_titel','p_kort'],properties:{
+  p_titel:{type:'string',minLength:3,maxLength:200},
+  p_kort:{type:'object',additionalProperties:true,required:['problem','malgrupp','efterfragan','konkurrenter','intaktsmodell','kostnad','risker','stoppvillkor'],properties:{
+   problem:{type:'string',minLength:3},malgrupp:{type:'string',minLength:3},konkurrenter:{type:'string',minLength:3},intaktsmodell:{type:'string',minLength:3},kostnad:{type:'string',minLength:3},risker:{type:'string',minLength:3},stoppvillkor:{type:'string',minLength:3},
+   efterfragan:{type:'array',minItems:1,items:{type:'object',required:['belagg','kalla','url','signal'],properties:{belagg:{type:'string',minLength:3},kalla:{type:'string'},url:{type:'string',pattern:'^https?://'},signal:{type:'string',enum:['teknik','kundproblem','betalningsvilja']}}}}}},
+  p_bevakning_task:{type:'null'}}}
+};
+const IDE_STATUS={analys:'Analyseras',vantar_godkannande:'Väntar på dig',godkand:'Godkänd',avslagen:'Avslagen'};
+const IDE_MANDAT={publicera:'Publicera',organiskt:'Marknadsföra organiskt',annonser:'Köpa annonser',salja:'Sälja och ta betalt',utskick:'Kalla utskick till företag'};
+const IDE_KOD={'KÖR':'Kör','ÄNDRA':'Ändra','VÄNTA':'Vänta','STOPPA':'Stoppa','OKLAR':'Oklar'};
+const IDE_MOT=['STOPPA','ÄNDRA','VÄNTA','OKLAR'];
+const IDE_FLIKAR=[['vantar','Väntar på dig'],['analys','Analyseras'],['blockerad','Blockerade'],['godkand','Godkända'],['avslagen','Avslagna']];
+const IDE_UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// Processläget (01a-process.js ideaProcess): processläge och rekommendation hålls isär, och okänt visas som okänt.
+const IDE_ROLL={expert:'Expertgranskningar',domare:'Domaren',board:'Styrelsen'};
+const IDE_FAS=[['mottaget','Mottagen'],['experter','Expertgranskningar'],['domaren','Domaren'],['styrelsen','Styrelsen'],['beslut','Ditt beslut']];
+const IDE_FEL=['failed','cancelled','aborted'],IDE_KOR=['claimed','running'];
+// Chipets färg följer läget; texten säger alltid vad det är.
+const IDE_CHIP={kors:'projekt',koad:'',blockerad:'fel',klar:'projekt',vantar_dig:'hog',okand:''};
+const ideChip=(lage,text)=>'<span class="chip '+(IDE_CHIP[lage]??'')+'" data-ide-lage="'+esc(lage)+'">'+esc(text)+'</span>';
+function ideProcess(row){
+ if(!row)return {fas:null,lage:'okand',rubrik:'Okänt läge',nasta:''};
+ if(row.status==='godkand')return {fas:'godkand',lage:'klar',rubrik:'Godkänd',nasta:row.project_id?'Följ leveransen under projektets Styrning.':'Projektet skapas.'};
+ if(row.status==='avslagen')return {fas:'avslagen',lage:'klar',rubrik:'Avslagen',nasta:'Återuppta idén i Arkiv eller radera den här.'};
+ if(row.status==='vantar_godkannande')return {fas:'beslut',lage:'vantar_dig',rubrik:'Väntar på ditt beslut',nasta:'Läs rekommendationen och godkänn, begär mer research eller avslå.'};
+ const t=Array.isArray(row.rond_uppdrag)?row.rond_uppdrag:null;
+ const senast=t&&t.length?t.map(x=>x.andrad).filter(Boolean).sort().pop():null;
+ if(!t){
+  if(IDE_FEL.includes(row.board_uppdrag_status))return {fas:'styrelsen',lage:'blockerad',rubrik:'Analysen blockerad',orsak:'Styrelsens uppdrag '+(row.board_uppdrag_status==='failed'?'misslyckades':'avslogs')+(row.board_uppdrag_i_felko?' och har fastnat utan automatiskt omförsök.':'.'),nasta:'Kör Styrelsen igen eller gå vidare utan Styrelsen.',roll:'board'};
+  if(IDE_KOR.includes(row.board_uppdrag_status))return {fas:'styrelsen',lage:'kors',rubrik:'Styrelsen arbetar',nasta:'Inget att göra nu.'};
+  return {fas:null,lage:'okand',rubrik:'Analysläget kunde inte verifieras',nasta:'Uppdatera sidan. Okänt räknas inte som pågående.'};
+ }
+ const per=r=>t.filter(x=>x.roll===r),klar=x=>x.status==='completed'||x.status==='done_test';
+ const exp=per('expert'),expKlara=exp.filter(klar).length,dom=per('domare'),brd=per('board');
+ const fasFor=r=>r==='expert'?'experter':r==='domare'?'domaren':'styrelsen';
+ const fel=t.find(x=>IDE_FEL.includes(x.status));
+ if(fel){
+  const r=fel.roll||'board',namn=IDE_ROLL[r]||'Ett uppdrag';
+  return {fas:fasFor(r),lage:'blockerad',roll:r,senast,rubrik:'Analysen blockerad',
+   orsak:namn+(r==='expert'?': en granskning':'')+' '+(fel.status==='failed'?'misslyckades':'avslogs')+(fel.i_felko?' och har fastnat utan automatiskt omförsök.':'.'),
+   nasta:r==='board'?'Kör Styrelsen igen eller gå vidare utan Styrelsen.':'Kör om uppdraget under Fastnade uppdrag i Zeus · Läge och drift, eller avslå idén.'};
+ }
+ const pagar=t.find(x=>IDE_KOR.includes(x.status));
+ const nuvarande=exp.some(x=>!klar(x))?'expert':dom.some(x=>!klar(x))||!dom.length?'domare':'board';
+ const extra=exp.length?' ('+expKlara+' av '+exp.length+' expertgranskningar klara)':'';
+ if(!t.length)return {fas:'mottaget',lage:'koad',senast,rubrik:'Mottagen – analysen har inte startat',nasta:'Analysen startar när molnet tar uppdraget, oftast inom några minuter.'};
+ if(pagar)return {fas:fasFor(pagar.roll||nuvarande),lage:'kors',senast,rubrik:(IDE_ROLL[pagar.roll]||'Analysen')+(pagar.roll==='expert'?' pågår':' arbetar'),detalj:extra,nasta:'Inget att göra nu.'};
+ if(nuvarande==='board'&&brd.length&&brd.every(klar))return {fas:'styrelsen',lage:'koad',senast,rubrik:'Styrelsen är klar – utlåtandet sparas',nasta:'Uppdatera om en stund.'};
+ return {fas:fasFor(nuvarande),lage:'koad',senast,rubrik:'I kö – väntar på att molnet startar',detalj:extra,nasta:'Ingen körning pågår just nu. Molnet startar uppdraget vid behov.'};
+}
+function ideRekommendation(row){
+ if(row?.board_kod)return {kalla:String(row.board_utlatande||'').startsWith('ÄGARENS BESLUT')?'Ditt beslut':'Styrelsen',kod:row.board_kod,text:IDE_KOD[row.board_kod]||row.board_kod};
+ if(row?.domare_kod)return {kalla:'Domaren',kod:row.domare_kod,text:IDE_KOD[row.domare_kod]||row.domare_kod};
+ return null;
+}
+function ideFlikFor(row){if(row.status==='vantar_godkannande')return 'vantar';if(row.status==='analys')return ideProcess(row).lage==='blockerad'?'blockerad':'analys';return row.status==='godkand'?'godkand':'avslagen';}
+const ideAgarBeslut=row=>String(row?.board_utlatande||'').startsWith('ÄGARENS BESLUT');
+const ideMaxRonder=row=>Number.isInteger(row?.max_ronder)&&row.max_ronder>0?row.max_ronder:null;
+// 118: 3–5 kriterier, ett per rad, 10–300 tecken, inga dubbletter (samma regel som databasen).
+function ideKriterier(text){const k=String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(k.length<3||k.length>5||k.some(x=>x.length<10||x.length>300)||new Set(k.map(x=>x.toLocaleLowerCase('sv-SE'))).size!==k.length)return null;return k;}
+// Kriterierna sätts automatiskt ur Styrelsens nästa tester och stoppvillkor, fyllt med standardrader.
+const IDE_KRITERIE_STANDARD=['Kostnaden överstiger aldrig den godkända budgeten','Inga siffror eller prestandapåståenden publiceras utan källa eller mätning','Resultatet redovisas med källor eller mätningar före nästa beslut'];
+function ideKriterieForslag(text){
+ const ut=[],kort=t=>{t=t.replace(/\s+/g,' ').trim().replace(/[.;]+$/,'');if(t.length<=300)return t;const k=t.slice(0,300),p=k.lastIndexOf('. ');return p>=60?k.slice(0,p):k.slice(0,297).trimEnd()+'…';};
+ for(const rad of String(text||'').split(/\r?\n/).map(x=>x.trim())){
+  const m=rad.match(/^(nästa\s+\d*\s*tester|stoppvillkor)[^:]*:\s*(.+)$/i);if(!m)continue;
+  const stopp=/^stopp/i.test(m[1]);
+  const delar=stopp?m[2].split(/;\s*/):m[2].split(/\s*\(\d+\)\s*/);
+  for(const d of delar){const t=kort(d);if(t.length>=10)ut.push(stopp?kort('Stoppa om '+t.charAt(0).toLowerCase()+t.slice(1)):t);}
+ }
+ for(const t of IDE_KRITERIE_STANDARD)ut.push(t);
+ const sett=new Set();return ut.filter(t=>{const k=t.toLocaleLowerCase('sv-SE');if(sett.has(k))return false;sett.add(k);return true;});
+}
+function ideAutoKriterier(text){
+ const f=ideKriterieForslag(text),tester=f.filter(x=>!/^Stoppa om /.test(x)&&!IDE_KRITERIE_STANDARD.includes(x)),stopp=f.filter(x=>/^Stoppa om /.test(x));
+ const ut=[...tester.slice(0,3),...stopp];
+ for(const t of IDE_KRITERIE_STANDARD){if(ut.length>=3)break;if(!ut.includes(t))ut.push(t);}
+ return ut.slice(0,5);
+}
+// Bara uttryckligen märkta bedömningar i Styrelsens frysta utlåtande räknas; inget fylls i efteråt.
+function ideBedomning(text){
+ const rader=String(text||'').split(/\r?\n/),falt=[
+  {label:'Arbetsinsats',key:'EFFORT',values:['S','M','L'],full:{S:'Liten',M:'Medel',L:'Stor'}},
+  {label:'Teknisk svårighet',key:'TEKNISK SVÅRIGHET',values:['LÅG','MEDEL','HÖG']},
+  {label:'Affärspotential',key:'AFFÄRSPOTENTIAL',values:['LÅG','MEDEL','HÖG','OSÄKER']}
+ ];
+ return falt.map(f=>{
+  const rad=rader.find(l=>l.trim().toLocaleUpperCase('sv-SE').startsWith(f.key+':'));
+  const m=rad?.match(/^\s*[^:]+:\s*([^—–-]+?)\s*[—–-]\s*(.+?)\s*$/u);
+  const v=m?.[1].trim().toLocaleUpperCase('sv-SE');
+  return {label:f.label,value:f.values.includes(v)?(f.full?.[v]||v.toLocaleLowerCase('sv-SE')):null,reason:f.values.includes(v)?m[2].trim().slice(0,220):null};
+ });
+}
+// Styrelsens ekonomi visas ordagrant; flera olika totalbelopp markeras före godkännandet.
+function ideStyrelseEkonomi(text){
+ const rader=String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ const budget=rader.filter(r=>/^(föreslagen\s+)?budget\b/i.test(r)),stopp=rader.filter(r=>/^stopp(villkor|gräns)\b/i.test(r));
+ const totaler=new Set();
+ for(const r of [...budget,...stopp]){for(const m of r.matchAll(/(?:totalt?|max(?:imalt)?|högst|totalkostnad)[^0-9]{0,24}([0-9][0-9  ]*)\s*kr|([0-9][0-9  ]*)\s*kr\s*(?:totalt|totalkostnad|i\s+total)/gi)){totaler.add((m[1]||m[2]).replace(/[  ]/g,''));}}
+ return {budget,stopp,totaler:[...totaler]};
+}
+const IDE_STANDARD_BUDGET=500;
+const IDE_BUDGET_POSTER=[['bygge','Bygge'],['verktyg','Verktyg'],['annonser','Annonser'],['utskick','Utskick']];
+// 126: tekniksignal, kundproblem och betalningsvilja hålls isär; belägg utan typ är oklassade.
+const IDE_SIGNAL=[['kundproblem','Kundproblem'],['betalningsvilja','Betalningsvilja'],['teknik','Tekniksignal'],['oklassad','Oklassat']];
+const ideSignalTyp=e=>['teknik','kundproblem','betalningsvilja'].includes(e&&e.signal)?e.signal:'oklassad';
+function ideSignaler(row){
+ const s=row.signaler&&typeof row.signaler==='object'?row.signaler:null;
+ if(s)return {teknik:+s.teknik||0,kundproblem:+s.kundproblem||0,betalningsvilja:+s.betalningsvilja||0,oklassad:+s.oklassad||0};
+ const n={teknik:0,kundproblem:0,betalningsvilja:0,oklassad:0};for(const e of (row.kort&&row.kort.efterfragan)||[])n[ideSignalTyp(e)]++;return n;
+}
+function ideSignalHtml(row){
+ const n=ideSignaler(row),delar=IDE_SIGNAL.filter(([k])=>k!=='oklassad'||n.oklassad).map(([k,l])=>esc(l)+': '+n[k]);
+ const saknas=!n.kundproblem&&!n.betalningsvilja?'Belägg för kundproblem och betalningsvilja saknas. En tekniksignal visar inte att någon vill köpa.':!n.betalningsvilja?'Belägg för betalningsvilja saknas.':'';
+ return '<p class="dampad" data-ide-signaler="'+n.teknik+','+n.kundproblem+','+n.betalningsvilja+','+n.oklassad+'">Signaler: '+delar.join(' · ')+'</p>'+(saknas?'<p class="ide-not" role="note">'+esc(saknas)+'</p>':'');
+}
+// ---- kostnadstak per idé och rond (128) ----
+function ideKostnadSaknas(err){const t=String((err&&(err.code+' '+err.message))||'');return /PGRST205|42P01|does not exist|Could not find the table/i.test(t);}
+function ideKostnadHtml(row,lage,dis=''){
+ if(!row&&lage==='ej_installerad')return '<p class="dampad" data-ide-kostnad-lage="ej_installerad">Tak per idé är inte installerat än (migration 128). Rådets uppdrag begränsas i stället av budgeten per uppdrag.</p>';
+ if(!row)return '<p class="tom" role="alert">Analysens kostnad kunde inte hämtas. Kostnaden är okänd.</p>';
+ const kostnad=Number(row.kostnad_sek)||0,tak=Number(row.tak_sek)||0,nadd=kostnad>=tak,andel=tak>0?Math.min(100,Math.round(kostnad/tak*100)):100;
+ return '<p data-ide-kostnad-nadd="'+(nadd?'1':'0')+'">Analysens kostnad i den här ronden: <strong class="num">'+kr(kostnad)+'</strong> av <span class="num">'+kr(tak)+'</span>'
+  +(row.eget_tak?' <span class="dampad">(eget tak för idén'+(row.motivering?': '+esc(row.motivering):'')+')</span>':' <span class="dampad">(standardtaket)</span>')+'</p>'
+  +'<div class="stapel'+(nadd?' ide-nadd':' projekt')+'" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+andel+'" aria-label="Andel av taket"><span style="width:'+andel+'%"></span></div>'
+  +(nadd?'<p class="ide-not" role="note">Taket är nått. Modellvalet gör inga fler anrop i den här ronden förrän du höjer taket eller startar en ny rond.</p>':'')
+  +'<details class="ide-tak"'+(nadd?' open':'')+'><summary>Ändra taket för den här idén</summary><form class="formular" data-ide-form="tak" data-ide-id="'+esc(row.ide_id)+'">'
+  +'<label>Nytt tak (kr)<input name="tak" type="number" min="0" max="500" step="1" required value="'+esc(String(Math.min(500,Math.max(tak,Math.ceil(kostnad)+10))))+'"></label>'
+  +'<label>Motivering<input name="motivering" minlength="3" maxlength="500" required placeholder="Till exempel: analysen behöver en skill till"></label>'
+  +'<div class="rad"><button type="submit"'+dis+'>Spara taket</button></div></form></details>';
+}
+// ---- systemkarta (123) och systemkarta före beslut (127): SVG utan bibliotek, text aldrig som HTML ----
+const IDE_KARTA_LAGER=[['anvandare','Användare'],['gransnitt','Gränssnitt'],['logik','Logik'],['data','Data'],['betalning','Betalning'],['distribution','Distribution'],['drift','Körning'],['extern','Externt']];
+const IDE_KARTA_STATUS={finns:'Finns',delvis:'Delvis',saknas:'Saknas'};
+const IDE_KARTA_UTFORANDE={automatiskt:'Automatiskt',manuellt:'Manuellt (förslag)',blockerat:'Blockerat'};
+function ideKartaAndelar(karta){
+ const n={automatiskt:0,manuellt:0,blockerat:0,okant:0};
+ for(const c of karta.komponenter)n[Object.hasOwn(IDE_KARTA_UTFORANDE,c.utforande)?c.utforande:'okant']++;
+ const total=karta.komponenter.length;
+ return {...n,total,sjalvstandig:total>0&&n.automatiskt===total};
+}
+function ideKartaLayout(karta){
+ const used=IDE_KARTA_LAGER.filter(([k])=>karta.komponenter.some(c=>c.lager===k));
+ const colW=176,boxW=150,boxH=46,gapY=14,top=34,pos={};
+ let maxRows=0;
+ used.forEach(([k],i)=>{const items=karta.komponenter.filter(c=>c.lager===k);maxRows=Math.max(maxRows,items.length);items.forEach((c,j)=>{pos[c.id]={x:12+i*colW,y:top+j*(boxH+gapY),w:boxW,h:boxH,c};});});
+ const edges=(karta.kanter||[]).filter(e=>pos[e.fran]&&pos[e.till]&&e.fran!==e.till).map(e=>{const a=pos[e.fran],b=pos[e.till];return {x1:a.x+a.w,y1:a.y+a.h/2,x2:b.x,y2:b.y+b.h/2,text:e.text||''};});
+ return {used,pos,edges,width:Math.max(320,24+used.length*colW),height:top+Math.max(1,maxRows)*(boxH+gapY)+10,colW};
+}
+function ideKartaSvg(karta){
+ const L=ideKartaLayout(karta),cut=(s,n)=>{s=String(s||'');return s.length>n?s.slice(0,n-1)+'…':s;};
+ let svg='<svg class="ide-karta-svg" viewBox="0 0 '+L.width+' '+L.height+'" width="'+L.width+'" height="'+L.height+'" role="img" aria-label="Systemkarta">';
+ svg+='<defs><marker id="idePil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--dampad)"/></marker></defs>';
+ L.used.forEach(([,label],i)=>{svg+='<text class="sk-lager" x="'+(12+i*L.colW)+'" y="18">'+esc(label)+'</text>';});
+ L.edges.forEach(e=>{svg+='<line class="sk-kant" x1="'+e.x1+'" y1="'+e.y1+'" x2="'+(e.x2-2)+'" y2="'+e.y2+'" marker-end="url(#idePil)"><title>'+esc(e.text)+'</title></line>';});
+ Object.values(L.pos).forEach(p=>{svg+='<g class="sk-ruta sk-'+esc(p.c.status)+'"><title>'+esc(p.c.namn+' · '+IDE_KARTA_STATUS[p.c.status]+(IDE_KARTA_UTFORANDE[p.c.utforande]?' · '+IDE_KARTA_UTFORANDE[p.c.utforande]:'')+(p.c.atgard?' · '+p.c.atgard:p.c.kalla?' · '+p.c.kalla:''))+'</title><rect x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx="7"/><text x="'+(p.x+9)+'" y="'+(p.y+19)+'">'+esc(cut(p.c.namn,22))+'</text><text class="sk-status" x="'+(p.x+9)+'" y="'+(p.y+36)+'">'+esc(IDE_KARTA_STATUS[p.c.status])+'</text></g>';});
+ return svg+'</svg>';
+}
+function ideKartaHtml(row,dis=''){
+ if(!row)return '<p class="tom" role="alert">Systemkartan kunde inte hämtas. Den är okänd.</p>';
+ const pagar=['pending','claimed','running'].includes(row.uppdrag_status);
+ const ide=!!row.ide_id,attr=ide?'data-ide-karta-ide="'+esc(row.ide_id)+'"':'data-ide-karta-projekt="'+esc(row.project_id||'')+'"';
+ const knapp='<button type="button" '+attr+(pagar?' disabled':dis)+'>Rita om kartan</button>';
+ if(!row.karta){
+  const lage=pagar?'Zeus ritar systemkartan just nu. Den visas här när den är klar.':row.uppdrag_status==='failed'?'Kartuppdraget misslyckades. Rita om för att försöka igen.':'Ingen systemkarta ännu.';
+  return '<p class="dampad">'+esc(lage)+'</p>'+(pagar?'':knapp);
+ }
+ const k=row.karta,by=s=>k.komponenter.filter(c=>c.status===s),saknas=[...by('saknas'),...by('delvis')],finns=by('finns');
+ const A=ideKartaAndelar(k),manuella=k.komponenter.filter(c=>c.utforande==='manuellt');
+ return '<p>'+esc(k.sammanfattning)+'</p><div class="rad ide-chips"><span class="chip projekt">'+finns.length+' finns</span><span class="chip hog">'+by('delvis').length+' delvis</span><span class="chip fel">'+by('saknas').length+' saknas</span></div>'
+  +'<div class="rad ide-chips" aria-label="Utförande enligt Zeus förslag"><span class="chip projekt">'+A.automatiskt+' av '+A.total+' automatiskt</span><span class="chip hog">'+A.manuellt+' manuellt (förslag)</span><span class="chip fel">'+A.blockerat+' blockerat</span>'+(A.okant?'<span class="chip">'+A.okant+' utan förslag</span>':'')+'</div>'
+  +(ide&&saknas.length?'<p class="ide-not" role="note">Före beslutet: '+saknas.length+' '+(saknas.length===1?'del saknas eller finns bara delvis':'delar saknas eller finns bara delvis')+'. Du kan godkänna ändå; det som saknas blir uppgifter i projektet.</p>':'')
+  +'<p class="dampad">'+(A.sjalvstandig?'Alla delar föreslås automatiska.':'Projektet är inte självständigt så länge någon del är manuell eller blockerad.')+' Manuellt arbete blir godkänt först när du beslutar det; tills dess räknas det som blockerat.</p>'
+  +(manuella.length?'<h4>Föreslaget manuellt arbete</h4><ul class="ide-lista-punkt">'+manuella.map(c=>'<li><strong>'+esc(c.namn)+'</strong>: '+esc(c.manuellt_varfor||'')+'</li>').join('')+'</ul>':'')
+  +'<div class="ide-karta-rull" tabindex="0" role="region" aria-label="Systemkarta">'+ideKartaSvg(k)+'</div>'
+  +(saknas.length?'<h4>Det som saknas</h4><ul class="ide-lista-punkt">'+saknas.map(c=>'<li><strong>'+esc(c.namn)+'</strong> ('+esc(IDE_KARTA_STATUS[c.status].toLocaleLowerCase('sv-SE'))+'): '+esc(c.atgard||'')+(c.behov?' <span class="dampad">Behövs för: '+esc(c.behov)+'</span>':'')+'</li>').join('')+'</ul>':'<p>Allt som behövs finns redan.</p>')
+  +(finns.length?'<details data-ide-oppen="karta-finns"><summary>Det som redan finns ('+finns.length+')</summary><ul class="ide-lista-punkt">'+finns.map(c=>'<li><strong>'+esc(c.namn)+'</strong> · '+esc(c.kalla||'')+'</li>').join('')+'</ul></details>':'')
+  +'<p class="dampad">Version '+esc(row.version)+' · ritad '+esc(tid(row.ritad_at))+'. '+(ide?'Kartan är information och stoppar inte godkännandet.':'Kartan är information och stoppar inte bygget.')+'</p>'+(pagar?'<p class="dampad">En ny version ritas just nu.</p>':knapp);
+}
+// ---- läsning: varje källa för sig ----
+async function ideLasRader(){
+ const rader=[];let offset=0,total=null;
+ do{
+  const r=await sb.from('zeus_ide_status').select('*',{count:'exact'}).order('created_at',{ascending:false}).order('ide_id',{ascending:false}).range(offset,offset+199);
+  if(r.error||!Array.isArray(r.data)||!Number.isInteger(r.count))throw new Error('Idéerna kunde inte läsas');
+  if(r.data.some(x=>!schemaCheck(IDE_V3.rad,x)))throw new Error('En idé följer inte kontraktet');
+  if(total!==null&&r.count!==total)throw new Error('Idélistan ändrades under läsningen');total=r.count;
+  if(!r.data.length&&offset<total)throw new Error('Idélistan blev ofullständig');
+  rader.push(...r.data);offset+=r.data.length;
+ }while(offset<total);
+ if(new Set(rader.map(x=>x.ide_id)).size!==rader.length)throw new Error('Idélistan ändrades under läsningen');
+ return rader;
+}
+const IDE_UPP_PREFIX='[TEXTLÄGE] [IDÉUNDERLAG] ';
+async function ideLasUnderlag(){
+ const rader=(await lasVy('zeus_ide_underlag_status',IDE_V3.underlag,q=>q.order('created_at',{ascending:false}).limit(100))).map(x=>({...x}));
+ const fel=rader.filter(x=>x.lage==='misslyckad');
+ if(fel.length){
+  // Statusvyn utelämnar uppdragets detaljer med flit; bara den fasta markeringen och uuid matchas, aldrig filens innehåll.
+  const t=await sb.from('agent_tasks').select('id,goal,result,error,i_felko,budget_sek').eq('status','failed').like('goal',IDE_UPP_PREFIX+'%').order('created_at',{ascending:false}).limit(100);
+  if(!t.error&&Array.isArray(t.data))for(const x of fel){
+   const u=t.data.find(u=>typeof u?.goal==='string'&&u.goal.startsWith(IDE_UPP_PREFIX+x.underlag_id+' '));
+   if(!u)continue;
+   x.failureKind=String(u.result||'').startsWith('Maximum 32 steps reached')?'max_steps':String(u.error||'').startsWith('Underlaget kunde inte läsas:')?'file_read':/budget_sp(ä|a)rr/.test(u.error||'')?'budget':null;
+   x.budgetSek=Number(u.budget_sek)||0;
+   if(u.i_felko===true&&IDE_UUID.test(u.id))x.taskId=u.id;
+  }
+ }
+ return rader;
+}
+async function ideLasKostnad(id){
+ const r=await sb.from('zeus_ide_kostnad').select('*').eq('ide_id',id).limit(1);
+ if(r.error&&ideKostnadSaknas(r.error))return {lage:'ej_installerad',rad:null};
+ if(r.error||!Array.isArray(r.data)||r.data.some(x=>!schemaCheck(IDE_V3.kostnad,x)))throw new Error('Kostnaden kunde inte läsas');
+ return {lage:'ok',rad:r.data[0]||null};
+}
+// ---- tillstånd ----
+let ideData=null,ideAux=null,ideFlik=null,ideFlikVald=false,ideValdId=null,ideRedigerar=false;
+let ideUpptagen=false,ideOsaker=false,ideMeddelande='';
+let ideUppUpptagen=false,ideUppOsaker=false,ideOmUpptagen=false,ideOmOsaker=false,ideUppMeddelande='',ideUppKontrollerad=0;
+let ideKomp=null,ideKompLage='val',ideKompText='',ideKompNot='',ideKompVal={},ideKompFel='',ideUppKalla='fil';
+const ideRaderna=()=>ideData?.rader?.data||null;
+const ideUnderlagen=()=>ideData?.underlag?.data||null;
+const ideKanSkriva=()=>!!ideRaderna()&&!ideUpptagen&&!ideOsaker;
+function ideKanBesluta(row){return ideKanSkriva()&&row.status==='vantar_godkannande'&&/^[0-9a-f]{64}$/.test(row.board_sha||'')&&!!row.board_utlatande&&!!row.domare_utlatande;}
+const ideKanForska=row=>ideKanBesluta(row)&&ideMaxRonder(row)!==null&&row.ronder<ideMaxRonder(row);
+const ideAnalyserasUnderlag=()=>(ideUnderlagen()||[]).filter(x=>x.lage==='analyseras'&&!IDE_FEL.includes(x.uppdrag_status));
+// Väljer flik och idé: en flik som ägaren valt står kvar; annars den första med något i.
+function ideVald(){
+ const rader=ideRaderna();if(!rader)return null;
+ const per={};IDE_FLIKAR.forEach(([k])=>per[k]=[]);rader.forEach(r=>per[ideFlikFor(r)].push(r));
+ const antal=k=>per[k].length+(k==='analys'?ideAnalyserasUnderlag().length:0);
+ if(!ideFlikVald||!ideFlik)ideFlik=['vantar','blockerad','analys','godkand','avslagen'].find(k=>antal(k))||'vantar';
+ const lista=per[ideFlik];
+ if(!lista.some(x=>x.ide_id===ideValdId))ideValdId=lista[0]?.ide_id||null;
+ return {per,antal,lista,rad:lista.find(x=>x.ide_id===ideValdId)||null};
+}
+// Kostnad, karta och projektkarta läses bara för den valda idén, var för sig.
+async function ideLasValda(){
+ const r=ideVald()?.rad;
+ if(!r){ideAux=null;return;}
+ const [kostnad,karta,projektKarta]=await Promise.all([
+  ['analys','vantar_godkannande'].includes(r.status)?las(()=>ideLasKostnad(r.ide_id)):null,
+  r.status==='vantar_godkannande'?las(async()=>(await lasVy('zeus_ide_systemkarta',IDE_V3.karta,q=>q.eq('ide_id',r.ide_id).limit(1)))[0]||{ide_id:r.ide_id,karta:null,uppdrag_status:null}):null,
+  r.status==='godkand'&&r.project_id?las(async()=>(await lasVy('zeus_systemkarta_status',IDE_V3.projektKarta,q=>q.eq('project_id',r.project_id).limit(1)))[0]||{project_id:r.project_id,karta:null,uppdrag_status:null}):null
+ ]);
+ ideAux={id:r.ide_id,kostnad,karta,projektKarta};
+}
+async function vyIdeer(){
+ const [rader,underlag]=await Promise.all([las(ideLasRader),las(ideLasUnderlag)]);
+ ideData={rader,underlag};if(!underlag.fel)ideUppKontrollerad=Date.now();
+ await ideLasValda();
+ ideRita();
+}
+// Ett val i listan läser bara den valda idéns egna källor.
+async function ideVisa(){await ideLasValda();ideRita();}
+// ---------- v3: Idéer → ritning ----------
+// Allt ritas ur det som lästs (ideData, ideAux). Formulär ligger i <details> så att omritningen var
+// 20:e sekund väntar medan ägaren skriver; öppna fördjupningar står kvar när vyn ritas om.
+let ideOppna=new Set();
+const ideOppen=k=>ideOppna.has(k)?' open':'';
+const ideKallaText=r=>r.kalla==='tobias'?'Din idé':r.kalla==='github'?'Från GitHub':'Från bevakningen';
+function ideStegHtml(p){
+ const idx=IDE_FAS.map(x=>x[0]).indexOf(p.fas);
+ return '<ol class="ide-steg" aria-label="Analysens steg">'+IDE_FAS.map(([,l],i)=>{const t=p.fas==='godkand'||p.fas==='avslagen'?'klar':i<idx?'klar':i===idx?(p.lage==='blockerad'?'blockerad':p.lage==='vantar_dig'?'vantar':p.lage==='kors'?'kors':'aktuell'):'kommande';return '<li class="ide-steg-'+t+'"'+(i===idx?' aria-current="step"':'')+'>'+esc(l)+'</li>';}).join('')+'</ol>';
+}
+function ideBedomningHtml(text,arkiv=false){
+ const b=ideBedomning(text),komplett=b.every(x=>x.value);
+ return '<div class="ide-bedomning" aria-label="Arbetsinsats, teknik och affär">'+b.map(x=>'<div class="siffra"><div class="etikett">'+esc(x.label)+'</div><div class="varde ide-varde">'+esc(x.value||'Saknas')+'</div><div class="under">'+esc(x.reason||'Styrelsen har inte angett en bedömning i detta utlåtande.')+'</div></div>').join('')+'</div>'
+  +(komplett?'':'<p class="dampad">'+(arkiv?'Äldre utlåtanden saknar ibland dessa bedömningar. Inga nivåer har räknats fram i efterhand.':'Bedömningar som saknas fylls inte i automatiskt. Läs hela utlåtandet eller be om en ny analysrond.')+'</p>');
+}
+const ideAuxFor=r=>ideAux&&ideAux.id===r.ide_id?ideAux:null;
+function ideKostnadDel(r,dis){
+ const k=ideAuxFor(r)?.kostnad;
+ if(!k||k.fel)return ideKostnadHtml(null);
+ return k.data.lage==='ej_installerad'?ideKostnadHtml(null,'ej_installerad'):ideKostnadHtml(k.data.rad,null,dis);
+}
+const ideKartaDel=(d,dis)=>!d||d.fel?ideKartaHtml(null):ideKartaHtml(d.data,dis);
+function ideGodkannHtml(row,dis){
+ const besluta=ideKanBesluta(row),agare=ideAgarBeslut(row),mot=!agare&&IDE_MOT.includes(row.board_kod),eko=ideStyrelseEkonomi(row.board_utlatande),krit=ideAutoKriterier(row.board_utlatande);
+ const lista=r=>'<ul>'+r.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
+ return '<details class="ide-beslut" data-ide-oppen="beslut:'+esc(row.ide_id)+'"'+ideOppen('beslut:'+row.ide_id)+'><summary>Godkänn version '+esc(row.board_version??'–')+' med budget och mandat</summary>'
+  +'<form class="formular" data-ide-form="godkann" data-ide-id="'+esc(row.ide_id)+'" data-board-sha="'+esc(row.board_sha||'')+'" data-mot="'+(mot?'1':'0')+'">'
+  +(agare?'<p class="dampad">Du gick vidare utan Styrelsens utlåtande. Godkännandet gäller ditt eget beslut.</p>':mot?'<p class="ide-not">Styrelsen rekommenderar <strong>'+esc(IDE_KOD[row.board_kod]||row.board_kod)+'</strong>. Du kan ändå godkänna; beslutet är ditt.</p>':'')
+  +'<fieldset class="ide-falt"><legend>1 · Budget</legend><h4>Budgetförslag från Styrelsen</h4>'+(eko.budget.length?lista(eko.budget):'<p class="dampad">Utlåtandet anger ingen budgetrad.</p>')
+  +'<h4>När projektet ska stoppas</h4>'+(eko.stopp.length?lista(eko.stopp):'<p class="dampad">Utlåtandet anger inget stoppvillkor.</p>')
+  +(eko.totaler.length>1?'<p class="ide-not">Utlåtandet nämner olika totalbelopp: '+esc(eko.totaler.map(v=>v+' kr').join(', '))+'. Kontrollera vilket som gäller innan du sätter din budget.</p><label class="ide-kryss"><input type="checkbox" name="motsagelse" required> Jag väljer budgeten nedan trots olika belopp i förslaget.</label>':'')
+  +'<p class="dampad">Standard: 500 kr totalt, förvalt för bygge. Fördela eller ändra beloppen vid behov.</p><div class="ide-budget">'
+  +IDE_BUDGET_POSTER.map(([k,l])=>'<label>'+l+' (kr)<input name="'+k+'" type="number" min="0" max="99999999.99" step="0.01" inputmode="decimal" placeholder="0" value="'+(k==='bygge'?IDE_STANDARD_BUDGET:0)+'" required></label>').join('')
+  +'</div><p>Din totala budget: <strong data-ide-total>'+esc(kr(IDE_STANDARD_BUDGET))+'</strong></p></fieldset>'
+  +'<fieldset class="ide-falt"><legend>2 · Mandat och acceptanskriterier</legend><p class="ide-underrubrik">Zeus får</p>'
+  +Object.entries(IDE_MANDAT).map(([k,l])=>'<label class="ide-kryss"><input type="checkbox" name="mandat" value="'+k+'"> '+l+'</label>').join('')
+  +'<p class="ide-underrubrik">Acceptanskriterier (sätts automatiskt)</p><ol class="ide-kriterier">'+krit.map(k=>'<li>'+esc(k)+'</li>').join('')+'</ol>'
+  +'<p class="dampad">Hämtade ur Styrelsens nästa tester och stoppvillkor. De låses i mandatet och granskaren prövar dem.</p><textarea name="kriterier" hidden aria-hidden="true" tabindex="-1">'+esc(krit.join('\n'))+'</textarea>'
+  +'<label>Designreferens (valfri https-länk)<input name="designref" type="url" maxlength="2000" placeholder="https://"></label>'
+  +'<label>Kommentar (valfritt)<textarea name="kommentar" maxlength="2000" rows="2"></textarea></label></fieldset>'
+  +'<fieldset class="ide-falt"><legend>3 · Sammanfattning</legend><ul data-ide-summering></ul><p class="dampad">Efter godkännandet skapar Zeus projektet, ritar systemkartan och startar bygget inom budget och mandat. Mandatet ändras aldrig i efterhand; mer pengar eller nya handlingar kräver ett nytt godkännande.</p>'
+  +'<p class="ide-fel" data-ide-falt-fel role="alert"></p><div class="rad"><button type="submit" class="primar" data-ide-godkann-knapp'+(besluta?dis:' disabled')+'>Godkänn version '+esc(row.board_version??'–')+(mot?' (mot rekommendationen)':'')+'</button></div></fieldset></form></details>';
+}
+function ideResearchHtml(row,dis){
+ const max=ideMaxRonder(row);
+ if(!ideKanForska(row))return '<p class="dampad">Mer research: '+esc(max===null?'taket för antalet ronder kunde inte läsas.':row.ronder>=max?'högsta antalet ronder ('+max+') är nått.':'kan begäras när Styrelsen har bedömt ronden.')+'</p>';
+ return '<details data-ide-oppen="research:'+esc(row.ide_id)+'"'+ideOppen('research:'+row.ide_id)+'><summary>Mer research (rond '+esc(row.ronder+1)+' av högst '+esc(max)+')</summary><form class="formular" data-ide-form="research" data-ide-id="'+esc(row.ide_id)+'">'
+  +'<label>Vad ska utredas? (10–1 000 tecken)<textarea name="fraga" minlength="10" maxlength="1000" rows="3" required></textarea></label><div class="rad"><button type="submit"'+dis+'>Starta ny analysrond</button></div></form></details>';
+}
+function ideKortHtml(row){
+ const dis=ideKanSkriva()?'':' disabled',p=ideProcess(row),rek=ideRekommendation(row),max=ideMaxRonder(row),id=esc(row.ide_id),aux=ideAuxFor(row);
+ const avsla='<button type="button" data-ide-atgard="avsla" data-ide-id="'+id+'"'+dis+'>Avslå idén</button>';
+ const styrelseSaknas=p.lage==='blockerad'&&p.roll==='board'?'Styrelsen lämnade inget utlåtande: uppdraget stoppades.':row.domare_kod?'Inget utlåtande från Styrelsen ännu.':'Styrelsen väntar på Domaren.';
+ let h='<article class="kort ide-kort" data-ide-kort="'+id+'" data-ide-status="'+esc(row.status)+'">'
+  +'<p class="dampad ide-overrad">'+esc(ideKallaText(row))+' · rond '+esc(row.ronder)+' av högst '+esc(max??'–')+'</p><h2>'+esc(row.titel)+'</h2>'
+  +'<div class="rad ide-chips">'+ideChip(p.lage,p.rubrik)+(rek?'<span class="chip">Rekommendation från '+esc(rek.kalla)+': '+esc(rek.text)+'</span>':'')+'</div>'+ideStegHtml(p)
+  +'<dl class="ide-nu"><div><dt>Aktuellt steg</dt><dd>'+esc(p.rubrik+(p.detalj||''))+(p.orsak?'<br><span class="dampad">'+esc(p.orsak)+'</span>':'')+'</dd></div><div><dt>Senaste händelse</dt><dd>'+esc(tid(p.senast||row.updated_at||row.created_at)||'okänt')+'</dd></div><div><dt>Nästa åtgärd</dt><dd>'+esc(p.nasta||'–')+'</dd></div></dl>'
+  +'<p class="ide-lead">'+esc(row.kort.problem)+'</p>';
+ if(row.status==='analys'&&p.lage==='blockerad'){
+  h+='<section class="ide-panel" aria-label="Hantera hindret"><h3>'+(p.roll==='board'?'Styrelsen kunde inte bedöma idén':'Analysen har stannat')+'</h3><p>'+esc((p.orsak||'')+' Välj hur du vill gå vidare.')+'</p><div class="rad">'
+   +(row.board_uppdrag_i_felko&&row.board_uppdrag_status==='failed'&&p.roll==='board'&&row.board_uppdrag_id?'<button type="button" class="primar" data-ide-atgard="styrelsen-igen" data-ide-id="'+id+'"'+dis+'>Kör Styrelsen igen</button>':'')
+   +(p.roll!=='board'?'<a href="#zeus">Öppna fastnade uppdrag under Zeus · Läge och drift</a>':'')+avsla+'</div>'
+   +(row.domare_utlatande&&p.roll==='board'?'<details data-ide-oppen="overstyr:'+id+'"'+ideOppen('overstyr:'+row.ide_id)+'><summary>Gå vidare utan Styrelsen</summary><form class="formular" data-ide-form="overstyr" data-ide-id="'+id+'"><label>Varför går du vidare utan Styrelsen? (20–2 000 tecken)<textarea name="motivering" minlength="20" maxlength="2000" rows="3" required></textarea></label><p class="dampad">Motiveringen sparas som ditt beslut i stället för Styrelsens utlåtande. Sedan godkänner du som vanligt med budget och acceptanskriterier.</p><div class="rad"><button type="submit" class="primar"'+dis+'>Spara mitt beslut</button></div></form></details>':'')
+   +'</section>';
+ }else if(row.status==='analys')h+='<section class="ide-panel tyst"><p>'+esc(p.lage==='kors'?'Analysen pågår. Du behöver inte göra något nu.':'Analysen väntar i kö. Inget körs just nu.')+'</p><div class="rad">'+avsla+'</div></section>';
+ if(row.board_utlatande)h+='<section><h3>Styrelsens bedömning'+(row.board_sakerhet?' <span class="dampad">· säkerhet: '+esc(row.board_sakerhet)+'</span>':'')+'</h3>'+ideBedomningHtml(row.board_utlatande)+'</section>';
+ if(row.status==='vantar_godkannande'){
+  h+='<section aria-label="Systembehov"><h3>Systembehov</h3>'+(aux?ideKartaDel(aux.karta,dis):'<p class="dampad">Hämtar systemkartan…</p>')+'</section>';
+  h+='<section class="ide-panel" aria-label="Ditt beslut"><h3>Ditt beslut</h3>'+ideGodkannHtml(row,dis)+ideResearchHtml(row,dis)+'<div class="rad">'+avsla.replace('Avslå idén','Avslå')+'</div></section>';
+ }
+ if(row.status==='godkand'){
+  const ref=safeUrl(row.designreferens);
+  h+='<section class="ide-panel"><h3>Godkänd</h3><p>Bygge: <span class="num">'+kr(row.budget_bygge_sek)+'</span> · Verktyg: <span class="num">'+kr(row.budget_verktyg_sek)+'</span> · Annonser: <span class="num">'+kr(row.budget_annonser_sek)+'</span> · Utskick: <span class="num">'+kr(row.budget_utskick_sek)+'</span></p>'
+   +'<p>Zeus får: '+esc((row.mandat||[]).map(x=>IDE_MANDAT[x]||x).join(', ')||'–')+'</p>'
+   +(Array.isArray(row.acceptanskriterier)&&row.acceptanskriterier.length?'<h4>Låsta acceptanskriterier</h4><ol class="ide-kriterier">'+row.acceptanskriterier.map(k=>'<li>'+esc(k)+'</li>').join('')+'</ol>':'<p class="dampad">Inga låsta acceptanskriterier (godkänd före 118).</p>')
+   +(ref?'<p>Designreferens: <a href="'+esc(ref)+'" target="_blank" rel="noopener noreferrer">'+esc(row.designreferens)+'</a></p>':'')
+   +(row.project_id&&IDE_UUID.test(row.project_id)?'<p><a href="#projekt/'+esc(row.project_id)+'/styrning">Till projektets styrning och leveranssteg →</a></p><h4>Systemkarta</h4>'+(aux?ideKartaDel(aux.projektKarta,dis):'<p class="dampad">Hämtar systemkartan…</p>'):'')+'</section>';
+ }
+ if(row.status==='avslagen')h+='<section class="ide-panel"><h3>Avslagen</h3><p>Du kan återuppta idén i <a href="#arkiv">Arkiv</a> eller radera den permanent. Radering tar bort idén, Styrelsens utlåtanden och det uppladdade underlaget; kostnaderna för analysen finns kvar.</p><div class="rad"><button type="button" class="farlig" data-ide-atgard="radera" data-ide-id="'+id+'"'+dis+'>Radera permanent</button></div></section>';
+ h+='<details class="ide-fordjupning" data-ide-oppen="bedomning:'+id+'"'+ideOppen('bedomning:'+row.ide_id)+'><summary>Läs hela bedömningen</summary><section><h3>Domaren'+(row.domare_kod?' · rekommendation: '+esc(IDE_KOD[row.domare_kod]||row.domare_kod):'')+'</h3><div class="ide-text">'+esc(row.domare_utlatande||'Inget utlåtande från Domaren ännu.')+'</div></section><section><h3>Styrelsen</h3><div class="ide-text">'+esc(row.board_utlatande||styrelseSaknas)+'</div></section></details>';
+ h+=ideSignalHtml(row);
+ if(row.status==='analys'||row.status==='vantar_godkannande')h+='<section aria-label="Analysens kostnad"><h3>Analysens kostnad</h3>'+(aux?ideKostnadDel(row,dis):'<p class="dampad">Hämtar kostnaden…</p>')+'</section>';
+ const belagg=(row.kort.efterfragan||[]).map(e=>{const u=safeUrl(e.url),typ=ideSignalTyp(e);return '<li data-signal="'+typ+'"><strong>'+esc(IDE_SIGNAL.find(x=>x[0]===typ)[1])+':</strong> '+esc(e.belagg)+' — '+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(e.kalla||u)+'</a>':'–')+'</li>';}).join('');
+ const gh=row.kalla==='github'?'<p>Repo: '+(safeUrl(row.kort.github?.repo)?'<a href="'+esc(safeUrl(row.kort.github.repo))+'" target="_blank" rel="noopener noreferrer">'+esc(row.kort.github.repo)+'</a>':'–')+' · Licens: '+esc(row.kort.github?.licens||'–')+' · Trend: '+esc(row.kort.github?.trend||'–')+'</p>':'';
+ h+='<details class="ide-fordjupning" data-ide-oppen="kallor:'+id+'"'+ideOppen('kallor:'+row.ide_id)+'><summary>Idékort och källor</summary>'+gh+'<div class="ide-fakta">'
+  +[['problem','Problem'],['malgrupp','Målgrupp'],['intaktsmodell','Intäktsmodell'],['efterfragan','Belagd efterfrågan'],['konkurrenter','Konkurrenter'],['kostnad','Kostnad'],['risker','Risker'],['stoppvillkor','Stoppvillkor']].map(([k,l])=>'<div><h4>'+l+'</h4>'+(k==='efterfragan'?'<ul class="ide-lista-punkt">'+belagg+'</ul>':'<p>'+esc(row.kort[k]||'–')+'</p>')+'</div>').join('')
+  +'</div></details>';
+ return h+'</article>';
+}
+// ---- Dina underlag (110/111) ----
+const IDE_UPP_TYPER={txt:'text/plain',md:'text/markdown',pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
+const IDE_UPP_MAX=10485760,IDE_UPP_HINK='zeus-ideunderlag',IDE_BUDGET_HOJD=25,IDE_KOMP_NOT_MAX=440;
+const IDE_FALT_KORT={titel:'titel',anvandning:'användning',problem:'problem',malgrupp:'målgrupp',efterfragan:'efterfrågan',konkurrenter:'konkurrenter',intaktsmodell:'intäktsmodell',kostnad:'kostnad',risker:'risker',stoppvillkor:'stoppvillkor'};
+const IDE_FALT_FRAGA={titel:'Titel',anvandning:'Användning – hur används lösningen?',problem:'Problem – vilket problem har kunden?',malgrupp:'Målgrupp – vem köper?',efterfragan:'Efterfrågan – belägg för att någon vill ha det (källa eller länk)',konkurrenter:'Konkurrenter – vilka finns och vad tar de betalt?',intaktsmodell:'Intäktsmodell – hur och hur mycket betalar kunden?',kostnad:'Kostnad – vad kostar det att bygga och driva?',risker:'Risker',stoppvillkor:'Stoppvillkor – när lägger vi ner?'};
+const IDE_STANDARDSVAR={
+ malgrupp:['Småföretagare utan kodkunskap; företaget betalar','Utvecklare och tekniska team; teamet betalar','Privatpersoner; konsumenten betalar'],
+ efterfragan:['Inget belägg än: testa med 5 kundintervjuer innan något byggs','Inget belägg än: testa med en enkel landningssida och mät anmälningar'],
+ intaktsmodell:['Prenumeration per månad','Betalning per användning','Engångsköp','Avgift per transaktion'],
+ kostnad:['Högst 500 kr i månaden under testet','Högst 2 000 kr totalt fram till första betalande kund'],
+ stoppvillkor:['Ingen betalande kund inom 8 veckor','Budgeten är slut utan betalande kund','Det som kommer först av 8 veckor utan betalande kund och slut på budget'],
+ risker:['Tekniken fungerar inte som tänkt','Ingen vill betala','Konkurrenter är redan bättre och billigare']};
+const IDE_VAL_TEXT={zeus_tar_fram:'Zeus tar fram detta med egen sökning och anger källor.',okant:'OKÄNT. Tobias väljer att gå vidare utan detta.'};
+const IDE_STANDARDFALT=['malgrupp','efterfragan','intaktsmodell','kostnad','stoppvillkor'];
+function ideUppFilnamn(namn){
+ const ext=String(namn).split('.').pop().toLowerCase();if(!Object.hasOwn(IDE_UPP_TYPER,ext))return null;
+ const stam=String(namn).slice(0,-ext.length-1).normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9._-]/g,'_').replace(/^[^A-Za-z0-9]+/,'').slice(0,195);
+ return (stam||'ide')+'.'+ext;
+}
+function ideUtkast(x){const u=x.utkast&&typeof x.utkast==='object'&&!Array.isArray(x.utkast)?x.utkast:{};return Object.fromEntries(Object.entries(u).filter(([f,t])=>(x.saknas||[]).includes(f)&&typeof t==='string'&&t.trim()));}
+const ideSaknadeFalt=x=>x.saknas?.length?x.saknas:IDE_STANDARDFALT;
+function ideSvarsval(x,f){const u=ideUtkast(x);
+ return [...(u[f]?[{v:'zeus_forslag',t:'Godta Zeus förslag'}]:[]),...(IDE_STANDARDSVAR[f]||[]).map((t,i)=>({v:'std:'+i,t})),{v:'zeus_tar_fram',t:'Zeus tar fram det (egen sökning med källor)'},{v:'okant',t:'Okänt – gå vidare ändå'},{v:'egen',t:'Eget svar…'}];}
+function ideValText(x,val,allaOkanda=false){const u=ideUtkast(x),falt=ideSaknadeFalt(x);
+ const saknar=[];let korAnda=allaOkanda;
+ const delar=falt.map(f=>{const s=allaOkanda?(u[f]?{val:'zeus_forslag'}:{val:'okant'}):(val[f]||{});let svar='';
+  if(s.val==='zeus_forslag'&&u[f])svar=(allaOkanda?'Zeus förslag, ANTAGANDE och inte verifierat: ':'')+u[f];
+  else if(String(s.val||'').startsWith('std:'))svar=(IDE_STANDARDSVAR[f]||[])[Number(s.val.slice(4))]||'';
+  else if(s.val==='zeus_tar_fram'||s.val==='okant'){svar=IDE_VAL_TEXT[s.val];korAnda=true;}
+  else if(s.val==='egen')svar=String(s.egen||'').trim();
+  if(!svar||svar.length<3)saknar.push(f);
+  return '## '+(IDE_FALT_FRAGA[f]||f)+'\n'+svar+'\n';});
+ return {text:delar.join('\n'),saknar,korAnda};}
+function ideKompMall(x){const u=ideUtkast(x);return ideSaknadeFalt(x).map(f=>'## '+(IDE_FALT_FRAGA[f]||f)+'\n'+(u[f]?u[f].trim()+'\n':'\n')).join('\n');}
+function ideKompNamn(x,ext='md'){return 'komplettering-'+x.filnamn.replace(/\.[A-Za-z0-9]+$/,'').replace(/[^A-Za-z0-9._-]/g,'_').slice(0,180)+'.'+ext;}
+function ideKompAv(x){const namn=Object.keys(IDE_UPP_TYPER).map(ext=>ideKompNamn(x,ext));return (ideUnderlagen()||[]).find(r=>namn.includes(r.filnamn)&&r.created_at>x.created_at)||null;}
+function ideSparrText(msg){const t=String(msg||'').split('zeus_spärr:').slice(1).join('zeus_spärr:').trim().slice(0,500);const m=t.match(/^dygnets tak för underlag \((\d+)\) är nått/);return m?'Dygnets tak är nått: högst '+m[1]+' underlag per dygn, och kompletteringar räknas. Dina svar ligger kvar. Försök igen senare eller be Claude höja ide.underlag_per_dygn.':t;}
+// Filanalys: att körningen är klar betyder inte att en idé skapades.
+function ideUnderlagUtfall(x){
+ if(x.lage==='ide_skapad')return {lage:'klar',text:'Idékort skapat'};
+ if(x.lage==='ofullstandigt')return {lage:'vantar_dig',text:'Analys klar – behöver kompletteras'};
+ if(x.lage==='utan_ide')return {lage:'vantar_dig',text:'Analys klar – inget idékort skapades'};
+ if(x.lage==='misslyckad'||IDE_FEL.includes(x.uppdrag_status))return {lage:'blockerad',text:x.uppdrag_status==='cancelled'||x.uppdrag_status==='aborted'?'Analysen avslogs':'Analysen misslyckades'};
+ if(IDE_KOR.includes(x.uppdrag_status))return {lage:'kors',text:'Analys pågår'};
+ return {lage:'koad',text:'Mottaget – väntar i kö'};
+}
+function ideUnderlagForklaring(x){
+ if(x.lage==='analyseras'&&IDE_FEL.includes(x.uppdrag_status))return x.uppdrag_status==='failed'?'Analysuppdraget misslyckades. Se felet under Fastnade uppdrag i Zeus · Läge och drift. Filen är redan mottagen; ladda inte upp den igen innan felet är utrett.':'Analysuppdraget avslogs. Skicka ett nytt underlag bara om du vill försöka igen.';
+ if(x.lage==='analyseras')return x.uppdrag_status==='pending'?'Mottaget. Zeus har köat uppdraget och väntar på att molnet startar och hämtar filen. Du behöver inte skicka den igen.':(IDE_KOR.includes(x.uppdrag_status)?'Zeus arbetar med analysen. När ett idékort har skapats granskar skills och Domaren det i ronder, sedan ger Styrelsen sin bedömning inför ditt beslut.':'Analysen är ännu inte färdig. Nästa steg är att Zeus läser underlaget och skapar ett idékort.');
+ if(x.lage==='ide_skapad')return 'Idékortet är skapat. Öppna idén för att följa expertgranskningar, ronder, Domaren och Styrelsen innan du tar beslut.';
+ if(x.lage==='ofullstandigt'){const av=ideKompAv(x),n=Object.keys(ideUtkast(x)).length;return av?'Kompletterat. Zeus läser om underlaget tillsammans med '+av.filnamn+'.':'Zeus behöver mer information.'+(x.saknas?.length?' Saknas: '+x.saknas.map(f=>IDE_FALT_KORT[f]||f).join(', ')+'.':'')+(n?' Zeus har skrivit förslag på '+n+' av dem.':'')+' Klicka Komplettera och välj svar, eller Kör ändå om du vill gå vidare med luckorna; Zeus läser då om hela underlaget tillsammans med dem.';}
+ if(x.lage==='misslyckad'&&x.failureKind==='max_steps')return 'Analysagenten nådde gränsen 32 steg utan att skapa en idé: körningen saknade filstöd och fick aldrig filens text. Filen ligger kvar privat; ladda inte upp den igen. '+(x.taskId?'Klicka Analysera igen för att köra samma fil i molnet.':'Den kan analyseras igen när molnet är igång.');
+ if(x.lage==='misslyckad'&&x.failureKind==='budget')return 'Analysen stoppades av uppdragets budget ('+(x.budgetSek||'?')+' kr): originalet och alla kompletteringar blev för mycket att läsa. Innehållet är inte fel. '+(x.taskId&&x.budgetSek<IDE_BUDGET_HOJD?'Höj budgeten till '+IDE_BUDGET_HOJD+' kr och analysera igen; det som redan förbrukats räknas in.':'Ett omförsök med samma budget stoppas igen.');
+ if(x.lage==='misslyckad'&&x.failureKind==='file_read')return 'Molnet kunde inte läsa filen. Se orsaken under Fastnade uppdrag och kontrollera filformatet innan du försöker igen.';
+ if(x.lage==='misslyckad')return 'Analysuppdraget misslyckades. Filen är mottagen men ingen idé skapades. Se orsaken under Fastnade uppdrag; ladda inte upp samma fil igen innan felet är utrett.';
+ return 'Analysen skapade ingen idé. Granska underlaget och ladda upp en tydligare beskrivning om du vill försöka igen.';
+}
+function ideKompHtml(x){
+ const lage=(v,t)=>'<label class="ide-kryss"><input type="radio" name="lage" value="'+v+'" data-ide-komp-lage'+(ideKompLage===v?' checked':'')+'> '+t+'</label>';
+ const u=ideUtkast(x);let kropp;
+ if(ideKompLage==='fil')kropp='<label>Fil (.txt, .md, .pdf eller .docx, högst 10 MB)<input type="file" name="fil" accept=".txt,.md,.pdf,.docx"></label><label>Anteckning till filen (valfri, högst '+IDE_KOMP_NOT_MAX+' tecken)<textarea name="not" data-ide-komp-not rows="2" maxlength="'+IDE_KOMP_NOT_MAX+'">'+esc(ideKompNot)+'</textarea></label><p class="dampad">Filen ska svara på det som saknas'+(x.saknas?.length?': '+esc(x.saknas.map(f=>IDE_FALT_KORT[f]||f).join(', ')):'')+'. Zeus läser originalet och filen som ett underlag och gör om analysen.</p>';
+ else if(ideKompLage==='text')kropp='<label>Dina svar<textarea name="text" data-ide-komp-text rows="12">'+esc(ideKompText)+'</textarea></label><p class="dampad">'+(Object.keys(u).length?'Texten under rubrikerna är Zeus förslag, inte belägg. Rätta, stryk det som inte stämmer och fyll i det som saknas.':'Skriv under varje rubrik.')+' Zeus läser originalet och dina svar som ett underlag och gör om analysen.</p>';
+ else kropp=ideSaknadeFalt(x).map(f=>{const s=ideKompVal[f]||{};
+   return '<div class="ide-val"><label>'+esc(IDE_FALT_FRAGA[f]||f)+'<select data-ide-komp-val="'+esc(f)+'"><option value="">Välj…</option>'+ideSvarsval(x,f).map(o=>'<option value="'+esc(o.v)+'"'+(s.val===o.v?' selected':'')+'>'+esc(o.t)+'</option>').join('')+'</select></label>'
+    +(s.val==='egen'?'<input type="text" data-ide-komp-egen="'+esc(f)+'" maxlength="2000" value="'+esc(s.egen||'')+'" aria-label="Eget svar: '+esc(IDE_FALT_KORT[f]||f)+'">':'')
+    +(u[f]?'<details><summary>Zeus förslag</summary><p class="dampad">'+esc(u[f])+'</p></details>':'')+'</div>';}).join('')+'<p class="dampad">Välj ett svar per rad. Okänt och Zeus tar fram betyder att Zeus går vidare och märker luckan i idékortet i stället för att fråga igen.</p>';
+ return '<details open data-ide-oppen="komp:'+esc(x.underlag_id)+'"><summary>Komplettering till '+esc(x.filnamn)+'</summary><form class="formular" data-ide-form="komplettera" data-underlag="'+esc(x.underlag_id)+'"><fieldset class="ide-falt"><legend>Hur vill du komplettera?</legend>'+lage('val','Välj svar')+lage('text','Skriv själv')+lage('fil','Ladda upp en fil')+'</fieldset>'
+  +kropp+(ideKompFel?'<p class="ide-fel" role="alert">'+esc(ideKompFel)+'</p>':'')+'<div class="rad"><button type="submit" class="primar"'+(ideUppUpptagen||ideUppOsaker?' disabled':'')+'>Skicka komplettering</button><button type="button" data-ide-komp-avbryt>Avbryt</button></div></form></details>';
+}
+function ideUnderlagRad(x){
+ const u=ideUnderlagUtfall(x),omDis=ideOmUpptagen||ideOmOsaker?' disabled':'',uppDis=ideUppUpptagen||ideUppOsaker?' disabled':'';
+ let knappar='';
+ if(x.lage==='ide_skapad'&&x.ide_id)knappar+='<button type="button" data-ide-visa="'+esc(x.ide_id)+'">Visa idé</button>';
+ if(x.lage==='misslyckad'&&x.taskId)knappar+=x.failureKind==='budget'?(x.budgetSek<IDE_BUDGET_HOJD?'<button type="button" class="primar" data-ide-hoj="'+esc(x.taskId)+'"'+omDis+'>Höj budget till '+IDE_BUDGET_HOJD+' kr och analysera igen</button>':''):'<button type="button" data-ide-omkor="'+esc(x.taskId)+'"'+omDis+'>Analysera igen</button>';
+ const komp=x.lage==='ofullstandigt'&&!ideKompAv(x);
+ if(komp&&ideKomp!==x.underlag_id)knappar+='<button type="button" class="primar" data-ide-komp="'+esc(x.underlag_id)+'">Komplettera</button><button type="button" data-ide-kor-anda="'+esc(x.underlag_id)+'"'+uppDis+'>Kör ändå</button>';
+ return '<li class="ide-underlag" data-ide-underlag="'+esc(x.underlag_id)+'"><div class="rad"><b>'+esc(x.filnamn)+'</b><span class="dampad">'+esc(String(x.typ).toUpperCase())+' · '+Math.ceil(x.storlek/1024)+' kB · '+esc(tid(x.created_at))+'</span>'+ideChip(u.lage,u.text)+'</div>'
+  +'<p>'+esc(ideUnderlagForklaring(x))+'</p>'+(knappar?'<div class="rad">'+knappar+'</div>':'')+(komp&&ideKomp===x.underlag_id?ideKompHtml(x):'')+'</li>';
+}
+function ideUnderlagHtml(){
+ const d=ideData?.underlag;
+ let h='<section class="kort" id="ideUnderlag"><h2>Dina underlag</h2>';
+ if(!d||d.fel)return h+'<p class="tom" role="alert">Underlagens status kunde inte hämtas ('+esc(d?.fel||'okänt')+'). Läget är okänt, inte tomt. Ladda inte upp samma fil igen innan du kontrollerat om den togs emot.</p></section>';
+ const rader=d.data,viktiga=rader.filter(x=>x.lage==='analyseras'||['misslyckad','ofullstandigt'].includes(x.lage)),visade=viktiga.length?viktiga.slice(0,3):rader.slice(0,3);
+ h+=visade.length?'<ul class="ide-underlagslista">'+visade.map(ideUnderlagRad).join('')+'</ul>'+(rader.length>visade.length?'<details data-ide-oppen="aldre"'+ideOppen('aldre')+'><summary>Visa '+(rader.length-visade.length)+' äldre underlag</summary><ul class="ide-underlagslista">'+rader.filter(x=>!visade.includes(x)).map(ideUnderlagRad).join('')+'</ul></details>':'')
+  :'<p class="dampad">Inga uppladdade underlag ännu. Öppna Ny idé ovan och ladda upp en fil eller klistra in text.</p>';
+ return h+'<p class="dampad" role="status" id="ideUppStatus">'+esc(ideUppMeddelande)+'</p><p class="dampad">Kontrollerad '+esc(tid(ideUppKontrollerad))+'.</p></section>';
+}
+function ideNyHtml(){
+ const dis=!ideRaderna()||ideUppUpptagen||ideUppOsaker?' disabled':'',skapaDis=ideKanSkriva()?'':' disabled',text=ideUppKalla==='text';
+ const falt=(n,l,max=2000)=>'<label>'+l+'<textarea name="'+n+'" minlength="3" maxlength="'+max+'" rows="2" required></textarea></label>';
+ return '<details class="ide-ny" data-ide-oppen="ny"'+ideOppen('ny')+'><summary>Ny idé</summary>'
+  +'<ol class="ide-lista-punkt"><li><strong>Välj underlag:</strong> en fil (txt, md, pdf eller docx) eller inklistrad text.</li><li><strong>Ladda upp och analysera.</strong> Zeus läser underlaget och skapar ett idékort.</li><li><strong>Bedömning:</strong> expertgranskningar, Domaren och Styrelsen bedömer idén. Den dyker sedan upp i tratten för ditt beslut.</li></ol>'
+  +'<p class="dampad">Underlaget lagras privat. Är molnet stoppat väntar uppdraget i kön och analyseras när molnet är igång igen; molnets läge syns under Zeus · Läge och drift.</p>'
+  +'<form class="formular" id="ideLadda" data-ide-form="ladda"><fieldset class="ide-falt"><legend>Underlag</legend><label class="ide-kryss"><input type="radio" name="kallval" value="fil" data-ide-kallval'+(text?'':' checked')+'> Välj fil</label><label class="ide-kryss"><input type="radio" name="kallval" value="text" data-ide-kallval'+(text?' checked':'')+'> Klistra in text</label></fieldset>'
+  +'<label'+(text?' hidden':'')+'>Fil (.txt, .md, .pdf eller .docx, högst 10 MB)<input name="fil" type="file" accept=".txt,.md,.pdf,.docx"></label>'
+  +'<label'+(text?'':' hidden')+'>Idétext<textarea name="text" rows="7" placeholder="Beskriv din idé och eventuella källor."></textarea></label>'
+  +'<label>Anteckning till analysen (valfri, högst 500 tecken)<textarea name="not" maxlength="500" rows="2"></textarea></label>'
+  +'<div class="rad"><button type="submit" class="primar"'+dis+'>'+(ideUppUpptagen?'Laddar upp…':'Ladda upp och analysera')+'</button></div></form>'
+  +'<details data-ide-oppen="sjalv"'+ideOppen('sjalv')+'><summary>Fyll i själv</summary><form class="formular" id="ideSkapa" data-ide-form="skapa"><label>Titel<input name="titel" minlength="3" maxlength="200" required></label>'
+  +falt('problem','Problem')+falt('malgrupp','Målgrupp')+falt('intaktsmodell','Intäktsmodell')
+  +'<fieldset class="ide-falt"><legend>Belagd efterfrågan</legend><label>Belägg<input name="belagg" minlength="3" maxlength="2000" required></label><label>Källa<input name="kalla" maxlength="300" required></label><label>Adress (https)<input name="url" type="url" maxlength="2000" required></label>'
+  +'<label>Vad visar belägget?<select name="signal" required><option value="">Välj signaltyp</option><option value="kundproblem">Kundproblem: någon beskriver problemet själv</option><option value="betalningsvilja">Betalningsvilja: någon betalar redan eller säger att de skulle göra det</option><option value="teknik">Teknik: ny teknik, stjärnor eller trend</option></select></label></fieldset>'
+  +falt('konkurrenter','Konkurrenter')+falt('kostnad','Kostnad')+falt('risker','Risker')+falt('stoppvillkor','Stoppvillkor')
+  +'<div class="rad"><button type="submit"'+skapaDis+'>Skicka idékortet till analys</button></div></form></details></details>';
+}
+function ideListkort(r){
+ const p=ideProcess(r),rek=ideRekommendation(r),vald=r.ide_id===ideValdId;
+ return '<button type="button" class="ide-listkort'+(vald?' vald':'')+'" data-ide-valj="'+esc(r.ide_id)+'" aria-pressed="'+vald+'"><span class="dampad">'+esc(ideKallaText(r))+'</span><strong>'+esc(r.titel)+'</strong>'+ideChip(p.lage,p.rubrik)+(rek?'<span class="dampad">Rekommendation ('+esc(rek.kalla)+'): '+esc(rek.text)+'</span>':'')+'</button>';
+}
+function ideTrattHtml(){
+ const d=ideData?.rader;
+ if(!d||d.fel)return kortFel('Idétratten',d?.fel||'Idéerna kunde inte läsas','ideTratt');
+ const v=ideVald(),tom={vantar:'Inga idéer väntar på ditt beslut.',analys:'Inga idéer analyseras just nu.',blockerad:'Inga blockerade analyser.',godkand:'Inga godkända idéer ännu.',avslagen:'Inga avslagna idéer.'};
+ const underlag=ideFlik==='analys'?ideAnalyserasUnderlag().map(x=>'<div class="ide-listkort ide-listkort-underlag" data-ide-underlag-vantar="'+esc(x.underlag_id)+'"><span class="dampad">Ditt underlag</span><strong>'+esc(x.filnamn)+'</strong>'+ideChip('kors','Underlag analyseras – idékort skapas')+'<span class="dampad">Kortet dyker upp här när analysen är klar.</span></div>').join(''):'';
+ let h='<div class="filter" role="tablist" aria-label="Idétratten">'+IDE_FLIKAR.map(([k,l])=>'<button type="button" role="tab" data-ide-flik="'+k+'" aria-selected="'+(k===ideFlik)+'">'+esc(l)+' · <span class="num">'+v.antal(k)+'</span></button>').join('')+'</div>';
+ h+='<div class="ide-tratt" id="ideTratt"><div class="ide-lista" role="tabpanel">'+(v.lista.length||underlag?underlag+v.lista.map(ideListkort).join(''):'<p class="tom">'+esc(tom[ideFlik])+'</p>')+'</div>'
+  +'<div class="ide-detalj">'+(v.rad?ideKortHtml(v.rad):'<p class="tom">Välj en idé i listan.</p>')+'</div></div>';
+ return h;
+}
+function ideToppHtml(){
+ const rader=ideRaderna(),n=rader?rader.filter(x=>x.status==='vantar_godkannande').length:null;
+ return '<section class="kort ide-topp"><div class="rad"><span class="chip projekt">Projekt</span><p class="ide-sammanfattning">'+(n===null?'Idéerna kunde inte läsas. Inga beslut kan skickas.':esc(n+(n===1?' idé väntar':' idéer väntar')+' på ditt beslut. Expertgranskningar, Domaren och sist Styrelsen bedömer varje idé.'))+'</p><button type="button" data-ide-uppdatera>Uppdatera</button></div>'
+  +'<p role="status" aria-live="polite" id="ideStatus" class="'+(ideOsaker?'ide-fel':'dampad')+'">'+esc(ideMeddelande)+'</p>'+ideNyHtml()+'</section>';
+}
+function ideRita(){
+ const vy=$('vy');
+ ideOppna=new Set([...(vy.querySelectorAll?.('details[data-ide-oppen][open]')||[])].map(d=>d.dataset.ideOppen));
+ vy.innerHTML=ideToppHtml()+ideUnderlagHtml()+ideTrattHtml();
+ const f=vy.querySelector?.('[data-ide-form="godkann"]'),r=f&&(ideRaderna()||[]).find(x=>x.ide_id===f.dataset.ideId);
+ if(f&&r)ideSummering(f,r);
+}
+// ---------- v3: Idéer → skrivningar ----------
+// Varje skrivning gäller en idé eller ett underlag som visas, prövas mot args-kontraktet, kräver confirm()
+// och räknas klar först när svaret följer response-kontraktet och gäller samma rad. Ett obekräftat svar
+// låser nya försök tills ägaren har uppdaterat och kontrollerat läget; inget skickas om automatiskt.
+const ideFalt=(form,n)=>form.querySelector('[name="'+n+'"]');
+const ideVarde=(form,n)=>String(ideFalt(form,n)?.value??'').trim();
+const ideMandatVal=form=>[...(form.querySelectorAll('[name="mandat"]:checked')||[])].map(n=>n.value);
+const ideRad=id=>(ideRaderna()||[]).find(x=>x.ide_id===id)||null;
+// Bara idén som visas i kortet kan ändras.
+const ideVisad=id=>id&&id===ideValdId?ideRad(id):null;
+function ideBudgetVarden(form){return IDE_BUDGET_POSTER.map(([k])=>{const v=ideVarde(form,k);return v===''?NaN:Number(v);});}
+function ideSummering(form,row){
+ const sum=form.querySelector('[data-ide-summering]');if(!sum)return;
+ const b=ideBudgetVarden(form),ok=b.every(v=>Number.isFinite(v)&&v>=0),total=ok?b.reduce((a,c)=>a+c,0):null;
+ const mandat=ideMandatVal(form).map(k=>IDE_MANDAT[k]),k=ideKriterier(ideFalt(form,'kriterier')?.value),tot=form.querySelector('[data-ide-total]');
+ if(tot)tot.textContent=ok?kr(total):'Fyll i alla fyra posterna (0 går bra)';
+ sum.innerHTML='<li><strong>Version:</strong> '+esc(row.board_version??'–')+(ideAgarBeslut(row)?' (ditt beslut utan Styrelsen)':' av Styrelsens utlåtande')+'</li><li><strong>Total budget:</strong> '+(ok?esc(kr(total)):'ej ifylld')+'</li><li><strong>Zeus får:</strong> '+esc(mandat.join(', ')||'inga externa handlingar')+'</li><li><strong>Acceptanskriterier:</strong> '+(k?k.length+' st, sätts automatiskt':'kunde inte sättas')+'</li>';
+ const btn=form.querySelector('[data-ide-godkann-knapp]');
+ if(btn)btn.textContent='Godkänn version '+(row.board_version??'–')+(ok?' · max '+kr(total):'')+(form.dataset.mot==='1'?' (mot rekommendationen)':'');
+}
+const ideSparr=e=>String(e?.message||'').includes('zeus_spärr:');
+const IDE_OBEKRAFTAT='Svaret kunde inte bekräftas. Åtgärden kan ha genomförts. Uppdatera idélistan och kontrollera status före ett nytt försök. Automatisk omsändning är avstängd.';
+// Gemensam väg för idéns RPC:er. Returnerar svaret när det är bekräftat, annars null.
+async function ideSkriv({rpc,args,argsSchema,svarSchema,fraga,kontroll,klart}){
+ if(!ideKanSkriva()||!schemaCheck(argsSchema,args))return null;
+ if(!confirm(fraga))return null;
+ ideUpptagen=true;ideMeddelande='Skickar…';ideRita();
+ try{
+  const r=await sb.rpc(rpc,args);
+  if(ideSparr(r.error)){ideMeddelande=ideSparrText(r.error.message);if(ideMeddelande.includes('senaste utlåtande'))setTimeout(()=>vyIdeer(),0);return null;}
+  if(r.error||!schemaCheck(svarSchema,r.data)||!kontroll(r.data))throw new Error('obekräftat');
+  ideMeddelande=klart;ideRedigerar=false;return r;
+ }catch{ideOsaker=true;ideMeddelande=IDE_OBEKRAFTAT;return null;}
+ finally{ideUpptagen=false;}
+}
+async function ideEfter(r){if(r)await vyIdeer();else ideRita();return !!r;}
+// ---- knappar på kortet: avslå, radera, kör Styrelsen igen ----
+async function ideAtgard(atgard,id){
+ const row=ideVisad(id);if(!row||!ideKanSkriva())return false;
+ if(atgard==='avsla'){
+  if(!['analys','vantar_godkannande'].includes(row.status))return false;
+  const r=await ideSkriv({rpc:'zeus_ide_besluta',args:{p_ide:row.ide_id,p_beslut:'avslagen',p_kommentar:null},argsSchema:IDE_V3.beslutaArgs,svarSchema:IDE_V3.beslutaSvar,
+   fraga:'Avslå '+row.titel+'? Idén flyttas till Avslagna. Där kan du återuppta den i Arkiv eller radera den.',kontroll:d=>d.ide_id===row.ide_id&&d.status==='avslagen',klart:'Idén är avslagen och visas under Avslagna.'});
+  if(r)ideValdId=null;return ideEfter(r);
+ }
+ if(atgard==='radera'){
+  if(row.status!=='avslagen')return false;
+  const r=await ideSkriv({rpc:'zeus_ide_radera',args:{p_ide:row.ide_id},argsSchema:IDE_V3.raderaArgs,svarSchema:IDE_V3.raderaSvar,
+   fraga:'Radera '+row.titel+' permanent?\nIdén, Styrelsens utlåtanden och det uppladdade underlaget tas bort och kan inte återställas. Kostnaderna för analysen finns kvar i kostnadsuppföljningen.',kontroll:d=>d.ide_id===row.ide_id&&d.raderad===true,klart:'Idén är raderad.'});
+  if(r&&r.data.filer.length){try{const rm=await sb.storage.from(IDE_UPP_HINK).remove(r.data.filer);if(rm.error)throw new Error();}catch{ideMeddelande+=' Filen kunde inte tas bort ur lagringen; den ligger kvar privat.';}}
+  if(r)ideValdId=null;return ideEfter(r);
+ }
+ if(atgard==='styrelsen-igen'){
+  const p=ideProcess(row);
+  if(row.status!=='analys'||p.lage!=='blockerad'||p.roll!=='board'||!row.board_uppdrag_i_felko||row.board_uppdrag_status!=='failed'||!row.board_uppdrag_id)return false;
+  const r=await ideSkriv({rpc:'zeus_felko_atgard',args:{p_task_id:row.board_uppdrag_id,p_atgard:'kor_igen'},argsSchema:DRIFT_V3.felkoArgs,svarSchema:DRIFT_V3.felkoSvar,
+   fraga:'Kör Styrelsen igen för '+row.titel+'?\nEtt nytt modellanrop debiteras.',kontroll:d=>d==='kor_igen',klart:'Styrelsen körs igen. Idén går till Väntar på dig när utlåtandet är klart.'});
+  return ideEfter(r);
+ }
+ return false;
+}
+// ---- formulär på kortet: godkänn, mer research, gå vidare utan Styrelsen, kostnadstak ----
+async function ideGodkann(form){
+ const row=ideVisad(form.dataset.ideId),fel=t=>{const p=form.querySelector('[data-ide-falt-fel]');if(p)p.textContent=t;ideMeddelande=t;return false;};
+ if(!row||!ideKanBesluta(row))return false;
+ if(form.dataset.boardSha!==row.board_sha)return fel('Utlåtandet har ändrats. Uppdatera och läs den nya versionen.');
+ const b=ideBudgetVarden(form),mandat=ideMandatVal(form),kriterier=ideKriterier(ideFalt(form,'kriterier')?.value),designref=ideVarde(form,'designref')||null,mots=ideFalt(form,'motsagelse');
+ if(mots&&!mots.checked)return fel('Utlåtandet anger olika totalbelopp. Bekräfta under Budget att dina belopp är ditt entydiga beslut innan du godkänner.');
+ if(b.some(v=>!Number.isFinite(v)||v<0||v>99999999.99||Math.abs(v*100-Math.round(v*100))>0.00001)||mandat.includes('annonser')&&b[2]<=0||mandat.includes('utskick')&&b[3]<=0)return fel('Ange alla fyra budgetbelopp (0 går bra), högst två decimaler. Annonser och kalla utskick kräver en egen budget större än 0.');
+ if(!kriterier||designref!==null&&(!/^https:\/\/\S+$/.test(designref)||designref.length>2000))return fel('Acceptanskriterierna kunde inte sättas automatiskt, eller designreferensen är inte en https-länk. Uppdatera sidan.');
+ const args={p_ide:row.ide_id,p_board_sha:row.board_sha,p_budget_bygge_sek:b[0],p_budget_verktyg_sek:b[1],p_budget_annonser_sek:b[2],p_budget_utskick_sek:b[3],p_mandat:mandat,p_acceptanskriterier:kriterier,p_designreferens:designref,p_kommentar:ideVarde(form,'kommentar')||null};
+ const total=b.reduce((a,c)=>a+c,0);
+ const fraga=(IDE_MOT.includes(row.board_kod)&&!ideAgarBeslut(row)?'Styrelsen rekommenderar '+row.board_kod+'. Du godkänner ändå.\n\n':'')+'Godkänn '+row.titel+'?\nTotal budget: '+kr(total)+'\nMandatet kan inte ändras i efterhand.\nBygge: '+kr(b[0])+'\nVerktyg: '+kr(b[1])+'\nAnnonser: '+kr(b[2])+'\nUtskick: '+kr(b[3])
+  +'\nMandat: '+(mandat.map(x=>IDE_MANDAT[x]).join(', ')||'inga externa handlingar')+'\nAcceptanskriterier (låses):\n'+kriterier.map((k,n)=>(n+1)+'. '+k).join('\n')+(designref?'\nDesignreferens: '+designref:'')+'\nVersion '+row.board_version+' · '+row.board_sha;
+ const r=await ideSkriv({rpc:'zeus_ide_godkann_kriterier',args,argsSchema:IDE_V3.godkannArgs,svarSchema:IDE_V3.godkannSvar,fraga,
+  kontroll:d=>d.ide_id===row.ide_id&&d.status==='godkand'&&Math.abs(d.budget_sek-total)<=0.001&&JSON.stringify([...d.mandat].sort())===JSON.stringify([...mandat].sort()),
+  klart:'Godkännandet är sparat för exakt denna version, budget och mandat.'});
+ if(r)ideValdId=null;return ideEfter(r);
+}
+async function ideResearch(form){
+ const row=ideVisad(form.dataset.ideId),fraga=ideVarde(form,'fraga');
+ if(!row||!ideKanForska(row))return false;
+ if(fraga.length<10||fraga.length>1000){ideMeddelande='Skriv en fråga på 10–1 000 tecken.';ideRita();return false;}
+ const r=await ideSkriv({rpc:'zeus_ide_besluta',args:{p_ide:row.ide_id,p_beslut:'mer_research',p_kommentar:fraga},argsSchema:IDE_V3.beslutaArgs,svarSchema:IDE_V3.beslutaSvar,
+  fraga:'Starta en ny analysrond för '+row.titel+'?\nExpertgranskningarna, Domaren och Styrelsen utreder din fråga. Nya modellanrop debiteras inom idéns tak.',kontroll:d=>d.ide_id===row.ide_id&&d.status==='analys',klart:'En ny analysrond har startats med din fråga.'});
+ return ideEfter(r);
+}
+async function ideOverstyr(form){
+ const row=ideVisad(form.dataset.ideId),m=ideVarde(form,'motivering');
+ if(!row||row.status!=='analys')return false;
+ const p=ideProcess(row);if(p.lage!=='blockerad'||p.roll!=='board'||!row.domare_utlatande)return false;
+ if(m.length<20||m.length>2000){ideMeddelande='Skriv en motivering på 20–2 000 tecken.';ideRita();return false;}
+ const r=await ideSkriv({rpc:'zeus_ide_board_overstyr',args:{p_ide:row.ide_id,p_motivering:m},argsSchema:IDE_V3.overstyrArgs,svarSchema:IDE_V3.overstyrSvar,
+  fraga:'Gå vidare med '+row.titel+' utan Styrelsens utlåtande?\nDin motivering sparas som beslutet. Du godkänner sedan budget och acceptanskriterier som vanligt.',kontroll:d=>d.ide_id===row.ide_id&&d.status==='vantar_godkannande',klart:'Ditt beslut är sparat. Fyll i budget och acceptanskriterier för att godkänna.'});
+ return ideEfter(r);
+}
+async function ideTak(form){
+ const row=ideVisad(form.dataset.ideId);
+ if(!row||!['analys','vantar_godkannande'].includes(row.status))return false;
+ const args={p_ide:row.ide_id,p_tak_sek:Number(ideVarde(form,'tak')),p_motivering:ideVarde(form,'motivering')};
+ if(ideVarde(form,'tak')===''||!Number.isFinite(args.p_tak_sek)||!schemaCheck(IDE_V3.takArgs,args)){ideMeddelande='Ange ett tak på 0–500 kr och en motivering (minst tre tecken).';ideRita();return false;}
+ const r=await ideSkriv({rpc:'zeus_ide_satt_tak',args,argsSchema:IDE_V3.takArgs,svarSchema:IDE_V3.takSvar,
+  fraga:'Sätt taket för '+row.titel+' till '+args.p_tak_sek+' kr per rond?\nDet gäller direkt och sparas med din motivering.',kontroll:d=>d.ide_id===row.ide_id&&Number(d.tak_sek)===args.p_tak_sek,klart:'Taket för idén är nu '+kr(args.p_tak_sek)+' per rond.'});
+ return ideEfter(r);
+}
+async function ideRitaOmKarta(typ,id){
+ const row=ideRad(ideValdId);if(!row)return false;
+ const ide=typ==='ide';
+ if(ide?row.ide_id!==id||row.status!=='vantar_godkannande':row.status!=='godkand'||row.project_id!==id)return false;
+ const r=await ideSkriv(ide
+  ?{rpc:'zeus_systemkarta_rita_om_ide',args:{p_ide:id},argsSchema:IDE_V3.ritaIdeArgs,svarSchema:IDE_V3.ritaIdeSvar,fraga:'Rita om systemkartan?\nZeus jämför idén med det som finns just nu. Ett modellanrop debiteras.',kontroll:d=>d.ide_id===id,klart:'Zeus ritar om systemkartan. Den visas här när den är klar.'}
+  :{rpc:'zeus_systemkarta_rita_om',args:{p_projekt:id},argsSchema:IDE_V3.ritaArgs,svarSchema:IDE_V3.ritaSvar,fraga:'Rita om systemkartan?\nZeus jämför projektet med det som finns just nu. Ett modellanrop debiteras.',kontroll:d=>d.project_id===id,klart:'Zeus ritar om systemkartan. Den visas här när den är klar.'});
+ return ideEfter(r);
+}
+// ---- Fyll i själv (zeus_ide_skapa) ----
+const IDE_KORTFALT=['problem','malgrupp','konkurrenter','intaktsmodell','kostnad','risker','stoppvillkor'];
+function ideSkapaArgs(form){
+ const kort={};for(const k of IDE_KORTFALT)kort[k]=ideVarde(form,k);
+ kort.efterfragan=[{belagg:ideVarde(form,'belagg'),kalla:ideVarde(form,'kalla'),url:ideVarde(form,'url'),signal:ideVarde(form,'signal')}];
+ return {p_titel:ideVarde(form,'titel'),p_kort:kort,p_bevakning_task:null};
+}
+async function ideSkapa(form){
+ if(!ideKanSkriva())return false;
+ const args=ideSkapaArgs(form);
+ if(!schemaCheck(IDE_V3.skapaArgs,args)||JSON.stringify(args.p_kort).length>20000||args.p_kort.efterfragan.some(x=>!safeUrl(x.url))){ideMeddelande='Fyll i hela idékortet och minst en källa: https-adress, källans namn, belägg (minst tre tecken) och vad belägget visar.';ideRita();return false;}
+ const r=await ideSkriv({rpc:'zeus_ide_skapa',args,argsSchema:IDE_V3.skapaArgs,svarSchema:IDE_V3.skapaSvar,
+  fraga:'Skicka '+args.p_titel+' till analys?\nAlla aktiva expertgranskningar, Domaren och Styrelsen bedömer idén. Modellanropen debiteras inom idéns tak.',kontroll:d=>d.status==='analys',klart:'Idén är mottagen och analyseras av alla aktiva expertgranskningar, Domaren och Styrelsen.'});
+ if(r){form.reset?.();ideOppna.delete('sjalv');}
+ return ideEfter(r);
+}
+// ---- uppladdning till lagringen zeus-ideunderlag och analysuppdraget (110) ----
+// Laddar upp privat och skapar analysuppdraget. Sant bara när databasen bekräftat underlaget.
+async function ideUppSkicka(fil,filnamn,not,fraga){
+ if(ideUppUpptagen||ideUppOsaker||!ideRaderna())return false;
+ const ext=filnamn.split('.').pop(),sokvag=crypto.randomUUID()+'/'+filnamn,args={p_sokvag:sokvag,p_anteckning:not||null};
+ if(!Object.hasOwn(IDE_UPP_TYPER,ext)||!schemaCheck(IDE_V3.skickaArgs,args)){ideUppMeddelande='Filnamnet eller anteckningen följer inte kontraktet. Inget laddades upp.';ideRita();return false;}
+ if(!confirm(fraga))return false;
+ ideUppUpptagen=true;ideUppMeddelande='Laddar upp privat…';ideRita();
+ try{
+  const up=await sb.storage.from(IDE_UPP_HINK).upload(sokvag,fil,{contentType:IDE_UPP_TYPER[ext],upsert:false});
+  if(up.error){ideUppMeddelande='Uppladdningen nekades: '+String(up.error.message||'okänt fel').slice(0,300);return false;}
+  const sent=await sb.rpc('zeus_ide_underlag_skicka',args);
+  if(ideSparr(sent.error)){
+   // Nekat uppdrag: inget underlag pekar ut filen, så den tas bort igen (ägarens raderingspolicy, 122).
+   const orsak=ideSparrText(sent.error.message);let bort=false;
+   try{const rm=await sb.storage.from(IDE_UPP_HINK).remove([sokvag]);bort=!rm.error;}catch{}
+   ideKompFel='Nekades: '+orsak;
+   ideUppMeddelande='Uppdraget nekades: '+orsak+(bort?' Den uppladdade filen togs bort igen.':' Den uppladdade filen kunde inte tas bort. Sökväg: '+sokvag)+' Ingen automatisk omsändning.';return false;}
+  if(sent.error||!schemaCheck(IDE_V3.skickaSvar,sent.data))throw new Error('obekräftat');
+  ideKompFel='';ideUppMeddelande='Underlaget är mottaget. Zeus hämtar det från kön, analyserar och skapar ett idékort. Följ varje steg under Dina underlag.';return true;
+ }catch{ideUppOsaker=true;ideUppMeddelande='Svaret kunde inte bekräftas. Filen kan vara uppladdad och uppdraget kan ha skapats. Uppdatera status innan ett nytt försök. Ingen automatisk omsändning. Sökväg: '+sokvag;return false;}
+ finally{ideUppUpptagen=false;}
+}
+async function ideLadda(form){
+ if(ideUppUpptagen||ideUppOsaker||!ideRaderna())return false;
+ const not=ideVarde(form,'not'),meddela=t=>{ideUppMeddelande=t;ideRita();return false;};
+ if(not.length>500)return meddela('Anteckningen får vara högst 500 tecken.');
+ let fil,filnamn;
+ if(ideUppKalla==='text'){const t=ideVarde(form,'text');if(!t)return meddela('Klistra in text först.');fil=new Blob([t],{type:IDE_UPP_TYPER.txt});filnamn='egen_ide.txt';}
+ else{fil=ideFalt(form,'fil')?.files?.[0];filnamn=fil&&ideUppFilnamn(fil.name);if(!filnamn)return meddela('Välj en .txt-, .md-, .pdf- eller .docx-fil.');}
+ if(fil.size<1||fil.size>IDE_UPP_MAX)return meddela('Underlaget måste vara mellan 1 byte och 10 MB.');
+ const ok=await ideUppSkicka(fil,filnamn,not,'Ladda upp '+(ideUppKalla==='text'?'den inklistrade texten':filnamn)+' och starta analysen?\nUnderlaget lagras privat. Zeus läser det och skapar ett idékort; analysen är ett debiterat modellanrop.');
+ if(ok){form.reset?.();ideUppKalla='fil';await vyIdeer();}else ideRita();
+ return ok;
+}
+// ---- komplettera, kör ändå ----
+const ideUnderlagRad2=id=>(ideUnderlagen()||[]).find(r=>r.underlag_id===id)||null;
+function ideKompOppna(id){
+ const x=ideUnderlagRad2(id);if(!x||x.lage!=='ofullstandigt'||ideKompAv(x))return false;
+ ideKomp=id;ideKompFel='';ideKompText=ideKompMall(x);ideKompLage='val';ideKompNot='';ideKompVal={};ideRita();return true;
+}
+function ideKompStang(){ideKomp=null;ideKompFel='';ideKompText='';ideKompNot='';ideKompLage='val';ideKompVal={};}
+async function ideKomplettera(form){
+ const x=ideUnderlagRad2(form.dataset.underlag);if(!x||x.underlag_id!==ideKomp||ideUppUpptagen||ideUppOsaker)return false;
+ const markering='[KOMPLETTERAR:'+x.underlag_id+']',meddela=t=>{ideUppMeddelande=t;ideKompFel=t;ideRita();return false;};
+ let fil,namn,not=markering;
+ if(ideKompLage==='fil'){
+  const vald=ideFalt(form,'fil')?.files?.[0],fn=vald&&ideUppFilnamn(vald.name),egen=ideKompNot.trim();
+  if(!fn)return meddela('Välj en .txt-, .md-, .pdf- eller .docx-fil.');
+  if(vald.size<1||vald.size>IDE_UPP_MAX)return meddela('Filen måste vara mellan 1 byte och 10 MB.');
+  if(egen.length>IDE_KOMP_NOT_MAX)return meddela('Anteckningen får vara högst '+IDE_KOMP_NOT_MAX+' tecken.');
+  fil=vald;namn=ideKompNamn(x,fn.split('.').pop());not=markering+(egen?' '+egen:'');
+ }else if(ideKompLage==='val'){
+  const r=ideValText(x,ideKompVal);
+  if(r.saknar.length)return meddela('Välj ett svar för '+r.saknar.map(f=>IDE_FALT_KORT[f]||f).join(', ')+'.');
+  fil=new Blob([r.text],{type:IDE_UPP_TYPER.md});namn=ideKompNamn(x);not=markering+(r.korAnda?' [KOR_ANDA]':'');
+ }else{
+  const text=ideKompText.trim(),svar=text.split('\n').filter(l=>!l.startsWith('## ')).join('').replace(/\s/g,'');
+  if(svar.length<20)return meddela('Skriv svaren under rubrikerna innan du skickar.');
+  fil=new Blob([text],{type:IDE_UPP_TYPER.md});namn=ideKompNamn(x);
+  if(fil.size>IDE_UPP_MAX)return meddela('Kompletteringen är för lång.');
+ }
+ const ok=await ideUppSkicka(fil,namn,not,'Skicka kompletteringen till '+x.filnamn+'?\nZeus läser originalet och kompletteringen som ett underlag och gör om analysen. Det är ett nytt debiterat modellanrop.');
+ if(ok){ideKompStang();await vyIdeer();}else ideRita();
+ return ok;
+}
+async function ideKorAnda(id){
+ const x=ideUnderlagRad2(id);if(!x||x.lage!=='ofullstandigt'||ideKompAv(x)||ideUppUpptagen||ideUppOsaker)return false;
+ const r=ideValText(x,{},true);
+ const ok=await ideUppSkicka(new Blob([r.text],{type:IDE_UPP_TYPER.md}),ideKompNamn(x),'[KOMPLETTERAR:'+x.underlag_id+'] [KOR_ANDA]',
+  'Kör ändå med '+x.filnamn+'?\n\nZeus skapar idékortet med luckorna märkta'+(x.saknas?.length?' ('+x.saknas.map(f=>IDE_FALT_KORT[f]||f).join(', ')+')':'')+'. Zeus förslag används som antaganden; resten står som okänt. Styrelsen ser luckorna. Det är ett nytt debiterat modellanrop.');
+ if(ok)await vyIdeer();else ideRita();
+ return ok;
+}
+// ---- analysera igen och höj budget (samma uppdrag och samma lagrade fil via felkön) ----
+async function ideOmkor(taskId,hojTill=0){
+ const x=(ideUnderlagen()||[]).find(r=>r.taskId===taskId),args={p_task_id:taskId,p_atgard:'kor_igen'};
+ if(!x||ideOmUpptagen||ideOmOsaker||!schemaCheck(DRIFT_V3.felkoArgs,args))return false;
+ if(hojTill&&(x.failureKind!=='budget'||!(x.budgetSek<hojTill)))return false;
+ if(!hojTill&&x.failureKind==='budget')return false;
+ if(!confirm(hojTill?'Höj budgeten för '+x.filnamn+' från '+x.budgetSek+' till '+hojTill+' kr och analysera igen?\n\nDet som redan förbrukats räknas in; omförsöket kan kosta upp till mellanskillnaden. Bara det här uppdraget påverkas.':'Analysera '+x.filnamn+' igen?\n\nSamma lagrade fil analyseras igen i molnet. Det är ett nytt debiterat modellanrop inom uppdragets budget.'))return false;
+ ideOmUpptagen=true;ideUppMeddelande=hojTill?'Höjer budgeten…':'Köar analysen igen…';ideRita();
+ let ok=false;
+ try{
+  if(hojTill){
+   const hb=await sb.from('agent_tasks').update({budget_sek:hojTill}).eq('id',taskId).eq('status','failed').select('id,budget_sek');
+   if(ideSparr(hb.error)){ideUppMeddelande='Budgeten nekades: '+ideSparrText(hb.error.message);return false;}
+   if(hb.error||!Array.isArray(hb.data)||hb.data.length!==1||Number(hb.data[0].budget_sek)!==hojTill)throw new Error('obekräftat');
+  }
+  const {data,error}=await sb.rpc('zeus_felko_atgard',args);
+  if(ideSparr(error)){ideUppMeddelande='Nekades: '+ideSparrText(error.message);return false;}
+  if(error||!schemaCheck(DRIFT_V3.felkoSvar,data)||data!=='kor_igen')throw new Error('obekräftat');
+  ideUppMeddelande='Analysen är köad igen. Följ statusen nedan.';ok=true;return true;
+ }catch{ideOmOsaker=true;ideUppMeddelande='Svaret kunde inte bekräftas. Analysen kan redan vara köad. Uppdatera status innan ett nytt försök.';return false;}
+ finally{ideOmUpptagen=false;if(ok)await vyIdeer();else ideRita();}
+}
+// ---- val i tratten ----
+function ideFragaByt(text){if(!ideRedigerar)return true;if(!confirm(text))return false;ideRedigerar=false;return true;}
+async function ideValj(id){
+ if(ideUpptagen||id===ideValdId||!ideRad(id)||!ideFragaByt('Byt idé och kasta osparade beslutsfält?'))return;
+ ideValdId=id;ideFlik=ideFlikFor(ideRad(id));ideFlikVald=true;await ideVisa();
+}
+async function ideByFlik(k){
+ if(ideUpptagen||!IDE_FLIKAR.some(([f])=>f===k)||!ideFragaByt('Byt flik och kasta osparade beslutsfält?'))return;
+ ideFlik=k;ideFlikVald=true;ideValdId=null;await ideVisa();
+}
+async function ideUppdatera(){
+ if(ideUpptagen)return;
+ if(ideRedigerar&&!confirm('Uppdatera listan och kasta osparade beslutsfält?'))return;
+ ideRedigerar=false;await vyIdeer();
+ if((ideOsaker||ideUppOsaker||ideOmOsaker)&&ideRaderna()&&confirm('Listan är nu hämtad. Har du kontrollerat om den tidigare åtgärden redan genomförts? Gör inget nytt försök om statusen fortfarande är oklar.')){ideOsaker=ideUppOsaker=ideOmOsaker=false;ideMeddelande='';ideRita();}
+}
+async function ideFormular(form){
+ const typ=form.dataset.ideForm;
+ if(typ==='godkann')return ideGodkann(form);
+ if(typ==='research')return ideResearch(form);
+ if(typ==='overstyr')return ideOverstyr(form);
+ if(typ==='tak')return ideTak(form);
+ if(typ==='skapa')return ideSkapa(form);
+ if(typ==='ladda')return ideLadda(form);
+ if(typ==='komplettera')return ideKomplettera(form);
+ return false;
+}
+document.addEventListener('submit',e=>{const f=e.target?.closest?.('[data-ide-form]');if(!f)return;e.preventDefault();ideFormular(f);});
+document.addEventListener('click',e=>{
+ const t=e.target?.closest?.('[data-ide-atgard],[data-ide-valj],[data-ide-flik],[data-ide-uppdatera],[data-ide-visa],[data-ide-komp],[data-ide-komp-avbryt],[data-ide-kor-anda],[data-ide-omkor],[data-ide-hoj],[data-ide-karta-ide],[data-ide-karta-projekt]');
+ if(!t)return;const d=t.dataset;
+ if(d.ideAtgard)ideAtgard(d.ideAtgard,d.ideId);
+ else if(d.ideValj)ideValj(d.ideValj);
+ else if(d.ideFlik)ideByFlik(d.ideFlik);
+ else if(t.hasAttribute('data-ide-uppdatera'))ideUppdatera();
+ else if(d.ideVisa){const r=ideRad(d.ideVisa);if(r)ideValj(d.ideVisa);else{ideUppMeddelande='Idén finns ännu inte i listan. Uppdatera om en stund.';ideRita();}}
+ else if(d.ideKomp)ideKompOppna(d.ideKomp);
+ else if(t.hasAttribute('data-ide-komp-avbryt')){if((ideKompText.trim()||ideKompNot.trim())&&!confirm('Kasta kompletteringen du skrivit?'))return;ideKompStang();ideRita();}
+ else if(d.ideKorAnda)ideKorAnda(d.ideKorAnda);
+ else if(d.ideOmkor)ideOmkor(d.ideOmkor);
+ else if(d.ideHoj)ideOmkor(d.ideHoj,IDE_BUDGET_HOJD);
+ else if(d.ideKartaIde)ideRitaOmKarta('ide',d.ideKartaIde);
+ else if(d.ideKartaProjekt)ideRitaOmKarta('projekt',d.ideKartaProjekt);
+});
+function ideIndata(e){
+ const t=e.target;if(!t?.closest)return;
+ const g=t.closest('[data-ide-form="godkann"]');
+ if(g){ideRedigerar=true;const r=ideRad(g.dataset.ideId);if(r)ideSummering(g,r);return;}
+ if(t.closest('[data-ide-form="research"],[data-ide-form="overstyr"]'))ideRedigerar=true;
+ if(t.matches?.('[data-ide-komp-text]'))ideKompText=t.value;
+ if(t.matches?.('[data-ide-komp-not]'))ideKompNot=t.value;
+ const eg=t.dataset?.ideKompEgen;if(eg)ideKompVal[eg]={...(ideKompVal[eg]||{}),val:'egen',egen:t.value};
+}
+document.addEventListener('input',ideIndata);
+document.addEventListener('change',e=>{
+ ideIndata(e);const t=e.target;if(!t?.dataset)return;
+ const vf=t.dataset.ideKompVal;
+ if(vf!==undefined){ideKompVal[vf]={...(ideKompVal[vf]||{}),val:t.value};if(t.value==='egen'){ideRita();$('vy').querySelector('[data-ide-komp-egen="'+vf+'"]')?.focus();}return;}
+ if(t.hasAttribute?.('data-ide-komp-lage')){ideKompLage=['fil','text'].includes(t.value)?t.value:'val';ideRita();return;}
+ if(t.hasAttribute?.('data-ide-kallval')){ideUppKalla=t.value==='text'?'text':'fil';const f=t.closest('form');if(f){ideFalt(f,'fil').closest('label').hidden=ideUppKalla==='text';ideFalt(f,'text').closest('label').hidden=ideUppKalla!=='text';}}
+});
 // ---------- v3: Projekt → Kunder ----------
 // Utskick per projekt (zeus_utskick_status) och svar att hantera (zeus_utskick_svar_oppna).
 // Samma källor, kontrakt och regler som nuvarande sida (13-outreach.js, test-outreach.cjs):

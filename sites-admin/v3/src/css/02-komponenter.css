@@ -90,6 +90,55 @@ pre.inst-json{margin:6px 0;max-width:320px;overflow-x:auto;white-space:pre-wrap;
 .utv-not{flex-basis:100%;font-size:13px}
 .formular>label{display:flex;flex-direction:column;gap:4px}
 .beslut .kropp details{border-top:1px solid var(--kant);padding-top:4px}
+/* Idéer: idétratten, idékortet, Dina underlag och systemkartan (projektnivå, grön). */
+.ide-topp{border-top:3px solid var(--projekt)}.ide-sammanfattning{flex:1 1 280px;margin:0}
+.ide-tratt{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;margin-top:12px}
+.ide-lista{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.ide-detalj{flex:3 1 520px;min-width:0}.ide-detalj>.kort{margin-top:0}
+.ide-listkort{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;min-height:0;padding:12px 14px;background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie-s);font-size:14px;width:100%;min-width:0;overflow-wrap:anywhere}
+.ide-listkort.vald{border-color:var(--projekt);box-shadow:inset 3px 0 0 var(--projekt)}
+.ide-listkort-underlag{border-style:dashed}
+.ide-kort{border-top:3px solid var(--projekt);min-width:0;overflow-wrap:anywhere}.ide-kort h2{font-size:20px}
+.ide-kort section{margin-top:14px}.ide-kort h4{margin:12px 0 4px;font-size:14px}
+.ide-overrad{margin:0;font-size:13px}.ide-chips{gap:6px}.ide-chips .chip{white-space:normal}
+.ide-lead{font-size:16px;line-height:1.5}
+.ide-steg{list-style:none;margin:12px 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.ide-steg li{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--kant);color:var(--dampad)}
+.ide-steg li::before{content:"○ "}.ide-steg .ide-steg-klar{color:var(--projekt)}.ide-steg .ide-steg-klar::before{content:"✓ "}
+.ide-steg .ide-steg-aktuell,.ide-steg .ide-steg-kors{border-color:var(--projekt);color:var(--projekt);font-weight:600}.ide-steg .ide-steg-kors::before{content:"● "}
+.ide-steg .ide-steg-vantar{border-color:var(--varning);color:var(--varning);font-weight:600}.ide-steg .ide-steg-vantar::before{content:"! "}
+.ide-steg .ide-steg-blockerad{border-color:var(--fel);color:var(--fel);font-weight:600}.ide-steg .ide-steg-blockerad::before{content:"✕ "}
+.ide-nu{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:0}
+.ide-nu div{background:var(--bg);border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 12px;min-width:0}
+.ide-nu dt{font-size:12px;color:var(--dampad)}.ide-nu dd{margin:2px 0 0;font-size:14px}
+.ide-panel{background:var(--bg);border:1px solid var(--kant);border-radius:var(--radie-s);padding:12px 14px}.ide-panel h3{margin-top:0}
+.ide-panel.tyst{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.ide-panel.tyst p{margin:0}
+.ide-bedomning{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.ide-bedomning .siffra{padding:12px}.ide-varde{font-family:var(--font)!important;font-size:18px!important;font-weight:600}
+.ide-not{margin:8px 0;padding:8px 12px;border-left:4px solid var(--varning);background:var(--varning-bg);font-size:14px}
+.ide-fel{color:var(--fel);font-weight:600}
+.ide-falt{border:1px solid var(--kant);border-radius:var(--radie-s);padding:8px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.ide-falt legend{font-weight:600;padding:0 4px}.ide-falt label{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.ide-falt ul{margin:0;padding-left:18px;font-size:14px}.ide-underrubrik{margin:8px 0 0;font-weight:600;font-size:14px}
+label.ide-kryss,.ide-falt label.ide-kryss{flex-direction:row;align-items:center;gap:8px}.ide-kryss input{width:auto;min-height:0}
+.ide-budget{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.ide-kriterier{margin:4px 0;padding-left:20px;font-size:14px}
+.ide-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;background:var(--bg);border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 12px;max-height:420px;overflow-y:auto}
+.ide-fordjupning{border-top:1px solid var(--kant);margin-top:12px}
+.ide-fakta{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 16px}.ide-fakta p{margin:0;font-size:14px}
+.ide-lista-punkt{margin:4px 0;padding-left:18px;display:grid;gap:4px;font-size:14px}
+.stapel.ide-nadd>span{background:var(--fel)}
+.ide-underlagslista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ide-underlag{background:var(--bg);border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 12px;min-width:0;overflow-wrap:anywhere}.ide-underlag p{margin:6px 0;font-size:14px}
+.ide-val{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}.ide-val label{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.ide-ny{border-top:1px solid var(--kant);margin-top:8px}.ide-ny>.formular,.ide-ny form{max-width:720px}
+.ide-karta-rull{overflow-x:auto;max-width:100%;border:1px solid var(--kant);border-radius:var(--radie-s);background:var(--bg);padding:6px;margin:8px 0}
+.ide-karta-svg text{font:12px var(--font);fill:var(--text)}
+.ide-karta-svg .sk-lager{font-weight:600;fill:var(--dampad)}.ide-karta-svg .sk-status{font-size:11px;fill:var(--dampad)}
+.ide-karta-svg .sk-kant{stroke:var(--dampad);stroke-width:1.4}.ide-karta-svg .sk-ruta rect{stroke-width:1.5}
+.ide-karta-svg .sk-finns rect{fill:var(--projekt-bg);stroke:var(--projekt)}
+.ide-karta-svg .sk-delvis rect{fill:var(--varning-bg);stroke:var(--varning)}
+.ide-karta-svg .sk-saknas rect{fill:var(--fel-bg);stroke:var(--fel);stroke-dasharray:4 3}
 /* Portfölj, Byggkarta och Arkiv (skiva 3a) */
 table.pf-tabell{min-width:860px}table.pf-tabell td{vertical-align:middle}
 table.pf-tabell tbody tr{cursor:pointer}table.pf-tabell tbody tr:hover{background:var(--yta-2)}

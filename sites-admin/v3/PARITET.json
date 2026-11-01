@@ -198,7 +198,7 @@
    "ny": "#hem",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "ideer.manuellt",
@@ -207,7 +207,7 @@
    "ny": "#hem",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "ideer.underlag",
@@ -216,7 +216,7 @@
    "ny": "#ideer",
    "niva": "projekt",
    "skiva": 3,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "ideer.lista",
@@ -225,7 +225,7 @@
    "ny": "#ideer",
    "niva": "projekt",
    "skiva": 3,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "ideer.kort",
@@ -234,7 +234,7 @@
    "ny": "#ideer",
    "niva": "projekt",
    "skiva": 3,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "ideer.kostnadstak",
@@ -243,7 +243,7 @@
    "ny": "#ideer",
    "niva": "projekt",
    "skiva": 3,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "ideer.systemkarta",
@@ -252,7 +252,7 @@
    "ny": "#ideer",
    "niva": "projekt",
    "skiva": 3,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "ideer.godkann",
@@ -261,7 +261,7 @@
    "ny": "#beslut",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "ideer.mer-research",
@@ -270,7 +270,7 @@
    "ny": "#ideer",
    "niva": "projekt",
    "skiva": 3,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "ideer.avsla",
@@ -279,7 +279,7 @@
    "ny": "#beslut",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "ideer.ateruppta",
@@ -297,7 +297,7 @@
    "ny": "#ideer",
    "niva": "projekt",
    "skiva": 3,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "ideer.board-overstyr",
@@ -306,7 +306,7 @@
    "ny": "#ideer",
    "niva": "projekt",
    "skiva": 3,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "ideer.leveranssteg",
