@@ -927,6 +927,24 @@
    "niva": "projekt",
    "skiva": 7,
    "status": "ej_byggd"
+  },
+  {
+   "id": "spec.roadmap-zeus",
+   "funktion": "Roadmap och audit för Zeus: byggt, pågår, väntar, planerat och om det fungerar",
+   "idag": "",
+   "ny": "#zeus/roadmap",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "byggd"
+  },
+  {
+   "id": "spec.roadmap-projekt",
+   "funktion": "Roadmap och audit per projekt: byggplanens delar, budget och senaste bygge",
+   "idag": "",
+   "ny": "#projekt/roadmap",
+   "niva": "projekt",
+   "skiva": 4,
+   "status": "byggd"
   }
  ]
 }
