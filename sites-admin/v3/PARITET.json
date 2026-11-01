@@ -1,0 +1,932 @@
+{
+ "beskrivning": "Paritetslista för Kommandobryggan v3. Varje funktion i dagens sida (och varje nytt krav ur specen) har en ny plats. status: ej_byggd | byggd | flyttad | struken (struken kräver motivering). Bytet av standard kräver 0 ej_byggd.",
+ "rader": [
+  {
+   "id": "oversikt.vad-vantar",
+   "funktion": "Vad väntar på dig (beslut att ta)",
+   "idag": "#overview",
+   "ny": "#beslut",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "oversikt.vad-hander",
+   "funktion": "Vad händer nu (pågående arbete)",
+   "idag": "#overview",
+   "ny": "#hem",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "oversikt.tre-siffror",
+   "funktion": "Tre siffror: kostnad, budget, netto",
+   "idag": "#overview",
+   "ny": "#hem",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "oversikt.statusrader",
+   "funktion": "Statusrader för moln, bygge och databas",
+   "idag": "#overview",
+   "ny": "#zeus",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "oversikt.kraver-atgard",
+   "funktion": "Kräver åtgärd",
+   "idag": "#overview",
+   "ny": "#beslut",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "oversikt.arbetslage",
+   "funktion": "Arbetsläge (byggläge och prioritet)",
+   "idag": "#overview",
+   "ny": "#zeus/utveckling",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "oversikt.bestallning-till-leverans",
+   "funktion": "Beställning till leverans (förlopp)",
+   "idag": "#overview",
+   "ny": "#hem",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "oversikt.nasta-schema",
+   "funktion": "Nästa schemalagda körning",
+   "idag": "#overview",
+   "ny": "#zeus",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "oversikt.tidslogg",
+   "funktion": "Tidslogg (zeus_tidslogg)",
+   "idag": "#overview",
+   "ny": "#hem",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "hem.bestall",
+   "funktion": "Beställ: Vad ska Zeus leverera? (zeus_bestallning_skapa)",
+   "idag": "#overview",
+   "ny": "#hem",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "uppdrag.live-styrning",
+   "funktion": "Live-styrning och stopp (agent_nudges)",
+   "idag": "#tasks",
+   "ny": "#projekt/arbetsrum",
+   "niva": "projekt",
+   "skiva": 5,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "uppdrag.lista",
+   "funktion": "Uppdragslista med tidslinje",
+   "idag": "#tasks",
+   "ny": "#projekt/arbetsrum",
+   "niva": "projekt",
+   "skiva": 5,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "uppdrag.avbryt",
+   "funktion": "Avbryt uppdrag (agent_tasks)",
+   "idag": "#tasks",
+   "ny": "#projekt/arbetsrum",
+   "niva": "projekt",
+   "skiva": 5,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "uppdrag.budget",
+   "funktion": "Uppdragsbudget (agent_tasks)",
+   "idag": "#tasks",
+   "ny": "#projekt/styrning",
+   "niva": "projekt",
+   "skiva": 4,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "uppdrag.bestallningar",
+   "funktion": "Beställningar och bygg-godkännande",
+   "idag": "#tasks",
+   "ny": "#beslut",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "uppdrag.eskaleringar",
+   "funktion": "Eskaleringar (zeus_eskalering_svara)",
+   "idag": "#tasks",
+   "ny": "#beslut",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "uppdrag.nytt-forslag",
+   "funktion": "Nytt förslag till rådet",
+   "idag": "#tasks",
+   "ny": "#zeus/utveckling",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "uppdrag.spara-forslag",
+   "funktion": "Spara som förslag (saknar handler idag, rättas)",
+   "idag": "#tasks",
+   "ny": "#zeus/utveckling",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "uppdrag.zeus-uppdrag",
+   "funktion": "Zeus egna uppdrag och körningar",
+   "idag": "#tasks",
+   "ny": "#zeus/utveckling",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "chat.text",
+   "funktion": "Fråga Zeus med text (zeus-dialog)",
+   "idag": "#dialog",
+   "ny": "#fraga",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "chat.rost",
+   "funktion": "Fråga Zeus med röst",
+   "idag": "#dialog",
+   "ny": "#fraga",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "ideer.uppladdning",
+   "funktion": "Idéuppladdning (zeus_ide_underlag_skicka, lagring zeus-ideunderlag)",
+   "idag": "#ideas",
+   "ny": "#hem",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "ideer.manuellt",
+   "funktion": "Fyll i själv: manuellt idékort (zeus_ide_skapa)",
+   "idag": "#ideas",
+   "ny": "#hem",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "ideer.underlag",
+   "funktion": "Dina underlag: komplettera, kör igen, höj budget",
+   "idag": "#ideas",
+   "ny": "#ideer",
+   "niva": "projekt",
+   "skiva": 3,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "ideer.lista",
+   "funktion": "Idétratt: lista och flikar",
+   "idag": "#ideas",
+   "ny": "#ideer",
+   "niva": "projekt",
+   "skiva": 3,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "ideer.kort",
+   "funktion": "Idékort med bedömningar",
+   "idag": "#ideas",
+   "ny": "#ideer",
+   "niva": "projekt",
+   "skiva": 3,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "ideer.kostnadstak",
+   "funktion": "Kostnadstak per idé",
+   "idag": "#ideas",
+   "ny": "#ideer",
+   "niva": "projekt",
+   "skiva": 3,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "ideer.systemkarta",
+   "funktion": "Systemkarta",
+   "idag": "#ideas",
+   "ny": "#ideer",
+   "niva": "projekt",
+   "skiva": 3,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "ideer.godkann",
+   "funktion": "Godkänn version (zeus_ide_godkann_kriterier, zeus_ide_besluta)",
+   "idag": "#ideas",
+   "ny": "#beslut",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "ideer.mer-research",
+   "funktion": "Mer research",
+   "idag": "#ideas",
+   "ny": "#ideer",
+   "niva": "projekt",
+   "skiva": 3,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "ideer.avsla",
+   "funktion": "Avslå idé",
+   "idag": "#ideas",
+   "ny": "#beslut",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "ideer.ateruppta",
+   "funktion": "Återuppta idé (zeus_ide_ateruppta)",
+   "idag": "#archive",
+   "ny": "#arkiv",
+   "niva": "global",
+   "skiva": 3,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "ideer.radera",
+   "funktion": "Radera idé (zeus_ide_radera)",
+   "idag": "#ideas",
+   "ny": "#ideer",
+   "niva": "projekt",
+   "skiva": 3,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "ideer.board-overstyr",
+   "funktion": "Styrelsens överstyrning (zeus_ide_board_overstyr)",
+   "idag": "#ideas",
+   "ny": "#ideer",
+   "niva": "projekt",
+   "skiva": 3,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "ideer.leveranssteg",
+   "funktion": "Leveranssteg som väntar (besluta, kvittera, verifiera, period, koppla)",
+   "idag": "#ideas",
+   "ny": "#projekt/styrning",
+   "niva": "projekt",
+   "skiva": 4,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "arkiv.ideer",
+   "funktion": "Arkiv: avslagna idéer",
+   "idag": "#archive",
+   "ny": "#arkiv",
+   "niva": "global",
+   "skiva": 3,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "arkiv.projekt",
+   "funktion": "Arkiv: stoppade projekt",
+   "idag": "#archive",
+   "ny": "#arkiv",
+   "niva": "global",
+   "skiva": 3,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "arkiv.bestallningar",
+   "funktion": "Arkiv: stoppade beställningar",
+   "idag": "#archive",
+   "ny": "#arkiv",
+   "niva": "global",
+   "skiva": 3,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "arkiv.uppdrag",
+   "funktion": "Arkiv: avbrutna uppdrag",
+   "idag": "#archive",
+   "ny": "#arkiv",
+   "niva": "global",
+   "skiva": 3,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "arkiv.sok",
+   "funktion": "Sök i arkivet",
+   "idag": "#archive",
+   "ny": "#arkiv",
+   "niva": "global",
+   "skiva": 3,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "projekt.portfoljtabell",
+   "funktion": "Portföljtabell",
+   "idag": "#projects",
+   "ny": "#portfolj",
+   "niva": "projekt",
+   "skiva": 3,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "projekt.kort",
+   "funktion": "Projektkort på Hem",
+   "idag": "#projects",
+   "ny": "#hem",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "projekt.drift",
+   "funktion": "Projektdrift (publicering, Vercel)",
+   "idag": "#projects",
+   "ny": "#projekt/drift",
+   "niva": "projekt",
+   "skiva": 7,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "projekt.paus",
+   "funktion": "Pausa och återstarta projekt",
+   "idag": "#projects",
+   "ny": "#projekt/styrning",
+   "niva": "projekt",
+   "skiva": 4,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "projekt.forlopp",
+   "funktion": "Förlopp, budget och scope",
+   "idag": "#projects",
+   "ny": "#projekt/styrning",
+   "niva": "projekt",
+   "skiva": 4,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "projekt.hoj-budget",
+   "funktion": "Höj projektbudget (zeus_projekt_hoj_budget)",
+   "idag": "#projects",
+   "ny": "#projekt/styrning",
+   "niva": "projekt",
+   "skiva": 4,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "projekt.produktkrav",
+   "funktion": "Produktkrav",
+   "idag": "#projects",
+   "ny": "#projekt/styrning",
+   "niva": "projekt",
+   "skiva": 4,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "projekt.mandat",
+   "funktion": "Mandat",
+   "idag": "#projects",
+   "ny": "#projekt/styrning",
+   "niva": "projekt",
+   "skiva": 4,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "projekt.installningar",
+   "funktion": "Projektinställningar (granskning.*, bygge.*, projekt.*) som läsvy",
+   "idag": "#projects",
+   "ny": "#projekt/styrning",
+   "niva": "projekt",
+   "skiva": 4,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "projekt.rapporter",
+   "funktion": "Rapporter",
+   "idag": "#projects",
+   "ny": "#projekt/underhuven",
+   "niva": "projekt",
+   "skiva": 6,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "projekt.huvud",
+   "funktion": "Projektvyns huvud",
+   "idag": "#projekt/<id>",
+   "ny": "#projekt/arbetsrum",
+   "niva": "projekt",
+   "skiva": 5,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "projekt.kor-igen",
+   "funktion": "Kör bygget igen (letar idag bara i zeus felkö, rättas)",
+   "idag": "#projekt/<id>",
+   "ny": "#projekt/styrning",
+   "niva": "projekt",
+   "skiva": 4,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "projekt.omradesflikar",
+   "funktion": "Områdesflikar i projektvyn",
+   "idag": "#projekt/<id>",
+   "ny": "#projekt/arbetsrum",
+   "niva": "projekt",
+   "skiva": 5,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "projekt.mal",
+   "funktion": "Mål (zeus_projektmal_satt)",
+   "idag": "#projekt/<id>",
+   "ny": "#projekt/styrning",
+   "niva": "projekt",
+   "skiva": 4,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "projekt.filer",
+   "funktion": "Projektfiler (zeus_projektfil_*, lagring zeus-projektfiler)",
+   "idag": "#projekt/<id>",
+   "ny": "#projekt/underhuven",
+   "niva": "projekt",
+   "skiva": 6,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "projekt.lagg-till",
+   "funktion": "Lägg till i projektet (zeus_projekt_lagg_till)",
+   "idag": "#projekt/<id>",
+   "ny": "#projekt/arbetsrum",
+   "niva": "projekt",
+   "skiva": 5,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "projekt.byggplan",
+   "funktion": "Byggplan och ordrar (zeus_byggplaner, zeus_byggorder)",
+   "idag": "#projekt/<id>",
+   "ny": "#projekt/styrning",
+   "niva": "projekt",
+   "skiva": 4,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "projekt.repo",
+   "funktion": "Repo-länk och versioner",
+   "idag": "#projekt/<id>",
+   "ny": "#projekt/underhuven",
+   "niva": "projekt",
+   "skiva": 6,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "projekt.board",
+   "funktion": "Projektbeslut och styrelseärenden (board_requests, board_ledger, board_projects)",
+   "idag": "#projects",
+   "ny": "#beslut",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "byggkarta.vy",
+   "funktion": "Byggkarta i fyra lägen",
+   "idag": "#byggkarta",
+   "ny": "#byggkarta",
+   "niva": "projekt",
+   "skiva": 3,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "kunder.utskick",
+   "funktion": "Utskick och kampanjer",
+   "idag": "#outreach",
+   "ny": "#kunder",
+   "niva": "projekt",
+   "skiva": 3,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "kunder.avsandare",
+   "funktion": "Avsändare",
+   "idag": "#outreach",
+   "ny": "#kunder",
+   "niva": "projekt",
+   "skiva": 3,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "kunder.granska",
+   "funktion": "Granska målgrupp och mejl",
+   "idag": "#outreach",
+   "ny": "#kunder",
+   "niva": "projekt",
+   "skiva": 3,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "kunder.pausa",
+   "funktion": "Pausa utskick",
+   "idag": "#outreach",
+   "ny": "#kunder",
+   "niva": "projekt",
+   "skiva": 3,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "kunder.svar",
+   "funktion": "Hantera svar",
+   "idag": "#outreach",
+   "ny": "#kunder",
+   "niva": "projekt",
+   "skiva": 3,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "pengar.kostnader",
+   "funktion": "Kostnader per månad, typ och projekt",
+   "idag": "#pengar",
+   "ny": "#ekonomi",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "pengar.budget",
+   "funktion": "Budgetstatus (board_budget_status)",
+   "idag": "#pengar",
+   "ny": "#ekonomi",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "pengar.trappa",
+   "funktion": "Netto mot milstolpe (board_ladder_status)",
+   "idag": "#pengar",
+   "ny": "#hem",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "pengar.fordelning",
+   "funktion": "Fördelning",
+   "idag": "#pengar",
+   "ny": "#ekonomi",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "pengar.budgetbegaran",
+   "funktion": "Budgetbegäran (zeus_budget_besluta, zeus_budget_sank)",
+   "idag": "#pengar",
+   "ny": "#beslut",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "pengar.zeus-separat",
+   "funktion": "Zeus egen kostnad separat (tak 2 500 kr/månad)",
+   "idag": "#pengar",
+   "ny": "#ekonomi",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "kor.driftstatus",
+   "funktion": "Samlad körstatus (zeus_driftstatus)",
+   "idag": "#operations",
+   "ny": "#zeus",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "kor.korlage",
+   "funktion": "Körläge",
+   "idag": "#operations",
+   "ny": "#zeus",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "kor.felko",
+   "funktion": "Fastnade uppdrag (felkö, båda arbetsytorna)",
+   "idag": "#operations",
+   "ny": "#zeus",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "kor.koragenter",
+   "funktion": "Köragenter (agent_workers.enabled)",
+   "idag": "#operations",
+   "ny": "#zeus",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "kor.nodstopp",
+   "funktion": "Nödstopp per worker och globalt (inställningen nås inte idag, rättas)",
+   "idag": "#operations",
+   "ny": "#zeus",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "kor.stabil",
+   "funktion": "Stabil körning och självtester",
+   "idag": "#operations",
+   "ny": "#zeus",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "kor.scheman",
+   "funktion": "Scheman (agent_schedules)",
+   "idag": "#operations",
+   "ny": "#zeus",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "kor.version",
+   "funktion": "Version och uppdateringar",
+   "idag": "#operations",
+   "ny": "#zeus",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "kor.godkannanden",
+   "funktion": "Godkännanden för agenter (agent_approvals)",
+   "idag": "#operations",
+   "ny": "#beslut",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "system.utveckla",
+   "funktion": "Utveckla Zeus (zeus_bygguppdrag_skapa)",
+   "idag": "#system",
+   "ny": "#zeus/utveckling",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "system.nycklar",
+   "funktion": "Nycklar och kopplingar med nyckelkontroll",
+   "idag": "#system",
+   "ny": "#zeus/vaxeln",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "system.vaxeln",
+   "funktion": "Växeln: modellval, routning, modellås, priser, klasser, rekommendationer",
+   "idag": "#system",
+   "ny": "#zeus/vaxeln",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "system.utskick",
+   "funktion": "Utskicksinställningar",
+   "idag": "#system",
+   "ny": "#zeus/installningar",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "system.andringslogg",
+   "funktion": "Ändringslogg för inställningar",
+   "idag": "#system",
+   "ny": "#zeus/installningar",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "system.installningsregister",
+   "funktion": "Hela inställningsregistret, även de cirka 25 utan skärm idag",
+   "idag": "#system",
+   "ny": "#zeus/installningar",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "zeus.bygglogg",
+   "funktion": "Bygglogg: byggt, pågår, väntar, backlogg",
+   "idag": "#zeus",
+   "ny": "#zeus/utveckling",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "zeus.ai-arbete",
+   "funktion": "AI-arbete och kapacitet",
+   "idag": "#zeus",
+   "ny": "#zeus/utveckling",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "zeus.systemhalsa",
+   "funktion": "Systemhälsa",
+   "idag": "#zeus",
+   "ny": "#zeus/utveckling",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "zeus.rad",
+   "funktion": "Förslag och rådet (zeus_bestallning_*, zeus_bygg_*)",
+   "idag": "#zeus",
+   "ny": "#zeus/utveckling",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "zeus.agarbeslut",
+   "funktion": "Zeus ägarbeslut i kön (zeus_agarbeslut_svara)",
+   "idag": "#overview",
+   "ny": "#beslut",
+   "niva": "global",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "flow.sa-funkar",
+   "funktion": "Så funkar Zeus",
+   "idag": "#flow",
+   "ny": "#zeus/sa-funkar",
+   "niva": "zeus",
+   "skiva": 2,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "spec.tradar",
+   "funktion": "Trådar och samtal per cell",
+   "idag": "",
+   "ny": "#projekt/arbetsrum",
+   "niva": "projekt",
+   "skiva": 5,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "spec.versioner",
+   "funktion": "Versioner per cell med återställ",
+   "idag": "",
+   "ny": "#projekt/underhuven",
+   "niva": "projekt",
+   "skiva": 6,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "spec.export",
+   "funktion": "Export av kod och data",
+   "idag": "",
+   "ny": "#projekt/underhuven",
+   "niva": "projekt",
+   "skiva": 6,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "spec.initiativ",
+   "funktion": "Initiativ, milstolpar och kill-kriterier",
+   "idag": "",
+   "ny": "#projekt/styrning",
+   "niva": "projekt",
+   "skiva": 4,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "spec.fasgrind",
+   "funktion": "Fasgrind kopplad till bevis",
+   "idag": "",
+   "ny": "#projekt/styrning",
+   "niva": "projekt",
+   "skiva": 4,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "spec.handelselogg",
+   "funktion": "Sammanhållen händelselogg",
+   "idag": "",
+   "ny": "#zeus",
+   "niva": "zeus",
+   "skiva": 1,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "spec.notiser",
+   "funktion": "Notiser för nya beslut",
+   "idag": "",
+   "ny": "#projekt/drift",
+   "niva": "projekt",
+   "skiva": 7,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "spec.agent",
+   "funktion": "Agent per cell: instruktioner, skills, MCP",
+   "idag": "",
+   "ny": "#projekt/agent",
+   "niva": "projekt",
+   "skiva": 8,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "spec.prognos",
+   "funktion": "Prognos mot utfall",
+   "idag": "",
+   "ny": "#portfolj",
+   "niva": "projekt",
+   "skiva": 8,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "spec.import",
+   "funktion": "Import av befintligt projekt i karantän",
+   "idag": "",
+   "ny": "#portfolj",
+   "niva": "projekt",
+   "skiva": 8,
+   "status": "ej_byggd"
+  },
+  {
+   "id": "spec.stripe",
+   "funktion": "Stripe, intäkt, annonser och besök per cell",
+   "idag": "",
+   "ny": "#projekt/drift",
+   "niva": "projekt",
+   "skiva": 7,
+   "status": "ej_byggd"
+  }
+ ]
+}

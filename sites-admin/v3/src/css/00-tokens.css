@@ -1,0 +1,25 @@
+/* Kommandobryggan v3: enda tokenkällan. Ljust och mörkt tema via light-dark(); sidan följer systemet.
+   Tre nivåer har varsin färg: global (neutral), projekt (grön), Zeus · systemet (blålila).
+   Statusfärg visas alltid tillsammans med text (WCAG AA, spec U16). */
+:root{
+  color-scheme: light dark;
+  --bg:        light-dark(#f6f7f9, #0e1114);
+  --yta:       light-dark(#ffffff, #161a1f);
+  --yta-2:     light-dark(#eceef2, #1f242b);
+  --kant:      light-dark(#e3e6eb, #2b313a);
+  --text:      light-dark(#14161a, #e9ecf1);
+  --dampad:    light-dark(#4b5262, #a6aebc);
+  --lank:      light-dark(#1f3a8a, #9db4ff);
+  --projekt:   light-dark(#0f6b5c, #6fd3bf);
+  --projekt-bg:light-dark(#e3f2ee, #12302a);
+  --zeus:      light-dark(#3b3f99, #b3b6ff);
+  --zeus-bg:   light-dark(#e8e9f7, #22244a);
+  --varning:   light-dark(#8a3f07, #f2b277);
+  --varning-bg:light-dark(#fff6ec, #3a2412);
+  --fel:       light-dark(#9b1c1c, #f59a9a);
+  --fel-bg:    light-dark(#fdecec, #3a1717);
+  --ok:        light-dark(#0b5246, #8fe0c8);
+  --font: Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radie: 14px; --radie-s: 8px;
+}
