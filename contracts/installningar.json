@@ -1761,6 +1761,38 @@
       "anmarkning": "På: Zeus föreslår själv en byggplan för aktiva projekt med byggbudget men utan plan; förslaget går till beslutskön (standard av)."
     },
     {
+      "id": "bygge.sjalv_omforsok",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.sjalv_omforsok"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.sjalv_omforsok"
+      },
+      "angra": true,
+      "status": "migration 197",
+      "sites": "att_bygga",
+      "anmarkning": "Så många gånger kör Zeus själv igen ett bygge som stannat av en orsak som ett nytt försök kan lösa, innan det går till felkön och beslutskön; det sista försöket med större klass (standard 2, 0 = av)."
+    },
+    {
+      "id": "zeus.stoppvakt_timmar",
+      "omrade": "beslutskön",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "zeus.stoppvakt_timmar"
+      },
+      "kommandobryggan": {
+        "vy": "Beslut",
+        "falt": "zeus.stoppvakt_timmar"
+      },
+      "angra": true,
+      "status": "migration 197",
+      "sites": "att_bygga",
+      "anmarkning": "Så länge får nästa byggdel i ett aktivt projekt stå still innan stoppvakten frågar dig i beslutskön (standard 2 timmar)."
+    },
+    {
       "id": "projekt.max_underkanda",
       "omrade": "projekt",
       "kalla": {

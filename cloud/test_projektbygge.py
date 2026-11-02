@@ -202,11 +202,49 @@ class Byggaren(unittest.TestCase):
         self.assertIn('budget', u['orsak'])
         self.assertEqual(len(v.anrop), 2)
 
-    def test_utan_verktyg_tva_ganger_stoppar(self):
-        v = FakeVaxel([[{'type': 'text', 'text': 'hmm'}], [{'type': 'text', 'text': 'hmm'}]])
+    def test_utan_verktyg_tre_ganger_stoppar(self):
+        v = FakeVaxel([[{'type': 'text', 'text': 'hmm'}]] * 3)
         u = pb.bygg(order(), v, self.ws, sandbox=None)
         self.assertFalse(u['klar'])
-        self.assertEqual(len(v.anrop), 2)
+        self.assertEqual(len(v.anrop), 3)
+        self.assertIn('slutade utan att anropa klar (sista svaret: hmm)', u['orsak'])
+        self.assertIn('anropa klar nu', v.anrop[1]['messages'][2]['content'])
+
+    def test_text_utan_verktyg_och_sedan_klar(self):
+        v = FakeVaxel([[{'type': 'text', 'text': 'Jag är klar.'}],
+                       [{'type': 'text', 'text': 'Klart.'}],
+                       [tool('klar', 1, sammanfattning='Provat och klart.')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None)
+        self.assertTrue(u['klar'])
+
+    def test_avklippt_svar_utfors_inte(self):
+        class Klipp(FakeVaxel):
+            def create(self, **req):
+                r = super().create(**req)
+                if len(self.anrop) == 1:
+                    r['stop_reason'] = 'max_tokens'
+                return r
+        v = Klipp([[tool('write_file', 1, sokvag='index.html', innehall='<h1>Ha')],
+                   [tool('write_file', 2, sokvag='index.html', innehall='<h1>Hej</h1>')],
+                   [tool('klar', 3, sammanfattning='klart')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None)
+        self.assertTrue(u['klar'])
+        svar = v.anrop[1]['messages'][2]['content'][0]
+        self.assertEqual((svar['tool_use_id'], svar['is_error']), ('t1', True))
+        self.assertIn('klipptes', svar['content'])
+        self.assertEqual(self.ws.read('index.html'), '<h1>Hej</h1>')
+
+    def test_avklippt_tre_ganger_stoppar(self):
+        class Klipp(FakeVaxel):
+            def create(self, **req):
+                r = super().create(**req)
+                r['stop_reason'] = 'max_tokens'
+                return r
+        v = Klipp([[{'type': 'text', 'text': 'x'}]] * 5)
+        u = pb.bygg(order(), v, self.ws, sandbox=None)
+        self.assertFalse(u['klar'])
+        self.assertEqual(len(v.anrop), 3)
+        self.assertIn('max_tokens', u['orsak'])
 
     def test_varven_tar_slut(self):
         v = FakeVaxel([[tool('list_files', i)] for i in range(10)], kostnad=0)
