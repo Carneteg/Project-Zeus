@@ -63,7 +63,7 @@ async function ritaVy(r){
  const kvar=rader.filter(p=>p.status==='ej_byggd');
  $('vy').innerHTML='<section class="kort"><h2>Byggs i skiva '+esc(String(Math.min(...rader.map(p=>p.skiva).concat(9))))+'</h2>'
   +'<div class="flytt"><p>'+(kvar.length?'Tills vidare finns det här i nuvarande Kommandobryggan:':'Allt här är byggt.')+'</p><ul>'
-  +kvar.map(p=>'<li>'+esc(p.funktion)+(p.idag&&!p.idag.includes('<')?' · <a href="/'+esc(p.idag)+'">öppna i nuvarande sida</a>':p.idag?'':' · nytt i v3')+'</li>').join('')
+  +kvar.map(p=>'<li>'+esc(p.funktion)+(p.idag&&!p.idag.includes('<')?' · <a href="/v2/'+esc(p.idag)+'">öppna i gamla sidan</a>':p.idag?'':' · nytt i v3')+'</li>').join('')
   +'</ul></div></section>';
 }
 async function visaRutt(hash,fokus=false){
