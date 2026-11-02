@@ -13,7 +13,7 @@
 //    Claude läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
 //    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
 const KARTA={
- migration:'199',
+ migration:'200',
  datum:'2026-11-02',
  // [kort, rubrik, text, administrera (hash), migration som införde det]
  vaningar:[
