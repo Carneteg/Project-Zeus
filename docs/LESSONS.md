@@ -681,3 +681,5 @@ kvarlämnad som "öppna punkter".
 - `@contract("…")` bäddar in hela kontraktet, även `description`. En beskrivning som nämner serverrollen fäller sidans test "ingen hemlig nyckel i sidan". Bädda då in delarna med `#type`, `#required` och `#properties`, och ändra inte kontraktet.
 
 
+
+- **v3: två agenter i samma vy (2026-11-02).** När en annan gren äger en v3-fil (t.ex. 41-beslut.js) byggs tillägget i en egen fil som lindar in den ägda funktionen (`beslutKort` i 41b-styrelse.js) i stället för att ändra filen; testet kräver resultatet så att en namnändring syns direkt vid sammanslagningen. RPC:er som svarar `void` (zeus_budget_besluta/sank) räknas klara först när raden läses om och har det beslutade läget.
