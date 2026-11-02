@@ -226,7 +226,7 @@ def granska(order, client, diff, ci_rader, sammanfattning):
     text = (pb.order_md(order) + '\n## Byggarens sammanfattning\n' + (sammanfattning or '-')
             + '\n\n## CI\n' + '\n'.join(ci_rader) + '\n\n## Diff\n```diff\n' + diff + '\n```')
     svar = client.create(system=GRANSKA_SYSTEM, messages=[{'role': 'user', 'content': text}],
-                         tools=[GRANSKA_TOOL], tool_choice={'type': 'tool', 'name': 'utlatande'},
+                         tools=[GRANSKA_TOOL], tool_choice={'type': 'auto'},
                          max_tokens=1500)
     for b in svar['content']:
         if isinstance(b, dict) and b.get('type') == 'tool_use' and b.get('name') == 'utlatande':
