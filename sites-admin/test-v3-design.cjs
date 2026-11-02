@@ -51,4 +51,36 @@ for (const [sel, krav] of [['.beslut{', 'border-left:4px solid var(--du)'], ['.b
 assert(!/\.meny \.antal\{[^}]*color:#fff/.test(css), 'menyns antal har inte vit text');
 // Märkena i korten ärver inte kortets dämpade textfärg (.karta-del span).
 assert(css.includes('.karta-del .karta-ny,.karta-ny{') && css.includes('.karta-del .karta-till-claude,.karta-till-claude{'), 'märkena har egen färg i korten');
+// Temaväxlaren under Inställningar: följ systemet, ljust (vitt) eller mörkt (mörkblått).
+assert(/:root\[data-theme="light"\]\{color-scheme:light\}/.test(tokens) && /:root\[data-theme="dark"\]\{color-scheme:dark\}/.test(tokens), 'data-theme styr color-scheme');
+const huvud = html.slice(0, html.indexOf('</head>'));
+assert(huvud.includes("localStorage.getItem('zeus.tema')") && huvud.indexOf('zeus.tema') < huvud.indexOf('id="v3-tokens"'), 'temat sätts i <head> innan sidan ritas');
+assert(html.includes('$(\'vy\').innerHTML=temaKort()+ritaInstallningar(instData);'), 'Inställningar visar Utseende först');
+{
+  const vm = require('vm');
+  const lagrat = {}; let fel = false;
+  const rot = { dataset: {} }, toaster = [], lyssnare = {};
+  const ls = { getItem: k => { if (fel) throw new Error('blockerad'); return k in lagrat ? lagrat[k] : null; },
+    setItem: (k, v) => { if (fel) throw new Error('blockerad'); lagrat[k] = String(v); }, removeItem: k => { if (fel) throw new Error('blockerad'); delete lagrat[k]; } };
+  const ctx = { localStorage: ls, document: { documentElement: rot, addEventListener: (t, f) => { lyssnare[t] = f; } }, toast: t => toaster.push(t),
+    esc: x => String(x).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';') };
+  vm.createContext(ctx);
+  vm.runInContext(read('v3/src/js/47a-tema.js') + ';this.las=temaLas;this.satt=temaSatt;this.kort=temaKort;', ctx);
+  assert.equal(ctx.las(), 'system', 'standard är att följa systemet');
+  assert(/value="system" checked/.test(ctx.kort()) && /Ljust \(vitt\)/.test(ctx.kort()) && /Mörkt \(mörkblått\)/.test(ctx.kort()), 'tre val, systemet valt');
+  lyssnare.change({ target: { name: 'tema', type: 'radio', checked: true, value: 'mork' } });
+  assert(rot.dataset.theme === 'dark' && lagrat['zeus.tema'] === 'mork' && ctx.las() === 'mork' && toaster.pop() === 'Mörkt tema', 'mörkt sätts och sparas');
+  assert(/value="mork" checked/.test(ctx.kort()), 'kortet visar det sparade valet');
+  ctx.satt('ljus');
+  assert(rot.dataset.theme === 'light' && lagrat['zeus.tema'] === 'ljus', 'ljust sätts och sparas');
+  ctx.satt('system');
+  assert(!('theme' in rot.dataset) && !('zeus.tema' in lagrat), 'systemet tar bort valet');
+  assert.equal(ctx.satt('<script>'), 'system', 'okänt värde ger systemet');
+  lagrat['zeus.tema'] = 'rosa';
+  assert.equal(ctx.las(), 'system', 'okänt sparat värde ger systemet');
+  fel = true;
+  assert.equal(ctx.las(), 'system', 'blockerad lagring ger systemet');
+  assert.equal(ctx.satt('mork'), 'mork', 'temat byts även när lagringen är blockerad');
+  assert.equal(rot.dataset.theme, 'dark');
+}
 console.log('test-v3-design: ok');

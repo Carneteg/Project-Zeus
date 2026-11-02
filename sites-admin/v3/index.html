@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex, nofollow" />
 <title>Zeus · Kommandobryggan</title>
 <meta name="description" content="Kommandobryggan v3: projekten och Zeus på var sitt ställe.">
+<script>try{var zt=localStorage.getItem('zeus.tema');if(zt==='ljus')document.documentElement.dataset.theme='light';else if(zt==='mork')document.documentElement.dataset.theme='dark';}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -43,6 +44,8 @@
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --radie: 12px; --radie-s: 8px;
 }
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
 </style>
 <style id="v3-base">*{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:15.5px;line-height:1.55}
@@ -406,6 +409,11 @@ a.karta-del:hover,a.karta-del:focus-visible{border-color:var(--lank)}
 .karta-panel h3{margin:8px 0 0;font-size:15px}
 .karta-panel textarea{width:100%;min-height:96px;padding:10px;border:1px solid var(--kant);border-radius:var(--radie-s);background:var(--bg);resize:vertical}
 @media (max-width:760px){.karta-panel{top:auto;left:calc(12px + env(safe-area-inset-left,0px));right:calc(12px + env(safe-area-inset-right,0px));width:auto;max-height:80vh}}
+/* Utseende (47a-tema.js) */
+.tema-val{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.tema-alt{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--kant);border-radius:var(--radie-s);background:var(--yta);cursor:pointer}
+.tema-alt input{width:auto;min-height:0;margin:0;accent-color:var(--zeus)}
+.tema-alt:has(input:checked){border-color:var(--zeus);background:var(--zeus-bg);color:var(--zeus);font-weight:600}
 </style>
 </head>
 <body>
@@ -1811,7 +1819,7 @@ function ritaInstallningar(d){
 async function vyZeusInstallningar(){
  const oppna=[...($('vy').querySelectorAll?.('details[open][data-inst]')||[])].map(x=>x.dataset.inst);
  instData=await lasInstallningar();
- $('vy').innerHTML=ritaInstallningar(instData);
+ $('vy').innerHTML=temaKort()+ritaInstallningar(instData);
  for(const id of oppna){const x=$('vy').querySelector?.('details[data-inst="'+id+'"]');if(x)x.open=true;}
 }
 // ---------- skrivningar: saveSetting, removeLock och undoSetting ----------
@@ -1878,6 +1886,34 @@ document.addEventListener('click',e=>{
  if(t.dataset.instTabort)instTaBortLas(t.dataset.instTabort);else instAngra(t.dataset.instAngra);
 });
 document.addEventListener('submit',e=>{const f=e.target?.closest?.('form[data-inst-form]');if(f){e.preventDefault();instSpara(f);}});
+// ---------- v3: Utseende (Inställningar) ----------
+// Tobias 2026-11-02: "gör så att jag kan växla mellan båda themes vitt och mörkblått ... under inställningar".
+// Tre val: följ systemet (standard), ljust (vitt) eller mörkt (mörkblått). Valet sätter data-theme på
+// <html>, som 00-tokens.css översätter till color-scheme, så att alla light-dark()-tokens följer med.
+// Valet är en bekvämlighet per tittare och sparas bara i den här webbläsaren (localStorage); går lagringen
+// inte att läsa eller skriva gäller systemets tema. Skriptet i <head> (layout.html) läser samma nyckel innan
+// sidan ritas, så att sidan inte blinkar i fel tema.
+const TEMA_NYCKEL='zeus.tema';
+const TEMAN=[['system','Följ systemet'],['ljus','Ljust (vitt)'],['mork','Mörkt (mörkblått)']];
+function temaLas(){try{const t=localStorage.getItem(TEMA_NYCKEL);return t==='ljus'||t==='mork'?t:'system';}catch(e){return 'system';}}
+function temaSatt(t){
+ const r=document.documentElement;
+ if(t==='ljus')r.dataset.theme='light';else if(t==='mork')r.dataset.theme='dark';else{t='system';delete r.dataset.theme;}
+ try{if(t==='system')localStorage.removeItem(TEMA_NYCKEL);else localStorage.setItem(TEMA_NYCKEL,t);}catch(e){}
+ return t;
+}
+function temaKort(){
+ const v=temaLas();
+ return '<section class="kort tema-kort" aria-labelledby="temaRubrik"><h2 id="temaRubrik">Utseende</h2>'
+  +'<p class="dampad">Ljust (vitt) eller mörkt (mörkblått) tema. Valet sparas i den här webbläsaren.</p>'
+  +'<div class="tema-val" role="radiogroup" aria-labelledby="temaRubrik">'
+  +TEMAN.map(([k,t])=>'<label class="tema-alt"><input type="radio" name="tema" value="'+k+'"'+(k===v?' checked':'')+'> <span>'+esc(t)+'</span></label>').join('')
+  +'</div></section>';
+}
+document.addEventListener('change',e=>{
+ const i=e.target;
+ if(i&&i.name==='tema'&&i.type==='radio'&&i.checked){const t=temaSatt(i.value);toast(t==='ljus'?'Ljust tema':t==='mork'?'Mörkt tema':'Temat följer systemet');}
+});
 // ---------- v3: Zeus · systemet → Så funkar Zeus ----------
 // Statisk förklaring, flyttad från nuvarande sidas <section id="view-flow"> (src/layout.html).
 // Ingen databas läses och inget kan ändras här.

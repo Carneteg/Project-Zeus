@@ -307,3 +307,8 @@ a.karta-del:hover,a.karta-del:focus-visible{border-color:var(--lank)}
 .karta-panel h3{margin:8px 0 0;font-size:15px}
 .karta-panel textarea{width:100%;min-height:96px;padding:10px;border:1px solid var(--kant);border-radius:var(--radie-s);background:var(--bg);resize:vertical}
 @media (max-width:760px){.karta-panel{top:auto;left:calc(12px + env(safe-area-inset-left,0px));right:calc(12px + env(safe-area-inset-right,0px));width:auto;max-height:80vh}}
+/* Utseende (47a-tema.js) */
+.tema-val{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.tema-alt{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--kant);border-radius:var(--radie-s);background:var(--yta);cursor:pointer}
+.tema-alt input{width:auto;min-height:0;margin:0;accent-color:var(--zeus)}
+.tema-alt:has(input:checked){border-color:var(--zeus);background:var(--zeus-bg);color:var(--zeus);font-weight:600}

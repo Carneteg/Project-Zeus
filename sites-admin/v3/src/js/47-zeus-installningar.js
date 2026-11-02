@@ -166,7 +166,7 @@ function ritaInstallningar(d){
 async function vyZeusInstallningar(){
  const oppna=[...($('vy').querySelectorAll?.('details[open][data-inst]')||[])].map(x=>x.dataset.inst);
  instData=await lasInstallningar();
- $('vy').innerHTML=ritaInstallningar(instData);
+ $('vy').innerHTML=temaKort()+ritaInstallningar(instData);
  for(const id of oppna){const x=$('vy').querySelector?.('details[data-inst="'+id+'"]');if(x)x.open=true;}
 }
 // ---------- skrivningar: saveSetting, removeLock och undoSetting ----------
