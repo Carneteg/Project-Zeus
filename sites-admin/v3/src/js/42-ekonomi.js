@@ -4,7 +4,7 @@ const CELL_NAMN={projekt:'Projekt',zeus:'Zeus',gemensamt:'Gemensamt',totalt:'Hel
 async function vyEkonomi(){
  const vy=$('vy');
  try{
-  const [celler,handelser]=await Promise.all([lasCeller(),lasHandelser(30)]);
+  const [celler,handelser,kostnader,fordelning]=await Promise.all([lasCeller(),lasHandelser(30),ekKostnaderHtml(),ekFordelningHtml()]);
   const tot=celler.find(c=>c.niva==='totalt')||{},kvar=Number(tot.budget_sek)-Number(tot.forbrukat_manad_sek);
   const ordning={projekt:0,zeus:1,gemensamt:2,totalt:3};
   const rader=[...celler].sort((a,b)=>ordning[a.niva]-ordning[b.niva]);
@@ -23,6 +23,7 @@ async function vyEkonomi(){
   h+='</tbody></table></div><p class="dampad">Projektets stapel visar kostnad hittills mot byggbudgeten; Zeus och totalen visar månaden mot månadsbudgeten och taket.</p></section>';
   const medKostnad=handelser.filter(x=>x.kostnad_sek!=null).slice(0,12);
   h+='<section class="kort"><h2>Senaste händelser med kostnad</h2>'+(medKostnad.length?'<ul class="handelser">'+medKostnad.map(x=>'<li><span class="num dampad">'+esc(tid(x.tid))+'</span><span class="chip '+esc(x.niva)+'">'+(x.niva==='projekt'?'Projekt':'Zeus')+'</span><span class="vad">'+esc(x.rubrik)+'</span><span class="num">'+kr(x.kostnad_sek)+'</span></li>').join('')+'</ul>':'<p class="dampad">Inga händelser med kostnad ännu.</p>')+'</section>';
+  h+=kostnader+fordelning;
   vy.innerHTML=h;
  }catch(e){vy.innerHTML=felRuta(e);}
 }
