@@ -13,7 +13,7 @@
 //    Claude läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
 //    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
 const KARTA={
- migration:'198',
+ migration:'199',
  datum:'2026-11-02',
  // [kort, rubrik, text, administrera (hash), migration som införde det]
  vaningar:[
@@ -33,7 +33,7 @@ const KARTA={
   {niva:'moln',namn:'Molnet',text:'GitHub Actions och Växeln. Gör jobbet och loggar varje krona.',delar:[
    ['vaxeln','Växeln','Väljer leverantör och modell per uppgiftsklass, reserverar budget och loggar kostnaden per anrop.','#zeus/vaxeln'],
    ['cloud-run','zeus-cloud-run','Zeus egna uppdrag: idébevakning, Rådet, The board och planering.','#zeus/utveckling'],
-   ['project-build','zeus-project-build','En byggorder i projektets eget repo: byggaren skriver och provar i en låst container, öppnar en PR, CI kör, en granskare från en annan leverantör godkänner och PR:en mergas.','#byggkarta']],
+   ['project-build','zeus-project-build','En byggorder i projektets eget repo: Zeus bedömer delens storlek och väljer modell (Sonnet, Opus, Fable eller Kimi), byggaren läser och uppdaterar byggjournalen, provar i en låst container och öppnar en PR. CI kör, en granskare från en annan leverantör godkänner och PR:en mergas. Misslyckas ett försök byter Zeus till en starkare modell.','#byggkarta','199']],
    pilar:['kod, PR och förhandsvisning','↑ utfall, kostnad och lärdomar']},
   {niva:'projekt',namn:'Projektcellerna',text:'Varje projekt är en egen cell med eget repo, budget och mål.',delar:[],celler:true}
  ],
