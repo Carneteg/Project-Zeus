@@ -533,6 +533,11 @@ class Styrskydd(Flodet):
         u = pb.bygg(order(), FakeVaxel(list(lasa), kostnad=0.01), ws, tak={'sek': 5, 'min': 10, 'steg': 40},
                     now=lambda: next(klocka))
         self.assertEqual(u['orsak'], 'Stoppad vid tidstak (10 min)')
+        # 207: ägarens godkända tid gäller även över de gamla 15 minuterna.
+        klocka = iter([0, 10, 20 * 60, 30 * 60 + 1, 30 * 60 + 2])
+        u = pb.bygg(order(), FakeVaxel(list(lasa), kostnad=0.01), ws, tak={'sek': 5, 'min': 30, 'steg': 40},
+                    now=lambda: next(klocka))
+        self.assertEqual(u['orsak'], 'Stoppad vid tidstak (30 min)')
         # Taket kan aldrig höja orderns budget eller tidsgräns.
         u = pb.bygg(order(budget_sek=1), FakeVaxel(list(lasa), kostnad=0.5), ws, tak={'sek': 99, 'min': 999, 'steg': 999})
         self.assertTrue(u['orsak'].startswith('Stoppad vid kostnadstak'), u['orsak'])
@@ -646,7 +651,7 @@ class Workflowet(unittest.TestCase):
         src = (ROOT / '.github' / 'workflows' / 'zeus-project-build.yml').read_text()
         self.assertIn("github.ref == 'refs/heads/main' && github.run_attempt == 1", src)
         self.assertIn('group: zeus-cloud-executor', src)  # en exekverare åt gången, som molnkörningen
-        self.assertIn('timeout-minutes: 30', src)
+        self.assertIn('timeout-minutes: 240', src)  # 207: högsta godkända tid 200 min plus CI och granskning
         self.assertIn('persist-credentials: false', src)
         for line in src.splitlines():
             if 'uses:' in line:
