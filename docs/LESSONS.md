@@ -676,4 +676,8 @@ namngiven plats (`README.md`, *Läget just nu*), en ägare och ett krav att
 uppdateras i samma PR som ändringen. Historik flyttas till arkiv, aldrig
 kvarlämnad som "öppna punkter".
 
+### 2026-11-02 — En ny standardparameter bryter `.map(fn)`, och ett inbäddat kontrakt kan bära ett förbjudet ord
+- När en ritfunktion får en ny valfri parameter (`utvBestallningKort(r,pref='utv')`) skickar `rader.map(utvBestallningKort)` index som andra argument, så parametern blir `0`. Skriv om anropen till `map(r=>f(r))` i samma ändring.
+- `@contract("…")` bäddar in hela kontraktet, även `description`. En beskrivning som nämner serverrollen fäller sidans test "ingen hemlig nyckel i sidan". Bädda då in delarna med `#type`, `#required` och `#properties`, och ändra inte kontraktet.
+
 

@@ -52,6 +52,7 @@ jobs:
           node sites-admin/test-v3-design.cjs
           node sites-admin/test-v3-nav.cjs
           node sites-admin/test-v3-vyer.cjs
+          node sites-admin/test-v3-paritet-a.cjs
           node sites-admin/test-v3-drift.cjs
           node sites-admin/test-v3-vaxeln.cjs
           node sites-admin/test-v3-installningar.cjs

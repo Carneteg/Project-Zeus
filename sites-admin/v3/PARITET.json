@@ -17,7 +17,7 @@
    "ny": "#hem",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "oversikt.tre-siffror",
@@ -62,7 +62,7 @@
    "ny": "#hem",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "oversikt.nasta-schema",
@@ -80,7 +80,7 @@
    "ny": "#hem",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "hem.bestall",
@@ -89,7 +89,7 @@
    "ny": "#hem",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "uppdrag.live-styrning",
@@ -134,7 +134,7 @@
    "ny": "#beslut",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "uppdrag.eskaleringar",
@@ -143,7 +143,7 @@
    "ny": "#beslut",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "uppdrag.nytt-forslag",
@@ -720,7 +720,7 @@
    "ny": "#beslut",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "system.utveckla",
