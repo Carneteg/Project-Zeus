@@ -42,6 +42,8 @@ PAMINNELSE = ('Du svarade utan att anropa ett verktyg. Om ordern är klar och pr
 AVKLIPPT = ('Ditt svar klipptes av vid max_tokens innan anropet var komplett, så inget utfördes. Skriv mindre '
             'åt gången: dela upp stora filer eller skriv kortare innehåll per anrop.')
 MAX_VARV = 40
+# 207: högsta tid för ett försök (zeus_tid_tak_min: högst 200 min); molnjobbet får 240 min (zeus-project-build.yml).
+MAX_TID_MIN = 200
 MAX_FIL = 200_000           # byte per fil som läses eller skrivs
 MAX_UTDATA = 12_000         # tecken av ett kommandos utdata till modellen
 MAX_KONTEXT = 400_000       # tecken i hela samtalet; äldre verktygssvar kortas
@@ -495,7 +497,8 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
     if isinstance(tak, dict):
         # 204: ett tak på 0 kr (inget kvar av budgeten) betyder stopp, inte "inget tak".
         tak_sek = min(float(order['budget_sek'] if tak.get('sek') is None else tak['sek']), float(order['budget_sek']))
-        tak_min = max(1, min(float(tak.get('min') or deadline_s / 60), deadline_s / 60))
+        # 207: tiden är ägarens godkända tid (plus 20 %) från förbedömningen, inte en fast gräns; högst MAX_TID_MIN.
+        tak_min = max(1, min(float(tak.get('min') or deadline_s / 60), MAX_TID_MIN))
         tak_steg = max(1, min(int(tak.get('steg') or max_varv), max_varv))
         deadline_s, max_varv = tak_min * 60, tak_steg
     slut = now() + deadline_s
