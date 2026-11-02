@@ -5,6 +5,7 @@ GitHub-API:t och växeln är attrappar. Inga nycklar finns i provet.
 """
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -279,6 +280,20 @@ class Forbedomningen(Flodet):
         self.assertIsNone(fbm.forbedom(order(), ws, Trasig(), db))
         self.assertIsNone(fbm.forbedom(order(), ws, FakeVaxel([[{'type': 'text', 'text': 'vet inte'}]]), db))
 
+    def test_forbedomningen_haller_sig_inom_klassens_tak(self):
+        # 204: växeln svarar 400 när max_tokens är över klassens tak (zeus_klasser.max_tokens_tak för klassa).
+        sql = (ROOT / 'supabase' / 'migrations' / '038_leverantorer_installningar.sql').read_text(encoding='utf-8')
+        tak = int(re.search(r"\('klassa', '[^']*', (\d+)\)", sql).group(1))
+        self.assertLessEqual(fbm.MAX_TOKENS, tak)
+
+        class Db:
+            def rpc(self, name, args):
+                return {'kvar_sek': 100} if name == 'zeus_byggorder_forbedomning_underlag' else {'bygg': True}
+        ws = pb.Arbetskatalog(self.work, ['index.html'])
+        v = FakeVaxel([[{'type': 'text', 'text': json.dumps(BED)}]])
+        fbm.forbedom(order(), ws, v, Db())
+        self.assertEqual(v.anrop[0]['max_tokens'], fbm.MAX_TOKENS)
+
     def test_stopp_bygger_inget_och_valet_styr_byggaren(self):
         stopp = {'bygg': False, 'orsak': 'delen bör delas: mätningen tar för lång tid',
                  'delningsforslag': [{'titel': '4a', 'mal': 'Mätbänken på liten graf'}]}
@@ -521,6 +536,26 @@ class Styrskydd(Flodet):
         # Taket kan aldrig höja orderns budget eller tidsgräns.
         u = pb.bygg(order(budget_sek=1), FakeVaxel(list(lasa), kostnad=0.5), ws, tak={'sek': 99, 'min': 999, 'steg': 999})
         self.assertTrue(u['orsak'].startswith('Stoppad vid kostnadstak'), u['orsak'])
+
+    def test_standardtaket_foljer_det_som_ar_kvar(self):
+        # 204: utan förbedömning är kostnadstaket orderns budget, men aldrig mer än det som är kvar.
+        self.assertEqual(pp.standardtak_sek({'budget_sek': 200}, {'kvar_sek': 125.3857}), 125.39)
+        self.assertEqual(pp.standardtak_sek({'budget_sek': 200}, {'kvar_sek': 500}), 200)
+        self.assertEqual(pp.standardtak_sek({'budget_sek': 200}, {'kvar_sek': -3}), 0)
+        self.assertEqual(pp.standardtak_sek({'budget_sek': 200}, {}), 200)
+        self.assertEqual(pp.standardtak_sek({'budget_sek': 200}, {'kvar_sek': 'x'}), 200)
+        o = order(budget_sek=200)
+        db = FakeDb(kontext={'skyddsregler': lasta_regler(), 'kriterier': [], 'brief': None, 'webbadress': None,
+                             'kvar_sek': 42.5})
+        with self.assertRaises(pb.ByggFel):
+            pp.run_order(o, db=db, tokens=self.token, vaxel_factory=lambda k, p: FakeVaxel([]),
+                         workroot=self.work / 'r', run_id=1, request=FakeGitHub(), run=self.run_git,
+                         sleep=lambda s: None, forbedom=lambda o, ws: None)
+        self.assertEqual(o['_forsok']['tak']['sek'], 42.5)
+        # Ett tak på 0 kr betyder stopp, inte "inget tak".
+        ws = pb.Arbetskatalog(self.work, ['index.html'])
+        u = pb.bygg(order(), FakeVaxel([[tool('list_files', 1)]]), ws, tak={'sek': 0, 'min': 15, 'steg': 40})
+        self.assertEqual((u['orsak'], u['varv']), ('Stoppad vid kostnadstak: försöket nådde 0.0 kr (tak 0.0 kr)', 0))
 
     def test_kriterier_brief_bevis_och_korhistorik(self):
         db = FakeDb(kontext={'skyddsregler': lasta_regler(),

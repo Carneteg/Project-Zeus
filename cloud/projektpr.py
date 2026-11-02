@@ -309,6 +309,16 @@ def changed_entries(gitdir, wt, base, run=subprocess.run):
     return entries
 
 
+def standardtak_sek(order, kontext):
+    """Kostnadstaket när förbedömningen inte svarar (204): orderns budget, men aldrig mer än det som är kvar."""
+    budget = float(order['budget_sek'])
+    try:
+        kvar = float(kontext.get('kvar_sek'))
+    except (TypeError, ValueError):
+        return budget
+    return round(max(0.0, min(budget, kvar)), 2)
+
+
 def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=https_request,
               sandbox=pb.run_in_sandbox, run=subprocess.run, sleep=time.sleep, forbedom=None,
               bevis=bv.skarmdumpar):
@@ -342,7 +352,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         raise pb.ByggFel(f'Skyddsregeln {r.namn} blockerade ordern innan något byggdes.')
     # 203: förbedömningen väljer byggare (eller stoppar bygget) innan byggaren startar.
     tidigare = None
-    tak = {'sek': float(order['budget_sek']), 'min': fbm.TIDSGRANS_MIN, 'steg': pb.MAX_VARV}
+    tak = {'sek': standardtak_sek(order, kontext), 'min': fbm.TIDSGRANS_MIN, 'steg': pb.MAX_VARV}
     if forbedom is not None:
         fb = forbedom(order, ws)
         if fb is not None:
