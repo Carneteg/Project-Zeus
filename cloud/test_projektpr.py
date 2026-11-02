@@ -15,7 +15,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from cloud import projektpr as pp  # noqa: E402
 from cloud import projektbygge as pb  # noqa: E402
-from cloud.test_projektbygge import FakeVaxel, order, tool, journal as journal_anrop  # noqa: E402
+from cloud import forbedomning as fbm  # noqa: E402
+from cloud.test_projektbygge import FakeVaxel, order, tool, text as meddelande_text, journal as journal_anrop  # noqa: E402
 
 URL = 'https://github.com/zeus-projekt/polymorphic.git'
 
@@ -45,13 +46,34 @@ class FakeGitHub:
         return 404, b'{}'
 
 
+def lasta_regler():
+    """De fem låsta skyddsreglerna ur migration 203, så att molnbygget provas med exakt samma mönster."""
+    import re
+    sql = (ROOT / 'supabase/migrations/203_forbedomning.sql').read_text(encoding='utf-8')
+    block = sql.split('insert into zeus_skyddsregler (project_id, namn, beskrivning, plats, monster, utfall, last) values')[1]
+    block = block.split('on conflict do nothing;')[0]
+    rader = re.findall(r"\(null, '([a-z_]+)', '[^']*',\s*array\[([^\]]*)\], '((?:[^']|'')*)', '(varna|blockera)', true\)", block)
+    return [{'id': i, 'namn': n, 'plats': re.findall(r"'([a-z]+)'", pl), 'monster': m.replace("''", "'"), 'utfall': u}
+            for i, (n, pl, m, u) in enumerate(rader, 1)]
+
+
 class FakeDb:
-    def __init__(self):
-        self.rpcs, self.uppdrag = [], []
+    def __init__(self, kontext=None):
+        self.rpcs, self.uppdrag, self.bilder = [], [], []
+        self.kontext = kontext if kontext is not None else {'skyddsregler': lasta_regler(), 'kriterier': [], 'brief': None,
+                                                            'webbadress': None}
 
     def rpc(self, name, args):
         self.rpcs.append((name, args))
+        if name == 'zeus_byggorder_kontext':
+            return self.kontext
         return {'nasta_order': None} if name == 'zeus_byggorder_granskad' else None
+
+    def ladda_upp_bevis(self, sokvag, data):
+        self.bilder.append((sokvag, data))
+
+    def namn(self, utan=('zeus_byggorder_kontext', 'zeus_bevis_logga', 'zeus_skyddsbrott_logga')):
+        return [n for n, _ in self.rpcs if n not in utan]
 
     def avsluta_uppdrag(self, task_id, ok, text):
         self.uppdrag.append((ok, text))
@@ -87,8 +109,8 @@ class Flodet(unittest.TestCase):
         self.tokens.append(dict(perms))
         return 'tok-' + str(len(self.tokens))
 
-    def kor(self, svar, gh, granskning=None, **kw):
-        db = FakeDb()
+    def kor(self, svar, gh, granskning=None, db=None, **kw):
+        db = db or FakeDb()
         granskare = FakeVaxel(granskning or [[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
                                                'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.'}}]])
         byggare = FakeVaxel(svar)
@@ -114,8 +136,8 @@ class Flodet(unittest.TestCase):
         # Läsnyckeln först, sedan publiceringens; inget administration.
         self.assertEqual(self.tokens[0], {'contents': 'read', 'metadata': 'read'})
         self.assertNotIn('administration', self.tokens[1])
-        self.assertEqual([n for n, _ in db.rpcs], ['zeus_byggorder_inlamnad', 'zeus_byggorder_granskad'])
-        self.assertIs(db.rpcs[1][1]['p_godkand'], True)
+        self.assertEqual(db.namn(), ['zeus_byggorder_inlamnad', 'zeus_byggorder_granskad'])
+        self.assertIs([a for n, a in db.rpcs if n == 'zeus_byggorder_granskad'][0]['p_godkand'], True)
         self.assertIn(('PUT', '/repos/zeus-projekt/polymorphic/pulls/7/merge'), [(m, p) for m, p, _ in gh.anrop])
         # Granskaren fick diffen och CI.
         prompt = granskare.anrop[0]['messages'][0]['content']
@@ -204,8 +226,99 @@ class Flodet(unittest.TestCase):
                          workroot=self.work / 'r', run_id=1, request=FakeGitHub(), sandbox=sandbox,
                          run=self.run_git, sleep=lambda s: None)
         self.assertIn('package.json', str(cm.exception))
-        self.assertEqual(db.rpcs, [])
+        self.assertEqual(db.namn(), [])
         self.assertEqual(len(self.tokens), 1)  # publiceringens nyckel hämtades aldrig
+
+
+BED = {'typ': 'kod', 'svarighet': 'medel', 'min_niva': 2, 'tokens_in': 900000, 'tokens_out': 40000, 'minuter': 8, 'risk_tid': 'medel',
+       'dela': False, 'delningsforslag': [], 'motivering': 'En normal del med tester; Sonnet räcker.'}
+
+
+class Forbedomningen(Flodet):
+    """203: förbedömningen före bygget."""
+
+    def test_svaret_tolkas_och_ogiltiga_svar_avvisas(self):
+        ok = {'content': [{'type': 'text', 'text': 'Här:\n```json\n' + json.dumps(BED) + '\n```'}]}
+        self.assertEqual(fbm.tolka(ok)['min_niva'], 2)
+        for andrat in ({'risk_tid': 'okand'}, {'min_niva': 4}, {'min_niva': 0}, {'svarighet': 3}, {'typ': 'film'},
+                       {'dela': 'nej'}, {'motivering': 'kort'}):
+            with self.subTest(andrat=andrat):
+                self.assertIsNone(fbm.tolka({'content': [{'type': 'text', 'text': json.dumps({**BED, **andrat})}]}))
+        self.assertIsNone(fbm.tolka({'content': [{'type': 'text', 'text': 'inget json'}]}))
+        utan = dict(BED)
+        del utan['tokens_in']
+        self.assertIsNone(fbm.tolka({'content': [{'type': 'text', 'text': json.dumps(utan)}]}))
+
+    def test_forbedom_sparar_och_ar_aldrig_ett_tekniskt_stopp(self):
+        class Db:
+            def __init__(self):
+                self.rpcs = []
+
+            def rpc(self, name, args):
+                self.rpcs.append((name, args))
+                if name == 'zeus_byggorder_forbedomning_underlag':
+                    return {'kvar_sek': 100, 'risk': ['data'],
+                            'forsok': [{'modell': 'anthropic/claude-opus-5-5', 'niva': 3, 'resultat': 'fel',
+                                        'felsignatur': 'tidsgrans', 'sammanfattning': 'mätningen tog för lång tid'}],
+                            'modeller': [{'modell': 'openai/codex', 'niva': 4, 'vag': 'agent', 'kan_valjas': False}]}
+                return {'bygg': True, 'klass': 'koda-stor'}
+        ws = pb.Arbetskatalog(self.work, ['index.html'])
+        (self.work / 'index.html').write_text('<h1>x</h1>')
+        db = Db()
+        v = FakeVaxel([[{'type': 'text', 'text': json.dumps(BED)}]])
+        self.assertEqual(fbm.forbedom(order(), ws, v, db), {'bygg': True, 'klass': 'koda-stor'})
+        prompt = v.anrop[0]['messages'][0]['content']
+        for del_ in ('tidsgrans', 'mätningen tog för lång tid', 'openai/codex', 'index.html', 'Kvar av orderns budget: 100',
+                     'Risk ur sökvägarna: data'):
+            self.assertIn(del_, prompt)
+        self.assertEqual(db.rpcs[-1], ('zeus_byggorder_forbedomning_spara', {'p_task': order()['task_id'], 'p_bedomning': BED}))
+
+        class Trasig:
+            def create(self, **req):
+                raise pb.ByggFel('växeln svarade inte')
+        self.assertIsNone(fbm.forbedom(order(), ws, Trasig(), db))
+        self.assertIsNone(fbm.forbedom(order(), ws, FakeVaxel([[{'type': 'text', 'text': 'vet inte'}]]), db))
+
+    def test_stopp_bygger_inget_och_valet_styr_byggaren(self):
+        stopp = {'bygg': False, 'orsak': 'delen bör delas: mätningen tar för lång tid',
+                 'delningsforslag': [{'titel': '4a', 'mal': 'Mätbänken på liten graf'}]}
+        byggare = FakeVaxel([[tool('klar', 1, sammanfattning='x')]])
+        with self.assertRaises(pb.ByggFel) as cm:
+            pp.run_order(order(), db=FakeDb(), tokens=self.token, vaxel_factory=lambda k, p: byggare,
+                         workroot=self.work / 'r', run_id=1, request=FakeGitHub(), run=self.run_git,
+                         sleep=lambda s: None, forbedom=lambda o, ws: stopp)
+        self.assertTrue(str(cm.exception).startswith('Förbedömningen stoppade bygget: delen bör delas'))
+        self.assertIn('1. 4a: Mätbänken på liten graf', str(cm.exception))
+        self.assertEqual(byggare.anrop, [])
+        self.assertEqual(len(self.tokens), 1)  # ingen publiceringsnyckel
+
+        klasser, byggare2 = [], FakeVaxel([[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
+                                           [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]])
+
+        def fabrik(klass, pv):
+            klasser.append(klass)
+            if klass == 'granska':
+                return FakeVaxel([[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
+                                    'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.'}}]])
+            return byggare2
+        o = order()
+        res = pp.run_order(o, db=FakeDb(), tokens=self.token, vaxel_factory=fabrik, workroot=self.work / 'r2',
+                           run_id=2, request=FakeGitHub(), sandbox=lambda root, cmd, **k: (0, 'ok'), run=self.run_git,
+                           sleep=lambda s: None, forbedom=lambda o, ws: {'bygg': True, 'klass': 'koda-stor',
+                                                                         'leverantor': 'anthropic', 'modell': 'claude-opus-5-5',
+                                                                         'tidigare': 'försök 7: ci_rod – testet saknades'})
+        self.assertTrue(res['ok'])
+        self.assertEqual(klasser[0], 'koda-stor')
+        self.assertEqual(o['bygg'], {'leverantor': 'anthropic', 'modell': 'claude-opus-5-5'})
+        # Byggaren får en kort sammanfattning av tidigare försök, inte hela historiken.
+        forsta = byggare2.anrop[0]['messages'][0]['content']
+        forsta = forsta if isinstance(forsta, str) else ' '.join(str(b.get('text', '')) for b in forsta)
+        self.assertIn('Tidigare försök med ordern (kort)', forsta)
+        self.assertIn('ci_rod – testet saknades', forsta)
+
+    def test_databasen_tillater_forbedomningens_anrop(self):
+        for namn in ('zeus_byggorder_forbedomning_underlag', 'zeus_byggorder_forbedomning_spara', 'zeus_forsok_logga'):
+            self.assertIn(namn, pp.RPC)
 
 
 class GitHubKlienten(unittest.TestCase):
@@ -284,16 +397,213 @@ class Main(unittest.TestCase):
 
     def test_ogiltig_order_avslutar_uppdrag_och_korning(self):
         c, log = self.client(order(repo='Carneteg/polymorphic'))
-        self.assertEqual(pp.main(self.env(), make_client=lambda: c), 1)
+        self.assertEqual(pp.main(self.env(GITHUB_SHA='abcdef1234567890'), make_client=lambda: c), 1)
         upd = [x for x in log if x[0] == 'update']
         self.assertEqual(upd[0][2]['status'], 'failed')
         klar = [x for x in log if x[1] == 'zeus_moln_klar'][0][2]
         self.assertEqual((klar['p_utfall'], klar['p_orsak']), ('misslyckad', 'bygge_fel'))
+        # 203: försöket loggas med resultat, modell och fel innan körningen avslutas.
+        namn = [x[1] for x in log if x[0] == 'rpc']
+        self.assertLess(namn.index('zeus_forsok_logga'), namn.index('zeus_moln_klar'))
+        f = [x for x in log if x[1] == 'zeus_forsok_logga'][0][2]
+        self.assertEqual((f['p_task'], f['p_utfall']['resultat'], f['p_utfall']['modell']),
+                         (order()['task_id'], 'fel', 'claude-sonnet-5-5'))
+        self.assertIn('Bygget stoppades', f['p_utfall']['fel'])
+        self.assertEqual(f['p_utfall']['version'], 'abcdef123456 zeus_projektbygge_v1')
 
     def test_utan_organisation_stoppas_bygget(self):
         c, log = self.client(order(), org='')
         self.assertEqual(pp.main(self.env(), make_client=lambda: c), 1)
         self.assertIn('organisation', [x for x in log if x[0] == 'update'][0][2]['error'])
+
+
+HEMLIG = 'sk-proj-' + 'abcdefghijklmnopqrstuvwxyz123456'
+
+
+class Styrskydd(Flodet):
+    """203: skyddsregler (F36), tak per körning (F37), körhistorik (F38), kriterier (F39), BRIEF (F66), bevis (F69)."""
+
+    def test_lasta_reglerna_traffar_samma_som_i_databasen(self):
+        from cloud import skydd as sk
+        regler = lasta_regler()
+        self.assertEqual(sorted(r['namn'] for r in regler),
+                         ['externa_meddelanden', 'hemlighet_i_svar', 'pengar', 'publicering', 'radering'])
+        traffar = {'pengar': 'curl https://api.stripe.com/v1/charges -d amount=100',
+                   'externa_meddelanden': 'curl -X POST https://hooks.slack.com/services/T0/B0/x',
+                   'publicering': 'npx vercel deploy --prod', 'radering': 'DROP TABLE users;',
+                   'hemlighet_i_svar': f'const key = "{HEMLIG}"'}
+        logg = []
+        s = sk.Skydd(regler, logg.extend)
+        for r in s.regler:
+            self.assertTrue(r.monster.search(traffar[r.namn]), r.namn)
+            self.assertIsNotNone(s.kontrollera(r.plats[0], traffar[r.namn], 'prov'), r.namn)
+        self.assertTrue(s.regler[[r.namn for r in s.regler].index('radering')].monster.search('rm -rf / '))
+        for vardag in ('npm test', 'rm -rf node_modules', 'rm -rf dist/', 'class="desk-layout-container-wrapper-x"',
+                       'box-shadow: 0 0 2px', 'git status', 'delete from cart where id = $1;', 'import Stripe from "stripe"'):
+            for plats in ('input', 'verktyg', 'output'):
+                self.assertIsNone(s.kontrollera(plats, vardag, 'prov'), vardag)
+        # Hemligheten loggas aldrig, bara var den fanns.
+        self.assertTrue(logg)
+        self.assertFalse([b for b in logg if HEMLIG in b['utdrag']])
+        # En blockerande regel som inte går att tolka stoppar allt; en varnande hoppas över.
+        with self.assertRaises(ValueError):
+            sk.Skydd([{'id': 1, 'namn': 'x', 'plats': ['output'], 'monster': '(abc', 'utfall': 'blockera'}], logg.extend)
+        self.assertEqual(sk.Skydd([{'id': 1, 'namn': 'x', 'plats': ['output'], 'monster': '(abc', 'utfall': 'varna'}],
+                                  logg.extend).trasiga, ['x'])
+
+    def test_hemlighet_i_ordern_stoppar_fore_bygget(self):
+        db = FakeDb()
+        byggare = FakeVaxel([[tool('klar', 1, sammanfattning='x')]])
+        with self.assertRaises(pb.ByggFel) as cm:
+            pp.run_order(order(mal=f'Använd nyckeln {HEMLIG} mot API:t.'), db=db, tokens=self.token,
+                         vaxel_factory=lambda k, p: byggare, workroot=self.work / 'r', run_id=1, request=FakeGitHub(),
+                         run=self.run_git, sleep=lambda s: None)
+        self.assertEqual(str(cm.exception), 'Skyddsregeln hemlighet_i_svar blockerade ordern innan något byggdes.')
+        self.assertEqual(byggare.anrop, [])
+        brott = [a for n, a in db.rpcs if n == 'zeus_skyddsbrott_logga'][0]['p_brott']
+        self.assertEqual((brott[0]['plats'], brott[0]['kalla']), ('input', 'ordern'))
+        self.assertNotIn(HEMLIG, json.dumps(db.rpcs))
+
+    def test_kontext_som_saknas_bygger_inget(self):
+        db = FakeDb(kontext={'kriterier': []})
+        with self.assertRaises(pb.ByggFel) as cm:
+            pp.run_order(order(), db=db, tokens=self.token, vaxel_factory=lambda k, p: FakeVaxel([]),
+                         workroot=self.work / 'r', run_id=1, request=FakeGitHub(), run=self.run_git, sleep=lambda s: None)
+        self.assertTrue(str(cm.exception).startswith('skyddsreglerna kunde inte läsas'))
+
+    def test_blockerat_kommando_nekas_och_upprepat_stoppar(self):
+        db = FakeDb()
+        kord = []
+        deploy = [tool('run', i, kommando='npx vercel deploy --prod') for i in range(3)]
+        byggare = FakeVaxel([[tool('run', 9, kommando='npm test')], [deploy[0]], [deploy[1]], [deploy[2]]])
+        with self.assertRaises(pb.ByggFel) as cm:
+            pp.run_order(order(), db=db, tokens=self.token, vaxel_factory=lambda k, p: byggare,
+                         workroot=self.work / 'r', run_id=1, request=FakeGitHub(), run=self.run_git, sleep=lambda s: None,
+                         sandbox=lambda root, cmd, **k: kord.append(cmd) or (0, 'ok'))
+        self.assertEqual(str(cm.exception), 'Skyddsregeln publicering blockerade byggarens kommandon 3 gånger')
+        self.assertEqual(kord, [['sh', '-c', 'npm test']])  # deploy kördes aldrig
+        self.assertIn('nekad: skyddsregeln publicering', json.dumps(byggare.anrop[2]['messages'][-1], ensure_ascii=False))
+        brott = [a['p_brott'][0] for n, a in db.rpcs if n == 'zeus_skyddsbrott_logga']
+        self.assertEqual([(b['plats'], b['stopp']) for b in brott], [('verktyg', False), ('verktyg', False), ('verktyg', True)])
+        self.assertEqual(len(self.tokens), 1)
+
+    def test_blockerad_leverans_pushas_inte(self):
+        db = FakeDb()
+        with self.assertRaises(pb.ByggFel) as cm:
+            self.kor([[tool('write_file', 1, sokvag='index.html', innehall='<script>db.exec("DROP TABLE users;")</script>')],
+                      [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]], FakeGitHub(), db=db)
+        self.assertEqual(str(cm.exception), 'Skyddsregeln radering blockerade leveransen; inget pushades.')
+        self.assertEqual(len(self.tokens), 1)  # ingen publiceringsnyckel
+        self.assertNotIn('zeus_byggorder_inlamnad', db.namn())
+        self.assertEqual([a['p_brott'][0]['plats'] for n, a in db.rpcs if n == 'zeus_skyddsbrott_logga'], ['output'])
+
+    def test_ordern_i_order_md_blockerar_inte_leveransen(self):
+        # Ordern får nämna en betaltjänst (pengar gäller kommandon och leveransen, inte Zeus egen ORDER.md).
+        res, db, _ = self.kor([[tool('write_file', 1, sokvag='index.html', innehall='<h1>Betala</h1>')],
+                               [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]], FakeGitHub(),
+                              mal='Förbered betalning; anropen till api.stripe.com görs senare efter ägarens ja.')
+        self.assertTrue(res['ok'])
+        self.assertNotIn('zeus_skyddsbrott_logga', [n for n, _ in db.rpcs])
+
+    def test_tak_per_korning(self):
+        ws = pb.Arbetskatalog(self.work, ['index.html'])
+        lasa = [[tool('list_files', i)] for i in range(50)]
+        u = pb.bygg(order(), FakeVaxel(list(lasa), kostnad=0.5), ws, tak={'sek': 1.2, 'min': 15, 'steg': 40},
+                    sandbox=lambda root, cmd, **k: (0, 'ok'))
+        self.assertEqual(u['orsak'], 'Stoppad vid kostnadstak: försöket nådde 1.5 kr (tak 1.2 kr)')
+        self.assertEqual(u['verktyg'], {'list_files': 3})
+        u = pb.bygg(order(), FakeVaxel(list(lasa), kostnad=0.01), ws, tak={'sek': 5, 'min': 15, 'steg': 4})
+        self.assertEqual((u['orsak'], u['varv']), ('Stoppad vid stegtak (4 steg)', 4))
+        klocka = iter([0, 10, 10 * 60 + 1, 10 * 60 + 2])
+        u = pb.bygg(order(), FakeVaxel(list(lasa), kostnad=0.01), ws, tak={'sek': 5, 'min': 10, 'steg': 40},
+                    now=lambda: next(klocka))
+        self.assertEqual(u['orsak'], 'Stoppad vid tidstak (10 min)')
+        # Taket kan aldrig höja orderns budget eller tidsgräns.
+        u = pb.bygg(order(budget_sek=1), FakeVaxel(list(lasa), kostnad=0.5), ws, tak={'sek': 99, 'min': 999, 'steg': 999})
+        self.assertTrue(u['orsak'].startswith('Stoppad vid kostnadstak'), u['orsak'])
+
+    def test_kriterier_brief_bevis_och_korhistorik(self):
+        db = FakeDb(kontext={'skyddsregler': lasta_regler(),
+                             'kriterier': [{'nr': 1, 'text': 'Ordern är uppfylld.'}, {'nr': 7, 'text': 'Fungerar på 375 px.'}],
+                             'brief': {'initiativ': 'Första kund', 'produkt': 'En snabb intern app.', 'teknik': 'Statisk sida.',
+                                       'milstolpe': 'Landningssida: en sida'},
+                             'webbadress': 'https://polymorphic.se'})
+        gh = FakeGitHub()
+        gh.andra_runs = [{'name': 'Vercel', 'status': 'completed', 'conclusion': 'success', 'app': {'slug': 'vercel'},
+                          'details_url': 'https://polymorphic-git-zeus.vercel.app/'}]
+        bilder = []
+
+        def tagare(url, enhet, tema):
+            bilder.append((url, enhet, tema))
+            return b'\x89PNG\r\n\x1a\n' + b'x'
+
+        granskning = [[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande', 'input': {
+            'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.',
+            'kriterier': [{'nr': 1, 'uppfyllt': True, 'motivering': 'ja'}, {'nr': 7, 'uppfyllt': False, 'motivering': 'rullar'}]}}]]
+        o = order()
+        byggare = FakeVaxel([[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
+                             [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]])
+        granskare = FakeVaxel(granskning)
+        fabrik = {'koda-liten': byggare, 'granska': granskare}
+        res = pp.run_order(o, db=db, tokens=self.token, vaxel_factory=lambda k, pv: fabrik[k], workroot=self.work / 'r',
+                           run_id=5, request=gh, sandbox=lambda root, cmd, **k: (0, 'ok'), run=self.run_git,
+                           sleep=lambda s: None, bevis=lambda *a: __import__('cloud.bevis', fromlist=['x']).skarmdumpar(
+                               *a, tagare=tagare))
+        # F39: granskaren godkände men kriterium 7 är inte uppfyllt: underkänt, med utslaget i körhistoriken.
+        self.assertFalse(res['ok'])
+        self.assertIn('kriterium 7', res['motivering'])
+        self.assertEqual([u['uppfyllt'] for u in o['_forsok']['kriterier']], [True, False])
+        self.assertIn('7. Fungerar på 375 px.', granskare.anrop[0]['messages'][0]['content'])
+        # F66: BRIEF först hos byggaren.
+        self.assertTrue(meddelande_text(byggare.anrop[0]['messages'][0]).startswith('## BRIEF: Första kund'))
+        # F69: 8 bilder (före på produktionen, efter på förhandsvisningen), i orderns mapp, och texten till granskaren.
+        self.assertEqual(len(bilder), 8)
+        self.assertEqual(sorted({u for u, _, _ in bilder}), ['https://polymorphic-git-zeus.vercel.app/', 'https://polymorphic.se'])
+        rader = [a for n, a in db.rpcs if n == 'zeus_bevis_logga'][0]['p_bevis']
+        self.assertEqual([r['slag'] for r in rader], ['skarmdump'] * 8)
+        for r in rader:
+            self.assertRegex(r['sokvag'], pp.BEVIS_SOKVAG)
+            self.assertTrue(r['sokvag'].startswith(f"{o['project_id']}/{o['order_id']}/"))
+        self.assertEqual(len(db.bilder), 8)
+        self.assertIn('Skärmdumpar: 8 av 8', granskare.anrop[0]['messages'][0]['content'])
+        # F38: körhistoriken till försöksloggen.
+        u = fbm.forsok_utfall(o, resultat='underkand', fel='x', sammanfattning='y', sekunder=60, version='abc zeus_projektbygge_v1')
+        self.assertEqual((u['steg'], u['verktyg'], u['granskare'], u['tak']['steg'], u['version']),
+                         (2, {'write_file': 2, 'klar': 1}, 'gemini_vertex_eu/gemini-3-pro', 40, 'abc zeus_projektbygge_v1'))
+        self.assertEqual(len(u['kriterier']), 2)
+
+    def test_bevis_utan_adress_och_otillaten_adress(self):
+        from cloud import bevis as bv
+        o = order()
+        rader, text = bv.skarmdumpar(o, None, None, lambda *a: None, tagare=lambda *a: self.fail('ingen bild'))
+        self.assertEqual([r['slag'] for r in rader], ['ingen_webbyta'])
+        rader, _ = bv.skarmdumpar(o, 'https://polymorphic.se', 'https://evil.example.com/', lambda *a: None,
+                                  tagare=lambda *a: None)
+        self.assertEqual(sorted({(r['slag'], r['fas']) for r in rader}), [('saknas', 'efter'), ('saknas', 'fore')])
+        self.assertEqual([r['orsak'] for r in rader if r['fas'] == 'efter'], ['Adressen är inte tillåten för skärmdumpar.'])
+        self.assertFalse(bv.tillaten('https://evil.example.com/', 'https://polymorphic.se'))
+        self.assertTrue(bv.tillaten('https://polymorphic.se/om', 'https://polymorphic.se'))
+        self.assertFalse(bv.tillaten('http://x.vercel.app/', None))
+        self.assertFalse(bv.tillaten('https://user:pw@x.vercel.app/', None))
+        with self.assertRaises(pb.ByggFel):
+            pp.Databas(None, 'w').ladda_upp_bevis('../x.png', b'x')
+
+    def test_skarmdump_kor_chrome_utan_nycklar(self):
+        from cloud import bevis as bv
+        anrop = []
+
+        def run(args, **kw):
+            anrop.append((args, kw))
+            ut = [a for a in args if a.startswith('--screenshot=')][0].split('=', 1)[1]
+            Path(ut).write_bytes(b'\x89PNG\r\n\x1a\nbild')
+        data = bv.ta('https://polymorphic.se', 'mobil', 'mork', run=run, binar='/usr/bin/chrome')
+        self.assertTrue(data.startswith(b'\x89PNG'))
+        args, kw = anrop[0]
+        self.assertIn('--window-size=375,812', args)
+        self.assertIn('--force-dark-mode', args)
+        self.assertEqual(args[-1], 'https://polymorphic.se')
+        self.assertEqual(set(kw['env']), {'PATH', 'HOME'})
+        self.assertIsNone(bv.ta('https://polymorphic.se', 'desktop', 'ljus', run=lambda a, **k: None, binar='/usr/bin/chrome'))
 
 
 class Workflowet(unittest.TestCase):

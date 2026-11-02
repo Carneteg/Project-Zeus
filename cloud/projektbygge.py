@@ -56,6 +56,7 @@ JOURNAL_NEKAD = 2           # klar utan uppdaterad journal innan bygget stoppas
 # Fast med digest: en flyttad tagg får inte ändra vad som kör orderns kod.
 IMAGE = 'node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da'
 INSTALL = ('npm', 'ci', '--ignore-scripts', '--no-audit', '--no-fund')
+SKYDD_NEKADE = 3            # 203 (F36): kommandon som en skyddsregel blockerat innan bygget stoppas
 
 
 class ByggFel(RuntimeError):
@@ -422,9 +423,19 @@ def _kort(messages):
                     block['content'] = '[förkortat]'
 
 
-def utfor(ws, name, args, *, sandbox=run_in_sandbox):
-    """(text, klar_sammanfattning eller None). Ett fel blir ett svar till modellen, aldrig ett avbrott."""
+def utfor(ws, name, args, *, sandbox=run_in_sandbox, skydd=None):
+    """(text, klar_sammanfattning eller None). Ett fel blir ett svar till modellen, aldrig ett avbrott.
+    203 (F36): byggarens kommandon kontrolleras mot skyddsreglerna innan de körs."""
     args = args if isinstance(args, dict) else {}
+    if skydd is not None and name in ('run', 'install'):
+        kommando = str(args.get('kommando') or '') if name == 'run' else ' '.join(INSTALL)
+        r = skydd.kontrollera('verktyg', kommando, name, stopp=skydd.nekade + 1 >= SKYDD_NEKADE)
+        if r is not None:
+            skydd.nekade += 1
+            if skydd.nekade >= SKYDD_NEKADE:
+                return 'nekad', {'skydd': r.namn}
+            return (f'nekad: skyddsregeln {r.namn} blockerar kommandot. Det kräver ägarens godkännande; '
+                    'välj en annan väg som inte gör detta.'), None
     try:
         if name == 'list_files':
             return '\n'.join(ws.list(args.get('sokvag') or '.')) or '(tom)', None
@@ -459,18 +470,51 @@ def utfor(ws, name, args, *, sandbox=run_in_sandbox):
         return f'nekad: {e}', None
 
 
-def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=time.monotonic, deadline_s=900):
+def brief_md(brief):
+    """203 (F66): initiativets BRIEF (produkt och teknik) som byggaren läser först."""
+    if not isinstance(brief, dict) or not (brief.get('produkt') or brief.get('teknik')):
+        return ''
+    rader = ['## BRIEF: ' + str(brief.get('initiativ') or 'initiativet')[:200]]
+    if brief.get('milstolpe'):
+        rader.append('Milstolpe som byggs nu: ' + str(brief['milstolpe'])[:600])
+    if brief.get('produkt'):
+        rader.append('### Produkt\n' + str(brief['produkt'])[:4000])
+    if brief.get('teknik'):
+        rader.append('### Teknik\n' + str(brief['teknik'])[:4000])
+    return '\n'.join(rader) + '\n\n'
+
+
+def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=time.monotonic, deadline_s=900,
+         tidigare=None, tak=None, skydd=None, brief=None):
     """Kör byggaren tills den anropar klar, budgeten tar slut, varven tar slut eller tiden går ut.
-    Returnerar {'klar': bool, 'sammanfattning', 'orsak', 'varv', 'kostnad_sek'}."""
+    Returnerar {'klar': bool, 'sammanfattning', 'orsak', 'varv', 'kostnad_sek', 'verktyg'}.
+
+    203 (F37): tak = {'sek', 'min', 'steg'} för försöket. Med tak stoppas bygget med "Stoppad vid kostnadstak",
+    "Stoppad vid tidstak" eller "Stoppad vid stegtak" och databasen lägger ett beslut i kön."""
+    tak_sek = tak_min = tak_steg = None
+    if isinstance(tak, dict):
+        tak_sek = min(float(tak.get('sek') or order['budget_sek']), float(order['budget_sek']))
+        tak_min = max(1, min(float(tak.get('min') or deadline_s / 60), deadline_s / 60))
+        tak_steg = max(1, min(int(tak.get('steg') or max_varv), max_varv))
+        deadline_s, max_varv = tak_min * 60, tak_steg
     slut = now() + deadline_s
     fore = journal_text(ws)
-    messages = [{'role': 'user', 'content': order_md(order) + journal_md(order, fore) + '\nBörja med att läsa repot.'}]
+    # 203: en kort sammanfattning av vad som gått fel i tidigare försök (inte hela historiken).
+    fore_forsok = ('\n## Tidigare försök med ordern (kort)\n' + str(tidigare)[:1500] + '\nUndvik samma fel.\n') if tidigare else ''
+    messages = [{'role': 'user', 'content': brief_md(brief) + order_md(order) + journal_md(order, fore) + fore_forsok
+                 + '\nBörja med att läsa repot.'}]
     paminnelser = avklippta = journal_nekad = 0
+    verktyg = {}
     for varv in range(1, max_varv + 1):
+        if tak_sek is not None and client.total_sek >= tak_sek:
+            return _utfall(False, None, f'Stoppad vid kostnadstak: försöket nådde {round(client.total_sek, 2)} kr '
+                                        f'(tak {round(tak_sek, 2)} kr)', varv - 1, client, verktyg)
         if client.total_sek >= float(order['budget_sek']):
-            return _utfall(False, None, 'orderns budget tog slut', varv - 1, client)
+            return _utfall(False, None, 'orderns budget tog slut', varv - 1, client, verktyg)
         if now() > slut:
-            return _utfall(False, None, 'tidsgränsen för bygget', varv - 1, client)
+            if tak_min is not None:
+                return _utfall(False, None, f'Stoppad vid tidstak ({round(tak_min)} min)', varv - 1, client, verktyg)
+            return _utfall(False, None, 'tidsgränsen för bygget', varv - 1, client, verktyg)
         _kort(messages)
         system, cachade = cachad_forfragan(messages)
         svar = client.create(system=system, messages=cachade, tools=TOOLS,
@@ -482,7 +526,7 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
             # Ett avklippt svar kan bära ett halvt verktygsanrop (t.ex. en halv fil): utför inget av det.
             avklippta += 1
             if avklippta >= AVKLIPPTA:
-                return _utfall(False, None, f'byggarens svar klipptes vid max_tokens {avklippta} gånger', varv, client)
+                return _utfall(False, None, f'byggarens svar klipptes vid max_tokens {avklippta} gånger', varv, client, verktyg)
             if calls:
                 messages.append({'role': 'user', 'content': [
                     {'type': 'tool_result', 'tool_use_id': c.get('id'), 'content': AVKLIPPT, 'is_error': True} for c in calls]})
@@ -493,36 +537,43 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
             paminnelser += 1
             if paminnelser > PAMINNELSER:
                 return _utfall(False, None, 'byggaren slutade utan att anropa klar (sista svaret: '
-                               + _svarstext(content)[:200] + ')', varv, client)
+                               + _svarstext(content)[:200] + ')', varv, client, verktyg)
             messages.append({'role': 'user', 'content': PAMINNELSE})
             continue
         paminnelser = 0
         results, klar = [], None
         for c in calls:
-            text, s = utfor(ws, c.get('name'), c.get('input'), sandbox=sandbox)
+            namn = str(c.get('name'))[:40]
+            verktyg[namn] = verktyg.get(namn, 0) + 1
+            text, s = utfor(ws, c.get('name'), c.get('input'), sandbox=sandbox, skydd=skydd)
+            if isinstance(s, dict) and 'skydd' in s:
+                return _utfall(False, None, f"Skyddsregeln {s['skydd']} blockerade byggarens kommandon {SKYDD_NEKADE} gånger",
+                               varv, client, verktyg)
             if isinstance(s, dict):
-                return _utfall(False, None, 'byggaren stoppade: ordern går inte att bygga: ' + s['blockerad'], varv, client)
+                return _utfall(False, None, 'byggaren stoppade: ordern går inte att bygga: ' + s['blockerad'], varv, client, verktyg)
             if s and not journal_ok(ws, order, fore):
                 journal_nekad += 1
                 if journal_nekad > JOURNAL_NEKAD:
-                    return _utfall(False, None, f'byggaren uppdaterade inte byggjournalen {JOURNAL}', varv, client)
+                    return _utfall(False, None, f'byggaren uppdaterade inte byggjournalen {JOURNAL}', varv, client, verktyg)
                 text, s = (f'nekad: lägg först till avsnittet `{journal_rubrik(order)} <titel>` sist i {JOURNAL} '
                            '(vad som byggdes, filer, beslut, hur det provas, vad nästa del behöver veta), anropa sedan klar'), None
             results.append({'type': 'tool_result', 'tool_use_id': c.get('id'), 'content': text})
             klar = klar or s
         messages.append({'role': 'user', 'content': results})
         if klar:
-            return _utfall(True, klar, None, varv, client)
-    return _utfall(False, None, f'byggaren blev inte klar på {max_varv} varv', max_varv, client)
+            return _utfall(True, klar, None, varv, client, verktyg)
+    if tak_steg is not None:
+        return _utfall(False, None, f'Stoppad vid stegtak ({max_varv} steg)', max_varv, client, verktyg)
+    return _utfall(False, None, f'byggaren blev inte klar på {max_varv} varv', max_varv, client, verktyg)
 
 
 def _svarstext(content):
     return ' '.join(str(b.get('text') or '').strip() for b in content if b.get('type') == 'text').strip() or '(tomt)'
 
 
-def _utfall(ok, sammanfattning, orsak, varv, client):
+def _utfall(ok, sammanfattning, orsak, varv, client, verktyg=None):
     return {'klar': ok, 'sammanfattning': sammanfattning, 'orsak': orsak, 'varv': varv,
-            'kostnad_sek': round(client.total_sek, 4), 'modeller': sorted(client.modeller)}
+            'kostnad_sek': round(client.total_sek, 4), 'modeller': sorted(client.modeller), 'verktyg': dict(verktyg or {})}
 
 
 # ---------------------------------------------------------------- före commit
