@@ -15,7 +15,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from cloud import projektpr as pp  # noqa: E402
 from cloud import projektbygge as pb  # noqa: E402
-from cloud.test_projektbygge import FakeVaxel, order, tool  # noqa: E402
+from cloud.test_projektbygge import FakeVaxel, order, tool, journal as journal_anrop  # noqa: E402
 
 URL = 'https://github.com/zeus-projekt/polymorphic.git'
 
@@ -102,13 +102,13 @@ class Flodet(unittest.TestCase):
     def test_godkand_order_blir_mergad_pr(self):
         gh = FakeGitHub()
         res, db, granskare = self.kor([[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
-                                       [tool('klar', 2, sammanfattning='Sidan finns.')]], gh)
+                                       [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]], gh)
         self.assertTrue(res['ok'])
         self.assertEqual(res['pr'], 7)
         # Grenen finns i projektrepot med Zeus ORDER.md och byggarens fil, inget annat.
         files = subprocess.run(['git', '--git-dir', str(self.bare), 'show', '--name-only', '--format=',
                                 'refs/heads/zeus/p-polymorphic-123'], capture_output=True, text=True).stdout.split()
-        self.assertEqual(sorted(files), ['ORDER.md', 'index.html'])
+        self.assertEqual(sorted(files), ['ORDER.md', 'docs/zeus/BYGGJOURNAL.md', 'index.html'])
         main = subprocess.run(['git', '--git-dir', str(self.bare), 'rev-parse', 'main'], capture_output=True, text=True).stdout
         self.assertNotEqual(main.strip(), res['head'])  # aldrig en push till main; merge sker via PR:en
         # Läsnyckeln först, sedan publiceringens; inget administration.
@@ -125,7 +125,7 @@ class Flodet(unittest.TestCase):
     def test_rod_ci_underkanns_utan_granskare(self):
         gh = FakeGitHub(ci='failure')
         res, db, granskare = self.kor([[tool('write_file', 1, sokvag='index.html', innehall='x')],
-                                       [tool('klar', 2, sammanfattning='klart')]], gh)
+                                       [journal_anrop(2), tool('klar', 12, sammanfattning='klart')]], gh)
         self.assertFalse(res['ok'])
         self.assertEqual(granskare.anrop, [])
         self.assertIn('CI är röd', db.rpcs[-1][1]['p_motivering'])
@@ -161,7 +161,7 @@ class Flodet(unittest.TestCase):
         pp.wait_ci = lambda gh, sha, **kw: orig(gh, sha, sleep=lambda s: None, now=lambda: next(clock))
         try:
             res, db, _ = self.kor([[tool('write_file', 1, sokvag='index.html', innehall='x')],
-                                   [tool('klar', 2, sammanfattning='klart')]], FakeGitHub(ci=None))
+                                   [journal_anrop(2), tool('klar', 12, sammanfattning='klart')]], FakeGitHub(ci=None))
         finally:
             pp.wait_ci = orig
         self.assertFalse(res['ok'])
@@ -175,13 +175,13 @@ class Flodet(unittest.TestCase):
                 self.tearDown()
                 self.setUp()
                 res, db, _ = self.kor([[tool('write_file', 1, sokvag='index.html', innehall='x')],
-                                       [tool('klar', 2, sammanfattning='klart')]], FakeGitHub(), granskning=svar)
+                                       [journal_anrop(2), tool('klar', 12, sammanfattning='klart')]], FakeGitHub(), granskning=svar)
                 self.assertFalse(res['ok'])
                 self.assertIs(db.rpcs[-1][1]['p_godkand'], False)
 
     def test_misslyckad_merge_blir_underkand(self):
         res, db, _ = self.kor([[tool('write_file', 1, sokvag='index.html', innehall='x')],
-                               [tool('klar', 2, sammanfattning='klart')]], FakeGitHub(merge=409))
+                               [journal_anrop(2), tool('klar', 12, sammanfattning='klart')]], FakeGitHub(merge=409))
         self.assertFalse(res['ok'])
         self.assertIn('kunde inte mergas', db.rpcs[-1][1]['p_motivering'])
 
@@ -198,7 +198,7 @@ class Flodet(unittest.TestCase):
             return 0, 'ok'
         db = FakeDb()
         v = FakeVaxel([[tool('write_file', 1, sokvag='index.html', innehall='x')], [tool('run', 2, kommando='x')],
-                       [tool('klar', 3, sammanfattning='klart')]])
+                       [journal_anrop(3), tool('klar', 13, sammanfattning='klart')]])
         with self.assertRaises(pb.ByggFel) as cm:
             pp.run_order(order(), db=db, tokens=self.token, vaxel_factory=lambda k, p: v,
                          workroot=self.work / 'r', run_id=1, request=FakeGitHub(), sandbox=sandbox,

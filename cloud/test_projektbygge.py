@@ -164,6 +164,10 @@ def tool(name, i, **inp):
     return {'type': 'tool_use', 'id': f't{i}', 'name': name, 'input': inp}
 
 
+def journal(i, del_nr=1):
+    return tool('write_file', i, sokvag=pb.JOURNAL, innehall=f'# Byggjournal\n\n## Del {del_nr}: Skelett\nByggt: index.html.\n')
+
+
 class Byggaren(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -176,10 +180,11 @@ class Byggaren(unittest.TestCase):
         kort = []
         v = FakeVaxel([[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
                        [tool('run', 2, kommando='npm test')],
-                       [tool('klar', 3, sammanfattning='Sidan finns, testet gick igenom.')]])
+                       [journal(3)],
+                       [tool('klar', 4, sammanfattning='Sidan finns, testet gick igenom.')]])
         u = pb.bygg(order(), v, self.ws, sandbox=lambda root, cmd, **kw: kort.append(cmd) or (0, 'ok'))
         self.assertTrue(u['klar'])
-        self.assertEqual(u['varv'], 3)
+        self.assertEqual(u['varv'], 4)
         self.assertEqual(kort, [['sh', '-c', 'npm test']])
         self.assertEqual(self.ws.read('index.html'), '<h1>Hej</h1>')
         # Verktygen och orderns mål skickas till växeln; ingen modell anges av byggaren.
@@ -189,7 +194,7 @@ class Byggaren(unittest.TestCase):
 
     def test_nekad_skrivning_blir_ett_svar_inte_ett_avbrott(self):
         v = FakeVaxel([[tool('write_file', 1, sokvag='package.json', innehall='{}')],
-                       [tool('klar', 2, sammanfattning='klart')]])
+                       [journal(2), tool('klar', 3, sammanfattning='klart')]])
         u = pb.bygg(order(), v, self.ws, sandbox=None)
         self.assertTrue(u['klar'])
         svar = v.anrop[1]['messages'][2]['content'][0]['content']
@@ -213,7 +218,7 @@ class Byggaren(unittest.TestCase):
     def test_text_utan_verktyg_och_sedan_klar(self):
         v = FakeVaxel([[{'type': 'text', 'text': 'Jag är klar.'}],
                        [{'type': 'text', 'text': 'Klart.'}],
-                       [tool('klar', 1, sammanfattning='Provat och klart.')]])
+                       [journal(1), tool('klar', 2, sammanfattning='Provat och klart.')]])
         u = pb.bygg(order(), v, self.ws, sandbox=None)
         self.assertTrue(u['klar'])
 
@@ -226,7 +231,7 @@ class Byggaren(unittest.TestCase):
                 return r
         v = Klipp([[tool('write_file', 1, sokvag='index.html', innehall='<h1>Ha')],
                    [tool('write_file', 2, sokvag='index.html', innehall='<h1>Hej</h1>')],
-                   [tool('klar', 3, sammanfattning='klart')]])
+                   [journal(3), tool('klar', 4, sammanfattning='klart')]])
         u = pb.bygg(order(), v, self.ws, sandbox=None)
         self.assertTrue(u['klar'])
         svar = v.anrop[1]['messages'][2]['content'][0]
@@ -245,6 +250,37 @@ class Byggaren(unittest.TestCase):
         self.assertFalse(u['klar'])
         self.assertEqual(len(v.anrop), 3)
         self.assertIn('max_tokens', u['orsak'])
+
+    def test_journalen_skickas_med_och_kravs_for_klar(self):
+        Path(self.tmp.name, 'docs/zeus').mkdir(parents=True)
+        Path(self.tmp.name, pb.JOURNAL).write_text('# Byggjournal\n\n## Del 1: Skelett\nArkitektur: statisk sida.\n')
+        v = FakeVaxel([[tool('klar', 1, sammanfattning='klart')],
+                       [tool('write_file', 2, sokvag=pb.JOURNAL,
+                             innehall='# Byggjournal\n\n## Del 1: Skelett\nArkitektur: statisk sida.\n\n## Del 2: Adapter\nByggt.\n')],
+                       [tool('klar', 3, sammanfattning='klart')]])
+        u = pb.bygg(order(del_nr=2), v, self.ws, sandbox=None)
+        self.assertTrue(u['klar'])
+        forsta = v.anrop[0]['messages'][0]['content']
+        self.assertIn('Arkitektur: statisk sida.', forsta)
+        self.assertIn('## Del 2:', forsta)
+        self.assertIn('nekad: lägg först till avsnittet', v.anrop[1]['messages'][2]['content'][0]['content'])
+        # Journalen får alltid ändras, även utanför orderns sökvägar.
+        self.assertTrue(pb.check_changes([('M', '100644', pb.JOURNAL)], ['src/*']))
+
+    def test_utan_journal_stoppar_klar_till_slut(self):
+        v = FakeVaxel([[tool('klar', i, sammanfattning='klart')] for i in range(5)])
+        u = pb.bygg(order(), v, self.ws, sandbox=None)
+        self.assertFalse(u['klar'])
+        self.assertIn('byggjournalen', u['orsak'])
+        self.assertEqual(len(v.anrop), pb.JOURNAL_NEKAD + 1)
+        self.assertIn('finns inte ännu', v.anrop[0]['messages'][0]['content'])
+
+    def test_blockerad_stoppar_med_orsaken(self):
+        v = FakeVaxel([[tool('blockerad', 1, orsak='Klart-när kräver ändrade prov utanför sökvägarna.')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None)
+        self.assertFalse(u['klar'])
+        self.assertTrue(u['orsak'].startswith('byggaren stoppade: ordern går inte att bygga: Klart-när'))
+        self.assertEqual(len(v.anrop), 1)
 
     def test_varven_tar_slut(self):
         v = FakeVaxel([[tool('list_files', i)] for i in range(10)], kostnad=0)
