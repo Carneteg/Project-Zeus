@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_claude_instruktion_svara.args.v1.json",
+  "title": "RPC zeus_claude_instruktion_svara(): Claude svarar på en instruktion (198)",
+  "description": "Bara Claude med servernyckel eller SQL, aldrig ägarens webbläsare.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_id",
+    "p_status",
+    "p_svar"
+  ],
+  "properties": {
+    "p_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_status": {
+      "enum": [
+        "pagar",
+        "klar",
+        "avbojd"
+      ]
+    },
+    "p_svar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+    }
+  }
+}

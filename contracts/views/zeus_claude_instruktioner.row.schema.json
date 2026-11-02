@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_claude_instruktioner.row.v1.json",
+  "title": "Tabell zeus_claude_instruktioner: ägarens instruktioner till Claude och Claudes svar (198)",
+  "description": "Bara ägaren läser (RLS). Skrivs bara genom zeus_claude_instruktion_skapa och zeus_claude_instruktion_svara.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "request_id",
+    "kort",
+    "rubrik",
+    "text",
+    "status",
+    "skapad_at",
+    "uppdaterad_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "request_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "kort": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9:_/.-]{1,119}$"
+    },
+    "rubrik": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 200
+    },
+    "text": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 4000
+    },
+    "project_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "status": {
+      "enum": [
+        "ny",
+        "pagar",
+        "klar",
+        "avbojd"
+      ]
+    },
+    "svar": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 4000
+    },
+    "skapad_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "uppdaterad_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}
