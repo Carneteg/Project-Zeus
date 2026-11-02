@@ -58,6 +58,7 @@ jobs:
           node sites-admin/test-v3-fasgrind.cjs
           node sites-admin/test-v3-tradar.cjs
           node sites-admin/test-v3-arbetsrum.cjs
+          node sites-admin/test-v3-karta.cjs
           node sites-admin/test-v3-styrning.cjs
           node sites-admin/test-v3-ideer.cjs
           node sites-admin/test-v3-portfolj.cjs

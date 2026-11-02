@@ -1,0 +1,211 @@
+// ---------- v3: Zeus just nu ----------
+// Ritningen över hela Zeus och läget just nu (Tobias 2026-11-02: "lägg till detta i kommandobryggan och
+// uppdatera det löpande", "man skall kunna klicka på varje kort och administrera det i kommandobryggan
+// samtidigt som du får informationen om vad som skall göras med den").
+//  - Ritningen, ett ärendes väg och skyddsnäten står i KARTA nedan och ändras i koden när arkitekturen
+//    ändras. test-v3-karta.cjs kräver att KARTA.migration är den senaste migrationen i drift enligt
+//    supabase/migrations/STATUS.json, så ett kvitto som flyttar en migration till i_drift måste också
+//    uppdatera kartan.
+//  - Väntar på dig, pågår, runt hörnet, cellerna och senast hänt läses ur databasen varje gång vyn
+//    ritas (och var 20:e sekund medan vyn är öppen). En källa som inte kan läsas visas som okänd.
+//  - Varje kort går att klicka på. Panelen visar läget, leder till rätt vy för att administrera kortet
+//    och har fältet "Säg till Claude": instruktionen sparas med zeus_claude_instruktion_skapa (198) och
+//    Claude läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
+//    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
+const KARTA={
+ migration:'197',
+ datum:'2026-11-02',
+ // [kort, rubrik, text, administrera (hash), migration som införde det]
+ vaningar:[
+  {niva:'du',namn:'Du',text:'Ägaren. Säger ja eller nej; inget annat behövs.',delar:[
+   ['bryggan','Kommandobryggan','Den här sidan (v3) och den gamla sidan: Hem, Beslutskö, Ekonomi, Portfölj, cellens Styrning och Arbetsrum.','#hem'],
+   ['beslutsko','Beslutskön','Ett ställe för alla frågor: merge, drift, budget, steg upp och stoppvaktens frågor. Ditt ja verkställs.','#beslut'],
+   ['claude','Claude','Äger databasen och Kommandobryggan, granskar och driftsätter. Inget går i drift utan ditt ja.','#zeus/utveckling']],
+   pilar:['ja eller nej','beställningar och idéer','↑ frågor, kvitton och larm']},
+  {niva:'zeus',namn:'Zeus · systemet',text:'Kontrollplanet i databasen: regler, köer och pengar.',delar:[
+   ['ideer','Idéflödet','Idébevakning och dina underlag → Rådet (experter och domare) → The board → idékort till dig.','#ideer'],
+   ['byggplan','Byggplan och ordrar','En godkänd plan delas i byggordrar med mål, klart-när, sökvägar och budget. Modell väljs per order.','#byggkarta'],
+   ['uppdrag','Uppdrag och felkö','Uppdrag med omförsök. Det som inte går vidare hamnar i felkön.','#zeus'],
+   ['sjalvlakning','Självläkning och stoppvakt','Zeus kör själv om ett stannat bygge två gånger. Står något still frågar stoppvakten dig, var tionde minut.','#zeus/installningar','197'],
+   ['fasgrind','Styrning och fasgrind','Steg Idé 0 → Skala 5, milstolpar, kill-kriterier och bevis. Steg upp kräver grön grind och ditt ja.','#portfolj','195'],
+   ['tradar','Trådar och Zeus-dialog','Cellens arbetsrum: Beställ, Planera, Felsök och Fråga. Zeus svarar i tråden med cellens kontext.','#portfolj','196']],
+   pilar:['pg_cron väcker molnet varje minut','varje modellanrop går genom Växeln']},
+  {niva:'moln',namn:'Molnet',text:'GitHub Actions och Växeln. Gör jobbet och loggar varje krona.',delar:[
+   ['vaxeln','Växeln','Väljer leverantör och modell per uppgiftsklass, reserverar budget och loggar kostnaden per anrop.','#zeus/vaxeln'],
+   ['cloud-run','zeus-cloud-run','Zeus egna uppdrag: idébevakning, Rådet, The board och planering.','#zeus/utveckling'],
+   ['project-build','zeus-project-build','En byggorder i projektets eget repo: byggaren skriver och provar i en låst container, öppnar en PR, CI kör, en granskare från en annan leverantör godkänner och PR:en mergas.','#byggkarta']],
+   pilar:['kod, PR och förhandsvisning','↑ utfall, kostnad och lärdomar']},
+  {niva:'projekt',namn:'Projektcellerna',text:'Varje projekt är en egen cell med eget repo, budget och mål.',delar:[],celler:true}
+ ],
+ vag:[['Idé','bevakning eller ditt underlag'],['Rådet','experter och domare'],['The board','kör, avvakta eller stoppa'],
+  ['Godkänn idé','mandat och budget',true],['Byggplan','delar med budget',true],['Byggorder','en del i taget i molnet'],
+  ['PR, CI och granskare','en annan leverantör granskar'],['Steg upp','fasgrind med bevis',true],['Lansering och intäkt','Stripe, utskick och besök']],
+ nat:[['budgettak','Budgettak','Zeus egna kostnader högst 2 500 kr i månaden; varje cell har sin byggbudget och varje order sitt eget tak.','#ekonomi'],
+  ['nodstopp','Nödstopp','En knapp i Läge och drift stoppar alla körningar och nya modellanrop.','#zeus'],
+  ['tva-nycklar','Två nycklar','Byggaren och granskaren kommer från olika leverantörer. Röd CI eller granskarens nej stoppar merge.','#zeus/installningar'],
+  ['sjalvlakning-nat','Självläkning','Ett bygge som stannar för att byggaren tappar tråden körs om av Zeus, sista gången med större klass.','#zeus/installningar'],
+  ['stoppvakt','Stoppvakten','Ett fastnat uppdrag eller en cell som stått still i 2 timmar blir en fråga till dig, med orsak och förslag.','#beslut']]
+};
+const KARTA_V3={
+ felko:@contract("views/zeus_felko.row.schema.json"),
+ styrning:@contract("views/zeus_cell_styrning.row.schema.json"),
+ instr:@contract("views/zeus_claude_instruktioner.row.schema.json"),
+ skapaArgs:@contract("rpc/zeus_claude_instruktion_skapa.args.schema.json"),
+ skapaSvar:@contract("rpc/zeus_claude_instruktion_skapa.response.schema.json")
+};
+// Korten som visas just nu: nyckel -> {rubrik, text, lage, admin, adminText, projekt}. Byggs om vid varje ritning.
+let kartaKort={};
+let kartaOppen=null;          // nyckeln för det öppna kortet
+let kartaUtkast={};           // osparad text per kort, så att omritningen inte tappar den
+let kartaSkickar=false, kartaLast=false, kartaMeddelande='';
+let kartaInstr={data:[]};
+const KARTA_STATUS={ny:['Ny','hog'],pagar:['Claude arbetar','zeus'],klar:['Klar','projekt'],avbojd:['Avböjd','fel']};
+async function kartaLas(fn){try{return {data:await fn()};}catch(e){return {fel:e.message||'kunde inte läsas'};}}
+function kartaNyckel(s){return String(s).toLowerCase().replace(/[åä]/g,'a').replace(/ö/g,'o').replace(/[^a-z0-9:_/.-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,100)||'kort';}
+function kartaOkand(rubrik,fel){return '<li class="karta-rad"><span class="chip fel">Okänt</span><b>'+esc(rubrik)+'</b><span class="dampad">'+esc(fel)+'</span></li>';}
+function kartaNy(m){return m?' <span class="karta-ny">'+(m===KARTA.migration?'ny · ':'')+esc(m)+'</span>':'';}
+function kartaOppna(k){return (kartaInstr.data||[]).filter(i=>i.kort===k&&(i.status==='ny'||i.status==='pagar')).length;}
+// Registrerar ett kort och ger attributen som gör det klickbart.
+function kartaReg(k,o){kartaKort[k]=o;const n=kartaOppna(k);
+ return ' data-karta-kort="'+esc(k)+'" role="button" tabindex="0" aria-haspopup="dialog" aria-label="'+esc(o.rubrik)+': öppna"'+(n?' data-till-claude="'+n+'"':'');}
+function kartaMarke(k){const n=kartaOppna(k);return n?'<span class="karta-till-claude">'+n+' till Claude</span>':'';}
+function kartaCell(c,s){
+ const namn=String(c.namn).split(':')[0];
+ const steg=s&&Number.isFinite(Number(s.steg))?'Steg '+s.steg+' · '+s.fas:'Steg okänt';
+ const grind=s?(s.grind_gron?'grinden till nästa steg är grön':(s.krav_uppfyllda+' av '+s.krav_antal+' krav uppfyllda för nästa steg')):'';
+ const k='cell:'+c.project_id;
+ const lage=steg+(grind?' · '+grind:'')+'. Budget '+kr(c.budget_sek)+', förbrukat '+kr(c.forbrukat_totalt_sek)+', verifierad intäkt '+kr(c.intakt_verifierad_sek)+'.';
+ return '<div class="karta-del projekt"'+kartaReg(k,{rubrik:namn,text:String(c.namn),lage,admin:'#projekt/'+c.project_id+'/styrning',adminText:'Öppna cellens Styrning',admin2:'#projekt/'+c.project_id+'/arbetsrum',admin2Text:'Arbetsrum',projekt:c.project_id})+'><b>'+esc(namn)+kartaMarke(k)+'</b>'
+  +'<span>'+esc(steg)+(grind?' · '+esc(grind):'')+'</span>'
+  +'<span>Budget '+kr(c.budget_sek)+' · förbrukat '+kr(c.forbrukat_totalt_sek)+' · intäkt '+kr(c.intakt_verifierad_sek)+'</span></div>';
+}
+function kartaRad(k,o,chip,chipKlass,under){
+ return '<li class="karta-rad klickbar"'+kartaReg(k,o)+'><span class="chip '+chipKlass+'">'+esc(chip)+'</span><b>'+esc(o.rubrik)+kartaMarke(k)+'</b>'+(under?'<span class="dampad">'+esc(under)+'</span>':'')+'</li>';
+}
+async function vyKarta(){
+ const vy=$('vy');
+ const [ko,road,audit,celler,styr,felko,hand,instr]=await Promise.all([
+  kartaLas(()=>lasBeslutsko()),kartaLas(()=>lasRoadmap()),kartaLas(()=>lasAudit()),kartaLas(()=>lasCeller()),
+  kartaLas(()=>lasVy('zeus_cell_styrning',KARTA_V3.styrning,q=>q.limit(50))),
+  kartaLas(()=>lasVy('zeus_felko',KARTA_V3.felko,q=>q.order('felko_at',{ascending:false}).limit(50))),
+  kartaLas(()=>lasHandelser(6)),
+  kartaLas(()=>lasVy('zeus_claude_instruktioner',KARTA_V3.instr,q=>q.order('skapad_at',{ascending:false}).limit(200)))]);
+ kartaInstr=instr.fel?{data:[],fel:instr.fel}:instr;
+ kartaKort={};
+ const styrMap=Object.fromEntries((styr.data||[]).map(s=>[s.project_id,s]));
+ let h='<p class="dampad karta-stampel">Ritningen gäller till och med migration '+esc(KARTA.migration)+' ('+esc(KARTA.datum)+'). Läget läses ur databasen nu. Klicka på ett kort för att administrera det eller säga till Claude vad som ska göras.</p>';
+
+ h+='<section class="karta-lage" aria-label="Läget nu">';
+ // Väntar på dig
+ h+='<div class="kort"><h2>Väntar på dig</h2><ul class="karta-lista">';
+ if(ko.fel)h+=kartaOkand('Beslutskön',ko.fel);
+ else if(!ko.data.length)h+='<li class="karta-rad"><span class="dampad">Inget väntar på dig just nu.</span></li>';
+ else h+=sorteraKo(ko.data).slice(0,6).map(r=>kartaRad('beslut:'+r.id,{rubrik:r.rubrik,text:r.beskrivning||'',lage:(r.prioritet==='hog'?'Hög prioritet. ':'')+(r.forfaller_at?'Svara senast '+tid(r.forfaller_at)+'.':'')+(r.belopp_sek!=null&&r.belopp_sek!==''?' Belopp '+kr(r.belopp_sek)+'.':''),admin:'#beslut',adminText:'Svara i beslutskön',projekt:r.project_id||null},
+   r.niva==='projekt'?String(r.projekt||'Projekt').split(':')[0]:'Zeus',r.prioritet==='hog'?'hog':r.niva==='projekt'?'projekt':'zeus',r.forfaller_at?'Svara senast '+tid(r.forfaller_at):'')).join('')
+   +(ko.data.length>6?'<li class="karta-rad"><a href="#beslut">'+(ko.data.length-6)+' till i beslutskön →</a></li>':'');
+ h+='</ul></div>';
+ // Pågår
+ h+='<div class="kort"><h2>Pågår</h2><ul class="karta-lista">';
+ if(road.fel)h+=kartaOkand('Roadmap',road.fel);
+ else{const p=road.data.filter(r=>r.kolumn==='pagar').sort((a,b)=>a.ordning-b.ordning);
+  h+=p.length?p.map(r=>kartaRad('roadmap:'+kartaNyckel(r.rubrik),{rubrik:r.rubrik,text:[r.detalj,r.ref].filter(Boolean).join(' · '),lage:'Pågår enligt roadmapen.',admin:r.niva==='projekt'&&r.project_id?'#projekt/'+r.project_id+'/roadmap':'#zeus/roadmap',adminText:'Öppna roadmapen',projekt:r.project_id||null},r.niva==='projekt'?'Projekt':'Zeus',r.niva==='projekt'?'projekt':'zeus',r.detalj)).join('')
+   :'<li class="karta-rad"><span class="dampad">Inget pågår i roadmapen.</span></li>';}
+ if(felko.fel)h+=kartaOkand('Felkön',felko.fel);
+ else if(felko.data.length)h+=kartaRad('felko',{rubrik:felko.data.length+' uppdrag i felkön',text:felko.data.slice(0,5).map(f=>(f.arbetsyta||'')+': '+String(f.mal||f.id).slice(0,90)).join('\n'),lage:'Stoppvakten frågar dig om varje uppdrag i beslutskön.',admin:'#zeus',adminText:'Öppna felkön i Läge och drift'},'Fastnat','fel','Stoppvakten frågar dig om dem i beslutskön.');
+ if(audit.data){const roda=audit.data.filter(a=>a.lage==='fel');
+  if(roda.length)h+=kartaRad('audit',{rubrik:roda.map(a=>a.rubrik).join(', '),text:roda.map(a=>a.rubrik+': '+a.bevis).join('\n'),lage:'Röd i audit.',admin:'#zeus/roadmap',adminText:'Öppna Roadmap och audit'},'Rött','fel','');}
+ h+='</ul></div>';
+ // Runt hörnet
+ h+='<div class="kort"><h2>Runt hörnet</h2><ul class="karta-lista">';
+ if(road.fel)h+=kartaOkand('Roadmap',road.fel);
+ else{const p=road.data.filter(r=>r.kolumn==='planerat').sort((a,b)=>a.ordning-b.ordning).slice(0,6);
+  h+=p.length?p.map(r=>kartaRad('roadmap:'+kartaNyckel(r.rubrik),{rubrik:r.rubrik,text:[r.detalj,r.ref].filter(Boolean).join(' · '),lage:'Planerat enligt roadmapen.',admin:r.niva==='projekt'&&r.project_id?'#projekt/'+r.project_id+'/roadmap':'#zeus/roadmap',adminText:'Öppna roadmapen',projekt:r.project_id||null},r.niva==='projekt'?'Projekt':'Zeus',r.niva==='projekt'?'projekt':'zeus',r.detalj)).join('')
+   :'<li class="karta-rad"><span class="dampad">Inget planerat i roadmapen.</span></li>';}
+ h+='</ul></div></section>';
+
+ // Ritningen
+ h+='<section class="kort"><h2>Ritningen</h2><p class="dampad">Fyra våningar. Allt som bestämmer ligger i databasen. Allt som kostar pengar går genom Växeln. Allt som bygger körs i molnet, inte på din dator.</p><div class="karta-ritning">';
+ for(const v of KARTA.vaningar){
+  h+='<div class="karta-vaning '+v.niva+'"><div class="karta-namn"><span class="karta-etikett">'+esc(v.namn)+'</span><span class="dampad">'+esc(v.text)+'</span></div><div class="karta-delar">';
+  h+=v.delar.map(([k,rub,txt,admin,mig])=>'<div class="karta-del '+v.niva+'"'+kartaReg(k,{rubrik:rub,text:txt,lage:'',admin,adminText:'Administrera'})+'><b>'+esc(rub)+kartaNy(mig)+kartaMarke(k)+'</b><span>'+esc(txt)+'</span></div>').join('');
+  if(v.celler){
+   if(celler.fel)h+='<div class="karta-del projekt"><b>Cellerna kunde inte läsas</b><span>'+esc(celler.fel)+'</span></div>';
+   else{h+=celler.data.filter(c=>c.niva==='projekt').map(c=>kartaCell(c,styrMap[c.project_id])).join('')
+    +'<div class="karta-del projekt tom-cell"'+kartaReg('ny-cell',{rubrik:'Nästa cell',text:'Uppstår när du godkänner ett idékort. Får mandat, budget och eget repo.',lage:'',admin:'#ideer',adminText:'Öppna idéerna'})+'><b>Nästa cell'+kartaMarke('ny-cell')+'</b><span>Uppstår när du godkänner ett idékort. Får mandat, budget och eget repo.</span></div>';}
+  }
+  h+='</div>'+(v.pilar?'<p class="karta-pilar">'+v.pilar.map(p=>'<span>'+(p.startsWith('↑')?'':'↓ ')+esc(p)+'</span>').join('')+'</p>':'')+'</div>';
+ }
+ h+='</div></section>';
+
+ // Ett ärendes väg
+ h+='<section class="kort"><h2>Ett ärendes väg</h2><p class="dampad">Från idé till intäkt. Orange kant betyder att det är du som säger ja.</p><ol class="karta-vag">'
+  +KARTA.vag.map(([n,u,ja])=>'<li'+(ja?' class="ja"':'')+'><b>'+esc(n)+'</b><span>'+esc(u)+'</span></li>').join('')+'</ol></section>';
+
+ // Skyddsnät
+ h+='<section class="kort"><h2>Skyddsnäten</h2><div class="karta-nat">'+KARTA.nat.map(([k,r,t,admin])=>'<div class="karta-del nat"'+kartaReg(k,{rubrik:r,text:t,lage:'',admin,adminText:'Administrera'})+'><b>'+esc(r)+kartaMarke(k)+'</b><span>'+esc(t)+'</span></div>').join('')+'</div></section>';
+
+ // Till Claude: alla instruktioner som inte är avslutade, och de senast avslutade.
+ h+='<section class="kort"><h2>Till Claude</h2>';
+ if(instr.fel)h+='<p class="dampad">Instruktionerna kunde inte läsas: '+esc(instr.fel)+'</p>';
+ else{const oppna=instr.data.filter(i=>i.status==='ny'||i.status==='pagar'),klara=instr.data.filter(i=>i.status!=='ny'&&i.status!=='pagar').slice(0,5);
+  h+=(oppna.length||klara.length)?'<ul class="karta-lista">'+oppna.concat(klara).map(i=>{const [t,kl]=KARTA_STATUS[i.status];return '<li class="karta-rad"><span class="chip '+kl+'">'+esc(t)+'</span><b>'+esc(i.rubrik)+': '+esc(i.text.slice(0,160))+'</b>'+(i.svar?'<span class="dampad">Claude: '+esc(i.svar.slice(0,240))+'</span>':'<span class="dampad">Skickad '+esc(tid(i.skapad_at))+'</span>')+'</li>';}).join('')+'</ul>'
+   :'<p class="dampad">Inga instruktioner ännu. Klicka på ett kort och skriv vad Claude ska göra.</p>';}
+ h+='</section>';
+
+ // Senast hänt
+ h+='<section class="kort"><h2>Senast hänt</h2>';
+ if(hand.fel)h+='<p class="dampad">Händelseloggen kunde inte läsas: '+esc(hand.fel)+'</p>';
+ else h+=hand.data.length?'<ul class="karta-lista">'+hand.data.map(e=>'<li class="karta-rad"><span class="dampad mono">'+esc(tid(e.tid))+'</span><b>'+esc(e.rubrik)+'</b>'+(e.detalj?'<span class="dampad">'+esc(String(e.detalj).slice(0,160))+'</span>':'')+'</li>').join('')+'</ul>':'<p class="dampad">Inget har hänt ännu.</p>';
+ h+='</section>';
+ h+='<aside class="karta-panel" id="kartaPanel" role="dialog" aria-modal="false" aria-labelledby="kartaPanelRubrik"'+(kartaOppen&&kartaKort[kartaOppen]?'':' hidden')+'>'+kartaPanelHtml()+'</aside>';
+ vy.innerHTML=h;
+}
+function kartaPanelHtml(){
+ const k=kartaOppen,o=k&&kartaKort[k];
+ if(!o)return '';
+ const tidigare=(kartaInstr.data||[]).filter(i=>i.kort===k).slice(0,5);
+ return '<div class="karta-panel-huvud"><h2 id="kartaPanelRubrik">'+esc(o.rubrik)+'</h2><button type="button" data-karta-stang>Stäng</button></div>'
+  +(o.text?'<p class="karta-panel-text">'+esc(o.text)+'</p>':'')
+  +(o.lage?'<p class="dampad">'+esc(o.lage)+'</p>':'')
+  +'<div class="rad karta-panel-lankar">'+(o.admin?'<a class="knapp-lank" href="'+esc(o.admin)+'">'+esc(o.adminText||'Administrera')+' →</a>':'')+(o.admin2?'<a class="knapp-lank" href="'+esc(o.admin2)+'">'+esc(o.admin2Text)+' →</a>':'')+'</div>'
+  +'<h3>Säg till Claude</h3><p class="dampad">Skriv vad som ska göras med det här. Claude läser det i nästa pass och svarar här. Drift, merge och kostnad kräver fortfarande ditt ja.</p>'
+  +(kartaInstr.fel?'<p class="dampad" role="alert">Instruktionerna kunde inte läsas; fältet är avstängt tills de kan det.</p>':'')
+  +'<label class="karta-dold" for="kartaText">Instruktion till Claude om '+esc(o.rubrik)+'</label>'
+  +'<textarea id="kartaText" rows="4" maxlength="4000" placeholder="Till exempel: Kör del 3 direkt när del 2 är mergad."'+(kartaLast||kartaSkickar||kartaInstr.fel?' disabled':'')+'>'+esc(kartaUtkast[k]||'')+'</textarea>'
+  +'<div class="rad"><button type="button" class="primar" data-karta-skicka'+(kartaLast||kartaSkickar||kartaInstr.fel?' disabled':'')+'>'+(kartaSkickar?'Skickar…':'Skicka till Claude')+'</button></div>'
+  +'<p class="dampad" role="status" id="kartaStatus">'+esc(kartaMeddelande)+'</p>'
+  +(tidigare.length?'<h3>Tidigare om det här kortet</h3><ul class="karta-lista">'+tidigare.map(i=>{const [t,kl]=KARTA_STATUS[i.status];return '<li class="karta-rad"><span class="chip '+kl+'">'+esc(t)+'</span><b>'+esc(i.text.slice(0,200))+'</b>'+(i.svar?'<span class="dampad">Claude: '+esc(i.svar)+'</span>':'<span class="dampad">Skickad '+esc(tid(i.skapad_at))+'</span>')+'</li>';}).join('')+'</ul>':'');
+}
+function kartaRitaPanel(){const p=$('kartaPanel');if(!p)return;const o=kartaOppen&&kartaKort[kartaOppen];p.hidden=!o;p.innerHTML=o?kartaPanelHtml():'';}
+function kartaOppnaKort(k){if(!kartaKort[k])return;if(kartaOppen!==k)kartaMeddelande='';kartaOppen=k;kartaRitaPanel();$('kartaText')?.focus?.();}
+async function kartaSkicka(){
+ const k=kartaOppen,o=k&&kartaKort[k];
+ if(!o||kartaSkickar||kartaLast||kartaInstr.fel)return;
+ const text=String($('kartaText')?.value??kartaUtkast[k]??'').trim();
+ if(text.length<3){kartaMeddelande='Skriv minst tre tecken.';kartaRitaPanel();return;}
+ const args={p_kort:k,p_rubrik:String(o.rubrik).slice(0,200),p_text:text.slice(0,4000),p_request_id:crypto.randomUUID()};
+ if(o.projekt)args.p_project_id=o.projekt;
+ if(args.p_rubrik.length<2)args.p_rubrik='Kort';
+ if(!schemaCheck(KARTA_V3.skapaArgs,args)){kartaMeddelande='Instruktionen följer inte kontraktet och skickades inte.';kartaRitaPanel();return;}
+ if(!confirm('Skicka instruktionen till Claude?\n\n'+o.rubrik+': '+text.slice(0,300)))return;
+ kartaSkickar=true;kartaMeddelande='';kartaRitaPanel();
+ let svar=null,fel=null;
+ try{const r=await sb.rpc('zeus_claude_instruktion_skapa',args);svar=r.data;fel=r.error;}catch(e){fel=e;}
+ kartaSkickar=false;
+ if(fel||!schemaCheck(KARTA_V3.skapaSvar,svar)){kartaLast=true;kartaMeddelande='Det gick inte att bekräfta att instruktionen sparades. Uppdatera sidan och kontrollera listan Till Claude innan du skickar igen.';kartaRitaPanel();return;}
+ delete kartaUtkast[k];kartaMeddelande='Skickat. Claude läser det i nästa pass och svarar här.';
+ await vyKarta();
+}
+document.addEventListener('click',e=>{
+ const t=e.target;if(!t?.closest)return;
+ if(t.closest('[data-karta-stang]')){kartaOppen=null;kartaMeddelande='';kartaRitaPanel();return;}
+ if(t.closest('[data-karta-skicka]')){kartaSkicka();return;}
+ if(t.closest('a,button,textarea,#kartaPanel'))return;
+ const kort=t.closest('[data-karta-kort]');if(kort)kartaOppnaKort(kort.dataset.kartaKort);
+});
+document.addEventListener('keydown',e=>{
+ const t=e.target;
+ if(e.key==='Escape'&&kartaOppen){kartaOppen=null;kartaRitaPanel();return;}
+ if((e.key==='Enter'||e.key===' ')&&t?.dataset?.kartaKort&&!t.closest?.('#kartaPanel')){e.preventDefault();kartaOppnaKort(t.dataset.kartaKort);}
+});
+document.addEventListener('input',e=>{if(e.target?.id==='kartaText'&&kartaOppen)kartaUtkast[kartaOppen]=e.target.value;});

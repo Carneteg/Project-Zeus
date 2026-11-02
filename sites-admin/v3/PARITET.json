@@ -946,6 +946,15 @@
    "niva": "projekt",
    "skiva": 4,
    "status": "byggd"
+  },
+  {
+   "id": "spec.zeus-just-nu",
+   "funktion": "Zeus just nu: ritningen över Zeus, läget och klickbara kort med Administrera och Säg till Claude",
+   "idag": "",
+   "ny": "#karta",
+   "niva": "global",
+   "skiva": 5,
+   "status": "byggd"
   }
  ]
 }

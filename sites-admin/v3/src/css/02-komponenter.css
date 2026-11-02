@@ -250,3 +250,53 @@ table.pf-tabell tbody tr{cursor:pointer}table.pf-tabell tbody tr:hover{backgroun
 .arb-tidslinje{border-top:1px solid var(--kant);padding-top:8px}
 .arb-teknik{font-size:13px;margin:6px 0}.arb-teknik dt{color:var(--dampad);font-size:12px}.arb-teknik dd{margin:0 0 6px;white-space:pre-wrap}
 .arb-url{font-size:12px;word-break:break-all}
+/* ---------- Zeus just nu (56-karta.js) ---------- */
+.karta-stampel{margin-top:4px;font-size:13px}
+.karta-lage{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
+.karta-lage .kort{margin-top:0}
+.karta-lista{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.karta-rad{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:start;min-width:0}
+.karta-rad>.dampad,.karta-rad>span:not(.chip){grid-column:2;font-size:13px}
+.karta-rad b{min-width:0;overflow-wrap:anywhere}
+.karta-lank{display:inline-block;margin-top:10px;font-size:14px;font-weight:600}
+.karta-ritning{display:grid;margin-top:8px}
+.karta-vaning{display:grid;grid-template-columns:180px 1fr;gap:8px 18px;padding:16px 0;border-top:1px solid var(--kant)}
+.karta-vaning:first-child{border-top:0}
+.karta-namn{display:grid;align-content:start;gap:4px;font-size:13.5px}
+.karta-etikett{justify-self:start;font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;padding:3px 8px;border-radius:var(--radie-s);background:var(--yta-2);color:var(--text)}
+.karta-vaning.du .karta-etikett{background:var(--varning-bg);color:var(--varning)}
+.karta-vaning.zeus .karta-etikett,.karta-vaning.moln .karta-etikett{background:var(--zeus-bg);color:var(--zeus)}
+.karta-vaning.projekt .karta-etikett{background:var(--projekt-bg);color:var(--projekt)}
+.karta-delar{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;min-width:0}
+.karta-del{display:grid;align-content:start;gap:3px;padding:10px 12px;border:1px solid var(--kant);border-left:3px solid var(--kant);border-radius:var(--radie-s);background:var(--yta);color:var(--text);text-decoration:none;min-width:0}
+.karta-del span{font-size:13.5px;color:var(--dampad)}
+a.karta-del:hover,a.karta-del:focus-visible{border-color:var(--lank)}
+.karta-del.du{border-left-color:var(--varning)}
+.karta-del.zeus,.karta-del.moln{border-left-color:var(--zeus)}
+.karta-del.projekt{border-left-color:var(--projekt)}
+.karta-del.nat{border-left-color:var(--fel)}
+.karta-del.tom-cell{border-style:dashed;border-left-style:dashed}
+.karta-ny{font-family:var(--mono);font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:var(--radie-s);background:var(--zeus-bg);color:var(--zeus);vertical-align:1px}
+.karta-pilar{grid-column:2;display:flex;flex-wrap:wrap;gap:6px 18px;margin:2px 0 0;font-size:13px;color:var(--dampad)}
+.karta-vag{list-style:none;counter-reset:steg;display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0;padding:0}
+.karta-vag li{counter-increment:steg;flex:1 1 150px;position:relative;padding:8px 10px 8px 32px;border:1px solid var(--kant);border-radius:var(--radie-s);background:var(--yta);display:grid;gap:2px;min-width:0}
+.karta-vag li::before{content:counter(steg);position:absolute;left:10px;top:8px;font-family:var(--mono);font-size:12px;color:var(--dampad)}
+.karta-vag li span{font-size:13px;color:var(--dampad)}
+.karta-vag li.ja{border-color:var(--varning)}
+.karta-vag li.ja::before{color:var(--varning)}
+.karta-nat{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:10px}
+@media (max-width:760px){.karta-vaning{grid-template-columns:1fr}.karta-pilar{grid-column:1}}
+[data-karta-kort]{cursor:pointer}
+[data-karta-kort]:hover{border-color:var(--lank)}
+[data-karta-kort]:focus-visible{outline:2px solid var(--lank);outline-offset:2px}
+.karta-rad.klickbar{padding:6px 8px;margin:0 -8px;border-radius:var(--radie-s);border:1px solid transparent}
+.karta-rad.klickbar:hover{background:var(--yta-2)}
+.karta-till-claude{display:inline-block;margin-left:6px;font-family:var(--mono);font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:var(--radie-s);background:var(--varning-bg);color:var(--varning);vertical-align:1px}
+.karta-dold{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.karta-panel{position:fixed;z-index:30;top:calc(16px + env(safe-area-inset-top,0px));right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(440px,calc(100vw - 32px));overflow:auto;padding:18px;background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie);box-shadow:0 12px 40px rgba(0,0,0,.18);display:grid;align-content:start;gap:10px}
+.karta-panel-huvud{display:flex;gap:10px;align-items:start;justify-content:space-between}
+.karta-panel-huvud h2{margin:0;font-size:18px}
+.karta-panel-text{white-space:pre-line;margin:0}
+.karta-panel h3{margin:8px 0 0;font-size:15px}
+.karta-panel textarea{width:100%;min-height:96px;padding:10px;border:1px solid var(--kant);border-radius:var(--radie-s);background:var(--bg);resize:vertical}
+@media (max-width:760px){.karta-panel{top:auto;left:calc(12px + env(safe-area-inset-left,0px));right:calc(12px + env(safe-area-inset-right,0px));width:auto;max-height:80vh}}

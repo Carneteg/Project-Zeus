@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_claude_instruktion_skapa.response.v1.json",
+  "title": "RPC zeus_claude_instruktion_skapa(): svar",
+  "description": "Instruktionen och om den var ny.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "kort",
+    "status",
+    "ny"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "kort": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9:_/.-]{1,119}$"
+    },
+    "status": {
+      "enum": [
+        "ny",
+        "pagar",
+        "klar",
+        "avbojd"
+      ]
+    },
+    "ny": {
+      "type": "boolean"
+    }
+  }
+}

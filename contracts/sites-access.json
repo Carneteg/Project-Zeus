@@ -69,7 +69,8 @@
     "zeus_steg_begar": "rpc/zeus_steg_begar.args.schema.json",
     "zeus_steg_verkstall": "rpc/zeus_steg_verkstall.args.schema.json",
     "zeus_trad_skapa": "rpc/zeus_trad_skapa.args.schema.json",
-    "zeus_trad_skicka": "rpc/zeus_trad_skicka.args.schema.json"
+    "zeus_trad_skicka": "rpc/zeus_trad_skicka.args.schema.json",
+    "zeus_claude_instruktion_skapa": "rpc/zeus_claude_instruktion_skapa.args.schema.json"
   },
   "functions": {
     "nyckelkontroll": "nyckelkontroll/request.schema.json",
@@ -167,7 +168,8 @@
     "zeus_initiativ",
     "zeus_trad_status",
     "zeus_trad_meddelanden",
-    "zeus_trad_korningar"
+    "zeus_trad_korningar",
+    "zeus_claude_instruktioner"
   ],
   "forbidden": [
     "zeus_secrets",
