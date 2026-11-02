@@ -41,4 +41,12 @@ for (const idn of ['toast', 'meny', 'vy', 'inloggning', 'epost', 'losenord', 'lo
   assert(html.includes('id="' + idn + '"'), `#${idn} finns`);
 const layout = read('v3/src/layout.html');
 assert(!/style="/.test(layout), 'inga stilattribut i layouten');
+// v3 är standard (Tobias 2026-11-02): / går till /v3/, den gamla sidan nås på /v2/, och inga länkar pekar på den gamla roten.
+const vercel = JSON.parse(read('vercel.json'));
+assert.deepEqual(vercel.redirects, [{ source: '/', destination: '/v3/', permanent: false }], '/ går till /v3/ (tillfällig omdirigering)');
+for (const k of ['/v2', '/v2/']) assert(vercel.rewrites.some((r) => r.source === k && r.destination === '/index.html'), k + ' visar den gamla sidan');
+assert(!/href="\/#/.test(html) && !/'\/#[a-z]/.test(html), 'v3 länkar inte till den gamla roten /#…');
+assert(html.includes("'/v2/#tasks'") && html.includes('href="/v2/'), 'v3 länkar till den gamla sidan på /v2/');
+const gammal = read('index.html');
+assert(gammal.includes('new URL("/v2/", window.location.href)'), 'den gamla sidans inloggningslänk leder tillbaka till /v2/');
 console.log('test-v3-nav: ok');

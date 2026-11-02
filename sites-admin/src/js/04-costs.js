@@ -189,7 +189,7 @@ $("sendlink").onclick = async () => {
   const email = $("email").value.trim();
   if (!email) { $("loginmsg").textContent = "Ange din e-post först."; return; }
   await authRequest("sendlink", () => sb.auth.signInWithOtp({
-    email, options: { shouldCreateUser: false, emailRedirectTo: new URL("/", window.location.href).href }
+    email, options: { shouldCreateUser: false, emailRedirectTo: new URL("/v2/", window.location.href).href }
   }), "Om adressen hör till ditt Zeus-konto skickas en länk. Öppna den senaste länken i inkorgen.");
 };
 $("signout").onclick = async () => { await sb.auth.signOut(); location.reload(); };

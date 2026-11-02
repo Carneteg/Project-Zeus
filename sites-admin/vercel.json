@@ -23,5 +23,22 @@
         }
       ]
     }
+  ],
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/v3/",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/v2",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/v2/",
+      "destination": "/index.html"
+    }
   ]
 }
