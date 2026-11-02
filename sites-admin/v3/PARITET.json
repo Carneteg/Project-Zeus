@@ -17,7 +17,7 @@
    "ny": "#hem",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "oversikt.tre-siffror",
@@ -62,7 +62,7 @@
    "ny": "#hem",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "oversikt.nasta-schema",
@@ -80,7 +80,7 @@
    "ny": "#hem",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "hem.bestall",
@@ -89,7 +89,7 @@
    "ny": "#hem",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "uppdrag.live-styrning",
@@ -134,7 +134,7 @@
    "ny": "#beslut",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "uppdrag.eskaleringar",
@@ -143,7 +143,7 @@
    "ny": "#beslut",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "uppdrag.nytt-forslag",
@@ -387,7 +387,7 @@
    "ny": "#projekt/drift",
    "niva": "projekt",
    "skiva": 7,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.paus",
@@ -450,7 +450,7 @@
    "ny": "#projekt/underhuven",
    "niva": "projekt",
    "skiva": 6,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.huvud",
@@ -495,7 +495,7 @@
    "ny": "#projekt/underhuven",
    "niva": "projekt",
    "skiva": 6,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.lagg-till",
@@ -522,7 +522,7 @@
    "ny": "#projekt/underhuven",
    "niva": "projekt",
    "skiva": 6,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.board",
@@ -531,7 +531,7 @@
    "ny": "#beslut",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "byggkarta.vy",
@@ -594,7 +594,7 @@
    "ny": "#ekonomi",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "pengar.budget",
@@ -621,16 +621,16 @@
    "ny": "#ekonomi",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "pengar.budgetbegaran",
    "funktion": "Budgetbegäran (zeus_budget_besluta, zeus_budget_sank)",
    "idag": "#pengar",
-   "ny": "#beslut",
+   "ny": "#ekonomi",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "pengar.zeus-separat",
@@ -720,7 +720,7 @@
    "ny": "#beslut",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "system.utveckla",

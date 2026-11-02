@@ -62,7 +62,7 @@ function setup(data) {
   assert(h.indexOf(U(2)) < h.indexOf(U(3)) && h.indexOf(U(3)) < h.indexOf(U(1)), 'kön sorteras');
   assert(h.includes('Alla · 3') && h.includes('Projekt · 1') && h.includes('Zeus · 2'), 'filtren räknar per nivå');
   assert(!h.includes('<b>Byggorder</b>') && h.includes('&lt;b&gt;Byggorder'), 'rubriken escapas');
-  assert(h.includes('href="/v2/#tasks"'), 'en eskalering besvaras i den gamla sidan på /v2/');
+  assert(!h.includes('/v2/#tasks'), 'eskaleringar besvaras i v3, inte i den gamla sidan');
   assert.equal((h.match(/data-svar="ja"/g) || []).length, 2, 'bara ägarbeslut får Ja/Nej här');
 
   // Svar: bara zeus_agarbeslut_svara, med argument som följer kontraktet.

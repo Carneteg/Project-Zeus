@@ -194,27 +194,30 @@ const UTV_RAD_STATUS={vantar:'I kö',experterna:'Expertskills arbetar',domaren:'
 const utvTillgangligaSkills=k=>k.filter(s=>s.roll==='expert'&&s.aktiv&&s.tillatna_arbetsytor.includes('zeus'));
 let utvForslagOsaker=false;
 const utvFalt=(namn,etikett,falt)=>'<label for="'+namn+'">'+esc(etikett)+'</label>'+falt.replace('<input','<input id="'+namn+'"').replace('<textarea','<textarea id="'+namn+'"');
-function utvBestallningKort(r){
+// pref ger knapparnas data-attribut: utv här, lev i beslutskön (58-leverans.js).
+function utvBestallningKort(r,pref='utv'){
+ return '<article class="beslut niva-zeus"><div class="huvud"><span class="chip '+(r.status==='levererad'?'projekt':['eskalerad','vantar_godkannande'].includes(r.status)?'hog':'zeus')+'">'+esc(UTV_BEST_STATUS[r.status]||'Okänd status')+'</span><b>'+esc(r.titel||'Beställning')+'</b><span class="nar">'+esc(tid(r.updated_at))+'</span></div><div class="kropp">'+utvBestallningInnehall(r,pref)+'</div></article>';
+}
+function utvBestallningInnehall(r,pref='utv'){
  const aktiv=!['levererad','stoppad'].includes(r.status),godkann=r.status==='vantar_godkannande'&&r.bedomning_id&&r.sha,starta=r.status==='godkand'&&r.godkannande_id&&r.godkannande_status==='giltig',andra=['vantar_godkannande','eskalerad'].includes(r.status);
  const id=esc(r.bestallning_id),budget=esc(r.budget_sek!=null?r.budget_sek:'10');
- let h='<article class="beslut niva-zeus"><div class="huvud"><span class="chip '+(r.status==='levererad'?'projekt':['eskalerad','vantar_godkannande'].includes(r.status)?'hog':'zeus')+'">'+esc(UTV_BEST_STATUS[r.status]||'Okänd status')+'</span><b>'+esc(r.titel||'Beställning')+'</b><span class="nar">'+esc(tid(r.updated_at))+'</span></div><div class="kropp">'
-  +'<p class="dampad">'+esc((r.ronder||0)+' / '+(r.ronder_max||'–')+' ronder · förbrukat '+kr(r.forbrukat_sek))+'</p>';
+ let h='<p class="dampad">'+esc((r.ronder||0)+' / '+(r.ronder_max||'–')+' ronder · förbrukat '+kr(r.forbrukat_sek))+'</p>';
  if(r.utlatande_kod)h+='<p>Rådets rekommendation: <b>'+esc(r.utlatande_kod)+'</b>'+(r.sakerhet?' · säkerhet '+esc(r.sakerhet):'')+'</p>';
  if(r.godkannande_status)h+='<p>Bygggodkännande: <b>'+(r.godkannande_status==='giltig'?'giltigt':'återkallat')+'</b>'+(r.budget_sek!=null?' · budget '+esc(kr(r.budget_sek)):'')+'</p>';
  if(r.branch||r.commit_sha)h+='<p>Leverans: '+esc(r.branch||'gren saknas')+' · <code>'+esc(r.commit_sha||'commit saknas')+'</code>'+(r.tester_ok===true?' · tester gröna':r.tester_ok===false?' · tester röda':'')+'</p>';
- if(godkann)h+='<details><summary>Godkänn exakt version</summary><form class="formular" data-utv-form="godkann" data-id="'+esc(r.bedomning_id)+'" data-sha="'+esc(r.sha)+'"><p class="dampad">Version '+esc(String(r.utlatande_version||'–'))+' · SHA <code class="utv-sha">'+esc(r.sha)+'</code></p>'
+ if(godkann)h+='<details><summary>Godkänn exakt version</summary><form class="formular" data-'+pref+'-form="godkann" data-id="'+esc(r.bedomning_id)+'" data-sha="'+esc(r.sha)+'"><p class="dampad">Version '+esc(String(r.utlatande_version||'–'))+' · SHA <code class="utv-sha">'+esc(r.sha)+'</code></p>'
   +'<label>Omfattning (vad ska byggas?)<textarea name="omfattning" minlength="10" maxlength="4000" required></textarea></label><label>Budget (kr)<input name="budget" type="number" min="0.01" max="500" step="0.01" value="'+budget+'" required></label>'
   +'<label>Motivering (krävs när rådet inte säger KÖR)<textarea name="motivering" maxlength="2000"></textarea></label><div class="rad"><button type="submit" class="primar">Godkänn versionen</button></div></form></details>';
- if(starta)h+='<details><summary>Starta godkänt bygge</summary><form class="formular" data-utv-form="starta" data-id="'+esc(r.godkannande_id)+'"><label>Mål (vad ska levereras?)<textarea name="mal" minlength="10" maxlength="4000" required></textarea></label><label>Budget för detta bygge (kr)<input name="budget" type="number" min="0.01" max="500" step="0.01" value="'+budget+'" required></label><div class="rad"><button type="submit" class="primar">Starta bygge</button></div></form></details>';
- if(andra)h+='<details><summary>Ändra och starta ny granskningsrond</summary><form class="formular" data-utv-form="andra" data-id="'+id+'"><label>Ny fråga till rådet<textarea name="fraga" minlength="10" maxlength="4000" required></textarea></label><div class="rad"><button type="submit">Starta ny rond</button></div></form></details>';
- const knappar=(r.godkannande_id&&r.godkannande_status==='giltig'?'<button type="button" data-utv-atgard="aterkalla" data-id="'+esc(r.godkannande_id)+'">Återkalla bygggodkännande</button>':'')+(aktiv?'<button type="button" class="farlig" data-utv-atgard="stoppa" data-id="'+id+'">Stoppa beställningen</button>':'');
- return h+(knappar?'<div class="rad">'+knappar+'</div>':'')+'</div></article>';
+ if(starta)h+='<details><summary>Starta godkänt bygge</summary><form class="formular" data-'+pref+'-form="starta" data-id="'+esc(r.godkannande_id)+'"><label>Mål (vad ska levereras?)<textarea name="mal" minlength="10" maxlength="4000" required></textarea></label><label>Budget för detta bygge (kr)<input name="budget" type="number" min="0.01" max="500" step="0.01" value="'+budget+'" required></label><div class="rad"><button type="submit" class="primar">Starta bygge</button></div></form></details>';
+ if(andra)h+='<details><summary>Ändra och starta ny granskningsrond</summary><form class="formular" data-'+pref+'-form="andra" data-id="'+id+'"><label>Ny fråga till rådet<textarea name="fraga" minlength="10" maxlength="4000" required></textarea></label><div class="rad"><button type="submit">Starta ny rond</button></div></form></details>';
+ const knappar=(r.godkannande_id&&r.godkannande_status==='giltig'?'<button type="button" data-'+pref+'-atgard="aterkalla" data-id="'+esc(r.godkannande_id)+'">Återkalla bygggodkännande</button>':'')+(aktiv?'<button type="button" class="farlig" data-'+pref+'-atgard="stoppa" data-id="'+id+'">Stoppa beställningen</button>':'');
+ return h+(knappar?'<div class="rad">'+knappar+'</div>':'');
 }
 function ritaRadet(d){
  let h='<section class="kort" id="radet"><h2>Förslag och rådet</h2><p class="dampad">Förslag → expertgranskningar och ronder → Styrelsen → ditt versionsgodkännande → bygge och leverans. Zeus startar inget bygge utan ditt versionsbundna godkännande och budget.</p>';
  if(d.bestallning.fel)h+='<p class="tom" role="alert">'+esc(d.bestallning.fel)+'. Beställningarna är okända, inte tomma.</p>';
  else{const synliga=d.bestallning.data.filter(r=>r.status!=='stoppad');
-  h+='<h3>Beställningar · '+synliga.length+'</h3>'+(synliga.length?synliga.map(utvBestallningKort).join(''):'<p class="dampad">Inga beställningar. Lämna ett nytt förslag nedan.</p>');}
+  h+='<h3>Beställningar · '+synliga.length+'</h3>'+(synliga.length?synliga.map(r=>utvBestallningKort(r)).join(''):'<p class="dampad">Inga beställningar. Lämna ett nytt förslag nedan.</p>');}
  h+=delkort('Öppna eskaleringar',d.eskalering,rader=>rader.map(r=>'<article class="beslut niva-zeus"><div class="huvud"><span class="chip hog">'+esc(UTV_ESK[r.kod]||r.kod)+'</span><b>'+esc(r.titel)+'</b><span class="nar">'+esc(tid(r.created_at))+'</span></div><div class="kropp"><p>'+esc(r.fraga)+'</p><div class="rad"><button type="button" data-utv-atgard="fortsatt" data-id="'+esc(r.eskalering_id)+'">Fortsätt enligt reglerna</button><button type="button" class="farlig" data-utv-atgard="esk-stoppa" data-id="'+esc(r.eskalering_id)+'">Stoppa</button></div></div></article>').join(''),'Inga öppna eskaleringar.');
  h+='<p class="dampad" role="status" id="utvRadStatus"></p>';
  h+=delkort('Senaste utvärderingar',d.radStatus,rader=>'<ul class="utv-lista">'+[...rader].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).slice(0,5).map(r=>'<li><b>'+esc(String(r.fraga).slice(0,160))+'</b><span class="dampad">'+esc((r.status==='klar'?(r.domare_status==='completed'?'Utlåtande klart':'Avslutat, kontrollera resultatet'):UTV_RAD_STATUS[r.status]||r.status)+' · '+tid(r.created_at))+'</span>'+(r.utlatande?'<details><summary>Rådets utlåtande</summary><p class="utv-text">'+esc(r.utlatande)+'</p></details>':'')+(r.utlatande_fil?'<span class="dampad">Hela utlåtandet: <code>'+esc(r.utlatande_fil)+'</code></span>':'')+'</li>').join('')+'</ul>','Inga utvärderingar startade ännu.');
@@ -331,7 +334,7 @@ function ritaUtveckling(d){
 async function vyZeusUtveckling(){utvData=await lasUtveckling();ritaUtveckling(utvData);}
 // ---------- skrivningar: kontrollerade argument, ägarens bekräftelse, klart först när databasen svarat ----------
 const utvUpptagen=new Set();
-async function utvSkriv(nyckel,{rpc,args,argsSchema,svarSchema,fraga,lyckat,statusId,svarOk}){
+async function utvSkriv(nyckel,{rpc,args,argsSchema,svarSchema,fraga,lyckat,statusId,svarOk,efter=vyZeusUtveckling}){
  const meddela=t=>{const s=$(statusId);if(s)s.textContent=t;};
  if(utvUpptagen.has(nyckel))return false;
  if(!utvGiltig(argsSchema,args)){meddela('Fyll i fälten enligt kontraktet. Inget skickades.');return false;}
@@ -340,36 +343,36 @@ async function utvSkriv(nyckel,{rpc,args,argsSchema,svarSchema,fraga,lyckat,stat
  try{
   const {data,error}=await sb.rpc(rpc,args);
   if(error||!schemaCheck(svarSchema,data)||(svarOk&&!svarOk(data)))throw new Error();
-  toast(lyckat);await vyZeusUtveckling();return true;
+  toast(lyckat);await efter();return true;
  }catch{meddela('Beslutet kunde inte bekräftas. Uppdatera sidan och kontrollera läget innan du försöker igen.');return false;}
  finally{utvUpptagen.delete(nyckel);}
 }
-const utvBestallning=f=>utvData?.bestallning?.data?.find(f);
-async function utvAtgard(atgard,id){
- const st='utvRadStatus';
- if(atgard==='stoppa'){const r=utvBestallning(x=>x.bestallning_id===id&&!['levererad','stoppad'].includes(x.status));if(!r)return false;
-  return utvSkriv('stoppa:'+id,{rpc:'zeus_bestallning_stoppa',args:{p_id:id},argsSchema:UTV_V3.stoppaArgs,svarSchema:UTV_V3.stoppaSvar,svarOk:x=>x.bestallning_id===id,statusId:st,lyckat:'Beställningen är stoppad.',
+// kalla är datan som visas (utvData här, levData i beslutskön); efter ritar om den vy som skrev.
+const utvBestallning=(f,kalla=utvData)=>kalla?.bestallning?.data?.find(f);
+async function utvAtgard(atgard,id,kalla=utvData,efter=vyZeusUtveckling,st='utvRadStatus'){
+ if(atgard==='stoppa'){const r=utvBestallning(x=>x.bestallning_id===id&&!['levererad','stoppad'].includes(x.status),kalla);if(!r)return false;
+  return utvSkriv('stoppa:'+id,{rpc:'zeus_bestallning_stoppa',args:{p_id:id},argsSchema:UTV_V3.stoppaArgs,svarSchema:UTV_V3.stoppaSvar,efter,svarOk:x=>x.bestallning_id===id,statusId:st,lyckat:'Beställningen är stoppad.',
    fraga:'Stoppa beställningen "'+r.titel+'" för gott? En stoppad beställning kan inte återupptas; väntande arbete avbryts och en ny beställning behövs.'});}
- if(atgard==='aterkalla'){const r=utvBestallning(x=>x.godkannande_id===id&&x.godkannande_status==='giltig');if(!r)return false;
-  return utvSkriv('aterkalla:'+id,{rpc:'zeus_bygg_aterkalla',args:{p_godkannande_id:id},argsSchema:UTV_V3.aterkallaArgs,svarSchema:UTV_V3.aterkallaSvar,svarOk:x=>x.id===id,statusId:st,lyckat:'Bygggodkännandet är återkallat.',
+ if(atgard==='aterkalla'){const r=utvBestallning(x=>x.godkannande_id===id&&x.godkannande_status==='giltig',kalla);if(!r)return false;
+  return utvSkriv('aterkalla:'+id,{rpc:'zeus_bygg_aterkalla',args:{p_godkannande_id:id},argsSchema:UTV_V3.aterkallaArgs,svarSchema:UTV_V3.aterkallaSvar,efter,svarOk:x=>x.id===id,statusId:st,lyckat:'Bygggodkännandet är återkallat.',
    fraga:'Återkalla bygggodkännandet för "'+r.titel+'"? Inget nytt bygge kan startas på det.'});}
- if(atgard==='fortsatt'||atgard==='esk-stoppa'){const r=utvData?.eskalering?.data?.find(x=>x.eskalering_id===id);if(!r)return false;const svar=atgard==='fortsatt'?'fortsatt':'stoppa';
-  return utvSkriv('esk:'+id,{rpc:'zeus_eskalering_svara',args:{p_id:id,p_svar:svar,p_kommentar:null},argsSchema:UTV_V3.eskArgs,svarSchema:UTV_V3.eskSvar,svarOk:x=>x.eskalering_id===id&&x.svar===svar,statusId:st,
+ if(atgard==='fortsatt'||atgard==='esk-stoppa'){const r=kalla?.eskalering?.data?.find(x=>x.eskalering_id===id);if(!r)return false;const svar=atgard==='fortsatt'?'fortsatt':'stoppa';
+  return utvSkriv('esk:'+id,{rpc:'zeus_eskalering_svara',args:{p_id:id,p_svar:svar,p_kommentar:null},argsSchema:UTV_V3.eskArgs,svarSchema:UTV_V3.eskSvar,efter,svarOk:x=>x.eskalering_id===id&&x.svar===svar,statusId:st,
    lyckat:svar==='fortsatt'?'Eskaleringen är besvarad.':'Beställningen är stoppad.',fraga:svar==='fortsatt'?'Fortsätt "'+r.titel+'" enligt reglerna?':'Stoppa "'+r.titel+'"? Beställningen stoppas för gott.'});}
  return false;
 }
-async function utvFormular(form){
- const typ=form.dataset.utvForm,id=form.dataset.id,v=n=>String(form.querySelector?.('[name="'+n+'"]')?.value||'').trim(),st='utvRadStatus';
- if(typ==='godkann'){const r=utvBestallning(x=>x.status==='vantar_godkannande'&&x.bedomning_id===id&&x.sha===form.dataset.sha);if(!r)return false;
+async function utvFormular(form,kalla=utvData,efter=vyZeusUtveckling,st='utvRadStatus'){
+ const typ=form.dataset.utvForm||form.dataset.levForm,id=form.dataset.id,v=n=>String(form.querySelector?.('[name="'+n+'"]')?.value||'').trim();
+ if(typ==='godkann'){const r=utvBestallning(x=>x.status==='vantar_godkannande'&&x.bedomning_id===id&&x.sha===form.dataset.sha,kalla);if(!r)return false;
   const motivering=v('motivering')||null;
   if(r.utlatande_kod!=='KÖR'&&!motivering){const s=$(st);if(s)s.textContent='Motivering krävs när rådet inte rekommenderar KÖR. Inget skickades.';return false;}
-  return utvSkriv('godkann:'+id,{rpc:'zeus_bygg_godkann',args:{p_bedomning_id:id,p_sha:r.sha,p_omfattning:v('omfattning'),p_budget_sek:Number(v('budget')),p_motivering:motivering},argsSchema:UTV_V3.godkannArgs,svarSchema:UTV_V3.godkannSvar,statusId:st,
+  return utvSkriv('godkann:'+id,{rpc:'zeus_bygg_godkann',args:{p_bedomning_id:id,p_sha:r.sha,p_omfattning:v('omfattning'),p_budget_sek:Number(v('budget')),p_motivering:motivering},efter,argsSchema:UTV_V3.godkannArgs,svarSchema:UTV_V3.godkannSvar,statusId:st,
    lyckat:'Versionen är godkänd. Starta bygget först efter Styrelsens slutbedömning.',fraga:'Godkänna exakt version '+(r.utlatande_version||'')+' av "'+r.titel+'" med budget '+v('budget')+' kr?'});}
- if(typ==='starta'){const r=utvBestallning(x=>x.status==='godkand'&&x.godkannande_id===id&&x.godkannande_status==='giltig');if(!r)return false;
-  return utvSkriv('starta:'+id,{rpc:'zeus_bygg_starta',args:{p_godkannande_id:id,p_mal:v('mal'),p_budget_sek:Number(v('budget'))},argsSchema:UTV_V3.startaArgs,svarSchema:UTV_V3.startaSvar,statusId:st,
+ if(typ==='starta'){const r=utvBestallning(x=>x.status==='godkand'&&x.godkannande_id===id&&x.godkannande_status==='giltig',kalla);if(!r)return false;
+  return utvSkriv('starta:'+id,{rpc:'zeus_bygg_starta',args:{p_godkannande_id:id,p_mal:v('mal'),p_budget_sek:Number(v('budget'))},efter,argsSchema:UTV_V3.startaArgs,svarSchema:UTV_V3.startaSvar,statusId:st,
    lyckat:'Bygget är startat.',fraga:'Starta bygget av "'+r.titel+'" med budget '+v('budget')+' kr? Kostnaden räknas mot Zeus budget.'});}
- if(typ==='andra'){const r=utvBestallning(x=>x.bestallning_id===id&&['vantar_godkannande','eskalerad'].includes(x.status));if(!r)return false;
-  return utvSkriv('andra:'+id,{rpc:'zeus_bestallning_andra',args:{p_id:id,p_fraga:v('fraga')},argsSchema:UTV_V3.andraArgs,svarSchema:UTV_V3.andraSvar,svarOk:x=>x.bestallning_id===id,statusId:st,
+ if(typ==='andra'){const r=utvBestallning(x=>x.bestallning_id===id&&['vantar_godkannande','eskalerad'].includes(x.status),kalla);if(!r)return false;
+  return utvSkriv('andra:'+id,{rpc:'zeus_bestallning_andra',args:{p_id:id,p_fraga:v('fraga')},argsSchema:UTV_V3.andraArgs,svarSchema:UTV_V3.andraSvar,efter,svarOk:x=>x.bestallning_id===id,statusId:st,
    lyckat:'En ny granskningsrond är startad.',fraga:'Starta en ny granskningsrond för "'+r.titel+'"? Ronden kostar mot Zeus budget.'});}
  return false;
 }
