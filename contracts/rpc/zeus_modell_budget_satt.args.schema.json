@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_modell_budget_satt.args.v1.json",
+  "title": "RPC zeus_modell_budget_satt(): ägaren sätter eller tar bort en modells månadstak (201)",
+  "description": "Bara ägaren. p_tak_sek_manad null tar bort taket. Modellen måste ha ett pris i växeln. Fel kommer som zeus_spärr.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_provider",
+    "p_model",
+    "p_tak_sek_manad"
+  ],
+  "properties": {
+    "p_provider": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "p_model": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "p_tak_sek_manad": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 1000000
+    }
+  }
+}

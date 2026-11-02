@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_modell_budget_satt.response.v1.json",
+  "title": "Svar från zeus_modell_budget_satt() (201)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "leverantor",
+    "modell",
+    "tak_sek_manad"
+  ],
+  "properties": {
+    "leverantor": {
+      "type": "string"
+    },
+    "modell": {
+      "type": "string"
+    },
+    "tak_sek_manad": {
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  }
+}

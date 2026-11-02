@@ -23,8 +23,13 @@ const V3_VAXEL={
  pris:@contract("views/zeus_model_prices_idag.row.schema.json"),
  logg:@contract("views/zeus_vaxel_log.row.schema.json"),
  forstArgs:@contract("rpc/zeus_routing_satt_forst.args.schema.json"),
- forstSvar:@contract("rpc/zeus_routing_satt_forst.response.schema.json")
+ forstSvar:@contract("rpc/zeus_routing_satt_forst.response.schema.json"),
+ // 201: budget per modell (prognos per byggdel, månadstak, förbrukat och kvar).
+ budget:@contract("views/zeus_modell_budget_status.row.schema.json"),
+ budgetArgs:@contract("rpc/zeus_modell_budget_satt.args.schema.json"),
+ budgetSvar:@contract("rpc/zeus_modell_budget_satt.response.schema.json")
 };
+let budgetLast=false;   // ett obekräftat svar låser taken tills sidan har laddats om
 // Samma listor som 01-keys.js; test-v3-vaxeln kräver att de är lika.
 const NYCKEL_LEVERANTORER={"anthropic":"Anthropic (Claude)","openai":"OpenAI (GPT)","gemini_aistudio":"Google Gemini (AI Studio)","gemini_vertex_eu":"Google Gemini (Vertex AI, EU)","moonshot":"Moonshot (Kimi K3)","deepinfra":"DeepInfra (Kimi K3)","nebius":"Nebius Token Factory (Kimi K3, EU)","mistral":"Mistral (EU)","jev":"Jev (TypeSafe AI)","composio":"Composio","stripe":"Stripe","github":"GitHub-token","supabase":"Supabase","instantly":"Instantly (utskick)","vercel":"Vercel","glasser":"Glasser (marknadsdata)","other":"Annan hemlighet"};
 const NYCKEL_TJANSTER=['github','supabase','vercel','stripe','instantly','composio','glasser'];
@@ -109,7 +114,7 @@ async function sparaNyckel(){
 async function lasVaxeln(){
  const wid=await zeusWorkspaceId();
  const del=(namn,schema,bygg)=>las(()=>lasVy(namn,schema,bygg));
- const [rek,routing,godk,stat,lasRader,lev,pris,logg]=await Promise.all([
+ const [rek,routing,godk,stat,lasRader,lev,pris,logg,budget]=await Promise.all([
   del('zeus_vaxel_rekommendation',V3_VAXEL.rek,q=>q),
   del('zeus_routing',V3_VAXEL.routing,q=>q.order('klass').order('ordning')),
   del('zeus_modell_godkannande',V3_VAXEL.godk,q=>q.order('klass')),
@@ -117,9 +122,10 @@ async function lasVaxeln(){
   del('zeus_model_locks',V3_VAXEL.las,q=>q.eq('workspace_id',wid)),
   del('zeus_providers',V3_VAXEL.lev,q=>q.order('id')),
   del('zeus_model_prices_idag',V3_VAXEL.pris,q=>q.order('provider')),
-  del('zeus_vaxel_log',V3_VAXEL.logg,q=>q.eq('workspace_id',wid).order('created_at',{ascending:false}).limit(50))
+  del('zeus_vaxel_log',V3_VAXEL.logg,q=>q.eq('workspace_id',wid).order('created_at',{ascending:false}).limit(50)),
+  del('zeus_modell_budget_status',V3_VAXEL.budget,q=>q.order('provider').order('model'))
  ]);
- return {rek,routing,godk,stat,las:lasRader,lev,pris,logg};
+ return {rek,routing,godk,stat,las:lasRader,lev,pris,logg,budget};
 }
 const tabell=(etikett,huvud,rader)=>'<div class="tabell-rull" tabindex="0" role="region" aria-label="'+esc(etikett)+'"><table class="tabell"><thead><tr>'+huvud.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rader.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 function delkort(rubrik,del,rita,tomText){
@@ -129,6 +135,11 @@ function delkort(rubrik,del,rita,tomText){
 function ritaVaxeln(d){
  let h='<section class="kort" id="vaxeln"><h2>Växeln</h2><p class="dampad">Modellval per uppgiftsklass: billigast godkända först. Ändringar i routning, modellås, leverantörer och priser görs under <a href="#zeus/installningar">Inställningar</a> och loggas där.</p>';
  h+=delkort('Rekommendationer',d.rek,r=>tabell('Rekommendationer',['Klass','Nu först','Rekommenderad','Kr per godkänt svar','Underlag',''],r.map(x=>[esc(x.klass),esc(x.nuvarande_provider+' / '+x.nuvarande_model),esc(x.rekommenderad_provider+' / '+x.rekommenderad_model),kr(x.rekommenderad_kostnad_per_godkant_sek),esc(x.underlag_godkanda)+' godkända','<button type="button" data-forst="'+esc(JSON.stringify([x.klass,x.rekommenderad_provider,x.rekommenderad_model]))+'">Sätt först</button>'])),'Ingen billigare godkänd modell än.');
+ h+=delkort('Budget per modell',d.budget,r=>'<p class="dampad">Prognosen är vad en byggdel väntas kosta med modellen (tokenåtgång från tidigare byggen gånger dagens pris, med mellanlagring och 25 % marginal). Zeus väljer bara en modell vars prognos ryms i orderns återstående budget och i modellens månadstak; ryms ingen får du en fråga i beslutskön.</p>'
+   +tabell('Budget per modell',['Modell','Prognos liten del','Prognos stor del','Tak per månad','Förbrukat i månaden','Kvar'],r.map(x=>[esc(x.provider+' / '+x.model),x.prognos_liten_sek==null?'–':kr(x.prognos_liten_sek),x.prognos_stor_sek==null?'–':kr(x.prognos_stor_sek),x.tak_sek_manad==null?'Inget tak':kr(x.tak_sek_manad),kr(x.forbrukat_manad_sek),x.kvar_manad_sek==null?'–':'<span class="chip '+(x.kvar_manad_sek<=0?'fel':'projekt')+'">'+kr(x.kvar_manad_sek)+'</span>']))
+   +'<form id="budgetForm" class="formular" autocomplete="off"><label for="budgetModell">Modell</label><select id="budgetModell">'+r.map(x=>'<option value="'+esc(JSON.stringify([x.provider,x.model]))+'">'+esc(x.provider+' / '+x.model)+'</option>').join('')+'</select>'
+   +'<label for="budgetTak">Tak per månad i kr (tomt = inget tak)</label><input id="budgetTak" type="number" min="1" max="1000000" step="1" inputmode="numeric">'
+   +'<div class="rad"><button type="submit" class="primar"'+(budgetLast?' disabled':'')+'>Spara tak</button><span class="dampad" role="status" id="budgetStatus">'+(budgetLast?'Förra ändringen kunde inte bekräftas. Ladda om sidan och kontrollera taket.':'Ändringen loggas.')+'</span></div></form>','Inga modeller med pris i kodklasserna.');
  h+=delkort('Routning',d.routing,r=>tabell('Routning',['Klass','Ordning','Modell','Verktyg'],r.map(x=>[esc(x.klass),esc(x.ordning),esc(x.provider+' / '+x.model),esc((Array.isArray(x.verktyg)?x.verktyg:[]).join(', ')||'–')])),'Ingen routning.');
  h+=delkort('Godkända modeller per klass',d.godk,r=>tabell('Godkända modeller',['Klass','Modell','Prov','Läge'],r.map(x=>[esc(x.klass),esc(x.provider+' / '+x.model),esc(x.klarade+' av '+x.totalt),'<span class="chip '+(x.godkand?'projekt':'fel')+'">'+(x.godkand?'Godkänd':'Inte godkänd')+'</span>'])),'Inga provuppgifter än; då gäller routningens ordning.');
  h+=delkort('Statistik',d.stat,r=>tabell('Statistik',['Klass','Modell','Anrop','Godkända','Underkända','Kostnad'],r.map(x=>[esc(x.klass),esc(x.provider+' / '+x.model),esc(x.anrop),esc(x.godkanda),esc(x.underkanda),kr(x.kostnad_sek)])),'Inga anrop än.');
@@ -146,6 +157,21 @@ async function sattForst(klass,provider,model){
  if(error||!schemaCheck(V3_VAXEL.forstSvar,data)){if(s)s.textContent='Ändringen kunde inte bekräftas. Uppdatera sidan och kontrollera routningen.';return;}
  toast('Routningen är ändrad för '+klass+'.');await vyZeusVaxeln();
 }
+async function sattModellTak(){
+ const s=$('budgetStatus'),meddela=t=>{if(s)s.textContent=t;};
+ if(budgetLast)return;
+ let lev,mod;
+ try{[lev,mod]=JSON.parse($('budgetModell').value);}catch{meddela('Välj en modell i listan.');return;}
+ const rad=vaxelData?.budget?.data?.find(x=>x.provider===lev&&x.model===mod);
+ const text=String($('budgetTak').value||'').trim(),tak=text===''?null:Number(text);
+ const args={p_provider:lev,p_model:mod,p_tak_sek_manad:tak};
+ if(!rad||(tak!==null&&!Number.isFinite(tak))||!schemaCheck(V3_VAXEL.budgetArgs,args)){meddela('Taket ska vara 1–1 000 000 kr i månaden, eller tomt för inget tak.');return;}
+ if(!confirm(tak===null?'Ta bort månadstaket för '+lev+' / '+mod+'?':'Sätt månadstaket för '+lev+' / '+mod+' till '+tak+' kr? Zeus väljer då inte modellen när en byggdel inte ryms i taket.'))return;
+ budgetLast=true;meddela('Sparar…');
+ const {data,error}=await sb.rpc('zeus_modell_budget_satt',args);
+ if(error||!schemaCheck(V3_VAXEL.budgetSvar,data)||data.leverantor!==lev||data.modell!==mod||data.tak_sek_manad!==tak){meddela('Ändringen kunde inte bekräftas. Ladda om sidan och kontrollera taket.');return;}
+ budgetLast=false;toast(tak===null?'Taket är borttaget.':'Taket är sparat.');await vyZeusVaxeln();
+}
 async function vyZeusVaxeln(){
  const [nycklar,vaxel]=await Promise.all([las(lasNycklar),lasVaxeln()]);
  nyckelLage=nycklar.data||null;vaxelData=vaxel;
@@ -156,4 +182,4 @@ document.addEventListener('click',e=>{
  const l=e.target.closest?.('[data-nyckel-lagg]');if(l){const f=$('nyckelFormular');if(f)f.open=true;const s=$('nyckelLev');if(s)s.value=l.dataset.nyckelLagg;$('nyckelNamn')?.focus();return;}
  const f=e.target.closest?.('[data-forst]');if(f){try{const [a,b,c]=JSON.parse(f.dataset.forst);sattForst(a,b,c);}catch{}}
 });
-document.addEventListener('submit',e=>{if(e.target?.id==='nyckelForm'){e.preventDefault();sparaNyckel();}});
+document.addEventListener('submit',e=>{if(e.target?.id==='nyckelForm'){e.preventDefault();sparaNyckel();}if(e.target?.id==='budgetForm'){e.preventDefault();sattModellTak();}});
