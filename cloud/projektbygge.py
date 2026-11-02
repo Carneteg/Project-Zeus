@@ -493,7 +493,8 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
     "Stoppad vid tidstak" eller "Stoppad vid stegtak" och databasen lägger ett beslut i kön."""
     tak_sek = tak_min = tak_steg = None
     if isinstance(tak, dict):
-        tak_sek = min(float(tak.get('sek') or order['budget_sek']), float(order['budget_sek']))
+        # 204: ett tak på 0 kr (inget kvar av budgeten) betyder stopp, inte "inget tak".
+        tak_sek = min(float(order['budget_sek'] if tak.get('sek') is None else tak['sek']), float(order['budget_sek']))
         tak_min = max(1, min(float(tak.get('min') or deadline_s / 60), deadline_s / 60))
         tak_steg = max(1, min(int(tak.get('steg') or max_varv), max_varv))
         deadline_s, max_varv = tak_min * 60, tak_steg

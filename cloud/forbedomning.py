@@ -38,6 +38,9 @@ SYSTEM = (
     '"tokens_out": int, "minuter": number, "risk_tid": "lag"|"medel"|"hog", "dela": bool, '
     '"delningsforslag": [{"titel": str, "mal": str}], "motivering": str (2–5 meningar på svenska)}.')
 
+# Växelns tak för klassen klassa (zeus_klasser.max_tokens_tak); över taket svarar växeln 400 (204).
+MAX_TOKENS = 1000
+
 TYPER = ('kod', 'text', 'analys', 'research', 'bild', 'annat')
 FALT = ('typ', 'svarighet', 'min_niva', 'tokens_in', 'tokens_out', 'minuter', 'risk_tid', 'dela', 'motivering')
 
@@ -125,7 +128,7 @@ def forbedom(order, ws, client, db):
         if not underlag:
             return None
         svar = client.create(system=SYSTEM, messages=[{'role': 'user', 'content': underlag_md(order, ws, underlag)}],
-                             max_tokens=1500)
+                             max_tokens=MAX_TOKENS)
         bedomning = tolka(svar)
         if bedomning is None:
             print('Förbedömningen gav inget giltigt svar; bygget fortsätter med orderns modellval', file=sys.stderr)
