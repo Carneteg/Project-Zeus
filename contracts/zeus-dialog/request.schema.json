@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/zeus-dialog/request.v1.json",
   "title": "Zeus-dialog: ägarens kontextbundna fråga",
-  "description": "Servern hämtar endast vald RLS-skyddad kontext och anropar Växeln. Inga verktyg eller sidoeffekter tillåts.",
+  "description": "Servern hämtar endast vald RLS-skyddad kontext och anropar Växeln. Inga verktyg eller sidoeffekter tillåts. Med project_id hämtas också cellens kontext (steg, budget kvar); med trad_id (kräver project_id) trådens senaste meddelanden, och svaret läggs in i tråden (migration 196). Utan dem är anropet som förut.",
   "type": "object",
   "additionalProperties": false,
   "required": ["contract_version", "question", "contexts", "idempotency_key"],
@@ -11,6 +11,9 @@
     "question": {"type": "string", "minLength": 10, "maxLength": 4000},
     "contexts": {"type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true, "items": {"enum": ["zeus", "projects", "costs", "drift"]}},
     "project_slug": {"type": ["string", "null"], "pattern": "^[a-z0-9][a-z0-9-]{1,39}$"},
-    "idempotency_key": {"type": "string", "minLength": 8, "maxLength": 128, "pattern": "^[A-Za-z0-9._-]+$"}
-  }
+    "idempotency_key": {"type": "string", "minLength": 8, "maxLength": 128, "pattern": "^[A-Za-z0-9._-]+$"},
+    "project_id": {"type": ["string", "null"], "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "trad_id": {"type": ["string", "null"], "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}
+  },
+  "dependentRequired": {"trad_id": ["project_id"]}
 }

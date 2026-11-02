@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_trad_status.row.v1.json",
+  "title": "Vy zeus_trad_status: cellens trådar (196)",
+  "description": "Bara ägaren (security_invoker och RLS). En rad per tråd. vantar_svar: frågor utan Zeus svar. uppdrag och pagaende: uppdrag (agent_tasks) som trådens meddelanden skapade eller länkar till, varje uppdrag en gång. kostnad_sek: uppdragens och dialogens kostnad i budgeten (växelns anrop, annars uppdragets cost_sek); GitHub-minuter räknas inte.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "trad_id",
+    "project_id",
+    "titel",
+    "status",
+    "meddelanden",
+    "vantar_svar",
+    "uppdrag",
+    "pagaende",
+    "kostnad_sek"
+  ],
+  "properties": {
+    "trad_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "titel": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "oppen",
+        "arkiverad"
+      ]
+    },
+    "skapad_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "meddelanden": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "vantar_svar": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "uppdrag": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "pagaende": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "kostnad_sek": {
+      "type": "number",
+      "minimum": 0
+    },
+    "senaste_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    }
+  }
+}

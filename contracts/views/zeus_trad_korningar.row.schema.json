@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_trad_korningar.row.v1.json",
+  "title": "Vy zeus_trad_korningar: körningar och kostnad per meddelande (196)",
+  "description": "Bara ägaren (security_invoker och RLS). En rad per meddelande och körning. kalla uppdrag: ett uppdrag (agent_tasks) med status och kostnad ur växelns anrop för uppdraget, annars uppdragets cost_sek (null när ingen kostnad är känd än). kalla moln: en molnkörning för uppdraget (GitHub-minuter, i_budget false). kalla dialog: växelns anrop för ett svar (trace_id). via: planering, tillagg, byggorder eller svar.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "meddelande_id",
+    "trad_id",
+    "project_id",
+    "kalla",
+    "via",
+    "korning_id",
+    "status",
+    "kostnad_sek",
+    "i_budget",
+    "anrop"
+  ],
+  "properties": {
+    "meddelande_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "trad_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "kalla": {
+      "enum": [
+        "uppdrag",
+        "moln",
+        "dialog"
+      ]
+    },
+    "via": {
+      "enum": [
+        "planering",
+        "tillagg",
+        "byggorder",
+        "svar"
+      ]
+    },
+    "korning_id": {
+      "type": "string"
+    },
+    "task_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "status": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "kostnad_sek": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "i_budget": {
+      "type": "boolean"
+    },
+    "modell": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "anrop": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "startad_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "klar_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_trad_skapa.response.v1.json",
+  "title": "RPC zeus_trad_skapa(): svar",
+  "description": "Den nya tråden.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "trad_id",
+    "project_id",
+    "titel",
+    "status"
+  ],
+  "properties": {
+    "trad_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "titel": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 200
+    },
+    "status": {
+      "const": "oppen"
+    }
+  }
+}

@@ -26,3 +26,76 @@ Deno.test("bara textblock blir svar och kontext kapas", () => {
   assert(compactContext({ x: "a".repeat(100) }, 20).endsWith("…[avkortat]"));
   assert(systemPrompt(["zeus"], []).includes("inga verktyg"));
 });
+
+// ---------------------------------------------------------------- cellen och tråden (196)
+import requestSchema from "./schemas/request.schema.json" with { type: "json" };
+import responseSchema from "./schemas/response.schema.json" with { type: "json" };
+import {
+  cellContext, cellPaths, cellSystemPrompt, compactContext as compact, HISTORY_LIMIT, historyLines, promptText, tradPaths,
+} from "./core.ts";
+
+const P = "00000000-0000-4000-8000-000000000050";
+const T = "00000000-0000-4000-8000-000000000060";
+
+Deno.test("project_id och trad_id är valfria, giltiga id och tråden kräver cellen", () => {
+  assertEquals(validateDialogRequest({ ...valid, project_id: P, trad_id: T }), []);
+  assertEquals(validateDialogRequest({ ...valid, project_id: P }), []);
+  assertEquals(validateDialogRequest({ ...valid, project_id: null, trad_id: null }), []);
+  assert(validateDialogRequest({ ...valid, trad_id: T }).includes("trad_id kräver project_id"));
+  assert(validateDialogRequest({ ...valid, project_id: "1; drop" }).includes("ogiltigt project_id"));
+  assert(validateDialogRequest({ ...valid, project_id: P, trad_id: "ABCDEF00-0000-4000-8000-000000000060" }).includes("ogiltigt trad_id"));
+});
+
+Deno.test("kontraktet och valideringen har samma fält, och svaret kan bära trådens svar-id", () => {
+  const fields = Object.keys(requestSchema.properties).sort();
+  assertEquals(fields, ["contexts", "contract_version", "idempotency_key", "project_id", "project_slug", "question", "trad_id"]);
+  assertEquals(requestSchema.dependentRequired, { trad_id: ["project_id"] });
+  assert(!requestSchema.required.includes("project_id") && !requestSchema.required.includes("trad_id"));
+  assert("trad_svar_id" in responseSchema.properties && !responseSchema.required.includes("trad_svar_id"));
+});
+
+Deno.test("utan cell och tråd är prompten och systemprompten exakt som förut", () => {
+  const found = { zeus: [{ a: 1 }] };
+  const old = "VERIFIERAD ZEUS-KONTEXT (JSON):\n" + compact(found) + "\n\nFRÅGA FRÅN TOBIAS:\n" + "  Vad blockerar?  ".trim();
+  assertEquals(promptText(found, "  Vad blockerar?  "), old);
+  const base = systemPrompt(["zeus"], []);
+  assertEquals(cellSystemPrompt(base, undefined), base);
+});
+
+Deno.test("cellens och trådens kontext filtreras server-side på id", () => {
+  const c = cellPaths(P);
+  assert(c.styrning.startsWith("zeus_cell_styrning?project_id=eq." + P + "&"));
+  assert(c.ekonomi.startsWith("zeus_cell_ekonomi?niva=eq.projekt&project_id=eq." + P + "&"));
+  const t = tradPaths(T);
+  assert(t.trad.startsWith("zeus_tradar?id=eq." + T + "&"));
+  assert(t.historik.startsWith("zeus_trad_meddelanden?trad_id=eq." + T + "&") && t.historik.includes("order=skapad_at.desc"));
+  assert(t.historik.endsWith("&limit=" + (HISTORY_LIMIT + 1)));
+  assert(![c.styrning, c.ekonomi, t.trad, t.historik].some((x) => x.includes("secret")));
+});
+
+Deno.test("cellens kontext: steg och budget kvar; okänd budget blir null, aldrig 0", () => {
+  const styr = [{ project_id: P, projekt: "Bokning", status: "aktiv", fas: "Bygge", steg: 2, nasta_steg: 3, grind_gron: false, kill_utlosta: [] }];
+  const eko = [{ project_id: P, namn: "Bokning", budget_sek: 100, forbrukat_manad_sek: 5, forbrukat_totalt_sek: 37.255, netto_sek: -37.255 }];
+  const c = cellContext(styr, eko)!;
+  assertEquals([c.projekt, c.steg, c.fas, c.budget_kvar_sek], ["Bokning", 2, "Bygge", 62.75]);
+  assertEquals(cellContext(styr, [{ ...eko[0], budget_sek: null }])!.budget_kvar_sek, null);
+  assertEquals(cellContext(styr, null)!.budget_kvar_sek, null);
+  assertEquals(cellContext(null, null), null);
+  assertEquals(cellContext([], [eko[0], eko[0]]), null);
+});
+
+Deno.test("trådens historik: äldst först, utan den nyss sparade frågan, kapad", () => {
+  const rows = [
+    { roll: "agaren", lage: "fraga", text: "Vad saknas?", skapad_at: "3" },
+    { roll: "zeus", lage: "fraga", text: "En landningssida.", skapad_at: "2" },
+    { roll: "agaren", lage: "bestall", text: "Bygg landningssidan", skapad_at: "1" },
+  ];
+  assertEquals(historyLines(rows, " Vad saknas? "), ["TOBIAS [bestall]: Bygg landningssidan", "ZEUS [fraga]: En landningssida."]);
+  assertEquals(historyLines(rows, "En annan fråga").length, 3);
+  assertEquals(historyLines(rows, "x", 1), ["TOBIAS [fraga]: Vad saknas?"]);
+  assertEquals(historyLines(null, "x"), []);
+  const text = promptText({}, "Vad saknas?", { cell: null, cellMissing: true, history: historyLines(rows, "Vad saknas?") });
+  assert(text.includes("CELLENS KONTEXT (JSON):\nsaknas") && text.includes("TRÅDENS HISTORIK") && text.endsWith("FRÅGA FRÅN TOBIAS:\nVad saknas?"));
+  assert(cellSystemPrompt("Bas.", { cell: null, cellMissing: true, history: [] }).includes("kunde inte hämtas"));
+  assert(cellSystemPrompt("Bas.", { cell: {}, cellMissing: false, history: [] }).includes("inte av dig"));
+});
