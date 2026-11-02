@@ -77,7 +77,7 @@ def underlag_md(order, ws, underlag):
                        f"{(' – ' + f['sammanfattning']) if f.get('sammanfattning') else ''}"
                        for f in underlag.get('forsok') or []) or '- inga'
     risk = ', '.join(underlag.get('risk') or []) or 'ingen funnen'
-    return (pb.order_md(order)
+    return (pb.brief_md(order.get('brief')) + pb.order_md(order)
             + f"\n## Budget och risk\nKvar av orderns budget: {underlag.get('kvar_sek')} kr. Risk ur sökvägarna: {risk}.\n"
             + '\n## Tidigare försök med ordern\n' + forsok + '\n'
             + '\n## Modellnivåer\n' + (modeller or '- inga') + '\n'
@@ -147,9 +147,15 @@ def stopptext(svar):
     return text
 
 
-def forsok_utfall(order, *, resultat, fel=None, sammanfattning=None, sekunder=0):
-    """Försöket som molnbygget loggar i zeus_forsok när det slutar (resultat godkand, underkand, fel eller stoppad)."""
+def forsok_utfall(order, *, resultat, fel=None, sammanfattning=None, sekunder=0, version=None):
+    """Försöket som molnbygget loggar i zeus_forsok när det slutar (resultat godkand, underkand, fel eller stoppad),
+    med körhistoriken (F38): steg, verktyg, version, granskare, kriteriernas utslag (F39) och taket (F37)."""
     bygg = order.get('bygg') or {}
-    return {'resultat': resultat, 'leverantor': bygg.get('leverantor'), 'modell': bygg.get('modell'),
-            'fel': (fel or '')[:2000] or None, 'sammanfattning': (sammanfattning or '')[:500] or None,
-            'minuter': round(max(0, sekunder) / 60, 2)}
+    h = order.get('_forsok') or {}
+    ut = {'resultat': resultat, 'leverantor': bygg.get('leverantor'), 'modell': bygg.get('modell'),
+          'fel': (fel or '')[:2000] or None, 'sammanfattning': (sammanfattning or '')[:500] or None,
+          'minuter': round(max(0, sekunder) / 60, 2), 'version': (version or '')[:200] or None,
+          'steg': h.get('steg'), 'verktyg': h.get('verktyg') or {}, 'granskare': h.get('granskare'), 'tak': h.get('tak')}
+    if resultat in ('godkand', 'underkand') and isinstance(h.get('kriterier'), list):
+        ut['kriterier'] = h['kriterier']
+    return ut

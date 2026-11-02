@@ -1,6 +1,7 @@
 -- 203: Förbedömning, eskaleringstrappa, försökslogg, autonomitrappa och beslutsformat (Tobias 2026-11-02:
 -- "Regel: Modellval, eskalering och budget i Zeus" och "Zeus uppdrag och styrmodell", docs/zeus/UPPDRAG.md;
--- "Ja plan"). Kräver 202 (stoppvakten).
+-- "Ja plan"), med kraven F36–F39, F63, F64, F66 och F69 ur "Zeus kravspec – lärdomar från Hercules"
+-- (tillägget 2 november; Tobias: "Allt i en enda"). Kräver 202 (stoppvakten).
 --
 -- 1. Förmåga per modell (zeus_modell_formaga): nivå 1 liten, 2 mellan, 3 starkast (undantag). Nivå 0 är kod
 --    utan AI. Agenterna (Codex, Claude Code, Jules) syns men väljs inte förrän deras väg är byggd.
@@ -22,6 +23,22 @@
 --    zeus_agarbeslut_skapa_v2 kräver dem och högst 5 rader förklaring.
 -- 7. Det gamla modellbytet vid fel (199/200) styr inte en order som förbedöms; stoppvakten frågar inte om ett
 --    stopp förbedömningen redan lagt i beslutskön.
+-- 8. Tak per körning (F37, Hercules-tillägget 2 november): kostnad högst 1,5 gånger prognosen och högst det som är
+--    kvar, 15 minuter och 40 modellsteg. Ett tak stoppar försöket med "Stoppad vid kostnadstak/tidstak/stegtak" och
+--    ett beslut i kön. Försöksloggen blir körhistorik (F38) med roll, verktyg, version, granskare, kriteriernas
+--    utslag, tak och ägarens betyg (tumme upp eller ned, notering, spara som testfall).
+-- 9. Kriterier för granskningen (F39): klartext, globala och per cell, bara ägaren ändrar dem. Granskaren från en
+--    annan leverantör bedömer varje kriterium; ett godkännande kräver att alla är uppfyllda.
+-- 10. Skyddsregler (F36) på ordern, byggarens kommandon och leveransen, med utfallet varna eller blockera. Fem låsta
+--    regler: pengar, externa meddelanden, publicering, radering och hemlighet i svar. Träffarna loggas
+--    (zeus_skyddsbrott); en blockerad leverans pausas med ett beslut.
+-- 11. BRIEF (F66): initiativet får produkt- och teknikfält som byggaren och förbedömningen läser först; en milstolpe
+--    i bygg per initiativ. Zeus ändringar av BRIEF loggas som självändring och kan ångras.
+-- 12. Protokollen Planera och Felsök (F63, F64): steg i fast ordning i databasen. Planera: inget byggs före ägarens
+--    ja på milstolparna. Felsök: varje fix hör till en hypotes, en hypotes prövas en gång och samma fix upprepas aldrig.
+-- 13. Skärmdumpar som bevis (F69): privat lagring zeus-bevis och zeus_bevis (före och efter, desktop och mobil,
+--    ljust och mörkt), eller en markering att leveransen saknar webbyta eller att skärmdumpen inte kunde tas.
+-- 14. zeus_byggorder_kontext ger molnbygget BRIEF, kriterier, skyddsregler och webbadress, bara cellens egna.
 -- Inga befintliga data ändras.
 
 -- ================================================================ 1. förmåga per modell
@@ -66,6 +83,10 @@ returns text language sql immutable set search_path = public as $$
   select case
     when p_fel is null or btrim(p_fel) = '' then 'okant'
     when p_fel ~* 'Förbedömningen' then 'forbedomning'
+    when p_fel ~* 'Skyddsregeln' then 'skyddsregel'
+    when p_fel ~* 'Stoppad vid kostnadstak' then 'kostnadstak'
+    when p_fel ~* 'Stoppad vid tidstak' then 'tidstak'
+    when p_fel ~* 'Stoppad vid stegtak' then 'stegtak'
     when p_fel ~* 'tidsgränsen för bygget' then 'tidsgrans'
     when p_fel ~* '(budget_sp|budget tog slut)' then 'budget'
     when p_fel ~* 'max_tokens' then 'avklippt'
@@ -78,13 +99,13 @@ returns text language sql immutable set search_path = public as $$
     else 'ovrigt' end
 $$;
 
--- Felen som räknas mot en modell (199): inte en order som inte går att bygga, inte tidsgränsen (miljöns gräns)
--- och inte förbedömningens stopp.
+-- Felen som räknas mot en modell (199): inte en order som inte går att bygga, inte tidsgränsen (miljöns gräns),
+-- inte förbedömningens stopp och inte en skyddsregel. Kostnads- och stegtaket räknas (modellen blev inte klar).
 create or replace function zeus_modell_fel(p_fel text)
 returns boolean language sql immutable set search_path = public as $$
-  select coalesce(p_fel, '') !~* '(ordern går inte att bygga|tidsgränsen för bygget|Förbedömningen)'
+  select coalesce(p_fel, '') !~* '(ordern går inte att bygga|tidsgränsen för bygget|Förbedömningen|Stoppad vid tidstak|Skyddsregeln)'
      and (zeus_sjalv_fel(p_fel)
-          or coalesce(p_fel, '') ~* '(budget_sp|budget tog slut|max_tokens|byggjournalen)')
+          or coalesce(p_fel, '') ~* '(budget_sp|budget tog slut|max_tokens|byggjournalen|Stoppad vid (kostnads|steg)tak)')
 $$;
 
 -- ================================================================ 3. försöksloggen
@@ -115,11 +136,13 @@ create policy zeus_forsok_agaren_laser on zeus_forsok for select to authenticate
 revoke all on zeus_forsok from public, anon, authenticated;
 grant select on zeus_forsok to authenticated;
 
--- Räknas försöket som en underkänd verifiering (trappan)? Miljöfel, tidsgräns, budget och stopp gör det inte.
+-- Räknas försöket som en underkänd verifiering (trappan)? Miljöfel, tidsgräns, budget, skyddsregler och stopp gör
+-- det inte. Kostnads- och stegtaket gör det: modellen blev inte klar inom 1,5 gånger prognosen eller på 40 steg.
 create or replace function zeus_forsok_underkant(p_resultat text, p_felsignatur text)
 returns boolean language sql immutable set search_path = public as $$
   select p_resultat = 'underkand'
-      or (p_resultat = 'fel' and coalesce(p_felsignatur, '') in ('ingen_klar', 'avklippt', 'journal', 'inga_andringar', 'ci_rod', 'ovrigt'))
+      or (p_resultat = 'fel' and coalesce(p_felsignatur, '') in ('ingen_klar', 'avklippt', 'journal', 'inga_andringar', 'ci_rod', 'ovrigt',
+                                                                  'kostnadstak', 'stegtak'))
 $$;
 
 -- Andelen godkända för en modell och uppgiftstyp i hela portföljen (metanivå), eller null under 3 försök.
@@ -253,7 +276,7 @@ begin
   return jsonb_build_object('project_id', p_project, 'uppgiftstyp', p_typ, 'niva', p_niva, 'last', coalesce(p_last, true));
 end $$;
 
--- Ägaren ångrar en självändring (i dag autonominivåer): den tidigare nivån återställs och låses inte.
+-- Ägaren ångrar en självändring (autonominivå eller BRIEF): det tidigare värdet återställs; en nivå låses inte.
 create or replace function zeus_sjalvandring_angra(p_id bigint)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
@@ -263,13 +286,19 @@ begin
     raise exception 'zeus_spärr: bara ägaren ångrar en självändring';
   end if;
   select * into s from zeus_sjalvandring where id = p_id for update;
-  if s.id is null or s.angrad_at is not null or s.vad <> 'autonomi' then
+  if s.id is null or s.angrad_at is not null or not (s.vad = 'autonomi' or (s.vad = 'kontext' and s.nyckel like 'brief:%')) then
     raise exception 'zeus_spärr: självändringen finns inte, är redan ångrad eller kan inte ångras här';
   end if;
-  update zeus_autonomi set niva = s.fran, andrad_av = 'agaren', andrad_at = now(), motivering = 'Ägaren ångrade självändring ' || s.id
-   where project_id = s.project_id and uppgiftstyp = s.nyckel;
+  if s.vad = 'autonomi' then
+    update zeus_autonomi set niva = s.fran, andrad_av = 'agaren', andrad_at = now(), motivering = 'Ägaren ångrade självändring ' || s.id
+     where project_id = s.project_id and uppgiftstyp = s.nyckel;
+  else
+    update zeus_initiativ set brief_produkt = s.fran::jsonb ->> 'produkt', brief_teknik = s.fran::jsonb ->> 'teknik',
+                              brief_uppdaterad_at = now()
+     where id = substr(s.nyckel, 7)::uuid;
+  end if;
   update zeus_sjalvandring set angrad_at = now() where id = s.id;
-  return jsonb_build_object('id', s.id, 'niva', s.fran);
+  return jsonb_build_object('id', s.id, 'vad', s.vad, 'till', s.fran);
 end $$;
 
 -- ================================================================ 5. beslutsformatet
@@ -422,20 +451,7 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 begin
   insert into agent_events (task_id, event_type, data) values (p_task, 'byggorder_forbedomning_stopp',
     jsonb_build_object('order', o.id, 'orsak', left(p_orsak, 500)));
-  if not exists (select 1 from zeus_agarbeslut a where a.fragat_av = 'forbedomning' and a.status = 'vantar'
-                   and a.forklaring like '%' || o.id || '%' and a.skapad_at > now() - interval '1 day') then
-    perform zeus_agarbeslut_skapa_v2(jsonb_build_object(
-      'typ', 'ovrigt', 'fragat_av', 'forbedomning', 'project_id', o.project_id, 'prioritet', 'normal',
-      'rubrik', left('Del ' || o.del_nr || ' pausad: ' || o.titel, 200),
-      'forklaring', left(p_orsak, 700) || E'\nOrder ' || o.id || '. Kvar av budgeten: ' || zeus_byggorder_kvar_sek(o.id) || ' kr.',
-      'rekommendation', p_rekommendation,
-      'risk', 'Inget körs och inget kostar förrän du svarat.',
-      'kostnad_sek', greatest(0, coalesce(p_kostnad, 0)),
-      'alternativ', p_alternativ,
-      'vid_ja', 'Claude genomför rekommendationen och kör delen igen.',
-      'vid_nej', 'Delen står still; inget körs.',
-      'bunt', 'forbedomning:' || o.project_id));
-  end if;
+  perform zeus_byggorder_paus(o, p_task, 'forbedomning', 'pausad', p_orsak, p_rekommendation, p_alternativ, p_kostnad);
   return jsonb_build_object('bygg', false, 'orsak', p_orsak, 'rekommendation', p_rekommendation, 'alternativ', p_alternativ);
 end $$;
 
@@ -579,7 +595,8 @@ begin
 
   v_val := jsonb_build_object('klass', v_klass, 'leverantor', k.provider, 'modell', k.model, 'niva', k.niva,
                               'prognos_sek', k.prognos, 'per_godkand_sek', k.per_godkand, 'kvar_sek', v_kvar,
-                              'prognos_min', v_min, 'granskare', (gr ->> 'leverantor') || '/' || (gr ->> 'modell'));
+                              'prognos_min', v_min, 'granskare', (gr ->> 'leverantor') || '/' || (gr ->> 'modell'),
+                              'tak', zeus_forsok_tak(k.prognos, v_kvar));
   perform set_config('zeus.byggorder_fn', '1', true);
   update zeus_byggorder
      set klass = v_klass, bygg_leverantor = k.provider, bygg_modell = k.model,
@@ -599,8 +616,9 @@ begin
   return v_val || jsonb_build_object('bygg', true, 'tidigare', v_tidigare);
 end $$;
 
--- Molnbygget loggar varje försök när det slutar. Databasen räknar nivå, kostnad, felsignatur och prognos och
--- utvärderar autonomitrappan.
+-- Molnbygget loggar varje försök när det slutar (körhistoriken, F38). Databasen räknar nivå, kostnad, felsignatur
+-- och prognos, kontrollerar att ett godkännande har alla kriterier uppfyllda (F39), pausar ordern med ett beslut när
+-- ett körningstak stoppade försöket (F37) och utvärderar autonomitrappan.
 create or replace function zeus_forsok_logga(p_task uuid, p_utfall jsonb)
 returns bigint language plpgsql security definer set search_path = public as $$
 declare
@@ -612,8 +630,11 @@ declare
   v_fel text := left(p_utfall ->> 'fel', 2000);
   v_prov text := p_utfall ->> 'leverantor';
   v_mod text := p_utfall ->> 'modell';
+  v_krit jsonb := p_utfall -> 'kriterier';
+  v_tak jsonb;
   v_kost numeric;
   v_typ text;
+  v_sig text;
 begin
   if zeus_request_role() not in ('service_role', '') then
     raise exception 'zeus_spärr: bara molnbygget loggar försök';
@@ -621,24 +642,49 @@ begin
   if v_res not in ('godkand', 'underkand', 'fel', 'stoppad') then
     raise exception 'zeus_spärr: okänt resultat';
   end if;
+  if v_krit is not null and (jsonb_typeof(v_krit) <> 'array' or exists (
+       select 1 from jsonb_array_elements(v_krit) k
+        where jsonb_typeof(k -> 'uppfyllt') is distinct from 'boolean' or (k ->> 'nr') is null)) then
+    raise exception 'zeus_spärr: kriteriernas utslag har fel format';
+  end if;
+  if v_res = 'godkand' and exists (select 1 from jsonb_array_elements(coalesce(v_krit, '[]'::jsonb)) k
+                                    where not (k ->> 'uppfyllt')::boolean) then
+    raise exception 'zeus_spärr: ett godkännande kräver att varje kriterium är uppfyllt';
+  end if;
   select * into t from agent_tasks where id = p_task;
   if t.id is null then
     raise exception 'zeus_spärr: uppdraget finns inte';
   end if;
   select * into o from zeus_byggorder where task_id = p_task;
   select * into fb from zeus_byggorder_forbedomning where task_id = p_task order by id desc limit 1;
+  v_tak := coalesce(case when fb.bygg then fb.val -> 'tak' end, p_utfall -> 'tak');
   v_kost := coalesce((select sum(l.kostnad_sek) from zeus_vaxel_log l where l.task_id = p_task and l.status = 'klar'
                         and l.created_at >= coalesce(t.started_at, t.created_at)), 0);
   v_typ := case when o.id is not null then 'bygg' else coalesce(t.projekt_typ, 'uppdrag') end;
+  v_sig := case when v_res = 'godkand' then null else zeus_felsignatur(coalesce(v_fel, v_res)) end;
   insert into zeus_forsok (project_id, order_id, task_id, uppgiftstyp, niva, provider, model, kostnad_sek, minuter, resultat,
-                           felsignatur, sammanfattning, prognos_sek, prognos_min)
+                           felsignatur, sammanfattning, prognos_sek, prognos_min, roll, verktyg, version, granskare,
+                           kriterier, steg, tak_sek, tak_min, tak_steg)
   values (coalesce(o.project_id, t.projekt_id), o.id, p_task, v_typ,
           (select niva from zeus_modell_formaga where provider = v_prov and model = v_mod),
           v_prov, v_mod, round(v_kost, 4), least(greatest((p_utfall ->> 'minuter')::numeric, 0), 1440), v_res,
-          case when v_res = 'godkand' then null else zeus_felsignatur(coalesce(v_fel, v_res)) end,
-          left(p_utfall ->> 'sammanfattning', 500),
-          (fb.val ->> 'prognos_sek')::numeric, fb.minuter)
+          v_sig, left(p_utfall ->> 'sammanfattning', 500),
+          (fb.val ->> 'prognos_sek')::numeric, fb.minuter, 'bygg',
+          case when jsonb_typeof(p_utfall -> 'verktyg') = 'object' then p_utfall -> 'verktyg' else '{}'::jsonb end,
+          left(p_utfall ->> 'version', 200), left(p_utfall ->> 'granskare', 200), v_krit,
+          least(greatest((p_utfall ->> 'steg')::int, 0), 1000),
+          (v_tak ->> 'sek')::numeric, (v_tak ->> 'min')::numeric, (v_tak ->> 'steg')::int)
   returning id into v_id;
+  if v_sig in ('kostnadstak', 'tidstak', 'stegtak') and o.id is not null then
+    perform zeus_byggorder_paus(o, p_task, 'korningstak', 'stoppad vid ' || v_sig,
+      'Försöket stoppades vid ' || case v_sig when 'kostnadstak' then 'kostnadstaket (' || coalesce(v_tak ->> 'sek', '?') || ' kr)'
+                                              when 'tidstak' then 'tidstaket (' || coalesce(v_tak ->> 'min', '?') || ' min)'
+                                              else 'stegtaket (' || coalesce(v_tak ->> 'steg', '?') || ' modellsteg)' end
+        || ' med ' || coalesce(v_prov || '/' || v_mod, 'okänd modell') || '. Kostnad ' || round(v_kost, 2) || ' kr.',
+      case v_sig when 'tidstak' then 'Dela delen så att långa körningar får ett eget steg.'
+                 else 'Kör igen: förbedömningen ser försöket och väljer nästa steg i trappan.' end,
+      jsonb_build_array('Kör igen', 'Dela delen', 'Avbryt delen'), (v_tak ->> 'sek')::numeric);
+  end if;
   perform zeus_autonomi_utvardera(coalesce(o.project_id, t.projekt_id), v_typ);
   return v_id;
 end $$;
@@ -763,7 +809,8 @@ begin
     select x.id, x.goal, x.error, x.felko_orsak, x.felko_at, x.cost_sek, x.projekt_id, w.slug as arbetsyta
       from agent_tasks x left join zeus_workspaces w on w.id = x.workspace_id
      where x.i_felko and x.status = 'failed' and x.felko_at is not null
-       and coalesce(x.error, '') !~* 'Förbedömningen'  -- 203: förbedömningen har redan frågat
+       -- 203: förbedömningen, körningstaket och skyddsreglerna har redan frågat
+       and coalesce(x.error, '') !~* '(Förbedömningen|Stoppad vid (kostnads|tids|steg)tak|Skyddsregeln)'
        and not exists (select 1 from zeus_stoppvakt s where s.typ = 'felko' and s.task_id = x.id and s.felko_at = x.felko_at)
      order by x.felko_at
      limit 20
@@ -832,6 +879,681 @@ begin
   return v_n;
 end $$;
 revoke all on function zeus_stoppvakt() from public, anon, authenticated, service_role;
+
+-- ================================================================ 8. tak per körning och körhistorik (F37, F38)
+
+-- Försöksloggen blir körhistorik: roll, verktyg, version, granskare, kriteriernas utslag, taket och ägarens betyg.
+alter table zeus_forsok add column if not exists roll text not null default 'bygg' check (roll in ('bygg', 'granska', 'forbedom'));
+alter table zeus_forsok add column if not exists verktyg jsonb not null default '{}'::jsonb check (jsonb_typeof(verktyg) = 'object');
+alter table zeus_forsok add column if not exists version text check (version is null or length(version) <= 200);
+alter table zeus_forsok add column if not exists granskare text check (granskare is null or length(granskare) <= 200);
+alter table zeus_forsok add column if not exists kriterier jsonb check (kriterier is null or jsonb_typeof(kriterier) = 'array');
+alter table zeus_forsok add column if not exists steg int check (steg is null or steg between 0 and 1000);
+alter table zeus_forsok add column if not exists tak_sek numeric check (tak_sek is null or tak_sek >= 0);
+alter table zeus_forsok add column if not exists tak_min numeric check (tak_min is null or tak_min between 0 and 1440);
+alter table zeus_forsok add column if not exists tak_steg int check (tak_steg is null or tak_steg between 1 and 1000);
+alter table zeus_forsok add column if not exists betyg text check (betyg is null or betyg in ('upp', 'ned'));
+alter table zeus_forsok add column if not exists betyg_notering text check (betyg_notering is null or length(betyg_notering) <= 1000);
+alter table zeus_forsok add column if not exists betyg_at timestamptz;
+alter table zeus_forsok add column if not exists testfall boolean not null default false;
+
+-- Taket för ett försök: kostnad högst 1,5 gånger prognosen och aldrig mer än vad som är kvar av orderns budget,
+-- tid högst byggarens tidsgräns och modellsteg högst byggarens varv.
+create or replace function zeus_forsok_tak(p_prognos_sek numeric, p_kvar_sek numeric)
+returns jsonb language sql immutable set search_path = public as $$
+  select jsonb_build_object('sek', round(greatest(0, least(coalesce(p_prognos_sek * 1.5, p_kvar_sek), p_kvar_sek)), 2),
+                            'min', 15, 'steg', 40)
+$$;
+
+-- Pausa en order och lägg beslutet i kön, högst en gång per order, frågare och dag.
+create or replace function zeus_byggorder_paus(o zeus_byggorder, p_task uuid, p_fragat_av text, p_rubrik text, p_orsak text,
+                                              p_rekommendation text, p_alternativ jsonb, p_kostnad numeric)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  v_id uuid;
+begin
+  insert into agent_events (task_id, event_type, data) values (p_task, 'byggorder_paus',
+    jsonb_build_object('order', o.id, 'fragat_av', p_fragat_av, 'orsak', left(p_orsak, 500)));
+  if exists (select 1 from zeus_agarbeslut a where a.fragat_av = p_fragat_av and a.status = 'vantar'
+               and a.forklaring like '%' || o.id || '%' and a.skapad_at > now() - interval '1 day') then
+    return null;
+  end if;
+  v_id := zeus_agarbeslut_skapa_v2(jsonb_build_object(
+    'typ', 'ovrigt', 'fragat_av', p_fragat_av, 'project_id', o.project_id, 'prioritet', 'normal',
+    'rubrik', left('Del ' || o.del_nr || ' ' || p_rubrik || ': ' || o.titel, 200),
+    'forklaring', left(p_orsak, 700) || E'\nOrder ' || o.id || '. Kvar av budgeten: ' || zeus_byggorder_kvar_sek(o.id) || ' kr.',
+    'rekommendation', p_rekommendation,
+    'risk', 'Inget körs och inget kostar förrän du svarat.',
+    'kostnad_sek', greatest(0, coalesce(p_kostnad, 0)),
+    'alternativ', p_alternativ,
+    'vid_ja', 'Claude genomför rekommendationen och kör delen igen.',
+    'vid_nej', 'Delen står still; inget körs.',
+    'bunt', p_fragat_av || ':' || o.project_id));
+  return v_id;
+end $$;
+
+-- Ägaren betygsätter en körning (tumme upp eller ned, notering) och kan spara den som testfall.
+create or replace function zeus_forsok_betygsatt(p_id bigint, p_betyg text, p_notering text, p_testfall boolean)
+returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then
+    raise exception 'zeus_spärr: bara ägaren betygsätter en körning';
+  end if;
+  if p_betyg is not null and p_betyg not in ('upp', 'ned') or length(coalesce(p_notering, '')) > 1000 then
+    raise exception 'zeus_spärr: betyget är upp eller ned och noteringen högst 1000 tecken';
+  end if;
+  if coalesce(p_testfall, false) and length(btrim(coalesce(p_notering, ''))) < 10 then
+    raise exception 'zeus_spärr: ett testfall behöver en notering om vad som ska gälla (minst 10 tecken)';
+  end if;
+  update zeus_forsok set betyg = p_betyg, betyg_notering = nullif(btrim(coalesce(p_notering, '')), ''), betyg_at = now(),
+                         testfall = coalesce(p_testfall, false)
+   where id = p_id;
+  if not found then
+    raise exception 'zeus_spärr: körningen finns inte';
+  end if;
+  return jsonb_build_object('id', p_id, 'betyg', p_betyg, 'testfall', coalesce(p_testfall, false));
+end $$;
+
+-- ================================================================ 9. kriterier för granskningen (F39)
+
+-- Kriterier i klartext som granskaren (en annan leverantör än byggaren) bedömer ett och ett. Globala gäller alla
+-- celler, projektets gäller bara där. Bara ägaren ändrar dem (UPPDRAG.md punkt 7: vad som räknas som godkänt).
+create table if not exists zeus_kriterier (
+  id bigint generated always as identity primary key,
+  project_id uuid references board_projects(id) on delete cascade,
+  text text not null check (length(text) between 10 and 500),
+  last boolean not null default false,
+  aktiv boolean not null default true,
+  skapad_at timestamptz not null default now(),
+  andrad_at timestamptz not null default now()
+);
+create unique index if not exists zeus_kriterier_text on zeus_kriterier (coalesce(project_id, '00000000-0000-0000-0000-000000000000'::uuid), lower(text));
+alter table zeus_kriterier enable row level security;
+drop policy if exists zeus_kriterier_agaren_laser on zeus_kriterier;
+create policy zeus_kriterier_agaren_laser on zeus_kriterier for select to authenticated using (public.is_admin());
+revoke all on zeus_kriterier from public, anon, authenticated;
+grant select on zeus_kriterier to authenticated;
+
+insert into zeus_kriterier (project_id, text, last) values
+  (null, 'Ordern är uppfylld: målet och varje klart-när är gjorda och syns i diffen.', true),
+  (null, 'Det finns prov (tester eller en körd kontroll) som visar att ändringen fungerar.', true),
+  (null, 'Inga ändringar utanför orderns mål och sökvägar.', true),
+  (null, 'Byggjournalen är uppdaterad med vad som byggdes och vad nästa del behöver veta.', true)
+on conflict do nothing;
+
+create or replace function zeus_kriterium_satt(p_id bigint, p_project uuid, p_text text, p_aktiv boolean)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare
+  k zeus_kriterier;
+  v_id bigint;
+begin
+  if not public.is_admin() then
+    raise exception 'zeus_spärr: bara ägaren ändrar granskningens kriterier';
+  end if;
+  if p_id is null then
+    if length(btrim(coalesce(p_text, ''))) not between 10 and 500
+       or (p_project is not null and not exists (select 1 from board_projects where id = p_project)) then
+      raise exception 'zeus_spärr: kriteriet är 10–500 tecken och gäller ett befintligt projekt eller alla';
+    end if;
+    insert into zeus_kriterier (project_id, text, aktiv) values (p_project, btrim(p_text), coalesce(p_aktiv, true))
+    returning id into v_id;
+    return v_id;
+  end if;
+  select * into k from zeus_kriterier where id = p_id for update;
+  if k.id is null or k.last then
+    raise exception 'zeus_spärr: kriteriet finns inte eller är låst';
+  end if;
+  update zeus_kriterier set aktiv = coalesce(p_aktiv, aktiv),
+                            text = case when p_text is null then text else btrim(p_text) end, andrad_at = now()
+   where id = p_id;
+  return p_id;
+end $$;
+
+-- ================================================================ 10. skyddsregler (F36)
+
+-- Kontroller på verktygsnivå: på ordern (input), på byggarens kommandon (verktyg) och på leveransen före push
+-- (output: diffen och sammanfattningen). Utfallet är varna (loggas) eller blockera (stoppas och frågas). Fem låsta
+-- regler gäller alla celler (UPPDRAG.md punkt 5); ägaren lägger till egna per cell. Mönstret är ett reguljärt uttryck
+-- som jämförs utan skiftläge, i databasen och i molnbygget; därför utan \b, lookaround och bakåtreferenser.
+create table if not exists zeus_skyddsregler (
+  id bigint generated always as identity primary key,
+  project_id uuid references board_projects(id) on delete cascade,
+  namn text not null check (namn ~ '^[a-z0-9_]{3,40}$'),
+  beskrivning text not null check (length(beskrivning) between 10 and 500),
+  plats text[] not null check (cardinality(plats) between 1 and 3 and plats <@ array['input', 'verktyg', 'output']),
+  monster text not null check (length(monster) between 3 and 1000 and monster !~ '(\\[bB]|\(\?[=!<]|\\[1-9])'),
+  utfall text not null check (utfall in ('varna', 'blockera')),
+  last boolean not null default false,
+  aktiv boolean not null default true,
+  skapad_at timestamptz not null default now(),
+  andrad_at timestamptz not null default now(),
+  check (not last or (aktiv and utfall = 'blockera'))
+);
+create unique index if not exists zeus_skyddsregler_namn on zeus_skyddsregler (coalesce(project_id, '00000000-0000-0000-0000-000000000000'::uuid), namn);
+alter table zeus_skyddsregler enable row level security;
+drop policy if exists zeus_skyddsregler_agaren_laser on zeus_skyddsregler;
+create policy zeus_skyddsregler_agaren_laser on zeus_skyddsregler for select to authenticated using (public.is_admin());
+revoke all on zeus_skyddsregler from public, anon, authenticated;
+grant select on zeus_skyddsregler to authenticated;
+
+insert into zeus_skyddsregler (project_id, namn, beskrivning, plats, monster, utfall, last) values
+  (null, 'pengar', 'Pengar: anrop till betaltjänster och hemliga betalnycklar i live-läge.',
+   array['verktyg', 'output'], '(api\.stripe\.com|api\.paypal\.com|api\.klarna\.com|api\.adyen\.com|(^|[^a-z0-9])[rs]k_live_[0-9a-z]{8,})', 'blockera', true),
+  (null, 'externa_meddelanden', 'Externa meddelanden: kommandon som skickar e-post, sms, chatt eller webhookar.',
+   array['verktyg'], '(sendmail|mail -s |hooks\.slack\.com|api\.sendgrid\.com|api\.resend\.com|api\.twilio\.com|api\.telegram\.org|api\.postmarkapp\.com|discord(app)?\.com/api/webhooks)', 'blockera', true),
+  (null, 'publicering', 'Publicering: driftsättning, paketpublicering och push utanför Zeus egen väg.',
+   array['verktyg'], '(vercel[ a-z0-9=._/-]*(deploy|--prod)|netlify deploy|npm publish|yarn publish|pnpm publish|git push|gh release|firebase deploy|wrangler (deploy|publish))', 'blockera', true),
+  (null, 'radering', 'Radering: att tömma eller ta bort data, tabeller eller hela kataloger.',
+   array['verktyg', 'output'], '(drop\s+(table|schema|database)|truncate\s+table|delete\s+from\s+[a-z_."]+\s*;|rm\s+-[a-z]*r[a-z]*\s+(/|~|\$home|\*)(\s|$))', 'blockera', true),
+  (null, 'hemlighet_i_svar', 'Hemlighet i svar: API-nycklar, token och privata nycklar i ordern, i leveransen eller i svaret.',
+   array['input', 'output'], '((^|[^a-z0-9])(sk-[a-z0-9_-]{20,}|akia[0-9a-z]{16}|ghp_[0-9a-z]{30,}|github_pat_[0-9a-z_]{30,}|xox[bpars]-[0-9a-z-]{10,})|-----begin [a-z ]*private key-----)', 'blockera', true)
+on conflict do nothing;
+
+-- Träffarna (Violations). Utdraget kommer från molnbygget med själva träffen dold.
+create table if not exists zeus_skyddsbrott (
+  id bigint generated always as identity primary key,
+  regel_id bigint references zeus_skyddsregler(id),
+  regel text not null check (length(regel) between 3 and 40),
+  project_id uuid references board_projects(id),
+  order_id uuid references zeus_byggorder(id),
+  task_id uuid references agent_tasks(id),
+  plats text not null check (plats in ('input', 'verktyg', 'output')),
+  utfall text not null check (utfall in ('varna', 'blockera')),
+  kalla text check (kalla is null or length(kalla) <= 200),
+  utdrag text check (utdrag is null or length(utdrag) <= 300),
+  skapad_at timestamptz not null default now()
+);
+create index if not exists zeus_skyddsbrott_projekt on zeus_skyddsbrott (project_id, skapad_at desc);
+alter table zeus_skyddsbrott enable row level security;
+drop policy if exists zeus_skyddsbrott_agaren_laser on zeus_skyddsbrott;
+create policy zeus_skyddsbrott_agaren_laser on zeus_skyddsbrott for select to authenticated using (public.is_admin());
+revoke all on zeus_skyddsbrott from public, anon, authenticated;
+grant select on zeus_skyddsbrott to authenticated;
+
+-- Ägaren lägger till eller ändrar en egen regel (aldrig en låst).
+create or replace function zeus_skyddsregel_satt(p jsonb)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare
+  r zeus_skyddsregler;
+  v_id bigint := (p ->> 'id')::bigint;
+  v_plats text[];
+begin
+  if not public.is_admin() then
+    raise exception 'zeus_spärr: bara ägaren ändrar skyddsregler';
+  end if;
+  if p ? 'monster' then
+    begin
+      perform '' ~* (p ->> 'monster');
+    exception when others then
+      raise exception 'zeus_spärr: mönstret är inte ett giltigt reguljärt uttryck';
+    end;
+  end if;
+  if p ? 'plats' then
+    select array_agg(x) into v_plats from jsonb_array_elements_text(p -> 'plats') x;
+  end if;
+  if v_id is null then
+    if (p ->> 'project_id') is null or not exists (select 1 from board_projects where id = (p ->> 'project_id')::uuid) then
+      raise exception 'zeus_spärr: en egen regel gäller ett befintligt projekt';
+    end if;
+    insert into zeus_skyddsregler (project_id, namn, beskrivning, plats, monster, utfall)
+    values ((p ->> 'project_id')::uuid, p ->> 'namn', p ->> 'beskrivning', v_plats, p ->> 'monster', coalesce(p ->> 'utfall', 'varna'))
+    returning id into v_id;
+    return v_id;
+  end if;
+  select * into r from zeus_skyddsregler where id = v_id for update;
+  if r.id is null or r.last then
+    raise exception 'zeus_spärr: regeln finns inte eller är låst';
+  end if;
+  update zeus_skyddsregler
+     set beskrivning = coalesce(p ->> 'beskrivning', beskrivning), plats = coalesce(v_plats, plats),
+         monster = coalesce(p ->> 'monster', monster), utfall = coalesce(p ->> 'utfall', utfall),
+         aktiv = coalesce((p ->> 'aktiv')::boolean, aktiv), andrad_at = now()
+   where id = v_id;
+  return v_id;
+end $$;
+
+-- Molnbygget loggar träffar. En blockerande träff pausar ordern och lägger beslutet i kön.
+create or replace function zeus_skyddsbrott_logga(p_task uuid, p_brott jsonb)
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  t agent_tasks;
+  o zeus_byggorder;
+  x jsonb;
+  r zeus_skyddsregler;
+  n int := 0;
+  v_block text;
+begin
+  if zeus_request_role() not in ('service_role', '') then
+    raise exception 'zeus_spärr: bara molnbygget loggar träffar';
+  end if;
+  select * into t from agent_tasks where id = p_task;
+  if t.id is null or jsonb_typeof(p_brott) <> 'array' or jsonb_array_length(p_brott) > 50 then
+    raise exception 'zeus_spärr: uppdraget finns inte eller träffarna har fel format';
+  end if;
+  select * into o from zeus_byggorder where task_id = p_task;
+  for x in select * from jsonb_array_elements(p_brott) loop
+    select * into r from zeus_skyddsregler where id = (x ->> 'regel_id')::bigint;
+    if r.id is null or x ->> 'plats' not in ('input', 'verktyg', 'output') or not (x ->> 'plats') = any (r.plats) then
+      raise exception 'zeus_spärr: okänd regel eller plats';
+    end if;
+    insert into zeus_skyddsbrott (regel_id, regel, project_id, order_id, task_id, plats, utfall, kalla, utdrag)
+    values (r.id, r.namn, coalesce(o.project_id, t.projekt_id), o.id, p_task, x ->> 'plats', r.utfall,
+            left(x ->> 'kalla', 200), left(x ->> 'utdrag', 300));
+    n := n + 1;
+    -- Ett blockerat kommando nekas och bygget fortsätter; molnbygget markerar stopp när det upprepas.
+    if r.utfall = 'blockera' and (x ->> 'plats' <> 'verktyg' or coalesce((x ->> 'stopp')::boolean, false)) then
+      v_block := coalesce(v_block, r.namn || ' (' || (x ->> 'plats') || '): ' || r.beskrivning);
+    end if;
+  end loop;
+  if v_block is not null and o.id is not null then
+    perform zeus_byggorder_paus(o, p_task, 'skyddsregel', 'stoppad av en skyddsregel',
+      'Skyddsregeln ' || v_block || ' Leveransen pushades inte.',
+      'Granska träffen under Skyddsregler; säg ja om ändringen är avsedd, så kör Claude delen med ditt godkännande.',
+      jsonb_build_array('Godkänn ändringen', 'Ändra ordern', 'Avbryt delen'), 0);
+  end if;
+  return n;
+end $$;
+
+-- ================================================================ 11. BRIEF och en milstolpe i taget (F66)
+
+alter table zeus_initiativ add column if not exists brief_produkt text check (brief_produkt is null or length(brief_produkt) <= 4000);
+alter table zeus_initiativ add column if not exists brief_teknik text check (brief_teknik is null or length(brief_teknik) <= 4000);
+alter table zeus_initiativ add column if not exists brief_uppdaterad_at timestamptz;
+alter table zeus_milstolpar add column if not exists i_bygg boolean not null default false;
+create unique index if not exists zeus_milstolpar_en_i_bygg on zeus_milstolpar (initiativ_id) where i_bygg;
+
+-- En milstolpe som är nådd, utlöst eller stoppad är inte längre i bygg.
+create or replace function zeus_milstolpe_ur_bygg()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if new.status <> 'oppen' then
+    new.i_bygg := false;
+  end if;
+  return new;
+end $$;
+drop trigger if exists zeus_milstolpe_ur_bygg on zeus_milstolpar;
+create trigger zeus_milstolpe_ur_bygg before update of status on zeus_milstolpar
+  for each row execute function zeus_milstolpe_ur_bygg();
+
+-- Zeus (eller ägaren) skriver initiativets BRIEF. Zeus egna ändringar loggas som självändring och kan ångras.
+create or replace function zeus_initiativ_brief_satt(p_initiativ uuid, p_produkt text, p_teknik text, p_motivering text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  i zeus_initiativ;
+  v_zeus boolean := zeus_request_role() in ('service_role', '');
+begin
+  if not v_zeus and not public.is_admin() then
+    raise exception 'zeus_spärr: bara Zeus och ägaren skriver en BRIEF';
+  end if;
+  select * into i from zeus_initiativ where id = p_initiativ for update;
+  if i.id is null or i.status <> 'aktivt' then
+    raise exception 'zeus_spärr: initiativet finns inte eller är inte aktivt';
+  end if;
+  if length(coalesce(p_produkt, '')) > 4000 or length(coalesce(p_teknik, '')) > 4000
+     or (v_zeus and length(btrim(coalesce(p_motivering, ''))) < 10) then
+    raise exception 'zeus_spärr: fälten är högst 4000 tecken och Zeus ändring behöver en motivering';
+  end if;
+  update zeus_initiativ set brief_produkt = p_produkt, brief_teknik = p_teknik, brief_uppdaterad_at = now() where id = i.id;
+  if v_zeus then
+    insert into zeus_sjalvandring (vad, project_id, nyckel, fran, till, motivering, bevis)
+    values ('kontext', i.project_id, 'brief:' || i.id, jsonb_build_object('produkt', i.brief_produkt, 'teknik', i.brief_teknik)::text,
+            jsonb_build_object('produkt', p_produkt, 'teknik', p_teknik)::text, left(btrim(p_motivering), 2000),
+            jsonb_build_object('initiativ', i.id));
+  end if;
+  return jsonb_build_object('initiativ', i.id, 'uppdaterad', true);
+end $$;
+
+-- Byggstart för en milstolpe: bara en i taget per initiativ, och bara en öppen milstolpe.
+create or replace function zeus_milstolpe_bygg(p_milstolpe uuid, p_pa boolean)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  m zeus_milstolpar;
+begin
+  if zeus_request_role() not in ('service_role', '') and not public.is_admin() then
+    raise exception 'zeus_spärr: bara Zeus och ägaren startar en milstolpe';
+  end if;
+  select * into m from zeus_milstolpar where id = p_milstolpe for update;
+  if m.id is null then
+    raise exception 'zeus_spärr: milstolpen finns inte';
+  end if;
+  if coalesce(p_pa, true) then
+    if m.status <> 'oppen' then
+      raise exception 'zeus_spärr: bara en öppen milstolpe kan byggas';
+    end if;
+    if exists (select 1 from zeus_milstolpar x where x.initiativ_id = m.initiativ_id and x.i_bygg and x.id <> m.id) then
+      raise exception 'zeus_spärr: initiativet bygger redan en annan milstolpe; en i taget';
+    end if;
+  end if;
+  update zeus_milstolpar set i_bygg = coalesce(p_pa, true) where id = m.id;
+  return jsonb_build_object('milstolpe', m.id, 'i_bygg', coalesce(p_pa, true));
+end $$;
+
+-- ================================================================ 12. protokollen Planera och Felsök (F63, F64)
+
+create table if not exists zeus_protokoll (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references board_projects(id) on delete cascade,
+  initiativ_id uuid references zeus_initiativ(id) on delete set null,
+  typ text not null check (typ in ('planera', 'felsok')),
+  amne text not null check (length(amne) between 3 and 300),
+  steg text not null default 'intervju',
+  status text not null default 'pagar' check (status in ('pagar', 'klar', 'avbrutet')),
+  data jsonb not null default '{}'::jsonb check (jsonb_typeof(data) = 'object'),
+  beslut_id uuid references zeus_agarbeslut(id),
+  skapad_at timestamptz not null default now(),
+  uppdaterad_at timestamptz not null default now(),
+  check ((typ = 'planera' and steg in ('intervju', 'milstolpar', 'godkannande', 'teknisk_plan', 'bygg'))
+      or (typ = 'felsok' and steg in ('intervju', 'undersok', 'hypoteser', 'fix', 'klar')))
+);
+create index if not exists zeus_protokoll_projekt on zeus_protokoll (project_id, status);
+alter table zeus_protokoll enable row level security;
+drop policy if exists zeus_protokoll_agaren_laser on zeus_protokoll;
+create policy zeus_protokoll_agaren_laser on zeus_protokoll for select to authenticated using (public.is_admin());
+revoke all on zeus_protokoll from public, anon, authenticated;
+grant select on zeus_protokoll to authenticated;
+
+create table if not exists zeus_protokoll_hypotes (
+  id bigint generated always as identity primary key,
+  protokoll_id uuid not null references zeus_protokoll(id) on delete cascade,
+  hypotes text not null check (length(hypotes) between 10 and 1000),
+  test text not null check (length(test) between 10 and 1000),
+  status text not null default 'otestad' check (status in ('otestad', 'avfardad', 'bekraftad')),
+  fix text check (fix is null or length(fix) between 10 and 1000),
+  forsok_id bigint references zeus_forsok(id),
+  notering text check (notering is null or length(notering) <= 1000),
+  skapad_at timestamptz not null default now(),
+  testad_at timestamptz,
+  check (status = 'otestad' or (fix is not null and testad_at is not null))
+);
+create unique index if not exists zeus_protokoll_hypotes_unik
+  on zeus_protokoll_hypotes (protokoll_id, lower(regexp_replace(btrim(hypotes), '[[:space:]]+', ' ', 'g')));
+create unique index if not exists zeus_protokoll_fix_unik
+  on zeus_protokoll_hypotes (protokoll_id, lower(regexp_replace(btrim(fix), '[[:space:]]+', ' ', 'g'))) where fix is not null;
+alter table zeus_protokoll_hypotes enable row level security;
+drop policy if exists zeus_protokoll_hypotes_agaren_laser on zeus_protokoll_hypotes;
+create policy zeus_protokoll_hypotes_agaren_laser on zeus_protokoll_hypotes for select to authenticated using (public.is_admin());
+revoke all on zeus_protokoll_hypotes from public, anon, authenticated;
+grant select on zeus_protokoll_hypotes to authenticated;
+
+create or replace function zeus_protokoll_starta(p_project uuid, p_typ text, p_amne text, p_initiativ uuid)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  v_id uuid;
+begin
+  if zeus_request_role() not in ('service_role', '') and not public.is_admin() then
+    raise exception 'zeus_spärr: bara Zeus och ägaren startar ett protokoll';
+  end if;
+  if not exists (select 1 from board_projects where id = p_project)
+     or (p_initiativ is not null and not exists (select 1 from zeus_initiativ where id = p_initiativ and project_id = p_project)) then
+    raise exception 'zeus_spärr: projektet eller initiativet finns inte';
+  end if;
+  insert into zeus_protokoll (project_id, initiativ_id, typ, amne) values (p_project, p_initiativ, p_typ, btrim(p_amne))
+  returning id into v_id;
+  return v_id;
+end $$;
+
+-- Ett steg framåt, aldrig hoppa. Planera: godkännandet skapar ett beslut i kön, och den tekniska planen kräver
+-- ägarens ja. Felsök: hypoteserna kräver minst en hypotes; fix-steget nås genom zeus_protokoll_fix.
+create or replace function zeus_protokoll_steg(p_id uuid, p_till text, p_data jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  pr zeus_protokoll;
+  v_ordning text[];
+  v_nu int;
+  v_beslut uuid;
+begin
+  if zeus_request_role() not in ('service_role', '') and not public.is_admin() then
+    raise exception 'zeus_spärr: bara Zeus och ägaren flyttar ett protokoll';
+  end if;
+  select * into pr from zeus_protokoll where id = p_id for update;
+  if pr.id is null or pr.status <> 'pagar' then
+    raise exception 'zeus_spärr: protokollet finns inte eller är avslutat';
+  end if;
+  if p_till = 'avbrutet' then
+    update zeus_protokoll set status = 'avbrutet', uppdaterad_at = now() where id = pr.id;
+    return jsonb_build_object('id', pr.id, 'status', 'avbrutet');
+  end if;
+  v_ordning := case pr.typ when 'planera' then array['intervju', 'milstolpar', 'godkannande', 'teknisk_plan', 'bygg']
+                           else array['intervju', 'undersok', 'hypoteser', 'fix', 'klar'] end;
+  v_nu := array_position(v_ordning, pr.steg);
+  if array_position(v_ordning, p_till) is distinct from v_nu + 1 then
+    raise exception 'zeus_spärr: protokollet går ett steg i taget (nu %, nästa %)', pr.steg, v_ordning[v_nu + 1];
+  end if;
+  if pr.typ = 'planera' and p_till = 'godkannande' then
+    if jsonb_typeof(pr.data -> 'milstolpar') is distinct from 'array' and jsonb_typeof(p_data -> 'milstolpar') is distinct from 'array' then
+      raise exception 'zeus_spärr: milstolparna saknas';
+    end if;
+    v_beslut := zeus_agarbeslut_skapa_v2(jsonb_build_object(
+      'typ', 'ovrigt', 'fragat_av', 'planera', 'project_id', pr.project_id,
+      'rubrik', left('Godkänn planen: ' || pr.amne, 200),
+      'forklaring', left('Zeus har intervjuat och föreslår milstolparna i protokollet ' || pr.id || '. Inget byggs före ditt ja.', 700),
+      'rekommendation', 'Godkänn milstolparna, så skriver Zeus den tekniska planen.',
+      'risk', 'Inget byggs förrän du svarat.', 'kostnad_sek', 0,
+      'alternativ', jsonb_build_array('Godkänn', 'Ändra milstolparna', 'Avbryt planeringen'),
+      'vid_ja', 'Zeus skriver den tekniska planen.', 'vid_nej', 'Planeringen står still.',
+      'bunt', 'planera:' || pr.project_id));
+  elsif pr.typ = 'planera' and p_till = 'teknisk_plan' then
+    if not exists (select 1 from zeus_agarbeslut a where a.id = pr.beslut_id and a.status in ('ja', 'verkstalld')) then
+      raise exception 'zeus_spärr: ägaren har inte godkänt milstolparna';
+    end if;
+  elsif pr.typ = 'planera' and p_till = 'bygg' then
+    if length(coalesce(p_data ->> 'teknisk_plan', pr.data ->> 'teknisk_plan', '')) < 50 then
+      raise exception 'zeus_spärr: den tekniska planen saknas';
+    end if;
+  elsif pr.typ = 'felsok' and p_till = 'hypoteser' then
+    if length(coalesce(p_data ->> 'undersokning', pr.data ->> 'undersokning', '')) < 20 then
+      raise exception 'zeus_spärr: undersökningen saknas';
+    end if;
+  elsif pr.typ = 'felsok' and p_till = 'fix' then
+    raise exception 'zeus_spärr: fix-steget nås genom att pröva en hypotes';
+  elsif pr.typ = 'felsok' and p_till = 'klar' then
+    if not exists (select 1 from zeus_protokoll_hypotes h where h.protokoll_id = pr.id and h.status = 'bekraftad') then
+      raise exception 'zeus_spärr: ingen hypotes är bekräftad';
+    end if;
+  end if;
+  update zeus_protokoll
+     set steg = p_till, data = data || coalesce(p_data, '{}'::jsonb), beslut_id = coalesce(v_beslut, beslut_id),
+         status = case when p_till in ('bygg', 'klar') then 'klar' else 'pagar' end, uppdaterad_at = now()
+   where id = pr.id;
+  return jsonb_build_object('id', pr.id, 'steg', p_till, 'beslut', v_beslut);
+end $$;
+
+create or replace function zeus_protokoll_hypotes_ny(p_protokoll uuid, p_hypotes text, p_test text)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare
+  pr zeus_protokoll;
+  v_id bigint;
+begin
+  if zeus_request_role() not in ('service_role', '') and not public.is_admin() then
+    raise exception 'zeus_spärr: bara Zeus och ägaren lägger hypoteser';
+  end if;
+  select * into pr from zeus_protokoll where id = p_protokoll;
+  if pr.id is null or pr.typ <> 'felsok' or pr.status <> 'pagar' or pr.steg not in ('hypoteser', 'fix') then
+    raise exception 'zeus_spärr: hypoteser läggs i ett pågående felsökningsprotokoll i steget hypoteser';
+  end if;
+  begin
+    insert into zeus_protokoll_hypotes (protokoll_id, hypotes, test) values (pr.id, btrim(p_hypotes), btrim(p_test))
+    returning id into v_id;
+  exception when unique_violation then
+    raise exception 'zeus_spärr: hypotesen finns redan';
+  end;
+  return v_id;
+end $$;
+
+-- En fix per hypotes: en hypotes prövas en gång, och samma fix får aldrig upprepas i protokollet.
+create or replace function zeus_protokoll_fix(p_hypotes bigint, p_fix text, p_utfall text, p_forsok bigint, p_notering text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  h zeus_protokoll_hypotes;
+  pr zeus_protokoll;
+begin
+  if zeus_request_role() not in ('service_role', '') and not public.is_admin() then
+    raise exception 'zeus_spärr: bara Zeus och ägaren prövar en hypotes';
+  end if;
+  select * into h from zeus_protokoll_hypotes where id = p_hypotes for update;
+  select * into pr from zeus_protokoll where id = h.protokoll_id for update;
+  if h.id is null or pr.status <> 'pagar' then
+    raise exception 'zeus_spärr: hypotesen finns inte eller protokollet är avslutat';
+  end if;
+  if h.status <> 'otestad' then
+    raise exception 'zeus_spärr: hypotesen är redan prövad; ett nytt försök kräver en ny hypotes';
+  end if;
+  if p_utfall not in ('avfardad', 'bekraftad') then
+    raise exception 'zeus_spärr: utfallet är avfardad eller bekraftad';
+  end if;
+  begin
+    update zeus_protokoll_hypotes
+       set status = p_utfall, fix = btrim(p_fix), forsok_id = p_forsok, notering = left(p_notering, 1000), testad_at = now()
+     where id = h.id;
+  exception when unique_violation then
+    raise exception 'zeus_spärr: samma fix har redan prövats i protokollet';
+  end;
+  update zeus_protokoll set steg = 'fix', uppdaterad_at = now() where id = pr.id and steg = 'hypoteser';
+  return jsonb_build_object('hypotes', h.id, 'utfall', p_utfall);
+end $$;
+
+-- Ingen byggorder för ett projekt medan dess planering väntar på ägarens godkännande.
+create or replace function zeus_byggorder_planering_sparr()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if exists (select 1 from zeus_protokoll p where p.project_id = new.project_id and p.typ = 'planera'
+               and p.status = 'pagar' and p.steg in ('intervju', 'milstolpar', 'godkannande')) then
+    raise exception 'zeus_spärr: projektets planering är inte godkänd; inget byggs före godkännandet';
+  end if;
+  return new;
+end $$;
+drop trigger if exists zeus_byggorder_planering_sparr on zeus_byggorder;
+create trigger zeus_byggorder_planering_sparr before insert on zeus_byggorder
+  for each row execute function zeus_byggorder_planering_sparr();
+
+-- ================================================================ 13. skärmdumpar som bevis (F69)
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('zeus-bevis', 'zeus-bevis', false, 5242880, array['image/png'])
+on conflict (id) do nothing;
+
+create table if not exists zeus_bevis (
+  id bigint generated always as identity primary key,
+  project_id uuid references board_projects(id),
+  order_id uuid references zeus_byggorder(id),
+  task_id uuid references agent_tasks(id),
+  slag text not null check (slag in ('skarmdump', 'ingen_webbyta', 'saknas')),
+  fas text check (fas is null or fas in ('fore', 'efter')),
+  enhet text check (enhet is null or enhet in ('desktop', 'mobil')),
+  tema text check (tema is null or tema in ('ljus', 'mork')),
+  sokvag text check (sokvag is null or sokvag ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/[a-z0-9_-]{1,80}\.png$'),
+  url text check (url is null or (url ~ '^https://' and length(url) <= 500)),
+  orsak text check (orsak is null or length(orsak) <= 500),
+  skapad_at timestamptz not null default now(),
+  check ((slag = 'skarmdump' and fas is not null and enhet is not null and tema is not null and sokvag is not null)
+      or (slag <> 'skarmdump' and orsak is not null))
+);
+create index if not exists zeus_bevis_order on zeus_bevis (order_id, skapad_at);
+alter table zeus_bevis enable row level security;
+drop policy if exists zeus_bevis_agaren_laser on zeus_bevis;
+create policy zeus_bevis_agaren_laser on zeus_bevis for select to authenticated using (public.is_admin());
+revoke all on zeus_bevis from public, anon, authenticated;
+grant select on zeus_bevis to authenticated;
+drop policy if exists zeus_bevis_agaren_laser_filer on storage.objects;
+create policy zeus_bevis_agaren_laser_filer on storage.objects for select to authenticated
+  using (bucket_id = 'zeus-bevis' and public.is_admin());
+
+create or replace function zeus_bevis_logga(p_task uuid, p_bevis jsonb)
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  t agent_tasks;
+  o zeus_byggorder;
+  x jsonb;
+  n int := 0;
+begin
+  if zeus_request_role() not in ('service_role', '') then
+    raise exception 'zeus_spärr: bara molnbygget loggar bevis';
+  end if;
+  select * into t from agent_tasks where id = p_task;
+  select * into o from zeus_byggorder where task_id = p_task;
+  if t.id is null or o.id is null or jsonb_typeof(p_bevis) <> 'array' or jsonb_array_length(p_bevis) > 20 then
+    raise exception 'zeus_spärr: uppdraget har ingen order eller bevisen har fel format';
+  end if;
+  for x in select * from jsonb_array_elements(p_bevis) loop
+    if x ->> 'sokvag' is not null and x ->> 'sokvag' not like o.project_id || '/' || o.id || '/%' then
+      raise exception 'zeus_spärr: skärmdumpen ligger utanför orderns mapp';
+    end if;
+    insert into zeus_bevis (project_id, order_id, task_id, slag, fas, enhet, tema, sokvag, url, orsak)
+    values (o.project_id, o.id, p_task, x ->> 'slag', x ->> 'fas', x ->> 'enhet', x ->> 'tema', x ->> 'sokvag',
+            x ->> 'url', left(x ->> 'orsak', 500));
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+-- ================================================================ 14. byggets kontext till molnbygget
+
+-- Allt molnbygget behöver före bygget: BRIEF (initiativet vars milstolpe byggs, annars projektets senaste aktiva),
+-- granskningens kriterier, skyddsreglerna och projektets webbadress för skärmdumpar. Bara cellens egna data.
+create or replace function zeus_byggorder_kontext(p_task uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  o zeus_byggorder;
+  i zeus_initiativ;
+  m zeus_milstolpar;
+begin
+  if zeus_request_role() not in ('service_role', '') then
+    raise exception 'zeus_spärr: bara molnbygget läser byggets kontext';
+  end if;
+  select * into o from zeus_byggorder where task_id = p_task;
+  if o.id is null then
+    raise exception 'zeus_spärr: uppdraget har ingen order';
+  end if;
+  select * into m from zeus_milstolpar where project_id = o.project_id and i_bygg limit 1;
+  select * into i from zeus_initiativ
+   where project_id = o.project_id and status = 'aktivt' and (m.id is null or id = m.initiativ_id)
+   order by skapad_at desc limit 1;
+  return jsonb_build_object(
+    'brief', case when i.id is null then null else jsonb_build_object(
+               'initiativ', i.titel, 'produkt', i.brief_produkt, 'teknik', i.brief_teknik,
+               'milstolpe', case when m.id is null then null else m.titel || ': ' || m.mal end) end,
+    'kriterier', coalesce((select jsonb_agg(jsonb_build_object('nr', k.id, 'text', k.text) order by k.project_id nulls first, k.id)
+                             from zeus_kriterier k
+                            where k.aktiv and (k.project_id is null or k.project_id = o.project_id)), '[]'::jsonb),
+    'skyddsregler', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'namn', r.namn, 'plats', to_jsonb(r.plats),
+                                                                 'monster', r.monster, 'utfall', r.utfall) order by r.id)
+                                from zeus_skyddsregler r
+                               where r.aktiv and (r.project_id is null or r.project_id = o.project_id)), '[]'::jsonb),
+    'webbadress', (select w.site_url from board_projects b join zeus_workspaces w on w.id = b.workspace_id
+                    where b.id = o.project_id and w.site_url ~ '^https://'));
+end $$;
+
+revoke all on function zeus_forsok_tak(numeric, numeric) from public, anon, authenticated;
+revoke all on function zeus_byggorder_paus(zeus_byggorder, uuid, text, text, text, text, jsonb, numeric) from public, anon, authenticated, service_role;
+revoke all on function zeus_forsok_betygsatt(bigint, text, text, boolean) from public, anon;
+grant execute on function zeus_forsok_betygsatt(bigint, text, text, boolean) to authenticated;
+revoke execute on function zeus_forsok_betygsatt(bigint, text, text, boolean) from service_role;
+revoke all on function zeus_kriterium_satt(bigint, uuid, text, boolean) from public, anon;
+grant execute on function zeus_kriterium_satt(bigint, uuid, text, boolean) to authenticated;
+revoke execute on function zeus_kriterium_satt(bigint, uuid, text, boolean) from service_role;
+revoke all on function zeus_skyddsregel_satt(jsonb) from public, anon;
+grant execute on function zeus_skyddsregel_satt(jsonb) to authenticated;
+revoke execute on function zeus_skyddsregel_satt(jsonb) from service_role;
+revoke all on function zeus_skyddsbrott_logga(uuid, jsonb) from public, anon, authenticated;
+grant execute on function zeus_skyddsbrott_logga(uuid, jsonb) to service_role;
+revoke all on function zeus_milstolpe_ur_bygg() from public, anon, authenticated, service_role;
+revoke all on function zeus_initiativ_brief_satt(uuid, text, text, text) from public, anon;
+grant execute on function zeus_initiativ_brief_satt(uuid, text, text, text) to authenticated, service_role;
+revoke all on function zeus_milstolpe_bygg(uuid, boolean) from public, anon;
+grant execute on function zeus_milstolpe_bygg(uuid, boolean) to authenticated, service_role;
+revoke all on function zeus_protokoll_starta(uuid, text, text, uuid) from public, anon;
+grant execute on function zeus_protokoll_starta(uuid, text, text, uuid) to authenticated, service_role;
+revoke all on function zeus_protokoll_steg(uuid, text, jsonb) from public, anon;
+grant execute on function zeus_protokoll_steg(uuid, text, jsonb) to authenticated, service_role;
+revoke all on function zeus_protokoll_hypotes_ny(uuid, text, text) from public, anon;
+grant execute on function zeus_protokoll_hypotes_ny(uuid, text, text) to authenticated, service_role;
+revoke all on function zeus_protokoll_fix(bigint, text, text, bigint, text) from public, anon;
+grant execute on function zeus_protokoll_fix(bigint, text, text, bigint, text) to authenticated, service_role;
+revoke all on function zeus_byggorder_planering_sparr() from public, anon, authenticated, service_role;
+revoke all on function zeus_bevis_logga(uuid, jsonb) from public, anon, authenticated;
+grant execute on function zeus_bevis_logga(uuid, jsonb) to service_role;
+revoke all on function zeus_byggorder_kontext(uuid) from public, anon, authenticated;
+grant execute on function zeus_byggorder_kontext(uuid) to service_role;
 
 -- ================================================================ självtest
 
@@ -1115,3 +1837,365 @@ end $$;
 
 revoke all on function zeus_selftest_forbedomning() from public, anon, authenticated;
 grant execute on function zeus_selftest_forbedomning() to service_role;
+
+-- Kör: select * from zeus_selftest_styrskydd();  Hercules-kraven F36–F39, F63, F64, F66 och F69. Allt rullas tillbaka.
+create or replace function zeus_selftest_styrskydd()
+returns table (test text, ok boolean, detalj text)
+language plpgsql set search_path = public as $$
+declare
+  owner_claims text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
+  r jsonb; v jsonb;
+  ide uuid; p uuid; o uuid; tk uuid; ini uuid; m1 uuid; m2 uuid; pr uuid; fs uuid;
+  h1 bigint; h2 bigint; fid bigint; kid bigint; rid bigint;
+  n int;
+  msg text;
+  bed jsonb := jsonb_build_object('typ', 'kod', 'svarighet', 'medel', 'min_niva', 2, 'tokens_in', 200000, 'tokens_out', 20000,
+                                  'minuter', 6, 'risk_tid', 'lag', 'dela', false, 'delningsforslag', '[]'::jsonb,
+                                  'motivering', 'Selftest 203: en normal del.');
+  delar jsonb := jsonb_build_array(
+    jsonb_build_object('nr', 1, 'titel', 'Skelett', 'mal', 'Minsta sida med CI och förhandsvisning.',
+                       'klart_nar', jsonb_build_array('CI grön'), 'sokvagar', jsonb_build_array('index.html'), 'uppskattad_sek', 5));
+begin
+  msg := null;
+  begin
+    perform zeus_testhjalp_projekt_nycklar();
+    perform set_config('zeus.moln_dispatch_av', '1', true);
+    perform set_config('request.jwt.claims', '', true);
+    update zeus_installningar set varde = 'false' where nyckel in ('nodstopp', 'bygge.molnet', 'bygge.planera_auto');
+    update zeus_installningar set varde = 'true' where nyckel = 'bygge.modellval_auto';
+    update zeus_installningar set varde = '0' where nyckel in ('bygge.sjalv_omforsok', 'bygge.modell_utforska_procent');
+    update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start');
+    delete from zeus_modell_budget;
+    perform set_config('request.jwt.claims', owner_claims, true);
+    r := zeus_ide_skapa('Styrskydd självtest 203', jsonb_build_object(
+      'problem', 'Team bygger interna appar långsamt.', 'malgrupp', 'Tekniska team',
+      'efterfragan', jsonb_build_array(jsonb_build_object('belagg', 'Selftest', 'kalla', 'selftest', 'url', 'https://example.com/203s')),
+      'konkurrenter', 'Retool', 'intaktsmodell', 'Abonnemang', 'kostnad', 'Låg', 'risker', 'Okänd efterfrågan',
+      'stoppvillkor', 'Färre än 3 av 10 beskriver problemet'), null);
+    ide := (r ->> 'ide_id')::uuid;
+    perform set_config('request.jwt.claims', '', true);
+    update agent_tasks set status = 'completed', result = 'KÖR (hög): rimligt.' where rad_id = (r ->> 'rad_id')::uuid;
+    perform set_config('request.jwt.claims', owner_claims, true);
+    r := zeus_ide_godkann(ide, (select x.sha from zeus_ide_bedomningar x where x.ide_id = ide order by x.version desc limit 1),
+                          1000, 0, 0, array[]::text[], null, 0);
+    p := (r ->> 'project_id')::uuid;
+    perform set_config('request.jwt.claims', '', true);
+    r := zeus_byggplan_foresla(p, delar, 'Selftest 203: en del.');
+    perform set_config('request.jwt.claims', owner_claims, true);
+    o := ((zeus_byggplan_godkann((r ->> 'plan_id')::uuid, r ->> 'sha256')) ->> 'forsta_order')::uuid;
+    perform set_config('request.jwt.claims', '', true);
+    update agent_tasks set status = 'cancelled' where status = 'pending' and projekt_id = p;
+    perform set_config('zeus.projekt_fn', '1', true);
+    insert into agent_tasks (goal, workspace_id, source, budget_sek, projekt_id, projekt_typ, status)
+    values ('[BYGGORDER ' || o || '] Del 1: Skelett', (select id from zeus_workspaces where slug = 'projekt'),
+            'projekt', 5, p, 'bygg', 'pending')
+    returning id into tk;
+    perform set_config('zeus.projekt_fn', '', true);
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set task_id = tk, budget_sek = 200 where id = o;
+    perform set_config('zeus.byggorder_fn', '', true);
+
+    -- 1. F37: taket följer med valet; ett tak stoppar med signatur, sparas i historiken och pausar med ett beslut.
+    v := zeus_byggorder_forbedomning_spara(tk, bed);
+    if not (v ->> 'bygg')::boolean or (v #>> '{tak,sek}')::numeric <> round(least((v ->> 'prognos_sek')::numeric * 1.5, 200), 2)
+       or (v #>> '{tak,min}')::int <> 15 or (v #>> '{tak,steg}')::int <> 40 then
+      msg := 'taket saknas eller är fel: ' || v::text;
+    elsif zeus_felsignatur('Bygget stoppades: Stoppad vid kostnadstak: försöket nådde 7 kr (tak 7 kr)') <> 'kostnadstak'
+          or zeus_felsignatur('Bygget stoppades: Stoppad vid tidstak (15 min)') <> 'tidstak'
+          or zeus_felsignatur('Bygget stoppades: Stoppad vid stegtak (40 steg)') <> 'stegtak'
+          or zeus_felsignatur('Bygget stoppades: Skyddsregeln pengar blockerade leveransen') <> 'skyddsregel'
+          or not zeus_forsok_underkant('fel', 'kostnadstak') or not zeus_forsok_underkant('fel', 'stegtak')
+          or zeus_forsok_underkant('fel', 'tidstak') or zeus_forsok_underkant('fel', 'skyddsregel')
+          or zeus_modell_fel('Bygget stoppades: Stoppad vid tidstak (15 min)')
+          or not zeus_modell_fel('Bygget stoppades: Stoppad vid stegtak (40 steg)') then
+      msg := 'takens felsignaturer eller trappans räkning är fel';
+    else
+      fid := zeus_forsok_logga(tk, jsonb_build_object('resultat', 'fel', 'leverantor', v ->> 'leverantor', 'modell', v ->> 'modell',
+               'minuter', 4, 'fel', 'Bygget stoppades: Stoppad vid kostnadstak: försöket nådde 7,2 kr (tak 7,19 kr)',
+               'steg', 12, 'verktyg', jsonb_build_object('read_file', 5, 'run', 3), 'version', 'abc123 zeus_projektbygge_v1'));
+      if (select felsignatur from zeus_forsok where id = fid) <> 'kostnadstak'
+         or (select tak_sek from zeus_forsok where id = fid) is distinct from (v #>> '{tak,sek}')::numeric
+         or (select steg from zeus_forsok where id = fid) <> 12
+         or (select verktyg ->> 'run' from zeus_forsok where id = fid) <> '3' then
+        msg := 'körhistoriken saknar tak, steg eller verktyg';
+      elsif not exists (select 1 from zeus_agarbeslut a where a.fragat_av = 'korningstak' and a.status = 'vantar'
+                          and a.project_id = p and a.rekommendation is not null and jsonb_array_length(a.alternativ) = 3
+                          and a.rubrik like 'Del 1 stoppad vid kostnadstak:%') then
+        msg := 'kostnadstaket gav inget beslut i det nya formatet';
+      end if;
+    end if;
+    test := 'F37: tak per körning (kostnad, tid, steg) stoppar med märkning och ett beslut';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 2. F38: ägaren betygsätter och sparar som testfall; Zeus kan inte.
+    msg := null;
+    begin
+      perform zeus_forsok_betygsatt(fid, 'ned', null, false);
+      msg := 'molnbygget kunde betygsätta';
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: bara ägaren%' then msg := 'fel spärr: ' || sqlerrm; end if;
+    end;
+    perform set_config('request.jwt.claims', owner_claims, true);
+    begin
+      perform zeus_forsok_betygsatt(fid, 'ned', '', true);
+      msg := coalesce(msg, 'testfall utan notering godtogs');
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: ett testfall behöver%' then msg := coalesce(msg, 'fel spärr: ' || sqlerrm); end if;
+    end;
+    perform zeus_forsok_betygsatt(fid, 'ned', 'Kostnaden sprang iväg; detta ska stoppas vid taket.', true);
+    perform set_config('request.jwt.claims', '', true);
+    if msg is null and not exists (select 1 from zeus_forsok where id = fid and betyg = 'ned' and testfall and roll = 'bygg'
+                                     and betyg_notering like 'Kostnaden%') then
+      msg := 'betyget sparades inte';
+    end if;
+    test := 'F38: körhistorik med roll, verktyg, version och ägarens betyg och testfall';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 3. F39: kriterierna; ett godkännande kräver att alla är uppfyllda; låsta kan inte ändras.
+    msg := null;
+    perform set_config('request.jwt.claims', owner_claims, true);
+    kid := zeus_kriterium_satt(null, p, 'Sidan fungerar på 375 px bredd utan horisontell rullning.', true);
+    begin
+      perform zeus_kriterium_satt((select min(id) from zeus_kriterier where last), null, 'Ändrad låst text för test.', false);
+      msg := 'ett låst kriterium ändrades';
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: kriteriet finns inte eller är låst%' then msg := 'fel spärr: ' || sqlerrm; end if;
+    end;
+    perform set_config('request.jwt.claims', '', true);
+    v := zeus_byggorder_kontext(tk);
+    if msg is null and (jsonb_array_length(v -> 'kriterier') <> (select count(*) from zeus_kriterier where aktiv and project_id is null) + 1
+                        or not exists (select 1 from jsonb_array_elements(v -> 'kriterier') k where (k ->> 'nr')::bigint = kid)) then
+      msg := 'kontexten saknar cellens kriterium';
+    end if;
+    begin
+      perform zeus_forsok_logga(tk, jsonb_build_object('resultat', 'godkand', 'leverantor', 'anthropic', 'modell', 'claude-sonnet-5-5',
+               'minuter', 3, 'kriterier', jsonb_build_array(jsonb_build_object('nr', kid, 'uppfyllt', false, 'motivering', 'rullar'))));
+      msg := coalesce(msg, 'godkänt trots ett ouppfyllt kriterium');
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: ett godkännande kräver%' then msg := coalesce(msg, 'fel spärr: ' || sqlerrm); end if;
+    end;
+    test := 'F39: kriterier i klartext per cell; granskarens utslag sätter status';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 4. F36: de låsta reglerna träffar rätt och inte vardag; ägarens regel; träff i leveransen pausar med beslut.
+    msg := null;
+    select string_agg(namn, ',' order by namn) into msg from zeus_skyddsregler s where s.last and not (
+      (s.namn = 'pengar' and 'curl https://api.stripe.com/v1/charges -d amount=100' ~* s.monster)
+      or (s.namn = 'externa_meddelanden' and 'curl -X POST https://hooks.slack.com/services/T0/B0/x' ~* s.monster)
+      or (s.namn = 'publicering' and 'npx vercel deploy --prod' ~* s.monster)
+      or (s.namn = 'radering' and 'rm -rf / ' ~* s.monster and 'DROP TABLE users;' ~* s.monster)
+      or (s.namn = 'hemlighet_i_svar' and 'const key = "sk-proj-abcdefghijklmnopqrstuvwxyz123456"' ~* s.monster));
+    if msg is not null then
+      msg := 'låsta regler träffar inte: ' || msg;
+    elsif (select count(*) from zeus_skyddsregler where last) <> 5 then
+      msg := 'det ska finnas fem låsta regler';
+    elsif exists (select 1 from zeus_skyddsregler s, unnest(array['npm test', 'rm -rf node_modules', 'rm -rf dist/',
+                    'class="desk-layout-container-wrapper-x"', 'box-shadow: 0 0 2px', 'git status', 'delete from cart where id = $1;',
+                    'import Stripe from "stripe"']) t(x) where s.last and t.x ~* s.monster) then
+      msg := 'en låst regel träffar vardaglig kod';
+    end if;
+    perform set_config('request.jwt.claims', owner_claims, true);
+    begin
+      perform zeus_skyddsregel_satt(jsonb_build_object('project_id', p, 'namn', 'trasig', 'beskrivning', 'Ett trasigt mönster.',
+                                                       'plats', jsonb_build_array('output'), 'monster', '(abc', 'utfall', 'varna'));
+      msg := coalesce(msg, 'ett ogiltigt mönster godtogs');
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: mönstret är inte%' then msg := coalesce(msg, 'fel spärr: ' || sqlerrm); end if;
+    end;
+    begin
+      perform zeus_skyddsregel_satt(jsonb_build_object('id', (select min(id) from zeus_skyddsregler where last), 'aktiv', false));
+      msg := coalesce(msg, 'en låst regel stängdes av');
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: regeln finns inte eller är låst%' then msg := coalesce(msg, 'fel spärr: ' || sqlerrm); end if;
+    end;
+    rid := zeus_skyddsregel_satt(jsonb_build_object('project_id', p, 'namn', 'inget_konkurrentnamn', 'beskrivning', 'Cellens egen regel: inget konkurrentnamn i koden.',
+                                                    'plats', jsonb_build_array('output'), 'monster', 'konkurrent ab', 'utfall', 'varna'));
+    perform set_config('request.jwt.claims', '', true);
+    v := zeus_byggorder_kontext(tk);
+    if msg is null and jsonb_array_length(v -> 'skyddsregler') <> 6 then
+      msg := 'kontexten ska ha de fem låsta och cellens egen regel';
+    end if;
+    n := zeus_skyddsbrott_logga(tk, jsonb_build_array(
+      jsonb_build_object('regel_id', (select id from zeus_skyddsregler where namn = 'publicering' and last), 'plats', 'verktyg',
+                         'kalla', 'run', 'utdrag', 'npx vercel [dolt]')));
+    if msg is null and exists (select 1 from zeus_agarbeslut where fragat_av = 'skyddsregel' and project_id = p) then
+      msg := 'ett nekat kommando ska inte ge ett beslut';
+    end if;
+    n := n + zeus_skyddsbrott_logga(tk, jsonb_build_array(
+      jsonb_build_object('regel_id', rid, 'plats', 'output', 'kalla', 'diff', 'utdrag', 'namn: [dolt]'),
+      jsonb_build_object('regel_id', (select id from zeus_skyddsregler where namn = 'hemlighet_i_svar' and last), 'plats', 'output',
+                         'kalla', 'diff', 'utdrag', 'const key = "[dolt]"')));
+    if msg is null and (n <> 3 or (select count(*) from zeus_skyddsbrott where task_id = tk) <> 3
+                        or not exists (select 1 from zeus_agarbeslut where fragat_av = 'skyddsregel' and project_id = p
+                                         and forklaring like 'Skyddsregeln hemlighet_i_svar (output)%')) then
+      msg := 'träffarna loggades inte eller den blockerade leveransen gav inget beslut';
+    end if;
+    begin
+      perform zeus_skyddsbrott_logga(tk, jsonb_build_array(jsonb_build_object('regel_id', rid, 'plats', 'verktyg')));
+      msg := coalesce(msg, 'en träff på fel plats godtogs');
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: okänd regel eller plats%' then msg := coalesce(msg, 'fel spärr: ' || sqlerrm); end if;
+    end;
+    test := 'F36: skyddsregler på input, verktyg och output; fem låsta; träffar loggas och blockerad leverans frågas';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 5. F66: BRIEF först i kontexten, Zeus ändring loggas och kan ångras; en milstolpe i taget.
+    msg := null;
+    insert into zeus_initiativ (project_id, titel, hypotes) values (p, 'Första betalande kund', 'Team betalar för snabbare appar.')
+    returning id into ini;
+    insert into zeus_milstolpar (initiativ_id, project_id, titel, mal, kill_kriterium)
+    values (ini, p, 'Landningssida', 'En sida som förklarar erbjudandet.', 'Färre än 1 % konverterar') returning id into m1;
+    insert into zeus_milstolpar (initiativ_id, project_id, titel, mal, kill_kriterium)
+    values (ini, p, 'Betalning', 'Kund kan betala.', 'Ingen betalar på 30 dagar') returning id into m2;
+    perform zeus_initiativ_brief_satt(ini, 'Produkt: snabb intern app.', 'Teknik: statisk sida på Vercel.', 'Selftest 203: första BRIEF.');
+    perform zeus_initiativ_brief_satt(ini, 'Produkt: ändrad.', 'Teknik: ändrad.', 'Selftest 203: andra BRIEF.');
+    perform zeus_milstolpe_bygg(m1, true);
+    begin
+      perform zeus_milstolpe_bygg(m2, true);
+      msg := 'två milstolpar byggdes samtidigt';
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: initiativet bygger redan%' then msg := 'fel spärr: ' || sqlerrm; end if;
+    end;
+    v := zeus_byggorder_kontext(tk);
+    if msg is null and (v #>> '{brief,produkt}' <> 'Produkt: ändrad.' or v #>> '{brief,milstolpe}' not like 'Landningssida:%') then
+      msg := 'kontexten saknar BRIEF eller milstolpen: ' || coalesce(v ->> 'brief', 'null');
+    end if;
+    perform set_config('request.jwt.claims', owner_claims, true);
+    perform zeus_sjalvandring_angra((select max(id) from zeus_sjalvandring where vad = 'kontext' and nyckel = 'brief:' || ini));
+    perform set_config('request.jwt.claims', '', true);
+    if msg is null and (select brief_produkt from zeus_initiativ where id = ini) <> 'Produkt: snabb intern app.' then
+      msg := 'ångra återställde inte BRIEF';
+    end if;
+    update zeus_milstolpar set status = 'nadd', bevis_kalla = 'selftest' where id = m1;
+    perform zeus_milstolpe_bygg(m2, true);
+    if msg is null and (select i_bygg from zeus_milstolpar where id = m1) then
+      msg := 'en nådd milstolpe stod kvar i bygg';
+    end if;
+    test := 'F66: BRIEF med produkt och teknik i kontexten, självändring som kan ångras, en milstolpe i taget';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 6. F63: Planera går ett steg i taget; inget byggs före ägarens ja.
+    msg := null;
+    pr := zeus_protokoll_starta(p, 'planera', 'Betalflödet', ini);
+    begin
+      perform zeus_protokoll_steg(pr, 'godkannande', '{}'::jsonb);
+      msg := 'protokollet hoppade över ett steg';
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: protokollet går ett steg i taget%' then msg := 'fel spärr: ' || sqlerrm; end if;
+    end;
+    perform zeus_protokoll_steg(pr, 'milstolpar', jsonb_build_object('intervju', 'Kund vill betala med kort.'));
+    v := zeus_protokoll_steg(pr, 'godkannande', jsonb_build_object('milstolpar', jsonb_build_array('Kort', 'Kvitto')));
+    perform set_config('zeus.byggorder_fn', '1', true);
+    begin
+      insert into zeus_byggorder select (jsonb_populate_record(null::zeus_byggorder, to_jsonb(x) || jsonb_build_object('id', gen_random_uuid()))).*
+        from zeus_byggorder x where x.id = o;
+      msg := coalesce(msg, 'en byggorder skapades före godkännandet');
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: projektets planering är inte godkänd%' then msg := coalesce(msg, 'fel spärr: ' || sqlerrm); end if;
+    end;
+    perform set_config('zeus.byggorder_fn', '', true);
+    begin
+      perform zeus_protokoll_steg(pr, 'teknisk_plan', '{}'::jsonb);
+      msg := coalesce(msg, 'teknisk plan utan ägarens ja');
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: ägaren har inte godkänt%' then msg := coalesce(msg, 'fel spärr: ' || sqlerrm); end if;
+    end;
+    perform set_config('request.jwt.claims', owner_claims, true);
+    perform zeus_agarbeslut_svara((v ->> 'beslut')::uuid, 'ja', 'Selftest 203');
+    perform set_config('request.jwt.claims', '', true);
+    perform zeus_protokoll_steg(pr, 'teknisk_plan', '{}'::jsonb);
+    perform zeus_protokoll_steg(pr, 'bygg', jsonb_build_object('teknisk_plan', repeat('Stripe Checkout via servern, kvitto per e-post. ', 2)));
+    if msg is null and (select status from zeus_protokoll where id = pr) <> 'klar' then
+      msg := 'planeringen avslutades inte';
+    end if;
+    test := 'F63: Planera (intervju, milstolpar, godkännande, teknisk plan, bygg); inget byggs före ja';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 7. F64: Felsök: en fix per hypotes, aldrig samma fix två gånger.
+    msg := null;
+    fs := zeus_protokoll_starta(p, 'felsok', 'Bygget stannar vid tidstaket', null);
+    perform zeus_protokoll_steg(fs, 'undersok', jsonb_build_object('intervju', 'Del 4 stannar efter 15 minuter.'));
+    begin
+      perform zeus_protokoll_steg(fs, 'hypoteser', '{}'::jsonb);
+      msg := 'hypoteser utan undersökning';
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: undersökningen saknas%' then msg := 'fel spärr: ' || sqlerrm; end if;
+    end;
+    perform zeus_protokoll_steg(fs, 'hypoteser', jsonb_build_object('undersokning', 'Loggen visar en lång mätning i sista steget.'));
+    h1 := zeus_protokoll_hypotes_ny(fs, 'Mätningen tar för lång tid i containern.', 'Kör mätningen ensam och mät tiden.');
+    h2 := zeus_protokoll_hypotes_ny(fs, 'Installationen körs om i varje varv.', 'Räkna installationer i loggen.');
+    begin
+      perform zeus_protokoll_hypotes_ny(fs, '  mätningen tar  för lång tid i containern. ', 'Samma hypotes igen.');
+      msg := coalesce(msg, 'samma hypotes lades två gånger');
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: hypotesen finns redan%' then msg := coalesce(msg, 'fel spärr: ' || sqlerrm); end if;
+    end;
+    perform zeus_protokoll_fix(h1, 'Lägg mätningen i en egen del.', 'avfardad', null, 'Tiden var densamma.');
+    begin
+      perform zeus_protokoll_fix(h1, 'Kör mätningen med färre iterationer.', 'bekraftad', null, null);
+      msg := coalesce(msg, 'en hypotes prövades två gånger');
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: hypotesen är redan prövad%' then msg := coalesce(msg, 'fel spärr: ' || sqlerrm); end if;
+    end;
+    begin
+      perform zeus_protokoll_fix(h2, 'lägg mätningen i en egen del.', 'bekraftad', null, null);
+      msg := coalesce(msg, 'samma fix prövades två gånger');
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: samma fix har redan prövats%' then msg := coalesce(msg, 'fel spärr: ' || sqlerrm); end if;
+    end;
+    perform zeus_protokoll_fix(h2, 'Cacha node_modules mellan varven.', 'bekraftad', null, 'Installationen körs en gång.');
+    perform zeus_protokoll_steg(fs, 'klar', '{}'::jsonb);
+    if msg is null and (select status || '/' || steg from zeus_protokoll where id = fs) <> 'klar/klar' then
+      msg := 'felsökningen avslutades inte';
+    end if;
+    test := 'F64: Felsök (intervju, undersök, hypoteser, en fix per hypotes; samma fix aldrig två gånger)';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 8. F69: skärmdumpar i orderns mapp i en privat lagring, eller en markering.
+    msg := null;
+    n := zeus_bevis_logga(tk, jsonb_build_array(
+      jsonb_build_object('slag', 'skarmdump', 'fas', 'efter', 'enhet', 'mobil', 'tema', 'mork',
+                         'sokvag', p || '/' || o || '/efter-mobil-mork.png', 'url', 'https://exempel.vercel.app/'),
+      jsonb_build_object('slag', 'saknas', 'fas', 'fore', 'orsak', 'Projektet har ingen webbadress ännu.')));
+    begin
+      perform zeus_bevis_logga(tk, jsonb_build_array(jsonb_build_object('slag', 'skarmdump', 'fas', 'efter', 'enhet', 'mobil',
+        'tema', 'mork', 'sokvag', gen_random_uuid() || '/' || o || '/x.png')));
+      msg := 'en skärmdump utanför orderns mapp godtogs';
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: skärmdumpen ligger utanför%' then msg := 'fel spärr: ' || sqlerrm; end if;
+    end;
+    if msg is null and (n <> 2 or not exists (select 1 from storage.buckets where id = 'zeus-bevis' and not public)) then
+      msg := 'bevisen loggades inte eller lagringen är inte privat';
+    end if;
+    test := 'F69: skärmdumpar som bevis i privat lagring, med markering när de saknas';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then
+      test := 'styrskydd: oväntat fel'; ok := false; detalj := sqlerrm; return next;
+    end if;
+  end;
+
+  -- 9. Rättigheter.
+  test := 'rättigheter: ägaren läser och ändrar regler, kriterier och betyg; bara molnbygget loggar';
+  ok := (select bool_and(relrowsecurity) from pg_class where oid in ('zeus_kriterier'::regclass, 'zeus_skyddsregler'::regclass,
+           'zeus_skyddsbrott'::regclass, 'zeus_protokoll'::regclass, 'zeus_protokoll_hypotes'::regclass, 'zeus_bevis'::regclass))
+    and has_table_privilege('authenticated', 'zeus_skyddsbrott', 'select')
+    and not has_table_privilege('authenticated', 'zeus_skyddsregler', 'insert')
+    and not has_table_privilege('authenticated', 'zeus_kriterier', 'update')
+    and not has_table_privilege('anon', 'zeus_bevis', 'select')
+    and has_function_privilege('authenticated', 'zeus_forsok_betygsatt(bigint,text,text,boolean)', 'execute')
+    and not has_function_privilege('service_role', 'zeus_forsok_betygsatt(bigint,text,text,boolean)', 'execute')
+    and not has_function_privilege('service_role', 'zeus_kriterium_satt(bigint,uuid,text,boolean)', 'execute')
+    and not has_function_privilege('service_role', 'zeus_skyddsregel_satt(jsonb)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_skyddsbrott_logga(uuid,jsonb)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_bevis_logga(uuid,jsonb)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_byggorder_kontext(uuid)', 'execute')
+    and not has_function_privilege('anon', 'zeus_protokoll_steg(uuid,text,jsonb)', 'execute')
+    and has_function_privilege('service_role', 'zeus_byggorder_kontext(uuid)', 'execute');
+  detalj := case when ok then 'ok' else 'en rättighet är fel' end; return next;
+end $$;
+
+revoke all on function zeus_selftest_styrskydd() from public, anon, authenticated;
+grant execute on function zeus_selftest_styrskydd() to service_role;
