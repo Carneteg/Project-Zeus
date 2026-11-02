@@ -1,0 +1,259 @@
+// Kommandobryggan v3 skiva 5a: Projekt → Arbetsrum (cellen #projekt/<id> och #projekt/<id>/arbetsrum).
+// Samma källor och skrivningar som nuvarande sidas 08 (live-styrning och stopp), 12/26 (uppdragslistan med
+// tidslinje och Avbryt), 24c/22 (huvud och områdesflikar), 21a (Lägg till i projektet) och 24a/12 (resultat),
+// med v3-mönstret: varje källa läses för sig och prövas mot sitt kontrakt, okänt visas som okänt, varje
+// skrivning kräver confirm(), gäller bara ett visat uppdrag i projektet, prövas före anropet och räknas klar
+// först när svaret bekräftar raden; ett obekräftat svar låser nya försök. Allt filtreras på projektet via
+// båda kopplingarna. Zeus egna inställningar och hälsa visas aldrig. Trådarna ritas av en annan del.
+// Kör den byggda sidan i en vm med en låtsasklient.
+const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
+const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
+const html = read('v3/index.html');
+const nbsp = (s) => s.replace(/[  ]/g, ' ');
+const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastIndexOf('</script>'))
+  .replace(/^import \{ createClient \} from .*$/m, '');
+
+const U = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const T = new Date(Date.now() - 36e5).toISOString(), T2 = new Date(Date.now() - 72e5).toISOString();
+const P = U(1), Q = U(2), REQ = U(77);
+const [K1, K2, K3, K4, K5, K6, K7] = [U(11), U(12), U(13), U(14), U(15), U(16), U(17)];
+const bas = () => ({
+  board_projects: [{ id: P, name: 'Alfa <bygge>', status: 'aktiv', phase: 'Bygge', goal_metric: 'Tio köp', created_at: T, next_action: 'Bygg kassan' }, { id: Q, name: 'Beta', status: 'aktiv', created_at: T }],
+  zeus_projekt_forlopp: [{ project_id: P, projekt: 'Alfa', budget_bygge_sek: 500, forbrukat_bygge_sek: 120, budget_kvar_sek: 380, uppdrag_kvar_uppskattning: 2, trolig_total_sek: 530, kravversion: 3, url: 'https://alfa.example.se', bygg_status: 'pagar' }],
+  zeus_projekt_mal: [{ project_id: P, projekt: 'Alfa', mal_text: 'Tio köp', deadline: '2026-12-31', mal: 10, enhet: 'betalda_kop', kalla: 'stripe', varde: 3, verifierad: true, senaste: null, matt_at: T }],
+  zeus_systemkarta_status: [{ project_id: P, projekt: 'Alfa', version: 1, ritad_at: T, karta: { sammanfattning: 'En butik med kassa och blogg.', komponenter: [{ id: 'kassa', namn: 'Kassan', lager: 'betalning', status: 'saknas' }, { id: 'sida', namn: 'Startsidan', lager: 'gransnitt', status: 'finns' }] } }],
+  zeus_projekt_tillagg_status: [{ tillagg_id: 1, project_id: P, text: 'Lägg till <nyhetsbrev>', kravversion: 3, status: 'mottagen', mottagen_at: T, vantar_pa: 'budget' },
+    { tillagg_id: 2, project_id: P, text: 'Kvitto per mejl', kravversion: 2, status: 'verifierad', mottagen_at: T2, url: 'javascript:alert(1)' }],
+  agent_tasks: [
+    { id: K1, board_project_id: P, status: 'running', goal: '[BYGG] Bygg kassan\nmed Stripe', cost_sek: 1.5, created_at: T },
+    { id: K2, projekt_id: P, status: 'pending', goal: 'Skriv startsidan', created_at: T, projekt_typ: 'bygg' },
+    { id: K3, projekt_id: P, status: 'completed', goal: 'Rita systemkartan', result: 'Kartan är <ritad>', cost_sek: 0.4, created_at: T2, completed_at: T, projekt_typ: 'bygg' },
+    { id: K4, board_project_id: Q, status: 'running', goal: 'Annat projekt', created_at: T },
+    { id: K5, board_project_id: P, status: 'failed', goal: 'Marknadstest', error: 'timeout', created_at: T2, projekt_typ: 'marknad' },
+    { id: K6, board_project_id: P, status: 'cancelled', goal: 'Avbrutet uppdrag', created_at: T2 },
+    { id: K7, projekt_id: P, status: 'completed', goal: 'Gammal leverans', result: 'äldre', created_at: T2, completed_at: T2 },
+  ],
+  agent_events: [
+    { id: 1, task_id: K1, event_type: 'task_started', data: { goal: 'Bygg kassan' }, created_at: T2 },
+    { id: 2, task_id: K1, event_type: 'agent_decision', data: { step: 3, action: 'skriv_fil', args: { sokvag: 'src/<kassa>.js' } }, created_at: T },
+    { id: 3, task_id: K3, event_type: 'agent_completed', data: { summary: 'Kartan klar' }, created_at: T },
+    { id: 4, task_id: K4, event_type: 'agent_decision', data: { step: 1, action: 'hemligt_annat' }, created_at: T },
+  ],
+  zeus_moln_korningar: [{ id: U(31), task_id: K3, forsok: 1, status: 'klar', github_run_id: 4242, begard_at: T, startad_at: T, klar_at: T, sekunder: 125, kostnad_sek: 0.24, orsak: null },
+    { id: U(32), task_id: K4, forsok: 1, status: 'klar', github_run_id: 9999, begard_at: T }],
+  zeus_installningar: [{ nyckel: 'nodstopp', varde: false, standard: false, typ: 'bool', beskrivning: 'Zeus nödstopp' }],
+  agent_workers: [{ id: U(50), name: 'zeus-cloud', enabled: true }],
+});
+
+function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, insertSvar = null, updateSvar = null } = {}) {
+  const noder = new Map(), anrop = [], fragor = [], fragorDb = [], skrivningar = [];
+  const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', dataset: {}, addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} } }); return noder.get(id); };
+  const fraga = (tabell) => {
+    const q = { filter: [], limit: null, upd: null, ins: null, kol: null };
+    const k = {
+      select(c) { if (q.kol === null) q.kol = c; return k; }, order() { return k; }, limit(n) { q.limit = n; return k; },
+      eq(c, v) { q.filter.push(['eq', c, v]); return k; }, in(c, v) { q.filter.push(['in', c, v]); return k; }, or(s) { q.filter.push(['or', s]); return k; },
+      update(v) { q.upd = v; return k; }, insert(v) { q.ins = v; return k; },
+      then(f, r) {
+        fragorDb.push([tabell, q]);
+        if (tabell === felTabell) return Promise.resolve({ data: null, error: { message: 'nej' } }).then(f, r);
+        if (q.ins) { skrivningar.push([tabell, 'insert', q.ins]); return Promise.resolve(insertSvar || { data: [{ id: U(60), ...q.ins }], error: null }).then(f, r); }
+        const passar = (x) => q.filter.every(([op, c, v]) => op === 'in' ? v.includes(x[c]) : op === 'eq' ? x[c] === v
+          : c.split(',').some((del) => { const m = /^(\w+)\.eq\.(.*)$/.exec(del); return m && x[m[1]] === m[2]; }));
+        let rader = (data[tabell] || []).filter(passar);
+        if (q.upd) { skrivningar.push([tabell, 'update', q.upd, q.filter]); if (updateSvar) return Promise.resolve(updateSvar).then(f, r); rader = rader.map((x) => Object.assign(x, q.upd)).map((x) => ({ id: x.id, status: x.status })); }
+        if (q.limit) rader = rader.slice(0, q.limit);
+        // Bara de valda kolumnerna lämnas ut, som PostgREST gör.
+        if (q.kol && q.kol !== '*' && !q.upd) { const kol = q.kol.split(','); rader = rader.map((x) => Object.fromEntries(Object.entries(x).filter(([c]) => kol.includes(c)))); }
+        return Promise.resolve({ data: rader, error: null }).then(f, r);
+      },
+    };
+    return k;
+  };
+  const sb = {
+    auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) },
+    from: fraga,
+    rpc: async (n, a) => {
+      anrop.push([n, a]);
+      if (Object.hasOwn(rpcSvar, n)) { const s = rpcSvar[n]; return typeof s === 'function' ? s(a) : s; }
+      if (n === 'zeus_projekt_lagg_till') return { data: { tillagg_id: 3, project_id: a.p_projekt, request_id: a.p_request_id, kravversion: a.p_bas_version + 1, bas_version: a.p_bas_version, status: 'mottagen', ny: true }, error: null };
+      return { data: null, error: { message: 'okänt anrop' } };
+    },
+  };
+  const lyssnare = {};
+  const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener(t, f) { (lyssnare[t] ||= []).push(f); }, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, fetch: async () => ({ ok: false }), crypto: { randomUUID: () => REQ }, URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
+  vm.createContext(ctx);
+  vm.runInContext(kod + ';this.vy=vyArbetsrum;this.BYGGDA=BYGGDA;this.form=arbFormular;this.atgard=arbAtgard;this.flik=arbValjFlik;this.lage=()=>({osaker:arbOsaker,upptagen:arbUpptagen,meddelande:arbMeddelande});', ctx);
+  return { ctx, nod, anrop, fragor, fragorDb, skrivningar, lyssnare, h: () => nbsp(nod('vy').innerHTML) };
+}
+const form = (typ, falt = {}, data = {}) => ({ dataset: { arbForm: typ, ...data }, querySelector: (q) => { const m = /\[name="(\w+)"\]/.exec(q); return m && Object.hasOwn(falt, m[1]) ? { value: falt[m[1]] } : null; } });
+const knapp = (atgard, data = {}) => ({ disabled: false, dataset: { arbAtgard: atgard, ...data } });
+const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >= 0, 'sektionen ' + id); return h.slice(i, h.indexOf('</section>', i)); };
+
+(async () => {
+  let s = setup(bas());
+  assert.equal(typeof s.ctx.BYGGDA['projekt/arbetsrum'], 'function', 'vyn är registrerad');
+  assert(read('v3/src/js/10-rutter.js').includes("'projekt/arbetsrum':(projekt)=>vyArbetsrum(projekt||valtProjekt)"), 'cellens projekt kommer som argument');
+  await s.ctx.vy(null);
+  assert(s.h().includes('href="#portfolj"') && !s.anrop.length && !s.fragorDb.length, 'utan valt projekt: en länk till Portföljen och inga läsningar');
+
+  // Trådarna ritas efter vyn när funktionen finns, och vyn fungerar utan den.
+  await s.ctx.vy(P);
+  let h = s.h();
+  assert(h.includes('<section id="arbTradar"></section>'), 'en tom sektion för trådarna');
+  let tradar = null;
+  s.ctx.ritaArbTradar = async (p) => { tradar = p; throw new Error('trådarna föll'); };
+  await s.ctx.vy(P);
+  assert.equal(tradar, P, 'trådarna ritas efter vyn när funktionen finns');
+  h = s.h();
+  assert(h.includes('Alfa &lt;bygge&gt;') && !h.includes('Alfa <bygge>'), 'projektets namn escapas');
+  assert(h.indexOf('arb-vanster') < h.indexOf('arb-mitten') && h.indexOf('arb-mitten') < h.indexOf('arb-hoger'), 'tredelat: vänster, mitten, höger');
+  for (const id of ['arbHuvud', 'arbOmraden', 'arbLaggTill', 'arbLive', 'arbHandelser', 'arbUpNext', 'arbUppdrag', 'arbForhand', 'arbLeverans', 'arbLoggar']) sektion(h, id);
+
+  // Läsningar: bara projektets rader.
+  const tasks = s.fragorDb.find(([t]) => t === 'agent_tasks');
+  assert.equal(tasks[1].filter[0][1], 'board_project_id.eq.' + P + ',projekt_id.eq.' + P, 'uppdragen läses via båda kopplingarna');
+  for (const t of ['zeus_projekt_forlopp', 'zeus_projekt_mal', 'zeus_systemkarta_status', 'zeus_projekt_tillagg_status'])
+    assert(s.fragorDb.find(([x]) => x === t)[1].filter.some((f) => f[0] === 'eq' && f[1] === 'project_id' && f[2] === P), t + ' läses bara för projektet');
+  const ev = s.fragorDb.filter(([t]) => t === 'agent_events');
+  assert(ev.length && ev.every(([, q]) => q.filter.every((f) => f[0] === 'in' && f[2].every((id) => [K1, K2, K3, K5, K6, K7].includes(id)))), 'händelser läses bara för projektets uppdrag');
+  const moln = s.fragorDb.find(([t]) => t === 'zeus_moln_korningar');
+  assert(moln[1].filter[0][0] === 'in' && !moln[1].filter[0][2].includes(K4) && moln[1].kol !== '*', 'molnkörningar läses för projektets uppdrag med kontraktets kolumner');
+  assert(!s.fragorDb.some(([t]) => ['zeus_installningar', 'agent_workers', 'zeus_driftstatus'].includes(t)), 'Zeus inställningar och köragenter läses aldrig');
+
+  // Huvudet.
+  const hv = sektion(h, 'arbHuvud');
+  assert(hv.includes('3 av 6') && hv.includes('380 kr') && hv.includes('href="#projekt/' + P + '/styrning"') && hv.includes('Zeus arbetar nu med:') && hv.includes('Bygg kassan'), 'huvud: steg, budget kvar, länk till Styrning och vad Zeus gör');
+  assert(!hv.includes('[BYGG]'), 'markörer tas bort ur titeln');
+  // Områdesflikar: Plan först.
+  let om = sektion(h, 'arbOmraden');
+  assert(om.includes('role="tablist"') && om.includes('data-arb-flik="plan" aria-selected="true"') && om.includes('3 / 10 betalda köp') && om.includes('Nästa steg:'), 'Plan: mål och nästa steg');
+  await s.ctx.flik('produkt'); h = s.h(); om = sektion(h, 'arbOmraden');
+  assert(om.includes('data-arb-flik="produkt" aria-selected="true"') && om.includes('Kassan') && om.includes('Startsidan') && om.includes('Lägg till &lt;nyhetsbrev&gt;') && om.includes('Skriv startsidan'), 'Bygge: systemkarta, tillägg och pågående uppdrag');
+  assert(!om.includes('Rita systemkartan'), 'ett klart uppdrag ersätter inte systemkartans byggda delar');
+  await s.ctx.flik('marknad'); om = sektion(s.h(), 'arbOmraden');
+  assert(om.includes('har fastnat') && !om.includes('Annat projekt'), 'Marknad: det fastnade uppdraget räknas för sig');
+  await s.ctx.flik('plan');
+
+  // Live-styrning, agenthändelser, Up next och uppdragen.
+  const lv = sektion(h, 'arbLive');
+  assert(lv.includes('data-arb-live="' + K1 + '"') && !lv.includes(K4) && lv.includes('Steg 3') && lv.includes('src/&lt;kassa&gt;.js') && lv.includes('data-arb-form="styr" data-arb-task="' + K1 + '"') && lv.includes('data-arb-atgard="avbryt" data-task="' + K1 + '"'), 'live: projektets körning med steg, styrning och stopp');
+  const hn = sektion(h, 'arbHandelser');
+  assert(hn.includes('Klar') && !hn.includes('hemligt_annat'), 'agenthändelser bara för projektet');
+  const up = sektion(h, 'arbUpNext');
+  assert(up.includes('Up next · 1') && up.includes('Skriv startsidan') && up.includes('data-task="' + K2 + '"'), 'Up next: projektets köade uppdrag');
+  const ul = sektion(h, 'arbUppdrag');
+  assert(ul.includes('Uppdrag · 5') && !ul.includes('Avbrutet uppdrag') && !ul.includes('Annat projekt') && ul.includes('Kartan är &lt;ritad&gt;') && ul.includes('Fastnade. Felet: timeout'), 'uppdragslistan utan avbrutna och andra projekt');
+  assert(!ul.includes('data-arb-atgard="avbryt" data-task="' + K3 + '"'), 'ett klart uppdrag kan inte avbrytas');
+  // Resultatpanelen.
+  assert(sektion(h, 'arbForhand').includes('href="https://alfa.example.se"'), 'förhandsvisning som länk till publicerad adress');
+  const lev = sektion(h, 'arbLeverans');
+  assert(lev.includes('Rita systemkartan') && !lev.includes('Gammal leverans') && lev.includes('Kvitto per mejl') && !lev.includes('javascript:'), 'senaste leverans utan osäker länk');
+  const lg = sektion(h, 'arbLoggar');
+  assert(lg.includes('actions/runs/4242') && !lg.includes('9999') && lg.includes('3 min'), 'körloggar för projektets uppdrag');
+  assert(!h.includes('Nödstopp') && !h.includes('Köragent') && !h.includes('nodstopp'), 'ingen Zeus-hälsa i projektcellen');
+
+  // ---- tidslinjen ----
+  assert.equal(await s.ctx.atgard(knapp('tidslinje', { task: K1 })), true);
+  h = s.h();
+  const tl = s.fragorDb.filter(([t]) => t === 'agent_events').pop();
+  assert(tl[1].filter.length === 1 && tl[1].filter[0][0] === 'eq' && tl[1].filter[0][2] === K1, 'tidslinjen läses för det valda uppdraget');
+  assert(sektion(h, 'arbUppdrag').includes('arb-tidslinje') && sektion(h, 'arbUppdrag').includes('Startade uppdraget') && sektion(h, 'arbUppdrag').includes('Dölj tidslinjen'), 'tidslinjen visas under uppdraget');
+  assert.equal(await s.ctx.atgard(knapp('tidslinje', { task: K4 })), false, 'ett annat projekts tidslinje visas aldrig');
+  await s.ctx.atgard(knapp('tidslinje', { task: K1 }));
+  assert(!s.h().includes('arb-tidslinje'), 'tidslinjen kan döljas');
+
+  // ---- styrning (agent_nudges) ----
+  assert.equal(await s.ctx.form(form('styr', { text: 'ok' }, { arbTask: K1 })), false, 'för kort styrning skickas inte');
+  assert.equal(await s.ctx.form(form('styr', { text: 'Gör kassan först' }, { arbTask: K4 })), false, 'ett annat projekts körning styrs inte');
+  assert.equal(await s.ctx.form(form('styr', { text: 'Gör kassan först' }, { arbTask: K2 })), false, 'ett köat uppdrag styrs inte');
+  assert.equal(s.skrivningar.length, 0);
+  assert.equal(await s.ctx.form(form('styr', { text: '  Gör kassan först  ' }, { arbTask: K1 })), true);
+  assert.deepEqual(s.skrivningar.pop(), ['agent_nudges', 'insert', { task_id: K1, text: 'Gör kassan först' }], 'styrningen skrivs för körningen');
+  assert(s.fragor.pop().includes('Gör kassan först'), 'styrningen bekräftades');
+
+  // ---- avbryt och stopp ----
+  assert.equal(await s.ctx.atgard(knapp('avbryt', { task: K3 })), false, 'ett klart uppdrag avbryts inte');
+  assert.equal(await s.ctx.atgard(knapp('avbryt', { task: K4 })), false, 'ett annat projekts uppdrag avbryts inte');
+  assert.equal(s.skrivningar.length, 0);
+  assert.equal(await s.ctx.atgard(knapp('avbryt', { task: K2 })), true);
+  const avb = s.skrivningar.pop();
+  assert(avb[0] === 'agent_tasks' && avb[1] === 'update' && avb[2].status === 'cancelled' && typeof avb[2].completed_at === 'string', 'avbryt sätter cancelled som nuvarande sida');
+  assert(avb[3].some((f) => f[0] === 'eq' && f[1] === 'id' && f[2] === K2) && avb[3].some((f) => f[0] === 'in' && f[1] === 'status' && f[2].includes('pending') && !f[2].includes('completed')), 'bara det uppdraget och bara i ett avbrytbart läge');
+  assert(s.fragor.pop().includes('Avbryt uppdraget?'), 'avbrottet bekräftades');
+  s = setup(bas()); await s.ctx.vy(P);
+  assert.equal(await s.ctx.atgard(knapp('avbryt', { task: K1 })), true);
+  assert(s.fragor.pop().includes('Stoppa körningen?'), 'en pågående körning stoppas med egen fråga');
+  s = setup(bas(), { confirmSvar: false }); await s.ctx.vy(P);
+  assert.equal(await s.ctx.atgard(knapp('avbryt', { task: K1 })), false); assert.equal(s.skrivningar.length, 0, 'nej i bekräftelsen stoppar skrivningen');
+
+  // Obekräftat svar låser vyn.
+  s = setup(bas(), { updateSvar: { data: [], error: null } }); await s.ctx.vy(P);
+  assert.equal(await s.ctx.atgard(knapp('avbryt', { task: K1 })), false, 'ingen bekräftad rad räknas inte');
+  assert(s.ctx.lage().osaker && s.h().includes('kunde inte bekräftas') && s.h().includes('data-arb-atgard="kontrollerat"'), 'osäkert läge visas');
+  assert(s.h().includes('data-arb-atgard="avbryt" data-task="' + K1 + '" disabled'), 'knapparna är avstängda');
+  assert.equal(await s.ctx.form(form('styr', { text: 'Gör kassan först' }, { arbTask: K1 })), false);
+  assert.equal(s.skrivningar.length, 1, 'ingen ny skrivning medan läget är oklart');
+  await s.ctx.atgard(knapp('kontrollerat'));
+  assert(!s.ctx.lage().osaker, 'låset släpps efter omläsning och ägarens intygande');
+  s = setup(bas(), { insertSvar: { data: [{ id: U(60), task_id: K4, text: 'Gör kassan först' }], error: null } }); await s.ctx.vy(P);
+  assert.equal(await s.ctx.form(form('styr', { text: 'Gör kassan först' }, { arbTask: K1 })), false);
+  assert(s.ctx.lage().osaker, 'svar för fel uppdrag låser vyn');
+  // Databasens spärr visas och låser inte.
+  s = setup(bas(), { insertSvar: { data: null, error: { message: 'x zeus_spärr: körningen är redan klar' } } }); await s.ctx.vy(P);
+  assert.equal(await s.ctx.form(form('styr', { text: 'Gör kassan först' }, { arbTask: K1 })), false);
+  assert(!s.ctx.lage().osaker && s.ctx.lage().meddelande.includes('körningen är redan klar'), 'spärren visas som den är');
+
+  // ---- Lägg till i projektet ----
+  s = setup(bas()); await s.ctx.vy(P);
+  assert(sektion(s.h(), 'arbLaggTill').includes('Utgår från kravversion 3') && sektion(s.h(), 'arbLaggTill').includes('Budgeten räcker inte'), 'tillägget utgår från förloppets kravversion');
+  assert.equal(await s.ctx.form(form('lagg', { text: 'kort' })), false, 'för kort tillägg skickas inte');
+  assert.equal(s.anrop.length, 0);
+  assert.equal(await s.ctx.form(form('lagg', { text: 'Lägg till en sida för sponsorer' })), true);
+  assert.deepEqual(s.anrop.pop(), ['zeus_projekt_lagg_till', { p_projekt: P, p_text: 'Lägg till en sida för sponsorer', p_request_id: REQ, p_bas_version: 3 }], 'tillägget med kontrollerade argument');
+  assert(s.fragor.pop().includes('efter version 3'), 'tillägget bekräftades');
+  s = setup(bas(), { rpcSvar: { zeus_projekt_lagg_till: (a) => ({ data: { tillagg_id: 3, project_id: P, request_id: U(78), kravversion: 4, bas_version: 3, status: 'mottagen', ny: true }, error: null }) } }); await s.ctx.vy(P);
+  assert.equal(await s.ctx.form(form('lagg', { text: 'Lägg till en sida för sponsorer' })), false);
+  assert(s.ctx.lage().osaker, 'svar med annat request_id låser vyn');
+  s = setup(bas(), { rpcSvar: { zeus_projekt_lagg_till: { data: null, error: { message: 'zeus_konflikt: kraven har ändrats' } } } }); await s.ctx.vy(P);
+  assert.equal(await s.ctx.form(form('lagg', { text: 'Lägg till en sida för sponsorer' })), false);
+  assert(!s.ctx.lage().osaker && s.ctx.lage().meddelande.includes('kraven har ändrats') && s.h().includes('Lägg till en sida för sponsorer'), 'konflikten visas och utkastet finns kvar');
+  const utanForlopp = bas(); utanForlopp.zeus_projekt_forlopp = [];
+  s = setup(utanForlopp); await s.ctx.vy(P);
+  assert(sektion(s.h(), 'arbLaggTill').includes('role="alert"') && !sektion(s.h(), 'arbLaggTill').includes('data-arb-form'), 'utan kravversion kan inget skickas');
+  assert(await s.ctx.form(form('lagg', { text: 'Lägg till en sida för sponsorer' })) === false && !s.anrop.length, 'och inget skickas');
+
+  // ---- okänt är okänt ----
+  s = setup(bas(), { felTabell: 'agent_tasks' }); await s.ctx.vy(P); h = s.h();
+  for (const id of ['arbLive', 'arbHandelser', 'arbUpNext', 'arbUppdrag']) assert(sektion(h, id).includes('role="alert"'), id + ' är okänd när uppdragen inte kan läsas');
+  assert(sektion(h, 'arbHuvud').includes('Okänt vad Zeus arbetar med') && !sektion(h, 'arbUpNext').includes('Inget väntar'), 'okända uppdrag visas aldrig som tomma');
+  s = setup(bas(), { felTabell: 'agent_events' }); await s.ctx.vy(P); h = s.h();
+  assert(sektion(h, 'arbHandelser').includes('role="alert"') && sektion(h, 'arbLive').includes('steg kunde inte läsas'), 'oläsbara händelser är okända');
+  s = setup({ ...bas(), agent_events: [{ id: 1, task_id: K1, event_type: 'x', data: null, created_at: T }] }); await s.ctx.vy(P);
+  assert(sektion(s.h(), 'arbHandelser').includes('role="alert"'), 'en händelse med oväntad form visas aldrig');
+  s = setup({ ...bas(), zeus_moln_korningar: [{ id: U(31), task_id: K3, forsok: 1, status: 'okand', begard_at: T }] }); await s.ctx.vy(P);
+  assert(sektion(s.h(), 'arbLoggar').includes('role="alert"'), 'en molnkörning som bryter kontraktet visas aldrig');
+  s = setup(bas(), { felTabell: 'zeus_projekt_forlopp' }); await s.ctx.vy(P); h = s.h();
+  assert(sektion(h, 'arbHuvud').includes('okänd') && sektion(h, 'arbForhand').includes('role="alert"') && !sektion(h, 'arbLaggTill').includes('data-arb-form'), 'oläsbart förlopp: budget och adress okända, inget tillägg');
+  s = setup(bas(), { felTabell: 'zeus_systemkarta_status' }); await s.ctx.vy(P); await s.ctx.flik('produkt');
+  assert(sektion(s.h(), 'arbOmraden').includes('Systemkartan kunde inte läsas') && sektion(s.h(), 'arbOmraden').includes('minst 1'), 'oläsbar systemkarta ger okända tal');
+  s = setup(bas(), { felTabell: 'board_projects' }); await s.ctx.vy(P);
+  assert(s.h().includes('Projektets läge är okänt') && !s.h().includes('data-arb-form') && !s.h().includes('arbTradar'), 'okänt projekt visar inga åtgärder');
+  s = setup(bas()); await s.ctx.vy(U(99));
+  assert(s.h().includes('finns inte i portföljen') && !s.h().includes('data-arb-form'), 'ett projekt som inte finns får inga åtgärder');
+
+  // ---- källan ----
+  const src = ['54a-arbetsrum.js', '54b-arbetsrum-vy.js', '54c-arbetsrum-skriv.js'].map((f) => read('v3/src/js/' + f)).join('');
+  assert.equal([...src.matchAll(/\.update\(/g)].length, 1, 'den enda direkta uppdateringen är Avbryt');
+  assert(/sb\.from\('agent_tasks'\)\.update\(\{status:'cancelled',completed_at:new Date\(\)\.toISOString\(\)\}\)\.eq\('id',id\)\.in\('status',ARB_AVBRYTBAR\)/.test(src), 'Avbryt med samma värden som nuvarande sida och bara i ett avbrytbart läge');
+  assert.equal([...src.matchAll(/\.insert\(/g)].length, 1, 'den enda inläggningen är styrningen');
+  assert(/sb\.from\('agent_nudges'\)\.insert\(\{task_id:id,text\}\)/.test(src), 'styrningen som nuvarande sida');
+  assert(!/\.delete\(|\.upsert\(/.test(src), 'inga andra tabellskrivningar');
+  assert.deepEqual([...new Set([...src.matchAll(/sb\.rpc\('([a-z_]+)'/g)].map((m) => m[1]))], ['zeus_projekt_lagg_till'], 'samma RPC som nuvarande sida');
+  assert(!/zeus_driftstatus|agent_workers|zeus_installningar|nodstopp'/.test(src), 'projektnivån läser aldrig Zeus hälsa eller inställningar');
+  assert(!/service_role|SERVICE_ROLE|sb_secret_/.test(src), 'inga hemliga nycklar');
+  const paritet = JSON.parse(read('v3/PARITET.json')).rader;
+  for (const id of ['uppdrag.live-styrning', 'uppdrag.lista', 'uppdrag.avbryt', 'projekt.huvud', 'projekt.omradesflikar', 'projekt.lagg-till'])
+    assert.equal(paritet.find((r) => r.id === id).status, 'byggd', id + ' är byggd');
+  console.log('test-v3-arbetsrum: ok');
+})().catch((e) => { console.error(e); process.exit(1); });

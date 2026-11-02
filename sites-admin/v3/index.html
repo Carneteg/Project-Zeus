@@ -306,6 +306,36 @@ table.pf-tabell tbody tr{cursor:pointer}table.pf-tabell tbody tr:hover{backgroun
 .trad-lagen label{display:flex;gap:8px;align-items:baseline;overflow-wrap:anywhere;min-width:0}
 .trad-lagen input[type=radio]{width:auto;min-height:0;height:auto;margin:0;flex:none}.trad-fel{color:var(--fel);font-weight:600}
 @media (max-width:760px){.trad-medd.zeus{margin-left:8px}}
+/* Arbetsrum: tredelat arbetsrum per projekt (skiva 5a, grön nivå). Vänster huvud och områden, mitten
+   samtal och agentens arbete, höger resultat. Delarna staplas när bredden inte räcker. */
+.arb-rum{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.arb-vanster{flex:1 1 250px;min-width:0}.arb-mitten{flex:999 1 360px;min-width:0}.arb-hoger{flex:1 1 240px;min-width:0}
+.arb-rum .kort{margin-top:0;margin-bottom:16px;padding:16px;overflow-wrap:anywhere}
+.arb-huvud{border-top:3px solid var(--projekt)}.arb-huvud .rad h2{margin:0}
+.arb-fakta{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:12px 0}
+.arb-fakta dt{font-size:12px;color:var(--dampad)}.arb-fakta dd{margin:2px 0 0}
+.arb-nu{background:var(--projekt-bg);border-radius:var(--radie-s);padding:8px 12px;font-size:14px}
+.arb-flikar{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--kant);margin-bottom:10px}
+.arb-flikar button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:6px 10px;min-height:40px;margin-bottom:-1px;color:var(--dampad);font-weight:500}
+.arb-flikar button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--projekt);font-weight:600}
+.arb-flikar small{font-family:var(--mono);font-weight:400}
+.arb-panel:focus-visible{outline:2px solid var(--projekt);outline-offset:2px;border-radius:var(--radie-s)}
+.arb-banor{display:flex;flex-direction:column;gap:10px}
+.arb-bana{border:1px solid var(--kant);border-radius:var(--radie-s);padding:8px 10px;min-width:0}
+.arb-bana h3{margin:0 0 6px;display:flex;justify-content:space-between;gap:8px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--dampad)}
+.arb-bana ul,.arb-lista,.arb-ko{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.arb-bana li,.arb-lista li,.arb-ko li{display:flex;flex-direction:column;gap:2px;min-width:0}
+.arb-bana li span,.arb-lista li>span{font-size:12px}
+.arb-ko .rad>button{margin-left:auto}
+.arb-live{border-top:3px solid var(--projekt)}
+#arbTradar:empty{display:none}
+.arb-handelser{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.arb-handelser li{border-left:2px solid var(--kant);padding-left:10px;min-width:0}
+.arb-handelser .rad{gap:4px 10px;justify-content:space-between}.arb-tid{font-size:12px;white-space:nowrap}
+.arb-handelser pre{margin:4px 0 0;padding:8px;background:var(--yta-2);border-radius:var(--radie-s);font-family:var(--mono);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto}
+.arb-tidslinje{border-top:1px solid var(--kant);padding-top:8px}
+.arb-teknik{font-size:13px;margin:6px 0}.arb-teknik dt{color:var(--dampad);font-size:12px}.arb-teknik dd{margin:0 0 6px;white-space:pre-wrap}
+.arb-url{font-size:12px;word-break:break-all}
 </style>
 </head>
 <body>
@@ -478,7 +508,7 @@ async function visaRutt(hash,fokus=false){
 }
 // Byggda vyer ritas av sin egen funktion; övriga visar paritetslistan. Den öppna vyn läses om
 // var 20:e sekund när fliken syns, så att kön och siffrorna inte blir gamla.
-const BYGGDA={hem:()=>vyHem(),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),ideer:()=>vyIdeer(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt),'projekt/styrning':(projekt)=>vyStyrning(projekt||valtProjekt),portfolj:()=>vyPortfolj(),byggkarta:()=>vyByggkarta(),arkiv:()=>vyArkiv(),kunder:()=>vyKunder()};
+const BYGGDA={hem:()=>vyHem(),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),ideer:()=>vyIdeer(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt),'projekt/styrning':(projekt)=>vyStyrning(projekt||valtProjekt),'projekt/arbetsrum':(projekt)=>vyArbetsrum(projekt||valtProjekt),portfolj:()=>vyPortfolj(),byggkarta:()=>vyByggkarta(),arkiv:()=>vyArkiv(),kunder:()=>vyKunder()};
 let aktuellRutt=null;
 async function ritaAktuell(rutt,projekt){aktuellRutt=rutt;if(BYGGDA[rutt.id])await BYGGDA[rutt.id](projekt);else await ritaVy(rutt);}
 setInterval(()=>{
@@ -4133,6 +4163,574 @@ async function fasFormular(form){
 }
 document.addEventListener('click',e=>{const t=e.target?.closest?.('[data-fas-atgard]');if(t){e.preventDefault?.();fasAtgard(t.dataset.fasAtgard,t);}});
 document.addEventListener('submit',e=>{const f=e.target;if(f?.dataset?.fasForm){e.preventDefault();fasFormular(f);}});
+// ---------- v3: Projekt → Arbetsrum (cell) ----------
+// Tredelat arbetsrum för ett projekt: vänster projektets huvud och områdesflikar, mitten samtalsytan
+// (trådarna byggs av en annan del) med live-styrning, agenthändelser, Up next och uppdragen med
+// tidslinje, höger resultatpanelen. Samma källor och skrivningar som nuvarande sidas 08 (live-styrning
+// och stopp, agent_nudges), 12/26 (uppdragslistan, tidslinjen ur agent_events, Avbryt), 24c/22 (huvud
+// och områden), 21a (zeus_projekt_lagg_till) och 24a/12 (resultat). Allt filtreras på det valda
+// projektet; uppdragen via båda kopplingarna (board_project_id och projekt_id). Varje källa läses för
+// sig och prövas mot sitt kontrakt eller en lokal formprövning; en källa som inte kan läsas visas som
+// okänd, aldrig som tom eller 0. Vyn visar aldrig Zeus egna inställningar eller hälsa (inte heller
+// köragenternas läge).
+const ARB_V3={
+ tillagg:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projekt_tillagg_status.row.v1.json","title":"Vy zeus_projekt_tillagg_status: status per tillägg (143, 5.2)","description":"Bara ägaren. Senaste händelsen per tillägg, och för ett tillägg som inte har startat varför (vantar_pa: aktivt_uppdrag, nodstopp, mandat, kvot, budget eller schema).","type":"object","additionalProperties":false,"required":["tillagg_id","project_id","text","kravversion","status","mottagen_at"],"properties":{"tillagg_id":{"type":"integer"},"project_id":{"type":"string"},"request_id":{"type":"string"},"text":{"type":"string"},"bas_version":{"type":"integer"},"kravversion":{"type":"integer"},"status":{"type":"string","enum":["mottagen","inplanerad","byggs","verifierad","hinder","ersatt"]},"hinder":{"type":["string","null"]},"task_id":{"type":["string","null"]},"commit_sha":{"type":["string","null"]},"url":{"type":["string","null"]},"mottagen_at":{"type":"string"},"uppdaterad_at":{"type":"string"},"vantar_pa":{"type":["string","null"],"enum":["aktivt_uppdrag","nodstopp","mandat","kvot","budget","schema",null]},"vantar_pa_forklaring":{"type":["string","null"]}}},
+ laggArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_lagg_till.args.v1.json","title":"RPC zeus_projekt_lagg_till(): ägaren lägger till ett krav i ett pågående projekt (143)","description":"Bara ägaren. Tillägget blir en ny version av produktkraven (140). Samma request_id ger samma svar (ny=false); samma request_id med annan text och en bas_version som inte är senaste ger zeus_konflikt. Vid 30 beställda krav nekas tillägget med zeus_spärr och detail {\"sammanslagning_mojlig\": true}. Inget uppdrag startas av anropet.","type":"object","additionalProperties":false,"required":["p_projekt","p_text","p_request_id","p_bas_version"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_text":{"type":"string","minLength":10,"maxLength":1000},"p_request_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_bas_version":{"type":"integer","minimum":0}}},
+ laggSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_lagg_till.response.v1.json","title":"RPC zeus_projekt_lagg_till(): svar","description":"Tillägget och kravversionen det skapade.","type":"object","additionalProperties":false,"required":["tillagg_id","project_id","request_id","kravversion","bas_version","status","ny"],"properties":{"tillagg_id":{"type":"integer","minimum":1},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"request_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"kravversion":{"type":"integer","minimum":1},"bas_version":{"type":"integer","minimum":0},"status":{"type":"string","enum":["mottagen","inplanerad","byggs","verifierad","hinder","ersatt"]},"ny":{"type":"boolean"}}},
+ moln:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/moln/korning.v1.json","title":"Molnkörning: en körning av molnexekveraren (migration 172, ej i drift)","description":"En rad i zeus_moln_korningar (172). Databasen skapar en begäran när ett uppdrag i arbetsytan zeus väntar, exekverare.molnet är på och ingen körning är begard eller startad, och skickar workflow_dispatch med radens id som korning_id via pg_net och Vault-tokenen zeus_github_dispatch. Molnflödet byter begard till startad med zeus_moln_start(korning_id, run_id) före claim av exakt det uppdraget och avslutar alltid med zeus_moln_klar. Kostnaden är beräknad (påbörjade minuter × moln.ore_per_minut / 100 kr), inte fakturerad, och bokförs här, aldrig i zeus_vaxel_log. Se docs/cloud/KOKOPPLAD-START.md.","type":"object","additionalProperties":false,"required":["id","task_id","forsok","status","begard_at"],"properties":{"id":{"type":"string","description":"Radens primärnyckel. Skickas till molnflödet som indata korning_id och används som korning_id i zeus_moln_start och zeus_moln_klar.","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"task_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"forsok":{"type":"integer","minimum":0,"description":"agent_tasks.forsok när begäran skapades. Ett uppdrag kan få flera körningar med samma forsok när den förra aldrig tog uppdraget (start_uteblev, stoppad_fore_start:*, ej_claimad, hangd_fore_claim) eller när ett parkerat uppdrag har besvarats."},"status":{"enum":["begard","startad","klar","misslyckad","avbruten"]},"github_run_id":{"type":["integer","null"],"minimum":1},"dispatch_id":{"type":["integer","null"],"description":"pg_net:s request-id för workflow_dispatch; null om ingen dispatch skickades (pg_net eller token saknas)."},"begard_at":{"type":"string","format":"date-time"},"dispatchad_at":{"type":["string","null"],"format":"date-time"},"startad_at":{"type":["string","null"],"format":"date-time"},"klar_at":{"type":["string","null"],"format":"date-time"},"sekunder":{"type":["integer","null"],"minimum":0,"description":"Runnerns väggklocktid, rapporterad av molnflödet vid avslut.","maximum":86400},"ore_per_minut":{"type":["integer","null"],"minimum":0,"maximum":100,"description":"moln.ore_per_minut vid avslut, sparad på raden."},"kostnad_sek":{"type":["number","null"],"minimum":0,"description":"ceil(sekunder/60) × ore_per_minut / 100. Beräknad, inte fakturerad."},"orsak":{"type":["string","null"],"pattern":"^[a-z0-9_:]{1,80}$","description":"Fast kod, aldrig rå logg. Svepet sätter start_uteblev, hangd (uppdraget var claimat) eller hangd_fore_claim (uppdraget hann inte claimas)."}}}
+};
+const ARB_UPPDRAG_MAX=500,ARB_LISTA_MAX=50,ARB_HANDELSER_MAX=30,ARB_LIVE_HANDELSER=14,ARB_TIDSLINJE_MAX=500,ARB_MOLN_MAX=20,ARB_STYR_MAX=2000;
+const ARB_AKTIV=['claimed','running','waiting_approval'];
+const ARB_KO=['pending','queued'];
+// Samma avbrytbara lägen som nuvarande sida (12 renderTaskCards, 08 liveStop).
+const ARB_AVBRYTBAR=['pending','claimed','running','waiting_approval'];
+const ARB_AVBRUTEN=['aborted','cancelled'];
+const ARB_STATUS={pending:['I kö',''],queued:['I kö',''],claimed:['Startar','projekt'],running:['Körs','projekt'],waiting_approval:['Behöver dig','hog'],completed:['Klart','projekt'],done_test:['Klart (test)',''],failed:['Fastnat','fel'],aborted:['Avslaget',''],cancelled:['Avbrutet','']};
+const ARB_OMRADEN={produkt:'Produkt',marknad:'Marknadsföring',forsaljning:'Försäljning',support:'Support'};
+const ARB_FLIKAR={plan:'Plan',produkt:'Bygge',marknad:'Marknad',forsaljning:'Försäljning',support:'Support'};
+const ARB_KOLUMNER={byggt:'Byggt',pagar:'Pågår och ska byggas',backlogg:'Backlogg'};
+const ARB_KOMPONENT={finns:'Finns',delvis:'Delvis',saknas:'Saknas'};
+const ARB_TILLAGG_STATUS={mottagen:'Mottaget',inplanerad:'Inplanerat',byggs:'Pågår',verifierad:'Verifierat klart',hinder:'Hinder',ersatt:'Ersatt'};
+const ARB_TILLAGG_VANTAR={aktivt_uppdrag:'Pågående delsteg avslutas först',nodstopp:'Zeus är stoppad',mandat:'Nytt mandat krävs',kvot:'Körkvoten är nådd',budget:'Budgeten räcker inte',schema:'Väntar på nästa säkra körning'};
+const ARB_MOLN_STATUS={begard:['Begärd',''],startad:['Körs','projekt'],klar:['Klar','projekt'],misslyckad:['Misslyckad','fel'],avbruten:['Avbruten','']};
+// Molnkörningarna är körningar av molnflödet i Zeus repo; körningens logg ligger i GitHub Actions.
+const ARB_MOLN_LOGG='https://github.com/Carneteg/Project-Zeus/actions/runs/';
+const arbUuid=v=>typeof v==='string'&&PF_UUID.test(v);
+
+// ---- lokal formprövning där kontrakt saknas (agent_tasks, agent_events) ----
+const arbText=v=>v==null||typeof v==='string';
+const arbArUppdrag=t=>!!t&&arbUuid(t.id)&&typeof t.status==='string'&&arbText(t.goal)&&arbText(t.result)&&arbText(t.error)
+ &&(t.cost_sek==null||Number.isFinite(Number(t.cost_sek)))&&typeof t.created_at==='string'&&arbText(t.completed_at)
+ &&(t.board_project_id==null||typeof t.board_project_id==='string')&&(t.projekt_id==null||typeof t.projekt_id==='string')&&arbText(t.source)&&arbText(t.projekt_typ);
+const arbArHandelse=e=>!!e&&(Number.isInteger(e.id)||typeof e.id==='string')&&arbUuid(e.task_id)&&typeof e.event_type==='string'
+ &&!!e.data&&typeof e.data==='object'&&!Array.isArray(e.data)&&typeof e.created_at==='string';
+
+// ---- regler (samma som 24c, 08 och 12) ----
+// Ett uppdrag hör till projektet via board_project_id (portföljen) eller projekt_id (projektkedjan, 081).
+const arbProjektFor=t=>t?.board_project_id||t?.projekt_id||null;
+const arbHor=(t,pid)=>!!t&&(t.board_project_id===pid||t.projekt_id===pid);
+// Läsbar titel ur uppdragets mål: utan markörer som [UTSKICK], första raden, högst 90 tecken (12 recentTaskTitle).
+function arbTitel(t){
+ const goal=String(t?.goal||'').replace(/^(\[[^\]]+\]\s*)+/,'').trim();
+ const m=goal.match(/(?:projektet|projekt)\s+["“]([^"”]+)["”]/i),typ=/\bRESEARCH\b/i.test(goal)?' · Research':'';
+ const titel=m?m[1]+typ:goal.split(/\n/)[0]||'Uppdrag utan beskrivning';
+ const tecken=Array.from(titel);
+ return tecken.length>90?tecken.slice(0,89).join('')+'…':titel;
+}
+function arbKort(text,max=220){const t=Array.from(String(text||''));return t.length>max?t.slice(0,max-1).join('')+'…':t.join('');}
+// Vilket område ett projektuppdrag hör till. Styrning (board, råd, idéunderlag) är inget område (24c).
+function arbOmradeFor(t){
+ const s=String(t?.source||''),typ=String(t?.projekt_typ||'');
+ if(typ==='marknad')return 'marknad';
+ if(s.startsWith('stripe:'))return 'forsaljning';
+ if(['board','rad','ide_underlag','selftest','kain'].includes(s))return null;
+ return 'produkt';
+}
+function arbKolumnFor(t){
+ const st=String(t?.status||'');
+ if(['completed','done_test'].includes(st))return 'byggt';
+ if(ARB_AVBRUTEN.includes(st))return null;
+ if(st==='failed')return 'misslyckad';
+ return 'pagar';
+}
+// uppdrag: {rader, partiell} eller undefined (okänt). karta: komponenterna, null (ingen karta) eller undefined
+// (okänd). tillagg: rader eller undefined (okända). okanda håller "område.kolumn" vars underlag saknas eller är
+// ofullständigt; där visas "okänt" eller "minst N", aldrig en nolla (24c projektOmradePoster).
+function arbOmradePoster(pid,uppdrag,karta,tillagg){
+ const ut={},okanda=new Set();
+ for(const k of Object.keys(ARB_OMRADEN))ut[k]={byggt:[],pagar:[],backlogg:[],misslyckad:[]};
+ const kartaOkand=karta===undefined,harKarta=Array.isArray(karta)&&karta.length>0;
+ if(!uppdrag||uppdrag.partiell){
+  for(const o of ['produkt','marknad','forsaljning'])okanda.add(o+'.pagar');
+  okanda.add('marknad.byggt');okanda.add('forsaljning.byggt');
+  if(!harKarta)okanda.add('produkt.byggt');
+ }
+ if(kartaOkand){okanda.add('produkt.byggt');okanda.add('produkt.pagar');}
+ if(tillagg===undefined)for(const c of ['byggt','pagar','backlogg'])okanda.add('produkt.'+c);
+ for(const t of uppdrag?.rader||[]){
+  if(!arbHor(t,pid))continue;
+  const omrade=arbOmradeFor(t),kolumn=arbKolumnFor(t);
+  if(!omrade||!kolumn)continue;
+  // Produktens byggda delar räknas från systemkartan; ett klart uppdrag ersätter aldrig en okänd karta.
+  if(omrade==='produkt'&&kolumn==='byggt'&&(harKarta||kartaOkand))continue;
+  ut[omrade][kolumn].push({titel:arbTitel(t),etikett:(ARB_STATUS[t.status]||[t.status])[0],kalla:'Uppdrag',datum:t.created_at});
+ }
+ for(const c of karta||[]){
+  const kolumn=c.status==='finns'?'byggt':(c.status==='delvis'||c.status==='saknas')?'pagar':null;
+  if(kolumn)ut.produkt[kolumn].push({titel:c.namn||'Namnlös komponent',etikett:ARB_KOMPONENT[c.status],kalla:'Systemkartan'});
+ }
+ for(const r of tillagg||[]){
+  const kolumn=r.status==='verifierad'?'byggt':(r.status==='byggs'||r.status==='hinder')?'pagar':(r.status==='mottagen'||r.status==='inplanerad')?'backlogg':null;
+  if(kolumn)ut.produkt[kolumn].push({titel:r.text||'Tillägg',etikett:ARB_TILLAGG_STATUS[r.status]||r.status,kalla:'Tillägg',datum:r.uppdaterad_at||r.mottagen_at});
+ }
+ ut.okanda=okanda;
+ return ut;
+}
+const arbTal=(n,okand)=>okand?(n>0?'minst '+n:'okänt'):String(n);
+// Händelsens text (12 evText) utan ikoner. pre är den längre texten som visas under raden.
+function arbHandelseText(ev){
+ const d=ev.data||{},steg=d.step??'?',json=v=>{try{return JSON.stringify(v,null,2);}catch{return '';}};
+ switch(ev.event_type){
+  case 'task_started':return {t:'Startade uppdraget',pre:d.goal};
+  case 'agent_decision':return {t:'Steg '+steg+' · '+(d.action??'?'),pre:d.args&&typeof d.args==='object'&&Object.keys(d.args).length?json(d.args):null};
+  case 'agent_result':{
+   const r=d.result&&typeof d.result==='object'?d.result:{};
+   const ok=r.success===true?'lyckades':r.blocked?'spärrat':'misslyckades';
+   let body=r.message||r.text||r.error||'';
+   if(!body&&Object.keys(r).length)body=json(r);
+   return {t:'Steg '+steg+' · resultat: '+ok,pre:String(body||'').slice(0,1200)};
+  }
+  case 'owner_nudge':return {t:'Du styrde',pre:d.text};
+  case 'agent_completed':return {t:'Klar',pre:d.summary};
+  case 'agent_no_action':return {t:'Steg '+steg+' · inget verktyg valdes',pre:d.text};
+  case 'agent_bad_arguments':return {t:'Steg '+steg+' · felaktiga argument',pre:d.error};
+  case 'agent_aborted':return {t:'Avslaget (steg '+steg+')',pre:null};
+  case 'agent_verification_failed':return {t:'Verifiering underkänd, försöker igen',pre:d.feedback};
+  case 'agent_verification_exhausted':return {t:'Verifiering gav upp',pre:json(d)};
+  case 'approval_requested':return {t:'Väntar godkännande: '+(d.action??''),pre:d.reason};
+  case 'approval_granted':return {t:'Godkänt',pre:null};
+  case 'approval_denied':return {t:'Nekat ('+(d.status??'')+')',pre:null};
+  case 'approval_expired':return {t:'Godkännandet gick ut',pre:null};
+  case 'task_finished':return {t:'Avslutat: '+(d.status??''),pre:null};
+  case 'task_failed':return {t:'Misslyckades',pre:d.error};
+  case 'worker_stopped':return {t:'Körningen stoppades',pre:null};
+  default:return {t:ev.event_type,pre:Object.keys(d).length?json(d):null};
+ }
+}
+// Det senaste steget i en körning ur händelserna (08 lastStep).
+function arbSteg(handelser){const e=[...handelser].reverse().find(x=>x.data&&x.data.step!=null);return e?e.data.step:null;}
+// Kravversionen som tillägget utgår från (21a projektTillaggBas): utan förloppsrad är den okänd.
+function arbBasVersion(d){
+ if(d.forlopp.fel||!d.forlopp.data)return undefined;
+ const v=d.forlopp.data.kravversion??0;
+ return Number.isInteger(v)&&v>=0?v:undefined;
+}
+
+// ---- läsning: varje källa för sig ----
+const arbEn=d=>d[0]||null;
+async function arbLasHandelser(ids,max){
+ const d=await lasTabell(sb.from('agent_events').select('id,task_id,event_type,data,created_at').in('task_id',ids).order('created_at',{ascending:false}).limit(max),'Agenthändelserna');
+ if(!d.every(arbArHandelse))throw new Error('Agenthändelserna har oväntad form');
+ return d.filter(e=>ids.includes(e.task_id));
+}
+// Kolumnerna i kontraktet väljs uttryckligen; tabellen har fler kolumner (188) än kontraktet beskriver.
+async function arbLasMoln(ids){
+ const d=await lasTabell(sb.from('zeus_moln_korningar').select('id,task_id,forsok,status,github_run_id,begard_at,startad_at,klar_at,sekunder,kostnad_sek,orsak').in('task_id',ids).order('begard_at',{ascending:false}).limit(ARB_MOLN_MAX),'Körloggarna');
+ if(d.some(r=>!schemaCheck(ARB_V3.moln,r)))throw new Error('Körloggarna följer inte kontraktet');
+ return d.filter(k=>ids.includes(k.task_id));
+}
+async function lasArbetsrum(pid){
+ const egen=q=>q.eq('project_id',pid);
+ const [projekt,forlopp,mal,karta,tillagg,uppdrag]=await Promise.all([
+  las(async()=>{const d=await lasTabell(sb.from('board_projects').select('*').eq('id',pid).limit(1),'Projektet');if(!d.every(pfArProjekt))throw new Error('Projektet har oväntad form');return arbEn(d);}),
+  las(async()=>arbEn(await lasVy('zeus_projekt_forlopp',PF_V3.forlopp,q=>egen(q).limit(1)))),
+  las(async()=>arbEn(await styrLasVy('zeus_projekt_mal',STYR_V3.mal,q=>egen(q).limit(1)))),
+  las(async()=>{const r=arbEn(await lasVy('zeus_systemkarta_status',IDE_V3.projektKarta,q=>egen(q).limit(1)));return r?.karta?.komponenter||null;}),
+  las(()=>lasVy('zeus_projekt_tillagg_status',ARB_V3.tillagg,q=>egen(q).order('mottagen_at',{ascending:false}).limit(100))),
+  las(async()=>{
+   const d=await lasTabell(sb.from('agent_tasks').select('id,goal,status,cost_sek,result,error,created_at,completed_at,board_project_id,projekt_id,source,projekt_typ')
+    .or('board_project_id.eq.'+pid+',projekt_id.eq.'+pid).order('created_at',{ascending:false}).limit(ARB_UPPDRAG_MAX),'Projektets uppdrag');
+   if(!d.every(arbArUppdrag))throw new Error('Projektets uppdrag har oväntad form');
+   // Bara rader som verkligen hör till projektet visas, även om filtret skulle släppa igenom fler.
+   return {rader:d.filter(t=>arbHor(t,pid)),partiell:d.length>=ARB_UPPDRAG_MAX};
+  })
+ ]);
+ // Händelser, live-körningar och molnkörningar läses för just projektets uppdrag.
+ const rader=uppdrag.data?.rader||[],ids=rader.slice(0,100).map(t=>t.id);
+ const aktiva=rader.filter(t=>ARB_AKTIV.includes(t.status)).slice(0,3),aktivaIds=aktiva.map(t=>t.id);
+ const okand=vad=>({fel:'Projektets uppdrag kunde inte läsas, så '+vad+' är okända'});
+ const [handelser,live,moln]=uppdrag.fel?[okand('agenthändelserna'),okand('pågående körningar'),okand('körloggarna')]:await Promise.all([
+  ids.length?las(()=>arbLasHandelser(ids,ARB_HANDELSER_MAX)):{data:[]},
+  aktivaIds.length?las(()=>arbLasHandelser(aktivaIds,ARB_LIVE_HANDELSER*aktivaIds.length)):{data:[]},
+  ids.length?las(arbLasMoln.bind(null,ids)):{data:[]}
+ ]);
+ return {pid,projekt,forlopp,mal,karta,tillagg,uppdrag,handelser,live,moln};
+}
+// Tidslinjen för ett uppdrag (12 renderDetail): alla händelser i ordning, bara för ett av projektets uppdrag.
+async function lasArbTidslinje(pid,id,uppdrag){
+ if(!uppdrag||!uppdrag.rader.some(t=>t.id===id&&arbHor(t,pid)))return {fel:'Uppdraget hör inte till projektet'};
+ return las(async()=>{
+  const d=await lasTabell(sb.from('agent_events').select('id,task_id,event_type,data,created_at').eq('task_id',id).order('created_at',{ascending:true}).limit(ARB_TIDSLINJE_MAX),'Tidslinjen');
+  if(!d.every(arbArHandelse)||d.some(e=>e.task_id!==id))throw new Error('Tidslinjen har oväntad form');
+  return d;
+ });
+}
+// ---------- v3: Arbetsrum → visning ----------
+// Tre delar: vänster huvud och områdesflikar, mitten samtalsytan och agentens arbete, höger resultat.
+// På smal skärm staplas de. Varje sektion ritas ur sin egen källa. Formulär ligger i <details>, så att
+// omritningen var 20:e sekund väntar medan ägaren skriver. Knappar är avstängda medan ett anrop pågår och
+// efter ett svar som inte kunde bekräftas, tills ägaren har läst om läget.
+let arbData=null,arbUpptagen=false,arbOsaker=false,arbMeddelande='',arbGen=0,arbValt=null;
+const arbFlik=new Map(),arbUtkast={};
+const arbKan=()=>!!arbData&&!arbUpptagen&&!arbOsaker;
+const arbAv=()=>arbKan()?'':' disabled';
+function arbKnapp(atgard,text,extra='',klass=''){return '<button type="button"'+(klass?' class="'+klass+'"':'')+' data-arb-atgard="'+atgard+'"'+extra+arbAv()+'>'+esc(text)+'</button>';}
+const arbChip=s=>{const [t,k]=ARB_STATUS[s]||['Okänd status',''];return '<span class="chip'+(k?' '+k:'')+'">'+esc(t)+'</span>';};
+const arbOkandRuta=(rubrik,fel,id)=>'<section class="kort arb-del" id="'+id+'"><h2>'+esc(rubrik)+'</h2><p class="tom" role="alert">'+esc(fel)+'. Inget visas som tomt. Uppdatera och försök igen.</p></section>';
+
+// ---- vänster: projektets huvud ----
+function arbHuvud(d){
+ const p=d.projekt.data,pid=d.pid;
+ const status=p?{aktiv:['Aktivt','projekt'],pausad:['Pausat','fel'],dödad:['Avvecklat','']}[p.status]:null;
+ let h='<section class="kort arb-huvud" id="arbHuvud"><div class="rad"><h2>'+esc(p?p.name:'Projekt')+'</h2>'+(status?'<span class="chip '+status[1]+'">'+status[0]+'</span>':'')+'</div>';
+ if(d.projekt.fel)return h+'<p class="tom" role="alert">'+esc(d.projekt.fel)+'. Projektets läge är okänt.</p></section>';
+ if(!p)return h+'<p class="tom" role="alert">Projektet finns inte i portföljen. <a href="#portfolj">Öppna Portföljen</a></p></section>';
+ const i=pfFasIndex(p.phase);
+ const r=d.forlopp.data;
+ const budget=d.forlopp.fel?'<b class="styr-okand">okänd</b>':!r?'<b>ingen byggbudget ännu</b>':'<b class="num">'+kr(r.budget_kvar_sek)+'</b> <span class="dampad">av '+kr(r.budget_bygge_sek)+'</span>';
+ h+='<dl class="arb-fakta"><div><dt>Steg</dt><dd>'+(i>=0?'<b>'+(i+1)+' av '+PF_FASER.length+'</b> · '+esc(p.phase):p.phase?esc(p.phase):'<span class="dampad">Ingen fas satt</span>')+'</dd></div>'
+  +'<div><dt>Budget kvar</dt><dd>'+budget+'</dd></div></dl>';
+ // Vad Zeus gör nu för projektet (24c projektHuvudHtml). Okända uppdrag visas som okänt.
+ const nu=d.uppdrag.fel?{lage:'okand'}:pfArbetarNu(pid,d.uppdrag.data);
+ h+='<p class="arb-nu">'+(nu.lage==='kor'?'<b>Zeus arbetar nu med:</b> '+esc(arbTitel(nu.uppdrag))
+  :nu.lage==='ko'?'<b>Nästa i kön:</b> '+esc(arbTitel(nu.uppdrag))
+  :nu.lage==='okand'?'<b class="styr-okand">Okänt vad Zeus arbetar med.</b> '+(d.uppdrag.fel?'Projektets uppdrag kunde inte läsas.':'Projektet har fler än '+ARB_UPPDRAG_MAX+' uppdrag.')
+  :'<b>Zeus arbetar inte med projektet just nu.</b> Inget körs eller väntar i kön.')+'</p>';
+ h+='<p><a href="#projekt/'+esc(pid)+'/styrning">Plan, budget och mandat i Styrning →</a></p>';
+ h+='<p role="status" aria-live="polite" id="arbStatus" class="'+(arbOsaker?'styr-fel':'dampad')+'">'+esc(arbMeddelande)+'</p>'
+  +(arbOsaker?'<div class="rad"><button type="button" data-arb-atgard="kontrollerat">Jag har kontrollerat läget</button><span class="dampad">Uppdatera och kontrollera först om åtgärden redan genomförts. Ingen automatisk omsändning.</span></div>':'');
+ return h+'</section>';
+}
+
+// ---- vänster: områdesflikar (24c projektOmradenHtml) ----
+function arbPlanHtml(d){
+ const p=d.projekt.data,r=d.forlopp.fel?undefined:d.forlopp.data,meta=[];
+ if(p.phase)meta.push('<li>Fas: <b>'+esc(p.phase)+'</b>'+(p.phase_since?' sedan '+esc(tid(p.phase_since)):'')+'</li>');
+ const m=d.mal.fel?null:styrMalText(d.mal.data);
+ if(m)meta.push('<li>Mål: <b class="'+(m.okand?'styr-okand':'')+'">'+esc(m.tal)+'</b>'+(p.goal_deadline?' före '+esc(p.goal_deadline):'')+' <span class="dampad">'+esc(m.kalla)+'</span></li>');
+ else if(p.goal_metric)meta.push('<li>Mål: <b>'+esc(p.goal_metric)+'</b>'+(p.goal_deadline?' före '+esc(p.goal_deadline):'')+'</li>');
+ if(d.mal.fel)meta.push('<li class="dampad">Det mätbara målet kunde inte läsas och är okänt.</li>');
+ if(r&&Number.isFinite(Number(r.trolig_total_sek)))meta.push('<li>Trolig total: <b class="num">'+kr(r.trolig_total_sek)+'</b></li>');
+ const dig=pfVantar(p,r),nasta=pfNastaSteg(p,r,d.uppdrag.fel?undefined:{...d.uppdrag.data,rader:d.uppdrag.data.rader.map(t=>({...t,goal:arbTitel(t)}))});
+ return (meta.length?'<ul class="arb-lista">'+meta.join('')+'</ul>':'<p class="dampad">Ingen fas eller mål är satt för projektet än.</p>')
+  +(d.forlopp.fel?'<p class="styr-not">Förloppet kunde inte läsas; det som väntar på dig kan vara ofullständigt.</p>':'')
+  +(dig.length?'<div class="styr-ruta varn" role="status"><b>Väntar på dig · '+dig.length+'</b><ul>'+dig.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'<p class="dampad">Inget i projektet väntar på dig just nu.</p>')
+  +'<p><b>Nästa steg:</b> '+esc(nasta.text)+'</p>';
+}
+function arbOmradenHtml(d){
+ const pid=d.pid,val=arbFlik.get(pid)||'plan';
+ const uppdrag=d.uppdrag.fel?undefined:d.uppdrag.data,karta=d.karta.fel?undefined:d.karta.data,tillagg=d.tillagg.fel?undefined:d.tillagg.data;
+ const poster=arbOmradePoster(pid,uppdrag,karta,tillagg);
+ const tal=(k,c)=>arbTal(poster[k][c].length,poster.okanda.has(k+'.'+c));
+ const antal=k=>k==='plan'?(()=>{const n=pfVantar(d.projekt.data,d.forlopp.data).length;return n?n+' väntar':'';})():k==='support'?'':['byggt','pagar','backlogg'].map(c=>tal(k,c)).join(' · ');
+ const tomt=k=>!['byggt','pagar','backlogg','misslyckad'].some(c=>poster[k][c].length)&&!['byggt','pagar','backlogg'].some(c=>poster.okanda.has(k+'.'+c));
+ const flikId=k=>'arb-flik-'+k;
+ const flikar='<div class="arb-flikar" role="tablist" aria-label="Projektets områden">'+Object.keys(ARB_FLIKAR).map(k=>{const a=antal(k);return '<button type="button" role="tab" id="'+flikId(k)+'" aria-controls="arbOmradePanel" tabindex="'+(k===val?0:-1)+'" data-arb-flik="'+k+'" aria-selected="'+(k===val)+'">'+esc(ARB_FLIKAR[k])+(a?' <small>'+esc(a)+'</small>':'')+'</button>';}).join('')+'</div>';
+ const noter=[];
+ if(d.karta.fel)noter.push('Systemkartan kunde inte läsas; produktens komponenter är okända, inte tomma.');
+ else if(!karta)noter.push('Projektet har ingen systemkarta ännu.');
+ if(d.tillagg.fel)noter.push('Tilläggen kunde inte läsas och är okända.');
+ if(d.uppdrag.fel)noter.push('Projektets uppdrag kunde inte läsas; pågående och klart arbete är okänt, inte tomt.');
+ else if(uppdrag.partiell)noter.push('Projektet har fler än '+ARB_UPPDRAG_MAX+' uppdrag; talen för uppdrag är minimivärden.');
+ let innehall;
+ if(val==='plan')innehall=arbPlanHtml(d);
+ else if(val==='support')innehall='<p class="dampad">Ingen support är kopplad än. Zeus har ännu inget supportområde för projekt; det läggs till som ett eget beslut.</p>';
+ else if(val==='marknad'&&tomt('marknad'))innehall='<p class="dampad">Ingen marknad har startat. Marknadsföringen börjar när bygget är levererat och projektet har mandat att publicera.</p>';
+ else if(val==='forsaljning'&&tomt('forsaljning'))innehall='<p class="dampad">Ingen betallänk än. Försäljningen startar när projektet har en betallänk och mandat att ta betalt.</p><p><a href="#kunder">Målgrupp, utskick och svar finns under Kunder →</a></p>';
+ else{
+  const tom={byggt:val==='produkt'?'Inget verifierat byggt ännu.':'Inget klart ännu.',pagar:'Inget pågår eller väntar på att byggas.',backlogg:val==='produkt'?'Inga tillägg väntar.':'Ingen backlogg registrerad för området.'};
+  innehall='<div class="arb-banor">'+Object.keys(ARB_KOLUMNER).map(c=>'<div class="arb-bana" data-arb-kolumn="'+c+'"><h3><span>'+esc(ARB_KOLUMNER[c])+'</span><span class="num">'+esc(tal(val,c))+'</span></h3>'
+   +(poster[val][c].length?'<ul>'+poster[val][c].map(x=>'<li><b>'+esc(x.titel)+'</b><span class="dampad">'+esc([x.kalla,x.etikett,x.datum?tid(x.datum):''].filter(Boolean).join(' · '))+'</span></li>').join('')+'</ul>'
+    :'<p class="dampad">'+esc(poster.okanda.has(val+'.'+c)?'Okänt: underlaget kunde inte läsas.':tom[c])+'</p>')+'</div>').join('')+'</div>';
+  const fel=poster[val].misslyckad.length;
+  if(fel)innehall+='<p class="styr-not" role="status">'+esc(arbTal(fel,!!uppdrag?.partiell))+' uppdrag i området har fastnat och räknas inte som pågående. Kör igen finns i <a href="#projekt/'+esc(pid)+'/styrning">Styrning</a>.</p>';
+  if(val==='forsaljning')innehall+='<p><a href="#kunder">Målgrupp, utskick och svar finns under Kunder →</a></p>';
+ }
+ return '<section class="kort arb-del" id="arbOmraden"><h2>Områden</h2>'+flikar
+  +(noter.length&&val!=='plan'?'<p class="dampad" role="status">'+esc(noter.join(' '))+'</p>':'')
+  +'<div class="arb-panel" role="tabpanel" id="arbOmradePanel" aria-labelledby="'+flikId(val)+'" tabindex="0">'+innehall+'</div></section>';
+}
+
+// ---- vänster: lägg till i projektet (21a) ----
+function arbLaggTillHtml(d){
+ const pid=d.pid,bas=arbBasVersion(d),u=arbUtkast[pid]||{};
+ let h='<section class="kort arb-del" id="arbLaggTill"><h2>Lägg till i projektet</h2>';
+ if(d.tillagg.fel||bas===undefined)return h+'<p class="tom" role="alert">Tilläggen eller aktuell kravversion kunde inte läsas'+(!d.forlopp.fel&&!d.forlopp.data?' (projektet har inget förlopp ännu)':'')+'. Inget kan skickas medan läget är okänt.</p></section>';
+ h+='<details data-arb-details="lagg"'+(String(u.text||'').trim()?' open':'')+'><summary>Beskriv ett nytt tillägg</summary><form class="formular" data-arb-form="lagg">'
+  +'<p class="dampad">Beskriv bara det som ska tillkomma. Zeus sparar det som en ny kravversion och tar upp det vid nästa säkra steg inom befintligt mandat och budget. Inget bygge direktstartas.</p>'
+  +'<label>Nytt tillägg (10–1000 tecken)<textarea name="text" rows="4" minlength="10" maxlength="1000" placeholder="Till exempel: lägg till e-postprenumerationer och en sida för sponsorer">'+esc(u.text||'')+'</textarea></label>'
+  +'<div class="rad"><span class="dampad">Utgår från kravversion '+esc(bas)+'.</span><button type="submit" class="primar"'+arbAv()+'>Skicka till Zeus</button></div></form></details>';
+ const rader=d.tillagg.data;
+ h+='<h3>Tidigare tillägg · '+rader.length+'</h3>'+(rader.length?'<ul class="arb-lista">'+rader.slice(0,10).map(r=>{
+  const vant=r.vantar_pa_forklaring||ARB_TILLAGG_VANTAR[r.vantar_pa]||r.hinder||'',url=safeUrl(r.url);
+  return '<li><div class="rad"><b>'+esc(r.text)+'</b><span class="chip'+(r.status==='verifierad'?' projekt':r.status==='hinder'?' fel':'')+'">'+esc(ARB_TILLAGG_STATUS[r.status]||r.status)+'</span></div>'
+   +'<span class="dampad">Kravversion '+esc(r.kravversion)+' · mottaget '+esc(tid(r.mottagen_at))+(vant?' · '+esc(vant):'')+'</span>'
+   +(url&&/^https:/i.test(url)?' <a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Öppna leverans</a>':'')+'</li>';}).join('')+'</ul>'
+  :'<p class="dampad">Inga tillägg har skickats ännu.</p>');
+ return h+'</section>';
+}
+
+// ---- mitten: live-styrning och stopp (08) ----
+function arbLiveHtml(d){
+ if(d.uppdrag.fel)return arbOkandRuta('Pågår nu',d.uppdrag.fel+'; det är okänt om något körs','arbLive');
+ const aktiva=d.uppdrag.data.rader.filter(t=>ARB_AKTIV.includes(t.status)).slice(0,3);
+ let h='<section class="kort arb-del arb-live" id="arbLive"><h2>Pågår nu</h2>';
+ if(!aktiva.length)return h+'<p class="dampad">Inget av projektets uppdrag körs just nu.'+(d.uppdrag.data.partiell?' Projektet har fler än '+ARB_UPPDRAG_MAX+' uppdrag; äldre aktiva uppdrag kan ligga utanför urvalet.':'')+'</p></section>';
+ return h+aktiva.map(t=>{
+  const ev=d.live.fel?null:d.live.data.filter(e=>e.task_id===t.id).slice(0,ARB_LIVE_HANDELSER).reverse(),steg=ev?arbSteg(ev):null;
+  return '<article class="styr-post" data-arb-live="'+esc(t.id)+'"><div class="rad"><b>'+esc(arbTitel(t))+'</b>'+arbChip(t.status)+'</div>'
+   +'<p class="dampad">'+(steg!=null?'Steg '+esc(steg)+' · ':'')+'startad '+esc(tid(t.created_at))+' · kostnad hittills '+kr(t.cost_sek)+'</p>'
+   +(ev===null?'<p class="styr-not" role="alert">Körningens steg kunde inte läsas och är okända.</p>'
+    :ev.length?'<ol class="arb-handelser">'+ev.map(arbHandelseRad).join('')+'</ol>':'<p class="dampad">Inga steg loggade än; körningen startar.</p>')
+   +'<details data-arb-details="styr-'+esc(t.id)+'"><summary>Styr körningen</summary><form class="formular" data-arb-form="styr" data-arb-task="'+esc(t.id)+'">'
+   +'<label>Din styrning (3–'+ARB_STYR_MAX+' tecken)<textarea name="text" rows="2" maxlength="'+ARB_STYR_MAX+'" required placeholder="Till exempel: hoppa över bloggen och gör klart kassan först"></textarea></label>'
+   +'<p class="dampad">Zeus läser styrningen vid nästa steg. Den kan styra om arbetet men sänker aldrig en spärr: det som kräver ditt godkännande gör det fortfarande.</p>'
+   +'<div class="rad"><button type="submit" class="primar"'+arbAv()+'>Skicka styrningen</button></div></form></details>'
+   +'<div class="rad">'+arbKnapp('avbryt','Stoppa körningen',' data-task="'+esc(t.id)+'"','farlig')+'</div></article>';
+ }).join('')+'</section>';
+}
+function arbHandelseRad(ev){
+ const {t,pre}=arbHandelseText(ev),text=pre==null?'':String(pre);
+ return '<li><div class="rad"><span>'+esc(t)+'</span><span class="dampad arb-tid">'+esc(tid(ev.created_at))+'</span></div>'
+  +(text?(text.length>700?'<details><summary>Visa texten</summary><pre>'+esc(text)+'</pre></details>':'<pre>'+esc(text)+'</pre>'):'')+'</li>';
+}
+// ---- mitten: agenthändelser och Up next ----
+function arbHandelserHtml(d){
+ if(d.handelser.fel)return arbOkandRuta('Agenthändelser',d.handelser.fel,'arbHandelser');
+ const titel=new Map(d.uppdrag.data.rader.map(t=>[t.id,arbTitel(t)]));
+ const rader=d.handelser.data;
+ return '<section class="kort arb-del" id="arbHandelser"><h2>Agenthändelser</h2><p class="dampad">De senaste stegen i projektets uppdrag, nyast först.</p>'
+  +(rader.length?'<ol class="arb-handelser">'+rader.map(e=>{const {t}=arbHandelseText(e);return '<li><div class="rad"><span>'+esc(t)+'</span><span class="dampad arb-tid">'+esc(tid(e.created_at))+'</span></div><span class="dampad">'+esc(titel.get(e.task_id)||'Uppdrag')+'</span></li>';}).join('')+'</ol>'
+   :'<p class="dampad">Inga händelser loggade för projektets uppdrag ännu.</p>')+'</section>';
+}
+function arbUpNextHtml(d){
+ if(d.uppdrag.fel)return arbOkandRuta('Up next',d.uppdrag.fel+'; kön är okänd, inte tom','arbUpNext');
+ const ko=d.uppdrag.data.rader.filter(t=>ARB_KO.includes(t.status)).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));
+ return '<section class="kort arb-del" id="arbUpNext"><h2>Up next · '+ko.length+'</h2><p class="dampad">Projektets köade uppdrag i den ordning de väntar.</p>'
+  +(ko.length?'<ol class="arb-ko">'+ko.map(t=>'<li><div class="rad"><b>'+esc(arbTitel(t))+'</b>'+arbChip(t.status)+arbKnapp('avbryt','Avbryt',' data-task="'+esc(t.id)+'"')+'</div><span class="dampad">Köat '+esc(tid(t.created_at))+'</span></li>').join('')+'</ol>'
+   :'<p class="dampad">Inget väntar i kön.'+(d.uppdrag.data.partiell?' Äldre köade uppdrag kan ligga utanför urvalet.':'')+'</p>')+'</section>';
+}
+// ---- mitten: uppdragen med tidslinje (12, 26) ----
+function arbTidslinjeHtml(t){
+ if(!arbValt||arbValt.id!==t.id)return '';
+ const s=arbValt.tidslinje;
+ if(!s)return '<p class="dampad">Hämtar tidslinjen…</p>';
+ if(s.fel)return '<p class="styr-not" role="alert">'+esc(s.fel)+'. Tidslinjen är okänd, inte tom.</p>';
+ return s.data.length?'<ol class="arb-handelser arb-tidslinje">'+s.data.map(arbHandelseRad).join('')+'</ol>':'<p class="dampad">Inga händelser loggade än; uppdraget har kanske inte startat.</p>';
+}
+function arbUppdragHtml(d){
+ if(d.uppdrag.fel)return arbOkandRuta('Uppdrag',d.uppdrag.fel+'; uppdragen är okända, inte tomma','arbUppdrag');
+ const alla=d.uppdrag.data.rader.filter(t=>!ARB_AVBRUTEN.includes(t.status)),lista=alla.slice(0,ARB_LISTA_MAX);
+ return '<section class="kort arb-del" id="arbUppdrag"><h2>Uppdrag · '+esc(arbTal(alla.length,d.uppdrag.data.partiell))+'</h2><p class="dampad">Projektets uppdrag, nyast först'+(alla.length>lista.length?' (de '+ARB_LISTA_MAX+' senaste visas)':'')+'. Avbrutna uppdrag finns i <a href="#arkiv">Arkiv</a>.</p>'
+  +(lista.length?lista.map(t=>{
+   const fel=t.status==='failed',oppen=arbValt&&arbValt.id===t.id;
+   const text=fel?'Fastnade. Felet: '+(t.error||'okänt'):String(t.result||(ARB_AVBRYTBAR.includes(t.status)?'Arbete återstår.':'Inget resultat registrerat.'));
+   return '<article class="styr-post" data-arb-uppdrag="'+esc(t.id)+'"><div class="rad"><b>'+esc(arbTitel(t))+'</b>'+arbChip(t.status)+'</div>'
+    +'<p class="dampad">'+esc(tid(t.created_at))+' · '+(t.cost_sek==null?'kostnad saknas':kr(t.cost_sek))+'</p><p>'+esc(arbKort(text))+'</p>'
+    +'<div class="rad"><button type="button" data-arb-atgard="tidslinje" data-task="'+esc(t.id)+'" aria-expanded="'+(!!oppen)+'">'+(oppen?'Dölj tidslinjen':'Följ arbetet')+'</button>'
+    +(ARB_AVBRYTBAR.includes(t.status)?arbKnapp('avbryt','Avbryt',' data-task="'+esc(t.id)+'"','farlig'):'')+'</div>'
+    +'<details><summary>Tekniska detaljer</summary><dl class="arb-teknik"><dt>Uppdrags-id</dt><dd><code>'+esc(t.id)+'</code></dd><dt>Instruktion till agenten</dt><dd>'+esc(t.goal||'–')+'</dd><dt>'+(fel?'Fel':'Resultat')+'</dt><dd>'+esc(t.result||t.error||'–')+'</dd></dl></details>'
+    +arbTidslinjeHtml(t)+'</article>';
+  }).join(''):'<p class="dampad">Projektet har inga uppdrag ännu.</p>')+'</section>';
+}
+
+// ---- höger: resultatpanelen (24a, 12) ----
+function arbResultatHtml(d){
+ const r=d.forlopp.data,url=r?safeUrl(r.url):'';
+ let h='<section class="kort arb-del" id="arbForhand"><h2>Förhandsvisning</h2>';
+ if(d.forlopp.fel)h+='<p class="tom" role="alert">'+esc(d.forlopp.fel)+'. Det är okänt om projektet är publicerat.</p>';
+ else if(url&&/^https:/i.test(url))h+='<p><a class="knapp-lank" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Öppna publicerad adress</a></p><p class="dampad arb-url">'+esc(url)+'</p>'
+  +(r.bygg_status==='klar'?'<p class="dampad">Bygget är klart.</p>':'');
+ else h+='<p class="dampad">Ingen publicerad adress ännu.</p>';
+ h+='</section>';
+ // Senaste leverans: senast avslutade uppdraget och senast verifierade tillägget.
+ h+='<section class="kort arb-del" id="arbLeverans"><h2>Senaste leverans</h2>';
+ if(d.uppdrag.fel)h+='<p class="tom" role="alert">'+esc(d.uppdrag.fel)+'. Senaste leveransen är okänd.</p>';
+ else{
+  const klar=d.uppdrag.data.rader.find(t=>['completed','done_test'].includes(t.status));
+  h+=klar?'<p><b>'+esc(arbTitel(klar))+'</b> '+arbChip(klar.status)+'</p><p class="dampad">'+esc(tid(klar.completed_at||klar.created_at))+'</p><p>'+esc(arbKort(klar.result||'Inget resultat registrerat.',400))+'</p>'
+   :'<p class="dampad">Inget av projektets uppdrag är klart ännu.'+(d.uppdrag.data.partiell?' Äldre leveranser kan ligga utanför urvalet.':'')+'</p>';
+ }
+ if(!d.tillagg.fel){
+  const v=d.tillagg.data.find(x=>x.status==='verifierad');
+  if(v)h+='<p>Senast verifierade tillägg: <b>'+esc(v.text)+'</b> <span class="dampad">kravversion '+esc(v.kravversion)+'</span>'+(safeUrl(v.url)&&/^https:/i.test(v.url)?' <a href="'+esc(safeUrl(v.url))+'" target="_blank" rel="noopener noreferrer">Öppna</a>':'')+'</p>';
+ }
+ h+='</section>';
+ // Loggar och länkar: molnkörningarna för projektets uppdrag, med länk till körningens logg.
+ h+='<section class="kort arb-del" id="arbLoggar"><h2>Loggar och länkar</h2>';
+ if(d.moln.fel)h+='<p class="tom" role="alert">'+esc(d.moln.fel)+'. Körloggarna är okända.</p>';
+ else if(!d.moln.data.length)h+='<p class="dampad">Inga molnkörningar för projektets uppdrag ännu.</p>';
+ else{
+  const titel=new Map((d.uppdrag.data?.rader||[]).map(t=>[t.id,arbTitel(t)]));
+  h+='<ul class="arb-lista">'+d.moln.data.map(k=>{const [st,kl]=ARB_MOLN_STATUS[k.status]||[k.status,''];
+   return '<li><div class="rad"><b>'+esc(titel.get(k.task_id)||'Uppdrag')+'</b><span class="chip'+(kl?' '+kl:'')+'">'+esc(st)+'</span></div>'
+    +'<span class="dampad">'+esc(tid(k.begard_at))+(k.sekunder!=null?' · '+esc(Math.ceil(k.sekunder/60))+' min':'')+(k.kostnad_sek!=null?' · '+kr(k.kostnad_sek):'')+(k.orsak?' · '+esc(k.orsak):'')+'</span>'
+    +(k.github_run_id?' <a href="'+esc(ARB_MOLN_LOGG+encodeURIComponent(String(k.github_run_id)))+'" target="_blank" rel="noopener noreferrer">Körningens logg</a>':'')+'</li>';}).join('')+'</ul>';
+ }
+ h+='<p><a href="#projekt/'+esc(d.pid)+'/roadmap">Roadmap och audit för projektet →</a></p>';
+ return h+'</section>';
+}
+
+function ritaArbetsrum(d){
+ const huvud=arbHuvud(d);
+ if(d.projekt.fel||!d.projekt.data)return '<div class="arb-rum"><div class="arb-vanster">'+huvud+'</div></div>';
+ return '<div class="arb-rum">'
+  +'<div class="arb-vanster" aria-label="Projektet">'+huvud+arbOmradenHtml(d)+arbLaggTillHtml(d)+'</div>'
+  +'<div class="arb-mitten" aria-label="Samtal och arbete"><section id="arbTradar"></section>'+arbLiveHtml(d)+arbHandelserHtml(d)+arbUpNextHtml(d)+arbUppdragHtml(d)+'</div>'
+  +'<aside class="arb-hoger" aria-label="Resultat">'+arbResultatHtml(d)+'</aside>'
+  +'</div>';
+}
+// Trådarna byggs av en annan del (spec.tradar); sektionen ritas av den när funktionen finns.
+async function arbRita(){
+ if(!arbData)return;
+ $('vy').innerHTML='<div data-arb-vy>'+ritaArbetsrum(arbData)+'</div>';
+ if(typeof ritaArbTradar==='function'&&arbData.projekt.data){try{await ritaArbTradar(arbData.pid);}catch{}}
+}
+async function vyArbetsrum(projekt){
+ const vy=$('vy');
+ if(!arbUuid(projekt)){arbData=null;vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a> för att öppna dess arbetsrum.</div>';return;}
+ const gen=++arbGen;
+ if(arbData&&arbData.pid!==projekt){arbValt=null;if(!arbOsaker)arbMeddelande='';}
+ const d=await lasArbetsrum(projekt);
+ // Tidslinjen för det valda uppdraget läses om tillsammans med resten.
+ const valt=arbValt&&arbValt.pid===projekt?arbValt:null;
+ const tidslinje=valt?await lasArbTidslinje(projekt,valt.id,d.uppdrag.data):null;
+ // Ett sent svar för ett annat projekt eller en annan vy ritas aldrig.
+ if(gen!==arbGen||aktuellRutt&&aktuellRutt.id!=='projekt/arbetsrum')return;
+ if(valt&&arbValt===valt)arbValt={...valt,tidslinje};
+ arbData=d;await arbRita();
+}
+// ---------- v3: Arbetsrum → skrivningar ----------
+// Tre skrivningar, samma som nuvarande sida: styrning till en pågående körning (agent_nudges, 08),
+// Avbryt och Stoppa (agent_tasks status cancelled, 08 och 12) och Lägg till i projektet
+// (zeus_projekt_lagg_till, 21a). Varje skrivning gäller ett uppdrag eller projekt som visas och hör till
+// projektet, prövas före anropet, kräver confirm() och räknas klar först när svaret bekräftar exakt den
+// raden. Databasens spärr (zeus_spärr, zeus_konflikt) visas som den är. Ett svar som inte kan bekräftas
+// låser alla nya försök i vyn tills ägaren har läst om läget; inget skickas om automatiskt.
+const ARB_OBEKRAFTAT='Svaret kunde inte bekräftas. Åtgärden kan ha genomförts. Uppdatera och kontrollera läget före ett nytt försök. Automatisk omsändning är avstängd.';
+const arbSparr=e=>/zeus_(spärr|konflikt):/.test(String(e?.message||''));
+const arbSparrText=e=>String(e?.message||'').replace(/^[\s\S]*?zeus_(?:spärr|konflikt):\s*/,'').trim().slice(0,300)||'Åtgärden nekades.';
+const arbVarde=(form,n)=>String(form.querySelector?.('[name="'+n+'"]')?.value??'');
+function arbMeddela(t){arbMeddelande=t;const s=$('arbStatus');if(s)s.textContent=t;}
+// Bara det projekt som visas kan ändras, och bara när vyn inte är låst.
+const arbVisat=()=>arbKan()&&arbData.projekt.data&&arbData.projekt.data.id===arbData.pid?arbData.pid:null;
+// Ett av projektets uppdrag som visas, i ett av de givna lägena.
+function arbVisatUppdrag(id,lagen){
+ const pid=arbVisat();
+ if(!pid||!arbUuid(id)||arbData.uppdrag.fel)return null;
+ return arbData.uppdrag.data.rader.find(t=>t.id===id&&arbHor(t,pid)&&lagen.includes(t.status))||null;
+}
+// Kör en skrivning efter bekräftelse. gor() returnerar {sparr}, {klart} eller kastar när svaret inte kan bekräftas.
+async function arbSkriv(fraga,arbetar,gor){
+ const pid=arbVisat();
+ if(!pid||!confirm(fraga))return false;
+ arbUpptagen=true;arbMeddela(arbetar);
+ let ok=false;
+ try{
+  const r=await gor();
+  if(r.sparr){arbMeddela(r.sparr);return false;}
+  arbMeddela(r.klart);toast(arbMeddelande);ok=true;return true;
+ }catch{arbOsaker=true;arbMeddela(ARB_OBEKRAFTAT);return false;}
+ finally{arbUpptagen=false;if(ok)await vyArbetsrum(pid);else await arbRita();}
+}
+
+// ---- styrning till en pågående körning (08 liveSend) ----
+async function arbStyr(form){
+ const id=form.dataset.arbTask,t=arbVisatUppdrag(id,ARB_AKTIV);
+ if(!t)return false;
+ const text=arbVarde(form,'text').trim(),n=Array.from(text).length;
+ if(n<3||n>ARB_STYR_MAX){arbMeddela('Skriv din styrning med 3–'+ARB_STYR_MAX+' tecken. Inget skickades.');return false;}
+ return arbSkriv('Skicka styrningen till körningen?\n'+arbTitel(t)+'\n\n'+text+'\n\nZeus läser den vid nästa steg. Spärrar och godkännanden gäller fortfarande.','Skickar styrningen…',async()=>{
+  const r=await sb.from('agent_nudges').insert({task_id:id,text}).select('id,task_id,text');
+  if(arbSparr(r.error))return {sparr:'Styrningen nekades: '+arbSparrText(r.error)};
+  if(r.error||!Array.isArray(r.data)||r.data.length!==1||r.data[0].task_id!==id||r.data[0].text!==text||!arbUuid(r.data[0].id))throw new Error('obekräftat');
+  return {klart:'Styrningen är skickad. Zeus läser den vid nästa steg.'};
+ });
+}
+// ---- Avbryt och Stoppa (08 liveStop, 12 data-cancel) ----
+async function arbAvbryt(id){
+ const t=arbVisatUppdrag(id,ARB_AVBRYTBAR);
+ if(!t)return false;
+ const kor=ARB_AKTIV.includes(t.status);
+ return arbSkriv((kor?'Stoppa körningen?\n':'Avbryt uppdraget?\n')+arbTitel(t)+'\n\n'+(kor?'Körningen avbryts vid nästa steg. Det som redan gjorts och kostat ligger kvar.':'Uppdraget tas ur kön och flyttas till Arkiv.'),kor?'Stoppar…':'Avbryter…',async()=>{
+  const r=await sb.from('agent_tasks').update({status:'cancelled',completed_at:new Date().toISOString()}).eq('id',id).in('status',ARB_AVBRYTBAR).select('id,status');
+  if(arbSparr(r.error))return {sparr:'Avbrottet nekades: '+arbSparrText(r.error)};
+  if(r.error||!Array.isArray(r.data)||r.data.length!==1||r.data[0].id!==id||r.data[0].status!=='cancelled')throw new Error('obekräftat');
+  return {klart:kor?'Körningen stoppas vid nästa steg.':'Uppdraget är avbrutet och flyttat till Arkiv.'};
+ });
+}
+// ---- Lägg till i projektet (21a projektTillaggSkicka) ----
+// Samma request_id används så länge texten och basversionen är desamma, så att en omsändning efter ett
+// kontrollerat läge inte skapar ett andra tillägg (databasen svarar då ny=false).
+function arbLaggArgs(pid,text,bas){
+ const u=arbUtkast[pid]||(arbUtkast[pid]={});
+ if(!u.sand||u.sand.text!==text||u.sand.bas!==bas)u.sand={text,bas,request_id:crypto.randomUUID()};
+ return {p_projekt:pid,p_text:text,p_request_id:u.sand.request_id,p_bas_version:bas};
+}
+async function arbLaggTill(form){
+ const pid=arbVisat();
+ if(!pid||arbData.tillagg.fel)return false;
+ const bas=arbBasVersion(arbData),text=arbVarde(form,'text').trim();
+ if(bas===undefined)return false;
+ (arbUtkast[pid]||(arbUtkast[pid]={})).text=text;
+ const args=arbLaggArgs(pid,text,bas);
+ if(!schemaCheck(ARB_V3.laggArgs,args)){arbMeddela('Skriv ett tillägg på 10–1000 tecken. Inget skickades.');return false;}
+ return arbSkriv('Skicka tillägget till Zeus?\n\n'+text+'\n\nDet sparas som en ny kravversion (efter version '+bas+') och tas upp vid nästa säkra steg inom mandat och budget.','Skickar tillägget…',async()=>{
+  let r;
+  try{r=await sb.rpc('zeus_projekt_lagg_till',args);}catch(e){r={error:e};}
+  // Kraven har ändrats sedan läsningen: utkastet finns kvar och skickas med ny basversion efter omläsning.
+  if(arbSparr(r.error)){delete arbUtkast[pid].sand;return {sparr:'Tillägget nekades: '+arbSparrText(r.error)+' Ditt utkast finns kvar.'};}
+  const s=r.data;
+  if(r.error||!schemaCheck(ARB_V3.laggSvar,s)||s.project_id!==pid||s.request_id!==args.p_request_id||s.bas_version!==args.p_bas_version)throw new Error('obekräftat');
+  delete arbUtkast[pid];
+  return {klart:s.ny?'Tillägget är mottaget som kravversion '+s.kravversion+'.':'Samma tillägg var redan mottaget som kravversion '+s.kravversion+'.'};
+ });
+}
+// Låset släpps först när läget är omläst och ägaren intygar att den tidigare åtgärden är kontrollerad.
+async function arbKontrollerat(){
+ if(!arbOsaker||!arbData)return;
+ await vyArbetsrum(arbData.pid);
+ if(confirm('Läget är nu omläst. Har du kontrollerat om den tidigare åtgärden redan genomförts? Gör inget nytt försök om läget fortfarande är oklart.')){arbOsaker=false;arbMeddela('');await arbRita();}
+}
+// ---- visning utan skrivning: tidslinjen och områdesflikarna ----
+async function arbVisaTidslinje(id){
+ if(!arbData||arbData.uppdrag.fel)return false;
+ const pid=arbData.pid;
+ if(arbValt&&arbValt.id===id){arbValt=null;await arbRita();return true;}
+ if(!arbData.uppdrag.data.rader.some(t=>t.id===id))return false;
+ const valt={pid,id,tidslinje:null};arbValt=valt;await arbRita();
+ const s=await lasArbTidslinje(pid,id,arbData.uppdrag.data);
+ if(arbValt===valt&&arbData?.pid===pid){arbValt={...valt,tidslinje:s};await arbRita();}
+ return true;
+}
+async function arbValjFlik(k){
+ if(!arbData||!Object.hasOwn(ARB_FLIKAR,k))return;
+ arbFlik.set(arbData.pid,k);await arbRita();
+ document.getElementById('arb-flik-'+k)?.focus?.();
+}
+
+async function arbFormular(form){
+ const typ=form.dataset.arbForm;
+ if(typ==='styr')return arbStyr(form);
+ if(typ==='lagg')return arbLaggTill(form);
+ return false;
+}
+async function arbAtgard(t){
+ const d=t.dataset;
+ if(d.arbAtgard==='kontrollerat')return arbKontrollerat();
+ if(d.arbAtgard==='tidslinje')return arbVisaTidslinje(d.task);
+ if(!arbKan())return false;
+ if(d.arbAtgard==='avbryt')return arbAvbryt(d.task);
+ return false;
+}
+document.addEventListener('submit',e=>{const f=e.target?.closest?.('[data-arb-form]');if(!f)return;e.preventDefault();if(arbKan())arbFormular(f);});
+document.addEventListener('click',e=>{
+ const f=e.target?.closest?.('[data-arb-flik]');if(f){arbValjFlik(f.dataset.arbFlik);return;}
+ const t=e.target?.closest?.('[data-arb-atgard]');if(!t||t.disabled)return;arbAtgard(t);
+});
+// Flikmönstret: en tabbstopp (den valda fliken); pilar, Home och End flyttar valet (24c).
+document.addEventListener('keydown',e=>{
+ const b=e.target?.closest?.('[data-arb-flik]');if(!b)return;
+ const ordning=Object.keys(ARB_FLIKAR),i=ordning.indexOf(b.dataset.arbFlik);
+ const nasta={ArrowRight:ordning[(i+1)%ordning.length],ArrowLeft:ordning[(i-1+ordning.length)%ordning.length],Home:ordning[0],End:ordning[ordning.length-1]}[e.key];
+ if(!nasta)return;
+ e.preventDefault();arbValjFlik(nasta);
+});
+// Utkastet till ett tillägg följer med när vyn ritas om.
+document.addEventListener('input',e=>{
+ const f=e.target?.closest?.('[data-arb-form="lagg"]');if(!f||!arbData)return;
+ const u=arbUtkast[arbData.pid]||(arbUtkast[arbData.pid]={});u.text=String(e.target.value??'');
+});
 // ---------- v3: Projekt → cellens Arbetsrum: trådar och samtal (196) ----------
 // ritaArbTradar(projekt) fyller <section id="arbTradar"> i Arbetsrum. Varje källa läses för sig och prövas
 // mot sitt kontrakt; en källa som inte kan läsas visas som okänd, aldrig som tom. Finns vyerna inte i
