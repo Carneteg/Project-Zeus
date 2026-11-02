@@ -4,17 +4,17 @@
 .siffra .varde{font-family:var(--mono);font-size:26px;margin-top:6px}
 .siffra .under{font-size:13px;color:var(--dampad);margin-top:4px}
 .siffra.zeus{border-top:3px solid var(--zeus)}.siffra.zeus .etikett{color:var(--zeus);font-weight:600}
-.banner{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:16px;padding:16px 20px;background:var(--varning-bg);border:1px solid var(--kant);border-radius:var(--radie);color:var(--text);text-decoration:none}
-.banner .antal-stort{font-family:var(--mono);font-size:28px;font-weight:600;color:var(--varning)}
-.banner .text{flex:1 1 280px}.banner .lank{font-weight:600;color:var(--varning)}
+.banner{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:16px;padding:16px 20px;background:var(--du-bg);border:1px solid var(--kant);border-left:4px solid var(--du);border-radius:var(--radie);color:var(--text);text-decoration:none}
+.banner .antal-stort{font-family:var(--mono);font-size:28px;font-weight:600;color:var(--du)}
+.banner .text{flex:1 1 280px}.banner .lank{font-weight:600;color:var(--du)}
 .chip{display:inline-block;white-space:nowrap;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--yta-2);color:var(--text)}
 .chip.projekt{background:var(--projekt-bg);color:var(--projekt)}.chip.zeus{background:var(--zeus-bg);color:var(--zeus)}
-.chip.hog{background:var(--varning-bg);color:var(--varning)}.chip.fel{background:var(--fel-bg);color:var(--fel)}
+.chip.hog{background:var(--varning-bg);color:var(--varning)}.chip.du{background:var(--du-bg);color:var(--du)}.chip.moln{background:var(--moln-bg);color:var(--moln)}.chip.fel{background:var(--fel-bg);color:var(--fel)}
 .stapel{height:6px;background:var(--yta-2);border-radius:3px;min-width:80px}.stapel>span{display:block;height:6px;border-radius:3px;background:var(--text)}
 .stapel.projekt>span{background:var(--projekt)}.stapel.zeus>span{background:var(--zeus)}
 .filter{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .filter button{min-height:40px;border-radius:999px}.filter button[aria-selected="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
-.beslut{background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie);margin-top:12px;overflow:hidden}
+.beslut{background:var(--yta);border:1px solid var(--kant);border-left:4px solid var(--du);border-radius:var(--radie);margin-top:12px;overflow:hidden}
 .beslut .huvud{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--kant)}
 .beslut .huvud .nar{margin-left:auto;font-size:13px;color:var(--dampad)}
 .beslut .kropp{padding:18px 20px;display:flex;flex-direction:column;gap:12px}
@@ -66,10 +66,10 @@ pre.inst-json{margin:6px 0;max-width:320px;overflow-x:auto;white-space:pre-wrap;
 .flode-huvud{border-top:3px solid var(--zeus)}.flode-huvud h2{font-size:22px}
 .flode-etikett{margin:0 0 4px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--zeus)}
 .flode-forklaring{gap:16px;font-size:14px}.flode-forklaring span{display:inline-flex;align-items:center;gap:6px}
-.flode-prick{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--zeus)}.flode-prick.agare{background:var(--varning)}
+.flode-prick{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--zeus)}.flode-prick.agare{background:var(--du)}
 .flode-steg{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-top:16px}
 .flode-kort{background:var(--yta);border:1px solid var(--kant);border-top:3px solid var(--zeus);border-radius:var(--radie);padding:16px;min-width:0}
-.flode-kort.agare{border-top-color:var(--varning);background:var(--varning-bg)}
+.flode-kort.agare{border-top-color:var(--du);background:var(--du-bg)}
 .flode-kort h3{margin:4px 0 6px;font-size:17px}.flode-kort p{margin:0 0 8px;font-size:14px}
 .flode-nar{font-size:12px;color:var(--dampad)}.flode-not{font-size:13px}.flode-taggar{gap:6px;margin-bottom:8px}.flode-taggar .chip{white-space:normal;overflow-wrap:anywhere}
 .flode-nere{display:flex;flex-wrap:wrap;gap:0 12px}
@@ -77,8 +77,8 @@ pre.inst-json{margin:6px 0;max-width:320px;overflow-x:auto;white-space:pre-wrap;
 .flode-kor-rader{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:12px}
 .flode-kor-rader div{border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 12px;display:flex;flex-direction:column;gap:2px}
 /* Utveckling av Zeus: bygglogg, rådet och Zeus egna uppdrag */
-.utv-dig{border-top:3px solid var(--varning)}.utv-dig ul{margin:0;padding-left:18px;display:grid;gap:4px}
-.utv-du{color:var(--varning);font-weight:600}
+.utv-dig{border-top:3px solid var(--du)}.utv-dig ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.utv-du{color:var(--du);font-weight:600}
 .utv-meta{font-size:12px;overflow-wrap:anywhere}
 .utv-tal{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.utv-tal .varde{font-size:22px}
 .utv-banor{margin-top:16px}.roadmap-kolumn details summary{font-size:13px;min-height:32px}
@@ -106,7 +106,7 @@ pre.inst-json{margin:6px 0;max-width:320px;overflow-x:auto;white-space:pre-wrap;
 .ide-steg li{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--kant);color:var(--dampad)}
 .ide-steg li::before{content:"○ "}.ide-steg .ide-steg-klar{color:var(--projekt)}.ide-steg .ide-steg-klar::before{content:"✓ "}
 .ide-steg .ide-steg-aktuell,.ide-steg .ide-steg-kors{border-color:var(--projekt);color:var(--projekt);font-weight:600}.ide-steg .ide-steg-kors::before{content:"● "}
-.ide-steg .ide-steg-vantar{border-color:var(--varning);color:var(--varning);font-weight:600}.ide-steg .ide-steg-vantar::before{content:"! "}
+.ide-steg .ide-steg-vantar{border-color:var(--du);color:var(--du);font-weight:600}.ide-steg .ide-steg-vantar::before{content:"! "}
 .ide-steg .ide-steg-blockerad{border-color:var(--fel);color:var(--fel);font-weight:600}.ide-steg .ide-steg-blockerad::before{content:"✕ "}
 .ide-nu{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:0}
 .ide-nu div{background:var(--bg);border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 12px;min-width:0}
@@ -148,7 +148,7 @@ table.pf-tabell tbody tr{cursor:pointer}table.pf-tabell tbody tr:hover{backgroun
 .pf-fas i.klar{background:var(--projekt)}.pf-fas i.nu{background:var(--lank)}
 .pf-fas-text{display:block;font-size:12px;color:var(--dampad);margin-top:3px;white-space:nowrap}.pf-fas-text b{color:var(--text)}
 .pf-varning{display:block;color:var(--varning);font-size:12px;margin-top:2px}
-.pf-nasta{font-size:13px;max-width:30ch}.pf-nasta.du{color:var(--varning);font-weight:600}
+.pf-nasta{font-size:13px;max-width:30ch}.pf-nasta.du{color:var(--du);font-weight:600}
 .pf-not{color:var(--varning);font-size:13px}
 .bk-tal .varde{font-size:22px}
 .bk-karta{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}.roadmap-rubrik.fel{color:var(--fel)}
@@ -254,6 +254,7 @@ table.pf-tabell tbody tr{cursor:pointer}table.pf-tabell tbody tr:hover{backgroun
 .karta-stampel{margin-top:4px;font-size:13px}
 .karta-lage{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
 .karta-lage .kort{margin-top:0}
+.karta-lage .kort.vantar{border-top:4px solid var(--du)}
 .karta-lista{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
 .karta-rad{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:start;min-width:0}
 .karta-rad>.dampad,.karta-rad>span:not(.chip){grid-column:2;font-size:13px}
@@ -264,26 +265,32 @@ table.pf-tabell tbody tr{cursor:pointer}table.pf-tabell tbody tr:hover{backgroun
 .karta-vaning:first-child{border-top:0}
 .karta-namn{display:grid;align-content:start;gap:4px;font-size:13.5px}
 .karta-etikett{justify-self:start;font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;padding:3px 8px;border-radius:var(--radie-s);background:var(--yta-2);color:var(--text)}
-.karta-vaning.du .karta-etikett{background:var(--varning-bg);color:var(--varning)}
-.karta-vaning.zeus .karta-etikett,.karta-vaning.moln .karta-etikett{background:var(--zeus-bg);color:var(--zeus)}
+.karta-vaning.du .karta-etikett{background:var(--du-bg);color:var(--du)}
+.karta-vaning.zeus .karta-etikett{background:var(--zeus-bg);color:var(--zeus)}
+.karta-vaning.moln .karta-etikett{background:var(--moln-bg);color:var(--moln)}
 .karta-vaning.projekt .karta-etikett{background:var(--projekt-bg);color:var(--projekt)}
 .karta-delar{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;min-width:0}
 .karta-del{display:grid;align-content:start;gap:3px;padding:10px 12px;border:1px solid var(--kant);border-left:3px solid var(--kant);border-radius:var(--radie-s);background:var(--yta);color:var(--text);text-decoration:none;min-width:0}
 .karta-del span{font-size:13.5px;color:var(--dampad)}
 a.karta-del:hover,a.karta-del:focus-visible{border-color:var(--lank)}
-.karta-del.du{border-left-color:var(--varning)}
-.karta-del.zeus,.karta-del.moln{border-left-color:var(--zeus)}
+.karta-del.du{border-left-color:var(--du)}
+.karta-del.zeus{border-left-color:var(--zeus)}
+.karta-del.moln{border-left-color:var(--moln)}
 .karta-del.projekt{border-left-color:var(--projekt)}
 .karta-del.nat{border-left-color:var(--fel)}
 .karta-del.tom-cell{border-style:dashed;border-left-style:dashed}
-.karta-ny{font-family:var(--mono);font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:var(--radie-s);background:var(--zeus-bg);color:var(--zeus);vertical-align:1px}
+.karta-del .karta-ny,.karta-ny{font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.06em;padding:1px 6px;border-radius:3px;background:var(--zeus);color:var(--yta);vertical-align:1px;text-transform:uppercase}
 .karta-pilar{grid-column:2;display:flex;flex-wrap:wrap;gap:6px 18px;margin:2px 0 0;font-size:13px;color:var(--dampad)}
 .karta-vag{list-style:none;counter-reset:steg;display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0;padding:0}
 .karta-vag li{counter-increment:steg;flex:1 1 150px;position:relative;padding:8px 10px 8px 32px;border:1px solid var(--kant);border-radius:var(--radie-s);background:var(--yta);display:grid;gap:2px;min-width:0}
 .karta-vag li::before{content:counter(steg);position:absolute;left:10px;top:8px;font-family:var(--mono);font-size:12px;color:var(--dampad)}
 .karta-vag li span{font-size:13px;color:var(--dampad)}
-.karta-vag li.ja{border-color:var(--varning)}
-.karta-vag li.ja::before{color:var(--varning)}
+.karta-vag li.ja{border-color:var(--du)}
+.karta-vag li.ja::before{color:var(--du)}
+.karta-vag li.har{background:var(--projekt-bg);border-color:var(--projekt)}
+.karta-vag li .karta-har{color:var(--projekt);font-weight:600;font-size:12.5px}
+.karta-forklaring{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:13px;color:var(--dampad)}
+.karta-prick{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
 .karta-nat{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:10px}
 @media (max-width:760px){.karta-vaning{grid-template-columns:1fr}.karta-pilar{grid-column:1}}
 [data-karta-kort]{cursor:pointer}
@@ -291,7 +298,7 @@ a.karta-del:hover,a.karta-del:focus-visible{border-color:var(--lank)}
 [data-karta-kort]:focus-visible{outline:2px solid var(--lank);outline-offset:2px}
 .karta-rad.klickbar{padding:6px 8px;margin:0 -8px;border-radius:var(--radie-s);border:1px solid transparent}
 .karta-rad.klickbar:hover{background:var(--yta-2)}
-.karta-till-claude{display:inline-block;margin-left:6px;font-family:var(--mono);font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:var(--radie-s);background:var(--varning-bg);color:var(--varning);vertical-align:1px}
+.karta-del .karta-till-claude,.karta-till-claude{display:inline-block;margin-left:6px;font-family:var(--mono);font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:var(--radie-s);background:var(--moln-bg);color:var(--moln);vertical-align:1px}
 .karta-dold{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .karta-panel{position:fixed;z-index:30;top:calc(16px + env(safe-area-inset-top,0px));right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(440px,calc(100vw - 32px));overflow:auto;padding:18px;background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie);box-shadow:0 12px 40px rgba(0,0,0,.18);display:grid;align-content:start;gap:10px}
 .karta-panel-huvud{display:flex;gap:10px;align-items:start;justify-content:space-between}

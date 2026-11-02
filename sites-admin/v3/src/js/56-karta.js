@@ -82,6 +82,14 @@ function kartaCell(c,s){
 function kartaRad(k,o,chip,chipKlass,under){
  return '<li class="karta-rad klickbar"'+kartaReg(k,o)+'><span class="chip '+chipKlass+'">'+esc(chip)+'</span><b>'+esc(o.rubrik)+kartaMarke(k)+'</b>'+(under?'<span class="dampad">'+esc(under)+'</span>':'')+'</li>';
 }
+// Var en cell står i ett ärendes väg (index i KARTA.vag): intäkt → Lansering och intäkt, grön grind → Steg upp,
+// annars bygger cellen (Byggorder). En cell finns först när idén är godkänd, så tidigare steg gäller inte celler.
+function kartaVagSteg(c,s){
+ const i=n=>KARTA.vag.findIndex(v=>v[0]===n);
+ if(Number(c&&c.intakt_verifierad_sek)>0)return i('Lansering och intäkt');
+ if(s&&s.grind_gron)return i('Steg upp');
+ return i('Byggorder');
+}
 async function vyKarta(){
  const vy=$('vy');
  const [ko,road,audit,celler,styr,felko,hand,instr]=await Promise.all([
@@ -97,7 +105,7 @@ async function vyKarta(){
 
  h+='<section class="karta-lage" aria-label="Läget nu">';
  // Väntar på dig
- h+='<div class="kort"><h2>Väntar på dig</h2><ul class="karta-lista">';
+ h+='<div class="kort vantar"><h2>Väntar på dig</h2><ul class="karta-lista">';
  if(ko.fel)h+=kartaOkand('Beslutskön',ko.fel);
  else if(!ko.data.length)h+='<li class="karta-rad"><span class="dampad">Inget väntar på dig just nu.</span></li>';
  else h+=sorteraKo(ko.data).slice(0,6).map(r=>kartaRad('beslut:'+r.id,{rubrik:r.rubrik,text:r.beskrivning||'',lage:(r.prioritet==='hog'?'Hög prioritet. ':'')+(r.forfaller_at?'Svara senast '+tid(r.forfaller_at)+'.':'')+(r.belopp_sek!=null&&r.belopp_sek!==''?' Belopp '+kr(r.belopp_sek)+'.':''),admin:'#beslut',adminText:'Svara i beslutskön',projekt:r.project_id||null},
@@ -139,7 +147,10 @@ async function vyKarta(){
 
  // Ett ärendes väg
  h+='<section class="kort"><h2>Ett ärendes väg</h2><p class="dampad">Från idé till intäkt. Orange kant betyder att det är du som säger ja.</p><ol class="karta-vag">'
-  +KARTA.vag.map(([n,u,ja])=>'<li'+(ja?' class="ja"':'')+'><b>'+esc(n)+'</b><span>'+esc(u)+'</span></li>').join('')+'</ol></section>';
+  +KARTA.vag.map(([n,u,ja],i)=>{const har=(celler.data||[]).filter(c=>c.niva==='projekt'&&kartaVagSteg(c,styrMap[c.project_id])===i).map(c=>String(c.namn).split(':')[0]);
+    const kl=[ja?'ja':'',har.length?'har':''].filter(Boolean).join(' ');
+    return '<li'+(kl?' class="'+kl+'"':'')+'><b>'+esc(n)+'</b><span>'+esc(u)+'</span>'+(har.length?'<span class="karta-har">← '+esc(har.join(', '))+' är här</span>':'')+'</li>';}).join('')
+  +'</ol><p class="karta-forklaring"><span><i class="karta-prick" style="background:var(--du)"></i>ditt ja</span><span><i class="karta-prick" style="background:var(--projekt)"></i>där cellerna står nu</span></p></section>';
 
  // Skyddsnät
  h+='<section class="kort"><h2>Skyddsnäten</h2><div class="karta-nat">'+KARTA.nat.map(([k,r,t,admin])=>'<div class="karta-del nat"'+kartaReg(k,{rubrik:r,text:t,lage:'',admin,adminText:'Administrera'})+'><b>'+esc(r)+kartaMarke(k)+'</b><span>'+esc(t)+'</span></div>').join('')+'</div></section>';

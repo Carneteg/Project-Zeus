@@ -48,7 +48,7 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar } = {}) {
   const sb = { auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) }, from: fraga, rpc: async (n, a) => { anrop.push([n, a]); return rpcSvar ? rpcSvar(n, a) : { data: { id: U(50), kort: a.p_kort, status: 'ny', ny: true }, error: null }; } };
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, crypto: { randomUUID: () => U(99) }, fetch: async () => ({ ok: false }), URL, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vyKarta=vyKarta;this.KARTA=KARTA;this.oppna=kartaOppnaKort;this.skicka=kartaSkicka;this.BYGGDA=BYGGDA;this.RUTTER=RUTTER;', ctx);
+  vm.runInContext(kod + ';this.vyKarta=vyKarta;this.KARTA=KARTA;this.vagSteg=kartaVagSteg;this.oppna=kartaOppnaKort;this.skicka=kartaSkicka;this.BYGGDA=BYGGDA;this.RUTTER=RUTTER;', ctx);
   return { ctx, nod, anrop, fragor, h: () => nbsp(nod('vy').innerHTML), p: () => nbsp(nod('kartaPanel').innerHTML) };
 }
 
@@ -81,6 +81,13 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar } = {}) {
   for (const v of ['Du', 'Zeus · systemet', 'Molnet', 'Projektcellerna']) assert(h.includes('>' + v + '<'), 'våningen ' + v);
   assert(h.includes('data-karta-kort="cell:' + P + '"') && h.includes('<b>Polymorphic AI Engine') && h.includes('Steg 0 · Idé') && h.includes('2 av 6 krav'), 'cellen med steg och grind');
   assert(h.includes('Ett ärendes väg') && (h.match(/<li class="ja">/g) || []).length === 3, 'tre ja i ärendets väg');
+  // Cellen visas där den står i ärendets väg: Polymorphic bygger (steg 0, grinden inte grön, ingen intäkt).
+  assert(/<li class="har"><b>Byggorder<\/b><span>[^<]*<\/span><span class="karta-har">← Polymorphic AI Engine är här<\/span>/.test(h), 'cellen står vid Byggorder');
+  assert((h.match(/class="karta-har"/g) || []).length === 1, 'bara en markering per cell');
+  const vag = n => s.ctx.KARTA.vag.findIndex(v => v[0] === n);
+  assert(s.ctx.vagSteg({ intakt_verifierad_sek: 0 }, { grind_gron: true }) === vag('Steg upp'), 'grön grind står vid Steg upp');
+  assert(s.ctx.vagSteg({ intakt_verifierad_sek: 12 }, { grind_gron: false }) === vag('Lansering och intäkt'), 'intäkt står vid Lansering och intäkt');
+  assert(s.ctx.vagSteg({ intakt_verifierad_sek: 0 }, undefined) === vag('Byggorder'), 'utan styrning står cellen vid Byggorder');
   assert(h.includes('Skyddsnäten') && h.includes('Stoppvakten'), 'skyddsnäten');
   assert(h.includes('197 i drift'), 'senast hänt ur händelseloggen');
 
