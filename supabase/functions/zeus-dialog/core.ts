@@ -62,12 +62,18 @@ export function extractAnswer(content: unknown): string | null {
   return text || null;
 }
 
+// Svarsformen (Tobias 2026-11-02): rekommendation och varför först, kort och konkret.
+export const SVARSFORM = "Svara på svenska, kort och konkret, högst 120 ord. Börja med \"Rekommendation:\" i en mening. " +
+  "Sedan \"Varför:\" med högst tre korta punkter. Finns det verkliga alternativ: \"Alternativ:\" med högst två, en rad var. " +
+  "Är frågan en ren faktafråga: svara med siffran eller faktan först och hoppa över rekommendationen. Inga inledningar och inga upprepningar av frågan.";
+
 export function systemPrompt(contexts: Context[], missing: Context[]): string {
   return [
     "Du är Zeus svarsfunktion för ägaren Tobias.",
     "Besvara endast frågan utifrån den bifogade verifierade Zeus-kontexten och allmän analys som tydligt märks som bedömning.",
     "Skilj fakta, AI-bedömning, prognos och rekommendation. Säg uttryckligen när underlag saknas.",
     "Utför inga verktyg, skrivningar, köp, publiceringar eller andra sidoeffekter. Order ska beskrivas som ett förslag till befintlig godkännandegrind.",
+    SVARSFORM,
     "Vald kontext: " + contexts.join(", ") + ". Saknad kontext: " + (missing.join(", ") || "ingen") + ".",
   ].join(" ");
 }

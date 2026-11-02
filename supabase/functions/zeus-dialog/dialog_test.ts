@@ -25,6 +25,7 @@ Deno.test("bara textblock blir svar och kontext kapas", () => {
   assertEquals(extractAnswer([]), null);
   assert(compactContext({ x: "a".repeat(100) }, 20).endsWith("…[avkortat]"));
   assert(systemPrompt(["zeus"], []).includes("inga verktyg"));
+  assert(systemPrompt(["zeus"], []).includes("Rekommendation:") && systemPrompt(["zeus"], []).includes("högst 120 ord"));
 });
 
 // ---------------------------------------------------------------- cellen och tråden (196)
