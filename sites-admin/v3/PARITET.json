@@ -837,7 +837,7 @@
    "ny": "#projekt/arbetsrum",
    "niva": "projekt",
    "skiva": 5,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "spec.versioner",

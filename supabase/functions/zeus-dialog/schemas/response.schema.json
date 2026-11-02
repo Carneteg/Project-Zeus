@@ -14,6 +14,7 @@
     "contexts": {"type": "array", "items": {"enum": ["zeus", "projects", "costs", "drift"]}},
     "missing_contexts": {"type": "array", "items": {"enum": ["zeus", "projects", "costs", "drift"]}},
     "hoppade": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["provider", "model", "orsak"], "properties": {"provider": {"type": "string"}, "model": {"type": "string"}, "orsak": {"type": "string"}}}},
-    "trace_id": {"type": "string"}
+    "trace_id": {"type": "string"},
+    "trad_svar_id": {"type": ["string", "null"], "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "description": "Med trad_id: id för svaret som lades in i tråden, null om det inte kunde sparas."}
   }
 }

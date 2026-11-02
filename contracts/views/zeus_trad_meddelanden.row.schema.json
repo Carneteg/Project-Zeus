@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_trad_meddelanden.row.v1.json",
+  "title": "Vy zeus_trad_meddelanden: trådens meddelanden (196)",
+  "description": "Bara ägaren (security_invoker och RLS). En rad per meddelande. roll agaren eller zeus (Zeus svar, med svar_till). status: skickat (Beställ/Planera), vantar_svar eller besvarad (Fråga/Felsök), svar (Zeus svar). Länkar: milstolpe och byggorder med titel och läge, tillägget (143) med senaste händelse och planeringsuppdraget (task_id). trace_id: växelns trace_id för ett svar.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "meddelande_id",
+    "trad_id",
+    "project_id",
+    "roll",
+    "lage",
+    "text",
+    "status",
+    "skapad_at"
+  ],
+  "properties": {
+    "meddelande_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "trad_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "roll": {
+      "enum": [
+        "agaren",
+        "zeus"
+      ]
+    },
+    "lage": {
+      "enum": [
+        "bestall",
+        "planera",
+        "felsok",
+        "fraga"
+      ]
+    },
+    "text": {
+      "type": "string"
+    },
+    "svar_till": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "status": {
+      "enum": [
+        "skickat",
+        "vantar_svar",
+        "besvarad",
+        "svar"
+      ]
+    },
+    "milstolpe_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "milstolpe": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "byggorder_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "byggorder": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "byggorder_status": {
+      "enum": [
+        "planerad",
+        "byggs",
+        "granskas",
+        "godkand",
+        "underkand",
+        "stoppad",
+        null
+      ]
+    },
+    "tillagg_id": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "tillagg_status": {
+      "enum": [
+        "mottagen",
+        "inplanerad",
+        "byggs",
+        "verifierad",
+        "hinder",
+        "ersatt",
+        null
+      ]
+    },
+    "task_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "trace_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "skapad_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

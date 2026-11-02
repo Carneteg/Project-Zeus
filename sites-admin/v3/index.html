@@ -290,6 +290,22 @@ table.pf-tabell tbody tr{cursor:pointer}table.pf-tabell tbody tr:hover{backgroun
 .styr-delar code{word-break:break-all}
 .styr-form{max-width:560px}.styr-form .arbetsytor label{align-items:flex-start}
 .styr-poster div span{color:var(--dampad)}
+/* Arbetsrum: trådar och samtal (196). Projektnivå, grön. */
+#arbTradar{border-top:3px solid var(--projekt)}
+.trad-flikar{gap:6px;flex-wrap:wrap}.trad-flik{white-space:normal;overflow-wrap:anywhere;text-align:left;max-width:100%}
+.trad-flik.vald{border-color:var(--projekt);box-shadow:inset 0 -3px 0 var(--projekt)}
+.trad-yta{margin-top:10px;min-width:0}.trad-huvud{gap:6px 12px;align-items:center}.trad-huvud h3{margin:0;overflow-wrap:anywhere}.trad-huvud>button{margin-left:auto}
+.trad-lista{list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:10px}
+.trad-medd{border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 12px;min-width:0;overflow-wrap:anywhere}
+.trad-medd.zeus{background:var(--yta-2);margin-left:24px}.trad-medd .rad{gap:6px 10px;align-items:center}
+.trad-medd p{margin:4px 0}.trad-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.trad-korningar{margin:6px 0 0;padding-left:18px;font-size:14px}.trad-korningar li{margin:2px 0;overflow-wrap:anywhere}
+.trad-svar{margin:10px 0;padding:10px 14px;border-radius:var(--radie-s);background:var(--zeus-bg);overflow-wrap:anywhere}.trad-svar.fel{background:var(--fel-bg);color:var(--fel)}
+.trad-svar p{margin:4px 0}.trad-details{margin-top:10px}.trad-details>summary{cursor:pointer;font-size:14px;min-height:32px}
+.trad-lagen{border:1px solid var(--kant);border-radius:var(--radie-s);padding:8px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.trad-lagen label{display:flex;gap:8px;align-items:baseline;overflow-wrap:anywhere;min-width:0}
+.trad-lagen input[type=radio]{width:auto;min-height:0;height:auto;margin:0;flex:none}.trad-fel{color:var(--fel);font-weight:600}
+@media (max-width:760px){.trad-medd.zeus{margin-left:8px}}
 /* Arbetsrum: tredelat arbetsrum per projekt (skiva 5a, grön nivå). Vänster huvud och områden, mitten
    samtal och agentens arbete, höger resultat. Delarna staplas när bredden inte räcker. */
 .arb-rum{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
@@ -4715,6 +4731,232 @@ document.addEventListener('input',e=>{
  const f=e.target?.closest?.('[data-arb-form="lagg"]');if(!f||!arbData)return;
  const u=arbUtkast[arbData.pid]||(arbUtkast[arbData.pid]={});u.text=String(e.target.value??'');
 });
+// ---------- v3: Projekt → cellens Arbetsrum: trådar och samtal (196) ----------
+// ritaArbTradar(projekt) fyller <section id="arbTradar"> i Arbetsrum. Varje källa läses för sig och prövas
+// mot sitt kontrakt; en källa som inte kan läsas visas som okänd, aldrig som tom. Finns vyerna inte i
+// databasen än visas "Okänt – migration 196 är inte i drift". Ägaren skriver i en tråd i ett av fyra lägen:
+// Beställ och Planera skapar arbete (ett tillägg i projektets krav, eller ett planeringsuppdrag) och kräver
+// confirm(); Fråga och Felsök sparar en fråga och ber Zeus-dialogen svara med cellens kontext och trådens
+// historik. Varje skrivning prövas mot args-kontraktet och räknas klar först när svaret följer
+// response-kontraktet. Ett obekräftat svar låser skrivningarna i cellen tills ägaren har läst om och
+// kontrollerat läget. Kostnaden visas per körning vid varje uppdrag och svar som meddelandet ledde till.
+const TRAD_V3={
+ status:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_trad_status.row.v1.json","title":"Vy zeus_trad_status: cellens trådar (196)","description":"Bara ägaren (security_invoker och RLS). En rad per tråd. vantar_svar: frågor utan Zeus svar. uppdrag och pagaende: uppdrag (agent_tasks) som trådens meddelanden skapade eller länkar till, varje uppdrag en gång. kostnad_sek: uppdragens och dialogens kostnad i budgeten (växelns anrop, annars uppdragets cost_sek); GitHub-minuter räknas inte.","type":"object","additionalProperties":false,"required":["trad_id","project_id","titel","status","meddelanden","vantar_svar","uppdrag","pagaende","kostnad_sek"],"properties":{"trad_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"titel":{"type":"string"},"status":{"enum":["oppen","arkiverad"]},"skapad_at":{"type":"string","format":"date-time"},"meddelanden":{"type":"integer","minimum":0},"vantar_svar":{"type":"integer","minimum":0},"uppdrag":{"type":"integer","minimum":0},"pagaende":{"type":"integer","minimum":0},"kostnad_sek":{"type":"number","minimum":0},"senaste_at":{"type":["string","null"],"format":"date-time"}}},
+ meddelande:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_trad_meddelanden.row.v1.json","title":"Vy zeus_trad_meddelanden: trådens meddelanden (196)","description":"Bara ägaren (security_invoker och RLS). En rad per meddelande. roll agaren eller zeus (Zeus svar, med svar_till). status: skickat (Beställ/Planera), vantar_svar eller besvarad (Fråga/Felsök), svar (Zeus svar). Länkar: milstolpe och byggorder med titel och läge, tillägget (143) med senaste händelse och planeringsuppdraget (task_id). trace_id: växelns trace_id för ett svar.","type":"object","additionalProperties":false,"required":["meddelande_id","trad_id","project_id","roll","lage","text","status","skapad_at"],"properties":{"meddelande_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"trad_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"roll":{"enum":["agaren","zeus"]},"lage":{"enum":["bestall","planera","felsok","fraga"]},"text":{"type":"string"},"svar_till":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"enum":["skickat","vantar_svar","besvarad","svar"]},"milstolpe_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"milstolpe":{"type":["string","null"]},"byggorder_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"byggorder":{"type":["string","null"]},"byggorder_status":{"enum":["planerad","byggs","granskas","godkand","underkand","stoppad",null]},"tillagg_id":{"type":["integer","null"]},"tillagg_status":{"enum":["mottagen","inplanerad","byggs","verifierad","hinder","ersatt",null]},"task_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"trace_id":{"type":["string","null"]},"skapad_at":{"type":"string","format":"date-time"}}},
+ korning:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_trad_korningar.row.v1.json","title":"Vy zeus_trad_korningar: körningar och kostnad per meddelande (196)","description":"Bara ägaren (security_invoker och RLS). En rad per meddelande och körning. kalla uppdrag: ett uppdrag (agent_tasks) med status och kostnad ur växelns anrop för uppdraget, annars uppdragets cost_sek (null när ingen kostnad är känd än). kalla moln: en molnkörning för uppdraget (GitHub-minuter, i_budget false). kalla dialog: växelns anrop för ett svar (trace_id). via: planering, tillagg, byggorder eller svar.","type":"object","additionalProperties":false,"required":["meddelande_id","trad_id","project_id","kalla","via","korning_id","status","kostnad_sek","i_budget","anrop"],"properties":{"meddelande_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"trad_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"kalla":{"enum":["uppdrag","moln","dialog"]},"via":{"enum":["planering","tillagg","byggorder","svar"]},"korning_id":{"type":"string"},"task_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"type":["string","null"]},"kostnad_sek":{"type":["number","null"],"minimum":0},"i_budget":{"type":"boolean"},"modell":{"type":["string","null"]},"anrop":{"type":"integer","minimum":0},"startad_at":{"type":["string","null"],"format":"date-time"},"klar_at":{"type":["string","null"],"format":"date-time"}}},
+ milstolpar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_milstolpar_status.row.v1.json","title":"Vy zeus_milstolpar_status: milstolpar med mål och kill-kriterier (195)","description":"Bara ägaren (security_invoker och RLS). kill_utlost: initiativet är aktivt och milstolpen är markerad utlöst eller inte nådd sista datumet (Europe/Stockholm). kill_orsak säger vilket.","type":"object","additionalProperties":false,"required":["milstolpe_id","initiativ_id","initiativ","initiativ_status","project_id","titel","mal","kill_kriterium","status","kill_utlost"],"properties":{"milstolpe_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"initiativ_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"initiativ":{"type":"string"},"initiativ_status":{"enum":["aktivt","avslutat","stoppat"]},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"titel":{"type":"string"},"mal":{"type":"string"},"kill_kriterium":{"type":"string"},"kill_senast":{"type":["string","null"],"pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"till_steg":{"type":["integer","null"],"minimum":1,"maximum":5},"status":{"enum":["oppen","nadd","utlost","stoppad"]},"kill_utlost":{"type":"boolean"},"kill_orsak":{"type":["string","null"]},"bevis_kalla":{"type":["string","null"]},"bevis_text":{"type":["string","null"]},"markerad_at":{"type":["string","null"],"format":"date-time"},"skapad_at":{"type":"string","format":"date-time"}}},
+ skapaArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_trad_skapa.args.v1.json","title":"RPC zeus_trad_skapa(): ägaren öppnar en tråd i cellens arbetsrum (196)","description":"Bara ägaren, i ett projekt som inte är avvecklat, högst 50 öppna trådar per cell. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_project_id","p_titel"],"properties":{"p_project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_titel":{"type":"string","minLength":3,"maxLength":200}}},
+ skapaSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_trad_skapa.response.v1.json","title":"RPC zeus_trad_skapa(): svar","description":"Den nya tråden.","type":"object","additionalProperties":false,"required":["trad_id","project_id","titel","status"],"properties":{"trad_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"titel":{"type":"string","minLength":3,"maxLength":200},"status":{"const":"oppen"}}},
+ skickaArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_trad_skicka.args.v1.json","title":"RPC zeus_trad_skicka(): ägaren skriver i en tråd (196)","description":"Bara ägaren, i en öppen tråd. p_request_id gör anropet idempotent (samma innehåll ger samma svar utan nytt arbete, annat innehåll ger zeus_konflikt). bestall skapar ett tillägg i projektets krav genom zeus_projekt_lagg_till (143), som dispatchen gör till bygguppdrag; planera skapar samma planeringsuppdrag som zeus_byggplan_planera (189) med ägarens önskemål; fraga och felsok sparar en fråga som Zeus-dialogen besvarar i tråden. Milstolpen och byggordern måste höra till trådens cell. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_trad_id","p_lage","p_text","p_request_id"],"properties":{"p_trad_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_lage":{"enum":["bestall","planera","felsok","fraga"]},"p_text":{"type":"string","minLength":3,"maxLength":4000},"p_request_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_milstolpe_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_byggorder_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}},
+ skickaSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_trad_skicka.response.v1.json","title":"RPC zeus_trad_skicka(): svar","description":"Meddelandet och arbetet det skapade: tillagg_id för bestall, task_id för planera. ny är false när samma request_id redan fanns.","type":"object","additionalProperties":false,"required":["meddelande_id","trad_id","project_id","lage","status","tillagg_id","task_id","ny"],"properties":{"meddelande_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"trad_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"lage":{"enum":["bestall","planera","felsok","fraga"]},"status":{"enum":["skickat","vantar_svar"]},"tillagg_id":{"type":["integer","null"],"minimum":1},"task_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"ny":{"type":"boolean"}}},
+ dialogFraga:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/zeus-dialog/request.v1.json","title":"Zeus-dialog: ägarens kontextbundna fråga","description":"Servern hämtar endast vald RLS-skyddad kontext och anropar Växeln. Inga verktyg eller sidoeffekter tillåts. Med project_id hämtas också cellens kontext (steg, budget kvar); med trad_id (kräver project_id) trådens senaste meddelanden, och svaret läggs in i tråden (migration 196). Utan dem är anropet som förut.","type":"object","additionalProperties":false,"required":["contract_version","question","contexts","idempotency_key"],"properties":{"contract_version":{"const":1},"question":{"type":"string","minLength":10,"maxLength":4000},"contexts":{"type":"array","minItems":1,"maxItems":4,"uniqueItems":true,"items":{"enum":["zeus","projects","costs","drift"]}},"project_slug":{"type":["string","null"],"pattern":"^[a-z0-9][a-z0-9-]{1,39}$"},"idempotency_key":{"type":"string","minLength":8,"maxLength":128,"pattern":"^[A-Za-z0-9._-]+$"},"project_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"trad_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}},"dependentRequired":{"trad_id":["project_id"]}},
+ dialogSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/zeus-dialog/response.v1.json","title":"Zeus-dialog: verifierbart svar","type":"object","additionalProperties":false,"required":["contract_version","answer","provider","model","cost_sek","contexts","missing_contexts","hoppade","trace_id"],"properties":{"contract_version":{"const":1},"answer":{"type":"string","minLength":1,"maxLength":20000},"provider":{"type":"string"},"model":{"type":"string"},"cost_sek":{"type":"number","minimum":0},"contexts":{"type":"array","items":{"enum":["zeus","projects","costs","drift"]}},"missing_contexts":{"type":"array","items":{"enum":["zeus","projects","costs","drift"]}},"hoppade":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["provider","model","orsak"],"properties":{"provider":{"type":"string"},"model":{"type":"string"},"orsak":{"type":"string"}}}},"trace_id":{"type":"string"},"trad_svar_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","description":"Med trad_id: id för svaret som lades in i tråden, null om det inte kunde sparas."}}}
+};
+const TRAD_EJ_DRIFT='Okänt – migration 196 är inte i drift';
+const TRAD_LAGEN={bestall:['Beställ','Zeus bygger det du beställer: ett tillägg i projektets krav som blir ett bygguppdrag.'],
+ planera:['Planera','Zeus tar fram ett förslag till byggplan med ditt önskemål. Planen kommer som en fråga i beslutskön.'],
+ felsok:['Felsök','Zeus letar efter orsaken med cellens läge och trådens historik. Inget arbete startas.'],
+ fraga:['Fråga','Zeus svarar med cellens kontext och trådens historik. Inget arbete startas.']};
+const TRAD_STATUS={skickat:['Skickat','projekt'],vantar_svar:['Väntar på svar','hog'],besvarad:['Besvarad',''],svar:['Svar','zeus']};
+const TRAD_UPPDRAG={pending:'I kö',claimed:'Tagen',running:'Arbetar',waiting_approval:'Väntar på godkännande',completed:'Klar',failed:'Misslyckades',cancelled:'Avbruten',done_test:'Klar (prov)',
+ begard:'Begärd',startad:'Startad',klar:'Klar',misslyckad:'Misslyckades',avbruten:'Avbruten',reserverad:'Pågår',fel:'Fel'};
+const TRAD_PAGAR=new Set(['pending','claimed','running','waiting_approval','begard','startad','reserverad']);
+const TRAD_TILLAGG={mottagen:'Mottagen',inplanerad:'Inplanerad',byggs:'Byggs',verifierad:'Verifierad',hinder:'Hinder',ersatt:'Ersatt'};
+const TRAD_KALLA={uppdrag:'Uppdrag',moln:'Molnkörning',dialog:'Zeus svar'};
+const TRAD_OBEKRAFTAT='Svaret kunde inte bekräftas. Åtgärden kan ha genomförts. Läs om och kontrollera läget innan du försöker igen; inget skickas om automatiskt.';
+let tradData=null,tradProjektId=null,tradSlug=null,tradVald=null,tradUpptagen=false,tradMeddelande='',tradSvar=null;
+const tradOsaker=new Set();
+function tradSaknas(e){const k=String(e?.code||''),m=String(e?.message||'');return k==='42P01'||k==='42883'||k==='PGRST205'||k==='PGRST202'||/does not exist|schema cache/i.test(m);}
+async function tradLasVy(namn,schema,id,bygg=q=>q){
+ const {data,error}=await bygg(sb.from(namn).select('*').eq('project_id',id));
+ if(error)throw new Error(tradSaknas(error)?TRAD_EJ_DRIFT:'Okänt – '+namn+' kunde inte läsas');
+ if(!Array.isArray(data)||data.some(r=>!schemaCheck(schema,r)||r.project_id!==id))throw new Error('Okänt – '+namn+' följer inte kontraktet');
+ return data;
+}
+async function tradLas(id){
+ const [tradar,meddelanden,korningar,milstolpar]=await Promise.all([
+  las(()=>tradLasVy('zeus_trad_status',TRAD_V3.status,id,q=>q.order('skapad_at'))),
+  las(()=>tradLasVy('zeus_trad_meddelanden',TRAD_V3.meddelande,id,q=>q.order('skapad_at').limit(500))),
+  las(()=>tradLasVy('zeus_trad_korningar',TRAD_V3.korning,id,q=>q.limit(1000))),
+  las(()=>tradLasVy('zeus_milstolpar_status',TRAD_V3.milstolpar,id,q=>q.order('skapad_at')))
+ ]);
+ return {tradar,meddelanden,korningar,milstolpar};
+}
+const tradKanSkriva=()=>!!tradData&&!tradData.tradar.fel&&!tradUpptagen&&!tradOsaker.has(tradProjektId);
+const tradDis=()=>tradKanSkriva()?'':' disabled';
+const tradValdRad=()=>(tradData?.tradar?.data||[]).find(t=>t.trad_id===tradVald)||null;
+function tradKr(v){return v===null||v===undefined?'okänd kostnad':kr(v);}
+function tradFlikar(d){
+ const t=d.tradar.data;
+ if(!t.length)return '<p class="dampad">Inga trådar än. Öppna en tråd för det du vill få gjort i cellen.</p>';
+ return '<div class="rad trad-flikar" role="tablist" aria-label="Trådar">'+t.map(x=>'<button type="button" role="tab" class="trad-flik'+(x.trad_id===tradVald?' vald':'')+'" aria-selected="'+(x.trad_id===tradVald)+'" data-trad-atgard="valj" data-trad="'+esc(x.trad_id)+'">'
+  +esc(x.titel)+(x.vantar_svar?' <span class="chip hog">'+esc(x.vantar_svar)+' väntar</span>':'')+(x.pagaende?' <span class="chip projekt">'+esc(x.pagaende)+' arbetar</span>':'')
+  +(x.status==='arkiverad'?' <span class="chip">arkiverad</span>':'')+'</button>').join('')+'</div>';
+}
+function tradKorningarHtml(rader){
+ if(!rader.length)return '';
+ return '<ul class="trad-korningar">'+rader.map(k=>'<li><span class="chip'+(TRAD_PAGAR.has(k.status)?' projekt':k.status==='failed'||k.status==='misslyckad'||k.status==='fel'?' fel':'')+'">'+esc(TRAD_UPPDRAG[k.status]||k.status||'Okänt läge')+'</span> '
+  +esc(TRAD_KALLA[k.kalla]||k.kalla)+(k.via==='byggorder'?' (byggordern)':'')+' · <b>'+esc(tradKr(k.kostnad_sek))+'</b>'+(k.i_budget?'':' <span class="dampad">GitHub-minuter, utanför budgeten</span>')
+  +(k.modell?' <span class="dampad">· '+esc(k.modell)+(k.anrop?' · '+esc(k.anrop)+' anrop':'')+'</span>':'')
+  +(k.startad_at?' <span class="dampad">· '+esc(tid(k.startad_at))+(k.klar_at?' – '+esc(tid(k.klar_at)):'')+'</span>':'')+'</li>').join('')+'</ul>';
+}
+function tradMeddelandeHtml(m,d){
+ const [st,stk]=TRAD_STATUS[m.status]||['Okänt','fel'];
+ const korn=d.korningar.data?d.korningar.data.filter(k=>k.meddelande_id===m.meddelande_id):null;
+ const kan=tradKanSkriva()&&tradValdRad()?.status==='oppen';
+ return '<li class="trad-medd '+(m.roll==='zeus'?'zeus':'agaren')+'"><div class="rad"><b>'+(m.roll==='zeus'?'Zeus':'Du')+'</b><span class="chip">'+esc(TRAD_LAGEN[m.lage]?.[0]||m.lage)+'</span><span class="chip '+stk+'">'+esc(st)+'</span><span class="dampad">'+esc(tid(m.skapad_at))+'</span></div>'
+  +'<p class="trad-text">'+esc(m.text)+'</p>'
+  +(m.milstolpe_id?'<p class="dampad">Milstolpe: '+esc(m.milstolpe||'okänd')+'</p>':'')
+  +(m.byggorder_id?'<p class="dampad">Byggorder: '+esc(m.byggorder||'okänd')+(m.byggorder_status?' · '+esc(m.byggorder_status):'')+'</p>':'')
+  +(m.tillagg_id!==null&&m.tillagg_id!==undefined?'<p class="dampad">Tillägg #'+esc(m.tillagg_id)+' i projektets krav · '+esc(TRAD_TILLAGG[m.tillagg_status]||m.tillagg_status||'okänt läge')+'</p>':'')
+  +(korn===null?'<p class="tom">Körningarna och kostnaden är okända.</p>':tradKorningarHtml(korn))
+  +(m.status==='vantar_svar'&&kan?'<div class="rad"><button type="button" data-trad-atgard="fraga-igen" data-meddelande="'+esc(m.meddelande_id)+'"'+tradDis()+'>Be Zeus svara</button></div>':'')+'</li>';
+}
+function tradSkrivHtml(d,t){
+ if(t.status!=='oppen')return '<p class="dampad">Tråden är arkiverad.</p>';
+ const ms=(d.milstolpar.data||[]).filter(m=>m.status!=='stoppad');
+ return '<details class="trad-details"><summary>Skriv i tråden</summary><form class="formular" data-trad-form="skicka" data-trad="'+esc(t.trad_id)+'">'
+  +'<fieldset class="trad-lagen"><legend>Läge</legend>'+Object.entries(TRAD_LAGEN).map(([k,[n,f]],i)=>'<label><input type="radio" name="lage" value="'+k+'"'+(i===3?' checked':'')+'><span><b>'+n+'</b> <span class="dampad">'+f+'</span></span></label>').join('')+'</fieldset>'
+  +'<label>Meddelande<textarea name="text" maxlength="4000" required></textarea></label>'
+  +(d.milstolpar.fel?'<p class="dampad">Milstolparna kunde inte läsas; meddelandet skickas utan länk.</p>'
+   :ms.length?'<label>Länka till en milstolpe (valfritt)<select name="milstolpe"><option value="">Ingen</option>'+ms.map(m=>'<option value="'+esc(m.milstolpe_id)+'">'+esc(m.titel)+'</option>').join('')+'</select></label>':'')
+  +'<div class="rad"><button type="submit" class="primar"'+tradDis()+'>Skicka</button><span class="dampad">Beställ och Planera skapar arbete och frågar först.</span></div></form></details>';
+}
+function tradSvarHtml(){
+ if(!tradSvar||tradSvar.trad!==tradVald)return '';
+ const s=tradSvar;
+ if(s.fel)return '<div class="trad-svar fel" role="alert"><b>Zeus kunde inte svara</b><p>'+esc(s.fel)+'</p></div>';
+ return '<div class="trad-svar" role="status"><div class="rad"><b>Zeus svar</b><span class="dampad">'+esc(s.model)+' · '+esc(kr(s.cost_sek))+'</span></div><p class="trad-text">'+esc(s.answer)+'</p>'
+  +(s.missing_contexts.length?'<p class="dampad">Saknad kontext: '+esc(s.missing_contexts.join(', '))+'</p>':'')
+  +(s.trad_svar_id?'':'<p class="trad-fel">Svaret kunde inte sparas i tråden. Läs om tråden; frågan står kvar som obesvarad.</p>')+'</div>';
+}
+function tradRita(){
+ const el=document.getElementById('arbTradar');if(!el||!tradData)return;
+ const d=tradData;
+ let h='<h2>Trådar</h2>';
+ if(d.tradar.fel)h+='<p class="tom" role="alert">'+esc(d.tradar.fel)+'. Trådarna är okända, inte tomma.</p>';
+ else{
+  // Från start: tråden med senast aktivitet (vid lika den senast öppnade).
+  if(!tradValdRad())tradVald=d.tradar.data.reduce((b,t)=>!b||Date.parse(t.senaste_at||t.skapad_at)>=Date.parse(b.senaste_at||b.skapad_at)?t:b,null)?.trad_id||null;
+  h+=tradFlikar(d);
+  const t=tradValdRad();
+  if(t){
+   h+='<div class="trad-yta"><div class="rad trad-huvud"><h3>'+esc(t.titel)+'</h3><span class="dampad">'+esc(t.meddelanden)+' meddelanden · '+esc(t.uppdrag)+' uppdrag · '+esc(kr(t.kostnad_sek))+' i budgeten</span><button type="button" data-trad-atgard="las-om">Läs om</button></div>';
+   if(d.meddelanden.fel)h+='<p class="tom" role="alert">'+esc(d.meddelanden.fel)+'. Meddelandena visas inte som tomma.</p>';
+   else{const ms=d.meddelanden.data.filter(m=>m.trad_id===t.trad_id);
+    h+=ms.length?'<ol class="trad-lista">'+ms.map(m=>tradMeddelandeHtml(m,d)).join('')+'</ol>':'<p class="dampad">Inga meddelanden än.</p>';}
+   if(d.korningar.fel)h+='<p class="tom" role="alert">'+esc(d.korningar.fel)+'. Kostnaden per körning är okänd.</p>';
+   h+=tradSvarHtml()+tradSkrivHtml(d,t)+'</div>';
+  }
+  h+='<details class="trad-details"><summary>Ny tråd</summary><form class="formular" data-trad-form="ny"><label>Rubrik<input name="titel" maxlength="200" required></label>'
+   +'<div class="rad"><button type="submit"'+tradDis()+'>Öppna tråden</button></div></form></details>';
+ }
+ const osaker=tradOsaker.has(tradProjektId);
+ h+='<p role="status" aria-live="polite" class="'+(osaker?'trad-fel':'dampad')+'" id="tradStatus">'+esc(osaker?TRAD_OBEKRAFTAT:tradMeddelande)+'</p>'
+  +(osaker?'<div class="rad"><button type="button" data-trad-atgard="kontrollerat">Läs om och kontrollera</button></div>':'');
+ el.innerHTML=h;
+}
+async function ritaArbTradar(projekt){
+ const id=typeof projekt==='string'?projekt:projekt?.id||projekt?.project_id||null;
+ const el=document.getElementById('arbTradar');if(!el)return;
+ if(!id||!new RegExp('^'+UUID+'$').test(id)){el.innerHTML='<h2>Trådar</h2><p class="tom" role="alert">Okänt – inget projekt är valt.</p>';return;}
+ if(id!==tradProjektId){tradMeddelande='';tradVald=null;tradSvar=null;tradSlug=null;}
+ // Projektets slug (om den visade vyn ger den) begränsar dialogens projektkontext till cellen.
+ const slug=typeof projekt==='object'?projekt?.slug:null;
+ if(typeof slug==='string'&&/^[a-z0-9][a-z0-9-]{1,39}$/.test(slug))tradSlug=slug;
+ tradProjektId=id;
+ const d=await tradLas(id);
+ if(tradProjektId!==id)return;
+ tradData=d;tradRita();
+}
+const tradSparr=e=>/zeus_(spärr|konflikt):/.test(String(e?.message||''));
+async function tradSkriv({rpc,args,argsSchema,svarSchema,fraga,kontroll,klart}){
+ if(!tradKanSkriva()||!schemaCheck(argsSchema,args)){if(tradData&&!tradOsaker.has(tradProjektId)&&!tradUpptagen){tradMeddelande='Uppgifterna följer inte kontraktet. Inget skickades.';tradRita();}return null;}
+ if(fraga&&!confirm(fraga))return null;
+ const id=tradProjektId;
+ tradUpptagen=true;tradMeddelande='Skickar…';tradRita();
+ try{
+  const r=await sb.rpc(rpc,args);
+  if(tradSparr(r.error)){tradMeddelande=String(r.error.message).replace(/^.*zeus_(spärr|konflikt):\s*/,'');return null;}
+  if(r.error&&tradSaknas(r.error)&&!r.data){tradMeddelande=TRAD_EJ_DRIFT+'. Inget skickades.';return null;}
+  if(r.error||!schemaCheck(svarSchema,r.data)||!kontroll(r.data))throw new Error('obekräftat');
+  tradMeddelande=klart;return r.data;
+ }catch{tradOsaker.add(id);tradMeddelande=TRAD_OBEKRAFTAT;return null;}
+ finally{tradUpptagen=false;if(tradProjektId===id)tradRita();}
+}
+// Zeus-dialogen svarar på en fråga i tråden. Inget arbete skapas; svaret läggs in i tråden av servern.
+async function tradDialog(t,text,meddelandeId,nyckel){
+ const id=tradProjektId;
+ const body={contract_version:1,question:text,contexts:['projects'],...(tradSlug?{project_slug:tradSlug}:{}),idempotency_key:nyckel,project_id:id,trad_id:t.trad_id};
+ if(!schemaCheck(TRAD_V3.dialogFraga,body)){tradSvar={trad:t.trad_id,fel:'Frågan följer inte dialogens kontrakt (10–4 000 tecken). Inget skickades.'};return;}
+ tradUpptagen=true;tradMeddelande='Zeus svarar…';tradRita();
+ try{
+  const {data,error}=await sb.functions.invoke('zeus-dialog',{body});
+  if(error){let m='';try{m=(await error.context?.json?.())?.message||'';}catch{}throw new Error(m||'Zeus-dialogen svarade inte');}
+  if(!schemaCheck(TRAD_V3.dialogSvar,data))throw new Error('svaret följer inte kontraktet');
+  tradSvar={trad:t.trad_id,meddelande:meddelandeId,...data,trad_svar_id:data.trad_svar_id??null};
+  tradMeddelande=data.trad_svar_id?'Zeus har svarat.':'Zeus svarade, men svaret sparades inte i tråden.';
+ }catch(e){tradSvar={trad:t.trad_id,fel:String(e?.message||'okänt fel').slice(0,300)+'. Frågan står kvar som obesvarad; läs om tråden.'};tradMeddelande='';}
+ finally{tradUpptagen=false;if(tradProjektId===id)await ritaArbTradar(id);}
+}
+const tradFalt=(form,n)=>form?.querySelector?.('[name="'+n+'"]')||null;
+const tradVarde=(form,n)=>String(tradFalt(form,n)?.value??'').trim();
+function tradValtLage(form){const v=form?.querySelector?.('[name="lage"]:checked')?.value??tradVarde(form,'lage');return Object.hasOwn(TRAD_LAGEN,v)?v:'';}
+async function tradFormular(form){
+ if(!tradData||!form?.dataset)return false;
+ const typ=form.dataset.tradForm;
+ if(typ==='ny'){
+  const args={p_project_id:tradProjektId,p_titel:tradVarde(form,'titel')};
+  const svar=await tradSkriv({rpc:'zeus_trad_skapa',args,argsSchema:TRAD_V3.skapaArgs,svarSchema:TRAD_V3.skapaSvar,fraga:'Öppna tråden "'+args.p_titel+'" i cellen?',
+   kontroll:s=>s.project_id===args.p_project_id&&s.titel===args.p_titel,klart:'Tråden är öppnad.'});
+  if(svar){tradVald=svar.trad_id;await ritaArbTradar(tradProjektId);}
+  return !!svar;
+ }
+ if(typ==='skicka'){
+  const t=tradValdRad();
+  if(!t||form.dataset.trad!==t.trad_id||t.status!=='oppen')return false;
+  const lage=tradValtLage(form),text=tradVarde(form,'text'),ms=tradVarde(form,'milstolpe');
+  if(!lage){tradMeddelande='Välj ett läge.';tradRita();return false;}
+  if(ms&&!(tradData.milstolpar.data||[]).some(m=>m.milstolpe_id===ms))return false;
+  if((lage==='fraga'||lage==='felsok')&&[...text].length<10){tradMeddelande='En fråga till Zeus ska vara minst 10 tecken.';tradRita();return false;}
+  if(lage==='bestall'&&([...text].length<10||[...text].length>1000)){tradMeddelande='En beställning ska vara 10–1 000 tecken.';tradRita();return false;}
+  const args={p_trad_id:t.trad_id,p_lage:lage,p_text:text,p_request_id:crypto.randomUUID(),p_milstolpe_id:ms||null,p_byggorder_id:null};
+  const fraga=lage==='bestall'?'Beställ i '+t.titel+'?\n\n"'+text+'"\n\nDet blir ett tillägg i projektets krav, och Zeus bygger det som ett uppdrag inom projektets budget och kvot. Det kostar pengar.'
+   :lage==='planera'?'Be Zeus planera i '+t.titel+'?\n\n"'+text+'"\n\nEtt planeringsuppdrag startas (kostar pengar). Planförslaget kommer som en fråga i beslutskön; inget byggs förrän du säger ja.':null;
+  const svar=await tradSkriv({rpc:'zeus_trad_skicka',args,argsSchema:TRAD_V3.skickaArgs,svarSchema:TRAD_V3.skickaSvar,fraga,
+   kontroll:s=>s.trad_id===t.trad_id&&s.project_id===tradProjektId&&s.lage===lage&&s.ny===true
+    &&(lage==='bestall'?s.tillagg_id!==null&&s.status==='skickat':lage==='planera'?s.task_id!==null&&s.status==='skickat':s.status==='vantar_svar'),
+   klart:lage==='bestall'?'Beställningen är mottagen. Uppdraget och kostnaden syns här när Zeus börjar.':lage==='planera'?'Planeringen har startat. Förslaget kommer i beslutskön.':'Frågan är sparad.'});
+  if(!svar)return false;
+  if(lage==='fraga'||lage==='felsok')await tradDialog(t,text,svar.meddelande_id,'trad.'+svar.meddelande_id);
+  else await ritaArbTradar(tradProjektId);
+  return true;
+ }
+ return false;
+}
+async function tradAtgard(atgard,el){
+ if(atgard==='kontrollerat'){
+  const id=tradProjektId;if(!id)return false;
+  await ritaArbTradar(id);
+  if(tradOsaker.has(id)&&tradData&&!tradData.tradar.fel&&confirm('Tråden är nu omläst. Har du kontrollerat om den förra åtgärden redan genomfördes? Gör inget nytt försök om den gjorde det.')){tradOsaker.delete(id);tradMeddelande='Kontrollerat. Du kan fortsätta.';tradRita();}
+  return true;
+ }
+ if(atgard==='las-om'){if(tradProjektId)await ritaArbTradar(tradProjektId);return true;}
+ if(atgard==='valj'){
+  const v=el?.dataset?.trad;if(!(tradData?.tradar?.data||[]).some(t=>t.trad_id===v))return false;
+  if(v!==tradVald){tradVald=v;tradSvar=null;tradMeddelande='';}tradRita();return true;
+ }
+ if(atgard==='fraga-igen'){
+  const t=tradValdRad(),m=(tradData?.meddelanden?.data||[]).find(x=>x.meddelande_id===el?.dataset?.meddelande);
+  if(!t||!m||m.trad_id!==t.trad_id||m.status!=='vantar_svar'||!tradKanSkriva())return false;
+  if(!confirm('Be Zeus svara på frågan igen?\n\n"'+m.text+'"\n\nEtt nytt modellanrop görs (kostar pengar).'))return false;
+  await tradDialog(t,m.text,m.meddelande_id,'trad.'+m.meddelande_id+'.'+crypto.randomUUID().slice(0,8));
+  return true;
+ }
+ return false;
+}
+document.addEventListener('click',e=>{const t=e.target?.closest?.('[data-trad-atgard]');if(t){e.preventDefault?.();tradAtgard(t.dataset.tradAtgard,t);}});
+document.addEventListener('submit',e=>{const f=e.target;if(f?.dataset?.tradForm){e.preventDefault();tradFormular(f);}});
 // ---------- v3: start ----------
 starta();
 

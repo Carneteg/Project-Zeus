@@ -1,6 +1,6 @@
 import {
-  CONTRACT_VERSION, compactContext, contextPath, extractAnswer, systemPrompt,
-  type Context, type DialogRequest, validateDialogRequest,
+  CONTRACT_VERSION, type CellInput, cellContext, cellPaths, cellSystemPrompt, contextPath, extractAnswer,
+  historyLines, promptText, systemPrompt, tradPaths, type Context, type DialogRequest, validateDialogRequest,
 } from "./core.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -22,18 +22,18 @@ const json = (origin: string | null, status: number, body: unknown) =>
 const problem = (origin: string | null, status: number, code: string, message: string, trace_id: string | null = null) =>
   json(origin, status, { contract_version: CONTRACT_VERSION, error: code, message: message.slice(0, 500), trace_id });
 
-async function rest(path: string, auth: string, init: RequestInit = {}): Promise<unknown> {
+async function rest(path: string, auth: string, init: RequestInit = {}, apikey = ANON_KEY): Promise<unknown> {
   const response = await fetch(SUPABASE_URL + "/rest/v1/" + path, {
     ...init,
-    headers: { apikey: ANON_KEY, Authorization: auth, "Content-Type": "application/json", ...(init.headers ?? {}) },
+    headers: { apikey, Authorization: auth, "Content-Type": "application/json", ...(init.headers ?? {}) },
   });
   const text = await response.text();
   if (!response.ok) throw new Error("context");
   return text ? JSON.parse(text) : null;
 }
 
-async function rpc(name: string, args: Record<string, unknown>, auth: string): Promise<unknown> {
-  return await rest("rpc/" + name, auth, { method: "POST", body: JSON.stringify(args) });
+async function rpc(name: string, args: Record<string, unknown>, auth: string, apikey = ANON_KEY): Promise<unknown> {
+  return await rest("rpc/" + name, auth, { method: "POST", body: JSON.stringify(args) }, apikey);
 }
 
 Deno.serve(async (req: Request) => {
@@ -67,8 +67,35 @@ Deno.serve(async (req: Request) => {
     return problem(origin, 503, "context_unavailable", "vald Zeus-kontext kunde inte hämtas", traceId);
   }
 
-  const promptText = "VERIFIERAD ZEUS-KONTEXT (JSON):\n" + compactContext(found) +
-    "\n\nFRÅGA FRÅN TOBIAS:\n" + input.question.trim();
+  // Cellens kontext och trådens historik (196), bara när project_id och trad_id är satta. Utan dem är
+  // anropet exakt som förut. Allt läses med ägarens inloggning (RLS).
+  let extra: CellInput | undefined;
+  if (input.project_id) {
+    const paths = cellPaths(input.project_id);
+    const [styrning, ekonomi] = await Promise.all([
+      rest(paths.styrning, auth).catch(() => null),
+      rest(paths.ekonomi, auth).catch(() => null),
+    ]);
+    const cell = cellContext(styrning, ekonomi);
+    let history: string[] | null = null;
+    if (input.trad_id) {
+      const t = tradPaths(input.trad_id);
+      let trad: unknown, rows: unknown;
+      try {
+        [trad, rows] = await Promise.all([rest(t.trad, auth), rest(t.historik, auth)]);
+      } catch {
+        return problem(origin, 503, "context_unavailable", "tråden kunde inte hämtas", traceId);
+      }
+      const rad = Array.isArray(trad) && trad.length === 1 ? trad[0] as Record<string, unknown> : null;
+      if (!rad || rad.project_id !== input.project_id) {
+        return problem(origin, 400, "invalid_request", "tråden finns inte i den cellen", traceId);
+      }
+      history = historyLines(rows, input.question);
+    }
+    extra = { cell, cellMissing: cell === null, history };
+  }
+
+  const prompt = promptText(found, input.question, extra);
   let response: Response;
   try {
     response = await fetch(SUPABASE_URL + "/functions/v1/vaxel", {
@@ -80,12 +107,12 @@ Deno.serve(async (req: Request) => {
         workspace: "zeus",
         klass: "sammanfatta",
         trace_id: traceId,
-        prompt_version: "zeus-dialog-v1",
+        prompt_version: extra ? "zeus-dialog-v2-cell" : "zeus-dialog-v1",
         idempotency_key: "dialog." + input.idempotency_key,
         exekverare: "zeus-dialog",
         request: {
-          system: systemPrompt(input.contexts, missing),
-          messages: [{ role: "user", content: promptText }],
+          system: cellSystemPrompt(systemPrompt(input.contexts, missing), extra),
+          messages: [{ role: "user", content: prompt }],
           max_tokens: 1600,
         },
       }),
@@ -100,6 +127,16 @@ Deno.serve(async (req: Request) => {
   }
   const answer = extractAnswer(data.content);
   if (!answer) return problem(origin, 502, "model_unavailable", "modellen lämnade inget textsvar", traceId);
+  // Svaret läggs in i tråden med servernyckeln: bara Zeus får skriva svar (zeus_trad_svara, 196). Går det
+  // inte returneras svaret ändå, med trad_svar_id null, så att sidan säger att det inte sparades.
+  let tradSvarId: string | null = null;
+  if (input.trad_id) {
+    try {
+      const saved = await rpc("zeus_trad_svara", { p_trad_id: input.trad_id, p_text: answer.slice(0, 20000), p_trace_id: traceId },
+        "Bearer " + SERVICE_KEY, SERVICE_KEY) as Record<string, unknown> | null;
+      tradSvarId = typeof saved?.meddelande_id === "string" ? saved.meddelande_id : null;
+    } catch { tradSvarId = null; }
+  }
   return json(origin, 200, {
     contract_version: CONTRACT_VERSION,
     answer,
@@ -110,5 +147,6 @@ Deno.serve(async (req: Request) => {
     missing_contexts: missing,
     hoppade: Array.isArray(data.hoppade) ? data.hoppade : [],
     trace_id: traceId,
+    ...(input.trad_id ? { trad_svar_id: tradSvarId } : {}),
   });
 });

@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_trad_skicka.response.v1.json",
+  "title": "RPC zeus_trad_skicka(): svar",
+  "description": "Meddelandet och arbetet det skapade: tillagg_id för bestall, task_id för planera. ny är false när samma request_id redan fanns.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "meddelande_id",
+    "trad_id",
+    "project_id",
+    "lage",
+    "status",
+    "tillagg_id",
+    "task_id",
+    "ny"
+  ],
+  "properties": {
+    "meddelande_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "trad_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "lage": {
+      "enum": [
+        "bestall",
+        "planera",
+        "felsok",
+        "fraga"
+      ]
+    },
+    "status": {
+      "enum": [
+        "skickat",
+        "vantar_svar"
+      ]
+    },
+    "tillagg_id": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "task_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "ny": {
+      "type": "boolean"
+    }
+  }
+}
