@@ -15,7 +15,7 @@ Storlek: S = en migration eller fil, M = migration + UI + test, L = flera PR:er.
 
 | Motsägelse | Belägg | Rekommendation |
 |---|---|---|
-| Förslaget räknar med 500 kr/mån i total modellbudget. Drift har 2 500 kr. | 177 `budget.manadstak_totalt_sek` 500 → 2 500 (zeus 1 500, projekt 1 000), Tobias beslut 2026-10-29; bekräftat i 192:s huvud (2026-11-01). Kommentaren på `zeus_projektmandat` (073) säger fortfarande "Taket på 500 kr". | Räkna med 2 500 kr. Rätta förslagets siffra och 073:s tabellkommentar (S). |
+| Förslaget räknar med 500 kr/mån i total modellbudget. Drift har 2 500 kr. | 177 `budget.manadstak_totalt_sek` 500 → 2 500 (zeus 1 500, projekt 1 000), Tobias beslut 2026-10-29; bekräftat i 192:s huvud (2026-11-01). Kommentaren på `zeus_projektmandat` (073) säger fortfarande "Taket på 500 kr". | Räkna med 2 500 kr (Tobias bekräftade 2026-11-02). Rätta förslagets siffra och 073:s tabellkommentar (S). |
 | Fas och läge kan säga olika saker. | `board_projects.phase` (026: Idé…Skala, Pausat, Avvecklat) styr fasgrinden (195 `zeus_fas_steg`). `board_projects.status` (025: aktiv, pausad, dödad) styr pulsen (206 `zeus_puls_lage`) och pausen (081 `zeus_projekt_pausa`). Ett projekt kan ha fas Pausat men status aktiv och visas som "arbetar". | En sanning: låt status styra körning och fas styra steg, och lägg en kontroll (självtest eller trigger) som nekar Pausat/Avvecklat med status aktiv (S). |
 | Förslaget vill koppla ett befintligt repo. Drift tillåter bara Zeus egna repon. | 186 `zeus_projekt_repo_giltigt` godtar bara `Carneteg/zeus-produkter` eller `<projekt.github_org>/<slug>`. `projekt.github_org` var tom vid driftsättningen (`docs/reviews/MIGRATION-186-DRIFT-20261031.md`). | Ta emot ett externt repo som läsbar källa och spegla det in i projektets egna repo. Ändra inte regeln (se lucka 1). |
 | Förslaget säger "inget svar = fortsätt vänta"; 207 gör tiden till ett ägarbeslut per del. | 207 `zeus_tidsbeslut`: inget byggs förrän ägaren svarat. Det stämmer med D men ger fler frågor. | Behåll; bunta tidsbesluten per plan (S). |
@@ -105,6 +105,11 @@ Storlek: S = en migration eller fil, M = migration + UI + test, L = flera PR:er.
 | 7 | Ny kravversion ogiltigförklarar berörd plan | Trigger: ny kravversion markerar byggplanen för omprövning i beslutskön | Annars byggs gamla delar mot nya krav | S | 2 |
 | 8 | Pulsen visar mål, bevislänk, reserverat och leveransläge | Utöka `zeus_projekt_puls` med milstolpe, `zeus_bevis`-länk, reserverad budget och byggd/verifierad/driftsatt | Ägaren vill se om det går framåt, inte bara att något körs | M | 3 |
 | 9 | Alltid-körning-regeln som självtest | Självtest + stoppvaktsfråga när ett aktivt projekt saknar körning, nästa körning och blockerare | Polymorphic stod still i 14 timmar (197) | S | 3 |
-| 10 | Pilot: ett övertagande hela vägen | Ett befintligt repo genom A 1–8 med kvitto och återställningsväg (136); utvärdera innan fler | Bevisar flödet innan det återanvänds (steg 5) | L | 4 |
+| 10 | Pilot: ett övertagande hela vägen | Polymorphic AI Engine (Tobias 2026-11-02) genom A 1–8 med kvitto och återställningsväg (136); utvärdera innan fler | Bevisar flödet innan det återanvänds (steg 5) | L | 4 |
 
 Steg 5 (fler projekt) startar först när 1–10 är gröna i audit (194).
+
+## Beslut 2026-11-02
+
+- Budgettaket är 2 500 kr i månaden. Siffran 500 kr i förslaget gäller inte.
+- Piloten görs på Polymorphic AI Engine. Projektet har redan ett eget repo, så piloten prövar kontraktet, synligheten och regeln att det alltid ska finnas ett körande uppdrag, en planerad körning eller en synlig blockerare. Importen med karantän (A 1–4) prövas på nästa projekt som tas över.
