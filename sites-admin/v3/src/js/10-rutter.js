@@ -77,10 +77,12 @@ async function visaRutt(hash,fokus=false){
  // sparade innehållet eftersom alla knappar hanteras på document. En äldre, långsam vy som blir klar
  // efter ett nytt byte får inte skriva över den nya; då läggs den nya vyns senaste innehåll tillbaka.
  const nyckel=rutt.id+'|'+(projekt||''),mitt=++vyNummer;
+ // Projektpulsen (206) står överst i varje cellvy och är tom utanför cellerna.
+ if(!rutt.cell)pulsYtaRita(null);
  const vy=$('vy');if(vy&&aktuellNyckel!==nyckel)vy.innerHTML=VY_MINNE.get(nyckel)||'<div class="tom" role="status">Läser…</div>';
  aktuellNyckel=nyckel;
  await ritaAktuell(rutt,projekt);
- if(mitt===vyNummer){if($('vy'))VY_MINNE.set(nyckel,$('vy').innerHTML);}
+ if(mitt===vyNummer){if($('vy'))VY_MINNE.set(nyckel,$('vy').innerHTML);if(rutt.cell)await pulsYtaRita(projekt||valtProjekt);}
  else if(VY_MINNE.has(aktuellNyckel)&&$('vy'))$('vy').innerHTML=VY_MINNE.get(aktuellNyckel);
  if(fokus&&mitt===vyNummer)$('innehall').focus?.();
 }
@@ -96,6 +98,7 @@ setInterval(()=>{
  if(['TEXTAREA','INPUT','SELECT'].includes(document.activeElement?.tagName))return;
  if($('vy').querySelector?.('details[open] form'))return;
  const n=aktuellNyckel,mitt=vyNummer;
- Promise.resolve(BYGGDA[aktuellRutt.id](valtProjekt)).then(()=>{if(mitt===vyNummer&&n===aktuellNyckel&&$('vy'))VY_MINNE.set(n,$('vy').innerHTML);});
+ const cell=aktuellRutt.cell;
+ Promise.resolve(BYGGDA[aktuellRutt.id](valtProjekt)).then(()=>{if(mitt===vyNummer&&n===aktuellNyckel&&$('vy'))VY_MINNE.set(n,$('vy').innerHTML);if(cell&&mitt===vyNummer)pulsYtaRita(valtProjekt);});
 },20000);
 window.addEventListener('hashchange',()=>visaRutt(location.hash,true));

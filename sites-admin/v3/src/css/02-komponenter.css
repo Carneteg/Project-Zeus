@@ -312,3 +312,14 @@ a.karta-del:hover,a.karta-del:focus-visible{border-color:var(--lank)}
 .tema-alt{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--kant);border-radius:var(--radie-s);background:var(--yta);cursor:pointer}
 .tema-alt input{width:auto;min-height:0;margin:0;accent-color:var(--zeus)}
 .tema-alt:has(input:checked){border-color:var(--zeus);background:var(--zeus-bg);color:var(--zeus);font-weight:600}
+
+/* Projektpulsen (206): vad Zeus gör just nu */
+.puls{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px;line-height:1.4}
+.puls-prick{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}
+.puls-arbetar .puls-prick{animation:puls-slag 1.6s ease-in-out infinite}
+@keyframes puls-slag{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.puls-arbetar .puls-prick{animation:none}}
+.puls-rad{display:flex;flex-direction:column;gap:6px}
+.puls-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.puls-lista li{display:flex;flex-direction:column;gap:6px}
+.puls-senaste{list-style:none;margin:12px 0 0;padding:12px 0 0;border-top:1px solid var(--kant);display:flex;flex-direction:column;gap:6px;font-size:13px}
