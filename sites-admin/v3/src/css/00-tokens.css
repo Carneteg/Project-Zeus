@@ -1,25 +1,36 @@
 /* Kommandobryggan v3: enda tokenkällan. Ljust och mörkt tema via light-dark(); sidan följer systemet.
-   Tre nivåer har varsin färg: global (neutral), projekt (grön), Zeus · systemet (blålila).
-   Statusfärg visas alltid tillsammans med text (WCAG AA, spec U16). */
+   Designen följer "Zeus just nu" (Tobias 2026-11-02: "varför använder vi inte detta som design nu?"):
+   fyra färger återkommer – du (orange: allt som väntar på ditt ja), Zeus · systemet (blålila),
+   molnet (blått: Växeln och byggena) och projekten (grön). Rubriker i Bricolage Grotesque, text i
+   Source Sans 3, siffror och id i JetBrains Mono.
+   Statusfärg visas alltid tillsammans med text (WCAG AA, spec U16); test-v3-design.cjs mäter
+   kontrasten för varje färgpar i båda temana. */
 :root{
   color-scheme: light dark;
-  --bg:        light-dark(#f6f7f9, #0e1114);
-  --yta:       light-dark(#ffffff, #161a1f);
-  --yta-2:     light-dark(#eceef2, #1f242b);
-  --kant:      light-dark(#e3e6eb, #2b313a);
-  --text:      light-dark(#14161a, #e9ecf1);
-  --dampad:    light-dark(#4b5262, #a6aebc);
+  --bg:        light-dark(#f3f4f7, #12141b);
+  --yta:       light-dark(#ffffff, #1b1e28);
+  --yta-2:     light-dark(#eceef3, #242836);
+  --kant:      light-dark(#d9dce5, #2e3242);
+  --text:      light-dark(#1b1f2a, #e8e9ef);
+  --dampad:    light-dark(#5a6072, #9ba0b3);
   --lank:      light-dark(#1f3a8a, #9db4ff);
+  --du:        light-dark(#9e5206, #f0a64e);
+  --du-bg:     light-dark(#fbeedd, #3d2a12);
   --projekt:   light-dark(#0f6b5c, #6fd3bf);
-  --projekt-bg:light-dark(#e3f2ee, #12302a);
+  --projekt-bg:light-dark(#e1f3ea, #173a2b);
   --zeus:      light-dark(#3b3f99, #b3b6ff);
-  --zeus-bg:   light-dark(#e8e9f7, #22244a);
+  --zeus-bg:   light-dark(#e7e8fb, #262857);
+  --moln:      light-dark(#24628d, #7cb8e2);
+  --moln-bg:   light-dark(#e2eef7, #17324a);
   --varning:   light-dark(#8a3f07, #f2b277);
   --varning-bg:light-dark(#fff6ec, #3a2412);
   --fel:       light-dark(#9b1c1c, #f59a9a);
   --fel-bg:    light-dark(#fdecec, #3a1717);
   --ok:        light-dark(#0b5246, #8fe0c8);
-  --font: Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
-  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --radie: 14px; --radie-s: 8px;
+  --font: "Source Sans 3", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radie: 12px; --radie-s: 8px;
 }
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}

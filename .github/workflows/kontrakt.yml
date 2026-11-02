@@ -49,6 +49,7 @@ jobs:
           node sites-admin/test-sanering.cjs
           node sites-admin/test-systemkarta.cjs
           node sites-admin/test-v3-paritet.cjs
+          node sites-admin/test-v3-design.cjs
           node sites-admin/test-v3-nav.cjs
           node sites-admin/test-v3-vyer.cjs
           node sites-admin/test-v3-drift.cjs

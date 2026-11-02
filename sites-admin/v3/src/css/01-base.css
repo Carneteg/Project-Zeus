@@ -1,5 +1,6 @@
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:15px;line-height:1.5}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:15.5px;line-height:1.55}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.15}
 a{color:var(--lank)}
 button,input,select,textarea{font:inherit;color:inherit}
 button{min-height:44px;padding:0 16px;border:1px solid var(--kant);background:var(--yta);border-radius:10px;cursor:pointer}
@@ -13,7 +14,7 @@ input,select,textarea{min-height:44px;width:100%;padding:0 12px;border:1px solid
 .hoppa{position:absolute;left:-9999px}.hoppa:focus{left:16px;top:8px;z-index:10;background:var(--yta);padding:8px}
 
 .topp{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 20px;background:var(--yta);border-bottom:1px solid var(--kant)}
-.marke{font-weight:700;color:var(--text);text-decoration:none}
+.marke{font-family:var(--display);font-weight:700;color:var(--text);text-decoration:none}
 .topp-status{font-size:13px;color:var(--dampad)}
 .topp-hoger{margin-left:auto;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .knapp-lank,.nodstopp-lank{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:10px;text-decoration:none;font-weight:600}
@@ -30,19 +31,19 @@ input,select,textarea{min-height:44px;width:100%;padding:0 12px;border:1px solid
 .meny a[aria-current="page"]{background:var(--yta-2);font-weight:600}
 .meny a.niva-projekt[aria-current="page"]{background:var(--projekt-bg);color:var(--projekt)}
 .meny a.niva-zeus[aria-current="page"]{background:var(--zeus-bg);color:var(--zeus)}
-.meny .antal{margin-left:auto;background:var(--varning);color:#fff;border-radius:10px;padding:0 8px;font-size:12px;font-family:var(--mono)}
-.meny-rubrik{margin:18px 12px 4px;display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.meny .antal{margin-left:auto;background:var(--du);color:var(--yta);border-radius:10px;padding:0 8px;font-size:12px;font-family:var(--mono)}
+.meny-rubrik{margin:18px 12px 4px;display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
 .meny-rubrik::before{content:"";width:8px;height:8px;border-radius:2px;background:currentColor}
 .meny-rubrik.projekt{color:var(--projekt)}.meny-rubrik.zeus{color:var(--zeus)}
 .meny .cell{padding-left:28px;font-size:13px}
 
 .innehall{flex:999 1 560px;min-width:0;padding:28px clamp(16px,4vw,48px) 48px;max-width:1160px}
-.innehall h1{margin:2px 0 4px;font-size:26px}
-.vy-niva{margin:0;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.innehall h1{margin:2px 0 4px;font-size:clamp(26px,3.4vw,34px);font-weight:700;letter-spacing:-.01em}
+.vy-niva{margin:0;font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
 .vy-niva.projekt{color:var(--projekt)}.vy-niva.zeus{color:var(--zeus)}.vy-niva.global{color:var(--dampad)}
 
 .kort{background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie);padding:20px;margin-top:16px}
-.kort h2{margin:0 0 8px;font-size:17px}
+.kort h2{margin:0 0 8px;font-size:20px;font-weight:700}
 .flytt{background:var(--yta-2);border-radius:var(--radie-s);padding:12px 14px;font-size:14px}
 .flytt ul{margin:6px 0 0;padding-left:18px}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:10px}
