@@ -2,6 +2,10 @@
 
 Project Zeus is the project's name (formerly DesktopAgent). The frozen v1.0 files in `archive/v1.0-v1.1/` keep their internal DesktopAgent naming.
 
+## Zeus mission and governance — read first, every session
+
+**Read [`docs/zeus/UPPDRAG.md`](docs/zeus/UPPDRAG.md) at the start of every session (owner decision, 2026-11-02).** It is the owner's mission and governance model for Zeus: the two levels (portfolio core and project cells), strict separation between projects, earned autonomy (levels A–C), what always needs the owner's approval, the decision format, what Zeus may and may not change itself, and the rule for model choice, escalation and budget. Zeus core reads it too. It complements the execution plan; where they conflict, the plan's step order and evidence gates win.
+
 This is a PRIVATE project. Never copy any of its content into a public repository, and never into another project's repository.
 
 ## "The board" is NOT Board OS
