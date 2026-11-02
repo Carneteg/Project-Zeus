@@ -42,9 +42,13 @@ const vaxel = {
   zeus_vaxel_statistik: [{ workspace_id: U(1), klass: 'skriva', provider: 'anthropic', model: 'dyr', anrop: 4, godkanda: 4, underkanda: 0, kostnad_sek: 1.25 }],
   zeus_model_locks: [], zeus_providers: [{ id: 'anthropic', namn: 'Anthropic', region: 'us', nyckelformat: 'api_nyckel', personuppgifter_ok: true, aktiv: true }],
   zeus_model_prices_idag: [], zeus_vaxel_log: [], zeus_workspaces: [{ id: U(1) }],
+  zeus_modell_budget_status: [
+    { provider: 'anthropic', model: 'claude-opus-5-5', sek_per_mtok_in: 44, sek_per_mtok_out: 220, prognos_liten_sek: 9.5, prognos_stor_sek: 32.8, tak_sek_manad: null, forbrukat_manad_sek: 120.5, kvar_manad_sek: null },
+    { provider: 'anthropic', model: 'claude-fable-5-1', sek_per_mtok_in: 110, sek_per_mtok_out: 550, prognos_liten_sek: 23, prognos_stor_sek: 76, tak_sek_manad: 100, forbrukat_manad_sek: 100, kvar_manad_sek: 0 },
+  ],
 };
 
-function setup({ sparaFel = false } = {}) {
+function setup({ sparaFel = false, budgetFel = false } = {}) {
   const noder = new Map(), anrop = [];
   const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', open: false, disabled: false, addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} } }); return noder.get(id); };
   const fraga = (t) => { const k = { select: () => k, order: () => k, limit: () => k, eq: () => k, maybeSingle: async () => ({ data: (vaxel[t] || [])[0] || null, error: null }), then: (f, r) => Promise.resolve({ data: vaxel[t] || [], error: null }).then(f, r) }; return k; };
@@ -57,6 +61,7 @@ function setup({ sparaFel = false } = {}) {
       anrop.push(['rpc', n, a]);
       if (n === 'zeus_contract_version') return Promise.resolve({ data: { nycklar: 2, arbetsytor: 2, vaxel: 2, installningar: 2 }, error: null });
       if (n === 'zeus_key_ui_state') return Promise.resolve({ data: ui, error: null });
+      if (n === 'zeus_modell_budget_satt') return Promise.resolve(budgetFel ? { data: null, error: { message: 'nej' } } : { data: { leverantor: a.p_provider, modell: a.p_model, tak_sek_manad: a.p_tak_sek_manad }, error: null });
       if (n === 'zeus_routing_satt_forst') return Promise.resolve({ data: { klass: a.p_klass, forst: a.p_model }, error: null });
       if (n === 'zeus_save_workspace_secret') { vantar = { varde: a.p_secret_value }; return Promise.resolve(sparaFel ? { data: null, error: { message: 'nej' } } : { data: { saved: true }, error: null }); }
       return Promise.resolve({ data: null, error: null });
@@ -64,7 +69,7 @@ function setup({ sparaFel = false } = {}) {
   };
   const ctx = { createClient: () => sb, crypto: { randomUUID: () => U(99) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: () => true, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vyZeusVaxeln=vyZeusVaxeln;this.sparaNyckel=sparaNyckel;this.kontrolleraNycklar=kontrolleraNycklar;this.sattForst=sattForst;', ctx);
+  vm.runInContext(kod + ';this.vyZeusVaxeln=vyZeusVaxeln;this.sparaNyckel=sparaNyckel;this.kontrolleraNycklar=kontrolleraNycklar;this.sattForst=sattForst;this.sattModellTak=sattModellTak;', ctx);
   return { ctx, nod, anrop, vantar: () => vantar };
 }
 const formular = (s, lev, namn, varde, ws = [U(1)]) => {
@@ -115,5 +120,24 @@ const formular = (s, lev, namn, varde, ws = [U(1)]) => {
   await s.ctx.sattForst('skriva', 'anthropic', 'dyr');
   await s.ctx.sattForst('skriva', 'deepinfra', 'billig');
   assert.deepEqual(s.anrop.filter((a) => a[1] === 'zeus_routing_satt_forst').map((a) => a[2]), [{ p_klass: 'skriva', p_provider: 'deepinfra', p_model: 'billig' }]);
+  // 201: budget per modell. Prognos, tak, förbrukat och kvar visas; taket sätts bara för en visad modell,
+  // tomt fält tar bort taket, ett ogiltigt tak skickas aldrig och ett obekräftat svar låser formuläret.
+  s = setup(); await s.ctx.vyZeusVaxeln();
+  h = nbsp(s.nod('vy').innerHTML);
+  assert(h.includes('Budget per modell') && h.includes('anthropic / claude-fable-5-1') && h.includes('Inget tak') && h.includes('Prognos stor del'), 'budget per modell visas');
+  const valj = (lev, mod, tak) => { s.nod('budgetModell').value = JSON.stringify([lev, mod]); s.nod('budgetTak').value = tak; };
+  valj('anthropic', 'claude-fable-5-1', '500'); await s.ctx.sattModellTak();
+  valj('anthropic', 'claude-opus-5-5', ''); await s.ctx.sattModellTak();
+  valj('anthropic', 'okand-modell', '50'); await s.ctx.sattModellTak();
+  valj('anthropic', 'claude-opus-5-5', '0'); await s.ctx.sattModellTak();
+  valj('anthropic', 'claude-opus-5-5', 'abc'); await s.ctx.sattModellTak();
+  assert.deepEqual(s.anrop.filter((a) => a[1] === 'zeus_modell_budget_satt').map((a) => a[2]), [
+    { p_provider: 'anthropic', p_model: 'claude-fable-5-1', p_tak_sek_manad: 500 },
+    { p_provider: 'anthropic', p_model: 'claude-opus-5-5', p_tak_sek_manad: null }], 'bara giltiga tak för visade modeller skickas');
+  s = setup({ budgetFel: true }); await s.ctx.vyZeusVaxeln();
+  valj('anthropic', 'claude-opus-5-5', '200'); await s.ctx.sattModellTak();
+  valj('anthropic', 'claude-opus-5-5', '300'); await s.ctx.sattModellTak();
+  assert.equal(s.anrop.filter((a) => a[1] === 'zeus_modell_budget_satt').length, 1, 'ett obekräftat svar låser formuläret');
+  assert(s.nod('budgetStatus').textContent.includes('kunde inte bekräftas'));
   console.log('test-v3-vaxeln: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

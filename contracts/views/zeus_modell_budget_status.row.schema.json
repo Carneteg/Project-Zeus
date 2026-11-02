@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_modell_budget_status.row.v1.json",
+  "title": "Vy zeus_modell_budget_status: budget per modell (201)",
+  "description": "Per modell i kodklasserna eller med ett tak: pris i kr per miljon token, prognos för en liten och en stor byggdel, månadstak, förbrukat och kvar denna kalendermånad. security_invoker; bara ägaren läser taken.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "provider",
+    "model",
+    "sek_per_mtok_in",
+    "sek_per_mtok_out",
+    "prognos_liten_sek",
+    "prognos_stor_sek",
+    "tak_sek_manad",
+    "forbrukat_manad_sek",
+    "kvar_manad_sek"
+  ],
+  "properties": {
+    "provider": {
+      "type": "string",
+      "minLength": 1
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sek_per_mtok_in": {
+      "type": "number",
+      "minimum": 0
+    },
+    "sek_per_mtok_out": {
+      "type": "number",
+      "minimum": 0
+    },
+    "prognos_liten_sek": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "prognos_stor_sek": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "tak_sek_manad": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "forbrukat_manad_sek": {
+      "type": "number",
+      "minimum": 0
+    },
+    "kvar_manad_sek": {
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  }
+}
