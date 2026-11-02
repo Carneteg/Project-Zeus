@@ -79,7 +79,9 @@ function thinTable(headers,rows){return rows.length?'<div class="table-scroll" t
 function thinMoney(v){return v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('sv-SE',{minimumFractionDigits:2,maximumFractionDigits:4})+' kr';}
 // 131: projektuppdrag ligger i arbetsytan projekt (081); deras blockerare ska synas bredvid Zeus egna.
 const BLOCKERADE_ARBETSYTOR=['zeus','projekt'];
-function rowScope(table,row){if(['zeus_felko','zeus_rad_status'].includes(table))return row.arbetsyta==='zeus';if(table==='zeus_uppdrag_blockerade')return BLOCKERADE_ARBETSYTOR.includes(row.arbetsyta);return table==='zeus_workspaces'||table==='zeus_workspace_oversikt'?row.id===thinWorkspace?.id:['zeus_model_locks','agent_schedules','zeus_vaxel_statistik','zeus_vaxel_log'].includes(table)?row.workspace_id===thinWorkspace?.id:true;}
+// Felkön visar båda arbetsytorna (197): ett projektbygge som fastnat syns här, inte bara Zeus egna uppdrag.
+const FELKO_ARBETSYTOR=['zeus','projekt'];
+function rowScope(table,row){if(table==='zeus_felko')return FELKO_ARBETSYTOR.includes(row.arbetsyta);if(table==='zeus_rad_status')return row.arbetsyta==='zeus';if(table==='zeus_uppdrag_blockerade')return BLOCKERADE_ARBETSYTOR.includes(row.arbetsyta);return table==='zeus_workspaces'||table==='zeus_workspace_oversikt'?row.id===thinWorkspace?.id:['zeus_model_locks','agent_schedules','zeus_vaxel_statistik','zeus_vaxel_log'].includes(table)?row.workspace_id===thinWorkspace?.id:true;}
 async function thinReadProjektTillagg(){
   const rows=[];
   for(let start=0;start<5000;start+=200){
@@ -100,7 +102,7 @@ async function thinRead(table){
   if(table==='zeus_projekt_drift')q=q.order('godkand_at',{ascending:false});
   if(table==='zeus_projekt_produktkrav')q=q.order('version',{ascending:false}).limit(200);
   if(table==='zeus_rad_status')q=q.eq('arbetsyta','zeus').order('created_at',{ascending:false});
-  if(table==='zeus_felko')q=q.eq('arbetsyta','zeus').order('felko_at',{ascending:false}).limit(100);
+  if(table==='zeus_felko')q=q.in('arbetsyta',FELKO_ARBETSYTOR).order('felko_at',{ascending:false}).limit(100);
   if(table==='zeus_uppdrag_blockerade')q=q.in('arbetsyta',BLOCKERADE_ARBETSYTOR).order('created_at',{ascending:true}).limit(50);
   if(table==='zeus_arbetslage')q=q.order('ordning',{ascending:true}).limit(200);
   if(['zeus_workspaces','zeus_workspace_oversikt'].includes(table))q=q.eq('slug','zeus');
@@ -387,7 +389,7 @@ function renderFelko(){
   if(!data||data.error){$('driftFelko').innerHTML='<p class="muted">Fastnade uppdrag kunde inte verifieras. Inga åtgärder är aktiverade.</p>';return;}
   const rows=data.rows.filter(r=>rowScope('zeus_felko',r));
   $('driftFelko').innerHTML=rows.length?thinTable(['Uppdrag','Försök / kostnad','Senaste fel','Fastnat sedan','Åtgärd'],rows.map(r=>[
-    esc(r.mal||r.id),esc(r.forsok)+' / '+thinMoney(r.cost_sek),esc(r.felko_orsak)+(r.senaste_fel?'<br>'+esc(r.senaste_fel):''),esc(r.felko_at),
+    '<span class="status-pill">'+esc(r.arbetsyta==='projekt'?'Projekt':'Zeus')+'</span> '+esc(r.mal||r.id),esc(r.forsok)+' / '+thinMoney(r.cost_sek),esc(r.felko_orsak)+(r.senaste_fel?'<br>'+esc(r.senaste_fel):''),esc(r.felko_at),
     thinAction(()=>felkoAtgard(r.id,'kor_igen'),'Kör igen',!thinReady||driftBusy.has(r.id)||driftUncertain.has(r.id))+' '+thinAction(()=>felkoAtgard(r.id,'avfarda'),'Avfärda',!thinReady||driftBusy.has(r.id)||driftUncertain.has(r.id))
   ])):'<p class="muted">Inga uppdrag har fastnat.</p>';
 }

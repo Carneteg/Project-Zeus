@@ -32,8 +32,15 @@ UUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 SLUG = re.compile(r'^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$')
 ORG = re.compile(r'^[A-Za-z0-9][A-Za-z0-9-]{0,38}$')
 KLASSER = ('koda-liten', 'koda-stor')
-# Klassens tak i växeln (038): koda-liten 16000, koda-stor 32000. Lägre per anrop räcker.
-MAX_TOKENS = {'koda-liten': 8000, 'koda-stor': 16000}
+# Klassens tak i växeln (038): koda-liten 16000, koda-stor 32000. 8000 räckte inte för en hel fil
+# (Polymorphic Del 2, 2026-11-02: svaret klipptes mitt i write_file). Högre än 16000 riskerar växelns tidsgräns.
+MAX_TOKENS = {'koda-liten': 16000, 'koda-stor': 16000}
+PAMINNELSER = 2             # svar utan verktyg i rad innan byggaren ger upp
+AVKLIPPTA = 3               # avklippta svar (max_tokens) innan byggaren ger upp
+PAMINNELSE = ('Du svarade utan att anropa ett verktyg. Om ordern är klar och provad: anropa klar nu med en '
+              'sammanfattning. Annars: fortsätt med verktygen.')
+AVKLIPPT = ('Ditt svar klipptes av vid max_tokens innan anropet var komplett, så inget utfördes. Skriv mindre '
+            'åt gången: dela upp stora filer eller skriv kortare innehåll per anrop.')
 MAX_VARV = 40
 MAX_FIL = 200_000           # byte per fil som läses eller skrivs
 MAX_UTDATA = 12_000         # tecken av ett kommandos utdata till modellen
@@ -377,7 +384,7 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
     Returnerar {'klar': bool, 'sammanfattning', 'orsak', 'varv', 'kostnad_sek'}."""
     slut = now() + deadline_s
     messages = [{'role': 'user', 'content': order_md(order) + '\nBörja med att läsa repot.'}]
-    paminnelse = False
+    paminnelser = avklippta = 0
     for varv in range(1, max_varv + 1):
         if client.total_sek >= float(order['budget_sek']):
             return _utfall(False, None, 'orderns budget tog slut', varv - 1, client)
@@ -389,12 +396,25 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
         content = [b for b in svar['content'] if isinstance(b, dict)]
         messages.append({'role': 'assistant', 'content': content or [{'type': 'text', 'text': '…'}]})
         calls = [b for b in content if b.get('type') == 'tool_use']
-        if not calls:
-            if paminnelse:
-                return _utfall(False, None, 'byggaren slutade utan att anropa klar', varv, client)
-            paminnelse = True
-            messages.append({'role': 'user', 'content': 'Fortsätt med verktygen. Avsluta med klar när ordern är provad.'})
+        if svar.get('stop_reason') == 'max_tokens':
+            # Ett avklippt svar kan bära ett halvt verktygsanrop (t.ex. en halv fil): utför inget av det.
+            avklippta += 1
+            if avklippta >= AVKLIPPTA:
+                return _utfall(False, None, f'byggarens svar klipptes vid max_tokens {avklippta} gånger', varv, client)
+            if calls:
+                messages.append({'role': 'user', 'content': [
+                    {'type': 'tool_result', 'tool_use_id': c.get('id'), 'content': AVKLIPPT, 'is_error': True} for c in calls]})
+            else:
+                messages.append({'role': 'user', 'content': AVKLIPPT})
             continue
+        if not calls:
+            paminnelser += 1
+            if paminnelser > PAMINNELSER:
+                return _utfall(False, None, 'byggaren slutade utan att anropa klar (sista svaret: '
+                               + _svarstext(content)[:200] + ')', varv, client)
+            messages.append({'role': 'user', 'content': PAMINNELSE})
+            continue
+        paminnelser = 0
         results, klar = [], None
         for c in calls:
             text, s = utfor(ws, c.get('name'), c.get('input'), sandbox=sandbox)
@@ -404,6 +424,10 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
         if klar:
             return _utfall(True, klar, None, varv, client)
     return _utfall(False, None, f'byggaren blev inte klar på {max_varv} varv', max_varv, client)
+
+
+def _svarstext(content):
+    return ' '.join(str(b.get('text') or '').strip() for b in content if b.get('type') == 'text').strip() or '(tomt)'
 
 
 def _utfall(ok, sammanfattning, orsak, varv, client):
