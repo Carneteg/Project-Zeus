@@ -164,6 +164,12 @@ def tool(name, i, **inp):
     return {'type': 'tool_use', 'id': f't{i}', 'name': name, 'input': inp}
 
 
+def text(meddelande):
+    """Meddelandets text, oavsett om innehållet är en sträng eller block (mellanlagringen gör block)."""
+    c = meddelande['content']
+    return c if isinstance(c, str) else ' '.join(str(b.get('text', b.get('content', ''))) for b in c)
+
+
 def journal(i, del_nr=1):
     return tool('write_file', i, sokvag=pb.JOURNAL, innehall=f'# Byggjournal\n\n## Del {del_nr}: Skelett\nByggt: index.html.\n')
 
@@ -190,7 +196,7 @@ class Byggaren(unittest.TestCase):
         # Verktygen och orderns mål skickas till växeln; ingen modell anges av byggaren.
         self.assertNotIn('model', v.anrop[0])
         self.assertEqual({t['name'] for t in v.anrop[0]['tools']}, {t['name'] for t in pb.TOOLS})
-        self.assertIn('Minsta sida', v.anrop[0]['messages'][0]['content'])
+        self.assertIn('Minsta sida', text(v.anrop[0]['messages'][0]))
 
     def test_nekad_skrivning_blir_ett_svar_inte_ett_avbrott(self):
         v = FakeVaxel([[tool('write_file', 1, sokvag='package.json', innehall='{}')],
@@ -213,7 +219,7 @@ class Byggaren(unittest.TestCase):
         self.assertFalse(u['klar'])
         self.assertEqual(len(v.anrop), 3)
         self.assertIn('slutade utan att anropa klar (sista svaret: hmm)', u['orsak'])
-        self.assertIn('anropa klar nu', v.anrop[1]['messages'][2]['content'])
+        self.assertIn('anropa klar nu', text(v.anrop[1]['messages'][2]))
 
     def test_text_utan_verktyg_och_sedan_klar(self):
         v = FakeVaxel([[{'type': 'text', 'text': 'Jag är klar.'}],
@@ -260,7 +266,7 @@ class Byggaren(unittest.TestCase):
                        [tool('klar', 3, sammanfattning='klart')]])
         u = pb.bygg(order(del_nr=2), v, self.ws, sandbox=None)
         self.assertTrue(u['klar'])
-        forsta = v.anrop[0]['messages'][0]['content']
+        forsta = text(v.anrop[0]['messages'][0])
         self.assertIn('Arkitektur: statisk sida.', forsta)
         self.assertIn('## Del 2:', forsta)
         self.assertIn('nekad: lägg först till avsnittet', v.anrop[1]['messages'][2]['content'][0]['content'])
@@ -273,7 +279,7 @@ class Byggaren(unittest.TestCase):
         self.assertFalse(u['klar'])
         self.assertIn('byggjournalen', u['orsak'])
         self.assertEqual(len(v.anrop), pb.JOURNAL_NEKAD + 1)
-        self.assertIn('finns inte ännu', v.anrop[0]['messages'][0]['content'])
+        self.assertIn('finns inte ännu', text(v.anrop[0]['messages'][0]))
 
     def test_blockerad_stoppar_med_orsaken(self):
         v = FakeVaxel([[tool('blockerad', 1, orsak='Klart-när kräver ändrade prov utanför sökvägarna.')]])
@@ -281,6 +287,26 @@ class Byggaren(unittest.TestCase):
         self.assertFalse(u['klar'])
         self.assertTrue(u['orsak'].startswith('byggaren stoppade: ordern går inte att bygga: Klart-när'))
         self.assertEqual(len(v.anrop), 1)
+
+    def test_samtalet_mellanlagras_utan_att_andras(self):
+        v = FakeVaxel([[tool('list_files', 1)], [journal(2)], [tool('klar', 3, sammanfattning='klart')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None)
+        self.assertTrue(u['klar'])
+        for req in v.anrop:
+            self.assertEqual(req['system'][0]['cache_control'], {'type': 'ephemeral'})
+            self.assertIn('Zeus byggare', req['system'][0]['text'])
+            brytpunkter = json.dumps(req).count('"cache_control"')
+            self.assertLessEqual(brytpunkter, 4)
+            self.assertEqual(req['messages'][0]['content'][-1]['cache_control'], {'type': 'ephemeral'})
+            if len(req['messages']) > 1:
+                self.assertEqual(req['messages'][-1]['content'][-1]['cache_control'], {'type': 'ephemeral'})
+        # Det sparade samtalet bär inga markeringar: nästa varv flyttar brytpunkten till nya sista meddelandet.
+        self.assertEqual(json.dumps(v.anrop[2]['messages'][1:-1]).count('cache_control'), 0)
+        # Kroppen följer fortfarande växelns kontrakt.
+        b = pb.Vaxel('https://x.supabase.co', 'k', workspace='projekt', task_id=U, klass='koda-liten',
+                     prompt_version='p').body({k: v.anrop[2][k] for k in ('system', 'messages', 'tools', 'max_tokens')})
+        schema = json.loads((ROOT / 'contracts' / 'vaxel' / 'request.schema.json').read_text())
+        self.assertEqual(set(b['request']) - set(schema['properties']['request']['properties']), set())
 
     def test_varven_tar_slut(self):
         v = FakeVaxel([[tool('list_files', i)] for i in range(10)], kostnad=0)
