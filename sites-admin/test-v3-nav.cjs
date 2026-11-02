@@ -46,7 +46,7 @@ const vercel = JSON.parse(read('vercel.json'));
 assert.deepEqual(vercel.redirects, [{ source: '/', destination: '/v3/', permanent: false }], '/ går till /v3/ (tillfällig omdirigering)');
 for (const k of ['/v2', '/v2/']) assert(vercel.rewrites.some((r) => r.source === k && r.destination === '/index.html'), k + ' visar den gamla sidan');
 assert(!/href="\/#/.test(html) && !/'\/#[a-z]/.test(html), 'v3 länkar inte till den gamla roten /#…');
-assert(html.includes("'/v2/#tasks'") && html.includes('href="/v2/'), 'v3 länkar till den gamla sidan på /v2/');
+assert(html.includes("'/v2/#projects'") && html.includes('href="/v2/'), 'v3 länkar till den gamla sidan på /v2/');
 const gammal = read('index.html');
 assert(gammal.includes('new URL("/v2/", window.location.href)'), 'den gamla sidans inloggningslänk leder tillbaka till /v2/');
 console.log('test-v3-nav: ok');

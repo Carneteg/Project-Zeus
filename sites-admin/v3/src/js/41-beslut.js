@@ -1,10 +1,11 @@
 // ---------- v3: Beslutskö ----------
 // Alla köer i en lista (zeus_beslutsko, 192). Ägarbeslut besvaras här med zeus_agarbeslut_svara;
-// övriga köer besvaras tills vidare där de besvaras i dag, och raden länkar dit.
+// beställningar, eskaleringar och agenternas godkännanden besvaras här via 58-leverans.js; övriga köer
+// besvaras tills vidare där de besvaras i dag, och raden länkar dit.
 const KALLA={agarbeslut:'Ägarbeslut',styrelse:'Styrelsen',godkannande:'Agentens godkännande',ide:'Idé att godkänna',leveranssteg:'Leveranssteg',bestallning:'Bygggodkännande',eskalering:'Eskalering',budget:'Budget'};
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Den gamla sidan ligger på /v2/ sedan v3 blev standard (Tobias 2026-11-02).
-const GAMMAL_PLATS={styrelse:'/v2/#projects',godkannande:'/v2/#tasks',ide:'#ideer',leveranssteg:'/v2/#ideas',bestallning:'/v2/#tasks',eskalering:'/v2/#tasks',budget:'/v2/#pengar'};
+const GAMMAL_PLATS={styrelse:'/v2/#projects',ide:'#ideer',leveranssteg:'/v2/#ideas',budget:'/v2/#pengar'};
 let beslutFilter='alla',beslutRader=[];
 function beslutKort(r){
  const niva=r.niva==='projekt'?'<span class="chip projekt">Projekt'+(r.projekt?' · '+esc(String(r.projekt).split(':')[0]):'')+'</span>':'<span class="chip zeus">Zeus · systemet</span>';
@@ -15,6 +16,8 @@ function beslutKort(r){
  if(r.kalla==='agarbeslut'){
   h+='<label class="dampad" for="k-'+esc(r.id)+'">Kommentar (valfri)</label><textarea id="k-'+esc(r.id)+'" maxlength="1000"></textarea>'
    +'<div class="rad"><button type="button" class="ja" data-svar="ja">Ja</button><button type="button" data-svar="nej">Nej</button><span class="dampad" role="status"></span></div>';
+ }else if(levBeslutKropp(r)!==null){
+  h+=levBeslutKropp(r);
  }else{
   const cellStyr=r.kalla==='leveranssteg'&&UUID_RE.test(r.project_id||'');
   const plats=cellStyr?'#projekt/'+r.project_id+'/styrning':GAMMAL_PLATS[r.kalla];
@@ -26,12 +29,14 @@ function ritaBeslut(){
  const rader=sorteraKo(beslutRader).filter(r=>beslutFilter==='alla'||r.niva===beslutFilter);
  const n=v=>beslutRader.filter(r=>v==='alla'||r.niva===v).length;
  let h='<div class="filter" role="tablist" aria-label="Filtrera">'+[['alla','Alla'],['projekt','Projekt'],['zeus','Zeus']].map(([v,t])=>'<button type="button" role="tab" data-filter="'+v+'" aria-selected="'+(beslutFilter===v)+'">'+t+' · '+n(v)+'</button>').join('')+'</div>';
+ h+='<p class="dampad" role="status" id="beslutStatus"></p>';
  h+=rader.length?rader.map(beslutKort).join(''):'<div class="tom">Inget '+(beslutFilter==='zeus'?'från Zeus':beslutFilter==='projekt'?'från projekten':'')+' väntar på dig.</div>';
+ if(beslutFilter!=='projekt')h+=ritaLevBestallningar();
  $('vy').innerHTML=h;
  const a=$('beslutAntal');if(a){a.hidden=!beslutRader.length;a.textContent=beslutRader.length;}
 }
 async function vyBeslut(){
- try{beslutRader=await lasBeslutsko();ritaBeslut();}catch(e){$('vy').innerHTML=felRuta(e);}
+ try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);beslutRader=ko;levData=lev;ritaBeslut();}catch(e){$('vy').innerHTML=felRuta(e);}
 }
 async function svaraBeslut(kort,svar){
  const id=kort.dataset.id,kommentar=kort.querySelector('textarea')?.value.trim()||null,status=kort.querySelector('[role="status"]');
