@@ -13,14 +13,14 @@
 //    Claude läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
 //    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
 const KARTA={
- migration:'197',
+ migration:'198',
  datum:'2026-11-02',
  // [kort, rubrik, text, administrera (hash), migration som införde det]
  vaningar:[
   {niva:'du',namn:'Du',text:'Ägaren. Säger ja eller nej; inget annat behövs.',delar:[
    ['bryggan','Kommandobryggan','Den här sidan (v3) och den gamla sidan: Hem, Beslutskö, Ekonomi, Portfölj, cellens Styrning och Arbetsrum.','#hem'],
    ['beslutsko','Beslutskön','Ett ställe för alla frågor: merge, drift, budget, steg upp och stoppvaktens frågor. Ditt ja verkställs.','#beslut'],
-   ['claude','Claude','Äger databasen och Kommandobryggan, granskar och driftsätter. Inget går i drift utan ditt ja.','#zeus/utveckling']],
+   ['claude','Claude','Äger databasen och Kommandobryggan, granskar och driftsätter. Läser det du skriver under Säg till Claude på varje kort och svarar där. Inget går i drift utan ditt ja.','#zeus/utveckling','198']],
    pilar:['ja eller nej','beställningar och idéer','↑ frågor, kvitton och larm']},
   {niva:'zeus',namn:'Zeus · systemet',text:'Kontrollplanet i databasen: regler, köer och pengar.',delar:[
    ['ideer','Idéflödet','Idébevakning och dina underlag → Rådet (experter och domare) → The board → idékort till dig.','#ideer'],
