@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_projekt_puls.response.v1.json",
+  "title": "RPC zeus_projekt_puls(): vad Zeus gör i varje projekt just nu (206)",
+  "description": "En rad per projekt som inte är dödat. lage: arbetar (en del byggs eller granskas), koar (nästa del står på tur), vantar (ett beslut väntar på ägaren), star_still (inget har hänt på stoppvaktens antal timmar, eller ett uppdrag ligger i felkön), klar (alla delar i den godkända planen är godkända), pausad (projektet är inte aktivt). kostnad_sek är det pågående försöket, bara när lage är arbetar.",
+  "type": "array",
+  "maxItems": 200,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["project_id", "projekt", "lage", "rubrik", "del_nr", "titel", "delar", "klara", "sedan", "kostnad_sek", "vantande_beslut", "orsak", "senaste"],
+    "properties": {
+      "project_id": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+      "projekt": {"type": "string", "maxLength": 200},
+      "lage": {"enum": ["arbetar", "koar", "vantar", "star_still", "klar", "pausad"]},
+      "rubrik": {"type": "string", "minLength": 1, "maxLength": 300},
+      "del_nr": {"type": ["integer", "null"], "minimum": 1},
+      "titel": {"type": ["string", "null"], "maxLength": 200},
+      "delar": {"type": "integer", "minimum": 0},
+      "klara": {"type": "integer", "minimum": 0},
+      "sedan": {"type": ["string", "null"]},
+      "kostnad_sek": {"type": ["number", "null"], "minimum": 0},
+      "vantande_beslut": {"type": "integer", "minimum": 0},
+      "orsak": {"type": ["string", "null"], "maxLength": 500},
+      "senaste": {
+        "type": "array",
+        "maxItems": 3,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tid", "rubrik", "detalj", "kostnad_sek"],
+          "properties": {
+            "tid": {"type": "string"},
+            "rubrik": {"type": ["string", "null"], "maxLength": 200},
+            "detalj": {"type": ["string", "null"], "maxLength": 200},
+            "kostnad_sek": {"type": ["number", "null"]}
+          }
+        }
+      }
+    }
+  }
+}

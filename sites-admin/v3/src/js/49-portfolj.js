@@ -189,8 +189,8 @@ function pfVisa(html){
  else if(l)vy.querySelector?.('tr[data-pf-projekt="'+l+'"] a')?.focus?.();
 }
 async function vyPortfolj(){
- pfData=await lasPortfolj();
- pfVisa(ritaPortfolj(pfData));
+ [pfData]=await Promise.all([lasPortfolj(),lasPuls()]);
+ pfVisa(pulsLista()+ritaPortfolj(pfData));
 }
 
 // ---- Byggkarta (28, med 14a utvLage och 24a projektUtvecklingPoster) ----
@@ -242,7 +242,7 @@ async function vyByggkarta(){$('vy').innerHTML=ritaByggkarta(await lasByggkarta(
 
 document.addEventListener('click',e=>{
  const f=e.target?.closest?.('[data-pf-filter]');
- if(f){if(Object.hasOwn(PF_FILTER,f.dataset.pfFilter)&&pfData){pfFilter=f.dataset.pfFilter;pfVisa(ritaPortfolj(pfData));}return;}
+ if(f){if(Object.hasOwn(PF_FILTER,f.dataset.pfFilter)&&pfData){pfFilter=f.dataset.pfFilter;pfVisa(pulsLista()+ritaPortfolj(pfData));}return;}
  // Länken i namnet navigerar själv; resten av raden öppnar samma projektcell.
  if(e.target?.closest?.('a[href]'))return;
  const rad=e.target?.closest?.('tr[data-pf-projekt]');
