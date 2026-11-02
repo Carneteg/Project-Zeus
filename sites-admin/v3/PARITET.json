@@ -180,7 +180,7 @@
    "ny": "#fraga",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "chat.rost",
@@ -189,7 +189,7 @@
    "ny": "#fraga",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "ideer.uppladdning",

@@ -113,7 +113,7 @@ Deno.serve(async (req: Request) => {
         request: {
           system: cellSystemPrompt(systemPrompt(input.contexts, missing), extra),
           messages: [{ role: "user", content: prompt }],
-          max_tokens: 1600,
+          max_tokens: 900,
         },
       }),
     });
