@@ -98,7 +98,7 @@
    "ny": "#projekt/arbetsrum",
    "niva": "projekt",
    "skiva": 5,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "uppdrag.lista",
@@ -107,7 +107,7 @@
    "ny": "#projekt/arbetsrum",
    "niva": "projekt",
    "skiva": 5,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "uppdrag.avbryt",
@@ -116,7 +116,7 @@
    "ny": "#projekt/arbetsrum",
    "niva": "projekt",
    "skiva": 5,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "uppdrag.budget",
@@ -459,7 +459,7 @@
    "ny": "#projekt/arbetsrum",
    "niva": "projekt",
    "skiva": 5,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.kor-igen",
@@ -477,7 +477,7 @@
    "ny": "#projekt/arbetsrum",
    "niva": "projekt",
    "skiva": 5,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.mal",
@@ -504,7 +504,7 @@
    "ny": "#projekt/arbetsrum",
    "niva": "projekt",
    "skiva": 5,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.byggplan",
