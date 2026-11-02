@@ -3,7 +3,8 @@
 // övriga köer besvaras tills vidare där de besvaras i dag, och raden länkar dit.
 const KALLA={agarbeslut:'Ägarbeslut',styrelse:'Styrelsen',godkannande:'Agentens godkännande',ide:'Idé att godkänna',leveranssteg:'Leveranssteg',bestallning:'Bygggodkännande',eskalering:'Eskalering',budget:'Budget'};
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const GAMMAL_PLATS={styrelse:'/#projects',godkannande:'/#tasks',ide:'#ideer',leveranssteg:'/#ideas',bestallning:'/#tasks',eskalering:'/#tasks',budget:'/#pengar'};
+// Den gamla sidan ligger på /v2/ sedan v3 blev standard (Tobias 2026-11-02).
+const GAMMAL_PLATS={styrelse:'/v2/#projects',godkannande:'/v2/#tasks',ide:'#ideer',leveranssteg:'/v2/#ideas',bestallning:'/v2/#tasks',eskalering:'/v2/#tasks',budget:'/v2/#pengar'};
 let beslutFilter='alla',beslutRader=[];
 function beslutKort(r){
  const niva=r.niva==='projekt'?'<span class="chip projekt">Projekt'+(r.projekt?' · '+esc(String(r.projekt).split(':')[0]):'')+'</span>':'<span class="chip zeus">Zeus · systemet</span>';
