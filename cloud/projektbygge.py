@@ -381,6 +381,34 @@ TOOLS = [
 ]
 
 
+CACHE = {'type': 'ephemeral'}
+
+
+def _block_med_cache(content):
+    """Innehållet som en blocklista där sista blocket bär en cache-brytpunkt (kopia, originalet ändras inte)."""
+    if isinstance(content, str):
+        return [{'type': 'text', 'text': content, 'cache_control': CACHE}]
+    blocks = [dict(b) if isinstance(b, dict) else b for b in content]
+    if blocks and isinstance(blocks[-1], dict):
+        blocks[-1]['cache_control'] = CACHE
+    return blocks
+
+
+def cachad_forfragan(messages):
+    """(system, messages) med mellanlagring: Anthropic läser då det som redan skickats till en tiondel av
+    priset i stället för att ta betalt fullt för hela samtalet vid varje varv (Polymorphic Del 2, 2026-11-02:
+    20 anrop med Opus kostade 50 kr, 0 token ur cachen). Tre brytpunkter av högst fyra: systemprompten
+    (med verktygen före sig), första meddelandet (ordern och byggjournalen) och det senaste meddelandet.
+    Samtalet som byggaren sparar ändras inte. Andra leverantörer i växeln ignorerar markeringen."""
+    system = [{'type': 'text', 'text': SYSTEM, 'cache_control': CACHE}]
+    ut = list(messages)
+    if ut:
+        ut[0] = {**ut[0], 'content': _block_med_cache(ut[0]['content'])}
+    if len(ut) > 1:
+        ut[-1] = {**ut[-1], 'content': _block_med_cache(ut[-1]['content'])}
+    return system, ut
+
+
 def _kort(messages):
     """Håller samtalet under MAX_KONTEXT genom att korta de äldsta verktygssvaren."""
     def storlek():
@@ -444,7 +472,8 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
         if now() > slut:
             return _utfall(False, None, 'tidsgränsen för bygget', varv - 1, client)
         _kort(messages)
-        svar = client.create(system=SYSTEM, messages=messages, tools=TOOLS,
+        system, cachade = cachad_forfragan(messages)
+        svar = client.create(system=system, messages=cachade, tools=TOOLS,
                              max_tokens=MAX_TOKENS[order['klass']])
         content = [b for b in svar['content'] if isinstance(b, dict)]
         messages.append({'role': 'assistant', 'content': content or [{'type': 'text', 'text': '…'}]})
