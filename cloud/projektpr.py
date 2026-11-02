@@ -31,6 +31,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from cloud import github_app  # noqa: E402
 from cloud import projektbygge as pb  # noqa: E402
+from cloud import forbedomning as fbm  # noqa: E402
 
 KORNING = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')
 SHA = re.compile(r'^[0-9a-f]{40}$')
@@ -46,7 +47,8 @@ class Avbruten(Exception):
 
 # ---------------------------------------------------------------- databasen
 
-RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_granskad', 'zeus_moln_klar')
+RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_granskad', 'zeus_moln_klar',
+       'zeus_byggorder_forbedomning_underlag', 'zeus_byggorder_forbedomning_spara', 'zeus_forsok_logga')
 
 
 class Databas:
@@ -257,7 +259,7 @@ def changed_entries(gitdir, wt, base, run=subprocess.run):
 
 
 def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=https_request,
-              sandbox=pb.run_in_sandbox, run=subprocess.run, sleep=time.sleep):
+              sandbox=pb.run_in_sandbox, run=subprocess.run, sleep=time.sleep, forbedom=None):
     """Hela ordern. Returnerar ett utfall {'steg', 'ok', 'text', ...}. Kastar ByggFel när ordern
     inte kunde lämnas in (då lämnas den tillbaka som planerad via uppdragets fel)."""
     repo, slug = order['repo'], order['slug']
@@ -274,8 +276,20 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     (wt / pb.ORDERFIL).write_text(pb.order_md(order), encoding='utf-8')
 
     ws = pb.Arbetskatalog(wt, order['sokvagar'])
+    # 203: förbedömningen väljer byggare (eller stoppar bygget) innan byggaren startar.
+    tidigare = None
+    if forbedom is not None:
+        fb = forbedom(order, ws)
+        if fb is not None:
+            if not fb.get('bygg'):
+                raise pb.ByggFel(fbm.stopptext(fb))
+            if fb.get('klass') in pb.KLASSER:
+                order['klass'] = fb['klass']
+            if fb.get('leverantor') and fb.get('modell'):
+                order['bygg'] = {'leverantor': fb['leverantor'], 'modell': fb['modell']}
+            tidigare = fb.get('tidigare')
     byggare = vaxel_factory(order['klass'], 'zeus_projektbygge_v1')
-    utfall = pb.bygg(order, byggare, ws, sandbox=sandbox)
+    utfall = pb.bygg(order, byggare, ws, sandbox=sandbox, tidigare=tidigare)
     kostnad = utfall['kostnad_sek']
     if not utfall['klar']:
         raise pb.ByggFel(utfall['orsak'])
@@ -348,6 +362,7 @@ def main(env=None, *, make_client=None):
         print('Körningen stoppades före start')
         return 0
     utfall, orsak, code = 'klar', None, 0
+    forsok = None  # 203: försöket loggas i zeus_forsok när körningen slutar
     try:
         try:
             varde = db.installning('projekt.github_org')  # jsonb-text, till exempel "zeus-projekt"
@@ -363,24 +378,36 @@ def main(env=None, *, make_client=None):
                 return pb.Vaxel(env['SUPABASE_URL'].strip(), env['SUPABASE_SERVICE_ROLE_KEY'].strip(),
                                 workspace='projekt', task_id=order['task_id'], klass=klass,
                                 prompt_version=prompt_version)
+            def forbedom(o, ws):
+                return fbm.forbedom(o, ws, vaxel_factory('klassa', fbm.PROMPT_VERSION), db)
             with tempfile.TemporaryDirectory(prefix='zeus-bygg-') as tmp:
                 res = run_order(order, db=db, tokens=tokens, vaxel_factory=vaxel_factory, workroot=tmp,
-                                run_id=run_id)
+                                run_id=run_id, forbedom=forbedom)
             db.avsluta_uppdrag(order['task_id'], True, res['text'])
+            forsok = ('godkand' if res['ok'] else 'underkand', None if res['ok'] else res['motivering'], res['motivering'])
             print(res['text'][:500])
         except (pb.ByggFel, github_app.AppTokenError) as e:
             utfall, orsak, code = 'misslyckad', 'bygge_fel', 1
             db.avsluta_uppdrag(order['task_id'], False, f'Bygget stoppades: {e}')
+            forsok = ('stoppad' if str(e).startswith('Förbedömningen') else 'fel', f'Bygget stoppades: {e}', None)
             print(f'Bygget stoppades: {e}', file=sys.stderr)
     except Avbruten:
         utfall, orsak, code = 'avbruten', 'avbruten', 130
         db.avsluta_uppdrag(order['task_id'], False, 'Körningen avbröts av GitHub.')
+        forsok = ('fel', 'Körningen avbröts av GitHub.', None)
     except Exception as e:  # noqa: BLE001  ett okänt fel får aldrig lämna körningen öppen
         utfall, orsak, code = 'misslyckad', 'runtime_fel', 1
         db.avsluta_uppdrag(order['task_id'], False, f'Oväntat fel i byggflödet: {type(e).__name__}')
+        forsok = ('fel', f'Oväntat fel i byggflödet: {type(e).__name__}', None)
         print(f'Oväntat fel: {type(e).__name__}', file=sys.stderr)
     finally:
         sekunder = max(0, min(86400, int(time.monotonic() - began)))
+        if forsok is not None:
+            try:
+                db.rpc('zeus_forsok_logga', {'p_task': order['task_id'], 'p_utfall': fbm.forsok_utfall(
+                    order, resultat=forsok[0], fel=forsok[1], sammanfattning=forsok[2], sekunder=sekunder)})
+            except Exception as e:  # noqa: BLE001  loggen får aldrig lämna körningen öppen
+                print(f'Försöket kunde inte loggas ({type(e).__name__})', file=sys.stderr)
         db.rpc('zeus_moln_klar', {'p_korning': korning, 'p_utfall': utfall, 'p_sekunder': sekunder,
                                   'p_orsak': orsak})
     return code

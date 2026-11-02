@@ -15,6 +15,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from cloud import projektpr as pp  # noqa: E402
 from cloud import projektbygge as pb  # noqa: E402
+from cloud import forbedomning as fbm  # noqa: E402
 from cloud.test_projektbygge import FakeVaxel, order, tool, journal as journal_anrop  # noqa: E402
 
 URL = 'https://github.com/zeus-projekt/polymorphic.git'
@@ -208,6 +209,97 @@ class Flodet(unittest.TestCase):
         self.assertEqual(len(self.tokens), 1)  # publiceringens nyckel hämtades aldrig
 
 
+BED = {'typ': 'kod', 'svarighet': 'medel', 'min_niva': 2, 'tokens_in': 900000, 'tokens_out': 40000, 'minuter': 8, 'risk_tid': 'medel',
+       'dela': False, 'delningsforslag': [], 'motivering': 'En normal del med tester; Sonnet räcker.'}
+
+
+class Forbedomningen(Flodet):
+    """203: förbedömningen före bygget."""
+
+    def test_svaret_tolkas_och_ogiltiga_svar_avvisas(self):
+        ok = {'content': [{'type': 'text', 'text': 'Här:\n```json\n' + json.dumps(BED) + '\n```'}]}
+        self.assertEqual(fbm.tolka(ok)['min_niva'], 2)
+        for andrat in ({'risk_tid': 'okand'}, {'min_niva': 4}, {'min_niva': 0}, {'svarighet': 3}, {'typ': 'film'},
+                       {'dela': 'nej'}, {'motivering': 'kort'}):
+            with self.subTest(andrat=andrat):
+                self.assertIsNone(fbm.tolka({'content': [{'type': 'text', 'text': json.dumps({**BED, **andrat})}]}))
+        self.assertIsNone(fbm.tolka({'content': [{'type': 'text', 'text': 'inget json'}]}))
+        utan = dict(BED)
+        del utan['tokens_in']
+        self.assertIsNone(fbm.tolka({'content': [{'type': 'text', 'text': json.dumps(utan)}]}))
+
+    def test_forbedom_sparar_och_ar_aldrig_ett_tekniskt_stopp(self):
+        class Db:
+            def __init__(self):
+                self.rpcs = []
+
+            def rpc(self, name, args):
+                self.rpcs.append((name, args))
+                if name == 'zeus_byggorder_forbedomning_underlag':
+                    return {'kvar_sek': 100, 'risk': ['data'],
+                            'forsok': [{'modell': 'anthropic/claude-opus-5-5', 'niva': 3, 'resultat': 'fel',
+                                        'felsignatur': 'tidsgrans', 'sammanfattning': 'mätningen tog för lång tid'}],
+                            'modeller': [{'modell': 'openai/codex', 'niva': 4, 'vag': 'agent', 'kan_valjas': False}]}
+                return {'bygg': True, 'klass': 'koda-stor'}
+        ws = pb.Arbetskatalog(self.work, ['index.html'])
+        (self.work / 'index.html').write_text('<h1>x</h1>')
+        db = Db()
+        v = FakeVaxel([[{'type': 'text', 'text': json.dumps(BED)}]])
+        self.assertEqual(fbm.forbedom(order(), ws, v, db), {'bygg': True, 'klass': 'koda-stor'})
+        prompt = v.anrop[0]['messages'][0]['content']
+        for del_ in ('tidsgrans', 'mätningen tog för lång tid', 'openai/codex', 'index.html', 'Kvar av orderns budget: 100',
+                     'Risk ur sökvägarna: data'):
+            self.assertIn(del_, prompt)
+        self.assertEqual(db.rpcs[-1], ('zeus_byggorder_forbedomning_spara', {'p_task': order()['task_id'], 'p_bedomning': BED}))
+
+        class Trasig:
+            def create(self, **req):
+                raise pb.ByggFel('växeln svarade inte')
+        self.assertIsNone(fbm.forbedom(order(), ws, Trasig(), db))
+        self.assertIsNone(fbm.forbedom(order(), ws, FakeVaxel([[{'type': 'text', 'text': 'vet inte'}]]), db))
+
+    def test_stopp_bygger_inget_och_valet_styr_byggaren(self):
+        stopp = {'bygg': False, 'orsak': 'delen bör delas: mätningen tar för lång tid',
+                 'delningsforslag': [{'titel': '4a', 'mal': 'Mätbänken på liten graf'}]}
+        byggare = FakeVaxel([[tool('klar', 1, sammanfattning='x')]])
+        with self.assertRaises(pb.ByggFel) as cm:
+            pp.run_order(order(), db=FakeDb(), tokens=self.token, vaxel_factory=lambda k, p: byggare,
+                         workroot=self.work / 'r', run_id=1, request=FakeGitHub(), run=self.run_git,
+                         sleep=lambda s: None, forbedom=lambda o, ws: stopp)
+        self.assertTrue(str(cm.exception).startswith('Förbedömningen stoppade bygget: delen bör delas'))
+        self.assertIn('1. 4a: Mätbänken på liten graf', str(cm.exception))
+        self.assertEqual(byggare.anrop, [])
+        self.assertEqual(len(self.tokens), 1)  # ingen publiceringsnyckel
+
+        klasser, byggare2 = [], FakeVaxel([[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
+                                           [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]])
+
+        def fabrik(klass, pv):
+            klasser.append(klass)
+            if klass == 'granska':
+                return FakeVaxel([[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
+                                    'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.'}}]])
+            return byggare2
+        o = order()
+        res = pp.run_order(o, db=FakeDb(), tokens=self.token, vaxel_factory=fabrik, workroot=self.work / 'r2',
+                           run_id=2, request=FakeGitHub(), sandbox=lambda root, cmd, **k: (0, 'ok'), run=self.run_git,
+                           sleep=lambda s: None, forbedom=lambda o, ws: {'bygg': True, 'klass': 'koda-stor',
+                                                                         'leverantor': 'anthropic', 'modell': 'claude-opus-5-5',
+                                                                         'tidigare': 'försök 7: ci_rod – testet saknades'})
+        self.assertTrue(res['ok'])
+        self.assertEqual(klasser[0], 'koda-stor')
+        self.assertEqual(o['bygg'], {'leverantor': 'anthropic', 'modell': 'claude-opus-5-5'})
+        # Byggaren får en kort sammanfattning av tidigare försök, inte hela historiken.
+        forsta = byggare2.anrop[0]['messages'][0]['content']
+        forsta = forsta if isinstance(forsta, str) else ' '.join(str(b.get('text', '')) for b in forsta)
+        self.assertIn('Tidigare försök med ordern (kort)', forsta)
+        self.assertIn('ci_rod – testet saknades', forsta)
+
+    def test_databasen_tillater_forbedomningens_anrop(self):
+        for namn in ('zeus_byggorder_forbedomning_underlag', 'zeus_byggorder_forbedomning_spara', 'zeus_forsok_logga'):
+            self.assertIn(namn, pp.RPC)
+
+
 class GitHubKlienten(unittest.TestCase):
     def test_aldrig_carneteg(self):
         for repo in ('Carneteg/Project-Zeus', 'carneteg/x', 'a/../b'):
@@ -289,6 +381,13 @@ class Main(unittest.TestCase):
         self.assertEqual(upd[0][2]['status'], 'failed')
         klar = [x for x in log if x[1] == 'zeus_moln_klar'][0][2]
         self.assertEqual((klar['p_utfall'], klar['p_orsak']), ('misslyckad', 'bygge_fel'))
+        # 203: försöket loggas med resultat, modell och fel innan körningen avslutas.
+        namn = [x[1] for x in log if x[0] == 'rpc']
+        self.assertLess(namn.index('zeus_forsok_logga'), namn.index('zeus_moln_klar'))
+        f = [x for x in log if x[1] == 'zeus_forsok_logga'][0][2]
+        self.assertEqual((f['p_task'], f['p_utfall']['resultat'], f['p_utfall']['modell']),
+                         (order()['task_id'], 'fel', 'claude-sonnet-5-5'))
+        self.assertIn('Bygget stoppades', f['p_utfall']['fel'])
 
     def test_utan_organisation_stoppas_bygget(self):
         c, log = self.client(order(), org='')

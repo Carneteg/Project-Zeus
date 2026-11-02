@@ -168,7 +168,8 @@
     "130",
     "131",
     "132",
-    "202"
+    "202",
+    "203"
   ],
   "driftordning": {
     "131": "Före installation måste även claim_specific_task_ws i migration 158 få samma zeus_uppdrag_projekt_saknas-villkor; annars får 131 inte installeras i drift. Om 172 är installerad ska även zeus_moln_nasta_uppdrag få samma villkor, annars begärs och betalas molnkörningar för uppdrag som inte kan claimas.",
@@ -219,6 +220,7 @@
     "199": "Kör efter 198. Zeus väljer modell efter uppgiften: Fable 5.1 får pris, koda-stor får Opus 5.5, Fable 5.1 och Sonnet 5.5 före Kimi K3. zeus_byggorder_bedom_klass bedömer delens storlek; zeus_byggorder_modellfel och triggern zeus_modellbyte_vid_fel byter till en annan, starkare modell när ett försök misslyckas (också budgetstopp), aldrig när byggaren säger att ordern inte går att bygga. zeus_byggorder_valj_auto och zeus_sjalvlakning ersätts. Byggjournalen och verktyget blockerad i cloud/projektbygge.py gäller från merge. Självtest zeus_selftest_modellval_uppgift 5/5.",
     "200": "Kör efter 199. Vid budgetstopp byter Zeus aldrig till en dyrare modell: zeus_modellbyte_vid_fel sätter en prisgräns (orderns modells pris per miljon utdatatoken) som zeus_byggorder_valj_auto respekterar; finns ingen oprövad modell som inte är dyrare behåller ordern sin modell och stoppvakten frågar ägaren. Inga data ändras. zeus_selftest_modellval_uppgift (199) ersätts och ger 6/6; utan prisgränsen 5/6.",
     "201": "Kör efter 200. Budget per modell: prognos per modell för varje byggorder (tokenåtgång ur växelns logg gånger dagens pris, 70 % till cachepris, 25 % marginal), månadstak per modell (zeus_modell_budget, zeus_modell_budget_satt för ägaren) och modellvalet tar bara modeller som ryms i orderns återstående budget och i taket; ryms ingen får ägaren en fråga (fragat_av modellbudget). Vyn zeus_modell_budget_status. Testhjälpen (190) och 190:s modellvalsprov slår av budgetkontrollen i provets transaktion. Självtest zeus_selftest_modellbudget 5/5; utan kontrollen 3/5.",
-    "202": "Rättelse av stoppvaktens kostnadstext (197): zeus_uppdrag_kostnad_sek tar det större av cost_sek och växelns logg (klara anrop). zeus_stoppvakt() oförändrad utom kostnadsraden. Självtest zeus_selftest_stoppvakt_kostnad 3/3. Inga data ändras."
+    "202": "Rättelse av stoppvaktens kostnadstext (197): zeus_uppdrag_kostnad_sek tar det större av cost_sek och växelns logg (klara anrop). zeus_stoppvakt() oförändrad utom kostnadsraden. Självtest zeus_selftest_stoppvakt_kostnad 3/3. Inga data ändras.",
+    "203": "Kör efter 202. Förbedömning, eskaleringstrappa, försökslogg, autonomitrappa och beslutsformat (docs/zeus/UPPDRAG.md). zeus_modell_formaga (nivå 1–3, api eller agent), zeus_byggorder_forbedomning och zeus_byggorder_forbedomning_spara (trappan: billigast per godkänt resultat på trappsteget, två underkända på samma nivå ger nästa, samma felsignatur två gånger på olika nivåer stoppar; delning, tidsgräns och budget stoppar med ett beslut), zeus_forsok och zeus_forsok_logga, zeus_autonomi (A/B/C, höjs efter 10 godkända inom 25 %, sänks vid budgetöverskridande, ägaren låser), zeus_sjalvandring (ångra), zeus_agarbeslut får rekommendation, risk, alternativ och bunt (zeus_agarbeslut_skapa_v2). Modellbytet (200) och stoppvakten (202) lämnar en förbedömd order åt trappan. Molnbygget (cloud/forbedomning.py, projektpr.py) använder det från merge; före driften faller förbedömningen tillbaka till orderns modellval. Självtest zeus_selftest_forbedomning 9/9."
   }
 }

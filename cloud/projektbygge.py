@@ -459,12 +459,16 @@ def utfor(ws, name, args, *, sandbox=run_in_sandbox):
         return f'nekad: {e}', None
 
 
-def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=time.monotonic, deadline_s=900):
+def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=time.monotonic, deadline_s=900,
+         tidigare=None):
     """Kör byggaren tills den anropar klar, budgeten tar slut, varven tar slut eller tiden går ut.
     Returnerar {'klar': bool, 'sammanfattning', 'orsak', 'varv', 'kostnad_sek'}."""
     slut = now() + deadline_s
     fore = journal_text(ws)
-    messages = [{'role': 'user', 'content': order_md(order) + journal_md(order, fore) + '\nBörja med att läsa repot.'}]
+    # 203: en kort sammanfattning av vad som gått fel i tidigare försök (inte hela historiken).
+    fore_forsok = ('\n## Tidigare försök med ordern (kort)\n' + str(tidigare)[:1500] + '\nUndvik samma fel.\n') if tidigare else ''
+    messages = [{'role': 'user', 'content': order_md(order) + journal_md(order, fore) + fore_forsok
+                 + '\nBörja med att läsa repot.'}]
     paminnelser = avklippta = journal_nekad = 0
     for varv in range(1, max_varv + 1):
         if client.total_sek >= float(order['budget_sek']):
