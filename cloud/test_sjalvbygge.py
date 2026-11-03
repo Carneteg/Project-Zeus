@@ -98,7 +98,7 @@ class Sparren(unittest.TestCase):
 
     def test_tillatna_mappar(self):
         for p in ('sites-admin/src/oversikt.js', 'sites-admin/v3/index.html', 'docs/plan/SJALVBYGGE.md',
-                  'cloud/aterstall.py', 'cloud/test_aterstall.py', 'tests/test_agarbeslut.py', 'docs/zeus/builds/11111111-2222-4333-8444-555555555555.md'):
+                  'cloud/aterstall.py', 'cloud/test_aterstall.py', 'tests/test_agarbeslut.py', 'docs/zeus/builds/11111111-bbbb-4333-8444-555555555555.md'):
             with self.subTest(p=p):
                 self.assertTrue(sv.tillaten(p))
         self.assertTrue(sv.provad(['docs/a.md', 'cloud/b.py']))
@@ -184,14 +184,14 @@ class Flodet(unittest.TestCase):
         args = [a for n, a in db.rpcs if n == 'zeus_sjalv_granskad'][0]
         self.assertEqual((args['p_order'], args['p_pr'], args['p_head']), (order()['order_id'], 7, res['head']))
         # Grenen zeus/s-<order>-<run> mot main; ORDER.md finns aldrig i PR:en; main är orörd.
-        self.assertEqual(sorted(self.branch_files()), ['docs/plan/sjalv.md', 'docs/zeus/builds/11111111-2222-4333-8444-555555555555.md'])
+        self.assertEqual(sorted(self.branch_files()), ['docs/plan/sjalv.md', 'docs/zeus/builds/11111111-bbbb-4333-8444-555555555555.md'])
         pulls = [b for m, p, b in gh.anrop if m == 'POST' and p == '/repos/Carneteg/Project-Zeus/pulls']
         self.assertEqual((pulls[0]['head'], pulls[0]['base']), ('zeus/s-11111111-123', 'main'))
         main = subprocess.run(['git', '--git-dir', str(self.bare), 'rev-parse', 'main'], capture_output=True, text=True).stdout
         self.assertEqual(main.strip(), self.main)
         # Spärren prövade ändringarna före commit och den slutliga diffen före push; provet kördes.
         self.assertEqual(len(self.vakter), 2)
-        self.assertEqual(sorted(self.vakter[1]), ['docs/plan/sjalv.md', 'docs/zeus/builds/11111111-2222-4333-8444-555555555555.md'])
+        self.assertEqual(sorted(self.vakter[1]), ['docs/plan/sjalv.md', 'docs/zeus/builds/11111111-bbbb-4333-8444-555555555555.md'])
         self.assertEqual(len(self.prov), 1)
         self.assertEqual(self.tokens, [dict(github_app.BUILD_READ_PERMISSIONS), dict(github_app.PUBLISH_PERMISSIONS)])
 

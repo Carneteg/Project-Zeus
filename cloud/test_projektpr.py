@@ -135,7 +135,7 @@ class Flodet(unittest.TestCase):
         # Grenen finns i projektrepot med Zeus ORDER.md och byggarens fil, inget annat.
         files = subprocess.run(['git', '--git-dir', str(self.bare), 'show', '--name-only', '--format=',
                                 'refs/heads/zeus/p-polymorphic-123'], capture_output=True, text=True).stdout.split()
-        self.assertEqual(sorted(files), ['ORDER.md', 'docs/zeus/BYGGJOURNAL.md', 'index.html'])
+        self.assertEqual(sorted(files), ['ORDER.md', 'docs/zeus/builds/11111111-bbbb-4333-8444-555555555555.md', 'index.html'])
         main = subprocess.run(['git', '--git-dir', str(self.bare), 'rev-parse', 'main'], capture_output=True, text=True).stdout
         self.assertNotEqual(main.strip(), res['head'])  # aldrig en push till main; merge sker via PR:en
         # Läsnyckeln först, sedan publiceringens; inget administration.
@@ -682,7 +682,7 @@ class Workflowet(unittest.TestCase):
     def test_grindar_i_flodet(self):
         src = (ROOT / '.github' / 'workflows' / 'zeus-project-build.yml').read_text()
         self.assertIn("github.ref == 'refs/heads/main' && github.run_attempt == 1", src)
-        self.assertIn('group: zeus-cloud-executor', src)  # en exekverare åt gången, som molnkörningen
+        self.assertIn('group: zeus-build-${{ inputs.korning_id }}', src)  # en exekverare åt gången, som molnkörningen
         self.assertIn('timeout-minutes: 240', src)  # 207: högsta godkända tid 200 min plus CI och granskning
         self.assertIn('persist-credentials: false', src)
         for line in src.splitlines():
