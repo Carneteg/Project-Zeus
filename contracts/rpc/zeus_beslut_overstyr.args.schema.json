@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_beslut_overstyr.args.v1.json",
+  "title": "RPC zeus_beslut_overstyr(): ägaren överstyr en förbedömning eller en byggorder (210)",
+  "description": "Bara ägaren (is_admin). p_kalla forbedomning (p_id = förbedömningens id) eller byggorder (p_id = orderns id). p_nytt har minst ett av: leverantor och modell (tillsammans, en modell i zeus_modell_formaga med vag api), godkand_min (1–180) och dela (sant eller falskt). Nästa förbedömning och nästa försök på delen följer ägarens val; rättningar ärver det. Budget, tak, anropbarhet och granskare från en annan leverantör kontrolleras som förut. Historiken ändras inte: överstyrningen loggas med fran och till, och ett tidigare val för ordern slås ihop och ersätts (ersatt_av). En godkänd del kan inte överstyras.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_kalla",
+    "p_id",
+    "p_nytt",
+    "p_orsak"
+  ],
+  "properties": {
+    "p_kalla": {
+      "enum": [
+        "forbedomning",
+        "byggorder"
+      ]
+    },
+    "p_id": {
+      "type": "string",
+      "pattern": "^([1-9][0-9]{0,17}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+    },
+    "p_nytt": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "leverantor": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "modell": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "godkand_min": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 180
+        },
+        "dela": {
+          "type": "boolean"
+        }
+      },
+      "dependentRequired": {
+        "leverantor": [
+          "modell"
+        ],
+        "modell": [
+          "leverantor"
+        ]
+      }
+    },
+    "p_orsak": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 2000
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_projekt_ateruppta.response.v1.json",
+  "title": "RPC zeus_projekt_ateruppta(): svar",
+  "description": "nasta_order är en ny order, eller null om en order redan väntar eller planen är klar.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "overstyrning_id",
+    "project_id",
+    "lage",
+    "nasta_order"
+  ],
+  "properties": {
+    "overstyrning_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "lage": {
+      "const": "aktiv"
+    },
+    "nasta_order": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+  }
+}
