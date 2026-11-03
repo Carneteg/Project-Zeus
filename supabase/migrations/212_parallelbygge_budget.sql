@@ -77,14 +77,14 @@ revoke all on function zeus_sjalvbygge_effektiv_budget() from public, anon, auth
 -- Behåll 211:s synliga cellbudget 500 kr för bakåtkompatibilitet. Den faktiska kvarvarande budgeten
 -- använder däremot 250 kr tills den första piloten har verifierad SHA; därmed stoppas även rättningsförsök.
 create or replace function zeus_byggplan_kvar(p_projekt uuid)
-returns numeric language sql stable security definer set search_path = public as $
+returns numeric language sql stable security definer set search_path = public as '
   select coalesce(
            case when exists (select 1 from zeus_projekt_infra i where i.project_id = p_projekt and i.sjalv)
                 then zeus_sjalvbygge_effektiv_budget()
                 else zeus_projekt_bygg_budget(p_projekt) end,
            0)
        - zeus_projekt_forbrukat(p_projekt) - zeus_projekt_reserverat(p_projekt)
-$;
+';
 
 -- Planen och all faktisk reservation/förbrukning använder samma effektiva tak.
 create or replace function zeus_sjalvbygge_plan_budget_guard()
