@@ -161,4 +161,9 @@ def forsok_utfall(order, *, resultat, fel=None, sammanfattning=None, sekunder=0,
           'steg': h.get('steg'), 'verktyg': h.get('verktyg') or {}, 'granskare': h.get('granskare'), 'tak': h.get('tak')}
     if resultat in ('godkand', 'underkand') and isinstance(h.get('kriterier'), list):
         ut['kriterier'] = h['kriterier']
+    # 209: PR, exakt head och projektets prov (gröna, röda, var de syns) för tidslinjen. Saknas när bygget
+    # stoppades innan en PR öppnades; databasen före 209 bortser från fälten.
+    for nyckel in ('pr_nummer', 'head_sha', 'tester'):
+        if h.get(nyckel) is not None:
+            ut[nyckel] = h[nyckel]
     return ut
