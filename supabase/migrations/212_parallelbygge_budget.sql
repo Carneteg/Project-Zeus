@@ -76,7 +76,7 @@ revoke all on function zeus_sjalvbygge_effektiv_budget() from public, anon, auth
 
 -- 211:s budgetfunktion, med den effektiva pilotbudgeten som faktiskt förbrukningstak för Zeus egen cell.
 create or replace function zeus_projekt_bygg_budget(p_projekt uuid)
-returns numeric language sql stable security definer set search_path = public as $
+returns numeric language sql stable security definer set search_path = public as $$
   select coalesce(
     (select m.budget_bygge_sek + coalesce((select sum(h.belopp_sek) from zeus_projekt_budgethojningar h
                                            where h.project_id = m.project_id), 0)
@@ -84,7 +84,7 @@ returns numeric language sql stable security definer set search_path = public as
     (select zeus_sjalvbygge_effektiv_budget()
        from zeus_projekt_infra i
       where i.project_id = p_projekt and i.sjalv and i.repo = 'Carneteg/Project-Zeus'))
-$;
+$$;
 revoke execute on function zeus_projekt_bygg_budget(uuid) from public, anon, authenticated;
 grant execute on function zeus_projekt_bygg_budget(uuid) to service_role;
 
@@ -287,7 +287,7 @@ create trigger zeus_moln_z_parallel_guard before insert on zeus_moln_korningar
 -- Byggspecifik hinderkontroll: samma säkerhetsgrindar som 172, men andra byggkörningar är tillåtna.
 -- Budgeten reserverar värsta fall för varje aktiv byggkörning plus den som nu ska begäras/startas.
 create or replace function zeus_moln_bygghinder(p_egen uuid default null)
-returns text language plpgsql stable security definer set search_path = public as $
+returns text language plpgsql stable security definer set search_path = public as $$
 declare
   v_tak numeric := coalesce((zeus_installning('moln.tak_sek_per_manad') #>> '{}')::numeric, 0);
   v_ore numeric := coalesce((zeus_installning('moln.ore_per_minut') #>> '{}')::numeric, 0);
