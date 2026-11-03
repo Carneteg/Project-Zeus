@@ -339,7 +339,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     prov(arbetskatalog) kör provet före commit; bevis=None tar inga skärmdumpar."""
     repo, slug = order['repo'], order['slug']
     journal = pb.journal_path(order)
-    arbetsvagar = [*order['sokvagar'], journal]
+    orderfil = pb.order_path(order)
+    arbetsvagar = [*order['sokvagar'], journal, orderfil]
     github = github or GitHub
     wt, gitdir = Path(workroot) / 'w', Path(workroot) / 'git'
     wt.mkdir(parents=True)
@@ -393,13 +394,14 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     if not utfall['klar']:
         raise pb.ByggFel(utfall['orsak'])
 
-    # Ordern i koden: Zeus ORDER.md skrivs om, och allt prövas igen mot sökvägarna.
+    # Root-ORDER.md behövs bara under bygget. PR-spåret är orderunikt, annars krockar parallella PR:er.
+    (wt / pb.ORDERFIL).unlink(missing_ok=True)
     if orderfil_i_pr:
-        (wt / pb.ORDERFIL).write_text(pb.order_md(order), encoding='utf-8')
-    else:
-        (wt / pb.ORDERFIL).unlink(missing_ok=True)
+        p = wt / orderfil
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(pb.order_md(order), encoding='utf-8')
     entries = changed_entries(gitdir, wt, base, run=run)
-    if not [e for e in entries if e[2] != pb.ORDERFIL]:
+    if not [e for e in entries if e[2] not in (pb.ORDERFIL, orderfil)]:
         raise pb.ByggFel('byggaren ändrade inga filer')
     pb.check_changes(entries, arbetsvagar)
     if vakt is not None:
@@ -413,7 +415,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     diff = git(gitdir, wt, 'diff', '--no-color', '--no-ext-diff', base, head, run=run)
     # 203 (F36): leveransen (byggarens hela diff, utan Zeus ORDER.md, och sammanfattningen) mot skyddsreglerna
     # innan något pushas.
-    egen = git(gitdir, wt, 'diff', '--no-color', '--no-ext-diff', base, head, '--', '.', f':(exclude){pb.ORDERFIL}', run=run)
+    egen = git(gitdir, wt, 'diff', '--no-color', '--no-ext-diff', base, head, '--', '.',
+               f':(exclude){pb.ORDERFIL}', f':(exclude){orderfil}', run=run)
     r = skydd.kontrollera('output', egen + '\n' + (utfall['sammanfattning'] or ''), 'leveransen')
     if r is not None:
         raise pb.ByggFel(f'Skyddsregeln {r.namn} blockerade leveransen; inget pushades.')
