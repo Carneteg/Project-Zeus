@@ -24,9 +24,11 @@
 --    fasen ändras först när inget pågår (ingen order som byggs eller granskas, ingen molnkörning som är begärd
 --    eller startad, inget projektuppdrag som är taget eller körs): då blir status pausad (fas Pausat, som 081 och
 --    208 redan läser). Medan projektet pausar får zeus_byggorder_nasta (185) ingen ny order,
---    zeus_moln_nasta_bygge (190) väljer ingen order i projektet och stoppvakten (208) frågar inte om det; alla
---    tre är kopierade i sin helhet med ett villkor till. Triggrar på zeus_byggorder, zeus_moln_korningar och
---    agent_tasks gör pausen klar när det sista pågående blir klart; stoppvakten gör det också i sitt svep.
+--    zeus_moln_nasta_bygge (190) väljer ingen order i projektet, zeus_projekt_dispatch (143) lägger inget lokalt
+--    projektuppdrag, zeus_moln_nasta_uppdrag (174) väljer inget uppdrag i projektet och stoppvakten (208) frågar
+--    inte om det; alla fem är kopierade i sin helhet med ett villkor till. Triggrar på zeus_byggorder,
+--    zeus_moln_korningar och agent_tasks gör pausen klar när det sista pågående blir klart; stoppvakten gör det
+--    också i sitt svep.
 --    Väntande uppdrag avbryts inte (081:s pausa avbryter dem, vilket stoppar en planerad order). Återuppta
 --    sätter status aktiv och fasen tillbaka och ger nästa order.
 -- 5. zeus_aterstall_forhandsvisa(projekt, typ, mal) och zeus_aterstall(projekt, typ, mal, orsak):
@@ -41,7 +43,7 @@
 -- 6. zeus_projekt_tidslinje är 209:s funktion, kopierad i sin helhet, med steg-typen overstyrning.
 -- 7. zeus_selftest_styrkontroller().
 --
--- Inga befintliga data ändras: tre nya tabeller, nya funktioner och triggrar, och fem ersatta funktioner.
+-- Inga befintliga data ändras: tre nya tabeller, nya funktioner och triggrar, och sju ersatta funktioner.
 -- Kör: select * from zeus_selftest_styrkontroller();
 
 -- ================================================================ 1. överstyrningarna
@@ -831,6 +833,76 @@ returns uuid language sql stable security definer set search_path = public as $$
 $$;
 
 revoke all on function zeus_moln_nasta_bygge() from public, anon, authenticated;
+
+-- 143:s schema för lokala projektuppdrag (081), kopierat i sin helhet; tillägget är att ett projekt som pausar
+-- inte får ett nytt bygg- eller marknadsuppdrag.
+create or replace function zeus_projekt_dispatch()
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  p record;
+  n int := 0;
+  v_vantar int;
+  v_orsak jsonb;
+  v_version int;
+begin
+  if (zeus_installning('nodstopp') #>> '{}')::boolean is true then
+    return 0;
+  end if;
+  for p in select b.project_id, b.status from zeus_projektbyggen b
+           join board_projects bp on bp.id = b.project_id where bp.status = 'aktiv'
+            and not zeus_projekt_pausar(b.project_id) loop  -- 210: inget nytt uppdrag när projektet pausar
+    v_vantar := zeus_projekt_tillagg_vantar(p.project_id);
+    if zeus_projekt_uppdrag(p.project_id, case when p.status = 'klar' and v_vantar = 0 then 'marknad' else 'bygg' end) is not null then
+      n := n + 1;
+    elsif v_vantar > 0 then
+      v_orsak := zeus_projekt_tillagg_vantar_pa(p.project_id);
+      if v_orsak ->> 'kod' in ('mandat', 'budget') then
+        v_version := (select max(version) from zeus_projekt_produktkrav where project_id = p.project_id);
+        perform zeus_projekt_tillagg_handelse(i.tillagg_id, 'hinder', null, v_version, null, null,
+                                              '[' || (v_orsak ->> 'kod') || '] ' || (v_orsak ->> 'forklaring'))
+           from zeus_projekt_krav_innehall i
+          where i.project_id = p.project_id and i.version = v_version
+            and coalesce((zeus_projekt_tillagg_senaste(i.tillagg_id)).status, 'mottagen') in ('mottagen', 'hinder')
+            and not exists (select 1 from zeus_projekt_tillagg_handelser h
+                             where h.tillagg_id = i.tillagg_id and h.status = 'hinder' and h.kravversion = v_version
+                               and h.hinder like '[' || (v_orsak ->> 'kod') || ']%');
+      end if;
+    end if;
+  end loop;
+  return n;
+end $$;
+
+revoke execute on function zeus_projekt_dispatch() from public, anon, authenticated, service_role;
+
+-- 174:s urval av molnets uppdrag, kopierat i sin helhet; tillägget är att ett uppdrag i ett projekt som pausar
+-- inte väljs.
+create or replace function zeus_moln_nasta_uppdrag()
+returns uuid language sql stable security definer set search_path = public as $$
+  select t.id
+  from agent_tasks t
+  join zeus_workspaces w on w.id = t.workspace_id
+  cross join lateral (select id from agent_workers where name = 'zeus-cloud' and enabled limit 1) x
+  where (t.status = 'pending' or zeus_parkerat_klart(t.id))
+    and not coalesce(t.i_felko, false)
+    and (t.nasta_forsok_at is null or t.nasta_forsok_at <= now())
+    and w.slug = 'zeus'
+    and w.status = 'aktiv'
+    and not (t.projekt_id is not null and zeus_projekt_pausar(t.projekt_id))  -- 210: inte i ett projekt som pausar
+    and not (t.rad_roll is not distinct from 'domare' and zeus_rad_domaren_vantar(t.rad_id))
+    and not (t.rad_roll is not distinct from 'board' and zeus_rad_board_vantar(t.rad_id))
+    and not (t.vantar_pa is not null and zeus_uppdrag_vantar(t.id))
+    and not zeus_uppdrag_formaga_saknas(t.source, t.bygg_godkannande_id is not null or t.projekt_id is not null, x.id)
+    and (zeus_parkerat_klart(t.id)
+         or not exists (select 1 from zeus_moln_korningar k
+                         where k.task_id = t.id and k.forsok = t.forsok and not zeus_moln_omforsokbar(k.orsak)
+                           and k.begard_at > coalesce((select max(e.created_at) from agent_events e
+                                                        where e.task_id = t.id and e.event_type = 'felko_kor_igen'),
+                                                       '-infinity'::timestamptz)))
+  order by t.created_at
+  limit 1
+$$;
+
+revoke all on function zeus_moln_nasta_uppdrag() from public, anon, authenticated, service_role;
 
 -- 208:s svep, kopierat i sin helhet; tilläggen (210) är att pauser blir klara i svepet och att delarna b) och c)
 -- inte frågar om ett projekt som pausar.
@@ -1649,6 +1721,7 @@ declare
   r jsonb; v1 jsonb; v2 jsonb;
   ide uuid; p uuid; o1 uuid; o2 uuid; tk uuid; tm uuid; tr uuid; plan1 uuid; plan2 uuid; plan3 uuid; plan4 uuid;
   fb1 bigint; ov1 bigint; ov2 bigint; rid bigint;
+  tz uuid; v_moln uuid; n2 int; q uuid; tq uuid;
   n int; msg text; rad record; anrop text;
   fore text; fb1_fore text; plan1_fore text; fas text;
   py text; my text; bl text; bm text; gl text; gm text;
@@ -1676,6 +1749,7 @@ begin
     update zeus_installningar set varde = '0' where nyckel in ('bygge.sjalv_omforsok', 'bygge.modell_utforska_procent');
     update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start');
     update zeus_installningar set varde = '"zeus-projekt-prov"' where nyckel = 'projekt.github_org';
+    update zeus_installningar set varde = '5' where nyckel = 'projekt.uppdrag_per_dygn';
     delete from zeus_modell_budget where true;
     perform set_config('request.jwt.claims', owner_claims, true);
     r := zeus_ide_skapa('Styrkontroller självtest 210', jsonb_build_object(
@@ -1875,7 +1949,100 @@ begin
       end if;
       update zeus_installningar set varde = 'false' where nyckel = 'bygge.molnet';
     end if;
-    test := '(c) paus vid säkert checkpoint: pågående del blir klar, ingen ny order eller körning startar, sedan pausad; återuppta fungerar';
+    -- Varken ett lokalt projektuppdrag (081/143) eller molnets uppdragskörning (172/174) startar medan projektet
+    -- pausar. Del 2 byggs (utan uppdrag), så pausen väntar; efter återuppta startar båda (kontrollen att provet biter).
+    if msg is null then
+      perform set_config('zeus.uppdrag_fn', '1', true);
+      update agent_tasks set status = 'cancelled' where id = tk and status = 'pending';
+      update agent_tasks set status = 'cancelled' where status = 'pending' and projekt_id is null;
+      perform set_config('zeus.uppdrag_fn', '', true);
+      perform zeus_byggorder_starta(o2, null);
+      select id into v_moln from agent_workers where name = 'zeus-cloud';
+      if v_moln is null then
+        insert into agent_workers (name, enabled, capabilities) values ('zeus-cloud', true, array['board', 'cloud'])
+        returning id into v_moln;
+      end if;
+      perform set_config('request.jwt.claims', owner_claims, true);
+      r := zeus_projekt_pausa_checkpoint(p, 'Selftest 210: vila medan del 2 byggs.');
+      perform set_config('request.jwt.claims', '', true);
+      if r ->> 'lage' <> 'pausar' then
+        msg := 'del 2 som byggs gav inte läget pausar: ' || r::text;
+      end if;
+      -- Ett projekt i zeus-produkter (081, mandat publicera) som pausar medan en molnkörning är begärd.
+      perform set_config('request.jwt.claims', owner_claims, true);
+      r := zeus_ide_skapa('Styrkontroller självtest 210 lokalt', jsonb_build_object(
+        'problem', 'Ägaren kan inte pausa ett lokalt bygge.', 'malgrupp', 'Ägaren',
+        'efterfragan', jsonb_build_array(jsonb_build_object('belagg', 'Selftest', 'kalla', 'selftest', 'url', 'https://example.com/210b')),
+        'konkurrenter', 'Inga', 'intaktsmodell', 'Abonnemang', 'kostnad', 'Låg', 'risker', 'Okänd efterfrågan',
+        'stoppvillkor', 'Färre än 3 av 10 beskriver problemet'), null);
+      ide := (r ->> 'ide_id')::uuid;
+      perform set_config('request.jwt.claims', '', true);
+      update agent_tasks set status = 'completed', result = 'KÖR (hög): rimligt.' where rad_id = (r ->> 'rad_id')::uuid;
+      perform set_config('request.jwt.claims', owner_claims, true);
+      r := zeus_ide_godkann(ide, (select x.sha from zeus_ide_bedomningar x where x.ide_id = ide order by x.version desc limit 1),
+                            1000, 0, 0, array['publicera']::text[], null, 0);
+      q := (r ->> 'project_id')::uuid;
+      perform set_config('request.jwt.claims', '', true);
+      perform set_config('zeus.uppdrag_fn', '1', true);
+      update agent_tasks set status = 'cancelled' where status = 'pending' and projekt_id = q;
+      perform set_config('zeus.uppdrag_fn', '', true);
+      perform set_config('zeus.projekt_fn', '1', true);
+      insert into agent_tasks (goal, workspace_id, source, budget_sek, projekt_id, projekt_typ, status, result)
+      values ('[TEXTLÄGE] [PROJEKT] Selftest 210: ett klart bygguppdrag', (select id from zeus_workspaces where slug = 'projekt'),
+              'projekt', 1, q, 'bygg', 'completed', 'Klart.')
+      returning id into tq;
+      perform set_config('zeus.projekt_fn', '', true);
+      perform set_config('zeus.moln_korning_fn', '1', true);
+      update zeus_moln_korningar set status = 'avbruten', klar_at = now(), sekunder = 0, kostnad_sek = 0, orsak = 'prov210'
+       where status = 'startad';
+      update zeus_moln_korningar set status = 'avbruten', klar_at = now(), sekunder = 0, kostnad_sek = 0, orsak = 'prov210'
+       where status = 'begard';
+      insert into zeus_moln_korningar (task_id, forsok) values (tq, 0);
+      perform set_config('zeus.moln_korning_fn', '', true);
+      perform set_config('request.jwt.claims', owner_claims, true);
+      r := zeus_projekt_pausa_checkpoint(q, 'Selftest 210: vila medan körningen blir klar.');
+      perform set_config('request.jwt.claims', '', true);
+      select count(*) into n from agent_tasks where projekt_id = q;
+      perform zeus_projekt_dispatch();
+      select count(*) into n2 from agent_tasks where projekt_id = q;
+      if msg is null and (r ->> 'lage' <> 'pausar' or n2 <> n) then
+        msg := 'ett lokalt projektuppdrag lades medan projektet pausar: ' || r::text;
+      end if;
+      -- Inga andra väntande zeus-uppdrag går före provets uppdrag i molnets kö.
+      perform set_config('zeus.uppdrag_fn', '1', true);
+      update agent_tasks set status = 'cancelled' where status = 'pending' and projekt_id is null;
+      perform set_config('zeus.uppdrag_fn', '', true);
+      perform set_config('zeus.projekt_fn', '1', true);
+      insert into agent_tasks (goal, workspace_id, budget_sek, projekt_id, projekt_typ, status)
+      values ('Selftest 210: ett molnuppdrag i projektet', (select id from zeus_workspaces where slug = 'zeus'), 1, p, 'bygg', 'pending')
+      returning id into tz;
+      perform set_config('zeus.projekt_fn', '', true);
+      update agent_workers
+         set enabled = true,
+             capabilities = array(select distinct c from unnest(coalesce(capabilities, '{}') || array['board', 'cloud']
+                                    || coalesce(zeus_uppdrag_kravd_formaga((select x.source from agent_tasks x where x.id = tz), true), 'cloud')) c)
+       where id = v_moln;
+      if msg is null and zeus_moln_nasta_uppdrag() is not distinct from tz then
+        msg := 'molnet valde ett uppdrag i ett projekt som pausar';
+      end if;
+      perform set_config('request.jwt.claims', owner_claims, true);
+      perform zeus_projekt_ateruppta(p);
+      perform set_config('request.jwt.claims', '', true);
+      if msg is null and zeus_moln_nasta_uppdrag() is distinct from tz then
+        msg := 'förutsättning: molnet väljer inte uppdraget efter återuppta';
+      end if;
+      perform set_config('zeus.uppdrag_fn', '1', true);
+      update agent_tasks set status = 'cancelled' where id = tz;
+      perform set_config('zeus.uppdrag_fn', '', true);
+      perform set_config('request.jwt.claims', owner_claims, true);
+      perform zeus_projekt_ateruppta(q);
+      perform set_config('request.jwt.claims', '', true);
+      perform zeus_projekt_dispatch();
+      if msg is null and (select count(*) from agent_tasks where projekt_id = q) <= n2 then
+        msg := 'förutsättning: schemat lägger inget lokalt projektuppdrag efter återuppta';
+      end if;
+    end if;
+    test := '(c) paus vid säkert checkpoint: pågående del blir klar, ingen ny order, molnkörning, molnuppdrag eller lokalt projektuppdrag startar, sedan pausad; återuppta fungerar';
     ok := msg is null; detalj := msg; return next;
 
     -- (d) Återställ kod: bara en verifierad sha för en godkänd del; molnet gör en PR och lämnar kvittot.
@@ -2027,6 +2194,7 @@ begin
     perform set_config('zeus.byggorder_fn', '', true);
     perform set_config('zeus.projekt_fn', '', true);
     perform set_config('zeus.overstyrning_fn', '', true);
+    perform set_config('zeus.uppdrag_fn', '', true);
     perform set_config('zeus.moln_dispatch_av', '', true);
     if sqlerrm <> 'zeus_selftest_rollback' then
       test := 'självtestet kördes klart'; ok := false; detalj := sqlerrm; return next;
