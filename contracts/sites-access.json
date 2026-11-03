@@ -179,7 +179,8 @@
     "zeus_trad_meddelanden",
     "zeus_trad_korningar",
     "zeus_claude_instruktioner",
-    "zeus_modell_budget_status"
+    "zeus_modell_budget_status",
+    "zeus_projekt_paus"
   ],
   "forbidden": [
     "zeus_secrets",

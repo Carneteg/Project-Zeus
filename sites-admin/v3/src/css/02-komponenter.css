@@ -184,6 +184,26 @@ table.pf-tabell tbody tr{cursor:pointer}table.pf-tabell tbody tr:hover{backgroun
 @media (max-width:760px){.kund-yta{grid-template-columns:minmax(0,1fr)}}
 /* Styrning: steg och fasgrind (195). Projektnivå, grön. */
 #styrFasgrind{border-top:3px solid var(--projekt)}
+/* Styrning: tidslinjen och Styr Zeus (209, 210). */
+#styrTidslinje{border-top:3px solid var(--projekt);min-width:0;overflow-wrap:anywhere}
+.tl-styr{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px 16px;margin-bottom:8px}.tl-styr>h3{grid-column:1/-1;margin-bottom:0}
+.tl-kontroll{border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 14px;min-width:0}.tl-kontroll h3{margin:0 0 4px;font-size:14px}.tl-kontroll p{margin:4px 0;font-size:14px}
+.tl-lista-steg{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column}
+.tl-steg{border-top:1px solid var(--kant);padding:8px 0;min-width:0}
+.tl-kort{gap:6px 10px;align-items:baseline}.tl-tid{font-size:12px;white-space:nowrap}.tl-typ{font-size:12px;font-weight:600;color:var(--dampad);text-transform:uppercase;letter-spacing:.03em}
+.tl-rubrik{flex:1 1 260px;min-width:0;font-weight:600}.tl-visa{margin-left:auto}
+.tl-frantill,.tl-orsak{margin:4px 0;font-size:14px}
+.tl-detalj{margin:8px 0 4px}
+.tl-tre{margin:0 0 8px;padding-left:18px;display:grid;gap:4px;max-width:70ch}.tl-tre li{line-height:1.45}
+.tl-falten{margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px 16px}
+.tl-falten>.fas-details{grid-column:1/-1}
+.tl-falt{min-width:0}.tl-falt h4{margin:0 0 4px;font-size:13px;color:var(--dampad);font-weight:600}
+.tl-dl{margin:0;font-size:13px;display:flex;flex-direction:column;gap:2px}.tl-dl>div{display:grid;grid-template-columns:minmax(90px,40%) minmax(0,1fr);gap:8px}
+.tl-dl dt{color:var(--dampad)}.tl-dl dd{margin:0;min-width:0;overflow-wrap:anywhere}.tl-dl .tl-dl{border-left:2px solid var(--kant);padding-left:6px}.tl-dl .tl-dl>div{display:block}.tl-dl .tl-dl dd{padding-left:8px}
+.tl-kontroll.tl-bred{grid-column:1/-1}.tl-kontroll select{max-width:100%}
+.tl-lista{margin:0;padding-left:18px}
+.tl-ra pre{white-space:pre-wrap;word-break:break-word;font-size:12px;max-height:360px;overflow:auto;background:var(--yta-2);padding:8px;border-radius:var(--radie-s)}
+.tl-frantill-rad{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px 16px}.tl-frantill-rad h4{margin:4px 0;font-size:13px}
 .fas-huvud{gap:8px 12px;align-items:center}.fas-huvud b{font-size:16px}
 .fas-kill{margin-top:10px;padding:10px 14px;border-radius:var(--radie-s);background:var(--fel-bg);color:var(--fel)}
 .fas-kill ul{margin:4px 0;padding-left:18px}.fas-kill p{margin:4px 0 0}
