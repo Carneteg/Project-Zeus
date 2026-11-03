@@ -178,6 +178,15 @@ const ORSAK = 'Fel modell för delen, byt till den stora.';
   assert(h.indexOf('<ul class="tl-tre">') < h.indexOf('<summary>Visa hela underlaget</summary>') && h.indexOf('<summary>Visa hela underlaget</summary>') < h.indexOf('<h4>Observation</h4>'), 'punkterna först, underlaget infällt');
   assert(h.includes('<li><b>Varför:</b> Zeus valde openai/gpt-kod (nivå 2)') && /<li><b>Hände:<\/b> Fel \(ci_rod\) · 1,25 kr, 4 min, −17 % mot prognos/.test(h), 'försökets punkter');
   assert(!/<li>[^<]*<b>[^<]*<\/b>[^<]*<(img|script)/.test(h), 'punkterna escapas');
+  // Ett besvarat ägarbeslut har ingen svarslänk; en väntande fråga säger vad ja och nej betyder och länkar till kön.
+  assert(!h.includes('Svara i beslutskön'), 'ingen svarslänk för ett besvarat beslut');
+  {
+    const v = setup({ tidslinje: [steg(1, 'agarbeslut', U(900), 'Del 5 stoppad vid kostnadstak', { beslut: { av: 'agaren', status: 'vantar' },
+      alternativ: { vid_ja: 'Claude kör delen igen <b>nu</b>.', vid_nej: 'Delen står still.' }, atgard: { roll: 'agaren' } })] });
+    await v.ctx.rita(P); await v.ctx.atgard('visa', knapp({ nyckel: 'agarbeslut:' + U(900) }));
+    const hv = v.h();
+    assert(hv.includes('<a href="#beslut">Svara i beslutskön →</a>') && hv.includes('<b>Ja betyder:</b> Claude kör delen igen &lt;b&gt;nu&lt;/b&gt;.') && hv.includes('<b>Nej betyder:</b> Delen står still.'), 'väntande fråga: ja, nej och länk till kön');
+  }
   console.log('PASS tre punkter per steg; de åtta fälten och rådata bara bakom detaljer');
 
   // Begränsningen: 30 senaste och Visa fler.
