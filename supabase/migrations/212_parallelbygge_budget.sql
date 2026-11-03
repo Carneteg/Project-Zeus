@@ -318,7 +318,7 @@ begin
     return 'manadstak';
   end if;
   return null;
-end $;
+end $$;
 revoke all on function zeus_moln_bygghinder(uuid) from public, anon, authenticated, service_role;
 
 -- 188:s byggbegäran, men en pågående byggkörning blockerar inte en annan byggkörning.
@@ -500,7 +500,7 @@ begin
   ok := pg_get_functiondef('zeus_moln_bygghinder(uuid)'::regprocedure)
         ilike '%(v_aktiva + 1) * zeus_moln_timeout_min()%';
   detalj := null; return next;
-end $;
+end $$;
 revoke all on function zeus_selftest_parallelbygge() from public, anon, authenticated, service_role;
 
 -- Kör: select * from zeus_selftest_parallelbygge(); -- 8/8
