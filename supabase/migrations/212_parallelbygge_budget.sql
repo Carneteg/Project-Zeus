@@ -405,6 +405,8 @@ returns uuid language sql stable security definer set search_path = public as $$
   left join agent_tasks t on t.id = o.task_id
   where coalesce((zeus_installning('bygge.molnet') #>> '{}')::boolean, false)
     and o.status = 'planerad' and not zeus_projekt_pausar(o.project_id)
+    -- Ett stopp kräver ägarbeslut: inte ens redan planerade syskon eller rättningsförsök får starta.
+    and not exists (select 1 from zeus_byggorder s where s.plan_id = o.plan_id and s.status = 'stoppad')
     and o.bygg_modell is not null and o.granskare_modell is not null
     and zeus_modell_anropbar(o.bygg_leverantor, o.bygg_modell)
     and zeus_modell_anropbar(o.granskare_leverantor, o.granskare_modell)
@@ -490,9 +492,11 @@ begin
   );
   detalj := null; return next;
 
-  test := 'stoppad del blockerar hela planen';
+  test := 'stoppad del blockerar hela planen före order och körning';
   ok := pg_get_functiondef('zeus_byggorder_nasta(uuid)'::regprocedure)
-        ilike '%status = ''stoppad''%then return null%';
+          ilike '%status = ''stoppad''%then return null%'
+    and pg_get_functiondef('zeus_moln_nasta_bygge()'::regprocedure)
+          ilike '%s.plan_id = o.plan_id%s.status = ''stoppad''%';
   detalj := null; return next;
 
   test := 'molnbudgeten reserverar varje aktiv byggkörning';
