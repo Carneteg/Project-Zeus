@@ -240,13 +240,15 @@ function styrInstHtml(d){
 function ritaStyrning(d){
  const h=styrHuvud(d);
  if(d.projekt.fel||!d.projekt.data)return h;
- return h+styrMalHtml(d)+'<section id="styrFasgrind"></section>'+styrForloppHtml(d)+styrFastnadeHtml(d)+styrUppdragBudgetHtml(d)+styrPlanHtml(d)+styrStegHtml(d)+styrKravHtml(d)+styrMandatHtml(d)+styrInstHtml(d);
+ return h+styrMalHtml(d)+'<section id="styrFasgrind"></section><section class="kort" id="styrTidslinje"></section>'+styrForloppHtml(d)+styrFastnadeHtml(d)+styrUppdragBudgetHtml(d)+styrPlanHtml(d)+styrStegHtml(d)+styrKravHtml(d)+styrMandatHtml(d)+styrInstHtml(d);
 }
-// Fasgrinden byggs av en annan del (spec.fasgrind); sektionen ritas av den när funktionen finns.
+// Fasgrinden och tidslinjen byggs av andra delar (53, 53b); sektionerna ritas av dem när funktionerna finns.
 async function styrRita(){
  if(!styrData)return;
  $('vy').innerHTML='<div data-styr-vy>'+ritaStyrning(styrData)+'</div>';
  if(typeof ritaStyrFasgrind==='function'&&styrData.projekt.data){try{await ritaStyrFasgrind(styrData.pid);}catch{}}
+ // Tidslinjen och Styr Zeus (209, 210) ritas av 53b när funktionen finns.
+ if(typeof ritaStyrTidslinje==='function'&&styrData?.projekt?.data){try{await ritaStyrTidslinje(styrData.pid);}catch{}}
 }
 async function vyStyrning(projekt){
  const vy=$('vy');

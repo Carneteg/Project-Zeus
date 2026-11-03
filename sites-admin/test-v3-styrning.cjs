@@ -89,6 +89,8 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, versi
     rpc: async (n, a) => {
       if (n === 'zeus_contract_version') return { data: version ? { nycklar: 2, arbetsytor: 2, vaxel: 2, installningar: 2 } : null, error: version ? null : { message: 'nej' } };
       if (n === 'zeus_byggplan_lage') return planSvar === null ? { data: null, error: { message: 'saknas' } } : { data: planSvar, error: null };
+      // Tidslinjen (53b) läses vid varje omritning och provas i test-v3-styrkontroller.cjs.
+      if (n === 'zeus_projekt_tidslinje') return { data: [], error: null };
       anrop.push([n, a]);
       if (Object.hasOwn(rpcSvar, n)) { const s = rpcSvar[n]; return typeof s === 'function' ? s(a) : s; }
       const svar = {
@@ -131,6 +133,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   let h = s.h();
   assert.equal(fasgrind, P, 'fasgrinden ritas efter vyn när funktionen finns');
   assert(h.includes('<section id="styrFasgrind"></section>'), 'en tom sektion för fasgrinden');
+  assert(h.includes('<section class="kort" id="styrTidslinje"></section>') && s.nod('styrTidslinje').innerHTML.includes('Tidslinje och styrning'), 'tidslinjen ritas efter vyn');
   assert(h.includes('Alfa &lt;bygge&gt;') && !h.includes('Alfa <bygge>'), 'projektets namn escapas');
   for (const id of ['styrMal', 'styrForlopp', 'styrFastnade', 'styrUbudget', 'styrPlan', 'styrSteg', 'styrKrav', 'styrMandat', 'styrInst']) sektion(h, id);
 

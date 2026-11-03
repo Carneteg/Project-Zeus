@@ -64,6 +64,7 @@ jobs:
           node sites-admin/test-v3-fraga.cjs
           node sites-admin/test-v3-puls.cjs
           node sites-admin/test-v3-styrning.cjs
+          node sites-admin/test-v3-styrkontroller.cjs
           node sites-admin/test-v3-ideer.cjs
           node sites-admin/test-v3-portfolj.cjs
           node sites-admin/test-v3-kunder.cjs
