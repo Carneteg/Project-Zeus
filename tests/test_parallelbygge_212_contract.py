@@ -52,7 +52,7 @@ class Parallelbygge212(unittest.TestCase):
         self.assertIn("zeus_moln_bygghinder", self.sql)
         self.assertIn("(v_aktiva + 1) * zeus_moln_timeout_min()", self.sql)
         self.assertIn("status = 'stoppad') then return null", self.sql)
-        self.assertIn("zeus_projekt_bygg_budget(i.project_id) is distinct from zeus_sjalvbygge_effektiv_budget()", self.sql)
+        self.assertIn("zeus_byggplan_kvar(i.project_id) + zeus_projekt_forbrukat(i.project_id)", self.sql)
 
 
 if __name__ == "__main__":
