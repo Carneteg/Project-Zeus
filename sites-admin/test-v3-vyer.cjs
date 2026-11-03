@@ -37,19 +37,19 @@ const audit = [
 ];
 const handelser = [{ tid: T, niva: 'projekt', project_id: U(9), typ: 'byggorder', rubrik: 'Del 1: Bryggans behörighet', detalj: 'godkand', kostnad_sek: 31.75, aktor: 'zeus', kalla_id: U(5) }];
 
-function setup(data) {
-  const noder = new Map(), rpc = [];
+function setup(data, rpcFel = {}) {
+  const noder = new Map(), rpc = [], from = [];
   const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', className: '', disabled: false, onclick: null, addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} } }); return noder.get(id); };
-  const svar = (rows) => ({ select() { return this; }, order() { return this; }, limit() { return this; }, then(f, r) { return Promise.resolve({ data: rows, error: null }).then(f, r); } });
+  const svar = (rows) => ({ select() { return this; }, order() { return this; }, limit() { return this; }, in() { return this; }, then(f, r) { return Promise.resolve({ data: rows, error: null }).then(f, r); } });
   const sb = {
     auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) },
-    from: (v) => svar(data[v] || []),
-    rpc: async (n, a) => { rpc.push([n, a]); return n === 'board_ladder_status' ? { data: [{ step: 0, next_threshold: null, net_this_month: 0 }], error: null } : { data: n === 'is_admin' ? false : { id: a?.p_id, status: a?.p_svar }, error: null }; },
+    from: (v) => { from.push(v); return svar(data[v] || []); },
+    rpc: async (n, a) => { rpc.push([n, a]); if (rpcFel[n]) return { data: null, error: { message: rpcFel[n] } }; return n === 'board_ladder_status' ? { data: [{ step: 0, next_threshold: null, net_this_month: 0 }], error: null } : { data: n === 'is_admin' ? false : { id: a?.p_id, status: a?.p_svar }, error: null }; },
   };
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
   vm.runInContext(kod + ';this.vyHem=vyHem;this.vyBeslut=vyBeslut;this.vyEkonomi=vyEkonomi;this.vyRoadmap=vyRoadmap;this.svaraBeslut=svaraBeslut;this.sorteraKo=sorteraKo;', ctx);
-  return { ctx, nod, rpc };
+  return { ctx, nod, rpc, from };
 }
 
 (async () => {
@@ -99,6 +99,49 @@ function setup(data) {
   h = nbsp(s.nod('vy').innerHTML);
   assert(h.includes('Del 1: Bryggans') && h.includes('Del 2: Modelladapter') && !h.includes('Skiva 0') && !h.includes('Stabil drift'), 'projektets roadmap och audit visar bara projektet');
   assert(!h.includes('javascript:'), 'en osäker länk visas aldrig');
+
+  // 215: Ja, och stanna efter denna del. Bara på en väntande fråga merge_pr med projekt (läses i zeus_agarbeslut).
+  const agarbeslut = [
+    { id: U(3), typ: 'merge_pr', status: 'vantar', project_id: U(9) },
+    { id: U(4), typ: 'ovrigt', status: 'vantar', project_id: U(9) },
+  ];
+  const ko4 = [...ko, { ...ko[2], id: U(4), rubrik: 'Annan fråga' }];
+  const stannaKort = (id, st) => ({ dataset: { id }, querySelector: (q) => q === 'textarea' ? { value: '' } : st, querySelectorAll: () => [{ disabled: false }] });
+  const anrop = (x) => x.rpc.filter(([n]) => n === 'zeus_projekt_pausa_checkpoint' || n === 'zeus_agarbeslut_svara');
+  s = setup({ ...ok, zeus_beslutsko: ko4, zeus_agarbeslut: agarbeslut });
+  await s.ctx.vyBeslut();
+  h = nbsp(s.nod('vy').innerHTML);
+  assert.equal((h.match(/data-stanna="1"/g) || []).length, 1, 'bara frågan om merge med projekt får stanna-knappen');
+  const kortHtml = (id) => h.slice(h.indexOf('data-id="' + id + '"'), h.indexOf('</article>', h.indexOf('data-id="' + id + '"')));
+  assert(kortHtml(U(3)).includes('Ja, och stanna efter denna del') && !kortHtml(U(4)).includes('data-stanna') && !kortHtml(U(1)).includes('data-stanna'), 'knappen ligger på rätt kort');
+  assert(s.from.includes('zeus_agarbeslut'), 'typen läses i zeus_agarbeslut');
+  // Utan zeus_agarbeslut (läsfel eller annan typ) finns ingen stanna-knapp.
+  let s2 = setup({ ...ok, zeus_beslutsko: ko4, zeus_agarbeslut: [{ ...agarbeslut[0], status: 'ja' }] });
+  await s2.ctx.vyBeslut();
+  assert(!s2.nod('vy').innerHTML.includes('data-stanna'), 'en besvarad fråga får ingen stanna-knapp');
+  // Ordningen: pausen först, sedan ja.
+  let st = { textContent: '' };
+  await s.ctx.svaraBeslut(stannaKort(U(3), st), 'ja', true);
+  assert.deepEqual(JSON.parse(JSON.stringify(anrop(s))), [
+    ['zeus_projekt_pausa_checkpoint', { p_projekt: U(9), p_orsak: 'Ägaren stannar efter denna del (beslutskön).' }],
+    ['zeus_agarbeslut_svara', { p_id: U(3), p_svar: 'ja', p_kommentar: null }]], 'pausen före ja');
+  // En stanna-begäran på ett kort utan knappen skickar ingenting.
+  s2 = setup({ ...ok, zeus_beslutsko: ko4, zeus_agarbeslut: agarbeslut });
+  await s2.ctx.vyBeslut();
+  await s2.ctx.svaraBeslut(stannaKort(U(4), { textContent: '' }), 'ja', true);
+  assert.equal(anrop(s2).length, 0, 'ingen paus och inget ja för en fråga utan stanna-knapp');
+  // Pausen är redan begärd: räknas som klar, ja skickas.
+  s2 = setup({ ...ok, zeus_beslutsko: ko4, zeus_agarbeslut: agarbeslut }, { zeus_projekt_pausa_checkpoint: 'zeus_spärr: projektet pausas redan vid nästa säkra checkpoint' });
+  await s2.ctx.vyBeslut();
+  await s2.ctx.svaraBeslut(stannaKort(U(3), { textContent: '' }), 'ja', true);
+  assert.deepEqual(anrop(s2).map(([n]) => n), ['zeus_projekt_pausa_checkpoint', 'zeus_agarbeslut_svara'], 'pausas redan räknas som klart');
+  // Ett annat fel på pausen: inget ja skickas och ägaren ser varför.
+  s2 = setup({ ...ok, zeus_beslutsko: ko4, zeus_agarbeslut: agarbeslut }, { zeus_projekt_pausa_checkpoint: 'zeus_spärr: projektet är inte aktivt (status pausad, fas Pausat)' });
+  await s2.ctx.vyBeslut();
+  st = { textContent: '' };
+  await s2.ctx.svaraBeslut(stannaKort(U(3), st), 'ja', true);
+  assert.deepEqual(anrop(s2).map(([n]) => n), ['zeus_projekt_pausa_checkpoint'], 'inget ja när pausen misslyckas');
+  assert(st.textContent.includes('inget svar skickades') && st.textContent.includes('projektet är inte aktivt'), 'statusen säger att inget svar skickades');
 
   // En rad som bryter kontraktet visas aldrig.
   s = setup({ ...ok, zeus_beslutsko: [{ ...ko[0], niva: 'okand' }] });

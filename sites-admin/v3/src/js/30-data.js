@@ -6,6 +6,7 @@ const V3_SCHEMAS={
  cell:@contract("views/zeus_cell_ekonomi.row.schema.json"),
  handelse:@contract("views/zeus_handelselogg.row.schema.json"),
  svara:@contract("rpc/zeus_agarbeslut_svara.args.schema.json"),
+ pausa:@contract("rpc/zeus_projekt_pausa_checkpoint.args.schema.json"),
  roadmap:@contract("views/zeus_roadmap.row.schema.json"),
  audit:@contract("views/zeus_audit.row.schema.json")
 };
