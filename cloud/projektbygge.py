@@ -42,6 +42,7 @@ PAMINNELSE = ('Du svarade utan att anropa ett verktyg. Om ordern är klar och pr
 AVKLIPPT = ('Ditt svar klipptes av vid max_tokens innan anropet var komplett, så inget utfördes. Skriv mindre '
             'åt gången: dela upp stora filer eller skriv kortare innehåll per anrop.')
 MAX_VARV = 40
+MJUK_ANDEL = 0.8            # 216: andel av försökets tak där byggaren får en mjuk varning (en gång)
 # 207: högsta tid för ett försök (zeus_tid_tak_min: högst 200 min); molnjobbet får 240 min (zeus-project-build.yml).
 MAX_TID_MIN = 200
 MAX_FIL = 200_000           # byte per fil som läses eller skrivs
@@ -510,10 +511,14 @@ def brief_md(brief):
 def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=time.monotonic, deadline_s=900,
          tidigare=None, tak=None, skydd=None, brief=None, journal=JOURNAL):
     """Kör byggaren tills den anropar klar, budgeten tar slut, varven tar slut eller tiden går ut.
-    Returnerar {'klar': bool, 'sammanfattning', 'orsak', 'varv', 'kostnad_sek', 'verktyg'}.
+    Returnerar {'klar': bool, 'sammanfattning', 'orsak', 'varv', 'kostnad_sek', 'verktyg', 'mjuk_varning'}.
 
     203 (F37): tak = {'sek', 'min', 'steg'} för försöket. Med tak stoppas bygget med "Stoppad vid kostnadstak",
-    "Stoppad vid tidstak" eller "Stoppad vid stegtak" och databasen lägger ett beslut i kön."""
+    "Stoppad vid tidstak" eller "Stoppad vid stegtak" och databasen lägger ett beslut i kön.
+
+    216: med tak får byggaren en gång per försök en mjuk varning när 80 % av kostnads-, tids- eller stegtaket
+    är använt (det som nås först), så att den hinner spara det som fungerar i stället för att stoppas hårt
+    (Polymorphic Del 5). Varningen står i utfallet som mjuk_varning {'typ', 'varv', 'varde', 'tak'} eller None."""
     tak_sek = tak_min = tak_steg = None
     if isinstance(tak, dict):
         # 204: ett tak på 0 kr (inget kvar av budgeten) betyder stopp, inte "inget tak".
@@ -522,7 +527,8 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
         tak_min = max(1, min(float(tak.get('min') or deadline_s / 60), MAX_TID_MIN))
         tak_steg = max(1, min(int(tak.get('steg') or max_varv), max_varv))
         deadline_s, max_varv = tak_min * 60, tak_steg
-    slut = now() + deadline_s
+    borjan = now()
+    slut = borjan + deadline_s
     fore = journal_text(ws, journal)
     # 203: en kort sammanfattning av vad som gått fel i tidigare försök (inte hela historiken).
     fore_forsok = ('\n## Tidigare försök med ordern (kort)\n' + str(tidigare)[:1500] + '\nUndvik samma fel.\n') if tidigare else ''
@@ -530,16 +536,29 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
                  + '\nBörja med att läsa repot.'}]
     paminnelser = avklippta = journal_nekad = 0
     verktyg = {}
+    varning = None
+
+    def ut(*a):
+        return {**_utfall(*a), 'mjuk_varning': varning}
+
     for varv in range(1, max_varv + 1):
         if tak_sek is not None and client.total_sek >= tak_sek:
-            return _utfall(False, None, f'Stoppad vid kostnadstak: försöket nådde {round(client.total_sek, 2)} kr '
-                                        f'(tak {round(tak_sek, 2)} kr)', varv - 1, client, verktyg)
+            return ut(False, None, f'Stoppad vid kostnadstak: försöket nådde {round(client.total_sek, 2)} kr '
+                                    f'(tak {round(tak_sek, 2)} kr)', varv - 1, client, verktyg)
         if client.total_sek >= float(order['budget_sek']):
-            return _utfall(False, None, 'orderns budget tog slut', varv - 1, client, verktyg)
-        if now() > slut:
+            return ut(False, None, 'orderns budget tog slut', varv - 1, client, verktyg)
+        nu = now()
+        if nu > slut:
             if tak_min is not None:
-                return _utfall(False, None, f'Stoppad vid tidstak ({round(tak_min)} min)', varv - 1, client, verktyg)
-            return _utfall(False, None, 'tidsgränsen för bygget', varv - 1, client, verktyg)
+                return ut(False, None, f'Stoppad vid tidstak ({round(tak_min)} min)', varv - 1, client, verktyg)
+            return ut(False, None, 'tidsgränsen för bygget', varv - 1, client, verktyg)
+        if tak_sek is not None and varning is None:
+            varning = mjuk_varning(varv, client.total_sek, tak_sek, (nu - borjan) / 60, tak_min, tak_steg)
+            if varning:
+                # Sist meddelandet är alltid användarens (ordern, verktygssvaren eller en påminnelse): varningen
+                # läggs i det, så att verktygssvaren följer direkt på anropen och inga två användarmeddelanden
+                # kommer i rad.
+                _lagg_till_text(messages[-1], mjuk_varning_text(varning))
         _kort(messages)
         system, cachade = cachad_forfragan(messages)
         svar = client.create(system=system, messages=cachade, tools=TOOLS,
@@ -551,7 +570,7 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
             # Ett avklippt svar kan bära ett halvt verktygsanrop (t.ex. en halv fil): utför inget av det.
             avklippta += 1
             if avklippta >= AVKLIPPTA:
-                return _utfall(False, None, f'byggarens svar klipptes vid max_tokens {avklippta} gånger', varv, client, verktyg)
+                return ut(False, None, f'byggarens svar klipptes vid max_tokens {avklippta} gånger', varv, client, verktyg)
             if calls:
                 messages.append({'role': 'user', 'content': [
                     {'type': 'tool_result', 'tool_use_id': c.get('id'), 'content': AVKLIPPT, 'is_error': True} for c in calls]})
@@ -561,7 +580,7 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
         if not calls:
             paminnelser += 1
             if paminnelser > PAMINNELSER:
-                return _utfall(False, None, 'byggaren slutade utan att anropa klar (sista svaret: '
+                return ut(False, None, 'byggaren slutade utan att anropa klar (sista svaret: '
                                + _svarstext(content)[:200] + ')', varv, client, verktyg)
             messages.append({'role': 'user', 'content': PAMINNELSE})
             continue
@@ -572,24 +591,50 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
             verktyg[namn] = verktyg.get(namn, 0) + 1
             text, s = utfor(ws, c.get('name'), c.get('input'), sandbox=sandbox, skydd=skydd)
             if isinstance(s, dict) and 'skydd' in s:
-                return _utfall(False, None, f"Skyddsregeln {s['skydd']} blockerade byggarens kommandon {SKYDD_NEKADE} gånger",
+                return ut(False, None, f"Skyddsregeln {s['skydd']} blockerade byggarens kommandon {SKYDD_NEKADE} gånger",
                                varv, client, verktyg)
             if isinstance(s, dict):
-                return _utfall(False, None, 'byggaren stoppade: ordern går inte att bygga: ' + s['blockerad'], varv, client, verktyg)
+                return ut(False, None, 'byggaren stoppade: ordern går inte att bygga: ' + s['blockerad'], varv, client, verktyg)
             if s and not journal_ok(ws, order, fore, journal):
                 journal_nekad += 1
                 if journal_nekad > JOURNAL_NEKAD:
-                    return _utfall(False, None, f'byggaren uppdaterade inte byggjournalen {journal}', varv, client, verktyg)
+                    return ut(False, None, f'byggaren uppdaterade inte byggjournalen {journal}', varv, client, verktyg)
                 text, s = (f'nekad: lägg först till avsnittet `{journal_rubrik(order)} <titel>` sist i {journal} '
                            '(vad som byggdes, filer, beslut, hur det provas, vad nästa del behöver veta), anropa sedan klar'), None
             results.append({'type': 'tool_result', 'tool_use_id': c.get('id'), 'content': text})
             klar = klar or s
         messages.append({'role': 'user', 'content': results})
         if klar:
-            return _utfall(True, klar, None, varv, client, verktyg)
+            return ut(True, klar, None, varv, client, verktyg)
     if tak_steg is not None:
-        return _utfall(False, None, f'Stoppad vid stegtak ({max_varv} steg)', max_varv, client, verktyg)
-    return _utfall(False, None, f'byggaren blev inte klar på {max_varv} varv', max_varv, client, verktyg)
+        return ut(False, None, f'Stoppad vid stegtak ({max_varv} steg)', max_varv, client, verktyg)
+    return ut(False, None, f'byggaren blev inte klar på {max_varv} varv', max_varv, client, verktyg)
+
+
+def mjuk_varning(varv, kostnad, tak_sek, minuter, tak_min, tak_steg):
+    """216: den första av kostnad, tid och steg som nått MJUK_ANDEL av taket, annars None."""
+    if kostnad >= MJUK_ANDEL * tak_sek:
+        return {'typ': 'kostnad', 'varv': varv, 'varde': round(kostnad, 2), 'tak': round(tak_sek, 2)}
+    if minuter >= MJUK_ANDEL * tak_min:
+        return {'typ': 'tid', 'varv': varv, 'varde': round(minuter, 1), 'tak': round(tak_min, 1)}
+    if varv >= MJUK_ANDEL * tak_steg:
+        return {'typ': 'steg', 'varv': varv, 'varde': varv, 'tak': tak_steg}
+    return None
+
+
+def mjuk_varning_text(v):
+    tak, enhet = {'kostnad': ('kostnadstak', ' kr'), 'tid': ('tidstak', ' min'), 'steg': ('stegtak', ' steg')}[v['typ']]
+    return (f"Mjuk varning: du har använt {round(MJUK_ANDEL * 100)} % av försökets {tak} "
+            f"({v['varde']:g}{enhet} av {v['tak']:g}{enhet}). Avsluta nu: spara det som fungerar, uppdatera "
+            "byggjournalen och anropa klar, eller blockerad med vad som återstår.")
+
+
+def _lagg_till_text(meddelande, text):
+    """Lägger text sist i ett användarmeddelande; ett blockinnehåll (verktygssvar) får ett textblock efter svaren."""
+    if isinstance(meddelande['content'], str):
+        meddelande['content'] += '\n\n' + text
+    else:
+        meddelande['content'].append({'type': 'text', 'text': text})
 
 
 def _svarstext(content):
