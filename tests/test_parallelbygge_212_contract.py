@@ -44,7 +44,7 @@ class Parallelbygge212(unittest.TestCase):
 
     def test_varje_order_har_egen_byggjournal(self):
         src = (ROOT / "cloud/projektpr.py").read_text(encoding="utf-8")
-        self.assertIn("pb.JOURNAL = f\"docs/zeus/builds/{order['order_id']}.md\"", src)
+        self.assertIn("journal = pb.journal_path(order)", src)
 
 
 if __name__ == "__main__":
