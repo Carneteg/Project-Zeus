@@ -50,6 +50,7 @@ MAX_KONTEXT = 400_000       # tecken i hela samtalet; äldre verktygssvar kortas
 KOMMANDO_TID = 300          # sekunder per kommando
 NEKADE = ('.git', '.github/workflows')
 ORDERFIL = 'ORDER.md'
+ORDERDIR = 'docs/zeus/orders/'
 # 199: projektets gemensamma byggjournal. Alla modeller läser den när de får en byggorder och skriver i den vad
 # som byggts, så att nästa order (oavsett modell) bygger vidare korrekt. Den följer koden i repot och PR:en.
 JOURNAL = 'docs/zeus/BYGGJOURNAL.md'
@@ -156,6 +157,11 @@ def order_md(order):
              '## Får ändras', *[f'- `{x}`' for x in order['sokvagar']], '',
              'Allt annat nekas. Filen skrivs av Zeus och ändras inte av byggaren.', '']
     return '\n'.join(rader)
+
+
+def order_path(order):
+    """212: orderkvittot är unikt så parallella PR:er inte krockar på repots rot."""
+    return f"{ORDERDIR}{order['order_id']}.md"
 
 
 def journal_path(order):
