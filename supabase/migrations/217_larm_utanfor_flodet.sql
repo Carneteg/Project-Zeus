@@ -10,8 +10,11 @@
 -- 1. zeus_ddl_logg: varje schemaändring (DDL) från postgres och andra icke-interna roller, med roll,
 --    sessionsroll, application_name, kommando och objekt. Bara ägaren läser; ingen app-roll skriver.
 -- 2. Händelsetriggern zeus_ddl_vakt (ddl_command_end). Funktionen är security definer och fångar alla fel:
---    en schemaändring stoppas aldrig av larmet. application_name som inte är 'mgmt-api' är utanför flödet
---    och ger en fråga i beslutskön (fragat_av 'ddl_vakt'), högst en per databassession och tio minuter.
+--    en schemaändring stoppas aldrig av larmet. Driftflödet är application_name 'mgmt-api' OCH markören
+--    zeus.drift_ja ('NNN <var ägarens ja finns>', satt med set_config(..., true) överst i migrationstexten).
+--    Allt annat är utanför flödet, också mgmt-api utan markör (216 kördes 2026-11-03 18:31 via Management
+--    API utan driftflödet), och ger en fråga i beslutskön (fragat_av 'ddl_vakt'), högst en per
+--    databassession och tio minuter. Markören loggas i drift_marke.
 --    Interna roller (supabase_*, authenticator, pgbouncer), tillfälliga objekt och zeus_ddl_logg själv
 --    loggas inte. Kan händelsetriggern inte skapas fallerar migrationen (inget undantag fångas där).
 -- 3. Mergevakten: zeus_merge_rapport och zeus_merge_rapportera(sha, pr, merged_by) (bara service_role, samma
@@ -65,6 +68,7 @@ create table if not exists zeus_ddl_logg (
   kommando text not null,
   objekt text[] not null default '{}',
   utanfor_flodet boolean not null,
+  drift_marke text,
   fraga_id uuid references zeus_agarbeslut(id) on delete set null,
   pid int not null default pg_backend_pid()
 );
@@ -86,6 +90,7 @@ returns event_trigger language plpgsql security definer set search_path = public
 declare
   v_session text := session_user;
   v_app text;
+  v_marke text;
   v_objekt text[];
   v_alla int;
   v_utanfor boolean;
@@ -110,7 +115,8 @@ begin
     if v_alla > 0 and cardinality(v_objekt) = 0 then
       return;
     end if;
-    v_utanfor := v_app is distinct from 'mgmt-api';
+    v_marke := left(nullif(current_setting('zeus.drift_ja', true), ''), 200);
+    v_utanfor := v_app is distinct from 'mgmt-api' or coalesce(v_marke, '') !~ '^[0-9]{3}( |$)';
     if v_utanfor then
       v_bunt := 'ddl_vakt:' || pg_backend_pid();
       select a.id into v_fraga from zeus_agarbeslut a
@@ -121,12 +127,13 @@ begin
         v_fraga := zeus_larm_fraga('ddl_vakt', 'Schemaändring utanför driftflödet',
           'Databasen ändrades (' || tg_tag || coalesce(' ' || left(array_to_string(v_objekt, ', '), 200), '')
             || ') av ' || v_session || ' från ' || coalesce(nullif(v_app, ''), 'okänt program')
-            || ', inte via driftflödet (apply_migration). Alla ändringar i sessionen står i zeus_ddl_logg.',
+            || case when v_app = 'mgmt-api' then ' utan driftflödets markör' else '' end
+            || ', inte via driftflödet (apply_migration med ägarens ja). Alla ändringar i sessionen står i zeus_ddl_logg.',
           v_bunt, null);
       end if;
     end if;
-    insert into zeus_ddl_logg (roll, session_roll, app, kommando, objekt, utanfor_flodet, fraga_id)
-    values (current_user, v_session, v_app, tg_tag, v_objekt, v_utanfor, v_fraga);
+    insert into zeus_ddl_logg (roll, session_roll, app, kommando, objekt, utanfor_flodet, drift_marke, fraga_id)
+    values (current_user, v_session, v_app, tg_tag, v_objekt, v_utanfor, v_marke, v_fraga);
   exception when others then
     begin
       raise warning 'zeus_ddl_vakt: larmet kunde inte skrivas (%)', sqlstate;
@@ -301,19 +308,37 @@ begin
     test := 'SQL-editorn: loggas utanför flödet, en fråga, andra ändringen inom 10 minuter ger ingen ny';
     ok := msg is null; detalj := msg; return next;
 
-    -- 2. Driftflödet (mgmt-api): loggas, ingen fråga.
+    -- 2. Driftflödet (mgmt-api med markören): loggas med markören, ingen fråga.
     msg := null;
     perform set_config('application_name', 'mgmt-api', true);
+    perform set_config('zeus.drift_ja', '217 prov', true);
     n0 := (select count(*) from zeus_agarbeslut where fragat_av = 'ddl_vakt');
     execute 'create table zeus_prov217_drift (id int)';
     select * into l from zeus_ddl_logg where 'public.zeus_prov217_drift' = any (objekt) order by id desc limit 1;
-    if l.id is null or l.utanfor_flodet or l.fraga_id is not null then
+    if l.id is null or l.utanfor_flodet or l.fraga_id is not null or l.drift_marke is distinct from '217 prov' then
       msg := 'fel loggrad: ' || coalesce(row_to_json(l)::text, 'ingen');
     end if;
     if (select count(*) from zeus_agarbeslut where fragat_av = 'ddl_vakt') <> n0 then
       msg := coalesce(msg || '; ', '') || 'driftflödet gav en fråga';
     end if;
-    test := 'driftflödet (mgmt-api): loggas utan fråga';
+    perform set_config('zeus.drift_ja', '', true);
+    test := 'driftflödet (mgmt-api med markören zeus.drift_ja): loggas utan fråga';
+    ok := msg is null; detalj := msg; return next;
+
+    -- 2b. mgmt-api utan markör (som 216 den 2026-11-03): utanför flödet, en fråga.
+    msg := null;
+    -- Fall 1:s fråga gäller samma session; gör den inaktuell så att fallet ger en egen fråga.
+    update zeus_agarbeslut set status = 'inaktuell', besvarad_at = now() where fragat_av = 'ddl_vakt' and status = 'vantar';
+    n0 := (select count(*) from zeus_agarbeslut where fragat_av = 'ddl_vakt');
+    execute 'create table zeus_prov217_utan_marke (id int)';
+    select * into l from zeus_ddl_logg where 'public.zeus_prov217_utan_marke' = any (objekt) order by id desc limit 1;
+    if l.id is null or not l.utanfor_flodet or l.fraga_id is null or l.drift_marke is not null then
+      msg := 'fel loggrad: ' || coalesce(row_to_json(l)::text, 'ingen');
+    elsif (select count(*) from zeus_agarbeslut where fragat_av = 'ddl_vakt') <> n0 + 1
+          or not exists (select 1 from zeus_agarbeslut where id = l.fraga_id and forklaring like '%utan driftflödets markör%') then
+      msg := 'mgmt-api utan markör gav ingen eller fel fråga';
+    end if;
+    test := 'mgmt-api utan markören: loggas utanför flödet och ger en fråga';
     ok := msg is null; detalj := msg; return next;
 
     -- 3. Tillfälliga objekt och loggen själv loggas inte.

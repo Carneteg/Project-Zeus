@@ -50,9 +50,14 @@ Ett nej verkställs aldrig. En väntande fråga vars PR mergas eller stängs på
 Tobias 2026-11-03: "Ja till larmet (migration 217)… lägg till i larmet att merges som inte går via verkställaren
 också ger en fråga i kön". Två vakter lägger en fråga i kön när drift eller main ändras förbi kön:
 
-- **`ddl_vakt`** (händelsetriggern `zeus_ddl_vakt`): en schemaändring i drift vars `application_name` inte är
-  `mgmt-api` (driftflödets `apply_migration`), t.ex. från SQL-editorn. Rubrik "Schemaändring utanför
-  driftflödet", högst en fråga per databassession och tio minuter. Varje ändring står i `zeus_ddl_logg`.
+- **`ddl_vakt`** (händelsetriggern `zeus_ddl_vakt`): en schemaändring i drift som inte kommer från
+  driftflödet, t.ex. från SQL-editorn. Driftflödet är `application_name` `mgmt-api` (`apply_migration`) **och**
+  markören `zeus.drift_ja`: migrationstexten börjar med
+  `select set_config('zeus.drift_ja', 'NNN <var ägarens ja finns>', true);`. Management API utan markören
+  räknas som utanför flödet (216 kördes så 2026-11-03 18:31). md5-kontrollen i driftflödet jämför då de
+  lagrade satserna med markörraden plus filen. Rubrik "Schemaändring utanför driftflödet", högst en fråga per
+  databassession och tio minuter. Varje ändring står i `zeus_ddl_logg` (med `drift_marke`). Larmet är en
+  snubbeltråd, inte ett lås: den som känner till markören kan sätta den.
 - **`merge_vakt`** (`zeus_merge_vakt`, pg_cron var tionde minut, rapporter från
   `.github/workflows/zeus-merge-vakt.yml`): en merge till main utan en fråga `merge_pr` för PR:en med status
   `verkstalld`, rubrik "Merge utanför verkställaren: PR #N", och en push till main utan PR.
