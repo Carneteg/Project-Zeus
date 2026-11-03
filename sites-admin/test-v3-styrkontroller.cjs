@@ -172,7 +172,13 @@ const ORSAK = 'Fel modell för delen, byt till den stora.';
   assert(h.includes('<option value="anthropic|kod-stor">anthropic / kod-stor</option>') && h.includes('<option value="openai|gpt-kod">') && !h.includes('mistral|skriv'), 'modellerna är routningens kodklasser, en gång var');
   await s.ctx.atgard('visa', knapp({ nyckel: 'forsok:7' }));
   assert(!s.h().includes('data-nyckel="forsok:7">'), 'steget fälls in igen');
-  console.log('PASS de åtta fälten visas som rader och rådata bara i en detalj');
+  // Tre punkter (Hände, Varför, Nu) överst; de åtta fälten bara bakom "Visa hela underlaget".
+  assert.equal(h.split('<ul class="tl-tre">').length - 1, 6, 'tre punkter för varje utfällt steg');
+  for (const k of ['Hände', 'Varför', 'Nu']) assert.equal(h.split('<li><b>' + k + ':</b> ').length - 1, 6, k + ' för varje steg');
+  assert(h.indexOf('<ul class="tl-tre">') < h.indexOf('<summary>Visa hela underlaget</summary>') && h.indexOf('<summary>Visa hela underlaget</summary>') < h.indexOf('<h4>Observation</h4>'), 'punkterna först, underlaget infällt');
+  assert(h.includes('<li><b>Varför:</b> Zeus valde openai/gpt-kod (nivå 2)') && /<li><b>Hände:<\/b> Fel \(ci_rod\) · 1,25 kr, 4 min, −17 % mot prognos/.test(h), 'försökets punkter');
+  assert(!/<li>[^<]*<b>[^<]*<\/b>[^<]*<(img|script)/.test(h), 'punkterna escapas');
+  console.log('PASS tre punkter per steg; de åtta fälten och rådata bara bakom detaljer');
 
   // Begränsningen: 30 senaste och Visa fler.
   const manga = Array.from({ length: 45 }, (_, i) => steg(i + 1, 'agarbeslut', U(500 + i), 'Fråga ' + (i + 1), { beslut: { av: 'agaren', status: 'ja' }, atgard: { roll: 'agaren' } }));

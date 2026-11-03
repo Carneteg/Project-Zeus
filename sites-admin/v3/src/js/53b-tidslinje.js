@@ -179,10 +179,38 @@ function tlOverstyrHtml(s){
   +'<label>Orsak (10–2 000 tecken)<textarea name="orsak" maxlength="2000" required></textarea></label>'
   +'<div class="rad"><button type="submit" class="primar"'+tlDis()+'>Överstyr</button></div></form></details>';
 }
+// Tre korta punkter per steg (Tobias 2026-11-03: "korta ner det betydligt och bara ge mig 3 key take aways"):
+// vad som hände, varför, och vad som händer nu. Hela underlaget (de åtta fälten) ligger kvar bakom en detalj.
+const tlKort=(v,n=160)=>{const s=String(v??'').replace(/\s+/g,' ').trim();return [...s].length>n?[...s].slice(0,n-1).join('')+'…':s;};
+function tlAvv(a){const p=a&&typeof a==='object'?a.procent:null;return typeof p==='number'?(p>0?'+':'')+p.toLocaleString('sv-SE')+' % mot prognos':'';}
+function tlTre(s){
+ const o=s.observation||{},b=s.bedomning||{},be=s.beslut||{},r=s.resultat||{},n=s.nasta_steg||{};
+ const st=v=>TL_STATUS[v]?.[0]||v||'okänt';
+ const kost=[typeof r.kostnad_sek==='number'?kr(r.kostnad_sek):'',typeof r.minuter==='number'?r.minuter.toLocaleString('sv-SE')+' min':'',tlAvv(r.avvikelse?.kostnad??r.avvikelse)].filter(Boolean).join(', ');
+ let hande='',varfor='';
+ if(s.typ==='forsok'){
+  hande=st(r.utfall)+(r.felsignatur?' ('+r.felsignatur+')':'')+(kost?' · '+kost:'')+(r.sammanfattning?'. '+r.sammanfattning:'');
+  varfor=(be.val?'Zeus valde '+be.val+(be.niva!=null?' (nivå '+be.niva+')':''):'Zeus valde byggare')+(b.motivering?': '+b.motivering:be.orsak?': '+be.orsak:'');
+ }else if(s.typ==='byggorder'){
+  hande=st(be.status||r.utfall)+(kost?' · '+kost:'');
+  varfor=(be.bygg?'Byggs med '+be.bygg+(be.granskare?', granskas av '+be.granskare:''):'Ingen byggare vald än')+(b.valmotivering?'. '+b.valmotivering:'');
+ }else if(s.typ==='planversion'){
+  hande='Version '+(o.version??'?')+' med '+(o.delar??'?')+' delar'+(typeof b.total_sek==='number'?' för '+kr(b.total_sek):'')+' · '+st(be.status);
+  varfor=b.motivering||'Zeus föreslog planen.';
+ }else if(s.typ==='agarbeslut'){
+  hande='Ditt svar: '+st(be.status)+(be.kommentar?' – '+be.kommentar:'');
+  varfor=b.rekommendation?'Zeus rekommenderade: '+b.rekommendation:(o.forklaring||'Zeus frågade dig.');
+ }else{
+  hande='Du ändrade '+tlSammanfatta(be.fran)+' → '+tlSammanfatta(be.till);
+  varfor=be.orsak||b.orsak||'–';
+ }
+ return [['Hände',hande],['Varför',varfor],['Nu',n.regel||'–']].map(([k,v])=>[k,tlKort(v)||'–']);
+}
 function tlDetaljHtml(s){
- let h='<div class="tl-detalj">'+TL_FALT.map(([k,t])=>'<section class="tl-falt"><h4>'+t+'</h4>'+tlVarde(k,s[k],0)+'</section>').join('');
+ let h='<div class="tl-detalj"><ul class="tl-tre">'+tlTre(s).map(([k,v])=>'<li><b>'+k+':</b> '+esc(v)+'</li>').join('')+'</ul>';
  if(s.typ==='forsok'||s.typ==='byggorder')h+=tlOverstyrHtml(s);
- return h+'<details class="fas-details tl-ra"><summary>Visa rådata</summary><pre>'+esc(JSON.stringify(s,null,2))+'</pre></details></div>';
+ return h+'<details class="fas-details tl-allt"><summary>Visa hela underlaget</summary><div class="tl-falten">'+TL_FALT.map(([k,t])=>'<section class="tl-falt"><h4>'+t+'</h4>'+tlVarde(k,s[k],0)+'</section>').join('')
+  +'<details class="fas-details tl-ra"><summary>Visa rådata</summary><pre>'+esc(JSON.stringify(s,null,2))+'</pre></details></div></details></div>';
 }
 function tlStegHtml(s){
  const k=tlNyckel(s),oppen=tlOppna.has(k);

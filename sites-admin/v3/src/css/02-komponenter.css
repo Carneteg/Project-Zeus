@@ -193,8 +193,10 @@ table.pf-tabell tbody tr{cursor:pointer}table.pf-tabell tbody tr:hover{backgroun
 .tl-kort{gap:6px 10px;align-items:baseline}.tl-tid{font-size:12px;white-space:nowrap}.tl-typ{font-size:12px;font-weight:600;color:var(--dampad);text-transform:uppercase;letter-spacing:.03em}
 .tl-rubrik{flex:1 1 260px;min-width:0;font-weight:600}.tl-visa{margin-left:auto}
 .tl-frantill,.tl-orsak{margin:4px 0;font-size:14px}
-.tl-detalj{margin:8px 0 4px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px 16px}
-.tl-detalj>.fas-details{grid-column:1/-1}
+.tl-detalj{margin:8px 0 4px}
+.tl-tre{margin:0 0 8px;padding-left:18px;display:grid;gap:4px;max-width:70ch}.tl-tre li{line-height:1.45}
+.tl-falten{margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px 16px}
+.tl-falten>.fas-details{grid-column:1/-1}
 .tl-falt{min-width:0}.tl-falt h4{margin:0 0 4px;font-size:13px;color:var(--dampad);font-weight:600}
 .tl-dl{margin:0;font-size:13px;display:flex;flex-direction:column;gap:2px}.tl-dl>div{display:grid;grid-template-columns:minmax(90px,40%) minmax(0,1fr);gap:8px}
 .tl-dl dt{color:var(--dampad)}.tl-dl dd{margin:0;min-width:0;overflow-wrap:anywhere}.tl-dl .tl-dl{border-left:2px solid var(--kant);padding-left:6px}.tl-dl .tl-dl>div{display:block}.tl-dl .tl-dl dd{padding-left:8px}
