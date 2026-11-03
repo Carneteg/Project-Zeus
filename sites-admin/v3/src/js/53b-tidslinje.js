@@ -209,6 +209,12 @@ function tlTre(s){
 function tlDetaljHtml(s){
  let h='<div class="tl-detalj"><ul class="tl-tre">'+tlTre(s).map(([k,v])=>'<li><b>'+k+':</b> '+esc(v)+'</li>').join('')+'</ul>';
  if(s.typ==='forsok'||s.typ==='byggorder')h+=tlOverstyrHtml(s);
+ // Tobias 2026-11-03: en fråga som väntar besvaras i Beslutskön, inte här; säg vad ja och nej betyder och länka dit.
+ if(s.typ==='agarbeslut'&&s.beslut?.status==='vantar'){
+  const alt=s.alternativ||{};
+  h+='<div class="tl-svara">'+(alt.vid_ja?'<p><b>Ja betyder:</b> '+esc(tlKort(alt.vid_ja,200))+'</p>':'')+(alt.vid_nej?'<p><b>Nej betyder:</b> '+esc(tlKort(alt.vid_nej,200))+'</p>':'')
+   +'<p><a href="#beslut">Svara i beslutskön →</a></p></div>';
+ }
  return h+'<details class="fas-details tl-allt"><summary>Visa hela underlaget</summary><div class="tl-falten">'+TL_FALT.map(([k,t])=>'<section class="tl-falt"><h4>'+t+'</h4>'+tlVarde(k,s[k],0)+'</section>').join('')
   +'<details class="fas-details tl-ra"><summary>Visa rådata</summary><pre>'+esc(JSON.stringify(s,null,2))+'</pre></details></div></details></div>';
 }
