@@ -132,10 +132,14 @@ class Flodet(unittest.TestCase):
                                        [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]], gh)
         self.assertTrue(res['ok'])
         self.assertEqual(res['pr'], 7)
-        # Grenen finns i projektrepot med Zeus ORDER.md och byggarens fil, inget annat.
+        # Grenen har orderunik orderfil, orderunik journal och byggarens fil.
         files = subprocess.run(['git', '--git-dir', str(self.bare), 'show', '--name-only', '--format=',
                                 'refs/heads/zeus/p-polymorphic-123'], capture_output=True, text=True).stdout.split()
-        self.assertEqual(sorted(files), ['ORDER.md', 'docs/zeus/builds/11111111-bbbb-4333-8444-555555555555.md', 'index.html'])
+        self.assertEqual(sorted(files), [
+            'docs/zeus/builds/11111111-bbbb-4333-8444-555555555555.md',
+            'docs/zeus/orders/11111111-bbbb-4333-8444-555555555555.md',
+            'index.html',
+        ])
         main = subprocess.run(['git', '--git-dir', str(self.bare), 'rev-parse', 'main'], capture_output=True, text=True).stdout
         self.assertNotEqual(main.strip(), res['head'])  # aldrig en push till main; merge sker via PR:en
         # Läsnyckeln först, sedan publiceringens; inget administration.
