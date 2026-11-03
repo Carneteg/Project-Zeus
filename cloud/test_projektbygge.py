@@ -170,8 +170,8 @@ def text(meddelande):
     return c if isinstance(c, str) else ' '.join(str(b.get('text', b.get('content', ''))) for b in c)
 
 
-def journal(i, del_nr=1):
-    return tool('write_file', i, sokvag=pb.JOURNAL, innehall=f'# Byggjournal\n\n## Del {del_nr}: Skelett\nByggt: index.html.\n')
+def journal(i, del_nr=1, sokvag=None):
+    return tool('write_file', i, sokvag=sokvag or pb.JOURNAL, innehall=f'# Byggjournal\n\n## Del {del_nr}: Skelett\nByggt: index.html.\n')
 
 
 class Byggaren(unittest.TestCase):

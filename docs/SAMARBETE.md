@@ -3,6 +3,10 @@
 *Beslutat av ägaren 2026-10-11. Läs hela filen i början av varje pass.
 Skriv din passanteckning längst ned innan du avslutar.*
 
+## Uppgiftsundantag 2026-11-03: migration 212
+
+Tobias utsåg Codex till byggare för 212. Claude ändrar inga filer och granskar endast exakt sluthead. Övriga grindar gäller.
+
 ## Ägarordning från 2026-10-30 (Tobias): en byggare, en koordinator
 
 Det här avsnittet står före och ersätter tidigare rollfördelning där den
@@ -558,3 +562,8 @@ modellkostnad.
 - **Ändring:** VAKT-1 definierar dokumenterad granskning och öppen blockerare;
   VAKT-6 och `AGENTS.md` enligt besluten; eskalering och beslut i `VAKT.md`.
 - **Effekter:** endast dokumentation. Kräver Codex ACK och Tobias ja (VAKT-6).
+
+
+### 2026-11-03 — Codex: pass migration 212
+
+Codex bygger budgetgrindar, säker parallellitet och prov. 211 är i drift; 212 är ej i drift. Nästa grind: grön CI och Claudes granskning av exakt head.

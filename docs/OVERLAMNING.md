@@ -37,12 +37,17 @@ som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
    push och radering är avstängda. GitHub kräver inget godkännande, så
    koordinatorns granskning skrivs här eller på PR:en.
 
+## Uppgiftsundantag 2026-11-03
+
+Codex bygger migration 212 enligt Tobias uttryckliga beslut. Claude är inte byggare i denna uppgift och ska endast granska exakt sluthead efter grön CI.
+
 ## Öppna punkter just nu
 
 | Punkt | Läge |
 |---|---|
 | Fördelaren (180, #337–#342) | i drift i skuggläge till 2026-11-27; scheman: fördelning och boardens beslut den 1:a, utfall måndagar. Ger 0 kr tills ett projekt är öppet |
 | Städning som tar bort innehåll | kräver ägarens ja per post; listan står i `README.md` |
+| Migration 212: parallellbygge och budget | Codex bygger. Efter grön CI ska Claude granska exakt sluthead. Ej mergad och ej i drift. |
 
 ## Beslut 2026-10-30
 
