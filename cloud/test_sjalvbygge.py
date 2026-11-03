@@ -19,7 +19,7 @@ from cloud import projektpr as pp  # noqa: E402
 from cloud import sandlada  # noqa: E402
 from cloud import sjalvbygge as sb  # noqa: E402
 from cloud import sjalvvakt as sv  # noqa: E402
-from cloud.test_projektbygge import FakeVaxel, order as projektorder, tool, journal as journal_anrop  # noqa: E402
+from cloud.test_projektbygge import FakeVaxel, order as projektorder, tool, journal as _journal_anrop  # noqa: E402
 from cloud.test_projektpr import FakeDb, FakeGitHub, sh  # noqa: E402
 
 URL = 'https://github.com/Carneteg/Project-Zeus.git'
@@ -30,6 +30,10 @@ def order(**kw):
     o = projektorder(repo='Carneteg/Project-Zeus', slug='project-zeus', sokvagar=['docs/plan/', 'cloud/'])
     o.update(kw)
     return o
+
+
+def journal_anrop(i, del_nr=1):
+    return _journal_anrop(i, del_nr, sokvag=pb.journal_path(order()))
 
 
 class Ordern(unittest.TestCase):
@@ -94,7 +98,7 @@ class Sparren(unittest.TestCase):
 
     def test_tillatna_mappar(self):
         for p in ('sites-admin/src/oversikt.js', 'sites-admin/v3/index.html', 'docs/plan/SJALVBYGGE.md',
-                  'cloud/aterstall.py', 'cloud/test_aterstall.py', 'tests/test_agarbeslut.py', 'docs/zeus/BYGGJOURNAL.md'):
+                  'cloud/aterstall.py', 'cloud/test_aterstall.py', 'tests/test_agarbeslut.py', 'docs/zeus/builds/11111111-2222-4333-8444-555555555555.md'):
             with self.subTest(p=p):
                 self.assertTrue(sv.tillaten(p))
         self.assertTrue(sv.provad(['docs/a.md', 'cloud/b.py']))
@@ -180,14 +184,14 @@ class Flodet(unittest.TestCase):
         args = [a for n, a in db.rpcs if n == 'zeus_sjalv_granskad'][0]
         self.assertEqual((args['p_order'], args['p_pr'], args['p_head']), (order()['order_id'], 7, res['head']))
         # Grenen zeus/s-<order>-<run> mot main; ORDER.md finns aldrig i PR:en; main är orörd.
-        self.assertEqual(sorted(self.branch_files()), ['docs/plan/sjalv.md', 'docs/zeus/BYGGJOURNAL.md'])
+        self.assertEqual(sorted(self.branch_files()), ['docs/plan/sjalv.md', 'docs/zeus/builds/11111111-2222-4333-8444-555555555555.md'])
         pulls = [b for m, p, b in gh.anrop if m == 'POST' and p == '/repos/Carneteg/Project-Zeus/pulls']
         self.assertEqual((pulls[0]['head'], pulls[0]['base']), ('zeus/s-11111111-123', 'main'))
         main = subprocess.run(['git', '--git-dir', str(self.bare), 'rev-parse', 'main'], capture_output=True, text=True).stdout
         self.assertEqual(main.strip(), self.main)
         # Spärren prövade ändringarna före commit och den slutliga diffen före push; provet kördes.
         self.assertEqual(len(self.vakter), 2)
-        self.assertEqual(sorted(self.vakter[1]), ['docs/plan/sjalv.md', 'docs/zeus/BYGGJOURNAL.md'])
+        self.assertEqual(sorted(self.vakter[1]), ['docs/plan/sjalv.md', 'docs/zeus/builds/11111111-2222-4333-8444-555555555555.md'])
         self.assertEqual(len(self.prov), 1)
         self.assertEqual(self.tokens, [dict(github_app.BUILD_READ_PERMISSIONS), dict(github_app.PUBLISH_PERMISSIONS)])
 
@@ -424,7 +428,7 @@ class Workflowet(unittest.TestCase):
         for trigger in ('schedule:', 'push:', 'pull_request', 'workflow_run'):
             self.assertNotIn(trigger, src)
         self.assertIn("github.ref == 'refs/heads/main' && github.run_attempt == 1", src)
-        self.assertIn('group: zeus-cloud-executor\n  cancel-in-progress: false', src)
+        self.assertIn('group: zeus-build-${{ inputs.korning_id }}\n  cancel-in-progress: false', src)
         self.assertIn('    environment: zeus-cloud\n', src)
         self.assertIn('timeout-minutes: 40', src)
         self.assertIn('persist-credentials: false', src)

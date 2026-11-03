@@ -28,3 +28,18 @@ Projektvägen bygger kundprojekt i egna repon och nekar uttryckligen `Carneteg/P
 
 ## Ägarens steg
 Se `docs/cloud/GITHUB-APP-ZEUS-BYGGARE.md`, avsnittet Självbygget: installera appen på `Carneteg/Project-Zeus` (bara det repot), skydda main, aktivera cellen, godkänn en plan och slå på `sjalvbygge.pa`.
+
+## Parallellitet och budget (migration 212)
+
+Status: byggd i PR men inte driftsatt. Efter verifierad installation gäller:
+
+- global modellbudget 2 000 kr/månad, under Zeus totala tak 2 500 kr,
+- första verifierade självbyggpiloten 250 kr, därefter 500 kr,
+- högst 100 kr per byggorder,
+- högst två samtidiga byggen per projekt och fyra globalt,
+- endast delar med uppfyllda explicita beroenden och icke överlappande sökvägar får köras parallellt,
+- samma byggleverantör får inte ha två aktiva order i samma projekt,
+- varje order skriver en egen journal i `docs/zeus/builds/<order-id>.md`,
+- vanliga kontrollplansuppdrag är fortsatt ensamma.
+
+Saknas `beror_pa` behålls den äldre sekventiella ordningen. En explicit tom lista betyder att delen är oberoende. Databasen äger kapacitets-, budget- och idempotensgrindarna; workflow-concurrency är bara per körnings-id.

@@ -6,10 +6,10 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning eft
 
 ## Läget just nu
 
-**Uppdaterad 2026-10-30.** Det här är den enda platsen som säger vad som gäller nu. Sektionen uppdateras i samma PR som ändringen och får aldrig beskriva något som inte längre finns.
+**Uppdaterad 2026-11-03.** Det här är den enda platsen som säger vad som gäller nu. Sektionen uppdateras i samma PR som ändringen och får aldrig beskriva något som inte längre finns.
 
 - **I drift:** Supabase-kontrollplanet, workern på PC:n och Kommandobryggan på Vercel. Inget projekt är live och ingen intäkt är verifierad.
-- **Byggs nu:** vaktens anropsväg och skillen för idébevakning.
+- **Byggs nu:** migration 212 för säkra parallella projekt- och självbyggen. Den är inte i drift före merge, grön CI, oberoende granskning och verifierad migrationskörning.
 - **Väntar på ägaren:** merge av de öppna PR:erna, och arbetssättet där Claude bygger ensam och koordinatorn i PandaOS granskar (`docs/SAMARBETE.md`, 2026-10-30).
 
 ## Från idé till försäljning
@@ -22,7 +22,7 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning eft
 
 **Modellväxeln är en kärnfunktion:** modellval ska väga kvalitet, faktisk kostnad och tid per uppgift. Betalda modellsteg ska gå genom samma budgetkontroll och loggning.
 
-**Budget:** Zeus egen drift har taket **500 kr per månad**. Projektens budgetar för bygge, verktyg, annonser och utskick sätts separat av Tobias och ligger utöver driftstaket. Ingen agent får tilldela eller höja budget.
+**Budget:** när migration 212 är verifierad i drift är den globala modellbudgeten **2 000 kr per månad**, under Zeus totala tak **2 500 kr**. Första självbyggpiloten har **250 kr**, därefter **500 kr**, och varje byggorder högst **100 kr**. Fram till dess gäller driftens nuvarande inställningar. Ingen agent får tilldela eller höja budget.
 
 **Mandat:** efter godkännandet arbetar Zeus utan upprepade frågor inom omfattning, budget och mandat. Nya konton, avtal och domäner skapar Tobias. Ändringar i Zeus egen kod och regler kräver hans klick; produktkod får publiceras inom projektets mandat. Nödstopp, databasspärrar, projektisolering, Vault och SQL-villkoret i uppdraget gäller fortsatt. Mergade migrationer som inte tar bort eller skriver över data får installeras utan nytt ja efter torrkörning och kontroller (uppdraget, "Driftsättning av mergade migrationer").
 

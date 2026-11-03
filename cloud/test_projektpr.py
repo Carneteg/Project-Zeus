@@ -17,7 +17,11 @@ if str(ROOT) not in sys.path:
 from cloud import projektpr as pp  # noqa: E402
 from cloud import projektbygge as pb  # noqa: E402
 from cloud import forbedomning as fbm  # noqa: E402
-from cloud.test_projektbygge import FakeVaxel, order, tool, text as meddelande_text, journal as journal_anrop  # noqa: E402
+from cloud.test_projektbygge import FakeVaxel, order, tool, text as meddelande_text, journal as _journal_anrop  # noqa: E402
+
+
+def journal_anrop(i, del_nr=1):
+    return _journal_anrop(i, del_nr, sokvag=pb.journal_path(order()))
 
 URL = 'https://github.com/zeus-projekt/polymorphic.git'
 

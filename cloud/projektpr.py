@@ -338,6 +338,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     commit och den slutliga diffen före push; orderfil_i_pr=False lämnar ORDER.md utanför PR:en;
     prov(arbetskatalog) kör provet före commit; bevis=None tar inga skärmdumpar."""
     repo, slug = order['repo'], order['slug']
+    journal = pb.journal_path(order)
+    arbetsvagar = [*order['sokvagar'], journal]
     github = github or GitHub
     wt, gitdir = Path(workroot) / 'w', Path(workroot) / 'git'
     wt.mkdir(parents=True)
@@ -351,7 +353,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     git(gitdir, wt, 'checkout', '-q', '-B', 'bygge', base, run=run)
     (wt / pb.ORDERFIL).write_text(pb.order_md(order), encoding='utf-8')
 
-    ws = ws_factory(wt, order['sokvagar'])
+    ws = ws_factory(wt, arbetsvagar)
     # 203: byggets kontext (BRIEF, kriterier, skyddsregler, webbadress). Utan skyddsreglerna byggs ingenting.
     historik = order.setdefault('_forsok', {})
     try:
@@ -384,7 +386,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         tak = {**tak, 'min': min(float(tak.get('min') or tak_max_min), float(tak_max_min))}
     historik['tak'] = tak
     byggare = vaxel_factory(order['klass'], 'zeus_projektbygge_v1')
-    utfall = pb.bygg(order, byggare, ws, sandbox=sandbox, tidigare=tidigare, tak=tak, skydd=skydd, brief=order['brief'])
+    utfall = pb.bygg(order, byggare, ws, sandbox=sandbox, tidigare=tidigare, tak=tak, skydd=skydd,
+                     brief=order['brief'], journal=journal)
     historik.update({'steg': utfall['varv'], 'verktyg': utfall.get('verktyg') or {}})
     kostnad = utfall['kostnad_sek']
     if not utfall['klar']:
@@ -398,7 +401,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     entries = changed_entries(gitdir, wt, base, run=run)
     if not [e for e in entries if e[2] != pb.ORDERFIL]:
         raise pb.ByggFel('byggaren ändrade inga filer')
-    pb.check_changes(entries, order['sokvagar'])
+    pb.check_changes(entries, arbetsvagar)
     if vakt is not None:
         vakt([e[2] for e in entries])
     if prov is not None:

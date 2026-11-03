@@ -158,37 +158,42 @@ def order_md(order):
     return '\n'.join(rader)
 
 
+def journal_path(order):
+    """212: en orderunik journal gör parallella PR:er sammanslagningsbara."""
+    return f"docs/zeus/builds/{order['order_id']}.md"
+
+
 def journal_rubrik(order):
     return f"## Del {order['del_nr']}:"
 
 
-def journal_text(ws):
+def journal_text(ws, path=JOURNAL):
     """Byggjournalen som den ser ut i repot, eller None om den inte finns ännu."""
     try:
-        return ws.read(JOURNAL)
+        return ws.read(path)
     except ByggFel:
         return None
 
 
-def journal_md(order, text):
+def journal_md(order, text, path=JOURNAL):
     """Journalens avsnitt i byggarens första meddelande."""
     rubrik = journal_rubrik(order)
     if text is None:
-        lage = f'`{JOURNAL}` finns inte ännu. Skapa den med rubriken `# Byggjournal` när du är klar.'
+        lage = f'`{path}` finns inte ännu. Skapa den med rubriken `# Byggjournal` när du är klar.'
     else:
         if len(text) > MAX_JOURNAL:
             text = '… (början kortad; läs hela filen med read_file)\n' + text[-MAX_JOURNAL:]
-        lage = f'Så här ser `{JOURNAL}` ut nu:\n\n~~~markdown\n{text}\n~~~'
+        lage = f'Så här ser `{path}` ut nu:\n\n~~~markdown\n{text}\n~~~'
     return ('\n## Byggjournalen (gemensam för alla modeller)\n' + lage + '\n\n'
             f'Bygg vidare på det journalen säger: följ dess arkitektur och beslut, och läs de filer den pekar på '
             f'innan du ändrar något. Innan du anropar klar ska du lägga till ett avsnitt `{rubrik} <titel>` sist i '
-            f'`{JOURNAL}` med: vad som byggdes, vilka filer, beslut och varför, hur det provas, och vad nästa '
+            f'`{path}` med: vad som byggdes, vilka filer, beslut och varför, hur det provas, och vad nästa '
             f'del behöver veta. Ändra inte tidigare delars avsnitt utom för att rätta fakta. klar nekas annars.\n')
 
 
-def journal_ok(ws, order, fore):
+def journal_ok(ws, order, fore, path=JOURNAL):
     """Sant om journalen fått ett avsnitt för den här delen under bygget."""
-    nu = journal_text(ws)
+    nu = journal_text(ws, path)
     return nu is not None and nu != fore and journal_rubrik(order) in nu
 
 
@@ -497,7 +502,7 @@ def brief_md(brief):
 
 
 def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=time.monotonic, deadline_s=900,
-         tidigare=None, tak=None, skydd=None, brief=None):
+         tidigare=None, tak=None, skydd=None, brief=None, journal=JOURNAL):
     """Kör byggaren tills den anropar klar, budgeten tar slut, varven tar slut eller tiden går ut.
     Returnerar {'klar': bool, 'sammanfattning', 'orsak', 'varv', 'kostnad_sek', 'verktyg'}.
 
@@ -512,10 +517,10 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
         tak_steg = max(1, min(int(tak.get('steg') or max_varv), max_varv))
         deadline_s, max_varv = tak_min * 60, tak_steg
     slut = now() + deadline_s
-    fore = journal_text(ws)
+    fore = journal_text(ws, journal)
     # 203: en kort sammanfattning av vad som gått fel i tidigare försök (inte hela historiken).
     fore_forsok = ('\n## Tidigare försök med ordern (kort)\n' + str(tidigare)[:1500] + '\nUndvik samma fel.\n') if tidigare else ''
-    messages = [{'role': 'user', 'content': brief_md(brief) + order_md(order) + journal_md(order, fore) + fore_forsok
+    messages = [{'role': 'user', 'content': brief_md(brief) + order_md(order) + journal_md(order, fore, journal) + fore_forsok
                  + '\nBörja med att läsa repot.'}]
     paminnelser = avklippta = journal_nekad = 0
     verktyg = {}
@@ -565,11 +570,11 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
                                varv, client, verktyg)
             if isinstance(s, dict):
                 return _utfall(False, None, 'byggaren stoppade: ordern går inte att bygga: ' + s['blockerad'], varv, client, verktyg)
-            if s and not journal_ok(ws, order, fore):
+            if s and not journal_ok(ws, order, fore, journal):
                 journal_nekad += 1
                 if journal_nekad > JOURNAL_NEKAD:
-                    return _utfall(False, None, f'byggaren uppdaterade inte byggjournalen {JOURNAL}', varv, client, verktyg)
-                text, s = (f'nekad: lägg först till avsnittet `{journal_rubrik(order)} <titel>` sist i {JOURNAL} '
+                    return _utfall(False, None, f'byggaren uppdaterade inte byggjournalen {journal}', varv, client, verktyg)
+                text, s = (f'nekad: lägg först till avsnittet `{journal_rubrik(order)} <titel>` sist i {journal} '
                            '(vad som byggdes, filer, beslut, hur det provas, vad nästa del behöver veta), anropa sedan klar'), None
             results.append({'type': 'tool_result', 'tool_use_id': c.get('id'), 'content': text})
             klar = klar or s
