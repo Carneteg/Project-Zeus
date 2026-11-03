@@ -133,7 +133,26 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   assert(!om.includes('Rita systemkartan'), 'ett klart uppdrag ersätter inte systemkartans byggda delar');
   await s.ctx.flik('marknad'); om = sektion(s.h(), 'arbOmraden');
   assert(om.includes('har fastnat') && !om.includes('Annat projekt'), 'Marknad: det fastnade uppdraget räknas för sig');
+  // Talen i flikarna har etiketter (Tobias 2026-11-03: "Bygge 5 · 16 · 0" var obegripligt).
+  const flikText = (k) => { const m = new RegExp('data-arb-flik="' + k + '"[^>]*>[^<]*? <small>([^<]*)</small>').exec(om); return m && m[1]; };
+  assert(/^\d+ byggda? · \d+ pågår · \d+ i backlogg$/.test(flikText('produkt')), 'Bygge-fliken: ' + flikText('produkt'));
+  assert(/^\d+ klara · \d+ pågår · \d+ i backlogg$/.test(flikText('marknad')), 'Marknad-fliken har etiketter: ' + flikText('marknad'));
+  assert(!/<small>\d+ · \d+ · \d+<\/small>/.test(om), 'inga tal utan etiketter');
   await s.ctx.flik('plan');
+
+  // Väntar på dig: båda siffrorna, en länk till åtgärden och ett konkret nästa steg.
+  {
+    const d = bas(); Object.assign(d.zeus_projekt_forlopp[0], { kraver_atgard: 'Den troliga totalen är högre än budgeten.' });
+    const t = setup(d); await t.ctx.vy(P); const pl = sektion(t.h(), 'arbOmraden');
+    assert(pl.includes('data-arb-flik="plan"') && /data-arb-flik="plan"[^>]*>Plan <small>1 väntar på dig<\/small>/.test(pl), 'Plan-fliken säger vad som väntar');
+    assert(pl.includes('Väntar på dig · 1') && pl.includes('Trolig total 530 kr mot budget 500 kr'), 'rutan visar trolig total mot budget');
+    assert(pl.includes('href="#projekt/' + P + '/styrning">Höj byggbudgeten eller minska scope i Styrning →'), 'rutan leder till Styrning');
+    const nasta = /<b>Nästa steg:<\/b> ([^<]*)/.exec(pl)[1];
+    assert(nasta.startsWith('Höj byggbudgeten i Styrning') && !nasta.includes('Den troliga totalen är högre'), 'nästa steg är en åtgärd, inte samma mening: ' + nasta);
+    const d2 = bas(); Object.assign(d2.board_projects[0], { waiting_on_owner: true });
+    const t2 = setup(d2); await t2.ctx.vy(P); const pl2 = sektion(t2.h(), 'arbOmraden');
+    assert(pl2.includes('href="#beslut">Svara i beslutskön →') && pl2.includes('Nästa steg:</b> Svara på frågan i beslutskön'), 'ett ägarbeslut leder till beslutskön');
+  }
 
   // Live-styrning, agenthändelser, Up next och uppdragen.
   const lv = sektion(h, 'arbLive');

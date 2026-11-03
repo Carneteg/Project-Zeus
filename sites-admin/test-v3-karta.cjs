@@ -48,7 +48,7 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar } = {}) {
   const sb = { auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) }, from: fraga, rpc: async (n, a) => { anrop.push([n, a]); return rpcSvar ? rpcSvar(n, a) : { data: { id: U(50), kort: a.p_kort, status: 'ny', ny: true }, error: null }; } };
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, crypto: { randomUUID: () => U(99) }, fetch: async () => ({ ok: false }), URL, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vyKarta=vyKarta;this.KARTA=KARTA;this.vagSteg=kartaVagSteg;this.oppna=kartaOppnaKort;this.skicka=kartaSkicka;this.BYGGDA=BYGGDA;this.RUTTER=RUTTER;', ctx);
+  vm.runInContext(kod + ';this.vyKarta=vyKarta;this.KARTA=KARTA;this.vagSteg=kartaVagSteg;this.oppna=kartaOppnaKort;this.skicka=kartaSkicka;this.BYGGDA=BYGGDA;this.RUTTER=RUTTER;this.hantRader=hantRader;this.hantTabell=hantTabell;this.kort=(k,o)=>{kartaKort[k]=o;};', ctx);
   return { ctx, nod, anrop, fragor, h: () => nbsp(nod('vy').innerHTML), p: () => nbsp(nod('kartaPanel').innerHTML) };
 }
 
@@ -123,6 +123,72 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar } = {}) {
   assert(p.includes('gick inte att bekräfta') && /<textarea[^>]*disabled/.test(p) && /data-karta-skicka disabled/.test(p), 'obekräftat svar låser');
   s.nod('kartaText').value = 'Igen'; await s.ctx.skicka();
   assert.equal(s.anrop.length, 1, 'låst fält skickar inte igen');
+
+  // Panelen har fasta sektioner i ordning: Läge, vad kortet är, (vad är fel), Det här kan du göra, Säg till Claude.
+  const ordning = (p, delar) => { let i = -1; for (const d of delar) { const j = p.indexOf(d); assert(j > i, d + ' i ordning'); i = j; } };
+  const KLAUDE = 'Skriv om du vill att Claude gör något annat. Claude svarar här inom en timme. Drift, merge och kostnad kräver ditt ja.';
+  const lagen = (d) => { const t = setup(d); return t.ctx.vyKarta().then(() => t); };
+  const audit = (kontroll, rubrik, bevis, lage = 'fel', pid = null) => ({ niva: pid ? 'projekt' : 'zeus', project_id: pid, kontroll, rubrik, lage, bevis, kalla: 'x' });
+  {
+    const d = bas();
+    d.zeus_audit.push(audit('stabil_drift', 'Stabil drift', '0 av 3 senaste dygnen stabila · senast rött: exekveraren, växeln, felkön'),
+      audit('nycklar', 'Nycklar och leverantörer', '4 av 7 aktiva fungerar · 3 med fel nyckel'),
+      audit('molnet', 'Molnkörningar senaste dygnet', '2 klara, 16 misslyckade'),
+      audit('senaste_bygge', 'Senaste bygge och granskning', 'Del 2 underkänd: <script>x</script>', 'fel', P));
+    s = await lagen(d); h = s.h();
+    // Rött: vad som är fel och nästa steg i klartext, ur auditradens bevis.
+    s.ctx.oppna('audit:stabil_drift'); p = s.p();
+    ordning(p, ['data-karta-lage="fel"', '>Läge<', 'Vad är fel', 'Driften är inte stabil: 0 av 3 senaste dygnen stabila · senast rött: exekveraren, växeln, felkön.', 'Nästa steg:', 'Det här kan du göra', 'href="#zeus">Öppna Läge och drift →', 'Säg till Claude', KLAUDE]);
+    assert(!p.includes('Röd i audit.'), 'inte bara "Röd i audit"');
+    s.ctx.oppna('vaxeln'); p = s.p();
+    assert(p.includes('data-karta-lage="fel"') && p.includes('3 med fel nyckel') && p.includes('byt nyckeln') && p.includes('href="#zeus/vaxeln"'), 'Växeln är röd med fel nyckel och leder till nycklarna');
+    s.ctx.oppna('cloud-run'); p = s.p();
+    assert(p.includes('16 misslyckade') && p.includes('Nästa steg:') && p.includes('Mer än hälften misslyckades'), 'molnkörningarna förklaras');
+    s.ctx.oppna('cell:' + P); p = s.p();
+    assert(p.includes('data-karta-lage="fel"') && p.includes('Del 2 underkänd: &lt;script&gt;') && !p.includes('<script>x'), 'cellens röda bygge, escapat');
+    assert(p.includes('Svara i beslutskön (1 väntar)') && p.includes('href="#projekt/' + P + '/arbetsrum"'), 'cellen leder till beslutskön och Arbetsrum');
+    // Gult: väntar på dig, med antalet ur kön.
+    s.ctx.oppna('beslutsko'); p = s.p();
+    ordning(p, ['data-karta-lage="vantar"', 'Väntar på dig', '2 frågor väntar på ditt svar', 'Det här kan du göra', 'Öppna beslutskön (2 väntar) →', 'Säg till Claude']);
+    // Felkön är röd med nästa steg, och åtgärden visar antalet.
+    s.ctx.oppna('uppdrag'); p = s.p();
+    assert(p.includes('data-karta-lage="fel"') && p.includes('Visa felkön (1 fastnade)') && p.includes('Stoppvakten frågar dig'), 'felkön: fel, nästa steg och antal');
+    // Kommandobryggan: vad kortet är och vad man kan göra.
+    s.ctx.oppna('bryggan'); p = s.p();
+    ordning(p, ['data-karta-lage="ok"', 'Alla källor gick att läsa', 'Den här sidan.', 'Det här kan du göra', 'Öppna beslutskön (2 väntar)', 'href="#hem"', 'Säg till Claude']);
+    assert(/placeholder="Till exempel: Visa kostnaden per cell[^"]*"/.test(p), 'exempeltexten passar kortet');
+    // Ett kort utan åtgärder säger det.
+    s.ctx.kort('x', { rubrik: 'X <i>', text: '', lage: { niva: 'ok', text: 'Grönt.' }, atgarder: [] }); s.ctx.oppna('x'); p = s.p();
+    assert(p.includes('Inget behöver göras nu.') && p.includes('X &lt;i&gt;') && !p.includes('X <i>'), 'inga åtgärder: Inget behöver göras nu, escapat');
+  }
+  // Grönt när inget väntar; okänt när källan inte kan läsas.
+  s = await lagen({ ...bas(), zeus_beslutsko: [], zeus_felko: [] });
+  s.ctx.oppna('beslutsko'); assert(s.p().includes('data-karta-lage="ok"') && s.p().includes('Inget väntar på ditt svar.') && !s.p().includes('(0 väntar)'), 'grönt utan kö');
+  s.ctx.oppna('uppdrag'); assert(s.p().includes('data-karta-lage="ok"') && !s.p().includes('Vad är fel'), 'grön felkö har ingen felsektion');
+  s = setup(bas(), 'zeus_felko'); await s.ctx.vyKarta();
+  s.ctx.oppna('uppdrag'); assert(s.p().includes('data-karta-lage="okand"') && s.p().includes('Okänt'), 'oläsbar felkö är okänd, inte grön');
+  s.ctx.oppna('bryggan'); assert(s.p().includes('data-karta-lage="fel"') && s.p().includes('felkön') && s.p().includes('okänt, inte tomt'), 'bryggan säger vilken källa som inte kunde läsas');
+
+  // Senast hänt: prefix bort, dubbletter ihop, svenska ord, korta tider och escaping.
+  {
+    const t1 = '2026-11-03T04:45:10Z', t2 = '2026-11-03T04:45:50Z', t3 = '2026-11-03T03:00:00Z';
+    const rader = s.ctx.hantRader([
+      { tid: t1, niva: 'projekt', typ: 'beslut', rubrik: '[BYGGORDER 1414d1d3-aaaa-4bbb-8ccc-000000000001] Del 1: Skelett', detalj: 'Svar: ja', aktor: 'agaren', kalla_id: U(1) },
+      { tid: t2, niva: 'projekt', typ: 'verkstallt', rubrik: '[BYGGORDER 1414d1d3-aaaa-4bbb-8ccc-000000000001] Del 1: Skelett', detalj: 'misslyckad · bygge_fel i steg 2', aktor: 'zeus', kalla_id: U(2) },
+      { tid: t3, niva: 'zeus', typ: 'verkstallt', rubrik: '197 <i>i drift</i>', detalj: 'verkstalld · självtest 6/6', aktor: 'claude', kalla_id: U(3) },
+      { tid: t3, niva: 'zeus', typ: 'molnkorning', rubrik: 'Molnkörning 42', detalj: 'misslyckad · start_uteblev', aktor: 'molnet', kalla_id: U(4) },
+    ]);
+    assert.equal(rader.length, 3, 'samma rubrik och minut slås ihop');
+    assert.equal(rader[0].vad, 'Del 1: Skelett', 'BYGGORDER-prefixet tas bort');
+    assert(rader[0].bricka === 'Misslyckad' && rader[0].forklaring === 'byggfel i steg 2', 'det viktigaste utfallet behålls, på svenska');
+    assert(rader[1].bricka === 'Verkställd' && rader[2].forklaring === 'starten uteblev', 'verkställd och översatt orsak');
+    const tab = nbsp(s.ctx.hantTabell(rader));
+    assert(/role="columnheader">Tid<.*role="columnheader">Vad<.*role="columnheader">Utfall</.test(tab), 'fasta kolumner Tid, Vad, Utfall');
+    assert(tab.includes('>3 nov 05:45<'), 'kort tid: ' + /hant-tid" role="cell">([^<]*)/.exec(tab)[1]);
+    assert(tab.includes('197 &lt;i&gt;i drift&lt;/i&gt;') && !tab.includes('<i>i drift'), 'rubriken escapas');
+    assert(!tab.includes('bygge_fel') && !tab.includes('[BYGGORDER'), 'inga tekniska ord eller prefix');
+    assert((tab.match(/class="hant-rad"/g) || []).length === 3, 'en rad per händelse');
+  }
 
   // Tom databas: inget väntar, inget påhittat.
   s = setup({ zeus_beslutsko: [], zeus_roadmap: [], zeus_audit: [], zeus_cell_ekonomi: [], zeus_cell_styrning: [], zeus_felko: [], zeus_handelselogg: [], zeus_claude_instruktioner: [] });

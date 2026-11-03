@@ -1,0 +1,141 @@
+// ---------- v3: Zeus just nu → läget per kort och Senast hänt ----------
+// Läget räknas bara ur det vyn redan läser (beslutskön, felkön, audit, styrningen och instruktionerna).
+// Okänt är okänt: en källa som inte kan läsas ger läget "Okänt", aldrig grönt. Inga siffror hittas på:
+// texterna för röda kort bygger på auditradens eget bevis.
+let kartaData=null;
+// niva -> [etikett, chipklass]. Grönt ok, gult väntar på dig eller varning, rött fel.
+const KARTA_LAGE={ok:['Allt ok','projekt'],vantar:['Väntar på dig','hog'],varning:['Varning','hog'],fel:['Fel','fel'],okand:['Okänt','fel'],info:['Inget att mäta','']};
+const kartaAntal=(n,en,flera)=>n+' '+(n===1?en:flera);
+// En åtgärd som text och länk. n lägger till antalet ur datan: 'ko' (väntar i beslutskön) eller 'felko'.
+function kartaAtgardText(a){
+ if(!a||!a.t||!a.h)return null;
+ const n=a.n==='ko'?kartaData?.ko?.data?.length:a.n==='felko'?kartaData?.felko?.data?.length:0;
+ return [a.t+(n>0?' ('+n+(a.n==='ko'?' väntar':' fastnade')+')':''),a.h];
+}
+function kartaUnika(lista){const sett=new Set();return lista.filter(a=>{const k=a.t+'|'+a.h;if(sett.has(k))return false;sett.add(k);return true;});}
+// Vad som är fel och nästa steg för en röd auditrad, i klartext.
+function kartaAuditFel(a,namn){
+ const b=String(a.bevis||''),pid=a.project_id,cell=namn||'Cellen';
+ const roadmap={t:'Öppna Roadmap och audit',h:pid?'#projekt/'+pid+'/roadmap':'#zeus/roadmap'};
+ const f=(vad,nasta,atgarder,exempel)=>({vad,nasta,atgarder:kartaUnika(atgarder.concat(roadmap)),exempel});
+ switch(a.kontroll){
+  case 'stabil_drift':return f('Driften är inte stabil: '+b+'. Ett dygn räknas som stabilt först när självtesterna, exekveraren, växeln, budgeten och felkön är gröna hela dygnet.',
+   'Öppna Läge och drift och se i tabellen Stabil körning vilka kontroller som var röda. Börja med den första som står efter "senast rött".',
+   [{t:'Öppna Läge och drift',h:'#zeus'}],'Felsök varför exekveraren var röd senaste dygnet.');
+  case 'nycklar':return f('En eller flera leverantörsnycklar fungerar inte: '+b+'. Anrop till de leverantörerna misslyckas tills nyckeln är bytt.',
+   'Öppna Växeln och leverantörer och byt nyckeln som är markerad med fel nyckel. Claude ser aldrig nyckelvärdena.',
+   [{t:'Öppna Växeln och nycklarna',h:'#zeus/vaxeln'}],'Stäng av leverantören med fel nyckel tills jag har bytt den.');
+  case 'molnet':return f('Molnkörningarna senaste dygnet: '+b+'. Mer än hälften misslyckades.',
+   'Öppna Läge och drift och läs orsaken till de misslyckade körningarna. Är det samma orsak flera gånger, be Claude rätta den.',
+   [{t:'Öppna Läge och drift',h:'#zeus'}],'Ta reda på varför molnkörningarna misslyckas och rätta det.');
+  case 'sjalvtester':return f('Självtesterna i databasen är inte gröna: '+b+'.',
+   'Öppna Läge och drift och se vilken funktion som är röd under Stabil körning och självtester. Be Claude rätta den.',
+   [{t:'Öppna Läge och drift',h:'#zeus'}],'Rätta självtestet som är rött.');
+  case 'budget':return f(cell+' har förbrukat mer än byggbudgeten: '+b+'.',
+   'Höj byggbudgeten eller minska scope i cellens Styrning, annars pausas bygget.',
+   pid?[{t:'Öppna cellens Styrning',h:'#projekt/'+pid+'/styrning'}]:[{t:'Öppna Ekonomi',h:'#ekonomi'}],'Minska scope så att bygget ryms i budgeten.');
+  case 'senaste_bygge':return f(cell+', senaste bygget: '+b+'.',
+   'Öppna cellens Arbetsrum och läs varför. Zeus kör om ett stannat bygge själv; går det inte vidare får du en fråga i beslutskön.',
+   pid?[{t:'Öppna Arbetsrum',h:'#projekt/'+pid+'/arbetsrum'},{t:'Öppna beslutskön',h:'#beslut',n:'ko'}]:[{t:'Öppna byggkartan',h:'#byggkarta'}],'Kör om delen med en starkare modell.');
+  default:return f(a.rubrik+': '+b+'.','Läs beviset i Roadmap och audit. Be Claude rätta det om det behövs.',[],'Ta reda på varför '+a.rubrik+' är rött och rätta det.');
+ }
+}
+// Läget för ett kort i ritningen eller skyddsnäten. d.kalla säger vilken data som avgör.
+function kartaKortLage(d,D){
+ const ut={lage:{niva:'info',text:'Det här kortet har ingen egen kontroll. Det som väntar på dig står i beslutskön.'},fel:[],atgarder:d.atgarder||[]};
+ const k=d.kalla||'',okand=(namn,x)=>({niva:'okand',text:namn+' kunde inte läsas ('+x.fel+'). Läget är okänt.'});
+ if(k==='ko'){
+  const n=D.ko.data?.length||0;
+  ut.lage=D.ko.fel?okand('Beslutskön',D.ko):n?{niva:'vantar',text:kartaAntal(n,'fråga väntar','frågor väntar')+' på ditt svar i beslutskön.'}:{niva:'ok',text:'Inget väntar på ditt svar.'};
+ }else if(k==='felko'){
+  const n=D.felko.data?.length||0;
+  if(D.felko.fel)ut.lage=okand('Felkön',D.felko);
+  else if(n){ut.lage={niva:'fel',text:n+' uppdrag har fastnat i felkön.'};
+   ut.fel=[{vad:n+' uppdrag kom inte vidare efter alla omförsök. Senast: '+String(D.felko.data[0].mal||D.felko.data[0].id).slice(0,120)+'.',
+    nasta:'Stoppvakten frågar dig om varje fastnat uppdrag i beslutskön. Svara där, eller öppna felkön i Läge och drift och välj Kör igen.'}];}
+  else ut.lage={niva:'ok',text:'Inga uppdrag har fastnat.'};
+ }else if(k==='instr'){
+  const n=(D.instr.data||[]).filter(i=>i.status==='ny'||i.status==='pagar').length;
+  ut.lage=D.instr.fel?okand('Instruktionerna',D.instr):{niva:'ok',text:n?kartaAntal(n,'instruktion väntar','instruktioner väntar')+' på Claudes svar. Inget väntar på dig.':'Claude har inga obesvarade instruktioner.'};
+ }else if(k==='bryggan'){
+  const ej=[['beslutskön',D.ko],['roadmapen',D.road],['audit',D.audit],['cellerna',D.celler],['styrningen',D.styr],['felkön',D.felko],['händelseloggen',D.hand],['instruktionerna',D.instr]].filter(([,x])=>x&&x.fel).map(([n])=>n);
+  if(ej.length){ut.lage={niva:'fel',text:kartaAntal(ej.length,'källa','källor')+' kunde inte läsas.'};
+   ut.fel=[{vad:'Sidan kunde inte läsa '+ej.join(', ')+'. Det som visas för dem är okänt, inte tomt.',nasta:'Uppdatera sidan. Står felet kvar, skriv till Claude här nedanför.'}];}
+  else ut.lage={niva:'ok',text:'Sidan läser läget ur databasen nu och var 20:e sekund. Alla källor gick att läsa.'};
+ }else if(k.startsWith('audit:')||k==='budget'||k==='bygge'){
+  const kontroll=k.startsWith('audit:')?k.slice(6):k==='budget'?'budget':'senaste_bygge';
+  if(D.audit.fel)ut.lage=okand('Audit',D.audit);
+  else{
+   const rader=D.audit.data.filter(a=>a.kontroll===kontroll),roda=rader.filter(a=>a.lage==='fel'),gula=rader.filter(a=>a.lage==='varning');
+   const namn=a=>a.project_id?(D.cellNamn[a.project_id]||'Cellen')+': ':'';
+   if(!rader.length)ut.lage={niva:'info',text:'Audit har ingen kontroll för det här ännu.'};
+   else if(roda.length){ut.fel=roda.map(a=>kartaAuditFel(a,a.project_id?D.cellNamn[a.project_id]:''));
+    ut.lage={niva:'fel',text:'Rött: det här fungerar inte just nu. Se vad som är fel och nästa steg nedan.'};
+    ut.atgarder=kartaUnika(ut.fel.flatMap(f=>f.atgarder).concat(ut.atgarder));}
+   else if(gula.length)ut.lage={niva:'varning',text:'Gult i audit: '+gula.map(a=>namn(a)+a.bevis).join('; ')+'.'};
+   else ut.lage={niva:'ok',text:rader.length===1?'Grönt i audit: '+rader[0].bevis+'.':'Alla '+rader.length+' kontroller i audit är gröna.'};
+  }
+ }else if(k==='grind'){
+  if(D.styr.fel)ut.lage=okand('Styrningen',D.styr);
+  else{const grona=D.styr.data.filter(s=>s.grind_gron).map(s=>D.cellNamn[s.project_id]||String(s.projekt||'Cellen'));
+   ut.lage=grona.length?{niva:'vantar',text:'Grinden till nästa steg är grön för '+grona.join(', ')+'. Steg upp kräver ditt ja.'}:{niva:'info',text:'Ingen cell har grön grind till nästa steg än.'};}
+ }
+ return ut;
+}
+// Läget för en projektcell: rött i audit först, sedan frågor som väntar på dig, sedan gult.
+function kartaCellLage(c,D){
+ const pid=c.project_id,atgarder=[{t:'Öppna cellens Styrning',h:'#projekt/'+pid+'/styrning'},{t:'Öppna Arbetsrum',h:'#projekt/'+pid+'/arbetsrum'}];
+ const fragor=(D.ko.data||[]).filter(r=>r.project_id===pid).length;
+ if(fragor)atgarder.unshift({t:'Svara i beslutskön ('+fragor+' väntar)',h:'#beslut'});
+ if(D.audit.fel)return {lage:{niva:'okand',text:'Audit kunde inte läsas; cellens läge är okänt.'},fel:[],atgarder};
+ const rader=D.audit.data.filter(a=>a.project_id===pid),roda=rader.filter(a=>a.lage==='fel'),gula=rader.filter(a=>a.lage==='varning');
+ const namn=String(c.namn).split(':')[0];
+ if(roda.length){const fel=roda.map(a=>kartaAuditFel(a,namn));
+  return {lage:{niva:'fel',text:'Rött: det här fungerar inte just nu. Se vad som är fel och nästa steg nedan.'},fel,atgarder:kartaUnika(atgarder.concat(fel.flatMap(f=>f.atgarder)))};}
+ if(fragor)return {lage:{niva:'vantar',text:kartaAntal(fragor,'fråga om cellen väntar','frågor om cellen väntar')+' på ditt svar.'},fel:[],atgarder};
+ if(gula.length)return {lage:{niva:'varning',text:'Gult i audit: '+gula.map(a=>a.rubrik+': '+a.bevis).join('; ')+'.'},fel:[],atgarder};
+ return {lage:{niva:'ok',text:'Inget rött i audit och inget väntar på dig.'},fel:[],atgarder};
+}
+
+// ---- Senast hänt: Tid | Vad | Utfall ----
+// Tekniska ord ur loggen på svenska. Okända ord med understreck blir ord med mellanslag.
+const HANT_ORD={bygge_fel:'byggfel',runtime_fel:'körfel',start_uteblev:'starten uteblev',forvantade_fel:'förväntade fel',ersatt_plan:'ersatt av en ny plan',fel_nyckel:'fel nyckel',
+ runnerkostnad_over_reservation:'körkostnaden blev högre än reservationen',runnerkostnad_okand_eller_ogiltig:'körkostnaden är okänd'};
+// Statusordet först i detaljen -> [bricka, chipklass, förklaring när inget annat finns, vikt vid sammanslagning].
+const HANT_STATUS={verkstalld:['Verkställd','projekt','',2],klar:['Klar','projekt','',1],godkand:['Klar','projekt','Godkänd',1],ja:['Klar','projekt','Du svarade ja',1],
+ beviljad:['Klar','projekt','Beviljad',1],nej:['Klar','','Du svarade nej',1],avslagen:['Klar','','Avslagen',1],sankt:['Klar','','Sänkt',1],inaktuell:['Klar','','Inaktuell',1],
+ misslyckad:['Misslyckad','fel','',3],underkand:['Misslyckad','fel','Underkänd',3],stoppad:['Misslyckad','fel','Stoppad',3],avbruten:['Misslyckad','fel','Avbruten',3],
+ bygge_fel:['Misslyckad','fel','Byggfel',3],vantar:['Väntar','hog','',1],begard:['Väntar','hog','Begärd',1],startad:['Väntar','hog','Körs',1]};
+const hantOversatt=s=>String(s??'').replace(/\b[a-z]+(?:_[a-z]+)+\b/g,w=>HANT_ORD[w]||w.replace(/_/g,' '));
+// Rubriken utan tekniska prefix som "[BYGGORDER 1414d1d3-…]".
+const hantVad=r=>String(r??'').replace(/^(\s*\[[^\]]{0,160}\])+\s*/,'').trim()||String(r??'');
+const hantTid=v=>tid(v).replace(/\./g,'');
+function hantUtfall(e){
+ let d=String(e.detalj??'').trim();
+ if(e.typ==='beslut')d=d.replace(/^Svar:\s*/,'');
+ const delar=d.split(' · '),ord=delar[0].trim(),rest=hantOversatt(delar.slice(1).join(' · ')).trim();
+ if(e.typ==='installning'){const h={insert:'Lagt till',update:'Ändrat',delete:'Borttaget'}[ord];return {bricka:'Ändrad',klass:'zeus',forklaring:h?[h,rest].filter(Boolean).join(': '):hantOversatt(d),vikt:1};}
+ const s=HANT_STATUS[ord];
+ if(s){const extra=[s[2],rest].filter(Boolean).join(': ');return {bricka:s[0],klass:s[1],forklaring:extra,vikt:s[3]};}
+ const fri=hantOversatt(d);
+ return {bricka:'Klar',klass:'',forklaring:fri,vikt:0};
+}
+// Raderna nyast först; samma rubrik (utan prefix) och samma minut slås ihop. Den viktigaste
+// händelsen behålls (misslyckad före verkställd före klar).
+function hantRader(lista){
+ const ut=[],index=new Map();
+ for(const e of lista||[]){
+  const vad=hantVad(e.rubrik),ms=Date.parse(e.tid),nyckel=vad+'|'+(Number.isFinite(ms)?Math.floor(ms/6e4):e.tid);
+  const rad={tid:e.tid,vad,...hantUtfall(e)};
+  if(index.has(nyckel)){const i=index.get(nyckel);if(rad.vikt>ut[i].vikt)ut[i]=rad;continue;}
+  index.set(nyckel,ut.length);ut.push(rad);
+ }
+ return ut;
+}
+function hantTabell(rader){
+ if(!rader.length)return '<p class="dampad">Inget har hänt ännu.</p>';
+ return '<div class="hant" role="table" aria-label="Senast hänt"><div class="hant-rad hant-huvud" role="row"><span role="columnheader">Tid</span><span role="columnheader">Vad</span><span role="columnheader">Utfall</span></div>'
+  +rader.map(r=>'<div class="hant-rad" role="row"><span class="hant-tid" role="cell">'+esc(hantTid(r.tid))+'</span>'
+   +'<span class="hant-vad" role="cell" title="'+esc(r.vad)+'">'+esc(r.vad)+'</span>'
+   +'<span class="hant-utfall" role="cell"><span class="chip'+(r.klass?' '+r.klass:'')+'">'+esc(r.bricka)+'</span>'+(r.forklaring?'<span class="hant-forklaring" title="'+esc(r.forklaring)+'">'+esc(r.forklaring.slice(0,160))+'</span>':'')+'</span></div>').join('')+'</div>';
+}
