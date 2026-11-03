@@ -14,7 +14,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: zeus-cloud-executor
+  group: zeus-build-${{ inputs.korning_id }}
   cancel-in-progress: false
 jobs:
   sjalvbygge:

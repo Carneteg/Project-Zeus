@@ -1758,7 +1758,7 @@
       "angra": true,
       "status": "migration 211",
       "sites": "att_bygga",
-      "anmarkning": "Byggbudgeten i kronor för Zeus egen cell, som saknar mandat (standard 500)."
+      "anmarkning": "500 kr efter att den första självbyggda ordern är godkänd med verifierad SHA; före det gäller pilotbudgeten 250 kr."
     },
     {
       "id": "bygge.modellval_auto",
@@ -1999,6 +1999,86 @@
       "status": "migration 107",
       "sites": "att_bygga",
       "anmarkning": "pa eller av. När efterkontrollen misslyckas återställs projektets mapp till senaste verifierade release som en ny commit, inom publiceringsmandatet. Bara produktkod, aldrig databaser. Bara ägaren ändrar."
+    },
+    {
+      "id": "vaxel.manadstak_sek",
+      "omrade": "budgetar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "vaxel.manadstak_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Budget",
+        "falt": "vaxel.manadstak_sek"
+      },
+      "angra": true,
+      "status": "migration 212",
+      "sites": "att_bygga",
+      "anmarkning": "Separat global modellbudget 2 000 kr/månad; underordnad Zeus totala tak."
+    },
+    {
+      "id": "sjalvbygge.pilot_budget_sek",
+      "omrade": "budgetar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "sjalvbygge.pilot_budget_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Budget",
+        "falt": "sjalvbygge.pilot_budget_sek"
+      },
+      "angra": true,
+      "status": "migration 212",
+      "sites": "att_bygga",
+      "anmarkning": "250 kr tills första självbyggda ordern är godkänd med verifierad SHA."
+    },
+    {
+      "id": "bygge.order_max_sek",
+      "omrade": "budgetar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.order_max_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.order_max_sek"
+      },
+      "angra": true,
+      "status": "migration 212",
+      "sites": "att_bygga",
+      "anmarkning": "100 kr per order som körs parallellt; en större order får bara köras ensam i projektet."
+    },
+    {
+      "id": "bygge.max_parallel_per_project",
+      "omrade": "byggstyrning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.max_parallel_per_project"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.max_parallel_per_project"
+      },
+      "angra": true,
+      "status": "migration 212",
+      "sites": "att_bygga",
+      "anmarkning": "Högst två samtidiga byggkörningar per projekt; beroenden och sökvägar måste vara fria."
+    },
+    {
+      "id": "bygge.max_parallel_globalt",
+      "omrade": "byggstyrning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.max_parallel_globalt"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.max_parallel_globalt"
+      },
+      "angra": true,
+      "status": "migration 212",
+      "sites": "att_bygga",
+      "anmarkning": "Högst fyra samtidiga byggkörningar i portföljen; kontrollplanet förblir ensamt."
     }
   ],
   "ej_styrande_kolumner": {
