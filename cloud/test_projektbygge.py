@@ -315,6 +315,101 @@ class Byggaren(unittest.TestCase):
         self.assertIn('3 varv', u['orsak'])
 
 
+def giltig_sekvens(test, messages):
+    """Anthropics krav: användare och assistent turas om, och varje verktygsanrop besvaras först i nästa meddelande."""
+    test.assertEqual(messages[0]['role'], 'user')
+    for i, m in enumerate(messages):
+        test.assertEqual(m['role'], 'user' if i % 2 == 0 else 'assistant', i)
+        if m['role'] != 'assistant':
+            continue
+        ids = [b['id'] for b in m['content'] if b.get('type') == 'tool_use']
+        if ids and i + 1 < len(messages):
+            svar = messages[i + 1]['content']
+            test.assertIsInstance(svar, list)
+            test.assertEqual([b.get('tool_use_id') for b in svar[:len(ids)]], ids)
+            test.assertTrue(all(b.get('type') == 'text' for b in svar[len(ids):]))
+
+
+class MjukVarning(unittest.TestCase):
+    """216: en mjuk varning vid 80 % av försökets tak, en gång, innan det hårda stoppet."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.ws = pb.Arbetskatalog(self.tmp.name, ['index.html'])
+        self.lasa = [[tool('list_files', i)] for i in range(60)]
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def varningar(self, v):
+        return [text(m) for m in v.anrop[-1]['messages'] if 'Mjuk varning' in text(m)]
+
+    def test_kostnad(self):
+        v = FakeVaxel(self.lasa, kostnad=0.3)
+        u = pb.bygg(order(), v, self.ws, sandbox=None, tak={'sek': 1, 'min': 15, 'steg': 40})
+        self.assertTrue(u['orsak'].startswith('Stoppad vid kostnadstak'), u['orsak'])
+        self.assertEqual(u['mjuk_varning'], {'typ': 'kostnad', 'varv': 4, 'varde': 0.9, 'tak': 1.0})
+        # Varningen följer verktygssvaren för varv 3 i samma användarmeddelande.
+        sista = v.anrop[3]['messages'][-1]['content']
+        self.assertEqual([b['type'] for b in sista], ['tool_result', 'text'])
+        self.assertIn('80 % av försökets kostnadstak (0.9 kr av 1 kr)', sista[-1]['text'])
+        self.assertIn('anropa klar, eller blockerad', sista[-1]['text'])
+        self.assertNotIn('Mjuk varning', json.dumps(v.anrop[2]['messages'], ensure_ascii=False))
+        giltig_sekvens(self, v.anrop[-1]['messages'])
+
+    def test_tid_med_falsk_klocka(self):
+        klocka = iter([0, 60, 8 * 60, 9 * 60, 10 * 60 + 1])
+        v = FakeVaxel(self.lasa, kostnad=0.01)
+        u = pb.bygg(order(), v, self.ws, sandbox=None, tak={'sek': 5, 'min': 10, 'steg': 40}, now=lambda: next(klocka))
+        self.assertEqual(u['orsak'], 'Stoppad vid tidstak (10 min)')
+        self.assertEqual(u['mjuk_varning'], {'typ': 'tid', 'varv': 2, 'varde': 8.0, 'tak': 10.0})
+        self.assertIn('försökets tidstak (8 min av 10 min)', text(v.anrop[1]['messages'][-1]))
+        self.assertEqual(len(self.varningar(v)), 1)
+
+    def test_steg_en_gang(self):
+        v = FakeVaxel(self.lasa, kostnad=0.01)
+        u = pb.bygg(order(), v, self.ws, sandbox=None, tak={'sek': 5, 'min': 15, 'steg': 5})
+        self.assertEqual((u['orsak'], u['varv']), ('Stoppad vid stegtak (5 steg)', 5))
+        self.assertEqual(u['mjuk_varning'], {'typ': 'steg', 'varv': 4, 'varde': 4, 'tak': 5})
+        # Varv 5 når också 80 %, men varningen kommer bara en gång.
+        self.assertEqual(len(self.varningar(v)), 1)
+        self.assertIn('försökets stegtak (4 steg av 5 steg)', self.varningar(v)[0])
+        giltig_sekvens(self, v.anrop[-1]['messages'])
+
+    def test_forst_nadda_taket_galler(self):
+        # Kostnaden når 80 % före steget: typen är kostnad även om steget också nås senare.
+        v = FakeVaxel(self.lasa, kostnad=2)
+        u = pb.bygg(order(), v, self.ws, sandbox=None, tak={'sek': 5, 'min': 15, 'steg': 3})
+        self.assertEqual(u['mjuk_varning']['typ'], 'kostnad')
+        self.assertEqual(len(self.varningar(v)), 1)
+
+    def test_utan_tak_ingen_varning(self):
+        v = FakeVaxel(self.lasa, kostnad=1)
+        u = pb.bygg(order(budget_sek=100), v, self.ws, sandbox=None, max_varv=5)
+        self.assertIsNone(u['mjuk_varning'])
+        self.assertEqual(self.varningar(v), [])
+
+    def test_under_80_procent_ingen_varning(self):
+        v = FakeVaxel([[tool('list_files', 1)], [journal(2)], [tool('klar', 3, sammanfattning='klart')]], kostnad=0.1)
+        u = pb.bygg(order(), v, self.ws, sandbox=None, tak={'sek': 5, 'min': 15, 'steg': 40})
+        self.assertTrue(u['klar'])
+        self.assertIsNone(u['mjuk_varning'])
+
+    def test_efter_paminnelse_och_sedan_klar(self):
+        # Sista användarmeddelandet är en påminnelse (text): varningen läggs i samma meddelande, inte i ett nytt.
+        v = FakeVaxel([[tool('list_files', 1)], [{'type': 'text', 'text': 'hmm'}], [journal(2)],
+                       [tool('klar', 3, sammanfattning='Sparat det som fungerar.')]], kostnad=0.01)
+        u = pb.bygg(order(), v, self.ws, sandbox=None, tak={'sek': 5, 'min': 15, 'steg': 4})
+        self.assertTrue(u['klar'])
+        self.assertEqual(u['mjuk_varning'], {'typ': 'steg', 'varv': 4, 'varde': 4, 'tak': 4})
+        sista = v.anrop[3]['messages'][-1]
+        self.assertEqual(sista['role'], 'user')
+        self.assertIn('anropa klar', text(sista))
+        self.assertIn('Mjuk varning', text(sista))
+        giltig_sekvens(self, v.anrop[-1]['messages'])
+        # Brytpunkterna för mellanlagring är fortfarande högst fyra.
+        self.assertLessEqual(json.dumps(v.anrop[3]).count('"cache_control"'), 4)
+
+
 class ForeCommit(unittest.TestCase):
     def test_utanfor_och_symlank_nekas(self):
         v = ['src/*']
