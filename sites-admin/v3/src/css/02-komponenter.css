@@ -306,6 +306,37 @@ a.karta-del:hover,a.karta-del:focus-visible{border-color:var(--lank)}
 .karta-panel-text{white-space:pre-line;margin:0}
 .karta-panel h3{margin:8px 0 0;font-size:15px}
 .karta-panel textarea{width:100%;min-height:96px;padding:10px;border:1px solid var(--kant);border-radius:var(--radie-s);background:var(--bg);resize:vertical}
+.karta-panel-lage{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 12px;border:1px solid var(--kant);border-left:4px solid var(--kant);border-radius:var(--radie-s);background:var(--yta-2);font-size:14px}
+.karta-panel-lage.ok{border-left-color:var(--projekt)}
+.karta-panel-lage.vantar,.karta-panel-lage.varning{border-left-color:var(--varning)}
+.karta-panel-lage.fel,.karta-panel-lage.okand{border-left-color:var(--fel)}
+.karta-panel-etikett{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dampad)}
+.karta-panel-lage>span:last-child:not(.chip){flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.karta-panel-fel{padding:10px 12px;border-radius:var(--radie-s);background:var(--fel-bg);color:var(--text)}
+.karta-panel-fel h3{margin:0;color:var(--fel)}
+.karta-panel-fel ul{margin:6px 0 0;padding-left:18px;display:grid;gap:8px}
+.karta-panel-fel p{margin:0 0 4px;overflow-wrap:anywhere}
+.karta-panel-gora,.karta-panel-claude{display:grid;gap:8px}
+.karta-panel-gora h3,.karta-panel-claude h3{margin:6px 0 0}
+.karta-panel-claude{border-top:1px solid var(--kant);padding-top:6px}
+.karta-panel-claude p{margin:0}
+.karta-panel-lankar{display:flex;flex-wrap:wrap;gap:8px}
+.karta-panel-lankar .knapp-lank{white-space:normal;text-align:left}
+/* Till Claude och Senast hänt i två kolumner på bred skärm. */
+.karta-par{display:grid;grid-template-columns:minmax(0,1fr);gap:0 16px;align-items:start}
+@media (min-width:1400px){.karta-par{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.karta-rad>.chip{max-width:11em;overflow:hidden;text-overflow:ellipsis}
+/* Senast hänt: Tid | Vad | Utfall med fasta kolumner. */
+.hant{display:grid;margin-top:8px;font-size:14px}
+.hant-rad{display:grid;grid-template-columns:7.5em minmax(0,1fr) minmax(0,15em);gap:4px 14px;padding:9px 0;border-top:1px solid var(--kant);align-items:start}
+.hant-huvud{border-top:0;padding-top:0;font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dampad)}
+.hant-tid{font-family:var(--mono);font-size:12.5px;color:var(--dampad);white-space:nowrap;padding-top:2px}
+.hant-vad{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-weight:600;line-height:1.35}
+.hant-utfall{display:grid;gap:3px;justify-items:start;min-width:0}
+.hant-forklaring{font-size:13px;color:var(--dampad);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:600px){.hant-huvud{display:none}
+ .hant-rad{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"tid utfall" "vad vad"}
+ .hant-tid{grid-area:tid}.hant-vad{grid-area:vad}.hant-utfall{grid-area:utfall;justify-items:end;text-align:right}}
 @media (max-width:760px){.karta-panel{top:auto;left:calc(12px + env(safe-area-inset-left,0px));right:calc(12px + env(safe-area-inset-right,0px));width:auto;max-height:80vh}}
 /* Utseende (47a-tema.js) */
 .tema-val{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}

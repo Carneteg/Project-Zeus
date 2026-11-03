@@ -24,6 +24,9 @@ const ARB_STATUS={pending:['I kö',''],queued:['I kö',''],claimed:['Startar','p
 const ARB_OMRADEN={produkt:'Produkt',marknad:'Marknadsföring',forsaljning:'Försäljning',support:'Support'};
 const ARB_FLIKAR={plan:'Plan',produkt:'Bygge',marknad:'Marknad',forsaljning:'Försäljning',support:'Support'};
 const ARB_KOLUMNER={byggt:'Byggt',pagar:'Pågår och ska byggas',backlogg:'Backlogg'};
+// Etiketterna efter talen i områdesflikarna: "5 byggda · 16 pågår · 0 i backlogg" i stället för "5 · 16 · 0"
+// (byggt heter "klara" utanför Bygge).
+const ARB_TAL_ETIKETT={byggt:'byggda',pagar:'pågår',backlogg:'i backlogg'};
 const ARB_KOMPONENT={finns:'Finns',delvis:'Delvis',saknas:'Saknas'};
 const ARB_TILLAGG_STATUS={mottagen:'Mottaget',inplanerad:'Inplanerat',byggs:'Pågår',verifierad:'Verifierat klart',hinder:'Hinder',ersatt:'Ersatt'};
 const ARB_TILLAGG_VANTAR={aktivt_uppdrag:'Pågående delsteg avslutas först',nodstopp:'Zeus är stoppad',mandat:'Nytt mandat krävs',kvot:'Körkvoten är nådd',budget:'Budgeten räcker inte',schema:'Väntar på nästa säkra körning'};

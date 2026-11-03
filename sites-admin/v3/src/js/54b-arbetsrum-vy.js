@@ -45,17 +45,42 @@ function arbPlanHtml(d){
  if(d.mal.fel)meta.push('<li class="dampad">Det mätbara målet kunde inte läsas och är okänt.</li>');
  if(r&&Number.isFinite(Number(r.trolig_total_sek)))meta.push('<li>Trolig total: <b class="num">'+kr(r.trolig_total_sek)+'</b></li>');
  const dig=pfVantar(p,r),nasta=pfNastaSteg(p,r,d.uppdrag.fel?undefined:{...d.uppdrag.data,rader:d.uppdrag.data.rader.map(t=>({...t,goal:arbTitel(t)}))});
+ const atgarder=dig.map(x=>arbVantarAtgard(x,r,d.pid));
  return (meta.length?'<ul class="arb-lista">'+meta.join('')+'</ul>':'<p class="dampad">Ingen fas eller mål är satt för projektet än.</p>')
   +(d.forlopp.fel?'<p class="styr-not">Förloppet kunde inte läsas; det som väntar på dig kan vara ofullständigt.</p>':'')
-  +(dig.length?'<div class="styr-ruta varn" role="status"><b>Väntar på dig · '+dig.length+'</b><ul>'+dig.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'<p class="dampad">Inget i projektet väntar på dig just nu.</p>')
-  +'<p><b>Nästa steg:</b> '+esc(nasta.text)+'</p>';
+  +(dig.length?'<div class="styr-ruta varn" role="status"><b>Väntar på dig · '+dig.length+'</b><ul>'+atgarder.map(a=>'<li><span>'+esc(a.vad)+'</span>'
+    +(a.siffror?'<br><span class="num">'+esc(a.siffror)+'</span>':'')
+    +'<br><a class="knapp-lank" href="'+esc(a.href)+'">'+esc(a.knapp)+' →</a></li>').join('')+'</ul></div>':'<p class="dampad">Inget i projektet väntar på dig just nu.</p>')
+  +'<p><b>Nästa steg:</b> '+esc(dig.length?atgarder[0].nasta:nasta.text)+'</p>';
+}
+// Det som väntar på ägaren, med siffrorna ur förloppet och vad man gör åt det (Tobias 2026-11-03:
+// "Väntar på dig" ska visa båda siffrorna och leda till åtgärden). Siffror som saknas visas inte.
+function arbVantarAtgard(text,r,pid){
+ const styr='#projekt/'+pid+'/styrning',har=v=>v!=null&&v!==''&&Number.isFinite(Number(v));
+ const budget=r&&har(r.budget_bygge_sek)?'budget '+kr(r.budget_bygge_sek):'';
+ const budgetText='Höj byggbudgeten eller minska scope i Styrning';
+ switch(text){
+  case 'Den troliga totalen är högre än budgeten.':
+   return {vad:text,siffror:[r&&har(r.trolig_total_sek)?'Trolig total '+kr(r.trolig_total_sek):'',budget].filter(Boolean).join(' mot '),
+    knapp:budgetText,href:styr,nasta:'Höj byggbudgeten i Styrning så att den täcker den troliga totalen, eller minska scope. Annars pausas bygget när budgeten är slut.'};
+  case 'Budgeten räcker inte till nästa bygge.':
+   return {vad:text,siffror:[r&&har(r.budget_kvar_sek)?'Kvar '+kr(r.budget_kvar_sek):'',budget].filter(Boolean).join(' av '),
+    knapp:budgetText,href:styr,nasta:'Höj byggbudgeten i Styrning. Inget nytt bygge startar förrän budgeten räcker.'};
+  case 'Senaste bygget stoppades av kostnadstaket.':
+   return {vad:text,siffror:[r&&har(r.forbrukat_bygge_sek)?'Förbrukat '+kr(r.forbrukat_bygge_sek):'',budget].filter(Boolean).join(' av '),
+    knapp:'Höj budgeten och kör igen i Styrning',href:styr,nasta:'Höj budgeten i Styrning och kör bygget igen, eller minska scope.'};
+  case 'Projektet väntar på ditt beslut.':
+   return {vad:text,siffror:'',knapp:'Svara i beslutskön',href:'#beslut',nasta:'Svara på frågan i beslutskön; Zeus fortsätter när du har svarat.'};
+  default:
+   return {vad:text,siffror:'',knapp:'Öppna Styrning',href:styr,nasta:'Öppna Styrning och gör det som står ovan.'};
+ }
 }
 function arbOmradenHtml(d){
  const pid=d.pid,val=arbFlik.get(pid)||'plan';
  const uppdrag=d.uppdrag.fel?undefined:d.uppdrag.data,karta=d.karta.fel?undefined:d.karta.data,tillagg=d.tillagg.fel?undefined:d.tillagg.data;
  const poster=arbOmradePoster(pid,uppdrag,karta,tillagg);
  const tal=(k,c)=>arbTal(poster[k][c].length,poster.okanda.has(k+'.'+c));
- const antal=k=>k==='plan'?(()=>{const n=pfVantar(d.projekt.data,d.forlopp.data).length;return n?n+' väntar':'';})():k==='support'?'':['byggt','pagar','backlogg'].map(c=>tal(k,c)).join(' · ');
+ const antal=k=>k==='plan'?(()=>{const n=pfVantar(d.projekt.data,d.forlopp.data).length;return n?n+' väntar på dig':'';})():k==='support'?'':['byggt','pagar','backlogg'].map(c=>{const t=tal(k,c);return t+' '+(c!=='byggt'?ARB_TAL_ETIKETT[c]:k!=='produkt'?'klara':t==='1'?'byggd':'byggda');}).join(' · ');
  const tomt=k=>!['byggt','pagar','backlogg','misslyckad'].some(c=>poster[k][c].length)&&!['byggt','pagar','backlogg'].some(c=>poster.okanda.has(k+'.'+c));
  const flikId=k=>'arb-flik-'+k;
  const flikar='<div class="arb-flikar" role="tablist" aria-label="Projektets områden">'+Object.keys(ARB_FLIKAR).map(k=>{const a=antal(k);return '<button type="button" role="tab" id="'+flikId(k)+'" aria-controls="arbOmradePanel" tabindex="'+(k===val?0:-1)+'" data-arb-flik="'+k+'" aria-selected="'+(k===val)+'">'+esc(ARB_FLIKAR[k])+(a?' <small>'+esc(a)+'</small>':'')+'</button>';}).join('')+'</div>';
