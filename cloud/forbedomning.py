@@ -163,7 +163,8 @@ def forsok_utfall(order, *, resultat, fel=None, sammanfattning=None, sekunder=0,
         ut['kriterier'] = h['kriterier']
     # 209: PR, exakt head och projektets prov (gröna, röda, var de syns) för tidslinjen. Saknas när bygget
     # stoppades innan en PR öppnades; databasen före 209 bortser från fälten.
-    for nyckel in ('pr_nummer', 'head_sha', 'tester'):
+    # 216: den mjuka varningen vid 80 % av taket, om byggaren fick en. Databasen före 216 bortser från fältet.
+    for nyckel in ('pr_nummer', 'head_sha', 'tester', 'mjuk_varning'):
         if h.get(nyckel) is not None:
             ut[nyckel] = h[nyckel]
     return ut
