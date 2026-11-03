@@ -182,7 +182,8 @@ declare
   v_oppna int;
 begin
   select * into pl from zeus_byggplaner where project_id = p_projekt and status = 'godkand' for update;
-  if pl.id is null or zeus_projekt_pausar(p_projekt) then return null; end if;
+  if pl.id is null then return null; end if;
+  if zeus_projekt_pausar(p_projekt) then return null; end if;
   select count(*) into v_oppna from zeus_byggorder where project_id = p_projekt
    and status in ('planerad', 'byggs', 'granskas');
   if v_oppna >= v_max then return null; end if;
