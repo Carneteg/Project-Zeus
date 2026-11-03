@@ -1729,6 +1729,38 @@
       "anmarkning": "På: molnet väljer och startar Zeus byggordrar, en i taget med samma kö och tak som andra molnkörningar (standard av)."
     },
     {
+      "id": "sjalvbygge.pa",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "sjalvbygge.pa"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "sjalvbygge.pa"
+      },
+      "angra": true,
+      "status": "migration 211",
+      "sites": "att_bygga",
+      "anmarkning": "På: molnet bygger ordrar i Zeus egen cell som PR:er i Carneteg/Project-Zeus; ägaren mergar alltid själv i beslutskön (standard av)."
+    },
+    {
+      "id": "sjalvbygge.budget_sek",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "sjalvbygge.budget_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "sjalvbygge.budget_sek"
+      },
+      "angra": true,
+      "status": "migration 211",
+      "sites": "att_bygga",
+      "anmarkning": "Byggbudgeten i kronor för Zeus egen cell, som saknar mandat (standard 500)."
+    },
+    {
       "id": "bygge.modellval_auto",
       "omrade": "bygge",
       "kalla": {

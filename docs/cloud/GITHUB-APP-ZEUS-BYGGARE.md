@@ -46,3 +46,34 @@ Skriv organisationens namn i chatten, till exempel "organisationen heter zeus-pr
 - Zeus skapar också ett Vercel-projekt kopplat till just det repot.
 - Ett repo som redan finns och hör till ett annat projekt tas aldrig över.
 - Varje körning får en ny nyckel som gäller i högst en timme. Nyckeln skrivs aldrig ut i loggar.
+
+## Självbygget: appen i Zeus eget repo (migration 211)
+
+Självbygget låter Zeus bygga små ändringar i sin egen kod som en PR i `Carneteg/Project-Zeus`. Zeus mergar aldrig själv: du mergar alltid genom att svara ja på frågan i beslutskön, och bara när CI är grön. Designen står i `docs/plan/SJALVBYGGE.md`.
+
+### Varför projektvägen fortfarande nekar Carneteg
+Projektvägen (`cloud/projektpr.py`, `installation_token` och databasens `zeus_projekt_repo_giltigt`) är oförändrad och nekar fortfarande `Carneteg` och `Project-Zeus`. Ett kundprojekt ska aldrig kunna hamna i Zeus repo, oavsett vad en order eller en inställning säger. Självbygget är en egen väg med egna spärrar:
+- Bara Zeus egen cell (projektet "Zeus", raden med `sjalv` i `zeus_projekt_infra`) byggs där, och bara när inställningen `sjalvbygge.pa` är på (av från start).
+- Nyckeln hämtas med `installation_token_sjalv` genom repots installation (`/repos/Carneteg/Project-Zeus/installation`) och gäller bara `Project-Zeus`, med Contents och Pull requests som mest. Den begär aldrig Administration eller Workflows.
+- `cloud/sjalvvakt.py` tillåter bara `sites-admin/`, `docs/`, `cloud/` och `tests/`. Arbetsflöden, `.claude/`, migrationer, verkställaren i beslutskön, självbyggets egna filer, nycklar, `.env` och `requirements*.txt` nekas alltid, före push och i den slutliga diffen.
+- Granskarens ja godkänner inte. Ordern väntar på ditt ja, och verkställaren mergar bara exakt den head som CI och granskaren godkände.
+
+### Installera appen på Project-Zeus (cirka 5 minuter)
+1. Gå till appens inställningar (organisationen → **Settings** → **Developer settings** → **GitHub Apps** → **Zeus byggare** → **Edit**).
+2. Kontrollera **Repository permissions**: **Contents:** Read and write, **Pull requests:** Read and write, **Checks:** Read-only, **Commit statuses:** Read-only, **Metadata:** Read-only. Ändra inget annat.
+3. Appen ägs av organisationen och kan bara installeras där. För att installera den på ditt konto väljer du under **Where can this GitHub App be installed?** **Any account** och sparar. Zeus begär bara nycklar för installationer vars konto är `Carneteg` (självbygget) eller projektens organisation (projekten); andra installationer används aldrig.
+4. Öppna appens publika sida (**Public page** i sidomenyn) → **Install** → välj kontot `Carneteg`.
+5. Välj **Only select repositories** och bara `Project-Zeus`. Välj aldrig **All repositories** här.
+6. Inga nya nycklar behövs: `ZEUS_BYGGARE_APP_ID` och `ZEUS_BYGGARE_APP_KEY` i miljön `zeus-cloud` används även av självbygget.
+
+### Skydda main (rekommenderas, cirka 3 minuter)
+Installationen på Project-Zeus får appens alla rättigheter, även de som provisioneringen av projekt behöver. Zeus kod begär aldrig mer än Contents och Pull requests för självbygget, men den hårda gränsen är regeln för main:
+1. `Carneteg/Project-Zeus` → **Settings** → **Rules** (eller **Branches**) → regel för `main`.
+2. Kräv en pull request före merge och att CI-kontrollerna **Kontrakt** är gröna.
+3. Ge inte appen **Zeus byggare** rätt att gå förbi regeln (bypass).
+
+### Slå på självbygget
+1. Aktivera projektet "Zeus" i Kommandobryggan (bara du kan aktivera ett projekt).
+2. Godkänn en byggplan för cellen i beslutskön. Delarnas sökvägar måste ligga under `sites-admin/`, `docs/`, `cloud/` eller `tests/`.
+3. Be Claude lägga en ändring av inställningen `sjalvbygge.pa` till på i beslutskön. Cellens byggbudget är `sjalvbygge.budget_sek` (500 kr).
+4. När en PR är klar får du frågan "Merga Zeus självbygge" i beslutskön. Ja mergar efter grön CI; nej underkänner delen och Zeus gör en rättning med din kommentar.
