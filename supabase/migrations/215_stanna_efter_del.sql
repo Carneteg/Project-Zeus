@@ -153,7 +153,8 @@ begin
     if (select status || '|' || coalesce(verifierad_sha, '') from zeus_byggorder where id = o) <> 'godkand|' || sha1 then
       msg := 'del 1 blev inte godkänd med verifierad sha';
     end if;
-    if r ->> 'nasta_order' is not null or exists (select 1 from zeus_byggorder where project_id = zc and del_nr = 2) then
+    if r ->> 'nasta_order' is not null or exists (select 1 from zeus_byggorder where project_id = zc and del_nr = 2
+                                                         and plan_id = (select plan_id from zeus_byggorder where id = o)) then
       msg := coalesce(msg || '; ', '') || 'en order för del 2 skapades fast cellen pausar: ' || r::text;
     end if;
     if (select status from board_projects where id = zc) <> 'pausad'
