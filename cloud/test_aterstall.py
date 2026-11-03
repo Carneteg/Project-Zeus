@@ -10,11 +10,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from cloud import aterstall as at  # noqa: E402
+from cloud import github_app  # noqa: E402
 from cloud import projektbygge as pb  # noqa: E402
 
 REPO = 'zeus-projekt/polymorphic'
@@ -150,6 +152,131 @@ class Aterstallning(unittest.TestCase):
         db = FakeDb(None)
         self.assertIsNone(at.kor(db, tokens=self.token, workroot=self.work / 'r', request=FakeGitHub(), run=self.run_git))
         self.assertEqual([n for n, _ in db.rpcs], ['zeus_kod_aterstallning_ta'])
+
+
+class FakeClient:
+    """Supabase-klienten som main ser: rpc(...).execute().data och table(...).select().eq().execute().data."""
+
+    def __init__(self, begaran, org='zeus-projekt'):
+        self.begaran, self.org, self.rpcs = begaran, org, []
+
+    class _Q:
+        def __init__(self, data):
+            self.data = data
+
+        def select(self, *a):
+            return self
+
+        def eq(self, *a):
+            return self
+
+        def execute(self):
+            return self
+
+    def table(self, name):
+        assert name == 'zeus_installningar', name
+        return self._Q([{'varde': self.org}])
+
+    def rpc(self, name, args):
+        self.rpcs.append((name, args))
+        return self._Q(self.begaran if name == 'zeus_kod_aterstallning_ta' else {'status': 'klar'})
+
+
+class Main(unittest.TestCase):
+    # Samma lokala projektrepo och attrapper som ovan, utan att köra om de proven.
+    setUp, tearDown, run_git, token, begaran = (Aterstallning.setUp, Aterstallning.tearDown, Aterstallning.run_git,
+                                                Aterstallning.token, Aterstallning.begaran)
+    ENV = {'SUPABASE_URL': 'https://x', 'SUPABASE_SERVICE_ROLE_KEY': 'k', 'ZEUS_BYGGARE_APP_ID': '1',
+           'ZEUS_BYGGARE_APP_KEY': 'nyckel'}
+
+    def app_token(self, org, app_id, key, *, permissions, repositories):
+        self.assertEqual((org, app_id, key, repositories), ('zeus-projekt', '1', 'nyckel', ['polymorphic']))
+        return self.token(permissions)
+
+    def kor_main(self, c, token=None, gh=None):
+        with mock.patch.object(at.github_app, 'installation_token', token or self.app_token):
+            return at.main(self.ENV, make_client=lambda: c, request=gh or FakeGitHub(), run=self.run_git)
+
+    def klar(self, c):
+        return [a for n, a in c.rpcs if n == 'zeus_kod_aterstallning_klar']
+
+    def test_inget_vantar(self):
+        c = FakeClient(None)
+        self.assertEqual(self.kor_main(c), 0)
+        self.assertEqual([n for n, _ in c.rpcs], ['zeus_kod_aterstallning_ta'])
+        self.assertEqual(self.tokens, [])
+
+    def test_repo_utanfor_org_ger_kvitto_utan_nycklar(self):
+        for repo in ('annan-org/polymorphic', 'Carneteg/Project-Zeus', 'zeus-projekt/Polymorphic',
+                     'zeus-projekt/polymorphic\n', 'zeus-projekt/a/b', None):
+            with self.subTest(repo=repo):
+                c = FakeClient(self.begaran(repo=repo))
+                self.assertEqual(self.kor_main(c), 1)
+                (kvitto,) = self.klar(c)
+                self.assertEqual(kvitto['p_id'], 7)
+                self.assertFalse(kvitto['p_utfall']['ok'])
+                self.assertIn('<org>/<slug>', kvitto['p_utfall']['fel'])
+        self.assertEqual(self.tokens, [])
+
+    def test_utan_organisation_tas_ingen_begaran(self):
+        for org in ('', 'Carneteg', None):
+            c = FakeClient(self.begaran(), org=org)
+            self.assertEqual(self.kor_main(c), 1)
+            self.assertEqual(c.rpcs, [])
+
+    def test_nyckelfel_ger_kvitto(self):
+        def trasig(*a, **k):
+            raise github_app.AppTokenError('installation')
+        c = FakeClient(self.begaran())
+        self.assertEqual(self.kor_main(c, token=trasig), 1)
+        (kvitto,) = self.klar(c)
+        self.assertEqual(kvitto['p_utfall'], {'ok': False, 'fel': 'appens nyckel kunde inte hämtas (installation)'})
+
+    def test_oväntat_fel_ger_kvitto_utan_detaljer(self):
+        def trasig(*a, **k):
+            raise RuntimeError('hemlig detalj nyckel')
+        c = FakeClient(self.begaran())
+        self.assertEqual(self.kor_main(c, token=trasig), 1)
+        (kvitto,) = self.klar(c)
+        self.assertEqual(kvitto['p_utfall'], {'ok': False, 'fel': 'oväntat fel i återställningen: RuntimeError'})
+
+    def test_lyckad_aterstallning_ger_kvitto_ok(self):
+        c, gh = FakeClient(self.begaran()), FakeGitHub()
+        self.assertEqual(self.kor_main(c, gh=gh), 0)
+        (kvitto,) = self.klar(c)
+        utfall = kvitto['p_utfall']
+        self.assertTrue(utfall['ok'], utfall)
+        self.assertEqual((kvitto['p_id'], utfall['pr_nummer'], utfall['bas_sha']), (7, 41, self.main))
+        self.assertEqual(utfall['pr_url'], f'https://github.com/{REPO}/pull/41')
+        ny = sh('git', '--git-dir', str(self.bare), 'rev-parse', 'refs/heads/zeus/aterstall-7')
+        self.assertEqual(utfall['ny_sha'], ny)
+        self.assertEqual(self.tokens[0], dict(github_app.BUILD_READ_PERMISSIONS))
+        self.assertEqual(self.tokens[1], dict(github_app.PUBLISH_PERMISSIONS))
+
+
+class Workflowet(unittest.TestCase):
+    def test_grindar_i_flodet(self):
+        src = (ROOT / '.github' / 'workflows' / 'zeus-aterstall.yml').read_text()
+        self.assertIn("cron: '*/15 * * * *'", src)
+        self.assertIn('workflow_dispatch:', src)
+        self.assertIn("github.ref == 'refs/heads/main' && github.run_attempt == 1", src)
+        self.assertIn('group: zeus-aterstall\n  cancel-in-progress: false', src)
+        self.assertIn('    environment: zeus-cloud\n', src)
+        self.assertIn('timeout-minutes: 15', src)
+        self.assertIn('persist-credentials: false', src)
+        self.assertIn('permissions:\n  contents: read\n', src)
+        bygge = (ROOT / '.github' / 'workflows' / 'zeus-project-build.yml').read_text()
+        uses = [ln.strip() for ln in src.splitlines() if 'uses:' in ln]
+        self.assertEqual(uses, [ln.strip() for ln in bygge.splitlines() if 'uses:' in ln])
+        for line in uses:
+            self.assertRegex(line, r'@[0-9a-f]{40}$')
+        # Proven körs före nycklarna; nycklarna finns bara i sista steget.
+        steg = src.split('      - ')
+        med = [s for s in steg if 'secrets.' in s]
+        self.assertEqual(len(med), 1)
+        self.assertTrue(med[0].startswith('name: Take and run the next restore request'))
+        self.assertIn('run: python cloud/aterstall.py', med[0])
+        self.assertLess(src.index('python -m unittest cloud.test_aterstall -v'), src.index('secrets.'))
 
 
 if __name__ == '__main__':

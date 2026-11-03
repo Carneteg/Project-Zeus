@@ -1,0 +1,39 @@
+name: Zeus återställning (ägarens återställning av kod)
+# 210: ägaren begär att ett projekts kod återställs till en verifierad sha (zeus_kod_aterstallningar).
+# cloud/aterstall.py: zeus_kod_aterstallning_ta → repot prövas mot <org>/<slug> → ny gren från main med
+# målets träd → PR mot main i projektrepot (aldrig force, aldrig direkt mot main) → zeus_kod_aterstallning_klar.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: zeus-aterstall
+  cancel-in-progress: false
+jobs:
+  aterstall:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: zeus-cloud
+    env:
+      SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Install the locked cloud dependencies (hashes required)
+        run: python -m pip install --require-hashes --no-deps -r requirements-cloud.txt
+      - name: Restore tests before any credential is used
+        run: python -m unittest cloud.test_aterstall -v
+      - name: Take and run the next restore request
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ZEUS_BYGGARE_APP_ID: ${{ vars.ZEUS_BYGGARE_APP_ID }}
+          ZEUS_BYGGARE_APP_KEY: ${{ secrets.ZEUS_BYGGARE_APP_KEY }}
+        run: python cloud/aterstall.py
