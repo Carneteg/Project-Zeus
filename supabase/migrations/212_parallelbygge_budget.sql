@@ -74,8 +74,22 @@ returns numeric language sql stable security definer set search_path = public as
 $$;
 revoke all on function zeus_sjalvbygge_effektiv_budget() from public, anon, authenticated, service_role;
 
--- 211:s synliga cellbudget förblir 500 kr. Pilotgrinden ligger på själva planen, så befintliga
--- seriella order över 100 kr och äldre självtester behåller sina kontrakt.
+-- 211:s budgetfunktion, med den effektiva pilotbudgeten som faktiskt förbrukningstak för Zeus egen cell.
+create or replace function zeus_projekt_bygg_budget(p_projekt uuid)
+returns numeric language sql stable security definer set search_path = public as $
+  select coalesce(
+    (select m.budget_bygge_sek + coalesce((select sum(h.belopp_sek) from zeus_projekt_budgethojningar h
+                                           where h.project_id = m.project_id), 0)
+       from zeus_projektmandat m where m.project_id = p_projekt),
+    (select zeus_sjalvbygge_effektiv_budget()
+       from zeus_projekt_infra i
+      where i.project_id = p_projekt and i.sjalv and i.repo = 'Carneteg/Project-Zeus'))
+$;
+revoke execute on function zeus_projekt_bygg_budget(uuid) from public, anon, authenticated;
+grant execute on function zeus_projekt_bygg_budget(uuid) to service_role;
+
+-- Den synliga efter-pilotbudgeten förblir 500 kr; all faktisk reservation och förbrukning går genom
+-- zeus_projekt_bygg_budget och får därför 250 kr som hårt tak tills en verifierad pilot finns.
 create or replace function zeus_sjalvbygge_plan_budget_guard()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare v_budget numeric; v_summa numeric;
@@ -184,6 +198,8 @@ begin
   select * into pl from zeus_byggplaner where project_id = p_projekt and status = 'godkand' for update;
   if pl.id is null then return null; end if;
   if zeus_projekt_pausar(p_projekt) then return null; end if;
+  -- Ett stopp kräver ägarbeslut. Ingen oberoende del får fortsätta innan stoppet är löst.
+  if exists (select 1 from zeus_byggorder where plan_id = pl.id and status = 'stoppad') then return null; end if;
   select count(*) into v_oppna from zeus_byggorder where project_id = p_projekt
    and status in ('planerad', 'byggs', 'granskas');
   if v_oppna >= v_max then return null; end if;
@@ -268,6 +284,43 @@ drop trigger if exists zeus_moln_z_parallel_guard on zeus_moln_korningar;
 create trigger zeus_moln_z_parallel_guard before insert on zeus_moln_korningar
   for each row execute function zeus_moln_z_parallel_guard();
 
+-- Byggspecifik hinderkontroll: samma säkerhetsgrindar som 172, men andra byggkörningar är tillåtna.
+-- Budgeten reserverar värsta fall för varje aktiv byggkörning plus den som nu ska begäras/startas.
+create or replace function zeus_moln_bygghinder(p_egen uuid default null)
+returns text language plpgsql stable security definer set search_path = public as $
+declare
+  v_tak numeric := coalesce((zeus_installning('moln.tak_sek_per_manad') #>> '{}')::numeric, 0);
+  v_ore numeric := coalesce((zeus_installning('moln.ore_per_minut') #>> '{}')::numeric, 0);
+  v_manad numeric;
+  v_aktiva int;
+begin
+  if coalesce((zeus_installning('exekverare.molnet') #>> '{}')::boolean, false) is not true then return 'molnet_av'; end if;
+  if coalesce((zeus_installning('exekverare.via_vaxel') #>> '{}')::boolean, false) is not true then return 'vaxeln_av'; end if;
+  if coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then return 'nodstopp'; end if;
+  if not exists (select 1 from agent_workers where name = 'zeus-cloud' and enabled) then
+    return 'molnexekveraren_avstangd';
+  end if;
+  if exists (select 1 from agent_workers where name <> 'zeus-cloud' and enabled) then return 'annan_exekverare_pa'; end if;
+  if exists (select 1 from zeus_moln_korningar
+              where status in ('begard', 'startad') and id is distinct from p_egen and byggorder_id is null) then
+    return 'korning_pagar';
+  end if;
+  if (select count(*) from zeus_moln_korningar
+       where zeus_moln_omforsokbar(orsak) and klar_at > now() - interval '1 hour') >= 3 then
+    return 'starter_uteblir';
+  end if;
+  select coalesce(sum(kostnad_sek), 0) into v_manad from zeus_moln_korningar
+   where date_trunc('month', coalesce(klar_at, begard_at) at time zone 'Europe/Stockholm')
+       = date_trunc('month', now() at time zone 'Europe/Stockholm');
+  select count(*) into v_aktiva from zeus_moln_korningar
+   where status in ('begard', 'startad') and byggorder_id is not null and id is distinct from p_egen;
+  if v_tak <= 0 or v_manad + (v_aktiva + 1) * zeus_moln_timeout_min() * v_ore / 100 > v_tak then
+    return 'manadstak';
+  end if;
+  return null;
+end $;
+revoke all on function zeus_moln_bygghinder(uuid) from public, anon, authenticated, service_role;
+
 -- 188:s byggbegäran, men en pågående byggkörning blockerar inte en annan byggkörning.
 -- Ett vanligt Zeus-uppdrag blockerar fortfarande hela byggplanet. Insert-triggern ovan gör
 -- gränserna atomiska även när två scheduler-sessioner möts.
@@ -281,12 +334,7 @@ declare
 begin
   select * into o from zeus_byggorder where id = zeus_moln_nasta_bygge() for update;
   if not found then return null; end if;
-  v_hinder := zeus_moln_hinder();
-  if v_hinder = 'korning_pagar' and not exists (
-    select 1 from zeus_moln_korningar where status in ('begard', 'startad') and byggorder_id is null
-  ) then
-    v_hinder := null;
-  end if;
+  v_hinder := zeus_moln_bygghinder();
   if v_hinder is not null then
     if v_hinder not in ('molnet_av', 'korning_pagar') then
       perform zeus_moln_logga('moln_begaran_nekad', jsonb_build_object('orsak', v_hinder, 'byggorder', true));
@@ -324,13 +372,8 @@ begin
   if not found then raise exception 'zeus_spärr: okänd molnkörning'; end if;
   if k.status = 'startad' and k.github_run_id = p_github_run_id then return k.task_id; end if;
   if k.status <> 'begard' then raise exception 'zeus_spärr: molnkörningen är redan %', k.status; end if;
-  v_hinder := zeus_moln_hinder(p_korning);
-  if v_hinder = 'korning_pagar' and k.byggorder_id is not null and not exists (
-    select 1 from zeus_moln_korningar x
-     where x.status in ('begard', 'startad') and x.id <> p_korning and x.byggorder_id is null
-  ) then
-    v_hinder := null;
-  end if;
+  v_hinder := case when k.byggorder_id is null then zeus_moln_hinder(p_korning)
+                    else zeus_moln_bygghinder(p_korning) end;
   if v_hinder is not null then
     perform set_config('zeus.moln_korning_fn', '1', true);
     update zeus_moln_korningar
@@ -437,9 +480,27 @@ begin
 
   test := 'parallellgrindar finns och är privata';
   ok := not has_function_privilege('service_role', 'zeus_moln_z_parallel_guard()', 'execute')
-    and not has_function_privilege('service_role', 'zeus_vaxel_z_modelbudget_guard()', 'execute');
+    and not has_function_privilege('service_role', 'zeus_vaxel_z_modelbudget_guard()', 'execute')
+    and not has_function_privilege('service_role', 'zeus_moln_bygghinder(uuid)', 'execute');
   detalj := null; return next;
-end $$;
+
+  test := 'pilotbudgeten är faktiskt förbrukningstak';
+  ok := not exists (
+    select 1 from zeus_projekt_infra i
+     where i.sjalv and zeus_projekt_bygg_budget(i.project_id) is distinct from zeus_sjalvbygge_effektiv_budget()
+  );
+  detalj := null; return next;
+
+  test := 'stoppad del blockerar hela planen';
+  ok := pg_get_functiondef('zeus_byggorder_nasta(uuid)'::regprocedure)
+        ilike '%status = ''stoppad''%then return null%';
+  detalj := null; return next;
+
+  test := 'molnbudgeten reserverar varje aktiv byggkörning';
+  ok := pg_get_functiondef('zeus_moln_bygghinder(uuid)'::regprocedure)
+        ilike '%(v_aktiva + 1) * zeus_moln_timeout_min()%';
+  detalj := null; return next;
+end $;
 revoke all on function zeus_selftest_parallelbygge() from public, anon, authenticated, service_role;
 
--- Kör: select * from zeus_selftest_parallelbygge(); -- 5/5
+-- Kör: select * from zeus_selftest_parallelbygge(); -- 8/8
