@@ -734,6 +734,7 @@ const V3_SCHEMAS={
  cell:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_cell_ekonomi.row.v1.json","title":"Vy zeus_cell_ekonomi: ekonomi per projektcell och för Zeus (192)","description":"Bara ägaren. Innevarande månad (Europe/Stockholm). niva projekt: ett aktivt projekt med byggbudget (mandat plus höjningar, annars den godkända byggplanens total, 193). zeus: Zeus egen arbetsyta utan projekt, budget = arbetsytans månadsbudget. gemensamt: kostnad utan projekt i andra arbetsytor. totalt: hela månaden mot taket budget.manadstak_totalt_sek. github_manad_sek räknas inte mot taket. netto_sek = verifierad intäkt minus kostnad totalt.","type":"object","additionalProperties":false,"required":["niva","namn","forbrukat_manad_sek","github_manad_sek","forbrukat_totalt_sek","intakt_verifierad_sek","intakt_antagen_sek","netto_sek","manad_start"],"properties":{"niva":{"enum":["projekt","zeus","gemensamt","totalt"]},"project_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"namn":{"type":"string"},"budget_sek":{"type":["number","string","null"]},"forbrukat_manad_sek":{"type":["number","string"]},"github_manad_sek":{"type":["number","string"]},"forbrukat_totalt_sek":{"type":["number","string"]},"intakt_verifierad_sek":{"type":["number","string"]},"intakt_antagen_sek":{"type":["number","string"]},"netto_sek":{"type":["number","string"]},"manad_start":{"type":"string","format":"date-time"}}},
  handelse:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_handelselogg.row.v1.json","title":"Vy zeus_handelselogg: vem, när, vad och kostnad (192)","description":"Bara ägaren. Befintliga loggar i en ström: ägarens svar och verkställandet i beslutskön, inställningsändringar, styrelseärenden, budgetbeslut, eskaleringar, byggordrar som avslutats och molnkörningar. Läser bara. Sites: order tid desc.","type":"object","additionalProperties":false,"required":["tid","niva","typ","rubrik","aktor","kalla_id"],"properties":{"tid":{"type":"string","format":"date-time"},"niva":{"enum":["projekt","zeus"]},"project_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"typ":{"enum":["beslut","verkstallt","installning","styrelse","budget","eskalering","byggorder","molnkorning"]},"rubrik":{"type":"string"},"detalj":{"type":["string","null"]},"kostnad_sek":{"type":["number","string","null"]},"aktor":{"type":"string"},"kalla_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}},
  svara:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_agarbeslut_svara.args.v1.json","title":"RPC zeus_agarbeslut_svara(): ägaren svarar ja eller nej på en fråga i beslutskön (183)","description":"Bara ägaren. Gäller en väntande fråga och bara en gång. Ett ja på en merge startar workflowet zeus-agarbeslut; ett nej verkställs aldrig. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_id","p_svar"],"properties":{"p_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_svar":{"enum":["ja","nej"]},"p_kommentar":{"type":["string","null"],"maxLength":1000}}},
+ pausa:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_pausa_checkpoint.args.v1.json","title":"RPC zeus_projekt_pausa_checkpoint(): pausa vid nästa säkra checkpoint (210)","description":"Bara ägaren (is_admin). Projektet ska vara aktivt. Läget blir pausar: det som pågår (order som byggs eller granskas, molnkörning som är begärd eller startad, projektuppdrag som är taget eller körs) får bli klart, men ingen ny byggorder ges och ingen molnkörning startar. När inget pågår blir projektet pausat (status pausad, fas Pausat). p_orsak är valfri (10–2 000 tecken). Loggas i zeus_overstyrningar (kontroll paus); kvittot sätts när pausen träder i kraft.","type":"object","additionalProperties":false,"required":["p_projekt"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_orsak":{"type":"string","minLength":10,"maxLength":2000}}},
  roadmap:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_roadmap.row.v1.json","title":"Vy zeus_roadmap: byggt, pågår, väntar och planerat (194)","description":"Bara ägaren (security_invoker och RLS). kalla post: Zeus egna poster som Claude håller aktuella. kalla byggplan: projektets godkända byggplan del för del, läget ur senaste byggordern. kalla beslut: väntande frågor i beslutskön. Sites: order kolumn, ordning.","type":"object","additionalProperties":false,"required":["niva","kolumn","rubrik","ordning","kalla"],"properties":{"niva":{"enum":["zeus","projekt"]},"project_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"kolumn":{"enum":["byggt","pagar","vantar","planerat"]},"rubrik":{"type":"string"},"detalj":{"type":["string","null"]},"ref":{"type":["string","null"]},"lank":{"type":["string","null"]},"ordning":{"type":"integer"},"kalla":{"enum":["post","byggplan","beslut"]},"tid":{"type":["string","null"],"format":"date-time"}}},
  audit:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_audit.row.v1.json","title":"Vy zeus_audit: fungerar det som är byggt? (194)","description":"Bara ägaren. En rad per kontroll med läge (ok, varning, fel, info), bevis, källa och när den kontrollerades. Zeus: självtester, stabil drift, planens grindar, nycklar, molnet samt kontroller som rapporteras utifrån (gula när rapporten är äldre än 48 timmar). Projekt: budget och senaste bygge.","type":"object","additionalProperties":false,"required":["niva","kontroll","rubrik","lage","bevis","kalla"],"properties":{"niva":{"enum":["zeus","projekt"]},"project_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"kontroll":{"type":"string"},"rubrik":{"type":"string"},"lage":{"enum":["ok","varning","fel","info"]},"bevis":{"type":"string"},"kalla":{"type":"string"},"kontrollerad_at":{"type":["string","null"],"format":"date-time"}}}
 };
@@ -800,11 +801,28 @@ async function vyHem(){
 // Alla köer i en lista (zeus_beslutsko, 192). Ägarbeslut besvaras här med zeus_agarbeslut_svara;
 // beställningar, eskaleringar och agenternas godkännanden besvaras här via 58-leverans.js; övriga köer
 // besvaras tills vidare där de besvaras i dag, och raden länkar dit.
+// En fråga om merge för en byggd del i ett projekt (zeus_agarbeslut typ merge_pr med project_id, 211) får en
+// tredje knapp: Ja, och stanna efter denna del. Den pausar projektet vid nästa säkra checkpoint
+// (zeus_projekt_pausa_checkpoint, 210/215) och svarar sedan ja, så att nästa del aldrig startar vid mergen.
 const KALLA={agarbeslut:'Ägarbeslut',styrelse:'Styrelsen',godkannande:'Agentens godkännande',ide:'Idé att godkänna',leveranssteg:'Leveranssteg',bestallning:'Bygggodkännande',eskalering:'Eskalering',budget:'Budget'};
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Den gamla sidan ligger på /v2/ sedan v3 blev standard (Tobias 2026-11-02).
 const GAMMAL_PLATS={styrelse:'/v2/#projects',ide:'#ideer',leveranssteg:'/v2/#ideas',budget:'/v2/#pengar'};
-let beslutFilter='alla',beslutRader=[];
+let beslutFilter='alla',beslutRader=[],beslutStanna=new Set();
+const STANNA_ORSAK='Ägaren stannar efter denna del (beslutskön).';
+// Vilka ägarbeslut i kön som är en fråga om merge av en byggd del i ett projekt. Kön (192) visar inte typen,
+// så frågorna läses i zeus_agarbeslut (bara kolumnerna som behövs; tabellen har fler kolumner än radkontraktet).
+// Kan de inte läsas visas ingen tredje knapp (Ja och Nej finns kvar).
+async function lasStannaIds(ko){
+ const ids=ko.filter(r=>r.kalla==='agarbeslut'&&UUID_RE.test(r.project_id||'')).map(r=>r.id);
+ if(!ids.length)return new Set();
+ try{
+  const {data,error}=await sb.from('zeus_agarbeslut').select('id,typ,status,project_id').in('id',ids);
+  if(error||!Array.isArray(data))return new Set();
+  const ko2=new Map(ko.map(r=>[r.id,r]));
+  return new Set(data.filter(a=>a&&a.typ==='merge_pr'&&a.status==='vantar'&&UUID_RE.test(a.project_id||'')&&ko2.get(a.id)?.project_id===a.project_id).map(a=>a.id));
+ }catch{return new Set();}
+}
 function beslutKort(r){
  const niva=r.niva==='projekt'?'<span class="chip projekt">Projekt'+(r.projekt?' · '+esc(String(r.projekt).split(':')[0]):'')+'</span>':'<span class="chip zeus">Zeus · systemet</span>';
  let h='<article class="beslut niva-'+esc(r.niva)+'" data-id="'+esc(r.id)+'"><div class="huvud">'+niva+'<span class="chip">'+esc(KALLA[r.kalla]||r.kalla)+'</span>'
@@ -813,7 +831,9 @@ function beslutKort(r){
   +(r.beskrivning?'<p>'+esc(r.beskrivning)+'</p>':'')+(r.belopp_sek!=null?'<p class="dampad">Belopp: <span class="num">'+kr(r.belopp_sek)+'</span></p>':'');
  if(r.kalla==='agarbeslut'){
   h+='<label class="dampad" for="k-'+esc(r.id)+'">Kommentar (valfri)</label><textarea id="k-'+esc(r.id)+'" maxlength="1000"></textarea>'
-   +'<div class="rad"><button type="button" class="ja" data-svar="ja">Ja</button><button type="button" data-svar="nej">Nej</button><span class="dampad" role="status"></span></div>';
+   +'<div class="rad"><button type="button" class="ja" data-svar="ja">Ja</button>'
+   +(beslutStanna.has(r.id)?'<button type="button" data-svar="ja" data-stanna="1">Ja, och stanna efter denna del</button>':'')
+   +'<button type="button" data-svar="nej">Nej</button><span class="dampad" role="status"></span></div>';
  }else if(levBeslutKropp(r)!==null){
   h+=levBeslutKropp(r);
  }else{
@@ -834,21 +854,30 @@ function ritaBeslut(){
  const a=$('beslutAntal');if(a){a.hidden=!beslutRader.length;a.textContent=beslutRader.length;}
 }
 async function vyBeslut(){
- try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);beslutRader=ko;levData=lev;ritaBeslut();}catch(e){$('vy').innerHTML=felRuta(e);}
+ try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);beslutStanna=await lasStannaIds(ko);beslutRader=ko;levData=lev;ritaBeslut();}catch(e){$('vy').innerHTML=felRuta(e);}
 }
-async function svaraBeslut(kort,svar){
+// stanna: pausa projektet först; misslyckas pausen (utom när den redan är begärd) skickas inget ja.
+async function svaraBeslut(kort,svar,stanna){
  const id=kort.dataset.id,kommentar=kort.querySelector('textarea')?.value.trim()||null,status=kort.querySelector('[role="status"]');
  const args={p_id:id,p_svar:svar,p_kommentar:kommentar};
  if(!schemaCheck(V3_SCHEMAS.svara,args)){status.textContent='Svaret följer inte kontraktet (kommentaren får vara högst 1 000 tecken).';return;}
- kort.querySelectorAll('button').forEach(b=>b.disabled=true);status.textContent='Sparar…';
+ const rad=stanna?beslutRader.find(r=>r.id===id):null,pausArgs=rad?{p_projekt:rad.project_id,p_orsak:STANNA_ORSAK}:null;
+ if(stanna&&(svar!=='ja'||!beslutStanna.has(id)||!pausArgs||!schemaCheck(V3_SCHEMAS.pausa,pausArgs))){status.textContent='Projektet kunde inte pausas härifrån. Inget svar skickades.';return;}
+ kort.querySelectorAll('button').forEach(b=>b.disabled=true);
+ if(stanna){
+  status.textContent='Pausar projektet efter denna del…';
+  const p=await sb.rpc('zeus_projekt_pausa_checkpoint',pausArgs);
+  if(p.error&&!/pausas redan/.test(String(p.error.message||''))){status.textContent='Pausen sparades inte, inget svar skickades: '+String(p.error.message||'').replace(/^zeus_spärr:\s*/,'');kort.querySelectorAll('button').forEach(b=>b.disabled=false);return;}
+ }
+ status.textContent=stanna?'Projektet stannar efter denna del. Sparar ja…':'Sparar…';
  const {error}=await sb.rpc('zeus_agarbeslut_svara',args);
- if(error){status.textContent='Svaret sparades inte: '+String(error.message||'').replace(/^zeus_spärr:\s*/,'');kort.querySelectorAll('button').forEach(b=>b.disabled=false);return;}
- toast(svar==='ja'?'Ja sparat. Zeus verkställer.':'Nej sparat.');
+ if(error){status.textContent=(stanna?'Projektet stannar efter denna del, men svaret sparades inte: ':'Svaret sparades inte: ')+String(error.message||'').replace(/^zeus_spärr:\s*/,'');kort.querySelectorAll('button').forEach(b=>b.disabled=false);return;}
+ toast(stanna?'Ja sparat. Zeus verkställer och stannar efter denna del.':svar==='ja'?'Ja sparat. Zeus verkställer.':'Nej sparat.');
  await vyBeslut();
 }
 document.addEventListener('click',e=>{
  const f=e.target.closest?.('[data-filter]');if(f){beslutFilter=f.dataset.filter;ritaBeslut();return;}
- const s=e.target.closest?.('[data-svar]');if(s){const kort=s.closest('.beslut');if(kort)svaraBeslut(kort,s.dataset.svar);}
+ const s=e.target.closest?.('[data-svar]');if(s){const kort=s.closest('.beslut');if(kort)svaraBeslut(kort,s.dataset.svar,s.dataset.stanna==='1');}
 });
 // ---------- v3: Beslutskö → styrelseärenden (board_requests) ----------
 // Projektbeslut och styrelseärenden besvaras i kön i stället för i gamla sidan. Samma skrivningar som
