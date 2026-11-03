@@ -45,6 +45,14 @@ class Parallelbygge212(unittest.TestCase):
     def test_varje_order_har_egen_byggjournal(self):
         src = (ROOT / "cloud/projektpr.py").read_text(encoding="utf-8")
         self.assertIn("journal = pb.journal_path(order)", src)
+        self.assertIn("orderfil = pb.order_path(order)", src)
+        self.assertIn("(wt / pb.ORDERFIL).unlink(missing_ok=True)", src)
+
+    def test_blockerande_grindar_ar_uttryckliga(self):
+        self.assertIn("zeus_moln_bygghinder", self.sql)
+        self.assertIn("(v_aktiva + 1) * zeus_moln_timeout_min()", self.sql)
+        self.assertIn("status = 'stoppad') then return null", self.sql)
+        self.assertIn("zeus_projekt_bygg_budget(i.project_id) is distinct from zeus_sjalvbygge_effektiv_budget()", self.sql)
 
 
 if __name__ == "__main__":
