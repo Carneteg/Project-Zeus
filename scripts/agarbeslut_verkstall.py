@@ -13,6 +13,12 @@ workflowet) och på schema som reserv. För varje fråga med svaret ja:
 - CI grön och clean             -> squash-merge med exakt head, -> verkstalld
 
 En väntande fråga (inget svar än) vars PR har mergats eller stängts utanför kön blir inaktuell.
+
+211 (självbygget, docs/plan/SJALVBYGGE.md): en fråga som hör till en order i Zeus egen cell har en rad i
+zeus_sjalvbygge_pr med orderns id och den head som CI och granskaren godkände. Då mergas bara exakt den headen
+(har grenen ändrats efter granskningen blir frågan misslyckad), och efter mergen rapporteras den med
+zeus_sjalv_mergad så att ordern blir godkänd med verifierad sha och nästa del planeras. Rapporten görs före
+verkstalld; misslyckas den står frågan kvar som ja och nästa körning rapporterar igen. Övriga frågor som förut.
 Ett nej och en obesvarad fråga verkställs aldrig. Skriptet läser och skriver bara via
 REST/RPC med service-nyckeln och GitHub-token som workflowet ger det; inget av dem loggas.
 """
@@ -66,8 +72,13 @@ class Zeus:
         self.h = {"apikey": key, "Authorization": "Bearer " + key}
 
     def fragor(self):
-        status, rows = _req(self.url + "/rest/v1/zeus_agarbeslut?select=id,typ,pr_nummer,status,besvarad_at"
-                            "&typ=eq.merge_pr&status=in.(ja,vantar)&order=skapad_at", headers=self.h)
+        urval = "&typ=eq.merge_pr&status=in.(ja,vantar)&order=skapad_at"
+        status, rows = _req(self.url + "/rest/v1/zeus_agarbeslut?select=id,typ,pr_nummer,status,besvarad_at,"
+                            "zeus_sjalvbygge_pr(order_id,head_sha)" + urval, headers=self.h)
+        if status != 200:
+            # Före migration 211 finns inte zeus_sjalvbygge_pr; då finns inga självbyggda frågor heller.
+            status, rows = _req(self.url + "/rest/v1/zeus_agarbeslut?select=id,typ,pr_nummer,status,besvarad_at"
+                                + urval, headers=self.h)
         if status != 200 or not isinstance(rows, list):
             raise RuntimeError("beslutskön kunde inte läsas (HTTP %s)" % status)
         return rows
@@ -77,6 +88,24 @@ class Zeus:
                           {"p_id": fraga_id, "p_status": status, "p_resultat": resultat[:2000]})
         if code != 200:
             raise RuntimeError("resultatet kunde inte skrivas (HTTP %s): %s" % (code, (svar or {}).get("message")))
+
+    def sjalv_mergad(self, order_id, sha):
+        """211: ordern i Zeus egen cell blir godkänd med verifierad sha (zeus_sjalv_mergad)."""
+        code, svar = _req(self.url + "/rest/v1/rpc/zeus_sjalv_mergad", "POST", self.h,
+                          {"p_order": order_id, "p_sha": sha})
+        if code != 200:
+            raise RuntimeError("mergen kunde inte rapporteras (HTTP %s): %s" % (code, (svar or {}).get("message")))
+        return svar
+
+
+def sjalvbygge(fraga):
+    """211: {'order_id', 'head_sha'} om frågan hör till en order i Zeus egen cell, annars None."""
+    rad = fraga.get("zeus_sjalvbygge_pr")
+    if isinstance(rad, list):
+        rad = rad[0] if rad else None
+    if isinstance(rad, dict) and rad.get("order_id") and rad.get("head_sha"):
+        return rad
+    return None
 
 
 def ci_lage(gh, sha):
@@ -97,13 +126,19 @@ def ci_lage(gh, sha):
 
 def hantera(gh, zeus, fraga, nu):
     nr = fraga["pr_nummer"]
+    sjalv = sjalvbygge(fraga)
     code, pr = gh.get("/pulls/%d" % nr)
     if code != 200:
         return "PR #%d kunde inte läsas (HTTP %s)" % (nr, code)
     if pr.get("merged"):
         if fraga["status"] == "vantar":
             zeus.verkstall(fraga["id"], "inaktuell", "PR #%d mergades utanför beslutskön." % nr)
+        elif sjalv and pr["head"]["sha"] != sjalv["head_sha"]:
+            zeus.verkstall(fraga["id"], "misslyckad", "PR #%d mergades med en annan head än den granskade." % nr)
         else:
+            if sjalv:
+                # En tidigare körning mergade men hann inte rapportera; samma rapport igen är ofarlig.
+                zeus.sjalv_mergad(sjalv["order_id"], sjalv["head_sha"])
             zeus.verkstall(fraga["id"], "verkstalld", "PR #%d var redan mergad (%s)." % (nr, pr.get("merge_commit_sha", "")[:7]))
         return "#%d redan mergad" % nr
     if pr.get("state") == "closed":
@@ -121,6 +156,11 @@ def hantera(gh, zeus, fraga, nu):
         return "#%d markerad klar för granskning (HTTP %s)" % (nr, code)
 
     head = pr["head"]["sha"]
+    if sjalv and head != sjalv["head_sha"]:
+        zeus.verkstall(fraga["id"], "misslyckad",
+                       "PR #%d har ändrats efter Zeus granskning (%s, granskad %s); den mergas inte." %
+                       (nr, head[:7], sjalv["head_sha"][:7]))
+        return "#%d ändrad efter granskningen" % nr
     lage, roda = ci_lage(gh, head)
     besvarad = datetime.datetime.fromisoformat(fraga["besvarad_at"].replace("Z", "+00:00"))
     if lage != "gron":
@@ -144,6 +184,8 @@ def hantera(gh, zeus, fraga, nu):
 
     code, svar = gh.call("PUT", "/pulls/%d/merge" % nr, {"merge_method": "squash", "sha": head})
     if code == 200 and (svar or {}).get("merged"):
+        if sjalv:
+            zeus.sjalv_mergad(sjalv["order_id"], head)
         zeus.verkstall(fraga["id"], "verkstalld",
                        "PR #%d mergad som %s efter grön CI på %s." % (nr, svar.get("sha", "")[:7], head[:7]))
         return "#%d mergad" % nr

@@ -1,6 +1,9 @@
 """Short-lived installation token for the GitHub App "Zeus byggare" (migration 186, step 1b).
 
-The app is installed only in the projects' own organisation, never on Carneteg/Project-Zeus.
+installation_token is for the projects' own organisation and never for Carneteg. The self-build lane
+(migration 211, docs/plan/SJALVBYGGE.md) has its own function, installation_token_sjalv, which reaches
+exactly one repository, Carneteg/Project-Zeus, through that repository's installation, with Contents and
+Pull requests at most and never Administration or Workflows. Nothing here can merge: the owner merges.
 The private key comes from the workflow environment, is written to a 0600 temporary file only
 for the openssl signature and is removed immediately. Neither the key nor any token is logged
 or returned in an error. No third-party action or package is needed: openssl is part of the
@@ -26,6 +29,12 @@ BUILD_READ_PERMISSIONS = {'contents': 'read', 'metadata': 'read'}
 PUBLISH_PERMISSIONS = {'contents': 'write', 'pull_requests': 'write', 'checks': 'read',
                        'statuses': 'read', 'metadata': 'read'}
 ALLOWED_PERMISSIONS = ('administration', 'contents', 'metadata', 'pull_requests', 'checks', 'statuses', 'workflows')
+# 211: självbygget. Exakt ett repo, och aldrig administration eller workflows (en push som rör
+# .github/workflows nekas då av GitHub, utöver cloud/sjalvvakt.py).
+SJALV_OWNER = 'Carneteg'
+SJALV_REPO = 'Project-Zeus'
+SJALV_PERMISSIONS = {'contents': 'write', 'pull_requests': 'write', 'checks': 'read',
+                     'statuses': 'read', 'metadata': 'read'}
 
 
 class AppTokenError(Exception):
@@ -99,6 +108,43 @@ def installation_token(org, app_id, key_pem, *, permissions=None, repositories=N
         body = {'permissions': perms}
         if repositories is not None:
             body['repositories'] = repositories
+        status, raw = request('api.github.com', '/app/installations/' + str(installation) + '/access_tokens',
+                              headers, 65536, method='POST', body=json.dumps(body).encode())
+        value = json.loads(raw)
+        result = value.get('token') if isinstance(value, dict) else None
+        if status != 201 or not isinstance(result, str) or not 20 <= len(result) <= 512:
+            raise ValueError()
+        return result
+    except AppTokenError:
+        raise
+    except Exception:
+        raise AppTokenError('installation') from None
+
+
+def installation_token_sjalv(app_id, key_pem, *, permissions=None, request=bounded_request,
+                             sign=_sign_with_openssl, now=None):
+    """211: a token for exactly Carneteg/Project-Zeus, valid for at most one hour.
+
+    The installation is looked up through the repository (/repos/Carneteg/Project-Zeus/installation), so the
+    token can never reach another repository of the account. The permissions are a subset of
+    SJALV_PERMISSIONS; checks, statuses and metadata can only be read."""
+    perms = dict(permissions or SJALV_PERMISSIONS)
+    if not perms or any(k not in SJALV_PERMISSIONS or v not in ('read', 'write')
+                        or (SJALV_PERMISSIONS[k] == 'read' and v != 'read') for k, v in perms.items()):
+        raise AppTokenError('permissions')
+    token = app_jwt(app_id, key_pem, now=now, sign=sign)
+    headers = {'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json',
+               'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Zeus-byggare',
+               'Content-Type': 'application/json'}
+    try:
+        status, raw = request('api.github.com', '/repos/' + SJALV_OWNER + '/' + SJALV_REPO + '/installation',
+                              headers, 65536, method='GET')
+        value = json.loads(raw)
+        installation = value.get('id') if isinstance(value, dict) else None
+        account = (value.get('account') or {}).get('login') if isinstance(value, dict) else None
+        if status != 200 or type(installation) is not int or installation <= 0 or account != SJALV_OWNER:
+            raise ValueError()
+        body = {'permissions': perms, 'repositories': [SJALV_REPO]}
         status, raw = request('api.github.com', '/app/installations/' + str(installation) + '/access_tokens',
                               headers, 65536, method='POST', body=json.dumps(body).encode())
         value = json.loads(raw)

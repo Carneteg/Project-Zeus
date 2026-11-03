@@ -98,6 +98,16 @@ def validate_order(order, org):
     slug, repo = order.get('slug'), order.get('repo')
     if not isinstance(slug, str) or not SLUG.match(slug) or repo != f'{org}/{slug}':
         raise ByggFel('repot är inte projektets eget repo <org>/<slug>')
+    return validate_fields(order)
+
+
+def validate_fields(order):
+    """Orderns innehåll utom repot (211: självbygget prövar sitt repo själv, cloud/sjalvbygge.py)."""
+    if not isinstance(order, dict):
+        raise ByggFel('ordern saknas')
+    for k in ('korning_id', 'task_id', 'order_id', 'project_id'):
+        if not isinstance(order.get(k), str) or not UUID.match(order[k]):
+            raise ByggFel(f'ordern saknar giltigt {k}')
     # 185: del_nr börjar på 1, forsok på 0 (första försöket; rättningar får 1 och 2).
     for k, lagst in (('del_nr', 1), ('forsok', 0)):
         if type(order.get(k)) is not int or not lagst <= order[k] <= 1000:
@@ -280,11 +290,11 @@ def sandbox_command(workdir, name, command, image=IMAGE, network=False):
             '--workdir', '/w', image, *command]
 
 
-def run_in_sandbox(workdir, command, *, network=False, timeout=KOMMANDO_TID, run=subprocess.run):
+def run_in_sandbox(workdir, command, *, network=False, timeout=KOMMANDO_TID, run=subprocess.run, image=IMAGE):
     """(kod, utdata) med utdata kortad till MAX_UTDATA. Containern tas alltid bort."""
     name = 'zeus-bygg-' + uuidlib.uuid4().hex[:12]
     try:
-        r = run(sandbox_command(workdir, name, command, network=network), capture_output=True,
+        r = run(sandbox_command(workdir, name, command, image=image, network=network), capture_output=True,
                 timeout=timeout)
         out = (r.stdout or b'') + (r.stderr or b'')
         code = r.returncode

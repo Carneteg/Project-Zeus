@@ -51,7 +51,7 @@ class Avbruten(Exception):
 
 RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_granskad', 'zeus_moln_klar',
        'zeus_byggorder_forbedomning_underlag', 'zeus_byggorder_forbedomning_spara', 'zeus_forsok_logga',
-       'zeus_byggorder_kontext', 'zeus_skyddsbrott_logga', 'zeus_bevis_logga')
+       'zeus_byggorder_kontext', 'zeus_skyddsbrott_logga', 'zeus_bevis_logga', 'zeus_sjalv_granskad')
 BEVIS_SOKVAG = re.compile(r'^[0-9a-f-]{36}/[0-9a-f-]{36}/(fore|efter)-(desktop|mobil)-(ljus|mork)\.png$')
 
 
@@ -328,10 +328,17 @@ def standardtak_sek(order, kontext):
 
 def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=https_request,
               sandbox=pb.run_in_sandbox, run=subprocess.run, sleep=time.sleep, forbedom=None,
-              bevis=bv.skarmdumpar):
+              bevis=bv.skarmdumpar, automerge=True, branch=None, github=None, vakt=None, orderfil_i_pr=True,
+              ws_factory=pb.Arbetskatalog, tak_max_min=None, ci_timeout=CI_VANTA_S, prov=None):
     """Hela ordern. Returnerar ett utfall {'steg', 'ok', 'text', ...}. Kastar ByggFel när ordern
-    inte kunde lämnas in (då lämnas den tillbaka som planerad via uppdragets fel)."""
+    inte kunde lämnas in (då lämnas den tillbaka som planerad via uppdragets fel).
+
+    Standardvärdena är projektvägen. 211 (självbygget, cloud/sjalvbygge.py): automerge=False mergar aldrig
+    utan lämnar en godkänd PR till ägaren (zeus_sjalv_granskad); vakt(sökvägar) prövar ändringarna före
+    commit och den slutliga diffen före push; orderfil_i_pr=False lämnar ORDER.md utanför PR:en;
+    prov(arbetskatalog) kör provet före commit; bevis=None tar inga skärmdumpar."""
     repo, slug = order['repo'], order['slug']
+    github = github or GitHub
     wt, gitdir = Path(workroot) / 'w', Path(workroot) / 'git'
     wt.mkdir(parents=True)
     read_token = tokens(github_app.BUILD_READ_PERMISSIONS)
@@ -344,7 +351,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     git(gitdir, wt, 'checkout', '-q', '-B', 'bygge', base, run=run)
     (wt / pb.ORDERFIL).write_text(pb.order_md(order), encoding='utf-8')
 
-    ws = pb.Arbetskatalog(wt, order['sokvagar'])
+    ws = ws_factory(wt, order['sokvagar'])
     # 203: byggets kontext (BRIEF, kriterier, skyddsregler, webbadress). Utan skyddsreglerna byggs ingenting.
     historik = order.setdefault('_forsok', {})
     try:
@@ -372,6 +379,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             tidigare = fb.get('tidigare')
             if isinstance(fb.get('tak'), dict):
                 tak = fb['tak']
+    if tak_max_min is not None:
+        # 211: självbygget har en egen, kort tidsgräns (arbetsflödet har 40 minuter totalt).
+        tak = {**tak, 'min': min(float(tak.get('min') or tak_max_min), float(tak_max_min))}
     historik['tak'] = tak
     byggare = vaxel_factory(order['klass'], 'zeus_projektbygge_v1')
     utfall = pb.bygg(order, byggare, ws, sandbox=sandbox, tidigare=tidigare, tak=tak, skydd=skydd, brief=order['brief'])
@@ -381,11 +391,18 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         raise pb.ByggFel(utfall['orsak'])
 
     # Ordern i koden: Zeus ORDER.md skrivs om, och allt prövas igen mot sökvägarna.
-    (wt / pb.ORDERFIL).write_text(pb.order_md(order), encoding='utf-8')
+    if orderfil_i_pr:
+        (wt / pb.ORDERFIL).write_text(pb.order_md(order), encoding='utf-8')
+    else:
+        (wt / pb.ORDERFIL).unlink(missing_ok=True)
     entries = changed_entries(gitdir, wt, base, run=run)
     if not [e for e in entries if e[2] != pb.ORDERFIL]:
         raise pb.ByggFel('byggaren ändrade inga filer')
     pb.check_changes(entries, order['sokvagar'])
+    if vakt is not None:
+        vakt([e[2] for e in entries])
+    if prov is not None:
+        prov(wt, [e[2] for e in entries])
     meddelande = f"Del {order['del_nr']}: {order['titel']}\n\nByggorder {order['order_id']}, försök {order['forsok']}."
     git(gitdir, wt, '-c', 'user.name=Zeus byggare', '-c', 'user.email=zeus-byggare@users.noreply.github.com',
         'commit', '-q', '--no-verify', '-m', meddelande, run=run)
@@ -397,14 +414,17 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     r = skydd.kontrollera('output', egen + '\n' + (utfall['sammanfattning'] or ''), 'leveransen')
     if r is not None:
         raise pb.ByggFel(f'Skyddsregeln {r.namn} blockerade leveransen; inget pushades.')
+    if vakt is not None:
+        # 211: den slutliga diffen, exakt det som pushas, prövas igen.
+        vakt([x for x in git(gitdir, wt, 'diff', '--name-only', '--no-renames', '-z', base, head, run=run).split('\0') if x])
     if len(diff) > MAX_DIFF:
         diff = diff[:MAX_DIFF] + '\n… (diffen kortad)'
 
     pub_token = tokens(github_app.PUBLISH_PERMISSIONS)
-    branch = f'zeus/p-{slug}-{run_id}'
+    branch = branch or f'zeus/p-{slug}-{run_id}'
     git(gitdir, wt, 'push', '-q', f'https://github.com/{repo}.git', f'{head}:refs/heads/{branch}',
         token=pub_token, run=run)
-    gh = GitHub(repo, pub_token, request)
+    gh = github(repo, pub_token, request)
     body = (pb.order_md(order) + '\n## Byggarens sammanfattning\n' + utfall['sammanfattning']
             + f"\n\nModell: {', '.join(utfall['modeller']) or '-'}. Kostnad: {kostnad} kr. Körning {run_id}.")
     pr, url = gh.open_pr(branch, f"Del {order['del_nr']}: {order['titel']}", body)
@@ -412,7 +432,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     historik.update({'pr_nummer': pr, 'head_sha': head if SHA.match(head) else None})
     db.rpc('zeus_byggorder_inlamnad', {'p_order': order['order_id'], 'p_kostnad_sek': kostnad})
 
-    lage, rader = wait_ci(gh, head, sleep=sleep)
+    lage, rader = wait_ci(gh, head, sleep=sleep, timeout=ci_timeout)
     historik['tester'] = {**(getattr(gh, 'tester', None) or {'grona': 0, 'roda': 0, 'ci_url': None}), 'lage': lage}
     if lage != 'gron':
         ok, mot = False, 'CI är röd: ' + '; '.join(rader)[:1800]
@@ -420,8 +440,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         # 203 (F69): skärmdumpar före och efter som bevis, sedan granskning med kriterierna (F39).
         bevistext = None
         try:
-            bevisrader, bevistext = bevis(order, kontext.get('webbadress'), gh.forhandsvisning(head), db.ladda_upp_bevis)
-            db.rpc('zeus_bevis_logga', {'p_task': order['task_id'], 'p_bevis': bevisrader})
+            if bevis is not None:
+                bevisrader, bevistext = bevis(order, kontext.get('webbadress'), gh.forhandsvisning(head), db.ladda_upp_bevis)
+                db.rpc('zeus_bevis_logga', {'p_task': order['task_id'], 'p_bevis': bevisrader})
         except Exception as e:  # noqa: BLE001  bevisen får inte stoppa granskningen; det syns i loggen
             print(f'Skärmdumparna kunde inte tas eller loggas ({type(e).__name__})', file=sys.stderr)
         granskare = vaxel_factory('granska', 'zeus_projektgranskning_v1')
@@ -430,6 +451,14 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         historik.update({'granskare': f"{order['granskare']['leverantor']}/{order['granskare']['modell']}",
                          'kriterier': utslag})
         kostnad = round(kostnad + granskare.total_sek, 4)
+    if ok and not automerge:
+        # 211: självbygget mergar aldrig. Ordern står kvar som granskas och ägaren får frågan merge_pr.
+        mot = mot if len(mot) >= 10 else mot + ' (granskning)'
+        res = db.rpc('zeus_sjalv_granskad', {'p_order': order['order_id'], 'p_pr': pr, 'p_head': head,
+                                             'p_motivering': mot})
+        return {'ok': True, 'pr': pr, 'url': url, 'branch': branch, 'head': head, 'kostnad_sek': kostnad,
+                'motivering': mot, 'granskad': res, 'vantar_pa_agaren': True, 'text':
+                f'PR #{pr} godkänd av granskaren; väntar på ägarens merge i beslutskön: {mot}'}
     if ok:
         try:
             gh.merge(pr, head, f"Del {order['del_nr']}: {order['titel']} (#{pr})")
@@ -442,7 +471,26 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             f"PR #{pr} {'godkänd och mergad' if ok else 'underkänd'}: {mot}"}
 
 
+def _projekt_forbered(order, db, env):
+    """Projektvägen: ordern ska ligga i projektens organisation, och nycklarna gäller bara projektets repo."""
+    varde = db.installning('projekt.github_org')  # jsonb-text, till exempel "zeus-projekt"
+    org = varde if isinstance(varde, str) else ''
+    pb.validate_order(order, org)
+    app_id, key = env.get('ZEUS_BYGGARE_APP_ID', ''), env.get('ZEUS_BYGGARE_APP_KEY', '')
+
+    def tokens(perms):
+        return github_app.installation_token(org, app_id, key, permissions=perms,
+                                             repositories=[order['slug']])
+    return {'tokens': tokens}
+
+
 def main(env=None, *, make_client=None):
+    return kor_korning(env, make_client=make_client, forbered=_projekt_forbered, version='zeus_projektbygge_v1')
+
+
+def kor_korning(env=None, *, make_client=None, forbered, version):
+    """En molnkörning med en byggorder från start till zeus_moln_klar. forbered(order, db, env) prövar ordern
+    och ger run_order sina nycklar och tillval (projektvägen ovan, självbygget i cloud/sjalvbygge.py)."""
     env = os.environ if env is None else env
     korning = env.get('ZEUS_KORNING_ID', '').strip()
     run_id = int(env.get('GITHUB_RUN_ID', '0') or 0)
@@ -470,14 +518,7 @@ def main(env=None, *, make_client=None):
     forsok = None  # 203: försöket loggas i zeus_forsok när körningen slutar
     try:
         try:
-            varde = db.installning('projekt.github_org')  # jsonb-text, till exempel "zeus-projekt"
-            org = varde if isinstance(varde, str) else ''
-            pb.validate_order(order, org)
-            app_id, key = env.get('ZEUS_BYGGARE_APP_ID', ''), env.get('ZEUS_BYGGARE_APP_KEY', '')
-
-            def tokens(perms):
-                return github_app.installation_token(org, app_id, key, permissions=perms,
-                                                     repositories=[order['slug']])
+            extra = forbered(order, db, env)
 
             def vaxel_factory(klass, prompt_version):
                 return pb.Vaxel(env['SUPABASE_URL'].strip(), env['SUPABASE_SERVICE_ROLE_KEY'].strip(),
@@ -486,8 +527,8 @@ def main(env=None, *, make_client=None):
             def forbedom(o, ws):
                 return fbm.forbedom(o, ws, vaxel_factory('klassa', fbm.PROMPT_VERSION), db)
             with tempfile.TemporaryDirectory(prefix='zeus-bygg-') as tmp:
-                res = run_order(order, db=db, tokens=tokens, vaxel_factory=vaxel_factory, workroot=tmp,
-                                run_id=run_id, forbedom=forbedom)
+                res = run_order(order, db=db, vaxel_factory=vaxel_factory, workroot=tmp,
+                                run_id=run_id, forbedom=forbedom, **extra)
             db.avsluta_uppdrag(order['task_id'], True, res['text'])
             forsok = ('godkand' if res['ok'] else 'underkand', None if res['ok'] else res['motivering'], res['motivering'])
             print(res['text'][:500])
@@ -511,7 +552,7 @@ def main(env=None, *, make_client=None):
             try:
                 db.rpc('zeus_forsok_logga', {'p_task': order['task_id'], 'p_utfall': fbm.forsok_utfall(
                     order, resultat=forsok[0], fel=forsok[1], sammanfattning=forsok[2], sekunder=sekunder,
-                    version=(env.get('GITHUB_SHA', '')[:12] + ' zeus_projektbygge_v1').strip())})
+                    version=(env.get('GITHUB_SHA', '')[:12] + ' ' + version).strip())})
             except Exception as e:  # noqa: BLE001  loggen får aldrig lämna körningen öppen
                 print(f'Försöket kunde inte loggas ({type(e).__name__})', file=sys.stderr)
         db.rpc('zeus_moln_klar', {'p_korning': korning, 'p_utfall': utfall, 'p_sekunder': sekunder,
