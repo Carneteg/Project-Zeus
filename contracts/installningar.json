@@ -2046,7 +2046,7 @@
       "angra": true,
       "status": "migration 212",
       "sites": "att_bygga",
-      "anmarkning": "Högst 100 kr per byggorder."
+      "anmarkning": "100 kr per order som körs parallellt; en större order får bara köras ensam i projektet."
     },
     {
       "id": "bygge.max_parallel_per_project",

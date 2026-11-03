@@ -4,7 +4,7 @@
 --   * separat global modellbudget: 2 000 kr/månad (hela Zeus gemensamma tak 2 500 kr lämnas orört),
 --   * första självbyggpiloten: 250 kr,
 --   * självbygge efter första godkända piloten: 500 kr,
---   * högst 100 kr per parallell byggorder,
+--   * högst 100 kr per order som körs parallellt; större order körs seriellt,
 --   * två samtidiga byggen per projekt och fyra i hela portföljen.
 --
 -- Parallellitet ges bara till delar vars explicita beroenden är godkända och vars sökvägar inte
@@ -19,7 +19,7 @@ insert into zeus_installningar (nyckel, varde, standard, typ, min, max, monster,
   ('sjalvbygge.pilot_budget_sek', '250', '250', 'heltal', 0, 5000, null, 'kr',
    'Byggbudget för Zeus egen cell tills den första självbyggda ordern är verifierad och godkänd.'),
   ('bygge.order_max_sek', '100', '100', 'heltal', 1, 1000, null, 'kr',
-   'Högsta budget för en enskild byggorder, även när flera körs parallellt.'),
+   'Högsta budget för en order som körs parallellt. En större order får bara köras ensam i projektet.'),
   ('bygge.max_parallel_per_project', '2', '2', 'heltal', 1, 8, null, null,
    'Högsta antal samtidiga byggkörningar per projekt. Sökvägar och beroenden måste också vara fria.'),
   ('bygge.max_parallel_globalt', '4', '4', 'heltal', 1, 20, null, null,
@@ -74,32 +74,26 @@ returns numeric language sql stable security definer set search_path = public as
 $$;
 revoke all on function zeus_sjalvbygge_effektiv_budget() from public, anon, authenticated, service_role;
 
--- 211:s funktion, med 250 kr före första verifierade piloten och 500 kr därefter.
-create or replace function zeus_projekt_bygg_budget(p_projekt uuid)
-returns numeric language sql stable security definer set search_path = public as $$
-  select coalesce(
-    (select m.budget_bygge_sek + coalesce((select sum(h.belopp_sek) from zeus_projekt_budgethojningar h
-                                           where h.project_id = m.project_id), 0)
-       from zeus_projektmandat m where m.project_id = p_projekt),
-    (select zeus_sjalvbygge_effektiv_budget() from zeus_projekt_infra i
-      where i.project_id = p_projekt and i.sjalv and i.repo = 'Carneteg/Project-Zeus'))
-$$;
-revoke execute on function zeus_projekt_bygg_budget(uuid) from public, anon, authenticated;
-grant execute on function zeus_projekt_bygg_budget(uuid) to service_role;
-
-create or replace function zeus_byggorder_budget_guard()
+-- 211:s synliga cellbudget förblir 500 kr. Pilotgrinden ligger på själva planen, så befintliga
+-- seriella order över 100 kr och äldre självtester behåller sina kontrakt.
+create or replace function zeus_sjalvbygge_plan_budget_guard()
 returns trigger language plpgsql security definer set search_path = public as $$
-declare v_max numeric := coalesce((zeus_installning('bygge.order_max_sek') #>> '{}')::numeric, 100);
+declare v_budget numeric; v_summa numeric;
 begin
-  if new.budget_sek > v_max then
-    raise exception 'budget_spärr: en byggorder får kosta högst % kr (ordern har % kr)', v_max, new.budget_sek;
+  if exists (select 1 from zeus_projekt_infra i where i.project_id = new.project_id and i.sjalv) then
+    v_budget := zeus_sjalvbygge_effektiv_budget();
+    select coalesce(sum((d ->> 'uppskattad_sek')::numeric), 0) into v_summa
+      from jsonb_array_elements(new.delar) d;
+    if v_summa > v_budget then
+      raise exception 'budget_spärr: självbyggplanen är % kr; pilotens/cellens tak är % kr', v_summa, v_budget;
+    end if;
   end if;
   return new;
 end $$;
-revoke all on function zeus_byggorder_budget_guard() from public, anon, authenticated, service_role;
-drop trigger if exists zeus_byggorder_z_orderbudget on zeus_byggorder;
-create trigger zeus_byggorder_z_orderbudget before insert or update of budget_sek on zeus_byggorder
-  for each row execute function zeus_byggorder_budget_guard();
+revoke all on function zeus_sjalvbygge_plan_budget_guard() from public, anon, authenticated, service_role;
+drop trigger if exists zeus_byggplaner_z_sjalvbudget on zeus_byggplaner;
+create trigger zeus_byggplaner_z_sjalvbudget before insert or update of delar, project_id on zeus_byggplaner
+  for each row execute function zeus_sjalvbygge_plan_budget_guard();
 
 -- ================================================================ beroenden och sökvägslås
 
@@ -184,11 +178,19 @@ declare
   v_nr int;
   v_id uuid;
   v_max int := coalesce((zeus_installning('bygge.max_parallel_per_project') #>> '{}')::int, 2);
+  v_order_max numeric := coalesce((zeus_installning('bygge.order_max_sek') #>> '{}')::numeric, 100);
+  v_oppna int;
 begin
   select * into pl from zeus_byggplaner where project_id = p_projekt and status = 'godkand' for update;
   if pl.id is null or zeus_projekt_pausar(p_projekt) then return null; end if;
-  if (select count(*) from zeus_byggorder where project_id = p_projekt
-       and status in ('planerad', 'byggs', 'granskas')) >= v_max then return null; end if;
+  select count(*) into v_oppna from zeus_byggorder where project_id = p_projekt
+   and status in ('planerad', 'byggs', 'granskas');
+  if v_oppna >= v_max then return null; end if;
+  -- En större order är tillåten, men kör alltid ensam i projektet.
+  if exists (select 1 from zeus_byggorder where project_id = p_projekt
+              and status in ('planerad', 'byggs', 'granskas') and budget_sek > v_order_max) then
+    return null;
+  end if;
 
   select x into d from jsonb_array_elements(pl.delar) x
    where not exists (select 1 from zeus_byggorder o where o.plan_id = pl.id
@@ -196,6 +198,7 @@ begin
                       and o.status in ('planerad', 'byggs', 'granskas', 'godkand', 'stoppad'))
      and zeus_byggdel_beroenden_klara(pl.id, x)
      and (x ->> 'uppskattad_sek')::numeric <= zeus_byggplan_kvar(p_projekt)
+     and (v_oppna = 0 or (x ->> 'uppskattad_sek')::numeric <= v_order_max)
      and not exists (
        select 1 from zeus_byggorder o
         where o.project_id = p_projekt and o.status in ('planerad', 'byggs', 'granskas')

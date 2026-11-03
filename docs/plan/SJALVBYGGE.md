@@ -35,7 +35,7 @@ Status: byggd i PR men inte driftsatt. Efter verifierad installation gäller:
 
 - global modellbudget 2 000 kr/månad, under Zeus totala tak 2 500 kr,
 - första verifierade självbyggpiloten 250 kr, därefter 500 kr,
-- högst 100 kr per byggorder,
+- högst 100 kr per parallellt körd byggorder; större order körs seriellt,
 - högst två samtidiga byggen per projekt och fyra globalt,
 - endast delar med uppfyllda explicita beroenden och icke överlappande sökvägar får köras parallellt,
 - samma byggleverantör får inte ha två aktiva order i samma projekt,

@@ -22,7 +22,7 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning eft
 
 **Modellväxeln är en kärnfunktion:** modellval ska väga kvalitet, faktisk kostnad och tid per uppgift. Betalda modellsteg ska gå genom samma budgetkontroll och loggning.
 
-**Budget:** när migration 212 är verifierad i drift är den globala modellbudgeten **2 000 kr per månad**, under Zeus totala tak **2 500 kr**. Första självbyggpiloten har **250 kr**, därefter **500 kr**, och varje byggorder högst **100 kr**. Fram till dess gäller driftens nuvarande inställningar. Ingen agent får tilldela eller höja budget.
+**Budget:** när migration 212 är verifierad i drift är den globala modellbudgeten **2 000 kr per månad**, under Zeus totala tak **2 500 kr**. Första självbyggpiloten har **250 kr**, därefter **500 kr**, och varje parallellt körd byggorder högst **100 kr**; större order körs seriellt. Fram till dess gäller driftens nuvarande inställningar. Ingen agent får tilldela eller höja budget.
 
 **Mandat:** efter godkännandet arbetar Zeus utan upprepade frågor inom omfattning, budget och mandat. Nya konton, avtal och domäner skapar Tobias. Ändringar i Zeus egen kod och regler kräver hans klick; produktkod får publiceras inom projektets mandat. Nödstopp, databasspärrar, projektisolering, Vault och SQL-villkoret i uppdraget gäller fortsatt. Mergade migrationer som inte tar bort eller skriver över data får installeras utan nytt ja efter torrkörning och kontroller (uppdraget, "Driftsättning av mergade migrationer").
 

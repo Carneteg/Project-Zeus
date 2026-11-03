@@ -21,7 +21,8 @@ class Parallelbygge212(unittest.TestCase):
             self.assertIn(key, self.sql)
             self.assertIn(value, self.sql)
         self.assertIn("zeus_vaxel_z_modelbudget_guard", self.sql)
-        self.assertIn("zeus_byggorder_budget_guard", self.sql)
+        self.assertIn("zeus_sjalvbygge_plan_budget_guard", self.sql)
+        self.assertIn("En större order är tillåten, men kör alltid ensam", self.sql)
 
     def test_parallelitet_kraver_beroenden_sokvagslas_och_databasgrind(self):
         for term in (
