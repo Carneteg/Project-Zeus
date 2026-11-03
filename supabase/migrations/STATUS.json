@@ -168,7 +168,8 @@
     "208",
     "209",
     "210",
-    "211"
+    "211",
+    "214"
   ],
   "ej_i_drift": [
     "039",
@@ -177,8 +178,7 @@
     "129",
     "130",
     "131",
-    "132",
-    "214"
+    "132"
   ],
   "driftordning": {
     "214": "Kör efter 211, oberoende av 212 och 213. zeus_workflow_dispatch (bara zeus-agarbeslut.yml och zeus-aterstall.yml, samma Vault-token och pg_net som 172/183, brytaren zeus.moln_dispatch_av) loggar varje start i zeus_start_logg med pg_nets anrops-id och GitHubs svar. Triggern zeus_kod_aterstallning_starta startar zeus-aterstall.yml direkt vid en ny begäran. pg_cron zeus-start-reserv var tionde minut: zeus_start_reserv startar verkställaren för ett ja på en merge som väntat 5 minuter till 24 timmar och återställningen för en begäran som väntat mer än 2 minuter eller fastnat som pagar i 30 minuter, högst 3 reservstarter per fråga eller begäran och sedan en fråga i beslutskön (fragat_av start_reserv); ett svar som inte är 2xx eller en saknad nyckel ger också en fråga. Inga befintliga funktioner ändras. Självtest zeus_selftest_start_utan_schema 5/5.",
