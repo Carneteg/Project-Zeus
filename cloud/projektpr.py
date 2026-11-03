@@ -389,7 +389,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     byggare = vaxel_factory(order['klass'], 'zeus_projektbygge_v1')
     utfall = pb.bygg(order, byggare, ws, sandbox=sandbox, tidigare=tidigare, tak=tak, skydd=skydd,
                      brief=order['brief'], journal=journal)
-    historik.update({'steg': utfall['varv'], 'verktyg': utfall.get('verktyg') or {}})
+    historik.update({'steg': utfall['varv'], 'verktyg': utfall.get('verktyg') or {},
+                     'mjuk_varning': utfall.get('mjuk_varning')})
     kostnad = utfall['kostnad_sek']
     if not utfall['klar']:
         raise pb.ByggFel(utfall['orsak'])

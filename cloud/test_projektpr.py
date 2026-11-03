@@ -185,6 +185,13 @@ class Flodet(unittest.TestCase):
                                                'ci_url': f"https://github.com/zeus-projekt/polymorphic/commit/{res['head']}/checks"})
                 json.dumps(u)  # skickas som jsonb
 
+    def test_forsok_bar_mjuk_varning_216(self):
+        o = order()
+        o['_forsok'] = {'mjuk_varning': {'typ': 'kostnad', 'varv': 9, 'varde': 4.1, 'tak': 5.0}}
+        u = fbm.forsok_utfall(o, resultat='stoppad', fel='Stoppad vid kostnadstak', sekunder=5)
+        self.assertEqual(u['mjuk_varning'], {'typ': 'kostnad', 'varv': 9, 'varde': 4.1, 'tak': 5.0})
+        self.assertNotIn('mjuk_varning', fbm.forsok_utfall(order(), resultat='fel', fel='x', sekunder=5))
+
     def test_forsok_utan_pr_saknar_pr_falten_209(self):
         u = fbm.forsok_utfall(order(), resultat='fel', fel='Bygget stoppades: x', sekunder=5)
         for nyckel in ('pr_nummer', 'head_sha', 'tester'):
