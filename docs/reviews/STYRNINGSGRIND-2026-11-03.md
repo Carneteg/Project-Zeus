@@ -16,7 +16,7 @@ Proven gjordes i drift på Polymorphic (`14ba21a7-1037-47fc-9eba-d9390f8303c8`) 
 | Pausa vid säkert checkpoint | Paus medan Del 5 byggdes | Nr 16 gick från pausar till pausad (13:00:53 lokal tid). Det pågående försöket fick bli klart och inget nytt startade under pausen |
 | Återuppta | Ägaren återupptog | Nr 17 gav projektet status aktiv och fasen kom tillbaka |
 | Kostnadstak | Det första Opus-försöket stoppades vid 4,74 av 3,99 kr | Ägarbeslut 69b2fc1a. Ägarens ja gav "kör igen" via felkön |
-| Verifierat återställningsmål | Del 5 godkänd | PR #9 i projektrepot. `verifierad_sha` 73d5065d1b4cd014bafd9ed1c29afe4fcea59f38. Försöket kostade 9,37 kr och tog 5,68 min, ordern kostade totalt 9,29 kr. Polymorphic har 5 av 5 delar |
+| Verifierat återställningsmål | Del 5 godkänd | PR #9 i projektrepot. `verifierad_sha` 73d5065d1b4cd014bafd9ed1c29afe4fcea59f38. Försöksraden visar 9,3667 kr och 5,68 min; orderraden visar 9,2909 kr. Värdena är olika kostnadsmått och inget av dem kallas total före avstämning. Polymorphic har 5 av 5 delar |
 | Historiken skrivs aldrig över | Överstyrning, paus och återupptagande har var sin rad | `zeus_overstyrningar` är append-only. En trigger nekar ändring och radering |
 
 ## Delvis bevisat
@@ -24,7 +24,7 @@ Proven gjordes i drift på Polymorphic (`14ba21a7-1037-47fc-9eba-d9390f8303c8`) 
 - **Återställ plan och autonomi:** knapparna med förhandsvisning finns i Styrning (#444). Ägaren har inte förhandsvisat dem än.
 
 ## Kända avvikelser
-- **GitHubs schemalagda körningar i repot har stått still sedan 11:22 UTC.** Det gäller bland annat `zeus-agarbeslut.yml` och `zeus-aterstall.yml`. De behöver startas för hand tills schemat går igen.
+- **Vid kontrollen 2026-11-03 hade GitHubs schemalagda körningar i repot stått still sedan 11:22 UTC.** Det gällde bland annat `zeus-agarbeslut.yml` och `zeus-aterstall.yml`; de behövde då startas för hand.
 - **Beslutskön visar bara Ja och Nej på knapparna.** Vad ja och nej betyder står i tidslinjen (#447). Pilotdel 3 i självbygget lägger texterna i kön också.
 
 ## Bedömning
