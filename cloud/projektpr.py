@@ -160,6 +160,7 @@ class GitHub:
         if status != 200 or s2 != 200 or not isinstance(runs, dict) or not isinstance(comb, dict):
             return 'vantar', ['CI kunde inte läsas']
         rader, info, vantar, rod, egna = [], [], False, False, 0
+        grona = roda = 0
         for r in runs.get('check_runs') or []:
             namn, st, slut = str(r.get('name'))[:80], r.get('status'), r.get('conclusion')
             app = (r.get('app') or {}).get('slug') if isinstance(r.get('app'), dict) else None
@@ -172,8 +173,14 @@ class GitHub:
                 vantar = True
             elif slut not in ('success', 'neutral', 'skipped'):
                 rod = True
+                roda += 1
+            else:
+                grona += 1
         for s in comb.get('statuses') or []:
             info.append(f"{str(s.get('context'))[:80]} (status, avgör inte): {s.get('state')}")
+        # 209: projektets egna prov till försöksloggen (tidslinjen), bara antal och var de syns.
+        self.tester = {'grona': grona, 'roda': roda,
+                       'ci_url': f'https://github.com/{self.repo}/commit/{sha}/checks' if SHA.match(str(sha)) else None}
         if not egna:
             return 'ingen', rader + info
         return ('vantar' if vantar else 'rod' if rod else 'gron'), rader + info
@@ -401,9 +408,12 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     body = (pb.order_md(order) + '\n## Byggarens sammanfattning\n' + utfall['sammanfattning']
             + f"\n\nModell: {', '.join(utfall['modeller']) or '-'}. Kostnad: {kostnad} kr. Körning {run_id}.")
     pr, url = gh.open_pr(branch, f"Del {order['del_nr']}: {order['titel']}", body)
+    # 209: PR och exakt head till försöksloggen; databasen sätter verifierad_sha när delen godkänns.
+    historik.update({'pr_nummer': pr, 'head_sha': head if SHA.match(head) else None})
     db.rpc('zeus_byggorder_inlamnad', {'p_order': order['order_id'], 'p_kostnad_sek': kostnad})
 
     lage, rader = wait_ci(gh, head, sleep=sleep)
+    historik['tester'] = {**(getattr(gh, 'tester', None) or {'grona': 0, 'roda': 0, 'ci_url': None}), 'lage': lage}
     if lage != 'gron':
         ok, mot = False, 'CI är röd: ' + '; '.join(rader)[:1800]
     else:

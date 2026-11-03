@@ -154,6 +154,34 @@ class Flodet(unittest.TestCase):
         self.assertIn('CI är röd', db.rpcs[-1][1]['p_motivering'])
         self.assertNotIn('PUT', [m for m, _, _ in gh.anrop])
 
+    def test_forsoket_far_pr_head_och_prov_209(self):
+        # 209: tidslinjen visar PR, exakt head och projektets prov för varje försök.
+        for ci, grona, roda, resultat in (('success', 1, 0, 'godkand'), ('failure', 0, 1, 'underkand')):
+            with self.subTest(ci=ci):
+                self.tearDown()
+                self.setUp()
+                o = order()
+                byggare = FakeVaxel([[tool('write_file', 1, sokvag='index.html', innehall='x')],
+                                     [journal_anrop(2), tool('klar', 12, sammanfattning='klart')]])
+                granskare = FakeVaxel([[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
+                                         'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.'}}]])
+                fabrik = {'koda-liten': byggare, 'granska': granskare}
+                res = pp.run_order(o, db=FakeDb(), tokens=self.token, vaxel_factory=lambda k, pv: fabrik[k],
+                                   workroot=self.work / 'r', run_id=3, request=FakeGitHub(ci=ci),
+                                   sandbox=lambda root, cmd, **k: (0, 'ok'), run=self.run_git, sleep=lambda s: None)
+                u = fbm.forsok_utfall(o, resultat=resultat, sekunder=60, version='abc zeus_projektbygge_v1')
+                self.assertEqual(u['pr_nummer'], 7)
+                self.assertRegex(u['head_sha'], r'^[0-9a-f]{40}$')
+                self.assertEqual(u['head_sha'], res['head'])
+                self.assertEqual(u['tester'], {'grona': grona, 'roda': roda, 'lage': 'gron' if roda == 0 else 'rod',
+                                               'ci_url': f"https://github.com/zeus-projekt/polymorphic/commit/{res['head']}/checks"})
+                json.dumps(u)  # skickas som jsonb
+
+    def test_forsok_utan_pr_saknar_pr_falten_209(self):
+        u = fbm.forsok_utfall(order(), resultat='fel', fel='Bygget stoppades: x', sekunder=5)
+        for nyckel in ('pr_nummer', 'head_sha', 'tester'):
+            self.assertNotIn(nyckel, u)
+
     def test_bara_projektets_egen_ci_avgor(self):
         # Polymorphic del 1 (2026-11-01): projektets test var grönt men Vercel nekade commits från
         # zeus-byggare (inte medlem i teamet). Tre försök underkändes för det. Vercel ska inte avgöra.
