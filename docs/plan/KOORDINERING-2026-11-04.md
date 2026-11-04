@@ -180,3 +180,107 @@ budgetram tillåter.
   (kontraktsäkrad tabell — ändras bara i PR som håller kontraktet).
 - Öppna punkter och roller i `docs/OVERLAMNING.md`.
 - Kvitton per migration/driftbevis i `docs/reviews/` enligt etablerat mönster.
+
+---
+
+# Orkestratörspolicy (tillägg, ägarbeslut 2026-11-04 nr 2)
+
+Ägaren har utökat koordinatorns mandat: **Kimi väljer aktivt modell per
+uppgift** efter förmåga, styrka och kostnadseffektivitet; **alla modeller ska
+alltid ha ett pågående uppdrag**; vid misslyckande **tar en annan modell vid**
+; Kimi granskar kvaliteten; Kimi får använda **underagenter**; och alla
+förändringar dokumenteras i README som alla modeller läser före varje uppdrag
+och som uppdateras efter varje leverans. Detta avsnitt är den styrande
+policyn för det.
+
+## 1. Modellmatris
+
+Katalogiserade leverantörer i växeln (`availability.ts`): anthropic, openai,
+gemini_aistudio, gemini_vertex_eu, moonshot, deepinfra, nebius, mistral, jev.
+**Testade och implementerade** (`IMPLEMENTERADE`/`TESTED`): **anthropic,
+gemini_vertex_eu, moonshot, mistral.** Övriga hoppas över tills de är
+implementerade — att utöka listan är en egen byggorder, inte en koordinator-
+åtgärd. Kända modeller i driftens register: Claude Opus 5.5, Claude Sonnet
+5.5, Fable 5.1, Kimi K3 (199).
+
+| Uppgiftsklass | Förstaval | Andravals-/failover-ordning | Motivering |
+|---|---|---|---|
+| Koda-stor, arkitektur, säkerhetskritiskt | Starkaste anropbara (Opus 5.5-klass, anthropic) | → Gemini Vertex EU → Moonshot → Mistral | Kvalitet före pris; aldrig dyrare vid budgetstopp (200) |
+| Koda-liten, mekaniskt | Sonnet 5.5-klass | → Fable 5.1 → billigaste anropbara | Tillräcklig styrka till lägre pris |
+| Research, analys, dokumentation | Billigaste anropbara med godkänt utfall (typiskt Mistral eller Moonshot) | → övriga i prisordning | Kostnadseffektivitet; researchtaket är lägre per klass |
+| Granskning | **Alltid annan leverantör än byggaren** (tvingas av 187/190) | roterande | Opartisk granskning |
+| Gränsfall/okänt | Växelns auto-val (`zeus_byggorder_valj_auto`) | trappan (203) | Maskinets empiriska val slår gissning |
+
+Matrisen justeras löpande: efter varje leverans läser koordinatorn utfallet i
+`zeus_forsok` (godkänd/underkänd per modell per klass, 203) och uppdaterar
+förstavalen här. En modell som underkänns två gånger på samma klass flyttas
+ned i ordningen för den klassen.
+
+**Modelldirektiv i orderspecar:** varje byggorder koordinatorn förbereder får
+raden `Modelldirektiv: <klass> → <förstaval> (<motivering>)`. Växeln
+verkställer via sina regler; där exakt pinning krävs sker den genom ägarens
+bekräftelse i Kommandobryggan (210:s `zeus_byggorder_agarval`) — koordinatorn
+förbereder, ägaren klickar.
+
+## 2. Kontinuerligt flöde — ingen modell sysslolös
+
+Backlog i prioritetsordning (uppdrag som kan köras parallellt matas så fort
+en plats inom 212:s ram finns — högst 100 kr/parallell order, pilot 250 kr):
+
+| # | Uppdrag | Klass | Kan köras nu? |
+|---|---|---|---|
+| 1 | WP-1 molnexekvering (BO-03→04) | koda | Ja, efter aktiveringspaketet |
+| 2 | WP-6 sites-admin-uppdelning | koda (Kimi/underagent) | Ja, oberoende |
+| 3 | WP-4R research: kanalval för distribution (SEO-mätning + social kanal) | research | Ja, oberoende — ger WP-4 sitt underlag |
+| 4 | WP-2 affärsmall (BO-05) | koda-stor | Efter WP-1 |
+| 5 | #434-luckanalys: importkarantän A1–4 som färdig spec | research | Ja, oberoende |
+| 6 | WP-3 leverans efter köp (BO-06) | koda | Efter WP-2 |
+| 7 | WP-4 distribution (BO-07) | research+koda | Efter WP-3 |
+| 8 | WP-5 portföljdrift (BO-08) | koda | Efter WP-3, WP-4 |
+
+När en order lämnar bygget för granskning matas nästa — granskning och bygge
+överlappar. Koordinatorn bevakar PR-flöde, CI och stopp-signaler i denna
+session; mellan passen kör Zeus eget maskineri (pg_cron, stoppvakt 197/208)
+vidare.
+
+## 3. Failover-protokoll
+
+1. **Första linjen (i drift):** 197 självläkning (omförsök ≤2, sista med
+   starkare byggare), 199/200 modellbyte vid fel, 203 eskaleringstrappa
+   (samma felsignatur två gånger = stopp med beslut).
+2. **Andra linjen (koordinatorn):** vid stopp omklassificeras felet —
+   modellfel / otydlig order / för stort paket / yttre beroende — och
+   ordern **dirigeras om**: starkare modell, uppdelning, eller omscope.
+   Aldrig blint omkörd. Omdirigeringen loggas i statusavsnittet (nedan) och
+   i `docs/OVERLAMNING.md` när den rör andras filer.
+3. **Tredje linjen:** paket som faller ur växeln två gånger byggs av
+   koordinatorn själv (eller via underagent) för att inte blockera kritisk
+   väg — och granskas då av någon annan än byggaren.
+
+## 4. Underagenter
+
+Koordinatorn får använda Kimi-underagenter för parallella granskningspass,
+utforskning av stora filer och bygge av WP-6. Regler: exakt skriftligt
+omfång per underagent, koordinatorn granskar all output före PR, och
+användningen loggas i `docs/OVERLAMNING.md` när den rör filer som andra
+arbetar i. En skrivare per fil gäller även underagenter.
+
+## 5. README-loopen (läs före, uppdatera efter)
+
+- **Före varje uppdrag:** varje orderspec bär punkten "Läs först:
+  `README.md` (Läget just nu) → detta dokument → `docs/OVERLAMNING.md`".
+- **Efter varje leverans:** leverans-PR:en ska uppdatera `README.md` "Läget
+  just nu" (och berörda register: KAPACITETSREGISTER, build-orders/INDEX) i
+  samma PR. Koordinatorn **underkänner leveranser som lämnar Läget just nu
+  osant** — det är repots egna regel (ägarbeslut 2026-10-30), nu aktivt
+  bevakad.
+- **Koordinatorns operationslogg:** efter varje merge uppdateras
+  statusavsnittet nedan (paket, modell, utfall, kostnad mot tak). Det är den
+  löpande loggen över flödet.
+
+## 6. Status (operationslogg)
+
+| Datum | Paket/order | Modell (faktisk) | Utfall | Kostnad | Notering |
+|---|---|---|---|---|---|
+| 2026-11-04 | WP-0 rensning (#299/#309/#324 stängda, #434 godkänd) | – | klart | 0 kr | Koordinatorn startade |
+| 2026-11-04 | PR #474: rollbyte + WP-specar + aktiveringspaket | – | CI 8/8 grön | 0 kr | Väntar på ägarmerge |
