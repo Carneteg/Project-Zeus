@@ -286,6 +286,10 @@ arbetar i. En skrivare per fil gäller även underagenter.
 | 2026-11-04 | PR #474: rollbyte + WP-specar + aktiveringspaket | – | **mergad** | 0 kr | Rollbytet i kraft |
 | 2026-11-04 | WP-0: #434 + #476 mergade, #299/#309/#324 stängda | – | klart | 0 kr | Kören ren |
 | 2026-11-04 | O3 + O4 sända till Kimi-underagenter (research) | kimi | pågår | inom researchtak | Två PR väntas |
+| 2026-11-04 | O4 importkarantän-spec → PR #481 | kimi (underagent) | **mergad** | researchtak | A3 deterministisk, ingen modell ser innehåll förrän skanning grön |
+| 2026-11-04 | O3 distributionskanalval → PR #483 | kimi (underagent) | **mergad** | researchtak | GSC API 0 kr + X free m. guardrails; kanalkostnad 0 kr/mån |
+| 2026-11-04 | Växel-PR #479 (byggorder d033dd6f: beslutskön visar ja/nej-betydelse) | claude via växeln | **granskad + mergad** | 25 kr | Escaping-tester, byggjournal, koordinatorgranskning på PR:en |
+| 2026-11-04 | Öppet för granskning: #480 (v3-paritet etapp A), #478 (självbygge-test), utkast | claude | väntar | — | Koordinatorn granskar nästa runda |
 
 ## Byggorder (kö för växeln, exekveringsklara)
 
