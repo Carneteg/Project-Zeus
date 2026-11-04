@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup D — Zeus Swarm · Nodkarta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#05070d; --panel:rgba(255,255,255,.035); --kant:rgba(255,255,255,.09);
+  --text:#e8e9ef; --dampad:#8b90a5;
+  --du:#f0a64e; --zeus:#b3b6ff; --moln:#7cb8e2; --projekt:#6fd3bf;
+  --claude:#7cb8e2; --mistral:#b3b6ff; --gemini:#6fd3bf; --moonshot:#f5c05a; --codex:#5c6373; --kimi:#f0a64e;
+  --stopp:#ff6b6b;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font-family:"Source Sans 3",system-ui,sans-serif;min-height:100vh;
+  background-image:radial-gradient(1100px 550px at 30% -10%, rgba(124,184,226,.07), transparent 60%),
+                   radial-gradient(900px 500px at 85% 100%, rgba(179,182,255,.06), transparent 60%);}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 26px;border-bottom:1px solid var(--kant)}
+h1{font-family:"Bricolage Grotesque";font-size:21px;display:flex;align-items:center;gap:12px}
+h1 .chip{font-family:"JetBrains Mono";font-size:10px;font-weight:400;letter-spacing:2px;color:var(--dampad);border:1px solid var(--kant);padding:3px 9px;border-radius:99px}
+.statuspiller{display:flex;align-items:center;gap:16px;font-family:"JetBrains Mono";font-size:11px}
+.puls{width:9px;height:9px;border-radius:50%;background:var(--projekt);position:relative}
+.puls::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:1.5px solid var(--projekt);animation:ring 1.8s ease-out infinite}
+@keyframes ring{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.9);opacity:0}}
+.statuspiller .gron{color:var(--projekt)}
+.budgetmini{display:flex;align-items:center;gap:8px;color:var(--dampad)}
+.budgetmini .b{width:110px;height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.budgetmini .b>i{display:block;height:100%;background:var(--du);transition:width .8s}
+
+.layout{display:grid;grid-template-columns:1.55fr 1fr;gap:0;height:calc(100vh - 62px)}
+.vanster{padding:14px 6px 14px 18px;display:flex;flex-direction:column;min-width:0}
+.hoger{border-left:1px solid var(--kant);display:flex;flex-direction:column;background:rgba(255,255,255,.015)}
+.panel-titel{font-family:"JetBrains Mono";font-size:10.5px;letter-spacing:2px;text-transform:uppercase;color:var(--dampad);padding:6px 8px 10px;display:flex;align-items:center;gap:8px}
+.live-tag{color:#0a0f0a;background:var(--projekt);border-radius:4px;padding:1.5px 7px;font-weight:600;font-size:9.5px;letter-spacing:1px}
+
+/* ---------- KARTAN ---------- */
+.karta-wrap{flex:1;position:relative;background:var(--panel);border:1px solid var(--kant);border-radius:18px;overflow:hidden;backdrop-filter:blur(10px)}
+.karta-wrap svg{width:100%;height:100%;display:block}
+.flode{fill:none;stroke-width:1.6;stroke-dasharray:5 7;opacity:.35;transition:opacity .3s}
+.flode.aktiv{opacity:.95;animation:flyt 1.1s linear infinite}
+.flode.stoppad{stroke-dasharray:2 6;opacity:.18;animation:none}
+@keyframes flyt{to{stroke-dashoffset:-24}}
+.paket{opacity:0;transition:opacity .2s}
+.paket.aktiv{opacity:1}
+.nod{cursor:pointer}
+.nod .kropp{transition:filter .3s, stroke-width .3s}
+.nod:hover .kropp{filter:brightness(1.35)}
+.nod text{font-family:"JetBrains Mono";pointer-events:none}
+.nod .statusring{fill:none;stroke-width:2;opacity:0}
+.nod.arbetar .statusring{animation:nodpuls 1.4s ease-out infinite}
+@keyframes nodpuls{0%{opacity:.9;stroke-width:2}100%{opacity:0;stroke-width:14}}
+.nod.stoppad .kropp{filter:grayscale(1) brightness(.6)}
+.nod.stoppad text{fill:#6a7080}
+
+/* ---------- PER-MODELL-KORT ---------- */
+.kortrad{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;padding-top:14px}
+.kort{background:var(--panel);border:1px solid var(--kant);border-radius:14px;padding:12px 13px;cursor:pointer;
+  backdrop-filter:blur(10px);transition:transform .2s, border-color .2s;display:flex;flex-direction:column;min-height:150px;min-width:0;overflow:hidden}
+.kort:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.22)}
+.kort .huvud{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.kort .prick{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.kort .prick.pulserar{animation:blinka 1.1s ease-in-out infinite}
+@keyframes blinka{50%{opacity:.25}}
+.kort .namn{font-family:"JetBrains Mono";font-size:11.5px;font-weight:600;letter-spacing:.3px}
+.kort .roll{font-family:"JetBrains Mono";font-size:9px;color:var(--dampad);letter-spacing:1px;text-transform:uppercase;margin-left:auto}
+.kort .uppgift{font-size:12.5px;line-height:1.35;margin-bottom:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.kort .minilogg{flex:1;font-family:"JetBrains Mono";font-size:9.8px;line-height:1.65;color:#a7abc0;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+.kort .minilogg div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;animation:in .3s forwards}
+@keyframes in{to{opacity:1}}
+.kort .fot{display:flex;justify-content:space-between;font-family:"JetBrains Mono";font-size:9.5px;color:var(--dampad);margin-top:8px;padding-top:8px;border-top:1px solid var(--kant)}
+.kort.stoppad{border-color:rgba(255,107,107,.45);background:rgba(255,107,107,.04)}
+.kort.stoppad .namn{color:var(--stopp)}
+.kort .stoppbadge{font-family:"JetBrains Mono";font-size:9px;font-weight:600;letter-spacing:1px;color:var(--stopp);
+  border:1px solid rgba(255,107,107,.5);padding:2px 7px;border-radius:5px;margin-left:auto;animation:blinka 1.4s ease-in-out infinite}
+
+/* ---------- HÖGER: LIVE-LOGG ---------- */
+.hoger .panel-titel{padding:14px 16px 10px}
+.terminal{flex:1;overflow:hidden;padding:0 16px 14px;font-family:"JetBrains Mono";font-size:11.5px;line-height:1.9;
+  display:flex;flex-direction:column;justify-content:flex-end}
+.tl{display:flex;gap:10px;opacity:0;transform:translateY(5px);animation:in .3s forwards}
+.tid{color:#565d72;flex-shrink:0}
+.vem{flex-shrink:0;font-weight:600;width:132px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.txt{color:#c6c9d8}
+.v-claude{color:var(--claude)} .v-mistral{color:var(--mistral)} .v-gemini{color:var(--gemini)}
+.v-moonshot{color:var(--moonshot)} .v-kimi{color:var(--kimi)} .v-codex{color:var(--codex)}
+.v-system{color:var(--dampad)} .v-stopp{color:var(--stopp)}
+.nu-rad{background:rgba(240,166,78,.07);border-left:2px solid var(--du);margin:0 -16px;padding:0 16px 0 14px}
+
+/* ---------- DETALJLÅDA ---------- */
+.backdrop{position:fixed;inset:0;background:rgba(3,5,10,.6);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .25s;z-index:40}
+.backdrop.oppna{opacity:1;pointer-events:auto}
+.lada{position:fixed;top:0;right:0;bottom:0;width:430px;max-width:92vw;background:#0b0e17;border-left:1px solid var(--kant);
+  transform:translateX(102%);transition:transform .3s cubic-bezier(.2,.8,.2,1);z-index:50;display:flex;flex-direction:column;box-shadow:-20px 0 60px rgba(0,0,0,.5)}
+.lada.oppna{transform:none}
+.lada .lh{padding:20px 22px;border-bottom:1px solid var(--kant);display:flex;align-items:center;gap:12px}
+.lada .lh .prick{width:11px;height:11px;border-radius:50%}
+.lada .lh h3{font-family:"Bricolage Grotesque";font-size:18px}
+.lada .lh .roll{font-family:"JetBrains Mono";font-size:10px;color:var(--dampad);letter-spacing:1.5px;text-transform:uppercase}
+.lada .stang{margin-left:auto;background:none;border:1px solid var(--kant);color:var(--dampad);border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit;font-size:12px}
+.lada .stang:hover{color:var(--text);border-color:rgba(255,255,255,.25)}
+.lada .kropp{flex:1;overflow-y:auto;padding:20px 22px}
+.stattrad{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+.stat{background:var(--panel);border:1px solid var(--kant);border-radius:10px;padding:11px 13px}
+.stat .l{font-family:"JetBrains Mono";font-size:9px;letter-spacing:1.4px;color:var(--dampad);text-transform:uppercase;margin-bottom:5px}
+.stat .v{font-family:"JetBrains Mono";font-size:15px;font-weight:600}
+.sektion{font-family:"JetBrains Mono";font-size:10px;letter-spacing:2px;color:var(--dampad);text-transform:uppercase;margin:16px 0 8px}
+.orderkort{background:rgba(124,184,226,.06);border:1px solid rgba(124,184,226,.3);border-radius:12px;padding:13px 15px}
+.orderkort.stopp-bakgrund{background:rgba(255,107,107,.06);border-color:rgba(255,107,107,.35)}
+.orderkort .t{font-weight:700;font-size:14px;margin-bottom:4px}
+.orderkort .d{font-size:12.5px;color:var(--dampad);line-height:1.5}
+.historik{display:flex;flex-direction:column;gap:0}
+.hrad{display:flex;gap:10px;font-family:"JetBrains Mono";font-size:10.5px;line-height:1.5;padding:7px 0;border-bottom:1px dashed rgba(255,255,255,.06)}
+.hrad:last-child{border-bottom:none}
+@media(max-width:1100px){.layout{grid-template-columns:1fr}.hoger{display:none}.kortrad{grid-template-columns:repeat(2,1fr)}}
+
+/* ---------- BESLUTSKÖ-PANEL ---------- */
+.beslut-stack{position:fixed;right:18px;bottom:18px;z-index:30;display:flex;flex-direction:column;gap:10px;width:400px;max-width:92vw}
+.beslut-kort{background:rgba(20,14,6,.92);border:1px solid rgba(240,166,78,.55);border-radius:14px;padding:14px 16px;
+  backdrop-filter:blur(14px);box-shadow:0 8px 32px rgba(0,0,0,.5), 0 0 24px rgba(240,166,78,.18);animation:beslutIn .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes beslutIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+.beslut-kort .bk-titel{display:flex;align-items:center;gap:8px;font-family:"JetBrains Mono";font-size:10px;letter-spacing:1.6px;color:var(--du);text-transform:uppercase;margin-bottom:7px}
+.beslut-kort .bk-text{font-size:13.5px;line-height:1.45;margin-bottom:11px}
+.beslut-kort .bk-text b{color:#fff}
+.bk-knappar{display:flex;gap:8px;flex-wrap:wrap}
+.bk-knapp{font:inherit;font-family:"JetBrains Mono";font-size:11px;font-weight:600;padding:8px 13px;border-radius:8px;cursor:pointer;transition:.15s;border:1px solid var(--kant);background:rgba(255,255,255,.05);color:var(--text)}
+.bk-knapp:hover{border-color:rgba(255,255,255,.3);transform:translateY(-1px)}
+.bk-knapp.ja{background:rgba(111,211,191,.14);border-color:rgba(111,211,191,.5);color:var(--projekt)}
+.bk-knapp.ja:hover{background:var(--projekt);color:#0a1512}
+.bk-knapp.auktoritet{background:rgba(240,166,78,.14);border-color:rgba(240,166,78,.55);color:var(--du)}
+.bk-knapp.auktoritet:hover{background:var(--du);color:#17110a}
+.bk-knapp.nej{color:var(--dampad)}
+.bk-knapp.nej:hover{color:var(--stopp);border-color:rgba(255,107,107,.4)}
+
+/* ---------- AUKTORITETSMODAL ---------- */
+.auk-backdrop{position:fixed;inset:0;background:rgba(3,5,10,.72);backdrop-filter:blur(4px);z-index:60;display:none;place-items:center}
+.auk-backdrop.oppna{display:grid}
+.auk-modal{width:520px;max-width:94vw;background:#0d1017;border:1px solid rgba(240,166,78,.4);border-radius:18px;
+  padding:24px 26px;box-shadow:0 30px 80px rgba(0,0,0,.6), 0 0 40px rgba(240,166,78,.12);animation:beslutIn .3s}
+.auk-modal h3{font-family:"Bricolage Grotesque";font-size:19px;margin-bottom:4px}
+.auk-modal .sub{font-size:13px;color:var(--dampad);margin-bottom:16px}
+.auk-val{display:flex;flex-direction:column;gap:9px;margin-bottom:18px}
+.auk-rad{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--kant);border-radius:11px;cursor:pointer;transition:.15s;background:rgba(255,255,255,.02)}
+.auk-rad:hover{border-color:rgba(240,166,78,.4)}
+.auk-rad.vald{border-color:var(--du);background:rgba(240,166,78,.08)}
+.auk-rad input{accent-color:var(--du);width:17px;height:17px;cursor:pointer}
+.auk-rad .t{font-weight:600;font-size:13.5px}
+.auk-rad .d{font-size:11.5px;color:var(--dampad);margin-top:2px}
+.auk-rad .pris{margin-left:auto;font-family:"JetBrains Mono";font-size:11px;color:var(--du)}
+.auk-fot{display:flex;align-items:center;gap:12px}
+.auk-bekrafta{flex:1;font:inherit;font-weight:700;font-size:14px;padding:13px;border-radius:11px;border:none;cursor:pointer;
+  background:var(--du);color:#17110a;transition:.2s;box-shadow:0 0 18px rgba(240,166,78,.3)}
+.auk-bekrafta:hover{filter:brightness(1.12)}
+.auk-bekrafta:disabled{opacity:.35;cursor:not-allowed;box-shadow:none}
+.auk-avbryt{background:none;border:1px solid var(--kant);color:var(--dampad);border-radius:11px;padding:13px 18px;cursor:pointer;font:inherit}
+.auk-avbryt:hover{color:var(--text)}
+.auk-notis{font-family:"JetBrains Mono";font-size:10px;color:var(--dampad);letter-spacing:.4px;margin-top:12px;text-align:center;line-height:1.6}
+
+/* ---------- ÅTERSTARTAD ---------- */
+.kort.auktoriserad{border-color:rgba(240,166,78,.5)}
+.kort .aukbadge{font-family:"JetBrains Mono";font-size:9px;font-weight:600;letter-spacing:1px;color:var(--du);
+  border:1px solid rgba(240,166,78,.55);padding:2px 7px;border-radius:5px;margin-left:auto}
+.kort .kort-åtgärder{display:flex;gap:7px;margin-top:9px}
+.mini-knapp{flex:1;font:inherit;font-family:"JetBrains Mono";font-size:10px;font-weight:600;padding:7px 4px;border-radius:7px;cursor:pointer;transition:.15s;border:1px solid var(--kant);background:rgba(255,255,255,.04);color:var(--text)}
+.mini-knapp:hover{transform:translateY(-1px)}
+.mini-knapp.ja{border-color:rgba(111,211,191,.5);color:var(--projekt)}
+.mini-knapp.ja:hover{background:var(--projekt);color:#0a1512}
+.mini-knapp.auk{border-color:rgba(240,166,78,.55);color:var(--du)}
+.mini-knapp.auk:hover{background:var(--du);color:#17110a}
+.v-du{color:var(--du)}
+.agenträknare{font-family:"JetBrains Mono";font-size:11px;color:var(--dampad)}
+.agenträknare b{color:var(--projekt)}
+.flode.aktiv{filter:drop-shadow(0 0 4px rgba(255,255,255,.35))}
+.beslut-räknare{display:flex;align-items:center;gap:7px;font-family:"JetBrains Mono";font-size:11px;color:var(--dampad);cursor:pointer;padding:5px 10px;border-radius:8px;border:1px solid transparent;transition:.2s}
+.beslut-räknare.har{color:var(--du);border-color:rgba(240,166,78,.5);animation:blinka 1.6s ease-in-out infinite}
+.beslut-räknare .siffra{font-weight:600}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Zeus · Kommandobryggan <span class="chip">SWARM · V3 COCKPIT</span></h1>
+  <div class="statuspiller">
+    <div class="agenträknare">AGENTER <b id="aktivaRäknare">5/6</b></div>
+    <div class="beslut-räknare" id="beslutRäknare" title="Beslutskö"><span class="siffra" id="beslutSiffra">0</span> BESLUT VÄNTAR</div>
+    <div class="budgetmini"><span>MODELLKOSTNAD</span><div class="b"><i id="budgetBredd" style="width:62%"></i></div><span class="mono" id="budgetText" style="color:var(--du)">1 264 / 2 000 kr</span></div>
+    <div style="display:flex;align-items:center;gap:8px"><div class="puls"></div><span class="gron">SYSTEM AKTIVT</span></div>
+  </div>
+</header>
+
+<div class="layout">
+  <div class="vanster">
+    <div class="panel-titel">Systemkarta · orkestratör och agenter <span class="live-tag">LIVE</span></div>
+    <div class="karta-wrap">
+      <svg id="karta" viewBox="0 0 900 560" preserveAspectRatio="xMidYMid meet">
+        <!-- flödeslinjer -->
+        <path id="l-klaude"  class="flode" stroke="var(--claude)"  d="M450,290 C340,250 250,190 175,140"/>
+        <path id="l-mistral" class="flode" stroke="var(--mistral)" d="M450,290 C560,250 650,190 725,140"/>
+        <path id="l-gemini"  class="flode" stroke="var(--gemini)"  d="M450,290 C350,340 250,400 175,448"/>
+        <path id="l-moonshot" class="flode" stroke="var(--moonshot)" d="M450,290 C550,340 650,400 725,448"/>
+        <path id="l-codex"   class="flode stoppad" stroke="var(--codex)" d="M450,290 C450,230 450,170 450,105"/>
+        <path id="l-db"      class="flode" stroke="var(--dampad)"  d="M450,290 C450,360 450,430 450,486"/>
+        <!-- datapaket som färdas längs linjerna -->
+        <circle id="p-klaude" class="paket" r="3.5" fill="var(--claude)"/>
+        <circle id="p-mistral" class="paket" r="3.5" fill="var(--mistral)"/>
+        <circle id="p-gemini" class="paket" r="3.5" fill="var(--gemini)"/>
+        <circle id="p-moonshot" class="paket" r="3.5" fill="var(--moonshot)"/>
+        <circle id="p-db" class="paket" r="3" fill="var(--dampad)"/>
+        <!-- noder ritas av JS -->
+      </svg>
+    </div>
+    <div class="kortrad" id="kortrad"></div>
+  </div>
+
+  <div class="hoger">
+    <div class="panel-titel">Live Activity Log <span class="live-tag">agent_events</span></div>
+    <div class="terminal" id="terminal"></div>
+  </div>
+</div>
+
+<div class="backdrop" id="backdrop"></div>
+<div class="beslut-stack" id="beslutStack"></div>
+
+<div class="auk-backdrop" id="aukBackdrop">
+  <div class="auk-modal">
+    <h3 id="aukTitel">Ge auktoritet</h3>
+    <div class="sub" id="aukSub"></div>
+    <div class="auk-val" id="aukVal"></div>
+    <div class="auk-fot">
+      <button class="auk-bekrafta" id="aukBekrafta" disabled>Bekräfta med ditt ja</button>
+      <button class="auk-avbryt" id="aukAvbryt">Avbryt</button>
+    </div>
+    <div class="auk-notis">ÄGARBEHÖRIGHET · loggas i beslutsloggen med din bekräftelse · överstyrningar kan alltid dras tillbaka</div>
+  </div>
+</div>
+<aside class="lada" id="lada">
+  <div class="lh">
+    <div class="prick" id="ladaPrick"></div>
+    <div><h3 id="ladaNamn"></h3><div class="roll" id="ladaRoll"></div></div>
+    <button class="stang" id="stangKnapp">Stäng ✕</button>
+  </div>
+  <div class="kropp">
+    <div class="stattrad" id="ladaStats"></div>
+    <div class="sektion">Aktuell order</div>
+    <div class="orderkort" id="ladaOrder"></div>
+    <div class="sektion">Senaste händelser</div>
+    <div class="historik" id="ladaHistorik"></div>
+  </div>
+</aside>
+
+<script>
+/* ============ MODELLER ============ */
+const MODELLER = {
+  klaude:  {namn:"Claude Opus 5.5", tag:"byggare:claude", roll:"byggare · koda-stor", farg:"var(--claude)", css:"v-claude",
+            uppgift:"WP-1 · molnexekvering: återhämtningslogik i cloud_runtime.py", leverantor:"anthropic", klass:"koda-stor",
+            handelser:["Skriver återhämtningstest för avbruten körning","checkpoint_rpc: sparar tillstånd före timeout","Refaktorerar claim_workspaces()","Enhetstest grönt: 12/12","Pushar commit till gren wp1-moln"]},
+  mistral: {namn:"Mistral Large", tag:"byggare:mistral", roll:"byggare · research", farg:"var(--mistral)", css:"v-mistral",
+            uppgift:"WP-4R · research: kanalval för distribution (SEO + social)", leverantor:"mistral", klass:"research",
+            handelser:["Läser källregister för SEO-verktyg","Sammanfattar 14 källor till kanalkort","Beräknar kostnad per kanal","Utkast: distributionsmotorer v0.3"]},
+  gemini:  {namn:"Gemini (Vertex EU)", tag:"granskare:gemini", roll:"granskare", farg:"var(--gemini)", css:"v-gemini",
+            uppgift:"Granskning: PR #472 · head 9f31ac2 (moln-hardening)", leverantor:"gemini_vertex_eu", klass:"granskning",
+            handelser:["Granskar diff: cloud_runtime.py +212 rader","0 kritiska fynd, 2 förbättringsförslag","Kontrollerar att test följer med PR","Signerar granskningsprotokoll"]},
+  moonshot:{namn:"Kimi K3 (Moonshot)", tag:"research:moonshot", roll:"research + reserv", farg:"var(--moonshot)", css:"v-moonshot",
+            uppgift:"#434-analys: importkarantän A1–4 som färdig spec", leverantor:"moonshot", klass:"research",
+            handelser:["Läser PR #434:s lucklista","Strukturerar karantänflöde steg 1–4","Korsrefererar skyddsregler (203)","Förbereder specutkast"]},
+  codex:   {namn:"Codex", tag:"codex", roll:"operatör · pausad", farg:"var(--codex)", css:"v-codex", stoppad:true,
+            uppgift:"STOPPAD — tar inga bygg- eller granskningspass (ägarbeslut 2026-10-30)", leverantor:"openai", klass:"—",
+            handelser:[]},
+  db:      {namn:"Supabase", roll:"control plane", farg:"var(--dampad)", css:"v-system", db:true,
+            uppgift:"Kontrollplanet: budget, tak, spärrar som triggers", leverantor:"—", klass:"—", handelser:[]},
+};
+const NODPOS = {klaude:[175,140], mistral:[725,140], codex:[450,105], gemini:[175,448], moonshot:[725,448], db:[450,486]};
+const ORKE = {namn:"Orkestratör · Kimi", pos:[450,290], farg:"var(--kimi)"};
+
+/* ============ SVG-NODER ============ */
+const svg = document.getElementById('karta');
+const NS = "http://www.w3.org/2000/svg";
+function nod(id, cfg, x, y, r){
+  const g = document.createElementNS(NS,'g');
+  g.setAttribute('class','nod'+(cfg.stoppad?' stoppad':'')); g.setAttribute('id','n-'+id); g.style.cursor='pointer';
+  const ring = document.createElementNS(NS,'circle');
+  ring.setAttribute('class','statusring'); ring.setAttribute('cx',x); ring.setAttribute('cy',y); ring.setAttribute('r',r+6); ring.setAttribute('stroke',cfg.farg);
+  const kropp = document.createElementNS(NS,'circle');
+  kropp.setAttribute('class','kropp'); kropp.setAttribute('cx',x); kropp.setAttribute('cy',y); kropp.setAttribute('r',r);
+  kropp.setAttribute('fill','#0d1120'); kropp.setAttribute('stroke',cfg.farg); kropp.setAttribute('stroke-width','2');
+  if(!cfg.stoppad) kropp.style.filter=`drop-shadow(0 0 10px ${cfg.farg})`;
+  const ikon = document.createElementNS(NS,'circle');
+  ikon.setAttribute('cx',x); ikon.setAttribute('cy',y); ikon.setAttribute('r',r*0.35); ikon.setAttribute('fill',cfg.farg); ikon.setAttribute('opacity','.85');
+  const text = document.createElementNS(NS,'text');
+  text.setAttribute('x',x); text.setAttribute('y',y+r+22); text.setAttribute('text-anchor','middle');
+  text.setAttribute('font-size','12.5'); text.setAttribute('fill','#c9ccdc'); text.textContent = cfg.namn;
+  const sub = document.createElementNS(NS,'text');
+  sub.setAttribute('x',x); sub.setAttribute('y',y+r+38); sub.setAttribute('text-anchor','middle');
+  sub.setAttribute('font-size','9.5'); sub.setAttribute('fill', cfg.stoppad?'#ff8a8a':'#7c8199');
+  sub.textContent = cfg.stoppad ? '■ STOPPAD' : cfg.roll.toUpperCase();
+  g.append(ring,kropp,ikon,text,sub);
+  g.addEventListener('click',()=>oppnaLada(id));
+  svg.appendChild(g);
+}
+Object.entries(NODPOS).forEach(([id,[x,y]])=>nod(id, MODELLER[id], x, y, id==='db'?30:38));
+// Orkestratören i mitten
+{
+  const g=document.createElementNS(NS,'g'); g.setAttribute('class','nod arbetar'); g.id='n-orke'; g.style.cursor='pointer';
+  const [x,y]=ORKE.pos, r=52;
+  const ring=document.createElementNS(NS,'circle'); ring.setAttribute('class','statusring'); ring.setAttribute('cx',x); ring.setAttribute('cy',y); ring.setAttribute('r',r+8); ring.setAttribute('stroke',ORKE.farg);
+  const halo=document.createElementNS(NS,'circle'); halo.setAttribute('cx',x); halo.setAttribute('cy',y); halo.setAttribute('r',r+22);
+  halo.setAttribute('fill','none'); halo.setAttribute('stroke',ORKE.farg); halo.setAttribute('opacity','.18'); halo.setAttribute('stroke-dasharray','3 6');
+  const kropp=document.createElementNS(NS,'circle'); kropp.setAttribute('class','kropp'); kropp.setAttribute('cx',x); kropp.setAttribute('cy',y); kropp.setAttribute('r',r);
+  kropp.setAttribute('fill','#0d1120'); kropp.setAttribute('stroke',ORKE.farg); kropp.setAttribute('stroke-width','2.5');
+  kropp.style.filter='drop-shadow(0 0 18px rgba(240,166,78,.55))';
+  const ikon=document.createElementNS(NS,'circle'); ikon.setAttribute('cx',x); ikon.setAttribute('cy',y); ikon.setAttribute('r',r*0.4); ikon.setAttribute('fill',ORKE.farg);
+  const text=document.createElementNS(NS,'text'); text.setAttribute('x',x); text.setAttribute('y',y+r+26); text.setAttribute('text-anchor','middle');
+  text.setAttribute('font-size','13.5'); text.setAttribute('font-weight','600'); text.setAttribute('fill','#fff'); text.textContent=ORKE.namn;
+  const sub=document.createElementNS(NS,'text'); sub.setAttribute('x',x); sub.setAttribute('y',y+r+42); sub.setAttribute('text-anchor','middle');
+  sub.setAttribute('font-size','9.5'); sub.setAttribute('fill','#f0a64e'); sub.textContent='KOORDINERAR · GRANSKAR';
+  g.append(halo,ring,kropp,ikon,text,sub);
+  g.addEventListener('click',()=>oppnaLada('orke'));
+  svg.appendChild(g);
+}
+
+/* ============ PER-MODELL-KORT ============ */
+const kortrad=document.getElementById('kortrad');
+const kortRefs={};
+for(const id of ['klaude','mistral','gemini','moonshot','codex']){
+  const m=MODELLER[id];
+  const k=document.createElement('div');
+  k.className='kort'+(m.stoppad?' stoppad':''); k.id='kort-'+id;
+  k.innerHTML=`
+    <div class="huvud"><div class="prick ${m.stoppad?'':'pulserar'}" style="background:${m.farg}"></div>
+      <div class="namn" style="color:${m.farg}">${m.namn}</div>
+      ${m.stoppad?'<div class="stoppbadge">STOPPAD</div>':`<div class="roll">${m.roll.split('·')[1]||m.roll}</div>`}</div>
+    <div class="uppgift">${m.uppgift}</div>
+    <div class="minilogg" id="mlogg-${id}"></div>
+    <div class="fot"><span>${m.leverantor}</span><span id="kost-${id}">0,00 kr</span></div>`;
+  k.addEventListener('click',()=>oppnaLada(id));
+  kortrad.appendChild(k);
+  kortRefs[id]={kost:0, el:k};
+}
+
+/* ============ SIMULERING ============ */
+const AKTIVA=['klaude','mistral','gemini','moonshot'];
+const terminal=document.getElementById('terminal');
+const historik={klaude:[],mistral:[],gemini:[],moonshot:[],codex:[],orke:[]};
+let kostnadTotal=1264;
+
+function händelse(agentId, text, vemKlass){
+  const nu=new Date().toLocaleTimeString('sv-SE');
+  // global logg
+  const tl=document.createElement('div'); tl.className='tl';
+  const vemNamn = agentId==='orke' ? 'orkestrator:kimi' : agentId==='system' ? 'system' : MODELLER[agentId].tag;
+  tl.innerHTML=`<span class="tid">${nu}</span><span class="vem ${vemKlass}">${vemNamn}</span><span class="txt">${text}</span>`;
+  terminal.querySelectorAll('.nu-rad').forEach(e=>e.classList.remove('nu-rad'));
+  tl.classList.add('nu-rad');
+  terminal.appendChild(tl);
+  while(terminal.children.length>14)terminal.removeChild(terminal.firstChild);
+  // minilogg på kortet
+  if(kortRefs[agentId]){
+    const ml=document.getElementById('mlogg-'+agentId);
+    const rad=document.createElement('div'); rad.textContent=`${nu.slice(0,5)} ${text}`;
+    ml.appendChild(rad);
+    while(ml.children.length>4)ml.removeChild(ml.firstChild);
+    // kostnad tickar
+    kortRefs[agentId].kost += 0.02+Math.random()*0.08;
+    document.getElementById('kost-'+agentId).textContent=kortRefs[agentId].kost.toFixed(2).replace('.',',')+' kr';
+  }
+  // historik till detaljlådan
+  (historik[agentId] ||= []).unshift({tid:nu,text});
+  if(historik[agentId].length>8)historik[agentId].pop();
+  // puls i kartan
+  pulsera(agentId);
+}
+
+function pulsera(agentId){
+  const linjeId='l-'+agentId, paketId='p-'+agentId;
+  const linje=document.getElementById(linjeId);
+  if(!linje)return;
+  linje.classList.add('aktiv');
+  const nod=document.getElementById('n-'+agentId);
+  if(nod)nod.classList.add('arbetar');
+  const paket=document.getElementById(paketId);
+  if(paket){
+    paket.classList.add('aktiv');
+    const L=linje.getTotalLength();
+    linje._rik = !linje._rik;            // växla riktning: order ut, resultat in
+    const framat = linje._rik;
+    const start=performance.now();
+    (function stega(t){
+      const p=Math.min(1,(t-start)/900);
+      const pt=linje.getPointAtLength((framat?p:1-p)*L);
+      paket.setAttribute('cx',pt.x); paket.setAttribute('cy',pt.y);
+      if(p<1 && paket.classList.contains('aktiv'))requestAnimationFrame(stega);
+      else paket.classList.remove('aktiv');
+    })(start);
+  }
+  clearTimeout(linje._av);
+  linje._av=setTimeout(()=>{linje.classList.remove('aktiv'); if(nod)nod.classList.remove('arbetar');},2600);
+}
+
+// Orkestratorns egna händelser
+const ORKE_H = ["Tilldelar order → växeln","Granskar PR-head 9f31ac2","Omdirigerar WP-4R efter stopp","Uppdaterar operationsloggen","Balanserar budget mellan klasser","Kontrollerar driftstatus: 4/4 gröna"];
+const SYS_H = ["pg_cron: zeus_moln_nasta_bygge → startad","stoppvakten: svep OK, inga stillastående","skyddsregler: 0 brott i flödet","självtest drift: 4/4 gröna"];
+
+let mistralStoppad=false, tickN=0;
+function tick(){
+  tickN++;
+  // Mistral stoppas vid ~25 s för att visa stoppläget + failover
+  if(tickN===16 && !mistralStoppad){
+    mistralStoppad=true;
+    stoppaAgent('mistral','Budgettak 100 kr per order nått');
+    händelse('system','⚠ STOPPVAKTEN: mistral stoppad vid budgettak — klassificerar felet','v-stopp');
+    setTimeout(()=>{
+      händelse('orke','Omdirigerar WP-4R: mistral → moonshot (billigast godkända, annan leverantör än granskaren)','v-kimi');
+      MODELLER.moonshot.uppgift="WP-4R · kanalval för distribution (övertagen från Mistral)";
+      document.querySelector('#kort-moonshot .uppgift').textContent=MODELLER.moonshot.uppgift;
+      MODELLER.moonshot.handelser.push("Övertar WP-4R från stoppad Mistral","Fortsätter kanalanalysen från checkpoint");
+    },3000);
+    setTimeout(()=>händelse('moonshot','Övertar WP-4R från checkpoint — fortsätter kanalanalysen','v-moonshot'),5200);
+    return;
+  }
+  const pool = mistralStoppad ? ['klaude','gemini','moonshot','orke','system'] : [...AKTIVA,'orke','system'];
+  const vem = pool[Math.floor(Math.random()*pool.length)];
+  if(vem==='orke'){ händelse('orke', ORKE_H[Math.floor(Math.random()*ORKE_H.length)], 'v-kimi'); pulsera('db'); return; }
+  if(vem==='system'){ händelse('system', SYS_H[Math.floor(Math.random()*SYS_H.length)], 'v-system'); pulsera('db'); return; }
+  const m=MODELLER[vem];
+  händelse(vem, m.handelser[Math.floor(Math.random()*m.handelser.length)], m.css);
+}
+
+function stoppaAgent(id, orsak){
+  MODELLER[id].stoppad=true; MODELLER[id].stoppOrsak=orsak;
+  MODELLER[id].uppgift=`STOPPAD — ${orsak}. Stoppvakten har skapat beslut i kön.`;
+  const kort=document.getElementById('kort-'+id);
+  kort.classList.add('stoppad');
+  kort.querySelector('.prick').classList.remove('pulserar');
+  kort.querySelector('.uppgift').textContent=MODELLER[id].uppgift;
+  kort.querySelector('.roll')?.remove();
+  const badge=document.createElement('div'); badge.className='stoppbadge'; badge.textContent='STOPPAD';
+  kort.querySelector('.huvud').appendChild(badge);
+  const nod=document.getElementById('n-'+id);
+  if(nod){
+    nod.classList.add('stoppad');
+    const texter=nod.querySelectorAll('text');
+    const sub=texter[texter.length-1];
+    if(sub){sub.textContent='■ STOPPAD'; sub.setAttribute('fill','#ff8a8a');}
+  }
+  const linje=document.getElementById('l-'+id); if(linje){linje.classList.remove('aktiv'); linje.classList.add('stoppad');}
+  // beslutskö-händelse + beslutskort med åtgärdsknappar
+  setTimeout(()=>{
+    händelse('system','Beslutskö: fråga till ägaren — "Mistral stoppad vid budgettak. Kör igen / höj tak / avfärda?"','v-stopp');
+    skapaBeslut('b1','mistral','Stoppvakt · budgettak',`<b>Mistral Large</b> stoppades vid ordertaket <b>100 kr</b> (WP-4R kanalval). Vad vill du göra?`);
+  },1800);
+  // åtgärdsknappar på det stoppade kortet
+  const åtg=document.createElement('div'); åtg.className='kort-åtgärder';
+  åtg.innerHTML=`<button class="mini-knapp ja" data-a="kor">Kör igen</button><button class="mini-knapp auk" data-a="auk">Auktoritet…</button>`;
+  åtg.querySelector('[data-a="kor"]').addEventListener('click',e=>{e.stopPropagation();aterstarta(id,['kor-igen']);});
+  åtg.querySelector('[data-a="auk"]').addEventListener('click',e=>{e.stopPropagation();oppnaAuktoritet(id);});
+  kort.appendChild(åtg);
+}
+
+/* ============ BESLUTSKÖ + AUKTORITET + ÅTERSTART ============ */
+let beslutAntal=0;
+const beslutStack=document.getElementById('beslutStack');
+function uppdateraRäknare(){
+  document.getElementById('beslutSiffra').textContent=beslutAntal;
+  document.getElementById('beslutRäknare').classList.toggle('har', beslutAntal>0);
+  const aktiva=['klaude','mistral','gemini','moonshot','codex'].filter(id=>!MODELLER[id].stoppad).length;
+  document.getElementById('aktivaRäknare').textContent=`${aktiva+1}/6`;
+}
+function skapaBeslut(beslutId, agentId, rubrik, text){
+  beslutAntal++; uppdateraRäknare();
+  const k=document.createElement('div'); k.className='beslut-kort'; k.id='beslut-'+beslutId;
+  k.innerHTML=`<div class="bk-titel"><div class="prick" style="background:var(--du);width:7px;height:7px;border-radius:50%"></div>${rubrik} · väntar på ditt ja</div>
+    <div class="bk-text">${text}</div>
+    <div class="bk-knappar">
+      <button class="bk-knapp ja" data-v="kor">Kör igen</button>
+      <button class="bk-knapp auktoritet" data-v="auk">Ge auktoritet…</button>
+      <button class="bk-knapp nej" data-v="nej">Avfärda</button>
+    </div>`;
+  k.querySelector('[data-v="kor"]').addEventListener('click',()=>{taBortBeslut(beslutId); aterstarta(agentId,['kor-igen']);});
+  k.querySelector('[data-v="auk"]').addEventListener('click',()=>{taBortBeslut(beslutId); oppnaAuktoritet(agentId);});
+  k.querySelector('[data-v="nej"]').addEventListener('click',()=>{
+    taBortBeslut(beslutId);
+    händelse('orke','Ägaren avfärdade ordern — Mistral står kvar stoppad tills ny order ges','v-du');
+  });
+  beslutStack.appendChild(k);
+}
+function taBortBeslut(beslutId){
+  document.getElementById('beslut-'+beslutId)?.remove();
+  beslutAntal=Math.max(0,beslutAntal-1); uppdateraRäknare();
+}
+document.getElementById('beslutRäknare').addEventListener('click',()=>{
+  beslutStack.firstChild?.scrollIntoView({behavior:'smooth',block:'end'});
+});
+
+const AUK_ALTERNATIV=[
+  {id:'tak-order', t:'Höj ordertaket tillfälligt', d:'Denna order får överstiga 100 kr-gränsen (212) en enda gång', pris:'+50 kr tak'},
+  {id:'tak-manad', t:'Höj månadstaket för modeller', d:'Globala modellbudgeten höjs denna månad (total 2 500 kr gäller)', pris:'+100 kr/mån'},
+  {id:'dyrare', t:'Tillåt starkare modell på ordern', d:'Nästa försök får eskalera till Opus-klass trots prisgränsen (200)', pris:'~2,5× tokenpris'},
+  {id:'kor-igen', t:'Bara kör igen utan ändring', d:'Samma tak och modell — välj om stoppet var tillfälligt', pris:'0 kr'},
+];
+let aukAgent=null;
+function oppnaAuktoritet(agentId){
+  aukAgent=agentId;
+  const m=MODELLER[agentId];
+  document.getElementById('aukTitel').textContent=`Ge auktoritet · ${m.namn}`;
+  document.getElementById('aukSub').innerHTML=`Agenten är stoppad${m.stoppOrsak?` (${m.stoppOrsak.toLowerCase()})`:''}. Välj vad ditt ja ska omfatta — överstyrningar loggas och kan dras tillbaka.`;
+  const val=document.getElementById('aukVal'); val.innerHTML='';
+  AUK_ALTERNATIV.forEach(a=>{
+    const rad=document.createElement('label'); rad.className='auk-rad';
+    rad.innerHTML=`<input type="checkbox" value="${a.id}"><div><div class="t">${a.t}</div><div class="d">${a.d}</div></div><div class="pris">${a.pris}</div>`;
+    const box=rad.querySelector('input');
+    box.addEventListener('change',()=>{
+      rad.classList.toggle('vald', box.checked);
+      document.getElementById('aukBekrafta').disabled = !val.querySelector('input:checked');
+    });
+    val.appendChild(rad);
+  });
+  document.getElementById('aukBekrafta').disabled=true;
+  document.getElementById('aukBackdrop').classList.add('oppna');
+}
+document.getElementById('aukAvbryt').addEventListener('click',()=>document.getElementById('aukBackdrop').classList.remove('oppna'));
+document.getElementById('aukBackdrop').addEventListener('click',e=>{if(e.target.id==='aukBackdrop')e.target.classList.remove('oppna');});
+document.getElementById('aukBekrafta').addEventListener('click',()=>{
+  const valda=[...document.querySelectorAll('#aukVal input:checked')].map(i=>i.value);
+  document.getElementById('aukBackdrop').classList.remove('oppna');
+  aterstarta(aukAgent, valda);
+});
+
+function aterstarta(agentId, åtgärder){
+  const m=MODELLER[agentId];
+  // logga ägarens auktoritet (orange = du)
+  const etiketter={'tak-order':'ordertaket höjt tillfälligt till 150 kr','tak-manad':'månadstaket höjt med 100 kr','dyrare':'starkare modell tillåten','kor-igen':'kör igen med oförändrade tak'};
+  åtgärder.forEach(a=>{
+    if(a==='tak-manad'){
+      händelse('orke',`ÄGARBESLUT: ${etiketter[a]} — verkställt direkt (zeus_inställning_logg)`,'v-du');
+      const text=document.getElementById('budgetText');
+      text.textContent=text.textContent.replace('2 000','2 100');
+    } else {
+      händelse('orke',`ÄGARBESLUT: ${m.namn} — ${etiketter[a]} (överstyrning loggad, kan ångras)`,'v-du');
+    }
+  });
+  // återställ agenten
+  m.stoppad=false; delete m.stoppOrsak;
+  m.uppgift = agentId==='mistral'
+    ? "WP-4R · kanalval för distribution (återupptagen efter ägarbeslut)"
+    : agentId==='codex'
+      ? "Operatörsuppdrag: migrationsinstallation enligt ägarens direktiv"
+      : m.uppgift;
+  const kort=document.getElementById('kort-'+agentId);
+  if(kort){
+    kort.classList.remove('stoppad'); kort.classList.add('auktoriserad');
+    kort.querySelector('.prick')?.classList.add('pulserar');
+    kort.querySelector('.stoppbadge')?.remove();
+    kort.querySelector('.uppgift').textContent=m.uppgift;
+    kort.querySelector('.kort-åtgärder')?.remove();
+    if(!kort.querySelector('.roll')){
+      const badge=document.createElement('div'); badge.className='aukbadge'; badge.textContent='AUKTORISERAD';
+      kort.querySelector('.huvud').appendChild(badge);
+    }
+  }
+  const nod=document.getElementById('n-'+agentId);
+  if(nod){
+    nod.classList.remove('stoppad');
+    const texter=nod.querySelectorAll('text'); const sub=texter[texter.length-1];
+    if(sub){sub.textContent=m.roll.toUpperCase(); sub.setAttribute('fill','#7c8199');}
+    const kropp=nod.querySelector('.kropp'); if(kropp)kropp.style.filter=`drop-shadow(0 0 10px ${m.farg})`;
+  }
+  const linje=document.getElementById('l-'+agentId);
+  if(linje)linje.classList.remove('stoppad');
+  m.handelser.push("Återupptar efter ägarens auktoritet","Verifierar checkpoint före fortsättning");
+  setTimeout(()=>händelse(agentId,'Återupptar arbetet efter ägarens auktoritet — checkpoint verifierad', m.css),1600);
+  uppdateraRäknare();
+}
+uppdateraRäknare();
+
+// starta flödet
+for(let i=0;i<6;i++)setTimeout(tick, i*700);
+setInterval(tick, 2100);
+
+// budget tickar
+setInterval(()=>{
+  kostnadTotal=Math.min(1999, kostnadTotal+Math.random()*2.4);
+  document.getElementById('budgetText').textContent=Math.round(kostnadTotal).toLocaleString('sv-SE')+' / 2 000 kr';
+  document.getElementById('budgetBredd').style.width=(kostnadTotal/2000*100)+'%';
+},3200);
+
+/* ============ DETALJLÅDA ============ */
+const lada=document.getElementById('lada'), backdrop=document.getElementById('backdrop');
+function oppnaLada(id){
+  const arOrke = id==='orke';
+  const m = arOrke ? {namn:"Orkestratör · Kimi", roll:"koordinator · granskare · planerare", farg:"var(--kimi)",
+    uppgift:"Planerar alla modellers arbete mot Zeus mål, granskar exakt head före merge, omdirigerar vid stopp.",
+    leverantor:"moonshot (denna session)", klass:"koordination"} : MODELLER[id];
+  document.getElementById('ladaPrick').style.background=m.farg;
+  document.getElementById('ladaNamn').textContent=m.namn;
+  document.getElementById('ladaRoll').textContent=m.roll.toUpperCase();
+  const kost = kortRefs[id] ? kortRefs[id].kost : 0;
+  document.getElementById('ladaStats').innerHTML=`
+    <div class="stat"><div class="l">Leverantör</div><div class="v" style="font-size:12.5px">${m.leverantor}</div></div>
+    <div class="stat"><div class="l">Klass</div><div class="v" style="font-size:12.5px">${m.klass}</div></div>
+    <div class="stat"><div class="l">Status</div><div class="v" style="font-size:12.5px;color:${m.stoppad?'var(--stopp)':'var(--projekt)'}">${m.stoppad?'STOPPAD':'AKTIV'}</div></div>
+    <div class="stat"><div class="l">Kostnad idag</div><div class="v" style="font-size:12.5px">${kost.toFixed(2).replace('.',',')} kr</div></div>`;
+  const order=document.getElementById('ladaOrder');
+  order.className='orderkort'+(m.stoppad?' stopp-bakgrund':'');
+  order.innerHTML=`<div class="t">${m.stoppad?'■ Stoppad order':'Pågående uppdrag'}</div><div class="d">${m.uppgift}</div>
+    ${m.stoppad&&m.stoppOrsak?`<div class="d" style="margin-top:8px;color:var(--stopp)">Orsak: ${m.stoppOrsak}</div>`:''}`;
+  if(m.stoppad && id!=='orke'){
+    const btnRad=document.createElement('div'); btnRad.className='kort-åtgärder'; btnRad.style.marginTop='12px';
+    btnRad.innerHTML=`<button class="mini-knapp ja">Kör igen</button><button class="mini-knapp auk">Ge auktoritet…</button>`;
+    btnRad.children[0].addEventListener('click',()=>{stangLada();aterstarta(id,['kor-igen']);});
+    btnRad.children[1].addEventListener('click',()=>{stangLada();oppnaAuktoritet(id);});
+    order.appendChild(btnRad);
+  }
+  const h = historik[id]||[];
+  document.getElementById('ladaHistorik').innerHTML = h.length
+    ? h.map(e=>`<div class="hrad"><span class="tid">${e.tid}</span><span>${e.text}</span></div>`).join('')
+    : '<div class="hrad"><span class="txt" style="color:var(--dampad)">Inga händelser ännu — väntar på första ordern.</span></div>';
+  lada.classList.add('oppna'); backdrop.classList.add('oppna');
+}
+function stangLada(){lada.classList.remove('oppna'); backdrop.classList.remove('oppna');}
+document.getElementById('stangKnapp').addEventListener('click',stangLada);
+backdrop.addEventListener('click',stangLada);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')stangLada();});
+</script>
+</body>
+</html>
