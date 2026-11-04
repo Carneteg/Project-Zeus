@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F1 — Shell + Hem · Mission Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="mc-skin.css">
+</head>
+<body>
+<header class="topp">
+  <span class="marke">ϟ Kommandobryggan</span>
+  <span class="topp-status"><span class="puls"></span>Ansluten · molnet exekverar</span>
+  <div class="topp-hoger">
+    <div class="budgetmini"><span>MODELLKOSTNAD</span><div class="b"><i id="bbar" style="width:62%"></i></div><span class="num" style="color:var(--du)" id="btext">1 390 / 2 000 kr</span></div>
+    <a class="knapp-lank" href="#">Fråga Zeus</a>
+    <span class="dampad" style="font-size:12px">tobias</span>
+  </div>
+</header>
+<div class="app">
+  <nav class="meny">
+    <a href="#" aria-current="page">Hem</a>
+    <a href="#">Zeus just nu</a>
+    <a href="#">Cockpit</a>
+    <a href="F2-beslutsko.html">Beslutskö<span class="antal">2</span></a>
+    <a href="F3-ekonomi.html">Ekonomi</a>
+    <a href="#">Arkiv</a>
+    <a href="#">Fråga Zeus</a>
+    <p class="meny-rubrik projekt">Projekt</p>
+    <a href="F4-portfolj.html" class="niva-projekt">Portfölj</a>
+    <a href="#" class="niva-projekt">Idéer</a>
+    <a href="#" class="niva-projekt">Kunder</a>
+    <a href="#" class="niva-projekt">Byggkarta</a>
+    <p class="meny-rubrik zeus">Zeus · systemet</p>
+    <a href="#" class="niva-zeus">Läge och drift</a>
+    <a href="#" class="niva-zeus">Växeln och leverantörer</a>
+    <a href="#" class="niva-zeus">Utveckling av Zeus</a>
+    <a href="#" class="niva-zeus">Inställningar</a>
+  </nav>
+  <main class="innehall">
+    <p class="vy-niva">Global</p>
+    <h1>Hem</h1>
+    <p class="vy-beskrivning">Beställ, se vad som väntar och hur det går för projekten.</p>
+
+    <div class="matrad">
+      <div class="mat"><div class="etikett">Modellkostnad · månad</div><div class="varde du" data-tick="1390">0</div><div class="und">av 2 000 kr i tak</div><div class="stapel"><i style="width:62%;background:var(--du)"></i></div></div>
+      <div class="mat"><div class="etikett">Väntar på dig</div><div class="varde du" data-tick="2">0</div><div class="und">beslut i kön</div><div class="stapel"><i style="width:28%;background:var(--du)"></i></div></div>
+      <div class="mat"><div class="etikett">Projekt i drift</div><div class="varde projekt" data-tick="4">0</div><div class="und">aktiva celler</div><div class="stapel"><i style="width:80%;background:var(--projekt)"></i></div></div>
+      <div class="mat"><div class="etikett">Intäkt · verifierad</div><div class="varde projekt" data-tick="0">0</div><div class="und">kr denna månad</div><div class="stapel"><i style="width:0%;background:var(--projekt)"></i></div></div>
+    </div>
+
+    <h2 style="font-size:17px;margin:22px 0 10px">Väntar på dig</h2>
+    <div style="display:grid;gap:10px">
+      <article class="beslut">
+        <div class="huvud"><span class="chip zeus">Zeus · systemet</span><span class="chip">Ägarbeslut</span><span class="chip hog">Prioritet hög</span><span class="dampad" style="font-size:11.5px;margin-left:auto">2 h 14 min sedan</span></div>
+        <h2>Tidsbeslut · WP-1 molnexekveringen</h2>
+        <p class="text">Molnexekveringen ber om 45 min godkänd tid för återhämtningsprovet.</p>
+        <p class="vidja"><b class="ok">Ja betyder:</b> tiden godkänns och körningen återupptas direkt.</p>
+        <p class="vidnej"><b class="fel">Nej betyder:</b> körningen stannar och ordern omförbedöms.</p>
+        <div style="display:flex;gap:8px;margin-top:12px"><button class="knapp ja">Ja</button><button class="knapp nej">Nej</button></div>
+      </article>
+      <article class="beslut">
+        <div class="huvud"><span class="chip projekt">Projekt · Refraim</span><span class="chip">merge_pr</span><span class="dampad" style="font-size:11.5px;margin-left:auto">40 min sedan</span></div>
+        <h2>Merga del 3: kundpanelens historik</h2>
+        <p class="text">Granskad head <span class="num">3fa91c2</span> av Gemini — 0 kritiska fynd, CI grön.</p>
+        <p class="vidja"><b class="ok">Ja betyder:</b> delen mergas och nästa byggorder startar.</p>
+        <div style="display:flex;gap:8px;margin-top:12px"><button class="knapp ja">Ja</button><button class="knapp ja">Ja, och stanna efter denna del</button><button class="knapp nej">Nej</button></div>
+      </article>
+    </div>
+
+    <h2 style="font-size:17px;margin:22px 0 10px">Aktivitet just nu <span class="live-tag">LIVE</span></h2>
+    <div class="kort"><div class="flode" id="flode"></div></div>
+  </main>
+</div>
+<script>
+// Count-up på siffror
+document.querySelectorAll('[data-tick]').forEach(el=>{
+  const mål=+el.dataset.tick; if(mål===0){el.textContent='0';return;}
+  let v=0;const steg=Math.max(1,Math.round(mål/40));
+  const t=setInterval(()=>{v=Math.min(mål,v+steg);el.textContent=v.toLocaleString('sv-SE');if(v>=mål)clearInterval(t);},30);
+});
+// Live-flöde (simulerat i mockupen)
+const rader=[
+ ['zeus:core','växeln','Modellval: koda-stor → opus 5.5','moln'],
+ ['refraim','byggare:claude','Del 3: sessionshantering mergad','projekt'],
+ ['zeus:core','stoppvakten','Svep: inga stillastående projekt','zeus'],
+ ['nordlic','byggare:mistral','Artikel 6/6 publicerad','projekt'],
+ ['zeus:core','koordinator:kimi','Granskar PR-head 3fa91c2','du'],
+ ['refraim','granskare:gemini','0 kritiska fynd, 2 förslag','zeus'],
+];
+const flode=document.getElementById('flode');let i=0;
+function tick(){
+  const [proj,vem,text,farg]=rader[i%rader.length];
+  const d=document.createElement('div');d.className='hnd';
+  const tid=new Date().toLocaleTimeString('sv-SE');
+  d.innerHTML=`<span class="htid">${tid}</span><span class="hkalla" style="color:var(--${farg})">${vem}</span><span>${text}</span>`;
+  flode.appendChild(d);
+  while(flode.children.length>7)flode.removeChild(flode.firstChild);
+  i++;
+}
+tick();setInterval(tick,2400);
+// Budget tickar långsamt
+let b=1390;setInterval(()=>{b=Math.min(2000,b+Math.random()*2);document.getElementById('btext').textContent=Math.round(b).toLocaleString('sv-SE')+' / 2 000 kr';document.getElementById('bbar').style.width=(b/2000*100)+'%';},4000);
+</script>
+</body>
+</html>
