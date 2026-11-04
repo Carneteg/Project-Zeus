@@ -51,7 +51,6 @@ som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
 | PR #434 (projektmottagning) | Godkänd av koordinatorn 2026-11-04 (docs-only); väntar på ägarmerge |
 | Koordinering 2026-11-04 (denna PR) | Ägarbeslut om rollbyte + arbetspaket WP-1..WP-6 + aktiveringspaket i `docs/plan/KOORDINERING-2026-11-04.md`. Ägaren: merga, slå på `sjalvbygge.pa`, aktivera Zeus-cellen (B1), kontrollera växelns nycklar per leverantör |
 | WP-1 (BO-ZEUS-03→04, molnexekvering) | Startar när aktiveringspaketet är gjort; orderspec och fas A-belägg i koordineringsdokumentet |
-| Migration 213 saknas i drift | 214 är "oberoende av 212 och 213" men 213 står varken i `i_drift` eller `ej_i_drift` i STATUS.json (2026-11-04). Koordinatorn utreder vad 213 är och om den ska installeras eller markeras överflödig |
 
 ## Beslut 2026-11-04
 
@@ -62,6 +61,9 @@ som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
   täcker samma search_path-fix), #324 stängd (passerad — 197–212 byggde
   molnbygget; fas A-beläggen bevarade i WP-1), #299 stängd (codex-draft;
   ämnet täcks av 203/197 i drift), #434 godkänd för merge.
+- **Migration 213 utredd:** numret hoppades över — det finns ingen
+  `213_*.sql` i repot och 213 står inte i driftordning (212 → 214). Ingen
+  migration saknas i drift; punkten är stängd.
 - **Raderna om migration 212 och uppgiftsundantaget 2026-11-03 är borttagna**
   ur punkttabellen: 212 är mergad och i drift sedan 2026-11-03
   (`zeus_selftest_parallelbygge` 8/8, kvitto i `docs/reviews/`,
