@@ -27,7 +27,7 @@ const bas = () => ({
     { id: U(4), arbetsyta: 'zeus', kalla: 'schema', schedule_id: null, mal: 'Nattlig <b>rapport</b>', forsok: 3, felko_orsak: 'timeout', senaste_fel: 'tog för lång tid', cost_sek: 1.5, created_at: T, felko_at: T },
     { id: U(5), arbetsyta: 'polymorphic', kalla: 'bygge', schedule_id: null, mal: 'Del 2', forsok: 1, felko_orsak: 'granskning', senaste_fel: null, cost_sek: null, created_at: T, felko_at: T },
   ],
-  zeus_drift_dygn: [{ dag: '2026-11-01', sjalvtester_ok: true, exekverare_ok: false, vaxel_ok: true, budget_ok: true, felko_ok: false, stabil: false }],
+  zeus_drift_dygn: [{ dag: '2026-11-02', sjalvtester_ok: true, exekverare_ok: true, vaxel_ok: true, budget_ok: true, felko_ok: true, stabil: true, exekverare_lage: 'vilande' }, { dag: '2026-11-01', sjalvtester_ok: true, exekverare_ok: false, vaxel_ok: true, budget_ok: true, felko_ok: false, stabil: false }],
   zeus_selftest_logg: [
     { id: U(6), kord_at: T, funktion: 'zeus_selftest_roadmap_audit', ok: 4, totalt: 4, fel: [] },
     { id: U(7), kord_at: T, funktion: 'zeus_selftest_trasig', ok: 2, totalt: 3, fel: ['x'] },
@@ -85,6 +85,7 @@ function setup(data, { driftstatus = status, confirmSvar = true, uppdateraFel = 
   assert(h.includes('2 väntar på Kör igen eller Avfärda') && h.includes('polymorphic') && h.includes('&lt;b&gt;rapport'), 'felkön visar båda arbetsytorna och escapar');
   assert(h.includes('Morgonrapport') && h.includes('Pausade scheman (1)') && h.includes('Skapa pausat schema'), 'scheman');
   assert(h.includes('Migrationer') && h.includes('Fel') && h.includes('zeus-cloud kör b946bd9') && h.includes('2026-11-01-prov'), 'körstatus och version');
+  assert(h.includes('>Vilar</span>') && (h.match(/>Vilar</g) || []).length === 1, '218: ett vilande dygn visas som Vilar, inte som fel');
 
   // Nödstopp: bara efter bekräftelse, bara nyckeln nodstopp, och bara när ändringen bekräftas.
   await s.ctx.satNodstopp(true);

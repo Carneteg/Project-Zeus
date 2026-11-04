@@ -126,7 +126,7 @@ function ritaStabil(d){
  let h='<section class="kort"><h2>Stabil körning och självtester</h2>';
  if(d.dygn.fel)h+='<p class="tom" role="alert">'+esc(d.dygn.fel)+'.</p>';
  else h+=d.dygn.data.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Senaste dygnen"><table class="tabell"><thead><tr><th>Dygn</th>'+DYGN_KONTROLLER.map(([,t])=>'<th>'+t+'</th>').join('')+'<th>Stabilt</th></tr></thead><tbody>'
-   +d.dygn.data.map(r=>'<tr><td>'+esc(r.dag)+'</td>'+DYGN_KONTROLLER.map(([k])=>'<td>'+(r[k]===null||r[k]===undefined?'–':jaNej(r[k]))+'</td>').join('')+'<td>'+jaNej(r.stabil)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="dampad">Inga dygn loggade.</p>';
+   +d.dygn.data.map(r=>'<tr><td>'+esc(r.dag)+'</td>'+DYGN_KONTROLLER.map(([k])=>'<td>'+(k==='exekverare_ok'&&r.exekverare_lage==='vilande'?'<span class="chip projekt" title="Inget att köra och inget fel (218)">Vilar</span>':r[k]===null||r[k]===undefined?'–':jaNej(r[k]))+'</td>').join('')+'<td>'+jaNej(r.stabil)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="dampad">Inga dygn loggade.</p>';
  if(d.tester.fel)h+='<p class="tom" role="alert">'+esc(d.tester.fel)+'.</p>';
  else{const roda=senasteTester(d.tester.data).filter(r=>r.ok<r.totalt);
   h+=roda.length?'<h3>Röda självtester</h3><ul>'+roda.map(r=>'<li><b>'+esc(r.funktion)+'</b> <span class="dampad">'+esc(r.ok)+' av '+esc(r.totalt)+' · '+esc(tid(r.kord_at))+'</span></li>').join('')+'</ul>':'<p class="dampad">Inga röda självtester i senaste körningen.</p>';}

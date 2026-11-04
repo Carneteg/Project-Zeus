@@ -233,7 +233,7 @@ CHECKSUMS = {
     "views/zeus_bestallning_status.row.schema.json": "47d1ca5041373c49728392981d1db5d45758d718f4b8de050ef90e68a385c658",
     "views/zeus_bygg_status.row.schema.json": "e080e0319dcf17fa2a26a322bea31a8bcf78b58a2e9bc4721bd1807d9327370c",
     "views/zeus_bygguppdrag.row.schema.json": "0f8ca9d9efc299e65a17f127922a65381c0cf947057cdffc91f2869d6d5842e3",
-    "views/zeus_drift_dygn.row.schema.json": "0e041c214d7a13125f25c98029e2b98d2b1bdc852f12cc5b7a88f5d2f4588aef",
+    "views/zeus_drift_dygn.row.schema.json": "27b05fa64dfce9e4f9fdeb14b5996944025693c8c06b73f986e7972f7f876c9b",
     "views/zeus_efterfragebevis.row.schema.json": "2258bc3dd2e9b108bc5cbe91584130a907a207250b37b898e99ddea646926ebd",
     "views/zeus_eskaleringar_oppna.row.schema.json": "c1e1790691799cd495d02b22d35847a7bd37df24dafc7842d480e5a38bb9cb45",
     "views/zeus_felko.row.schema.json": "503f75e508d0f85fb9d3aac835ec4573b9d8c84056537664d4564908780f6810",
