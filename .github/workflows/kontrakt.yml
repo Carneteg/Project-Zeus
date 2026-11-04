@@ -72,6 +72,7 @@ jobs:
           node sites-admin/test-v3-paritet-c.cjs
           node sites-admin/test-v3-export.cjs
           node sites-admin/test-v3-beslut-larm.cjs
+          node sites-admin/test-v3-cockpit.cjs
           node sites-admin/test-mandat-research.cjs
           node sites-admin/test-leveranssteg.cjs
           node sites-admin/test-idekostnad.cjs
@@ -111,6 +112,11 @@ jobs:
           ZEUS_KRAV_WEBBLASARE: "1"
           ZEUS_WEBBLASARKANAL: "chrome"
         run: python3 -m unittest tests.test_resa_ide -v
+      - name: Cockpitens live-lager i webbläsare (Supabase fejkad)
+        env:
+          ZEUS_KRAV_WEBBLASARE: "1"
+          ZEUS_WEBBLASARKANAL: "chrome"
+        run: python3 -m unittest tests.test_cockpit_live -v
 
   databas:
     name: Migrationer och självtester (Postgres 16 med Supabase-stubbar)
