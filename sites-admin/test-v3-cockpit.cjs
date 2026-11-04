@@ -10,7 +10,7 @@ const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
 const html = read('v3/index.html');
 const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastIndexOf('</script>'))
   .replace(/^import \{ createClient \} from .*$/m, '');
-const kalla = read('v3/src/js/60-cockpit.js').replace(/^\s*\/\/.*$/gm, ''), css = read('v3/src/css/03-cockpit.css');
+const kalla = read('v3/src/js/60-cockpit.js').replace(/^\s*\/\/.*$/gm, ''), css = read('v3/src/css/04-mission-control.css');
 assert(kod.includes('function ckDiff'), 'cockpit-modulen finns i den byggda sidan');
 
 const U = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
@@ -69,7 +69,8 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   assert(!/Math\.random|setInterval\(/.test(kalla), 'cockpiten simulerar inget: inga slumpvärden och ingen egen klocka');
   assert(!/simuler|exempeldata|lorem/i.test(kalla), 'ingen simulerad data i koden');
   // ---- Mockupens keyframes finns, och reduced-motion stänger av all rörelse ----
-  for (const k of ['ring', 'nodpuls', 'flyt', 'stillapuls', 'in', 'beslutIn', 'blinka']) assert(new RegExp('@keyframes ' + k + '\\{').test(css), 'keyframe ' + k + ' finns');
+  for (const k of ['mcRing', 'mcNodpuls', 'mcFlyt', 'mcStillapuls', 'mcTona', 'mcBeslutIn', 'mcBlinkaStark']) assert(new RegExp('@keyframes ' + k + '\\{').test(css), 'keyframe ' + k + ' finns (mockupens, i det delade skinnet 04)');
+  assert(!fs.existsSync(path.join(__dirname, 'v3/src/css/03-cockpit.css')), 'cockpitens stil ligger i det delade skinnet, inte i en egen fil');
   const rm = css.slice(css.indexOf('@media (prefers-reduced-motion:reduce)'));
   assert(rm.includes('animation:none!important') && rm.includes('transition:none!important') && rm.includes('.paket{display:none}'), 'reduced-motion stänger av animation, övergångar och paket');
   assert(/ckRorelse\(\)/.test(kalla) && kalla.includes("prefers-reduced-motion: reduce"), 'JS frågar efter reduced-motion före paket och count-up');
