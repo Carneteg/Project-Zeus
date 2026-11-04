@@ -1005,6 +1005,33 @@
    "skiva": 4,
    "status": "byggd",
    "motivering": "Styrningsgrinden C (210). Kortet Styr Zeus; bekrÃ¤fta krÃ¤ver orsak och Ã¤r avstÃ¤ngd nÃ¤r fÃ¶rhandsvisningen inte Ã¤r giltig."
+  },
+  {
+   "id": "cockpit.agenter",
+   "funktion": "Cockpit: agentkarta med växelns leverantörer, verklig aktivitet, status och kostnad per leverantör (zeus_vaxel_log, zeus_modell_budget_status)",
+   "idag": null,
+   "ny": "#cockpit",
+   "niva": "global",
+   "skiva": 9,
+   "status": "byggd"
+  },
+  {
+   "id": "cockpit.projekt",
+   "funktion": "Cockpit: projektkarta med cellerna, fas, status, budget och intäkt (zeus_projekt_status, zeus_cell_ekonomi)",
+   "idag": null,
+   "ny": "#cockpit",
+   "niva": "global",
+   "skiva": 9,
+   "status": "byggd"
+  },
+  {
+   "id": "cockpit.detalj",
+   "funktion": "Cockpit: detaljlåda per leverantör eller projekt med historik, milstolpar och ägarkontroller (pausa/återstart via zeus_projekt_pausa)",
+   "idag": null,
+   "ny": "#cockpit",
+   "niva": "global",
+   "skiva": 9,
+   "status": "byggd"
   }
  ]
 }
