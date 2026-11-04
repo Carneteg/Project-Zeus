@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F3 — Ekonomi · Mission Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="mc-skin.css">
+<style>
+.split{display:grid;grid-template-columns:1.4fr 1fr;gap:12px;align-items:start}
+.cellrow{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.cellrow:last-child{border-bottom:none}
+.cellrow .namn{width:150px;font-weight:600;font-size:13.5px}
+.cellrow .stapel{flex:1;height:5px;border-radius:99px;background:var(--yta2);overflow:hidden;position:relative}
+.cellrow .stapel>i{display:block;height:100%;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.cellrow .kr{font-family:var(--mono);font-size:11px;color:var(--dampad);width:110px;text-align:right}
+.cellrow.nara .kr{color:var(--varning)}
+.cellrow.nara .stapel>i{box-shadow:0 0 8px var(--varning)}
+.spark{display:flex;align-items:flex-end;gap:3px;height:64px;margin-top:14px}
+.spark i{flex:1;border-radius:2px 2px 0 0;opacity:.85;transition:height .6s}
+</style>
+</head>
+<body>
+<header class="topp">
+  <span class="marke">ϟ Kommandobryggan</span>
+  <span class="topp-status"><span class="puls"></span>Ansluten</span>
+  <div class="topp-hoger">
+    <div class="budgetmini"><span>MODELLKOSTNAD</span><div class="b"><i style="width:64%"></i></div><span class="num" style="color:var(--du)">1 394 / 2 000 kr</span></div>
+    <a class="knapp-lank" href="F1-shell-hem.html">← Hem</a>
+  </div>
+</header>
+<div class="app">
+  <nav class="meny">
+    <a href="F1-shell-hem.html">Hem</a>
+    <a href="#">Zeus just nu</a>
+    <a href="#">Cockpit</a>
+    <a href="F2-beslutsko.html">Beslutskö<span class="antal">2</span></a>
+    <a href="#" aria-current="page">Ekonomi</a>
+    <a href="#">Arkiv</a>
+    <p class="meny-rubrik projekt">Projekt</p>
+    <a href="F4-portfolj.html" class="niva-projekt">Portfölj</a>
+    <a href="#" class="niva-projekt">Idéer</a>
+    <a href="#" class="niva-projekt">Kunder</a>
+    <p class="meny-rubrik zeus">Zeus · systemet</p>
+    <a href="#" class="niva-zeus">Läge och drift</a>
+    <a href="#" class="niva-zeus">Växeln och leverantörer</a>
+    <a href="#" class="niva-zeus">Inställningar</a>
+  </nav>
+  <main class="innehall">
+    <p class="vy-niva">Global</p>
+    <h1>Ekonomi</h1>
+    <p class="vy-beskrivning">Kostnad, budget och netto, uppdelat på projekt och Zeus.</p>
+
+    <div class="matrad">
+      <div class="mat"><div class="etikett">Kostnad · månad</div><div class="varde du" data-tick="1394">0</div><div class="und">av 2 500 kr totala taket</div><div class="stapel"><i style="width:56%;background:var(--du)"></i></div></div>
+      <div class="mat"><div class="etikett">Modeller (av 2 000)</div><div class="varde moln" data-tick="1281">0</div><div class="und">64 % av modellbudgeten</div><div class="stapel"><i style="width:64%;background:var(--moln)"></i></div></div>
+      <div class="mat"><div class="etikett">Intäkt verifierad</div><div class="varde projekt" data-tick="0">0</div><div class="und">kr — inget kvitterat ännu</div><div class="stapel"><i style="width:0%;background:var(--projekt)"></i></div></div>
+      <div class="mat"><div class="etikett">Netto · månad</div><div class="varde fel" data-tick="1394">0</div><div class="und">kr negativt (byggfas)</div><div class="stapel"><i style="width:56%;background:var(--fel)"></i></div></div>
+    </div>
+
+    <div class="split">
+      <div class="kort">
+        <h3 style="font-size:14px;margin-bottom:12px">Kostnad per cell · månad</h3>
+        <div class="cellrow"><div class="namn">Zeus · systemet</div><div class="stapel"><i style="width:44%;background:var(--zeus)"></i></div><div class="kr">890 / 1 500 kr</div></div>
+        <div class="cellrow"><div class="namn">Refraim</div><div class="stapel"><i style="width:76%;background:var(--moln)"></i></div><div class="kr">380 / 500 kr</div></div>
+        <div class="cellrow"><div class="namn">Nordlic</div><div class="stapel"><i style="width:66%;background:var(--projekt)"></i></div><div class="kr">265 / 400 kr</div></div>
+        <div class="cellrow nara"><div class="namn">Frisör-bokn.</div><div class="stapel"><i style="width:96%;background:var(--varning)"></i></div><div class="kr">288 / 300 kr ⚠</div></div>
+        <div class="cellrow"><div class="namn">Zeus Marketplace</div><div class="stapel"><i style="width:18%;background:var(--zeus)"></i></div><div class="kr">45 / 250 kr</div></div>
+      </div>
+      <div>
+        <div class="kort" style="margin-bottom:12px">
+          <h3 style="font-size:14px;margin-bottom:4px">Kostnad per vecka</h3>
+          <p class="dampad" style="font-size:11.5px">senaste 12 veckorna</p>
+          <div class="spark" id="spark"></div>
+        </div>
+        <div class="kort">
+          <h3 style="font-size:14px;margin-bottom:10px">Modellfördelning</h3>
+          <div class="cellrow"><div class="namn">Claude Opus</div><div class="stapel"><i style="width:58%;background:var(--moln)"></i></div><div class="kr">742 kr</div></div>
+          <div class="cellrow"><div class="namn">Mistral</div><div class="stapel"><i style="width:24%;background:var(--zeus)"></i></div><div class="kr">308 kr</div></div>
+          <div class="cellrow"><div class="namn">Gemini</div><div class="stapel"><i style="width:12%;background:var(--projekt)"></i></div><div class="kr">154 kr</div></div>
+          <div class="cellrow"><div class="namn">Kimi K3</div><div class="stapel"><i style="width:6%;background:var(--du)"></i></div><div class="kr">77 kr</div></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<script>
+document.querySelectorAll('[data-tick]').forEach(el=>{
+  const mål=+el.dataset.tick; if(mål===0){el.textContent='0';return;}
+  let v=0;const steg=Math.max(1,Math.round(mål/45));
+  const t=setInterval(()=>{v=Math.min(mål,v+steg);el.textContent=v.toLocaleString('sv-SE');if(v>=mål)clearInterval(t);},28);
+});
+const spark=document.getElementById('spark');
+const veckor=[320,410,380,450,520,490,610,580,640,720,690,780];
+const max=Math.max(...veckor);
+veckor.forEach((v,i)=>{
+  const b=document.createElement('i');
+  b.style.height='4%';b.style.background=i===veckor.length-1?'var(--du)':'var(--moln)';
+  b.title=v+' kr';
+  spark.appendChild(b);
+  setTimeout(()=>{b.style.height=(v/max*100)+'%';},60*i);
+});
+</script>
+</body>
+</html>

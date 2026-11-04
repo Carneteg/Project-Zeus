@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F4 — Portfölj · Mission Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="mc-skin.css">
+<style>
+.projektlista{display:flex;flex-direction:column;gap:10px;max-width:980px}
+.faschip{font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.8px;padding:3px 8px;border-radius:5px;text-transform:uppercase;flex-shrink:0}
+.faschip.bygge{color:var(--moln);border:1px solid rgba(124,184,226,.4)}
+.faschip.analys{color:var(--zeus);border:1px solid rgba(179,182,255,.4)}
+.faschip.marknad{color:var(--projekt);border:1px solid rgba(111,211,191,.4)}
+.faschip.stilla{color:var(--varning);border:1px solid rgba(242,178,119,.5);animation:mcBlinka 1.4s ease-in-out infinite}
+.faschip.dodad{color:var(--dampad);border:1px solid var(--kant)}
+.projkort.stillast{opacity:.85;border-color:rgba(242,178,119,.35)}
+.projkort.dodad{opacity:.45}
+</style>
+</head>
+<body>
+<header class="topp">
+  <span class="marke">ϟ Kommandobryggan</span>
+  <span class="topp-status"><span class="puls"></span>Ansluten</span>
+  <div class="topp-hoger">
+    <div class="budgetmini"><span>MODELLKOSTNAD</span><div class="b"><i style="width:64%"></i></div><span class="num" style="color:var(--du)">1 394 / 2 000 kr</span></div>
+    <a class="knapp-lank" href="F1-shell-hem.html">← Hem</a>
+  </div>
+</header>
+<div class="app">
+  <nav class="meny">
+    <a href="F1-shell-hem.html">Hem</a>
+    <a href="#">Zeus just nu</a>
+    <a href="#">Cockpit</a>
+    <a href="F2-beslutsko.html">Beslutskö<span class="antal">2</span></a>
+    <a href="F3-ekonomi.html">Ekonomi</a>
+    <a href="#">Arkiv</a>
+    <p class="meny-rubrik projekt">Projekt</p>
+    <a href="#" class="niva-projekt" aria-current="page">Portfölj</a>
+    <a href="#" class="niva-projekt">Idéer</a>
+    <a href="#" class="niva-projekt">Kunder</a>
+    <a href="#" class="niva-projekt">Byggkarta</a>
+    <p class="meny-rubrik zeus">Zeus · systemet</p>
+    <a href="#" class="niva-zeus">Läge och drift</a>
+    <a href="#" class="niva-zeus">Växeln och leverantörer</a>
+    <a href="#" class="niva-zeus">Inställningar</a>
+  </nav>
+  <main class="innehall">
+    <p class="vy-niva" style="color:var(--projekt)">Projekt</p>
+    <h1>Portfölj</h1>
+    <p class="vy-beskrivning">Alla projekt, deras steg, budget och netto.</p>
+
+    <div class="matrad" style="grid-template-columns:repeat(3,1fr)">
+      <div class="mat"><div class="etikett">Aktiva projekt</div><div class="varde projekt" data-tick="4">0</div><div class="und">av 6 celler</div><div class="stapel"><i style="width:67%;background:var(--projekt)"></i></div></div>
+      <div class="mat"><div class="etikett">Portföljkostnad</div><div class="varde du" data-tick="1068">0</div><div class="und">kr denna månad</div><div class="stapel"><i style="width:43%;background:var(--du)"></i></div></div>
+      <div class="mat"><div class="etikett">Står still</div><div class="varde" style="color:var(--varning)" data-tick="1">0</div><div class="und">väntar på ditt beslut</div><div class="stapel"><i style="width:100%;background:var(--varning)"></i></div></div>
+    </div>
+
+    <div class="projektlista">
+      <div class="projkort"><div class="puls moln"></div><div class="namn">Refraim</div><span class="faschip bygge">Bygge · steg 3 av 5</span><div class="stapel"><i style="width:76%;background:var(--moln)"></i></div><div class="num" style="font-size:11.5px;color:var(--dampad);width:110px;text-align:right">380 / 500 kr</div></div>
+      <div class="projkort"><div class="puls moln"></div><div class="namn">Sites Admin v3</div><span class="faschip bygge">Leverans</span><div class="stapel"><i style="width:91%;background:var(--moln)"></i></div><div class="num" style="font-size:11.5px;color:var(--dampad);width:110px;text-align:right">118 / 200 kr</div></div>
+      <div class="projkort"><div class="puls projekt"></div><div class="namn">Nordlic</div><span class="faschip marknad">Marknad</span><div class="stapel"><i style="width:84%;background:var(--projekt)"></i></div><div class="num" style="font-size:11.5px;color:var(--dampad);width:110px;text-align:right">265 / 400 kr</div></div>
+      <div class="projkort"><div class="puls zeus"></div><div class="namn">Zeus Marketplace</div><span class="faschip analys">Analys · väntar på dig</span><div class="stapel"><i style="width:18%;background:var(--zeus)"></i></div><div class="num" style="font-size:11.5px;color:var(--dampad);width:110px;text-align:right">45 / 250 kr</div></div>
+      <div class="projkort stillast"><div class="puls du"></div><div class="namn">Frisör-bokningen</div><span class="faschip stilla">Står still · 3 h</span><div class="stapel"><i style="width:96%;background:var(--varning)"></i></div><div class="num" style="font-size:11.5px;color:var(--varning);width:110px;text-align:right">288 / 300 kr</div></div>
+      <div class="projkort dodad"><div class="puls" style="background:var(--dampad)"></div><div class="namn">Kain</div><span class="faschip dodad">Dödad 27 okt</span><div class="stapel"><i style="width:100%;background:var(--dampad)"></i></div><div class="num" style="font-size:11.5px;color:var(--dampad);width:110px;text-align:right">210 / 250 kr</div></div>
+    </div>
+  </main>
+</div>
+<script>
+document.querySelectorAll('[data-tick]').forEach(el=>{
+  const mål=+el.dataset.tick; let v=0;const steg=Math.max(1,Math.round(mål/40)||1);
+  const t=setInterval(()=>{v=Math.min(mål,v+steg);el.textContent=v.toLocaleString('sv-SE');if(v>=mål)clearInterval(t);},30);
+});
+</script>
+</body>
+</html>
